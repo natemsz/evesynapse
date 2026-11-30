@@ -1167,8 +1167,7 @@ var pgIndustryRecipeBuySideSchema string
 var pgMarketRegionSweepsSchema string
 
 // Step 200: the stats row stores the 30-day and prior-week traded
-// averages the item page's "Average price paid" reads. (199 is held by
-// an open change.)
+// averages the item page's "Average price paid" reads.
 //
 //go:embed schema_pg/200_market_traded_averages.sql
 var pgMarketTradedAveragesSchema string

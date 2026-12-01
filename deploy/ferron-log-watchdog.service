@@ -1,0 +1,8 @@
+[Unit]
+Description=Ferron access log watchdog (ferron#1034)
+After=ferron.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ferron-log-watchdog.sh
+TimeoutStartSec=120

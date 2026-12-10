@@ -473,3 +473,7 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
 
 {{/* One figure glyph from the shared defs (base.html, fg-*). */}}
 {{define "fit-g"}}<svg class="fit-g" viewBox="0 0 16 16" aria-hidden="true"><use href="#fg-{{.}}"/></svg>{{end}}
+
+{{/* A ship's picture (shipPic): its line drawing when the viewer
+   turned the 3D ship off and the hull has one, else the render. */}}
+{{define "ship-pic"}}{{if .Still}}<svg class="{{.Class}} ship-still" viewBox="{{.Still.ViewBox}}" width="{{.Px}}" height="{{.Px}}" aria-hidden="true">{{range .Still.Parts}}<use href="{{.Still}}" transform="{{.Translate}}"/>{{end}}</svg>{{else}}<img class="{{.Class}}" src="{{.Render}}" width="{{.Px}}" height="{{.Px}}" alt="" loading="lazy">{{end}}{{end}}

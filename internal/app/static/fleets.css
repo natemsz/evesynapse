@@ -115,7 +115,7 @@
 .fl-unit-meta { color: var(--muted); font-size: var(--fs-xs); }
 .fl-hullmix { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); flex-basis: 100%; }
 .fl-hullmix-item { display: inline-flex; align-items: center; gap: 0.35em; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
-.fl-hullmix-item img { border-radius: 2px; background: var(--row-alt); }
+.fl-hullmix-item img, .fl-hullmix-item .ship-still { border-radius: 2px; background: var(--row-alt); }
 .fl-hullmix-item b { color: var(--text); font-weight: 600; }
 .fl-squad { margin-top: var(--space-3); margin-inline-start: 0.45rem; padding-inline-start: var(--space-3); border-inline-start: 2px solid var(--hairline); }
 .fl-seats { display: flex; flex-direction: column; gap: 0.15rem; margin: 0; padding: 0; list-style: none; }
@@ -149,7 +149,7 @@
 .fl-chiprow .chip { text-decoration: none; white-space: nowrap; }
 .fl-chiprow .chip small { color: var(--muted); }
 .fl-shipchip { display: inline-flex; align-items: center; gap: 0.35em; }
-.fl-shipchip img { border-radius: 2px; }
+.fl-shipchip img, .fl-shipchip .ship-still { border-radius: 2px; }
 .fl-lgroup + .fl-lgroup { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--hairline); }
 .fl-sidebits { --l-min: 36rem; align-items: start; }
 .fl-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 0.15rem var(--space-3); }
@@ -291,7 +291,7 @@
 .fl-page :is(th, td).num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fl-zero { color: var(--muted); }
 .fl-shipcell { display: inline-flex; align-items: center; gap: 0.4em; }
-.fl-shipcell img { flex: none; border-radius: 2px; background: var(--row-alt); }
+.fl-shipcell img, .fl-shipcell .ship-still { flex: none; border-radius: 2px; background: var(--row-alt); }
 .fl-history { --l-gap: var(--space-4); align-items: flex-start; }
 
 /* The fleet report */

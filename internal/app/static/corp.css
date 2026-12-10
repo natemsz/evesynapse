@@ -174,7 +174,7 @@ form.co-card > label { flex: none !important; }
 
 /* A doctrine card shows its ships first, then its fits with their part. */
 .doctrine-ships { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin: 0; }
-.doctrine-ships img { border-radius: var(--r-xs); background: var(--row-alt); }
+.doctrine-ships img, .doctrine-ships .ship-still { border-radius: var(--r-xs); background: var(--row-alt); }
 .doctrine-more { color: var(--muted); font-size: var(--fs-xs); }
 .doctrine-role { display: inline-flex; align-items: center; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
 .doctrine-new-modal { width: min(44rem, 100%); }
@@ -188,6 +188,6 @@ form.co-card > label { flex: none !important; }
 .doctrine-out-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .doctrine-out-list li { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) 0; border-top: 1px solid var(--hairline); }
 .doctrine-out-list li:first-child { border-top: 0; }
-.doctrine-out-list img { flex: none; border-radius: var(--r-xs); }
+.doctrine-out-list img, .doctrine-out-list .ship-still { flex: none; border-radius: var(--r-xs); }
 .doctrine-out-name { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-sm); }
 .doctrine-out-name small { color: var(--muted); font-size: var(--fs-xs); }

@@ -38,7 +38,7 @@
 {{range $corp.Doctrines}}
 <section class="l-panel co-card">
   <div class="co-card-head"><h3><a href="/doctrines/{{.ID}}">{{.Name}}</a></h3>{{if .Category}}<a class="badge wait" href="/doctrines/?owner={{$corp.Key}}&amp;category={{.Category}}">{{.Category}}</a>{{end}}</div>
-  {{if .Fits}}<p class="doctrine-ships" aria-hidden="true">{{range $i, $f := .Fits}}{{if lt $i 6}}{{if $f.ShipTypeID}}<img src="{{typeRender $f.ShipTypeID 64}}" width="32" height="32" alt="" loading="lazy" title="{{$f.Ship}}">{{end}}{{end}}{{end}}{{if gt (len .Fits) 6}}<span class="doctrine-more">+{{len (slice .Fits 6)}}</span>{{end}}</p>{{end}}
+  {{if .Fits}}<p class="doctrine-ships" aria-hidden="true">{{range $i, $f := .Fits}}{{if lt $i 6}}{{if $f.ShipTypeID}}<span title="{{$f.Ship}}">{{template "ship-pic" (shipPic $f.ShipTypeID 32 "" $.ShipStills)}}</span>{{end}}{{end}}{{end}}{{if gt (len .Fits) 6}}<span class="doctrine-more">+{{len (slice .Fits 6)}}</span>{{end}}</p>{{end}}
   {{if .Description}}<p class="co-dim doctrine-clip">{{.Description}}</p>{{end}}
   {{if .Fits}}
   <ul class="row-list doctrine-fits">

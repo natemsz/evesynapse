@@ -311,6 +311,7 @@ func (app *Application) fillShell(ctx context.Context, shell *module.ShellData, 
 	if shell.StatusPage == "" {
 		shell.StatusPage = app.cfg.statusPageOrigin
 	}
+	shell.SetShipStills(func() bool { return !app.FitHologram(ctx) })
 	navAs := shell.NavAs
 	if navAs == "" {
 		navAs = page

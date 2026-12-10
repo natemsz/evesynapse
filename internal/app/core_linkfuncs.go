@@ -3,6 +3,7 @@ package app
 import (
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/eveimg"
+	"evesynapse/internal/holo"
 	"evesynapse/internal/itemsheet"
 	"fmt"
 	"html"
@@ -317,6 +318,33 @@ func skillLevel(trained, next int, state string) template.HTML {
 	return template.HTML(b.String())
 }
 
+// shipPicture is a ship's picture for the ship-pic partial: its line
+// drawing when the viewer turned the fitting tool's 3D ship off and the
+// hull has one, else the image server's render.
+type shipPicture struct {
+	Class  string
+	Px     int
+	Still  *holo.View
+	Render string
+}
+
+// templateShipPic is shipPic: a ship drawn px wide with class, as its
+// line drawing when still is set (the shell's ShipStills).
+func templateShipPic(typeID int64, px int, class string, still bool) shipPicture {
+	p := shipPicture{Class: class, Px: px}
+	if still {
+		p.Still = holo.For(typeID, nil)
+	}
+	if p.Still == nil {
+		size := 64
+		if px > 64 {
+			size = 128
+		}
+		p.Render = eveimg.TypeRender(typeID, size)
+	}
+	return p
+}
+
 // linkFuncMap is the template function set carrying the link
 // policy; core_pages.go registers it for every render.
 func linkFuncMap() template.FuncMap {
@@ -346,6 +374,8 @@ func linkFuncMap() template.FuncMap {
 		// Not a link: a type's 3D render on the image server.
 		"typeRender": eveimg.TypeRender,
 		"typeIcon":   eveimg.TypeIcon,
+		// A ship's picture for the ship-pic partial (fit_workbench.html).
+		"shipPic": templateShipPic,
 		// An item for the ui-item partial (item_components.html), with
 		// chainable options: (itemRef .TypeID .Name).Sized "sm".ItemPage
 		"itemRef": templateItemRef,

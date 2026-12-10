@@ -118,6 +118,9 @@ type fleetMemberRow struct {
 	OffDoctrine bool `json:"-"`
 	// Plain: the name is not a link (the public example fleet).
 	Plain bool `json:"-"`
+	// Stills: the viewer's 3D ship is off, so the ship shows as its
+	// line drawing.
+	Stills bool `json:"-"`
 }
 
 // RoleClass is the colour class of the pilot's part in the fleet.
@@ -618,6 +621,7 @@ type fleetUnitView struct {
 	System    string           // the one system all of them are in, when the viewer sees them all
 	Squads    []fleetUnitView
 	Command   bool // fleet command, above the wings
+	Stills    bool // ships as line drawings (fleetMemberRow.Stills)
 }
 
 // fleetStructure lays the members out by wing and squad. Every member
@@ -721,7 +725,7 @@ func fleetRunningText(d time.Duration) string {
 // fleetUnit is one unit's view: its commander apart, the hulls the
 // viewer can see counted, and its system when every pilot shows one.
 func fleetUnit(name string, rows []fleetMemberRow, commander string) fleetUnitView {
-	u := fleetUnitView{Name: name, Pilots: len(rows)}
+	u := fleetUnitView{Name: name, Pilots: len(rows), Stills: len(rows) > 0 && rows[0].Stills}
 	counts := map[int64]*fleetHull{}
 	systems := map[string]bool{}
 	for _, r := range rows {
@@ -823,6 +827,7 @@ func fleetTabs(id int64, overview, composition, srp, report bool, active string)
 type fleetSight struct {
 	In     bool
 	All    bool
+	stills bool // ships as line drawings (FitHologram off)
 	own    map[int64]bool
 	wings  map[int64]bool
 	squads map[int64]bool
@@ -888,6 +893,7 @@ func (s fleetSight) row(m fleetMemberRow, edit bool) fleetMemberRow {
 	if !edit {
 		m.Assigned, m.Tags = "", nil
 	}
+	m.Stills = s.stills
 	return m
 }
 
@@ -926,6 +932,7 @@ func (app *Application) fleetLiveReadFor(ctx context.Context, op db.Op, v fleetV
 		return fleetLiveRead{}, err
 	}
 	live.sight = live.comp.sightFor(ids)
+	live.sight.stills = !app.FitHologram(ctx)
 	return live, nil
 }
 

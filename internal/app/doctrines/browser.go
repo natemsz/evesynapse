@@ -117,7 +117,10 @@ type fitBrowserView struct {
 	For   *module.NamedChoice
 	Roles []string
 	Self  string // this page's address as filtered, to come back to
-	Empty string // what to say when there are no fits at all
+	// Stills draws the ships as line drawings (the viewer's 3D ship
+	// is off, ShellData.ShipStills).
+	Stills bool
+	Empty  string // what to say when there are no fits at all
 }
 
 // address is the browser's address with some choices changed; an empty

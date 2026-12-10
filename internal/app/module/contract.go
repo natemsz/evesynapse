@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/alexedwards/scs/v2"
@@ -1264,6 +1265,33 @@ type ShellData struct {
 	// Banners is the administrators' global notices this render
 	// shows above the page body (notices.go); nil when none.
 	Banners any
+	// stills answers ShipStills, read once per render and only by a
+	// page that asks (the shell fill sets it).
+	stills *lazyFlag
+}
+
+// lazyFlag is a yes or no worked out the first time it is asked for.
+type lazyFlag struct {
+	once sync.Once
+	fn   func() bool
+	v    bool
+}
+
+// SetShipStills gives the shell how to tell whether the viewer turned
+// the fitting tool's 3D ship off.
+func (s *ShellData) SetShipStills(fn func() bool) {
+	s.stills = &lazyFlag{fn: fn}
+}
+
+// ShipStills says the viewer turned the 3D ship off, so pages picture
+// ships as their line drawings instead of the image server's render.
+func (s ShellData) ShipStills() bool {
+	f := s.stills
+	if f == nil {
+		return false
+	}
+	f.once.Do(func() { f.v = f.fn() })
+	return f.v
 }
 
 // Shell returns a pointer to the embedded ShellData so that

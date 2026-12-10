@@ -5860,6 +5860,15 @@ a.chip:hover { border-color: var(--accent); }
 .fit-card { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 0.85rem; align-items: start; padding: 0.85rem; border: 1px solid var(--glass-edge); border-radius: var(--r-md); background: rgba(255, 255, 255, 0.02); }
 .fit-card:hover { border-color: rgba(255, 130, 20, 0.45); }
 .fit-card-ship { width: 64px; height: 64px; border-radius: var(--r-md); border: 1px solid #2a2a2a; background: #0e0e0e; }
+/* A ship's line drawing (the ship-pic partial, 3D ship off): the
+   fitting ring's still in the theme's hologram colours, on a dark
+   projection field like the ring's; svg. outranks the page sheets'
+   picture backgrounds. */
+svg.ship-still {
+  flex: none;
+  color: var(--holo-hi);
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--holo-lo) 14%, #0a0d11) 0%, #050608 80%);
+}
 .fit-card-body { min-width: 0; }
 .fit-card h4 { margin: 0 0 0.2rem; font-size: var(--fs-md); text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
 /* The card's title link already used the secondary tone

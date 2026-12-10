@@ -404,6 +404,17 @@ off.
   The Assets inspector shows it; the item page's Defense grid and
   attribute sections are `ui-resists` (full) and `ui-attr-row` in an
   `attr-list--lined`.
+- **`{{template "ship-pic" (shipPic .TypeID px "class" flag)}}`**
+  (fit_workbench.html) is a ship's picture on a fit or fleet page:
+  the hull's line drawing (`svg.ship-still`, the fitting ring's still
+  in the theme's `--holo-hi`) when `flag` is set and the hull has
+  one, else the image server's render at `px`. The flag is the
+  viewer's 3D ship switch turned off: `$.ShipStills` on a page (the
+  shell reads it once, only when a page asks), or a `Stills` field
+  the handler sets on a partial's data (`fitBrowserView`,
+  `fleetMemberRow`, `fleetUnitView`) from `deps.FitHologram`. A page
+  sheet that sizes or rounds the old `img` adds `.ship-still` beside
+  it. Killmail and loss pictures stay renders.
 
 ### Figure kinds (`k-*` and `#fg-*`)
 

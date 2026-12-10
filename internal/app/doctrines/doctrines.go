@@ -944,6 +944,7 @@ func (app *mod) handleCorpFits(w http.ResponseWriter, r *http.Request) {
 	chosen := app.deps.DoctrineChosenFor(ctx, userID, r.URL.Query().Get("for"))
 	browser, cards := app.corpFitBrowser(ctx, owner, chosen, r.URL.Query())
 	view.Browser = browser.run(cards)
+	view.Browser.Stills = !app.deps.FitHologram(ctx)
 	view.Browser.For = chosen
 	view.Browser.Placeholder = "Search fits, ships and doctrines…"
 	view.Browser.SuggestURL = "/doctrines/suggest?scope=fits&" + browser.Fixed.Encode()

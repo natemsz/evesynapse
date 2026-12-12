@@ -107,6 +107,10 @@ if (typeof module !== "undefined" && module.exports) {
       if (!it.states || !it.states.length) it.states = [];
       while (it.states.length < it.qty) it.states.push("");
       if (it.states.length > it.qty) it.states.length = it.qty;
+      if (typeof it.active === "number") {
+        if (it.active < 0) it.active = 0;
+        if (it.active > it.qty) it.active = it.qty;
+      }
     }
   }
   normItems();
@@ -786,6 +790,119 @@ if (typeof module !== "undefined" && module.exports) {
     markDirty();
     simulate();
   }
+  // Drone deployment: snapshot rendered active counts on any auto
+  // drone lines before mutating one line so sibling flights stay put.
+  function materializeDroneActive() {
+    var wb = workbench();
+    if (!wb) return;
+    var chips = wb.querySelectorAll(".fit-chip[data-fit-drone-active]");
+    var activeByID = {};
+    for (var c = 0; c < chips.length; c++) {
+      var id = parseInt(chips[c].getAttribute("data-fit-rowtype"), 10) || 0;
+      var act = parseInt(chips[c].getAttribute("data-fit-drone-active"), 10) || 0;
+      if (id > 0) activeByID[id] = act;
+    }
+    for (var i = 0; i < state.items.length; i++) {
+      var it = state.items[i];
+      if (!it.cargo && it.typeId in activeByID && typeof it.active !== "number") {
+        it.active = activeByID[it.typeId];
+      }
+    }
+  }
+  function setDroneActive(typeID, nextVal) {
+    var i = findItem(typeID);
+    if (i < 0) return;
+    pushHistory();
+    materializeDroneActive();
+    var it = state.items[i];
+    var v = Math.max(0, Math.min(it.qty || 1, nextVal));
+    it.active = v;
+    markDirty();
+    simulate();
+  }
+  function stepDroneActive(typeID, delta) {
+    var i = findItem(typeID);
+    if (i < 0) return;
+    var wb = workbench();
+    var chip = wb ? wb.querySelector('.fit-chip[data-fit-rowtype="' + typeID + '"][data-fit-drone-active]') : null;
+    var cur = typeof state.items[i].active === "number"
+      ? state.items[i].active
+      : (chip ? (parseInt(chip.getAttribute("data-fit-drone-active"), 10) || 0) : 0);
+    setDroneActive(typeID, cur + delta);
+  }
+  function toggleDroneActive(typeID) {
+    var i = findItem(typeID);
+    if (i < 0) return;
+    var wb = workbench();
+    var chip = wb ? wb.querySelector('.fit-chip[data-fit-rowtype="' + typeID + '"][data-fit-drone-active]') : null;
+    var cur = typeof state.items[i].active === "number"
+      ? state.items[i].active
+      : (chip ? (parseInt(chip.getAttribute("data-fit-drone-active"), 10) || 0) : 0);
+    setDroneActive(typeID, cur > 0 ? 0 : (state.items[i].qty || 1));
+  }
+
+  // Fighter launch tubes: snapshot current rendered tubes on first
+  // explicit edit so loading/recalling a single tube keeps the others.
+  function currentTubeState() {
+    var wb = workbench();
+    var tubeCount = wb ? (parseInt(wb.getAttribute("data-fit-tubes") || "0", 10) || 0) : 0;
+    if (Array.isArray(state.fighterTubes) && state.fighterTubes.length > 0) {
+      var out = state.fighterTubes.slice();
+      while (out.length < tubeCount) out.push(0);
+      return out;
+    }
+    var arr = [];
+    if (wb) {
+      var els = wb.querySelectorAll(".fit-tube[data-fit-tube]");
+      for (var i = 0; i < els.length; i++) {
+        arr.push(parseInt(els[i].getAttribute("data-fit-tube-type") || "0", 10) || 0);
+      }
+    }
+    while (arr.length < tubeCount) arr.push(0);
+    return arr;
+  }
+  function loadFighterTube(tubeNum, typeID) {
+    if (tubeNum < 1 || !typeID) return;
+    pushHistory();
+    var tubes = currentTubeState();
+    while (tubes.length < tubeNum) tubes.push(0);
+    tubes[tubeNum - 1] = typeID;
+    state.fighterTubes = tubes;
+    markDirty();
+    simulate();
+  }
+  function clearFighterTube(tubeNum) {
+    if (tubeNum < 1) return;
+    pushHistory();
+    var tubes = currentTubeState();
+    if (tubeNum <= tubes.length) tubes[tubeNum - 1] = 0;
+    state.fighterTubes = tubes;
+    markDirty();
+    simulate();
+  }
+  function launchFighterNext(typeID) {
+    if (!typeID) return;
+    var tubes = currentTubeState();
+    var idx = tubes.indexOf(0);
+    if (idx < 0) return;
+    loadFighterTube(idx + 1, typeID);
+  }
+  function clearAllFighterTubes() {
+    var tubes = currentTubeState();
+    if (!tubes.length) return;
+    pushHistory();
+    for (var i = 0; i < tubes.length; i++) tubes[i] = 0;
+    state.fighterTubes = tubes;
+    markDirty();
+    simulate();
+  }
+  function autoFighterTubes() {
+    pushHistory();
+    delete state.fighterTubes;
+    markDirty();
+    simulate();
+  }
+
   function setItemQty(typeID, qty) {
     pushHistory();
     var i = findItem(typeID);
@@ -965,6 +1082,7 @@ if (typeof module !== "undefined" && module.exports) {
     state.shipTypeId = it.id;
     state.items = [];
     state.charges = {};
+    delete state.fighterTubes;
     markDirty();
     simulate();
     syncUndoButtons();
@@ -975,6 +1093,10 @@ if (typeof module !== "undefined" && module.exports) {
   editor.addEventListener("click", function (ev) {
     var t = ev.target;
     if (!t || !t.getAttribute) return;
+    var searchBtn = t.closest("[data-fit-search-btn]");
+    if (searchBtn) { setSearchOpen(!searchOpen); return; }
+    var viewBtn = t.closest("[data-fit-view]");
+    if (viewBtn) { setFitView(viewBtn.getAttribute("data-fit-view")); return; }
     var wb = workbench();
     if (wb && wb.contains(t)) {
       // A module's name opens its details (fittip.js's drawer);
@@ -990,10 +1112,6 @@ if (typeof module !== "undefined" && module.exports) {
       if (t.closest("[data-fit-redo]")) { redo(); return; }
       var doctrineBtn = t.closest("[data-fit-doctrine-boosts]");
       if (doctrineBtn) { toggleDoctrineBoosts(doctrineBtn); return; }
-      var searchBtn = t.closest("[data-fit-search-btn]");
-      if (searchBtn) { setSearchOpen(!searchOpen); return; }
-      var viewBtn = t.closest("[data-fit-view]");
-      if (viewBtn) { setFitView(viewBtn.getAttribute("data-fit-view")); return; }
       // Resolve the control from the nearest carrier, never the raw
       // target: a click on a slot's inner glyph must count as a
       // click on the slot (only the border used to respond).
@@ -1041,6 +1159,23 @@ if (typeof module !== "undefined" && module.exports) {
       if (impReset) { setImplant(impReset.getAttribute("data-fit-imp-reset"), null); return; }
       var impClear = t.closest("[data-fit-imp-clear]");
       if (impClear) { setImplant(impClear.getAttribute("data-fit-imp-clear"), 0); return; }
+      var drTog = t.closest("[data-fit-drone-toggle]");
+      if (drTog) { toggleDroneActive(parseInt(drTog.getAttribute("data-fit-drone-toggle"), 10) || 0); return; }
+      var drDec = t.closest("[data-fit-drone-dec]");
+      if (drDec) { stepDroneActive(parseInt(drDec.getAttribute("data-fit-drone-dec"), 10) || 0, -1); return; }
+      var drInc = t.closest("[data-fit-drone-inc]");
+      if (drInc) { stepDroneActive(parseInt(drInc.getAttribute("data-fit-drone-inc"), 10) || 0, 1); return; }
+      var tbLoad = t.closest("[data-fit-tube-load]");
+      if (tbLoad) {
+        loadFighterTube(parseInt(tbLoad.getAttribute("data-fit-tube-load"), 10) || 0, parseInt(tbLoad.getAttribute("data-fit-tube-type"), 10) || 0);
+        return;
+      }
+      var tbClr = t.closest("[data-fit-tube-clear]");
+      if (tbClr) { clearFighterTube(parseInt(tbClr.getAttribute("data-fit-tube-clear"), 10) || 0); return; }
+      var ftrLaunch = t.closest("[data-fit-fighter-launch]");
+      if (ftrLaunch) { launchFighterNext(parseInt(ftrLaunch.getAttribute("data-fit-fighter-launch"), 10) || 0); return; }
+      if (t.closest("[data-fit-tubes-clear]")) { clearAllFighterTubes(); return; }
+      if (t.closest("[data-fit-tubes-auto]")) { autoFighterTubes(); return; }
       var abEl = t.closest("[data-fit-ability]");
       if (abEl) {
         var abRow = abEl.closest("[data-fit-rowtype]");
@@ -2976,8 +3111,19 @@ if (typeof module !== "undefined" && module.exports) {
   var searchOpen = false;
   function phoneOn() { return !!(phoneMQ && phoneMQ.matches); }
   function searchButton() {
-    var wb = workbench();
-    return wb ? wb.querySelector("[data-fit-search-btn]") : null;
+    return editor.querySelector("[data-fit-search-btn]");
+  }
+  // Keep the mobile view selector (.fit-mtabs) above #fit-modsearch so
+  // tapping filters in mobile Browse view never shifts the tab bar.
+  function mountPhoneTabs(wb) {
+    var ms = document.getElementById("fit-modsearch");
+    if (!ms || !ms.parentNode) return;
+    var tabs = wb.querySelector(".fit-mtabs");
+    if (!tabs) return;
+    var host = ms.parentNode;
+    var prev = host.querySelector(".fit-mtabs");
+    if (prev && prev !== tabs && prev.parentNode === host) prev.parentNode.removeChild(prev);
+    host.insertBefore(tabs, ms);
   }
   // The open panel rides the top layer (a manual popover) where
   // the browser has one: the page is a size container, so a fixed
@@ -3042,7 +3188,8 @@ if (typeof module !== "undefined" && module.exports) {
     vis(wb.querySelector(".fit-bays"), show.bays);
     vis(wb.querySelector(".fit-stats"), show.stats);
     mountBrowse();
-    var tabs = wb.querySelectorAll("[data-fit-view]");
+    mountPhoneTabs(wb);
+    var tabs = editor.querySelectorAll("[data-fit-view]");
     for (var i = 0; i < tabs.length; i++) {
       var active = on && tabs[i].getAttribute("data-fit-view") === fitView;
       tabs[i].classList.toggle("on", !!active);
@@ -3208,22 +3355,24 @@ if (typeof module !== "undefined" && module.exports) {
   }
   function toggleFull(force) {
     var on = force === undefined ? !isFull() : force;
+    var fsRoot = document.documentElement;
     editor.classList.toggle("fit-full", on);
-    document.documentElement.classList.toggle("fit-full-open", on);
+    fsRoot.classList.toggle("fit-full-open", on);
     syncFullButton();
     closeTip();
     if (on) {
-      var req = editor.requestFullscreen || editor.webkitRequestFullscreen;
-      if (!req) { fullTopLayer(true); return; }
+      fullTopLayer(true);
+      var req = fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen;
+      if (!req) return;
       try {
-        var pr = req.call(editor);
-        if (pr && pr.then) pr.then(lockEscape, function () { fullTopLayer(true); });
+        var pr = req.call(fsRoot);
+        if (pr && pr.then) pr.then(lockEscape, function () { /* top-layer popover stays active */ });
         else lockEscape();
-      } catch (e) { fullTopLayer(true); }
+      } catch (e) { /* top-layer popover stays active */ }
     } else {
       fullTopLayer(false);
       unlockEscape();
-      if (fullscreenElement() === editor) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      if (fullscreenElement() === fsRoot) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     }
   }
   // In the browser's full screen the browser takes Escape for itself
@@ -3365,7 +3514,7 @@ if (typeof module !== "undefined" && module.exports) {
     escClosesLayer = !!(typing || openLayer());
   }, true);
   function onFullChange() {
-    if (fullscreenElement() === editor) { fullViaAPI = true; return; }
+    if (fullscreenElement() === document.documentElement) { fullViaAPI = true; return; }
     if (fullViaAPI) { fullViaAPI = false; if (isFull()) toggleFull(false); }
   }
   document.addEventListener("fullscreenchange", onFullChange);
@@ -3419,7 +3568,11 @@ if (typeof module !== "undefined" && module.exports) {
   document.addEventListener("evesynapse:content-ready", function () {
     if (!document.body.contains(editor) && document.documentElement.classList.contains("fit-full-open")) {
       document.documentElement.classList.remove("fit-full-open");
-      if (fullscreenElement() === editor) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      unlockEscape();
+      var fe = fullscreenElement();
+      if (fe === editor || fe === document.documentElement) {
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      }
     }
   });
 

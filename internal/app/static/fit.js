@@ -191,11 +191,19 @@ if (typeof module !== "undefined" && module.exports) {
       var beforeShip = shipOf(current);
       var openWins = [];
       current.querySelectorAll(".fit-win").forEach(function (w) {
-        if (w.matches && w.matches(":popover-open")) openWins.push(w.id);
+        if (w.matches && w.matches(":popover-open")) {
+          openWins.push({ id: w.id, scroll: w.scrollTop });
+        }
       });
+      var prevRacks = current.querySelector(".fit-racks");
+      var racksScroll = prevRacks ? prevRacks.scrollTop : 0;
       current.replaceWith(fresh);
       // The live hologram moves in first, before anything reads layout.
       if (window.FitHolo) window.FitHolo.refresh(fresh);
+      if (racksScroll) {
+        var freshRacks = fresh.querySelector(".fit-racks");
+        if (freshRacks) freshRacks.scrollTop = racksScroll;
+      }
       reopenWins(openWins);
       var next = readState();
       if (next) {
@@ -887,6 +895,13 @@ if (typeof module !== "undefined" && module.exports) {
     if (idx < 0) return;
     loadFighterTube(idx + 1, typeID);
   }
+  function recallFighterLast(typeID) {
+    if (!typeID) return;
+    var tubes = currentTubeState();
+    var idx = tubes.lastIndexOf(typeID);
+    if (idx < 0) return;
+    clearFighterTube(idx + 1);
+  }
   function clearAllFighterTubes() {
     var tubes = currentTubeState();
     if (!tubes.length) return;
@@ -1174,6 +1189,8 @@ if (typeof module !== "undefined" && module.exports) {
       if (tbClr) { clearFighterTube(parseInt(tbClr.getAttribute("data-fit-tube-clear"), 10) || 0); return; }
       var ftrLaunch = t.closest("[data-fit-fighter-launch]");
       if (ftrLaunch) { launchFighterNext(parseInt(ftrLaunch.getAttribute("data-fit-fighter-launch"), 10) || 0); return; }
+      var ftrRecall = t.closest("[data-fit-fighter-recall]");
+      if (ftrRecall) { recallFighterLast(parseInt(ftrRecall.getAttribute("data-fit-fighter-recall"), 10) || 0); return; }
       if (t.closest("[data-fit-tubes-clear]")) { clearAllFighterTubes(); return; }
       if (t.closest("[data-fit-tubes-auto]")) { autoFighterTubes(); return; }
       var abEl = t.closest("[data-fit-ability]");
@@ -3421,6 +3438,17 @@ if (typeof module !== "undefined" && module.exports) {
   function winButton(win) {
     return editor.querySelector('.fit-vcorner[popovertarget="' + win.id + '"]');
   }
+  function statsRightLimit(b, vw, gap, pad) {
+    var stats = editor.querySelector(".fit-stats");
+    if (!stats) return vw - pad;
+    var sr = stats.getBoundingClientRect();
+    // On desktop when stats sits to the right of the anchor, never
+    // overlap the stats column.
+    if (sr.width > 0 && sr.left > b.left) {
+      return Math.min(vw - pad, sr.left - gap);
+    }
+    return vw - pad;
+  }
   function placeWin(win) {
     var slot = winAnchor[win.id] ? editor.querySelector(winAnchor[win.id]) : null;
     var btn = slot || winButton(win);
@@ -3429,38 +3457,59 @@ if (typeof module !== "undefined" && module.exports) {
     win.style.maxHeight = "";
     var w = win.offsetWidth, h = win.offsetHeight, gap = 6, pad = 8;
     var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
-    if (slot && placeBeside(win, b, w, h, vw, vh, gap, pad)) return;
+    var maxRight = statsRightLimit(b, vw, gap, pad);
+    if (slot && placeBeside(win, b, w, h, vw, vh, gap, pad, maxRight)) return;
     var right = btn.classList.contains("fit-vc-tr") || btn.classList.contains("fit-vc-br");
     var left = right ? b.right - w : b.left;
-    var below = vh - pad - (b.bottom + gap), above = b.top - gap - pad;
-    var top = b.bottom + gap;
-    if (h > below) {
-      if (below >= 240 || below >= above) {
-        // Under the button, scrolling inside what room there is.
-        win.style.maxHeight = Math.floor(below) + "px";
-        h = Math.floor(below);
-      } else {
-        h = Math.min(h, above);
-        win.style.maxHeight = Math.floor(above) + "px";
-        top = b.top - gap - h;
-      }
+    var below = Math.max(0, vh - pad - (b.bottom + gap));
+    var above = Math.max(0, b.top - gap - pad);
+    var sideH = Math.max(0, vh - 2 * pad);
+    var sideLeft = b.left - gap - w;
+    var top;
+
+    if (h <= below) {
+      // Fits cleanly below the button with no scrolling needed.
+      top = b.bottom + gap;
+    } else if (h <= above) {
+      // Fits cleanly above the button with no scrolling needed.
+      top = b.top - gap - h;
+    } else if (sideLeft >= pad && Math.min(h, sideH) > Math.max(below, above) + 40) {
+      // Neither below nor above fits the whole drawer; open to the left
+      // (never to the right over stats) to use the full viewport height.
+      left = sideLeft;
+      h = Math.min(h, sideH);
+      win.style.maxHeight = Math.floor(sideH) + "px";
+      top = Math.max(pad, Math.min(b.top + b.height / 2 - h / 2, vh - h - pad));
+    } else if (above > below) {
+      h = Math.min(h, above);
+      win.style.maxHeight = Math.floor(above) + "px";
+      top = b.top - gap - h;
+    } else {
+      h = Math.min(h, below);
+      win.style.maxHeight = Math.floor(below) + "px";
+      top = b.bottom + gap;
     }
-    left = Math.max(pad, Math.min(left, vw - w - pad));
+    var maxLeft = Math.max(pad, maxRight - w);
+    left = Math.max(pad, Math.min(left, maxLeft));
     top = Math.max(pad, Math.min(top, vh - h - pad));
     win.style.inset = "auto";
     win.style.margin = "0";
     win.style.left = Math.round(left) + "px";
     win.style.top = Math.round(top) + "px";
   }
-  // placeBeside puts a window level with a ring slot, outward from
-  // the ring (right of a slot on its right half), when that side has
-  // the room; false leaves it to the corner rule (under the slot).
-  function placeBeside(win, b, w, h, vw, vh, gap, pad) {
+  // placeBeside puts a window level with a ring slot, preferring the
+  // left side when opening right would overlap the stats column.
+  function placeBeside(win, b, w, h, vw, vh, gap, pad, maxRight) {
     var face = editor.querySelector(".fit-visual");
     var f = face ? face.getBoundingClientRect() : b;
     var rightSide = b.left + b.width / 2 >= f.left + f.width / 2;
     var left = rightSide ? b.right + gap : b.left - gap - w;
-    if (left < pad || left + w > vw - pad) return false;
+    if (left + w > maxRight || left < pad) {
+      // Try the left side before giving up so we never cover stats.
+      var alt = b.left - gap - w;
+      if (alt >= pad && alt + w <= maxRight) left = alt;
+      else return false;
+    }
     h = Math.min(h, vh - 2 * pad);
     win.style.maxHeight = Math.floor(h) + "px";
     var top = Math.max(pad, Math.min(b.top + b.height / 2 - h / 2, vh - h - pad));
@@ -3470,13 +3519,16 @@ if (typeof module !== "undefined" && module.exports) {
     win.style.top = Math.round(top) + "px";
     return true;
   }
-  function reopenWins(ids) {
-    ids.forEach(function (id) {
+  function reopenWins(entries) {
+    entries.forEach(function (entry) {
+      var id = typeof entry === "string" ? entry : entry.id;
+      var scroll = typeof entry === "object" && entry ? (entry.scroll || 0) : 0;
       var w = document.getElementById(id);
       if (w && w.showPopover && !w.matches(":popover-open")) {
         try { w.showPopover(); } catch (e) { return; /* not a popover here */ }
         placeWin(w);
         w.classList.add("is-placed");
+        if (scroll) w.scrollTop = scroll;
       }
     });
   }

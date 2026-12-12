@@ -29,7 +29,6 @@ var FitHolo = (function () {
   var CREASE_COS = Math.cos(40 * Math.PI / 180);
   var AUTO_TURN = 2 * Math.PI / 90; // radians a second
   var REVEAL_S = 1.2;
-  var SETTLE_MS = 45000; // the turn and scan rest this long after the last change
   var IDLE_MS = 2500; // after a drag, this long before the idle turn returns
   var MAX_SPIN = 6; // radians a second a release can throw
   var DRIFT = 1.1; // how fast a thrown turn settles, per second
@@ -396,7 +395,6 @@ var FitHolo = (function () {
     this.clock = 0;
     this.reveal = reduced.matches ? 1 : 0;
     this.idleUntil = 0;
-    this.awakeUntil = 0;
     this.visible = true;
     this.geom = null;
     this.colours = { glow: [1, 0.42, 0.1], hi: [1, 0.82, 0.48], lo: [0.84, 0.24, 0.08] };
@@ -492,7 +490,8 @@ var FitHolo = (function () {
     this.resizer.observe(canvas);
     this.seen = new IntersectionObserver(function (es) {
       self.visible = es[es.length - 1].isIntersecting;
-      self.kick();
+      if (self.visible) self.kick();
+      else self.stop();
     });
     this.seen.observe(canvas);
     if (btn) this.bindButton(btn);
@@ -679,17 +678,14 @@ var FitHolo = (function () {
     this.kick();
   };
 
-  // animating says whether frames keep coming: the assembly, then the
-  // turn and the scan until it settles; with reduced motion only a drag
-  // moves it. A settled hologram draws nothing until something changes.
-  Holo.prototype.animating = function (now) {
-    if (reduced.matches) return false;
-    return this.reveal < 1 || now < this.awakeUntil;
+  // animating says whether frames keep coming: continuously while
+  // visible; with reduced motion only a drag or zoom moves it.
+  Holo.prototype.animating = function () {
+    return !reduced.matches;
   };
 
-  // wake restarts the motion after a change or a drag.
+  // wake restarts the loop after a change, drag, or zoom.
   Holo.prototype.wake = function () {
-    this.awakeUntil = performance.now() + SETTLE_MS;
     this.kick();
   };
 

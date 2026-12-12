@@ -436,6 +436,7 @@ var FitHolo = (function () {
       self.geom = geom;
       self.upload(self.geom);
       self.readColours();
+      self.resize();
       if (!reduced.matches) self.reveal = 0;
       self.wake();
       // Fade the canvas in over the still once a frame is up.
@@ -956,7 +957,11 @@ var FitHolo = (function () {
 
   function mount(canvas, opts) {
     if (!canvas || !window.WebGL2RenderingContext) return null;
-    if (canvas.fitHolo) unmount(canvas);
+    if (canvas.fitHolo) {
+      var data = canvas.getAttribute("data-holo");
+      canvas = unmount(canvas) || canvas;
+      if (data) canvas.setAttribute("data-holo", data);
+    }
     try {
       var h = new Holo(canvas, opts);
       canvas.fitHolo = h;
@@ -969,7 +974,7 @@ var FitHolo = (function () {
   }
 
   function unmount(canvas) {
-    if (!canvas) return;
+    if (!canvas) return null;
     var h = canvas.fitHolo;
     if (h) {
       h.destroy();
@@ -980,6 +985,18 @@ var FitHolo = (function () {
       box.classList.remove("holo-live", "holo-turning");
     }
     canvas.removeAttribute("data-holo");
+    // destroy() loses the WebGL context to free GPU memory, which leaves
+    // that canvas element permanently lost. Swap in a fresh clone so
+    // reopening the modal gets a live WebGL 2 context.
+    if (canvas.parentNode) {
+      var fresh = canvas.cloneNode(false);
+      fresh.removeAttribute("width");
+      fresh.removeAttribute("height");
+      fresh.removeAttribute("data-holo");
+      canvas.replaceWith(fresh);
+      return fresh;
+    }
+    return canvas;
   }
 
   return { refresh: refresh, mount: mount, unmount: unmount };

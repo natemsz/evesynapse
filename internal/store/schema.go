@@ -1409,6 +1409,12 @@ var pgWatchAlertStateSchema string
 //go:embed schema_pg/240_abyssal_value_history.sql
 var pgAbyssalValueHistorySchema string
 
+// Step 241: unconstrained Estimated Value (mark_unconstrained) on
+// market_item_prices and market_region_stats_daily for Trends.
+//
+//go:embed schema_pg/241_mark_unconstrained.sql
+var pgMarkUnconstrainedSchema string
+
 // schemaStep is one numbered file in schema_pg. Steps apply in
 // version order, each exactly once per database; schema_migrations
 // records which ones have landed.
@@ -1676,6 +1682,7 @@ func schemaSteps() []schemaStep {
 		{238, "fit_browse_family_counts", pgFitBrowseFamilyCountsSchema, ""},
 		{239, "watch_alert_state", pgWatchAlertStateSchema, ""},
 		{240, "abyssal_value_history", pgAbyssalValueHistorySchema, ""},
+		{241, "mark_unconstrained", pgMarkUnconstrainedSchema, ""},
 	}
 }
 

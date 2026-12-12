@@ -473,7 +473,7 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
             <span class="fit-ftr-row">
               {{if .ClassLabel}}<span class="fit-ftr-cls ftr-{{.Class}}">{{.ClassLabel}}</span>{{end}}
               <span class="fit-ftr-note{{if .Held}} held{{end}}">{{.Note}}{{if .DPS}}<b>{{.DPS}}</b>{{end}}</span>
-              {{if .CanLaunch}}<button type="button" class="fit-ftr-launch" data-fit-fighter-launch="{{$chip.TypeID}}" title="Load a squadron into the next open launch tube">+ Launch</button>{{end}}
+              {{if or (gt .Squadrons 0) .CanLaunch}}<span class="fit-ftr-acts">{{if gt .Squadrons 0}}<button type="button" class="fit-ftr-recall" data-fit-fighter-recall="{{$chip.TypeID}}" title="Recall one squadron to hangar">− Recall</button>{{end}}{{if .CanLaunch}}<button type="button" class="fit-ftr-launch" data-fit-fighter-launch="{{$chip.TypeID}}" title="Load a squadron into the next open launch tube">+ Launch</button>{{end}}</span>{{end}}
             </span>
             {{if and (not $group.FighterDeck) .Abilities}}<span class="fit-ftr-abil" role="group" aria-label="Abilities">{{range .Abilities}}<button type="button" class="fit-ftr-ab{{if .On}} on{{end}}{{if .Damage}} dmg{{end}}" data-fit-ability="{{.Key}}"{{if .Default}} data-fit-ability-default="1"{{end}}{{if .Prop}} data-fit-ability-prop="1"{{end}} aria-pressed="{{if .On}}true{{else}}false{{end}}" title="{{if .Damage}}Counts toward DPS when on{{else if .Prop}}One movement ability runs at a time{{else}}Switch on or off{{end}}">{{.Name}}</button>{{end}}</span>{{end}}
           </span>{{end}}{{end}}
@@ -520,7 +520,7 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
         <span class="fit-tube-id">TUBE {{.Label}}</span>
         <span class="fit-ftr-cls ftr-{{.Class}}">{{.ClassLabel}}</span>
         <span class="fit-tube-sz{{if .Partial}} partial{{end}}" title="Fighters in squadron">{{.Launched}}/{{.SquadronSize}}</span>
-        {{if not $deck.ReadOnly}}<button type="button" class="fit-tube-clear" data-fit-tube-clear="{{.Tube}}" title="Recall squadron to hangar" aria-label="Recall tube {{.Label}}">×</button>{{end}}
+        {{if not $deck.ReadOnly}}<button type="button" class="fit-tube-clear" data-fit-tube-clear="{{.Tube}}" title="Recall squadron to hangar" aria-label="Recall tube {{.Label}}">Recall</button>{{end}}
       </div>
       <div class="fit-tube-main">
         <img class="fit-tube-icon" src="https://images.evetech.net/types/{{.TypeID}}/icon?size=64" alt="" width="32" height="32" loading="lazy" draggable="false">

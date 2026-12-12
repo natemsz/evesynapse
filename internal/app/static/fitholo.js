@@ -29,7 +29,6 @@ var FitHolo = (function () {
   var CREASE_COS = Math.cos(40 * Math.PI / 180);
   var AUTO_TURN = 2 * Math.PI / 90; // radians a second
   var REVEAL_S = 1.2;
-  var SETTLE_MS = 45000; // the turn and scan rest this long after the last change
   var IDLE_MS = 2500; // after a drag, this long before the idle turn returns
   var MAX_SPIN = 6; // radians a second a release can throw
   var DRIFT = 1.1; // how fast a thrown turn settles, per second
@@ -396,7 +395,6 @@ var FitHolo = (function () {
     this.clock = 0;
     this.reveal = reduced.matches ? 1 : 0;
     this.idleUntil = 0;
-    this.awakeUntil = 0;
     this.visible = true;
     this.geom = null;
     this.colours = { glow: [1, 0.42, 0.1], hi: [1, 0.82, 0.48], lo: [0.84, 0.24, 0.08] };
@@ -438,6 +436,7 @@ var FitHolo = (function () {
       self.geom = geom;
       self.upload(self.geom);
       self.readColours();
+      self.resize();
       if (!reduced.matches) self.reveal = 0;
       self.wake();
       // Fade the canvas in over the still once a frame is up.
@@ -492,7 +491,8 @@ var FitHolo = (function () {
     this.resizer.observe(canvas);
     this.seen = new IntersectionObserver(function (es) {
       self.visible = es[es.length - 1].isIntersecting;
-      self.kick();
+      if (self.visible) self.kick();
+      else self.stop();
     });
     this.seen.observe(canvas);
     if (btn) this.bindButton(btn);
@@ -679,17 +679,14 @@ var FitHolo = (function () {
     this.kick();
   };
 
-  // animating says whether frames keep coming: the assembly, then the
-  // turn and the scan until it settles; with reduced motion only a drag
-  // moves it. A settled hologram draws nothing until something changes.
-  Holo.prototype.animating = function (now) {
-    if (reduced.matches) return false;
-    return this.reveal < 1 || now < this.awakeUntil;
+  // animating says whether frames keep coming: continuously while
+  // visible; with reduced motion only a drag or zoom moves it.
+  Holo.prototype.animating = function () {
+    return !reduced.matches;
   };
 
-  // wake restarts the motion after a change or a drag.
+  // wake restarts the loop after a change, drag, or zoom.
   Holo.prototype.wake = function () {
-    this.awakeUntil = performance.now() + SETTLE_MS;
     this.kick();
   };
 
@@ -960,7 +957,11 @@ var FitHolo = (function () {
 
   function mount(canvas, opts) {
     if (!canvas || !window.WebGL2RenderingContext) return null;
-    if (canvas.fitHolo) unmount(canvas);
+    if (canvas.fitHolo) {
+      var data = canvas.getAttribute("data-holo");
+      canvas = unmount(canvas) || canvas;
+      if (data) canvas.setAttribute("data-holo", data);
+    }
     try {
       var h = new Holo(canvas, opts);
       canvas.fitHolo = h;
@@ -973,7 +974,7 @@ var FitHolo = (function () {
   }
 
   function unmount(canvas) {
-    if (!canvas) return;
+    if (!canvas) return null;
     var h = canvas.fitHolo;
     if (h) {
       h.destroy();
@@ -984,6 +985,18 @@ var FitHolo = (function () {
       box.classList.remove("holo-live", "holo-turning");
     }
     canvas.removeAttribute("data-holo");
+    // destroy() loses the WebGL context to free GPU memory, which leaves
+    // that canvas element permanently lost. Swap in a fresh clone so
+    // reopening the modal gets a live WebGL 2 context.
+    if (canvas.parentNode) {
+      var fresh = canvas.cloneNode(false);
+      fresh.removeAttribute("width");
+      fresh.removeAttribute("height");
+      fresh.removeAttribute("data-holo");
+      canvas.replaceWith(fresh);
+      return fresh;
+    }
+    return canvas;
   }
 
   return { refresh: refresh, mount: mount, unmount: unmount };

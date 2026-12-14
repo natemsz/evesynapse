@@ -273,12 +273,12 @@ func TestRefreshMarketValueMovesSignalParity(t *testing.T) {
 		vol    sql.NullFloat64
 		want   string
 	}{
-		{9001, 100, 120, 120, 100, 90, sql.NullFloat64{Float64: 11.1, Valid: true}, sql.NullFloat64{Float64: 6.0, Valid: true}, "Stretched"},
-		{9002, 100, 103, 103, 100, 90, sql.NullFloat64{Float64: 11.1, Valid: true}, sql.NullFloat64{Float64: 6.0, Valid: true}, "Supported"},
-		{9003, 100, 90, 90, 100, 90, sql.NullFloat64{Float64: 11.1, Valid: true}, sql.NullFloat64{Float64: 6.0, Valid: true}, "Pullback"},
-		{9004, 100, 90, 90, 100, 110, sql.NullFloat64{Float64: -9.1, Valid: true}, sql.NullFloat64{Float64: 6.0, Valid: true}, "Discount"},
-		{9005, 100, 110, 110, 100, 110, sql.NullFloat64{Float64: -9.1, Valid: true}, sql.NullFloat64{Float64: 6.0, Valid: true}, "Rebound"},
-		{9006, 100, 97, 97, 100, 110, sql.NullFloat64{Float64: -9.1, Valid: true}, sql.NullFloat64{Float64: 6.0, Valid: true}, "Falling"},
+		{9001, 100, 120, 120, 100, 90, sql.NullFloat64{Float64: 11.1, Valid: true}, sql.NullFloat64{Float64: 3.0, Valid: true}, "Stretched"},
+		{9002, 100, 103, 103, 100, 90, sql.NullFloat64{Float64: 11.1, Valid: true}, sql.NullFloat64{Float64: 3.0, Valid: true}, "Supported"},
+		{9003, 100, 90, 90, 100, 90, sql.NullFloat64{Float64: 11.1, Valid: true}, sql.NullFloat64{Float64: 3.0, Valid: true}, "Pullback"},
+		{9004, 100, 90, 90, 100, 110, sql.NullFloat64{Float64: -9.1, Valid: true}, sql.NullFloat64{Float64: 3.0, Valid: true}, "Discount"},
+		{9005, 100, 110, 110, 100, 110, sql.NullFloat64{Float64: -9.1, Valid: true}, sql.NullFloat64{Float64: 3.0, Valid: true}, "Rebound"},
+		{9006, 100, 97, 97, 100, 110, sql.NullFloat64{Float64: -9.1, Valid: true}, sql.NullFloat64{Float64: 3.0, Valid: true}, "Falling"},
 		{9007, 100, 100, 100, 100, 99, sql.NullFloat64{Float64: 1.0, Valid: true}, sql.NullFloat64{Float64: 1.0, Valid: true}, "Range"},
 		// No volatility -> 5% default band; trend derived from VWAPs when ma_trend_pct is NULL.
 		{9008, 100, 104, 104, 100, 95, sql.NullFloat64{}, sql.NullFloat64{}, "Supported"},

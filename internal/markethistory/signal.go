@@ -14,12 +14,12 @@ import (
 // positive gap is a price running ahead of what traders paid and a
 // negative one a price that has dropped under it.
 //
-// The gap is judged against the item's own band: one typical daily
-// move, its Volatility (30d), never under 2% (the book's own noise).
-// Without a volatility figure (under 7 traded days) the band is 5%.
-// Band practice in trading (VWAP and Bollinger bands) scales by the
-// instrument's volatility for the same reason: 10% is noise on a thin
-// module and a breakout on a mineral. Label reads the pair at a glance:
+// The gap is judged against the item's own 2-sigma band: twice its
+// Volatility (30d), never under 2% (the book's own noise). Without a
+// volatility figure (under 7 traded days) the band is 5%. Standard
+// VWAP and Bollinger bands use 2 standard deviations for the same
+// reason: 1 sigma is normal in-trend movement, while >2 sigma marks
+// genuine extension. Label reads the pair at a glance:
 //
 //   - Supported: rising, and the value within the band of recent trades.
 //   - Stretched: rising, and the value above the band.
@@ -42,18 +42,19 @@ type ValueTrend struct {
 // The band's floor and its stand-in without a volatility figure, and
 // the trend that counts as moving, all in percent.
 const (
+	ValueBandSigma    = 2.0
 	ValueBandFloor    = 2.0
 	ValueBandNoVol    = 5.0
 	ValueTrendMinimum = 2.0
 )
 
-// ValueBand is the gap counted as in line for an item with the given
-// Volatility (30d) (percent; invalid or 0 when there is none).
+// ValueBand is the 2-sigma gap counted as in line for an item with the
+// given Volatility (30d) (percent; invalid or 0 when there is none).
 func ValueBand(volatility sql.NullFloat64) float64 {
 	if !volatility.Valid || volatility.Float64 <= 0 {
 		return ValueBandNoVol
 	}
-	return math.Max(ValueBandFloor, volatility.Float64)
+	return math.Max(ValueBandFloor, ValueBandSigma*volatility.Float64)
 }
 
 // ReadValueTrend classifies one item; false without an estimated value

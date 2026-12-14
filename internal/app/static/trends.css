@@ -17,6 +17,7 @@
 .tr-modes .pilltabs { margin: 0; }
 
 .tr-chip { cursor: default; color: var(--muted); }
+.tr-summary { margin: 0 0 var(--space-2); color: var(--muted); font-size: var(--fs-sm); }
 .tr-item { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.55rem; min-width: 0; }
 .tr-item-body { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.45rem; min-width: 0; }
 .tr-item img { flex: none; border-radius: var(--r-xs); }
@@ -50,16 +51,16 @@
 }
 
 /* The column the ranking sorts by reads in the highlight. */
+.tr-table[data-rank="sigma"] .tr-sigma,
 .tr-table[data-rank="swing"] .tr-swing,
 .tr-table[data-rank="chg1"] .tr-chg1,
 .tr-table[data-rank="chg7"] .tr-chg7,
 .tr-table[data-rank="chg30"] .tr-chg30,
-.tr-table[data-rank="iskmove"] .tr-iskmove,
-.tr-table[data-rank="profit"] .tr-profit { background: var(--sel-row); }
+.tr-table[data-rank="iskmove"] .tr-iskmove { background: var(--sel-row); }
+.tr-table[data-rank="sigma"] td.tr-sigma,
 .tr-table[data-rank="swing"] td.tr-swing,
-.tr-table[data-rank="iskmove"] td.tr-iskmove,
-.tr-table[data-rank="profit"] td.tr-profit { color: var(--gold); }
-.tr-table[data-rank="confirmed"] .tr-rank { color: var(--gold); font-weight: 600; }
+.tr-table[data-rank="iskmove"] td.tr-iskmove { color: var(--gold); }
+.tr-table[data-rank="sigma"] .tr-rank { color: var(--gold); font-weight: 600; }
 .tr-table th.tr-period-on { color: var(--text-bright); box-shadow: inset 0 -2px 0 var(--accent); }
 
 .tr-note { margin: var(--space-3) 0 0; color: var(--muted); }

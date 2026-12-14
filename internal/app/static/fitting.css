@@ -927,13 +927,64 @@ select.flash { animation: fit-flash 0.7s ease-out; }
 .fit-headsheet-body > :is(.fit-tagsfield, .fit-descfield) input { width: 100%; min-height: 2.75rem; }
 .fit-headsheet-body > .btn { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 2.75rem; margin: 0; }
 #fit-editor.fit-noship .fit-shiponly { display: none !important; }
-/* No hull yet: the explorer alone, on its hulls, nothing of the
-   fit's own (fit.js shows the explorer pane whatever the tab). */
-#fit-editor.fit-noship .fit-wb { display: block; }
-#fit-editor.fit-noship .fit-wb > :not(.fit-cols),
-#fit-editor.fit-noship .fit-wb > .fit-cols > :not(.fit-slots),
-#fit-editor.fit-noship .fit-slots > :not(.fit-browse-slot) { display: none; }
-#fit-editor.fit-noship .fit-slots { max-width: 44rem; }
+/* No hull yet: keep fit-shiponly chrome hidden, and show the full
+   blank 3-column workbench on desktop/tablet so hulls and fits can be
+   clicked or dragged directly onto the fitting wheel. Below 60rem,
+   keep the explorer first without pushing it below an empty ring. */
+@container page (max-width: 59.99rem) {
+  #fit-editor.fit-noship .fit-center-empty,
+  #fit-editor.fit-noship .fit-stats-empty { display: none; }
+}
+.fit-visual-empty .fit-vring-outer {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--ring) 45%, transparent);
+}
+.fit-visual-empty .fit-vring {
+  border-color: color-mix(in srgb, var(--ring) 35%, transparent);
+}
+.fit-visual-empty.drop-ok {
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.fit-visual-empty.drop-ok .fit-vring-outer {
+  border-color: var(--accent);
+}
+.fit-empty-cue {
+  position: absolute;
+  inset: 22%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.4rem;
+  pointer-events: none;
+}
+.fit-empty-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-bright);
+}
+.fit-empty-sub {
+  margin: 0;
+  max-width: 16rem;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.fit-tiles-empty,
+.fit-empty-panel,
+.fit-stats-empty .fit-glance {
+  opacity: 0.6;
+}
+.fit-empty-note {
+  margin: 0.5rem 0 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
 /* The slot chips show under Modules only (fit.js); at desktop widths
    they stay in flow as empty space so filter buttons never shift. */
 .fit-slotchips[hidden] { display: none; }
@@ -1230,15 +1281,15 @@ html.js .fit-win-drone:not(:popover-open) { visibility: visible; }
    the rows the ring and the stats set, and the market tree scrolls
    inside it. */
 @container page (min-width: 64rem) {
-  #fit-editor:not(.fit-full):not(.fit-noship) .fit-wb > .fit-cols > .fit-slots:has(> .fit-browse-slot:not([hidden])) {
+  #fit-editor:not(.fit-full) .fit-wb > .fit-cols > .fit-slots:has(> .fit-browse-slot:not([hidden])) {
     align-self: stretch; contain: size; min-height: 20rem;
     display: flex; flex-direction: column;
   }
-  #fit-editor:not(.fit-full):not(.fit-noship) .fit-slots > .fit-browse-slot:not([hidden]),
-  #fit-editor:not(.fit-full):not(.fit-noship) .fit-slots .fit-browse {
+  #fit-editor:not(.fit-full) .fit-slots > .fit-browse-slot:not([hidden]),
+  #fit-editor:not(.fit-full) .fit-slots .fit-browse {
     flex: 1 1 0; min-height: 0; display: flex; flex-direction: column;
   }
-  #fit-editor:not(.fit-full):not(.fit-noship) .fit-slots .fit-browse-tree { flex: 1 1 0; min-height: 0; max-height: none; }
+  #fit-editor:not(.fit-full) .fit-slots .fit-browse-tree { flex: 1 1 0; min-height: 0; max-height: none; }
 }
 /* A mid-size page (a laptop, a tablet, a folding phone open) keeps
    the explorer and the ring side by side, and the stats become a

@@ -2739,7 +2739,7 @@ if (typeof module !== "undefined" && module.exports) {
     var fam = modFamily;
     if (browseHint) {
       browseHint.textContent = fam === "ship"
-        ? (state.shipTypeId ? "Tap a hull to start a new fit on it, or a fit to open it." : "Pick a hull to start fitting, or open one of your fits.")
+        ? (state.shipTypeId ? "Tap a hull or drag it onto the ring to start a new fit, or tap a fit to open it." : "Click a hull or fit, or drag it onto the fitting wheel.")
         : fam === "any" ? "Tap to put it in the cargo hold, or search."
         : fam === "charge" ? "Tap to load every weapon that takes it, or drag onto a weapon."
         : fam === "implant" ? "Tap to plug it into its slot."

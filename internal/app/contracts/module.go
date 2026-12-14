@@ -30,7 +30,10 @@ var Module = module.Module{
 	Snapshots:      []string{esi.SnapContracts},
 	BriefingTopics: []module.BriefingTopicDecl{{ID: "contracts", Title: "Contract deadlines"}},
 	Activities:     []string{"market"},
-	Sitemap:        []module.SitemapEntry{{Path: "/contracts/search/", ChangeFreq: "daily", Priority: "0.7"}},
+	Sitemap: []module.SitemapEntry{
+		{Path: "/contracts/search/", ChangeFreq: "daily", Priority: "0.7"},
+		{Path: "/market/abyssal/", ChangeFreq: "daily", Priority: "0.7"},
+	},
 	Nav: []module.NavSection{
 		{
 			Section: "market",
@@ -41,7 +44,8 @@ var Module = module.Module{
 		{
 			Section: "market",
 			Entries: []module.NavEntry{
-				{Href: "/contracts/search/", Label: "Contract Search", Pages: []string{"contract_search.html", "contract_detail.html", "abyssal_item.html"}, After: "/market/"},
+				{Href: "/contracts/search/", Label: "Contract Search", Pages: []string{"contract_search.html", "contract_detail.html"}, After: "/market/"},
+				{Href: "/market/abyssal/", Label: "Abyssal Market", Pages: []string{"abyssal_marketplace.html", "abyssal_item.html"}, After: "/contracts/search/"},
 			},
 		},
 		{
@@ -67,6 +71,8 @@ var Module = module.Module{
 		anon.Get("/contracts/search/rolls.json", h((*mod).handleRollCatalog))
 		anon.Get("/contracts/search/{contractID}/", h((*mod).handleContractDetail))
 		anon.Get("/contracts/search/{contractID}/panel", h((*mod).handleContractPanel))
+		// Abyssal Marketplace: browse all stored rolled items (listed or off market).
+		anon.Get("/market/abyssal/", h((*mod).handleAbyssalMarketplace))
 		// A rolled (abyssal) item's own page: the exact roll, read
 		// from the same stored corpus as the contract pages.
 		anon.Get("/items/abyssal/{itemID}/", h((*mod).handleAbyssalItem))
@@ -81,6 +87,7 @@ var Module = module.Module{
 		{Template: "contracts.html", Section: "market"},
 		{Template: "contract_search.html", Section: "market"},
 		{Template: "contract_detail.html", Section: "market"},
+		{Template: "abyssal_marketplace.html", Section: "market"},
 		{Template: "abyssal_item.html", Section: "market"},
 		{Template: "corp_contracts.html", Section: "corporation"},
 	},
@@ -95,6 +102,7 @@ type PageData struct {
 	ContractDetail *detailView
 	ContractPanel  *panelView
 	AbyssalItem    *abyssalItemView
+	AbyssalMarket  *abyssalMarketView
 	// The corporation's contracts: the page head and gates in
 	// CorpContracts, the list itself in Contracts like the pilot page.
 	CorpContracts *corpContractsView

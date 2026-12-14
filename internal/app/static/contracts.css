@@ -1142,3 +1142,35 @@
 .ai-status { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
 .ai-status.is-open { color: var(--deal); }
 .ai-status.is-sold { color: var(--gold); }
+
+/* --- Abyssal Marketplace (/market/abyssal/) --- */
+.abm-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
+.abm-filters > label { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 10rem; min-width: 0; }
+.abm-filters > label small { color: var(--muted); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; }
+.abm-filters > label :is(select, input) { width: 100%; box-sizing: border-box; }
+.abm-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.abm-toolbar .l-seg { margin: 0; }
+.abm-toolbar-act { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }
+.abm-table { width: 100%; }
+.abm-row { cursor: pointer; }
+.abm-itemcell { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; }
+.abm-icon { flex: none; border-radius: var(--r-xs); border: 1px solid var(--hairline); background: var(--panel); margin-top: 0.1rem; }
+.abm-itemtext { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.abm-name { font-weight: 600; color: var(--text-bright); }
+.abm-sub { font-size: var(--fs-xs); color: var(--muted); }
+.abm-rolls { margin-top: 0.2rem; }
+.abm-statuscell { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 0.15rem; }
+.abm-openbtn { margin-top: 0.1rem; }
+.abm-deal-good { color: var(--deal); }
+.abm-score-high { border-color: color-mix(in srgb, var(--deal) 55%, transparent); color: var(--deal); }
+.abm-score-mid { border-color: color-mix(in srgb, var(--gold) 55%, transparent); color: var(--gold); }
+.abm-empty { margin: var(--space-3) 0; color: var(--muted); }
+.abm-estbox { display: flex; flex-direction: column; gap: 0.2rem; margin: var(--space-3) 0; padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); }
+.abm-estval { font-family: var(--font-num); font-size: var(--fs-2xl); font-weight: var(--fw-num-strong); color: var(--text-bright); font-variant-numeric: tabular-nums; }
+.abm-insp-act { margin-bottom: var(--space-3); }
+.abm-h { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.abm-simlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.abm-simlist li { padding: var(--space-2) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface-inset); display: flex; flex-direction: column; gap: 0.2rem; }
+.abm-simrow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.abm-simrow a { font-weight: 600; color: var(--text-bright); }
+.abm-simmeta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }

@@ -3326,6 +3326,7 @@
     { name: "PI Planner", url: "/industry/pi/" },
     { name: "Market", url: "/market/" },
     { name: "Contract Search", url: "/contracts/search/" },
+    { name: "Abyssal Market", url: "/market/abyssal/" },
     { name: "LP Store", url: "/market/lp/" },
     { name: "Market Trends", url: "/market/trends/" },
     { name: "Sector HMAP", url: "/market/heatmap/" },

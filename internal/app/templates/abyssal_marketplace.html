@@ -1,0 +1,164 @@
+{{define "title"}}Abyssal Market{{end}}
+{{define "pagetitle"}}<h1><span class="gt">Abyssal Market</span></h1>{{end}}
+{{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
+{{define "content"}}
+{{with .AbyssalMarket}}{{$v := .}}
+<div class="l-page">
+<p class="prose">Browse every rolled abyssal module in our database, listed or off market. Inspect rolls and valuations, jump straight to live contracts, or find similar rolls currently listed when an item is gone.</p>
+
+<form method="get" action="/market/abyssal/" class="l-panel l-focus abm-filters" data-auto-submit>
+  {{if ne .ListedMode "all"}}<input type="hidden" name="status" value="{{.ListedMode}}">{{end}}
+  <label><small>Module family</small>
+    <select name="family">
+      <option value="">All families</option>
+      {{range .Families}}<option value="{{.Slug}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+  </label>
+  <label><small>Module or base name</small>
+    <input type="text" name="source_q" value="{{.SourceQ}}" placeholder="e.g. Federation Navy, 50MN">
+  </label>
+  <label><small>Min roll score</small>
+    <select name="score_min">
+      {{range .ScoreOpts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+  </label>
+  <label><small>Est. min ISK</small>
+    <input type="text" name="est_min" value="{{.EstMin}}" placeholder="e.g. 100m">
+  </label>
+  <label><small>Est. max ISK</small>
+    <input type="text" name="est_max" value="{{.EstMax}}" placeholder="e.g. 2b">
+  </label>
+  <label><small>Sort by</small>
+    <select name="sort">
+      {{range .Sorts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+  </label>
+  <button class="btn" type="submit">Filter</button>
+</form>
+
+<div class="abm-toolbar">
+  <div class="l-seg" role="navigation" aria-label="Listing status">
+    {{range .StatusTabs}}<a href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+  </div>
+  <div class="abm-toolbar-act">
+    {{if or .Family .SourceQ .ScoreMin .EstMin .EstMax .HasRollBands}}<a class="btn btn-quiet small" href="{{.ClearHref}}">Reset filters</a>{{end}}
+    <a class="btn btn-quiet small" href="{{.ContractsHref}}">Open in Contract Search →</a>
+  </div>
+</div>
+
+<div class="l-console abm" data-depth="{{.Depth}}" data-insp="over" data-land-top>
+<div class="l-panes">
+<section class="l-pane l-pane--main" aria-label="Rolled abyssal items">
+  <div class="l-pane-bar abm-bar">
+    <h2 class="l-pane-title">{{.TotalLabel}} rolled {{if eq .Total 1}}item{{else}}items{{end}}</h2>
+    {{if .HasRollBands}}<span class="fchip">Roll band filters active</span>{{end}}
+  </div>
+  {{if .Rows}}
+  <div class="tw">
+  <table class="abm-table">
+    <thead>
+      <tr>
+        <th class="card-title">Item</th>
+        <th class="mt-num">Roll score</th>
+        <th class="mt-num">Our estimate</th>
+        <th class="mt-num">Market status</th>
+        <th class="mt-num">Last seen</th>
+      </tr>
+    </thead>
+    <tbody>
+    {{range .Rows}}
+      <tr class="abm-row{{if .Picked}} yours{{end}}" data-row-sel data-sel="{{.PickHref}}">
+        <td>
+          <div class="abm-itemcell">
+            <img class="abm-icon" src="{{typeIcon .TypeID 64}}" alt="" width="32" height="32" loading="lazy" data-fallback-src="/static/img/item.svg">
+            <div class="abm-itemtext">
+              <a class="abm-name" href="{{.ItemHref}}">{{.Name}}</a>
+              {{if or .SourceName .MutatorName}}<span class="abm-sub">{{if .SourceName}}{{.SourceName}}{{end}}{{if and .SourceName .MutatorName}} · {{end}}{{if .MutatorName}}{{.MutatorName}}{{end}}</span>{{end}}
+              {{if .Rolls.Rows}}<div class="abm-rolls">{{template "ui-rolls" .Rolls}}</div>{{end}}
+            </div>
+          </div>
+        </td>
+        <td class="mt-num">{{if .HasScore}}<span class="cs-gchip abm-score-{{.ScoreTier}}">{{.ScoreText}}</span>{{else}}<span class="muted">-</span>{{end}}</td>
+        <td class="mt-num">{{if .HasEst}}{{.EstText}}{{else}}<span class="muted">Not estimated</span>{{end}}</td>
+        <td class="mt-num">
+          {{if .Listed}}
+          <div class="abm-statuscell">
+            <span class="ai-state is-open">{{if .AskText}}{{.AskText}}{{else}}Listed now{{end}}</span>
+            {{if .DealText}}<small class="{{if .DealGood}}abm-deal-good{{else}}muted{{end}}">{{.DealText}}</small>{{end}}
+            <a class="btn btn-quiet small abm-openbtn" href="{{.ContractHref}}">Contract</a>
+          </div>
+          {{else}}
+          <span class="ai-state">Off market</span>
+          {{end}}
+        </td>
+        <td class="mt-num"><small class="muted">{{.LastSeen}}</small></td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{template "pager" .Pager}}
+  {{else}}
+  <p class="prose abm-empty">No rolled abyssal items match these filters. Try widening the roll score, estimate band, or switching status to All rolls.</p>
+  {{end}}
+</section>
+
+{{with .Insp}}
+<aside class="l-pane l-pane--insp insp abm-insp" aria-label="Selected rolled item">
+  <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="{{$v.CloseHref}}">Results</a><a class="l-close" href="{{$v.CloseHref}}" aria-label="Close item">&#10005;</a></div>
+  <div class="insp-head">
+    <img src="{{typeIcon .TypeID 64}}" alt="" width="48" height="48" loading="lazy" data-fallback-src="/static/img/item.svg">
+    <div class="insp-titles">
+      <h3><a href="{{.ItemHref}}">{{.Name}}</a></h3>
+      {{with .Panel}}<p class="ai-from">From <a href="/items/type/{{.SourceTypeID}}/">{{.SourceName}}</a> with <a href="/items/type/{{.MutatorTypeID}}/">{{.MutatorName}}</a></p>{{end}}
+    </div>
+  </div>
+  {{with .Panel}}
+  <div class="abm-estbox">
+    <span class="l-stat-label">Our estimate</span>
+    {{if .HasEstimate}}<span class="abm-estval">{{.Estimate}} ISK</span>{{if .HasRange}}<span class="muted">Likely {{.EstLow}} to {{.EstHigh}} ISK</span>{{end}}{{else}}<span class="muted">Not estimated yet</span>{{end}}
+    {{if .HasScore}}<span class="cs-gchip">Roll {{.ScoreText}}</span>{{end}}
+  </div>
+  {{end}}
+  <div class="cd-actions abm-insp-act">
+    {{if .Listed}}
+    <a class="btn" href="{{.ContractHref}}">Open contract{{if .AskText}} ({{.AskText}}){{end}}</a>
+    <a class="btn btn-quiet" href="{{.ItemHref}}">Full item page</a>
+    {{else}}
+    <a class="btn" href="{{.ItemHref}}">Full item page</a>
+    <a class="btn btn-quiet" href="{{.SimilarHref}}">Find similar in contracts</a>
+    {{end}}
+  </div>
+  {{with .Panel}}{{with .Rolled}}
+  <h4 class="abm-h">Rolls</h4>
+  {{template "ui-rolls" .Full}}
+  {{end}}{{end}}
+  {{if not .Listed}}
+  <h4 class="abm-h">Similar items listed now</h4>
+  {{if .SimilarListed}}
+  <ul class="abm-simlist">
+    {{range .SimilarListed}}
+    <li>
+      <div class="abm-simrow">
+        <a href="{{.ItemHref}}">{{.Name}}</a>
+        {{if .HasScore}}<span class="cs-gchip">Roll {{.ScoreText}}</span>{{end}}
+      </div>
+      <div class="abm-simmeta">
+        <span>{{if .AskText}}{{.AskText}}{{else}}Listed{{end}}{{if .SourceName}} · {{.SourceName}}{{end}}</span>
+        <a href="{{.ContractHref}}">Contract →</a>
+      </div>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="cd-note">No similar rolls of this module are listed on public contracts right now.</p>
+  {{end}}
+  {{end}}
+</aside>
+<a class="l-scrim" href="{{$v.CloseHref}}" aria-label="Close item" tabindex="-1"></a>
+{{end}}
+</div>
+</div>
+</div>
+{{end}}
+{{end}}

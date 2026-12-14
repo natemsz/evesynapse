@@ -43,6 +43,9 @@ type abyssalItemView struct {
 	FirstSeen, LastSeen string
 	// SimilarHref is contract search for other rolls of the module.
 	SimilarHref string
+	// SimilarListed holds up to 5 similar rolls currently on public
+	// contracts when this item is not listed right now.
+	SimilarListed []similarListedItem
 }
 
 // abyssalListing is one contract the item was seen in.
@@ -177,6 +180,9 @@ func (app *mod) buildAbyssalItemView(ctx context.Context, itemID int64, now time
 	}
 	if c, ok := buildAbyssalChart(chartDays, asks, now); ok {
 		view.Chart = c
+	}
+	if len(view.Open) == 0 {
+		view.SimilarListed = app.loadSimilarListedAbyssal(ctx, ab, now)
 	}
 	return view, true
 }

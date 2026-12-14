@@ -34,6 +34,67 @@ func (q *Queries) CountAbyssalMappingsByMutator(ctx context.Context, mutatorType
 	return count, err
 }
 
+const countAbyssalMarketplace = `-- name: CountAbyssalMarketplace :one
+SELECT COUNT(*)::bigint AS total
+FROM abyssal_items a
+LEFT JOIN sde_types t ON t.type_id = a.type_id
+LEFT JOIN sde_types st ON st.type_id = a.source_type_id
+WHERE ($1::text = '' OR a.family = $1::text)
+  AND ($2::bigint <= 0 OR a.type_id = $2::bigint)
+  AND ($3::text = ''
+       OR COALESCE(st.name, '') ILIKE '%' || $3::text || '%'
+       OR COALESCE(t.name, '') ILIKE '%' || $3::text || '%')
+  AND ($4::double precision < 0 OR a.score >= $4::double precision)
+  AND ($5::double precision < 0 OR a.est_value >= $5::double precision)
+  AND ($6::double precision < 0 OR a.est_value <= $6::double precision)
+  AND ($7::text = 'all'
+       OR ($7::text = 'listed' AND EXISTS (
+             SELECT 1 FROM pub_contract_items i
+             JOIN pub_contracts c ON c.contract_id = i.contract_id
+             WHERE i.item_id = a.item_id AND i.is_included
+               AND c.departed_at IS NULL AND c.date_expired > $8::timestamptz))
+       OR ($7::text = 'unlisted' AND NOT EXISTS (
+             SELECT 1 FROM pub_contract_items i
+             JOIN pub_contracts c ON c.contract_id = i.contract_id
+             WHERE i.item_id = a.item_id AND i.is_included
+               AND c.departed_at IS NULL AND c.date_expired > $8::timestamptz)))
+  AND ($9::jsonb = '{}'::jsonb OR NOT EXISTS (
+        SELECT 1 FROM jsonb_each($9::jsonb) AS rb(attr_key, band)
+        WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                < (rb.band ->> 0)::double precision
+           OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                > (rb.band ->> 1)::double precision))
+`
+
+type CountAbyssalMarketplaceParams struct {
+	AbFamily   string          `json:"ab_family"`
+	ItemTypeID int64           `json:"item_type_id"`
+	SourceQ    string          `json:"source_q"`
+	ScoreMin   float64         `json:"score_min"`
+	EstMin     float64         `json:"est_min"`
+	EstMax     float64         `json:"est_max"`
+	ListedMode string          `json:"listed_mode"`
+	NowAt      time.Time       `json:"now_at"`
+	RollBands  json.RawMessage `json:"roll_bands"`
+}
+
+func (q *Queries) CountAbyssalMarketplace(ctx context.Context, arg CountAbyssalMarketplaceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAbyssalMarketplace,
+		arg.AbFamily,
+		arg.ItemTypeID,
+		arg.SourceQ,
+		arg.ScoreMin,
+		arg.EstMin,
+		arg.EstMax,
+		arg.ListedMode,
+		arg.NowAt,
+		arg.RollBands,
+	)
+	var total int64
+	err := row.Scan(&total)
+	return total, err
+}
+
 const countAbyssalRanges = `-- name: CountAbyssalRanges :one
 SELECT COUNT(*) FROM abyssal_ranges
 `
@@ -2666,6 +2727,90 @@ func (q *Queries) ListSDERegionIDs(ctx context.Context) ([]int64, error) {
 	return items, nil
 }
 
+const listSimilarListedAbyssalItems = `-- name: ListSimilarListedAbyssalItems :many
+SELECT a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.family,
+       a.score, a.est_value, a.percentiles, a.attributes,
+       c.contract_id, c.price, c.type AS contract_type, c.region_id
+FROM pub_contracts c
+JOIN pub_contract_items i ON i.contract_id = c.contract_id AND i.is_included
+JOIN abyssal_items a ON a.item_id = i.item_id
+WHERE c.departed_at IS NULL
+  AND c.date_expired > $1::timestamptz
+  AND a.type_id = $2::bigint
+  AND a.item_id <> $3::bigint
+  AND ($4::text = '' OR a.family = $4::text)
+ORDER BY ABS(COALESCE(a.score, 0) - $5::double precision) ASC,
+         c.price ASC, c.contract_id ASC
+LIMIT 5
+`
+
+type ListSimilarListedAbyssalItemsParams struct {
+	NowAt         time.Time `json:"now_at"`
+	TypeID        int64     `json:"type_id"`
+	ExcludeItemID int64     `json:"exclude_item_id"`
+	Family        string    `json:"family"`
+	TargetScore   float64   `json:"target_score"`
+}
+
+type ListSimilarListedAbyssalItemsRow struct {
+	ItemID        int64           `json:"item_id"`
+	TypeID        int64           `json:"type_id"`
+	SourceTypeID  int64           `json:"source_type_id"`
+	MutatorTypeID int64           `json:"mutator_type_id"`
+	Family        string          `json:"family"`
+	Score         sql.NullFloat64 `json:"score"`
+	EstValue      sql.NullFloat64 `json:"est_value"`
+	Percentiles   json.RawMessage `json:"percentiles"`
+	Attributes    json.RawMessage `json:"attributes"`
+	ContractID    int64           `json:"contract_id"`
+	Price         float64         `json:"price"`
+	ContractType  string          `json:"contract_type"`
+	RegionID      int64           `json:"region_id"`
+}
+
+// Currently-listed open contracts holding the same abyssal module type
+// with nearest roll profile, for suggesting alternatives when an item
+// is not listed right now.
+func (q *Queries) ListSimilarListedAbyssalItems(ctx context.Context, arg ListSimilarListedAbyssalItemsParams) ([]ListSimilarListedAbyssalItemsRow, error) {
+	rows, err := q.db.Query(ctx, listSimilarListedAbyssalItems,
+		arg.NowAt,
+		arg.TypeID,
+		arg.ExcludeItemID,
+		arg.Family,
+		arg.TargetScore,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSimilarListedAbyssalItemsRow
+	for rows.Next() {
+		var i ListSimilarListedAbyssalItemsRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.TypeID,
+			&i.SourceTypeID,
+			&i.MutatorTypeID,
+			&i.Family,
+			&i.Score,
+			&i.EstValue,
+			&i.Percentiles,
+			&i.Attributes,
+			&i.ContractID,
+			&i.Price,
+			&i.ContractType,
+			&i.RegionID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markAbyssalSaleProbed = `-- name: MarkAbyssalSaleProbed :exec
 UPDATE abyssal_sightings SET sale_probed_at = $1::timestamptz,
     sale_probe_status = $2::bigint
@@ -2852,6 +2997,161 @@ type ReplacePublicStructuresParams struct {
 func (q *Queries) ReplacePublicStructures(ctx context.Context, arg ReplacePublicStructuresParams) error {
 	_, err := q.db.Exec(ctx, replacePublicStructures, arg.RefreshedAt, arg.Ids)
 	return err
+}
+
+const searchAbyssalMarketplace = `-- name: SearchAbyssalMarketplace :many
+SELECT
+    a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.family,
+    a.score, a.est_value, a.est_low, a.est_high, a.est_basis,
+    a.attributes, a.percentiles, a.derived_stats, a.last_seen_at,
+    COALESCE(t.name, '')::text AS item_name,
+    COALESCE(st.name, '')::text AS source_name,
+    COALESCE(mt.name, '')::text AS mutator_name,
+    COALESCE(oc.contract_id, 0)::bigint AS open_contract_id,
+    COALESCE(oc.price, 0)::double precision AS open_price,
+    COALESCE(oc.contract_type, '')::text AS open_type,
+    COALESCE(oc.region_id, 0)::bigint AS open_region_id
+FROM abyssal_items a
+LEFT JOIN sde_types t ON t.type_id = a.type_id
+LEFT JOIN sde_types st ON st.type_id = a.source_type_id
+LEFT JOIN sde_types mt ON mt.type_id = a.mutator_type_id
+LEFT JOIN LATERAL (
+    SELECT c.contract_id, c.price, c.type AS contract_type, c.region_id
+    FROM pub_contract_items i
+    JOIN pub_contracts c ON c.contract_id = i.contract_id
+    WHERE i.item_id = a.item_id
+      AND i.is_included
+      AND c.departed_at IS NULL
+      AND c.date_expired > $1::timestamptz
+    ORDER BY c.price ASC, c.contract_id ASC
+    LIMIT 1
+) oc ON TRUE
+WHERE ($2::text = '' OR a.family = $2::text)
+  AND ($3::bigint <= 0 OR a.type_id = $3::bigint)
+  AND ($4::text = ''
+       OR COALESCE(st.name, '') ILIKE '%' || $4::text || '%'
+       OR COALESCE(t.name, '') ILIKE '%' || $4::text || '%')
+  AND ($5::double precision < 0 OR a.score >= $5::double precision)
+  AND ($6::double precision < 0 OR a.est_value >= $6::double precision)
+  AND ($7::double precision < 0 OR a.est_value <= $7::double precision)
+  AND ($8::text = 'all'
+       OR ($8::text = 'listed' AND oc.contract_id IS NOT NULL)
+       OR ($8::text = 'unlisted' AND oc.contract_id IS NULL))
+  AND ($9::jsonb = '{}'::jsonb OR NOT EXISTS (
+        SELECT 1 FROM jsonb_each($9::jsonb) AS rb(attr_key, band)
+        WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                < (rb.band ->> 0)::double precision
+           OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                > (rb.band ->> 1)::double precision))
+ORDER BY
+    CASE WHEN $10::text = 'score' THEN a.score END DESC NULLS LAST,
+    CASE WHEN $10::text = 'est_desc' THEN a.est_value END DESC NULLS LAST,
+    CASE WHEN $10::text = 'price_asc' THEN (CASE WHEN oc.contract_id IS NOT NULL THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN $10::text = 'price_asc' THEN oc.price END ASC NULLS LAST,
+    CASE WHEN $10::text = 'deal' THEN (CASE WHEN oc.contract_id IS NOT NULL AND oc.price > 0 AND a.est_value > 0 THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN $10::text = 'deal' THEN (CASE WHEN oc.price > 0 AND a.est_value > 0 THEN oc.price / a.est_value END) END ASC NULLS LAST,
+    CASE WHEN $10::text = 'newest' THEN a.last_seen_at END DESC NULLS LAST,
+    a.score DESC NULLS LAST,
+    a.est_value DESC NULLS LAST,
+    a.item_id DESC
+LIMIT $12::integer
+OFFSET $11::integer
+`
+
+type SearchAbyssalMarketplaceParams struct {
+	NowAt      time.Time       `json:"now_at"`
+	AbFamily   string          `json:"ab_family"`
+	ItemTypeID int64           `json:"item_type_id"`
+	SourceQ    string          `json:"source_q"`
+	ScoreMin   float64         `json:"score_min"`
+	EstMin     float64         `json:"est_min"`
+	EstMax     float64         `json:"est_max"`
+	ListedMode string          `json:"listed_mode"`
+	RollBands  json.RawMessage `json:"roll_bands"`
+	SortBy     string          `json:"sort_by"`
+	PageOffset int32           `json:"page_offset"`
+	PageLimit  int32           `json:"page_limit"`
+}
+
+type SearchAbyssalMarketplaceRow struct {
+	ItemID         int64           `json:"item_id"`
+	TypeID         int64           `json:"type_id"`
+	SourceTypeID   int64           `json:"source_type_id"`
+	MutatorTypeID  int64           `json:"mutator_type_id"`
+	Family         string          `json:"family"`
+	Score          sql.NullFloat64 `json:"score"`
+	EstValue       sql.NullFloat64 `json:"est_value"`
+	EstLow         sql.NullFloat64 `json:"est_low"`
+	EstHigh        sql.NullFloat64 `json:"est_high"`
+	EstBasis       string          `json:"est_basis"`
+	Attributes     json.RawMessage `json:"attributes"`
+	Percentiles    json.RawMessage `json:"percentiles"`
+	DerivedStats   json.RawMessage `json:"derived_stats"`
+	LastSeenAt     time.Time       `json:"last_seen_at"`
+	ItemName       string          `json:"item_name"`
+	SourceName     string          `json:"source_name"`
+	MutatorName    string          `json:"mutator_name"`
+	OpenContractID int64           `json:"open_contract_id"`
+	OpenPrice      float64         `json:"open_price"`
+	OpenType       string          `json:"open_type"`
+	OpenRegionID   int64           `json:"open_region_id"`
+}
+
+// Paginated browse over all stored rolled abyssal items (listed or off-market),
+// joined with the cheapest currently-open public contract holding each item.
+func (q *Queries) SearchAbyssalMarketplace(ctx context.Context, arg SearchAbyssalMarketplaceParams) ([]SearchAbyssalMarketplaceRow, error) {
+	rows, err := q.db.Query(ctx, searchAbyssalMarketplace,
+		arg.NowAt,
+		arg.AbFamily,
+		arg.ItemTypeID,
+		arg.SourceQ,
+		arg.ScoreMin,
+		arg.EstMin,
+		arg.EstMax,
+		arg.ListedMode,
+		arg.RollBands,
+		arg.SortBy,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SearchAbyssalMarketplaceRow
+	for rows.Next() {
+		var i SearchAbyssalMarketplaceRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.TypeID,
+			&i.SourceTypeID,
+			&i.MutatorTypeID,
+			&i.Family,
+			&i.Score,
+			&i.EstValue,
+			&i.EstLow,
+			&i.EstHigh,
+			&i.EstBasis,
+			&i.Attributes,
+			&i.Percentiles,
+			&i.DerivedStats,
+			&i.LastSeenAt,
+			&i.ItemName,
+			&i.SourceName,
+			&i.MutatorName,
+			&i.OpenContractID,
+			&i.OpenPrice,
+			&i.OpenType,
+			&i.OpenRegionID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const searchPublicContracts = `-- name: SearchPublicContracts :many

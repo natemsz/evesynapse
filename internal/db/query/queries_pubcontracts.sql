@@ -1489,3 +1489,113 @@ WHERE family = $1;
 -- contracts, without running the search. A primary key max is an
 -- index read.
 SELECT COALESCE(MAX(contract_id), 0)::bigint AS newest FROM pub_contracts;
+
+-- name: SearchAbyssalMarketplace :many
+-- Paginated browse over all stored rolled abyssal items (listed or off-market),
+-- joined with the cheapest currently-open public contract holding each item.
+SELECT
+    a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.family,
+    a.score, a.est_value, a.est_low, a.est_high, a.est_basis,
+    a.attributes, a.percentiles, a.derived_stats, a.last_seen_at,
+    COALESCE(t.name, '')::text AS item_name,
+    COALESCE(st.name, '')::text AS source_name,
+    COALESCE(mt.name, '')::text AS mutator_name,
+    COALESCE(oc.contract_id, 0)::bigint AS open_contract_id,
+    COALESCE(oc.price, 0)::double precision AS open_price,
+    COALESCE(oc.contract_type, '')::text AS open_type,
+    COALESCE(oc.region_id, 0)::bigint AS open_region_id
+FROM abyssal_items a
+LEFT JOIN sde_types t ON t.type_id = a.type_id
+LEFT JOIN sde_types st ON st.type_id = a.source_type_id
+LEFT JOIN sde_types mt ON mt.type_id = a.mutator_type_id
+LEFT JOIN LATERAL (
+    SELECT c.contract_id, c.price, c.type AS contract_type, c.region_id
+    FROM pub_contract_items i
+    JOIN pub_contracts c ON c.contract_id = i.contract_id
+    WHERE i.item_id = a.item_id
+      AND i.is_included
+      AND c.departed_at IS NULL
+      AND c.date_expired > sqlc.arg(now_at)::timestamptz
+    ORDER BY c.price ASC, c.contract_id ASC
+    LIMIT 1
+) oc ON TRUE
+WHERE (sqlc.arg(ab_family)::text = '' OR a.family = sqlc.arg(ab_family)::text)
+  AND (sqlc.arg(item_type_id)::bigint <= 0 OR a.type_id = sqlc.arg(item_type_id)::bigint)
+  AND (sqlc.arg(source_q)::text = ''
+       OR COALESCE(st.name, '') ILIKE '%' || sqlc.arg(source_q)::text || '%'
+       OR COALESCE(t.name, '') ILIKE '%' || sqlc.arg(source_q)::text || '%')
+  AND (sqlc.arg(score_min)::double precision < 0 OR a.score >= sqlc.arg(score_min)::double precision)
+  AND (sqlc.arg(est_min)::double precision < 0 OR a.est_value >= sqlc.arg(est_min)::double precision)
+  AND (sqlc.arg(est_max)::double precision < 0 OR a.est_value <= sqlc.arg(est_max)::double precision)
+  AND (sqlc.arg(listed_mode)::text = 'all'
+       OR (sqlc.arg(listed_mode)::text = 'listed' AND oc.contract_id IS NOT NULL)
+       OR (sqlc.arg(listed_mode)::text = 'unlisted' AND oc.contract_id IS NULL))
+  AND (sqlc.arg(roll_bands)::jsonb = '{}'::jsonb OR NOT EXISTS (
+        SELECT 1 FROM jsonb_each(sqlc.arg(roll_bands)::jsonb) AS rb(attr_key, band)
+        WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                < (rb.band ->> 0)::double precision
+           OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                > (rb.band ->> 1)::double precision))
+ORDER BY
+    CASE WHEN sqlc.arg(sort_by)::text = 'score' THEN a.score END DESC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'est_desc' THEN a.est_value END DESC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'price_asc' THEN (CASE WHEN oc.contract_id IS NOT NULL THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN sqlc.arg(sort_by)::text = 'price_asc' THEN oc.price END ASC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'deal' THEN (CASE WHEN oc.contract_id IS NOT NULL AND oc.price > 0 AND a.est_value > 0 THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN sqlc.arg(sort_by)::text = 'deal' THEN (CASE WHEN oc.price > 0 AND a.est_value > 0 THEN oc.price / a.est_value END) END ASC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'newest' THEN a.last_seen_at END DESC NULLS LAST,
+    a.score DESC NULLS LAST,
+    a.est_value DESC NULLS LAST,
+    a.item_id DESC
+LIMIT sqlc.arg(page_limit)::integer
+OFFSET sqlc.arg(page_offset)::integer;
+
+-- name: CountAbyssalMarketplace :one
+SELECT COUNT(*)::bigint AS total
+FROM abyssal_items a
+LEFT JOIN sde_types t ON t.type_id = a.type_id
+LEFT JOIN sde_types st ON st.type_id = a.source_type_id
+WHERE (sqlc.arg(ab_family)::text = '' OR a.family = sqlc.arg(ab_family)::text)
+  AND (sqlc.arg(item_type_id)::bigint <= 0 OR a.type_id = sqlc.arg(item_type_id)::bigint)
+  AND (sqlc.arg(source_q)::text = ''
+       OR COALESCE(st.name, '') ILIKE '%' || sqlc.arg(source_q)::text || '%'
+       OR COALESCE(t.name, '') ILIKE '%' || sqlc.arg(source_q)::text || '%')
+  AND (sqlc.arg(score_min)::double precision < 0 OR a.score >= sqlc.arg(score_min)::double precision)
+  AND (sqlc.arg(est_min)::double precision < 0 OR a.est_value >= sqlc.arg(est_min)::double precision)
+  AND (sqlc.arg(est_max)::double precision < 0 OR a.est_value <= sqlc.arg(est_max)::double precision)
+  AND (sqlc.arg(listed_mode)::text = 'all'
+       OR (sqlc.arg(listed_mode)::text = 'listed' AND EXISTS (
+             SELECT 1 FROM pub_contract_items i
+             JOIN pub_contracts c ON c.contract_id = i.contract_id
+             WHERE i.item_id = a.item_id AND i.is_included
+               AND c.departed_at IS NULL AND c.date_expired > sqlc.arg(now_at)::timestamptz))
+       OR (sqlc.arg(listed_mode)::text = 'unlisted' AND NOT EXISTS (
+             SELECT 1 FROM pub_contract_items i
+             JOIN pub_contracts c ON c.contract_id = i.contract_id
+             WHERE i.item_id = a.item_id AND i.is_included
+               AND c.departed_at IS NULL AND c.date_expired > sqlc.arg(now_at)::timestamptz)))
+  AND (sqlc.arg(roll_bands)::jsonb = '{}'::jsonb OR NOT EXISTS (
+        SELECT 1 FROM jsonb_each(sqlc.arg(roll_bands)::jsonb) AS rb(attr_key, band)
+        WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                < (rb.band ->> 0)::double precision
+           OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                > (rb.band ->> 1)::double precision));
+
+-- name: ListSimilarListedAbyssalItems :many
+-- Currently-listed open contracts holding the same abyssal module type
+-- with nearest roll profile, for suggesting alternatives when an item
+-- is not listed right now.
+SELECT a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.family,
+       a.score, a.est_value, a.percentiles, a.attributes,
+       c.contract_id, c.price, c.type AS contract_type, c.region_id
+FROM pub_contracts c
+JOIN pub_contract_items i ON i.contract_id = c.contract_id AND i.is_included
+JOIN abyssal_items a ON a.item_id = i.item_id
+WHERE c.departed_at IS NULL
+  AND c.date_expired > sqlc.arg(now_at)::timestamptz
+  AND a.type_id = sqlc.arg(type_id)::bigint
+  AND a.item_id <> sqlc.arg(exclude_item_id)::bigint
+  AND (sqlc.arg(family)::text = '' OR a.family = sqlc.arg(family)::text)
+ORDER BY ABS(COALESCE(a.score, 0) - sqlc.arg(target_score)::double precision) ASC,
+         c.price ASC, c.contract_id ASC
+LIMIT 5;

@@ -238,7 +238,7 @@ func RenderCSV(rows []ideas.Row) string {
 		"Daily ISK turnover", "Orders (B/S)", "Order heat (12h)",
 		"Sell supply days", "Volume 7d vs 30d", "Volatility 30d", "Best hub arb",
 		"Estimated value", "Estimated value 7d", "True value", "Contract vs sell",
-		"VWAP 7d vs 30d", "Estimated value vs VWAP 7d", "Trend vs value",
+		"VWAP 7d vs 30d", "Book price vs VWAP 7d", "Signal",
 	})
 	for _, r := range rows {
 		_ = out.Write([]string{

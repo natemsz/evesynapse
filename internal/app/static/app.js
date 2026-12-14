@@ -4120,7 +4120,7 @@
     var th = ev.target && ev.target.closest ? ev.target.closest("#main-content table > thead th") : null;
     if (!th || ev.target.closest("a, button, input, select")) return;
     var table = th.closest("table");
-    if (!table || table.hasAttribute("data-nosort") || !th.textContent.trim()) return;
+    if (!table || table.hasAttribute("data-nosort") || th.hasAttribute("data-nosort") || !th.textContent.trim()) return;
     var body = table.tBodies[0];
     if (!body || body.rows.length < 2) return;
     var col = th.cellIndex;
@@ -4315,7 +4315,7 @@
     sel.appendChild(none);
     for (var i = 0; i < head.cells.length; i++) {
       var t = head.cells[i].textContent.trim();
-      if (!t) continue;
+      if (!t || head.cells[i].hasAttribute("data-nosort")) continue;
       ["ascending", "descending"].forEach(function (dir) {
         var o = document.createElement("option");
         o.value = i + ":" + dir;
@@ -6774,6 +6774,18 @@
   }
   initChangelogExplorer();
   document.addEventListener("evesynapse:content-ready", initChangelogExplorer);
+
+  // Auto-submit GET filter forms when a select or checkbox changes so
+  // switching Rank by, ISK floor, Hub-only, or Sale mode updates right away.
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t || !t.matches) return;
+    if (!t.matches("select, input[type='checkbox'], input[type='radio']")) return;
+    var form = t.closest("form[data-auto-submit]");
+    if (!form) return;
+    if (typeof form.requestSubmit === "function") form.requestSubmit();
+    else form.submit();
+  });
 
   window.esLive = { mark: mark, settle: settle, drop: drop, reset: reset, flash: flash, pill: pill, stream: stream, seen: seen, retime: retime };
 })();

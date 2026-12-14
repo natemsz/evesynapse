@@ -270,11 +270,15 @@ func (app *Application) handleMarketAPIPrices(w http.ResponseWriter, r *http.Req
 					Orders: s.BuyOrders, Units: s.BuyVolume}
 			}
 			mv := moves[id]
+			vol := s.Volatility30d
+			if !vol.Valid {
+				vol = mv.Swing30d
+			}
 			tp.Trend = &marketwire.Trend{
 				ValueChange1d: nullPtr(mv.Chg1d), ValueChange7d: nullPtr(mv.Chg7d), ValueChange30d: nullPtr(mv.Chg30d),
 				AskChange1d: nullPtr(mv.AskChg1d), AskChange7d: nullPtr(mv.AskChg7d), AskChange30d: nullPtr(mv.AskChg30d),
 				BidChange1d: nullPtr(mv.BidChg1d), BidChange7d: nullPtr(mv.BidChg7d), BidChange30d: nullPtr(mv.BidChg30d),
-				Volatility30d: nullPtr(mv.Swing30d), MATrendPct: nullPtr(s.MaTrendPct), HoldDays: s.MoverHoldDays,
+				Volatility30d: nullPtr(vol), MATrendPct: nullPtr(s.MaTrendPct), HoldDays: s.MoverHoldDays,
 				Signal: mv.Signal, VsValuePct: nullPtr(mv.VsValuePct), ValueBandPct: nullPtr(mv.ValueBand),
 				TradedAvg7d: s.TradedAvg7d, TradedAvg30d: s.TradedAvg30d,
 				HistoryDays: s.HistoryDays, TradedPerDay30d: s.AvgDailyVolume30d,
@@ -282,7 +286,7 @@ func (app *Application) handleMarketAPIPrices(w http.ResponseWriter, r *http.Req
 		}
 		out = append(out, tp)
 	}
-	writeMarketAPIData(w, out, "Prices resolve from our unified microstructure engine (region microstructure, hub microstructure, contract history, labeled 48h outside fallback, or build cost). Trends use the unconstrained estimated value (mark_unconstrained).")
+	writeMarketAPIData(w, out, "Prices resolve from our unified microstructure engine (region microstructure, hub microstructure, contract history, labeled 48h outside fallback, or build cost). Value change series track the unconstrained mark (mark_unconstrained); signals compare the credibility-weighted book price (book_price, fallback Mark) against VWAP (7d).")
 }
 
 func (app *Application) handleMarketAPIHistory(w http.ResponseWriter, r *http.Request) {

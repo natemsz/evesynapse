@@ -180,6 +180,9 @@ func Summarize(rows []db.MarketHistory) (Stats, bool) {
 // FormatChangePct renders a computed change for display:
 // "+8.2%" / "-3.0%".
 func FormatChangePct(pct float64) string {
+	if math.Round(pct*10)/10 == 0 {
+		return "0.0%"
+	}
 	return fmt.Sprintf("%+.1f%%", pct)
 }
 
@@ -845,8 +848,10 @@ type TraderStats struct {
 	// Avg7 and Avg30 are the average price paid: unit-weighted
 	// averages of ESI's daily trade rows over the 7 and 30 days
 	// ending at the last published day.
-	Avg7  string
-	Avg30 string
+	Avg7       string
+	Avg30      string
+	MATrend    string // VWAP (7d) vs VWAP (30d), formatted percent
+	MATrendDir string
 	// WeekChange is "this week vs last week" (Avg7 against the 7 days
 	// before), set only when the item passes the shared activity
 	// floors; WeekThin says it was held back for too few trades.
@@ -921,6 +926,10 @@ func BuildTraderStats(rows []db.MarketHistory, paid PaidAverages, regionID int64
 	}
 	if paid.Avg30 > 0 {
 		stats.Avg30 = esi.FormatISK(paid.Avg30)
+	}
+	if paid.Avg7 > 0 && paid.Avg30 > 0 {
+		pct := (paid.Avg7 - paid.Avg30) / paid.Avg30 * 100
+		stats.MATrend, stats.MATrendDir = FormatChangePct(pct), changeDir(pct)
 	}
 	if _, vol, ok := Window(rows, 7); ok {
 		stats.AvgVol7 = esi.FormatInt(int64(math.Round(vol)))

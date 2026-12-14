@@ -174,8 +174,15 @@ type ItemPrice struct {
 	// distort daily closes or trend calculations. Zero on legacy or
 	// fallback rows means equal to Mark (see UnconstrainedMark).
 	MarkUnconstrained float64
-	RawBestBuy        float64 // Filtered live highest buy, whole region (trap checks)
-	RawBestSell       float64 // Filtered live lowest sell, whole region (trap checks)
+	// BookPrice is the credibility-weighted, trade-leaned current book
+	// price (bookAt = BuyRef + pos*(SellRef - BuyRef)) computed before the
+	// second 50% 14-day history blend in Mark. Signals compare SpotPrice()
+	// against VWAP (7d) to avoid 14-day phase lag while staying resistant
+	// to thin-book manipulation. Zero on legacy or fallback rows means
+	// equal to Mark (see SpotPrice).
+	BookPrice   float64
+	RawBestBuy  float64 // Filtered live highest buy, whole region (trap checks)
+	RawBestSell float64 // Filtered live lowest sell, whole region (trap checks)
 	// The executable prices, from the hub scope (HubSystems) with bait
 	// buy orders removed (min_volume above the fill target, or a range
 	// that does not reach the hub). AskBest and BidBest are the best
@@ -220,6 +227,14 @@ type ItemPrice struct {
 func (p ItemPrice) UnconstrainedMark() float64 {
 	if p.MarkUnconstrained > 0 {
 		return p.MarkUnconstrained
+	}
+	return p.Mark
+}
+
+// SpotPrice returns BookPrice when set, else Mark.
+func (p ItemPrice) SpotPrice() float64 {
+	if p.BookPrice > 0 {
+		return p.BookPrice
 	}
 	return p.Mark
 }

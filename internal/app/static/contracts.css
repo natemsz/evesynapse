@@ -981,6 +981,30 @@
   color: var(--gold);
 }
 
+/* The explainer stays inside the page: where anchor positioning exists
+   the card hangs under its label, aligned to the label's start, and
+   flips to end at the label's end, or above it, when it would run
+   past the edge. Each label is its own anchor (anchor-scope), so a
+   list of them never points at the last one. Elsewhere the rules
+   above stand. */
+@supports (position-area: block-end) {
+  span.ab-howto {
+    anchor-name: --ab-howto;
+    anchor-scope: --ab-howto;
+  }
+  span.ab-howto > .ab-howto-tip {
+    position: fixed;
+    position-anchor: --ab-howto;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+    inset: auto;
+    margin: 0.4rem 0;
+    width: min(26rem, calc(100vw - 1rem));
+    max-width: calc(100vw - 1rem);
+    max-height: 70vh; overflow-y: auto;
+  }
+}
+
 /* ---- phone form: the results become cards ----
    At phone widths the five-column table gives up its
    columns: each row renders as a card in the one panel --

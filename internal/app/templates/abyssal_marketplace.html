@@ -4,7 +4,7 @@
 {{define "content"}}
 {{with .AbyssalMarket}}{{$v := .}}
 <div class="l-page">
-<p class="prose">Browse every rolled abyssal module in our database, listed or off market. Filter by module family, size, base module, or exact roll bands, inspect valuations, jump straight to live contracts, or find similar rolls listed now when an item is gone. {{template "abyssal-howto" "How does EveSynapse price Abyssal modules?"}}</p>
+<p class="prose">Browse every rolled abyssal module in our database, listed or off market. Filter by module family, size, base module, or exact roll bands, inspect valuations, jump straight to live contracts, or find similar rolls listed now when an item is gone.<br>{{template "abyssal-howto" "How does EveSynapse price Abyssal modules?"}}</p>
 
 <form method="get" action="/market/abyssal/" class="l-panel l-focus abm-form" data-ab-roll-form data-ab-unlock="family">
   {{if ne .ListedMode "all"}}<input type="hidden" name="status" value="{{.ListedMode}}">{{end}}

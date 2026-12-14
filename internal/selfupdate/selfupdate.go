@@ -123,7 +123,7 @@ var providerCheckTimeout = 10 * time.Second
 //	gitlab: the project's releases on a GitLab, listed through
 //	    its API.
 //	forgejo: the project's releases on its own Forgejo
-//	    (natems.dev), read through its API.
+//	    (forge.natems.dev), read through its API.
 //	mirror: a static mirror of the releases (the project's is
 //	    served from synap6.io), laid out as the channel pointer
 //	    manifests beside the binaries they describe. In the
@@ -729,7 +729,7 @@ func githubReleaseAssets(ctx context.Context, arch string, dev bool) (manifestUR
 // releaseForgejoBaseURL is the project's own Forgejo, the
 // main home of its repositories. A var so tests can point it
 // at a local server.
-var releaseForgejoBaseURL = "https://natems.dev"
+var releaseForgejoBaseURL = "https://forge.natems.dev"
 
 // defaultForgejoProject is the project's path on that Forgejo:
 // the organisation and repository the releases live under.

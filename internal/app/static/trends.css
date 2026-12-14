@@ -27,9 +27,9 @@
 .tr-table th { white-space: normal; vertical-align: bottom; line-height: 1.2; }
 .tr-table th, .tr-table td { padding-inline: 0.42rem; }
 .tr-table td.tr-itemcell { white-space: normal; min-width: 10.5rem; }
-.tr-table.cards-on > tbody > tr > td.tr-rankcell { display: none; }
+#main-content .tr-table.cards-on > tbody > tr > td.tr-rankcell { display: none; }
 .tr-table.cards-on .tr-card-rank { display: inline; }
-.tr-table.cards-on > tbody > tr > td.tr-sigma::before { content: "MOVE (σ)"; text-transform: none; }
+#main-content .tr-table.cards-on > tbody > tr > td.tr-sigma::before { content: "MOVE (σ)"; text-transform: none; }
 
 /* Cross-hub confirmation badge and raw-mode warning signs. */
 .tr-hub-badge,

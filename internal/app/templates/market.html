@@ -143,7 +143,7 @@
     <div class="kpi">
       <span class="mkt-kpi-head">
         <span class="kpi-k">VWAP (7d)</span>
-        {{if and $item.Pack (or $item.Pack.MATrend.Text $item.Pack.Signal)}}<span class="mkt-kpi-trend">{{if $item.Pack.MATrend.Text}}<span class="mt-chg {{$item.Pack.MATrend.Dir}}" title="VWAP (7d) vs VWAP (30d){{if $item.Pack.HoldDays}} ({{$item.Pack.HoldDays}}/7 days held){{end}}">{{$item.Pack.MATrend.Text}}</span>{{end}}{{if $item.Pack.Signal}}<span class="tr-sig tr-sig-{{$item.Pack.Signal}}" title="Trend vs value: {{$item.Pack.Signal}}{{if $item.Pack.VsValue.Text}} (estimated value {{$item.Pack.VsValue.Text}} against VWAP 7d){{end}}">{{$item.Pack.Signal}}</span>{{end}}</span>{{end}}
+        {{if and $item.Pack (or $item.Pack.MATrend.Text $item.Pack.Signal)}}<span class="mkt-kpi-trend">{{if $item.Pack.MATrend.Text}}<span class="mt-chg {{$item.Pack.MATrend.Dir}}" title="VWAP (7d) vs VWAP (30d){{if $item.Pack.HoldDays}} ({{$item.Pack.HoldDays}}/7 days held){{end}}">{{$item.Pack.MATrend.Text}}</span>{{end}}{{if $item.Pack.Signal}}<span class="tr-sig tr-sig-{{$item.Pack.Signal}}" title="Signal: {{$item.Pack.Signal}}{{if $item.Pack.VsValue.Text}} (live price {{$item.Pack.VsValue.Text}} against VWAP 7d){{end}}">{{$item.Pack.Signal}}</span>{{end}}</span>{{end}}
       </span>
       <span class="kpi-v">{{if and $item.Trader $item.Trader.Avg7}}{{$item.Trader.Avg7}} <small>ISK</small>{{else}}—{{end}}</span>
       <span class="kpi-sub">volume-weighted{{if $item.Trader}}{{if $item.Trader.WeekChange}} · vs last week <b class="mt-chg {{$item.Trader.WeekDir}}">{{$item.Trader.WeekChange}}</b>{{else if $item.Trader.WeekThin}} · too few trades for a weekly change{{end}}{{end}}</span>
@@ -530,6 +530,7 @@
     <tbody>
       <tr><th>VWAP (7d)</th><td>{{if .Trader.Avg7}}{{.Trader.Avg7}} ISK{{else}}—{{end}}</td></tr>
       <tr><th>VWAP (30d)</th><td>{{if .Trader.Avg30}}{{.Trader.Avg30}} ISK{{else}}—{{end}}</td></tr>
+      <tr><th>VWAP 7d vs 30d</th><td>{{if .Trader.MATrend}}<span class="mt-chg {{.Trader.MATrendDir}}">{{.Trader.MATrend}}</span>{{else}}—{{end}}</td></tr>
       <tr><th>VWAP, week over week</th><td>{{if .Trader.WeekChange}}<span class="mt-chg {{.Trader.WeekDir}}">{{.Trader.WeekChange}}</span>{{else if .Trader.WeekThin}}Too few trades for a weekly change{{else}}—{{end}}</td></tr>
       <tr><th>Daily Volume (7d)</th><td>{{if .Trader.AvgVol7}}{{.Trader.AvgVol7}}{{else}}—{{end}}</td></tr>
       <tr><th title="Best Sell over Best Buy after broker fees and sales tax">Net Margin %</th><td>{{if .Trader.MarginPct}}<span class="mt-chg {{.Trader.MarginDir}}">{{.Trader.MarginPct}}</span>{{else}}—{{end}}</td></tr>
@@ -641,7 +642,7 @@
     <th class="mt-num"><a class="mb-sorthead{{if or (eq .Sort "buy") (eq .Sort "buycheap")}} on{{end}}" href="{{.BuySortHref}}" data-browse-link>Best buy <span class="mb-sortchev">{{if eq .Sort "buy"}}▼{{else if eq .Sort "buycheap"}}▲{{else}}⇅{{end}}</span></a></th>
     <th class="mt-num"><a class="mb-sorthead{{if or (eq .Sort "rising") (eq .Sort "falling")}} on{{end}}" href="{{.ChgSortHref}}" data-browse-link title="Estimated value now against its daily close 7 days before">Value, 7d <span class="mb-sortchev">{{if eq .Sort "rising"}}▼{{else if eq .Sort "falling"}}▲{{else}}⇅{{end}}</span></a></th>
     <th class="mt-num"><a class="mb-sorthead{{if eq .Sort "volume"}} on{{end}}" href="{{.SortHref "volume"}}" data-browse-link>Traded per day <span class="mb-sortchev">{{if eq .Sort "volume"}}▼{{else}}⇅{{end}}</span></a></th>
-    <th class="mt-num"><a class="mb-sorthead{{if eq .Sort "volatile"}} on{{end}}" href="{{.SortHref "volatile"}}" data-browse-link>Daily swing <span class="mb-sortchev">{{if eq .Sort "volatile"}}▼{{else}}⇅{{end}}</span></a></th>
+    <th class="mt-num"><a class="mb-sorthead{{if eq .Sort "volatile"}} on{{end}}" href="{{.SortHref "volatile"}}" data-browse-link>Volatility (30d) <span class="mb-sortchev">{{if eq .Sort "volatile"}}▼{{else}}⇅{{end}}</span></a></th>
   </tr></thead>
   <tbody>
   {{range .Types}}
@@ -738,7 +739,7 @@
         {{if .BuySideEmpty}}<p><small>No real buy orders at the hub: the best buy is under a tenth of the estimated value.</small></p>{{end}}
         <div class="tw">
         <table class="mt-stats" data-cards="off">
-          <thead><tr><th>Trend vs value</th><th>VWAP 7d vs 30d</th><th>Value vs VWAP (7d)</th><th>Volatility (30d)</th><th>Daily Volume (30d)</th><th>Book days (30d)</th></tr></thead>
+          <thead><tr><th>Signal</th><th>VWAP 7d vs 30d</th><th>Live price vs VWAP (7d)</th><th>Volatility (30d)</th><th>Daily Volume (30d)</th><th>Book days (30d)</th></tr></thead>
           <tbody><tr><td>{{if .Signal}}<span class="tr-sig tr-sig-{{.Signal}}">{{.Signal}}</span>{{else}}—{{end}}</td><td>{{if .MATrend.Text}}{{template "mkt-chg" .MATrend}}{{if .HoldDays}} <small>({{.HoldDays}}/7d)</small>{{end}}{{else}}—{{end}}</td><td>{{template "mkt-chg" .VsValue}}</td><td>{{if .Volatility}}{{.Volatility}}{{else}}—{{end}}</td><td>{{if .TradedPerDay}}{{.TradedPerDay}}{{else}}—{{end}}</td><td>{{.HistoryDays}}</td></tr></tbody>
         </table>
         </div>

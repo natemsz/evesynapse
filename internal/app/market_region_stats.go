@@ -663,7 +663,7 @@ const pricingAnchorRewriteKind = "unified_pricing_anchor_rewrite_v1"
 // after schemas 214 and 215 and the value daily backfill, so
 // market_value_moves holds every priced type's value moves before Trends,
 // the watchlist and its alerts read them.
-const valueMovesSeedKind = "value_moves_seed_v1"
+const valueMovesSeedKind = "value_moves_seed_v2"
 
 // anchorsSeeded reports whether the one-time Layer 2 anchor seed has
 // run, remembered once seen.

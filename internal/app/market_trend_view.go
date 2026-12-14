@@ -36,11 +36,14 @@ func newTrendFigure(v sql.NullFloat64) trendFigure {
 	if !v.Valid || math.IsNaN(v.Float64) || math.IsInf(v.Float64, 0) {
 		return trendFigure{}
 	}
+	rounded := math.Round(v.Float64*10) / 10
+	if rounded == 0 {
+		return trendFigure{Text: "0.0%"}
+	}
 	f := trendFigure{Text: fmt.Sprintf("%+.1f%%", v.Float64)}
-	switch rounded := math.Round(v.Float64*10) / 10; {
-	case rounded > 0:
+	if rounded > 0 {
 		f.Dir = "up"
-	case rounded < 0:
+	} else {
 		f.Dir = "down"
 	}
 	return f
@@ -225,7 +228,7 @@ func (app *Application) attachStatPack(ctx context.Context, item *marketItem, vi
 	}
 	view.Sides = []statSideRow{sell, buy}
 	var (
-		swing   sql.NullFloat64
+		swing   = own.Volatility30d
 		sig     string
 		vsValue sql.NullFloat64
 		valBand sql.NullFloat64
@@ -236,13 +239,15 @@ func (app *Application) attachStatPack(ctx context.Context, item *marketItem, vi
 		logging.Errorf("market: value moves for type %d: %v", item.TypeID, err)
 	} else if len(mv) > 0 {
 		view.ValueChg1, view.ValueChg7, view.ValueChg30 = newTrendFigure(mv[0].Chg1d), newTrendFigure(mv[0].Chg7d), newTrendFigure(mv[0].Chg30d)
-		swing = mv[0].Swing30d
+		if !swing.Valid {
+			swing = mv[0].Swing30d
+		}
 		sig, vsValue, valBand = mv[0].Signal, mv[0].VsValuePct, mv[0].ValueBand
 		view.Sides[0].Chg1, view.Sides[0].Chg7, view.Sides[0].Chg30 = newTrendFigure(mv[0].AskChg1d), newTrendFigure(mv[0].AskChg7d), newTrendFigure(mv[0].AskChg30d)
 		view.Sides[1].Chg1, view.Sides[1].Chg7, view.Sides[1].Chg30 = newTrendFigure(mv[0].BidChg1d), newTrendFigure(mv[0].BidChg7d), newTrendFigure(mv[0].BidChg30d)
-		if swing.Valid {
-			view.Volatility = fmt.Sprintf("%.1f%%", swing.Float64)
-		}
+	}
+	if swing.Valid {
+		view.Volatility = fmt.Sprintf("%.1f%%", swing.Float64)
 	}
 	view.MATrend = newTrendFigure(own.MaTrendPct)
 	view.HoldDays = own.MoverHoldDays
@@ -250,7 +255,7 @@ func (app *Application) attachStatPack(ctx context.Context, item *marketItem, vi
 		view.ValueNow = esi.FormatISK(ip.Mark)
 		view.Signal = sig
 		view.VsValue = newTrendFigure(vsValue)
-		view.Read = marketRead(ip.UnconstrainedMark(), own.TradedAvg7d, own.TradedAvg30d, ip.AskBest, own.MaTrendPct, swing,
+		view.Read = marketRead(pricing.LiveBookRef(ip), own.TradedAvg7d, own.TradedAvg30d, ip.AskBest, own.MaTrendPct, swing,
 			sig, vsValue, valBand, pricing.BuySideEmpty(ip), own.AvgDailyVolume30d)
 	}
 	view.HistoryDays = own.HistoryDays
@@ -306,12 +311,12 @@ func marketRead(value, vwap7, vwap30, bestSell float64, trend, swing sql.NullFlo
 		tr = (vwap7 - vwap30) / vwap30 * 100
 	}
 	vt := markethistory.ValueTrend{Label: signal, Trend: tr, Gap: vsValue.Float64, Band: valueBand.Float64, HasTrend: signal != ""}
-	anchor := "the estimated value is in line with VWAP (7d)"
+	anchor := "the live price is in line with VWAP (7d)"
 	switch {
 	case vt.Gap > vt.Band:
-		anchor = fmt.Sprintf("the estimated value is %.1f%% above VWAP (7d)", vt.Gap)
+		anchor = fmt.Sprintf("the live price is %.1f%% above VWAP (7d)", vt.Gap)
 	case vt.Gap < -vt.Band:
-		anchor = fmt.Sprintf("the estimated value is %.1f%% under VWAP (7d)", -vt.Gap)
+		anchor = fmt.Sprintf("the live price is %.1f%% under VWAP (7d)", -vt.Gap)
 	}
 	var out []string
 	switch vt.Label {

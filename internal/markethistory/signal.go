@@ -5,12 +5,13 @@ import (
 	"math"
 )
 
-// ValueTrend pairs an item's momentum with where its price stands: the
-// trend is VWAP (7d) against VWAP (30d) (the stored ma_trend_pct), the
-// gap is the estimated value against recent trades (VWAP (7d)), both
-// in percent. The estimated value follows the live book and VWAP (7d)
-// lags it, so a positive gap is a price running ahead of what traders
-// paid and a negative one a price that has dropped under it.
+// ValueTrend pairs an item's momentum with where its live price stands:
+// the trend is VWAP (7d) against VWAP (30d) (the stored ma_trend_pct),
+// and the gap is the live book reference (pricing.LiveBookRef: hub
+// depth-median midpoint when two-sided, else Mark) against recent trades
+// (VWAP (7d)), both in percent. Because the live book reacts before
+// VWAP (7d) catches up, a positive gap is a price running ahead of what
+// traders paid and a negative one a price that has dropped under it.
 //
 // The gap is judged against the item's own band: one typical daily
 // move, its Volatility (30d), never under 2% (the book's own noise).

@@ -115,6 +115,9 @@ func buildMoversWidget(ctx context.Context, app *Application, in *widgetInput) a
 		show = "both"
 	}
 	sortBy := normalizeMoversSort(in.Opts.Get("sort"))
+	if show == "volatile" && sortBy == moversSortSpreadProfit {
+		sortBy = moversSortConfirmed
+	}
 	minISK, minISKParam := resolveMoversMinISK(in.Opts.Get("min_isk"), regionID)
 	minTrades := int64(defaultMoversMinTrades)
 	if raw := in.Opts.Get("min_trades"); raw != "" {
@@ -138,13 +141,17 @@ func buildMoversWidget(ctx context.Context, app *Application, in *widgetInput) a
 
 	chgName := moverChangeLabel
 	read := func(mode string) []moverRow {
+		modeSort := sortBy
 		period := int32(7)
 		if mode == "volatile" {
 			period = 0
+			if modeSort == moversSortSpreadProfit {
+				modeSort = moversSortConfirmed
+			}
 		}
 		rows, err := app.queries.ListRankedMarketMovers(ctx, db.ListRankedMarketMoversParams{
 			RegionID:  regionID,
-			SortBy:    sortBy,
+			SortBy:    modeSort,
 			Mode:      mode,
 			Period:    period,
 			MinIsk:    float64(minISK),
@@ -159,28 +166,32 @@ func buildMoversWidget(ctx context.Context, app *Application, in *widgetInput) a
 		for _, r := range rows {
 			chgFig := newTrendFigure(r.Chg7d)
 			hubBadge, hubTitle := hubConfirmBadge(r.ConfirmedHubs)
+			line := r.Spark30d
+			if mode != "volatile" && r.Spark7d != "" {
+				line = r.Spark7d
+			}
 			row := moverRow{
 				TypeID:   r.TypeID,
 				Name:     app.typeNameOrID(ctx, r.TypeID),
 				Href:     "/market/?type=" + strconv.FormatInt(r.TypeID, 10) + "&region=" + strconv.FormatInt(regionID, 10),
-				Price:    iskCompact(moverDisplayValue(r.MarkUnconstrained, r.Value)),
+				Price:    iskCompact(moverDisplayValue(r.Value, r.MarkUnconstrained)),
 				Change:   chgFig,
 				ChgName:  chgName,
-				Line:     r.Spark30d,
+				Line:     line,
 				HubBadge: hubBadge,
 				HubTitle: hubTitle,
 			}
 			if r.Swing30d.Valid {
 				row.Swing = strconv.FormatFloat(r.Swing30d.Float64, 'f', 1, 64) + "%"
 			}
-			switch sortBy {
+			switch modeSort {
 			case moversSortConfirmed:
 				row.Meta = iskCompact(r.IskTraded7d) + "/d"
 			case moversSortISKMove:
 				if mode == "volatile" {
 					row.Meta = "swing " + iskCompact(r.Score) + "/d"
 				} else {
-					row.Meta = "move " + iskCompact(r.IskMove7d) + "/d"
+					row.Meta = "move " + iskCompact(r.IskMove7d) + " (7d)"
 				}
 			case moversSortSpreadProfit:
 				row.Meta = "profit " + iskCompact(r.DailySpreadProfit) + "/d"
@@ -235,7 +246,7 @@ func buildMoversWidget(ctx context.Context, app *Application, in *widgetInput) a
 		if show == "volatile" {
 			v.Note = "Ranked by daily ISK swing of the estimated value in " + region + " (at least " + iskCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d)."
 		} else {
-			v.Note = "Ranked by daily ISK move of the estimated value in " + region + " (at least " + iskCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d)."
+			v.Note = "Ranked by 7-day ISK move of the estimated value in " + region + " (at least " + iskCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d)."
 		}
 	case moversSortSpreadProfit:
 		if show == "volatile" {

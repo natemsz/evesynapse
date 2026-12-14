@@ -96,11 +96,36 @@ func normalizeMoversSignal(s string) string {
 	return ""
 }
 
-func moverDisplayValue(unconstrained, mark float64) float64 {
-	if unconstrained > 0 {
-		return unconstrained
+func moverDisplayValue(mark, unconstrained float64) float64 {
+	if mark > 0 {
+		return mark
 	}
-	return mark
+	return unconstrained
+}
+
+func periodISKMove(mode string, period int, sortBy string, score, uMark, avgVol7d float64, chg1, chg7, chg30, swing30 sql.NullFloat64, iskMove7d float64) float64 {
+	if sortBy == moversSortISKMove {
+		return score
+	}
+	if mode == "volatile" {
+		if swing30.Valid && swing30.Float64 > 0 && uMark > 0 && avgVol7d > 0 {
+			return uMark * avgVol7d * (swing30.Float64 / 100.0)
+		}
+		return 0
+	}
+	var chg sql.NullFloat64
+	switch period {
+	case 1:
+		chg = chg1
+	case 30:
+		chg = chg30
+	default:
+		return iskMove7d
+	}
+	if chg.Valid && chg.Float64 > -100 && uMark > 0 && avgVol7d > 0 {
+		return math.Abs(uMark-uMark/(1.0+chg.Float64/100.0)) * avgVol7d
+	}
+	return 0
 }
 
 func iskMoveColumnHeader(mode string, period int) string {
@@ -175,14 +200,16 @@ func hubConfirmBadge(confirmedHubs int64) (label, title string) {
 // (Mark), its moves and 30-day line, the hub's best orders, and the
 // traded figures from market history.
 type marketTrendRow struct {
-	TypeID     int64
-	Name       string
-	Value      string // esi.FormatISK of Mark
-	ValueShort string // compact figure for the table (4.82M)
-	BestSell   string // the hub's best sell order
-	BestBuy    string // the hub's best buy order
-	SellShort  string // compact best sell
-	BuyShort   string // compact best buy
+	TypeID           int64
+	Name             string
+	Value            string // esi.FormatISK of Mark
+	ValueShort       string // compact figure for the table (4.82M)
+	UnconstrainedVal string // esi.FormatISK of MarkUnconstrained when diverging >2% from Mark
+	SparkSort        string // period-matched change text for sparkline column sort
+	BestSell         string // the hub's best sell order
+	BestBuy          string // the hub's best buy order
+	SellShort        string // compact best sell
+	BuyShort         string // compact best buy
 	// Line is the value's stored 30-day line for the trend column; Spark
 	// the value's hover card, live only where cards drop the column.
 	Line           template.HTML
@@ -250,6 +277,7 @@ type marketTrendsView struct {
 	MultiHub      bool
 	HideBuyDump   bool
 	ISKMoveHeader string
+	SparkHeader   string
 	RawMode       bool
 	Modes         []marketTrendChoice
 	Periods       []marketTrendChoice
@@ -353,6 +381,11 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 	view.MultiHub = get("hubs") == "multi"
 	view.HideBuyDump = get("flow") == "clean"
 	view.ISKMoveHeader = iskMoveColumnHeader(view.Mode, view.Period)
+	if view.Mode != "volatile" && view.Period != 30 {
+		view.SparkHeader = "Trend, 7 days"
+	} else {
+		view.SparkHeader = "Trend, 30 days"
+	}
 	view.RawMode = view.Sort == moversSortRawPct
 	view.SortLabel = moversSortLabel(view.Sort)
 
@@ -530,41 +563,47 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		if r.FlowAlpha < 0.25 {
 			flowBadge = "Buy-dump heavy"
 		}
-		displayVal := moverDisplayValue(r.MarkUnconstrained, r.Value)
-		iskMove := r.IskMove7d
-		if view.Sort == moversSortISKMove {
-			iskMove = r.Score
+		displayVal := moverDisplayValue(r.Value, r.MarkUnconstrained)
+		uMark := r.MarkUnconstrained
+		if uMark <= 0 {
+			uMark = r.Value
 		}
+		var unconVal string
+		if r.MarkUnconstrained > 0 && r.Value > 0 && math.Abs(r.MarkUnconstrained-r.Value)/r.Value > 0.02 {
+			unconVal = esi.FormatISK(r.MarkUnconstrained)
+		}
+		iskMove := periodISKMove(view.Mode, view.Period, view.Sort, r.Score, uMark, r.AvgVol7d, r.Chg1d, r.Chg7d, r.Chg30d, r.Swing30d, r.IskMove7d)
 		row := marketTrendRow{
-			Rank:          i + 1,
-			IconURL:       contracts.TypeCategoryIconURL(r.TypeID, categories[r.TypeID], 32),
-			Href:          view.ListHref + "&type=" + strconv.FormatInt(r.TypeID, 10),
-			TypeID:        r.TypeID,
-			Name:          app.typeNameOrID(ctx, r.TypeID),
-			Value:         esi.FormatISK(displayVal),
-			ValueShort:    iskCompact(displayVal),
-			FlowAlpha:     r.FlowAlpha,
-			FlowBadge:     flowBadge,
-			Confidence:    r.Confidence,
-			Orders:        esi.FormatInt(r.SellOrders),
-			TradedDay:     esi.FormatInt(int64(math.Round(r.AvgDailyVolume30d))),
-			ISKTradedDay:  iskCompact(r.IskTraded7d),
-			TradesDay:     formatTradesPerDay(r.AvgOrders7d),
-			ISKMoveDay:    iskCompact(iskMove),
-			SpreadProfit:  iskCompact(r.DailySpreadProfit),
-			HoldDays:      r.MoverHoldDays,
-			Vol7d:         esi.FormatInt(int64(math.Round(r.AvgVol7d))),
-			Vol30d:        esi.FormatInt(int64(math.Round(r.AvgVol30d))),
-			Chg1:          newTrendFigure(r.Chg1d),
-			Chg7:          newTrendFigure(r.Chg7d),
-			MATrend:       newTrendFigure(r.MaTrendPct),
-			Chg30:         newTrendFigure(r.Chg30d),
-			ConfirmedHubs: r.ConfirmedHubs,
-			HubBadge:      hubBadge,
-			HubTitle:      hubTitle,
-			LowTrades:     r.AvgOrders7d < float64(defaultMoversMinTrades),
-			SpreadWidened: r.SpreadWidened,
-			SingleHub:     r.ConfirmedHubs == 0,
+			Rank:             i + 1,
+			IconURL:          contracts.TypeCategoryIconURL(r.TypeID, categories[r.TypeID], 32),
+			Href:             view.ListHref + "&type=" + strconv.FormatInt(r.TypeID, 10),
+			TypeID:           r.TypeID,
+			Name:             app.typeNameOrID(ctx, r.TypeID),
+			Value:            esi.FormatISK(displayVal),
+			ValueShort:       iskCompact(displayVal),
+			UnconstrainedVal: unconVal,
+			FlowAlpha:        r.FlowAlpha,
+			FlowBadge:        flowBadge,
+			Confidence:       r.Confidence,
+			Orders:           esi.FormatInt(r.SellOrders),
+			TradedDay:        esi.FormatInt(int64(math.Round(r.AvgDailyVolume30d))),
+			ISKTradedDay:     iskCompact(r.IskTraded7d),
+			TradesDay:        formatTradesPerDay(r.AvgOrders7d),
+			ISKMoveDay:       iskCompact(iskMove),
+			SpreadProfit:     iskCompact(r.DailySpreadProfit),
+			HoldDays:         r.MoverHoldDays,
+			Vol7d:            esi.FormatInt(int64(math.Round(r.AvgVol7d))),
+			Vol30d:           esi.FormatInt(int64(math.Round(r.AvgVol30d))),
+			Chg1:             newTrendFigure(r.Chg1d),
+			Chg7:             newTrendFigure(r.Chg7d),
+			MATrend:          newTrendFigure(r.MaTrendPct),
+			Chg30:            newTrendFigure(r.Chg30d),
+			ConfirmedHubs:    r.ConfirmedHubs,
+			HubBadge:         hubBadge,
+			HubTitle:         hubTitle,
+			LowTrades:        r.AvgOrders7d < float64(defaultMoversMinTrades),
+			SpreadWidened:    r.SpreadWidened,
+			SingleHub:        r.ConfirmedHubs == 0,
 		}
 		if r.BestSell > 0 {
 			row.BestSell, row.SellShort = esi.FormatISK(r.BestSell), iskCompact(r.BestSell)
@@ -589,14 +628,27 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		if r.TrueValue.Valid && r.TrueValue.Float64 > 0 {
 			row.TrueValue, row.TrueValueShort = esi.FormatISK(r.TrueValue.Float64), iskCompact(r.TrueValue.Float64)
 		}
-		// The value's stored 30-day line (schema 214): the trend
-		// column's chart, and the value's hover card where cards drop
-		// that column.
-		if r.Spark30d != "" {
-			row.Line = template.HTML(`<svg class="tr-line ` + row.Chg30.Dir + `" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="` + template.HTMLEscapeString(r.Spark30d) + `"/></svg>`)
-			if sparkOn {
-				row.Spark = storedSparkCard(r.Spark30d, r.Low30d, r.High30d, r.Mean30d, view.RegionName)
+		// Period-matched sparkline (schema 214 + 243): 7-day line for
+		// 1d/7d views (falling back to 30-day before backfill), 30-day
+		// line for 30d and volatile views.
+		sparkPts := r.Spark30d
+		sparkDir := row.Chg30.Dir
+		row.SparkSort = row.Chg30.Text
+		if view.Mode != "volatile" && view.Period != 30 {
+			if r.Spark7d != "" {
+				sparkPts = r.Spark7d
 			}
+			if view.Period == 1 {
+				sparkDir, row.SparkSort = row.Chg1.Dir, row.Chg1.Text
+			} else {
+				sparkDir, row.SparkSort = row.Chg7.Dir, row.Chg7.Text
+			}
+		}
+		if sparkPts != "" {
+			row.Line = template.HTML(`<svg class="tr-line ` + sparkDir + `" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="` + template.HTMLEscapeString(sparkPts) + `"/></svg>`)
+		}
+		if r.Spark30d != "" && sparkOn {
+			row.Spark = storedSparkCard(r.Spark30d, r.Low30d, r.High30d, r.Mean30d, view.RegionName)
 		}
 		if r.Swing30d.Valid {
 			row.Volatility = strconv.FormatFloat(r.Swing30d.Float64, 'f', 1, 64) + "%"

@@ -2176,6 +2176,7 @@ type MarketValueMove struct {
 	Signal     string          `json:"signal"`
 	VsValuePct sql.NullFloat64 `json:"vs_value_pct"`
 	ValueBand  sql.NullFloat64 `json:"value_band"`
+	Spark7d    string          `json:"spark_7d"`
 }
 
 type MarketWatchlist struct {

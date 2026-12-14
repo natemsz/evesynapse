@@ -3,6 +3,8 @@ package app
 import (
 	"bytes"
 	"context"
+	"database/sql"
+	"math"
 	"net/http"
 	"strings"
 	"testing"
@@ -511,6 +513,9 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 		typeNoisySmall    int64 = 920003
 		typeVolatileCool  int64 = 920004
 		typeUntrustedSpr  int64 = 920005
+		typeChaosSpike    int64 = 920006
+		typeJokeBid       int64 = 920007
+		typeRangeFlat     int64 = 920008
 	)
 	for id, name := range map[int64]string{
 		typeSteadyBacked:  "Steady Backed Staple",
@@ -518,6 +523,9 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 		typeNoisySmall:    "Noisy Small Mover",
 		typeVolatileCool:  "Volatile Cooling Item",
 		typeUntrustedSpr:  "Untrusted Wide Spread",
+		typeChaosSpike:    "Chaotic Mutaplasmid Spike",
+		typeJokeBid:       "Joke Bid One-Sided",
+		typeRangeFlat:     "Range Bound Flatline",
 	} {
 		if _, err := app.db.ExecContext(ctx,
 			`INSERT INTO sde_types (type_id, name, group_id, published) VALUES ($1, $2, 18, 1)
@@ -554,15 +562,15 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 			t.Fatalf("seed stat %d: %v", id, err)
 		}
 		if _, err := app.db.ExecContext(ctx, `
-			INSERT INTO market_value_moves (region_id, type_id, chg_1d, chg_7d, chg_30d, swing_30d, signal, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			INSERT INTO market_value_moves (region_id, type_id, chg_1d, chg_7d, chg_30d, swing_30d, spark_7d, spark_30d, signal, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, '2.0,20.0 98.0,6.0', '2.0,26.0 98.0,2.0', $7, $8)`,
 			forge, id, chg1, chg7, chg30, swing30, signal, now); err != nil {
 			t.Fatalf("seed move %d: %v", id, err)
 		}
 	}
 
 	// Steady Backed: 6% 7d move, 1% swing (floored to 2%), 2B ISK/day, Supported, multi-hub, clean flow.
-	// Also has capped mark=1000 vs mark_unconstrained=1250 to verify unconstrained display.
+	// Also has clamped mark=1000 vs mark_unconstrained=1250 to verify clamped Mark display.
 	seed(typeSteadyBacked, 1000, 1250, 1300, 1200, 0.60, "high", 10,
 		2_000_000_000, 80, 1_600_000, 1_200_000, 6.0, 6, 50_000_000, 7.7, 1.0,
 		2, 2.0, 6.0, 10.0, 1.0, "Supported")
@@ -570,7 +578,7 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 	seed(typeSteadyStretch, 1250, 1250, 1300, 1200, 0.15, "high", 10,
 		2_000_000_000, 80, 1_600_000, 1_200_000, 6.0, 6, 40_000_000, 7.7, 1.0,
 		0, 2.0, 6.0, 10.0, 1.0, "Stretched")
-	// Noisy Small: 18% 7d move, 15% swing, 150M ISK/day -> lower vol-normalized + liquidity score than Steady Backed.
+	// Noisy Small: 18% 7d move, 15% swing, 150M ISK/day -> lower log-space vol-normalized + liquidity score than Steady Backed.
 	seed(typeNoisySmall, 500, 500, 520, 480, 0.50, "high", 8,
 		150_000_000, 30, 300_000, 200_000, 12.0, 5, 10_000_000, 7.7, 15.0,
 		0, 1.0, 18.0, 25.0, 15.0, "Supported")
@@ -582,6 +590,18 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 	seed(typeUntrustedSpr, 10000, 10000, 12000, 8000, 0.50, "low", 0,
 		300_000_000, 20, 30_000, 20_000, 5.0, 5, 900_000_000, 33.3, 4.0,
 		0, 1.0, 5.0, 8.0, 4.0, "Supported")
+	// Chaotic spike: +3154% 7d move with 146% volatility -> gated out of confirmed rising by 50% vol cap.
+	seed(typeChaosSpike, 290000, 290000, 300000, 250000, 0.50, "high", 10,
+		200_000_000, 70, 800, 500, 47.4, 5, 10_000_000, 16.0, 146.1,
+		0, 0.0, 3154.0, 5167.4, 146.1, "Supported")
+	// Joke bid: buy side under 10% of mark -> gated out of confirmed rising by two-sided book check.
+	seed(typeJokeBid, 100000, 100000, 105000, 1000, 0.50, "high", 10,
+		300_000_000, 40, 3000, 2000, 15.0, 6, 0, 0, 5.0,
+		1, 1.0, 25.0, 30.0, 5.0, "Supported")
+	// Range bound: ma_trend_pct = 1.4% (< 2%) -> gated out of confirmed rising 7d/30d.
+	seed(typeRangeFlat, 500000, 500000, 505000, 495000, 0.50, "high", 10,
+		2_500_000_000, 100, 5000, 4000, 1.4, 5, 10_000_000, 2.0, 2.0,
+		1, 0.0, 11.0, 5.0, 2.0, "Range")
 
 	if _, err := q.MergeMarketMoversRankedForRegion(ctx, db.MergeMarketMoversRankedForRegionParams{
 		RegionID: forge, Now: now,
@@ -594,8 +614,10 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 		t.Fatalf("UpsertMarketMoversStamp: %v", err)
 	}
 
-	// 1) Confirmed rising 7d: Steady Backed outranks both Steady Stretched (0.7x) and Noisy Small (vol-normalized + liq).
-	// Also verify unconstrained mark (1,250.00 ISK) is rendered instead of capped 1,000.00 ISK.
+	// 1) Confirmed rising 7d: Steady Backed outranks both Steady Stretched and Noisy Small.
+	// Chaotic (>50% vol), joke-bid, and Range (<2% VWAP 7d vs 30d) items are excluded.
+	// Clamped Mark (1,000.00 ISK) is displayed as Estimated value (unconstrained in title),
+	// sparkline matches 7d, and VWAP 7d vs 30d + Signal are separate columns.
 	rec := get(app, nil, "/market/trends/")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /market/trends/ = %d", rec.Code)
@@ -610,7 +632,30 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 	if !(idxBacked < idxStretched && idxBacked < idxNoisy) {
 		t.Errorf("ranking order wrong: backed=%d stretched=%d noisy=%d", idxBacked, idxStretched, idxNoisy)
 	}
-	mustContain(t, "unconstrained mark display", body, "1,250.00 ISK")
+	for _, excluded := range []string{"Chaotic Mutaplasmid Spike", "Joke Bid One-Sided", "Range Bound Flatline"} {
+		if strings.Contains(body, excluded) {
+			t.Errorf("confirmed rising leaked excluded item %q", excluded)
+		}
+	}
+	mustContain(t, "clamped mark + 7d spark + split cols", body,
+		"1,000.00 ISK", "unconstrained 1,250.00 ISK",
+		"Trend, 7 days", `points="2.0,20.0 98.0,6.0"`,
+		"VWAP 7d vs 30d", ">Signal</th>")
+
+	// 1b) Period 30d uses 30d sparkline.
+	rec30 := get(app, nil, "/market/trends/?period=30")
+	if rec30.Code != http.StatusOK {
+		t.Fatalf("GET /market/trends/?period=30 = %d", rec30.Code)
+	}
+	mustContain(t, "30d spark", rec30.Body.String(), "Trend, 30 days", `points="2.0,26.0 98.0,2.0"`)
+
+	// 1c) Near-zero values never render as -0.0% or +0.0%.
+	for _, v := range []float64{-0.04, math.Copysign(0, -1), 0.0, 0.04} {
+		f := newTrendFigure(sql.NullFloat64{Float64: v, Valid: true})
+		if f.Text != "0.0%" || f.Dir != "" {
+			t.Errorf("newTrendFigure(%v) = %+v, want Text=0.0%% Dir=''", v, f)
+		}
+	}
 
 	// 2) Signal, multi-hub, and buy-dump filters.
 	recFilt := get(app, nil, "/market/trends/?signal=Supported&hubs=multi&flow=clean")

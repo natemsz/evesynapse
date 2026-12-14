@@ -14,9 +14,11 @@ import (
 )
 
 const backfillStatsDailyMarksFromItemDaily = `-- name: BackfillStatsDailyMarksFromItemDaily :execrows
-UPDATE market_region_stats_daily d SET mark = pd.mark, mark_unconstrained = CASE WHEN d.mark_unconstrained = 0 THEN pd.mark ELSE d.mark_unconstrained END
+UPDATE market_region_stats_daily d
+SET mark = CASE WHEN d.mark = 0 THEN pd.mark ELSE d.mark END,
+    mark_unconstrained = CASE WHEN d.mark_unconstrained = 0 THEN pd.mark ELSE d.mark_unconstrained END
 FROM market_item_price_daily pd
-WHERE d.region_id = $1 AND d.mark = 0
+WHERE d.region_id = $1 AND (d.mark = 0 OR d.mark_unconstrained = 0)
   AND pd.region_id = d.region_id AND pd.type_id = d.type_id
   AND pd.price_date = d.day::date AND pd.mark > 0
 `
@@ -287,7 +289,7 @@ const detectMarketChanges = `-- name: DetectMarketChanges :execrows
 INSERT INTO market_changes (region_id, type_id, day, kind, before, after, pct, detected_at)
 SELECT $1::bigint, c.type_id, COALESCE(o.day, $2::text), c.kind, c.before, c.after, c.pct, $3::timestamptz
 FROM (
-    SELECT s.type_id, v.swing_30d, k.kind, k.before, k.after, k.pct
+    SELECT s.type_id, COALESCE(s.volatility_30d, v.swing_30d) AS swing_30d, k.kind, k.before, k.after, k.pct
     FROM market_region_stats s
     JOIN market_item_prices p ON p.region_id = s.region_id AND p.type_id = s.type_id AND p.mark > 0
     LEFT JOIN market_value_moves v ON v.region_id = s.region_id AND v.type_id = s.type_id
@@ -2007,8 +2009,9 @@ SELECT t.type_id, t.name,
        COALESCE(rp.confidence, gp.confidence, '')::text AS confidence,
        COALESCE(rp.source, gp.source, '')::text AS source,
        COALESCE(rv.chg_7d, gv.chg_7d) AS value_chg_7d,
-       -- The one volatility figure (schema 220): market_value_moves swing_30d.
-       COALESCE(rv.swing_30d, gv.swing_30d) AS volatility_30d,
+       -- The one volatility figure (schema 220): stored ESI log-return first,
+       -- falling back to value-move close swing.
+       COALESCE(rs.volatility_30d, rv.swing_30d, gs.volatility_30d, gv.swing_30d) AS volatility_30d,
        COALESCE(NULLIF(rp.daily_volume_14d, 0), NULLIF(gp.daily_volume_14d, 0), rs.avg_daily_volume_30d, gs.avg_daily_volume_30d, 0)::float8 AS traded_per_day,
        COALESCE(rs.sell_orders, gs.sell_orders, 0)::bigint AS sell_orders
 FROM sde_types t
@@ -2044,7 +2047,7 @@ ORDER BY
   CASE WHEN $6::text = 'rising' THEN COALESCE(rv.chg_7d, gv.chg_7d) END DESC NULLS LAST,
   CASE WHEN $6::text = 'falling' THEN COALESCE(rv.chg_7d, gv.chg_7d) END ASC NULLS LAST,
   CASE WHEN $6::text = 'volume' THEN COALESCE(rs.avg_daily_volume_30d, gs.avg_daily_volume_30d) END DESC NULLS LAST,
-  CASE WHEN $6::text = 'volatile' THEN COALESCE(rv.swing_30d, gv.swing_30d) END DESC NULLS LAST,
+  CASE WHEN $6::text = 'volatile' THEN COALESCE(rs.volatility_30d, rv.swing_30d, gs.volatility_30d, gv.swing_30d) END DESC NULLS LAST,
   t.name, t.type_id
 LIMIT $11::bigint OFFSET $10::bigint
 `
@@ -4180,7 +4183,8 @@ SELECT m.rank, m.score,
        COALESCE(CASE WHEN v.chg_7d > -100.0 THEN ABS(COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark) - COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark) / (1.0 + v.chg_7d / 100.0)) * s.avg_vol_7d END, 0)::double precision AS isk_move_7d,
        s.daily_spread_profit, s.spread_pct, s.spread_widened, s.confirmed_hubs,
        v.chg_1d, v.chg_7d, v.chg_30d, COALESCE(s.volatility_30d, v.swing_30d) AS swing_30d, s.updated_at,
-       COALESCE(v.spark_30d, '')::text AS spark_30d, COALESCE(v.low_30d, 0)::double precision AS low_30d,
+       COALESCE(v.spark_30d, '')::text AS spark_30d, COALESCE(v.spark_7d, '')::text AS spark_7d,
+       COALESCE(v.low_30d, 0)::double precision AS low_30d,
        COALESCE(v.high_30d, 0)::double precision AS high_30d, COALESCE(v.mean_30d, 0)::double precision AS mean_30d,
        COALESCE(v.signal, '')::text AS signal, v.vs_value_pct, v.value_band
 FROM market_movers_ranked m
@@ -4250,6 +4254,7 @@ type ListRankedMarketMoversRow struct {
 	Swing30d          sql.NullFloat64 `json:"swing_30d"`
 	UpdatedAt         time.Time       `json:"updated_at"`
 	Spark30d          string          `json:"spark_30d"`
+	Spark7d           string          `json:"spark_7d"`
 	Low30d            float64         `json:"low_30d"`
 	High30d           float64         `json:"high_30d"`
 	Mean30d           float64         `json:"mean_30d"`
@@ -4316,6 +4321,7 @@ func (q *Queries) ListRankedMarketMovers(ctx context.Context, arg ListRankedMark
 			&i.Swing30d,
 			&i.UpdatedAt,
 			&i.Spark30d,
+			&i.Spark7d,
 			&i.Low30d,
 			&i.High30d,
 			&i.Mean30d,
@@ -4822,7 +4828,7 @@ SELECT ss.location_id, ss.type_id,
        s.ma_trend_pct,
        COALESCE(p.mark, 0)::double precision AS mark,
        COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark, 0)::double precision AS mark_unconstrained,
-       v.chg_7d, v.chg_30d, v.swing_30d,
+       v.chg_7d, v.chg_30d, COALESCE(s.volatility_30d, v.swing_30d) AS swing_30d,
        COALESCE(v.signal, '')::text AS signal, v.vs_value_pct, v.value_band,
        tv.est_sell AS true_value
 FROM market_station_stats ss
@@ -5382,13 +5388,26 @@ WITH base AS (
            COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark)::double precision AS mark,
            v.chg_1d, v.chg_7d, v.chg_30d,
            COALESCE(v.signal, '') AS signal,
-           -- The volatile ranking reads the stored ESI log-return figure
-           -- (schema 220) first; the value moves' swing only stands in
-           -- where the stats row has none yet.
+           -- The one volatility figure (schema 220): stored ESI log-return
+           -- volatility first, falling back to value-move close swing.
            COALESCE(s.volatility_30d, v.swing_30d) AS swing_30d,
+           COALESCE(s.volatility_30d, v.swing_30d, 0.0)::double precision AS raw_vol,
            GREATEST(COALESCE(s.volatility_30d, v.swing_30d, 5.0), 2.0)::double precision AS vol_norm,
-           LN(1.0 + GREATEST(s.isk_traded_7d, 0) / 10000000.0) AS liq_w,
-           (p.confidence IN ('high', 'medium') OR p.sell_near_orders >= 3) AS trusted
+           LN(1.0 + GREATEST(s.isk_traded_7d, 0) / 1000000.0) AS liq_w,
+           CASE WHEN s.confirmed_hubs >= 1 THEN 1.15 ELSE 1.0 END::double precision AS hub_w,
+           (CASE COALESCE(v.signal, '')
+                WHEN 'Supported' THEN 1.0
+                WHEN 'Stretched' THEN 0.75
+                WHEN 'Pullback'  THEN 0.50
+                ELSE 0.85 END
+            * CASE WHEN COALESCE(p.flow_alpha, 0.5) < 0.25 THEN 0.65 ELSE 1.0 END)::double precision AS rise_w,
+           (CASE COALESCE(v.signal, '')
+                WHEN 'Falling'  THEN 1.0
+                WHEN 'Discount' THEN 1.0
+                WHEN 'Rebound'  THEN 0.50
+                ELSE 0.85 END)::double precision AS fall_w,
+           (p.confidence IN ('high', 'medium') OR p.sell_near_orders >= 3) AS trusted,
+           (p.bid_best > 0 AND p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best)) AS two_sided
     FROM market_region_stats s
     JOIN market_item_prices p
       ON p.region_id = s.region_id AND p.type_id = s.type_id
@@ -5404,13 +5423,27 @@ candidates AS (
            b.sort_by, b.mode, b.period, b.score
     FROM base s
     CROSS JOIN LATERAL (
-        SELECT 'confirmed'::text AS sort_by, 'rising'::text AS mode, 1::integer AS period, CASE WHEN s.trusted AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.chg_1d > 0 THEN (ABS(s.chg_1d) / s.vol_norm) * s.liq_w * CASE WHEN s.signal = 'Stretched' THEN 0.7 ELSE 1.0 END END AS score
-        UNION ALL SELECT 'confirmed', 'falling',  1,  CASE WHEN s.trusted AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.chg_1d < 0 THEN (ABS(s.chg_1d) / s.vol_norm) * s.liq_w * CASE WHEN s.signal = 'Rebound' THEN 0.7 ELSE 1.0 END END
-        UNION ALL SELECT 'confirmed', 'rising',   7,  CASE WHEN s.trusted AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.mover_hold_days >= 4 AND s.chg_7d > 0 AND s.ma_trend > 0 THEN (ABS(s.chg_7d) / s.vol_norm) * s.liq_w * CASE WHEN s.signal = 'Stretched' THEN 0.7 ELSE 1.0 END END
-        UNION ALL SELECT 'confirmed', 'falling',  7,  CASE WHEN s.trusted AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.mover_hold_days >= 4 AND s.chg_7d < 0 AND s.ma_trend < 0 THEN (ABS(s.chg_7d) / s.vol_norm) * s.liq_w * CASE WHEN s.signal = 'Rebound' THEN 0.7 ELSE 1.0 END END
-        UNION ALL SELECT 'confirmed', 'both',     7,  CASE WHEN s.trusted AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.mover_hold_days >= 4 AND ((s.chg_7d > 0 AND s.ma_trend > 0) OR (s.chg_7d < 0 AND s.ma_trend < 0)) THEN (ABS(s.chg_7d) / s.vol_norm) * s.liq_w * CASE WHEN (s.chg_7d > 0 AND s.signal = 'Stretched') OR (s.chg_7d < 0 AND s.signal = 'Rebound') THEN 0.7 ELSE 1.0 END END
-        UNION ALL SELECT 'confirmed', 'rising',   30, CASE WHEN s.trusted AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.chg_30d > 0 AND s.ma_trend > 0 THEN (ABS(s.chg_30d) / s.vol_norm) * s.liq_w * CASE WHEN s.signal = 'Stretched' THEN 0.7 ELSE 1.0 END END
-        UNION ALL SELECT 'confirmed', 'falling',  30, CASE WHEN s.trusted AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.chg_30d < 0 AND s.ma_trend < 0 THEN (ABS(s.chg_30d) / s.vol_norm) * s.liq_w * CASE WHEN s.signal = 'Rebound' THEN 0.7 ELSE 1.0 END END
+        SELECT 'confirmed'::text AS sort_by, 'rising'::text AS mode, 1::integer AS period,
+               CASE WHEN s.trusted AND s.two_sided AND s.raw_vol < 50.0 AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.chg_1d > 0
+                    THEN (ABS(LN(1.0 + s.chg_1d / 100.0)) * 100.0 / s.vol_norm) * s.liq_w * s.hub_w * s.rise_w END AS score
+        UNION ALL SELECT 'confirmed', 'falling',  1,
+               CASE WHEN s.trusted AND s.two_sided AND s.raw_vol < 50.0 AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.chg_1d < 0 AND s.chg_1d > -100.0
+                    THEN (ABS(LN(1.0 + s.chg_1d / 100.0)) * 100.0 / s.vol_norm) * s.liq_w * s.hub_w * s.fall_w END
+        UNION ALL SELECT 'confirmed', 'rising',   7,
+               CASE WHEN s.trusted AND s.two_sided AND s.raw_vol < 50.0 AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.mover_hold_days >= 4 AND s.chg_7d > 0 AND s.ma_trend >= 2.0
+                    THEN (ABS(LN(1.0 + s.chg_7d / 100.0)) * 100.0 / s.vol_norm) * s.liq_w * s.hub_w * s.rise_w END
+        UNION ALL SELECT 'confirmed', 'falling',  7,
+               CASE WHEN s.trusted AND s.two_sided AND s.raw_vol < 50.0 AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.mover_hold_days >= 4 AND s.chg_7d < 0 AND s.chg_7d > -100.0 AND s.ma_trend <= -2.0
+                    THEN (ABS(LN(1.0 + s.chg_7d / 100.0)) * 100.0 / s.vol_norm) * s.liq_w * s.hub_w * s.fall_w END
+        UNION ALL SELECT 'confirmed', 'both',     7,
+               CASE WHEN s.trusted AND s.two_sided AND s.raw_vol < 50.0 AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.mover_hold_days >= 4 AND ((s.chg_7d > 0 AND s.ma_trend >= 2.0) OR (s.chg_7d < 0 AND s.chg_7d > -100.0 AND s.ma_trend <= -2.0))
+                    THEN (ABS(LN(1.0 + s.chg_7d / 100.0)) * 100.0 / s.vol_norm) * s.liq_w * s.hub_w * CASE WHEN s.chg_7d > 0 THEN s.rise_w ELSE s.fall_w END END
+        UNION ALL SELECT 'confirmed', 'rising',   30,
+               CASE WHEN s.trusted AND s.two_sided AND s.raw_vol < 50.0 AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.chg_30d > 0 AND s.ma_trend >= 2.0
+                    THEN (ABS(LN(1.0 + s.chg_30d / 100.0)) * 100.0 / s.vol_norm) * s.liq_w * s.hub_w * s.rise_w END
+        UNION ALL SELECT 'confirmed', 'falling',  30,
+               CASE WHEN s.trusted AND s.two_sided AND s.raw_vol < 50.0 AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.chg_30d < 0 AND s.chg_30d > -100.0 AND s.ma_trend <= -2.0
+                    THEN (ABS(LN(1.0 + s.chg_30d / 100.0)) * 100.0 / s.vol_norm) * s.liq_w * s.hub_w * s.fall_w END
         UNION ALL SELECT 'confirmed', 'volatile', 0,  CASE WHEN s.trusted AND s.avg_vol_7d > 0 AND s.swing_30d > 0 THEN s.swing_30d * s.liq_w END
         UNION ALL SELECT 'isk_move', 'rising',   1,  CASE WHEN s.trusted AND s.avg_vol_7d > 0 AND s.chg_1d > 0 THEN ABS(s.mark - s.mark / (1.0 + s.chg_1d / 100.0)) * s.avg_vol_7d END
         UNION ALL SELECT 'isk_move', 'falling',  1,  CASE WHEN s.trusted AND s.avg_vol_7d > 0 AND s.chg_1d < 0 AND s.chg_1d > -100.0 THEN ABS(s.mark - s.mark / (1.0 + s.chg_1d / 100.0)) * s.avg_vol_7d END
@@ -5427,7 +5460,6 @@ candidates AS (
         UNION ALL SELECT 'spread_profit', 'both',     7,  CASE WHEN s.trusted AND s.daily_spread_profit > 0 AND s.chg_7d <> 0 THEN s.daily_spread_profit END
         UNION ALL SELECT 'spread_profit', 'rising',   30, CASE WHEN s.trusted AND s.daily_spread_profit > 0 AND s.chg_30d > 0 THEN s.daily_spread_profit END
         UNION ALL SELECT 'spread_profit', 'falling',  30, CASE WHEN s.trusted AND s.daily_spread_profit > 0 AND s.chg_30d < 0 THEN s.daily_spread_profit END
-        UNION ALL SELECT 'spread_profit', 'volatile', 0,  CASE WHEN s.trusted AND s.daily_spread_profit > 0 AND s.swing_30d > 0 THEN s.daily_spread_profit END
         UNION ALL SELECT 'raw_pct', 'rising',   1,  CASE WHEN s.chg_1d > 0 THEN s.chg_1d END
         UNION ALL SELECT 'raw_pct', 'falling',  1,  CASE WHEN s.chg_1d < 0 THEN -s.chg_1d END
         UNION ALL SELECT 'raw_pct', 'rising',   7,  CASE WHEN s.chg_7d > 0 THEN s.chg_7d END
@@ -6201,8 +6233,28 @@ sp AS (
     ) x
     WHERE x.n >= 2
     GROUP BY x.type_id
+),
+sp7 AS (
+    SELECT x.type_id,
+           string_agg(
+               to_char(2 + x.rn * 96.0 / (x.n - 1), 'FM9990.0') || ',' ||
+               to_char(CASE WHEN x.hi > x.lo THEN 26 - (x.v - x.lo) / (x.hi - x.lo) * 24 ELSE 14 END, 'FM9990.0'),
+               ' ' ORDER BY x.rn) AS pts
+    FROM (
+        SELECT d.type_id, d.u_mark AS v,
+               ROW_NUMBER() OVER w - 1 AS rn,
+               COUNT(*) OVER (PARTITION BY d.type_id) AS n,
+               MIN(d.u_mark) OVER (PARTITION BY d.type_id) AS lo,
+               MAX(d.u_mark) OVER (PARTITION BY d.type_id) AS hi
+        FROM daily d
+        WHERE d.u_mark > 0
+          AND d.day >= to_char($7::date - 7, 'YYYY-MM-DD')
+        WINDOW w AS (PARTITION BY d.type_id ORDER BY d.day)
+    ) x
+    WHERE x.n >= 2
+    GROUP BY x.type_id
 )
-INSERT INTO market_value_moves (region_id, type_id, chg_1d, chg_7d, chg_30d, swing_30d, spark_30d, low_30d, high_30d, mean_30d, updated_at,
+INSERT INTO market_value_moves (region_id, type_id, chg_1d, chg_7d, chg_30d, swing_30d, spark_30d, spark_7d, low_30d, high_30d, mean_30d, updated_at,
                                 ask_chg_1d, ask_chg_7d, ask_chg_30d, bid_chg_1d, bid_chg_7d, bid_chg_30d,
                                 signal, vs_value_pct, value_band)
 SELECT p.region_id, p.type_id,
@@ -6213,16 +6265,17 @@ SELECT p.region_id, p.type_id,
        -- stored at history ingest, else, under 7 traded days, the log
        -- returns of the daily value closes.
        vt.vol,
-       COALESCE(sp.pts, ''), COALESCE(sp.lo, 0), COALESCE(sp.hi, 0), COALESCE(sp.mean, 0),
+       COALESCE(sp.pts, ''), COALESCE(sp7.pts, ''), COALESCE(sp.lo, 0), COALESCE(sp.hi, 0), COALESCE(sp.mean, 0),
        $1::timestamptz,
        CASE WHEN p.ask_best > 0 AND r.d1_ask > 0 THEN (p.ask_best - r.d1_ask) / r.d1_ask * 100.0 END,
        CASE WHEN p.ask_best > 0 AND r.d7_ask > 0 THEN (p.ask_best - r.d7_ask) / r.d7_ask * 100.0 END,
        CASE WHEN p.ask_best > 0 AND r.d30_ask > 0 THEN (p.ask_best - r.d30_ask) / r.d30_ask * 100.0 END,
-       CASE WHEN p.bid_best >= 0.1 * p.mark AND p.bid_best > 0 AND r.d1_bid > 0 THEN (p.bid_best - r.d1_bid) / r.d1_bid * 100.0 END,
-       CASE WHEN p.bid_best >= 0.1 * p.mark AND p.bid_best > 0 AND r.d7_bid > 0 THEN (p.bid_best - r.d7_bid) / r.d7_bid * 100.0 END,
-       CASE WHEN p.bid_best >= 0.1 * p.mark AND p.bid_best > 0 AND r.d30_bid > 0 THEN (p.bid_best - r.d30_bid) / r.d30_bid * 100.0 END,
-       -- Single-source trend-vs-value verdict (matching markethistory.ReadValueTrend):
-       -- unconstrained mark against 7d VWAP, judged against GREATEST(2%, volatility_30d)
+       CASE WHEN p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best) AND p.bid_best > 0 AND r.d1_bid > 0 THEN (p.bid_best - r.d1_bid) / r.d1_bid * 100.0 END,
+       CASE WHEN p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best) AND p.bid_best > 0 AND r.d7_bid > 0 THEN (p.bid_best - r.d7_bid) / r.d7_bid * 100.0 END,
+       CASE WHEN p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best) AND p.bid_best > 0 AND r.d30_bid > 0 THEN (p.bid_best - r.d30_bid) / r.d30_bid * 100.0 END,
+       -- Single-source trend-vs-value verdict (matching pricing.LiveBookRef +
+       -- markethistory.ReadValueTrend): live hub depth-median book price
+       -- against 7d VWAP, judged against GREATEST(2%, volatility_30d)
        -- (or 5% when volatility is unavailable) and paired with 7d-vs-30d VWAP trend.
        CASE
            WHEN vt.gap IS NULL OR vt.trend IS NULL THEN ''
@@ -6241,24 +6294,33 @@ LEFT JOIN market_region_stats rs ON rs.region_id = p.region_id AND rs.type_id = 
 LEFT JOIN refs r ON r.type_id = p.type_id
 LEFT JOIN sw ON sw.type_id = p.type_id
 LEFT JOIN sp ON sp.type_id = p.type_id
+LEFT JOIN sp7 ON sp7.type_id = p.type_id
 CROSS JOIN LATERAL (
     SELECT COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark)::double precision AS val,
+           (CASE WHEN p.ask > 0 AND p.bid > 0 AND p.bid >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask)
+                 THEN 0.5 * (p.ask + p.bid)
+                 ELSE p.mark END)::double precision AS live_ref,
            COALESCE(rs.volatility_30d, sw.swing)::double precision AS vol,
            COALESCE(rs.ma_trend_pct,
                     CASE WHEN rs.traded_avg_7d > 0 AND rs.traded_avg_30d > 0
-                         THEN (rs.traded_avg_7d - rs.traded_avg_30d) / rs.traded_avg_30d * 100.0 END)::double precision AS trend,
-           CASE WHEN COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark) > 0 AND rs.traded_avg_7d > 0
-                THEN (COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark) - rs.traded_avg_7d) / rs.traded_avg_7d * 100.0 END::double precision AS gap,
-           CASE WHEN COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark) > 0 AND rs.traded_avg_7d > 0
-                THEN CASE WHEN COALESCE(rs.volatility_30d, sw.swing) > 0
-                          THEN GREATEST($3::double precision, COALESCE(rs.volatility_30d, sw.swing))
+                         THEN (rs.traded_avg_7d - rs.traded_avg_30d) / rs.traded_avg_30d * 100.0 END)::double precision AS trend
+) base_vt
+CROSS JOIN LATERAL (
+    SELECT base_vt.val,
+           base_vt.vol,
+           base_vt.trend,
+           CASE WHEN base_vt.live_ref > 0 AND rs.traded_avg_7d > 0
+                THEN (base_vt.live_ref - rs.traded_avg_7d) / rs.traded_avg_7d * 100.0 END::double precision AS gap,
+           CASE WHEN base_vt.live_ref > 0 AND rs.traded_avg_7d > 0
+                THEN CASE WHEN base_vt.vol > 0
+                          THEN GREATEST($3::double precision, base_vt.vol)
                           ELSE $4::double precision END END::double precision AS band
 ) vt
 WHERE p.region_id = $5 AND vt.val > 0
   AND (COALESCE(cardinality($6::bigint[]), 0) = 0 OR p.type_id = ANY($6::bigint[]))
 ON CONFLICT (region_id, type_id) DO UPDATE SET
     chg_1d = EXCLUDED.chg_1d, chg_7d = EXCLUDED.chg_7d, chg_30d = EXCLUDED.chg_30d,
-    swing_30d = EXCLUDED.swing_30d, spark_30d = EXCLUDED.spark_30d,
+    swing_30d = EXCLUDED.swing_30d, spark_30d = EXCLUDED.spark_30d, spark_7d = EXCLUDED.spark_7d,
     low_30d = EXCLUDED.low_30d, high_30d = EXCLUDED.high_30d, mean_30d = EXCLUDED.mean_30d,
     updated_at = EXCLUDED.updated_at,
     ask_chg_1d = EXCLUDED.ask_chg_1d, ask_chg_7d = EXCLUDED.ask_chg_7d, ask_chg_30d = EXCLUDED.ask_chg_30d,
@@ -6601,10 +6663,12 @@ func (q *Queries) SetPlanetName(ctx context.Context, arg SetPlanetNameParams) er
 }
 
 const setStatsDailyMarksBatch = `-- name: SetStatsDailyMarksBatch :execrows
-UPDATE market_region_stats_daily d SET mark = u.m, mark_unconstrained = CASE WHEN d.mark_unconstrained = 0 THEN u.m ELSE d.mark_unconstrained END
+UPDATE market_region_stats_daily d
+SET mark = CASE WHEN d.mark = 0 THEN u.m ELSE d.mark END,
+    mark_unconstrained = CASE WHEN d.mark_unconstrained = 0 THEN u.m ELSE d.mark_unconstrained END
 FROM (SELECT unnest($2::bigint[]) AS t, unnest($3::text[]) AS dy, unnest($4::float8[]) AS m) u
 WHERE d.region_id = $1 AND d.type_id = u.t AND d.day = u.dy
-  AND d.mark = 0 AND u.m > 0
+  AND (d.mark = 0 OR d.mark_unconstrained = 0) AND u.m > 0
 `
 
 type SetStatsDailyMarksBatchParams struct {

@@ -49,7 +49,7 @@ variables:
 # work in the publish steps) the same pinned way the GitHub
 # workflow fetched sqlc.
 .toolbox:
-  image: golang:1.27.4-bookworm
+  image: golang:1.27.5-bookworm
   before_script:
     - apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates python3 >/dev/null
     # The checkout lands owned by the runner host's user; root's
@@ -61,7 +61,7 @@ variables:
 test:
   stage: check
   extends: .go-cache
-  image: golang:1.27.4-bookworm
+  image: golang:1.27.5-bookworm
   before_script:
     - apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates xz-utils git make >/dev/null
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
@@ -494,7 +494,7 @@ mirror:
 # access token) where they do not.
 android:
   stage: check
-  image: gradle:9.9.3-jdk17
+  image: gradle:9.9.4-jdk17
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes:

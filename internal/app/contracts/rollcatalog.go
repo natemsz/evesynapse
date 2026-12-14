@@ -310,7 +310,7 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, family, size strin
 
 			minVal := math.Min(worst, best)
 			maxVal := math.Max(worst, best)
-			rangeText := fmt.Sprintf("%s - %s", formatRollVal(minVal, unit), formatRollVal(maxVal, unit))
+			rangeText := fmt.Sprintf("%s – %s", formatRollVal(minVal, unit), formatRollVal(maxVal, unit))
 
 			markMap := map[int]*rollMetaMark{}
 			var markPcts []int

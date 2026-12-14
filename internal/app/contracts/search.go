@@ -3477,6 +3477,8 @@ func (app *mod) abyssalPanel(ctx context.Context, ab db.AbyssalItem) *abyssalPan
 		switch ab.EstBasis {
 		case "ladder":
 			panel.BasisLabel = app.ladderBasisLabel(ctx, ab)
+		case "learned":
+			panel.BasisLabel = "priced by the learned stat model from clean listings and sales"
 		case "corpus":
 			if ab.EstScope == "module" {
 				panel.BasisLabel = fmt.Sprintf("from %d current and recent listings of this module", ab.EstComps)
@@ -3506,7 +3508,7 @@ func (app *mod) abyssalPanel(ctx context.Context, ab db.AbyssalItem) *abyssalPan
 		}
 	}
 	if ab.RecreationCost.Valid && ab.RecreationAttempts.Valid {
-		panel.Recreation = fmt.Sprintf("Rolling another this good takes about %s attempts on average on the cheapest base and mutaplasmid -- around %s ISK at current prices, after reselling the misses.",
+		panel.Recreation = fmt.Sprintf("Rolling another this good takes about %s attempts on average on the cheapest reachable base and mutaplasmid, around %s ISK at current prices after reselling the misses.",
 			formatAttempts(ab.RecreationAttempts.Float64), esi.FormatISK(ab.RecreationCost.Float64))
 	}
 	if ab.EstValue.Valid && ab.Family != "" {
@@ -3550,7 +3552,7 @@ func (app *mod) ladderBasisLabel(ctx context.Context, ab db.AbyssalItem) string 
 	}
 	switch {
 	case ab.MarketBasis == "learned":
-		out += fmt.Sprintf("; priced by the learned stat model from clean listings and sales (×%.2f vs ladder)", ab.MarketCalib)
+		return "priced by the learned stat model from clean listings and sales; ordinary ladder " + out
 	case math.Abs(ab.MarketCalib-1) >= 0.01:
 		out += fmt.Sprintf("; clean contract listings adjust it ×%.2f", ab.MarketCalib)
 	}

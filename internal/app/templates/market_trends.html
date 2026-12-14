@@ -151,7 +151,7 @@
     </thead>
     <tbody>
     {{range .Rows}}
-      <tr{{if .On}} class="yours"{{end}}>
+      <tr{{if .On}} class="yours"{{end}} data-row-sel data-sel="{{.Href}}">
         <td class="mt-num tr-rankcell tr-rank" data-sort="{{.Rank}}">{{.Rank}}</td>
         <td class="tr-itemcell" data-sort="{{.Name}}">
           <span class="tr-item">

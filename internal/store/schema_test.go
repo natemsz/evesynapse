@@ -130,8 +130,7 @@ func TestSchemaFreshInstallAndIdempotentRerun(t *testing.T) {
 	}
 
 	// Snapshot applied_at timestamps before reopening.
-	var firstApplied map[int]time.Time
-	firstApplied = make(map[int]time.Time, len(steps))
+	firstApplied := make(map[int]time.Time, len(steps))
 	rows, err := conn.QueryContext(ctx, `SELECT version, applied_at FROM schema_migrations`)
 	if err != nil {
 		t.Fatalf("read applied_at: %v", err)

@@ -856,8 +856,8 @@ func (q *Queries) InsertPublicContractItemsBatch(ctx context.Context, arg Insert
 
 const listAbyssalCorpusByGroupNames = `-- name: ListAbyssalCorpusByGroupNames :many
 SELECT DISTINCT ON (a.item_id)
-    a.item_id, a.source_type_id, a.mutator_type_id, a.score, a.est_value, a.primary_abs,
-    a.ladder_value, a.attributes,
+    a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.score, a.est_value, a.primary_abs,
+    a.ladder_value, a.attributes, a.scored_at,
     s.price, s.departed_at, s.depart_kind, s.sold_at,
     s.first_seen_at, s.last_seen_at, s.date_expired,
     g.name AS group_name,
@@ -870,11 +870,22 @@ JOIN sde_groups g ON g.group_id = t.group_id
 WHERE g.name = ANY($1::text[])
   AND s.contract_type = 'item_exchange'
   AND s.price > 0
-ORDER BY a.item_id, s.first_seen_at DESC
+ORDER BY
+    a.item_id,
+    (s.sold_at IS NOT NULL) DESC,
+    (s.depart_kind = 'vanished' AND NOT EXISTS (
+        SELECT 1 FROM abyssal_sightings s2
+        WHERE s2.item_id = s.item_id
+          AND s2.issuer_id IS NOT DISTINCT FROM s.issuer_id
+          AND s2.first_seen_at > s.first_seen_at
+          AND s2.first_seen_at <= COALESCE(s.departed_at, s.last_seen_at) + interval '7 days'
+    )) DESC,
+    s.first_seen_at DESC
 `
 
 type ListAbyssalCorpusByGroupNamesRow struct {
 	ItemID        int64           `json:"item_id"`
+	TypeID        int64           `json:"type_id"`
 	SourceTypeID  int64           `json:"source_type_id"`
 	MutatorTypeID int64           `json:"mutator_type_id"`
 	Score         sql.NullFloat64 `json:"score"`
@@ -882,6 +893,7 @@ type ListAbyssalCorpusByGroupNamesRow struct {
 	PrimaryAbs    sql.NullFloat64 `json:"primary_abs"`
 	LadderValue   sql.NullFloat64 `json:"ladder_value"`
 	Attributes    json.RawMessage `json:"attributes"`
+	ScoredAt      sql.NullTime    `json:"scored_at"`
 	Price         float64         `json:"price"`
 	DepartedAt    sql.NullTime    `json:"departed_at"`
 	DepartKind    sql.NullString  `json:"depart_kind"`
@@ -914,6 +926,7 @@ func (q *Queries) ListAbyssalCorpusByGroupNames(ctx context.Context, groupNames 
 		var i ListAbyssalCorpusByGroupNamesRow
 		if err := rows.Scan(
 			&i.ItemID,
+			&i.TypeID,
 			&i.SourceTypeID,
 			&i.MutatorTypeID,
 			&i.Score,
@@ -921,6 +934,7 @@ func (q *Queries) ListAbyssalCorpusByGroupNames(ctx context.Context, groupNames 
 			&i.PrimaryAbs,
 			&i.LadderValue,
 			&i.Attributes,
+			&i.ScoredAt,
 			&i.Price,
 			&i.DepartedAt,
 			&i.DepartKind,
@@ -1650,6 +1664,39 @@ func (q *Queries) ListAbyssalMappingsByTypes(ctx context.Context, typeIds []int6
 	for rows.Next() {
 		var i ListAbyssalMappingsByTypesRow
 		if err := rows.Scan(&i.ResultingTypeID, &i.ApplicableTypeID, &i.ApplicableName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAbyssalMappingsForResultingTypes = `-- name: ListAbyssalMappingsForResultingTypes :many
+SELECT resulting_type_id, mutator_type_id, applicable_type_id
+FROM abyssal_mappings
+WHERE resulting_type_id = ANY($1::bigint[])
+ORDER BY resulting_type_id, mutator_type_id, applicable_type_id
+`
+
+type ListAbyssalMappingsForResultingTypesRow struct {
+	ResultingTypeID  int64 `json:"resulting_type_id"`
+	MutatorTypeID    int64 `json:"mutator_type_id"`
+	ApplicableTypeID int64 `json:"applicable_type_id"`
+}
+
+func (q *Queries) ListAbyssalMappingsForResultingTypes(ctx context.Context, resultingTypeIds []int64) ([]ListAbyssalMappingsForResultingTypesRow, error) {
+	rows, err := q.db.Query(ctx, listAbyssalMappingsForResultingTypes, resultingTypeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAbyssalMappingsForResultingTypesRow
+	for rows.Next() {
+		var i ListAbyssalMappingsForResultingTypesRow
+		if err := rows.Scan(&i.ResultingTypeID, &i.MutatorTypeID, &i.ApplicableTypeID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

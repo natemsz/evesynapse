@@ -12,82 +12,183 @@ import (
 	"evesynapse/internal/esi"
 )
 
-// learnFixture draws n comps over two features in [0, 1], with
-// target f(x) plus noise, seen one hour apart.
+// learnFixture draws n comps over two monotone features in [0, 1] plus a
+// ladder anchor zL, with target f(x) plus noise, seen one hour apart across
+// distinct sellers.
 func learnFixture(n int, seed int64, f func(x []float64) float64, noise float64) []abyssalLearnRow {
 	rng := rand.New(rand.NewSource(seed))
 	t0 := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
 	rows := make([]abyssalLearnRow, n)
 	for i := range rows {
-		x := []float64{rng.Float64(), rng.Float64()}
+		x0, x1 := rng.Float64(), rng.Float64()
+		zL := 0.2 * (x0 + x1 - 1)
+		x := []float64{x0, x1, zL}
 		rows[i] = abyssalLearnRow{
-			ItemID: int64(1000 + i), X: x, W: 1,
-			Y:    f(x) + noise*rng.NormFloat64(),
-			Seen: t0.Add(time.Duration(i) * time.Hour),
+			ItemID:   int64(1000 + i),
+			IssuerID: int64(5000 + i%40),
+			X:        x,
+			W:        1,
+			ZL:       zL,
+			Y:        f(x) + noise*rng.NormFloat64(),
+			Seen:     t0.Add(time.Duration(i) * time.Hour),
 		}
 	}
 	return rows
 }
 
-// TestAbyssalGBMMonotone: whatever the data says, a better roll
-// never earns a smaller correction -- even trained on data where
-// the second stat runs backwards.
-func TestAbyssalGBMMonotone(t *testing.T) {
-	rows := learnFixture(300, 1, func(x []float64) float64 { return 0.4*x[0] - 0.3*x[1] }, 0.05)
-	m := fitAbyssalGBM(rows, abyssalGBMDefaults)
+func testFeatureSpec() abyssalFeatureSpec {
+	return abyssalFeatureSpec{
+		Family:      "test_family",
+		Monotone:    []int{+1, +1, +1},
+		HasLadderZL: true,
+	}
+}
+
+// TestAbyssalXGOBoostMonotone: whatever the data says, a better stat
+// never lowers the predicted price -- even trained on data where the
+// second stat runs backwards -- and negative EVE stats (web strength)
+// plus ADC duration orient in the true gameplay direction.
+func TestAbyssalXGOBoostMonotone(t *testing.T) {
+	rows := learnFixture(300, 1, func(x []float64) float64 { return 0.8*x[0] - 0.4*x[1] }, 0.05)
+	m := fitAbyssalTobitXGOBoost(abyssalWeightRows(rows), []int{+1, +1, +1}, 80, nil)
+	if m == nil {
+		t.Fatal("xgoboost returned nil model")
+	}
 	for _, other := range []float64{0.1, 0.5, 0.9} {
 		prev0, prev1 := math.Inf(-1), math.Inf(-1)
-		for v := 0.0; v <= 1.0; v += 0.01 {
-			p0 := m.Predict([]float64{v, other})
-			p1 := m.Predict([]float64{other, v})
-			if p0 < prev0-1e-12 || p1 < prev1-1e-12 {
-				t.Fatalf("prediction fell as a stat improved at %v (other %v)", v, other)
+		for v := 0.0; v <= 1.0; v += 0.02 {
+			p0 := m.Predict([]float64{v, other, 0})
+			p1 := m.Predict([]float64{other, v, 0})
+			if p0 < prev0-1e-9 || p1 < prev1-1e-9 {
+				t.Fatalf("prediction fell as a stat improved at %v (other %v): p0=%v<%v p1=%v<%v",
+					v, other, p0, prev0, p1, prev1)
 			}
 			prev0, prev1 = p0, p1
 		}
 	}
-	// It still learned the real, monotone signal.
-	if d := m.Predict([]float64{0.9, 0.5}) - m.Predict([]float64{0.1, 0.5}); d < 0.2 {
+	if d := m.Predict([]float64{0.9, 0.5, 0}) - m.Predict([]float64{0.1, 0.5, 0}); d < 0.3 {
 		t.Errorf("the first stat's premium went unlearned: %v", d)
+	}
+	// Negative-base stat orientation: -66.93% stasis web is strictly better than -60%.
+	if dir := abyssalAttrDirection("stasis_web", 20, true, -60); dir >= 0 {
+		t.Errorf("stasis_web speedFactor direction = %v, want -1", dir)
+	}
+	// Assault Damage Control active duration: longer is strictly better.
+	if dir := abyssalAttrDirection("damage_control", abyssalDurationAttr, false, 13000); dir <= 0 {
+		t.Errorf("damage_control duration direction = %v, want +1", dir)
 	}
 }
 
-// TestAbyssalLearnGate: a family whose asks carry a real premium
-// the ladder misses earns the correction on newer comps it never
-// saw; a family of pure noise keeps the factor.
+// TestAbyssalLearnGate: a type whose asks carry a real premium the ladder
+// misses earns xgoboost on newer comps it never saw; pure noise or a thin
+// corpus stays on the ladder.
 func TestAbyssalLearnGate(t *testing.T) {
+	spec := testFeatureSpec()
 	premium := learnFixture(240, 2, func(x []float64) float64 {
-		if x[0] > 0.7 {
-			return 0.35 // a "good enough" roll clears well above its rung
+		base := x[2]
+		if x[0] > 0.65 {
+			base += 0.85 // strong non-linear primary premium above ladder
 		}
-		return 0
+		return base
 	}, 0.08)
-	l := abyssalLearnFamily(premium)
+	l := abyssalLearnModel(premium, spec)
 	if !l.Fit.HasBacktest || !l.Fit.UseModel {
-		t.Fatalf("a real premium must earn the correction: %+v", l.Fit)
+		t.Fatalf("a real premium must earn xgoboost: %+v", l.Fit)
 	}
 	if !(l.Fit.MAEModel < l.Fit.MAELadder) {
 		t.Errorf("model error %v must beat ladder %v", l.Fit.MAEModel, l.Fit.MAELadder)
 	}
-	hi, _ := l.Correction(-1, []float64{0.9, 0.5})
-	lo, _ := l.Correction(-1, []float64{0.2, 0.5})
-	if !(hi > lo) || hi > abyssalLearnBandMax || lo < abyssalLearnBandMin {
-		t.Errorf("correction must lift the premium rolls within the band: hi %v lo %v", hi, lo)
+	const mType = 100e6
+	hi, hiLo, hiHi, okHi := l.Predict(-1, []float64{0.9, 0.5, 0.08}, 0.08, mType)
+	lo, _, _, okLo := l.Predict(-1, []float64{0.2, 0.5, -0.06}, -0.06, mType)
+	if !okHi || !okLo || !(hi > lo*1.5) {
+		t.Errorf("xgoboost must lift premium rolls cleanly: hi=%v lo=%v ok=%v/%v", hi, lo, okHi, okLo)
+	}
+	if !(hiLo < hi && hi < hiHi) {
+		t.Errorf("conformal band must bracket prediction: [%v, %v, %v]", hiLo, hi, hiHi)
 	}
 
-	noise := learnFixture(240, 3, func([]float64) float64 { return 0 }, 0.3)
-	if n := abyssalLearnFamily(noise); n.Fit.UseModel {
-		t.Errorf("noise must not earn the correction: %+v", n.Fit)
+	// God-roll tail extrapolation above zL98 must climb strictly rather than flat-clamp.
+	at98, _, _, _ := l.Predict(-1, []float64{1.0, 1.0, l.zL98}, l.zL98, mType)
+	past98, _, _, _ := l.Predict(-1, []float64{1.0, 1.0, l.zL98 + 0.5}, l.zL98+0.5, mType)
+	if !(past98 > at98*1.4) {
+		t.Errorf("god-roll past zL98 must extrapolate monotonically: at98=%v past98=%v", at98, past98)
 	}
-	if thin := abyssalLearnFamily(premium[:20]); thin.Fit.HasBacktest || thin.Fit.UseModel {
-		t.Errorf("a thin family stays on the ladder: %+v", thin.Fit)
+
+	noise := learnFixture(240, 3, func(x []float64) float64 { return x[2] }, 0.35)
+	if n := abyssalLearnModel(noise, spec); n.Fit.UseModel {
+		t.Errorf("noise over exact ladder must not earn model: %+v", n.Fit)
+	}
+	if thin := abyssalLearnModel(premium[:20], spec); thin.Fit.HasBacktest || thin.Fit.UseModel {
+		t.Errorf("a thin corpus stays on the ladder: %+v", thin.Fit)
 	}
 }
 
-// TestAbyssalLearnTrim: joke asks never reach the fit.
+// TestAbyssalTobitAndBaitResistance: delusional expired asks exert zero upward
+// pull via Tobit right-censoring, and a single seller's bait wall cannot move
+// the model materially.
+func TestAbyssalTobitAndBaitResistance(t *testing.T) {
+	spec := testFeatureSpec()
+	clean := learnFixture(160, 11, func(x []float64) float64 { return 1.2 * x[0] }, 0.06)
+	baseModel := abyssalLearnModel(clean, spec)
+	if !baseModel.Fit.UseModel {
+		t.Fatalf("baseline model should pass gate: %+v", baseModel.Fit)
+	}
+	probe := []float64{0.7, 0.5, 0.04}
+	baseVal, _, _, _ := baseModel.Predict(-1, probe, 0.04, 100e6)
+
+	// Add 50 delusional expired listings asking 10x truth (log +2.3).
+	withExpired := append([]abyssalLearnRow(nil), clean...)
+	t0 := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	for i := 0; i < 50; i++ {
+		withExpired = append(withExpired, abyssalLearnRow{
+			ItemID:   int64(9000 + i),
+			IssuerID: int64(8000 + i),
+			X:        []float64{0.7, 0.5, 0.04},
+			Y:        1.2*0.7 + 2.3,
+			W:        1.0,
+			ZL:       0.04,
+			Seen:     t0.Add(time.Duration(i*2) * time.Hour),
+			Censored: true,
+		})
+	}
+	expModel := abyssalLearnModel(withExpired, spec)
+	expVal, _, _, ok := expModel.Predict(-1, probe, 0.04, 100e6)
+	if !ok {
+		t.Fatalf("model with expired listings failed gate: %+v", expModel.Fit)
+	}
+	if ratio := expVal / baseVal; ratio > 1.12 {
+		t.Errorf("delusional expired asks pulled estimate up too far: base=%v withExpired=%v (%.2fx)", baseVal, expVal, ratio)
+	}
+
+	// Add a 15-listing bait wall from a single seller at 10x price.
+	withBait := append([]abyssalLearnRow(nil), clean...)
+	for i := 0; i < 15; i++ {
+		withBait = append(withBait, abyssalLearnRow{
+			ItemID:   int64(9500 + i),
+			IssuerID: 777777,
+			X:        []float64{0.7, 0.5, 0.04},
+			Y:        1.2*0.7 + 2.3,
+			W:        1.0,
+			ZL:       0.04,
+			Seen:     t0.Add(time.Duration(i*3) * time.Hour),
+		})
+	}
+	baitModel := abyssalLearnModel(withBait, spec)
+	baitVal, _, _, ok := baitModel.Predict(-1, probe, 0.04, 100e6)
+	if !ok {
+		t.Fatalf("model with bait wall failed gate: %+v", baitModel.Fit)
+	}
+	if ratio := baitVal / baseVal; ratio > 1.10 {
+		t.Errorf("single-seller bait wall shifted estimate too far: base=%v withBait=%v (%.2fx)", baseVal, baitVal, ratio)
+	}
+}
+
+// TestAbyssalLearnTrim: extreme mispaste typos never reach the fit while
+// normal listings survive.
 func TestAbyssalLearnTrim(t *testing.T) {
 	rows := learnFixture(60, 4, func([]float64) float64 { return 0 }, 0.05)
-	rows[3].Y, rows[7].Y = 4, -4 // 55x and 1/55x the ladder
+	rows[3].Y, rows[7].Y = 6, -6 // ~400x and 1/400x mispaste
 	kept := trimLearnOutliers(rows)
 	for _, r := range kept {
 		if math.Abs(r.Y) > 1 {

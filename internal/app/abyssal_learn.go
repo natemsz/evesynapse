@@ -1,100 +1,439 @@
 package app
 
 // ---------------------------------------------------------------------
-// The learned correction (schema 070). The ladder prices an item by
-// where its stats place it among ordinary modules; it cannot see
-// what buyers pay extra for -- a "good enough" roll that clears
-// above its rung position, a stat combination a fit needs. Where a
-// family's clean listings and confirmed sales are dense enough to
-// show it, a small boosted model learns that, as a correction to
-// the ladder rather than a price from scratch:
+// Abyssal valuation engine powered by github.com/natemsz/xgoboost.
 //
-//   value = ladder(index) x exp(shrink x g(stats)), within [0.6, 1.6]
+// Each mutated module type (type_id) with enough clean comps gets its
+// own monotone gradient-boosted model predicting market-normalized log
+// price directly:
 //
-// g is gradient-boosted regression trees on log(ask / ladder
-// figure), fitted on each comp's own rolled stats (direction-signed
-// log values, so "higher" is always "better"), with every split
-// constrained monotone: a strictly better roll never earns a smaller
-// correction, so the corrected price keeps the ladder's promise that
-// a better module never prices lower. Its say shrinks toward none by
-// the family's effective comp count, and the multiplier is clamped
-// to the band either way.
+//   y = log(ask / M_type(t))
 //
-// The model has to earn its place. Each pass fits it on a family's
-// older comps and scores it on the newer ones it never saw, against
-// the plain ladder-times-factor fitted on the same older comps; the
-// correction is applied only where its median error beat that by a
-// margin. Everywhere else the bounded per-family factor speaks, as
-// before. The record of that test is stored per family and shown
-// beside the estimate.
+// where M_type(t) is the type's provenance-free market basket index
+// (geometric mean of its ordinary base modules and mutaplasmids). The
+// model takes the item's effective stats (rolled + unrolled, signed so
+// higher is always better), strictly monotone derived physics figures
+// (rep/s, rep/GJ, DPS mult, web speed ratio, neut/s, drone DPS, etc.),
+// and the provenance-free ladder anchor z_L = log(L_type(x) / M_type)
+// as a +1 monotone feature rather than subtracting the ladder from the
+// target. That lets xgoboost learn exact stat premiums and fix ladder
+// gaps without fighting non-monotone residuals.
 //
-// An item's own ask never prices it: comps are split into folds by
-// item, and an item in the corpus is corrected by the model fitted
-// without its fold.
+// Training hygiene:
+//   - Seller wall collapse + 15% per-seller share cap per type_id.
+//   - Effective-sample weight normalization (sum w = n_eff, row cap).
+//   - 3-pass Tobit EM right-censoring on expired listings so unsold
+//     wishlist asks exert zero upward pull while failed asks below our
+//     prediction pull estimates down.
+//   - 5-fold seller-grouped out-of-fold predictions (GroupKFold) so no
+//     seller's asks price their own listings.
+//   - Time-ordered 3-way split (60% train, 20% early-stopping val, 20%
+//     untouched forward backtest).
+//   - Conformalized residual scale model (depth-2 Huber on log|r_oof|)
+//     producing calibrated [low, high] bands instead of fixed-error
+//     multipliers.
+//   - Strictly monotone god-roll tail extrapolation above the training
+//     98th-percentile ladder anchor, bounded by recreation cost.
+//
+// Thin type_ids fall back to a dimensionless pooled family model (stats
+// normalized against each type_id's canonical base so cross-size power/
+// CPU never invert monotonicity), and families without enough comps
+// stay on the repaired size-pure provenance-free ladder.
 // ---------------------------------------------------------------------
 
 import (
-	"cmp"
 	"math"
-	"slices"
+	"runtime"
 	"sort"
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
+
+	"github.com/natemsz/xgoboost"
 )
 
 const (
-	abyssalLearnMinComps   = 40   // clean comps a family needs before a fit is tried
+	abyssalLearnMinComps   = 40   // clean comps before a model is tried
 	abyssalLearnMinHoldout = 10   // newer comps the backtest must score
 	abyssalLearnMinNEff    = 25.0 // effective comps after weighting
-	abyssalLearnPrior      = 40.0 // effective comps the correction needs to speak at half strength
-	abyssalLearnBandMin    = 0.6  // the corrected figure's floor against the ladder
-	abyssalLearnBandMax    = 1.6  // and its ceiling
-	abyssalLearnMargin     = 0.97 // the model's error must be at most this share of the factor's
-	abyssalLearnHoldout    = 0.25 // newest share of comps held out
+	abyssalLearnPrior      = 40.0 // legacy constant kept for shared stats callers
+	abyssalLearnBandMin    = 0.6  // kept for compatibility with residual fallback
+	abyssalLearnBandMax    = 1.6
+	abyssalLearnMargin     = 0.98 // model backtest error must beat ladder x factor
+	abyssalLearnHoldout    = 0.20 // newest 20% untouched forward backtest
+	abyssalLearnValShare   = 0.20 // middle 20% for early stopping
 	abyssalLearnFolds      = 5
-	abyssalLearnTrimMADs   = 3.0 // comps further than this many MADs from the family's median are dropped
+	abyssalLearnTrimMADs   = 4.5  // drop only extreme typos/mispastes
+	abyssalSellerShareCap  = 0.15 // max weight share any one seller may hold per type
+	abyssalTobitIters      = 3    // 0: uncensored init, 1..2: Tobit EM with expired bounds
+	abyssalExpiredWeight   = 0.45 // relative weight of right-censored expired bounds
+	abyssalWallBinWidth    = 0.05 // log-price bin width (~5%) for collapsing seller walls
 )
 
-// abyssalLearnRow is one training comp: its features, its target
-// log(ask / ladder figure), its say, and when it was first seen.
+// abyssalLearnRow is one training sighting for xgoboost: its feature
+// vector X, market-normalized target Y = log(ask / M_type), raw weight
+// W, seller ID (for GroupKFold and wall collapse), ladder anchor ZL =
+// log(L_type / M_type), censoring status, and timestamp.
 type abyssalLearnRow struct {
-	ItemID int64
-	X      []float64
-	Y      float64
-	W      float64
-	Seen   time.Time
-	Sold   bool
+	ItemID   int64
+	IssuerID int64
+	X        []float64
+	Y        float64
+	W        float64
+	ZL       float64 // log(L_type(x) / M_type), 0 if unavailable
+	Seen     time.Time
+	Sold     bool
+	Censored bool    // true for expired listings (strict upper bound Y* <= Y)
+	CensFrac float64 // 0..1 partial censoring fraction for stale live listings
 }
 
-// abyssalLearnFeatures turns rolled stats into the model's
-// features: one per family-weighted attribute, the log of its
-// magnitude signed so higher is better. Missing is NaN, and so
-// is an attribute the item's own mutaplasmid does not move
-// (ranges): ESI reports every attribute of a mutated item, and an
-// unrolled one is just its source module's base stat -- a label
-// of where it came from, which the correction must never price.
-func abyssalLearnFeatures(weights []db.AbyssalFamilyWeight, highGood map[int64]bool, ranges map[int64]abyssalRange, rolls map[int64]float64) []float64 {
-	x := make([]float64, len(weights))
-	for i, w := range weights {
-		v, ok := rolls[w.AttributeID]
-		if _, rolled := ranges[w.AttributeID]; !ok || !rolled || v == 0 {
-			x[i] = math.NaN()
+// abyssalFeatureSpec describes the ordered feature schema and per-feature
+// xgoboost monotone constraints (+1, -1, 0) for a model.
+type abyssalFeatureSpec struct {
+	Family      string
+	AttrIDs     []int64
+	Dirs        []float64 // +1 or -1 per AttrID so Dir*val is higher-is-better
+	CanonBase   map[int64]float64
+	Monotone    []int
+	Pooled      bool // true for Tier-2 dimensionless family fallback
+	HasLadderZL bool
+}
+
+// abyssalAttrDirection returns +1 or -1 such that dir*val strictly
+// increases as the attribute improves in EVE gameplay.
+func abyssalAttrDirection(family string, attrID int64, highGood bool, canonBase float64) float64 {
+	// Assault Damage Controls roll active invulnerability duration (73),
+	// where longer duration is strictly better even though SDE marks
+	// duration high_is_good=0 for repairers and neutralizers.
+	if family == "damage_control" && attrID == abyssalDurationAttr {
+		return 1
+	}
+	// Negative-base attributes whose SDE high_is_good=1 (e.g. stasis_web
+	// speedFactor -60% -> -66.93%) improve as the value becomes MORE
+	// negative, so multiplying by -1 maps -66.93 -> +66.93 > +60.
+	if canonBase < 0 {
+		if highGood {
+			return -1
+		}
+		return 1
+	}
+	if highGood {
+		return 1
+	}
+	return -1
+}
+
+// buildAbyssalFeatureSpec builds a deterministic feature layout and
+// xgoboost Monotone vector for a family (or single type_id in that family).
+func buildAbyssalFeatureSpec(family string, weights []db.AbyssalFamilyWeight, highGood map[int64]bool, canonBase map[int64]float64, pooled bool) abyssalFeatureSpec {
+	attrSet := map[int64]bool{}
+	for _, w := range weights {
+		attrSet[w.AttributeID] = true
+	}
+	// Combat drones vary heavily by base unrolled damage channels and ROF
+	// across T2 / Faction / Augmented hulls inside the same mutated type_id.
+	if family == "combat_drone" {
+		for _, id := range []int64{114, 116, 117, 118, 51} {
+			attrSet[id] = true
+		}
+	}
+	// Damage Controls & Assault Damage Controls carry unrolled passive
+	// armor/shield damage resonances (267..274) that vary across T2/Faction/Officer.
+	if family == "damage_control" {
+		for _, id := range []int64{267, 268, 269, 270, 271, 272, 273, 274} {
+			attrSet[id] = true
+		}
+	}
+	ids := make([]int64, 0, len(attrSet))
+	for id := range attrSet {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+
+	dirs := make([]float64, len(ids))
+	mono := make([]int, 0, len(ids)+8)
+	for i, id := range ids {
+		hg := true
+		if h, ok := highGood[id]; ok {
+			hg = h
+		}
+		dirs[i] = abyssalAttrDirection(family, id, hg, canonBase[id])
+		mono = append(mono, +1)
+	}
+	// Derived strictly-monotone physics features (+1), plus optional
+	// unordered damage flavor fractions (0) for combat drones.
+	derivedMono := abyssalDerivedMonotone(family)
+	mono = append(mono, derivedMono...)
+	// Provenance-free ladder anchor z_L = log(L_type(x) / M_type).
+	mono = append(mono, +1)
+	// Tier-2 pooled family model also gets log(M_type) unconstrained (0)
+	// so sibling sizes can adjust their offset freely without inverting stats.
+	if pooled {
+		mono = append(mono, 0)
+	}
+	return abyssalFeatureSpec{
+		Family:      family,
+		AttrIDs:     ids,
+		Dirs:        dirs,
+		CanonBase:   canonBase,
+		Monotone:    mono,
+		Pooled:      pooled,
+		HasLadderZL: true,
+	}
+}
+
+func abyssalDerivedMonotone(family string) []int {
+	switch family {
+	case "armor_repair_unit", "ancillary_armor_repairer", "remote_armor_repairer",
+		"shield_booster", "ancillary_shield_booster", "energy_neutralizer", "energy_nosferatu":
+		return []int{+1, +1} // per_sec, per_gj
+	case "ballistic_control_system", "gyrostabilizer", "heat_sink",
+		"magnetic_field_stabilizer", "entropic_radiation_sink", "vorton_projector_upgrade":
+		return []int{+1} // dps_mult
+	case "stasis_web":
+		return []int{+1} // speed_ratio = 1 / (1 - |web|/100)
+	case "combat_drone":
+		return []int{+1, +1, +1, +1, 0, 0, 0, 0} // total_dmg, drone_dps, total_ehp, eff_range, em/exp/kin/therm share
+	case "mining_laser", "strip_miner", "frequency_mining_laser", "gas_cloud_scoops", "gas_cloud_harvesters":
+		return []int{+1, +1} // eff_yield_per_sec, -expected_waste
+	case "armor_plate":
+		return []int{+1} // hp_per_mass
+	case "shield_extender":
+		return []int{+1} // hp_per_sig
+	case "damage_control":
+		return []int{+1, +1, +1} // mean_hull_res_inv, mean_armor_res_inv, mean_shield_res_inv
+	default:
+		return nil
+	}
+}
+
+// abyssalExtractFeatures turns an item's effective stats (rolls merged
+// over its base stats, never hiding unrolled attributes behind NaN) plus
+// its provenance-free ladder anchor z_L into the feature vector for spec.
+func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float64, zL, logMType float64) []float64 {
+	eff := func(id int64) (float64, bool) {
+		if v, ok := rolls[id]; ok {
+			return v, true
+		}
+		if v, ok := base[id]; ok {
+			return v, true
+		}
+		return 0, false
+	}
+	valOr0 := func(id int64) float64 {
+		v, _ := eff(id)
+		return v
+	}
+
+	x := make([]float64, 0, len(spec.Monotone))
+	for i, id := range spec.AttrIDs {
+		v, ok := eff(id)
+		if !ok {
+			if spec.Pooled {
+				x = append(x, 0)
+			} else {
+				x = append(x, 0)
+			}
 			continue
 		}
-		f := math.Log(math.Abs(v))
-		if v < 0 {
-			f = -f // a larger negative magnitude is a lower value
+		if spec.Pooled {
+			cb := base[id]
+			if cb == 0 {
+				cb = spec.CanonBase[id]
+			}
+			scale := math.Abs(cb)
+			if scale < 1e-6 {
+				scale = 1
+			}
+			x = append(x, spec.Dirs[i]*(v-cb)/scale)
+		} else {
+			x = append(x, spec.Dirs[i]*v)
 		}
-		if hg, ok := highGood[w.AttributeID]; ok && !hg {
-			f = -f
+	}
+
+	// Strictly monotone derived physics features.
+	// In pooled (cross-size) mode, normalize size-scaling physics against the
+	// type's canonical base so small and capital modules share one scale.
+	baseOr0 := func(id int64) float64 {
+		if base == nil {
+			return 0
 		}
-		x[i] = f
+		return base[id]
+	}
+	normPooled := func(val, bVal float64) float64 {
+		if !spec.Pooled || bVal <= 1e-9 {
+			return val
+		}
+		return val / bVal
+	}
+	switch spec.Family {
+	case "armor_repair_unit", "ancillary_armor_repairer", "remote_armor_repairer":
+		amt, dur, capN := valOr0(84), valOr0(73), valOr0(6)
+		perSec, perGJ := 0.0, 0.0
+		if amt > 0 && dur > 0 {
+			perSec = amt / (dur / 1000.0)
+		}
+		if amt > 0 && capN > 0 {
+			perGJ = amt / capN
+		}
+		bAmt, bDur, bCap := baseOr0(84), baseOr0(73), baseOr0(6)
+		bPS, bPG := 0.0, 0.0
+		if bAmt > 0 && bDur > 0 {
+			bPS = bAmt / (bDur / 1000.0)
+		}
+		if bAmt > 0 && bCap > 0 {
+			bPG = bAmt / bCap
+		}
+		x = append(x, normPooled(perSec, bPS), normPooled(perGJ, bPG))
+	case "shield_booster", "ancillary_shield_booster":
+		amt, dur, capN := valOr0(68), valOr0(73), valOr0(6)
+		perSec, perGJ := 0.0, 0.0
+		if amt > 0 && dur > 0 {
+			perSec = amt / (dur / 1000.0)
+		}
+		if amt > 0 && capN > 0 {
+			perGJ = amt / capN
+		}
+		bAmt, bDur, bCap := baseOr0(68), baseOr0(73), baseOr0(6)
+		bPS, bPG := 0.0, 0.0
+		if bAmt > 0 && bDur > 0 {
+			bPS = bAmt / (bDur / 1000.0)
+		}
+		if bAmt > 0 && bCap > 0 {
+			bPG = bAmt / bCap
+		}
+		x = append(x, normPooled(perSec, bPS), normPooled(perGJ, bPG))
+	case "energy_neutralizer":
+		amt, dur, capN := valOr0(97), valOr0(73), valOr0(6)
+		perSec, perGJ := 0.0, 0.0
+		if amt > 0 && dur > 0 {
+			perSec = amt / (dur / 1000.0)
+		}
+		if amt > 0 && capN > 0 {
+			perGJ = amt / capN
+		}
+		bAmt, bDur, bCap := baseOr0(97), baseOr0(73), baseOr0(6)
+		bPS, bPG := 0.0, 0.0
+		if bAmt > 0 && bDur > 0 {
+			bPS = bAmt / (bDur / 1000.0)
+		}
+		if bAmt > 0 && bCap > 0 {
+			bPG = bAmt / bCap
+		}
+		x = append(x, normPooled(perSec, bPS), normPooled(perGJ, bPG))
+	case "energy_nosferatu":
+		amt, dur, capN := valOr0(90), valOr0(73), valOr0(6)
+		perSec, perGJ := 0.0, 0.0
+		if amt > 0 && dur > 0 {
+			perSec = amt / (dur / 1000.0)
+		}
+		if amt > 0 && capN > 0 {
+			perGJ = amt / capN
+		}
+		bAmt, bDur, bCap := baseOr0(90), baseOr0(73), baseOr0(6)
+		bPS, bPG := 0.0, 0.0
+		if bAmt > 0 && bDur > 0 {
+			bPS = bAmt / (bDur / 1000.0)
+		}
+		if bAmt > 0 && bCap > 0 {
+			bPG = bAmt / bCap
+		}
+		x = append(x, normPooled(perSec, bPS), normPooled(perGJ, bPG))
+	case "ballistic_control_system":
+		dmg, rof := valOr0(213), valOr0(204)
+		mult := 1.0
+		if dmg > 0 {
+			mult = dmg
+		}
+		if rof > 0 {
+			mult /= rof
+		}
+		x = append(x, mult)
+	case "gyrostabilizer", "heat_sink", "magnetic_field_stabilizer", "entropic_radiation_sink", "vorton_projector_upgrade":
+		dmg, rof := valOr0(64), valOr0(204)
+		mult := 1.0
+		if dmg > 0 {
+			mult = dmg
+		}
+		if rof > 0 {
+			mult /= rof
+		}
+		x = append(x, mult)
+	case "stasis_web":
+		w := math.Abs(valOr0(20))
+		rem := 1.0 - w/100.0
+		if rem < 0.05 {
+			rem = 0.05
+		}
+		x = append(x, 1.0/rem)
+	case "combat_drone":
+		em, ex, ki, th := math.Max(0, valOr0(114)), math.Max(0, valOr0(116)), math.Max(0, valOr0(117)), math.Max(0, valOr0(118))
+		totDmg := em + ex + ki + th
+		dmgMult := valOr0(64)
+		if dmgMult <= 0 {
+			dmgMult = 1
+		}
+		rof := valOr0(51)
+		dps := 0.0
+		if totDmg > 0 && rof > 0 {
+			dps = totDmg * dmgMult / (rof / 1000.0)
+		}
+		ehp := math.Max(0, valOr0(9)) + math.Max(0, valOr0(263)) + math.Max(0, valOr0(265))
+		effRng := math.Max(0, valOr0(54)) + 0.5*math.Max(0, valOr0(158))
+		fEm, fEx, fKi, fTh := 0.0, 0.0, 0.0, 0.0
+		if totDmg > 0 {
+			fEm, fEx, fKi, fTh = em/totDmg, ex/totDmg, ki/totDmg, th/totDmg
+		}
+		x = append(x, totDmg, dps, ehp, effRng, fEm, fEx, fKi, fTh)
+	case "mining_laser", "strip_miner", "frequency_mining_laser", "gas_cloud_scoops", "gas_cloud_harvesters":
+		yld, dur := valOr0(77), valOr0(73)
+		critP, critB := math.Max(0, valOr0(5967)), math.Max(0, valOr0(5969))
+		perSec := 0.0
+		if yld > 0 && dur > 0 {
+			perSec = yld * (1.0 + critP*critB) / (dur / 1000.0)
+		}
+		waste := math.Max(0, valOr0(3154)) * math.Max(0, valOr0(3153))
+		x = append(x, perSec, -waste)
+	case "armor_plate":
+		hp, mass := valOr0(1159), valOr0(796)
+		ratio := 0.0
+		if hp > 0 {
+			ratio = hp / math.Max(1, mass)
+		}
+		x = append(x, ratio)
+	case "shield_extender":
+		hp, sig := valOr0(72), valOr0(983)
+		ratio := 0.0
+		if hp > 0 {
+			ratio = hp / math.Max(1, sig)
+		}
+		x = append(x, ratio)
+	case "damage_control":
+		invRes := func(a, b, c, d int64) float64 {
+			s := valOr0(a) + valOr0(b) + valOr0(c) + valOr0(d)
+			if s > 0.05 {
+				return 4.0 / s
+			}
+			return 0
+		}
+		x = append(x,
+			invRes(974, 975, 976, 977), // hull
+			invRes(267, 268, 269, 270), // armor
+			invRes(271, 272, 273, 274), // shield
+		)
+	}
+
+	if math.IsNaN(zL) || math.IsInf(zL, 0) {
+		zL = 0
+	}
+	x = append(x, zL)
+	if spec.Pooled {
+		x = append(x, logMType)
 	}
 	return x
 }
 
-// abyssalFamilyFitRecord is a family's backtest, as stored.
+// abyssalFamilyFitRecord is a family's or type's backtest, as stored.
 type abyssalFamilyFitRecord struct {
 	Comps       int
 	SalesN      int
@@ -102,49 +441,302 @@ type abyssalFamilyFitRecord struct {
 	HoldoutN    int
 	HasBacktest bool
 	MAELadder   float64 // median absolute log error, ladder x factor
-	MAEModel    float64 // median absolute log error, learned correction
-	BiasModel   float64 // median signed log error (ask over prediction), learned correction
+	MAEModel    float64 // median absolute log error, xgoboost model
+	BiasModel   float64 // median signed log error (ask over prediction)
 	UseModel    bool
 }
 
-// abyssalLearned is one family's fitted correction.
+// abyssalLearned is one fitted xgoboost model (per type_id or pooled family).
 type abyssalLearned struct {
-	Fit    abyssalFamilyFitRecord
-	full   *abyssalGBM
-	folds  []*abyssalGBM
-	foldOf map[int64]int
-	shrink float64
+	Fit     abyssalFamilyFitRecord
+	Spec    abyssalFeatureSpec
+	model   *xgoboost.Model
+	spread  *xgoboost.Model
+	oofPred map[int64]float64 // out-of-fold log(price / M_type) for corpus items
+	cLo     float64           // calibrated lower conformal multiplier (negative)
+	cHi     float64           // calibrated upper conformal multiplier (positive)
+	zL98    float64           // 98th percentile of training z_L for god-roll tail extrapolation
 }
 
-// Correction is the multiplier on the ladder figure for an item
-// with features x: the model fitted without the item's own fold
-// when the item is a comp. ok is false when the family's model is
-// not in use.
-func (l *abyssalLearned) Correction(itemID int64, x []float64) (float64, bool) {
-	if l == nil || !l.Fit.UseModel || l.full == nil {
-		return 1, false
+// Predict returns the xgoboost predicted price and calibrated [low, high]
+// range in ISK for an item with features x, ladder anchor zL, and live
+// market basket M_type. For corpus items, the seller-grouped out-of-fold
+// prediction is used so an item never prices itself.
+func (l *abyssalLearned) Predict(itemID int64, x []float64, zL, mType float64) (val, lo, hi float64, ok bool) {
+	if l == nil || !l.Fit.UseModel || l.model == nil || mType <= 0 {
+		return 0, 0, 0, false
 	}
-	m := l.full
-	if k, ok := l.foldOf[itemID]; ok && l.folds[k] != nil {
-		m = l.folds[k]
+	var logRel float64
+	if oof, hasOOF := l.oofPred[itemID]; hasOOF {
+		logRel = oof
+	} else {
+		logRel = l.model.Predict(x)
 	}
-	return abyssalLearnBand(l.shrink * m.Predict(x)), true
+	// Strictly monotone god-roll tail extrapolation past the 98th
+	// training ladder percentile so ultra-rare rolls never flat-clamp.
+	if !math.IsNaN(zL) && !math.IsInf(zL, 0) && zL > l.zL98 {
+		logRel += zL - l.zL98
+	}
+	val = mType * math.Exp(logRel)
+	if math.IsNaN(val) || math.IsInf(val, 0) || val <= 0 {
+		return 0, 0, 0, false
+	}
+	s := 0.35
+	if l.spread != nil {
+		s = math.Exp(l.spread.Predict(x))
+		s = math.Min(math.Max(s, 0.12), 1.25)
+	}
+	cLo, cHi := l.cLo, l.cHi
+	if cLo >= -0.25 {
+		cLo = -0.5
+	}
+	if cHi <= 0.25 {
+		cHi = 0.5
+	}
+	lo = val * math.Exp(cLo*s)
+	hi = val * math.Exp(cHi*s)
+	if lo >= val {
+		lo = val * 0.75
+	}
+	if hi <= val {
+		hi = val * 1.35
+	}
+	return val, lo, hi, true
 }
 
-func abyssalLearnBand(logMult float64) float64 {
-	return math.Min(math.Max(math.Exp(logMult), abyssalLearnBandMin), abyssalLearnBandMax)
-}
-
-// abyssalLearnFamily fits and tests one family's correction.
-func abyssalLearnFamily(in []abyssalLearnRow) *abyssalLearned {
+// abyssalWeightRows applies seller wall collapse (same seller, same ~5%
+// price bin), per-seller 15% share cap, and effective-sample normalization
+// (sum w = n_eff, single-row cap min(2.0, 0.10*n_eff)) so xgoboost
+// regularization is scale-consistent across thin and dense types.
+func abyssalWeightRows(in []abyssalLearnRow) []abyssalLearnRow {
 	rows := make([]abyssalLearnRow, 0, len(in))
 	for _, r := range in {
 		if r.W > 0 && !math.IsNaN(r.Y) && !math.IsInf(r.Y, 0) {
 			rows = append(rows, r)
 		}
 	}
+	if len(rows) == 0 {
+		return nil
+	}
+	// 1. Collapse identical-price walls from the same seller.
+	type wallKey struct {
+		issuer int64
+		bin    int
+	}
+	wallCounts := map[wallKey]int{}
+	for _, r := range rows {
+		if r.IssuerID > 0 {
+			k := wallKey{issuer: r.IssuerID, bin: int(math.Round(r.Y / abyssalWallBinWidth))}
+			wallCounts[k]++
+		}
+	}
+	for i := range rows {
+		if rows[i].IssuerID > 0 {
+			k := wallKey{issuer: rows[i].IssuerID, bin: int(math.Round(rows[i].Y / abyssalWallBinWidth))}
+			if c := wallCounts[k]; c > 1 {
+				rows[i].W /= float64(c)
+			}
+		}
+	}
+	// 2. Cap any single seller's total weight share at 15% of the type.
+	sellerSum := map[int64]float64{}
+	totalW := 0.0
+	for _, r := range rows {
+		totalW += r.W
+		if r.IssuerID > 0 {
+			sellerSum[r.IssuerID] += r.W
+		}
+	}
+	if totalW > 0 && len(sellerSum) >= 4 {
+		capW := abyssalSellerShareCap * totalW
+		for i := range rows {
+			if rows[i].IssuerID > 0 {
+				if sw := sellerSum[rows[i].IssuerID]; sw > capW {
+					rows[i].W *= capW / sw
+				}
+			}
+		}
+	}
+	// 3. Normalize to effective sample size n_eff = s1^2 / s2 with row cap.
+	s1, s2 := 0.0, 0.0
+	for _, r := range rows {
+		s1 += r.W
+		s2 += r.W * r.W
+	}
+	if s2 <= 0 {
+		return nil
+	}
+	nEff := s1 * s1 / s2
+	scale := s1 / s2 // maps sum(w) -> n_eff
+	rowCap := math.Min(2.0, 0.10*math.Max(nEff, 10))
+	for i := range rows {
+		w := rows[i].W * scale
+		if w > rowCap {
+			w = rowCap
+		}
+		rows[i].W = w
+	}
+	return rows
+}
+
+func xgoboostWorkers() int {
+	n := runtime.GOMAXPROCS(0)
+	if n > 4 {
+		return 4
+	}
+	if n < 1 {
+		return 1
+	}
+	return n
+}
+
+func abyssalXGOParams(monotone []int, nEff float64, rounds int, val *xgoboost.ValidationSet) xgoboost.Params {
+	depth := 4
+	if nEff < 80 {
+		depth = 3
+	}
+	p := xgoboost.Params{
+		Loss:           xgoboost.Huber{Delta: 0.8},
+		Rounds:         rounds,
+		LearningRate:   0.08,
+		MaxDepth:       depth,
+		Lambda:         5.0,
+		MinChildWeight: 5.0,
+		MinSplitGain:   0.02,
+		Monotone:       monotone,
+		Subsample:      0.85,
+		ColSample:      0.85,
+		Seed:           42,
+		Method:         xgoboost.Auto,
+		Workers:        xgoboostWorkers(),
+	}
+	if val != nil && len(val.Y) >= 8 {
+		p.Validation = val
+		p.EarlyStoppingRounds = 15
+	}
+	return p
+}
+
+// upperBoundTarget treats a failed (expired) ask u as an asymmetric
+// right-censored upper bound:
+//   - If u >= mu: prediction already respects the upper bound (zero pull up
+//     from delusional wishlist asks, and zero artificial downward spiral in
+//     slow-moving markets).
+//   - If u < mu: the listing failed to sell below our prediction, pulling
+//     the model down toward u.
+func upperBoundTarget(u, mu, sigma float64) float64 {
+	if u >= mu {
+		return mu
+	}
+	return u - 0.10*math.Min(sigma, mu-u)
+}
+
+// fitAbyssalTobitXGOBoost runs iterative upper-bound censoring using
+// github.com/natemsz/xgoboost. Pass 0 trains on uncensored rows (sold,
+// vanished, live). Passes 1..2 incorporate expired listings whose ask
+// fell below the current prediction (active upper-bound constraints) and
+// damp stale live asks that sit above the current prediction.
+func fitAbyssalTobitXGOBoost(rows []abyssalLearnRow, monotone []int, rounds int, val *xgoboost.ValidationSet) *xgoboost.Model {
+	if len(rows) == 0 {
+		return nil
+	}
+	nEff := learnNEff(rows)
+
+	// Pass 0: uncensored rows (sold, vanished, live).
+	var uX [][]float64
+	var uY, uW []float64
+	for _, r := range rows {
+		if r.Censored {
+			continue
+		}
+		uX = append(uX, r.X)
+		uY = append(uY, r.Y)
+		uW = append(uW, r.W)
+	}
+	// If almost every row is expired (rare degenerate family), initialize on all rows.
+	if len(uY) < 10 {
+		uX, uY, uW = uX[:0], uY[:0], uW[:0]
+		for _, r := range rows {
+			uX = append(uX, r.X)
+			uY = append(uY, r.Y)
+			uW = append(uW, r.W)
+		}
+	}
+	p0 := abyssalXGOParams(monotone, nEff, rounds, val)
+	m, err := xgoboost.Train(uX, uY, uW, p0)
+	if err != nil || m == nil {
+		return nil
+	}
+
+	hasCensored := false
+	for _, r := range rows {
+		if r.Censored || r.CensFrac > 0.05 {
+			hasCensored = true
+			break
+		}
+	}
+	if !hasCensored {
+		return m
+	}
+
+	for iter := 1; iter < abyssalTobitIters; iter++ {
+		var absRes []weightedValue
+		for _, r := range rows {
+			if r.Censored {
+				continue
+			}
+			pred := m.Predict(r.X)
+			absRes = append(absRes, weightedValue{v: math.Abs(r.Y - pred), w: r.W})
+		}
+		sigma := 0.35
+		if len(absRes) >= 5 {
+			sigma = 1.4826 * abyssalWeightedQuantile(absRes, 0.5)
+			sigma = math.Min(math.Max(sigma, 0.15), 0.70)
+		}
+		iterX := make([][]float64, 0, len(rows))
+		iterY := make([]float64, 0, len(rows))
+		iterW := make([]float64, 0, len(rows))
+		for _, r := range rows {
+			mu := m.Predict(r.X)
+			switch {
+			case r.Censored:
+				// Only active upper bounds (failed ask < prediction) pull down;
+				// delusional or non-violating expired asks exert zero pull.
+				if r.Y < mu {
+					iterX = append(iterX, r.X)
+					iterY = append(iterY, upperBoundTarget(r.Y, mu, sigma))
+					iterW = append(iterW, r.W*abyssalExpiredWeight)
+				}
+			case r.CensFrac > 0.05 && r.Y > mu:
+				// Stale overpriced live listing: progressively damp its upward pull.
+				iterX = append(iterX, r.X)
+				iterY = append(iterY, (1-r.CensFrac)*r.Y+r.CensFrac*mu)
+				iterW = append(iterW, r.W)
+			default:
+				iterX = append(iterX, r.X)
+				iterY = append(iterY, r.Y)
+				iterW = append(iterW, r.W)
+			}
+		}
+		if len(iterY) < 10 {
+			break
+		}
+		p := abyssalXGOParams(monotone, nEff, rounds, val)
+		next, err := xgoboost.Train(iterX, iterY, iterW, p)
+		if err != nil || next == nil {
+			break
+		}
+		m = next
+	}
+	return m
+}
+
+// abyssalLearnModel fits, backtests, and calibrates one xgoboost model
+// (either Tier-1 per-type_id or Tier-2 pooled family).
+func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLearned {
+	rows := abyssalWeightRows(in)
 	rows = trimLearnOutliers(rows)
-	l := &abyssalLearned{}
+	l := &abyssalLearned{Spec: spec}
 	l.Fit.Comps = len(rows)
 	for _, r := range rows {
 		if r.Sold {
@@ -152,337 +744,219 @@ func abyssalLearnFamily(in []abyssalLearnRow) *abyssalLearned {
 		}
 	}
 	l.Fit.NEff = learnNEff(rows)
-	if len(rows) < abyssalLearnMinComps {
+	if len(rows) < abyssalLearnMinComps || l.Fit.NEff < abyssalLearnMinNEff {
 		return l
 	}
 
-	// The backtest: older comps train, newer comps judge.
+	// Sort chronologically for strict forward 3-way split:
+	// [0..60%] train, [60%..80%] early-stopping val, [80%..100%] untouched backtest.
 	sorted := append([]abyssalLearnRow(nil), rows...)
-	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Seen.Before(sorted[j].Seen) })
-	hold := int(math.Ceil(float64(len(sorted)) * abyssalLearnHoldout))
-	if hold < abyssalLearnMinHoldout {
-		hold = abyssalLearnMinHoldout
+	sort.SliceStable(sorted, func(i, j int) bool {
+		if !sorted[i].Seen.Equal(sorted[j].Seen) {
+			return sorted[i].Seen.Before(sorted[j].Seen)
+		}
+		return sorted[i].ItemID < sorted[j].ItemID
+	})
+
+	n := len(sorted)
+	holdN := int(math.Ceil(float64(n) * abyssalLearnHoldout))
+	if holdN < abyssalLearnMinHoldout {
+		holdN = abyssalLearnMinHoldout
 	}
-	train, test := sorted[:len(sorted)-hold], sorted[len(sorted)-hold:]
-	logF, _ := abyssalShrunkLogFactor(learnTargets(train))
-	m := fitAbyssalGBM(train, abyssalGBMDefaults)
-	shrinkTrain := learnNEff(train) / (learnNEff(train) + abyssalLearnPrior)
+	if holdN >= n/2 {
+		return l
+	}
+	dev, test := sorted[:n-holdN], sorted[n-holdN:]
+
+	var train []abyssalLearnRow
+	var valSet *xgoboost.ValidationSet
+	if len(dev) >= 60 {
+		valN := int(math.Ceil(float64(len(dev)) * abyssalLearnValShare))
+		if valN < 8 {
+			valN = 8
+		}
+		train = dev[:len(dev)-valN]
+		valRows := dev[len(dev)-valN:]
+		var vX [][]float64
+		var vY, vW []float64
+		for _, r := range valRows {
+			if !r.Censored {
+				vX = append(vX, r.X)
+				vY = append(vY, r.Y)
+				vW = append(vW, r.W)
+			}
+		}
+		if len(vY) >= 8 {
+			valSet = &xgoboost.ValidationSet{X: vX, Y: vY, W: vW}
+		}
+	} else {
+		train = dev
+	}
+
+	// Baseline comparator: ladder x bounded factor fitted on the same train split.
+	var baseLogs []weightedValue
+	for _, r := range train {
+		if !r.Censored {
+			baseLogs = append(baseLogs, weightedValue{v: r.Y - r.ZL, w: r.W})
+		}
+	}
+	if len(baseLogs) == 0 {
+		for _, r := range train {
+			baseLogs = append(baseLogs, weightedValue{v: r.Y - r.ZL, w: r.W})
+		}
+	}
+	logF, _ := abyssalShrunkLogFactor(baseLogs)
+
+	btModel := fitAbyssalTobitXGOBoost(train, spec.Monotone, 150, valSet)
+	if btModel == nil {
+		return l
+	}
+	// Evaluate untouched forward backtest on uncensored test rows (or all test rows if all censored).
 	var errLadder, errModel, signed []weightedValue
-	for _, r := range test {
-		pm := math.Log(abyssalLearnBand(shrinkTrain * m.Predict(r.X)))
-		errLadder = append(errLadder, weightedValue{v: math.Abs(r.Y - logF), w: r.W})
-		errModel = append(errModel, weightedValue{v: math.Abs(r.Y - pm), w: r.W})
-		signed = append(signed, weightedValue{v: r.Y - pm, w: r.W})
+	evalTest := func(includeCensored bool) {
+		errLadder, errModel, signed = errLadder[:0], errModel[:0], signed[:0]
+		for _, r := range test {
+			if r.Censored && !includeCensored {
+				continue
+			}
+			predM := btModel.Predict(r.X)
+			predL := r.ZL + logF
+			errLadder = append(errLadder, weightedValue{v: math.Abs(r.Y - predL), w: r.W})
+			errModel = append(errModel, weightedValue{v: math.Abs(r.Y - predM), w: r.W})
+			signed = append(signed, weightedValue{v: r.Y - predM, w: r.W})
+		}
 	}
+	evalTest(false)
+	if len(errModel) < 5 {
+		evalTest(true)
+	}
+	if len(errModel) == 0 {
+		return l
+	}
+
 	l.Fit.HasBacktest = true
-	l.Fit.HoldoutN = len(test)
+	l.Fit.HoldoutN = len(errModel)
 	l.Fit.MAELadder = abyssalWeightedQuantile(errLadder, 0.5)
 	l.Fit.MAEModel = abyssalWeightedQuantile(errModel, 0.5)
 	l.Fit.BiasModel = abyssalWeightedQuantile(signed, 0.5)
-	l.Fit.UseModel = l.Fit.NEff >= abyssalLearnMinNEff &&
-		l.Fit.MAEModel < abyssalLearnMargin*l.Fit.MAELadder
+	l.Fit.UseModel = l.Fit.MAEModel < abyssalLearnMargin*l.Fit.MAELadder
 	if !l.Fit.UseModel {
 		return l
 	}
 
-	// In use: the full model for items outside the corpus, and
-	// one model per fold for the comps themselves.
-	l.full = fitAbyssalGBM(rows, abyssalGBMDefaults)
-	l.shrink = l.Fit.NEff / (l.Fit.NEff + abyssalLearnPrior)
-	l.foldOf = make(map[int64]int, len(rows))
-	l.folds = make([]*abyssalGBM, abyssalLearnFolds)
-	for _, r := range rows {
-		l.foldOf[r.ItemID] = int(uint64(r.ItemID) % abyssalLearnFolds)
+	// Pick production rounds from early-stopping best iteration (scaled 1.1x).
+	prodRounds := 120
+	if btModel.BestIteration > 0 {
+		prodRounds = int(math.Round(float64(btModel.BestIteration+1) * 1.1))
+		if prodRounds < 30 {
+			prodRounds = 30
+		}
+		if prodRounds > 150 {
+			prodRounds = 150
+		}
 	}
+
+	// Full production model.
+	l.model = fitAbyssalTobitXGOBoost(rows, spec.Monotone, prodRounds, nil)
+	if l.model == nil {
+		l.Fit.UseModel = false
+		return l
+	}
+
+	// 98th percentile of training z_L for monotone god-roll tail extrapolation.
+	var zls []weightedValue
+	for _, r := range rows {
+		if !math.IsNaN(r.ZL) && !math.IsInf(r.ZL, 0) {
+			zls = append(zls, weightedValue{v: r.ZL, w: r.W})
+		}
+	}
+	if len(zls) > 0 {
+		l.zL98 = abyssalWeightedQuantile(zls, 0.98)
+	}
+
+	// 5-fold seller-grouped OOF predictions (GroupKFold by IssuerID).
+	foldOf := make([]int, len(rows))
+	for i, r := range rows {
+		key := r.IssuerID
+		if key <= 0 {
+			key = r.ItemID
+		}
+		foldOf[i] = int(uint64(key) % abyssalLearnFolds)
+	}
+	l.oofPred = make(map[int64]float64, len(rows))
+	oofByIdx := make([]float64, len(rows))
+	hasOOFIdx := make([]bool, len(rows))
 	for k := 0; k < abyssalLearnFolds; k++ {
 		var rest []abyssalLearnRow
-		for _, r := range rows {
-			if l.foldOf[r.ItemID] != k {
+		for i, r := range rows {
+			if foldOf[i] != k {
 				rest = append(rest, r)
 			}
 		}
-		if len(rest) > 0 {
-			l.folds[k] = fitAbyssalGBM(rest, abyssalGBMDefaults)
+		if len(rest) < 15 {
+			continue
 		}
+		fm := fitAbyssalTobitXGOBoost(rest, spec.Monotone, prodRounds, nil)
+		if fm == nil {
+			continue
+		}
+		for i, r := range rows {
+			if foldOf[i] == k {
+				p := fm.Predict(r.X)
+				l.oofPred[r.ItemID] = p
+				oofByIdx[i] = p
+				hasOOFIdx[i] = true
+			}
+		}
+	}
+
+	// Conformalized residual scale model: depth-2 Huber on log(|r_oof| + 0.05)
+	// over uncensored rows, then calibrated weighted (0.25, 0.75) quantiles of r/s(x).
+	var sX [][]float64
+	var sY, sW []float64
+	var resIdx []int
+	for i, r := range rows {
+		if r.Censored || !hasOOFIdx[i] {
+			continue
+		}
+		sX = append(sX, r.X)
+		sY = append(sY, math.Log(math.Abs(r.Y-oofByIdx[i])+0.05))
+		sW = append(sW, r.W)
+		resIdx = append(resIdx, i)
+	}
+	if len(sY) >= 20 {
+		sp := xgoboost.Params{
+			Loss:           xgoboost.Huber{Delta: 0.5},
+			Rounds:         35,
+			LearningRate:   0.08,
+			MaxDepth:       2,
+			Lambda:         10.0,
+			MinChildWeight: 10.0,
+			MinSplitGain:   0.02,
+			Subsample:      0.85,
+			ColSample:      0.85,
+			Seed:           43,
+			Method:         xgoboost.Auto,
+			Workers:        xgoboostWorkers(),
+		}
+		if sm, err := xgoboost.Train(sX, sY, sW, sp); err == nil && sm != nil {
+			l.spread = sm
+		}
+	}
+	var stdRes []weightedValue
+	for _, i := range resIdx {
+		r := rows[i]
+		s := 0.35
+		if l.spread != nil {
+			s = math.Min(math.Max(math.Exp(l.spread.Predict(r.X)), 0.12), 1.25)
+		}
+		stdRes = append(stdRes, weightedValue{v: (r.Y - oofByIdx[i]) / s, w: r.W})
+	}
+	if len(stdRes) >= 10 {
+		l.cLo = math.Min(abyssalWeightedQuantile(stdRes, 0.25), -0.35)
+		l.cHi = math.Max(abyssalWeightedQuantile(stdRes, 0.75), 0.35)
+	} else {
+		l.cLo, l.cHi = -0.6745, 0.6745
 	}
 	return l
-}
-
-// ---------------------------------------------------------------------
-// Monotone gradient boosting: squared loss on weighted rows, shallow
-// trees, every feature constrained non-decreasing. A split is kept
-// only when its left leaf's value does not exceed its right's, and
-// each child subtree is bounded at the midpoint between them (the
-// XGBoost construction), so every tree -- and their sum -- is
-// non-decreasing in every feature.
-// ---------------------------------------------------------------------
-
-type abyssalGBMParams struct {
-	Rounds   int
-	Depth    int
-	LR       float64
-	Lambda   float64 // L2 on leaf values, in normalized-weight units
-	MinLeafW float64 // least normalized weight a leaf may hold
-}
-
-var abyssalGBMDefaults = abyssalGBMParams{Rounds: 80, Depth: 3, LR: 0.1, Lambda: 2, MinLeafW: 5}
-
-type abyssalGBMNode struct {
-	Leaf        bool
-	Val         float64
-	Feat        int
-	Thr         float64
-	Left, Right int
-}
-
-type abyssalGBMTree []abyssalGBMNode
-
-func (t abyssalGBMTree) eval(x []float64) float64 {
-	i := 0
-	for !t[i].Leaf {
-		if x[t[i].Feat] <= t[i].Thr {
-			i = t[i].Left
-		} else {
-			i = t[i].Right
-		}
-	}
-	return t[i].Val
-}
-
-type abyssalGBM struct {
-	Base  float64
-	LR    float64
-	Fill  []float64 // per-feature fill for missing values
-	Trees []abyssalGBMTree
-}
-
-// Predict is the model's log correction for x.
-func (m *abyssalGBM) Predict(x []float64) float64 {
-	if m == nil {
-		return 0
-	}
-	xf := m.filled(x)
-	p := m.Base
-	for _, t := range m.Trees {
-		p += m.LR * t.eval(xf)
-	}
-	return p
-}
-
-func (m *abyssalGBM) filled(x []float64) []float64 {
-	xf := make([]float64, len(m.Fill))
-	for j := range xf {
-		if j < len(x) && !math.IsNaN(x[j]) {
-			xf[j] = x[j]
-		} else {
-			xf[j] = m.Fill[j]
-		}
-	}
-	return xf
-}
-
-func fitAbyssalGBM(rows []abyssalLearnRow, p abyssalGBMParams) *abyssalGBM {
-	n := len(rows)
-	if n == 0 {
-		return nil
-	}
-	nf := len(rows[0].X)
-	m := &abyssalGBM{LR: p.LR, Fill: make([]float64, nf)}
-	for j := 0; j < nf; j++ {
-		var col []float64
-		for _, r := range rows {
-			if j < len(r.X) && !math.IsNaN(r.X[j]) {
-				col = append(col, r.X[j])
-			}
-		}
-		if len(col) > 0 {
-			sort.Float64s(col)
-			m.Fill[j] = col[len(col)/2]
-		}
-	}
-	X := make([][]float64, n)
-	cols := make([][]float64, nf)
-	for j := 0; j < nf; j++ {
-		cols[j] = make([]float64, n)
-	}
-	w := make([]float64, n)
-	sw := 0.0
-	for i, r := range rows {
-		xf := m.filled(r.X)
-		X[i] = xf
-		for j := 0; j < nf; j++ {
-			cols[j][i] = xf[j]
-		}
-		sw += r.W
-	}
-	for i, r := range rows {
-		w[i] = r.W * float64(n) / sw // mean weight 1
-	}
-	// Pre-sort each feature's row indices once for all rounds and tree
-	// levels, preserving exact split selection without per-node sorting.
-	rootSorted := make([][]int, nf)
-	for j := 0; j < nf; j++ {
-		col := cols[j]
-		ord := make([]int, n)
-		for i := range ord {
-			ord[i] = i
-		}
-		slices.SortFunc(ord, func(a, b int) int {
-			if c := cmp.Compare(col[a], col[b]); c != 0 {
-				return c
-			}
-			return cmp.Compare(a, b)
-		})
-		rootSorted[j] = ord
-	}
-	var rootIdx []int
-	if nf == 0 {
-		rootIdx = make([]int, n)
-		for i := range rootIdx {
-			rootIdx[i] = i
-		}
-	}
-	scratch := make([][]int, p.Depth)
-	for d := range scratch {
-		scratch[d] = make([]int, nf*n)
-	}
-	goLeft := make([]bool, n)
-
-	m.Base = abyssalWeightedQuantile(learnTargets(rows), 0.5)
-	pred := make([]float64, n)
-	for i := range pred {
-		pred[i] = m.Base
-	}
-	g := make([]float64, n)
-	for round := 0; round < p.Rounds; round++ {
-		for i, r := range rows {
-			g[i] = w[i] * (r.Y - pred[i])
-		}
-		var t abyssalGBMTree
-		abyssalGrow(&t, cols, g, w, rootIdx, rootSorted, scratch, goLeft, n, p.Depth, math.Inf(-1), math.Inf(1), p)
-		if len(t) == 1 && t[0].Val == 0 {
-			break // nothing left to learn
-		}
-		m.Trees = append(m.Trees, t)
-		for i := range pred {
-			pred[i] += p.LR * t.eval(X[i])
-		}
-	}
-	return m
-}
-
-// abyssalGrow grows one node over rows in sorted (or idx when nf == 0)
-// and returns its index. lo and hi bound the node's values (the monotone
-// envelope).
-func abyssalGrow(t *abyssalGBMTree, cols [][]float64, g, w []float64, idx []int, sorted [][]int, scratch [][]int, goLeft []bool, n, depth int, lo, hi float64, p abyssalGBMParams) int {
-	nf := len(cols)
-	var nodeIdx []int
-	if nf > 0 {
-		nodeIdx = sorted[0]
-	} else {
-		nodeIdx = idx
-	}
-	G, H := 0.0, 0.0
-	for _, i := range nodeIdx {
-		G += g[i]
-		H += w[i]
-	}
-	val := G / (H + p.Lambda)
-	if val < lo {
-		val = lo
-	} else if val > hi {
-		val = hi
-	}
-	id := len(*t)
-	*t = append(*t, abyssalGBMNode{Leaf: true, Val: val})
-	if depth == 0 || H < 2*p.MinLeafW || nf == 0 || len(nodeIdx) < 2 {
-		return id
-	}
-	parent := G * G / (H + p.Lambda)
-	bestGain, bestFeat, bestThr := 1e-9, -1, 0.0
-	var bestL, bestR float64
-	for j := 0; j < nf; j++ {
-		order := sorted[j]
-		col := cols[j]
-		gl, hl := 0.0, 0.0
-		limit := len(order) - 1
-		for k := 0; k < limit; k++ {
-			i := order[k]
-			gl += g[i]
-			hl += w[i]
-			xi := col[i]
-			xnext := col[order[k+1]]
-			if xnext == xi {
-				continue // no threshold between equal values
-			}
-			gr, hr := G-gl, H-hl
-			if hl < p.MinLeafW || hr < p.MinLeafW {
-				continue
-			}
-			vl := gl / (hl + p.Lambda)
-			if vl < lo {
-				vl = lo
-			} else if vl > hi {
-				vl = hi
-			}
-			vr := gr / (hr + p.Lambda)
-			if vr < lo {
-				vr = lo
-			} else if vr > hi {
-				vr = hi
-			}
-			if vl > vr {
-				continue // a better roll may never earn less
-			}
-			gain := gl*gl/(hl+p.Lambda) + gr*gr/(hr+p.Lambda) - parent
-			if gain > bestGain {
-				bestGain, bestFeat = gain, j
-				bestThr = (xi + xnext) / 2
-				bestL, bestR = vl, vr
-			}
-		}
-	}
-	if bestFeat < 0 {
-		return id
-	}
-	bestOrd := sorted[bestFeat]
-	bestCol := cols[bestFeat]
-	nLeft := 0
-	for _, i := range bestOrd {
-		if bestCol[i] <= bestThr {
-			goLeft[i] = true
-			nLeft++
-		} else {
-			goLeft[i] = false
-		}
-	}
-	m := len(bestOrd)
-	if nLeft == 0 || nLeft == m {
-		return id
-	}
-	buf := scratch[depth-1]
-	leftSorted := make([][]int, nf)
-	rightSorted := make([][]int, nf)
-	for j := 0; j < nf; j++ {
-		base := j * n
-		ls := buf[base : base+nLeft]
-		rs := buf[base+nLeft : base+m]
-		li, ri := 0, 0
-		for _, i := range sorted[j] {
-			if goLeft[i] {
-				ls[li] = i
-				li++
-			} else {
-				rs[ri] = i
-				ri++
-			}
-		}
-		leftSorted[j] = ls
-		rightSorted[j] = rs
-	}
-	mid := (bestL + bestR) / 2
-	left := abyssalGrow(t, cols, g, w, nil, leftSorted, scratch, goLeft, n, depth-1, lo, mid, p)
-	right := abyssalGrow(t, cols, g, w, nil, rightSorted, scratch, goLeft, n, depth-1, mid, hi, p)
-	(*t)[id] = abyssalGBMNode{Feat: bestFeat, Thr: bestThr, Left: left, Right: right}
-	return id
 }

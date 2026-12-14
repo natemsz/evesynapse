@@ -1208,8 +1208,8 @@ LIMIT sqlc.arg(max_rows)::bigint;
 -- corpus is exchange listings only.
 -- name: ListAbyssalCorpusByGroupNames :many
 SELECT DISTINCT ON (a.item_id)
-    a.item_id, a.source_type_id, a.mutator_type_id, a.score, a.est_value, a.primary_abs,
-    a.ladder_value, a.attributes,
+    a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.score, a.est_value, a.primary_abs,
+    a.ladder_value, a.attributes, a.scored_at,
     s.price, s.departed_at, s.depart_kind, s.sold_at,
     s.first_seen_at, s.last_seen_at, s.date_expired,
     g.name AS group_name,
@@ -1222,7 +1222,23 @@ JOIN sde_groups g ON g.group_id = t.group_id
 WHERE g.name = ANY(sqlc.arg(group_names)::text[])
   AND s.contract_type = 'item_exchange'
   AND s.price > 0
-ORDER BY a.item_id, s.first_seen_at DESC;
+ORDER BY
+    a.item_id,
+    (s.sold_at IS NOT NULL) DESC,
+    (s.depart_kind = 'vanished' AND NOT EXISTS (
+        SELECT 1 FROM abyssal_sightings s2
+        WHERE s2.item_id = s.item_id
+          AND s2.issuer_id IS NOT DISTINCT FROM s.issuer_id
+          AND s2.first_seen_at > s.first_seen_at
+          AND s2.first_seen_at <= COALESCE(s.departed_at, s.last_seen_at) + interval '7 days'
+    )) DESC,
+    s.first_seen_at DESC;
+
+-- name: ListAbyssalMappingsForResultingTypes :many
+SELECT resulting_type_id, mutator_type_id, applicable_type_id
+FROM abyssal_mappings
+WHERE resulting_type_id = ANY(sqlc.arg(resulting_type_ids)::bigint[])
+ORDER BY resulting_type_id, mutator_type_id, applicable_type_id;
 
 -- The base modules one mutaplasmid has ever been seen applied
 -- to: the recreation path's candidate bases.

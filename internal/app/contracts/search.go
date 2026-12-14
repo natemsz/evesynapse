@@ -3550,7 +3550,7 @@ func (app *mod) ladderBasisLabel(ctx context.Context, ab db.AbyssalItem) string 
 	}
 	switch {
 	case ab.MarketBasis == "learned":
-		out += fmt.Sprintf("; a correction learned from this kind's clean listings and sales adjusts it ×%.2f", ab.MarketCalib)
+		out += fmt.Sprintf("; priced by the learned stat model from clean listings and sales (×%.2f vs ladder)", ab.MarketCalib)
 	case math.Abs(ab.MarketCalib-1) >= 0.01:
 		out += fmt.Sprintf("; clean contract listings adjust it ×%.2f", ab.MarketCalib)
 	}
@@ -3575,7 +3575,7 @@ func (app *mod) abyssalAccuracyNote(ctx context.Context, family string) string {
 	mae := fit.MaeLadder.Float64
 	how := "ladder and market factor"
 	if fit.UseModel && fit.MaeModel.Valid {
-		mae, how = fit.MaeModel.Float64, "learned correction"
+		mae, how = fit.MaeModel.Float64, "learned model"
 	}
 	return fmt.Sprintf("Tested on the %d newest of %d clean listings of this kind%s, priced without them: the %s was typically within ±%d%%.",
 		fit.HoldoutN, fit.Comps, sales, how, int((math.Exp(mae)-1)*100+0.5))

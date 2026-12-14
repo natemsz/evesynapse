@@ -56,6 +56,8 @@ import (
 	"math"
 	"sort"
 	"time"
+
+	"github.com/natemsz/xgoboost"
 )
 
 const (
@@ -140,14 +142,6 @@ type tvLearnRow struct {
 	Sold   bool
 }
 
-func tvRowsToAbyssal(rows []tvLearnRow) []abyssalLearnRow {
-	out := make([]abyssalLearnRow, len(rows))
-	for i, r := range rows {
-		out[i] = abyssalLearnRow{ItemID: r.TypeID, X: r.X, Y: r.Y, W: r.W, Seen: r.Seen, Sold: r.Sold}
-	}
-	return out
-}
-
 // tvShrunkLogFactor is the bounded factor's arithmetic over
 // weighted log ratios: the weighted median, shrunk toward no
 // correction by the effective count, clamped to the band.
@@ -191,7 +185,7 @@ type tvShipFamilyFit struct {
 	nEff  float64
 
 	useModel  bool
-	model     *abyssalGBM
+	model     *xgoboost.Model
 	shrink    float64
 	logFactor float64
 	factorOK  bool
@@ -236,7 +230,10 @@ func tvLearnFamily(in []tvLearnRow) *tvShipFamilyFit {
 	}
 	train, test := sorted[:len(sorted)-hold], sorted[len(sorted)-hold:]
 	logF, _ := tvShrunkLogFactor(train, tvFactorPrior)
-	m := fitAbyssalGBM(tvRowsToAbyssal(train), abyssalGBMDefaults)
+	m := fitTVXGOBoost(train)
+	if m == nil {
+		return f
+	}
 	shrinkTrain := learnNEff(train) / (learnNEff(train) + tvLearnPrior)
 	var errFactor, errModel []weightedValue
 	for _, r := range test {
@@ -251,10 +248,49 @@ func tvLearnFamily(in []tvLearnRow) *tvShipFamilyFit {
 	if f.nEff < tvLearnMinNEff || f.maeModel >= tvLearnMargin*f.maeFactor {
 		return f
 	}
+	full := fitTVXGOBoost(rows)
+	if full == nil {
+		return f
+	}
 	f.useModel = true
-	f.model = fitAbyssalGBM(tvRowsToAbyssal(rows), abyssalGBMDefaults)
+	f.model = full
 	f.shrink = f.nEff / (f.nEff + tvLearnPrior)
 	return f
+}
+
+func fitTVXGOBoost(rows []tvLearnRow) *xgoboost.Model {
+	if len(rows) == 0 || len(rows[0].X) == 0 {
+		return nil
+	}
+	n := len(rows)
+	x := make([][]float64, n)
+	y := make([]float64, n)
+	w := make([]float64, n)
+	for i, r := range rows {
+		x[i] = r.X
+		y[i] = r.Y
+		w[i] = r.W
+	}
+	mono := make([]int, len(rows[0].X))
+	for i := range mono {
+		mono[i] = +1
+	}
+	m, err := xgoboost.Train(x, y, w, xgoboost.Params{
+		Loss:           xgoboost.Huber{Delta: 0.5},
+		Rounds:         60,
+		LearningRate:   0.08,
+		MaxDepth:       2,
+		Lambda:         5.0,
+		MinChildWeight: 3.0,
+		Monotone:       mono,
+		Seed:           42,
+		Method:         xgoboost.Exact,
+		Workers:        xgoboostWorkers(),
+	})
+	if err != nil {
+		return nil
+	}
+	return m
 }
 
 // tvShipHullFit is one hull's place in its family's fit:

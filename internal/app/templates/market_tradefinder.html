@@ -15,15 +15,20 @@
 
 {{with $s.Selector}}<div class="l-head-pick">{{template "charselectormulti" .}}</div>{{end}}
 
-<form method="get" action="/market/tradefinder/" class="l-panel mk-filters">
+<form method="get" action="/market/tradefinder/" class="l-panel l-focus mk-filters">
   <div class="region-pick"><span class="field-label">Buy in</span>{{template "regionselector" $s.OriginPicker}}</div>
   <div class="region-pick"><span class="field-label">Sell in</span>{{template "regionselector" $s.DestPicker}}</div>
   <input type="hidden" name="origin" value="{{$s.OriginID}}">
   <input type="hidden" name="destination" value="{{$s.DestID}}">
+  <label><small>Rank by</small>
+    <select name="sort">
+      {{range $s.Sorts}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+  </label>
   <label><small>At least margin %</small>
     <input type="number" name="minmargin" min="0" step="any" value="{{$s.MinMargin}}">
   </label>
-  <label><small>At least ISK traded per day in {{$s.DestName}}</small>
+  <label><small>At least ISK/day in {{$s.DestName}}</small>
     <select name="minisk">
       {{range $s.MinISKChoices}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
     </select>
@@ -35,7 +40,7 @@
       <option value="instant"{{if $s.Instant}} selected{{end}}>Sell now to the best buy</option>
     </select>
   </label>
-  <label class="mk-check"><input type="checkbox" name="lowball" value="1"{{if $s.Lowball}} checked{{end}}> <small>Include long shots (selling for over ten times the buy price)</small></label>
+  <label class="mk-check"><input type="checkbox" name="lowball" value="1"{{if $s.Lowball}} checked{{end}}> <small>Include &gt;10x price gaps (long-shot routes)</small></label>
   {{if $s.Scope}}<input type="hidden" name="scope" value="{{$s.Scope}}">{{end}}
   <button class="btn" type="submit">Find routes</button>
 </form>
@@ -45,21 +50,31 @@
 <p>Pick two different regions. For buying and selling in the same region, use the <a href="/market/scanner/">Spread Scanner</a>.</p>
 {{else}}
 <section class="l-panel mk-results">
-  <div class="mk-bar"><h2 class="mk-title">{{$s.OriginName}} to {{$s.DestName}} <small>{{$s.OriginName}} {{$s.OriginAsOf}} · {{$s.DestName}} {{$s.DestAsOf}} · Figures older than 3 days are left out. Up to 100 routes, best daily profit first.</small></h2></div>
+  <div class="mk-bar"><h2 class="mk-title">{{$s.OriginName}} to {{$s.DestName}} <small>{{$s.OriginName}} {{$s.OriginAsOf}} · {{$s.DestName}} {{$s.DestAsOf}} · Figures older than 3 days are left out. Up to 100 routes, ranked by {{$s.SortLabel}}.</small></h2></div>
   {{if $s.Rows}}
   <div class="tw">
-  <table class="mk-table" data-rank="7">
-    <thead><tr><th class="card-title">Item</th><th class="mt-num">Buy in {{$s.OriginName}}</th><th class="mt-num">Sell in {{$s.DestName}}</th><th class="mt-num">Profit per item</th><th class="mt-num">Margin</th><th class="mt-num">Sold per day in {{$s.DestName}}</th><th class="mt-num">Estimated profit per day</th></tr></thead>
+  <table class="mk-table" data-rank="{{$s.RankCol}}">
+    <thead><tr>
+      <th class="card-title">Item</th>
+      <th class="mt-num">Buy in {{$s.OriginName}}</th>
+      <th class="mt-num">Sell in {{$s.DestName}}</th>
+      <th class="mt-num">Profit/item</th>
+      <th class="mt-num mk-col-iskm3" title="Net profit per cubic meter of cargo space">Profit / m³</th>
+      <th class="mt-num mk-col-margin">Net margin</th>
+      <th class="mt-num">Sold/day ({{$s.DestName}})</th>
+      <th class="mt-num mk-col-profit">Est. profit/day</th>
+    </tr></thead>
     <tbody>
     {{range $s.Rows}}
       <tr>
-        <td><span class="mk-item"><img src="{{typeIcon .TypeID 64}}" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg"><span class="mk-item-text"><a href="/market/?type={{.TypeID}}&amp;region={{$s.DestID}}">{{.ItemName}}</a>{{if .OriginBest}}<small>Cheapest at {{placeLink .OriginStation}} ({{.OriginBest}} ISK)</small>{{end}}{{if .DestBest}}<small>Best buyer at {{placeLink .DestStation}} ({{.DestBest}} ISK)</small>{{end}}</span></span></td>
+        <td><span class="mk-item"><img src="{{typeIcon .TypeID 64}}" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg"><span class="mk-item-text"><span><a href="/market/?type={{.TypeID}}&amp;region={{$s.DestID}}">{{.ItemName}}</a>{{if .FlowBadge}} <span class="mk-warn" title="Destination volume skewed heavily into buy orders">{{.FlowBadge}}</span>{{end}}</span>{{if .OriginBest}}<small>Cheapest at {{placeLink .OriginStation}} ({{.OriginBest}} ISK)</small>{{end}}{{if .DestBest}}<small>Best buyer at {{placeLink .DestStation}} ({{.DestBest}} ISK)</small>{{end}}</span></span></td>
         <td class="mt-num">{{sparkFig .BuyPrice .BuySpark}}</td>
         <td class="mt-num">{{sparkFig .SellPrice .SellSpark}}</td>
         <td class="mt-num">{{.ProfitItem}}</td>
-        <td class="mt-num">{{.MarginPct}}</td>
+        <td class="mt-num mk-col-iskm3"{{if .UnitVolume}} title="{{.UnitVolume}} per unit"{{end}}>{{if .ProfitPerM3}}{{.ProfitPerM3}}{{else}}-{{end}}</td>
+        <td class="mt-num mk-col-margin">{{.MarginPct}}</td>
         <td class="mt-num">{{.SoldPerDay}}</td>
-        <td class="mt-num mk-gold">{{.ProfitDay}}</td>
+        <td class="mt-num mk-col-profit">{{.ProfitDay}}</td>
       </tr>
     {{end}}
     </tbody>

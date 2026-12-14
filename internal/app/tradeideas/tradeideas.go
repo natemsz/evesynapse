@@ -300,9 +300,14 @@ func BuildCSVRows(ctx context.Context, deps module.Deps, limit int) ([]ideas.Row
 	}
 	opp, err := q.ListScannerOpportunities(ctx, db.ListScannerOpportunitiesParams{
 		RegionID:  forgeRegionID,
+		Cutoff:    time.Now().UTC().Add(-3 * 24 * time.Hour),
+		BrokerFee: tradefees.PerfectBrokerFee(),
+		SalesTax:  tradefees.PerfectSalesTax(),
 		MinSpread: minSpread,
 		MinVolume: 0,
 		MinIsk:    minIsk,
+		MinTrades: 0,
+		SortBy:    "profit",
 		RowCap:    primaryCap,
 	})
 	if err != nil {
@@ -339,7 +344,15 @@ func BuildCSVRows(ctx context.Context, deps module.Deps, limit int) ([]ideas.Row
 		k := pairKey{s.TypeID, s.LocationID}
 		if !seenPair[k] {
 			seenPair[k] = true
-			merged = append(merged, db.ListScannerOpportunitiesRow(s))
+			merged = append(merged, db.ListScannerOpportunitiesRow{
+				TypeID:      s.TypeID,
+				LocationID:  s.LocationID,
+				BestSell:    s.BestSell,
+				BestBuy:     s.BestBuy,
+				SellVolume:  s.SellVolume,
+				BuyVolume:   s.BuyVolume,
+				DailyVolume: s.DailyVolume,
+			})
 		}
 	}
 

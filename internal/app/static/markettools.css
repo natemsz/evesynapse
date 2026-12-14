@@ -5,9 +5,7 @@
    sheet holds what the tools share: the filter row, the results
    bar, the ranked column's highlight and the item cells. */
 
-.l-page > * + * { margin-top: var(--space-4); }
-
-.mk-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
+.mk-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); padding: var(--space-3); }
 .mk-filters > label { display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 10rem; min-width: 0; }
 .mk-filters > label :is(input:not([type="checkbox"]), select) { width: 100%; min-height: var(--tap); }
 .mk-filters > label.mk-wide { flex: 3 1 16rem; }
@@ -34,7 +32,37 @@
 /* The column a table is ranked by reads in a subtle highlight. */
 .mk-table[data-rank="3"] :is(th, td):nth-child(3),
 .mk-table[data-rank="4"] :is(th, td):nth-child(4),
-.mk-table[data-rank="7"] :is(th, td):nth-child(7) { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.mk-table[data-rank="7"] :is(th, td):nth-child(7),
+.mk-table[data-rank="profit"] .mk-col-profit,
+.mk-table[data-rank="spread"] .mk-col-spread,
+.mk-table[data-rank="calm"] .mk-col-calm,
+.mk-table[data-rank="isk_m3"] .mk-col-iskm3,
+.mk-table[data-rank="margin"] .mk-col-margin { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.mk-table[data-rank="profit"] td.mk-col-profit,
+.mk-table[data-rank="spread"] td.mk-col-spread,
+.mk-table[data-rank="calm"] td.mk-col-calm,
+.mk-table[data-rank="isk_m3"] td.mk-col-iskm3,
+.mk-table[data-rank="margin"] td.mk-col-margin { color: var(--gold); font-weight: 600; }
+
+.mk-warn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.4rem;
+  border-radius: var(--r-xs);
+  font-family: var(--font-display);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--v-warn, #e8b04a);
+  background: color-mix(in srgb, var(--v-warn, #e8b04a) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--v-warn, #e8b04a) 38%, transparent);
+}
+.sc-comp { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.sc-comp-low { color: var(--v-good-ink, #7fe0a3); }
+.sc-comp-med { color: var(--v-warn, #e8b04a); }
+.sc-comp-high { color: var(--danger); }
 
 /* Top Stations: the rank leads the station, and a bar sets it
    against the top one. */

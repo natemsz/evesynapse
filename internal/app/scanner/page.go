@@ -26,17 +26,60 @@ import (
 	"evesynapse/internal/tradefees"
 )
 
+const (
+	scannerSortProfit = "profit"
+	scannerSortSpread = "spread"
+	scannerSortCalm   = "calm"
+	scannerMaxStatAge = 3 * 24 * time.Hour
+)
+
+type scannerSortChoice struct {
+	Value  string
+	Label  string
+	Active bool
+}
+
+var scannerSortOptions = []scannerSortChoice{
+	{Value: scannerSortProfit, Label: "Net daily profit"},
+	{Value: scannerSortSpread, Label: "Net spread %"},
+	{Value: scannerSortCalm, Label: "Spread vs volatility"},
+}
+
+func normalizeScannerSort(s string) string {
+	switch s {
+	case scannerSortSpread, scannerSortCalm:
+		return s
+	default:
+		return scannerSortProfit
+	}
+}
+
+func scannerSortLabel(s string) string {
+	for _, o := range scannerSortOptions {
+		if o.Value == s {
+			return o.Label
+		}
+	}
+	return scannerSortOptions[0].Label
+}
+
 // scannerRow is one opportunity line, display-ready.
 type scannerRow struct {
-	TypeID      int64
-	ItemName    string
-	Station     module.PlaceRef
-	BestBuy     string // esi.FormatISK, the best buy order here
-	BestSell    string // esi.FormatISK, the best sell order here
-	SpreadPct   string // "12.3%", net of broker fees and sales tax
-	SpreadEst   bool   // the station's fee is not on file, so the net spread used the NPC formula as an estimate
-	DailyVolume string // esi.FormatInt, sold per day in the region
-	DailyProfit string // esi.FormatISK, estimated daily profit
+	TypeID         int64
+	ItemName       string
+	Station        module.PlaceRef
+	BestBuy        string // esi.FormatISK, the best buy order here
+	BestSell       string // esi.FormatISK, the best sell order here
+	SpreadPct      string // "12.3%", net of broker fees and sales tax
+	SpreadEst      bool   // the station's fee is not on file, so the net spread used the NPC formula as an estimate
+	DailyVolume    string // esi.FormatInt, sold per day in the region
+	TradesDay      string // 7d average trades/day in the region
+	Volatility     string // 30d daily volatility ("3.4%", "" when unavailable)
+	CalmRatio      string // net spread / max(volatility, 2%) (e.g. "3.2x")
+	Competition12h string // order updates/undercuts at this station in last 12h
+	CompTier       string // "low" | "med" | "high"
+	FlowBadge      string // "Buy-dump heavy" when flow_alpha < 0.25
+	DailyProfit    string // esi.FormatISK, estimated daily profit
 	// The station system's security, for the badge (SecKnown false
 	// when the SDE has no row for it).
 	SecText  string
@@ -46,14 +89,13 @@ type scannerRow struct {
 	// daily profit as a percent of the best on the page.
 	SpreadW int
 	ProfitW int
-	// Rank is the row's place in the list (1 is the best daily
-	// profit); PickHref opens it in the inspector, Picked marks the
-	// open one.
+	// Rank is the row's place in the list; PickHref opens it in the
+	// inspector, Picked marks the open one.
 	Rank     int
 	PickHref string
 	Picked   bool
 
-	spread, profit float64
+	spread, profit, calm float64
 }
 
 // scannerView is the /market/scanner/ page body.
@@ -61,9 +103,14 @@ type scannerView struct {
 	RegionID      int64
 	RegionName    string
 	Picker        module.RegionPicker
-	MinISK        int64 // regional 7-day average ISK-traded/day floor
+	Sort          string // profit | spread | calm
+	SortLabel     string
+	Sorts         []scannerSortChoice
+	RankCol       string // table column highlight key: profit | spread | calm
+	MinISK        int64  // regional 7-day average ISK-traded/day floor
 	MinISKParam   string
 	MinISKChoices []markethistory.ISKFloorChoice
+	MinTrades     int64  // regional 7-day average trades/day floor
 	MinVolume     int64  // optional sold-per-day floor from ?minvol=
 	MinSpread     string // spread-% floor as typed (echoed in the form)
 	Scope         string // the raw ?scope= value, carried by the filter form
@@ -168,13 +215,29 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 			minSpread = v
 		}
 	}
+	minTrades := int64(markethistory.DefaultMinTrades)
+	if raw := module.QueryValue(q, "mintrades"); raw != "" {
+		if v, err := strconv.ParseInt(raw, 10, 64); err == nil && v >= 0 {
+			minTrades = v
+		}
+	}
+	sortBy := normalizeScannerSort(module.QueryValue(q, "sort"))
+	sorts := make([]scannerSortChoice, len(scannerSortOptions))
+	for i, o := range scannerSortOptions {
+		sorts[i] = scannerSortChoice{Value: o.Value, Label: o.Label, Active: o.Value == sortBy}
+	}
 
 	view := &scannerView{
 		RegionID:      regionID,
 		RegionName:    regionName,
+		Sort:          sortBy,
+		SortLabel:     scannerSortLabel(sortBy),
+		Sorts:         sorts,
+		RankCol:       sortBy,
 		MinISK:        minISK,
 		MinISKParam:   minISKParam,
 		MinISKChoices: markethistory.ISKFloorChoices(minISKParam),
+		MinTrades:     minTrades,
 		MinVolume:     minVolume,
 		MinSpread:     strconv.FormatFloat(minSpread, 'f', -1, 64),
 		Scope:         module.QueryValue(q, "scope"),
@@ -226,12 +289,26 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 	if view.HubOnly {
 		hubStation = view.hubStationID
 	}
+	// Pass fee rates into SQL so gross-negative-net rows never crowd
+	// out profitable candidates before the 100-row cap. For non-hub
+	// scans, use the hub's sales tax and a conservative 0% broker floor
+	// so lower-fee structures are never filtered out upstream; Go then
+	// applies each station's exact fee.
+	sqlBroker, sqlTax, _ := pricer.Rates(ctx, view.hubStationID)
+	if !view.HubOnly {
+		sqlBroker = 0
+	}
 	opp, err := app.queries.ListScannerOpportunities(ctx, db.ListScannerOpportunitiesParams{
 		RegionID:     regionID,
 		HubStationID: hubStation,
+		Cutoff:       time.Now().UTC().Add(-scannerMaxStatAge),
+		BrokerFee:    sqlBroker,
+		SalesTax:     sqlTax,
 		MinSpread:    minSpread,
 		MinVolume:    minVolume,
 		MinIsk:       float64(minISK),
+		MinTrades:    float64(minTrades),
+		SortBy:       sortBy,
 		RowCap:       int64(rowCap),
 	})
 	if err != nil {
@@ -277,26 +354,70 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 		if station.SystemID != 0 {
 			secText, secTier, secKnown = app.deps.SystemSecurity(ctx, station.SystemID)
 		}
+		volNorm := s.Volatility30d
+		if volNorm <= 0 {
+			volNorm = 5.0
+		}
+		if volNorm < 2.0 {
+			volNorm = 2.0
+		}
+		calm := spreadPct / volNorm
+		var volText string
+		if s.Volatility30d > 0 {
+			volText = fmt.Sprintf("%.1f%%", s.Volatility30d)
+		}
+		compTier := "low"
+		if s.Competition12h >= 20 {
+			compTier = "high"
+		} else if s.Competition12h >= 6 {
+			compTier = "med"
+		}
+		var flowBadge string
+		if s.FlowAlpha < 0.25 {
+			flowBadge = "Buy-dump heavy"
+		}
+		var tradesText string
+		if s.AvgOrders7d >= 10 {
+			tradesText = esi.FormatInt(int64(math.Round(s.AvgOrders7d)))
+		} else if s.AvgOrders7d > 0 {
+			tradesText = fmt.Sprintf("%.1f", s.AvgOrders7d)
+		} else {
+			tradesText = "0"
+		}
 		view.Rows = append(view.Rows, scannerRow{
-			SecText:     secText,
-			SecTier:     secTier,
-			SecKnown:    secKnown,
-			spread:      spreadPct,
-			profit:      profit,
-			TypeID:      s.TypeID,
-			ItemName:    itemNameFor(s.TypeID),
-			Station:     station,
-			BestBuy:     esi.FormatISK(execBuy),
-			BestSell:    esi.FormatISK(execSell),
-			SpreadPct:   fmt.Sprintf("%.1f%%", spreadPct),
-			SpreadEst:   estimated,
-			DailyVolume: esi.FormatInt(int64(math.Round(vol))),
-			DailyProfit: esi.FormatISK(profit),
+			SecText:        secText,
+			SecTier:        secTier,
+			SecKnown:       secKnown,
+			spread:         spreadPct,
+			profit:         profit,
+			calm:           calm,
+			TypeID:         s.TypeID,
+			ItemName:       itemNameFor(s.TypeID),
+			Station:        station,
+			BestBuy:        esi.FormatISK(execBuy),
+			BestSell:       esi.FormatISK(execSell),
+			SpreadPct:      fmt.Sprintf("%.1f%%", spreadPct),
+			SpreadEst:      estimated,
+			DailyVolume:    esi.FormatInt(int64(math.Round(vol))),
+			TradesDay:      tradesText,
+			Volatility:     volText,
+			CalmRatio:      fmt.Sprintf("%.1fx", calm),
+			Competition12h: esi.FormatInt(s.Competition12h),
+			CompTier:       compTier,
+			FlowBadge:      flowBadge,
+			DailyProfit:    esi.FormatISK(profit),
 		})
 	}
-	// Net re-ranks: the SQL ranked by gross profit, and a row
-	// with a wide gross gap can net worse than a narrower one.
-	sort.SliceStable(view.Rows, func(i, j int) bool { return view.Rows[i].profit > view.Rows[j].profit })
+	sort.SliceStable(view.Rows, func(i, j int) bool {
+		switch view.Sort {
+		case scannerSortSpread:
+			return view.Rows[i].spread > view.Rows[j].spread
+		case scannerSortCalm:
+			return view.Rows[i].calm > view.Rows[j].calm
+		default:
+			return view.Rows[i].profit > view.Rows[j].profit
+		}
+	})
 	scannerMeters(view, q)
 	return view
 }
@@ -319,6 +440,12 @@ func scannerMeters(view *scannerView, q map[string][]string) {
 		base.Set("minvol", strconv.FormatInt(view.MinVolume, 10))
 	}
 	base.Set("minspread", view.MinSpread)
+	if view.Sort != "" && view.Sort != scannerSortProfit {
+		base.Set("sort", view.Sort)
+	}
+	if view.MinTrades != markethistory.DefaultMinTrades {
+		base.Set("mintrades", strconv.FormatInt(view.MinTrades, 10))
+	}
 	if view.Scope != "" {
 		base.Set("scope", view.Scope)
 	}

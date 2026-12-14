@@ -65,6 +65,7 @@ import (
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
+	"evesynapse/internal/pricing"
 	"evesynapse/internal/tradefees"
 )
 
@@ -89,16 +90,55 @@ const tradefinderPendingCap = 25
 // Domain (Amarr), the biggest hub outside The Forge.
 const defaultTradefinderDestination = int64(10000043)
 
+const (
+	tradefinderSortProfit = "profit"
+	tradefinderSortISKM3  = "isk_m3"
+	tradefinderSortMargin = "margin"
+)
+
+type tradefinderSortChoice struct {
+	Value  string
+	Label  string
+	Active bool
+}
+
+var tradefinderSortOptions = []tradefinderSortChoice{
+	{Value: tradefinderSortProfit, Label: "Net daily profit"},
+	{Value: tradefinderSortISKM3, Label: "Profit per m³"},
+	{Value: tradefinderSortMargin, Label: "Net margin %"},
+}
+
+func normalizeTradefinderSort(s string) string {
+	switch s {
+	case tradefinderSortISKM3, tradefinderSortMargin:
+		return s
+	default:
+		return tradefinderSortProfit
+	}
+}
+
+func tradefinderSortLabel(s string) string {
+	for _, o := range tradefinderSortOptions {
+		if o.Value == s {
+			return o.Label
+		}
+	}
+	return tradefinderSortOptions[0].Label
+}
+
 // tradefinderRow is one route line, display-ready.
 type tradefinderRow struct {
-	TypeID     int64
-	ItemName   string
-	BuyPrice   string // esi.FormatISK, origin best sell (what buying costs)
-	SellPrice  string // esi.FormatISK, destination best sell (listed) or best buy (instant)
-	ProfitItem string // esi.FormatISK, net margin per item
-	MarginPct  string // "12.3%", net of broker fees and sales tax
-	SoldPerDay string // esi.FormatInt, sold per day at destination
-	ProfitDay  string // esi.FormatISK, estimated daily profit
+	TypeID      int64
+	ItemName    string
+	BuyPrice    string // esi.FormatISK, origin best sell (what buying costs)
+	SellPrice   string // esi.FormatISK, destination best sell (listed) or best buy (instant)
+	ProfitItem  string // esi.FormatISK, net margin per item
+	ProfitPerM3 string // esi.FormatISK of net profit per m³ ("" when volume unknown)
+	UnitVolume  string // item volume in m³ for tooltip
+	MarginPct   string // "12.3%", net of broker fees and sales tax
+	SoldPerDay  string // esi.FormatInt, sold per day at destination
+	ProfitDay   string // esi.FormatISK, estimated daily profit
+	FlowBadge   string // "Buy-dump heavy" on listed routes when destination flow_alpha < 0.25
 	// BuySpark and SellSpark are the price hover cards for the two
 	// prices: each region's stored 30-day typical ask line.
 	BuySpark, SellSpark template.HTML
@@ -111,7 +151,7 @@ type tradefinderRow struct {
 	DestStation   module.PlaceRef
 	DestBest      string // esi.FormatISK, "" when no buy order
 
-	marginPct, profit float64 // net figures, for the re-rank after netting
+	marginPct, profit, iskPerM3 float64 // net figures, for exact re-rank after walk
 }
 
 // tradefinderPendingRow is a route that passes the price rules but
@@ -135,6 +175,10 @@ type tradefinderView struct {
 	DestName      string
 	OriginPicker  module.RegionPicker
 	DestPicker    module.RegionPicker
+	Sort          string // profit | isk_m3 | margin
+	SortLabel     string
+	Sorts         []tradefinderSortChoice
+	RankCol       string // table column highlight key: profit | isk_m3 | margin
 	MinMargin     string // margin-% floor as typed (echoed in the form)
 	MinISK        int64  // destination 7-day average ISK-traded/day floor
 	MinISKParam   string
@@ -172,7 +216,7 @@ var tradefinderCache = module.NewViewCache[tradefinderView](30*time.Second, 128)
 
 func canonicalTradefinderQuery(q map[string][]string) url.Values {
 	out := url.Values{}
-	for _, k := range []string{"origin", "destination", "minmargin", "minisk", "minvol", "lowball", "sale", "scope"} {
+	for _, k := range []string{"origin", "destination", "sort", "minmargin", "minisk", "minvol", "lowball", "sale", "scope"} {
 		if v := module.QueryValue(q, k); v != "" {
 			out.Set(k, v)
 		}
@@ -298,6 +342,11 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 	// The sale: listed at the destination's best sell (default), or
 	// sold at once into its best buy.
 	instant := module.QueryValue(q, "sale") == "instant"
+	sortBy := normalizeTradefinderSort(module.QueryValue(q, "sort"))
+	sorts := make([]tradefinderSortChoice, len(tradefinderSortOptions))
+	for i, o := range tradefinderSortOptions {
+		sorts[i] = tradefinderSortChoice{Value: o.Value, Label: o.Label, Active: o.Value == sortBy}
+	}
 
 	view := &tradefinderView{
 		OriginID:      originID,
@@ -305,6 +354,10 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 		DestID:        destID,
 		DestName:      destName,
 		SameRegion:    originID == destID,
+		Sort:          sortBy,
+		SortLabel:     tradefinderSortLabel(sortBy),
+		Sorts:         sorts,
+		RankCol:       sortBy,
 		MinMargin:     strconv.FormatFloat(minMargin, 'f', -1, 64),
 		MinISK:        minISK,
 		MinISKParam:   minISKParam,
@@ -364,6 +417,14 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 	// row the net filter would keep is ever cut upstream; Go
 	// nets each row, drops the ones whose net margin falls under
 	// the floor, and re-ranks by net daily profit.
+	// Resolve destination hub fees before SQL so net margin filtering
+	// and ranking happen upstream without gross-negative-net rows
+	// consuming the 100-row cap.
+	destStation, _ := app.deps.MarketHubStation(destID)
+	destBroker, destTax, _ := pricer.Rates(ctx, destStation)
+	if instant {
+		destBroker = 0
+	}
 	lowballParam, instantParam := int64(0), int64(0)
 	if includeLowball {
 		lowballParam = 1
@@ -378,11 +439,14 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 		DestRegion:     destID,
 		GlobalRegion:   app.deps.GlobalMarketRegion(),
 		OriginRegion:   originID,
+		DestBroker:     destBroker,
+		DestTax:        destTax,
 		IncludeLowball: lowballParam,
 		MinMargin:      minMargin,
 		MinVolume:      minVolume,
 		MinIsk:         float64(minISK),
 		Cutoff:         time.Now().UTC().Add(-tradefinderMaxStatAge),
+		SortBy:         sortBy,
 		RowCap:         int64(tradefinderRowCap),
 	})
 	if err != nil {
@@ -416,18 +480,11 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 		}
 	}
 
-	// The legs pay at the destination's hub station: buying from
-	// sell orders costs no broker fee; a listed sale pays the
-	// destination hub's broker fee plus sales tax, an instant sale
-	// into buy orders only the sales tax.
-	destStation, _ := app.deps.MarketHubStation(destID)
-	destBroker, destTax, _ := pricer.Rates(ctx, destStation)
-	if instant {
-		destBroker = 0
-	}
-
-	// Walk the origin sell book (and destination buy or sell book) for the
-	// bounded displayed routes to capture real multi-tier execution slippage.
+	// Walk the origin sell book (buying up asks) and, in instant mode
+	// only, the destination buy book (selling down bids) to capture real
+	// multi-tier execution slippage. In list mode you place a sell order
+	// at or below the destination best ask, so walking up the destination
+	// sell stack would falsely inflate your expected sell price.
 	walkQtys := make(map[int64]int64, len(routes))
 	for _, r := range routes {
 		size := r.DestDailyVolume
@@ -439,29 +496,36 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 		}
 	}
 	originWalks, _ := app.deps.WalkBooks(ctx, originID, "sell", walkQtys)
-	destSide := "sell"
+	var destWalks map[int64]pricing.BookWalkResult
 	if instant {
-		destSide = "buy"
+		destWalks, _ = app.deps.WalkBooks(ctx, destID, "buy", walkQtys)
 	}
-	destWalks, _ := app.deps.WalkBooks(ctx, destID, destSide, walkQtys)
 
 	stationMemo := make(map[int64]module.PlaceRef)
 	for _, r := range routes {
 		execOrigin, execDest := r.OriginPrice, r.DestPrice
+		vol := r.DestDailyVolume
+		size := vol
+		if float64(r.OriginSellVolume) < size {
+			size = float64(r.OriginSellVolume)
+		}
 		if wo := originWalks[r.TypeID]; wo.FilledQty > 0 && wo.AvgUnitPrice > 0 {
 			execOrigin = wo.AvgUnitPrice
+			if wo.FilledQty < walkQtys[r.TypeID] && float64(wo.FilledQty) < size {
+				size = float64(wo.FilledQty)
+			}
 		}
-		if wd := destWalks[r.TypeID]; wd.FilledQty > 0 && wd.AvgUnitPrice > 0 {
-			execDest = wd.AvgUnitPrice
+		if instant {
+			if wd := destWalks[r.TypeID]; wd.FilledQty > 0 && wd.AvgUnitPrice > 0 {
+				execDest = wd.AvgUnitPrice
+				if wd.FilledQty < walkQtys[r.TypeID] && float64(wd.FilledQty) < size {
+					size = float64(wd.FilledQty)
+				}
+			}
 		}
-		if execOrigin <= 0 || execDest <= execOrigin {
+		if execOrigin <= 0 || execDest <= execOrigin || size <= 0 {
 			continue
 		}
-		// The margin is net: buy cost against sell proceeds,
-		// after both legs' broker fees and the sales tax. A
-		// route whose net margin falls under the floor drops
-		// out: the SQL floor is on the gross gap, so a thin net
-		// gap can still arrive here.
 		margin, buyCost := tradefees.NetHaul(execOrigin, execDest, 0, destBroker, destTax)
 		marginPct := 0.0
 		if buyCost > 0 {
@@ -470,29 +534,33 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 		if marginPct < minMargin {
 			continue
 		}
-		// Sold per day at the destination: the stored 7-day average
-		// on the destination's region row -- no per-type history
-		// reads at render time.
-		vol := r.DestDailyVolume
-		// The movable size is whichever runs out first: what the
-		// destination sells each day, or the stock on sale in the
-		// origin.
-		size := vol
-		if float64(r.OriginSellVolume) < size {
-			size = float64(r.OriginSellVolume)
-		}
 		profit := margin * size
+		var iskPerM3 float64
+		var profitPerM3Text, unitVolText string
+		if r.UnitVolume > 0 {
+			iskPerM3 = margin / r.UnitVolume
+			profitPerM3Text = esi.FormatISK(iskPerM3)
+			unitVolText = strconv.FormatFloat(r.UnitVolume, 'f', -1, 64) + " m³"
+		}
+		var flowBadge string
+		if !instant && r.DestFlowAlpha < 0.25 {
+			flowBadge = "Buy-dump heavy"
+		}
 		row := tradefinderRow{
-			TypeID:     r.TypeID,
-			ItemName:   itemNameFor(r.TypeID),
-			BuyPrice:   esi.FormatISK(execOrigin),
-			SellPrice:  esi.FormatISK(execDest),
-			ProfitItem: esi.FormatISK(margin),
-			MarginPct:  fmt.Sprintf("%.1f%%", marginPct),
-			SoldPerDay: esi.FormatInt(int64(math.Round(vol))),
-			ProfitDay:  esi.FormatISK(profit),
-			marginPct:  marginPct,
-			profit:     profit,
+			TypeID:      r.TypeID,
+			ItemName:    itemNameFor(r.TypeID),
+			BuyPrice:    esi.FormatISK(execOrigin),
+			SellPrice:   esi.FormatISK(execDest),
+			ProfitItem:  esi.FormatISK(margin),
+			ProfitPerM3: profitPerM3Text,
+			UnitVolume:  unitVolText,
+			MarginPct:   fmt.Sprintf("%.1f%%", marginPct),
+			SoldPerDay:  esi.FormatInt(int64(math.Round(vol))),
+			ProfitDay:   esi.FormatISK(profit),
+			FlowBadge:   flowBadge,
+			marginPct:   marginPct,
+			profit:      profit,
+			iskPerM3:    iskPerM3,
 		}
 		if hint, ok := originCheapest[r.TypeID]; ok {
 			row.OriginStation = app.deps.StationRef(ctx, stationMemo, hint.LocationID)
@@ -506,7 +574,16 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 	}
 	// Net re-ranks: the SQL ranked by gross profit, and a route
 	// with a wide gross gap can net worse than a narrower one.
-	sort.SliceStable(view.Rows, func(i, j int) bool { return view.Rows[i].profit > view.Rows[j].profit })
+	sort.SliceStable(view.Rows, func(i, j int) bool {
+		switch view.Sort {
+		case tradefinderSortISKM3:
+			return view.Rows[i].iskPerM3 > view.Rows[j].iskPerM3
+		case tradefinderSortMargin:
+			return view.Rows[i].marginPct > view.Rows[j].marginPct
+		default:
+			return view.Rows[i].profit > view.Rows[j].profit
+		}
+	})
 
 	// Routes with no sold-per-day figure at the destination yet:
 	// listed apart, and their destination history queued.

@@ -4,65 +4,124 @@
 {{define "content"}}
 {{with .AbyssalMarket}}{{$v := .}}
 <div class="l-page">
-<p class="prose">Browse every rolled abyssal module in our database, listed or off market. Inspect rolls and valuations, jump straight to live contracts, or find similar rolls currently listed when an item is gone.</p>
+<p class="prose">Browse every rolled abyssal module in our database, listed or off market. Filter by module family, size, base module, or exact roll bands, inspect valuations, jump straight to live contracts, or find similar rolls listed now when an item is gone.</p>
 
-<form method="get" action="/market/abyssal/" class="l-panel l-focus abm-filters" data-auto-submit>
+<form method="get" action="/market/abyssal/" class="l-panel l-focus abm-form" data-ab-roll-form data-ab-unlock="family">
   {{if ne .ListedMode "all"}}<input type="hidden" name="status" value="{{.ListedMode}}">{{end}}
-  <label><small>Module family</small>
-    <select name="family">
-      <option value="">All families</option>
-      {{range .Families}}<option value="{{.Slug}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
-    </select>
-  </label>
-  <label><small>Module or base name</small>
-    <input type="text" name="source_q" value="{{.SourceQ}}" placeholder="e.g. Federation Navy, 50MN">
-  </label>
-  <label><small>Min roll score</small>
-    <select name="score_min">
-      {{range .ScoreOpts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
-    </select>
-  </label>
-  <label><small>Est. min ISK</small>
-    <input type="text" name="est_min" value="{{.EstMin}}" placeholder="e.g. 100m">
-  </label>
-  <label><small>Est. max ISK</small>
-    <input type="text" name="est_max" value="{{.EstMax}}" placeholder="e.g. 2b">
-  </label>
-  <label><small>Sort by</small>
-    <select name="sort">
-      {{range .Sorts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
-    </select>
-  </label>
-  <button class="btn" type="submit">Filter</button>
+  <div class="abm-filters">
+    <label class="abm-f-wide"><small>Module family</small>
+      <select name="family">
+        <option value="">All families</option>
+        {{range .Families}}<option value="{{.Slug}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    <label data-ab-size-wrap{{if not .Sizes}} hidden{{end}}><small>Size</small>
+      <select name="module_size">
+        <option value="">Any size</option>
+        {{range .Sizes}}<option value="{{.}}"{{if eq $v.ModuleSize .}} selected{{end}}>{{.}}</option>{{end}}
+      </select>
+    </label>
+    <label class="abm-f-wide" data-ab-source-wrap{{if not .Family}} hidden{{end}}><small>Original module</small>
+      <select name="source_q"{{if not .Family}} disabled{{end}}>
+        <option value="">Any original module</option>
+        {{range .SourceMods}}<option value="{{.}}"{{if eq $v.SourceQ .}} selected{{end}}>{{.}}</option>{{end}}
+      </select>
+    </label>
+    <label><small>Min roll score</small>
+      <select name="score_min">
+        {{range .ScoreOpts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    <label><small>Est. min ISK</small>
+      <input type="text" name="est_min" value="{{.EstMin}}" inputmode="numeric" placeholder="e.g. 100m" data-isk>
+    </label>
+    <label><small>Est. max ISK</small>
+      <input type="text" name="est_max" value="{{.EstMax}}" inputmode="numeric" placeholder="e.g. 2b" data-isk>
+    </label>
+    <label><small>Sort by</small>
+      <select name="sort" data-autosubmit>
+        {{range .Sorts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    <button class="btn abm-submit" type="submit">Apply filters</button>
+  </div>
+
+  {{if .RollSliders}}
+  <div class="abm-sliders" data-ab-sliders{{if not .SlidersOpen}} hidden{{end}}>
+    <div class="abm-sliders-head">
+      <span class="abm-sliders-title">Roll stat bands</span>
+      <span class="abm-sliders-sub">Higher percentage is the better end of the mutaplasmid range. Click a variant marker to set a minimum.</span>
+    </div>
+    <div class="cs-rollgrid">
+      {{range .RollSliders}}<div class="cs-field" data-roll-field="{{.ID}}"{{if not .Visible}} hidden{{end}}>
+        <div class="cs-roll-head">
+          <span class="cs-roll-name">{{.Name}}</span>
+          <span class="cs-roll-range" data-roll-range="{{.ID}}">{{if .RangeText}}{{.RangeText}}{{end}}</span>
+        </div>
+        <div class="cs-roll-track-container" data-roll-track="{{.ID}}">
+          <div class="cs-roll-marks" data-marks-for="{{.ID}}">
+            {{range .Marks}}<button type="button" class="cs-roll-mark {{geo "l" .Percentile}}" data-pct="{{.Percentile}}" data-val="{{.Value}}" data-fmt="{{.Formatted}}" data-tooltip="{{.Label}}: {{.Formatted}}" aria-label="{{.Label}}: {{.Formatted}}">
+              <span class="cs-roll-mark-wick"></span>
+              <span class="cs-roll-mark-pip"></span>
+              <span class="cs-roll-mark-tip">{{.Label}}: {{.Formatted}}</span>
+            </button>{{end}}
+          </div>
+          <div class="cs-slider-row">
+            <span class="cs-slider-bound-label">Min</span>
+            <input type="range" class="cs-rollslider cs-rollslider-min" min="0" max="100" step="1" value="{{if .MinSet}}{{.Min}}{{else}}0{{end}}" data-slider-for="cs-rollmin-{{.ID}}" data-slider-rest="0" data-attr-id="{{.ID}}" data-role="min" aria-label="{{.Name}} minimum"{{if not .Visible}} disabled{{end}}>
+            <input type="number" id="cs-rollmin-{{.ID}}" name="rollmin_{{.ID}}" min="0" max="100" value="{{if .MinSet}}{{.Min}}{{end}}" placeholder="0"{{if not .Visible}} disabled{{end}}>
+            <span class="cs-roll-val" data-readout-for="cs-rollmin-{{.ID}}"></span>
+          </div>
+          <div class="cs-slider-row">
+            <span class="cs-slider-bound-label">Max</span>
+            <input type="range" class="cs-rollslider cs-rollslider-max" min="0" max="100" step="1" value="{{if .MaxSet}}{{.Max}}{{else}}100{{end}}" data-slider-for="cs-rollmax-{{.ID}}" data-slider-rest="100" data-attr-id="{{.ID}}" data-role="max" aria-label="{{.Name}} maximum"{{if not .Visible}} disabled{{end}}>
+            <input type="number" id="cs-rollmax-{{.ID}}" name="rollmax_{{.ID}}" min="0" max="100" value="{{if .MaxSet}}{{.Max}}{{end}}" placeholder="100"{{if not .Visible}} disabled{{end}}>
+            <span class="cs-roll-val" data-readout-for="cs-rollmax-{{.ID}}"></span>
+          </div>
+        </div>
+      </div>{{end}}
+    </div>
+  </div>
+  {{if .RollCatalogURL}}<template id="cs-roll-catalog" data-src="{{.RollCatalogURL}}"></template>{{end}}
+  {{end}}
 </form>
 
 <div class="abm-toolbar">
-  <div class="l-seg" role="navigation" aria-label="Listing status">
-    {{range .StatusTabs}}<a href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+  <div class="abm-seg-group">
+    <span class="abm-seg-label" id="abm-status-lbl">Status</span>
+    <nav class="l-seg" aria-labelledby="abm-status-lbl">
+      {{range .StatusTabs}}<a href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+    </nav>
   </div>
   <div class="abm-toolbar-act">
-    {{if or .Family .SourceQ .ScoreMin .EstMin .EstMax .HasRollBands}}<a class="btn btn-quiet small" href="{{.ClearHref}}">Reset filters</a>{{end}}
-    <a class="btn btn-quiet small" href="{{.ContractsHref}}">Open in Contract Search →</a>
+    {{if .ActiveChips}}<a class="btn btn-quiet small" href="{{.ClearHref}}">Reset filters</a>{{end}}
+    <a class="btn btn-quiet small" href="{{.ContractsHref}}">Open in Contract Search &#8594;</a>
   </div>
 </div>
+
+{{if .ActiveChips}}
+<div class="abm-chips" aria-label="Active filters">
+  {{range .ActiveChips}}<a class="fchip" href="{{.RemoveHref}}">{{.Label}} <span aria-hidden="true">&#215;</span></a>{{end}}
+</div>
+{{end}}
 
 <div class="l-console abm" data-depth="{{.Depth}}" data-insp="over" data-land-top>
 <div class="l-panes">
 <section class="l-pane l-pane--main" aria-label="Rolled abyssal items">
   <div class="l-pane-bar abm-bar">
     <h2 class="l-pane-title">{{.TotalLabel}} rolled {{if eq .Total 1}}item{{else}}items{{end}}</h2>
-    {{if .HasRollBands}}<span class="fchip">Roll band filters active</span>{{end}}
+    <span class="abm-bar-hint">Click any row to inspect rolls and similar listings</span>
   </div>
   {{if .Rows}}
   <div class="tw">
   <table class="abm-table">
     <thead>
       <tr>
-        <th class="card-title">Item</th>
-        <th class="mt-num">Roll score</th>
-        <th class="mt-num">Our estimate</th>
-        <th class="mt-num">Market status</th>
-        <th class="mt-num">Last seen</th>
+        <th scope="col" class="card-title">Item</th>
+        <th scope="col" class="mt-num">Roll score</th>
+        <th scope="col" class="mt-num">Our estimate</th>
+        <th scope="col" class="mt-num">Market status</th>
+        <th scope="col" class="mt-num">Last seen</th>
       </tr>
     </thead>
     <tbody>
@@ -70,7 +129,7 @@
       <tr class="abm-row{{if .Picked}} yours{{end}}" data-row-sel data-sel="{{.PickHref}}">
         <td>
           <div class="abm-itemcell">
-            <img class="abm-icon" src="{{typeIcon .TypeID 64}}" alt="" width="32" height="32" loading="lazy" data-fallback-src="/static/img/item.svg">
+            <img class="abm-icon" src="{{typeIcon .TypeID 64}}" alt="" width="36" height="36" loading="lazy" data-fallback-src="/static/img/item.svg">
             <div class="abm-itemtext">
               <a class="abm-name" href="{{.ItemHref}}">{{.Name}}</a>
               {{if or .SourceName .MutatorName}}<span class="abm-sub">{{if .SourceName}}{{.SourceName}}{{end}}{{if and .SourceName .MutatorName}} · {{end}}{{if .MutatorName}}{{.MutatorName}}{{end}}</span>{{end}}
@@ -79,7 +138,7 @@
           </div>
         </td>
         <td class="mt-num">{{if .HasScore}}<span class="cs-gchip abm-score-{{.ScoreTier}}">{{.ScoreText}}</span>{{else}}<span class="muted">-</span>{{end}}</td>
-        <td class="mt-num">{{if .HasEst}}{{.EstText}}{{else}}<span class="muted">Not estimated</span>{{end}}</td>
+        <td class="mt-num abm-estcol">{{if .HasEst}}<span class="abm-estnum">{{.EstText}}</span>{{else}}<span class="muted">Not estimated</span>{{end}}</td>
         <td class="mt-num">
           {{if .Listed}}
           <div class="abm-statuscell">
@@ -99,7 +158,7 @@
   </div>
   {{template "pager" .Pager}}
   {{else}}
-  <p class="prose abm-empty">No rolled abyssal items match these filters. Try widening the roll score, estimate band, or switching status to All rolls.</p>
+  <p class="prose abm-empty">No rolled abyssal items match these filters. Try widening the roll bands, roll score, or switching status to All rolls.</p>
   {{end}}
 </section>
 
@@ -115,9 +174,11 @@
   </div>
   {{with .Panel}}
   <div class="abm-estbox">
-    <span class="l-stat-label">Our estimate</span>
+    <div class="abm-estbox-head">
+      <span class="l-stat-label">Our estimate</span>
+      {{if .HasScore}}<span class="cs-gchip">Roll {{.ScoreText}}</span>{{end}}
+    </div>
     {{if .HasEstimate}}<span class="abm-estval">{{.Estimate}} ISK</span>{{if .HasRange}}<span class="muted">Likely {{.EstLow}} to {{.EstHigh}} ISK</span>{{end}}{{else}}<span class="muted">Not estimated yet</span>{{end}}
-    {{if .HasScore}}<span class="cs-gchip">Roll {{.ScoreText}}</span>{{end}}
   </div>
   {{end}}
   <div class="cd-actions abm-insp-act">
@@ -132,6 +193,7 @@
   {{with .Panel}}{{with .Rolled}}
   <h4 class="abm-h">Rolls</h4>
   {{template "ui-rolls" .Full}}
+  {{if .Derived}}<div class="cd-abnotes">{{template "ui-rolls" .DerivedView}}</div>{{end}}
   {{end}}{{end}}
   {{if not .Listed}}
   <h4 class="abm-h">Similar items listed now</h4>
@@ -145,7 +207,7 @@
       </div>
       <div class="abm-simmeta">
         <span>{{if .AskText}}{{.AskText}}{{else}}Listed{{end}}{{if .SourceName}} · {{.SourceName}}{{end}}</span>
-        <a href="{{.ContractHref}}">Contract →</a>
+        <a href="{{.ContractHref}}">Contract &#8594;</a>
       </div>
     </li>
     {{end}}

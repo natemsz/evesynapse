@@ -69,7 +69,7 @@
 
   var wiredForm = null;
   function init() {
-  var form = document.getElementById("cs-form");
+  var form = document.getElementById("cs-form") || document.querySelector("[data-ab-roll-form]");
   if (!form || form === wiredForm) return;
   wiredForm = form;
 
@@ -80,7 +80,7 @@
   // hidden spec field carries the open drawer across the
   // submit, like the mockup's tab state.
   var specField = null;
-  if (form) {
+  if (form && form.id === "cs-form") {
     specField = document.createElement("input");
     specField.type = "hidden";
     specField.name = "spec";
@@ -579,6 +579,7 @@
     if (sourceWrap && sourceSelect) {
       if (hasFamily) {
         sourceWrap.hidden = false;
+        sourceSelect.disabled = false;
         var prevSource = sourceSelect.value;
         var sz = sizeSelect ? sizeSelect.value : "";
         var list = [];
@@ -608,15 +609,19 @@
         }
       } else {
         sourceWrap.hidden = true;
+        sourceSelect.disabled = true;
         sourceSelect.value = "";
       }
     }
 
     // 3. Unlock criteria:
-    // Only once Size or Original module is selected should attribute selectors appear.
+    // On Abyssal Marketplace (data-ab-unlock="family"), single-size
+    // families unlock sliders immediately; multi-size families unlock
+    // once Size or Original module is chosen.
     var chosenSize = sizeSelect ? sizeSelect.value : "";
     var chosenSource = sourceSelect ? sourceSelect.value : "";
-    var unlocked = Boolean(chosenSize || chosenSource);
+    var familyUnlock = form.getAttribute("data-ab-unlock") === "family";
+    var unlocked = Boolean(chosenSize || chosenSource || (familyUnlock && hasFamily && !hasSizes));
 
     if (valuationWrap) valuationWrap.hidden = !unlocked;
     if (slidersWrap) slidersWrap.hidden = !unlocked;

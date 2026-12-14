@@ -14,7 +14,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -1838,37 +1837,6 @@ func TestSwarmDirectoryLeavesTheDataRotation(t *testing.T) {
 	}
 	if hits[source.ID] != 5 {
 		t.Fatalf("the serving peer was asked %d times in six cycles, want 5 (its turn every cycle from its probe on; re-arming must not disturb it)", hits[source.ID])
-	}
-}
-
-// TestSwarmUpgradeDropsTheLegacySeedRow: the schema step that
-// brings signed addresses removes the peer row every earlier
-// seed shared, so nobody has to clear it by hand.
-func TestSwarmUpgradeDropsTheLegacySeedRow(t *testing.T) {
-	ctx := context.Background()
-	app := swarmTestApp(t)
-	now := time.Now().UTC()
-	for _, id := range []string{"seed", "seed-like-but-real"} {
-		if _, err := app.queries.UpsertSwarmPeer(ctx, db.UpsertSwarmPeerParams{
-			InstanceID: id, BaseUrl: "https://" + id + ".example", PublicKey: strings.Repeat("A", 44), Source: "seed", FirstSeen: now,
-		}); err != nil {
-			t.Fatalf("seed %s: %v", id, err)
-		}
-	}
-	// The step's own statements, as a database that already held
-	// the row would run them.
-	script, err := os.ReadFile("../store/schema_pg/038_swarm_signed_addresses.sql")
-	if err != nil {
-		t.Fatalf("read schema step: %v", err)
-	}
-	if _, err := app.db.ExecContext(ctx, string(script)); err != nil {
-		t.Fatalf("re-run schema step: %v", err)
-	}
-	if _, err := app.queries.GetSwarmPeer(ctx, "seed"); err == nil {
-		t.Fatalf("the legacy seed row survived the upgrade step")
-	}
-	if _, err := app.queries.GetSwarmPeer(ctx, "seed-like-but-real"); err != nil {
-		t.Fatalf("a real member was removed: %v", err)
 	}
 }
 

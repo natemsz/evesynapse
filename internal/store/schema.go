@@ -22,32 +22,15 @@ import (
 //go:embed schema_pg/*.sql
 var schemaPGFS embed.FS
 
-//go:embed schema_pg_baseline.sql
-var schemaPGBaseline string
-
-// schemaBaselineVersion is the highest schema_pg step folded into
-// schema_pg_baseline.sql. Fresh databases apply the baseline snapshot
-// in one transaction and record every step up to this version, then
-// run any newer numbered steps on top. Existing databases skip the
-// baseline completely and replay only the numbered steps they are
-// missing.
-const schemaBaselineVersion = 241
-
-// legacyProbes counts the objects steps 1–6 create. They exist for
-// databases that predate schema_migrations: a step whose objects are
-// already there is recorded as applied instead of being run again.
-// Steps added from 7 onward leave legacyProbe empty; the record alone
-// decides.
-var legacyProbes = map[int]string{
-	// The baseline carries the sessions table too (pgxstore does not
-	// create it).
-	1: `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users'`,
-	2: `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'market_station_leaderboard'`,
-	3: `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'local_fittings' AND column_name = 'is_public'`,
-	4: `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'industry_cost_indices'`,
-	5: `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'restock_targets'`,
-	6: `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'clone_names'`,
-}
+// schemaBaselineVersion is the squashed baseline migration (v1.0.7.0).
+// Fresh databases apply 212_baseline.sql and record version 212 before
+// running later migrations. Existing databases at version 212 or higher
+// skip 212_baseline.sql and apply only migrations above their current
+// version. Legacy databases below 212 must upgrade to v1.0.7.0 first.
+const (
+	schemaBaselineVersion = 212
+	schemaUpgradeStopTag  = "v1.0.7.0"
+)
 
 // schemaStep is one numbered file in schema_pg. Steps apply in
 // version order, each exactly once per database; schema_migrations
@@ -56,17 +39,11 @@ type schemaStep struct {
 	version int
 	name    string
 	script  string
-	// legacyProbe counts the objects the step creates. It exists
-	// for databases that predate schema_migrations: a step whose
-	// objects are already there is recorded as applied instead of
-	// being run again. Steps added from here on leave it empty,
-	// the record alone decides.
-	legacyProbe string
 }
 
 // schemaSteps discovers every numbered .sql file in schema_pg/ and
 // returns them sorted numerically by version prefix. Gaps in numbering
-// (for example 128 and 190) are preserved as-is.
+// are preserved as-is.
 var schemaSteps = sync.OnceValue(func() []schemaStep {
 	entries, err := fs.ReadDir(schemaPGFS, "schema_pg")
 	if err != nil {
@@ -95,10 +72,9 @@ var schemaSteps = sync.OnceValue(func() []schemaStep {
 			panic(fmt.Sprintf("schema: read %q: %v", entry.Name(), err))
 		}
 		steps = append(steps, schemaStep{
-			version:     version,
-			name:        strings.TrimSuffix(rest, ".sql"),
-			script:      string(raw),
-			legacyProbe: legacyProbes[version],
+			version: version,
+			name:    strings.TrimSuffix(rest, ".sql"),
+			script:  string(raw),
 		})
 	}
 	slices.SortFunc(steps, func(a, b schemaStep) int {
@@ -116,27 +92,27 @@ const schemaMigrationsDDL = `CREATE TABLE IF NOT EXISTS schema_migrations (
 	applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`
 
-// migrateSchema applies every schema step the database is missing,
-// in order. Fresh databases take the single-transaction baseline fast
-// path through schemaBaselineVersion and then apply any newer steps;
-// existing databases skip the baseline and replay only missing steps.
+// migrateSchema brings the database up to the latest schema step:
+//   - Fresh installs (currentVersion == 0) apply 212_baseline.sql,
+//     record version 212, and then apply migrations 213 through latest.
+//   - Existing installs at currentVersion >= 212 skip 212_baseline.sql
+//     and apply only migrations with version > currentVersion.
+//   - Legacy installs at 0 < currentVersion < 212 (or pre-record installs
+//     that already have tables) fail fast without mutating the database,
+//     instructing the operator to upgrade to v1.0.7.0 first.
 func migrateSchema(ctx context.Context, conn *sql.DB) error {
+	currentVersion, err := inspectCurrentSchemaVersion(ctx, conn)
+	if err != nil {
+		return err
+	}
+	if currentVersion > 0 && currentVersion < schemaBaselineVersion {
+		return legacySchemaVersionError(currentVersion)
+	}
 	if _, err := conn.ExecContext(ctx, schemaMigrationsDDL); err != nil {
 		return fmt.Errorf("schema: create schema_migrations: %w", err)
 	}
-	if err := applySchemaBaselineIfFresh(ctx, conn); err != nil {
-		return fmt.Errorf("schema baseline (v%03d): %w", schemaBaselineVersion, err)
-	}
-	return migrateSchemaSteps(ctx, conn)
-}
-
-func migrateSchemaSteps(ctx context.Context, conn *sql.DB) error {
-	recorded, err := loadRecordedSchemaVersions(ctx, conn)
-	if err != nil {
-		return fmt.Errorf("schema: load recorded versions: %w", err)
-	}
 	for _, step := range schemaSteps() {
-		if recorded[step.version] {
+		if currentVersion >= schemaBaselineVersion && step.version <= currentVersion {
 			continue
 		}
 		if err := applySchemaStep(ctx, conn, step); err != nil {
@@ -146,73 +122,38 @@ func migrateSchemaSteps(ctx context.Context, conn *sql.DB) error {
 	return nil
 }
 
-func loadRecordedSchemaVersions(ctx context.Context, conn *sql.DB) (map[int]bool, error) {
-	rows, err := conn.QueryContext(ctx, `SELECT version FROM schema_migrations`)
-	if err != nil {
-		return nil, err
+// inspectCurrentSchemaVersion reads the highest applied version without
+// creating or mutating any tables. If the database already contains
+// application tables without a schema_migrations record, it returns an
+// upgrade-stop error so the database is not mutated.
+func inspectCurrentSchemaVersion(ctx context.Context, conn *sql.DB) (int, error) {
+	var hasMigrations bool
+	if err := conn.QueryRowContext(ctx, `SELECT to_regclass('public.schema_migrations') IS NOT NULL`).Scan(&hasMigrations); err != nil {
+		return 0, fmt.Errorf("schema: inspect schema_migrations: %w", err)
 	}
-	defer rows.Close()
-	recorded := make(map[int]bool)
-	for rows.Next() {
-		var v int
-		if err := rows.Scan(&v); err != nil {
-			return nil, err
+	if hasMigrations {
+		var current int
+		if err := conn.QueryRowContext(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&current); err != nil {
+			return 0, fmt.Errorf("schema: read current version: %w", err)
 		}
-		recorded[v] = true
+		if current > 0 {
+			return current, nil
+		}
 	}
-	return recorded, rows.Err()
+	var hasUsers bool
+	if err := conn.QueryRowContext(ctx, `SELECT to_regclass('public.users') IS NOT NULL`).Scan(&hasUsers); err != nil {
+		return 0, fmt.Errorf("schema: inspect existing tables: %w", err)
+	}
+	if hasUsers {
+		return 0, fmt.Errorf("schema: database has existing tables without a migration record at or above %d; upgrade to %s first before upgrading to this version",
+			schemaBaselineVersion, schemaUpgradeStopTag)
+	}
+	return 0, nil
 }
 
-// applySchemaBaselineIfFresh loads schema_pg_baseline.sql in a single
-// transaction when the database is genuinely empty (no recorded steps
-// and no pre-existing users table). Any existing or legacy database
-// returns immediately and falls through to step-by-step migration.
-func applySchemaBaselineIfFresh(ctx context.Context, conn *sql.DB) error {
-	tx, err := conn.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	if _, err := tx.ExecContext(ctx, `SET LOCAL statement_timeout = 0`); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(1165387091)`); err != nil {
-		return err
-	}
-	var recorded int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&recorded); err != nil {
-		return err
-	}
-	if recorded > 0 {
-		return tx.Commit()
-	}
-	var existingUsers int
-	if err := tx.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users'`,
-	).Scan(&existingUsers); err != nil {
-		return err
-	}
-	if existingUsers > 0 {
-		return tx.Commit()
-	}
-
-	for _, stmt := range splitSchemaStatements(schemaPGBaseline) {
-		if _, err := tx.ExecContext(ctx, stmt); err != nil {
-			return err
-		}
-	}
-	for _, step := range schemaSteps() {
-		if step.version > schemaBaselineVersion {
-			break
-		}
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO schema_migrations (version, name) VALUES ($1, $2)`, step.version, step.name,
-		); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
+func legacySchemaVersionError(currentVersion int) error {
+	return fmt.Errorf("schema: database is at version %d, below the required upgrade-stop baseline %d; upgrade to %s first before upgrading to this version",
+		currentVersion, schemaBaselineVersion, schemaUpgradeStopTag)
 }
 
 // applySchemaStep lands one step atomically: its statements and
@@ -241,6 +182,16 @@ func applySchemaStep(ctx context.Context, conn *sql.DB, step schemaStep) error {
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(1165387091)`); err != nil {
 		return err
 	}
+	var maxVersion int
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&maxVersion); err != nil {
+		return err
+	}
+	if maxVersion > 0 && maxVersion < schemaBaselineVersion {
+		return legacySchemaVersionError(maxVersion)
+	}
+	if step.version == schemaBaselineVersion && maxVersion >= schemaBaselineVersion {
+		return tx.Commit()
+	}
 	var recorded int
 	if err := tx.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM schema_migrations WHERE version = $1`, step.version,
@@ -251,17 +202,9 @@ func applySchemaStep(ctx context.Context, conn *sql.DB, step schemaStep) error {
 		return tx.Commit()
 	}
 
-	present := 0
-	if step.legacyProbe != "" {
-		if err := tx.QueryRowContext(ctx, step.legacyProbe).Scan(&present); err != nil {
+	for _, stmt := range splitSchemaStatements(step.script) {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
 			return err
-		}
-	}
-	if present == 0 {
-		for _, stmt := range splitSchemaStatements(step.script) {
-			if _, err := tx.ExecContext(ctx, stmt); err != nil {
-				return err
-			}
 		}
 	}
 	if _, err := tx.ExecContext(ctx,

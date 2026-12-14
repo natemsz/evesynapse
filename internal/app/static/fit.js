@@ -1867,10 +1867,22 @@ if (typeof module !== "undefined" && module.exports) {
   // One filter drives the search and the explorer, like the game's
   // fitting browser: hulls and fits, modules (all, or one slot on the
   // row under it), charges, drones with fighters, implants, or any
-  // marketable item for the cargo hold.
+  // marketable item for the cargo hold. Each top-level filter keeps
+  // its own search query; slot sub-filters share the Modules query.
+  var searchByFam = {};
+  function searchBucket(fam) {
+    return moduleFams[fam] ? "module" : fam;
+  }
   function setFamChip(fam) {
     if (!famNames[fam]) fam = "module";
+    var prevBucket = searchBucket(modFamily);
+    var nextBucket = searchBucket(fam);
+    if (modInput) searchByFam[prevBucket] = modInput.value;
     modFamily = fam;
+    if (modInput && prevBucket !== nextBucket) {
+      modInput.value = searchByFam[nextBucket] || "";
+      modSearch.close();
+    }
     var mark = function (btn, on) {
       btn.classList.toggle("on", on);
       btn.setAttribute("aria-pressed", on ? "true" : "false");
@@ -2602,7 +2614,9 @@ if (typeof module !== "undefined" && module.exports) {
   // openBrowse shows the Browse pane on one family (the "+" of an
   // empty slot, a bay's add button).
   function openBrowse(fam, focus) {
-    if (modInput) modInput.value = "";
+    var target = famNames[fam] ? fam : "module";
+    searchByFam[searchBucket(target)] = "";
+    if (modInput && searchBucket(modFamily) === searchBucket(target)) modInput.value = "";
     modSearch.close();
     if (phoneOn()) {
       setSearchOpen(false, false);

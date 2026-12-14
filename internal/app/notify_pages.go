@@ -37,8 +37,9 @@ var notifyKindIcons = map[string]bool{notifyMail: true, notifyPI: true}
 // notifyKindWording is how a count of each kind reads in the list:
 // "1 new mail", "3 new mails".
 var notifyKindWording = map[string][2]string{
-	notifyWatch:      {"watch list alert", "watch list alerts"},
-	notifyMarket:     {"market change", "market changes"},
+	notifyWatch:        {"watch list alert", "watch list alerts"},
+	notifyAbyssalWatch: {"abyssal roll match", "abyssal roll matches"},
+	notifyMarket:       {"market change", "market changes"},
 	notifySRPNew:     {"new SRP request", "new SRP requests"},
 	notifySRPDone:    {"SRP request settled", "SRP requests settled"},
 	notifySkill:      {"skill finished", "skills finished"},
@@ -281,7 +282,7 @@ func (app *Application) handleNotificationsOpen(w http.ResponseWriter, r *http.R
 			if rows, err := app.queries.ListUnreadNotificationSummary(ctx, userID); err == nil {
 				for _, row := range rows {
 					if row.Kind == kind.ID {
-						if row.Unread == 1 || (row.Kind != notifyWatch && row.Kind != notifyMarket && row.SameUrl) {
+						if row.Unread == 1 || (row.Kind != notifyWatch && row.Kind != notifyAbyssalWatch && row.Kind != notifyMarket && row.SameUrl) {
 							target = notifyViewTarget(row.Url)
 						} else {
 							target = "/notifications/?kind=" + url.QueryEscape(kind.ID)

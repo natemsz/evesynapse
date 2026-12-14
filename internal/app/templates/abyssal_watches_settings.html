@@ -1,0 +1,39 @@
+{{define "abyssal-watches-account"}}
+<h2 id="abyssal-watches">Watched abyssal rolls</h2>
+<p class="prose">Watches check open public contracts and send at most one digest alert per watch each day when new matching rolls appear. Turn the notifications on or off under <strong>Abyssal roll alerts</strong> above.</p>
+{{if .Rows}}
+<div class="tw">
+<table>
+  <thead>
+    <tr><th>Item</th><th>Match band</th><th>Last alerted</th><th></th></tr>
+  </thead>
+  <tbody>
+    {{range .Rows}}
+    <tr>
+      <td>{{if .ItemHref}}<a href="{{.ItemHref}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</td>
+      <td>
+        <form method="post" action="/abyssal/watches/{{.ID}}" class="inline-form">
+          <input type="hidden" name="action" value="update">
+          <select name="tolerance" aria-label="Roll match band for {{.Label}}">
+            {{range .TolOptions}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+          </select>
+          <button type="submit" class="btn btn-quiet small">Save</button>
+        </form>
+      </td>
+      <td>{{if .LastAlert}}{{.LastAlert}}{{else}}<small>Not alerted yet</small>{{end}}</td>
+      <td>
+        <a class="btn btn-quiet small" href="{{.SearchHref}}">View matches</a>
+        <form method="post" action="/abyssal/watches/{{.ID}}" class="inline-form">
+          <input type="hidden" name="action" value="remove">
+          <button type="submit" class="btn btn-quiet small">Remove</button>
+        </form>
+      </td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+</div>
+{{else}}
+<p><small>No rolled items watched yet. Open any rolled item page and click <strong>Watch for similar</strong> to track when it or a matching roll is listed on contracts.</small></p>
+{{end}}
+{{end}}

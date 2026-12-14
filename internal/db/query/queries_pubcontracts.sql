@@ -1489,3 +1489,82 @@ WHERE family = $1;
 -- contracts, without running the search. A primary key max is an
 -- index read.
 SELECT COALESCE(MAX(contract_id), 0)::bigint AS newest FROM pub_contracts;
+
+-- name: ListAbyssalWatchesByUser :many
+SELECT id, user_id, item_id, type_id, family, label, roll_bands,
+    tolerance_pct, created_at, last_alert_at, last_match_ids
+FROM abyssal_watches
+WHERE user_id = $1
+ORDER BY created_at DESC, id DESC
+LIMIT 100;
+
+-- name: GetAbyssalWatchByUserItem :one
+SELECT id, user_id, item_id, type_id, family, label, roll_bands,
+    tolerance_pct, created_at, last_alert_at, last_match_ids
+FROM abyssal_watches
+WHERE user_id = $1 AND item_id = $2;
+
+-- name: GetAbyssalWatchByID :one
+SELECT id, user_id, item_id, type_id, family, label, roll_bands,
+    tolerance_pct, created_at, last_alert_at, last_match_ids
+FROM abyssal_watches
+WHERE id = $1 AND user_id = $2;
+
+-- name: UpsertAbyssalWatchForItem :one
+INSERT INTO abyssal_watches (user_id, item_id, type_id, family, label, roll_bands, tolerance_pct)
+VALUES (sqlc.arg(user_id)::bigint, sqlc.arg(item_id)::bigint, sqlc.arg(type_id)::bigint,
+    sqlc.arg(family)::text, sqlc.arg(label)::text, sqlc.arg(roll_bands)::jsonb,
+    sqlc.arg(tolerance_pct)::double precision)
+ON CONFLICT (user_id, item_id) WHERE item_id > 0 DO UPDATE SET
+    type_id = EXCLUDED.type_id,
+    family = EXCLUDED.family,
+    label = EXCLUDED.label,
+    roll_bands = EXCLUDED.roll_bands,
+    tolerance_pct = EXCLUDED.tolerance_pct
+RETURNING id;
+
+-- name: UpdateAbyssalWatchTolerance :exec
+UPDATE abyssal_watches
+SET tolerance_pct = sqlc.arg(tolerance_pct)::double precision,
+    roll_bands = sqlc.arg(roll_bands)::jsonb
+WHERE id = sqlc.arg(id)::bigint AND user_id = sqlc.arg(user_id)::bigint;
+
+-- name: DeleteAbyssalWatchByUserItem :exec
+DELETE FROM abyssal_watches WHERE user_id = $1 AND item_id = $2;
+
+-- name: DeleteAbyssalWatchByID :exec
+DELETE FROM abyssal_watches WHERE id = $1 AND user_id = $2;
+
+-- name: SetAbyssalWatchAlert :exec
+UPDATE abyssal_watches
+SET last_alert_at = sqlc.arg(last_alert_at)::timestamptz,
+    last_match_ids = sqlc.arg(last_match_ids)::jsonb
+WHERE id = sqlc.arg(id)::bigint AND user_id = sqlc.arg(user_id)::bigint;
+
+-- name: ListOpenAbyssalContractsForWatch :many
+-- Open public contracts matching a saved rolled-item watch: either
+-- the exact watched item or any roll of the same type and family
+-- whose attribute percentiles sit inside every saved roll band.
+SELECT c.contract_id, c.price, c.type AS contract_type, i.item_id, a.score
+FROM pub_contracts c
+JOIN pub_contract_items i ON i.contract_id = c.contract_id AND i.is_included
+JOIN abyssal_items a ON a.item_id = i.item_id
+WHERE c.departed_at IS NULL
+  AND c.date_expired > sqlc.arg(now_at)::timestamptz
+  AND (
+    (sqlc.arg(watch_item_id)::bigint > 0 AND i.item_id = sqlc.arg(watch_item_id)::bigint)
+    OR (
+      sqlc.arg(match_similar)::boolean
+      AND a.type_id = sqlc.arg(type_id)::bigint
+      AND (sqlc.arg(family)::text = '' OR a.family = sqlc.arg(family)::text)
+      AND (sqlc.arg(roll_bands)::jsonb = '{}'::jsonb OR NOT EXISTS (
+        SELECT 1 FROM jsonb_each(sqlc.arg(roll_bands)::jsonb) AS rb(attr_key, band)
+        WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                < (rb.band ->> 0)::double precision
+           OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                > (rb.band ->> 1)::double precision))
+    )
+  )
+ORDER BY (CASE WHEN sqlc.arg(watch_item_id)::bigint > 0 AND i.item_id = sqlc.arg(watch_item_id)::bigint THEN 0 ELSE 1 END),
+         c.price ASC, c.contract_id ASC
+LIMIT 25;

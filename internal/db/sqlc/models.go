@@ -134,6 +134,20 @@ type AbyssalWant struct {
 	UserID      sql.NullInt64 `json:"user_id"`
 }
 
+type AbyssalWatch struct {
+	ID           int64           `json:"id"`
+	UserID       int64           `json:"user_id"`
+	ItemID       int64           `json:"item_id"`
+	TypeID       int64           `json:"type_id"`
+	Family       string          `json:"family"`
+	Label        string          `json:"label"`
+	RollBands    json.RawMessage `json:"roll_bands"`
+	TolerancePct float64         `json:"tolerance_pct"`
+	CreatedAt    time.Time       `json:"created_at"`
+	LastAlertAt  sql.NullTime    `json:"last_alert_at"`
+	LastMatchIds json.RawMessage `json:"last_match_ids"`
+}
+
 type AccountLinkChoice struct {
 	UserID    int64     `json:"user_id"`
 	Choice    string    `json:"choice"`

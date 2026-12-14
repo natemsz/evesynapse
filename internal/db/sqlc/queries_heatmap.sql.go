@@ -93,9 +93,9 @@ SELECT p.type_id, t.name,
        COALESCE(p.bid_best, 0)::double precision AS best_buy,
        v.chg_1d, v.chg_7d, v.chg_30d,
        COALESCE(rs.traded_avg_30d, 0)::double precision AS vwap_30d,
-       v.swing_30d AS volatility_30d,
-       CASE WHEN v.swing_30d > 0 AND v.chg_1d > -100
-            THEN LN(1.0 + v.chg_1d / 100.0) * 100.0 / v.swing_30d END::double precision AS sigma_1d,
+       COALESCE(rs.volatility_30d, v.swing_30d) AS volatility_30d,
+       CASE WHEN COALESCE(rs.volatility_30d, v.swing_30d) > 0 AND v.chg_1d > -100
+            THEN LN(1.0 + v.chg_1d / 100.0) * 100.0 / GREATEST(COALESCE(rs.volatility_30d, v.swing_30d), 2.0) END::double precision AS sigma_1d,
        COALESCE(rs.isk_traded_7d, 0)::double precision AS isk_traded_7d,
        (COALESCE(p.ask_best * p.ask_near_vol, 0) + COALESCE(p.bid_best * p.bid_near_vol, 0))::double precision AS depth_isk,
        COALESCE(h.supply_down, false) AS supply_down
@@ -197,9 +197,9 @@ WITH src AS (
                COALESCE(p.bid_best, 0)::double precision AS best_buy,
                v.chg_1d, v.chg_7d, v.chg_30d,
                COALESCE(rs.traded_avg_30d, 0)::double precision AS vwap_30d,
-               v.swing_30d AS volatility_30d,
-               CASE WHEN v.swing_30d > 0 AND v.chg_1d > -100
-                    THEN LN(1.0 + v.chg_1d / 100.0) * 100.0 / v.swing_30d END AS sigma_1d,
+               COALESCE(rs.volatility_30d, v.swing_30d) AS volatility_30d,
+               CASE WHEN COALESCE(rs.volatility_30d, v.swing_30d) > 0 AND v.chg_1d > -100
+                    THEN LN(1.0 + v.chg_1d / 100.0) * 100.0 / GREATEST(COALESCE(rs.volatility_30d, v.swing_30d), 2.0) END AS sigma_1d,
                rs.isk_traded_7d,
                (COALESCE(p.ask_best * p.ask_near_vol, 0) + COALESCE(p.bid_best * p.bid_near_vol, 0))::double precision AS depth_isk,
                EXISTS (SELECT 1 FROM market_changes c

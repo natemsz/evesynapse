@@ -44,6 +44,7 @@ func ResolveFallback(in FallbackInputs, now time.Time) (ItemPrice, bool) {
 		p.SellRef = est.SellRef
 		p.Mark = est.Mark
 		p.MarkUnconstrained = est.UnconstrainedMark()
+		p.BookPrice = est.SpotPrice()
 		if p.SellRef > 0 && p.BuyRef > p.SellRef {
 			if p.RawBestBuy > 0 && p.RawBestBuy <= p.SellRef {
 				p.BuyRef = p.RawBestBuy
@@ -150,6 +151,7 @@ func FromContractHistory(regionID, typeID int32, estSell float64, updatedAt time
 		SellRef:           estSell,
 		Mark:              estSell,
 		MarkUnconstrained: estSell,
+		BookPrice:         estSell,
 		FlowAlpha:         0.5,
 		Confidence:        ConfidenceFallback,
 		Source:            SourceContractHistory,
@@ -178,6 +180,7 @@ func FromOutsideFallback(regionID, typeID int32, sell, buy float64, sourceAsOf t
 		SellRef:           sell,
 		Mark:              mark,
 		MarkUnconstrained: mark,
+		BookPrice:         mark,
 		FlowAlpha:         0.5,
 		Confidence:        ConfidenceFallback,
 		Source:            SourceOutsideFallback,
@@ -196,6 +199,7 @@ func FromBuildCost(regionID, typeID int32, buildCost float64, updatedAt time.Tim
 		SellRef:           buildCost,
 		Mark:              buildCost,
 		MarkUnconstrained: buildCost,
+		BookPrice:         buildCost,
 		FlowAlpha:         0.5,
 		Confidence:        ConfidenceFallback,
 		Source:            SourceBuildCost,

@@ -242,9 +242,6 @@ func (f *fitting) fighterStats() {
 	for _, ent := range f.fighters {
 		carried := ent.instances
 		res.FightersCarried += carried
-		if phys, ok := snap.Physics[ent.typeID]; ok {
-			res.FighterHangarUsed += phys.Volume * float64(carried)
-		}
 		size := max(int(ent.get(snap, AttrFighterSquadronMaxSize)), 1)
 		class, standup := fighterClass(ent.base)
 		line := FighterLine{TypeID: ent.typeID, Class: class, SquadronSize: size, Carried: carried, Abilities: ent.abilities}
@@ -289,17 +286,29 @@ func (f *fitting) fighterStats() {
 
 		perMemberDPS := 0.0
 		perMemberVolley := 0.0
+		var perMemberMix DamageMix
 		if attackCycle > 0 && attackVolley > 0 {
 			perMemberDPS += attackVolley / attackCycle
 			perMemberVolley += attackVolley
+			perMemberMix.add(get, [4]int64(attackDamage), ent.get(snap, attackMult)/attackCycle)
 		}
 		if salvoCycle > 0 && salvo > 0 {
 			perMemberDPS += salvo / salvoCycle
 			perMemberVolley += salvo
+			perMemberMix.add(get, [4]int64(fighterMissilesDamage), ent.get(snap, AttrFighterMissilesMult)/salvoCycle)
 		}
 		if bombCycle > 0 && bomb > 0 {
 			perMemberDPS += bomb / bombCycle
 			perMemberVolley += bomb
+			perMemberMix.add(func(a int64) float64 { return snap.Attrs[bombType][a] }, [4]int64(bombDamage), 1/bombCycle)
+		}
+		scaleMix := func(n float64) DamageMix {
+			return DamageMix{
+				EM:        perMemberMix.EM * n,
+				Thermal:   perMemberMix.Thermal * n,
+				Kinetic:   perMemberMix.Kinetic * n,
+				Explosive: perMemberMix.Explosive * n,
+			}
 		}
 
 		if explicitMode {
@@ -333,6 +342,7 @@ func (f *fitting) fighterStats() {
 						Abilities:    ent.abilities,
 						DPS:          float64(members) * perMemberDPS,
 						Volley:       float64(members) * perMemberVolley,
+						Mix:          scaleMix(float64(members)),
 					}
 				}
 			}
@@ -368,9 +378,19 @@ func (f *fitting) fighterStats() {
 						Abilities:    ent.abilities,
 						DPS:          float64(members) * perMemberDPS,
 						Volley:       float64(members) * perMemberVolley,
+						Mix:          scaleMix(float64(members)),
 					}
 					nextAutoTube++
 				}
+			}
+		}
+
+		// Launch tubes are separate storage from the Fighter Bay in EVE:
+		// only fighters remaining in the hangar consume FighterHangarUsed.
+		hangarQty := max(carried-line.Launched, 0)
+		if hangarQty > 0 {
+			if phys, ok := snap.Physics[ent.typeID]; ok {
+				res.FighterHangarUsed += phys.Volume * float64(hangarQty)
 			}
 		}
 

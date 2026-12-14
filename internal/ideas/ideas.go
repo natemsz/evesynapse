@@ -442,7 +442,7 @@ func composeIdeaCard(content string, rowByN map[int]Row) (string, Card) {
 				line += " · True value " + r.True
 			}
 			if r.Signal != "" {
-				line += " · Trend vs value " + r.Signal + " (VWAP 7d vs 30d " + r.Trend + ", value vs VWAP 7d " + r.VsValue + ")"
+				line += " · Signal " + r.Signal + " (VWAP 7d vs 30d " + r.Trend + ", book price vs VWAP 7d " + r.VsValue + ")"
 			}
 			if reason != "" {
 				line += " — " + reason

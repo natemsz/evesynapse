@@ -155,8 +155,7 @@ if (typeof module !== "undefined" && module.exports) {
       pilot: pilotID(),
       clone: cloneID()
     };
-    if (Array.isArray(state.fighterTubes)) payload.fighterTubes = state.fighterTubes.slice();
-    if (Array.isArray(state.fighterTubes)) out.fighterTubes = state.fighterTubes;
+    if (Array.isArray(state.fighterTubes)) out.fighterTubes = state.fighterTubes.slice();
     return out;
   }
   // The damage chart's custom target posts the fit as it stands.
@@ -171,7 +170,14 @@ if (typeof module !== "undefined" && module.exports) {
     simInFlight = true;
     state.name = nameInput ? nameInput.value : (state.name || "");
     var seq = ++simSeq;
-    var payload = simPayload(state.items);
+    var payload;
+    try {
+      payload = simPayload(state.items);
+    } catch (e) {
+      simInFlight = false;
+      simQueued = false;
+      return;
+    }
     endPreview();
     function simDone() {
       simInFlight = false;
@@ -208,12 +214,14 @@ if (typeof module !== "undefined" && module.exports) {
         if (freshRacks) freshRacks.scrollTop = racksScroll;
       }
       reopenWins(openWins);
-      var next = readState();
-      if (next) {
-        next.items = next.items || [];
-        next.charges = next.charges || {};
-        state = next;
-        normItems();
+      if (!simQueued) {
+        var next = readState();
+        if (next) {
+          next.items = next.items || [];
+          next.charges = next.charges || {};
+          state = next;
+          normItems();
+        }
       }
       reanchorTip();
       if (window.FitRange) window.FitRange.refresh();
@@ -507,9 +515,48 @@ if (typeof module !== "undefined" && module.exports) {
   // re-post the restored state through simulate(). Capped at 50.
   var past = [];
   var future = [];
+  var localIDInput = document.getElementById("fit-local-id");
+  function getLocalID() {
+    return (saveBtn && saveBtn.getAttribute("data-fit-local-id")) || (localIDInput && localIDInput.value) || "0";
+  }
+  function setLocalID(v) {
+    var s = String(v || "0");
+    if (localIDInput) localIDInput.value = s;
+    if (saveBtn) saveBtn.setAttribute("data-fit-local-id", s);
+  }
+  function syncShipURL(shipID, localID) {
+    if (!window.history || !window.history.replaceState) return;
+    try {
+      var u = new URL(window.location.href);
+      if (u.pathname !== "/fittings/") return;
+      var lid = parseInt(localID || "0", 10) || 0;
+      if (lid > 0) {
+        u.searchParams.delete("ship");
+        u.searchParams.delete("esi");
+        u.searchParams.delete("public");
+        u.searchParams.delete("share");
+        u.searchParams.set("local", String(lid));
+      } else if (shipID > 0) {
+        u.searchParams.delete("local");
+        u.searchParams.delete("esi");
+        u.searchParams.delete("public");
+        u.searchParams.delete("share");
+        u.searchParams.set("ship", String(shipID));
+      } else {
+        u.searchParams.delete("local");
+        u.searchParams.delete("esi");
+        u.searchParams.delete("public");
+        u.searchParams.delete("share");
+        u.searchParams.delete("ship");
+      }
+      window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+    } catch (e) { /* ignore */ }
+  }
   function snapState() {
     return {
       shipTypeId: state.shipTypeId,
+      localId: getLocalID(),
+      name: nameInput ? nameInput.value : (state.name || ""),
       items: JSON.parse(JSON.stringify(state.items || [])),
       charges: JSON.parse(JSON.stringify(state.charges || {})),
       implants: JSON.parse(JSON.stringify(state.implants || {})),
@@ -521,6 +568,11 @@ if (typeof module !== "undefined" && module.exports) {
   }
   function applySnap(s) {
     state.shipTypeId = s.shipTypeId;
+    if (typeof s.localId !== "undefined") setLocalID(s.localId);
+    if (typeof s.name === "string") {
+      state.name = s.name;
+      if (nameInput) nameInput.value = s.name;
+    }
     state.items = JSON.parse(JSON.stringify(s.items || []));
     state.charges = JSON.parse(JSON.stringify(s.charges || {}));
     state.implants = JSON.parse(JSON.stringify(s.implants || {}));
@@ -529,6 +581,7 @@ if (typeof module !== "undefined" && module.exports) {
     state.env = s.env || 0;
     if (Array.isArray(s.fighterTubes)) state.fighterTubes = s.fighterTubes.slice();
     else delete state.fighterTubes;
+    syncShipURL(state.shipTypeId, s.localId);
     markDirty();
     simulate();
     syncUndoButtons();
@@ -740,6 +793,9 @@ if (typeof module !== "undefined" && module.exports) {
       }
     }
     pushHistory();
+    if (fam === "fighter" && !cargo) {
+      state.fighterTubes = currentTubeState();
+    }
     var i = findItem(typeID, cargo);
     var existed = i >= 0;
     if (existed) {
@@ -770,6 +826,9 @@ if (typeof module !== "undefined" && module.exports) {
     if (i < 0) return;
     pushHistory();
     var fam = cargo ? "cargo" : (familyOfType(typeID) || "");
+    if (fam === "fighter" && !cargo) {
+      state.fighterTubes = currentTubeState();
+    }
     var name = typeNameOf(typeID);
     state.items[i].qty -= 1;
     state.items[i].states.pop();
@@ -880,6 +939,26 @@ if (typeof module !== "undefined" && module.exports) {
     while (arr.length < tubeCount) arr.push(0);
     return arr;
   }
+  function addFighterToTube(tubeNum, typeID, squadSize) {
+    if (tubeNum < 1 || !typeID) return;
+    pushHistory();
+    var n = Math.max(1, parseInt(squadSize, 10) || 1);
+    var tubes = currentTubeState();
+    while (tubes.length < tubeNum) tubes.push(0);
+    tubes[tubeNum - 1] = typeID;
+    state.fighterTubes = tubes;
+    var i = findItem(typeID, false);
+    if (i >= 0) {
+      state.items[i].qty += n;
+      for (var k = 0; k < n; k++) state.items[i].states.push("");
+    } else {
+      state.items.push({ typeId: typeID, qty: n, states: [] });
+    }
+    normItems();
+    markDirty();
+    pendingFlash = { type: "group", family: "fighter", noScroll: true };
+    simulate();
+  }
   function loadFighterTube(tubeNum, typeID) {
     if (tubeNum < 1 || !typeID) return;
     pushHistory();
@@ -895,6 +974,19 @@ if (typeof module !== "undefined" && module.exports) {
     pushHistory();
     var tubes = currentTubeState();
     if (tubeNum <= tubes.length) tubes[tubeNum - 1] = 0;
+    state.fighterTubes = tubes;
+    markDirty();
+    simulate();
+  }
+  function moveFighterTube(fromTube, toTube) {
+    if (fromTube < 1 || toTube < 1 || fromTube === toTube) return;
+    pushHistory();
+    var tubes = currentTubeState();
+    var need = Math.max(fromTube, toTube);
+    while (tubes.length < need) tubes.push(0);
+    var tmp = tubes[fromTube - 1];
+    tubes[fromTube - 1] = tubes[toTube - 1];
+    tubes[toTube - 1] = tmp;
     state.fighterTubes = tubes;
     markDirty();
     simulate();
@@ -1106,9 +1198,13 @@ if (typeof module !== "undefined" && module.exports) {
     var first = !state.shipTypeId;
     pushHistory();
     state.shipTypeId = it.id;
+    state.name = "";
+    if (nameInput) nameInput.value = "";
+    setLocalID("0");
     state.items = [];
     state.charges = {};
     delete state.fighterTubes;
+    syncShipURL(it.id, "0");
     markDirty();
     simulate();
     syncUndoButtons();
@@ -1248,7 +1344,14 @@ if (typeof module !== "undefined" && module.exports) {
     if (!t || !t.getAttribute) return;
     var qtyFor = t.getAttribute("data-fit-qty");
     if (qtyFor) {
-      setItemQty(parseInt(qtyFor, 10) || 0, parseInt(t.value, 10) || 0);
+      var id = parseInt(qtyFor, 10) || 0;
+      var val = parseInt(t.value, 10) || 0;
+      var fChip = t.closest(".fit-chip[data-fit-fighter-launched]");
+      if (fChip) {
+        state.fighterTubes = currentTubeState();
+        val = (parseInt(fChip.getAttribute("data-fit-fighter-launched"), 10) || 0) + Math.max(0, val);
+      }
+      setItemQty(id, val);
     }
     if (t.hasAttribute("data-fit-env")) { setEnv(parseInt(t.value, 10) || 0); return; }
     if (t.hasAttribute("data-fit-proj-add")) { addProjected(parseInt(t.value, 10) || 0); return; }
@@ -1818,17 +1921,29 @@ if (typeof module !== "undefined" && module.exports) {
   // One filter drives the search and the explorer, like the game's
   // fitting browser: hulls and fits, modules (all, or one slot on the
   // row under it), charges, drones with fighters, implants, or any
-  // marketable item for the cargo hold.
+  // marketable item for the cargo hold. Each top-level filter keeps
+  // its own search query; slot sub-filters share the Modules query.
+  var searchByFam = {};
+  function searchBucket(fam) {
+    return moduleFams[fam] ? "module" : fam;
+  }
   function setFamChip(fam) {
     if (!famNames[fam]) fam = "module";
+    var prevBucket = searchBucket(modFamily);
+    var nextBucket = searchBucket(fam);
+    if (modInput) searchByFam[prevBucket] = modInput.value;
     modFamily = fam;
+    if (modInput && prevBucket !== nextBucket) {
+      modInput.value = searchByFam[nextBucket] || "";
+      modSearch.close();
+    }
     var mark = function (btn, on) {
       btn.classList.toggle("on", on);
       btn.setAttribute("aria-pressed", on ? "true" : "false");
     };
     if (famChips) famChips.querySelectorAll("button[data-fam]").forEach(function (b) {
       var bf = b.getAttribute("data-fam");
-      mark(b, bf === fam || (bf === "module" && !!moduleFams[fam]));
+      mark(b, bf === fam || (bf === "module" && !!moduleFams[fam]) || (bf === "drone" && fam === "fighter"));
     });
     if (slotChips) {
       slotChips.hidden = !moduleFams[fam];
@@ -2497,7 +2612,7 @@ if (typeof module !== "undefined" && module.exports) {
   var famNames = {
     ship: searchFits ? "hulls and fits" : "hulls", module: "modules", high: "high slot modules",
     medium: "mid slot modules", low: "low slot modules", rig: "rigs", subsystem: "subsystems",
-    drone: "drones and fighters", charge: "ammunition and charges", implant: "implants",
+    drone: "drones and fighters", fighter: "fighters", charge: "ammunition and charges", implant: "implants",
     any: "cargo: ammo, drones, refits, fuel"
   };
   // With no hull on the bench the explorer is all there is.
@@ -2553,7 +2668,9 @@ if (typeof module !== "undefined" && module.exports) {
   // openBrowse shows the Browse pane on one family (the "+" of an
   // empty slot, a bay's add button).
   function openBrowse(fam, focus) {
-    if (modInput) modInput.value = "";
+    var target = famNames[fam] ? fam : "module";
+    searchByFam[searchBucket(target)] = "";
+    if (modInput && searchBucket(modFamily) === searchBucket(target)) modInput.value = "";
     modSearch.close();
     if (phoneOn()) {
       setSearchOpen(false, false);
@@ -2739,9 +2856,10 @@ if (typeof module !== "undefined" && module.exports) {
     var fam = modFamily;
     if (browseHint) {
       browseHint.textContent = fam === "ship"
-        ? (state.shipTypeId ? "Tap a hull to start a new fit on it, or a fit to open it." : "Pick a hull to start fitting, or open one of your fits.")
+        ? (state.shipTypeId ? "Tap a hull or drag it onto the ring to start a new fit, or tap a fit to open it." : "Click a hull or fit, or drag it onto the fitting wheel.")
         : fam === "any" ? "Tap to put it in the cargo hold, or search."
         : fam === "charge" ? "Tap to load every weapon that takes it, or drag onto a weapon."
+        : fam === "fighter" ? "Tap to add fighters to the hangar, or drag onto a tube."
         : fam === "implant" ? "Tap to plug it into its slot."
         : "Tap to fit, or drag onto an empty slot.";
     }
@@ -3706,14 +3824,18 @@ if (typeof module !== "undefined" && module.exports) {
     get dragState() { return dragState; },
     set dragState(v) { dragState = v; },
     get state() { return state; },
+    addFighterToTube: addFighterToTube,
     addItem: addItem,
     cancelStateClick: cancelStateClick,
     checkRestricted: checkRestricted,
+    clearFighterTube: clearFighterTube,
     closeTip: closeTip,
     decItem: decItem,
     endPreview: endPreview,
     inCargo: inCargo,
     jumpToCharge: jumpToCharge,
+    loadFighterTube: loadFighterTube,
+    moveFighterTube: moveFighterTube,
     moveFromCargo: moveFromCargo,
     moveToCargo: moveToCargo,
     phoneOn: phoneOn,

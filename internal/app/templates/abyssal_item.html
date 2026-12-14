@@ -25,7 +25,7 @@
   </div>
   <div class="cd-hero-tags">
     {{with .Panel}}{{if .HasScore}}<span class="cs-gchip ai-score">Roll {{.ScoreText}}</span>{{end}}{{end}}
-    {{if .Open}}<span class="ai-state is-open">Listed now</span>{{else if .Listings}}<span class="ai-state">Not listed now</span>{{end}}
+    {{if .Open}}<span class="ai-state is-open">Listed now</span>{{else}}<span class="ai-state">Not listed now</span>{{end}}
   </div>
 
   {{with .Panel}}
@@ -44,8 +44,12 @@
   {{end}}
 
   <div class="cd-actions">
+    {{if .Open}}
     {{range .Open}}<a class="btn" href="{{.Href}}">Open its contract{{if gt (len $v.Open) 1}} ({{.Price}}){{end}}</a>{{end}}
-    <a class="btn btn-quiet" href="{{.SimilarHref}}">Find this module in contracts</a>
+    <a class="btn btn-quiet" href="{{.SimilarHref}}">Find similar in contracts</a>
+    {{else}}
+    <a class="btn" href="{{.SimilarHref}}">Find similar in contracts</a>
+    {{end}}
     {{if .SignedIn}}
       {{if .Watched}}
       <form method="post" action="/items/abyssal/{{.ItemID}}/watch"><input type="hidden" name="action" value="remove"><button type="submit" class="btn btn-quiet">Watching ({{if eq .WatchTolerance 0}}exact{{else}}±{{.WatchTolerance}}%{{end}}) · Remove</button></form>
@@ -55,7 +59,7 @@
     {{end}}
   </div>
   {{if .Watched}}<p class="cd-note">Alerts fire at most once a day when a matching roll is listed. <a href="/settings#abyssal-watches">Manage watches in Settings</a>.</p>{{end}}
-  {{if not .Open}}{{if .Listings}}<p class="cd-note">Not on a contract we can see now. Last seen {{.LastSeen}}.</p>{{end}}{{end}}
+  {{if not .Open}}<p class="cd-note">Not listed in contracts right now.{{if .LastSeen}} Last seen {{.LastSeen}}.{{end}}</p>{{end}}
 </section>
 
 <section class="l-panel cd-detailcard" aria-labelledby="ai-details-h">
@@ -63,6 +67,7 @@
   <dl class="cd-kv">
     <div><dt>Item ID</dt><dd><code>{{.ItemID}}</code> <button type="button" class="btn small cs-copy" data-copied-label="Copied" data-copy data-copy-text="{{.ItemID}}" aria-label="Copy item ID {{.ItemID}}">⧉ Copy</button></dd></div>
     <div><dt>Module</dt><dd><a href="/items/type/{{.TypeID}}/">{{.Name}}</a></dd></div>
+    {{if .CreatedByID}}<div><dt>Created by</dt><dd><span class="ai-creator"><img class="portrait ai-creator-pic" src="{{portrait .CreatedByID 64}}" alt="" width="24" height="24" loading="lazy">{{charLink $.ViewerChars .CreatedByID .CreatedByName}}</span></dd></div>{{end}}
     {{if .FirstSeen}}<div><dt>First listed</dt><dd>{{.FirstSeen}}</dd></div>
     <div><dt>Last seen</dt><dd>{{.LastSeen}}</dd></div>
     <div><dt>Contracts</dt><dd>{{len .Listings}}</dd></div>{{end}}
@@ -90,7 +95,7 @@
       {{range .EstDots}}<circle class="ai-est-dot" cx="{{.X}}" cy="{{.Y}}" r="4"/>{{end}}
       {{range .Asks}}<circle class="ai-ask" cx="{{.X}}" cy="{{.Y}}" r="3.5"/>{{end}}
       {{range .Sales}}<circle class="ai-sale" cx="{{.X}}" cy="{{.Y}}" r="4.5"/>{{end}}
-      {{range .Hits}}<rect class="cdot ai-hit" x="{{.X}}" y="0" width="{{.W}}" height="{{$.AbyssalItem.Chart.Height}}" tabindex="0" aria-label="{{.Label}}" data-date="{{.Date}}" data-tip-rows="{{.Rows}}"/>{{end}}
+      {{range .Hits}}<rect class="cdot ai-hit" x="{{.X}}" y="0" width="{{.W}}" height="{{$.AbyssalItem.Chart.Height}}" data-cx="{{.CX}}" tabindex="0" aria-label="{{.Label}}" data-date="{{.Date}}" data-tip-rows="{{.Rows}}"/>{{end}}
       {{range .Ticks}}<text class="chart-axis-label price-axis {{.Class}}" x="2" y="{{.LabelY}}">{{.Label}}</text>{{end}}
       {{range .DateTicks}}<text class="chart-axis-label chart-date-tick {{.Class}}" x="{{.X}}" y="{{$.AbyssalItem.Chart.Height}}" text-anchor="{{.Anchor}}">{{.Label}}</text>{{end}}
     </svg>
@@ -111,6 +116,7 @@
 <section class="l-panel ai-rolls" aria-labelledby="ai-rolls-h">
   <div class="cd-card-head"><h3 id="ai-rolls-h">Rolls</h3>{{if .HasScore}}<span class="cd-card-id">Roll score {{.ScoreText}}</span>{{end}}</div>
   {{with .Rolled}}{{template "ui-rolls" .Full}}{{end}}
+  <p class="cd-note ai-rollkey">Bars span the mutaplasmid's worst-to-best roll range; the vertical tick marks the unmutated base stat.</p>
   <div class="cd-abnotes">
     {{with .Rolled}}{{template "ui-rolls" .DerivedView}}{{end}}
     {{if .HasEstimate}}<p class="cd-abest">{{template "abyssal-howto" "Our estimate"}}: <strong>{{.Estimate}} ISK</strong>{{if .HasRange}}<span class="muted"> · likely {{.EstLow}} to {{.EstHigh}} ISK</span>{{end}}{{if .BasisLabel}}<span class="cd-abbasis">{{.BasisLabel}}</span>{{end}}</p>{{end}}

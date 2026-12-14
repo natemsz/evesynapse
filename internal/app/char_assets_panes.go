@@ -262,15 +262,15 @@ func (app *Application) attachAssetInspectorLinks(ctx context.Context, insp *ass
 	}
 	// Mutated items carry market_group_id = 0 in the SDE. When one has a
 	// stored roll in abyssal_items, overlay its rolled attributes on the
-	// base module's sheet, link Item Details to the base module (no
-	// per-item page exists yet), and point Contracts at the family filter.
+	// base module's sheet, link Item Details to its rolled item page,
+	// keep Base module on the source type, and point Contracts at the family.
 	if itemID > 0 && !isBPC && !onMarket {
 		if ab, err := app.queries.GetAbyssalItem(ctx, itemID); err == nil && (ab.TypeID == 0 || ab.TypeID == typeID) {
 			now := time.Now().UTC()
 			if ab.SourceTypeID > 0 {
-				insp.ItemHref = "/items/type/" + strconv.FormatInt(ab.SourceTypeID, 10) + "/"
 				insp.AbyssalSource = app.typeNameOrID(ctx, ab.SourceTypeID)
-				insp.AbyssalSourceHref = insp.ItemHref
+				insp.AbyssalSourceHref = "/items/type/" + strconv.FormatInt(ab.SourceTypeID, 10) + "/"
+				insp.ItemHref = insp.AbyssalSourceHref
 				if prices, err := app.GetItemPrices(ctx, defaultMarketRegion, []int64{ab.SourceTypeID}); err == nil {
 					if ip, ok := prices[ab.SourceTypeID]; ok {
 						p, side := ip.Mark, module.AppraisalModeMark
@@ -286,8 +286,11 @@ func (app *Application) attachAssetInspectorLinks(ctx context.Context, insp *ass
 				insp.AbyssalMutator = app.typeNameOrID(ctx, ab.MutatorTypeID)
 				insp.AbyssalMutatorHref = "/items/type/" + strconv.FormatInt(ab.MutatorTypeID, 10) + "/"
 			}
-			if moduleCompiledIn("contracts") && ab.Family != "" {
-				insp.ContractsHref = "/contracts/search/?family=" + url.QueryEscape(ab.Family)
+			if moduleCompiledIn("contracts") {
+				insp.ItemHref = "/items/abyssal/" + strconv.FormatInt(ab.ItemID, 10) + "/"
+				if ab.Family != "" {
+					insp.ContractsHref = "/contracts/search/?family=" + url.QueryEscape(ab.Family)
+				}
 			}
 			if ab.Score.Valid {
 				insp.RollScore = itemsheet.ScoreText(ab.Score.Float64)
@@ -998,11 +1001,13 @@ func (app *Application) buildAssetInspector(ctx context.Context, cd *assetCharDa
 			}
 			if lk.isMutated(g.typeID) && g.sample.IsSingleton && g.qty == 1 && lk.abyssalOf != nil {
 				if ab, ok := lk.abyssalOf(g.sample.ItemID); ok {
-					if ab.SourceTypeID > 0 {
+					if moduleCompiledIn("contracts") {
+						row.ItemHref = "/items/abyssal/" + strconv.FormatInt(ab.ItemID, 10) + "/"
+						if ab.Family != "" {
+							row.ContractsHref = "/contracts/search/?family=" + url.QueryEscape(ab.Family)
+						}
+					} else if ab.SourceTypeID > 0 {
 						row.ItemHref = "/items/type/" + strconv.FormatInt(ab.SourceTypeID, 10) + "/"
-					}
-					if moduleCompiledIn("contracts") && ab.Family != "" {
-						row.ContractsHref = "/contracts/search/?family=" + url.QueryEscape(ab.Family)
 					}
 					if ab.Score.Valid {
 						row.RollScore = itemsheet.ScoreTag(ab.Score.Float64)

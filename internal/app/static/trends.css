@@ -21,7 +21,8 @@
 .tr-item-body { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.45rem; min-width: 0; }
 .tr-item img { flex: none; border-radius: var(--r-xs); }
 .tr-rank { flex: none; min-width: 1.6rem; color: var(--muted); font-family: var(--font-num); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; text-align: right; }
-.tr-table td:first-child { white-space: normal; min-width: 11rem; }
+.tr-rankcell { width: 1%; white-space: nowrap; }
+.tr-table td.tr-itemcell { white-space: normal; min-width: 11rem; }
 
 /* Cross-hub confirmation badge and raw-mode warning signs. */
 .tr-hub-badge,

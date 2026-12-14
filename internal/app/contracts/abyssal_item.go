@@ -44,6 +44,9 @@ type abyssalItemView struct {
 	LastAsk   *abyssalListing
 	// FirstSeen and LastSeen word the item's time in the corpus.
 	FirstSeen, LastSeen string
+	// CreatedByID and CreatedByName name the pilot who mutated the item.
+	CreatedByID   int64
+	CreatedByName string
 	// SimilarHref is contract search for rolls within 10% on every rolled stat.
 	SimilarHref string
 }
@@ -136,6 +139,14 @@ func (app *mod) buildAbyssalItemView(ctx context.Context, itemID int64, now time
 	view.Name = app.deps.TypeNameOrID(ctx, ab.TypeID)
 	view.Panel = app.abyssalPanel(ctx, ab)
 	view.SimilarHref = buildSimilarAbyssalHref(ab, view.Name)
+	if ab.CreatedBy > 0 {
+		view.CreatedByID = ab.CreatedBy
+		if who := app.deps.DisplayCharacter(ctx, ab.CreatedBy); who != "" {
+			view.CreatedByName = who
+		} else {
+			view.CreatedByName = fmt.Sprintf("Character #%d", ab.CreatedBy)
+		}
+	}
 
 	days, err := app.queries.ListAbyssalItemValuesDaily(ctx, db.ListAbyssalItemValuesDailyParams{
 		ItemID: itemID, Since: now.AddDate(-1, 0, 0),

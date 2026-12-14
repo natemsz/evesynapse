@@ -2371,6 +2371,19 @@
     dot.classList.add("is-selected");
   }
 
+  function dotAnchorX(dot, crect) {
+    var cxAttr = dot && dot.getAttribute ? dot.getAttribute("data-cx") : null;
+    if (cxAttr !== null && cxAttr !== "") {
+      var svg = dot.ownerSVGElement;
+      if (svg && svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width > 0) {
+        var srect = svg.getBoundingClientRect();
+        return srect.left - crect.left + (Number(cxAttr) / svg.viewBox.baseVal.width) * srect.width;
+      }
+    }
+    var drect = dot.getBoundingClientRect();
+    return drect.left - crect.left + drect.width / 2;
+  }
+
   function show(dot, clientX, clientY) {
     var tip = tipOf(dot);
     if (!tip) return;
@@ -2382,7 +2395,7 @@
     var drect = dot.getBoundingClientRect();
     var left = (typeof clientX === "number")
       ? clientX - crect.left
-      : drect.left - crect.left + drect.width / 2;
+      : dotAnchorX(dot, crect);
     var half = tip.offsetWidth / 2;
     if (left < half) left = half;
     if (left > crect.width - half) left = crect.width - half;
@@ -2426,10 +2439,9 @@
       chart.appendChild(line);
     }
     var crect = chart.getBoundingClientRect();
-    var drect = dot.getBoundingClientRect();
     var first = svgs[0].getBoundingClientRect();
     var last = svgs[svgs.length - 1].getBoundingClientRect();
-    line.style.left = (drect.left - crect.left + drect.width / 2) + "px";
+    line.style.left = dotAnchorX(dot, crect) + "px";
     line.style.top = (first.top - crect.top) + "px";
     line.style.height = (last.bottom - first.top) + "px";
     line.hidden = false;

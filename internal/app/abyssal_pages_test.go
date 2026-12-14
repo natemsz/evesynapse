@@ -116,7 +116,7 @@ func TestAbyssalSearchAndDetailPages(t *testing.T) {
 		t.Fatalf("detail: status %d", code)
 	}
 	mustContain(t, "abyssal detail", body,
-		"Damage Multiplier", "Capacitor Need", "CPU", `attr-delta">&#43;18.0%`, `attr-rollbar-fill" width="80"`, `attr-rollbar-fill" width="2"`,
+		"Damage Multiplier", "Capacitor Need", "CPU", `attr-delta">&#43;18.0%`, `attr-rollbar-fill" width="80"`, `attr-rollbar-fill is-bad" width="2"`,
 		"Roll score <strong>45 / 100</strong>",
 		"Our estimate", "<strong>205.00\u00a0M ISK</strong>",
 		"likely 180.00\u00a0M – 240.00\u00a0M ISK",
@@ -138,5 +138,8 @@ func TestAbyssalSearchAndDetailPages(t *testing.T) {
 		"item_type=60001",
 		"rollmin_64=70", "rollmax_64=90",
 		"rollmin_6=50", "rollmax_6=70",
-		"rollmax_50=12")
+		"rollmax_50=12",
+		"Created by",
+		"Character #9001",
+		"base 20")
 }

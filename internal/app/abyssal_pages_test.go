@@ -123,4 +123,20 @@ func TestAbyssalSearchAndDetailPages(t *testing.T) {
 		"from 8 current and recent listings of this module",
 		"Held back by: CPU fitting cost",
 		"Our abyssal estimate")
+
+	// Rolled item page: when not listed, says so and offers a Find similar
+	// link constrained within 10% of every rolled stat.
+	code, itemBody := getAnon(t, app, "/items/abyssal/900001/")
+	if code != 200 {
+		t.Fatalf("abyssal item page: status %d", code)
+	}
+	mustContain(t, "abyssal item unlisted", itemBody,
+		"Not listed now",
+		"Not listed in contracts right now.",
+		"Find similar in contracts",
+		"family=test_damage_thing",
+		"item_type=60001",
+		"rollmin_64=70", "rollmax_64=90",
+		"rollmin_6=50", "rollmax_6=70",
+		"rollmax_50=12")
 }

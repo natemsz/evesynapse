@@ -25,7 +25,7 @@
   </div>
   <div class="cd-hero-tags">
     {{with .Panel}}{{if .HasScore}}<span class="cs-gchip ai-score">Roll {{.ScoreText}}</span>{{end}}{{end}}
-    {{if .Open}}<span class="ai-state is-open">Listed now</span>{{else if .Listings}}<span class="ai-state">Not listed now</span>{{end}}
+    {{if .Open}}<span class="ai-state is-open">Listed now</span>{{else}}<span class="ai-state">Not listed now</span>{{end}}
   </div>
 
   {{with .Panel}}
@@ -44,10 +44,14 @@
   {{end}}
 
   <div class="cd-actions">
+    {{if .Open}}
     {{range .Open}}<a class="btn" href="{{.Href}}">Open its contract{{if gt (len $v.Open) 1}} ({{.Price}}){{end}}</a>{{end}}
-    <a class="btn btn-quiet" href="{{.SimilarHref}}">Find this module in contracts</a>
+    <a class="btn btn-quiet" href="{{.SimilarHref}}">Find similar in contracts</a>
+    {{else}}
+    <a class="btn" href="{{.SimilarHref}}">Find similar in contracts</a>
+    {{end}}
   </div>
-  {{if not .Open}}{{if .Listings}}<p class="cd-note">Not on a contract we can see now. Last seen {{.LastSeen}}.</p>{{end}}{{end}}
+  {{if not .Open}}<p class="cd-note">Not listed in contracts right now.{{if .LastSeen}} Last seen {{.LastSeen}}.{{end}}</p>{{end}}
 </section>
 
 <section class="l-panel cd-detailcard" aria-labelledby="ai-details-h">

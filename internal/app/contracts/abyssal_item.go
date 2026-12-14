@@ -3,8 +3,10 @@ package contracts
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -12,6 +14,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 )
 
@@ -41,7 +44,7 @@ type abyssalItemView struct {
 	LastAsk   *abyssalListing
 	// FirstSeen and LastSeen word the item's time in the corpus.
 	FirstSeen, LastSeen string
-	// SimilarHref is contract search for other rolls of the module.
+	// SimilarHref is contract search for rolls within 10% on every rolled stat.
 	SimilarHref string
 }
 
@@ -61,6 +64,46 @@ type abyssalListing struct {
 
 // abyssalItemDate is how the page dates a listing.
 const abyssalItemDate = "Jan 2, 2006"
+
+// similarRollBandPct is the plus/minus percentile window around each
+// rolled stat when linking to similar contracts.
+const similarRollBandPct = 10
+
+// buildSimilarAbyssalHref builds a contract search URL matching the
+// same abyssal module with every rolled attribute within 10 percentage
+// points of this item's roll percentiles.
+func buildSimilarAbyssalHref(ab db.AbyssalItem, name string) string {
+	q := url.Values{}
+	if ab.TypeID > 0 {
+		q.Set("item_type", strconv.FormatInt(ab.TypeID, 10))
+	} else if name != "" {
+		q.Set("q_item", name)
+	}
+	if ab.Family != "" {
+		q.Set("family", ab.Family)
+	}
+	pcts := itemsheet.ParsePercentiles(ab.Percentiles)
+	if len(pcts) > 0 {
+		ids := make([]int64, 0, len(pcts))
+		for id := range pcts {
+			ids = append(ids, id)
+		}
+		slices.Sort(ids)
+		for _, id := range ids {
+			pct := math.Round(pcts[id] * 100)
+			lo := int(math.Max(0, pct-similarRollBandPct))
+			hi := int(math.Min(100, pct+similarRollBandPct))
+			key := strconv.FormatInt(id, 10)
+			if lo > 0 {
+				q.Set("rollmin_"+key, strconv.Itoa(lo))
+			}
+			if hi < 100 {
+				q.Set("rollmax_"+key, strconv.Itoa(hi))
+			}
+		}
+	}
+	return "/contracts/search/?" + q.Encode()
+}
 
 func (app *mod) handleAbyssalItem(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -92,7 +135,7 @@ func (app *mod) buildAbyssalItemView(ctx context.Context, itemID int64, now time
 	view.TypeID = ab.TypeID
 	view.Name = app.deps.TypeNameOrID(ctx, ab.TypeID)
 	view.Panel = app.abyssalPanel(ctx, ab)
-	view.SimilarHref = "/contracts/search/?q_item=" + url.QueryEscape(view.Name)
+	view.SimilarHref = buildSimilarAbyssalHref(ab, view.Name)
 
 	days, err := app.queries.ListAbyssalItemValuesDaily(ctx, db.ListAbyssalItemValuesDailyParams{
 		ItemID: itemID, Since: now.AddDate(-1, 0, 0),

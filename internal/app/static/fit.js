@@ -1849,7 +1849,7 @@ if (typeof module !== "undefined" && module.exports) {
     };
     if (famChips) famChips.querySelectorAll("button[data-fam]").forEach(function (b) {
       var bf = b.getAttribute("data-fam");
-      mark(b, bf === fam || (bf === "module" && !!moduleFams[fam]));
+      mark(b, bf === fam || (bf === "module" && !!moduleFams[fam]) || (bf === "drone" && fam === "fighter"));
     });
     if (slotChips) {
       slotChips.hidden = !moduleFams[fam];
@@ -2518,7 +2518,7 @@ if (typeof module !== "undefined" && module.exports) {
   var famNames = {
     ship: searchFits ? "hulls and fits" : "hulls", module: "modules", high: "high slot modules",
     medium: "mid slot modules", low: "low slot modules", rig: "rigs", subsystem: "subsystems",
-    drone: "drones and fighters", charge: "ammunition and charges", implant: "implants",
+    drone: "drones and fighters", fighter: "fighters", charge: "ammunition and charges", implant: "implants",
     any: "cargo: ammo, drones, refits, fuel"
   };
   // With no hull on the bench the explorer is all there is.
@@ -2763,6 +2763,7 @@ if (typeof module !== "undefined" && module.exports) {
         ? (state.shipTypeId ? "Tap a hull to start a new fit on it, or a fit to open it." : "Pick a hull to start fitting, or open one of your fits.")
         : fam === "any" ? "Tap to put it in the cargo hold, or search."
         : fam === "charge" ? "Tap to load every weapon that takes it, or drag onto a weapon."
+        : fam === "fighter" ? "Tap to add fighters to the hangar, or drag onto a tube."
         : fam === "implant" ? "Tap to plug it into its slot."
         : "Tap to fit, or drag onto an empty slot.";
     }

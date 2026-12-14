@@ -13,7 +13,7 @@
 # guard that only passes on GitHub itself; on Forgejo the jobs
 # skip. Each job reports its result back to Forgejo as a
 # commit status, so the verdict shows on the commit at
-# natems.dev where the work is reviewed. The report steps
+# forge.natems.dev where the work is reviewed. The report steps
 # need a FORGEJO_TOKEN repository secret (a Forgejo token
 # with repository write scope); without it the report steps
 # fail softly, but the release-gate fails loudly, since a
@@ -138,7 +138,7 @@ jobs:
             -H "Authorization: token $FORGEJO_TOKEN" \
             -H "Content-Type: application/json" \
             -d "{\"state\":\"$state\",\"context\":\"github/test\",\"description\":\"Test gate on GitHub runners\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" \
-            "https://natems.dev/api/v1/repos/EveSynapse/evesynapse/statuses/${{ github.sha }}"
+            "https://forge.natems.dev/api/v1/repos/EveSynapse/evesynapse/statuses/${{ github.sha }}"
 
   race:
     if: github.server_url == 'https://github.com'
@@ -179,7 +179,7 @@ jobs:
             -H "Authorization: token $FORGEJO_TOKEN" \
             -H "Content-Type: application/json" \
             -d "{\"state\":\"$state\",\"context\":\"github/race\",\"description\":\"Race gate on GitHub runners\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" \
-            "https://natems.dev/api/v1/repos/EveSynapse/evesynapse/statuses/${{ github.sha }}"
+            "https://forge.natems.dev/api/v1/repos/EveSynapse/evesynapse/statuses/${{ github.sha }}"
 
   core-only:
     if: github.server_url == 'https://github.com'
@@ -233,7 +233,7 @@ jobs:
             -H "Authorization: token $FORGEJO_TOKEN" \
             -H "Content-Type: application/json" \
             -d "{\"state\":\"$state\",\"context\":\"github/core-only\",\"description\":\"Core-only gate on GitHub runners\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" \
-            "https://natems.dev/api/v1/repos/EveSynapse/evesynapse/statuses/${{ github.sha }}"
+            "https://forge.natems.dev/api/v1/repos/EveSynapse/evesynapse/statuses/${{ github.sha }}"
 
   # Static analysis and the known-vulnerability check.
   # Advisory, as in the Forgejo CI: a finding shows up on the
@@ -282,7 +282,7 @@ jobs:
             -H "Authorization: token $FORGEJO_TOKEN" \
             -H "Content-Type: application/json" \
             -d "{\"state\":\"$state\",\"context\":\"github/analysis\",\"description\":\"Analysis gate on GitHub runners\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" \
-            "https://natems.dev/api/v1/repos/EveSynapse/evesynapse/statuses/${{ github.sha }}"
+            "https://forge.natems.dev/api/v1/repos/EveSynapse/evesynapse/statuses/${{ github.sha }}"
   # The gate for the release itself: once the three blocking
   # gates pass on a release branch, hand the release to the
   # GitHub release-build workflow, which builds on GitHub's

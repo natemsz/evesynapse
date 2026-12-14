@@ -15,7 +15,7 @@
 
 {{with $s.Selector}}<div class="l-head-pick">{{template "charselectormulti" .}}</div>{{end}}
 
-<form method="get" action="/market/tradefinder/" class="l-panel l-focus mk-filters">
+<form method="get" action="/market/tradefinder/" class="l-panel l-focus mk-filters" data-auto-submit>
   <div class="region-pick"><span class="field-label">Buy in</span>{{template "regionselector" $s.OriginPicker}}</div>
   <div class="region-pick"><span class="field-label">Sell in</span>{{template "regionselector" $s.DestPicker}}</div>
   <input type="hidden" name="origin" value="{{$s.OriginID}}">

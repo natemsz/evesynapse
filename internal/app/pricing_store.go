@@ -170,6 +170,7 @@ func (s *priceStore) patchMicrostructure(regionID int64, items []pricing.ItemPri
 			merged.SellRef = existing.SellRef
 			merged.Mark = existing.Mark
 			merged.MarkUnconstrained = existing.UnconstrainedMark()
+			merged.BookPrice = existing.SpotPrice()
 			if merged.SellRef > 0 && merged.BuyRef > merged.SellRef {
 				if merged.RawBestBuy > 0 && merged.RawBestBuy <= merged.SellRef {
 					merged.BuyRef = merged.RawBestBuy
@@ -209,6 +210,7 @@ func (s *priceStore) patchFallback(items []pricing.ItemPrice, ownStaleCutoff tim
 				merged.SellRef = p.SellRef
 				merged.Mark = p.Mark
 				merged.MarkUnconstrained = p.UnconstrainedMark()
+				merged.BookPrice = p.SpotPrice()
 				merged.NoMarket = true
 				merged.Evidence = p.Evidence
 				merged.Samples = p.Samples
@@ -1411,6 +1413,7 @@ func upsertItemPricesTx(ctx context.Context, qtx *db.Queries, regionID int64, it
 			Sells:              make([]float64, n),
 			Marks:              make([]float64, n),
 			MarkUnconstraineds: make([]float64, n),
+			BookPrices:         make([]float64, n),
 			RawBestBuys:        make([]float64, n),
 			RawBestSells:       make([]float64, n),
 			AskBests:           make([]float64, n),
@@ -1442,6 +1445,7 @@ func upsertItemPricesTx(ctx context.Context, qtx *db.Queries, regionID int64, it
 			p.Sells[i] = it.SellRef
 			p.Marks[i] = it.Mark
 			p.MarkUnconstraineds[i] = it.UnconstrainedMark()
+			p.BookPrices[i] = it.SpotPrice()
 			p.RawBestBuys[i] = it.RawBestBuy
 			p.RawBestSells[i] = it.RawBestSell
 			p.AskBests[i] = it.AskBest
@@ -1569,6 +1573,7 @@ func dbItemPriceToPricing(r db.MarketItemPrice) pricing.ItemPrice {
 		SellRef:           r.Sell,
 		Mark:              r.Mark,
 		MarkUnconstrained: r.MarkUnconstrained,
+		BookPrice:         r.BookPrice,
 		RawBestBuy:        r.RawBestBuy,
 		RawBestSell:       r.RawBestSell,
 		AskBest:           r.AskBest,

@@ -1951,6 +1951,7 @@ type MarketItemPrice struct {
 	NoMarket          bool      `json:"no_market"`
 	Seeded            bool      `json:"seeded"`
 	MarkUnconstrained float64   `json:"mark_unconstrained"`
+	BookPrice         float64   `json:"book_price"`
 }
 
 type MarketItemPriceDaily struct {

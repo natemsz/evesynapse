@@ -286,7 +286,7 @@ func (app *Application) handleMarketAPIPrices(w http.ResponseWriter, r *http.Req
 		}
 		out = append(out, tp)
 	}
-	writeMarketAPIData(w, out, "Prices resolve from our unified microstructure engine (region microstructure, hub microstructure, contract history, labeled 48h outside fallback, or build cost). Value change series track the unconstrained mark (mark_unconstrained); signals compare the live book midpoint (fallback Mark) against VWAP (7d).")
+	writeMarketAPIData(w, out, "Prices resolve from our unified microstructure engine (region microstructure, hub microstructure, contract history, labeled 48h outside fallback, or build cost). Value change series track the unconstrained mark (mark_unconstrained); signals compare the credibility-weighted book price (book_price, fallback Mark) against VWAP (7d).")
 }
 
 func (app *Application) handleMarketAPIHistory(w http.ResponseWriter, r *http.Request) {

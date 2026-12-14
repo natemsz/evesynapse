@@ -51,13 +51,15 @@ func newTrendFigure(v sql.NullFloat64) trendFigure {
 
 // statSideRow is one side of the book as the statistics table shows it.
 type statSideRow struct {
-	Label  string
-	Side   string // "sell" or "buy"
-	Has    bool   // the side has orders in the region
-	Best   string // the hub's best order (AskBest / BidBest)
-	Near   string // depth: units and orders within 5% of the hub's best
-	Orders string // orders on the side across the whole region
-	Volume string // units on the side across the whole region
+	Label      string
+	Side       string // "sell" or "buy"
+	Has        bool   // the side has orders in the region
+	Best       string // the hub's best order (AskBest / BidBest)
+	Near       string // compact depth within 5% of hub best (e.g. "1.84 B (33)")
+	NearFull   string // full depth text for tooltip ("1,837,418,652 units in 33 orders")
+	Orders     string // orders on the side across the whole region
+	Volume     string // compact units on the side across the whole region
+	VolumeFull string // full unit count for tooltip
 	// The best now against the hub's daily best 1, 7 and 30 days back,
 	// stored at the sweep (market_value_moves ask_chg_* / bid_chg_*,
 	// schema 222).
@@ -168,13 +170,15 @@ type statPackView struct {
 	ValueChg1, ValueChg7, ValueChg30 trendFigure
 	MATrend                          trendFigure // VWAP (7d) against VWAP (30d)
 	HoldDays                         int64       // days of the last 7 that 7d VWAP held on that side of 30d
-	Signal                           string      // momentum against the value anchor (markethistory.ReadValueTrend)
-	VsValue                          trendFigure // estimated value against VWAP (7d)
+	Signal                           string      // momentum against the book price (markethistory.ReadValueTrend)
+	VsValue                          trendFigure // credibility-weighted book price against VWAP (7d)
+	BookPrice                        string      // credibility-weighted book price, ISK, "" when none
 	Volatility                       string      // "3.2%": the one volatility figure (swing_30d), "" when none
 	ValueNow                         string      // the estimated value, ISK, "" when none
 	Read                             string      // a short rule-based read of trend, value and risk (marketRead), "" when too little data
 	HistoryDays                      int64
-	TradedPerDay                     string // 30-day average traded volume, "" when none recorded
+	TradedPerDay                     string // compact 30-day average traded volume, "" when none recorded
+	TradedPerDayFull                 string // full 30-day average traded volume for tooltip
 	Chart                            *bookTrendChart
 	Changes                          []marketChangeRow // the change feed for this type and region (schema 106)
 }
@@ -217,13 +221,19 @@ func (app *Application) attachStatPack(ctx context.Context, item *marketItem, vi
 		}
 		return esi.FormatISK(v)
 	}
+	compactNear := func(units int64, orders int) string {
+		if orders <= 0 || units <= 0 {
+			return ""
+		}
+		return iskCompact(float64(units)) + " (" + strconv.Itoa(orders) + ")"
+	}
 	sell := statSideRow{Label: "Sell orders", Side: "sell", Has: own.SellOrders > 0,
-		Best: "—", Orders: esi.FormatInt(own.SellOrders), Volume: esi.FormatInt(own.SellVolume)}
+		Best: "—", Orders: esi.FormatInt(own.SellOrders), Volume: iskCompact(float64(own.SellVolume)), VolumeFull: esi.FormatInt(own.SellVolume)}
 	buy := statSideRow{Label: "Buy orders", Side: "buy", Has: own.BuyOrders > 0,
-		Best: "—", Orders: esi.FormatInt(own.BuyOrders), Volume: esi.FormatInt(own.BuyVolume)}
+		Best: "—", Orders: esi.FormatInt(own.BuyOrders), Volume: iskCompact(float64(own.BuyVolume)), VolumeFull: esi.FormatInt(own.BuyVolume)}
 	if hasIP {
-		sell.Best, sell.Near = isk(ip.AskBest), nearDepthText(ip.AskNearVol, ip.AskNearOrders)
-		buy.Best, buy.Near = isk(ip.BidBest), nearDepthText(ip.BidNearVol, ip.BidNearOrders)
+		sell.Best, sell.Near, sell.NearFull = isk(ip.AskBest), compactNear(ip.AskNearVol, ip.AskNearOrders), nearDepthText(ip.AskNearVol, ip.AskNearOrders)
+		buy.Best, buy.Near, buy.NearFull = isk(ip.BidBest), compactNear(ip.BidNearVol, ip.BidNearOrders), nearDepthText(ip.BidNearVol, ip.BidNearOrders)
 		view.BuySideEmpty = pricing.BuySideEmpty(ip)
 	}
 	view.Sides = []statSideRow{sell, buy}
@@ -253,14 +263,18 @@ func (app *Application) attachStatPack(ctx context.Context, item *marketItem, vi
 	view.HoldDays = own.MoverHoldDays
 	if hasIP && ip.Mark > 0 {
 		view.ValueNow = esi.FormatISK(ip.Mark)
+		if spot := ip.SpotPrice(); spot > 0 {
+			view.BookPrice = esi.FormatISK(spot)
+		}
 		view.Signal = sig
 		view.VsValue = newTrendFigure(vsValue)
-		view.Read = marketRead(pricing.LiveBookRef(ip), own.TradedAvg7d, own.TradedAvg30d, ip.AskBest, own.MaTrendPct, swing,
+		view.Read = marketRead(ip.SpotPrice(), own.TradedAvg7d, own.TradedAvg30d, ip.AskBest, own.MaTrendPct, swing,
 			sig, vsValue, valBand, pricing.BuySideEmpty(ip), own.AvgDailyVolume30d)
 	}
 	view.HistoryDays = own.HistoryDays
 	if own.AvgDailyVolume30d > 0 {
-		view.TradedPerDay = esi.FormatInt(int64(math.Round(own.AvgDailyVolume30d)))
+		view.TradedPerDay = iskCompact(own.AvgDailyVolume30d)
+		view.TradedPerDayFull = esi.FormatInt(int64(math.Round(own.AvgDailyVolume30d)))
 	}
 	// The book chart's read window: with the account's book_depth
 	// switch on, the chart set follows the item page's shared range
@@ -311,12 +325,12 @@ func marketRead(value, vwap7, vwap30, bestSell float64, trend, swing sql.NullFlo
 		tr = (vwap7 - vwap30) / vwap30 * 100
 	}
 	vt := markethistory.ValueTrend{Label: signal, Trend: tr, Gap: vsValue.Float64, Band: valueBand.Float64, HasTrend: signal != ""}
-	anchor := "the live price is in line with VWAP (7d)"
+	anchor := "the book price is in line with VWAP (7d)"
 	switch {
 	case vt.Gap > vt.Band:
-		anchor = fmt.Sprintf("the live price is %.1f%% above VWAP (7d)", vt.Gap)
+		anchor = fmt.Sprintf("the book price is %.1f%% above VWAP (7d)", vt.Gap)
 	case vt.Gap < -vt.Band:
-		anchor = fmt.Sprintf("the live price is %.1f%% under VWAP (7d)", -vt.Gap)
+		anchor = fmt.Sprintf("the book price is %.1f%% under VWAP (7d)", -vt.Gap)
 	}
 	var out []string
 	switch vt.Label {

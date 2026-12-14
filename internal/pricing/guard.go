@@ -19,20 +19,3 @@ func BuySideEmpty(p ItemPrice) bool {
 	}
 	return p.AskBest > 0 && ref > 0 && p.BidBest < DegenerateBidRatio*ref
 }
-
-// LiveBookRef returns the hub's current book reference price used to judge
-// where live pricing sits against recent trades (VWAP 7d). When both sides
-// of the hub book are populated and the buy side is not a joke bid
-// (Bid >= DegenerateBidRatio * ref), it uses the depth-median midpoint
-// 0.5*(Ask + Bid), matching RefreshMarketValueMoves in queries_market.sql.
-// Otherwise it falls back to Mark.
-func LiveBookRef(p ItemPrice) float64 {
-	ref := p.Mark
-	if ref <= 0 {
-		ref = p.Ask
-	}
-	if p.Ask > 0 && p.Bid > 0 && ref > 0 && p.Bid >= DegenerateBidRatio*ref {
-		return 0.5 * (p.Ask + p.Bid)
-	}
-	return p.Mark
-}

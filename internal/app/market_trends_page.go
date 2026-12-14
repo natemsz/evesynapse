@@ -205,6 +205,7 @@ type marketTrendRow struct {
 	Value            string // esi.FormatISK of Mark
 	ValueShort       string // compact figure for the table (4.82M)
 	UnconstrainedVal string // esi.FormatISK of MarkUnconstrained when diverging >2% from Mark
+	BookPrice        string // esi.FormatISK of BookPrice (credibility-weighted spot price)
 	SparkSort        string // period-matched change text for sparkline column sort
 	BestSell         string // the hub's best sell order
 	BestBuy          string // the hub's best buy order
@@ -625,6 +626,9 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		}
 		row.Signal = r.Signal
 		row.VsValue = newTrendFigure(r.VsValuePct)
+		if r.BookPrice > 0 {
+			row.BookPrice = esi.FormatISK(r.BookPrice)
+		}
 		if r.TrueValue.Valid && r.TrueValue.Float64 > 0 {
 			row.TrueValue, row.TrueValueShort = esi.FormatISK(r.TrueValue.Float64), iskCompact(r.TrueValue.Float64)
 		}

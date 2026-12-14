@@ -4168,6 +4168,7 @@ SELECT m.rank, m.score,
        s.type_id,
        COALESCE(p.mark, 0)::double precision AS value,
        COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark, 0)::double precision AS mark_unconstrained,
+       COALESCE(NULLIF(p.book_price, 0), p.mark, 0)::double precision AS book_price,
        COALESCE(p.ask_best, 0)::double precision AS best_sell,
        COALESCE(p.bid_best, 0)::double precision AS best_buy,
        COALESCE(p.flow_alpha, 0.5)::double precision AS flow_alpha,
@@ -4228,6 +4229,7 @@ type ListRankedMarketMoversRow struct {
 	TypeID            int64           `json:"type_id"`
 	Value             float64         `json:"value"`
 	MarkUnconstrained float64         `json:"mark_unconstrained"`
+	BookPrice         float64         `json:"book_price"`
 	BestSell          float64         `json:"best_sell"`
 	BestBuy           float64         `json:"best_buy"`
 	FlowAlpha         float64         `json:"flow_alpha"`
@@ -4295,6 +4297,7 @@ func (q *Queries) ListRankedMarketMovers(ctx context.Context, arg ListRankedMark
 			&i.TypeID,
 			&i.Value,
 			&i.MarkUnconstrained,
+			&i.BookPrice,
 			&i.BestSell,
 			&i.BestBuy,
 			&i.FlowAlpha,
@@ -6273,10 +6276,11 @@ SELECT p.region_id, p.type_id,
        CASE WHEN p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best) AND p.bid_best > 0 AND r.d1_bid > 0 THEN (p.bid_best - r.d1_bid) / r.d1_bid * 100.0 END,
        CASE WHEN p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best) AND p.bid_best > 0 AND r.d7_bid > 0 THEN (p.bid_best - r.d7_bid) / r.d7_bid * 100.0 END,
        CASE WHEN p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best) AND p.bid_best > 0 AND r.d30_bid > 0 THEN (p.bid_best - r.d30_bid) / r.d30_bid * 100.0 END,
-       -- Single-source trend-vs-value verdict (matching pricing.LiveBookRef +
-       -- markethistory.ReadValueTrend): live hub depth-median book price
-       -- against 7d VWAP, judged against GREATEST(2%, volatility_30d)
-       -- (or 5% when volatility is unavailable) and paired with 7d-vs-30d VWAP trend.
+       -- Single-source signal verdict (matching pricing.ItemPrice.SpotPrice +
+       -- markethistory.ReadValueTrend): credibility-weighted book price
+       -- (book_price, fallback mark) against 7d VWAP, judged against
+       -- GREATEST(2%, volatility_30d) (or 5% when volatility is unavailable)
+       -- and paired with 7d-vs-30d VWAP trend.
        CASE
            WHEN vt.gap IS NULL OR vt.trend IS NULL THEN ''
            WHEN vt.trend >= $2::double precision AND vt.gap > vt.band THEN 'Stretched'
@@ -6297,9 +6301,7 @@ LEFT JOIN sp ON sp.type_id = p.type_id
 LEFT JOIN sp7 ON sp7.type_id = p.type_id
 CROSS JOIN LATERAL (
     SELECT COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark)::double precision AS val,
-           (CASE WHEN p.ask > 0 AND p.bid > 0 AND p.bid >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask)
-                 THEN 0.5 * (p.ask + p.bid)
-                 ELSE p.mark END)::double precision AS live_ref,
+           COALESCE(NULLIF(p.book_price, 0), p.mark)::double precision AS book_ref,
            COALESCE(rs.volatility_30d, sw.swing)::double precision AS vol,
            COALESCE(rs.ma_trend_pct,
                     CASE WHEN rs.traded_avg_7d > 0 AND rs.traded_avg_30d > 0
@@ -6309,9 +6311,9 @@ CROSS JOIN LATERAL (
     SELECT base_vt.val,
            base_vt.vol,
            base_vt.trend,
-           CASE WHEN base_vt.live_ref > 0 AND rs.traded_avg_7d > 0
-                THEN (base_vt.live_ref - rs.traded_avg_7d) / rs.traded_avg_7d * 100.0 END::double precision AS gap,
-           CASE WHEN base_vt.live_ref > 0 AND rs.traded_avg_7d > 0
+           CASE WHEN base_vt.book_ref > 0 AND rs.traded_avg_7d > 0
+                THEN (base_vt.book_ref - rs.traded_avg_7d) / rs.traded_avg_7d * 100.0 END::double precision AS gap,
+           CASE WHEN base_vt.book_ref > 0 AND rs.traded_avg_7d > 0
                 THEN CASE WHEN base_vt.vol > 0
                           THEN GREATEST($3::double precision, base_vt.vol)
                           ELSE $4::double precision END END::double precision AS band

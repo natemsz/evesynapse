@@ -35,8 +35,8 @@ var Module = module.Module{
 	NotifySettings: &module.SettingsSection{
 		Account: settingsAbyssalWatches,
 	},
-	Activities:     []string{"market"},
-	Sitemap:        []module.SitemapEntry{{Path: "/contracts/search/", ChangeFreq: "daily", Priority: "0.7"}},
+	Activities: []string{"market"},
+	Sitemap:    []module.SitemapEntry{{Path: "/contracts/search/", ChangeFreq: "daily", Priority: "0.7"}},
 	Nav: []module.NavSection{
 		{
 			Section: "market",

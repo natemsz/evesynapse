@@ -426,7 +426,58 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
   {{end}}
 </div>
 {{else}}
-{{if and (not .DataNote) (not .ReadOnly)}}<p><small>Pick a ship above to start building your fit.</small></p>{{end}}
+{{if and (not .DataNote) (not .ReadOnly)}}
+<div class="fit-center fit-center-empty">
+  <div class="fit-visual fit-visual-empty" id="fit-visual" role="group" aria-label="Empty fitting wheel. Drag a hull or fit here to start">
+    <div class="fit-vring-outer" aria-hidden="true"></div>
+    <div class="fit-vring" aria-hidden="true"></div>
+    <div class="fit-empty-cue">
+      <p class="fit-empty-title">Drop a hull or fit</p>
+      <p class="fit-empty-sub">Drag from the browser onto the ring, or click one on the left.</p>
+    </div>
+  </div>
+  <div class="fit-tiles fit-tiles-empty" aria-hidden="true">
+    <div class="fit-tile"><span>Turrets</span><strong>0</strong></div>
+    <div class="fit-tile"><span>Launchers</span><strong>0</strong></div>
+    <div class="fit-tile"><span>Calibration</span><strong>0</strong></div>
+  </div>
+  <section class="fit-group fit-fitting-group fit-empty-panel" aria-label="Fitting">
+    <h4><span>Fitting</span> <small class="fit-count prose-figs">0 / 0 / 0 slots</small></h4>
+    <div class="fit-drone-gauges">
+      <div class="fit-bar-row fit-gauge-row"><span class="fit-bar-label k-cpu">{{template "fit-g" "cpu"}}CPU</span><span class="fit-bar"><span></span></span><span class="fit-bar-nums">0 / 0 tf</span></div>
+      <div class="fit-bar-row fit-gauge-row"><span class="fit-bar-label k-powergrid">{{template "fit-g" "powergrid"}}Powergrid</span><span class="fit-bar"><span></span></span><span class="fit-bar-nums">0 / 0 MW</span></div>
+    </div>
+  </section>
+</div>
+<div class="fit-cols">
+  <div class="fit-slots">
+    <div class="fit-browse-slot" data-fit-browse-slot></div>
+  </div>
+  <div class="fit-stats fit-stats-empty" id="fit-stats" aria-label="Ship stats">
+    <h4>Ship stats <small>no hull loaded</small></h4>
+    <div class="fit-stats-flow">
+      <div class="fit-glance">
+        <div class="fit-gl k-weapon"><span class="fit-gl-k">{{template "fit-g" "weapon"}}<abbr title="Damage per second">DPS</abbr></span><b>-</b><small>0 volley</small></div>
+        <div class="fit-gl k-armor"><span class="fit-gl-k">{{template "fit-g" "armor"}}<abbr title="Effective hit points">EHP</abbr></span><b>-</b><small>Defense</small></div>
+        <div class="fit-gl k-capacitor"><span class="fit-gl-k">{{template "fit-g" "capacitor"}}Capacitor</span><b>-</b><small>0 GJ/s use</small></div>
+        <div class="fit-gl k-navigation"><span class="fit-gl-k">{{template "fit-g" "navigation"}}Speed</span><b>-</b><small>align -</small></div>
+        <div class="fit-gl k-targeting"><span class="fit-gl-k">{{template "fit-g" "targeting"}}Lock range</span><b>-</b><small>0 targets</small></div>
+        <div class="fit-gl k-navigation"><span class="fit-gl-k">{{template "fit-g" "navigation"}}Signature</span><b>-</b><small>sensor strength -</small></div>
+      </div>
+      <section class="fit-panel fit-empty-panel" aria-label="Defense">
+        <h5><span class="fit-panel-title">{{template "fit-g" "shield"}}Defense</span> <span class="fit-panel-side">- <abbr title="Effective hit points">EHP</abbr></span></h5>
+        <p class="fit-empty-note">Pick or drag a hull onto the fitting wheel to simulate tank, capacitor, navigation, and fit value.</p>
+      </section>
+      <section class="fit-panel fit-empty-panel" aria-label="Capacitor">
+        <h5><span class="fit-panel-title">{{template "fit-g" "capacitor"}}Capacitor</span> <span class="fit-panel-side">-</span></h5>
+      </section>
+      <section class="fit-panel fit-empty-panel" aria-label="Value">
+        <h5><span class="fit-panel-title">{{template "fit-g" "value"}}Value</span> <span class="fit-panel-side">- ISK</span></h5>
+      </section>
+    </div>
+  </div>
+</div>
+{{end}}
 {{end}}
 </div>
 {{end}}

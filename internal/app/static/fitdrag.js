@@ -173,6 +173,7 @@
     // a slot: dropped on the ring it does what a tap does.
     if (entryKinds[d.kind]) {
       if (!t.ring) return { why: "" };
+      if (d.kind === "implant" && B.editor.classList.contains("fit-noship")) return { why: "Load a hull first" };
       return { act: function () { B.pickRow(id, d.kind, "", d.el._fitRow); } };
     }
     if (t.ring) return ringDrop(d);
@@ -239,6 +240,7 @@
   // takes it. Fitted modules stay where they are.
   function ringDrop(d) {
     var id = d.typeID;
+    if (B.editor.classList.contains("fit-noship")) return { why: "Load a hull first" };
     if (d.origin === "fit" || d.origin === "hold") return { why: "" };
     if (d.kind === "charge") {
       if (d.origin !== "new") return { why: "" };

@@ -49,7 +49,7 @@
 <div class="l-panes">
 <section class="l-pane l-pane--main" aria-label="Opportunities">
   <div class="l-pane-bar sc-bar">
-    <span class="sc-region">{{$s.RegionName}}</span>
+    <span class="sc-region">{{$s.RegionName}}{{if and $s.HubOnly $s.HubStation}} · {{$s.HubStation}}{{end}}</span>
     <span class="sc-meta">{{$s.AsOf}}{{if $s.Age}} <span class="sc-age">({{$s.Age}})</span>{{end}} · up to 100 opportunities, ranked by {{$s.SortLabel}}</span>
     {{if $s.Rows}}<a class="btn btn-quiet sc-csv" href="#" id="csv-export">Export CSV</a>{{end}}
   </div>
@@ -58,7 +58,7 @@
   <table class="mk-table sc-table" data-rank="{{$s.RankCol}}">
     <thead><tr>
       <th class="card-title">Item</th>
-      <th>Station</th>
+      {{if not $s.HubOnly}}<th>Station</th>{{end}}
       <th class="mt-num">Best buy</th>
       <th class="mt-num">Best sell</th>
       <th class="mt-num mk-col-spread">Net spread %</th>
@@ -72,7 +72,7 @@
     {{range $s.Rows}}
       <tr class="sc-row{{if .Picked}} yours{{end}}" data-row-sel data-sel="{{.PickHref}}">
         <td><span class="mk-item"><a class="mk-rank-in" href="{{.PickHref}}" data-l-step="in" aria-label="Open opportunity {{.Rank}}">{{.Rank}}</a>{{template "ui-item" ((itemRef .TypeID .ItemName).Link (printf "/market/?type=%d&region=%d" .TypeID $s.RegionID))}}{{if .FlowBadge}} <span class="mk-warn" title="Recent trading volume skewed heavily into buy orders">{{.FlowBadge}}</span>{{end}}</span></td>
-        <td><span class="sc-station">{{if .SecKnown}}<span class="sec sec-{{.SecTier}} dir-sec">{{.SecText}}</span>{{end}}{{placeLink .Station}}</span></td>
+        {{if not $s.HubOnly}}<td><span class="sc-station">{{if .SecKnown}}<span class="sec sec-{{.SecTier}} dir-sec">{{.SecText}}</span>{{end}}{{placeLink .Station}}</span></td>{{end}}
         <td class="mt-num">{{.BestBuy}}</td>
         <td class="mt-num">{{.BestSell}}</td>
         <td class="mt-num mk-col-spread"><span class="sc-val">{{.SpreadPct}}</span>{{if .SpreadEst}} <small title="Broker fee estimated: this station's fee is not on file">est.</small>{{end}}<span class="sc-meter"><i class="{{geo "w" .SpreadW}}"></i></span></td>

@@ -90,6 +90,8 @@
 .sc-age { color: var(--muted-2); }
 .sc-csv { margin-left: auto; }
 
+.sc-table th { white-space: normal; vertical-align: bottom; line-height: 1.2; }
+.sc-table th, .sc-table td { padding-inline: 0.45rem; }
 .sc-table .sc-row { cursor: pointer; }
 .sc-table sup, .mk-note sup, .sc-insp sup { color: var(--gold); }
 .sc-station { display: inline-flex; align-items: baseline; gap: 0.4rem; min-width: 0; }

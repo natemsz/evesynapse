@@ -2558,8 +2558,16 @@ func FitBuildGroups(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf m
 			}
 		}
 		if fam == FitFamilyFighter {
-			chip.Fighter = fitFighterChip(res, snap, it.TypeID)
-			chip.Sub = fighterHangarStats(res, snap, it.TypeID, it.Qty)
+			fc := fitFighterChip(res, snap, it.TypeID)
+			chip.Fighter = fc
+			if fc != nil {
+				if fc.Reserve <= 0 {
+					// Every fighter of this type sits in launch tubes; none remain in hangar.
+					continue
+				}
+				chip.Qty = fc.Reserve
+			}
+			chip.Sub = fighterHangarStats(res, snap, it.TypeID, chip.Qty)
 		}
 		if fam == FitFamilySubsystem && snap != nil {
 			chip.SubSlot = int64(snap.Attrs[it.TypeID][fit.AttrSubSystemSlot])
@@ -2631,11 +2639,11 @@ func FitBuildGroups(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf m
 	}
 	groups = append(groups, drones)
 	// Fighters only on carriers (or when a fit already lists some).
-	if res.FighterTubes > 0 || fighterCount > 0 {
+	if res.FighterTubes > 0 || res.FightersCarried > 0 || fighterCount > 0 {
 		g := mk(FitFamilyFighter, "Fighters", fighterCount, 0, false)
 		g.Limits = FitFighterLimits(res)
 		g.FighterDeck = FitFighterDeckView(res, snap, nameOf, false)
-		g.Note = fmt.Sprintf("%d/%d tubes · %d carried", res.SquadronsLaunched, res.FighterTubes, res.FightersCarried)
+		g.Note = fmt.Sprintf("%d/%d tubes · %d in hangar", res.SquadronsLaunched, res.FighterTubes, fighterCount)
 		groups = append(groups, g)
 	}
 	// The hold's fill, as the game shows it: volume used of capacity.

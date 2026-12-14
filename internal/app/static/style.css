@@ -4163,15 +4163,18 @@ button.charselector-option { background: none; border: none; width: 100%; text-a
   width: max-content;
   max-width: min(28rem, calc(100vw - 1rem));
   max-height: min(20rem, 60vh);
+  scroll-padding-top: 2.6rem;
   overscroll-behavior: contain;
+  background: var(--bg);
   color: var(--text);
 }
 .selectlist-search {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
   display: block;
   margin: 0;
+  background-color: var(--bg);
   border-width: 0 0 1px;
   border-radius: 0;
 }

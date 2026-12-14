@@ -68,19 +68,30 @@ func TestFitFighterDeckViewIncludesSpeedAndRecallMode(t *testing.T) {
 		}
 	}
 
-	// Explicit recall of tube 1 ([0, fighterID]) keeps tube 1 empty.
+	// All 18 fighters loaded in 2 tubes: 0 remain in hangar, so FighterHangarUsed == 0.
+	if res.FighterHangarUsed != 0 {
+		t.Fatalf("all-in-tubes FighterHangarUsed = %v, want 0", res.FighterHangarUsed)
+	}
+
+	// Explicit recall of tube 1 ([0, fighterID]) moves 9 fighters back to hangar (9,000 m3).
 	itemsOne := []fit.ItemInput{{TypeID: fighterID, Quantity: 18}}
 	ApplyFighterTubes(itemsOne, snap, []int64{0, fighterID})
 	resOne := fit.Compute(snap, carrierID, itemsOne, nil, nil, nil)
 	if resOne.SquadronsLaunched != 1 || resOne.FighterTubesList[0].TypeID != 0 || resOne.FighterTubesList[1].TypeID != fighterID {
 		t.Fatalf("partial recall tubes = %+v, want [0, %d]", resOne.FighterTubesList, fighterID)
 	}
+	if resOne.FighterHangarUsed != 9000 {
+		t.Fatalf("partial recall FighterHangarUsed = %v, want 9000", resOne.FighterHangarUsed)
+	}
 
-	// Explicit recall-all ([0, 0]) keeps all tubes empty.
+	// Explicit recall-all ([0, 0]) moves all 18 fighters to hangar (18,000 m3).
 	itemsEmpty := []fit.ItemInput{{TypeID: fighterID, Quantity: 18}}
 	ApplyFighterTubes(itemsEmpty, snap, []int64{0, 0})
 	resEmpty := fit.Compute(snap, carrierID, itemsEmpty, nil, nil, nil)
 	if resEmpty.SquadronsLaunched != 0 {
 		t.Fatalf("recall-all launched = %d, want 0", resEmpty.SquadronsLaunched)
+	}
+	if resEmpty.FighterHangarUsed != 18000 {
+		t.Fatalf("recall-all FighterHangarUsed = %v, want 18000", resEmpty.FighterHangarUsed)
 	}
 }

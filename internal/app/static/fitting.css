@@ -2162,6 +2162,15 @@ span.fit-ftr-ab { cursor: default; }
 .fit-ftr-cls.ftr-light { color: var(--k-drones); border-color: color-mix(in srgb, var(--k-drones) 45%, transparent); }
 .fit-ftr-cls.ftr-heavy { color: var(--k-weapon); border-color: color-mix(in srgb, var(--k-weapon) 45%, transparent); }
 .fit-ftr-cls.ftr-support { color: var(--k-targeting); border-color: color-mix(in srgb, var(--k-targeting) 45%, transparent); }
+.fit-ftr-chip.ftr-light { --tc: var(--k-drones); }
+.fit-ftr-chip.ftr-heavy { --tc: var(--k-weapon); }
+.fit-ftr-chip.ftr-support { --tc: var(--k-targeting); }
+.fit-ftr-chip {
+  border-left: 3px solid var(--tc, var(--accent));
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--tc, var(--accent)) 10%, transparent), transparent 65%),
+    var(--row-alt);
+}
 .fit-ftr-acts {
   margin-left: auto; display: inline-flex; align-items: center; gap: 0.3rem; flex: none;
 }

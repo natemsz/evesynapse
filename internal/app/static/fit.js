@@ -748,6 +748,9 @@ if (typeof module !== "undefined" && module.exports) {
       }
     }
     pushHistory();
+    if (fam === "fighter" && !cargo) {
+      state.fighterTubes = currentTubeState();
+    }
     var i = findItem(typeID, cargo);
     var existed = i >= 0;
     if (existed) {
@@ -778,6 +781,9 @@ if (typeof module !== "undefined" && module.exports) {
     if (i < 0) return;
     pushHistory();
     var fam = cargo ? "cargo" : (familyOfType(typeID) || "");
+    if (fam === "fighter" && !cargo) {
+      state.fighterTubes = currentTubeState();
+    }
     var name = typeNameOf(typeID);
     state.items[i].qty -= 1;
     state.items[i].states.pop();
@@ -887,6 +893,26 @@ if (typeof module !== "undefined" && module.exports) {
     }
     while (arr.length < tubeCount) arr.push(0);
     return arr;
+  }
+  function addFighterToTube(tubeNum, typeID, squadSize) {
+    if (tubeNum < 1 || !typeID) return;
+    pushHistory();
+    var n = Math.max(1, parseInt(squadSize, 10) || 1);
+    var tubes = currentTubeState();
+    while (tubes.length < tubeNum) tubes.push(0);
+    tubes[tubeNum - 1] = typeID;
+    state.fighterTubes = tubes;
+    var i = findItem(typeID, false);
+    if (i >= 0) {
+      state.items[i].qty += n;
+      for (var k = 0; k < n; k++) state.items[i].states.push("");
+    } else {
+      state.items.push({ typeId: typeID, qty: n, states: [] });
+    }
+    normItems();
+    markDirty();
+    pendingFlash = { type: "group", family: "fighter", noScroll: true };
+    simulate();
   }
   function loadFighterTube(tubeNum, typeID) {
     if (tubeNum < 1 || !typeID) return;
@@ -1269,7 +1295,14 @@ if (typeof module !== "undefined" && module.exports) {
     if (!t || !t.getAttribute) return;
     var qtyFor = t.getAttribute("data-fit-qty");
     if (qtyFor) {
-      setItemQty(parseInt(qtyFor, 10) || 0, parseInt(t.value, 10) || 0);
+      var id = parseInt(qtyFor, 10) || 0;
+      var val = parseInt(t.value, 10) || 0;
+      var fChip = t.closest(".fit-chip[data-fit-fighter-launched]");
+      if (fChip) {
+        state.fighterTubes = currentTubeState();
+        val = (parseInt(fChip.getAttribute("data-fit-fighter-launched"), 10) || 0) + Math.max(0, val);
+      }
+      setItemQty(id, val);
     }
     if (t.hasAttribute("data-fit-env")) { setEnv(parseInt(t.value, 10) || 0); return; }
     if (t.hasAttribute("data-fit-proj-add")) { addProjected(parseInt(t.value, 10) || 0); return; }
@@ -3728,6 +3761,7 @@ if (typeof module !== "undefined" && module.exports) {
     get dragState() { return dragState; },
     set dragState(v) { dragState = v; },
     get state() { return state; },
+    addFighterToTube: addFighterToTube,
     addItem: addItem,
     cancelStateClick: cancelStateClick,
     checkRestricted: checkRestricted,

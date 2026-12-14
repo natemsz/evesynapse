@@ -14,6 +14,7 @@ type FitFighterChip struct {
 	Class      string // "light", "support" or "heavy"
 	ClassLabel string // "Light", "Support" or "Heavy"
 	Squadrons  int    // squadrons currently in launch tubes
+	Launched   int    // individual fighters currently loaded in launch tubes
 	Reserve    int    // fighters remaining in the hangar
 	CanLaunch  bool   // an open tube + class slot + spare fighters are available
 	Note       string // how many squadrons launch, and why any stay behind
@@ -198,6 +199,7 @@ func fitFighterChip(res *fit.Result, snap *fit.Snapshot, typeID int64) *FitFight
 		Class:      line.Class,
 		ClassLabel: fitFighterClassLabels[line.Class],
 		Squadrons:  line.Squadrons,
+		Launched:   line.Launched,
 		Reserve:    reserve,
 		CanLaunch:  reserve > 0 && line.Held != fit.FighterNoSlots && fighterClassHasRoom(res, line.Class),
 		Held:       line.Held != "",
@@ -216,21 +218,12 @@ func fitFighterChip(res *fit.Result, snap *fit.Snapshot, typeID int64) *FitFight
 	case fit.FighterTubesFull:
 		why = "every launch tube is in use"
 	}
+	_ = squads
 	switch {
-	case line.Squadrons == 0 && why != "":
-		chip.Note = "Stays in the hangar: " + why
-	case line.Squadrons == 0:
-		chip.Note = fmt.Sprintf("In hangar (%d per squadron)", line.SquadronSize)
-	case line.Held != "":
-		chip.Note = fmt.Sprintf("%d %s of %d launched, %d in hangar: %s",
-			line.Squadrons, squads, line.SquadronSize, reserve, why)
-	case reserve > 0:
-		chip.Note = fmt.Sprintf("%d %s in tubes · %d in reserve", line.Squadrons, squads, reserve)
+	case why != "":
+		chip.Note = "In hangar: " + why
 	default:
-		chip.Note = fmt.Sprintf("%d %s of %d launched", line.Squadrons, squads, line.SquadronSize)
-		if rem := line.Launched % line.SquadronSize; rem != 0 {
-			chip.Note += fmt.Sprintf(", the last with %d", rem)
-		}
+		chip.Note = fmt.Sprintf("%d per squadron", line.SquadronSize)
 	}
 	if line.DPS > 0 {
 		chip.DPS = FitFmt0(line.DPS) + " DPS"

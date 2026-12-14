@@ -242,9 +242,6 @@ func (f *fitting) fighterStats() {
 	for _, ent := range f.fighters {
 		carried := ent.instances
 		res.FightersCarried += carried
-		if phys, ok := snap.Physics[ent.typeID]; ok {
-			res.FighterHangarUsed += phys.Volume * float64(carried)
-		}
 		size := max(int(ent.get(snap, AttrFighterSquadronMaxSize)), 1)
 		class, standup := fighterClass(ent.base)
 		line := FighterLine{TypeID: ent.typeID, Class: class, SquadronSize: size, Carried: carried, Abilities: ent.abilities}
@@ -385,6 +382,15 @@ func (f *fitting) fighterStats() {
 					}
 					nextAutoTube++
 				}
+			}
+		}
+
+		// Launch tubes are separate storage from the Fighter Bay in EVE:
+		// only fighters remaining in the hangar consume FighterHangarUsed.
+		hangarQty := max(carried-line.Launched, 0)
+		if hangarQty > 0 {
+			if phys, ok := snap.Physics[ent.typeID]; ok {
+				res.FighterHangarUsed += phys.Volume * float64(hangarQty)
 			}
 		}
 

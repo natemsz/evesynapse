@@ -196,7 +196,10 @@
     if (bayFams[fam]) {
       if (t.tube && fam === "fighter") {
         if (d.origin === "fit") return { act: function () { B.loadFighterTube(t.tubeNum, id); }, why: t.filled ? "Replace tube " + t.tubeNum : "Load tube " + t.tubeNum };
-        if (d.origin === "new") return { act: function () { B.addItem(id, 1, "fighter"); } };
+        if (d.origin === "new") {
+          var sq = (d.el._fitRow && d.el._fitRow.squadSize) || 1;
+          return { act: function () { B.addFighterToTube(t.tubeNum, id, sq); }, why: t.filled ? "Fill tube " + t.tubeNum : "Load tube " + t.tubeNum };
+        }
         if (d.origin === "cargo") return { act: function () { B.moveFromCargo(id, "fighter"); } };
         return { why: "" };
       }

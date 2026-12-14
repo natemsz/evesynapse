@@ -48,7 +48,7 @@ type moversFloorChoice struct {
 }
 
 var moversSortChoices = []moversFloorChoice{
-	{moversSortConfirmed, "Trend strength (σ)"},
+	{moversSortConfirmed, "Trend strength"},
 	{moversSortISKMove, "Biggest ISK shift"},
 	{moversSortRawPct, "Raw % move"},
 }
@@ -168,9 +168,9 @@ func moversRankSummary(mode, sortBy string, period int) string {
 			return "Trusted two-sided markets ranked by Volatility (30d)."
 		}
 		if period == 1 {
-			return "Confirmed 1-day moves ranked by Move (σ) (volatility-adjusted move). Requires a real buy book and expanding volume."
+			return "Confirmed 1-day moves ranked by Strength (move in standard deviations, σ). Requires a real buy book and expanding volume."
 		}
-		return "Confirmed trends ranked by Move (σ) (how many normal volatility swings the price moved). Requires a real buy book, expanding volume, and VWAP trend agreement."
+		return "Confirmed trends ranked by Strength (how many normal volatility swings, σ, the price moved). Requires a real buy book, expanding volume, and VWAP trend agreement."
 	}
 }
 
@@ -464,9 +464,9 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 	view.HideBuyDump = get("flow") == "clean"
 	view.ISKMoveHeader = iskMoveColumnHeader(view.Mode, view.Period)
 	if view.Mode != "volatile" && view.Period != 30 {
-		view.SparkHeader = "Trend, 7 days"
+		view.SparkHeader = "7d trend"
 	} else {
-		view.SparkHeader = "Trend, 30 days"
+		view.SparkHeader = "30d trend"
 	}
 	view.RawMode = view.Sort == moversSortRawPct
 	view.SortLabel = moversSortLabel(view.Sort)

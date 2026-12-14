@@ -23,7 +23,19 @@
 .tr-item img { flex: none; border-radius: var(--r-xs); }
 .tr-rank { flex: none; min-width: 1.6rem; color: var(--muted); font-family: var(--font-num); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; text-align: right; }
 .tr-rankcell { width: 1%; white-space: nowrap; }
+.tr-table th, .tr-table td { padding-inline: 0.45rem; }
 .tr-table td.tr-itemcell { white-space: normal; min-width: 11rem; }
+.tr-table.cards-on > tbody > tr > td.tr-rank { text-align: left; }
+.tr-table.cards-on > tbody > tr > td.tr-rank::before {
+  content: "Rank";
+  display: block;
+  margin-bottom: 0.1rem;
+  color: var(--muted);
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
 
 /* Cross-hub confirmation badge and raw-mode warning signs. */
 .tr-hub-badge,
@@ -78,8 +90,8 @@
 
 /* The trend column: each item's period-matched value line (7d or 30d),
    coloured by that period's direction. */
-.tr-trend { width: 1%; padding-inline: 0.9rem; white-space: nowrap; }
-.tr-line { display: block; width: 5rem; height: 1.4rem; }
+.tr-trend { width: 1%; padding-inline: 0.5rem; white-space: nowrap; }
+.tr-line { display: block; width: 4rem; height: 1.4rem; }
 .tr-line polyline { fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .tr-line.up polyline { stroke: var(--success); }
 .tr-line.down polyline { stroke: var(--danger); }

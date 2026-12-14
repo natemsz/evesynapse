@@ -41,7 +41,7 @@ func init() {
 			optChoice("region", "Trade hub", strconv.FormatInt(defaultMarketRegion, 10), regions...),
 			optChoice("show", "Show", "both", "both:Risers and fallers", "rising:Risers", "falling:Fallers", "volatile:Most volatile"),
 			withHint(optChoice("sort", "Rank by", moversSortConfirmed, sorts...),
-				"Trend strength (σ) ranks confirmed trends by volatility-adjusted move. Raw % move skips volume checks and shows warning signs."),
+				"Trend strength ranks confirmed trends by volatility-adjusted move (σ). Raw % move skips volume checks and shows warning signs."),
 			withHint(optChoice("min_isk", "Minimum ISK traded/day", "auto", iskChoices...),
 				"7-day average daily ISK traded from regional history."),
 			withHint(optChoice("min_trades", "Minimum trades/day", strconv.FormatInt(defaultMoversMinTrades, 10), tradeChoices...),

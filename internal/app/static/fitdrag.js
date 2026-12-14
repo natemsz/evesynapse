@@ -28,20 +28,28 @@
     var t = ev.target;
     if (!t || !t.closest) return null;
     // A row's name is its details link on a click, and still a
-    // handle to drag the row by.
-    var byName = t.closest(".fit-chip > .fit-chip-main > .fit-chip-name");
+    // handle to drag the row by (same for an armed launch tube).
+    var byName = t.closest(".fit-chip > .fit-chip-main > .fit-chip-name, .fit-tube.is-armed > .fit-tube-main > .fit-tube-name");
     if (!byName && t.closest("[data-fit-info], .fit-tip")) return null;
     var row = t.closest(".fit-vslot.filled, [data-fit-pick]");
     if (row) return row;
-    // A rack, bay or cargo row drags from anywhere but its own
-    // controls (steppers, count field).
+    // A rack, bay, cargo row or armed fighter tube drags from anywhere
+    // except its own controls (steppers, count field, recall, abilities).
     if (!byName && t.closest("button, input, select, textarea, a")) return null;
+    var tube = t.closest(".fit-tube.is-armed[data-fit-tube]");
+    if (tube) return tube;
     return t.closest(".fit-group .fit-chip[data-fit-rowtype]");
   }
   // sourceOf describes what is being dragged: where it comes from
   // ("fit" on the hull or in a bay, "cargo" carried in the hold,
   // "new" from a list) and the family it belongs to.
   function sourceOf(el) {
+    if (el.hasAttribute("data-fit-tube")) {
+      var tnum = parseInt(el.getAttribute("data-fit-tube") || "0", 10) || 0;
+      var tid = parseInt(el.getAttribute("data-fit-tube-type") || "0", 10) || 0;
+      if (!tnum || !tid) return null;
+      return { typeID: tid, origin: "tube", tube: tnum, family: "fighter", kind: "" };
+    }
     var id = parseInt(el.getAttribute("data-fit-vslot") || el.getAttribute("data-fit-pick") || el.getAttribute("data-fit-rowtype") || "0", 10) || 0;
     if (!id) return null;
     if (el.hasAttribute("data-fit-vslot")) {
@@ -75,6 +83,31 @@
         el: slot, slot: true, family: slot.getAttribute("data-v-family") || "", filled: filled,
         typeID: filled ? parseInt(slot.getAttribute("data-fit-vslot") || "0", 10) || 0 : 0,
         index: parseInt(slot.getAttribute("data-v-index") || "-1", 10)
+      };
+    }
+    if (B.dragState && B.dragState.origin === "tube") {
+      var deckTube = el.closest(".fit-tube[data-fit-tube]");
+      if (deckTube && wb && wb.contains(deckTube)) {
+        var dtFilled = deckTube.classList.contains("is-armed");
+        return {
+          el: deckTube, tube: true, family: "fighter", filled: dtFilled,
+          tubeNum: parseInt(deckTube.getAttribute("data-fit-tube") || "0", 10) || 0,
+          typeID: dtFilled ? (parseInt(deckTube.getAttribute("data-fit-tube-type") || "0", 10) || 0) : 0
+        };
+      }
+      var ftrGrp = el.closest('.fit-group[data-fit-group="fighter"]');
+      if (ftrGrp && wb && wb.contains(ftrGrp) && !el.closest(".fit-tubes-deck")) {
+        return { el: ftrGrp, group: true, family: "fighter" };
+      }
+      return { off: true };
+    }
+    var tube = el.closest(".fit-tube[data-fit-tube]");
+    if (tube && wb && wb.contains(tube)) {
+      var tFilled = tube.classList.contains("is-armed");
+      return {
+        el: tube, tube: true, family: "fighter", filled: tFilled,
+        tubeNum: parseInt(tube.getAttribute("data-fit-tube") || "0", 10) || 0,
+        typeID: tFilled ? (parseInt(tube.getAttribute("data-fit-tube-type") || "0", 10) || 0) : 0
       };
     }
     var group = el.closest(".fit-group[data-fit-group]");
@@ -120,6 +153,16 @@
   var entryKinds = { ship: 1, fit: 1, public: 1, implant: 1 };
   function dropAction(d, t, copy) {
     var id = d.typeID;
+    if (d.origin === "tube") {
+      if (t.tube) {
+        if (t.tubeNum === d.tube) return { why: "" };
+        return { act: function () { B.moveFighterTube(d.tube, t.tubeNum); }, why: t.filled ? "Swap tubes" : "Move to tube " + t.tubeNum };
+      }
+      if (t.off || (t.group && t.family === "fighter")) {
+        return { act: function () { B.clearFighterTube(d.tube); }, why: "Release to recall" };
+      }
+      return { why: "" };
+    }
     if (t.off) {
       if (d.origin === "fit" || d.origin === "hold") return { act: function () { B.decItem(id); }, why: "Release to remove" };
       if (d.origin === "cargo") return { act: function () { B.decItem(id, true); }, why: "Release to remove" };
@@ -130,6 +173,7 @@
     // a slot: dropped on the ring it does what a tap does.
     if (entryKinds[d.kind]) {
       if (!t.ring) return { why: "" };
+      if (d.kind === "implant" && B.editor.classList.contains("fit-noship")) return { why: "Load a hull first" };
       return { act: function () { B.pickRow(id, d.kind, "", d.el._fitRow); } };
     }
     if (t.ring) return ringDrop(d);
@@ -151,6 +195,15 @@
     }
     if (d.origin !== "fit" && B.restrictionFor(id)) return { why: "Only fits " + B.restrictionFor(id) };
     if (bayFams[fam]) {
+      if (t.tube && fam === "fighter") {
+        if (d.origin === "fit") return { act: function () { B.loadFighterTube(t.tubeNum, id); }, why: t.filled ? "Replace tube " + t.tubeNum : "Load tube " + t.tubeNum };
+        if (d.origin === "new") {
+          var sq = (d.el._fitRow && d.el._fitRow.squadSize) || 1;
+          return { act: function () { B.addFighterToTube(t.tubeNum, id, sq); }, why: t.filled ? "Fill tube " + t.tubeNum : "Load tube " + t.tubeNum };
+        }
+        if (d.origin === "cargo") return { act: function () { B.moveFromCargo(id, "fighter"); } };
+        return { why: "" };
+      }
       if (d.origin === "new") return { act: function () { B.addItem(id, 1, fam); } };
       if (d.origin === "cargo") return { act: function () { B.moveFromCargo(id, fam); } };
       return { why: "" };
@@ -187,6 +240,7 @@
   // takes it. Fitted modules stay where they are.
   function ringDrop(d) {
     var id = d.typeID;
+    if (B.editor.classList.contains("fit-noship")) return { why: "Load a hull first" };
     if (d.origin === "fit" || d.origin === "hold") return { why: "" };
     if (d.kind === "charge") {
       if (d.origin !== "new") return { why: "" };
@@ -283,7 +337,7 @@
     d.ghost.style.left = (x - 22) + "px";
     d.ghost.style.top = (y - 22) + "px";
   }
-  var dropCandidates = ".fit-vslot, .fit-visual, .fit-vcorner, .fit-group[data-fit-group], .fit-slots .fit-chip[data-fit-rowtype], .fit-slot-empty";
+  var dropCandidates = ".fit-vslot, .fit-visual, .fit-vcorner, .fit-tube[data-fit-tube], .fit-group[data-fit-group], .fit-slots .fit-chip[data-fit-rowtype], .fit-slot-empty";
   function clearDragMarks() {
     var marks = B.editor.querySelectorAll(".drop-ok, .drop-dim, .drop-over");
     for (var i = 0; i < marks.length; i++) {
@@ -319,6 +373,14 @@
       return { el: el, slot: true, family: el.getAttribute("data-v-family") || "", filled: filled,
         typeID: filled ? parseInt(el.getAttribute("data-fit-vslot") || "0", 10) || 0 : 0,
         index: parseInt(el.getAttribute("data-v-index") || "-1", 10) };
+    }
+    if (el.classList.contains("fit-tube")) {
+      var tf = el.classList.contains("is-armed");
+      return {
+        el: el, tube: true, family: "fighter", filled: tf,
+        tubeNum: parseInt(el.getAttribute("data-fit-tube") || "0", 10) || 0,
+        typeID: tf ? (parseInt(el.getAttribute("data-fit-tube-type") || "0", 10) || 0) : 0
+      };
     }
     var g = el.closest(".fit-group[data-fit-group]");
     var fam = g ? g.getAttribute("data-fit-group") || "" : "";
@@ -416,9 +478,10 @@
     var d = {
       el: t, typeID: 0, x0: ev.clientX, y0: ev.clientY, pid: ev.pointerId,
       active: false, ghost: null, lp: null,
-      // Rows live in scrolling lists (and the page): a mostly
-      // vertical swipe on one is a scroll, not a drag.
-      mayScroll: !t.hasAttribute("data-fit-vslot")
+      // On touch, rows live in scrolling lists: a mostly vertical swipe
+      // is a scroll, not a drag. On mouse, pointer drags work in every
+      // direction (including straight down from tubes to the hangar).
+      mayScroll: ev.pointerType === "touch" && !t.hasAttribute("data-fit-vslot")
     };
     if (ev.pointerType === "touch") {
       d.lp = setTimeout(function () {

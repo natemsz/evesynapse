@@ -6,7 +6,7 @@
 -- The stored 7-day traded figures for a set of types in one region:
 -- daily volume and ISK traded, the VWAPs and trend for the value read.
 SELECT s.type_id, s.avg_vol_7d, s.isk_traded_7d, s.traded_avg_7d, s.traded_avg_30d, s.ma_trend_pct,
-       COALESCE(v.swing_30d, s.volatility_30d) AS volatility_30d,
+       COALESCE(s.volatility_30d, v.swing_30d) AS volatility_30d,
        COALESCE(v.signal, '')::text AS signal, v.vs_value_pct, v.value_band
 FROM market_region_stats s
 LEFT JOIN market_value_moves v ON v.region_id = s.region_id AND v.type_id = s.type_id

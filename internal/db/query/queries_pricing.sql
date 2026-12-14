@@ -67,7 +67,7 @@ WHERE region_id = ANY(sqlc.arg(region_ids)::bigint[]);
 
 -- name: UpsertMarketItemPrices :exec
 INSERT INTO market_item_prices (
-    region_id, type_id, buy, sell, mark, mark_unconstrained, raw_best_buy, raw_best_sell,
+    region_id, type_id, buy, sell, mark, mark_unconstrained, book_price, raw_best_buy, raw_best_sell,
     h_sell, h_buy, h_mid, flow_alpha, sell_trust, buy_trust,
     sell_near_orders, buy_near_orders, daily_volume_14d,
     confidence, source, updated_at,
@@ -81,6 +81,7 @@ SELECT
     unnest(sqlc.arg(sells)::float8[]),
     unnest(sqlc.arg(marks)::float8[]),
     unnest(sqlc.arg(mark_unconstraineds)::float8[]),
+    unnest(sqlc.arg(book_prices)::float8[]),
     unnest(sqlc.arg(raw_best_buys)::float8[]),
     unnest(sqlc.arg(raw_best_sells)::float8[]),
     unnest(sqlc.arg(h_sells)::float8[]),
@@ -121,6 +122,9 @@ ON CONFLICT (region_id, type_id) DO UPDATE SET
     mark_unconstrained = CASE WHEN market_item_prices.source = 'contract_history' AND excluded.no_market
                               THEN COALESCE(NULLIF(market_item_prices.mark_unconstrained, 0), market_item_prices.mark)
                               ELSE COALESCE(NULLIF(excluded.mark_unconstrained, 0), excluded.mark) END,
+    book_price         = CASE WHEN market_item_prices.source = 'contract_history' AND excluded.no_market
+                              THEN COALESCE(NULLIF(market_item_prices.book_price, 0), market_item_prices.mark)
+                              ELSE COALESCE(NULLIF(excluded.book_price, 0), excluded.mark) END,
     raw_best_buy     = excluded.raw_best_buy,
     raw_best_sell    = excluded.raw_best_sell,
     ask_best         = excluded.ask_best,
@@ -157,12 +161,12 @@ ON CONFLICT (region_id, type_id) DO UPDATE SET
 -- live buy-side telemetry (capped at contract sell to prevent inverted
 -- buy > sell spreads from stale history).
 INSERT INTO market_item_prices (
-    region_id, type_id, buy, sell, mark, mark_unconstrained, raw_best_buy, raw_best_sell,
+    region_id, type_id, buy, sell, mark, mark_unconstrained, book_price, raw_best_buy, raw_best_sell,
     h_sell, h_buy, h_mid, flow_alpha, sell_trust, buy_trust,
     sell_near_orders, buy_near_orders, daily_volume_14d,
     confidence, source, updated_at, no_market
 )
-SELECT region_id, type_id, buy, sell, mark, mark, 0::float8, 0::float8, 0::float8, 0::float8, 0::float8,
+SELECT region_id, type_id, buy, sell, mark, mark, mark, 0::float8, 0::float8, 0::float8, 0::float8, 0::float8,
     0.5::float8, 0::float8, 0::float8, 0::integer, 0::integer, 0::float8,
     confidence, source, updated_at, source = 'contract_history'
 FROM (SELECT
@@ -187,6 +191,7 @@ ON CONFLICT (region_id, type_id) DO UPDATE SET
     -- no-market value.
     mark             = excluded.mark,
     mark_unconstrained = excluded.mark,
+    book_price         = excluded.mark,
     no_market        = market_item_prices.no_market OR excluded.source = 'contract_history',
     confidence       = excluded.confidence,
     source           = excluded.source,
@@ -217,7 +222,8 @@ WHERE (
 -- sell orders and no traded history.
 UPDATE market_item_prices
 SET mark = 0,
-    mark_unconstrained = 0
+    mark_unconstrained = 0,
+    book_price = 0
 WHERE region_id = sqlc.arg(region_id)::bigint
   AND source IN ('region_microstructure', 'hub_microstructure')
   AND sell <= 0
@@ -232,6 +238,7 @@ UPDATE market_item_prices p
 SET sell   = 0,
     mark   = 0,
     mark_unconstrained = 0,
+    book_price = 0,
     buy    = CASE WHEN p.raw_best_buy > 0 THEN p.raw_best_buy ELSE 0 END,
     h_sell = 0,
     h_buy  = 0,
@@ -268,6 +275,7 @@ UPDATE market_item_prices p
 SET sell       = CASE WHEN p.raw_best_sell > 0 THEN p.raw_best_sell ELSE 0 END,
     mark       = CASE WHEN p.raw_best_sell > 0 THEN p.raw_best_sell ELSE 0 END,
     mark_unconstrained = CASE WHEN p.raw_best_sell > 0 THEN p.raw_best_sell ELSE 0 END,
+    book_price         = CASE WHEN p.raw_best_sell > 0 THEN p.raw_best_sell ELSE 0 END,
     buy        = CASE WHEN p.raw_best_buy > 0 THEN p.raw_best_buy ELSE 0 END,
     source     = 'region_microstructure',
     confidence = 'low'
@@ -296,7 +304,7 @@ SELECT region_id, type_id, buy, sell, mark, raw_best_buy, raw_best_sell,
     sell_near_orders, buy_near_orders, daily_volume_14d,
     confidence, source, updated_at,
     ask_best, bid_best, ask, bid, ask_near_vol, bid_near_vol, ask_near_orders, bid_near_orders,
-    no_market, seeded, mark_unconstrained
+    no_market, seeded, mark_unconstrained, book_price
 FROM market_item_prices
 WHERE region_id = sqlc.arg(region_id)::bigint
   AND type_id = ANY(sqlc.arg(type_ids)::bigint[]);
@@ -307,7 +315,7 @@ SELECT region_id, type_id, buy, sell, mark, raw_best_buy, raw_best_sell,
     sell_near_orders, buy_near_orders, daily_volume_14d,
     confidence, source, updated_at,
     ask_best, bid_best, ask, bid, ask_near_vol, bid_near_vol, ask_near_orders, bid_near_orders,
-    no_market, seeded, mark_unconstrained
+    no_market, seeded, mark_unconstrained, book_price
 FROM market_item_prices
 WHERE region_id = $1;
 
@@ -317,7 +325,7 @@ SELECT region_id, type_id, buy, sell, mark, raw_best_buy, raw_best_sell,
     sell_near_orders, buy_near_orders, daily_volume_14d,
     confidence, source, updated_at,
     ask_best, bid_best, ask, bid, ask_near_vol, bid_near_vol, ask_near_orders, bid_near_orders,
-    no_market, seeded, mark_unconstrained
+    no_market, seeded, mark_unconstrained, book_price
 FROM market_item_prices
 WHERE region_id = ANY(sqlc.arg(region_ids)::bigint[]);
 
@@ -327,7 +335,7 @@ SELECT region_id, type_id, buy, sell, mark, raw_best_buy, raw_best_sell,
     sell_near_orders, buy_near_orders, daily_volume_14d,
     confidence, source, updated_at,
     ask_best, bid_best, ask, bid, ask_near_vol, bid_near_vol, ask_near_orders, bid_near_orders,
-    no_market, seeded, mark_unconstrained
+    no_market, seeded, mark_unconstrained, book_price
 FROM market_item_prices
 WHERE type_id = $1
 ORDER BY region_id;

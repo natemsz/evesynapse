@@ -50,10 +50,10 @@ type abyssalChartDot struct{ X, Y int }
 type abyssalChartWhisker struct{ X, Y1, Y2 int }
 
 type abyssalChartHit struct {
-	X, W  int
-	Date  string
-	Label string
-	Rows  string // JSON [[label, value, swatch class]] for the shared tooltip
+	X, W, CX int
+	Date     string
+	Label    string
+	Rows     string // JSON [[label, value, swatch class]] for the shared tooltip
 }
 
 type abyssalChart struct {
@@ -257,7 +257,7 @@ func buildAbyssalChart(days []abyssalChartDay, asks []abyssalChartAsk, now time.
 		}
 		blob, _ := json.Marshal(rows)
 		c.Hits = append(c.Hits, abyssalChartHit{
-			X: left, W: right - left, Date: k, Rows: string(blob),
+			X: left, W: right - left, CX: centers[i], Date: k, Rows: string(blob),
 			Label: k + ": " + strings.Join(said, ", "),
 		})
 	}

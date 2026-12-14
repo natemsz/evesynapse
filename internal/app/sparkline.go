@@ -117,12 +117,22 @@ func priceLineSVG(points string) template.HTML {
 // line and figures: the region's estimated value (daily Mark closes)
 // over 30 days, its range and its average.
 func storedSparkCard(points string, lo, hi, mean float64, regionName string) template.HTML {
+	return storedSparkCardPeriod(points, lo, hi, mean, regionName, 30)
+}
+
+// storedSparkCardPeriod formats a stored price hover card for the given
+// day window (7 or 30 days).
+func storedSparkCardPeriod(points string, lo, hi, mean float64, regionName string, days int) template.HTML {
 	if points == "" {
 		return ""
 	}
-	caption := "Estimated value, 30 days"
+	if days <= 0 {
+		days = 30
+	}
+	window := fmt.Sprintf("%d days", days)
+	caption := "Estimated value, " + window
 	if regionName != "" {
-		caption = "Estimated value in " + regionName + ", 30 days"
+		caption = "Estimated value in " + regionName + ", " + window
 	}
 	return template.HTML(fmt.Sprintf(
 		`<span class="spark-cap">%s</span><svg class="spark-svg" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polygon class="kpi-spark-area" points="%s 98.0,28.0 2.0,28.0"/><polyline class="kpi-spark-line" points="%s"/></svg><span class="spark-range">%s – %s</span><span class="spark-range">Average value %s ISK</span>`,

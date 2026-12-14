@@ -917,22 +917,43 @@ h3 + .tw > table, h3 + table {
   cursor: pointer;
 }
 .foldbtn:hover { color: var(--text-bright); }
-/* --- info tips: a filled circular "i" beside a panel or chart
-   name; its explainer rides in a styled bubble shown on hover or
-   keyboard focus, so panels carry no prose of their own. --- */
-/* The info glyph beside a name: a small ringed "i" linking to the
-   thing's own page (a pilot's profile, an item's details). */
-.info-link { display: inline-flex; align-items: center; justify-content: center; width: 1.05rem; height: 1.05rem; margin-left: 0.35rem; border: 1px solid var(--box-edge); border-radius: 50%; color: var(--muted); font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); line-height: 1; text-decoration: none; vertical-align: middle; }
-.info-link:hover, .info-link:focus-visible { color: var(--text-bright); border-color: var(--accent); }
-@media (pointer: coarse) { .info-link { width: 1.5rem; height: 1.5rem; } }
-.info-tip { position: relative; display: inline-flex; vertical-align: middle; margin-left: 0.4rem; cursor: help; outline: none; }
-.info-tip-dot {
-  display: block;
-  width: 0.92rem; height: 0.92rem; flex: none;
-  color: color-mix(in srgb, var(--accent) 65%, var(--gold));
-  transition: color 120ms ease;
+/* --- info glyphs: one standard ringed italic "i" in the active
+   scheme's accent color, shared by links (.info-link), fee tips
+   (.fee-info), and inline tooltips (.info-tip-dot). --- */
+.info-link,
+.info-tip-dot,
+.fee-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--accent);
+  font-family: var(--font-body);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  font-style: italic;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  text-decoration: none;
+  flex: none;
+  transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
 }
-.info-tip:hover .info-tip-dot, .info-tip:focus-visible .info-tip-dot, .info-tip:focus-within .info-tip-dot { color: var(--accent); }
+.info-link { margin-left: 0.35rem; vertical-align: middle; }
+.info-link:hover, .info-link:focus-visible,
+.fee-info:hover, .fee-info:focus-visible,
+.info-tip:hover .info-tip-dot, .info-tip:focus-visible .info-tip-dot, .info-tip:focus-within .info-tip-dot {
+  color: var(--text-bright);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+@media (pointer: coarse) { .info-link { width: 1.6rem; height: 1.6rem; } }
+.info-tip { position: relative; display: inline-flex; vertical-align: middle; margin-left: 0.4rem; cursor: help; outline: none; }
 .info-tip-pop {
   position: absolute; left: 50%; bottom: calc(100% + 0.55rem); z-index: 70;
   width: max-content; max-width: 19rem;
@@ -1103,7 +1124,7 @@ tbody th {
 }
 td, .isk, dd, .kpi-v, .kpi-sub, .fleet-foot, .flow-figs { font-variant-numeric: tabular-nums; }
 /* Sortable headers (app.js): a pointer, and the direction once sorted. */
-#main-content table:not([data-nosort]) > thead th:not(:empty) { cursor: pointer; user-select: none; }
+#main-content table:not([data-nosort]) > thead th:not(:empty):not([data-nosort]) { cursor: pointer; user-select: none; }
 #main-content table > thead th[aria-sort="ascending"]::after { content: " ▲"; font-size: var(--fs-rel-glyph); }
 #main-content table > thead th[aria-sort="descending"]::after { content: " ▼"; font-size: var(--fs-rel-glyph); }
 /* Tables sit directly on the glass: no zebra striping (the
@@ -4120,10 +4141,15 @@ html[data-scheme="soe"] .searchwrap input[type="text"] { background-image: url("
   border-radius: var(--r-xs);
 }
 .charselector-option:last-child { border-bottom: none; }
+.charselector-option:focus { outline: none; }
 .charselector-option:hover,
 .charselector-option:focus-visible {
   background: var(--row-hover);
   color: var(--text-bright);
+}
+.charselector-option:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline-offset: -1px;
 }
 .charselector-option.active {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
@@ -4163,19 +4189,24 @@ button.charselector-option { background: none; border: none; width: 100%; text-a
   width: max-content;
   max-width: min(28rem, calc(100vw - 1rem));
   max-height: min(20rem, 60vh);
+  scroll-padding-top: 2.6rem;
   overscroll-behavior: contain;
+  background-color: var(--panel);
   color: var(--text);
 }
 .selectlist-search {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
   display: block;
   margin: 0;
   border-width: 0 0 1px;
   border-radius: 0;
 }
-input.charselector-input.selectlist-search { width: 100%; }
+input.charselector-input.selectlist-search {
+  width: 100%;
+  background-color: var(--panel);
+}
 .selectlist-option { white-space: nowrap; }
 .selectlist-option:disabled { color: var(--muted); cursor: default; }
 .selectlist-option:disabled:hover { background: none; color: var(--muted); }
@@ -5579,14 +5610,7 @@ html[data-vision="blueyellow"] .pip-t2 { background: #6b5280; color: #f5ecff; }
 .asset-scope-wrap { display: flex; align-items: center; gap: 0.4rem; width: 100%; min-width: 0; }
 .asset-scope-wrap > .asset-scope { flex: 1 1 auto; min-width: 0; }
 .fee-info-wrap { position: relative; display: inline-flex; flex: none; }
-.fee-info {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 1.25rem; height: 1.25rem; padding: 0; border-radius: 999px;
-  border: 1px solid var(--box-edge); background: transparent;
-  color: var(--muted); font-size: var(--fs-2xs); font-weight: 600;
-  font-style: italic; cursor: help; flex: none;
-}
-.fee-info:hover, .fee-info:focus-visible { color: var(--text-bright); border-color: var(--accent); }
+.fee-info { cursor: help; }
 .fee-info:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fee-info-tip {
   position: absolute; right: 0; top: calc(100% + 0.4rem); z-index: 60;

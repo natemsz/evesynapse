@@ -667,8 +667,8 @@ function renderInspector(t) {
   if (n.build && n.short > 0 && n.path !== "0") {
     var buying = d === "buy";
     html += '<div class="plan-pick" role="group" aria-label="Make or buy">' +
-      '<button type="button" data-plan-make="build"' + (buying ? "" : ' data-active="1"') + ">Build</button>" +
-      '<button type="button" data-plan-make="buy"' + (buying ? ' data-active="1"' : "") + ">Buy</button></div>";
+      '<button type="button" class="chip" data-plan-make="build"' + (buying ? "" : ' data-active="1"') + ">Build</button>" +
+      '<button type="button" class="chip" data-plan-make="buy"' + (buying ? ' data-active="1"' : "") + ">Buy</button></div>";
   }
   var rows = [];
   if (n.build && n.short > 0) {
@@ -769,7 +769,7 @@ function renderBuyList(list, t) {
       "<tbody>" + rows + "</tbody>" +
       '<tfoot><tr><td colspan="3">Total</td><td class="num">' + iskC(total) + "</td></tr></tfoot></table>" +
       (t.complete ? "" : "<p><small>" + t.unpriced + " line(s) have no price data and are not in the total.</small></p>") +
-      '<p><button type="button" id="plan-copy">Copy multibuy list</button></p>';
+      '<p class="plan-buyact"><button type="button" id="plan-copy" class="btn small">Copy multibuy list</button></p>';
   }
 }
 

@@ -128,7 +128,7 @@ func ComputeItemPrice(
 	// A buy-only book with zero sell orders and zero traded history (e.g.
 	// lowball troll bids on Titans, Supercarriers, or AT ships) NEVER
 	// manufactures a Fair Mark; it reports Buy only (Mark = 0, Sell = 0).
-	var mark float64
+	var mark, bookPrice float64
 	switch {
 	case buy > 0 && sell > 0:
 		if hMid > 0 {
@@ -144,15 +144,19 @@ func ComputeItemPrice(
 			pos := markLeanPos(tradePos, leanSell, leanBuy)
 			bookAt := buy + pos*(sell-buy)
 			histAt := hMid + (pos-0.5)*(hSell-hBuy)
+			bookPrice = bookAt
 			mark = clamp(0.5*bookAt+0.5*histAt, buy, sell)
 		} else if buy >= 0.25*sell {
-			mark = 0.5 * (buy + sell)
+			bookPrice = 0.5 * (buy + sell)
+			mark = bookPrice
 		} else {
 			// No traded history and >75% bid-ask spread: do not let a lowball
 			// bid drag Fair Mark down toward the floor.
+			bookPrice = sell
 			mark = sell
 		}
 	case sell > 0:
+		bookPrice = sell
 		if hMid > 0 && hMid < sell {
 			mark = 0.5*sell + 0.5*hMid
 		} else {
@@ -161,6 +165,7 @@ func ComputeItemPrice(
 	default:
 		if hMid > 0 {
 			mark = 0.5*buy + 0.5*hMid
+			bookPrice = mark
 		}
 	}
 
@@ -179,6 +184,7 @@ func ComputeItemPrice(
 		SellRef:           sell,
 		Mark:              mark,
 		MarkUnconstrained: markUnconstrained,
+		BookPrice:         bookPrice,
 		RawBestBuy:        rawBestBuy,
 		RawBestSell:       rawBestSell,
 		AskBest:           askBest,

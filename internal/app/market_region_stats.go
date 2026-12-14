@@ -652,7 +652,7 @@ const typicalTrimSeedKind = "typical_trim_seed"
 // pricingSeedKind prefixes the record of a region's one full rewrite
 // so market_item_prices populates every active type: v1 after schema
 // 205, v2 after schema 213 so every row gains its executable prices.
-const pricingSeedKind = "unified_pricing_seed_v2"
+const pricingSeedKind = "unified_pricing_seed_v3"
 
 // pricingAnchorRewriteKind prefixes the record of a region's one full
 // rewrite after the Layer 2 anchor seed, so every item's ItemPrice is
@@ -663,7 +663,7 @@ const pricingAnchorRewriteKind = "unified_pricing_anchor_rewrite_v1"
 // after schemas 214 and 215 and the value daily backfill, so
 // market_value_moves holds every priced type's value moves before Trends,
 // the watchlist and its alerts read them.
-const valueMovesSeedKind = "value_moves_seed_v1"
+const valueMovesSeedKind = "value_moves_seed_v3"
 
 // anchorsSeeded reports whether the one-time Layer 2 anchor seed has
 // run, remembered once seen.

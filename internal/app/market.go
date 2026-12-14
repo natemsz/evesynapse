@@ -1612,10 +1612,8 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 			diffPct := (o.Price - best) / best * 100
 			if math.Abs(diffPct) < 0.05 {
 				vsBest = "Best"
-			} else if isBuy {
-				vsBest = fmt.Sprintf("%.1f%%", diffPct)
 			} else {
-				vsBest = fmt.Sprintf("+%.1f%%", diffPct)
+				vsBest = fmt.Sprintf("%+.1f%%", diffPct)
 			}
 		}
 		var rng string

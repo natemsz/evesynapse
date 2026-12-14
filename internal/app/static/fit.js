@@ -155,8 +155,7 @@ if (typeof module !== "undefined" && module.exports) {
       pilot: pilotID(),
       clone: cloneID()
     };
-    if (Array.isArray(state.fighterTubes)) payload.fighterTubes = state.fighterTubes.slice();
-    if (Array.isArray(state.fighterTubes)) out.fighterTubes = state.fighterTubes;
+    if (Array.isArray(state.fighterTubes)) out.fighterTubes = state.fighterTubes.slice();
     return out;
   }
   // The damage chart's custom target posts the fit as it stands.
@@ -171,7 +170,14 @@ if (typeof module !== "undefined" && module.exports) {
     simInFlight = true;
     state.name = nameInput ? nameInput.value : (state.name || "");
     var seq = ++simSeq;
-    var payload = simPayload(state.items);
+    var payload;
+    try {
+      payload = simPayload(state.items);
+    } catch (e) {
+      simInFlight = false;
+      simQueued = false;
+      return;
+    }
     endPreview();
     function simDone() {
       simInFlight = false;
@@ -208,12 +214,14 @@ if (typeof module !== "undefined" && module.exports) {
         if (freshRacks) freshRacks.scrollTop = racksScroll;
       }
       reopenWins(openWins);
-      var next = readState();
-      if (next) {
-        next.items = next.items || [];
-        next.charges = next.charges || {};
-        state = next;
-        normItems();
+      if (!simQueued) {
+        var next = readState();
+        if (next) {
+          next.items = next.items || [];
+          next.charges = next.charges || {};
+          state = next;
+          normItems();
+        }
       }
       reanchorTip();
       if (window.FitRange) window.FitRange.refresh();
@@ -895,6 +903,19 @@ if (typeof module !== "undefined" && module.exports) {
     pushHistory();
     var tubes = currentTubeState();
     if (tubeNum <= tubes.length) tubes[tubeNum - 1] = 0;
+    state.fighterTubes = tubes;
+    markDirty();
+    simulate();
+  }
+  function moveFighterTube(fromTube, toTube) {
+    if (fromTube < 1 || toTube < 1 || fromTube === toTube) return;
+    pushHistory();
+    var tubes = currentTubeState();
+    var need = Math.max(fromTube, toTube);
+    while (tubes.length < need) tubes.push(0);
+    var tmp = tubes[fromTube - 1];
+    tubes[fromTube - 1] = tubes[toTube - 1];
+    tubes[toTube - 1] = tmp;
     state.fighterTubes = tubes;
     markDirty();
     simulate();
@@ -3709,11 +3730,14 @@ if (typeof module !== "undefined" && module.exports) {
     addItem: addItem,
     cancelStateClick: cancelStateClick,
     checkRestricted: checkRestricted,
+    clearFighterTube: clearFighterTube,
     closeTip: closeTip,
     decItem: decItem,
     endPreview: endPreview,
     inCargo: inCargo,
     jumpToCharge: jumpToCharge,
+    loadFighterTube: loadFighterTube,
+    moveFighterTube: moveFighterTube,
     moveFromCargo: moveFromCargo,
     moveToCargo: moveToCargo,
     phoneOn: phoneOn,

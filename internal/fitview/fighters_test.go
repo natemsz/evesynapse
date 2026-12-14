@@ -24,14 +24,23 @@ func TestFitFighterDeckViewIncludesSpeedAndRecallMode(t *testing.T) {
 				fit.AttrFighterSquadronIsLight:       1,
 				fit.AttrMaxVelocity:                  1500,
 				fit.AttrSignatureRadius:              25,
+				fit.AttrShieldCapacity:               3600,
+				fit.AttrShieldEM:                     1,
+				fit.AttrShieldThermal:                1,
+				fit.AttrShieldKinetic:                0.8,
+				fit.AttrShieldExplosive:              0.8,
 				fit.AttrFighterMWDSpeedBonus:         100,
 				fit.AttrFighterMWDDuration:           15000,
 				fit.AttrFighterAttackMissileMult:     1,
 				fit.AttrFighterAttackMissileDuration: 4000,
+				fit.AttrFighterAttackMissileOptimal:  9600,
+				fit.AttrFighterAttackMissileFalloff:  5000,
+				2227:                                 100,
 			},
 		},
 		TypeEffects: map[int64][]int64{
 			fighterID: {
+				fit.EffectFighterAttack,
 				fit.EffectFighterMWD,
 				fit.EffectFighterMissiles,
 			},
@@ -53,8 +62,10 @@ func TestFitFighterDeckViewIncludesSpeedAndRecallMode(t *testing.T) {
 		gotLabels = append(gotLabels, sub.Label+":"+sub.Value)
 	}
 	joined := strings.Join(gotLabels, " | ")
-	if !strings.Contains(joined, "Speed:1,500 m/s") || !strings.Contains(joined, "Microwarpdrive:3,000 m/s") {
-		t.Fatalf("tube 1 Sub = %q, want Speed and Microwarpdrive figures", joined)
+	for _, want := range []string{"Volley:900", "Damage:EM", "Range:9.6 + 5 km", "Speed:1,500 m/s", "MWD:3,000 m/s (15s)", "Sig:25 m", "Shield EHP:4,000/ea"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("tube 1 Sub = %q, missing %q", joined, want)
+		}
 	}
 
 	// Explicit recall of tube 1 ([0, fighterID]) keeps tube 1 empty.

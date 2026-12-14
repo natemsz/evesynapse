@@ -321,6 +321,29 @@ const (
 	AttrFighterAttackTurretDuration  = 2177
 	AttrFighterMissilesMult          = 2130
 	AttrFighterMissilesDuration      = 2182
+	AttrFighterMissilesRange         = 2149
+	AttrFighterAttackTurretOptimal   = 2175
+	AttrFighterAttackTurretFalloff   = 2176
+	AttrFighterAttackMissileOptimal  = 2236
+	AttrFighterAttackMissileFalloff  = 2237
+	AttrFighterWebPenalty            = 2184
+	AttrFighterWebOptimal            = 2186
+	AttrFighterWebFalloff            = 2187
+	AttrFighterPointRange            = 2204
+	AttrFighterPointStrength         = 2205
+	AttrFighterNeutDuration          = 2208
+	AttrFighterNeutOptimal           = 2209
+	AttrFighterNeutFalloff           = 2210
+	AttrFighterNeutAmount            = 2211
+	AttrFighterECMOptimal            = 2221
+	AttrFighterECMFalloff            = 2222
+	AttrFighterECMGrav               = 2246
+	AttrFighterECMLadar              = 2247
+	AttrFighterECMMag                = 2248
+	AttrFighterECMRadar              = 2249
+	AttrFighterTackleRange           = 2239
+	AttrFighterTackleWebPenalty      = 2242
+	AttrFighterTacklePointStrength   = 2425
 )
 
 var (
@@ -862,6 +885,7 @@ type FighterTube struct {
 	Abilities    []string
 	DPS          float64
 	Volley       float64
+	Mix          DamageMix
 }
 
 // ChargeClip is one module's loaded clip: the charge, how many

@@ -2,6 +2,8 @@ package fitview
 
 import (
 	"fmt"
+	"math"
+	"strings"
 
 	"evesynapse/internal/fit"
 )
@@ -264,8 +266,7 @@ func FitFighterDeckView(res *fit.Result, snap *fit.Snapshot, nameOf func(int64) 
 			if t.DPS > 0 {
 				ft.DPS = FitFmt0(t.DPS) + " DPS"
 			}
-			lines := FitTipLinesCharge(res, snap, t.TypeID, "", 0, FitEffAttrsCharge(res, snap, t.TypeID, "", 0))
-			ft.Sub = FitChipSub(lines)
+			ft.Sub = fighterTubeStats(res, snap, t)
 			ft.Abilities = fighterAbilityViews(snap, t.TypeID, t.Abilities)
 		}
 		deck.Tubes = append(deck.Tubes, ft)
@@ -287,6 +288,219 @@ func FitFighterDeckView(res *fit.Result, snap *fit.Snapshot, nameOf func(int64) 
 		}
 	}
 	return deck
+}
+
+func fighterShieldEHP(eff map[int64]float64) float64 {
+	cap := eff[fit.AttrShieldCapacity]
+	if cap <= 0 {
+		return 0
+	}
+	res := func(attr int64) float64 {
+		v := eff[attr]
+		if v <= 0 {
+			return 1
+		}
+		return v
+	}
+	avg := (res(fit.AttrShieldEM) + res(fit.AttrShieldThermal) + res(fit.AttrShieldKinetic) + res(fit.AttrShieldExplosive)) / 4
+	if avg <= 0 {
+		return cap
+	}
+	return cap / avg
+}
+
+func fighterRangeText(opt, fall float64) string {
+	if opt <= 0 && fall <= 0 {
+		return ""
+	}
+	if fall > 0 {
+		return FitVisualNum(opt/1000) + " + " + FitVisualNum(fall/1000) + " km"
+	}
+	return FitVisualNum(opt/1000) + " km"
+}
+
+func fighterDamageMixLine(m fit.DamageMix) (FitTipLine, bool) {
+	total := m.EM + m.Thermal + m.Kinetic + m.Explosive
+	if total <= 0 {
+		return FitTipLine{}, false
+	}
+	parts := []struct {
+		name, kind string
+		v          float64
+	}{
+		{"EM", "em", m.EM},
+		{"Therm", "thermal", m.Thermal},
+		{"Kin", "kinetic", m.Kinetic},
+		{"Exp", "explosive", m.Explosive},
+	}
+	var labels []string
+	bestKind := "weapon"
+	bestV := 0.0
+	for _, p := range parts {
+		if p.v <= 0 {
+			continue
+		}
+		if p.v > bestV {
+			bestV = p.v
+			bestKind = p.kind
+		}
+		labels = append(labels, p.name)
+	}
+	return FitTipLine{Label: "Damage", Value: strings.Join(labels, "/"), Kind: bestKind}, true
+}
+
+// fighterTubeStats builds the compact combat, mobility, survivability, and
+// electronic-warfare figures displayed inside an armed launch tube card.
+func fighterTubeStats(res *fit.Result, snap *fit.Snapshot, t fit.FighterTube) []FitTipLine {
+	if snap == nil || t.TypeID <= 0 {
+		return nil
+	}
+	eff := FitEffAttrsCharge(res, snap, t.TypeID, "", 0)
+	if eff == nil {
+		return nil
+	}
+	base := snap.Attrs[t.TypeID]
+	on := make(map[string]bool, len(t.Abilities))
+	for _, k := range t.Abilities {
+		on[k] = true
+	}
+	var out []FitTipLine
+	add := func(label, value, class, kind string) {
+		if value != "" {
+			out = append(out, FitTipLine{Label: label, Value: value, Class: class, Kind: kind})
+		}
+	}
+	if t.Volley > 0 {
+		add("Volley", FitFmt0(t.Volley), "", "weapon")
+	}
+	if dl, ok := fighterDamageMixLine(t.Mix); ok {
+		out = append(out, dl)
+	}
+	opt, fall := eff[fit.AttrFighterAttackMissileOptimal], eff[fit.AttrFighterAttackMissileFalloff]
+	if opt <= 0 && fall <= 0 {
+		opt, fall = eff[fit.AttrFighterAttackTurretOptimal], eff[fit.AttrFighterAttackTurretFalloff]
+	}
+	if opt <= 0 && fall <= 0 {
+		opt = eff[fit.AttrFighterMissilesRange]
+	}
+	if rng := fighterRangeText(opt, fall); rng != "" {
+		add("Range", rng, "", "optimal")
+	}
+	n := float64(max(t.Launched, 1))
+	if snap.HasEffect(t.TypeID, fit.EffectFighterWeb) {
+		if pen := math.Abs(eff[fit.AttrFighterWebPenalty]); pen > 0 {
+			v := fmt.Sprintf("-%s%%", FitVisualNum(pen*n))
+			if r := fighterRangeText(eff[fit.AttrFighterWebOptimal], eff[fit.AttrFighterWebFalloff]); r != "" {
+				v += " @ " + r
+			}
+			add("Web", v, "", "ewar")
+		}
+	}
+	if snap.HasEffect(t.TypeID, fit.EffectFighterPoint) {
+		if pts := eff[fit.AttrFighterPointStrength]; pts > 0 {
+			v := fmt.Sprintf("%s pt", FitVisualNum(pts*n))
+			if pts*n != 1 {
+				v += "s"
+			}
+			if r := fighterRangeText(eff[fit.AttrFighterPointRange], 0); r != "" {
+				v += " @ " + r
+			}
+			add("Point", v, "", "ewar")
+		}
+	}
+	if snap.HasEffect(t.TypeID, fit.EffectFighterTackle) {
+		var bits []string
+		if pts := eff[fit.AttrFighterTacklePointStrength]; pts > 0 {
+			bits = append(bits, fmt.Sprintf("%s pts", FitVisualNum(pts*n)))
+		}
+		if pen := math.Abs(eff[fit.AttrFighterTackleWebPenalty]); pen > 0 {
+			bits = append(bits, fmt.Sprintf("-%s%%", FitVisualNum(pen*n)))
+		}
+		if len(bits) > 0 {
+			v := strings.Join(bits, ", ")
+			if r := fighterRangeText(eff[fit.AttrFighterTackleRange], 0); r != "" {
+				v += " @ " + r
+			}
+			add("Tackle", v, "", "ewar")
+		}
+	}
+	if snap.HasEffect(t.TypeID, fit.EffectFighterNeut) {
+		if amt := eff[fit.AttrFighterNeutAmount]; amt > 0 {
+			v := FitVisualNum(amt*n) + " GJ"
+			if dur := eff[fit.AttrFighterNeutDuration] / 1000; dur > 0 {
+				v += "/" + FitVisualNum(dur) + "s"
+			}
+			if r := fighterRangeText(eff[fit.AttrFighterNeutOptimal], eff[fit.AttrFighterNeutFalloff]); r != "" {
+				v += " @ " + r
+			}
+			add("Neut", v, "", "capacitor")
+		}
+	}
+	if snap.HasEffect(t.TypeID, fit.EffectFighterECM) {
+		str := max(eff[fit.AttrFighterECMGrav], max(eff[fit.AttrFighterECMLadar], max(eff[fit.AttrFighterECMMag], eff[fit.AttrFighterECMRadar])))
+		if str > 0 {
+			v := FitVisualNum(str * n)
+			if r := fighterRangeText(eff[fit.AttrFighterECMOptimal], eff[fit.AttrFighterECMFalloff]); r != "" {
+				v += " @ " + r
+			}
+			add("ECM", v, "", "ewar")
+		}
+	}
+	speed := eff[fit.AttrMaxVelocity]
+	if speed > 0 {
+		add("Speed", FitFmt0(speed)+" m/s", FitTipClass(speed, base[fit.AttrMaxVelocity], true), "navigation")
+	}
+	addProp := func(label string, effect int64, bonus, ms float64) {
+		if bonus == 0 || speed <= 0 || !snap.HasEffect(t.TypeID, effect) {
+			return
+		}
+		v := FitFmt0(speed*(1+bonus/100)) + " m/s"
+		if ms > 0 {
+			v += " (" + FitFmt0(ms/1000) + "s)"
+		}
+		add(label, v, "", "navigation")
+	}
+	addProp("MWD", fit.EffectFighterMWD, eff[fit.AttrFighterMWDSpeedBonus], eff[fit.AttrFighterMWDDuration])
+	addProp("AB", fit.EffectFighterAB, eff[fit.AttrFighterABSpeedBonus], eff[fit.AttrFighterABDuration])
+	addProp("Evasive", fit.EffectFighterEvasive, eff[fit.AttrFighterEvasiveSpeedBonus], eff[fit.AttrFighterEvasiveDuration])
+	if d := eff[fit.AttrFighterMJDDistance]; d > 0 && snap.HasEffect(t.TypeID, fit.EffectFighterMJD) {
+		add("Jump", FitVisualNum(d/1000)+" km", "", "navigation")
+	}
+	if sig := eff[fit.AttrSignatureRadius]; sig > 0 {
+		sigVal := FitFmt0(sig) + " m"
+		if on[fit.FighterAbilityMWD] && eff[fit.AttrFighterMWDSigBonus] != 0 {
+			sigVal = FitFmt0(sig*(1+eff[fit.AttrFighterMWDSigBonus]/100)) + " m (MWD)"
+		} else if on[fit.FighterAbilityEvasive] && eff[fit.AttrFighterEvasiveSigBonus] != 0 {
+			sigVal = FitFmt0(sig*(1+eff[fit.AttrFighterEvasiveSigBonus]/100)) + " m (evading)"
+		}
+		add("Sig", sigVal, FitTipClass(sig, base[fit.AttrSignatureRadius], false), "targeting")
+	}
+	if ehp := fighterShieldEHP(eff); ehp > 0 {
+		add("Shield EHP", FitFmt0(ehp)+"/ea", "", "shield")
+	}
+	return out
+}
+
+// fighterHangarStats builds compact figures for a fighter line in the hangar.
+func fighterHangarStats(res *fit.Result, snap *fit.Snapshot, typeID int64, qty int) []FitTipLine {
+	if snap == nil || typeID <= 0 {
+		return nil
+	}
+	eff := FitEffAttrsCharge(res, snap, typeID, "", 0)
+	if eff == nil {
+		return nil
+	}
+	var out []FitTipLine
+	if speed := eff[fit.AttrMaxVelocity]; speed > 0 {
+		out = append(out, FitTipLine{Label: "Speed", Value: FitFmt0(speed) + " m/s", Kind: "navigation"})
+	}
+	if ehp := fighterShieldEHP(eff); ehp > 0 {
+		out = append(out, FitTipLine{Label: "Shield EHP", Value: FitFmt0(ehp) + "/ea", Kind: "shield"})
+	}
+	if phys, ok := snap.Physics[typeID]; ok && phys.Volume > 0 && qty > 0 {
+		out = append(out, FitTipLine{Label: "Hangar", Value: FitFmt0(phys.Volume*float64(qty)) + " m³", Kind: "cargo"})
+	}
+	return out
 }
 
 // FitFighterLimits lists the Fighters bay's limits: launch tubes,

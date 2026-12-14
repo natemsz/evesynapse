@@ -2106,10 +2106,10 @@ func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID in
 	if bursts != nil && len(bursts.Charges) > 0 {
 		view.BoostDefault = bursts.Charges[0].TypeID
 	}
-	if len(doc.Boosts) > 0 || len(doc.Projected) > 0 {
-		state, _ := json.Marshal(doc) // checked boosts and fleet effects
-		view.StateJSON = string(state)
-	}
+	// Re-marshal after LoadFitRun sanitized doc against the snapshot
+	// (fighter tubes, fitted slot caps, boosts, fleet effects).
+	state, _ = json.Marshal(doc)
+	view.StateJSON = string(state)
 	res := run.Compute(doc, doc.Charges)
 	for _, b := range res.Buffs {
 		w := FitBuffWord(bursts, b.ID, b.Value)
@@ -2559,6 +2559,7 @@ func FitBuildGroups(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf m
 		}
 		if fam == FitFamilyFighter {
 			chip.Fighter = fitFighterChip(res, snap, it.TypeID)
+			chip.Sub = fighterHangarStats(res, snap, it.TypeID, it.Qty)
 		}
 		if fam == FitFamilySubsystem && snap != nil {
 			chip.SubSlot = int64(snap.Attrs[it.TypeID][fit.AttrSubSystemSlot])

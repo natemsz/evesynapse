@@ -289,17 +289,29 @@ func (f *fitting) fighterStats() {
 
 		perMemberDPS := 0.0
 		perMemberVolley := 0.0
+		var perMemberMix DamageMix
 		if attackCycle > 0 && attackVolley > 0 {
 			perMemberDPS += attackVolley / attackCycle
 			perMemberVolley += attackVolley
+			perMemberMix.add(get, [4]int64(attackDamage), ent.get(snap, attackMult)/attackCycle)
 		}
 		if salvoCycle > 0 && salvo > 0 {
 			perMemberDPS += salvo / salvoCycle
 			perMemberVolley += salvo
+			perMemberMix.add(get, [4]int64(fighterMissilesDamage), ent.get(snap, AttrFighterMissilesMult)/salvoCycle)
 		}
 		if bombCycle > 0 && bomb > 0 {
 			perMemberDPS += bomb / bombCycle
 			perMemberVolley += bomb
+			perMemberMix.add(func(a int64) float64 { return snap.Attrs[bombType][a] }, [4]int64(bombDamage), 1/bombCycle)
+		}
+		scaleMix := func(n float64) DamageMix {
+			return DamageMix{
+				EM:        perMemberMix.EM * n,
+				Thermal:   perMemberMix.Thermal * n,
+				Kinetic:   perMemberMix.Kinetic * n,
+				Explosive: perMemberMix.Explosive * n,
+			}
 		}
 
 		if explicitMode {
@@ -333,6 +345,7 @@ func (f *fitting) fighterStats() {
 						Abilities:    ent.abilities,
 						DPS:          float64(members) * perMemberDPS,
 						Volley:       float64(members) * perMemberVolley,
+						Mix:          scaleMix(float64(members)),
 					}
 				}
 			}
@@ -368,6 +381,7 @@ func (f *fitting) fighterStats() {
 						Abilities:    ent.abilities,
 						DPS:          float64(members) * perMemberDPS,
 						Volley:       float64(members) * perMemberVolley,
+						Mix:          scaleMix(float64(members)),
 					}
 					nextAutoTube++
 				}

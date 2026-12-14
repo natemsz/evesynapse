@@ -1646,8 +1646,8 @@ dialog.lo-delete-modal::backdrop {
    While something is dragged, the places that take it glow and
    the rest dim; the one under the pointer is marked. */
 .fit-group.drop-ok { outline: 1px dashed var(--success); outline-offset: 2px; }
-.fit-group.drop-over, .fit-chip.drop-over, .fit-slot-empty.drop-over { outline: 2px solid var(--success); outline-offset: 1px; }
-.fit-chip.drop-ok, .fit-slot-empty.drop-ok { border-color: var(--success); }
+.fit-group.drop-over, .fit-chip.drop-over, .fit-slot-empty.drop-over, .fit-tube.drop-over { outline: 2px solid var(--success); outline-offset: 1px; }
+.fit-chip.drop-ok, .fit-slot-empty.drop-ok, .fit-tube.drop-ok { border-color: var(--success); }
 .fit-chip.drop-dim, .fit-slot-empty.drop-dim { opacity: 0.45; }
 .fit-vslot.drop-over { box-shadow: 0 0 16px rgba(255, 184, 77, 0.9); }
 /* The closed cargo hold's corner button takes a drop like the open
@@ -1659,7 +1659,7 @@ dialog.lo-delete-modal::backdrop {
 .fit-kv dt > .fit-g { margin-right: 0.35rem; }
 .fit-visual.drop-over { border-radius: 50%; box-shadow: 0 0 0 2px var(--success), 0 0 24px color-mix(in srgb, var(--success) 35%, transparent); }
 .fit-chip[data-fit-rowtype] { cursor: grab; }
-.fit-chip.drag-src { opacity: 0.4; }
+.fit-chip.drag-src, .fit-tube.drag-src { opacity: 0.4; }
 .suggest.fit-list-dragging { opacity: 0; pointer-events: none; }
 .fbt-row, .fit-chip[data-fit-rowtype] { -webkit-user-select: none; user-select: none; }
 html.fit-dragging, html.fit-dragging * { -webkit-user-select: none; user-select: none; cursor: grabbing; }
@@ -2054,6 +2054,7 @@ span.fit-ftr-ab { cursor: default; }
 .fit-tube.ftr-heavy { --tc: var(--ftr-heavy); }
 .fit-tube.ftr-support { --tc: var(--ftr-support); }
 .fit-tube.is-armed {
+  cursor: grab;
   border-left: 3px solid var(--tc, var(--accent));
   background:
     linear-gradient(135deg, color-mix(in srgb, var(--tc, var(--accent)) 14%, transparent), transparent 65%),
@@ -2114,7 +2115,7 @@ span.fit-ftr-ab { cursor: default; }
   flex: none; font-family: var(--font-num); font-weight: var(--fw-num);
   font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--gold);
 }
-.fit-tube .fit-chip-sub { font-size: var(--fs-xs); gap: 0.15rem 0.65rem; }
+.fit-tube .fit-chip-sub { font-size: var(--fs-xs); gap: 0.2rem 0.65rem; flex-wrap: wrap; }
 .fit-tube-picks {
   display: flex; flex-wrap: wrap; gap: 0.25rem;
 }

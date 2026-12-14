@@ -507,9 +507,48 @@ if (typeof module !== "undefined" && module.exports) {
   // re-post the restored state through simulate(). Capped at 50.
   var past = [];
   var future = [];
+  var localIDInput = document.getElementById("fit-local-id");
+  function getLocalID() {
+    return (saveBtn && saveBtn.getAttribute("data-fit-local-id")) || (localIDInput && localIDInput.value) || "0";
+  }
+  function setLocalID(v) {
+    var s = String(v || "0");
+    if (localIDInput) localIDInput.value = s;
+    if (saveBtn) saveBtn.setAttribute("data-fit-local-id", s);
+  }
+  function syncShipURL(shipID, localID) {
+    if (!window.history || !window.history.replaceState) return;
+    try {
+      var u = new URL(window.location.href);
+      if (u.pathname !== "/fittings/") return;
+      var lid = parseInt(localID || "0", 10) || 0;
+      if (lid > 0) {
+        u.searchParams.delete("ship");
+        u.searchParams.delete("esi");
+        u.searchParams.delete("public");
+        u.searchParams.delete("share");
+        u.searchParams.set("local", String(lid));
+      } else if (shipID > 0) {
+        u.searchParams.delete("local");
+        u.searchParams.delete("esi");
+        u.searchParams.delete("public");
+        u.searchParams.delete("share");
+        u.searchParams.set("ship", String(shipID));
+      } else {
+        u.searchParams.delete("local");
+        u.searchParams.delete("esi");
+        u.searchParams.delete("public");
+        u.searchParams.delete("share");
+        u.searchParams.delete("ship");
+      }
+      window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+    } catch (e) { /* ignore */ }
+  }
   function snapState() {
     return {
       shipTypeId: state.shipTypeId,
+      localId: getLocalID(),
+      name: nameInput ? nameInput.value : (state.name || ""),
       items: JSON.parse(JSON.stringify(state.items || [])),
       charges: JSON.parse(JSON.stringify(state.charges || {})),
       implants: JSON.parse(JSON.stringify(state.implants || {})),
@@ -521,6 +560,11 @@ if (typeof module !== "undefined" && module.exports) {
   }
   function applySnap(s) {
     state.shipTypeId = s.shipTypeId;
+    if (typeof s.localId !== "undefined") setLocalID(s.localId);
+    if (typeof s.name === "string") {
+      state.name = s.name;
+      if (nameInput) nameInput.value = s.name;
+    }
     state.items = JSON.parse(JSON.stringify(s.items || []));
     state.charges = JSON.parse(JSON.stringify(s.charges || {}));
     state.implants = JSON.parse(JSON.stringify(s.implants || {}));
@@ -529,6 +573,7 @@ if (typeof module !== "undefined" && module.exports) {
     state.env = s.env || 0;
     if (Array.isArray(s.fighterTubes)) state.fighterTubes = s.fighterTubes.slice();
     else delete state.fighterTubes;
+    syncShipURL(state.shipTypeId, s.localId);
     markDirty();
     simulate();
     syncUndoButtons();
@@ -1106,9 +1151,13 @@ if (typeof module !== "undefined" && module.exports) {
     var first = !state.shipTypeId;
     pushHistory();
     state.shipTypeId = it.id;
+    state.name = "";
+    if (nameInput) nameInput.value = "";
+    setLocalID("0");
     state.items = [];
     state.charges = {};
     delete state.fighterTubes;
+    syncShipURL(it.id, "0");
     markDirty();
     simulate();
     syncUndoButtons();

@@ -653,3 +653,49 @@ func TestAbyssalLadderSizeClass(t *testing.T) {
 		t.Error("a type without the primary figure cannot be placed")
 	}
 }
+
+// TestAbyssalRecreationCostReachability: a cheap base module that cannot
+// physically reach a negative-valued primary (stasis webifier speedFactor)
+// or a secondary non-penalty stat (optimal range) must never cap a higher-tier
+// module's estimate.
+func TestAbyssalRecreationCostReachability(t *testing.T) {
+	weights := []db.AbyssalFamilyWeight{
+		{Family: "stasis_web", AttributeID: 20, Weight: 1.0, PenaltyOnly: false},
+		{Family: "stasis_web", AttributeID: 54, Weight: 0.5, PenaltyOnly: false},
+		{Family: "stasis_web", AttributeID: 50, Weight: 0.5, PenaltyOnly: true},
+	}
+	highGood := map[int64]bool{20: true, 54: true, 50: false}
+	factionRanges := map[int64]abyssalRange{
+		20: {MinMult: 0.85, MaxMult: 1.15},
+		54: {MinMult: 0.80, MaxMult: 1.20},
+		50: {MinMult: 0.70, MaxMult: 1.50},
+	}
+	decayedRanges := map[int64]abyssalRange{
+		20: {MinMult: 0.90, MaxMult: 1.07},
+		54: {MinMult: 0.90, MaxMult: 1.07},
+		50: {MinMult: 0.90, MaxMult: 1.30},
+	}
+	target := map[int64]float64{20: -66.93, 54: 15800, 50: 34.77}
+	in := abyssalScoringInputs{
+		Family: "stasis_web", Rolls: target, Ranges: factionRanges,
+		Base:     map[int64]float64{20: -60, 54: 14000, 50: 25},
+		HighGood: highGood, Weights: weights,
+	}
+	sc := scoreAbyssal(in)
+	paths := []abyssalRecreationPath{
+		// Cheap T1 base (-50%, 10 km) + Decayed mutaplasmid: max -53.5% and 10.7 km,
+		// physically unable to reach -66.93% or 15.8 km.
+		{SourceTypeID: 526, BaseTypical: 10000, MutatorTypical: 80000,
+			Base: map[int64]float64{20: -50, 54: 10000, 50: 25}, Ranges: decayedRanges},
+		// Faction base (-60%, 14 km) + Unstable mutaplasmid: max -69% and 16.8 km, reachable.
+		{SourceTypeID: 17559, BaseTypical: 57000000, MutatorTypical: 30000000,
+			Base: map[int64]float64{20: -60, 54: 14000, 50: 25}, Ranges: factionRanges},
+	}
+	cost, _, ok := abyssalRecreationCost(sc, in, target, paths, nil)
+	if !ok {
+		t.Fatal("expected faction path to be reachable")
+	}
+	if cost < 87000000 {
+		t.Fatalf("recreation cost = %.2f ISK, want >= 87M (T1 path must be rejected)", cost)
+	}
+}

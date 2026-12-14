@@ -70,8 +70,8 @@
   {{$full := .Full}}{{range .Rows}}<div class="attr-row{{if .Kind}} k-{{.Kind}}{{end}}">
     <svg class="attr-g" viewBox="0 0 16 16" aria-hidden="true">{{if .Kind}}<use href="#fg-{{.Kind}}"/>{{end}}</svg>
     <span class="attr-k">{{.Label}}</span>
-    <span class="attr-v{{if .Changed}}{{if .Good}} good{{else}} bad{{end}}{{end}}"{{if .BaseValue}} title="Base {{.BaseValue}}"{{end}}>{{.Value}}{{if .Delta}} <small class="attr-delta">{{.Delta}}</small>{{end}}{{if and $full .HasRoll}} <small class="attr-pos">{{.RollPct}}%</small>{{end}}</span>
-    {{if and $full .HasRoll}}<svg class="attr-rollbar" viewBox="0 0 100 1" preserveAspectRatio="none" role="img" aria-label="{{.RollPct}}% of the way to the best roll"><rect class="attr-rollbar-bg" width="100" height="1"/><rect class="attr-rollbar-fill" width="{{.RollPct}}" height="1"/></svg>{{end}}
+    <span class="attr-v{{if .Changed}}{{if .Good}} good{{else}} bad{{end}}{{end}}"{{if .BaseValue}} title="Unmutated base: {{.BaseValue}}"{{end}}>{{.Value}}{{if and $full .BaseValue}} <small class="attr-base">base {{.BaseValue}}</small>{{end}}{{if .Delta}} <small class="attr-delta">{{.Delta}}</small>{{end}}{{if and $full .HasRoll}} <small class="attr-pos">{{.RollPct}}%</small>{{end}}</span>
+    {{if and $full .HasRoll}}<svg class="attr-rollbar" viewBox="0 0 100 1" preserveAspectRatio="none" role="img" aria-label="{{.RollPct}}% of mutaplasmid range{{if .BaseValue}}, unmutated base {{.BaseValue}}{{end}}"><rect class="attr-rollbar-bg" width="100" height="1"/><rect class="attr-rollbar-fill{{if and .Changed (not .Good)}} is-bad{{end}}" width="{{.RollPct}}" height="1"/>{{if .HasBaseRoll}}<line class="attr-rollbar-base" x1="{{.BaseRollPct}}" y1="0" x2="{{.BaseRollPct}}" y2="1" vector-effect="non-scaling-stroke"/>{{end}}</svg>{{end}}
   </div>{{end}}
 </div>{{end}}{{end}}{{end}}
 

@@ -164,7 +164,10 @@ func (s *Sheet) WithValues(vals map[int64]float64) *Sheet {
 			r.Value = FormatValue(r.unitID, r.unitName, v)
 			r.Changed = true
 			if base != 0 {
-				pct := (v - base) / math.Abs(base) * 100
+				// Mutaplasmids scale base attributes by a positive multiplier,
+				// so v/base - 1 tracks magnitude gain even for negative stats
+				// like stasis webifier velocity bonus (-60% -> -66.9% = +11.5%).
+				pct := (v/base - 1) * 100
 				r.Delta = fmt.Sprintf("%+.1f%%", pct)
 				r.Good = (pct > 0) == r.HighIsGood
 			} else {

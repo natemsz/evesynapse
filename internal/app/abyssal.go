@@ -1114,10 +1114,14 @@ func abyssalRecreationCost(sc abyssalScoring, in abyssalScoringInputs, target ma
 	if !sc.HasScore {
 		return 0, 0, false
 	}
-	var primaries []int64
+	// Every scored non-penalty stat must be physically reachable by
+	// the candidate base and mutaplasmid (e.g. both web strength and
+	// optimal range on a stasis webifier). Comparing want/base handles
+	// negative-valued attributes (speedFactor) cleanly.
+	var required []int64
 	for _, a := range sc.Attrs {
-		if a.Scored && a.Primary {
-			primaries = append(primaries, a.AttributeID)
+		if a.Scored && !a.PenaltyOnly {
+			required = append(required, a.AttributeID)
 		}
 	}
 	best := math.Inf(1)
@@ -1126,7 +1130,7 @@ func abyssalRecreationCost(sc abyssalScoring, in abyssalScoringInputs, target ma
 			continue
 		}
 		reachable := true
-		for _, id := range primaries {
+		for _, id := range required {
 			rng, okR := p.Ranges[id]
 			base, okB := p.Base[id]
 			want, okW := target[id]
@@ -1138,7 +1142,8 @@ func abyssalRecreationCost(sc abyssalScoring, in abyssalScoringInputs, target ma
 			if hg, ok := in.HighGood[id]; ok {
 				high = hg
 			}
-			if (high && base*rng.MaxMult < want) || (!high && base*rng.MinMult > want) {
+			needMult := want / base
+			if needMult <= 0 || (high && needMult > rng.MaxMult) || (!high && needMult < rng.MinMult) {
 				reachable = false
 				break
 			}

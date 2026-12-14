@@ -165,6 +165,10 @@ type AttrRow struct {
 	// when it is known (Rolled rows).
 	RollPct int
 	HasRoll bool
+	// BaseRollPct is where the unmutated base stat (1.0x) sits on the
+	// mutaplasmid's 0..100 worst-to-best bar; HasBaseRoll when known.
+	BaseRollPct int
+	HasBaseRoll bool
 }
 
 // ResistRow is one defense layer: its hit points and four resists.

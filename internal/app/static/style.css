@@ -4120,10 +4120,15 @@ html[data-scheme="soe"] .searchwrap input[type="text"] { background-image: url("
   border-radius: var(--r-xs);
 }
 .charselector-option:last-child { border-bottom: none; }
+.charselector-option:focus { outline: none; }
 .charselector-option:hover,
 .charselector-option:focus-visible {
   background: var(--row-hover);
   color: var(--text-bright);
+}
+.charselector-option:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline-offset: -1px;
 }
 .charselector-option.active {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
@@ -4165,7 +4170,7 @@ button.charselector-option { background: none; border: none; width: 100%; text-a
   max-height: min(20rem, 60vh);
   scroll-padding-top: 2.6rem;
   overscroll-behavior: contain;
-  background: var(--bg);
+  background-color: var(--panel);
   color: var(--text);
 }
 .selectlist-search {
@@ -4174,11 +4179,13 @@ button.charselector-option { background: none; border: none; width: 100%; text-a
   z-index: 2;
   display: block;
   margin: 0;
-  background-color: var(--bg);
   border-width: 0 0 1px;
   border-radius: 0;
 }
-input.charselector-input.selectlist-search { width: 100%; }
+input.charselector-input.selectlist-search {
+  width: 100%;
+  background-color: var(--panel);
+}
 .selectlist-option { white-space: nowrap; }
 .selectlist-option:disabled { color: var(--muted); cursor: default; }
 .selectlist-option:disabled:hover { background: none; color: var(--muted); }

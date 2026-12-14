@@ -6775,5 +6775,17 @@
   initChangelogExplorer();
   document.addEventListener("evesynapse:content-ready", initChangelogExplorer);
 
+  // Auto-submit GET filter forms when a select or checkbox changes so
+  // switching Rank by, ISK floor, Hub-only, or Sale mode updates right away.
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t || !t.matches) return;
+    if (!t.matches("select, input[type='checkbox'], input[type='radio']")) return;
+    var form = t.closest("form[data-auto-submit]");
+    if (!form) return;
+    if (typeof form.requestSubmit === "function") form.requestSubmit();
+    else form.submit();
+  });
+
   window.esLive = { mark: mark, settle: settle, drop: drop, reset: reset, flash: flash, pill: pill, stream: stream, seen: seen, retime: retime };
 })();

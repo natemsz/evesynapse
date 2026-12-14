@@ -13,7 +13,7 @@
 
 <div class="l-stack tr-controls l-root">
 <search>
-<form method="get" action="/market/trends/" class="l-panel l-focus tr-filters" aria-label="Market Trends filters">
+<form method="get" action="/market/trends/" class="l-panel l-focus tr-filters" aria-label="Market Trends filters" data-auto-submit>
   <input type="hidden" name="mode" value="{{.Mode}}">
   <input type="hidden" name="period" value="{{.Period}}">
   {{if .Kind}}<input type="hidden" name="kind" value="{{.Kind}}">{{end}}

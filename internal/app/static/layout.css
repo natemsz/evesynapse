@@ -458,7 +458,21 @@ html[data-scheme] .subnav a.active { color: var(--sch-hi); }
 .l-seg[hidden] { display: none; }
 /* The same control as links between views of one page: the current one
    carries aria-current. */
-.l-seg > :is([role="tab"], a) { min-height: 2.25rem; padding: 0 0.9rem; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font: inherit; font-family: var(--font-display); font-synthesis-weight: none; font-weight: var(--fw-display); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; cursor: pointer; }
+.l-seg > :is([role="tab"], a) { position: relative; min-height: 2.25rem; padding: 0 0.9rem; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font: inherit; font-family: var(--font-display); font-synthesis-weight: none; font-weight: var(--fw-display); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; cursor: pointer; }
+.l-seg > :is([role="tab"], a) + :is([role="tab"], a)::before {
+  content: "";
+  position: absolute;
+  left: -0.1rem;
+  top: 24%;
+  bottom: 24%;
+  width: 1px;
+  background: var(--hairline);
+  pointer-events: none;
+}
+.l-seg > :is([role="tab"][aria-selected="true"], a[aria-current])::before,
+.l-seg > :is([role="tab"][aria-selected="true"], a[aria-current]) + :is([role="tab"], a)::before,
+.l-seg > :is([role="tab"], a):hover::before,
+.l-seg > :is([role="tab"], a):hover + :is([role="tab"], a)::before { opacity: 0; }
 .l-seg > a { display: inline-flex; align-items: center; text-decoration: none; }
 .l-seg > :is([role="tab"], a):hover { color: var(--text); background: var(--row-hover); }
 .l-seg > :is([role="tab"][aria-selected="true"], a[aria-current]) { background: var(--sel-bg); color: var(--text-bright); box-shadow: inset 0 0 0 1px var(--sel-edge); }

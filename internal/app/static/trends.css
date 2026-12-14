@@ -49,10 +49,19 @@
   line-height: 1.45;
   color: var(--prose);
 }
-.tr-key-col h3 { margin: 0 0 0.4rem; color: var(--muted); font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.08em; text-transform: uppercase; }
-.tr-key-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
-.tr-key-list li { display: flex; align-items: baseline; gap: 0.5rem; }
-.tr-key-list li strong { color: var(--text); font-weight: 600; white-space: nowrap; }
+.tr-key-col h3 { margin: 0 0 0.5rem; color: var(--gold); font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.08em; text-transform: uppercase; }
+.tr-key-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.45rem 0.85rem;
+  align-items: baseline;
+}
+.tr-key-list li { display: contents; }
+.tr-key-list .tr-sig { justify-self: start; }
+.tr-key-list strong { color: var(--text); font-weight: 600; white-space: nowrap; }
 
 .tr-chip { cursor: default; color: var(--muted); }
 .tr-sym { text-transform: none; }

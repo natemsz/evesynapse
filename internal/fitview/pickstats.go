@@ -14,14 +14,15 @@ type FitPickStat struct {
 	CPU         float64 `json:"cpu,omitempty"`
 	PG          float64 `json:"pg,omitempty"`
 	Calibration float64 `json:"cal,omitempty"`
-	Stat        string  `json:"stat,omitempty"`    // "Optimal 24 km"
-	StatKind    string  `json:"statk,omitempty"`   // the stat's glyph kind (itemsheet.KindForLabel)
-	Tier        string  `json:"tier,omitempty"`    // "" for Tech I
-	Price       string  `json:"price,omitempty"`   // compact ISK, "" when unpriced
-	Estimate    bool    `json:"est,omitempty"`     // price is a stored estimate, not a swept sell
-	Only        string  `json:"only,omitempty"`    // the hulls it is limited to, when the current one is not among them
-	SubSlot     int64   `json:"subslot,omitempty"` // a subsystem's slot kind (one per kind on a hull)
-	ImplantSlot int64   `json:"islot,omitempty"`   // an implant's slot, 1 to 10
+	Stat        string  `json:"stat,omitempty"`      // "Optimal 24 km"
+	StatKind    string  `json:"statk,omitempty"`     // the stat's glyph kind (itemsheet.KindForLabel)
+	Tier        string  `json:"tier,omitempty"`      // "" for Tech I
+	Price       string  `json:"price,omitempty"`     // compact ISK, "" when unpriced
+	Estimate    bool    `json:"est,omitempty"`       // price is a stored estimate, not a swept sell
+	Only        string  `json:"only,omitempty"`      // the hulls it is limited to, when the current one is not among them
+	SubSlot     int64   `json:"subslot,omitempty"`   // a subsystem's slot kind (one per kind on a hull)
+	ImplantSlot int64   `json:"islot,omitempty"`     // an implant's slot, 1 to 10
+	SquadSize   int     `json:"squadSize,omitempty"` // fighter squadron max size (0 for non-fighters)
 }
 
 // FitPickStats reads the stats of a bounded list of types (one
@@ -63,6 +64,7 @@ func (app *Builder) FitPickStats(ctx context.Context, typeIDs []int64, shipTypeI
 			Calibration: attrs[fit.AttrUpgradeCost],
 			SubSlot:     int64(attrs[fit.AttrSubSystemSlot]),
 			ImplantSlot: int64(attrs[FitAttrImplantness]),
+			SquadSize:   int(attrs[fit.AttrFighterSquadronMaxSize]),
 		}
 		for _, l := range FitTipLines(empty, snap, doc, id, "", attrs) {
 			if l.Label != "CPU" && l.Label != "PG" { // the row states those itself

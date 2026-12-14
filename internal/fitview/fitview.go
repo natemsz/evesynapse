@@ -2106,10 +2106,10 @@ func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID in
 	if bursts != nil && len(bursts.Charges) > 0 {
 		view.BoostDefault = bursts.Charges[0].TypeID
 	}
-	if len(doc.Boosts) > 0 || len(doc.Projected) > 0 {
-		state, _ := json.Marshal(doc) // checked boosts and fleet effects
-		view.StateJSON = string(state)
-	}
+	// Re-marshal after LoadFitRun sanitized doc against the snapshot
+	// (fighter tubes, fitted slot caps, boosts, fleet effects).
+	state, _ = json.Marshal(doc)
+	view.StateJSON = string(state)
 	res := run.Compute(doc, doc.Charges)
 	for _, b := range res.Buffs {
 		w := FitBuffWord(bursts, b.ID, b.Value)
@@ -2558,7 +2558,16 @@ func FitBuildGroups(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf m
 			}
 		}
 		if fam == FitFamilyFighter {
-			chip.Fighter = fitFighterChip(res, snap, it.TypeID)
+			fc := fitFighterChip(res, snap, it.TypeID)
+			chip.Fighter = fc
+			if fc != nil {
+				if fc.Reserve <= 0 {
+					// Every fighter of this type sits in launch tubes; none remain in hangar.
+					continue
+				}
+				chip.Qty = fc.Reserve
+			}
+			chip.Sub = fighterHangarStats(res, snap, it.TypeID, chip.Qty)
 		}
 		if fam == FitFamilySubsystem && snap != nil {
 			chip.SubSlot = int64(snap.Attrs[it.TypeID][fit.AttrSubSystemSlot])
@@ -2630,11 +2639,11 @@ func FitBuildGroups(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf m
 	}
 	groups = append(groups, drones)
 	// Fighters only on carriers (or when a fit already lists some).
-	if res.FighterTubes > 0 || fighterCount > 0 {
+	if res.FighterTubes > 0 || res.FightersCarried > 0 || fighterCount > 0 {
 		g := mk(FitFamilyFighter, "Fighters", fighterCount, 0, false)
 		g.Limits = FitFighterLimits(res)
 		g.FighterDeck = FitFighterDeckView(res, snap, nameOf, false)
-		g.Note = fmt.Sprintf("%d/%d tubes · %d carried", res.SquadronsLaunched, res.FighterTubes, res.FightersCarried)
+		g.Note = fmt.Sprintf("%d/%d tubes · %d in hangar", res.SquadronsLaunched, res.FighterTubes, fighterCount)
 		groups = append(groups, g)
 	}
 	// The hold's fill, as the game shows it: volume used of capacity.

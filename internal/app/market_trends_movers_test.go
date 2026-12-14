@@ -622,9 +622,9 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 	}
 	mustContain(t, "clamped mark + 7d spark + split cols + sigma + rvol", body,
 		"1,000.00 ISK", "unconstrained 1,250.00 ISK",
-		"Trend, 7 days", `points="2.0,20.0 98.0,6.0"`,
+		"7d trend", `points="2.0,20.0 98.0,6.0"`,
 		"VWAP 7d vs 30d", ">Signal</th>",
-		`Move (<span class="tr-sym">σ</span>)`, "Vol vs 30d", "1.10σ", "1.33x")
+		`Move (<span class="tr-sym">σ</span>)`, "Volume vs 30d", "1.10σ", "1.33x")
 	// Context-aware Signal dropdown on Rising 7d confirmed offers only rising signals.
 	if strings.Contains(body, `value="Discount"`) || strings.Contains(body, `value="Falling"`) {
 		t.Errorf("rising 7d confirmed Signal dropdown offered falling-only signals")
@@ -635,7 +635,7 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 	if rec30.Code != http.StatusOK {
 		t.Fatalf("GET /market/trends/?period=30 = %d", rec30.Code)
 	}
-	mustContain(t, "30d spark", rec30.Body.String(), "Trend, 30 days", `points="2.0,26.0 98.0,2.0"`)
+	mustContain(t, "30d spark", rec30.Body.String(), "30d trend", `points="2.0,26.0 98.0,2.0"`)
 
 	// 1c) Near-zero values never render as -0.0% or +0.0%.
 	for _, v := range []float64{-0.04, math.Copysign(0, -1), 0.0, 0.04} {

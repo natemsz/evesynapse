@@ -50,9 +50,22 @@
 </search>
 
 <div class="l-cluster tr-modes">
-  <nav class="pilltabs" aria-label="Ranking">{{range .Modes}}<a class="pilltab{{if .Active}} on{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
-  {{if ne .Mode "volatile"}}<nav class="pilltabs" aria-label="Period">{{range .Periods}}<a class="pilltab{{if .Active}} on{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
-  {{if eq .Mode "changes"}}<nav class="pilltabs" aria-label="Kind of change">{{range .Kinds}}<a class="pilltab{{if .Active}} on{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
+  <div class="tr-mode-group">
+    <span class="tr-mode-label">View</span>
+    <nav class="l-seg" aria-label="Ranking">{{range .Modes}}<a href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  </div>
+  {{if ne .Mode "volatile"}}
+  <div class="tr-mode-group">
+    <span class="tr-mode-label">Window</span>
+    <nav class="l-seg" aria-label="Period">{{range .Periods}}<a href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  </div>
+  {{end}}
+  {{if eq .Mode "changes"}}
+  <div class="tr-mode-group">
+    <span class="tr-mode-label">Change</span>
+    <nav class="l-seg" aria-label="Kind of change">{{range .Kinds}}<a href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  </div>
+  {{end}}
 </div>
 </div>
 
@@ -72,6 +85,36 @@
     {{if .MultiHub}}<span class="fchip tr-chip">Multi-hub only</span>{{end}}
     {{if .HideBuyDump}}<span class="fchip tr-chip">Buy-dump hidden</span>{{end}}
   </div>
+  <details class="tr-key">
+    <summary><span class="info-tip-dot" aria-hidden="true">i</span> How to read signals &amp; columns</summary>
+    <div class="tr-key-body">
+      <div class="tr-key-col">
+        <h3>Rising signals</h3>
+        <ul class="tr-key-list">
+          <li><span class="tr-sig tr-sig-Supported">Supported</span><span>Rising trend; current book price is in line with what traders paid this week.</span></li>
+          <li><span class="tr-sig tr-sig-Stretched">Stretched</span><span>Rising trend, but current asks jumped far ahead of the weekly average (chasing risk).</span></li>
+          <li><span class="tr-sig tr-sig-Pullback">Pullback</span><span>Rising trend, and today's book dipped below the weekly average (potential dip entry).</span></li>
+        </ul>
+      </div>
+      <div class="tr-key-col">
+        <h3>Falling &amp; flat signals</h3>
+        <ul class="tr-key-list">
+          <li><span class="tr-sig tr-sig-Falling">Falling</span><span>Falling trend; current book price is in line with the weekly average.</span></li>
+          <li><span class="tr-sig tr-sig-Discount">Discount</span><span>Falling trend, and today's book dropped well below the weekly average.</span></li>
+          <li><span class="tr-sig tr-sig-Rebound">Rebound</span><span>Falling trend, but today's book bounced back above the weekly average.</span></li>
+          <li><span class="tr-sig tr-sig-Range">Range</span><span>Flat market; 7-day and 30-day trade averages are within 2% of each other.</span></li>
+        </ul>
+      </div>
+      <div class="tr-key-col">
+        <h3>Key columns</h3>
+        <ul class="tr-key-list">
+          <li><strong>Move (σ)</strong><span>How many normal swings the price moved. Under 1σ is noise; 1.5σ+ is a real repricing.</span></li>
+          <li><strong>VWAP 7d vs 30d</strong><span>Volume-weighted average price traders actually paid over 7 days vs 30 days.</span></li>
+          <li><strong>Volume vs 30d</strong><span>Units traded per day this week vs the 30-day average (1.5x means 50% busier).</span></li>
+        </ul>
+      </div>
+    </div>
+  </details>
   {{if .Rows}}
   <div class="tw" tabindex="0" role="region" aria-label="Ranked market trends in {{.RegionName}}">
   <table class="tr-table" data-rank="{{.RankCol}}">
@@ -79,18 +122,18 @@
       <tr>
         <th class="mt-num tr-rankcell" title="Rank order">#</th>
         <th class="card-title">Item</th>
-        <th class="mt-num">Estimated value</th>
-        <th class="mt-num tr-chg1{{if or (eq .Mode "volatile") (ne .Period 1)}} opt{{end}}{{if and (ne .Mode "volatile") (eq .Period 1)}} tr-period-on{{end}}">Value, 1d</th>
-        <th class="mt-num tr-chg7{{if and (ne .Mode "volatile") (eq .Period 7)}} tr-period-on{{end}}">Value, 7d</th>
-        <th class="mt-num tr-chg30{{if or (eq .Mode "volatile") (ne .Period 30)}} opt{{end}}{{if and (ne .Mode "volatile") (eq .Period 30)}} tr-period-on{{end}}">Value, 30d</th>
+        <th class="mt-num" title="Estimated value from our pricing engine">Est. value</th>
+        <th class="mt-num tr-chg1{{if or (eq .Mode "volatile") (ne .Period 1)}} opt{{end}}{{if and (ne .Mode "volatile") (eq .Period 1)}} tr-period-on{{end}}" title="Estimated value change over 1 day">1d</th>
+        <th class="mt-num tr-chg7{{if and (ne .Mode "volatile") (eq .Period 7)}} tr-period-on{{end}}" title="Estimated value change over 7 days">7d</th>
+        <th class="mt-num tr-chg30{{if or (eq .Mode "volatile") (ne .Period 30)}} opt{{end}}{{if and (ne .Mode "volatile") (eq .Period 30)}} tr-period-on{{end}}" title="Estimated value change over 30 days">30d</th>
         <th class="tr-trend opt" data-nosort>{{.SparkHeader}}</th>
         <th class="mt-num tr-ma" title="Volume-weighted average trade price over 7 days vs 30 days">VWAP 7d vs 30d</th>
         <th class="tr-sigcol" title="Pairs VWAP 7d vs 30d with credibility-weighted book price vs VWAP (7d) inside the item's 2-sigma volatility band">Signal</th>
         {{if and (eq .Sort "confirmed") (ne .Mode "volatile")}}
         <th class="mt-num tr-sigma" title="Period move divided by expected volatility (ln return / (Volatility 30d * sqrt(days)))">Move (<span class="tr-sym">σ</span>)</th>
-        <th class="mt-num tr-rvol" title="7-day average daily units traded compared to 30-day average">Vol vs 30d</th>
-        <th class="mt-num tr-isk">ISK traded/day</th>
-        <th class="mt-num tr-swing">Volatility (30d)</th>
+        <th class="mt-num tr-rvol" title="7-day average daily units traded compared to 30-day average">Volume vs 30d</th>
+        <th class="mt-num tr-isk" title="7-day average daily ISK traded">ISK/day</th>
+        <th class="mt-num tr-swing" title="30-day daily price volatility">Volatility (30d)</th>
         {{else if eq .Sort "isk_move"}}
         <th class="mt-num tr-iskmove">{{.ISKMoveHeader}}</th>
         <th class="mt-num tr-swing">Volatility (30d)</th>
@@ -100,7 +143,7 @@
         <th class="mt-num">Trades/day</th>
         <th class="mt-num">Spread</th>
         {{else}}
-        <th class="mt-num tr-isk">ISK traded/day</th>
+        <th class="mt-num tr-isk" title="7-day average daily ISK traded">ISK/day</th>
         <th class="mt-num tr-swing">Volatility (30d)</th>
         <th class="mt-num">Trades/day</th>
         {{end}}

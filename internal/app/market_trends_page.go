@@ -467,9 +467,9 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 	view.HideBuyDump = get("flow") == "clean"
 	view.ISKMoveHeader = iskMoveColumnHeader(view.Mode, view.Period)
 	if view.Mode != "volatile" && view.Period != 30 {
-		view.SparkHeader = "Trend, 7 days"
+		view.SparkHeader = "7d trend"
 	} else {
-		view.SparkHeader = "Trend, 30 days"
+		view.SparkHeader = "30d trend"
 	}
 	view.RawMode = view.Sort == moversSortRawPct
 	view.SortLabel = moversSortLabel(view.Sort)

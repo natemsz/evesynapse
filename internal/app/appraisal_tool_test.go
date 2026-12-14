@@ -169,7 +169,7 @@ Unknown Item XYZ x 3`}})
 	// The form rides the shared box kit with its label above the
 	// textarea.
 	mustContain(t, "anonymous appraisal form", body,
-		`<section class="l-panel ap-form">`, `<label class="ap-label" for="ap-items">Items to appraise</label>`,
+		`<section class="l-panel l-focus ap-form">`, `<label class="ap-label" for="ap-items">Items to appraise</label>`,
 		`<section class="l-panel ap-result">`)
 	// The workbench's telemetry cards: every basis total (the
 	// appraisal's own basis highlighted), volume and coverage.

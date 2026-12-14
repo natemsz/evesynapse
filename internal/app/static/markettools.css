@@ -115,10 +115,6 @@
 .sc-mech-insp .sc-node { font-size: var(--fs-sm); white-space: normal; overflow-wrap: anywhere; }
 .sc-open { width: 100%; margin-top: var(--space-3); justify-content: center; }
 
-/* With an opportunity open beside the list, the columns its inspector
-   repeats step out so the rest stays a table. */
-.l-console.sc[data-depth="2"] .sc-table :is(th, td):is(:nth-child(3), :nth-child(4)) { display: none; }
-
 @container page (max-width: 40rem) {
   .sc-mech { flex-basis: 100%; }
   .sc-node { white-space: normal; }

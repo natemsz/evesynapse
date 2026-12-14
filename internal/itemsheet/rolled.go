@@ -167,8 +167,9 @@ func ParseDerived(raw []byte) []AttrRow {
 	}
 	out := make([]AttrRow, 0, len(rows))
 	for _, d := range rows {
+		pct := int(d.Pct*100 + 0.5)
 		out = append(out, AttrRow{Label: d.Label, Value: Number(d.Value), Kind: KindForLabel(d.Label),
-			RollPct: int(d.Pct*100 + 0.5), HasRoll: true, Changed: true, Good: true})
+			RollPct: pct, HasRoll: true, RollBarX: 0, RollBarW: pct, Changed: true, Good: true})
 	}
 	return out
 }
@@ -208,9 +209,13 @@ func BuildRolls(src *Sheet, rolls, pcts map[int64]float64, fb RollFallback) []At
 					BaseValue: row.BaseValue, Delta: row.Delta, Changed: row.Changed, Good: row.Good || !row.Changed,
 					Kind: RowKind(sec.Title, row), RollPct: pct, HasRoll: hasRoll,
 				}
-				if bp, ok := fb.BasePct[row.AttributeID]; ok && hasRoll {
-					ar.BaseRollPct, ar.HasBaseRoll = bp, true
+				baseRaw := row.Raw
+				if row.Changed {
+					baseRaw = row.BaseRaw
 				}
+				applyRollBand(&ar, row.AttributeID, baseRaw, row.HighIsGood, func(v float64) string {
+					return FormatValue(row.unitID, row.unitName, v)
+				}, fb)
 				out = append(out, ar)
 			}
 		}
@@ -246,21 +251,79 @@ func BuildRolls(src *Sheet, rolls, pcts map[int64]float64, fb RollFallback) []At
 				ar.Good = (v > 0) == meta.HighIsGood
 			}
 		}
-		if bp, ok := fb.BasePct[id]; ok && hasRoll {
-			ar.BaseRollPct, ar.HasBaseRoll = bp, true
+		if hasBase {
+			applyRollBand(&ar, id, bv, meta.HighIsGood, Number, fb)
+		} else {
+			applyRollBand(&ar, id, 0, meta.HighIsGood, Number, fb)
 		}
 		out = append(out, ar)
 	}
 	return out
 }
 
+// MutRange is one mutaplasmid attribute's multiplier band [MinMult, MaxMult].
+type MutRange struct {
+	MinMult float64
+	MaxMult float64
+}
+
+// applyRollBand populates WorstValue, BestValue, BaseRollPct, and the
+// diverging SVG bar geometry (RollBarX, RollBarW) on ar.
+func applyRollBand(ar *AttrRow, attrID int64, baseRaw float64, highGood bool, fmtVal func(float64) string, fb RollFallback) {
+	if !ar.HasRoll {
+		return
+	}
+	if rng, ok := fb.Ranges[attrID]; ok {
+		span := rng.MaxMult - rng.MinMult
+		if span > 0 {
+			bp := (1.0 - rng.MinMult) / span
+			if !highGood {
+				bp = 1.0 - bp
+			}
+			if bp >= 0 && bp <= 1 {
+				ar.BaseRollPct = int(math.Round(bp * 100))
+				ar.HasBaseRoll = true
+			}
+			if baseRaw != 0 {
+				vMin, vMax := baseRaw*rng.MinMult, baseRaw*rng.MaxMult
+				if highGood {
+					ar.WorstValue, ar.BestValue = fmtVal(vMin), fmtVal(vMax)
+				} else {
+					ar.WorstValue, ar.BestValue = fmtVal(vMax), fmtVal(vMin)
+				}
+			}
+		}
+	} else if bp, ok := fb.BasePct[attrID]; ok {
+		ar.BaseRollPct, ar.HasBaseRoll = bp, true
+	}
+	if ar.HasBaseRoll {
+		if ar.RollPct >= ar.BaseRollPct {
+			ar.RollBarX = ar.BaseRollPct
+			ar.RollBarW = ar.RollPct - ar.BaseRollPct
+		} else {
+			ar.RollBarX = ar.RollPct
+			ar.RollBarW = ar.BaseRollPct - ar.RollPct
+		}
+		if ar.Changed && ar.RollBarW == 0 {
+			ar.RollBarW = 1
+			if ar.RollBarX >= 100 {
+				ar.RollBarX = 99
+			}
+		}
+	} else {
+		ar.RollBarX = 0
+		ar.RollBarW = ar.RollPct
+	}
+}
+
 // RollFallback is what BuildRolls needs for a rolled attribute the
-// source sheet does not show: the source type's raw values and each
-// attribute's dogma name and direction.
+// source sheet does not show: the source type's raw values, each
+// attribute's dogma name and direction, and the mutaplasmid ranges.
 type RollFallback struct {
 	Base    map[int64]float64
 	Meta    map[int64]AttrMeta
-	BasePct map[int64]int // attribute id -> unmutated 1.0x position on 0..100 roll bar
+	BasePct map[int64]int      // attribute id -> unmutated 1.0x position on 0..100 roll bar
+	Ranges  map[int64]MutRange // attribute id -> mutaplasmid [MinMult, MaxMult]
 }
 
 // AttrMeta is an attribute's dogma name and whether more is better.
@@ -319,41 +382,29 @@ func LoadRolled(ctx context.Context, q RolledQuerier, items []db.AbyssalItem, na
 			}
 		}
 	}
-	// Optional mutaplasmid ranges: places the unmutated 1.0x marker on
-	// each attribute's 0..100 roll bar when the querier provides ranges.
+	// Optional mutaplasmid ranges: places the unmutated 1.0x marker and
+	// worst-to-best endpoints on each attribute's diverging roll bar.
 	type rangeQuerier interface {
 		ListAbyssalRangesForMutator(ctx context.Context, mutatorTypeID int64) ([]db.AbyssalRange, error)
 	}
 	rq, hasRanges := q.(rangeQuerier)
-	basePctByMut := map[int64]map[int64]int{}
-	loadMutBasePct := func(mutID int64) map[int64]int {
+	rangesByMut := map[int64]map[int64]MutRange{}
+	loadMutRanges := func(mutID int64) map[int64]MutRange {
 		if !hasRanges || mutID <= 0 {
 			return nil
 		}
-		if cached, ok := basePctByMut[mutID]; ok {
+		if cached, ok := rangesByMut[mutID]; ok {
 			return cached
 		}
-		m := map[int64]int{}
+		m := map[int64]MutRange{}
 		if rows, err := rq.ListAbyssalRangesForMutator(ctx, mutID); err == nil {
 			for _, rng := range rows {
-				span := rng.MaxMult - rng.MinMult
-				if span <= 0 {
-					continue
-				}
-				bp := (1.0 - rng.MinMult) / span
-				highGood := true
-				if meta, ok := fb.Meta[rng.AttributeID]; ok {
-					highGood = meta.HighIsGood
-				}
-				if !highGood {
-					bp = 1.0 - bp
-				}
-				if bp >= 0 && bp <= 1 {
-					m[rng.AttributeID] = int(math.Round(bp * 100))
+				if rng.MaxMult > rng.MinMult {
+					m[rng.AttributeID] = MutRange{MinMult: rng.MinMult, MaxMult: rng.MaxMult}
 				}
 			}
 		}
-		basePctByMut[mutID] = m
+		rangesByMut[mutID] = m
 		return m
 	}
 	sheets := map[int64]*Sheet{}
@@ -372,7 +423,7 @@ func LoadRolled(ctx context.Context, q RolledQuerier, items []db.AbyssalItem, na
 		if name != nil {
 			r.SourceName, r.MutatorName = name(ab.SourceTypeID), name(ab.MutatorTypeID)
 		}
-		itemFB := RollFallback{Base: baseBySrc[ab.SourceTypeID], Meta: fb.Meta, BasePct: loadMutBasePct(ab.MutatorTypeID)}
+		itemFB := RollFallback{Base: baseBySrc[ab.SourceTypeID], Meta: fb.Meta, Ranges: loadMutRanges(ab.MutatorTypeID)}
 		r.Rows = BuildRolls(src, rolls, ParsePercentiles(ab.Percentiles), itemFB)
 		if ab.Score.Valid {
 			r.Score, r.HasScore = ab.Score.Float64, true

@@ -189,6 +189,25 @@ Fit / Browse tabs wear the same class. The item page
 (`itemTypeDetail.layoutTabs`, items_tabs.go) is the worked example:
 its Overview leads with what that kind of item is looked up for.
 
+### Segmented controls (`.l-seg`)
+
+Use `.l-seg` (layout.css) whenever a page switches between mutually
+exclusive views, windows, or listing states. Never invent page-local
+button rows or custom pill switches for the same pattern.
+
+- **Link mode switches** wrap `<a href="...">` items inside
+  `<nav class="l-seg">` and mark the active link with
+  `aria-current="page"`. Adjacent unselected segments draw a vertical
+  hairline divider automatically.
+- **Labeled switch rows** place one or more `.l-seg` controls in a
+  `.l-seg-row`, each inside `.l-seg-group` with a `.l-seg-label`
+  connected via `aria-labelledby` (avoid redundant `role="navigation"`
+  on `<nav>`). Market Trends (`market_trends.html`) and Abyssal
+  Market (`abyssal_marketplace.html`) are the worked examples.
+- **In-page tablists** use `<div class="l-seg" role="tablist" data-tabs hidden>`
+  with `<button role="tab" aria-selected="true|false" aria-controls="...">`
+  for progressive enhancement without a reload.
+
 ### Expanders (More / Less)
 
 One mechanism for every summary/detail pair: the detail block
@@ -417,17 +436,24 @@ off.
   mutated (abyssal) item's rolls, each an `AttrRow` with its glyph,
   short roll name (`itemsheet.RollLabel`, the names the contract roll
   filters use), value, change and good or bad. Compact
-  (`Rolled.Compact`, `Rolled.Changed`) has no bars, for appraisal lines,
-  item rows and tooltips; full (`Rolled.Full`, `Rolled.DerivedView`)
-  adds where each roll landed in its mutaplasmid's band, as a figure
-  and an SVG bar filled with the `roll-bar-grad` gradient (base.html).
-  Build the view with `itemsheet.LoadRolled(ctx, queries, items,
-  name)`: stored `abyssal_items` rows in, `*itemsheet.Rolled` by item
-  id out (rolls, derived figures, score), each source module's sheet
-  read once. One parser (`ParseRolls`, `ParsePercentiles`,
-  `ParseDerived`) and one score text (`ScoreText` "84 / 100",
-  `ScoreTag` "Roll 84/100") serve every page. Classes: `.attr-rolls`
-  (`--full`), `.attr-delta`, `.attr-pos`, `.attr-rollbar`.
+  (`Rolled.Compact`, `Rolled.Changed`) shows a single scannable line
+  without bars (appraisal lines, marketplace rows, tooltips). Full
+  (`Rolled.Full`, `Rolled.DerivedView`) renders a single-line header
+  (`base -> rolled (+delta)`), a base-anchored diverging SVG bar
+  (track spans mutaplasmid worst-to-best with a vertical base tick;
+  upgrades grow right in green, downgrades grow left in red, plus an
+  endpoint marker at the roll position), and a range footer showing
+  the mutaplasmid's worst value, roll percentile (`Roll 89%`), and
+  best value. Every abyssal surface (item page, contract search
+  drawer, contract detail page, appraisal, abyssal marketplace) renders
+  through `ui-rolls` so rolls never diverge. Build the view with
+  `itemsheet.LoadRolled(ctx, queries, items, name)`: stored
+  `abyssal_items` rows in, `*itemsheet.Rolled` by item id out (rolls,
+  derived figures, score), each source module's sheet read once. One
+  parser (`ParseRolls`, `ParsePercentiles`, `ParseDerived`) and one
+  score text (`ScoreText` "84 / 100", `ScoreTag` "Roll 84/100") serve
+  every page. Classes: `.attr-rolls` (`--full`), `.attr-from`,
+  `.attr-num`, `.attr-delta`, `.attr-rollbar`, `.attr-rollmeta`.
 - **`{{template "ui-item-stats" .}}`** takes an
   `itemsheet.ItemStatsView`: the inspectors' stats block (slot, slot
   counts, resists, top rows), built by `app.buildItemBasicStats(ctx,

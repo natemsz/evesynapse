@@ -49,21 +49,21 @@
 </form>
 </search>
 
-<div class="l-cluster tr-modes">
-  <div class="tr-mode-group">
-    <span class="tr-mode-label">View</span>
-    <nav class="l-seg" aria-label="Ranking">{{range .Modes}}<a href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+<div class="l-seg-row">
+  <div class="l-seg-group">
+    <span class="l-seg-label" id="tr-view-lbl">View</span>
+    <nav class="l-seg" aria-labelledby="tr-view-lbl">{{range .Modes}}<a href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
   </div>
   {{if ne .Mode "volatile"}}
-  <div class="tr-mode-group">
-    <span class="tr-mode-label">Window</span>
-    <nav class="l-seg" aria-label="Period">{{range .Periods}}<a href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  <div class="l-seg-group">
+    <span class="l-seg-label" id="tr-window-lbl">Window</span>
+    <nav class="l-seg" aria-labelledby="tr-window-lbl">{{range .Periods}}<a href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
   </div>
   {{end}}
   {{if eq .Mode "changes"}}
-  <div class="tr-mode-group">
-    <span class="tr-mode-label">Change</span>
-    <nav class="l-seg" aria-label="Kind of change">{{range .Kinds}}<a href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  <div class="l-seg-group">
+    <span class="l-seg-label" id="tr-change-lbl">Change</span>
+    <nav class="l-seg" aria-labelledby="tr-change-lbl">{{range .Kinds}}<a href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
   </div>
   {{end}}
 </div>

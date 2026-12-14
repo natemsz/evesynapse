@@ -446,27 +446,31 @@ html[data-scheme] .subnav a.active { color: var(--sch-hi); }
   .l-grid > .s9 { grid-column: span 9; }
 }
 
-/* Segmented tabs: the look for a [data-tabs] tablist (app.js "Tabs")
-   whose panels are views of one place, like a native segmented
-   control. Without script the tablist stays hidden and every panel
-   shows under its own heading; with it, .tabs-on lands on the
-   container and the panels' .l-tab-h headings step aside, since
-   the selected segment names the panel. A tablist set in a toolbar
-   with other controls puts .tabs-on on the toolbar, and the panels
-   that follow it read the same. */
-.l-seg { display: inline-flex; flex-wrap: wrap; gap: 0.2rem; margin: 0 0 var(--space-3); padding: 0.2rem; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); }
+/* Segmented controls (.l-seg): the one shared control for switching
+   views or modes of one page, both for [data-tabs] tablists (app.js
+   "Tabs") and for server-linked mode bars (aria-current on the active
+   link). Without script a [data-tabs] tablist stays hidden and every
+   panel shows under its own heading; with it, .tabs-on lands on the
+   container and the panels' .l-tab-h headings step aside. Pair labeled
+   groups inside .l-seg-row > .l-seg-group (.l-seg-label + .l-seg). */
+.l-seg-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.l-seg-group { display: inline-flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.l-seg-label { color: var(--muted); font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.l-seg { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; margin: 0 0 var(--space-3); padding: 0.2rem; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); }
+.l-seg-group > .l-seg, .l-seg-row > .l-seg { margin: 0; }
 .l-seg[hidden] { display: none; }
 /* The same control as links between views of one page: the current one
    carries aria-current. */
 .l-seg > :is([role="tab"], a) { position: relative; min-height: 2.25rem; padding: 0 0.9rem; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font: inherit; font-family: var(--font-display); font-synthesis-weight: none; font-weight: var(--fw-display); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; cursor: pointer; }
+.l-seg-group > .l-seg > :is([role="tab"], a), .l-seg-row > .l-seg > :is([role="tab"], a) { min-height: 2rem; padding: 0 0.75rem; }
 .l-seg > :is([role="tab"], a) + :is([role="tab"], a)::before {
   content: "";
   position: absolute;
-  left: -0.1rem;
-  top: 24%;
-  bottom: 24%;
+  left: -0.125rem;
+  top: 22%;
+  bottom: 22%;
   width: 1px;
-  background: var(--hairline);
+  background: color-mix(in srgb, var(--text) 18%, transparent);
   pointer-events: none;
 }
 .l-seg > :is([role="tab"][aria-selected="true"], a[aria-current])::before,

@@ -169,6 +169,15 @@ type AttrRow struct {
 	// mutaplasmid's 0..100 worst-to-best bar; HasBaseRoll when known.
 	BaseRollPct int
 	HasBaseRoll bool
+	// RollBarX and RollBarW are the 0..100 SVG bar fill origin and width.
+	// When HasBaseRoll is true the bar diverges from BaseRollPct to RollPct;
+	// otherwise it spans 0..RollPct.
+	RollBarX int
+	RollBarW int
+	// WorstValue and BestValue are the formatted endpoints of the
+	// mutaplasmid's roll range for this attribute (worst on left, best on right).
+	WorstValue string
+	BestValue  string
 }
 
 // ResistRow is one defense layer: its hit points and four resists.

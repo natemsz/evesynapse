@@ -48,7 +48,7 @@ type moversFloorChoice struct {
 }
 
 var moversSortChoices = []moversFloorChoice{
-	{moversSortConfirmed, "Trend strength"},
+	{moversSortConfirmed, "Trend strength (σ)"},
 	{moversSortISKMove, "Biggest ISK shift"},
 	{moversSortRawPct, "Raw % move"},
 }
@@ -152,12 +152,15 @@ func periodMoveSigma(mode string, period int, sortBy string, score float64, chg1
 }
 
 func moversRankSummary(mode, sortBy string, period int) string {
+	if mode == "changes" {
+		return "Items whose VWAP trend, supply, or book spread shifted sharply over the selected period. All figures are precomputed from regional sweeps and trade history."
+	}
 	switch sortBy {
 	case moversSortISKMove:
 		if mode == "volatile" {
-			return "Trusted two-sided markets ranked by daily ISK swing (price times daily units times 30-day volatility)."
+			return "Trusted two-sided markets ranked by daily ISK swing (price times daily units times 30-day volatility). All figures are precomputed from regional sweeps and trade history."
 		}
-		return "Trusted two-sided markets ranked by daily ISK repriced over the selected period."
+		return "Trusted two-sided markets ranked by daily ISK repriced over the selected period. All figures are precomputed from regional sweeps and trade history."
 	case moversSortRawPct:
 		if mode == "volatile" {
 			return "All markets clearing the activity floors ranked by 30-day volatility, with warning badges shown."
@@ -165,12 +168,12 @@ func moversRankSummary(mode, sortBy string, period int) string {
 		return "All markets clearing the activity floors ranked by raw % move, with warning badges for thin or one-hub moves."
 	default:
 		if mode == "volatile" {
-			return "Trusted two-sided markets ranked by Volatility (30d)."
+			return "Trusted two-sided markets ranked by Volatility (30d). All figures are precomputed from regional sweeps and trade history."
 		}
 		if period == 1 {
-			return "Confirmed 1-day moves ranked by Strength (move in standard deviations, σ). Requires a real buy book and expanding volume."
+			return "Confirmed 1-day moves ranked by Move (σ), the volatility-adjusted price move. Requires a real buy book and expanding volume."
 		}
-		return "Confirmed trends ranked by Strength (how many normal volatility swings, σ, the price moved). Requires a real buy book, expanding volume, and VWAP trend agreement."
+		return "Confirmed trends ranked by Move (σ), how many normal volatility swings the price moved. Requires a real buy book, expanding volume, and VWAP trend agreement."
 	}
 }
 
@@ -464,9 +467,9 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 	view.HideBuyDump = get("flow") == "clean"
 	view.ISKMoveHeader = iskMoveColumnHeader(view.Mode, view.Period)
 	if view.Mode != "volatile" && view.Period != 30 {
-		view.SparkHeader = "7d trend"
+		view.SparkHeader = "Trend, 7 days"
 	} else {
-		view.SparkHeader = "30d trend"
+		view.SparkHeader = "Trend, 30 days"
 	}
 	view.RawMode = view.Sort == moversSortRawPct
 	view.SortLabel = moversSortLabel(view.Sort)
@@ -752,8 +755,12 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		if sparkPts != "" {
 			row.Line = template.HTML(`<svg class="tr-line ` + sparkDir + `" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="` + template.HTMLEscapeString(sparkPts) + `"/></svg>`)
 		}
-		if r.Spark30d != "" && sparkOn {
-			row.Spark = storedSparkCard(r.Spark30d, r.Low30d, r.High30d, r.Mean30d, view.RegionName)
+		if sparkOn {
+			if view.Mode != "volatile" && view.Period != 30 && r.Spark7d != "" {
+				row.Spark = storedSparkCardPeriod(r.Spark7d, r.Low7d, r.High7d, r.Mean7d, view.RegionName, 7)
+			} else if r.Spark30d != "" {
+				row.Spark = storedSparkCardPeriod(r.Spark30d, r.Low30d, r.High30d, r.Mean30d, view.RegionName, 30)
+			}
 		}
 		if r.Swing30d.Valid {
 			row.Volatility = strconv.FormatFloat(r.Swing30d.Float64, 'f', 1, 64) + "%"

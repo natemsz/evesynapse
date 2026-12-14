@@ -622,9 +622,9 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 	}
 	mustContain(t, "clamped mark + 7d spark + split cols + sigma + rvol", body,
 		"1,000.00 ISK", "unconstrained 1,250.00 ISK",
-		"7d trend", `points="2.0,20.0 98.0,6.0"`,
-		"VWAP 7/30d", ">Signal</th>",
-		"Strength", "Vol 7/30d", "1.10σ", "1.33x")
+		"Trend, 7 days", `points="2.0,20.0 98.0,6.0"`,
+		"VWAP 7d vs 30d", ">Signal</th>",
+		`Move (<span class="tr-sym">σ</span>)`, "Vol vs 30d", "1.10σ", "1.33x")
 	// Context-aware Signal dropdown on Rising 7d confirmed offers only rising signals.
 	if strings.Contains(body, `value="Discount"`) || strings.Contains(body, `value="Falling"`) {
 		t.Errorf("rising 7d confirmed Signal dropdown offered falling-only signals")
@@ -635,7 +635,7 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 	if rec30.Code != http.StatusOK {
 		t.Fatalf("GET /market/trends/?period=30 = %d", rec30.Code)
 	}
-	mustContain(t, "30d spark", rec30.Body.String(), "30d trend", `points="2.0,26.0 98.0,2.0"`)
+	mustContain(t, "30d spark", rec30.Body.String(), "Trend, 30 days", `points="2.0,26.0 98.0,2.0"`)
 
 	// 1c) Near-zero values never render as -0.0% or +0.0%.
 	for _, v := range []float64{-0.04, math.Copysign(0, -1), 0.0, 0.04} {
@@ -662,14 +662,14 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 		t.Fatalf("GET volatile trends = %d", recVol.Code)
 	}
 	volBody := recVol.Body.String()
-	mustContain(t, "volatile confirmed", volBody, "Volatile Cooling Item", "Trend strength", "Vol (30d)")
+	mustContain(t, "volatile confirmed", volBody, "Volatile Cooling Item", "Trend strength (σ)", "Volatility (30d)")
 
 	// 4) Volatile + raw_pct keeps Volatility (30d) column visible.
 	recVolRaw := get(app, nil, "/market/trends/?mode=volatile&sort=raw_pct")
 	if recVolRaw.Code != http.StatusOK {
 		t.Fatalf("GET volatile raw_pct = %d", recVolRaw.Code)
 	}
-	mustContain(t, "volatile raw_pct", recVolRaw.Body.String(), "Vol (30d)", "22.0%")
+	mustContain(t, "volatile raw_pct", recVolRaw.Body.String(), "Volatility (30d)", "22.0%")
 
 	// 5) ISK move on period=1 displays ISK move (1d) header, gates out untrusted low-confidence items,
 	//    and displays the 1d score (~39.22M for Steady Backed, not 7d ~113.21M).

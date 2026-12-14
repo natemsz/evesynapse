@@ -4187,6 +4187,8 @@ SELECT m.rank, m.score,
        COALESCE(v.spark_30d, '')::text AS spark_30d, COALESCE(v.spark_7d, '')::text AS spark_7d,
        COALESCE(v.low_30d, 0)::double precision AS low_30d,
        COALESCE(v.high_30d, 0)::double precision AS high_30d, COALESCE(v.mean_30d, 0)::double precision AS mean_30d,
+       COALESCE(v.low_7d, 0)::double precision AS low_7d,
+       COALESCE(v.high_7d, 0)::double precision AS high_7d, COALESCE(v.mean_7d, 0)::double precision AS mean_7d,
        COALESCE(v.signal, '')::text AS signal, v.vs_value_pct, v.value_band
 FROM market_movers_ranked m
 JOIN market_region_stats s
@@ -4260,6 +4262,9 @@ type ListRankedMarketMoversRow struct {
 	Low30d            float64         `json:"low_30d"`
 	High30d           float64         `json:"high_30d"`
 	Mean30d           float64         `json:"mean_30d"`
+	Low7d             float64         `json:"low_7d"`
+	High7d            float64         `json:"high_7d"`
+	Mean7d            float64         `json:"mean_7d"`
 	Signal            string          `json:"signal"`
 	VsValuePct        sql.NullFloat64 `json:"vs_value_pct"`
 	ValueBand         sql.NullFloat64 `json:"value_band"`
@@ -4328,6 +4333,9 @@ func (q *Queries) ListRankedMarketMovers(ctx context.Context, arg ListRankedMark
 			&i.Low30d,
 			&i.High30d,
 			&i.Mean30d,
+			&i.Low7d,
+			&i.High7d,
+			&i.Mean7d,
 			&i.Signal,
 			&i.VsValuePct,
 			&i.ValueBand,
@@ -6222,6 +6230,7 @@ sp AS (
 ),
 sp7 AS (
     SELECT x.type_id,
+           MIN(x.lo) AS lo, MIN(x.hi) AS hi, AVG(x.v) AS mean,
            string_agg(
                to_char(2 + x.rn * 96.0 / (x.n - 1), 'FM9990.0') || ',' ||
                to_char(CASE WHEN x.hi > x.lo THEN 26 - (x.v - x.lo) / (x.hi - x.lo) * 24 ELSE 14 END, 'FM9990.0'),
@@ -6240,7 +6249,7 @@ sp7 AS (
     WHERE x.n >= 2
     GROUP BY x.type_id
 )
-INSERT INTO market_value_moves (region_id, type_id, chg_1d, chg_7d, chg_30d, swing_30d, spark_30d, spark_7d, low_30d, high_30d, mean_30d, updated_at,
+INSERT INTO market_value_moves (region_id, type_id, chg_1d, chg_7d, chg_30d, swing_30d, spark_30d, spark_7d, low_30d, high_30d, mean_30d, low_7d, high_7d, mean_7d, updated_at,
                                 ask_chg_1d, ask_chg_7d, ask_chg_30d, bid_chg_1d, bid_chg_7d, bid_chg_30d,
                                 signal, vs_value_pct, value_band)
 SELECT p.region_id, p.type_id,
@@ -6251,7 +6260,7 @@ SELECT p.region_id, p.type_id,
        -- stored at history ingest, else, under 7 traded days, the log
        -- returns of the daily value closes.
        vt.vol,
-       COALESCE(sp.pts, ''), COALESCE(sp7.pts, ''), COALESCE(sp.lo, 0), COALESCE(sp.hi, 0), COALESCE(sp.mean, 0),
+       COALESCE(sp.pts, ''), COALESCE(sp7.pts, ''), COALESCE(sp.lo, 0), COALESCE(sp.hi, 0), COALESCE(sp.mean, 0), COALESCE(sp7.lo, 0), COALESCE(sp7.hi, 0), COALESCE(sp7.mean, 0),
        $1::timestamptz,
        CASE WHEN p.ask_best > 0 AND r.d1_ask > 0 THEN (p.ask_best - r.d1_ask) / r.d1_ask * 100.0 END,
        CASE WHEN p.ask_best > 0 AND r.d7_ask > 0 THEN (p.ask_best - r.d7_ask) / r.d7_ask * 100.0 END,
@@ -6307,6 +6316,7 @@ ON CONFLICT (region_id, type_id) DO UPDATE SET
     chg_1d = EXCLUDED.chg_1d, chg_7d = EXCLUDED.chg_7d, chg_30d = EXCLUDED.chg_30d,
     swing_30d = EXCLUDED.swing_30d, spark_30d = EXCLUDED.spark_30d, spark_7d = EXCLUDED.spark_7d,
     low_30d = EXCLUDED.low_30d, high_30d = EXCLUDED.high_30d, mean_30d = EXCLUDED.mean_30d,
+    low_7d = EXCLUDED.low_7d, high_7d = EXCLUDED.high_7d, mean_7d = EXCLUDED.mean_7d,
     updated_at = EXCLUDED.updated_at,
     ask_chg_1d = EXCLUDED.ask_chg_1d, ask_chg_7d = EXCLUDED.ask_chg_7d, ask_chg_30d = EXCLUDED.ask_chg_30d,
     bid_chg_1d = EXCLUDED.bid_chg_1d, bid_chg_7d = EXCLUDED.bid_chg_7d, bid_chg_30d = EXCLUDED.bid_chg_30d,

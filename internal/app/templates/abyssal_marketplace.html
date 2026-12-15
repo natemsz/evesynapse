@@ -142,8 +142,8 @@
         <td class="mt-num">
           {{if .Listed}}
           <div class="abm-statuscell">
-            <span class="ai-state is-open">{{if .AskText}}{{.AskText}}{{else}}Listed now{{end}}</span>
-            {{if .DealText}}<small class="{{if .DealGood}}abm-deal-good{{else}}muted{{end}}">{{.DealText}}</small>{{end}}
+            {{if .AskText}}<span class="abm-estnum">{{.AskText}}</span>{{else}}<span class="ai-state">Listed now</span>{{end}}
+            {{if .DealText}}<small class="{{if .DealGood}}abm-deal-good{{else if .DealBad}}abm-deal-bad{{else}}muted{{end}}">{{.DealText}}</small>{{end}}
             <a class="btn btn-quiet small abm-openbtn" href="{{.ContractHref}}">Contract</a>
           </div>
           {{else}}

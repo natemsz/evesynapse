@@ -69,6 +69,7 @@ type abyssalMarketRow struct {
 	AskKind      string
 	DealText     string
 	DealGood     bool
+	DealBad      bool
 	LastSeen     string
 	Rolls        itemsheet.RollsView
 }
@@ -481,7 +482,8 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 			if r.EstValue.Valid && r.EstValue.Float64 > 0 && r.OpenPrice > 0 {
 				diff := (r.OpenPrice - r.EstValue.Float64) / r.EstValue.Float64 * 100
 				row.DealText = fmt.Sprintf("%+.0f%% vs est.", diff)
-				row.DealGood = diff <= -10
+				row.DealGood = diff <= -5
+				row.DealBad = diff >= 5
 			}
 		}
 		if rolled := rolledByID[r.ItemID]; rolled != nil {

@@ -1214,7 +1214,8 @@
 .abm-estnum { font-family: var(--font-num); font-weight: var(--fw-num); color: var(--text-bright); }
 .abm-statuscell { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 0.15rem; }
 .abm-openbtn { margin-top: 0.15rem; }
-.abm-deal-good { color: var(--deal); }
+.abm-deal-good { color: var(--v-good, #34d399); font-variant-numeric: tabular-nums; }
+.abm-deal-bad { color: var(--v-bad, #ff7a6b); font-variant-numeric: tabular-nums; }
 .abm-score-high { border-color: color-mix(in srgb, var(--deal) 55%, transparent); color: var(--deal); }
 .abm-score-mid { border-color: color-mix(in srgb, var(--gold) 55%, transparent); color: var(--gold); }
 .abm-empty { margin: var(--space-3) 0; color: var(--muted); }

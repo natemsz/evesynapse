@@ -3552,6 +3552,9 @@ func (app *mod) ladderBasisLabel(ctx context.Context, ab db.AbyssalItem) string 
 	}
 	switch {
 	case ab.MarketBasis == "learned":
+		if ab.LadderLoTypeID == 0 && ab.LadderHiTypeID == 0 {
+			return "priced by the learned stat model from clean listings and sales"
+		}
 		return "priced by the learned stat model from clean listings and sales; ordinary ladder " + out
 	case math.Abs(ab.MarketCalib-1) >= 0.01:
 		out += fmt.Sprintf("; clean contract listings adjust it ×%.2f", ab.MarketCalib)

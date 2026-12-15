@@ -124,4 +124,4 @@ jobs:
             -H "Authorization: token $FORGEJO_TOKEN" \
             -H "Content-Type: application/json" \
             -d "{\"state\":\"$state\",\"context\":\"github/android\",\"description\":\"Android build on GitHub runners\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" \
-            "https://natems.dev/api/v1/repos/EveSynapse/evesynapse/statuses/${{ github.sha }}"
+            "https://forge.natems.dev/api/v1/repos/EveSynapse/evesynapse/statuses/${{ github.sha }}"

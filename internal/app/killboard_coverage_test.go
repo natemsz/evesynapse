@@ -258,7 +258,8 @@ func TestPilotBackfillRestoresPrePermanenceProfile(t *testing.T) {
 	ctx := context.Background()
 	cutoff := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	if _, err := conn.ExecContext(ctx,
-		`UPDATE schema_migrations SET applied_at = $1 WHERE version = 127`, cutoff); err != nil {
+		`INSERT INTO schema_migrations (version, name, applied_at) VALUES (127, 'kill_involvement_permanent', $1)
+		 ON CONFLICT (version) DO UPDATE SET applied_at = EXCLUDED.applied_at`, cutoff); err != nil {
 		t.Fatalf("set involvement cutoff: %v", err)
 	}
 	hist := newFakeZkillHistory(map[string]string{

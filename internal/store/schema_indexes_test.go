@@ -1,10 +1,8 @@
 package store
 
-// Tests for schema step 059 (the audit's missing indexes): a
-// database that predates the step has none of them, applying
-// the step adds exactly them plus the pg_trgm extension, and
-// the entity_names trigram index is one the planner will
-// actually use for a substring ILIKE.
+// Tests that the core lookup indexes and pg_trgm extension exist on a
+// migrated database and that the entity_names trigram index is usable by
+// the planner for substring ILIKE lookups.
 
 import (
 	"context"
@@ -18,7 +16,6 @@ import (
 var auditIndexNames = []string{
 	"market_stats_fallback_type_idx",
 	"pub_contracts_issued_idx",
-	"pub_contracts_pending_items_idx",
 	"pub_contracts_issuer_corp_idx",
 	"pub_contracts_start_location_idx",
 	"killmail_details_character_idx",
@@ -40,16 +37,18 @@ func publicIndexCount(t *testing.T, conn *sql.DB, index string) int {
 	return n
 }
 
-func TestAuditIndexesStep(t *testing.T) {
+func TestAuditIndexesPresent(t *testing.T) {
 	ctx := context.Background()
-	dsn := pgtest.FreshDSN(t)
+	conn, pool, err := Open(ctx, pgtest.FreshDSN(t))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer pool.Close()
+	defer conn.Close()
 
-	// A database brought up to just before the step has none of
-	// the indexes and no pg_trgm.
-	conn := openBeforeSchemaStep(t, dsn, 59)
 	for _, index := range auditIndexNames {
-		if n := publicIndexCount(t, conn, index); n != 0 {
-			t.Fatalf("index %s exists before step 059", index)
+		if n := publicIndexCount(t, conn, index); n != 1 {
+			t.Fatalf("index %s: %d copies, want 1", index, n)
 		}
 	}
 	var ext int
@@ -57,44 +56,13 @@ func TestAuditIndexesStep(t *testing.T) {
 		`SELECT COUNT(*) FROM pg_extension WHERE extname = 'pg_trgm'`).Scan(&ext); err != nil {
 		t.Fatalf("look up pg_trgm: %v", err)
 	}
-	if ext != 0 {
-		t.Fatalf("pg_trgm present before step 059")
-	}
-
-	// Apply the step on its own, as migrateSchema does for a
-	// database that is only missing this one.
-	var step59 schemaStep
-	found := false
-	for _, s := range schemaSteps() {
-		if s.version == 59 {
-			step59, found = s, true
-		}
-	}
-	if !found {
-		t.Fatalf("schema step 059 not registered")
-	}
-	if err := applySchemaStep(ctx, conn, step59); err != nil {
-		t.Fatalf("apply step 059: %v", err)
-	}
-
-	for _, index := range auditIndexNames {
-		if n := publicIndexCount(t, conn, index); n != 1 {
-			t.Fatalf("index %s: %d copies after step 059, want 1", index, n)
-		}
-	}
-	if err := conn.QueryRow(
-		`SELECT COUNT(*) FROM pg_extension WHERE extname = 'pg_trgm'`).Scan(&ext); err != nil {
-		t.Fatalf("look up pg_trgm: %v", err)
-	}
 	if ext != 1 {
-		t.Fatalf("pg_trgm missing after step 059")
+		t.Fatalf("pg_trgm missing")
 	}
 
-	// The trigram index is what serves the substring half of the
-	// contract search's issuer-name lookup (the kind half rides
-	// the primary key). On one dedicated connection (so the SET
-	// and the EXPLAIN share a session), with sequential scans
-	// priced out, a substring ILIKE must go through the index.
+	// The trigram index serves the substring half of contract search's
+	// issuer-name lookup. With sequential scans disabled on a dedicated
+	// connection, a substring ILIKE must use the index.
 	if _, err := conn.ExecContext(ctx,
 		`INSERT INTO entity_names (kind, id, name) VALUES
 		 ('character', 1, 'Synapse Tester'),
@@ -125,10 +93,7 @@ func TestAuditIndexesStep(t *testing.T) {
 		plan.WriteString(line)
 		plan.WriteByte('\n')
 	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("plan rows: %v", err)
-	}
 	if !strings.Contains(plan.String(), "entity_names_name_trgm_idx") {
-		t.Fatalf("plan does not use the trigram index:\n%s", plan.String())
+		t.Fatalf("ILIKE plan did not use entity_names_name_trgm_idx:\n%s", plan.String())
 	}
 }

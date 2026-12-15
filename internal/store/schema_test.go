@@ -1,16 +1,19 @@
 package store
 
-// Tests for the schema bootstrap (schema.go): every step is recorded
-// in schema_migrations, a database from before that record existed
-// is adopted without re-running anything, and a step that fails
-// leaves nothing behind.
+// Tests for the schema bootstrap (schema.go): fresh installs apply the
+// squashed 212 baseline plus 213..latest, existing installs at 212+
+// skip the baseline and apply only newer steps, legacy installs below
+// 212 fail fast without mutating the database, re-runs at latest are
+// idempotent, and failing steps roll back atomically.
 
 import (
 	"context"
 	"database/sql"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
+	"time"
 
 	"evesynapse/internal/pgtest"
 )
@@ -24,13 +27,40 @@ func recordedSchemaSteps(t *testing.T, conn *sql.DB) int {
 	return n
 }
 
-// TestEverySchemaFileIsAStep: a file in schema_pg that schemaSteps does
-// not list never runs, and nothing else notices until the table it
-// creates is missing in production.
+func recordedVersions(t *testing.T, conn *sql.DB) []int {
+	t.Helper()
+	rows, err := conn.Query(`SELECT version FROM schema_migrations ORDER BY version`)
+	if err != nil {
+		t.Fatalf("list schema_migrations: %v", err)
+	}
+	defer rows.Close()
+	var out []int
+	for rows.Next() {
+		var v int
+		if err := rows.Scan(&v); err != nil {
+			t.Fatalf("scan version: %v", err)
+		}
+		out = append(out, v)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("rows: %v", err)
+	}
+	return out
+}
+
+// TestEverySchemaFileIsAStep: every file in schema_pg is registered in
+// schemaSteps, and the squashed baseline at 212 is the first step.
 func TestEverySchemaFileIsAStep(t *testing.T) {
-	steps := map[int]bool{}
-	for _, s := range schemaSteps() {
-		steps[s.version] = true
+	steps := schemaSteps()
+	if len(steps) == 0 {
+		t.Fatal("schemaSteps is empty")
+	}
+	if steps[0].version != schemaBaselineVersion || steps[0].name != "baseline" {
+		t.Fatalf("first step = %03d_%s, want %03d_baseline", steps[0].version, steps[0].name, schemaBaselineVersion)
+	}
+	byVersion := map[int]bool{}
+	for _, s := range steps {
+		byVersion[s.version] = true
 	}
 	files, err := os.ReadDir("schema_pg")
 	if err != nil {
@@ -38,7 +68,7 @@ func TestEverySchemaFileIsAStep(t *testing.T) {
 	}
 	for _, f := range files {
 		var v int
-		if _, err := fmt.Sscanf(f.Name(), "%03d_", &v); err != nil || !steps[v] {
+		if _, err := fmt.Sscanf(f.Name(), "%03d_", &v); err != nil || !byVersion[v] {
 			t.Errorf("schema_pg/%s is not a step in schemaSteps", f.Name())
 		}
 	}
@@ -55,59 +85,249 @@ func publicTableCount(t *testing.T, conn *sql.DB, table string) int {
 	return n
 }
 
-// TestSchemaStepsRecordedOnce: a fresh database records every
-// step, and opening it again records nothing more.
-func TestSchemaStepsRecordedOnce(t *testing.T) {
+// TestSchemaFreshInstallAndIdempotentRerun: a fresh database (version 0)
+// applies 212_baseline.sql, records version 212, applies 213..latest,
+// populates seed tables, and re-opening at latest is an idempotent no-op.
+func TestSchemaFreshInstallAndIdempotentRerun(t *testing.T) {
+	ctx := context.Background()
 	dsn := pgtest.FreshDSN(t)
-	want := len(schemaSteps())
-	for pass := 1; pass <= 2; pass++ {
-		conn, pool, err := Open(context.Background(), dsn)
-		if err != nil {
-			t.Fatalf("open %d: %v", pass, err)
-		}
-		got := recordedSchemaSteps(t, conn)
+	steps := schemaSteps()
+
+	conn, pool, err := Open(ctx, dsn)
+	if err != nil {
+		t.Fatalf("first open: %v", err)
+	}
+	gotVersions := recordedVersions(t, conn)
+	if len(gotVersions) != len(steps) {
 		conn.Close()
 		pool.Close()
-		if got != want {
-			t.Fatalf("open %d: %d steps recorded, want %d", pass, got, want)
+		t.Fatalf("first open recorded %d steps, want %d", len(gotVersions), len(steps))
+	}
+	for i, s := range steps {
+		if gotVersions[i] != s.version {
+			conn.Close()
+			pool.Close()
+			t.Fatalf("recorded version[%d] = %d, want %d", i, gotVersions[i], s.version)
+		}
+	}
+
+	// Verify seed tables from 212_baseline.sql are populated.
+	for _, tbl := range []string{
+		"abyssal_family_weights",
+		"kill_archive_restore_state",
+		"kill_feed_backfill_state",
+		"kill_stats_rebuild_state",
+		"market_baskets",
+		"market_basket_items",
+	} {
+		var n int
+		if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+tbl).Scan(&n); err != nil {
+			t.Fatalf("count %s: %v", tbl, err)
+		}
+		if n == 0 {
+			t.Errorf("seed table %s is empty after fresh install", tbl)
+		}
+	}
+
+	// Snapshot applied_at timestamps before reopening.
+	firstApplied := make(map[int]time.Time, len(steps))
+	rows, err := conn.QueryContext(ctx, `SELECT version, applied_at FROM schema_migrations`)
+	if err != nil {
+		t.Fatalf("read applied_at: %v", err)
+	}
+	for rows.Next() {
+		var v int
+		var at time.Time
+		if err := rows.Scan(&v, &at); err != nil {
+			t.Fatalf("scan applied_at: %v", err)
+		}
+		firstApplied[v] = at
+	}
+	rows.Close()
+	conn.Close()
+	pool.Close()
+
+	// Re-open at latest: must be a no-op with identical schema_migrations rows.
+	conn, pool, err = Open(ctx, dsn)
+	if err != nil {
+		t.Fatalf("second open: %v", err)
+	}
+	defer pool.Close()
+	defer conn.Close()
+	if got := recordedSchemaSteps(t, conn); got != len(steps) {
+		t.Fatalf("second open recorded %d steps, want %d", got, len(steps))
+	}
+	rows, err = conn.QueryContext(ctx, `SELECT version, applied_at FROM schema_migrations`)
+	if err != nil {
+		t.Fatalf("re-read applied_at: %v", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var v int
+		var at time.Time
+		if err := rows.Scan(&v, &at); err != nil {
+			t.Fatalf("scan applied_at: %v", err)
+		}
+		if prev, ok := firstApplied[v]; !ok || !prev.Equal(at) {
+			t.Errorf("version %d applied_at changed on idempotent rerun: before=%v after=%v", v, prev, at)
 		}
 	}
 }
 
-// TestSchemaAdoptsDatabaseWithoutRecord: a database created before
-// schema_migrations existed has its tables but no record of them.
-// Opening it must record the steps whose objects are already there
-// without running them again (re-running the baseline would fail
-// on its first CREATE TABLE), and apply only the step it is
-// actually missing.
-func TestSchemaAdoptsDatabaseWithoutRecord(t *testing.T) {
+// TestSchemaUpgradeFrom212: an existing database at v1.0.7.0 (version 212)
+// skips 212_baseline.sql and applies only migrations 213..latest.
+func TestSchemaUpgradeFrom212(t *testing.T) {
+	ctx := context.Background()
 	dsn := pgtest.FreshDSN(t)
-	conn, pool, err := Open(context.Background(), dsn)
+
+	// Build a database standing at version 212 with v1.0.7.0's historical
+	// step name and existing application data.
+	raw, err := sql.Open("pgx", dsn)
 	if err != nil {
-		t.Fatalf("first open: %v", err)
+		t.Fatalf("open raw: %v", err)
 	}
-	// Rewind to an install that stopped one step short and never
-	// had the record: drop the record and the newest step's table.
-	for _, stmt := range []string{`DROP TABLE schema_migrations`, `DROP TABLE clone_names`} {
-		if _, err := conn.Exec(stmt); err != nil {
-			t.Fatalf("%s: %v", stmt, err)
+	if _, err := raw.ExecContext(ctx, schemaMigrationsDDL); err != nil {
+		t.Fatalf("create schema_migrations: %v", err)
+	}
+	baseline := schemaSteps()[0]
+	if baseline.version != schemaBaselineVersion {
+		t.Fatalf("first step version = %d, want %d", baseline.version, schemaBaselineVersion)
+	}
+	for _, stmt := range splitSchemaStatements(baseline.script) {
+		if _, err := raw.ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("apply baseline statement: %v", err)
 		}
 	}
-	conn.Close()
-	pool.Close()
+	oldAppliedAt := time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC)
+	if _, err := raw.ExecContext(ctx,
+		`INSERT INTO schema_migrations (version, name, applied_at) VALUES (212, 'deal_evidence_retire_bp_medians', $1)`,
+		oldAppliedAt,
+	); err != nil {
+		t.Fatalf("record 212: %v", err)
+	}
+	var canaryUserID int64
+	if err := raw.QueryRowContext(ctx, `INSERT INTO users DEFAULT VALUES RETURNING id`).Scan(&canaryUserID); err != nil {
+		t.Fatalf("insert canary user: %v", err)
+	}
+	raw.Close()
 
-	conn, pool, err = Open(context.Background(), dsn)
+	// Opening must skip 212_baseline.sql and apply 213..latest cleanly.
+	conn, pool, err := Open(ctx, dsn)
 	if err != nil {
-		t.Fatalf("reopen without a record: %v", err)
+		t.Fatalf("Open from 212: %v", err)
 	}
 	defer pool.Close()
 	defer conn.Close()
-	if got, want := recordedSchemaSteps(t, conn), len(schemaSteps()); got != want {
-		t.Fatalf("%d steps recorded after adoption, want %d", got, want)
+
+	// Step 212 record must remain untouched (proving baseline was skipped).
+	var gotName string
+	var gotAppliedAt time.Time
+	if err := conn.QueryRowContext(ctx, `SELECT name, applied_at FROM schema_migrations WHERE version = 212`).Scan(&gotName, &gotAppliedAt); err != nil {
+		t.Fatalf("read 212 record: %v", err)
 	}
-	if publicTableCount(t, conn, "clone_names") != 1 {
-		t.Fatal("the missing step's table was not created on reopen")
+	if gotName != "deal_evidence_retire_bp_medians" || !gotAppliedAt.Equal(oldAppliedAt) {
+		t.Errorf("version 212 record changed: name=%q applied_at=%v", gotName, gotAppliedAt)
 	}
+
+	// Canary row must still exist.
+	var userCount int
+	if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE id = $1`, canaryUserID).Scan(&userCount); err != nil {
+		t.Fatalf("check canary user: %v", err)
+	}
+	if userCount != 1 {
+		t.Fatalf("canary user count = %d, want 1", userCount)
+	}
+
+	// All steps 212..latest must be recorded and post-212 schema present.
+	steps := schemaSteps()
+	if got := recordedSchemaSteps(t, conn); got != len(steps) {
+		t.Fatalf("recorded %d steps after upgrade from 212, want %d", got, len(steps))
+	}
+	if publicTableCount(t, conn, "market_sector_heat") != 1 {
+		t.Fatal("post-212 table market_sector_heat was not created on upgrade from 212")
+	}
+}
+
+// TestSchemaLegacyUpgradeStopError: a database at 0 < currentVersion < 212
+// (or with existing tables and no migration record) fails fast without
+// mutating the database, telling the operator to upgrade to v1.0.7.0 first.
+func TestSchemaLegacyUpgradeStopError(t *testing.T) {
+	ctx := context.Background()
+
+	for _, legacyVersion := range []int{1, 150, 211} {
+		t.Run(fmt.Sprintf("version_%d", legacyVersion), func(t *testing.T) {
+			dsn := pgtest.FreshDSN(t)
+			raw, err := sql.Open("pgx", dsn)
+			if err != nil {
+				t.Fatalf("open raw: %v", err)
+			}
+			if _, err := raw.ExecContext(ctx, schemaMigrationsDDL); err != nil {
+				t.Fatalf("create schema_migrations: %v", err)
+			}
+			if _, err := raw.ExecContext(ctx,
+				`INSERT INTO schema_migrations (version, name) VALUES ($1, 'legacy_step')`, legacyVersion,
+			); err != nil {
+				t.Fatalf("seed legacy version: %v", err)
+			}
+			raw.Close()
+
+			conn, pool, err := Open(ctx, dsn)
+			if err == nil {
+				pool.Close()
+				conn.Close()
+				t.Fatalf("Open succeeded on legacy version %d, want upgrade-stop error", legacyVersion)
+			}
+			if !strings.Contains(err.Error(), schemaUpgradeStopTag) || !strings.Contains(err.Error(), "212") {
+				t.Errorf("error %q should mention %s and baseline 212", err.Error(), schemaUpgradeStopTag)
+			}
+
+			// Verify the database was not mutated.
+			check, err := sql.Open("pgx", dsn)
+			if err != nil {
+				t.Fatalf("reopen raw: %v", err)
+			}
+			defer check.Close()
+			gotVersions := recordedVersions(t, check)
+			if len(gotVersions) != 1 || gotVersions[0] != legacyVersion {
+				t.Fatalf("schema_migrations mutated: got %v, want [%d]", gotVersions, legacyVersion)
+			}
+			if publicTableCount(t, check, "users") != 0 {
+				t.Fatal("legacy database was mutated: users table was created")
+			}
+		})
+	}
+
+	t.Run("pre_record_tables", func(t *testing.T) {
+		dsn := pgtest.FreshDSN(t)
+		raw, err := sql.Open("pgx", dsn)
+		if err != nil {
+			t.Fatalf("open raw: %v", err)
+		}
+		if _, err := raw.ExecContext(ctx, `CREATE TABLE users (id BIGINT PRIMARY KEY)`); err != nil {
+			t.Fatalf("create legacy users: %v", err)
+		}
+		raw.Close()
+
+		conn, pool, err := Open(ctx, dsn)
+		if err == nil {
+			pool.Close()
+			conn.Close()
+			t.Fatal("Open succeeded on pre-record legacy database, want upgrade-stop error")
+		}
+		if !strings.Contains(err.Error(), schemaUpgradeStopTag) {
+			t.Errorf("error %q should mention %s", err.Error(), schemaUpgradeStopTag)
+		}
+
+		// schema_migrations must not have been created.
+		check, err := sql.Open("pgx", dsn)
+		if err != nil {
+			t.Fatalf("reopen raw: %v", err)
+		}
+		defer check.Close()
+		if publicTableCount(t, check, "schema_migrations") != 0 {
+			t.Fatal("pre-record legacy database was mutated: schema_migrations was created")
+		}
+	})
 }
 
 // TestSchemaStepIsAtomic: a step is all-or-nothing. When one of
@@ -164,7 +384,7 @@ CREATE TABLE schema_atomic_probe (id BIGINT PRIMARY KEY);`,
 	}
 }
 
-// userOwnedTables are the per-user tables step 007 ties to users.
+// userOwnedTables are per-user tables tied to users with ON DELETE CASCADE.
 var userOwnedTables = []struct {
 	name   string
 	insert string // inserts one row for user $1
@@ -214,216 +434,6 @@ func TestSchemaUserForeignKeys(t *testing.T) {
 	for _, table := range userOwnedTables {
 		if n := rowsForUser(t, conn, table.name, userID); n != 0 {
 			t.Errorf("%s kept %d row(s) of a deleted user", table.name, n)
-		}
-	}
-}
-
-// TestSchemaForeignKeyStepCleansUpOnUpgrade: a database from before
-// step 007 may hold rows whose user is gone. The step removes those,
-// keeps everything else, and leaves the constraint in place.
-func TestSchemaForeignKeyStepCleansUpOnUpgrade(t *testing.T) {
-	ctx := context.Background()
-	dsn := pgtest.FreshDSN(t)
-	conn, pool, err := Open(ctx, dsn)
-	if err != nil {
-		t.Fatalf("first open: %v", err)
-	}
-	// Rewind to before the step: no constraints, no record of it.
-	for _, table := range userOwnedTables {
-		if _, err := conn.Exec(`ALTER TABLE ` + table.name + ` DROP CONSTRAINT ` + table.name + `_user_id_fkey`); err != nil {
-			t.Fatalf("drop %s constraint: %v", table.name, err)
-		}
-	}
-	if _, err := conn.Exec(`DELETE FROM schema_migrations WHERE version = 7`); err != nil {
-		t.Fatalf("forget step 7: %v", err)
-	}
-	const nobody = int64(424242)
-	var userID int64
-	if err := conn.QueryRow(`INSERT INTO users DEFAULT VALUES RETURNING id`).Scan(&userID); err != nil {
-		t.Fatalf("create user: %v", err)
-	}
-	for _, table := range userOwnedTables {
-		for _, owner := range []int64{nobody, userID} {
-			if _, err := conn.Exec(table.insert, owner); err != nil {
-				t.Fatalf("%s: seed row for user %d: %v", table.name, owner, err)
-			}
-		}
-	}
-	conn.Close()
-	pool.Close()
-
-	conn, pool, err = Open(ctx, dsn)
-	if err != nil {
-		t.Fatalf("reopen: %v", err)
-	}
-	defer pool.Close()
-	defer conn.Close()
-	for _, table := range userOwnedTables {
-		if n := rowsForUser(t, conn, table.name, nobody); n != 0 {
-			t.Errorf("%s still holds %d row(s) of a user that does not exist", table.name, n)
-		}
-		if n := rowsForUser(t, conn, table.name, userID); n != 1 {
-			t.Errorf("%s holds %d row(s) of the real user, want 1", table.name, n)
-		}
-		if _, err := conn.Exec(table.insert, nobody); err == nil {
-			t.Errorf("%s accepted an ownerless row after the step", table.name)
-		}
-	}
-}
-
-// TestSchemaBaselineMatchesSequentialSteps verifies that a fresh
-// database initialized via schema_pg_baseline.sql is structurally
-// identical to one built step-by-step from schema_pg/*.sql, and that
-// every step version and seed table matches.
-func TestSchemaBaselineMatchesSequentialSteps(t *testing.T) {
-	ctx := context.Background()
-
-	// DB 1: sequential steps only (bypassing baseline fast path).
-	seqDSN := pgtest.FreshDSN(t)
-	seqConn, err := sql.Open("pgx", seqDSN)
-	if err != nil {
-		t.Fatalf("open seq db: %v", err)
-	}
-	defer seqConn.Close()
-	if _, err := seqConn.ExecContext(ctx, schemaMigrationsDDL); err != nil {
-		t.Fatalf("seq schema_migrations: %v", err)
-	}
-	if err := migrateSchemaSteps(ctx, seqConn); err != nil {
-		t.Fatalf("migrateSchemaSteps: %v", err)
-	}
-
-	// DB 2: normal Open path (uses schema_pg_baseline.sql fast path).
-	baseConn, basePool, err := Open(ctx, pgtest.FreshDSN(t))
-	if err != nil {
-		t.Fatalf("Open baseline db: %v", err)
-	}
-	defer basePool.Close()
-	defer baseConn.Close()
-
-	checks := []struct {
-		name  string
-		query string
-	}{
-		{
-			name:  "extensions",
-			query: `SELECT extname FROM pg_extension ORDER BY extname`,
-		},
-		{
-			name: "sequences",
-			query: `SELECT c.relname || ':' || t.typname || ':' || s.seqstart || ':' || s.seqincrement || ':' || s.seqmin || ':' || s.seqmax || ':' || s.seqcache || ':' || s.seqcycle
-				FROM pg_sequence s
-				JOIN pg_class c ON c.oid = s.seqrelid
-				JOIN pg_type t ON t.oid = s.seqtypid
-				JOIN pg_namespace n ON n.oid = c.relnamespace
-				WHERE n.nspname = 'public'
-				ORDER BY c.relname`,
-		},
-		{
-			name: "columns",
-			query: `SELECT c.relname || '.' || a.attname || ':' || pg_catalog.format_type(a.atttypid, a.atttypmod) || ':' || a.attnotnull || ':' || COALESCE(pg_get_expr(ad.adbin, ad.adrelid), '') || ':' || a.attidentity::text || ':' || a.attgenerated::text
-				FROM pg_attribute a
-				JOIN pg_class c ON c.oid = a.attrelid
-				JOIN pg_namespace n ON n.oid = c.relnamespace
-				LEFT JOIN pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
-				WHERE n.nspname = 'public' AND c.relkind = 'r' AND a.attnum > 0 AND NOT a.attisdropped
-				ORDER BY c.relname, a.attnum`,
-		},
-		{
-			name: "constraints",
-			query: `SELECT c.relname || ':' || con.conname || ':' || pg_get_constraintdef(con.oid, true)
-				FROM pg_constraint con
-				JOIN pg_class c ON c.oid = con.conrelid
-				JOIN pg_namespace n ON n.oid = c.relnamespace
-				WHERE n.nspname = 'public'
-				ORDER BY c.relname, con.conname`,
-		},
-		{
-			name: "indexes",
-			query: `SELECT tc.relname || ':' || ic.relname || ':' || pg_get_indexdef(i.indexrelid)
-				FROM pg_index i
-				JOIN pg_class ic ON ic.oid = i.indexrelid
-				JOIN pg_class tc ON tc.oid = i.indrelid
-				JOIN pg_namespace n ON n.oid = tc.relnamespace
-				WHERE n.nspname = 'public'
-				ORDER BY tc.relname, ic.relname`,
-		},
-		{
-			name: "functions",
-			query: `SELECT p.proname || '(' || pg_get_function_identity_arguments(p.oid) || '):' || pg_get_functiondef(p.oid)
-				FROM pg_proc p
-				JOIN pg_namespace n ON n.oid = p.pronamespace
-				WHERE n.nspname = 'public'
-				  AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
-				ORDER BY p.proname, pg_get_function_identity_arguments(p.oid)`,
-		},
-		{
-			name: "triggers",
-			query: `SELECT c.relname || ':' || t.tgname || ':' || pg_get_triggerdef(t.oid)
-				FROM pg_trigger t
-				JOIN pg_class c ON c.oid = t.tgrelid
-				JOIN pg_namespace n ON n.oid = c.relnamespace
-				WHERE n.nspname = 'public' AND NOT t.tgisinternal
-				ORDER BY c.relname, t.tgname`,
-		},
-		{
-			name:  "schema_migrations",
-			query: `SELECT version::text || ':' || name FROM schema_migrations ORDER BY version`,
-		},
-	}
-
-	queryLines := func(conn *sql.DB, q string) []string {
-		rows, err := conn.QueryContext(ctx, q)
-		if err != nil {
-			t.Fatalf("query failed: %v", err)
-		}
-		defer rows.Close()
-		var out []string
-		for rows.Next() {
-			var s string
-			if err := rows.Scan(&s); err != nil {
-				t.Fatalf("scan: %v", err)
-			}
-			out = append(out, s)
-		}
-		if err := rows.Err(); err != nil {
-			t.Fatalf("rows: %v", err)
-		}
-		return out
-	}
-
-	for _, chk := range checks {
-		want := queryLines(seqConn, chk.query)
-		got := queryLines(baseConn, chk.query)
-		if len(want) != len(got) {
-			t.Errorf("%s count mismatch: sequential=%d baseline=%d", chk.name, len(want), len(got))
-			continue
-		}
-		for i := range want {
-			if want[i] != got[i] {
-				t.Errorf("%s[%d] mismatch:\n  seq:  %s\n  base: %s", chk.name, i, want[i], got[i])
-				break
-			}
-		}
-	}
-
-	// Verify seed tables have identical row counts.
-	for _, tbl := range []string{
-		"abyssal_family_weights",
-		"kill_archive_restore_state",
-		"kill_feed_backfill_state",
-		"kill_stats_rebuild_state",
-		"market_baskets",
-		"market_basket_items",
-	} {
-		var seqN, baseN int
-		if err := seqConn.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+tbl).Scan(&seqN); err != nil {
-			t.Fatalf("seq count %s: %v", tbl, err)
-		}
-		if err := baseConn.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+tbl).Scan(&baseN); err != nil {
-			t.Fatalf("base count %s: %v", tbl, err)
-		}
-		if seqN != baseN || seqN == 0 {
-			t.Errorf("seed table %s row count mismatch: seq=%d base=%d", tbl, seqN, baseN)
 		}
 	}
 }

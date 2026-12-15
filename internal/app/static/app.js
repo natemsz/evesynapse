@@ -5196,8 +5196,8 @@
   function initMatrixRows(root) {
     var rows = root.querySelectorAll(".amx-trow[data-sel], tr[data-row-sel][data-sel]");
     rows.forEach(function (row) {
-      if (row.hasAttribute("data-sel-ready")) return;
-      row.setAttribute("data-sel-ready", "1");
+      if (row._esRowSelWired) return;
+      row._esRowSelWired = true;
       row.addEventListener("click", function (ev) {
         if (ev.target.closest("a, button, input, select, details, summary")) return;
         var sel = window.getSelection && window.getSelection();

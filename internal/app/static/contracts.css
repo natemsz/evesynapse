@@ -973,6 +973,8 @@
 .ab-howto:focus > .ab-howto-tip,
 .ab-howto:focus-within > .ab-howto-tip { display: block; }
 .ab-howto-tip strong { display: block; margin-bottom: 0.35rem; color: var(--text-bright); }
+.ab-howto-tip a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.ab-howto-tip::before { content: ""; position: absolute; left: 0; right: 0; top: -0.5rem; height: 0.5rem; }
 .ab-howto-step { display: block; margin: 0.3rem 0; }
 .ab-howto-math {
   display: block; margin-top: 0.5rem; padding-top: 0.4rem;

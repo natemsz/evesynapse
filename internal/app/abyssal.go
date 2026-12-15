@@ -89,7 +89,7 @@ const (
 	// worker scoring pass: cached-model passes drain multiple chunks
 	// per cycle, while cold-start model refits yield cleanly without
 	// stalling the shared worker loop.
-	abyssalScoreBudgetPerCycle = 20 * time.Second
+	abyssalScoreBudgetPerCycle = 8 * time.Second
 	// abyssalRescoreAge: stored scores of live listings refresh
 	// every three hours so the queue drains inside the window;
 	// departed items stay frozen until a new sighting opens.

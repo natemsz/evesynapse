@@ -1264,7 +1264,6 @@
 .ai-vs-sub { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
 .ai-creator { display: inline-flex; align-items: center; gap: 0.45rem; }
 .ai-creator-pic { border-radius: var(--r-xs); flex: none; }
-.ai-rollkey { margin: var(--space-2) 0 0; }
 
 /* The value chart: our estimate as a line over its likely range,
    each ask a dot, a sold ask filled in the deal colour. The swatch

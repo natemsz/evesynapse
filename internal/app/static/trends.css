@@ -13,11 +13,6 @@
 .tr-filters > .btn { flex: 0 0 auto; min-height: var(--tap); margin-left: auto; }
 .tr-filters > .tr-checks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); flex: 0 1 auto; min-height: var(--tap); }
 .tr-checks label { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--tap); white-space: nowrap; font-size: var(--fs-sm); cursor: pointer; }
-.tr-modes { --l-gap: var(--space-2) var(--space-4); align-items: center; }
-.tr-mode-group { display: inline-flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-.tr-mode-label { color: var(--muted); font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
-.tr-modes .l-seg { margin: 0; }
-.tr-modes .l-seg > a { min-height: 2rem; padding: 0 0.75rem; }
 
 /* Plain-English Signal & column key (collapsible, zero vertical bloat when closed). */
 .tr-key { margin: 0 0 var(--space-2); }

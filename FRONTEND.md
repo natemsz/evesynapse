@@ -189,6 +189,34 @@ Fit / Browse tabs wear the same class. The item page
 (`itemTypeDetail.layoutTabs`, items_tabs.go) is the worked example:
 its Overview leads with what that kind of item is looked up for.
 
+### Segmented filter & mode selectors (`.seg`) and in-page tablists (`.l-seg`)
+
+- **Filter, view, window, and status switches (`.seg`, style.css):**
+  Use `.seg` whenever a page switches between mutually exclusive views,
+  time windows, listing states, or filter type toggles. Joined segments
+  sit inside one bordered box with full-height vertical `1px` dividers
+  and solid accent fill on the selected segment (`.on`,
+  `aria-current="page"`, `aria-selected="true"`, or a checked
+  `<input>`). Never invent page-local pill switches for this pattern.
+  - **Checkbox / multi-toggle groups** wrap `<label>` items inside
+    `<div class="seg ..." role="group">`. Contract Search's
+    `Item Exchange | Auctions | Couriers` bar (`contract_search.html`,
+    `.seg.cs-types`) is the worked example.
+  - **Link mode switches** wrap `<a href="...">` items inside
+    `<nav class="seg">` and mark the active link with `class="on"` and
+    `aria-current="page"`.
+  - **Labeled switch rows** place one or more `.seg` controls inside
+    `.seg-row > .seg-group` with a `.seg-label` linked via
+    `aria-labelledby` (avoid redundant `role="navigation"` on `<nav>`).
+    Add `.seg-row--end` to right-align a switch row above a filter
+    panel. Market Trends (`market_trends.html`) and Abyssal Market
+    (`abyssal_marketplace.html`) are the worked examples.
+- **In-page tablists (`.l-seg`, layout.css):** Reserve `.l-seg` for
+  progressive-enhancement `[data-tabs]` tablists
+  (`<div class="l-seg" role="tablist" data-tabs hidden>`) whose
+  `<button role="tab" aria-selected="true|false" aria-controls="...">`
+  controls toggle local panels without a reload.
+
 ### Expanders (More / Less)
 
 One mechanism for every summary/detail pair: the detail block
@@ -417,17 +445,47 @@ off.
   mutated (abyssal) item's rolls, each an `AttrRow` with its glyph,
   short roll name (`itemsheet.RollLabel`, the names the contract roll
   filters use), value, change and good or bad. Compact
-  (`Rolled.Compact`, `Rolled.Changed`) has no bars, for appraisal lines,
-  item rows and tooltips; full (`Rolled.Full`, `Rolled.DerivedView`)
-  adds where each roll landed in its mutaplasmid's band, as a figure
-  and an SVG bar filled with the `roll-bar-grad` gradient (base.html).
-  Build the view with `itemsheet.LoadRolled(ctx, queries, items,
-  name)`: stored `abyssal_items` rows in, `*itemsheet.Rolled` by item
-  id out (rolls, derived figures, score), each source module's sheet
-  read once. One parser (`ParseRolls`, `ParsePercentiles`,
+  (`Rolled.Compact`, `Rolled.Changed`) shows a single scannable line
+  without bars (appraisal lines, marketplace rows, tooltips). Full
+  (`Rolled.Full`, `Rolled.DerivedView`) renders a single-line header
+  (`base -> rolled (+delta)`), a base-anchored diverging SVG bar
+  (track runs left-to-right from smaller to larger magnitude with a
+  vertical tick at the unmutated `1.0x` base; additions grow right and
+  subtractions grow left, colored green when the move is good and red
+  when it is bad, plus an endpoint pin at the roll position), and a
+  range footer showing the mutaplasmid's lower value, quality
+  percentile (`Roll 89%`), and upper value. Every abyssal surface
+  (item page, contract search drawer, contract detail page, appraisal,
+  abyssal marketplace) renders through `ui-rolls` so rolls never
+  diverge. Build the view with `itemsheet.LoadRolled(ctx, queries,
+  items, name)`: stored `abyssal_items` rows in, `*itemsheet.Rolled`
+  by item id out (rolls, derived figures, score), each source module's
+  sheet read once. One parser (`ParseRolls`, `ParsePercentiles`,
   `ParseDerived`) and one score text (`ScoreText` "84 / 100",
   `ScoreTag` "Roll 84/100") serve every page. Classes: `.attr-rolls`
-  (`--full`), `.attr-delta`, `.attr-pos`, `.attr-rollbar`.
+  (`--full`), `.attr-from`, `.attr-num`, `.attr-delta`,
+  `.attr-rollbar`, `.attr-rollmeta`.
+- **Other shared Abyssal UI elements** (kept in one place so Contract
+  Search, Contract Detail, Abyssal Market, and the Abyssal item page
+  stay identical):
+  - **`{{template "abyssal-howto" "Label"}}`** (`abyssalhowto.html`,
+    `contracts.css`): the dotted pricing explainer label and hover/focus
+    card explaining how EveSynapse prices abyssal modules. Positioned
+    with CSS anchor positioning (`position: absolute` + `@position-try`
+    flip/span fallbacks, never `position: fixed`) so it stays inside the
+    page and narrow inspector panes.
+  - **Per-module roll-band sliders** (`data-ab-roll-form`,
+    `data-ab-sliders`, `.cs-roll-card`, `.cs-roll-track`,
+    `contracts.js`, `contracts.css`): unified single-track dual-thumb
+    native `<input type="range">` sliders hydrated from the versioned
+    roll catalog JSON (`#cs-roll-catalog`), grouped into clean module
+    categories (`<optgroup>`) and sizes so each slider scales to that
+    module's true min-to-max range. Clickable non-mutated variant
+    circle markers (`.cs-roll-mark`) sit directly on the track using a
+    darkening/contrast/desaturation CSS visual filter inside the active
+    range, paired with a 5-point labeled stat scale (`.cs-roll-ticks`)
+    underneath. Contract Search and Abyssal Market share the same
+    markup contract and wiring.
 - **`{{template "ui-item-stats" .}}`** takes an
   `itemsheet.ItemStatsView`: the inspectors' stats block (slot, slot
   counts, resists, top rows), built by `app.buildItemBasicStats(ctx,

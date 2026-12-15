@@ -116,7 +116,6 @@
 <section class="l-panel ai-rolls" aria-labelledby="ai-rolls-h">
   <div class="cd-card-head"><h3 id="ai-rolls-h">Rolls</h3>{{if .HasScore}}<span class="cd-card-id">Roll score {{.ScoreText}}</span>{{end}}</div>
   {{with .Rolled}}{{template "ui-rolls" .Full}}{{end}}
-  <p class="cd-note ai-rollkey">Bars span the mutaplasmid's worst-to-best roll range; the vertical tick marks the unmutated base stat.</p>
   <div class="cd-abnotes">
     {{with .Rolled}}{{template "ui-rolls" .DerivedView}}{{end}}
     {{if .HasEstimate}}<p class="cd-abest">{{template "abyssal-howto" "Our estimate"}}: <strong>{{.Estimate}} ISK</strong>{{if .HasRange}}<span class="muted"> · likely {{.EstLow}} to {{.EstHigh}} ISK</span>{{end}}{{if .BasisLabel}}<span class="cd-abbasis">{{.BasisLabel}}</span>{{end}}</p>{{end}}

@@ -169,7 +169,7 @@ func ParseDerived(raw []byte) []AttrRow {
 	for _, d := range rows {
 		pct := int(d.Pct*100 + 0.5)
 		out = append(out, AttrRow{Label: d.Label, Value: Number(d.Value), Kind: KindForLabel(d.Label),
-			RollPct: pct, HasRoll: true, RollBarX: 0, RollBarW: pct, Changed: true, Good: true})
+			RollPct: pct, RollPos: pct, HasRoll: true, RollBarX: 0, RollBarW: pct, Changed: true, Good: true})
 	}
 	return out
 }
@@ -269,40 +269,51 @@ type MutRange struct {
 
 // applyRollBand populates WorstValue, BestValue, BaseRollPct, and the
 // diverging SVG bar geometry (RollBarX, RollBarW) on ar.
+// applyRollBand populates WorstValue (left/min endpoint), BestValue
+// (right/max endpoint), BaseRollPct, RollPos, and the diverging SVG
+// bar geometry (RollBarX, RollBarW) on ar. The track runs left-to-right
+// from smaller to larger magnitude (MinMult to MaxMult), so adding to
+// a stat extends right from the baseline marker and subtracting extends
+// left, while Good controls green vs red.
 func applyRollBand(ar *AttrRow, attrID int64, baseRaw float64, highGood bool, fmtVal func(float64) string, fb RollFallback) {
 	if !ar.HasRoll {
 		return
 	}
+	pos := ar.RollPct
+	if !highGood {
+		pos = 100 - ar.RollPct
+	}
+	ar.RollPos = pos
 	if rng, ok := fb.Ranges[attrID]; ok {
-		span := rng.MaxMult - rng.MinMult
+		loMult, hiMult := rng.MinMult, rng.MaxMult
+		if loMult > hiMult {
+			loMult, hiMult = hiMult, loMult
+		}
+		span := hiMult - loMult
 		if span > 0 {
-			bp := (1.0 - rng.MinMult) / span
-			if !highGood {
-				bp = 1.0 - bp
-			}
+			bp := (1.0 - loMult) / span
 			if bp >= 0 && bp <= 1 {
 				ar.BaseRollPct = int(math.Round(bp * 100))
 				ar.HasBaseRoll = true
 			}
 			if baseRaw != 0 {
-				vMin, vMax := baseRaw*rng.MinMult, baseRaw*rng.MaxMult
-				if highGood {
-					ar.WorstValue, ar.BestValue = fmtVal(vMin), fmtVal(vMax)
-				} else {
-					ar.WorstValue, ar.BestValue = fmtVal(vMax), fmtVal(vMin)
-				}
+				vMin, vMax := baseRaw*loMult, baseRaw*hiMult
+				ar.WorstValue, ar.BestValue = fmtVal(vMin), fmtVal(vMax)
 			}
 		}
 	} else if bp, ok := fb.BasePct[attrID]; ok {
+		if !highGood {
+			bp = 100 - bp
+		}
 		ar.BaseRollPct, ar.HasBaseRoll = bp, true
 	}
 	if ar.HasBaseRoll {
-		if ar.RollPct >= ar.BaseRollPct {
+		if ar.RollPos >= ar.BaseRollPct {
 			ar.RollBarX = ar.BaseRollPct
-			ar.RollBarW = ar.RollPct - ar.BaseRollPct
+			ar.RollBarW = ar.RollPos - ar.BaseRollPct
 		} else {
-			ar.RollBarX = ar.RollPct
-			ar.RollBarW = ar.BaseRollPct - ar.RollPct
+			ar.RollBarX = ar.RollPos
+			ar.RollBarW = ar.BaseRollPct - ar.RollPos
 		}
 		if ar.Changed && ar.RollBarW == 0 {
 			ar.RollBarW = 1
@@ -312,7 +323,7 @@ func applyRollBand(ar *AttrRow, attrID int64, baseRaw float64, highGood bool, fm
 		}
 	} else {
 		ar.RollBarX = 0
-		ar.RollBarW = ar.RollPct
+		ar.RollBarW = ar.RollPos
 	}
 }
 
@@ -399,7 +410,7 @@ func LoadRolled(ctx context.Context, q RolledQuerier, items []db.AbyssalItem, na
 		m := map[int64]MutRange{}
 		if rows, err := rq.ListAbyssalRangesForMutator(ctx, mutID); err == nil {
 			for _, rng := range rows {
-				if rng.MaxMult > rng.MinMult {
+				if rng.MaxMult != rng.MinMult {
 					m[rng.AttributeID] = MutRange{MinMult: rng.MinMult, MaxMult: rng.MaxMult}
 				}
 			}

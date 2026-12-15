@@ -3,8 +3,10 @@ package itemsheet
 import "testing"
 
 func TestBuildRollsDivergingBarsAndRangeEndpoints(t *testing.T) {
-	// Stasis webifier style negative speedFactor (high_is_good=true) and
-	// lower-is-better CPU / Capacitor Need.
+	// Lower-is-better stats (CPU, Capacitor Need) and higher-is-better
+	// negative stats (Velocity Bonus) all run left-to-right from smaller
+	// to larger magnitude: additions grow right from the base tick,
+	// subtractions grow left, and Good controls green vs red.
 	src := &Sheet{
 		Sections: []Section{{
 			Title: "Electronic Warfare",
@@ -28,9 +30,9 @@ func TestBuildRollsDivergingBarsAndRangeEndpoints(t *testing.T) {
 	}
 	fb := RollFallback{
 		Ranges: map[int64]MutRange{
-			50: {MinMult: 0.8, MaxMult: 1.5},  // base at 71%, rolled 20% -> red bar [20, 71] width 51
-			6:  {MinMult: 0.95, MaxMult: 1.7}, // base at 93%, rolled 90% -> red sliver [90, 93] width 3
-			20: {MinMult: 0.9, MaxMult: 1.14}, // base at 42%, rolled 89% -> green bar [42, 89] width 47
+			50: {MinMult: 0.8, MaxMult: 1.5},  // base at 29%, added CPU pos 80% -> red bar [29, 80] width 51
+			6:  {MinMult: 0.95, MaxMult: 1.7}, // base at 7%, added cap pos 10% -> red bar [7, 10] width 3
+			20: {MinMult: 0.9, MaxMult: 1.14}, // base at 42%, added web pos 89% -> green bar [42, 89] width 47
 		},
 	}
 
@@ -40,29 +42,29 @@ func TestBuildRollsDivergingBarsAndRangeEndpoints(t *testing.T) {
 	}
 
 	cpu := got[0]
-	if cpu.Good || !cpu.HasBaseRoll || cpu.BaseRollPct != 71 {
-		t.Errorf("CPU: good=%v hasBase=%v basePct=%d, want false/true/71", cpu.Good, cpu.HasBaseRoll, cpu.BaseRollPct)
+	if cpu.Good || !cpu.HasBaseRoll || cpu.BaseRollPct != 29 || cpu.RollPos != 80 {
+		t.Errorf("CPU: good=%v hasBase=%v basePct=%d pos=%d, want false/true/29/80", cpu.Good, cpu.HasBaseRoll, cpu.BaseRollPct, cpu.RollPos)
 	}
-	if cpu.RollBarX != 20 || cpu.RollBarW != 51 {
-		t.Errorf("CPU bar: x=%d w=%d, want 20/51", cpu.RollBarX, cpu.RollBarW)
+	if cpu.RollBarX != 29 || cpu.RollBarW != 51 {
+		t.Errorf("CPU bar: x=%d w=%d, want 29/51", cpu.RollBarX, cpu.RollBarW)
 	}
-	if cpu.WorstValue == "" || cpu.BestValue == "" {
-		t.Errorf("CPU range endpoints missing: worst=%q best=%q", cpu.WorstValue, cpu.BestValue)
+	if cpu.WorstValue != "20 tf" || cpu.BestValue != "37.5 tf" {
+		t.Errorf("CPU range endpoints: left=%q right=%q, want 20 tf / 37.5 tf", cpu.WorstValue, cpu.BestValue)
 	}
 
 	capNeed := got[1]
-	if capNeed.Good || capNeed.RollBarX != 90 || capNeed.RollBarW != 3 {
-		t.Errorf("Cap Need: good=%v x=%d w=%d, want false/90/3", capNeed.Good, capNeed.RollBarX, capNeed.RollBarW)
+	if capNeed.Good || capNeed.BaseRollPct != 7 || capNeed.RollPos != 10 || capNeed.RollBarX != 7 || capNeed.RollBarW != 3 {
+		t.Errorf("Cap Need: good=%v base=%d pos=%d x=%d w=%d, want false/7/10/7/3", capNeed.Good, capNeed.BaseRollPct, capNeed.RollPos, capNeed.RollBarX, capNeed.RollBarW)
 	}
 
 	web := got[2]
 	if !web.Good || web.Delta != "+11.6%" {
 		t.Errorf("Velocity Bonus: good=%v delta=%q, want true/+11.6%%", web.Good, web.Delta)
 	}
-	if web.BaseRollPct != 42 || web.RollBarX != 42 || web.RollBarW != 47 {
-		t.Errorf("Velocity Bonus bar: base=%d x=%d w=%d, want 42/42/47", web.BaseRollPct, web.RollBarX, web.RollBarW)
+	if web.BaseRollPct != 42 || web.RollPos != 89 || web.RollBarX != 42 || web.RollBarW != 47 {
+		t.Errorf("Velocity Bonus bar: base=%d pos=%d x=%d w=%d, want 42/89/42/47", web.BaseRollPct, web.RollPos, web.RollBarX, web.RollBarW)
 	}
 	if web.WorstValue != "-54%" || web.BestValue != "-68.4%" {
-		t.Errorf("Velocity Bonus endpoints: worst=%q best=%q, want -54%% / -68.4%%", web.WorstValue, web.BestValue)
+		t.Errorf("Velocity Bonus endpoints: left=%q right=%q, want -54%% / -68.4%%", web.WorstValue, web.BestValue)
 	}
 }

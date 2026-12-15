@@ -161,21 +161,26 @@ type AttrRow struct {
 	Layer     string
 	Resists   []ResistCell
 	// RollPct is where a mutated item's roll landed in its
-	// mutaplasmid's band, 0 to 100 with 100 the best end; HasRoll
-	// when it is known (Rolled rows).
+	// mutaplasmid's quality band, 0 to 100 with 100 the best end;
+	// HasRoll when it is known (Rolled rows).
 	RollPct int
+	// RollPos is the roll's 0..100 position along the left-to-right
+	// value bar (smaller magnitude on the left, larger on the right).
+	// Adding to a stat always moves right from BaseRollPct and
+	// subtracting moves left; Good decides green vs red.
+	RollPos int
 	HasRoll bool
 	// BaseRollPct is where the unmutated base stat (1.0x) sits on the
-	// mutaplasmid's 0..100 worst-to-best bar; HasBaseRoll when known.
+	// left-to-right 0..100 value bar; HasBaseRoll when known.
 	BaseRollPct int
 	HasBaseRoll bool
 	// RollBarX and RollBarW are the 0..100 SVG bar fill origin and width.
-	// When HasBaseRoll is true the bar diverges from BaseRollPct to RollPct;
-	// otherwise it spans 0..RollPct.
+	// When HasBaseRoll is true the bar diverges from BaseRollPct to RollPos;
+	// otherwise it spans 0..RollPos.
 	RollBarX int
 	RollBarW int
-	// WorstValue and BestValue are the formatted endpoints of the
-	// mutaplasmid's roll range for this attribute (worst on left, best on right).
+	// WorstValue and BestValue are the formatted left (min magnitude)
+	// and right (max magnitude) endpoints of the mutaplasmid's roll range.
 	WorstValue string
 	BestValue  string
 }

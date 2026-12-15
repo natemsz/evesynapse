@@ -146,9 +146,10 @@ span.itm-name { color: var(--text-bright, var(--text)); }
 
 /* Rolls (ui-rolls): a mutated item's rolls. Compact shows a single
    scannable line without bars. Full adds base -> rolled (+delta), a
-   base-anchored diverging bar (green right for upgrades, red left for
-   downgrades, white tick at unmutated base), and worst/best range
-   endpoints with the roll percentile under the bar. */
+   base-anchored diverging bar (smaller to larger magnitude left to
+   right, white tick at unmutated base, additions grow right and
+   subtractions grow left, green for good and red for bad), and
+   min/max range endpoints with the roll percentile under the bar. */
 .attr-rolls .attr-row { align-items: baseline; }
 .attr-rolls .attr-g { align-self: center; }
 .attr-rolls .attr-v { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0.2rem 0.35rem; }

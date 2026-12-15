@@ -16,7 +16,7 @@ Contact: admin@evesynapse.app (the team), nate@evesynapse.app (Nate, or in-game 
 
 ## Repository
 
-The project's main home is on Forgejo at [natems.dev/EveSynapse/evesynapse](https://natems.dev/EveSynapse/evesynapse). Development, issues, and pull requests happen there. The project is mirrored at [GitHub](https://github.com/natemsz/evesynapse) and [GitLab](https://gitlab.com/natemsz/evesynapse); the mirrors are read-only copies and may lag the main home.
+The project's main home is on Forgejo at [forge.natems.dev/EveSynapse/evesynapse](https://forge.natems.dev/EveSynapse/evesynapse). Development, issues, and pull requests happen there. The project is mirrored at [GitHub](https://github.com/natemsz/evesynapse) and [GitLab](https://gitlab.com/natemsz/evesynapse); the mirrors are read-only copies and may lag the main home.
 
 ## Guiding principles
 
@@ -68,13 +68,13 @@ This is a human-built project built for other humans, and a labor of love.
 ## Documentation
 
 The user and operator documentation lives in the
-[wiki](https://natems.dev/EveSynapse/evesynapse/wiki), organized by topic:
-[Features](https://natems.dev/EveSynapse/evesynapse/wiki/Features), [Installation](https://natems.dev/EveSynapse/evesynapse/wiki/Installation),
-[Running](https://natems.dev/EveSynapse/evesynapse/wiki/Running), [Configuration](https://natems.dev/EveSynapse/evesynapse/wiki/Configuration),
-[Updating](https://natems.dev/EveSynapse/evesynapse/wiki/Updating), [Notifications](https://natems.dev/EveSynapse/evesynapse/wiki/Notifications),
-[Discord](https://natems.dev/EveSynapse/evesynapse/wiki/Discord), [Security](https://natems.dev/EveSynapse/evesynapse/wiki/Security), the
-[Swarm Cache](https://natems.dev/EveSynapse/evesynapse/wiki/Swarm-Cache), the [Frontend](https://natems.dev/EveSynapse/evesynapse/wiki/Frontend),
-[Architecture](https://natems.dev/EveSynapse/evesynapse/wiki/Architecture), and the [Code Layout](https://natems.dev/EveSynapse/evesynapse/wiki/Code-Layout).
+[wiki](https://forge.natems.dev/EveSynapse/evesynapse/wiki), organized by topic:
+[Features](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Features), [Installation](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation),
+[Running](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Running), [Configuration](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Configuration),
+[Updating](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Updating), [Notifications](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Notifications),
+[Discord](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Discord), [Security](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Security), the
+[Swarm Cache](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Swarm-Cache), the [Frontend](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Frontend),
+[Architecture](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Architecture), and the [Code Layout](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Code-Layout).
 This README keeps the project's description, its AI use
 disclosure, the stack, and the basics. The wiki has the detail.
 
@@ -82,7 +82,7 @@ disclosure, the stack, and the basics. The wiki has the detail.
 
 EveSynapse gathers and computes data in the background, stores the
 result, and serves pages from what is stored. A page load does not
-wait on ESI. [Architecture](https://natems.dev/EveSynapse/evesynapse/wiki/Architecture#how-data-moves) covers
+wait on ESI. [Architecture](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Architecture#how-data-moves) covers
 each source.
 
 ```mermaid
@@ -129,7 +129,7 @@ stay in the binary and take over if the host cannot be reached.
 
 Without it, the Full wallpaper option is off, every scheme uses the
 default muted wallpaper, and the landing page shows still images. See
-[Configuration](https://natems.dev/EveSynapse/evesynapse/wiki/Configuration).
+[Configuration](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Configuration).
 
 ## Layout
 
@@ -165,16 +165,16 @@ good reason:
   `internal/fitview` for the fit document), so that neither depends on
   the other.
 
-The file-by-file listing is on the wiki's [Code Layout](https://natems.dev/EveSynapse/evesynapse/wiki/Code-Layout) page, and [Architecture](https://natems.dev/EveSynapse/evesynapse/wiki/Architecture) explains the modules.
+The file-by-file listing is on the wiki's [Code Layout](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Code-Layout) page, and [Architecture](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Architecture) explains the modules.
 
 ## Installing
 
-The recommended way to install EveSynapse is the standalone [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer) ([latest release](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest)). It handles the binary, PostgreSQL setup, configuration, and service unit interactively. Full instructions and manual setup steps live on the wiki's [Installation](https://natems.dev/EveSynapse/evesynapse/wiki/Installation) page.
+The recommended way to install EveSynapse is the standalone [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer) ([latest release](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest)). It handles the binary, PostgreSQL setup, configuration, and service unit interactively. Full instructions and manual setup steps live on the wiki's [Installation](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation) page.
 
 ## Build from source
 
 Needs Go (the version in `go.mod`). The full build commands are
-on the wiki's [Installation](https://natems.dev/EveSynapse/evesynapse/wiki/Installation) page, under
+on the wiki's [Installation](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation) page, under
 "Build from source".
 
 ### Choosing the modules in a build
@@ -191,7 +191,7 @@ go run ./cmd/modbuild -all -write                     # back to the default, eve
 
 `-core-only` is the empty selection (`go build -tags core_only` compiles none regardless of the file). CI checks that the default file is the all-modules selection and that each module builds on its own with what it requires.
 
-To install a custom build or build from source on a server, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) or follow the [Installation](https://natems.dev/EveSynapse/evesynapse/wiki/Installation) guide.
+To install a custom build or build from source on a server, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) or follow the [Installation](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation) guide.
 
 ## Command-line modes
 
@@ -216,11 +216,11 @@ evesynapse -h                       show this list
 
 The wiki holds the detail on each part:
 
-- [EVE SSO Flow](https://natems.dev/EveSynapse/evesynapse/wiki/SSO-Flow): sign-in, scopes and character linking
-- [Token Refresh and Caching](https://natems.dev/EveSynapse/evesynapse/wiki/Token-Refresh-and-Caching): token upkeep and stored snapshots
-- [Background Worker](https://natems.dev/EveSynapse/evesynapse/wiki/Background-Worker): what is fetched, and when
-- [Static Data](https://natems.dev/EveSynapse/evesynapse/wiki/Static-Data): the SDE import
-- [Database](https://natems.dev/EveSynapse/evesynapse/wiki/Database): PostgreSQL, schema steps and sqlc
-- [Logging](https://natems.dev/EveSynapse/evesynapse/wiki/Logging): levels and formats
-- [Performance Principles](https://natems.dev/EveSynapse/evesynapse/wiki/Performance-Principles): how data moves through the app
-- [Dev Login](https://natems.dev/EveSynapse/evesynapse/wiki/Dev-Login): the dev build's sign-in shortcut
+- [EVE SSO Flow](https://forge.natems.dev/EveSynapse/evesynapse/wiki/SSO-Flow): sign-in, scopes and character linking
+- [Token Refresh and Caching](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Token-Refresh-and-Caching): token upkeep and stored snapshots
+- [Background Worker](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Background-Worker): what is fetched, and when
+- [Static Data](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Static-Data): the SDE import
+- [Database](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Database): PostgreSQL, schema steps and sqlc
+- [Logging](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Logging): levels and formats
+- [Performance Principles](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Performance-Principles): how data moves through the app
+- [Dev Login](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Dev-Login): the dev build's sign-in shortcut

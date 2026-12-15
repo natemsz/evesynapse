@@ -2325,6 +2325,51 @@ func (q *Queries) ListMarketChangesForWatchlist(ctx context.Context, arg ListMar
 	return items, nil
 }
 
+const listMarketDailyMarksForTypes = `-- name: ListMarketDailyMarksForTypes :many
+SELECT type_id, day, mark::double precision AS mark
+FROM market_region_stats_daily
+WHERE region_id = $1::bigint
+  AND type_id = ANY($2::bigint[])
+  AND day >= $3::text
+  AND mark > 0
+ORDER BY type_id, day
+`
+
+type ListMarketDailyMarksForTypesParams struct {
+	RegionID int64   `json:"region_id"`
+	TypeIds  []int64 `json:"type_ids"`
+	SinceDay string  `json:"since_day"`
+}
+
+type ListMarketDailyMarksForTypesRow struct {
+	TypeID int64   `json:"type_id"`
+	Day    string  `json:"day"`
+	Mark   float64 `json:"mark"`
+}
+
+// Daily Forge marks for a small set of types since since_day, used to
+// normalize historical contract asks against the base basket on the day
+// each listing was first seen.
+func (q *Queries) ListMarketDailyMarksForTypes(ctx context.Context, arg ListMarketDailyMarksForTypesParams) ([]ListMarketDailyMarksForTypesRow, error) {
+	rows, err := q.db.Query(ctx, listMarketDailyMarksForTypes, arg.RegionID, arg.TypeIds, arg.SinceDay)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMarketDailyMarksForTypesRow
+	for rows.Next() {
+		var i ListMarketDailyMarksForTypesRow
+		if err := rows.Scan(&i.TypeID, &i.Day, &i.Mark); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMarketFetchStatesByKinds = `-- name: ListMarketFetchStatesByKinds :many
 SELECT kind, state, detail, attempted_at
 FROM market_fetch_state

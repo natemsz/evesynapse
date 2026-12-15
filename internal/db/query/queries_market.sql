@@ -2688,3 +2688,15 @@ WHERE dp.region_id = ANY(sqlc.arg(dest_regions)::bigint[])
   AND ds.avg_daily_volume > 0
   AND ds.isk_traded_7d >= sqlc.arg(min_isk)::double precision
   AND ds.avg_orders_7d >= sqlc.arg(min_trades)::double precision;
+
+-- Daily Forge marks for a small set of types since since_day, used to
+-- normalize historical contract asks against the base basket on the day
+-- each listing was first seen.
+-- name: ListMarketDailyMarksForTypes :many
+SELECT type_id, day, mark::double precision AS mark
+FROM market_region_stats_daily
+WHERE region_id = sqlc.arg(region_id)::bigint
+  AND type_id = ANY(sqlc.arg(type_ids)::bigint[])
+  AND day >= sqlc.arg(since_day)::text
+  AND mark > 0
+ORDER BY type_id, day;

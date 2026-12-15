@@ -712,3 +712,72 @@ func TestBookPriceTracksBreakoutLeanAndResistsBuyout(t *testing.T) {
 		t.Fatalf("zero BookPrice SpotPrice() = %.4f, want 42", fallback)
 	}
 }
+
+// TestRarelyMarketTradedCapitalContractHandoff verifies that low-confidence,
+// ultra-thin regional market books (< 0.5/day, such as Dreadnoughts, Carriers,
+// FAXes, and Lancers in high-sec hub regions where they cannot dock) hand off
+// Sell/Mark to a verified TrueValue contract estimate, while liquid regional
+// books and NPC-seeded markets stay on their own order book.
+func TestRarelyMarketTradedCapitalContractHandoff(t *testing.T) {
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+
+	// 1) Revelation in The Forge: 4 low-sec orders, low confidence, 0.00-0.14/day.
+	revBook := ItemPrice{
+		RegionID: 10000002, TypeID: 19720,
+		SellRef: 2.57e9, Mark: 2.57e9, RawBestSell: 2.57e9,
+		DailyVolume14d: 0.14, SellNearOrders: 4, NoMarket: false,
+		Confidence: ConfidenceLow, Source: SourceRegionMicrostructure, UpdatedAt: now,
+	}
+	revTV := FromContractHistory(10000002, 19720, 2.34e9, now.Add(-time.Hour))
+	revTV.Samples = 109
+	revTV.Evidence = EvidenceLikelySale
+	got, ok := ResolveFallback(FallbackInputs{
+		RegionID: 10000002, TypeID: 19720, RegionMicro: &revBook, ContractEst: &revTV,
+	}, now)
+	if !ok || got.Source != SourceContractHistory || got.Mark != 2.34e9 || !got.NoMarket {
+		t.Fatalf("thin dreadnought book = %+v, want contract_history 2.34B", got)
+	}
+
+	// 2) Active regional market (Insmother >= 0.5/day) keeps its own regional book.
+	activeBook := ItemPrice{
+		RegionID: 10000009, TypeID: 19720,
+		SellRef: 2.06e9, Mark: 2.06e9,
+		DailyVolume14d: 0.64, SellNearOrders: 3, NoMarket: false,
+		Confidence: ConfidenceLow, Source: SourceRegionMicrostructure, UpdatedAt: now,
+	}
+	got, ok = ResolveFallback(FallbackInputs{
+		RegionID: 10000009, TypeID: 19720, RegionMicro: &activeBook, ContractEst: &revTV,
+	}, now)
+	if !ok || got.Source != SourceRegionMicrostructure || got.Mark != 2.06e9 {
+		t.Fatalf("active regional market = %+v, want region_microstructure 2.06B", got)
+	}
+
+	// 3) Medium-confidence book (Rorqual 1.0/day) stays on its order book.
+	rorqBook := ItemPrice{
+		RegionID: 10000002, TypeID: 28352,
+		SellRef: 3.22e9, Mark: 3.22e9,
+		DailyVolume14d: 1.0, SellNearOrders: 4, NoMarket: false,
+		Confidence: ConfidenceMedium, Source: SourceRegionMicrostructure, UpdatedAt: now,
+	}
+	rorqTV := FromContractHistory(10000002, 28352, 3.08e9, now.Add(-time.Hour))
+	got, ok = ResolveFallback(FallbackInputs{
+		RegionID: 10000002, TypeID: 28352, RegionMicro: &rorqBook, ContractEst: &rorqTV,
+	}, now)
+	if !ok || got.Source != SourceRegionMicrostructure || got.Mark != 3.22e9 {
+		t.Fatalf("medium-confidence Rorqual = %+v, want region_microstructure 3.22B", got)
+	}
+
+	// 4) NPC-seeded item stays on its seeded price even at low volume.
+	seededBook := ItemPrice{
+		RegionID: 10000002, TypeID: 99999,
+		SellRef: 1.0e9, Mark: 1.0e9,
+		DailyVolume14d: 0.0, SellNearOrders: 1, NoMarket: false, Seeded: true,
+		Confidence: ConfidenceLow, Source: SourceRegionMicrostructure, UpdatedAt: now,
+	}
+	got, ok = ResolveFallback(FallbackInputs{
+		RegionID: 10000002, TypeID: 99999, RegionMicro: &seededBook, ContractEst: &revTV,
+	}, now)
+	if !ok || got.Source != SourceRegionMicrostructure || got.Mark != 1.0e9 {
+		t.Fatalf("NPC seeded item = %+v, want region_microstructure 1B", got)
+	}
+}

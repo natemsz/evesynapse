@@ -1672,10 +1672,21 @@ func (app *Application) recomputeBlueprintPrices(ctx context.Context, now time.T
 	now = now.UTC().Truncate(time.Microsecond)
 	keepCutoff := now.Add(-tvBPAskKeepFor)
 
-	// 1. Evidence-ranked blueprint variant medians from retained observations.
+	// 1. Precompute per-type blueprint formula inputs from SDE + market prices
+	// first so the monotone xgoboost residual models can use them as BaseMargin.
+	formulaWritten, finalFormulas, err := app.recomputeBlueprintFormulaInputs(ctx, now)
+	if err != nil {
+		return 0, err
+	}
+	formulaByType := make(map[int32]pricing.BlueprintFormulaInput, len(finalFormulas))
+	for _, f := range finalFormulas {
+		formulaByType[f.TypeID] = f
+	}
+
+	// 2. Evidence-ranked blueprint variant medians from retained observations.
 	existingRows, err := app.queries.ListAllMarketBlueprintPrices(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("load existing blueprint prices: %w", err)
+		return formulaWritten, fmt.Errorf("load existing blueprint prices: %w", err)
 	}
 	existing := make(map[pricing.BlueprintKey]db.MarketBlueprintPrice, len(existingRows))
 	for _, r := range existingRows {
@@ -1692,7 +1703,7 @@ func (app *Application) recomputeBlueprintPrices(ctx context.Context, now time.T
 		Blueprints: true, VanishedSince: now.Add(-tvBPEvidenceRetention), IncludeLive: true, AsOf: now,
 	})
 	if err != nil {
-		return 0, fmt.Errorf("list blueprint evidence: %w", err)
+		return formulaWritten, fmt.Errorf("list blueprint evidence: %w", err)
 	}
 	byKey := make(map[pricing.BlueprintKey][]tvContractSample)
 	for _, r := range obs {
@@ -1720,6 +1731,31 @@ func (app *Application) recomputeBlueprintPrices(ctx context.Context, now time.T
 			continue
 		}
 		fresh[k] = bpEvidence{price: est, samples: n, evidence: tvEvidenceLevel(source)}
+	}
+	// Backtest-gated monotone xgoboost residual estimates for sparse observed
+	// variants that did not reach a direct median tier.
+	if len(formulaByType) > 0 && len(obs) >= bpLearnMinComps {
+		bpModels := learnBlueprintModels(obs, formulaByType, now)
+		bpModels.logSummary()
+		for k, samples := range byKey {
+			if _, hasDirect := fresh[k]; hasDirect {
+				continue
+			}
+			if k.IsCopy && (k.ME < 0 || k.TE < 0) {
+				continue
+			}
+			inp, hasInp := formulaByType[k.TypeID]
+			if !hasInp {
+				continue
+			}
+			if est, ok := bpModels.Predict(k, inp); ok {
+				fresh[k] = bpEvidence{
+					price:    est,
+					samples:  len(samples),
+					evidence: pricing.EvidenceEstimate,
+				}
+			}
+		}
 	}
 
 	var toUpsert []pricing.BlueprintPriceRow
@@ -1752,7 +1788,7 @@ func (app *Application) recomputeBlueprintPrices(ctx context.Context, now time.T
 		}
 	}
 
-	written := 0
+	written := formulaWritten
 	for start := 0; start < len(toUpsert); start += sweepBatchSize {
 		chunk := toUpsert[start:min(start+sweepBatchSize, len(toUpsert))]
 		n := len(chunk)
@@ -1789,13 +1825,6 @@ func (app *Application) recomputeBlueprintPrices(ctx context.Context, now time.T
 	} else if pruned > 0 {
 		written += int(pruned)
 	}
-
-	// 2. Precompute per-type blueprint formula inputs from SDE + market prices.
-	formulaWritten, finalFormulas, err := app.recomputeBlueprintFormulaInputs(ctx, now)
-	if err != nil {
-		return written, err
-	}
-	written += formulaWritten
 
 	// 3. Patch resident blueprintStore atomically when LOW_RAM_MODE is off.
 	if !app.cfg.lowRAMMode && app.blueprintStore != nil {
@@ -2153,7 +2182,12 @@ func tvContractSampleFor(price float64, items []tvPublicContractItem, thinCosts 
 func tvContractSampleShape(price float64, items []tvPublicContractItem, subjects map[int64]bool, ships map[int64]bool, priceOf tvStoredPricer) (typeID int64, unitPrice float64, shape string, ok bool) {
 	byType := make(map[int64]int64)
 	for _, it := range items {
-		if !it.IsIncluded || it.Quantity <= 0 {
+		// Reject barter contracts (any wanted item such as PLEX): the
+		// ISK price field alone omits the wanted items' value.
+		if !it.IsIncluded {
+			return 0, 0, "", false
+		}
+		if it.Quantity <= 0 {
 			continue
 		}
 		byType[it.TypeID] += it.Quantity

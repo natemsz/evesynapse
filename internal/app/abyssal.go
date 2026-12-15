@@ -66,6 +66,7 @@ package app
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	json "github.com/goccy/go-json"
 	"math"
 	"sort"
@@ -396,25 +397,38 @@ func scoreAbyssal(in abyssalScoringInputs) abyssalScoring {
 		}
 	}
 
-	// Recreation survival: the share-weighted chance that one
-	// fresh roll matches or beats this profile on every
-	// scored attribute. Survival per attribute is 1 - pct by
-	// construction of the direction-adjusted percentile.
-	logP := 0.0
+	// Recreation survival: joint probability that one fresh roll matches
+	// or beats this profile across scored attributes, weighted relative
+	// to the primary attribute (non-penalty stats up to 1.0, fitting
+	// penalties at 0.25x so strong multi-stat rolls scale realistically).
+	maxPrimaryEff := 0.0
 	for i := range out.Attrs {
 		a := &out.Attrs[i]
-		if !a.Scored || totalW <= 0 {
-			continue
+		if a.Scored && !a.PenaltyOnly && a.EffWeight > maxPrimaryEff {
+			maxPrimaryEff = a.EffWeight
 		}
-		pct := a.Percentile
-		if dp, ok := derivedPctByAttr[a.AttributeID]; ok {
-			pct = dp
+	}
+	logP := 0.0
+	if maxPrimaryEff > 0 {
+		for i := range out.Attrs {
+			a := &out.Attrs[i]
+			if !a.Scored {
+				continue
+			}
+			pct := a.Percentile
+			if dp, ok := derivedPctByAttr[a.AttributeID]; ok {
+				pct = dp
+			}
+			survive := 1 - pct
+			if survive < 0.005 {
+				survive = 0.005
+			}
+			exp := math.Min(1.0, a.EffWeight/maxPrimaryEff)
+			if a.PenaltyOnly {
+				exp *= 0.25
+			}
+			logP += exp * math.Log(survive)
 		}
-		survive := 1 - pct
-		if survive < 0.001 {
-			survive = 0.001
-		}
-		logP += (a.EffWeight / totalW) * math.Log(survive)
 	}
 	if logP < 0 {
 		out.Attempts = math.Exp(-logP)
@@ -505,24 +519,30 @@ func abyssalDerivedStat(in abyssalScoringInputs) (abyssalDerived, int64, bool) {
 // estimated is never among its own comps: callers exclude it.
 type abyssalComp struct {
 	ItemID        int64
+	TypeID        int64
 	SourceTypeID  int64
+	IssuerID      int64
 	Score         float64
 	Ask           float64
 	SourceTypical float64
 	// LadderValue is the comp's own uncalibrated ladder figure
 	// from its last scoring; 0 when it has none.
 	LadderValue float64
-	// DynamicsWeight is the comp's prior say: exit dynamics,
-	// recency, attribution and the seller's share (compsFor).
+	// DynamicsWeight is the comp's prior say for the legacy bounded
+	// factor: exit dynamics, recency, attribution and 1/sqrt(n) seller share.
 	DynamicsWeight float64
-	PrimaryAbs     float64
-	// For the learned correction: the comp's rolls and the
-	// mutaplasmid that made them, when it was first listed, and
-	// whether its listing is a confirmed sale.
+	// RawWeight is the pre-seller-normalization sighting weight for
+	// xgoboost (which applies wall collapse, 15% seller cap, and n_eff scaling).
+	RawWeight  float64
+	PrimaryAbs float64
+	// For the learned model: the comp's rolls and the mutaplasmid that
+	// made them, when it was first listed, sale status, and censoring.
 	Rolls         json.RawMessage
 	MutatorTypeID int64
 	FirstSeen     time.Time
 	Sold          bool
+	Censored      bool
+	CensFrac      float64
 }
 
 // abyssalRung is one ordinary module on an item's ladder: its
@@ -550,10 +570,14 @@ type abyssalEstimateInput struct {
 	// least this good; 0 when unknown. It caps the figure.
 	Recreation float64
 	Comps      []abyssalComp // same family, the item itself excluded
-	// Learned is the family's learned correction for this item
-	// (abyssal_learn.go); 0 when the family's model is not in
-	// use, and the bounded factor speaks instead.
+	// Learned is the legacy learned multiplier over the ladder; 0 when unused.
 	Learned float64
+	// DirectEst, DirectLow, DirectHigh carry a direct price prediction
+	// and calibrated conformal interval from xgoboost when its model
+	// passed the forward holdout gate (DirectEst > 0).
+	DirectEst  float64
+	DirectLow  float64
+	DirectHigh float64
 	// ErrFloor is the family's measured out-of-sample median
 	// log error for whichever adjustment applies (0: none yet).
 	// The range is never narrower than it.
@@ -803,14 +827,32 @@ func abyssalRolledWeights(weights []db.AbyssalFamilyWeight, ranges map[int64]aby
 const abyssalDroneBandwidthAttr = 1272
 
 // abyssalSameSize reports whether a rung belongs to the item's
-// size class: its primary figure within a band of the source
-// module's own. Drones are sized by bandwidth instead, exactly:
-// their primary figure (the damage multiplier) is about the same
-// for a light drone and a heavy one, and one SDE group holds
-// every size.
+// size class. Drones size by bandwidth (1272); propulsion modules
+// separate MWD vs AB by signatureRadiusBonus (554) and size by
+// massAddition (796); modules with significant powergrid (30) also
+// check PG ratio so different size classes sharing a percentage primary
+// (like 5MN..50000MN MWDs at 500% speedFactor) never contaminate ladders.
 func abyssalSameSize(in abyssalScoringInputs, rung map[int64]float64) bool {
 	if bw, ok := in.Base[abyssalDroneBandwidthAttr]; ok && bw > 0 {
 		return rung[abyssalDroneBandwidthAttr] == bw
+	}
+	// Separate MWD (has signatureRadiusBonus > 0) from AB (no sig bloom).
+	if (in.Base[554] > 0) != (rung[554] > 0) {
+		return false
+	}
+	// Propulsion modules & plates scale massAddition (796) by ~10x per size tier.
+	if mSrc, mRung := in.Base[796], rung[796]; mSrc > 0 && mRung > 0 {
+		mr := mRung / mSrc
+		if mr < 0.4 || mr > 2.5 {
+			return false
+		}
+	}
+	// Powergrid (30) cleanly separates Small/Medium/Large/Capital modules.
+	if pgSrc, pgRung := in.Base[30], rung[30]; pgSrc >= 5 && pgRung >= 5 {
+		pr := pgRung / pgSrc
+		if pr < 0.25 || pr > 4.0 {
+			return false
+		}
 	}
 	src := abyssalPrimaryFigure(in, in.Base)
 	r := abyssalPrimaryFigure(in, rung)
@@ -1010,6 +1052,54 @@ func estimateAbyssal(in abyssalEstimateInput) abyssalEstimate {
 		if c.Ask > 0 {
 			usable = append(usable, c)
 		}
+	}
+
+	if in.DirectEst > 0 {
+		value := in.DirectEst
+		low, high := in.DirectLow, in.DirectHigh
+		if low <= 0 || low > value {
+			low = value * 0.75
+		}
+		if high < value {
+			high = value * 1.35
+		}
+		if in.Recreation > 0 {
+			if value > in.Recreation {
+				value = in.Recreation
+			}
+			if high > in.Recreation {
+				high = math.Max(in.Recreation, value)
+			}
+			if low >= value {
+				low = value * 0.75
+			}
+		}
+		est.OK = true
+		est.Value, est.Low, est.High = value, low, high
+		est.MarketBasis = "learned"
+		if in.HasIndex {
+			if logV, _, lo, hi, scope, ok := abyssalLadderPrice(in.Index, in.Rungs); ok {
+				ladder := math.Exp(logV)
+				priced := 0
+				for _, r := range in.Rungs {
+					if r.Price > 0 && r.TypeID != abyssalPerfectRungID {
+						priced++
+					}
+				}
+				est.Basis, est.Scope = "ladder", scope
+				est.Comps = priced
+				est.LadderValue = ladder
+				est.LadderLo, est.LadderHi = lo, hi
+				if ladder > 0 {
+					est.Calib = value / ladder
+				}
+				return est
+			}
+		}
+		est.Basis, est.Scope = "learned", "type"
+		est.Comps = len(usable)
+		est.Calib = 1
+		return est
 	}
 
 	if in.HasIndex {
@@ -1646,8 +1736,40 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 		}
 	}
 
-	// Attribute directions across everything the batch can
-	// touch.
+	// SDE mappings for every mutated type_id touched by the batch or its
+	// family corpora: exact (mutator_type_id, applicable_type_id) pairs
+	// that guarantee size-pure ladders and provenance-free type anchors.
+	mappingsByType := map[int64][]db.ListAbyssalMappingsForResultingTypesRow{}
+	{
+		resSet := map[int64]bool{}
+		for _, it := range due {
+			if it.TypeID > 0 {
+				resSet[it.TypeID] = true
+			}
+		}
+		for _, rows := range corpusByFamily {
+			for _, r := range rows {
+				if r.TypeID > 0 {
+					resSet[r.TypeID] = true
+				}
+			}
+		}
+		if len(resSet) > 0 {
+			resIDs := make([]int64, 0, len(resSet))
+			for id := range resSet {
+				resIDs = append(resIDs, id)
+			}
+			if rows, err := q.ListAbyssalMappingsForResultingTypes(ctx, resIDs); err == nil {
+				for _, r := range rows {
+					mappingsByType[r.ResultingTypeID] = append(mappingsByType[r.ResultingTypeID], r)
+				}
+			} else {
+				logging.Errorf("worker: abyssal scoring: mappings: %v", err)
+			}
+		}
+	}
+
+	// Attribute directions across everything the batch can touch.
 	attrIDs := map[int64]bool{}
 	for _, w := range weightRows {
 		attrIDs[w.AttributeID] = true
@@ -1655,6 +1777,18 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 	for _, it := range due {
 		for attr := range rangesFor(it.MutatorTypeID) {
 			attrIDs[attr] = true
+		}
+	}
+	for _, ms := range mappingsByType {
+		seenMut := map[int64]bool{}
+		for _, m := range ms {
+			if seenMut[m.MutatorTypeID] {
+				continue
+			}
+			seenMut[m.MutatorTypeID] = true
+			for attr := range rangesFor(m.MutatorTypeID) {
+				attrIDs[attr] = true
+			}
 		}
 	}
 	highGood := map[int64]bool{}
@@ -1670,14 +1804,22 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 		}
 	}
 
-	// Each due source module's ladder: the ordinary modules of
-	// its SDE group, with their base stats.
+	// Ordinary modules in the same SDE group as each due/corpus source:
+	// captures officer/deadspace rungs that are not directly rollable in
+	// abyssal_mappings, filtered strictly by size class.
 	ladderBySource := map[int64][]int64{}
 	{
 		srcSet := map[int64]bool{}
 		for _, it := range due {
 			if it.SourceTypeID > 0 {
 				srcSet[it.SourceTypeID] = true
+			}
+		}
+		for _, rows := range corpusByFamily {
+			for _, r := range rows {
+				if r.SourceTypeID > 0 {
+					srcSet[r.SourceTypeID] = true
+				}
 			}
 		}
 		ids := make([]int64, 0, len(srcSet))
@@ -1696,15 +1838,21 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 		}
 	}
 
-	// Prices for everything the math can anchor on: due
-	// items' sources and mutators, their ladders' rungs,
-	// recreation candidate bases, and corpus comps' sources
-	// (the curve correction's denominators). One
-	// AppraiseLines call, house order.
+	// Prices for everything the math can anchor on: due items' sources
+	// and mutators, SDE applicable bases and mutators, ladder rungs, and
+	// corpus comps' sources. One AppraiseLines call, house order.
 	priceTypes := map[int64]bool{}
 	for _, rungs := range ladderBySource {
 		for _, t := range rungs {
 			priceTypes[t] = true
+		}
+	}
+	for _, ms := range mappingsByType {
+		for _, m := range ms {
+			priceTypes[m.MutatorTypeID] = true
+			priceTypes[m.ApplicableTypeID] = true
+			rangesFor(m.MutatorTypeID)
+			baseFor(m.ApplicableTypeID)
 		}
 	}
 	for _, it := range due {
@@ -1721,6 +1869,7 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 	for _, rows := range corpusByFamily {
 		for _, r := range rows {
 			priceTypes[r.SourceTypeID] = true
+			priceTypes[r.MutatorTypeID] = true
 		}
 	}
 	priceByType := map[int64]float64{}
@@ -1742,6 +1891,335 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 				logging.Errorf("worker: abyssal scoring: prices: %v", err)
 			}
 		}
+	}
+
+	// Provenance-free canonical reference per mutated type_id:
+	// median applicable base, union mutaplasmid range, market basket
+	// M_type, SDE recreation paths, and size-pure ordinary ladder.
+	type abyssalTypeRef struct {
+		typeID     int64
+		family     string
+		canonBase  map[int64]float64
+		canonRange map[int64]abyssalRange
+		canonIn    abyssalScoringInputs
+		mType      float64
+		mTypeIDs   []int64
+		paths      []abyssalRecreationPath
+		residual   func(abyssalRecreationPath) float64
+		rungs      []abyssalRung // includes perfect rung when applicable
+		rawRungs   []abyssalRung // ordinary rungs only (for residual pricing)
+	}
+	typeRefs := map[int64]*abyssalTypeRef{}
+	typeRefFor := func(typeID int64, family string) *abyssalTypeRef {
+		if ref, ok := typeRefs[typeID]; ok {
+			return ref
+		}
+		ref := &abyssalTypeRef{
+			typeID:     typeID,
+			family:     family,
+			canonBase:  map[int64]float64{},
+			canonRange: map[int64]abyssalRange{},
+		}
+		baseSet := map[int64]bool{}
+		mutSet := map[int64]bool{}
+		type pairKey struct{ mut, src int64 }
+		pathSet := map[pairKey]bool{}
+
+		if ms := mappingsByType[typeID]; len(ms) > 0 {
+			for _, m := range ms {
+				baseSet[m.ApplicableTypeID] = true
+				mutSet[m.MutatorTypeID] = true
+				pathSet[pairKey{m.MutatorTypeID, m.ApplicableTypeID}] = true
+			}
+		} else {
+			// Fallback when abyssal_mappings is unpopulated (e.g. unit tests):
+			// gather observed sources and mutators for this type_id deterministically.
+			for _, it := range due {
+				if it.TypeID == typeID {
+					if it.SourceTypeID > 0 {
+						baseSet[it.SourceTypeID] = true
+					}
+					for _, m := range mutatorsFor(typeID, it.MutatorTypeID) {
+						mutSet[m] = true
+						for _, src := range sourcesFor(m) {
+							baseSet[src] = true
+							pathSet[pairKey{m, src}] = true
+						}
+					}
+				}
+			}
+			for _, r := range corpusByFamily[family] {
+				if r.TypeID == typeID {
+					if r.SourceTypeID > 0 {
+						baseSet[r.SourceTypeID] = true
+					}
+					if r.MutatorTypeID > 0 {
+						mutSet[r.MutatorTypeID] = true
+					}
+					if r.MutatorTypeID > 0 && r.SourceTypeID > 0 {
+						pathSet[pairKey{r.MutatorTypeID, r.SourceTypeID}] = true
+					}
+				}
+			}
+		}
+
+		// Canonical base: median attribute value across all applicable bases.
+		baseIDs := make([]int64, 0, len(baseSet))
+		for id := range baseSet {
+			baseIDs = append(baseIDs, id)
+		}
+		sort.Slice(baseIDs, func(i, j int) bool { return baseIDs[i] < baseIDs[j] })
+		valsByAttr := map[int64][]float64{}
+		for _, sid := range baseIDs {
+			for attr, v := range baseFor(sid) {
+				valsByAttr[attr] = append(valsByAttr[attr], v)
+			}
+		}
+		for attr, vs := range valsByAttr {
+			sort.Float64s(vs)
+			ref.canonBase[attr] = vs[len(vs)/2]
+		}
+
+		// Canonical range: union [min(MinMult), max(MaxMult)] across applicable mutators.
+		mutIDs := make([]int64, 0, len(mutSet))
+		for id := range mutSet {
+			mutIDs = append(mutIDs, id)
+		}
+		sort.Slice(mutIDs, func(i, j int) bool { return mutIDs[i] < mutIDs[j] })
+		for _, mid := range mutIDs {
+			for attr, r := range rangesFor(mid) {
+				if cur, ok := ref.canonRange[attr]; ok {
+					if r.MinMult < cur.MinMult {
+						cur.MinMult = r.MinMult
+					}
+					if r.MaxMult > cur.MaxMult {
+						cur.MaxMult = r.MaxMult
+					}
+					ref.canonRange[attr] = cur
+				} else {
+					ref.canonRange[attr] = r
+				}
+			}
+		}
+
+		ref.canonIn = abyssalScoringInputs{
+			Family:   family,
+			Ranges:   ref.canonRange,
+			Base:     ref.canonBase,
+			HighGood: highGood,
+			Weights:  abyssalRolledWeights(weightsByFamily[family], ref.canonRange),
+		}
+
+		// Recreation paths for this type_id (sorted deterministically).
+		pairs := make([]pairKey, 0, len(pathSet))
+		for pk := range pathSet {
+			pairs = append(pairs, pk)
+		}
+		sort.Slice(pairs, func(i, j int) bool {
+			if pairs[i].mut != pairs[j].mut {
+				return pairs[i].mut < pairs[j].mut
+			}
+			return pairs[i].src < pairs[j].src
+		})
+		for _, pk := range pairs {
+			ref.paths = append(ref.paths, abyssalRecreationPath{
+				SourceTypeID:   pk.src,
+				BaseTypical:    priceByType[pk.src],
+				Base:           baseFor(pk.src),
+				MutatorTypeID:  pk.mut,
+				MutatorTypical: priceByType[pk.mut],
+				Ranges:         rangesFor(pk.mut),
+			})
+		}
+
+		// Size-pure ordinary ladder rungs: all applicable bases plus any
+		// same-group ordinary module (e.g. officer) matching this type's size class.
+		rungCandidates := map[int64]bool{}
+		for _, sid := range baseIDs {
+			rungCandidates[sid] = true
+			for _, t := range ladderBySource[sid] {
+				rungCandidates[t] = true
+			}
+		}
+		rungIDs := make([]int64, 0, len(rungCandidates))
+		for id := range rungCandidates {
+			rungIDs = append(rungIDs, id)
+		}
+		sort.Slice(rungIDs, func(i, j int) bool { return rungIDs[i] < rungIDs[j] })
+		for _, t := range rungIDs {
+			vals := baseFor(t)
+			if !baseSet[t] && !abyssalSameSize(ref.canonIn, vals) {
+				continue
+			}
+			if ri, ok := abyssalLadderIndex(ref.canonIn, vals); ok {
+				ref.rawRungs = append(ref.rawRungs, abyssalRung{
+					TypeID: t,
+					Price:  priceByType[t],
+					Index:  ri,
+				})
+			}
+		}
+		ref.rungs = append([]abyssalRung(nil), ref.rawRungs...)
+		pathRes := make(map[pairKey]float64, len(ref.paths))
+		for _, p := range ref.paths {
+			idx, ok := abyssalLadderIndex(ref.canonIn, abyssalTypicalRoll(p))
+			if !ok {
+				continue
+			}
+			if logV, _, _, _, _, ok := abyssalLadderPrice(idx, ref.rawRungs); ok {
+				pathRes[pairKey{p.MutatorTypeID, p.SourceTypeID}] = math.Exp(logV)
+			}
+		}
+		ref.residual = func(p abyssalRecreationPath) float64 {
+			return pathRes[pairKey{p.MutatorTypeID, p.SourceTypeID}]
+		}
+		if pr, ok := abyssalPerfectRung(ref.canonIn, ref.rawRungs, ref.paths, ref.residual); ok {
+			ref.rungs = append(ref.rungs, pr)
+		}
+
+		// Provenance-free market basket M_type: geometric mean of priced
+		// applicable bases (falling back to priced rungs + mutators).
+		var logSum float64
+		var mIDs []int64
+		for _, sid := range baseIDs {
+			if p := priceByType[sid]; p > 0 {
+				logSum += math.Log(p)
+				mIDs = append(mIDs, sid)
+			}
+		}
+		if len(mIDs) < 2 {
+			for _, r := range ref.rawRungs {
+				if r.Price > 0 && !baseSet[r.TypeID] {
+					logSum += math.Log(r.Price)
+					mIDs = append(mIDs, r.TypeID)
+				}
+			}
+		}
+		if len(mIDs) == 0 {
+			for _, mid := range mutIDs {
+				if p := priceByType[mid]; p > 0 {
+					logSum += math.Log(p)
+					mIDs = append(mIDs, mid)
+				}
+			}
+		}
+		if len(mIDs) > 0 {
+			ref.mType = math.Exp(logSum / float64(len(mIDs)))
+			ref.mTypeIDs = mIDs
+		}
+
+		typeRefs[typeID] = ref
+		return ref
+	}
+
+	// Historical M_type(day): lazily loads Forge daily marks for each base type
+	// so weeks-old asks normalize against the market basket on the day they
+	// were first listed instead of today's live basket.
+	type dailyMarkPt struct {
+		day  string
+		mark float64
+	}
+	dailyMarks := map[int64][]dailyMarkPt{}
+	dailyLoaded := map[int64]bool{}
+	sinceDay := now.AddDate(0, 0, -180).UTC().Format("2006-01-02")
+	mTypeAt := func(ref *abyssalTypeRef, seen time.Time) float64 {
+		if ref == nil || ref.mType <= 0 || len(ref.mTypeIDs) == 0 || seen.IsZero() || now.Sub(seen) < 24*time.Hour {
+			if ref == nil {
+				return 0
+			}
+			return ref.mType
+		}
+		var missing []int64
+		for _, id := range ref.mTypeIDs {
+			if !dailyLoaded[id] {
+				missing = append(missing, id)
+				dailyLoaded[id] = true
+			}
+		}
+		if len(missing) > 0 {
+			if rows, err := q.ListMarketDailyMarksForTypes(ctx, db.ListMarketDailyMarksForTypesParams{
+				RegionID: 10000002, // The Forge
+				TypeIds:  missing,
+				SinceDay: sinceDay,
+			}); err == nil {
+				for _, r := range rows {
+					dailyMarks[r.TypeID] = append(dailyMarks[r.TypeID], dailyMarkPt{day: r.Day, mark: r.Mark})
+				}
+			}
+		}
+		day := seen.UTC().Format("2006-01-02")
+		logRatioSum := 0.0
+		matched := 0
+		for _, id := range ref.mTypeIDs {
+			pts := dailyMarks[id]
+			if len(pts) < 2 {
+				continue
+			}
+			// Compare daily mark at sighting date against the latest daily
+			// mark from the same table (apples-to-apples, avoiding mark vs
+			// sell spread bias).
+			latest := pts[len(pts)-1].mark
+			if latest <= 0 {
+				continue
+			}
+			// Latest daily mark on or before day.
+			idx := sort.Search(len(pts), func(i int) bool { return pts[i].day > day }) - 1
+			if idx < 0 {
+				continue
+			}
+			if hist := pts[idx].mark; hist > 0 {
+				logRatioSum += math.Log(hist / latest)
+				matched++
+			}
+		}
+		if matched == 0 || matched*2 < len(ref.mTypeIDs) {
+			return ref.mType
+		}
+		ratio := math.Exp(logRatioSum / float64(matched))
+		if ratio < 0.35 || ratio > 3.0 || math.IsNaN(ratio) || math.IsInf(ratio, 0) {
+			return ref.mType
+		}
+		return ref.mType * ratio
+	}
+
+	ladderForType := func(ref *abyssalTypeRef, rolls map[int64]float64) (ladderISK, index float64, hasIndex bool) {
+		if ref == nil || len(ref.canonIn.Weights) == 0 {
+			return 0, 0, false
+		}
+		// Merge canonBase beneath rolls so missing unrolled attributes never
+		// leak source provenance while rolled attributes dominate.
+		eff := make(map[int64]float64, len(ref.canonBase)+len(rolls))
+		for k, v := range ref.canonBase {
+			eff[k] = v
+		}
+		for k, v := range rolls {
+			eff[k] = v
+		}
+		index, hasIndex = abyssalLadderIndex(ref.canonIn, eff)
+		if !hasIndex {
+			return 0, 0, false
+		}
+		if logV, _, _, _, _, ok := abyssalLadderPrice(index, ref.rungs); ok {
+			return math.Exp(logV), index, true
+		}
+		return 0, index, true
+	}
+
+	recreationForType := func(ref *abyssalTypeRef, rolls map[int64]float64) (cost, attempts float64, ok bool) {
+		if ref == nil || len(ref.canonIn.Weights) == 0 || len(ref.paths) == 0 {
+			return 0, 0, false
+		}
+		eff := make(map[int64]float64, len(ref.canonBase)+len(rolls))
+		for k, v := range ref.canonBase {
+			eff[k] = v
+		}
+		for k, v := range rolls {
+			eff[k] = v
+		}
+		in := ref.canonIn
+		in.Rolls = eff
+		sc := scoreAbyssal(in)
+		return abyssalRecreationCost(sc, ref.canonIn, eff, ref.paths, ref.residual)
 	}
 
 	// Phase one: score every due item in memory, so the
@@ -1782,7 +2260,7 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 		}
 	}
 
-	// How many of each family's comps each seller lists.
+	// How many of each family's comps each seller lists (used by legacy factor).
 	sellerCount := map[string]map[int64]int{}
 	for fam, rows := range corpusByFamily {
 		m := map[int64]int{}
@@ -1820,59 +2298,127 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 			if !ok {
 				continue // the contract cannot say what this item asked
 			}
-			w := abyssalSightingWeight(r.DepartedAt.Valid, r.DepartKind.String, r.SoldAt.Valid) * attrW
-			w *= abyssalAgeWeight(r.DepartedAt, r.FirstSeenAt, r.LastSeenAt, now)
+			sold := r.SoldAt.Valid || r.AuctionSold
+			departKind := r.DepartKind
+			if r.RelistedCheaper && !sold {
+				departKind = "expired"
+			}
+			departed := r.DepartedAt.Valid && departKind != ""
+			rawW := abyssalSightingWeight(departed, departKind, sold) * attrW
+			rawW *= abyssalAgeWeight(r.DepartedAt, r.FirstSeenAt, r.LastSeenAt, now)
+			// Only damp a listing hugging an estimate that already existed
+			// BEFORE the listing first appeared (prevents penalizing genuine
+			// agreement with later rescores).
+			if r.EstValue.Valid && r.EstValue.Float64 > 0 &&
+				r.ScoredAt.Valid && r.ScoredAt.Time.Before(r.FirstSeenAt) {
+				if d := math.Abs(ask-r.EstValue.Float64) / r.EstValue.Float64; d < 0.01 {
+					rawW *= 0.5
+				}
+			}
+			w := rawW
 			// One seller's listings share one voice that grows
-			// only with the square root of how many they list.
+			// only with the square root of how many they list (legacy factor).
 			if r.IssuerID.Valid {
 				if n := sellerCount[family][r.IssuerID.Int64]; n > 1 {
 					w /= math.Sqrt(float64(n))
 				}
 			}
-			// A listing hugging our own stored estimate may
-			// be anchored on it; halve its say.
-			if r.EstValue.Valid && r.EstValue.Float64 > 0 {
-				if d := math.Abs(ask-r.EstValue.Float64) / r.EstValue.Float64; d < 0.02 {
-					w *= 0.5
+			censored := !sold && ((departed && departKind == "expired") || r.RelistedCheaper)
+			censFrac := 0.0
+			if !departed && !sold {
+				if ageDays := now.Sub(r.FirstSeenAt).Hours() / 24.0; ageDays > 7 {
+					censFrac = math.Min(0.60, (ageDays-7.0)/38.0)
 				}
 			}
 			comps = append(comps, abyssalComp{
 				ItemID:         r.ItemID,
+				TypeID:         r.TypeID,
 				SourceTypeID:   r.SourceTypeID,
+				IssuerID:       r.IssuerID.Int64,
 				Score:          score,
 				Ask:            ask,
 				SourceTypical:  priceByType[r.SourceTypeID],
 				LadderValue:    abyssalSaneLadder(r.LadderValue),
 				DynamicsWeight: w,
+				RawWeight:      rawW,
 				PrimaryAbs:     r.PrimaryAbs.Float64,
 				Rolls:          r.Attributes,
 				MutatorTypeID:  r.MutatorTypeID,
 				FirstSeen:      r.FirstSeenAt,
-				Sold:           r.SoldAt.Valid,
+				Sold:           sold,
+				Censored:       censored,
+				CensFrac:       censFrac,
 			})
 		}
 		return comps
 	}
 
-	// Each family's learned correction, reused from the process
-	// cache when unchanged or within abyssalModelCacheTTL, and
-	// refit (with its backtest stored) only when stale and the
-	// corpus moved.
-	learnedByFamily := map[string]*abyssalLearned{}
-	learnedFor := func(family string) *abyssalLearned {
-		if l, ok := learnedByFamily[family]; ok {
+	// Tier-1 per-type_id xgoboost models and Tier-2 pooled dimensionless
+	// family fallbacks, cached by (key, corpus fingerprint, TTL).
+	modelCache := map[string]*abyssalLearned{}
+	freshFitsByFamily := map[string][]abyssalFamilyFitRecord{}
+
+	corpusRowsForType := func(family string, typeID int64) []db.ListAbyssalCorpusByGroupNamesRow {
+		all := corpusByFamily[family]
+		out := make([]db.ListAbyssalCorpusByGroupNamesRow, 0, len(all))
+		for _, r := range all {
+			if r.TypeID == typeID {
+				out = append(out, r)
+			}
+		}
+		return out
+	}
+
+	fitPooledFamily := func(family string, excludeTypeID int64) *abyssalLearned {
+		key := "fam:" + family
+		if excludeTypeID > 0 {
+			key = fmt.Sprintf("fam-prior:%s:excl:%d", family, excludeTypeID)
+		}
+		if l, ok := modelCache[key]; ok {
 			return l
 		}
-		fp := abyssalCorpusFingerprint(corpusByFamily[family])
-		if l, ok := app.cachedAbyssalModel(family, fp, now); ok {
-			learnedByFamily[family] = l
+		famRows := corpusByFamily[family]
+		if excludeTypeID > 0 {
+			filtered := make([]db.ListAbyssalCorpusByGroupNamesRow, 0, len(famRows))
+			for _, r := range famRows {
+				if r.TypeID != excludeTypeID {
+					filtered = append(filtered, r)
+				}
+			}
+			famRows = filtered
+			if len(famRows) < abyssalLearnMinComps {
+				return nil
+			}
+		}
+		fp := abyssalCorpusFingerprint(famRows)
+		if l, ok := app.cachedAbyssalModel(key, fp, now); ok {
+			modelCache[key] = l
 			return l
 		}
 		weights := weightsByFamily[family]
+		// Build a representative pooled feature spec across the family.
+		repBase := map[int64]float64{}
+		comps := compsFor(family, 0)
+		for _, c := range comps {
+			if excludeTypeID > 0 && c.TypeID == excludeTypeID {
+				continue
+			}
+			ref := typeRefFor(c.TypeID, family)
+			for attr, b := range ref.canonBase {
+				if _, ok := repBase[attr]; !ok {
+					repBase[attr] = b
+				}
+			}
+		}
+		spec := buildAbyssalFeatureSpec(family, weights, highGood, repBase, true, false)
 		var rows []abyssalLearnRow
 		if len(weights) > 0 {
-			for _, c := range compsFor(family, 0) {
-				if c.LadderValue <= 0 || c.Ask <= 0 {
+			for _, c := range comps {
+				if c.Ask <= 0 || (excludeTypeID > 0 && c.TypeID == excludeTypeID) {
+					continue
+				}
+				ref := typeRefFor(c.TypeID, family)
+				if ref.mType <= 0 {
 					continue
 				}
 				var kv []abyssalRollKV
@@ -1883,37 +2429,151 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 				for _, a := range kv {
 					rolls[a.AttributeID] = a.Value
 				}
+				ladderISK, _, _ := ladderForType(ref, rolls)
+				if ladderISK <= 0 {
+					ladderISK = c.LadderValue
+				}
+				zL := 0.0
+				if ladderISK > 0 {
+					zL = math.Log(ladderISK / ref.mType)
+				}
+				zRec := zL
+				if recCost, _, ok := recreationForType(ref, rolls); ok && recCost > 0 {
+					zRec = math.Log(recCost / ref.mType)
+				}
+				mAtSeen := mTypeAt(ref, c.FirstSeen)
+				if mAtSeen <= 0 {
+					continue
+				}
+				logM := math.Log(ref.mType)
 				rows = append(rows, abyssalLearnRow{
-					ItemID: c.ItemID,
-					X:      abyssalLearnFeatures(weights, highGood, rangesFor(c.MutatorTypeID), rolls),
-					Y:      math.Log(c.Ask / c.LadderValue),
-					W:      c.DynamicsWeight,
-					Seen:   c.FirstSeen,
-					Sold:   c.Sold,
+					ItemID:   c.ItemID,
+					IssuerID: c.IssuerID,
+					X:        abyssalExtractFeatures(spec, rolls, ref.canonBase, zL, zRec, 0, logM),
+					Y:        math.Log(c.Ask / mAtSeen),
+					W:        c.RawWeight,
+					ZL:       zL,
+					ZRec:     zRec,
+					Seen:     c.FirstSeen,
+					Sold:     c.Sold,
+					Censored: c.Censored,
+					CensFrac: c.CensFrac,
 				})
 			}
 		}
-		l := abyssalLearnFamily(rows)
-		app.storeAbyssalModel(family, fp, now, l)
-		learnedByFamily[family] = l
-		f := l.Fit
-		nf := func(v float64) sql.NullFloat64 { return sql.NullFloat64{Float64: v, Valid: f.HasBacktest} }
-		if err := q.UpsertAbyssalFamilyFit(ctx, db.UpsertAbyssalFamilyFitParams{
-			Family: family, Comps: int64(f.Comps), NEff: f.NEff,
-			HoldoutN: int64(f.HoldoutN), SalesN: int64(f.SalesN),
-			MaeLadder: nf(f.MAELadder), MaeModel: nf(f.MAEModel), BiasModel: nf(f.BiasModel),
-			UseModel: f.UseModel, FittedAt: now,
-		}); err != nil {
-			logging.Errorf("worker: abyssal scoring: store fit %s: %v", family, err)
+		l := abyssalLearnModel(rows, spec)
+		app.storeAbyssalModel(key, fp, now, l)
+		modelCache[key] = l
+		if excludeTypeID == 0 {
+			freshFitsByFamily[family] = append(freshFitsByFamily[family], l.Fit)
 		}
 		return l
+	}
+
+	modelForType := func(typeID int64, family string) *abyssalLearned {
+		key := fmt.Sprintf("type:%d", typeID)
+		if l, ok := modelCache[key]; ok {
+			if l.Fit.UseModel || l.Fit.Comps >= abyssalLearnMinComps {
+				return l
+			}
+			return fitPooledFamily(family, 0)
+		}
+		typeRows := corpusRowsForType(family, typeID)
+		if len(typeRows) < abyssalLearnMinComps {
+			return fitPooledFamily(family, 0)
+		}
+		fp := abyssalCorpusFingerprint(typeRows)
+		if l, ok := app.cachedAbyssalModel(key, fp, now); ok {
+			modelCache[key] = l
+			if l.Fit.UseModel || l.Fit.Comps >= abyssalLearnMinComps {
+				return l
+			}
+			return fitPooledFamily(family, 0)
+		}
+		ref := typeRefFor(typeID, family)
+		weights := weightsByFamily[family]
+		// Hierarchical family prior: when sibling types in this family have
+		// enough comps, fit a leave-one-type-out pooled model so Tier-1
+		// borrows cross-size stat curvature with zero target leakage.
+		var famPrior *abyssalLearned
+		if len(corpusByFamily[family])-len(typeRows) >= abyssalLearnMinComps {
+			if pf := fitPooledFamily(family, typeID); pf != nil && pf.Fit.UseModel {
+				famPrior = pf
+			}
+		}
+		spec := buildAbyssalFeatureSpec(family, weights, highGood, ref.canonBase, false, famPrior != nil)
+		var rows []abyssalLearnRow
+		if len(weights) > 0 && ref.mType > 0 {
+			logM := math.Log(ref.mType)
+			for _, c := range compsFor(family, 0) {
+				if c.TypeID != typeID || c.Ask <= 0 {
+					continue
+				}
+				var kv []abyssalRollKV
+				if json.Unmarshal(c.Rolls, &kv) != nil {
+					continue
+				}
+				rolls := make(map[int64]float64, len(kv))
+				for _, a := range kv {
+					rolls[a.AttributeID] = a.Value
+				}
+				ladderISK, _, _ := ladderForType(ref, rolls)
+				if ladderISK <= 0 {
+					ladderISK = c.LadderValue
+				}
+				zL := 0.0
+				if ladderISK > 0 {
+					zL = math.Log(ladderISK / ref.mType)
+				}
+				zRec := zL
+				if recCost, _, ok := recreationForType(ref, rolls); ok && recCost > 0 {
+					zRec = math.Log(recCost / ref.mType)
+				}
+				mAtSeen := mTypeAt(ref, c.FirstSeen)
+				if mAtSeen <= 0 {
+					continue
+				}
+				baseMargin := 0.0
+				if famPrior != nil {
+					px := abyssalExtractFeatures(famPrior.Spec, rolls, ref.canonBase, zL, zRec, 0, logM)
+					if lp, ok := famPrior.PredictRawMean(px, 0); ok {
+						baseMargin = lp
+					} else {
+						baseMargin = zL
+					}
+				}
+				rows = append(rows, abyssalLearnRow{
+					ItemID:     c.ItemID,
+					IssuerID:   c.IssuerID,
+					X:          abyssalExtractFeatures(spec, rolls, ref.canonBase, zL, zRec, 0, logM),
+					Y:          math.Log(c.Ask / mAtSeen),
+					W:          c.RawWeight,
+					ZL:         zL,
+					ZRec:       zRec,
+					BaseMargin: baseMargin,
+					Seen:       c.FirstSeen,
+					Sold:       c.Sold,
+					Censored:   c.Censored,
+					CensFrac:   c.CensFrac,
+				})
+			}
+		}
+		l := abyssalLearnModel(rows, spec)
+		l.familyPrior = famPrior
+		app.storeAbyssalModel(key, fp, now, l)
+		modelCache[key] = l
+		freshFitsByFamily[family] = append(freshFitsByFamily[family], l.Fit)
+		if l.Fit.UseModel || l.Fit.Comps >= abyssalLearnMinComps {
+			return l
+		}
+		return fitPooledFamily(family, 0)
 	}
 
 	// Phase two: estimate and store.
 	scored := 0
 	touched := make([]int64, 0, len(entries))
 	for _, e := range entries {
-		it, family, rolls, in, sc := e.it, e.family, e.rolls, e.in, e.sc
+		it, family, rolls, _, sc := e.it, e.family, e.rolls, e.in, e.sc
 		params := db.UpdateAbyssalItemEstimateParams{
 			ItemID:         it.ItemID,
 			Family:         family,
@@ -1940,71 +2600,56 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 		}
 		if sc.HasScore {
 			params.Score = sql.NullFloat64{Float64: sc.Score, Valid: true}
-			// The item's ladder: its family's ordinary modules
-			// of its size class, each indexed exactly as the
-			// item is, against the item's own base and bands.
-			index, hasIndex := abyssalLadderIndex(in, rolls)
-			var rungs []abyssalRung
-			for _, t := range ladderBySource[it.SourceTypeID] {
-				vals := baseFor(t)
-				if !abyssalSameSize(in, vals) {
-					continue
-				}
-				if ri, ok := abyssalLadderIndex(in, vals); ok {
-					rungs = append(rungs, abyssalRung{TypeID: t, Price: priceByType[t], Index: ri})
-				}
-			}
-			// Recreation caps the estimate: the cheapest path
-			// over every base and mutaplasmid grade seen making
-			// this type, each on its own odds, with the missed
-			// rolls' resale priced on the same ladder.
-			var paths []abyssalRecreationPath
-			for _, m := range mutatorsFor(it.TypeID, it.MutatorTypeID) {
-				for _, src := range sourcesFor(m) {
-					paths = append(paths, abyssalRecreationPath{
-						SourceTypeID: src, BaseTypical: priceByType[src], Base: baseFor(src),
-						MutatorTypeID: m, MutatorTypical: priceByType[m], Ranges: rangesFor(m),
-					})
-				}
-			}
-			residual := func(p abyssalRecreationPath) float64 {
-				idx, ok := abyssalLadderIndex(in, abyssalTypicalRoll(p))
-				if !ok {
-					return 0
-				}
-				if logV, _, _, _, _, ok := abyssalLadderPrice(idx, rungs); ok {
-					return math.Exp(logV)
-				}
-				return 0
-			}
+			ref := typeRefFor(it.TypeID, family)
+			ladderISK, index, hasIndex := ladderForType(ref, rolls)
+
+			// Provenance-free recreation cap over SDE paths for this type_id.
 			recreation := 0.0
-			if cost, attempts, ok := abyssalRecreationCost(sc, in, rolls, paths, residual); ok {
+			if cost, attempts, ok := recreationForType(ref, rolls); ok {
 				recreation = cost
 				params.RecreationCost = sql.NullFloat64{Float64: cost, Valid: true}
 				params.RecreationAttempts = sql.NullFloat64{Float64: attempts, Valid: true}
 			}
-			// The perfect roll closes the ladder from above, so a
-			// roll past the top rung still prices by how far past.
-			if pr, ok := abyssalPerfectRung(in, rungs, paths, residual); ok {
-				rungs = append(rungs, pr)
+
+			// Direct xgoboost estimate (Tier-1 per-type_id or Tier-2 pooled
+			// family), falling back cleanly to the provenance-free ladder.
+			learned := modelForType(it.TypeID, family)
+			var directEst, directLo, directHi float64
+			if learned != nil && learned.Fit.UseModel && ref.mType > 0 {
+				logM := math.Log(ref.mType)
+				zL := 0.0
+				if ladderISK > 0 {
+					zL = math.Log(ladderISK / ref.mType)
+				}
+				zRec := zL
+				if recreation > 0 {
+					zRec = math.Log(recreation / ref.mType)
+				}
+				margin := 0.0
+				if learned.Spec.HasFamilyPrior && learned.familyPrior != nil {
+					px := abyssalExtractFeatures(learned.familyPrior.Spec, rolls, ref.canonBase, zL, zRec, 0, logM)
+					if lp, ok := learned.familyPrior.PredictRawMean(px, 0); ok {
+						margin = lp
+					} else {
+						margin = zL
+					}
+				}
+				x := abyssalExtractFeatures(learned.Spec, rolls, ref.canonBase, zL, zRec, 0, logM)
+				if v, lo, hi, ok := learned.Predict(x, zL, zRec, margin, ref.mType); ok {
+					directEst, directLo, directHi = v, lo, hi
+				}
 			}
-			// The family's learned correction, where its
-			// backtest earned it a say; the measured error
-			// floors the range either way.
-			learned := learnedFor(family)
-			corr, useLearned := learned.Correction(it.ItemID, abyssalLearnFeatures(weightsByFamily[family], highGood, in.Ranges, rolls))
 			errFloor := 0.0
-			if learned.Fit.HasBacktest {
+			if learned != nil && learned.Fit.HasBacktest {
 				errFloor = learned.Fit.MAELadder
-				if useLearned {
+				if directEst > 0 {
 					errFloor = learned.Fit.MAEModel
 				}
 			}
-			if !useLearned {
-				corr = 0
-			}
 			est := estimateAbyssal(abyssalEstimateInput{
-				Learned:       corr,
+				DirectEst:     directEst,
+				DirectLow:     directLo,
+				DirectHigh:    directHi,
 				ErrFloor:      errFloor,
 				Score:         sc.Score,
 				SourceTypical: priceByType[it.SourceTypeID],
@@ -2012,7 +2657,7 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 				PrimaryAbs:    sc.PrimaryAbs,
 				Index:         index,
 				HasIndex:      hasIndex,
-				Rungs:         rungs,
+				Rungs:         ref.rungs,
 				Recreation:    recreation,
 				Comps:         compsFor(family, it.ItemID),
 			})
@@ -2042,6 +2687,44 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 		}
 		scored++
 		touched = append(touched, it.ItemID)
+	}
+
+	// Persist aggregated backtest metrics for any family whose model(s)
+	// were freshly fitted during this pass.
+	for fam, fits := range freshFitsByFamily {
+		var agg abyssalFamilyFitRecord
+		var wSum, wLad, wMod, wBias float64
+		for _, f := range fits {
+			agg.Comps += f.Comps
+			agg.SalesN += f.SalesN
+			agg.NEff += f.NEff
+			agg.HoldoutN += f.HoldoutN
+			if f.HasBacktest && f.HoldoutN > 0 {
+				agg.HasBacktest = true
+				w := float64(f.HoldoutN)
+				wSum += w
+				wLad += w * f.MAELadder
+				wMod += w * f.MAEModel
+				wBias += w * f.BiasModel
+				if f.UseModel {
+					agg.UseModel = true
+				}
+			}
+		}
+		if wSum > 0 {
+			agg.MAELadder = wLad / wSum
+			agg.MAEModel = wMod / wSum
+			agg.BiasModel = wBias / wSum
+		}
+		nf := func(v float64) sql.NullFloat64 { return sql.NullFloat64{Float64: v, Valid: agg.HasBacktest} }
+		if err := q.UpsertAbyssalFamilyFit(ctx, db.UpsertAbyssalFamilyFitParams{
+			Family: fam, Comps: int64(agg.Comps), NEff: agg.NEff,
+			HoldoutN: int64(agg.HoldoutN), SalesN: int64(agg.SalesN),
+			MaeLadder: nf(agg.MAELadder), MaeModel: nf(agg.MAEModel), BiasModel: nf(agg.BiasModel),
+			UseModel: agg.UseModel, FittedAt: now,
+		}); err != nil {
+			logging.Errorf("worker: abyssal scoring: store fit %s: %v", fam, err)
+		}
 	}
 	if len(touched) > 0 {
 		if err := q.TouchPublicContractsForItemIDs(ctx, touched); err != nil {

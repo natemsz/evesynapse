@@ -56,6 +56,8 @@ import (
 	"math"
 	"sort"
 	"time"
+
+	"github.com/natemsz/xgoboost"
 )
 
 const (
@@ -140,14 +142,6 @@ type tvLearnRow struct {
 	Sold   bool
 }
 
-func tvRowsToAbyssal(rows []tvLearnRow) []abyssalLearnRow {
-	out := make([]abyssalLearnRow, len(rows))
-	for i, r := range rows {
-		out[i] = abyssalLearnRow{ItemID: r.TypeID, X: r.X, Y: r.Y, W: r.W, Seen: r.Seen, Sold: r.Sold}
-	}
-	return out
-}
-
 // tvShrunkLogFactor is the bounded factor's arithmetic over
 // weighted log ratios: the weighted median, shrunk toward no
 // correction by the effective count, clamped to the band.
@@ -190,11 +184,12 @@ type tvShipFamilyFit struct {
 	comps int
 	nEff  float64
 
-	useModel  bool
-	model     *abyssalGBM
-	shrink    float64
-	logFactor float64
-	factorOK  bool
+	useModel   bool
+	model      *xgoboost.Model
+	baseMargin float64
+	shrink     float64
+	logFactor  float64
+	factorOK   bool
 
 	hasBacktest bool
 	holdoutN    int
@@ -236,11 +231,15 @@ func tvLearnFamily(in []tvLearnRow) *tvShipFamilyFit {
 	}
 	train, test := sorted[:len(sorted)-hold], sorted[len(sorted)-hold:]
 	logF, _ := tvShrunkLogFactor(train, tvFactorPrior)
-	m := fitAbyssalGBM(tvRowsToAbyssal(train), abyssalGBMDefaults)
+	m := fitTVXGOBoost(train, logF)
+	if m == nil {
+		return f
+	}
 	shrinkTrain := learnNEff(train) / (learnNEff(train) + tvLearnPrior)
 	var errFactor, errModel []weightedValue
 	for _, r := range test {
-		pm := math.Log(tvLearnBand(shrinkTrain * m.Predict(r.X)))
+		raw := m.PredictWithMargin(r.X, logF)
+		pm := math.Log(tvLearnBand(logF + shrinkTrain*(raw-logF)))
 		errFactor = append(errFactor, weightedValue{v: math.Abs(r.Y - logF), w: r.W})
 		errModel = append(errModel, weightedValue{v: math.Abs(r.Y - pm), w: r.W})
 	}
@@ -251,10 +250,56 @@ func tvLearnFamily(in []tvLearnRow) *tvShipFamilyFit {
 	if f.nEff < tvLearnMinNEff || f.maeModel >= tvLearnMargin*f.maeFactor {
 		return f
 	}
+	full := fitTVXGOBoost(rows, f.logFactor)
+	if full == nil {
+		return f
+	}
 	f.useModel = true
-	f.model = fitAbyssalGBM(tvRowsToAbyssal(rows), abyssalGBMDefaults)
+	f.model = full
+	f.baseMargin = f.logFactor
 	f.shrink = f.nEff / (f.nEff + tvLearnPrior)
 	return f
+}
+
+func fitTVXGOBoost(rows []tvLearnRow, baseMargin float64) *xgoboost.Model {
+	if len(rows) == 0 || len(rows[0].X) == 0 {
+		return nil
+	}
+	n := len(rows)
+	x := make([][]float64, n)
+	y := make([]float64, n)
+	w := make([]float64, n)
+	margin := make([]float64, n)
+	for i, r := range rows {
+		x[i] = r.X
+		y[i] = r.Y
+		w[i] = r.W
+		margin[i] = baseMargin
+	}
+	mono := make([]int, len(rows[0].X))
+	for i := range mono {
+		mono[i] = +1
+	}
+	m, err := xgoboost.Train(x, y, w, xgoboost.Params{
+		Loss:            xgoboost.Huber{Delta: 0.5},
+		Rounds:          60,
+		LearningRate:    0.08,
+		MaxDepth:        2,
+		Lambda:          6.0,
+		Alpha:           0.5,
+		MinChildWeight:  3.0,
+		Monotone:        mono,
+		Subsample:       0.75,
+		NumParallelTree: 4,
+		BaseMargin:      margin,
+		Seed:            42,
+		Method:          xgoboost.Exact,
+		Workers:         xgoboostWorkers(),
+	})
+	if err != nil {
+		return nil
+	}
+	return m
 }
 
 // tvShipHullFit is one hull's place in its family's fit:
@@ -299,7 +344,8 @@ func (p *tvShipPricing) price(typeID int64) (est float64, source string, count i
 	}
 	fam := p.families[h.family]
 	if fam != nil && fam.useModel && fam.model != nil {
-		mult := tvLearnBand(fam.shrink * fam.model.Predict([]float64{math.Log(h.ladder)}))
+		raw := fam.model.PredictWithMargin([]float64{math.Log(h.ladder)}, fam.baseMargin)
+		mult := tvLearnBand(fam.baseMargin + fam.shrink*(raw-fam.baseMargin))
 		source, count = tvTierPlurality(fam.rows)
 		return h.ladder * mult, source, count, true
 	}

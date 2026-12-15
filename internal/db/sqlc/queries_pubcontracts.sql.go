@@ -1023,53 +1023,86 @@ func (q *Queries) InsertPublicContractItemsBatch(ctx context.Context, arg Insert
 
 const listAbyssalCorpusByGroupNames = `-- name: ListAbyssalCorpusByGroupNames :many
 SELECT DISTINCT ON (a.item_id)
-    a.item_id, a.source_type_id, a.mutator_type_id, a.score, a.est_value, a.primary_abs,
-    a.ladder_value, a.attributes,
-    s.price, s.departed_at, s.depart_kind, s.sold_at,
+    a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.score, a.est_value, a.primary_abs,
+    a.ladder_value, a.attributes, a.scored_at,
+    (CASE WHEN s.contract_type = 'auction' THEN COALESCE(s.top_bid, 0) ELSE s.price END)::double precision AS price,
+    s.departed_at,
+    COALESCE(CASE WHEN s.depart_kind = 'vanished' AND s.sale_probe_status = 200 THEN '' ELSE s.depart_kind END, '')::text AS depart_kind,
+    s.sold_at,
+    (s.contract_type = 'auction' AND s.depart_kind = 'expired' AND COALESCE(s.top_bid, 0) > 0 AND COALESCE(s.bid_count, 0) > 0)::bool AS auction_sold,
     s.first_seen_at, s.last_seen_at, s.date_expired,
     g.name AS group_name,
     s.issuer_id, s.abyssal_lines, s.wanted_lines, s.other_lines,
-    s.other_unpriced, s.other_value
+    s.other_unpriced, s.other_value,
+    (s.contract_type = 'item_exchange' AND s.depart_kind = 'vanished' AND s.sold_at IS NULL AND EXISTS (
+        SELECT 1 FROM abyssal_sightings r
+        WHERE r.item_id = s.item_id
+          AND r.contract_id <> s.contract_id
+          AND r.first_seen_at >= s.first_seen_at
+          AND r.price > 0
+          AND r.price < s.price
+    ))::bool AS relisted_cheaper
 FROM abyssal_items a
 JOIN abyssal_sightings s ON s.item_id = a.item_id
 JOIN sde_types t ON t.type_id = a.type_id
 JOIN sde_groups g ON g.group_id = t.group_id
 WHERE g.name = ANY($1::text[])
-  AND s.contract_type = 'item_exchange'
-  AND s.price > 0
-ORDER BY a.item_id, s.first_seen_at DESC
+  AND (
+      (s.contract_type = 'item_exchange' AND s.price > 0)
+      OR (s.contract_type = 'auction' AND s.depart_kind = 'expired'
+          AND COALESCE(s.top_bid, 0) > 0 AND COALESCE(s.bid_count, 0) > 0)
+  )
+ORDER BY
+    a.item_id,
+    (s.sold_at IS NOT NULL OR (s.contract_type = 'auction' AND s.depart_kind = 'expired'
+        AND COALESCE(s.top_bid, 0) > 0 AND COALESCE(s.bid_count, 0) > 0)) DESC,
+    (s.depart_kind = 'vanished' AND COALESCE(s.sale_probe_status, 0) <> 200 AND NOT EXISTS (
+        SELECT 1 FROM abyssal_sightings s2
+        WHERE s2.item_id = s.item_id
+          AND s2.contract_id <> s.contract_id
+          AND s2.first_seen_at >= s.first_seen_at
+          AND s2.price > 0
+          AND s2.price < s.price
+    )) DESC,
+    s.first_seen_at DESC
 `
 
 type ListAbyssalCorpusByGroupNamesRow struct {
-	ItemID        int64           `json:"item_id"`
-	SourceTypeID  int64           `json:"source_type_id"`
-	MutatorTypeID int64           `json:"mutator_type_id"`
-	Score         sql.NullFloat64 `json:"score"`
-	EstValue      sql.NullFloat64 `json:"est_value"`
-	PrimaryAbs    sql.NullFloat64 `json:"primary_abs"`
-	LadderValue   sql.NullFloat64 `json:"ladder_value"`
-	Attributes    json.RawMessage `json:"attributes"`
-	Price         float64         `json:"price"`
-	DepartedAt    sql.NullTime    `json:"departed_at"`
-	DepartKind    sql.NullString  `json:"depart_kind"`
-	SoldAt        sql.NullTime    `json:"sold_at"`
-	FirstSeenAt   time.Time       `json:"first_seen_at"`
-	LastSeenAt    time.Time       `json:"last_seen_at"`
-	DateExpired   sql.NullTime    `json:"date_expired"`
-	GroupName     string          `json:"group_name"`
-	IssuerID      sql.NullInt64   `json:"issuer_id"`
-	AbyssalLines  sql.NullInt64   `json:"abyssal_lines"`
-	WantedLines   sql.NullInt64   `json:"wanted_lines"`
-	OtherLines    sql.NullInt64   `json:"other_lines"`
-	OtherUnpriced sql.NullInt64   `json:"other_unpriced"`
-	OtherValue    sql.NullFloat64 `json:"other_value"`
+	ItemID          int64           `json:"item_id"`
+	TypeID          int64           `json:"type_id"`
+	SourceTypeID    int64           `json:"source_type_id"`
+	MutatorTypeID   int64           `json:"mutator_type_id"`
+	Score           sql.NullFloat64 `json:"score"`
+	EstValue        sql.NullFloat64 `json:"est_value"`
+	PrimaryAbs      sql.NullFloat64 `json:"primary_abs"`
+	LadderValue     sql.NullFloat64 `json:"ladder_value"`
+	Attributes      json.RawMessage `json:"attributes"`
+	ScoredAt        sql.NullTime    `json:"scored_at"`
+	Price           float64         `json:"price"`
+	DepartedAt      sql.NullTime    `json:"departed_at"`
+	DepartKind      string          `json:"depart_kind"`
+	SoldAt          sql.NullTime    `json:"sold_at"`
+	AuctionSold     bool            `json:"auction_sold"`
+	FirstSeenAt     time.Time       `json:"first_seen_at"`
+	LastSeenAt      time.Time       `json:"last_seen_at"`
+	DateExpired     sql.NullTime    `json:"date_expired"`
+	GroupName       string          `json:"group_name"`
+	IssuerID        sql.NullInt64   `json:"issuer_id"`
+	AbyssalLines    sql.NullInt64   `json:"abyssal_lines"`
+	WantedLines     sql.NullInt64   `json:"wanted_lines"`
+	OtherLines      sql.NullInt64   `json:"other_lines"`
+	OtherUnpriced   sql.NullInt64   `json:"other_unpriced"`
+	OtherValue      sql.NullFloat64 `json:"other_value"`
+	RelistedCheaper bool            `json:"relisted_cheaper"`
 }
 
-// The calibration corpus for one family: every scored item of
-// the family with its most recent exchange listing's ask and
-// how that listing ended. Auctions carry no comparable ask in
-// the sighting row (their price is an opening bid), so the
-// corpus is exchange listings only.
+// The calibration corpus of one or more families: every item in
+// the family with its strongest exchange or completed-auction
+// sighting. Completed single-item auctions (expired with bids)
+// contribute their clearing top_bid as confirmed sales; vanished
+// exchange listings that were later relisted cheaper or whose
+// exit probe saw HTTP 200 are flagged so they are never treated
+// as sales.
 func (q *Queries) ListAbyssalCorpusByGroupNames(ctx context.Context, groupNames []string) ([]ListAbyssalCorpusByGroupNamesRow, error) {
 	rows, err := q.db.Query(ctx, listAbyssalCorpusByGroupNames, groupNames)
 	if err != nil {
@@ -1081,6 +1114,7 @@ func (q *Queries) ListAbyssalCorpusByGroupNames(ctx context.Context, groupNames 
 		var i ListAbyssalCorpusByGroupNamesRow
 		if err := rows.Scan(
 			&i.ItemID,
+			&i.TypeID,
 			&i.SourceTypeID,
 			&i.MutatorTypeID,
 			&i.Score,
@@ -1088,10 +1122,12 @@ func (q *Queries) ListAbyssalCorpusByGroupNames(ctx context.Context, groupNames 
 			&i.PrimaryAbs,
 			&i.LadderValue,
 			&i.Attributes,
+			&i.ScoredAt,
 			&i.Price,
 			&i.DepartedAt,
 			&i.DepartKind,
 			&i.SoldAt,
+			&i.AuctionSold,
 			&i.FirstSeenAt,
 			&i.LastSeenAt,
 			&i.DateExpired,
@@ -1102,6 +1138,7 @@ func (q *Queries) ListAbyssalCorpusByGroupNames(ctx context.Context, groupNames 
 			&i.OtherLines,
 			&i.OtherUnpriced,
 			&i.OtherValue,
+			&i.RelistedCheaper,
 		); err != nil {
 			return nil, err
 		}
@@ -1868,6 +1905,39 @@ func (q *Queries) ListAbyssalMappingsByTypes(ctx context.Context, typeIds []int6
 	for rows.Next() {
 		var i ListAbyssalMappingsByTypesRow
 		if err := rows.Scan(&i.ResultingTypeID, &i.ApplicableTypeID, &i.ApplicableName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAbyssalMappingsForResultingTypes = `-- name: ListAbyssalMappingsForResultingTypes :many
+SELECT resulting_type_id, mutator_type_id, applicable_type_id
+FROM abyssal_mappings
+WHERE resulting_type_id = ANY($1::bigint[])
+ORDER BY resulting_type_id, mutator_type_id, applicable_type_id
+`
+
+type ListAbyssalMappingsForResultingTypesRow struct {
+	ResultingTypeID  int64 `json:"resulting_type_id"`
+	MutatorTypeID    int64 `json:"mutator_type_id"`
+	ApplicableTypeID int64 `json:"applicable_type_id"`
+}
+
+func (q *Queries) ListAbyssalMappingsForResultingTypes(ctx context.Context, resultingTypeIds []int64) ([]ListAbyssalMappingsForResultingTypesRow, error) {
+	rows, err := q.db.Query(ctx, listAbyssalMappingsForResultingTypes, resultingTypeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAbyssalMappingsForResultingTypesRow
+	for rows.Next() {
+		var i ListAbyssalMappingsForResultingTypesRow
+		if err := rows.Scan(&i.ResultingTypeID, &i.MutatorTypeID, &i.ApplicableTypeID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -4065,6 +4135,28 @@ type StampAbyssalSightingsDepartedParams struct {
 
 func (q *Queries) StampAbyssalSightingsDeparted(ctx context.Context, arg StampAbyssalSightingsDepartedParams) error {
 	_, err := q.db.Exec(ctx, stampAbyssalSightingsDeparted, arg.DepartedAt, arg.DepartKind, arg.ContractIds)
+	return err
+}
+
+const touchAbyssalSightingLive = `-- name: TouchAbyssalSightingLive :exec
+UPDATE abyssal_sightings
+SET last_seen_at = $1::timestamptz,
+    departed_at = NULL,
+    depart_kind = NULL
+WHERE contract_id = $2::bigint
+  AND sold_at IS NULL
+`
+
+type TouchAbyssalSightingLiveParams struct {
+	SeenAt     time.Time `json:"seen_at"`
+	ContractID int64     `json:"contract_id"`
+}
+
+// A departed abyssal sighting whose exit probe got HTTP 200 is
+// still live on ESI: clear its false departure stamp and leave
+// sale_probed_at NULL so a real departure later still probes.
+func (q *Queries) TouchAbyssalSightingLive(ctx context.Context, arg TouchAbyssalSightingLiveParams) error {
+	_, err := q.db.Exec(ctx, touchAbyssalSightingLive, arg.SeenAt, arg.ContractID)
 	return err
 }
 

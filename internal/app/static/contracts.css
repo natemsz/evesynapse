@@ -1179,20 +1179,23 @@
 /* --- Abyssal Marketplace (/market/abyssal/) --- */
 .abm-form { display: flex; flex-direction: column; gap: var(--space-3); }
 .abm-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
-.abm-filters > label { display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 9.5rem; min-width: 0; }
+.abm-filters > label { position: relative; display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 9.5rem; min-width: 0; }
+.abm-filters > label[hidden] { display: none; }
 .abm-filters > label.abm-f-wide { flex: 1.4 1 12.5rem; }
 .abm-filters > label small { color: var(--muted); font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); text-transform: uppercase; letter-spacing: 0.08em; }
 .abm-filters > label :is(select, input) { width: 100%; min-height: var(--tap); box-sizing: border-box; }
+.abm-filters .cs-isk-hint { position: absolute; left: 0; top: calc(100% + 0.15rem); min-height: 0; white-space: nowrap; }
 .abm-submit { flex: 0 0 auto; min-height: var(--tap); }
 .abm-sliders { padding-top: var(--space-3); border-top: 1px solid var(--hairline); display: flex; flex-direction: column; gap: var(--space-2); }
+.abm-sliders[hidden] { display: none; }
 .abm-sliders-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.75rem; }
 .abm-sliders-title { color: var(--text-bright); font-family: var(--font-display); font-size: var(--fs-xs); font-weight: var(--fw-display); text-transform: uppercase; letter-spacing: 0.08em; }
 .abm-sliders-sub { color: var(--muted); font-size: var(--fs-xs); }
 .abm-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
 .abm-seg-group { display: inline-flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .abm-seg-label { color: var(--muted); font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
-.abm-toolbar .l-seg { margin: 0; }
-.abm-toolbar .l-seg > a { min-height: 2rem; padding: 0 0.75rem; }
+.abm-toolbar .seg > a { min-height: 2rem; text-decoration: none; }
+.abm-toolbar .seg > a:hover:not(.on):not([aria-current]) { color: var(--text); background: var(--row-hover); }
 .abm-toolbar-act { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }
 .abm-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .abm-bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }

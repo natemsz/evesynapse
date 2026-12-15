@@ -89,8 +89,8 @@
 <div class="abm-toolbar">
   <div class="abm-seg-group">
     <span class="abm-seg-label" id="abm-status-lbl">Status</span>
-    <nav class="l-seg" aria-labelledby="abm-status-lbl">
-      {{range .StatusTabs}}<a href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+    <nav class="seg" aria-labelledby="abm-status-lbl">
+      {{range .StatusTabs}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}
     </nav>
   </div>
   <div class="abm-toolbar-act">
@@ -131,7 +131,7 @@
           <div class="abm-itemcell">
             <img class="abm-icon" src="{{typeIcon .TypeID 64}}" alt="" width="36" height="36" loading="lazy" data-fallback-src="/static/img/item.svg">
             <div class="abm-itemtext">
-              <a class="abm-name" href="{{.ItemHref}}">{{.Name}}</a>
+              <a class="abm-name" href="{{.PickHref}}" data-l-step="in">{{.Name}}</a>
               {{if or .SourceName .MutatorName}}<span class="abm-sub">{{if .SourceName}}{{.SourceName}}{{end}}{{if and .SourceName .MutatorName}} · {{end}}{{if .MutatorName}}{{.MutatorName}}{{end}}</span>{{end}}
               {{if .Rolls.Rows}}<div class="abm-rolls">{{template "ui-rolls" .Rolls}}</div>{{end}}
             </div>

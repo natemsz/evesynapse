@@ -49,21 +49,22 @@ func TestAbyssalMarketplaceBrowseAndSimilar(t *testing.T) {
 	}
 	mustContain(t, "abyssal market all", body,
 		"2 rolled items",
-		`/items/abyssal/950001/`,
-		`/items/abyssal/950002/`,
+		`pick=950001`,
+		`pick=950002`,
 		`/contracts/search/98001/`,
 		"Off market")
 
 	// Listed-only filter excludes off-market 950001.
 	_, listedBody := getAnon(t, app, "/market/abyssal/?status=listed")
-	mustContain(t, "abyssal market listed", listedBody, "1 rolled item", `/items/abyssal/950002/`)
-	if strings.Contains(listedBody, `/items/abyssal/950001/`) {
+	mustContain(t, "abyssal market listed", listedBody, "1 rolled item", `pick=950002`)
+	if strings.Contains(listedBody, `pick=950001`) {
 		t.Error("status=listed included off-market item 950001")
 	}
 
-	// Inspecting off-market 950001 suggests currently-listed 950002.
+	// Inspecting off-market 950001 shows its full item link and suggests currently-listed 950002.
 	_, inspBody := getAnon(t, app, "/market/abyssal/?pick=950001")
 	mustContain(t, "abyssal market inspector", inspBody,
+		`/items/abyssal/950001/`,
 		"Similar items listed now",
 		`/contracts/search/98001/`,
 		"220,000,000.00 ISK")

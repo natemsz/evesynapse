@@ -100,6 +100,10 @@ type FitDocItem struct {
 	// AbyssalBase marks a line resolved by stripping a mutaplasmid
 	// prefix so callers know its rolls were not read.
 	AbyssalBase bool `json:"abyssalBase,omitempty"`
+	// AbyssalItemID identifies a specific rolled abyssal item from
+	// abyssal_items so the engine simulates its rolled attributes and
+	// the inspector links to its abyssal item page.
+	AbyssalItemID int64 `json:"abyssalItemId,omitempty"`
 }
 
 // FitBlueprintFacts holds optional blueprint copy or research
@@ -126,11 +130,12 @@ func (it FitDocItem) FamilyIn(familyOf map[int64]string) string {
 // fitDocLineKey is what makes two lines the same line: the type and
 // whether it rides in cargo.
 type fitDocLineKey struct {
-	typeID      int64
-	cargo       bool
-	abyssalBase bool
-	hasBP       bool
-	bp          FitBlueprintFacts
+	typeID        int64
+	abyssalItemID int64
+	cargo         bool
+	abyssalBase   bool
+	hasBP         bool
+	bp            FitBlueprintFacts
 }
 
 // FitDoc is one fitting: the editor's working state and the
@@ -202,7 +207,10 @@ func SanitizeFitDoc(doc *FitDoc, snap ...*fit.Snapshot) {
 		if it.TypeID <= 0 {
 			continue
 		}
-		if it.Cargo && len(snap) > 0 && snap[0] != nil && FitSlotFamilyOf(snap[0], it.TypeID) == FitFamilyCargo {
+		if it.AbyssalItemID < 0 {
+			it.AbyssalItemID = 0
+		}
+		if it.Cargo && it.AbyssalItemID == 0 && len(snap) > 0 && snap[0] != nil && FitSlotFamilyOf(snap[0], it.TypeID) == FitFamilyCargo {
 			it.Cargo = false // a hold-only type needs no flag
 		}
 		if it.Cargo {
@@ -212,6 +220,9 @@ func SanitizeFitDoc(doc *FitDoc, snap ...*fit.Snapshot) {
 		sanitizeFighterAbilities(&it)
 		if it.Qty < 1 {
 			it.Qty = 1
+		}
+		if it.AbyssalItemID > 0 {
+			it.Qty = 1 // each rolled abyssal item is a singleton
 		}
 		if it.Qty > 10000 {
 			it.Qty = 10000
@@ -230,7 +241,7 @@ func SanitizeFitDoc(doc *FitDoc, snap ...*fit.Snapshot) {
 		if it.Blueprint != nil {
 			bpVal = *it.Blueprint
 		}
-		key := fitDocLineKey{typeID: it.TypeID, cargo: it.Cargo, abyssalBase: it.AbyssalBase, hasBP: it.Blueprint != nil, bp: bpVal}
+		key := fitDocLineKey{typeID: it.TypeID, abyssalItemID: it.AbyssalItemID, cargo: it.Cargo, abyssalBase: it.AbyssalBase, hasBP: it.Blueprint != nil, bp: bpVal}
 		if j, ok := index[key]; ok {
 			// A second line's own charges follow the first line's
 			// instances.
@@ -481,6 +492,10 @@ func (doc *FitDoc) LoadedCharges() []int64 {
 // FitLineEngineItems turns one fitted document line into engine lines:
 // one per state and own charge its instances share.
 func FitLineEngineItems(snap *fit.Snapshot, it FitDocItem) []fit.ItemInput {
+	return fitLineEngineItemsAbyssal(snap, it, nil, nil)
+}
+
+func fitLineEngineItemsAbyssal(snap *fit.Snapshot, it FitDocItem, docCharges map[int64]int64, abyssal map[int64]AbyssalFitItem) []fit.ItemInput {
 	type key struct {
 		state  string
 		charge int64
@@ -502,8 +517,19 @@ func FitLineEngineItems(snap *fit.Snapshot, it FitDocItem) []fit.ItemInput {
 	}
 	out := make([]fit.ItemInput, 0, len(order))
 	abilities := FitFighterAbilitiesOf(snap, it)
+	ab, isAb := abyssal[it.AbyssalItemID]
+	useAb := isAb && ab.SourceTypeID > 0
 	for _, k := range order {
-		out = append(out, fit.ItemInput{TypeID: it.TypeID, Quantity: count[k], State: k.state, Charge: k.charge, Abilities: abilities, Active: it.Active})
+		in := fit.ItemInput{TypeID: it.TypeID, Quantity: count[k], State: k.state, Charge: k.charge, Abilities: abilities, Active: it.Active}
+		if useAb {
+			in.TypeID = ab.SourceTypeID
+			in.ItemID = ab.ItemID
+			in.Attrs = ab.Attrs
+			if in.Charge == 0 && docCharges != nil {
+				in.Charge = docCharges[it.TypeID]
+			}
+		}
+		out = append(out, in)
 	}
 	return out
 }
@@ -544,14 +570,15 @@ func FitFamilyFitted(family string) bool {
 // modules may take (slot families only; "" for stateless kinds),
 // for the phone racks' tap-to-cycle.
 type FitSlotChip struct {
-	TypeID    int64
-	Name      string
-	Qty       int
-	State     string
-	Sub       []FitTipLine // the first stats from the tooltip, one line under the name
-	TipLines  string       // serialized FitTipLine rows for the tooltip
-	StatesCSV string
-	SubSlot   int64 // a subsystem's slot kind (subSystemSlot), 0 for anything else
+	TypeID        int64
+	AbyssalItemID int64
+	Name          string
+	Qty           int
+	State         string
+	Sub           []FitTipLine // the first stats from the tooltip, one line under the name
+	TipLines      string       // serialized FitTipLine rows for the tooltip
+	StatesCSV     string
+	SubSlot       int64 // a subsystem's slot kind (subSystemSlot), 0 for anything else
 	// Drone is a drone line's active-in-space deployment state; nil
 	// for anything else.
 	Drone *FitDroneChip
@@ -724,21 +751,22 @@ func (v *FitSimView) GroupsWhere(bays bool) []FitSlotGroup {
 
 // FitVisualSlot is one slot circle on the in-game-style visual fit.
 type FitVisualSlot struct {
-	TypeID     int64
-	Name       string
-	GroupKey   string
-	GroupLabel string
-	Filled     bool
-	Index      int     // position within the family's slot row
-	Ordinal    int     // which module of its type this is (0 first)
-	X, Y       float64 // center position, percent of the visual box
-	CPU        string  // per-module quick-look for the tooltip ("15 tf")
-	PG         string  // ("10 MW")
-	Meta       string  // ("Tech II")
-	Stat       string  // headline effective stat ("Strength 78%")
-	TipLines   string  // serialized FitTipLine rows for the rich tooltip
-	ChargeID   int64   // loaded charge type, 0 when the weapon is unloaded
-	ChargeName string  // loaded charge name for the badge + tooltip
+	TypeID        int64
+	AbyssalItemID int64
+	Name          string
+	GroupKey      string
+	GroupLabel    string
+	Filled        bool
+	Index         int     // position within the family's slot row
+	Ordinal       int     // which module of its type this is (0 first)
+	X, Y          float64 // center position, percent of the visual box
+	CPU           string  // per-module quick-look for the tooltip ("15 tf")
+	PG            string  // ("10 MW")
+	Meta          string  // ("Tech II")
+	Stat          string  // headline effective stat ("Strength 78%")
+	TipLines      string  // serialized FitTipLine rows for the rich tooltip
+	ChargeID      int64   // loaded charge type, 0 when the weapon is unloaded
+	ChargeName    string  // loaded charge name for the badge + tooltip
 	// TakesCharge marks a module that loads charges, so the ring
 	// offers one on an unloaded slot too.
 	TakesCharge bool
@@ -1011,6 +1039,10 @@ func FitTipLines(res *fit.Result, snap *fit.Snapshot, doc *FitDoc, typeID int64,
 // FitTipLinesCharge is FitTipLines for modules loading chargeID
 // (0: no charge loaded).
 func FitTipLinesCharge(res *fit.Result, snap *fit.Snapshot, typeID int64, state string, chargeID int64, eff map[int64]float64) []FitTipLine {
+	return fitTipLinesInstance(res, snap, typeID, 0, state, chargeID, eff)
+}
+
+func fitTipLinesInstance(res *fit.Result, snap *fit.Snapshot, typeID, itemID int64, state string, chargeID int64, eff map[int64]float64) []FitTipLine {
 	if eff == nil {
 		return nil
 	}
@@ -1051,10 +1083,17 @@ func FitTipLinesCharge(res *fit.Result, snap *fit.Snapshot, typeID int64, state 
 	}
 	weapon := snap != nil && (snap.HasEffect(typeID, fit.EffectTurretFitted) || snap.HasEffect(typeID, fit.EffectLauncherFitted))
 	if chargeID > 0 {
-		key := fit.ChargeAttrKey(typeID, state, chargeID)
-		dps, volley := res.WeaponDPS[key], res.WeaponVolley[key]
+		var dps, volley float64
+		if itemID > 0 {
+			ik := fit.ItemInstanceKey(itemID)
+			dps, volley = res.WeaponDPS[ik], res.WeaponVolley[ik]
+		}
 		if dps == 0 {
-			key = fit.StateAttrKey(typeID, state)
+			key := fit.ChargeAttrKey(typeID, state, chargeID)
+			dps, volley = res.WeaponDPS[key], res.WeaponVolley[key]
+		}
+		if dps == 0 {
+			key := fit.StateAttrKey(typeID, state)
 			dps, volley = res.WeaponDPS[key], res.WeaponVolley[key]
 		}
 		if dps == 0 && state != "" {
@@ -1125,7 +1164,14 @@ func FitTipLinesCharge(res *fit.Result, snap *fit.Snapshot, typeID int64, state 
 	// and boosters, capacitor boosters, command bursts): how long a
 	// clip lasts, and what it repairs counting the reloads.
 	if chargeID > 0 && res != nil {
-		clip, ok := res.ChargeClips[fit.ChargeAttrKey(typeID, state, chargeID)]
+		var clip fit.ChargeClip
+		var ok bool
+		if itemID > 0 {
+			clip, ok = res.ChargeClips[fit.ItemInstanceKey(itemID)]
+		}
+		if !ok {
+			clip, ok = res.ChargeClips[fit.ChargeAttrKey(typeID, state, chargeID)]
+		}
 		if !ok {
 			clip, ok = res.ChargeClips[fit.StateAttrKey(typeID, state)]
 		}
@@ -1282,6 +1328,10 @@ func FitTipNum3(v float64) string {
 // stays declarative. snap may be nil (tests); then the tooltip
 // figures stay empty.
 func FitBuildVisual(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf map[int64]string, nameOf func(int64) string, supportsSubsystems bool) *FitVisualView {
+	return fitBuildVisualWithAbyssal(res, doc, snap, familyOf, nameOf, supportsSubsystems, nil)
+}
+
+func fitBuildVisualWithAbyssal(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf map[int64]string, nameOf func(int64) string, supportsSubsystems bool, abyssal map[int64]AbyssalFitItem) *FitVisualView {
 	v := &FitVisualView{ShipID: doc.ShipTypeID, ShipName: nameOf(doc.ShipTypeID)}
 	maxOf := map[string]int{
 		FitFamilyHigh:   res.HighSlots,
@@ -1293,10 +1343,11 @@ func FitBuildVisual(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf m
 	// Each placed module carries its resolved state and its
 	// per-type ordinal so the tooltip can address the instance.
 	type fitPlacedModule struct {
-		TypeID  int64
-		State   string
-		Ordinal int
-		Charge  int64 // what this instance loads, 0 for none
+		TypeID        int64
+		AbyssalItemID int64
+		State         string
+		Ordinal       int
+		Charge        int64 // what this instance loads, 0 for none
 	}
 	fitted := map[string][]fitPlacedModule{}
 	ordinals := map[int64]int{}
@@ -1304,6 +1355,12 @@ func FitBuildVisual(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf m
 		fam := it.FamilyIn(familyOf)
 		if _, ok := FitVisualArcs[fam]; !ok {
 			continue
+		}
+		dogmaTypeID := it.TypeID
+		if it.AbyssalItemID > 0 {
+			if ab, ok := abyssal[it.AbyssalItemID]; ok && ab.SourceTypeID > 0 {
+				dogmaTypeID = ab.SourceTypeID
+			}
 		}
 		// The visual places at most a rack's worth of instances
 		// per line and a bounded set per family, whatever the
@@ -1315,9 +1372,15 @@ func FitBuildVisual(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf m
 				st = it.States[i]
 			}
 			if snap != nil {
-				st = fit.NormalizeModuleState(snap, it.TypeID, st)
+				st = fit.NormalizeModuleState(snap, dogmaTypeID, st)
 			}
-			fitted[fam] = append(fitted[fam], fitPlacedModule{TypeID: it.TypeID, State: st, Ordinal: ordinals[it.TypeID], Charge: doc.ChargeAt(&it, i)})
+			fitted[fam] = append(fitted[fam], fitPlacedModule{
+				TypeID:        it.TypeID,
+				AbyssalItemID: it.AbyssalItemID,
+				State:         st,
+				Ordinal:       ordinals[it.TypeID],
+				Charge:        doc.ChargeAt(&it, i),
+			})
 			ordinals[it.TypeID]++
 		}
 	}
@@ -1357,14 +1420,24 @@ func FitBuildVisual(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf m
 			}
 			if i < len(ids) {
 				pm := ids[i]
+				dogmaTypeID := pm.TypeID
+				if pm.AbyssalItemID > 0 {
+					if ab, ok := abyssal[pm.AbyssalItemID]; ok && ab.SourceTypeID > 0 {
+						dogmaTypeID = ab.SourceTypeID
+					}
+				}
 				s.Filled = true
 				s.TypeID = pm.TypeID
+				s.AbyssalItemID = pm.AbyssalItemID
 				s.Name = nameOf(pm.TypeID)
 				s.State = pm.State
 				s.TipKey = fmt.Sprintf("%d:%d", pm.TypeID, pm.Ordinal)
+				if pm.AbyssalItemID > 0 {
+					s.TipKey = fmt.Sprintf("ab:%d", pm.AbyssalItemID)
+				}
 				s.Ordinal = pm.Ordinal
 				if snap != nil {
-					if vs := fit.ModuleValidStates(snap, pm.TypeID); len(vs) > 0 {
+					if vs := fit.ModuleValidStates(snap, dogmaTypeID); len(vs) > 0 {
 						s.ValidStates = vs
 						s.StatesCSV = strings.Join(vs, ",")
 					}
@@ -1374,7 +1447,13 @@ func FitBuildVisual(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf m
 				// bonuses applied), not raw SDE rows. A module in
 				// a non-default state reads its own state's
 				// numbers (an overheated module shows heated).
-				eff := FitEffAttrsCharge(res, snap, pm.TypeID, pm.State, pm.Charge)
+				var eff map[int64]float64
+				if pm.AbyssalItemID > 0 && res != nil {
+					eff = res.ItemInstanceAttrs[pm.AbyssalItemID]
+				}
+				if eff == nil {
+					eff = FitEffAttrsCharge(res, snap, dogmaTypeID, pm.State, pm.Charge)
+				}
 				if eff != nil {
 					if cpu := eff[fit.AttrCPU]; cpu > 0 {
 						s.CPU = FitVisualNum(cpu) + " tf"
@@ -1382,7 +1461,11 @@ func FitBuildVisual(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf m
 					if pg := eff[fit.AttrPower]; pg > 0 {
 						s.PG = FitVisualNum(pg) + " MW"
 					}
-					s.Meta = FitVisualMetaOf(snap, eff, pm.TypeID)
+					if pm.AbyssalItemID > 0 {
+						s.Meta = "Abyssal"
+					} else {
+						s.Meta = FitVisualMetaOf(snap, eff, dogmaTypeID)
+					}
 					// Headline effective stat (post-dogma): web
 					// strength and similar speedFactor bonuses
 					// show the skill-scaled value, not base.
@@ -1400,7 +1483,7 @@ func FitBuildVisual(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf m
 					s.ChargeID = chID
 					s.ChargeName = nameOf(chID)
 				}
-				s.TipLines = FitTipLinesString(FitTipLinesCharge(res, snap, pm.TypeID, pm.State, pm.Charge, eff))
+				s.TipLines = FitTipLinesString(fitTipLinesInstance(res, snap, dogmaTypeID, pm.AbyssalItemID, pm.State, pm.Charge, eff))
 			}
 			v.Slots = append(v.Slots, s)
 		}
@@ -2152,17 +2235,17 @@ func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID in
 		view.Implants = append(view.Implants, s)
 	}
 
-	view.Groups = FitBuildGroups(res, doc, snap, familyOf, nameOf, view.SupportsSubsystems)
+	view.Groups = fitBuildGroupsWithAbyssal(res, doc, snap, familyOf, nameOf, view.SupportsSubsystems, run.Abyssal)
 	view.Cost = app.FitCost(ctx, doc, func(id int64) string { return familyOf[id] })
 	view.Cost.Multibuy = FitMultibuy(doc, func(id int64) string { return names[id] })
-	view.Visual = FitBuildVisual(res, doc, snap, familyOf, nameOf, view.SupportsSubsystems)
+	view.Visual = fitBuildVisualWithAbyssal(res, doc, snap, familyOf, nameOf, view.SupportsSubsystems, run.Abyssal)
 	view.DroneBWNum = res.DroneBandwidth
 	view.DroneBayNum = res.DroneBayCapacity
 	view.FighterTubesNum = res.FighterTubes
 	view.CPULeftNum = res.CPUMax - res.CPUUsed
 	view.PGLeftNum = res.PowergridMax - res.PowergridUsed
 	view.CalLeftNum = res.CalibrationMax - res.CalibrationUsed
-	view.ChargeSets = app.FitBuildChargeSets(ctx, doc, snap, nameOf)
+	view.ChargeSets = app.fitBuildChargeSetsAbyssal(ctx, doc, snap, nameOf, run.Abyssal)
 	takes := make(map[int64]bool, len(view.ChargeSets))
 	for _, cs := range view.ChargeSets {
 		takes[cs.WeaponID] = true
@@ -2227,6 +2310,62 @@ type FitRun struct {
 	Fleet       []fit.BuffValue
 	BoostRows   []FitBoostRow
 	Projected   []fit.ProjectedInput // the fleet effects acting on the fit
+	Abyssal     map[int64]AbyssalFitItem
+}
+
+// AbyssalFitItem holds the resolved SDE base type and rolled dogma
+// attributes for one fitted mutated item instance.
+type AbyssalFitItem struct {
+	ItemID        int64
+	TypeID        int64
+	SourceTypeID  int64
+	MutatorTypeID int64
+	Attrs         map[int64]float64
+	EstValue      float64
+	HasEst        bool
+}
+
+func (app *Builder) loadFitAbyssal(ctx context.Context, doc *FitDoc) map[int64]AbyssalFitItem {
+	if app.queries == nil || doc == nil {
+		return nil
+	}
+	var ids []int64
+	seen := make(map[int64]bool)
+	for _, it := range doc.Items {
+		if it.AbyssalItemID > 0 && !seen[it.AbyssalItemID] {
+			seen[it.AbyssalItemID] = true
+			ids = append(ids, it.AbyssalItemID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := app.queries.ListAbyssalItemsByIDs(ctx, ids)
+	if err != nil {
+		logging.Errorf("fittings sim: load abyssal items: %v", err)
+		return nil
+	}
+	out := make(map[int64]AbyssalFitItem, len(rows))
+	for _, row := range rows {
+		attrs, err := itemsheet.ParseRolls(row.Attributes)
+		if err != nil {
+			logging.Errorf("fittings sim: parse abyssal rolls %d: %v", row.ItemID, err)
+			continue
+		}
+		item := AbyssalFitItem{
+			ItemID:        row.ItemID,
+			TypeID:        row.TypeID,
+			SourceTypeID:  row.SourceTypeID,
+			MutatorTypeID: row.MutatorTypeID,
+			Attrs:         attrs,
+		}
+		if row.EstValue.Valid && row.EstValue.Float64 > 0 {
+			item.EstValue = row.EstValue.Float64
+			item.HasEst = true
+		}
+		out[row.ItemID] = item
+	}
+	return out
 }
 
 // Compute runs the engine over the prepared fit with charges loaded
@@ -2256,6 +2395,15 @@ func (app *Builder) LoadFitRun(ctx context.Context, doc *FitDoc, pilotID, cloneI
 	implantIDs, clone, clones, implantNote := app.FitPilotImplants(ctx, pilotID, cloneID)
 	run.Clone, run.Clones, run.ImplantNote = clone, clones, implantNote
 	typeIDs := FitDocTypeIDs(doc)
+	run.Abyssal = app.loadFitAbyssal(ctx, doc)
+	for _, ab := range run.Abyssal {
+		if ab.SourceTypeID > 0 {
+			typeIDs = append(typeIDs, ab.SourceTypeID)
+		}
+		if ab.MutatorTypeID > 0 {
+			typeIDs = append(typeIDs, ab.MutatorTypeID)
+		}
+	}
 	typeIDs = append(typeIDs, implantIDs...)
 	for _, id := range doc.Implants {
 		if id > 0 {
@@ -2298,11 +2446,17 @@ func (app *Builder) LoadFitRun(ctx context.Context, doc *FitDoc, pilotID, cloneI
 	run.FamilyOf = make(map[int64]string, len(doc.Items))
 	run.Items = make([]fit.ItemInput, 0, len(doc.Items))
 	for _, it := range doc.Items {
-		run.FamilyOf[it.TypeID] = FitSlotFamilyOf(snap, it.TypeID)
+		fam := FitSlotFamilyOf(snap, it.TypeID)
+		if fam == FitFamilyCargo && it.AbyssalItemID > 0 {
+			if ab, ok := run.Abyssal[it.AbyssalItemID]; ok && ab.SourceTypeID > 0 {
+				fam = FitSlotFamilyOf(snap, ab.SourceTypeID)
+			}
+		}
+		run.FamilyOf[it.TypeID] = fam
 		if !FitFamilyFitted(it.FamilyIn(run.FamilyOf)) {
 			continue
 		}
-		run.Items = append(run.Items, FitLineEngineItems(snap, it)...)
+		run.Items = append(run.Items, fitLineEngineItemsAbyssal(snap, it, doc.Charges, run.Abyssal)...)
 	}
 	ApplyFighterTubes(run.Items, snap, doc.FighterTubes)
 	snap.Bursts = bursts
@@ -2485,10 +2639,20 @@ func subsystemCount(chips []FitSlotChip) int {
 // FitBuildGroups shapes the slot grid from the engine result and
 // the document's own lines.
 func FitBuildGroups(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf map[int64]string, nameOf func(int64) string, supportsSubsystems bool) []FitSlotGroup {
+	return fitBuildGroupsWithAbyssal(res, doc, snap, familyOf, nameOf, supportsSubsystems, nil)
+}
+
+func fitBuildGroupsWithAbyssal(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf map[int64]string, nameOf func(int64) string, supportsSubsystems bool, abyssal map[int64]AbyssalFitItem) []FitSlotGroup {
 	chips := map[string][]FitSlotChip{}
 	slotTotals := map[string]int{}
 	for _, it := range doc.Items {
 		fam := it.FamilyIn(familyOf)
+		dogmaTypeID := it.TypeID
+		if it.AbyssalItemID > 0 {
+			if ab, ok := abyssal[it.AbyssalItemID]; ok && ab.SourceTypeID > 0 {
+				dogmaTypeID = ab.SourceTypeID
+			}
+		}
 		// Slot families chip at most a rack's worth per line and
 		// a bounded total per family, whatever the document
 		// claims; bay and cargo lines keep their real counts.
@@ -2514,7 +2678,7 @@ func FitBuildGroups(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf m
 				s = it.States[i]
 			}
 			if snap != nil {
-				s = fit.NormalizeModuleState(snap, it.TypeID, s)
+				s = fit.NormalizeModuleState(snap, dogmaTypeID, s)
 			}
 			if i == 0 {
 				st = s
@@ -2527,20 +2691,28 @@ func FitBuildGroups(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf m
 			st = "" // bay items (drones, fighters, cargo) carry no module state
 		}
 		lineCharge := doc.ChargeAt(&it, 0)
-		lines := FitTipLinesCharge(res, snap, it.TypeID, st, lineCharge, FitEffAttrsCharge(res, snap, it.TypeID, st, lineCharge))
-		chip := FitSlotChip{TypeID: it.TypeID, Name: nameOf(it.TypeID), Qty: qty, State: st,
+		var eff map[int64]float64
+		if it.AbyssalItemID > 0 && res != nil {
+			eff = res.ItemInstanceAttrs[it.AbyssalItemID]
+		}
+		if eff == nil {
+			eff = FitEffAttrsCharge(res, snap, dogmaTypeID, st, lineCharge)
+		}
+		lines := fitTipLinesInstance(res, snap, dogmaTypeID, it.AbyssalItemID, st, lineCharge, eff)
+		chip := FitSlotChip{TypeID: it.TypeID, AbyssalItemID: it.AbyssalItemID, Name: nameOf(it.TypeID), Qty: qty, State: st,
 			Sub: FitChipSub(lines), TipLines: FitTipLinesString(lines)}
 		// The states a fitted line may take, for the phone racks'
 		// tap-to-cycle; bay and cargo lines are not fitted, so
 		// they carry none.
 		if _, isSlot := FitVisualArcs[fam]; isSlot && snap != nil {
-			if vs := fit.ModuleValidStates(snap, it.TypeID); len(vs) > 0 {
+			if vs := fit.ModuleValidStates(snap, dogmaTypeID); len(vs) > 0 {
 				chip.StatesCSV = strings.Join(vs, ",")
 			}
 		}
 		if fam == FitFamilyDrone && res != nil {
 			for _, dl := range res.DroneLines {
-				if dl.TypeID == it.TypeID {
+				match := dl.ItemID == it.AbyssalItemID && (it.AbyssalItemID > 0 || dl.TypeID == it.TypeID)
+				if match {
 					bwLeft := res.DroneBandwidth - res.DroneBandwidthUsed
 					canInc := dl.Active < dl.Carried && res.DronesActive < 5 && (dl.Bandwidth <= 0 || dl.Bandwidth <= bwLeft+1e-9)
 					dc := &FitDroneChip{
@@ -2736,6 +2908,10 @@ func FitTakesCharges(snap *fit.Snapshot, typeID int64) bool {
 
 // FitBuildChargeSets builds the per-module charge pickers.
 func (app *Builder) FitBuildChargeSets(ctx context.Context, doc *FitDoc, snap *fit.Snapshot, nameOf func(int64) string) []FitChargeSet {
+	return app.fitBuildChargeSetsAbyssal(ctx, doc, snap, nameOf, nil)
+}
+
+func (app *Builder) fitBuildChargeSetsAbyssal(ctx context.Context, doc *FitDoc, snap *fit.Snapshot, nameOf func(int64) string, abyssal map[int64]AbyssalFitItem) []FitChargeSet {
 	var sets []FitChargeSet
 	seen := map[int64]bool{}
 	for _, it := range doc.Items {
@@ -2743,7 +2919,13 @@ func (app *Builder) FitBuildChargeSets(ctx context.Context, doc *FitDoc, snap *f
 			continue
 		}
 		seen[it.TypeID] = true
-		if !FitTakesCharges(snap, it.TypeID) {
+		dogmaTypeID := it.TypeID
+		if it.AbyssalItemID > 0 {
+			if ab, ok := abyssal[it.AbyssalItemID]; ok && ab.SourceTypeID > 0 {
+				dogmaTypeID = ab.SourceTypeID
+			}
+		}
+		if !FitTakesCharges(snap, dogmaTypeID) {
 			continue
 		}
 		set := FitChargeSet{WeaponID: it.TypeID, WeaponName: nameOf(it.TypeID)}
@@ -2761,7 +2943,7 @@ func (app *Builder) FitBuildChargeSets(ctx context.Context, doc *FitDoc, snap *f
 				set.Mixed = set.Mixed || id != set.Each[0].ID
 			}
 		}
-		for _, row := range app.FitChargeCandidates(ctx, it.TypeID) {
+		for _, row := range app.FitChargeCandidates(ctx, dogmaTypeID) {
 			set.Options = append(set.Options, FitChargeOption{
 				ID: row.TypeID, Name: row.Name, Selected: row.TypeID == selected,
 			})
@@ -3965,13 +4147,17 @@ func (app *Builder) FitCost(ctx context.Context, doc *FitDoc, familyOf func(int6
 	if doc == nil || doc.ShipTypeID == 0 {
 		return c
 	}
-	ids := make([]int64, 0, len(doc.Items)+1)
+	abMap := app.loadFitAbyssal(ctx, doc)
+	ids := make([]int64, 0, len(doc.Items)+len(abMap)+1)
 	ids = append(ids, doc.ShipTypeID)
 	for _, it := range doc.Items {
 		ids = append(ids, it.TypeID)
+		if ab, ok := abMap[it.AbyssalItemID]; ok && ab.SourceTypeID > 0 {
+			ids = append(ids, ab.SourceTypeID)
+		}
 	}
 	values := app.env.HouseValues(ctx, ids)
-	if len(values) == 0 {
+	if len(values) == 0 && len(abMap) == 0 {
 		return c
 	}
 	hullBuild := false
@@ -3984,7 +4170,20 @@ func (app *Builder) FitCost(ctx context.Context, doc *FitDoc, familyOf func(int6
 	part := map[string]float64{}
 	partBuild := map[string]bool{}
 	for _, it := range doc.Items {
-		p, b, ok := FitUnitPriceTier(values, it.TypeID)
+		var p float64
+		var b, ok bool
+		if it.AbyssalItemID > 0 {
+			if ab, has := abMap[it.AbyssalItemID]; has {
+				if ab.HasEst {
+					p, ok = ab.EstValue, true
+				} else if ab.SourceTypeID > 0 {
+					p, b, ok = FitUnitPriceTier(values, ab.SourceTypeID)
+				}
+			}
+		}
+		if !ok {
+			p, b, ok = FitUnitPriceTier(values, it.TypeID)
+		}
 		if !ok {
 			c.Unpriced++
 			continue

@@ -502,9 +502,26 @@ if (typeof module !== "undefined" && module.exports) {
 
   // A line is a type and where it rides: on the hull (or in its
   // natural hold) or carried in cargo as a refit (cargo: true).
-  function findItem(typeID, cargo) {
+  // Rolled abyssal singletons match by abyssalItemId when supplied.
+  function abyssalIdOf(el) {
+    var host = el && el.closest ? el.closest("[data-fit-abyssal]") : null;
+    return host ? (parseInt(host.getAttribute("data-fit-abyssal"), 10) || 0) : 0;
+  }
+  function findItem(typeID, cargo, abyssalID) {
+    var ab = parseInt(abyssalID || "0", 10) || 0;
     for (var i = 0; i < state.items.length; i++) {
-      if (state.items[i].typeId === typeID && !!state.items[i].cargo === !!cargo) return i;
+      var it = state.items[i];
+      if (it.typeId !== typeID || !!it.cargo !== !!cargo) continue;
+      if (ab > 0) {
+        if ((it.abyssalItemId || 0) === ab) return i;
+      } else if (!it.abyssalItemId) {
+        return i;
+      }
+    }
+    if (!ab) {
+      for (var j = 0; j < state.items.length; j++) {
+        if (state.items[j].typeId === typeID && !!state.items[j].cargo === !!cargo) return j;
+      }
     }
     return -1;
   }
@@ -821,8 +838,8 @@ if (typeof module !== "undefined" && module.exports) {
     markDirty();
     simulate();
   }
-  function decItem(typeID, cargo) {
-    var i = findItem(typeID, cargo);
+  function decItem(typeID, cargo, abyssalID) {
+    var i = findItem(typeID, cargo, abyssalID);
     if (i < 0) return;
     pushHistory();
     var fam = cargo ? "cargo" : (familyOfType(typeID) || "");
@@ -875,20 +892,27 @@ if (typeof module !== "undefined" && module.exports) {
     if (!wb) return;
     var chips = wb.querySelectorAll(".fit-chip[data-fit-drone-active]");
     var activeByID = {};
+    var activeByAb = {};
     for (var c = 0; c < chips.length; c++) {
       var id = parseInt(chips[c].getAttribute("data-fit-rowtype"), 10) || 0;
+      var ab = parseInt(chips[c].getAttribute("data-fit-abyssal") || "0", 10) || 0;
       var act = parseInt(chips[c].getAttribute("data-fit-drone-active"), 10) || 0;
-      if (id > 0) activeByID[id] = act;
+      if (ab > 0) activeByAb[ab] = act;
+      else if (id > 0) activeByID[id] = act;
     }
     for (var i = 0; i < state.items.length; i++) {
       var it = state.items[i];
-      if (!it.cargo && it.typeId in activeByID && typeof it.active !== "number") {
-        it.active = activeByID[it.typeId];
+      if (!it.cargo && typeof it.active !== "number") {
+        if (it.abyssalItemId && it.abyssalItemId in activeByAb) {
+          it.active = activeByAb[it.abyssalItemId];
+        } else if (!it.abyssalItemId && it.typeId in activeByID) {
+          it.active = activeByID[it.typeId];
+        }
       }
     }
   }
-  function setDroneActive(typeID, nextVal) {
-    var i = findItem(typeID);
+  function setDroneActive(typeID, nextVal, abyssalID) {
+    var i = findItem(typeID, false, abyssalID);
     if (i < 0) return;
     pushHistory();
     materializeDroneActive();
@@ -898,25 +922,27 @@ if (typeof module !== "undefined" && module.exports) {
     markDirty();
     simulate();
   }
-  function stepDroneActive(typeID, delta) {
-    var i = findItem(typeID);
+  function stepDroneActive(typeID, delta, abyssalID) {
+    var i = findItem(typeID, false, abyssalID);
     if (i < 0) return;
     var wb = workbench();
-    var chip = wb ? wb.querySelector('.fit-chip[data-fit-rowtype="' + typeID + '"][data-fit-drone-active]') : null;
+    var sel = abyssalID ? ('.fit-chip[data-fit-abyssal="' + abyssalID + '"][data-fit-drone-active]') : ('.fit-chip[data-fit-rowtype="' + typeID + '"][data-fit-drone-active]');
+    var chip = wb ? wb.querySelector(sel) : null;
     var cur = typeof state.items[i].active === "number"
       ? state.items[i].active
       : (chip ? (parseInt(chip.getAttribute("data-fit-drone-active"), 10) || 0) : 0);
-    setDroneActive(typeID, cur + delta);
+    setDroneActive(typeID, cur + delta, abyssalID);
   }
-  function toggleDroneActive(typeID) {
-    var i = findItem(typeID);
+  function toggleDroneActive(typeID, abyssalID) {
+    var i = findItem(typeID, false, abyssalID);
     if (i < 0) return;
     var wb = workbench();
-    var chip = wb ? wb.querySelector('.fit-chip[data-fit-rowtype="' + typeID + '"][data-fit-drone-active]') : null;
+    var sel = abyssalID ? ('.fit-chip[data-fit-abyssal="' + abyssalID + '"][data-fit-drone-active]') : ('.fit-chip[data-fit-rowtype="' + typeID + '"][data-fit-drone-active]');
+    var chip = wb ? wb.querySelector(sel) : null;
     var cur = typeof state.items[i].active === "number"
       ? state.items[i].active
       : (chip ? (parseInt(chip.getAttribute("data-fit-drone-active"), 10) || 0) : 0);
-    setDroneActive(typeID, cur > 0 ? 0 : (state.items[i].qty || 1));
+    setDroneActive(typeID, cur > 0 ? 0 : (state.items[i].qty || 1), abyssalID);
   }
 
   // Fighter launch tubes: snapshot current rendered tubes on first
@@ -1282,11 +1308,11 @@ if (typeof module !== "undefined" && module.exports) {
       var impClear = t.closest("[data-fit-imp-clear]");
       if (impClear) { setImplant(impClear.getAttribute("data-fit-imp-clear"), 0); return; }
       var drTog = t.closest("[data-fit-drone-toggle]");
-      if (drTog) { toggleDroneActive(parseInt(drTog.getAttribute("data-fit-drone-toggle"), 10) || 0); return; }
+      if (drTog) { toggleDroneActive(parseInt(drTog.getAttribute("data-fit-drone-toggle"), 10) || 0, abyssalIdOf(drTog)); return; }
       var drDec = t.closest("[data-fit-drone-dec]");
-      if (drDec) { stepDroneActive(parseInt(drDec.getAttribute("data-fit-drone-dec"), 10) || 0, -1); return; }
+      if (drDec) { stepDroneActive(parseInt(drDec.getAttribute("data-fit-drone-dec"), 10) || 0, -1, abyssalIdOf(drDec)); return; }
       var drInc = t.closest("[data-fit-drone-inc]");
-      if (drInc) { stepDroneActive(parseInt(drInc.getAttribute("data-fit-drone-inc"), 10) || 0, 1); return; }
+      if (drInc) { stepDroneActive(parseInt(drInc.getAttribute("data-fit-drone-inc"), 10) || 0, 1, abyssalIdOf(drInc)); return; }
       var tbLoad = t.closest("[data-fit-tube-load]");
       if (tbLoad) {
         loadFighterTube(parseInt(tbLoad.getAttribute("data-fit-tube-load"), 10) || 0, parseInt(tbLoad.getAttribute("data-fit-tube-type"), 10) || 0);
@@ -1307,7 +1333,7 @@ if (typeof module !== "undefined" && module.exports) {
         return;
       }
       var decEl = t.closest("[data-fit-dec]");
-      if (decEl) { decItem(parseInt(decEl.getAttribute("data-fit-dec"), 10) || 0, inCargo(decEl)); return; }
+      if (decEl) { decItem(parseInt(decEl.getAttribute("data-fit-dec"), 10) || 0, inCargo(decEl), abyssalIdOf(decEl)); return; }
       var incEl = t.closest("[data-fit-inc]");
       if (incEl) {
         var incID = parseInt(incEl.getAttribute("data-fit-inc"), 10) || 0;
@@ -3155,8 +3181,8 @@ if (typeof module !== "undefined" && module.exports) {
   // one history entry, one re-simulation through the coalesced
   // path. The tooltip's state buttons (setModuleState) and the
   // phone racks' tap-to-cycle both end here.
-  function commitModuleStates(typeID, ordinals, newState) {
-    var i = findItem(typeID);
+  function commitModuleStates(typeID, ordinals, newState, abyssalID) {
+    var i = findItem(typeID, false, abyssalID);
     if (i < 0) return;
     normItems();
     var it = state.items[i];
@@ -3175,9 +3201,20 @@ if (typeof module !== "undefined" && module.exports) {
     simulate();
   }
   // Sets one module instance's state (tipKey is "typeID:ordinal"
-  // from the slot). Undo history covers it like any other edit.
+  // or "ab:itemID" from the slot). Undo history covers it like any other edit.
   function setModuleState(tipKey, newState) {
     var parts = (tipKey || "").split(":");
+    if (parts[0] === "ab") {
+      var abID = parseInt(parts[1], 10) || 0;
+      if (!abID) return;
+      for (var i = 0; i < state.items.length; i++) {
+        if ((state.items[i].abyssalItemId || 0) === abID) {
+          commitModuleStates(state.items[i].typeId, [0], newState, abID);
+          return;
+        }
+      }
+      return;
+    }
     var typeID = parseInt(parts[0], 10) || 0;
     var ordinal = parseInt(parts[1], 10) || 0;
     if (!typeID || ordinal < 0) return;
@@ -3212,27 +3249,29 @@ if (typeof module !== "undefined" && module.exports) {
       return;
     }
     var typeID = parseInt(el.getAttribute("data-fit-rowtype"), 10) || 0;
-    var i = typeID ? findItem(typeID) : -1;
+    var abID = abyssalIdOf(el);
+    var i = typeID ? findItem(typeID, false, abID) : -1;
     if (i < 0) return;
     var lineNext = FitPhoneViews.clickState(el.getAttribute("data-fit-states"), el.getAttribute("data-fit-state"), shift, ctrl);
     if (!lineNext) return;
     normItems();
     var ordinals = [];
     for (var o = 0; o < state.items[i].states.length; o++) ordinals.push(o);
-    commitModuleStates(typeID, ordinals, lineNext);
+    commitModuleStates(typeID, ordinals, lineNext, abID);
   }
   function cycleChipState(chip) {
     var typeID = parseInt(chip.getAttribute("data-fit-rowtype"), 10) || 0;
     if (!typeID) return;
+    var abID = abyssalIdOf(chip);
     var next = FitPhoneViews.nextState(chip.getAttribute("data-fit-states"),
       chip.getAttribute("data-fit-state"));
     if (!next) return;
-    var i = findItem(typeID);
+    var i = findItem(typeID, false, abID);
     if (i < 0) return;
     normItems();
     var ordinals = [];
     for (var o = 0; o < state.items[i].states.length; o++) ordinals.push(o);
-    commitModuleStates(typeID, ordinals, next);
+    commitModuleStates(typeID, ordinals, next, abID);
   }
 
   // --- phone views ------------------------------------------------

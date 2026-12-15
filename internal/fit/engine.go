@@ -609,6 +609,13 @@ func ChargeAttrKey(typeID int64, state string, charge int64) string {
 	return StateAttrKey(typeID, state) + "\x00" + strconv.FormatInt(charge, 10)
 }
 
+// ItemInstanceKey keys per-instance entries in Result maps
+// (WeaponDPS, WeaponVolley, ChargeClips) for rolled abyssal items
+// that carry an explicit ItemID.
+func ItemInstanceKey(itemID int64) string {
+	return "item:" + strconv.FormatInt(itemID, 10)
+}
+
 // LoadSnapshot loads the dogma rows for the given types and
 // closes over the skills they touch: requirements (recursive)
 // and skill selectors in any carried effect's modifiers. The
@@ -860,6 +867,15 @@ type ItemInput struct {
 	// Tubes lists the 1-based fighter launch tube numbers assigned to
 	// this fighter type. Empty uses automatic tube order.
 	Tubes []int
+	// ItemID identifies a specific rolled item instance (such as an
+	// abyssal module or mutated drone). When non-zero, the item stays
+	// its own entity, overrides its base attributes with Attrs, and
+	// records its folded attributes in Result.ItemInstanceAttrs.
+	ItemID int64
+	// Attrs overrides base dogma attributes on this item instance
+	// (the rolled attributes of a mutated item overlaid on its base
+	// source type's dogma).
+	Attrs map[int64]float64
 }
 
 // DroneLine is one drone type's deployment report: how many are
@@ -867,6 +883,7 @@ type ItemInput struct {
 // the DPS the active drones deal.
 type DroneLine struct {
 	TypeID    int64
+	ItemID    int64
 	Carried   int
 	Active    int
 	Bandwidth float64
@@ -1259,6 +1276,9 @@ type Result struct {
 	// missile types appear here too. For the stats UI later.
 	ShipAttrs map[int64]float64
 	ItemAttrs map[int64]map[int64]float64
+	// ItemInstanceAttrs holds computed attributes keyed by
+	// ItemInput.ItemID for rolled abyssal item instances.
+	ItemInstanceAttrs map[int64]map[int64]float64
 	// StateAttrs holds per-(type, state) attributes for module
 	// entities whose state isn't the default, keyed by
 	// StateAttrKey, so a tooltip can show an overheated
@@ -1344,6 +1364,7 @@ type entity struct {
 	key       string
 	kind      entityKind
 	typeID    int64
+	itemID    int64
 	instances int
 	state     string   // module state, "" for other kinds
 	abilities []string // a fighter's switched-on abilities

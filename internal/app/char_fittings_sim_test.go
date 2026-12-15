@@ -926,3 +926,102 @@ func TestFitEditorBrowsePanel(t *testing.T) {
 		`data-fam="charge"`,
 		`data-fam="any"`)
 }
+
+// TestFitSimulateAbyssalModuleAndSheet pins end-to-end abyssal support in
+// the fitting tool: simulating a fit with an AbyssalItemID overlays the
+// item's rolled attributes onto its source module's dogma, prices the
+// slot from its stored abyssal estimate, emits abyssal inspector hooks
+// on the workbench, preserves AbyssalItemID across /fittings/import/,
+// and serves rolled stats + /items/abyssal/<id>/ link from
+// /items/sheet/abyssal/<id>.json.
+func TestFitSimulateAbyssalModuleAndSheet(t *testing.T) {
+	app, cookie := fitTestApp(t)
+	ctx := context.Background()
+	for _, stmt := range []string{
+		`INSERT INTO sde_types (type_id, name, group_id, market_group_id, published) VALUES
+			(47799, 'Abyssal Fixture Plate', 60, 0, 1),
+			(47800, 'Unstable Fixture Plate Mutaplasmid', 60, 1, 1)`,
+		`INSERT INTO sde_type_effects (type_id, effect_id, is_default) VALUES
+			(47799, 11, 0)`,
+		`INSERT INTO sde_units (unit_id, display_name) VALUES
+			(113, 'HP'), (107, 'MW'), (108, 'tf')
+			ON CONFLICT (unit_id) DO NOTHING`,
+		`INSERT INTO sde_attribute_types (attribute_id, name, display_name, category_id, unit_id, high_is_good, published, display_when_zero) VALUES
+			(1159, 'armorHPBonusAdd', 'Armor Hitpoint Bonus', 3, 113, 1, 1, 0),
+			(30, 'power', 'Powergrid Usage', 1, 107, 0, 1, 0),
+			(50, 'cpu', 'CPU usage', 1, 108, 0, 1, 0)
+			ON CONFLICT (attribute_id) DO NOTHING`,
+		`INSERT INTO abyssal_items (item_id, type_id, source_type_id, mutator_type_id, created_by, attributes, fetched_at, first_seen_at, last_seen_at, family, score, percentiles, est_value) VALUES
+			(1055555555001, 47799, 3002, 47800, 0, '[{"attribute_id":1159,"value":350},{"attribute_id":30,"value":3},{"attribute_id":50,"value":4}]', NOW(), NOW(), NOW(), 'armor_plate', 0.91, '{"1159":0.95,"30":0.88,"50":0.90}', 250000000)`,
+	} {
+		if _, err := app.db.ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("seed abyssal fit fixture: %v", err)
+		}
+	}
+
+	// Simulate the ship with the rolled abyssal plate: base ship armor is
+	// 450 HP, base plate adds 200 HP (650), rolled plate adds 350 HP (800).
+	code, body := postFitJSON(t, app, cookie, "/fittings/simulate/",
+		`{"shipTypeId":1001,"items":[{"typeId":47799,"qty":1,"abyssalItemId":1055555555001}],"charges":{},"pilot":0}`)
+	if code != http.StatusOK {
+		t.Fatalf("simulate status = %d, body %q", code, body)
+	}
+	mustContain(t, "abyssal workbench", body,
+		`data-fit-abyssal="1055555555001"`,
+		`data-fit-info="abyssal:1055555555001"`,
+		`data-tip-meta="Abyssal"`,
+		`<b class="good">&#43;350</b>`,
+		`data-tip-cpu="4 tf"`,
+		`data-tip-pg="3 MW"`,
+		`800`,
+		`250,000,000`)
+
+	// Info drawer JSON endpoint links to /items/abyssal/<id>/ and renders
+	// rolled bars + overlaid dogma attributes.
+	sheetCode, sheetBody := getPage(t, app, cookie, "/items/sheet/abyssal/1055555555001.json")
+	if sheetCode != http.StatusOK {
+		t.Fatalf("abyssal sheet status = %d, body %q", sheetCode, sheetBody)
+	}
+	var sheet struct {
+		ID      int64  `json:"id"`
+		Name    string `json:"name"`
+		Group   string `json:"group"`
+		URL     string `json:"url"`
+		HTML    string `json:"html"`
+		Compare bool   `json:"compare"`
+	}
+	if err := json.Unmarshal([]byte(sheetBody), &sheet); err != nil {
+		t.Fatalf("decode abyssal sheet json: %v", err)
+	}
+	if sheet.URL != "/items/abyssal/1055555555001/" {
+		t.Errorf("sheet url = %q, want /items/abyssal/1055555555001/", sheet.URL)
+	}
+	if sheet.Name != "Abyssal Fixture Plate" {
+		t.Errorf("sheet name = %q, want Abyssal Fixture Plate", sheet.Name)
+	}
+	if sheet.Compare {
+		t.Errorf("sheet compare = true, want false for abyssal item")
+	}
+	mustContain(t, "abyssal sheet html", sheet.HTML,
+		"Mutaplasmid rolls",
+		"Roll 91 / 100",
+		"Fixture Plate",
+		"Unstable Fixture Plate Mutaplasmid",
+		"350 HP")
+
+	// /fittings/import/ with fit_doc preserves AbyssalItemID cleanly.
+	impCode, _ := postFitForm(t, app, cookie, "/fittings/import/", url.Values{
+		"eft":     {"[Fixture Frigate, Abyssal Test]\n\nAbyssal Fixture Plate\n"},
+		"fit_doc": {`{"name":"Abyssal Test","shipTypeId":1001,"items":[{"typeId":47799,"qty":1,"abyssalItemId":1055555555001}]}`},
+	})
+	if impCode != http.StatusSeeOther {
+		t.Fatalf("import status = %d, want 303", impCode)
+	}
+	pageCode, pageBody := getPage(t, app, cookie, "/fittings/")
+	if pageCode != http.StatusOK {
+		t.Fatalf("fittings page after import status = %d", pageCode)
+	}
+	mustContain(t, "imported abyssal fit", pageBody,
+		`data-fit-abyssal="1055555555001"`,
+		`data-fit-info="abyssal:1055555555001"`)
+}

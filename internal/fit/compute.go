@@ -162,11 +162,12 @@ func newFitting(snap *Snapshot, shipTypeID int64, levels map[int64]int) *fitting
 		shipTypeID: shipTypeID,
 		levels:     levels,
 		res: &Result{
-			ShipTypeID:   shipTypeID,
-			ItemAttrs:    make(map[int64]map[int64]float64),
-			StateAttrs:   make(map[string]map[int64]float64),
-			WeaponDPS:    make(map[string]float64),
-			WeaponVolley: make(map[string]float64),
+			ShipTypeID:        shipTypeID,
+			ItemAttrs:         make(map[int64]map[int64]float64),
+			ItemInstanceAttrs: make(map[int64]map[int64]float64),
+			StateAttrs:        make(map[string]map[int64]float64),
+			WeaponDPS:         make(map[string]float64),
+			WeaponVolley:      make(map[string]float64),
 		},
 		ship:         ship,
 		char:         char,
@@ -276,10 +277,12 @@ func (f *fitting) addItems(items []ItemInput) {
 			chargeType = it.Charge
 		}
 		var ent *entity
-		for _, e := range f.fittedByType[it.TypeID] {
-			if e.state == state && fighterAbilityKey(e.abilities) == abilityKey && e.chargeType == chargeType {
-				ent = e
-				break
+		if it.ItemID == 0 {
+			for _, e := range f.fittedByType[it.TypeID] {
+				if e.itemID == 0 && e.state == state && fighterAbilityKey(e.abilities) == abilityKey && e.chargeType == chargeType {
+					ent = e
+					break
+				}
 			}
 		}
 		if ent != nil {
@@ -308,17 +311,31 @@ func (f *fitting) addItems(items []ItemInput) {
 		if len(it.Tubes) > 0 {
 			tubesCopy = append([]int(nil), it.Tubes...)
 		}
+		baseAttrs := cloneAttrMap(snap.Attrs[it.TypeID])
+		if len(it.Attrs) > 0 {
+			if baseAttrs == nil {
+				baseAttrs = make(map[int64]float64, len(it.Attrs))
+			}
+			for attrID, val := range it.Attrs {
+				baseAttrs[attrID] = val
+			}
+		}
+		key := fmt.Sprintf("fit:%d:%s:%s:%d", it.TypeID, state, abilityKey, chargeType)
+		if it.ItemID != 0 {
+			key = fmt.Sprintf("fit:item:%d:%d:%s:%s:%d", it.ItemID, it.TypeID, state, abilityKey, chargeType)
+		}
 		ent = &entity{
-			key:        fmt.Sprintf("fit:%d:%s:%s:%d", it.TypeID, state, abilityKey, chargeType),
+			key:        key,
 			kind:       kind,
 			typeID:     it.TypeID,
+			itemID:     it.ItemID,
 			instances:  qty,
 			state:      state,
 			abilities:  abilities,
 			active:     activeCopy,
 			tubes:      tubesCopy,
 			chargeType: chargeType,
-			base:       cloneAttrMap(snap.Attrs[it.TypeID]),
+			base:       baseAttrs,
 			calc:       map[int64]float64{},
 		}
 		f.fittedByType[it.TypeID] = append(f.fittedByType[it.TypeID], ent)
@@ -922,6 +939,10 @@ func (f *fitting) recordAttrs() {
 			continue
 		}
 		fa := finalAttrs(f.snap, ent)
+		if ent.itemID > 0 {
+			res.ItemInstanceAttrs[ent.itemID] = fa
+			continue
+		}
 		if _, ok := res.ItemAttrs[ent.typeID]; !ok {
 			res.ItemAttrs[ent.typeID] = fa
 		}
@@ -1046,8 +1067,12 @@ func (f *fitting) capacitor() {
 				if res.ChargeClips == nil {
 					res.ChargeClips = make(map[string]ChargeClip)
 				}
-				res.ChargeClips[StateAttrKey(ent.typeID, ent.state)] = clip
-				res.ChargeClips[ChargeAttrKey(ent.typeID, ent.state, charge.typeID)] = clip
+				if ent.itemID > 0 {
+					res.ChargeClips[ItemInstanceKey(ent.itemID)] = clip
+				} else {
+					res.ChargeClips[StateAttrKey(ent.typeID, ent.state)] = clip
+					res.ChargeClips[ChargeAttrKey(ent.typeID, ent.state, charge.typeID)] = clip
+				}
 			}
 			// Only a capacitor booster injects: an ancillary shield
 			// booster loads the same Cap Booster charges and burns
@@ -1100,7 +1125,9 @@ func (f *fitting) chargeClip(ent, charge *entity, cycle float64) (clip ChargeCli
 	if snap.HasEffect(ent.typeID, EffectTurretFitted) || snap.HasEffect(ent.typeID, EffectLauncherFitted) {
 		return clip, false
 	}
-	if _, set := snap.Attrs[ent.typeID][AttrChargeRate]; !set {
+	_, setSnap := snap.Attrs[ent.typeID][AttrChargeRate]
+	_, setBase := ent.base[AttrChargeRate]
+	if !setSnap && !setBase {
 		return clip, false
 	}
 	perCycle := math.Max(1, ent.get(snap, AttrChargeRate))
@@ -1260,9 +1287,14 @@ func (f *fitting) offense() {
 // weaponFigures records one weapon entity's per-module volley and
 // DPS under its state key and, when it loads a charge, its charge key.
 func (f *fitting) weaponFigures(ent *entity, volley, cycle float64) {
-	keys := []string{StateAttrKey(ent.typeID, ent.state)}
-	if ent.charge != nil {
-		keys = append(keys, ChargeAttrKey(ent.typeID, ent.state, ent.charge.typeID))
+	var keys []string
+	if ent.itemID > 0 {
+		keys = []string{ItemInstanceKey(ent.itemID)}
+	} else {
+		keys = []string{StateAttrKey(ent.typeID, ent.state)}
+		if ent.charge != nil {
+			keys = append(keys, ChargeAttrKey(ent.typeID, ent.state, ent.charge.typeID))
+		}
 	}
 	for _, k := range keys {
 		f.res.WeaponVolley[k] = volley
@@ -1338,7 +1370,7 @@ func (f *fitting) droneStats() {
 			f.droneFlying = append(f.droneFlying, droneLaunch{ent: ent, n: fly})
 		}
 		res.DroneBandwidthUsed += perBW[i] * float64(fly)
-		line := DroneLine{TypeID: ent.typeID, Carried: ent.instances, Active: fly, Bandwidth: perBW[i]}
+		line := DroneLine{TypeID: ent.typeID, ItemID: ent.itemID, Carried: ent.instances, Active: fly, Bandwidth: perBW[i]}
 		cycle := cycleSeconds(ent, snap)
 		if fly > 0 && cycle > 0 {
 			volley := 0.0

@@ -108,6 +108,8 @@ type abyssalMarketChip struct {
 type abyssalMarketView struct {
 	Family         string
 	ModuleSize     string
+	MetaGroup      string
+	MetaLevel      int
 	SourceQ        string
 	ScoreMin       string
 	EstMin         string
@@ -116,6 +118,8 @@ type abyssalMarketView struct {
 	Sort           string
 	Families       []familyOption
 	Sizes          []string
+	MetaGroups     []metaGroupOption
+	MetaLevels     []int
 	SourceMods     []string
 	RollSliders    []rollSlider
 	RollCatalogURL string
@@ -147,6 +151,8 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 	v := &abyssalMarketView{
 		Family:     strings.TrimSpace(q.Get("family")),
 		ModuleSize: strings.TrimSpace(q.Get("module_size")),
+		MetaGroup:  validAbyssalMetaGroup(strings.TrimSpace(q.Get("meta_group"))),
+		MetaLevel:  -1,
 		SourceQ:    strings.TrimSpace(q.Get("source_q")),
 		ScoreMin:   strings.TrimSpace(q.Get("score_min")),
 		EstMin:     strings.TrimSpace(q.Get("est_min")),
@@ -155,6 +161,9 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 		Sort:       "score",
 		Depth:      1,
 		ClearHref:  "/market/abyssal/",
+	}
+	if ml := intOr(q, "meta_level", -1); ml >= 0 && ml <= 30 {
+		v.MetaLevel = int(ml)
 	}
 	if v.SourceQ != "" && v.ModuleSize == "" {
 		if sz := detectModuleSize(v.SourceQ); sz != "" {
@@ -181,10 +190,12 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 	estMin := iskBand(q, "est_min")
 	estMax := iskBand(q, "est_max")
 	rollMin, rollMax := parseRollBands(q)
-	rc := app.buildAbyssalRollControls(ctx, v.Family, v.ModuleSize, rollMin, rollMax)
+	rc := app.buildAbyssalRollControls(ctx, v.Family, v.ModuleSize, v.MetaGroup, v.MetaLevel, rollMin, rollMax)
 	v.Family = rc.CategorySlug
 	v.Families = rc.Families
 	v.Sizes = rc.Sizes
+	v.MetaGroups = rc.MetaGroups
+	v.MetaLevels = rc.MetaLevels
 	v.SourceMods = rc.SourceMods
 	v.RollSliders = rc.RollSliders
 	v.RollCatalogURL = rc.RollCatalogURL
@@ -269,6 +280,18 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 			RemoveHref: buildHref(map[string]string{"module_size": "", "page": "", "pick": ""}),
 		})
 	}
+	if v.MetaGroup != "" {
+		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
+			Label:      "Meta: " + abyssalMetaGroupLabel(v.MetaGroup),
+			RemoveHref: buildHref(map[string]string{"meta_group": "", "source_q": "", "page": "", "pick": ""}),
+		})
+	}
+	if v.MetaLevel >= 0 {
+		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
+			Label:      fmt.Sprintf("Meta level: %d", v.MetaLevel),
+			RemoveHref: buildHref(map[string]string{"meta_level": "", "source_q": "", "page": "", "pick": ""}),
+		})
+	}
 	if v.SourceQ != "" {
 		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
 			Label:      "Base: " + v.SourceQ,
@@ -345,6 +368,12 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 	if v.ModuleSize != "" {
 		csq.Set("module_size", v.ModuleSize)
 	}
+	if v.MetaGroup != "" {
+		csq.Set("meta_group", v.MetaGroup)
+	}
+	if v.MetaLevel >= 0 {
+		csq.Set("meta_level", strconv.Itoa(v.MetaLevel))
+	}
 	if itemTypeID > 0 {
 		csq.Set("item_type", strconv.FormatInt(itemTypeID, 10))
 	}
@@ -381,18 +410,23 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 	if abTypeIDs == nil {
 		abTypeIDs = []int64{}
 	}
+	abSourceTypeIDs := rc.FilterSourceTypeIDs
+	if abSourceTypeIDs == nil {
+		abSourceTypeIDs = []int64{}
+	}
 
 	total, err := app.queries.CountAbyssalMarketplace(ctx, db.CountAbyssalMarketplaceParams{
-		AbFamily:   rc.FilterFamily,
-		AbTypeIds:  abTypeIDs,
-		ItemTypeID: itemTypeID,
-		SourceQ:    effectiveSource,
-		ScoreMin:   scoreMin,
-		EstMin:     estMin,
-		EstMax:     estMax,
-		ListedMode: v.ListedMode,
-		NowAt:      now,
-		RollBands:  rollBands,
+		AbFamily:        rc.FilterFamily,
+		AbTypeIds:       abTypeIDs,
+		AbSourceTypeIds: abSourceTypeIDs,
+		ItemTypeID:      itemTypeID,
+		SourceQ:         effectiveSource,
+		ScoreMin:        scoreMin,
+		EstMin:          estMin,
+		EstMax:          estMax,
+		ListedMode:      v.ListedMode,
+		NowAt:           now,
+		RollBands:       rollBands,
 	})
 	if err != nil {
 		logging.Errorf("abyssal market count: %v", err)
@@ -409,19 +443,20 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 	}
 
 	rows, err := app.queries.SearchAbyssalMarketplace(ctx, db.SearchAbyssalMarketplaceParams{
-		NowAt:      now,
-		AbFamily:   rc.FilterFamily,
-		AbTypeIds:  abTypeIDs,
-		ItemTypeID: itemTypeID,
-		SourceQ:    effectiveSource,
-		ScoreMin:   scoreMin,
-		EstMin:     estMin,
-		EstMax:     estMax,
-		ListedMode: v.ListedMode,
-		RollBands:  rollBands,
-		SortBy:     v.Sort,
-		PageLimit:  abyssalMarketPerPage,
-		PageOffset: int32((page - 1) * abyssalMarketPerPage),
+		NowAt:           now,
+		AbFamily:        rc.FilterFamily,
+		AbTypeIds:       abTypeIDs,
+		AbSourceTypeIds: abSourceTypeIDs,
+		ItemTypeID:      itemTypeID,
+		SourceQ:         effectiveSource,
+		ScoreMin:        scoreMin,
+		EstMin:          estMin,
+		EstMax:          estMax,
+		ListedMode:      v.ListedMode,
+		RollBands:       rollBands,
+		SortBy:          v.Sort,
+		PageLimit:       abyssalMarketPerPage,
+		PageOffset:      int32((page - 1) * abyssalMarketPerPage),
 	})
 	if err != nil {
 		logging.Errorf("abyssal market search: %v", err)

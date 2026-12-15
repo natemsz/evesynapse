@@ -336,29 +336,71 @@ func buildRollTicks(worst, best float64, unit string) []rollTick {
 	return ticks
 }
 
-// abyssalRollControls holds the shared per-category/size/module roll filter
-// controls used by both Contract Search and Abyssal Marketplace.
+var abyssalMetaGroupSpecs = []struct {
+	ID    int64
+	Slug  string
+	Label string
+}{
+	{1, "t1", "Tech I"},
+	{2, "t2", "Tech II"},
+	{3, "storyline", "Storyline"},
+	{4, "faction", "Faction"},
+	{6, "deadspace", "Deadspace"},
+	{5, "officer", "Officer"},
+}
+
+func abyssalMetaGroupSlug(id int64) string {
+	for _, s := range abyssalMetaGroupSpecs {
+		if s.ID == id {
+			return s.Slug
+		}
+	}
+	return ""
+}
+
+func abyssalMetaGroupLabel(slug string) string {
+	for _, s := range abyssalMetaGroupSpecs {
+		if s.Slug == slug {
+			return s.Label
+		}
+	}
+	return ""
+}
+
+func validAbyssalMetaGroup(slug string) string {
+	if abyssalMetaGroupLabel(slug) != "" {
+		return slug
+	}
+	return ""
+}
+
+// abyssalRollControls holds the shared per-category/size/meta/module roll
+// filter controls used by both Contract Search and Abyssal Marketplace.
 type abyssalRollControls struct {
-	Families       []familyOption
-	CategorySlug   string
-	CategoryLabel  string
-	Sizes          []string
-	SourceMods     []string
-	RollSliders    []rollSlider
-	RollAttrNames  map[int64]string
-	RollCatalogURL string
-	FilterFamily   string
-	FilterTypeIDs  []int64
-	UseSizeAsSrc   bool
+	Families            []familyOption
+	CategorySlug        string
+	CategoryLabel       string
+	Sizes               []string
+	MetaGroups          []metaGroupOption
+	MetaLevels          []int
+	SourceMods          []string
+	RollSliders         []rollSlider
+	RollAttrNames       map[int64]string
+	RollCatalogURL      string
+	FilterFamily        string
+	FilterTypeIDs       []int64
+	FilterSourceTypeIDs []int64
+	UseSizeAsSrc        bool
 }
 
 // buildAbyssalRollControls prunes invalid attribute IDs from rollMin and
-// rollMax, computes the per-category/size variant metadata and cached JSON
-// catalog, resolves the clean SQL filter for the chosen category/size, and
-// builds the ordered roll sliders for contracts.js.
-func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size string, rollMin, rollMax map[int64]float64) abyssalRollControls {
+// rollMax, computes the per-category/size/meta variant metadata and cached JSON
+// catalog, resolves the clean SQL filters for the chosen category/size/meta,
+// and builds the ordered roll sliders for contracts.js.
+func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size, rawMetaGroup string, metaLevel int, rollMin, rollMax map[int64]float64) abyssalRollControls {
 	var out abyssalRollControls
 	family := normalizeAbyssalCategorySlug(rawFamily)
+	metaGroup := validAbyssalMetaGroup(rawMetaGroup)
 	out.CategorySlug = family
 
 	rollIDs, err := app.queries.ListAbyssalRollAttributeIDs(ctx)
@@ -422,6 +464,17 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size st
 	familyMetaBySize := map[string]map[string]map[int64]*rollAttrMeta{}
 	familySizes := map[string][]string{}
 	familyModules := map[string]map[string][]string{}
+	familyModuleMeta := map[string]map[string][]rollModuleMeta{}
+	// Per-category/size/source tracking for meta group/level filters.
+	type sourceMetaRec struct {
+		typeID    int64
+		name      string
+		size      string
+		metaGroup string
+		metaLevel int
+	}
+	catSources := map[string]map[int64]sourceMetaRec{}
+	activeFilteredMeta := map[int64]*rollAttrMeta{}
 
 	rows, seenTypes, metaErr := app.familyMetaVariants(ctx)
 	if metaErr == nil {
@@ -455,8 +508,10 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size st
 		}
 		accum := map[string]map[int64]*attrAccum{}
 		accumBySize := map[string]map[string]map[int64]*attrAccum{}
+		accumActiveFiltered := map[int64]*attrAccum{}
 		familySizesSet := map[string]map[string]bool{}
-		familyModulesSet := map[string]map[string]map[string]bool{}
+		familyModulesSet := map[string]map[string]map[string]sourceMetaRec{}
+		wantMetaFilter := metaGroup != "" || metaLevel >= 0
 
 		for _, r := range rows {
 			info := abyssalCategoryForMutated(r.MutatedName, r.Family)
@@ -474,6 +529,18 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size st
 					rec.SizeTypeIDs[sz] = map[int64]bool{}
 				}
 				rec.SizeTypeIDs[sz][r.MutatedTypeID] = true
+			}
+			mgSlug := abyssalMetaGroupSlug(r.MetaGroupID)
+			ml := int(r.MetaLevel)
+			if catSources[catSlug] == nil {
+				catSources[catSlug] = map[int64]sourceMetaRec{}
+			}
+			catSources[catSlug][r.SourceTypeID] = sourceMetaRec{
+				typeID:    r.SourceTypeID,
+				name:      r.SourceName,
+				size:      sz,
+				metaGroup: mgSlug,
+				metaLevel: ml,
 			}
 
 			fMap := accum[catSlug]
@@ -540,13 +607,45 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size st
 				}
 			}
 
+			if wantMetaFilter && catSlug == family && (size == "" || sz == size) &&
+				(metaGroup == "" || mgSlug == metaGroup) && (metaLevel < 0 || ml == metaLevel) {
+				fa := accumActiveFiltered[r.AttributeID]
+				if fa == nil {
+					fa = &attrAccum{
+						unitID:   r.UnitID,
+						highGood: r.HighIsGood != 0,
+						minMult:  r.MinMult,
+						maxMult:  r.MaxMult,
+						sdeName:  r.AttrSdeName,
+						seenSrc:  map[string]bool{},
+					}
+					accumActiveFiltered[r.AttributeID] = fa
+				}
+				if r.MinMult < fa.minMult {
+					fa.minMult = r.MinMult
+				}
+				if r.MaxMult > fa.maxMult {
+					fa.maxMult = r.MaxMult
+				}
+				if !fa.seenSrc[r.SourceName] {
+					fa.seenSrc[r.SourceName] = true
+					fa.variants = append(fa.variants, varEntry{name: r.SourceName, val: r.BaseValue, size: sz})
+				}
+			}
+
 			if familyModulesSet[catSlug] == nil {
-				familyModulesSet[catSlug] = map[string]map[string]bool{}
+				familyModulesSet[catSlug] = map[string]map[string]sourceMetaRec{}
 			}
 			if familyModulesSet[catSlug][sz] == nil {
-				familyModulesSet[catSlug][sz] = map[string]bool{}
+				familyModulesSet[catSlug][sz] = map[string]sourceMetaRec{}
 			}
-			familyModulesSet[catSlug][sz][r.SourceName] = true
+			familyModulesSet[catSlug][sz][r.SourceName] = sourceMetaRec{
+				typeID:    r.SourceTypeID,
+				name:      r.SourceName,
+				size:      sz,
+				metaGroup: mgSlug,
+				metaLevel: ml,
+			}
 		}
 
 		buildMetaFromAccum := func(attrID int64, a *attrAccum) *rollAttrMeta {
@@ -671,14 +770,28 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size st
 
 			if modMap, ok := familyModulesSet[fam]; ok {
 				familyModules[fam] = map[string][]string{}
+				familyModuleMeta[fam] = map[string][]rollModuleMeta{}
 				for sz, namesMap := range modMap {
 					var list []string
-					for name := range namesMap {
+					var metaList []rollModuleMeta
+					for name, sm := range namesMap {
 						list = append(list, name)
+						metaList = append(metaList, rollModuleMeta{
+							Name:      name,
+							MetaGroup: sm.metaGroup,
+							MetaLevel: sm.metaLevel,
+						})
 					}
 					sort.Strings(list)
+					sort.Slice(metaList, func(i, j int) bool { return metaList[i].Name < metaList[j].Name })
 					familyModules[fam][sz] = list
+					familyModuleMeta[fam][sz] = metaList
 				}
+			}
+		}
+		for attrID, fa := range accumActiveFiltered {
+			if meta := buildMetaFromAccum(attrID, fa); meta != nil {
+				activeFilteredMeta[attrID] = meta
 			}
 		}
 	}
@@ -777,6 +890,55 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size st
 		byFamily[slug] = ids
 	}
 
+	// Resolve available meta groups, meta levels, and matching source_type_ids
+	// for the active category/size.
+	if family != "" && len(catSources[family]) > 0 {
+		mgPresent := map[string]bool{}
+		mlPresent := map[int]bool{}
+		var matchedSrcIDs []int64
+		var matchedNames []string
+		for _, sm := range catSources[family] {
+			if size != "" && sm.size != size {
+				continue
+			}
+			if sm.metaGroup != "" {
+				mgPresent[sm.metaGroup] = true
+			}
+			if metaGroup == "" || sm.metaGroup == metaGroup {
+				if sm.metaLevel >= 0 {
+					mlPresent[sm.metaLevel] = true
+				}
+			}
+			if (metaGroup == "" || sm.metaGroup == metaGroup) && (metaLevel < 0 || sm.metaLevel == metaLevel) {
+				matchedSrcIDs = append(matchedSrcIDs, sm.typeID)
+				matchedNames = append(matchedNames, sm.name)
+			}
+		}
+		for _, spec := range abyssalMetaGroupSpecs {
+			if mgPresent[spec.Slug] {
+				out.MetaGroups = append(out.MetaGroups, metaGroupOption{
+					Slug:     spec.Slug,
+					Label:    spec.Label,
+					Selected: spec.Slug == metaGroup,
+				})
+			}
+		}
+		for ml := range mlPresent {
+			out.MetaLevels = append(out.MetaLevels, ml)
+		}
+		sort.Ints(out.MetaLevels)
+		if metaGroup != "" || metaLevel >= 0 {
+			if len(matchedSrcIDs) == 0 {
+				out.FilterSourceTypeIDs = []int64{-1}
+			} else {
+				slices.Sort(matchedSrcIDs)
+				out.FilterSourceTypeIDs = matchedSrcIDs
+			}
+		}
+		sort.Strings(matchedNames)
+		out.SourceMods = matchedNames
+	}
+
 	sliderFor := func(id int64) rollSlider {
 		name := names[id]
 		if name == "" {
@@ -790,7 +952,10 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size st
 			s.Max, s.MaxSet = int(math.Round(v*100)), true
 		}
 		var meta *rollAttrMeta
-		if size != "" && familyMetaBySize[family] != nil && familyMetaBySize[family][size] != nil {
+		if len(activeFilteredMeta) > 0 {
+			meta = activeFilteredMeta[id]
+		}
+		if meta == nil && size != "" && familyMetaBySize[family] != nil && familyMetaBySize[family][size] != nil {
 			meta = familyMetaBySize[family][size][id]
 		}
 		if meta == nil && familyMeta[family] != nil {
@@ -843,11 +1008,12 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size st
 			Meta:       metas,
 			Sizes:      familySizes[slug],
 			Modules:    familyModules[slug],
+			ModuleMeta: familyModuleMeta[slug],
 			MetaBySize: metaBySize,
 		})
 	}
 	out.Sizes = familySizes[family]
-	if family != "" {
+	if family != "" && out.SourceMods == nil {
 		if size != "" && familyModules[family] != nil {
 			out.SourceMods = familyModules[family][size]
 		} else if familyModules[family] != nil {

@@ -576,7 +576,8 @@
     if (!mod || B.phoneOn()) return;
     B.cancelStateClick();
     B.closeTip();
-    var id = mod.getAttribute("data-fit-vslot") || mod.getAttribute("data-fit-rowtype");
+    var abID = mod.getAttribute("data-fit-abyssal");
+    var id = abID ? ("abyssal:" + abID) : (mod.getAttribute("data-fit-vslot") || mod.getAttribute("data-fit-rowtype"));
     if (id && window.FitSheet) window.FitSheet.open(id, mod);
   });
   // Delete or Backspace on a focused fitted slot or rack row
@@ -589,7 +590,8 @@
     if (!el) return;
     ev.preventDefault();
     var id = parseInt(el.getAttribute("data-fit-vslot") || el.getAttribute("data-fit-rowtype") || "0", 10) || 0;
-    if (id) B.decItem(id, B.inCargo(el));
+    var abID = parseInt(el.getAttribute("data-fit-abyssal") || "0", 10) || 0;
+    if (id) B.decItem(id, B.inCargo(el), abID);
   });
 
   // moveItemTo relocates one instance of typeID within its slot

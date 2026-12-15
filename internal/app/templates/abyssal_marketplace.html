@@ -34,6 +34,18 @@
         {{range .Sizes}}<option value="{{.}}"{{if eq $v.ModuleSize .}} selected{{end}}>{{.}}</option>{{end}}
       </select>
     </label>
+    <label data-ab-meta-group-wrap{{if not .MetaGroups}} hidden{{end}}><small>Meta group</small>
+      <select name="meta_group">
+        <option value="">All meta groups</option>
+        {{range .MetaGroups}}<option value="{{.Slug}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    <label data-ab-meta-level-wrap{{if not .MetaLevels}} hidden{{end}}><small>Meta level</small>
+      <select name="meta_level">
+        <option value="">Any meta level</option>
+        {{range .MetaLevels}}<option value="{{.}}"{{if eq $v.MetaLevel .}} selected{{end}}>Meta {{.}}</option>{{end}}
+      </select>
+    </label>
     <label class="abm-f-wide" data-ab-source-wrap{{if not .Family}} hidden{{end}}><small>Original module</small>
       <select name="source_q"{{if not .Family}} disabled{{end}}>
         <option value="">Any original module</option>

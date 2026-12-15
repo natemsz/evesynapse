@@ -102,21 +102,24 @@ type searchFilters struct {
 	ExcludeMulti      bool
 	SecMin            float64
 	// Abyssal filters (schema 057): all off unless AbActive.
-	AbActive       bool
-	AbFamily       string
-	AbFamilyLabel  string
-	AbSQLFamily    string
-	AbTypeIDs      []int64
-	AbUseSizeAsSrc bool
-	AbSize         string
-	AbScoreMin     float64 // -1 off, else 0..1
-	AbQuality      string  // "" | "75" | "90": the "one roll at least" preset, a score floor
-	AbSourceQ      string
-	AbEstMin       float64
-	AbEstMax       float64
-	AbAttrKey      string  // attribute id as text, "" off
-	AbAttrMin      float64 // one named roll's percentile floor (URL-only)
-	AbPosMin       float64 // -1 off, else 0..1: the primary roll's percentile floor
+	AbActive        bool
+	AbFamily        string
+	AbFamilyLabel   string
+	AbSQLFamily     string
+	AbTypeIDs       []int64
+	AbSourceTypeIDs []int64
+	AbUseSizeAsSrc  bool
+	AbSize          string
+	AbMetaGroup     string
+	AbMetaLevel     int     // -1 off
+	AbScoreMin      float64 // -1 off, else 0..1
+	AbQuality       string  // "" | "75" | "90": the "one roll at least" preset, a score floor
+	AbSourceQ       string
+	AbEstMin        float64
+	AbEstMax        float64
+	AbAttrKey       string  // attribute id as text, "" off
+	AbAttrMin       float64 // one named roll's percentile floor (URL-only)
+	AbPosMin        float64 // -1 off, else 0..1: the primary roll's percentile floor
 	// Roll slider bands: per-attribute percentile bounds
 	// (0..1 fractions) from the drawer's rollmin_<id> /
 	// rollmax_<id> inputs. A side is present only when its
@@ -217,7 +220,7 @@ func parseSearchFilters(q url.Values) searchFilters {
 		VolumeMin: -1, VolumeMax: -1, DaysMax: -1,
 		BPMode: "any", MEMin: -1, TEMin: -1, RunsMin: -1,
 		IssuedHrs: -1, ExpiringHrs: -1,
-		AbScoreMin: -1, AbEstMin: -1, AbEstMax: -1, AbPosMin: -1,
+		AbScoreMin: -1, AbMetaLevel: -1, AbEstMin: -1, AbEstMax: -1, AbPosMin: -1,
 		SecMin: -1,
 		Sort:   "newest", Page: 1,
 	}
@@ -311,6 +314,10 @@ func parseSearchFilters(q url.Values) searchFilters {
 		}
 	}
 	f.AbSize = strings.TrimSpace(q.Get("module_size"))
+	f.AbMetaGroup = validAbyssalMetaGroup(strings.TrimSpace(q.Get("meta_group")))
+	if v := intOr(q, "meta_level", -1); v >= 0 && v <= 30 {
+		f.AbMetaLevel = int(v)
+	}
 	f.AbSourceQ = strings.TrimSpace(q.Get("source_q"))
 	if f.AbSourceQ != "" && f.AbSize == "" {
 		if sz := detectModuleSize(f.AbSourceQ); sz != "" {
@@ -329,7 +336,8 @@ func parseSearchFilters(q url.Values) searchFilters {
 		f.AbPosMin = float64(v) / 100
 	}
 	f.AbRollMin, f.AbRollMax = parseRollBands(q)
-	f.AbActive = f.AbFamily != "" || f.AbSize != "" || f.AbScoreMin >= 0 || f.AbSourceQ != "" ||
+	f.AbActive = f.AbFamily != "" || f.AbSize != "" || f.AbMetaGroup != "" || f.AbMetaLevel >= 0 ||
+		f.AbScoreMin >= 0 || f.AbSourceQ != "" ||
 		f.AbEstMin >= 0 || f.AbEstMax >= 0 || f.AbAttrKey != "" || f.AbPosMin >= 0 ||
 		len(f.AbRollMin) > 0 || len(f.AbRollMax) > 0
 	if s := q.Get("sort"); validSort(s) {
@@ -441,7 +449,7 @@ func (f searchFilters) params(now time.Time) (sp db.SearchPublicContractsParams,
 		BpActive:      f.BPActive, BpMode: f.BPMode, MeMin: f.MEMin, TeMin: f.TEMin, RunsMin: f.RunsMin,
 		IssuedAfter: issuedAfter, ExpiringBefore: expiringBefore, DealsOnly: f.DealsOnly,
 		ExcludeUndockable: f.ExcludeUndockable, ExcludeMulti: f.ExcludeMulti, SecMin: f.SecMin,
-		AbyssalActive: f.AbActive, AbFamily: f.AbSQLFamily, AbTypeIds: f.AbTypeIDs, AbScoreMin: f.AbScoreMin,
+		AbyssalActive: f.AbActive, AbFamily: f.AbSQLFamily, AbTypeIds: f.AbTypeIDs, AbSourceTypeIds: f.AbSourceTypeIDs, AbScoreMin: f.AbScoreMin,
 		AbSourceQ: f.effectiveSourceQ(), AbEstMin: f.AbEstMin, AbEstMax: f.AbEstMax,
 		AbAttrKey: f.AbAttrKey, AbAttrMin: f.AbAttrMin, AbPosMin: f.AbPosMin,
 		AbRollBands: f.rollBandsJSON(),
@@ -456,6 +464,9 @@ func (f searchFilters) params(now time.Time) (sp db.SearchPublicContractsParams,
 	if sp.AbTypeIds == nil {
 		sp.AbTypeIds = []int64{}
 	}
+	if sp.AbSourceTypeIds == nil {
+		sp.AbSourceTypeIds = []int64{}
+	}
 	cp = db.CountPublicContractsSearchParams{
 		Types: sp.Types, RegionIds: sp.RegionIds, TitleQ: sp.TitleQ,
 		ItemQ: sp.ItemQ, ItemType: sp.ItemType, ItemDir: sp.ItemDir, IssuerQ: sp.IssuerQ, ForCorp: sp.ForCorp,
@@ -467,7 +478,7 @@ func (f searchFilters) params(now time.Time) (sp db.SearchPublicContractsParams,
 		BpActive:      sp.BpActive, BpMode: sp.BpMode, MeMin: sp.MeMin, TeMin: sp.TeMin, RunsMin: sp.RunsMin,
 		IssuedAfter: sp.IssuedAfter, ExpiringBefore: sp.ExpiringBefore, DealsOnly: sp.DealsOnly,
 		ExcludeUndockable: sp.ExcludeUndockable, ExcludeMulti: sp.ExcludeMulti, SecMin: sp.SecMin,
-		AbyssalActive: sp.AbyssalActive, AbFamily: sp.AbFamily, AbTypeIds: sp.AbTypeIds, AbScoreMin: sp.AbScoreMin,
+		AbyssalActive: sp.AbyssalActive, AbFamily: sp.AbFamily, AbTypeIds: sp.AbTypeIds, AbSourceTypeIds: sp.AbSourceTypeIds, AbScoreMin: sp.AbScoreMin,
 		AbSourceQ: sp.AbSourceQ, AbEstMin: sp.AbEstMin, AbEstMax: sp.AbEstMax,
 		AbAttrKey: sp.AbAttrKey, AbAttrMin: sp.AbAttrMin, AbPosMin: sp.AbPosMin,
 		AbRollBands: sp.AbRollBands,
@@ -879,18 +890,31 @@ type rollSlider struct {
 	Ticks     []rollTick
 }
 
+type metaGroupOption struct {
+	Slug     string
+	Label    string
+	Selected bool
+}
+
+type rollModuleMeta struct {
+	Name      string `json:"name"`
+	MetaGroup string `json:"mg,omitempty"`
+	MetaLevel int    `json:"ml"`
+}
+
 // rollFamilyGroup is one family's entry in the roll slider
 // catalog the page carries as JSON (the #plan-data
 // pattern): the attributes its mutaplasmids roll, heaviest
 // scoring weight first, along with their value ranges, meta marks,
 // and available module sizes and source modules.
 type rollFamilyGroup struct {
-	Family     string                    `json:"family"`
-	Attrs      []int64                   `json:"attrs"`
-	Meta       []rollAttrMeta            `json:"meta,omitempty"`
-	Sizes      []string                  `json:"sizes,omitempty"`
-	Modules    map[string][]string       `json:"modules,omitempty"`
-	MetaBySize map[string][]rollAttrMeta `json:"meta_by_size,omitempty"`
+	Family     string                      `json:"family"`
+	Attrs      []int64                     `json:"attrs"`
+	Meta       []rollAttrMeta              `json:"meta,omitempty"`
+	Sizes      []string                    `json:"sizes,omitempty"`
+	Modules    map[string][]string         `json:"modules,omitempty"`
+	ModuleMeta map[string][]rollModuleMeta `json:"module_meta,omitempty"`
+	MetaBySize map[string][]rollAttrMeta   `json:"meta_by_size,omitempty"`
 }
 
 // rowAbyssal is a result row's mutated-line summary for
@@ -921,7 +945,10 @@ type searchView struct {
 	Regions      []regionOption
 	Families     []familyOption
 	Sizes        []string
+	MetaGroups   []metaGroupOption
+	MetaLevels   []int
 	SourceMods   []string
+	SlidersOpen  bool
 	AttrOpts     []attrOption
 	// RollSliders are the abyssal drawer's per-attribute
 	// percentile bands, one per rollable attribute;
@@ -1057,19 +1084,24 @@ func (app *mod) buildSearchView(ctx context.Context, q url.Values) *searchView {
 	}
 
 	// Roll band controls and clean module categories, shared with Abyssal Marketplace.
-	rc := app.buildAbyssalRollControls(ctx, f.AbFamily, f.AbSize, f.AbRollMin, f.AbRollMax)
+	rc := app.buildAbyssalRollControls(ctx, f.AbFamily, f.AbSize, f.AbMetaGroup, f.AbMetaLevel, f.AbRollMin, f.AbRollMax)
 	f.AbFamily = rc.CategorySlug
 	f.AbFamilyLabel = rc.CategoryLabel
 	f.AbSQLFamily = rc.FilterFamily
 	f.AbTypeIDs = rc.FilterTypeIDs
+	f.AbSourceTypeIDs = rc.FilterSourceTypeIDs
 	f.AbUseSizeAsSrc = rc.UseSizeAsSrc
 	view.Filters = f
 	view.Families = rc.Families
 	view.RollAttrNames = rc.RollAttrNames
 	view.Sizes = rc.Sizes
+	view.MetaGroups = rc.MetaGroups
+	view.MetaLevels = rc.MetaLevels
 	view.SourceMods = rc.SourceMods
 	view.RollCatalogURL = rc.RollCatalogURL
 	view.RollSliders = rc.RollSliders
+	hasRollBands := len(f.AbRollMin) > 0 || len(f.AbRollMax) > 0
+	view.SlidersOpen = hasRollBands || (f.AbFamily != "" && (len(rc.Sizes) == 0 || f.AbSize != "" || f.AbSourceQ != ""))
 
 	app.buildSearchFurniture(view, f, q, regionNames)
 
@@ -1307,6 +1339,14 @@ func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Va
 	}
 	if f.AbSize != "" {
 		add("Size: "+f.AbSize, false, map[string]string{"module_size": "", "source_q": ""})
+		view.AbCount++
+	}
+	if f.AbMetaGroup != "" {
+		add("Meta: "+abyssalMetaGroupLabel(f.AbMetaGroup), false, map[string]string{"meta_group": "", "source_q": ""})
+		view.AbCount++
+	}
+	if f.AbMetaLevel >= 0 {
+		add(fmt.Sprintf("Meta level: %d", f.AbMetaLevel), false, map[string]string{"meta_level": "", "source_q": ""})
 		view.AbCount++
 	}
 	if f.AbSourceQ != "" {

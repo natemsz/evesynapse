@@ -776,6 +776,8 @@ WHERE c.departed_at IS NULL
                OR a.family = sqlc.arg(ab_family)::text)
           AND (coalesce(cardinality(sqlc.arg(ab_type_ids)::bigint[]), 0) = 0
                OR a.type_id = ANY(sqlc.arg(ab_type_ids)::bigint[]))
+          AND (coalesce(cardinality(sqlc.arg(ab_source_type_ids)::bigint[]), 0) = 0
+               OR a.source_type_id = ANY(sqlc.arg(ab_source_type_ids)::bigint[]))
           AND (sqlc.arg(ab_score_min)::double precision < 0
                OR a.score >= sqlc.arg(ab_score_min)::double precision)
           AND (sqlc.arg(ab_source_q)::text = '' OR EXISTS (
@@ -961,6 +963,8 @@ WHERE c.departed_at IS NULL
                OR a.family = sqlc.arg(ab_family)::text)
           AND (coalesce(cardinality(sqlc.arg(ab_type_ids)::bigint[]), 0) = 0
                OR a.type_id = ANY(sqlc.arg(ab_type_ids)::bigint[]))
+          AND (coalesce(cardinality(sqlc.arg(ab_source_type_ids)::bigint[]), 0) = 0
+               OR a.source_type_id = ANY(sqlc.arg(ab_source_type_ids)::bigint[]))
           AND (sqlc.arg(ab_score_min)::double precision < 0
                OR a.score >= sqlc.arg(ab_score_min)::double precision)
           AND (sqlc.arg(ab_source_q)::text = '' OR EXISTS (
@@ -1469,12 +1473,17 @@ SELECT tm.mutated_type_id,
        COALESCE(at.unit_id, 0)::bigint AS unit_id,
        COALESCE(at.high_is_good, 1)::bigint AS high_is_good,
        COALESCE(at.name, '')::text AS attr_sde_name,
-       COALESCE(w.weight, 0)::double precision AS weight
+       COALESCE(w.weight, 0)::double precision AS weight,
+       COALESCE(NULLIF(mg.value, 0), CASE WHEN COALESCE(tl.value, 0) = 2 THEN 2 WHEN tl.value IS NOT NULL THEN 1 ELSE 0 END)::bigint AS meta_group_id,
+       COALESCE(ml.value, -1)::bigint AS meta_level
 FROM type_mutators tm
 JOIN type_sources ts ON ts.mutated_type_id = tm.mutated_type_id AND ts.family = tm.family
 JOIN sde_type_attributes ta ON ta.type_id = ts.source_type_id AND ta.attribute_id = tm.attribute_id
 LEFT JOIN sde_attribute_types at ON at.attribute_id = tm.attribute_id
 LEFT JOIN abyssal_family_weights w ON w.family = tm.family AND w.attribute_id = tm.attribute_id
+LEFT JOIN sde_type_attributes mg ON mg.type_id = ts.source_type_id AND mg.attribute_id = 1692
+LEFT JOIN sde_type_attributes tl ON tl.type_id = ts.source_type_id AND tl.attribute_id = 422
+LEFT JOIN sde_type_attributes ml ON ml.type_id = ts.source_type_id AND ml.attribute_id = 633
 WHERE ta.value <> 0
 ORDER BY tm.mutated_type_id, tm.family, tm.attribute_id, ta.value;
 
@@ -1585,6 +1594,8 @@ LEFT JOIN LATERAL (
 WHERE (sqlc.arg(ab_family)::text = '' OR a.family = sqlc.arg(ab_family)::text)
   AND (coalesce(cardinality(sqlc.arg(ab_type_ids)::bigint[]), 0) = 0
        OR a.type_id = ANY(sqlc.arg(ab_type_ids)::bigint[]))
+  AND (coalesce(cardinality(sqlc.arg(ab_source_type_ids)::bigint[]), 0) = 0
+       OR a.source_type_id = ANY(sqlc.arg(ab_source_type_ids)::bigint[]))
   AND (sqlc.arg(item_type_id)::bigint <= 0 OR a.type_id = sqlc.arg(item_type_id)::bigint)
   AND (sqlc.arg(source_q)::text = ''
        OR COALESCE(st.name, '') ILIKE '%' || sqlc.arg(source_q)::text || '%'
@@ -1623,6 +1634,8 @@ LEFT JOIN sde_types st ON st.type_id = a.source_type_id
 WHERE (sqlc.arg(ab_family)::text = '' OR a.family = sqlc.arg(ab_family)::text)
   AND (coalesce(cardinality(sqlc.arg(ab_type_ids)::bigint[]), 0) = 0
        OR a.type_id = ANY(sqlc.arg(ab_type_ids)::bigint[]))
+  AND (coalesce(cardinality(sqlc.arg(ab_source_type_ids)::bigint[]), 0) = 0
+       OR a.source_type_id = ANY(sqlc.arg(ab_source_type_ids)::bigint[]))
   AND (sqlc.arg(item_type_id)::bigint <= 0 OR a.type_id = sqlc.arg(item_type_id)::bigint)
   AND (sqlc.arg(source_q)::text = ''
        OR COALESCE(st.name, '') ILIKE '%' || sqlc.arg(source_q)::text || '%'

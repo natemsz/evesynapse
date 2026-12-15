@@ -148,6 +148,16 @@
             <option value="">Any size</option>
             {{range $s.Sizes}}<option value="{{.}}"{{if eq $s.Filters.AbSize .}} selected{{end}}>{{.}}</option>{{end}}
           </select></label>
+        <label class="cs-field cs-field-meta" data-ab-meta-group-wrap{{if not $s.MetaGroups}} hidden{{end}}>Meta group
+          <select name="meta_group">
+            <option value="">All meta groups</option>
+            {{range $s.MetaGroups}}<option value="{{.Slug}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+          </select></label>
+        <label class="cs-field cs-field-meta" data-ab-meta-level-wrap{{if not $s.MetaLevels}} hidden{{end}}>Meta level
+          <select name="meta_level">
+            <option value="">Any meta level</option>
+            {{range $s.MetaLevels}}<option value="{{.}}"{{if eq $s.Filters.AbMetaLevel .}} selected{{end}}>Meta {{.}}</option>{{end}}
+          </select></label>
         <label class="cs-field cs-field-source" data-ab-source-wrap{{if not $s.Filters.AbFamily}} hidden{{end}}>Original module
           <select name="source_q">
             <option value="">Any original module</option>
@@ -155,7 +165,7 @@
           </select></label>
       </div>
 
-      <div class="cs-abyssal-valuation" data-ab-valuation{{if not (or $s.Filters.AbSize $s.Filters.AbSourceQ)}} hidden{{end}}>
+      <div class="cs-abyssal-valuation" data-ab-valuation{{if not $s.SlidersOpen}} hidden{{end}}>
         <label class="cs-field">Min roll score (0–100)
           <input type="number" name="score_min" min="0" max="100" value="{{$s.Echo.score_min}}" placeholder="Any"></label>
         <label class="cs-field">One roll at least
@@ -173,7 +183,7 @@
       </div>
 
       {{if $s.RollSliders}}
-      <div class="cs-abyssal-sliders-wrap" data-ab-sliders{{if not (or $s.Filters.AbSize $s.Filters.AbSourceQ)}} hidden{{end}}>
+      <div class="cs-abyssal-sliders-wrap" data-ab-sliders{{if not $s.SlidersOpen}} hidden{{end}}>
         <p class="cs-drawer-sub">Filter rolls by stats in the mutaplasmid's range (higher is the better roll). Bands test the same contract line as the other abyssal filters. <span data-roll-hint{{if $s.Filters.AbFamily}} hidden{{end}}>Pick a module family to band any of its rolls.</span></p>
         <div class="cs-rollgrid">
           {{range $s.RollSliders}}<div class="cs-field cs-roll-card" data-roll-field="{{.ID}}"{{if not .Visible}} hidden{{end}}>

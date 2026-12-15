@@ -143,6 +143,8 @@
       if (btn.getAttribute("data-reset-drawer") === "abyssal") {
         if (familySelect) familySelect.value = "";
         if (sizeSelect) sizeSelect.value = "";
+        if (metaGroupSelect) metaGroupSelect.value = "";
+        if (metaLevelSelect) metaLevelSelect.value = "";
         if (sourceSelect) sourceSelect.value = "";
         syncAbyssalState(false);
       }
@@ -311,13 +313,25 @@
 
   var familySelect = form.querySelector('select[name="family"]');
   var sizeSelect = form.querySelector('select[name="module_size"]');
+  var metaGroupSelect = form.querySelector('select[name="meta_group"]');
+  var metaLevelSelect = form.querySelector('select[name="meta_level"]');
   var sourceSelect = form.querySelector('select[name="source_q"]');
   var sizeWrap = form.querySelector("[data-ab-size-wrap]");
+  var metaGroupWrap = form.querySelector("[data-ab-meta-group-wrap]");
+  var metaLevelWrap = form.querySelector("[data-ab-meta-level-wrap]");
   var sourceWrap = form.querySelector("[data-ab-source-wrap]");
   var valuationWrap = form.querySelector("[data-ab-valuation]");
   var slidersWrap = form.querySelector("[data-ab-sliders]");
   var rollGrid = form.querySelector(".cs-rollgrid");
   var rollHint = form.querySelector("[data-roll-hint]");
+  var metaGroupOrder = [
+    { slug: "t1", label: "Tech I" },
+    { slug: "t2", label: "Tech II" },
+    { slug: "storyline", label: "Storyline" },
+    { slug: "faction", label: "Faction" },
+    { slug: "deadspace", label: "Deadspace" },
+    { slug: "officer", label: "Officer" }
+  ];
 
   // If styled tooltips are able to be shown, suppress native browser title tooltips
   // so dual tooltips do not appear. Use title as a fallback only when styled tips are absent.
@@ -579,26 +593,100 @@
       }
     }
 
-    // 2. Source module dropdown
+    // 2. Meta group, Meta level, and Original module dropdowns
+    var sz = sizeSelect ? sizeSelect.value : "";
+    var modEntries = [];
+    if (hasFamily && g.module_meta) {
+      if (sz && g.module_meta[sz]) {
+        modEntries = g.module_meta[sz].slice();
+      } else if (!hasSizes && g.module_meta[""]) {
+        modEntries = g.module_meta[""].slice();
+      } else {
+        for (var mk in g.module_meta) {
+          modEntries = modEntries.concat(g.module_meta[mk]);
+        }
+      }
+    } else if (hasFamily && g.modules) {
+      var rawNames = [];
+      if (sz && g.modules[sz]) rawNames = g.modules[sz];
+      else if (!hasSizes && g.modules[""]) rawNames = g.modules[""];
+      else {
+        for (var k in g.modules) rawNames = rawNames.concat(g.modules[k]);
+      }
+      rawNames.forEach(function (n) { modEntries.push({ name: n, mg: "", ml: -1 }); });
+    }
+
+    if (metaGroupWrap && metaGroupSelect) {
+      var mgPresent = {};
+      modEntries.forEach(function (m) { if (m.mg) mgPresent[m.mg] = true; });
+      var availMG = metaGroupOrder.filter(function (o) { return mgPresent[o.slug]; });
+      if (hasFamily && availMG.length > 0) {
+        metaGroupWrap.hidden = false;
+        var prevMG = metaGroupSelect.value;
+        var curMGVals = Array.prototype.map.call(metaGroupSelect.options, function (o) { return o.value; });
+        var targetMGVals = [""].concat(availMG.map(function (o) { return o.slug; }));
+        if (curMGVals.join("|") !== targetMGVals.join("|")) {
+          metaGroupSelect.innerHTML = '<option value="">All meta groups</option>';
+          availMG.forEach(function (o) {
+            var opt = document.createElement("option");
+            opt.value = o.slug;
+            opt.textContent = o.label;
+            if (o.slug === prevMG) opt.selected = true;
+            metaGroupSelect.appendChild(opt);
+          });
+        }
+      } else {
+        metaGroupWrap.hidden = true;
+        metaGroupSelect.value = "";
+      }
+    }
+
+    var chosenMG = metaGroupSelect ? metaGroupSelect.value : "";
+    if (metaLevelWrap && metaLevelSelect) {
+      var mlPresent = {};
+      modEntries.forEach(function (m) {
+        if (chosenMG && m.mg !== chosenMG) return;
+        if (typeof m.ml === "number" && m.ml >= 0) mlPresent[m.ml] = true;
+      });
+      var availML = Object.keys(mlPresent).map(Number).sort(function (a, b) { return a - b; });
+      if (hasFamily && availML.length > 0) {
+        metaLevelWrap.hidden = false;
+        var prevML = metaLevelSelect.value;
+        var curMLVals = Array.prototype.map.call(metaLevelSelect.options, function (o) { return o.value; });
+        var targetMLVals = [""].concat(availML.map(String));
+        if (curMLVals.join("|") !== targetMLVals.join("|")) {
+          metaLevelSelect.innerHTML = '<option value="">Any meta level</option>';
+          availML.forEach(function (lvl) {
+            var opt = document.createElement("option");
+            opt.value = String(lvl);
+            opt.textContent = "Meta " + lvl;
+            if (String(lvl) === prevML) opt.selected = true;
+            metaLevelSelect.appendChild(opt);
+          });
+        }
+      } else {
+        metaLevelWrap.hidden = true;
+        metaLevelSelect.value = "";
+      }
+    }
+
+    var chosenML = metaLevelSelect && metaLevelSelect.value !== "" ? Number(metaLevelSelect.value) : -1;
     if (sourceWrap && sourceSelect) {
       if (hasFamily) {
         sourceWrap.hidden = false;
         sourceSelect.disabled = false;
         var prevSource = sourceSelect.value;
-        var sz = sizeSelect ? sizeSelect.value : "";
+        var seenName = {};
         var list = [];
-        if (g.modules) {
-          if (sz && g.modules[sz]) {
-            list = g.modules[sz];
-          } else if (!hasSizes && g.modules[""]) {
-            list = g.modules[""];
-          } else {
-            for (var k in g.modules) {
-              list = list.concat(g.modules[k]);
-            }
-            list.sort();
+        modEntries.forEach(function (m) {
+          if (chosenMG && m.mg !== chosenMG) return;
+          if (chosenML >= 0 && m.ml !== chosenML) return;
+          if (!seenName[m.name]) {
+            seenName[m.name] = true;
+            list.push(m.name);
           }
-        }
+        });
+        list.sort();
         var curSrcVals = Array.prototype.map.call(sourceSelect.options, function (o) { return o.value; });
         var targetSrcVals = [""].concat(list);
         if (curSrcVals.join("|") !== targetSrcVals.join("|")) {
@@ -618,14 +706,13 @@
       }
     }
 
-    // 3. Unlock criteria:
-    // On Abyssal Marketplace (data-ab-unlock="family"), single-size
-    // families unlock sliders immediately; multi-size families unlock
-    // once Size or Original module is chosen.
+    // 3. Unlock criteria (shared by Contract Search and Abyssal Market):
+    // Single-size categories (e.g. Gyrostabilizer, Heavy Warp Scrambler)
+    // unlock sliders immediately; multi-size categories unlock once Size
+    // or Original module is chosen so unrelated size scales never mix.
     var chosenSize = sizeSelect ? sizeSelect.value : "";
     var chosenSource = sourceSelect ? sourceSelect.value : "";
-    var familyUnlock = form.getAttribute("data-ab-unlock") === "family";
-    var unlocked = Boolean(chosenSize || chosenSource || (familyUnlock && hasFamily && !hasSizes));
+    var unlocked = Boolean(chosenSize || chosenSource || (hasFamily && !hasSizes));
 
     if (valuationWrap) valuationWrap.hidden = !unlocked;
     if (slidersWrap) slidersWrap.hidden = !unlocked;
@@ -659,12 +746,29 @@
   if (familySelect) {
     familySelect.addEventListener("change", function () {
       if (sizeSelect) sizeSelect.value = "";
+      if (metaGroupSelect) metaGroupSelect.value = "";
+      if (metaLevelSelect) metaLevelSelect.value = "";
       if (sourceSelect) sourceSelect.value = "";
       syncAbyssalState(false);
     });
   }
   if (sizeSelect) {
     sizeSelect.addEventListener("change", function () {
+      if (metaGroupSelect) metaGroupSelect.value = "";
+      if (metaLevelSelect) metaLevelSelect.value = "";
+      if (sourceSelect) sourceSelect.value = "";
+      syncAbyssalState(false);
+    });
+  }
+  if (metaGroupSelect) {
+    metaGroupSelect.addEventListener("change", function () {
+      if (metaLevelSelect) metaLevelSelect.value = "";
+      if (sourceSelect) sourceSelect.value = "";
+      syncAbyssalState(false);
+    });
+  }
+  if (metaLevelSelect) {
+    metaLevelSelect.addEventListener("change", function () {
       if (sourceSelect) sourceSelect.value = "";
       syncAbyssalState(false);
     });

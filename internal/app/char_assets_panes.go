@@ -4,6 +4,7 @@ import (
 	"context"
 	"evesynapse/internal/eveimg"
 	"fmt"
+	json "github.com/goccy/go-json"
 	"net/url"
 	"sort"
 	"strconv"
@@ -1020,16 +1021,20 @@ func (app *Application) buildAssetInspector(ctx context.Context, cd *assetCharDa
 		insp.Sections = append(insp.Sections, sec)
 	}
 
-	insp.EFT = app.assetEFT(ctx, cd, ship)
+	fitDoc := assetFitDoc(cd, ship, lk)
+	insp.EFT = app.fitBuilder().FormatEFT(ctx, fitDoc)
+	if raw, err := json.Marshal(fitDoc); err == nil {
+		insp.FitDocJSON = string(raw)
+	}
 	app.attachAssetInspectorLinks(ctx, insp, ship.ItemID, ship.TypeID, ship.IsBlueprintCopy)
 	return insp
 }
 
-// assetEFT renders one docked ship's fit as EFT through the
-// fitting tool's own exporter: the fitted modules by slot flag,
-// plus the drone bay and cargo stacks. Loaded charges are not
-// part of the asset snapshot, so no charge rides a module line.
-func (app *Application) assetEFT(ctx context.Context, cd *assetCharData, ship esi.Asset) string {
+// assetFitDoc builds the fitting document for one docked ship: fitted
+// modules by slot flag, drone bay, and cargo stacks, preserving
+// AbyssalItemID on mutated singletons so the fitting tool simulates
+// their rolled attributes.
+func assetFitDoc(cd *assetCharData, ship esi.Asset, lk assetLookups) *fitview.FitDoc {
 	name, _ := cd.ix.label(ship)
 	doc := &fitview.FitDoc{Name: name, ShipTypeID: ship.TypeID}
 	kids := append([]esi.Asset(nil), cd.ix.children[ship.ItemID]...)
@@ -1040,16 +1045,24 @@ func (app *Application) assetEFT(ctx context.Context, cd *assetCharData, ship es
 		return cd.ix.nameOf(kids[i].TypeID) < cd.ix.nameOf(kids[j].TypeID)
 	})
 	for _, kid := range kids {
+		var abID int64
+		if lk.isMutated(kid.TypeID) && kid.IsSingleton && kid.Quantity == 1 && lk.abyssalOf != nil {
+			if ab, ok := lk.abyssalOf(kid.ItemID); ok {
+				abID = ab.ItemID
+			}
+		}
 		switch assetFlagFamily(kid.LocationFlag) {
 		case "sub", "high", "mid", "low", "rig":
-			doc.Items = append(doc.Items, fitview.FitDocItem{TypeID: kid.TypeID, Qty: int(kid.Quantity)})
+			doc.Items = append(doc.Items, fitview.FitDocItem{TypeID: kid.TypeID, Qty: int(kid.Quantity), AbyssalItemID: abID})
 		default:
-			if kid.LocationFlag == "Cargo" || kid.LocationFlag == "DroneBay" {
-				doc.Items = append(doc.Items, fitview.FitDocItem{TypeID: kid.TypeID, Qty: int(kid.Quantity)})
+			if kid.LocationFlag == "Cargo" {
+				doc.Items = append(doc.Items, fitview.FitDocItem{TypeID: kid.TypeID, Qty: int(kid.Quantity), Cargo: true, AbyssalItemID: abID})
+			} else if kid.LocationFlag == "DroneBay" {
+				doc.Items = append(doc.Items, fitview.FitDocItem{TypeID: kid.TypeID, Qty: int(kid.Quantity), AbyssalItemID: abID})
 			}
 		}
 	}
-	return app.fitBuilder().FormatEFT(ctx, doc)
+	return doc
 }
 
 // buildAssetSearch assembles the search pane: every stack in

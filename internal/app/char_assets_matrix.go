@@ -189,6 +189,7 @@ type assetInspector struct {
 	PricedNote    string
 	Sections      []assetSlotSection
 	EFT           string
+	FitDocJSON    string
 	CloseHref     string
 	VolumeText    string
 	MarketHref    string

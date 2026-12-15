@@ -1339,7 +1339,18 @@ func (app *tool) handleFitImport(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/fittings/", http.StatusSeeOther)
 		return
 	}
-	doc, notes := app.deps.FitBuilder().ParseEFT(ctx, r.FormValue("eft"))
+	var doc *fitview.FitDoc
+	var notes []string
+	if rawDoc := strings.TrimSpace(r.FormValue("fit_doc")); rawDoc != "" {
+		var parsed fitview.FitDoc
+		if err := json.Unmarshal([]byte(rawDoc), &parsed); err == nil && parsed.ShipTypeID > 0 {
+			fitview.SanitizeFitDoc(&parsed)
+			doc = &parsed
+		}
+	}
+	if doc == nil {
+		doc, notes = app.deps.FitBuilder().ParseEFT(ctx, r.FormValue("eft"))
+	}
 	stash, _ := json.Marshal(struct {
 		Doc   *fitview.FitDoc `json:"doc"`
 		Notes []string        `json:"notes"`

@@ -351,6 +351,34 @@ func (q *Queries) CountPublicContractsSearch(ctx context.Context, arg CountPubli
 	return count, err
 }
 
+const deleteAbyssalWatchByID = `-- name: DeleteAbyssalWatchByID :exec
+DELETE FROM abyssal_watches WHERE id = $1 AND user_id = $2
+`
+
+type DeleteAbyssalWatchByIDParams struct {
+	ID     int64 `json:"id"`
+	UserID int64 `json:"user_id"`
+}
+
+func (q *Queries) DeleteAbyssalWatchByID(ctx context.Context, arg DeleteAbyssalWatchByIDParams) error {
+	_, err := q.db.Exec(ctx, deleteAbyssalWatchByID, arg.ID, arg.UserID)
+	return err
+}
+
+const deleteAbyssalWatchByUserItem = `-- name: DeleteAbyssalWatchByUserItem :exec
+DELETE FROM abyssal_watches WHERE user_id = $1 AND item_id = $2
+`
+
+type DeleteAbyssalWatchByUserItemParams struct {
+	UserID int64 `json:"user_id"`
+	ItemID int64 `json:"item_id"`
+}
+
+func (q *Queries) DeleteAbyssalWatchByUserItem(ctx context.Context, arg DeleteAbyssalWatchByUserItemParams) error {
+	_, err := q.db.Exec(ctx, deleteAbyssalWatchByUserItem, arg.UserID, arg.ItemID)
+	return err
+}
+
 const deletePublicContractBids = `-- name: DeletePublicContractBids :exec
 DELETE FROM pub_contract_bids WHERE contract_id = $1
 `
@@ -484,6 +512,68 @@ func (q *Queries) GetAbyssalItem(ctx context.Context, itemID int64) (AbyssalItem
 		&i.LadderHiTypeID,
 		&i.MarketCalib,
 		&i.MarketBasis,
+	)
+	return i, err
+}
+
+const getAbyssalWatchByID = `-- name: GetAbyssalWatchByID :one
+SELECT id, user_id, item_id, type_id, family, label, roll_bands,
+    tolerance_pct, created_at, last_alert_at, last_match_ids
+FROM abyssal_watches
+WHERE id = $1 AND user_id = $2
+`
+
+type GetAbyssalWatchByIDParams struct {
+	ID     int64 `json:"id"`
+	UserID int64 `json:"user_id"`
+}
+
+func (q *Queries) GetAbyssalWatchByID(ctx context.Context, arg GetAbyssalWatchByIDParams) (AbyssalWatch, error) {
+	row := q.db.QueryRow(ctx, getAbyssalWatchByID, arg.ID, arg.UserID)
+	var i AbyssalWatch
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.ItemID,
+		&i.TypeID,
+		&i.Family,
+		&i.Label,
+		&i.RollBands,
+		&i.TolerancePct,
+		&i.CreatedAt,
+		&i.LastAlertAt,
+		&i.LastMatchIds,
+	)
+	return i, err
+}
+
+const getAbyssalWatchByUserItem = `-- name: GetAbyssalWatchByUserItem :one
+SELECT id, user_id, item_id, type_id, family, label, roll_bands,
+    tolerance_pct, created_at, last_alert_at, last_match_ids
+FROM abyssal_watches
+WHERE user_id = $1 AND item_id = $2
+`
+
+type GetAbyssalWatchByUserItemParams struct {
+	UserID int64 `json:"user_id"`
+	ItemID int64 `json:"item_id"`
+}
+
+func (q *Queries) GetAbyssalWatchByUserItem(ctx context.Context, arg GetAbyssalWatchByUserItemParams) (AbyssalWatch, error) {
+	row := q.db.QueryRow(ctx, getAbyssalWatchByUserItem, arg.UserID, arg.ItemID)
+	var i AbyssalWatch
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.ItemID,
+		&i.TypeID,
+		&i.Family,
+		&i.Label,
+		&i.RollBands,
+		&i.TolerancePct,
+		&i.CreatedAt,
+		&i.LastAlertAt,
+		&i.LastMatchIds,
 	)
 	return i, err
 }
@@ -2187,6 +2277,47 @@ func (q *Queries) ListAbyssalSourcesForResult(ctx context.Context, arg ListAbyss
 	return items, nil
 }
 
+const listAbyssalWatchesByUser = `-- name: ListAbyssalWatchesByUser :many
+SELECT id, user_id, item_id, type_id, family, label, roll_bands,
+    tolerance_pct, created_at, last_alert_at, last_match_ids
+FROM abyssal_watches
+WHERE user_id = $1
+ORDER BY created_at DESC, id DESC
+LIMIT 100
+`
+
+func (q *Queries) ListAbyssalWatchesByUser(ctx context.Context, userID int64) ([]AbyssalWatch, error) {
+	rows, err := q.db.Query(ctx, listAbyssalWatchesByUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AbyssalWatch
+	for rows.Next() {
+		var i AbyssalWatch
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.ItemID,
+			&i.TypeID,
+			&i.Family,
+			&i.Label,
+			&i.RollBands,
+			&i.TolerancePct,
+			&i.CreatedAt,
+			&i.LastAlertAt,
+			&i.LastMatchIds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAbyssalWeightAttributeIDs = `-- name: ListAbyssalWeightAttributeIDs :many
 SELECT DISTINCT attribute_id FROM abyssal_family_weights
 ORDER BY attribute_id
@@ -2285,6 +2416,85 @@ func (q *Queries) ListDepartedPublicContracts(ctx context.Context, arg ListDepar
 	for rows.Next() {
 		var i ListDepartedPublicContractsRow
 		if err := rows.Scan(&i.ContractID, &i.DepartKind); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOpenAbyssalContractsForWatch = `-- name: ListOpenAbyssalContractsForWatch :many
+SELECT c.contract_id, c.price, c.type AS contract_type, i.item_id, a.score
+FROM pub_contracts c
+JOIN pub_contract_items i ON i.contract_id = c.contract_id AND i.is_included
+JOIN abyssal_items a ON a.item_id = i.item_id
+WHERE c.departed_at IS NULL
+  AND c.date_expired > $1::timestamptz
+  AND (
+    ($2::bigint > 0 AND i.item_id = $2::bigint)
+    OR (
+      $3::boolean
+      AND a.type_id = $4::bigint
+      AND ($5::text = '' OR a.family = $5::text)
+      AND ($6::jsonb = '{}'::jsonb OR NOT EXISTS (
+        SELECT 1 FROM jsonb_each($6::jsonb) AS rb(attr_key, band)
+        WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                < (rb.band ->> 0)::double precision
+           OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                > (rb.band ->> 1)::double precision))
+    )
+  )
+ORDER BY (CASE WHEN $2::bigint > 0 AND i.item_id = $2::bigint THEN 0 ELSE 1 END),
+         c.price ASC, c.contract_id ASC
+LIMIT 25
+`
+
+type ListOpenAbyssalContractsForWatchParams struct {
+	NowAt        time.Time       `json:"now_at"`
+	WatchItemID  int64           `json:"watch_item_id"`
+	MatchSimilar bool            `json:"match_similar"`
+	TypeID       int64           `json:"type_id"`
+	Family       string          `json:"family"`
+	RollBands    json.RawMessage `json:"roll_bands"`
+}
+
+type ListOpenAbyssalContractsForWatchRow struct {
+	ContractID   int64           `json:"contract_id"`
+	Price        float64         `json:"price"`
+	ContractType string          `json:"contract_type"`
+	ItemID       sql.NullInt64   `json:"item_id"`
+	Score        sql.NullFloat64 `json:"score"`
+}
+
+// Open public contracts matching a saved rolled-item watch: either
+// the exact watched item or any roll of the same type and family
+// whose attribute percentiles sit inside every saved roll band.
+func (q *Queries) ListOpenAbyssalContractsForWatch(ctx context.Context, arg ListOpenAbyssalContractsForWatchParams) ([]ListOpenAbyssalContractsForWatchRow, error) {
+	rows, err := q.db.Query(ctx, listOpenAbyssalContractsForWatch,
+		arg.NowAt,
+		arg.WatchItemID,
+		arg.MatchSimilar,
+		arg.TypeID,
+		arg.Family,
+		arg.RollBands,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOpenAbyssalContractsForWatchRow
+	for rows.Next() {
+		var i ListOpenAbyssalContractsForWatchRow
+		if err := rows.Scan(
+			&i.ContractID,
+			&i.Price,
+			&i.ContractType,
+			&i.ItemID,
+			&i.Score,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -3240,6 +3450,30 @@ func (q *Queries) SearchPublicContracts(ctx context.Context, arg SearchPublicCon
 	return items, nil
 }
 
+const setAbyssalWatchAlert = `-- name: SetAbyssalWatchAlert :exec
+UPDATE abyssal_watches
+SET last_alert_at = $1::timestamptz,
+    last_match_ids = $2::jsonb
+WHERE id = $3::bigint AND user_id = $4::bigint
+`
+
+type SetAbyssalWatchAlertParams struct {
+	LastAlertAt  time.Time       `json:"last_alert_at"`
+	LastMatchIds json.RawMessage `json:"last_match_ids"`
+	ID           int64           `json:"id"`
+	UserID       int64           `json:"user_id"`
+}
+
+func (q *Queries) SetAbyssalWatchAlert(ctx context.Context, arg SetAbyssalWatchAlertParams) error {
+	_, err := q.db.Exec(ctx, setAbyssalWatchAlert,
+		arg.LastAlertAt,
+		arg.LastMatchIds,
+		arg.ID,
+		arg.UserID,
+	)
+	return err
+}
+
 const setPublicContractItemsState = `-- name: SetPublicContractItemsState :exec
 UPDATE pub_contracts
 SET items_state = $2,
@@ -3499,6 +3733,30 @@ func (q *Queries) UpdateAbyssalItemEstimate(ctx context.Context, arg UpdateAbyss
 	return err
 }
 
+const updateAbyssalWatchTolerance = `-- name: UpdateAbyssalWatchTolerance :exec
+UPDATE abyssal_watches
+SET tolerance_pct = $1::double precision,
+    roll_bands = $2::jsonb
+WHERE id = $3::bigint AND user_id = $4::bigint
+`
+
+type UpdateAbyssalWatchToleranceParams struct {
+	TolerancePct float64         `json:"tolerance_pct"`
+	RollBands    json.RawMessage `json:"roll_bands"`
+	ID           int64           `json:"id"`
+	UserID       int64           `json:"user_id"`
+}
+
+func (q *Queries) UpdateAbyssalWatchTolerance(ctx context.Context, arg UpdateAbyssalWatchToleranceParams) error {
+	_, err := q.db.Exec(ctx, updateAbyssalWatchTolerance,
+		arg.TolerancePct,
+		arg.RollBands,
+		arg.ID,
+		arg.UserID,
+	)
+	return err
+}
+
 const updatePublicContractAppraisal = `-- name: UpdatePublicContractAppraisal :exec
 UPDATE pub_contracts
 SET offered_value = $1::double precision,
@@ -3714,6 +3972,45 @@ func (q *Queries) UpsertAbyssalSighting(ctx context.Context, arg UpsertAbyssalSi
 		arg.LastSeenAt,
 	)
 	return err
+}
+
+const upsertAbyssalWatchForItem = `-- name: UpsertAbyssalWatchForItem :one
+INSERT INTO abyssal_watches (user_id, item_id, type_id, family, label, roll_bands, tolerance_pct)
+VALUES ($1::bigint, $2::bigint, $3::bigint,
+    $4::text, $5::text, $6::jsonb,
+    $7::double precision)
+ON CONFLICT (user_id, item_id) WHERE item_id > 0 DO UPDATE SET
+    type_id = EXCLUDED.type_id,
+    family = EXCLUDED.family,
+    label = EXCLUDED.label,
+    roll_bands = EXCLUDED.roll_bands,
+    tolerance_pct = EXCLUDED.tolerance_pct
+RETURNING id
+`
+
+type UpsertAbyssalWatchForItemParams struct {
+	UserID       int64           `json:"user_id"`
+	ItemID       int64           `json:"item_id"`
+	TypeID       int64           `json:"type_id"`
+	Family       string          `json:"family"`
+	Label        string          `json:"label"`
+	RollBands    json.RawMessage `json:"roll_bands"`
+	TolerancePct float64         `json:"tolerance_pct"`
+}
+
+func (q *Queries) UpsertAbyssalWatchForItem(ctx context.Context, arg UpsertAbyssalWatchForItemParams) (int64, error) {
+	row := q.db.QueryRow(ctx, upsertAbyssalWatchForItem,
+		arg.UserID,
+		arg.ItemID,
+		arg.TypeID,
+		arg.Family,
+		arg.Label,
+		arg.RollBands,
+		arg.TolerancePct,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const upsertPublicContract = `-- name: UpsertPublicContract :exec

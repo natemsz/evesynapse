@@ -75,7 +75,7 @@ func TestCoreOnlyHasNoModuleScopes(t *testing.T) {
 // the rest, and the notification settings list only core's kinds.
 func TestCoreOnlyHasNoModuleWidgetsOrKinds(t *testing.T) {
 	absent := map[string]bool{"market": true, "tradeideas": true, "pulse": true, "walletflow": true, "upkeep": true,
-		"mail": true, "calendar": true, "srp_new": true, "srp_done": true}
+		"mail": true, "calendar": true, "srp_new": true, "srp_done": true, "abyssal_watch": true}
 	for _, w := range homeWidgetCatalog() {
 		if absent[w.ID] {
 			t.Errorf("the widget catalog lists %q in the core-only build", w.ID)

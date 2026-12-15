@@ -7,6 +7,10 @@ import (
 	"evesynapse/internal/app/module"
 	"fmt"
 	json "github.com/goccy/go-json"
+	"math"
+	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -48,18 +52,19 @@ import (
 // the keys in notification_seen, the user's settings); never rename
 // one.
 const (
-	notifyWatch      = "watch"
-	notifyMarket     = "market_change"
-	notifySkill      = "skill"
-	notifyMail       = "mail"
-	notifyCalendar   = "calendar"
-	notifyKillmail   = "killmail"
-	notifyPI         = "pi"
-	notifyIndustry   = "industry"
-	notifyOp         = "op"
-	notifyOpReminder = "op_reminder"
-	notifySRPNew     = "srp_new"
-	notifySRPDone    = "srp_done"
+	notifyWatch        = "watch"
+	notifyAbyssalWatch = "abyssal_watch"
+	notifyMarket       = "market_change"
+	notifySkill        = "skill"
+	notifyMail         = "mail"
+	notifyCalendar     = "calendar"
+	notifyKillmail     = "killmail"
+	notifyPI           = "pi"
+	notifyIndustry     = "industry"
+	notifyOp           = "op"
+	notifyOpReminder   = "op_reminder"
+	notifySRPNew       = "srp_new"
+	notifySRPDone      = "srp_done"
 	// notifyCamp fires while a chosen system shows a gate camp and
 	// one of the account's characters is online.
 	notifyCamp = "camp"
@@ -175,7 +180,8 @@ type notifyCollector struct {
 	keys    map[string]bool
 	// watchAlerts: the watches that alert on this pass, whose last
 	// alert is saved with the seen keys (notifyWatchEvents).
-	watchAlerts []db.SetWatchlistAlertParams
+	watchAlerts        []db.SetWatchlistAlertParams
+	abyssalWatchAlerts []db.SetAbyssalWatchAlertParams
 }
 
 func newNotifyCollector() *notifyCollector {
@@ -230,6 +236,9 @@ func (app *Application) collectNotifyEvents(ctx context.Context, userID int64, b
 		}
 	}
 	app.notifyWatchEvents(ctx, c, userID, now)
+	if _, ok := notifyKindByID(notifyAbyssalWatch); ok {
+		app.notifyAbyssalWatchEvents(ctx, c, userID, now)
+	}
 	app.notifyMarketEvents(ctx, c, userID)
 	if _, ok := notifyKindByID(notifyCamp); ok {
 		app.notifyCampEvents(ctx, c, userID, bundles, now)
@@ -652,6 +661,127 @@ func (app *Application) notifyWatchEvents(ctx context.Context, c *notifyCollecto
 	}
 }
 
+// abyssalWatchDigestCooldown enforces at most one digest notification
+// per saved rolled-item watch every 24 hours.
+const abyssalWatchDigestCooldown = 24 * time.Hour
+
+func abyssalWatchSearchURL(w db.AbyssalWatch) string {
+	q := url.Values{}
+	if w.TypeID > 0 {
+		q.Set("item_type", strconv.FormatInt(w.TypeID, 10))
+	}
+	if w.Family != "" {
+		q.Set("family", w.Family)
+	}
+	if len(w.RollBands) > 0 {
+		var bands map[string][2]float64
+		if err := json.Unmarshal(w.RollBands, &bands); err == nil && len(bands) > 0 {
+			keys := make([]string, 0, len(bands))
+			for k := range bands {
+				keys = append(keys, k)
+			}
+			slices.Sort(keys)
+			for _, k := range keys {
+				b := bands[k]
+				lo := int(math.Round(b[0] * 100))
+				hi := int(math.Round(b[1] * 100))
+				if lo > 0 {
+					q.Set("rollmin_"+k, strconv.Itoa(lo))
+				}
+				if hi < 100 {
+					q.Set("rollmax_"+k, strconv.Itoa(hi))
+				}
+			}
+		}
+	}
+	return "/contracts/search/?" + q.Encode()
+}
+
+// notifyAbyssalWatchEvents checks a user's saved rolled-item watches
+// against open public contracts and emits at most one digest alert per
+// watch every 24 hours when new matching contracts appear.
+func (app *Application) notifyAbyssalWatchEvents(ctx context.Context, c *notifyCollector, userID int64, now time.Time) {
+	watches, err := app.queries.ListAbyssalWatchesByUser(ctx, userID)
+	if err != nil {
+		logging.Errorf("notify: abyssal watches for user %d: %v", userID, err)
+		return
+	}
+	src := c.source(notifyAbyssalWatch, userID)
+	for _, w := range watches {
+		if w.LastAlertAt.Valid && now.Sub(w.LastAlertAt.Time) < abyssalWatchDigestCooldown {
+			continue
+		}
+		matches, err := app.queries.ListOpenAbyssalContractsForWatch(ctx, db.ListOpenAbyssalContractsForWatchParams{
+			NowAt:        now,
+			WatchItemID:  w.ItemID,
+			MatchSimilar: w.TolerancePct > 0,
+			TypeID:       w.TypeID,
+			Family:       w.Family,
+			RollBands:    w.RollBands,
+		})
+		if err != nil {
+			logging.Errorf("notify: abyssal watch %d matches: %v", w.ID, err)
+			continue
+		}
+		if len(matches) == 0 {
+			continue
+		}
+		var prevIDs []int64
+		_ = json.Unmarshal(w.LastMatchIds, &prevIDs)
+		prev := make(map[int64]bool, len(prevIDs))
+		for _, id := range prevIDs {
+			prev[id] = true
+		}
+		openIDs := make([]int64, 0, len(matches))
+		var newMatches []db.ListOpenAbyssalContractsForWatchRow
+		for _, m := range matches {
+			openIDs = append(openIDs, m.ContractID)
+			if !prev[m.ContractID] {
+				newMatches = append(newMatches, m)
+			}
+		}
+		if len(newMatches) == 0 {
+			continue
+		}
+		idsJSON, err := json.Marshal(openIDs)
+		if err != nil {
+			idsJSON = []byte("[]")
+		}
+		c.abyssalWatchAlerts = append(c.abyssalWatchAlerts, db.SetAbyssalWatchAlertParams{
+			ID:           w.ID,
+			UserID:       userID,
+			LastAlertAt:  now,
+			LastMatchIds: idsJSON,
+		})
+		first := newMatches[0]
+		exactHit := w.ItemID > 0 && first.ItemID.Valid && first.ItemID.Int64 == w.ItemID
+		var title, dest string
+		switch {
+		case exactHit && len(newMatches) == 1:
+			title = fmt.Sprintf("%s is listed on a contract (%s ISK)", w.Label, esi.FormatISK(first.Price))
+			dest = fmt.Sprintf("/contracts/search/%d/", first.ContractID)
+		case exactHit:
+			title = fmt.Sprintf("%s and %d similar rolls listed on contracts (from %s ISK)",
+				w.Label, len(newMatches)-1, esi.FormatISK(first.Price))
+			dest = fmt.Sprintf("/contracts/search/%d/", first.ContractID)
+		case len(newMatches) == 1:
+			title = fmt.Sprintf("1 similar %s listed on a contract (%s ISK)", w.Label, esi.FormatISK(first.Price))
+			dest = fmt.Sprintf("/contracts/search/%d/", first.ContractID)
+		default:
+			title = fmt.Sprintf("%d similar %s rolls listed on contracts (from %s ISK)",
+				len(newMatches), w.Label, esi.FormatISK(first.Price))
+			dest = abyssalWatchSearchURL(w)
+		}
+		c.add(notifyEvent{
+			Kind:   notifyAbyssalWatch,
+			Source: src,
+			Key:    fmt.Sprintf("abyssal_watch|%d|%s", w.ID, now.UTC().Format("2006-01-02")),
+			Title:  title,
+			URL:    dest,
+		})
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Settings: which kinds the user wants. Stored with the other per-user
 // module settings (widget_configs), under one id.
@@ -1045,6 +1175,11 @@ func (app *Application) notifyUser(ctx context.Context, userID int64, chars []db
 	for _, a := range c.watchAlerts {
 		if err := q.SetWatchlistAlert(ctx, a); err != nil {
 			return 0, fmt.Errorf("save watch alert: %w", err)
+		}
+	}
+	for _, a := range c.abyssalWatchAlerts {
+		if err := q.SetAbyssalWatchAlert(ctx, a); err != nil {
+			return 0, fmt.Errorf("save abyssal watch alert: %w", err)
 		}
 	}
 	if err := q.TouchNotificationSeen(ctx, db.TouchNotificationSeenParams{

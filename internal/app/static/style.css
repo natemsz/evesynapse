@@ -1714,7 +1714,7 @@ footer .hash-pop {
    own, because the trim only centers between equal paddings.
    Browsers without text-box keep each badge's own padding. */
 @supports (text-box: trim-both cap alphabetic) {
-  :is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .ib-tag,
+  :is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .ib-tag:not(.ib-tag-phys),
       .prodline-chip, .lo-src, .asmbadge, .ov-tag, .ov-tag-ok, .ov-tag-warn,
       .iw-state, .co-state, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .pc-type) {
     text-box: trim-both cap alphabetic;

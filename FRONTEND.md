@@ -475,11 +475,17 @@ off.
     flip/span fallbacks, never `position: fixed`) so it stays inside the
     page and narrow inspector panes.
   - **Per-module roll-band sliders** (`data-ab-roll-form`,
-    `data-ab-sliders`, `.ab-rband`, `contracts.js`, `contracts.css`):
-    dual-handle range sliders hydrated from the versioned roll catalog
-    JSON (`#cs-roll-catalog`), with clickable meta-variant reference
-    markers that set minimum bounds. Contract Search and Abyssal Market
-    share the same markup contract and wiring.
+    `data-ab-sliders`, `.cs-roll-card`, `.cs-roll-track`,
+    `contracts.js`, `contracts.css`): unified single-track dual-thumb
+    native `<input type="range">` sliders hydrated from the versioned
+    roll catalog JSON (`#cs-roll-catalog`), grouped into clean module
+    categories (`<optgroup>`) and sizes so each slider scales to that
+    module's true min-to-max range. Clickable non-mutated variant
+    circle markers (`.cs-roll-mark`) sit directly on the track using a
+    darkening/contrast/desaturation CSS visual filter inside the active
+    range, paired with a 5-point labeled stat scale (`.cs-roll-ticks`)
+    underneath. Contract Search and Abyssal Market share the same
+    markup contract and wiring.
 - **`{{template "ui-item-stats" .}}`** takes an
   `itemsheet.ItemStatsView`: the inspectors' stats block (slot, slot
   counts, resists, top rows), built by `app.buildItemBasicStats(ctx,

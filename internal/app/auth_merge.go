@@ -61,6 +61,8 @@ var accountMergeRules = []accountMergeRule{
 	{Table: "intel_submit_labels", Column: "user_id"},
 	{Table: "intel_tokens", Column: "user_id"},
 	{Table: "pi_plans", Column: "user_id"},
+	{Table: "user_industry_facilities", Column: "user_id"},
+	{Table: "user_reaction_prefs", Column: "user_id", Key: []string{}},
 	{Table: "scans", Column: "user_id"},
 
 	{Table: "account_link_choices", Column: "user_id", Key: []string{}},
@@ -70,6 +72,8 @@ var accountMergeRules = []accountMergeRule{
 	{Table: "user_appraisal_prefs", Column: "user_id", Key: []string{}},
 	{Table: "user_profit_prefs", Column: "user_id", Key: []string{}},
 	{Table: "asset_location_values", Column: "user_id", Key: []string{"character_id", "location_id"}},
+	{Table: "asset_item_values", Column: "user_id", Key: []string{"character_id", "item_id"}},
+	{Table: "abyssal_wants", Column: "user_id"},
 	{Table: "blueprint_pins", Column: "user_id", Key: []string{"blueprint_type_id"}},
 	{Table: "briefing_dismissals", Column: "user_id", Key: []string{"line_key"}},
 	{Table: "clone_names", Column: "user_id", Key: []string{"character_id", "clone_id"}},
@@ -93,6 +97,7 @@ var accountMergeRules = []accountMergeRule{
 	{Table: "webauthn_recovery_codes", Column: "user_id", Stay: true},
 	{Table: "webauthn_events", Column: "user_id", Stay: true},
 	{Table: "global_notice_audit", Column: "user_id", Stay: true},
+	{Table: "admin_audit", Column: "user_id", Stay: true},
 }
 
 // mergeResult is what a merge moved.

@@ -1,10 +1,20 @@
 {{/* The item sheet: a type's stats as the item page shows them
      (items_sheet.go). Takes an *itemSheetView;
-     renders nothing for nil. */}}
-{{define "item-sheet"}}{{with .}}
+     renders nothing for nil. The item page can show it in two
+     parts: item-sheet-head (slots, bonuses, defense, fitting rules,
+     skills) and item-sheet-attrs (the attribute list and the
+     variation table); item-sheet is both. item-sheet-about is the
+     info drawer's last panel (itemSheetAbout): physical facts and
+     the description. */}}
+{{define "item-sheet"}}{{template "item-sheet-head" .}}{{template "item-sheet-attrs" .}}{{end}}
+
+{{define "item-sheet-head"}}{{with .}}
 {{if .Slots}}<div class="l-tiles is-slots" aria-label="Slots">
-  {{range .Slots}}<div class="l-stat"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span></div>{{end}}
+  {{with .ShipPic}}<div class="l-stat is-ship-pic" aria-hidden="true"><img src="{{.Render}}" alt="" width="128" height="128" loading="lazy">{{with .Still}}<svg class="is-ship-still" viewBox="{{.ViewBox}}">{{range .Parts}}<use href="{{.Still}}" transform="{{.Translate}}"/>{{end}}</svg>{{end}}</div>{{end}}
+  {{range .Slots}}<div class="l-stat"><span class="l-stat-label" title="{{.Label}}">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span></div>{{end}}
 </div>{{end}}
+
+{{$skillsBesideBonuses := and .Bonuses .Resists .Skills (not .FitsTo)}}
 
 {{if or .Bonuses .Resists}}<div class="is-pair">
   {{if .Bonuses}}<section class="l-panel is-bonuses">
@@ -14,31 +24,36 @@
       <ul>{{range .Lines}}<li><b class="is-fig">{{.Figure}}</b><span>{{.Text}}</span></li>{{end}}</ul>
     </div>{{end}}
   </section>{{end}}
-  {{if .Resists}}<section class="l-panel is-defense">
+  {{if $skillsBesideBonuses}}<div class="is-side-stack">
+    <section class="l-panel is-defense">
+      <h3>Defense</h3>
+      {{template "ui-resists" .ResistsView}}
+    </section>
+    {{template "item-skills" .}}
+  </div>{{else if .Resists}}<section class="l-panel is-defense">
     <h3>Defense</h3>
-    <div class="fit-resists">
-      <div class="fit-res-head" aria-hidden="true"><span></span><span class="res-em">EM</span><span class="res-th">TH</span><span class="res-kin">KIN</span><span class="res-exp">EXP</span></div>
-      {{range .Resists}}<div class="fit-res-row">
-        <div class="fit-res-layer"><strong>{{.Layer}}</strong>{{if .HP}} <small>{{.HP}}</small>{{end}}</div>
-        {{range .Cells}}<span class="fit-res res-{{.Kind}}" title="{{.Text}}"><svg class="is-res-bar" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="{{printf "%.1f" .Pct}}" height="1"/></svg><b>{{.Text}}</b></span>{{end}}
-      </div>{{end}}
-    </div>
+    {{template "ui-resists" .ResistsView}}
   </section>{{end}}
 </div>{{end}}
 
-{{if .FitsTo}}<section class="l-panel is-fits">
-  <h3>Fits to</h3>
-  <dl class="is-dl">
-    {{range .FitsTo}}<div><dt>{{.Label}}</dt><dd class="l-cluster">{{range .Tags}}{{if .Link}}<a class="ib-tag" href="{{.Link}}">{{.Label}}</a>{{else}}<span class="ib-tag">{{.Label}}</span>{{end}}{{end}}</dd></div>{{end}}
-  </dl>
-</section>{{end}}
+{{if or .FitsTo (and .Skills (not $skillsBesideBonuses))}}<div class="is-pair is-pair--even">
+  {{if .FitsTo}}<section class="l-panel is-fits">
+    <h3>Fits to</h3>
+    <dl class="is-dl">
+      {{range .FitsTo}}<div><dt>{{.Label}}</dt><dd class="l-cluster">{{range .Tags}}{{if .Link}}<a class="ib-tag" href="{{.Link}}">{{.Label}}</a>{{else}}<span class="ib-tag">{{.Label}}</span>{{end}}{{end}}</dd></div>{{end}}
+    </dl>
+  </section>{{end}}
+  {{if and .Skills (not $skillsBesideBonuses)}}{{template "item-skills" .}}{{end}}
+</div>{{end}}
+{{end}}{{end}}
 
+{{define "item-sheet-attrs"}}{{with .}}
 {{if .Sections}}<section class="l-panel is-attrs">
   <h3>Attributes</h3>
   <div class="is-sections">
     {{range .Sections}}<div class="is-sec">
       <h4>{{.Title}}</h4>
-      <dl class="is-dl">{{range .Rows}}<div{{if .Kind}} class="k-{{.Kind}}"{{end}}><dt>{{if .Kind}}<svg class="fit-g" viewBox="0 0 16 16" aria-hidden="true"><use href="#fg-{{.Kind}}"/></svg>{{end}}{{.Label}}</dt><dd>{{if .Link}}<a href="{{.Link}}">{{.Value}}</a>{{else}}{{.Value}}{{end}}</dd></div>{{end}}</dl>
+      <div class="attr-list attr-list--lined">{{range .Rows}}{{template "ui-attr-row" .Attr}}{{end}}</div>
     </div>{{end}}
   </div>
 </section>{{end}}
@@ -47,14 +62,32 @@
   <h3>Variations <small>{{len .Rows}}</small></h3>
   {{template "item-compare" .}}
 </section>{{end}}
+{{end}}{{end}}
 
-{{if .Skills}}<section class="l-panel is-skills">
+{{define "item-sheet-about"}}<section class="l-panel is-about">
+  <h3>About</h3>
+  {{if .Facts}}<div class="attr-list attr-list--lined">{{range .Facts}}{{template "ui-attr-row" .}}{{end}}</div>{{end}}
+  {{with .Description}}<div class="mailbody is-desc">{{.}}</div>{{end}}
+</section>{{end}}
+
+{{define "item-skills"}}<section class="l-panel is-skills">
   <h3>Required skills{{if .SkillPilot}} <small>checked against {{.SkillPilot}}</small>{{end}}</h3>
+  {{if .HasDeepSkills}}
+  <ul class="is-tree">
+    {{range .DirectSkills}}<li class="is-d0{{if .Mark}} is-{{.Mark}}{{end}}"><a href="/items/type/{{.SkillID}}/">{{.Name}}</a> <span class="is-lvl">Level {{.Level}}</span>{{if eq .Mark "ok"}} <span class="is-mark">Trained</span>{{else if eq .Mark "short"}} <span class="is-mark">{{if .Trained}}At level {{.Trained}}{{else}}Not trained{{end}}</span>{{end}}</li>{{end}}
+  </ul>
+  <details class="is-prereqs">
+    <summary>Full prerequisite tree ({{len .Skills}} skills)</summary>
+    <ul class="is-tree">
+      {{range .Skills}}<li class="is-d{{.Depth}}{{if .Mark}} is-{{.Mark}}{{end}}"><a href="/items/type/{{.SkillID}}/">{{.Name}}</a> <span class="is-lvl">Level {{.Level}}</span>{{if eq .Mark "ok"}} <span class="is-mark">Trained</span>{{else if eq .Mark "short"}} <span class="is-mark">{{if .Trained}}At level {{.Trained}}{{else}}Not trained{{end}}</span>{{end}}</li>{{end}}
+    </ul>
+  </details>
+  {{else}}
   <ul class="is-tree">
     {{range .Skills}}<li class="is-d{{.Depth}}{{if .Mark}} is-{{.Mark}}{{end}}"><a href="/items/type/{{.SkillID}}/">{{.Name}}</a> <span class="is-lvl">Level {{.Level}}</span>{{if eq .Mark "ok"}} <span class="is-mark">Trained</span>{{else if eq .Mark "short"}} <span class="is-mark">{{if .Trained}}At level {{.Trained}}{{else}}Not trained{{end}}</span>{{end}}</li>{{end}}
   </ul>
+  {{end}}
 </section>{{end}}
-{{end}}{{end}}
 
 {{/* A type's compare table: its variation family, implant levels or
      booster strengths, each figure marked better or worse than the
@@ -75,43 +108,4 @@
   </table>
   </div>
   <p class="ib-note">Highlighted figures beat the selected item; red ones trail it. Prices at The Forge from our own swept orders. Any other source is named under the figure.</p>
-{{end}}{{end}}
-
-{{/* Compact color-coded item stats for inspectors (items_sheet.go
-     buildItemBasicStats): reuses the fitting tool's .fit-tip-lines,
-     .k-* color kinds, #fg-* glyphs, and .res-* resist bars. */}}
-{{define "item-basic-stats"}}{{with .}}
-  {{if .Slot}}<div class="is-mini-tags"><span class="lchip">{{.Slot}}</span></div>{{end}}
-  {{if .Slots}}<div class="is-mini-slots">{{range .Slots}}<span class="lchip"><i>{{.Label}}</i> {{.Value}}</span>{{end}}</div>{{end}}
-  {{if .Resists}}
-  <div class="fit-tip-lines is-mini-resists">
-    {{range .Resists}}
-    {{$layer := "structure"}}{{if eq .Layer "Shield"}}{{$layer = "shield"}}{{else if eq .Layer "Armor"}}{{$layer = "armor"}}{{end}}
-    <div class="fit-tip-res k-{{$layer}}">
-      <svg class="fit-tip-g" viewBox="0 0 16 16" aria-hidden="true"><use href="#fg-{{$layer}}"/></svg>
-      <span class="fit-tip-k" title="{{.Layer}}{{if .HP}} ({{.HP}}){{end}}">{{.Layer}}</span>
-      {{range .Cells}}<span class="fit-tip-rc res-{{.Kind}}" title="{{.Kind}} {{.Text}}"><span class="fit-tip-rbar" data-w="{{printf "%.1f" .Pct}}"></span><span>{{.Text}}</span></span>{{end}}
-    </div>
-    {{end}}
-  </div>
-  {{end}}
-  {{if .Lines}}
-  <div class="fit-tip-lines">
-    {{range .Lines}}
-      {{if .Resists}}
-      <div class="fit-tip-res k-{{.Layer}}">
-        <svg class="fit-tip-g" viewBox="0 0 16 16" aria-hidden="true"><use href="#fg-{{.Layer}}"/></svg>
-        <span class="fit-tip-k">{{.Label}}</span>
-        {{range .Resists}}<span class="fit-tip-rc res-{{.Kind}}" title="{{.Kind}} {{.Text}}%"><span class="fit-tip-rbar" data-w="{{printf "%.1f" .Pct}}"></span><span>{{.Text}}</span></span>{{end}}
-      </div>
-      {{else}}
-      <div class="fit-tip-line{{if .Kind}} k-{{.Kind}}{{end}}">
-        <svg class="fit-tip-g" viewBox="0 0 16 16" aria-hidden="true">{{if .Kind}}<use href="#fg-{{.Kind}}"/>{{end}}</svg>
-        <span class="fit-tip-k">{{.Label}}</span>
-        <span class="fit-tip-v">{{.Value}}</span>
-      </div>
-      {{end}}
-    {{end}}
-  </div>
-  {{end}}
 {{end}}{{end}}

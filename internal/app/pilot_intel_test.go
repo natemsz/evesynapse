@@ -34,7 +34,7 @@ func TestPilotIntel(t *testing.T) {
 	exec(`INSERT INTO sde_types (type_id, name) VALUES (22456, 'Sabre'), (587, 'Rifter') ON CONFLICT DO NOTHING`)
 	kill := func(id int64, at time.Time, victim int64, ship int64, public bool, attackers ...int64) {
 		t.Helper()
-		exec(`INSERT INTO kills (killmail_id, killmail_time, system_id, victim_character_id, ship_type_id, source, public, ingested_at, value_zkill)
+		exec(`INSERT INTO kills (killmail_id, killmail_time, system_id, victim_character_id, ship_type_id, source, public, ingested_at, value_ours)
 			VALUES ($1, $2, 30002187, $3, $4, 'stream', $5, now(), 10000000)`, id, at, victim, ship, public)
 		for i, a := range attackers {
 			exec(`INSERT INTO kill_attackers (killmail_id, seq, character_id, ship_type_id, final_blow) VALUES ($1, $2, $3, 22456, $4)`, id, i, a, i == 0)
@@ -69,7 +69,7 @@ func TestPilotIntel(t *testing.T) {
 	exec(`INSERT INTO pilot_activity_hours (character_id, hour, events) VALUES ($1, 21, 5)`, hostile)
 	_, body = getPage(t, app, &http.Cookie{Name: "nobody", Value: "x"}, "/pilot/?character="+strconv.FormatInt(hostile, 10))
 	for _, want := range []string{"Every recorded kill and loss", `<span class="l-stat-label">Kills</span><span class="l-stat-value">137</span>`, `<span class="l-stat-label">Losses</span><span class="l-stat-value">42</span>`,
-		`<span class="l-stat-label">ISK destroyed</span><span class="l-stat-value">10.00M</span>`,
+		`<span class="l-stat-label">ISK destroyed</span><span class="l-stat-value">10.00 M</span>`,
 		`<span class="l-stat-label">Usual hull</span><span class="l-stat-value text">Sabre</span>`, `<span class="l-stat-label">Typical gang size</span><span class="l-stat-value">3.5</span>`,
 		`<span class="l-stat-label">Last active</span>`, "41 flown · 27 final blows · 12 lost"} {
 		if !strings.Contains(body, want) {

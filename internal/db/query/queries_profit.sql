@@ -485,8 +485,11 @@ DELETE FROM profit_daily WHERE owner_kind = $1 AND owner_id = $2 AND day >= sqlc
 -- like excluded: the transactions speak for trade), realized trades
 -- (trading), unmatched sales (planetary industry or other sales),
 -- and delivered jobs (industry: output value less materials).
+-- Each sum runs in value order, so a refold over the same rows lands
+-- on the same float8 bits whatever order the scan returns them in.
 INSERT INTO profit_daily (owner_kind, owner_id, day, activity, income, costs)
-SELECT sqlc.arg(owner_kind)::text, sqlc.arg(owner_id)::bigint, day, activity, SUM(income), SUM(costs)
+SELECT sqlc.arg(owner_kind)::text, sqlc.arg(owner_id)::bigint, day, activity,
+       SUM(income ORDER BY income, costs), SUM(costs ORDER BY costs, income)
 FROM (
     SELECT to_char(j.at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, j.activity,
            GREATEST(j.amount, 0) AS income, GREATEST(-j.amount, 0) AS costs
@@ -519,9 +522,13 @@ INSERT INTO profit_daily (owner_kind, owner_id, day, activity, income, costs)
 SELECT 'char', sqlc.arg(character_id)::bigint, w.day, 'unattributed',
        GREATEST(w.change - COALESCE(a.net, 0), 0), GREATEST(COALESCE(a.net, 0) - w.change, 0)
 FROM (
-    SELECT h.day, h.net_worth - LAG(h.net_worth) OVER (ORDER BY h.day) AS change
-    FROM wallet_history h
-    WHERE h.character_id = sqlc.arg(character_id)
+    SELECT d.day, d.net_worth - LAG(d.net_worth) OVER (ORDER BY d.day) AS change
+    FROM (
+        SELECT DISTINCT ON (h.day) h.day, h.net_worth
+        FROM wallet_history h
+        WHERE h.character_id = sqlc.arg(character_id)
+        ORDER BY h.day, h.sampled_at DESC, h.user_id DESC
+    ) d
 ) w
 LEFT JOIN (
     -- Summed in activity order: float8 sums in scan order move the
@@ -550,9 +557,11 @@ ORDER BY activity;
 
 -- name: ListProfitDaily :many
 -- Net per day for the chart, attributed and unattributed apart.
+-- Summed in activity order: float8 sums in scan order move the last
+-- bit, and the demo seed walks net worth back from these figures.
 SELECT day,
-       SUM(CASE WHEN activity <> 'unattributed' THEN income - costs ELSE 0 END)::float8 AS attributed,
-       SUM(CASE WHEN activity = 'unattributed' THEN income - costs ELSE 0 END)::float8 AS unattributed
+       SUM(CASE WHEN activity <> 'unattributed' THEN income - costs ELSE 0 END ORDER BY activity, owner_id)::float8 AS attributed,
+       SUM(CASE WHEN activity = 'unattributed' THEN income - costs ELSE 0 END ORDER BY activity, owner_id)::float8 AS unattributed
 FROM profit_daily
 WHERE owner_kind = sqlc.arg(owner_kind) AND owner_id = ANY(sqlc.arg(owner_ids)::bigint[])
   AND day >= sqlc.arg(from_day)::text
@@ -581,13 +590,3 @@ WHERE owner_kind = sqlc.arg(owner_kind) AND owner_id = ANY(sqlc.arg(owner_ids)::
 -- sell order's margin is measured against.
 SELECT type_id, quantity, cost FROM trade_positions
 WHERE owner_kind = $1 AND owner_id = $2 AND type_id = ANY(sqlc.arg(type_ids)::bigint[]) AND quantity > 0;
-
--- name: GetObservedSalesTaxRate :one
--- A character's effective sales tax rate over a span: transaction
--- tax paid over market sell revenue in the ledger.
-SELECT COALESCE((SELECT SUM(-j.amount) FROM ledger_journal j
-                 WHERE j.owner_kind = 'char' AND j.owner_id = sqlc.arg(character_id)::bigint
-                   AND j.ref_type = 'transaction_tax' AND j.at >= sqlc.arg(since)::timestamptz), 0)::float8 AS tax,
-       COALESCE((SELECT SUM(t.quantity * t.unit_price) FROM ledger_txns t
-                 WHERE t.owner_kind = 'char' AND t.owner_id = sqlc.arg(character_id)::bigint
-                   AND NOT t.is_buy AND t.at >= sqlc.arg(since)::timestamptz), 0)::float8 AS revenue;

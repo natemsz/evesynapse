@@ -14,6 +14,7 @@ import (
 	"evesynapse/internal/app/doctrines"
 	"evesynapse/internal/app/fitting"
 	"evesynapse/internal/app/groups"
+	"evesynapse/internal/app/heatmap"
 	"evesynapse/internal/app/intel"
 	"evesynapse/internal/app/leaderboard"
 	"evesynapse/internal/app/mail"
@@ -21,6 +22,7 @@ import (
 	"evesynapse/internal/app/orders"
 	"evesynapse/internal/app/piplanner"
 	"evesynapse/internal/app/publicfits"
+	"evesynapse/internal/app/reactions"
 	"evesynapse/internal/app/restock"
 	"evesynapse/internal/app/scanner"
 	"evesynapse/internal/app/skillplans"
@@ -45,6 +47,7 @@ import (
 func init() {
 	registerModules([]module.Module{
 		buildplanner.Module,
+		reactions.Module,
 		fitting.Module,
 		publicfits.Module,
 		skillplans.Module,
@@ -53,6 +56,7 @@ func init() {
 		calendar.Module,
 		contacts.Module,
 		scanner.Module,
+		heatmap.Module,
 		tradefinder.Module,
 		leaderboard.Module,
 		restock.Module,

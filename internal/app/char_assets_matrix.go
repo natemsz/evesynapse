@@ -10,9 +10,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 )
 
@@ -77,10 +79,17 @@ type assetCharOption struct {
 // naming the current selection over a searchable checklist of
 // the account's characters.
 type assetScopeSelector struct {
-	Label   string // "All characters", selected names, or "N characters"
-	All     bool
-	AllHref string // the reset: every character in scope
-	Chars   []assetCharOption
+	Label      string // "All characters", selected names, or "N characters"
+	All        bool
+	AllHref    string // the reset: every character in scope
+	Chars      []assetCharOption
+	FeeMode    bool
+	ActiveOn   bool
+	ActiveName string
+	ActiveHref string
+	BestOn     bool
+	BestHref   string
+	Info       string
 }
 
 // assetTab is one hangar division pill of the matrix.
@@ -130,6 +139,8 @@ type assetMatrixRow struct {
 	Quantity        string
 	VolumeText      string
 	ValueText       string // empty when no house price knows the stack
+	ValueNote       string // abyssal estimate age or "Rolls requested"
+	IsAbyssal       bool
 	// Spark is the value's hover card: the unit price's stored
 	// 30-day line in The Forge, the house price region.
 	Spark template.HTML
@@ -138,11 +149,18 @@ type assetMatrixRow struct {
 // assetSlotRow is one grouped line of the inspector: a module type
 // and how many of it are fitted (or stacked, in the cargo section).
 type assetSlotRow struct {
-	TypeID    int64
-	Name      string
-	Qty       int64
-	ValueText string
-	Sub       string // the cargo section's bay label
+	ItemID        int64
+	TypeID        int64
+	Name          string
+	Qty           int64
+	ValueText     string
+	ValueNote     string
+	Sub           string // the cargo section's bay label
+	Highlighted   bool
+	ItemHref      string                   // overrides generic itemLink (e.g. abyssal base module)
+	ContractsHref string                   // abyssal family filter link when mutated
+	RollScore     string                   // e.g. "Roll 84/100" when scored
+	Stats         *itemsheet.ItemStatsView // per-item rolled stats for fitted/cargo abyssals
 }
 
 // assetSlotSection is one slot family of the inspector.
@@ -176,11 +194,20 @@ type assetInspector struct {
 	MarketHref    string
 	ItemHref      string
 	ContractsHref string
-	Stats         *itemBasicStats
+	Stats         *itemsheet.ItemStatsView
+	// Abyssal per-item metadata when a mutated singleton has a stored roll.
+	RollScore          string
+	AbyssalSource      string
+	AbyssalSourceHref  string
+	AbyssalMutator     string
+	AbyssalMutatorHref string
+	BasePriceText      string
+	BasePriceNote      string
 	// The summary panel for a non-ship selection.
 	Fallback     bool
 	QuantityText string
 	ValueText    string
+	ValueNote    string
 }
 
 // assetMatrix is the middle pane for one selected place (or for
@@ -251,9 +278,12 @@ type assetsPageView struct {
 	Search     *assetSearch
 	Filters    []assetFilterChip
 	// The state the save-filter form carries.
-	FormQuery string
-	FormTab   string
-	FormScope string
+	FormQuery     string
+	FormTab       string
+	FormScope     string
+	BuyBasis      bool
+	BasisMarkHref string
+	BasisBuyHref  string
 }
 
 // assetPageState is the parsed query-string state of the page.
@@ -270,6 +300,7 @@ type assetPageState struct {
 	dir      string // "asc" or "desc"
 	page     int    // 1-based page number
 	hasPage  bool   // true when ?page= was explicitly passed
+	buyBasis bool   // true when ?basis=buy ("Instant cash-out")
 }
 
 // defaultAssetSortDir is the natural initial direction for each sort column.
@@ -372,6 +403,7 @@ func parseAssetPageState(q url.Values, characters []db.Character, active db.Char
 	st.ship, _ = strconv.ParseInt(q.Get("ship"), 10, 64)
 	st.item, _ = strconv.ParseInt(q.Get("item"), 10, 64)
 	st.query = strings.TrimSpace(q.Get("q"))
+	st.buyBasis = strings.EqualFold(strings.TrimSpace(q.Get("basis")), "buy")
 	switch q.Get("sort") {
 	case "name", "volume", "stacks", "qty":
 		st.sort = q.Get("sort")
@@ -423,6 +455,9 @@ func (st assetPageState) href(mut map[string]string) string {
 	pageVal := st.page
 	if st.query != "" {
 		v.Set("q", st.query)
+	}
+	if st.buyBasis {
+		v.Set("basis", "buy")
 	}
 	resetPage := false
 	for k, val := range mut {
@@ -553,45 +588,228 @@ func (app *Application) handleAssets(w http.ResponseWriter, r *http.Request) {
 // buildAssetsPage assembles the whole page body for one state.
 func (app *Application) buildAssetsPage(ctx context.Context, userID int64, characters []db.Character, active db.Character, q url.Values) *assetsPageView {
 	st := parseAssetPageState(q, characters, active)
-	view := &assetsPageView{ActingName: active.Name, ScopeAll: st.scopeAll, Deep: st.loc != "" || st.can != 0 || st.ship != 0 || st.item != 0 || st.query != ""}
+	view := &assetsPageView{
+		ActingName: active.Name, ScopeAll: st.scopeAll,
+		Deep:          st.loc != "" || st.can != 0 || st.ship != 0 || st.item != 0 || st.query != "",
+		BuyBasis:      st.buyBasis,
+		BasisMarkHref: st.href(map[string]string{"basis": ""}),
+		BasisBuyHref:  st.href(map[string]string{"basis": "buy"}),
+	}
 
 	// The characters in scope, in account order.
 	var scopeChars []db.Character
+	scopeCharIDs := make([]int64, 0, len(characters))
 	for _, ch := range characters {
 		if st.inScope(ch.CharacterID) {
 			scopeChars = append(scopeChars, ch)
+			scopeCharIDs = append(scopeCharIDs, ch.CharacterID)
 		}
 	}
 
-	// Load the snapshots in scope once; everything on the page
-	// reads from these.
-	datas := make([]*assetCharData, 0, len(scopeChars))
+	// Check which characters in scope have an asset snapshot without
+	// unmarshaling the payloads yet.
+	hasSnap := make(map[int64]bool, len(scopeChars))
+	if len(scopeCharIDs) > 0 {
+		if stamps, err := app.queries.ListSnapshotStamps(ctx, db.ListSnapshotStampsParams{
+			CharacterIds: scopeCharIDs, Kinds: []string{esi.SnapAssets},
+		}); err == nil {
+			for _, s := range stamps {
+				hasSnap[s.CharacterID] = true
+			}
+		} else {
+			logging.Errorf("assets: list snapshot stamps: %v", err)
+		}
+	}
+	var syncedChars []db.Character
 	for _, ch := range scopeChars {
+		if !hasSnap[ch.CharacterID] {
+			view.Syncing = append(view.Syncing, ch.Name)
+			continue
+		}
+		syncedChars = append(syncedChars, ch)
+	}
+	view.Loaded = len(syncedChars) > 0
+	view.Warming = !view.Loaded
+
+	// The scope selector and saved quick filters work in every mode.
+	view.Selector = buildScopeSelector(characters, charScope{all: st.scopeAll, ids: st.scopeIDs}, func(scope string) string {
+		return st.href(map[string]string{"scope": scope, "can": "", "ship": "", "item": ""})
+	})
+	for _, f := range app.assetFiltersFor(ctx, userID) {
+		view.Filters = append(view.Filters, assetFilterChip{Name: f.Name, Href: f.href()})
+	}
+	view.FormQuery = st.query
+	view.FormTab = st.tab
+	if st.scopeAll {
+		view.FormScope = "all"
+	} else {
+		view.FormScope = st.scopeParam()
+	}
+
+	// Fast path: when browsing (not searching) and every synced
+	// character in scope has stored per-item rows (schema 208),
+	// render directory and matrix directly from Postgres without
+	// unmarshaling asset snapshots or pricing items on render.
+	useStoredRows := false
+	if st.query == "" && len(syncedChars) > 0 {
+		syncedIDs := make([]int64, len(syncedChars))
+		for i, ch := range syncedChars {
+			syncedIDs[i] = ch.CharacterID
+		}
+		if storedIDs, err := app.queries.ListAssetItemValueCharactersIn(ctx, db.ListAssetItemValueCharactersInParams{
+			UserID: userID, CharacterIds: syncedIDs,
+		}); err == nil && len(storedIDs) > 0 {
+			storedSet := make(map[int64]bool, len(storedIDs))
+			for _, id := range storedIDs {
+				storedSet[id] = true
+			}
+			useStoredRows = true
+			for _, ch := range syncedChars {
+				if !storedSet[ch.CharacterID] {
+					useStoredRows = false
+					break
+				}
+			}
+		}
+	}
+	if useStoredRows && st.item != 0 && st.ship == 0 {
+		syncedIDs := make([]int64, len(syncedChars))
+		for i, ch := range syncedChars {
+			syncedIDs[i] = ch.CharacterID
+		}
+		if _, err := app.queries.GetAssetItemValueByItem(ctx, db.GetAssetItemValueByItemParams{
+			UserID: userID, CharacterIds: syncedIDs, ItemID: st.item,
+		}); err != nil {
+			// Item is not a top-level or container row (for example it sits
+			// inside an assembled ship): resolve its enclosing ship below.
+			useStoredRows = false
+		}
+	}
+
+	if useStoredRows {
+		view.Directory = app.buildAssetDirectoryFromStore(ctx, userID, syncedChars, st)
+		for _, e := range view.Directory {
+			if e.All {
+				view.Stacks, view.TotalItems = e.Stacks, e.Items
+				if e.HasValue {
+					view.TotalText, view.HasTotal = e.ValueText, true
+				}
+			} else {
+				view.Places++
+			}
+		}
+		view.Matrix = app.buildAssetMatrixFromStore(ctx, userID, syncedChars, st, view.Directory)
+		return view
+	}
+
+	// Fallback path: search queries, or characters whose first
+	// worker fold has not landed yet.
+	datas := make([]*assetCharData, 0, len(syncedChars))
+	var allItems []esi.Asset
+	for _, ch := range syncedChars {
 		items, ok := app.characterAssets(ctx, ch)
 		if !ok {
 			view.Syncing = append(view.Syncing, ch.Name)
 			continue
 		}
+		allItems = append(allItems, items...)
 		datas = append(datas, &assetCharData{ch: ch, items: items, ix: app.newAssetIndex(ctx, items)})
 	}
 	view.Loaded = len(datas) > 0
 	view.Warming = !view.Loaded
 
-	// Shared lookups across the scope: prices (the house order),
-	// ship types, stored volumes and group names.
-	values := app.houseValuations(ctx)
-	typeSet := make(map[int64]bool)
-	for _, cd := range datas {
-		for _, it := range cd.items {
-			typeSet[it.TypeID] = true
+	// A search prices only what it can show: its hits, and what a hit
+	// that holds things carries (a ship is worth its contents). Every
+	// item still gets its type facts (ship, volume) for the directory.
+	// A page view never queues abyssal reads; the worker's fold does.
+	priced := allItems
+	if st.query != "" {
+		priced = assetSearchPricedItems(datas, st.query)
+	}
+	lk := app.buildAssetLookupsPriced(ctx, allItems, priced, st.buyBasis, 0)
+
+	// The directory, from the stored folds with a counts-only
+	// fallback for characters whose first fold has not landed.
+	view.Directory = app.buildAssetDirectory(ctx, userID, datas, st, lk)
+	for _, e := range view.Directory {
+		if e.All {
+			view.Stacks, view.TotalItems = e.Stacks, e.Items
+			if e.HasValue {
+				view.TotalText, view.HasTotal = e.ValueText, true
+			}
+		} else {
+			view.Places++
 		}
+	}
+
+	if st.query != "" {
+		view.Search = app.buildAssetSearch(datas, st, view.Directory, lk)
+		return view
+	}
+	view.Matrix = app.buildAssetMatrix(ctx, datas, st, view.Directory, lk)
+	return view
+}
+
+// buildAssetLookupsForItems builds bounded type and item-aware
+// abyssal lookups for a specific slice of assets (used by search,
+// ship inspector, and unfolded character fallback).
+func (app *Application) buildAssetLookupsForItems(ctx context.Context, items []esi.Asset, buyBasis bool, queueFor int64) assetLookups {
+	return app.buildAssetLookupsPriced(ctx, items, items, buyBasis, queueFor)
+}
+
+// buildAssetLookupsPriced is buildAssetLookupsForItems with prices and
+// abyssal rolls read for priced alone (a subset of items): the type
+// facts (ship, volume, group, meta, category) still cover every item.
+func (app *Application) buildAssetLookupsPriced(ctx context.Context, items, priced []esi.Asset, buyBasis bool, queueFor int64) assetLookups {
+	typeSet := make(map[int64]bool)
+	for _, it := range items {
+		typeSet[it.TypeID] = true
 	}
 	typeIDs := make([]int64, 0, len(typeSet))
 	for id := range typeSet {
 		typeIDs = append(typeIDs, id)
 	}
+	pricedSet := make(map[int64]bool)
+	for _, it := range priced {
+		pricedSet[it.TypeID] = true
+	}
+	pricedTypes := make([]int64, 0, len(pricedSet))
+	for id := range pricedSet {
+		pricedTypes = append(pricedTypes, id)
+	}
+	itemPrices, err := app.GetItemPrices(ctx, defaultMarketRegion, pricedTypes)
+	if err != nil {
+		logging.Errorf("assets: prices: %v", err)
+	}
+	abyssals := app.loadAssetAbyssals(ctx, priced, pricedTypes, queueFor)
+	now := time.Now().UTC()
+
+	typePrice := func(typeID int64) (float64, bool) {
+		ip, ok := itemPrices[typeID]
+		if !ok {
+			return 0, false
+		}
+		// Worth is the estimated value; the cash-out basis is what the
+		// hub's buy orders pay now (Bid).
+		if buyBasis {
+			return ip.Bid, ip.Bid > 0
+		}
+		return ip.Mark, ip.Mark > 0
+	}
 	lk := assetLookups{
-		priceOf:   func(typeID int64) (float64, bool) { return houseValueOf(values, typeID) },
+		priceOf: typePrice,
+		priceItem: func(it esi.Asset) (float64, bool) {
+			return abyssals.priceOf(it, typePrice)
+		},
+		priceNote: func(it esi.Asset) string {
+			tier, asof := abyssals.provenance(it)
+			return formatAssetPriceNote(tier, asof, now)
+		},
+		isAbyssal: func(typeID int64) bool { return abyssals.mutated[typeID] },
+		abyssalOf: func(itemID int64) (*db.AbyssalItem, bool) {
+			ab, ok := abyssals.items[itemID]
+			return ab, ok && ab != nil
+		},
 		shipTypes: make(map[int64]bool),
 	}
 	if ids, err := app.queries.ListSDEShipTypeIDs(ctx, typeIDs); err != nil {
@@ -639,48 +857,19 @@ func (app *Application) buildAssetsPage(ctx context.Context, userID int64, chara
 		}
 	}
 	lk.categoryOf = func(typeID int64) int64 { return categories[typeID] }
+	return lk
+}
 
-	// The directory, from the stored folds with a counts-only
-	// fallback for characters whose first fold has not landed.
-	view.Directory = app.buildAssetDirectory(ctx, userID, datas, st, lk)
-	for _, e := range view.Directory {
-		if e.All {
-			view.Stacks, view.TotalItems = e.Stacks, e.Items
-			if e.HasValue {
-				view.TotalText, view.HasTotal = e.ValueText, true
-			}
-		} else {
-			view.Places++
-		}
+// buildAssetDirectoryFromStore builds the station directory purely
+// from stored asset_location_values for characters in scope.
+func (app *Application) buildAssetDirectoryFromStore(ctx context.Context, userID int64, chars []db.Character, st assetPageState) []assetDirEntry {
+	datas := make([]*assetCharData, len(chars))
+	for i, ch := range chars {
+		datas[i] = &assetCharData{ch: ch}
 	}
-
-	// The scope selector: a reset row plus one checklist row per
-	// character, each row's link toggling that character in or
-	// out of the scope. Toggling from "all characters" starts
-	// from the whole account; a complete set reads back as all,
-	// and an empty one is the explicit none scope.
-	view.Selector = buildScopeSelector(characters, charScope{all: st.scopeAll, ids: st.scopeIDs}, func(scope string) string {
-		return st.href(map[string]string{"scope": scope, "can": "", "ship": "", "item": ""})
+	return app.buildAssetDirectory(ctx, userID, datas, st, assetLookups{
+		volumeOf: func(int64) float64 { return 0 },
 	})
-
-	// Saved quick filters.
-	for _, f := range app.assetFiltersFor(ctx, userID) {
-		view.Filters = append(view.Filters, assetFilterChip{Name: f.Name, Href: f.href()})
-	}
-	view.FormQuery = st.query
-	view.FormTab = st.tab
-	if st.scopeAll {
-		view.FormScope = "all"
-	} else {
-		view.FormScope = st.scopeParam()
-	}
-
-	if st.query != "" {
-		view.Search = app.buildAssetSearch(datas, st, view.Directory, lk)
-		return view
-	}
-	view.Matrix = app.buildAssetMatrix(ctx, datas, st, view.Directory, lk)
-	return view
 }
 
 // buildAssetDirectory folds the stored per-location values of the
@@ -729,15 +918,19 @@ func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, d
 				continue
 			}
 			foldedChars[row.CharacterID] = true
+			estVal := row.EstValue
+			if st.buyBasis {
+				estVal = row.ValueBuy
+			}
 			add(row.LocationID, row.LocationType, assetLocValue{
 				LocationID: row.LocationID, LocationType: row.LocationType,
-				EstValue: row.EstValue, PricedStacks: row.PricedStacks,
+				EstValue: estVal, ValueBuy: row.ValueBuy, PricedStacks: row.PricedStacks,
 				TotalStacks: row.TotalStacks, TotalItems: row.TotalItems,
 				Ships: row.Ships, Volume: row.Volume,
 			})
 		}
 	}
-	noPrice := func(int64) (float64, bool) { return 0, false }
+	noPrice := func(esi.Asset) (float64, bool) { return 0, false }
 	for _, cd := range datas {
 		if foldedChars[cd.ch.CharacterID] {
 			continue
@@ -867,7 +1060,7 @@ func (app *Application) attachAssetSparks(ctx context.Context, v *assetsPageView
 	var keys []sparkKey
 	for _, rows := range lists {
 		for _, r := range rows {
-			if r.ValueText != "" {
+			if r.ValueText != "" && !r.IsAbyssal {
 				keys = append(keys, sparkKey{RegionID: defaultMarketRegion, TypeID: r.TypeID})
 			}
 		}
@@ -878,7 +1071,7 @@ func (app *Application) attachAssetSparks(ctx context.Context, v *assetsPageView
 	}
 	for _, rows := range lists {
 		for i := range rows {
-			if rows[i].ValueText != "" {
+			if rows[i].ValueText != "" && !rows[i].IsAbyssal {
 				rows[i].Spark = cards[sparkKey{RegionID: defaultMarketRegion, TypeID: rows[i].TypeID}]
 			}
 		}

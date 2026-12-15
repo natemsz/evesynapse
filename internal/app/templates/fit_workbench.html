@@ -4,7 +4,7 @@ drift. ReadOnly keeps the look and drops every affordance: slots
 are plain spans with their tooltips, nothing adds, removes or
 retunes, and the root carries fit-ro for the read-only tooltips. */}}
 {{define "fit-workbench"}}
-{{if .ReadOnly}}<div class="fit-wb fit-ro">{{else}}<div class="fit-wb" data-fit-state="{{.StateJSON}}" data-fit-bandwidth="{{.DroneBWNum}}" data-fit-bay="{{.DroneBayNum}}" data-fit-tubes="{{.FighterTubesNum}}" data-fit-left="{{printf "%.2f" .CPULeftNum}},{{printf "%.2f" .PGLeftNum}},{{printf "%.0f" .CalLeftNum}}" data-fit-subsystems="{{if .SupportsSubsystems}}1{{else}}0{{end}}" data-fit-restricted='{{.RestrictedJSON}}'>{{end}}
+{{if .ReadOnly}}<div class="fit-wb fit-ro"{{if .ShipStills}} data-ship-stills{{end}}>{{else}}<div class="fit-wb"{{if .ShipStills}} data-ship-stills{{end}} data-fit-state="{{.StateJSON}}" data-fit-bandwidth="{{.DroneBWNum}}" data-fit-bay="{{.DroneBayNum}}" data-fit-tubes="{{.FighterTubesNum}}" data-fit-left="{{printf "%.2f" .CPULeftNum}},{{printf "%.2f" .PGLeftNum}},{{printf "%.0f" .CalLeftNum}}" data-fit-subsystems="{{if .SupportsSubsystems}}1{{else}}0{{end}}" data-fit-restricted='{{.RestrictedJSON}}'>{{end}}
 {{$problems := false}}{{if and .HasShip .Stats}}{{if .Stats.Problems}}{{$problems = true}}{{end}}{{end}}
 {{if or .DataNote $problems}}
 <div class="fit-top">
@@ -47,12 +47,12 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
   <div class="fit-mhead-bars">
     <div class="fit-bar-row{{if .CPU.Over}} over{{else}} good{{end}}">
       <span class="fit-bar-label">CPU</span>
-      <span class="fit-bar"><span data-w="{{printf "%.1f" .CPU.Pct}}"></span></span>
+      <span class="fit-bar"><span class="{{geo "w" .CPU.Pct}}"></span></span>
       <span class="fit-bar-nums" data-fit-fig="cpu">{{.CPU.Used}} / {{.CPU.Max}}</span>
     </div>
     <div class="fit-bar-row{{if .Powergrid.Over}} over{{else}} good{{end}}">
       <span class="fit-bar-label">Powergrid</span>
-      <span class="fit-bar"><span data-w="{{printf "%.1f" .Powergrid.Pct}}"></span></span>
+      <span class="fit-bar"><span class="{{geo "w" .Powergrid.Pct}}"></span></span>
       <span class="fit-bar-nums" data-fit-fig="pg">{{.Powergrid.Used}} / {{.Powergrid.Max}}</span>
     </div>
   </div>
@@ -63,9 +63,11 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
 {{if .Visual}}
 <div class="fit-center">
   {{if not .ReadOnly}}<div class="fit-vhistory" role="group" aria-label="Undo and redo">
-    <button type="button" class="fit-vhist" data-fit-undo title="Undo" aria-label="Undo" disabled>↩</button>
-    <button type="button" class="fit-vhist" data-fit-redo title="Redo" aria-label="Redo" disabled>↪</button>
+    <button type="button" class="fit-vhist" data-fit-undo title="Undo (Ctrl Z)" aria-label="Undo" disabled>↩</button>
+    <button type="button" class="fit-vhist" data-fit-redo title="Redo (Ctrl Shift Z)" aria-label="Redo" disabled>↪</button>
     <button type="button" class="fit-vhist fit-vfull-btn" data-fit-full aria-pressed="false" aria-label="Full screen" title="Full screen (Shift F)"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    {{with $.Missing}}<button type="button" class="fit-vhist fit-vskills-btn" popovertarget="fit-vskills" title="Skills you're missing" aria-label="Skills you're missing: {{len .}}" data-tip-hover data-tip-name="Skills you're missing" data-tip-sub="{{$.PilotLabel}}" data-tip-lines="{{range $i, $m := .}}{{if $i}};{{end}}{{$m.Name}}|{{$m.Have}} → {{$m.Need}}|bad{{end}}">{{template "cmap-ico-skills"}}</button>{{end}}
+    <button type="button" class="fit-vhist fit-vstats-btn" data-fit-stats-toggle aria-expanded="false" aria-controls="fit-stats" title="Show the fit's stats">{{template "fit-g" "fitting"}}<span>Stats</span></button>
     <button type="button" class="fit-vhist fit-vkeys-btn" popovertarget="fit-vkeys" title="Mouse and keyboard" aria-label="Mouse and keyboard">?</button>
   </div>
   <section class="fit-vkeys" id="fit-vkeys" popover aria-label="Mouse and keyboard">
@@ -80,28 +82,59 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
       <div><dt>Ctrl drag</dt><dd>Fit a copy</dd></div>
       <div><dt>Delete</dt><dd>Remove one</dd></div>
       <div><dt>Shift F</dt><dd>Full screen on or off</dd></div>
+      <div><dt>Ctrl Z</dt><dd>Undo</dd></div>
+      <div><dt>Ctrl Shift Z · Ctrl Y</dt><dd>Redo</dd></div>
+      <div><dt>Type</dt><dd>Search modules</dd></div>
     </dl>
-  </section>{{end}}
+  </section>
+  {{with $.Missing}}<section class="fit-vkeys fit-vskills" id="fit-vskills" popover aria-label="Skills you're missing">
+    <h2>Skills you're missing</h2>
+    <p class="fit-vskills-sub">{{$.PilotLabel}}, trained level → needed level</p>
+    <dl>{{range .}}<div><dt>{{.Name}}</dt><dd>{{.Have}} → {{.Need}}</dd></div>{{end}}</dl>
+  </section>{{end}}{{end}}
 <div class="fit-visual"{{if not .ReadOnly}} id="fit-visual"{{end}} role="group" aria-label="Visual fitting">
   <div class="fit-vring-outer" aria-hidden="true"></div>
   <div class="fit-vring" aria-hidden="true"></div>
   {{if .Visual.Segs}}<svg class="fit-vsegs" viewBox="0 0 100 100" aria-hidden="true">{{range .Visual.Segs}}<path d="{{.D}}" class="fit-vseg"/>{{end}}</svg>{{end}}
-  <div class="fit-vship"><button type="button" class="fit-vship-info" data-fit-info="{{.Visual.ShipID}}" title="Ship details"><img src="{{typeRender .Visual.ShipID 512}}" alt="{{.Visual.ShipName}} details" draggable="false"></button></div>
+  {{/* The hull as a hologram: a line still the server picks (a T3
+       shows the subsystems it has fitted), drawn by the theme's
+       --holo colours; fitholo.js lights the canvas over it when the
+       browser has WebGL 2. A hull newer than the bake shows its render. */}}
+  {{with .Visual.Holo}}<div class="fit-vship fit-vship-holo"><button type="button" class="fit-vship-info" data-fit-info="{{$.Visual.ShipID}}" title="Ship details{{if not .Static}}. Drag to turn it{{end}}"><svg class="fit-holo-still" viewBox="{{.ViewBox}}" role="img" aria-label="{{$.Visual.ShipName}} details">{{range .Parts}}<use href="{{.Still}}" transform="{{.Translate}}"/>{{end}}</svg>{{if not .Static}}<canvas class="fit-holo" data-holo="{{.Data}}" aria-hidden="true"></canvas>{{end}}</button></div>
+  {{else}}<div class="fit-vship"><button type="button" class="fit-vship-info" data-fit-info="{{.Visual.ShipID}}" title="Ship details"><img src="{{typeRender .Visual.ShipID 512}}" alt="{{.Visual.ShipName}} details" draggable="false"></button></div>{{end}}
   {{range .Visual.Labels}}
-  <div class="fit-vlabel" data-left="{{printf "%.1f" .X}}" data-top="{{printf "%.1f" .Y}}" aria-hidden="true">{{.Text}}</div>
+  <div class="fit-vlabel {{geo "l" .X}} {{geo "t" .Y}}" aria-hidden="true">{{.Text}}</div>
   {{end}}
   {{range .Visual.Separators}}
-  <div class="fit-vsep" data-left="{{printf "%.1f" .X}}" data-top="{{printf "%.1f" .Y}}" data-rot="{{printf "%.0f" .Rot}}" aria-hidden="true"></div>
+  <div class="fit-vsep {{geo "l" .X}} {{geo "t" .Y}} {{geo "r" .Rot}}" aria-hidden="true"></div>
   {{end}}
   {{range .Visual.Slots}}
-  {{if $.ReadOnly}}{{if .Filled}}<span class="fit-vslot filled{{if .State}} st-{{.State}}{{end}}" data-left="{{printf "%.1f" .X}}" data-top="{{printf "%.1f" .Y}}" data-tip-type="{{.TypeID}}" data-tip-name="{{.Name}}" data-tip-sub="{{.GroupLabel}}" data-tip-meta="{{.Meta}}" data-tip-lines="{{.TipLines}}"{{if .ChargeName}} data-tip-charge="Loaded: {{.ChargeName}}"{{end}}><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=64" alt="{{.Name}}" draggable="false">{{if .ChargeID}}<span class="fit-vammo"><img src="https://images.evetech.net/types/{{.ChargeID}}/icon?size=32" alt="{{.ChargeName}}" draggable="false"></span>{{end}}</span>{{else}}<span class="fit-vslot" data-left="{{printf "%.1f" .X}}" data-top="{{printf "%.1f" .Y}}" aria-hidden="true"></span>{{end}}{{else}}
-  <button type="button" class="fit-vslot{{if .Filled}} filled{{end}}{{if .State}} st-{{.State}}{{end}}" data-left="{{printf "%.1f" .X}}" data-top="{{printf "%.1f" .Y}}"{{if .Filled}} data-fit-vslot="{{.TypeID}}" data-v-index="{{.Index}}" data-v-ordinal="{{.Ordinal}}" data-v-family="{{.GroupKey}}" data-tip-key="{{.TipKey}}" data-tip-type="{{.TypeID}}" data-tip-name="{{.Name}}" data-tip-sub="{{.GroupLabel}}" data-tip-meta="{{.Meta}}" data-tip-cpu="{{.CPU}}" data-tip-pg="{{.PG}}" data-tip-stat="{{.Stat}}" data-tip-lines="{{.TipLines}}"{{if .State}} data-tip-state="{{.State}}"{{end}}{{if .StatesCSV}} data-tip-states="{{.StatesCSV}}"{{end}}{{if .ChargeName}} data-tip-charge="Loaded: {{.ChargeName}}"{{end}}{{else}}data-fit-add="{{.GroupKey}}" data-v-index="{{.Index}}" data-v-family="{{.GroupKey}}" title="Add {{.GroupLabel}}"{{end}}>
-    {{if .Filled}}<img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=64" alt="{{.Name}}" draggable="false">{{if .ChargeID}}<span class="fit-vammo" data-fit-ammo="{{.TypeID}}" data-fit-ammo-index="{{.Ordinal}}" title="Loaded: {{.ChargeName}}. Click to change it"><img src="https://images.evetech.net/types/{{.ChargeID}}/icon?size=32" alt="{{.ChargeName}}" draggable="false"></span>{{end}}{{else}}<span aria-hidden="true">+</span>{{end}}
+  {{if $.ReadOnly}}{{if .Filled}}<span class="fit-vslot filled{{if .State}} st-{{.State}}{{end}} {{geo "l" .X}} {{geo "t" .Y}}" data-tip-type="{{.TypeID}}" data-tip-name="{{.Name}}" data-tip-sub="{{.GroupLabel}}" data-tip-meta="{{.Meta}}" data-tip-lines="{{.TipLines}}"{{if .ChargeName}} data-tip-charge="Loaded: {{.ChargeName}}"{{end}}><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=64" alt="{{.Name}}" draggable="false">{{if .ChargeID}}<span class="fit-vammo"><img src="https://images.evetech.net/types/{{.ChargeID}}/icon?size=32" alt="{{.ChargeName}}" draggable="false"></span>{{end}}</span>{{else}}<span class="fit-vslot {{geo "l" .X}} {{geo "t" .Y}}" aria-hidden="true"></span>{{end}}{{else}}
+  <button type="button" class="fit-vslot{{if .Filled}} filled{{end}}{{if .State}} st-{{.State}}{{end}} {{geo "l" .X}} {{geo "t" .Y}}"{{if .Filled}} data-fit-vslot="{{.TypeID}}" data-v-index="{{.Index}}" data-v-ordinal="{{.Ordinal}}" data-v-family="{{.GroupKey}}" data-tip-key="{{.TipKey}}" data-tip-type="{{.TypeID}}" data-tip-name="{{.Name}}" data-tip-sub="{{.GroupLabel}}" data-tip-meta="{{.Meta}}" data-tip-cpu="{{.CPU}}" data-tip-pg="{{.PG}}" data-tip-stat="{{.Stat}}" data-tip-lines="{{.TipLines}}"{{if .State}} data-tip-state="{{.State}}"{{end}}{{if .StatesCSV}} data-tip-states="{{.StatesCSV}}"{{end}}{{if .ChargeName}} data-tip-charge="Loaded: {{.ChargeName}}"{{end}}{{else}}data-fit-add="{{.GroupKey}}" data-v-index="{{.Index}}" data-v-family="{{.GroupKey}}" title="Add {{.GroupLabel}}"{{end}}>
+    {{if .Filled}}<img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=64" alt="{{.Name}}" draggable="false">{{if .ChargeID}}<span class="fit-vammo" data-fit-ammo="{{.TypeID}}" data-fit-ammo-index="{{.Ordinal}}" title="Loaded: {{.ChargeName}}. Click to change it"><img src="https://images.evetech.net/types/{{.ChargeID}}/icon?size=32" alt="{{.ChargeName}}" draggable="false"></span>{{else if .TakesCharge}}<span class="fit-vammo fit-vammo-empty" data-fit-ammo="{{.TypeID}}" data-fit-ammo-index="{{.Ordinal}}" title="Nothing loaded. Click to load a charge">+</span>{{end}}{{else}}<span aria-hidden="true">+</span>{{end}}
   </button>
   {{end}}
   {{end}}
+  {{/* Cargo, charges, implants and fleet boosts open as windows from
+       the ring's corners (fit.js places them by their button; without
+       JS they open centred). */}}
+  <div class="fit-vcorners">
+    {{if or (not .ReadOnly) .ImplantsUsed}}<button type="button" class="fit-vcorner fit-vc-tl" popovertarget="fit-win-implant" aria-haspopup="dialog" title="Implants: {{.ImplantsUsed}} of 10 slots filled" data-tip-hover data-tip-name="Implants" data-tip-sub="The clone's implants and this fit's changes" data-tip-lines="Slots filled|{{.ImplantsUsed}} of 10"><span class="fit-vc-head">{{template "fit-g" "implant"}}<span class="fit-vc-k">Implants</span></span><b>{{.ImplantsUsed}}/10</b></button>{{end}}
+    {{if or (not .ReadOnly) .Boosts .Projected .BuffsActing .EnvName}}<button type="button" class="fit-vcorner fit-vc-tr" popovertarget="fit-win-boosts" aria-haspopup="dialog" title="{{.ActiveEffects}} Active Effect{{if ne .ActiveEffects 1}}s{{end}}: fleet boosts, other ships' modules and the system effect" data-tip-hover data-tip-name="Fleet boosts and effects" data-tip-sub="Fleet boosts, other ships' modules and the system effect acting on this fit" data-tip-lines="Fleet boosts|{{len .Boosts}};Fleet effects|{{.ProjectedModules}};System effect|{{if .EnvName}}{{.EnvName}}{{else}}none{{end}}"><span class="fit-vc-head">{{template "fit-g" "boost"}}<span class="fit-vc-k">Effects</span></span><b>{{.ActiveEffects}} active</b></button>{{end}}
+    {{range .BayGroups}}{{if eq .Key "cargo"}}<button type="button" class="fit-vcorner fit-vc-bl{{if .Over}} fit-over{{end}}" popovertarget="fit-win-cargo" aria-haspopup="dialog" title="Cargo hold: {{.Note}}" data-tip-hover data-tip-name="Cargo hold" data-tip-sub="Opens beside the ring; drag items in" data-tip-lines="In use|{{.Note}}{{if .Over}}|bad{{end}}"><span class="fit-vc-head">{{template "fit-g" "cargo"}}<span class="fit-vc-k">Cargo</span></span><b>{{.Short}}</b><span class="fit-vc-gauge"><span class="{{geo "w" .Fill}}"></span></span></button>{{end}}{{end}}
+    {{range .BayGroups}}{{if and (eq .Key "drone") .Short}}{{$isFtr := and (gt $.FighterTubesNum 0) (le $.DroneBWNum 0.0)}}<button type="button" class="fit-vcorner fit-vc-br{{if .Over}} fit-over{{end}}" popovertarget="fit-win-drone" aria-haspopup="dialog" title="{{if $isFtr}}Fighters{{else}}Drones{{end}}: {{.Short}}" data-tip-hover data-tip-name="{{if $isFtr}}Fighters{{else}}Drones{{end}}" data-tip-sub="{{if $isFtr}}Fighter launch tubes and hangar{{else}}{{.Note}}{{end}}" data-tip-lines="In use|{{.Short}}{{if .Over}}|bad{{end}}"><span class="fit-vc-head">{{template "fit-g" "drones"}}<span class="fit-vc-k">{{if $isFtr}}Fighters{{else}}Drones{{end}}</span></span><b>{{.Short}}</b>{{if .Fill}}<span class="fit-vc-gauge"><span class="{{geo "w" .Fill}}"></span></span>{{end}}</button>{{end}}{{end}}
+  </div>
 </div>
+{{/* Under the ring: the hardpoint and calibration tiles, then the
+     Fitting card, a rack card of powergrid and CPU bars with the
+     slots in use beside its heading. */}}
 {{with .Stats}}<div class="fit-tiles">{{range .Tiles}}<div class="fit-tile{{if .Over}} over{{end}}"><span>{{.Label}}</span><strong>{{.Value}}</strong></div>{{end}}</div>{{end}}
+{{with .Stats}}<section class="fit-group fit-fitting-group" aria-label="Fitting">
+  <h4><span>Fitting</span> <small class="fit-count prose-figs{{if .SlotsOver}} fit-over{{end}}">{{.SlotLine}}</small></h4>
+  <div class="fit-drone-gauges">
+    {{range .Gauges}}{{template "fit-gauge" .}}{{end}}
+  </div>
+</section>{{end}}
 </div>
 {{end}}
 <div class="fit-cols">
@@ -113,7 +146,7 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
     {{/* Fit / Browse: the racks, or the market browser to add from
          (fit.js keeps which one shows and moves the page's one
          browser panel into the slot after every re-render). */}}
-    <div class="fit-lefttabs" role="tablist" aria-label="Left column">
+    <div class="l-tabbar fit-lefttabs" role="tablist" aria-label="Left column">
       <button type="button" role="tab" data-fit-pane="fit" aria-selected="true">Fit</button>
       <button type="button" role="tab" data-fit-pane="browse" aria-selected="false">Browse</button>
     </div>
@@ -124,8 +157,13 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
     {{if not .ReadOnly}}<div class="fit-browse-slot" data-fit-browse-slot hidden></div>{{end}}
   </div>
   <div class="fit-bays">
-    {{range .BayGroups}}{{if or (eq .Key "drone") (eq .Key "fighter")}}{{template "fit-group" .}}{{end}}{{end}}
+    {{range .BayGroups}}{{if eq .Key "drone"}}{{$isFtr := and (gt $.FighterTubesNum 0) (le $.DroneBWNum 0.0)}}<section class="fit-win fit-win-drone{{if gt $.FighterTubesNum 0}} fit-win-wide{{end}}" id="fit-win-drone" popover="manual" aria-labelledby="fit-win-drone-h">
+      <div class="fit-win-head">{{template "fit-g" "drones"}}<h2 id="fit-win-drone-h">{{if $isFtr}}Fighters{{else if gt $.FighterTubesNum 0}}Drones &amp; Fighters{{else}}Drones{{end}}</h2><span class="fit-win-fig">{{if $isFtr}}{{.Short}}{{else}}{{.Note}}{{end}}</span><button type="button" class="modal-close" popovertarget="fit-win-drone" popovertargetaction="hide" aria-label="Close">&#215;</button></div>
+      {{range $.BayGroups}}{{if or (eq .Key "fighter") (and (eq .Key "drone") (or (not $isFtr) (gt .Used 0)))}}{{template "fit-group" .}}{{end}}{{end}}
+    </section>{{end}}{{end}}
     {{if .ChargeSets}}
+    <section class="fit-win fit-win-ammo" id="fit-win-ammo" popover="manual" aria-labelledby="fit-win-ammo-h">
+    <div class="fit-win-head">{{template "fit-g" "charge"}}<h2 id="fit-win-ammo-h">Charges</h2><span class="fit-win-fig">{{.ChargesLoaded}}/{{.ChargeModules}} loaded</span><button type="button" class="modal-close" popovertarget="fit-win-ammo" popovertargetaction="hide" aria-label="Close">&#215;</button></div>
     <div class="fit-group fit-ammo-group" data-fit-group="ammo">
       <h4><span>Charges</span></h4>
       <div class="fit-chips">
@@ -168,9 +206,15 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
         {{end}}
       </div>
     </div>
+    </section>
     {{end}}
-    {{range .BayGroups}}{{if eq .Key "cargo"}}{{template "fit-group" .}}{{end}}{{end}}
+    {{range .BayGroups}}{{if eq .Key "cargo"}}<section class="fit-win" id="fit-win-cargo" popover="manual" aria-labelledby="fit-win-cargo-h">
+      <div class="fit-win-head">{{template "fit-g" "cargo"}}<h2 id="fit-win-cargo-h">Cargo hold</h2><span class="fit-win-fig{{if .Over}} fit-over{{end}}">{{.Note}}</span><button type="button" class="modal-close" popovertarget="fit-win-cargo" popovertargetaction="hide" aria-label="Close">&#215;</button></div>
+      {{template "fit-group" .}}
+    </section>{{end}}{{end}}
     {{if or (not .ReadOnly) .ImplantsUsed}}
+    <section class="fit-win" id="fit-win-implant" popover aria-labelledby="fit-win-implant-h">
+    <div class="fit-win-head">{{template "fit-g" "implant"}}<h2 id="fit-win-implant-h">Implants</h2><span class="fit-win-fig">{{.ImplantsUsed}}/10</span><button type="button" class="modal-close" popovertarget="fit-win-implant" popovertargetaction="hide" aria-label="Close">&#215;</button></div>
     <div class="fit-group fit-implant-group{{if and (not .ReadOnly) (not .ImplantsEdited)}} fit-imp-folded{{end}}" data-fit-group="implant">
       <h4><span>Implants</span> <small class="fit-count">{{.ImplantsUsed}}/10</small></h4>
       {{if and (not .ReadOnly) (not .ImplantsEdited)}}<button type="button" class="fit-imp-fold" data-fit-imp-fold aria-expanded="false"><span>{{if .ImplantsUsed}}The clone's {{.ImplantsUsed}} implant{{if ne .ImplantsUsed 1}}s{{end}}{{else}}No implants{{end}}</span> <span class="fit-imp-fold-act">Edit</span></button>{{end}}
@@ -192,8 +236,11 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
         {{end}}
       </div>
     </div>
+    </section>
     {{end}}
-    {{if or (not .ReadOnly) .Boosts .BuffsActing .EnvName}}
+    {{if or (not .ReadOnly) .Boosts .Projected .BuffsActing .EnvName}}
+    <section class="fit-win fit-win-wide" id="fit-win-boosts" popover aria-labelledby="fit-win-boosts-h">
+    <div class="fit-win-head">{{template "fit-g" "boost"}}<h2 id="fit-win-boosts-h">Fleet boosts and effects</h2><span class="fit-win-fig">{{.ActiveEffects}} Active Effect{{if ne .ActiveEffects 1}}s{{end}}</span><button type="button" class="modal-close" popovertarget="fit-win-boosts" popovertargetaction="hide" aria-label="Close">&#215;</button></div>
     <div class="fit-group fit-boost-group" data-fit-group="boosts">
       <h4><span>Fleet boosts</span></h4>
       {{range .Boosts}}
@@ -215,6 +262,22 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
         {{if moduleOn "doctrines"}}<button type="button" class="fit-slot-empty fit-boost-add" data-fit-doctrine-boosts aria-expanded="false" aria-controls="fit-doctrine-boosts">+ Use a doctrine's boosts</button>{{end}}
       </div>
       {{if moduleOn "doctrines"}}<div class="fit-doctrine-boosts" id="fit-doctrine-boosts" data-fit-doctrine-list hidden></div>{{end}}{{end}}
+      {{if or (not $.ReadOnly) .Projected}}<div class="fit-proj">
+        <h5>Fleet effects</h5>
+        {{range .Projected}}
+        <div class="fit-proj-row{{if .Hostile}} is-hostile{{end}}">
+          <img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" draggable="false">
+          <a class="fit-proj-name" href="/items/type/{{.TypeID}}/">{{.Name}}</a>
+          {{if $.ReadOnly}}<span class="fit-proj-n">{{.Count}}x</span>{{else}}<label class="fit-proj-n"><span class="visually-hidden">How many {{.Name}}</span><input type="number" min="1" max="50" step="1" value="{{.Count}}" data-fit-proj-count="{{.Index}}"></label>{{end}}
+          <span class="fit-proj-effect {{if .Hostile}}fit-over{{else}}fit-good{{end}}">{{.Effect}}</span>
+          {{if not $.ReadOnly}}<button type="button" class="fit-chip-btn" data-fit-proj-remove="{{.Index}}" title="Remove {{.Name}}" aria-label="Remove {{.Name}}">×</button>{{end}}
+        </div>
+        {{end}}
+        {{if not $.ReadOnly}}<label class="fit-env-pick"><span>Modules other ships run on this fit, at their own figures</span><select data-fit-proj-add>
+          <option value="0">Add a module</option>
+          {{range .ProjectedChoices}}<optgroup label="{{.Name}}">{{range .Choices}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</optgroup>{{end}}
+        </select></label>{{end}}
+      </div>{{end}}
       {{if .BuffsActing}}<div class="fit-boost-acting"><h5>Acting on this fit</h5><ul>{{range .BuffsActing}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
       {{if $.ReadOnly}}{{if .EnvName}}<p class="fit-boost-ro"><b>System effect</b> {{.EnvName}}</p>{{end}}{{else}}
       <div class="fit-env">
@@ -228,18 +291,20 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
         {{range .EnvEffects}}<div><dt>{{.Label}}</dt><dd><span class="{{if .Good}}fit-good{{else}}fit-over{{end}}">{{.Delta}}</span> <small>{{.From}} → {{.To}}</small></dd></div>{{end}}
       </dl>{{end}}
     </div>
+    </section>
     {{end}}
   </div>
   {{with .Stats}}
-  <div class="fit-stats" data-fit-figures="{{.Figures}}"{{if .RangeJSON}} data-fit-range="{{.RangeJSON}}"{{end}}{{if .RampJSON}} data-fit-ramp="{{.RampJSON}}"{{end}}>
+  <div class="fit-stats" id="fit-stats" data-fit-figures="{{.Figures}}"{{if .RangeJSON}} data-fit-range="{{.RangeJSON}}"{{end}}{{if .RampJSON}} data-fit-ramp="{{.RampJSON}}"{{end}}{{if .CapJSON}} data-fit-cap="{{.CapJSON}}"{{end}}{{if .TankJSON}} data-fit-tank="{{.TankJSON}}"{{end}}{{if .LockJSON}} data-fit-lock="{{.LockJSON}}"{{end}}>
     <h4>{{$.ShipName}} <small>with {{$.PilotLabel}}'s skills</small></h4>
+    <div class="fit-stats-flow">
     <div class="fit-glance">
-      {{if .SpooledDPS}}<button type="button" class="fit-gl k-weapon fit-gl-btn"{{if .RampJSON}} data-fit-ramp-open aria-haspopup="dialog"{{end}} title="Damage over time"><span class="fit-gl-k">{{template "fit-g" "weapon"}}<abbr title="Damage per second">DPS</abbr></span><b data-fit-fig="dps">{{.TotalDPS}}</b><small class="fit-gl-to">to <strong>{{.SpooledDPS}}</strong> spooled</small><small data-fit-fig="volley">{{.TotalVolley}} to {{.SpoolVolley}} volley</small></button>{{else}}<div class="fit-gl k-weapon"><span class="fit-gl-k">{{template "fit-g" "weapon"}}<abbr title="Damage per second">DPS</abbr></span><b data-fit-fig="dps">{{.TotalDPS}}</b><small data-fit-fig="volley">{{.TotalVolley}} volley</small></div>{{end}}
-      <div class="fit-gl k-armor"><span class="fit-gl-k">{{template "fit-g" "armor"}}<abbr title="Effective hit points">EHP</abbr></span><b data-fit-fig="ehp">{{.EHPOmni}}</b><small>{{.TankLine}}</small></div>
-      <div class="fit-gl k-capacitor{{if not .CapStable}} fit-over{{end}}"><span class="fit-gl-k">{{template "fit-g" "capacitor"}}{{.CapChipLabel}}</span><b>{{.CapChip}}</b><small>{{.CapDraw}} use</small></div>
+      {{if .SpooledDPS}}<button type="button" class="fit-gl k-weapon fit-gl-btn"{{if .RampJSON}} data-fit-ramp-open aria-haspopup="dialog"{{end}} title="Damage over time"><span class="fit-gl-k">{{template "fit-g" "weapon"}}<abbr title="Damage per second">DPS</abbr></span><b data-fit-fig="dps">{{.TotalDPS}}</b><small class="fit-gl-to">to <strong>{{.SpooledDPS}}</strong> spooled</small><small data-fit-fig="volley">{{.TotalVolley}} to {{.SpoolVolley}} volley</small>{{with .DamageMix}}<span class="fit-gl-mix" aria-hidden="true">{{range .}}<span class="{{.Class}}">{{template "fit-g" .Kind}}</span>{{end}}</span>{{end}}</button>{{else if .RangeJSON}}<button type="button" class="fit-gl k-weapon fit-gl-btn" data-fit-range-open aria-haspopup="dialog" title="Damage at range"><span class="fit-gl-k">{{template "fit-g" "weapon"}}<abbr title="Damage per second">DPS</abbr></span><b data-fit-fig="dps">{{.TotalDPS}}</b><small data-fit-fig="volley">{{.TotalVolley}} volley</small>{{with .DamageMix}}<span class="fit-gl-mix" aria-hidden="true">{{range .}}<span class="{{.Class}}">{{template "fit-g" .Kind}}</span>{{end}}</span>{{end}}</button>{{else}}<div class="fit-gl k-weapon"><span class="fit-gl-k">{{template "fit-g" "weapon"}}<abbr title="Damage per second">DPS</abbr></span><b data-fit-fig="dps">{{.TotalDPS}}</b><small data-fit-fig="volley">{{.TotalVolley}} volley</small>{{with .DamageMix}}<span class="fit-gl-mix" aria-hidden="true">{{range .}}<span class="{{.Class}}">{{template "fit-g" .Kind}}</span>{{end}}</span>{{end}}</div>{{end}}
+      {{if .TankJSON}}<button type="button" class="fit-gl k-armor fit-gl-btn" data-fit-tank-open aria-haspopup="dialog" title="Tank under fire"><span class="fit-gl-k">{{template "fit-g" "armor"}}<abbr title="Effective hit points">EHP</abbr></span><b data-fit-fig="ehp">{{.EHPOmni}}</b><small class="k-{{.TankGlyph}}" title="{{.TankName}}">{{template "fit-g" .TankGlyph}}<span class="visually-hidden">{{.TankName}} </span>{{.TankRate}}</small></button>{{else}}<div class="fit-gl k-armor"><span class="fit-gl-k">{{template "fit-g" "armor"}}<abbr title="Effective hit points">EHP</abbr></span><b data-fit-fig="ehp">{{.EHPOmni}}</b><small class="k-{{.TankGlyph}}" title="{{.TankName}}">{{template "fit-g" .TankGlyph}}<span class="visually-hidden">{{.TankName}} </span>{{.TankRate}}</small></div>{{end}}
+      {{if .CapJSON}}<button type="button" class="fit-gl k-capacitor fit-gl-btn{{if not .CapStable}} fit-over{{end}}" data-fit-cap-open aria-haspopup="dialog" title="Capacitor over time"><span class="fit-gl-k">{{template "fit-g" "capacitor"}}{{.CapChipLabel}}</span><b>{{.CapChip}}</b><small>{{.CapDraw}} use</small></button>{{else}}<div class="fit-gl k-capacitor{{if not .CapStable}} fit-over{{end}}"><span class="fit-gl-k">{{template "fit-g" "capacitor"}}{{.CapChipLabel}}</span><b>{{.CapChip}}</b><small>{{.CapDraw}} use</small></div>{{end}}
       <div class="fit-gl k-navigation"><span class="fit-gl-k">{{template "fit-g" "navigation"}}Speed</span><b data-fit-fig="speed">{{.Velocity}}</b><small data-fit-fig="align">align {{.Align}}</small></div>
-      <div class="fit-gl k-targeting"><span class="fit-gl-k">{{template "fit-g" "targeting"}}Lock range</span><b data-fit-fig="range">{{.TargetRng}}</b><small>{{.LockedTgts}} targets, {{.ScanRes}}</small></div>
-      <div class="fit-gl k-navigation"><span class="fit-gl-k">{{template "fit-g" "navigation"}}Signature</span><b data-fit-fig="sig">{{.Signature}}</b><small>sensor strength {{.Sensor}}</small></div>
+      {{if .LockJSON}}<button type="button" class="fit-gl k-targeting fit-gl-btn" data-fit-lock-open aria-haspopup="dialog" title="Time to lock"><span class="fit-gl-k">{{template "fit-g" "targeting"}}Lock range</span><b data-fit-fig="range">{{.TargetRng}}</b><small class="fit-gl-locksub"><span class="fit-gl-stat" title="Max locked targets">{{template "fit-g" "targeting"}}<span class="visually-hidden">Targets </span><span data-fit-fig="locks">{{.LockedTgts}}</span></span><span class="fit-gl-stat" title="Scan resolution">{{template "fit-g" "ewar"}}<span class="visually-hidden">, scan resolution </span><span data-fit-fig="scanres">{{.ScanRes}}</span></span></small></button>{{else}}<div class="fit-gl k-targeting"><span class="fit-gl-k">{{template "fit-g" "targeting"}}Lock range</span><b data-fit-fig="range">{{.TargetRng}}</b><small class="fit-gl-locksub"><span class="fit-gl-stat" title="Max locked targets">{{template "fit-g" "targeting"}}<span class="visually-hidden">Targets </span><span data-fit-fig="locks">{{.LockedTgts}}</span></span><span class="fit-gl-stat" title="Scan resolution">{{template "fit-g" "ewar"}}<span class="visually-hidden">, scan resolution </span><span data-fit-fig="scanres">{{.ScanRes}}</span></span></small></div>{{end}}
+      <div class="fit-gl k-navigation"><span class="fit-gl-k">{{template "fit-g" "navigation"}}Signature</span><b data-fit-fig="sig">{{.Signature}}</b><small>sensor strength <span data-fit-fig="sensor">{{.Sensor}}</span></small></div>
     </div>
     {{if or .DamageFrom .SpooledDPS .RangeSpark .RampSpark}}<div class="fit-gl-dmg">
       {{if .DamageFrom}}<p>{{.DamageFrom}}</p>{{end}}
@@ -252,64 +317,43 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
         <svg viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{.RangeSpark}}"/></svg>
         <span>Damage at range, out to {{.RangeEnd}}</span>
       </button>{{end}}
+      {{with .DamageMix}}{{template "fit-dmg-mix" .}}{{end}}
     </div>{{end}}
-    {{if or .NeutDrain .NosDrain .Breacher .Bomb .Doomsday}}<dl class="fit-kv fit-kv-drain">
+    {{if or .NeutDrain .NosDrain .Breacher .Bomb .Doomsday .FighterSalvo}}<dl class="fit-kv fit-kv-drain">
       {{if .Breacher}}<div><dt>Breacher pod</dt><dd>{{.Breacher}}</dd></div>{{end}}
       {{if .Bomb}}<div><dt>Bomb</dt><dd>{{.Bomb}}</dd></div>{{end}}
       {{if .Doomsday}}<div><dt>Doomsday</dt><dd>{{.Doomsday}}</dd></div>{{end}}
+      {{if .FighterSalvo}}<div><dt>Fighter missile salvo</dt><dd>{{.FighterSalvo}}</dd></div>{{end}}
       {{if .NeutDrain}}<div><dt>Neutralizer drain</dt><dd>{{.NeutDrain}}</dd></div>{{end}}
       {{if .NosDrain}}<div><dt>Nosferatu drain</dt><dd>{{.NosDrain}}</dd></div>{{end}}
     </dl>{{end}}
 
-    <section class="fit-panel" aria-label="Fitting">
-      <h5>Fitting</h5>
-      <div class="fit-bar-row{{if .Powergrid.Over}} over{{else}} good{{end}}">
-        <span class="fit-bar-label k-powergrid">{{template "fit-g" "powergrid"}}Powergrid</span>
-        <span class="fit-bar"><span data-w="{{printf "%.1f" .Powergrid.Pct}}"></span></span>
-        <span class="fit-bar-nums" data-fit-fig="pg">{{.Powergrid.Used}} of {{.Powergrid.Max}} ({{.Powergrid.Left}} left)</span>
-      </div>
-      <div class="fit-bar-row{{if .CPU.Over}} over{{else}} good{{end}}">
-        <span class="fit-bar-label k-cpu">{{template "fit-g" "cpu"}}CPU</span>
-        <span class="fit-bar"><span data-w="{{printf "%.1f" .CPU.Pct}}"></span></span>
-        <span class="fit-bar-nums" data-fit-fig="cpu">{{.CPU.Used}} of {{.CPU.Max}} ({{.CPU.Left}} left)</span>
-      </div>
-      {{if ne .Calib.Max "0"}}<div class="fit-bar-row{{if .Calib.Over}} over{{else}} good{{end}}">
-        <span class="fit-bar-label k-calibration">{{template "fit-g" "calibration"}}Calibration</span>
-        <span class="fit-bar"><span data-w="{{printf "%.1f" .Calib.Pct}}"></span></span>
-        <span class="fit-bar-nums" data-fit-fig="cal">{{.Calib.Used}} of {{.Calib.Max}} ({{.Calib.Left}} left)</span>
-      </div>{{end}}
-      <dl class="fit-kv">
-        <div><dt>Slots</dt><dd class="prose-figs {{if .SlotsOver}}fit-over{{else}}fit-good{{end}}">{{.SlotLine}}</dd></div>
-      </dl>
-    </section>
-
     <section class="fit-panel" aria-label="Defense">
-      <h5>Defense <span class="fit-panel-side"><span class="fit-ehp">{{.EHPOmni}}</span> <abbr title="Effective hit points">EHP</abbr></span></h5>
-      <div class="fit-resists">
-        <div class="fit-res-head" aria-hidden="true"><span></span><span class="res-em">EM</span><span class="res-th">TH</span><span class="res-kin">KIN</span><span class="res-exp">EXP</span></div>
-        {{range .Tank}}
-        <div class="fit-res-row">
-          <div class="fit-res-layer" data-fit-fig="{{.Fig}}"><strong>{{.Layer}}</strong> <small>{{.HP}} HP · {{.EHP}} EHP</small></div>
-          {{range .Resists}}<span class="fit-res res-{{.Kind}}" title="{{.Text}}"><span data-w="{{printf "%.1f" .Pct}}"></span><b>{{.Text}}</b></span>{{end}}
-        </div>
-        {{end}}
-      </div>
+      <h5><span class="fit-panel-title">{{template "fit-g" "shield"}}Defense</span> <span class="fit-panel-side"><span class="fit-ehp">{{.EHPOmni}}</span> <abbr title="Effective hit points">EHP</abbr>{{if .TankJSON}} <button type="button" class="fit-panel-more" data-fit-tank-open aria-haspopup="dialog" title="The tank under a stream of damage, by damage type">Details</button>{{end}}</span></h5>
+      {{template "ui-resists" .TankView}}
       <dl class="fit-kv fit-kv-2">
         <div><dt class="k-shield">{{template "fit-g" "shield"}}Shield recharge</dt><dd data-fit-fig="shieldreg">{{.ShieldReg}} at peak</dd></div>
         <div><dt class="k-shieldboost">{{template "fit-g" "shieldboost"}}Shield boosting</dt><dd data-fit-fig="shieldboost">{{.ShieldBoost}}</dd></div>
         <div><dt class="k-repair">{{template "fit-g" "repair"}}Armor repair</dt><dd data-fit-fig="armorrep">{{.ArmorRep}}</dd></div>
-        <div><dt class="k-repair">{{template "fit-g" "repair"}}Hull repair</dt><dd data-fit-fig="hullrep">{{.HullRep}}</dd></div>
+        {{if .HullRepOn}}<div><dt class="k-repair">{{template "fit-g" "repair"}}Hull repair</dt><dd data-fit-fig="hullrep">{{.HullRep}}</dd></div>{{end}}
+        {{if .RemoteRep}}<div><dt class="k-repair">{{template "fit-g" "repair"}}Remote repair</dt><dd>{{.RemoteRep}}</dd></div>{{end}}
       </dl>
     </section>
 
     <section class="fit-panel" aria-label="Capacitor">
-      <h5>Capacitor <span class="fit-panel-side {{if .CapStable}}fit-good{{else}}fit-over{{end}}">{{.CapState}}</span></h5>
+      <h5><span class="fit-panel-title">{{template "fit-g" "capacitor"}}Capacitor</span> <span class="fit-panel-side {{if .CapStable}}fit-good{{else}}fit-over{{end}}">{{.CapState}}{{if .CapJSON}} <button type="button" class="fit-panel-more" data-fit-cap-open aria-haspopup="dialog" title="The capacitor over time, with and without boosters">Details</button>{{end}}</span></h5>
       <dl class="fit-kv fit-kv-3">
         <div><dt>Capacity</dt><dd data-fit-fig="cap">{{.Capacitor}}</dd></div>
         <div><dt>Peak recharge</dt><dd data-fit-fig="cappeak">{{.CapPeak}}</dd></div>
         <div><dt>Use</dt><dd data-fit-fig="capuse">{{.CapDraw}}</dd></div>
         {{- if .CapInject}}
         <div><dt>Boosters</dt><dd data-fit-fig="capinject">{{.CapInject}}</dd></div>
+        {{- end}}
+        {{- if .CapDrained}}
+        <div><dt>Neutralized</dt><dd class="fit-over">{{.CapDrained}}</dd></div>
+        {{- end}}
+        {{- if .CapGiven}}
+        <div><dt>Transferred in</dt><dd class="fit-good">{{.CapGiven}}</dd></div>
         {{- end}}
         {{- if .CapNosState}}
         <div><dt>With nosferatu</dt><dd>{{.CapNosState}}</dd></div>
@@ -318,7 +362,7 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
     </section>
 
     {{if or .LogiShield .LogiArmor .LogiHull .LogiCap}}<section class="fit-panel" aria-label="Logistics">
-      <h5>Logistics <span class="fit-panel-side">on another ship</span></h5>
+      <h5><span class="fit-panel-title">{{template "fit-g" "repair"}}Logistics</span> <span class="fit-panel-side">on another ship</span></h5>
       <dl class="fit-kv">
         {{if .LogiShield}}<div><dt>Shield repair</dt><dd>{{.LogiShield}}</dd></div>{{end}}
         {{if .LogiArmor}}<div><dt>Armor repair</dt><dd>{{.LogiArmor}}</dd></div>{{end}}
@@ -330,7 +374,7 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
     </section>{{end}}
 
     {{if or .MineOre .MineIce .MineGas}}<section class="fit-panel" aria-label="Mining">
-      <h5>Mining</h5>
+      <h5><span class="fit-panel-title">{{template "fit-g" "mining"}}Mining</span></h5>
       <dl class="fit-kv">
         {{if .MineOre}}<div><dt>Ore</dt><dd>{{.MineOre}}</dd></div>{{end}}
         {{if .MineIce}}<div><dt>Ice</dt><dd>{{.MineIce}}</dd></div>{{end}}
@@ -339,34 +383,9 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
       </dl>
     </section>{{end}}
 
-    <section class="fit-panel" aria-label="Navigation and targeting">
-      <h5>Navigation &amp; targeting</h5>
-      <dl class="fit-kv fit-kv-3">
-        <div><dt>Speed</dt><dd>{{.Velocity}}</dd></div>
-        <div><dt>Align time</dt><dd>{{.Align}}</dd></div>
-        <div><dt>Signature radius</dt><dd>{{.Signature}}</dd></div>
-        <div><dt>Targeting range</dt><dd>{{.TargetRng}}</dd></div>
-        <div><dt>Scan resolution</dt><dd data-fit-fig="scanres">{{.ScanRes}}</dd></div>
-        <div><dt>Sensor strength</dt><dd data-fit-fig="sensor">{{.Sensor}}</dd></div>
-        <div><dt>Locked targets</dt><dd data-fit-fig="locks">up to {{.LockedTgts}}</dd></div>
-      </dl>
-    </section>
-
-    <section class="fit-panel" aria-label="Drones and cargo">
-      <h5>Drones &amp; cargo</h5>
-      <dl class="fit-kv fit-kv-3">
-        <div><dt>Drone bandwidth</dt><dd>{{.DroneBW}}</dd></div>
-        <div><dt>Drone bay</dt><dd>{{.DroneBay}}</dd></div>
-        <div><dt>Drones</dt><dd>{{.DronesUp}}</dd></div>
-        {{if .Fighters}}<div><dt>Fighters</dt><dd>{{.Fighters}}</dd></div>
-        <div><dt>Fighter hangar</dt><dd>{{.FighterHangar}}</dd></div>{{end}}
-        {{if .FighterSalvo}}<div><dt>Fighter missile salvo</dt><dd>{{.FighterSalvo}}</dd></div>{{end}}
-        <div><dt>Cargo hold</dt><dd data-fit-fig="cargo">{{.Cargo}}</dd></div>
-      </dl>
-    </section>
     {{with $.Cost}}{{if .Known}}
     <section class="fit-panel" aria-label="Value">
-      <h5>Value <span class="fit-panel-side"><strong class="fit-cost-total">{{.Total}}{{if .BuildPriced}}*{{end}} ISK</strong></span></h5>
+      <h5><span class="fit-panel-title">{{template "fit-g" "value"}}Value</span> <span class="fit-panel-side"><strong class="fit-cost-total">{{.Total}}{{if .BuildPriced}}*{{end}} ISK</strong>{{with .Multibuy}} <button type="button" class="fit-panel-more" data-copy data-copy-text="{{.}}" title="Copy the hull and everything on it as a list for the game's multibuy window">Multibuy</button>{{end}}</span></h5>
       <div class="fit-cost" data-fit-cost="{{.TotalRaw}}">
         {{if .Lines}}<svg class="fit-cost-bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true">{{range .Lines}}<rect class="fc-{{.Key}}" x="{{printf "%.2f" .X}}" y="0" width="{{printf "%.2f" .Pct}}" height="4"/>{{end}}</svg>
         <ul class="fit-cost-parts">{{range .Lines}}<li class="fc-{{.Key}}"><span>{{.Label}}</span> <b>{{.Value}}{{if .Build}}*{{end}}</b> <small>{{printf "%.0f" .Pct}}%</small></li>{{end}}</ul>{{end}}
@@ -377,7 +396,7 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
     {{end}}{{end}}
     {{if $.ImplantsUsed}}
     <section class="fit-panel" aria-label="Effects from implants">
-      <h5>Effects from implants <span class="fit-panel-side">{{$.ImplantsUsed}} implant{{if ne $.ImplantsUsed 1}}s{{end}}</span></h5>
+      <h5><span class="fit-panel-title">{{template "fit-g" "implant"}}Effects from implants</span> <span class="fit-panel-side">{{$.ImplantsUsed}} implant{{if ne $.ImplantsUsed 1}}s{{end}}</span></h5>
       {{if $.ImplantEffects}}
       <dl class="fit-kv fit-kv-2 fit-kv-effects">
         {{range $.ImplantEffects}}<div><dt>{{.Label}}</dt><dd><span class="{{if .Good}}fit-good{{else}}fit-over{{end}}">{{.Delta}}</span> <small>{{.From}} → {{.To}}</small></dd></div>{{end}}
@@ -387,7 +406,9 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
       {{end}}
     </section>
     {{end}}
-    {{if $.Missing}}
+    {{/* The editor's ring corner carries the list as its skill book
+         button; read-only and ring-less views keep it here. */}}
+    {{if and $.Missing (or $.ReadOnly (not $.Visual))}}
     <div class="fit-missing">
       <h4>Skills you're missing</h4>
       <ul>
@@ -400,11 +421,63 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
       {{range $.Notes}}<li>{{.}}</li>{{end}}
     </ul>
     {{end}}
+    </div>
   </div>
   {{end}}
 </div>
 {{else}}
-{{if and (not .DataNote) (not .ReadOnly)}}<p><small>Pick a ship above to start building your fit.</small></p>{{end}}
+{{if and (not .DataNote) (not .ReadOnly)}}
+<div class="fit-center fit-center-empty">
+  <div class="fit-visual fit-visual-empty" id="fit-visual" role="group" aria-label="Empty fitting wheel. Drag a hull or fit here to start">
+    <div class="fit-vring-outer" aria-hidden="true"></div>
+    <div class="fit-vring" aria-hidden="true"></div>
+    <div class="fit-empty-cue">
+      <p class="fit-empty-title">Drop a hull or fit</p>
+      <p class="fit-empty-sub">Drag from the browser onto the ring, or click one on the left.</p>
+    </div>
+  </div>
+  <div class="fit-tiles fit-tiles-empty" aria-hidden="true">
+    <div class="fit-tile"><span>Turrets</span><strong>0</strong></div>
+    <div class="fit-tile"><span>Launchers</span><strong>0</strong></div>
+    <div class="fit-tile"><span>Calibration</span><strong>0</strong></div>
+  </div>
+  <section class="fit-group fit-fitting-group fit-empty-panel" aria-label="Fitting">
+    <h4><span>Fitting</span> <small class="fit-count prose-figs">0 / 0 / 0 slots</small></h4>
+    <div class="fit-drone-gauges">
+      <div class="fit-bar-row fit-gauge-row"><span class="fit-bar-label k-cpu">{{template "fit-g" "cpu"}}CPU</span><span class="fit-bar"><span></span></span><span class="fit-bar-nums">0 / 0 tf</span></div>
+      <div class="fit-bar-row fit-gauge-row"><span class="fit-bar-label k-powergrid">{{template "fit-g" "powergrid"}}Powergrid</span><span class="fit-bar"><span></span></span><span class="fit-bar-nums">0 / 0 MW</span></div>
+    </div>
+  </section>
+</div>
+<div class="fit-cols">
+  <div class="fit-slots">
+    <div class="fit-browse-slot" data-fit-browse-slot></div>
+  </div>
+  <div class="fit-stats fit-stats-empty" id="fit-stats" aria-label="Ship stats">
+    <h4>Ship stats <small>no hull loaded</small></h4>
+    <div class="fit-stats-flow">
+      <div class="fit-glance">
+        <div class="fit-gl k-weapon"><span class="fit-gl-k">{{template "fit-g" "weapon"}}<abbr title="Damage per second">DPS</abbr></span><b>-</b><small>0 volley</small></div>
+        <div class="fit-gl k-armor"><span class="fit-gl-k">{{template "fit-g" "armor"}}<abbr title="Effective hit points">EHP</abbr></span><b>-</b><small>Defense</small></div>
+        <div class="fit-gl k-capacitor"><span class="fit-gl-k">{{template "fit-g" "capacitor"}}Capacitor</span><b>-</b><small>0 GJ/s use</small></div>
+        <div class="fit-gl k-navigation"><span class="fit-gl-k">{{template "fit-g" "navigation"}}Speed</span><b>-</b><small>align -</small></div>
+        <div class="fit-gl k-targeting"><span class="fit-gl-k">{{template "fit-g" "targeting"}}Lock range</span><b>-</b><small>0 targets</small></div>
+        <div class="fit-gl k-navigation"><span class="fit-gl-k">{{template "fit-g" "navigation"}}Signature</span><b>-</b><small>sensor strength -</small></div>
+      </div>
+      <section class="fit-panel fit-empty-panel" aria-label="Defense">
+        <h5><span class="fit-panel-title">{{template "fit-g" "shield"}}Defense</span> <span class="fit-panel-side">- <abbr title="Effective hit points">EHP</abbr></span></h5>
+        <p class="fit-empty-note">Pick or drag a hull onto the fitting wheel to simulate tank, capacitor, navigation, and fit value.</p>
+      </section>
+      <section class="fit-panel fit-empty-panel" aria-label="Capacitor">
+        <h5><span class="fit-panel-title">{{template "fit-g" "capacitor"}}Capacitor</span> <span class="fit-panel-side">-</span></h5>
+      </section>
+      <section class="fit-panel fit-empty-panel" aria-label="Value">
+        <h5><span class="fit-panel-title">{{template "fit-g" "value"}}Value</span> <span class="fit-panel-side">- ISK</span></h5>
+      </section>
+    </div>
+  </div>
+</div>
+{{end}}
 {{end}}
 </div>
 {{end}}
@@ -415,19 +488,22 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
     {{$group := .}}
     {{$fold := and (eq $group.Key "cargo") (gt (len $group.Chips) 5)}}
     <div class="fit-group{{if $fold}} fit-fold{{end}}" data-fit-group="{{$group.Key}}" data-fit-used="{{$group.Used}}" data-fit-max="{{$group.Max}}">
-      <h4><span>{{.Label}}</span>{{if .HasMax}} <small class="fit-count{{if .Over}} fit-over{{end}}">{{.Used}}/{{.Max}}{{if .Over}}, doesn't fit{{end}}</small>{{end}}</h4>
+      <h4><span>{{.Label}}</span>{{if .HasMax}} <small class="fit-count{{if .Over}} fit-over{{end}}">{{.Used}}/{{.Max}}{{if .Over}}, doesn't fit{{end}}</small>{{end}}{{with .Note}} <small class="fit-count fit-bay-note"{{with $group.NoteFig}} data-fit-fig="{{.}}"{{end}}>{{.}}</small>{{end}}</h4>
+      {{with .Gauges}}<div class="fit-drone-gauges">{{range .}}<div class="fit-bar-row fit-gauge-row{{if .Over}} over{{else}} good{{end}}"><span class="fit-bar-label">{{.Label}}</span><span class="fit-bar"><span class="{{geo "w" .Pct}}"></span></span><span class="fit-bar-nums">{{.Used}} / {{.Max}}</span></div>{{end}}</div>{{end}}
       {{with .Limits}}<div class="fit-ftr-limits">{{range .}}<span class="fit-ftr-limit{{if .Full}} full{{end}}{{if .Over}} over{{end}}">{{.Label}} <b>{{.Value}}</b></span>{{end}}</div>{{end}}
+      {{with .FighterDeck}}{{template "fit-fighter-deck" .}}<div class="fit-hangar-head"><span>Fighter hangar</span></div>{{end}}
       <div class="fit-chips">
-        {{range .Chips}}
-        <span class="fit-chip{{if .State}} st-{{.State}}{{end}}" data-fit-rowtype="{{.TypeID}}"{{if .Home}} data-fit-cargo="1" data-fit-home="{{.Home}}"{{end}}{{if .SubSlot}} data-fit-subslot="{{.SubSlot}}"{{end}} data-tip-type="{{.TypeID}}" data-tip-name="{{.Name}}" data-tip-lines="{{.TipLines}}"{{if and (not $group.ReadOnly) .StatesCSV}} data-fit-states="{{.StatesCSV}}" data-fit-state="{{.State}}"{{end}}>
-          {{if $group.ReadOnly}}<button type="button" class="fit-chip-name" data-fit-info="{{.TypeID}}" title="Details of {{.Name}}">{{.Name}}</button>
+        {{range .Chips}}{{$chip := .}}
+        <span class="fit-chip{{if .State}} st-{{.State}}{{end}}{{if .Drone}}{{if gt .Drone.Active 0}} is-deployed{{else}} is-stowed{{end}}{{end}}{{if .Fighter}} fit-ftr-chip ftr-{{.Fighter.Class}}{{end}}" data-fit-rowtype="{{.TypeID}}"{{if .Drone}} data-fit-drone-active="{{.Drone.Active}}"{{end}}{{if .Fighter}} data-fit-fighter-launched="{{.Fighter.Launched}}"{{end}}{{if .Home}} data-fit-cargo="1" data-fit-home="{{.Home}}"{{end}}{{if .SubSlot}} data-fit-subslot="{{.SubSlot}}"{{end}} data-tip-type="{{.TypeID}}" data-tip-name="{{.Name}}" data-tip-lines="{{.TipLines}}"{{if and (not $group.ReadOnly) .StatesCSV}} data-fit-states="{{.StatesCSV}}" data-fit-state="{{.State}}"{{end}}>
+          {{if $group.ReadOnly}}<img class="fit-chip-icon" src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="20" height="20" loading="lazy" draggable="false"><button type="button" class="fit-chip-name" data-fit-info="{{.TypeID}}" title="Details of {{.Name}}">{{.Name}}</button>
           {{if gt .Qty 1}}<span class="fit-chip-qty">×{{.Qty}}</span>{{end}}
           {{if .State}}<span class="fit-chip-state">{{.State}}</span>{{end}}
-          {{if .Sub}}{{template "fit-chip-sub" .Sub}}{{end}}{{with .Fighter}}{{template "fit-fighter-ro" .}}{{end}}{{else}}
+          {{if .Sub}}{{template "fit-chip-sub" .Sub}}{{end}}{{with .Drone}}<span class="fit-drone-ro">{{if gt .Active 0}}<span class="fit-drone-pip on"></span>{{.Active}}/{{.Carried}} in space{{if .DPS}} <b>{{.DPS}}</b>{{end}}{{else}}In bay{{end}}</span>{{end}}{{with .Fighter}}{{template "fit-fighter-ro" .}}{{end}}{{else}}
           <span class="fit-chip-main">
+            <img class="fit-chip-icon" src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="20" height="20" loading="lazy" draggable="false">
             <button type="button" class="fit-chip-name" data-fit-info="{{.TypeID}}" title="Details of {{.Name}}">{{.Name}}</button>
             {{if gt .Qty 1}}<span class="fit-chip-qty">×{{.Qty}}</span>{{end}}
-            {{if or (eq $group.Key "drone") (eq $group.Key "fighter")}}<input type="number" class="fit-qty" data-fit-qty="{{.TypeID}}" value="{{.Qty}}" min="0" max="10000" title="How many">{{end}}
+            {{if or (eq $group.Key "drone") (eq $group.Key "fighter")}}<input type="number" class="fit-qty" data-fit-qty="{{.TypeID}}" value="{{.Qty}}" min="0" max="10000" title="Carried in bay">{{end}}
           </span>
           <span class="fit-chip-ctl">
             {{if .State}}<span class="fit-chip-state">{{.State}}</span>{{else}}<span class="fit-chip-state fit-chip-state-ph" aria-hidden="true"></span>{{end}}
@@ -436,7 +512,22 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
               <button type="button" class="fit-chip-btn" data-fit-inc="{{.TypeID}}" title="Add another">+</button>
             </span>
           </span>
-          {{if .Sub}}{{template "fit-chip-sub" .Sub}}{{end}}{{with .Fighter}}{{template "fit-fighter" .}}{{end}}{{end}}
+          {{if .Sub}}{{template "fit-chip-sub" .Sub}}{{end}}{{with .Drone}}<span class="fit-drone-deploy">
+            <button type="button" class="fit-drone-toggle{{if gt .Active 0}} on{{end}}" data-fit-drone-toggle="{{$chip.TypeID}}" aria-pressed="{{if gt .Active 0}}true{{else}}false{{end}}" title="{{if gt .Active 0}}Recall all to drone bay{{else}}Launch into space{{end}}"><span class="fit-drone-pip{{if gt .Active 0}} on{{end}}" aria-hidden="true"></span>{{if gt .Active 0}}In space{{else}}In bay{{end}}</button>
+            <span class="fit-drone-step" role="group" aria-label="Active in space">
+              <button type="button" class="fit-drone-stepbtn" data-fit-drone-dec="{{$chip.TypeID}}"{{if le .Active 0}} disabled{{end}} title="Recall one drone" aria-label="Recall one">−</button>
+              <span class="fit-drone-cnt" title="Deployed / carried">{{.Active}}<span>/{{.Carried}}</span></span>
+              <button type="button" class="fit-drone-stepbtn" data-fit-drone-inc="{{$chip.TypeID}}"{{if not .CanInc}} disabled{{end}} title="{{if .CanInc}}Launch one drone{{else}}Bandwidth, bay, or 5-drone limit reached{{end}}" aria-label="Launch one">+</button>
+            </span>
+            {{if .DPS}}<b class="fit-drone-dps">{{.DPS}}</b>{{end}}
+          </span>{{end}}{{with .Fighter}}<span class="fit-ftr">
+            <span class="fit-ftr-row">
+              {{if .ClassLabel}}<span class="fit-ftr-cls ftr-{{.Class}}">{{.ClassLabel}}</span>{{end}}
+              <span class="fit-ftr-note{{if .Held}} held{{end}}">{{.Note}}{{if .DPS}}<b>{{.DPS}}</b>{{end}}</span>
+              {{if .CanLaunch}}<span class="fit-ftr-acts"><button type="button" class="fit-ftr-launch" data-fit-fighter-launch="{{$chip.TypeID}}" title="Load a squadron into the next open launch tube">+ Launch</button></span>{{end}}
+            </span>
+            {{if and (not $group.FighterDeck) .Abilities}}<span class="fit-ftr-abil" role="group" aria-label="Abilities">{{range .Abilities}}<button type="button" class="fit-ftr-ab{{if .On}} on{{end}}{{if .Damage}} dmg{{end}}" data-fit-ability="{{.Key}}"{{if .Default}} data-fit-ability-default="1"{{end}}{{if .Prop}} data-fit-ability-prop="1"{{end}} aria-pressed="{{if .On}}true{{else}}false{{end}}" title="{{if .Damage}}Counts toward DPS when on{{else if .Prop}}One movement ability runs at a time{{else}}Switch on or off{{end}}">{{.Name}}</button>{{end}}</span>{{end}}
+          </span>{{end}}{{end}}
         </span>
         {{end}}
         {{if not $group.ReadOnly}}
@@ -460,6 +551,58 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
 {{end}}
 
 {{/* A rack row's stat line: each figure with its glyph. */}}
+{{/* Specialized fighter launch tube deck: numbered tubes with live
+     squadron status, ability controls, and one-click hangar loading. */}}
+{{define "fit-fighter-deck"}}
+{{$deck := .}}
+<div class="fit-tubes-deck" data-fit-tubes-deck>
+  <div class="fit-tubes-head">
+    <span class="fit-tubes-title">Launch tubes <b>{{.Launched}}/{{.Total}}</b></span>
+    {{if not .ReadOnly}}<span class="fit-tubes-acts">
+      {{if gt .Launched 0}}<button type="button" class="fit-tubes-act" data-fit-tubes-clear title="Recall all squadrons to hangar">Recall all</button>{{end}}
+      <button type="button" class="fit-tubes-act" data-fit-tubes-auto title="Auto-fill tubes from hangar">Auto-fill</button>
+    </span>{{end}}
+  </div>
+  <div class="fit-tubes-grid">
+    {{range .Tubes}}
+    {{if .TypeID}}
+    <div class="fit-tube is-armed ftr-{{.Class}}" data-fit-tube="{{.Tube}}" data-fit-tube-type="{{.TypeID}}" data-fit-rowtype="{{.TypeID}}">
+      <div class="fit-tube-top">
+        <span class="fit-tube-id">TUBE {{.Label}}</span>
+        <span class="fit-ftr-cls ftr-{{.Class}}">{{.ClassLabel}}</span>
+        <span class="fit-tube-sz{{if .Partial}} partial{{end}}" title="Fighters in squadron">{{.Launched}}/{{.SquadronSize}}</span>
+        {{if not $deck.ReadOnly}}<button type="button" class="fit-tube-clear" data-fit-tube-clear="{{.Tube}}" title="Recall squadron to hangar" aria-label="Recall tube {{.Label}}">Recall</button>{{end}}
+      </div>
+      <div class="fit-tube-main">
+        <img class="fit-tube-icon" src="https://images.evetech.net/types/{{.TypeID}}/icon?size=64" alt="" width="32" height="32" loading="lazy" draggable="false">
+        <button type="button" class="fit-tube-name" data-fit-info="{{.TypeID}}" title="Details of {{.Name}}">{{.Name}}</button>
+        {{if .DPS}}<b class="fit-tube-dps">{{.DPS}}</b>{{end}}
+      </div>
+      {{if .Sub}}{{template "fit-chip-sub" .Sub}}{{end}}
+      {{if .Abilities}}<div class="fit-ftr-abil" role="group" aria-label="Tube {{.Label}} abilities">{{range .Abilities}}{{if $deck.ReadOnly}}{{if .On}}<span class="fit-ftr-ab on{{if .Damage}} dmg{{end}}">{{.Name}}</span>{{end}}{{else}}<button type="button" class="fit-ftr-ab{{if .On}} on{{end}}{{if .Damage}} dmg{{end}}" data-fit-ability="{{.Key}}"{{if .Default}} data-fit-ability-default="1"{{end}}{{if .Prop}} data-fit-ability-prop="1"{{end}} aria-pressed="{{if .On}}true{{else}}false{{end}}" title="{{if .Damage}}Counts toward DPS when on{{else if .Prop}}One movement ability runs at a time{{else}}Switch on or off{{end}}">{{.Name}}</button>{{end}}{{end}}</div>{{end}}
+    </div>
+    {{else}}
+    <div class="fit-tube is-empty" data-fit-tube="{{.Tube}}" data-fit-tube-type="0">
+      <div class="fit-tube-top">
+        <span class="fit-tube-id">TUBE {{.Label}}</span>
+        <span class="fit-tube-standby">Standby</span>
+      </div>
+      {{if not $deck.ReadOnly}}
+      {{if $deck.Options}}
+      <div class="fit-tube-picks" role="group" aria-label="Load squadron into tube {{.Label}}">
+        {{$tubeNum := .Tube}}{{range $deck.Options}}<button type="button" class="fit-tube-pick ftr-{{.Class}}" data-fit-tube-load="{{$tubeNum}}" data-fit-tube-type="{{.TypeID}}" title="Load {{.Name}} ({{.Avail}} in hangar)"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="18" height="18" loading="lazy" draggable="false"><span>{{.Name}}</span></button>{{end}}
+      </div>
+      {{else}}
+      <button type="button" class="fit-tube-add" data-fit-add="fighter">+ Add fighters to hangar</button>
+      {{end}}
+      {{end}}
+    </div>
+    {{end}}
+    {{end}}
+  </div>
+</div>
+{{end}}
+
 {{/* A fighter line's launch report and its ability switches. */}}
 {{define "fit-fighter"}}<span class="fit-ftr">
   <span class="fit-ftr-note{{if .Held}} held{{end}}">{{.Note}}{{if .DPS}}<b>{{.DPS}}</b>{{end}}</span>
@@ -475,4 +618,16 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
 {{define "fit-chip-sub"}}<span class="fit-chip-sub">{{range .}}<span class="fit-fig{{if .Kind}} k-{{.Kind}}{{end}}">{{if .Kind}}{{template "fit-g" .Kind}}{{end}}{{.Label}} <b class="{{.Class}}">{{.Value}}</b></span>{{end}}</span>{{end}}
 
 {{/* One figure glyph from the shared defs (base.html, fg-*). */}}
+{{/* fit-dmg-mix: damage by type in one line, each type its glyph, its
+   share and its DPS (fitview.FitDamageShare). */}}
+{{define "fit-dmg-mix"}}<p class="fit-dmg-mix"><span class="visually-hidden">Damage by type: </span>{{range $i, $d := .}}{{if $i}}<span class="fit-dmg-sep" aria-hidden="true">/</span>{{end}}<span class="fit-dmg {{$d.Class}}" title="{{$d.Label}}">{{template "fit-g" $d.Kind}}<span class="visually-hidden">{{$d.Label}}</span> <b>{{$d.Pct}}</b> <span class="fit-dmg-dps">({{$d.DPS}})</span></span>{{end}}</p>{{end}}
 {{define "fit-g"}}<svg class="fit-g" viewBox="0 0 16 16" aria-hidden="true"><use href="#fg-{{.}}"/></svg>{{end}}
+
+{{/* One bar of the Fitting card: its glyph and label, the bar, and
+     used of max (the left over in its title). Fig is the figure key
+     an edit's change chip lands on. */}}
+{{define "fit-gauge"}}<div class="fit-bar-row fit-gauge-row{{if .Row.Over}} over{{else}} good{{end}}" title="{{.Row.Left}} left">
+  <span class="fit-bar-label k-{{.Glyph}}">{{template "fit-g" .Glyph}}{{.Row.Label}}</span>
+  <span class="fit-bar"><span class="{{geo "w" .Row.Pct}}"></span></span>
+  <span class="fit-bar-nums"{{if .Fig}} data-fit-fig="{{.Fig}}"{{end}}>{{.Row.Used}} / {{.Row.Max}}</span>
+</div>{{end}}

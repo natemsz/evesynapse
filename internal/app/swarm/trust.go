@@ -448,7 +448,7 @@ func (app *Mod) SwarmGossipDone(ctx context.Context, now time.Time) {
 	app.SwarmNextGossip = next
 	app.SwarmNextLoaded = true
 	app.SwarmMu.Unlock()
-	if err := app.Queries.SetSwarmNextGossip(ctx, timeSet(next)); err != nil {
+	if err := app.Queries.SetSwarmNextGossip(ctx, module.TimeSet(next)); err != nil {
 		logging.Errorf("swarm: keep next gossip time: %v", err)
 	}
 }
@@ -555,7 +555,7 @@ func (app *Mod) SwarmAbsorbMembers(ctx context.Context, baseURL, peerID, source 
 		}
 		return err
 	}
-	if err := app.Queries.TouchSwarmPeerGossip(ctx, db.TouchSwarmPeerGossipParams{InstanceID: signer, LastGossip: timeSet(now)}); err != nil {
+	if err := app.Queries.TouchSwarmPeerGossip(ctx, db.TouchSwarmPeerGossipParams{InstanceID: signer, LastGossip: module.TimeSet(now)}); err != nil {
 		logging.Errorf("swarm: touch gossip %s: %v", signer, err)
 	}
 	// It answered: if it is not known to serve data, the next
@@ -640,7 +640,7 @@ func (app *Mod) SwarmFlagKeyConflict(ctx context.Context, instanceID, heardFrom 
 	logging.Warnf("swarm: refused a changed key for %s (heard from %s); the pinned key stays until the operator removes the instance",
 		ShortenSwarmID(instanceID), ShortenSwarmID(heardFrom))
 	if err := app.Queries.FlagSwarmPeerKeyConflict(ctx, db.FlagSwarmPeerKeyConflictParams{
-		InstanceID: instanceID, KeyConflictAt: timeSet(now),
+		InstanceID: instanceID, KeyConflictAt: module.TimeSet(now),
 	}); err != nil {
 		logging.Errorf("swarm: mark key conflict on %s: %v", ShortenSwarmID(instanceID), err)
 	}
@@ -806,18 +806,12 @@ func (app *Mod) SwarmDemandKeys(ctx context.Context) []SwarmPullKey {
 			keys = append(keys, SwarmPullKey{Kind: SwarmKindStructure, Key: fmt.Sprintf("%d", id)})
 		}
 	}
-	names := len(keys)
 	if candidates, err := app.Deps.HistoryCandidates(ctx); err != nil {
 		logging.Errorf("swarm: demand history: %v", err)
 	} else {
-		for _, key := range candidates {
-			if len(keys)-names >= MaxSwarmHistoryDemand {
-				break
-			}
-			if app.Deps.HistoryFetchDue(ctx, key) {
-				keys = append(keys, SwarmPullKey{Kind: SwarmKindHistory,
-					Key: fmt.Sprintf("%d/%d", key.RegionID, key.TypeID)})
-			}
+		for _, key := range app.Deps.HistoryDueAmong(ctx, candidates, MaxSwarmHistoryDemand) {
+			keys = append(keys, SwarmPullKey{Kind: SwarmKindHistory,
+				Key: fmt.Sprintf("%d/%d", key.RegionID, key.TypeID)})
 		}
 	}
 	if ids, err := app.Queries.ListSwarmCorpDemand(ctx, MaxSwarmOrgDemand); err != nil {
@@ -964,7 +958,7 @@ func (app *Mod) SwarmStagePulled(ctx context.Context, peerID, baseURL string, as
 		staged++
 	}
 	if staged > 0 {
-		if err := app.Queries.TouchSwarmPeerServed(ctx, db.TouchSwarmPeerServedParams{InstanceID: peerID, LastServed: timeSet(now)}); err != nil {
+		if err := app.Queries.TouchSwarmPeerServed(ctx, db.TouchSwarmPeerServedParams{InstanceID: peerID, LastServed: module.TimeSet(now)}); err != nil {
 			logging.Errorf("swarm: note %s served: %v", ShortenSwarmID(peerID), err)
 		}
 	}
@@ -1143,7 +1137,7 @@ func (app *Mod) SwarmPull(ctx context.Context, now time.Time) {
 		picked = append(picked, p)
 		// Its turn is taken whether or not it answers, so a dead
 		// peer goes to the back of the line like any other.
-		if err := app.Queries.TouchSwarmPeerPulled(ctx, db.TouchSwarmPeerPulledParams{InstanceID: p.InstanceID, LastPulled: timeSet(now)}); err != nil {
+		if err := app.Queries.TouchSwarmPeerPulled(ctx, db.TouchSwarmPeerPulledParams{InstanceID: p.InstanceID, LastPulled: module.TimeSet(now)}); err != nil {
 			logging.Errorf("swarm: note pull of %s: %v", ShortenSwarmID(p.InstanceID), err)
 		}
 	}
@@ -1285,7 +1279,7 @@ func (app *Mod) SwarmDeferStaged(ctx context.Context, kind, key, signer string) 
 // Nil when there is none.
 func SwarmStructureChecker(characters []db.Character) *db.Character {
 	for i, ch := range characters {
-		if characterSyncs(ch) && module.CharacterHasScope(ch, module.StructureScope) {
+		if module.CharacterSyncs(ch) && module.CharacterHasScope(ch, module.StructureScope) {
 			return &characters[i]
 		}
 	}
@@ -1685,7 +1679,7 @@ const (
 // renews it.
 func (app *Mod) StartSwarmProbation(ctx context.Context, signer string, now time.Time) {
 	if err := app.Queries.StartSwarmPeerProbation(ctx, db.StartSwarmPeerProbationParams{
-		InstanceID: signer, ProbationChecks: SwarmProbationChecks, ProbationSince: timeSet(now),
+		InstanceID: signer, ProbationChecks: SwarmProbationChecks, ProbationSince: module.TimeSet(now),
 	}); err != nil {
 		logging.Errorf("swarm: start probation for %s: %v", signer, err)
 		return

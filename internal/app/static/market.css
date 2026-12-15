@@ -131,6 +131,10 @@
   line-height: 1.15;
   color: var(--text-bright);
 }
+.mkt-reactions {
+  margin: 0;
+  color: var(--muted);
+}
 /* The region picker: beside the item's name in the header, on its own
    row above the search filters on the browse and search views. */
 .mkt-region-pick {
@@ -152,6 +156,63 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
+.mkt-kpi-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+.mkt-kpi-trend,
+.mkt-kpi-chg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.mkt-chg-pair {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.2rem;
+  white-space: nowrap;
+}
+.mkt-chg-p {
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-display);
+  text-transform: uppercase;
+}
+.mkt-kpi-chg b {
+  font-weight: var(--fw-num);
+}
+
+/* Signal (markethistory.ReadValueTrend): VWAP 7d vs 30d paired with
+   the live book price against VWAP (7d). Shared by market item KPIs and
+   /market/trends/. */
+.tr-sig {
+  display: inline-block;
+  padding: 0 0.35rem;
+  border-radius: var(--r-xs);
+  border: 1px solid currentColor;
+  font-family: var(--font-display);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.tr-sig-Supported { color: var(--v-good-ink, #7fe0a3); }
+.tr-sig-Stretched { color: var(--v-warn, #e8b04a); }
+.tr-sig-Discount { color: var(--v-info, #8ac8ff); }
+.tr-sig-Pullback { color: var(--v-info, #8ac8ff); }
+.tr-sig-Rebound { color: var(--v-warn, #e8b04a); }
+.tr-sig-Falling { color: var(--v-bad, #f07a7a); }
+.tr-sig-Range { color: var(--muted-2); }
+
 .kpi .mkt-kpi-meta {
   margin-top: auto;
   padding-top: 0.25rem;
@@ -440,6 +501,8 @@
 
 .mt-stats td, .mt-stats th { white-space: nowrap; }
 .mt-stats td { font-variant-numeric: tabular-nums; }
+.mt-stats + .mt-stats, .tw + .tw { margin-top: var(--space-2); }
+.mt-read { margin: 0 0 var(--space-3); color: var(--text); }
 
 .mt-chart { margin: 0.5rem 0 0.25rem; }
 .mt-chart svg { display: block; width: 100%; height: 160px; }
@@ -448,6 +511,10 @@
 .mt-line-buy { stroke: var(--gold); }
 .mt-swatch-sell { background: var(--accent); }
 .mt-swatch-buy { background: var(--gold); }
+/* The estimated value's daily close (schema 215): the engine's line,
+   the same bright dash on every chart that draws it. */
+.mt-line-value { fill: none; stroke: var(--text-bright); stroke-width: 1.5; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
+.mt-swatch-value { height: 2px; background: repeating-linear-gradient(90deg, var(--text-bright) 0 5px, transparent 5px 8px); }
 .mt-zero { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; opacity: 0.6; }
 .mt-chart-dates { display: flex; justify-content: space-between; color: var(--muted); }
 
@@ -601,6 +668,7 @@ td.mt-reqs { max-width: 12rem; }
 .mbk-item { display: flex; align-items: center; gap: 0.55rem; padding: 0.25rem 0.45rem; border: 1px solid var(--box-edge); border-radius: var(--r-xs); }
 .mbk-item img { border-radius: 4px; }
 .mbk-item-name { flex: 1 1 auto; min-width: 0; }
+.mbk-qty { flex: 0 0 auto; width: 9ch; padding: 0.1rem 0.35rem; font-family: var(--font-num); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; text-align: right; }
 .mbk-item-price { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mbk-remove { background: none; border: 0; color: var(--muted); font-size: var(--fs-lg); line-height: 1; padding: 0.1rem 0.3rem; cursor: pointer; }
 .mbk-remove:hover { color: var(--accent); }
@@ -644,6 +712,10 @@ td.mt-reqs { max-width: 12rem; }
 .chart-area-stop-bottom { stop-color: var(--success); stop-opacity: 0; }
 .pchart .chart-ma7 { fill: none; stroke: var(--v-ma7, #f472b6); stroke-width: 1.6; }
 .legend-ma7 { height: 2px; background: var(--v-ma7, #f472b6); }
+/* The estimated value's daily close (our engine), beside ESI's average:
+   the same bright dash as on the order book history chart. */
+.pchart .chart-value { fill: none; stroke: var(--text-bright); stroke-width: 1.5; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
+.legend-value { height: 2px; background: repeating-linear-gradient(90deg, var(--text-bright) 0 5px, transparent 5px 8px); }
 .pchart .chart-orders { fill: none; stroke: var(--v-orders, #7ac7ff); stroke-width: 1.2; }
 .pchart .orders-axis { fill: var(--v-orders, #7ac7ff); }
 .legend-orders { height: 2px; background: var(--v-orders, #7ac7ff); }
@@ -960,10 +1032,12 @@ td.mt-reqs { max-width: 12rem; }
 .mt-chart svg.mt-book { display: block; width: 100%; height: auto; }
 .mt-dot-sell { fill: var(--accent); }
 .mt-dot-buy { fill: var(--gold); }
+.mt-dot-value { fill: var(--text-bright); }
 .pchart .cdot.mt-hit { fill: var(--accent); fill-opacity: 0; stroke: none; }
 .pchart .cdot.mt-hit:hover, .pchart .cdot.mt-hit:focus, .pchart .cdot.mt-hit.is-selected { fill-opacity: 0.08; stroke: none; outline: none; }
 .ctip .pf-sw.mt-swatch-sell, .ctip .ctip-sw.mt-swatch-sell { background: var(--accent); }
 .ctip .ctip-sw.mt-swatch-buy { background: var(--gold); }
+.ctip .ctip-sw.mt-swatch-value { background: var(--text-bright); }
 
 /* Profit charts v2: the running total in character bands, the fee
    share on its own right-hand scale, and cost of goods sold. */
@@ -1065,3 +1139,78 @@ a:hover .pf-hero-gap, a:focus .pf-hero-gap { fill: color-mix(in srgb, var(--unve
   50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--unverified) 30%, transparent); }
 }
 .pf-pos-table tr:target td { background: var(--row-hover); }
+
+/* Chart series colors (audit 2026-12-04): every series its own hue and
+   line style in every scheme, so no line reads as another. The price
+   line keeps the scheme's own color (bg.css); the 7-day moving average
+   is solid, the 30-day dashed, orders per day dotted, each in a hue
+   chosen away from the scheme's. The estimated value (Mark) is a bold
+   solid bright line on both history charts. The order book history's
+   best sell and best buy take a warm and a cool hue. Colour-vision
+   modes keep their own --v-* figures (bg.css), which win. */
+:root { --ser-ma7: #f472b6; --ser-ma30: #60a5fa; --ser-orders: #a3e635; --ser-sell: #fb7185; --ser-buy: #34d399; }
+html[data-scheme="jove"] { --ser-ma7: #fbbf24; --ser-ma30: #22d3ee; --ser-orders: #a3e635; }
+html[data-scheme="caldari"] { --ser-ma7: #f59e0b; --ser-ma30: #f472b6; --ser-orders: #a3e635; }
+html[data-scheme="gallente"] { --ser-ma7: #f59e0b; --ser-ma30: #c084fc; --ser-orders: #f472b6; }
+html[data-scheme="amarr"] { --ser-ma7: #38bdf8; --ser-ma30: #f472b6; --ser-orders: #a3e635; }
+html[data-scheme="triglavian"] { --ser-ma7: #fbbf24; --ser-ma30: #38bdf8; --ser-orders: #a3e635; }
+html[data-scheme="soe"] { --ser-ma7: #fbbf24; --ser-ma30: #60a5fa; --ser-orders: #a3e635; }
+.pchart .chart-ma7 { stroke: var(--v-ma7, var(--ser-ma7)); stroke-width: 1.6; stroke-dasharray: none; }
+.legend-ma7 { background: var(--v-ma7, var(--ser-ma7)); }
+.pchart .chart-ma30 { stroke: var(--ser-ma30); stroke-width: 1.4; stroke-dasharray: 6 4; }
+.legend-ma30 { height: 2px; background: repeating-linear-gradient(90deg, var(--ser-ma30) 0 6px, transparent 6px 10px); }
+.pchart .chart-orders { stroke: var(--v-orders, var(--ser-orders)); stroke-dasharray: 1.5 3; stroke-linecap: round; }
+.pchart .orders-axis { fill: var(--v-orders, var(--ser-orders)); }
+.legend-orders { background: repeating-linear-gradient(90deg, var(--v-orders, var(--ser-orders)) 0 2px, transparent 2px 5px); }
+.pchart .chart-value, .mt-line-value { stroke: var(--text-bright); stroke-width: 2.6; stroke-dasharray: none; stroke-linecap: round; stroke-linejoin: round; }
+.legend-value, .mt-swatch-value { height: 3px; background: var(--text-bright); }
+.mt-line-sell { stroke: var(--v-bad, var(--ser-sell)); }
+.mt-line-buy { stroke: var(--v-good, var(--ser-buy)); }
+.mt-swatch-sell, .ctip .pf-sw.mt-swatch-sell, .ctip .ctip-sw.mt-swatch-sell { background: var(--v-bad, var(--ser-sell)); }
+.mt-swatch-buy, .ctip .ctip-sw.mt-swatch-buy { background: var(--v-good, var(--ser-buy)); }
+.mt-dot-sell { fill: var(--v-bad, var(--ser-sell)); }
+.mt-dot-buy { fill: var(--v-good, var(--ser-buy)); }
+
+/* Chart contrast (2026-12-05): marks at 3:1 or better on the panel
+   and text at 4.5:1 or better (WCAG 1.4.11 / 1.4.3). Axis figures and
+   legends read in the body text color, gridlines stay faint but
+   visible, series lines are thicker, and the units bars mix the
+   scheme's core into its dark end so they show on every scheme. */
+.pchart .chart-legend, .chart-legend.viz-strip-key { color: var(--text); font-size: var(--fs-xs); }
+.pchart .legend-note, .chart-legend.viz-strip-key .legend-note { color: var(--muted-2); }
+.pchart text { font-size: calc(var(--fs-xs) * var(--chart-text-scale, 1)); }
+.pchart .chart-axis-label { fill: var(--text); }
+.pchart .chart-date-tick { fill: var(--muted-2); }
+.pchart .volume-axis { fill: var(--text); }
+.pchart .chart-gridline { stroke: color-mix(in srgb, var(--text) 14%, transparent); }
+.pchart .volume-gridline { stroke: color-mix(in srgb, var(--text) 10%, transparent); }
+.pchart .chart-wick { stroke: color-mix(in srgb, var(--text) 55%, transparent); }
+.pchart .chart-channel { fill-opacity: 0.1; stroke: color-mix(in srgb, var(--success) 55%, transparent); }
+.pchart .chart-line { stroke-width: 2.2; }
+.pchart .chart-ma7 { stroke-width: 2; }
+.pchart .chart-ma30 { stroke-width: 1.8; }
+.pchart .chart-orders { stroke-width: 1.6; }
+.pchart .mt-line-sell, .pchart .mt-line-buy { stroke-width: 2; }
+.pchart .chart-volbar { fill-opacity: 0.8; }
+html[data-scheme] .pchart .chart-volbar, html[data-scheme] .legend-volume { fill: color-mix(in srgb, var(--sch-core) 45%, var(--sch-end)); background: color-mix(in srgb, var(--sch-core) 45%, var(--sch-end)); }
+.chart-crosshair { opacity: 0.7; }
+.pchart .ctip { border-color: color-mix(in srgb, var(--text) 24%, transparent); }
+/* Hover card swatches: every row's series color as a solid square,
+   dashed and dotted legend keys included. */
+.ctip .ctip-sw:is(.legend-price, .legend-value, .legend-ma7, .legend-ma30, .legend-orders, .legend-volume, .legend-wick) { height: 0.6rem; }
+.ctip .ctip-sw.legend-ma30 { background: var(--ser-ma30); }
+.ctip .ctip-sw.legend-orders { background: var(--v-orders, var(--ser-orders)); }
+
+/* The market browser's opening list (nothing picked yet): the region's
+   most traded items, an icon beside each name. */
+/* The brief map needs 40rem of column: narrower (a mid-size window
+   with the category tree beside it, or a phone) the opening view is
+   the most traded table alone. */
+.mb-heat { container: mb-heat / inline-size; }
+.mb-heat > :last-child { margin-bottom: 1rem; }
+.mb-heat-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.mb-heat-head .l-pane-title { margin-top: 0; }
+@container mb-heat (max-width: 40rem) {
+  .mb-heat > * { display: none; }
+}
+.mb-hub-links { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0 1rem; }

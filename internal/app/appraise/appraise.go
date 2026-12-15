@@ -6,20 +6,20 @@ package appraise
 // the fresh result, a saved appraisal, and the shared view are
 // the same snapshot, so a shared page can never drift from
 // what its owner saw. Stored reads only: pricing is the core's
-// batched stored-table pass, name resolution is two batched
-// lookups however long the list, and the buy total is one more
-// batched read of the same typicals table.
+// batched stored-table pass, and name resolution is two batched
+// lookups however long the list.
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	json "github.com/goccy/go-json"
+	"html/template"
 	"math"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -30,15 +30,15 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
-	"evesynapse/internal/humanize"
+	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 )
 
-// typicalFreshAge mirrors the appraisal core's own fresh
-// window for a swept typical: past it, the line's as-of is
+// priceFreshAge mirrors the appraisal core's own fresh
+// window for a swept price: past it, the line's as-of is
 // shown with its age (the floor rule, a stale own row still
 // speaks, and says how old it is).
-const typicalFreshAge = 3 * time.Hour
+const priceFreshAge = 3 * time.Hour
 
 // maxPasteBytes caps the posted paste itself, well past what
 // the line cap can hold.
@@ -51,8 +51,8 @@ const suggestionCap = 10
 
 // sellUndercutMinHouseRatio guards the "Sell these items" undercut
 // list against bait or typo listings: if the hub station's cheapest
-// sell order sits below 50% of the item's house price (typical sell
-// in this hub, or stored estimate), the item is skipped with an
+// sell order sits below 50% of the item's estimated value at this hub
+// (the true value without one), the item is skipped with an
 // explanation instead of telling the player to undercut a trap order.
 const sellUndercutMinHouseRatio = 0.5
 
@@ -84,7 +84,7 @@ type snapLine struct {
 	ME     int64 `json:"me,omitempty"`
 	TE     int64 `json:"te,omitempty"`
 	// SourceRegion is the region whose swept book spoke for
-	// the line's typical price when it was not the pricing
+	// the line's price when it was not the pricing
 	// basis's region -- the global market's book for a
 	// global-market type. It words the line's provenance;
 	// zero means the basis region's own book (or a
@@ -94,6 +94,14 @@ type snapLine struct {
 	// line when the snapshot was taken, with the warning that
 	// they are not a price. Never counted in any total.
 	AskNote string `json:"ask_note,omitempty"`
+	// Modes holds the line under every pricing basis (appraisalModes),
+	// priced when the snapshot was taken, so the page can switch basis
+	// without a reprice. Snapshots stored before it leave it empty.
+	Modes map[string]snapMode `json:"modes,omitempty"`
+	// RollsPending marks a linked mutated item whose rolls were still
+	// being read when the snapshot was saved: it shows its base item's
+	// price until they land, then its own (fillPendingRolls, on view).
+	RollsPending bool `json:"rolls_pending,omitempty"`
 }
 
 // snapUnresolved is one pasted line no name candidate could
@@ -117,11 +125,28 @@ type snapshot struct {
 	Notes       []string         `json:"notes,omitempty"`
 	TotalValue  float64          `json:"total_value"`
 	TotalVolume float64          `json:"total_volume"`
-	BuyValue    float64          `json:"buy_value"`
-	BuyLines    int              `json:"buy_lines"`
 	PricedLines int              `json:"priced_lines"`
 	TotalLines  int              `json:"total_lines"`
+	// ModeTotals is the total under every pricing basis
+	// (appraisalModes), beside TotalValue under the chosen one.
+	ModeTotals map[string]float64 `json:"mode_totals,omitempty"`
+	// HubTotals is the hub strip under every basis: the lines' total
+	// at each market hub at 100%, priced with the lines so the page
+	// never prices on view. Snapshots stored before it price the
+	// strip live at Cost to buy (liveHubTotals).
+	HubTotals map[string]map[int64]float64 `json:"hub_totals,omitempty"`
 }
+
+// snapMode is one line under one pricing basis.
+type snapMode struct {
+	Unit   float64 `json:"unit"`
+	Value  float64 `json:"value"`
+	Tier   string  `json:"tier"`
+	Priced bool    `json:"priced"`
+}
+
+// appraisalModes are the four pricing bases, in the page's order.
+var appraisalModes = []string{module.AppraisalModeSell, module.AppraisalModeBuy, module.AppraisalModeSplit, module.AppraisalModeMark}
 
 // resolvedLine is a paste line after name resolution, before
 // aggregation and pricing.
@@ -138,6 +163,7 @@ type resolvedLine struct {
 	ItemID     int64
 	Abyssal    *db.AbyssalItem
 	LinkMiss   bool // link named an item whose rolls are not on record
+	LinkQueued bool // link was queued (or is already pending) for a dogma fetch
 	NoEstimate bool // link named a recorded item with no estimate yet
 	Facts      pasteLine
 }
@@ -168,7 +194,7 @@ func (app *page) computeAppraisal(ctx context.Context, input string, basis prici
 	var resolved []resolvedLine
 	if moon, ok := moonScanLines(input); ok {
 		parsed := parsePaste(moon)
-		lines, unresolved, err := app.resolveList(ctx, parsed)
+		lines, unresolved, err := app.resolveList(ctx, parsed, false)
 		if err != nil {
 			return nil, err
 		}
@@ -186,7 +212,7 @@ func (app *page) computeAppraisal(ctx context.Context, input string, basis prici
 		snap.Notes = notes
 	} else {
 		parsed := parsePaste(input)
-		lines, unresolved, err := app.resolveList(ctx, parsed)
+		lines, unresolved, err := app.resolveList(ctx, parsed, true)
 		if err != nil {
 			return nil, err
 		}
@@ -221,29 +247,53 @@ func (app *page) computeAppraisal(ctx context.Context, input string, basis prici
 	for _, ln := range agg {
 		pl := module.AppraisalLine{TypeID: ln.TypeID, Quantity: ln.Qty, ItemID: ln.ItemID, Included: true}
 		if ln.Facts.HasFacts {
-			// Blueprint facts ride to the core for copies
-			// and improved originals alike: a copy prices
-			// from its copy median, a researched original
-			// from its exact (type, ME, TE) research
-			// median -- each never touching the other's
-			// figure. Runs is 0 when the paste stated
-			// none, which keys no copy median.
+			// Blueprint facts ride to the core for copies and researched
+			// originals alike. Copies without explicit ME/TE pass -1/-1 so
+			// GetBlueprintPrices resolves pooled copy medians directly.
 			if ln.Facts.Copy {
 				pl.BlueprintCopy = true
 				pl.Runs = ln.Facts.Runs
+				if !ln.Facts.HasME && !ln.Facts.HasTE {
+					pl.MaterialEfficiency = -1
+					pl.TimeEfficiency = -1
+				} else {
+					pl.MaterialEfficiency = ln.Facts.ME
+					pl.TimeEfficiency = ln.Facts.TE
+				}
+			} else {
+				pl.MaterialEfficiency = ln.Facts.ME
+				pl.TimeEfficiency = ln.Facts.TE
 			}
-			pl.MaterialEfficiency = ln.Facts.ME
-			pl.TimeEfficiency = ln.Facts.TE
 		}
 		priceLines = append(priceLines, pl)
 	}
 	var res module.Appraisal
+	// Every basis is priced now, the chosen one first, so the page
+	// switches between them without a reprice; a basis that fails
+	// to price is left out of the switch, never of the result.
+	byMode := map[string]module.Appraisal{}
 	if len(priceLines) > 0 {
 		var err error
 		res, err = app.deps.AppraiseLinesWithBasis(ctx, priceLines, basis.toModule())
 		if err != nil {
 			return nil, err
 		}
+		chosen := basis.Mode
+		if chosen == "" {
+			chosen = module.AppraisalModeSell
+		}
+		byMode[chosen] = res
+		for _, m := range appraisalModes {
+			if _, done := byMode[m]; done {
+				continue
+			}
+			other := basis
+			other.Mode = m
+			if alt, err := app.deps.AppraiseLinesWithBasis(ctx, priceLines, other.toModule()); err == nil {
+				byMode[m] = alt
+			}
+		}
+		snap.HubTotals = app.hubTotalsByMode(ctx, priceLines)
 	}
 	// Unit volumes from the SDE physics rows, in one batched
 	// read: the line and total volumes ride the snapshot.
@@ -267,22 +317,24 @@ func (app *page) computeAppraisal(ctx context.Context, input string, basis prici
 			}
 		}
 	}
-	buys, err := app.typicalBuys(ctx, agg, res, basis)
-	if err != nil {
-		return nil, err
-	}
 	for i, ln := range agg {
 		sl := snapLine{TypeID: ln.TypeID, Name: ln.Name, Qty: ln.Qty, Tier: module.AppraisalTierUnpriced, Note: ln.Note}
 		sl.ItemID = ln.ItemID
+		sl.RollsPending = ln.RollsPending
 		if ln.Facts.HasFacts {
 			if ln.Facts.Copy {
 				sl.Copy = true
 				sl.Runs = ln.Facts.Runs
+				if !ln.Facts.HasME && !ln.Facts.HasTE {
+					sl.ME = -1
+					sl.TE = -1
+				} else {
+					sl.ME = ln.Facts.ME
+					sl.TE = ln.Facts.TE
+				}
 			} else {
-				// An improved original keeps its research
-				// level, so a stored snapshot re-prices
-				// it from its research median -- never
-				// from the market's unresearched figure.
+				// An improved original keeps its research level so a stored
+				// snapshot re-prices it through GetBlueprintPrices.
 				sl.ME = ln.Facts.ME
 				sl.TE = ln.Facts.TE
 			}
@@ -294,14 +346,35 @@ func (app *page) computeAppraisal(ctx context.Context, input string, basis prici
 			al := res.Lines[i]
 			sl.UnitPrice, sl.LineValue, sl.Tier, sl.AsOf, sl.Priced = al.UnitPrice, al.LineValue, al.Tier, al.AsOf, al.Priced
 			sl.SourceRegion = al.SourceRegionID
-			// A copy or research median says what it stands on,
-			// the same basis wording habit as the abyssal note.
-			if sl.Priced && al.SampleCount > 0 {
+			for m, alt := range byMode {
+				if i < len(alt.Lines) {
+					if sl.Modes == nil {
+						sl.Modes = make(map[string]snapMode, len(byMode))
+					}
+					ml := alt.Lines[i]
+					sl.Modes[m] = snapMode{Unit: ml.UnitPrice, Value: ml.LineValue, Tier: ml.Tier, Priced: ml.Priced}
+					if ml.Priced {
+						if snap.ModeTotals == nil {
+							snap.ModeTotals = make(map[string]float64, len(byMode))
+						}
+						snap.ModeTotals[m] += ml.LineValue
+					}
+				}
+			}
+			// Blueprint and contract estimates carry their plain-English
+			// provenance note from the pricing engine.
+			if sl.Priced && al.EstimateBasis != "" {
 				switch sl.Tier {
-				case module.AppraisalTierCopyMedian:
-					sl.Note += fmt.Sprintf(" · median of %s copy listings", esi.FormatInt(al.SampleCount))
-				case module.AppraisalTierResearchMedian:
-					sl.Note += fmt.Sprintf(" · median of %s researched listings", esi.FormatInt(al.SampleCount))
+				case module.AppraisalTierCopyMedian,
+					module.AppraisalTierCopyRunsEstimate,
+					module.AppraisalTierResearchMedian,
+					module.AppraisalTierBlueprintFormula,
+					module.AppraisalTierEstimate:
+					if sl.Note != "" {
+						sl.Note += " · " + al.EstimateBasis
+					} else {
+						sl.Note = al.EstimateBasis
+					}
 				}
 			}
 			if al.DepthNote != "" {
@@ -320,10 +393,6 @@ func (app *page) computeAppraisal(ctx context.Context, input string, basis prici
 		if sl.Priced {
 			snap.PricedLines++
 			snap.TotalValue += sl.LineValue
-			if b, ok := buys[ln.TypeID]; ok && module.IsTypicalTier(sl.Tier) {
-				snap.BuyValue += b * float64(ln.Qty)
-				snap.BuyLines++
-			}
 		}
 		snap.Lines = append(snap.Lines, sl)
 	}
@@ -344,7 +413,7 @@ func firstContentLine(input string) (string, bool) {
 
 // resolveList resolves a parsed line list against the item
 // database in one batched lookup.
-func (app *page) resolveList(ctx context.Context, parsed pasteResult) ([]resolvedLine, []snapUnresolved, error) {
+func (app *page) resolveList(ctx context.Context, parsed pasteResult, queueWants bool) ([]resolvedLine, []snapUnresolved, error) {
 	lowers := map[string]bool{}
 	for _, pl := range parsed.Lines {
 		for _, c := range pl.Candidates {
@@ -386,6 +455,91 @@ func (app *page) resolveList(ctx context.Context, parsed pasteResult) ([]resolve
 			corpus[rows[i].ItemID] = &rows[i]
 		}
 	}
+	// Any item link that misses the corpus resolves its base
+	// from LinkTypeID through abyssal_mappings (one batched
+	// read), never from the link text alone.
+	missedTypes := map[int64]bool{}
+	for _, pl := range parsed.Lines {
+		if pl.LinkItemID > 0 && corpus[pl.LinkItemID] == nil && pl.LinkTypeID > 0 {
+			missedTypes[pl.LinkTypeID] = true
+		}
+	}
+	byResulting := map[int64][]abyssalBaseOption{}
+	byApplicable := map[int64]string{}
+	isApplicable := map[int64]bool{}
+	if len(missedTypes) > 0 {
+		typeIDs := make([]int64, 0, len(missedTypes))
+		for tid := range missedTypes {
+			typeIDs = append(typeIDs, tid)
+		}
+		mappings, err := app.queries.ListAbyssalMappingsByTypes(ctx, typeIDs)
+		if err != nil {
+			return nil, nil, fmt.Errorf("appraisal: abyssal mappings: %w", err)
+		}
+		for _, m := range mappings {
+			if missedTypes[m.ResultingTypeID] {
+				byResulting[m.ResultingTypeID] = append(byResulting[m.ResultingTypeID], abyssalBaseOption{
+					TypeID: m.ApplicableTypeID, Name: m.ApplicableName,
+				})
+			}
+			if missedTypes[m.ApplicableTypeID] {
+				isApplicable[m.ApplicableTypeID] = true
+				if m.ApplicableName != "" {
+					byApplicable[m.ApplicableTypeID] = m.ApplicableName
+				}
+			}
+		}
+	}
+	var queued map[int64]bool
+	if queueWants && len(byResulting) > 0 {
+		seenWant := map[int64]bool{}
+		var wantCands []module.AbyssalWant
+		for _, pl := range parsed.Lines {
+			if pl.LinkItemID <= 0 || corpus[pl.LinkItemID] != nil {
+				continue
+			}
+			if len(byResulting[pl.LinkTypeID]) == 0 || seenWant[pl.LinkItemID] {
+				continue
+			}
+			seenWant[pl.LinkItemID] = true
+			wantCands = append(wantCands, module.AbyssalWant{ItemID: pl.LinkItemID, TypeID: pl.LinkTypeID})
+		}
+		if len(wantCands) > 0 {
+			// Read what we can now (one ESI call each, within the
+			// requester's allowance), so the saved appraisal prices
+			// them; queue the rest, which the result fills in live.
+			read := app.deps.ReadAbyssalItems(ctx, wantCands, appraisalSubmitWait)
+			var scoredIDs []int64
+			for id, scored := range read {
+				if scored {
+					scoredIDs = append(scoredIDs, id)
+				}
+			}
+			if len(scoredIDs) > 0 {
+				rows, err := app.queries.ListAbyssalItemsByIDs(ctx, scoredIDs)
+				if err != nil {
+					return nil, nil, fmt.Errorf("appraisal: abyssal items read now: %w", err)
+				}
+				for i := range rows {
+					corpus[rows[i].ItemID] = &rows[i]
+				}
+			}
+			var rest []module.AbyssalWant
+			for _, w := range wantCands {
+				if _, ok := read[w.ItemID]; !ok {
+					rest = append(rest, w)
+				}
+			}
+			queued = app.queueAbyssalWants(ctx, rest)
+			// Read but still scoring: the line waits like a queued
+			// one and fills in live when the score lands.
+			for id, scored := range read {
+				if !scored {
+					queued[id] = true
+				}
+			}
+		}
+	}
 	findHit := func(pl pasteLine) (*db.ListSDETypesByLowerNamesRow, nameCandidate) {
 		for _, c := range pl.Candidates {
 			if row, ok := byLower[strings.ToLower(c.Name)]; ok {
@@ -408,7 +562,11 @@ func (app *page) resolveList(ctx context.Context, parsed pasteResult) ([]resolve
 	var unresolved []snapUnresolved
 	for _, pl := range parsed.Lines {
 		if pl.LinkItemID > 0 {
-			rl, u := resolveLinked(pl, corpus[pl.LinkItemID], findHit, canonName)
+			rl, u := resolveLinked(
+				pl, corpus[pl.LinkItemID],
+				byResulting[pl.LinkTypeID], byApplicable[pl.LinkTypeID], isApplicable[pl.LinkTypeID],
+				queued[pl.LinkItemID], findHit, canonName,
+			)
 			if u != nil {
 				unresolved = append(unresolved, *u)
 			} else {
@@ -451,7 +609,31 @@ func (app *page) resolveList(ctx context.Context, parsed pasteResult) ([]resolve
 // against its base, flagged so the line says its rolls are
 // not on record. Exactly one return is meaningful: a nil
 // unresolved means the line resolved.
+const (
+	abyssalWantSourceAppraisal = "appraisal"
+	abyssalWantPendingState    = "pending"
+	// appraisalSubmitWait is how long a paste waits to read and score
+	// unknown abyssal links before saving; what is not done by then
+	// fills in live, where appraisalLiveWait applies.
+	appraisalSubmitWait = 3 * time.Second
+	appraisalLiveWait   = 15 * time.Second
+)
+
+type abyssalBaseOption struct {
+	TypeID int64
+	Name   string
+}
+
+// queueAbyssalWants queues unknown mutated items from an appraisal paste
+// for the worker's dogma fetch under source "appraisal", for the signed-in
+// account (or a signed-out paste) within the queue's limits. Returns item
+// IDs that are now pending (newly queued or already waiting).
+func (app *page) queueAbyssalWants(ctx context.Context, cands []module.AbyssalWant) map[int64]bool {
+	return app.deps.QueueAbyssalWants(ctx, abyssalWantSourceAppraisal, app.deps.UserID(ctx), cands)
+}
+
 func resolveLinked(pl pasteLine, row *db.AbyssalItem,
+	resultingBases []abyssalBaseOption, applicableName string, isApplicable bool, linkQueued bool,
 	findHit func(pasteLine) (*db.ListSDETypesByLowerNamesRow, nameCandidate),
 	canonName func(int64, string) string) (resolvedLine, *snapUnresolved) {
 	if row != nil && row.EstValue.Valid {
@@ -464,22 +646,39 @@ func resolveLinked(pl pasteLine, row *db.AbyssalItem,
 	if row != nil {
 		return resolvedLine{
 			TypeID: row.SourceTypeID, Name: canonName(row.SourceTypeID, pl.LinkName), Qty: 1,
-			NoEstimate: true, Facts: pl,
+			ItemID: row.ItemID, NoEstimate: true, Facts: pl,
 		}, nil
 	}
-	hit, hitCand := findHit(pl)
-	if hit == nil {
-		text := pl.LinkName
-		if text == "" {
-			text = strings.TrimSpace(pl.Raw)
+	if len(resultingBases) > 0 {
+		base := resultingBases[0]
+		if hit, _ := findHit(pl); hit != nil {
+			for _, opt := range resultingBases {
+				if opt.TypeID == hit.TypeID {
+					base = opt
+					break
+				}
+			}
 		}
-		return resolvedLine{}, &snapUnresolved{Text: text, Qty: 1,
-			Reason: "This item's rolls are not in our records, and its base item could not be named."}
+		return resolvedLine{
+			TypeID: base.TypeID, Name: canonName(base.TypeID, base.Name), Qty: 1,
+			// The item's own id rides along, so the saved line can find
+			// its rolls when they land (fillPendingRolls).
+			ItemID:      pl.LinkItemID,
+			AbyssalBase: true, LinkMiss: true, LinkQueued: linkQueued, Facts: pl,
+		}, nil
 	}
-	return resolvedLine{
-		TypeID: hit.TypeID, Name: hit.Name, Qty: 1,
-		AbyssalBase: hitCand.AbyssalBase, LinkMiss: true, Facts: pl,
-	}, nil
+	if isApplicable {
+		return resolvedLine{
+			TypeID: pl.LinkTypeID, Name: canonName(pl.LinkTypeID, applicableName), Qty: 1,
+			AbyssalBase: true, LinkMiss: true, Facts: pl,
+		}, nil
+	}
+	text := pl.LinkName
+	if text == "" {
+		text = strings.TrimSpace(pl.Raw)
+	}
+	return resolvedLine{}, &snapUnresolved{Text: text, Qty: 1,
+		Reason: "This item's rolls are not in our records, and its base item could not be named."}
 }
 
 // suggestName finds the nearest real type name to a missed
@@ -527,7 +726,28 @@ func (app *page) resolveEFT(ctx context.Context, input string) ([]resolvedLine, 
 	}
 	add(doc.ShipTypeID, 1)
 	for _, it := range doc.Items {
-		add(it.TypeID, int64(it.Qty))
+		if it.TypeID <= 0 || it.Qty <= 0 {
+			continue
+		}
+		rl := resolvedLine{
+			TypeID:      it.TypeID,
+			Name:        app.deps.TypeName(ctx, it.TypeID),
+			Qty:         int64(it.Qty),
+			AbyssalBase: it.AbyssalBase,
+		}
+		if bp := it.Blueprint; bp != nil {
+			rl.Facts = pasteLine{
+				HasFacts: true,
+				Copy:     bp.Copy,
+				HasME:    bp.HasME,
+				ME:       bp.ME,
+				HasTE:    bp.HasTE,
+				TE:       bp.TE,
+				HasRuns:  bp.HasRuns,
+				Runs:     bp.Runs,
+			}
+		}
+		resolved = append(resolved, rl)
 	}
 	chargeQty := map[int64]int64{}
 	for _, p := range doc.LoadedChargePairs() {
@@ -550,6 +770,8 @@ func (app *page) resolveEFT(ctx context.Context, input string) ([]resolvedLine, 
 			unresolved = append(unresolved, snapUnresolved{
 				Text: name, Qty: 1, Reason: "That ship name is not in the item database.",
 			})
+		case strings.HasSuffix(note, fitview.AbyssalBaseNoteSuffix):
+			// The line already says it is priced as its base item.
 		default:
 			kept = append(kept, note)
 		}
@@ -568,6 +790,9 @@ type aggLine struct {
 	// so a copy line reaches the appraisal core AS a copy:
 	// without them it would price at its original's figure.
 	Facts pasteLine
+	// RollsPending: a linked mutated item whose rolls are still being
+	// read; the saved line fills in when they land.
+	RollsPending bool
 }
 
 // aggregateLines merges same-type lines that carry the same
@@ -587,7 +812,7 @@ func aggregateLines(resolved []resolvedLine) []aggLine {
 			continue
 		}
 		seen[key] = len(out)
-		out = append(out, aggLine{TypeID: ln.TypeID, ItemID: ln.ItemID, Name: ln.Name, Qty: ln.Qty, Note: note, Facts: ln.Facts})
+		out = append(out, aggLine{TypeID: ln.TypeID, ItemID: ln.ItemID, Name: ln.Name, Qty: ln.Qty, Note: note, Facts: ln.Facts, RollsPending: ln.LinkMiss && ln.LinkQueued})
 	}
 	return out
 }
@@ -598,7 +823,7 @@ func aggregateLines(resolved []resolvedLine) []aggLine {
 // that cannot be read are reported, never silently applied.
 func (app *page) subtractExclusions(ctx context.Context, agg []aggLine, exclude string) ([]aggLine, []string, error) {
 	parsed := parsePaste(exclude)
-	resolved, unresolved, err := app.resolveList(ctx, parsed)
+	resolved, unresolved, err := app.resolveList(ctx, parsed, false)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -698,6 +923,8 @@ func lineNote(ln resolvedLine) string {
 		}
 	case ln.NoEstimate:
 		parts = append(parts, "Base item price: we hold this item's rolls but have no estimate for it yet")
+	case ln.LinkMiss && ln.LinkQueued:
+		parts = append(parts, "Base item price for now: reading this item's rolls")
 	case ln.LinkMiss:
 		parts = append(parts, "Base item price: this item's rolls are not in our records")
 	case ln.AbyssalBase:
@@ -710,74 +937,19 @@ func lineNote(ln resolvedLine) string {
 	return strings.Join(parts, " · ")
 }
 
-// typicalBuys reads the stored typical buys at the basis hub
-// for the priced set in one batched lookup, for the buy total.
-func (app *page) typicalBuys(ctx context.Context, agg []aggLine, res module.Appraisal, basis pricingBasis) (map[int64]float64, error) {
-	out := map[int64]float64{}
-	var typeIDs []int64
-	seen := map[int64]bool{}
-	for i, ln := range agg {
-		if i < len(res.Lines) && res.Lines[i].Priced && module.IsTypicalTier(res.Lines[i].Tier) && !seen[ln.TypeID] {
-			seen[ln.TypeID] = true
-			typeIDs = append(typeIDs, ln.TypeID)
-		}
-	}
-	if len(typeIDs) == 0 {
-		return out, nil
-	}
-	regionID := basis.RegionID
-	if regionID == 0 {
-		regionID = app.deps.DefaultMarketRegion()
-	}
-	rows, err := app.queries.ListMarketRegionStatsForTypes(ctx, db.ListMarketRegionStatsForTypesParams{
-		RegionID: regionID, Column2: typeIDs,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("appraisal: typical buys: %w", err)
-	}
-	hadRow := make(map[int64]bool, len(rows))
-	for _, row := range rows {
-		hadRow[row.TypeID] = true
-		if row.TypicalBuy > 0 {
-			out[row.TypeID] = row.TypicalBuy
-		}
-	}
-	// A type the hub carries no row for may still trade on
-	// the global market (PLEX): its global row's typical buy
-	// completes the buy total the core priced its sell side
-	// from, under the same rule the core applies.
-	if globalID := app.deps.GlobalMarketRegion(); globalID != 0 && globalID != regionID {
-		var missing []int64
-		for _, id := range typeIDs {
-			if !hadRow[id] {
-				missing = append(missing, id)
-			}
-		}
-		if len(missing) > 0 {
-			gRows, err := app.queries.ListMarketRegionStatsForTypes(ctx, db.ListMarketRegionStatsForTypesParams{
-				RegionID: globalID, Column2: missing,
-			})
-			if err != nil {
-				return nil, fmt.Errorf("appraisal: global typical buys: %w", err)
-			}
-			for _, row := range gRows {
-				if row.TypicalBuy > 0 {
-					out[row.TypeID] = row.TypicalBuy
-				}
-			}
-		}
-	}
-	return out, nil
-}
-
 // --- display ---------------------------------------------------------------
 
 // resultLine is one display row of a rendered snapshot.
 type resultLine struct {
 	TypeID    int64
+	ItemHref  string // /items/abyssal/{id}/ for stored rolled items; empty falls back to /market/?type=
 	Name      string
 	Qty       string
 	UnitPrice string
+	// UnitFig is UnitPrice with the line's price note (Note) behind one
+	// glyph in the price hover (module.PriceNoted): the note never widens
+	// the row.
+	UnitFig   template.HTML
 	LineValue string
 	TierLabel string
 	AskNote   string // live contract asks behind an unpriced line, with the warning
@@ -787,6 +959,31 @@ type resultLine struct {
 	UnitVol   string // unit volume in m³, "" when unknown
 	LineVol   string // line volume in m³, "" when unknown
 	SharePct  int    // line value as a % of the largest line's, for the row's bar
+	// The line under each basis, for the page's basis switch (empty on
+	// snapshots stored before every basis was priced). Fixed marks a
+	// line whose price is the same under every basis (an estimate, an
+	// abyssal, copy or blueprint price); without the per-basis figures
+	// it reads from the line's tier.
+	Sell, Buy, Split, Mark modeFig
+	Fixed                  bool
+	// Rolls are a mutated item's rolls in compact form, loaded when
+	// the result is shown (rollsLineCap lines at most).
+	Rolls itemsheet.RollsView
+}
+
+// modeFig is one line's figures under one basis, formatted.
+type modeFig struct {
+	Unit, Value, Tier string // "" when unpriced under that basis
+}
+
+// basisCard is one pricing basis's total on the summary cards.
+type basisCard struct {
+	Mode   string
+	Label  string
+	Value  string // "" when the basis priced nothing
+	Raw    string // ungrouped, for copy actions
+	Text   string // the basis worded for the coverage line
+	Active bool   // the basis the result was priced under
 }
 
 // resultView is a snapshot shaped for the template.
@@ -798,21 +995,16 @@ type resultView struct {
 	TotalValue string
 	TotalVol   string // total volume in m³, "" when unknown
 	ISKPerM3   string // total value per m³, "" without a volume
-	BuyValue   string
-	BuyLines   int
 	Priced     int
 	Total      int
 	TierMix    string
 	BasisText  string // the pricing basis, worded for the page
 	// The workbench cards' shaping of the same snapshot
 	// figures: no new numbers, only presentation.
-	BasisLabel   string // "The Forge • Worth"
-	CompactTotal string // the total, compact ("54.52M")
-	TotalRaw     string // the total ungrouped, for copy actions
-	BuyRaw       string // the buy total ungrouped, for copy actions
-	BuyRatio     string // buy as a % of sell ("80.4%"), "" without both
-	CoverageSub  string // the coverage card's sub-line
-	Multisell    string // "<TypeName> <Price>" lines at this basis, for copying
+	BasisLabel  string // "The Forge • Worth"
+	TotalRaw    string // the total ungrouped, for copy actions
+	CoverageSub string // the coverage card's sub-line
+	Multisell   string // "<TypeName> <Price>" lines at this basis, for copying
 	// The sell list: the priced lines one tick under the
 	// cheapest sale order at the basis hub's station right now,
 	// for pasting into the client's MultiSell window as new
@@ -822,7 +1014,19 @@ type resultView struct {
 	SellItemsNone    string   // priced items with no sale order to undercut there, comma-joined
 	SellItemsSkipped []string // priced items skipped because the cheapest sell sits far below house price
 
-	HubStrip   []hubTotal
+	// LiveURL is the fragment a stored result polls while RollsPending:
+	// some line is still reading its mutated item's rolls.
+	LiveURL      string
+	RollsPending bool
+
+	HubStrip []hubTotal
+	// HubStripLabel heads the strip in the basis it shows
+	// ("Cost to buy at each hub:").
+	HubStripLabel string
+	// Cards are the four basis totals; HasModes is set when every line
+	// carries its figures under every basis, so the page can switch.
+	Cards      []basisCard
+	HasModes   bool
 	Basis      pricingBasis
 	Hubs       module.RegionPicker // hub choices for the reprice form
 	RepriceURL string              // where the reprice form posts, when offered
@@ -836,13 +1040,16 @@ type resultView struct {
 
 // appraiseView is the page body.
 type appraiseView struct {
-	Result    *resultView
-	Reprocess *reprocessView
-	Saved     []savedRow
-	SignedIn  bool
-	Input     string
-	Basis     pricingBasis
-	Hubs      module.RegionPicker
+	Result        *resultView
+	Reprocess     *reprocessView
+	Saved         []savedRow
+	SavedTotal    int64
+	SavedNewerURL string
+	SavedOlderURL string
+	SignedIn      bool
+	Input         string
+	Basis         pricingBasis
+	Hubs          module.RegionPicker
 }
 
 // savedRow is one entry of the owner's appraisal list.
@@ -858,8 +1065,6 @@ type savedRow struct {
 	Failed   bool   // totalled 0.00: a paste that priced nothing
 }
 
-// buildResult shapes a snapshot for display. age is the deps'
-// age wording for a stale typical's as-of.
 // tickDown returns the highest valid market price below best.
 // Order prices carry at most four significant figures, so the
 // step below a price grows with the price: 0.01 under 6.40,
@@ -897,10 +1102,7 @@ func (app *page) buildResult(ctx context.Context, snap *snapshot) *resultView {
 	v := &resultView{
 		Unresolved: snap.Unresolved, Bad: snap.Bad, Notes: snap.Notes,
 		TotalValue: esi.FormatISK(snap.TotalValue),
-		BuyLines:   snap.BuyLines, Priced: snap.PricedLines, Total: snap.TotalLines,
-	}
-	if snap.BuyLines > 0 {
-		v.BuyValue = esi.FormatISK(snap.BuyValue)
+		Priced:     snap.PricedLines, Total: snap.TotalLines,
 	}
 	if snap.TotalVolume > 0 {
 		v.TotalVol = formatVolume(snap.TotalVolume)
@@ -927,30 +1129,46 @@ func (app *page) buildResult(ctx context.Context, snap *snapshot) *resultView {
 			break
 		}
 	}
-	v.BasisText = basis.basisText()
-	if globalPriced {
-		v.BasisText += " PLEX lines are priced from the global PLEX market, the one market PLEX trades on."
-	}
-	v.BasisLabel = basis.label()
-	v.TotalRaw = strconv.FormatFloat(snap.TotalValue, 'f', 2, 64)
-	v.CompactTotal = formatCompactISK(snap.TotalValue)
-	if snap.BuyLines > 0 && snap.BuyValue > 0 {
-		v.BuyRaw = strconv.FormatFloat(snap.BuyValue, 'f', 2, 64)
-		if snap.TotalValue > 0 {
-			v.BuyRatio = fmt.Sprintf("%.1f%%", 100*snap.BuyValue/snap.TotalValue)
+	basisText := func(b pricingBasis) string {
+		t := b.basisText()
+		if globalPriced {
+			t += " PLEX lines are priced from the global PLEX market, the one market PLEX trades on."
 		}
+		return t
 	}
+	v.BasisText = basisText(basis)
+	v.BasisLabel = basis.label()
+	chosen := basis.Mode
+	if chosen == "" {
+		chosen = module.AppraisalModeSell
+	}
+	v.HasModes = len(snap.ModeTotals) > 0
+	for _, m := range appraisalModes {
+		other := basis
+		other.Mode = m
+		c := basisCard{Mode: m, Label: basisModeLong(m), Text: basisText(other), Active: m == chosen}
+		total, ok := snap.ModeTotals[m]
+		if m == chosen {
+			total, ok = snap.TotalValue, true
+		}
+		if ok && total > 0 {
+			c.Value = esi.FormatISK(total)
+			c.Raw = strconv.FormatFloat(total, 'f', 2, 64)
+		}
+		v.Cards = append(v.Cards, c)
+	}
+	v.TotalRaw = strconv.FormatFloat(snap.TotalValue, 'f', 2, 64)
 	switch {
 	case snap.TotalLines > 0 && snap.PricedLines == snap.TotalLines:
-		allTypical := true
+		allSwept := true
 		for _, ln := range snap.Lines {
-			if ln.Priced && !module.IsTypicalTier(ln.Tier) {
-				allTypical = false
+			if ln.Priced && !module.IsHubTier(ln.Tier) {
+				allSwept = false
 			}
 		}
-		if allTypical && globalPriced {
+		if allSwept && globalPriced {
 			v.CoverageSub = "100% from our own sweeps"
-		} else if allTypical {
+		} else if allSwept {
 			v.CoverageSub = "100% from our sweep of " + basis.HubName
 		} else {
 			v.CoverageSub = "100% priced"
@@ -1002,40 +1220,21 @@ func (app *page) buildResult(ctx context.Context, snap *snapshot) *resultView {
 				for _, r := range rows {
 					bests[r.TypeID] = r.BestSell
 				}
+				// The undercut guard's yardstick is the engine's value
+				// (Mark), else the stored true value: never the line's
+				// selected basis price, which in Cost to buy is the best
+				// sell itself and would disarm the guard.
 				type housePrice struct {
 					price float64
 					label string
 				}
 				houses := make(map[int64]housePrice, len(typeIDs))
-				if rStats, err := app.queries.ListMarketRegionStatsForTypes(ctx, db.ListMarketRegionStatsForTypesParams{
-					RegionID: basis.RegionID, Column2: typeIDs,
-				}); err != nil {
-					logging.Errorf("appraisal: region stats for undercut guard: %v", err)
+				if prices, err := app.deps.GetItemPrices(ctx, basis.RegionID, typeIDs); err != nil {
+					logging.Errorf("appraisal: values for undercut guard: %v", err)
 				} else {
-					hadRow := make(map[int64]bool, len(rStats))
-					for _, rs := range rStats {
-						hadRow[rs.TypeID] = true
-						if rs.TypicalSell > 0 {
-							houses[rs.TypeID] = housePrice{price: rs.TypicalSell, label: "typical price"}
-						}
-					}
-					if globalID := app.deps.GlobalMarketRegion(); globalID != 0 && globalID != basis.RegionID {
-						var missing []int64
-						for _, id := range typeIDs {
-							if !hadRow[id] {
-								missing = append(missing, id)
-							}
-						}
-						if len(missing) > 0 {
-							if gStats, err := app.queries.ListMarketRegionStatsForTypes(ctx, db.ListMarketRegionStatsForTypesParams{
-								RegionID: globalID, Column2: missing,
-							}); err == nil {
-								for _, rs := range gStats {
-									if rs.TypicalSell > 0 {
-										houses[rs.TypeID] = housePrice{price: rs.TypicalSell, label: "typical price"}
-									}
-								}
-							}
+					for id, ip := range prices {
+						if ip.Mark > 0 {
+							houses[id] = housePrice{price: ip.Mark, label: "estimated value"}
 						}
 					}
 				}
@@ -1080,6 +1279,10 @@ func (app *page) buildResult(ctx context.Context, snap *snapshot) *resultView {
 			maxLine = ln.LineValue
 		}
 	}
+	rolled, moreRolls := app.lineRolls(ctx, snap.Lines)
+	if moreRolls {
+		v.Notes = append(v.Notes, fmt.Sprintf("Rolls are shown for the first %d mutated items.", rollsLineCap))
+	}
 	counts := map[string]int{}
 	globalCounts := map[string]int{}
 	for _, ln := range snap.Lines {
@@ -1091,12 +1294,28 @@ func (app *page) buildResult(ctx context.Context, snap *snapshot) *resultView {
 			rl.UnitVol = formatVolume(ln.UnitVolume)
 			rl.LineVol = formatVolume(ln.LineVolume)
 		}
+		if len(ln.Modes) > 0 {
+			fig := func(m string) modeFig {
+				mm, ok := ln.Modes[m]
+				if !ok || !mm.Priced {
+					return modeFig{}
+				}
+				return modeFig{Unit: esi.FormatISK(mm.Unit), Value: esi.FormatISK(mm.Value),
+					Tier: tierLabelForLine(mm.Tier, basis, ln.SourceRegion)}
+			}
+			rl.Sell, rl.Buy, rl.Split, rl.Mark = fig(module.AppraisalModeSell), fig(module.AppraisalModeBuy), fig(module.AppraisalModeSplit), fig(module.AppraisalModeMark)
+			same := func(a, b modeFig) bool { return a.Unit == b.Unit && a.Value == b.Value }
+			rl.Fixed = ln.Priced && same(rl.Sell, rl.Buy) && same(rl.Buy, rl.Split) && same(rl.Split, rl.Mark)
+		} else {
+			rl.Fixed = ln.Priced && modeIndependentTier(ln.Tier)
+		}
 		if ln.Priced {
 			counts[ln.Tier]++
 			if ln.SourceRegion != 0 && ln.SourceRegion != basis.RegionID {
 				globalCounts[ln.Tier]++
 			}
 			rl.UnitPrice = esi.FormatISK(ln.UnitPrice)
+			rl.UnitFig = module.PriceNoted(rl.UnitPrice, "", ln.Note)
 			rl.LineValue = esi.FormatISK(ln.LineValue)
 			if maxLine > 0 {
 				share := max(int(math.Round(100*ln.LineValue/maxLine)), 3)
@@ -1104,15 +1323,24 @@ func (app *page) buildResult(ctx context.Context, snap *snapshot) *resultView {
 			}
 			if !ln.AsOf.IsZero() {
 				rl.AsOf = ln.AsOf.Format("Jan 2, 3:04 PM")
-				if (module.IsTypicalTier(ln.Tier) || ln.Tier == module.AppraisalTierBuyDepth || ln.Tier == module.AppraisalTierSellDepth) && time.Since(ln.AsOf) > typicalFreshAge {
+				if (module.IsHubTier(ln.Tier) || ln.Tier == module.AppraisalTierBuyDepth || ln.Tier == module.AppraisalTierSellDepth ||
+					ln.Tier == module.AppraisalTierEstimate ||
+					ln.Tier == module.AppraisalTierCopyMedian || ln.Tier == module.AppraisalTierCopyRunsEstimate ||
+					ln.Tier == module.AppraisalTierResearchMedian || ln.Tier == module.AppraisalTierBlueprintFormula) && time.Since(ln.AsOf) > priceFreshAge {
 					rl.AsOf += " (" + app.deps.AgeText(ln.AsOf) + ")"
 				}
+			}
+		}
+		if ln.ItemID > 0 {
+			if r := rolled[ln.ItemID]; r != nil {
+				rl.Rolls = r.Compact()
+				rl.ItemHref = fmt.Sprintf("/items/abyssal/%d/", ln.ItemID)
 			}
 		}
 		v.Lines = append(v.Lines, rl)
 	}
 	var parts []string
-	for _, tier := range []string{module.AppraisalTierWorth, module.AppraisalTierBestSell, module.AppraisalTierTypical, module.AppraisalTierTypicalBuy, module.AppraisalTierTypicalSplit, module.AppraisalTierTypicalSplitSell, module.AppraisalTierTypicalSplitBuy, module.AppraisalTierBuyDepth, module.AppraisalTierSellDepth, module.AppraisalTierEstimate, module.AppraisalTierAbyssal, module.AppraisalTierCopyMedian, module.AppraisalTierResearchMedian, module.AppraisalTierOwnSplit, module.AppraisalTierFallback, module.AppraisalTierOwnFallbackSplit} {
+	for _, tier := range []string{module.AppraisalTierWorth, module.AppraisalTierFillBuy, module.AppraisalTierFillSell, module.AppraisalTierRetiredTypical, module.AppraisalTierRetiredTypicalBuy, module.AppraisalTierRetiredTypicalSplit, module.AppraisalTierRetiredTypicalSplitSell, module.AppraisalTierRetiredTypicalSplitBuy, module.AppraisalTierBuyDepth, module.AppraisalTierSellDepth, module.AppraisalTierEstimate, module.AppraisalTierAbyssal, module.AppraisalTierCopyMedian, module.AppraisalTierCopyRunsEstimate, module.AppraisalTierResearchMedian, module.AppraisalTierBlueprintFormula, module.AppraisalTierOwnSplit, module.AppraisalTierFallback, module.AppraisalTierOwnFallbackSplit} {
 		if n := counts[tier] - globalCounts[tier]; n > 0 {
 			parts = append(parts, fmt.Sprintf("%d × %s", n, tierLabelWithBasis(tier, basis)))
 		}
@@ -1122,6 +1350,34 @@ func (app *page) buildResult(ctx context.Context, snap *snapshot) *resultView {
 	}
 	v.TierMix = strings.Join(parts, ", ")
 	return v
+}
+
+// lineRolls loads the rolls of the result's mutated lines: those that
+// name an item whose rolls have landed, the first rollsLineCap of them.
+// more reports that further such lines were left without a block.
+func (app *page) lineRolls(ctx context.Context, lines []snapLine) (rolled map[int64]*itemsheet.Rolled, more bool) {
+	var ids []int64
+	seen := map[int64]bool{}
+	for _, ln := range lines {
+		if ln.ItemID <= 0 || ln.RollsPending || seen[ln.ItemID] {
+			continue
+		}
+		if len(ids) == rollsLineCap {
+			more = true
+			break
+		}
+		seen[ln.ItemID] = true
+		ids = append(ids, ln.ItemID)
+	}
+	if len(ids) == 0 {
+		return nil, false
+	}
+	rows, err := app.queries.ListAbyssalItemsByIDs(ctx, ids)
+	if err != nil {
+		logging.Errorf("appraisal: line rolls: %v", err)
+		return nil, false
+	}
+	return itemsheet.LoadRolled(ctx, app.queries, rows, nil), more
 }
 
 // --- storage ---------------------------------------------------------------
@@ -1138,17 +1394,19 @@ func snapshotHasItemLines(snap *snapshot) bool {
 	return snap != nil && len(snap.Lines) > 0
 }
 
-func inputHash(input string) string {
-	sum := sha256.Sum256([]byte(input))
-	return hex.EncodeToString(sum[:])
-}
-
-func newShareToken() (string, error) {
-	buf := make([]byte, 24)
-	if _, err := rand.Read(buf); err != nil {
-		return "", err
+// appraisalKeyHash marks saves of the same appraisal (paste text plus
+// pricing basis: region, mode, percent, multiplier and exclusions), so
+// dated versions of one appraisal can be grouped later.
+func appraisalKeyHash(input string, snap *snapshot) string {
+	mult := snap.Multiplier
+	if mult < 1 {
+		mult = 1
 	}
-	return hex.EncodeToString(buf), nil
+	h := sha256.New()
+	fmt.Fprintf(h, "v2\x00%d\x00%s\x00%.4f\x00%d\x00%s\x00%s",
+		snap.Basis.RegionID, snap.Basis.Mode, snap.Basis.Percent,
+		mult, snap.ExcludeText, input)
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // saveAppraisal stores one computed appraisal for its owner
@@ -1163,12 +1421,15 @@ func (app *page) saveAppraisal(ctx context.Context, userID int64, anonymous bool
 	if err != nil {
 		return 0, "", err
 	}
-	token, err := newShareToken()
+	// Every save is its own row, a repeat save included: an earlier
+	// appraisal and its share link keep the prices they were made at.
+	hash := appraisalKeyHash(input, snap)
+	token, err := module.NewShareToken(24)
 	if err != nil {
 		return 0, "", err
 	}
 	id, err := app.queries.InsertUserAppraisal(ctx, db.InsertUserAppraisalParams{
-		UserID: userID, InputText: input, InputHash: inputHash(input), ShareToken: token,
+		UserID: userID, InputText: input, InputHash: hash, ShareToken: token,
 		Snapshot: raw, TotalValue: snap.TotalValue,
 		PricedLines: int64(snap.PricedLines), TotalLines: int64(snap.TotalLines),
 		IsAnonymous: anonymous,
@@ -1176,12 +1437,8 @@ func (app *page) saveAppraisal(ctx context.Context, userID int64, anonymous bool
 	return id, token, err
 }
 
-// formatCompactISK writes a value in the house compact form for the
-// hero card's sub-line: "54.52M", "1.74B".
-func formatCompactISK(v float64) string { return humanize.ISKCompact(v) }
-
 // hubTotal is one cell of the hub-comparison strip: the
-// appraisal's total at one hub's typical sell.
+// appraisal's total at one hub.
 type hubTotal struct {
 	Hub      string
 	RegionID int64
@@ -1189,19 +1446,104 @@ type hubTotal struct {
 	Delta    string // signed % against The Forge's total, "" for The Forge itself
 	Current  bool   // the appraisal's own hub
 	BtnClass string // the pill's full class list: "ap-hub", or "ap-hub on" when Current
+	// The pill under each basis, for the page's basis switch (empty
+	// when the strip was priced live at Cost to buy only).
+	Sell, Buy, Split, Mark hubFig
 }
 
-// attachHubStrip prices the snapshot's lines at every hub's
-// typical sell (stored data only, one batched pass per hub)
-// and attaches the comparison strip to a rendered result.
-// Lines re-price with their pricing identity intact: a copy
-// counts its copy median (or nothing), an improved original
-// its research median, an abyssal line its item estimate,
-// never the original type's market price.
+// hubFig is one hub pill's total and delta under one basis.
+type hubFig struct {
+	Total, Delta string
+}
+
+// attachHubStrip attaches the hub-comparison strip to a rendered
+// result: the snapshot's stored totals under every basis, or for a
+// snapshot stored before those, its lines priced live at every hub's
+// Cost to buy (liveHubTotals).
 func (app *page) attachHubStrip(ctx context.Context, snap *snapshot, v *resultView) {
 	if snap == nil || len(snap.Lines) == 0 {
 		return
 	}
+	basis := snap.Basis.basis()
+	options := app.deps.MarketRegions()
+	totals := snap.HubTotals
+	if len(totals) == 0 {
+		raws, ok := app.liveHubTotals(ctx, snap, options)
+		if !ok {
+			return
+		}
+		totals = map[string]map[int64]float64{module.AppraisalModeSell: raws}
+	}
+	shown := basis.Mode
+	if _, ok := totals[shown]; !ok {
+		shown = module.AppraisalModeSell
+	}
+	v.HubStripLabel = basisModeLong(shown) + " at each hub:"
+	// Each pill also carries its delta against The Forge's
+	// total, so the comparison reads at a glance; The Forge
+	// itself is the baseline and carries none.
+	def := app.deps.DefaultMarketRegion()
+	fig := func(mode string, regionID int64) hubFig {
+		byHub, ok := totals[mode]
+		if !ok {
+			return hubFig{}
+		}
+		raw, base := byHub[regionID], byHub[def]
+		f := hubFig{Total: esi.FormatISK(raw)}
+		if regionID != def && base > 0 && raw > 0 {
+			f.Delta = fmt.Sprintf("%+.1f%%", 100*(raw-base)/base)
+		}
+		return f
+	}
+	for _, opt := range options {
+		cur := fig(shown, opt.ID)
+		ht := hubTotal{
+			Hub: opt.Name, RegionID: opt.ID, Total: cur.Total, Delta: cur.Delta,
+			Current: opt.ID == basis.RegionID, BtnClass: "ap-hub",
+		}
+		if ht.Current {
+			ht.BtnClass = "ap-hub on"
+		}
+		if len(snap.HubTotals) > 0 {
+			ht.Sell, ht.Buy = fig(module.AppraisalModeSell, opt.ID), fig(module.AppraisalModeBuy, opt.ID)
+			ht.Split, ht.Mark = fig(module.AppraisalModeSplit, opt.ID), fig(module.AppraisalModeMark, opt.ID)
+		}
+		v.HubStrip = append(v.HubStrip, ht)
+	}
+}
+
+// hubTotalsByMode prices an appraisal's lines at every market hub
+// under every basis, at 100%, when the appraisal is made: the hub
+// strip's figures, stored on the snapshot. A basis that fails at
+// any hub is left out (the strip then cannot switch to it).
+func (app *page) hubTotalsByMode(ctx context.Context, lines []module.AppraisalLine) map[string]map[int64]float64 {
+	options := app.deps.MarketRegions()
+	out := make(map[string]map[int64]float64, len(appraisalModes))
+	for _, m := range appraisalModes {
+		byHub := make(map[int64]float64, len(options))
+		for _, opt := range options {
+			res, err := app.deps.AppraiseLinesWithBasis(ctx, lines, module.AppraisalBasis{RegionID: opt.ID, Mode: m, Percent: 100})
+			if err != nil {
+				logging.Errorf("appraisal: hub strip %s %d: %v", m, opt.ID, err)
+				byHub = nil
+				break
+			}
+			byHub[opt.ID] = res.OfferedValue
+		}
+		if byHub != nil {
+			out[m] = byHub
+		}
+	}
+	return out
+}
+
+// liveHubTotals prices a stored snapshot's lines at every hub's Cost
+// to buy, for a snapshot stored before the strip was priced with it.
+// Lines re-price with their pricing identity intact: a copy counts
+// its copy median (or nothing), an improved original its research
+// median, an abyssal line its item estimate, never the original
+// type's market price.
+func (app *page) liveHubTotals(ctx context.Context, snap *snapshot, options []module.RegionOption) (map[int64]float64, bool) {
 	lines := make([]module.AppraisalLine, 0, len(snap.Lines))
 	var fixed float64
 	for _, ln := range snap.Lines {
@@ -1211,7 +1553,9 @@ func (app *page) attachHubStrip(ctx context.Context, snap *snapshot, v *resultVi
 		// tiers are basis-independent, so the snapshot's own
 		// value stands at every hub.
 		if !ln.Copy && ln.ItemID == 0 &&
-			(ln.Tier == module.AppraisalTierCopyMedian || ln.Tier == module.AppraisalTierAbyssal) {
+			(ln.Tier == module.AppraisalTierCopyMedian || ln.Tier == module.AppraisalTierCopyRunsEstimate ||
+				(ln.Tier == module.AppraisalTierBlueprintFormula && ln.ME == 0 && ln.TE == 0) ||
+				ln.Tier == module.AppraisalTierAbyssal) {
 			fixed += ln.LineValue
 			continue
 		}
@@ -1221,41 +1565,30 @@ func (app *page) attachHubStrip(ctx context.Context, snap *snapshot, v *resultVi
 			MaterialEfficiency: ln.ME, TimeEfficiency: ln.TE,
 		})
 	}
-	basis := snap.Basis.basis()
-	options := app.deps.MarketRegions()
-	raws := make([]float64, len(options))
-	for i, opt := range options {
+	raws := make(map[int64]float64, len(options))
+	for _, opt := range options {
 		res, err := app.deps.AppraiseLinesWithBasis(ctx, lines, module.AppraisalBasis{
 			RegionID: opt.ID, Mode: module.AppraisalModeSell, Percent: 100,
 		})
 		if err != nil {
 			logging.Errorf("appraisal: hub strip %d: %v", opt.ID, err)
-			return
+			return nil, false
 		}
-		raws[i] = res.OfferedValue + fixed
+		raws[opt.ID] = res.OfferedValue + fixed
 	}
-	// Each pill also carries its delta against The Forge's
-	// total, so the comparison reads at a glance; The Forge
-	// itself is the baseline and carries none.
-	base := 0.0
-	for i, opt := range options {
-		if opt.ID == app.deps.DefaultMarketRegion() {
-			base = raws[i]
-		}
+	return raws, true
+}
+
+// modeIndependentTier reports a tier priced the same under every
+// basis: contract estimates, abyssal, copy and blueprint prices.
+func modeIndependentTier(tier string) bool {
+	switch tier {
+	case module.AppraisalTierEstimate, module.AppraisalTierAbyssal,
+		module.AppraisalTierCopyMedian, module.AppraisalTierCopyRunsEstimate,
+		module.AppraisalTierResearchMedian, module.AppraisalTierBlueprintFormula:
+		return true
 	}
-	for i, opt := range options {
-		ht := hubTotal{
-			Hub: opt.Name, RegionID: opt.ID, Total: esi.FormatISK(raws[i]),
-			Current: opt.ID == basis.RegionID, BtnClass: "ap-hub",
-		}
-		if ht.Current {
-			ht.BtnClass = "ap-hub on"
-		}
-		if opt.ID != app.deps.DefaultMarketRegion() && base > 0 && raws[i] > 0 {
-			ht.Delta = fmt.Sprintf("%+.1f%%", 100*(raws[i]-base)/base)
-		}
-		v.HubStrip = append(v.HubStrip, ht)
-	}
+	return false
 }
 
 // storedSnapshot decodes a stored row's snapshot.
@@ -1269,13 +1602,93 @@ func storedSnapshot(row db.UserAppraisal) *snapshot {
 
 // storedResult rebuilds a stored row's result view: the
 // snapshot renders verbatim, never repriced.
+// appraisalLiveURL is the fragment a stored result polls while its
+// lines read their rolls (handleAppraiseLive).
+func appraisalLiveURL(row db.UserAppraisal) string {
+	return "/market/appraise/s/" + row.ShareToken + "/live"
+}
+
+// fillPendingRolls prices the lines of a stored snapshot whose mutated
+// items were still reading their rolls when it was saved, from what has
+// been stored since: a database read, never an ESI call. Lines priced
+// when saved never change. It reports whether any line still waits.
+func (app *page) fillPendingRolls(ctx context.Context, snap *snapshot) bool {
+	var ids []int64
+	for _, l := range snap.Lines {
+		if l.RollsPending && l.ItemID > 0 {
+			ids = append(ids, l.ItemID)
+		}
+	}
+	if len(ids) == 0 {
+		return false
+	}
+	items := map[int64]*db.AbyssalItem{}
+	if rows, err := app.queries.ListAbyssalItemsByIDs(ctx, ids); err == nil {
+		for i := range rows {
+			items[rows[i].ItemID] = &rows[i]
+		}
+	} else {
+		logging.Errorf("appraisal: pending rolls: %v", err)
+		return true
+	}
+	waiting := map[int64]bool{}
+	if rows, err := app.queries.ListAbyssalWantsByItems(ctx, ids); err == nil {
+		for _, w := range rows {
+			if w.State == abyssalWantPendingState {
+				waiting[w.ItemID] = true
+			}
+		}
+	}
+	still := false
+	for i := range snap.Lines {
+		l := &snap.Lines[i]
+		if !l.RollsPending || l.ItemID <= 0 {
+			continue
+		}
+		ab := items[l.ItemID]
+		switch {
+		case ab != nil && ab.EstValue.Valid && ab.EstValue.Float64 > 0:
+			old, wasPriced := l.LineValue, l.Priced
+			l.UnitPrice = ab.EstValue.Float64
+			l.LineValue = l.UnitPrice * float64(l.Qty)
+			l.Tier = module.AppraisalTierAbyssal
+			if ab.ScoredAt.Valid {
+				l.AsOf = ab.ScoredAt.Time
+			}
+			l.Note = abyssalEstimateNote(ab)
+			l.Priced = true
+			if wasPriced {
+				snap.TotalValue += l.LineValue - old
+			} else {
+				snap.TotalValue += l.LineValue
+				snap.PricedLines++
+			}
+			l.RollsPending = false
+		case waiting[l.ItemID] || (ab != nil && !ab.ScoredAt.Valid):
+			still = true
+		case ab != nil:
+			l.RollsPending = false
+			l.Note = "Base item price: we hold this item's rolls but have no estimate for it yet"
+		default:
+			l.RollsPending = false
+			l.Note = "Base item price: this item's rolls could not be read"
+		}
+	}
+	return still
+}
+
 func (app *page) storedResult(ctx context.Context, row db.UserAppraisal) (*resultView, error) {
 	var snap snapshot
 	if err := json.Unmarshal(row.Snapshot, &snap); err != nil {
 		return nil, err
 	}
+	pending := app.fillPendingRolls(ctx, &snap)
 	v := app.buildResult(ctx, &snap)
 	v.Created = row.CreatedAt.Format("Jan 2, 2006, 3:04 PM")
+	if pending {
+		v.RollsPending = true
+		v.LiveURL = appraisalLiveURL(row)
+	}
 	return v, nil
 }
 
@@ -1301,11 +1714,103 @@ func (app *page) savedBasisText(ctx context.Context, row db.UserAppraisal) strin
 	return text
 }
 
-func (app *page) savedList(ctx context.Context, userID int64) []savedRow {
-	rows, err := app.queries.ListUserAppraisals(ctx, db.ListUserAppraisalsParams{UserID: userID, Limit: 20})
+const savedPageSize = 20
+
+// rollsLineCap bounds how many mutated lines of one result get their
+// rolls block, so a large paste costs a fixed number of queries.
+const rollsLineCap = 25
+
+func savedPageURL(activeID int64, param string, cursorID int64) string {
+	v := url.Values{}
+	if activeID > 0 {
+		v.Set("a", strconv.FormatInt(activeID, 10))
+	}
+	v.Set(param, strconv.FormatInt(cursorID, 10))
+	return "/market/appraise/?" + v.Encode()
+}
+
+func (app *page) savedListPage(ctx context.Context, userID, beforeID, afterID, activeID int64) ([]savedRow, int64, string, string) {
+	total, err := app.queries.CountUserAppraisals(ctx, userID)
 	if err != nil {
-		logging.Errorf("appraisal: list saved: %v", err)
+		logging.Errorf("appraisal: count saved: %v", err)
+		return nil, 0, "", ""
+	}
+	if total == 0 {
+		return nil, 0, "", ""
+	}
+	var (
+		rows     []db.UserAppraisal
+		hasNewer bool
+		hasOlder bool
+	)
+	loadFirst := func() error {
+		beforeID, afterID = 0, 0
+		r, err := app.queries.ListUserAppraisals(ctx, db.ListUserAppraisalsParams{
+			UserID: userID, Limit: savedPageSize + 1,
+		})
+		if err != nil {
+			return err
+		}
+		if len(r) > savedPageSize {
+			hasOlder = true
+			r = r[:savedPageSize]
+		}
+		rows = r
 		return nil
+	}
+	switch {
+	case beforeID > 0:
+		r, err := app.queries.ListUserAppraisalsBefore(ctx, db.ListUserAppraisalsBeforeParams{
+			UserID: userID, BeforeID: beforeID, RowLimit: savedPageSize + 1,
+		})
+		if err != nil {
+			logging.Errorf("appraisal: list saved before %d: %v", beforeID, err)
+			return nil, total, "", ""
+		}
+		if len(r) == 0 {
+			if err := loadFirst(); err != nil {
+				logging.Errorf("appraisal: list saved: %v", err)
+				return nil, total, "", ""
+			}
+		} else {
+			if len(r) > savedPageSize {
+				hasOlder = true
+				r = r[:savedPageSize]
+			}
+			rows = r
+			hasNewer, _ = app.queries.HasNewerUserAppraisal(ctx, db.HasNewerUserAppraisalParams{
+				UserID: userID, AfterID: rows[0].ID,
+			})
+		}
+	case afterID > 0:
+		r, err := app.queries.ListUserAppraisalsAfter(ctx, db.ListUserAppraisalsAfterParams{
+			UserID: userID, AfterID: afterID, RowLimit: savedPageSize + 1,
+		})
+		if err != nil {
+			logging.Errorf("appraisal: list saved after %d: %v", afterID, err)
+			return nil, total, "", ""
+		}
+		if len(r) <= savedPageSize {
+			if err := loadFirst(); err != nil {
+				logging.Errorf("appraisal: list saved: %v", err)
+				return nil, total, "", ""
+			}
+		} else {
+			hasNewer = true
+			r = r[:savedPageSize]
+			for i, j := 0, len(r)-1; i < j; i, j = i+1, j-1 {
+				r[i], r[j] = r[j], r[i]
+			}
+			rows = r
+			hasOlder, _ = app.queries.HasOlderUserAppraisal(ctx, db.HasOlderUserAppraisalParams{
+				UserID: userID, BeforeID: rows[len(rows)-1].ID,
+			})
+		}
+	default:
+		if err := loadFirst(); err != nil {
+			logging.Errorf("appraisal: list saved: %v", err)
+			return nil, total, "", ""
+		}
 	}
 	out := make([]savedRow, 0, len(rows))
 	for _, row := range rows {
@@ -1316,7 +1821,16 @@ func (app *page) savedList(ctx context.Context, userID int64) []savedRow {
 			Basis:    app.savedBasisText(ctx, row), Failed: row.TotalValue == 0,
 		})
 	}
-	return out
+	var newerURL, olderURL string
+	if len(rows) > 0 {
+		if hasNewer {
+			newerURL = savedPageURL(activeID, "after", rows[0].ID)
+		}
+		if hasOlder {
+			olderURL = savedPageURL(activeID, "before", rows[len(rows)-1].ID)
+		}
+	}
+	return out, total, newerURL, olderURL
 }
 
 // anonSavedList shapes the cookie's anonymous appraisals in
@@ -1377,27 +1891,35 @@ func (app *page) handleAppraisePage(w http.ResponseWriter, r *http.Request) {
 	basis := app.basisFromValues(ctx, app.rememberedBasis(ctx, r, userID), r.URL.Query())
 	view := app.consoleView(ctx, data, basis)
 	if userID > 0 {
-		view.Saved = app.savedList(ctx, userID)
+		var activeID, beforeID, afterID int64
 		if raw := r.URL.Query().Get("a"); raw != "" {
 			if id, err := strconv.ParseInt(raw, 10, 64); err == nil && id > 0 {
+				activeID = id
 				if row, err := app.queries.GetUserAppraisal(ctx, db.GetUserAppraisalParams{ID: id, UserID: userID}); err == nil {
 					if res, err := app.storedResult(ctx, row); err == nil {
-						app.attachHubStrip(ctx, storedSnapshot(row), res)
-						res.OwnID = row.ID
-						res.ShareURL = "/market/appraise/s/" + row.ShareToken + "/"
-						res.RepriceURL = "/market/appraise/" + strconv.FormatInt(row.ID, 10) + "/reprice"
-						res.CanDelete = true
-						res.DeleteURL = "/market/appraise/" + strconv.FormatInt(row.ID, 10) + "/delete"
+						app.decorateOwnResult(ctx, res, row)
 						view.Result = res
 					}
 				}
 			}
 			if view.Result == nil {
 				data.Error = "That appraisal could not be found."
+				activeID = 0
 			}
 		}
+		if raw := r.URL.Query().Get("before"); raw != "" {
+			if id, err := strconv.ParseInt(raw, 10, 64); err == nil && id > 0 {
+				beforeID = id
+			}
+		} else if raw := r.URL.Query().Get("after"); raw != "" {
+			if id, err := strconv.ParseInt(raw, 10, 64); err == nil && id > 0 {
+				afterID = id
+			}
+		}
+		view.Saved, view.SavedTotal, view.SavedNewerURL, view.SavedOlderURL = app.savedListPage(ctx, userID, beforeID, afterID, activeID)
 	} else {
 		view.Saved = app.anonSavedList(ctx, app.anonHistory().Tokens(ctx, r))
+		view.SavedTotal = int64(len(view.Saved))
 	}
 	data.Appraise = view
 	app.deps.Render(ctx, w, http.StatusOK, "market_appraise.html", data)
@@ -1441,9 +1963,10 @@ func (app *page) handleAppraiseSubmit(w http.ResponseWriter, r *http.Request) {
 		view := app.consoleView(ctx, data, basis)
 		view.Input = input
 		if userID > 0 {
-			view.Saved = app.savedList(ctx, userID)
+			view.Saved, view.SavedTotal, view.SavedNewerURL, view.SavedOlderURL = app.savedListPage(ctx, userID, 0, 0, 0)
 		} else {
 			view.Saved = app.anonSavedList(ctx, app.anonHistory().Tokens(ctx, r))
+			view.SavedTotal = int64(len(view.Saved))
 		}
 		data.Appraise = view
 		app.deps.Render(ctx, w, http.StatusOK, "market_appraise.html", data)
@@ -1501,6 +2024,91 @@ func (app *page) handleAppraiseSubmit(w http.ResponseWriter, r *http.Request) {
 // time, which is what its 180-day expiry counts from. Its
 // creator (account owner, or the history-cookie holder for an
 // anonymous appraisal) also gets the delete control.
+// decorateOwnResult shapes a stored result for its owner's view
+// (?a=<id>): the hub strip, its links and delete.
+func (app *page) decorateOwnResult(ctx context.Context, res *resultView, row db.UserAppraisal) {
+	app.attachHubStrip(ctx, storedSnapshot(row), res)
+	res.OwnID = row.ID
+	res.ShareURL = "/market/appraise/s/" + row.ShareToken + "/"
+	res.RepriceURL = "/market/appraise/" + strconv.FormatInt(row.ID, 10) + "/reprice"
+	res.CanDelete = true
+	res.DeleteURL = "/market/appraise/" + strconv.FormatInt(row.ID, 10) + "/delete"
+	if res.LiveURL != "" {
+		res.LiveURL += "?view=own"
+	}
+}
+
+// decorateSharedResult shapes a stored result for the share link's
+// view: the hub strip, the token links, and delete for whoever may.
+func (app *page) decorateSharedResult(ctx context.Context, r *http.Request, res *resultView, row db.UserAppraisal, userID int64) {
+	app.attachHubStrip(ctx, storedSnapshot(row), res)
+	res.Shared = true
+	res.ShareURL = "/market/appraise/s/" + row.ShareToken + "/"
+	res.RepriceURL = "/market/appraise/s/" + row.ShareToken + "/reprice"
+	switch {
+	case row.IsAnonymous:
+		if app.anonHistory().Has(ctx, r, row.ShareToken) {
+			res.CanDelete = true
+			res.DeleteURL = "/market/appraise/s/" + row.ShareToken + "/delete"
+		}
+	case userID > 0 && row.UserID == userID:
+		res.CanDelete = true
+		res.DeleteURL = "/market/appraise/" + strconv.FormatInt(row.ID, 10) + "/delete"
+	}
+}
+
+// handleAppraiseLive serves GET /market/appraise/s/{token}/live: the
+// stored result panel, for a page whose lines are still reading their
+// mutated items' rolls. Its live region polls this until no line waits
+// (data-poll-state turns "done"), shaped like the page it came from.
+func (app *page) handleAppraiseLive(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	row, err := app.queries.GetUserAppraisalByShareToken(ctx, chi.URLParam(r, "token"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	// Lines still waiting on rolls nobody has read yet: read them now,
+	// with the longer live wait, rather than leave them to the queue.
+	if snap := storedSnapshot(row); snap != nil {
+		var ids []int64
+		for _, l := range snap.Lines {
+			if l.RollsPending && l.ItemID > 0 {
+				ids = append(ids, l.ItemID)
+			}
+		}
+		if len(ids) > 0 {
+			if rows, err := app.queries.ListAbyssalWantsByItems(ctx, ids); err == nil {
+				var wants []module.AbyssalWant
+				for _, w := range rows {
+					if w.State == abyssalWantPendingState {
+						wants = append(wants, module.AbyssalWant{ItemID: w.ItemID, TypeID: w.TypeID})
+					}
+				}
+				if len(wants) > 0 {
+					app.deps.ReadAbyssalItems(ctx, wants, appraisalLiveWait)
+				}
+			}
+		}
+	}
+	res, err := app.storedResult(ctx, row)
+	if err != nil {
+		logging.Errorf("appraisal: live snapshot: %v", err)
+		http.Error(w, "That appraisal could not be read.", http.StatusInternalServerError)
+		return
+	}
+	if res.LiveURL == "" {
+		res.LiveURL = appraisalLiveURL(row) // settled: renders data-poll-state="done"
+	}
+	userID := app.deps.UserID(ctx)
+	if r.URL.Query().Get("view") == "own" && userID > 0 && row.UserID == userID && !row.IsAnonymous {
+		app.decorateOwnResult(ctx, res, row)
+	} else {
+		app.decorateSharedResult(ctx, r, res, row, userID)
+	}
+	app.deps.RenderFragment(w, "market_appraise.html", "ap-result", &appraiseView{Result: res})
+}
+
 func (app *page) handleAppraiseShare(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PublicShell(ctx)}
@@ -1522,21 +2130,11 @@ func (app *page) handleAppraiseShare(w http.ResponseWriter, r *http.Request) {
 		app.deps.Render(ctx, w, http.StatusInternalServerError, "market_appraise.html", data)
 		return
 	}
-	app.attachHubStrip(ctx, storedSnapshot(row), res)
-	res.Shared = true
-	res.ShareURL = "/market/appraise/s/" + row.ShareToken + "/"
-	res.RepriceURL = "/market/appraise/s/" + row.ShareToken + "/reprice"
+	app.decorateSharedResult(ctx, r, res, row, userID)
 	if row.IsAnonymous {
 		if err := app.queries.TouchUserAppraisalByToken(ctx, token); err != nil {
 			logging.Errorf("appraisal: touch %s: %v", token, err)
 		}
-		if app.anonHistory().Has(ctx, r, token) {
-			res.CanDelete = true
-			res.DeleteURL = "/market/appraise/s/" + token + "/delete"
-		}
-	} else if userID > 0 && row.UserID == userID {
-		res.CanDelete = true
-		res.DeleteURL = "/market/appraise/" + strconv.FormatInt(row.ID, 10) + "/delete"
 	}
 	view := app.consoleView(ctx, data, app.storedBasis(ctx, row))
 	view.Result = res

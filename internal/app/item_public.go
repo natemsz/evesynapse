@@ -44,7 +44,7 @@ type publicHubPrice struct {
 // region names resolved in the same read, and derives both the
 // named hub rows and The Forge's region ID from it: one stats
 // read per render, no per-region lookups.
-func (app *Application) publicTypeMarket(ctx context.Context, typeID int64) (hubs []publicHubPrice, forgeRegion int64) {
+func (app *Application) publicTypeMarket(ctx context.Context, typeID int64) (hubs []publicHubPrice, historyRegion int64) {
 	rows, err := app.queries.ListPublicHubStats(ctx, typeID)
 	if err != nil {
 		logging.Errorf("public item %d: hub stats: %v", typeID, err)
@@ -57,12 +57,13 @@ func (app *Application) publicTypeMarket(ctx context.Context, typeID int64) (hub
 	for _, row := range rows {
 		region := row.RegionName
 		if region == "" {
-			region = "Region #" + idString(row.RegionID)
+			if name, ok := marketStaticRegionName(row.RegionID); ok {
+				region = name
+			} else {
+				region = "Region #" + idString(row.RegionID)
+			}
 		}
-		if region == "The Forge" && forgeRegion == 0 {
-			forgeRegion = row.RegionID
-		}
-		if !want[region] {
+		if !want[region] && row.RegionID != globalMarketRegion {
 			continue
 		}
 		hub := publicHubPrice{Region: region, sell: row.BestSell, buy: row.BestBuy}
@@ -79,11 +80,17 @@ func (app *Application) publicTypeMarket(ctx context.Context, typeID int64) (hub
 			hubs = append(hubs, hub)
 		}
 	}
-	if forgeRegion == 0 && len(rows) > 0 {
-		forgeRegion = rows[0].RegionID
+	// The history region is where the item trades (The Forge first,
+	// then most units a day), never the lowest region id: a type with
+	// no trades anywhere charts The Forge's value line instead
+	// (attachValueHistory), not an empty Derelik.
+	if traded, err := app.queries.ListTypeTradedRegions(ctx, typeID); err != nil {
+		logging.Errorf("public item %d: traded regions: %v", typeID, err)
+	} else if len(traded) > 0 {
+		historyRegion = traded[0].RegionID
 	}
 	markBestHubs(hubs)
-	return hubs, forgeRegion
+	return hubs, historyRegion
 }
 
 // markBestHubs flags the cheapest sell and the highest buy among

@@ -11,9 +11,10 @@
   <p class="ap-intro prose">Paste a list of items (a fit, a cargo scan, an asset window, a loot haul) and every line is priced from The Forge's swept prices and EveSynapse's own stored estimates. Each price says where it came from and when it was current. Lines that cannot be priced say so; nothing is filled in with a guess. Up to 1,000 lines at a time.</p>
   <div class="ap-samples">
     <span class="ap-samples-lbl">Load a sample paste:</span>
-    <button type="button" class="ap-samplebtn" data-ap-sample="haul">Faction &amp; T2 Loot Haul (Default)</button>
-    <button type="button" class="ap-samplebtn" data-ap-sample="eft">[EFT Fit] Ishtar + BPC + Abyssal</button>
-    <button type="button" class="ap-samplebtn" data-ap-sample="moon">Moon Survey + Mineral Batch</button>
+    <button type="button" class="ap-samplebtn" data-ap-sample="haul">Faction &amp; T2 Loot Haul</button>
+    <button type="button" class="ap-samplebtn" data-ap-sample="eft">[EFT Fit] Ishtar</button>
+    <button type="button" class="ap-samplebtn" data-ap-sample="bpc">BPC + Abyssal List</button>
+    <button type="button" class="ap-samplebtn" data-ap-sample="moon">Moon Survey</button>
   </div>
 </div>
 
@@ -24,7 +25,7 @@
 </div>
 {{end}}
 <div class="ap-bench{{if and (not .Result) (not .Reprocess)}} solo{{end}}"{{if .Result}} data-ap-view="result"{{end}}>
-<section class="l-panel ap-form">
+<section class="l-panel l-focus ap-form">
   <form method="post" action="/market/appraise/">
     <div class="ap-chips" aria-hidden="true">
       <span class="ap-chip">Cargo / Assets</span>
@@ -80,7 +81,7 @@ Pyerite 250000</pre>
         </div>
         <div class="ap-pfield">
           <label class="ap-label" for="ap-mode">Pricing basis</label>
-          <select id="ap-mode" name="mode"><option value="sell"{{if eq .Basis.Mode "sell"}} selected{{end}}>Worth</option><option value="buy"{{if eq .Basis.Mode "buy"}} selected{{end}}>Instant sale</option><option value="split"{{if eq .Basis.Mode "split"}} selected{{end}}>Split</option></select>
+          <select id="ap-mode" name="mode"><option value="sell"{{if eq .Basis.Mode "sell"}} selected{{end}}>Cost to buy</option><option value="buy"{{if eq .Basis.Mode "buy"}} selected{{end}}>Instant sale</option><option value="mark"{{if eq .Basis.Mode "mark"}} selected{{end}}>Estimated value</option><option value="split"{{if eq .Basis.Mode "split"}} selected{{end}}>Split</option></select>
         </div>
         <div class="ap-pfield">
           <div class="ap-lrow">
@@ -99,16 +100,57 @@ Pyerite 250000</pre>
   </form>
 </section>
 
-{{if .Result}}
-{{$r := .Result}}
-<div class="ap-right">
+{{if .Result}}{{template "ap-result" .}}{{end}}
+</div>
+
+{{if .Saved}}
+<section class="l-panel ap-saved" id="ap-saved">
+  <div class="ap-saved-head">
+    <h3 class="ap-saved-title">{{if .SignedIn}}Your appraisals{{else}}Your recent appraisals{{end}} ({{.SavedTotal}} stored)</h3>
+    <label class="ap-hidefailed"><input type="checkbox" data-ap-hidefailed> Hide 0.00 ISK failed pastes</label>
+  </div>
+  <div class="tw">
+  <table>
+    <thead><tr><th>Priced at</th><th>Hub &amp; basis</th><th class="ap-r">Total value</th><th>Coverage</th><th></th></tr></thead>
+    <tbody>
+    {{range .Saved}}
+      <tr{{if .Failed}} data-ap-failed="1"{{end}}>
+        <td>{{if .Anon}}<a class="ap-when" href="{{.ShareURL}}">{{.Created}}</a>{{else}}<a class="ap-when" href="/market/appraise/?a={{.ID}}">{{.Created}}</a>{{end}}</td>
+        <td>{{if .Basis}}{{.Basis}}{{else}}—{{end}}</td>
+        <td class="ap-r"><span class="ap-num strong">{{.Total}} ISK</span></td>
+        <td><span class="ap-cov{{if lt .Priced .TotalLn}} part{{end}}">{{if eq .Priced .TotalLn}}✓ {{end}}{{.Priced}} of {{.TotalLn}} lines priced</span></td>
+        <td class="ap-r"><a class="btn small" href="{{.ShareURL}}">Share</a>{{if not .Anon}} <form class="ap-inlineform" method="post" action="/market/appraise/{{.ID}}/reprice"><button class="btn small" type="submit">Re-price</button></form>{{end}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{if or .SavedNewerURL .SavedOlderURL}}
+  <nav class="l-pager" aria-label="Saved appraisals pages">
+    {{if .SavedNewerURL}}<a class="btn btn-quiet sm l-pager-btn" href="{{.SavedNewerURL}}#ap-saved" data-land-target="ap-saved">Newer</a>{{else}}<span class="btn btn-quiet sm l-pager-btn is-disabled" aria-disabled="true">Newer</span>{{end}}
+    {{if .SavedOlderURL}}<a class="btn btn-quiet sm l-pager-btn" href="{{.SavedOlderURL}}#ap-saved" data-land-target="ap-saved">Older</a>{{else}}<span class="btn btn-quiet sm l-pager-btn is-disabled" aria-disabled="true">Older</span>{{end}}
+  </nav>
+  {{end}}
+  {{if not .SignedIn}}<p><small>Appraisals you make while signed out are kept for 180 days after they were last viewed, then deleted.</small></p>{{end}}
+</section>
+{{end}}
+
+{{end}}
+</div>
+{{end}}
+
+{{/* The result panel: the page renders it, and while any line is
+   still reading its rolls it polls its own fragment (live region),
+   which renders this same define. */}}
+{{define "ap-result"}}{{$r := .Result}}
+<div class="ap-right"{{if $r.LiveURL}} data-live-region{{if $r.RollsPending}} data-poll-url="{{$r.LiveURL}}"{{end}} data-poll-state="{{if $r.RollsPending}}pending{{else}}done{{end}}"{{end}}>
 {{if or $r.Created $r.Shared}}
 <div class="l-panel ap-linkbar">
   <div class="ap-linkmain">{{if $r.Shared}}<span class="ap-priced">Shared appraisal, priced {{$r.Created}}. Prices are the ones stored when it was run; they are not recomputed here.</span>{{else}}<span class="ap-priced">Priced {{$r.Created}}</span> <span class="ap-sharebox"><a class="ap-shareurl" href="{{$r.ShareURL}}">{{$r.ShareURL}}</a><button class="btn small" type="button" data-copy data-copy-text="{{$r.ShareURL}}">Copy link</button></span>{{end}}</div>
   <div class="ap-linkacts">
     {{if $r.RepriceURL}}<form class="ap-reprice" method="post" action="{{$r.RepriceURL}}">
       <input type="hidden" name="hub" value="{{$r.Basis.RegionID}}">
-      <select name="mode" aria-label="Re-price basis"><option value="sell"{{if eq $r.Basis.Mode "sell"}} selected{{end}}>Worth</option><option value="buy"{{if eq $r.Basis.Mode "buy"}} selected{{end}}>Instant sale</option><option value="split"{{if eq $r.Basis.Mode "split"}} selected{{end}}>Split</option></select>
+      <select name="mode" aria-label="Re-price basis"{{if $r.HasModes}} data-ap-basis-switch{{end}}><option value="sell"{{if eq $r.Basis.Mode "sell"}} selected{{end}}>Cost to buy</option><option value="buy"{{if eq $r.Basis.Mode "buy"}} selected{{end}}>Instant sale</option><option value="mark"{{if eq $r.Basis.Mode "mark"}} selected{{end}}>Estimated value</option><option value="split"{{if eq $r.Basis.Mode "split"}} selected{{end}}>Split</option></select>
       <input type="number" name="pct" min="50" max="200" step="1" value="{{$r.Basis.Percent}}" aria-label="Re-price percent">
       <button class="btn small" type="submit">Re-price as New</button>
     </form>{{end}}
@@ -118,16 +160,11 @@ Pyerite 250000</pre>
 {{end}}
 
 <div class="ap-hud">
-  <div class="l-panel ap-card hero">
-    <div class="ap-ck"><span>{{$r.BasisLabel}}</span><button class="ap-copybtn" type="button" data-copy data-copy-text="{{$r.TotalRaw}}" title="Copy total" aria-label="Copy total"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
-    <div class="ap-cv">{{$r.TotalValue}} ISK</div>
-    <div class="ap-cs"><span>{{$r.CompactTotal}} ISK</span>{{if ne $r.Basis.Percent 100.0}}<span class="ap-pctflag">@ {{$r.Basis.Percent}}% basis</span>{{end}}</div>
-  </div>
-  <div class="l-panel ap-card"{{if $r.BuyRaw}} data-ap-buy-raw="{{$r.BuyRaw}}"{{end}}>
-    <div class="ap-ck"><span>Typical buy value</span>{{if $r.BuyRaw}}<button class="ap-copybtn" type="button" data-copy data-copy-text="{{$r.BuyRaw}}" title="Copy buy total" aria-label="Copy buy total"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>{{end}}</div>
-    <div class="ap-cv">{{if $r.BuyValue}}{{$r.BuyValue}} ISK{{else}}—{{end}}</div>
-    <div class="ap-cs">{{if $r.BuyRatio}}Buy/Sell ratio: <span class="ap-accent">{{$r.BuyRatio}}</span>{{else if not $r.BuyValue}}No typical buys on the priced lines{{end}}</div>
-  </div>
+  {{range $r.Cards}}<div class="l-panel ap-card{{if .Active}} hero{{end}}" data-ap-card="{{.Mode}}" data-ap-text="{{.Text}}">
+    <div class="ap-ck"><span>{{.Label}}</span>{{if .Raw}}<button class="ap-copybtn" type="button" data-copy data-copy-text="{{.Raw}}" title="Copy {{.Label}} total" aria-label="Copy {{.Label}} total"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>{{end}}</div>
+    <div class="ap-cv">{{if .Value}}{{.Value}} ISK{{else}}—{{end}}</div>
+    <div class="ap-cs">{{$r.Basis.HubName}}{{if ne $r.Basis.Percent 100.0}} <span class="ap-pctflag">@ {{$r.Basis.Percent}}% basis</span>{{end}}</div>
+  </div>{{end}}
   <div class="l-panel ap-card">
     <div class="ap-ck"><span>Total cargo volume</span></div>
     <div class="ap-cv">{{if $r.TotalVol}}{{$r.TotalVol}} m³{{else}}—{{end}}</div>
@@ -140,12 +177,12 @@ Pyerite 250000</pre>
   </div>
 </div>
 
-<p class="ap-coverage">Priced {{$r.Priced}} of {{$r.Total}} lines{{if $r.TierMix}} · {{$r.TierMix}}{{end}}{{if $r.BasisText}}<br><small>{{$r.BasisText}}</small>{{end}}{{if $r.BuyValue}}<br><small>Buying those lines at {{$r.Basis.HubName}}'s typical buy prices comes to {{$r.BuyValue}} ISK (typical buys on {{$r.BuyLines}} of the priced lines).</small>{{end}}</p>
+<p class="ap-coverage">Priced {{$r.Priced}} of {{$r.Total}} lines{{if $r.TierMix}} · {{$r.TierMix}}{{end}}{{if $r.BasisText}}<br><small data-ap-basis-text>{{$r.BasisText}}</small>{{end}}</p>
 
 {{if $r.HubStrip}}
 <div class="l-panel ap-hubpanel">
-  <span class="ap-hubstrip-label">At each hub's typical sell:</span>
-  <div class="ap-hubs">{{range $r.HubStrip}}<form class="ap-hubform" method="post" action="{{$r.RepriceURL}}"><input type="hidden" name="hub" value="{{.RegionID}}"><button class="{{.BtnClass}}" type="submit">{{.Hub}} {{.Total}} ISK{{if .Delta}} <span class="ap-hub-delta">({{.Delta}})</span>{{end}}</button></form>{{end}}</div>
+  <span class="ap-hubstrip-label" data-ap-hub-label>{{$r.HubStripLabel}}</span>
+  <div class="ap-hubs">{{range $r.HubStrip}}<form class="ap-hubform" method="post" action="{{$r.RepriceURL}}"><input type="hidden" name="hub" value="{{.RegionID}}"><input type="hidden" name="mode" value="{{$r.Basis.Mode}}" data-ap-mode-field><button class="{{.BtnClass}}" type="submit"{{if .Sell.Total}} data-ap-hub data-ht-sell="{{.Sell.Total}}" data-hd-sell="{{.Sell.Delta}}" data-ht-buy="{{.Buy.Total}}" data-hd-buy="{{.Buy.Delta}}" data-ht-split="{{.Split.Total}}" data-hd-split="{{.Split.Delta}}" data-ht-mark="{{.Mark.Total}}" data-hd-mark="{{.Mark.Delta}}"{{end}}>{{.Hub}} <span data-ap-hub-total>{{.Total}} ISK</span><span data-ap-hub-delta class="ap-hub-delta">{{if .Delta}}({{.Delta}}){{end}}</span></button></form>{{end}}</div>
 </div>
 {{end}}
 
@@ -209,20 +246,21 @@ Pyerite 250000</pre>
     <thead><tr><th>Item</th><th class="ap-r">Qty</th><th class="ap-r">Unit price</th><th class="ap-r">Line total</th><th class="ap-r">Volume</th><th>Basis &amp; freshness</th><th>As of</th></tr></thead>
     <tbody>
     {{range $r.Lines}}
-      <tr>
-        <td><a href="/market/?type={{.TypeID}}">{{.Name}}</a>{{if .Note}}<br><small>{{.Note}}</small>{{end}}{{if .SharePct}}<div class="ap-bar" data-w="{{.SharePct}}"></div>{{end}}</td>
+      <tr{{if $r.HasModes}} data-ap-row data-u-sell="{{.Sell.Unit}}" data-v-sell="{{.Sell.Value}}" data-t-sell="{{.Sell.Tier}}" data-u-buy="{{.Buy.Unit}}" data-v-buy="{{.Buy.Value}}" data-t-buy="{{.Buy.Tier}}" data-u-split="{{.Split.Unit}}" data-v-split="{{.Split.Value}}" data-t-split="{{.Split.Tier}}" data-u-mark="{{.Mark.Unit}}" data-v-mark="{{.Mark.Value}}" data-t-mark="{{.Mark.Tier}}"{{end}}>
+        <td><a href="{{if .ItemHref}}{{.ItemHref}}{{else}}/market/?type={{.TypeID}}{{end}}">{{.Name}}</a>{{if and .Note (not .Priced)}}<br><small>{{.Note}}</small>{{end}}{{if .SharePct}}<div class="ap-bar {{geo "w" .SharePct}}"></div>{{end}}</td>
         <td class="ap-r" data-th="Qty">{{.Qty}}</td>
-        {{if .Priced}}<td class="ap-r" data-th="Unit price"><span class="ap-num">{{.UnitPrice}}</span></td><td class="ap-r" data-th="Line total"><span class="ap-num strong">{{.LineValue}}</span></td>{{else}}<td class="ap-r" data-th="Unit price">—</td><td class="ap-r" data-th="Line total">—</td>{{end}}
+        {{if .Priced}}<td class="ap-r" data-th="Unit price"><span class="ap-num" data-ap-unit>{{.UnitFig}}</span></td><td class="ap-r" data-th="Line total"><span class="ap-num strong" data-ap-value>{{.LineValue}}</span></td>{{else}}<td class="ap-r" data-th="Unit price"><span class="ap-num" data-ap-unit>—</span></td><td class="ap-r" data-th="Line total"><span class="ap-num strong" data-ap-value>—</span></td>{{end}}
         <td class="ap-r" data-th="Volume">{{if .LineVol}}{{.LineVol}} m³{{if .UnitVol}}<br><small>{{.UnitVol}} m³ each</small>{{end}}{{else}}—{{end}}</td>
-        <td data-th="Basis &amp; freshness">{{.TierLabel}}{{if .AskNote}}<br><small class="ap-asks">{{.AskNote}}</small>{{end}}</td>
+        <td data-th="Basis &amp; freshness"><span data-ap-tier>{{.TierLabel}}</span>{{if .Fixed}}<br><small>Same in every basis</small>{{end}}{{if .AskNote}}<br><small class="ap-asks">{{.AskNote}}</small>{{end}}</td>
         <td data-th="As of">{{.AsOf}}</td>
       </tr>
+      {{if .Rolls.Rows}}<tr class="ap-rolls"><td colspan="7">{{template "ui-rolls" .Rolls}}</td></tr>{{end}}
     {{end}}
     </tbody>
   </table>
   </div>
   {{end}}
-  <div class="ap-total">{{if $r.TotalVol}}<span class="ap-vol">Total volume {{$r.TotalVol}} m³{{if $r.ISKPerM3}} · {{$r.ISKPerM3}} ISK/m³{{end}}</span>{{end}}<span class="ap-total-label">Total value</span><span class="ap-total-fig">{{$r.TotalValue}} ISK</span></div>
+  <div class="ap-total">{{if $r.TotalVol}}<span class="ap-vol">Total volume {{$r.TotalVol}} m³{{if $r.ISKPerM3}} · {{$r.ISKPerM3}} ISK/m³{{end}}</span>{{end}}<span class="ap-total-label">Total value</span><span class="ap-total-fig" data-ap-total>{{$r.TotalValue}} ISK</span></div>
   {{if $r.Unresolved}}
   <p><strong>These lines could not be priced:</strong></p>
   <ul class="ap-unresolved">
@@ -252,36 +290,5 @@ Pyerite 250000</pre>
   {{if and $r.Multisell (not .Reprocess)}}<button class="btn small" type="button" data-copy data-copy-from="ap-multisell">Copy multi-sell</button>{{end}}
   {{if $r.ShareURL}}<button class="btn small" type="button" data-copy data-copy-text="{{$r.ShareURL}}">Copy link</button>{{end}}
 </div>
-</div>
-{{end}}
-</div>
-
-{{if .Saved}}
-<section class="l-panel ap-saved">
-  <div class="ap-saved-head">
-    <h3 class="ap-saved-title">{{if .SignedIn}}Your appraisals{{else}}Your recent appraisals{{end}} ({{len .Saved}} stored)</h3>
-    <label class="ap-hidefailed"><input type="checkbox" data-ap-hidefailed> Hide 0.00 ISK failed pastes</label>
-  </div>
-  <div class="tw">
-  <table>
-    <thead><tr><th>Priced at</th><th>Hub &amp; basis</th><th class="ap-r">Total value</th><th>Coverage</th><th></th></tr></thead>
-    <tbody>
-    {{range .Saved}}
-      <tr{{if .Failed}} data-ap-failed="1"{{end}}>
-        <td>{{if .Anon}}<a class="ap-when" href="{{.ShareURL}}">{{.Created}}</a>{{else}}<a class="ap-when" href="/market/appraise/?a={{.ID}}">{{.Created}}</a>{{end}}</td>
-        <td>{{if .Basis}}{{.Basis}}{{else}}—{{end}}</td>
-        <td class="ap-r"><span class="ap-num strong">{{.Total}} ISK</span></td>
-        <td><span class="ap-cov{{if lt .Priced .TotalLn}} part{{end}}">{{if eq .Priced .TotalLn}}✓ {{end}}{{.Priced}} of {{.TotalLn}} lines priced</span></td>
-        <td class="ap-r"><a class="btn small" href="{{.ShareURL}}">Share</a>{{if not .Anon}} <form class="ap-inlineform" method="post" action="/market/appraise/{{.ID}}/reprice"><button class="btn small" type="submit">Re-price</button></form>{{end}}</td>
-      </tr>
-    {{end}}
-    </tbody>
-  </table>
-  </div>
-  {{if not .SignedIn}}<p><small>Appraisals you make while signed out are kept for 180 days after they were last viewed, then deleted.</small></p>{{end}}
-</section>
-{{end}}
-
-{{end}}
 </div>
 {{end}}

@@ -168,7 +168,8 @@ SELECT contract_id, region_id, type, issuer_id, issuer_corporation_id,
     days_to_complete, items_state, last_cycle, first_seen, last_seen,
     offered_value, want_value, deal_ratio, priced_lines, total_lines,
     tier_mix, priced_at, items_attempts, items_error,
-    departed_at, depart_kind, items_stored_at, offered_cost, want_cost
+    departed_at, depart_kind, items_stored_at, offered_cost, want_cost,
+    offered_buy, want_buy, deal_evidence
 FROM pub_contracts
 WHERE contract_id = $1 AND departed_at IS NULL;
 
@@ -185,7 +186,7 @@ WHERE contract_id = $1 AND departed_at IS NULL;
 -- selection for good.
 -- name: ListPublicContractsPendingItems :many
 SELECT contract_id, type FROM pub_contracts
-WHERE items_state = 'pending' AND departed_at IS NULL
+WHERE items_state = 'pending' AND departed_at IS NULL AND date_expired > now()
 ORDER BY date_issued DESC, contract_id DESC
 LIMIT $1;
 
@@ -194,6 +195,31 @@ INSERT INTO pub_contract_items (
     record_id, contract_id, type_id, item_id, quantity, is_included,
     is_blueprint_copy, runs, material_efficiency, time_efficiency)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+ON CONFLICT (record_id) DO NOTHING;
+
+-- name: InsertPublicContractItemsBatch :exec
+INSERT INTO pub_contract_items (
+    record_id, contract_id, type_id, item_id, quantity, is_included,
+    is_blueprint_copy, runs, material_efficiency, time_efficiency)
+SELECT u.record_id, sqlc.arg(contract_id)::bigint, u.type_id,
+       NULLIF(u.item_id, 0), u.quantity, u.is_included, u.is_blueprint_copy,
+       CASE WHEN u.has_runs THEN u.runs END,
+       CASE WHEN u.has_me THEN u.me END,
+       CASE WHEN u.has_te THEN u.te END
+FROM (
+    SELECT unnest(sqlc.arg(record_ids)::bigint[]) AS record_id,
+           unnest(sqlc.arg(type_ids)::bigint[]) AS type_id,
+           unnest(sqlc.arg(item_ids)::bigint[]) AS item_id,
+           unnest(sqlc.arg(quantities)::bigint[]) AS quantity,
+           unnest(sqlc.arg(is_includeds)::boolean[]) AS is_included,
+           unnest(sqlc.arg(is_blueprint_copies)::boolean[]) AS is_blueprint_copy,
+           unnest(sqlc.arg(has_runs)::boolean[]) AS has_runs,
+           unnest(sqlc.arg(runs)::bigint[]) AS runs,
+           unnest(sqlc.arg(has_mes)::boolean[]) AS has_me,
+           unnest(sqlc.arg(mes)::bigint[]) AS me,
+           unnest(sqlc.arg(has_tes)::boolean[]) AS has_te,
+           unnest(sqlc.arg(tes)::bigint[]) AS te
+) u
 ON CONFLICT (record_id) DO NOTHING;
 
 -- A list that lands as stored is stamped (schema 138): the
@@ -259,6 +285,16 @@ INSERT INTO pub_contract_bids (bid_id, contract_id, amount, date_bid)
 VALUES ($1, $2, $3, $4)
 ON CONFLICT (bid_id) DO NOTHING;
 
+-- name: InsertPublicContractBidsBatch :exec
+INSERT INTO pub_contract_bids (bid_id, contract_id, amount, date_bid)
+SELECT u.bid_id, sqlc.arg(contract_id)::bigint, u.amount, u.date_bid
+FROM (
+    SELECT unnest(sqlc.arg(bid_ids)::bigint[]) AS bid_id,
+           unnest(sqlc.arg(amounts)::float8[]) AS amount,
+           unnest(sqlc.arg(date_bids)::timestamptz[]) AS date_bid
+) u
+ON CONFLICT (bid_id) DO NOTHING;
+
 -- name: ListPublicContractBids :many
 SELECT bid_id, contract_id, amount, date_bid FROM pub_contract_bids
 WHERE contract_id = $1
@@ -286,6 +322,7 @@ SELECT i.item_id, i.type_id, i.contract_id,
 FROM pub_contract_items i
 JOIN pub_contracts c ON c.contract_id = i.contract_id
 LEFT JOIN abyssal_probes p ON p.item_id = i.item_id
+    AND (p.is_dynamic OR p.type_id = i.type_id)
 WHERE i.item_id IS NOT NULL AND p.item_id IS NULL
   AND c.departed_at IS NULL
   AND EXISTS (SELECT 1 FROM abyssal_mappings m
@@ -293,10 +330,41 @@ WHERE i.item_id IS NOT NULL AND p.item_id IS NULL
 ORDER BY c.date_issued DESC, c.contract_id DESC, i.item_id DESC
 LIMIT $1;
 
+-- name: ListAbyssalProbeCandidatesSince :many
+-- ListAbyssalProbeCandidates for the listings whose items were stored
+-- at or after stored_since: new candidates only appear when a
+-- contract's items are stored, so the probe pass reads these between
+-- its full reads (pub_contracts_warm.go). The full read walks every
+-- live listing (430 ms on prod, usually to find nothing); this one
+-- reads the few contracts stored since, through
+-- pub_contracts_items_stored_idx. Run it with custom plans: a cached
+-- generic plan walks every live listing by issue date instead.
+SELECT i.item_id, i.type_id, i.contract_id,
+    c.type, c.price, c.region_id, c.start_location_id,
+    c.date_expired, c.first_seen
+FROM pub_contract_items i
+JOIN pub_contracts c ON c.contract_id = i.contract_id
+LEFT JOIN abyssal_probes p ON p.item_id = i.item_id
+    AND (p.is_dynamic OR p.type_id = i.type_id)
+WHERE i.item_id IS NOT NULL AND p.item_id IS NULL
+  AND c.departed_at IS NULL
+  AND c.items_stored_at >= sqlc.arg(stored_since)::timestamptz
+  AND EXISTS (SELECT 1 FROM abyssal_mappings m
+              WHERE m.resulting_type_id = i.type_id)
+ORDER BY c.date_issued DESC, c.contract_id DESC, i.item_id DESC
+LIMIT sqlc.arg(max_rows)::bigint;
+
 -- name: InsertAbyssalProbe :exec
+-- One row per item: a hit always wins, and a miss replaces an earlier
+-- miss (a pasted link can name the wrong type for a real item, so a
+-- miss only speaks for the type it was asked with).
 INSERT INTO abyssal_probes (item_id, type_id, is_dynamic, probed_at)
 VALUES ($1, $2, $3, $4)
-ON CONFLICT (item_id) DO NOTHING;
+ON CONFLICT (item_id) DO UPDATE SET
+    type_id = EXCLUDED.type_id,
+    is_dynamic = EXCLUDED.is_dynamic,
+    probed_at = EXCLUDED.probed_at
+WHERE EXCLUDED.is_dynamic OR NOT abyssal_probes.is_dynamic;
 
 -- An instance's rolls never change: the first fetch is the
 -- row; later sightings of the same instance only move
@@ -489,17 +557,31 @@ ORDER BY first_seen_at, contract_id;
 -- name: ListPublicContractsDueAppraisal :many
 SELECT contract_id FROM pub_contracts
 WHERE items_state = 'stored' AND departed_at IS NULL
-  AND (priced_at IS NULL OR priced_at < sqlc.arg(cutoff)::timestamptz OR offered_cost IS NULL)
+  AND (priced_at IS NULL OR priced_at < sqlc.arg(cutoff)::timestamptz OR offered_cost IS NULL OR offered_buy IS NULL)
 ORDER BY priced_at ASC NULLS FIRST, contract_id ASC
 LIMIT sqlc.arg(max_rows)::bigint;
 
--- name: UpdatePublicContractItemAppraisal :exec
-UPDATE pub_contract_items
-SET unit_price = sqlc.narg(unit_price)::double precision,
-    line_value = sqlc.narg(line_value)::double precision,
-    price_tier = sqlc.arg(price_tier)::text,
-    price_asof = sqlc.narg(price_asof)::timestamptz
-WHERE record_id = sqlc.arg(record_id)::bigint;
+-- name: UpdatePublicContractItemAppraisals :exec
+-- One contract's priced lines in one statement (a statement per line
+-- was millions of calls a day). An unpriced line (priced false)
+-- stores no price; a line already stored as priced is not written.
+UPDATE pub_contract_items i
+SET unit_price = n.unit_price, line_value = n.line_value,
+    price_tier = n.price_tier, price_asof = n.price_asof
+FROM (
+    SELECT u.record_id, u.price_tier,
+        CASE WHEN u.priced THEN u.unit_price END AS unit_price,
+        CASE WHEN u.priced THEN u.line_value END AS line_value,
+        CASE WHEN u.priced THEN u.price_asof END AS price_asof
+    FROM (
+        SELECT unnest(sqlc.arg(record_ids)::bigint[]) AS record_id, unnest(sqlc.arg(priced)::boolean[]) AS priced,
+            unnest(sqlc.arg(unit_prices)::float8[]) AS unit_price, unnest(sqlc.arg(line_values)::float8[]) AS line_value,
+            unnest(sqlc.arg(price_asofs)::timestamptz[]) AS price_asof, unnest(sqlc.arg(price_tiers)::text[]) AS price_tier
+    ) u
+) n
+WHERE i.record_id = n.record_id
+  AND (i.unit_price, i.line_value, i.price_tier, i.price_asof)
+      IS DISTINCT FROM (n.unit_price, n.line_value, n.price_tier, n.price_asof);
 
 -- name: UpdatePublicContractAppraisal :exec
 UPDATE pub_contracts
@@ -507,7 +589,10 @@ SET offered_value = sqlc.arg(offered_value)::double precision,
     want_value = sqlc.arg(want_value)::double precision,
     offered_cost = sqlc.arg(offered_cost)::double precision,
     want_cost = sqlc.arg(want_cost)::double precision,
+    offered_buy = sqlc.arg(offered_buy)::double precision,
+    want_buy = sqlc.arg(want_buy)::double precision,
     deal_ratio = sqlc.narg(deal_ratio)::double precision,
+    deal_evidence = sqlc.arg(deal_evidence)::text,
     priced_lines = sqlc.arg(priced_lines)::bigint,
     total_lines = sqlc.arg(total_lines)::bigint,
     tier_mix = sqlc.arg(tier_mix)::text,
@@ -537,6 +622,20 @@ FROM abyssal_items
 WHERE item_id = ANY(sqlc.arg(item_ids)::bigint[])
 ORDER BY item_id;
 
+-- name: ListAbyssalMappingsByTypes :many
+-- Mutaplasmid mappings matching either the mutated resulting type or an
+-- applicable base type, ordered by lowest meta level then type ID so a
+-- missed item link resolves a deterministic base type.
+SELECT m.resulting_type_id, m.applicable_type_id,
+    COALESCE(t.name, '')::text AS applicable_name
+FROM abyssal_mappings m
+LEFT JOIN sde_types t ON t.type_id = m.applicable_type_id
+LEFT JOIN sde_type_attributes a ON a.type_id = m.applicable_type_id AND a.attribute_id = 633
+WHERE m.resulting_type_id = ANY(sqlc.arg(type_ids)::bigint[])
+   OR m.applicable_type_id = ANY(sqlc.arg(type_ids)::bigint[])
+GROUP BY m.resulting_type_id, m.applicable_type_id, t.name, a.value
+ORDER BY m.resulting_type_id, COALESCE(a.value, 999), m.applicable_type_id;
+
 -- The regions the search can offer: the ones holding live
 -- contracts, with the SDE's name where it is known.
 -- name: ListPublicContractRegions :many
@@ -561,8 +660,8 @@ SELECT c.contract_id, c.region_id, c.type, c.issuer_id,
     c.start_location_id, c.end_location_id, c.date_issued,
     c.date_expired, c.days_to_complete, c.items_state,
     c.last_cycle, c.first_seen, c.last_seen,
-    c.offered_value, c.want_value, c.deal_ratio, c.priced_lines,
-    c.total_lines, c.tier_mix, c.priced_at,
+    c.offered_value, c.want_value, c.deal_ratio, c.deal_evidence, c.priced_lines,
+    c.total_lines, c.tier_mix, c.priced_at, c.offered_cost, c.want_cost,
     (SELECT COALESCE(MAX(b.amount), 0)::double precision FROM pub_contract_bids b
       WHERE b.contract_id = c.contract_id) AS top_bid,
     (SELECT COUNT(*) FROM pub_contract_bids b
@@ -704,7 +803,9 @@ WHERE c.departed_at IS NULL
                        AND COALESCE((a.percentiles ->> CAST(w.attribute_id AS text))::double precision, -1)
                              >= sqlc.arg(ab_pos_min)::double precision))))
   AND (NOT sqlc.arg(deals_only)::boolean
-       OR (c.deal_ratio IS NOT NULL AND c.deal_ratio <= 0.85))
+       OR (c.deal_ratio IS NOT NULL
+           AND c.deal_ratio <= 0.85
+           AND c.deal_evidence IN ('order_book', 'confirmed_sale', 'likely_sale', 'abyssal')))
   AND (NOT sqlc.arg(exclude_undockable)::boolean
        OR c.start_location_id IN (SELECT station_id FROM sde_stations)
        OR c.start_location_id IN (SELECT structure_id FROM public_structures))
@@ -732,9 +833,9 @@ ORDER BY
        CASE WHEN c.type = 'courier' THEN c.reward ELSE c.price END END DESC NULLS LAST,
   CASE WHEN sqlc.arg(sort)::text = 'margin_desc' THEN
        CASE WHEN c.type = 'courier' THEN c.offered_value - c.reward
-            ELSE c.offered_value - c.price END
+            ELSE COALESCE(c.offered_cost, c.offered_value) - c.price END
        END DESC NULLS LAST,
-  CASE WHEN sqlc.arg(sort)::text = 'value_desc' THEN c.offered_value END DESC NULLS LAST,
+  CASE WHEN sqlc.arg(sort)::text = 'value_desc' THEN COALESCE(c.offered_cost, c.offered_value) END DESC NULLS LAST,
   CASE WHEN sqlc.arg(sort)::text = 'deal_asc' THEN c.deal_ratio END ASC NULLS LAST,
   CASE WHEN sqlc.arg(sort)::text = 'expiry_asc' THEN c.date_expired END ASC NULLS LAST,
   CASE WHEN sqlc.arg(sort)::text = 'reward_desc' THEN c.reward END DESC NULLS LAST,
@@ -885,7 +986,9 @@ WHERE c.departed_at IS NULL
                        AND COALESCE((a.percentiles ->> CAST(w.attribute_id AS text))::double precision, -1)
                              >= sqlc.arg(ab_pos_min)::double precision))))
   AND (NOT sqlc.arg(deals_only)::boolean
-       OR (c.deal_ratio IS NOT NULL AND c.deal_ratio <= 0.85))
+       OR (c.deal_ratio IS NOT NULL
+           AND c.deal_ratio <= 0.85
+           AND c.deal_evidence IN ('order_book', 'confirmed_sale', 'likely_sale', 'abyssal')))
   AND (NOT sqlc.arg(exclude_undockable)::boolean
        OR c.start_location_id IN (SELECT station_id FROM sde_stations)
        OR c.start_location_id IN (SELECT structure_id FROM public_structures))
@@ -944,6 +1047,16 @@ SELECT u, sqlc.arg(refreshed_at)::timestamptz
 FROM unnest(sqlc.arg(ids)::bigint[]) AS u
 ON CONFLICT (structure_id) DO UPDATE SET refreshed_at = EXCLUDED.refreshed_at;
 
+-- Check which of the given player structure IDs appear in the
+-- mirrored public_structures set (schema 068), in one batched read.
+-- name: HasPublicStructures :one
+SELECT EXISTS (SELECT 1 FROM public_structures)::boolean;
+
+-- name: ListPublicStructureIDsIn :many
+SELECT structure_id
+FROM public_structures
+WHERE structure_id = ANY(sqlc.arg(ids)::bigint[]);
+
 -- ---------------------------------------------------------------------
 -- Roll ranges (schema 055), kept filled by the SDE importer.
 -- ---------------------------------------------------------------------
@@ -953,6 +1066,65 @@ SELECT mutator_type_id, attribute_id, min_mult, max_mult, sde_build
 FROM abyssal_ranges
 WHERE mutator_type_id = $1
 ORDER BY attribute_id;
+
+-- name: ListAbyssalRangesWithAttrForMutator :many
+SELECT r.attribute_id, r.min_mult, r.max_mult,
+       COALESCE(NULLIF(a.display_name, ''), a.name, '')::text AS attr_label,
+       COALESCE(a.name, '')::text AS attr_name,
+       COALESCE(a.high_is_good, 1)::bigint AS high_is_good,
+       COALESCE(a.category_id, 0)::bigint AS attr_category_id
+FROM abyssal_ranges r
+LEFT JOIN sde_attribute_types a ON a.attribute_id = r.attribute_id
+WHERE r.mutator_type_id = $1
+ORDER BY r.attribute_id;
+
+-- name: ListAbyssalMappingsByMutator :many
+SELECT m.applicable_type_id,
+       COALESCE(at.name, '')::text AS applicable_name,
+       m.resulting_type_id,
+       COALESCE(rt.name, '')::text AS resulting_name
+FROM abyssal_mappings m
+LEFT JOIN sde_types at ON at.type_id = m.applicable_type_id
+LEFT JOIN sde_types rt ON rt.type_id = m.resulting_type_id
+WHERE m.mutator_type_id = $1
+ORDER BY at.name ASC, m.applicable_type_id ASC
+LIMIT sqlc.arg(row_limit)::bigint OFFSET sqlc.arg(row_offset)::bigint;
+
+-- name: CountAbyssalMappingsByMutator :one
+SELECT COUNT(*) FROM abyssal_mappings WHERE mutator_type_id = $1;
+
+-- name: ListAbyssalMutatorsForResult :many
+SELECT DISTINCT m.mutator_type_id,
+       COALESCE(mt.name, '')::text AS mutator_name
+FROM abyssal_mappings m
+LEFT JOIN sde_types mt ON mt.type_id = m.mutator_type_id
+WHERE m.resulting_type_id = $1
+ORDER BY mutator_name ASC, m.mutator_type_id ASC
+LIMIT 30;
+
+-- name: ListAbyssalSourcesForResult :many
+SELECT DISTINCT m.applicable_type_id,
+       COALESCE(at.name, '')::text AS applicable_name
+FROM abyssal_mappings m
+LEFT JOIN sde_types at ON at.type_id = m.applicable_type_id
+WHERE m.resulting_type_id = $1
+ORDER BY applicable_name ASC, m.applicable_type_id ASC
+LIMIT sqlc.arg(row_limit)::bigint OFFSET sqlc.arg(row_offset)::bigint;
+
+-- name: CountAbyssalSourcesForResult :one
+SELECT COUNT(DISTINCT applicable_type_id) FROM abyssal_mappings WHERE resulting_type_id = $1;
+
+-- name: ListAbyssalMappingsByApplicable :many
+SELECT m.mutator_type_id,
+       COALESCE(mt.name, '')::text AS mutator_name,
+       m.resulting_type_id,
+       COALESCE(rt.name, '')::text AS resulting_name
+FROM abyssal_mappings m
+LEFT JOIN sde_types mt ON mt.type_id = m.mutator_type_id
+LEFT JOIN sde_types rt ON rt.type_id = m.resulting_type_id
+WHERE m.applicable_type_id = $1
+ORDER BY mt.name ASC, m.mutator_type_id ASC
+LIMIT 30;
 
 -- name: CountAbyssalRanges :one
 SELECT COUNT(*) FROM abyssal_ranges;
@@ -980,6 +1152,24 @@ ORDER BY family, attribute_id;
 -- still holding a live sighting. Departed items stay frozen until a
 -- new listing opens. Grouped by family so each batch touches few
 -- families and corpus lookups stay selective.
+-- name: ListAbyssalItemsForScoringByIDs :many
+-- Named stored items for an immediate score (an appraisal that just
+-- read their rolls); same columns as ListAbyssalItemsDueScoring.
+SELECT item_id, type_id, source_type_id, mutator_type_id, attributes
+FROM abyssal_items
+WHERE item_id = ANY(sqlc.arg(item_ids)::bigint[])
+ORDER BY item_id;
+
+-- name: GetNewestAbyssalItemID :one
+-- The highest stored mutated item ID: item IDs come from one rising
+-- counter, so a pasted ID far above it cannot be a real item yet.
+SELECT COALESCE(MAX(item_id), 0)::bigint FROM abyssal_items;
+
+-- name: ListAbyssalProbesByItems :many
+SELECT item_id, type_id, is_dynamic, probed_at
+FROM abyssal_probes
+WHERE item_id = ANY(sqlc.arg(item_ids)::bigint[]);
+
 -- name: ListAbyssalItemsDueScoring :many
 WITH unscored AS (
     SELECT item_id, type_id, source_type_id, mutator_type_id, attributes,
@@ -1061,7 +1251,10 @@ SELECT DISTINCT source_type_id FROM abyssal_items
 WHERE mutator_type_id = $1 AND source_type_id > 0
 ORDER BY source_type_id;
 
+-- The item's estimate, and its day in the value history (schema
+-- 240): the day's last value, low and high, and the last range.
 -- name: UpdateAbyssalItemEstimate :exec
+WITH u AS (
 UPDATE abyssal_items SET
     family              = sqlc.arg(family)::text,
     score               = sqlc.narg(score)::double precision,
@@ -1085,15 +1278,63 @@ UPDATE abyssal_items SET
     market_calib        = sqlc.arg(market_calib)::double precision,
     market_basis        = sqlc.arg(market_basis)::text,
     scored_at           = sqlc.arg(scored_at)::timestamptz
-WHERE item_id = sqlc.arg(item_id)::bigint;
+WHERE item_id = sqlc.arg(item_id)::bigint
+RETURNING item_id, est_value, est_low, est_high, scored_at
+)
+INSERT INTO abyssal_item_values_daily AS d (item_id, day, value, low, high, range_low, range_high, updated_at)
+SELECT u.item_id, (u.scored_at AT TIME ZONE 'UTC')::date, u.est_value, u.est_value, u.est_value, u.est_low, u.est_high, u.scored_at
+FROM u WHERE u.est_value IS NOT NULL
+ON CONFLICT (item_id, day) DO UPDATE SET
+    value      = excluded.value,
+    low        = LEAST(d.low, excluded.value),
+    high       = GREATEST(d.high, excluded.value),
+    range_low  = excluded.range_low,
+    range_high = excluded.range_high,
+    updated_at = excluded.updated_at;
+
+-- One rolled item's value history since a day, oldest first: at
+-- most a year of rows (the table keeps no more).
+-- name: ListAbyssalItemValuesDaily :many
+SELECT day, value, low, high, range_low, range_high
+FROM abyssal_item_values_daily
+WHERE item_id = sqlc.arg(item_id)::bigint AND day >= sqlc.arg(since)::date
+ORDER BY day;
+
+-- One rolled item's listings for its page, newest first: every
+-- contract it was seen in, how each ended, and whether the
+-- contract is still stored (its page exists).
+-- name: ListAbyssalItemListings :many
+SELECT s.contract_id, s.contract_type, s.price, s.region_id, s.location_id,
+    s.first_seen_at, s.last_seen_at, s.departed_at, s.depart_kind, s.sold_at,
+    s.bid_count, s.top_bid,
+    (c.contract_id IS NOT NULL)::boolean AS stored
+FROM abyssal_sightings s
+LEFT JOIN pub_contracts c ON c.contract_id = s.contract_id
+WHERE s.item_id = sqlc.arg(item_id)::bigint
+ORDER BY s.first_seen_at DESC, s.contract_id DESC
+LIMIT 100;
+
+-- name: PruneAbyssalItemValuesDaily :exec
+DELETE FROM abyssal_item_values_daily WHERE day < sqlc.arg(before)::date;
 
 -- A fresh score or estimate makes the contracts holding the
 -- item due for repricing on the next appraisal pass.
 -- name: TouchPublicContractsForItemIDs :exec
-UPDATE pub_contracts SET priced_at = NULL
-WHERE departed_at IS NULL AND contract_id IN (
-    SELECT contract_id FROM pub_contract_items
-    WHERE item_id = ANY(sqlc.arg(item_ids)::bigint[]));
+-- Rows are locked in contract id order, the order the sweep's page
+-- upsert writes them in (publicContractPageParams), so the two cannot
+-- deadlock; a contract already waiting for appraisal is left alone.
+WITH target AS (
+    SELECT c.contract_id FROM pub_contracts c
+    WHERE c.departed_at IS NULL AND c.priced_at IS NOT NULL
+      AND c.contract_id IN (
+        SELECT i.contract_id FROM pub_contract_items i
+        WHERE i.item_id = ANY(sqlc.arg(item_ids)::bigint[]))
+    ORDER BY c.contract_id
+    FOR UPDATE OF c
+)
+UPDATE pub_contracts p SET priced_at = NULL
+FROM target t
+WHERE p.contract_id = t.contract_id;
 
 -- name: ListAbyssalFamilies :many
 SELECT DISTINCT family FROM abyssal_items
@@ -1192,58 +1433,6 @@ LEFT JOIN sde_attribute_types at ON at.attribute_id = fm.attribute_id
 WHERE ta.value <> 0
 ORDER BY fm.family, fm.attribute_id, ta.value;
 
--- ---------------------------------------------------------------------
--- Blueprint copy medians (schema 061): the worker's pass
--- distills the live corpus into one stored median ask per
--- (blueprint type, runs); the appraisal core reads the stored
--- rows and nothing else, and a copy line prices from them or
--- not at all.
--- ---------------------------------------------------------------------
-
--- The candidate medians over the live corpus: item-exchange
--- contracts whose ONE stored item row is an included copy
--- with known runs, asked above zero. A multi-line contract's
--- price is not a price for its copy, and a wanted copy was
--- never offered at the contract's price, so both stay out.
--- The minimum sample is the caller's: groups thinner than it
--- store nothing.
--- name: ListBlueprintCopyMedianCandidates :many
-SELECT i.type_id AS type_id, i.runs AS runs,
-    percentile_cont(0.5) WITHIN GROUP (ORDER BY c.price) AS median_price,
-    COUNT(*) AS sample_count
-FROM pub_contract_items i
-JOIN pub_contracts c ON c.contract_id = i.contract_id
-WHERE c.type = 'item_exchange'
-  AND c.departed_at IS NULL
-  AND c.price > 0
-  AND i.is_included
-  AND i.is_blueprint_copy
-  AND i.runs IS NOT NULL AND i.runs > 0
-  AND i.quantity = 1
-  AND NOT EXISTS (SELECT 1 FROM pub_contract_items x
-                  WHERE x.contract_id = i.contract_id AND x.record_id <> i.record_id)
-GROUP BY i.type_id, i.runs
-HAVING COUNT(*) >= sqlc.arg(min_sample)::bigint;
-
--- name: DeleteBlueprintCopyMedians :exec
-DELETE FROM blueprint_copy_medians;
-
--- name: InsertBlueprintCopyMedian :exec
-INSERT INTO blueprint_copy_medians (type_id, runs, median_price, sample_count, computed_at)
-VALUES ($1, $2, $3, $4, $5);
-
--- The stored rows' as-of: the copy-median pass recomputes at
--- most once per its refresh age, judged by this stamp. No
--- rows yet answers no row, which the caller reads as never.
--- name: GetBlueprintCopyMediansStamp :one
-SELECT computed_at FROM blueprint_copy_medians
-ORDER BY computed_at DESC
-LIMIT 1;
-
--- name: ListBlueprintCopyMediansForTypes :many
-SELECT type_id, runs, median_price, sample_count, computed_at
-FROM blueprint_copy_medians
-WHERE type_id = ANY(sqlc.arg(type_ids)::bigint[]);
 
 -- A finished contract seen on the public crawl: its abyssal
 -- sightings become confirmed sales (schema 070).

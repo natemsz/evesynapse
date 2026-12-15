@@ -154,13 +154,12 @@ func (app *Application) runWorker(ctx context.Context) {
 	// the market lane's first sweep compares against them.
 	app.restoreHubBooks(ctx)
 
-	// The search index builds once here, at startup, so the
-	// first search after a restart reads memory instead of
-	// waiting for a user to trigger the build. The build runs
-	// in the background; searches before it lands serve SQL.
-	// Low-RAM mode skips it (kickSearchIndexBuild returns at
-	// once there).
-	app.kickSearchIndexBuild()
+	// The search index and entity directory build together once
+	// at startup so the pilot, corporation and alliance tables are
+	// read and decoded once instead of twice. The build runs in
+	// the background; lookups before it lands serve SQL, and
+	// low-RAM mode skips it.
+	app.kickSearchAndDirectoryBuild()
 
 	// The market stat pack builds in the background at startup as
 	// well (market_stat_pack.go): renders before it lands serve
@@ -175,131 +174,96 @@ func (app *Application) runWorker(ctx context.Context) {
 	// (sde_memory.go).
 	app.kickSDETopologyBuild()
 
-	// Entity directory builds in the background at startup as well
-	// (entity_directory.go).
-	app.kickEntityDirectoryBuild()
-
 	// The two loops below run beside the minute cycle. runWorker
 	// waits for them on the way out, so when it returns the whole
 	// worker has stopped and Close may close the database handles
 	// without any pass still querying them.
 	var children sync.WaitGroup
-	children.Add(15)
 
 	// The public killmail stream (killfeed.go) is its own paced
 	// loop: one file every 100 ms while kills arrive, six seconds
 	// while it waits for the next.
-	go func() {
-		defer children.Done()
+	children.Go(func() {
 		runGuarded("killfeed", func() { app.runKillfeed(ctx) })
-	}()
+	})
 
 	// The pilot activity backfill (pilot_activity.go) works
 	// through the pilots intel readings have met, one at a time,
 	// at zKillboard's pace.
-	go func() {
-		defer children.Done()
+	children.Go(func() {
 		runGuarded("pilot backfill", func() { app.runPilotBackfill(ctx) })
-	}()
+	})
 
 	// The corporation killboard backfill (corp_backfill.go)
 	// works through the corporations profiles and killmail pages
 	// have met, one at a time, at the same pace.
-	go func() {
-		defer children.Done()
+	children.Go(func() {
 		runGuarded("corp backfill", func() { app.runCorpBackfill(ctx) })
-	}()
-
-	// The attacker restore (killboard_restore.go) reads back from
-	// ESI the attacker rows pruned before the stats fold counted
-	// their ships.
-	go func() {
-		defer children.Done()
-		runGuarded("killboard restore", func() { app.runKillAttackerRestore(ctx) })
-	}()
-
-	// The stats rebuild (killboard_rebuild.go) runs at once: kills,
-	// losses, ISK and systems need only the permanent involvement
-	// record.
-	go func() {
-		defer children.Done()
-		runGuarded("killboard stats rebuild", func() { app.runKillStatsRebuild(ctx) })
-	}()
-
-	// The archive restore (killboard_archive.go) adds the ships flown
-	// of kills counted without attacker rows, from the daily killmail
-	// archives, after the rebuild.
-	go func() {
-		defer children.Done()
-		runGuarded("killboard archive", func() { app.runKillArchiveRestore(ctx) })
-	}()
+	})
 
 	// The residue step (residue_model.go) reads what settled
 	// reports left unparsed, one report at a time, on the local
 	// reader, so a slow pass never competes with the web tier.
-	go func() {
-		defer children.Done()
+	children.Go(func() {
 		runGuarded("residue step", func() { app.runResidueWorker(ctx) })
-	}()
+	})
 
 	// The game log readers (battle_queue.go) read the logs the
 	// upload form and Axon queue for battle reports.
-	go func() {
-		defer children.Done()
+	children.Go(func() {
 		n := battleLogReaders(app.cfg.battleLogReaders)
 		runGuarded("battle log readers", func() { app.battleQueue().run(ctx, n, app.readBattleJob) })
-	}()
+	})
 
 	// SDE maintenance runs alongside the ESI cycle: a first import
 	// when the static-data tables are empty, then update checks
 	// after each downtime, see sdeMaintenance in sde.go. It
 	// only ever starts background operations, so it never delays
 	// snapshot refreshes.
-	go func() {
-		defer children.Done()
+	children.Go(func() {
 		runGuarded("SDE maintenance", func() { app.sdeMaintenance(ctx) })
-	}()
+	})
 
 	// The urgent want drain polls the want queues every few
 	// seconds so a click that outruns proactive coverage fills in
 	// within seconds instead of waiting for the minute cycle.
-	go func() {
-		defer children.Done()
+	children.Go(func() {
 		app.runUrgentDrain(ctx)
-	}()
+	})
 
 	// The Tranquility status refresh (intel.go) keeps the stored
 	// server status on its own minute ticker, off the cycle, so
 	// the status verdict recovers with ESI instead of with the
 	// next completed cycle.
-	go func() {
-		defer children.Done()
+	children.Go(func() {
 		runGuarded("server status refresh", func() { app.runServerStatusRefresh(ctx) })
-	}()
+	})
 
 	// The public sweep lanes (market_lanes.go): hub order books and
 	// public contracts, each on ESI's own cache windows and off the
 	// cycle, so a long sweep never holds the cycle behind it.
-	go func() {
-		defer children.Done()
+	children.Go(func() {
 		app.runMarketLane(ctx)
-	}()
-	go func() {
-		defer children.Done()
+	})
+	children.Go(func() {
 		app.runContractLane(ctx)
-	}()
+	})
 	// The history lane (market_history_lane.go): every swept pair's
 	// daily history, kept current beside the sweeps.
-	go func() {
-		defer children.Done()
+	children.Go(func() {
 		app.runHistoryLane(ctx)
-	}()
+	})
 	// Running fleets (fleet_read.go), read every minute whatever the
 	// character pass is doing.
-	go func() {
-		defer children.Done()
+	children.Go(func() {
 		app.runFleetLane(ctx)
-	}()
+	})
+	// The heap watchdog (admin_memory.go): writes a pprof heap profile
+	// to disk if live heap use crosses the memory limit, before an OOM
+	// kill erases the evidence.
+	children.Go(func() {
+		runGuarded("heap watchdog", func() { app.runHeapWatchdog(ctx) })
+	})
 	defer func() {
 		children.Wait()
 		logging.Infof("worker: stopped")
@@ -311,6 +275,9 @@ func (app *Application) runWorker(ctx context.Context) {
 	defer cycle.Stop()
 	defer heartbeat.Stop()
 	defer sdeTick.Stop()
+	// The Go runtime's figures go out with the heartbeat, each
+	// against the last (worker_timing.go).
+	runtimeLast := readRuntimeSample()
 
 	// First pass right away so a cold start doesn't wait a minute for
 	// fresh data.
@@ -322,6 +289,9 @@ func (app *Application) runWorker(ctx context.Context) {
 			return
 		case <-heartbeat.C:
 			logging.Infof("worker: alive")
+			runtimeNow := readRuntimeSample()
+			logging.Infof("worker: runtime: %s", runtimeNow.since(runtimeLast))
+			runtimeLast = runtimeNow
 		case <-sdeTick.C:
 			runGuarded("SDE maintenance", func() { app.sdeMaintenance(ctx) })
 		case <-cycle.C:
@@ -340,6 +310,7 @@ func (app *Application) refreshCycle(ctx context.Context) {
 	// the banner's own count only ever settles the scope it is
 	// asked about (worker_pagewants.go).
 	app.sweepPageWants(time.Now())
+	app.maybeEnforceAllowedMemberships(ctx)
 
 	clock := newPhaseClock(time.Now())
 	app.updateWorkerStatus(func(s *workerStatus) {
@@ -481,6 +452,7 @@ func (app *Application) refreshCycle(ctx context.Context) {
 		// The contests moved: fights open and end (sov_fights.go).
 		app.syncSovFights(ctx)
 	}
+	clock.mark("places and sov", time.Now())
 
 	// The character pass, several characters at a time
 	// (worker_lanes.go).
@@ -521,6 +493,9 @@ func (app *Application) refreshCycle(ctx context.Context) {
 	// worth first, from what is left of the allowance (foresight.go).
 	app.foreseeWars(ctx, time.Now())
 	c.pass("warming ahead of a page view", func() (int, bool) {
+		if app.warmingPaused() {
+			return 0, false
+		}
 		return app.foresightSpend(ctx, c.allowance, time.Now())
 	})
 	clock.mark("foresight", time.Now())
@@ -570,6 +545,7 @@ func (app *Application) refreshCycle(ctx context.Context) {
 	timing.Took, timing.Phases = time.Since(clock.start), clock.phases
 	timing.Fetches, timing.Deferred = c.allowance.used(app.fetchesPerCycle()), c.deferred
 	timing.RateHeld = c.rateHeld
+	timing.CharacterBreakdown = c.times.summary()
 	timing.Budgets = app.esi.TakeRateBudgets()
 	app.recordWorkerTiming(timing)
 	// The analytics flush rides the cycle's end: the per-minute
@@ -615,6 +591,9 @@ type cycleState struct {
 	current       int64
 	characterHeld bool
 	rateHeld      int
+	// times is how long the character pass spent in each part
+	// (worker_timing.go), for the overrun log.
+	times characterPassTimes
 }
 
 // pass runs one piece of the cycle, unless ESI has already said to
@@ -693,6 +672,17 @@ func (c *cycleState) refreshCharacter(ctx context.Context, ch db.Character) bool
 	}
 	ctx = esi.WithCharacter(ctx, ch.CharacterID)
 
+	// Each part's time goes to the cycle's character breakdown
+	// (worker_timing.go).
+	began := time.Now()
+	lap := began
+	step := func(name string) {
+		now := time.Now()
+		c.times.add(name, now.Sub(lap))
+		lap = now
+	}
+	defer func() { c.times.character(ch.CharacterID, time.Since(began)) }()
+
 	// How often this character's data is refreshed follows how
 	// recently anyone looked at its account (worker_tiers.go). With
 	// nothing due it is left alone, before its token is touched.
@@ -700,6 +690,7 @@ func (c *cycleState) refreshCharacter(ctx context.Context, ch db.Character) bool
 	tier := app.tierOf(ch, now)
 	fresh, coreDue := c.coreFreshness(ctx, ch, tier, now)
 	further := app.activity.furtherDue(ch.CharacterID, tierFurtherHold(tier), now)
+	step("due checks")
 	if !coreDue && !further {
 		return true
 	}
@@ -709,13 +700,16 @@ func (c *cycleState) refreshCharacter(ctx context.Context, ch db.Character) bool
 	// login, and fetching would only fail three more times.
 	// (A definitive rejection parks the character inside
 	// validAccessToken, see auth_links.go.)
-	if _, err := app.validAccessToken(ctx, ch); err != nil {
+	_, err := app.validAccessToken(ctx, ch)
+	step("token")
+	if err != nil {
 		logging.Warnf("worker: token for character %d unusable: %v", ch.CharacterID, err)
 		c.failed++
 		return false
 	}
 
 	c.refreshCoreSnapshots(ctx, ch, fresh)
+	step("core")
 	if !further {
 		return true
 	}
@@ -727,6 +721,7 @@ func (c *cycleState) refreshCharacter(ctx context.Context, ch db.Character) bool
 	c.characterPass("warming killmail details", ch, func() (int, bool) {
 		return app.warmKillmailDetails(ctx, ch)
 	})
+	step("killmails")
 
 	// Corporation datasets: the corp_* snapshots behind the
 	// corporation subpages, plus the details behind the corp's
@@ -742,6 +737,7 @@ func (c *cycleState) refreshCharacter(ctx context.Context, ch db.Character) bool
 		}
 		return stored + warmed, limited
 	})
+	step("corp")
 
 	// Economy datasets: the wallet/orders/
 	// contracts/industry snapshots, plus the contract item
@@ -754,6 +750,7 @@ func (c *cycleState) refreshCharacter(ctx context.Context, ch db.Character) bool
 		}
 		return stored + warmed, limited
 	})
+	step("economy")
 
 	// Datasets: planetary industry (colonies +
 	// layouts, planets_worker.go) and mail/calendar/contacts
@@ -764,9 +761,11 @@ func (c *cycleState) refreshCharacter(ctx context.Context, ch db.Character) bool
 	c.characterPass("refreshing planetary industry", ch, func() (int, bool) {
 		return app.refreshPlanetarySnapshots(ctx, ch, c.allowance)
 	})
+	step("planets")
 	c.characterPass("refreshing mail/calendar/contacts", ch, func() (int, bool) {
 		return app.refreshCommsSnapshots(ctx, ch, c.allowance)
 	})
+	step("comms")
 
 	// The names players gave their ships and containers, for the
 	// Assets page (char_assets_names_worker.go). At most one call per
@@ -774,30 +773,36 @@ func (c *cycleState) refreshCharacter(ctx context.Context, ch db.Character) bool
 	c.characterPass("warming asset names", ch, func() (int, bool) {
 		return app.warmCharacterAssetNames(ctx, ch)
 	})
+	step("asset names")
 
 	// Daily wallet history (schema 019): record today from
 	// the snapshots just stored. Pure local reads, no fetch
 	// budget spent, no extra ESI calls.
 	app.sampleWalletHistory(ctx, ch, time.Now())
+	step("wallet history")
 
 	// Per-location asset values (schema 119): fold the asset
 	// snapshot just stored into the Assets page directory's
 	// rows, at the same house prices as the net worth sample.
 	app.refreshAssetLocationValues(ctx, ch)
+	step("asset values")
 
 	// Blueprint buildability (schema 122): judge each owned
 	// blueprint against the skill and asset snapshots just stored.
 	app.refreshBlueprintBuildable(ctx, ch)
+	step("blueprints")
 
 	// Doctrine readiness (schema 183): which of the account's
 	// pilots can fly each fit of its doctrines, against the skill
 	// snapshots just stored.
 	app.refreshDoctrineReadiness(ctx, ch.UserID)
+	step("doctrines")
 
 	// Profit ledger (schema 104): fold the journal, transaction and
 	// job snapshots just stored into the durable ledger and its
 	// attribution, after the day's net worth sample it reads.
 	app.refreshProfitLedger(ctx, ch, time.Now())
+	step("ledger")
 	return true
 }
 
@@ -928,16 +933,6 @@ func (c *cycleState) refreshPublicData(ctx context.Context, characters []db.Char
 	})
 	clock.mark("abyssal scoring", time.Now())
 
-	// Blueprint copy medians (schema 061): the stored per-
-	// (type, runs) median ask of single-copy contracts, the
-	// one price a blueprint copy may take. Recomputed ahead
-	// of the appraisal pass on its own hourly stamp, from the
-	// stored corpus alone.
-	c.pass("computing blueprint copy medians", func() (int, bool) {
-		return app.refreshBlueprintCopyMedians(ctx), false
-	})
-	clock.mark("blueprint medians", time.Now())
-
 	// Contract appraisal (schema 056): prices the due slice of
 	// stored contract lines from stored pricing inputs alone
 	// (appraisal.go), so the search pages only ever read
@@ -1008,6 +1003,11 @@ func (c *cycleState) warmNames(ctx context.Context, characters []db.Character) {
 	// snapshots, so renders resolve from memory/DB only. Bounded
 	// per cycle; whatever doesn't fit converges over later cycles.
 	budget := &warmBudget{left: maxWarmLookupsPerCycle}
+	ids := make([]int64, len(characters))
+	for i, ch := range characters {
+		ids[i] = ch.CharacterID
+	}
+	app.nameMarks.prune(ids)
 	if !c.limited {
 		for _, ch := range characters {
 			if ctx.Err() != nil {
@@ -1340,16 +1340,39 @@ func guardedWarm(ctx context.Context, id int64, work func(context.Context, int64
 // structure-name queue, see structures.go, never fetched here;
 // pages render "Structure #<id>" until the queue lands a name.)
 func (app *Application) warmCharacterNames(ctx context.Context, ch db.Character, budget *warmBudget) int {
-	snaps, err := app.queries.ListSnapshotsByCharacter(ctx, ch.CharacterID)
+	// Which snapshots changed since the last complete pass harvested
+	// them (nameHarvestMarks): only those are read with their payloads
+	// and decoded. The names an unchanged snapshot refers to were
+	// resolved by that pass.
+	meta, err := app.queries.ListSnapshotMetaByCharacter(ctx, ch.CharacterID)
 	if err != nil {
 		logging.Errorf("worker: warm names for character %d: list snapshots: %v", ch.CharacterID, err)
 		return 0
 	}
+	now := time.Now()
+	present := make(map[string]time.Time, len(meta))
+	var changed []string
+	for _, m := range meta {
+		present[m.Kind] = m.FetchedAt
+		if !app.nameMarks.fresh(ch.CharacterID, m.Kind, m.FetchedAt, now) {
+			changed = append(changed, m.Kind)
+		}
+	}
+	var snaps []db.CharacterSnapshot
+	if len(changed) > 0 {
+		snaps, err = app.queries.ListSnapshotsForKinds(ctx, db.ListSnapshotsForKindsParams{CharacterID: ch.CharacterID, Kinds: changed})
+		if err != nil {
+			logging.Errorf("worker: warm names for character %d: read snapshots: %v", ch.CharacterID, err)
+			return 0
+		}
+	}
 
 	// What the snapshots refer to (worker_name_harvest.go).
 	harvest := &nameHarvest{app: app, characterID: ch.CharacterID, wants: newNameWants()}
+	harvested := make(map[string]bool, len(snaps))
 	for _, snap := range snaps {
 		harvest.snapshot(ctx, snap)
+		harvested[snap.Kind] = true
 	}
 	wants := harvest.wants
 
@@ -1394,6 +1417,12 @@ func (app *Application) warmCharacterNames(ctx context.Context, ch db.Character,
 		if budget.stopped() {
 			break
 		}
+	}
+	// Only a pass that ran to the end inside the budget marks what it
+	// harvested; a cut-short pass leaves the marks, so the next cycle
+	// reads those snapshots again and finishes their names.
+	if !budget.stopped() {
+		app.nameMarks.record(ch.CharacterID, present, harvested, now)
 	}
 	return resolved
 }

@@ -23,9 +23,10 @@ func TestAggregateFiguresAreTheUnionOfOrders(t *testing.T) {
 	domain := newHubBook([][]esi.MarketOrder{{order(4, 4, 60008494, false), order(5, 100, 60000002, false), order(6, 2, 60000002, true)}})
 	books := map[int64]*hubBook{10000002: forge, 10000043: domain}
 
-	st, top := typeFigures(aggregateBook(books, false).types[34])
-	if st.sell.Median != 5.5 || st.sell.Best != 4 || st.sell.Far != 100 || st.sell.Orders != 4 {
-		t.Errorf("Universe sell side = median %v best %v far %v orders %d, want 5.5, 4, 100, 4", st.sell.Median, st.sell.Best, st.sell.Far, st.sell.Orders)
+	// The typical leaves the 100 ISK ask out (trimSide); Far keeps it.
+	st, top := typeFigures(aggregateBook(books, false).types[34], typeAnchors{}, 1)
+	if st.sell.Median != 5 || st.sell.Best != 4 || st.sell.Far != 100 || st.sell.Orders != 4 {
+		t.Errorf("Universe sell side = median %v best %v far %v orders %d, want 5, 4, 100, 4", st.sell.Median, st.sell.Best, st.sell.Far, st.sell.Orders)
 	}
 	if st.buy.Best != 3 || st.buy.Orders != 2 {
 		t.Errorf("Universe buy side = best %v orders %d, want 3, 2", st.buy.Best, st.buy.Orders)
@@ -81,8 +82,8 @@ func TestMadeUpRegionsNeverReachESI(t *testing.T) {
 		}
 	}
 	now := time.Now().UTC()
-	seedTFRegionStat(t, app, db.UpsertMarketRegionStatParams{RegionID: marketUniverseRegion, TypeID: 34, TypicalSell: 5, UpdatedAt: now})
-	seedTFRegionStat(t, app, db.UpsertMarketRegionStatParams{RegionID: 10000002, TypeID: 34, TypicalSell: 5, UpdatedAt: now})
+	seedTFRegionStat(t, app, db.UpsertMarketRegionStatParams{RegionID: marketUniverseRegion, TypeID: 34, UpdatedAt: now})
+	seedTFRegionStat(t, app, db.UpsertMarketRegionStatParams{RegionID: 10000002, TypeID: 34, UpdatedAt: now})
 	if err := q.UpsertMarketHistoryWant(ctx, db.UpsertMarketHistoryWantParams{RegionID: marketUniverseRegion, TypeID: 34, LastRequestedAt: now, Priority: wantOrbit}); err != nil {
 		t.Fatalf("seed want: %v", err)
 	}

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -209,6 +210,9 @@ type colonyRow struct {
 	On         bool
 	Soonest    *extractorRow // the extractor whose program ends first
 	Schematics string        // what the factories make, joined
+	// SimHref opens the colony as it runs now in the PI Planner's
+	// colony view (piplanner.HandleViewColony).
+	SimHref string
 }
 
 // planetsView is the Planets page body for one character.
@@ -348,6 +352,7 @@ func (app *Application) colonyRowsFor(ctx context.Context, ch db.Character, now 
 			Owner:   ch.Name,
 			OwnerID: ch.CharacterID,
 			Key:     strconv.FormatInt(ch.CharacterID, 10) + "-" + strconv.FormatInt(colony.PlanetID, 10),
+			SimHref: "/industry/pi/colony-view?character=" + strconv.FormatInt(ch.CharacterID, 10) + "&planet=" + strconv.FormatInt(colony.PlanetID, 10),
 		}
 		if id, ok := planetTypeIDs[colony.PlanetType]; ok {
 			row.Image = "https://images.evetech.net/types/" + strconv.FormatInt(id, 10) + "/icon?size=64"
@@ -454,12 +459,7 @@ func (app *Application) colonyLayoutRows(ctx context.Context, layout esi.PlanetL
 
 // displayPlanetType renders ESI's lowercase planet-type enum the
 // way the game capitalizes it.
-func displayPlanetType(raw string) string {
-	if raw == "" {
-		return ""
-	}
-	return strings.ToUpper(raw[:1]) + raw[1:]
-}
+func displayPlanetType(raw string) string { return module.DisplayPlanetType(raw) }
 
 // piNotEnabled reports whether PI is dark for this character
 // because its login lacks the planetary scope: known recorded

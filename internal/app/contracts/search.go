@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"evesynapse/internal/eveimg"
+	"evesynapse/internal/itemsheet"
 	"fmt"
 	json "github.com/goccy/go-json"
 	"math"
@@ -42,6 +43,7 @@ import (
 	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/pricing"
 )
 
 // openWindowScope is the enhancement scope this module
@@ -128,7 +130,7 @@ var searchSorts = []struct{ Key, Label string }{
 	{"margin_desc", "Highest net spread (ISK)"},
 	{"price_asc", "Price, low to high"},
 	{"price_desc", "Price, high to low"},
-	{"value_desc", "Appraised value, high to low"},
+	{"value_desc", "Cost to buy, high to low"},
 	{"expiry_asc", "Ending soonest"},
 	{"reward_desc", "Courier reward, high to low"},
 	{"reward_m3_desc", "Courier reward per m3"},
@@ -140,6 +142,19 @@ var searchSorts = []struct{ Key, Label string }{
 // numbers. The
 // contract search queries hold the same line in SQL.
 const DealMaxRatio = 0.85
+
+// dealEvidenceNote returns the plain-English reason an under-85% contract
+// shows as "Estimated deal" rather than "Deal".
+func dealEvidenceNote(evidence string) string {
+	switch evidence {
+	case pricing.EvidenceAskOnly:
+		return "Valued from contract asks"
+	case pricing.EvidenceEstimate:
+		return "Valued from estimates"
+	default:
+		return ""
+	}
+}
 
 func validSort(key string) bool {
 	for _, s := range searchSorts {
@@ -668,7 +683,10 @@ func blueprintNote(it db.PubContractItem) string {
 	}
 	note := fmt.Sprintf("%s · ME %d · TE %d", kind, it.MaterialEfficiency.Int64, it.TimeEfficiency.Int64)
 	if it.Runs.Valid && it.Runs.Int64 > 0 {
-		note += fmt.Sprintf(" · %d runs", it.Runs.Int64)
+		note += fmt.Sprintf(" · %d run", it.Runs.Int64)
+		if it.Runs.Int64 != 1 {
+			note += "s"
+		}
 	}
 	return note
 }
@@ -714,34 +732,39 @@ type searchRow struct {
 	BPPillSpecs string // "ME 10% / TE 20%"
 	// Price block: exchanges show the ask, auctions the
 	// standing bid (or starting price), couriers the reward.
-	PriceLabel  string
-	Price       string
-	Buyout      string // auction buyout, short format, "" when none
-	Value       string // appraised offered value, "" until appraised
-	ValueNote   string // "collateral" / "Not appraised yet"
-	PricedText  string // "priced N of M lines", appraised rows
-	IsDeal      bool
-	DealPct     int    // discount percent against our value, when IsDeal
-	Spread      string // "+N" ISK the value beats the ask by, "-N" when it falls short, "" when none
-	SpreadNeg   bool   // the spread is a shortfall, painted in the negative tone
-	PricedLine  int64
-	TotalLine   int64
-	Location    module.PlaceRef
-	Abyssal     *rowAbyssal
-	Reward      string
-	Collateral  string
-	VolumeText  string // courier pill: "58,500 m³"
-	IskPerM3    string // courier pill: reward per m3, no separators
-	IssuerName  string
-	IssuerID    int64
-	IssuerCorp  bool
-	RegionName  string
-	SecText     string
-	SecTier     int
-	SecKnown    bool
-	ExpiresText string
-	IssuedAgo   string
-	CopyText    string // the EVE Notepad contract link
+	PriceLabel          string
+	Price               string
+	Buyout              string // auction buyout, short format, "" when none
+	Value               string // what buying the offered items on the market costs now (cost to buy), the estimated value before that is stored; "" until appraised
+	EstValue            string // the offered items' estimated value, beside the cost to buy
+	ValueNote           string // "collateral" / "Not appraised yet"
+	PricedText          string // "priced N of M lines", appraised rows
+	IsDeal              bool
+	IsEstimatedDeal     bool
+	DealPct             int    // discount percent against our value, when IsDeal or IsEstimatedDeal
+	DealEvidenceNote    string // plain-English reason when IsEstimatedDeal
+	Spread              string // "+N" ISK the value beats the ask by, "-N" when it falls short, "" when none
+	SpreadNeg           bool   // the spread is a shortfall, painted in the negative tone
+	PricedLine          int64
+	TotalLine           int64
+	Location            module.PlaceRef
+	LocationIsStructure bool
+	LocationNotPublic   bool
+	Abyssal             *rowAbyssal
+	Reward              string
+	Collateral          string
+	VolumeText          string // courier pill: "58,500 m³"
+	IskPerM3            string // courier pill: reward per m3, no separators
+	IssuerName          string
+	IssuerID            int64
+	IssuerCorp          bool
+	RegionName          string
+	SecText             string
+	SecTier             int
+	SecKnown            bool
+	ExpiresText         string
+	IssuedAgo           string
+	CopyText            string // the EVE Notepad contract link
 }
 
 type regionOption struct {
@@ -1492,9 +1515,19 @@ func (app *mod) buildSearchView(ctx context.Context, q url.Values) *searchView {
 		names[id] = app.deps.TypeNameOrID(ctx, id)
 	}
 	abData := app.pageAbyssalData(ctx, items)
+	structIDs := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		structIDs = append(structIDs, row.StartLocationID)
+		if row.Type == "courier" {
+			structIDs = append(structIDs, row.EndLocationID)
+		}
+	}
+	pubStructs, pubKnown := app.publicStructureSet(ctx, structIDs...)
 	memo := map[int64]module.PlaceRef{}
 	for _, row := range rows {
-		view.Rows = append(view.Rows, app.searchRow(ctx, memo, row, byContract[row.ContractID], names, regionNames, abData, now))
+		sr := app.searchRow(ctx, memo, row, byContract[row.ContractID], names, regionNames, abData, now)
+		sr.LocationIsStructure, sr.LocationNotPublic = structureNotice(row.StartLocationID, row.EndLocationID, row.Type == "courier", pubStructs, pubKnown)
+		view.Rows = append(view.Rows, sr)
 	}
 	view.HasRows = len(view.Rows) > 0
 	return view
@@ -1929,16 +1962,37 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 		// The figure itself only renders once at least one
 		// line is priced -- an appraisal that priced nothing
 		// shows its coverage note, not a hollow 0.00.
+		// The deal measure is the cost to buy the same items on the
+		// market (offered_cost, the walked sell orders, or the
+		// estimated value where there is no real market); the
+		// estimated value shows beside it. A contract not yet
+		// re-appraised for the cost shows its value alone.
+		offered, wantValue := row.OfferedValue, row.WantValue
+		if row.OfferedCost.Valid && row.OfferedCost.Float64 > 0 {
+			offered = row.OfferedCost.Float64
+			if row.WantCost.Valid {
+				wantValue = row.WantCost.Float64
+			}
+			if row.PricedLines > 0 {
+				out.EstValue = formatShortISK(row.OfferedValue)
+			}
+		}
 		if row.PricedLines > 0 {
-			out.Value = formatShortISK(row.OfferedValue)
+			out.Value = formatShortISK(offered)
 		}
 		out.PricedLine, out.TotalLine = row.PricedLines, row.TotalLines
 		out.PricedText = fmt.Sprintf("priced %d of %d lines", row.PricedLines, row.TotalLines)
 		if row.PricedLines == row.TotalLines && row.DealRatio.Valid {
 			pct := int(row.DealRatio.Float64*100 + 0.5)
-			out.IsDeal = row.DealRatio.Float64 <= DealMaxRatio
-			if out.IsDeal {
-				out.DealPct = 100 - pct
+			if row.DealRatio.Float64 <= DealMaxRatio {
+				if pricing.IsStrongDealEvidence(row.DealEvidence) {
+					out.IsDeal = true
+					out.DealPct = 100 - pct
+				} else if note := dealEvidenceNote(row.DealEvidence); note != "" {
+					out.IsEstimatedDeal = true
+					out.DealPct = 100 - pct
+					out.DealEvidenceNote = note
+				}
 			}
 		}
 		// The spread is the offered value over everything the
@@ -1952,17 +2006,17 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 			if pricedWanted < wanted {
 				costKnown = false
 			} else {
-				cost += row.WantValue
+				cost += wantValue
 			}
 		}
-		if !out.Courier && costKnown && row.OfferedValue > cost {
-			out.Spread = "+" + formatShortISK(row.OfferedValue-cost)
-		} else if !out.Courier && costKnown && row.PricedLines > 0 && row.OfferedValue < cost {
+		if !out.Courier && costKnown && offered > cost {
+			out.Spread = "+" + formatShortISK(offered-cost)
+		} else if !out.Courier && costKnown && row.PricedLines > 0 && offered < cost {
 			// A shortfall shows too, in the negative
 			// tone: the value column's honesty runs both
 			// ways. (PricedLines guards the unpriced row,
 			// whose stored value is no figure at all.)
-			out.Spread = "-" + formatShortISK(cost-row.OfferedValue)
+			out.Spread = "-" + formatShortISK(cost-offered)
 			out.SpreadNeg = true
 		}
 	}
@@ -2062,7 +2116,7 @@ func (app *mod) rowAbyssalFor(ctx context.Context, ab db.AbyssalItem, data *page
 		out.Score = int(ab.Score.Float64*100 + 0.5)
 		out.HasScore = true
 	}
-	pcts := parseAbyssalPercentiles(ab.Percentiles)
+	pcts := itemsheet.ParsePercentiles(ab.Percentiles)
 	maxW := 0.0
 	for _, w := range data.weights[ab.Family] {
 		if !w.PenaltyOnly && w.Weight > maxW {
@@ -2085,82 +2139,6 @@ func (app *mod) rowAbyssalFor(ctx context.Context, ab db.AbyssalItem, data *page
 		}
 	}
 	return out
-}
-
-// parseAbyssalPercentiles reads the stored percentile map
-// (attribute id as text -> 0..1).
-func parseAbyssalPercentiles(raw []byte) map[int64]float64 {
-	out := map[int64]float64{}
-	var m map[string]float64
-	if err := json.Unmarshal(raw, &m); err != nil {
-		return out
-	}
-	for k, v := range m {
-		if id, err := strconv.ParseInt(k, 10, 64); err == nil {
-			out[id] = v
-		}
-	}
-	return out
-}
-
-var rollAttrDisplayNames = map[int64]string{
-	6:    "Capacitor Need",
-	9:    "Structure HP",
-	20:   "Velocity Bonus",
-	30:   "Powergrid",
-	37:   "Max Velocity",
-	50:   "CPU",
-	54:   "Optimal Range",
-	64:   "Damage Multiplier",
-	67:   "Capacitor Capacity",
-	68:   "Shield Boost Amount",
-	72:   "Cargo Capacity Bonus",
-	73:   "Cycle Time",
-	77:   "Mining Yield",
-	84:   "Armor Repair Amount",
-	90:   "Energy Transfer Amount",
-	97:   "Energy Neutralized",
-	99:   "Smartbomb Range",
-	114:  "EM Damage",
-	116:  "Explosive Damage",
-	117:  "Kinetic Damage",
-	118:  "Thermal Damage",
-	158:  "Falloff",
-	160:  "Tracking Speed",
-	204:  "Rate of Fire Bonus",
-	213:  "Missile Damage Bonus",
-	263:  "Shield Capacity",
-	265:  "Armor HP",
-	349:  "Falloff Bonus",
-	351:  "Optimal Range Bonus",
-	459:  "Drone Control Range",
-	554:  "Signature Radius Bonus",
-	767:  "Tracking Speed Bonus",
-	796:  "Mass Addition",
-	847:  "Explosion Velocity Bonus",
-	848:  "Explosion Radius Bonus",
-	974:  "Hull EM Resistance",
-	975:  "Hull Explosive Resistance",
-	976:  "Hull Kinetic Resistance",
-	977:  "Hull Thermal Resistance",
-	983:  "Signature Radius Penalty",
-	1159: "Armor HP Bonus",
-	1255: "Drone Damage Bonus",
-	1795: "Reload Time",
-	2044: "Falloff Effectiveness",
-	2267: "Energy Warfare Resistance",
-	2306: "Siege Missile Damage",
-	2307: "Siege Turret Damage",
-	2335: "Fighter Shield Capacity",
-	2336: "Fighter Velocity",
-	2337: "Fighter Rate of Fire",
-	2338: "Fighter Shield Recharge",
-	2346: "Siege Duration Reduction",
-	2347: "Siege Repair Amount",
-	3153: "Mining Waste Volume",
-	3154: "Mining Waste Probability",
-	5967: "Mining Critical Chance",
-	5969: "Mining Critical Yield",
 }
 
 // abyssalFamilyLabel prettifies a family slug for the filter
@@ -2195,7 +2173,7 @@ func capAttrDisplayName(attrID int64, sdeName string) string {
 // keep their capitals ("cpu" -> "CPU"). Display only -- the
 // stored name, and everything keyed on it, is untouched.
 func attrDisplayName(attrID int64, sdeName string) string {
-	if name, ok := rollAttrDisplayNames[attrID]; ok && name != "" {
+	if name := itemsheet.ShortRollLabel(attrID); name != "" {
 		return name
 	}
 	if sdeName == "" {
@@ -2392,15 +2370,18 @@ func variantShortLabel(name string) string {
 // --- detail page -----------------------------------------------------------
 
 type detailLine struct {
-	Name      string
-	TypeID    int64
-	ItemID    int64 // the physical item's ID, 0 when the line is not a singleton
-	Qty       string
-	QtyNum    int64  // the raw quantity, for surfaces that print it unseparated
-	Group     string // the type's SDE group name, for the appraisal drawer's chip
-	Note      string // blueprint facts
-	UnitPrice string
-	LineValue string
+	Name   string
+	TypeID int64
+	ItemID int64 // the physical item's ID, 0 when the line is not a singleton
+	Qty    string
+	QtyNum int64  // the raw quantity, for surfaces that print it unseparated
+	Group  string // the type's SDE group name, for the appraisal drawer's chip
+	Note   string // blueprint facts
+	// Blueprint marks a blueprint line (its icon is the /bp
+	// picture: blueprints have no /icon), BPCopy a copy.
+	Blueprint, BPCopy bool
+	UnitPrice         string
+	LineValue         string
 	// Tier is the line's stored appraisal tier key and
 	// LineValueNum its stored figure: the expansion drawer
 	// phrases the basis from these, the detail page from
@@ -2415,40 +2396,20 @@ type detailLine struct {
 	Abyssal *abyssalPanel
 }
 
-type abyssalRoll struct {
-	Name    string
-	Value   string
-	Base    string
-	Delta   string
-	Good    bool
-	HasBase bool
-	// Changed is the stored roll's own verdict that it
-	// moved the stat: the rolled value differs from the
-	// base module's, read where both figures are in hand.
-	Changed bool
-	Pct     int // percentile in the mutaplasmid's band, 0..100
-	HasPct  bool
-}
-
-type abyssalDerivedRow struct {
-	Label string
-	Value string
-	Pct   int
-}
-
 type abyssalPanel struct {
 	SourceName    string
 	SourceTypeID  int64
 	MutatorName   string
 	MutatorTypeID int64
-	Rolls         []abyssalRoll
-	Derived       []abyssalDerivedRow
-	HasScore      bool
-	ScoreText     string // "87 / 100"
-	HasEstimate   bool
-	Estimate      string
-	EstLow        string
-	EstHigh       string
+	// Rolled is the item's rolls, its derived figures and score as
+	// every surface shows them (itemsheet.Rolled, ui-rolls).
+	Rolled      *itemsheet.Rolled
+	HasScore    bool
+	ScoreText   string // "87 / 100"
+	HasEstimate bool
+	Estimate    string
+	EstLow      string
+	EstHigh     string
 	// The stored range as figures, for surfaces that
 	// format it themselves (the drawer's telemetry head).
 	EstLowNum    float64
@@ -2492,16 +2453,20 @@ type detailView struct {
 
 	OfferedValue  string
 	WantValue     string
+	OfferedBuy    string // instant-flip floor at clamped buy prices
+	WantBuy       string
 	OfferedCost   string // what the offered items cost to buy now, the deal's basis
 	CoverageNote  string
 	TierMix       string
 	AppraisedNote string
 
-	PriceLabel string
-	Price      string
-	Buyout     string
-	DealNote   string
-	IsDeal     bool
+	PriceLabel       string
+	Price            string
+	Buyout           string
+	DealNote         string
+	IsDeal           bool
+	IsEstimatedDeal  bool
+	DealEvidenceNote string
 
 	TopBid string
 	// TopBidNum is the standing bid as a figure, for the
@@ -2523,13 +2488,15 @@ type detailView struct {
 	CorpID     int64
 	HasCorp    bool
 
-	Location     module.PlaceRef
-	Dropoff      module.PlaceRef
-	HasRoute     bool
-	RegionName   string
-	IssuedNote   string
-	ExpiresNote  string
-	LastSeenNote string
+	Location            module.PlaceRef
+	Dropoff             module.PlaceRef
+	LocationIsStructure bool
+	LocationNotPublic   bool
+	HasRoute            bool
+	RegionName          string
+	IssuedNote          string
+	ExpiresNote         string
+	LastSeenNote        string
 
 	ViewInGame viewInGameState
 }
@@ -2563,12 +2530,20 @@ func (app *mod) handleContractDetail(w http.ResponseWriter, r *http.Request) {
 // chip, and the basis phrase the drawer prints at the
 // line's right.
 type panelLine struct {
-	Name    string
-	TypeID  int64
-	Qty     string // raw, unseparated, as the drawer prints it
-	Side    string // "Offered" | "Wanted"
-	Group   string // SDE group name for the chip, "" when unknown
-	RollTag string // "Roll 94/100" for a scored abyssal line
+	Name   string
+	TypeID int64
+	Qty    string // raw, unseparated, as the drawer prints it
+	Side   string // "Offered" | "Wanted"
+	Group  string // SDE group name for the chip, "" when unknown
+	BPNote string // blueprint facts ("Copy · ME 10 · TE 20 · 40 runs"), "" for non-blueprints
+	// Href is a rolled (abyssal) line's own item page, "" for a line
+	// whose name links to its type's page.
+	Href string
+	// QtyText is Qty with separators for the contract page;
+	// Blueprint and BPCopy pick the line's icon and tier pip.
+	QtyText           string
+	Blueprint, BPCopy bool
+	RollTag           string // "Roll 94/100" for a scored abyssal line
 	// AbItemID is an abyssal line's item ID when the drawer
 	// carries a telemetry card for it: the roll tag picks it.
 	AbItemID int64
@@ -2583,25 +2558,22 @@ type panelLine struct {
 	BasisText  string
 	BasisNote  string
 	BasisAmber bool
-	Priced     bool
-	Abyssal    *abyssalPanel
+	// Basis and Value are BasisText's two halves, the source's
+	// words and the figure, for the contract page's columns.
+	Basis, Value string
+	// ValueNum and QtyNum are the figures behind Value and
+	// QtyText, so the page can merge repeated lines.
+	ValueNum float64
+	QtyNum   int64
+	// ShowBasis is false on the contract page when the line's
+	// source is the list's common one, named once in its head.
+	ShowBasis bool
+	Priced    bool
+	Abyssal   *abyssalPanel
 	// Matched marks the line the reader's item search
 	// matched, pinned to the head of the drawer's list
 	// (see pinMatchedLines).
 	Matched bool
-}
-
-// telemetryRoll is one mutaplasmid attribute in the
-// drawer's telemetry card: its name, the headline figure
-// (the roll's change against the base module where a base
-// is stored, else the raw value), which way good lies,
-// and where the roll sits in its band.
-type telemetryRoll struct {
-	Name   string
-	Figure string
-	Good   bool
-	Pct    int
-	HasPct bool
 }
 
 // telemetryView is one abyssal line's mutaplasmid card in
@@ -2609,12 +2581,86 @@ type telemetryRoll struct {
 // range and every rolled attribute that moved. A contract
 // carries one per abyssal line; the line's roll tag picks
 // which one shows.
+// panelSide is one side of a contract's item list on its page.
+type panelSide struct {
+	Key, Heading string
+	Lines        []panelLine
+	Count        int // the contract's lines on this side, before merging
+}
+
+// panelSides splits the lines into what the reader gets and what
+// they give; a contract that wants nothing has one list, Items.
+func panelSides(lines []panelLine, wants bool) ([]panelSide, string) {
+	got := panelSide{Key: "offered", Heading: "Items"}
+	give := panelSide{Key: "wanted", Heading: "You give"}
+	if wants {
+		got.Heading = "You get"
+	}
+	// The source most priced lines share is named once, in the
+	// list head, and only the lines priced another way say so.
+	count, priced, common := map[string]int{}, 0, ""
+	for _, l := range lines {
+		if l.Priced {
+			priced++
+			count[l.Basis]++
+			if count[l.Basis] > count[common] {
+				common = l.Basis
+			}
+		}
+	}
+	if count[common]*2 < priced || priced < 2 {
+		common = ""
+	}
+	for _, l := range lines {
+		l.ShowBasis = l.Basis != common
+		side := &got
+		if l.Side == "Wanted" {
+			side = &give
+		}
+		side.Lines = mergeRepeatedLine(side.Lines, l)
+		side.Count++
+	}
+	var out []panelSide
+	for _, s := range []panelSide{got, give} {
+		if len(s.Lines) > 0 {
+			out = append(out, s)
+		}
+	}
+	return out, common
+}
+
+// mergeRepeatedLine adds l to lines, folding it into an earlier
+// line of the same item priced the same way (a fitted ship's five
+// launchers read as one line of five; ten copies with the same ME,
+// TE and runs as one line of ten). Abyssal items, each its own
+// roll, and the reader's matched line keep their own rows.
+func mergeRepeatedLine(lines []panelLine, l panelLine) []panelLine {
+	plain := func(x panelLine) bool {
+		return x.Abyssal == nil && x.AbItemID == 0 && !x.Matched
+	}
+	if plain(l) {
+		for i := range lines {
+			m := &lines[i]
+			if plain(*m) && m.TypeID == l.TypeID && m.BPNote == l.BPNote && m.Basis == l.Basis && m.BasisNote == l.BasisNote && m.Priced == l.Priced {
+				m.QtyNum += l.QtyNum
+				m.QtyText = esi.FormatInt(m.QtyNum)
+				if m.Priced {
+					m.ValueNum += l.ValueNum
+					m.Value = formatShortISK(m.ValueNum)
+				}
+				return lines
+			}
+		}
+	}
+	return append(lines, l)
+}
+
 type telemetryView struct {
-	ItemID   int64  // the physical item ID, 0 when unknown
-	Name     string // the mutated module's name
-	RollTag  string // "Roll 86/100", "" when unscored
-	EstRange string // "180.0M – 240.0M ISK", "" when no range is stored
-	Rolls    []telemetryRoll
+	ItemID   int64               // the physical item ID, 0 when unknown
+	Name     string              // the mutated module's name
+	RollTag  string              // "Roll 86/100", "" when unscored
+	EstRange string              // "180.0M – 240.0M ISK", "" when no range is stored
+	Rolls    itemsheet.RollsView // the rolls with their band bars
 	// Full is the contract page's card: every roll (not only
 	// the ones that moved) and the stored panel's words.
 	Full  bool
@@ -2632,15 +2678,25 @@ type panelView struct {
 	SourceLabel string // the valuation source the appraisal stands on
 	StateNote   string
 	Lines       []panelLine
+	// Sides is the contract page's item list: the offered lines,
+	// then the wanted ones, each under its heading.
+	Sides []panelSide
+	// CommonBasis is the value source most of the page's priced
+	// lines share, named once in the list head; "" when none does.
+	CommonBasis string
 	Telemetry   []telemetryView // one per abyssal line that carries rolls or a range
 	// Full marks the contract page's use of the cards (every
 	// roll and the estimate's words on each telemetry card).
 	Full bool
+	// SingleCol is true on the contract page when there are no
+	// telemetry cards, so the line appraisal card spans the full width.
+	SingleCol bool
 	// The execution summary (the right card when there is
 	// no telemetry): the effective ask, our value, and the
 	// spread between them where both are honestly known.
 	SumAsking    string
-	SumValue     string
+	SumValue     string // cost to buy the offered items on the market (the estimated value before that is stored)
+	SumEstValue  string // the offered items' estimated value, beside the cost to buy
 	SumSpread    string // "930.0M ISK (16.7%)", "" when not computable
 	SumSpreadNeg bool   // the spread is a shortfall, painted in the negative tone
 	CopyText     string
@@ -2739,15 +2795,18 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 		for _, l := range lines {
 			pl := panelLine{
 				Name: l.Name, TypeID: l.TypeID, Qty: strconv.FormatInt(l.QtyNum, 10),
-				Side: side, Group: l.Group, Abyssal: l.Abyssal,
-				Priced: l.LineValue != "",
+				Side: side, Group: l.Group, BPNote: l.Note, Abyssal: l.Abyssal,
+				Priced: l.LineValue != "", QtyText: l.Qty, QtyNum: l.QtyNum, Blueprint: l.Blueprint, BPCopy: l.BPCopy,
 			}
 			if l.Abyssal != nil && l.Abyssal.HasScore {
-				pl.RollTag = "Roll " + strings.Replace(l.Abyssal.ScoreText, " / ", "/", 1)
+				pl.RollTag = l.Abyssal.Rolled.ScoreTag()
+			}
+			if l.Abyssal != nil && l.ItemID > 0 {
+				pl.Href = fmt.Sprintf("/items/abyssal/%d/", l.ItemID)
 			}
 			// Each abyssal line with rolls or a range gets its
 			// own telemetry card, in line order.
-			if a := l.Abyssal; a != nil && (len(a.Rolls) > 0 || a.HasRange) {
+			if a := l.Abyssal; a != nil && ((a.Rolled != nil && len(a.Rolled.Rows) > 0) || a.HasRange) {
 				out.Telemetry = append(out.Telemetry, telemetryCard(l, pl.RollTag, full))
 				pl.AbItemID = l.ItemID
 			}
@@ -2771,23 +2830,38 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 			case l.Tier == module.AppraisalTierCopyMedian:
 				pl.BasisText = "Our copy median: " + formatShortISK(l.LineValueNum)
 				pl.BasisNote = l.TierNote
+			case l.Tier == module.AppraisalTierCopyRunsEstimate:
+				pl.BasisText = "Our copy estimate: " + formatShortISK(l.LineValueNum)
+				pl.BasisNote = l.TierNote
 			case l.Tier == module.AppraisalTierResearchMedian:
 				pl.BasisText = "Our research median: " + formatShortISK(l.LineValueNum)
+				pl.BasisNote = l.TierNote
+			case l.Tier == module.AppraisalTierBlueprintFormula:
+				pl.BasisText = "Our blueprint estimate: " + formatShortISK(l.LineValueNum)
 				pl.BasisNote = l.TierNote
 			case l.Tier == module.AppraisalTierBuildCost:
 				pl.BasisText = "Build cost: " + formatShortISK(l.LineValueNum)
 			case l.Tier == module.AppraisalTierEstimate:
 				pl.BasisText = "Estimated sell: " + formatShortISK(l.LineValueNum)
+				pl.BasisNote = l.TierNote
 			case l.Tier == module.AppraisalTierAbyssal:
 				pl.BasisText = "Our abyssal estimate: " + formatShortISK(l.LineValueNum)
 			case l.Tier == module.AppraisalTierWorth:
-				pl.BasisText = "Forge recent trades: " + formatShortISK(l.LineValueNum)
-			case l.Tier == module.AppraisalTierBestSell:
-				pl.BasisText = "Forge best sell: " + formatShortISK(l.LineValueNum)
+				pl.BasisText = "Forge estimated value: " + formatShortISK(l.LineValueNum)
+			case l.Tier == module.AppraisalTierFillBuy:
+				pl.BasisText = "Forge Ask, depth-weighted: " + formatShortISK(l.LineValueNum)
+			case l.Tier == module.AppraisalTierFillSell:
+				pl.BasisText = "Forge Bid, depth-weighted: " + formatShortISK(l.LineValueNum)
 			case l.Tier == module.AppraisalTierFallback:
 				pl.BasisText = "Fuzzwork aggregate: " + formatShortISK(l.LineValueNum)
 			default:
-				pl.BasisText = "Forge typical: " + formatShortISK(l.LineValueNum)
+				pl.BasisText = module.TierLabel(l.Tier, "Forge") + ": " + formatShortISK(l.LineValueNum)
+			}
+			if pl.Priced {
+				pl.Value, pl.ValueNum = formatShortISK(l.LineValueNum), l.LineValueNum
+				pl.Basis = strings.TrimSuffix(pl.BasisText, ": "+pl.Value)
+			} else {
+				pl.Basis = pl.BasisText
 			}
 			if l.Tier != "" && l.Tier != module.AppraisalTierUnpriced {
 				tiers[l.Tier] = true
@@ -2797,7 +2871,9 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 	}
 	addLines(dv.Offered, "Offered")
 	addLines(dv.Wanted, "Wanted")
+	out.SingleCol = full && len(out.Telemetry) == 0
 	out.Lines = pinMatchedLines(out.Lines, pin)
+	out.Sides, out.CommonBasis = panelSides(out.Lines, len(dv.Wanted) > 0)
 	out.SourceLabel = drawerSourceLabel(row.Type, tiers)
 
 	// The execution summary: the effective cost (the reward
@@ -2823,6 +2899,16 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 	// priced leaves the true cost unknowable, so the asking
 	// line falls back to the ISK alone and no spread shows
 	// rather than one that omits real cost.
+	// The deal measure is the cost to buy the same items on the market
+	// (offered_cost; the estimated value before it is stored).
+	offered, wantValue := row.OfferedValue, row.WantValue
+	hasCost := row.OfferedCost.Valid && row.OfferedCost.Float64 > 0
+	if hasCost {
+		offered = row.OfferedCost.Float64
+		if row.WantCost.Valid {
+			wantValue = row.WantCost.Float64
+		}
+	}
 	cost, costKnown := effAsk, true
 	if row.Type != "courier" && len(dv.Wanted) > 0 {
 		for _, l := range dv.Wanted {
@@ -2832,7 +2918,7 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 			}
 		}
 		if costKnown {
-			cost += row.WantValue
+			cost += wantValue
 		}
 	}
 	if costKnown {
@@ -2841,19 +2927,22 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 		out.SumAsking = formatShortISK(effAsk)
 	}
 	if row.Type != "courier" && row.PricedAt.Valid && row.PricedLines > 0 {
-		out.SumValue = formatShortISK(row.OfferedValue)
-		if costKnown && row.OfferedValue != cost {
+		out.SumValue = formatShortISK(offered)
+		if hasCost {
+			out.SumEstValue = formatShortISK(row.OfferedValue)
+		}
+		if costKnown && offered != cost {
 			// The spread runs both ways: a value under
 			// the cost is a shortfall, signed and painted
 			// in the negative tone, never quietly dropped.
-			spread := row.OfferedValue - cost
+			spread := offered - cost
 			figure := formatShortISK(spread)
 			if spread < 0 {
 				figure = "-" + formatShortISK(-spread)
 				out.SumSpreadNeg = true
 			}
-			if row.OfferedValue > 0 {
-				out.SumSpread = fmt.Sprintf("%s (%.1f%%)", figure, spread/row.OfferedValue*100)
+			if offered > 0 {
+				out.SumSpread = fmt.Sprintf("%s (%.1f%%)", figure, spread/offered*100)
 			} else {
 				out.SumSpread = figure
 			}
@@ -2885,16 +2974,11 @@ func telemetryCard(l detailLine, rollTag string, full bool) telemetryView {
 		low := strings.TrimSuffix(formatShortISK(a.EstLowNum), " ISK")
 		tv.EstRange = low + " – " + formatShortISK(a.EstHighNum)
 	}
-	for _, rl := range a.Rolls {
-		if rl.HasBase && !rl.Changed && !full {
-			continue
-		}
-		tr := telemetryRoll{Name: rl.Name, Good: rl.Good, Pct: rl.Pct, HasPct: rl.HasPct}
-		tr.Figure = rl.Value
-		if rl.HasBase && rl.Delta != "" {
-			tr.Figure = rl.Delta
-		}
-		tv.Rolls = append(tv.Rolls, tr)
+	if full {
+		tv.Rolls = a.Rolled.Full()
+	} else {
+		tv.Rolls = a.Rolled.Changed()
+		tv.Rolls.Full = true
 	}
 	return tv
 }
@@ -2911,18 +2995,20 @@ func drawerSourceLabel(contractType string, tiers map[string]bool) string {
 		return "Route Hauling Rate"
 	}
 	var parts []string
-	typical := tiers[module.AppraisalTierTypical] || tiers[module.AppraisalTierWorth] || tiers[module.AppraisalTierBestSell]
-	if typical {
+	hubPriced := module.IsHubTierIn(tiers)
+	if hubPriced {
 		parts = append(parts, "Forge Sweep")
 	}
-	if tiers[module.AppraisalTierCopyMedian] || tiers[module.AppraisalTierResearchMedian] {
-		if len(parts) == 0 && len(tiers) == 1 {
-			parts = append(parts, "Contract History Est.")
-		} else {
-			parts = append(parts, "BPO Index")
-		}
+	if tiers[module.AppraisalTierCopyMedian] || tiers[module.AppraisalTierCopyRunsEstimate] {
+		parts = append(parts, "Copy Medians")
 	}
-	if tiers[module.AppraisalTierAbyssal] && !typical {
+	if tiers[module.AppraisalTierResearchMedian] {
+		parts = append(parts, "Research Medians")
+	}
+	if tiers[module.AppraisalTierBlueprintFormula] {
+		parts = append(parts, "Blueprint Estimates")
+	}
+	if tiers[module.AppraisalTierAbyssal] && !hubPriced {
 		parts = append(parts, "Abyssal Neural Model")
 	}
 	if tiers[module.AppraisalTierEstimate] {
@@ -2988,13 +3074,17 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 	}
 	memo := map[int64]module.PlaceRef{}
 	v.Location = app.deps.LinkPlaceMemo(ctx, memo, c.StartLocationID, app.deps.EconLocationTitle(ctx, c.StartLocationID))
+	endLoc := int64(0)
 	if c.Type == "courier" {
+		endLoc = c.EndLocationID
 		v.Dropoff = app.deps.LinkPlaceMemo(ctx, memo, c.EndLocationID, app.deps.EconLocationTitle(ctx, c.EndLocationID))
 		v.HasRoute = true
 		v.Reward = esi.FormatISK(c.Reward)
 		v.Collateral = esi.FormatISK(c.Collateral)
 		v.Volume = fmt.Sprintf("%s m3", esi.FormatInt(int64(c.Volume)))
 	}
+	pubStructs, pubKnown := app.publicStructureSet(ctx, c.StartLocationID, endLoc)
+	v.LocationIsStructure, v.LocationNotPublic = structureNotice(c.StartLocationID, endLoc, c.Type == "courier", pubStructs, pubKnown)
 	v.IssuedNote = c.DateIssued.Format("Jan 2, 2006, 3:04 PM") + " (" + app.deps.AgeText(c.DateIssued) + ")"
 	v.ExpiresNote = c.DateExpired.Format("Jan 2, 2006, 3:04 PM") + " (" + countdownText(c.DateExpired, now) + " left)"
 	v.LastSeenNote = "Last seen by our sweep " + app.deps.AgeText(c.LastSeen)
@@ -3029,7 +3119,7 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 		v.PriceLabel = "Reward"
 		v.Price = esi.FormatISK(c.Reward)
 	default:
-		v.PriceLabel = "Price"
+		v.PriceLabel = "Asking price"
 		v.Price = esi.FormatISK(c.Price)
 	}
 
@@ -3085,32 +3175,33 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 			groups[row.TypeID] = row.Name
 		}
 	}
-	// The stored medians behind any copy-priced lines, in one
-	// read, so a copy line's note can say what its price
-	// stands on -- the same basis habit as the abyssal panel.
-	copyMedians := map[string]db.BlueprintCopyMedian{}
+	// Unified blueprint valuation notes for any blueprint-priced lines,
+	// read once per render through GetBlueprintPrices.
+	var bpPrices map[pricing.BlueprintKey]pricing.ItemPrice
 	{
-		var copyTypeIDs []int64
-		seenCopy := map[int64]bool{}
+		var bpKeys []pricing.BlueprintKey
 		for _, it := range items {
-			if it.PriceTier == module.AppraisalTierCopyMedian && !seenCopy[it.TypeID] {
-				seenCopy[it.TypeID] = true
-				copyTypeIDs = append(copyTypeIDs, it.TypeID)
+			switch it.PriceTier {
+			case module.AppraisalTierCopyMedian,
+				module.AppraisalTierCopyRunsEstimate,
+				module.AppraisalTierResearchMedian,
+				module.AppraisalTierBlueprintFormula:
+				if k, ok := blueprintKeyForContractItem(it); ok {
+					bpKeys = append(bpKeys, k)
+				}
 			}
 		}
-		if len(copyTypeIDs) > 0 {
-			rows, err := app.queries.ListBlueprintCopyMediansForTypes(ctx, copyTypeIDs)
+		if len(bpKeys) > 0 {
+			var err error
+			bpPrices, err = app.deps.GetBlueprintPrices(ctx, bpKeys)
 			if err != nil {
-				logging.Errorf("contract detail: copy medians %d: %v", contractID, err)
-			}
-			for _, row := range rows {
-				copyMedians[fmt.Sprintf("%d/%d", row.TypeID, row.Runs)] = row
+				logging.Errorf("contract detail: blueprint prices %d: %v", contractID, err)
 			}
 		}
 	}
 	pricedWanted := 0
 	for _, it := range items {
-		line := app.detailLine(ctx, it, abyssal, copyMedians, groups)
+		line := app.detailLine(ctx, it, abyssal, bpPrices, groups)
 		if it.IsIncluded {
 			v.Offered = append(v.Offered, line)
 		} else {
@@ -3130,6 +3221,12 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 		if c.WantValue > 0 {
 			v.WantValue = esi.FormatISK(c.WantValue)
 		}
+		if c.OfferedBuy.Valid && c.OfferedBuy.Float64 > 0 {
+			v.OfferedBuy = esi.FormatISK(c.OfferedBuy.Float64)
+		}
+		if c.WantBuy.Valid && c.WantBuy.Float64 > 0 {
+			v.WantBuy = esi.FormatISK(c.WantBuy.Float64)
+		}
 		if c.OfferedCost.Valid && c.OfferedCost.Float64 > 0 {
 			v.OfferedCost = esi.FormatISK(c.OfferedCost.Float64)
 		}
@@ -3148,7 +3245,14 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 			} else {
 				v.DealNote = fmt.Sprintf("Asking %d%% of what the items cost to buy now", pct)
 			}
-			v.IsDeal = c.DealRatio.Float64 <= DealMaxRatio
+			if c.DealRatio.Float64 <= DealMaxRatio {
+				if pricing.IsStrongDealEvidence(c.DealEvidence) {
+					v.IsDeal = true
+				} else if note := dealEvidenceNote(c.DealEvidence); note != "" {
+					v.IsEstimatedDeal = true
+					v.DealEvidenceNote = note
+				}
+			}
 		}
 	}
 
@@ -3182,7 +3286,76 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 	return v, true
 }
 
-func (app *mod) detailLine(ctx context.Context, it db.PubContractItem, abyssal map[int64]db.AbyssalItem, copyMedians map[string]db.BlueprintCopyMedian, groups map[int64]string) detailLine {
+// publicStructureSet looks up which of the given player structure IDs
+// appear in public_structures in one batched read.
+func (app *mod) publicStructureSet(ctx context.Context, ids ...int64) (map[int64]bool, bool) {
+	seen := map[int64]bool{}
+	var query []int64
+	for _, id := range ids {
+		if module.IsStructureID(id) && !seen[id] {
+			seen[id] = true
+			query = append(query, id)
+		}
+	}
+	if len(query) == 0 {
+		return nil, false
+	}
+	rows, err := app.queries.ListPublicStructureIDsIn(ctx, query)
+	if err != nil {
+		logging.Errorf("contracts: public structures lookup: %v", err)
+		return nil, false
+	}
+	out := make(map[int64]bool, len(rows))
+	for _, id := range rows {
+		out[id] = true
+	}
+	return out, true
+}
+
+func structureNotice(startID, endID int64, isCourier bool, pub map[int64]bool, pubKnown bool) (isStruct, notPublic bool) {
+	startStruct := module.IsStructureID(startID)
+	endStruct := isCourier && module.IsStructureID(endID)
+	isStruct = startStruct || endStruct
+	if !isStruct || !pubKnown {
+		return isStruct, false
+	}
+	notPublic = (startStruct && !pub[startID]) || (endStruct && !pub[endID])
+	return isStruct, notPublic
+}
+
+func blueprintKeyForContractItem(it db.PubContractItem) (pricing.BlueprintKey, bool) {
+	var me, te int16
+	if it.MaterialEfficiency.Valid {
+		me = int16(it.MaterialEfficiency.Int64)
+	}
+	if it.TimeEfficiency.Valid {
+		te = int16(it.TimeEfficiency.Int64)
+	}
+	if it.IsBlueprintCopy {
+		if !it.Runs.Valid || it.Runs.Int64 <= 0 {
+			return pricing.BlueprintKey{}, false
+		}
+		return pricing.BlueprintKey{
+			TypeID: int32(it.TypeID),
+			IsCopy: true,
+			Runs:   int32(min(it.Runs.Int64, math.MaxInt32)),
+			ME:     me,
+			TE:     te,
+		}, true
+	}
+	if me > 0 || te > 0 {
+		return pricing.BlueprintKey{
+			TypeID: int32(it.TypeID),
+			IsCopy: false,
+			Runs:   0,
+			ME:     me,
+			TE:     te,
+		}, true
+	}
+	return pricing.BlueprintKey{}, false
+}
+
+func (app *mod) detailLine(ctx context.Context, it db.PubContractItem, abyssal map[int64]db.AbyssalItem, bpPrices map[pricing.BlueprintKey]pricing.ItemPrice, groups map[int64]string) detailLine {
 	line := detailLine{
 		Name:   app.deps.TypeNameOrID(ctx, it.TypeID),
 		TypeID: it.TypeID,
@@ -3191,6 +3364,7 @@ func (app *mod) detailLine(ctx context.Context, it db.PubContractItem, abyssal m
 		Group:  groups[it.TypeID],
 		Note:   blueprintNote(it),
 	}
+	line.Blueprint, line.BPCopy = it.MaterialEfficiency.Valid, it.IsBlueprintCopy
 	if it.ItemID.Valid {
 		line.ItemID = it.ItemID.Int64
 	}
@@ -3209,11 +3383,22 @@ func (app *mod) detailLine(ctx context.Context, it db.PubContractItem, abyssal m
 		if it.PriceAsof.Valid && !it.PriceAsof.Time.IsZero() {
 			line.TierNote = "as of " + app.deps.AgeText(it.PriceAsof.Time)
 		}
-		if it.PriceTier == module.AppraisalTierCopyMedian && it.Runs.Valid {
-			// The median's basis rides ahead of its as-of:
-			// what the figure stands on, then how fresh.
-			if cm, ok := copyMedians[fmt.Sprintf("%d/%d", it.TypeID, it.Runs.Int64)]; ok {
-				basis := fmt.Sprintf("median of %s copy listings", esi.FormatInt(cm.SampleCount))
+		switch it.PriceTier {
+		case module.AppraisalTierCopyMedian,
+			module.AppraisalTierCopyRunsEstimate,
+			module.AppraisalTierResearchMedian,
+			module.AppraisalTierBlueprintFormula:
+			if k, ok := blueprintKeyForContractItem(it); ok {
+				if bp, ok := bpPrices[k]; ok && bp.Note != "" {
+					if line.TierNote != "" {
+						line.TierNote = bp.Note + " · " + line.TierNote
+					} else {
+						line.TierNote = bp.Note
+					}
+				}
+			}
+		case module.AppraisalTierEstimate:
+			if basis := app.deps.EstimateBasis(ctx, it.TypeID); basis != "" {
 				if line.TierNote != "" {
 					line.TierNote = basis + " · " + line.TierNote
 				} else {
@@ -3250,90 +3435,29 @@ func (app *mod) abyssalPanel(ctx context.Context, ab db.AbyssalItem) *abyssalPan
 		MutatorName:   app.deps.TypeNameOrID(ctx, ab.MutatorTypeID),
 		MutatorTypeID: ab.MutatorTypeID,
 	}
-	var rolls []struct {
-		AttributeID int64   `json:"attribute_id"`
-		Value       float64 `json:"value"`
-	}
-	if err := json.Unmarshal(ab.Attributes, &rolls); err != nil {
-		logging.Errorf("contract detail: abyssal attributes %d: %v", ab.ItemID, err)
+	// The rolls, derived figures and score through the shared model
+	// (itemsheet.LoadRolled): only the attributes the mutaplasmid
+	// moves, or for an item not yet scored the ones that differ from
+	// its source module, each with its kind, base, change and band.
+	rolled := itemsheet.LoadRolled(ctx, app.queries, []db.AbyssalItem{ab}, nil)[ab.ItemID]
+	if rolled == nil {
+		logging.Errorf("contract detail: abyssal attributes %d could not be read", ab.ItemID)
 		return panel
 	}
-	attrIDs := make([]int64, 0, len(rolls)+1)
-	for _, rl := range rolls {
-		attrIDs = append(attrIDs, rl.AttributeID)
-	}
-	if ab.CapAttributeID > 0 {
-		attrIDs = append(attrIDs, ab.CapAttributeID)
-	}
-	names := map[int64]db.ListSDEAttributeTypesByIDsRow{}
-	if rows, err := app.queries.ListSDEAttributeTypesByIDs(ctx, attrIDs); err == nil {
-		for _, row := range rows {
-			names[row.AttributeID] = row
-		}
-	}
-	base := map[int64]float64{}
-	if rows, err := app.queries.ListSDETypeAttributes(ctx, ab.SourceTypeID); err == nil {
-		for _, row := range rows {
-			base[row.AttributeID] = row.Value
-		}
-	}
-	// ESI returns every dogma attribute of a mutated item, rolled
-	// or not. Only the ones its mutaplasmid moves are rolls: the
-	// scorer stores a percentile for exactly those (it is the
-	// same test pricing uses), so a row needs one. An item not
-	// yet scored has none, and shows the attributes that differ
-	// from its source module instead.
-	pcts := parseAbyssalPercentiles(ab.Percentiles)
-	for _, rl := range rolls {
-		if _, ok := pcts[rl.AttributeID]; !ok {
-			if len(pcts) > 0 {
-				continue
-			}
-			if bv, ok := base[rl.AttributeID]; !ok || bv == rl.Value {
-				continue
-			}
-		}
-		row := abyssalRoll{Value: formatAttrValue(rl.Value)}
-		sdeName := ""
-		if at, ok := names[rl.AttributeID]; ok {
-			sdeName = at.Name
-		}
-		row.Name = attrDisplayName(rl.AttributeID, sdeName)
-		if p, ok := pcts[rl.AttributeID]; ok {
-			row.Pct = int(p*100 + 0.5)
-			row.HasPct = true
-		}
-		if bv, ok := base[rl.AttributeID]; ok {
-			row.HasBase = true
-			row.Base = formatAttrValue(bv)
-			row.Changed = rl.Value != bv
-			if bv != 0 {
-				pct := (rl.Value - bv) / absf(bv) * 100
-				row.Delta = fmt.Sprintf("%+.1f%%", pct)
-				good := pct > 0
-				if at, ok := names[rl.AttributeID]; ok && at.HighIsGood == 0 {
-					good = pct < 0
-				}
-				row.Good = good
-			}
-		}
-		panel.Rolls = append(panel.Rolls, row)
-	}
-	var derived []struct {
-		Label string  `json:"label"`
-		Value float64 `json:"value"`
-		Pct   float64 `json:"pct"`
-	}
-	if err := json.Unmarshal(ab.DerivedStats, &derived); err == nil {
-		for _, d := range derived {
-			panel.Derived = append(panel.Derived, abyssalDerivedRow{
-				Label: d.Label, Value: formatAttrValue(d.Value), Pct: int(d.Pct*100 + 0.5),
-			})
-		}
-	}
-	if ab.Score.Valid {
+	rolled.SourceName, rolled.MutatorName = panel.SourceName, panel.MutatorName
+	panel.Rolled = rolled
+	if rolled.HasScore {
 		panel.HasScore = true
-		panel.ScoreText = fmt.Sprintf("%d / 100", int(ab.Score.Float64*100+0.5))
+		panel.ScoreText = rolled.ScoreText()
+	}
+	pcts := itemsheet.ParsePercentiles(ab.Percentiles)
+	names := map[int64]db.ListSDEAttributeTypesByIDsRow{}
+	if ab.CapAttributeID > 0 {
+		if rows, err := app.queries.ListSDEAttributeTypesByIDs(ctx, []int64{ab.CapAttributeID}); err == nil {
+			for _, row := range rows {
+				names[row.AttributeID] = row
+			}
+		}
 	}
 	if ab.ScoredAt.Valid {
 		panel.ScoredNote = "Scored " + app.deps.AgeText(ab.ScoredAt.Time)
@@ -3467,13 +3591,6 @@ func formatAttempts(v float64) string {
 		return fmt.Sprintf("%.0f", v)
 	}
 	return fmt.Sprintf("%.1f", v)
-}
-
-func absf(v float64) float64 {
-	if v < 0 {
-		return -v
-	}
-	return v
 }
 
 // formatAttrValue renders a dogma attribute value compactly:

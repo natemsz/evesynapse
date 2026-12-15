@@ -15,6 +15,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/holo"
 	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 )
@@ -193,6 +194,12 @@ type itemTypeDetail struct {
 	// its public fits.
 	IsShip bool
 
+	// Holo is the ship's base-hull 3D hologram (base T3 hull only, no
+	// subsystems), used lazily when the viewer opens the 3D Simulation
+	// modal on a ship item page.
+	Holo       *holo.View
+	HoloScript string
+
 	// CCP's published prices, shown for ships only, under
 	// Insurance: the rates insurance is paid against. Never a
 	// price anywhere.
@@ -220,15 +227,26 @@ type itemTypeDetail struct {
 	DescriptionPending bool          // asked for; fills in on a coming sync cycle
 	DescState          string        // "ready" | "empty" | "pending", drives the live-region fragment
 
-	BlueprintID int64           // != 0: manufacturable, link the planner
-	UsedIn      []itemUsedInRow // blueprints consuming this type, capped
-	UsedInMore  bool            // more blueprints use it than are listed
+	PhysTags []string // compact physical metadata: volume, batch size, mass, cargo
+
+	BlueprintID        int64           // != 0: manufacturable product, link the planner
+	BuildPlanURL       string          // /planner/?product=... (for blueprints and manufacturable products)
+	ReactionPlanURL    string          // /industry/reactions/plan/?target=... (for formulas and reaction products)
+	PIPlanURL          string          // /industry/pi/?product=... (for P1-P4 commodities)
+	Recipe             *itemRecipeView // blueprint, reaction formula, reaction product or manufacturing BOM
+	Reprocess          *itemReprocessView
+	PI                 *itemPIView
+	UsedIn             []itemUsedInRow // manufacturing blueprints consuming this type (first slice)
+	UsedInMore         bool            // more manufacturing blueprints use it than are listed
+	UsedInSection      *itemUsedInView // paginated "Used in manufacturing" panel
+	UsedInReactions    []itemUsedInRow // reaction formulas consuming this type
+	UsedInReactionsURL string          // /industry/reactions/?uses=... when reactions module is compiled in
 
 	// ContractSearchURL is the onward link to Contract Search
-	// filtered to exactly this type: the trade path for types
-	// the market does not carry, and a companion to the market
-	// link for the rest. Every item type can appear in a
-	// contract, so every type page carries it.
+	// filtered to exactly this type: the trade path for
+	// contract-only items, and a companion to the market link
+	// for the rest. Empty for unpublished types and non-item
+	// world entities (itemCanHaveContracts).
 	ContractSearchURL string
 
 	// Market sections, filled by the type-page handler for
@@ -250,6 +268,20 @@ type itemTypeDetail struct {
 	// skills and, for modules, the variation table. Nil when the
 	// static data has no sheet for it.
 	Sheet *itemSheetView
+
+	// Specialty item sections (items_specialty.go): industry structure
+	// onward link, skill training profile and unlocks, mutaplasmid roll
+	// ranges and compatibility, and NPC LP store availability.
+	StructuresURL string
+	SkillProfile  *itemSkillProfileView
+	Abyssal       *itemAbyssalView
+	LPOffers      *itemLPOffersView
+
+	// Kind and Tabs lay the page out (items_tabs.go): Kind says
+	// which sections Overview leads with, Tabs which tabs exist and
+	// which one shows.
+	Kind string
+	Tabs *pageTabs
 }
 
 type itemUsedInRow struct {
@@ -666,7 +698,7 @@ func (app *Application) itemDescription(ctx context.Context, typeID int64) (stri
 // the want and shows a filling-in state. Onward links:
 // orders & price history on the Market page, the Industry
 // planner when the item can be built, and Contract Search
-// filtered to this type for every item.
+// filtered to this type when itemCanHaveContracts holds.
 func (app *Application) handleItemType(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := app.itemsPageData(r)
@@ -688,7 +720,11 @@ func (app *Application) handleItemType(w http.ResponseWriter, r *http.Request) {
 		app.markGuessHit(ctx, pageWantTypeDescription, typeID, 0)
 	}
 
-	detail := app.buildItemTypeDetail(ctx, t)
+	pages := parseItemSectionPages(r.URL.Query())
+	if pages.anyPaginated() {
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+	}
+	detail := app.buildItemTypeDetail(ctx, t, pages)
 	if data.LoggedIn && detail.DescState == "pending" {
 		app.notePageWant(ctx, pageWantTypeDescription, typeID, 0)
 	}
@@ -709,7 +745,7 @@ func (app *Application) handleItemType(w http.ResponseWriter, r *http.Request) {
 			// No swept stats anywhere yet: chart the default
 			// region like the Market page does, so the section
 			// can ask for its history and fill in when it lands.
-			forge = defaultMarketRegion
+			forge = marketRegionForType(typeID, defaultMarketRegion)
 		}
 		regionName, _ := app.marketRegionName(ctx, forge)
 		history := &marketItem{
@@ -751,10 +787,56 @@ func (app *Application) handleItemType(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	detail.layoutTabs(r.URL.Query())
 	view.TypeDetail = detail
 	data.Items = view
 	data.HeadMeta = app.itemsHeadMeta(view)
 	app.render(ctx, w, http.StatusOK, "items.html", data)
+}
+
+// isNonItemCategory reports whether an SDE category holds world
+// entities or metadata (NPC ships/structures, celestials, NPC
+// stations, owners, abstract records) rather than player-ownable
+// inventory items.
+func isNonItemCategory(categoryID int64) bool {
+	switch categoryID {
+	case 0, // #System
+		1,      // Owner (characters, corps, factions)
+		2,      // Celestial (planets, gates, wrecks; containers carry MarketGroupID > 0)
+		3,      // Station (NPC stations)
+		10,     // Trading / old sovereignty
+		11,     // Entity (NPC ships, pirate FOBs/strongholds, mission structures)
+		14,     // Bonus
+		26,     // WorldSpace
+		29,     // Abstract
+		49,     // Placeables
+		53,     // Effects (wormhole/abyssal/incursion environment effects)
+		54,     // Lights
+		59,     // Cells (dungeon cells)
+		2143,   // Colony Resources
+		350001: // Infantry
+		return true
+	}
+	return false
+}
+
+// itemCanHaveContracts reports whether an SDE type can appear on
+// player contracts. Published market-traded types are always
+// contractable (covering station/cargo containers under Celestial);
+// Biomass (group 14, frozen corpses) is also contractable despite
+// sitting under Celestial. Unpublished types and non-item world
+// entities are excluded.
+func itemCanHaveContracts(t db.SdeType, categoryID int64) bool {
+	if t.Published <= 0 {
+		return false
+	}
+	if t.MarketGroupID > 0 {
+		return true
+	}
+	if categoryID == 2 && t.GroupID == 14 {
+		return true
+	}
+	return !isNonItemCategory(categoryID)
 }
 
 // buildItemTypeDetail assembles one type's SDE identity,
@@ -763,19 +845,27 @@ func (app *Application) handleItemType(w http.ResponseWriter, r *http.Request) {
 // bulk materials feed thousands of blueprints. Shared by the
 // signed-in item page and the public one; callers own want
 // queueing (the public page queues nothing itself).
-func (app *Application) buildItemTypeDetail(ctx context.Context, t db.SdeType) *itemTypeDetail {
+func (app *Application) buildItemTypeDetail(ctx context.Context, t db.SdeType, pages ...itemSectionPages) *itemTypeDetail {
+	var pg itemSectionPages
+	if len(pages) > 0 {
+		pg = pages[0]
+	}
 	typeID := t.TypeID
 	detail := &itemTypeDetail{
 		ID:       typeID,
 		Name:     t.Name,
 		OnMarket: t.MarketGroupID > 0,
 	}
-	detail.ContractSearchURL = "/contracts/search/?item_type=" + idString(typeID)
+	catID := int64(-1)
 	if grp, gerr := app.queries.GetSDEGroup(ctx, t.GroupID); gerr == nil {
 		detail.Group = &itemGroupRow{ID: grp.GroupID, Name: grp.Name}
+		catID = grp.CategoryID
 		if cat, cerr := app.queries.GetSDECategory(ctx, grp.CategoryID); cerr == nil {
 			detail.Category = &itemCategoryRow{ID: cat.CategoryID, Name: cat.Name}
 		}
+	}
+	if itemCanHaveContracts(t, catID) {
+		detail.ContractSearchURL = "/contracts/search/?item_type=" + idString(typeID)
 	}
 
 	// Art: the render for a type with a model, its category's
@@ -794,14 +884,10 @@ func (app *Application) buildItemTypeDetail(ctx context.Context, t db.SdeType) *
 	detail.HasDescription = detail.DescState == "ready"
 	detail.DescriptionPending = detail.DescState == "pending"
 
-	// CCP's figures, for a hull's Insurance only: the live guide
-	// or the worker's stored copy (the live one is empty after a
-	// restart until the next refresh window).
+	// CCP's adjusted price is kept strictly as the industry EIV fee base;
+	// CCP's guide average is never used or displayed as a price.
 	isShip := detail.Category != nil && detail.Category.ID == itemsheet.CategoryShip
 	if p, ok := app.valuationPrices(ctx)[typeID]; ok && isShip {
-		if p.AveragePrice > 0 {
-			detail.AveragePrice = esi.FormatISK(p.AveragePrice)
-		}
 		if p.AdjustedPrice > 0 {
 			detail.AdjustedPrice = esi.FormatISK(p.AdjustedPrice)
 		}
@@ -824,44 +910,27 @@ func (app *Application) buildItemTypeDetail(ctx context.Context, t db.SdeType) *
 		}
 	}
 
-	// The value of record, as the market page states it: our swept
-	// Forge typical, our stored estimate, the labeled fallback,
-	// then the build cost when nothing else could speak.
+	// The item's house value and its source note.
 	detail.Value, detail.ValueNote = app.houseValue(ctx, typeID, 0, 0)
 
 	detail.IsShip = isShip
-	detail.Sheet = app.buildItemSheetView(ctx, typeID)
-
-	if bp, berr := app.queries.GetSDEBlueprintForProduct(ctx, typeID); berr == nil {
-		detail.BlueprintID = bp.BlueprintTypeID
+	if isShip {
+		if h := holo.For(typeID, nil); h != nil {
+			detail.Holo = h
+			detail.HoloScript = "/static/fitholo.js?v=" + staticAssetVersion()
+		}
 	}
+	detail.Sheet = app.buildItemSheetView(ctx, typeID)
+	detail.StructuresURL = structureManageURL(typeID)
+	detail.SkillProfile = app.buildItemSkillProfile(ctx, t, artCategory, pg.Unlocks)
+	detail.Abyssal = app.buildItemAbyssal(ctx, t, artCategory, pg.Compat, pg.Sources)
+	detail.LPOffers = app.buildItemLPOffers(ctx, t, pg.LP)
 
-	if rows, uerr := app.queries.ListSDEBlueprintsUsingMaterial(ctx, typeID); uerr == nil {
-		if len(rows) > 50 {
-			rows, detail.UsedInMore = rows[:50], true
-		}
-		ids := make([]int64, 0, len(rows))
-		for _, row := range rows {
-			ids = append(ids, row.ProductTypeID)
-		}
-		names := map[int64]string{}
-		if nrows, nerr := app.queries.ListSDETypeNamesByIDs(ctx, ids); nerr == nil {
-			for _, n := range nrows {
-				names[n.TypeID] = n.Name
-			}
-		}
-		for _, row := range rows {
-			if names[row.ProductTypeID] == "" {
-				continue
-			}
-			detail.UsedIn = append(detail.UsedIn, itemUsedInRow{
-				ProductID:   row.ProductTypeID,
-				ProductName: names[row.ProductTypeID],
-				PerRun:      esi.FormatInt(row.MaterialQuantity),
-			})
-		}
-	} else {
-		logging.Errorf("items: list blueprints using %d: %v", typeID, uerr)
+	app.attachItemIndustry(ctx, detail, t)
+	if used := app.buildItemUsedIn(ctx, typeID, pg.UsedIn); used != nil {
+		detail.UsedInSection = used
+		detail.UsedIn = used.Rows
+		detail.UsedInMore = used.Pager != nil
 	}
 	return detail
 }

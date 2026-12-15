@@ -81,25 +81,13 @@ func TestStationSweepStoresAndCleansVanished(t *testing.T) {
 	if a34.BestSell != 6.0 || a34.BestBuy != 4.0 || a34.SellOrders != 2 || a34.BuyOrders != 1 || a34.SellVolume != 150 || a34.BuyVolume != 40 {
 		t.Fatalf("station A type 34: %+v, want best 6/4, 2/1 orders, 150/40 volume", a34)
 	}
-	// Station typicals (schema 053): the median order per side --
-	// A's sells are 6 and 7 (median 6.5), its one buy is 4.
-	if a34.TypicalSell != 6.5 || a34.TypicalBuy != 4.0 {
-		t.Fatalf("station A type 34 typicals: %v/%v, want 6.5/4", a34.TypicalSell, a34.TypicalBuy)
-	}
 	b34 := byKey[stationKey{LocationID: stationB, TypeID: 34}]
 	if b34.BestSell != 5.0 || b34.BestBuy != 4.5 || b34.SellOrders != 1 || b34.BuyOrders != 2 || b34.SellVolume != 200 || b34.BuyVolume != 130 {
 		t.Fatalf("station B type 34: %+v, want best 5/4.5, 1/2 orders, 200/130 volume", b34)
 	}
-	// B's buys are 4.5 and 3 (median 3.75); its one sell is 5.
-	if b34.TypicalSell != 5.0 || b34.TypicalBuy != 3.75 {
-		t.Fatalf("station B type 34 typicals: %v/%v, want 5/3.75", b34.TypicalSell, b34.TypicalBuy)
-	}
 	a35 := byKey[stationKey{LocationID: stationA, TypeID: 35}]
 	if a35.BestSell != 100.0 || a35.BestBuy != 90.0 {
 		t.Fatalf("station A type 35: %+v, want best 100/90", a35)
-	}
-	if a35.TypicalSell != 100.0 || a35.TypicalBuy != 90.0 {
-		t.Fatalf("station A type 35 typicals: %v/%v, want 100/90", a35.TypicalSell, a35.TypicalBuy)
 	}
 
 	// Station B leaves the book; a re-sweep drops only its rows.
@@ -149,9 +137,9 @@ func TestScannerMathFiltersSortAndCap(t *testing.T) {
 	// Type 36: no buy side -- never a row. Every listed seed
 	// carries enough orders a side to pass the depth gate.
 	for _, seed := range []db.UpsertMarketStationStatParams{
-		{LocationID: stationA, RegionID: 10000002, TypeID: 34, BestSell: 10, BestBuy: 4, TypicalSell: 10, TypicalBuy: 4, SellOrders: 5, BuyOrders: 5, SellVolume: 100, BuyVolume: 50, UpdatedAt: now},
-		{LocationID: stationA, RegionID: 10000002, TypeID: 35, BestSell: 100, BestBuy: 90, TypicalSell: 100, TypicalBuy: 90, SellOrders: 5, BuyOrders: 5, SellVolume: 10, BuyVolume: 5, UpdatedAt: now},
-		{LocationID: stationA, RegionID: 10000002, TypeID: 36, BestSell: 50, BestBuy: 0, TypicalSell: 50, TypicalBuy: 0, SellOrders: 5, BuyOrders: 0, SellVolume: 10, BuyVolume: 0, UpdatedAt: now},
+		{LocationID: stationA, RegionID: 10000002, TypeID: 34, BestSell: 10, BestBuy: 4, SellOrders: 5, BuyOrders: 5, SellVolume: 100, BuyVolume: 50, UpdatedAt: now},
+		{LocationID: stationA, RegionID: 10000002, TypeID: 35, BestSell: 100, BestBuy: 90, SellOrders: 5, BuyOrders: 5, SellVolume: 10, BuyVolume: 5, UpdatedAt: now},
+		{LocationID: stationA, RegionID: 10000002, TypeID: 36, BestSell: 50, BestBuy: 0, SellOrders: 5, BuyOrders: 0, SellVolume: 10, BuyVolume: 0, UpdatedAt: now},
 	} {
 		if err := q.UpsertMarketStationStat(ctx, seed); err != nil {
 			t.Fatalf("seed station stat: %v", err)
@@ -167,7 +155,7 @@ func TestScannerMathFiltersSortAndCap(t *testing.T) {
 		t.Fatalf("seed thin type: %v", err)
 	}
 	if err := q.UpsertMarketStationStat(ctx, db.UpsertMarketStationStatParams{
-		LocationID: stationA, RegionID: 10000002, TypeID: 37, BestSell: 10, BestBuy: 4, TypicalSell: 10, TypicalBuy: 4, SellOrders: 5, BuyOrders: 5, SellVolume: 100, BuyVolume: 50, UpdatedAt: now,
+		LocationID: stationA, RegionID: 10000002, TypeID: 37, BestSell: 10, BestBuy: 4, SellOrders: 5, BuyOrders: 5, SellVolume: 100, BuyVolume: 50, UpdatedAt: now,
 	}); err != nil {
 		t.Fatalf("seed thin station stat: %v", err)
 	}
@@ -180,7 +168,7 @@ func TestScannerMathFiltersSortAndCap(t *testing.T) {
 		t.Fatalf("seed thin isk_traded_7d: %v", err)
 	}
 
-	view := scanner.BuildView(ctx, app, url.Values{})
+	view := scanner.BuildView(ctx, app, url.Values{"hub": {"0"}})
 	if !view.HasData || len(view.Rows) != 2 {
 		t.Fatalf("scanner rows: %d (hasData %v), want 2", len(view.Rows), view.HasData)
 	}
@@ -195,18 +183,18 @@ func TestScannerMathFiltersSortAndCap(t *testing.T) {
 	}
 
 	// Clearing minisk admits the thin-ISK item.
-	view = scanner.BuildView(ctx, app, url.Values{"minisk": {"0"}})
+	view = scanner.BuildView(ctx, app, url.Values{"minisk": {"0"}, "hub": {"0"}})
 	if len(view.Rows) != 3 {
 		t.Fatalf("minisk=0 rows: %d, want 3 (including thin item)", len(view.Rows))
 	}
 
 	// Filters: a 200% spread floor drops everything; a sold-per-day
 	// floor of 50 keeps only Pyerite (100/day).
-	view = scanner.BuildView(ctx, app, url.Values{"minspread": {"200"}})
+	view = scanner.BuildView(ctx, app, url.Values{"minspread": {"200"}, "hub": {"0"}})
 	if len(view.Rows) != 0 {
 		t.Fatalf("200%% spread floor rows: %d, want 0", len(view.Rows))
 	}
-	view = scanner.BuildView(ctx, app, url.Values{"minvol": {"50"}})
+	view = scanner.BuildView(ctx, app, url.Values{"minvol": {"50"}, "hub": {"0"}})
 	if len(view.Rows) != 1 || view.Rows[0].TypeID != 35 {
 		t.Fatalf("minvol 50 rows: %+v, want only type 35", view.Rows)
 	}
@@ -222,14 +210,14 @@ func TestScannerMathFiltersSortAndCap(t *testing.T) {
 		}
 		if err := q.UpsertMarketStationStat(ctx, db.UpsertMarketStationStatParams{
 			LocationID: stationA, RegionID: 10000002, TypeID: typeID,
-			BestSell: 20, BestBuy: 10, TypicalSell: 20, TypicalBuy: 10, SellOrders: 5, BuyOrders: 5,
+			BestSell: 20, BestBuy: 10, SellOrders: 5, BuyOrders: 5,
 			SellVolume: 1000, BuyVolume: 1000, UpdatedAt: now,
 		}); err != nil {
 			t.Fatalf("seed cap stat: %v", err)
 		}
 		seedScannerVolume(t, conn, q, 10000002, typeID, 10)
 	}
-	view = scanner.BuildView(ctx, app, url.Values{})
+	view = scanner.BuildView(ctx, app, url.Values{"hub": {"0"}})
 	if len(view.Rows) != scannerRowCap {
 		t.Fatalf("capped scanner rows: %d, want %d", len(view.Rows), scannerRowCap)
 	}
@@ -269,13 +257,22 @@ func TestScannerSuppressesThinAndImplausibleBooks(t *testing.T) {
 			t.Fatalf("seed sde: %v", err)
 		}
 	}
-	// One upsert per type carries typicals and volume together:
-	// the region upsert writes every column, so a second call
-	// would zero the typicals the cross-check reads.
+	// The engine's value for every type sits near 105 (sells 105.60,
+	// buys 104.90): the long-shot and bait guards judge the station
+	// books against it.
+	for _, typeID := range []int64{34, 35, 36, 37} {
+		if _, err := conn.ExecContext(ctx, `INSERT INTO market_item_prices (region_id, type_id, buy, sell, mark, raw_best_buy, raw_best_sell,
+			h_sell, h_buy, h_mid, flow_alpha, sell_trust, buy_trust, sell_near_orders, buy_near_orders, daily_volume_14d, confidence, source, updated_at,
+			ask_best, bid_best, ask, bid)
+			VALUES (10000002, $1, 104.90, 105.60, 105.25, 104.90, 105.60, 105.60, 104.90, 105.25, 0.5, 0.5, 0.5, 5, 5, 40000, 'high', 'region_microstructure', $2,
+			105.60, 104.90, 105.60, 104.90)`, typeID, now); err != nil {
+			t.Fatalf("seed engine price type %d: %v", typeID, err)
+		}
+	}
 	for _, typeID := range []int64{34, 35, 36, 37} {
 		if err := q.UpsertMarketRegionStat(ctx, db.UpsertMarketRegionStatParams{
 			RegionID: 10000002, TypeID: typeID,
-			TypicalSell: 105.60, TypicalBuy: 104.90,
+
 			AvgDailyVolume: 40000, UpdatedAt: now,
 		}); err != nil {
 			t.Fatalf("seed region stat type %d: %v", typeID, err)
@@ -285,17 +282,17 @@ func TestScannerSuppressesThinAndImplausibleBooks(t *testing.T) {
 		}
 	}
 	for _, seed := range []db.UpsertMarketStationStatParams{
-		{LocationID: minor, RegionID: 10000002, TypeID: 34, BestSell: 110.25, BestBuy: 5.25, TypicalSell: 110.25, TypicalBuy: 5.25, SellOrders: 1, BuyOrders: 1, SellVolume: 800000, BuyVolume: 2000000, UpdatedAt: now},
-		{LocationID: hub, RegionID: 10000002, TypeID: 35, BestSell: 2112, BestBuy: 104.90, TypicalSell: 2112, TypicalBuy: 104.90, SellOrders: 8, BuyOrders: 8, SellVolume: 5000, BuyVolume: 5000, UpdatedAt: now},
-		{LocationID: hub, RegionID: 10000002, TypeID: 36, BestSell: 105.60, BestBuy: 5.245, TypicalSell: 105.60, TypicalBuy: 5.245, SellOrders: 8, BuyOrders: 8, SellVolume: 5000, BuyVolume: 5000, UpdatedAt: now},
-		{LocationID: minor, RegionID: 10000002, TypeID: 37, BestSell: 130, BestBuy: 100, TypicalSell: 130, TypicalBuy: 100, SellOrders: 6, BuyOrders: 6, SellVolume: 9000, BuyVolume: 9000, UpdatedAt: now},
+		{LocationID: minor, RegionID: 10000002, TypeID: 34, BestSell: 110.25, BestBuy: 5.25, SellOrders: 1, BuyOrders: 1, SellVolume: 800000, BuyVolume: 2000000, UpdatedAt: now},
+		{LocationID: hub, RegionID: 10000002, TypeID: 35, BestSell: 2112, BestBuy: 104.90, SellOrders: 8, BuyOrders: 8, SellVolume: 5000, BuyVolume: 5000, UpdatedAt: now},
+		{LocationID: hub, RegionID: 10000002, TypeID: 36, BestSell: 105.60, BestBuy: 5.245, SellOrders: 8, BuyOrders: 8, SellVolume: 5000, BuyVolume: 5000, UpdatedAt: now},
+		{LocationID: minor, RegionID: 10000002, TypeID: 37, BestSell: 130, BestBuy: 100, SellOrders: 6, BuyOrders: 6, SellVolume: 9000, BuyVolume: 9000, UpdatedAt: now},
 	} {
 		if err := q.UpsertMarketStationStat(ctx, seed); err != nil {
 			t.Fatalf("seed station stat: %v", err)
 		}
 	}
 
-	view := scanner.BuildView(ctx, app, url.Values{})
+	view := scanner.BuildView(ctx, app, url.Values{"hub": {"0"}})
 	if !view.HasData {
 		t.Fatal("scanner has no data after seeding station rows")
 	}
@@ -337,7 +334,7 @@ func TestScannerPageRendersStoredRowsZeroOutbound(t *testing.T) {
 	}
 	if err := q.UpsertMarketStationStat(ctx, db.UpsertMarketStationStatParams{
 		LocationID: 60003760, RegionID: 10000002, TypeID: 34,
-		BestSell: 10, BestBuy: 4, TypicalSell: 10, TypicalBuy: 4, SellOrders: 5, BuyOrders: 5,
+		BestSell: 10, BestBuy: 4, SellOrders: 5, BuyOrders: 5,
 		SellVolume: 100, BuyVolume: 50, UpdatedAt: now,
 	}); err != nil {
 		t.Fatalf("seed station stat: %v", err)
@@ -346,7 +343,7 @@ func TestScannerPageRendersStoredRowsZeroOutbound(t *testing.T) {
 	// lists, named plainly -- never a bare number.
 	if err := q.UpsertMarketStationStat(ctx, db.UpsertMarketStationStatParams{
 		LocationID: 1022734985671, RegionID: 10000002, TypeID: 34,
-		BestSell: 12, BestBuy: 4, TypicalSell: 12, TypicalBuy: 4, SellOrders: 5, BuyOrders: 5,
+		BestSell: 12, BestBuy: 4, SellOrders: 5, BuyOrders: 5,
 		SellVolume: 100, BuyVolume: 50, UpdatedAt: now,
 	}); err != nil {
 		t.Fatalf("seed structure stat: %v", err)
@@ -354,7 +351,7 @@ func TestScannerPageRendersStoredRowsZeroOutbound(t *testing.T) {
 	seedScannerVolume(t, conn, q, 10000002, 34, 20)
 
 	cookie := sessionCookie(t, app, user.ID, fixtureCharA, "Fixture Alpha")
-	code, body := getPage(t, app, cookie, "/market/scanner/?region=10000002")
+	code, body := getPage(t, app, cookie, "/market/scanner/?region=10000002&hub=0")
 	if code != http.StatusOK {
 		t.Fatalf("scanner page: status %d", code)
 	}
@@ -430,7 +427,7 @@ func TestScannerProfitRankingAndCapInSQL(t *testing.T) {
 		}
 		if err := q.UpsertMarketStationStat(ctx, db.UpsertMarketStationStatParams{
 			LocationID: stationA, RegionID: 10000002, TypeID: typeID,
-			BestSell: 200 + float64(i), BestBuy: 100, TypicalSell: 200 + float64(i), TypicalBuy: 100, SellOrders: 5, BuyOrders: 5,
+			BestSell: 200 + float64(i), BestBuy: 100, SellOrders: 5, BuyOrders: 5,
 			SellVolume: 1000, BuyVolume: 1000, UpdatedAt: now,
 		}); err != nil {
 			t.Fatalf("seed rank stat: %v", err)
@@ -438,7 +435,7 @@ func TestScannerProfitRankingAndCapInSQL(t *testing.T) {
 		seedScannerVolume(t, conn, q, 10000002, typeID, 10)
 	}
 
-	view := scanner.BuildView(ctx, app, url.Values{})
+	view := scanner.BuildView(ctx, app, url.Values{"hub": {"0"}})
 	if !view.HasData {
 		t.Fatal("scanner has no data after seeding 105 rows")
 	}

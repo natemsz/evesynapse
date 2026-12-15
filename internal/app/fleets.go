@@ -999,7 +999,7 @@ func (app *Application) renderFleet(w http.ResponseWriter, r *http.Request, op d
 			}
 			for i := range fits {
 				if open[fits[i].id] {
-					fits[i].Href = "/fittings/?doctrine=" + strconv.FormatInt(fits[i].id, 10) + "#fit-editor"
+					fits[i].Href = "/fittings/?doctrine=" + strconv.FormatInt(fits[i].id, 10)
 				}
 			}
 		}
@@ -1523,9 +1523,4 @@ func handleOldOpPath(w http.ResponseWriter, r *http.Request) {
 }
 
 // clip shortens s to at most max bytes without splitting a character.
-func clip(s string, max int) string {
-	if len(s) <= max {
-		return s
-	}
-	return strings.ToValidUTF8(s[:max], "")
-}
+func clip(s string, max int) string { return module.Clip(s, max) }

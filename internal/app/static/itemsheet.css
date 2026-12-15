@@ -6,14 +6,57 @@
    and the attribute sections go side by side once the page has the
    room. */
 /* The slot strip: eight small counts, as many across as fit. */
-.l-tiles.is-slots { grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr)); }
+.l-tiles.is-slots { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); }
 .l-tiles.is-slots > .l-stat:first-child { grid-column: auto; }
+/* Every tile in the strip has the same width, so the labels shrink
+   together with it (container units, down to the smallest step) and
+   stay on one line: "Fighter squadrons" and "Maintenance bay" never
+   wrap. A rare longer name ends in an ellipsis, whole in its title. */
+.l-tiles.is-slots > .l-stat { padding-inline: var(--space-3); }
+.l-tiles.is-slots .l-stat-label {
+  font-size: clamp(var(--fs-2xs), 10.4cqw, var(--fs-xs));
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A hull's picture in the info drawer (items_sheet.go ShipPic): the
+   first tile, two rows tall, so the counts beside it even out. The
+   render shows, or the line drawing in the hologram colours where the
+   page's fitting tool has the 3D ship off (fit-wb[data-ship-stills]). */
+.l-tiles.is-slots > .is-ship-pic {
+  grid-row: span 2;
+  position: relative;
+  min-block-size: 7rem;
+  padding: 0;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--holo-lo) 14%, #0a0d11) 0%, #050608 80%);
+}
+.is-ship-pic > img, .is-ship-pic > .is-ship-still {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.is-ship-still { display: none; color: var(--holo-hi); }
+body:has(.fit-wb[data-ship-stills]) .is-ship-pic > .is-ship-still { display: block; }
+body:has(.fit-wb[data-ship-stills]) .is-ship-pic:has(> .is-ship-still) > img { display: none; }
 .is-pair { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+.is-side-stack { display: flex; flex-direction: column; gap: var(--space-4); min-inline-size: 0; }
+.is-side-stack > .l-panel:last-child { flex: 1 1 auto; }
 @container page (width >= 56rem) {
   .is-pair:has(> :nth-child(2)) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
+@container page (width >= 48rem) {
+  .is-pair--even:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 :is(.is-bonuses, .is-fits, .is-attrs, .is-skills) h4 {
   margin: var(--space-3) 0 var(--space-1);
+}
+:is(.is-bonuses, .is-attrs) h4 {
+  color: var(--text-bright);
+  font-weight: var(--fw-display);
 }
 :is(.is-bonuses, .is-fits, .is-attrs, .is-skills) h3 + :is(h4, div > h4:first-child), .is-sec > h4:first-child { margin-top: 0; }
 
@@ -22,10 +65,8 @@
 .is-bonus li { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: var(--space-2); align-items: baseline; line-height: 1.45; }
 .is-fig { color: var(--gold); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 
-/* Resist cells reuse the workbench's; the bar is SVG geometry,
-   filled from the cell's own resist colour. */
-.is-res-bar { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.35; }
-.is-res-bar rect { fill: currentColor; }
+/* The Defense grid and the attribute rows are the shared partials
+   (ui-resists, ui-attr-row in item_components.html). */
 
 /* Definition grid: label left, figure right, one size. */
 .is-dl { margin: 0; display: grid; gap: 0; }
@@ -34,17 +75,17 @@
   padding: 0.3rem 0; border-bottom: 1px solid var(--hairline); font-size: var(--fs-sm);
 }
 .is-dl dt { color: var(--muted); min-width: 0; }
-/* A row of a kind (k-*, items_sheet.go sheetRowKind) leads with the
-   kind's glyph and shows its figure in the kind's colour, as the fit
-   tooltips do. */
-.is-dl dt > .fit-g { margin-right: 0.35rem; }
-.is-dl > [class*="k-"] dd { color: color-mix(in srgb, var(--k) 70%, var(--text)); }
 .is-dl dd { margin: 0; text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .is-fits .is-dl dd { --l-gap: var(--space-1); justify-content: flex-end; font-family: inherit; }
-.is-sections { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+.is-sections { columns: 1; column-gap: var(--space-4); }
 @container page (width >= 48rem) {
-  .is-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .is-sections { columns: 2; }
 }
+@container page (width >= 68rem) {
+  .is-sections { columns: 3; }
+}
+.is-sec { break-inside: avoid; margin-block-end: var(--space-4); }
+.is-sec:last-child { margin-block-end: 0; }
 
 /* Variations: one row per member, this type marked. Headers wrap
    so the table fits a desktop page; narrower boxes get the shared
@@ -70,3 +111,6 @@
 .is-mark { font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-2xs); letter-spacing: 0.06em; text-transform: uppercase; }
 .is-ok .is-mark { color: var(--kept); }
 .is-short .is-mark { color: var(--lost); }
+.is-prereqs { margin-block-start: var(--space-2); padding-block-start: var(--space-2); border-top: 1px solid var(--hairline); }
+.is-prereqs > summary { cursor: pointer; color: var(--gold); font-size: var(--fs-sm); min-height: var(--tap); display: flex; align-items: center; }
+.is-prereqs[open] > summary { margin-block-end: var(--space-2); }

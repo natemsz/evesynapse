@@ -35,6 +35,12 @@ func ComputeFleet(snap *Snapshot, shipTypeID int64, items []ItemInput, levels ma
 // as the system's; any other (a wormhole or incursion effect beacon)
 // acts through its own system effects.
 func ComputeEnv(snap *Snapshot, shipTypeID int64, items []ItemInput, levels map[int64]int, charges map[int64]int64, implants []int64, fleet []BuffValue, env int64) *Result {
+	return ComputeProjected(snap, shipTypeID, items, levels, charges, implants, fleet, env, nil)
+}
+
+// ComputeProjected is ComputeEnv with modules other ships run on the
+// fit (fleet effects, friendly and hostile; see projected.go).
+func ComputeProjected(snap *Snapshot, shipTypeID int64, items []ItemInput, levels map[int64]int, charges map[int64]int64, implants []int64, fleet []BuffValue, env int64, projected []ProjectedInput) *Result {
 	f := newFitting(snap, shipTypeID, levels)
 
 	// What is being computed: the hull, the pilot, and everything
@@ -43,6 +49,7 @@ func ComputeEnv(snap *Snapshot, shipTypeID int64, items []ItemInput, levels map[
 	f.addCharges(charges)
 	f.addSkills()
 	f.addImplants(implants)
+	f.addProjected(projected)
 	if weather := EnvBuffs(snap, env); len(weather) > 0 {
 		fleet = append(append([]BuffValue{}, fleet...), weather...)
 	} else {
@@ -54,6 +61,7 @@ func ComputeEnv(snap *Snapshot, shipTypeID int64, items []ItemInput, levels map[
 	// Every effect is bound to the attributes it modifies, and the
 	// attributes are folded to their final values.
 	f.bindModifiers()
+	f.bindProjected()
 	f.foldAttributes()
 	f.applyBuffs(fleet)
 	f.adaptReactiveHardeners()
@@ -62,6 +70,7 @@ func ComputeEnv(snap *Snapshot, shipTypeID int64, items []ItemInput, levels map[
 	// The statistics are read off the folded attributes.
 	f.resources()
 	f.slotsAndHardpoints()
+	f.projectedFlows()
 	f.capacitor()
 	f.offense()
 	f.fighterStats()
@@ -106,6 +115,9 @@ type fitting struct {
 	skills   map[int64]*entity
 	implants []*entity
 	beacon   *entity // the system effect beacon, nil when none
+	// projected is the modules other ships run on the fit (fleet
+	// effects); they are never fitted.
+	projected []*entity
 
 	// apps is every modifier bound to a target (bindModifiers).
 	apps []application
@@ -177,6 +189,17 @@ func (f *fitting) noteFrom(source *entity, s string) {
 	if source != nil && source.kind != entSkill && source.kind != entChar && source.typeID != 0 {
 		f.unmodeledBy[source.typeID] = true
 	}
+}
+
+// targetOnly reports whether every modifier of eff reaches the
+// module's target (domain targetID) rather than anything on the ship.
+func targetOnly(eff *Effect) bool {
+	for _, m := range eff.Modifiers {
+		if m.Domain != "targetID" {
+			return false
+		}
+	}
+	return len(eff.Modifiers) > 0
 }
 
 // shipAttr is one of the hull's attributes after the fold.
@@ -264,7 +287,26 @@ func (f *fitting) addItems(items []ItemInput) {
 			if isRack && ent.instances > 16 {
 				ent.instances = 16
 			}
+			if it.Active != nil {
+				v := *it.Active
+				if ent.active != nil {
+					v += *ent.active
+				}
+				ent.active = &v
+			}
+			if len(it.Tubes) > 0 {
+				ent.tubes = append(ent.tubes, it.Tubes...)
+			}
 			continue
+		}
+		var activeCopy *int
+		if it.Active != nil {
+			v := *it.Active
+			activeCopy = &v
+		}
+		var tubesCopy []int
+		if len(it.Tubes) > 0 {
+			tubesCopy = append([]int(nil), it.Tubes...)
 		}
 		ent = &entity{
 			key:        fmt.Sprintf("fit:%d:%s:%s:%d", it.TypeID, state, abilityKey, chargeType),
@@ -273,6 +315,8 @@ func (f *fitting) addItems(items []ItemInput) {
 			instances:  qty,
 			state:      state,
 			abilities:  abilities,
+			active:     activeCopy,
+			tubes:      tubesCopy,
 			chargeType: chargeType,
 			base:       cloneAttrMap(snap.Attrs[it.TypeID]),
 			calc:       map[int64]float64{},
@@ -665,6 +709,12 @@ func (f *fitting) bindModifiers() {
 				if eff.Category == catOverload && source.kind == entModule {
 					continue
 				}
+				// An effect that acts only on a locked target (a warp
+				// scrambler's scramble, MWD block and speed change)
+				// changes nothing on this ship: no gap to report.
+				if targetOnly(eff) {
+					continue
+				}
 				f.noteFrom(source, fmt.Sprintf("effect %d %s: category %d skipped (overload/system/target mechanics not modeled)", effectID, eff.Name, eff.Category))
 				continue
 			}
@@ -973,6 +1023,7 @@ func (f *fitting) capacitor() {
 	snap, res := f.snap, f.res
 	res.CapacitorCapacity = f.shipAttr(AttrCapacitorCapacity)
 	capRechargeSecs := f.shipAttr(AttrCapacitorRecharge) / 1000
+	res.CapacitorRechargeSecs = capRechargeSecs
 	if res.CapacitorCapacity > 0 && capRechargeSecs > 0 {
 		res.CapacitorPeakRecharge = 2.5 * res.CapacitorCapacity / capRechargeSecs
 	}
@@ -983,32 +1034,46 @@ func (f *fitting) capacitor() {
 		n := float64(maxInt(ent.instances, 1))
 		need := ent.get(snap, AttrCapacitorNeed)
 		cycle := cycleSeconds(ent, snap)
+		cc := CapCycle{TypeID: ent.typeID, Count: int(n), Cycle: cycle}
+		layer, repair := f.localRepair(ent)
 		if need > 0 && cycle > 0 {
 			res.CapacitorDraw += need / cycle * n
+			cc.Need = need * n
 		}
-		charge := ent.charge
-		if charge == nil || cycle <= 0 {
-			continue
-		}
-		clip, uses := f.chargeClip(ent, charge, cycle)
-		if uses {
-			if res.ChargeClips == nil {
-				res.ChargeClips = make(map[string]ChargeClip)
+		if charge := ent.charge; charge != nil && cycle > 0 {
+			clip, uses := f.chargeClip(ent, charge, cycle)
+			if uses {
+				if res.ChargeClips == nil {
+					res.ChargeClips = make(map[string]ChargeClip)
+				}
+				res.ChargeClips[StateAttrKey(ent.typeID, ent.state)] = clip
+				res.ChargeClips[ChargeAttrKey(ent.typeID, ent.state, charge.typeID)] = clip
 			}
-			res.ChargeClips[StateAttrKey(ent.typeID, ent.state)] = clip
-			res.ChargeClips[ChargeAttrKey(ent.typeID, ent.state, charge.typeID)] = clip
-		}
-		// Only a capacitor booster injects: an ancillary shield
-		// booster loads the same Cap Booster charges and burns
-		// them in place of capacitor (the charge's capNeedBonus).
-		if bonus := charge.get(snap, AttrCapacitorBonus); bonus > 0 && snap.HasEffect(ent.typeID, EffectPowerBooster) {
-			if !uses {
-				clip = ChargeClip{Cycles: 1, ActiveSecs: cycle, ReloadSecs: ent.get(snap, AttrReloadTime) / 1000}
+			// Only a capacitor booster injects: an ancillary shield
+			// booster loads the same Cap Booster charges and burns
+			// them in place of capacitor (the charge's capNeedBonus).
+			if bonus := charge.get(snap, AttrCapacitorBonus); bonus > 0 && snap.HasEffect(ent.typeID, EffectPowerBooster) {
+				if !uses {
+					clip = ChargeClip{Cycles: 1, ActiveSecs: cycle, ReloadSecs: ent.get(snap, AttrReloadTime) / 1000}
+				}
+				res.CapacitorInjection += n * bonus / cycle * clip.Uptime()
+				cc.Inject = n * bonus
+				cc.Clip, cc.Reload = clip.Cycles, clip.ReloadSecs
+			} else if uses && repair > 0 {
+				// An ancillary repairer stops to reload its charges.
+				cc.Clip, cc.Reload = clip.Cycles, clip.ReloadSecs
 			}
-			res.CapacitorInjection += n * bonus / cycle * clip.Uptime()
+		}
+		if repair > 0 {
+			cc.Layer, cc.Repair = layer, repair*n
+		}
+		if cc.Cycle > 0 && (cc.Need > 0 || cc.Inject > 0 || cc.Repair > 0) {
+			res.CapCycles = append(res.CapCycles, cc)
 		}
 	}
-	net := res.CapacitorDraw - res.CapacitorInjection
+	// Other ships' neutralizers and transfers count like the fit's
+	// own draw and boosters.
+	net := res.CapacitorDraw - res.CapacitorInjection + res.CapDrainRate - res.CapTransferRate
 	if res.CapacitorCapacity > 0 && net > 0 {
 		if net <= res.CapacitorPeakRecharge {
 			res.CapacitorStable = true
@@ -1101,6 +1166,9 @@ func (f *fitting) offense() {
 				volley += charge.get(snap, a)
 			}
 			volley *= ent.get(snap, AttrDamageMultiplier)
+			var dmix DamageMix
+			dmix.add(func(a int64) float64 { return charge.get(snap, a) }, typedDamage, n*ent.get(snap, AttrDamageMultiplier)/cycle)
+			res.DPSByType.Plus(dmix)
 			res.TurretVolley += n * volley
 			res.TurretDPS += n * volley / cycle
 			if maxBonus, step := ent.get(snap, AttrSpoolBonusMax), ent.get(snap, AttrSpoolBonusPerCycle); maxBonus > 0 && step > 0 {
@@ -1111,7 +1179,7 @@ func (f *fitting) offense() {
 					Amount: volley, Cycle: cycle, Step: step, Max: maxBonus})
 			}
 			f.weaponFigures(ent, volley, cycle)
-			reach := WeaponReach{TypeID: ent.typeID, Kind: ReachTurret, Count: int(n), DPS: n * volley / cycle,
+			reach := WeaponReach{TypeID: ent.typeID, Kind: ReachTurret, Count: int(n), DPS: n * volley / cycle, Mix: dmix,
 				Optimal: ent.get(snap, AttrMaxRange), Falloff: ent.get(snap, AttrFalloff),
 				Tracking: ent.get(snap, AttrTrackingSpeed), SigResolution: ent.get(snap, attrOptimalSigRadius)}
 			if r := ent.get(snap, attrAoeCloudSize); r > 0 {
@@ -1149,10 +1217,14 @@ func (f *fitting) offense() {
 			}
 			volley *= charge.get(snap, AttrDamageMultiplier)
 			volley *= f.char.get(snap, AttrMissileDamageMult)
+			var dmix DamageMix
+			dmix.add(func(a int64) float64 { return charge.get(snap, a) }, typedDamage,
+				n*charge.get(snap, AttrDamageMultiplier)*f.char.get(snap, AttrMissileDamageMult)/cycle)
+			res.DPSByType.Plus(dmix)
 			res.MissileVolley += n * volley
 			res.MissileDPS += n * volley / cycle
 			f.weaponFigures(ent, volley, cycle)
-			res.Weapons = append(res.Weapons, WeaponReach{TypeID: ent.typeID, Kind: ReachMissile, Count: int(n), DPS: n * volley / cycle,
+			res.Weapons = append(res.Weapons, WeaponReach{TypeID: ent.typeID, Kind: ReachMissile, Count: int(n), DPS: n * volley / cycle, Mix: dmix,
 				Range:             charge.get(snap, AttrMaxVelocity) * charge.get(snap, attrExplosionDelay) / 1000,
 				ExplosionRadius:   charge.get(snap, attrAoeCloudSize),
 				ExplosionVelocity: charge.get(snap, attrAoeVelocity),
@@ -1167,10 +1239,13 @@ func (f *fitting) offense() {
 			if volley <= 0 {
 				continue
 			}
+			var dmix DamageMix
+			dmix.add(func(a int64) float64 { return ent.get(snap, a) }, typedDamage, n/cycle)
+			res.DPSByType.Plus(dmix)
 			res.SmartbombVolley += n * volley
 			res.SmartbombDPS += n * volley / cycle
 			res.Weapons = append(res.Weapons, WeaponReach{TypeID: ent.typeID, Kind: ReachSmartbomb, Count: int(n),
-				DPS: n * volley / cycle, Range: ent.get(snap, attrEmpFieldRange)})
+				DPS: n * volley / cycle, Mix: dmix, Range: ent.get(snap, attrEmpFieldRange)})
 			f.weaponFigures(ent, volley, cycle)
 		}
 	}
@@ -1204,19 +1279,33 @@ func (f *fitting) droneStats() {
 	res.DroneBandwidth = f.shipAttr(AttrDroneBandwidth)
 	res.DroneBayCapacity = f.shipAttr(AttrDroneCapacity)
 	maxActive := f.levels[AttrDronesSkill]
-	var activeBudget = maxActive
-	for _, ent := range f.drones {
+	activeBudget := maxActive
+	bwBudget := res.DroneBandwidth
+
+	// Count bay usage and decide how many of each line fly: explicit
+	// deployments first, then auto-fill lines (active == nil).
+	flying := make([]int, len(f.drones))
+	perBW := make([]float64, len(f.drones))
+	for i, ent := range f.drones {
 		carried := ent.instances
 		res.DronesFitted += carried
 		if phys, ok := snap.Physics[ent.typeID]; ok {
 			res.DroneBayUsed += phys.Volume * float64(carried)
 		}
-		perDroneBW := ent.get(snap, AttrDroneBandwidthUsed)
-		fly := carried
-		if perDroneBW > 0 && res.DroneBandwidth > 0 {
-			if maxByBW := int(res.DroneBandwidth / perDroneBW); fly > maxByBW {
+		perBW[i] = ent.get(snap, AttrDroneBandwidthUsed)
+	}
+	allocate := func(i int, want int) {
+		fly := want
+		if fly > f.drones[i].instances {
+			fly = f.drones[i].instances
+		}
+		if perBW[i] > 0 && res.DroneBandwidth > 0 {
+			maxByBW := int((bwBudget + 1e-9) / perBW[i])
+			if fly > maxByBW {
 				fly = maxByBW
 			}
+		} else if perBW[i] > 0 && res.DroneBandwidth <= 0 {
+			fly = 0
 		}
 		if fly > activeBudget {
 			fly = activeBudget
@@ -1224,12 +1313,32 @@ func (f *fitting) droneStats() {
 		if fly < 0 {
 			fly = 0
 		}
+		flying[i] = fly
 		activeBudget -= fly
+		bwBudget -= perBW[i] * float64(fly)
+		if bwBudget < 0 {
+			bwBudget = 0
+		}
+	}
+	for i, ent := range f.drones {
+		if ent.active != nil && *ent.active > 0 {
+			allocate(i, *ent.active)
+		}
+	}
+	for i, ent := range f.drones {
+		if ent.active == nil {
+			allocate(i, ent.instances)
+		}
+	}
+
+	for i, ent := range f.drones {
+		fly := flying[i]
 		res.DronesActive += fly
 		if fly > 0 {
 			f.droneFlying = append(f.droneFlying, droneLaunch{ent: ent, n: fly})
 		}
-		res.DroneBandwidthUsed += perDroneBW * float64(fly)
+		res.DroneBandwidthUsed += perBW[i] * float64(fly)
+		line := DroneLine{TypeID: ent.typeID, Carried: ent.instances, Active: fly, Bandwidth: perBW[i]}
 		cycle := cycleSeconds(ent, snap)
 		if fly > 0 && cycle > 0 {
 			volley := 0.0
@@ -1237,9 +1346,13 @@ func (f *fitting) droneStats() {
 				volley += ent.get(snap, a)
 			}
 			volley *= ent.get(snap, AttrDamageMultiplier)
+			var dmix DamageMix
+			dmix.add(func(a int64) float64 { return ent.get(snap, a) }, typedDamage, float64(fly)*ent.get(snap, AttrDamageMultiplier)/cycle)
+			res.DPSByType.Plus(dmix)
+			line.DPS = float64(fly) * volley / cycle
 			res.DroneVolley += float64(fly) * volley
-			res.DroneDPS += float64(fly) * volley / cycle
-			reach := WeaponReach{TypeID: ent.typeID, Kind: ReachDrone, Count: fly, DPS: float64(fly) * volley / cycle,
+			res.DroneDPS += line.DPS
+			reach := WeaponReach{TypeID: ent.typeID, Kind: ReachDrone, Count: fly, DPS: line.DPS, Mix: dmix,
 				Optimal: ent.get(snap, AttrMaxRange), Falloff: ent.get(snap, AttrFalloff),
 				Tracking: ent.get(snap, AttrTrackingSpeed), SigResolution: ent.get(snap, attrOptimalSigRadius),
 				Range: f.char.get(snap, attrDroneControlDistance), Speed: ent.get(snap, AttrMaxVelocity)}
@@ -1248,6 +1361,7 @@ func (f *fitting) droneStats() {
 			}
 			res.Weapons = append(res.Weapons, reach)
 		}
+		res.DroneLines = append(res.DroneLines, line)
 	}
 	res.DPS = res.TurretDPS + res.MissileDPS + res.DroneDPS + res.SmartbombDPS + res.FighterDPS + res.BreacherDPS
 	if f.spoolExtra > 0 {
@@ -1285,32 +1399,47 @@ func (f *fitting) tank() {
 		res.ShieldRegenPeak = 2.5 * res.ShieldHP / shieldRechargeSecs
 	}
 	for _, ent := range f.fitted {
-		if ent.kind != entModule || ent.instances < 1 || !ent.cycling() {
-			continue
-		}
-		// Remote repairers carry the same amounts but repair
-		// someone else (support).
-		if remoteKind(snap, ent.typeID) != "" {
+		if ent.instances < 1 || !ent.cycling() {
 			continue
 		}
 		cycle := cycleSeconds(ent, snap)
 		if cycle <= 0 {
 			continue
 		}
-		n := float64(ent.instances)
-		if amt := ent.get(snap, AttrShieldBonus); amt > 0 {
-			res.ShieldBoostRate += n * amt / cycle
-		}
-		if amt := ent.get(snap, AttrArmorDamageAmount); amt > 0 {
-			if mult := ent.get(snap, AttrChargedArmorDamageMult); mult > 0 && ent.charge != nil {
-				amt *= mult // paste loaded
-			}
-			res.ArmorRepairRate += n * amt / cycle
-		}
-		if amt := ent.get(snap, AttrStructureDamageAmt); amt > 0 {
-			res.HullRepairRate += n * amt / cycle
+		layer, amt := f.localRepair(ent)
+		rate := float64(ent.instances) * amt / cycle
+		switch layer {
+		case RepairShield:
+			res.ShieldBoostRate += rate
+		case RepairArmor:
+			res.ArmorRepairRate += rate
+		case RepairHull:
+			res.HullRepairRate += rate
 		}
 	}
+}
+
+// localRepair is what one instance of a module repairs on the ship
+// itself each cycle, and on which layer. Remote repairers carry the
+// same amounts but repair someone else, so they repair nothing here.
+func (f *fitting) localRepair(ent *entity) (RepairLayer, float64) {
+	snap := f.snap
+	if ent.kind != entModule || remoteKind(snap, ent.typeID) != "" {
+		return RepairNone, 0
+	}
+	if amt := ent.get(snap, AttrShieldBonus); amt > 0 {
+		return RepairShield, amt
+	}
+	if amt := ent.get(snap, AttrArmorDamageAmount); amt > 0 {
+		if mult := ent.get(snap, AttrChargedArmorDamageMult); mult > 0 && ent.charge != nil {
+			amt *= mult // paste loaded
+		}
+		return RepairArmor, amt
+	}
+	if amt := ent.get(snap, AttrStructureDamageAmt); amt > 0 {
+		return RepairHull, amt
+	}
+	return RepairNone, 0
 }
 
 // mobilityAndTargeting reads off how the ship flies and locks:

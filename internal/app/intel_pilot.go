@@ -152,7 +152,9 @@ func (app *Application) handlePilot(w http.ResponseWriter, r *http.Request) {
 	// participations into the kills store.
 	app.notePilotsEncountered([]int64{id})
 	if data.Pilot != nil && data.Pilot.State == "loading" {
-		app.notePageWant(ctx, pageWantPilot, id, 0)
+		// loadPilotView queued the record; this only tells the
+		// sync indicator the page waits on it.
+		app.registerPageWant(ctx, pageWantPilot, id, 0)
 	}
 	if v := data.Pilot; v != nil && v.State == "ready" {
 		data.HeadMeta = app.HeadMeta(module.PageMeta{
@@ -162,7 +164,11 @@ func (app *Application) handlePilot(w http.ResponseWriter, r *http.Request) {
 			ImagePath:     "/pilot/card.png?character=" + strconv.FormatInt(id, 10),
 		})
 	}
-	app.render(ctx, w, http.StatusOK, "pilot.html", data)
+	status := http.StatusOK
+	if data.Pilot != nil && data.Pilot.State == "unknown" {
+		status = http.StatusNotFound
+	}
+	app.render(ctx, w, status, "pilot.html", data)
 }
 
 // isOwnCharacter reports whether id is one of the signed-in
@@ -208,12 +214,14 @@ func (app *Application) loadPilotView(ctx context.Context, id int64) *pilotView 
 		}
 	case err == nil && rec.State == pilotStateMissing:
 		view.State = "missing"
+	case !plausibleCharacterID(id) && (err != nil || rec.State != pilotStatePending):
+		// Not a player character's ID and nothing queued for it:
+		// there is nothing to wait for.
+		view.State = "unknown"
 	default:
-		// No record yet, a pending one, or a read error: (re)note
-		// the want so the worker fills it on a coming cycle.
-		if qerr := app.wantPilot(ctx, id, viewedPriority(ctx)); qerr != nil {
-			logging.Errorf("pilot: note want for %d: %v", id, qerr)
-		}
+		// No record yet, a pending one, or a read error: the want
+		// is noted once so the worker fills it on a coming cycle.
+		app.notePilotView(ctx, id, rec, err)
 	}
 
 	return view
@@ -255,7 +263,68 @@ func buildPilotView(id int64, payload string) (*pilotView, bool) {
 		view.HasDescription = true
 		view.Description = htmlsanitize.SanitizeLinked(htmlsanitize.DecodeEVEEscapes(p.Profile.Description), htmlsanitize.EVELinkPath)
 	}
-	for _, stint := range p.History {
+	view.History = buildPilotHistoryViews(p)
+	return view, true
+}
+
+// reconcilePilotHistory repairs two real-world ESI quirks on stored
+// employment histories so a pilot's previous corporation never appears
+// as their current ("Present") stint:
+//
+//  1. Same-minute corp switches stored before RecordID tie-breaking:
+//     when the final stints share an identical Start timestamp and one
+//     of them matches Profile.CorporationID, place the current corp last.
+//  2. Independent ESI cache lag between /characters/{id}/ and
+//     /characters/{id}/corporationhistory/: when the final stint still
+//     differs from Profile.CorporationID, mark that stale stint as ended
+//     and append the current corporation from the profile.
+func reconcilePilotHistory(p pilotPayload) []pilotHistoryRow {
+	if len(p.History) == 0 {
+		return nil
+	}
+	stints := make([]pilotHistoryRow, len(p.History))
+	copy(stints, p.History)
+	curCorp := p.Profile.CorporationID
+	if curCorp <= 0 {
+		return stints
+	}
+	last := len(stints) - 1
+	if stints[last].CorpID == curCorp {
+		return stints
+	}
+
+	// Case 1: repair already-stored same-minute tie-break inversions.
+	lastStart := stints[last].Start
+	if lastStart != "" {
+		for i := last - 1; i >= 0 && stints[i].Start == lastStart; i-- {
+			if stints[i].CorpID == curCorp {
+				cur := stints[i]
+				copy(stints[i:last], stints[i+1:last+1])
+				stints[last] = cur
+				stints[last-1].End = lastStart
+				stints[last].End = ""
+				return stints
+			}
+		}
+	}
+
+	// Case 2: ESI corporationhistory has not caught up to the profile's
+	// current corporation yet. Close the previous stint honestly and
+	// append the current corporation so history agrees with the profile.
+	stints[last].End = "ended"
+	stints = append(stints, pilotHistoryRow{
+		CorpID:   curCorp,
+		CorpName: p.Corp.Name,
+		Start:    "",
+		End:      "",
+	})
+	return stints
+}
+
+func buildPilotHistoryViews(p pilotPayload) []pilotHistoryView {
+	stints := reconcilePilotHistory(p)
+	out := make([]pilotHistoryView, 0, len(stints))
+	for _, stint := range stints {
 		row := pilotHistoryView{CorpID: stint.CorpID, CorpName: stint.CorpName, To: "Present"}
 		if row.CorpName == "" {
 			// An unresolved stint stays plain text rather than
@@ -263,15 +332,22 @@ func buildPilotView(id int64, payload string) (*pilotView, bool) {
 			row.CorpName = "Unknown corporation"
 			row.CorpID = 0
 		}
-		if t, err := time.Parse(time.RFC3339, stint.Start); err == nil {
+		if stint.Start == "" {
+			row.From = "Recent"
+		} else if t, err := time.Parse(time.RFC3339, stint.Start); err == nil {
 			row.From = t.UTC().Format("2006-01-02")
 		}
-		if stint.End != "" {
+		switch stint.End {
+		case "":
+			row.To = "Present"
+		case "ended":
+			row.To = "Ended"
+		default:
 			if t, err := time.Parse(time.RFC3339, stint.End); err == nil {
 				row.To = t.UTC().Format("2006-01-02")
 			}
 		}
-		view.History = append(view.History, row)
+		out = append(out, row)
 	}
-	return view, true
+	return out
 }

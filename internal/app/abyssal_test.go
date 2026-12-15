@@ -485,7 +485,7 @@ func TestAbyssalScoringPassEndToEnd(t *testing.T) {
 	// near-free one, rolling past the faction rung would cost
 	// less than buying it, and recreation would rightly cap the
 	// item below that rung.
-	exec(`INSERT INTO market_region_stats (region_id, type_id, typical_sell, isk_traded_7d, avg_vol_7d, updated_at) VALUES
+	exec(`INSERT INTO market_region_stats (region_id, type_id, best_sell, isk_traded_7d, avg_vol_7d, updated_at) VALUES
 		(10000002, 30001, 100000000, 100000000, 1, $1), (10000002, 47735, 60000000, 60000000, 1, $1),
 		(10000002, 30010, 300000000, 300000000, 1, $1), (10000002, 30011, 2000000000, 2000000000, 1, $1)`, now.Add(-time.Hour))
 
@@ -571,6 +571,12 @@ func TestAbyssalScoringPassEndToEnd(t *testing.T) {
 	if ab.EstValue.Float64 <= 300e6 || ab.EstValue.Float64 >= 2e9 {
 		t.Errorf("estimate = %v, want between the faction (300m) and officer (2b) rungs", ab.EstValue.Float64)
 	}
+	// The estimate lands in the item's value history as today's row.
+	var histValue float64
+	if err := app.pool.QueryRow(ctx, `SELECT value FROM abyssal_item_values_daily WHERE item_id = $1 AND day = $2::date`,
+		int64(900001), ab.ScoredAt.Time.UTC().Format("2006-01-02")).Scan(&histValue); err != nil || histValue != ab.EstValue.Float64 {
+		t.Errorf("value history = %v (%v), want today's row at the estimate %v", histValue, err, ab.EstValue.Float64)
+	}
 	if ab.MarketCalib < abyssalCalibMin || ab.MarketCalib > abyssalCalibMax {
 		t.Errorf("market factor %v outside its bounds", ab.MarketCalib)
 	}
@@ -645,5 +651,51 @@ func TestAbyssalLadderSizeClass(t *testing.T) {
 	}
 	if abyssalSameSize(in, map[int64]float64{6: 10}) {
 		t.Error("a type without the primary figure cannot be placed")
+	}
+}
+
+// TestAbyssalRecreationCostReachability: a cheap base module that cannot
+// physically reach a negative-valued primary (stasis webifier speedFactor)
+// or a secondary non-penalty stat (optimal range) must never cap a higher-tier
+// module's estimate.
+func TestAbyssalRecreationCostReachability(t *testing.T) {
+	weights := []db.AbyssalFamilyWeight{
+		{Family: "stasis_web", AttributeID: 20, Weight: 1.0, PenaltyOnly: false},
+		{Family: "stasis_web", AttributeID: 54, Weight: 0.5, PenaltyOnly: false},
+		{Family: "stasis_web", AttributeID: 50, Weight: 0.5, PenaltyOnly: true},
+	}
+	highGood := map[int64]bool{20: true, 54: true, 50: false}
+	factionRanges := map[int64]abyssalRange{
+		20: {MinMult: 0.85, MaxMult: 1.15},
+		54: {MinMult: 0.80, MaxMult: 1.20},
+		50: {MinMult: 0.70, MaxMult: 1.50},
+	}
+	decayedRanges := map[int64]abyssalRange{
+		20: {MinMult: 0.90, MaxMult: 1.07},
+		54: {MinMult: 0.90, MaxMult: 1.07},
+		50: {MinMult: 0.90, MaxMult: 1.30},
+	}
+	target := map[int64]float64{20: -66.93, 54: 15800, 50: 34.77}
+	in := abyssalScoringInputs{
+		Family: "stasis_web", Rolls: target, Ranges: factionRanges,
+		Base:     map[int64]float64{20: -60, 54: 14000, 50: 25},
+		HighGood: highGood, Weights: weights,
+	}
+	sc := scoreAbyssal(in)
+	paths := []abyssalRecreationPath{
+		// Cheap T1 base (-50%, 10 km) + Decayed mutaplasmid: max -53.5% and 10.7 km,
+		// physically unable to reach -66.93% or 15.8 km.
+		{SourceTypeID: 526, BaseTypical: 10000, MutatorTypical: 80000,
+			Base: map[int64]float64{20: -50, 54: 10000, 50: 25}, Ranges: decayedRanges},
+		// Faction base (-60%, 14 km) + Unstable mutaplasmid: max -69% and 16.8 km, reachable.
+		{SourceTypeID: 17559, BaseTypical: 57000000, MutatorTypical: 30000000,
+			Base: map[int64]float64{20: -60, 54: 14000, 50: 25}, Ranges: factionRanges},
+	}
+	cost, _, ok := abyssalRecreationCost(sc, in, target, paths, nil)
+	if !ok {
+		t.Fatal("expected faction path to be reachable")
+	}
+	if cost < 87000000 {
+		t.Fatalf("recreation cost = %.2f ISK, want >= 87M (T1 path must be rejected)", cost)
 	}
 }

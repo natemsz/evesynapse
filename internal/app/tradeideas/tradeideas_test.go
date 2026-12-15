@@ -6,6 +6,7 @@ package tradeideas
 import (
 	"context"
 	"encoding/json"
+	"evesynapse/internal/app/module"
 	"io"
 	"net/http"
 	"strings"
@@ -55,15 +56,15 @@ func TestCloudflareAccountIDRule(t *testing.T) {
 }
 
 func TestTruncateRunesKeepsBoundaries(t *testing.T) {
-	if got := clip("abc", 5); got != "abc" {
+	if got := module.Clip("abc", 5); got != "abc" {
 		t.Fatalf("short text changed: %q", got)
 	}
-	if got := clip("abcdef", 4); got != "abcd" {
+	if got := module.Clip("abcdef", 4); got != "abcd" {
 		t.Fatalf("ascii truncate: %q", got)
 	}
 	// Two-byte rune at the cut: keep the whole rune or drop it,
 	// never split it.
-	if got := clip("abécd", 3); got != "ab" {
+	if got := module.Clip("abécd", 3); got != "ab" {
 		t.Fatalf("rune-boundary truncate: %q", got)
 	}
 }
@@ -203,6 +204,30 @@ func TestTradeIdeasPromptFencesData(t *testing.T) {
 	}
 }
 
+func TestTradeIdeasPromptUsesCanonicalStrategies(t *testing.T) {
+	if strings.Contains(tradeIdeasPagePrompt, "—") {
+		t.Error("tradeIdeasPagePrompt must not contain em dashes")
+	}
+	for _, want := range []string{
+		"### Station Trading",
+		"### Margin & Niche Flips",
+		"### Supply Gaps & Thin Books",
+		"### Undervalued & Pullbacks",
+		"### Regional Arbitrage",
+		"### Momentum & Breakouts",
+		"Daily ISK turnover",
+		"Orders (B/S)",
+		"Order heat (12h)",
+		"Sell supply days",
+		"Best hub arb",
+		"Contract vs sell",
+	} {
+		if !strings.Contains(tradeIdeasPagePrompt, want) {
+			t.Errorf("tradeIdeasPagePrompt missing %q", want)
+		}
+	}
+}
+
 func TestCallMetaAIRequestAndAnswer(t *testing.T) {
 	stub := &cloudflareStub{reply: metaReply}
 	got, err := callMetaAI(context.Background(), &http.Client{Transport: stub}, metaAIAPIBase,
@@ -279,5 +304,86 @@ func TestCallMetaAIFailures(t *testing.T) {
 	stub := &cloudflareStub{reply: `{"output_text":"* **Pyerite**"}`}
 	if got, err := callMetaAI(ctx, &http.Client{Transport: stub}, metaAIAPIBase, "meta-test-key", metaAIModel, "hi", 100, 100); err != nil || got != "* **Pyerite**" {
 		t.Errorf("output_text fallback = %q, %v", got, err)
+	}
+}
+
+const geminiReply = `{"candidates":[{"content":{"role":"model","parts":[{"text":"Weigh Jita depth first.","thought":true},{"text":"### Station Flips\n* **Tritanium** · Jita IV-4 — deep volume"}]},"finishReason":"STOP"}],"usageMetadata":{"candidatesTokenCount":40,"thoughtsTokenCount":900}}`
+
+func TestCallGeminiAIRequestAndAnswer(t *testing.T) {
+	stub := &cloudflareStub{reply: geminiReply}
+	got, err := callGeminiAI(context.Background(), &http.Client{Transport: stub}, geminiAIAPIBase,
+		"AIza-test-key", geminiAIModel, "Item,Station\nTritanium,Jita\n", tradeIdeasPageBodyCap, 2222)
+	if err != nil {
+		t.Fatalf("callGeminiAI: %v", err)
+	}
+	if !strings.Contains(got, "**Tritanium**") || strings.Contains(got, "Weigh Jita") {
+		t.Fatalf("answer = %q, want the visible part without the thought part", got)
+	}
+	// The key travels in its header only: no query string at all.
+	if u := stub.last.URL.String(); u != "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent" {
+		t.Fatalf("URL = %q", u)
+	}
+	if h := stub.last.Header.Get("x-goog-api-key"); h != "AIza-test-key" {
+		t.Fatalf("x-goog-api-key = %q", h)
+	}
+	if h := stub.last.Header.Get("Authorization"); h != "" {
+		t.Fatalf("Authorization = %q, want none", h)
+	}
+	if strings.Contains(string(stub.body), "thinkingBudget") {
+		t.Fatalf("request sends thinkingBudget, which Gemini 4 refuses: %s", stub.body)
+	}
+	var sent geminiRequest
+	if err := json.Unmarshal(stub.body, &sent); err != nil {
+		t.Fatalf("request body: %v", err)
+	}
+	gc := sent.GenerationConfig
+	if gc.MaxOutputTokens != 2222 || gc.ThinkingConfig.ThinkingLevel != "HIGH" {
+		t.Fatalf("generationConfig = %+v, want maxOutputTokens 2222 and thinkingLevel HIGH", gc)
+	}
+	if len(sent.SystemInstruction.Parts) != 1 || sent.SystemInstruction.Parts[0].Text != "You are a trade analyst for the video game EVE Online." ||
+		len(sent.Contents) != 1 || sent.Contents[0].Role != "user" || len(sent.Contents[0].Parts) != 1 ||
+		!strings.Contains(sent.Contents[0].Parts[0].Text, "Tritanium") {
+		t.Fatalf("request = %+v", sent)
+	}
+}
+
+func TestCallGeminiAIFailures(t *testing.T) {
+	ctx := context.Background()
+	if _, err := callGeminiAI(ctx, &http.Client{Transport: &cloudflareStub{reply: geminiReply}}, geminiAIAPIBase, "", geminiAIModel, "hi", 100, 100); err == nil {
+		t.Error("no key: want an error")
+	}
+	// GEMINI_MODEL lands in the URL path: anything but a gemini-* ID is refused unsent.
+	for _, bad := range []string{"gemini-", "gemma-3", "gemini-4/../x", "gemini-4?key=x", "Gemini-4-Neon"} {
+		stub := &cloudflareStub{reply: geminiReply}
+		if _, err := callGeminiAI(ctx, &http.Client{Transport: stub}, geminiAIAPIBase, "AIza-test-key", bad, "hi", 100, 100); err == nil || stub.calls != 0 {
+			t.Errorf("model %q: err %v after %d calls, want refused unsent", bad, err, stub.calls)
+		}
+	}
+	for name, stub := range map[string]*cloudflareStub{
+		"status":        {code: http.StatusTooManyRequests, reply: `{"error":{"code":429,"message":"quota exceeded"}}`},
+		"not json":      {reply: `<html>`},
+		"no candidates": {reply: `{"candidates":[],"promptFeedback":{"blockReason":"SAFETY"}}`},
+		"no reason":     {reply: `{"candidates":[{"content":{"parts":[{"text":"### Station Fl"}]}}]}`},
+		"safety":        {reply: `{"candidates":[{"content":{"parts":[{"text":"x"}]},"finishReason":"SAFETY"}]}`},
+		"recitation":    {reply: `{"candidates":[{"content":{"parts":[{"text":"x"}]},"finishReason":"RECITATION"}]}`},
+		"only thoughts": {reply: `{"candidates":[{"content":{"parts":[{"text":"hmm","thought":true}]},"finishReason":"STOP"}]}`},
+	} {
+		_, err := callGeminiAI(ctx, &http.Client{Transport: stub}, geminiAIAPIBase, "AIza-test-key", geminiAIModel, "hi", 100, 100)
+		if err == nil {
+			t.Errorf("%s: want an error", name)
+		} else if strings.Contains(err.Error(), "AIza-test-key") {
+			t.Errorf("%s: error carries the key: %v", name, err)
+		}
+	}
+	// Cut off at the token limit: some text, refused, with its counts.
+	cut := &cloudflareStub{reply: `{"candidates":[{"content":{"parts":[{"text":"### Station Fl"}]},"finishReason":"MAX_TOKENS"}],"usageMetadata":{"candidatesTokenCount":1200,"thoughtsTokenCount":30800}}`}
+	_, err := callGeminiAI(ctx, &http.Client{Transport: cut}, geminiAIAPIBase, "AIza-test-key", geminiAIModel, "hi", 100, 100)
+	if err == nil {
+		t.Fatal("MAX_TOKENS: want an error")
+	}
+	for _, want := range []string{"finish reason MAX_TOKENS", "1200 output tokens", "30800 thinking"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("MAX_TOKENS error %q missing %q", err.Error(), want)
+		}
 	}
 }

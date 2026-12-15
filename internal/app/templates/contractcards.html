@@ -14,11 +14,18 @@
       {{if .StateNote}}<p class="cs-dnote">{{.StateNote}}</p>{{end}}
       {{range .Lines}}
       <div class="cs-aline{{if .Matched}} matched{{end}}">
-        <span class="cs-aline-l">{{if eq .Side "Wanted"}}<span class="cs-gchip want">Wants</span>{{else if .Group}}<span class="cs-gchip">{{.Group}}</span>{{end}} {{itemLink .TypeID .Name}}{{if and .RollTag .AbItemID}} <button type="button" class="cs-rolltag" data-ab-pick="{{.AbItemID}}" aria-controls="cs-tel-{{$p.ContractID}}-{{.AbItemID}}" aria-pressed="false">[{{.RollTag}}]</button>{{else if .RollTag}} [{{.RollTag}}]{{end}}&nbsp;<span class="cs-aq">×{{.Qty}}</span></span>
+        <span class="cs-aline-l">{{if eq .Side "Wanted"}}<span class="cs-gchip want">Wants</span>{{else if .Group}}<span class="cs-gchip">{{.Group}}</span>{{end}} {{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{itemLink .TypeID .Name}}{{end}}{{if .BPNote}} <span class="cs-gchip">{{.BPNote}}</span>{{end}}{{if and .RollTag .AbItemID}} <button type="button" class="cs-rolltag" data-ab-pick="{{.AbItemID}}" aria-controls="cs-tel-{{$p.ContractID}}-{{.AbItemID}}" aria-pressed="false">[{{.RollTag}}]</button>{{else if .RollTag}} [{{.RollTag}}]{{end}}&nbsp;<span class="cs-aq">×{{.Qty}}</span></span>
         <span class="cs-tp{{if .BasisAmber}} un{{end}}">{{if .AbTier}}{{template "abyssal-howto" .BasisText}}{{else}}{{.BasisText}}{{end}}{{if .BasisNote}}<span class="cs-tnote">{{.BasisNote}}</span>{{end}}</span>
       </div>
       {{end}}
     </div>
+    {{template "contract-telemetry" .}}
+{{end}}
+
+{{/* The cards after the line appraisal: one mutaplasmid card per
+     abyssal line, or in the drawer the deal summary. The contract
+     page draws its own item list and then these. */}}
+{{define "contract-telemetry"}}{{$p := .}}
     {{if .Telemetry}}
     {{range .Telemetry}}
     <div class="cs-dcard cs-tel" id="cs-tel-{{$p.ContractID}}-{{.ItemID}}" data-ab-tel="{{.ItemID}}">
@@ -27,16 +34,11 @@
         {{if .EstRange}}<span class="cs-dhead-id">Est Range: {{.EstRange}}</span>{{end}}
       </div>
       {{if gt (len $p.Telemetry) 1}}<p class="cs-tel-name">{{.Name}}{{if .RollTag}} · {{.RollTag}}{{end}}</p>{{end}}
-      {{range .Rolls}}
-      <div class="cs-attr">
-        <div class="cs-attr-r"><span class="cs-attr-n">{{.Name}}</span><span class="cs-attr-v {{if .Good}}pos{{else}}neg{{end}}">{{.Figure}}{{if .HasPct}} ({{.Pct}}%){{end}}</span></div>
-        {{if .HasPct}}<div class="cs-telbar"><span data-w="{{.Pct}}"></span></div>{{end}}
-      </div>
-      {{end}}
+      {{template "ui-rolls" .Rolls}}
       {{if .Full}}{{with .Panel}}
       <div class="cd-abnotes">
         <p class="cd-abfrom">Mutated from {{itemLink .SourceTypeID .SourceName}} with {{itemLink .MutatorTypeID .MutatorName}}.</p>
-        {{range .Derived}}<div class="cs-attr"><div class="cs-attr-r"><span class="cs-attr-n">{{.Label}}</span><span class="cs-attr-v pos">{{.Value}} ({{.Pct}}%)</span></div><div class="cs-telbar"><span data-w="{{.Pct}}"></span></div></div>{{end}}
+        {{with .Rolled}}{{template "ui-rolls" .DerivedView}}{{end}}
         {{if .HasScore}}<p class="cd-abscore">Roll score <strong>{{.ScoreText}}</strong></p>{{end}}
         {{if .HasEstimate}}<p class="cd-abest">{{template "abyssal-howto" "Our estimate"}}: <strong>{{.Estimate}} ISK</strong>{{if .HasRange}}<span class="muted"> · likely {{.EstLow}} – {{.EstHigh}} ISK</span>{{end}}{{if .BasisLabel}}<span class="cd-abbasis">{{.BasisLabel}}</span>{{end}}</p>{{end}}
         {{if .NoEstimate}}<p class="muted">{{.NoEstimate}}</p>{{end}}
@@ -47,7 +49,7 @@
         {{if .ScoredNote}}<p class="muted">{{.ScoredNote}}.</p>{{end}}
       </div>
       {{end}}{{end}}
-      {{if .ItemID}}<div class="cs-tel-id"><span>Item ID <code>{{.ItemID}}</code></span><button type="button" class="btn small cs-copy" data-copied-label="Copied" data-copy data-copy-text="{{.ItemID}}" aria-label="Copy item ID {{.ItemID}}">⧉ Copy ID</button></div>{{end}}
+      {{if .ItemID}}<div class="cs-tel-id"><span>Item ID <code>{{.ItemID}}</code> · <a href="/items/abyssal/{{.ItemID}}/">Item page</a></span><button type="button" class="btn small cs-copy" data-copied-label="Copied" data-copy data-copy-text="{{.ItemID}}" aria-label="Copy item ID {{.ItemID}}">⧉ Copy ID</button></div>{{end}}
       {{if not $p.Full}}<div class="cs-dfoot"><div class="cs-dfoot-in"><a class="cs-dfoot-full" href="/contracts/search/{{$p.ContractID}}/">Full contract page →</a>
         <button type="button" class="btn small cs-copy" data-copied-label="Copied Link!" data-copy data-copy-text="{{$p.CopyText}}">⧉ Copy Contract Link</button></div></div>{{end}}
     </div>
@@ -56,8 +58,9 @@
     <div class="cs-dcard">
       <div class="cs-dhead"><span class="cs-dhead-t dim">Deal Execution Summary</span></div>
       <div class="cs-srow"><span class="cs-sk">Asking Price:</span><span class="cs-sv">{{.SumAsking}}</span></div>
-      {{if .SumValue}}<div class="cs-srow"><span class="cs-sk">EveSynapse Value:</span><span class="cs-sv">{{.SumValue}}</span></div>{{end}}
-      {{if .SumSpread}}<div class="cs-srow sp{{if .SumSpreadNeg}} neg{{end}}"><span class="cs-sk">Estimated Spread:</span><span class="cs-sv">{{.SumSpread}}</span></div>{{end}}
+      {{if .SumValue}}<div class="cs-srow"><span class="cs-sk">Cost to buy:</span><span class="cs-sv">{{.SumValue}}</span></div>{{end}}
+      {{if .SumEstValue}}<div class="cs-srow"><span class="cs-sk">Estimated value:</span><span class="cs-sv">{{.SumEstValue}}</span></div>{{end}}
+      {{if .SumSpread}}<div class="cs-srow sp{{if .SumSpreadNeg}} neg{{end}}"><span class="cs-sk">Spread vs cost to buy:</span><span class="cs-sv">{{.SumSpread}}</span></div>{{end}}
       <div class="cs-dfoot"><div class="cs-dfoot-in"><a class="cs-dfoot-full" href="/contracts/search/{{.ContractID}}/">Full contract page →</a>
         <button type="button" class="btn small cs-copy" data-copied-label="Copied Link!" data-copy data-copy-text="{{.CopyText}}">⧉ Copy Contract Link</button></div></div>
     </div>

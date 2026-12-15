@@ -8,20 +8,17 @@
 
 /* The fragment always renders the phone tab bar and header (a
    re-simulation has to carry them); they exist only at phone
-   widths. The search panel's title bar is phone-only too; the
-   Fit details toggle is armed at every width and folds the
-   head's secondary controls (see the shared rule below). */
+   widths. So do the search panel's title bar and the fit head's
+   Tags and sharing toggle (see the phone rule below). */
 .fit-mhead, .fit-mtabs { display: none; }
 .fit-head-toggle { display: none; }
 .fit-modsearch-bar { display: none; }
 
-/* The fit head's details toggle, armed by fit.js at every width:
-   the button lives in the head's utility row (fitting.css). The
-   fold itself is width-specific: the phone block below folds
-   every .fit-head-sec control; the desktop fold spares the strip
-   controls (.fit-stripsec: fit name, Save to EVE), which stay on
-   the bar beside the ship search and Save fit. With no ship
-   picked nothing folds: the saved-fit search is the way in. */
+/* The fit head's Tags and sharing toggle, phones only: it folds
+   every .fit-head-sec control (tags, description, the public switch
+   and the share buttons) behind it. fit.js arms it by classing the editor;
+   with no ship picked nothing folds. Wider, nothing folds at all. */
+@container page (max-width: 45rem) {
 #fit-editor.fit-armed .fit-head-toggle {
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 2.5rem; padding: 0.45rem 0.6rem;
@@ -30,14 +27,21 @@
   font-family: var(--font-display); font-weight: var(--fw-display);
   text-transform: uppercase; letter-spacing: 0.05em; font-size: var(--fs-xs);
 }
-@media (min-width: 45.01rem) {
-  #fit-editor.fit-armed:not(.fit-noship) .fit-head:not(.fit-open) .fit-head-sec:not(.fit-stripsec) { display: none; }
 }
 
-@media (max-width: 45rem) {
+@container page (max-width: 45rem) {
   /* fit.js hides the sections outside the current view with
      this class; it only ever applies at phone widths. */
   .fit-wb .fv-off { display: none !important; }
+  /* The ring's corner windows (charges, cargo, implants, effects)
+     live in the bays but open from the Radial view: hide the bays'
+     own contents, never the windows. */
+  .fit-wb .fit-bays.fv-off { display: contents !important; }
+  .fit-wb .fit-bays.fv-off > :not(.fit-win) { display: none !important; }
+  /* The racks view lists the drone bays in place under the racks,
+     and the Radial view's Fitting card carries the header's bars. */
+  .fit-wb:has(> .fit-center:not(.fv-off)) .fit-mhead-bars { display: none; }
+  .fit-wb .fit-bays:not(.fv-off) > .fit-win-drone:not(:popover-open) { display: block; }
   /* The view tab bar carries Browse here, and Browse is a view
      of its own: the tree flows with the page instead of
      scrolling inside it. */
@@ -65,18 +69,24 @@
   .fit-mhead-bars .fit-bar-row:last-child { margin-bottom: 0; }
 
   /* --- view tabs: always on screen while the workbench is --- */
+  /* The bar floats over the stats as they scroll, so it carries one
+     frost of its own and a dense tint; the tabs inside take none (the
+     site's tab rule frosts each one, which left the bar patchy). */
   .fit-mtabs {
     display: flex; align-items: stretch; overflow: hidden;
-    background: var(--row-alt);
+    background: color-mix(in srgb, var(--panel) 84%, transparent);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
     border: 1px solid var(--box-edge);
     border-radius: var(--r-md);
-    position: sticky; top: calc(var(--sticky-top) + 0.15rem); z-index: 9;
+    position: sticky; top: calc(var(--l-top, var(--sticky-top)) + 0.15rem); z-index: 9;
     margin-bottom: 0.7rem;
   }
   .fit-mtabs > button {
     flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center;
     padding: 0.55rem 0.3rem; min-height: 2.5rem;
     background: none; border: 0; cursor: pointer;
+    -webkit-backdrop-filter: none; backdrop-filter: none;
     color: var(--muted); font-family: var(--font-display);
     font-weight: var(--fw-display); text-transform: uppercase; letter-spacing: normal;
     font-size: var(--fs-xs); min-width: 0; text-align: center; line-height: 1.15;
@@ -102,11 +112,15 @@
        header wherever the reader is. Where the browser has no
        popover it pins to the page and fit.js scrolls it into
        view instead. */
-    position: fixed; top: 3.9rem; left: 0.6rem; right: 0.6rem; bottom: auto;
+    position: sticky; top: calc(var(--l-top, var(--sticky-top)) + 0.4rem);
+    inset-inline: 0.6rem; bottom: auto;
     width: auto; height: auto; color: var(--text);
     z-index: 60; margin: 0;
     max-height: calc(100dvh - 4.6rem); overflow-y: auto;
     scroll-margin-top: 4.2rem;
+  }
+  #fit-modsearch.fit-collapsible.open:popover-open {
+    inset: 3.9rem 0.6rem auto 0.6rem;
   }
   #fit-modsearch.open .fit-modsearch-bar {
     display: flex; align-items: center; justify-content: space-between;
@@ -131,11 +145,7 @@
   #fit-editor.fit-armed .fit-head-toggle { flex: 1 1 100%; }
   #fit-editor.fit-armed:not(.fit-noship) .fit-head:not(.fit-open) .fit-head-sec { display: none; }
   #fit-editor .fit-head { row-gap: 0.5rem; }
-  #fit-editor .fit-head .fit-searchwrap { flex: 1 1 9rem; min-width: 0; }
-
-  /* The loadouts panel compacts: its search shares a row with
-     the My Loadouts button instead of taking a row of its own. */
-  #fit-editor .fit-yourfits .fit-yourfitswrap { flex: 1 1 10rem; min-width: 0; }
+  #fit-editor .fit-head .fit-namefield { flex: 1 1 100%; }
 
   /* --- slot racks: the fitted lines as cards --- */
   .fit-slots .fit-group, .fit-bays .fit-group { margin-bottom: 1rem; }

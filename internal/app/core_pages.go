@@ -15,41 +15,50 @@ import (
 // pageData is the view model shared by the templates.
 type pageData struct {
 	module.ShellData
-	WebAuthnQR      *webauthnQRDeviceView
-	Home            *homeView
-	CharChars       []assetCharLink
-	CharacterPage   *characterView
-	Killmails       *killmailsView
-	KillmailChars   []assetCharLink
-	Industry        *industryView
-	IndustryChars   []assetCharLink
-	JobsPage        *jobsView   // My Jobs: every job across the characters in scope
-	MiningPage      *miningView // Mining Ledger: the ledgers of the characters in scope
-	ServerStatus    *serverStatusView
-	ESIHealth       *esiHealthView // Overview bar: ESI health and Tranquility players (signed-in Home only)
-	Corps           []corpView
-	CorpOptions     []corpOption // the corporations the Corporation page can show
-	CorpChars       []assetCharLink
-	Assets          *assetsPageView
-	AssetsChars     []assetCharLink
-	Planets         *planetsView
-	PlanetsChars    []assetCharLink
-	Market          *marketView
-	MarketTrends    *marketTrendsView
-	MarketLP        *marketLPView
-	MarketBaskets   *marketBasketView
-	Profit          *profitView
-	ProfitBlueprint *profitBlueprintView
-	Items           *itemsView
-	Search          *searchPageView
-	SkillsChars     []assetCharLink
-	Sync            *syncView
-	Admin           *adminView
+	WebAuthnQR         *webauthnQRDeviceView
+	Home               *homeView
+	CharChars          []assetCharLink
+	CharacterPage      *characterView
+	Killmails          *killmailsView
+	KillmailChars      []assetCharLink
+	Industry           *industryView
+	IndustryChars      []assetCharLink
+	JobsPage           *jobsView               // My Jobs: every job across the characters in scope
+	MiningPage         *miningView             // Mining Ledger: the ledgers of the characters in scope
+	IndustryStructures *industryStructuresView // My Structures: engineering complexes and refineries
+	ServerStatus       *serverStatusView
+	ESIHealth          *esiHealthView // Overview bar: ESI health and Tranquility players (signed-in Home only)
+	Corps              []corpView
+	CorpOptions        []corpOption // the corporations the Corporation page can show
+	CorpChars          []assetCharLink
+	Assets             *assetsPageView
+	AssetsChars        []assetCharLink
+	Planets            *planetsView
+	PlanetsChars       []assetCharLink
+	Market             *marketView
+	MarketTrends       *marketTrendsView
+	MarketLP           *marketLPView
+	MarketBaskets      *marketBasketView
+	Profit             *profitView
+	ProfitBlueprint    *profitBlueprintView
+	Items              *itemsView
+	Search             *searchPageView
+	SkillsChars        []assetCharLink
+	Sync               *syncView
+	Admin              *adminView
 	// NoticeAdmin is the Admin page's Notices tab (notices.go).
 	NoticeAdmin *noticesAdminView
+	// AdminAudit is the Admin page's Audit tab (admin_audit.go).
+	AdminAudit *adminAuditView
 	// ESIDetails is the Admin page's ESI Details tab
 	// (admin_esi.go).
 	ESIDetails *esiDetailsView
+	// AdminUsage is the Admin page's Usage tab (admin_usage.go).
+	AdminUsage *adminUsageView
+	// AdminOverview is the Admin page's Overview tab (admin_overview.go).
+	AdminOverview *adminOverviewView
+	// AdminSystem is the Admin page's System tab (admin_system.go).
+	AdminSystem *adminSystemView
 
 	// Legal is the /license/ page (license_page.go).
 	Legal *legalView
@@ -222,7 +231,7 @@ func sectionForPage(page string) string {
 		return "pilot"
 	case "fleets.html", "fleet.html", "fleet_composition.html", "fleet_form.html", "fleet_history.html", "fleet_hidden.html", "fleet_permissions.html", "fleet_report.html", "fleet_leaders.html", "fleet_srp.html", "srp.html", "fleet_example.html":
 		return "fleets"
-	case "industry.html", "industry_jobs.html", "industry_mining.html", "planets.html":
+	case "industry.html", "industry_jobs.html", "industry_mining.html", "industry_structures.html", "planets.html":
 		return "industry"
 	case "market.html", "market_trends.html", "market_lp.html", "market_baskets.html", "market_basket.html",
 		"profit.html", "system.html", "station.html", "structure.html", "region.html":
@@ -241,7 +250,7 @@ func sectionForPage(page string) string {
 		// The Sync page is a tab of the Admin page now; it
 		// reads as part of that section.
 		return "admin"
-	case "admin.html", "admin_notices.html", "admin_esi.html":
+	case "admin.html", "admin_notices.html", "admin_esi.html", "admin_usage.html", "admin_system.html", "admin_accounts.html", "admin_audit.html":
 		return "admin"
 	}
 	return ""
@@ -259,7 +268,7 @@ var (
 // pageSharedTemplates are the files every full page is parsed with:
 // the layout and the partials any page may use. One list, so that
 // nothing else parsing a page into the same cache can leave one out.
-var pageSharedTemplates = []string{"templates/base.html", "templates/wordmark.html", "templates/notifybell.html", "templates/balancechart.html", "templates/walletflow.html", "templates/charselector.html", "templates/fitbrowser.html", "templates/fit_workbench.html", "templates/locked.html", "templates/sectiontabs.html", "templates/historysection.html", "templates/abyssalhowto.html", "templates/contractcards.html", "templates/contractlist.html", "templates/reportcard.html", "templates/mapview.html", "templates/themepicker.html", "templates/noticebanners.html", "templates/yourorders.html", "templates/reqicons.html", "templates/itemsheet.html", "templates/sharecard.html", "templates/fleetboard.html", "templates/fleetparts.html", "templates/pager.html"}
+var pageSharedTemplates = []string{"templates/base.html", "templates/wordmark.html", "templates/notifybell.html", "templates/balancechart.html", "templates/walletflow.html", "templates/charselector.html", "templates/fitbrowser.html", "templates/fit_workbench.html", "templates/locked.html", "templates/sectiontabs.html", "templates/historysection.html", "templates/abyssalhowto.html", "templates/contractcards.html", "templates/contractlist.html", "templates/reportcard.html", "templates/mapview.html", "templates/themepicker.html", "templates/noticebanners.html", "templates/yourorders.html", "templates/reqicons.html", "templates/itemsheet.html", "templates/item_components.html", "templates/sharecard.html", "templates/fleetboard.html", "templates/fleetparts.html", "templates/pager.html", "templates/sectorheat.html", "templates/reactions_parts.html", "templates/chain_map.html"}
 
 // parsedTemplate returns the cached set for page, parsing it (with
 // the shared files first) the first time it is asked for.
@@ -312,7 +321,27 @@ func (app *Application) fillShell(ctx context.Context, shell *module.ShellData, 
 	if shell.NavState == "" {
 		shell.NavState = navStateFrom(ctx)
 	}
-	app.applyAccountTheme(ctx, shell)
+	// Batch theme + notify widget config reads into one ListWidgetConfigs
+	// lookup when signed in, preserving notifyPromptFor's first-run write.
+	var shellConfigs map[string]string
+	userID := app.userID(ctx)
+	needTheme := !shell.ThemeAccount && !app.sessionIsDemo(ctx) && userID != 0
+	needNotifyPrompt := shell.LoggedIn && shell.NotifyPrompt == nil && userID > 0
+	if needTheme || needNotifyPrompt {
+		if rows, err := app.queries.ListWidgetConfigs(ctx, userID); err == nil {
+			shellConfigs = make(map[string]string, len(rows))
+			for _, r := range rows {
+				shellConfigs[r.WidgetID] = r.Config
+			}
+		} else {
+			logging.Errorf("shell: widget configs for user %d: %v", userID, err)
+		}
+	}
+	if shellConfigs != nil {
+		app.applyAccountThemeWith(ctx, shell, shellConfigs)
+	} else {
+		app.applyAccountTheme(ctx, shell)
+	}
 	if shell.Notice == "" {
 		shell.Notice = app.sessions.PopString(ctx, sessionFlash)
 	}
@@ -323,6 +352,9 @@ func (app *Application) fillShell(ctx context.Context, shell *module.ShellData, 
 		shell.NavCharacter = navCharacterFrom(ctx)
 	}
 	shell.NavLinks = navLinksFor(shell.Section, navAs, shell.NavCharacter)
+	if !shell.LoggedIn {
+		shell.NavLinks = filterAnonNavLinks(shell.NavLinks, app.cfg.publicTools)
+	}
 	shell.NavGroups = navGroupsFor(shell.NavLinks)
 	// A handler that set its own tab strip (the Admin pages,
 	// whose strip is the Admin tabs) keeps it; every other
@@ -342,7 +374,7 @@ func (app *Application) fillShell(ctx context.Context, shell *module.ShellData, 
 		}
 	}
 	// One read of the account's characters serves both the header
-	// switcher and the admin check behind the Admin/Sync nav links.
+	// switcher and the admin check behind the Admin nav menu.
 	if shell.LoggedIn && (shell.Switcher == nil || !shell.IsAdmin) {
 		characters := app.sessionCharacters(ctx)
 		if shell.Switcher == nil {
@@ -350,6 +382,15 @@ func (app *Application) fillShell(ctx context.Context, shell *module.ShellData, 
 		}
 		if !shell.IsAdmin {
 			shell.IsAdmin = app.adminAmong(characters)
+		}
+	}
+	// The sidebar's Admin menu lists the Admin tabs; on an Admin
+	// page it is that page's own strip, so its tab is marked.
+	if shell.IsAdmin {
+		if shell.Section == "admin" && len(shell.SectionTabs) > 0 {
+			shell.AdminNav = shell.SectionTabs
+		} else {
+			shell.AdminNav = adminTabs("")
 		}
 	}
 	for _, entry := range shell.Switcher {
@@ -368,7 +409,15 @@ func (app *Application) fillShell(ctx context.Context, shell *module.ShellData, 
 		shell.Demo = app.isDemoUser(ctx, app.userID(ctx))
 	}
 	if shell.LoggedIn && shell.NotifyPrompt == nil {
-		shell.NotifyPrompt = app.notifyPromptFor(ctx, app.userID(ctx))
+		if shellConfigs != nil {
+			var prefs notifyPrefs
+			if blob, ok := shellConfigs[notifyConfigID]; ok {
+				prefs = parseNotifyPrefs(blob)
+			}
+			shell.NotifyPrompt = app.notifyPromptForWith(ctx, userID, prefs)
+		} else {
+			shell.NotifyPrompt = app.notifyPromptFor(ctx, userID)
+		}
 	}
 	if shell.LoggedIn {
 		shell.NotifyPoll = app.cfg.notifyPoll
@@ -387,6 +436,23 @@ func (app *Application) fillShell(ctx context.Context, shell *module.ShellData, 
 		shell.ViewerChars = make(map[int64]bool, len(shell.Switcher))
 		for _, entry := range shell.Switcher {
 			shell.ViewerChars[entry.ID] = true
+		}
+	}
+}
+
+func (app *Application) applyAccountThemeWith(ctx context.Context, shell *module.ShellData, configs map[string]string) {
+	if !shell.ThemeAccount && !app.sessionIsDemo(ctx) {
+		if userID := app.userID(ctx); userID != 0 {
+			shell.ThemeAccount = true
+			if blob, ok := configs[themeConfigID]; ok {
+				prefs := parseThemePrefs(blob)
+				shell.ThemeStored = true
+				shell.ThemeScheme = prefs.Scheme
+				shell.ThemeTier = prefs.Tier
+				shell.ThemeBackdrop = prefs.Backdrop
+				shell.ThemeVision = prefs.Vision
+				shell.ThemeStarsOnly = prefs.StarsOnly
+			}
 		}
 	}
 }
@@ -466,8 +532,14 @@ func friendlyLoginError(code string) string {
 		return "EVE SSO is not configured on this server yet."
 	case "notallowed":
 		return "This EveSynapse is limited to particular characters, corporations or alliances, and that character isn't among them. If you already have an account here, sign in with a character linked to it."
+	case "signuppaused":
+		return "New sign-ups are paused on this EveSynapse right now. If you already have an account here, sign in with a character linked to it."
+	case "busytool":
+		return "That tool is open to signed-in visitors only for now, to keep the server responsive. Sign in with EVE to use it."
 	case "allowcheck":
 		return "EveSynapse couldn't check whether that character may sign up here, because EVE's API didn't answer. Please try again in a minute."
+	case "demooff":
+		return "The public demo account is turned off on this instance. Sign in with EVE to continue."
 	default:
 		return ""
 	}

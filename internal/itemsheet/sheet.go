@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"html"
 	"html/template"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -32,8 +33,13 @@ type Querier interface {
 	ListSDEGroupNamesByIDs(ctx context.Context, groupIds []int64) ([]db.ListSDEGroupNamesByIDsRow, error)
 }
 
-// CategoryShip is the dump's ship category.
-const CategoryShip = 6
+// SDE category IDs used across item sheets and item detail pages.
+const (
+	CategoryShip      = 6
+	CategoryBlueprint = 9
+	CategorySkill     = 16
+	CategoryStructure = 65
+)
 
 // ErrNotFound means the static data has no such type.
 var ErrNotFound = errors.New("itemsheet: unknown type")
@@ -81,12 +87,20 @@ type Row struct {
 	Name        string // the dogma name, e.g. chargeGroup1
 	Label       string
 	Value       string
+	BaseValue   string // base formatted value when WithValues changed this row
+	BaseRaw     float64
+	Delta       string // percentage delta against BaseRaw, e.g. "+11.2%"
+	Changed     bool
+	Good        bool
 	Link        string
 	Raw         float64
 	HighIsGood  bool
 	RefID       int64
 
-	names int64 // unitTypeID or unitGroupID: Value is named after the read
+	names    int64 // unitTypeID or unitGroupID: Value is named after the read
+	unitID   int64
+	unitName string
+	category int64 // the attribute's dump category, for RowKind
 }
 
 // SkillLine is one required skill; Depth 0 is the type's own
@@ -104,9 +118,73 @@ func (s *Sheet) Value(attributeID int64) (float64, bool) {
 	return v, ok
 }
 
+// WithValues returns a copy of the sheet with attribute values replaced
+// by vals and reformatted through FormatValue. Rows whose raw value
+// changes record BaseValue, BaseRaw, Delta, Changed and Good so callers
+// can render what an abyssal roll did against the base module.
+func (s *Sheet) WithValues(vals map[int64]float64) *Sheet {
+	if s == nil {
+		return nil
+	}
+	out := *s
+	out.values = make(map[int64]float64, len(s.values)+len(vals))
+	for k, v := range s.values {
+		out.values[k] = v
+	}
+	for k, v := range vals {
+		out.values[k] = v
+	}
+	out.Sections = make([]Section, len(s.Sections))
+	for si, sec := range s.Sections {
+		rows := make([]Row, len(sec.Rows))
+		copy(rows, sec.Rows)
+		out.Sections[si] = Section{Title: sec.Title, Rows: rows}
+	}
+	if len(vals) == 0 {
+		return &out
+	}
+	for si := range out.Sections {
+		for ri := range out.Sections[si].Rows {
+			r := &out.Sections[si].Rows[ri]
+			if r.names == unitTypeID || r.names == unitGroupID {
+				continue
+			}
+			v, ok := vals[r.AttributeID]
+			if !ok {
+				continue
+			}
+			base := r.Raw
+			tol := 1e-6 * math.Max(1, math.Abs(base))
+			if math.Abs(v-base) <= tol {
+				continue
+			}
+			r.BaseValue = r.Value
+			r.BaseRaw = base
+			r.Raw = v
+			r.Value = FormatValue(r.unitID, r.unitName, v)
+			r.Changed = true
+			if base != 0 {
+				// Mutaplasmids scale base attributes by a positive multiplier,
+				// so v/base - 1 tracks magnitude gain even for negative stats
+				// like stasis webifier velocity bonus (-60% -> -66.9% = +11.5%).
+				pct := (v/base - 1) * 100
+				r.Delta = fmt.Sprintf("%+.1f%%", pct)
+				r.Good = (pct > 0) == r.HighIsGood
+			} else {
+				r.Good = (v > 0) == r.HighIsGood
+			}
+		}
+	}
+	return &out
+}
+
 // Attribute categories from the dump's dgmAttributeCategories, mapped
 // to the sections the sheet shows, in display order.
-var sectionOrder = []string{"Fitting", "Structure", "Armor", "Shield", "Capacitor", "Targeting", "Navigation", "Drones", "Weapon", "Miscellaneous"}
+var sectionOrder = []string{
+	"Fitting", "Structure", "Armor", "Shield", "Capacitor", "Targeting",
+	"Navigation", "Drones", "Weapon", "Electronic Warfare", "Mining",
+	"Jump Drive", "Overheating", "Bonuses", "Miscellaneous",
+}
 
 var sectionOfCategory = map[int64]string{
 	1:  "Fitting",
@@ -117,12 +195,21 @@ var sectionOfCategory = map[int64]string{
 	6:  "Targeting",
 	10: "Drones",
 	17: "Navigation",
+	25: "Electronic Warfare",
+	26: "Electronic Warfare",
+	27: "Electronic Warfare",
+	28: "Electronic Warfare",
 	29: "Weapon",
 	30: "Weapon",
 	34: "Weapon",
+	36: "Electronic Warfare",
+	37: "Bonuses",
 	38: "Drones",
 	39: "Weapon",
 	40: "Structure",
+	41: "Weapon",
+	51: "Mining",
+	52: "Overheating",
 }
 
 // Categories the sheet never shows: required skills (shown as the
@@ -130,9 +217,21 @@ var sectionOfCategory = map[int64]string{
 // AI, loot, graphics, reward and behavior attributes.
 var hiddenCategory = map[int64]bool{8: true, 9: true, 12: true, 19: true, 31: true, 32: true, 33: true, 42: true}
 
-// Attributes shown although their category is hidden.
+// Attributes placed in a specific section regardless of their dump
+// category (hidden fitting caps, rig/calibration and jump drive stats).
 var shownAnyway = map[int64]string{
-	1544: "Fitting", // max modules of this group fitted
+	1544: "Fitting",    // max modules of this group fitted
+	1132: "Fitting",    // calibration (upgradeCapacity)
+	1547: "Fitting",    // rig size
+	866:  "Jump Drive", // jumpDriveConsumptionType
+	867:  "Jump Drive", // jumpDriveRange
+	868:  "Jump Drive", // jumpDriveConsumptionAmount
+	869:  "Jump Drive", // jumpDriveDuration
+	898:  "Jump Drive", // jumpDriveCapacitorNeed
+	1001: "Jump Drive", // jumpPortalConsumptionMassFactor
+	1005: "Jump Drive", // jumpPortalCapacitorNeed
+	1981: "Jump Drive", // jumpHarmonicsModifier
+	1982: "Jump Drive", // jumpFatigueMultiplier
 }
 
 // sectionOf names the section an attribute shows under; false means
@@ -191,6 +290,22 @@ func Load(ctx context.Context, q Querier, typeID int64) (*Sheet, error) {
 	return sh, nil
 }
 
+// Attribute ids the sheet treats as filler or shows in words.
+const (
+	attrHP     = 9
+	attrGender = 1773
+)
+
+// genderNames are the words for the apparel gender codes.
+var genderNames = map[int64]string{1: "Male", 2: "Unisex", 3: "Female"}
+
+// fillerAttribute reports a row the static data carries with no
+// meaning for the reader: a hit point total of 1 (a placeholder on
+// charges and blueprints) and a blueprint's own tech level.
+func (sh *Sheet) fillerAttribute(id int64, v float64) bool {
+	return (id == attrHP && v <= 1) || (id == attrTechLevel && sh.CategoryID == CategoryBlueprint)
+}
+
 func (sh *Sheet) buildSections(ctx context.Context, q Querier, attrs []db.ListItemSheetAttributesRow) error {
 	bySection := map[string][]Row{}
 	var typeIDs, groupIDs []int64
@@ -203,7 +318,10 @@ func (sh *Sheet) buildSections(ctx context.Context, q Querier, attrs []db.ListIt
 			continue
 		}
 		sh.values[a.AttributeID] = a.Value
-		row := Row{AttributeID: a.AttributeID, Name: a.Name, Label: a.DisplayName, Raw: a.Value, HighIsGood: a.HighIsGood != 0}
+		if sh.fillerAttribute(a.AttributeID, a.Value) {
+			continue
+		}
+		row := Row{AttributeID: a.AttributeID, Name: a.Name, Label: a.DisplayName, Raw: a.Value, HighIsGood: a.HighIsGood != 0, unitID: a.UnitID, unitName: a.UnitName, category: a.CategoryID}
 		switch a.UnitID {
 		case unitTypeID:
 			typeIDs = append(typeIDs, int64(a.Value))
@@ -213,6 +331,9 @@ func (sh *Sheet) buildSections(ctx context.Context, q Querier, attrs []db.ListIt
 			row.names = unitGroupID
 		default:
 			row.Value = FormatValue(a.UnitID, a.UnitName, a.Value)
+			if g, ok := genderNames[int64(a.Value)]; ok && a.AttributeID == attrGender {
+				row.Value = g
+			}
 		}
 		bySection[section] = append(bySection[section], row)
 	}

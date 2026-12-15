@@ -54,6 +54,7 @@ import (
 	"html/template"
 	"math"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"time"
@@ -167,20 +168,44 @@ func (v *tradefinderView) HasData() bool {
 // minmargin, minvol) so a view is shareable and a reload is free.
 // No sweep state means the still-gathering state; the page
 // never triggers a fetch.
+var tradefinderCache = module.NewViewCache[tradefinderView](30*time.Second, 128)
+
+func canonicalTradefinderQuery(q map[string][]string) url.Values {
+	out := url.Values{}
+	for _, k := range []string{"origin", "destination", "minmargin", "minisk", "minvol", "lowball", "sale", "scope"} {
+		if v := module.QueryValue(q, k); v != "" {
+			out.Set(k, v)
+		}
+	}
+	return out
+}
+
 func (app *page) handleMarketTradefinder(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PublicShell(ctx)} // public: stored market data only
-	view := app.buildTradefinderView(ctx, r.URL.Query())
-	// Pending routes are wanted, and the history worker brings their
-	// sold-per-day figure up to date (refreshWantedAvgVolumes).
-	if app.deps.UserID(ctx) > 0 { // anonymous views warm nothing
+	isCSV := r.URL.Query().Get("format") == "csv"
+	var view *tradefinderView
+	if app.deps.UserID(ctx) == 0 {
+		canon := canonicalTradefinderQuery(r.URL.Query())
+		key := fmt.Sprintf("%p:%s", app.deps, canon.Encode())
+		view = tradefinderCache.GetOrBuild(key, func() (*tradefinderView, bool) {
+			v := app.buildTradefinderView(ctx, canon)
+			app.attachTradefinderSparks(ctx, v)
+			return v, v.HasData() || len(v.Pending) > 0
+		})
+	} else {
+		view = app.buildTradefinderView(ctx, r.URL.Query())
+		// Pending routes are wanted, and the history worker brings their
+		// sold-per-day figure up to date (refreshWantedAvgVolumes).
 		app.queueTradefinderPending(ctx, view)
+		if !isCSV {
+			app.attachTradefinderSparks(ctx, view)
+		}
 	}
-	if r.URL.Query().Get("format") == "csv" {
+	if isCSV {
 		app.serveTradefinderCSV(w, view)
 		return
 	}
-	app.attachTradefinderSparks(ctx, view)
 	data.MarketTradefinder = view
 	app.deps.Render(ctx, w, http.StatusOK, "market_tradefinder.html", data)
 }
@@ -401,14 +426,43 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 		destBroker = 0
 	}
 
+	// Walk the origin sell book (and destination buy or sell book) for the
+	// bounded displayed routes to capture real multi-tier execution slippage.
+	walkQtys := make(map[int64]int64, len(routes))
+	for _, r := range routes {
+		size := r.DestDailyVolume
+		if float64(r.OriginSellVolume) < size {
+			size = float64(r.OriginSellVolume)
+		}
+		if q := int64(math.Max(1, math.Ceil(0.25*size))); q > walkQtys[r.TypeID] {
+			walkQtys[r.TypeID] = q
+		}
+	}
+	originWalks, _ := app.deps.WalkBooks(ctx, originID, "sell", walkQtys)
+	destSide := "sell"
+	if instant {
+		destSide = "buy"
+	}
+	destWalks, _ := app.deps.WalkBooks(ctx, destID, destSide, walkQtys)
+
 	stationMemo := make(map[int64]module.PlaceRef)
 	for _, r := range routes {
+		execOrigin, execDest := r.OriginPrice, r.DestPrice
+		if wo := originWalks[r.TypeID]; wo.FilledQty > 0 && wo.AvgUnitPrice > 0 {
+			execOrigin = wo.AvgUnitPrice
+		}
+		if wd := destWalks[r.TypeID]; wd.FilledQty > 0 && wd.AvgUnitPrice > 0 {
+			execDest = wd.AvgUnitPrice
+		}
+		if execOrigin <= 0 || execDest <= execOrigin {
+			continue
+		}
 		// The margin is net: buy cost against sell proceeds,
 		// after both legs' broker fees and the sales tax. A
 		// route whose net margin falls under the floor drops
 		// out: the SQL floor is on the gross gap, so a thin net
 		// gap can still arrive here.
-		margin, buyCost := tradefees.NetHaul(r.OriginPrice, r.DestPrice, 0, destBroker, destTax)
+		margin, buyCost := tradefees.NetHaul(execOrigin, execDest, 0, destBroker, destTax)
 		marginPct := 0.0
 		if buyCost > 0 {
 			marginPct = margin / buyCost * 100
@@ -431,8 +485,8 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 		row := tradefinderRow{
 			TypeID:     r.TypeID,
 			ItemName:   itemNameFor(r.TypeID),
-			BuyPrice:   esi.FormatISK(r.OriginPrice),
-			SellPrice:  esi.FormatISK(r.DestPrice),
+			BuyPrice:   esi.FormatISK(execOrigin),
+			SellPrice:  esi.FormatISK(execDest),
 			ProfitItem: esi.FormatISK(margin),
 			MarginPct:  fmt.Sprintf("%.1f%%", marginPct),
 			SoldPerDay: esi.FormatInt(int64(math.Round(vol))),

@@ -33,11 +33,21 @@ bearing ones.
   fetches the next page, replaces `#main-content`, and fires the
   lifecycle events below. The sidebar, top bar and shell survive
   across pages.
-- `app.js`, shell behavior that binds once (quick jump, theme
-  toggle, search suggestions, the modal implementation, the
-  content-ready bus itself) plus the generic widget kit.
+- `app.js`, shell behavior that binds once (quick jump, search
+  suggestions, the modal implementation, the content-ready bus
+  itself) plus the generic widget kit.
 - Per-surface files, loaded only where they belong (base.html
-  gates them on section/page): `fit.js` (fitting), `plan.js`
+  gates them on section/page): `fit.js` (fitting; its drag and
+  drop is `fitdrag.js` and its save, share and EFT buttons are
+  `fitsave.js`, which load after it and reach the editor's state and
+  helpers only through `window.FitBench`, so a name they need is
+  added there, and a jstest checks every name they read is
+  published), `fitholo.js`
+  (the hull hologram in the fitting ring: WebGL 2 over the server's
+  line still, meshes and stills baked offline (format in
+  `internal/holo`) and served
+  from the binary at `/holo/`; fit.js calls `FitHolo.refresh` after
+  a re-simulate), `plan.js`
   (build planner), `pi.js` (PI planner), `push.js` (notification
   settings), `home.js` (the home grid: placement, list fitting,
   Customize, the fleet filter, the Briefing pager), `map.js` (the universe map: a canvas drawn from the
@@ -123,18 +133,27 @@ wrapping a `.modal`, rendered hidden. Drive it through
   closes the topmost. Dialogs inside swapped-out content close
   with the swap.
 
+A window with no backdrop (the fitting modelers, manual popovers)
+closes on a click outside it and stops that click, so a missed
+close never also presses what lies behind. On touch screens
+`.modal-close` is a 2.75rem tap target (phone.css, touch band).
+
 ### Share dialog
 
 One dialog for passing a card image on: `templates/sharecard.html`
 (`{{template "sharecard" .}}` with a `module.ShareCard`). It shows
 the card's preview, loaded only when the dialog first opens, with
-Copy link, Copy image, Download and the device's own share sheet
-(the last two copy and share buttons show only where the browser
-supports them). Any element with `data-share-card="{id}"` opens
+the link's full address in a read-only box with its Copy URL button,
+then Copy image, Download and the device's own share sheet (the
+copy image and share buttons show only where the browser supports
+them). Any element with `data-share-card="{id}"` opens
 it through `EveSynapseModal`; an opener may carry
 `data-share-image`, `data-share-link`, `data-share-download` and
 `data-share-name` to point the dialog at another card (the
-fitting tool does, once a fit has a page). Card routes answer
+fitting tool does, once a fit has a page). The address box is
+filled from the link when the dialog opens or is pointed at another
+card, and hidden while it has none.
+Card routes answer
 `?download=1` with an attachment disposition.
 
 ### Tabs
@@ -147,8 +166,28 @@ render stacked under their own headings. That's the no-JS page.
 JS unhides the list, shows one panel at a time, and adds
 `.tabs-on` to the container so CSS can drop the per-panel
 headings. Arrow keys move along the list; a URL hash naming a
-panel opens it. The trade-ideas page and home module are the
-worked example.
+panel, or anything inside one, opens it. The trade-ideas page and
+home module are the worked example.
+
+**Link tabs** split one page into tabs that can be shared. Build a
+`*pageTabs` with `buildPageTabs` (core_pagetabs.go): the tabs in
+order, each present only when it has something to show, the first
+being the page's default. Render the bar with
+`{{template "ui-tabbar" $tabs}}` (sectiontabs.html) and each panel
+as `{{with $tabs.Panel "key"}}<div {{template "ui-tabpanel" .}}>…</div>{{end}}`.
+Each tab is a link to `?tab=<key>` (the first has no parameter), the
+server renders every panel and hides all but the chosen one, so the
+page works with JS off and a shared link opens on its tab. app.js
+switches panels in place with no reload and writes the tab's address
+into the location bar. A page with one tab renders no bar and plain
+panels. Links that page a section inside a tab, or change its chart
+range, should name the tab or let the server infer it (the item
+page's `layoutTabs` does both). The bar is `.l-tabbar` (style.css):
+display-face capitals over a hairline, the shown tab underlined in
+the accent, scrolling sideways when it overflows. The fitting tool's
+Fit / Browse tabs wear the same class. The item page
+(`itemTypeDetail.layoutTabs`, items_tabs.go) is the worked example:
+its Overview leads with what that kind of item is looked up for.
 
 ### Expanders (More / Less)
 
@@ -197,10 +236,15 @@ suggestion endpoint. Markup: a form whose input carries
 `role="combobox"`, `aria-controls` naming a
 `<ul class="suggest" role="listbox" hidden>` beside it. The
 surface's JS calls `attachSuggest(input, list, endpoint,
-onPick)`: the box names its feed (items, pilots, types, …, a
+onPick)`: the box names its feed (items, pilots, types, ..., a
 pool of the one endpoint) and what a pick does (navigate, fill
-a hidden id, add a row). Without JS, or without a feed, the
-plain form submits exactly as before.
+a hidden id, add a row). Binding is idempotent and returns a
+small handle (`{ close, fetch }`). Results arrive with no row
+preselected, so `Enter` submits the typed query unless the user
+moves into the list with `ArrowDown`/`ArrowUp` or picks a row
+with the pointer; closing cancels any pending timer or in-flight
+fetch. Without JS, or without a feed, the plain form submits
+exactly as before.
 
 ### Quick jump
 
@@ -290,12 +334,31 @@ Spread Scanner, Industry Jobs, Assets, and the LP Store use it.
 ### Pagination (`pager`)
 
 Reusable pagination controls live in `templates/pager.html`
-(`{{template "pager" .}}` with a `*pageNav` from `core_pager.go`,
-styled by `.l-pager` in `layout.css`): first (`«`), previous (`‹`),
+(`{{template "pager" .}}` with a `*module.PageNav` from
+`module/pager.go`, styled by `.l-pager` in `layout.css`; inside
+package app it is `pageNav`/`buildPageNav`, and module pages call
+`module.BuildPageNav`, with `module.PageWindow` for the slice bounds): first (`«`), previous (`‹`),
 `Page X of Y`, next (`›`), and last (`»`). Links carrying
 `data-land-target="<id>"` tell `swap.js` to swap the new page in place
 without a full reload and scroll straight to `#<id>` cleanly below any
 sticky pane bar (Assets is the worked example).
+
+To swap only one part of the page instead (a feed under its own
+filters), give the part an `id` and `data-frag-root`, serve the part
+from a fragment endpoint, and call `WithFragments(fragFor)` on the
+`*pageNav`: each link then carries `data-frag-url`, and `app.js`
+fetches it and replaces the `[data-frag-root]` element with the same
+`id` from the response, keeping the address bar on the plain link,
+which still loads the whole page with JS off. The Trends change feed
+(`trends-changes`, `/market/trends/changes-fragment`) is the worked
+example.
+
+A form inside a `[data-frag-root]` that carries `data-frag-submit`
+saves the same way: `app.js` posts it through fetch on submit, or half
+a second after a field changes, and swaps the root with the same `id`
+from the page the post redirects to. Without JS the form posts and the
+page reloads. The basket page's quantity editor (`#bk-page`,
+`/market/baskets/{id}/qty`) is the worked example.
 
 ### Dynamic chart range switching
 
@@ -307,15 +370,73 @@ in place, updates `?range=` with `history.replaceState`, and fires
 `evesynapse:content-ready` (`part: true`). Without JS, the plain `href`
 still navigates to the page with `?range=`.
 
-### Compact item stats (`item-basic-stats`)
+### Items and attributes (`ui-item`, `ui-attr-row`, `ui-resists`, `ui-item-stats`)
 
-Inspectors that summarize an item's stats reuse
-`{{template "item-basic-stats" .}}` (`templates/itemsheet.html`) fed by
-`app.buildItemBasicStats(ctx, typeID)` (`items_sheet.go`), which reads
-the stored `sde_item_sheets` row and renders ship slots/resists or
-module fitting costs and top attributes using the fitting tool's shared
-`.fit-tip-lines`, `.k-*` color tokens, `#fg-*` SVG symbols (`base.html`),
-and `.res-*` resistance bars (`data-w` fill width, no inline styles).
+One look for an EVE item and its attributes on every page:
+`templates/item_components.html` renders views from
+`internal/itemsheet/ui.go` with the classes in
+`static/item_primitives.css` (linked on every page right after
+style.css). New item markup uses these; existing pages move to them
+page by page, and the `fit-tip-*` rules stay until the last caller
+has moved. The resist bars are SVG geometry, so they draw with JS
+off.
+
+- **`{{template "ui-item" .}}`** takes an `itemsheet.ItemRef`: icon
+  (through `eveimg`, `loading="lazy"`, falling back to
+  `/static/img/item.svg`), name (linked when `Href` is set), sub-line,
+  quantity and tier pip. A template builds one with `itemRef` and
+  chained options:
+  `{{template "ui-item" (((itemRef .TypeID .Name).Sized "sm").ItemPage.Count .Qty)}}`.
+  Options: `Sized` (`xs` 16px, `sm` 24px, `md` 28px default for
+  table rows, `lg` 56px for inspector heads), `Link href`, `ItemPage`
+  (the in-app item page), `Stepped "in"` (the link is a console level
+  step, `data-l-step`), `Trunc` (one
+  line with an ellipsis in a table cell or drawer), `Plain` (no icon),
+  `Render` (the 3D render), `Count n` ("x5" after the name),
+  `CountFirst n` ("5 x" before it), `WithSub`, `Tier key` (the pip:
+  `itemsheet.MetaTier(group).Key`: t2, t3, storyline, faction,
+  officer, deadspace, abyssal, or bpc). Classes: `.itm`,
+  `.itm--{xs,sm,md,lg}`, `.itm--trunc`, `.itm--noicon`, `.itm-pic`,
+  `.itm-icon`, `.itm-meta.meta-<tier>`, `.itm-name`, `.itm-qty`,
+  `.itm-sub`.
+- **`{{template "ui-attr-row" .}}`** takes an `itemsheet.AttrRow`:
+  the kind's glyph and colour, label, value (linked when `Link` is
+  set), and under a changed value its base and change, `good` or
+  `bad`; a row with `Resists` draws as a resist row. Classes:
+  `.attr-list` (`.attr-list--full` at the data size), `.attr-row`,
+  `.attr-g`, `.attr-k`, `.attr-v`, `.attr-base`.
+- **`{{template "ui-resists" .}}`** takes an `itemsheet.ResistsView`
+  (rows, and `Full` for item sheets and fitting): each layer with its
+  four cells filled to their figures in the vision scheme's damage
+  colours. Full is the headed grid the item page's Defense and the
+  fitting workbench's Defense panel show (`FitStatsView.TankView`); a
+  row's `Fig` puts the workbench's `data-fit-fig` hook on its layer.
+  The full grid takes its host's text size. Classes: `.attr-resists` (`--full`), `.attr-res`,
+  `.attr-rc.res-<em|th|kin|exp>`, `.attr-rbar` (an SVG bar sized in its viewBox).
+- **`{{template "ui-rolls" .}}`** takes an `itemsheet.RollsView`: a
+  mutated (abyssal) item's rolls, each an `AttrRow` with its glyph,
+  short roll name (`itemsheet.RollLabel`, the names the contract roll
+  filters use), value, change and good or bad. Compact
+  (`Rolled.Compact`, `Rolled.Changed`) has no bars, for appraisal lines,
+  item rows and tooltips; full (`Rolled.Full`, `Rolled.DerivedView`)
+  adds where each roll landed in its mutaplasmid's band, as a figure
+  and an SVG bar filled with the `roll-bar-grad` gradient (base.html).
+  Build the view with `itemsheet.LoadRolled(ctx, queries, items,
+  name)`: stored `abyssal_items` rows in, `*itemsheet.Rolled` by item
+  id out (rolls, derived figures, score), each source module's sheet
+  read once. One parser (`ParseRolls`, `ParsePercentiles`,
+  `ParseDerived`) and one score text (`ScoreText` "84 / 100",
+  `ScoreTag` "Roll 84/100") serve every page. Classes: `.attr-rolls`
+  (`--full`), `.attr-delta`, `.attr-pos`, `.attr-rollbar`.
+- **`{{template "ui-item-stats" .}}`** takes an
+  `itemsheet.ItemStatsView`: the inspectors' stats block (slot, slot
+  counts, resists, top rows), built by `app.buildItemBasicStats(ctx,
+  typeID)` or `app.buildItemBasicStatsWithValues(ctx, typeID,
+  overlay)` (items_sheet.go), which read the stored item sheet and
+  can overlay an item's rolled values (`(*itemsheet.Sheet).WithValues`).
+  The Assets inspector shows it; the item page's Defense grid and
+  attribute sections are `ui-resists` (full) and `ui-attr-row` in an
+  `attr-list--lined`.
 
 ### Figure kinds (`k-*` and `#fg-*`)
 
@@ -327,9 +448,14 @@ and Browse rows, the charge rows, the item sheet and the inspectors.
 - **Kinds:** `shield`, `armor`, `structure`, `bonus`, `capacitor`,
   `targeting`, `navigation`, `weapon`, `drones`, `fitting`,
   `miscellaneous`, `cpu`, `powergrid`, `calibration`, `optimal`,
-  `falloff`, `tracking`, `repair`, `shieldboost`.
+  `falloff`, `tracking`, `repair`, `shieldboost`, `time` (cycle,
+  reload and delay times), `heat` (heat damage, overload bonuses),
+  `skill` (required skill levels, attribute modifiers), `ewar`
+  (electronic warfare strengths and resistances), `charge` (charge
+  size, groups, charges per cycle), `meta` (tech and meta level),
+  `restrict` (where an item may be used or fitted), `mining`.
 - **Colour:** the class `k-<kind>` sets `--k` from the `--k-<kind>`
-  token (style.css). Everything inside reads `var(--k)`: the glyph's
+  token (item_primitives.css). Everything inside reads `var(--k)`: the glyph's
   stroke, and the value where the markup tints it (a 70% mix of `--k`
   into `--text`). A `good` or `bad` class on a value wins with its
   status colour.
@@ -337,19 +463,36 @@ and Browse rows, the charge rows, the item sheet and the inspectors.
   `<svg class="fit-g" viewBox="0 0 16 16" aria-hidden="true"><use href="#fg-<kind>"/></svg>`:
   `{{template "fit-g" "<kind>"}}` in the workbench templates,
   `FitTipUI.glyph(kind)` in JS (class `fit-tip-g`, the same rule).
+- **Damage types:** `#fg-em`, `#fg-thermal`, `#fg-kinetic` and
+  `#fg-explosive` are glyphs, not kinds: they wear the resist colours
+  (`res-em`, `res-th`, `res-kin`, `res-exp`). `fitview.FitDamageShares`
+  turns a `fit.DamageMix` into the types dealt, in game order, each
+  with its glyph, class, share and DPS. The `fit-dmg-mix` partial
+  draws one in a line (glyph, bold share, DPS in brackets, a slash
+  between types); the range chart's legend draws the same line in JS
+  (`mixLine` in fitrange.js) from each weapon group's `mix`.
 - **Where a kind comes from:** the server, never a template's own
-  pick. A fitted figure's is `fitview.FitGlyphKind(label)` (the
-  tooltip rows' `FitTipLine.Kind`). An item sheet row's is
-  `sheetRowKind` (items_sheet.go: the attribute's own in
-  `sheetFigureKinds` or `fittingCostKinds`, else its label's, else its section's), which
-  the sheet, its tooltip rows (`sheetTopRows`) and
-  `item-basic-stats` all read. A new kind of figure gets its label in
-  `fitGlyphKinds` or its attribute in `sheetFigureKinds`; a new kind
-  also needs its `--k-*` token, `.k-*` rule and `fg-*` symbol.
+  pick, and always the one registry in `internal/itemsheet/kinds.go`.
+  A fitted figure's is `itemsheet.KindForLabel(label)` (the tooltip
+  rows' `FitTipLine.Kind`). An item sheet row's is
+  `itemsheet.RowKind(section, row)`: the attribute's own
+  (`KindForAttribute`), else its label's, else its attribute
+  category's (`categoryKinds`: EWar, heat, mining and the like, which
+  the sheet files under Miscellaneous), else its section's, which
+  the sheet, its tooltip rows (`sheetTopRows`) and the inspectors'
+  stats all read; `FittingCostKind` picks out CPU, powergrid and
+  calibration. A new kind of figure gets its label in `labelKinds` or
+  its attribute in `attributeKinds` there; a new kind also needs its
+  `Kind*` constant, `--k-*` token and `.k-*` rule
+  (item_primitives.css) and `fg-*` symbol. Resist kinds are
+  `itemsheet.ResistKinds`, meta tiers `itemsheet.MetaTier`.
 - **The markups that wear one:**
-  - Tooltip and inspector rows: `.fit-tip-line.k-<kind>` (glyph,
-    `.fit-tip-k` label, `.fit-tip-v` value), from `FitTipUI` or
-    `item-basic-stats`.
+  - Tooltip rows: `.fit-tip-line.k-<kind>` (glyph, `.fit-tip-k`
+    label, `.fit-tip-v` value), from `FitTipUI`, which also gives
+    them the shared `attr-row`, `attr-k`, `attr-v`, `attr-res` and
+    `attr-rc` classes.
+  - Inspector and item sheet rows: `.attr-row.k-<kind>` (glyph,
+    `.attr-k` label, `.attr-v` value), from `ui-attr-row`.
   - Rack row figures: `.fit-fig.k-<kind>` (glyph, label, `<b>`
     value), the `fit-chip-sub` partial.
   - Search, Browse and charge rows: `.sug-fact.k-<kind>` (glyph,
@@ -416,6 +559,15 @@ hover or focus, so a scrolling table never clips it; a pop naming
 that has history; see the price hover ruling in the dev notes for
 when it replaces an inline sparkline column.
 
+A price note (why the price is what it is: no real market and what
+the value rests on, an NPC seeded price, a book walk, the hub's stray
+orders) never widens a cell. `module.PriceNoted(fig, card, note)` is
+the one renderer: a small `*` after the figure (`.price-note`) opens
+the note in the same layer, under the sparkline when `card` has one
+(`.spark-note`); with JS off the note rides as the title. The words
+come from the pricing engine (`pricing.ValueNote`, `pricing.BookNote`),
+never from a page.
+
 ### Chart hover columns
 
 A chart in a `.pchart` with `data-chart-scrub` gets the shared
@@ -434,6 +586,14 @@ marks a value that changed in place (`.live-changed`, `data-dir`
 up or down), `pill` drives the `[data-live-pill]` stream state, and
 `retime` keeps `time[data-live-ago]` ages current. A new live page
 uses it rather than its own stream or glow.
+
+A page whose render differs per viewer, or is too big to send in
+an event, takes an event that only says something changed and
+fetches its own render: the fragment endpoint gets the revision the
+page holds and answers 204 when it is still current. The Sector
+HMAP (`sweep`), the fleet Composition tab (`fleet`, with `read` for
+a read that found nothing new) and the admin Overview and System
+tabs (`sample`, admin_live.go) work this way.
 
 ### First-run cards
 
@@ -512,7 +672,7 @@ column of parts:
   `preserveAspectRatio="none"`, lines that keep 2px through
   `vector-effect`, a legend for two or more series, value labels
   in a gutter (hidden on a chart under 6rem tall), dates placed by
-  `data-left`, hover columns for the shared chart tooltip
+  `geo "l"`, hover columns for the shared chart tooltip
   (`data-date`, `data-tip-rows`), and a visually hidden table twin
   (`w-twin`). Where rows are fixed a chart claims more than half
   its body, so a later part that no longer fits is not drawn.
@@ -765,6 +925,35 @@ option as a plain link; the box and its chevron hide
 (`html:not(.js)`). A new picker on the markup carries the same
 fallback.
 
+### Select lists
+
+Write a plain single-choice `<select>` with a label; never build a
+dropdown of your own. app.js ("Select lists") gives every one, on
+every page and in markup a script builds, the selector's styled list
+in place of the browser's popup: one delegated handler, nothing to
+wire. The select stays the control. Its box, label, form field and
+value are untouched; a pick sets the value and fires `input` and
+`change`, so `data-autosubmit` and a script's change handler work as
+before, and a script that sets `.value` or rebuilds the options needs
+nothing more (the list is built from the options on each open). The
+list sits beside the select in the top layer (`popover="auto"`,
+placed under it, or over it when there is more room), so a window
+around the select stays open and no overflow clips it. Optgroups
+show as Label-role headings. Eight or more choices get a box that
+filters them; Enter there takes the first match. Keys: Enter, Space,
+F4 or Alt+Down open it, the arrows, Home and End move, Escape closes
+it back to the select, a letter jumps in a short list.
+
+The closed select wears the selector's accent chevron
+(`select:not([multiple]):not([size])` in style.css). The chevron and
+the select's right padding are marked important, so a page sheet's
+`background` or `padding` shorthand cannot wipe the arrow; a page
+sets only the select's colours, border and other sides. Touch screens
+keep the system picker; `data-native` on a select keeps the browser's
+popup for that one. Multiple and sized selects are left alone.
+Without JavaScript the select is the browser's own, so the fallback
+is free.
+
 ### Region picker
 
 Every page that picks a market region renders the `regionselector`
@@ -893,9 +1082,12 @@ on the markup:
   as cards, so it never lands beside a control.
 
 KPI tiles (`.kpis` > `.kpi`) wrap as many across as fit, each at
-least `--kpi-min` wide (13rem, 11rem on `.kpis-small`); tiles on a
+least `--kpi-min` wide (13rem); tiles on a
 short last row grow to fill it, so a lone tile never leaves a hole.
 For two across, set the tiles' `flex-basis: 40%`, not an exact half.
+A live-updated part of a tile sits in `.kpi-live` (`display: contents`,
+so its lines stay the tile's own flex items): the live feed swaps that
+span's markup by its `data-kpi` name and leaves the tile's other lines.
 
 Grid cells (`.l-grid` with `.s3`/`.s4`): in the six-track band a
 half cell left alone on its row takes the whole row.
@@ -934,16 +1126,23 @@ Sticky in-page bars offset from `--l-top` (or `--sticky-top` on a
 page without a sub-nav), never a literal header height. On short landscape screens the top bar scrolls
 away, and the token follows it.
 
-### Geometry through data attributes
+### Geometry through classes
 
-CSP forbids inline `style`, so per-element numbers ride
-attributes and app.js applies them through the CSSOM:
-`data-w` (bar fill width, %), `data-left` / `data-top`
-(position, %), `data-rot` (rotation, deg, the element is also
-centered on its point), `data-pad-left` (indent, px). Applied
-at load and again for injected markup. If a number describes
-an element, it goes in one of these, never in a style
-attribute.
+CSP forbids inline `style`, and the page must lay out with
+JavaScript off, so a server-rendered element's numbers ride
+classes from the `geo` template function (ui_geometry.go) that
+geo.css turns back into the value, one class per digit, to a
+tenth: `{{geo "w" .Pct}}` (width, %, held to 0 to 100), `"h"`
+(height, %, same), `"l"` / `"t"` (left / top, %), `"r"`
+(rotation, deg, the element centred on its left/top point).
+Put it in the element's `class` attribute, beside its other
+classes. The value is any Go number or numeric string. If a
+number describes an element, it goes through `geo`, never a
+style attribute or a script.
+
+Markup that script builds writes the same classes: plan.js
+carries a `geo(prop, v)` twin of the template function. Nothing
+sets geometry from data attributes any more.
 
 ### Tooltips
 
@@ -960,12 +1159,37 @@ event's `{ x: clientX, y: clientY }` to `FitTipUI.place`, which
 flips it left of or above the pointer near an edge. Opened from
 the keyboard it sits beside the row.
 
+Any other element with `data-tip-hover` plus the tooltip's fields
+(`data-tip-name`, `data-tip-sub`, `data-tip-lines` as
+`label|value|good-or-bad` rows joined by `;`, optional
+`data-tip-note`) gets the same tooltip on mouse hover, at the
+pointer, from fittip.js's shared wiring; gate fittip.js in base.html
+for its page. Touch taps still follow the element's link. Keep a
+`title` on it as the fallback without JS: the wiring holds it back
+while the tooltip shows. Rows without a glyph kind drop the glyph
+column. The Sector HMAP's tiles are the worked example.
+
+### Chain map
+
+`templates/chain_map.html` (`{{template "chain-map" .}}`) and
+`static/chainmap.css` render multi-stage production and reaction
+chains on the server so both the Reaction Planner and the Build
+Planner share one card layout, stage spine and no-JS fallback.
+Pass a `chainmap.Map` (`internal/app/chainmap`): stages sit left
+to right (target first) on wide containers and stack vertically
+under `@container page (max-width: 46rem)`. Setting `Interactive`
+adds `data-cmap-node`, `data-cmap-feeds` and `data-cmap-uses`
+for click-path highlighting.
+
 ### ISK figures
 
-One compact form for ISK everywhere: two decimals with the unit
-("312.40M", "1.27B", "940.00K"), a whole number under 1,000, and a
-figure that rounds up to a whole unit takes that unit (999,996 is
-"1.00M"). Changes carry their sign ("+820.50M", "-1.74B").
+One compact form for ISK everywhere: two decimals, a no-break space,
+then the unit ("312.40 M", "1.27 B", "940.00 K"; the space is U+00A0
+so the unit never wraps away from its number), a whole number under
+1,000, and a figure that rounds up to a whole unit takes that unit
+(999,996 is "1.00 M"). Changes carry their sign ("+820.50 M",
+"-1.74 B"). Share cards draw the no-break space as a plain space
+(not every card font has the glyph).
 
 - Go: `humanize.ISKCompact` and `humanize.ISKCompactSigned`; inside
   package app, `iskCompact` and `iskCompactSigned`.
@@ -1023,7 +1247,25 @@ holds it for every page on the framework.
   content), `--surface-inset` (a box inside a pane), `--hairline`.
 - Selection: `--sel-bg`, `--sel-edge` and `--sel-row`, all from the
   theme's accent, so every scheme highlights in its own colour. Never a fixed colour for "selected".
+- Accent: anything in the theme's colour names `var(--accent)`,
+  and a wash, edge or glow mixes it to strength with
+  `color-mix(in srgb, var(--accent) N%, transparent)`. Never a
+  literal ember (`#ff6a1a`, `rgba(255, 106, 26, …)`): a scheme
+  cannot reach it, so it stays orange on every scheme. bg.css
+  re-tints only the few rules whose default is a lighter or darker
+  ember than the accent.
+- Hologram: `--holo`, `--holo-hi` and `--holo-lo` (bg.css), the
+  fitting hologram's glow, line and shadow colours, by default the
+  scheme's ring colours. fitholo.js reads them resolved from its
+  canvas and again when `<html>` changes scheme, so a scheme
+  re-tones the hologram by setting these three.
 - `--tap`: the smallest touch target (2.75rem).
+- Depth: `--lift` and `--focus-wash` (layout.css). `--lift` is a
+  light drop shadow for the tinted inset boxes (`.l-panel`,
+  `.l-stat`, `.kpi`), lighter than a card's because the boxes already
+  contrast with the page; a new tile class adds `box-shadow:
+  var(--lift)`. `--focus-wash` is the killboard hero's corner light,
+  used only by `.l-focus` (Page parts).
 
 ### Type roles
 
@@ -1142,7 +1384,23 @@ properties as knobs and no media queries:
   Cells take `.s3` to `.s9` (full width otherwise); under 52rem it
   is 6 tracks with every cell at least half, under 34rem one
   column.
-- `.l-panel`: the standard solid block on the page.
+- `.l-panel`: the standard solid block on the page. A block that
+  stands on its own in the page body is raised: hairline edge, a
+  top highlight and the lift. That holds for the older `.card`,
+  `.foldable`, `.panel` and `.searchpanel` too (style.css, "A block
+  standing on its own"). A block inside another one flattens to a
+  cell, with no shadow and no highlight, because the outer block
+  carries the depth. Nest a block only when it really sits in
+  another; a lone section is never drawn as an inner cell.
+- `.l-focus`: the page's focus, the block at the top that holds what
+  the page is about (the item page's name and picture, the market
+  item's head, the fitting tool's ship bar). Once per page, never
+  lower down: it adds the accent corner wash, an accent top edge and
+  the card shadow. Add it beside the block's own classes; the wash
+  is a pseudo-element, so the block's own background stays. The
+  block is its own layer, so while something in it has focus or a
+  search list is open it comes forward (z-index 20, zero
+  specificity), and its lists draw over the blocks below.
 - `.l-root`: page content that belongs to the top level (summary
   cards, overview tables, banners). On a narrow page it steps
   aside once the reader goes below the console's top level (the
@@ -1248,6 +1506,14 @@ Assets and the Character overview are the worked examples.
   is one that shows a default detail before anything is picked. It
   takes the third column in the wide form and stays out of the way
   in the others until a pick opens it.
+- **An inspector over the list** (`data-insp="over"` on the console)
+  is for a main pane that needs the whole width, like the Trends
+  ranking table. The drawer form holds up to 120rem, so opening an
+  item never squeezes or hides the list's columns; only from 120rem,
+  where both fit, does the inspector sit beside it.
+- **Escape closes an open drawer** (app.js), the same as its close
+  link, while the drawer shows and the reader is not typing or in a
+  dialog.
 - Column widths are the page's: set `--l-dir` and `--l-insp` on
   its `.l-panes`.
 - Without JS every level is a plain link and the server renders
@@ -1269,8 +1535,13 @@ Reusable UI is a shared template with a documented data shape,
 rendered by the server, `templates/fit_workbench.html` is the
 model (the simulator and the read-only public copies render the
 same markup). The shared set lives in `pageSharedTemplates`
-(core_pages.go): base, notifybell, balancechart, walletflow,
-charselector, fitbrowser, fit_workbench, locked, sectiontabs.
+(core_pages.go), currently 29 files: base, wordmark, notifybell,
+balancechart, walletflow, charselector, fitbrowser, fit_workbench,
+locked, sectiontabs, historysection, abyssalhowto, contractcards,
+contractlist, reportcard, mapview, themepicker, noticebanners,
+yourorders, reqicons, itemsheet, item_components, sharecard,
+fleetboard, fleetparts, pager, sectorheat, reactions_parts,
+chain_map.
 Before building a new pattern, check whether a partial already
 does it; before changing a partial, check every page that
 renders it.
@@ -1321,7 +1592,8 @@ to it:
   will-swap for anything global, and a node test in
   `internal/app/jstest/` if it carries logic worth pinning,
   the pipeline's JS step names its files explicitly, so add new
-  test files to `.github/workflows/heavy-gates.yml` too.
+  test files to `.github/workflows/heavy-gates.yml` and
+  `.gitlab-ci.yml` too.
 - **A home widget:** follow "Defining a home widget" (under Home
   widgets above): one declaration, one template file, and its own
   rules in home.css when it needs any.
@@ -1339,9 +1611,13 @@ package only; run the full gate once, on the final tree.
 
 - No bundler, TypeScript, or npm dependency for the shipped
   front end (see "The model"). Native language features only.
-- No new global namespace. `window.EveSynapseContent` and
-  `window.EveSynapseModal` are the existing surface; extend
-  those patterns rather than minting another.
+- No new global namespace. The existing surface is
+  `window.EveSynapseContent`, `window.EveSynapseModal`,
+  `window.esLive`, `window.FitHolo`, `window.FitTipUI`,
+  `window.EveSynapseSheets`, `window.EveSynapseHitLabel`, and
+  `window.EveSynapseChainMap` (plus `window.FitBench` for the
+  fitting editor); extend those patterns rather than minting
+  another.
 - No document-level listener or timer without a will-swap
   teardown or a bind-once guard.
 - No fetching at render what ingest could have stored.

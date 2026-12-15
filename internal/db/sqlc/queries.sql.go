@@ -524,7 +524,7 @@ func (q *Queries) GetKillmailDetail(ctx context.Context, killmailID int64) (Kill
 }
 
 const getLocalFitting = `-- name: GetLocalFitting :one
-SELECT id, user_id, name, ship_type_id, items_json, is_public, is_draft, created_at, updated_at FROM local_fittings
+SELECT id, user_id, name, ship_type_id, items_json, is_public, is_draft, created_at, updated_at, share_token FROM local_fittings
 WHERE id = $1 AND user_id = $2
 `
 
@@ -543,6 +543,7 @@ type GetLocalFittingRow struct {
 	IsDraft    bool      `json:"is_draft"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
+	ShareToken string    `json:"share_token"`
 }
 
 func (q *Queries) GetLocalFitting(ctx context.Context, arg GetLocalFittingParams) (GetLocalFittingRow, error) {
@@ -558,6 +559,7 @@ func (q *Queries) GetLocalFitting(ctx context.Context, arg GetLocalFittingParams
 		&i.IsDraft,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ShareToken,
 	)
 	return i, err
 }
@@ -565,7 +567,8 @@ func (q *Queries) GetLocalFitting(ctx context.Context, arg GetLocalFittingParams
 const getPublicFitting = `-- name: GetPublicFitting :one
 SELECT lf.id, lf.user_id, lf.name, lf.ship_type_id, lf.items_json, lf.updated_at,
        lf.view_count, lf.total_price, lf.rating_count, lf.rating_sum,
-       COALESCE((SELECT c.name FROM characters c WHERE c.user_id = lf.user_id ORDER BY c.character_id LIMIT 1), '')::text AS author_name
+       COALESCE((SELECT c.name FROM characters c WHERE c.user_id = lf.user_id ORDER BY c.character_id LIMIT 1), '')::text AS author_name,
+       COALESCE((SELECT c.character_id FROM characters c WHERE c.user_id = lf.user_id ORDER BY c.character_id LIMIT 1), 0)::bigint AS author_id
 FROM local_fittings lf
 WHERE lf.id = $1 AND lf.is_public AND NOT lf.is_draft
 `
@@ -582,6 +585,7 @@ type GetPublicFittingRow struct {
 	RatingCount int64     `json:"rating_count"`
 	RatingSum   int64     `json:"rating_sum"`
 	AuthorName  string    `json:"author_name"`
+	AuthorID    int64     `json:"author_id"`
 }
 
 func (q *Queries) GetPublicFitting(ctx context.Context, id int64) (GetPublicFittingRow, error) {
@@ -599,6 +603,7 @@ func (q *Queries) GetPublicFitting(ctx context.Context, id int64) (GetPublicFitt
 		&i.RatingCount,
 		&i.RatingSum,
 		&i.AuthorName,
+		&i.AuthorID,
 	)
 	return i, err
 }
@@ -1132,32 +1137,6 @@ func (q *Queries) ListCloneNames(ctx context.Context, arg ListCloneNamesParams) 
 	return items, nil
 }
 
-const listContractDetailIDsByCharacter = `-- name: ListContractDetailIDsByCharacter :many
-SELECT contract_id FROM contract_details
-WHERE character_id = $1
-ORDER BY contract_id
-`
-
-func (q *Queries) ListContractDetailIDsByCharacter(ctx context.Context, characterID int64) ([]int64, error) {
-	rows, err := q.db.Query(ctx, listContractDetailIDsByCharacter, characterID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []int64
-	for rows.Next() {
-		var contract_id int64
-		if err := rows.Scan(&contract_id); err != nil {
-			return nil, err
-		}
-		items = append(items, contract_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listContractDetailIDsForContracts = `-- name: ListContractDetailIDsForContracts :many
 SELECT contract_id FROM contract_details
 WHERE contract_id = ANY($1::bigint[])
@@ -1177,6 +1156,103 @@ func (q *Queries) ListContractDetailIDsForContracts(ctx context.Context, ids []i
 			return nil, err
 		}
 		items = append(items, contract_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listContractDetailPayloadsByCharacter = `-- name: ListContractDetailPayloadsByCharacter :many
+SELECT payload FROM contract_details
+WHERE character_id = $1
+ORDER BY contract_id
+`
+
+// One character's contract item lists in one read (the orbit coverage
+// pass), instead of one read per contract.
+func (q *Queries) ListContractDetailPayloadsByCharacter(ctx context.Context, characterID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, listContractDetailPayloadsByCharacter, characterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var payload string
+		if err := rows.Scan(&payload); err != nil {
+			return nil, err
+		}
+		items = append(items, payload)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listContractDetailPayloadsForContracts = `-- name: ListContractDetailPayloadsForContracts :many
+SELECT contract_id, payload FROM contract_details
+WHERE contract_id = ANY($1::bigint[])
+`
+
+type ListContractDetailPayloadsForContractsRow struct {
+	ContractID int64  `json:"contract_id"`
+	Payload    string `json:"payload"`
+}
+
+// The stored item lists of some contracts in one read, for passes
+// that walk a character's contracts; a contract whose items are not
+// fetched yet has no row.
+func (q *Queries) ListContractDetailPayloadsForContracts(ctx context.Context, ids []int64) ([]ListContractDetailPayloadsForContractsRow, error) {
+	rows, err := q.db.Query(ctx, listContractDetailPayloadsForContracts, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListContractDetailPayloadsForContractsRow
+	for rows.Next() {
+		var i ListContractDetailPayloadsForContractsRow
+		if err := rows.Scan(&i.ContractID, &i.Payload); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listContractDetailStampsForCharacters = `-- name: ListContractDetailStampsForCharacters :many
+SELECT character_id, COUNT(*)::bigint AS lists, MAX(fetched_at)::timestamptz AS newest
+FROM contract_details
+WHERE character_id = ANY($1::bigint[])
+GROUP BY character_id
+`
+
+type ListContractDetailStampsForCharactersRow struct {
+	CharacterID int64     `json:"character_id"`
+	Lists       int64     `json:"lists"`
+	Newest      time.Time `json:"newest"`
+}
+
+// How many contract item lists each of some characters has and when the
+// newest was fetched, without payloads: the orbit coverage cache's
+// change check.
+func (q *Queries) ListContractDetailStampsForCharacters(ctx context.Context, characterIds []int64) ([]ListContractDetailStampsForCharactersRow, error) {
+	rows, err := q.db.Query(ctx, listContractDetailStampsForCharacters, characterIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListContractDetailStampsForCharactersRow
+	for rows.Next() {
+		var i ListContractDetailStampsForCharactersRow
+		if err := rows.Scan(&i.CharacterID, &i.Lists, &i.Newest); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1880,6 +1956,46 @@ ORDER BY character_id
 
 func (q *Queries) ListSnapshotsByKind(ctx context.Context, kind string) ([]CharacterSnapshot, error) {
 	rows, err := q.db.Query(ctx, listSnapshotsByKind, kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CharacterSnapshot
+	for rows.Next() {
+		var i CharacterSnapshot
+		if err := rows.Scan(
+			&i.CharacterID,
+			&i.Kind,
+			&i.Payload,
+			&i.FetchedAt,
+			&i.CachedUntil,
+			&i.Etag,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSnapshotsForKinds = `-- name: ListSnapshotsForKinds :many
+SELECT character_id, kind, payload, fetched_at, cached_until, etag FROM character_snapshots
+WHERE character_id = $1 AND kind = ANY($2::text[])
+ORDER BY kind
+`
+
+type ListSnapshotsForKindsParams struct {
+	CharacterID int64    `json:"character_id"`
+	Kinds       []string `json:"kinds"`
+}
+
+// Some of one character's snapshots, with payloads: the name warm-up
+// reads only the kinds that changed since its last full pass.
+func (q *Queries) ListSnapshotsForKinds(ctx context.Context, arg ListSnapshotsForKindsParams) ([]CharacterSnapshot, error) {
+	rows, err := q.db.Query(ctx, listSnapshotsForKinds, arg.CharacterID, arg.Kinds)
 	if err != nil {
 		return nil, err
 	}

@@ -321,6 +321,29 @@ const (
 	AttrFighterAttackTurretDuration  = 2177
 	AttrFighterMissilesMult          = 2130
 	AttrFighterMissilesDuration      = 2182
+	AttrFighterMissilesRange         = 2149
+	AttrFighterAttackTurretOptimal   = 2175
+	AttrFighterAttackTurretFalloff   = 2176
+	AttrFighterAttackMissileOptimal  = 2236
+	AttrFighterAttackMissileFalloff  = 2237
+	AttrFighterWebPenalty            = 2184
+	AttrFighterWebOptimal            = 2186
+	AttrFighterWebFalloff            = 2187
+	AttrFighterPointRange            = 2204
+	AttrFighterPointStrength         = 2205
+	AttrFighterNeutDuration          = 2208
+	AttrFighterNeutOptimal           = 2209
+	AttrFighterNeutFalloff           = 2210
+	AttrFighterNeutAmount            = 2211
+	AttrFighterECMOptimal            = 2221
+	AttrFighterECMFalloff            = 2222
+	AttrFighterECMGrav               = 2246
+	AttrFighterECMLadar              = 2247
+	AttrFighterECMMag                = 2248
+	AttrFighterECMRadar              = 2249
+	AttrFighterTackleRange           = 2239
+	AttrFighterTackleWebPenalty      = 2242
+	AttrFighterTacklePointStrength   = 2425
 )
 
 var (
@@ -830,6 +853,39 @@ type ItemInput struct {
 	// whole set (FighterAbilitiesOn resolves one); nil is the
 	// fighter type's defaults. Ignored for anything else.
 	Abilities []string
+	// Active is how many instances are explicitly deployed (drones in
+	// space, or fighter squadrons launched). nil means automatic:
+	// launch as many as bandwidth/tubes/slots allow.
+	Active *int
+	// Tubes lists the 1-based fighter launch tube numbers assigned to
+	// this fighter type. Empty uses automatic tube order.
+	Tubes []int
+}
+
+// DroneLine is one drone type's deployment report: how many are
+// carried, how many are flying in space, per-drone bandwidth, and
+// the DPS the active drones deal.
+type DroneLine struct {
+	TypeID    int64
+	Carried   int
+	Active    int
+	Bandwidth float64
+	DPS       float64
+}
+
+// FighterTube is one launch tube on a carrier, supercarrier, or
+// structure: 1-based Tube number, the fighter type loaded (0 when
+// empty), squadron class/size/launched count, abilities, and DPS.
+type FighterTube struct {
+	Tube         int
+	TypeID       int64
+	Class        string
+	SquadronSize int
+	Launched     int
+	Abilities    []string
+	DPS          float64
+	Volley       float64
+	Mix          DamageMix
 }
 
 // ChargeClip is one module's loaded clip: the charge, how many
@@ -852,6 +908,45 @@ func (c ChargeClip) Uptime() float64 {
 	return c.ActiveSecs / (c.ActiveSecs + c.ReloadSecs)
 }
 
+// CapCycle is one cycling module's capacitor use, all its instances
+// together: what each cycle takes (Need, GJ) or gives (Inject, GJ, a
+// capacitor booster's charge), how long a cycle runs, and for a
+// module that reloads, the cycles a clip lasts and the reload's
+// length (Clip 0 never reloads). A local repairer also carries the
+// layer it repairs and the hit points each cycle restores (Repair),
+// and is listed even when it uses no capacitor.
+type CapCycle struct {
+	TypeID int64
+	Count  int
+	Need   float64
+	// Drain and Transfer are another ship's neutralizer or nosferatu
+	// taking capacitor, and its transmitter giving it, each cycle.
+	Drain    float64
+	Transfer float64
+	Inject   float64
+	Cycle    float64
+	Clip     int
+	Reload   float64
+	Layer    RepairLayer
+	Repair   float64
+	// Remote marks another ship's repairer working on this one (a
+	// fleet effect): it runs on its own capacitor from the start, and
+	// each cycle's Repair lands as the cycle ends.
+	Remote bool
+}
+
+// RepairLayer is the layer a local repairer works on.
+type RepairLayer int
+
+// The layers a local repairer can work on; RepairNone is anything
+// that repairs nothing on the ship itself.
+const (
+	RepairNone RepairLayer = iota
+	RepairShield
+	RepairArmor
+	RepairHull
+)
+
 // EHPProfile is effective HP against a damage profile.
 type EHPProfile struct {
 	Omni      float64
@@ -860,6 +955,38 @@ type EHPProfile struct {
 	Kinetic   float64
 	Explosive float64
 }
+
+// DamageMix is damage per second split by damage type.
+type DamageMix struct {
+	EM        float64 `json:"em"`
+	Thermal   float64 `json:"th"`
+	Kinetic   float64 `json:"kin"`
+	Explosive float64 `json:"exp"`
+}
+
+// Total is the mix's damage per second over all four types.
+func (m DamageMix) Total() float64 { return m.EM + m.Thermal + m.Kinetic + m.Explosive }
+
+// Plus adds another mix into this one.
+func (m *DamageMix) Plus(o DamageMix) {
+	m.EM += o.EM
+	m.Thermal += o.Thermal
+	m.Kinetic += o.Kinetic
+	m.Explosive += o.Explosive
+}
+
+// add puts scale times a damage source's four type figures into the
+// mix; attrs are its EM, thermal, kinetic and explosive attributes.
+func (m *DamageMix) add(get func(int64) float64, attrs [4]int64, scale float64) {
+	m.EM += get(attrs[0]) * scale
+	m.Thermal += get(attrs[1]) * scale
+	m.Kinetic += get(attrs[2]) * scale
+	m.Explosive += get(attrs[3]) * scale
+}
+
+// typedDamage is a charge's, drone's or smartbomb's EM, thermal,
+// kinetic and explosive damage attributes, in DamageMix order.
+var typedDamage = [4]int64{AttrDamageEM, AttrDamageThermal, AttrDamageKinetic, AttrDamageExplosive}
 
 // RampKind says what a ramping module puts out.
 type RampKind string
@@ -959,10 +1086,17 @@ type Result struct {
 	DroneBandwidth     float64
 	DroneBayUsed       float64 // m3 of fitted drones
 	DroneBayCapacity   float64 // m3
+	DroneLines         []DroneLine
 
 	CapacitorCapacity     float64
 	CapacitorPeakRecharge float64 // GJ/s at the curve's peak
 	CapacitorDraw         float64 // GJ/s with everything cycling
+	// CapacitorRechargeSecs is the ship's full recharge time, the
+	// recharge curve's time constant. CapCycles is every cycling
+	// module's capacitor use cycle by cycle, for simulating the
+	// capacitor over time (fitview's capacitor chart).
+	CapacitorRechargeSecs float64
+	CapCycles             []CapCycle
 	// CapacitorInjection is what fitted capacitor boosters put back,
 	// GJ/s sustained over their reloads. Stability reads the draw
 	// less this.
@@ -986,6 +1120,10 @@ type Result struct {
 	// the full cap only with enough hit points (Weapons has the share).
 	BreacherDPS float64
 	DPS         float64
+	// DPSByType splits the typed part of DPS (every source but
+	// Breacher pods, whose damage has no type) by damage type, at
+	// the weapons' resting figures.
+	DPSByType DamageMix
 	// SpooledDPS is DPS with every spool-up weapon (entropic
 	// disintegrators) at its full damage bonus, reached after
 	// SpoolSeconds of continuous fire; both 0 without one.
@@ -1036,6 +1174,7 @@ type Result struct {
 	FighterSalvoSeconds   float64 // the longest salvo cycle among them
 	FighterStandup        bool    // the slots are a structure's standup slots
 	FighterLines          []FighterLine
+	FighterTubesList      []FighterTube
 
 	// Capacitor warfare: neutralizer and nosferatu drain, per
 	// cycle and per second, from fitted modules.
@@ -1094,6 +1233,14 @@ type Result struct {
 	ShieldBoostRate float64 // HP/s from fitted shield boosters
 	ArmorRepairRate float64 // HP/s from fitted armor repairers
 	HullRepairRate  float64 // HP/s from fitted hull repairers
+	// Fleet effects: what other ships' remote repairers restore to
+	// each layer (HP/s), and capacitor their transmitters give and
+	// their neutralizers and nosferatus take (GJ/s).
+	IncomingShieldRate float64
+	IncomingArmorRate  float64
+	IncomingHullRate   float64
+	CapTransferRate    float64
+	CapDrainRate       float64
 
 	Velocity        float64 // m/s, with a fitted propulsion module running
 	Mass            float64 // kg, including plate mass additions
@@ -1200,6 +1347,8 @@ type entity struct {
 	instances int
 	state     string   // module state, "" for other kinds
 	abilities []string // a fighter's switched-on abilities
+	active    *int     // explicit deployed count (nil = auto)
+	tubes     []int    // explicit 1-based fighter launch tubes
 	// chargeType is a module line's own charge (ItemInput.Charge);
 	// charge is the charge entity it loads, nil when none.
 	chargeType int64

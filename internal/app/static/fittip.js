@@ -64,8 +64,9 @@ var FitSheet = (function () {
     head.className = "fit-info-head";
     var close = document.createElement("button");
     close.type = "button";
-    close.className = "fit-info-close";
-    close.textContent = "Back";
+    close.className = "modal-close";
+    close.textContent = "\u00d7";
+    close.setAttribute("aria-label", "Close");
     close.addEventListener("click", function () { hide(true); });
     var names = document.createElement("div");
     names.className = "fit-info-names";
@@ -78,9 +79,9 @@ var FitSheet = (function () {
     link = document.createElement("a");
     link.className = "fit-info-link";
     link.textContent = "Item page";
-    head.appendChild(close);
     head.appendChild(names);
     head.appendChild(link);
+    head.appendChild(close);
     tabs = document.createElement("div");
     tabs.className = "fit-info-tabs";
     tabs.setAttribute("role", "tablist");
@@ -107,6 +108,7 @@ var FitSheet = (function () {
   function isOpen() { return !!drawer && drawer.matches(":popover-open"); }
   function hide(refocus) {
     if (!isOpen()) return;
+    want = "";
     drawer.hidePopover();
     if (refocus !== false && opener && opener.isConnected && opener.focus) {
       try { opener.focus({ preventScroll: true }); } catch (e) {}
@@ -252,7 +254,7 @@ var FitSheet = (function () {
       body.innerHTML = d.html;
       tabs.hidden = !d.compare;
       showTab(keepSwap && d.compare ? "compare" : "details");
-      try { drawer.querySelector(keepSwap && d.compare ? '[data-fit-info-tab="compare"]' : ".fit-info-close").focus({ preventScroll: true }); } catch (e) {}
+      try { drawer.querySelector(keepSwap && d.compare ? '[data-fit-info-tab="compare"]' : ".modal-close").focus({ preventScroll: true }); } catch (e) {}
     });
   }
   // setSwapper registers the page's swapper: fn(opener) returns null,
@@ -273,6 +275,12 @@ var FitSheet = (function () {
   document.addEventListener("keydown", function (ev) {
     if (ev.key === "Escape" && isOpen()) hide(true);
   });
+  // Close the top-layer drawer when swap.js navigates to another page
+  // (e.g. clicking "Item page" or a linked item inside the sheet) before
+  // fitting.css is pruned and leaves the popover unstyled over <main>.
+  document.addEventListener("evesynapse:content-will-swap", function () {
+    hide(false);
+  });
   return { get: get, open: function (id, from) { open(id, from, false); }, close: hide, setSwapper: setSwapper };
 })();
 
@@ -288,16 +296,19 @@ var FitSheet = (function () {
 // carries states; read-only surfaces do neither, so their
 // tooltips are information-only by construction.
 var FitTipUI = (function () {
+  // Rows carry the shared attribute classes (attr-row, attr-g,
+  // attr-k, attr-v, attr-res, attr-rc: item_primitives.css) beside
+  // the fit-tip-* ones the workbench's rules and scripts still use.
   // Glyphs: one small line drawing per kind of figure, coloured by
   // the kind. The drawings are the shared fg-* symbols in base.html,
   // the same ones the workbench's templates use; the kind of each
-  // row comes from the server (fitview.FitGlyphKind).
+  // row comes from the server (itemsheet.KindForLabel / RowKind).
   var SVGNS = "http://www.w3.org/2000/svg";
   function glyph(kind) {
     var svg = document.createElementNS(SVGNS, "svg");
     svg.setAttribute("viewBox", "0 0 16 16");
     svg.setAttribute("aria-hidden", "true");
-    svg.setAttribute("class", "fit-tip-g");
+    svg.setAttribute("class", "fit-tip-g attr-g");
     if (kind) {
       var use = document.createElementNS(SVGNS, "use");
       use.setAttribute("href", "#fg-" + kind);
@@ -308,13 +319,13 @@ var FitTipUI = (function () {
   // One label/figure row; kind picks its glyph and colour.
   function lineRow(label, value, kind, cls) {
     var r = document.createElement("div");
-    r.className = "fit-tip-line" + (kind ? " k-" + kind : "");
+    r.className = "fit-tip-line attr-row" + (kind ? " k-" + kind : "");
     r.appendChild(glyph(kind));
     var k = document.createElement("span");
-    k.className = "fit-tip-k";
+    k.className = "fit-tip-k attr-k";
     k.textContent = label;
     var v = document.createElement("span");
-    v.className = "fit-tip-v" + (cls ? " " + cls : "");
+    v.className = "fit-tip-v attr-v" + (cls ? " " + cls : "");
     v.textContent = value;
     r.appendChild(k);
     r.appendChild(v);
@@ -326,20 +337,20 @@ var FitTipUI = (function () {
   var LAYER_NAMES = { shield: "Shield", armor: "Armor", structure: "Hull", bonus: "Resist bonus" };
   function resistRow(layer, figs) {
     var r = document.createElement("div");
-    r.className = "fit-tip-res k-" + layer;
+    r.className = "fit-tip-res attr-res k-" + layer;
     r.appendChild(glyph(layer));
     var k = document.createElement("span");
-    k.className = "fit-tip-k";
+    k.className = "fit-tip-k attr-k";
     k.textContent = LAYER_NAMES[layer] || layer;
     r.appendChild(k);
     for (var i = 0; i < 4; i++) {
       var raw = String(figs[i] || "0");
       var n = Math.abs(parseFloat(raw)) || 0;
       var c = document.createElement("span");
-      c.className = "fit-tip-rc res-" + RES_KINDS[i];
+      c.className = "fit-tip-rc attr-rc res-" + RES_KINDS[i];
       c.title = RES_KINDS[i].toUpperCase() + " " + raw + "%";
       var bar = document.createElement("span");
-      bar.className = "fit-tip-rbar";
+      bar.className = "fit-tip-rbar attr-rbar";
       bar.style.width = Math.min(100, n) + "%";
       var t = document.createElement("span");
       t.textContent = raw.charAt(0) === "+" ? raw : String(Math.round(n * 10) / 10);
@@ -371,11 +382,16 @@ var FitTipUI = (function () {
     if (linesAttr) {
       var rows = document.createElement("div");
       rows.className = "fit-tip-lines";
+      var kinds = false;
       linesAttr.split(";").forEach(function (row) {
         var f = row.split("|");
         if (f.length < 2 || !f[0]) return;
+        if (f[3]) kinds = true;
         rows.appendChild(lineRow(f[0], f[1], f[3] || "", f[2]));
       });
+      // Rows without a kind of figure (market figures) drop the
+      // glyph column instead of leaving it empty.
+      if (!kinds) rows.className += " fit-tip-lines--plain";
       tipEl.appendChild(rows);
     } else {
       var lines = [];
@@ -424,6 +440,15 @@ var FitTipUI = (function () {
       c.className = "fit-tip-stats";
       c.textContent = charge;
       tipEl.appendChild(c);
+    }
+    // A note under the figures (data-tip-note): why the item is
+    // flagged, as the Sector HMAP's shock border.
+    var tipNote = slot.getAttribute("data-tip-note") || "";
+    if (tipNote) {
+      var nt = document.createElement("div");
+      nt.className = "fit-tip-note";
+      nt.textContent = tipNote;
+      tipEl.appendChild(nt);
     }
     // Module states: the server lists only the states this
     // module can take; the current one is highlighted. Tapping
@@ -530,12 +555,26 @@ var FitTipUI = (function () {
       if (uy > lean) top = sr.bottom + gap;
       else if (uy < -lean) top = sr.top - gap - th;
       else top = sy - th / 2;
-      // Kept inside the window's width only: past a side it would be
-      // cut off, while above or below the page simply scrolls, and a
-      // vertical clamp would push it back onto the slots.
+      // Where the outward side runs past the window (or under the
+      // site's header) it flips to the slot's other side, toward the
+      // ring's hole; then it is kept inside the window.
       var docEl = document.documentElement;
       var vw = (docEl && docEl.clientWidth) || window.innerWidth || Infinity;
+      var vh = (docEl && docEl.clientHeight) || window.innerHeight || Infinity;
+      // The site header and the section tabs stay stuck at the top.
+      var topEdge = 0;
+      var bars = document.querySelectorAll("body > header, nav.section-tabs");
+      for (var b = 0; b < bars.length; b++) {
+        var br = bars[b].getBoundingClientRect();
+        if (br.top <= 1) topEdge = Math.max(topEdge, br.bottom);
+      }
+      topEdge += edge;
+      if (ux > lean && left + tw > vw - edge) left = sr.left - gap - tw;
+      else if (ux < -lean && left < edge) left = sr.right + gap;
+      if (uy < -lean && top < topEdge) top = sr.bottom + gap;
+      else if (uy > lean && top + th > vh - edge) top = sr.top - gap - th;
       left = Math.max(edge, Math.min(left, vw - tw - edge));
+      if (th < vh - topEdge - edge) top = Math.max(topEdge, Math.min(top, vh - th - edge));
       tipEl.style.left = Math.round(left - wr.left) + "px";
       tipEl.style.top = Math.round(top - wr.top) + "px";
       return;
@@ -570,29 +609,52 @@ var FitTipUI = (function () {
   return { build: build, place: place, glyph: glyph };
 })();
 
-// --- requirement icon tooltips -------------------------------
+// --- requirement icon and hover card tooltips ----------------
 // Surfaces that render item requirements as icons (.req-icon,
 // from the shared reqicons template partial) get the shared
 // tooltip on hover or tap: the item's name, the quantity
 // needed, and its average sell and buy. Mirrors the read-only
 // workbench wiring's timing and close rules.
+//
+// Any other element carrying data-tip-hover and the data-tip-*
+// fields (the Sector HMAP's tiles) gets the same tooltip on mouse
+// hover only, opened at the pointer: a tap still follows its link.
+// Its title stays the fallback without JS and is held back while
+// the tooltip shows, so the browser's own tip does not stack on it.
 (function () {
   var tipEl = null;
   var hoverEl = null;
   var closeTimer = null;
   function closeTip() {
     if (tipEl && tipEl.parentNode) tipEl.parentNode.removeChild(tipEl);
+    if (hoverEl && hoverEl.hasAttribute("data-tip-title")) {
+      hoverEl.setAttribute("title", hoverEl.getAttribute("data-tip-title"));
+      hoverEl.removeAttribute("data-tip-title");
+    }
     tipEl = null;
     hoverEl = null;
   }
-  function showTip(el) {
+  function showTip(el, at) {
     closeTip();
     tipEl = FitTipUI.build(el, { onClose: closeTip });
     if (!tipEl) return;
     hoverEl = el;
+    if (el.hasAttribute("data-tip-hover") && el.hasAttribute("title")) {
+      el.setAttribute("data-tip-title", el.getAttribute("title"));
+      el.removeAttribute("title");
+    }
     tipEl.style.visibility = "hidden";
     document.body.appendChild(tipEl);
-    FitTipUI.place(tipEl, el, document.body);
+    FitTipUI.place(tipEl, el, document.body, at);
+    // A hover card at the pointer stays inside the window: above the
+    // pointer when it would run past the bottom edge.
+    if (at) {
+      var r = tipEl.getBoundingClientRect(), vh = window.innerHeight || 0;
+      if (vh && r.bottom > vh - 8) {
+        var up = at.y - 12 - r.height >= 8 ? r.top - (at.y - 12 - r.height) : r.bottom - (vh - 8);
+        tipEl.style.top = Math.round(parseFloat(tipEl.style.top) - up) + "px";
+      }
+    }
     tipEl.style.visibility = "";
   }
   function scheduleClose() {
@@ -603,7 +665,7 @@ var FitTipUI = (function () {
     }, 150);
   }
   function iconOf(ev) {
-    return ev.target && ev.target.closest ? ev.target.closest(".req-icon") : null;
+    return ev.target && ev.target.closest ? ev.target.closest(".req-icon, [data-tip-hover]") : null;
   }
   function coarsePointer() {
     return !!(window.matchMedia && window.matchMedia("(hover: none)").matches);
@@ -616,7 +678,7 @@ var FitTipUI = (function () {
     var el = iconOf(ev);
     if (el) {
       if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
-      if (el !== hoverEl) showTip(el);
+      if (el !== hoverEl) showTip(el, el.hasAttribute("data-tip-hover") ? { x: ev.clientX, y: ev.clientY } : null);
       return;
     }
     if (tipEl && ev.target && ev.target.closest && ev.target.closest(".fit-tip")) {
@@ -633,6 +695,7 @@ var FitTipUI = (function () {
   });
   document.addEventListener("click", function (ev) {
     var el = iconOf(ev);
+    if (el && el.hasAttribute("data-tip-hover")) { closeTip(); return; }
     if (el) {
       if (hoverEl === el && tipEl) { closeTip(); return; }
       if (coarsePointer()) {
@@ -646,4 +709,5 @@ var FitTipUI = (function () {
   document.addEventListener("keydown", function (ev) {
     if (ev.key === "Escape") closeTip();
   });
+  document.addEventListener("evesynapse:content-will-swap", closeTip);
 })();

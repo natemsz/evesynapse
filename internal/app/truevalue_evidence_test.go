@@ -32,6 +32,28 @@ import (
 // seedTVCorpusContract stores one live item exchange in The
 // Forge's public-contract corpus, with its items, the way the
 // contract sweep leaves it, last seen at seen.
+// mirrorStatsToItemPrices copies the seeded Forge stats rows into the
+// unified price table (market_item_prices), the market input true values
+// read: Mark from the stats row's worth (else best sell), Sell from best
+// sell, as the region's own microstructure row.
+func mirrorStatsToItemPrices(t *testing.T, conn *sql.DB) {
+	t.Helper()
+	if _, err := conn.ExecContext(context.Background(), `
+		INSERT INTO market_item_prices (region_id, type_id, buy, sell, mark, raw_best_buy, raw_best_sell,
+			h_sell, h_buy, h_mid, flow_alpha, sell_trust, buy_trust, sell_near_orders, buy_near_orders,
+			daily_volume_14d, confidence, source, updated_at)
+		SELECT region_id, type_id, best_buy, best_sell, COALESCE(NULLIF(worth, 0), best_sell), best_buy, best_sell,
+			best_sell, best_buy, best_sell, 0.5, 1, 1, sell_orders, buy_orders,
+			avg_daily_volume, 'high', 'region_microstructure', updated_at
+		FROM market_region_stats
+		WHERE region_id = 10000002 AND (best_sell > 0 OR COALESCE(worth, 0) > 0)
+		ON CONFLICT (region_id, type_id) DO UPDATE SET
+			sell = EXCLUDED.sell, mark = EXCLUDED.mark, raw_best_sell = EXCLUDED.raw_best_sell,
+			buy = EXCLUDED.buy, updated_at = EXCLUDED.updated_at`); err != nil {
+		t.Fatalf("mirror stats to item prices: %v", err)
+	}
+}
+
 func seedTVCorpusContract(t *testing.T, conn *sql.DB, id int64, price float64, seen, expires time.Time, items []tvPublicContractItem) {
 	t.Helper()
 	ctx := context.Background()
@@ -109,17 +131,18 @@ func seedTVEvidenceFixture(t *testing.T, conn *sql.DB, q *db.Queries) time.Time 
 		}
 	}
 	stats := []db.UpsertMarketRegionStatParams{
-		{RegionID: 10000002, TypeID: 34, BestSell: 5e6, TypicalSell: 5e6, AvgDailyVolume: 1_000_000, UpdatedAt: now},
-		{RegionID: 10000002, TypeID: 6001, BestSell: 95, TypicalSell: 95, AvgDailyVolume: 5000, UpdatedAt: now},
+		{RegionID: 10000002, TypeID: 34, BestSell: 5e6, AvgDailyVolume: 1_000_000, UpdatedAt: now},
+		{RegionID: 10000002, TypeID: 6001, BestSell: 95, AvgDailyVolume: 5000, UpdatedAt: now},
 		// The netting module prices from its swept typical --
 		// the sampler's first source -- not its guide average.
-		{RegionID: 10000002, TypeID: 6002, BestSell: 1e8, TypicalSell: 1e8, AvgDailyVolume: 100, UpdatedAt: now},
+		{RegionID: 10000002, TypeID: 6002, BestSell: 1e8, AvgDailyVolume: 100, UpdatedAt: now},
 	}
 	for _, s := range stats {
 		if err := q.UpsertMarketRegionStat(ctx, s); err != nil {
 			t.Fatalf("seed stats: %v", err)
 		}
 	}
+	mirrorStatsToItemPrices(t, conn)
 	if err := q.UpsertIndustryCostIndex(ctx, db.UpsertIndustryCostIndexParams{
 		SolarSystemID: trueValueReferenceSystemID, Activity: "manufacturing", CostIndex: 0.02,
 	}); err != nil {
@@ -253,8 +276,11 @@ func TestTrueValueCorpusFollowsEvidence(t *testing.T) {
 		t.Fatalf("depart corpus contracts: %v", err)
 	}
 	app.refreshTrueValues(ctx)
-	if got := samples(); got != 1 {
-		t.Errorf("after two departures: supercarrier samples = %d, want 1", got)
+	// One live listing left cannot price the hull on its own, so the
+	// estimate the three listings verified is carried, never cleared
+	// for age alone (schema 219), with the time of its evidence.
+	if row, err := q.GetTrueValue(ctx, 5004); err != nil || row.SellSamples != 3 || !row.EstSell.Valid || !row.EstEvidenceAt.Valid {
+		t.Errorf("after two departures: supercarrier = %+v (%v), want the verified estimate carried (3 samples, evidence time set)", row, err)
 	}
 }
 
@@ -293,7 +319,9 @@ func TestTrueValueVanishedListings(t *testing.T) {
 	transport.codes[9009] = http.StatusNotFound
 	app.refreshTrueValues(ctx)
 
-	vanished, err := q.ListTVVanishedSamplesSince(ctx, sql.NullTime{Time: now.Add(-time.Hour), Valid: true})
+	vanished, err := q.ListTVObservationSamples(ctx, db.ListTVObservationSamplesParams{
+		Blueprints: false, VanishedSince: now.Add(-time.Hour), IncludeLive: false, AsOf: now,
+	})
 	if err != nil {
 		t.Fatalf("list vanished: %v", err)
 	}

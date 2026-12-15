@@ -8,22 +8,24 @@
 {{with .MarketTrends}}
 <div class="l-page">
 <div class="l-head">
-  <p class="prose">Items whose prices moved with real volume, shifted in value, or changed sharply in a hub region. All figures are precomputed from regional sweeps and trade history.</p>
+  <p class="prose">{{.RankSummary}}</p>
 </div>
 
 <div class="l-stack tr-controls l-root">
 <search>
-<form method="get" action="/market/trends/" class="l-panel tr-filters" aria-label="Market Trends filters">
+<form method="get" action="/market/trends/" class="l-panel l-focus tr-filters" aria-label="Market Trends filters" data-auto-submit>
   <input type="hidden" name="mode" value="{{.Mode}}">
   <input type="hidden" name="period" value="{{.Period}}">
   {{if .Kind}}<input type="hidden" name="kind" value="{{.Kind}}">{{end}}
   <div class="region-pick"><span class="field-label">Region</span>{{template "regionselector" .Picker}}</div>
   <input type="hidden" name="region" value="{{.RegionID}}">
+  {{if ne .Mode "changes"}}
   <label><small>Rank by</small>
     <select name="sort">
       {{range .Sorts}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
     </select>
   </label>
+  {{end}}
   <label><small>At least ISK traded per day</small>
     <select name="minisk">
       {{range .MinISKChoices}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
@@ -32,125 +34,159 @@
   <label><small>At least trades per day</small>
     <input type="number" name="mintrades" min="0" step="1" value="{{.MinTrades}}">
   </label>
+  {{if ne .Mode "changes"}}
+  <label><small>Signal</small>
+    <select name="signal">
+      {{range .Signals}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+  </label>
+  <div class="tr-checks">
+    <label><input type="checkbox" name="hubs" value="multi"{{if .MultiHub}} checked{{end}}> Multi-hub only</label>
+    <label><input type="checkbox" name="flow" value="clean"{{if .HideBuyDump}} checked{{end}}> Hide buy-dump heavy</label>
+  </div>
+  {{end}}
   <button class="btn" type="submit">Show</button>
 </form>
 </search>
 
 <div class="l-cluster tr-modes">
-  <nav class="pilltabs" aria-label="Ranking">{{range .Modes}}<a class="pilltab{{if .Active}} on{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
-  {{if ne .Mode "volatile"}}<nav class="pilltabs" aria-label="Period">{{range .Periods}}<a class="pilltab{{if .Active}} on{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
-  {{if eq .Mode "changes"}}<nav class="pilltabs" aria-label="Kind of change">{{range .Kinds}}<a class="pilltab{{if .Active}} on{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
+  <div class="tr-mode-group">
+    <span class="tr-mode-label">View</span>
+    <nav class="l-seg" aria-label="Ranking">{{range .Modes}}<a href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  </div>
+  {{if ne .Mode "volatile"}}
+  <div class="tr-mode-group">
+    <span class="tr-mode-label">Window</span>
+    <nav class="l-seg" aria-label="Period">{{range .Periods}}<a href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  </div>
+  {{end}}
+  {{if eq .Mode "changes"}}
+  <div class="tr-mode-group">
+    <span class="tr-mode-label">Change</span>
+    <nav class="l-seg" aria-label="Kind of change">{{range .Kinds}}<a href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  </div>
+  {{end}}
 </div>
 </div>
 
 {{if eq .Mode "changes"}}
-<section class="l-panel tr-changes">
-  <div class="l-pane-bar">
-    <h2 class="l-pane-title">{{.RegionName}} <small>up to 100 changes</small></h2>
-    {{if .RawMode}}
-    <span class="fchip tr-chip">All gates off (raw mode)</span>
-    {{else}}
-    <span class="fchip tr-chip">ISK traded/day >= {{.MinISKLabel}} · Trades/day >= {{.MinTrades}}</span>
-    {{end}}
-  </div>
-{{if .Changes}}
-<div class="tw" tabindex="0" role="region" aria-label="Market changes in {{.RegionName}}">
-<table>
-  <thead><tr><th class="card-title">Item</th><th>What changed</th><th class="mt-num">ISK/day</th><th class="mt-num">Trades/day</th><th>Day</th><th>Seen</th></tr></thead>
-  <tbody>
-  {{range .Changes}}
-    <tr>
-      <td><a href="/market/?type={{.TypeID}}&amp;region={{$.MarketTrends.RegionID}}">{{.Name}}</a>{{if .HubBadge}} <span class="tr-hub-badge" title="{{.HubTitle}}">{{.HubBadge}}</span>{{end}}</td>
-      <td><span class="mt-chg {{.Dir}}">{{.Label}}</span><br><small class="mt-reqs">{{.Detail}}</small></td>
-      <td class="mt-num">{{.ISKTradedDay}}</td>
-      <td class="mt-num">{{.TradesDay}}{{if and $.MarketTrends.RawMode .LowTrades}} <span class="tr-warn">Low</span>{{end}}</td>
-      <td>{{.Day}}</td>
-      <td><small>{{.Detected}}</small></td>
-    </tr>
-  {{end}}
-  </tbody>
-</table>
-</div>
-<p class="prose tr-note">Detected at each sweep by comparing the 7-day traded median against the 30-day traded median (and supply and spread against the trailing 7-day baseline), kept for 30 days. Only items clearing the hub ISK traded/day and trades/day floors are recorded; price moves require at least 10% in The Forge, 15% in Domain and Sinq Laison, or 20% in Heimatar and Metropolis, plus three times the item's daily swing.</p>
-{{else}}
-<p class="tr-note">Nothing in {{.RegionName}} cleared those filters in that span. Try a lower ISK traded/day or trades/day floor, or switch Rank by to Raw % move.</p>
-{{end}}
-</section>
+{{template "trends-changes" .}}
 {{else if .HasData}}
-<div class="l-console tr" data-depth="{{.Depth}}" data-land-top>
+<div class="l-console tr" data-depth="{{.Depth}}" data-insp="over" data-land-top>
 <div class="l-panes">
 
 <section class="l-pane l-pane--main tr-main" aria-label="Ranked items">
   <div class="l-pane-bar">
     <h2 class="l-pane-title">{{.RegionName}} <small>updated {{.Age}} · up to 100 items</small></h2>
     <span class="fchip tr-chip">{{.ModeLabel}}{{if ne .Mode "volatile"}}, {{.Period}} {{if eq .Period 1}}day{{else}}days{{end}}{{end}}</span>
-    <span class="fchip tr-chip">{{.SortLabel}}</span>
-    {{if .RawMode}}
-    <span class="fchip tr-chip">All gates off · warning signs shown</span>
-    {{else if eq .Sort "confirmed"}}
-    <span class="fchip tr-chip">ISK/day >= {{.MinISKLabel}} · Trades/day >= {{.MinTrades}}{{if and (ne .Mode "volatile") (eq .Period 7)}} · 4+ of 7d held{{end}} · 7d vol >= 30d</span>
-    {{else}}
+    <span class="fchip tr-chip">{{if eq .Sort "confirmed"}}Trend strength (<span class="tr-sym">σ</span>){{else}}{{.SortLabel}}{{end}}</span>
     <span class="fchip tr-chip">ISK/day >= {{.MinISKLabel}} · Trades/day >= {{.MinTrades}}</span>
-    {{end}}
+    {{if .Signal}}<span class="fchip tr-chip">Signal: {{.Signal}}</span>{{end}}
+    {{if .MultiHub}}<span class="fchip tr-chip">Multi-hub only</span>{{end}}
+    {{if .HideBuyDump}}<span class="fchip tr-chip">Buy-dump hidden</span>{{end}}
   </div>
+  <details class="tr-key">
+    <summary><span class="info-tip-dot" aria-hidden="true">i</span> How to read signals &amp; columns</summary>
+    <div class="tr-key-body">
+      <div class="tr-key-col">
+        <h3>Rising signals</h3>
+        <ul class="tr-key-list">
+          <li><span class="tr-sig tr-sig-Supported">Supported</span><span>Rising trend; current book price is in line with what traders paid this week.</span></li>
+          <li><span class="tr-sig tr-sig-Stretched">Stretched</span><span>Rising trend, but current asks jumped far ahead of the weekly average (chasing risk).</span></li>
+          <li><span class="tr-sig tr-sig-Pullback">Pullback</span><span>Rising trend, and today's book dipped below the weekly average (potential dip entry).</span></li>
+        </ul>
+      </div>
+      <div class="tr-key-col">
+        <h3>Falling &amp; flat signals</h3>
+        <ul class="tr-key-list">
+          <li><span class="tr-sig tr-sig-Falling">Falling</span><span>Falling trend; current book price is in line with the weekly average.</span></li>
+          <li><span class="tr-sig tr-sig-Discount">Discount</span><span>Falling trend, and today's book dropped well below the weekly average.</span></li>
+          <li><span class="tr-sig tr-sig-Rebound">Rebound</span><span>Falling trend, but today's book bounced back above the weekly average.</span></li>
+          <li><span class="tr-sig tr-sig-Range">Range</span><span>Flat market; 7-day and 30-day trade averages are within 2% of each other.</span></li>
+        </ul>
+      </div>
+      <div class="tr-key-col">
+        <h3>Key columns</h3>
+        <ul class="tr-key-list">
+          <li><strong>Move (σ)</strong><span>How many normal swings the price moved. Under 1σ is noise; 1.5σ+ is a real repricing.</span></li>
+          <li><strong>VWAP 7d vs 30d</strong><span>Volume-weighted average price traders actually paid over 7 days vs 30 days.</span></li>
+          <li><strong>Volume vs 30d</strong><span>Units traded per day this week vs the 30-day average (1.5x means 50% busier).</span></li>
+        </ul>
+      </div>
+    </div>
+  </details>
   {{if .Rows}}
   <div class="tw" tabindex="0" role="region" aria-label="Ranked market trends in {{.RegionName}}">
   <table class="tr-table" data-rank="{{.RankCol}}">
     <thead>
       <tr>
+        <th class="mt-num tr-rankcell" title="Rank order">#</th>
         <th class="card-title">Item</th>
-        <th class="mt-num">Typical sell</th>
-        <th class="mt-num tr-chg1{{if ne .RankCol "chg1"}} opt{{end}}">1 day</th>
-        <th class="mt-num tr-chg7">{{if .UseMedian7}}Traded 7d vs 30d{{else}}Typical ask, 7 days{{end}}</th>
-        <th class="mt-num tr-chg30{{if ne .RankCol "chg30"}} opt{{end}}">30 days</th>
-        <th class="tr-trend opt">Trend, 30 days</th>
-        {{if eq .Sort "isk_move"}}
-        <th class="mt-num tr-iskmove">ISK move/day</th>
-        {{else if eq .Sort "spread_profit"}}
-        <th class="mt-num tr-profit">Spread profit/day</th>
-        {{else if not .RawMode}}
-        <th class="mt-num tr-isk">ISK traded/day</th>
-        {{end}}
-        {{if .RawMode}}
-        <th class="mt-num tr-hide-insp">Trades/day</th>
-        <th class="mt-num tr-hide-insp">Spread</th>
-        <th class="tr-hide-insp">Hubs</th>
+        <th class="mt-num" title="Estimated value from our pricing engine">Est. value</th>
+        <th class="mt-num tr-chg1{{if or (eq .Mode "volatile") (ne .Period 1)}} opt{{end}}{{if and (ne .Mode "volatile") (eq .Period 1)}} tr-period-on{{end}}" title="Estimated value change over 1 day">1d</th>
+        <th class="mt-num tr-chg7{{if and (ne .Mode "volatile") (eq .Period 7)}} tr-period-on{{end}}" title="Estimated value change over 7 days">7d</th>
+        <th class="mt-num tr-chg30{{if or (eq .Mode "volatile") (ne .Period 30)}} opt{{end}}{{if and (ne .Mode "volatile") (eq .Period 30)}} tr-period-on{{end}}" title="Estimated value change over 30 days">30d</th>
+        <th class="tr-trend opt" data-nosort>{{.SparkHeader}}</th>
+        <th class="mt-num tr-ma" title="Volume-weighted average trade price over 7 days vs 30 days">VWAP 7d vs 30d</th>
+        <th class="tr-sigcol" title="Pairs VWAP 7d vs 30d with credibility-weighted book price vs VWAP (7d) inside the item's 2-sigma volatility band">Signal</th>
+        {{if and (eq .Sort "confirmed") (ne .Mode "volatile")}}
+        <th class="mt-num tr-sigma" title="Period move divided by expected volatility (ln return / (Volatility 30d * sqrt(days)))">Move (<span class="tr-sym">σ</span>)</th>
+        <th class="mt-num tr-rvol" title="7-day average daily units traded compared to 30-day average">Volume vs 30d</th>
+        <th class="mt-num tr-isk" title="7-day average daily ISK traded">ISK/day</th>
+        <th class="mt-num tr-swing" title="30-day daily price volatility">Volatility (30d)</th>
+        {{else if eq .Sort "isk_move"}}
+        <th class="mt-num tr-iskmove">{{.ISKMoveHeader}}</th>
+        <th class="mt-num tr-swing">Volatility (30d)</th>
+        <th class="mt-num">Trades/day</th>
+        {{else if .RawMode}}
+        {{if eq .Mode "volatile"}}<th class="mt-num tr-swing">Volatility (30d)</th>{{end}}
+        <th class="mt-num">Trades/day</th>
+        <th class="mt-num">Spread</th>
         {{else}}
-        <th class="mt-num tr-swing tr-hide-insp">Daily swing</th>
-        <th class="mt-num tr-hide-insp">Trades/day</th>
+        <th class="mt-num tr-isk" title="7-day average daily ISK traded">ISK/day</th>
+        <th class="mt-num tr-swing">Volatility (30d)</th>
+        <th class="mt-num">Trades/day</th>
         {{end}}
       </tr>
     </thead>
     <tbody>
     {{range .Rows}}
-      <tr{{if .On}} class="yours"{{end}}>
-        <td>
+      <tr{{if .On}} class="yours"{{end}} data-row-sel data-sel="{{.Href}}">
+        <td class="mt-num tr-rankcell tr-rank" data-sort="{{.Rank}}">{{.Rank}}</td>
+        <td class="tr-itemcell" data-sort="{{.Name}}">
           <span class="tr-item">
-            <span class="tr-rank">{{.Rank}}</span>
+            <span class="tr-card-rank">#{{.Rank}}</span>
             <img src="{{.IconURL}}" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg">
-            <a href="{{.Href}}" data-l-step="in">{{.Name}}</a>
-            {{if .HubBadge}}<span class="tr-hub-badge" title="{{.HubTitle}}">{{.HubBadge}}</span>{{end}}
+            <span class="tr-item-body">
+              <a href="{{.Href}}" data-l-step="in">{{.Name}}</a>
+              {{if and $.MarketTrends.RawMode .SingleHub}}<span class="tr-warn">1 hub only</span>{{else if .HubBadge}}<span class="tr-hub-badge" title="{{.HubTitle}}">{{.HubBadge}}</span>{{end}}{{if .FlowBadge}} <span class="tr-warn" title="Recent trading volume skewed heavily into buy orders">{{.FlowBadge}}</span>{{end}}
+            </span>
           </span>
         </td>
-        <td class="mt-num" title="{{.TypicalSell}} ISK" data-sort="{{.TypicalSell}}">{{sparkFigFallback .SellShort .Spark}}</td>
+        <td class="mt-num" title="{{.Value}} ISK{{if .UnconstrainedVal}} · unconstrained {{.UnconstrainedVal}} ISK{{end}}{{if .TrueValue}} · true value {{.TrueValue}} ISK{{end}}" data-sort="{{.Value}}">{{sparkFigFallback .ValueShort .Spark}}</td>
         <td class="mt-num tr-chg1">{{if .Chg1.Text}}<span class="mt-chg {{.Chg1.Dir}}">{{.Chg1.Text}}</span>{{else}}-{{end}}</td>
-        <td class="mt-num tr-chg7">{{if .PrimaryChg7.Text}}<span class="mt-chg {{.PrimaryChg7.Dir}}">{{.PrimaryChg7.Text}}</span>{{else}}-{{end}}</td>
+        <td class="mt-num tr-chg7">{{if .Chg7.Text}}<span class="mt-chg {{.Chg7.Dir}}">{{.Chg7.Text}}</span>{{else}}-{{end}}</td>
         <td class="mt-num tr-chg30">{{if .Chg30.Text}}<span class="mt-chg {{.Chg30.Dir}}">{{.Chg30.Text}}</span>{{else}}-{{end}}</td>
-        <td class="tr-trend opt" data-sort="{{.Chg30.Text}}">{{.Line}}</td>
-        {{if eq $.MarketTrends.Sort "isk_move"}}
-        <td class="mt-num tr-iskmove">{{.ISKMoveDay}}</td>
-        {{else if eq $.MarketTrends.Sort "spread_profit"}}
-        <td class="mt-num tr-profit">{{.SpreadProfit}}</td>
-        {{else if not $.MarketTrends.RawMode}}
+        <td class="tr-trend opt">{{.Line}}</td>
+        <td class="mt-num tr-ma">{{if .MATrend.Text}}<span class="mt-chg {{.MATrend.Dir}}">{{.MATrend.Text}}</span>{{else}}-{{end}}</td>
+        <td class="tr-sigcol">{{if .Signal}}<span class="tr-sig tr-sig-{{.Signal}}" title="Book price {{.VsValue.Text}} vs VWAP (7d){{if .ValueBand}} (2σ band ±{{.ValueBand}}){{end}}{{if .BookPrice}} · {{.BookPrice}} ISK{{end}}">{{.Signal}}</span>{{else}}-{{end}}</td>
+        {{if and (eq $.MarketTrends.Sort "confirmed") (ne $.MarketTrends.Mode "volatile")}}
+        <td class="mt-num tr-sigma" data-sort="{{.MoveSigmaSort}}">{{if .MoveSigma}}{{.MoveSigma}}{{else}}-{{end}}</td>
+        <td class="mt-num tr-rvol" data-sort="{{.VolRatioSort}}" title="{{.Vol7d}} units/day (7d) vs {{.Vol30d}} (30d)">{{if .VolRatio}}{{.VolRatio}}{{else}}-{{end}}</td>
         <td class="mt-num tr-isk">{{.ISKTradedDay}}</td>
-        {{end}}
-        {{if $.MarketTrends.RawMode}}
-        <td class="mt-num tr-hide-insp">{{.TradesDay}}{{if .LowTrades}} <span class="tr-warn">Low</span>{{end}}</td>
-        <td class="mt-num tr-hide-insp">{{if .SpreadPct}}{{.SpreadPct}}{{else}}-{{end}}{{if .SpreadWidened}} <span class="tr-warn">Widening</span>{{end}}</td>
-        <td class="tr-hide-insp">{{if .SingleHub}}<span class="tr-warn">1 hub only</span>{{else}}<span class="tr-hub-badge" title="{{.HubTitle}}">{{.HubBadge}}</span>{{end}}</td>
+        <td class="mt-num tr-swing">{{if .Volatility}}{{.Volatility}}{{else}}-{{end}}</td>
+        {{else if eq $.MarketTrends.Sort "isk_move"}}
+        <td class="mt-num tr-iskmove">{{.ISKMoveDay}}</td>
+        <td class="mt-num tr-swing">{{if .Volatility}}{{.Volatility}}{{else}}-{{end}}</td>
+        <td class="mt-num">{{.TradesDay}}</td>
+        {{else if $.MarketTrends.RawMode}}
+        {{if eq $.MarketTrends.Mode "volatile"}}<td class="mt-num tr-swing">{{if .Volatility}}{{.Volatility}}{{else}}-{{end}}</td>{{end}}
+        <td class="mt-num">{{.TradesDay}}{{if .LowTrades}} <span class="tr-warn">Low</span>{{end}}</td>
+        <td class="mt-num">{{if .SpreadPct}}{{.SpreadPct}}{{else}}-{{end}}{{if .SpreadWidened}} <span class="tr-warn">Widening</span>{{end}}</td>
         {{else}}
-        <td class="mt-num tr-swing tr-hide-insp">{{if .Volatility}}{{.Volatility}}{{else}}-{{end}}</td>
-        <td class="mt-num tr-hide-insp">{{.TradesDay}}</td>
+        <td class="mt-num tr-isk">{{.ISKTradedDay}}</td>
+        <td class="mt-num tr-swing">{{if .Volatility}}{{.Volatility}}{{else}}-{{end}}</td>
+        <td class="mt-num">{{.TradesDay}}</td>
         {{end}}
       </tr>
     {{end}}
@@ -158,12 +194,14 @@
   </table>
   </div>
   {{if .RawMode}}
-  <p class="prose tr-note">Raw % mode removes every volume, ISK, trade-count, and persistence gate so you can inspect thin or manipulated markets directly. Warning badges flag items with under 10 trades/day, a widening spread, or a move seen in only one trade hub.</p>
+  <p class="prose tr-note">Raw % move keeps the ISK and trade-count floors but skips the volume, persistence, and confidence checks. Warning badges flag items with under 10 trades/day, a widening spread, or a move seen in only one trade hub. Items with under 5 sell orders, or with every ask far from the usual price, are left out.</p>
+  {{else if eq .Sort "isk_move"}}
+  <p class="prose tr-note">Prices in ISK (estimated value from our pricing engine). Ranked strictly by the daily ISK repriced over the selected period (price change times 7-day average daily units, or 30-day volatility swing on Most volatile) for two-sided markets with high/medium pricing confidence or at least 3 near-hub sell orders. Items with under 5 sell orders, or with every ask far from the usual price, are left out.</p>
   {{else}}
-  <p class="prose tr-note">Prices in ISK. Volume-confirmed moves score the 7-day vs 30-day median daily traded price move from market history weighted by 7-day average daily ISK traded, requiring at least 4 of 7 days held and 7-day volume at or above the 30-day average. Typical ask changes compare the typical sell now against our own daily close 1, 7 or 30 days before. Badges mark moves confirmed in at least one other trade hub.</p>
+  <p class="prose tr-note">Prices in ISK (estimated value from our pricing engine; value change % tracks the unconstrained daily series). Trend strength ranks confirmed trends strictly by Move (σ), the log return over the selected period divided by expected volatility (Volatility (30d) with a 2% floor, scaled by square root of days). Rising and falling require a real buy book, Volatility (30d) under 50%, and 7-day volume at or above the 30-day average; 7 and 30 days also require VWAP 7d vs 30d to agree by at least 2%, and 7 days require holding at least 4 of 7 days. All confirmed ranks require high/medium pricing confidence or at least 3 near-hub sell orders, 5+ sell orders, and asks near the usual price.</p>
   {{end}}
   {{else}}
-  <p class="tr-note">Nothing in {{.RegionName}} clears those filters. Try a lower ISK traded/day or trades/day floor, or switch Rank by to Raw % move.</p>
+  <p class="tr-note">Nothing in {{.RegionName}} clears those filters. Try a lower ISK traded/day or trades/day floor.</p>
   {{end}}
 </section>
 
@@ -175,27 +213,36 @@
     <div class="insp-titles"><h3>{{itemLink .TypeID .Name}}</h3><p class="tr-msub">{{$.MarketTrends.RegionName}} · #{{.Rank}} {{$.MarketTrends.ModeLabel}}</p></div>
   </div>
   <div class="tr-kpis">
-    <div class="l-stat"><span class="l-stat-label">Typical sell</span><span class="l-stat-value">{{.SellShort}}</span><span class="l-stat-sub">{{.TypicalSell}} ISK</span></div>
-    <div class="l-stat"><span class="l-stat-label">Typical buy</span><span class="l-stat-value">{{if .BuyShort}}{{.BuyShort}}{{else}}none{{end}}</span>{{if .TypicalBuy}}<span class="l-stat-sub">{{.TypicalBuy}} ISK</span>{{end}}</div>
+    <div class="l-stat"><span class="l-stat-label">Estimated value</span><span class="l-stat-value">{{.ValueShort}}</span><span class="l-stat-sub">{{.Value}} ISK{{if .UnconstrainedVal}} (unconstrained {{.UnconstrainedVal}}){{end}}</span></div>
+    <div class="l-stat"><span class="l-stat-label">Best sell</span><span class="l-stat-value">{{if .SellShort}}{{.SellShort}}{{else}}none{{end}}</span>{{if .BestSell}}<span class="l-stat-sub">{{.BestSell}} ISK</span>{{end}}</div>
+    <div class="l-stat"><span class="l-stat-label">Best buy</span><span class="l-stat-value">{{if .BuyShort}}{{.BuyShort}}{{else}}none{{end}}</span>{{if .BestBuy}}<span class="l-stat-sub">{{.BestBuy}} ISK</span>{{end}}</div>
+    <div class="l-stat"><span class="l-stat-label">True value</span><span class="l-stat-value">{{if .TrueValueShort}}{{.TrueValueShort}}{{else}}none{{end}}</span><span class="l-stat-sub">{{if .TrueValue}}{{.TrueValue}} ISK, from contract sales{{else}}no contract evidence stored{{end}}</span></div>
   </div>
   <p class="tr-open"><a class="btn" href="/market/?type={{.TypeID}}&amp;region={{$.MarketTrends.RegionID}}">Open in Market ({{$.MarketTrends.RegionName}})</a></p>
-  <h4 class="tr-h">Price moves and swing</h4>
+  <h4 class="tr-h">Value moves and volatility</h4>
   <dl class="insp-facts">
-    <div><dt>Traded 7d vs 30d</dt><dd>{{if .Chg7v30.Text}}<span class="mt-chg {{.Chg7v30.Dir}}">{{.Chg7v30.Text}}</span> ({{.HoldDays}}/7 days held){{else}}not enough days yet{{end}}</dd></div>
-    <div><dt>Typical ask, 7 days</dt><dd>{{if .Chg7.Text}}<span class="mt-chg {{.Chg7.Dir}}">{{.Chg7.Text}}</span>{{else}}no comparison day{{end}}</dd></div>
-    {{if .SellAvg7}}<div><dt>7-day average typical ask</dt><dd>{{.SellAvg7}} ISK</dd></div>{{end}}
-    <div><dt>1 day</dt><dd>{{if .Chg1.Text}}<span class="mt-chg {{.Chg1.Dir}}">{{.Chg1.Text}}</span>{{else}}no comparison day{{end}}</dd></div>
-    <div><dt>30 days</dt><dd>{{if .Chg30.Text}}<span class="mt-chg {{.Chg30.Dir}}">{{.Chg30.Text}}</span>{{else}}no comparison day{{end}}</dd></div>
-    <div><dt>Daily swing</dt><dd>{{if .Volatility}}{{.Volatility}}{{else}}not enough days yet{{end}}</dd></div>
+    <div><dt>Value, 1 day</dt><dd>{{if .Chg1.Text}}<span class="mt-chg {{.Chg1.Dir}}">{{.Chg1.Text}}</span>{{else}}no comparison day{{end}}</dd></div>
+    <div><dt>Value, 7 days</dt><dd>{{if .Chg7.Text}}<span class="mt-chg {{.Chg7.Dir}}">{{.Chg7.Text}}</span>{{else}}no comparison day{{end}}</dd></div>
+    <div><dt>Value, 30 days</dt><dd>{{if .Chg30.Text}}<span class="mt-chg {{.Chg30.Dir}}">{{.Chg30.Text}}</span>{{else}}no comparison day{{end}}</dd></div>
+    {{if .MoveSigma}}<div><dt>Move (<span class="tr-sym">σ</span>)</dt><dd>{{.MoveSigma}}</dd></div>{{end}}
+    <div><dt>Volatility (30d)</dt><dd>{{if .Volatility}}{{.Volatility}}{{else}}not enough days yet{{end}}</dd></div>
   </dl>
-  {{if .Volatility}}<svg class="l-meter tr-meter" viewBox="0 0 100 4" preserveAspectRatio="none" role="img" aria-label="Daily swing against the widest in this ranking"><rect x="0" y="0" width="{{.SwingPct}}" height="4"/></svg>{{end}}
+  {{if .Volatility}}<svg class="l-meter tr-meter" viewBox="0 0 100 4" preserveAspectRatio="none" role="img" aria-label="Volatility (30d) against the widest in this ranking"><rect x="0" y="0" width="{{.SwingPct}}" height="4"/></svg>{{end}}
+  <h4 class="tr-h">VWAP</h4>
+  <dl class="insp-facts">
+    <div><dt>VWAP (7d)</dt><dd>{{if .MA7}}{{.MA7}} ISK{{else}}no trades yet{{end}}</dd></div>
+    <div><dt>VWAP (30d)</dt><dd>{{if .MA30}}{{.MA30}} ISK{{else}}no trades yet{{end}}</dd></div>
+    <div><dt>VWAP 7d vs 30d</dt><dd>{{if .MATrend.Text}}<span class="mt-chg {{.MATrend.Dir}}">{{.MATrend.Text}}</span> ({{.HoldDays}}/7 days held){{else}}not enough days yet{{end}}</dd></div>
+    <div><dt>Book price vs VWAP (7d)</dt><dd>{{if .VsValue.Text}}<span class="mt-chg {{.VsValue.Dir}}">{{.VsValue.Text}}</span>{{if .ValueBand}} <small>(2σ band ±{{.ValueBand}})</small>{{end}}{{if .BookPrice}} <small>· {{.BookPrice}} ISK</small>{{end}}{{else}}-{{end}}</dd></div>
+    <div><dt>Signal</dt><dd>{{if .Signal}}<span class="tr-sig tr-sig-{{.Signal}}">{{.Signal}}</span>{{else}}-{{end}}</dd></div>
+  </dl>
+  <p class="insp-note">VWAP from ESI market history in {{$.MarketTrends.RegionName}}. Each item's 2-sigma band is twice its Volatility (30d), at least 2% (5% without one), comparing the credibility-weighted book price (or Mark when one-sided) against VWAP (7d). Supported: rising with the book price inside the band. Stretched: rising, book price above the band. Pullback: rising, book price under the band. Discount: falling, book price under the band. Rebound: falling, book price above the band. Falling: falling, book price inside the band. Range: VWAP (7d) within 2% of VWAP (30d).</p>
   <h4 class="tr-h">Activity and confirmation</h4>
   <dl class="insp-facts">
     <div><dt>ISK traded/day (7d avg)</dt><dd>{{.ISKTradedDay}} ISK</dd></div>
     <div><dt>Trades/day (7d avg)</dt><dd>{{.TradesDay}}{{if .LowTrades}} <span class="tr-warn">Low</span>{{end}}</dd></div>
-    <div><dt>Units/day (7d vs 30d)</dt><dd>{{.Vol7d}} vs {{.Vol30d}}</dd></div>
-    <div><dt>ISK move/day</dt><dd>{{.ISKMoveDay}} ISK</dd></div>
-    <div><dt>Daily spread profit</dt><dd>{{.SpreadProfit}} ISK</dd></div>
+    <div><dt>Units/day (7d vs 30d)</dt><dd>{{.Vol7d}} vs {{.Vol30d}}{{if .VolRatio}} ({{.VolRatio}}){{end}}</dd></div>
+    <div><dt>{{$.MarketTrends.ISKMoveHeader}}</dt><dd>{{.ISKMoveDay}} ISK</dd></div>
     <div><dt>Book spread</dt><dd>{{if .SpreadPct}}{{.SpreadPct}}{{else}}none{{end}}{{if .SpreadWidened}} <span class="tr-warn">Widening</span>{{end}}</dd></div>
     <div><dt>Trade hubs</dt><dd>{{if .HubTitle}}{{.HubTitle}}{{else}}This hub only{{end}}</dd></div>
     <div><dt>Sell orders</dt><dd>{{.Orders}}</dd></div>
@@ -212,4 +259,37 @@
 {{end}}
 </div>
 {{end}}
+{{end}}
+
+{{define "trends-changes"}}{{$v := .}}
+<section class="l-panel tr-changes" id="tr-changes" data-frag-root>
+  <div class="l-pane-bar">
+    <h2 class="l-pane-title">{{.RegionName}} <small>{{.ChangesPerPage}} a page · changes are kept for 30 days</small></h2>
+    <span class="fchip tr-chip">Last {{.Period}} {{if eq .Period 1}}day{{else}}days{{end}}</span>
+    <span class="fchip tr-chip">ISK traded/day >= {{.MinISKLabel}} · Trades/day >= {{.MinTrades}}</span>
+  </div>
+{{if .Changes}}
+<div class="tw" tabindex="0" role="region" aria-label="Market changes in {{.RegionName}}">
+<table>
+  <thead><tr><th class="card-title">Item</th><th>What changed</th><th class="mt-num">ISK/day</th><th class="mt-num">Trades/day</th><th>Day</th><th>Seen</th></tr></thead>
+  <tbody>
+  {{range .Changes}}
+    <tr>
+      <td><a href="/market/?type={{.TypeID}}&amp;region={{$v.RegionID}}">{{.Name}}</a>{{if .HubBadge}} <span class="tr-hub-badge" title="{{.HubTitle}}">{{.HubBadge}}</span>{{end}}</td>
+      <td><span class="mt-chg {{.Dir}}">{{.Label}}</span><br><small class="mt-reqs">{{.Detail}}</small></td>
+      <td class="mt-num">{{.ISKTradedDay}}</td>
+      <td class="mt-num">{{.TradesDay}}{{if and $v.RawMode .LowTrades}} <span class="tr-warn">Low</span>{{end}}</td>
+      <td>{{.Day}}</td>
+      <td><small>{{.Detected}}</small></td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+{{template "pager" .ChangesPager}}
+<p class="prose tr-note">Detected at each sweep from VWAP (7d) against VWAP (30d) (and supply and the gap between the best orders against the trailing 7-day baseline), kept for 30 days. "No real buyers" marks an item that trades while its best buy order sits under a tenth of its value. Only items clearing the hub ISK traded/day and trades/day floors at sweep time are recorded; price moves require at least 10% in The Forge, 15% in Domain and Sinq Laison, or 20% in Heimatar and Metropolis, or three times the item's Volatility (30d), whichever is greater.</p>
+{{else}}
+<p class="tr-note">Nothing in {{.RegionName}} cleared those filters in the last {{.Period}} {{if eq .Period 1}}day{{else}}days{{end}}. Only items clearing the hub default floors at sweep time are recorded; try a wider period or a higher-activity hub.</p>
+{{end}}
+</section>
 {{end}}

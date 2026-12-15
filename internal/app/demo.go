@@ -319,6 +319,12 @@ func (app *Application) demoSeedPresent(ctx context.Context) bool {
 			return false
 		}
 	}
+	// A seed from before per-item stored asset rows (schema 208) has
+	// no rows in asset_item_values and no seeded abyssal asset: seed
+	// again to gain them.
+	if n, err := app.queries.CountAssetItemValuesByUser(ctx, app.demoUserID(ctx)); err != nil || n == 0 {
+		return false
+	}
 	return true
 }
 
@@ -327,6 +333,12 @@ func (app *Application) demoSeedPresent(ctx context.Context) bool {
 // account, one per visitor, with no EVE SSO involved.
 func (app *Application) handleDemoSignIn(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	if !app.demoOpen() {
+		// Closed on this install (demoOpen): the route answers no
+		// matter who asks, not only the landing page's button.
+		http.Redirect(w, r, "/?error=demooff", http.StatusSeeOther)
+		return
+	}
 	if app.sessions.GetBool(ctx, sessionAuthenticated) && !app.sessionIsDemo(ctx) {
 		// A member's own session is never swapped for the demo.
 		http.Redirect(w, r, "/", http.StatusSeeOther)
@@ -370,10 +382,17 @@ func demoPostAllowed(path string) bool {
 	if path == "/notifications/prompt" || path == "/home/customize-prompt" {
 		return true
 	}
+	// The fitting tool's 3D switch: for demo the handler keeps it in
+	// the visitor's session, never on the shared account.
+	if path == "/settings/fitting" {
+		return true
+	}
 	for _, prefix := range []string{
 		"/fittings/simulate/",
 		"/fittings/solve-implants/",
 		"/fittings/charge-stats/",
+		"/fittings/damage/",
+		"/fittings/tank/",
 		"/fittings/export/",
 		"/fittings/import/",
 		"/fittings/save-anonymous/",
@@ -457,7 +476,7 @@ func demoBackTarget(r *http.Request) string {
 // retried on a short fuse instead, so the account completes
 // itself once the data it resolves names from exists.
 func (app *Application) maybeResetDemo(ctx context.Context, now time.Time) {
-	if app.demoUserID(ctx) == 0 {
+	if !app.demoOpen() || app.demoUserID(ctx) == 0 {
 		return
 	}
 	last, err := app.queries.GetDemoLastReset(ctx)

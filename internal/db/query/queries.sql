@@ -97,6 +97,12 @@ WHERE character_id = $3 AND kind = $4;
 SELECT * FROM character_snapshots
 WHERE character_id = $1
 ORDER BY kind;
+-- name: ListSnapshotsForKinds :many
+-- Some of one character's snapshots, with payloads: the name warm-up
+-- reads only the kinds that changed since its last full pass.
+SELECT * FROM character_snapshots
+WHERE character_id = $1 AND kind = ANY(sqlc.arg(kinds)::text[])
+ORDER BY kind;
 -- name: ListSnapshotMetaByCharacter :many
 -- A character's stored snapshots without their payloads: which kinds
 -- exist and how fresh each is. The payloads (a whole asset list, a
@@ -163,14 +169,30 @@ ON CONFLICT (killmail_id) DO UPDATE SET
 -- name: GetContractDetail :one
 SELECT * FROM contract_details
 WHERE contract_id = $1;
--- name: ListContractDetailIDsByCharacter :many
-SELECT contract_id FROM contract_details
+-- name: ListContractDetailStampsForCharacters :many
+-- How many contract item lists each of some characters has and when the
+-- newest was fetched, without payloads: the orbit coverage cache's
+-- change check.
+SELECT character_id, COUNT(*)::bigint AS lists, MAX(fetched_at)::timestamptz AS newest
+FROM contract_details
+WHERE character_id = ANY(sqlc.arg(character_ids)::bigint[])
+GROUP BY character_id;
+-- name: ListContractDetailPayloadsByCharacter :many
+-- One character's contract item lists in one read (the orbit coverage
+-- pass), instead of one read per contract.
+SELECT payload FROM contract_details
 WHERE character_id = $1
 ORDER BY contract_id;
 -- name: ListContractDetailIDsForContracts :many
 SELECT contract_id FROM contract_details
 WHERE contract_id = ANY(sqlc.arg(ids)::bigint[])
 ORDER BY contract_id;
+-- name: ListContractDetailPayloadsForContracts :many
+-- The stored item lists of some contracts in one read, for passes
+-- that walk a character's contracts; a contract whose items are not
+-- fetched yet has no row.
+SELECT contract_id, payload FROM contract_details
+WHERE contract_id = ANY(sqlc.arg(ids)::bigint[]);
 -- name: UpsertContractDetail :exec
 INSERT INTO contract_details (contract_id, character_id, payload, fetched_at)
 VALUES ($1, $2, $3, $4)
@@ -473,7 +495,7 @@ WHERE user_id = $1
 ORDER BY updated_at DESC, id DESC
 LIMIT 100;
 -- name: GetLocalFitting :one
-SELECT id, user_id, name, ship_type_id, items_json, is_public, is_draft, created_at, updated_at FROM local_fittings
+SELECT id, user_id, name, ship_type_id, items_json, is_public, is_draft, created_at, updated_at, share_token FROM local_fittings
 WHERE id = $1 AND user_id = $2;
 -- name: UpdateLocalFitting :exec
 UPDATE local_fittings
@@ -489,7 +511,8 @@ LIMIT 1;
 -- name: GetPublicFitting :one
 SELECT lf.id, lf.user_id, lf.name, lf.ship_type_id, lf.items_json, lf.updated_at,
        lf.view_count, lf.total_price, lf.rating_count, lf.rating_sum,
-       COALESCE((SELECT c.name FROM characters c WHERE c.user_id = lf.user_id ORDER BY c.character_id LIMIT 1), '')::text AS author_name
+       COALESCE((SELECT c.name FROM characters c WHERE c.user_id = lf.user_id ORDER BY c.character_id LIMIT 1), '')::text AS author_name,
+       COALESCE((SELECT c.character_id FROM characters c WHERE c.user_id = lf.user_id ORDER BY c.character_id LIMIT 1), 0)::bigint AS author_id
 FROM local_fittings lf
 WHERE lf.id = $1 AND lf.is_public AND NOT lf.is_draft;
 -- name: SearchLocalFittings :many

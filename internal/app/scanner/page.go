@@ -68,10 +68,17 @@ type scannerView struct {
 	MinSpread     string // spread-% floor as typed (echoed in the form)
 	Scope         string // the raw ?scope= value, carried by the filter form
 	Selector      *module.ScopeSelector
-	HasData       bool   // a sweep has covered this region
-	AsOf          string // "Prices as of Oct 4, 3:04 PM", HasData only
-	Age           string // "12 minutes ago", HasData only
-	Rows          []scannerRow
+	// HubOnly (?hub=, on unless "0") reads only the hub station, at
+	// the engine's hub-scoped bests: sells at the hub station and buys
+	// whose range reaches it. HubStation names that station for the
+	// toggle's label; zero when the region has none.
+	HubOnly      bool
+	HubStation   string
+	hubStationID int64
+	HasData      bool   // a sweep has covered this region
+	AsOf         string // "Prices as of Oct 4, 3:04 PM", HasData only
+	Age          string // "12 minutes ago", HasData only
+	Rows         []scannerRow
 	// Pick is the opportunity open in the inspector (?pick=<rank>),
 	// nil for none; Depth is the console level it puts the page at.
 	// CloseHref returns to the list with the same filters.
@@ -172,6 +179,11 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 		MinSpread:     strconv.FormatFloat(minSpread, 'f', -1, 64),
 		Scope:         module.QueryValue(q, "scope"),
 	}
+	if id, ok := app.deps.MarketHubStation(regionID); ok {
+		view.hubStationID = id
+		view.HubStation = app.deps.StationRef(ctx, map[int64]module.PlaceRef{}, id).Name
+		view.HubOnly = module.QueryValue(q, "hub") != "0"
+	}
 	// The pricer resolves the viewer once for the render: the
 	// scope control above the list, and the per-station rates
 	// below. Anonymous readers get perfect skills and relations.
@@ -210,26 +222,40 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 		return name
 	}
 
+	var hubStation int64
+	if view.HubOnly {
+		hubStation = view.hubStationID
+	}
 	opp, err := app.queries.ListScannerOpportunities(ctx, db.ListScannerOpportunitiesParams{
-		RegionID:  regionID,
-		MinSpread: minSpread,
-		MinVolume: minVolume,
-		MinIsk:    float64(minISK),
-		RowCap:    int64(rowCap),
+		RegionID:     regionID,
+		HubStationID: hubStation,
+		MinSpread:    minSpread,
+		MinVolume:    minVolume,
+		MinIsk:       float64(minISK),
+		RowCap:       int64(rowCap),
 	})
 	if err != nil {
 		logging.Errorf("scanner: list opportunities for region %d: %v", regionID, err)
 		return view
 	}
+	// Station trading posts a buy order at the station's best buy and a
+	// sell order at its best sell: those two prices (bait bids already
+	// kept out of the best buy at ingest) are the trade, never a walk
+	// through the region's book, which would widen the gap with every
+	// unit it walks.
 	stationMemo := make(map[int64]module.PlaceRef)
 	for _, s := range opp {
+		execBuy, execSell := s.BestBuy, s.BestSell
+		if execBuy <= 0 || execSell <= execBuy {
+			continue
+		}
 		// The spread and profit are net of broker fees and
 		// sales tax at this station, for the viewer. A row
 		// whose net spread falls under the floor drops out:
 		// the SQL floor is on the gross gap, so a thin net
 		// gap can still arrive here.
 		broker, salesTax, estimated := pricer.Rates(ctx, s.LocationID)
-		spreadPct := tradefees.NetSpreadPct(s.BestBuy, s.BestSell, broker, salesTax)
+		spreadPct := tradefees.NetSpreadPct(execBuy, execSell, broker, salesTax)
 		if spreadPct < minSpread {
 			continue
 		}
@@ -244,7 +270,7 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 		if float64(s.BuyVolume) < size {
 			size = float64(s.BuyVolume)
 		}
-		profit, _ := tradefees.NetRoundTrip(s.BestBuy, s.BestSell, broker, salesTax)
+		profit, _ := tradefees.NetRoundTrip(execBuy, execSell, broker, salesTax)
 		profit *= size
 		station := app.deps.StationRef(ctx, stationMemo, s.LocationID)
 		secText, secTier, secKnown := "", 0, false
@@ -260,8 +286,8 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 			TypeID:      s.TypeID,
 			ItemName:    itemNameFor(s.TypeID),
 			Station:     station,
-			BestBuy:     esi.FormatISK(s.BestBuy),
-			BestSell:    esi.FormatISK(s.BestSell),
+			BestBuy:     esi.FormatISK(execBuy),
+			BestSell:    esi.FormatISK(execSell),
 			SpreadPct:   fmt.Sprintf("%.1f%%", spreadPct),
 			SpreadEst:   estimated,
 			DailyVolume: esi.FormatInt(int64(math.Round(vol))),
@@ -295,6 +321,9 @@ func scannerMeters(view *scannerView, q map[string][]string) {
 	base.Set("minspread", view.MinSpread)
 	if view.Scope != "" {
 		base.Set("scope", view.Scope)
+	}
+	if view.hubStationID > 0 && !view.HubOnly {
+		base.Set("hub", "0")
 	}
 	view.CloseHref = "/market/scanner/?" + base.Encode()
 	pick, _ := strconv.Atoi(module.QueryValue(q, "pick"))

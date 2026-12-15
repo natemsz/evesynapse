@@ -258,16 +258,16 @@ ON CONFLICT (kind) DO UPDATE SET
     detail       = excluded.detail,
     attempted_at = excluded.attempted_at;
 -- name: ListWatchlistByUser :many
-SELECT user_id, type_id, region_id, threshold_pct, created_at
+SELECT user_id, type_id, region_id, threshold_pct, created_at, alert_at, alert_dir, alert_price
 FROM market_watchlist
 WHERE user_id = $1
 ORDER BY type_id, region_id;
 -- name: ListAllWatchlistEntries :many
-SELECT user_id, type_id, region_id, threshold_pct, created_at
+SELECT user_id, type_id, region_id, threshold_pct, created_at, alert_at, alert_dir, alert_price
 FROM market_watchlist
 ORDER BY type_id, region_id;
 -- name: GetWatchlistEntry :one
-SELECT user_id, type_id, region_id, threshold_pct, created_at
+SELECT user_id, type_id, region_id, threshold_pct, created_at, alert_at, alert_dir, alert_price
 FROM market_watchlist
 WHERE user_id = $1 AND type_id = $2 AND region_id = $3;
 -- name: UpsertWatchlistEntry :exec
@@ -275,6 +275,12 @@ INSERT INTO market_watchlist (user_id, type_id, region_id, threshold_pct, create
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (user_id, type_id, region_id) DO UPDATE SET
     threshold_pct = excluded.threshold_pct;
+-- name: SetWatchlistAlert :exec
+-- A watch's last alert: when, which way (1 up, -1 down) and the
+-- item's estimated value then (schema 239).
+UPDATE market_watchlist
+SET alert_at = sqlc.arg(alert_at), alert_dir = sqlc.arg(alert_dir), alert_price = sqlc.arg(alert_price)
+WHERE user_id = sqlc.arg(user_id) AND type_id = sqlc.arg(type_id) AND region_id = sqlc.arg(region_id);
 -- name: DeleteWatchlistEntry :exec
 DELETE FROM market_watchlist
 WHERE user_id = $1 AND type_id = $2 AND region_id = $3;
@@ -328,9 +334,10 @@ ORDER BY c.name, oh.type_id, oh.order_id;
 SELECT structure_id, name, state, resolved_at, source
 FROM structure_names
 WHERE structure_id = $1;
--- name: UpsertStructureSeen :exec
+-- name: UpsertStructuresSeen :exec
+-- Queue structure ids for name resolution, one statement for a set.
 INSERT INTO structure_names (structure_id)
-VALUES ($1)
+SELECT DISTINCT unnest(sqlc.arg(ids)::bigint[])
 ON CONFLICT DO NOTHING;
 -- name: SetStructureName :exec
 INSERT INTO structure_names (structure_id, name, state, resolved_at, source)
@@ -345,7 +352,7 @@ SELECT structure_id
 FROM structure_names
 WHERE state = 'pending'
    OR (state = 'resolved' AND (resolved_at IS NULL OR resolved_at < sqlc.arg(resolved_cutoff)::timestamptz))
-   OR (state = 'resolved' AND NOT EXISTS (SELECT 1 FROM structure_context WHERE structure_context.structure_id = structure_names.structure_id))
+   OR (state = 'resolved' AND source != 'corp' AND NOT EXISTS (SELECT 1 FROM structure_context WHERE structure_context.structure_id = structure_names.structure_id))
    OR (state = 'missing' AND (resolved_at IS NULL OR resolved_at < sqlc.arg(missing_cutoff)::timestamptz))
 ORDER BY CASE state WHEN 'pending' THEN 0 ELSE 1 END, structure_id
 LIMIT sqlc.arg(resolution_limit)::bigint;
@@ -438,7 +445,7 @@ LIMIT sqlc.arg(resolution_limit)::bigint;
 -- fetched_at is a want.
 -- ---------------------------------------------------------------------
 -- name: GetPilotRecord :one
-SELECT character_id, payload, state, fetched_at
+SELECT character_id, payload, state, fetched_at, priority
 FROM pilot_records
 WHERE character_id = $1;
 
@@ -661,15 +668,11 @@ WHERE normalized_name = $3;
 DELETE FROM market_region_stats
 WHERE region_id = $1;
 -- name: UpsertMarketRegionStat :exec
-INSERT INTO market_region_stats (region_id, type_id, best_sell, typical_sell, sell_band, best_buy, typical_buy, buy_band, sell_orders, buy_orders, sell_volume, buy_volume, avg_daily_volume, updated_at, swept_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+INSERT INTO market_region_stats (region_id, type_id, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume, avg_daily_volume, updated_at, swept_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 ON CONFLICT (region_id, type_id) DO UPDATE SET
     best_sell    = excluded.best_sell,
-    typical_sell = excluded.typical_sell,
-    sell_band    = excluded.sell_band,
     best_buy     = excluded.best_buy,
-    typical_buy  = excluded.typical_buy,
-    buy_band     = excluded.buy_band,
     sell_orders  = excluded.sell_orders,
     buy_orders   = excluded.buy_orders,
     sell_volume  = excluded.sell_volume,
@@ -685,28 +688,26 @@ INSERT INTO market_region_sweeps (region_id, swept_at)
 VALUES (sqlc.arg(region_id), sqlc.arg(swept_at))
 ON CONFLICT (region_id) DO UPDATE SET swept_at = GREATEST(market_region_sweeps.swept_at, excluded.swept_at);
 -- name: GetMarketRegionStat :one
-SELECT s.region_id, s.type_id, best_sell, typical_sell, sell_band, best_buy, typical_buy, buy_band, sell_orders, buy_orders, sell_volume, buy_volume, updated_at, avg_daily_volume,
-       sell_avg, sell_max, sell_p5, sell_stddev, buy_avg, buy_min, buy_p5, buy_stddev,
-       sell_chg_1d, sell_chg_7d, sell_chg_30d, buy_chg_1d, buy_chg_7d, buy_chg_30d,
+SELECT s.region_id, s.type_id, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume, updated_at, avg_daily_volume,
        volatility_30d, history_days, avg_daily_volume_30d,
        sell_spark_30d, sell_low_30d, sell_high_30d, sell_mean_30d, CAST(GREATEST(s.swept_at, w.swept_at) AS timestamptz) AS swept_at,
-       sell_avg_7d, sell_median_7d, sell_median_30d, mover_chg_7v30, mover_hold_days,
+       sell_median_7d, sell_median_30d, mover_hold_days,
        isk_traded_7d, avg_orders_7d, avg_vol_7d, avg_vol_30d,
-       mover_score, isk_move_7d, daily_spread_profit, spread_pct, spread_widened, confirmed_hubs,
-       traded_avg_30d, traded_avg_prev7d, worth
+       isk_move_7d, daily_spread_profit, spread_pct, spread_widened, confirmed_hubs,
+       traded_avg_30d, traded_avg_prev7d, worth,
+       sell_far, buy_far, sell_expect_lo, sell_expect_hi, buy_expect_lo, buy_expect_hi, traded_avg_7d, ma_trend_pct
 FROM market_region_stats s
 LEFT JOIN market_region_sweeps w ON w.region_id = s.region_id
 WHERE s.region_id = $1 AND s.type_id = $2;
 -- name: ListMarketRegionStatsByType :many
-SELECT s.region_id, s.type_id, best_sell, typical_sell, sell_band, best_buy, typical_buy, buy_band, sell_orders, buy_orders, sell_volume, buy_volume, updated_at, avg_daily_volume,
-       sell_avg, sell_max, sell_p5, sell_stddev, buy_avg, buy_min, buy_p5, buy_stddev,
-       sell_chg_1d, sell_chg_7d, sell_chg_30d, buy_chg_1d, buy_chg_7d, buy_chg_30d,
+SELECT s.region_id, s.type_id, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume, updated_at, avg_daily_volume,
        volatility_30d, history_days, avg_daily_volume_30d,
        sell_spark_30d, sell_low_30d, sell_high_30d, sell_mean_30d, CAST(GREATEST(s.swept_at, w.swept_at) AS timestamptz) AS swept_at,
-       sell_avg_7d, sell_median_7d, sell_median_30d, mover_chg_7v30, mover_hold_days,
+       sell_median_7d, sell_median_30d, mover_hold_days,
        isk_traded_7d, avg_orders_7d, avg_vol_7d, avg_vol_30d,
-       mover_score, isk_move_7d, daily_spread_profit, spread_pct, spread_widened, confirmed_hubs,
-       traded_avg_30d, traded_avg_prev7d, worth
+       isk_move_7d, daily_spread_profit, spread_pct, spread_widened, confirmed_hubs,
+       traded_avg_30d, traded_avg_prev7d, worth,
+       sell_far, buy_far, sell_expect_lo, sell_expect_hi, buy_expect_lo, buy_expect_hi, traded_avg_7d, ma_trend_pct
 FROM market_region_stats s
 LEFT JOIN market_region_sweeps w ON w.region_id = s.region_id
 WHERE s.type_id = $1
@@ -726,12 +727,6 @@ SELECT region_id, type_id, median_sell, fivepct_sell, median_buy, fivepct_buy, s
        wavg_sell, min_sell, max_sell, stddev_sell, wavg_buy, min_buy, max_buy, stddev_buy
 FROM market_stats_fallback
 WHERE region_id = $1 AND type_id = $2;
--- name: ListMarketStatsFallbackByType :many
-SELECT region_id, type_id, median_sell, fivepct_sell, median_buy, fivepct_buy, sell_orders, buy_orders, sell_volume, buy_volume, source, orderset_id, source_asof, fetched_at,
-       wavg_sell, min_sell, max_sell, stddev_sell, wavg_buy, min_buy, max_buy, stddev_buy
-FROM market_stats_fallback
-WHERE type_id = $1
-ORDER BY region_id;
 -- name: ListMarketStatsFallbackForTypes :many
 SELECT region_id, type_id, median_sell, fivepct_sell, median_buy, fivepct_buy, sell_orders, buy_orders, sell_volume, buy_volume, source, orderset_id, source_asof, fetched_at,
        wavg_sell, min_sell, max_sell, stddev_sell, wavg_buy, min_buy, max_buy, stddev_buy
@@ -754,29 +749,27 @@ ON CONFLICT (id) DO UPDATE SET
     fetched_at  = excluded.fetched_at,
     row_count   = excluded.row_count;
 -- name: ListMarketRegionStatsByRegion :many
-SELECT s.region_id, s.type_id, best_sell, typical_sell, sell_band, best_buy, typical_buy, buy_band, sell_orders, buy_orders, sell_volume, buy_volume, updated_at, avg_daily_volume,
-       sell_avg, sell_max, sell_p5, sell_stddev, buy_avg, buy_min, buy_p5, buy_stddev,
-       sell_chg_1d, sell_chg_7d, sell_chg_30d, buy_chg_1d, buy_chg_7d, buy_chg_30d,
+SELECT s.region_id, s.type_id, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume, updated_at, avg_daily_volume,
        volatility_30d, history_days, avg_daily_volume_30d,
        sell_spark_30d, sell_low_30d, sell_high_30d, sell_mean_30d, CAST(GREATEST(s.swept_at, w.swept_at) AS timestamptz) AS swept_at,
-       sell_avg_7d, sell_median_7d, sell_median_30d, mover_chg_7v30, mover_hold_days,
+       sell_median_7d, sell_median_30d, mover_hold_days,
        isk_traded_7d, avg_orders_7d, avg_vol_7d, avg_vol_30d,
-       mover_score, isk_move_7d, daily_spread_profit, spread_pct, spread_widened, confirmed_hubs,
-       traded_avg_30d, traded_avg_prev7d, worth
+       isk_move_7d, daily_spread_profit, spread_pct, spread_widened, confirmed_hubs,
+       traded_avg_30d, traded_avg_prev7d, worth,
+       sell_far, buy_far, sell_expect_lo, sell_expect_hi, buy_expect_lo, buy_expect_hi, traded_avg_7d, ma_trend_pct
 FROM market_region_stats s
 LEFT JOIN market_region_sweeps w ON w.region_id = s.region_id
 WHERE s.region_id = $1
 ORDER BY s.type_id;
 -- name: ListMarketRegionStatsForTypes :many
-SELECT s.region_id, s.type_id, best_sell, typical_sell, sell_band, best_buy, typical_buy, buy_band, sell_orders, buy_orders, sell_volume, buy_volume, updated_at, avg_daily_volume,
-       sell_avg, sell_max, sell_p5, sell_stddev, buy_avg, buy_min, buy_p5, buy_stddev,
-       sell_chg_1d, sell_chg_7d, sell_chg_30d, buy_chg_1d, buy_chg_7d, buy_chg_30d,
+SELECT s.region_id, s.type_id, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume, updated_at, avg_daily_volume,
        volatility_30d, history_days, avg_daily_volume_30d,
        sell_spark_30d, sell_low_30d, sell_high_30d, sell_mean_30d, CAST(GREATEST(s.swept_at, w.swept_at) AS timestamptz) AS swept_at,
-       sell_avg_7d, sell_median_7d, sell_median_30d, mover_chg_7v30, mover_hold_days,
+       sell_median_7d, sell_median_30d, mover_hold_days,
        isk_traded_7d, avg_orders_7d, avg_vol_7d, avg_vol_30d,
-       mover_score, isk_move_7d, daily_spread_profit, spread_pct, spread_widened, confirmed_hubs,
-       traded_avg_30d, traded_avg_prev7d, worth
+       isk_move_7d, daily_spread_profit, spread_pct, spread_widened, confirmed_hubs,
+       traded_avg_30d, traded_avg_prev7d, worth,
+       sell_far, buy_far, sell_expect_lo, sell_expect_hi, buy_expect_lo, buy_expect_hi, traded_avg_7d, ma_trend_pct
 FROM market_region_stats s
 LEFT JOIN market_region_sweeps w ON w.region_id = s.region_id
 WHERE s.region_id = $1 AND s.type_id = ANY($2::bigint[]);
@@ -784,15 +777,14 @@ WHERE s.region_id = $1 AND s.type_id = ANY($2::bigint[]);
 -- (market_stat_pack.go), for the regions it holds: loaded once at
 -- startup and kept resident.
 -- name: ListStatPackRegionStats :many
-SELECT s.region_id, s.type_id, best_sell, typical_sell, sell_band, best_buy, typical_buy, buy_band, sell_orders, buy_orders, sell_volume, buy_volume, updated_at, avg_daily_volume,
-       sell_avg, sell_max, sell_p5, sell_stddev, buy_avg, buy_min, buy_p5, buy_stddev,
-       sell_chg_1d, sell_chg_7d, sell_chg_30d, buy_chg_1d, buy_chg_7d, buy_chg_30d,
+SELECT s.region_id, s.type_id, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume, updated_at, avg_daily_volume,
        volatility_30d, history_days, avg_daily_volume_30d,
        sell_spark_30d, sell_low_30d, sell_high_30d, sell_mean_30d, CAST(GREATEST(s.swept_at, w.swept_at) AS timestamptz) AS swept_at,
-       sell_avg_7d, sell_median_7d, sell_median_30d, mover_chg_7v30, mover_hold_days,
+       sell_median_7d, sell_median_30d, mover_hold_days,
        isk_traded_7d, avg_orders_7d, avg_vol_7d, avg_vol_30d,
-       mover_score, isk_move_7d, daily_spread_profit, spread_pct, spread_widened, confirmed_hubs,
-       traded_avg_30d, traded_avg_prev7d, worth
+       isk_move_7d, daily_spread_profit, spread_pct, spread_widened, confirmed_hubs,
+       traded_avg_30d, traded_avg_prev7d, worth,
+       sell_far, buy_far, sell_expect_lo, sell_expect_hi, buy_expect_lo, buy_expect_hi, traded_avg_7d, ma_trend_pct
 FROM market_region_stats s
 LEFT JOIN market_region_sweeps w ON w.region_id = s.region_id
 WHERE s.region_id = ANY($1::bigint[]);
@@ -802,6 +794,14 @@ WHERE s.region_id = ANY($1::bigint[]);
 -- so the sweep reads it instead of recomputing it from the whole
 -- history table.
 SELECT type_id, avg_daily_volume FROM market_region_stats WHERE region_id = $1;
+-- name: ListMarketAnchorFigures :many
+-- The stored figures a sweep anchors its book trim on (bookAnchor in
+-- market_book.go): the 7-day traded figures the activity floors judge.
+-- Read once per sweep, before the write, for the types it writes: from
+-- the region itself and from the Universe region.
+SELECT type_id, isk_traded_7d, avg_orders_7d, avg_vol_7d
+FROM market_region_stats
+WHERE region_id = sqlc.arg(region_id) AND type_id = ANY(sqlc.arg(type_ids)::bigint[]);
 -- name: ListMarketAvgDailyVolumesForTypes :many
 -- The sold-per-day figure for types a region's book has just gained:
 -- the mean recorded daily volume over the seven calendar days
@@ -825,88 +825,36 @@ GROUP BY h.type_id;
 DELETE FROM market_region_stats_daily
 WHERE region_id = sqlc.arg(region_id) AND day < sqlc.arg(before)::text;
 -- name: UpsertMarketRegionStatDaily :exec
-INSERT INTO market_region_stats_daily (region_id, type_id, day, best_sell, typical_sell, sell_band, best_buy, typical_buy, buy_band, sell_orders, buy_orders, sell_volume, buy_volume)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+INSERT INTO market_region_stats_daily (region_id, type_id, day, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume, mark)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 ON CONFLICT (region_id, type_id, day) DO UPDATE SET
+    mark         = excluded.mark,
     best_sell    = excluded.best_sell,
-    typical_sell = excluded.typical_sell,
-    sell_band    = excluded.sell_band,
     best_buy     = excluded.best_buy,
-    typical_buy  = excluded.typical_buy,
-    buy_band     = excluded.buy_band,
     sell_orders  = excluded.sell_orders,
     buy_orders   = excluded.buy_orders,
     sell_volume  = excluded.sell_volume,
     buy_volume   = excluded.buy_volume;
 -- name: ListMarketRegionStatsDaily :many
-SELECT region_id, type_id, day, best_sell, typical_sell, sell_band, best_buy, typical_buy, buy_band, sell_orders, buy_orders, sell_volume, buy_volume,
-       sell_avg, sell_max, sell_p5, sell_stddev, buy_avg, buy_min, buy_p5, buy_stddev
+SELECT region_id, type_id, day, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume
 FROM market_region_stats_daily
 WHERE region_id = $1 AND type_id = $2
 ORDER BY day;
--- name: RefreshMarketStatPackSparks :execrows
--- The stat pack's 30-day price line (schema 121), derived for one
--- region inside the sweep's transaction right after the trend
--- figures: the typical sell of the daily rows from the last 30
--- days as polyline points in the 100 by 28 sparkline box (2 units
--- of padding, flat lines at mid height), with their low, high and
--- mean. A type with under two such days gets an empty line.
--- type_ids narrows it to the items a sweep wrote; empty means all.
-UPDATE market_region_stats s SET
-    sell_spark_30d = COALESCE(t.pts, ''),
-    sell_low_30d   = COALESCE(t.lo, 0),
-    sell_high_30d  = COALESCE(t.hi, 0),
-    sell_mean_30d  = COALESCE(t.mean, 0)
-FROM (
-    SELECT r.type_id, p.pts, p.lo, p.hi, p.mean
-    FROM market_region_stats r
-    LEFT JOIN (
-        SELECT x.type_id,
-               MIN(x.lo) AS lo, MIN(x.hi) AS hi, AVG(x.v) AS mean,
-               string_agg(
-                   to_char(2 + x.rn * 96.0 / (x.n - 1), 'FM9990.0') || ',' ||
-                   to_char(CASE WHEN x.hi > x.lo THEN 26 - (x.v - x.lo) / (x.hi - x.lo) * 24 ELSE 14 END, 'FM9990.0'),
-                   ' ' ORDER BY x.rn) AS pts
-        FROM (
-            SELECT dd.type_id, dd.typical_sell AS v,
-                   ROW_NUMBER() OVER w - 1 AS rn,
-                   COUNT(*) OVER (PARTITION BY dd.type_id) AS n,
-                   MIN(dd.typical_sell) OVER (PARTITION BY dd.type_id) AS lo,
-                   MAX(dd.typical_sell) OVER (PARTITION BY dd.type_id) AS hi
-            FROM market_region_stats_daily dd
-            WHERE dd.region_id = sqlc.arg(region_id)
-              AND dd.day > to_char(sqlc.arg(today)::date - 30, 'YYYY-MM-DD')
-              AND dd.typical_sell > 0
-              AND (COALESCE(cardinality(sqlc.arg(type_ids)::bigint[]), 0) = 0 OR dd.type_id = ANY(sqlc.arg(type_ids)::bigint[]))
-            WINDOW w AS (PARTITION BY dd.type_id ORDER BY dd.day)
-        ) x
-        WHERE x.n >= 2
-        GROUP BY x.type_id
-    ) p ON p.type_id = r.type_id
-    WHERE r.region_id = sqlc.arg(region_id)
-      AND (COALESCE(cardinality(sqlc.arg(type_ids)::bigint[]), 0) = 0 OR r.type_id = ANY(sqlc.arg(type_ids)::bigint[]))
-) t
-WHERE s.region_id = sqlc.arg(region_id) AND s.type_id = t.type_id;
-
--- name: ListMarketStatSparks :many
--- The stored 30-day price lines for the types a page lists, in one
--- region: one bounded read per region for a whole table's hover
--- cards.
-SELECT type_id, sell_spark_30d, sell_low_30d, sell_high_30d, sell_mean_30d
-FROM market_region_stats
+-- name: ListMarketValueSparks :many
+-- The stored 30-day lines of the estimated value (daily Mark closes,
+-- market_value_moves) for the types a page lists, in one region: one
+-- bounded read per region for a whole table's hover cards.
+SELECT type_id, spark_30d, low_30d, high_30d, mean_30d
+FROM market_value_moves
 WHERE region_id = sqlc.arg(region_id) AND type_id = ANY(sqlc.arg(type_ids)::bigint[])
-  AND sell_spark_30d <> '';
+  AND spark_30d <> '';
 
 -- name: RefreshMarketStatPackTrends :execrows
 -- The stat pack's trend and mover figures (schemas 101, 188, 189),
 -- derived for one region inside the sweep's own transaction, right
 -- after today's daily rows land.
 --
---   * 1d, 7d and 30d changes compare live typical prices against the
---     newest daily row inside their comparison window (1-3d, 7-9d,
---     30-35d): one point change per period, no rolling averages.
---   * sell_avg_7d is a level: the 7-day average typical ask
---     ([today-6..today]), not a change.
+--   * history_days counts the item's stored history days.
 --   * spread_pct and spread_widened are stored so Trends and Market
 --     Movers never compute them at page load.
 --   * The figures from market history (traded medians, mover change
@@ -917,20 +865,10 @@ WHERE region_id = sqlc.arg(region_id) AND type_id = ANY(sqlc.arg(type_ids)::bigi
 --     from the table (RefreshMarketRegionStatAvgVolumes).
 --
 -- type_ids narrows it to the items a sweep wrote; empty means all.
-WITH cur7 AS (
+WITH spread30 AS (
     SELECT dd.type_id,
-           AVG(dd.typical_sell) FILTER (WHERE dd.typical_sell > 0)::double precision AS sell_avg_7d
-    FROM market_region_stats_daily dd
-    WHERE dd.region_id = sqlc.arg(region_id)
-      AND dd.day >= to_char(sqlc.arg(today)::date - 6, 'YYYY-MM-DD')
-      AND dd.day <= to_char(sqlc.arg(today)::date, 'YYYY-MM-DD')
-      AND (COALESCE(cardinality(sqlc.arg(type_ids)::bigint[]), 0) = 0 OR dd.type_id = ANY(sqlc.arg(type_ids)::bigint[]))
-    GROUP BY dd.type_id
-),
-spread30 AS (
-    SELECT dd.type_id,
-           PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY (dd.typical_sell - dd.typical_buy) / dd.typical_buy * 100.0)
-               FILTER (WHERE dd.typical_buy > 0 AND dd.typical_sell > dd.typical_buy)::double precision AS spread_median_30d
+           PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY (dd.best_sell - dd.best_buy) / dd.best_buy * 100.0)
+               FILTER (WHERE dd.best_buy > 0 AND dd.best_sell > dd.best_buy)::double precision AS spread_median_30d
     FROM market_region_stats_daily dd
     WHERE dd.region_id = sqlc.arg(region_id)
       AND dd.day >= to_char(sqlc.arg(today)::date - 29, 'YYYY-MM-DD')
@@ -939,69 +877,41 @@ spread30 AS (
     GROUP BY dd.type_id
 )
 UPDATE market_region_stats s SET
-    sell_chg_1d          = CASE WHEN s.typical_sell > 0 AND t.s1 > 0 THEN (s.typical_sell - t.s1) / t.s1 * 100.0 END,
-    sell_chg_7d          = CASE WHEN s.typical_sell > 0 AND t.s7 > 0 THEN (s.typical_sell - t.s7) / t.s7 * 100.0 END,
-    sell_chg_30d         = CASE WHEN s.typical_sell > 0 AND t.s30 > 0 THEN (s.typical_sell - t.s30) / t.s30 * 100.0 END,
-    buy_chg_1d           = CASE WHEN s.typical_buy > 0 AND t.b1 > 0 THEN (s.typical_buy - t.b1) / t.b1 * 100.0 END,
-    buy_chg_7d           = CASE WHEN s.typical_buy > 0 AND t.b7 > 0 THEN (s.typical_buy - t.b7) / t.b7 * 100.0 END,
-    buy_chg_30d          = CASE WHEN s.typical_buy > 0 AND t.b30 > 0 THEN (s.typical_buy - t.b30) / t.b30 * 100.0 END,
-    volatility_30d       = t.vol,
     history_days         = t.days,
-    sell_avg_7d          = COALESCE(t.sell_avg_7d, 0),
-    spread_pct           = CASE WHEN s.typical_buy > 0 AND s.typical_sell > s.typical_buy
-                                THEN (s.typical_sell - s.typical_buy) / s.typical_buy * 100.0 END,
-    spread_widened       = (s.typical_buy > 0 AND s.typical_sell > s.typical_buy
-                            AND ((s.typical_sell - s.typical_buy) / s.typical_buy * 100.0) >= 10.0
+    -- The book spread is the gap between the hub's best orders (the
+    -- engine's ask_best and bid_best); widened against the 30-day
+    -- median of the daily best-order gap.
+    -- A joke bid under a tenth of the value (pricing.DegenerateBidRatio)
+    -- is no buyer: no spread percentage is stored for it, so no page
+    -- shows an exploded figure; the change feed reports the empty buy
+    -- side instead.
+    spread_pct           = CASE WHEN t.bid_best > 0 AND t.ask_best > t.bid_best
+                                 AND t.bid_best >= 0.1 * COALESCE(NULLIF(t.mark, 0), t.ask_best)
+                                THEN (t.ask_best - t.bid_best) / t.bid_best * 100.0 END,
+    spread_widened       = (t.bid_best > 0 AND t.ask_best > t.bid_best
+                            AND t.bid_best >= 0.1 * COALESCE(NULLIF(t.mark, 0), t.ask_best)
+                            AND ((t.ask_best - t.bid_best) / t.bid_best * 100.0) >= 10.0
                             AND COALESCE(t.base_spread, 0) > 0
-                            AND ((s.typical_sell - s.typical_buy) / s.typical_buy * 100.0) >= 2.0 * t.base_spread)
+                            AND ((t.ask_best - t.bid_best) / t.bid_best * 100.0) >= 2.0 * t.base_spread)
 FROM (
     SELECT r.type_id,
-           d1.typical_sell AS s1, d1.typical_buy AS b1,
-           d7.typical_sell AS s7, d7.typical_buy AS b7,
-           d30.typical_sell AS s30, d30.typical_buy AS b30,
-           c7.sell_avg_7d,
-           COALESCE(sp30.spread_median_30d,
-                    CASE WHEN d1.typical_buy > 0 AND d1.typical_sell > d1.typical_buy
-                         THEN (d1.typical_sell - d1.typical_buy) / d1.typical_buy * 100.0 END) AS base_spread,
-           v.vol, COALESCE(v.days, 0) AS days
+           sp30.spread_median_30d AS base_spread,
+           COALESCE(ip.ask_best, 0)::double precision AS ask_best, COALESCE(ip.bid_best, 0)::double precision AS bid_best,
+           COALESCE(ip.mark, 0)::double precision AS mark,
+           COALESCE(v.days, 0) AS days
     FROM market_region_stats r
-    LEFT JOIN cur7 c7 ON c7.type_id = r.type_id
     LEFT JOIN spread30 sp30 ON sp30.type_id = r.type_id
-    LEFT JOIN LATERAL (
-        SELECT dd.typical_sell, dd.typical_buy FROM market_region_stats_daily dd
-        WHERE dd.region_id = r.region_id AND dd.type_id = r.type_id
-          AND dd.day <= to_char(sqlc.arg(today)::date - 1, 'YYYY-MM-DD')
-          AND dd.day >= to_char(sqlc.arg(today)::date - 3, 'YYYY-MM-DD')
-        ORDER BY dd.day DESC LIMIT 1
-    ) d1 ON true
-    LEFT JOIN LATERAL (
-        SELECT dd.typical_sell, dd.typical_buy FROM market_region_stats_daily dd
-        WHERE dd.region_id = r.region_id AND dd.type_id = r.type_id
-          AND dd.day <= to_char(sqlc.arg(today)::date - 7, 'YYYY-MM-DD')
-          AND dd.day >= to_char(sqlc.arg(today)::date - 9, 'YYYY-MM-DD')
-        ORDER BY dd.day DESC LIMIT 1
-    ) d7 ON true
-    LEFT JOIN LATERAL (
-        SELECT dd.typical_sell, dd.typical_buy FROM market_region_stats_daily dd
-        WHERE dd.region_id = r.region_id AND dd.type_id = r.type_id
-          AND dd.day <= to_char(sqlc.arg(today)::date - 30, 'YYYY-MM-DD')
-          AND dd.day >= to_char(sqlc.arg(today)::date - 35, 'YYYY-MM-DD')
-        ORDER BY dd.day DESC LIMIT 1
-    ) d30 ON true
+    LEFT JOIN market_item_prices ip ON ip.region_id = r.region_id AND ip.type_id = r.type_id
     LEFT JOIN (
-        SELECT x.type_id,
-               CASE WHEN COUNT(x.ret) >= 7 THEN STDDEV_SAMP(x.ret) * 100 END AS vol,
-               COUNT(*) AS days
-        FROM (
-            SELECT dd.type_id,
-                   LN(dd.typical_sell / NULLIF(LAG(dd.typical_sell) OVER (PARTITION BY dd.type_id ORDER BY dd.day), 0)) AS ret
-            FROM market_region_stats_daily dd
-            WHERE dd.region_id = sqlc.arg(region_id)
-              AND dd.day > to_char(sqlc.arg(today)::date - 30, 'YYYY-MM-DD')
-              AND dd.typical_sell > 0
-              AND (COALESCE(cardinality(sqlc.arg(type_ids)::bigint[]), 0) = 0 OR dd.type_id = ANY(sqlc.arg(type_ids)::bigint[]))
-        ) x
-        GROUP BY x.type_id
+        -- Days of our own book record in the last 30 (volatility is
+        -- written at history ingest from traded prices, schema 220).
+        SELECT dd.type_id, COUNT(*) AS days
+        FROM market_region_stats_daily dd
+        WHERE dd.region_id = sqlc.arg(region_id)
+          AND dd.day > to_char(sqlc.arg(today)::date - 30, 'YYYY-MM-DD')
+          AND (dd.mark > 0 OR dd.best_sell > 0)
+          AND (COALESCE(cardinality(sqlc.arg(type_ids)::bigint[]), 0) = 0 OR dd.type_id = ANY(sqlc.arg(type_ids)::bigint[]))
+        GROUP BY dd.type_id
     ) v ON v.type_id = r.type_id
     WHERE r.region_id = sqlc.arg(region_id)
       AND (COALESCE(cardinality(sqlc.arg(type_ids)::bigint[]), 0) = 0 OR r.type_id = ANY(sqlc.arg(type_ids)::bigint[]))
@@ -1011,14 +921,14 @@ WHERE s.region_id = sqlc.arg(region_id) AND s.type_id = t.type_id;
 -- name: RefreshMarketHubConfirmation :execrows
 -- Updates confirmed_hubs across the trade hub regions for the swept
 -- types: how many other hub regions show a move of at least 5% in the
--- same direction with recorded trade activity. Only rows whose count
--- changes are written. A row a hub's sweep store holds is skipped
+-- same direction (the 7-day moving average against the 30-day, schema 220) with recorded trade activity, its sell side not
+-- flagged far (schema 204). Only rows whose count changes are written. A row a hub's sweep store holds is skipped
 -- (SKIP LOCKED) and set by the next refresh, so the refresh never
 -- waits on a store and the two cannot deadlock.
 WITH c AS (
     SELECT type_id,
-           COUNT(*) FILTER (WHERE typical_sell > 0 AND isk_traded_7d > 0 AND COALESCE(mover_chg_7v30, sell_chg_7d) >= 5.0)::bigint AS up_hubs,
-           COUNT(*) FILTER (WHERE typical_sell > 0 AND isk_traded_7d > 0 AND COALESCE(mover_chg_7v30, sell_chg_7d) <= -5.0)::bigint AS down_hubs
+           COUNT(*) FILTER (WHERE (sell_far & 1) = 0 AND isk_traded_7d > 0 AND ma_trend_pct >= 5.0)::bigint AS up_hubs,
+           COUNT(*) FILTER (WHERE (sell_far & 1) = 0 AND isk_traded_7d > 0 AND ma_trend_pct <= -5.0)::bigint AS down_hubs
     FROM market_region_stats
     WHERE region_id = ANY(sqlc.arg(hub_regions)::bigint[])
       AND (COALESCE(cardinality(sqlc.arg(type_ids)::bigint[]), 0) = 0 OR type_id = ANY(sqlc.arg(type_ids)::bigint[]))
@@ -1028,10 +938,10 @@ WITH c AS (
     FROM market_region_stats s
     JOIN c ON c.type_id = s.type_id
     CROSS JOIN LATERAL (SELECT CASE
-        WHEN COALESCE(s.mover_chg_7v30, s.sell_chg_7d) > 0 THEN
-            GREATEST(0, c.up_hubs - CASE WHEN s.typical_sell > 0 AND s.isk_traded_7d > 0 AND COALESCE(s.mover_chg_7v30, s.sell_chg_7d) >= 5.0 THEN 1 ELSE 0 END)
-        WHEN COALESCE(s.mover_chg_7v30, s.sell_chg_7d) < 0 THEN
-            GREATEST(0, c.down_hubs - CASE WHEN s.typical_sell > 0 AND s.isk_traded_7d > 0 AND COALESCE(s.mover_chg_7v30, s.sell_chg_7d) <= -5.0 THEN 1 ELSE 0 END)
+        WHEN s.ma_trend_pct > 0 THEN
+            GREATEST(0, c.up_hubs - CASE WHEN (s.sell_far & 1) = 0 AND s.isk_traded_7d > 0 AND s.ma_trend_pct >= 5.0 THEN 1 ELSE 0 END)
+        WHEN s.ma_trend_pct < 0 THEN
+            GREATEST(0, c.down_hubs - CASE WHEN (s.sell_far & 1) = 0 AND s.isk_traded_7d > 0 AND s.ma_trend_pct <= -5.0 THEN 1 ELSE 0 END)
         ELSE 0
     END::bigint AS confirmed) v
     WHERE s.region_id = ANY(sqlc.arg(hub_regions)::bigint[])
@@ -1055,26 +965,24 @@ WHERE s.region_id = t.region_id AND s.type_id = t.type_id;
 DELETE FROM market_station_stats
 WHERE region_id = $1;
 -- name: UpsertMarketStationStat :exec
-INSERT INTO market_station_stats (location_id, region_id, type_id, best_sell, best_buy, typical_sell, typical_buy, sell_orders, buy_orders, sell_volume, buy_volume, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+INSERT INTO market_station_stats (location_id, region_id, type_id, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 ON CONFLICT (location_id, type_id) DO UPDATE SET
     region_id    = excluded.region_id,
     best_sell    = excluded.best_sell,
     best_buy     = excluded.best_buy,
-    typical_sell = excluded.typical_sell,
-    typical_buy  = excluded.typical_buy,
     sell_orders  = excluded.sell_orders,
     buy_orders   = excluded.buy_orders,
     sell_volume  = excluded.sell_volume,
     buy_volume   = excluded.buy_volume,
     updated_at   = excluded.updated_at;
 -- name: ListMarketStationStatsByRegion :many
-SELECT location_id, region_id, type_id, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume, updated_at, typical_sell, typical_buy
+SELECT location_id, region_id, type_id, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume, updated_at
 FROM market_station_stats
 WHERE region_id = $1
 ORDER BY location_id, type_id;
 -- name: GetMarketStationStat :one
-SELECT location_id, region_id, type_id, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume, updated_at, typical_sell, typical_buy
+SELECT location_id, region_id, type_id, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume, updated_at
 FROM market_station_stats
 WHERE location_id = $1 AND type_id = $2;
 -- One station's current best sell for each type asked about:
@@ -1104,36 +1012,57 @@ ORDER BY location_id, type_id, is_buy_order;
 -- under it), so the spread is best buy to best sell at the station.
 -- Guards keep that honest at station grain, where two lone orders
 -- can make any gap: three or more orders a side; the best buy under
--- the best sell; the region's long-shot cross-check when the region
--- has typicals (a best sell more than ten times the region's typical
--- sell, or a best buy under a tenth of its typical buy, is a price
--- nobody pays); and a best buy no higher than the region's typical
--- sell, which blocks the high buy order bait (a buy order above what
--- the item sells for, placed to lure sellers). Then the spread
+-- the best sell; the engine's long-shot cross-check when the region
+-- has a value (a best sell more than ten times the value, or a best
+-- buy under a tenth of it, pricing.DegenerateBidRatio, is a price
+-- nobody pays); a best buy no higher than what the item sells for
+-- (the engine's SellRef), which blocks the high buy order bait (a buy
+-- order placed to lure sellers); and neither side of the region
+-- flagged with its best order far from its anchor (schema 204).
+-- Then the spread
 -- floor, the daily-volume floor, and the tradeable size as the least
 -- of what trades, what sellers hold, and what buyers want. The rank
 -- is gross; the page re-ranks net of the viewer's fees on the same
 -- two prices.
+-- With hub_station_id set (Hub Station Only), only the hub station's
+-- rows are read and their prices are the engine's hub-scoped bests
+-- (market_item_prices ask_best / bid_best: sells at the hub station,
+-- buys whose range reaches it, pricing.InHubScope), the buy side sized
+-- by the units near that best (bid_near_vol): a station row's own best
+-- buy misses the ranged buys that reach it.
 SELECT type_id, location_id, best_sell, best_buy, sell_volume, buy_volume, daily_volume
 FROM (
-    SELECT ss.type_id, ss.location_id, ss.best_sell, ss.best_buy,
-           ss.sell_volume, ss.buy_volume,
+    SELECT ss.type_id, ss.location_id,
+           (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.ask_best, 0) ELSE ss.best_sell END)::double precision AS best_sell,
+           (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_best, 0) ELSE ss.best_buy END)::double precision AS best_buy,
+           ss.sell_volume,
+           (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_near_vol, 0) ELSE ss.buy_volume END)::bigint AS buy_volume,
            COALESCE(rs.avg_daily_volume, 0) AS daily_volume,
-           (ss.best_sell - ss.best_buy) * LEAST(COALESCE(rs.avg_daily_volume, 0), ss.sell_volume::double precision, ss.buy_volume::double precision) AS profit
+           ((CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.ask_best, 0) ELSE ss.best_sell END) - (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_best, 0) ELSE ss.best_buy END)) * LEAST(COALESCE(rs.avg_daily_volume, 0), ss.sell_volume::double precision, (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_near_vol, 0) ELSE ss.buy_volume END)::double precision) AS profit
     FROM market_station_stats ss
     LEFT JOIN market_region_stats rs ON rs.region_id = ss.region_id AND rs.type_id = ss.type_id
+    LEFT JOIN market_item_prices p ON p.region_id = ss.region_id AND p.type_id = ss.type_id
     WHERE ss.region_id = $1
-      AND ss.best_buy > 0
-      AND ss.best_sell > ss.best_buy
+      AND (sqlc.arg(hub_station_id)::bigint <= 0 OR ss.location_id = sqlc.arg(hub_station_id)::bigint)
+      AND (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_best, 0) ELSE ss.best_buy END) > 0
+      AND (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.ask_best, 0) ELSE ss.best_sell END) > (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_best, 0) ELSE ss.best_buy END)
       AND ss.sell_orders >= 3
-      AND ss.buy_orders >= 3
-      AND (ss.best_sell - ss.best_buy) / ss.best_buy * 100 >= sqlc.arg(min_spread)
+      AND (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN GREATEST(ss.buy_orders, COALESCE(p.bid_near_orders, 0)) ELSE ss.buy_orders END) >= 3
+      AND ((CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.ask_best, 0) ELSE ss.best_sell END) - (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_best, 0) ELSE ss.best_buy END)) / (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_best, 0) ELSE ss.best_buy END) * 100 >= sqlc.arg(min_spread)
       AND COALESCE(rs.avg_daily_volume, 0) >= sqlc.arg(min_volume)::bigint
       AND (sqlc.arg(min_isk)::double precision <= 0 OR COALESCE(rs.isk_traded_7d, 0) >= sqlc.arg(min_isk)::double precision)
-      AND LEAST(COALESCE(rs.avg_daily_volume, 0), ss.sell_volume::double precision, ss.buy_volume::double precision) > 0
-      AND (COALESCE(rs.typical_sell, 0) <= 0 OR ss.best_sell <= rs.typical_sell * 10)
-      AND (COALESCE(rs.typical_buy, 0) <= 0 OR ss.best_buy * 10 >= rs.typical_buy)
-      AND (COALESCE(rs.typical_sell, 0) <= 0 OR ss.best_buy <= rs.typical_sell)
+      AND LEAST(COALESCE(rs.avg_daily_volume, 0), ss.sell_volume::double precision, (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_near_vol, 0) ELSE ss.buy_volume END)::double precision) > 0
+      AND (COALESCE(p.mark, 0) <= 0 OR (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.ask_best, 0) ELSE ss.best_sell END) <= p.mark * 10)
+      AND (COALESCE(p.mark, 0) <= 0 OR (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_best, 0) ELSE ss.best_buy END) >= 0.1 * p.mark)
+      AND (COALESCE(p.sell, 0) <= 0 OR (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_best, 0) ELSE ss.best_buy END) <= p.sell)
+      AND (COALESCE(rs.sell_far, 0) & 2) = 0
+      AND (COALESCE(rs.buy_far, 0) & 2) = 0
+      AND (p.type_id IS NULL OR (
+          p.sell_near_orders >= 2 AND p.buy_near_orders >= 2
+          AND p.sell_trust >= 0.25 AND p.buy_trust >= 0.25
+          AND (p.sell <= 0 OR ABS(p.raw_best_sell - p.sell) / p.sell <= 0.25)
+          AND (p.buy <= 0 OR ABS(p.raw_best_buy - p.buy) / p.buy <= 0.25)
+      ))
 ) ranked
 ORDER BY profit DESC, type_id, location_id
 LIMIT sqlc.arg(row_cap)::bigint;
@@ -1150,16 +1079,20 @@ FROM market_region_stats WHERE region_id = $1;
 -- name: ListTradefinderRoutes :many
 -- The tradefinder's routes, computed and ranked in SQL: one
 -- bounded read of at most tradefinderRowCap rows. A route buys
--- from the origin's sell orders at its best sell and sells in the
--- destination either listed at its best sell (instant = 0) or
--- instantly into its best buy (instant = 1). Fresh figures on both
+-- from the origin hub's best sell order and sells in the
+-- destination either listed at its hub's best sell (instant = 0)
+-- or instantly into its hub's best buy (instant = 1): the engine's
+-- best orders (market_item_prices ask_best, bid_best), the same
+-- orders the page's book walks read; the blended references only
+-- guard against joke books. Fresh figures on both
 -- sides (3-day rule), margin above zero and over the margin-%
 -- floor, long-shot routes (destination over ten times the origin)
 -- only on opt-in, the destination passing the shared activity
 -- floors (floor_isk ISK traded and floor_trades trades a day over
 -- 7 days) and the sold-per-day floor, and the movable size as the
 -- lesser of what the destination sells a day and the stock on sale
--- in the origin. Each endpoint resolves per type: the endpoint
+-- in the origin, and neither price from a side flagged with its best
+-- order far from its anchor (schema 204). Each endpoint resolves per type: the endpoint
 -- region's own row, or -- where the region carries no row for the
 -- type -- the type's row on ESI's global market (global_region),
 -- which is that type's own book (PLEX trades there, not in any
@@ -1168,8 +1101,8 @@ FROM market_region_stats WHERE region_id = $1;
 -- The rank is gross; the page re-ranks net of fees on the same
 -- two prices.
 SELECT o.type_id,
-       o.best_sell AS origin_price,
-       (CASE WHEN sqlc.arg(instant)::bigint = 1 THEN d.best_buy ELSE d.best_sell END)::double precision AS dest_price,
+       op.ask_best AS origin_price,
+       (CASE WHEN sqlc.arg(instant)::bigint = 1 THEN dp.bid_best ELSE dp.ask_best END)::double precision AS dest_price,
        d.avg_daily_volume AS dest_daily_volume,
        o.sell_volume AS origin_sell_volume
 FROM market_region_stats o
@@ -1179,20 +1112,28 @@ JOIN market_region_stats d
  AND (d.region_id = sqlc.arg(dest_region)
       OR NOT EXISTS (SELECT 1 FROM market_region_stats dd
                      WHERE dd.region_id = sqlc.arg(dest_region) AND dd.type_id = o.type_id))
+JOIN market_item_prices op ON op.region_id = o.region_id AND op.type_id = o.type_id
+JOIN market_item_prices dp ON dp.region_id = d.region_id AND dp.type_id = d.type_id
 WHERE o.region_id IN (sqlc.arg(origin_region), sqlc.arg(global_region))
   AND (o.region_id = sqlc.arg(origin_region)
        OR NOT EXISTS (SELECT 1 FROM market_region_stats oo
                       WHERE oo.region_id = sqlc.arg(origin_region) AND oo.type_id = o.type_id))
-  AND o.best_sell > 0 AND (CASE WHEN sqlc.arg(instant)::bigint = 1 THEN d.best_buy ELSE d.best_sell END) > o.best_sell
-  AND (sqlc.arg(include_lowball)::bigint = 1 OR (CASE WHEN sqlc.arg(instant)::bigint = 1 THEN d.best_buy ELSE d.best_sell END) <= o.best_sell * 10)
-  AND ((CASE WHEN sqlc.arg(instant)::bigint = 1 THEN d.best_buy ELSE d.best_sell END) - o.best_sell) / o.best_sell * 100 >= sqlc.arg(min_margin)
+  AND op.ask_best > 0 AND (CASE WHEN sqlc.arg(instant)::bigint = 1 THEN dp.bid_best ELSE dp.ask_best END) > op.ask_best
+  AND (o.sell_far & 2) = 0
+  AND ((CASE WHEN sqlc.arg(instant)::bigint = 1 THEN d.buy_far ELSE d.sell_far END) & 2) = 0
+  AND (op.type_id IS NULL OR (op.sell_near_orders >= 2 AND op.sell_trust >= 0.25 AND (op.sell <= 0 OR ABS(op.raw_best_sell - op.sell) / op.sell <= 0.25)))
+  AND (dp.type_id IS NULL OR (CASE WHEN sqlc.arg(instant)::bigint = 1
+        THEN dp.buy_near_orders >= 2 AND dp.buy_trust >= 0.25 AND (dp.buy <= 0 OR ABS(dp.raw_best_buy - dp.buy) / dp.buy <= 0.25)
+        ELSE dp.sell_near_orders >= 2 AND dp.sell_trust >= 0.25 AND (dp.sell <= 0 OR ABS(dp.raw_best_sell - dp.sell) / dp.sell <= 0.25) END))
+  AND (sqlc.arg(include_lowball)::bigint = 1 OR (CASE WHEN sqlc.arg(instant)::bigint = 1 THEN dp.bid_best ELSE dp.ask_best END) <= op.ask_best * 10)
+  AND ((CASE WHEN sqlc.arg(instant)::bigint = 1 THEN dp.bid_best ELSE dp.ask_best END) - op.ask_best) / op.ask_best * 100 >= sqlc.arg(min_margin)
   AND d.avg_daily_volume >= sqlc.arg(min_volume)::bigint
   AND (sqlc.arg(min_isk)::double precision <= 0 OR d.isk_traded_7d >= sqlc.arg(min_isk)::double precision)
   AND d.isk_traded_7d >= sqlc.arg(floor_isk)::double precision
   AND d.avg_orders_7d >= sqlc.arg(floor_trades)::double precision
   AND LEAST(d.avg_daily_volume, o.sell_volume::double precision) > 0
   AND o.updated_at >= sqlc.arg(cutoff) AND d.updated_at >= sqlc.arg(cutoff)
-ORDER BY ((CASE WHEN sqlc.arg(instant)::bigint = 1 THEN d.best_buy ELSE d.best_sell END) - o.best_sell) * LEAST(d.avg_daily_volume, o.sell_volume::double precision) DESC, o.type_id
+ORDER BY ((CASE WHEN sqlc.arg(instant)::bigint = 1 THEN dp.bid_best ELSE dp.ask_best END) - op.ask_best) * LEAST(d.avg_daily_volume, o.sell_volume::double precision) DESC, o.type_id
 LIMIT sqlc.arg(row_cap)::bigint;
 -- name: ListTradefinderPendingRoutes :many
 -- Routes that pass every price rule but have no sold-per-day
@@ -1202,8 +1143,8 @@ LIMIT sqlc.arg(row_cap)::bigint;
 -- stock on sale as a rough potential. Prices and endpoint rows
 -- resolve exactly as in ListTradefinderRoutes.
 SELECT o.type_id,
-       o.best_sell AS origin_price,
-       (CASE WHEN sqlc.arg(instant)::bigint = 1 THEN d.best_buy ELSE d.best_sell END)::double precision AS dest_price
+       op.ask_best AS origin_price,
+       (CASE WHEN sqlc.arg(instant)::bigint = 1 THEN dp.bid_best ELSE dp.ask_best END)::double precision AS dest_price
 FROM market_region_stats o
 JOIN market_region_stats d
   ON d.type_id = o.type_id
@@ -1211,17 +1152,25 @@ JOIN market_region_stats d
  AND (d.region_id = sqlc.arg(dest_region)
       OR NOT EXISTS (SELECT 1 FROM market_region_stats dd
                      WHERE dd.region_id = sqlc.arg(dest_region) AND dd.type_id = o.type_id))
+JOIN market_item_prices op ON op.region_id = o.region_id AND op.type_id = o.type_id
+JOIN market_item_prices dp ON dp.region_id = d.region_id AND dp.type_id = d.type_id
 WHERE o.region_id IN (sqlc.arg(origin_region), sqlc.arg(global_region))
   AND (o.region_id = sqlc.arg(origin_region)
        OR NOT EXISTS (SELECT 1 FROM market_region_stats oo
                       WHERE oo.region_id = sqlc.arg(origin_region) AND oo.type_id = o.type_id))
-  AND o.best_sell > 0 AND (CASE WHEN sqlc.arg(instant)::bigint = 1 THEN d.best_buy ELSE d.best_sell END) > o.best_sell
-  AND (sqlc.arg(include_lowball)::bigint = 1 OR (CASE WHEN sqlc.arg(instant)::bigint = 1 THEN d.best_buy ELSE d.best_sell END) <= o.best_sell * 10)
-  AND ((CASE WHEN sqlc.arg(instant)::bigint = 1 THEN d.best_buy ELSE d.best_sell END) - o.best_sell) / o.best_sell * 100 >= sqlc.arg(min_margin)
+  AND op.ask_best > 0 AND (CASE WHEN sqlc.arg(instant)::bigint = 1 THEN dp.bid_best ELSE dp.ask_best END) > op.ask_best
+  AND (o.sell_far & 2) = 0
+  AND ((CASE WHEN sqlc.arg(instant)::bigint = 1 THEN d.buy_far ELSE d.sell_far END) & 2) = 0
+  AND (op.type_id IS NULL OR (op.sell_near_orders >= 2 AND op.sell_trust >= 0.25 AND (op.sell <= 0 OR ABS(op.raw_best_sell - op.sell) / op.sell <= 0.25)))
+  AND (dp.type_id IS NULL OR (CASE WHEN sqlc.arg(instant)::bigint = 1
+        THEN dp.buy_near_orders >= 2 AND dp.buy_trust >= 0.25 AND (dp.buy <= 0 OR ABS(dp.raw_best_buy - dp.buy) / dp.buy <= 0.25)
+        ELSE dp.sell_near_orders >= 2 AND dp.sell_trust >= 0.25 AND (dp.sell <= 0 OR ABS(dp.raw_best_sell - dp.sell) / dp.sell <= 0.25) END))
+  AND (sqlc.arg(include_lowball)::bigint = 1 OR (CASE WHEN sqlc.arg(instant)::bigint = 1 THEN dp.bid_best ELSE dp.ask_best END) <= op.ask_best * 10)
+  AND ((CASE WHEN sqlc.arg(instant)::bigint = 1 THEN dp.bid_best ELSE dp.ask_best END) - op.ask_best) / op.ask_best * 100 >= sqlc.arg(min_margin)
   AND d.avg_daily_volume = 0
   AND o.sell_volume > 0
   AND o.updated_at >= sqlc.arg(cutoff) AND d.updated_at >= sqlc.arg(cutoff)
-ORDER BY ((CASE WHEN sqlc.arg(instant)::bigint = 1 THEN d.best_buy ELSE d.best_sell END) - o.best_sell) * o.sell_volume::double precision DESC, o.type_id
+ORDER BY ((CASE WHEN sqlc.arg(instant)::bigint = 1 THEN dp.bid_best ELSE dp.ask_best END) - op.ask_best) * o.sell_volume::double precision DESC, o.type_id
 LIMIT sqlc.arg(row_cap)::bigint;
 -- name: SetMarketRegionStatHistoryFigures :execrows
 -- Many pairs' history figures in one statement, worked out from the
@@ -1233,8 +1182,6 @@ UPDATE market_region_stats s SET
     avg_daily_volume_30d = f.avg_daily_volume_30d,
     sell_median_7d       = f.sell_median_7d,
     sell_median_30d      = f.sell_median_30d,
-    mover_chg_7v30       = CASE WHEN f.sell_median_7d > 0 AND f.sell_median_30d > 0
-                                THEN (f.sell_median_7d - f.sell_median_30d) / f.sell_median_30d * 100.0 END,
     mover_hold_days      = f.hold_days,
     isk_traded_7d        = f.isk_traded_7d,
     avg_orders_7d        = f.avg_orders_7d,
@@ -1242,14 +1189,21 @@ UPDATE market_region_stats s SET
     avg_vol_30d          = f.avg_vol_30d,
     traded_avg_30d       = f.traded_avg_30d,
     traded_avg_prev7d    = f.traded_avg_prev7d,
-    mover_score          = CASE WHEN f.sell_median_7d > 0 AND f.sell_median_30d > 0
-                                THEN ABS((f.sell_median_7d - f.sell_median_30d) / f.sell_median_30d * 100.0) * LN(1.0 + GREATEST(f.isk_traded_7d, 0)) END,
+    traded_avg_7d        = f.traded_avg_7d,
+    ma_trend_pct         = CASE WHEN f.traded_avg_30d > 0 AND f.traded_avg_7d > 0
+                                THEN (f.traded_avg_7d - f.traded_avg_30d) / f.traded_avg_30d * 100.0 END,
+    volatility_30d       = CASE WHEN f.has_volatility THEN f.volatility_30d END,
     isk_move_7d          = CASE WHEN f.sell_median_7d > 0 AND f.sell_median_30d > 0
                                 THEN ABS(f.sell_median_7d - f.sell_median_30d) * GREATEST(f.avg_vol_7d, 0)
                                 ELSE 0 END,
-    daily_spread_profit  = CASE WHEN s.typical_buy > 0 AND s.typical_sell > s.typical_buy
-                                THEN (s.typical_sell - s.typical_buy) * LEAST(GREATEST(f.avg_vol_7d, 0), s.sell_volume::double precision, s.buy_volume::double precision)
-                                ELSE 0 END
+    -- What a station trader clears a day at the hub's best orders
+    -- (the engine's ask_best and bid_best), never the typical medians.
+    daily_spread_profit  = COALESCE((SELECT CASE WHEN p.bid_best > 0 AND p.ask_best > p.bid_best
+                                     -- a joke bid (under a tenth of the value, pricing.DegenerateBidRatio)
+                                     -- is no buyer: no spread to clear
+                                     AND p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best)
+                                THEN (p.ask_best - p.bid_best) * LEAST(GREATEST(f.avg_vol_7d, 0), s.sell_volume::double precision, s.buy_volume::double precision) END
+                                FROM market_item_prices p WHERE p.region_id = s.region_id AND p.type_id = s.type_id), 0)
 FROM (
     SELECT unnest(sqlc.arg(region_ids)::bigint[]) AS region_id, unnest(sqlc.arg(type_ids)::bigint[]) AS type_id,
            unnest(sqlc.arg(avg_daily_volumes)::float8[]) AS avg_daily_volume,
@@ -1262,17 +1216,22 @@ FROM (
            unnest(sqlc.arg(avg_vols_7d)::float8[]) AS avg_vol_7d,
            unnest(sqlc.arg(avg_vols_30d)::float8[]) AS avg_vol_30d,
            unnest(sqlc.arg(traded_avgs_30d)::float8[]) AS traded_avg_30d,
-           unnest(sqlc.arg(traded_avgs_prev7d)::float8[]) AS traded_avg_prev7d
+           unnest(sqlc.arg(traded_avgs_prev7d)::float8[]) AS traded_avg_prev7d,
+           unnest(sqlc.arg(traded_avgs_7d)::float8[]) AS traded_avg_7d,
+           unnest(sqlc.arg(volatilities_30d)::float8[]) AS volatility_30d,
+           unnest(sqlc.arg(has_volatilities)::bool[]) AS has_volatility
 ) f
 WHERE s.region_id = f.region_id AND s.type_id = f.type_id
   -- only_changed leaves a row whose history figures are already these
   -- (a sweep passes false: its book moves the spread profit).
   AND (NOT sqlc.arg(only_changed)::boolean OR
        (s.avg_daily_volume, s.avg_daily_volume_30d, s.sell_median_7d, s.sell_median_30d, s.mover_hold_days,
-        s.isk_traded_7d, s.avg_orders_7d, s.avg_vol_7d, s.avg_vol_30d, s.traded_avg_30d, s.traded_avg_prev7d)
+        s.isk_traded_7d, s.avg_orders_7d, s.avg_vol_7d, s.avg_vol_30d, s.traded_avg_30d, s.traded_avg_prev7d,
+        s.traded_avg_7d, s.volatility_30d)
        IS DISTINCT FROM
        (f.avg_daily_volume, f.avg_daily_volume_30d, f.sell_median_7d, f.sell_median_30d, f.hold_days,
-        f.isk_traded_7d, f.avg_orders_7d, f.avg_vol_7d, f.avg_vol_30d, f.traded_avg_30d, f.traded_avg_prev7d));
+        f.isk_traded_7d, f.avg_orders_7d, f.avg_vol_7d, f.avg_vol_30d, f.traded_avg_30d, f.traded_avg_prev7d,
+        f.traded_avg_7d, CASE WHEN f.has_volatility THEN f.volatility_30d END));
 -- name: RefreshMarketRegionStatAvgVolume :exec
 -- Recomputes one region stat's traded-volume, traded-price medians,
 -- hold days, and mover-activity figures from its stored history right
@@ -1307,10 +1266,14 @@ agg AS (
                FILTER (WHERE h.date >= to_char(hr.ref_date - 13, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date - 7, 'YYYY-MM-DD'))
                / NULLIF(SUM(h.volume::double precision)
                FILTER (WHERE h.date >= to_char(hr.ref_date - 13, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date - 7, 'YYYY-MM-DD')), 0), 0)::double precision AS traded_avg_prev7d,
-           COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY h.average)
-               FILTER (WHERE h.average > 0 AND h.date >= to_char(hr.ref_date - 6, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0)::double precision AS sell_median_7d,
-           COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY h.average)
-               FILTER (WHERE h.average > 0 AND h.date >= to_char(hr.ref_date - 29, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0)::double precision AS sell_median_30d
+           COALESCE(SUM(h.volume::double precision * h.average)
+               FILTER (WHERE h.date >= to_char(hr.ref_date - 6, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD'))
+               / NULLIF(SUM(h.volume::double precision)
+               FILTER (WHERE h.date >= to_char(hr.ref_date - 6, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0), 0)::double precision AS traded_avg_7d,
+           COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY CASE WHEN h.highest > 0 AND h.lowest > 0 THEN 0.5 * (h.highest + h.lowest) ELSE h.average END)
+               FILTER (WHERE (CASE WHEN h.highest > 0 AND h.lowest > 0 THEN 0.5 * (h.highest + h.lowest) ELSE h.average END) > 0 AND h.date >= to_char(hr.ref_date - 6, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0)::double precision AS sell_median_7d,
+           COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY CASE WHEN h.highest > 0 AND h.lowest > 0 THEN 0.5 * (h.highest + h.lowest) ELSE h.average END)
+               FILTER (WHERE (CASE WHEN h.highest > 0 AND h.lowest > 0 THEN 0.5 * (h.highest + h.lowest) ELSE h.average END) > 0 AND h.date >= to_char(hr.ref_date - 29, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0)::double precision AS sell_median_30d
     FROM hr
     LEFT JOIN market_history h
       ON h.region_id = sqlc.arg(region_id)
@@ -1318,12 +1281,28 @@ agg AS (
      AND hr.max_date IS NOT NULL
      AND h.date >= to_char(LEAST(hr.ref_date - 29, hr.max_date - 29), 'YYYY-MM-DD')
 ),
+-- Volatility: the sample standard deviation of log returns of the ESI
+-- daily traded average over the 30-day window, days with no trades
+-- skipped, needing 7 traded days (schema 220).
+vol AS (
+    SELECT CASE WHEN COUNT(*) >= 7 THEN STDDEV_SAMP(x.r) * 100.0 END::double precision AS volatility_30d
+    FROM (
+        SELECT LN(h.average / LAG(h.average) OVER (ORDER BY h.date)) AS r
+        FROM hr
+        JOIN market_history h
+          ON h.region_id = sqlc.arg(region_id) AND h.type_id = sqlc.arg(type_id)
+         AND h.date >= to_char(hr.ref_date - 29, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')
+         AND h.volume > 0 AND h.average > 0
+    ) x
+),
+-- Hold days: of the window's last 7 days, those whose traded average sits
+-- past the midpoint of MA30 and MA7 on MA7's side (the stored MA trend).
 hold AS (
     SELECT COALESCE(COUNT(*) FILTER (WHERE
-               (agg.sell_median_7d > agg.sell_median_30d
-                AND h.average >= agg.sell_median_30d + 0.5 * (agg.sell_median_7d - agg.sell_median_30d))
-            OR (agg.sell_median_7d < agg.sell_median_30d
-                AND h.average <= agg.sell_median_30d + 0.5 * (agg.sell_median_7d - agg.sell_median_30d))
+               (agg.traded_avg_7d > agg.traded_avg_30d
+                AND h.average >= agg.traded_avg_30d + 0.5 * (agg.traded_avg_7d - agg.traded_avg_30d))
+            OR (agg.traded_avg_7d < agg.traded_avg_30d
+                AND h.average <= agg.traded_avg_30d + 0.5 * (agg.traded_avg_7d - agg.traded_avg_30d))
            ), 0)::bigint AS hold_days
     FROM hr
     CROSS JOIN agg
@@ -1333,17 +1312,15 @@ hold AS (
      AND hr.max_date IS NOT NULL
      AND h.date >= to_char(hr.ref_date - 6, 'YYYY-MM-DD')
      AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')
-     AND h.average > 0
-     AND agg.sell_median_7d > 0
-     AND agg.sell_median_30d > 0
+     AND h.volume > 0 AND h.average > 0
+     AND agg.traded_avg_7d > 0
+     AND agg.traded_avg_30d > 0
 )
 UPDATE market_region_stats s SET
     avg_daily_volume     = agg.avg_daily_volume,
     avg_daily_volume_30d = agg.avg_daily_volume_30d,
     sell_median_7d       = agg.sell_median_7d,
     sell_median_30d      = agg.sell_median_30d,
-    mover_chg_7v30       = CASE WHEN agg.sell_median_7d > 0 AND agg.sell_median_30d > 0
-                                THEN (agg.sell_median_7d - agg.sell_median_30d) / agg.sell_median_30d * 100.0 END,
     mover_hold_days      = hold.hold_days,
     isk_traded_7d        = agg.isk_traded_7d,
     avg_orders_7d        = agg.avg_orders_7d,
@@ -1351,70 +1328,111 @@ UPDATE market_region_stats s SET
     avg_vol_30d          = agg.avg_vol_30d,
     traded_avg_30d       = agg.traded_avg_30d,
     traded_avg_prev7d    = agg.traded_avg_prev7d,
-    mover_score          = CASE WHEN agg.sell_median_7d > 0 AND agg.sell_median_30d > 0
-                                THEN ABS((agg.sell_median_7d - agg.sell_median_30d) / agg.sell_median_30d * 100.0) * LN(1.0 + GREATEST(agg.isk_traded_7d, 0)) END,
+    traded_avg_7d        = agg.traded_avg_7d,
+    ma_trend_pct         = CASE WHEN agg.traded_avg_30d > 0 AND agg.traded_avg_7d > 0
+                                THEN (agg.traded_avg_7d - agg.traded_avg_30d) / agg.traded_avg_30d * 100.0 END,
+    volatility_30d       = vol.volatility_30d,
     isk_move_7d          = CASE WHEN agg.sell_median_7d > 0 AND agg.sell_median_30d > 0
                                 THEN ABS(agg.sell_median_7d - agg.sell_median_30d) * GREATEST(agg.avg_vol_7d, 0)
                                 ELSE 0 END,
-    daily_spread_profit  = CASE WHEN s.typical_buy > 0 AND s.typical_sell > s.typical_buy
-                                THEN (s.typical_sell - s.typical_buy) * LEAST(GREATEST(agg.avg_vol_7d, 0), s.sell_volume::double precision, s.buy_volume::double precision)
-                                ELSE 0 END
-FROM agg, hold
+    -- What a station trader clears a day at the hub's best orders
+    -- (the engine's ask_best and bid_best), never the typical medians.
+    daily_spread_profit  = COALESCE((SELECT CASE WHEN p.bid_best > 0 AND p.ask_best > p.bid_best
+                                     -- a joke bid (under a tenth of the value, pricing.DegenerateBidRatio)
+                                     -- is no buyer: no spread to clear
+                                     AND p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best)
+                                THEN (p.ask_best - p.bid_best) * LEAST(GREATEST(agg.avg_vol_7d, 0), s.sell_volume::double precision, s.buy_volume::double precision) END
+                                FROM market_item_prices p WHERE p.region_id = s.region_id AND p.type_id = s.type_id), 0)
+FROM agg, hold, vol
 WHERE s.region_id = sqlc.arg(region_id) AND s.type_id = sqlc.arg(type_id);
 -- name: RefreshMarketRegionStatAvgVolumes :execrows
 -- RefreshMarketRegionStatAvgVolume for several types of one region (an
 -- empty list means every type with history) in one statement, updating traded-volume, traded medians, hold days,
 -- and mover-activity metrics for rows whose figures changed.
 WITH hr AS (
-    SELECT m.type_id,
-           CASE WHEN MAX(m.date)::date >= (now() AT TIME ZONE 'UTC')::date - 2
-                 AND MAX(m.date)::date <= (now() AT TIME ZONE 'UTC')::date
-                THEN MAX(m.date)::date
+    -- The newest stored day of each item the region has a stats row
+    -- for (the rows this statement updates): one backward probe of the
+    -- primary key per item, not a pass over the region's whole history.
+    SELECT st.type_id,
+           CASE WHEN mx.max_date >= (now() AT TIME ZONE 'UTC')::date - 2
+                 AND mx.max_date <= (now() AT TIME ZONE 'UTC')::date
+                THEN mx.max_date
                 ELSE (now() AT TIME ZONE 'UTC')::date - 1
            END AS ref_date,
-           MAX(m.date)::date AS max_date
-    FROM market_history m
-    WHERE m.region_id = sqlc.arg(region_id) AND (COALESCE(cardinality(sqlc.arg(type_ids)::bigint[]), 0) = 0 OR m.type_id = ANY(sqlc.arg(type_ids)::bigint[]))
-    GROUP BY m.type_id
+           mx.max_date
+    FROM market_region_stats st
+    CROSS JOIN LATERAL (
+        SELECT m.date::date AS max_date
+        FROM market_history m
+        WHERE m.region_id = st.region_id AND m.type_id = st.type_id
+        ORDER BY m.date DESC
+        LIMIT 1
+    ) mx
+    WHERE st.region_id = sqlc.arg(region_id) AND (COALESCE(cardinality(sqlc.arg(type_ids)::bigint[]), 0) = 0 OR st.type_id = ANY(sqlc.arg(type_ids)::bigint[]))
 ),
 agg AS (
-    SELECT h.type_id,
-           COALESCE(AVG(h.volume) FILTER (WHERE h.date >= to_char(hr.max_date - 6, 'YYYY-MM-DD')), 0)::double precision AS avg_daily_volume,
-           COALESCE(AVG(h.volume) FILTER (WHERE h.date >= to_char(hr.max_date - 29, 'YYYY-MM-DD')), 0)::double precision AS avg_daily_volume_30d,
-           COALESCE(SUM(h.volume::double precision * h.average)
-               FILTER (WHERE h.date >= to_char(hr.ref_date - 6, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0)::double precision / 7.0 AS isk_traded_7d,
-           COALESCE(SUM(h.order_count::double precision)
-               FILTER (WHERE h.date >= to_char(hr.ref_date - 6, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0)::double precision / 7.0 AS avg_orders_7d,
-           COALESCE(SUM(h.volume::double precision)
-               FILTER (WHERE h.date >= to_char(hr.ref_date - 6, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0)::double precision / 7.0 AS avg_vol_7d,
-           COALESCE(SUM(h.volume::double precision)
-               FILTER (WHERE h.date >= to_char(hr.ref_date - 29, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0)::double precision / 30.0 AS avg_vol_30d,
-           COALESCE(SUM(h.volume::double precision * h.average)
-               FILTER (WHERE h.date >= to_char(hr.ref_date - 29, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD'))
-               / NULLIF(SUM(h.volume::double precision)
-               FILTER (WHERE h.date >= to_char(hr.ref_date - 29, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0), 0)::double precision AS traded_avg_30d,
-           COALESCE(SUM(h.volume::double precision * h.average)
-               FILTER (WHERE h.date >= to_char(hr.ref_date - 13, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date - 7, 'YYYY-MM-DD'))
-               / NULLIF(SUM(h.volume::double precision)
-               FILTER (WHERE h.date >= to_char(hr.ref_date - 13, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date - 7, 'YYYY-MM-DD')), 0), 0)::double precision AS traded_avg_prev7d,
-           COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY h.average)
-               FILTER (WHERE h.average > 0 AND h.date >= to_char(hr.ref_date - 6, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0)::double precision AS sell_median_7d,
-           COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY h.average)
-               FILTER (WHERE h.average > 0 AND h.date >= to_char(hr.ref_date - 29, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0)::double precision AS sell_median_30d
-    FROM market_history h
-    JOIN hr ON hr.type_id = h.type_id
-    WHERE h.region_id = sqlc.arg(region_id)
-      AND (COALESCE(cardinality(sqlc.arg(type_ids)::bigint[]), 0) = 0 OR h.type_id = ANY(sqlc.arg(type_ids)::bigint[]))
-      AND h.date >= to_char(LEAST(hr.ref_date - 29, hr.max_date - 29), 'YYYY-MM-DD')
-    GROUP BY h.type_id
+    -- Each item's window by a range of the primary key (about 30 rows
+    -- an item), not a scan of the region's whole history.
+    SELECT hr.type_id, w.*
+    FROM hr
+    CROSS JOIN LATERAL (
+        SELECT
+               COALESCE(AVG(h.volume) FILTER (WHERE h.date >= to_char(hr.max_date - 6, 'YYYY-MM-DD')), 0)::double precision AS avg_daily_volume,
+               COALESCE(AVG(h.volume) FILTER (WHERE h.date >= to_char(hr.max_date - 29, 'YYYY-MM-DD')), 0)::double precision AS avg_daily_volume_30d,
+               COALESCE(SUM(h.volume::double precision * h.average)
+                   FILTER (WHERE h.date >= to_char(hr.ref_date - 6, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0)::double precision / 7.0 AS isk_traded_7d,
+               COALESCE(SUM(h.order_count::double precision)
+                   FILTER (WHERE h.date >= to_char(hr.ref_date - 6, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0)::double precision / 7.0 AS avg_orders_7d,
+               COALESCE(SUM(h.volume::double precision)
+                   FILTER (WHERE h.date >= to_char(hr.ref_date - 6, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0)::double precision / 7.0 AS avg_vol_7d,
+               COALESCE(SUM(h.volume::double precision)
+                   FILTER (WHERE h.date >= to_char(hr.ref_date - 29, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0)::double precision / 30.0 AS avg_vol_30d,
+               COALESCE(SUM(h.volume::double precision * h.average)
+                   FILTER (WHERE h.date >= to_char(hr.ref_date - 29, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD'))
+                   / NULLIF(SUM(h.volume::double precision)
+                   FILTER (WHERE h.date >= to_char(hr.ref_date - 29, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0), 0)::double precision AS traded_avg_30d,
+               COALESCE(SUM(h.volume::double precision * h.average)
+                   FILTER (WHERE h.date >= to_char(hr.ref_date - 13, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date - 7, 'YYYY-MM-DD'))
+                   / NULLIF(SUM(h.volume::double precision)
+                   FILTER (WHERE h.date >= to_char(hr.ref_date - 13, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date - 7, 'YYYY-MM-DD')), 0), 0)::double precision AS traded_avg_prev7d,
+               COALESCE(SUM(h.volume::double precision * h.average)
+                   FILTER (WHERE h.date >= to_char(hr.ref_date - 6, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD'))
+                   / NULLIF(SUM(h.volume::double precision)
+                   FILTER (WHERE h.date >= to_char(hr.ref_date - 6, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0), 0)::double precision AS traded_avg_7d,
+               COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY CASE WHEN h.highest > 0 AND h.lowest > 0 THEN 0.5 * (h.highest + h.lowest) ELSE h.average END)
+                   FILTER (WHERE (CASE WHEN h.highest > 0 AND h.lowest > 0 THEN 0.5 * (h.highest + h.lowest) ELSE h.average END) > 0 AND h.date >= to_char(hr.ref_date - 6, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0)::double precision AS sell_median_7d,
+               COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY CASE WHEN h.highest > 0 AND h.lowest > 0 THEN 0.5 * (h.highest + h.lowest) ELSE h.average END)
+                   FILTER (WHERE (CASE WHEN h.highest > 0 AND h.lowest > 0 THEN 0.5 * (h.highest + h.lowest) ELSE h.average END) > 0 AND h.date >= to_char(hr.ref_date - 29, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')), 0)::double precision AS sell_median_30d
+        FROM market_history h
+        WHERE h.region_id = sqlc.arg(region_id) AND h.type_id = hr.type_id
+          AND h.date >= to_char(LEAST(hr.ref_date - 29, hr.max_date - 29), 'YYYY-MM-DD')
+        HAVING COUNT(*) > 0
+    ) w
 ),
+-- Volatility per item (schema 220): log returns of the ESI daily traded
+-- average over its 30-day window, days with no trades skipped, needing
+-- 7 traded days.
+vol AS (
+    SELECT x.type_id, CASE WHEN COUNT(*) >= 7 THEN STDDEV_SAMP(x.r) * 100.0 END::double precision AS volatility_30d
+    FROM (
+        SELECT h.type_id, LN(h.average / LAG(h.average) OVER (PARTITION BY h.type_id ORDER BY h.date)) AS r
+        FROM market_history h
+        JOIN hr ON hr.type_id = h.type_id
+        WHERE h.region_id = sqlc.arg(region_id)
+          AND h.date >= to_char(hr.ref_date - 29, 'YYYY-MM-DD') AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')
+          AND h.volume > 0 AND h.average > 0
+    ) x
+    GROUP BY x.type_id
+),
+-- Hold days: of the window's last 7 days, those whose traded average sits
+-- past the midpoint of MA30 and MA7 on MA7's side (the stored MA trend).
 hold AS (
     SELECT h.type_id,
            COUNT(*) FILTER (WHERE
-               (agg.sell_median_7d > agg.sell_median_30d
-                AND h.average >= agg.sell_median_30d + 0.5 * (agg.sell_median_7d - agg.sell_median_30d))
-            OR (agg.sell_median_7d < agg.sell_median_30d
-                AND h.average <= agg.sell_median_30d + 0.5 * (agg.sell_median_7d - agg.sell_median_30d))
+               (agg.traded_avg_7d > agg.traded_avg_30d
+                AND h.average >= agg.traded_avg_30d + 0.5 * (agg.traded_avg_7d - agg.traded_avg_30d))
+            OR (agg.traded_avg_7d < agg.traded_avg_30d
+                AND h.average <= agg.traded_avg_30d + 0.5 * (agg.traded_avg_7d - agg.traded_avg_30d))
            )::bigint AS hold_days
     FROM market_history h
     JOIN hr ON hr.type_id = h.type_id
@@ -1423,9 +1441,9 @@ hold AS (
       AND (COALESCE(cardinality(sqlc.arg(type_ids)::bigint[]), 0) = 0 OR h.type_id = ANY(sqlc.arg(type_ids)::bigint[]))
       AND h.date >= to_char(hr.ref_date - 6, 'YYYY-MM-DD')
       AND h.date <= to_char(hr.ref_date, 'YYYY-MM-DD')
-      AND h.average > 0
-      AND agg.sell_median_7d > 0
-      AND agg.sell_median_30d > 0
+      AND h.volume > 0 AND h.average > 0
+      AND agg.traded_avg_7d > 0
+      AND agg.traded_avg_30d > 0
     GROUP BY h.type_id
 )
 UPDATE market_region_stats s SET
@@ -1433,8 +1451,6 @@ UPDATE market_region_stats s SET
     avg_daily_volume_30d = v.avg_daily_volume_30d,
     sell_median_7d       = v.sell_median_7d,
     sell_median_30d      = v.sell_median_30d,
-    mover_chg_7v30       = CASE WHEN v.sell_median_7d > 0 AND v.sell_median_30d > 0
-                                THEN (v.sell_median_7d - v.sell_median_30d) / v.sell_median_30d * 100.0 END,
     mover_hold_days      = v.hold_days,
     isk_traded_7d        = v.isk_traded_7d,
     avg_orders_7d        = v.avg_orders_7d,
@@ -1442,22 +1458,30 @@ UPDATE market_region_stats s SET
     avg_vol_30d          = v.avg_vol_30d,
     traded_avg_30d       = v.traded_avg_30d,
     traded_avg_prev7d    = v.traded_avg_prev7d,
-    mover_score          = CASE WHEN v.sell_median_7d > 0 AND v.sell_median_30d > 0
-                                THEN ABS((v.sell_median_7d - v.sell_median_30d) / v.sell_median_30d * 100.0) * LN(1.0 + GREATEST(v.isk_traded_7d, 0)) END,
+    traded_avg_7d        = v.traded_avg_7d,
+    ma_trend_pct         = CASE WHEN v.traded_avg_30d > 0 AND v.traded_avg_7d > 0
+                                THEN (v.traded_avg_7d - v.traded_avg_30d) / v.traded_avg_30d * 100.0 END,
+    volatility_30d       = v.volatility_30d,
     isk_move_7d          = CASE WHEN v.sell_median_7d > 0 AND v.sell_median_30d > 0
                                 THEN ABS(v.sell_median_7d - v.sell_median_30d) * GREATEST(v.avg_vol_7d, 0)
                                 ELSE 0 END,
-    daily_spread_profit  = CASE WHEN s.typical_buy > 0 AND s.typical_sell > s.typical_buy
-                                THEN (s.typical_sell - s.typical_buy) * LEAST(GREATEST(v.avg_vol_7d, 0), s.sell_volume::double precision, s.buy_volume::double precision)
-                                ELSE 0 END
+    -- What a station trader clears a day at the hub's best orders
+    -- (the engine's ask_best and bid_best), never the typical medians.
+    daily_spread_profit  = COALESCE((SELECT CASE WHEN p.bid_best > 0 AND p.ask_best > p.bid_best
+                                     -- a joke bid (under a tenth of the value, pricing.DegenerateBidRatio)
+                                     -- is no buyer: no spread to clear
+                                     AND p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best)
+                                THEN (p.ask_best - p.bid_best) * LEAST(GREATEST(v.avg_vol_7d, 0), s.sell_volume::double precision, s.buy_volume::double precision) END
+                                FROM market_item_prices p WHERE p.region_id = s.region_id AND p.type_id = s.type_id), 0)
 FROM (
     SELECT a.type_id, a.avg_daily_volume, a.avg_daily_volume_30d,
            a.sell_median_7d, a.sell_median_30d,
            a.isk_traded_7d, a.avg_orders_7d, a.avg_vol_7d, a.avg_vol_30d,
-           a.traded_avg_30d, a.traded_avg_prev7d,
+           a.traded_avg_30d, a.traded_avg_prev7d, a.traded_avg_7d, vo.volatility_30d,
            COALESCE(hd.hold_days, 0)::bigint AS hold_days
     FROM agg a
     LEFT JOIN hold hd ON hd.type_id = a.type_id
+    LEFT JOIN vol vo ON vo.type_id = a.type_id
 ) v
 WHERE s.region_id = sqlc.arg(region_id)
   AND s.type_id = v.type_id
@@ -1470,6 +1494,8 @@ WHERE s.region_id = sqlc.arg(region_id)
       OR s.mover_hold_days <> v.hold_days
       OR s.traded_avg_30d <> v.traded_avg_30d
       OR s.traded_avg_prev7d <> v.traded_avg_prev7d
+      OR s.traded_avg_7d <> v.traded_avg_7d
+      OR s.volatility_30d IS DISTINCT FROM v.volatility_30d
   );
 -- name: ListCheapestSellStations :many
 -- Per-type cheapest-sell station rows for a bounded type list:
@@ -1591,21 +1617,22 @@ WHERE id IN (
 -- over the whole book (best, typical, depth) stay on
 -- market_region_stats, these rows are only the displayed top.
 -- ---------------------------------------------------------------------
--- name: DeleteMarketBookOrdersByRegion :exec
-DELETE FROM market_book_orders
-WHERE region_id = $1;
 -- name: ListMarketBookOrders :many
-SELECT region_id, type_id, is_buy_order, rank, price, volume_remain, location_id, system_id, updated_at
+SELECT region_id, type_id, is_buy_order, rank, price, volume_remain, location_id, system_id, updated_at, min_volume, order_range
 FROM market_book_orders
 WHERE region_id = $1 AND type_id = $2
 ORDER BY is_buy_order, rank;
 -- name: ListMarketBookSideOrdersForTypes :many
 -- One side of the stored books for a set of types, best order first
--- (rank 0 is the highest buy or the lowest sell).
-SELECT region_id, type_id, rank, price, volume_remain, location_id, system_id, updated_at
-FROM market_book_orders
-WHERE region_id = sqlc.arg(region_id) AND type_id = ANY(sqlc.arg(type_ids)::bigint[]) AND is_buy_order = sqlc.arg(is_buy_order)
-ORDER BY type_id, rank;
+-- (rank 0 is the highest buy or the lowest sell). The sweep only
+-- rewrites rows that changed, so a row is as fresh as the later of its
+-- own write and the region's last sweep, which verified it (schema 198).
+SELECT b.region_id, b.type_id, b.rank, b.price, b.volume_remain, b.min_volume, b.location_id, b.system_id, b.order_range,
+       GREATEST(b.updated_at, COALESCE(s.swept_at, b.updated_at))::timestamptz AS updated_at
+FROM market_book_orders b
+LEFT JOIN market_region_sweeps s ON s.region_id = b.region_id
+WHERE b.region_id = sqlc.arg(region_id) AND b.type_id = ANY(sqlc.arg(type_ids)::bigint[]) AND b.is_buy_order = sqlc.arg(is_buy_order)
+ORDER BY b.type_id, b.rank;
 
 -- ---------------------------------------------------------------------
 -- Site settings (schema 050): live operator switches, one row
@@ -1653,14 +1680,14 @@ ON CONFLICT (region_id, location_id) DO UPDATE SET
     updated_at  = excluded.updated_at;
 -- name: ListMarketStationLeaderboardByValue :many
 -- Top stations ranked by band-filtered open ISK value in SQL with LIMIT.
-SELECT region_id, location_id, sell_orders, buy_orders, sell_value, buy_value, updated_at, open_orders, open_value
+SELECT region_id, location_id, sell_orders, buy_orders, sell_value, buy_value, updated_at, open_orders, open_value, trade_worth
 FROM market_station_leaderboard
 WHERE region_id = ANY(sqlc.arg(region_ids)::bigint[])
 ORDER BY open_value DESC, open_orders DESC, location_id ASC
 LIMIT sqlc.arg(row_limit)::bigint;
 -- name: ListMarketStationLeaderboardByOrders :many
 -- Top stations ranked by open-order count in SQL with LIMIT.
-SELECT region_id, location_id, sell_orders, buy_orders, sell_value, buy_value, updated_at, open_orders, open_value
+SELECT region_id, location_id, sell_orders, buy_orders, sell_value, buy_value, updated_at, open_orders, open_value, trade_worth
 FROM market_station_leaderboard
 WHERE region_id = ANY(sqlc.arg(region_ids)::bigint[])
 ORDER BY open_orders DESC, open_value DESC, location_id ASC
@@ -1669,6 +1696,14 @@ LIMIT sqlc.arg(row_limit)::bigint;
 SELECT MAX(updated_at) AS stamp
 FROM market_station_leaderboard
 WHERE region_id = ANY(sqlc.arg(region_ids)::bigint[]);
+-- name: GetMarketStationLeaderboardByLocation :one
+SELECT region_id, location_id, sell_orders, buy_orders, sell_value, buy_value, updated_at, open_orders, open_value, trade_worth
+FROM market_station_leaderboard
+WHERE region_id = $1 AND location_id = $2;
+-- name: ListMarketStationLeaderboardByLocations :many
+SELECT location_id, sell_orders, buy_orders, sell_value, buy_value, updated_at, open_orders, open_value, trade_worth
+FROM market_station_leaderboard
+WHERE region_id = $1 AND location_id = ANY(sqlc.arg(location_ids)::bigint[]);
 
 -- Industry cost indices per (system, activity).
 -- name: UpsertIndustryCostIndex :exec
@@ -1681,6 +1716,11 @@ ON CONFLICT (solar_system_id, activity) DO UPDATE SET
 SELECT solar_system_id, activity, cost_index, fetched_at
 FROM industry_cost_indices
 ORDER BY activity, cost_index ASC;
+-- name: ListIndustryCostIndicesForSystem :many
+SELECT activity, cost_index, fetched_at
+FROM industry_cost_indices
+WHERE solar_system_id = $1
+ORDER BY activity ASC;
 -- name: GetIndustryCostIndex :one
 SELECT solar_system_id, activity, cost_index, fetched_at
 FROM industry_cost_indices
@@ -1709,9 +1749,11 @@ DELETE FROM restock_targets
 WHERE user_id = $1 AND type_id = $2;
 -- name: ListMarketRegionStatsDailyRecent :many
 -- One (region, type)'s stat pack history from a start day on,
--- oldest first: the item page's book trend chart. The caller
--- bounds the window: at most row_limit rows.
-SELECT day, typical_sell, typical_buy, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume
+-- oldest first: the item page's order book history chart, the hub's
+-- best prices (ask_best, bid_best, schema 221) and the estimated
+-- value's daily close (mark). The caller bounds the window: at most
+-- row_limit rows.
+SELECT day, ask_best, bid_best, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume, mark, mark_unconstrained
 FROM market_region_stats_daily
 WHERE region_id = sqlc.arg(region_id) AND type_id = sqlc.arg(type_id) AND day >= sqlc.arg(since)
 ORDER BY day
@@ -1720,109 +1762,481 @@ LIMIT sqlc.arg(row_limit);
 -- For a set of types in one region, each type's first stat pack day
 -- on or after a start day: the profit page's price drift, one read
 -- for its held positions (the key's type, day order bounds each).
-SELECT DISTINCT ON (type_id) type_id, day, typical_sell
+SELECT DISTINCT ON (type_id) type_id, day, mark
 FROM market_region_stats_daily
 WHERE region_id = sqlc.arg(region_id) AND type_id = ANY(sqlc.arg(type_ids)::bigint[]) AND day >= sqlc.arg(since)
+  AND mark > 0
 ORDER BY type_id, day;
--- name: DeleteMarketMoversRankedByRegion :exec
-DELETE FROM market_movers_ranked WHERE region_id = $1;
 
--- name: InsertMarketMoversRankedForRegion :execrows
+-- name: SetMarketRegionStatsDailyMarks :execrows
+-- Writes the estimated value (the stored Mark, after the sweep's item
+-- price upsert and any contract-history merge) and the hub's best prices
+-- (schema 221) onto today's daily rows of the written items (schema
+-- 215): each day's last write is its close.
+-- type_ids narrows it to the items a sweep wrote; empty means all.
+UPDATE market_region_stats_daily d
+SET mark = p.mark,
+    mark_unconstrained = COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark),
+    ask_best = p.ask_best,
+    bid_best = p.bid_best
+FROM market_item_prices p
+WHERE d.region_id = sqlc.arg(region_id) AND d.day = sqlc.arg(day)::text
+  AND p.region_id = d.region_id AND p.type_id = d.type_id AND p.mark > 0
+  AND (COALESCE(cardinality(sqlc.arg(type_ids)::bigint[]), 0) = 0 OR d.type_id = ANY(sqlc.arg(type_ids)::bigint[]))
+  AND (d.mark, d.mark_unconstrained, d.ask_best, d.bid_best)
+      IS DISTINCT FROM (p.mark, COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark), p.ask_best, p.bid_best);
+
+-- name: RefreshMarketValueMoves :execrows
+-- How each item's value (Mark) moved (schema 214), derived for one
+-- region inside the sweep's transaction right after today's daily value
+-- closes land and before the ranked movers read it: the live Mark against
+-- its newest daily close (market_region_stats_daily mark) 1-3, 7-9 and
+-- 30-35 days back, the daily swing (the traded volatility stored at
+-- history ingest, else the sample standard deviation of the log
+-- close-to-close change over the last 30 days, under 7 changes none), and
+-- the 30-day line of daily closes as polyline points in the 100 by 28
+-- sparkline box with its low, high and mean. The hub's Best Sell and
+-- Best Buy move the same way against their daily bests (ask_best /
+-- bid_best, schema 221; schema 222), joke-bid days and a live joke bid
+-- left out. type_ids narrows it to the items a sweep wrote; empty means
+-- all.
+WITH daily AS (
+    SELECT dd.type_id,
+           dd.day,
+           COALESCE(NULLIF(dd.mark_unconstrained, 0), dd.mark)::double precision AS u_mark,
+           dd.mark,
+           dd.ask_best,
+           dd.bid_best
+    FROM market_region_stats_daily dd
+    WHERE dd.region_id = sqlc.arg(region_id)
+      AND dd.day >= to_char(sqlc.arg(today)::date - 35, 'YYYY-MM-DD')
+      AND (COALESCE(cardinality(sqlc.arg(type_ids)::bigint[]), 0) = 0 OR dd.type_id = ANY(sqlc.arg(type_ids)::bigint[]))
+),
+refs AS (
+    SELECT d.type_id,
+           (array_agg(d.u_mark ORDER BY d.day DESC) FILTER (
+               WHERE d.day <= to_char(sqlc.arg(today)::date - 1, 'YYYY-MM-DD')
+                 AND d.day >= to_char(sqlc.arg(today)::date - 3, 'YYYY-MM-DD')
+                 AND d.u_mark > 0
+           ))[1]::double precision AS d1_mark,
+           (array_agg(d.ask_best ORDER BY d.day DESC) FILTER (
+               WHERE d.day <= to_char(sqlc.arg(today)::date - 1, 'YYYY-MM-DD')
+                 AND d.day >= to_char(sqlc.arg(today)::date - 3, 'YYYY-MM-DD')
+                 AND d.ask_best > 0
+           ))[1]::double precision AS d1_ask,
+           (array_agg(d.bid_best ORDER BY d.day DESC) FILTER (
+               WHERE d.day <= to_char(sqlc.arg(today)::date - 1, 'YYYY-MM-DD')
+                 AND d.day >= to_char(sqlc.arg(today)::date - 3, 'YYYY-MM-DD')
+                 AND d.bid_best > 0
+                 AND d.bid_best >= 0.1 * COALESCE(NULLIF(d.mark, 0), d.ask_best)
+           ))[1]::double precision AS d1_bid,
+           (array_agg(d.u_mark ORDER BY d.day DESC) FILTER (
+               WHERE d.day <= to_char(sqlc.arg(today)::date - 7, 'YYYY-MM-DD')
+                 AND d.day >= to_char(sqlc.arg(today)::date - 9, 'YYYY-MM-DD')
+                 AND d.u_mark > 0
+           ))[1]::double precision AS d7_mark,
+           (array_agg(d.ask_best ORDER BY d.day DESC) FILTER (
+               WHERE d.day <= to_char(sqlc.arg(today)::date - 7, 'YYYY-MM-DD')
+                 AND d.day >= to_char(sqlc.arg(today)::date - 9, 'YYYY-MM-DD')
+                 AND d.ask_best > 0
+           ))[1]::double precision AS d7_ask,
+           (array_agg(d.bid_best ORDER BY d.day DESC) FILTER (
+               WHERE d.day <= to_char(sqlc.arg(today)::date - 7, 'YYYY-MM-DD')
+                 AND d.day >= to_char(sqlc.arg(today)::date - 9, 'YYYY-MM-DD')
+                 AND d.bid_best > 0
+                 AND d.bid_best >= 0.1 * COALESCE(NULLIF(d.mark, 0), d.ask_best)
+           ))[1]::double precision AS d7_bid,
+           (array_agg(d.u_mark ORDER BY d.day DESC) FILTER (
+               WHERE d.day <= to_char(sqlc.arg(today)::date - 30, 'YYYY-MM-DD')
+                 AND d.day >= to_char(sqlc.arg(today)::date - 35, 'YYYY-MM-DD')
+                 AND d.u_mark > 0
+           ))[1]::double precision AS d30_mark,
+           (array_agg(d.ask_best ORDER BY d.day DESC) FILTER (
+               WHERE d.day <= to_char(sqlc.arg(today)::date - 30, 'YYYY-MM-DD')
+                 AND d.day >= to_char(sqlc.arg(today)::date - 35, 'YYYY-MM-DD')
+                 AND d.ask_best > 0
+           ))[1]::double precision AS d30_ask,
+           (array_agg(d.bid_best ORDER BY d.day DESC) FILTER (
+               WHERE d.day <= to_char(sqlc.arg(today)::date - 30, 'YYYY-MM-DD')
+                 AND d.day >= to_char(sqlc.arg(today)::date - 35, 'YYYY-MM-DD')
+                 AND d.bid_best > 0
+                 AND d.bid_best >= 0.1 * COALESCE(NULLIF(d.mark, 0), d.ask_best)
+           ))[1]::double precision AS d30_bid
+    FROM daily d
+    GROUP BY d.type_id
+),
+sw AS (
+    SELECT x.type_id, CASE WHEN COUNT(x.ret) >= 7 THEN STDDEV_SAMP(x.ret) * 100.0 END AS swing
+    FROM (
+        SELECT d.type_id, LN(d.u_mark / NULLIF(LAG(d.u_mark) OVER (PARTITION BY d.type_id ORDER BY d.day), 0)) AS ret
+        FROM daily d
+        WHERE d.u_mark > 0
+          AND d.day > to_char(sqlc.arg(today)::date - 31, 'YYYY-MM-DD')
+    ) x
+    GROUP BY x.type_id
+),
+sp AS (
+    SELECT x.type_id,
+           MIN(x.lo) AS lo, MIN(x.hi) AS hi, AVG(x.v) AS mean,
+           string_agg(
+               to_char(2 + x.rn * 96.0 / (x.n - 1), 'FM9990.0') || ',' ||
+               to_char(CASE WHEN x.hi > x.lo THEN 26 - (x.v - x.lo) / (x.hi - x.lo) * 24 ELSE 14 END, 'FM9990.0'),
+               ' ' ORDER BY x.rn) AS pts
+    FROM (
+        SELECT d.type_id, d.u_mark AS v,
+               ROW_NUMBER() OVER w - 1 AS rn,
+               COUNT(*) OVER (PARTITION BY d.type_id) AS n,
+               MIN(d.u_mark) OVER (PARTITION BY d.type_id) AS lo,
+               MAX(d.u_mark) OVER (PARTITION BY d.type_id) AS hi
+        FROM daily d
+        WHERE d.u_mark > 0
+          AND d.day > to_char(sqlc.arg(today)::date - 30, 'YYYY-MM-DD')
+        WINDOW w AS (PARTITION BY d.type_id ORDER BY d.day)
+    ) x
+    WHERE x.n >= 2
+    GROUP BY x.type_id
+),
+sp7 AS (
+    SELECT x.type_id,
+           MIN(x.lo) AS lo, MIN(x.hi) AS hi, AVG(x.v) AS mean,
+           string_agg(
+               to_char(2 + x.rn * 96.0 / (x.n - 1), 'FM9990.0') || ',' ||
+               to_char(CASE WHEN x.hi > x.lo THEN 26 - (x.v - x.lo) / (x.hi - x.lo) * 24 ELSE 14 END, 'FM9990.0'),
+               ' ' ORDER BY x.rn) AS pts
+    FROM (
+        SELECT d.type_id, d.u_mark AS v,
+               ROW_NUMBER() OVER w - 1 AS rn,
+               COUNT(*) OVER (PARTITION BY d.type_id) AS n,
+               MIN(d.u_mark) OVER (PARTITION BY d.type_id) AS lo,
+               MAX(d.u_mark) OVER (PARTITION BY d.type_id) AS hi
+        FROM daily d
+        WHERE d.u_mark > 0
+          AND d.day >= to_char(sqlc.arg(today)::date - 7, 'YYYY-MM-DD')
+        WINDOW w AS (PARTITION BY d.type_id ORDER BY d.day)
+    ) x
+    WHERE x.n >= 2
+    GROUP BY x.type_id
+)
+INSERT INTO market_value_moves (region_id, type_id, chg_1d, chg_7d, chg_30d, swing_30d, spark_30d, spark_7d, low_30d, high_30d, mean_30d, low_7d, high_7d, mean_7d, updated_at,
+                                ask_chg_1d, ask_chg_7d, ask_chg_30d, bid_chg_1d, bid_chg_7d, bid_chg_30d,
+                                signal, vs_value_pct, value_band)
+SELECT p.region_id, p.type_id,
+       CASE WHEN r.d1_mark > 0 THEN (vt.val - r.d1_mark) / r.d1_mark * 100.0 END,
+       CASE WHEN r.d7_mark > 0 THEN (vt.val - r.d7_mark) / r.d7_mark * 100.0 END,
+       CASE WHEN r.d30_mark > 0 THEN (vt.val - r.d30_mark) / r.d30_mark * 100.0 END,
+       -- The one volatility figure (schema 220): the traded volatility
+       -- stored at history ingest, else, under 7 traded days, the log
+       -- returns of the daily value closes.
+       vt.vol,
+       COALESCE(sp.pts, ''), COALESCE(sp7.pts, ''), COALESCE(sp.lo, 0), COALESCE(sp.hi, 0), COALESCE(sp.mean, 0), COALESCE(sp7.lo, 0), COALESCE(sp7.hi, 0), COALESCE(sp7.mean, 0),
+       sqlc.arg(now)::timestamptz,
+       CASE WHEN p.ask_best > 0 AND r.d1_ask > 0 THEN (p.ask_best - r.d1_ask) / r.d1_ask * 100.0 END,
+       CASE WHEN p.ask_best > 0 AND r.d7_ask > 0 THEN (p.ask_best - r.d7_ask) / r.d7_ask * 100.0 END,
+       CASE WHEN p.ask_best > 0 AND r.d30_ask > 0 THEN (p.ask_best - r.d30_ask) / r.d30_ask * 100.0 END,
+       CASE WHEN p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best) AND p.bid_best > 0 AND r.d1_bid > 0 THEN (p.bid_best - r.d1_bid) / r.d1_bid * 100.0 END,
+       CASE WHEN p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best) AND p.bid_best > 0 AND r.d7_bid > 0 THEN (p.bid_best - r.d7_bid) / r.d7_bid * 100.0 END,
+       CASE WHEN p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best) AND p.bid_best > 0 AND r.d30_bid > 0 THEN (p.bid_best - r.d30_bid) / r.d30_bid * 100.0 END,
+       -- Single-source signal verdict (matching pricing.ItemPrice.SpotPrice +
+       -- markethistory.ReadValueTrend): credibility-weighted book price
+       -- (book_price, fallback mark) against 7d VWAP, judged against the
+       -- 2-sigma band GREATEST(2%, 2 * volatility_30d) (or 5% when volatility
+       -- is unavailable) and paired with 7d-vs-30d VWAP trend.
+       CASE
+           WHEN vt.gap IS NULL OR vt.trend IS NULL THEN ''
+           WHEN vt.trend >= sqlc.arg(trend_min)::double precision AND vt.gap > vt.band THEN 'Stretched'
+           WHEN vt.trend >= sqlc.arg(trend_min)::double precision AND vt.gap < -vt.band THEN 'Pullback'
+           WHEN vt.trend >= sqlc.arg(trend_min)::double precision THEN 'Supported'
+           WHEN vt.trend <= -sqlc.arg(trend_min)::double precision AND vt.gap < -vt.band THEN 'Discount'
+           WHEN vt.trend <= -sqlc.arg(trend_min)::double precision AND vt.gap > vt.band THEN 'Rebound'
+           WHEN vt.trend <= -sqlc.arg(trend_min)::double precision THEN 'Falling'
+           ELSE 'Range'
+       END,
+       vt.gap,
+       vt.band
+FROM market_item_prices p
+LEFT JOIN market_region_stats rs ON rs.region_id = p.region_id AND rs.type_id = p.type_id
+LEFT JOIN refs r ON r.type_id = p.type_id
+LEFT JOIN sw ON sw.type_id = p.type_id
+LEFT JOIN sp ON sp.type_id = p.type_id
+LEFT JOIN sp7 ON sp7.type_id = p.type_id
+CROSS JOIN LATERAL (
+    SELECT COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark)::double precision AS val,
+           COALESCE(NULLIF(p.book_price, 0), p.mark)::double precision AS book_ref,
+           COALESCE(rs.volatility_30d, sw.swing)::double precision AS vol,
+           COALESCE(rs.ma_trend_pct,
+                    CASE WHEN rs.traded_avg_7d > 0 AND rs.traded_avg_30d > 0
+                         THEN (rs.traded_avg_7d - rs.traded_avg_30d) / rs.traded_avg_30d * 100.0 END)::double precision AS trend
+) base_vt
+CROSS JOIN LATERAL (
+    SELECT base_vt.val,
+           base_vt.vol,
+           base_vt.trend,
+           CASE WHEN base_vt.book_ref > 0 AND rs.traded_avg_7d > 0
+                THEN (base_vt.book_ref - rs.traded_avg_7d) / rs.traded_avg_7d * 100.0 END::double precision AS gap,
+           CASE WHEN base_vt.book_ref > 0 AND rs.traded_avg_7d > 0
+                THEN CASE WHEN base_vt.vol > 0
+                          THEN GREATEST(sqlc.arg(band_floor)::double precision, 2.0 * base_vt.vol)
+                          ELSE sqlc.arg(band_no_vol)::double precision END END::double precision AS band
+) vt
+WHERE p.region_id = sqlc.arg(region_id) AND vt.val > 0
+  AND (COALESCE(cardinality(sqlc.arg(type_ids)::bigint[]), 0) = 0 OR p.type_id = ANY(sqlc.arg(type_ids)::bigint[]))
+ON CONFLICT (region_id, type_id) DO UPDATE SET
+    chg_1d = EXCLUDED.chg_1d, chg_7d = EXCLUDED.chg_7d, chg_30d = EXCLUDED.chg_30d,
+    swing_30d = EXCLUDED.swing_30d, spark_30d = EXCLUDED.spark_30d, spark_7d = EXCLUDED.spark_7d,
+    low_30d = EXCLUDED.low_30d, high_30d = EXCLUDED.high_30d, mean_30d = EXCLUDED.mean_30d,
+    low_7d = EXCLUDED.low_7d, high_7d = EXCLUDED.high_7d, mean_7d = EXCLUDED.mean_7d,
+    updated_at = EXCLUDED.updated_at,
+    ask_chg_1d = EXCLUDED.ask_chg_1d, ask_chg_7d = EXCLUDED.ask_chg_7d, ask_chg_30d = EXCLUDED.ask_chg_30d,
+    bid_chg_1d = EXCLUDED.bid_chg_1d, bid_chg_7d = EXCLUDED.bid_chg_7d, bid_chg_30d = EXCLUDED.bid_chg_30d,
+    signal = EXCLUDED.signal, vs_value_pct = EXCLUDED.vs_value_pct, value_band = EXCLUDED.value_band;
+
+-- name: BackfillStatsDailyMarksFromItemDaily :execrows
+-- The one value daily backfill (schema 215) for a region with daily
+-- value snapshots (the hubs and the global market): each stored daily
+-- row without a value takes that day's snapshot Mark.
+UPDATE market_region_stats_daily d
+SET mark = CASE WHEN d.mark = 0 THEN pd.mark ELSE d.mark END,
+    mark_unconstrained = CASE WHEN d.mark_unconstrained = 0 THEN pd.mark ELSE d.mark_unconstrained END
+FROM market_item_price_daily pd
+WHERE d.region_id = sqlc.arg(region_id) AND (d.mark = 0 OR d.mark_unconstrained = 0)
+  AND pd.region_id = d.region_id AND pd.type_id = d.type_id
+  AND pd.price_date = d.day::date AND pd.mark > 0;
+
+-- name: SetStatsDailyMarksBatch :execrows
+-- The one value daily backfill (schema 215) from market history for the
+-- rows the snapshots did not fill: each (type, day) value the history
+-- series gives lands on a stored daily row that has none.
+UPDATE market_region_stats_daily d
+SET mark = CASE WHEN d.mark = 0 THEN u.m ELSE d.mark END,
+    mark_unconstrained = CASE WHEN d.mark_unconstrained = 0 THEN u.m ELSE d.mark_unconstrained END
+FROM (SELECT unnest(sqlc.arg(type_ids)::bigint[]) AS t, unnest(sqlc.arg(days)::text[]) AS dy, unnest(sqlc.arg(marks)::float8[]) AS m) u
+WHERE d.region_id = sqlc.arg(region_id) AND d.type_id = u.t AND d.day = u.dy
+  AND (d.mark = 0 OR d.mark_unconstrained = 0) AND u.m > 0;
+
+-- name: ListStatsDailyRegions :many
+-- The regions keeping daily stat rows: the value daily backfill walks them.
+SELECT DISTINCT region_id FROM market_region_stats ORDER BY region_id;
+
+-- name: MergeMarketMoversRankedForRegion :execrows
 -- Precomputes ranked mover rows for one region across all sort modes,
 -- directions (including combined 'both' for the tall Market Movers
 -- widget), and periods (0 for volatile). Run inside the region sweep
--- transaction and after history refreshes so renders read with LIMIT only.
-WITH candidates AS (
+-- transaction after the value moves (RefreshMarketValueMoves) and
+-- history refreshes so renders read with LIMIT only. A move is a move
+-- of the value (Mark) against its daily close (market_value_moves);
+-- the volume-confirmed sort also wants the 7-day volume at or over the
+-- 30-day, and for 7 and 30 days the 7-day moving average of the price
+-- paid against the 30-day one (schema 220) moving the same way (with 4
+-- of 7 days held for 7 days). Every mode needs 5
+-- or more sell orders and a sell side not flagged far (sell_far bit 1,
+-- schema 204): a thin or far book is no market move.
+WITH base AS (
+    SELECT s.type_id, s.isk_traded_7d, s.avg_orders_7d, s.avg_vol_7d, s.avg_vol_30d,
+           s.mover_hold_days,
+           s.ma_trend_pct AS ma_trend,
+           COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark)::double precision AS mark,
+           v.chg_1d, v.chg_7d, v.chg_30d,
+           -- The one volatility figure (schema 220): stored ESI log-return
+           -- volatility first, falling back to value-move close swing.
+           COALESCE(s.volatility_30d, v.swing_30d) AS swing_30d,
+           COALESCE(s.volatility_30d, v.swing_30d, 0.0)::double precision AS raw_vol,
+           GREATEST(COALESCE(s.volatility_30d, v.swing_30d, 5.0), 2.0)::double precision AS vol_norm,
+           (p.confidence IN ('high', 'medium') OR p.sell_near_orders >= 3) AS trusted,
+           (p.bid_best > 0 AND p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best)) AS two_sided
+    FROM market_region_stats s
+    JOIN market_item_prices p
+      ON p.region_id = s.region_id AND p.type_id = s.type_id
+    JOIN market_value_moves v
+      ON v.region_id = s.region_id AND v.type_id = s.type_id
+    WHERE s.region_id = sqlc.arg(region_id)
+      AND s.sell_orders >= 5
+      AND (s.sell_far & 1) = 0
+      AND COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark) > 0
+),
+candidates AS (
     SELECT s.type_id, s.isk_traded_7d, s.avg_orders_7d,
            b.sort_by, b.mode, b.period, b.score
-    FROM market_region_stats s
+    FROM base s
     CROSS JOIN LATERAL (
-        SELECT 'confirmed'::text AS sort_by, 'rising'::text AS mode, 1::integer AS period, CASE WHEN s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.sell_chg_1d > 0 THEN ABS(s.sell_chg_1d) * LN(1.0 + GREATEST(s.isk_traded_7d, 0)) END AS score
-        UNION ALL SELECT 'confirmed', 'falling',  1,  CASE WHEN s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.sell_chg_1d < 0 THEN ABS(s.sell_chg_1d) * LN(1.0 + GREATEST(s.isk_traded_7d, 0)) END
-        UNION ALL SELECT 'confirmed', 'rising',   7,  CASE WHEN s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.mover_hold_days >= 4 AND s.mover_chg_7v30 > 0 THEN s.mover_score END
-        UNION ALL SELECT 'confirmed', 'falling',  7,  CASE WHEN s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.mover_hold_days >= 4 AND s.mover_chg_7v30 < 0 THEN s.mover_score END
-        UNION ALL SELECT 'confirmed', 'both',     7,  CASE WHEN s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.mover_hold_days >= 4 AND (s.mover_chg_7v30 > 0 OR s.mover_chg_7v30 < 0) THEN s.mover_score END
-        UNION ALL SELECT 'confirmed', 'rising',   30, CASE WHEN s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.sell_chg_30d > 0 THEN ABS(s.sell_chg_30d) * LN(1.0 + GREATEST(s.isk_traded_7d, 0)) END
-        UNION ALL SELECT 'confirmed', 'falling',  30, CASE WHEN s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.sell_chg_30d < 0 THEN ABS(s.sell_chg_30d) * LN(1.0 + GREATEST(s.isk_traded_7d, 0)) END
-        UNION ALL SELECT 'confirmed', 'volatile', 0,  CASE WHEN s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.volatility_30d > 0 THEN s.volatility_30d * LN(1.0 + GREATEST(s.isk_traded_7d, 0)) END
-        UNION ALL SELECT 'isk_move', 'rising',   1,  CASE WHEN s.avg_vol_7d > 0 AND s.sell_chg_1d > 0 THEN ABS(s.typical_sell - s.typical_sell / (1.0 + s.sell_chg_1d / 100.0)) * s.avg_vol_7d END
-        UNION ALL SELECT 'isk_move', 'falling',  1,  CASE WHEN s.avg_vol_7d > 0 AND s.sell_chg_1d < 0 AND s.sell_chg_1d > -100.0 THEN ABS(s.typical_sell - s.typical_sell / (1.0 + s.sell_chg_1d / 100.0)) * s.avg_vol_7d END
-        UNION ALL SELECT 'isk_move', 'rising',   7,  CASE WHEN s.avg_vol_7d > 0 AND s.mover_chg_7v30 > 0 AND s.isk_move_7d > 0 THEN s.isk_move_7d END
-        UNION ALL SELECT 'isk_move', 'falling',  7,  CASE WHEN s.avg_vol_7d > 0 AND s.mover_chg_7v30 < 0 AND s.isk_move_7d > 0 THEN s.isk_move_7d END
-        UNION ALL SELECT 'isk_move', 'both',     7,  CASE WHEN s.avg_vol_7d > 0 AND (s.mover_chg_7v30 > 0 OR s.mover_chg_7v30 < 0) AND s.isk_move_7d > 0 THEN s.isk_move_7d END
-        UNION ALL SELECT 'isk_move', 'rising',   30, CASE WHEN s.avg_vol_7d > 0 AND s.sell_chg_30d > 0 THEN ABS(s.typical_sell - s.typical_sell / (1.0 + s.sell_chg_30d / 100.0)) * s.avg_vol_7d END
-        UNION ALL SELECT 'isk_move', 'falling',  30, CASE WHEN s.avg_vol_7d > 0 AND s.sell_chg_30d < 0 AND s.sell_chg_30d > -100.0 THEN ABS(s.typical_sell - s.typical_sell / (1.0 + s.sell_chg_30d / 100.0)) * s.avg_vol_7d END
-        UNION ALL SELECT 'isk_move', 'volatile', 0,  CASE WHEN s.avg_vol_7d > 0 AND s.volatility_30d > 0 THEN s.typical_sell * s.avg_vol_7d * (s.volatility_30d / 100.0) END
-        UNION ALL SELECT 'spread_profit', 'rising',   1,  CASE WHEN s.daily_spread_profit > 0 AND s.sell_chg_1d > 0 THEN s.daily_spread_profit END
-        UNION ALL SELECT 'spread_profit', 'falling',  1,  CASE WHEN s.daily_spread_profit > 0 AND s.sell_chg_1d < 0 THEN s.daily_spread_profit END
-        UNION ALL SELECT 'spread_profit', 'rising',   7,  CASE WHEN s.daily_spread_profit > 0 AND s.sell_chg_7d > 0 THEN s.daily_spread_profit END
-        UNION ALL SELECT 'spread_profit', 'falling',  7,  CASE WHEN s.daily_spread_profit > 0 AND s.sell_chg_7d < 0 THEN s.daily_spread_profit END
-        UNION ALL SELECT 'spread_profit', 'both',     7,  CASE WHEN s.daily_spread_profit > 0 AND (s.sell_chg_7d > 0 OR s.sell_chg_7d < 0) THEN s.daily_spread_profit END
-        UNION ALL SELECT 'spread_profit', 'rising',   30, CASE WHEN s.daily_spread_profit > 0 AND s.sell_chg_30d > 0 THEN s.daily_spread_profit END
-        UNION ALL SELECT 'spread_profit', 'falling',  30, CASE WHEN s.daily_spread_profit > 0 AND s.sell_chg_30d < 0 THEN s.daily_spread_profit END
-        UNION ALL SELECT 'spread_profit', 'volatile', 0,  CASE WHEN s.daily_spread_profit > 0 THEN s.daily_spread_profit END
-        UNION ALL SELECT 'raw_pct', 'rising',   1,  CASE WHEN s.sell_chg_1d > 0 THEN s.sell_chg_1d END
-        UNION ALL SELECT 'raw_pct', 'falling',  1,  CASE WHEN s.sell_chg_1d < 0 THEN -s.sell_chg_1d END
-        UNION ALL SELECT 'raw_pct', 'rising',   7,  CASE WHEN s.sell_chg_7d > 0 THEN s.sell_chg_7d END
-        UNION ALL SELECT 'raw_pct', 'falling',  7,  CASE WHEN s.sell_chg_7d < 0 THEN -s.sell_chg_7d END
-        UNION ALL SELECT 'raw_pct', 'both',     7,  CASE WHEN s.sell_chg_7d > 0 OR s.sell_chg_7d < 0 THEN ABS(s.sell_chg_7d) END
-        UNION ALL SELECT 'raw_pct', 'rising',   30, CASE WHEN s.sell_chg_30d > 0 THEN s.sell_chg_30d END
-        UNION ALL SELECT 'raw_pct', 'falling',  30, CASE WHEN s.sell_chg_30d < 0 THEN -s.sell_chg_30d END
-        UNION ALL SELECT 'raw_pct', 'volatile', 0,  CASE WHEN s.volatility_30d > 0 THEN s.volatility_30d END
+        -- Confirmed trends: pure period z-score (Move in sigma)
+        -- |ln(1 + return)| / (vol_norm * sqrt(period_days)), strictly monotonic on Move (sigma).
+        SELECT 'confirmed'::text AS sort_by, 'rising'::text AS mode, 1::integer AS period,
+               CASE WHEN s.trusted AND s.two_sided AND s.raw_vol < 50.0 AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.chg_1d > 0
+                    THEN ABS(LN(1.0 + s.chg_1d / 100.0)) * 100.0 / s.vol_norm END AS score
+        UNION ALL SELECT 'confirmed', 'falling',  1,
+               CASE WHEN s.trusted AND s.two_sided AND s.raw_vol < 50.0 AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.chg_1d < 0 AND s.chg_1d > -100.0
+                    THEN ABS(LN(1.0 + s.chg_1d / 100.0)) * 100.0 / s.vol_norm END
+        UNION ALL SELECT 'confirmed', 'rising',   7,
+               CASE WHEN s.trusted AND s.two_sided AND s.raw_vol < 50.0 AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.mover_hold_days >= 4 AND s.chg_7d > 0 AND s.ma_trend >= 2.0
+                    THEN ABS(LN(1.0 + s.chg_7d / 100.0)) * 100.0 / (s.vol_norm * SQRT(7.0)) END
+        UNION ALL SELECT 'confirmed', 'falling',  7,
+               CASE WHEN s.trusted AND s.two_sided AND s.raw_vol < 50.0 AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.mover_hold_days >= 4 AND s.chg_7d < 0 AND s.chg_7d > -100.0 AND s.ma_trend <= -2.0
+                    THEN ABS(LN(1.0 + s.chg_7d / 100.0)) * 100.0 / (s.vol_norm * SQRT(7.0)) END
+        UNION ALL SELECT 'confirmed', 'both',     7,
+               CASE WHEN s.trusted AND s.two_sided AND s.raw_vol < 50.0 AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.mover_hold_days >= 4 AND ((s.chg_7d > 0 AND s.ma_trend >= 2.0) OR (s.chg_7d < 0 AND s.chg_7d > -100.0 AND s.ma_trend <= -2.0))
+                    THEN ABS(LN(1.0 + s.chg_7d / 100.0)) * 100.0 / (s.vol_norm * SQRT(7.0)) END
+        UNION ALL SELECT 'confirmed', 'rising',   30,
+               CASE WHEN s.trusted AND s.two_sided AND s.raw_vol < 50.0 AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.chg_30d > 0 AND s.ma_trend >= 2.0
+                    THEN ABS(LN(1.0 + s.chg_30d / 100.0)) * 100.0 / (s.vol_norm * SQRT(30.0)) END
+        UNION ALL SELECT 'confirmed', 'falling',  30,
+               CASE WHEN s.trusted AND s.two_sided AND s.raw_vol < 50.0 AND s.avg_vol_7d > 0 AND s.avg_vol_7d >= s.avg_vol_30d AND s.chg_30d < 0 AND s.chg_30d > -100.0 AND s.ma_trend <= -2.0
+                    THEN ABS(LN(1.0 + s.chg_30d / 100.0)) * 100.0 / (s.vol_norm * SQRT(30.0)) END
+        UNION ALL SELECT 'confirmed', 'volatile', 0,  CASE WHEN s.trusted AND s.two_sided AND s.avg_vol_7d > 0 AND s.swing_30d > 0 THEN s.swing_30d END
+        -- Biggest ISK shift: daily ISK repriced over the selected period.
+        UNION ALL SELECT 'isk_move', 'rising',   1,  CASE WHEN s.trusted AND s.two_sided AND s.avg_vol_7d > 0 AND s.chg_1d > 0 THEN ABS(s.mark - s.mark / (1.0 + s.chg_1d / 100.0)) * s.avg_vol_7d END
+        UNION ALL SELECT 'isk_move', 'falling',  1,  CASE WHEN s.trusted AND s.two_sided AND s.avg_vol_7d > 0 AND s.chg_1d < 0 AND s.chg_1d > -100.0 THEN ABS(s.mark - s.mark / (1.0 + s.chg_1d / 100.0)) * s.avg_vol_7d END
+        UNION ALL SELECT 'isk_move', 'rising',   7,  CASE WHEN s.trusted AND s.two_sided AND s.avg_vol_7d > 0 AND s.chg_7d > 0 THEN ABS(s.mark - s.mark / (1.0 + s.chg_7d / 100.0)) * s.avg_vol_7d END
+        UNION ALL SELECT 'isk_move', 'falling',  7,  CASE WHEN s.trusted AND s.two_sided AND s.avg_vol_7d > 0 AND s.chg_7d < 0 AND s.chg_7d > -100.0 THEN ABS(s.mark - s.mark / (1.0 + s.chg_7d / 100.0)) * s.avg_vol_7d END
+        UNION ALL SELECT 'isk_move', 'both',     7,  CASE WHEN s.trusted AND s.two_sided AND s.avg_vol_7d > 0 AND s.chg_7d <> 0 AND s.chg_7d > -100.0 THEN ABS(s.mark - s.mark / (1.0 + s.chg_7d / 100.0)) * s.avg_vol_7d END
+        UNION ALL SELECT 'isk_move', 'rising',   30, CASE WHEN s.trusted AND s.two_sided AND s.avg_vol_7d > 0 AND s.chg_30d > 0 THEN ABS(s.mark - s.mark / (1.0 + s.chg_30d / 100.0)) * s.avg_vol_7d END
+        UNION ALL SELECT 'isk_move', 'falling',  30, CASE WHEN s.trusted AND s.two_sided AND s.avg_vol_7d > 0 AND s.chg_30d < 0 AND s.chg_30d > -100.0 THEN ABS(s.mark - s.mark / (1.0 + s.chg_30d / 100.0)) * s.avg_vol_7d END
+        UNION ALL SELECT 'isk_move', 'volatile', 0,  CASE WHEN s.trusted AND s.two_sided AND s.avg_vol_7d > 0 AND s.swing_30d > 0 THEN s.mark * s.avg_vol_7d * (s.swing_30d / 100.0) END
+        -- Raw % move: unfiltered percentage gainers, fallers, and volatility leaders.
+        UNION ALL SELECT 'raw_pct', 'rising',   1,  CASE WHEN s.chg_1d > 0 THEN s.chg_1d END
+        UNION ALL SELECT 'raw_pct', 'falling',  1,  CASE WHEN s.chg_1d < 0 THEN -s.chg_1d END
+        UNION ALL SELECT 'raw_pct', 'rising',   7,  CASE WHEN s.chg_7d > 0 THEN s.chg_7d END
+        UNION ALL SELECT 'raw_pct', 'falling',  7,  CASE WHEN s.chg_7d < 0 THEN -s.chg_7d END
+        UNION ALL SELECT 'raw_pct', 'both',     7,  CASE WHEN s.chg_7d <> 0 THEN ABS(s.chg_7d) END
+        UNION ALL SELECT 'raw_pct', 'rising',   30, CASE WHEN s.chg_30d > 0 THEN s.chg_30d END
+        UNION ALL SELECT 'raw_pct', 'falling',  30, CASE WHEN s.chg_30d < 0 THEN -s.chg_30d END
+        UNION ALL SELECT 'raw_pct', 'volatile', 0,  CASE WHEN s.swing_30d > 0 THEN s.swing_30d END
     ) b
-    WHERE s.region_id = sqlc.arg(region_id)
-      AND s.typical_sell > 0
-      AND b.score IS NOT NULL
+    WHERE b.score IS NOT NULL
       AND b.score > 0
 ),
 ranked AS (
     SELECT sort_by, mode, period, type_id, score, isk_traded_7d, avg_orders_7d,
            ROW_NUMBER() OVER (PARTITION BY sort_by, mode, period ORDER BY score DESC, type_id ASC)::integer AS rank
     FROM candidates
+),
+fresh AS (
+    SELECT sort_by, mode, period, rank, type_id, score, isk_traded_7d, avg_orders_7d
+    FROM ranked
+    WHERE sort_by <> 'raw_pct' OR rank <= 100 OR isk_traded_7d > 0
+),
+-- The merge (schema 218): a rank whose row did not change is not
+-- touched at all, and only ranks that left the set are deleted, so
+-- the table ends exactly as a full rebuild would leave it while an
+-- unchanged region writes nothing. updated_at is when the row last
+-- changed; the region's ranking time is market_movers_stamps.
+-- The region's stored ranks are read once and hash-joined: a join
+-- against the table probed its primary key once per fresh row (150k
+-- probes for The Forge, a fifth of the run).
+cur AS MATERIALIZED (
+    SELECT sort_by, mode, period, rank, type_id, score, isk_traded_7d, avg_orders_7d
+    FROM market_movers_ranked
+    WHERE region_id = sqlc.arg(region_id)
+),
+upserted AS (
+    INSERT INTO market_movers_ranked AS m (region_id, sort_by, mode, period, rank, type_id, score, isk_traded_7d, avg_orders_7d, updated_at)
+    SELECT sqlc.arg(region_id), f.sort_by, f.mode, f.period, f.rank, f.type_id, f.score, f.isk_traded_7d, f.avg_orders_7d, sqlc.arg(now)
+    FROM fresh f
+    -- Unchanged rows are filtered out here, not by the conflict
+    -- clause: ON CONFLICT locks every row it meets, and each lock is
+    -- written to the WAL even when the update is skipped.
+    LEFT JOIN cur
+      ON cur.sort_by = f.sort_by AND cur.mode = f.mode
+     AND cur.period = f.period AND cur.rank = f.rank
+    WHERE cur.sort_by IS NULL
+       OR (cur.type_id, cur.score, cur.isk_traded_7d, cur.avg_orders_7d)
+          IS DISTINCT FROM (f.type_id, f.score, f.isk_traded_7d, f.avg_orders_7d)
+    ON CONFLICT (region_id, sort_by, mode, period, rank) DO UPDATE SET
+        type_id       = EXCLUDED.type_id,
+        score         = EXCLUDED.score,
+        isk_traded_7d = EXCLUDED.isk_traded_7d,
+        avg_orders_7d = EXCLUDED.avg_orders_7d,
+        updated_at    = EXCLUDED.updated_at
+    WHERE (m.type_id, m.score, m.isk_traded_7d, m.avg_orders_7d)
+          IS DISTINCT FROM (EXCLUDED.type_id, EXCLUDED.score, EXCLUDED.isk_traded_7d, EXCLUDED.avg_orders_7d)
+    RETURNING 1
 )
-INSERT INTO market_movers_ranked (region_id, sort_by, mode, period, rank, type_id, score, isk_traded_7d, avg_orders_7d, updated_at)
-SELECT sqlc.arg(region_id), sort_by, mode, period, rank, type_id, score, isk_traded_7d, avg_orders_7d, sqlc.arg(now)
-FROM ranked
-WHERE sort_by <> 'raw_pct' OR rank <= 100 OR isk_traded_7d > 0;
+DELETE FROM market_movers_ranked m
+WHERE m.region_id = sqlc.arg(region_id)
+  AND NOT EXISTS (
+      SELECT 1 FROM fresh f
+      WHERE f.sort_by = m.sort_by AND f.mode = m.mode AND f.period = m.period AND f.rank = m.rank
+  );
+
+-- name: UpsertMarketMoversStamp :exec
+-- When a region's movers were last ranked (schema 218), written once
+-- per ranking whether or not any row changed.
+INSERT INTO market_movers_stamps (region_id, ranked_at)
+VALUES (sqlc.arg(region_id), sqlc.arg(ranked_at))
+ON CONFLICT (region_id) DO UPDATE SET ranked_at = EXCLUDED.ranked_at;
 
 -- name: ListRankedMarketMovers :many
 -- Reads pre-ranked movers for the Trends screen and Market Movers widget
 -- directly from market_movers_ranked in primary-key rank order with LIMIT.
+-- The activity floors apply in every sort, raw % included. Prices are
+-- the engine's: the value (Mark), its moves and line (market_value_moves)
+-- and the hub's best orders; isk_move_7d is the value moved over 7 days
+-- times units traded a day.
 SELECT m.rank, m.score,
-       s.type_id, s.typical_sell, s.typical_buy, s.sell_orders, s.avg_daily_volume_30d,
-       s.sell_avg_7d, s.sell_median_7d, s.sell_median_30d, s.mover_chg_7v30, s.mover_hold_days,
+       s.type_id,
+       COALESCE(p.mark, 0)::double precision AS value,
+       COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark, 0)::double precision AS mark_unconstrained,
+       COALESCE(NULLIF(p.book_price, 0), p.mark, 0)::double precision AS book_price,
+       COALESCE(p.ask_best, 0)::double precision AS best_sell,
+       COALESCE(p.bid_best, 0)::double precision AS best_buy,
+       COALESCE(p.flow_alpha, 0.5)::double precision AS flow_alpha,
+       COALESCE(p.confidence, '')::text AS confidence,
+       s.sell_orders, s.avg_daily_volume_30d,
+       -- The moving-average trend (schema 220): MA7 against MA30, the
+       -- unit-weighted 7 and 30-day traded averages.
+       s.traded_avg_7d, s.traded_avg_30d,
+       s.ma_trend_pct,
+       s.mover_hold_days,
+       tv.est_sell AS true_value,
        s.isk_traded_7d, s.avg_orders_7d, s.avg_vol_7d, s.avg_vol_30d,
-       s.mover_score, s.isk_move_7d, s.daily_spread_profit, s.spread_pct, s.spread_widened, s.confirmed_hubs,
-       s.sell_chg_1d, s.sell_chg_7d, s.sell_chg_30d, s.volatility_30d, s.history_days, s.updated_at,
-       s.sell_spark_30d, s.sell_low_30d, s.sell_high_30d, s.sell_mean_30d
+       COALESCE(CASE WHEN v.chg_7d > -100.0 THEN ABS(COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark) - COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark) / (1.0 + v.chg_7d / 100.0)) * s.avg_vol_7d END, 0)::double precision AS isk_move_7d,
+       s.daily_spread_profit, s.spread_pct, s.spread_widened, s.confirmed_hubs,
+       v.chg_1d, v.chg_7d, v.chg_30d, COALESCE(s.volatility_30d, v.swing_30d) AS swing_30d, s.updated_at,
+       COALESCE(v.spark_30d, '')::text AS spark_30d, COALESCE(v.spark_7d, '')::text AS spark_7d,
+       COALESCE(v.low_30d, 0)::double precision AS low_30d,
+       COALESCE(v.high_30d, 0)::double precision AS high_30d, COALESCE(v.mean_30d, 0)::double precision AS mean_30d,
+       COALESCE(v.low_7d, 0)::double precision AS low_7d,
+       COALESCE(v.high_7d, 0)::double precision AS high_7d, COALESCE(v.mean_7d, 0)::double precision AS mean_7d,
+       COALESCE(v.signal, '')::text AS signal, v.vs_value_pct, v.value_band
 FROM market_movers_ranked m
 JOIN market_region_stats s
   ON s.region_id = m.region_id AND s.type_id = m.type_id
+LEFT JOIN market_item_prices p
+  ON p.region_id = m.region_id AND p.type_id = m.type_id
+LEFT JOIN market_value_moves v
+  ON v.region_id = m.region_id AND v.type_id = m.type_id
+LEFT JOIN true_values tv
+  ON tv.type_id = m.type_id AND tv.sell_source <> ''
 WHERE m.region_id = sqlc.arg(region_id)
   AND m.sort_by = sqlc.arg(sort_by)::text
   AND m.mode = sqlc.arg(mode)::text
   AND m.period = sqlc.arg(period)::int
-  AND (sqlc.arg(sort_by)::text = 'raw_pct' OR (
-      m.isk_traded_7d >= sqlc.arg(min_isk)::double precision
-      AND m.avg_orders_7d >= sqlc.arg(min_trades)::double precision
-  ))
+  AND m.isk_traded_7d >= sqlc.arg(min_isk)::double precision
+  AND m.avg_orders_7d >= sqlc.arg(min_trades)::double precision
+  AND (sqlc.arg(signal_filter)::text = '' OR COALESCE(v.signal, '') = sqlc.arg(signal_filter)::text)
+  AND (NOT sqlc.arg(multi_hub_only)::boolean OR s.confirmed_hubs >= 1)
+  AND (NOT sqlc.arg(hide_buy_dump)::boolean OR COALESCE(p.flow_alpha, 0.5) >= 0.25)
 ORDER BY m.rank
 LIMIT sqlc.arg(row_cap)::bigint;
 
 -- name: GetMarketTrendStamp :one
 -- Checks whether pre-ranked movers exist for a region and when they were
--- last written, in one bounded index probe.
-SELECT updated_at FROM market_movers_ranked WHERE region_id = $1 LIMIT 1;
+-- last ranked (market_movers_stamps, schema 218), in two index probes.
+SELECT st.ranked_at FROM market_movers_stamps st
+WHERE st.region_id = sqlc.arg(region_id)
+  AND EXISTS (SELECT 1 FROM market_movers_ranked m WHERE m.region_id = sqlc.arg(region_id));
 -- name: ListSDERegionNames :many
 SELECT region_id, name FROM sde_regions WHERE region_id = ANY(sqlc.arg(region_ids)::bigint[]);
 -- name: ListMarketBrowseTypes :many
 -- The market browser's item list: every marketable type under a
--- market group (its whole subtree; 0 = every group), joined to the
--- region's stat pack row, filtered by name and traded volume, sorted
--- and paged in SQL. A type with no stat row lists with no figures
--- and sorts after priced ones. A type the region does not carry
--- reads the global market's row (region 19000001: PLEX trades there
--- and nowhere else).
+-- market group (its whole subtree; 0 = every group), with the
+-- engine's best sell and buy orders at the region's hub (the item
+-- page's own figures), its value's 7-day move (market_value_moves:
+-- the hubs and the global market) and the region's stat pack row for
+-- volume and swing, filtered by name and traded volume, sorted and
+-- paged in SQL.
+-- A type with no price lists with no figures and sorts after priced
+-- ones. A type the region does not carry reads the global market's
+-- rows (region 19000001: PLEX trades there and nowhere else).
 WITH RECURSIVE tree AS (
     SELECT g.market_group_id FROM sde_market_groups g
     WHERE (sqlc.arg(group_id)::bigint = 0 AND g.parent_group_id = 0) OR g.market_group_id = sqlc.arg(group_id)::bigint
@@ -1830,15 +2244,24 @@ WITH RECURSIVE tree AS (
     SELECT c.market_group_id FROM sde_market_groups c JOIN tree t ON c.parent_group_id = t.market_group_id
 )
 SELECT t.type_id, t.name,
-       COALESCE(rs.typical_sell, gs.typical_sell, 0)::float8 AS typical_sell,
-       COALESCE(rs.typical_buy, gs.typical_buy, 0)::float8 AS typical_buy,
-       COALESCE(rs.sell_chg_7d, gs.sell_chg_7d) AS sell_chg_7d,
-       COALESCE(rs.volatility_30d, gs.volatility_30d) AS volatility_30d,
-       COALESCE(rs.avg_daily_volume_30d, gs.avg_daily_volume_30d, 0)::float8 AS traded_per_day,
+       COALESCE(NULLIF(rp.ask_best, 0), NULLIF(gp.ask_best, 0), 0)::float8 AS best_sell,
+       COALESCE(NULLIF(rp.bid_best, 0), NULLIF(gp.bid_best, 0), 0)::float8 AS best_buy,
+       COALESCE(rp.flow_alpha, gp.flow_alpha, 0.5)::float8 AS flow_alpha,
+       COALESCE(rp.confidence, gp.confidence, '')::text AS confidence,
+       COALESCE(rp.source, gp.source, '')::text AS source,
+       COALESCE(rv.chg_7d, gv.chg_7d) AS value_chg_7d,
+       -- The one volatility figure (schema 220): stored ESI log-return first,
+       -- falling back to value-move close swing.
+       COALESCE(rs.volatility_30d, rv.swing_30d, gs.volatility_30d, gv.swing_30d) AS volatility_30d,
+       COALESCE(NULLIF(rp.daily_volume_14d, 0), NULLIF(gp.daily_volume_14d, 0), rs.avg_daily_volume_30d, gs.avg_daily_volume_30d, 0)::float8 AS traded_per_day,
        COALESCE(rs.sell_orders, gs.sell_orders, 0)::bigint AS sell_orders
 FROM sde_types t
+LEFT JOIN market_item_prices rp ON rp.region_id = sqlc.arg(region_id)::bigint AND rp.type_id = t.type_id
+LEFT JOIN market_item_prices gp ON gp.region_id = 19000001 AND gp.type_id = t.type_id AND rp.type_id IS NULL
 LEFT JOIN market_region_stats rs ON rs.region_id = sqlc.arg(region_id)::bigint AND rs.type_id = t.type_id
 LEFT JOIN market_region_stats gs ON gs.region_id = 19000001 AND gs.type_id = t.type_id AND rs.type_id IS NULL
+LEFT JOIN market_value_moves rv ON rv.region_id = sqlc.arg(region_id)::bigint AND rv.type_id = t.type_id
+LEFT JOIN market_value_moves gv ON gv.region_id = 19000001 AND gv.type_id = t.type_id AND rv.type_id IS NULL
 WHERE t.published = 1 AND t.market_group_id IN (SELECT market_group_id FROM tree)
   AND (sqlc.arg(name_like)::text = '' OR t.name ILIKE sqlc.arg(name_like)::text)
   AND COALESCE(rs.avg_daily_volume_30d, gs.avg_daily_volume_30d, 0) >= sqlc.arg(min_volume)::float8
@@ -1856,16 +2279,16 @@ ORDER BY
          WHEN strpos(' ' || regexp_replace(lower(t.name), '[^a-z0-9]+', ' ', 'g'), ' ' || sqlc.arg(match_words)::text) > 0 THEN 2
          ELSE 3 END END,
   CASE WHEN sqlc.arg(sort)::text = 'match' AND strpos(sqlc.arg(match_name)::text, 'blueprint') = 0 AND lower(t.name) LIKE '% blueprint' THEN 1 END NULLS FIRST,
-  CASE WHEN sqlc.arg(sort)::text = 'match' THEN NULLIF(COALESCE(rs.avg_daily_volume_30d, gs.avg_daily_volume_30d, 0) * COALESCE(rs.typical_sell, gs.typical_sell, 0), 0) END DESC NULLS LAST,
+  CASE WHEN sqlc.arg(sort)::text = 'match' THEN NULLIF(COALESCE(rs.isk_traded_7d, gs.isk_traded_7d, 0), 0) END DESC NULLS LAST,
   CASE WHEN sqlc.arg(sort)::text = 'name' THEN t.name END,
-  CASE WHEN sqlc.arg(sort)::text = 'price' THEN COALESCE(rs.typical_sell, gs.typical_sell) END DESC NULLS LAST,
-  CASE WHEN sqlc.arg(sort)::text = 'cheap' THEN NULLIF(COALESCE(rs.typical_sell, gs.typical_sell), 0) END ASC NULLS LAST,
-  CASE WHEN sqlc.arg(sort)::text = 'buy' THEN COALESCE(rs.typical_buy, gs.typical_buy) END DESC NULLS LAST,
-  CASE WHEN sqlc.arg(sort)::text = 'buycheap' THEN NULLIF(COALESCE(rs.typical_buy, gs.typical_buy), 0) END ASC NULLS LAST,
-  CASE WHEN sqlc.arg(sort)::text = 'rising' THEN COALESCE(rs.sell_chg_7d, gs.sell_chg_7d) END DESC NULLS LAST,
-  CASE WHEN sqlc.arg(sort)::text = 'falling' THEN COALESCE(rs.sell_chg_7d, gs.sell_chg_7d) END ASC NULLS LAST,
+  CASE WHEN sqlc.arg(sort)::text = 'price' THEN NULLIF(COALESCE(NULLIF(rp.ask_best, 0), gp.ask_best), 0) END DESC NULLS LAST,
+  CASE WHEN sqlc.arg(sort)::text = 'cheap' THEN NULLIF(COALESCE(NULLIF(rp.ask_best, 0), gp.ask_best), 0) END ASC NULLS LAST,
+  CASE WHEN sqlc.arg(sort)::text = 'buy' THEN NULLIF(COALESCE(NULLIF(rp.bid_best, 0), gp.bid_best), 0) END DESC NULLS LAST,
+  CASE WHEN sqlc.arg(sort)::text = 'buycheap' THEN NULLIF(COALESCE(NULLIF(rp.bid_best, 0), gp.bid_best), 0) END ASC NULLS LAST,
+  CASE WHEN sqlc.arg(sort)::text = 'rising' THEN COALESCE(rv.chg_7d, gv.chg_7d) END DESC NULLS LAST,
+  CASE WHEN sqlc.arg(sort)::text = 'falling' THEN COALESCE(rv.chg_7d, gv.chg_7d) END ASC NULLS LAST,
   CASE WHEN sqlc.arg(sort)::text = 'volume' THEN COALESCE(rs.avg_daily_volume_30d, gs.avg_daily_volume_30d) END DESC NULLS LAST,
-  CASE WHEN sqlc.arg(sort)::text = 'volatile' THEN COALESCE(rs.volatility_30d, gs.volatility_30d) END DESC NULLS LAST,
+  CASE WHEN sqlc.arg(sort)::text = 'volatile' THEN COALESCE(rs.volatility_30d, rv.swing_30d, gs.volatility_30d, gv.swing_30d) END DESC NULLS LAST,
   t.name, t.type_id
 LIMIT sqlc.arg(row_limit)::bigint OFFSET sqlc.arg(row_offset)::bigint;
 -- name: CountMarketBrowseTypes :one
@@ -1923,56 +2346,93 @@ LIMIT 100;
 -- name: DetectMarketChanges :execrows
 -- The change feed (schema 106) for one region, inside its sweep
 -- transaction after the trend figures:
---   * price_up / price_down compare the 7-day traded median against
---     the 30-day traded median from market_history (sell_median_7d vs
---     sell_median_30d, mover_chg_7v30), gated by hub-scaled min_move
---     and 3x daily volatility.
+--   * price_up / price_down compare the 7-day moving average against
+--     the 30-day one (traded_avg_7d vs traded_avg_30d: unit-weighted ESI
+--     traded averages over windows ending at the last published day,
+--     schema 220), gated by hub-scaled min_move and 3x the item's daily
+--     volatility (market_value_moves swing_30d, the one volatility figure).
 --   * supply_down and spread_wide compare current book supply and
 --     spread against the trailing 7-day daily sweep median baseline.
+--     The spread baseline reads the hub's daily bests (ask_best /
+--     bid_best, schema 221), the same book spread_pct reads, never the
+--     region-wide bests (range buys there can cross the hub's asks);
+--     joke-bid days and spread_pct with a joke bid are left out.
+--   * buy_gap: the hub's best buy is under a tenth of the value
+--     (pricing.DegenerateBidRatio) while the item has sellers and trades:
+--     the buy side is empty, a gap a buyer could fill. before is the
+--     value (Mark), after the best buy order (0 with none). BuyRef is not
+--     used: with no buy history it is the joke bid itself.
 --   * Every kind enforces the shared min_isk (7d average ISK traded
---     per day) and min_trades (7d average trades per day) floors.
+--     per day) and min_trades (7d average trades per day) floors, needs
+--     an engine value (Mark), and skips a row whose sell side is flagged
+--     far (schema 204).
 -- type_ids narrows it to the items a sweep wrote; empty means all.
+-- Edge-triggered: a kind fires once, on the day it first clears its
+-- threshold. While it keeps clearing it, the row goes to the open
+-- event's day (an earlier row of the same kind seen within 48 hours),
+-- so the conflict refreshes only that event's detected_at (last seen):
+-- its figures stay the ones it fired with. A same-day sweep refines
+-- that day's figures. After 48 quiet hours it can fire again.
 INSERT INTO market_changes (region_id, type_id, day, kind, before, after, pct, detected_at)
-SELECT sqlc.arg(region_id)::bigint, c.type_id, sqlc.arg(day)::text, c.kind, c.before, c.after, c.pct, sqlc.arg(now)::timestamptz
+SELECT sqlc.arg(region_id)::bigint, c.type_id, COALESCE(o.day, sqlc.arg(day)::text), c.kind, c.before, c.after, c.pct, sqlc.arg(now)::timestamptz
 FROM (
-    SELECT s.type_id, s.volatility_30d, k.kind, k.before, k.after, k.pct
+    SELECT s.type_id, COALESCE(s.volatility_30d, v.swing_30d) AS swing_30d, k.kind, k.before, k.after, k.pct
     FROM market_region_stats s
+    JOIN market_item_prices p ON p.region_id = s.region_id AND p.type_id = s.type_id AND p.mark > 0
+    LEFT JOIN market_value_moves v ON v.region_id = s.region_id AND v.type_id = s.type_id
     LEFT JOIN LATERAL (
         SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY dd.sell_volume)
                    FILTER (WHERE dd.sell_volume > 0)::double precision AS base_supply,
-               PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY (dd.typical_sell - dd.typical_buy) / dd.typical_buy * 100.0)
-                   FILTER (WHERE dd.typical_buy > 0 AND dd.typical_sell > dd.typical_buy)::double precision AS base_spread
+               PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY (dd.ask_best - dd.bid_best) / dd.bid_best * 100.0)
+                   FILTER (WHERE dd.bid_best > 0 AND dd.ask_best > dd.bid_best
+                     AND dd.bid_best >= 0.1 * COALESCE(NULLIF(dd.mark, 0), dd.ask_best))::double precision AS base_spread
         FROM market_region_stats_daily dd
         WHERE dd.region_id = s.region_id AND dd.type_id = s.type_id
           AND dd.day < sqlc.arg(day)::text
           AND dd.day >= to_char(sqlc.arg(day)::date - 7, 'YYYY-MM-DD')
     ) d ON true
     CROSS JOIN LATERAL (VALUES
-        (CASE WHEN s.mover_chg_7v30 > 0 THEN 'price_up' ELSE 'price_down' END,
-         CASE WHEN s.sell_median_30d > 0 AND s.sell_median_7d > 0 THEN s.sell_median_30d END,
-         CASE WHEN s.sell_median_30d > 0 AND s.sell_median_7d > 0 THEN s.sell_median_7d END,
-         s.mover_chg_7v30),
+        (CASE WHEN s.ma_trend_pct > 0 THEN 'price_up' ELSE 'price_down' END,
+         CASE WHEN s.ma_trend_pct IS NOT NULL THEN s.traded_avg_30d END,
+         CASE WHEN s.ma_trend_pct IS NOT NULL THEN s.traded_avg_7d END,
+         s.ma_trend_pct),
         ('supply_down', d.base_supply, s.sell_volume::float8,
          CASE WHEN d.base_supply > 0 THEN (s.sell_volume::float8 - d.base_supply) / d.base_supply * 100.0 END),
         ('spread_wide',
          d.base_spread,
          s.spread_pct,
-         CASE WHEN s.spread_pct IS NOT NULL AND d.base_spread IS NOT NULL THEN s.spread_pct - d.base_spread END)
+         CASE WHEN s.spread_pct IS NOT NULL AND d.base_spread IS NOT NULL THEN s.spread_pct - d.base_spread END),
+        ('buy_gap',
+         CASE WHEN p.ask_best > 0 AND p.bid_best < 0.1 * p.mark THEN p.mark END,
+         CASE WHEN p.ask_best > 0 AND p.bid_best < 0.1 * p.mark THEN p.bid_best END,
+         CASE WHEN p.ask_best > 0 AND p.bid_best < 0.1 * p.mark THEN (p.bid_best - p.mark) / p.mark * 100.0 END)
     ) AS k (kind, before, after, pct)
     WHERE s.region_id = sqlc.arg(region_id)::bigint
       AND (COALESCE(cardinality(sqlc.arg(type_ids)::bigint[]), 0) = 0 OR s.type_id = ANY(sqlc.arg(type_ids)::bigint[]))
       AND s.isk_traded_7d >= sqlc.arg(min_isk)::double precision
       AND s.avg_orders_7d >= sqlc.arg(min_trades)::double precision
-      AND s.typical_sell > 0
+      AND (s.sell_far & 1) = 0
 ) c
+LEFT JOIN LATERAL (
+    SELECT m.day FROM market_changes m
+    WHERE m.region_id = sqlc.arg(region_id)::bigint AND m.type_id = c.type_id AND m.kind = c.kind
+      AND m.day < sqlc.arg(day)::text
+      AND m.detected_at >= sqlc.arg(now)::timestamptz - INTERVAL '48 hours'
+    ORDER BY m.day DESC
+    LIMIT 1
+) o ON true
 WHERE c.before IS NOT NULL AND c.after IS NOT NULL AND c.pct IS NOT NULL AND (
        (c.kind IN ('price_up', 'price_down') AND ABS(c.pct) >= GREATEST(sqlc.arg(min_move)::float8,
-            3.0 * COALESCE(c.volatility_30d, 0)))
+            3.0 * COALESCE(c.swing_30d, 0)))
     OR (c.kind = 'supply_down' AND c.before >= 10 AND c.pct <= -50)
     OR (c.kind = 'spread_wide' AND c.before > 0 AND c.after >= 10 AND c.after >= 2 * c.before)
+    OR (c.kind = 'buy_gap' AND c.before > 0)
 )
 ON CONFLICT (region_id, type_id, day, kind) DO UPDATE SET
-    before = excluded.before, after = excluded.after, pct = excluded.pct;
+    before = CASE WHEN market_changes.day = sqlc.arg(day)::text THEN excluded.before ELSE market_changes.before END,
+    after = CASE WHEN market_changes.day = sqlc.arg(day)::text THEN excluded.after ELSE market_changes.after END,
+    pct = CASE WHEN market_changes.day = sqlc.arg(day)::text THEN excluded.pct ELSE market_changes.pct END,
+    detected_at = excluded.detected_at;
 -- name: PruneMarketChanges :exec
 DELETE FROM market_changes WHERE region_id = $1 AND day < sqlc.arg(before_day)::text;
 -- name: ListMarketChangesForRegion :many
@@ -1993,7 +2453,18 @@ WHERE c.region_id = sqlc.arg(region_id)
   AND (sqlc.arg(min_isk)::double precision <= 0 OR COALESCE(s.isk_traded_7d, 0) >= sqlc.arg(min_isk)::double precision)
   AND (sqlc.arg(min_trades)::double precision <= 0 OR COALESCE(s.avg_orders_7d, 0) >= sqlc.arg(min_trades)::double precision)
 ORDER BY c.day DESC, ABS(c.pct) DESC, c.type_id
-LIMIT 100;
+LIMIT sqlc.arg(row_limit)::bigint OFFSET sqlc.arg(row_offset)::bigint;
+-- name: CountMarketChangesForRegion :one
+-- How many rows ListMarketChangesForRegion pages through (same filters).
+SELECT COUNT(*)::bigint
+FROM market_changes c
+LEFT JOIN market_region_stats s
+  ON s.region_id = c.region_id AND s.type_id = c.type_id
+WHERE c.region_id = sqlc.arg(region_id)
+  AND c.day >= sqlc.arg(since)::text
+  AND (sqlc.arg(kind)::text = '' OR c.kind = sqlc.arg(kind)::text)
+  AND (sqlc.arg(min_isk)::double precision <= 0 OR COALESCE(s.isk_traded_7d, 0) >= sqlc.arg(min_isk)::double precision)
+  AND (sqlc.arg(min_trades)::double precision <= 0 OR COALESCE(s.avg_orders_7d, 0) >= sqlc.arg(min_trades)::double precision);
 -- name: ListMarketChangesForType :many
 -- One type's recent changes in a region: the item page.
 SELECT day, kind, before, after, pct, detected_at
@@ -2010,12 +2481,146 @@ JOIN market_watchlist w ON w.type_id = m.type_id AND w.region_id = m.region_id
 WHERE w.user_id = sqlc.arg(user_id) AND m.day >= sqlc.arg(since)::text
 ORDER BY m.day DESC, m.type_id
 LIMIT 100;
--- name: GetMarketStatChange7 :one
--- A watched item's typical sell and its 7- and 30-day changes from
--- the stat pack, with when the row was last swept (the later of its
--- own stamp and its region's).
-SELECT s.sell_chg_7d, s.sell_chg_30d, s.typical_sell,
+-- name: GetMarketValueWatch :one
+-- A watched item's estimated value (the engine's Mark) and its 7- and
+-- 30-day moves against its daily closes (market_value_moves), the
+-- stored MA7-vs-MA30 trend of the traded price (schema 220), with when
+-- its region's stats row was last swept (the later of its own
+-- stamp and its region's).
+SELECT p.mark, v.chg_7d, v.chg_30d, s.ma_trend_pct,
        CAST(GREATEST(s.swept_at, w.swept_at) AS timestamptz) AS swept_at
-FROM market_region_stats s
-LEFT JOIN market_region_sweeps w ON w.region_id = s.region_id
-WHERE s.region_id = $1 AND s.type_id = $2;
+FROM market_item_prices p
+JOIN market_region_stats s ON s.region_id = p.region_id AND s.type_id = p.type_id
+LEFT JOIN market_value_moves v ON v.region_id = p.region_id AND v.type_id = p.type_id
+LEFT JOIN market_region_sweeps w ON w.region_id = p.region_id
+WHERE p.region_id = $1 AND p.type_id = $2;
+
+-- name: ListMarketRegionStatsDailyMarks :many
+-- One (region, type)'s estimated value daily closes (schema 215) from a
+-- start day on: the item page's price history chart draws them beside
+-- ESI's daily average. Bounded by the chart's own range.
+SELECT day, mark
+FROM market_region_stats_daily
+WHERE region_id = sqlc.arg(region_id) AND type_id = sqlc.arg(type_id)
+  AND day >= sqlc.arg(since)::text AND mark > 0
+ORDER BY day;
+
+-- name: ListMarketValueMovesByType :many
+-- One type's stored value moves (schema 214) in the regions asked for:
+-- the item page's regions table reads its 7-day value change here (the
+-- live value against its daily close 7-9 days back), never at render.
+SELECT region_id, chg_7d
+FROM market_value_moves
+WHERE type_id = sqlc.arg(type_id) AND region_id = ANY(sqlc.arg(region_ids)::bigint[]);
+
+-- name: ListTypeTradedRegions :many
+-- The regions where one type has traded over the last 30 days, The
+-- Forge first, then by units traded a day: the item page charts its
+-- price history in the first. Bounded by the market's regions.
+SELECT region_id, avg_daily_volume_30d
+FROM market_region_stats
+WHERE type_id = sqlc.arg(type_id) AND avg_daily_volume_30d > 0
+ORDER BY (region_id = 10000002) DESC, avg_daily_volume_30d DESC, region_id
+LIMIT 5;
+
+-- name: ListMarketValueMovesForTypes :many
+-- The stored value moves and volatility (schemas 214, 220) and the hub
+-- best moves (schema 222) for the types one request lists in one
+-- region: the market API's trend figures and the item page's summary.
+SELECT type_id, chg_1d, chg_7d, chg_30d, swing_30d,
+       ask_chg_1d, ask_chg_7d, ask_chg_30d, bid_chg_1d, bid_chg_7d, bid_chg_30d,
+       signal, vs_value_pct, value_band
+FROM market_value_moves
+WHERE region_id = sqlc.arg(region_id) AND type_id = ANY(sqlc.arg(type_ids)::bigint[]);
+
+-- name: ListTradeIdeasSupplement :many
+-- Wide-margin and thin-book Forge station opportunities passing the same
+-- depth, liquidity, and outlier guards as ListScannerOpportunities,
+-- ranked by gross spread % so niche flips and supply-gap candidates
+-- reach Trade Ideas alongside the highest raw-ISK-profit items.
+SELECT type_id, location_id, best_sell, best_buy, sell_volume, buy_volume, daily_volume
+FROM (
+    SELECT ss.type_id, ss.location_id,
+           ss.best_sell::double precision AS best_sell,
+           ss.best_buy::double precision AS best_buy,
+           ss.sell_volume,
+           ss.buy_volume,
+           COALESCE(rs.avg_daily_volume, 0)::double precision AS daily_volume,
+           (ss.best_sell - ss.best_buy) / ss.best_buy * 100.0 AS spread_pct
+    FROM market_station_stats ss
+    LEFT JOIN market_region_stats rs ON rs.region_id = ss.region_id AND rs.type_id = ss.type_id
+    LEFT JOIN market_item_prices p ON p.region_id = ss.region_id AND p.type_id = ss.type_id
+    WHERE ss.region_id = $1
+      AND ss.best_buy > 0
+      AND ss.best_sell > ss.best_buy
+      AND ss.sell_orders >= 3
+      AND ss.buy_orders >= 3
+      AND (ss.best_sell - ss.best_buy) / ss.best_buy * 100.0 >= sqlc.arg(min_spread)
+      AND COALESCE(rs.avg_daily_volume, 0) > 0
+      AND (sqlc.arg(min_isk)::double precision <= 0 OR COALESCE(rs.isk_traded_7d, 0) >= sqlc.arg(min_isk)::double precision)
+      AND LEAST(COALESCE(rs.avg_daily_volume, 0), ss.sell_volume::double precision, ss.buy_volume::double precision) > 0
+      AND (COALESCE(p.mark, 0) <= 0 OR ss.best_sell <= p.mark * 10)
+      AND (COALESCE(p.mark, 0) <= 0 OR ss.best_buy >= 0.1 * p.mark)
+      AND (COALESCE(p.sell, 0) <= 0 OR ss.best_buy <= p.sell)
+      AND (COALESCE(rs.sell_far, 0) & 2) = 0
+      AND (COALESCE(rs.buy_far, 0) & 2) = 0
+      AND (p.type_id IS NULL OR (
+          p.sell_near_orders >= 2 AND p.buy_near_orders >= 2
+          AND p.sell_trust >= 0.25 AND p.buy_trust >= 0.25
+          AND (p.sell <= 0 OR ABS(p.raw_best_sell - p.sell) / p.sell <= 0.25)
+          AND (p.buy <= 0 OR ABS(p.raw_best_buy - p.buy) / p.buy <= 0.25)
+      ))
+) ranked
+ORDER BY spread_pct DESC, type_id, location_id
+LIMIT sqlc.arg(row_cap)::bigint;
+
+-- name: ListTradeIdeasEnrichment :many
+-- Precomputed station-book depth, 12-hour undercut heat, regional
+-- turnover, volume acceleration, volatility, fair value, momentum,
+-- and contract true value for a bounded candidate set in one region.
+SELECT ss.location_id, ss.type_id,
+       ss.sell_orders, ss.buy_orders,
+       COALESCE((SELECT SUM(h.beats_12h) FROM market_station_heat h
+                 WHERE h.location_id = ss.location_id AND h.type_id = ss.type_id), 0)::bigint AS beats_12h,
+       COALESCE(s.isk_traded_7d, 0)::double precision AS isk_traded_7d,
+       COALESCE(s.avg_orders_7d, 0)::double precision AS avg_orders_7d,
+       COALESCE(s.avg_vol_7d, 0)::double precision AS avg_vol_7d,
+       COALESCE(s.avg_vol_30d, 0)::double precision AS avg_vol_30d,
+       COALESCE(s.traded_avg_7d, 0)::double precision AS traded_avg_7d,
+       COALESCE(s.traded_avg_30d, 0)::double precision AS traded_avg_30d,
+       s.ma_trend_pct,
+       COALESCE(p.mark, 0)::double precision AS mark,
+       COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark, 0)::double precision AS mark_unconstrained,
+       v.chg_7d, v.chg_30d, COALESCE(s.volatility_30d, v.swing_30d) AS swing_30d,
+       COALESCE(v.signal, '')::text AS signal, v.vs_value_pct, v.value_band,
+       tv.est_sell AS true_value
+FROM market_station_stats ss
+LEFT JOIN market_region_stats s ON s.region_id = ss.region_id AND s.type_id = ss.type_id
+LEFT JOIN market_item_prices p ON p.region_id = ss.region_id AND p.type_id = ss.type_id
+LEFT JOIN market_value_moves v ON v.region_id = ss.region_id AND v.type_id = ss.type_id
+LEFT JOIN true_values tv ON tv.type_id = ss.type_id AND tv.sell_source <> ''
+WHERE ss.region_id = sqlc.arg(region_id)
+  AND ss.type_id = ANY(sqlc.arg(type_ids)::bigint[])
+  AND ss.location_id = ANY(sqlc.arg(location_ids)::bigint[]);
+
+-- name: ListTradeIdeasHubArb :many
+-- Fresh, liquid destination-hub sell prices for a bounded list of
+-- candidate types, using the same trust and liquidity floors as
+-- ListTradefinderRoutes so Trade Ideas can spot real inter-hub spreads.
+SELECT dp.type_id, dp.region_id,
+       dp.ask_best::double precision AS ask_best,
+       ds.avg_daily_volume::double precision AS avg_daily_volume,
+       ds.isk_traded_7d::double precision AS isk_traded_7d
+FROM market_item_prices dp
+JOIN market_region_stats ds ON ds.region_id = dp.region_id AND ds.type_id = dp.type_id
+WHERE dp.region_id = ANY(sqlc.arg(dest_regions)::bigint[])
+  AND dp.type_id = ANY(sqlc.arg(type_ids)::bigint[])
+  AND dp.ask_best > 0
+  AND ds.updated_at >= sqlc.arg(cutoff)
+  AND (ds.sell_far & 2) = 0
+  AND dp.sell_near_orders >= 2
+  AND dp.sell_trust >= 0.25
+  AND (dp.sell <= 0 OR ABS(dp.raw_best_sell - dp.sell) / dp.sell <= 0.25)
+  AND ds.avg_daily_volume > 0
+  AND ds.isk_traded_7d >= sqlc.arg(min_isk)::double precision
+  AND ds.avg_orders_7d >= sqlc.arg(min_trades)::double precision;

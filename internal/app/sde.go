@@ -201,6 +201,9 @@ func (app *Application) sdeMaintenance(ctx context.Context) {
 		app.startSDEImport("column backfill")
 		return
 	}
+	// The workbench's Browse tree rebuilds from the stored static data
+	// when its builder moved on (a no-op otherwise).
+	app.ensureFitBrowse(ctx)
 	// Even with a current marker, an empty planner table (say the
 	// tables were cleared by hand) refills here rather than
 	// waiting for the next check.
@@ -222,7 +225,7 @@ func (app *Application) sdeMaintenance(ctx context.Context) {
 
 // sdeImportVersion is the importer's column-set marker (see
 // sdeMaintenance): an import stored under an older one re-imports.
-const sdeImportVersion = "22"
+const sdeImportVersion = "23"
 
 // sdeMeta reads one sde_meta value ("" when absent).
 func (app *Application) sdeMeta(ctx context.Context, key string) (string, error) {
@@ -431,20 +434,26 @@ type parsedSDE struct {
 	// Industry (schema 011): per-blueprint joins over the four
 	// industry files, keyed by blueprint type ID, plus the flat
 	// material/skill rows and the joined blueprint rows.
-	indMaxLimit map[int64]int64
-	indTime     map[int64]int64 // activityID 1 seconds per run
-	indProduct  map[int64]sdeIndustryProduct
-	indMats     map[[2]int64]int64 // (blueprint, material) → base qty per run
-	indSkills   map[[2]int64]int64 // (blueprint, skill) → required level
-	blueprints  []sdeBlueprintRow
-	bpMaterials []sdeBlueprintMaterialRow
-	bpSkills    []sdeBlueprintSkillRow
+	indMaxLimit  map[int64]int64
+	indTime      map[int64]int64 // activityID 1 (or reaction) seconds per run
+	indCopyTime  map[int64]int64 // copying seconds per run
+	indResMETime map[int64]int64 // research_material base seconds
+	indResTETime map[int64]int64 // research_time base seconds
+	indInvTime   map[int64]int64 // invention seconds per attempt
+	indReaction  map[int64]bool  // true when row comes from reaction activity
+	indProduct   map[int64]sdeIndustryProduct
+	indMats      map[[2]int64]int64 // (blueprint, material) -> base qty per run
+	indSkills    map[[2]int64]int64 // (blueprint, skill) -> required level
+	blueprints   []sdeBlueprintRow
+	bpMaterials  []sdeBlueprintMaterialRow
+	bpSkills     []sdeBlueprintSkillRow
 
-	// Invention (schema 117): activityID 8 in the same files, the T2
-	// blueprint copy an invention makes (runs per copy) and the
-	// datacores it takes per attempt, for profit per blueprint.
-	invProduct   map[[2]int64]int64 // (T1 blueprint, T2 blueprint) -> runs per copy
-	invMats      map[[2]int64]int64 // (T1 blueprint, material) -> qty per attempt
+	// Invention (schema 117, probability schema 211): activityID 8 in the
+	// same files, the T2 blueprint copy an invention makes (runs per copy),
+	// base probability, and datacores per attempt.
+	invProduct   map[[2]int64]int64   // (T1 blueprint, T2 blueprint) -> runs per copy
+	invProb      map[[2]int64]float64 // (T1 blueprint, T2 blueprint) -> base probability
+	invMats      map[[2]int64]int64   // (T1 blueprint, material) -> qty per attempt
 	invention    []sdeInventionRow
 	invMaterials []sdeBlueprintMaterialRow
 
@@ -684,6 +693,11 @@ type sdeBlueprintRow struct {
 	productQuantity          int64
 	maxProductionLimit       int64
 	manufacturingTimeSeconds int64
+	copyingTimeSeconds       int64
+	researchMETimeSeconds    int64
+	researchTETimeSeconds    int64
+	inventionTimeSeconds     int64
+	isReaction               bool
 }
 
 type sdeBlueprintMaterialRow struct {
@@ -814,6 +828,11 @@ func (parsed *parsedSDE) buildIndustryRows() {
 			productQuantity:          prod.quantity,
 			maxProductionLimit:       parsed.indMaxLimit[bpID],
 			manufacturingTimeSeconds: parsed.indTime[bpID],
+			copyingTimeSeconds:       parsed.indCopyTime[bpID],
+			researchMETimeSeconds:    parsed.indResMETime[bpID],
+			researchTETimeSeconds:    parsed.indResTETime[bpID],
+			inventionTimeSeconds:     parsed.indInvTime[bpID],
+			isReaction:               parsed.indReaction[bpID],
 		})
 	}
 	sort.Slice(parsed.blueprints, func(i, j int) bool {
@@ -1204,21 +1223,7 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 	// the import carried the dogma effects it sorts types by.
 	if len(parsed.typeEffects) > 0 {
 		browseGroups, browseTypes := buildFitBrowse(parsed)
-		for _, table := range []string{"fit_browse_groups", "fit_browse_types"} {
-			if _, err := tx.Exec(ctx, "DELETE FROM "+table); err != nil {
-				return 0, fmt.Errorf("clear %s: %w", table, err)
-			}
-		}
-		if err := insert("INSERT INTO fit_browse_groups (family, market_group_id, parent_group_id, name, type_count) VALUES ($1, $2, $3, $4, $5)", len(browseGroups), func(i int) []any {
-			g := browseGroups[i]
-			return []any{g.family, g.marketGroupID, g.parentGroupID, g.name, g.typeCount}
-		}); err != nil {
-			return 0, err
-		}
-		if err := insert("INSERT INTO fit_browse_types (family, type_id, market_group_id, name) VALUES ($1, $2, $3, $4)", len(browseTypes), func(i int) []any {
-			t := browseTypes[i]
-			return []any{t.family, t.typeID, t.marketGroupID, t.name}
-		}); err != nil {
+		if err := writeFitBrowse(ctx, tx, browseGroups, browseTypes); err != nil {
 			return 0, err
 		}
 	}
@@ -1242,9 +1247,9 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 	}); err != nil {
 		return 0, err
 	}
-	if err := insert("INSERT INTO sde_blueprints (blueprint_type_id, product_type_id, product_quantity, max_production_limit, manufacturing_time_seconds) VALUES ($1, $2, $3, $4, $5)", len(parsed.blueprints), func(i int) []any {
+	if err := insert("INSERT INTO sde_blueprints (blueprint_type_id, product_type_id, product_quantity, max_production_limit, manufacturing_time_seconds, copying_time_seconds, research_me_time_seconds, research_te_time_seconds, invention_time_seconds, is_reaction) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)", len(parsed.blueprints), func(i int) []any {
 		r := parsed.blueprints[i]
-		return []any{r.blueprintTypeID, r.productTypeID, r.productQuantity, r.maxProductionLimit, r.manufacturingTimeSeconds}
+		return []any{r.blueprintTypeID, r.productTypeID, r.productQuantity, r.maxProductionLimit, r.manufacturingTimeSeconds, r.copyingTimeSeconds, r.researchMETimeSeconds, r.researchTETimeSeconds, r.inventionTimeSeconds, r.isReaction}
 	}); err != nil {
 		return 0, err
 	}
@@ -1260,9 +1265,9 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 	}); err != nil {
 		return 0, err
 	}
-	if err := insert("INSERT INTO sde_invention (blueprint_type_id, product_type_id, runs) VALUES ($1, $2, $3)", len(parsed.invention), func(i int) []any {
+	if err := insert("INSERT INTO sde_invention (blueprint_type_id, product_type_id, runs, probability) VALUES ($1, $2, $3, $4)", len(parsed.invention), func(i int) []any {
 		r := parsed.invention[i]
-		return []any{r.blueprintTypeID, r.productTypeID, r.runs}
+		return []any{r.blueprintTypeID, r.productTypeID, r.runs, r.probability}
 	}); err != nil {
 		return 0, err
 	}
@@ -1529,13 +1534,19 @@ func (app *Application) loadSDEView(ctx context.Context) *sdeView {
 // copy it makes, and that copy's runs.
 type sdeInventionRow struct {
 	blueprintTypeID, productTypeID, runs int64
+	probability                          float64
 }
 
 // buildInventionRows flattens the invention maps into sorted rows.
 func (parsed *parsedSDE) buildInventionRows() {
 	parsed.invention = parsed.invention[:0]
 	for key, runs := range parsed.invProduct {
-		parsed.invention = append(parsed.invention, sdeInventionRow{blueprintTypeID: key[0], productTypeID: key[1], runs: runs})
+		parsed.invention = append(parsed.invention, sdeInventionRow{
+			blueprintTypeID: key[0],
+			productTypeID:   key[1],
+			runs:            runs,
+			probability:     parsed.invProb[key],
+		})
 	}
 	sort.Slice(parsed.invention, func(i, j int) bool {
 		a, b := parsed.invention[i], parsed.invention[j]

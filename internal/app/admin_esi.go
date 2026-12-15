@@ -5,8 +5,12 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"sort"
+	"strconv"
+	"strings"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -48,6 +52,22 @@ type esiDetailsView struct {
 	ESIBars []analyticsBar
 	ESINote string
 
+	Routes    []esiRouteRow
+	RouteNote string
+
+	CycleChart   template.HTML
+	PhaseBar     template.HTML
+	PhaseSegs    []analyticsPhaseSeg
+	CycleSummary string
+	CycleNote    string
+
+	Fresh     []analyticsFresh
+	FreshNote string
+
+	SwarmPeers []analyticsBar
+	SwarmNote  string
+	Sections   []template.HTML
+
 	Cost string
 }
 
@@ -73,13 +93,134 @@ func (app *Application) buildESIDetails(ctx context.Context, rangeKey string) *e
 	b.backlogTiles(v)
 	b.esiData = b.esiWindow()
 	v.ESIBars, v.ESINote = b.esiSection()
-	v.Cost = fmt.Sprintf("ESI details: %d queries, %d ms to build. Counts are this instance's own records.",
+	b.routeSection(v)
+
+	// Worker cycles, data freshness, and swarm live alongside ESI telemetry.
+	tmp := &analyticsView{}
+	sum := b.cycleSummary()
+	b.cycleSection(tmp, sum)
+	b.freshness(tmp)
+	b.swarmPanel(tmp)
+	tmp.finishBars()
+	v.CycleChart = tmp.CycleChart
+	v.PhaseBar = tmp.PhaseBar
+	v.PhaseSegs = tmp.PhaseSegs
+	v.CycleSummary = tmp.CycleSummary
+	v.CycleNote = tmp.CycleNote
+	v.Fresh = tmp.Fresh
+	v.FreshNote = tmp.FreshNote
+	v.SwarmPeers = tmp.SwarmPeers
+	v.SwarmNote = tmp.SwarmNote
+	v.Sections = app.moduleSections(ctx, func(m module.Module) []module.PageSection { return m.AdminSections }, nil)
+
+	v.Cost = fmt.Sprintf("ESI & Worker: %d queries, %d ms to build. Counts are this instance's own records.",
 		b.queries, time.Since(b.started).Milliseconds())
 	return v
 }
 
 // signedCount formats a window-over-window change the way the
 // strip shows it: always signed, thousands separated.
+// esiRouteRow is one ESI route's calls over the range: how many, how
+// many failed, and the answers ESI gave.
+type esiRouteRow struct {
+	Route     string
+	Calls     string
+	CallsRaw  int64
+	Failed    string
+	FailedRaw int64
+	Share     string // failed calls as a share of the route's calls
+	ShareRaw  string
+	Answers   string // "200 ×1,203 · 404 ×52"
+}
+
+// esiRoutesShown is how many routes the table lists.
+const esiRoutesShown = 25
+
+// routeSection reads the range's ESI calls per route and answer
+// (schema 210) and lists the routes with the most failed calls first,
+// then the busiest. A failed call is one ESI answered 400 or above,
+// or one that got no answer at all (status 0).
+func (b *analyticsBuild) routeSection(v *esiDetailsView) {
+	type agg struct {
+		calls, failed int64
+		answers       map[int32]int64
+	}
+	byRoute := map[string]*agg{}
+	add := func(route string, status int32, calls int64) {
+		a := byRoute[route]
+		if a == nil {
+			a = &agg{answers: map[int32]int64{}}
+			byRoute[route] = a
+		}
+		a.calls += calls
+		if status == 0 || status >= 400 {
+			a.failed += calls
+		}
+		a.answers[status] += calls
+	}
+	b.queries++
+	if b.rng.Hourly {
+		rs, err := b.app.queries.StatsESIRoutesWindowHours(b.ctx, db.StatsESIRoutesWindowHoursParams{FromTs: b.from, ToTs: b.to})
+		if err != nil {
+			logging.Errorf("admin esi: routes: %v", err)
+		}
+		for _, r := range rs {
+			add(r.Route, r.Status, r.Calls)
+		}
+	} else {
+		rs, err := b.app.queries.StatsESIRoutesWindowMinutes(b.ctx, db.StatsESIRoutesWindowMinutesParams{FromTs: b.from, ToTs: b.to})
+		if err != nil {
+			logging.Errorf("admin esi: routes: %v", err)
+		}
+		for _, r := range rs {
+			add(r.Route, r.Status, r.Calls)
+		}
+	}
+	if len(byRoute) == 0 {
+		v.RouteNote = "No per-route counts in this window yet."
+		return
+	}
+	routes := make([]string, 0, len(byRoute))
+	for route := range byRoute {
+		routes = append(routes, route)
+	}
+	sort.Slice(routes, func(i, j int) bool {
+		a, c := byRoute[routes[i]], byRoute[routes[j]]
+		if a.failed != c.failed {
+			return a.failed > c.failed
+		}
+		if a.calls != c.calls {
+			return a.calls > c.calls
+		}
+		return routes[i] < routes[j]
+	})
+	for _, route := range routes[:min(len(routes), esiRoutesShown)] {
+		a := byRoute[route]
+		statuses := make([]int32, 0, len(a.answers))
+		for st := range a.answers {
+			statuses = append(statuses, st)
+		}
+		sort.Slice(statuses, func(i, j int) bool { return a.answers[statuses[i]] > a.answers[statuses[j]] })
+		parts := make([]string, 0, len(statuses))
+		for _, st := range statuses {
+			label := strconv.Itoa(int(st))
+			if st == 0 {
+				label = "no answer"
+			}
+			parts = append(parts, label+" ×"+esi.FormatInt(a.answers[st]))
+		}
+		share := float64(a.failed) / float64(a.calls) * 100
+		v.Routes = append(v.Routes, esiRouteRow{
+			Route: route, Calls: esi.FormatInt(a.calls), CallsRaw: a.calls,
+			Failed: esi.FormatInt(a.failed), FailedRaw: a.failed,
+			Share: fmt.Sprintf("%.1f%%", share), ShareRaw: strconv.FormatFloat(share, 'f', 3, 64),
+			Answers: strings.Join(parts, " · "),
+		})
+	}
+	v.RouteNote = fmt.Sprintf("%d routes called in this window; the %d with the most failed calls are listed, then the busiest. A failed call is one ESI answered 400 or above, or one that got no answer. Requests the app held back itself never reach ESI and are not counted.",
+		len(byRoute), len(v.Routes))
+}
+
 func signedCount(n int64) string {
 	if n < 0 {
 		return "-" + esi.FormatInt(-n)
@@ -129,7 +270,15 @@ func (b *analyticsBuild) nowStrip(v *esiDetailsView) {
 		any = true
 	}
 	if any {
-		v.NowChart = stackedBarsSVG([][]int64{okSeries, errSeries}, []string{"an-s2", "an-s5"}, 1180, 150)
+		nDates := make([]string, 60)
+		for i := 0; i < 60; i++ {
+			nDates[i] = adminTipDate(from.Add(time.Duration(i) * time.Minute))
+		}
+		nTicks := adminTimeTicks(from, from.Add(30*time.Minute), to, false)
+		v.NowChart = stackedBarsChartSVG([]adminBarSeries{
+			{Label: "Successful", BarClass: "an-s2", SwatchClass: "an-sw-a", Values: okSeries},
+			{Label: "Failed", BarClass: "an-s5", SwatchClass: "an-sw-d", Values: errSeries},
+		}, 1180, 155, nDates, nTicks, "Per minute · last 60 minutes", esi.FormatInt)
 	} else {
 		v.NowNote = "No ESI calls recorded in the last hour yet."
 	}

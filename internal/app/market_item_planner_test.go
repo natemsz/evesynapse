@@ -76,14 +76,15 @@ func TestTraderStatsWindowsAndMargin(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestMarketItemChartMarkupAndSnapshot(t *testing.T) {
-	// Include better orders at a non-hub station (60003761) so the
-	// test pins that the Trading snapshot margin uses the hub
-	// station's best sell (20) and best buy (10), not region extremes.
+	// Include better orders outside the hub scope (New Caldari, not
+	// Jita) so the test pins that the Trading snapshot
+	// margin uses the hub's best sell (20) and best buy (10), not
+	// region extremes.
 	book := `[
 		{"order_id":1,"type_id":34,"location_id":60003760,"system_id":30000142,"is_buy_order":false,"price":20.0,"volume_remain":5,"volume_total":5},
 		{"order_id":2,"type_id":34,"location_id":60003760,"system_id":30000142,"is_buy_order":true,"price":10.0,"volume_remain":7,"volume_total":7},
-		{"order_id":3,"type_id":34,"location_id":60003761,"system_id":30000142,"is_buy_order":false,"price":11.0,"volume_remain":5,"volume_total":5},
-		{"order_id":4,"type_id":34,"location_id":60003761,"system_id":30000142,"is_buy_order":true,"price":19.0,"volume_remain":7,"volume_total":7}
+		{"order_id":3,"type_id":34,"location_id":60003466,"system_id":30000145,"is_buy_order":false,"price":11.0,"volume_remain":5,"volume_total":5},
+		{"order_id":4,"type_id":34,"location_id":60003466,"system_id":30000145,"is_buy_order":true,"price":19.0,"volume_remain":7,"volume_total":7,"range":"station"}
 	]`
 	transport := &historyStub{bodies: map[int64]string{}, fail: map[int64]bool{}, bookJSON: book}
 	app, _, q := buildCorpTestApp(t, transport)
@@ -110,8 +111,8 @@ func TestMarketItemChartMarkupAndSnapshot(t *testing.T) {
 		`data-chart-scrub="true"`,
 		`class="chart-legend"`,
 		"Daily wicks",
-		"Units traded",
-		"Orders per day",
+		"</span>Units</span>",
+		"</span>Orders</span>",
 		`class="chart-axis-label price-axis`,
 		`class="chart-axis-label volume-axis`,
 		`class="chart-axis-label orders-axis`,
@@ -126,8 +127,8 @@ func TestMarketItemChartMarkupAndSnapshot(t *testing.T) {
 		"Last recorded days",
 		"<td>"+newest+"</td>",
 		"Trading snapshot",
-		">116.00 ISK<",                // 7-day average of 113..119
-		"42.5% of the net sell price", // net at the fixture's unskilled rates: buy 10, sell 20
+		">116.00 ISK<",                                  // 7-day average of 113..119
+		`<td><span class="mt-chg up">42.5%</span></td>`, // net at the fixture's unskilled rates: buy 10, sell 20
 	)
 
 	mustContain(t, "/market/?type=34 (full-width chart)", body,
@@ -211,7 +212,7 @@ func seedPlannerTypicals(t *testing.T, app *Application, typicals map[int64]floa
 	ctx := context.Background()
 	for id, typical := range typicals {
 		if _, err := app.db.ExecContext(ctx,
-			`INSERT INTO market_region_stats (region_id, type_id, best_sell, typical_sell, updated_at) VALUES (10000002, $1, $2, $2, '2026-10-16T00:00:00Z')`,
+			`INSERT INTO market_region_stats (region_id, type_id, best_sell, updated_at) VALUES (10000002, $1, $2, '2026-10-16T00:00:00Z')`,
 			id, typical); err != nil {
 			t.Fatalf("seed typical %d: %v", id, err)
 		}
@@ -238,8 +239,8 @@ func TestPlannerJudgeCharacterBuildable(t *testing.T) {
 		`value="Fixture Ceo"`,
 		`plan-skillglyph ok`,
 		`aria-label="Can Fixture Ceo build this? All skills covered."`,
-		`class="plan-tip"`,
-		`plan-skillbadge" aria-hidden="true">✓`,
+		`class="cmap-tip"`,
+		`cmap-skillbadge" aria-hidden="true">✓`,
 		// 20 Tritanium needed, 15 on hand → 5 to buy at 5 ISK.
 		"<h3>Profit Analysis</h3>",
 		"25.00 ISK",
@@ -258,7 +259,7 @@ func TestPlannerJudgeCharacterShortSkill(t *testing.T) {
 	mustContain(t, path, body,
 		`plan-skillglyph bad`,
 		`<li>Industry: needs IV · trained III</li>`,
-		`plan-skillbadge" aria-hidden="true">✕`,
+		`cmap-skillbadge" aria-hidden="true">✕`,
 	)
 }
 
@@ -296,8 +297,8 @@ func TestPlannerJudgeTagBestOfAndCombinedStock(t *testing.T) {
 		`aria-current="true"`,
 		`plan-skillglyph ok`,
 		`aria-label="Can your &#34;indy&#34; characters build this? All skills covered."`,
-		`class="plan-tip"`,
-		`plan-skillbadge" aria-hidden="true">✓`,
+		`class="cmap-tip"`,
+		`cmap-skillbadge" aria-hidden="true">✓`,
 		"Every skill in the chain is covered.",
 	)
 }
@@ -316,7 +317,7 @@ func TestPlannerJudgeTagNobodyHasIt(t *testing.T) {
 		`aria-label="Can your &#34;indy&#34; characters build this? Some skills missing."`,
 		"Skills are on file for 1 of 2 tagged characters; the rest count as untrained until they sync.",
 		`<li>Industry: needs IV · best on the tag I</li>`,
-		`plan-skillbadge" aria-hidden="true">✕`,
+		`cmap-skillbadge" aria-hidden="true">✕`,
 	)
 }
 

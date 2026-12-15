@@ -7,13 +7,10 @@
    at least twice the rendered pixels of the screens it serves:
    the master is a 6400-wide generative restoration of the
    original art, the UHD tier is the master itself, the 4K tier
-   3840, the base 2000). The
-   Each tier also ships a JPEG XL twin (bg.jxl, bg-4k.jxl,
-   bg-uhd.jxl, distance 0.8): the image-set declarations below
-   serve it to browsers that decode image/jxl (Chrome 155+,
-   Firefox 158+, Safari 17+), which download the JXL only;
-   everyone else keeps the JPEG from the plain url line.
-   art stack breathes at the edge of perception; that stops
+   3840, the base 2000). Each active tier ships a JPEG XL or AVIF
+   twin: the image-set declarations below serve it to browsers
+   that support it, while everyone else keeps the JPEG fallback.
+   The art stack breathes at the edge of perception; that stops
    dead under reduced motion. */
 /* Every tier paints over a small copy of the same art
    (bg-thumb.jpg, the last background layer). On a full
@@ -165,6 +162,23 @@ html:not([data-stars-only])[data-scheme="minmatar-v3"][data-tier="full"] body:wh
     background-image: image-set(url("/static/bg-nebula-mobile.avif?v=dc9ea763dfb4016c") type("image/avif"), url("/static/bg-nebula-mobile.jpg?v=e94a3ed18a3b6c06") type("image/jpeg")), url("/static/bg-nebula-thumb.jpg?v=efdf93ec8f7c3212");
   }
 }
+/* Stars only: the pure black tiled starfield replaces every
+   interior backdrop. Landing has no .page-body and Minimalistic
+   keeps its flat ground, so both stay untouched. */
+html[data-stars-only]:not([data-tier="minimalistic"]) body:where(:has(.page-body))::before {
+  background-color: #020203;
+  background-image: url("/static/stars-minimal.webp?v=abe974ddcae1b29e");
+  background-image: image-set(
+    url("/static/stars-minimal.avif?v=963518d4ac13c96a") type("image/avif") 1x,
+    url("/static/stars-minimal-2x.avif?v=0b8475f664569d43") type("image/avif") 2x,
+    url("/static/stars-minimal.webp?v=abe974ddcae1b29e") type("image/webp") 1x,
+    url("/static/stars-minimal-2x.webp?v=cb3159ba31115bd8") type("image/webp") 2x
+  );
+  background-repeat: repeat;
+  background-size: 768px 768px;
+  background-position: 0 0;
+}
+
 html[data-backdrop="glow"] body::before {
   background-color: #0b0806;
   background-image:
@@ -285,16 +299,14 @@ html[data-backdrop="glow"] body::before {
    wrong for the open list floating over page content, where the
    text underneath (a wallet balance, say) bleeds straight
    through and the names turn unreadable. It gets the .suggest
-   treatment, verbatim: near-opaque paint does the legibility
-   work, the blur is a bonus where it can sample. Kept in this
+   treatment, verbatim: solid panel paint, since a blur nested in
+   the page glass cannot sample what lies behind. Kept in this
    file, which loads after style.css, so the override needs no
    specificity games. */
 .charselector-dropdown {
-  background-color: color-mix(in srgb, var(--panel) 88%, transparent);
+  background-color: var(--panel);
   border-color: color-mix(in srgb, var(--accent) 25%, transparent);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
-  -webkit-backdrop-filter: blur(30px) saturate(1.45);
-  backdrop-filter: blur(30px) saturate(1.45);
 }
 
 /* The flyout glass: one recipe for every panel that floats over
@@ -559,7 +571,7 @@ body:has(main .suggest:not([hidden])) main {
   border-radius: var(--r-sm); background: transparent; color: var(--accent);
   font-size: var(--fs-xs); cursor: pointer;
 }
-.fit-solve-apply:hover { background: rgba(255, 110, 0, 0.14); }
+.fit-solve-apply:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .fit-solve-note { margin-top: 0.3rem; color: var(--muted); font-size: var(--fs-xs); }
 /* Drone gauges: the micro-stat header on the Drones card. Rows
    reuse the fitting bars (.fit-bar-row) at a tighter rhythm. */
@@ -572,9 +584,11 @@ body:has(main .suggest:not([hidden])) main {
 /* Inline charge drawer on the slot row. */
 .fit-charge-btn { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: auto; }
 .fit-charge-btn img { width: 18px; height: 18px; display: block; }
-.fit-charge-btn-empty { font-size: var(--fs-xs); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+/* "Charge" with nothing loaded reads in the badge role, the same
+   face and size as the module state beside it (style.css). */
+.fit-charge-btn-empty { display: inline-block; color: var(--muted); }
 .fit-charge-drawer {
-  flex: 1 1 100%; border: 1px solid rgba(255, 110, 0, 0.25); border-radius: var(--r-sm);
+  flex: 1 1 100%; border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); border-radius: var(--r-sm);
   background: rgba(0, 0, 0, 0.3); padding: 0.5rem 0.6rem;
   container: charge-drawer / inline-size;
 }
@@ -582,7 +596,19 @@ body:has(main .suggest:not([hidden])) main {
 /* One row per charge: icon, name, then its figures in the fit, the
    figures lined up across rows; a narrow drawer puts them under the
    name. */
-.fit-charge-list { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.3rem; }
+.fit-charge-list {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.3rem;
+  max-height: 18rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+}
+/* The drawer's search: typing narrows the list (fit.js). */
+.fit-charge-find {
+  display: block; width: 100%; margin: 0 0 0.45rem; padding: 0.35rem 0.5rem;
+  border: 1px solid #333; border-radius: var(--r-sm); background: rgba(0, 0, 0, 0.3);
+  color: inherit; font: inherit; font-size: var(--fs-xs);
+}
+.fit-charge-find:focus { border-color: var(--accent); outline: none; }
+.fit-charge-opt[hidden], .fit-charge-none[hidden] { display: none; }
+.fit-charge-none { grid-column: 1 / -1; margin: 0.2rem 0; color: var(--muted); font-size: var(--fs-xs); }
 .fit-charge-opt {
   grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center;
   gap: 0.2rem 0.5rem; padding: 0.25rem 0.55rem; text-align: left;
@@ -596,8 +622,8 @@ body:has(main .suggest:not([hidden])) main {
   .fit-charge-opt > .fit-charge-figs { grid-column: 2; justify-content: flex-start; margin-left: 0; flex-wrap: wrap; }
 }
 .fit-charge-opt img { width: 20px; height: 20px; display: block; }
-.fit-charge-opt:hover { border-color: rgba(255, 130, 20, 0.5); }
-.fit-charge-opt.on { border-color: var(--accent); background: rgba(255, 110, 0, 0.14); }
+.fit-charge-opt:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+.fit-charge-opt.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .fit-charge-unload { color: var(--muted); display: block; justify-self: start; }
 
 /* --- The first-run notification prompt --------------------------------
@@ -770,6 +796,15 @@ html[data-scheme="minmatar"], html[data-scheme="minmatar-v3"] {
   --ring-hi: var(--sch-hi);
   --ring-lo: var(--sch-end);
 }
+/* The fitting hologram's colours (fitholo.js reads them, the line
+   still wears them): the ring's, so every scheme lights its hulls in
+   its own colours. --holo is the hull's glow, --holo-hi its lines and
+   rim, --holo-lo its depth. A scheme may set its own. */
+:root {
+  --holo: var(--ring);
+  --holo-hi: var(--ring-hi);
+  --holo-lo: var(--ring-lo);
+}
 :root {
   --ring-rim: color-mix(in srgb, var(--ring-hi) 30%, #3a3a3a);
   --ring-rim-dim: color-mix(in srgb, var(--ring-hi) 14%, #333);
@@ -789,41 +824,15 @@ html[data-scheme="minmatar"][data-tier="full"],
 html[data-scheme="minmatar-v3"][data-tier="full"] {
   --glass: color-mix(in srgb, var(--panel) 78%, transparent);
 }
-/* Neutral chrome borders and text-box effects whose base rules
-   carry a literal ember value take the scheme colour at the
-   alpha the base rule already uses. The default look keeps the
-   literals; only a scheme reroutes the colour source. */
-html[data-scheme] .branch .menu,
-html[data-scheme] .suggest { border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
-html[data-scheme] .kpi,
-html[data-scheme] .brief-card { border-color: color-mix(in srgb, var(--accent) 16%, transparent); }
-html[data-scheme] .page-body:not(:has(.home-grid)) .card,
-html[data-scheme] .page-body:not(:has(.home-grid)) .foldable,
-html[data-scheme] .page-body:not(:has(.home-grid)) .panel,
-html[data-scheme] .page-body:not(:has(.home-grid)) .searchpanel,
-html[data-scheme] .page-body:not(:has(.home-grid)) .kpi,
-html[data-scheme] .page-body:not(:has(.home-grid)) .brief-card { border-color: color-mix(in srgb, var(--accent) 14%, transparent); }
-html[data-scheme] .fit-stats,
-html[data-scheme] .fit-panel { border-color: color-mix(in srgb, var(--accent) 14%, transparent); }
-html[data-scheme] .fit-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
-html[data-scheme] .ti-tabs button { border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
-html[data-scheme] .ti-tabs button.active { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
-html[data-scheme] input[type="text"]:hover, html[data-scheme] input[type="search"]:hover,
-html[data-scheme] input[type="number"]:hover, html[data-scheme] input[type="url"]:hover,
-html[data-scheme] select:hover, html[data-scheme] textarea:hover { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
-html[data-scheme] input[type="text"]:focus, html[data-scheme] input[type="search"]:focus,
-html[data-scheme] input[type="number"]:focus, html[data-scheme] select:focus,
-html[data-scheme] textarea:focus,
-html[data-scheme] .fit-head select:focus { box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent); }
-html[data-scheme] .branch > summary:focus-visible { box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent); }
-html[data-scheme] .sidebar .branch > summary:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
-html[data-scheme] .cardbtn:hover, html[data-scheme] .cardbtn:focus-visible { box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 40%, transparent); }
-html[data-scheme] .grid.home-grid > .card[data-widget="fleet"] .fleet-foot { border-top-color: color-mix(in srgb, var(--accent) 14%, transparent); }
+/* Borders whose default colour is not the accent itself (a
+   lighter or darker ember) take the scheme colour at the alpha
+   the base rule uses. Base rules whose colour is the accent name
+   var(--accent) and need no line here. */
 html[data-scheme] .cs-dcard { border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
 html[data-scheme] .cs-aline { border-bottom-color: color-mix(in srgb, var(--accent) 5%, transparent); }
 html[data-scheme] .plan-tip { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 html[data-scheme] .foldbtn { border-color: color-mix(in srgb, var(--accent) 30%, black); }
-html[data-scheme] .modal { border-color: color-mix(in srgb, var(--accent) 42%, black); box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.55), 0 0 22px color-mix(in srgb, var(--accent) 14%, transparent); }
+html[data-scheme] .modal { border-color: color-mix(in srgb, var(--accent) 42%, black); }
 /* Hover and selected rows in the lists that float (quick jump,
    search suggestions, the menus) and the chrome buttons beside
    them: the base rules bake the ember wash. #2a1a0c is the
@@ -833,13 +842,6 @@ html[data-scheme] .quickjump-results li.sel,
 html[data-scheme] .sidebar .branch .menu a.active { background-color: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
 html[data-scheme] .suggest li:not(.sug-kind):not(.sug-empty):hover,
 html[data-scheme] .suggest li.sel { background: color-mix(in srgb, var(--accent) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 18%, transparent); }
-html[data-scheme] .branch .menu a.active,
-html[data-scheme] .switcher-menu a.active { background: color-mix(in srgb, var(--accent) 18%, transparent); }
-html[data-scheme] .nav-reopen:hover,
-html[data-scheme] .nav-hamburger:hover,
-html[data-scheme] .fit-solve-apply:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-html[data-scheme] .notify > summary:hover,
-html[data-scheme] .notify[open] > summary { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 html[data-scheme] tbody tr:hover td,
 html[data-scheme] tbody tr:hover th { background: color-mix(in srgb, var(--accent) 4.5%, transparent); }
 /* Card title links (fit names, ship names) sit one shade
@@ -1001,7 +1003,7 @@ html[data-scheme] .pchart .chart-volbar { fill: var(--sch-end); }
    modal width the rows squeeze their text into a ribbon. */
 .modal.theme-modal { width: min(46rem, 100%); }
 .theme-default, .scheme-row { display: flex; align-items: center; gap: 1rem; padding: .7rem .9rem; border: 1px solid rgba(255,255,255,.10); border-radius: var(--r-md); background: rgba(255,255,255,.03); }
-.theme-default.current, .scheme-row.current { border-color: var(--sch-accent, #ff6a1a); box-shadow: 0 0 0 1px var(--sch-accent, #ff6a1a) inset, 0 0 18px -6px var(--sch-accent, #ff6a1a); }
+.theme-default.current, .scheme-row.current { border-color: var(--sch-accent, var(--accent)); box-shadow: 0 0 0 1px var(--sch-accent, var(--accent)) inset, 0 0 18px -6px var(--sch-accent, var(--accent)); }
 .scheme-list { display: flex; flex-direction: column; gap: .55rem; }
 .scheme-swatch { flex: 0 0 92px; height: 44px; border-radius: var(--r-xs); border: 1px solid rgba(255,255,255,.14); }
 .sw-default { background: radial-gradient(ellipse 130% 190% at 100% 0, rgba(255,152,61,.95) 0%, rgba(242,102,25,.50) 42%, rgba(21,19,18,.95) 80%), linear-gradient(180deg,#191513,#0f0d0c); }
@@ -1017,12 +1019,12 @@ html[data-scheme] .pchart .chart-volbar { fill: var(--sch-end); }
 .scheme-meta { flex: 1 1 auto; min-width: 0; }
 .scheme-name { font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-lg); letter-spacing: .05em; text-transform: uppercase; }
 .scheme-sub { font-size: var(--fs-xs); opacity: .72; }
-.current-badge { font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-xs); letter-spacing: .12em; text-transform: uppercase; padding: .18rem .5rem; border-radius: var(--r-xs); border: 1px solid var(--sch-accent, #ff6a1a); color: var(--sch-hi, #ffd27a); visibility: hidden; }
+.current-badge { font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-xs); letter-spacing: .12em; text-transform: uppercase; padding: .18rem .5rem; border-radius: var(--r-xs); border: 1px solid var(--sch-accent, var(--accent)); color: var(--sch-hi, #ffd27a); visibility: hidden; }
 .current .current-badge { visibility: visible; }
 .tier-seg { display: inline-flex; border: 1px solid rgba(255,255,255,.16); border-radius: var(--r-sm); overflow: hidden; flex: 0 0 auto; }
 .tier-seg button { appearance: none; border: 0; background: rgba(255,255,255,.04); color: inherit; font: inherit; font-size: var(--fs-xs); padding: .42rem .8rem; cursor: pointer; min-height: 0; text-transform: uppercase; letter-spacing: .06em; }
 .tier-seg button + button { border-left: 1px solid rgba(255,255,255,.12); }
-.tier-seg button.on { background: var(--sch-accent, #ff6a1a); color: #fff; }
+.tier-seg button.on { background: var(--sch-accent, var(--accent)); color: #fff; }
 .tier-seg button:disabled { opacity: .38; cursor: not-allowed; }
 html[data-scheme="amarr"] .tier-seg button.on, html[data-scheme="edencom"] .tier-seg button.on { color: #20180a; }
 
@@ -1166,6 +1168,10 @@ html[data-vision="blueyellow"] .map {
    page and Minimalistic mode untouched. */
 .stars-only-row.is-disabled .scheme-swatch,
 .stars-only-row.is-disabled .scheme-meta { opacity: .55; }
+/* The 3D ship row (Settings, Interface): a ring with a glowing hull
+   line, the fitting tool's look in miniature. */
+.holo-row { margin: 0; }
+.holo-swatch { background: radial-gradient(ellipse 38% 14% at 50% 52%, var(--holo-hi, #ffb070) 0 18%, transparent 60%), radial-gradient(circle at 50% 50%, transparent 0 46%, var(--holo, #ff6a1a) 48% 52%, transparent 54%), #0d0a08; }
 .stars-only-swatch {
   background-color: #020203;
   background-image: url("/static/stars-minimal.webp?v=abe974ddcae1b29e");

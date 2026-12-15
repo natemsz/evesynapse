@@ -83,15 +83,269 @@
   border: 1px solid var(--hairline); border-radius: var(--r-md); background: rgba(0, 0, 0, 0.35);
 }
 .item-art img { display: block; width: 128px; height: 128px; }
-.ib-id { flex: 1 1 18rem; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.ib-id { flex: 1 1 18rem; min-inline-size: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .ib-title { margin: 0; font-size: var(--fs-3xl); text-transform: none; letter-spacing: normal; overflow-wrap: anywhere; }
-.ib-acts { --l-gap: var(--space-2) var(--space-4); }
+.ib-tags { flex-wrap: wrap; flex-wrap: balance; }
+.ib-tag-accent { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 50%, transparent); }
+.ib-tag-phys { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.ib-acts { --l-gap: var(--space-2); }
+.ib-col-stack { display: flex; flex-direction: column; gap: var(--space-4); min-inline-size: 0; }
+.ib-col-stack > .l-panel:last-child { flex: 1 1 auto; }
+/* One tab's panel (items.html, itemTypeDetail.layoutTabs): the
+   page's sections stacked at the page's own gap. */
+.ib-tab { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.ib-tab[hidden] { display: none; }
+.ib-desc .mailbody { max-inline-size: 68ch; }
 .ib-desc .mailbody p { margin: 0 0 0.55rem; line-height: 1.55; }
 .ib-desc .mailbody p:last-child { margin-bottom: 0; }
 .ib-hubs { width: 100%; }
 .ib-hubs .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ib-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin-block-end: var(--space-3); }
+.ib-panel-head > h3 { margin: 0; }
+.ib-recipe-meta { display: grid; gap: 0; margin-block-end: var(--space-3); }
+.ib-meta-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding: 0.35rem 0; border-bottom: 1px solid var(--hairline); font-size: var(--fs-sm); }
+.ib-meta-k { color: var(--muted); }
+.ib-meta-v { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); min-inline-size: 0; }
+.ib-num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.ib-times { --l-gap: var(--space-2); margin-block-end: var(--space-3); }
+.ib-time-chip { display: inline-flex; align-items: baseline; gap: 0.45rem; padding: 0.25rem 0.6rem; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface-inset); font-size: var(--fs-sm); }
+.ib-time-chip small { color: var(--muted); }
+.ib-time-chip strong { color: var(--text-bright); font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: var(--fw-num); }
+.ib-mat-table { width: 100%; font-size: var(--fs-sm); }
+.ib-mat-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ib-mat-table tfoot th, .ib-mat-table tfoot td { background: var(--surface-inset); padding-block: var(--space-2); border-top: 1px solid var(--hairline); }
+.ib-mat-table tfoot th { text-align: left; color: var(--text); font-weight: normal; }
+.ib-mat-table tfoot td { color: var(--text-bright); }
+.ib-sub-label { margin: var(--space-3) 0 var(--space-1); color: var(--muted); font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-2xs); letter-spacing: 0.08em; text-transform: uppercase; }
+.ib-sub-label:first-of-type { margin-top: 0; }
+.ib-linklist { list-style: none; margin: 0 0 var(--space-2); padding: 0; display: grid; gap: 0; }
+.ib-linklist > li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0.3rem 0; border-bottom: 1px solid var(--hairline); font-size: var(--fs-sm); min-inline-size: 0; }
+.ib-linklist > li:last-child { border-bottom: 0; }
+.ib-icon-sm { width: 24px; height: 24px; }
+.ib-skill-chips { --l-gap: var(--space-1); }
 .ib-uses { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 0 var(--space-3); }
+.ib-uses > li { justify-content: space-between; }
 
 /* A hull's public fits: the shared fit cards, without a picture
    (every card is this hull). */
 .ib-fit { grid-template-columns: minmax(0, 1fr); }
+
+/* --- Specialty item sections (skills, mutaplasmids/abyssals, LP) -- */
+.ib-panel-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3);
+}
+.ib-panel-head > h3 { margin: 0; }
+.ib-panel-head .l-pager { margin: 0; }
+.ib-panel-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--space-2) var(--space-3); margin-top: var(--space-3);
+}
+.ib-panel-foot > .ib-note { margin: 0; flex: 1 1 20rem; }
+.ib-panel-foot > .l-pager { margin: 0 0 0 auto; }
+.ib-note--lead { margin: 0 0 var(--space-3); }
+
+/* Paired specialty panels share equal row height on desktop. */
+.ib-spec-pair { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+@container page (width >= 56rem) {
+  .ib-spec-pair:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.ib-spec-inline { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+@container page (width >= 48rem) {
+  .ib-spec-inline { grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); align-items: start; }
+}
+
+.ib-subblock + .ib-subblock { margin-top: var(--space-3); }
+.ib-subblock > h4 {
+  margin: 0 0 var(--space-2);
+  color: var(--text-bright); font-family: var(--font-display); font-weight: var(--fw-display);
+  font-size: var(--fs-xs); letter-spacing: 0.08em; text-transform: uppercase;
+}
+.ib-subblock > h4 small { color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: normal; }
+
+/* Skill training summary tiles. */
+.ib-skill-tiles {
+  margin-bottom: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+.ib-skill-tiles > .l-stat:first-child { grid-column: auto; }
+
+/* Compact tabular tables for skill levels, roll ranges, and LP offers. */
+.ib-spectable { width: 100%; font-size: var(--fs-sm); }
+.ib-spectable th[scope="col"] {
+  white-space: nowrap; font-family: var(--font-display); font-weight: var(--fw-display);
+  font-size: var(--fs-2xs); letter-spacing: 0.08em; text-transform: uppercase;
+}
+.ib-spectable tbody th { text-align: left; font-weight: 500; color: var(--text); }
+.ib-spectable .num { text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ib-spectable tr.ib-row-cur { background: var(--row-hover); }
+.ib-spectable tr.ib-row-cur th { color: var(--gold); }
+.ib-spectable td.ib-good { color: var(--success); }
+.ib-spectable td.ib-bad { color: var(--danger); }
+.ib-muted { color: var(--muted); }
+
+/* Attribute label + glyph inside the mutaplasmid roll-range table. */
+.ib-attr-cell { display: flex; align-items: center; gap: var(--space-2); }
+.ib-attr-cell .attr-g { flex: none; width: 1rem; height: 1rem; }
+
+/* Shared ui-item reference grids (skill unlocks, mutaplasmid targets). */
+.ib-refsingle {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--hairline); border-radius: var(--r-sm);
+  background: var(--surface-inset);
+}
+.ib-refgrid {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 0 var(--space-3);
+}
+.ib-refgrid--tight { grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr)); }
+.ib-refgrid--single { grid-template-columns: minmax(0, 1fr); }
+.ib-refrow {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  min-width: 0; min-height: var(--tap); padding: 0.3rem var(--space-2);
+  border-bottom: 1px solid var(--hairline);
+}
+.ib-refrow:hover { background: var(--row-hover); }
+.ib-refrow > .itm { flex: 1 1 auto; min-width: 0; }
+.ib-refmeta { flex: none; }
+
+/* LP store required items column wraps neatly. */
+.ib-lpreqs { font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; }
+.ib-lpreq { white-space: nowrap; }
+.ib-lpreq-sep { color: var(--muted); }
+
+/* --- Ship 3D Simulation button & modal ---------------------------- */
+.ib-acts-sim { --l-gap: var(--space-2); margin-top: 0.1rem; }
+.ib-sim-btn { gap: 0.4rem; font-weight: 500; }
+.ib-sim-ico { flex: none; opacity: 0.92; }
+
+.modal.ib-sim-modal {
+  container: simmodal / inline-size;
+  width: min(64rem, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  padding: clamp(var(--space-2), 2.5vw, var(--space-3)) clamp(var(--space-3), 3vw, var(--space-4));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.ib-sim-head { align-items: center; }
+.ib-sim-titlewrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem var(--space-2); min-width: 0; }
+.ib-sim-titlewrap h2 { margin: 0; font-size: var(--fs-xl); }
+.ib-sim-badge { color: var(--holo-hi, var(--accent)); border-color: color-mix(in srgb, var(--holo, var(--accent)) 45%, transparent); }
+
+.ib-sim-stage {
+  position: relative;
+  width: 100%;
+  height: min(72vh, 42rem);
+  min-height: 20rem;
+  border-radius: var(--r-md);
+  border: 1px solid color-mix(in srgb, var(--holo, var(--accent)) 28%, var(--hairline));
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  background:
+    radial-gradient(ellipse 68% 34% at 50% 80%, color-mix(in srgb, var(--holo) 16%, transparent) 0%, transparent 72%),
+    radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--holo-lo) 16%, #0a0d11) 0%, #050608 72%, #020203 100%);
+  box-shadow: inset 0 0 36px rgb(0 0 0 / 0.82), inset 0 0 2px color-mix(in srgb, var(--holo-hi) 36%, transparent);
+}
+.ib-sim-stage.holo-turning { cursor: grabbing; }
+
+.ib-sim-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
+  touch-action: none;
+  /* fitholo.js reads the three resolved theme colours from here. */
+  color: var(--holo);
+  border-color: var(--holo-hi);
+  outline-color: var(--holo-lo);
+}
+.ib-sim-stage.holo-live .ib-sim-canvas { opacity: 1; }
+
+.ib-sim-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.ib-sim-stage.holo-live .ib-sim-loading { opacity: 0; visibility: hidden; }
+.ib-sim-spinner {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--holo) 22%, transparent);
+  border-top-color: var(--holo-hi, var(--accent));
+  animation: ib-sim-spin 0.85s linear infinite;
+}
+@keyframes ib-sim-spin { to { transform: rotate(360deg); } }
+
+.ib-sim-hud {
+  position: absolute;
+  inset: auto var(--space-3) var(--space-3) var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  pointer-events: none;
+  z-index: 2;
+}
+.ib-sim-hint {
+  font-size: var(--fs-2xs);
+  color: color-mix(in srgb, var(--text) 72%, transparent);
+  background: rgb(6 8 12 / 0.58);
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: var(--r-sm);
+  padding: 0.22rem 0.55rem;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.ib-sim-ctrls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.3rem;
+  border-radius: var(--r-sm);
+  background: rgb(6 8 12 / 0.68);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+.ib-sim-ctrl { min-width: 1.7rem; padding: 0.12rem 0.45rem; }
+.ib-sim-zoomval {
+  min-width: 3rem;
+  text-align: center;
+  font-family: var(--font-num);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-bright);
+}
+@container simmodal (width < 38rem) {
+  .ib-sim-stage { height: min(64vh, 30rem); min-height: 17rem; }
+  .ib-sim-hint { display: none; }
+  .ib-sim-hud { justify-content: flex-end; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ib-sim-canvas, .ib-sim-loading { transition: none; }
+  .ib-sim-spinner { animation: none; }
+}

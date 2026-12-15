@@ -328,65 +328,61 @@ func (q *Queries) ListMarketBasketMovers(ctx context.Context, arg ListMarketBask
 }
 
 const listMarketBasketOutsideMovers = `-- name: ListMarketBasketOutsideMovers :many
-SELECT s.type_id, s.typical_sell, s.sell_chg_1d, s.sell_chg_7d, s.sell_chg_30d,
-       s.mover_chg_7v30, s.avg_daily_volume_30d, s.isk_traded_7d, s.avg_orders_7d, s.mover_score
-FROM market_region_stats s
-JOIN sde_types t ON t.type_id = s.type_id
-WHERE s.region_id = $1
+SELECT s.type_id, p.mark::double precision AS value,
+       v.chg_1d, v.chg_7d, v.chg_30d,
+       s.avg_daily_volume_30d, s.isk_traded_7d, s.avg_orders_7d
+FROM market_movers_ranked m
+JOIN market_region_stats s ON s.region_id = m.region_id AND s.type_id = m.type_id
+JOIN market_item_prices p ON p.region_id = m.region_id AND p.type_id = m.type_id
+JOIN market_value_moves v ON v.region_id = m.region_id AND v.type_id = m.type_id
+JOIN sde_types t ON t.type_id = m.type_id
+WHERE m.region_id = $1
+  AND m.sort_by = 'confirmed'
+  AND m.mode IN ('rising', 'falling')
+  AND m.period = $2::int
   AND t.market_group_id IN (
       SELECT DISTINCT bt.market_group_id FROM market_basket_items bi
       JOIN sde_types bt ON bt.type_id = bi.type_id
-      WHERE bi.basket_id = $2 AND bt.market_group_id > 0)
-  AND s.type_id NOT IN (SELECT bi.type_id FROM market_basket_items bi WHERE bi.basket_id = $2)
-  AND s.typical_sell > 0
-  AND s.isk_traded_7d >= $3::double precision
-  AND s.avg_orders_7d >= $4::double precision
-  AND (CASE $5::int
-       WHEN 1 THEN CASE WHEN s.sell_chg_1d IS NOT NULL AND s.sell_chg_1d <> 0 THEN ABS(s.sell_chg_1d) * LN(1.0 + GREATEST(s.isk_traded_7d, 0)) END
-       WHEN 30 THEN CASE WHEN s.sell_chg_30d IS NOT NULL AND s.sell_chg_30d <> 0 THEN ABS(s.sell_chg_30d) * LN(1.0 + GREATEST(s.isk_traded_7d, 0)) END
-       ELSE CASE WHEN s.mover_score IS NOT NULL AND s.mover_score > 0 THEN s.mover_score END
-       END) IS NOT NULL
-ORDER BY (CASE $5::int
-          WHEN 1 THEN ABS(s.sell_chg_1d) * LN(1.0 + GREATEST(s.isk_traded_7d, 0))
-          WHEN 30 THEN ABS(s.sell_chg_30d) * LN(1.0 + GREATEST(s.isk_traded_7d, 0))
-          ELSE s.mover_score
-          END) DESC, s.type_id
+      WHERE bi.basket_id = $3 AND bt.market_group_id > 0)
+  AND m.type_id NOT IN (SELECT bi.type_id FROM market_basket_items bi WHERE bi.basket_id = $3)
+  AND p.mark > 0
+  AND m.isk_traded_7d >= $4::double precision
+  AND m.avg_orders_7d >= $5::double precision
+ORDER BY m.score DESC, m.type_id
 LIMIT 10
 `
 
 type ListMarketBasketOutsideMoversParams struct {
 	RegionID  int64   `json:"region_id"`
+	Period    int32   `json:"period"`
 	BasketID  int64   `json:"basket_id"`
 	MinIsk    float64 `json:"min_isk"`
 	MinTrades float64 `json:"min_trades"`
-	Period    int32   `json:"period"`
 }
 
 type ListMarketBasketOutsideMoversRow struct {
 	TypeID            int64           `json:"type_id"`
-	TypicalSell       float64         `json:"typical_sell"`
-	SellChg1d         sql.NullFloat64 `json:"sell_chg_1d"`
-	SellChg7d         sql.NullFloat64 `json:"sell_chg_7d"`
-	SellChg30d        sql.NullFloat64 `json:"sell_chg_30d"`
-	MoverChg7v30      sql.NullFloat64 `json:"mover_chg_7v30"`
+	Value             float64         `json:"value"`
+	Chg1d             sql.NullFloat64 `json:"chg_1d"`
+	Chg7d             sql.NullFloat64 `json:"chg_7d"`
+	Chg30d            sql.NullFloat64 `json:"chg_30d"`
 	AvgDailyVolume30d float64         `json:"avg_daily_volume_30d"`
 	IskTraded7d       float64         `json:"isk_traded_7d"`
 	AvgOrders7d       float64         `json:"avg_orders_7d"`
-	MoverScore        sql.NullFloat64 `json:"mover_score"`
 }
 
 // The biggest movers outside a basket: types in the same market
 // groups as its items, in its region, that it does not hold, gated
-// by the shared Trends activity floors (7-day average ISK traded
-// and daily trade count) and ranked by mover_score (or the same
-// volume-weighted move score for 1-day and 30-day windows).
+// by the shared Trends activity floors and ranked directly by Trends'
+// precomputed volume-confirmed score (market_movers_ranked) so baskets
+// and Trends never drift.
 func (q *Queries) ListMarketBasketOutsideMovers(ctx context.Context, arg ListMarketBasketOutsideMoversParams) ([]ListMarketBasketOutsideMoversRow, error) {
 	rows, err := q.db.Query(ctx, listMarketBasketOutsideMovers,
 		arg.RegionID,
+		arg.Period,
 		arg.BasketID,
 		arg.MinIsk,
 		arg.MinTrades,
-		arg.Period,
 	)
 	if err != nil {
 		return nil, err
@@ -397,15 +393,13 @@ func (q *Queries) ListMarketBasketOutsideMovers(ctx context.Context, arg ListMar
 		var i ListMarketBasketOutsideMoversRow
 		if err := rows.Scan(
 			&i.TypeID,
-			&i.TypicalSell,
-			&i.SellChg1d,
-			&i.SellChg7d,
-			&i.SellChg30d,
-			&i.MoverChg7v30,
+			&i.Value,
+			&i.Chg1d,
+			&i.Chg7d,
+			&i.Chg30d,
 			&i.AvgDailyVolume30d,
 			&i.IskTraded7d,
 			&i.AvgOrders7d,
-			&i.MoverScore,
 		); err != nil {
 			return nil, err
 		}
@@ -512,10 +506,81 @@ func (q *Queries) ListMarketBasketSummaries(ctx context.Context, basketIds []int
 	return items, nil
 }
 
+const listMarketBasketTypeValues = `-- name: ListMarketBasketTypeValues :many
+SELECT type_id, day, unit_sell
+FROM market_basket_type_values_daily
+WHERE region_id = $1 AND type_id = ANY($2::bigint[]) AND day >= $3::text
+ORDER BY type_id, day
+`
+
+type ListMarketBasketTypeValuesParams struct {
+	RegionID int64   `json:"region_id"`
+	TypeIds  []int64 `json:"type_ids"`
+	Since    string  `json:"since"`
+}
+
+type ListMarketBasketTypeValuesRow struct {
+	TypeID   int64           `json:"type_id"`
+	Day      string          `json:"day"`
+	UnitSell sql.NullFloat64 `json:"unit_sell"`
+}
+
+// Stored house-order unit values for a set of types in one region from
+// a start day on, oldest first per type: the item changes.
+func (q *Queries) ListMarketBasketTypeValues(ctx context.Context, arg ListMarketBasketTypeValuesParams) ([]ListMarketBasketTypeValuesRow, error) {
+	rows, err := q.db.Query(ctx, listMarketBasketTypeValues, arg.RegionID, arg.TypeIds, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMarketBasketTypeValuesRow
+	for rows.Next() {
+		var i ListMarketBasketTypeValuesRow
+		if err := rows.Scan(&i.TypeID, &i.Day, &i.UnitSell); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMarketBasketTypesForRegion = `-- name: ListMarketBasketTypesForRegion :many
+SELECT DISTINCT i.type_id
+FROM market_baskets b
+JOIN market_basket_items i ON i.basket_id = b.id
+WHERE b.region_id = $1
+ORDER BY i.type_id
+`
+
+// Every type held by a basket priced in one region: the types whose
+// house-order values are stored each day.
+func (q *Queries) ListMarketBasketTypesForRegion(ctx context.Context, regionID int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listMarketBasketTypesForRegion, regionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var type_id int64
+		if err := rows.Scan(&type_id); err != nil {
+			return nil, err
+		}
+		items = append(items, type_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMarketBasketValues = `-- name: ListMarketBasketValues :many
 SELECT day, value_sell, value_buy, priced_items, item_count
 FROM market_basket_values_daily
-WHERE basket_id = $1 AND day >= $2
+WHERE basket_id = $1 AND day >= $2 AND house
 ORDER BY day
 LIMIT 400
 `
@@ -563,7 +628,7 @@ func (q *Queries) ListMarketBasketValues(ctx context.Context, arg ListMarketBask
 const listMarketBasketValuesForBaskets = `-- name: ListMarketBasketValuesForBaskets :many
 SELECT basket_id, day, value_sell, value_buy, priced_items, item_count
 FROM market_basket_values_daily
-WHERE basket_id = ANY($1::bigint[]) AND day >= $2
+WHERE basket_id = ANY($1::bigint[]) AND day >= $2 AND house
 ORDER BY basket_id, day
 LIMIT 2000
 `
@@ -573,17 +638,26 @@ type ListMarketBasketValuesForBasketsParams struct {
 	Since     string  `json:"since"`
 }
 
+type ListMarketBasketValuesForBasketsRow struct {
+	BasketID    int64   `json:"basket_id"`
+	Day         string  `json:"day"`
+	ValueSell   float64 `json:"value_sell"`
+	ValueBuy    float64 `json:"value_buy"`
+	PricedItems int64   `json:"priced_items"`
+	ItemCount   int64   `json:"item_count"`
+}
+
 // Recent stored values for a set of baskets at once (the list
 // page's change figures), oldest first per basket.
-func (q *Queries) ListMarketBasketValuesForBaskets(ctx context.Context, arg ListMarketBasketValuesForBasketsParams) ([]MarketBasketValuesDaily, error) {
+func (q *Queries) ListMarketBasketValuesForBaskets(ctx context.Context, arg ListMarketBasketValuesForBasketsParams) ([]ListMarketBasketValuesForBasketsRow, error) {
 	rows, err := q.db.Query(ctx, listMarketBasketValuesForBaskets, arg.BasketIds, arg.Since)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []MarketBasketValuesDaily
+	var items []ListMarketBasketValuesForBasketsRow
 	for rows.Next() {
-		var i MarketBasketValuesDaily
+		var i ListMarketBasketValuesForBasketsRow
 		if err := rows.Scan(
 			&i.BasketID,
 			&i.Day,
@@ -741,26 +815,39 @@ func (q *Queries) ListWatchlistBasketsByUser(ctx context.Context, userID int64) 
 	return items, nil
 }
 
+const pruneMarketBasketTypeValues = `-- name: PruneMarketBasketTypeValues :exec
+DELETE FROM market_basket_type_values_daily
+WHERE region_id = $1 AND day < $2::text
+`
+
+type PruneMarketBasketTypeValuesParams struct {
+	RegionID int64  `json:"region_id"`
+	Before   string `json:"before"`
+}
+
+func (q *Queries) PruneMarketBasketTypeValues(ctx context.Context, arg PruneMarketBasketTypeValuesParams) error {
+	_, err := q.db.Exec(ctx, pruneMarketBasketTypeValues, arg.RegionID, arg.Before)
+	return err
+}
+
 const rebuildMarketBasketValues = `-- name: RebuildMarketBasketValues :execrows
-INSERT INTO market_basket_values_daily (basket_id, day, value_sell, value_buy, priced_items, item_count)
-SELECT b.id, d.day,
-       SUM(i.quantity * d.typical_sell),
-       SUM(i.quantity * d.typical_buy),
-       COUNT(*) FILTER (WHERE d.typical_sell > 0),
-       (SELECT COUNT(*) FROM market_basket_items c WHERE c.basket_id = b.id)
+INSERT INTO market_basket_values_daily (basket_id, day, value_sell, value_buy, priced_items, item_count, house)
+SELECT b.id, v.day,
+       SUM(i.quantity * COALESCE(v.unit_sell, 0)),
+       SUM(i.quantity * COALESCE(v.unit_buy, 0)),
+       COUNT(*) FILTER (WHERE v.unit_sell > 0),
+       COUNT(*),
+       true
 FROM market_baskets b
 JOIN market_basket_items i ON i.basket_id = b.id
-JOIN market_region_stats_daily d
-  ON d.type_id = i.type_id
- AND (d.region_id = b.region_id
-      OR (d.region_id = 19000001 AND NOT EXISTS (
-          SELECT 1 FROM market_region_stats_daily dd
-          WHERE dd.region_id = b.region_id AND dd.type_id = i.type_id AND dd.day = d.day)))
-WHERE b.id = $1 AND d.day >= $2::text
-GROUP BY b.id, d.day
+JOIN market_basket_type_values_daily v ON v.region_id = b.region_id AND v.type_id = i.type_id
+WHERE b.id = $1 AND v.day >= $2::text
+GROUP BY b.id, v.day
+HAVING COUNT(*) = (SELECT COUNT(*) FROM market_basket_items c WHERE c.basket_id = b.id)
 ON CONFLICT (basket_id, day) DO UPDATE SET
     value_sell = excluded.value_sell, value_buy = excluded.value_buy,
-    priced_items = excluded.priced_items, item_count = excluded.item_count
+    priced_items = excluded.priced_items, item_count = excluded.item_count,
+    house = true
 `
 
 type RebuildMarketBasketValuesParams struct {
@@ -769,9 +856,10 @@ type RebuildMarketBasketValuesParams struct {
 }
 
 // One basket's value history inside the window the pages read
-// (bookTrendDays), from the stat pack's daily rows in the basket's
-// region (the global book's rows for a type that region does not
-// carry). Older values are never read back, so they are not rebuilt.
+// (bookTrendDays), from the house-order unit values stored for its
+// region (schema 203). Only days where every item has a stored value
+// are written, so a new or edited basket's line starts where all its
+// items were priced and never jumps when an item joins.
 func (q *Queries) RebuildMarketBasketValues(ctx context.Context, arg RebuildMarketBasketValuesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, rebuildMarketBasketValues, arg.BasketID, arg.Since)
 	if err != nil {
@@ -781,21 +869,23 @@ func (q *Queries) RebuildMarketBasketValues(ctx context.Context, arg RebuildMark
 }
 
 const refreshMarketBasketValuesForRegion = `-- name: RefreshMarketBasketValuesForRegion :execrows
-INSERT INTO market_basket_values_daily (basket_id, day, value_sell, value_buy, priced_items, item_count)
+INSERT INTO market_basket_values_daily (basket_id, day, value_sell, value_buy, priced_items, item_count, house)
 SELECT b.id, $1::text,
-       SUM(i.quantity * COALESCE(s.typical_sell, g.typical_sell, 0)),
-       SUM(i.quantity * COALESCE(s.typical_buy, g.typical_buy, 0)),
-       COUNT(*) FILTER (WHERE COALESCE(s.typical_sell, g.typical_sell, 0) > 0),
-       COUNT(*)
+       SUM(i.quantity * COALESCE(v.unit_sell, 0)),
+       SUM(i.quantity * COALESCE(v.unit_buy, 0)),
+       COUNT(*) FILTER (WHERE v.unit_sell > 0),
+       COUNT(*),
+       true
 FROM market_baskets b
 JOIN market_basket_items i ON i.basket_id = b.id
-LEFT JOIN market_region_stats s ON s.region_id = b.region_id AND s.type_id = i.type_id
-LEFT JOIN market_region_stats g ON g.region_id = 19000001 AND g.type_id = i.type_id AND s.type_id IS NULL
+LEFT JOIN market_basket_type_values_daily v
+  ON v.region_id = b.region_id AND v.type_id = i.type_id AND v.day = $1::text
 WHERE b.region_id = $2
 GROUP BY b.id
 ON CONFLICT (basket_id, day) DO UPDATE SET
     value_sell = excluded.value_sell, value_buy = excluded.value_buy,
-    priced_items = excluded.priced_items, item_count = excluded.item_count
+    priced_items = excluded.priced_items, item_count = excluded.item_count,
+    house = true
 `
 
 type RefreshMarketBasketValuesForRegionParams struct {
@@ -803,8 +893,8 @@ type RefreshMarketBasketValuesForRegionParams struct {
 	RegionID int64  `json:"region_id"`
 }
 
-// Today's value of every basket priced in one region, from the stat
-// pack rows the region's sweep just wrote (inside its transaction).
+// Today's value of every basket priced in one region, from the
+// house-order unit values just stored for the day (schema 203).
 func (q *Queries) RefreshMarketBasketValuesForRegion(ctx context.Context, arg RefreshMarketBasketValuesForRegionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, refreshMarketBasketValuesForRegion, arg.Day, arg.RegionID)
 	if err != nil {

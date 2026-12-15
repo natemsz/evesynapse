@@ -30,14 +30,40 @@ VALUES (sqlc.arg(minute)::timestamptz, sqlc.arg(kind), sqlc.arg(count))
 ON CONFLICT (minute, kind)
 DO UPDATE SET count = stats_events_minute.count + excluded.count;
 
+-- name: UpsertStatsUsage :exec
+INSERT INTO stats_usage_minute (minute, route_group, audience, requests, errors)
+VALUES (sqlc.arg(minute)::timestamptz, sqlc.arg(route_group), sqlc.arg(audience), sqlc.arg(requests), sqlc.arg(errors))
+ON CONFLICT (minute, route_group, audience)
+DO UPDATE SET
+    requests = stats_usage_minute.requests + excluded.requests,
+    errors = stats_usage_minute.errors + excluded.errors;
+
 -- name: UpsertStatsHost :exec
-INSERT INTO stats_host_minute (minute, load1, load5, load15, mem_used_bytes, mem_total_bytes, app_rss_bytes, goroutines, disk_used_bytes, disk_total_bytes)
-VALUES (sqlc.arg(minute)::timestamptz, sqlc.arg(load1), sqlc.arg(load5), sqlc.arg(load15), sqlc.arg(mem_used_bytes), sqlc.arg(mem_total_bytes), sqlc.arg(app_rss_bytes), sqlc.arg(goroutines), sqlc.arg(disk_used_bytes), sqlc.arg(disk_total_bytes))
+INSERT INTO stats_host_minute (
+    minute, load1, load5, load15, mem_used_bytes, mem_total_bytes, app_rss_bytes, goroutines,
+    disk_used_bytes, disk_total_bytes, cpu_pct, app_cpu_pct, mem_cache_bytes,
+    swap_used_bytes, swap_total_bytes, heap_inuse_bytes,
+    net_rx_bps, net_tx_bps, disk_read_bps, disk_write_bps
+)
+VALUES (
+    sqlc.arg(minute)::timestamptz, sqlc.arg(load1), sqlc.arg(load5), sqlc.arg(load15),
+    sqlc.arg(mem_used_bytes), sqlc.arg(mem_total_bytes), sqlc.arg(app_rss_bytes), sqlc.arg(goroutines),
+    sqlc.arg(disk_used_bytes), sqlc.arg(disk_total_bytes),
+    sqlc.arg(cpu_pct), sqlc.arg(app_cpu_pct), sqlc.arg(mem_cache_bytes),
+    sqlc.arg(swap_used_bytes), sqlc.arg(swap_total_bytes), sqlc.arg(heap_inuse_bytes),
+    sqlc.arg(net_rx_bps), sqlc.arg(net_tx_bps), sqlc.arg(disk_read_bps), sqlc.arg(disk_write_bps)
+)
 ON CONFLICT (minute) DO UPDATE SET
     load1 = excluded.load1, load5 = excluded.load5, load15 = excluded.load15,
     mem_used_bytes = excluded.mem_used_bytes, mem_total_bytes = excluded.mem_total_bytes,
     app_rss_bytes = excluded.app_rss_bytes, goroutines = excluded.goroutines,
-    disk_used_bytes = excluded.disk_used_bytes, disk_total_bytes = excluded.disk_total_bytes;
+    disk_used_bytes = excluded.disk_used_bytes, disk_total_bytes = excluded.disk_total_bytes,
+    cpu_pct = excluded.cpu_pct, app_cpu_pct = excluded.app_cpu_pct,
+    mem_cache_bytes = excluded.mem_cache_bytes,
+    swap_used_bytes = excluded.swap_used_bytes, swap_total_bytes = excluded.swap_total_bytes,
+    heap_inuse_bytes = excluded.heap_inuse_bytes,
+    net_rx_bps = excluded.net_rx_bps, net_tx_bps = excluded.net_tx_bps,
+    disk_read_bps = excluded.disk_read_bps, disk_write_bps = excluded.disk_write_bps;
 
 -- name: InsertStatsCycle :exec
 INSERT INTO stats_cycles (at, took_ms, fetches, budget, deferred, characters, esi_state)
@@ -118,6 +144,50 @@ DO UPDATE SET calls = stats_esi_hourly.calls + excluded.calls,
 -- name: DeleteStatsESIRolled :exec
 DELETE FROM stats_esi_minute WHERE minute < sqlc.arg(cutoff)::timestamptz;
 
+-- name: UpsertStatsESIRoutes :exec
+-- One minute's ESI calls per route and answer (schema 210), in one write.
+INSERT INTO stats_esi_route_minute (minute, route, status, calls)
+SELECT sqlc.arg(minute)::timestamptz, unnest(sqlc.arg(routes)::text[]),
+       unnest(sqlc.arg(statuses)::int[]), unnest(sqlc.arg(calls)::bigint[])
+ON CONFLICT (minute, route, status)
+DO UPDATE SET calls = stats_esi_route_minute.calls + excluded.calls;
+
+-- name: RollupStatsESIRoutes :exec
+INSERT INTO stats_esi_route_hourly (hour, route, status, calls)
+SELECT date_trunc('hour', minute), route, status, sum(calls)
+FROM stats_esi_route_minute WHERE minute < sqlc.arg(cutoff)::timestamptz
+GROUP BY 1, 2, 3
+ON CONFLICT (hour, route, status)
+DO UPDATE SET calls = stats_esi_route_hourly.calls + excluded.calls;
+
+-- name: DeleteStatsESIRoutesRolled :exec
+DELETE FROM stats_esi_route_minute WHERE minute < sqlc.arg(cutoff)::timestamptz;
+
+-- name: PruneStatsESIRoutesHourly :exec
+DELETE FROM stats_esi_route_hourly WHERE hour < sqlc.arg(cutoff)::timestamptz;
+
+-- name: StatsESIRoutesWindowMinutes :many
+SELECT route, status, sum(calls)::bigint AS calls
+FROM stats_esi_route_minute
+WHERE minute >= sqlc.arg(from_ts)::timestamptz AND minute < sqlc.arg(to_ts)::timestamptz
+GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 1000;
+
+-- name: StatsESIRoutesWindowHours :many
+SELECT route, status, sum(calls)::bigint AS calls
+FROM stats_esi_route_hourly
+WHERE hour >= sqlc.arg(from_ts)::timestamptz AND hour < sqlc.arg(to_ts)::timestamptz
+GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 1000;
+
+-- name: ListUnnamedIDs :many
+-- IDs POST /universe/names/ answered 404 for on their own since the
+-- cutoff (schema 210): left out of later batches.
+SELECT id FROM esi_unnamed_ids
+WHERE id = ANY(sqlc.arg(ids)::bigint[]) AND checked_at >= sqlc.arg(since)::timestamptz;
+
+-- name: RememberUnnamedID :exec
+INSERT INTO esi_unnamed_ids (id, checked_at) VALUES ($1, $2)
+ON CONFLICT (id) DO UPDATE SET checked_at = excluded.checked_at;
+
 -- name: RollupStatsEvents :exec
 INSERT INTO stats_events_hourly (hour, kind, count)
 SELECT date_trunc('hour', minute), kind, sum(count)
@@ -129,16 +199,43 @@ DO UPDATE SET count = stats_events_hourly.count + excluded.count;
 -- name: DeleteStatsEventsRolled :exec
 DELETE FROM stats_events_minute WHERE minute < sqlc.arg(cutoff)::timestamptz;
 
+-- name: RollupStatsUsage :exec
+INSERT INTO stats_usage_hourly (hour, route_group, audience, requests, errors)
+SELECT date_trunc('hour', minute), route_group, audience, sum(requests), sum(errors)
+FROM stats_usage_minute WHERE minute < sqlc.arg(cutoff)::timestamptz
+GROUP BY 1, 2, 3
+ON CONFLICT (hour, route_group, audience)
+DO UPDATE SET
+    requests = stats_usage_hourly.requests + excluded.requests,
+    errors = stats_usage_hourly.errors + excluded.errors;
+
+-- name: DeleteStatsUsageRolled :exec
+DELETE FROM stats_usage_minute WHERE minute < sqlc.arg(cutoff)::timestamptz;
+
+-- name: PruneStatsUsageHourly :exec
+DELETE FROM stats_usage_hourly WHERE hour < sqlc.arg(cutoff)::timestamptz;
+
 -- name: RollupStatsHost :exec
-INSERT INTO stats_host_hourly (hour, samples, load1_sum, load5_sum, load15_sum, mem_used_sum, mem_used_max, mem_total_bytes, app_rss_sum, goroutines_max, disk_used_bytes, disk_total_bytes)
-SELECT date_trunc('hour', minute), count(*), sum(load1), sum(load5), sum(load15),
+INSERT INTO stats_host_hourly (
+    hour, samples, load1_sum, load1_max, load5_sum, load15_sum,
+    mem_used_sum, mem_used_max, mem_total_bytes, app_rss_sum, goroutines_max,
+    disk_used_bytes, disk_total_bytes,
+    cpu_pct_sum, cpu_pct_max, app_cpu_pct_sum, mem_cache_sum,
+    swap_used_sum, swap_total_bytes, heap_inuse_sum,
+    net_rx_bps_sum, net_tx_bps_sum, disk_read_bps_sum, disk_write_bps_sum
+)
+SELECT date_trunc('hour', minute), count(*), sum(load1), max(load1), sum(load5), sum(load15),
        sum(mem_used_bytes), max(mem_used_bytes), max(mem_total_bytes),
-       sum(app_rss_bytes), max(goroutines), max(disk_used_bytes), max(disk_total_bytes)
+       sum(app_rss_bytes), max(goroutines), max(disk_used_bytes), max(disk_total_bytes),
+       sum(cpu_pct), max(cpu_pct), sum(app_cpu_pct), sum(mem_cache_bytes),
+       sum(swap_used_bytes), max(swap_total_bytes), sum(heap_inuse_bytes),
+       sum(net_rx_bps), sum(net_tx_bps), sum(disk_read_bps), sum(disk_write_bps)
 FROM stats_host_minute WHERE minute < sqlc.arg(cutoff)::timestamptz
 GROUP BY 1
 ON CONFLICT (hour) DO UPDATE SET
     samples = stats_host_hourly.samples + excluded.samples,
     load1_sum = stats_host_hourly.load1_sum + excluded.load1_sum,
+    load1_max = GREATEST(stats_host_hourly.load1_max, excluded.load1_max),
     load5_sum = stats_host_hourly.load5_sum + excluded.load5_sum,
     load15_sum = stats_host_hourly.load15_sum + excluded.load15_sum,
     mem_used_sum = stats_host_hourly.mem_used_sum + excluded.mem_used_sum,
@@ -147,7 +244,18 @@ ON CONFLICT (hour) DO UPDATE SET
     app_rss_sum = stats_host_hourly.app_rss_sum + excluded.app_rss_sum,
     goroutines_max = GREATEST(stats_host_hourly.goroutines_max, excluded.goroutines_max),
     disk_used_bytes = excluded.disk_used_bytes,
-    disk_total_bytes = excluded.disk_total_bytes;
+    disk_total_bytes = excluded.disk_total_bytes,
+    cpu_pct_sum = stats_host_hourly.cpu_pct_sum + excluded.cpu_pct_sum,
+    cpu_pct_max = GREATEST(stats_host_hourly.cpu_pct_max, excluded.cpu_pct_max),
+    app_cpu_pct_sum = stats_host_hourly.app_cpu_pct_sum + excluded.app_cpu_pct_sum,
+    mem_cache_sum = stats_host_hourly.mem_cache_sum + excluded.mem_cache_sum,
+    swap_used_sum = stats_host_hourly.swap_used_sum + excluded.swap_used_sum,
+    swap_total_bytes = excluded.swap_total_bytes,
+    heap_inuse_sum = stats_host_hourly.heap_inuse_sum + excluded.heap_inuse_sum,
+    net_rx_bps_sum = stats_host_hourly.net_rx_bps_sum + excluded.net_rx_bps_sum,
+    net_tx_bps_sum = stats_host_hourly.net_tx_bps_sum + excluded.net_tx_bps_sum,
+    disk_read_bps_sum = stats_host_hourly.disk_read_bps_sum + excluded.disk_read_bps_sum,
+    disk_write_bps_sum = stats_host_hourly.disk_write_bps_sum + excluded.disk_write_bps_sum;
 
 -- name: DeleteStatsHostRolled :exec
 DELETE FROM stats_host_minute WHERE minute < sqlc.arg(cutoff)::timestamptz;
@@ -241,44 +349,6 @@ FROM stats_requests_hourly
 WHERE hour >= sqlc.arg(from_ts)::timestamptz AND hour < sqlc.arg(to_ts)::timestamptz
 GROUP BY 1, 2 ORDER BY 1, 2;
 
--- name: StatsTopGroupsMinutes :many
-SELECT route_group, sum(requests)::bigint AS requests
-FROM stats_requests_minute
-WHERE minute >= sqlc.arg(from_ts)::timestamptz AND minute < sqlc.arg(to_ts)::timestamptz
-GROUP BY 1 ORDER BY 2 DESC LIMIT sqlc.arg(lim);
-
--- name: StatsTopGroupsHours :many
-SELECT route_group, sum(requests)::bigint AS requests
-FROM stats_requests_hourly
-WHERE hour >= sqlc.arg(from_ts)::timestamptz AND hour < sqlc.arg(to_ts)::timestamptz
-GROUP BY 1 ORDER BY 2 DESC LIMIT sqlc.arg(lim);
-
--- name: StatsDurationsForGroupsMinutes :many
-SELECT route_group, bucket, sum(hits)::bigint AS hits
-FROM stats_durations_minute
-WHERE minute >= sqlc.arg(from_ts)::timestamptz AND minute < sqlc.arg(to_ts)::timestamptz
-  AND route_group = ANY(sqlc.arg(groups)::text[])
-GROUP BY 1, 2;
-
--- name: StatsDurationsForGroupsHours :many
-SELECT route_group, bucket, sum(hits)::bigint AS hits
-FROM stats_durations_hourly
-WHERE hour >= sqlc.arg(from_ts)::timestamptz AND hour < sqlc.arg(to_ts)::timestamptz
-  AND route_group = ANY(sqlc.arg(groups)::text[])
-GROUP BY 1, 2;
-
--- name: StatsDurationsAllMinutes :many
-SELECT bucket, sum(hits)::bigint AS hits
-FROM stats_durations_minute
-WHERE minute >= sqlc.arg(from_ts)::timestamptz AND minute < sqlc.arg(to_ts)::timestamptz
-GROUP BY 1;
-
--- name: StatsDurationsAllHours :many
-SELECT bucket, sum(hits)::bigint AS hits
-FROM stats_durations_hourly
-WHERE hour >= sqlc.arg(from_ts)::timestamptz AND hour < sqlc.arg(to_ts)::timestamptz
-GROUP BY 1;
-
 -- name: StatsESIWindowMinutes :many
 SELECT family, sum(calls)::bigint AS calls, sum(errors)::bigint AS errors
 FROM stats_esi_minute
@@ -351,8 +421,16 @@ GROUP BY 1;
 
 -- name: StatsHostSeries :many
 SELECT (to_timestamp(floor(extract(epoch FROM minute) / sqlc.arg(step_seconds)::float8) * sqlc.arg(step_seconds)::float8))::timestamptz AS bucket,
-       avg(load1)::float8 AS load1, avg(mem_used_bytes)::float8 AS mem_used_bytes,
-       max(mem_total_bytes)::bigint AS mem_total_bytes
+       avg(load1)::float8 AS load1, max(load1)::float8 AS load1_max,
+       avg(mem_used_bytes)::float8 AS mem_used_bytes, max(mem_used_bytes)::bigint AS mem_used_max,
+       max(mem_total_bytes)::bigint AS mem_total_bytes,
+       avg(app_rss_bytes)::float8 AS app_rss_bytes,
+       avg(heap_inuse_bytes)::float8 AS heap_inuse_bytes,
+       avg(cpu_pct)::float8 AS cpu_pct, max(cpu_pct)::float8 AS cpu_pct_max,
+       avg(app_cpu_pct)::float8 AS app_cpu_pct,
+       avg(mem_cache_bytes)::float8 AS mem_cache_bytes,
+       avg(net_rx_bps)::float8 AS net_rx_bps, avg(net_tx_bps)::float8 AS net_tx_bps,
+       avg(disk_read_bps)::float8 AS disk_read_bps, avg(disk_write_bps)::float8 AS disk_write_bps
 FROM stats_host_minute
 WHERE minute >= sqlc.arg(from_ts)::timestamptz AND minute < sqlc.arg(to_ts)::timestamptz
 GROUP BY 1 ORDER BY 1;
@@ -360,16 +438,186 @@ GROUP BY 1 ORDER BY 1;
 -- name: StatsHostSeriesHours :many
 SELECT hour AS bucket,
        (sum(load1_sum) / NULLIF(sum(samples), 0))::float8 AS load1,
+       GREATEST(max(load1_max), max(load1_sum / NULLIF(samples, 0)))::float8 AS load1_max,
        (sum(mem_used_sum) / NULLIF(sum(samples), 0))::float8 AS mem_used_bytes,
-       max(mem_total_bytes)::bigint AS mem_total_bytes
+       max(mem_used_max)::bigint AS mem_used_max,
+       max(mem_total_bytes)::bigint AS mem_total_bytes,
+       (sum(app_rss_sum) / NULLIF(sum(samples), 0))::float8 AS app_rss_bytes,
+       (sum(heap_inuse_sum) / NULLIF(sum(samples), 0))::float8 AS heap_inuse_bytes,
+       (sum(cpu_pct_sum) / NULLIF(sum(samples), 0))::float8 AS cpu_pct,
+       max(cpu_pct_max)::float8 AS cpu_pct_max,
+       (sum(app_cpu_pct_sum) / NULLIF(sum(samples), 0))::float8 AS app_cpu_pct,
+       (sum(mem_cache_sum) / NULLIF(sum(samples), 0))::float8 AS mem_cache_bytes,
+       (sum(net_rx_bps_sum) / NULLIF(sum(samples), 0))::float8 AS net_rx_bps,
+       (sum(net_tx_bps_sum) / NULLIF(sum(samples), 0))::float8 AS net_tx_bps,
+       (sum(disk_read_bps_sum) / NULLIF(sum(samples), 0))::float8 AS disk_read_bps,
+       (sum(disk_write_bps_sum) / NULLIF(sum(samples), 0))::float8 AS disk_write_bps
 FROM stats_host_hourly
 WHERE hour >= sqlc.arg(from_ts)::timestamptz AND hour < sqlc.arg(to_ts)::timestamptz
 GROUP BY 1 ORDER BY 1;
 
 -- name: StatsHostLatest :one
-SELECT minute, load1, load5, load15, mem_used_bytes, mem_total_bytes, app_rss_bytes, goroutines, disk_used_bytes, disk_total_bytes
+SELECT minute, load1, load5, load15, mem_used_bytes, mem_total_bytes, app_rss_bytes, goroutines,
+       disk_used_bytes, disk_total_bytes, cpu_pct, app_cpu_pct, mem_cache_bytes,
+       swap_used_bytes, swap_total_bytes, heap_inuse_bytes,
+       net_rx_bps, net_tx_bps, disk_read_bps, disk_write_bps
 FROM stats_host_minute
 ORDER BY minute DESC LIMIT 1;
+
+-- ---------------------------------------------------------------------
+-- Site usage split by audience (signed, public, bot): powers the
+-- Admin Usage tab without bot or blocked-traffic pollution.
+-- ---------------------------------------------------------------------
+
+-- name: StatsUsageAudienceTotalsMinutes :many
+SELECT audience, sum(requests)::bigint AS requests, sum(errors)::bigint AS errors
+FROM stats_usage_minute
+WHERE minute >= sqlc.arg(from_ts)::timestamptz AND minute < sqlc.arg(to_ts)::timestamptz
+GROUP BY 1;
+
+-- name: StatsUsageAudienceTotalsHours :many
+SELECT audience, sum(requests)::bigint AS requests, sum(errors)::bigint AS errors
+FROM stats_usage_hourly
+WHERE hour >= sqlc.arg(from_ts)::timestamptz AND hour < sqlc.arg(to_ts)::timestamptz
+GROUP BY 1;
+
+-- name: StatsUsageByHourOfDayMinutes :many
+SELECT extract(hour FROM minute AT TIME ZONE 'UTC')::int AS utc_hour,
+       audience, sum(requests)::bigint AS requests
+FROM stats_usage_minute
+WHERE minute >= sqlc.arg(from_ts)::timestamptz AND minute < sqlc.arg(to_ts)::timestamptz
+  AND audience IN ('signed', 'public')
+GROUP BY 1, 2 ORDER BY 1, 2;
+
+-- name: StatsUsageByHourOfDayHours :many
+SELECT extract(hour FROM hour AT TIME ZONE 'UTC')::int AS utc_hour,
+       audience, sum(requests)::bigint AS requests
+FROM stats_usage_hourly
+WHERE hour >= sqlc.arg(from_ts)::timestamptz AND hour < sqlc.arg(to_ts)::timestamptz
+  AND audience IN ('signed', 'public')
+GROUP BY 1, 2 ORDER BY 1, 2;
+
+-- name: StatsUsageErrorRoutesMinutes :many
+SELECT route_group,
+       sum(CASE WHEN audience = 'signed' THEN errors ELSE 0 END)::bigint AS signed_errors,
+       sum(CASE WHEN audience = 'public' THEN errors ELSE 0 END)::bigint AS public_errors,
+       sum(errors)::bigint AS total_errors,
+       sum(requests)::bigint AS total_requests
+FROM stats_usage_minute
+WHERE minute >= sqlc.arg(from_ts)::timestamptz AND minute < sqlc.arg(to_ts)::timestamptz
+  AND audience IN ('signed', 'public')
+  AND errors > 0
+GROUP BY 1
+ORDER BY total_errors DESC, route_group
+LIMIT sqlc.arg(lim);
+
+-- name: StatsUsageErrorRoutesHours :many
+SELECT route_group,
+       sum(CASE WHEN audience = 'signed' THEN errors ELSE 0 END)::bigint AS signed_errors,
+       sum(CASE WHEN audience = 'public' THEN errors ELSE 0 END)::bigint AS public_errors,
+       sum(errors)::bigint AS total_errors,
+       sum(requests)::bigint AS total_requests
+FROM stats_usage_hourly
+WHERE hour >= sqlc.arg(from_ts)::timestamptz AND hour < sqlc.arg(to_ts)::timestamptz
+  AND audience IN ('signed', 'public')
+  AND errors > 0
+GROUP BY 1
+ORDER BY total_errors DESC, route_group
+LIMIT sqlc.arg(lim);
+
+-- name: StatsUsageSignInRoutesMinutes :many
+SELECT route_group, sum(requests)::bigint AS requests
+FROM stats_usage_minute
+WHERE minute >= sqlc.arg(from_ts)::timestamptz AND minute < sqlc.arg(to_ts)::timestamptz
+  AND audience = 'signin'
+GROUP BY 1
+ORDER BY requests DESC, route_group
+LIMIT sqlc.arg(lim);
+
+-- name: StatsUsageSignInRoutesHours :many
+SELECT route_group, sum(requests)::bigint AS requests
+FROM stats_usage_hourly
+WHERE hour >= sqlc.arg(from_ts)::timestamptz AND hour < sqlc.arg(to_ts)::timestamptz
+  AND audience = 'signin'
+GROUP BY 1
+ORDER BY requests DESC, route_group
+LIMIT sqlc.arg(lim);
+
+-- name: StatsSlowRoutesMinutes :many
+SELECT route_group, bucket, sum(hits)::bigint AS hits
+FROM stats_durations_minute
+WHERE minute >= sqlc.arg(from_ts)::timestamptz AND minute < sqlc.arg(to_ts)::timestamptz
+  AND route_group != 'unmatched'
+  AND route_group NOT LIKE '/static/%'
+  AND route_group NOT LIKE '/api/%'
+  AND route_group NOT LIKE '/live/%'
+GROUP BY 1, 2;
+
+-- name: StatsSlowRoutesHours :many
+SELECT route_group, bucket, sum(hits)::bigint AS hits
+FROM stats_durations_hourly
+WHERE hour >= sqlc.arg(from_ts)::timestamptz AND hour < sqlc.arg(to_ts)::timestamptz
+  AND route_group != 'unmatched'
+  AND route_group NOT LIKE '/static/%'
+  AND route_group NOT LIKE '/api/%'
+  AND route_group NOT LIKE '/live/%'
+GROUP BY 1, 2;
+
+-- name: StatsUsageSeriesMinutes :many
+SELECT (to_timestamp(floor(extract(epoch FROM minute) / sqlc.arg(step_seconds)::float8) * sqlc.arg(step_seconds)::float8))::timestamptz AS bucket,
+       audience, sum(requests)::bigint AS requests
+FROM stats_usage_minute
+WHERE minute >= sqlc.arg(from_ts)::timestamptz AND minute < sqlc.arg(to_ts)::timestamptz
+  AND audience IN ('signed', 'public')
+GROUP BY 1, 2 ORDER BY 1, 2;
+
+-- name: StatsUsageSeriesHours :many
+SELECT (to_timestamp(floor(extract(epoch FROM hour) / sqlc.arg(step_seconds)::float8) * sqlc.arg(step_seconds)::float8))::timestamptz AS bucket,
+       audience, sum(requests)::bigint AS requests
+FROM stats_usage_hourly
+WHERE hour >= sqlc.arg(from_ts)::timestamptz AND hour < sqlc.arg(to_ts)::timestamptz
+  AND audience IN ('signed', 'public')
+GROUP BY 1, 2 ORDER BY 1, 2;
+
+-- name: StatsUsageTopRoutesMinutes :many
+SELECT route_group,
+       sum(CASE WHEN audience = 'signed' THEN requests ELSE 0 END)::bigint AS signed_requests,
+       sum(CASE WHEN audience = 'public' THEN requests ELSE 0 END)::bigint AS public_requests,
+       sum(requests)::bigint AS total_requests
+FROM stats_usage_minute
+WHERE minute >= sqlc.arg(from_ts)::timestamptz AND minute < sqlc.arg(to_ts)::timestamptz
+  AND (
+      (sqlc.arg(audience)::text = 'together' AND audience IN ('signed', 'public'))
+      OR audience = sqlc.arg(audience)::text
+  )
+GROUP BY 1
+ORDER BY total_requests DESC, route_group
+LIMIT sqlc.arg(lim);
+
+-- name: StatsUsageTopRoutesHours :many
+SELECT route_group,
+       sum(CASE WHEN audience = 'signed' THEN requests ELSE 0 END)::bigint AS signed_requests,
+       sum(CASE WHEN audience = 'public' THEN requests ELSE 0 END)::bigint AS public_requests,
+       sum(requests)::bigint AS total_requests
+FROM stats_usage_hourly
+WHERE hour >= sqlc.arg(from_ts)::timestamptz AND hour < sqlc.arg(to_ts)::timestamptz
+  AND (
+      (sqlc.arg(audience)::text = 'together' AND audience IN ('signed', 'public'))
+      OR audience = sqlc.arg(audience)::text
+  )
+GROUP BY 1
+ORDER BY total_requests DESC, route_group
+LIMIT sqlc.arg(lim);
+
+-- name: StatsSignupsCountWindow :one
+SELECT count(*)::bigint AS signups
+FROM users
+WHERE created_at >= sqlc.arg(from_ts)::timestamptz AND created_at < sqlc.arg(to_ts)::timestamptz;
+
+-- name: StatsActiveAccountsWindow :one
+SELECT count(*)::bigint AS active
+FROM users
+WHERE last_seen_at >= sqlc.arg(from_ts)::timestamptz;
 
 -- name: StatsInventoryLatest :many
 SELECT name, rows_est, size_bytes
@@ -388,9 +636,6 @@ FROM users
 WHERE created_at >= sqlc.arg(from_ts)::timestamptz
 GROUP BY 1 ORDER BY 1;
 
--- name: StatsActiveSessions :one
-SELECT count(*)::bigint AS active FROM sessions WHERE expiry > now();
-
 -- name: CountIntelReportsWindow :one
 SELECT count(*)::bigint AS n FROM intel_reports
 WHERE created_at >= sqlc.arg(from_ts)::timestamptz AND created_at < sqlc.arg(to_ts)::timestamptz;
@@ -407,9 +652,9 @@ WHERE created_at >= sqlc.arg(from_ts)::timestamptz AND created_at < sqlc.arg(to_
 SELECT count(*)::bigint AS n FROM characters
 WHERE created_at >= sqlc.arg(from_ts)::timestamptz AND created_at < sqlc.arg(to_ts)::timestamptz;
 
--- name: StatsFetchStatesByKinds :many
-SELECT kind, attempted_at FROM market_fetch_state
-WHERE kind = ANY(sqlc.arg(kinds)::text[]);
+-- name: StatsRegionSweepsByRegions :many
+SELECT region_id, swept_at FROM market_region_sweeps
+WHERE region_id = ANY(sqlc.arg(regions)::bigint[]);
 
 -- name: StatsMarketHistoryLatest :one
 SELECT max(attempted_at) AS latest FROM market_fetch_state WHERE starts_with(kind, 'history_');

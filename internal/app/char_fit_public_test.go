@@ -66,7 +66,7 @@ func TestPublicFitPageMirrorsTool(t *testing.T) {
 		"Fixture Blaster",
 		`class="fit-glance"`,
 		`>DPS</abbr>`,
-		`class="fit-resists"`,
+		`class="attr-resists attr-resists--full"`,
 		"Effective hit points",
 		"with All V's skills",
 		// The page's own extras stay.
@@ -77,7 +77,7 @@ func TestPublicFitPageMirrorsTool(t *testing.T) {
 	for _, editable := range []string{
 		"data-fit-dec", "data-fit-inc", "data-fit-add", "data-fit-qty",
 		"data-fit-charge", "fit-slot-empty", `id="fit-mod-search"`,
-		`id="fit-pilot"`, `id="fit-save"`, `id="fit-yourfits-search"`,
+		`id="fit-pilot"`, `id="fit-save"`, `data-fit-search-fits`,
 	} {
 		if strings.Contains(body, editable) {
 			t.Errorf("public fit page exposes editor control %q", editable)
@@ -231,7 +231,7 @@ func TestPublicFitCostIsHullPlusParts(t *testing.T) {
 	// a stored estimated sell for 3001.
 	for typeID, typical := range map[int64]float64{1001: 1000, 3002: 40} {
 		if err := q.UpsertMarketRegionStat(ctx, db.UpsertMarketRegionStatParams{
-			RegionID: 10000002, TypeID: typeID, BestSell: typical, TypicalSell: typical,
+			RegionID: 10000002, TypeID: typeID, BestSell: typical,
 			AvgDailyVolume: 100, UpdatedAt: now,
 		}); err != nil {
 			t.Fatalf("seed region stat %d: %v", typeID, err)
@@ -248,7 +248,7 @@ func TestPublicFitCostIsHullPlusParts(t *testing.T) {
 	// Hull 1,000 (typical) + 2 x 250 (estimated sell) + 3 x 40 (typical),
 	// the hull's part of it 62%.
 	const total = 1620.0
-	const hullLine = `<li class="fc-hull"><span>Hull</span> <b>1.00K</b> <small>62%</small></li>`
+	const hullLine = `<li class="fc-hull"><span>Hull</span> <b>1.00 K</b> <small>62%</small></li>`
 	code, body := getSwapPage(t, app, nil, publicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/")
 	if code != http.StatusOK {
 		t.Fatalf("public fit page: status %d", code)
@@ -305,7 +305,7 @@ func TestPublicFitCostBuildTier(t *testing.T) {
 	// one up); the item rides The Forge's typical.
 	seedTrueValue(t, q, 1001, 5000, 0, 1)
 	if err := q.UpsertMarketRegionStat(ctx, db.UpsertMarketRegionStatParams{
-		RegionID: 10000002, TypeID: 3001, BestSell: 250, TypicalSell: 250,
+		RegionID: 10000002, TypeID: 3001, BestSell: 250,
 		AvgDailyVolume: 100, UpdatedAt: now,
 	}); err != nil {
 		t.Fatalf("seed region stat: %v", err)
@@ -324,7 +324,7 @@ func TestPublicFitCostBuildTier(t *testing.T) {
 		t.Errorf("stored price = %v (err %v), want %v (the reprice's build tier agrees with the live sum)", got.TotalPrice, err, total)
 	}
 	const note = "* Part of this value is priced at build cost, where no market or contract price is known."
-	const hullLine = `<li class="fc-hull"><span>Hull</span> <b>5.00K*</b> <small>91%</small></li>`
+	const hullLine = `<li class="fc-hull"><span>Hull</span> <b>5.00 K*</b> <small>91%</small></li>`
 	code, body := getSwapPage(t, app, nil, publicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/")
 	if code != http.StatusOK {
 		t.Fatalf("public fit page: status %d", code)

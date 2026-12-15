@@ -59,82 +59,6 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = { FitPhoneViews: FitPhoneViews };
 }
 
-// --- drone gauges ------------------------------------------------
-// The Drones card carries a micro-stat header: active bandwidth
-// used / the ship's bandwidth, and bay volume used / capacity.
-// The numbers already ride the workbench in the stats panel's
-// "Drone bandwidth" / "Drone bay" rows ("25 / 50 Mbit/s"), which
-// the server formats; the gauges parse the pair back out and
-// restyle it as bars at the top of the drone group. Shared by the
-// editor (re-applied after every re-render) and read-only
-// workbenches (applied once on load).
-var FitGauges = (function () {
-  function parsePair(text) {
-    var m = /([\d,]+(?:\.\d+)?)\s*\/\s*([\d,]+(?:\.\d+)?)/.exec(text || "");
-    if (!m) return null;
-    return {
-      used: parseFloat(m[1].replace(/,/g, "")),
-      max: parseFloat(m[2].replace(/,/g, "")),
-      text: (text || "").replace(/\s+/g, " ").trim()
-    };
-  }
-  function statPair(wb, label) {
-    var dts = wb.querySelectorAll(".fit-stats dt");
-    for (var i = 0; i < dts.length; i++) {
-      if ((dts[i].textContent || "").replace(/\s+/g, " ").trim() !== label) continue;
-      var wrap = dts[i].parentNode;
-      if (!wrap || !wrap.children) return null;
-      for (var j = 0; j < wrap.children.length; j++) {
-        if (wrap.children[j].tagName === "DD") {
-          return parsePair(wrap.children[j].textContent || "");
-        }
-      }
-      return null;
-    }
-    return null;
-  }
-  function gaugeRow(label, pair) {
-    var row = document.createElement("div");
-    row.className = "fit-bar-row fit-gauge-row" + (pair.used > pair.max ? " over" : " good");
-    var lab = document.createElement("span");
-    lab.className = "fit-bar-label";
-    lab.textContent = label;
-    row.appendChild(lab);
-    var bar = document.createElement("span");
-    bar.className = "fit-bar";
-    var fill = document.createElement("span");
-    var pct = pair.max > 0 ? Math.min(100, (pair.used / pair.max) * 100) : 0;
-    fill.setAttribute("data-w", pct.toFixed(1));
-    bar.appendChild(fill);
-    row.appendChild(bar);
-    var nums = document.createElement("span");
-    nums.className = "fit-bar-nums";
-    nums.textContent = pair.text;
-    row.appendChild(nums);
-    return row;
-  }
-  function apply(wb) {
-    if (!wb || !wb.querySelector) return;
-    var group = wb.querySelector('.fit-group[data-fit-group="drone"]');
-    if (!group) return;
-    var old = group.querySelector(".fit-drone-gauges");
-    if (old && old.parentNode) old.parentNode.removeChild(old);
-    var bw = statPair(wb, "Drone bandwidth");
-    var bay = statPair(wb, "Drone bay");
-    if (!bw && !bay) return;
-    var box = document.createElement("div");
-    box.className = "fit-drone-gauges";
-    if (bw) box.appendChild(gaugeRow("Bandwidth", bw));
-    if (bay) box.appendChild(gaugeRow("Bay", bay));
-    var h4 = group.querySelector("h4");
-    if (h4 && h4.nextSibling) group.insertBefore(box, h4.nextSibling);
-    else if (h4) group.appendChild(box);
-    else if (group.firstChild) group.insertBefore(box, group.firstChild);
-    else group.appendChild(box);
-  }
-  return { apply: apply, parsePair: parsePair };
-})();
-
 (function () {
   var editor = document.getElementById("fit-editor");
   if (!editor || !window.fetch) return;
@@ -142,8 +66,6 @@ var FitGauges = (function () {
   var pilotSel = document.getElementById("fit-pilot");
   var cloneSel = document.getElementById("fit-clone");
   var nameInput = document.getElementById("fit-name");
-  var shipInput = document.getElementById("fit-ship-search");
-  var shipList = document.getElementById("fit-ship-suggest");
   var modInput = document.getElementById("fit-mod-search");
   var modList = document.getElementById("fit-mod-suggest");
   var famChips = document.getElementById("fit-famchips");
@@ -185,6 +107,10 @@ var FitGauges = (function () {
       if (!it.states || !it.states.length) it.states = [];
       while (it.states.length < it.qty) it.states.push("");
       if (it.states.length > it.qty) it.states.length = it.qty;
+      if (typeof it.active === "number") {
+        if (it.active < 0) it.active = 0;
+        if (it.active > it.qty) it.active = it.qty;
+      }
     }
   }
   normItems();
@@ -203,34 +129,37 @@ var FitGauges = (function () {
   // No silent taps: the last add/remove/charge change arms a flash
   // that fires on the re-rendered target once simulate() lands.
   var pendingFlash = null; // {type: "slot"|"group"|"charge", id: number, family: string}
-  // The head's arrangement follows the ship: with no ship picked
-  // the editor carries fit-noship (the bar shows only the doors)
-  // and the fit's working surfaces stay hidden behind the empty
-  // state. Derived from state.shipTypeId, the editor's own truth;
-  // called wherever a simulation is kicked off, which is every
-  // path that changes the ship.
+  // The pending or active pointer drag (fitdrag.js runs it); the
+  // tooltips stay closed while one is active.
+  var dragState = null;
+  // The page follows the ship: with no ship picked the editor
+  // carries fit-noship, and fitting.css shows the explorer alone
+  // (on its hulls) with nothing of the fit's own. Derived from
+  // state.shipTypeId, the editor's own truth; called wherever a
+  // simulation is kicked off, which is every path that changes the
+  // ship.
   function syncShipGate() {
-    var hasShip = !!state.shipTypeId;
-    editor.classList.toggle("fit-noship", !hasShip);
-    var blocks = editor.querySelectorAll("[data-fit-shipblock]");
-    for (var i = 0; i < blocks.length; i++) blocks[i].hidden = !hasShip;
-    var empty = editor.querySelector("[data-fit-emptystate]");
-    if (empty) empty.hidden = hasShip;
+    editor.classList.toggle("fit-noship", !state.shipTypeId);
   }
 
   function simPayload(items) {
-    return {
+    var out = {
       name: state.name,
       shipTypeId: state.shipTypeId,
       items: items,
       charges: state.charges,
       implants: state.implants || {},
       boosts: state.boosts || [],
+      projected: state.projected || [],
       env: state.env || 0,
       pilot: pilotID(),
       clone: cloneID()
     };
+    if (Array.isArray(state.fighterTubes)) out.fighterTubes = state.fighterTubes.slice();
+    return out;
   }
+  // The damage chart's custom target posts the fit as it stands.
+  if (window.FitRange) window.FitRange.source(function () { return simPayload(state.items); });
 
   function simulate() {
     syncShipGate();
@@ -241,7 +170,14 @@ var FitGauges = (function () {
     simInFlight = true;
     state.name = nameInput ? nameInput.value : (state.name || "");
     var seq = ++simSeq;
-    var payload = simPayload(state.items);
+    var payload;
+    try {
+      payload = simPayload(state.items);
+    } catch (e) {
+      simInFlight = false;
+      simQueued = false;
+      return;
+    }
     endPreview();
     function simDone() {
       simInFlight = false;
@@ -262,29 +198,39 @@ var FitGauges = (function () {
       if (!fresh || !current) { simDone(); return; }
       var before = readFigures(current);
       var beforeShip = shipOf(current);
+      var openWins = [];
+      current.querySelectorAll(".fit-win").forEach(function (w) {
+        if (w.matches && w.matches(":popover-open")) {
+          openWins.push({ id: w.id, scroll: w.scrollTop });
+        }
+      });
+      var prevRacks = current.querySelector(".fit-racks");
+      var racksScroll = prevRacks ? prevRacks.scrollTop : 0;
       current.replaceWith(fresh);
-      // The fresh fragment's slot positions ride data-left /
-      // data-top until app.js's geometry pass applies them; its
-      // MutationObserver runs after this handler, and the
-      // re-anchor below measures slot rects, so apply the pass
-      // here first or every fresh slot still sits at the
-      // visual's top-left corner when it is measured.
-      if (window.EveSynapseContent && window.EveSynapseContent.applyDataGeometry) {
-        window.EveSynapseContent.applyDataGeometry(fresh);
+      // The live hologram moves in first, before anything reads layout.
+      if (window.FitHolo) window.FitHolo.refresh(fresh);
+      if (racksScroll) {
+        var freshRacks = fresh.querySelector(".fit-racks");
+        if (freshRacks) freshRacks.scrollTop = racksScroll;
       }
-      var next = readState();
-      if (next) {
-        next.items = next.items || [];
-        next.charges = next.charges || {};
-        state = next;
-        normItems();
+      reopenWins(openWins);
+      if (!simQueued) {
+        var next = readState();
+        if (next) {
+          next.items = next.items || [];
+          next.charges = next.charges || {};
+          state = next;
+          normItems();
+        }
       }
       reanchorTip();
       if (window.FitRange) window.FitRange.refresh();
       if (window.FitRamp) window.FitRamp.refresh();
+      if (window.FitCap) window.FitCap.refresh();
+      if (window.FitTank) window.FitTank.refresh();
+      if (window.FitLock) window.FitLock.refresh();
       syncFold();
       syncImpFold();
-      syncDroneGauges();
       syncChargeButtons();
       syncSplitRows();
       syncFilterUI();
@@ -298,6 +244,12 @@ var FitGauges = (function () {
       }
       applyFitView();
       refreshBrowseRows();
+      // Fittable only: a rack that filled or freed changes which
+      // groups the tree keeps, so the tree reloads.
+      if (browseTree && browseKindsQuery() !== lastBrowseKinds && browseShown() && browseQuery().length < 2) {
+        browseTree.innerHTML = "";
+        renderBrowse();
+      }
       runPendingFlash();
       // Same hull: show what the edit moved. A new hull is a new
       // fit, so nothing is compared.
@@ -326,7 +278,9 @@ var FitGauges = (function () {
     if (f.undo && f.family) rackNote(f.family, "Removed " + f.undo + ".", false, true);
     if (!el) return;
     el.classList.add("flash");
-    if (el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+    var inOpenWin = false;
+    try { inOpenWin = !!(el.closest && el.closest(".fit-win:popover-open")); } catch (e) { inOpenWin = false; }
+    if (!f.noScroll && !inOpenWin && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
     window.setTimeout(function () { el.classList.remove("flash"); }, 750);
     if (f.landed) {
       // The new module lands in its slot and its rack row slides in.
@@ -561,25 +515,73 @@ var FitGauges = (function () {
   // re-post the restored state through simulate(). Capped at 50.
   var past = [];
   var future = [];
+  var localIDInput = document.getElementById("fit-local-id");
+  function getLocalID() {
+    return (saveBtn && saveBtn.getAttribute("data-fit-local-id")) || (localIDInput && localIDInput.value) || "0";
+  }
+  function setLocalID(v) {
+    var s = String(v || "0");
+    if (localIDInput) localIDInput.value = s;
+    if (saveBtn) saveBtn.setAttribute("data-fit-local-id", s);
+  }
+  function syncShipURL(shipID, localID) {
+    if (!window.history || !window.history.replaceState) return;
+    try {
+      var u = new URL(window.location.href);
+      if (u.pathname !== "/fittings/") return;
+      var lid = parseInt(localID || "0", 10) || 0;
+      if (lid > 0) {
+        u.searchParams.delete("ship");
+        u.searchParams.delete("esi");
+        u.searchParams.delete("public");
+        u.searchParams.delete("share");
+        u.searchParams.set("local", String(lid));
+      } else if (shipID > 0) {
+        u.searchParams.delete("local");
+        u.searchParams.delete("esi");
+        u.searchParams.delete("public");
+        u.searchParams.delete("share");
+        u.searchParams.set("ship", String(shipID));
+      } else {
+        u.searchParams.delete("local");
+        u.searchParams.delete("esi");
+        u.searchParams.delete("public");
+        u.searchParams.delete("share");
+        u.searchParams.delete("ship");
+      }
+      window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+    } catch (e) { /* ignore */ }
+  }
   function snapState() {
     return {
       shipTypeId: state.shipTypeId,
-      shipName: shipInput ? shipInput.value : "",
+      localId: getLocalID(),
+      name: nameInput ? nameInput.value : (state.name || ""),
       items: JSON.parse(JSON.stringify(state.items || [])),
       charges: JSON.parse(JSON.stringify(state.charges || {})),
       implants: JSON.parse(JSON.stringify(state.implants || {})),
       boosts: JSON.parse(JSON.stringify(state.boosts || [])),
-      env: state.env || 0
+      projected: JSON.parse(JSON.stringify(state.projected || [])),
+      env: state.env || 0,
+      fighterTubes: Array.isArray(state.fighterTubes) ? state.fighterTubes.slice() : null
     };
   }
   function applySnap(s) {
     state.shipTypeId = s.shipTypeId;
+    if (typeof s.localId !== "undefined") setLocalID(s.localId);
+    if (typeof s.name === "string") {
+      state.name = s.name;
+      if (nameInput) nameInput.value = s.name;
+    }
     state.items = JSON.parse(JSON.stringify(s.items || []));
     state.charges = JSON.parse(JSON.stringify(s.charges || {}));
     state.implants = JSON.parse(JSON.stringify(s.implants || {}));
     state.boosts = JSON.parse(JSON.stringify(s.boosts || []));
+    state.projected = JSON.parse(JSON.stringify(s.projected || []));
     state.env = s.env || 0;
-    if (shipInput) shipInput.value = s.shipName || "";
+    if (Array.isArray(s.fighterTubes)) state.fighterTubes = s.fighterTubes.slice();
+    else delete state.fighterTubes;
+    syncShipURL(state.shipTypeId, s.localId);
     markDirty();
     simulate();
     syncUndoButtons();
@@ -791,8 +793,12 @@ var FitGauges = (function () {
       }
     }
     pushHistory();
+    if (fam === "fighter" && !cargo) {
+      state.fighterTubes = currentTubeState();
+    }
     var i = findItem(typeID, cargo);
-    if (i >= 0) {
+    var existed = i >= 0;
+    if (existed) {
       state.items[i].qty += qty;
       for (var k = 0; k < qty; k++) state.items[i].states.push("");
     } else {
@@ -803,7 +809,7 @@ var FitGauges = (function () {
     normItems();
     markDirty();
     pendingFlash = fam === "drone" || fam === "fighter" || fam === "cargo"
-      ? { type: "group", family: fam }
+      ? { type: "group", family: fam, noScroll: existed }
       : { type: "slot", id: typeID, landed: true };
     simulate();
   }
@@ -820,14 +826,19 @@ var FitGauges = (function () {
     if (i < 0) return;
     pushHistory();
     var fam = cargo ? "cargo" : (familyOfType(typeID) || "");
+    if (fam === "fighter" && !cargo) {
+      state.fighterTubes = currentTubeState();
+    }
     var name = typeNameOf(typeID);
     state.items[i].qty -= 1;
     state.items[i].states.pop();
-    if (state.items[i].qty <= 0) state.items.splice(i, 1);
+    var removedLine = state.items[i].qty <= 0;
+    if (removedLine) state.items.splice(i, 1);
     markDirty();
-    // The removed module is gone; flash its group so the removal
-    // reads as an action, not a glitch, and offer to take it back.
-    pendingFlash = fam ? { type: "group", family: fam, undo: name } : null;
+    var isBay = fam === "drone" || fam === "fighter" || fam === "cargo";
+    // Flash the group on removal; for bay qty step-downs keep scroll
+    // steady and skip the removal banner until the whole line is gone.
+    pendingFlash = fam ? { type: "group", family: fam, undo: (!isBay || removedLine) ? name : "", noScroll: isBay && !removedLine } : null;
     simulate();
   }
   // toggleFighterAbility switches one ability on a fighter line.
@@ -857,6 +868,159 @@ var FitGauges = (function () {
     markDirty();
     simulate();
   }
+  // Drone deployment: snapshot rendered active counts on any auto
+  // drone lines before mutating one line so sibling flights stay put.
+  function materializeDroneActive() {
+    var wb = workbench();
+    if (!wb) return;
+    var chips = wb.querySelectorAll(".fit-chip[data-fit-drone-active]");
+    var activeByID = {};
+    for (var c = 0; c < chips.length; c++) {
+      var id = parseInt(chips[c].getAttribute("data-fit-rowtype"), 10) || 0;
+      var act = parseInt(chips[c].getAttribute("data-fit-drone-active"), 10) || 0;
+      if (id > 0) activeByID[id] = act;
+    }
+    for (var i = 0; i < state.items.length; i++) {
+      var it = state.items[i];
+      if (!it.cargo && it.typeId in activeByID && typeof it.active !== "number") {
+        it.active = activeByID[it.typeId];
+      }
+    }
+  }
+  function setDroneActive(typeID, nextVal) {
+    var i = findItem(typeID);
+    if (i < 0) return;
+    pushHistory();
+    materializeDroneActive();
+    var it = state.items[i];
+    var v = Math.max(0, Math.min(it.qty || 1, nextVal));
+    it.active = v;
+    markDirty();
+    simulate();
+  }
+  function stepDroneActive(typeID, delta) {
+    var i = findItem(typeID);
+    if (i < 0) return;
+    var wb = workbench();
+    var chip = wb ? wb.querySelector('.fit-chip[data-fit-rowtype="' + typeID + '"][data-fit-drone-active]') : null;
+    var cur = typeof state.items[i].active === "number"
+      ? state.items[i].active
+      : (chip ? (parseInt(chip.getAttribute("data-fit-drone-active"), 10) || 0) : 0);
+    setDroneActive(typeID, cur + delta);
+  }
+  function toggleDroneActive(typeID) {
+    var i = findItem(typeID);
+    if (i < 0) return;
+    var wb = workbench();
+    var chip = wb ? wb.querySelector('.fit-chip[data-fit-rowtype="' + typeID + '"][data-fit-drone-active]') : null;
+    var cur = typeof state.items[i].active === "number"
+      ? state.items[i].active
+      : (chip ? (parseInt(chip.getAttribute("data-fit-drone-active"), 10) || 0) : 0);
+    setDroneActive(typeID, cur > 0 ? 0 : (state.items[i].qty || 1));
+  }
+
+  // Fighter launch tubes: snapshot current rendered tubes on first
+  // explicit edit so loading/recalling a single tube keeps the others.
+  function currentTubeState() {
+    var wb = workbench();
+    var tubeCount = wb ? (parseInt(wb.getAttribute("data-fit-tubes") || "0", 10) || 0) : 0;
+    if (Array.isArray(state.fighterTubes) && state.fighterTubes.length > 0) {
+      var out = state.fighterTubes.slice();
+      while (out.length < tubeCount) out.push(0);
+      return out;
+    }
+    var arr = [];
+    if (wb) {
+      var els = wb.querySelectorAll(".fit-tube[data-fit-tube]");
+      for (var i = 0; i < els.length; i++) {
+        arr.push(parseInt(els[i].getAttribute("data-fit-tube-type") || "0", 10) || 0);
+      }
+    }
+    while (arr.length < tubeCount) arr.push(0);
+    return arr;
+  }
+  function addFighterToTube(tubeNum, typeID, squadSize) {
+    if (tubeNum < 1 || !typeID) return;
+    pushHistory();
+    var n = Math.max(1, parseInt(squadSize, 10) || 1);
+    var tubes = currentTubeState();
+    while (tubes.length < tubeNum) tubes.push(0);
+    tubes[tubeNum - 1] = typeID;
+    state.fighterTubes = tubes;
+    var i = findItem(typeID, false);
+    if (i >= 0) {
+      state.items[i].qty += n;
+      for (var k = 0; k < n; k++) state.items[i].states.push("");
+    } else {
+      state.items.push({ typeId: typeID, qty: n, states: [] });
+    }
+    normItems();
+    markDirty();
+    pendingFlash = { type: "group", family: "fighter", noScroll: true };
+    simulate();
+  }
+  function loadFighterTube(tubeNum, typeID) {
+    if (tubeNum < 1 || !typeID) return;
+    pushHistory();
+    var tubes = currentTubeState();
+    while (tubes.length < tubeNum) tubes.push(0);
+    tubes[tubeNum - 1] = typeID;
+    state.fighterTubes = tubes;
+    markDirty();
+    simulate();
+  }
+  function clearFighterTube(tubeNum) {
+    if (tubeNum < 1) return;
+    pushHistory();
+    var tubes = currentTubeState();
+    if (tubeNum <= tubes.length) tubes[tubeNum - 1] = 0;
+    state.fighterTubes = tubes;
+    markDirty();
+    simulate();
+  }
+  function moveFighterTube(fromTube, toTube) {
+    if (fromTube < 1 || toTube < 1 || fromTube === toTube) return;
+    pushHistory();
+    var tubes = currentTubeState();
+    var need = Math.max(fromTube, toTube);
+    while (tubes.length < need) tubes.push(0);
+    var tmp = tubes[fromTube - 1];
+    tubes[fromTube - 1] = tubes[toTube - 1];
+    tubes[toTube - 1] = tmp;
+    state.fighterTubes = tubes;
+    markDirty();
+    simulate();
+  }
+  function launchFighterNext(typeID) {
+    if (!typeID) return;
+    var tubes = currentTubeState();
+    var idx = tubes.indexOf(0);
+    if (idx < 0) return;
+    loadFighterTube(idx + 1, typeID);
+  }
+  function recallFighterLast(typeID) {
+    if (!typeID) return;
+    var tubes = currentTubeState();
+    var idx = tubes.lastIndexOf(typeID);
+    if (idx < 0) return;
+    clearFighterTube(idx + 1);
+  }
+  function clearAllFighterTubes() {
+    var tubes = currentTubeState();
+    if (!tubes.length) return;
+    pushHistory();
+    for (var i = 0; i < tubes.length; i++) tubes[i] = 0;
+    state.fighterTubes = tubes;
+    markDirty();
+    simulate();
+  }
+  function autoFighterTubes() {
+    pushHistory();
+    delete state.fighterTubes;
+    markDirty();
+    simulate();
+  }
+
   function setItemQty(typeID, qty) {
     pushHistory();
     var i = findItem(typeID);
@@ -1027,18 +1191,34 @@ var FitGauges = (function () {
       return { label: "Fit", apply: swapType };
     });
   }
-  function setShip(typeID, name) {
+  // pickShip puts a new hull on the bench, empty (undo brings the
+  // last one back). The first hull of a fresh bench turns the
+  // explorer to modules.
+  function pickShip(it) {
+    var first = !state.shipTypeId;
     pushHistory();
-    state.shipTypeId = typeID;
-    if (shipInput && typeof name === "string") shipInput.value = name;
+    state.shipTypeId = it.id;
+    state.name = "";
+    if (nameInput) nameInput.value = "";
+    setLocalID("0");
+    state.items = [];
+    state.charges = {};
+    delete state.fighterTubes;
+    syncShipURL(it.id, "0");
     markDirty();
     simulate();
+    syncUndoButtons();
+    if (first) setFamChip("module");
   }
 
   // --- workbench clicks (delegated: the workbench re-renders) --
   editor.addEventListener("click", function (ev) {
     var t = ev.target;
     if (!t || !t.getAttribute) return;
+    var searchBtn = t.closest("[data-fit-search-btn]");
+    if (searchBtn) { setSearchOpen(!searchOpen); return; }
+    var viewBtn = t.closest("[data-fit-view]");
+    if (viewBtn) { setFitView(viewBtn.getAttribute("data-fit-view")); return; }
     var wb = workbench();
     if (wb && wb.contains(t)) {
       // A module's name opens its details (fittip.js's drawer);
@@ -1049,13 +1229,11 @@ var FitGauges = (function () {
       if (boostAdd) { addBoost(parseInt(boostAdd.getAttribute("data-fit-boost-add"), 10) || 0); return; }
       var boostRemove = t.closest("[data-fit-boost-remove]");
       if (boostRemove) { removeBoost(parseInt(boostRemove.getAttribute("data-fit-boost-remove"), 10)); return; }
+      var projRemove = t.closest("[data-fit-proj-remove]");
+      if (projRemove) { removeProjected(parseInt(projRemove.getAttribute("data-fit-proj-remove"), 10)); return; }
       if (t.closest("[data-fit-redo]")) { redo(); return; }
       var doctrineBtn = t.closest("[data-fit-doctrine-boosts]");
       if (doctrineBtn) { toggleDoctrineBoosts(doctrineBtn); return; }
-      var searchBtn = t.closest("[data-fit-search-btn]");
-      if (searchBtn) { setSearchOpen(!searchOpen); return; }
-      var viewBtn = t.closest("[data-fit-view]");
-      if (viewBtn) { setFitView(viewBtn.getAttribute("data-fit-view")); return; }
       // Resolve the control from the nearest carrier, never the raw
       // target: a click on a slot's inner glyph must count as a
       // click on the slot (only the border used to respond).
@@ -1103,6 +1281,25 @@ var FitGauges = (function () {
       if (impReset) { setImplant(impReset.getAttribute("data-fit-imp-reset"), null); return; }
       var impClear = t.closest("[data-fit-imp-clear]");
       if (impClear) { setImplant(impClear.getAttribute("data-fit-imp-clear"), 0); return; }
+      var drTog = t.closest("[data-fit-drone-toggle]");
+      if (drTog) { toggleDroneActive(parseInt(drTog.getAttribute("data-fit-drone-toggle"), 10) || 0); return; }
+      var drDec = t.closest("[data-fit-drone-dec]");
+      if (drDec) { stepDroneActive(parseInt(drDec.getAttribute("data-fit-drone-dec"), 10) || 0, -1); return; }
+      var drInc = t.closest("[data-fit-drone-inc]");
+      if (drInc) { stepDroneActive(parseInt(drInc.getAttribute("data-fit-drone-inc"), 10) || 0, 1); return; }
+      var tbLoad = t.closest("[data-fit-tube-load]");
+      if (tbLoad) {
+        loadFighterTube(parseInt(tbLoad.getAttribute("data-fit-tube-load"), 10) || 0, parseInt(tbLoad.getAttribute("data-fit-tube-type"), 10) || 0);
+        return;
+      }
+      var tbClr = t.closest("[data-fit-tube-clear]");
+      if (tbClr) { clearFighterTube(parseInt(tbClr.getAttribute("data-fit-tube-clear"), 10) || 0); return; }
+      var ftrLaunch = t.closest("[data-fit-fighter-launch]");
+      if (ftrLaunch) { launchFighterNext(parseInt(ftrLaunch.getAttribute("data-fit-fighter-launch"), 10) || 0); return; }
+      var ftrRecall = t.closest("[data-fit-fighter-recall]");
+      if (ftrRecall) { recallFighterLast(parseInt(ftrRecall.getAttribute("data-fit-fighter-recall"), 10) || 0); return; }
+      if (t.closest("[data-fit-tubes-clear]")) { clearAllFighterTubes(); return; }
+      if (t.closest("[data-fit-tubes-auto]")) { autoFighterTubes(); return; }
       var abEl = t.closest("[data-fit-ability]");
       if (abEl) {
         var abRow = abEl.closest("[data-fit-rowtype]");
@@ -1147,9 +1344,19 @@ var FitGauges = (function () {
     if (!t || !t.getAttribute) return;
     var qtyFor = t.getAttribute("data-fit-qty");
     if (qtyFor) {
-      setItemQty(parseInt(qtyFor, 10) || 0, parseInt(t.value, 10) || 0);
+      var id = parseInt(qtyFor, 10) || 0;
+      var val = parseInt(t.value, 10) || 0;
+      var fChip = t.closest(".fit-chip[data-fit-fighter-launched]");
+      if (fChip) {
+        state.fighterTubes = currentTubeState();
+        val = (parseInt(fChip.getAttribute("data-fit-fighter-launched"), 10) || 0) + Math.max(0, val);
+      }
+      setItemQty(id, val);
     }
     if (t.hasAttribute("data-fit-env")) { setEnv(parseInt(t.value, 10) || 0); return; }
+    if (t.hasAttribute("data-fit-proj-add")) { addProjected(parseInt(t.value, 10) || 0); return; }
+    var projCount = t.getAttribute("data-fit-proj-count");
+    if (projCount !== null) { setProjectedCount(parseInt(projCount, 10), parseInt(t.value, 10) || 0); return; }
     var boostField = t.getAttribute("data-fit-boost-field");
     var boostRow = boostField && t.closest("[data-fit-boost]");
     if (boostRow) {
@@ -1220,7 +1427,7 @@ var FitGauges = (function () {
         description: descInput ? descInput.value : "",
         tags: tagsInput ? tagsInput.value : "",
         isPublic: pubChkInit.checked, promote: false,
-        fit: { name: nm, shipTypeId: state.shipTypeId, items: state.items, charges: state.charges, implants: state.implants || {} }
+        fit: Object.assign({ name: nm, shipTypeId: state.shipTypeId, items: state.items, charges: state.charges, implants: state.implants || {} }, Array.isArray(state.fighterTubes) ? { fighterTubes: state.fighterTubes } : {})
       })
     }).then(function (resp) {
       if (resp && resp.ok) pointShare(pubChkInit.checked ? "/fittings/public/fit/" + localID + "/" : "");
@@ -1228,7 +1435,6 @@ var FitGauges = (function () {
   });
   syncFilterUI();
   syncSubsystemUI();
-  syncDroneGauges();
   syncChargeButtons();
   syncSplitRows();
   // Populate the clone dropdown for the initially-selected pilot
@@ -1238,12 +1444,16 @@ var FitGauges = (function () {
   // --- split searches: ships at the top, modules above the workbench --
   // Ship search: ships only. Module search: modules/drones/rigs/subs
   // only, with the kind-labeled suggestions and the filter row.
-  var modFamily = "all";
-  var kindOrder = ["high", "medium", "low", "rig", "subsystem", "drone", "fighter", "charge", "cargo"];
+  // What the explorer and the search list (the filter chips): a
+  // fresh bench starts on hulls and fits.
+  var modFamily = state.shipTypeId ? "module" : "ship";
+  var moduleFams = { module: 1, high: 1, medium: 1, low: 1, rig: 1, subsystem: 1 };
+  var kindOrder = ["fit", "public", "ship", "high", "medium", "low", "rig", "subsystem", "drone", "fighter", "charge", "implant", "cargo"];
   var kindLabels = {
+    fit: "Your fits", public: "Public fits", ship: "Hulls",
     high: "High slots", medium: "Mid slots", low: "Low slots",
     rig: "Rigs", subsystem: "Subsystems", drone: "Drones", fighter: "Fighters", charge: "Charges",
-    cargo: "Cargo"
+    implant: "Implants", cargo: "Cargo"
   };
 
   function filterQuery() {
@@ -1382,21 +1592,26 @@ var FitGauges = (function () {
     return r;
   }
 
-  // The type icon a suggestion or Browse row leads with.
-  function suggestIcon(id) {
+  // The type icon a suggestion or Browse row leads with. A
+  // blueprint (its label's category, "Blueprint · ...") serves /bp,
+  // not /icon; a type with no picture at all (a SKIN) falls back to
+  // the item placeholder (swap.js trades data-fallback-src in).
+  function suggestIcon(id, label) {
     var img = document.createElement("img");
     img.className = "sug-icon";
     img.alt = "";
     img.loading = "lazy";
     img.draggable = false;
-    img.src = "https://images.evetech.net/types/" + id + "/icon?size=32";
+    img.setAttribute("data-fallback-src", "/static/img/item.svg");
+    var bp = /^Blueprint\b/.test(label || "");
+    img.src = "https://images.evetech.net/types/" + id + (bp ? "/bp" : "/icon") + "?size=32";
     return img;
   }
 
-  // One suggestion engine drives both inputs. cfg: family() returns
-  // the endpoint family; kinds limits the groups shown (null =
-  // whatever the endpoint returned); dropShips strips ship rows
-  // (the module search's "all" chip); pick handles the choice.
+  // One suggestion engine drives every search box. cfg: family()
+  // returns the endpoint family; load (when loadIf allows) reads rows
+  // its own way instead; kinds limits the groups shown (null =
+  // whatever the endpoint returned); pick handles the choice.
   function makeSuggester(input, list, cfg) {
     var timer = null;
     var rows = [];
@@ -1412,16 +1627,14 @@ var FitGauges = (function () {
       var q = input.value.trim();
       if (cfg.elsewhere && cfg.elsewhere()) { close(); return; }
       if (q.length < 2 && !force) { close(); return; }
-      var rowsFor = cfg.load ? cfg.load(q) : fetch(cfg.url ? cfg.url(q) : pickerURL(cfg.family(), q), {
+      var load = cfg.load && (!cfg.loadIf || cfg.loadIf()) ? cfg.load : null;
+      var rowsFor = load ? load(q) : fetch(cfg.url ? cfg.url(q) : pickerURL(cfg.family(), q), {
         cache: "no-store", headers: { "Accept": "application/json" }
       }).then(function (resp) {
         return resp.ok ? resp.json() : [];
       });
       rowsFor.then(function (data) {
-        var filtered = cfg.url || cfg.load ? (data || []) : applyFittable(data || []);
-        if (cfg.dropShips) {
-          filtered = filtered.filter(function (it) { return (it.kind || "") !== "ship"; });
-        }
+        var filtered = cfg.url || load ? (data || []) : applyFittable(data || []);
         render(filtered);
       }).catch(close);
     }
@@ -1453,7 +1666,7 @@ var FitGauges = (function () {
         items.forEach(function (it) {
           var li = document.createElement("li");
           li.setAttribute("role", "option");
-          li.appendChild(suggestIcon(it.id));
+          li.appendChild(suggestIcon(it.id, it.label));
           var text = document.createElement("span");
           text.className = "sug-text";
           var name = document.createElement("span");
@@ -1483,7 +1696,7 @@ var FitGauges = (function () {
           li.appendChild(text);
           li.appendChild(rowFacts(it));
           rows.push({ it: it, li: li });
-          if (cfg.dragRows && it.kind && it.kind !== "ship") {
+          if (cfg.dragRows && it.kind) {
             // A drag source too (the editor's pointer controller):
             // the press keeps focus in the field, the click picks.
             li.setAttribute("data-fit-pick", String(it.id));
@@ -1557,21 +1770,89 @@ var FitGauges = (function () {
     setCharge(weapons[0], it.id);
   }
 
-  var shipSearch = makeSuggester(shipInput, shipList, {
-    family: function () { return "ship"; },
-    kinds: ["ship"],
-    labels: { ship: "Ships" },
-    pick: function (it) {
-      pushHistory();
-      state.shipTypeId = it.id;
-      state.items = [];
-      state.charges = {};
-      if (shipInput) shipInput.value = it.name;
-      markDirty();
-      simulate();
-      syncUndoButtons();
-      shipSearch.close();
+  // Signed in, the explorer's Hulls and fits filter also finds
+  // fits: your saved ones and your in-game ones first, then other
+  // people's public fits, then hulls. A fit row draws its ship's
+  // icon; picking one opens it (a public fit as your own copy),
+  // asking first when the fit on the bench has unsaved changes.
+  var searchFits = editor.hasAttribute("data-fit-search-fits");
+  function openSavedFit(fit) {
+    if (fit.mine) {
+      window.location.href = fit.isESI ? "/fittings/?esi=" + (-fit.id) : "/fittings/?local=" + fit.id;
+      return;
     }
+    fetch("/fittings/fork/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: fit.id })
+    }).then(function (resp) {
+      return resp.ok ? resp.json() : null;
+    }).then(function (data) {
+      if (data && data.id) window.location.href = "/fittings/?local=" + data.id;
+    }).catch(function () {});
+  }
+  function fitRow(f) {
+    var by = f.author ? " · by " + f.author : "";
+    return { kind: f.mine ? "fit" : "public", id: f.shipTypeId || 0, name: f.name || "Unnamed fit", label: (f.shipName || "") + by + (f.isESI ? " · in game" : ""), fit: f };
+  }
+  // loadRecentFits lists your most recent saved fits (the explorer's
+  // Your fits branch); loadShipsAndFits searches fits and hulls.
+  function loadRecentFits() {
+    var json = function (resp) { return resp.ok ? resp.json() : []; };
+    return fetch("/fittings/mine.json?q=", { headers: { "Accept": "application/json" } })
+        .then(json).catch(function () { return []; })
+        .then(function (rows) { return (rows || []).map(fitRow); });
+  }
+  function loadShipsAndFits(q) {
+    var json = function (resp) { return resp.ok ? resp.json() : []; };
+    if (!searchFits) {
+      return fetch(pickerURL("ship", q), { cache: "no-store", headers: { "Accept": "application/json" } })
+        .then(json).catch(function () { return []; });
+    }
+    var ships = fetch(pickerURL("ship", q), { cache: "no-store", headers: { "Accept": "application/json" } })
+      .then(json).then(function (rows) { return applyFittable(rows || []); });
+    var fits = fetch("/fittings/mine.json?community=1&q=" + encodeURIComponent(q), { headers: { "Accept": "application/json" } })
+      .then(json).catch(function () { return []; });
+    return Promise.all([fits, ships]).then(function (both) {
+      return (both[0] || []).map(fitRow).concat(both[1] || []);
+    });
+  }
+  // The lock time modeler's ship pick: ship types only, no fits.
+  if (window.FitLock) window.FitLock.source({
+    ships: function (input, list, pick) {
+      return makeSuggester(input, list, {
+        url: function (q) { return "/fittings/picker.json?family=ship&q=" + encodeURIComponent(q); },
+        kinds: ["ship"],
+        labels: { ship: "Ships" },
+        pick: pick
+      });
+    }
+  });
+  // The tank chart's damage sources post the fit as it stands and
+  // search with the editor's suggester: charges by name, and saved
+  // or public fits when signed in (in-game fits have no saved copy).
+  if (window.FitTank) window.FitTank.source({
+    payload: function () { return simPayload(state.items); },
+    ammo: function (input, list, picked) {
+      var s = makeSuggester(input, list, {
+        url: function (q) { return "/fittings/picker.json?family=charge&q=" + encodeURIComponent(q); },
+        kinds: ["charge"],
+        labels: { charge: "Charges" },
+        pick: function (it) { s.close(); picked(it.id, it.name); }
+      });
+    },
+    fits: searchFits ? function (input, list, picked) {
+      var s = makeSuggester(input, list, {
+        load: function (q) {
+          return fetch("/fittings/mine.json?community=1&q=" + encodeURIComponent(q), { headers: { "Accept": "application/json" } })
+            .then(function (resp) { return resp.ok ? resp.json() : []; }).catch(function () { return []; })
+            .then(function (rows) { return (rows || []).filter(function (f) { return !f.isESI && f.id > 0; }).map(fitRow); });
+        },
+        kinds: ["fit", "public"],
+        labels: { fit: "Your fits", public: "Public fits" },
+        pick: function (it) { s.close(); picked(it.fit.id, it.name); }
+      });
+    } : null
   });
   var modSearch = makeSuggester(modInput, modList, {
     family: function () { return modFamily; },
@@ -1582,7 +1863,8 @@ var FitGauges = (function () {
       renderBrowse();
       return true;
     },
-    dropShips: true,
+    load: loadShipsAndFits,
+    loadIf: function () { return modFamily === "ship"; },
     dragRows: true,
     // A pick closes the list (and the phone search panel, a no-op
     // above the band) so the fit is in view; Shift+click or
@@ -1598,7 +1880,23 @@ var FitGauges = (function () {
       if (it) startPreview(it, li); else endPreview();
     }
   });
+  // pickEntry takes what is not fitted as a module: a hull, a saved
+  // or public fit, an implant (into its own slot). False for the rest.
+  function pickEntry(it) {
+    if (!it) return false;
+    if (it.fit) {
+      askLeave("replace", function () { openSavedFit(it.fit); });
+      return true;
+    }
+    if (it.kind === "ship") { pickShip(it); return true; }
+    if (it.kind === "implant") {
+      if (it.islot > 0) setImplant(String(it.islot), it.id);
+      return true;
+    }
+    return false;
+  }
   function pickModule(it) {
+    if (pickEntry(it)) return;
     var kind = it.kind || "";
     if (kind === "charge") { pickCharge(it); return; }
     if (kind === "high" || kind === "medium" || kind === "low" ||
@@ -1611,26 +1909,45 @@ var FitGauges = (function () {
     addItem(it.id, 1, "cargo", true);
   }
 
-  if (famChips) {
-    famChips.addEventListener("click", function (ev) {
+  var slotChips = document.getElementById("fit-slotchips");
+  [famChips, slotChips].forEach(function (row) {
+    if (!row) return;
+    row.addEventListener("click", function (ev) {
       var b = ev.target && ev.target.closest ? ev.target.closest("button[data-fam]") : null;
       if (!b) return;
       setFamChip(b.getAttribute("data-fam"));
     });
+  });
+  // One filter drives the search and the explorer, like the game's
+  // fitting browser: hulls and fits, modules (all, or one slot on the
+  // row under it), charges, drones with fighters, implants, or any
+  // marketable item for the cargo hold. Each top-level filter keeps
+  // its own search query; slot sub-filters share the Modules query.
+  var searchByFam = {};
+  function searchBucket(fam) {
+    return moduleFams[fam] ? "module" : fam;
   }
-  // One kind filter drives the search and the Browse pane: All
-  // lists every family (the search leaves out charges, which need
-  // a weapon to land), Cargo searches any marketable item.
   function setFamChip(fam) {
-    if (!famNames[fam]) fam = "all";
+    if (!famNames[fam]) fam = "module";
+    var prevBucket = searchBucket(modFamily);
+    var nextBucket = searchBucket(fam);
+    if (modInput) searchByFam[prevBucket] = modInput.value;
     modFamily = fam;
-    if (famChips) {
-      var btns = famChips.querySelectorAll("button[data-fam]");
-      for (var i = 0; i < btns.length; i++) {
-        var on = btns[i].getAttribute("data-fam") === fam;
-        btns[i].classList.toggle("on", on);
-        btns[i].setAttribute("aria-pressed", on ? "true" : "false");
-      }
+    if (modInput && prevBucket !== nextBucket) {
+      modInput.value = searchByFam[nextBucket] || "";
+      modSearch.close();
+    }
+    var mark = function (btn, on) {
+      btn.classList.toggle("on", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    };
+    if (famChips) famChips.querySelectorAll("button[data-fam]").forEach(function (b) {
+      var bf = b.getAttribute("data-fam");
+      mark(b, bf === fam || (bf === "module" && !!moduleFams[fam]) || (bf === "drone" && fam === "fighter"));
+    });
+    if (slotChips) {
+      slotChips.hidden = !moduleFams[fam];
+      slotChips.querySelectorAll("button[data-fam]").forEach(function (b) { mark(b, b.getAttribute("data-fam") === fam); });
     }
     syncSearchPlaceholder();
     browseScroll = 0;
@@ -1710,6 +2027,40 @@ var FitGauges = (function () {
     list = list.slice();
     list[index] = next;
     state.boosts = list;
+    markDirty();
+    simulate();
+  }
+  // Fleet effects: modules other ships run on the fit, friendly or
+  // hostile, and how many. The server checks each type.
+  function addProjected(type) {
+    if (!type) return;
+    pushHistory();
+    var list = (state.projected || []).slice();
+    var found = false;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].type === type) { list[i] = { type: type, count: list[i].count + 1 }; found = true; }
+    }
+    if (!found) list.push({ type: type, count: 1 });
+    state.projected = list;
+    pendingFlash = { type: "group", family: "boosts" };
+    markDirty();
+    simulate();
+  }
+  function setProjectedCount(index, count) {
+    var list = (state.projected || []).slice();
+    if (!list[index] || count < 1 || list[index].count === count) return;
+    pushHistory();
+    list[index] = { type: list[index].type, count: Math.min(count, 50) };
+    state.projected = list;
+    markDirty();
+    simulate();
+  }
+  function removeProjected(index) {
+    var list = (state.projected || []).slice();
+    if (!list[index]) return;
+    pushHistory();
+    list.splice(index, 1);
+    state.projected = list;
     markDirty();
     simulate();
   }
@@ -1863,11 +2214,6 @@ var FitGauges = (function () {
     var box = editor.querySelector('[data-fit-ammo-each="' + weapon + '"]');
     return !!box && !box.hidden;
   }
-  // --- drone gauges: the shared FitGauges pass, on this editor's
-  // workbench.
-  function syncDroneGauges() {
-    FitGauges.apply(workbench());
-  }
   // --- inline charge drawer --------------------------------------
   // A fitted module that takes charges (it has an ammunition row)
   // grows a small charge button on its slot-row chip; the button
@@ -1936,6 +2282,23 @@ var FitGauges = (function () {
     head.className = "fit-charge-drawer-head";
     head.textContent = "Charges: " + (chip.getAttribute("data-tip-name") || "module");
     drawer.appendChild(head);
+    // A search over the weapon's charges: typing narrows the list,
+    // Enter loads the first match, Escape closes the drawer.
+    var find = document.createElement("input");
+    find.type = "search";
+    find.className = "fit-charge-find";
+    find.placeholder = "Search charges";
+    find.setAttribute("autocomplete", "off");
+    find.setAttribute("aria-label", "Search charges for " + (chip.getAttribute("data-tip-name") || "this module"));
+    find.addEventListener("input", function () { filterChargeDrawer(drawer); });
+    find.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") { ev.preventDefault(); closeChargeDrawer(); btn.focus(); return; }
+      if (ev.key !== "Enter") return;
+      ev.preventDefault();
+      var first = drawer.querySelector(".fit-charge-opt:not([hidden]):not(.fit-charge-unload)");
+      if (first) first.click();
+    });
+    drawer.appendChild(find);
     var list = document.createElement("div");
     list.className = "fit-charge-list";
     list.textContent = "Loading…";
@@ -1945,9 +2308,24 @@ var FitGauges = (function () {
       if (chip.nextSibling) parent.insertBefore(drawer, chip.nextSibling);
       else parent.appendChild(drawer);
     }
+    find.focus();
     chargeStats(weapon).then(function (rows) {
       fillChargeDrawer(drawer, weapon, rows);
+      filterChargeDrawer(drawer);
     }, function () { fillChargeDrawer(drawer, weapon, null); });
+  }
+  function filterChargeDrawer(drawer) {
+    var find = drawer.querySelector(".fit-charge-find");
+    var needle = find ? find.value.trim().toLowerCase() : "";
+    var shown = 0;
+    drawer.querySelectorAll(".fit-charge-opt:not(.fit-charge-unload)").forEach(function (b) {
+      var nm = b.querySelector(".fit-charge-name");
+      var hit = !needle || (nm && nm.textContent.toLowerCase().indexOf(needle) >= 0);
+      b.hidden = !hit;
+      if (hit) shown++;
+    });
+    var none = drawer.querySelector(".fit-charge-none");
+    if (none) none.hidden = shown > 0;
   }
   // chargeStats asks the server what each charge the weapon takes
   // does in this fit (POST /fittings/charge-stats/): the rows of the
@@ -2013,6 +2391,11 @@ var FitGauges = (function () {
       }
       list.appendChild(b);
     });
+    var none = document.createElement("p");
+    none.className = "fit-charge-none";
+    none.textContent = "No charge matches.";
+    none.hidden = true;
+    list.appendChild(none);
     if (loaded) {
       var un = document.createElement("button");
       un.type = "button";
@@ -2049,6 +2432,7 @@ var FitGauges = (function () {
       charges: state.charges,
       implants: state.implants || {},
       boosts: state.boosts || [],
+      projected: state.projected || [],
       env: state.env || 0,
       pilot: pilotID(),
       clone: cloneID()
@@ -2182,109 +2566,6 @@ var FitGauges = (function () {
   // editor. With "Include community fits" checked, other users'
   // public fits appear too (labeled with the author's character
   // name); loading one forks it as the user's own draft.
-  var yourfitsInput = document.getElementById("fit-yourfits-search");
-  var yourfitsList = document.getElementById("fit-yourfits-suggest");
-  var communityChk = document.getElementById("fit-community");
-  if (yourfitsInput && yourfitsList) {
-    var yfTimer = null;
-    var yfRows = [];
-    var yfActive = -1;
-    function yfClose() {
-      yourfitsList.hidden = true;
-      yourfitsInput.setAttribute("aria-expanded", "false");
-      yfActive = -1;
-    }
-    function yfLoad(it) {
-      yfClose();
-      yourfitsInput.value = "";
-      askLeave("replace", function () { yfOpen(it); });
-    }
-    function yfOpen(it) {
-      if (it.mine) {
-        if (it.isESI) {
-          // ESI fit: negative ID, load via ?esi= parameter
-          window.location.href = "/fittings/?esi=" + (-it.id) + "#fit-editor";
-        } else {
-          window.location.href = "/fittings/?local=" + it.id + "#fit-editor";
-        }
-        return;
-      }
-      fetch("/fittings/fork/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: it.id })
-      }).then(function (resp) {
-        return resp.ok ? resp.json() : null;
-      }).then(function (data) {
-        if (data && data.id) {
-          window.location.href = "/fittings/?local=" + data.id + "#fit-editor";
-        }
-      }).catch(function () {});
-    }
-    function yfRender() {
-      yourfitsList.innerHTML = "";
-      yfActive = -1;
-      if (!yfRows.length) { yfClose(); return; }
-      yfRows.forEach(function (it, i) {
-        var li = document.createElement("li");
-        li.setAttribute("role", "option");
-        li.id = "yf-sug-" + i;
-        var name = document.createElement("span");
-        name.textContent = it.name || "Unnamed fit";
-        li.appendChild(name);
-        var lab = document.createElement("span");
-        lab.className = "sug-label";
-        lab.textContent = (it.shipName || "") + (it.author ? " · by " + it.author : "") + (it.isPublic && !it.mine ? " · public" : "");
-        li.appendChild(lab);
-        li.addEventListener("mousedown", function (ev) {
-          ev.preventDefault();
-          yfLoad(it);
-        });
-        yourfitsList.appendChild(li);
-      });
-      yourfitsList.hidden = false;
-      yourfitsInput.setAttribute("aria-expanded", "true");
-    }
-    function yfQuery() {
-      var q = yourfitsInput.value.trim();
-      if (q.length < 2) { yfClose(); return; }
-      var url = "/fittings/mine.json?q=" + encodeURIComponent(q) +
-        (communityChk && communityChk.checked ? "&community=1" : "");
-      fetch(url, { headers: { "Accept": "application/json" } }).then(function (resp) {
-        return resp.ok ? resp.json() : [];
-      }).then(function (rows) {
-        yfRows = rows || [];
-        yfRender();
-      }).catch(function () {});
-    }
-    yourfitsInput.addEventListener("input", function () {
-      if (yfTimer) clearTimeout(yfTimer);
-      yfTimer = setTimeout(yfQuery, 180);
-    });
-    yourfitsInput.addEventListener("keydown", function (ev) {
-      var items = yourfitsList.querySelectorAll("li");
-      if (ev.key === "Escape") { yfClose(); return; }
-      if (!items.length) return;
-      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
-        ev.preventDefault();
-        yfActive = ev.key === "ArrowDown"
-          ? (yfActive + 1) % items.length
-          : (yfActive - 1 + items.length) % items.length;
-        for (var i = 0; i < items.length; i++) {
-          items[i].classList.toggle("active", i === yfActive);
-          items[i].setAttribute("aria-selected", i === yfActive ? "true" : "false");
-        }
-        yourfitsInput.setAttribute("aria-activedescendant", "yf-sug-" + yfActive);
-      } else if (ev.key === "Enter" && yfActive >= 0 && yfRows[yfActive]) {
-        ev.preventDefault();
-        yfLoad(yfRows[yfActive]);
-      }
-    });
-    yourfitsInput.addEventListener("blur", function () {
-      setTimeout(yfClose, 150);
-    });
-    if (communityChk) communityChk.addEventListener("change", yfQuery);
-  }
 
   // --- your-fits list search + sort (anchor section) ---------------
   (function () {
@@ -2323,17 +2604,20 @@ var FitGauges = (function () {
   // fresh workbench, so open branches and the search survive edits.
   // Rows that will not fit now list dimmed with the reason (the
   // module search's rowReason); "Fittable only" hides them.
-  var leftPane = "fit";
+  var leftPane = "browse";
   var browseCache = {};
   var browseOpen = {};
   var browseScroll = 0;
-  var browseRackFams = { high: 1, medium: 1, low: 1, rig: 1, subsystem: 1, drone: 1, fighter: 1 };
+  var browseRackFams = { module: 1, high: 1, medium: 1, low: 1, rig: 1, subsystem: 1, drone: 1, fighter: 1 };
   var famNames = {
-    all: "modules, drones, rigs", high: "high slot modules", medium: "mid slot modules",
-    low: "low slot modules", rig: "rigs", subsystem: "subsystems", drone: "drones",
-    fighter: "fighters", charge: "ammunition and charges", any: "any item for the cargo hold"
+    ship: searchFits ? "hulls and fits" : "hulls", module: "modules", high: "high slot modules",
+    medium: "mid slot modules", low: "low slot modules", rig: "rigs", subsystem: "subsystems",
+    drone: "drones and fighters", fighter: "fighters", charge: "ammunition and charges", implant: "implants",
+    any: "cargo: ammo, drones, refits, fuel"
   };
+  // With no hull on the bench the explorer is all there is.
   function browseShown() {
+    if (!state.shipTypeId) return true;
     return phoneOn() ? fitView === "browse" : leftPane === "browse";
   }
   function mountBrowse() {
@@ -2384,7 +2668,9 @@ var FitGauges = (function () {
   // openBrowse shows the Browse pane on one family (the "+" of an
   // empty slot, a bay's add button).
   function openBrowse(fam, focus) {
-    if (modInput) modInput.value = "";
+    var target = famNames[fam] ? fam : "module";
+    searchByFam[searchBucket(target)] = "";
+    if (modInput && searchBucket(modFamily) === searchBucket(target)) modInput.value = "";
     modSearch.close();
     if (phoneOn()) {
       setSearchOpen(false, false);
@@ -2398,9 +2684,18 @@ var FitGauges = (function () {
       try { modInput.focus({ preventScroll: true }); } catch (e) { modInput.focus(); }
     }
   }
+  // With Fittable only on, the tree asks for the slot families that
+  // have room, so its groups count only those and empty ones drop out.
+  var lastBrowseKinds = "";
+  function browseKindsQuery() {
+    var ok = browseRackFams[modFamily] ? fittableKinds() : null;
+    if (!ok) return "";
+    var kinds = Object.keys(ok).filter(function (k) { return k !== "ship" && k !== "charge"; }).sort();
+    return "&kinds=" + encodeURIComponent(kinds.join(",") || "none");
+  }
   function browseURL(group) {
     return "/fittings/browse.json?family=" + encodeURIComponent(modFamily) +
-      "&group=" + group + filterQuery() +
+      "&group=" + group + filterQuery() + browseKindsQuery() +
       (state.shipTypeId ? "&ship=" + state.shipTypeId : "");
   }
   function fetchBrowse(group) {
@@ -2417,6 +2712,7 @@ var FitGauges = (function () {
   // slot family, "charge", or "cargo" for anything else.
   function browseRowKind(it) {
     var k = it.kind || "";
+    if (k === "ship" || k === "fit" || k === "public" || k === "implant") return k;
     if (browseRackFams[k] || k === "charge") return k;
     return "cargo";
   }
@@ -2430,7 +2726,7 @@ var FitGauges = (function () {
     if (it.cpu) li.setAttribute("data-cpu", fmtNum(it.cpu));
     if (it.pg) li.setAttribute("data-pg", fmtNum(it.pg));
     li._fitRow = it;
-    li.appendChild(suggestIcon(it.id));
+    li.appendChild(suggestIcon(it.id, it.label));
     var text = document.createElement("span");
     text.className = "sug-text";
     var name = document.createElement("span");
@@ -2474,7 +2770,7 @@ var FitGauges = (function () {
   // Rows whose kind is a rack or bay family answer to Fittable
   // only; charges and cargo never do.
   function browseFittable(rows) {
-    return (browseRackFams[modFamily] || modFamily === "all") ? applyFittable(rows) : rows;
+    return browseRackFams[modFamily] ? applyFittable(rows) : rows;
   }
   function fillLevel(ul, data) {
     ul.innerHTML = "";
@@ -2488,12 +2784,17 @@ var FitGauges = (function () {
       btn.type = "button";
       btn.className = "fbt-toggle";
       btn.setAttribute("data-browse-group", String(g.id));
+      if (g.icon) {
+        var ic = suggestIcon(g.icon);
+        ic.classList.add("fbt-icon");
+        btn.appendChild(ic);
+      }
       var nm = document.createElement("span");
       nm.className = "fbt-name";
       nm.textContent = g.name;
       var n = document.createElement("span");
       n.className = "fbt-count";
-      n.textContent = String(g.count);
+      n.textContent = g.count ? String(g.count) : "";
       btn.appendChild(nm);
       btn.appendChild(n);
       li.appendChild(btn);
@@ -2512,7 +2813,8 @@ var FitGauges = (function () {
     var btn = li.querySelector(".fbt-toggle");
     var sub = li.querySelector("ul");
     if (!btn || !sub) return;
-    var id = parseInt(btn.getAttribute("data-browse-group"), 10) || 0;
+    var key = btn.getAttribute("data-browse-group");
+    var id = key === "fits" ? key : parseInt(key, 10) || 0;
     var open = browseOpen[modFamily] || (browseOpen[modFamily] = {});
     var on = want === undefined ? li.getAttribute("aria-expanded") !== "true" : want;
     li.setAttribute("aria-expanded", on ? "true" : "false");
@@ -2520,7 +2822,10 @@ var FitGauges = (function () {
     if (on) open[id] = true; else delete open[id];
     if (on && !sub.firstChild) {
       var fam = modFamily;
-      fetchBrowse(id).then(function (data) {
+      var level = id === "fits"
+        ? loadRecentFits().then(function (rows) { return { groups: [], types: rows }; })
+        : fetchBrowse(id);
+      level.then(function (data) {
         if (fam !== modFamily) return;
         fillLevel(sub, data);
         if (want === undefined) revealBranch(li);
@@ -2550,23 +2855,27 @@ var FitGauges = (function () {
     var q = browseQuery();
     var fam = modFamily;
     if (browseHint) {
-      browseHint.textContent = fam === "any"
-        ? "Search any item to carry in the cargo hold."
+      browseHint.textContent = fam === "ship"
+        ? (state.shipTypeId ? "Tap a hull or drag it onto the ring to start a new fit, or tap a fit to open it." : "Click a hull or fit, or drag it onto the fitting wheel.")
+        : fam === "any" ? "Tap to put it in the cargo hold, or search."
         : fam === "charge" ? "Tap to load every weapon that takes it, or drag onto a weapon."
+        : fam === "fighter" ? "Tap to add fighters to the hangar, or drag onto a tube."
+        : fam === "implant" ? "Tap to plug it into its slot."
         : "Tap to fit, or drag onto an empty slot.";
     }
-    if (q.length >= 2 || fam === "any") {
+    if (q.length >= 2) {
       browseTree.setAttribute("role", "listbox");
       browseTree.innerHTML = "";
-      if (q.length < 2) return;
-      fetch(pickerURL(fam, q), { headers: { "Accept": "application/json" } }).then(function (resp) {
-        return resp.ok ? resp.json() : [];
-      }).then(function (rows) {
+      var found = fam === "ship" ? loadShipsAndFits(q)
+        : fetch(pickerURL(fam, q), { headers: { "Accept": "application/json" } }).then(function (resp) {
+          return resp.ok ? resp.json() : [];
+        });
+      found.then(function (rows) {
         if (fam !== modFamily || browseQuery() !== q) return;
         browseTree.innerHTML = "";
         rows = browseFittable(rows || []);
         rows.forEach(function (it) {
-          if (it.kind === "ship") return;
+          if (it.kind === "ship" && fam !== "ship") return;
           browseTree.appendChild(browseRow(it));
         });
         if (!browseTree.firstChild) browseEmpty(browseTree, "Nothing found. Try a different search.");
@@ -2574,8 +2883,11 @@ var FitGauges = (function () {
       return;
     }
     browseTree.setAttribute("role", "tree");
+    lastBrowseKinds = browseKindsQuery();
     fetchBrowse(0).then(function (data) {
       if (fam !== modFamily || browseQuery().length >= 2) return;
+      // Signed in, your recent fits head the hulls.
+      if (fam === "ship" && searchFits) data = { groups: [{ id: "fits", name: "Your fits" }].concat(data.groups || []), types: data.types };
       fillLevel(browseTree, data);
       browseTree.scrollTop = browseScroll;
     }).catch(function () {});
@@ -2584,7 +2896,11 @@ var FitGauges = (function () {
   // module or drone to its rack or bay, a charge into the weapons
   // that take it, anything else to the cargo hold. On a phone the
   // pick goes back to the racks so the change is in view.
-  function pickRow(typeID, kind, name) {
+  function pickRow(typeID, kind, name, it) {
+    if (it && pickEntry(it)) {
+      if (phoneOn() && fitView === "browse" && it.kind !== "implant" && !it.fit) setFitView("radial");
+      return;
+    }
     if (kind === "charge") pickCharge({ id: typeID, name: name });
     else if (kind === "cargo") addItem(typeID, 1, "cargo", true);
     else if (!checkRestricted(typeID, name, kind)) addItem(typeID, 1, kind);
@@ -2605,7 +2921,7 @@ var FitGauges = (function () {
       if (!row) return;
       ev.preventDefault();
       var it = row._fitRow || {};
-      pickRow(it.id, row.getAttribute("data-kind") || "", it.name || "");
+      pickRow(it.id, row.getAttribute("data-kind") || "", it.name || "", it);
     });
   }
   // The Fit / Browse tabs ride the re-rendered fragment: one
@@ -2615,529 +2931,6 @@ var FitGauges = (function () {
     if (b) setLeftPane(b.getAttribute("data-fit-pane"));
   });
 
-  // --- pointer drag and drop --------------------------------------
-  // In-game behavior, on mouse AND touch: a tap shows the tooltip or
-  // adds the row; a drag moves things. Sources: ring slots, rack,
-  // bay and cargo rows, Browse rows and module search rows. What a
-  // drop does is dropAction's call; a drop that would replace or
-  // remove a module it was not asked to is never one (my ruling,
-  // 2026-11-10: on a filled slot, swap places if they can,
-  // otherwise nothing happens).
-  //
-  // Pointer Events, not HTML5 drag-and-drop: mobile browsers never
-  // fire dragstart/dragover/drop for touch. One controller serves
-  // mouse and touch; on touch a long press starts a drag too.
-  var DRAG_PX = 12;
-  var LONG_PRESS_MS = 450;
-  var dragState = null; // pending or active pointer drag
-  var eatNextClick = false; // the synthetic click after a drag-source pointerup
-  var rackFams = { high: 1, medium: 1, low: 1, rig: 1, subsystem: 1 };
-  var bayFams = { drone: 1, fighter: 1 };
-  var famWords = { high: "high slots", medium: "mid slots", low: "low slots", rig: "rig slots", subsystem: "subsystem slots", drone: "the drone bay", fighter: "the fighter bay", cargo: "the cargo hold" };
-  function dragSourceAt(ev) {
-    var t = ev.target;
-    if (!t || !t.closest) return null;
-    // A row's name is its details link on a click, and still a
-    // handle to drag the row by.
-    var byName = t.closest(".fit-chip > .fit-chip-main > .fit-chip-name");
-    if (!byName && t.closest("[data-fit-info], .fit-tip")) return null;
-    var row = t.closest(".fit-vslot.filled, [data-fit-pick]");
-    if (row) return row;
-    // A rack, bay or cargo row drags from anywhere but its own
-    // controls (steppers, count field).
-    if (!byName && t.closest("button, input, select, textarea, a")) return null;
-    return t.closest(".fit-group .fit-chip[data-fit-rowtype]");
-  }
-  // sourceOf describes what is being dragged: where it comes from
-  // ("fit" on the hull or in a bay, "cargo" carried in the hold,
-  // "new" from a list) and the family it belongs to.
-  function sourceOf(el) {
-    var id = parseInt(el.getAttribute("data-fit-vslot") || el.getAttribute("data-fit-pick") || el.getAttribute("data-fit-rowtype") || "0", 10) || 0;
-    if (!id) return null;
-    if (el.hasAttribute("data-fit-vslot")) {
-      return { typeID: id, origin: "fit", family: el.getAttribute("data-v-family") || "", kind: "" };
-    }
-    if (el.hasAttribute("data-fit-pick")) {
-      var kind = el.getAttribute("data-kind") || "cargo";
-      return { typeID: id, origin: "new", family: kind === "charge" ? "" : kind, kind: kind };
-    }
-    if (el.hasAttribute("data-fit-cargo")) {
-      return { typeID: id, origin: "cargo", family: el.getAttribute("data-fit-home") || "", kind: "" };
-    }
-    var g = el.closest(".fit-group");
-    var fam = g ? g.getAttribute("data-fit-group") || "" : "";
-    return { typeID: id, origin: fam === "cargo" ? "hold" : "fit", family: fam, kind: "" };
-  }
-  // targetAt reads what is under the pointer: a slot (ring circle,
-  // rack row, empty-slot button) of a family, a group (rack, bay,
-  // cargo hold), the ring's own face, or off the fit,
-  // which is everywhere else, the Browse list and the rest of the
-  // workbench included: like the game, a module dragged off the
-  // fit comes off.
-  function targetAt(x, y) {
-    var el = document.elementFromPoint ? document.elementFromPoint(x, y) : null;
-    if (!el || !el.closest) return { off: true };
-    var wb = workbench();
-    var slot = el.closest(".fit-vslot");
-    if (slot) {
-      var filled = slot.classList.contains("filled");
-      return {
-        el: slot, slot: true, family: slot.getAttribute("data-v-family") || "", filled: filled,
-        typeID: filled ? parseInt(slot.getAttribute("data-fit-vslot") || "0", 10) || 0 : 0,
-        index: parseInt(slot.getAttribute("data-v-index") || "-1", 10)
-      };
-    }
-    var group = el.closest(".fit-group[data-fit-group]");
-    if (group && wb && wb.contains(group)) {
-      var fam = group.getAttribute("data-fit-group") || "";
-      var chip = el.closest(".fit-chip[data-fit-rowtype]");
-      if (rackFams[fam] && chip) {
-        return { el: chip, slot: true, family: fam, filled: true, typeID: parseInt(chip.getAttribute("data-fit-rowtype"), 10) || 0, index: -1 };
-      }
-      var empty = el.closest(".fit-slot-empty");
-      if (rackFams[fam] && empty) return { el: empty, slot: true, family: fam, filled: false, typeID: 0, index: -1 };
-      return { el: group, group: true, family: fam };
-    }
-    // The ring's face: a new module lands in its own rack there; a
-    // short drag of a fitted one that ends on it changes nothing.
-    var face = wb && wb.contains(el) ? el.closest(".fit-visual") : null;
-    if (face) return { el: face, ring: true };
-    return { off: true };
-  }
-  // dropAction decides what a drop of d on t does: { act } to do
-  // it, or { why } saying why not ("" when there is nothing to
-  // say). copy is Ctrl held: a fitted module dropped on an empty
-  // slot of its rack is copied there.
-  function dropAction(d, t, copy) {
-    var id = d.typeID;
-    if (t.off) {
-      if (d.origin === "fit" || d.origin === "hold") return { act: function () { decItem(id); }, why: "Release to remove" };
-      if (d.origin === "cargo") return { act: function () { decItem(id, true); }, why: "Release to remove" };
-      return { why: "" };
-    }
-    if (t.none) return { why: "" };
-    if (t.ring) return ringDrop(d);
-    if (d.kind === "charge") {
-      if (t.slot && t.filled) return { act: function () { loadChargeOn(id, t); } };
-      if (t.group && t.family === "cargo") return { act: function () { addItem(id, 1, "cargo", true); } };
-      return { why: "Drop it on a module that loads it" };
-    }
-    var fam = t.family;
-    if (t.group && fam === "cargo") {
-      if (d.origin === "fit") return { act: function () { moveToCargo(id); } };
-      if (d.origin === "new") return { act: function () { addItem(id, 1, "cargo", true); } };
-      return { why: "" };
-    }
-    if (d.origin === "hold") return { why: "" };
-    if (!d.family || d.family !== fam) {
-      if (d.family && d.family !== "cargo") return { why: "Goes in " + famWords[d.family] };
-      return { why: "Goes in the cargo hold" };
-    }
-    if (d.origin !== "fit" && restrictionFor(id)) return { why: "Only fits " + restrictionFor(id) };
-    if (bayFams[fam]) {
-      if (d.origin === "new") return { act: function () { addItem(id, 1, fam); } };
-      if (d.origin === "cargo") return { act: function () { moveFromCargo(id, fam); } };
-      return { why: "" };
-    }
-    // A rack: its slots and its group.
-    if (d.origin === "new") {
-      if (t.slot && t.filled) return { why: "Drop on an empty slot" };
-      var full = roomIn(fam);
-      if (full) return { why: full };
-      return { act: function () { if (!checkRestricted(id, "", fam)) addItem(id, 1, fam); } };
-    }
-    if (d.origin === "cargo") {
-      if (t.slot && t.filled) return { act: function () { swapWithCargo(id, t.typeID, fam); } };
-      var room = roomIn(fam);
-      if (room) return { why: room };
-      return { act: function () { moveFromCargo(id, fam); } };
-    }
-    // d.origin === "fit": along its own rack.
-    if (t.slot && t.filled) {
-      if (t.typeID === id) return { why: "" };
-      return { act: function () { swapFitted(id, t.typeID); } };
-    }
-    if (copy) {
-      var none = roomIn(fam);
-      if (none) return { why: none };
-      return { act: function () { addItem(id, 1, fam); } };
-    }
-    if (t.index >= 0) return { act: function () { pendingFlash = { type: "slot", id: id }; moveItemTo(id, fam, t.index); } };
-    return { why: "" };
-  }
-  // ringDrop is a drop on the ring's face: a module or drone from a
-  // list, or one carried in the hold, goes to its own rack or bay
-  // (the first free slot); a charge loads into every weapon that
-  // takes it. Fitted modules stay where they are.
-  function ringDrop(d) {
-    var id = d.typeID;
-    if (d.origin === "fit" || d.origin === "hold") return { why: "" };
-    if (d.kind === "charge") {
-      if (d.origin !== "new") return { why: "" };
-      return { act: function () { pickCharge({ id: id }); } };
-    }
-    var fam = d.family;
-    if (!rackFams[fam] && !bayFams[fam]) return { why: "Goes in the cargo hold" };
-    if (d.origin !== "fit" && restrictionFor(id)) return { why: "Only fits " + restrictionFor(id) };
-    if (rackFams[fam]) {
-      var full = roomIn(fam);
-      if (full) return { why: full };
-    }
-    if (d.origin === "cargo") return { act: function () { moveFromCargo(id, fam); } };
-    return { act: function () { if (!checkRestricted(id, "", fam)) addItem(id, 1, fam); } };
-  }
-  // loadChargeOn checks the charge against the weapon under it (the
-  // picker's charge list for that weapon) and loads it, or flashes
-  // the slot when the weapon cannot take it.
-  function loadChargeOn(chargeID, t) {
-    var weaponID = t.typeID;
-    if (!(weaponID > 0)) return;
-    fetch("/fittings/picker.json?family=charge&weapon=" + weaponID, {
-      headers: { "Accept": "application/json" }
-    }).then(function (resp) {
-      return resp.ok ? resp.json() : [];
-    }).then(function (charges) {
-      var ok = (charges || []).some(function (ch) { return ch.id === chargeID; });
-      // Onto a ring slot of a type showing a row per module, the
-      // charge loads that one module; otherwise every module.
-      var ord = t.el && t.el.getAttribute ? parseInt(t.el.getAttribute("data-v-ordinal"), 10) : NaN;
-      if (ok && ord >= 0 && splitShown(String(weaponID))) { setChargeAt(String(weaponID), ord, chargeID); return; }
-      if (ok) { setCharge(String(weaponID), chargeID); return; }
-      var el = editor.querySelector('.fit-vslot[data-fit-vslot="' + weaponID + '"]') || t.el;
-      if (!el) return;
-      el.classList.add("fit-invalid");
-      setTimeout(function () { el.classList.remove("fit-invalid"); }, 1000);
-    }).catch(function () {});
-  }
-  // The ghost carries the module's icon, name and fitting cost, and
-  // says why the spot under it will not take it.
-  function costOf(d) {
-    var el = d.el;
-    var cpu = el.getAttribute("data-tip-cpu") || el.getAttribute("data-cpu") || "";
-    var pg = el.getAttribute("data-tip-pg") || el.getAttribute("data-pg") || "";
-    if (!cpu && !pg) {
-      var v = editor.querySelector('.fit-vslot[data-fit-vslot="' + d.typeID + '"]');
-      if (v) { cpu = v.getAttribute("data-tip-cpu") || ""; pg = v.getAttribute("data-tip-pg") || ""; }
-    }
-    var parts = [];
-    if (cpu && cpu !== "0") parts.push(cpu.replace(/\s*tf$/, "") + " tf");
-    if (pg && pg !== "0") parts.push(pg.replace(/\s*MW$/, "") + " MW");
-    return parts.join(" · ");
-  }
-  function dragGhost(d) {
-    var g = document.createElement("div");
-    g.className = "fit-drag-ghost";
-    var img = d.el.querySelector("img");
-    if (img) {
-      var c = document.createElement("img");
-      c.src = img.src;
-      c.alt = "";
-      c.draggable = false;
-      g.appendChild(c);
-    }
-    var txt = document.createElement("span");
-    txt.className = "fit-ghost-text";
-    var nm = document.createElement("span");
-    nm.className = "fit-ghost-name";
-    nm.textContent = typeNameOf(d.typeID) !== "a module" ? typeNameOf(d.typeID)
-      : (d.el._fitRow && d.el._fitRow.name) || d.el.getAttribute("data-tip-name") || "";
-    txt.appendChild(nm);
-    var cost = costOf(d);
-    if (cost) {
-      var cs = document.createElement("span");
-      cs.className = "fit-ghost-cost";
-      cs.textContent = cost;
-      txt.appendChild(cs);
-    }
-    var why = document.createElement("span");
-    why.className = "fit-ghost-why";
-    why.hidden = true;
-    txt.appendChild(why);
-    g.appendChild(txt);
-    document.body.appendChild(g);
-    d.ghostWhy = why;
-    return g;
-  }
-  function moveGhost(d, x, y) {
-    if (!d.ghost) return;
-    d.ghost.style.left = (x - 22) + "px";
-    d.ghost.style.top = (y - 22) + "px";
-  }
-  var dropCandidates = ".fit-vslot, .fit-visual, .fit-group[data-fit-group], .fit-slots .fit-chip[data-fit-rowtype], .fit-slot-empty";
-  function clearDragMarks() {
-    var marks = editor.querySelectorAll(".drop-ok, .drop-dim, .drop-over");
-    for (var i = 0; i < marks.length; i++) {
-      marks[i].classList.remove("drop-ok");
-      marks[i].classList.remove("drop-dim");
-      marks[i].classList.remove("drop-over");
-    }
-  }
-  // Valid targets light, the rest dim; the target under the pointer
-  // is marked on top.
-  function highlightForDrag(d) {
-    clearDragMarks();
-    var wb = workbench();
-    if (!wb) return;
-    var els = wb.querySelectorAll(dropCandidates);
-    for (var i = 0; i < els.length; i++) {
-      var t = elementTarget(els[i]);
-      var a = t ? dropAction(d, t, false) : { why: "" };
-      // The ring's face holds the slots: it only ever lights up.
-      if (t && t.ring && !a.act) continue;
-      els[i].classList.add(a.act ? "drop-ok" : "drop-dim");
-    }
-  }
-  // elementTarget is targetAt for one element.
-  function elementTarget(el) {
-    if (el.classList.contains("fit-visual")) return { el: el, ring: true };
-    if (el.classList.contains("fit-vslot")) {
-      var filled = el.classList.contains("filled");
-      return { el: el, slot: true, family: el.getAttribute("data-v-family") || "", filled: filled,
-        typeID: filled ? parseInt(el.getAttribute("data-fit-vslot") || "0", 10) || 0 : 0,
-        index: parseInt(el.getAttribute("data-v-index") || "-1", 10) };
-    }
-    var g = el.closest(".fit-group[data-fit-group]");
-    var fam = g ? g.getAttribute("data-fit-group") || "" : "";
-    if (el.classList.contains("fit-chip") && rackFams[fam]) {
-      return { el: el, slot: true, family: fam, filled: true, typeID: parseInt(el.getAttribute("data-fit-rowtype"), 10) || 0, index: -1 };
-    }
-    if (el.classList.contains("fit-slot-empty") && rackFams[fam]) {
-      return { el: el, slot: true, family: fam, filled: false, typeID: 0, index: -1 };
-    }
-    if (el.classList.contains("fit-group")) return { el: el, group: true, family: fam };
-    return null;
-  }
-  function dragClass(on) {
-    var root = document.documentElement;
-    if (root) root.classList.toggle("fit-dragging", on);
-  }
-  function startPointerDrag(ev, d) {
-    if (d.lp) { clearTimeout(d.lp); d.lp = null; }
-    var src = sourceOf(d.el);
-    if (!src) { dragState = null; return; }
-    for (var k in src) d[k] = src[k];
-    d.active = true;
-    closeTip();
-    endPreview();
-    // A mouse press that turned into a drag must not leave text
-    // selected behind it.
-    if (window.getSelection) { try { window.getSelection().removeAllRanges(); } catch (e) { /* not critical */ } }
-    dragClass(true);
-    try { d.el.setPointerCapture(ev.pointerId); } catch (e) { /* not critical */ }
-    d.ghost = dragGhost(d);
-    moveGhost(d, ev.clientX, ev.clientY);
-    d.el.classList.add("drag-src");
-    // A drag out of the module search: its list stops covering the
-    // workbench (it stays in the page, it holds the pointer).
-    d.list = d.el.closest(".suggest");
-    if (d.list) d.list.classList.add("fit-list-dragging");
-    highlightForDrag(d);
-    movePointerDrag(ev, d);
-  }
-  function movePointerDrag(ev, d) {
-    moveGhost(d, ev.clientX, ev.clientY);
-    var t = targetAt(ev.clientX, ev.clientY);
-    var a = dropAction(d, t, !!(ev.ctrlKey || ev.metaKey));
-    if (d.overEl && d.overEl !== t.el) d.overEl.classList.remove("drop-over");
-    d.overEl = t.el || null;
-    if (d.overEl && a.act) d.overEl.classList.add("drop-over");
-    if (d.ghostWhy) {
-      d.ghostWhy.textContent = a.why || "";
-      d.ghostWhy.hidden = !a.why;
-    }
-    if (d.ghost) d.ghost.classList.toggle("fit-ghost-off", !a.act);
-  }
-  function endPointerDrag(ev, d) {
-    if (d.ghost && d.ghost.parentNode) d.ghost.parentNode.removeChild(d.ghost);
-    d.el.classList.remove("drag-src");
-    clearDragMarks();
-    if (d.list) { d.list.classList.remove("fit-list-dragging"); modSearch.close(); }
-    dragClass(false);
-    eatNextClick = true;
-    var t = targetAt(ev.clientX, ev.clientY);
-    var a = dropAction(d, t, !!(ev.ctrlKey || ev.metaKey));
-    if (a.act) {
-      a.act();
-      if (d.origin === "new" && phoneOn() && fitView === "browse") setFitView("racks");
-    }
-  }
-  // A tap (press without a drag): a ring slot toggles its tooltip,
-  // its ammo badge jumps to the charge picker, a Browse row adds
-  // its item. Rack rows and search rows keep their own click.
-  function tapDragSource(ev, d) {
-    var ammo = ev.target && ev.target.closest ? ev.target.closest("[data-fit-ammo]") : null;
-    if (ammo) { jumpToCharge(ammo.getAttribute("data-fit-ammo"), parseInt(ammo.getAttribute("data-fit-ammo-index"), 10)); return; }
-    if (d.el.hasAttribute("data-fit-vslot")) {
-      if (ev.pointerType !== "touch" && d.el.hasAttribute("data-tip-states")) {
-        closeTip();
-        queueStateClick(d.el, ev);
-        return;
-      }
-      toggleTip(d.el);
-      return;
-    }
-    var it = d.el._fitRow || {};
-    pickRow(parseInt(d.el.getAttribute("data-fit-pick"), 10) || 0, d.el.getAttribute("data-kind") || "", it.name || "");
-  }
-  // Rack rows and module search rows answer taps with their own
-  // click handlers; the controller only takes their drags.
-  function ownsTap(el) {
-    return !el.hasAttribute("data-fit-vslot") && !el.classList.contains("fbt-row");
-  }
-  editor.addEventListener("pointerdown", function (ev) {
-    if (ev.button !== undefined && ev.button > 0) return;
-    if (dragState) return;
-    var t = dragSourceAt(ev);
-    if (!t) return;
-    var d = {
-      el: t, typeID: 0, x0: ev.clientX, y0: ev.clientY, pid: ev.pointerId,
-      active: false, ghost: null, lp: null,
-      // Rows live in scrolling lists (and the page): a mostly
-      // vertical swipe on one is a scroll, not a drag.
-      mayScroll: !t.hasAttribute("data-fit-vslot")
-    };
-    if (ev.pointerType === "touch") {
-      d.lp = setTimeout(function () {
-        d.lp = null;
-        if (dragState === d && !d.active) {
-          d.mayScroll = false;
-          startPointerDrag({ pointerId: d.pid, clientX: d.x0, clientY: d.y0 }, d);
-        }
-      }, LONG_PRESS_MS);
-    }
-    dragState = d;
-  });
-  editor.addEventListener("pointermove", function (ev) {
-    var d = dragState;
-    if (!d || ev.pointerId !== d.pid) return;
-    var dx = ev.clientX - d.x0, dy = ev.clientY - d.y0;
-    if (!d.active) {
-      if (Math.sqrt(dx * dx + dy * dy) < DRAG_PX) return;
-      if (d.mayScroll && Math.abs(dy) > Math.abs(dx) * 1.4) {
-        if (d.lp) clearTimeout(d.lp);
-        dragState = null;
-        return;
-      }
-      startPointerDrag(ev, d);
-      return;
-    }
-    movePointerDrag(ev, d);
-  });
-  // Once a touch drag runs, the page must not scroll under it.
-  editor.addEventListener("touchmove", function (ev) {
-    if (dragState && dragState.active) ev.preventDefault();
-  }, { passive: false });
-  function releasePointerDrag(ev) {
-    var d = dragState;
-    if (!d || ev.pointerId !== d.pid) return;
-    dragState = null;
-    if (d.lp) clearTimeout(d.lp);
-    if (d.active) { endPointerDrag(ev, d); return; }
-    if (ownsTap(d.el)) return;
-    // Eat the synthetic click after pointerup so a tap never
-    // double-fires (show-then-dismiss). A fresh press clears it,
-    // so a cancelled click can't eat a later real one.
-    eatNextClick = true;
-    tapDragSource(ev, d);
-  }
-  editor.addEventListener("pointerup", releasePointerDrag);
-  editor.addEventListener("pointercancel", function (ev) {
-    var d = dragState;
-    if (!d || ev.pointerId !== d.pid) return;
-    dragState = null;
-    if (d.lp) clearTimeout(d.lp);
-    if (d.active) {
-      if (d.ghost && d.ghost.parentNode) d.ghost.parentNode.removeChild(d.ghost);
-      d.el.classList.remove("drag-src");
-      if (d.list) d.list.classList.remove("fit-list-dragging");
-      dragClass(false);
-      clearDragMarks();
-    }
-  });
-  // A real drag ends in a click; eat exactly that one so taps and
-  // drags never double-fire. Clicks inside the tooltip itself
-  // (its close button) always pass through. Any fresh press
-  // clears the flag first.
-  editor.addEventListener("pointerdown", function () { eatNextClick = false; }, true);
-  editor.addEventListener("click", function (ev) {
-    if (eatNextClick) {
-      eatNextClick = false;
-      if (ev.target && ev.target.closest && ev.target.closest(".fit-tip")) return;
-      ev.stopPropagation();
-      ev.preventDefault();
-    }
-  }, true);
-  // A long press must never pop the context menu mid-drag. A
-  // right-click on a fitted module opens its tooltip instead, with
-  // the state buttons, the way the in-game module menu does.
-  editor.addEventListener("contextmenu", function (ev) {
-    var t = ev.target && ev.target.closest ? ev.target.closest(".fit-vslot, [data-fit-pick], .fit-chip[data-fit-rowtype]") : null;
-    if (!t) return;
-    ev.preventDefault();
-    if (ev.target.closest("input, select, textarea")) return;
-    var mod = t.closest(".fit-vslot.filled, .fit-chip[data-tip-name]");
-    if (mod && !phoneOn()) { cancelStateClick(); showTip(mod, { x: ev.clientX, y: ev.clientY }); }
-  });
-  // A double-click on a fitted module opens its details, like Show
-  // Info in game; the single click it starts with is held back
-  // (queueStateClick) so it never also switches the module.
-  editor.addEventListener("dblclick", function (ev) {
-    var t = ev.target;
-    if (!t || !t.closest) return;
-    if (t.closest(".fit-tip, button:not(.fit-vslot), input, select, textarea, a, [data-fit-info]")) return;
-    var mod = t.closest(".fit-vslot.filled, .fit-chip[data-fit-rowtype]");
-    if (!mod || phoneOn()) return;
-    cancelStateClick();
-    closeTip();
-    var id = mod.getAttribute("data-fit-vslot") || mod.getAttribute("data-fit-rowtype");
-    if (id && window.FitSheet) window.FitSheet.open(id, mod);
-  });
-  // Delete or Backspace on a focused fitted slot or rack row
-  // removes one, like its minus button.
-  editor.addEventListener("keydown", function (ev) {
-    if (ev.key !== "Delete" && ev.key !== "Backspace") return;
-    var t = ev.target;
-    if (!t || !t.closest || t.closest("input, select, textarea")) return;
-    var el = t.closest(".fit-vslot.filled, .fit-chip[data-fit-rowtype]");
-    if (!el) return;
-    ev.preventDefault();
-    var id = parseInt(el.getAttribute("data-fit-vslot") || el.getAttribute("data-fit-rowtype") || "0", 10) || 0;
-    if (id) decItem(id, inCargo(el));
-  });
-
-  // moveItemTo relocates one instance of typeID within its slot
-  // family to doc-order position idx (counting only that
-  // family's items). Dropping on an occupied slot swaps the two
-  // modules; on an empty slot it moves there (or to the end of
-  // the family when the slot is beyond the last item).
-  function moveItemTo(typeID, fam, idx) {
-    var famIdx = [];
-    for (var i = 0; i < state.items.length; i++) {
-      if (state.items[i].cargo) continue;
-      if ((familyOfType(state.items[i].typeId) || "") === fam) famIdx.push(i);
-    }
-    var fromPos = -1;
-    for (var p = 0; p < famIdx.length; p++) {
-      if (state.items[famIdx[p]].typeId === typeID) { fromPos = p; break; }
-    }
-    if (fromPos < 0) return;
-    // Clamp the target into the family's item range; an empty
-    // slot beyond the last item means "end of family".
-    if (idx > famIdx.length) idx = famIdx.length;
-    if (idx === fromPos || (idx === famIdx.length && fromPos === famIdx.length - 1)) return;
-    var items = state.items.slice();
-    var moving = items.splice(famIdx[fromPos], 1)[0];
-    // Recompute family positions after removal, then insert at
-    // the target position (which may now be the end).
-    var after = [];
-    for (var j = 0; j < items.length; j++) {
-      if (items[j].cargo) continue;
-      if ((familyOfType(items[j].typeId) || "") === fam) after.push(j);
-    }
-    var at = idx < after.length ? after[idx] : items.length;
-    items.splice(at, 0, moving);
-    setItems(items);
-  }
   // familyOfType resolves a type's slot family client-side from
   // the rendered groups (the workbench carries data-fit-group).
   function familyOfType(typeID) {
@@ -3177,6 +2970,7 @@ var FitGauges = (function () {
   }
   function closeTip() {
     cancelTipClose();
+    cancelTipOpen();
     if (tipEl && tipEl.parentNode) tipEl.parentNode.removeChild(tipEl);
     tipEl = null;
     tipAnchor = null;
@@ -3214,8 +3008,9 @@ var FitGauges = (function () {
   function tipToggleKey(slot) {
     return slot.getAttribute("data-v-index") + ":" + (slot.getAttribute("data-v-family") || "");
   }
-  // Jumps to a weapon's ammunition search (from its slot badge),
-  // which opens on everything the weapon takes.
+  // Jumps to a weapon's ammunition search (from its slot badge on
+  // the ring or its rack row), which opens on everything the weapon
+  // takes. The charges window opens beside that slot.
   function jumpToCharge(weaponID, index) {
     var input = editor.querySelector('[data-fit-ammo-for="' + weaponID + '"]');
     if (index >= 0 && splitShown(String(weaponID))) {
@@ -3223,7 +3018,17 @@ var FitGauges = (function () {
     }
     if (!input) return;
     closeTip();
-    if (input.scrollIntoView) input.scrollIntoView({ block: "center" });
+    var win = input.closest ? input.closest(".fit-win") : null;
+    if (win && win.showPopover) {
+      winAnchor[win.id] = '.fit-vslot[data-fit-vslot="' + weaponID + '"][data-v-ordinal="' + Math.max(0, index) + '"]';
+      if (!win.matches(":popover-open")) {
+        try { win.showPopover(); } catch (e) { /* not a popover here */ }
+      }
+      // Placed now, not on the toggle event, so the field can take focus.
+      placeWin(win);
+      win.classList.add("is-placed");
+    }
+    if (input.scrollIntoView) input.scrollIntoView({ block: "nearest" });
     try { input.focus({ preventScroll: true }); } catch (e) { try { input.focus(); } catch (e2) {} }
     var row = input.closest ? input.closest(".fit-imp") : null;
     if (!row) return;
@@ -3236,10 +3041,25 @@ var FitGauges = (function () {
   // so it stays after the pointer leaves, until a second click on
   // the module, a click elsewhere, its close button or Escape.
   // Hovering another module shows that one instead.
-  function tipAnchorAt(node) {
+  // A rack row opens it from its icon and name only, so the pointer
+  // can cross the row's buttons without a tooltip in the way.
+  function anchorOf(node) {
     return node && node.closest ? node.closest(".fit-vslot[data-tip-name], .fit-chip[data-tip-name]") : null;
   }
+  function tipAnchorAt(node) {
+    var a = anchorOf(node);
+    if (a && a.classList.contains("fit-chip") && !node.closest(".fit-chip-icon, .fit-chip-name")) return null;
+    return a;
+  }
   function tipPinned() { return !!(tipEl && tipEl.getAttribute("data-for")); }
+  // It opens after a short rest on the module (longer on a rack
+  // row); once one shows, the next module's shows at once.
+  var TIP_OPEN_RING_MS = 300, TIP_OPEN_ROW_MS = 500;
+  var tipOpenTimer = null;
+  function cancelTipOpen() {
+    if (tipOpenTimer) clearTimeout(tipOpenTimer);
+    tipOpenTimer = null;
+  }
   editor.addEventListener("mouseover", function (ev) {
     if (dragState && dragState.active) return; // no tooltips mid-drag
     var slot = tipAnchorAt(ev.target);
@@ -3249,7 +3069,15 @@ var FitGauges = (function () {
     if (slot === tipHoverSlot) { cancelTipClose(); return; }
     tipHoverSlot = slot;
     if (tipEl && tipAnchor === slot) { cancelTipClose(); return; }
-    showTip(slot, { x: ev.clientX, y: ev.clientY });
+    var at = { x: ev.clientX, y: ev.clientY };
+    cancelTipOpen();
+    if (tipEl && !tipPinned()) { showTip(slot, at); return; }
+    tipOpenTimer = setTimeout(function () {
+      tipOpenTimer = null;
+      // A re-render in between clears tipHoverSlot (reanchorTip).
+      if (tipHoverSlot !== slot || (dragState && dragState.active)) return;
+      showTip(slot, at);
+    }, slot.classList.contains("fit-vslot") ? TIP_OPEN_RING_MS : TIP_OPEN_ROW_MS);
   });
   // The close timer belongs to the tooltip it was armed for:
   // showTip cancels it, and it never closes a later tooltip
@@ -3271,11 +3099,12 @@ var FitGauges = (function () {
     }, TIP_CLOSE_MS);
   }
   editor.addEventListener("mouseout", function (ev) {
-    var slot = tipAnchorAt(ev.target);
+    var slot = anchorOf(ev.target);
     if (!slot || slot !== tipHoverSlot) return;
     var to = ev.relatedTarget;
     if (to && slot.contains(to)) return;
     tipHoverSlot = null;
+    cancelTipOpen();
     scheduleTipClose();
   });
   // Keep tooltip open when hovering over it
@@ -3428,8 +3257,19 @@ var FitGauges = (function () {
   var searchOpen = false;
   function phoneOn() { return !!(phoneMQ && phoneMQ.matches); }
   function searchButton() {
-    var wb = workbench();
-    return wb ? wb.querySelector("[data-fit-search-btn]") : null;
+    return editor.querySelector("[data-fit-search-btn]");
+  }
+  // Keep the mobile view selector (.fit-mtabs) above #fit-modsearch so
+  // tapping filters in mobile Browse view never shifts the tab bar.
+  function mountPhoneTabs(wb) {
+    var ms = document.getElementById("fit-modsearch");
+    if (!ms || !ms.parentNode) return;
+    var tabs = wb.querySelector(".fit-mtabs");
+    if (!tabs) return;
+    var host = ms.parentNode;
+    var prev = host.querySelector(".fit-mtabs");
+    if (prev && prev !== tabs && prev.parentNode === host) prev.parentNode.removeChild(prev);
+    host.insertBefore(tabs, ms);
   }
   // The open panel rides the top layer (a manual popover) where
   // the browser has one: the page is a size container, so a fixed
@@ -3494,7 +3334,8 @@ var FitGauges = (function () {
     vis(wb.querySelector(".fit-bays"), show.bays);
     vis(wb.querySelector(".fit-stats"), show.stats);
     mountBrowse();
-    var tabs = wb.querySelectorAll("[data-fit-view]");
+    mountPhoneTabs(wb);
+    var tabs = editor.querySelectorAll("[data-fit-view]");
     for (var i = 0; i < tabs.length; i++) {
       var active = on && tabs[i].getAttribute("data-fit-view") === fitView;
       tabs[i].classList.toggle("on", !!active);
@@ -3537,20 +3378,41 @@ var FitGauges = (function () {
   }, true);
 
   // --- fit head fold --------------------------------------------
-  // The fit head's secondary controls fold behind its Fit details
-  // toggle: at phone width every secondary control folds; on
-  // desktop the strip controls (fit name, Save to EVE) stay on
-  // the bar and the rest fold. fit.css hides them only while the
-  // editor carries fit-armed, which is added here, without JS
-  // the toggle never renders and nothing is ever hidden.
+  // At phone width the fit head's secondary controls (fit name, the
+  // public switch, the save and share buttons) fold behind its Name
+  // and save toggle; wider, nothing folds. fit.css hides them only
+  // while the editor carries fit-armed, which is added here, so
+  // without JS the toggle never renders and nothing is hidden.
   var headEl = editor.querySelector(".fit-head");
   var headToggle = editor.querySelector("[data-fit-head-toggle]");
   if (headEl && headToggle) {
     editor.classList.add("fit-armed");
     headToggle.addEventListener("click", function () {
+      if (openHeadSheet()) return;
       var open = headEl.classList.toggle("fit-open");
       headToggle.setAttribute("aria-expanded", open ? "true" : "false");
     });
+  }
+  // On a phone Tags and sharing opens a modal: the head's secondary
+  // controls move into it while it is open, each back to its place
+  // when it closes, so their ids and listeners stay as they are.
+  function openHeadSheet() {
+    var sheet = document.getElementById("fit-headsheet");
+    var body = sheet && sheet.querySelector("[data-fit-headsheet-body]");
+    if (!body || !window.EveSynapseModal || !window.matchMedia("(max-width: 45rem)").matches) return false;
+    var moved = [];
+    headEl.querySelectorAll(".fit-head-sec").forEach(function (el) {
+      var mark = document.createComment("fit-head-sec");
+      el.parentNode.insertBefore(mark, el);
+      moved.push([el, mark]);
+      body.appendChild(el);
+    });
+    headToggle.setAttribute("aria-expanded", "true");
+    window.EveSynapseModal.open(sheet, { onClose: function () {
+      moved.forEach(function (p) { if (p[1].parentNode) p[1].parentNode.replaceChild(p[0], p[1]); });
+      headToggle.setAttribute("aria-expanded", "false");
+    } });
+    return true;
   }
   // --- paste to import ---------------------------------------------
   // EFT text pasted anywhere on the page outside a text field opens
@@ -3639,24 +3501,201 @@ var FitGauges = (function () {
   }
   function toggleFull(force) {
     var on = force === undefined ? !isFull() : force;
+    var fsRoot = document.documentElement;
     editor.classList.toggle("fit-full", on);
-    document.documentElement.classList.toggle("fit-full-open", on);
+    fsRoot.classList.toggle("fit-full-open", on);
     syncFullButton();
     closeTip();
     if (on) {
-      var req = editor.requestFullscreen || editor.webkitRequestFullscreen;
-      if (!req) { fullTopLayer(true); return; }
+      fullTopLayer(true);
+      var req = fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen;
+      if (!req) return;
       try {
-        var pr = req.call(editor);
-        if (pr && pr.catch) pr.catch(function () { fullTopLayer(true); });
-      } catch (e) { fullTopLayer(true); }
+        var pr = req.call(fsRoot);
+        if (pr && pr.then) pr.then(lockEscape, function () { /* top-layer popover stays active */ });
+        else lockEscape();
+      } catch (e) { /* top-layer popover stays active */ }
     } else {
       fullTopLayer(false);
-      if (fullscreenElement() === editor) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      unlockEscape();
+      if (fullscreenElement() === fsRoot) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     }
   }
+  // In the browser's full screen the browser takes Escape for itself
+  // and leaves full screen, so an open modal or inspector would stay
+  // behind. Where the browser lets a page hold the key (Keyboard
+  // Lock), a short Escape reaches the page and closes the topmost
+  // layer first; holding it still leaves full screen.
+  function lockEscape() {
+    var kb = navigator.keyboard;
+    if (kb && kb.lock) kb.lock(["Escape"]).catch(function () { /* not allowed here */ });
+  }
+  function unlockEscape() {
+    var kb = navigator.keyboard;
+    if (kb && kb.unlock) kb.unlock();
+  }
+  // openLayer is a modal, drawer, inspector, card or tooltip open
+  // over the editor: Escape closes that before it leaves full screen.
+  // --- the stats drawer ---------------------------------------------
+  // On a mid-size page the stats open over the ring from the Stats
+  // button beside undo (fitting.css); the state lives on the editor,
+  // so a re-render keeps it. Escape closes it.
+  function setStatsOpen(open) {
+    editor.classList.toggle("fit-stats-open", open);
+    editor.querySelectorAll("[data-fit-stats-toggle]").forEach(function (b) {
+      b.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
+  editor.addEventListener("click", function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest("[data-fit-stats-toggle]") : null;
+    if (b) setStatsOpen(!editor.classList.contains("fit-stats-open"));
+  });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape" || ev.defaultPrevented || !editor.classList.contains("fit-stats-open")) return;
+    setStatsOpen(false);
+  });
+  // --- the bay windows (cargo, implants, fleet boosts) --------------
+  // Each opens from a corner of the ring (popovertarget, so it works
+  // without script) and sits under its button, scrolling inside the
+  // room below it; above the button only when that room is small. The button shows the
+  // window is open. A re-render reopens what was open, so the cargo
+  // window stays up while modules are dragged into it.
+  // The charges window has no corner: it opens beside the slot whose
+  // badge was clicked (winAnchor holds that slot's selector, so a
+  // re-render finds the new one).
+  var winAnchor = {};
+  function winButton(win) {
+    return editor.querySelector('.fit-vcorner[popovertarget="' + win.id + '"]');
+  }
+  function statsRightLimit(b, vw, gap, pad) {
+    var stats = editor.querySelector(".fit-stats");
+    if (!stats) return vw - pad;
+    var sr = stats.getBoundingClientRect();
+    // On desktop when stats sits to the right of the anchor, never
+    // overlap the stats column.
+    if (sr.width > 0 && sr.left > b.left) {
+      return Math.min(vw - pad, sr.left - gap);
+    }
+    return vw - pad;
+  }
+  function placeWin(win) {
+    var slot = winAnchor[win.id] ? editor.querySelector(winAnchor[win.id]) : null;
+    var btn = slot || winButton(win);
+    if (!btn) return;
+    var b = btn.getBoundingClientRect();
+    win.style.maxHeight = "";
+    var w = win.offsetWidth, h = win.offsetHeight, gap = 6, pad = 8;
+    var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+    var maxRight = statsRightLimit(b, vw, gap, pad);
+    if (slot && placeBeside(win, b, w, h, vw, vh, gap, pad, maxRight)) return;
+    var right = btn.classList.contains("fit-vc-tr") || btn.classList.contains("fit-vc-br");
+    var left = right ? b.right - w : b.left;
+    var below = Math.max(0, vh - pad - (b.bottom + gap));
+    var above = Math.max(0, b.top - gap - pad);
+    var sideH = Math.max(0, vh - 2 * pad);
+    var sideLeft = b.left - gap - w;
+    var top;
+
+    if (h <= below) {
+      // Fits cleanly below the button with no scrolling needed.
+      top = b.bottom + gap;
+    } else if (h <= above) {
+      // Fits cleanly above the button with no scrolling needed.
+      top = b.top - gap - h;
+    } else if (sideLeft >= pad && Math.min(h, sideH) > Math.max(below, above) + 40) {
+      // Neither below nor above fits the whole drawer; open to the left
+      // (never to the right over stats) to use the full viewport height.
+      left = sideLeft;
+      h = Math.min(h, sideH);
+      win.style.maxHeight = Math.floor(sideH) + "px";
+      top = Math.max(pad, Math.min(b.top + b.height / 2 - h / 2, vh - h - pad));
+    } else if (above > below) {
+      h = Math.min(h, above);
+      win.style.maxHeight = Math.floor(above) + "px";
+      top = b.top - gap - h;
+    } else {
+      h = Math.min(h, below);
+      win.style.maxHeight = Math.floor(below) + "px";
+      top = b.bottom + gap;
+    }
+    var maxLeft = Math.max(pad, maxRight - w);
+    left = Math.max(pad, Math.min(left, maxLeft));
+    top = Math.max(pad, Math.min(top, vh - h - pad));
+    win.style.inset = "auto";
+    win.style.margin = "0";
+    win.style.left = Math.round(left) + "px";
+    win.style.top = Math.round(top) + "px";
+  }
+  // placeBeside puts a window level with a ring slot, preferring the
+  // left side when opening right would overlap the stats column.
+  function placeBeside(win, b, w, h, vw, vh, gap, pad, maxRight) {
+    var face = editor.querySelector(".fit-visual");
+    var f = face ? face.getBoundingClientRect() : b;
+    var rightSide = b.left + b.width / 2 >= f.left + f.width / 2;
+    var left = rightSide ? b.right + gap : b.left - gap - w;
+    if (left + w > maxRight || left < pad) {
+      // Try the left side before giving up so we never cover stats.
+      var alt = b.left - gap - w;
+      if (alt >= pad && alt + w <= maxRight) left = alt;
+      else return false;
+    }
+    h = Math.min(h, vh - 2 * pad);
+    win.style.maxHeight = Math.floor(h) + "px";
+    var top = Math.max(pad, Math.min(b.top + b.height / 2 - h / 2, vh - h - pad));
+    win.style.inset = "auto";
+    win.style.margin = "0";
+    win.style.left = Math.round(left) + "px";
+    win.style.top = Math.round(top) + "px";
+    return true;
+  }
+  function reopenWins(entries) {
+    entries.forEach(function (entry) {
+      var id = typeof entry === "string" ? entry : entry.id;
+      var scroll = typeof entry === "object" && entry ? (entry.scroll || 0) : 0;
+      var w = document.getElementById(id);
+      if (w && w.showPopover && !w.matches(":popover-open")) {
+        try { w.showPopover(); } catch (e) { return; /* not a popover here */ }
+        placeWin(w);
+        w.classList.add("is-placed");
+        if (scroll) w.scrollTop = scroll;
+      }
+    });
+  }
+  editor.addEventListener("toggle", function (ev) {
+    var win = ev.target;
+    if (!win || !win.classList || !win.classList.contains("fit-win")) return;
+    var open = ev.newState === "open";
+    var btn = winButton(win);
+    if (btn) btn.classList.toggle("is-open", open);
+    if (open) placeWin(win);
+    win.classList.toggle("is-placed", open);
+  }, true);
+  // Escape closes the cargo window too (it stays open on its own).
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape" || ev.defaultPrevented) return;
+    var win = editor.querySelector(".fit-win[popover=manual]:popover-open");
+    if (!win) return;
+    win.hidePopover();
+    ev.preventDefault();
+  });
+
+  function openLayer() {
+    var sel = "dialog[open], .fit-tip, #fit-modsearch.fit-collapsible.open";
+    try { return document.querySelector(sel + ", :popover-open:not(#fit-editor)"); } catch (e) { return document.querySelector(sel); }
+  }
+  // The layers close on their own Escape handlers, some before this
+  // file's full screen handler runs, so what was open is read first,
+  // in the capture phase on window. Escape in a field (a search box,
+  // its suggestion list) stays with the field too.
+  var escClosesLayer = false;
+  if (window.addEventListener) window.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape" || !isFull()) return;
+    var t = ev.target;
+    var typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ""));
+    escClosesLayer = !!(typing || openLayer());
+  }, true);
   function onFullChange() {
-    if (fullscreenElement() === editor) { fullViaAPI = true; return; }
+    if (fullscreenElement() === document.documentElement) { fullViaAPI = true; return; }
     if (fullViaAPI) { fullViaAPI = false; if (isFull()) toggleFull(false); }
   }
   document.addEventListener("fullscreenchange", onFullChange);
@@ -3665,9 +3704,8 @@ var FitGauges = (function () {
     var b = ev.target && ev.target.closest ? ev.target.closest("[data-fit-full]") : null;
     if (b) toggleFull();
   });
-  // Shift F toggles it; Escape leaves the popover fallback (the
-  // browser's own full screen handles Escape itself). Typing in a
-  // field never toggles.
+  // Shift F toggles it; Escape closes any layer open over the editor
+  // first, then leaves full screen. Typing in a field never toggles.
   document.addEventListener("keydown", function (ev) {
     if (!document.body.contains(editor)) return;
     var t = ev.target;
@@ -3678,16 +3716,44 @@ var FitGauges = (function () {
       toggleFull();
       return;
     }
-    if (ev.key === "Escape" && isFull() && !fullscreenElement() && !ev.defaultPrevented) {
-      try { if (document.querySelector(":popover-open:not(#fit-editor)")) return; } catch (e) { /* no popovers here */ }
-      toggleFull(false);
+    if (ev.key === "Escape" && isFull() && !ev.defaultPrevented && !escClosesLayer) toggleFull(false);
+  });
+  // Keys on the page while the bench is up, never while typing in a
+  // field or with a dialog or the details drawer open: Ctrl Z (Cmd Z
+  // on a Mac) undoes, Ctrl Shift Z or Ctrl Y redoes, and any other
+  // printable key starts a module search with that key typed in.
+  // Registered after Shift F, which claims its key first.
+  document.addEventListener("keydown", function (ev) {
+    if (ev.defaultPrevented || ev.altKey || !document.body.contains(editor) || !workbench()) return;
+    var t = ev.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ""))) return;
+    if (document.querySelector("dialog[open]")) return;
+    try { if (document.querySelector(".fit-info:popover-open")) return; } catch (e) {}
+    var k = String(ev.key || "");
+    if (ev.ctrlKey || ev.metaKey) {
+      var lk = k.toLowerCase();
+      if ((lk !== "z" && lk !== "y") || !editor.querySelector("[data-fit-undo]")) return;
+      ev.preventDefault();
+      if (lk === "y" || ev.shiftKey) redo(); else undo();
+      return;
     }
+    if (k.length !== 1 || k === " " || !modInput) return;
+    ev.preventDefault();
+    if (phoneOn() && searchButton() && fitView !== "browse") setSearchOpen(true);
+    try { modInput.focus({ preventScroll: true }); } catch (e) { modInput.focus(); }
+    modInput.value = k;
+    modInput.setSelectionRange(1, 1);
+    modInput.dispatchEvent(new Event("input", { bubbles: true }));
   });
   // A page swap that takes the editor away leaves full screen.
   document.addEventListener("evesynapse:content-ready", function () {
     if (!document.body.contains(editor) && document.documentElement.classList.contains("fit-full-open")) {
       document.documentElement.classList.remove("fit-full-open");
-      if (fullscreenElement() === editor) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      unlockEscape();
+      var fe = fullscreenElement();
+      if (fe === editor || fe === document.documentElement) {
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      }
     }
   });
 
@@ -3697,26 +3763,11 @@ var FitGauges = (function () {
   function syncSubsystemUI() {
     var wb = workbench();
     var ok = wb && wb.getAttribute("data-fit-subsystems") === "1";
-    var chip = document.querySelector('#fit-famchips button[data-fam="subsystem"]');
+    var chip = document.querySelector('#fit-slotchips button[data-fam="subsystem"]');
     if (chip) chip.hidden = !ok;
-    if (!ok && modFamily === "subsystem") setFamChip("all");
+    if (!ok && modFamily === "subsystem") setFamChip("module");
   }
 
-  // --- save / export --------------------------------------------
-  // Ownership chain (defense in depth):
-  //   1. The "Your fits" search forks any non-owned fit via POST
-  //      /fittings/fork/ before the editor ever sees it (yfLoad),
-  //      so the editor only ever holds the signed-in user's own
-  //      fits, public fits are read-only here and never edited
-  //      in place.
-  //   2. Every save carries the fit's local id (data-fit-local-id,
-  //      mirrored in the hidden #fit-local-id), and the server
-  //      looks that id up scoped to the current user's userID, so
-  //      a save can never overwrite another user's fit.
-  //   3. If the row is gone anyway, the server answers 404 and the
-  //      handler below surfaces "That saved fit couldn't be
-  //      found." instead of failing silently.
-  var saveEveBtn = document.getElementById("fit-save-eve");
   function fitNotice(msg, isErr, relink) {
     var old = editor.querySelector(".fit-notice");
     if (old) old.remove();
@@ -3735,206 +3786,87 @@ var FitGauges = (function () {
     else editor.insertBefore(p, editor.firstChild);
     p.scrollIntoView({ block: "nearest" });
   }
-  if (saveEveBtn) {
-    saveEveBtn.addEventListener("click", function () {
-      if (!state.shipTypeId) return;
-      var charID = parseInt(saveEveBtn.getAttribute("data-fit-eve-char") || "0", 10) || 0;
-      if (!charID) return;
-      state.name = nameInput ? nameInput.value : state.name;
-      saveEveBtn.disabled = true;
-      fitNotice("Saving to EVE…", false, false);
-      fetch("/fittings/save-to-eve/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({
-          characterId: charID,
-          name: state.name,
-          shipTypeId: state.shipTypeId,
-          items: state.items,
-          charges: state.charges
-        })
-      }).then(function (resp) {
-        return resp.ok ? resp.json() : null;
-      }).then(function (row) {
-        saveEveBtn.disabled = false;
-        if (row && row.ok) {
-          clearDirty();
-          fitNotice("Saved \u201c" + row.name + "\u201d to EVE. Loading your in-game fitting…", false, false);
-          window.setTimeout(function () {
-            window.location.href = "/fittings/?character=" + row.characterId + "&esi=" + row.fittingId + "#fit-editor";
-          }, 1200);
-        } else if (row) {
-          fitNotice(row.error || "EVE refused the fitting.", true, !!row.relink);
-        } else {
-          fitNotice("Could not reach the server.", true, false);
-        }
-      }).catch(function () {
-        saveEveBtn.disabled = false;
-        fitNotice("Could not reach the server.", true, false);
-      });
-    });
-  }
-  if (saveBtn) {
-    saveBtn.addEventListener("click", function () {
-      if (!state.shipTypeId) return;
-      state.name = nameInput ? nameInput.value : state.name;
-      var pubChk = document.getElementById("fit-public");
-      var payload = {
-        id: parseInt(saveBtn.getAttribute("data-fit-local-id") || "0", 10) || 0,
-        name: state.name,
-        description: descInput ? descInput.value : "",
-        tags: tagsInput ? tagsInput.value : "",
-        isPublic: !!(pubChk && pubChk.checked),
-        promote: true,
-        fit: {
-          name: state.name,
-          shipTypeId: state.shipTypeId,
-          items: state.items,
-          charges: state.charges,
-          implants: state.implants || {},
-          boosts: state.boosts || [],
-          env: state.env || 0
-        }
-      };
-      fetch("/fittings/save/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify(payload)
-      }).then(function (resp) {
-        if (resp.status === 404) {
-          fitNotice("That saved fit couldn't be found.", true, false);
-          return null;
-        }
-        return resp.ok ? resp.json() : null;
-      }).then(function (row) {
-        if (row && row.id) {
-          clearDirty();
-          window.location.href = "/fittings/?local=" + row.id + "#fit-editor";
-        }
-      }).catch(function () {});
-    });
-  }
   // The Share button opens the shared share dialog on the fit's
-  // card. It shows once the fit has a page of its own: saved and
-  // public, or shared by link; pointShare aims it at that page.
+  // card once the fit has a page of its own: public, or shared by
+  // link (data-fit-link-page). Until then a signed-in pilot's opens
+  // the chooser (fit-share-choose) and a signed-out visitor's hides.
+  // pointShare aims it at a page ("" for the link page or none).
   function pointShare(pagePath) {
     var btn = document.getElementById("fit-share-btn");
     if (!btn) return;
-    if (!pagePath) { btn.hidden = true; return; }
+    if (!pagePath) pagePath = btn.getAttribute("data-fit-link-page") || "";
+    if (!pagePath) {
+      btn.removeAttribute("data-share-card");
+      var chooser = document.getElementById("fit-share-choose");
+      if (chooser) btn.setAttribute("data-open-modal", "fit-share-choose");
+      btn.hidden = !chooser;
+      return;
+    }
+    btn.removeAttribute("data-open-modal");
+    btn.setAttribute("data-share-card", btn.getAttribute("data-fit-share-id") || "fit-share");
     btn.setAttribute("data-share-image", pagePath + "card.png");
     btn.setAttribute("data-share-download", pagePath + "card.png?download=1");
     btn.setAttribute("data-share-link", pagePath);
     btn.hidden = false;
   }
-  var shareAnonBtn = document.getElementById("fit-share-anon");
-  if (shareAnonBtn) {
-    shareAnonBtn.addEventListener("click", function () {
-      if (!state.shipTypeId) return;
-      state.name = nameInput ? nameInput.value : state.name;
-      var linkEl = document.getElementById("fit-share-link");
-      fetch("/fittings/save-anonymous/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({
-          name: state.name,
-          description: descInput ? descInput.value : "",
-          tags: tagsInput ? tagsInput.value : "",
-          fit: {
-            name: state.name,
-            shipTypeId: state.shipTypeId,
-            items: state.items,
-            charges: state.charges,
-            implants: state.implants || {},
-            boosts: state.boosts || [],
-          env: state.env || 0
-          }
-        })
-      }).then(function (resp) {
-        return resp.ok ? resp.json() : null;
-      }).then(function (row) {
-        if (row && row.shareUrl) clearDirty(); // the shared copy is this visitor's save
-        if (row && row.shareUrl) pointShare(row.shareUrl);
-        if (row && row.shareUrl && linkEl) {
-          var a = document.createElement("a");
-          a.href = row.shareUrl;
-          a.textContent = row.shareUrl;
-          linkEl.textContent = "Share link: ";
-          linkEl.appendChild(a);
-        } else if (linkEl) {
-          linkEl.textContent = "That fit could not be shared.";
-        }
-      }).catch(function () {
-        if (linkEl) linkEl.textContent = "That fit could not be shared.";
-      });
-    });
-  }
-  // --- EFT out and in --------------------------------------------
-  // Copy EFT: the text comes from the server (/fittings/export/), so
-  // the clipboard gets it as a pending item, inside this click, the
-  // way Safari requires; browsers without ClipboardItem write it once
-  // it arrives. Where the browser refuses both, the copy popup shows
-  // the text selected, to copy by hand. Import EFT opens the import
-  // popup, whose form the page-wide paste also submits.
-  function exportText() {
-    state.name = nameInput ? nameInput.value : state.name;
-    return fetch("/fittings/export/", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "text/plain" },
-      body: JSON.stringify({
-        name: state.name,
-        shipTypeId: state.shipTypeId,
-        items: state.items,
-        charges: state.charges,
-        pilot: pilotID()
-      })
-    }).then(function (resp) {
-      if (!resp.ok) throw new Error("export " + resp.status);
-      return resp.text();
-    });
-  }
-  function exportFlash(label) {
-    var prior = exportBtn.getAttribute("data-fit-label") || exportBtn.textContent;
-    exportBtn.setAttribute("data-fit-label", prior);
-    exportBtn.textContent = label;
-    window.setTimeout(function () { exportBtn.textContent = prior; }, 1500);
-  }
-  function exportByHand(text) {
-    var modal = document.getElementById("fit-copy-modal");
-    if (!modal || !exportOut || !window.EveSynapseModal) return;
-    exportOut.value = text;
-    window.EveSynapseModal.open(modal, { focus: false });
-    exportOut.focus();
-    exportOut.select();
-  }
-  if (exportBtn) {
-    exportBtn.addEventListener("click", function () {
-      if (!state.shipTypeId) return;
-      var pending = exportText();
-      var clip = navigator.clipboard;
-      var copied;
-      if (clip && clip.write && window.ClipboardItem) {
-        copied = clip.write([new window.ClipboardItem({
-          "text/plain": pending.then(function (text) { return new Blob([text], { type: "text/plain" }); })
-        })]);
-      } else if (clip && clip.writeText) {
-        copied = pending.then(function (text) { return clip.writeText(text); });
-      } else {
-        copied = Promise.reject(new Error("no clipboard"));
-      }
-      copied.then(function () { exportFlash("Copied"); }, function () {
-        pending.then(exportByHand, function () { exportFlash("Could not copy"); });
-      });
-    });
-  }
-  var importModal = document.getElementById("fit-import-modal");
-  document.addEventListener("click", function (ev) {
-    var opener = ev.target && ev.target.closest ? ev.target.closest("[data-fit-import-open]") : null;
-    if (!opener || !importModal || !window.EveSynapseModal || !document.body.contains(editor)) return;
-    window.EveSynapseModal.open(importModal);
-  });
   // Last, so the phone view state above is initialized: land on
   // the current view (the Radial, on a fresh page).
   applyFitView();
+  // FitBench hands the editor's shared state and helpers to the
+  // workbench scripts that load after this one (fitdrag.js, fitsave.js). The
+  // values that change are read through getters, so they stay live.
+  window.FitBench = {
+    get editor() { return editor; },
+    get fitView() { return fitView; },
+    get modSearch() { return modSearch; },
+    get pendingFlash() { return pendingFlash; },
+    set pendingFlash(v) { pendingFlash = v; },
+    get dragState() { return dragState; },
+    set dragState(v) { dragState = v; },
+    get state() { return state; },
+    addFighterToTube: addFighterToTube,
+    addItem: addItem,
+    cancelStateClick: cancelStateClick,
+    checkRestricted: checkRestricted,
+    clearFighterTube: clearFighterTube,
+    closeTip: closeTip,
+    decItem: decItem,
+    endPreview: endPreview,
+    inCargo: inCargo,
+    jumpToCharge: jumpToCharge,
+    loadFighterTube: loadFighterTube,
+    moveFighterTube: moveFighterTube,
+    moveFromCargo: moveFromCargo,
+    moveToCargo: moveToCargo,
+    phoneOn: phoneOn,
+    pickCharge: pickCharge,
+    pickRow: pickRow,
+    queueStateClick: queueStateClick,
+    restrictionFor: restrictionFor,
+    roomIn: roomIn,
+    setCharge: setCharge,
+    setChargeAt: setChargeAt,
+    setFitView: setFitView,
+    setItems: setItems,
+    showTip: showTip,
+    splitShown: splitShown,
+    swapFitted: swapFitted,
+    swapWithCargo: swapWithCargo,
+    toggleTip: toggleTip,
+    typeNameOf: typeNameOf,
+    workbench: workbench,
+    familyOfType: familyOfType,
+    get descInput() { return descInput; },
+    get exportBtn() { return exportBtn; },
+    get exportOut() { return exportOut; },
+    get nameInput() { return nameInput; },
+    get saveBtn() { return saveBtn; },
+    get tagsInput() { return tagsInput; },
+    clearDirty: clearDirty,
+    fitNotice: fitNotice,
+    pilotID: pilotID,
+    pointShare: pointShare
+  };
 })();
 
 // --- ESI fittings list: client-side search + sort ----------------
@@ -4186,10 +4118,6 @@ var FitGauges = (function () {
   var hoverEl = null;
   var closeTimer = null;
   var pinned = false;
-  // Drone gauges on every workbench already on the page (the
-  // editor re-applies its own after each re-render).
-  var gaugeWbs = document.querySelectorAll(".fit-wb");
-  for (var gi = 0; gi < gaugeWbs.length; gi++) FitGauges.apply(gaugeWbs[gi]);
   function closeTip() {
     if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
     if (tipEl && tipEl.parentNode) tipEl.parentNode.removeChild(tipEl);

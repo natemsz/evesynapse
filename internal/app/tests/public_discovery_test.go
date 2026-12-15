@@ -442,7 +442,7 @@ func TestPublicFitPage(t *testing.T) {
 		t.Fatalf("fit page status = %d", code)
 	}
 	apptest.MustContain(t, "fit page, no origin", body, "Fleet Rifter", "og:title", "Copy EFT")
-	for _, absent := range []string{"og:url", "Copy link", "Share to Discord", "Share to Reddit", "evesynapse.app"} {
+	for _, absent := range []string{"og:url", "Copy link", "Share to Discord", "evesynapse.app"} {
 		if strings.Contains(body, absent) {
 			t.Errorf("fit page with no origin configured has %q", absent)
 		}
@@ -459,8 +459,7 @@ func TestPublicFitPage(t *testing.T) {
 		"Fleet Rifter", "Rifter",
 		"Republic Fleet Medium Shield Extender",
 		"og:title", "og:description", "og:url",
-		"Copy link", "Copy EFT", "Share to Discord", "Share to Reddit",
-		"reddit.com/submit",
+		"Copy link", "Copy EFT", "Share to Discord",
 		"Sign in with EVE SSO",
 		"5.0", "3 ratings",
 	)
@@ -729,7 +728,7 @@ func TestPublicSimulatorAnon(t *testing.T) {
 		"/auth/link",
 		"All V",
 	)
-	for _, leaked := range []string{`id="fit-save"`, `id="fit-yourfits-search"`, "Alpha Pilot", "Beta Pilot"} {
+	for _, leaked := range []string{`id="fit-save"`, `data-fit-search-fits`, "Alpha Pilot", "Beta Pilot"} {
 		if strings.Contains(body, leaked) {
 			t.Errorf("anonymous simulator leaks %q", leaked)
 		}
@@ -794,6 +793,15 @@ func TestPublicItemAndShipPages(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed stats: %v", err)
 	}
+	// The hub prices panel reads the engine's hub best orders.
+	for _, stmt := range []string{
+		`INSERT INTO market_item_prices (region_id, type_id, buy, sell, mark, raw_best_buy, raw_best_sell, h_sell, h_buy, h_mid, flow_alpha, sell_trust, buy_trust, sell_near_orders, buy_near_orders, daily_volume_14d, confidence, source, updated_at, ask, bid, ask_best, bid_best) VALUES (10000002, 587, 100.0, 120.0, 110.0, 100.0, 120.0, 0, 0, 0, 0.5, 0.5, 0.5, 5, 5, 10, 'medium', 'region_microstructure', NOW(), 120.0, 100.0, 120.0, 100.0)`,
+		`INSERT INTO market_item_prices (region_id, type_id, buy, sell, mark, raw_best_buy, raw_best_sell, h_sell, h_buy, h_mid, flow_alpha, sell_trust, buy_trust, sell_near_orders, buy_near_orders, daily_volume_14d, confidence, source, updated_at, ask, bid, ask_best, bid_best) VALUES (10000043, 587, 99.0, 125.0, 112.0, 99.0, 125.0, 0, 0, 0, 0.5, 0.5, 0.5, 5, 5, 10, 'medium', 'region_microstructure', NOW(), 125.0, 99.0, 125.0, 99.0)`,
+	} {
+		if _, err := rig.DB().ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("seed item price: %v", err)
+		}
+	}
 
 	// The standalone public item page is retired outright:
 	// nothing links to it, the sitemap and robots.txt point
@@ -840,6 +848,9 @@ func TestPublicItemAndShipPages(t *testing.T) {
 		RegionID: 10000002, TypeID: 4242, BestSell: 55, BestBuy: 44, UpdatedAt: now,
 	}); err != nil {
 		t.Fatalf("seed non-market stats: %v", err)
+	}
+	if _, err := rig.DB().ExecContext(ctx, `INSERT INTO market_item_prices (region_id, type_id, buy, sell, mark, raw_best_buy, raw_best_sell, h_sell, h_buy, h_mid, flow_alpha, sell_trust, buy_trust, sell_near_orders, buy_near_orders, daily_volume_14d, confidence, source, updated_at, ask, bid, ask_best, bid_best) VALUES (10000002, 4242, 44.0, 55.0, 49.5, 44.0, 55.0, 0, 0, 0, 0.5, 0.5, 0.5, 5, 5, 10, 'medium', 'region_microstructure', NOW(), 55.0, 44.0, 55.0, 44.0)`); err != nil {
+		t.Fatalf("seed non-market item price: %v", err)
 	}
 	code, body = apptest.GetPage(t, rig, nil, "/items/type/4242/")
 	if code != 200 {

@@ -328,6 +328,17 @@ func (app *Application) sweepRegion(ctx context.Context, regionID int64, allowan
 			missing++
 		}
 	}
+	// held is the tokens this read still claims: each page gives its
+	// share back as it lands (ESI's remaining count has taken it by
+	// then, so holding it too would count it twice), and the rest goes
+	// back once the reads finish, not after the book is stored.
+	var held atomic.Int64
+	releaseRest := func() {
+		if n := held.Swap(0); n > 0 {
+			claims.release(int(n))
+		}
+	}
+	defer releaseRest()
 	if missing > 0 {
 		need := missing * sweepPageTokens
 		path := fmt.Sprintf("/markets/%d/orders/", regionID)
@@ -338,7 +349,7 @@ func (app *Application) sweepRegion(ctx context.Context, regionID int64, allowan
 				logging.Infof("worker: region sweep: %s waits for rate budget: %d pages need %d tokens, %d free", label, missing, need, headroom)
 				return out
 			}
-			defer claims.release(need)
+			held.Store(int64(need))
 		}
 	}
 
@@ -373,6 +384,11 @@ func (app *Application) sweepRegion(ctx context.Context, regionID int64, allowan
 			defer recoverWorkerPanic("region sweep page")
 			orders, err := app.fetchSweepPage(ctx, regionID, page, win)
 			pages[page-1], errs[page-1] = orders, err
+			if held.Add(-sweepPageTokens) >= 0 {
+				claims.release(sweepPageTokens)
+			} else {
+				held.Add(sweepPageTokens) // nothing was claimed for it
+			}
 			if err == nil {
 				read.Add(1)
 			}
@@ -382,6 +398,7 @@ func (app *Application) sweepRegion(ctx context.Context, regionID int64, allowan
 		}()
 	}
 	wg.Wait()
+	releaseRest()
 	out.pages += int(read.Load())
 	for i, err := range errs {
 		if err != nil {
@@ -507,6 +524,9 @@ func (app *Application) fetchRegionBookPage(ctx context.Context, regionID int64,
 // ran (schema 198).
 func (app *Application) afterRegionStore(ctx context.Context, regionID int64, res regionStoreResult) {
 	app.noteStatPackSweep(regionID, res.sweptAt)
+	if app.priceStore != nil && app.isIndexedPricingRegion(regionID) && (len(res.itemPrices) > 0 || len(res.gone) > 0 || res.full) {
+		app.priceStore.patchMicrostructure(regionID, res.itemPrices, res.gone, res.full)
+	}
 	if res.written == 0 && len(res.gone) == 0 {
 		return
 	}
@@ -518,7 +538,14 @@ func (app *Application) afterRegionStore(ctx context.Context, regionID int64, re
 	default:
 		app.refreshStatPackTypes(ctx, regionID, res.changed, res.gone)
 	}
-	app.refreshIndustryRecipeValues(ctx, regionID, time.Now())
+	app.refreshIndustryRecipeValues(ctx, regionID, res.changed, res.gone, res.full, time.Now())
+	// Basket values (schema 203) read the stat pack just refreshed, so
+	// they are priced in the house order after the sweep commits.
+	if storesHubExtras(regionID) {
+		if err := app.refreshBasketValues(ctx, regionID, basketDay(res.sweptAt)); err != nil {
+			logging.Errorf("worker: basket values after sweep of %s: %v", marketRegionLabel(regionID), err)
+		}
+	}
 }
 
 // publishWatchedStatRows sends a region's written rows to the live

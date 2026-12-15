@@ -226,13 +226,22 @@ func (f *fitting) fighterStats() {
 		res.FighterLightSlots, res.FighterSupportSlots, res.FighterHeavySlots = standupSlots[0], standupSlots[1], standupSlots[2]
 	}
 	res.FighterHangarCapacity = f.shipAttr(AttrFighterCapacity)
+	tubeSlots := make([]FighterTube, res.FighterTubes)
+	for i := range tubeSlots {
+		tubeSlots[i].Tube = i + 1
+	}
+	explicitMode := false
+	for _, ent := range f.fighters {
+		if ent.active != nil || len(ent.tubes) > 0 {
+			explicitMode = true
+			break
+		}
+	}
 	tubes := res.FighterTubes
+	nextAutoTube := 0
 	for _, ent := range f.fighters {
 		carried := ent.instances
 		res.FightersCarried += carried
-		if phys, ok := snap.Physics[ent.typeID]; ok {
-			res.FighterHangarUsed += phys.Volume * float64(carried)
-		}
 		size := max(int(ent.get(snap, AttrFighterSquadronMaxSize)), 1)
 		class, standup := fighterClass(ent.base)
 		line := FighterLine{TypeID: ent.typeID, Class: class, SquadronSize: size, Carried: carried, Abilities: ent.abilities}
@@ -255,12 +264,15 @@ func (f *fitting) fighterStats() {
 		}
 
 		var attackVolley, attackCycle, salvo, salvoCycle, bomb, bombCycle float64
+		attackDamage, attackMult := fighterAttackMissileDamage, int64(AttrFighterAttackMissileMult)
 		if on[FighterAbilityAttack] {
 			attackVolley, attackCycle = fighterAbility(ent, snap, fighterAttackMissileDamage, AttrFighterAttackMissileMult, AttrFighterAttackMissileDuration)
 			if attackVolley == 0 {
+				attackDamage, attackMult = fighterAttackTurretDamage, AttrFighterAttackTurretMult
 				attackVolley, attackCycle = fighterAbility(ent, snap, fighterAttackTurretDamage, AttrFighterAttackTurretMult, AttrFighterAttackTurretDuration)
 			}
 		}
+		get := func(a int64) float64 { return ent.get(snap, a) }
 		if on[FighterAbilityMissiles] {
 			salvo, salvoCycle = fighterAbility(ent, snap, fighterMissilesDamage, AttrFighterMissilesMult, AttrFighterMissilesDuration)
 		}
@@ -272,32 +284,124 @@ func (f *fitting) fighterStats() {
 			bombCycle = ent.get(snap, AttrFighterBombDuration) / 1000
 		}
 
-		for left := carried; left > 0; left -= size {
-			switch {
-			case slots == 0:
-				line.Held = FighterNoSlots
-			case *used >= slots:
-				line.Held = FighterSlotsFull
-			case tubes <= 0:
-				line.Held = FighterTubesFull
-			}
-			if line.Held != "" {
-				break
-			}
-			members := min(size, left)
-			line.Launched += members
-			line.Squadrons++
-			tubes--
-			*used++
-			res.SquadronsLaunched++
+		perMemberDPS := 0.0
+		perMemberVolley := 0.0
+		var perMemberMix DamageMix
+		if attackCycle > 0 && attackVolley > 0 {
+			perMemberDPS += attackVolley / attackCycle
+			perMemberVolley += attackVolley
+			perMemberMix.add(get, [4]int64(attackDamage), ent.get(snap, attackMult)/attackCycle)
 		}
+		if salvoCycle > 0 && salvo > 0 {
+			perMemberDPS += salvo / salvoCycle
+			perMemberVolley += salvo
+			perMemberMix.add(get, [4]int64(fighterMissilesDamage), ent.get(snap, AttrFighterMissilesMult)/salvoCycle)
+		}
+		if bombCycle > 0 && bomb > 0 {
+			perMemberDPS += bomb / bombCycle
+			perMemberVolley += bomb
+			perMemberMix.add(func(a int64) float64 { return snap.Attrs[bombType][a] }, [4]int64(bombDamage), 1/bombCycle)
+		}
+		scaleMix := func(n float64) DamageMix {
+			return DamageMix{
+				EM:        perMemberMix.EM * n,
+				Thermal:   perMemberMix.Thermal * n,
+				Kinetic:   perMemberMix.Kinetic * n,
+				Explosive: perMemberMix.Explosive * n,
+			}
+		}
+
+		if explicitMode {
+			left := carried
+			if slots == 0 && carried > 0 {
+				line.Held = FighterNoSlots
+			} else if len(ent.tubes) > 0 {
+				for _, tNum := range ent.tubes {
+					if left <= 0 || tNum < 1 || tNum > len(tubeSlots) {
+						continue
+					}
+					if tubeSlots[tNum-1].TypeID != 0 {
+						continue
+					}
+					if *used >= slots {
+						line.Held = FighterSlotsFull
+						break
+					}
+					members := min(size, left)
+					left -= members
+					line.Launched += members
+					line.Squadrons++
+					*used++
+					res.SquadronsLaunched++
+					tubeSlots[tNum-1] = FighterTube{
+						Tube:         tNum,
+						TypeID:       ent.typeID,
+						Class:        class,
+						SquadronSize: size,
+						Launched:     members,
+						Abilities:    ent.abilities,
+						DPS:          float64(members) * perMemberDPS,
+						Volley:       float64(members) * perMemberVolley,
+						Mix:          scaleMix(float64(members)),
+					}
+				}
+			}
+		} else {
+			for left := carried; left > 0; left -= size {
+				switch {
+				case slots == 0:
+					line.Held = FighterNoSlots
+				case *used >= slots:
+					line.Held = FighterSlotsFull
+				case tubes <= 0:
+					line.Held = FighterTubesFull
+				}
+				if line.Held != "" {
+					break
+				}
+				members := min(size, left)
+				line.Launched += members
+				line.Squadrons++
+				tubes--
+				*used++
+				res.SquadronsLaunched++
+				for nextAutoTube < len(tubeSlots) && tubeSlots[nextAutoTube].TypeID != 0 {
+					nextAutoTube++
+				}
+				if nextAutoTube < len(tubeSlots) {
+					tubeSlots[nextAutoTube] = FighterTube{
+						Tube:         nextAutoTube + 1,
+						TypeID:       ent.typeID,
+						Class:        class,
+						SquadronSize: size,
+						Launched:     members,
+						Abilities:    ent.abilities,
+						DPS:          float64(members) * perMemberDPS,
+						Volley:       float64(members) * perMemberVolley,
+						Mix:          scaleMix(float64(members)),
+					}
+					nextAutoTube++
+				}
+			}
+		}
+
+		// Launch tubes are separate storage from the Fighter Bay in EVE:
+		// only fighters remaining in the hangar consume FighterHangarUsed.
+		hangarQty := max(carried-line.Launched, 0)
+		if hangarQty > 0 {
+			if phys, ok := snap.Physics[ent.typeID]; ok {
+				res.FighterHangarUsed += phys.Volume * float64(hangarQty)
+			}
+		}
+
 		members := float64(line.Launched)
 		if members == 0 {
 			res.FighterLines = append(res.FighterLines, line)
 			continue
 		}
-		reach := func(dps float64, radius, velocity, reduction, sensitivity float64) {
-			w := WeaponReach{TypeID: ent.typeID, Kind: ReachFighter, Count: line.Launched, DPS: dps,
+		reach := func(dps float64, dmix DamageMix, radius, velocity, reduction, sensitivity float64) {
+			res.DPSByType.Plus(dmix)
+			w := WeaponReach{TypeID: ent.typeID, Kind: ReachFighter, Count: line.Launched, DPS: dps, Mix: dmix,
 				ExplosionRadius: radius, ExplosionVelocity: velocity}
 			if reduction > 0 && sensitivity > 1 {
 				w.DamageReduction = math.Log(reduction) / math.Log(sensitivity)
@@ -306,18 +410,22 @@ func (f *fitting) fighterStats() {
 		}
 		if attackCycle > 0 && attackVolley > 0 {
 			dps := members * attackVolley / attackCycle
+			var dmix DamageMix
+			dmix.add(get, [4]int64(attackDamage), members*ent.get(snap, attackMult)/attackCycle)
 			line.DPS += dps
 			line.Volley += members * attackVolley
-			reach(dps, ent.get(snap, attrFighterAttackExpRadius), ent.get(snap, attrFighterAttackExpVel),
+			reach(dps, dmix, ent.get(snap, attrFighterAttackExpRadius), ent.get(snap, attrFighterAttackExpVel),
 				ent.get(snap, attrFighterAttackReduction), ent.get(snap, attrFighterAttackSensitivity))
 		}
 		if salvoCycle > 0 && salvo > 0 {
 			dps := members * salvo / salvoCycle
+			var dmix DamageMix
+			dmix.add(get, [4]int64(fighterMissilesDamage), members*ent.get(snap, AttrFighterMissilesMult)/salvoCycle)
 			line.DPS += dps
 			line.Volley += members * salvo
 			res.FighterSalvo += members * salvo
 			res.FighterSalvoSeconds = math.Max(res.FighterSalvoSeconds, salvoCycle)
-			reach(dps, ent.get(snap, attrFighterMissilesExpRadius), ent.get(snap, attrFighterMissilesExpVel),
+			reach(dps, dmix, ent.get(snap, attrFighterMissilesExpRadius), ent.get(snap, attrFighterMissilesExpVel),
 				ent.get(snap, attrFighterMissilesReduction), ent.get(snap, attrFighterMissilesSensitivity))
 		}
 		if bombCycle > 0 && bomb > 0 {
@@ -325,14 +433,17 @@ func (f *fitting) fighterStats() {
 			// signature against the blast's size; speed does not
 			// matter.
 			dps := members * bomb / bombCycle
+			var dmix DamageMix
+			dmix.add(func(a int64) float64 { return snap.Attrs[bombType][a] }, [4]int64(bombDamage), members/bombCycle)
 			line.DPS += dps
 			line.Volley += members * bomb
-			reach(dps, snap.Attrs[bombType][attrAoeCloudSize], 0, 0, 0)
+			reach(dps, dmix, snap.Attrs[bombType][attrAoeCloudSize], 0, 0, 0)
 		}
 		res.FighterDPS += line.DPS
 		res.FighterVolley += line.Volley
 		res.FighterLines = append(res.FighterLines, line)
 	}
+	res.FighterTubesList = tubeSlots
 }
 
 // fighterAbility is one fighter's damage per activation of an

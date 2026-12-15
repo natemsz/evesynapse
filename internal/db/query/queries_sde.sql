@@ -43,6 +43,15 @@ WHERE type_id = $1;
 -- name: ListSDETopologyTypes :many
 SELECT type_id, name, group_id, market_group_id, published, description FROM sde_types
 ORDER BY type_id;
+-- name: ListSDETopologyGroups :many
+SELECT group_id, name, category_id FROM sde_groups
+ORDER BY group_id;
+-- name: ListSDETopologyMarketGroups :many
+SELECT market_group_id, parent_group_id, name, icon_id, has_types FROM sde_market_groups
+ORDER BY market_group_id;
+-- name: ListSDETopologyStations :many
+SELECT station_id, name, system_id, corporation_id FROM sde_stations
+ORDER BY station_id;
 -- The group each of some types is in, by name: a ship's class.
 -- name: ListTypeGroupNames :many
 SELECT t.type_id, g.name FROM sde_types t
@@ -64,16 +73,33 @@ WHERE category_id = $1;
 SELECT station_id, name, system_id FROM sde_stations
 WHERE station_id = $1;
 
+-- name: GetSDEStationDetail :one
+SELECT station_id, name, system_id, corporation_id FROM sde_stations
+WHERE station_id = $1;
+
 -- name: ListCelestialNames :many
 SELECT item_id, name FROM sde_celestials
 WHERE item_id = ANY(sqlc.arg(ids)::bigint[]);
--- name: ListSDEStationsBySystem :many
-SELECT station_id, name, system_id FROM sde_stations
+-- name: ListSDEStationsWithOwnerBySystem :many
+SELECT station_id, name, system_id, corporation_id FROM sde_stations
 WHERE system_id = $1
 ORDER BY name;
 -- name: GetSDESystem :one
 SELECT system_id, name, region_id, security FROM sde_systems
 WHERE system_id = $1;
+-- name: GetSDESystemDetail :one
+SELECT system_id, name, region_id, constellation_id, security, security_class, faction_id
+FROM sde_systems
+WHERE system_id = $1;
+-- name: ListSDESystemNeighbors :many
+SELECT s.system_id, s.name, s.security, s.region_id,
+       COALESCE(r.name, '')::text AS region_name
+FROM sde_system_jumps j
+JOIN sde_systems s ON s.system_id = j.to_system_id
+LEFT JOIN sde_regions r ON r.region_id = s.region_id
+WHERE j.from_system_id = $1
+ORDER BY s.name ASC, s.system_id ASC
+LIMIT 30;
 -- name: GetSDESystemByName :one
 SELECT system_id, name, region_id, security FROM sde_systems
 WHERE LOWER(name) = LOWER($1);
@@ -338,7 +364,7 @@ WHERE strpos(lower(t.name), lower(@q)) > 0
   AND (t.market_group_id > 0
        OR (CAST(@pool AS TEXT) = 'all' AND COALESCE(g.category_id, 0) = 9))
   AND (CAST(@pool AS TEXT) != 'planner' OR EXISTS (
-        SELECT 1 FROM sde_blueprints b WHERE b.product_type_id = t.type_id))
+        SELECT 1 FROM sde_blueprints b WHERE b.product_type_id = t.type_id AND NOT b.is_reaction))
   AND (CAST(@pool AS TEXT) != 'skills' OR EXISTS (
         SELECT 1 FROM sde_skill_meta m WHERE m.type_id = t.type_id))
 ORDER BY CASE WHEN strpos(lower(t.name), lower(@q)) = 1 THEN 0 ELSE 1 END, lower(t.name), t.type_id
@@ -396,7 +422,7 @@ SELECT t.type_id, t.name,
        COALESCE(c.name, '') AS category_name,
        t.market_group_id,
        COALESCE(g.category_id, 0) AS category_id,
-       EXISTS (SELECT 1 FROM sde_blueprints b WHERE b.product_type_id = t.type_id) AS has_blueprint,
+       EXISTS (SELECT 1 FROM sde_blueprints b WHERE b.product_type_id = t.type_id AND NOT b.is_reaction) AS has_blueprint,
        EXISTS (SELECT 1 FROM sde_skill_meta m WHERE m.type_id = t.type_id) AS has_skill_meta
 FROM sde_types t
 LEFT JOIN sde_groups g ON g.group_id = t.group_id
@@ -443,19 +469,22 @@ ORDER BY alliance_id;
 -- name: CountSDEBlueprints :one
 SELECT COUNT(*) FROM sde_blueprints;
 -- name: ListSDEBlueprintProducts :many
-SELECT blueprint_type_id, product_type_id FROM sde_blueprints;
+SELECT blueprint_type_id, product_type_id FROM sde_blueprints
+WHERE NOT is_reaction;
 -- name: ListSDEBlueprintProductsForBlueprints :many
 SELECT blueprint_type_id, product_type_id FROM sde_blueprints
 WHERE blueprint_type_id = ANY(sqlc.arg(blueprint_ids)::bigint[])
 ORDER BY blueprint_type_id;
 -- name: GetSDEBlueprintForProduct :one
-SELECT blueprint_type_id, product_type_id, product_quantity, max_production_limit, manufacturing_time_seconds
+SELECT blueprint_type_id, product_type_id, product_quantity, max_production_limit, manufacturing_time_seconds,
+       copying_time_seconds, research_me_time_seconds, research_te_time_seconds, invention_time_seconds, is_reaction
 FROM sde_blueprints
-WHERE product_type_id = $1
+WHERE product_type_id = $1 AND NOT is_reaction
 ORDER BY blueprint_type_id
 LIMIT 1;
 -- name: GetSDEBlueprint :one
-SELECT blueprint_type_id, product_type_id, product_quantity, max_production_limit, manufacturing_time_seconds
+SELECT blueprint_type_id, product_type_id, product_quantity, max_production_limit, manufacturing_time_seconds,
+       copying_time_seconds, research_me_time_seconds, research_te_time_seconds, invention_time_seconds, is_reaction
 FROM sde_blueprints
 WHERE blueprint_type_id = $1;
 -- name: ListSDEBlueprintMaterials :many
@@ -467,9 +496,10 @@ SELECT skill_type_id, level FROM sde_blueprint_skills
 WHERE blueprint_type_id = $1
 ORDER BY level DESC, skill_type_id;
 -- name: GetSDEBlueprintsForProducts :many
-SELECT blueprint_type_id, product_type_id, product_quantity, max_production_limit, manufacturing_time_seconds
+SELECT blueprint_type_id, product_type_id, product_quantity, max_production_limit, manufacturing_time_seconds,
+       copying_time_seconds, research_me_time_seconds, research_te_time_seconds, invention_time_seconds, is_reaction
 FROM sde_blueprints
-WHERE product_type_id = ANY(sqlc.arg(product_ids)::bigint[])
+WHERE product_type_id = ANY(sqlc.arg(product_ids)::bigint[]) AND NOT is_reaction
 ORDER BY product_type_id, blueprint_type_id;
 -- name: ListSDEBlueprintMaterialsForBlueprints :many
 SELECT blueprint_type_id, material_type_id, quantity FROM sde_blueprint_materials
@@ -483,9 +513,36 @@ ORDER BY blueprint_type_id, level DESC, skill_type_id;
 SELECT t.type_id, t.name, b.blueprint_type_id
 FROM sde_blueprints b
 JOIN sde_types t ON t.type_id = b.product_type_id
-WHERE t.published = 1 AND strpos(lower(t.name), lower($1)) > 0
+WHERE t.published = 1 AND NOT b.is_reaction AND strpos(lower(t.name), lower($1)) > 0
 ORDER BY CASE WHEN strpos(lower(t.name), lower($1)) = 1 THEN 0 ELSE 1 END, t.name
 LIMIT 50;
+-- name: ListSDEReactions :many
+-- Every published reaction formula with its product's name and group:
+-- the Reactions tool's resident graph (about 120 rows, read once per
+-- SDE import).
+SELECT b.blueprint_type_id, b.product_type_id, b.product_quantity, b.max_production_limit,
+       b.manufacturing_time_seconds, t.name AS product_name, COALESCE(g.name, '') AS group_name
+FROM sde_blueprints b
+JOIN sde_types f ON f.type_id = b.blueprint_type_id AND f.published = 1
+JOIN sde_types t ON t.type_id = b.product_type_id
+LEFT JOIN sde_groups g ON g.group_id = t.group_id
+WHERE b.is_reaction
+ORDER BY t.name, b.blueprint_type_id;
+-- name: GetSDEReactionsForProducts :many
+-- The published reaction formulas that make a set of products: the
+-- Build Planner expands them when reaction chains are on.
+SELECT b.blueprint_type_id, b.product_type_id, b.product_quantity, b.max_production_limit, b.manufacturing_time_seconds
+FROM sde_blueprints b
+JOIN sde_types f ON f.type_id = b.blueprint_type_id AND f.published = 1
+WHERE b.is_reaction AND b.product_type_id = ANY(sqlc.arg(product_ids)::bigint[])
+ORDER BY b.product_type_id, b.blueprint_type_id;
+-- name: ListSDEReactionMaterials :many
+SELECT m.blueprint_type_id, m.material_type_id, m.quantity, COALESCE(t.name, '') AS material_name
+FROM sde_blueprint_materials m
+JOIN sde_blueprints b ON b.blueprint_type_id = m.blueprint_type_id
+LEFT JOIN sde_types t ON t.type_id = m.material_type_id
+WHERE b.is_reaction
+ORDER BY m.blueprint_type_id, m.material_type_id;
 
 -- ---------------------------------------------------------------------
 -- Skill graph reads and user skill plans.
@@ -517,6 +574,20 @@ ORDER BY level DESC, skill_type_id;
 SELECT type_id, skill_type_id, level FROM sde_requirements
 WHERE type_id = ANY(sqlc.arg(type_ids)::bigint[])
 ORDER BY type_id, level DESC, skill_type_id;
+-- name: ListSDETypesRequiringSkill :many
+SELECT r.type_id, t.name, r.level, g.category_id, c.name AS category_name
+FROM sde_requirements r
+JOIN sde_types t ON t.type_id = r.type_id
+JOIN sde_groups g ON g.group_id = t.group_id
+JOIN sde_categories c ON c.category_id = g.category_id
+WHERE r.skill_type_id = $1 AND t.published = 1
+ORDER BY r.level ASC, g.category_id ASC, t.name ASC, r.type_id ASC
+LIMIT sqlc.arg(row_limit)::bigint OFFSET sqlc.arg(row_offset)::bigint;
+-- name: CountSDETypesRequiringSkill :one
+SELECT COUNT(*)
+FROM sde_requirements r
+JOIN sde_types t ON t.type_id = r.type_id
+WHERE r.skill_type_id = $1 AND t.published = 1;
 -- name: SearchSDESkills :many
 SELECT m.type_id, t.name, m.rank
 FROM sde_skill_meta m
@@ -574,12 +645,38 @@ ORDER BY priority DESC,
     noted_at DESC NULLS LAST, type_id
 LIMIT sqlc.arg(row_limit)::bigint;
 -- name: ListSDEBlueprintsUsingMaterial :many
-SELECT b.blueprint_type_id, b.product_type_id, b.product_quantity, m.quantity AS material_quantity
+SELECT b.blueprint_type_id, b.product_type_id, b.product_quantity, m.quantity AS material_quantity, b.is_reaction
 FROM sde_blueprint_materials m
 JOIN sde_blueprints b ON b.blueprint_type_id = m.blueprint_type_id
 WHERE m.material_type_id = $1
-ORDER BY b.product_type_id
-LIMIT 50;
+ORDER BY b.is_reaction DESC, b.product_type_id
+LIMIT 80;
+-- name: ListSDEInventionFromBlueprint :many
+SELECT blueprint_type_id, product_type_id, runs
+FROM sde_invention
+WHERE blueprint_type_id = $1
+ORDER BY product_type_id
+LIMIT 30;
+-- name: ListSDEInventionToBlueprint :many
+SELECT blueprint_type_id, product_type_id, runs
+FROM sde_invention
+WHERE product_type_id = $1
+ORDER BY blueprint_type_id
+LIMIT 20;
+-- name: ListSDEBlueprintsUsingMaterialPage :many
+SELECT b.blueprint_type_id, b.product_type_id, t.name AS product_name, m.quantity AS material_quantity
+FROM sde_blueprint_materials m
+JOIN sde_blueprints b ON b.blueprint_type_id = m.blueprint_type_id
+JOIN sde_types t ON t.type_id = b.product_type_id
+WHERE m.material_type_id = $1 AND NOT b.is_reaction
+ORDER BY b.product_type_id ASC, b.blueprint_type_id ASC
+LIMIT sqlc.arg(row_limit)::bigint OFFSET sqlc.arg(row_offset)::bigint;
+-- name: CountSDEBlueprintsUsingMaterial :one
+SELECT COUNT(*)
+FROM sde_blueprint_materials m
+JOIN sde_blueprints b ON b.blueprint_type_id = m.blueprint_type_id
+JOIN sde_types t ON t.type_id = b.product_type_id
+WHERE m.material_type_id = $1 AND NOT b.is_reaction;
 
 -- ---------------------------------------------------------------------
 -- Fitting simulator (schema 029): dogma attribute/effect reads for
@@ -883,9 +980,23 @@ WHERE type_id = ANY(sqlc.arg(type_ids)::bigint[]);
 -- ListFitBrowseGroups: one level of a family's Browse tree (schema
 -- 142); parent 0 is the top.
 -- name: ListFitBrowseGroups :many
-SELECT market_group_id, name, type_count
+SELECT market_group_id, name, type_count, icon_type_id
 FROM fit_browse_groups
 WHERE family = @family AND parent_group_id = @parent_group_id
+ORDER BY name
+LIMIT 200;
+-- ListFitBrowseGroupsFor: one level of a Browse tree counting only the
+-- types of the given slot families (Fittable only: the families with a
+-- free slot on the hull). A group with none of them drops out.
+-- name: ListFitBrowseGroupsFor :many
+SELECT market_group_id, name, type_count, icon_type_id FROM (
+    SELECT g.market_group_id, g.name, g.icon_type_id,
+           (SELECT COALESCE(SUM(c.value::int), 0) FROM jsonb_each_text(g.family_counts) c
+            WHERE c.key = ANY(sqlc.arg(families)::text[]))::int AS type_count
+    FROM fit_browse_groups g
+    WHERE g.family = @family AND g.parent_group_id = @parent_group_id
+) f
+WHERE type_count > 0
 ORDER BY name
 LIMIT 200;
 -- SearchFitBrowseTypes: one family's Browse types by name (the
@@ -903,17 +1014,42 @@ ORDER BY CASE WHEN strpos(lower(b.name), lower(@q)) = 1 THEN 0 ELSE 1 END, b.nam
 LIMIT @lim::bigint;
 -- ListFitBrowseTypes: the types a family lists directly in one
 -- market group, with the meta filter the picker search uses. The
--- family 'all' lists every family's types in the group.
+-- tree 'all' lists every slot, drone and charge family's types in
+-- the group, 'module' the five slot families', and 'drone' takes
+-- fighters too.
 -- name: ListFitBrowseTypes :many
 SELECT b.type_id, b.name, b.family, COALESCE(g.name, '') AS group_name
 FROM fit_browse_types b
 JOIN sde_types t ON t.type_id = b.type_id
 LEFT JOIN sde_groups g ON g.group_id = t.group_id
 LEFT JOIN sde_type_attributes meta ON meta.type_id = b.type_id AND meta.attribute_id = 1692
-WHERE (@family::text = 'all' OR b.family = @family::text) AND b.market_group_id = @market_group_id
+WHERE (CASE @family::text
+    WHEN 'all' THEN b.family NOT IN ('ship', 'implant')
+    WHEN 'module' THEN b.family IN ('high', 'medium', 'low', 'rig', 'subsystem')
+    WHEN 'drone' THEN b.family IN ('drone', 'fighter')
+    ELSE b.family = @family::text END)
+  AND b.market_group_id = @market_group_id
   AND (@meta::bigint = 0 OR (@meta::bigint = 1 AND (meta.value IS NULL OR meta.value = 1)) OR (@meta::bigint > 1 AND meta.value = @meta::bigint))
 ORDER BY b.name
 LIMIT 200;
+
+-- The Browse tree rebuild from stored static data (app.ensureFitBrowse):
+-- the inputs buildFitBrowse reads from the dump, read once per builder
+-- change.
+-- name: ListFitBrowseSourceTypes :many
+SELECT type_id, name, group_id, market_group_id
+FROM sde_types
+WHERE published = 1 AND market_group_id > 0;
+-- name: ListFitBrowseSourceGroups :many
+SELECT group_id, category_id FROM sde_groups;
+-- name: ListFitBrowseSourceMarketGroups :many
+SELECT market_group_id, parent_group_id, name FROM sde_market_groups;
+-- name: ListFitBrowseSourceEffects :many
+SELECT type_id, effect_id FROM sde_type_effects
+WHERE effect_id = ANY(sqlc.arg(effect_ids)::bigint[]);
+-- name: ListFitBrowseSourceAttributes :many
+SELECT type_id, attribute_id, value FROM sde_type_attributes
+WHERE attribute_id = ANY(sqlc.arg(attribute_ids)::bigint[]) AND value > 0;
 
 -- name: ListSDEDbuffs :many
 -- Every buff collection: what a command burst's buff id means. Read

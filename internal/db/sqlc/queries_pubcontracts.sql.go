@@ -23,12 +23,34 @@ func (q *Queries) CountAbyssalItems(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countAbyssalMappingsByMutator = `-- name: CountAbyssalMappingsByMutator :one
+SELECT COUNT(*) FROM abyssal_mappings WHERE mutator_type_id = $1
+`
+
+func (q *Queries) CountAbyssalMappingsByMutator(ctx context.Context, mutatorTypeID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countAbyssalMappingsByMutator, mutatorTypeID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countAbyssalRanges = `-- name: CountAbyssalRanges :one
 SELECT COUNT(*) FROM abyssal_ranges
 `
 
 func (q *Queries) CountAbyssalRanges(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, countAbyssalRanges)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countAbyssalSourcesForResult = `-- name: CountAbyssalSourcesForResult :one
+SELECT COUNT(DISTINCT applicable_type_id) FROM abyssal_mappings WHERE resulting_type_id = $1
+`
+
+func (q *Queries) CountAbyssalSourcesForResult(ctx context.Context, resultingTypeID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countAbyssalSourcesForResult, resultingTypeID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -211,7 +233,9 @@ WHERE c.departed_at IS NULL
                        AND COALESCE((a.percentiles ->> CAST(w.attribute_id AS text))::double precision, -1)
                              >= $37::double precision))))
   AND (NOT $38::boolean
-       OR (c.deal_ratio IS NOT NULL AND c.deal_ratio <= 0.85))
+       OR (c.deal_ratio IS NOT NULL
+           AND c.deal_ratio <= 0.85
+           AND c.deal_evidence IN ('order_book', 'confirmed_sale', 'likely_sale', 'abyssal')))
   AND (NOT $39::boolean
        OR c.start_location_id IN (SELECT station_id FROM sde_stations)
        OR c.start_location_id IN (SELECT structure_id FROM public_structures))
@@ -325,15 +349,6 @@ func (q *Queries) CountPublicContractsSearch(ctx context.Context, arg CountPubli
 	var count int64
 	err := row.Scan(&count)
 	return count, err
-}
-
-const deleteBlueprintCopyMedians = `-- name: DeleteBlueprintCopyMedians :exec
-DELETE FROM blueprint_copy_medians
-`
-
-func (q *Queries) DeleteBlueprintCopyMedians(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, deleteBlueprintCopyMedians)
-	return err
 }
 
 const deletePublicContractBids = `-- name: DeletePublicContractBids :exec
@@ -473,20 +488,17 @@ func (q *Queries) GetAbyssalItem(ctx context.Context, itemID int64) (AbyssalItem
 	return i, err
 }
 
-const getBlueprintCopyMediansStamp = `-- name: GetBlueprintCopyMediansStamp :one
-SELECT computed_at FROM blueprint_copy_medians
-ORDER BY computed_at DESC
-LIMIT 1
+const getNewestAbyssalItemID = `-- name: GetNewestAbyssalItemID :one
+SELECT COALESCE(MAX(item_id), 0)::bigint FROM abyssal_items
 `
 
-// The stored rows' as-of: the copy-median pass recomputes at
-// most once per its refresh age, judged by this stamp. No
-// rows yet answers no row, which the caller reads as never.
-func (q *Queries) GetBlueprintCopyMediansStamp(ctx context.Context) (time.Time, error) {
-	row := q.db.QueryRow(ctx, getBlueprintCopyMediansStamp)
-	var computed_at time.Time
-	err := row.Scan(&computed_at)
-	return computed_at, err
+// The highest stored mutated item ID: item IDs come from one rising
+// counter, so a pasted ID far above it cannot be a real item yet.
+func (q *Queries) GetNewestAbyssalItemID(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, getNewestAbyssalItemID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const getNewestPublicContractID = `-- name: GetNewestPublicContractID :one
@@ -511,7 +523,8 @@ SELECT contract_id, region_id, type, issuer_id, issuer_corporation_id,
     days_to_complete, items_state, last_cycle, first_seen, last_seen,
     offered_value, want_value, deal_ratio, priced_lines, total_lines,
     tier_mix, priced_at, items_attempts, items_error,
-    departed_at, depart_kind, items_stored_at, offered_cost, want_cost
+    departed_at, depart_kind, items_stored_at, offered_cost, want_cost,
+    offered_buy, want_buy, deal_evidence
 FROM pub_contracts
 WHERE contract_id = $1 AND departed_at IS NULL
 `
@@ -555,6 +568,9 @@ func (q *Queries) GetPublicContract(ctx context.Context, contractID int64) (PubC
 		&i.ItemsStoredAt,
 		&i.OfferedCost,
 		&i.WantCost,
+		&i.OfferedBuy,
+		&i.WantBuy,
+		&i.DealEvidence,
 	)
 	return i, err
 }
@@ -646,10 +662,27 @@ func (q *Queries) GetPublicContractSweepState(ctx context.Context, regionID int6
 	return i, err
 }
 
+const hasPublicStructures = `-- name: HasPublicStructures :one
+SELECT EXISTS (SELECT 1 FROM public_structures)::boolean
+`
+
+// Check which of the given player structure IDs appear in the
+// mirrored public_structures set (schema 068), in one batched read.
+func (q *Queries) HasPublicStructures(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, hasPublicStructures)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const insertAbyssalProbe = `-- name: InsertAbyssalProbe :exec
 INSERT INTO abyssal_probes (item_id, type_id, is_dynamic, probed_at)
 VALUES ($1, $2, $3, $4)
-ON CONFLICT (item_id) DO NOTHING
+ON CONFLICT (item_id) DO UPDATE SET
+    type_id = EXCLUDED.type_id,
+    is_dynamic = EXCLUDED.is_dynamic,
+    probed_at = EXCLUDED.probed_at
+WHERE EXCLUDED.is_dynamic OR NOT abyssal_probes.is_dynamic
 `
 
 type InsertAbyssalProbeParams struct {
@@ -659,36 +692,15 @@ type InsertAbyssalProbeParams struct {
 	ProbedAt  time.Time `json:"probed_at"`
 }
 
+// One row per item: a hit always wins, and a miss replaces an earlier
+// miss (a pasted link can name the wrong type for a real item, so a
+// miss only speaks for the type it was asked with).
 func (q *Queries) InsertAbyssalProbe(ctx context.Context, arg InsertAbyssalProbeParams) error {
 	_, err := q.db.Exec(ctx, insertAbyssalProbe,
 		arg.ItemID,
 		arg.TypeID,
 		arg.IsDynamic,
 		arg.ProbedAt,
-	)
-	return err
-}
-
-const insertBlueprintCopyMedian = `-- name: InsertBlueprintCopyMedian :exec
-INSERT INTO blueprint_copy_medians (type_id, runs, median_price, sample_count, computed_at)
-VALUES ($1, $2, $3, $4, $5)
-`
-
-type InsertBlueprintCopyMedianParams struct {
-	TypeID      int64     `json:"type_id"`
-	Runs        int64     `json:"runs"`
-	MedianPrice float64   `json:"median_price"`
-	SampleCount int64     `json:"sample_count"`
-	ComputedAt  time.Time `json:"computed_at"`
-}
-
-func (q *Queries) InsertBlueprintCopyMedian(ctx context.Context, arg InsertBlueprintCopyMedianParams) error {
-	_, err := q.db.Exec(ctx, insertBlueprintCopyMedian,
-		arg.TypeID,
-		arg.Runs,
-		arg.MedianPrice,
-		arg.SampleCount,
-		arg.ComputedAt,
 	)
 	return err
 }
@@ -712,6 +724,34 @@ func (q *Queries) InsertPublicContractBid(ctx context.Context, arg InsertPublicC
 		arg.ContractID,
 		arg.Amount,
 		arg.DateBid,
+	)
+	return err
+}
+
+const insertPublicContractBidsBatch = `-- name: InsertPublicContractBidsBatch :exec
+INSERT INTO pub_contract_bids (bid_id, contract_id, amount, date_bid)
+SELECT u.bid_id, $1::bigint, u.amount, u.date_bid
+FROM (
+    SELECT unnest($2::bigint[]) AS bid_id,
+           unnest($3::float8[]) AS amount,
+           unnest($4::timestamptz[]) AS date_bid
+) u
+ON CONFLICT (bid_id) DO NOTHING
+`
+
+type InsertPublicContractBidsBatchParams struct {
+	ContractID int64       `json:"contract_id"`
+	BidIds     []int64     `json:"bid_ids"`
+	Amounts    []float64   `json:"amounts"`
+	DateBids   []time.Time `json:"date_bids"`
+}
+
+func (q *Queries) InsertPublicContractBidsBatch(ctx context.Context, arg InsertPublicContractBidsBatchParams) error {
+	_, err := q.db.Exec(ctx, insertPublicContractBidsBatch,
+		arg.ContractID,
+		arg.BidIds,
+		arg.Amounts,
+		arg.DateBids,
 	)
 	return err
 }
@@ -749,6 +789,67 @@ func (q *Queries) InsertPublicContractItem(ctx context.Context, arg InsertPublic
 		arg.Runs,
 		arg.MaterialEfficiency,
 		arg.TimeEfficiency,
+	)
+	return err
+}
+
+const insertPublicContractItemsBatch = `-- name: InsertPublicContractItemsBatch :exec
+INSERT INTO pub_contract_items (
+    record_id, contract_id, type_id, item_id, quantity, is_included,
+    is_blueprint_copy, runs, material_efficiency, time_efficiency)
+SELECT u.record_id, $1::bigint, u.type_id,
+       NULLIF(u.item_id, 0), u.quantity, u.is_included, u.is_blueprint_copy,
+       CASE WHEN u.has_runs THEN u.runs END,
+       CASE WHEN u.has_me THEN u.me END,
+       CASE WHEN u.has_te THEN u.te END
+FROM (
+    SELECT unnest($2::bigint[]) AS record_id,
+           unnest($3::bigint[]) AS type_id,
+           unnest($4::bigint[]) AS item_id,
+           unnest($5::bigint[]) AS quantity,
+           unnest($6::boolean[]) AS is_included,
+           unnest($7::boolean[]) AS is_blueprint_copy,
+           unnest($8::boolean[]) AS has_runs,
+           unnest($9::bigint[]) AS runs,
+           unnest($10::boolean[]) AS has_me,
+           unnest($11::bigint[]) AS me,
+           unnest($12::boolean[]) AS has_te,
+           unnest($13::bigint[]) AS te
+) u
+ON CONFLICT (record_id) DO NOTHING
+`
+
+type InsertPublicContractItemsBatchParams struct {
+	ContractID        int64   `json:"contract_id"`
+	RecordIds         []int64 `json:"record_ids"`
+	TypeIds           []int64 `json:"type_ids"`
+	ItemIds           []int64 `json:"item_ids"`
+	Quantities        []int64 `json:"quantities"`
+	IsIncludeds       []bool  `json:"is_includeds"`
+	IsBlueprintCopies []bool  `json:"is_blueprint_copies"`
+	HasRuns           []bool  `json:"has_runs"`
+	Runs              []int64 `json:"runs"`
+	HasMes            []bool  `json:"has_mes"`
+	Mes               []int64 `json:"mes"`
+	HasTes            []bool  `json:"has_tes"`
+	Tes               []int64 `json:"tes"`
+}
+
+func (q *Queries) InsertPublicContractItemsBatch(ctx context.Context, arg InsertPublicContractItemsBatchParams) error {
+	_, err := q.db.Exec(ctx, insertPublicContractItemsBatch,
+		arg.ContractID,
+		arg.RecordIds,
+		arg.TypeIds,
+		arg.ItemIds,
+		arg.Quantities,
+		arg.IsIncludeds,
+		arg.IsBlueprintCopies,
+		arg.HasRuns,
+		arg.Runs,
+		arg.HasMes,
+		arg.Mes,
+		arg.HasTes,
+		arg.Tes,
 	)
 	return err
 }
@@ -1081,6 +1182,121 @@ func (q *Queries) ListAbyssalFamilyWeightsByFamilies(ctx context.Context, famili
 	return items, nil
 }
 
+const listAbyssalItemListings = `-- name: ListAbyssalItemListings :many
+SELECT s.contract_id, s.contract_type, s.price, s.region_id, s.location_id,
+    s.first_seen_at, s.last_seen_at, s.departed_at, s.depart_kind, s.sold_at,
+    s.bid_count, s.top_bid,
+    (c.contract_id IS NOT NULL)::boolean AS stored
+FROM abyssal_sightings s
+LEFT JOIN pub_contracts c ON c.contract_id = s.contract_id
+WHERE s.item_id = $1::bigint
+ORDER BY s.first_seen_at DESC, s.contract_id DESC
+LIMIT 100
+`
+
+type ListAbyssalItemListingsRow struct {
+	ContractID   int64           `json:"contract_id"`
+	ContractType string          `json:"contract_type"`
+	Price        float64         `json:"price"`
+	RegionID     int64           `json:"region_id"`
+	LocationID   int64           `json:"location_id"`
+	FirstSeenAt  time.Time       `json:"first_seen_at"`
+	LastSeenAt   time.Time       `json:"last_seen_at"`
+	DepartedAt   sql.NullTime    `json:"departed_at"`
+	DepartKind   sql.NullString  `json:"depart_kind"`
+	SoldAt       sql.NullTime    `json:"sold_at"`
+	BidCount     sql.NullInt64   `json:"bid_count"`
+	TopBid       sql.NullFloat64 `json:"top_bid"`
+	Stored       bool            `json:"stored"`
+}
+
+// One rolled item's listings for its page, newest first: every
+// contract it was seen in, how each ended, and whether the
+// contract is still stored (its page exists).
+func (q *Queries) ListAbyssalItemListings(ctx context.Context, itemID int64) ([]ListAbyssalItemListingsRow, error) {
+	rows, err := q.db.Query(ctx, listAbyssalItemListings, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAbyssalItemListingsRow
+	for rows.Next() {
+		var i ListAbyssalItemListingsRow
+		if err := rows.Scan(
+			&i.ContractID,
+			&i.ContractType,
+			&i.Price,
+			&i.RegionID,
+			&i.LocationID,
+			&i.FirstSeenAt,
+			&i.LastSeenAt,
+			&i.DepartedAt,
+			&i.DepartKind,
+			&i.SoldAt,
+			&i.BidCount,
+			&i.TopBid,
+			&i.Stored,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAbyssalItemValuesDaily = `-- name: ListAbyssalItemValuesDaily :many
+SELECT day, value, low, high, range_low, range_high
+FROM abyssal_item_values_daily
+WHERE item_id = $1::bigint AND day >= $2::date
+ORDER BY day
+`
+
+type ListAbyssalItemValuesDailyParams struct {
+	ItemID int64     `json:"item_id"`
+	Since  time.Time `json:"since"`
+}
+
+type ListAbyssalItemValuesDailyRow struct {
+	Day       time.Time       `json:"day"`
+	Value     float64         `json:"value"`
+	Low       float64         `json:"low"`
+	High      float64         `json:"high"`
+	RangeLow  sql.NullFloat64 `json:"range_low"`
+	RangeHigh sql.NullFloat64 `json:"range_high"`
+}
+
+// One rolled item's value history since a day, oldest first: at
+// most a year of rows (the table keeps no more).
+func (q *Queries) ListAbyssalItemValuesDaily(ctx context.Context, arg ListAbyssalItemValuesDailyParams) ([]ListAbyssalItemValuesDailyRow, error) {
+	rows, err := q.db.Query(ctx, listAbyssalItemValuesDaily, arg.ItemID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAbyssalItemValuesDailyRow
+	for rows.Next() {
+		var i ListAbyssalItemValuesDailyRow
+		if err := rows.Scan(
+			&i.Day,
+			&i.Value,
+			&i.Low,
+			&i.High,
+			&i.RangeLow,
+			&i.RangeHigh,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAbyssalItemsByIDs = `-- name: ListAbyssalItemsByIDs :many
 SELECT item_id, type_id, source_type_id, mutator_type_id, created_by,
     attributes, fetched_at, first_seen_at, last_seen_at,
@@ -1191,11 +1407,6 @@ type ListAbyssalItemsDueScoringRow struct {
 	Attributes    json.RawMessage `json:"attributes"`
 }
 
-// The items whose score or estimate is due: never scored (new probes
-// and API wants), or already scored before the caller's cutoff while
-// still holding a live sighting. Departed items stay frozen until a
-// new listing opens. Grouped by family so each batch touches few
-// families and corpus lookups stay selective.
 func (q *Queries) ListAbyssalItemsDueScoring(ctx context.Context, arg ListAbyssalItemsDueScoringParams) ([]ListAbyssalItemsDueScoringRow, error) {
 	rows, err := q.db.Query(ctx, listAbyssalItemsDueScoring, arg.MaxRows, arg.Cutoff)
 	if err != nil {
@@ -1205,6 +1416,54 @@ func (q *Queries) ListAbyssalItemsDueScoring(ctx context.Context, arg ListAbyssa
 	var items []ListAbyssalItemsDueScoringRow
 	for rows.Next() {
 		var i ListAbyssalItemsDueScoringRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.TypeID,
+			&i.SourceTypeID,
+			&i.MutatorTypeID,
+			&i.Attributes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAbyssalItemsForScoringByIDs = `-- name: ListAbyssalItemsForScoringByIDs :many
+SELECT item_id, type_id, source_type_id, mutator_type_id, attributes
+FROM abyssal_items
+WHERE item_id = ANY($1::bigint[])
+ORDER BY item_id
+`
+
+type ListAbyssalItemsForScoringByIDsRow struct {
+	ItemID        int64           `json:"item_id"`
+	TypeID        int64           `json:"type_id"`
+	SourceTypeID  int64           `json:"source_type_id"`
+	MutatorTypeID int64           `json:"mutator_type_id"`
+	Attributes    json.RawMessage `json:"attributes"`
+}
+
+// The items whose score or estimate is due: never scored (new probes
+// and API wants), or already scored before the caller's cutoff while
+// still holding a live sighting. Departed items stay frozen until a
+// new listing opens. Grouped by family so each batch touches few
+// families and corpus lookups stay selective.
+// Named stored items for an immediate score (an appraisal that just
+// read their rolls); same columns as ListAbyssalItemsDueScoring.
+func (q *Queries) ListAbyssalItemsForScoringByIDs(ctx context.Context, itemIds []int64) ([]ListAbyssalItemsForScoringByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listAbyssalItemsForScoringByIDs, itemIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAbyssalItemsForScoringByIDsRow
+	for rows.Next() {
+		var i ListAbyssalItemsForScoringByIDsRow
 		if err := rows.Scan(
 			&i.ItemID,
 			&i.TypeID,
@@ -1264,6 +1523,178 @@ func (q *Queries) ListAbyssalLadderTypes(ctx context.Context, sourceIds []int64)
 	return items, nil
 }
 
+const listAbyssalMappingsByApplicable = `-- name: ListAbyssalMappingsByApplicable :many
+SELECT m.mutator_type_id,
+       COALESCE(mt.name, '')::text AS mutator_name,
+       m.resulting_type_id,
+       COALESCE(rt.name, '')::text AS resulting_name
+FROM abyssal_mappings m
+LEFT JOIN sde_types mt ON mt.type_id = m.mutator_type_id
+LEFT JOIN sde_types rt ON rt.type_id = m.resulting_type_id
+WHERE m.applicable_type_id = $1
+ORDER BY mt.name ASC, m.mutator_type_id ASC
+LIMIT 30
+`
+
+type ListAbyssalMappingsByApplicableRow struct {
+	MutatorTypeID   int64  `json:"mutator_type_id"`
+	MutatorName     string `json:"mutator_name"`
+	ResultingTypeID int64  `json:"resulting_type_id"`
+	ResultingName   string `json:"resulting_name"`
+}
+
+func (q *Queries) ListAbyssalMappingsByApplicable(ctx context.Context, applicableTypeID int64) ([]ListAbyssalMappingsByApplicableRow, error) {
+	rows, err := q.db.Query(ctx, listAbyssalMappingsByApplicable, applicableTypeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAbyssalMappingsByApplicableRow
+	for rows.Next() {
+		var i ListAbyssalMappingsByApplicableRow
+		if err := rows.Scan(
+			&i.MutatorTypeID,
+			&i.MutatorName,
+			&i.ResultingTypeID,
+			&i.ResultingName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAbyssalMappingsByMutator = `-- name: ListAbyssalMappingsByMutator :many
+SELECT m.applicable_type_id,
+       COALESCE(at.name, '')::text AS applicable_name,
+       m.resulting_type_id,
+       COALESCE(rt.name, '')::text AS resulting_name
+FROM abyssal_mappings m
+LEFT JOIN sde_types at ON at.type_id = m.applicable_type_id
+LEFT JOIN sde_types rt ON rt.type_id = m.resulting_type_id
+WHERE m.mutator_type_id = $1
+ORDER BY at.name ASC, m.applicable_type_id ASC
+LIMIT $3::bigint OFFSET $2::bigint
+`
+
+type ListAbyssalMappingsByMutatorParams struct {
+	MutatorTypeID int64 `json:"mutator_type_id"`
+	RowOffset     int64 `json:"row_offset"`
+	RowLimit      int64 `json:"row_limit"`
+}
+
+type ListAbyssalMappingsByMutatorRow struct {
+	ApplicableTypeID int64  `json:"applicable_type_id"`
+	ApplicableName   string `json:"applicable_name"`
+	ResultingTypeID  int64  `json:"resulting_type_id"`
+	ResultingName    string `json:"resulting_name"`
+}
+
+func (q *Queries) ListAbyssalMappingsByMutator(ctx context.Context, arg ListAbyssalMappingsByMutatorParams) ([]ListAbyssalMappingsByMutatorRow, error) {
+	rows, err := q.db.Query(ctx, listAbyssalMappingsByMutator, arg.MutatorTypeID, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAbyssalMappingsByMutatorRow
+	for rows.Next() {
+		var i ListAbyssalMappingsByMutatorRow
+		if err := rows.Scan(
+			&i.ApplicableTypeID,
+			&i.ApplicableName,
+			&i.ResultingTypeID,
+			&i.ResultingName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAbyssalMappingsByTypes = `-- name: ListAbyssalMappingsByTypes :many
+SELECT m.resulting_type_id, m.applicable_type_id,
+    COALESCE(t.name, '')::text AS applicable_name
+FROM abyssal_mappings m
+LEFT JOIN sde_types t ON t.type_id = m.applicable_type_id
+LEFT JOIN sde_type_attributes a ON a.type_id = m.applicable_type_id AND a.attribute_id = 633
+WHERE m.resulting_type_id = ANY($1::bigint[])
+   OR m.applicable_type_id = ANY($1::bigint[])
+GROUP BY m.resulting_type_id, m.applicable_type_id, t.name, a.value
+ORDER BY m.resulting_type_id, COALESCE(a.value, 999), m.applicable_type_id
+`
+
+type ListAbyssalMappingsByTypesRow struct {
+	ResultingTypeID  int64  `json:"resulting_type_id"`
+	ApplicableTypeID int64  `json:"applicable_type_id"`
+	ApplicableName   string `json:"applicable_name"`
+}
+
+// Mutaplasmid mappings matching either the mutated resulting type or an
+// applicable base type, ordered by lowest meta level then type ID so a
+// missed item link resolves a deterministic base type.
+func (q *Queries) ListAbyssalMappingsByTypes(ctx context.Context, typeIds []int64) ([]ListAbyssalMappingsByTypesRow, error) {
+	rows, err := q.db.Query(ctx, listAbyssalMappingsByTypes, typeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAbyssalMappingsByTypesRow
+	for rows.Next() {
+		var i ListAbyssalMappingsByTypesRow
+		if err := rows.Scan(&i.ResultingTypeID, &i.ApplicableTypeID, &i.ApplicableName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAbyssalMutatorsForResult = `-- name: ListAbyssalMutatorsForResult :many
+SELECT DISTINCT m.mutator_type_id,
+       COALESCE(mt.name, '')::text AS mutator_name
+FROM abyssal_mappings m
+LEFT JOIN sde_types mt ON mt.type_id = m.mutator_type_id
+WHERE m.resulting_type_id = $1
+ORDER BY mutator_name ASC, m.mutator_type_id ASC
+LIMIT 30
+`
+
+type ListAbyssalMutatorsForResultRow struct {
+	MutatorTypeID int64  `json:"mutator_type_id"`
+	MutatorName   string `json:"mutator_name"`
+}
+
+func (q *Queries) ListAbyssalMutatorsForResult(ctx context.Context, resultingTypeID int64) ([]ListAbyssalMutatorsForResultRow, error) {
+	rows, err := q.db.Query(ctx, listAbyssalMutatorsForResult, resultingTypeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAbyssalMutatorsForResultRow
+	for rows.Next() {
+		var i ListAbyssalMutatorsForResultRow
+		if err := rows.Scan(&i.MutatorTypeID, &i.MutatorName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAbyssalMutatorsForType = `-- name: ListAbyssalMutatorsForType :many
 SELECT DISTINCT mutator_type_id FROM abyssal_items
 WHERE type_id = $1 AND mutator_type_id > 0
@@ -1300,6 +1731,7 @@ SELECT i.item_id, i.type_id, i.contract_id,
 FROM pub_contract_items i
 JOIN pub_contracts c ON c.contract_id = i.contract_id
 LEFT JOIN abyssal_probes p ON p.item_id = i.item_id
+    AND (p.is_dynamic OR p.type_id = i.type_id)
 WHERE i.item_id IS NOT NULL AND p.item_id IS NULL
   AND c.departed_at IS NULL
   AND EXISTS (SELECT 1 FROM abyssal_mappings m
@@ -1364,6 +1796,109 @@ func (q *Queries) ListAbyssalProbeCandidates(ctx context.Context, limit int32) (
 	return items, nil
 }
 
+const listAbyssalProbeCandidatesSince = `-- name: ListAbyssalProbeCandidatesSince :many
+SELECT i.item_id, i.type_id, i.contract_id,
+    c.type, c.price, c.region_id, c.start_location_id,
+    c.date_expired, c.first_seen
+FROM pub_contract_items i
+JOIN pub_contracts c ON c.contract_id = i.contract_id
+LEFT JOIN abyssal_probes p ON p.item_id = i.item_id
+    AND (p.is_dynamic OR p.type_id = i.type_id)
+WHERE i.item_id IS NOT NULL AND p.item_id IS NULL
+  AND c.departed_at IS NULL
+  AND c.items_stored_at >= $1::timestamptz
+  AND EXISTS (SELECT 1 FROM abyssal_mappings m
+              WHERE m.resulting_type_id = i.type_id)
+ORDER BY c.date_issued DESC, c.contract_id DESC, i.item_id DESC
+LIMIT $2::bigint
+`
+
+type ListAbyssalProbeCandidatesSinceParams struct {
+	StoredSince time.Time `json:"stored_since"`
+	MaxRows     int64     `json:"max_rows"`
+}
+
+type ListAbyssalProbeCandidatesSinceRow struct {
+	ItemID          sql.NullInt64 `json:"item_id"`
+	TypeID          int64         `json:"type_id"`
+	ContractID      int64         `json:"contract_id"`
+	Type            string        `json:"type"`
+	Price           float64       `json:"price"`
+	RegionID        int64         `json:"region_id"`
+	StartLocationID int64         `json:"start_location_id"`
+	DateExpired     time.Time     `json:"date_expired"`
+	FirstSeen       time.Time     `json:"first_seen"`
+}
+
+// ListAbyssalProbeCandidates for the listings whose items were stored
+// at or after stored_since: new candidates only appear when a
+// contract's items are stored, so the probe pass reads these between
+// its full reads (pub_contracts_warm.go). The full read walks every
+// live listing (430 ms on prod, usually to find nothing); this one
+// reads the few contracts stored since, through
+// pub_contracts_items_stored_idx. Run it with custom plans: a cached
+// generic plan walks every live listing by issue date instead.
+func (q *Queries) ListAbyssalProbeCandidatesSince(ctx context.Context, arg ListAbyssalProbeCandidatesSinceParams) ([]ListAbyssalProbeCandidatesSinceRow, error) {
+	rows, err := q.db.Query(ctx, listAbyssalProbeCandidatesSince, arg.StoredSince, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAbyssalProbeCandidatesSinceRow
+	for rows.Next() {
+		var i ListAbyssalProbeCandidatesSinceRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.TypeID,
+			&i.ContractID,
+			&i.Type,
+			&i.Price,
+			&i.RegionID,
+			&i.StartLocationID,
+			&i.DateExpired,
+			&i.FirstSeen,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAbyssalProbesByItems = `-- name: ListAbyssalProbesByItems :many
+SELECT item_id, type_id, is_dynamic, probed_at
+FROM abyssal_probes
+WHERE item_id = ANY($1::bigint[])
+`
+
+func (q *Queries) ListAbyssalProbesByItems(ctx context.Context, itemIds []int64) ([]AbyssalProbe, error) {
+	rows, err := q.db.Query(ctx, listAbyssalProbesByItems, itemIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AbyssalProbe
+	for rows.Next() {
+		var i AbyssalProbe
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.TypeID,
+			&i.IsDynamic,
+			&i.ProbedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAbyssalRangesForMutator = `-- name: ListAbyssalRangesForMutator :many
 
 SELECT mutator_type_id, attribute_id, min_mult, max_mult, sde_build
@@ -1390,6 +1925,56 @@ func (q *Queries) ListAbyssalRangesForMutator(ctx context.Context, mutatorTypeID
 			&i.MinMult,
 			&i.MaxMult,
 			&i.SdeBuild,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAbyssalRangesWithAttrForMutator = `-- name: ListAbyssalRangesWithAttrForMutator :many
+SELECT r.attribute_id, r.min_mult, r.max_mult,
+       COALESCE(NULLIF(a.display_name, ''), a.name, '')::text AS attr_label,
+       COALESCE(a.name, '')::text AS attr_name,
+       COALESCE(a.high_is_good, 1)::bigint AS high_is_good,
+       COALESCE(a.category_id, 0)::bigint AS attr_category_id
+FROM abyssal_ranges r
+LEFT JOIN sde_attribute_types a ON a.attribute_id = r.attribute_id
+WHERE r.mutator_type_id = $1
+ORDER BY r.attribute_id
+`
+
+type ListAbyssalRangesWithAttrForMutatorRow struct {
+	AttributeID    int64   `json:"attribute_id"`
+	MinMult        float64 `json:"min_mult"`
+	MaxMult        float64 `json:"max_mult"`
+	AttrLabel      string  `json:"attr_label"`
+	AttrName       string  `json:"attr_name"`
+	HighIsGood     int64   `json:"high_is_good"`
+	AttrCategoryID int64   `json:"attr_category_id"`
+}
+
+func (q *Queries) ListAbyssalRangesWithAttrForMutator(ctx context.Context, mutatorTypeID int64) ([]ListAbyssalRangesWithAttrForMutatorRow, error) {
+	rows, err := q.db.Query(ctx, listAbyssalRangesWithAttrForMutator, mutatorTypeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAbyssalRangesWithAttrForMutatorRow
+	for rows.Next() {
+		var i ListAbyssalRangesWithAttrForMutatorRow
+		if err := rows.Scan(
+			&i.AttributeID,
+			&i.MinMult,
+			&i.MaxMult,
+			&i.AttrLabel,
+			&i.AttrName,
+			&i.HighIsGood,
+			&i.AttrCategoryID,
 		); err != nil {
 			return nil, err
 		}
@@ -1561,6 +2146,47 @@ func (q *Queries) ListAbyssalSourcesForMutator(ctx context.Context, mutatorTypeI
 	return items, nil
 }
 
+const listAbyssalSourcesForResult = `-- name: ListAbyssalSourcesForResult :many
+SELECT DISTINCT m.applicable_type_id,
+       COALESCE(at.name, '')::text AS applicable_name
+FROM abyssal_mappings m
+LEFT JOIN sde_types at ON at.type_id = m.applicable_type_id
+WHERE m.resulting_type_id = $1
+ORDER BY applicable_name ASC, m.applicable_type_id ASC
+LIMIT $3::bigint OFFSET $2::bigint
+`
+
+type ListAbyssalSourcesForResultParams struct {
+	ResultingTypeID int64 `json:"resulting_type_id"`
+	RowOffset       int64 `json:"row_offset"`
+	RowLimit        int64 `json:"row_limit"`
+}
+
+type ListAbyssalSourcesForResultRow struct {
+	ApplicableTypeID int64  `json:"applicable_type_id"`
+	ApplicableName   string `json:"applicable_name"`
+}
+
+func (q *Queries) ListAbyssalSourcesForResult(ctx context.Context, arg ListAbyssalSourcesForResultParams) ([]ListAbyssalSourcesForResultRow, error) {
+	rows, err := q.db.Query(ctx, listAbyssalSourcesForResult, arg.ResultingTypeID, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAbyssalSourcesForResultRow
+	for rows.Next() {
+		var i ListAbyssalSourcesForResultRow
+		if err := rows.Scan(&i.ApplicableTypeID, &i.ApplicableName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAbyssalWeightAttributeIDs = `-- name: ListAbyssalWeightAttributeIDs :many
 SELECT DISTINCT attribute_id FROM abyssal_family_weights
 ORDER BY attribute_id
@@ -1613,104 +2239,6 @@ func (q *Queries) ListAllAbyssalFamilyWeights(ctx context.Context) ([]AbyssalFam
 			&i.AttributeID,
 			&i.Weight,
 			&i.PenaltyOnly,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listBlueprintCopyMedianCandidates = `-- name: ListBlueprintCopyMedianCandidates :many
-
-SELECT i.type_id AS type_id, i.runs AS runs,
-    percentile_cont(0.5) WITHIN GROUP (ORDER BY c.price) AS median_price,
-    COUNT(*) AS sample_count
-FROM pub_contract_items i
-JOIN pub_contracts c ON c.contract_id = i.contract_id
-WHERE c.type = 'item_exchange'
-  AND c.departed_at IS NULL
-  AND c.price > 0
-  AND i.is_included
-  AND i.is_blueprint_copy
-  AND i.runs IS NOT NULL AND i.runs > 0
-  AND i.quantity = 1
-  AND NOT EXISTS (SELECT 1 FROM pub_contract_items x
-                  WHERE x.contract_id = i.contract_id AND x.record_id <> i.record_id)
-GROUP BY i.type_id, i.runs
-HAVING COUNT(*) >= $1::bigint
-`
-
-type ListBlueprintCopyMedianCandidatesRow struct {
-	TypeID      int64         `json:"type_id"`
-	Runs        sql.NullInt64 `json:"runs"`
-	MedianPrice float64       `json:"median_price"`
-	SampleCount int64         `json:"sample_count"`
-}
-
-// ---------------------------------------------------------------------
-// Blueprint copy medians (schema 061): the worker's pass
-// distills the live corpus into one stored median ask per
-// (blueprint type, runs); the appraisal core reads the stored
-// rows and nothing else, and a copy line prices from them or
-// not at all.
-// ---------------------------------------------------------------------
-// The candidate medians over the live corpus: item-exchange
-// contracts whose ONE stored item row is an included copy
-// with known runs, asked above zero. A multi-line contract's
-// price is not a price for its copy, and a wanted copy was
-// never offered at the contract's price, so both stay out.
-// The minimum sample is the caller's: groups thinner than it
-// store nothing.
-func (q *Queries) ListBlueprintCopyMedianCandidates(ctx context.Context, minSample int64) ([]ListBlueprintCopyMedianCandidatesRow, error) {
-	rows, err := q.db.Query(ctx, listBlueprintCopyMedianCandidates, minSample)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListBlueprintCopyMedianCandidatesRow
-	for rows.Next() {
-		var i ListBlueprintCopyMedianCandidatesRow
-		if err := rows.Scan(
-			&i.TypeID,
-			&i.Runs,
-			&i.MedianPrice,
-			&i.SampleCount,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listBlueprintCopyMediansForTypes = `-- name: ListBlueprintCopyMediansForTypes :many
-SELECT type_id, runs, median_price, sample_count, computed_at
-FROM blueprint_copy_medians
-WHERE type_id = ANY($1::bigint[])
-`
-
-func (q *Queries) ListBlueprintCopyMediansForTypes(ctx context.Context, typeIds []int64) ([]BlueprintCopyMedian, error) {
-	rows, err := q.db.Query(ctx, listBlueprintCopyMediansForTypes, typeIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []BlueprintCopyMedian
-	for rows.Next() {
-		var i BlueprintCopyMedian
-		if err := rows.Scan(
-			&i.TypeID,
-			&i.Runs,
-			&i.MedianPrice,
-			&i.SampleCount,
-			&i.ComputedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1999,7 +2527,7 @@ const listPublicContractsDueAppraisal = `-- name: ListPublicContractsDueAppraisa
 
 SELECT contract_id FROM pub_contracts
 WHERE items_state = 'stored' AND departed_at IS NULL
-  AND (priced_at IS NULL OR priced_at < $1::timestamptz OR offered_cost IS NULL)
+  AND (priced_at IS NULL OR priced_at < $1::timestamptz OR offered_cost IS NULL OR offered_buy IS NULL)
 ORDER BY priced_at ASC NULLS FIRST, contract_id ASC
 LIMIT $2::bigint
 `
@@ -2041,7 +2569,7 @@ func (q *Queries) ListPublicContractsDueAppraisal(ctx context.Context, arg ListP
 const listPublicContractsPendingItems = `-- name: ListPublicContractsPendingItems :many
 
 SELECT contract_id, type FROM pub_contracts
-WHERE items_state = 'pending' AND departed_at IS NULL
+WHERE items_state = 'pending' AND departed_at IS NULL AND date_expired > now()
 ORDER BY date_issued DESC, contract_id DESC
 LIMIT $1
 `
@@ -2074,6 +2602,32 @@ func (q *Queries) ListPublicContractsPendingItems(ctx context.Context, limit int
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPublicStructureIDsIn = `-- name: ListPublicStructureIDsIn :many
+SELECT structure_id
+FROM public_structures
+WHERE structure_id = ANY($1::bigint[])
+`
+
+func (q *Queries) ListPublicStructureIDsIn(ctx context.Context, ids []int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listPublicStructureIDsIn, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var structure_id int64
+		if err := rows.Scan(&structure_id); err != nil {
+			return nil, err
+		}
+		items = append(items, structure_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -2234,6 +2788,15 @@ func (q *Queries) OpenAbyssalSightingsForContract(ctx context.Context, arg OpenA
 	return err
 }
 
+const pruneAbyssalItemValuesDaily = `-- name: PruneAbyssalItemValuesDaily :exec
+DELETE FROM abyssal_item_values_daily WHERE day < $1::date
+`
+
+func (q *Queries) PruneAbyssalItemValuesDaily(ctx context.Context, before time.Time) error {
+	_, err := q.db.Exec(ctx, pruneAbyssalItemValuesDaily, before)
+	return err
+}
+
 const refreshAbyssalSightingsForRegionCycle = `-- name: RefreshAbyssalSightingsForRegionCycle :exec
 INSERT INTO abyssal_sightings (
     item_id, contract_id, contract_type, price, region_id,
@@ -2299,8 +2862,8 @@ SELECT c.contract_id, c.region_id, c.type, c.issuer_id,
     c.start_location_id, c.end_location_id, c.date_issued,
     c.date_expired, c.days_to_complete, c.items_state,
     c.last_cycle, c.first_seen, c.last_seen,
-    c.offered_value, c.want_value, c.deal_ratio, c.priced_lines,
-    c.total_lines, c.tier_mix, c.priced_at,
+    c.offered_value, c.want_value, c.deal_ratio, c.deal_evidence, c.priced_lines,
+    c.total_lines, c.tier_mix, c.priced_at, c.offered_cost, c.want_cost,
     (SELECT COALESCE(MAX(b.amount), 0)::double precision FROM pub_contract_bids b
       WHERE b.contract_id = c.contract_id) AS top_bid,
     (SELECT COUNT(*) FROM pub_contract_bids b
@@ -2442,7 +3005,9 @@ WHERE c.departed_at IS NULL
                        AND COALESCE((a.percentiles ->> CAST(w.attribute_id AS text))::double precision, -1)
                              >= $37::double precision))))
   AND (NOT $38::boolean
-       OR (c.deal_ratio IS NOT NULL AND c.deal_ratio <= 0.85))
+       OR (c.deal_ratio IS NOT NULL
+           AND c.deal_ratio <= 0.85
+           AND c.deal_evidence IN ('order_book', 'confirmed_sale', 'likely_sale', 'abyssal')))
   AND (NOT $39::boolean
        OR c.start_location_id IN (SELECT station_id FROM sde_stations)
        OR c.start_location_id IN (SELECT structure_id FROM public_structures))
@@ -2470,9 +3035,9 @@ ORDER BY
        CASE WHEN c.type = 'courier' THEN c.reward ELSE c.price END END DESC NULLS LAST,
   CASE WHEN $42::text = 'margin_desc' THEN
        CASE WHEN c.type = 'courier' THEN c.offered_value - c.reward
-            ELSE c.offered_value - c.price END
+            ELSE COALESCE(c.offered_cost, c.offered_value) - c.price END
        END DESC NULLS LAST,
-  CASE WHEN $42::text = 'value_desc' THEN c.offered_value END DESC NULLS LAST,
+  CASE WHEN $42::text = 'value_desc' THEN COALESCE(c.offered_cost, c.offered_value) END DESC NULLS LAST,
   CASE WHEN $42::text = 'deal_asc' THEN c.deal_ratio END ASC NULLS LAST,
   CASE WHEN $42::text = 'expiry_asc' THEN c.date_expired END ASC NULLS LAST,
   CASE WHEN $42::text = 'reward_desc' THEN c.reward END DESC NULLS LAST,
@@ -2558,10 +3123,13 @@ type SearchPublicContractsRow struct {
 	OfferedValue        float64         `json:"offered_value"`
 	WantValue           float64         `json:"want_value"`
 	DealRatio           sql.NullFloat64 `json:"deal_ratio"`
+	DealEvidence        string          `json:"deal_evidence"`
 	PricedLines         int64           `json:"priced_lines"`
 	TotalLines          int64           `json:"total_lines"`
 	TierMix             string          `json:"tier_mix"`
 	PricedAt            sql.NullTime    `json:"priced_at"`
+	OfferedCost         sql.NullFloat64 `json:"offered_cost"`
+	WantCost            sql.NullFloat64 `json:"want_cost"`
 	TopBid              float64         `json:"top_bid"`
 	BidCount            int64           `json:"bid_count"`
 }
@@ -2652,10 +3220,13 @@ func (q *Queries) SearchPublicContracts(ctx context.Context, arg SearchPublicCon
 			&i.OfferedValue,
 			&i.WantValue,
 			&i.DealRatio,
+			&i.DealEvidence,
 			&i.PricedLines,
 			&i.TotalLines,
 			&i.TierMix,
 			&i.PricedAt,
+			&i.OfferedCost,
+			&i.WantCost,
 			&i.TopBid,
 			&i.BidCount,
 		); err != nil {
@@ -2807,20 +3378,32 @@ func (q *Queries) StampAbyssalSightingsDeparted(ctx context.Context, arg StampAb
 }
 
 const touchPublicContractsForItemIDs = `-- name: TouchPublicContractsForItemIDs :exec
-UPDATE pub_contracts SET priced_at = NULL
-WHERE departed_at IS NULL AND contract_id IN (
-    SELECT contract_id FROM pub_contract_items
-    WHERE item_id = ANY($1::bigint[]))
+WITH target AS (
+    SELECT c.contract_id FROM pub_contracts c
+    WHERE c.departed_at IS NULL AND c.priced_at IS NOT NULL
+      AND c.contract_id IN (
+        SELECT i.contract_id FROM pub_contract_items i
+        WHERE i.item_id = ANY($1::bigint[]))
+    ORDER BY c.contract_id
+    FOR UPDATE OF c
+)
+UPDATE pub_contracts p SET priced_at = NULL
+FROM target t
+WHERE p.contract_id = t.contract_id
 `
 
 // A fresh score or estimate makes the contracts holding the
 // item due for repricing on the next appraisal pass.
+// Rows are locked in contract id order, the order the sweep's page
+// upsert writes them in (publicContractPageParams), so the two cannot
+// deadlock; a contract already waiting for appraisal is left alone.
 func (q *Queries) TouchPublicContractsForItemIDs(ctx context.Context, itemIds []int64) error {
 	_, err := q.db.Exec(ctx, touchPublicContractsForItemIDs, itemIds)
 	return err
 }
 
 const updateAbyssalItemEstimate = `-- name: UpdateAbyssalItemEstimate :exec
+WITH u AS (
 UPDATE abyssal_items SET
     family              = $1::text,
     score               = $2::double precision,
@@ -2845,6 +3428,18 @@ UPDATE abyssal_items SET
     market_basis        = $21::text,
     scored_at           = $22::timestamptz
 WHERE item_id = $23::bigint
+RETURNING item_id, est_value, est_low, est_high, scored_at
+)
+INSERT INTO abyssal_item_values_daily AS d (item_id, day, value, low, high, range_low, range_high, updated_at)
+SELECT u.item_id, (u.scored_at AT TIME ZONE 'UTC')::date, u.est_value, u.est_value, u.est_value, u.est_low, u.est_high, u.scored_at
+FROM u WHERE u.est_value IS NOT NULL
+ON CONFLICT (item_id, day) DO UPDATE SET
+    value      = excluded.value,
+    low        = LEAST(d.low, excluded.value),
+    high       = GREATEST(d.high, excluded.value),
+    range_low  = excluded.range_low,
+    range_high = excluded.range_high,
+    updated_at = excluded.updated_at
 `
 
 type UpdateAbyssalItemEstimateParams struct {
@@ -2873,6 +3468,8 @@ type UpdateAbyssalItemEstimateParams struct {
 	ItemID             int64           `json:"item_id"`
 }
 
+// The item's estimate, and its day in the value history (schema
+// 240): the day's last value, low and high, and the last range.
 func (q *Queries) UpdateAbyssalItemEstimate(ctx context.Context, arg UpdateAbyssalItemEstimateParams) error {
 	_, err := q.db.Exec(ctx, updateAbyssalItemEstimate,
 		arg.Family,
@@ -2908,12 +3505,15 @@ SET offered_value = $1::double precision,
     want_value = $2::double precision,
     offered_cost = $3::double precision,
     want_cost = $4::double precision,
-    deal_ratio = $5::double precision,
-    priced_lines = $6::bigint,
-    total_lines = $7::bigint,
-    tier_mix = $8::text,
-    priced_at = $9::timestamptz
-WHERE contract_id = $10::bigint
+    offered_buy = $5::double precision,
+    want_buy = $6::double precision,
+    deal_ratio = $7::double precision,
+    deal_evidence = $8::text,
+    priced_lines = $9::bigint,
+    total_lines = $10::bigint,
+    tier_mix = $11::text,
+    priced_at = $12::timestamptz
+WHERE contract_id = $13::bigint
 `
 
 type UpdatePublicContractAppraisalParams struct {
@@ -2921,7 +3521,10 @@ type UpdatePublicContractAppraisalParams struct {
 	WantValue    float64         `json:"want_value"`
 	OfferedCost  float64         `json:"offered_cost"`
 	WantCost     float64         `json:"want_cost"`
+	OfferedBuy   float64         `json:"offered_buy"`
+	WantBuy      float64         `json:"want_buy"`
 	DealRatio    sql.NullFloat64 `json:"deal_ratio"`
+	DealEvidence string          `json:"deal_evidence"`
 	PricedLines  int64           `json:"priced_lines"`
 	TotalLines   int64           `json:"total_lines"`
 	TierMix      string          `json:"tier_mix"`
@@ -2935,7 +3538,10 @@ func (q *Queries) UpdatePublicContractAppraisal(ctx context.Context, arg UpdateP
 		arg.WantValue,
 		arg.OfferedCost,
 		arg.WantCost,
+		arg.OfferedBuy,
+		arg.WantBuy,
 		arg.DealRatio,
+		arg.DealEvidence,
 		arg.PricedLines,
 		arg.TotalLines,
 		arg.TierMix,
@@ -2945,30 +3551,46 @@ func (q *Queries) UpdatePublicContractAppraisal(ctx context.Context, arg UpdateP
 	return err
 }
 
-const updatePublicContractItemAppraisal = `-- name: UpdatePublicContractItemAppraisal :exec
-UPDATE pub_contract_items
-SET unit_price = $1::double precision,
-    line_value = $2::double precision,
-    price_tier = $3::text,
-    price_asof = $4::timestamptz
-WHERE record_id = $5::bigint
+const updatePublicContractItemAppraisals = `-- name: UpdatePublicContractItemAppraisals :exec
+UPDATE pub_contract_items i
+SET unit_price = n.unit_price, line_value = n.line_value,
+    price_tier = n.price_tier, price_asof = n.price_asof
+FROM (
+    SELECT u.record_id, u.price_tier,
+        CASE WHEN u.priced THEN u.unit_price END AS unit_price,
+        CASE WHEN u.priced THEN u.line_value END AS line_value,
+        CASE WHEN u.priced THEN u.price_asof END AS price_asof
+    FROM (
+        SELECT unnest($1::bigint[]) AS record_id, unnest($2::boolean[]) AS priced,
+            unnest($3::float8[]) AS unit_price, unnest($4::float8[]) AS line_value,
+            unnest($5::timestamptz[]) AS price_asof, unnest($6::text[]) AS price_tier
+    ) u
+) n
+WHERE i.record_id = n.record_id
+  AND (i.unit_price, i.line_value, i.price_tier, i.price_asof)
+      IS DISTINCT FROM (n.unit_price, n.line_value, n.price_tier, n.price_asof)
 `
 
-type UpdatePublicContractItemAppraisalParams struct {
-	UnitPrice sql.NullFloat64 `json:"unit_price"`
-	LineValue sql.NullFloat64 `json:"line_value"`
-	PriceTier string          `json:"price_tier"`
-	PriceAsof sql.NullTime    `json:"price_asof"`
-	RecordID  int64           `json:"record_id"`
+type UpdatePublicContractItemAppraisalsParams struct {
+	RecordIds  []int64     `json:"record_ids"`
+	Priced     []bool      `json:"priced"`
+	UnitPrices []float64   `json:"unit_prices"`
+	LineValues []float64   `json:"line_values"`
+	PriceAsofs []time.Time `json:"price_asofs"`
+	PriceTiers []string    `json:"price_tiers"`
 }
 
-func (q *Queries) UpdatePublicContractItemAppraisal(ctx context.Context, arg UpdatePublicContractItemAppraisalParams) error {
-	_, err := q.db.Exec(ctx, updatePublicContractItemAppraisal,
-		arg.UnitPrice,
-		arg.LineValue,
-		arg.PriceTier,
-		arg.PriceAsof,
-		arg.RecordID,
+// One contract's priced lines in one statement (a statement per line
+// was millions of calls a day). An unpriced line (priced false)
+// stores no price; a line already stored as priced is not written.
+func (q *Queries) UpdatePublicContractItemAppraisals(ctx context.Context, arg UpdatePublicContractItemAppraisalsParams) error {
+	_, err := q.db.Exec(ctx, updatePublicContractItemAppraisals,
+		arg.RecordIds,
+		arg.Priced,
+		arg.UnitPrices,
+		arg.LineValues,
+		arg.PriceAsofs,
+		arg.PriceTiers,
 	)
 	return err
 }

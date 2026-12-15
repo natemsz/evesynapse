@@ -50,6 +50,26 @@ func (q *Queries) GetFitRating(ctx context.Context, arg GetFitRatingParams) (Get
 	return i, err
 }
 
+const getFittingPageSource = `-- name: GetFittingPageSource :one
+SELECT id, items_json, updated_at FROM local_fittings
+WHERE id = $1 AND (is_public OR share_token <> '') AND NOT is_draft
+`
+
+type GetFittingPageSourceRow struct {
+	ID        int64     `json:"id"`
+	ItemsJson string    `json:"items_json"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GetFittingPageSource reads what a public or link-shared fit's page
+// is built from.
+func (q *Queries) GetFittingPageSource(ctx context.Context, id int64) (GetFittingPageSourceRow, error) {
+	row := q.db.QueryRow(ctx, getFittingPageSource, id)
+	var i GetFittingPageSourceRow
+	err := row.Scan(&i.ID, &i.ItemsJson, &i.UpdatedAt)
+	return i, err
+}
+
 const getPublicFitPage = `-- name: GetPublicFitPage :one
 SELECT fit_id, fit_updated_at, sde_stamp, complete, built_at, body
 FROM public_fit_pages WHERE fit_id = $1
@@ -314,7 +334,7 @@ const listPublicFitsNeedingPages = `-- name: ListPublicFitsNeedingPages :many
 SELECT lf.id, lf.items_json, lf.updated_at
 FROM local_fittings lf
 LEFT JOIN public_fit_pages p ON p.fit_id = lf.id
-WHERE (lf.is_public OR lf.is_anonymous) AND NOT lf.is_draft
+WHERE (lf.is_public OR lf.share_token <> '') AND NOT lf.is_draft
   AND (p.fit_id IS NULL
     OR p.fit_updated_at <> lf.updated_at
     OR p.sde_stamp <> $1::text
@@ -334,10 +354,10 @@ type ListPublicFitsNeedingPagesRow struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-// ListPublicFitsNeedingPages lists public fits whose stored page is
-// missing, built from an older version of the fit or of the static
-// data, or built incomplete more than ten minutes ago. Missing pages
-// come first, then the most recently updated fits.
+// ListPublicFitsNeedingPages lists public and link-shared fits whose
+// stored page is missing, built from an older version of the fit or
+// of the static data, or built incomplete more than ten minutes ago.
+// Missing pages come first, then the most recently updated fits.
 func (q *Queries) ListPublicFitsNeedingPages(ctx context.Context, arg ListPublicFitsNeedingPagesParams) ([]ListPublicFitsNeedingPagesRow, error) {
 	rows, err := q.db.Query(ctx, listPublicFitsNeedingPages, arg.SdeStamp, arg.Rlimit)
 	if err != nil {
@@ -359,12 +379,14 @@ func (q *Queries) ListPublicFitsNeedingPages(ctx context.Context, arg ListPublic
 }
 
 const listPublicHubStats = `-- name: ListPublicHubStats :many
-SELECT m.region_id, m.best_sell, m.best_buy,
+SELECT p.region_id, p.ask_best AS best_sell, p.bid_best AS best_buy,
        COALESCE(r.name, '')::text AS region_name
-FROM market_region_stats m
-LEFT JOIN sde_regions r ON r.region_id = m.region_id
-WHERE m.type_id = $1
-ORDER BY m.region_id
+FROM market_item_prices p
+LEFT JOIN sde_regions r ON r.region_id = p.region_id
+WHERE p.type_id = $1
+  AND p.source = 'region_microstructure'
+  AND (p.ask_best > 0 OR p.bid_best > 0)
+ORDER BY p.region_id
 `
 
 type ListPublicHubStatsRow struct {
@@ -374,6 +396,9 @@ type ListPublicHubStatsRow struct {
 	RegionName string  `json:"region_name"`
 }
 
+// One type's best sell and buy orders at each region's hub, from the
+// engine (market_item_prices ask_best and bid_best: the hub scope,
+// bait bids removed), for the public item page and its card.
 func (q *Queries) ListPublicHubStats(ctx context.Context, typeID int64) ([]ListPublicHubStatsRow, error) {
 	rows, err := q.db.Query(ctx, listPublicHubStats, typeID)
 	if err != nil {

@@ -31,6 +31,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"slices"
 	"strconv"
@@ -363,6 +364,7 @@ type Client struct {
 	callsByHour   map[int64]int64
 	callsTotal    int64
 	callsByFamily map[string]*FamilyCount
+	callsByRoute  map[RouteStatus]int64
 
 	// In-process cache of EVE type ID → name (backed by the
 	// type_names table).
@@ -753,6 +755,7 @@ type MarketOrder struct {
 	Price        float64 `json:"price"`
 	VolumeTotal  int64   `json:"volume_total"`
 	VolumeRemain int64   `json:"volume_remain"`
+	MinVolume    int64   `json:"min_volume"`
 	Range        string  `json:"range"`
 	Issued       string  `json:"issued"`
 	Duration     int     `json:"duration"`
@@ -1940,6 +1943,10 @@ func isTransportError(err error) bool {
 	if errors.As(err, &se) || errors.Is(err, ErrErrorLimit) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return false
 	}
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		return false
+	}
 	return true
 }
 
@@ -1972,7 +1979,7 @@ func (c *Client) sendOnce(ctx context.Context, hc *http.Client, method, accessTo
 		return nil, nil, 0, err
 	}
 	c.noteCall()
-	defer func() { c.noteCallOutcome(path, err) }()
+	defer func() { c.noteCallOutcome(method, path, status, err) }()
 	var reqBody io.Reader
 	if raw != nil {
 		reqBody = bytes.NewReader(raw)
@@ -3194,12 +3201,10 @@ func (c *Client) TypeName(ctx context.Context, id int64) string {
 // returned for everything requested; uncached IDs are fetched from
 // ESI, at most maxTypeNameLookups per call, and persisted. Names
 // that can't be resolved are simply absent from the result.
-func (c *Client) ResolveTypeNames(ctx context.Context, ids []int64) map[int64]string {
-	out := make(map[int64]string, len(ids))
-
-	// Dedupe, keep order for the lookup budget.
+// dedupePositiveIDs returns positive IDs in first-seen order.
+func dedupePositiveIDs(ids []int64) []int64 {
 	seen := make(map[int64]bool, len(ids))
-	var todo []int64
+	todo := make([]int64, 0, len(ids))
 	for _, id := range ids {
 		if id <= 0 || seen[id] {
 			continue
@@ -3207,17 +3212,29 @@ func (c *Client) ResolveTypeNames(ctx context.Context, ids []int64) map[int64]st
 		seen[id] = true
 		todo = append(todo, id)
 	}
+	return todo
+}
 
-	c.typeNamesMu.RLock()
+// lookupCached splits deduplicated positive IDs into cache hits and misses
+// while holding mu.
+func lookupCached[V any](mu sync.Locker, cache map[int64]V, ids []int64) (map[int64]V, []int64) {
+	todo := dedupePositiveIDs(ids)
+	out := make(map[int64]V, len(todo))
 	var missing []int64
+	mu.Lock()
 	for _, id := range todo {
-		if name, ok := c.typeNames[id]; ok {
-			out[id] = name
+		if v, ok := cache[id]; ok {
+			out[id] = v
 		} else {
 			missing = append(missing, id)
 		}
 	}
-	c.typeNamesMu.RUnlock()
+	mu.Unlock()
+	return out, missing
+}
+
+func (c *Client) ResolveTypeNames(ctx context.Context, ids []int64) map[int64]string {
+	out, missing := lookupCached(c.typeNamesMu.RLocker(), c.typeNames, ids)
 
 	// The SDE tables are the primary source; the type_names
 	// drip-feed table is only a fallback overlay now.
@@ -3359,28 +3376,7 @@ const maxTypeGroupLookups = 60
 // ESI, bounded per call. Types whose group can't be resolved are
 // absent from the result.
 func (c *Client) ResolveTypeGroups(ctx context.Context, ids []int64) map[int64]int64 {
-	out := make(map[int64]int64, len(ids))
-
-	seen := make(map[int64]bool, len(ids))
-	var todo []int64
-	for _, id := range ids {
-		if id <= 0 || seen[id] {
-			continue
-		}
-		seen[id] = true
-		todo = append(todo, id)
-	}
-
-	c.typeGroupsMu.RLock()
-	var missing []int64
-	for _, id := range todo {
-		if gid, ok := c.typeGroups[id]; ok {
-			out[id] = gid
-		} else {
-			missing = append(missing, id)
-		}
-	}
-	c.typeGroupsMu.RUnlock()
+	out, missing := lookupCached(c.typeGroupsMu.RLocker(), c.typeGroups, ids)
 
 	var fetch []int64
 	for _, id := range missing {
@@ -3424,21 +3420,7 @@ const maxGroupNameLookups = 40
 // unresolved groups are absent from the result and the caller
 // falls back to "Group #<id>".
 func (c *Client) ResolveGroupNames(ctx context.Context, ids []int64) map[int64]string {
-	out := make(map[int64]string, len(ids))
-
-	c.groupNamesMu.Lock()
-	var missing []int64
-	for _, id := range ids {
-		if id <= 0 {
-			continue
-		}
-		if name, ok := c.groupNames[id]; ok {
-			out[id] = name
-		} else {
-			missing = append(missing, id)
-		}
-	}
-	c.groupNamesMu.Unlock()
+	out, missing := lookupCached(&c.groupNamesMu, c.groupNames, ids)
 
 	var fetch []int64
 	for _, id := range missing {

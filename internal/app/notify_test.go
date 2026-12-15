@@ -246,8 +246,9 @@ func TestNotifyKindSwitchedOff(t *testing.T) {
 }
 
 // TestNotifyWatchListIsAStandingState: a watched price past its
-// threshold is announced when it gets there, not on every pass while
-// it stays, and again if it comes back inside and leaves once more.
+// threshold is announced when it gets there, then at most once a week
+// in that direction: again inside the week only on a reversal or a
+// further full threshold past the value it alerted at.
 func TestNotifyWatchListIsAStandingState(t *testing.T) {
 	f := newNotifyFixture(t)
 	now := notifyT0
@@ -257,46 +258,63 @@ func TestNotifyWatchListIsAStandingState(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	f.watchStat(forge, typeID, 1)
-	if n := f.pass(now); n != 0 {
-		t.Fatalf("a quiet price: %d notification(s) %q", n, f.titles())
+	step := func(at time.Duration, chg7, mark float64, want int, why string) {
+		t.Helper()
+		f.watchStat(forge, typeID, chg7)
+		f.watchMark(forge, typeID, mark)
+		if n := f.pass(now.Add(at)); n != want {
+			t.Fatalf("%s: %d notification(s), want %d; all: %q", why, n, want, f.titles())
+		}
 	}
-	// It jumps 30% in a week.
-	f.watchStat(forge, typeID, 30)
-	if n := f.pass(now.Add(time.Minute)); n != 1 {
-		t.Fatalf("after the jump: %d notification(s) %q, want 1", n, f.titles())
+	step(0, 1, 100, 0, "a quiet price")
+	step(time.Minute, 30, 100, 1, "it jumps 30% in a week")
+	if got := f.titles()[0]; !strings.Contains(got, "past your 10.0% watch") {
+		t.Fatalf("the threshold is worded with a sign or not at all: %q", got)
 	}
-	f.wantTitles("jump", "watch: ")
-	if n := f.pass(now.Add(2 * time.Minute)); n != 0 {
-		t.Fatalf("still past the threshold: announced again (%q)", f.titles())
+	step(2*time.Minute, 37, 100, 0, "still past the threshold, the figure growing")
+	// The 7-day figure hovers back and forth across the threshold while
+	// the price stays put: one alert a week, not one per crossing.
+	step(3*time.Minute, 0.7, 100, 0, "it settles")
+	step(4*time.Minute, 34, 100, 0, "it crosses again at the same price inside the week")
+	step(5*time.Minute, 34, 105, 0, "half a threshold past the alerted value")
+	step(6*time.Minute, 40, 111, 1, "a further full threshold past the alerted value")
+	step(7*time.Minute, -20, 95, 1, "a reversal")
+	step(8*time.Minute, -25, 93, 0, "the reversal standing")
+	step(8*24*time.Hour, -22, 93, 1, "still down a week after the last alert")
+}
+
+// watchStat sets a watched item's estimated value and its stored 7-day
+// value move (market_value_moves), swept now: what watchMove and the
+// watch alerts read.
+func (f *notifyFixture) watchStat(regionID, typeID int64, chg7 float64) {
+	f.t.Helper()
+	for _, stmt := range []string{
+		`INSERT INTO market_region_stats (region_id, type_id, best_sell, updated_at, swept_at)
+		 VALUES ($1, $2, 100, now(), now())
+		 ON CONFLICT (region_id, type_id) DO UPDATE SET swept_at = excluded.swept_at`,
+		`INSERT INTO market_item_prices (region_id, type_id, buy, sell, mark, raw_best_buy, raw_best_sell, h_sell, h_buy, h_mid,
+		 flow_alpha, sell_trust, buy_trust, sell_near_orders, buy_near_orders, daily_volume_14d, confidence, source, updated_at)
+		 VALUES ($1, $2, 95, 100, 100, 95, 100, 0, 0, 0, 0.5, 0.5, 0.5, 3, 3, 10, 'medium', 'region_microstructure', now())
+		 ON CONFLICT (region_id, type_id) DO NOTHING`,
+	} {
+		if _, err := f.app.pool.Exec(f.ctx, stmt, regionID, typeID); err != nil {
+			f.t.Fatal(err)
+		}
 	}
-	// The figure moves on while it stays past the threshold: the same alert.
-	f.watchStat(forge, typeID, 37)
-	if n := f.pass(now.Add(150 * time.Second)); n != 0 {
-		t.Fatalf("the move growing from 30%% to 37%% was announced as a new alert: %q", f.titles())
-	}
-	// It settles: the price is about where it was a week before.
-	f.watchStat(forge, typeID, 0.7)
-	if n := f.pass(now.Add(3 * time.Minute)); n != 0 {
-		t.Fatalf("the price settling was announced: %q", f.titles())
-	}
-	// And jumps again: a new alert.
-	f.watchStat(forge, typeID, 34)
-	if n := f.pass(now.Add(4 * time.Minute)); n != 1 {
-		t.Fatalf("after a second jump: %d new notification(s), want 1; all: %q", n, f.titles())
+	if _, err := f.app.pool.Exec(f.ctx, `INSERT INTO market_value_moves (region_id, type_id, chg_7d, updated_at)
+		VALUES ($1, $2, $3, now())
+		ON CONFLICT (region_id, type_id) DO UPDATE SET chg_7d = excluded.chg_7d`,
+		regionID, typeID, chg7); err != nil {
+		f.t.Fatal(err)
 	}
 }
 
-// watchStat sets a watched item's stored typical ask and its 7-day
-// change (sell_chg_7d), swept now: what watchMove and the watch alerts
-// read.
-func (f *notifyFixture) watchStat(regionID, typeID int64, chg7 float64) {
+// watchMark sets a watched item's estimated value (the mark the watch
+// alerts remember).
+func (f *notifyFixture) watchMark(regionID, typeID int64, mark float64) {
 	f.t.Helper()
-	if _, err := f.app.pool.Exec(f.ctx, `INSERT INTO market_region_stats
-		(region_id, type_id, typical_sell, sell_chg_7d, updated_at, swept_at)
-		VALUES ($1, $2, 100, $3, now(), now())
-		ON CONFLICT (region_id, type_id) DO UPDATE SET sell_chg_7d = excluded.sell_chg_7d, swept_at = excluded.swept_at`,
-		regionID, typeID, chg7); err != nil {
+	if _, err := f.app.pool.Exec(f.ctx, `UPDATE market_item_prices SET mark = $3 WHERE region_id = $1 AND type_id = $2`,
+		regionID, typeID, mark); err != nil {
 		f.t.Fatal(err)
 	}
 }

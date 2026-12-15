@@ -12,7 +12,7 @@
   <p class="prose">Set target stock levels for the items you trade. The planner compares each target against your open sell orders, shows the shortfall, and estimates the restock cost at the market sell prices of the region you pick.</p>
 </div>
 
-<div class="l-panel mk-filters">
+<div class="l-panel l-focus mk-filters">
   <div class="region-pick"><span class="field-label">Pricing region</span>{{template "regionselector" $s.Picker}}</div>
 </div>
 
@@ -47,7 +47,7 @@
     <tbody>
     {{range $s.Rows}}
       <tr>
-        <td><span class="mk-item"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg"><a href="{{.URL}}">{{.Name}}</a></span></td>
+        <td>{{template "ui-item" ((itemRef .TypeID .Name).Link .URL)}}</td>
         <td class="mt-num">{{.TargetQty}}</td>
         <td class="mt-num">{{.ListedQty}}</td>
         <td class="mt-num">{{.Shortfall}}</td>

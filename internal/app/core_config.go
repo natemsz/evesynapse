@@ -109,13 +109,13 @@ type Config struct {
 	ranviaCacheDir           string         // RANVIA_CACHE_DIR, else systemd's CACHE_DIRECTORY: where Ranvia keeps its encrypted engine between starts
 	ranviaLogRefusals        bool           // RANVIA_LOG_REFUSALS=1: log each request Ranvia refuses, checks or slows
 	hubBookDir               string         // systemd's CACHE_DIRECTORY: where hub order books wait across a restart; "" keeps them in memory only
+	heapProfileDir           string         // where automatic heap profiles are written when heap use crosses the memory limit
 	lowRAMMode               bool           // LOW_RAM_MODE=1: low-RAM installs serve search from SQL with no in-memory search index (search_index.go); the derived-pack snapshot joins it when built
 	sdeAPIURL                string         // CCP's SDE API base URL, tenant included
 	fuzzworkBaseURL          string         // Fuzzwork market aggregate base URL (fallback prices)
 	killfeedBaseURL          string         // zKillboard R2Z2 killmail stream base URL (killfeed.go)
 	killfeedOff              bool           // KILLFEED=off: no public killmail stream
 	zkillAPIBaseURL          string         // zKillboard history API base URL (pilot_activity.go)
-	killArchiveBaseURL       string         // daily killmail archives (killboard_archive.go)
 	pilotBackfillOff         bool           // PILOT_BACKFILL=off: no pilot history backfills
 	residueOff               bool           // RESIDUE_MODEL=off: no residue step (residue_model.go)
 	intelTaggerOff           bool           // INTEL_TAGGER=off: read intel without the classifier (intel_tagger.go)
@@ -153,21 +153,23 @@ type Config struct {
 	discordBotTokenWrapped     string
 	metaAIKeyOCIID             string
 	metaAIKeyWrapped           string
-	signUp                     signUpPolicy // EVE_ALLOWED_*_IDS: who may create an account (empty = anyone)
-	esiContact                 string       // ESI_CONTACT: how CCP can reach the operator, sent in the User-Agent
-	statusOrigin               string       // STATUS_PAGE_ORIGIN: the status page's origin, the one site a browser may read /status.json from (core_status.go)
-	logLevel                   string       // LOG_LEVEL: debug, info (default), warn or error
-	logFormat                  string       // LOG_FORMAT: text (default) or json
+	signUp                     signUpPolicy      // EVE_ALLOWED_*_IDS + EVE_ALLOWED_ENFORCE: who may create/keep an account
+	publicTools                publicToolsPolicy // PUBLIC_TOOLS / PUBLIC_TOOLS_DISABLED: anonymous tool lockdown
+	esiContact                 string            // ESI_CONTACT: how CCP can reach the operator, sent in the User-Agent
+	statusOrigin               string            // STATUS_PAGE_ORIGIN: the status page's origin, the one site a browser may read /status.json from (core_status.go)
+	logLevel                   string            // LOG_LEVEL: debug, info (default), warn or error
+	logFormat                  string            // LOG_FORMAT: text (default) or json
 
 	// Trade ideas (tradeideas.go): a model asked about the Forge
-	// spread-scanner rows every so often. Meta's Muse Wonder when
-	// MODEL_API_KEY is set (tradeideas_meta.go), else Gemma on
-	// Cloudflare Workers AI with the account ID and token. Neither
-	// configured means the feature stays off; a key or token never
-	// leaves the Authorization header or the logs.
+	// spread-scanner rows every so often. Gemini when MODEL_API_KEY is
+	// a Google AI Studio key (AQ. or AIza), Meta's Muse Wonder for any other
+	// key, else Gemma on Cloudflare Workers AI with the account ID and
+	// token. Neither configured means the feature stays off; a key or
+	// token never leaves its auth header or reaches the logs.
 	cloudflareAccountID string // CLOUDFLARE_ACCOUNT_ID
 	cloudflareAuthToken string // CLOUDFLARE_AUTH_TOKEN
 	metaAIKey           string // MODEL_API_KEY
+	geminiModel         string // GEMINI_MODEL, empty for the default
 
 	// noWorker builds the application without its background worker:
 	// one-shot commands (-populate-names) that share the database
@@ -176,7 +178,7 @@ type Config struct {
 }
 
 // TradeIdeasConfigured reports whether the trade-ideas refresh
-// can run: a Meta API key, or both the Cloudflare account ID (the
+// can run: a model API key (Gemini or Meta), or both the Cloudflare account ID (the
 // URL) and token (the Authorization header).
 func (c Config) TradeIdeasConfigured() bool {
 	return c.MetaAIKey() != "" || (c.cloudflareAccountID != "" && c.cloudflareAuthToken != "")
@@ -339,22 +341,6 @@ func (c Config) KillfeedBaseURL() string {
 // (the tests') never reaches the real stream.
 func (c Config) KillfeedEnabled() bool { return !c.killfeedOff && c.killfeedBaseURL != "" }
 
-// defaultKillArchiveBaseURL is EVE Ref's daily killmail archives:
-// one file a day of CCP's killmails, attackers included, from
-// 2007-12-05 on.
-const defaultKillArchiveBaseURL = "https://data.everef.net/killmails"
-
-// KillArchiveBaseURL returns the archives' base URL without a
-// trailing slash. KILL_ARCHIVE_BASE_URL=off turns the archive
-// restore off, and a Config not built by LoadConfig (the tests')
-// leaves it off.
-func (c Config) KillArchiveBaseURL() string {
-	if c.killArchiveBaseURL == "off" {
-		return ""
-	}
-	return strings.TrimSuffix(c.killArchiveBaseURL, "/")
-}
-
 // defaultZKillAPIBaseURL is zKillboard's history API: filtered
 // killmail queries, a pilot's kills and losses among them.
 const defaultZKillAPIBaseURL = "https://zkillboard.com/api/"
@@ -444,13 +430,13 @@ func LoadConfig() (Config, error) {
 		ranviaURL:                  strings.TrimSpace(os.Getenv("RANVIA_URL")),
 		ranviaCacheDir:             ranviaCacheDir(),
 		hubBookDir:                 hubBookDir(),
+		heapProfileDir:             heapProfileDir(),
 		ranviaLogRefusals:          os.Getenv("RANVIA_LOG_REFUSALS") == "1",
 		sdeAPIURL:                  getenvDefault("EVE_SDE_API_URL", defaultSDEAPIURL),
 		fuzzworkBaseURL:            getenvDefault("EVE_FUZZWORK_BASE_URL", defaultFuzzworkBaseURL),
 		killfeedBaseURL:            getenvDefault("KILLFEED_BASE_URL", defaultKillfeedBaseURL),
 		killfeedOff:                strings.EqualFold(strings.TrimSpace(os.Getenv("KILLFEED")), "off"),
 		zkillAPIBaseURL:            getenvDefault("ZKILL_API_BASE_URL", defaultZKillAPIBaseURL),
-		killArchiveBaseURL:         getenvDefault("KILL_ARCHIVE_BASE_URL", defaultKillArchiveBaseURL),
 		pilotBackfillOff:           strings.EqualFold(strings.TrimSpace(os.Getenv("PILOT_BACKFILL")), "off"),
 		residueOff:                 strings.EqualFold(strings.TrimSpace(os.Getenv("RESIDUE_MODEL")), "off"),
 		intelTaggerOff:             strings.EqualFold(strings.TrimSpace(os.Getenv("INTEL_TAGGER")), "off"),
@@ -479,11 +465,13 @@ func LoadConfig() (Config, error) {
 		metaAIKeyOCIID:             os.Getenv("MODEL_API_KEY_OCI_SECRET_ID"),
 		metaAIKeyWrapped:           os.Getenv("MODEL_API_KEY_WRAPPED"),
 		signUp:                     loadSignUpPolicy(os.Getenv),
+		publicTools:                loadPublicToolsPolicy(os.Getenv),
 		esiContact:                 os.Getenv("ESI_CONTACT"),
 		statusOrigin:               parseStatusOrigin(os.Getenv("STATUS_PAGE_ORIGIN")),
 		cloudflareAccountID:        strings.TrimSpace(os.Getenv("CLOUDFLARE_ACCOUNT_ID")),
 		cloudflareAuthToken:        strings.TrimSpace(os.Getenv("CLOUDFLARE_AUTH_TOKEN")),
 		metaAIKey:                  strings.TrimSpace(os.Getenv("MODEL_API_KEY")),
+		geminiModel:                strings.TrimSpace(os.Getenv("GEMINI_MODEL")),
 		logLevel:                   os.Getenv("LOG_LEVEL"),
 		logFormat:                  os.Getenv("LOG_FORMAT"),
 		pushPublicKey:              os.Getenv("VAPID_PUBLIC_KEY"),
@@ -549,19 +537,33 @@ func (c Config) esiUserAgent() string {
 // three lists empty means anyone who can reach the site and sign in
 // with EVE; otherwise a new account needs a character that is
 // listed itself, or whose corporation or alliance is.
+const (
+	enforceOff    = ""
+	enforcePark   = "park"
+	enforceBlock  = "block"
+	enforceRemove = "remove"
+)
+
 type signUpPolicy struct {
 	characterIDs   map[int64]bool // EVE_ALLOWED_CHARACTER_IDS
 	corporationIDs map[int64]bool // EVE_ALLOWED_CORPORATION_IDS
 	allianceIDs    map[int64]bool // EVE_ALLOWED_ALLIANCE_IDS
-	// err is a list that was set but could not be read. A
-	// restriction the operator asked for must never quietly turn
-	// into "anyone", so New refuses to start on it.
+	enforce        string         // EVE_ALLOWED_ENFORCE: off, park, block, or remove
+	// err is a list or enforcement mode that was set but could not be
+	// read. A restriction the operator asked for must never quietly
+	// turn into "anyone", so New refuses to start on it.
 	err error
 }
 
 // restricted reports whether any list limits who may sign up.
 func (p signUpPolicy) restricted() bool {
 	return len(p.characterIDs)+len(p.corporationIDs)+len(p.allianceIDs) > 0
+}
+
+// enforcing reports whether ongoing membership checks run for
+// existing accounts (requires at least one EVE_ALLOWED_*_IDS list).
+func (p signUpPolicy) enforcing() bool {
+	return p.restricted() && p.enforce != enforceOff
 }
 
 func loadSignUpPolicy(getenv func(string) string) signUpPolicy {
@@ -579,6 +581,16 @@ func loadSignUpPolicy(getenv func(string) string) signUpPolicy {
 			p.err = fmt.Errorf("%s: %w", list.name, err)
 		}
 		*list.into = ids
+	}
+	switch mode := strings.ToLower(strings.TrimSpace(getenv("EVE_ALLOWED_ENFORCE"))); mode {
+	case "", "off":
+		p.enforce = enforceOff
+	case enforcePark, enforceBlock, enforceRemove:
+		p.enforce = mode
+	default:
+		if p.err == nil {
+			p.err = fmt.Errorf("EVE_ALLOWED_ENFORCE: invalid value %q (want off, park, block, or remove)", mode)
+		}
 	}
 	return p
 }
@@ -731,6 +743,16 @@ func hubBookDir() string {
 		return filepath.Join(strings.SplitN(dir, ":", 2)[0], "market")
 	}
 	return ""
+}
+
+// heapProfileDir is the profiles folder in the cache directory systemd
+// gives the service (CacheDirectory=), or a folder under os.TempDir()
+// without one.
+func heapProfileDir() string {
+	if dir := strings.TrimSpace(os.Getenv("CACHE_DIRECTORY")); dir != "" {
+		return filepath.Join(strings.SplitN(dir, ":", 2)[0], "profiles")
+	}
+	return filepath.Join(os.TempDir(), "evesynapse-profiles")
 }
 
 // ranviaCacheDir is RANVIA_CACHE_DIR, else the cache directory

@@ -37,7 +37,6 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
-	"evesynapse/internal/fitview"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/piplan"
 	"github.com/jackc/pgx/v5"
@@ -198,6 +197,7 @@ func (s *demoSeed) resolve(ctx context.Context) error {
 		"1MN Afterburner II", "Medium Shield Extender II", "200mm AutoCannon II",
 		"125mm Gatling AutoCannon II", "Heavy Missile Launcher II",
 		"Warp Scrambler II", "Stasis Webifier II", "Small Armor Repairer II",
+		"Abyssal Warp Scrambler", "Gravid Warp Scrambler Mutaplasmid",
 		"Energized Adaptive Nano Membrane II", "Strip Miner I", "Mining Laser Upgrade II",
 		"Hobgoblin II", "Warrior II", "Republic Fleet EMP S", "Fusion S", "Scourge Heavy Missile",
 		// Materials and trade goods.
@@ -236,7 +236,10 @@ func (s *demoSeed) resolve(ctx context.Context) error {
 		"Power Grid Management", "Navigation", "Afterburner", "Trade", "Retail",
 		"Broker Relations", "Accounting", "Cybernetics", "Biology",
 		"Capital Industrial Ships",
+		// The corp refinery and its running reactions.
+		"Tatara", "Hexite", "Hexite Reaction Formula", "Ferrogel", "Ferrogel Reaction Formula",
 	}
+	wanted = append(wanted, demoFitTypeNames()...)
 	// Every wanted type in two queries (the SDE table, then
 	// the name cache for what it lacks) instead of up to two
 	// queries per name.
@@ -352,6 +355,14 @@ func (s *demoSeed) wipe(ctx context.Context) error {
 		func() error { return q.DeleteDemoPushSubscriptions(ctx, s.userID) },
 		func() error { return q.ResetDemoHomeLayout(ctx, s.userID) },
 		func() error { return q.DeleteDemoBlueprintPins(ctx, s.userID) },
+		func() error {
+			_, err := s.app.db.ExecContext(ctx, "DELETE FROM user_industry_facilities WHERE user_id = $1", s.userID)
+			return err
+		},
+		func() error {
+			_, err := s.app.db.ExecContext(ctx, "DELETE FROM corp_structure_rigs WHERE corp_id = $1", demoCorpID)
+			return err
+		},
 		func() error { return q.DeleteDemoRestockTargets(ctx, s.userID) },
 		func() error { return q.DeleteDemoBaskets(ctx, sql.NullInt64{Int64: s.userID, Valid: true}) },
 		// The demo corporation is invented (demoCorpID sits in the
@@ -1207,6 +1218,10 @@ func (s *demoSeed) writePilotOneIndustry(ctx context.Context) error {
 		{JobID: 8800009005, ActivityID: 8, BlueprintTypeID: s.typeID("Hobgoblin I Blueprint"), BlueprintID: demoItemBase + 506, BlueprintLocationID: s.jitaStationID, OutputLocationID: s.jitaStationID, FacilityID: s.jitaStationID, StationID: s.jitaStationID, InstallerID: id, Runs: 4, LicensedRuns: 4, Probability: 0.425, Status: "active", StartDate: s.rfc(now.Add(-7 * hour)), EndDate: s.rfc(now.Add(19 * hour)), Duration: 93600, Cost: 412000, ProductTypeID: s.typeID("Hobgoblin II Blueprint")},
 		{JobID: 8800009006, ActivityID: 1, BlueprintTypeID: s.typeID("Gyrostabilizer II Blueprint"), BlueprintID: demoItemBase + 507, BlueprintLocationID: s.jitaStationID, OutputLocationID: s.jitaStationID, FacilityID: s.jitaStationID, StationID: s.jitaStationID, InstallerID: id, Runs: 10, LicensedRuns: 10, Status: "ready", StartDate: s.rfc(now.Add(-26 * hour)), EndDate: s.rfc(now.Add(-3 * hour)), Duration: 82800, Cost: 1140000, ProductTypeID: s.typeID("Gyrostabilizer II")},
 		{JobID: 8800009007, ActivityID: 1, BlueprintTypeID: s.typeID("Scourge Heavy Missile Blueprint"), BlueprintID: demoItemBase + 508, BlueprintLocationID: s.jitaStationID, OutputLocationID: s.jitaStationID, FacilityID: s.jitaStationID, StationID: s.jitaStationID, InstallerID: id, Runs: 50, LicensedRuns: 50, SuccessfulRuns: 50, Status: "delivered", StartDate: s.rfc(now.Add(-4 * day)), EndDate: s.rfc(now.Add(-3 * day)), CompletedDate: s.rfc(now.Add(-3 * day)), Duration: 90000, Cost: 286000, ProductTypeID: s.typeID("Scourge Heavy Missile"), CompletedCharacterID: id},
+		// Reactions running in the corp Tatara: the Reactions pages
+		// net them out of a plan and count them against the slots.
+		{JobID: 8800009009, ActivityID: 11, BlueprintTypeID: s.typeID("Hexite Reaction Formula"), BlueprintID: demoItemBase + 510, BlueprintLocationID: 1035000000103, OutputLocationID: 1035000000103, FacilityID: 1035000000103, InstallerID: id, Runs: 16, LicensedRuns: 16, Status: "active", StartDate: s.rfc(now.Add(-14 * hour)), EndDate: s.rfc(now.Add(7 * hour)), Duration: 75600, Cost: 2140000, ProductTypeID: s.typeID("Hexite")},
+		{JobID: 8800009010, ActivityID: 11, BlueprintTypeID: s.typeID("Ferrogel Reaction Formula"), BlueprintID: demoItemBase + 511, BlueprintLocationID: 1035000000103, OutputLocationID: 1035000000103, FacilityID: 1035000000103, InstallerID: id, Runs: 17, LicensedRuns: 17, Status: "active", StartDate: s.rfc(now.Add(-18 * hour)), EndDate: s.rfc(now.Add(4*hour + 12*time.Minute)), Duration: 81000, Cost: 6380000, ProductTypeID: s.typeID("Ferrogel")},
 		{JobID: 8800009008, ActivityID: 1, BlueprintTypeID: s.typeID("Hobgoblin II Blueprint"), BlueprintID: demoItemBase + 509, BlueprintLocationID: s.jitaStationID, OutputLocationID: s.jitaStationID, FacilityID: s.jitaStationID, StationID: s.jitaStationID, InstallerID: id, Runs: 10, LicensedRuns: 10, SuccessfulRuns: 10, Status: "delivered", StartDate: s.rfc(now.Add(-6 * day)), EndDate: s.rfc(now.Add(-5 * day)), CompletedDate: s.rfc(now.Add(-5 * day)), Duration: 64800, Cost: 512000, ProductTypeID: s.typeID("Hobgoblin II"), CompletedCharacterID: id},
 	}
 	// A job whose blueprint this SDE does not know is left out.
@@ -1302,6 +1317,55 @@ func (s *demoSeed) writePilotOneAssets(ctx context.Context) error {
 		{ItemID: demoItemBase + 6, TypeID: s.typeID("PLEX"), Quantity: 35, LocationID: s.jitaStationID, LocationType: "station", LocationFlag: "Hangar"},
 		{ItemID: demoItemBase + 7, TypeID: s.typeID("Vexor"), Quantity: 1, LocationID: s.dodixieStationID, LocationType: "station", LocationFlag: "Hangar"},
 		{ItemID: demoItemBase + 8, TypeID: s.typeID("Scourge Heavy Missile"), Quantity: 4000, LocationID: s.dodixieStationID, LocationType: "station", LocationFlag: "Hangar"},
+	}
+	// One scored abyssal module in Sable's Jita hangar so the demo
+	// shows item-aware abyssal pricing and provenance out of the box.
+	if abyType := s.typeID("Abyssal Warp Scrambler"); abyType != 0 {
+		abyItem := demoItemBase + 29
+		assets = append(assets, esi.Asset{
+			ItemID: abyItem, TypeID: abyType, Quantity: 1,
+			LocationID: s.jitaStationID, LocationType: "station", LocationFlag: "Hangar",
+			IsSingleton: true,
+		})
+		srcType := s.typeID("Warp Scrambler II")
+		mutType := s.typeID("Gravid Warp Scrambler Mutaplasmid")
+		if srcType != 0 && mutType != 0 {
+			if _, err := s.app.db.ExecContext(ctx, `
+				INSERT INTO abyssal_mappings (mutator_type_id, applicable_type_id, resulting_type_id)
+				VALUES ($1, $2, $3)
+				ON CONFLICT DO NOTHING`, mutType, srcType, abyType); err != nil {
+				return fmt.Errorf("demo seed: abyssal mapping: %w", err)
+			}
+		}
+		scoredAt := now.Add(-2 * hour)
+		if _, err := s.app.db.ExecContext(ctx, `
+			INSERT INTO abyssal_items (
+				item_id, type_id, source_type_id, mutator_type_id, created_by,
+				attributes, fetched_at, first_seen_at, last_seen_at,
+				family, score, percentiles, derived_stats,
+				est_value, est_low, est_high, est_basis, est_scope, est_comps,
+				premium_mult, scored_at
+			) VALUES (
+				$1, $2, $3, $4, $5,
+				'[{"attribute_id":50,"value":28.85},{"attribute_id":30,"value":1},{"attribute_id":6,"value":5.4},{"attribute_id":54,"value":10450},{"attribute_id":73,"value":5000},{"attribute_id":105,"value":2}]', $6, $6, $6,
+				'warp_scrambler', 0.84, '{"6":0.78,"50":0.92,"54":0.86}', '[]',
+				185000000, 160000000, 215000000, 'corpus', 'module', 24,
+				1, $6
+			)
+			ON CONFLICT (item_id) DO UPDATE SET
+				attributes = EXCLUDED.attributes,
+				family = EXCLUDED.family,
+				percentiles = EXCLUDED.percentiles,
+				est_value = EXCLUDED.est_value,
+				est_low = EXCLUDED.est_low,
+				est_high = EXCLUDED.est_high,
+				est_basis = EXCLUDED.est_basis,
+				est_scope = EXCLUDED.est_scope,
+				est_comps = EXCLUDED.est_comps,
+				scored_at = EXCLUDED.scored_at`,
+			abyItem, abyType, srcType, mutType, id, scoredAt); err != nil {
+			return fmt.Errorf("demo seed: abyssal item: %w", err)
+		}
 	}
 	// Two station cans in Jita with their contents inside, so the
 	// Assets matrix shows its container strip and drill-in. A can
@@ -1464,35 +1528,11 @@ func (s *demoSeed) writePilotOneAssets(ctx context.Context) error {
 		return err
 	}
 
-	rifterItems := []esi.FittingItem{
-		{TypeID: s.typeID("200mm AutoCannon II"), Quantity: 1, Flag: "HiSlot0"},
-		{TypeID: s.typeID("200mm AutoCannon II"), Quantity: 1, Flag: "HiSlot1"},
-		{TypeID: s.typeID("125mm Gatling AutoCannon II"), Quantity: 1, Flag: "HiSlot2"},
-		{TypeID: s.typeID("1MN Afterburner II"), Quantity: 1, Flag: "MedSlot0"},
-		{TypeID: s.typeID("Medium Shield Extender II"), Quantity: 1, Flag: "MedSlot1"},
-		{TypeID: s.typeID("Warp Scrambler II"), Quantity: 1, Flag: "MedSlot2"},
-		{TypeID: s.typeID("Damage Control II"), Quantity: 1, Flag: "LowSlot0"},
-		{TypeID: s.typeID("Gyrostabilizer II"), Quantity: 1, Flag: "LowSlot1"},
-		{TypeID: s.typeID("Gyrostabilizer II"), Quantity: 1, Flag: "LowSlot2"},
-		{TypeID: s.typeID("Hobgoblin II"), Quantity: 4, Flag: "DroneBay"},
-		{TypeID: s.typeID("Republic Fleet EMP S"), Quantity: 1200, Flag: "Cargo"},
-	}
-	drakeItems := []esi.FittingItem{
-		{TypeID: s.typeID("Heavy Missile Launcher II"), Quantity: 1, Flag: "HiSlot0"},
-		{TypeID: s.typeID("Heavy Missile Launcher II"), Quantity: 1, Flag: "HiSlot1"},
-		{TypeID: s.typeID("Heavy Missile Launcher II"), Quantity: 1, Flag: "HiSlot2"},
-		{TypeID: s.typeID("Heavy Missile Launcher II"), Quantity: 1, Flag: "HiSlot3"},
-		{TypeID: s.typeID("Heavy Missile Launcher II"), Quantity: 1, Flag: "HiSlot4"},
-		{TypeID: s.typeID("Heavy Missile Launcher II"), Quantity: 1, Flag: "HiSlot5"},
-		{TypeID: s.typeID("Medium Shield Extender II"), Quantity: 1, Flag: "MedSlot0"},
-		{TypeID: s.typeID("Damage Control II"), Quantity: 1, Flag: "LowSlot0"},
-		{TypeID: s.typeID("Ballistic Control System II"), Quantity: 1, Flag: "LowSlot1"},
-		{TypeID: s.typeID("Ballistic Control System II"), Quantity: 1, Flag: "LowSlot2"},
-		{TypeID: s.typeID("Scourge Heavy Missile"), Quantity: 3000, Flag: "Cargo"},
-	}
-	fittings := esi.Fittings{
-		{FittingID: 1, Name: "Tama Rifter", ShipTypeID: s.typeID("Rifter"), Items: rifterItems},
-		{FittingID: 2, Name: "Mission Drake", ShipTypeID: s.typeID("Drake"), Items: drakeItems},
+	fittings := esi.Fittings{}
+	for i, name := range []string{"Tama Rifter", "Mission Drake"} {
+		if f, ok := s.demoFitESI(int64(i+1), name); ok {
+			fittings = append(fittings, f)
+		}
 	}
 	if err := s.snap(ctx, id, esi.SnapFittings, fittings); err != nil {
 		return err
@@ -2416,19 +2456,40 @@ func (s *demoSeed) writeCorpSnapshots(ctx context.Context, viewerID int64) error
 	if err := s.snap(ctx, viewerID, esi.SnapCorpAssets, corpAssets); err != nil {
 		return err
 	}
-	// Two structures so the Structures page shows its states: a
-	// healthy Astrahus, and a Raitaru low on fuel with a service off.
+	// Structures so the Structures page shows its states: a healthy
+	// Astrahus, a Raitaru low on fuel with a service off, and a Tatara.
 	reinforceHour := int64(19)
+	raiID := s.typeID("Raitaru")
+	if raiID == 0 {
+		raiID = 35825
+	}
+	tatID := s.typeID("Tatara")
+	if tatID == 0 {
+		tatID = 35836
+	}
 	corpStructures := esi.CorpStructures{
 		{StructureID: 1035000000101, TypeID: s.typeID("Astrahus"), SystemID: s.tamaSystemID, CorporationID: demoCorpID,
 			Name: "Tama - TPC Staging", State: "shield_vulnerable", FuelExpires: s.rfc(now.Add(23 * day)), ReinforceHour: &reinforceHour,
 			Services: []esi.CorpStructureService{{Name: "Clone Bay", State: "online"}, {Name: "Market Hub", State: "online"}}},
-		{StructureID: 1035000000102, TypeID: s.typeID("Raitaru"), SystemID: s.jitaSystemID, CorporationID: demoCorpID,
+		{StructureID: 1035000000102, TypeID: raiID, SystemID: s.jitaSystemID, CorporationID: demoCorpID,
 			Name: "Jita - TPC Workshop", State: "shield_vulnerable", FuelExpires: s.rfc(now.Add(4*day + 6*hour)), ReinforceHour: &reinforceHour,
 			Services: []esi.CorpStructureService{{Name: "Manufacturing (Standard)", State: "online"}, {Name: "Invention", State: "offline"}}},
+		// A refinery with its reactors online: the Reactions pages
+		// offer it as a facility.
+		{StructureID: 1035000000103, TypeID: tatID, SystemID: s.tamaSystemID, CorporationID: demoCorpID,
+			Name: "Tama - TPC Moon Forge", State: "shield_vulnerable", FuelExpires: s.rfc(now.Add(17 * day)), ReinforceHour: &reinforceHour,
+			Services: []esi.CorpStructureService{{Name: "Composite Reactions", State: "online"}, {Name: "Biochemical Reactions", State: "online"}, {Name: "Moon Drilling", State: "online"}}},
 	}
 	if err := s.snap(ctx, viewerID, esi.SnapCorpStructures, corpStructures); err != nil {
 		return err
+	}
+	for _, rig := range []db.UpsertCorpStructureRigParams{
+		{StructureID: 1035000000102, CorpID: demoCorpID, MeRig: "t1", TeRig: "t2", RigsKnown: true},
+		{StructureID: 1035000000103, CorpID: demoCorpID, MeRig: "t2", TeRig: "t2", RigsKnown: true},
+	} {
+		if err := s.app.queries.UpsertCorpStructureRig(ctx, rig); err != nil {
+			return err
+		}
 	}
 	if err := s.snap(ctx, viewerID, esi.SnapCorpKillmails, s.corpKillmails); err != nil {
 		return err
@@ -2447,46 +2508,25 @@ func (s *demoSeed) writeAccountRows(ctx context.Context) error {
 	day := 24 * hour
 	q := s.app.queries
 
-	fitDoc := func(name string, shipName string, items []fitview.FitDocItem, charges map[int64]int64) (string, int64, error) {
-		ship := s.typeID(shipName)
-		doc := fitview.FitDoc{Name: name, ShipTypeID: ship, Items: items, Charges: charges}
+	// The two saved fits, defined with the rest in demo_fits.go.
+	for _, saved := range []struct {
+		name            string
+		created, edited time.Duration
+	}{
+		{"Tama Rifter", 12 * day, 2 * day},
+		{"Mission Drake", 20 * day, 6 * day},
+	} {
+		doc, ok := s.demoFitDoc(saved.name)
+		if !ok {
+			continue
+		}
 		raw, err := json.Marshal(doc)
-		return string(raw), ship, err
-	}
-	rifterDoc, rifterShip, err := fitDoc("Tama Rifter", "Rifter", []fitview.FitDocItem{
-		{TypeID: s.typeID("200mm AutoCannon II"), Qty: 2},
-		{TypeID: s.typeID("125mm Gatling AutoCannon II"), Qty: 1},
-		{TypeID: s.typeID("1MN Afterburner II"), Qty: 1},
-		{TypeID: s.typeID("Medium Shield Extender II"), Qty: 1},
-		{TypeID: s.typeID("Warp Scrambler II"), Qty: 1},
-		{TypeID: s.typeID("Damage Control II"), Qty: 1},
-		{TypeID: s.typeID("Gyrostabilizer II"), Qty: 2},
-		{TypeID: s.typeID("Hobgoblin II"), Qty: 4},
-	}, map[int64]int64{})
-	if err != nil {
-		return err
-	}
-	drakeDoc, drakeShip, err := fitDoc("Mission Drake", "Drake", []fitview.FitDocItem{
-		{TypeID: s.typeID("Heavy Missile Launcher II"), Qty: 6},
-		{TypeID: s.typeID("Medium Shield Extender II"), Qty: 1},
-		{TypeID: s.typeID("Damage Control II"), Qty: 1},
-		{TypeID: s.typeID("Ballistic Control System II"), Qty: 2},
-	}, map[int64]int64{})
-	if err != nil {
-		return err
-	}
-	if rifterShip != 0 {
-		if _, err := q.CreateLocalFitting(ctx, db.CreateLocalFittingParams{
-			UserID: s.userID, Name: "Tama Rifter", ShipTypeID: rifterShip,
-			ItemsJson: rifterDoc, CreatedAt: now.Add(-12 * day), UpdatedAt: now.Add(-2 * day),
-		}); err != nil {
+		if err != nil {
 			return err
 		}
-	}
-	if drakeShip != 0 {
 		if _, err := q.CreateLocalFitting(ctx, db.CreateLocalFittingParams{
-			UserID: s.userID, Name: "Mission Drake", ShipTypeID: drakeShip,
-			ItemsJson: drakeDoc, CreatedAt: now.Add(-20 * day), UpdatedAt: now.Add(-6 * day),
+			UserID: s.userID, Name: saved.name, ShipTypeID: doc.ShipTypeID,
+			ItemsJson: string(raw), CreatedAt: now.Add(-saved.created), UpdatedAt: now.Add(-saved.edited),
 		}); err != nil {
 			return err
 		}
@@ -2582,6 +2622,27 @@ func (s *demoSeed) writeAccountRows(ctx context.Context) error {
 			}
 		}
 	}
+	// Saved example structures so My Structures, Build Planner and
+	// Reactions show both saved and corporation facilities out of
+	// the box.
+	if s.jitaSystemID != 0 {
+		if _, err := q.InsertUserIndustryFacility(ctx, db.InsertUserIndustryFacilityParams{
+			UserID: s.userID, Name: "Jita - Alliance Sotiyo",
+			SystemID: s.jitaSystemID, HullTypeID: 35827, Activity: "manufacturing",
+			MeRig: "t2", TeRig: "t2", FacilityTaxPct: 0.5, IsDefault: true,
+		}); err != nil {
+			return err
+		}
+	}
+	if s.tamaSystemID != 0 {
+		if _, err := q.InsertUserIndustryFacility(ctx, db.InsertUserIndustryFacilityParams{
+			UserID: s.userID, Name: "Tama - Freeport Tatara",
+			SystemID: s.tamaSystemID, HullTypeID: 35836, Activity: "reaction",
+			MeRig: "t2", TeRig: "t2", FacilityTaxPct: 0.5, IsDefault: true,
+		}); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -2597,41 +2658,22 @@ func (s *demoSeed) writeOrgRows(ctx context.Context) error {
 	day := 24 * hour
 	t := s.typeID
 
-	fit := func(name, ship string, items []fitview.FitDocItem) (string, int64, bool) {
-		shipID := t(ship)
-		var kept []fitview.FitDocItem
-		for _, it := range items {
-			if it.TypeID != 0 {
-				kept = append(kept, it)
-			}
+	// The fits themselves are defined in demo_fits.go.
+	fit := func(name string) (string, int64, bool) {
+		doc, ok := s.demoFitDoc(name)
+		if !ok {
+			return "", 0, false
 		}
-		raw, err := json.Marshal(fitview.FitDoc{Name: name, ShipTypeID: shipID, Items: kept, Charges: map[int64]int64{}})
-		return string(raw), shipID, err == nil && shipID != 0
+		raw, err := json.Marshal(doc)
+		return string(raw), doc.ShipTypeID, err == nil
 	}
 	type docFit struct {
-		name, ship, role, note string
-		items                  []fitview.FitDocItem
+		name, role, note string
 	}
-	tamaRifter := docFit{"Tama Rifter", "Rifter", "Tackle", "Scram first, then web if you fit one. Burn to the gate ahead of the gang.", []fitview.FitDocItem{
-		{TypeID: t("200mm AutoCannon II"), Qty: 2}, {TypeID: t("125mm Gatling AutoCannon II"), Qty: 1},
-		{TypeID: t("1MN Afterburner II"), Qty: 1}, {TypeID: t("Medium Shield Extender II"), Qty: 1}, {TypeID: t("Warp Scrambler II"), Qty: 1},
-		{TypeID: t("Damage Control II"), Qty: 1}, {TypeID: t("Gyrostabilizer II"), Qty: 2},
-	}}
-	brawlThrasher := docFit{"Brawl Thrasher", "Thrasher", "DPS", "Stay inside scram range and keep your transversal low. Load EMP for shields, Fusion for armor.", []fitview.FitDocItem{
-		{TypeID: t("200mm AutoCannon II"), Qty: 7},
-		{TypeID: t("1MN Afterburner II"), Qty: 1}, {TypeID: t("Warp Scrambler II"), Qty: 1}, {TypeID: t("Stasis Webifier II"), Qty: 1},
-		{TypeID: t("Damage Control II"), Qty: 1}, {TypeID: t("Gyrostabilizer II"), Qty: 2},
-	}}
-	fleetDrake := docFit{"Fleet Drake", "Drake", "DPS", "Shield brick. Primary what the FC calls, reload between targets.", []fitview.FitDocItem{
-		{TypeID: t("Heavy Missile Launcher II"), Qty: 6},
-		{TypeID: t("Medium Shield Extender II"), Qty: 2},
-		{TypeID: t("Damage Control II"), Qty: 1}, {TypeID: t("Ballistic Control System II"), Qty: 2},
-	}}
-	webVexor := docFit{"Web Vexor", "Vexor", "Tackle", "Drones on the tackled target, web whatever burns for the gate.", []fitview.FitDocItem{
-		{TypeID: t("Stasis Webifier II"), Qty: 1}, {TypeID: t("Warp Scrambler II"), Qty: 1},
-		{TypeID: t("Damage Control II"), Qty: 1}, {TypeID: t("Energized Adaptive Nano Membrane II"), Qty: 1},
-		{TypeID: t("Hobgoblin II"), Qty: 5},
-	}}
+	tamaRifter := docFit{"Tama Rifter", "Tackle", "Scram first, then web. Burn to the gate ahead of the gang."}
+	brawlThrasher := docFit{"Brawl Thrasher", "DPS", "Stay inside scram range and keep your transversal low. Load EMP for shields, Fusion for armor."}
+	fleetDrake := docFit{"Fleet Drake", "DPS", "Shield brick. Primary what the FC calls, reload between targets."}
+	webVexor := docFit{"Web Vexor", "Tackle", "Drones on the tackled target, web whatever burns for the gate."}
 
 	doctrines := []struct {
 		name, category, tags, description string
@@ -2656,7 +2698,7 @@ func (s *demoSeed) writeOrgRows(ctx context.Context) error {
 		}
 		doctrineIDs[d.name] = docID
 		for _, f := range d.fits {
-			raw, ship, ok := fit(f.name, f.ship, f.items)
+			raw, ship, ok := fit(f.name)
 			if !ok {
 				continue
 			}
@@ -2807,13 +2849,13 @@ func (s *demoSeed) writeOrgRows(ctx context.Context) error {
 				}
 			}
 		}
-		// Its history comes from the region's stored daily rows,
-		// the same pass the worker runs for every basket.
+		// Today's house-order value; its history fills in a day at a
+		// time from the region's sweeps, like every basket's.
 		if err := s.app.rebuildBasketValues(ctx, basket); err != nil {
 			logging.Warnf("demo seed: basket history: %v", err)
 		}
 	}
-	if raw, ship, ok := fit(brawlThrasher.name, brawlThrasher.ship, brawlThrasher.items); ok {
+	if raw, ship, ok := fit(brawlThrasher.name); ok {
 		if _, err := q.CreateLocalFitting(ctx, db.CreateLocalFittingParams{
 			UserID: s.userID, Name: brawlThrasher.name, ShipTypeID: ship, ItemsJson: raw,
 			IsPublic: true, CreatedAt: now.Add(-30 * day), UpdatedAt: now.Add(-4 * day),
@@ -2840,7 +2882,7 @@ func (s *demoSeed) writeDemoWalletHistory(ctx context.Context, ch db.Character) 
 	// The Assets directory's stored values, folded from the
 	// seeded snapshots at the seeded prices, like the worker
 	// would on its next cycle.
-	s.app.refreshAssetLocationValues(ctx, ch)
+	s.app.foldAssetLocationValues(ctx, ch, true)
 	s.app.refreshBlueprintBuildable(ctx, ch)
 	today := s.now.UTC().Truncate(24 * time.Hour)
 	sample, err := q.GetWalletHistorySample(ctx, db.GetWalletHistorySampleParams{

@@ -339,7 +339,9 @@ func TestNetWorthHousePrices(t *testing.T) {
 	cookie := sessionCookie(t, app, user.ID, fixtureCharA, "Fixture Alpha")
 
 	// No price source anywhere yet: still a real number
-	// (0 priced), with the coverage spelled out.
+	// (0 priced), with the coverage spelled out. The widget reads
+	// the worker's stored asset fold, never prices at render.
+	app.foldAssetLocationValues(ctx, ch, true)
 	code, body := getPage(t, app, cookie, "/")
 	if code != http.StatusOK {
 		t.Fatalf("GET /: status %d", code)
@@ -359,6 +361,7 @@ func TestNetWorthHousePrices(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed guide meta: %v", err)
 	}
+	app.foldAssetLocationValues(ctx, ch, true)
 	code, body = getPage(t, app, cookie, "/")
 	if code != http.StatusOK {
 		t.Fatalf("GET / (guide only): status %d", code)
@@ -368,13 +371,21 @@ func TestNetWorthHousePrices(t *testing.T) {
 	// The Forge sweep lands: Tritanium prices at its typical
 	// sell of 5.00.
 	if err := q.UpsertMarketRegionStat(ctx, db.UpsertMarketRegionStatParams{
-		RegionID: 10000002, TypeID: 34, BestSell: 5, TypicalSell: 5, AvgDailyVolume: 1_000_000,
+		RegionID: 10000002, TypeID: 34, BestSell: 5, AvgDailyVolume: 1_000_000,
 		UpdatedAt: time.Now().UTC(),
 	}); err != nil {
 		t.Fatalf("seed region stat: %v", err)
 	}
 	// The sweep landing mid-test: the cache window lapses.
 	lapsePriceCaches(app)
+	code, body = getPage(t, app, cookie, "/")
+	if code != http.StatusOK {
+		t.Fatalf("GET / (swept, before the fold): status %d", code)
+	}
+	// Until the worker folds the snapshot again the widget keeps
+	// the stored figure: no stack priced at render.
+	mustContain(t, "/ (swept, before the fold)", body, "0 of 2 items priced")
+	app.foldAssetLocationValues(ctx, ch, true)
 	code, body = getPage(t, app, cookie, "/")
 	if code != http.StatusOK {
 		t.Fatalf("GET / (swept): status %d", code)
@@ -468,7 +479,7 @@ func TestFitPricesFollowStoredPrices(t *testing.T) {
 	// modules: 1,000 / 250 / 40.
 	for typeID, typical := range map[int64]float64{1001: 1000, 3001: 250, 3002: 40} {
 		if err := q.UpsertMarketRegionStat(ctx, db.UpsertMarketRegionStatParams{
-			RegionID: 10000002, TypeID: typeID, BestSell: typical, TypicalSell: typical,
+			RegionID: 10000002, TypeID: typeID, BestSell: typical,
 			AvgDailyVolume: 100, UpdatedAt: time.Now().UTC(),
 		}); err != nil {
 			t.Fatalf("seed region stat %d: %v", typeID, err)
@@ -569,7 +580,5 @@ func TestHomeWidgetSettingsDefaultForANewUser(t *testing.T) {
 // lapsePriceCaches drops the cached house values, as the cache
 // window lapsing would after a sweep.
 func lapsePriceCaches(app *Application) {
-	app.houseValuesMu.Lock()
-	app.houseValuesCache, app.houseValuesFull = nil, nil
-	app.houseValuesMu.Unlock()
+	// Unified pricing store reads fresh market_item_prices directly.
 }

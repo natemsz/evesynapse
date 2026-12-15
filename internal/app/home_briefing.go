@@ -806,6 +806,8 @@ func (bb *briefingBuilder) linkLines(ctx context.Context, b *charSnaps, prefix s
 		reason := "the saved sign-in stopped working"
 		if b.ch.LinkState == linkStateOwnerChanged {
 			reason = "the character changed accounts"
+		} else if b.ch.LinkState == linkStateNotAllowed {
+			reason = "the account is no longer in an allowed corporation or alliance"
 		}
 		bb.add(briefingKey(b.ch.CharacterID, "relink"), briefingRelink, time.Time{},
 			template.HTML(fmt.Sprintf("%s needs re-linking: %s. <a href=\"/characters/\">Characters</a>", prefix, reason)),
@@ -1266,13 +1268,16 @@ func (app *Application) briefingMarketLines(ctx context.Context, bundles []*char
 		if !m.Has7 || absFloat(pct) < e.ThresholdPct {
 			continue
 		}
-		line := template.HTML(fmt.Sprintf("%s moved %s over 7 days in %s, past your %s watch. <a href=\"/market/\">Watchlist</a>",
+		regionID := marketRegionForType(e.TypeID, e.RegionID)
+		target := fmt.Sprintf("/market/?type=%d&region=%d", e.TypeID, regionID)
+		line := template.HTML(fmt.Sprintf("%s's estimated value moved %s over 7 days in %s, past your %s watch. <a href=%q>Open in Market</a>",
 			string(itemLink(e.TypeID, app.typeNameOrID(ctx, e.TypeID))),
 			markethistory.ChangeDirection(pct),
-			template.HTMLEscapeString(app.marketRegionLabel(ctx, marketRegionForType(e.TypeID, e.RegionID))),
-			markethistory.FormatChangePct(e.ThresholdPct)))
+			template.HTMLEscapeString(app.marketRegionLabel(ctx, regionID)),
+			watchThresholdText(e.ThresholdPct),
+			target))
 		lines = append(lines, briefingLine{html: string(line), Rank: briefingWatchMove,
-			key: fmt.Sprintf("watch|%d|%d", e.TypeID, e.RegionID), href: "/market/"})
+			key: fmt.Sprintf("watch|%d|%d", e.TypeID, e.RegionID), href: target})
 	}
 	return lines
 }

@@ -470,7 +470,7 @@ func (app *page) handlePublicFitSuggest(w http.ResponseWriter, r *http.Request) 
 		}
 		out = append(out, module.SuggestItem{
 			Name: row.Name, Label: label,
-			URL: module.PublicFitsPath + "fit/" + idString(row.ID) + "/",
+			URL: module.PublicFitsPath + "fit/" + module.IDString(row.ID) + "/",
 		})
 	}
 	app.deps.WriteSuggest(w, out)
@@ -501,7 +501,6 @@ type publicFitView struct {
 	// not built yet (the worker builds it within a cycle or two).
 	Preparing    bool
 	ShareDiscord string // a ready-to-paste Discord message: the fit, its ship and the link (Discord has no share URL)
-	ShareReddit  string
 	// ShareCard is the Share card dialog: the fit's summary card.
 	ShareCard *module.ShareCard
 }
@@ -548,9 +547,9 @@ func (app *page) handlePublicFitPage(w http.ResponseWriter, r *http.Request) {
 	body := app.deps.PublicFitBody(ctx, fitID, row.UpdatedAt, row.ItemsJson, row.ShipTypeID)
 	card := module.PublicFitCard{
 		ID: row.ID, Name: row.Name, Ship: ship, ShipTypeID: row.ShipTypeID,
-		Author: author, Mine: userID > 0 && row.UserID == userID,
+		Author: author, AuthorID: row.AuthorID, Mine: userID > 0 && row.UserID == userID,
 		Views: views, Price: body.PriceRaw, PriceKnown: body.PriceKnown,
-		Updated: row.UpdatedAt, FitURL: module.PublicFitsPath + "fit/" + idString(row.ID) + "/",
+		Updated: row.UpdatedAt, FitURL: module.PublicFitsPath + "fit/" + module.IDString(row.ID) + "/",
 		Tags: doc.Tags,
 	}
 	if body.PriceKnown {
@@ -576,7 +575,6 @@ func (app *page) handlePublicFitPage(w http.ResponseWriter, r *http.Request) {
 		view.ShareCard = module.FitShareCard(card.FitURL, row.Name, ship)
 		view.ShareCard.Link = view.PageURL
 		view.ShareDiscord = row.Name + " (" + ship + "): " + view.PageURL
-		view.ShareReddit = "https://www.reddit.com/submit?url=" + url.QueryEscape(view.PageURL) + "&title=" + url.QueryEscape(row.Name+" ("+ship+")")
 	}
 	if userID > 0 {
 		if mine, err := app.queries.GetFitRating(ctx, db.GetFitRatingParams{FitID: fitID, UserID: userID}); err == nil {
@@ -651,7 +649,6 @@ func (app *page) handleSharedFitPage(w http.ResponseWriter, r *http.Request) {
 		view.ShareCard = module.FitShareCard(card.FitURL, row.Name, ship)
 		view.ShareCard.Link = view.PageURL
 		view.ShareDiscord = row.Name + " (" + ship + "): " + view.PageURL
-		view.ShareReddit = "https://www.reddit.com/submit?url=" + url.QueryEscape(view.PageURL) + "&title=" + url.QueryEscape(row.Name+" ("+ship+")")
 	}
 	// The creator is whoever's browser holds the fitting
 	// history cookie with this token: they alone see delete.
@@ -731,7 +728,7 @@ func (app *page) handlePublicFitRate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "That rating couldn't be saved.", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, module.PublicFitsPath+"fit/"+idString(fitID)+"/", http.StatusSeeOther)
+	http.Redirect(w, r, module.PublicFitsPath+"fit/"+module.IDString(fitID)+"/", http.StatusSeeOther)
 }
 
 // fitDoc is the part of a stored fit document this module reads: the
@@ -742,5 +739,3 @@ type fitDoc struct {
 	Tags        []string `json:"tags,omitempty"`
 	ShipTypeID  int64    `json:"shipTypeId"`
 }
-
-func idString(id int64) string { return strconv.FormatInt(id, 10) }

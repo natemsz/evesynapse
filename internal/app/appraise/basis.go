@@ -1,7 +1,7 @@
 package appraise
 
-// The user-selected pricing basis: a hub region, a mode
-// (typical sell, typical buy, or split between them), and an
+// The user-selected pricing basis: a hub region, a mode (cost to
+// buy, instant sale, split between them, or estimated value), and an
 // optional percent modifier. It is part of every stored
 // snapshot, it pre-selects from URL parameters so a preset can
 // be linked, and the last one used is remembered -- an account
@@ -79,8 +79,8 @@ func (app *page) hubOptions(ctx context.Context, sel int64) module.RegionPicker 
 	return module.RegionPicker{Field: "hub", Value: sel, Label: "Valuation hub", Picks: app.deps.RegionPicks(ctx, ids, sel, nil)}
 }
 
-// hubName names a hub region for labels: "The Forge" reads as
-// "Forge" in "Our Forge typical (sell)".
+// hubShortName names a hub region for labels: "The Forge" reads as
+// "Forge" in "Our Forge estimated value".
 func hubShortName(name string) string {
 	return strings.TrimPrefix(name, "The ")
 }
@@ -140,7 +140,7 @@ func (app *page) basisFromValues(ctx context.Context, base pricingBasis, q url.V
 		}
 	}
 	switch strings.ToLower(strings.TrimSpace(q.Get("mode"))) {
-	case module.AppraisalModeSell, module.AppraisalModeBuy, module.AppraisalModeSplit:
+	case module.AppraisalModeSell, module.AppraisalModeBuy, module.AppraisalModeSplit, module.AppraisalModeMark:
 		out.Mode = strings.ToLower(strings.TrimSpace(q.Get("mode")))
 	}
 	if raw := strings.TrimSpace(q.Get("pct")); raw != "" {
@@ -231,6 +231,7 @@ func (app *page) rememberBasis(ctx context.Context, w http.ResponseWriter, r *ht
 		Path:     "/",
 		MaxAge:   int(anonAppraisalTTL / time.Second),
 		HttpOnly: true,
+		Secure:   module.RequestIsSecure(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 }
@@ -240,20 +241,22 @@ const anonBasisCookie = "evesynapse-appraisal-basis"
 
 // basisModeLong is the pricing mode's full label, the words
 // the form's basis select uses: the workbench's cards name
-// the basis with them ("The Forge • Worth").
+// the basis with them ("The Forge • Cost to buy").
 func basisModeLong(mode string) string {
 	switch mode {
 	case module.AppraisalModeBuy:
 		return "Instant sale"
 	case module.AppraisalModeSplit:
 		return "Split"
+	case module.AppraisalModeMark:
+		return "Estimated value"
 	default:
-		return "Worth"
+		return "Cost to buy"
 	}
 }
 
 // tierLabelWithBasis words a price tier for readers, naming
-// the hub and mode for the typical family so a price is never
+// the hub for the hub-priced tiers so a price is never
 // ambiguous about its source. The basis-independent tiers
 // keep their plain labels.
 func tierLabelWithBasis(tier string, b pricingBasis) string {
@@ -265,40 +268,37 @@ func tierLabelWithBasis(tier string, b pricingBasis) string {
 }
 
 // label formats the short basis headline for the hero card and saved
-// list ("The Forge • Worth" or "The Forge • Buy-order depth").
+// list ("The Forge • Cost to buy" or "The Forge • Instant sale").
 func (b pricingBasis) label() string {
 	return b.HubName + " • " + basisModeLong(b.Mode)
 }
 
-// tierLabelForLine words one priced line's tier: a typical
+// tierLabelForLine words one priced line's tier: a hub-priced line
 // that spoke from a book other than the basis hub's -- the
 // global market's, the only other book the pricing core ever
 // speaks from -- names that market instead of the hub, so a
 // line's stated source is never a hub the type does not
 // trade in. Every other line words as tierLabelWithBasis.
 func tierLabelForLine(tier string, b pricingBasis, sourceRegionID int64) string {
-	if sourceRegionID == 0 || sourceRegionID == b.RegionID || (!module.IsTypicalTier(tier) && tier != module.AppraisalTierBuyDepth && tier != module.AppraisalTierSellDepth) {
+	if sourceRegionID == 0 || sourceRegionID == b.RegionID || (!module.IsHubTier(tier) && tier != module.AppraisalTierBuyDepth && tier != module.AppraisalTierSellDepth && tier != module.AppraisalTierOwnSplit) {
 		return tierLabelWithBasis(tier, b)
 	}
 	switch tier {
 	case module.AppraisalTierWorth:
-		return "Our global PLEX market recent trades"
-	case module.AppraisalTierBestSell:
-		return "Our global PLEX market best sell"
-	case module.AppraisalTierTypical:
-		return "Our global PLEX market typical (sell)"
-	case module.AppraisalTierTypicalBuy:
-		return "Our global PLEX market typical (buy)"
-	case module.AppraisalTierTypicalSplit:
-		return "Our global PLEX market typical (split)"
-	case module.AppraisalTierTypicalSplitSell:
-		return "Our global PLEX market typical (split, sell side only)"
-	case module.AppraisalTierTypicalSplitBuy:
-		return "Our global PLEX market typical (split, buy side only)"
+		return "Our global PLEX market estimated value"
+	case module.AppraisalTierFillBuy:
+		return "Our global PLEX market Ask, depth-weighted"
+	case module.AppraisalTierFillSell:
+		return "Our global PLEX market Bid, depth-weighted"
+	case module.AppraisalTierRetiredTypical, module.AppraisalTierRetiredTypicalBuy,
+		module.AppraisalTierRetiredTypicalSplit, module.AppraisalTierRetiredTypicalSplitSell, module.AppraisalTierRetiredTypicalSplitBuy:
+		return "Retired global PLEX market price (old appraisal)"
 	case module.AppraisalTierBuyDepth:
 		return "Walked global PLEX buy orders"
 	case module.AppraisalTierSellDepth:
 		return "Walked global PLEX sell orders"
+	case module.AppraisalTierOwnSplit:
+		return "Global PLEX market Split"
 	}
 	return tierLabelWithBasis(tier, b)
 }
@@ -318,7 +318,9 @@ func (b pricingBasis) basisText() string {
 	case module.AppraisalModeBuy:
 		return fmt.Sprintf("Priced as an instant sale into the open buy orders in %s%s, highest price first; units past them are left unpriced.", hub, at)
 	case module.AppraisalModeSplit:
-		return fmt.Sprintf("Priced from %s split prices%s, halfway between worth and an instant sale into the buy orders.", hub, at)
+		return fmt.Sprintf("Priced halfway between buying and selling in %s%s: the cost of buying each line from the sell orders and the instant sale into the buy orders.", hub, at)
+	case module.AppraisalModeMark:
+		return fmt.Sprintf("Priced at the estimated value in %s%s: where the item trades, kept inside the best buy and best sell.", hub, at)
 	}
-	return fmt.Sprintf("Priced from %s worth%s: recent trades kept inside the best buy and best sell.", hub, at)
+	return fmt.Sprintf("Priced as the cost of buying each line from the sell orders in %s%s, cheapest first; an item with no real market there takes its estimated value.", hub, at)
 }

@@ -18,6 +18,7 @@ import (
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
+	"evesynapse/internal/pricing"
 	"evesynapse/internal/tradefees"
 	"github.com/jackc/pgx/v5"
 )
@@ -43,17 +44,63 @@ var marketRegions = []marketRegionOption{
 	{10000042, "Metropolis"},
 }
 
-// marketHubStations is each hub region's main trade station:
-// the market an appraisal in that region is centered on.
-var marketHubStations = map[int64]int64{
-	10000002: 60003760, // The Forge: Jita IV - Moon 4 - Caldari Navy Assembly Plant
-	10000043: 60008494, // Domain: Amarr VIII (Oris) - Emperor Family Academy
-	10000032: 60011866, // Sinq Laison: Dodixie IX - Moon 20 - Federation Navy Assembly Plant
-	10000030: 60004588, // Heimatar: Rens VI - Moon 8 - Brutor Tribe Treasury
-	10000042: 60005686, // Metropolis: Hek VIII - Moon 12 - Boundless Creation Factory
+// marketHubStations is each hub region's main trade station
+// (defined once in pricing, which reads the hub book's spread).
+var marketHubStations = pricing.HubStations
+
+// marketHubSystems is the solar system of each hub station in
+// marketHubStations, used to check solarsystem and jump-range buy orders.
+var marketHubSystems = map[int64]int64{
+	10000002: 30000142, // Jita
+	10000043: 30002187, // Amarr
+	10000032: 30002659, // Dodixie
+	10000030: 30002510, // Rens
+	10000042: 30002053, // Hek
 }
 
 const defaultMarketRegion = int64(10000002)
+
+// marketHubScopeNames names each hub region's trading scope
+// (pricing.HubSystems) for the pages: where the best orders, the
+// executable prices and the book walks count orders.
+var marketHubScopeNames = map[int64]string{
+	10000002: "Jita",
+	10000043: "Amarr",
+	10000032: "Dodixie",
+	10000030: "Rens",
+	10000042: "Hek",
+}
+
+// marketHubScopeName is regionID's trading scope for page copy: the hub
+// systems for a hub region, else the region itself (regionName).
+func marketHubScopeName(regionID int64, regionName string) string {
+	if name := marketHubScopeNames[regionID]; name != "" {
+		return name
+	}
+	return regionName
+}
+
+// hubBestOrder is the first order on one best-first side that a trader
+// at hub can use (pricing.InHubScope), skipping buy orders whose
+// min_volume exceeds the fill target: the order the engine's AskBest or
+// BidBest reads.
+func hubBestOrder(orders []esi.MarketOrder, isBuy bool, hub pricing.BuyTarget, fill int64) (esi.MarketOrder, bool) {
+	for _, o := range orders {
+		po := pricing.Order{Price: o.Price, VolumeRemain: o.VolumeRemain, MinVolume: o.MinVolume,
+			LocationID: o.LocationID, SystemID: o.SystemID, Range: o.Range, IsBuy: isBuy}
+		if po.MinVolume <= 0 {
+			po.MinVolume = 1
+		}
+		if o.Price <= 0 || o.VolumeRemain <= 0 || !pricing.InHubScope(po, isBuy, hub) {
+			continue
+		}
+		if isBuy && !pricing.IsValidBuyOrder(po, fill) {
+			continue
+		}
+		return o, true
+	}
+	return esi.MarketOrder{}, false
+}
 
 // topMarketOrders is how many orders per side the tables show.
 const topMarketOrders = 5
@@ -61,6 +108,10 @@ const topMarketOrders = 5
 // maxExpandedMarketOrders caps the total orders rendered per side
 // when the reader expands the order book table on a live pull.
 const maxExpandedMarketOrders = 25
+
+// slowMarketItemView is how long an item view runs before the log
+// names the book it read, to tell the slow tail's paths apart.
+const slowMarketItemView = 2 * time.Second
 
 // storedBookDepth is how many orders per side a sweep stores for
 // each item (market_book_orders): as many as the page can expand to.
@@ -167,6 +218,16 @@ type marketItem struct {
 	TypeID      int64
 	Name        string
 	Breadcrumbs []marketBrowseCrumb
+	// Reactions links the item into the Reactions tools when a
+	// reaction makes it or consumes it; nil otherwise or when the
+	// module is not built in.
+	Reactions *marketReactions
+	// Manufactured counts the products whose blueprints consume the
+	// item, the Industry tab's "Used in manufacturing" total;
+	// ManufacturedHref opens that panel on the item page.
+	Manufactured     int64
+	ManufacturedText string
+	ManufacturedHref string
 	// Anonymous: rendered for a visitor without a session. The page
 	// is read-only for them: no watch controls, and the order book
 	// comes from what is held -- a freshly fetched book, or the
@@ -178,13 +239,25 @@ type marketItem struct {
 	BookStoredAt  string    // age of the stored sweep book shown, "" unless it came from one
 	BookSweptAt   time.Time // when that sweep ran; the page ticks BookStoredAt from it
 	BookStoredTop int       // orders per side the stored rows keep; 0 unless the book came from them
-	// The house appraisal value (resolveAppraisalPrice) and its
-	// basis line: The Forge swept typical sell, stored true-value
-	// estimated sell, or Fuzzwork fallback with provenance.
-	EstimatedSell     string // esi.FormatISK, "" when unpriced
+	bookPath      string    // the book this view read (held, live, recent, stored, fetched, pending), for the slow-view log
+	// The engine's figures for the selected region (The Forge's when the
+	// region has none, labeled): Value is Mark; BuyPrice (Ask) is what
+	// buying the fill target costs now and SellsNow (Bid) what selling
+	// it fetches now, both at HubScope.
+	EstimatedSell     string // Value: esi.FormatISK of Mark, "" when unpriced
 	EstimatedSellNote string
-	RegionID          int64
-	RegionName        string
+	// EstimatedSellFig is EstimatedSell with the engine's value note
+	// (pricing.ValueNote, the hub's orders for a no-market item) behind
+	// one glyph in the price hover.
+	EstimatedSellFig template.HTML
+	ValueRaw         float64 // Mark behind EstimatedSell, for the live tile's flash direction
+	HubScope         string  // where the executable prices and best orders count: "Jita"
+	MarkPrice        string  // flow-neutral fair mark
+	FlowBadge        string  // "Buy-dump heavy" or "Ask-lift heavy" when strongly skewed
+	PriceConfidence  string  // high | medium | low | fallback
+	PriceSourceLabel string  // plain-English provenance label
+	RegionID         int64
+	RegionName       string
 	// Coverage says how many member regions a combined region's
 	// figures came from, when some were missing; "" otherwise.
 	Coverage        string
@@ -212,19 +285,16 @@ type marketItem struct {
 
 	BestSellRaw    float64 // numeric bests behind the formatted strings (0 = none)
 	BestBuyRaw     float64
-	HubBestSellRaw float64 // hub station's best sell/buy for trader margin (0 = none)
+	HubBestSellRaw float64 // the hub's best sell/buy (BestSellRaw/BestBuyRaw) for the trader margin (0 = none)
 	HubBestBuyRaw  float64
-	HubBookLoaded  bool // true when HubBest* was computed from a full live/held book
+	HubBookLoaded  bool // true when HubBest* came from the book the view read
 
-	// Honest prices: stats over the whole book behind the bests,
-	// so one joke order cannot stand in for the market. Typical*
-	// is the median order; the band lines give the price 9 in 10
-	// orders are at-or-under (sells) / at-or-over (buys).
-	TypicalSell string // esi.FormatISK, "" when no sell orders
-	SellBand    string
-	TypicalBuy  string
-	BuyBand     string
-	Trader      *markethistory.TraderStats // trading snapshot; set by attachHistory
+	// The depth behind the hub's best orders (the engine's near depth:
+	// units and orders within 5% of the best), "" when none:
+	// "1,234 units in 5 orders".
+	AskNear string
+	BidNear string
+	Trader  *markethistory.TraderStats // trading snapshot; set by attachHistory
 
 	// Price history (cache-only, from stored rows).
 	// HistoryState is computed by attachHistory from the stored
@@ -262,6 +332,10 @@ type marketItem struct {
 	// when trading stopped instead of implying the chart is
 	// current.
 	HistoryLastDay string
+	// ValueSource words what the value-over-time chart draws when the
+	// item has too little trade history to chart (HistoryState value):
+	// daily value closes in a region, or contract evidence.
+	ValueSource    string
 	Watched        bool
 	WatchThreshold float64
 	// ScopeParam is the raw ?scope= value behind the spread
@@ -346,12 +420,13 @@ type watchlistRow struct {
 	Name      string
 	RegionID  int64
 	Region    string
-	Current   string        // latest daily average, ", " when unknown
+	Current   string        // the estimated value (Mark), "—" when unknown
 	Spark     template.HTML // hover card for Current (storedSparkCard), empty renders plain
-	Change7   string        // "+8.2%", ", " when not computable
-	Change30  string
-	Moving    bool   // currently past the user's threshold
-	MoveText  string // "up 8.2% over 7 days", Moving only
+	Change7   string        // the value's 7-day move, "+8.2%", "—" when not computable
+	Change30  string        // the value's 30-day move
+	Traded    string        // traded 7d-vs-30d median move (market history), "—" when none
+	Moving    bool          // currently past the user's threshold
+	MoveText  string        // "up 8.2% over 7 days", Moving only
 	Threshold string
 }
 
@@ -436,6 +511,7 @@ type marketBrowseGroup struct {
 // type-name cache plus exact ESI resolution) and, with ?type=, the
 // item view for one region. Every figure is public ESI data.
 func (app *Application) handleMarket(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 	ctx := r.Context()
 	data := app.publicPage(ctx) // public: anonymous visitors read stored data only
 
@@ -460,6 +536,7 @@ func (app *Application) handleMarket(w http.ResponseWriter, r *http.Request) {
 	// that a signed-in visit warms what an anonymous one then reads.
 	anon := userID == 0
 	anonMarket := anon && !app.anonMarketBlocked()
+	var bookTook time.Duration // until the item's book was read, for the slow-view log
 
 	typeParam, _ := strconv.ParseInt(q.Get("type"), 10, 64)
 	if !globalMarketTypes[typeParam] {
@@ -471,9 +548,9 @@ func (app *Application) handleMarket(w http.ResponseWriter, r *http.Request) {
 		if !anon {
 			app.foresightOpened(ctx, userID, foresightMarketView(typeID))
 		}
-		viewer, scope, characters := app.tradeViewerForRequest(ctx, q)
+		viewer, feeSel, characters := app.tradeFeeViewerForRequest(ctx, q)
 		if !anon {
-			sel := buildScopeSelector(characters, scope, func(s string) string {
+			sel := buildTradeFeeAssetSelector(characters, feeSel, tradeFeeInfoForPath("/market/"), func(s string) string {
 				v := url.Values{}
 				v.Set("type", strconv.FormatInt(typeID, 10))
 				v.Set("region", strconv.FormatInt(view.Region, 10))
@@ -488,12 +565,13 @@ func (app *Application) handleMarket(w http.ResponseWriter, r *http.Request) {
 			view.Selector = &sel
 		}
 		item, err := app.loadMarketItem(ctx, typeID, view.Region, anon, viewer)
+		bookTook = time.Since(start)
 		if err != nil {
 			logging.Errorf("market: load type %d in region %d: %v", typeID, view.Region, err)
 			data.Error = "Market data unavailable right now. Please try again shortly."
 		} else {
 			view.Item = item
-			view.Item.ScopeParam = scope.param()
+			view.Item.ScopeParam = feeSel.param()
 			// The item view shares with its card; it names no
 			// canonical, since /market/ alone is not this view.
 			regionName, _ := app.marketRegionName(ctx, view.Region)
@@ -558,6 +636,10 @@ func (app *Application) handleMarket(w http.ResponseWriter, r *http.Request) {
 	}
 
 	app.render(ctx, w, http.StatusOK, "market.html", data)
+	if took := time.Since(start); view.Item != nil && took > slowMarketItemView {
+		logging.Infof("market: slow item view: type %d in region %d took %s (book %s read by %s, signed in %t)",
+			view.Item.TypeID, view.Region, took.Round(time.Millisecond), view.Item.bookPath, bookTook.Round(time.Millisecond), !anon)
+	}
 }
 
 // marketBrowseGroupRow adapts one sqlc market-group row to its
@@ -674,6 +756,9 @@ func (app *Application) vizSetup(ctx context.Context, item *marketItem, rangeKey
 // only writes rows, the urgent drain and the cycle do the
 // fetching, never this.
 func (app *Application) noteSearchHistoryWants(ctx context.Context, regionID int64, matches []marketMatch) {
+	if isBotRequest(ctx) {
+		return
+	}
 	now := time.Now().UTC()
 	noted := 0
 	for _, m := range matches {
@@ -725,7 +810,7 @@ func (app *Application) attachHistory(ctx context.Context, item *marketItem, typ
 				fragURL += "&scope=" + url.QueryEscape(item.ScopeParam)
 			}
 			if item.HistoryPage == "item" {
-				pillURL = fmt.Sprintf("/items/type/%d/?range=%s", typeID, r.key)
+				pillURL = fmt.Sprintf("/items/type/%d/?tab=market&range=%s", typeID, r.key)
 				fragURL += "&page=item"
 			}
 			item.RangePills = append(item.RangePills, vizRangePill{
@@ -736,23 +821,20 @@ func (app *Application) attachHistory(ctx context.Context, item *marketItem, typ
 			})
 		}
 		// The trading snapshot rides on whatever rows exist
-		// (possibly none yet) plus the hub station's own best
-		// orders; missing figures render as dashes, never
-		// invented numbers. The margin is net of broker fees and
-		// sales tax at the region hub's station, for the viewer.
+		// (possibly none yet) plus the hub's best orders, the same
+		// pair as the spread card (the engine's when no book was
+		// read); missing figures render as dashes, never invented
+		// numbers. The margin is net of broker fees and sales tax at
+		// the region hub's station, for the viewer.
 		var broker, salesTax float64
 		hubSell, hubBuy := item.HubBestSellRaw, item.HubBestBuyRaw
+		if !item.HubBookLoaded {
+			if ip, ok := app.GetItemPrice(ctx, regionID, typeID); ok && int64(ip.RegionID) == regionID {
+				hubSell, hubBuy = ip.AskBest, ip.BidBest
+			}
+		}
 		if stationID, ok := marketHubStations[regionID]; ok {
 			broker, salesTax, _ = app.tradeRatesFor(ctx, viewer, stationID)
-			if !item.HubBookLoaded {
-				if st, err := app.queries.GetMarketStationStat(ctx, db.GetMarketStationStatParams{
-					LocationID: stationID, TypeID: typeID,
-				}); err == nil {
-					hubSell, hubBuy = st.BestSell, st.BestBuy
-				} else if !errors.Is(err, pgx.ErrNoRows) {
-					logging.Errorf("market: hub station stat for type %d at station %d: %v", typeID, stationID, err)
-				}
-			}
 		} else {
 			broker, salesTax = app.tradeRatesNoStation(viewer)
 		}
@@ -767,11 +849,12 @@ func (app *Application) attachHistory(ctx context.Context, item *marketItem, typ
 			if item != nil {
 				item.HistoryState = markethistory.StateEmpty
 				item.HistoryPending = false
+				app.attachValueHistory(ctx, item, typeID, regionID)
 			}
 			return
 		}
-		if item != nil && item.Anonymous && app.anonMarketBlocked() {
-			return // the market switch is off: anonymous renders queue no work
+		if isBotRequest(ctx) || (item != nil && item.Anonymous && app.anonMarketBlocked()) {
+			return // bots and blocked anonymous renders queue no work
 		}
 		if err := app.queries.UpsertMarketHistoryWant(ctx, db.UpsertMarketHistoryWantParams{
 			RegionID: regionID, TypeID: typeID,
@@ -784,6 +867,11 @@ func (app *Application) attachHistory(ctx context.Context, item *marketItem, typ
 	if item == nil {
 		return
 	}
+	defer func() {
+		if item.HistoryState == markethistory.StateFew || item.HistoryState == markethistory.StateEmpty {
+			app.attachValueHistory(ctx, item, typeID, regionID)
+		}
+	}()
 	// The Average price card's sparkline: the last 30 stored
 	// days, from the same rows the chart below is drawn from.
 	sparkRows := win
@@ -809,6 +897,18 @@ func (app *Application) attachHistory(ctx context.Context, item *marketItem, typ
 		opts := markethistory.ChartOptions{
 			Wicks: prefs.Wicks, MAChannel: prefs.MAChannel, VolumeStrip: prefs.VolumeStrip,
 		}
+		// The estimated value's daily closes over the same days: one
+		// bounded read, drawn as its own line beside ESI's average.
+		if marks, err := app.queries.ListMarketRegionStatsDailyMarks(ctx, db.ListMarketRegionStatsDailyMarksParams{
+			RegionID: regionID, TypeID: typeID, Since: chartRows[0].Date,
+		}); err != nil {
+			logging.Errorf("market: value closes for type %d in region %d: %v", typeID, regionID, err)
+		} else if len(marks) > 0 {
+			opts.Values = make(map[string]float64, len(marks))
+			for _, m := range marks {
+				opts.Values[m.Day] = m.Mark
+			}
+		}
 		if chart, ok := markethistory.BuildPriceChartRange(chartRows, displayDays, opts); ok {
 			c := chart
 			item.Chart = &c
@@ -829,6 +929,74 @@ func (app *Application) attachHistory(ctx context.Context, item *marketItem, typ
 			item.WatchThreshold = entry.ThresholdPct
 		}
 	}
+}
+
+// attachValueHistory draws the estimated value over time for an item
+// with too little trade history in regionID to chart: the value's daily
+// closes (market_region_stats_daily mark) in regionID, else The Forge,
+// else the global market; else, for contract-only and rare items, the
+// daily true value (true_values_daily). Nothing changes when none has
+// two days. Bounded reads of stored rows only.
+func (app *Application) attachValueHistory(ctx context.Context, item *marketItem, typeID, regionID int64) {
+	_, displayDays := vizRangeDays(item.ChartRange)
+	since := time.Now().UTC().AddDate(0, 0, -displayDays)
+	seen := make(map[int64]bool, 3)
+	for _, rid := range []int64{regionID, defaultMarketRegion, globalMarketRegion} {
+		if seen[rid] {
+			continue
+		}
+		seen[rid] = true
+		marks, err := app.queries.ListMarketRegionStatsDailyMarks(ctx, db.ListMarketRegionStatsDailyMarksParams{
+			RegionID: rid, TypeID: typeID, Since: since.Format(markethistory.DateLayout),
+		})
+		if err != nil {
+			logging.Errorf("market: value closes for type %d in region %d: %v", typeID, rid, err)
+			continue
+		}
+		days := make([]markethistory.ValueDay, 0, len(marks))
+		for _, m := range marks {
+			if m.Mark > 0 {
+				days = append(days, markethistory.ValueDay{Date: m.Day, Value: m.Mark})
+			}
+		}
+		if c, ok := markethistory.BuildValueChart(days, displayDays); ok {
+			name, _ := app.marketRegionName(ctx, rid)
+			item.Chart, item.HistoryState = &c, markethistory.StateValue
+			item.ValueSource = "Estimated value, daily close in " + name
+			return
+		}
+	}
+	rows, err := app.queries.ListTrueValuesDaily(ctx, db.ListTrueValuesDailyParams{TypeID: typeID, Since: since})
+	if err != nil {
+		logging.Errorf("market: daily true values for type %d: %v", typeID, err)
+		return
+	}
+	days := make([]markethistory.ValueDay, 0, len(rows))
+	seeded := false
+	for _, r := range rows {
+		days = append(days, markethistory.ValueDay{Date: r.Day.Format(markethistory.DateLayout), Value: r.EstSell})
+		seeded = seeded || r.Seeded
+	}
+	if c, ok := markethistory.BuildValueChart(days, displayDays); ok {
+		item.Chart, item.HistoryState = &c, markethistory.StateValue
+		item.ValueSource = "Estimated value from contract evidence"
+		if seeded {
+			item.ValueSource += " (earlier days rebuilt from stored contract sales)"
+		}
+	}
+}
+
+// nearDepthText words the engine's near depth on one side: "1,234 units
+// in 5 orders"; "" with none.
+func nearDepthText(units int64, orders int) string {
+	if units <= 0 || orders <= 0 {
+		return ""
+	}
+	o := "orders"
+	if orders == 1 {
+		o = "order"
+	}
+	return esi.FormatInt(units) + " units in " + strconv.Itoa(orders) + " " + o
 }
 
 // historyFetchSettled reports whether the worker has ever
@@ -965,80 +1133,210 @@ func (app *Application) cachedPrices() map[int64]esi.MarketPrice {
 	return app.prices
 }
 
-// attachEstimatedValue resolves the house appraisal value for an
-// item in the same order used by assets, contracts, and appraisal
-// (resolveAppraisalSell: worth, the stored estimate, the best sell,
-// the Fuzzwork fallback within its expiry, then the floor rule). When
-// no swept Forge row is stored yet and the page just fetched The
-// Forge's or global market's book live, liveBestSell supplies the best
-// sell (a live book carries no trade history, so no worth).
+// attachEstimatedValue attaches the item's value (Mark), its executable hub
+// prices (Ask and Bid), flow badge, and provenance from the region's
+// ItemPrice (The Forge's when the region has none). When no swept row is
+// stored yet and the page just fetched The Forge's or global market's book
+// live, liveBestSell supplies the best sell.
 func (app *Application) attachEstimatedValue(ctx context.Context, item *marketItem, liveBestSell float64) {
 	if item == nil {
 		return
 	}
 	item.EstimatedSell, item.EstimatedSellNote = app.houseValue(ctx, item.TypeID, item.RegionID, liveBestSell)
+	ip, ok := app.GetItemPrice(ctx, item.RegionID, item.TypeID)
+	if !ok {
+		return
+	}
+	item.ValueRaw = ip.Mark
+	note := pricing.ValueNote(ip)
+	if ip.NoMarket {
+		// No real market: the hub's stray orders are not what the item
+		// costs or fetches; they ride in the value's note instead.
+		note = pricing.JoinNotes(note, pricing.BookNote(ip.BidBest, ip.AskBest))
+	}
+	if item.EstimatedSell != "" {
+		item.EstimatedSellFig = priceNoted(item.EstimatedSell, "", note)
+	}
+	if int64(ip.RegionID) != item.RegionID || item.HubScope == "" {
+		name, _ := app.marketRegionName(ctx, int64(ip.RegionID))
+		item.HubScope = marketHubScopeName(int64(ip.RegionID), name)
+	}
+	if ip.Mark > 0 {
+		item.MarkPrice = esi.FormatISK(ip.Mark)
+	}
+	if ip.FlowAlpha > 0 && ip.FlowAlpha < 0.25 {
+		item.FlowBadge = "Buy-dump heavy"
+	} else if ip.FlowAlpha > 0.75 {
+		item.FlowBadge = "Ask-lift heavy"
+	}
+	item.PriceConfidence = ip.Confidence
+	switch ip.Source {
+	case "region_microstructure":
+		item.PriceSourceLabel = "Regional order book and history"
+	case "hub_microstructure":
+		item.PriceSourceLabel = "The Forge reference"
+	case "contract_history":
+		item.PriceSourceLabel = "Contract history"
+	case "outside_fallback":
+		item.PriceSourceLabel = "Outside aggregate fallback"
+	case "build_cost":
+		item.PriceSourceLabel = "Material build cost"
+	}
 }
 
-// houseValue is a type's value in the house order with the note that
-// says where it came from: what the market page's Estimated value
-// and the item page show. regionID is the region the page reads
-// (only The Forge's or the global market's live book can stand in
-// for a missing swept row); "" when nothing prices the type.
-func (app *Application) houseValue(ctx context.Context, typeID, regionID int64, liveBestSell float64) (string, string) {
+// houseValue is a type's value (Mark) and provenance note from the unified
+// pricing store, for regionID (The Forge when 0 or when the region has no
+// row); "" when nothing prices the type. A book's best sell is never a
+// value: before the first sweep prices the type, there is none.
+func (app *Application) houseValue(ctx context.Context, typeID, regionID int64, _ float64) (string, string) {
 	now := time.Now().UTC()
-	packs, err := app.loadStatPacks(ctx, defaultMarketRegion, []int64{typeID})
-	if err != nil {
-		logging.Errorf("market: valuation pack for type %d: %v", typeID, err)
+	priceRegion := regionID
+	if priceRegion == 0 {
+		priceRegion = defaultMarketRegion
+	}
+	ip, ok := app.GetItemPrice(ctx, priceRegion, typeID)
+	if !ok {
 		return "", ""
 	}
-	p := packs[typeID]
-	var own *db.MarketRegionStat
-	var tv *db.TrueValue
-	var fb *db.MarketStatsFallback
-	var fromGlobal bool
-	if p != nil {
-		own, tv, fb, fromGlobal = p.Own, p.Estimate, p.Fallback, p.FromGlobal
-	}
-	if own == nil && liveBestSell > 0 && (regionID == defaultMarketRegion || regionID == globalMarketRegion) {
-		own = &db.MarketRegionStat{
-			RegionID:  regionID,
-			TypeID:    typeID,
-			BestSell:  liveBestSell,
-			UpdatedAt: now,
-			SweptAt:   now,
-		}
-		fromGlobal = regionID == globalMarketRegion
-	}
-	pr := resolveAppraisalPrice(own, tv, fb, now)
-	if !pr.ok {
+	if ip.Mark <= 0 {
 		return "", ""
 	}
-	value, note := esi.FormatISK(pr.unit), ""
-	switch pr.tier {
-	case module.AppraisalTierWorth, module.AppraisalTierBestSell:
+	value, note := esi.FormatISK(ip.Mark), ""
+	switch ip.Source {
+	case "region_microstructure", "hub_microstructure":
 		place := "The Forge"
-		if fromGlobal {
+		if int64(ip.RegionID) == globalMarketRegion {
 			place = "global PLEX market"
+		} else if name, ok := app.marketRegionName(ctx, int64(ip.RegionID)); ok && name != "" {
+			place = name
 		}
-		note = "Recent trades, " + place
-		if pr.tier == module.AppraisalTierBestSell {
-			note = "Best sell, " + place
+		note = "Value in " + place
+		if ip.Confidence != "" {
+			note += " · " + ip.Confidence + " confidence"
 		}
-		if now.Sub(pr.asOf) >= fallbackOwnFresh {
-			note += " · " + ageText(now, pr.asOf)
+		if !ip.UpdatedAt.IsZero() && now.Sub(ip.UpdatedAt) >= fallbackOwnFresh {
+			note += " · " + ageText(now, ip.UpdatedAt)
 		}
-	case module.AppraisalTierEstimate:
-		if tv != nil {
-			note = "Estimated sell · " + trueValueBasis(*tv)
+	case "contract_history":
+		if tv, has := app.storedTrueValues(ctx)[typeID]; has {
+			note = "Estimated sell · " + trueValueBasis(tv)
+			// The age of the newest evidence behind the estimate, not of
+			// the pass that last wrote it (schema 219).
+			if tv.EstEvidenceAt.Valid && !tv.EstEvidenceAt.Time.IsZero() {
+				note += " · last verified " + ageText(now, tv.EstEvidenceAt.Time)
+			} else if !tv.ComputedAt.IsZero() {
+				note += " · " + ageText(now, tv.ComputedAt)
+			}
 		} else {
 			note = "Estimated sell"
+			if !ip.UpdatedAt.IsZero() {
+				note += " · " + ageText(now, ip.UpdatedAt)
+			}
 		}
-	case module.AppraisalTierFallback:
-		note = fallbackSourceLabel + " · " + ageText(now, pr.asOf)
-	case module.AppraisalTierBuildCost:
+	case "outside_fallback":
+		note = fallbackSourceLabel + " · " + ageText(now, ip.UpdatedAt)
+	case "build_cost":
 		note = "Build cost"
 	}
 	return value, note
+}
+
+// viewBookAnchor reads the anchor an item view trims its book figures
+// around (bookAnchor), for both sides: the region's own row, and the
+// engine's estimated value only when the own row gives no traded
+// anchor.
+func (app *Application) viewBookAnchor(ctx context.Context, regionID, typeID int64) float64 {
+	own := app.anchorRow(ctx, regionID, typeID)
+	var fallback anchorFigures
+	if regionID != marketUniverseRegion && own.tradedAnchor(regionID) <= 0 {
+		fallback.value = app.valueAnchors(ctx, []int64{typeID})[typeID]
+	}
+	anchor, _ := bookAnchor(regionID, own, fallback)
+	return anchor
+}
+
+// valueAnchors is the engine's estimated value at The Forge for a set
+// of types in one read, the book anchor where an item has no traded
+// one. An outside fallback price is never an anchor; a type without an
+// own value is absent.
+func (app *Application) valueAnchors(ctx context.Context, typeIDs []int64) map[int64]float64 {
+	out := make(map[int64]float64, len(typeIDs))
+	prices, err := app.GetItemPrices(ctx, defaultMarketRegion, typeIDs)
+	if err != nil {
+		logging.Warnf("market: value anchors: %v", err)
+		return out
+	}
+	for id, p := range prices {
+		if p.Mark > 0 && p.Source != pricing.SourceOutsideFallback {
+			out[id] = p.Mark
+		}
+	}
+	return out
+}
+
+// anchorRow is one stats row's anchor figures: from the resident stat
+// pack for the regions it holds, else one stored read. A missing row
+// gives none.
+func (app *Application) anchorRow(ctx context.Context, regionID, typeID int64) anchorFigures {
+	if statPackRegion(regionID) && app.statPackSnapshot() != nil {
+		idx := &app.statPackIdx
+		idx.mu.RLock()
+		snap := idx.snap
+		var row db.MarketRegionStat
+		var ok bool
+		if snap != nil {
+			row, ok = snap.regionStats[statPackKey{regionID: regionID, typeID: typeID}]
+		}
+		idx.mu.RUnlock()
+		if snap != nil {
+			if !ok {
+				return anchorFigures{}
+			}
+			return figuresOfStat(&row)
+		}
+	}
+	r, err := app.queries.GetMarketRegionStat(ctx, db.GetMarketRegionStatParams{RegionID: regionID, TypeID: typeID})
+	if err != nil {
+		if !errors.Is(err, pgx.ErrNoRows) {
+			logging.Errorf("market: anchor row for type %d in region %d: %v", typeID, regionID, err)
+		}
+		return anchorFigures{}
+	}
+	row := db.MarketRegionStat(r)
+	return figuresOfStat(&row)
+}
+
+// itemBookFigures are the whole-book figures a market item view shows
+// beside its top rows: depth, the hub station's best prices, the best
+// sell and the typicals.
+type itemBookFigures struct {
+	bookTotals
+	sellOrders, buyOrders int
+	bestSell              float64 // the lowest positive sell
+	sell, buy             bookStats
+	hasSell, hasBuy       bool
+}
+
+// orderFigures reads the figures off a whole book read as rows (sells
+// price-ascending, buys price-descending): a live, fetched or recently
+// cached book, or the stored top rows. station is the region's hub
+// station, 0 for a region without one; the typicals trim around the
+// anchors (viewBookAnchor).
+func orderFigures(sells, buys []esi.MarketOrder, station int64, sellAnchor, buyAnchor float64) itemBookFigures {
+	fig := itemBookFigures{sellOrders: len(sells), buyOrders: len(buys)}
+	seen := make(map[int64]bool)
+	for _, o := range sells {
+		fig.note(seen, station, o.Price, o.LocationID, o.VolumeRemain, false)
+		if fig.bestSell == 0 && o.Price > 0 {
+			fig.bestSell = o.Price
+		}
+	}
+	for _, o := range buys {
+		fig.note(seen, station, o.Price, o.LocationID, o.VolumeRemain, true)
+	}
+	fig.sell, fig.hasSell = sortedBookStats(sells, false, sellAnchor)
+	fig.buy, fig.hasBuy = sortedBookStats(buys, true, buyAnchor)
+	return fig
 }
 
 // loadMarketItem builds the item view for (type, region): house
@@ -1054,19 +1352,30 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 	if anon {
 		// Names from the local SDE: an anonymous view never asks
 		// ESI, so a type the SDE doesn't carry has no page.
-		t, err := app.queries.GetSDEType(ctx, typeID)
-		if err != nil {
-			return nil, fmt.Errorf("market: type %d is not in the local data", typeID)
+		t, ok := app.sdeType(typeID)
+		if !ok {
+			var err error
+			t, err = app.queries.GetSDEType(ctx, typeID)
+			if err != nil {
+				return nil, fmt.Errorf("market: type %d is not in the local data", typeID)
+			}
 		}
 		item.Name = t.Name
 		item.Breadcrumbs = app.marketTypeBreadcrumbs(ctx, t.MarketGroupID)
 	} else {
 		item.Name = app.esi.TypeName(ctx, typeID)
-		if t, err := app.queries.GetSDEType(ctx, typeID); err == nil {
+		if t, ok := app.sdeType(typeID); ok {
+			item.Breadcrumbs = app.marketTypeBreadcrumbs(ctx, t.MarketGroupID)
+		} else if t, err := app.queries.GetSDEType(ctx, typeID); err == nil {
 			item.Breadcrumbs = app.marketTypeBreadcrumbs(ctx, t.MarketGroupID)
 		}
 	}
 	item.RegionName, _ = app.marketRegionName(ctx, regionID)
+	item.Reactions = app.marketReactionsFor(ctx, typeID)
+	if n, err := app.queries.CountSDEBlueprintsUsingMaterial(ctx, typeID); err == nil && n > 0 {
+		item.Manufactured, item.ManufacturedText = n, esi.FormatInt(n)
+		item.ManufacturedHref = "/items/type/" + strconv.FormatInt(typeID, 10) + "/?tab=industry#ib-used-in"
+	}
 	if c, ok := app.marketAggregateCoverage(regionID); ok && c.Used < c.Total {
 		item.Coverage = fmt.Sprintf("Prices from %d of %d regions, built %s.", c.Used, c.Total, ageText(time.Now(), c.At))
 	}
@@ -1077,6 +1386,13 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 	// orders only), so the whole-book figures (depth, typicals,
 	// bands) come from the region stats row, not from these rows.
 	var fromSnapshot *db.MarketRegionStat
+	// presorted: the sides arrive sorted best first (the held book is
+	// sorted once by the sweep), so this view does not sort them.
+	presorted := false
+	// heldView: sells and buys are only the top rows of the held
+	// book, and fig holds its whole-book figures.
+	var fig itemBookFigures
+	heldView := false
 	// The held book is served at any age, with its sweep time: the
 	// last whole book the sweep read is better than none.
 	held := app.heldHubBook(regionID)
@@ -1085,11 +1401,12 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 		// The switch is off: only a book a signed-in view fetched lately.
 		e, ok := app.books.get(key, time.Now())
 		if !ok {
-			item.BookPending = true
+			item.BookPending, item.bookPath = true, "pending"
 			app.attachEstimatedValue(ctx, item, 0)
 			return item, nil
 		}
 		sells, buys, truncated = append([]esi.MarketOrder(nil), e.sells...), append([]esi.MarketOrder(nil), e.buys...), e.truncated
+		item.bookPath = "recent"
 	} else if held != nil {
 		// A swept region: the whole book from the held book, or,
 		// signed in and once ESI has a newer copy than the sweep
@@ -1100,13 +1417,18 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 		}
 		if live {
 			sells, buys = ls, lb
+			item.bookPath = "live"
 		} else {
-			sells, buys = held.itemOrders(typeID)
+			anchor := app.viewBookAnchor(ctx, regionID, typeID)
+			sells, buys, fig = held.itemView(typeID, maxExpandedMarketOrders, anchor, anchor)
+			presorted, heldView = true, true
 			item.BookStoredAt, item.BookSweptAt = ageText(time.Now(), held.sweptAt), held.sweptAt
+			item.bookPath = "held"
 		}
 	} else if e, ok := app.books.get(key, time.Now()); anon && ok {
 		// A book a signed-in view fetched lately.
 		sells, buys, truncated = append([]esi.MarketOrder(nil), e.sells...), append([]esi.MarketOrder(nil), e.buys...), e.truncated
+		item.bookPath = "recent"
 	} else if stored, stat, ok := app.storedBook(ctx, regionID, typeID); ok {
 		// No book in memory (a fresh start, or low-RAM mode): the
 		// top orders the last sweep stored, with its stats row for
@@ -1119,10 +1441,11 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 		}
 		item.BookStoredAt, item.BookSweptAt = ageText(time.Now(), sweptAt), sweptAt
 		item.BookStoredTop = storedBookDepth
+		item.bookPath = "stored"
 	} else if anon || isMadeUpMarketRegion(regionID) {
 		// Nothing swept or stored yet; a made-up region has no ESI
 		// book to read.
-		item.BookPending = true
+		item.BookPending, item.bookPath = true, "pending"
 		app.attachEstimatedValue(ctx, item, 0)
 		return item, nil
 	} else {
@@ -1130,140 +1453,121 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 		if sells, buys, truncated, err = app.fetchOrderBook(ctx, regionID, typeID); err != nil {
 			return nil, err
 		}
+		item.bookPath = "fetched"
 	}
 	item.Truncated = truncated
+	if !presorted {
+		sort.Slice(sells, func(i, j int) bool { return sells[i].Price < sells[j].Price })
+		sort.Slice(buys, func(i, j int) bool { return buys[i].Price > buys[j].Price })
+	}
+	if !heldView {
+		// The stored rows' typicals come from their stats row: no
+		// anchors needed.
+		var sellAnchor, buyAnchor float64
+		if fromSnapshot == nil {
+			sellAnchor = app.viewBookAnchor(ctx, regionID, typeID)
+			buyAnchor = sellAnchor
+		}
+		fig = orderFigures(sells, buys, marketHubStations[regionID], sellAnchor, buyAnchor)
+	}
 	if fromSnapshot != nil {
 		item.SellOrders = int(fromSnapshot.SellOrders)
 		item.BuyOrders = int(fromSnapshot.BuyOrders)
 		item.SellVolume = esi.FormatInt(fromSnapshot.SellVolume)
 		item.BuyVolume = esi.FormatInt(fromSnapshot.BuyVolume)
 	} else {
-		item.SellOrders = len(sells)
-		item.BuyOrders = len(buys)
-
-		var sellVol, buyVol int64
-		for _, o := range sells {
-			sellVol += o.VolumeRemain
-		}
-		for _, o := range buys {
-			buyVol += o.VolumeRemain
-		}
-		item.SellVolume = esi.FormatInt(sellVol)
-		item.BuyVolume = esi.FormatInt(buyVol)
+		item.SellOrders = fig.sellOrders
+		item.BuyOrders = fig.buyOrders
+		item.SellVolume = esi.FormatInt(fig.sellVolume)
+		item.BuyVolume = esi.FormatInt(fig.buyVolume)
 	}
-
-	sort.Slice(sells, func(i, j int) bool { return sells[i].Price < sells[j].Price })
-	sort.Slice(buys, func(i, j int) bool { return buys[i].Price > buys[j].Price })
 
 	// Locations the book shows join the structure-name queue so
 	// the worker resolves their names in the background; this
 	// render only ever reads the cache (a queue note, same as the
 	// history want an item view leaves).
-	{
-		ids := make([]int64, 0, len(sells)+len(buys))
-		for _, o := range sells {
-			ids = append(ids, o.LocationID)
-		}
-		for _, o := range buys {
-			ids = append(ids, o.LocationID)
-		}
-		if !anon {
-			app.noteStructureIDs(ctx, ids...)
-		}
+	if !anon {
+		app.noteStructureIDs(ctx, fig.structures...)
 	}
 
-	if len(sells) > 0 {
-		item.BestSellRaw = sells[0].Price
-		item.BestSell = esi.FormatISK(sells[0].Price)
-		item.BestSellVol = esi.FormatInt(sells[0].VolumeRemain)
-		item.BestSellLoc = app.orderPlace(ctx, sells[0].LocationID, sells[0].SystemID)
+	// Places per view: most rows share a few stations, and each place
+	// costs name and SDE lookups.
+	places := make(map[[2]int64]placeRef, 16)
+	placeOf := func(locationID, systemID int64) placeRef {
+		k := [2]int64{locationID, systemID}
+		if ref, ok := places[k]; ok {
+			return ref
+		}
+		ref := app.orderPlace(ctx, locationID, systemID)
+		places[k] = ref
+		return ref
 	}
-	if len(buys) > 0 {
-		item.BestBuyRaw = buys[0].Price
-		item.BestBuy = esi.FormatISK(buys[0].Price)
-		item.BestBuyVol = esi.FormatInt(buys[0].VolumeRemain)
-		item.BestBuyLoc = app.orderPlace(ctx, buys[0].LocationID, buys[0].SystemID)
+	// The best orders are the ones a trader at the hub can use (the hub
+	// system, Jita for The Forge, plus buy orders whose range reaches the
+	// hub station; the whole book in other regions), margin-scam bids
+	// skipped: the same orders the
+	// engine's AskBest and BidBest read. The spread card and the trading
+	// snapshot read this pair too. The book's own top row may sit
+	// outside the hub; the order table below still lists it.
+	ip, hasIP := app.GetItemPrice(ctx, regionID, typeID)
+	if hasIP && int64(ip.RegionID) != regionID {
+		hasIP = false
 	}
-	if fromSnapshot == nil {
-		if stationID, ok := marketHubStations[regionID]; ok {
-			item.HubBookLoaded = true
-			for _, o := range sells {
-				if o.LocationID == stationID && o.Price > 0 {
-					item.HubBestSellRaw = o.Price
-					break
-				}
-			}
-			for _, o := range buys {
-				if o.LocationID == stationID && o.Price > 0 {
-					item.HubBestBuyRaw = o.Price
-					break
-				}
-			}
-		}
+	item.HubScope = marketHubScopeName(regionID, item.RegionName)
+	hub := app.buyWalkTarget(ctx, regionID)
+	fill := pricing.TargetFillDepth(ip.DailyVolume14d)
+	if o, ok := hubBestOrder(sells, false, hub, fill); ok {
+		item.BestSellRaw = o.Price
+		item.BestSell = esi.FormatISK(o.Price)
+		item.BestSellVol = esi.FormatInt(o.VolumeRemain)
+		item.BestSellLoc = placeOf(o.LocationID, o.SystemID)
+	} else if hasIP && ip.AskBest > 0 {
+		item.BestSellRaw, item.BestSell = ip.AskBest, esi.FormatISK(ip.AskBest)
 	}
-	// The typicals: the book cards' median lines.
-	if fromSnapshot != nil {
-		// The sweep's own whole-book figures: summarizing the
-		// top few stored orders would invent a median the full
-		// book never had.
-		if fromSnapshot.TypicalSell > 0 {
-			item.TypicalSell = esi.FormatISK(fromSnapshot.TypicalSell)
-			item.SellBand = esi.FormatISK(fromSnapshot.SellBand)
-		}
-		if fromSnapshot.TypicalBuy > 0 {
-			item.TypicalBuy = esi.FormatISK(fromSnapshot.TypicalBuy)
-			item.BuyBand = esi.FormatISK(fromSnapshot.BuyBand)
-		}
-	} else {
-		if stats, ok := summarizeBook(sells); ok {
-			item.TypicalSell = esi.FormatISK(stats.Median)
-			item.SellBand = esi.FormatISK(stats.High90)
-		}
-		if stats, ok := summarizeBook(buys); ok {
-			item.TypicalBuy = esi.FormatISK(stats.Median)
-			item.BuyBand = esi.FormatISK(stats.Low90)
-		}
+	if o, ok := hubBestOrder(buys, true, hub, fill); ok {
+		item.BestBuyRaw = o.Price
+		item.BestBuy = esi.FormatISK(o.Price)
+		item.BestBuyVol = esi.FormatInt(o.VolumeRemain)
+		item.BestBuyLoc = placeOf(o.LocationID, o.SystemID)
+	} else if hasIP && ip.BidBest > 0 {
+		item.BestBuyRaw, item.BestBuy = ip.BidBest, esi.FormatISK(ip.BidBest)
 	}
-	liveBestSell := 0.0
-	for _, o := range sells {
-		if o.Price > 0 && (liveBestSell == 0 || o.Price < liveBestSell) {
-			liveBestSell = o.Price
-		}
+	item.HubBestSellRaw, item.HubBestBuyRaw = item.BestSellRaw, item.BestBuyRaw
+	item.HubBookLoaded = true
+	// The depth behind the hub's best orders, from the engine.
+	if hasIP {
+		item.AskNear = nearDepthText(ip.AskNearVol, ip.AskNearOrders)
+		item.BidNear = nearDepthText(ip.BidNearVol, ip.BidNearOrders)
 	}
-	app.attachEstimatedValue(ctx, item, liveBestSell)
+	app.attachEstimatedValue(ctx, item, fig.bestSell)
 
-	// The spread card: best buy to best sell where station trading
-	// happens -- the region hub's station (its prices from the book
-	// just read, else its stored station row), or the region's best
-	// prices where the region has no hub -- net of broker fees and
-	// sales tax for the viewer. A book of three or fewer orders a
-	// side names the thin book instead of a percentage two lone
-	// orders made, and a crossed pair (best buy at or over the best
-	// sell) shows no spread.
+	// The spread card: the hub's best buy and sell orders (the pair
+	// above), the margin a station trader keeps on them net of broker
+	// fees and sales tax for the viewer, with the gross gap under it.
+	// A book of three or fewer orders a side names the thin book
+	// instead of a percentage two lone orders made, and a crossed pair
+	// (best buy at or over the best sell) shows no spread.
 	if item.SellOrders > 0 && item.BuyOrders > 0 {
 		switch {
 		case item.SellOrders <= spreadBookDepth || item.BuyOrders <= spreadBookDepth:
 			item.SpreadThin = thinBookNote(item.SellOrders, item.BuyOrders)
+		case hasIP && pricing.BuySideEmpty(ip):
+			// A joke bid under a tenth of the value is no buyer: say the
+			// buy side is empty instead of an exploded percentage.
+			item.SpreadThin = "No real buy orders at the hub: the best is " + esi.FormatISK(ip.BidBest) + " ISK against a value of " + esi.FormatISK(ip.Mark) + " ISK"
 		default:
 			bestBuy, bestSell := item.BestBuyRaw, item.BestSellRaw
 			var broker, salesTax float64
 			var estimated bool
 			if stationID, ok := marketHubStations[regionID]; ok {
-				bestSell, bestBuy = item.HubBestSellRaw, item.HubBestBuyRaw
-				if !item.HubBookLoaded {
-					if st, err := app.queries.GetMarketStationStat(ctx, db.GetMarketStationStatParams{LocationID: stationID, TypeID: typeID}); err == nil {
-						bestSell, bestBuy = st.BestSell, st.BestBuy
-					}
-				}
 				broker, salesTax, estimated = app.tradeRatesFor(ctx, viewer, stationID)
-				item.SpreadAt = "Between best buy and best sell at the hub station"
 			} else {
 				broker, salesTax = app.tradeRatesNoStation(viewer)
-				item.SpreadAt = "Between best buy and best sell"
 			}
+			item.SpreadAt = "Best buy and sell orders in " + item.HubScope + ", after fees"
 			if bestBuy > 0 && bestSell > bestBuy {
 				pct := tradefees.NetSpreadPct(bestBuy, bestSell, broker, salesTax)
-				item.Spread = fmt.Sprintf("%.1f%%", pct)
+				item.Spread = fmt.Sprintf("%.1f%%", tradefees.NetMarginPct(bestBuy, bestSell, broker, salesTax))
 				item.SpreadGross = fmt.Sprintf("%.1f%%", tradefees.GrossSpreadPct(bestBuy, bestSell))
 				item.SpreadEstimated = estimated
 				item.SpreadBand = spreadBand(pct)
@@ -1308,10 +1612,8 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 			diffPct := (o.Price - best) / best * 100
 			if math.Abs(diffPct) < 0.05 {
 				vsBest = "Best"
-			} else if isBuy {
-				vsBest = fmt.Sprintf("%.1f%%", diffPct)
 			} else {
-				vsBest = fmt.Sprintf("+%.1f%%", diffPct)
+				vsBest = fmt.Sprintf("%+.1f%%", diffPct)
 			}
 		}
 		var rng string
@@ -1332,7 +1634,7 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 		return marketOrderRow{
 			Price:    esi.FormatISK(o.Price) + " ISK",
 			Volume:   esi.FormatInt(o.VolumeRemain),
-			Loc:      app.orderPlace(ctx, o.LocationID, o.SystemID),
+			Loc:      placeOf(o.LocationID, o.SystemID),
 			VsBest:   vsBest,
 			Range:    rng,
 			SecText:  sec.text,
@@ -1373,6 +1675,34 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 // marketTypeBreadcrumbs walks an item's SDE market-group chain up
 // to the root category so the item header can render clickable
 // category breadcrumbs.
+// marketReactions is the market page's line into the Reactions tools.
+type marketReactions struct {
+	PlanHref string // set when a reaction formula makes the item
+	UsedIn   int64  // reaction formulas that consume it
+	UsesHref string
+}
+
+// marketReactionsFor reads whether a reaction makes the type and how
+// many consume it: one indexed read.
+func (app *Application) marketReactionsFor(ctx context.Context, typeID int64) *marketReactions {
+	if !app.ModuleEnabled("reactions") {
+		return nil
+	}
+	row, err := app.queries.GetReactionUses(ctx, typeID)
+	if err != nil || (!row.Reacted && row.UsedIn == 0) {
+		return nil
+	}
+	r := &marketReactions{UsedIn: row.UsedIn}
+	id := strconv.FormatInt(typeID, 10)
+	if row.Reacted {
+		r.PlanHref = "/industry/reactions/plan/?target=" + id
+	}
+	if row.UsedIn > 0 {
+		r.UsesHref = "/industry/reactions/?uses=" + id
+	}
+	return r
+}
+
 func (app *Application) marketTypeBreadcrumbs(ctx context.Context, marketGroupID int64) []marketBrowseCrumb {
 	if marketGroupID <= 0 {
 		return nil
@@ -1381,9 +1711,13 @@ func (app *Application) marketTypeBreadcrumbs(ctx context.Context, marketGroupID
 	seen := make(map[int64]bool, 8)
 	for gid := marketGroupID; gid > 0 && !seen[gid] && len(crumbs) < 16; {
 		seen[gid] = true
-		g, err := app.queries.GetSDEMarketGroup(ctx, gid)
-		if err != nil {
-			break
+		g, ok := app.sdeMarketGroup(gid)
+		if !ok {
+			var err error
+			g, err = app.queries.GetSDEMarketGroup(ctx, gid)
+			if err != nil {
+				break
+			}
 		}
 		crumbs = append([]marketBrowseCrumb{{ID: g.MarketGroupID, Name: g.Name}}, crumbs...)
 		gid = g.ParentGroupID
@@ -1421,6 +1755,7 @@ func (app *Application) storedBook(ctx context.Context, regionID, typeID int64) 
 	for _, row := range rows {
 		o := esi.MarketOrder{
 			TypeID: typeID, Price: row.Price, VolumeRemain: row.VolumeRemain,
+			MinVolume: row.MinVolume, Range: row.OrderRange,
 			LocationID: row.LocationID, SystemID: row.SystemID, IsBuyOrder: row.IsBuyOrder == 1,
 		}
 		if o.IsBuyOrder {
@@ -1611,10 +1946,11 @@ func (app *Application) watchlistRows(ctx context.Context, entries []db.MarketWa
 			Current:   "—",
 			Change7:   "—",
 			Change30:  "—",
+			Traded:    "—",
 			Threshold: fmt.Sprintf("%g", e.ThresholdPct),
 		}
-		// The stat pack's typical ask and its changes (watchMove):
-		// the same figures the watch alerts fire on.
+		// The estimated value and its moves (watchMove): the same
+		// figures the watch alerts fire on, with the traded move beside.
 		m := move(ctx, e)
 		if m.Has {
 			row.Current = esi.FormatISK(m.Current)
@@ -1628,6 +1964,9 @@ func (app *Application) watchlistRows(ctx context.Context, entries []db.MarketWa
 		}
 		if m.Has30 {
 			row.Change30 = markethistory.FormatChangePct(m.Chg30)
+		}
+		if m.HasTraded {
+			row.Traded = markethistory.FormatChangePct(m.Traded)
 		}
 		out = append(out, row)
 	}

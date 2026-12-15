@@ -38,6 +38,7 @@ const (
 	widgetFleet       = "fleet"
 	widgetNetWorth    = "networth"
 	widgetIndustry    = "industry"
+	widgetReactions   = "reactions"
 	widgetProdLine    = "prodline"
 	widgetMarket      = "market"
 	widgetWatchlist   = "watchlist"
@@ -878,10 +879,32 @@ func (app *Application) buildNetWorth(ctx context.Context, userID int64, bundles
 	var assetsSeen bool
 	var pricedItems, totalItems int
 	var asOf time.Time
-	// Valuation prices resolve in the house order
-	// (houseValuations, the appraisal tool's order). The guide's
-	// average prices nothing.
-	values := app.houseValuations(ctx)
+	// Asset values come from the worker's stored per-place fold
+	// (asset_location_values, priced at Mark, else Sell, when the
+	// snapshot lands): one row per character here, no pricing at
+	// render. The guide's average prices nothing.
+	var assetIDs []int64
+	for _, b := range bundles {
+		if b.assetsKnown {
+			assetIDs = append(assetIDs, b.ch.CharacterID)
+		}
+	}
+	type assetTotal struct {
+		value          float64
+		priced, stacks int64
+	}
+	assetTotals := make(map[int64]assetTotal, len(assetIDs))
+	if len(assetIDs) > 0 {
+		rows, err := app.queries.ListAssetValueTotalsByCharacter(ctx, db.ListAssetValueTotalsByCharacterParams{
+			UserID: userID, CharacterIds: assetIDs,
+		})
+		if err != nil {
+			logging.Errorf("home: net worth asset totals for user %d: %v", userID, err)
+		}
+		for _, r := range rows {
+			assetTotals[r.CharacterID] = assetTotal{value: r.EstValue, priced: r.PricedStacks, stacks: r.TotalStacks}
+		}
+	}
 	w := &netWorthWidget{}
 
 	// The estimate is only as fresh as its stalest input.
@@ -901,22 +924,16 @@ func (app *Application) buildNetWorth(ctx context.Context, userID int64, bundles
 			walletOK = true
 			noteAsOf(b, esi.SnapWallet)
 		}
-		// Assets price off the house order. Every stack counts
-		// toward coverage: priced when any tier of the house
-		// order knows the type, skipped when none does (the widget says how much of the estate the
-		// number covers).
+		// Every stack counts toward coverage: the fold marks a
+		// stack priced when the type has a price, so the widget
+		// says how much of the estate the number covers.
 		if b.assetsKnown {
 			assetsSeen = true
-			for _, a := range b.assets {
-				totalItems++
-				price, ok := houseValueOf(values, a.TypeID)
-				if !ok {
-					continue
-				}
-				assetSum += float64(a.Quantity) * price
-				own += float64(a.Quantity) * price
-				pricedItems++
-			}
+			t := assetTotals[b.ch.CharacterID]
+			assetSum += t.value
+			own += t.value
+			pricedItems += int(t.priced)
+			totalItems += int(t.stacks)
 			noteAsOf(b, esi.SnapAssets)
 		}
 		if b.ordersKnown {

@@ -48,6 +48,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/pricing"
 
 	// goccyjson decodes the killmail payloads at ingest and in
 	// the pricing pass: faster than encoding/json with identical
@@ -540,15 +541,16 @@ func (app *Application) ingestKill(ctx context.Context, raw json.RawMessage, has
 	return inserted, nil
 }
 
-// priceKillLines appraises one kill's lines once and stores
-// the per-line prices beside the kill's totals.
+// priceKillLines appraises one kill's lines once using immutable daily Mark
+// prices on the kill date (market_item_price_daily) and stores the per-line
+// prices beside the kill's totals.
 func (app *Application) priceKillLines(ctx context.Context, km killmailFull) error {
 	lines := killLines(km)
 	types := map[int64]bool{}
 	for _, l := range lines {
 		types[l.typeID] = true
 	}
-	price, tiers, err := app.killUnitPrices(ctx, types)
+	price, tiers, err := app.killUnitPricesAtDate(ctx, types, km.KillmailTime)
 	if err != nil {
 		return err
 	}
@@ -645,7 +647,6 @@ func (app *Application) killboardMaintenance(ctx context.Context) {
 		logging.Errorf("killboard: list ESI killmails: %v", err)
 	}
 	app.backfillKillStats(ctx)
-	app.backfillMissingKillFeeds(ctx)
 	app.refreshKillboardHeadline(ctx)
 	app.refreshKillLeaders(ctx)
 	app.syncSovFights(ctx)
@@ -659,13 +660,9 @@ func (app *Application) killboardMaintenance(ctx context.Context) {
 		logging.Infof("killboard: priced %d kills", n)
 	}
 	app.publishKillboardStats(ctx)
-	// The retention prune waits for the rebuild and the archive
-	// restore's one walk (killboard_archive.go): until the walk has
-	// passed a day, a kill there without attacker rows may be one
-	// whose ships were never counted, and a pruned kill would look
-	// the same.
-	if time.Since(app.killLastPruned) >= 24*time.Hour && app.killStatsRebuilt(ctx) && app.killArchiveRestoreDone(ctx) {
-		app.killLastPruned = time.Now()
+	// The retention prune, once a day by its stored clock, so a
+	// restart does not make it due (killPruneDue).
+	if app.killPruneDue(ctx, time.Now()) {
 		before := time.Now().UTC().Add(-killDetailRetention)
 		d, a, l, err1 := app.pruneKillDetail(ctx, before)
 		_, err2 := app.queries.PrunePilotActivityApplied(ctx, before)
@@ -681,7 +678,18 @@ func (app *Application) killboardMaintenance(ctx context.Context) {
 // short batch at a time so no statement scans the whole kill tables.
 // It returns how many killmails, attacker rows and priced lines went.
 func (app *Application) pruneKillDetail(ctx context.Context, before time.Time) (details, attackers, lines int64, err error) {
-	var after int64
+	// The walk starts after the newest kill a past run pruned, so a
+	// run reads only the kills that crossed the line since, not the
+	// years of kills already pruned. Killmail ids rise with time, so
+	// nothing newly old sits below the cursor. A kill still queued
+	// for its stats fold when the walk passes it keeps its detail.
+	after := app.siteSettingInt(ctx, siteSettingKillPruneCursor)
+	defer func() {
+		if err == nil {
+			app.putSiteSetting(ctx, siteSettingKillPruneCursor, strconv.FormatInt(after, 10))
+			app.putSiteSetting(ctx, siteSettingKillPruneAt, time.Now().UTC().Format(time.RFC3339))
+		}
+	}()
 	for {
 		ids, err := app.queries.ListPrunableKillIDs(ctx, db.ListPrunableKillIDsParams{
 			AfterID: after, Before: before, MaxRows: killPruneBatch,
@@ -702,10 +710,46 @@ func (app *Application) pruneKillDetail(ctx context.Context, before time.Time) (
 			return details + d, attackers + a, lines, err
 		}
 		details, attackers, lines = details+d, attackers+a, lines+l
+		after = ids[len(ids)-1]
 		if len(ids) < killPruneBatch {
 			return details, attackers, lines, nil
 		}
-		after = ids[len(ids)-1]
+	}
+}
+
+// The retention prune's stored state, in site_settings: the newest
+// kill id it has pruned through and when it last ran.
+const (
+	siteSettingKillPruneCursor = "kill_prune_cursor"
+	siteSettingKillPruneAt     = "kill_prune_at"
+)
+
+// killPruneDue reports whether a day has passed since the prune last
+// ran, by its stored clock; a prune that never ran is due.
+func (app *Application) killPruneDue(ctx context.Context, now time.Time) bool {
+	row, err := app.queries.GetSiteSetting(ctx, siteSettingKillPruneAt)
+	if err != nil {
+		return true
+	}
+	at, err := time.Parse(time.RFC3339, row.Value)
+	return err != nil || now.Sub(at) >= 24*time.Hour
+}
+
+// siteSettingInt reads a stored integer setting, 0 when unset or
+// unreadable.
+func (app *Application) siteSettingInt(ctx context.Context, key string) int64 {
+	row, err := app.queries.GetSiteSetting(ctx, key)
+	if err != nil {
+		return 0
+	}
+	n, _ := strconv.ParseInt(row.Value, 10, 64)
+	return n
+}
+
+// putSiteSetting stores a setting; a failed write is logged.
+func (app *Application) putSiteSetting(ctx context.Context, key, value string) {
+	if err := app.queries.UpsertSiteSetting(ctx, db.UpsertSiteSettingParams{Key: key, Value: value, UpdatedAt: time.Now().UTC()}); err != nil {
+		logging.Errorf("site setting %s: %v", key, err)
 	}
 }
 
@@ -735,8 +779,8 @@ func killLines(km killmailFull) []killLine {
 }
 
 // KillmailLossValue values one loss the way the killboard values
-// kills: its stored value when the killboard priced it, else the
-// same appraisal over the payload's lines.
+// kills: its stored value when the killboard priced it, else immutable
+// daily Mark on the kill date over the payload's lines.
 func (app *Application) KillmailLossValue(ctx context.Context, killmailID int64, payload string) float64 {
 	if k, err := app.queries.GetKill(ctx, killmailID); err == nil && k.ValueOurs.Valid {
 		return k.ValueOurs.Float64
@@ -750,13 +794,85 @@ func (app *Application) KillmailLossValue(ctx context.Context, killmailID int64,
 	for _, l := range lines {
 		types[l.typeID] = true
 	}
-	price, _, err := app.killUnitPrices(ctx, types)
+	price, _, err := app.killUnitPricesAtDate(ctx, types, km.KillmailTime)
 	if err != nil {
 		logging.Errorf("killboard: price loss %d: %v", killmailID, err)
 		return 0
 	}
 	total, _, _ := killValue(lines, price)
 	return total
+}
+
+// SRPLossValue values a loss at current replacement cost (clamped Sell from
+// market_item_prices) and reports source/confidence and whether any item was
+// clamped against a live sell spike.
+func (app *Application) SRPLossValue(ctx context.Context, killmailID int64, payload string) module.SRPLossValuation {
+	var km killmailFull
+	if json.Unmarshal([]byte(payload), &km) != nil {
+		return module.SRPLossValuation{LossValue: app.KillmailLossValue(ctx, killmailID, payload)}
+	}
+	lines := killLines(km)
+	typeIDs := make([]int64, 0, len(lines))
+	seen := make(map[int64]bool, len(lines))
+	for _, l := range lines {
+		if l.typeID > 0 && !seen[l.typeID] {
+			seen[l.typeID] = true
+			typeIDs = append(typeIDs, l.typeID)
+		}
+	}
+	prices, err := app.GetItemPrices(ctx, defaultMarketRegion, typeIDs)
+	if err != nil {
+		logging.Errorf("srp: replacement prices for loss %d: %v", killmailID, err)
+		return module.SRPLossValuation{LossValue: app.KillmailLossValue(ctx, killmailID, payload)}
+	}
+	unitMap := make(map[int64]float64, len(prices))
+	worstConf := pricing.ConfidenceHigh
+	source := pricing.SourceRegionMicrostructure
+	clampedCount := 0
+	confRank := func(c string) int {
+		switch c {
+		case pricing.ConfidenceHigh:
+			return 3
+		case pricing.ConfidenceMedium:
+			return 2
+		case pricing.ConfidenceLow:
+			return 1
+		default:
+			return 0
+		}
+	}
+	for id, ip := range prices {
+		// SRP pays the estimated value (Nate 2026-12-02).
+		u := ip.Mark
+		if u <= 0 {
+			continue
+		}
+		unitMap[id] = u
+		if confRank(ip.Confidence) < confRank(worstConf) {
+			worstConf = ip.Confidence
+		}
+		if ip.Source != pricing.SourceRegionMicrostructure {
+			source = ip.Source
+		}
+		if pricing.IsSellTrap(ip) {
+			clampedCount++
+		}
+	}
+	total, _, _ := killValue(lines, unitMap)
+	if total <= 0 {
+		total = app.KillmailLossValue(ctx, killmailID, payload)
+	}
+	var note string
+	if clampedCount > 0 {
+		note = fmt.Sprintf("Clamped %d spiked item(s) toward historical sell", clampedCount)
+	}
+	return module.SRPLossValuation{
+		LossValue:   total,
+		Source:      source,
+		Confidence:  worstConf,
+		Clamped:     clampedCount > 0,
+		ClampedNote: note,
+	}
 }
 
 // killValue totals a kill's lines at unit prices: the whole value,
@@ -781,12 +897,6 @@ func killValue(lines []killLine, price map[int64]float64) (total, dropped float6
 // priceKills prices one batch of unpriced kills with our own
 // appraisal, one AppraiseLines call for every type in the batch.
 func (app *Application) priceKills(ctx context.Context) (int, error) {
-	// A repriced kill's stats move by the difference, which the
-	// one time rebuild would miss for a chunk it already counted:
-	// the pass waits the few minutes the rebuild runs.
-	if app.killStatsRebuilding.Load() {
-		return 0, nil
-	}
 	rows, err := app.queries.ListUnpricedKills(ctx, killPriceBatch)
 	if err != nil || len(rows) == 0 {
 		return 0, err

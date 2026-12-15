@@ -76,6 +76,8 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
+
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -1112,10 +1114,14 @@ func abyssalRecreationCost(sc abyssalScoring, in abyssalScoringInputs, target ma
 	if !sc.HasScore {
 		return 0, 0, false
 	}
-	var primaries []int64
+	// Every scored non-penalty stat must be physically reachable by
+	// the candidate base and mutaplasmid (e.g. both web strength and
+	// optimal range on a stasis webifier). Comparing want/base handles
+	// negative-valued attributes (speedFactor) cleanly.
+	var required []int64
 	for _, a := range sc.Attrs {
-		if a.Scored && a.Primary {
-			primaries = append(primaries, a.AttributeID)
+		if a.Scored && !a.PenaltyOnly {
+			required = append(required, a.AttributeID)
 		}
 	}
 	best := math.Inf(1)
@@ -1124,7 +1130,7 @@ func abyssalRecreationCost(sc abyssalScoring, in abyssalScoringInputs, target ma
 			continue
 		}
 		reachable := true
-		for _, id := range primaries {
+		for _, id := range required {
 			rng, okR := p.Ranges[id]
 			base, okB := p.Base[id]
 			want, okW := target[id]
@@ -1136,7 +1142,8 @@ func abyssalRecreationCost(sc abyssalScoring, in abyssalScoringInputs, target ma
 			if hg, ok := in.HighGood[id]; ok {
 				high = hg
 			}
-			if (high && base*rng.MaxMult < want) || (!high && base*rng.MinMult > want) {
+			needMult := want / base
+			if needMult <= 0 || (high && needMult > rng.MaxMult) || (!high && needMult < rng.MinMult) {
 				reachable = false
 				break
 			}
@@ -1464,9 +1471,18 @@ func (app *Application) scoreAbyssalItems(ctx context.Context) int {
 	return app.scoreAbyssalItemsAt(ctx, time.Now().UTC())
 }
 
+// abyssalValueHistoryDays is how long each rolled item's daily
+// estimated value is kept (abyssal_item_values_daily).
+const abyssalValueHistoryDays = 365
+
 func (app *Application) scoreAbyssalItemsAt(ctx context.Context, now time.Time) int {
-	q := app.queries
-	due, err := q.ListAbyssalItemsDueScoring(ctx, db.ListAbyssalItemsDueScoringParams{
+	// The value history the estimates below write keeps a year; the
+	// delete reads the day index, so a pass with nothing past it is
+	// nearly free.
+	if err := app.queries.PruneAbyssalItemValuesDaily(ctx, now.AddDate(0, 0, -abyssalValueHistoryDays)); err != nil {
+		logging.Errorf("worker: abyssal scoring: prune value history: %v", err)
+	}
+	due, err := app.queries.ListAbyssalItemsDueScoring(ctx, db.ListAbyssalItemsDueScoringParams{
 		Cutoff:  now.Add(-abyssalRescoreAge),
 		MaxRows: abyssalScoreBatch,
 	})
@@ -1474,6 +1490,32 @@ func (app *Application) scoreAbyssalItemsAt(ctx context.Context, now time.Time) 
 		logging.Errorf("worker: abyssal scoring: due list: %v", err)
 		return 0
 	}
+	return app.scoreAbyssalRows(ctx, due, now)
+}
+
+// scoreAbyssalItemIDs scores the given stored items now, outside the
+// worker's pass: an appraisal that just read an item's rolls prices
+// it in the same request.
+func (app *Application) scoreAbyssalItemIDs(ctx context.Context, itemIDs []int64, now time.Time) int {
+	if len(itemIDs) == 0 {
+		return 0
+	}
+	rows, err := app.queries.ListAbyssalItemsForScoringByIDs(ctx, itemIDs)
+	if err != nil {
+		logging.Errorf("abyssal scoring: items %v: %v", itemIDs, err)
+		return 0
+	}
+	due := make([]db.ListAbyssalItemsDueScoringRow, len(rows))
+	for i, r := range rows {
+		due[i] = db.ListAbyssalItemsDueScoringRow(r)
+	}
+	return app.scoreAbyssalRows(ctx, due, now)
+}
+
+// scoreAbyssalRows scores one batch of stored items: their family's
+// model, score, estimate and recreation cost, written back.
+func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyssalItemsDueScoringRow, now time.Time) int {
+	q := app.queries
 	if len(due) == 0 {
 		return 0
 	}
@@ -1589,7 +1631,7 @@ func (app *Application) scoreAbyssalItemsAt(ctx context.Context, now time.Time) 
 			names = append(names, n)
 		}
 		if len(names) > 0 {
-			rows, err := q.ListAbyssalCorpusByGroupNames(ctx, names)
+			rows, err := app.abyssalCorpus(ctx, names)
 			if err != nil {
 				logging.Errorf("worker: abyssal scoring: corpus: %v", err)
 			}
@@ -2007,4 +2049,20 @@ func (app *Application) scoreAbyssalItemsAt(ctx context.Context, now time.Time) 
 		}
 	}
 	return scored
+}
+
+// abyssalCorpus reads the calibration corpora of some families (by
+// SDE group name) in a read-only transaction with room to sort in
+// memory: the read sorts every exchange sighting of the families,
+// tens of megabytes, which spilled to disk on every scoring batch.
+func (app *Application) abyssalCorpus(ctx context.Context, names []string) ([]db.ListAbyssalCorpusByGroupNamesRow, error) {
+	tx, err := app.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // read-only, nothing to keep
+	if _, err := tx.Exec(ctx, setLocalSortMem); err != nil {
+		return nil, err
+	}
+	return app.queries.WithTx(tx).ListAbyssalCorpusByGroupNames(ctx, names)
 }

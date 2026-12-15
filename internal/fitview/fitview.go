@@ -16,7 +16,9 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fit"
+	"evesynapse/internal/holo"
 	"evesynapse/internal/humanize"
+	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 )
 
@@ -84,11 +86,32 @@ type FitDocItem struct {
 	// hold instead of on the hull (a refit set). Items that only
 	// ever sit in cargo leave it false.
 	Cargo bool `json:"cargo,omitempty"`
+	// Active is how many drones of this line are deployed in space
+	// (nil = automatic; 0 = recalled to bay).
+	Active *int `json:"active,omitempty"`
 	// AbilitiesOn and AbilitiesOff switch a fighter line's
 	// abilities away from the type's defaults (damage and
 	// electronic warfare on, movement off). Empty on anything else.
 	AbilitiesOn  []string `json:"abilitiesOn,omitempty"`
 	AbilitiesOff []string `json:"abilitiesOff,omitempty"`
+	// Blueprint carries copy or research facts parsed from an
+	// EFT cargo line annotation (e.g. [BPC, ME 2, TE 4, 4 runs]).
+	Blueprint *FitBlueprintFacts `json:"blueprint,omitempty"`
+	// AbyssalBase marks a line resolved by stripping a mutaplasmid
+	// prefix so callers know its rolls were not read.
+	AbyssalBase bool `json:"abyssalBase,omitempty"`
+}
+
+// FitBlueprintFacts holds optional blueprint copy or research
+// annotations parsed from an EFT cargo line.
+type FitBlueprintFacts struct {
+	Copy    bool  `json:"copy,omitempty"`
+	HasME   bool  `json:"hasMe,omitempty"`
+	ME      int64 `json:"me,omitempty"`
+	HasTE   bool  `json:"hasTe,omitempty"`
+	TE      int64 `json:"te,omitempty"`
+	HasRuns bool  `json:"hasRuns,omitempty"`
+	Runs    int64 `json:"runs,omitempty"`
 }
 
 // FamilyIn is the line's editor family given the types' natural
@@ -103,8 +126,11 @@ func (it FitDocItem) FamilyIn(familyOf map[int64]string) string {
 // fitDocLineKey is what makes two lines the same line: the type and
 // whether it rides in cargo.
 type fitDocLineKey struct {
-	typeID int64
-	cargo  bool
+	typeID      int64
+	cargo       bool
+	abyssalBase bool
+	hasBP       bool
+	bp          FitBlueprintFacts
 }
 
 // FitDoc is one fitting: the editor's working state and the
@@ -122,6 +148,12 @@ type FitDoc struct {
 	Implants map[int]int64 `json:"implants,omitempty"`
 	// Boosts are fleet boosts acting on the fit (FitFleetBoosts).
 	Boosts []FitBoost `json:"boosts,omitempty"`
+	// Projected is the modules other ships run on the fit, friendly
+	// and hostile (fleet effects, FitProjectedRows).
+	Projected []FitProjected `json:"projected,omitempty"`
+	// FighterTubes is the ordered list of fighter type IDs loaded into
+	// each launch tube (0 = empty tube). nil uses automatic launch order.
+	FighterTubes []int64 `json:"fighterTubes,omitempty"`
 	// Env is the system the fit is simulated in: a wormhole or
 	// incursion effect beacon, or an abyssal weather (FitEnvGroups);
 	// 0 for none.
@@ -160,6 +192,7 @@ func SanitizeFitDoc(doc *FitDoc, snap ...*fit.Snapshot) {
 		return
 	}
 	sanitizeBoosts(doc)
+	sanitizeProjected(doc)
 	if FitEnvName(doc.Env) == "" {
 		doc.Env = 0
 	}
@@ -174,6 +207,7 @@ func SanitizeFitDoc(doc *FitDoc, snap ...*fit.Snapshot) {
 		}
 		if it.Cargo {
 			it.States = nil // nothing in the hold is active
+			it.Active = nil
 		}
 		sanitizeFighterAbilities(&it)
 		if it.Qty < 1 {
@@ -182,7 +216,21 @@ func SanitizeFitDoc(doc *FitDoc, snap ...*fit.Snapshot) {
 		if it.Qty > 10000 {
 			it.Qty = 10000
 		}
-		key := fitDocLineKey{it.TypeID, it.Cargo}
+		if it.Active != nil {
+			a := *it.Active
+			if a < 0 {
+				a = 0
+			}
+			if a > it.Qty {
+				a = it.Qty
+			}
+			it.Active = &a
+		}
+		var bpVal FitBlueprintFacts
+		if it.Blueprint != nil {
+			bpVal = *it.Blueprint
+		}
+		key := fitDocLineKey{typeID: it.TypeID, cargo: it.Cargo, abyssalBase: it.AbyssalBase, hasBP: it.Blueprint != nil, bp: bpVal}
 		if j, ok := index[key]; ok {
 			// A second line's own charges follow the first line's
 			// instances.
@@ -205,6 +253,36 @@ func SanitizeFitDoc(doc *FitDoc, snap ...*fit.Snapshot) {
 		}
 	}
 	doc.Items = merged
+	if len(doc.FighterTubes) > 0 {
+		if len(doc.FighterTubes) > 16 {
+			doc.FighterTubes = doc.FighterTubes[:16]
+		}
+		carried := make(map[int64]int, len(merged))
+		for _, it := range merged {
+			if !it.Cargo && it.Qty > 0 {
+				carried[it.TypeID] += it.Qty
+			}
+		}
+		var s *fit.Snapshot
+		if len(snap) > 0 {
+			s = snap[0]
+		}
+		cleanTubes := make([]int64, len(doc.FighterTubes))
+		for i, tid := range doc.FighterTubes {
+			if tid <= 0 || carried[tid] <= 0 {
+				continue
+			}
+			cleanTubes[i] = tid
+			if s != nil {
+				sq := int(math.Round(s.Attrs[tid][fit.AttrFighterSquadronMaxSize]))
+				if sq <= 0 {
+					sq = 1
+				}
+				carried[tid] -= sq
+			}
+		}
+		doc.FighterTubes = cleanTubes
+	}
 	if len(snap) > 0 && snap[0] != nil {
 		fittedTotal := 0
 		kept := merged[:0]
@@ -425,7 +503,7 @@ func FitLineEngineItems(snap *fit.Snapshot, it FitDocItem) []fit.ItemInput {
 	out := make([]fit.ItemInput, 0, len(order))
 	abilities := FitFighterAbilitiesOf(snap, it)
 	for _, k := range order {
-		out = append(out, fit.ItemInput{TypeID: it.TypeID, Quantity: count[k], State: k.state, Charge: k.charge, Abilities: abilities})
+		out = append(out, fit.ItemInput{TypeID: it.TypeID, Quantity: count[k], State: k.state, Charge: k.charge, Abilities: abilities, Active: it.Active})
 	}
 	return out
 }
@@ -474,6 +552,9 @@ type FitSlotChip struct {
 	TipLines  string       // serialized FitTipLine rows for the tooltip
 	StatesCSV string
 	SubSlot   int64 // a subsystem's slot kind (subSystemSlot), 0 for anything else
+	// Drone is a drone line's active-in-space deployment state; nil
+	// for anything else.
+	Drone *FitDroneChip
 	// Fighter is a fighter line's launch report and ability
 	// switches; nil for anything else.
 	Fighter *FitFighterChip
@@ -499,6 +580,15 @@ func (g FitSlotGroup) EmptyLine() string {
 	return fmt.Sprintf("%d free, add %s", len(g.Empty), what)
 }
 
+// FitDroneChip is one drone line's deployment controls and active DPS.
+type FitDroneChip struct {
+	Active    int
+	Carried   int
+	Bandwidth string
+	DPS       string
+	CanInc    bool
+}
+
 // FitSlotGroup is one row of the slot grid.
 type FitSlotGroup struct {
 	Key    string
@@ -512,6 +602,24 @@ type FitSlotGroup struct {
 	// Limits are the Fighters bay's launch tubes, squadron slots and
 	// hangar; nil for every other group.
 	Limits []FitFighterLimit
+	// FighterDeck is the specialized launch-tube console for the
+	// Fighters bay; nil for every other group or hulls without tubes.
+	FighterDeck *FitFighterDeck
+	// Gauges are the Drones bay's bandwidth and bay bars; nil for
+	// every other group.
+	Gauges []FitBarRow
+	// Note is a bay's own figure beside its heading: the drones in
+	// space, the fighters carried, the cargo hold's size. NoteFig is
+	// its figure key (data-fit-fig), so an edit's change chip lands
+	// on it.
+	Note    string
+	NoteFig string
+	// Fill is a bay's share in use, 0 to 100, for its corner's gauge
+	// (the cargo hold's volume, the drones' bandwidth), and Short its
+	// fill in few characters for the ring's corner ("281.5/465 m³",
+	// "25/25 Mbit"); empty for the racks.
+	Fill  float64
+	Short string
 	// ReadOnly mirrors the workbench's, so the shared group template
 	// (fit_workbench.html "fit-group") can drop editing controls.
 	ReadOnly bool
@@ -532,6 +640,53 @@ func (v *FitSimView) ImplantsEdited() bool {
 		}
 	}
 	return false
+}
+
+// ProjectedModules counts the modules other ships run on the fit.
+func (v *FitSimView) ProjectedModules() int {
+	n := 0
+	for _, p := range v.Projected {
+		n += p.Count
+	}
+	return n
+}
+
+// ActiveEffects counts what acts on the fit from outside it: each
+// fleet boost, each fleet effect module, and the system effect when
+// one is picked.
+func (v *FitSimView) ActiveEffects() int {
+	n := len(v.Boosts) + v.ProjectedModules()
+	if v.Env != 0 {
+		n++
+	}
+	return n
+}
+
+// ChargesLoaded and ChargeModules count the fitted modules that
+// take charges and how many of them have one loaded, for the ring's
+// charges corner ("4/6").
+func (v *FitSimView) ChargesLoaded() int { n, _ := v.chargeCounts(); return n }
+
+// ChargeModules counts the fitted modules that take charges.
+func (v *FitSimView) ChargeModules() int { _, n := v.chargeCounts(); return n }
+
+func (v *FitSimView) chargeCounts() (loaded, total int) {
+	for _, c := range v.ChargeSets {
+		if len(c.Each) == 0 {
+			total++
+			if c.Loaded().ID != 0 {
+				loaded++
+			}
+			continue
+		}
+		for _, e := range c.Each {
+			total++
+			if e.ID != 0 {
+				loaded++
+			}
+		}
+	}
+	return loaded, total
 }
 
 // ImplantsUsed counts the filled implant slots.
@@ -556,6 +711,11 @@ func (v *FitSimView) GroupsWhere(bays bool) []FitSlotGroup {
 	for _, g := range v.Groups {
 		if FitBayGroup(g.Key) == bays {
 			g.ReadOnly = v.ReadOnly
+			if g.FighterDeck != nil {
+				deckCopy := *g.FighterDeck
+				deckCopy.ReadOnly = v.ReadOnly
+				g.FighterDeck = &deckCopy
+			}
 			out = append(out, g)
 		}
 	}
@@ -579,6 +739,9 @@ type FitVisualSlot struct {
 	TipLines   string  // serialized FitTipLine rows for the rich tooltip
 	ChargeID   int64   // loaded charge type, 0 when the weapon is unloaded
 	ChargeName string  // loaded charge name for the badge + tooltip
+	// TakesCharge marks a module that loads charges, so the ring
+	// offers one on an unloaded slot too.
+	TakesCharge bool
 	// State is the module's resolved state ("" for stateless
 	// kinds); ValidStates the states the tooltip may offer;
 	// StatesCSV the comma-joined valid list for the data
@@ -599,6 +762,7 @@ type FitVisualView struct {
 	Separators []FitVisualSep   // ember divider ticks between slot groups
 	Labels     []FitVisualLabel // in-ring group captions (HIGH / MID / ...)
 	Segs       []FitVisualSeg   // bordered arc segments, one per rendered group
+	Holo       *holo.View       // the hull's hologram; nil when not baked
 }
 
 // FitVisualSeg is one bordered arc segment behind a slot group: an
@@ -671,24 +835,7 @@ var FitVisualGroupOrder = []string{
 
 // FitVisualMetaName maps the SDE meta group (attribute 1692) to
 // the player's vocabulary.
-func FitVisualMetaName(group int) string {
-	switch group {
-	case 2:
-		return "Tech II"
-	case 3:
-		return "Storyline"
-	case 4:
-		return "Faction"
-	case 5:
-		return "Officer"
-	case 6:
-		return "Deadspace"
-	case 14:
-		return "Tech III"
-	default:
-		return "Tech I"
-	}
-}
+func FitVisualMetaName(group int) string { return itemsheet.MetaTier(group).Label }
 
 // FitVisualNum formats a module CPU/PG figure the way the stat
 // panel does: whole numbers stay whole.
@@ -754,7 +901,7 @@ type FitTipLine struct {
 	Label string
 	Value string
 	Class string
-	Kind  string // the glyph and colour the figure wears (FitGlyphKind)
+	Kind  string // the glyph and colour the figure wears (itemsheet.KindForLabel)
 }
 
 // FitChipSub is a module row's one-line summary: its first two
@@ -784,27 +931,6 @@ func FitTipLinesString(lines []FitTipLine) string {
 	}
 	return strings.Join(parts, ";")
 }
-
-// fitGlyphKinds maps a figure's label to its glyph kind. One map
-// for every surface that shows these figures: tooltips, rack rows,
-// search and Browse rows, the stats column.
-var fitGlyphKinds = map[string]string{
-	"DPS": "weapon", "Volley": "weapon", "Rate of fire": "weapon", "Damage": "weapon",
-	"Optimal": "optimal", "Falloff": "falloff", "Tracking": "tracking",
-	"Neuts": "capacitor", "Cap": "capacitor", "Capacitor": "capacitor", "Cap recharge": "capacitor",
-	"Armor HP": "armor", "Shield HP": "shield", "Shield recharge": "shield",
-	"Armor repair": "repair", "Shield boosting": "shieldboost",
-	"Boost": "navigation", "Strength": "navigation", "Signature": "navigation",
-	"Speed": "navigation", "Microwarpdrive": "navigation", "Afterburner": "navigation",
-	"Evasive": "navigation", "Jump": "navigation", "Signature on MWD": "navigation", "Signature evading": "navigation",
-	"CPU": "cpu", "PG": "powergrid", "Powergrid": "powergrid", "Calibration": "calibration",
-	"High slots": "fitting", "Mid slots": "fitting", "Low slots": "fitting",
-	"Turrets": "fitting", "Launchers": "fitting",
-}
-
-// FitGlyphKind is the glyph kind for a figure's label, "" when it
-// has none.
-func FitGlyphKind(label string) string { return fitGlyphKinds[label] }
 
 // FitTipClass colors an effective value against its base:
 // higherBetter says which direction counts as an improvement
@@ -895,7 +1021,7 @@ func FitTipLinesCharge(res *fit.Result, snap *fit.Snapshot, typeID int64, state 
 	var lines []FitTipLine
 	add := func(label, value, class string) {
 		if len(lines) < FitTipMaxLines {
-			kind := FitGlyphKind(label)
+			kind := itemsheet.KindForLabel(label)
 			if kind == "" && strings.HasPrefix(class, "res-") {
 				kind = "bonus" // a resist bonus row
 			}
@@ -1309,6 +1435,15 @@ func FitBuildVisual(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf m
 			})
 		}
 	}
+	// The hologram in the ring, picked here so a T3 shows the parts
+	// it has fitted, with or without the page's script.
+	var subsystems []int64
+	for _, it := range doc.Items {
+		if !it.Cargo && familyOf[it.TypeID] == FitFamilySubsystem {
+			subsystems = append(subsystems, it.TypeID)
+		}
+	}
+	v.Holo = holo.For(doc.ShipTypeID, subsystems)
 	return v
 }
 
@@ -1376,6 +1511,27 @@ type FitImplantEffect struct {
 // (base) to the fit with them, stat by stat, keeping the stats
 // that changed.
 func FitImplantEffects(base, with *fit.Result) []FitImplantEffect {
+	// The fit's main weapon group (turrets or launchers, the most
+	// DPS) carries the reach and application figures: hardwirings for
+	// range, tracking and explosions change those, not paper DPS.
+	var mainKind string
+	var mainType int64
+	best := 0.0
+	for _, w := range with.Weapons {
+		if (w.Kind == fit.ReachTurret || w.Kind == fit.ReachMissile) && w.DPS > best {
+			mainKind, mainType, best = w.Kind, w.TypeID, w.DPS
+		}
+	}
+	weapon := func(get func(fit.WeaponReach) float64) func(*fit.Result) float64 {
+		return func(r *fit.Result) float64 {
+			for _, w := range r.Weapons {
+				if w.Kind == mainKind && w.TypeID == mainType {
+					return get(w)
+				}
+			}
+			return 0
+		}
+	}
 	km := func(v float64) string {
 		if v >= 1000 {
 			return FitFmt1(v/1000) + " km"
@@ -1405,6 +1561,14 @@ func FitImplantEffects(base, with *fit.Result) []FitImplantEffect {
 		{"Cap use", func(r *fit.Result) float64 { return r.CapacitorDraw }, unit(FitFmt1, " GJ/s"), true},
 		{"Powergrid", func(r *fit.Result) float64 { return r.PowergridMax }, unit(FitFmt1, " MW"), false},
 		{"CPU", func(r *fit.Result) float64 { return r.CPUMax }, unit(FitFmt1, " tf"), false},
+		{"Powergrid used", func(r *fit.Result) float64 { return r.PowergridUsed }, unit(FitFmt1, " MW"), true},
+		{"CPU used", func(r *fit.Result) float64 { return r.CPUUsed }, unit(FitFmt1, " tf"), true},
+		{"Weapon optimal", weapon(func(w fit.WeaponReach) float64 { return w.Optimal }), km, false},
+		{"Weapon falloff", weapon(func(w fit.WeaponReach) float64 { return w.Falloff }), km, false},
+		{"Tracking", weapon(func(w fit.WeaponReach) float64 { return w.Tracking }), func(v float64) string { return fmt.Sprintf("%.4f rad/s", v) }, false},
+		{"Missile range", weapon(func(w fit.WeaponReach) float64 { return w.Range }), km, false},
+		{"Explosion radius", weapon(func(w fit.WeaponReach) float64 { return w.ExplosionRadius }), unit(FitFmt0, " m"), true},
+		{"Explosion velocity", weapon(func(w fit.WeaponReach) float64 { return w.ExplosionVelocity }), unit(FitFmt0, " m/s"), false},
 		{"Speed", func(r *fit.Result) float64 { return r.Velocity }, unit(FitFmt0, " m/s"), false},
 		{"Align time", func(r *fit.Result) float64 { return r.AlignSeconds }, unit(FitFmt1, " s"), true},
 		{"Signature radius", func(r *fit.Result) float64 { return r.SignatureRadius }, unit(FitFmt0, " m"), true},
@@ -1458,6 +1622,16 @@ type FitResistRow struct {
 	Resists   []FitResistCell // the four resists in EM, thermal, kinetic, explosive order
 }
 
+// ResistRow is the layer as the shared ui-resists partial draws it:
+// its hit points and effective hit points under its name.
+func (r FitResistRow) ResistRow() itemsheet.ResistRow {
+	out := itemsheet.ResistRow{Layer: r.Layer, HP: r.HP + " HP · " + r.EHP + " EHP", Fig: r.Fig}
+	for _, c := range r.Resists {
+		out.Cells = append(out.Cells, itemsheet.ResistCell{Kind: c.Kind, Pct: c.Pct, Text: c.Text})
+	}
+	return out
+}
+
 // FitResistCell is one resist chip: its damage type (the chip's
 // colour), its text and its fill (0..100).
 type FitResistCell struct {
@@ -1473,6 +1647,14 @@ type FitTile struct {
 	Over  bool
 }
 
+// FitGauge is one bar of the Fitting card: its glyph (fit-g), the
+// figure key an edit's change chip lands on ("" for none), the bar.
+type FitGauge struct {
+	Glyph string
+	Fig   string
+	Row   FitBarRow
+}
+
 // FitStatsView is the fitting stat panel, preformatted.
 type FitStatsView struct {
 	Powergrid FitBarRow
@@ -1484,6 +1666,12 @@ type FitStatsView struct {
 	CapPeak   string
 	CapDraw   string
 	CapInject string // capacitor boosters, empty without one
+	// CapDrained and CapGiven are other ships' neutralizers and
+	// nosferatus taking capacitor and their transmitters giving it;
+	// RemoteRep is their remote repair by layer. Each is "" without.
+	CapDrained string
+	CapGiven   string
+	RemoteRep  string
 	// The damage-at-range chart (FitRange): its data, the inline
 	// sparkline's points and the axis end; empty without damage.
 	RangeJSON  string
@@ -1507,8 +1695,17 @@ type FitStatsView struct {
 	SpoolAvg     string // average DPS from the first shot to full spool
 	// The figures-over-time chart (FitRamp): its data and the inline
 	// sparkline's points; empty without anything that ramps.
-	RampJSON      string
-	RampSpark     string
+	RampJSON  string
+	RampSpark string
+	// CapJSON is the capacitor chart's data (FitCap); empty when
+	// nothing on the fit uses or injects capacitor.
+	CapJSON string
+	// TankJSON is the tank-under-fire chart's starting data (FitTank:
+	// an even mix at the fit's own damage); empty without hit points.
+	TankJSON string
+	// LockJSON is the lock time modeler's data (FitLock); empty for a
+	// fit that cannot lock.
+	LockJSON      string
 	Breacher      string // "" without a breacher pod loaded
 	TurretVolley  string
 	MissileVolley string
@@ -1540,32 +1737,47 @@ type FitStatsView struct {
 	ScanRes        string
 	Sensor         string
 	LockedTgts     string
-	Cargo          string
-	DroneBW        string
-	DroneBay       string
-	DronesUp       string
 	FighterDPS     string // "" on a hull without fighter tubes
 	FighterVolley  string
-	Fighters       string // squadrons launched and tubes
-	FighterHangar  string
 	FighterSalvo   string // "" without a salvo ability launched
 	Calibration    string
 	CalibOver      bool
 	SlotLine       string // "High 3/3 · Medium 2/3 · Low 1/2 · Rigs 0/3"
 	SlotsOver      bool
-	Calib          FitBarRow // calibration as a bar beside powergrid and CPU
 	Tiles          []FitTile // turrets, launchers, calibration under the ring
-	Problems       []string  // why the fit doesn't fit, one short line each
+	// Gauges are the Fitting card's bars under the tiles: powergrid
+	// and CPU.
+	Gauges   []FitGauge
+	Problems []string // why the fit doesn't fit, one short line each
 	// Figures is the headline stats as numbers (JSON), so the
 	// editor can show what an edit moved and preview a candidate.
 	Figures string
 	// DamageFrom is where the damage comes from, only the sources
 	// that deal any ("missiles 33.1 DPS, 205 volley"); "" without
-	// damage. TankLine is the EHP tile's second line: the strongest
-	// active repair ("repairs 49.1 HP/s"), or the shield's passive
-	// recharge without one.
+	// damage. The EHP tile's second line is the layer that repairs
+	// the most per second, shield by default since every ship
+	// recharges it: TankRate is its rate ("49.1 HP/s"), TankGlyph its
+	// glyph name and TankName its name ("armor repair"), for the
+	// tooltip and screen readers. HullRepOn says the fit repairs its
+	// hull at all, so the row shows only then.
 	DamageFrom string
-	TankLine   string
+	// DamageMix is the damage by type, the four types in game order,
+	// only those the fit deals.
+	DamageMix []FitDamageShare
+	TankRate  string
+	TankGlyph string
+	TankName  string
+	HullRepOn bool
+}
+
+// TankView is the Defense panel's layers in the shared full resist
+// layout (ui-resists).
+func (v FitStatsView) TankView() itemsheet.ResistsView {
+	out := itemsheet.ResistsView{Full: true}
+	for _, r := range v.Tank {
+		out.Rows = append(out.Rows, r.ResistRow())
+	}
+	return out
 }
 
 // FitFigure is one stat the editor compares between two
@@ -1653,9 +1865,13 @@ type FitImplantSlot struct {
 type FitSimView struct {
 	// ReadOnly renders the workbench as a mirror (public fit pages):
 	// same look, no editing affordances (fit_workbench.html).
-	ReadOnly   bool
-	Cost       *FitCostView
-	HasShip    bool
+	ReadOnly bool
+	Cost     *FitCostView
+	HasShip  bool
+	// ShipStills: the viewer turned the 3D ship off (WithStaticHologram),
+	// so pictures of ships on the page, the info drawer's included, are
+	// line drawings.
+	ShipStills bool
 	DataNote   string // ship data still downloading, skills still warming, ...
 	ShipID     int64
 	ShipName   string
@@ -1669,6 +1885,10 @@ type FitSimView struct {
 	BuffsActing []string
 	// BoostDefault is the charge a new fleet boost starts with.
 	BoostDefault int64
+	// Projected is the fleet effect rows (modules other ships run on
+	// the fit) and ProjectedChoices the picker that adds one.
+	Projected        []FitProjectedRow
+	ProjectedChoices []FitProjectedGroup
 	// EnvGroups feeds the system effect picker; Env is the chosen
 	// environment, EnvName its label, and EnvEffects what it changes
 	// on this fit (empty when nothing).
@@ -1706,6 +1926,25 @@ type FitSimView struct {
 	Notes          []string // plain-language modeling notes
 }
 
+// WithStaticHologram is the view with its hologram as the line still
+// only, and ShipStills set, for a viewer who turned the 3D view off. It copies what it
+// changes, so a view shared between requests (a stored public fit
+// page) is never touched.
+func (v *FitSimView) WithStaticHologram() *FitSimView {
+	if v == nil {
+		return v
+	}
+	out := *v
+	out.ShipStills = true
+	if v.Visual != nil && v.Visual.Holo != nil {
+		vis, h := *v.Visual, *v.Visual.Holo
+		h.Static = true
+		vis.Holo = &h
+		out.Visual = &vis
+	}
+	return &out
+}
+
 // fitTypeIDs collects every type a fit document touches.
 func FitDocTypeIDs(doc *FitDoc) []int64 {
 	ids := []int64{doc.ShipTypeID}
@@ -1713,6 +1952,9 @@ func FitDocTypeIDs(doc *FitDoc) []int64 {
 		ids = append(ids, it.TypeID)
 	}
 	ids = append(ids, doc.LoadedCharges()...)
+	for _, p := range doc.Projected {
+		ids = append(ids, p.Type)
+	}
 	if doc.Env > 0 {
 		ids = append(ids, doc.Env)
 	}
@@ -1864,10 +2106,10 @@ func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID in
 	if bursts != nil && len(bursts.Charges) > 0 {
 		view.BoostDefault = bursts.Charges[0].TypeID
 	}
-	if len(doc.Boosts) > 0 {
-		state, _ := json.Marshal(doc) // checked boosts
-		view.StateJSON = string(state)
-	}
+	// Re-marshal after LoadFitRun sanitized doc against the snapshot
+	// (fighter tubes, fitted slot caps, boosts, fleet effects).
+	state, _ = json.Marshal(doc)
+	view.StateJSON = string(state)
 	res := run.Compute(doc, doc.Charges)
 	for _, b := range res.Buffs {
 		w := FitBuffWord(bursts, b.ID, b.Value)
@@ -1880,13 +2122,13 @@ func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID in
 		view.BuffsActing = append(view.BuffsActing, w)
 	}
 	if len(implantIDs) > 0 {
-		base := fit.ComputeEnv(snap, doc.ShipTypeID, engineItems, levels, doc.Charges, nil, fleet, doc.Env)
+		base := fit.ComputeProjected(snap, doc.ShipTypeID, engineItems, levels, doc.Charges, nil, fleet, doc.Env, run.Projected)
 		view.ImplantEffects = FitImplantEffects(base, res)
 	}
 	view.EnvGroups, view.Env = FitEnvGroups(), doc.Env
 	if doc.Env > 0 {
 		view.EnvName = FitEnvName(doc.Env)
-		outside := fit.ComputeFleet(snap, doc.ShipTypeID, engineItems, levels, doc.Charges, implantIDs, fleet)
+		outside := fit.ComputeProjected(snap, doc.ShipTypeID, engineItems, levels, doc.Charges, implantIDs, fleet, 0, run.Projected)
 		view.EnvEffects = FitImplantEffects(outside, res)
 	}
 
@@ -1900,6 +2142,8 @@ func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID in
 	}
 	view.ShipID = doc.ShipTypeID
 	view.ShipName = nameOf(doc.ShipTypeID)
+	view.Projected = FitProjectedRows(snap, doc, nameOf)
+	view.ProjectedChoices = app.FitProjectedChoices(ctx)
 	for _, s := range slots {
 		if s.TypeID > 0 {
 			s.Name = nameOf(s.TypeID)
@@ -1910,6 +2154,7 @@ func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID in
 
 	view.Groups = FitBuildGroups(res, doc, snap, familyOf, nameOf, view.SupportsSubsystems)
 	view.Cost = app.FitCost(ctx, doc, func(id int64) string { return familyOf[id] })
+	view.Cost.Multibuy = FitMultibuy(doc, func(id int64) string { return names[id] })
 	view.Visual = FitBuildVisual(res, doc, snap, familyOf, nameOf, view.SupportsSubsystems)
 	view.DroneBWNum = res.DroneBandwidth
 	view.DroneBayNum = res.DroneBayCapacity
@@ -1918,6 +2163,13 @@ func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID in
 	view.PGLeftNum = res.PowergridMax - res.PowergridUsed
 	view.CalLeftNum = res.CalibrationMax - res.CalibrationUsed
 	view.ChargeSets = app.FitBuildChargeSets(ctx, doc, snap, nameOf)
+	takes := make(map[int64]bool, len(view.ChargeSets))
+	for _, cs := range view.ChargeSets {
+		takes[cs.WeaponID] = true
+	}
+	for i := range view.Visual.Slots {
+		view.Visual.Slots[i].TakesCharge = view.Visual.Slots[i].Filled && takes[view.Visual.Slots[i].TypeID]
+	}
 	view.Stats = FitBuildStats(res)
 	if rd, js, spark := FitRange(res, nameOf); rd != nil {
 		view.Stats.RangeJSON, view.Stats.RangeSpark = js, spark
@@ -1974,6 +2226,7 @@ type FitRun struct {
 	Bursts      *fit.BurstData
 	Fleet       []fit.BuffValue
 	BoostRows   []FitBoostRow
+	Projected   []fit.ProjectedInput // the fleet effects acting on the fit
 }
 
 // Compute runs the engine over the prepared fit with charges loaded
@@ -1985,7 +2238,7 @@ func (r *FitRun) Compute(doc *FitDoc, charges map[int64]int64) *fit.Result {
 // ComputeItems is Compute over other engine inputs for the same fit
 // (the run's own, changed).
 func (r *FitRun) ComputeItems(doc *FitDoc, items []fit.ItemInput, charges map[int64]int64) *fit.Result {
-	return fit.ComputeEnv(r.Snap, doc.ShipTypeID, items, r.Levels, charges, r.Implants, r.Fleet, doc.Env)
+	return fit.ComputeProjected(r.Snap, doc.ShipTypeID, items, r.Levels, charges, r.Implants, r.Fleet, doc.Env, r.Projected)
 }
 
 // LoadFitRun prepares doc for the engine, loading extra types into
@@ -2051,9 +2304,11 @@ func (app *Builder) LoadFitRun(ctx context.Context, doc *FitDoc, pilotID, cloneI
 		}
 		run.Items = append(run.Items, FitLineEngineItems(snap, it)...)
 	}
+	ApplyFighterTubes(run.Items, snap, doc.FighterTubes)
 	snap.Bursts = bursts
 	run.Bursts = bursts
 	run.Fleet, run.BoostRows = FitFleetBoosts(snap, doc, app.fitAllSkillIDs(ctx, snap))
+	run.Projected = fitProjectedInputs(snap, doc)
 	run.Snap = snap
 	return run, ""
 }
@@ -2283,8 +2538,36 @@ func FitBuildGroups(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf m
 				chip.StatesCSV = strings.Join(vs, ",")
 			}
 		}
+		if fam == FitFamilyDrone && res != nil {
+			for _, dl := range res.DroneLines {
+				if dl.TypeID == it.TypeID {
+					bwLeft := res.DroneBandwidth - res.DroneBandwidthUsed
+					canInc := dl.Active < dl.Carried && res.DronesActive < 5 && (dl.Bandwidth <= 0 || dl.Bandwidth <= bwLeft+1e-9)
+					dc := &FitDroneChip{
+						Active:    dl.Active,
+						Carried:   dl.Carried,
+						Bandwidth: FitFmt0(dl.Bandwidth*float64(dl.Active)) + " Mbit",
+						CanInc:    canInc,
+					}
+					if dl.DPS > 0 {
+						dc.DPS = FitFmt0(dl.DPS) + " DPS"
+					}
+					chip.Drone = dc
+					break
+				}
+			}
+		}
 		if fam == FitFamilyFighter {
-			chip.Fighter = fitFighterChip(res, snap, it.TypeID)
+			fc := fitFighterChip(res, snap, it.TypeID)
+			chip.Fighter = fc
+			if fc != nil {
+				if fc.Reserve <= 0 {
+					// Every fighter of this type sits in launch tubes; none remain in hangar.
+					continue
+				}
+				chip.Qty = fc.Reserve
+			}
+			chip.Sub = fighterHangarStats(res, snap, it.TypeID, chip.Qty)
 		}
 		if fam == FitFamilySubsystem && snap != nil {
 			chip.SubSlot = int64(snap.Attrs[it.TypeID][fit.AttrSubSystemSlot])
@@ -2336,15 +2619,64 @@ func FitBuildGroups(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf m
 		// kinds (core, defensive, offensive, propulsion).
 		groups = append(groups, mk(FitFamilySubsystem, "Subsystems", subsystemCount(chips[FitFamilySubsystem]), FitSubsystemSlots, true))
 	}
-	groups = append(groups, mk(FitFamilyDrone, "Drones", droneUsed, 0, false))
+	drones := mk(FitFamilyDrone, "Drones", droneUsed, 0, false)
+	drones.Gauges = FitDroneGauges(res)
+	drones.Note = fmt.Sprintf("%d in space of %d carried", res.DronesActive, res.DronesFitted)
+	// The ring's Drones corner shows the bandwidth in use, or on a
+	// hull without any, the fighters carried.
+	if res.DroneBandwidth > 0 {
+		drones.Fill = math.Min(100, res.DroneBandwidthUsed/res.DroneBandwidth*100)
+		drones.Short = fitShortVol(res.DroneBandwidthUsed) + "/" + fitShortVol(res.DroneBandwidth) + " Mbit"
+		drones.Over = res.DroneBandwidthUsed > res.DroneBandwidth || res.DroneBayUsed > res.DroneBayCapacity
+	} else if res.FighterTubes > 0 {
+		drones.Fill = math.Min(100, float64(res.SquadronsLaunched)/float64(res.FighterTubes)*100)
+		drones.Short = fmt.Sprintf("%d/%d tubes", res.SquadronsLaunched, res.FighterTubes)
+		drones.Over = res.FighterHangarUsed > res.FighterHangarCapacity
+	} else if fighterCount > 0 {
+		drones.Short = fmt.Sprintf("%d fighters", res.FightersCarried)
+	} else if droneUsed > 0 {
+		drones.Short = fmt.Sprintf("%d carried", droneUsed)
+	}
+	groups = append(groups, drones)
 	// Fighters only on carriers (or when a fit already lists some).
-	if res.FighterTubes > 0 || fighterCount > 0 {
+	if res.FighterTubes > 0 || res.FightersCarried > 0 || fighterCount > 0 {
 		g := mk(FitFamilyFighter, "Fighters", fighterCount, 0, false)
 		g.Limits = FitFighterLimits(res)
+		g.FighterDeck = FitFighterDeckView(res, snap, nameOf, false)
+		g.Note = fmt.Sprintf("%d/%d tubes · %d in hangar", res.SquadronsLaunched, res.FighterTubes, fighterCount)
 		groups = append(groups, g)
 	}
-	groups = append(groups, mk(FitFamilyCargo, "Cargo", cargoCount, 0, false))
+	// The hold's fill, as the game shows it: volume used of capacity.
+	cargoUsed := 0.0
+	if snap != nil {
+		for _, c := range chips[FitFamilyCargo] {
+			cargoUsed += snap.Physics[c.TypeID].Volume * float64(c.Qty)
+		}
+	}
+	cargo := mk(FitFamilyCargo, "Cargo", cargoCount, 0, false)
+	cargo.Note = FitFmt1(cargoUsed) + " / " + FitFmt1(res.CargoCapacity) + " m³"
+	cargo.Over = cargoUsed > res.CargoCapacity
+	if res.CargoCapacity > 0 {
+		cargo.Fill = math.Min(100, cargoUsed/res.CargoCapacity*100)
+	}
+	cargo.Short = fitShortVol(cargoUsed) + "/" + fitShortVol(res.CargoCapacity) + " m³"
+	cargo.NoteFig = "cargo"
+	groups = append(groups, cargo)
 	return groups
+}
+
+// fitShortVol is a volume in few characters: one decimal under a
+// thousand, then thousands (k) and millions (M) to one decimal, a
+// trailing ".0" dropped.
+func fitShortVol(v float64) string {
+	unit := ""
+	switch {
+	case v >= 1e6:
+		v, unit = v/1e6, "M"
+	case v >= 1e3:
+		v, unit = v/1e3, "k"
+	}
+	return strings.TrimSuffix(strconv.FormatFloat(v, 'f', 1, 64), ".0") + unit
 }
 
 // FitChargeCandidates lists the charge types a weapon can load:
@@ -2643,6 +2975,19 @@ func FitBar(label string, used, max float64) FitBarRow {
 	return row
 }
 
+// FitDroneGauges are the Drones card's two bars: active bandwidth of
+// the ship's, and bay volume of its capacity. Past the limit, even a
+// limit of zero, is over.
+func FitDroneGauges(res *fit.Result) []FitBarRow {
+	bw := FitBar("Bandwidth", res.DroneBandwidthUsed, res.DroneBandwidth)
+	bw.Over = res.DroneBandwidthUsed > res.DroneBandwidth
+	bw.Max += " Mbit/s"
+	bay := FitBar("Bay", res.DroneBayUsed, res.DroneBayCapacity)
+	bay.Over = res.DroneBayUsed > res.DroneBayCapacity
+	bay.Max += " m³"
+	return []FitBarRow{bw, bay}
+}
+
 // FitBuildStats preformats the fitting stat panel.
 func FitBuildStats(res *fit.Result) *FitStatsView {
 	st := &FitStatsView{}
@@ -2661,6 +3006,22 @@ func FitBuildStats(res *fit.Result) *FitStatsView {
 	if res.CapacitorInjection > 0 {
 		st.CapInject = "+" + FitFmt1(res.CapacitorInjection) + " GJ/s"
 	}
+	if res.CapDrainRate > 0 {
+		st.CapDrained = "-" + FitFmt1(res.CapDrainRate) + " GJ/s"
+	}
+	if res.CapTransferRate > 0 {
+		st.CapGiven = "+" + FitFmt1(res.CapTransferRate) + " GJ/s"
+	}
+	var reps []string
+	for _, r := range []struct {
+		layer string
+		rate  float64
+	}{{"Shield", res.IncomingShieldRate}, {"Armor", res.IncomingArmorRate}, {"Hull", res.IncomingHullRate}} {
+		if r.rate > 0 {
+			reps = append(reps, r.layer+" "+FitFmt1(r.rate)+" HP/s")
+		}
+	}
+	st.RemoteRep = strings.Join(reps, ", ")
 	if res.CapacitorStable {
 		st.CapStable = true
 		st.CapChipLabel = "Cap stable"
@@ -2704,6 +3065,9 @@ func FitBuildStats(res *fit.Result) *FitStatsView {
 	if _, js, spark := FitRamp(res); js != "" {
 		st.RampJSON, st.RampSpark = js, spark
 	}
+	_, st.CapJSON = FitCap(res)
+	st.TankJSON = FitTankJSON(res)
+	st.LockJSON = FitLock(res)
 
 	st.TurretVolley = FitFmt1(res.TurretVolley)
 	st.MissileVolley = FitFmt1(res.MissileVolley)
@@ -2731,6 +3095,7 @@ func FitBuildStats(res *fit.Result) *FitStatsView {
 		from = append(from, line)
 	}
 	st.DamageFrom = strings.Join(from, " · ")
+	st.DamageMix = FitDamageShares(res.DPSByType)
 
 	if res.NeutDrainPerSec > 0 {
 		st.NeutDrain = fmt.Sprintf("%s GJ/s (%s GJ per cycle)",
@@ -2815,17 +3180,8 @@ func FitBuildStats(res *fit.Result) *FitStatsView {
 	st.ShieldBoost = FitFmt1(res.ShieldBoostRate) + " HP/s"
 	st.ArmorRep = FitFmt1(res.ArmorRepairRate) + " HP/s"
 	st.HullRep = FitFmt1(res.HullRepairRate) + " HP/s"
-	st.TankLine = "recharge " + FitFmt1(res.ShieldRegenPeak) + " HP/s"
-	best := 0.0
-	for _, r := range []struct {
-		v    float64
-		what string
-	}{{res.ShieldBoostRate, "boosts "}, {res.ArmorRepairRate, "repairs "}, {res.HullRepairRate, "hull repairs "}} {
-		if r.v > best {
-			best = r.v
-			st.TankLine = r.what + FitFmt1(r.v) + " HP/s"
-		}
-	}
+	st.HullRepOn = res.HullRepairRate > 0
+	st.TankName, st.TankRate, st.TankGlyph = tankLine(res)
 
 	st.Velocity = FitFmt0(res.Velocity) + " m/s"
 	st.Align = FitFmt1(res.AlignSeconds) + " s"
@@ -2839,16 +3195,10 @@ func FitBuildStats(res *fit.Result) *FitStatsView {
 	st.ScanRes = FitFmt0(res.ScanResolution) + " mm"
 	st.Sensor = FitFmt1(res.SensorStrength)
 	st.LockedTgts = FitFmt0(res.MaxLockedTargets)
-	st.Cargo = FitFmt1(res.CargoCapacity) + " m³"
 
-	st.DroneBW = fmt.Sprintf("%s / %s Mbit/s", FitFmt1(res.DroneBandwidthUsed), FitFmt1(res.DroneBandwidth))
-	st.DroneBay = fmt.Sprintf("%s / %s m³", FitFmt1(res.DroneBayUsed), FitFmt1(res.DroneBayCapacity))
-	st.DronesUp = fmt.Sprintf("%d in space of %d carried", res.DronesActive, res.DronesFitted)
 	if res.FighterTubes > 0 || res.FightersCarried > 0 {
 		st.FighterDPS = FitFmt1(res.FighterDPS)
 		st.FighterVolley = FitFmt1(res.FighterVolley)
-		st.Fighters = fmt.Sprintf("%d of %d squadrons launched, %d fighters carried", res.SquadronsLaunched, res.FighterTubes, res.FightersCarried)
-		st.FighterHangar = fmt.Sprintf("%s / %s m³", FitFmt1(res.FighterHangarUsed), FitFmt1(res.FighterHangarCapacity))
 		if res.FighterSalvo > 0 {
 			st.FighterSalvo = fmt.Sprintf("%s damage every %s while their charges last", FitFmt0(res.FighterSalvo), FitSeconds(res.FighterSalvoSeconds))
 		}
@@ -2862,15 +3212,15 @@ func FitBuildStats(res *fit.Result) *FitStatsView {
 	st.SlotsOver = res.HighSlotsUsed > res.HighSlots || res.MediumSlotsUsed > res.MediumSlots ||
 		res.LowSlotsUsed > res.LowSlots || res.RigSlotsUsed > res.RigSlots
 
-	st.Calib = FitBar("Calibration", res.CalibrationUsed, res.CalibrationMax)
-	st.Calib.Used = FitFmt0(res.CalibrationUsed)
-	st.Calib.Max = FitFmt0(res.CalibrationMax)
-	st.Calib.Left = FitFmt0(res.CalibrationMax - res.CalibrationUsed)
 	st.Tiles = []FitTile{
 		{"Turrets", fmt.Sprintf("%d / %d", res.TurretHardpointsUsed, res.TurretHardpoints), res.TurretHardpointsUsed > res.TurretHardpoints},
 		{"Launchers", fmt.Sprintf("%d / %d", res.LauncherHardpointsUsed, res.LauncherHardpoints), res.LauncherHardpointsUsed > res.LauncherHardpoints},
 		{"Calibration", st.Calibration, st.CalibOver},
 	}
+	// The card's bars read "used / max unit", the unit said once.
+	pg, cpu := st.Powergrid, st.CPU
+	pg.Used, cpu.Used = FitFmt1(res.PowergridUsed), FitFmt1(res.CPUUsed)
+	st.Gauges = []FitGauge{{"powergrid", "pg", pg}, {"cpu", "cpu", cpu}}
 	layers := [][4]float64{
 		{ResistOf(res, 0, true), ResistOf(res, 1, true), ResistOf(res, 2, true), ResistOf(res, 3, true)},
 		{ResistOf(res, 0, false), ResistOf(res, 1, false), ResistOf(res, 2, false), ResistOf(res, 3, false)},
@@ -2886,6 +3236,35 @@ func FitBuildStats(res *fit.Result) *FitStatsView {
 		st.Figures = string(b)
 	}
 	return st
+}
+
+// tankLine names the layer that repairs the most per second, with its
+// rate and glyph. Shield counts its passive recharge and its boosting
+// together and wins ties, since every ship recharges its shield.
+func tankLine(res *fit.Result) (name, rate, glyph string) {
+	shield := res.ShieldRegenPeak + res.ShieldBoostRate
+	name, glyph = "shield recharge", "shield"
+	if res.ShieldBoostRate > 0 {
+		name, glyph = "shield repair", "shieldboost"
+	}
+	best := shield
+	if res.ArmorRepairRate > best {
+		best, name, glyph = res.ArmorRepairRate, "armor repair", "repair"
+	}
+	remote := res.IncomingShieldRate
+	if res.HullRepairRate > best {
+		best, name, glyph = res.HullRepairRate, "hull repair", "structure"
+		remote = res.IncomingHullRate
+	} else if res.ArmorRepairRate > shield {
+		remote = res.IncomingArmorRate
+	}
+	// Remote repair counts only on the layer the fit tanks with; on
+	// another layer it shows in the Defense panel alone.
+	if remote > 0 {
+		best += remote
+		name += " with remote repair"
+	}
+	return name, FitFmt1(best) + " HP/s", glyph
 }
 
 // FitResistCellOf is one resist chip from a layer resonance.
@@ -3090,6 +3469,102 @@ var (
 // resolve against the local type table; anything unresolved is
 // reported as a note, never silently dropped. [empty] slot
 // lines are accepted and ignored.
+var (
+	eftBPME        = regexp.MustCompile(`^me[:=]?(\d+)$`)
+	eftBPTE        = regexp.MustCompile(`^te[:=]?(\d+)$`)
+	eftBPRuns      = regexp.MustCompile(`^(\d+)runs?$`)
+	eftBPRunsLabel = regexp.MustCompile(`^runs?[:=]?(\d+)$`)
+)
+
+// MutationPrefixes are the words a mutated (abyssal) module's name can
+// start with: the generic "Abyssal" and "Mutated", and the six
+// mutaplasmid tiers. The appraisal and the EFT import share this list.
+var MutationPrefixes = []string{
+	"Abyssal ", "Mutated ",
+	"Decayed ", "Gravid ", "Unstable ", "Radical ", "Glorified ", "Exigent ",
+}
+
+// StripMutationPrefix returns a mutated item's base name: name without
+// one leading MutationPrefixes word. ok is false when none leads it.
+func StripMutationPrefix(name string) (string, bool) {
+	for _, p := range MutationPrefixes {
+		if strings.HasPrefix(name, p) && len(name) > len(p) {
+			return strings.TrimSpace(name[len(p):]), true
+		}
+	}
+	return "", false
+}
+
+// AbyssalBaseNoteSuffix ends the import note for a mutated module
+// fitted as its base item, so callers that price the line themselves
+// can leave the note out.
+const AbyssalBaseNoteSuffix = ", because its rolls are unknown."
+
+func abyssalBaseNote(name, base string) string {
+	return fmt.Sprintf("%s: fitted as %s%s", name, base, AbyssalBaseNoteSuffix)
+}
+
+func stripEFTBPAnnotation(work string) (string, *FitBlueprintFacts) {
+	for _, pair := range [][2]string{{"(", ")"}, {"[", "]"}} {
+		if !strings.HasSuffix(work, pair[1]) {
+			continue
+		}
+		open := strings.LastIndex(work, pair[0])
+		if open < 0 {
+			continue
+		}
+		inner := work[open+1 : len(work)-1]
+		facts := &FitBlueprintFacts{}
+		hasFacts, explicitBPO := false, false
+		toks := strings.FieldsFunc(strings.ToLower(inner), func(r rune) bool {
+			return r == ' ' || r == ',' || r == ';' || r == '\t'
+		})
+		for i, tok := range toks {
+			switch {
+			case tok == "bpo":
+				hasFacts, explicitBPO, facts.Copy = true, true, false
+			case tok == "bpc" || tok == "copy":
+				hasFacts, facts.Copy = true, true
+			case eftBPME.MatchString(tok):
+				facts.ME, _ = strconv.ParseInt(eftBPME.FindStringSubmatch(tok)[1], 10, 64)
+				hasFacts, facts.HasME = true, true
+			case eftBPTE.MatchString(tok):
+				facts.TE, _ = strconv.ParseInt(eftBPTE.FindStringSubmatch(tok)[1], 10, 64)
+				hasFacts, facts.HasTE = true, true
+			case eftBPRuns.MatchString(tok):
+				facts.Runs, _ = strconv.ParseInt(eftBPRuns.FindStringSubmatch(tok)[1], 10, 64)
+				hasFacts, facts.HasRuns = true, true
+			case eftBPRunsLabel.MatchString(tok):
+				facts.Runs, _ = strconv.ParseInt(eftBPRunsLabel.FindStringSubmatch(tok)[1], 10, 64)
+				hasFacts, facts.HasRuns = true, true
+			case i+1 < len(toks) && (toks[i+1] == "runs" || toks[i+1] == "run"):
+				if n, err := strconv.ParseInt(tok, 10, 64); err == nil {
+					facts.Runs, hasFacts, facts.HasRuns = n, true, true
+				}
+			case (tok == "me" || tok == "te" || tok == "runs" || tok == "run") && i+1 < len(toks):
+				if n, err := strconv.ParseInt(toks[i+1], 10, 64); err == nil {
+					hasFacts = true
+					switch tok {
+					case "me":
+						facts.ME, facts.HasME = n, true
+					case "te":
+						facts.TE, facts.HasTE = n, true
+					default:
+						facts.Runs, facts.HasRuns = n, true
+					}
+				}
+			}
+		}
+		if hasFacts {
+			if facts.HasRuns && facts.Runs > 0 && !explicitBPO {
+				facts.Copy = true
+			}
+			return strings.TrimSpace(work[:open]), facts
+		}
+	}
+	return work, nil
+}
+
 func (app *Builder) ParseEFT(ctx context.Context, text string) (*FitDoc, []string) {
 	// The paste is bounded before any line is read: a real fit
 	// is a few dozen lines, so 64 KiB / 500 lines is generous
@@ -3118,6 +3593,26 @@ func (app *Builder) ParseEFT(ctx context.Context, text string) (*FitDoc, []strin
 		}
 		memo[name] = row
 		return row.TypeID, true
+	}
+	// lookupWithTier also reads a mutated module's name as its base
+	// item; base is that base name, "" when the name matched as typed.
+	lookupWithTier := func(name string) (id int64, base string, ok bool) {
+		if id, ok := lookup(name); ok {
+			return id, "", true
+		}
+		if b, ok := StripMutationPrefix(name); ok {
+			if id, ok := lookup(b); ok {
+				return id, b, true
+			}
+		}
+		return 0, "", false
+	}
+	seenBase := map[string]bool{}
+	noteBase := func(name, base string) {
+		if base != "" && !seenBase[name] {
+			seenBase[name] = true
+			notes = append(notes, abyssalBaseNote(name, base))
+		}
 	}
 
 	lines := strings.Split(text, "\n")
@@ -3156,28 +3651,48 @@ func (app *Builder) ParseEFT(ctx context.Context, text string) (*FitDoc, []strin
 			continue
 		}
 		qty := 1
+		hasQty := false
 		body := line
 		if m := EftQtyRe.FindStringSubmatch(line); m != nil {
 			if n, err := strconv.Atoi(m[2]); err == nil && n > 0 {
 				qty = n
+				hasQty = true
 				body = strings.TrimSpace(m[1])
 			}
 		}
-		if id, ok := lookup(body); ok {
-			if body != line {
+		cleanBody, bpFacts := stripEFTBPAnnotation(body)
+		if bpFacts != nil {
+			if !hasQty {
+				if m := EftQtyRe.FindStringSubmatch(cleanBody); m != nil {
+					if n, err := strconv.Atoi(m[2]); err == nil && n > 0 {
+						qty = n
+						hasQty = true
+						cleanBody = strings.TrimSpace(m[1])
+					}
+				}
+			}
+			if id, ok := lookup(cleanBody); ok {
+				doc.Items = append(doc.Items, FitDocItem{TypeID: id, Qty: qty, Cargo: true, Blueprint: bpFacts})
+				continue
+			}
+		}
+		if id, base, ok := lookupWithTier(body); ok {
+			if hasQty {
 				counted[len(doc.Items)] = true
 			}
-			doc.Items = append(doc.Items, FitDocItem{TypeID: id, Qty: qty})
+			noteBase(body, base)
+			doc.Items = append(doc.Items, FitDocItem{TypeID: id, Qty: qty, AbyssalBase: base != ""})
 			continue
 		}
 		// A "Module, Charge" line: the charge is that module's own;
 		// SanitizeFitDoc folds a charge every module of the type
 		// shares into the type's.
 		if cut := strings.LastIndex(body, ", "); cut > 0 {
-			if modID, ok := lookup(strings.TrimSpace(body[:cut])); ok {
+			if modID, base, ok := lookupWithTier(strings.TrimSpace(body[:cut])); ok {
 				if chargeID, ok := lookup(strings.TrimSpace(body[cut+2:])); ok {
-					item := FitDocItem{TypeID: modID, Qty: qty}
-					if body == line { // a counted line is cargo: it loads nothing
+					noteBase(strings.TrimSpace(body[:cut]), base)
+					item := FitDocItem{TypeID: modID, Qty: qty, AbyssalBase: base != ""}
+					if !hasQty { // a counted line is cargo: it loads nothing
 						item.Charges = []int64{chargeID}
 					}
 					doc.Items = append(doc.Items, item)
@@ -3394,6 +3909,9 @@ type FitCostView struct {
 	// drones, cargo), each with its share of the total; empty
 	// parts are left out.
 	Lines []FitCostLine
+	// Multibuy is the fit as the game's multibuy window takes it
+	// (FitMultibuy).
+	Multibuy string
 }
 
 // FitCostLine is one part of a fit's cost.
@@ -3444,8 +3962,16 @@ func FitUnitPriceTier(values map[int64]HouseValue, typeID int64) (price float64,
 // treats a 0 total as unknown.
 func (app *Builder) FitCost(ctx context.Context, doc *FitDoc, familyOf func(int64) string) *FitCostView {
 	c := &FitCostView{}
-	values := app.env.HouseValues(ctx)
-	if len(values) == 0 || doc == nil || doc.ShipTypeID == 0 {
+	if doc == nil || doc.ShipTypeID == 0 {
+		return c
+	}
+	ids := make([]int64, 0, len(doc.Items)+1)
+	ids = append(ids, doc.ShipTypeID)
+	for _, it := range doc.Items {
+		ids = append(ids, it.TypeID)
+	}
+	values := app.env.HouseValues(ctx, ids)
+	if len(values) == 0 {
 		return c
 	}
 	hullBuild := false
@@ -3498,6 +4024,34 @@ func (app *Builder) FitCost(ctx context.Context, doc *FitDoc, familyOf func(int6
 		line("module", "Fittings", part["other"], partBuild["other"])
 	}
 	return c
+}
+
+// FitMultibuy is the fit as the game's multibuy window takes it: one
+// "name<TAB>quantity" line per type, the hull first, then every item
+// on or in the ship in fit order, a type's lines summed (cargo
+// included). Types without a known name are left out.
+func FitMultibuy(doc *FitDoc, nameOf func(int64) string) string {
+	if doc == nil || doc.ShipTypeID == 0 {
+		return ""
+	}
+	qty := map[int64]int{doc.ShipTypeID: 1}
+	order := []int64{doc.ShipTypeID}
+	for _, it := range doc.Items {
+		if it.Qty <= 0 {
+			continue
+		}
+		if _, seen := qty[it.TypeID]; !seen {
+			order = append(order, it.TypeID)
+		}
+		qty[it.TypeID] += it.Qty
+	}
+	var b strings.Builder
+	for _, id := range order {
+		if name := nameOf(id); name != "" {
+			b.WriteString(name + "\t" + strconv.Itoa(qty[id]) + "\n")
+		}
+	}
+	return strings.TrimRight(b.String(), "\n")
 }
 
 // fitCostPart is the cost part a line counts toward.
@@ -3558,9 +4112,9 @@ type Env interface {
 	// SnapshotRoleMissing reports that the last fetch of a snapshot
 	// failed because the character was linked without the needed scope.
 	SnapshotRoleMissing(ctx context.Context, characterID int64, kind string) bool
-	// HouseValues is every type's price in the house order, with
-	// its tier (nil when nothing is priced yet): fit valuation.
-	HouseValues(ctx context.Context) map[int64]HouseValue
+	// HouseValues is each of typeIDs' price in the house order, with
+	// its tier (empty when nothing is priced yet): fit valuation.
+	HouseValues(ctx context.Context, typeIDs []int64) map[int64]HouseValue
 }
 
 // Builder builds fit views from a fit document over the static data

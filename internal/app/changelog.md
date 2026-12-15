@@ -7,7 +7,459 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v1.0.6.0] - 2026-11-30
+## [v1.0.9.7] - 2026-12-13
+
+Automated build of EveSynapse v1.0.9.7. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Fix the trends filter test and the Windows pidfile build by @miko in #887
+* Link items to contracts and killboard pages by @miko in #886
+* Restyle the fitting glance cards by @miko in #885
+* Fix fighter tube counts in the fitting workbench by @miko in #884
+* Add a trade fee character selector by @miko in #883
+* Rank trends by volatility-normalized moves and clean up the page by @miko in #882
+* Discover schema steps from the directory and add a baseline fast path by @miko in #881
+* Harden auth, swarm, and self-update boundaries by @miko in #880
+* Remove dead assets and split style.css by surface by @miko in #879
+* Cache views once per key and bound the value-moves refresh by @miko in #878
+* Paint the starfield when stars only is on by @miko in #877
+
+## [v1.0.9.6]
+
+Automated build of EveSynapse v1.0.9.6. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Track the unconstrained estimated value for trends and the market API by @miko in #876
+
+## [v1.0.9.5]
+
+Automated build of EveSynapse v1.0.9.5. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Fix the fitting drawer placement and fighter controls by @miko in #875
+
+## [v1.0.9.4]
+
+Automated build of EveSynapse v1.0.9.4. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Add the 3D simulation modal and fighter and drone controls by @miko in #874
+* Update the share card to the current wordmark by @miko in #873
+
+## [v1.0.9.3]
+
+Automated build of EveSynapse v1.0.9.3. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Add a page for each rolled abyssal item by @natemsz in #872
+* Keep a year of each rolled item's estimated value by @natemsz in #871
+* Label the contract's ask and our estimate plainly by @natemsz in #869
+* Redesign the contract page around its side column by @natemsz in #868
+* Keep a contract's price and details beside its items on a wide page by @natemsz in #867
+* Missing skills as a skill book button in the fitting tool's corner by @natemsz in #866
+* Show the manufacturing use count on the market item header by @natemsz in #865
+* One link box in every share dialog, and no Reddit share by @natemsz in #864
+* Keyboard undo and redo, and type to search, in the fitting tool by @natemsz in #863
+
+### 🐛 Bug Fixes
+* Alert on a watched price once a week per direction by @natemsz in #870
+* Show an item's physical facts and description in the details drawer by @natemsz in #862
+* Show an item page tab only when it has rows, and drop sheet filler by @natemsz in #861
+
+## [v1.0.9.2]
+
+Automated build of EveSynapse v1.0.9.2. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Split item pages into tabs led by what each kind of item is looked up for by @natemsz in #860
+* Make the admin Overview and System tabs live pages and date the admin charts by @natemsz in #858
+* Show the fit's damage by type and open the Charges window taller by @natemsz in #857
+* Give the fitting tool's cargo hold a combat Browse tree and search by @natemsz in #853
+* Open a colony in the PI Planner from My Colonies and show each card's game template by @natemsz in #852
+* Page the wallet journal and transactions and add a 24 hour range by @natemsz in #851
+
+### 🐛 Bug Fixes
+* Refuse a live stream address opened as a page by @natemsz in #859
+* Make the fleet Composition tab a live page on the shared stream by @natemsz in #856
+* Stop a tap outside a fitting modeler from pressing what lies behind it by @natemsz in #855
+* Make the PI colony layout optimizer land on the same layout every time by @natemsz in #854
+* Raise standalone panels, show a labelled Stats button, and tidy the fitting layout by @natemsz in #850
+
+## [v1.0.9.1]
+
+Automated build of EveSynapse v1.0.9.1. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🐛 Bug Fixes
+* Put a public fit's rating in one row and end the workbench browser at the stats panel by @natemsz in #848
+
+### 🧰 Maintenance & Dependencies
+* Make the doctrine fit filter and sort checks match the current links by @natemsz in #849
+
+## [v1.0.9.0]
+
+Automated build of EveSynapse v1.0.9.0. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Rework the fitting workbench around the explorer and add fit sharing by @natemsz in #847
+
+### 🐛 Bug Fixes
+* Fix the fitting tool's back button, searches, drag to cargo, tooltips and widths by @natemsz in #846
+
+## [v1.0.8.9]
+
+Automated build of EveSynapse v1.0.8.9. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Run fleet remote repairs in the tank under fire by @natemsz in #843
+* Give the page's focus block the killboard glow and tiles a lift by @natemsz in #842
+* Show the hull, its fighters and its specialty bays in the info drawer by @natemsz in #841
+* Open every select's choices in the styled list, filterable when long by @natemsz in #840
+* Chart time to lock from the Lock range tile by @natemsz in #838
+* Model fleet effects acting on a fit, friendly and hostile by @natemsz in #837
+* Chart the tank under fire, repairs running on the capacitor by @natemsz in #836
+* Let the slots column grow to the stats' width in wide full screen by @natemsz in #835
+* Model damage against a custom target in Damage at range by @natemsz in #834
+* Chart the capacitor over time from the Capacitor panel by @natemsz in #832
+* Put fit details where people look by @natemsz in #831
+* Fit more of the fitting tool on one screen by @natemsz in #830
+* Size and place server markup with classes so pages lay out with JS off by @natemsz in #829
+* Fitting hologram: the hull in the ring, drawn from an embedded bake by @natemsz in #828
+* Update Go to 1.27.5 and refresh dependencies by @miko in #824
+
+### 🐛 Bug Fixes
+* Draw the accent from the theme token instead of fixed ember values by @natemsz in #845
+* Make the 3D ship switch a settings row that saves on click, demo included by @natemsz in #833
+* Cut the kill leaderboard, movers ranking and abyssal probe read costs by @natemsz in #826
+* Fix slow pilot kill lookups, a contract deadlock and query hot spots by @natemsz in #825
+
+### 🧰 Maintenance & Dependencies
+* Move the fitting tool's drag and drop and save buttons out of fit.js by @natemsz in #844
+
+## [v1.0.8.8]
+
+Automated build of EveSynapse v1.0.8.8. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Fold history candidates into daily walk, suppress bot wants, and fix ledger/prompt/card errors by @miko in #823
+
+### Other Changes
+* Fold history candidates into daily walk, suppress bot wants, and fix ledger/prompt/card errors by @natemsz in #822
+
+## [v1.0.8.7]
+
+Automated build of EveSynapse v1.0.8.7. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🐛 Bug Fixes
+* Fix history lane pacing loop and timeout retries by @natemsz in #821
+
+## [v1.0.8.6]
+
+Automated build of EveSynapse v1.0.8.6. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Cut startup database work, remove finished killboard repairs, and cap service memory by @natemsz in #820
+
+## [v1.0.8.5]
+
+Automated build of EveSynapse v1.0.8.5. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🐛 Bug Fixes
+* Stop chart axis ticks from looping without end on a rounding-sized span by @natemsz in #819
+
+## [v1.0.8.4]
+
+Automated build of EveSynapse v1.0.8.4. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Move the market browse instructions under the heatmap by @natemsz in #818
+* Group Trade Ideas by proven strategies with full market data and card layout by @natemsz in #817
+* Add alliance membership enforcement, public tools lockdown, and fixed-table market summary by @natemsz in #816
+* Overhaul the admin pages with Usage, System and Audit tabs and an Admin nav menu by @natemsz in #814
+
+### 🐛 Bug Fixes
+* Fix pilot employment history tie-breaking and stale ESI reconciliation by @natemsz in #815
+* Pace market history lane smoothly instead of bursting and aborting by @natemsz in #813
+* Eliminate recurring ESI 403 and 404 loops across workers by @natemsz in #812
+* Filter unused corporation ESI routes from degraded status by @natemsz in #811
+* Keep standing watch alerts quiet until price settles back inside threshold by @natemsz in #810
+* Filter notifications by type and link multi-item alerts to filtered list by @natemsz in #809
+* Show trend verdict and value changes on market item KPIs by @natemsz in #808
+* Show global PLEX market best buy and best sell on item page by @natemsz in #805
+* Exclude CCP-only and Jove regions from market by @natemsz in #804
+
+## [v1.0.8.3]
+
+Automated build of EveSynapse v1.0.8.3. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Write a heap profile automatically when heap use crosses the memory limit by @natemsz in #792
+
+## [v1.0.8.2]
+
+Automated build of EveSynapse v1.0.8.2. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Modernize structure, search, characters, notifications and auth pages (1.0.8.2) by @natemsz in #791
+
+### 🧰 Maintenance & Dependencies
+* Update Go modules by @renovate in #790
+* Update Gradle to v9.9.3 by @renovate in #789
+
+## [v1.0.8.1]
+
+Automated build of EveSynapse v1.0.8.1. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Add Gemini as a Trade Ideas model by @natemsz in #788
+* Modernize solar system, station and region pages with stored market, industry and stargate data by @natemsz in #787
+* Item page views for structures, skills, abyssals and LP store offers by @natemsz in #786
+* Add industry recipes, reprocessing and PI panels and improve item page layout by @natemsz in #785
+* Promote My Structures to core Industry and share bonuses across Build Planner and Profit by @natemsz in #784
+
+## [v1.0.8.0]
+
+Automated build of EveSynapse v1.0.8.0. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Reactions in the Build Planner, Industry Jobs, Industry Profit and market pages by @natemsz in #783
+* Reactions: screener, chain planner and saved structures by @natemsz in #782
+* Attribute glyphs for time, heat, skill, EWar, charges, meta level, restrictions and mining by @natemsz in #780
+* Unified item UI, abyssal phase: one rolls model and the ui-rolls partial on contracts, Assets and appraisal lines by @natemsz in #779
+* Unified item UI, phase 4 batch 1: market and trade item rows on ui-item by @natemsz in #778
+* Unified item UI, phase 3: item page, Assets inspector and fitting workbench on the shared attribute partials by @natemsz in #777
+* Unified item UI, phase 1 and 2: attribute kind registry, shared item views, primitives and partials by @natemsz in #776
+* Sector HMAP: theme-neutral key, numeric sorts, tile tooltips, PLEX everywhere, hide settings, live refresh by @natemsz in #775
+
+### 🐛 Bug Fixes
+* Fitting: no missing-bonus note for effects that act only on the target by @natemsz in #781
+
+## [v1.0.7.6]
+
+Automated build of EveSynapse v1.0.7.6. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Sector HMAP: a hub's market as a heatmap of sectors, with a share card and the market browser's opening view by @natemsz in #773
+* Trend vs value judges the gap against each item's volatility band by @natemsz in #771
+
+### 🐛 Bug Fixes
+* Sector HMAP on phones and in narrow columns; a space before the unit in compact ISK figures by @natemsz in #774
+
+### 🧰 Maintenance & Dependencies
+* Drop the retired book typicals, raw order averages and old mover figures by @natemsz in #772
+
+## [v1.0.7.5]
+
+Automated build of EveSynapse v1.0.7.5. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Trends: inspector drawer over the full table; trend vs value against VWAP (7d) by @natemsz in #766
+* Appraisal: four basis totals with an in-place basis switch by @natemsz in #765
+* Spread Scanner: Hub Station Only on hub-scoped bests; Trade Ideas carry true value by @natemsz in #764
+
+### 🐛 Bug Fixes
+* Sum daily profit in a fixed order so a refold lands on the same figures by @natemsz in #770
+* Bounded share card draws and market history memory by @natemsz in #769
+* Canonical trading labels for depth-weighted prices and history by @natemsz in #768
+* Book anchors read the engine; spread backfill for joke bids by @natemsz in #767
+
+## [v1.0.7.4]
+
+Automated build of EveSynapse v1.0.7.4. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🐛 Bug Fixes
+* Pilot recent kills walk the pilot's own attacker index by @natemsz in #763
+
+## [v1.0.7.3]
+
+Automated build of EveSynapse v1.0.7.3. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Fix red main tests: negative cache window and corp asset name seeds by @miko in #762
+* Uses standard trading labels and pairs VWAP momentum with the estimated value by @natemsz in #760
+* Gives chart series their own colors and shows the moving-average trend on Trends by @natemsz in #759
+* Edits basket quantities in place by @natemsz in #757
+* Charts value over time for items with little trade history by @natemsz in #756
+* Triggers price changes on stored moving averages and guards joke bids by @natemsz in #755
+* Keeps true value evidence and records a daily true value history by @natemsz in #754
+* Merges derived market and kill leader tables instead of rebuilding them by @natemsz in #753
+
+### 🐛 Bug Fixes
+* Batches background worker reads and skips unchanged snapshots by @natemsz in #761
+* Retires typical prices and raw averages from every reader by @natemsz in #758
+
+## [v1.0.7.2]
+
+Automated build of EveSynapse v1.0.7.2. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Mark the SDE topology snapshot fresh when it builds by @miko in #752
+
+## [v1.0.7.1]
+
+Automated build of EveSynapse v1.0.7.1. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Adds executable hub prices to the engine and holds Mark inside the live spread by @natemsz in #743
+
+### 🐛 Bug Fixes
+* Keeps unchanged own prices fresh while the region's sweep runs by @natemsz in #751
+* Prices industry tools on the engine and computes the planner on the server by @natemsz in #750
+* Values assets, kills and SRP at the estimated value by @natemsz in #749
+* Prices items with no real market at their true value everywhere by @natemsz in #748
+* Prices appraisals and contract deals on cost to buy by @natemsz in #747
+* Prices the trading tools from real best orders by @natemsz in #746
+* Ranks and shows market moves on the estimated value and serializes item price maintenance with the sweeps by @natemsz in #745
+* Prices the market pages from the engine's executable figures and guards every price reader by @natemsz in #744
+
+## [v1.0.7.0]
+
+Automated build of EveSynapse v1.0.7.0. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Gates contract deals on pricing evidence and retires legacy blueprint median tables by @natemsz in #741
+* Add unified blueprint pricing engine and GetBlueprintPrices read path by @natemsz in #736
+* Add blueprint observation corpus ingest and SDE blueprint activity times by @natemsz in #733
+* Add player structure notices and contract search item autocomplete by @natemsz in #730
+* Prices every surface from one stored ItemPrice (Buy, Sell, Mark) by @natemsz in #713
+
+### 🐛 Bug Fixes
+* Holds the true value pass until The Forge's market prices exist by @natemsz in #742
+* Expects the contract sweep to leave courier item lists unasked by @natemsz in #740
+* Stops spending ESI errors on courier and refused contract item lists by @natemsz in #739
+* Prices true values' build inputs from the unified ItemPrice by @natemsz in #738
+* Cuts the Assets page's per-view work and the fold's rewrites by @natemsz in #737
+* Prices contract-only items from true value evidence, sales first by @natemsz in #735
+* Writes only the stored book orders that changed by @natemsz in #734
+* Counts ESI calls per route and answer and remembers IDs ESI names nothing for by @natemsz in #732
+* Reads abyssal links during the appraisal and keeps junk IDs off ESI by @natemsz in #731
+* Fix full contract page layout and contract text sizes by @natemsz in #729
+* Fix Assets search suggest vs instant filter conflict and honor scope by @natemsz in #728
+* Show per-item abyssal stats and family links in Assets inspector by @natemsz in #727
+* Fix Trade Ideas widget tab re-fit, column row cap, and brief clamp by @natemsz in #726
+* Fix outer regions sweep freshness age and modal row wrapping by @natemsz in #725
+* Link asset search hits inside ships to the ship inspector by @natemsz in #724
+* Price abyssal assets by item ID and store per-item asset rows by @natemsz in #723
+* Keeps every saved appraisal and adds keyset paging by @natemsz in #722
+* Split appraisal sample pastes and support EFT blueprint copies and abyssal tiers by @natemsz in #721
+* Strip abyssal tier prefixes and queue unknown item links for dogma fetch by @natemsz in #720
+* Persist contract-only prices from single-item public asks by @natemsz in #719
+* Skips buy orders out of range of the hub station in buy walks by @natemsz in #718
+* Prices copies at unpriced run counts from nearby run counts by @natemsz in #717
+* Keeps copy medians when listings leave or thin out by @natemsz in #716
+* Reads net worth from stored asset values and fixes Mark follow-ups by @natemsz in #715
+* Plans the sweep's narrowed refreshes for their type list by @natemsz in #714
+
+## [v1.0.6.2]
+
+Automated build of EveSynapse v1.0.6.2. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🐛 Bug Fixes
+* Rebuilds a region's ranked movers at most once per 5 min from the history lane by @natemsz in #712
+* Reads each item's sold-per-day window by key instead of scanning the region's history by @natemsz in #711
+* Gives the boot load of market history its own statement timeout by @natemsz in #710
+* Trims the typical to orders near an anchor and flags far sides by @natemsz in #709
+* Bounds the market item view's cost by the rows it shows by @natemsz in #708
+* Stop unknown /pilot/ IDs from queueing unbounded work by @natemsz in #706
+* Times the character pass by part and adds an admin-only profiler by @natemsz in #705
+
+## [v1.0.6.1]
+
+Automated build of EveSynapse v1.0.6.1. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Reads the held book in place on the market item page by @natemsz in #702
+* Bump download-artifact, verify the AWS CLI download, and scope release permissions by @miko in #700
+
+### 🐛 Bug Fixes
+* Saves the basket card with one button by @natemsz in #704
+* Gives sweep tokens back as each page lands by @natemsz in #703
+* Prices baskets in the house order by @natemsz in #701
+
+### 🧰 Maintenance & Dependencies
+* Update Gradle to v9.9.3 by @renovate in #698
+
+## [v1.0.6.0]
 
 Automated build of EveSynapse v1.0.6.0. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
 If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).

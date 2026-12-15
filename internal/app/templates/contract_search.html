@@ -20,7 +20,10 @@
 <form method="get" action="/contracts/search/" class="cs-form" id="cs-form">
   <div class="cs-tier1">
     <div class="cs-searchbox">
-      <input type="search" name="q_item" value="{{$s.Echo.q_item}}" placeholder="Search for item name (e.g. Damage Control II, Gila, Rifter)…" aria-label="Item name contains">
+      <span class="cs-searchwrap">
+        <input type="search" name="q_item" id="cs-item-q" value="{{$s.Echo.q_item}}" placeholder="Search for item name (e.g. Damage Control II, Gila, Rifter)…" aria-label="Item name contains" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="cs-item-suggest" aria-autocomplete="list" data-suggest="/items/search.json?pool=all">
+        <ul class="suggest" id="cs-item-suggest" role="listbox" hidden></ul>
+      </span>
       <select name="item_dir" aria-label="Which side of the contract">
         <option value="either"{{if eq $s.Filters.ItemDir "either"}} selected{{end}}>Either side</option>
         <option value="offered"{{if eq $s.Filters.ItemDir "offered"}} selected{{end}}>Offered</option>
@@ -180,7 +183,7 @@
             </div>
             <div class="cs-roll-track-container" data-roll-track="{{.ID}}">
               <div class="cs-roll-marks" data-marks-for="{{.ID}}">
-                {{range .Marks}}<button type="button" class="cs-roll-mark" data-left="{{.Percentile}}" data-pct="{{.Percentile}}" data-val="{{.Value}}" data-fmt="{{.Formatted}}" data-tooltip="{{.Label}}: {{.Formatted}}" aria-label="{{.Label}}: {{.Formatted}}">
+                {{range .Marks}}<button type="button" class="cs-roll-mark {{geo "l" .Percentile}}" data-pct="{{.Percentile}}" data-val="{{.Value}}" data-fmt="{{.Formatted}}" data-tooltip="{{.Label}}: {{.Formatted}}" aria-label="{{.Label}}: {{.Formatted}}">
                   <span class="cs-roll-mark-wick"></span>
                   <span class="cs-roll-mark-pip"></span>
                   <span class="cs-roll-mark-tip">{{.Label}}: {{.Formatted}}</span>
@@ -233,7 +236,7 @@
 <div class="cs-countbar">
   <p class="cs-count"><strong>{{$s.TotalText}}</strong> contracts match • Page {{$s.Page}} of {{$s.Pages}}</p>
   {{if $s.Live}}<span class="badge kill cs-live-pill" data-live-pill role="status" hidden>Live</span>{{end}}
-  {{with $.SubTabNote}}<p class="cs-sweepnote">{{.}}</p>{{end}}
+  {{with $.SubTabNote}}<p class="cs-sweepnote l-subtab-note-fallback">{{.}}</p>{{end}}
   <p class="cs-counthint">Click any row to inspect line-by-line Forge appraisal &amp; mutaplasmid stats</p>
 </div>
 
@@ -243,7 +246,7 @@
 {{if $s.Rows}}
 <table class="cs-table" data-nosort data-cards="off">
   <colgroup><col class="cs-c1"><col class="cs-c2"><col class="cs-c3"><col class="cs-c4"><col class="cs-c5"></colgroup>
-  <thead><tr><th>Contract</th><th>Contents &amp; Specs</th><th><a class="cs-sorthead{{if $s.PriceSorted}} on{{end}}" href="{{$s.PriceSortURL}}" aria-label="Sort by price or reward">Price / Reward <span class="cs-sortchev" aria-hidden="true">{{$s.PriceChev}}</span></a></th><th><a class="cs-sorthead{{if $s.ValueSorted}} on{{end}}" href="{{$s.ValueSortURL}}" aria-label="Sort by our value and spread">Our Value &amp; Spread <span class="cs-sortchev" aria-hidden="true">{{$s.ValueChev}}</span></a></th><th>Location</th></tr></thead>
+  <thead><tr><th>Contract</th><th>Contents &amp; Specs</th><th><a class="cs-sorthead{{if $s.PriceSorted}} on{{end}}" href="{{$s.PriceSortURL}}" aria-label="Sort by price or reward">Price / Reward <span class="cs-sortchev" aria-hidden="true">{{$s.PriceChev}}</span></a></th><th><a class="cs-sorthead{{if $s.ValueSorted}} on{{end}}" href="{{$s.ValueSortURL}}" aria-label="Sort by cost to buy and spread">Cost to buy &amp; Spread <span class="cs-sortchev" aria-hidden="true">{{$s.ValueChev}}</span></a></th><th>Location</th></tr></thead>
   <tbody{{if $s.Live}} data-cs-live-rows{{end}}>
 {{range $s.Rows}}{{template "cs-result-row" .}}{{end}}
   </tbody>
@@ -278,7 +281,7 @@
 {{define "cs-result-row"}}
     <tr class="cs-row{{if .IsDeal}} deal{{end}}" data-contract="{{.ContractID}}" tabindex="0" role="button" aria-expanded="false" aria-label="Inspect contract {{.ContractID}}">
       <td class="cs-c1">
-        <span class="cs-type {{if eq .TypeLabel "Item exchange"}}t-exchange{{else if eq .TypeLabel "Auction"}}t-auction{{else}}t-courier{{end}}">{{.TypeLabel}}</span>{{if .IsDeal}} <span class="cs-deal">↗ Deal -{{.DealPct}}%</span>{{end}}
+        <span class="cs-type {{if eq .TypeLabel "Item exchange"}}t-exchange{{else if eq .TypeLabel "Auction"}}t-auction{{else}}t-courier{{end}}">{{.TypeLabel}}</span>{{if .IsDeal}} <span class="cs-deal">↗ Deal -{{.DealPct}}%</span>{{else if .IsEstimatedDeal}} <span class="cs-deal-est" title="{{.DealEvidenceNote}}">Estimated deal -{{.DealPct}}%</span>{{end}}
         <div class="cs-row-title"><a href="/contracts/search/{{.ContractID}}/">{{if .Title}}{{.Title}}{{else}}{{.TypeLabel}} contract{{end}}</a></div>
         <div class="cs-row-issuer">{{.IssuerName}}</div>
         <div class="cs-row-meta"><span>{{.RegionName}}</span><span>•</span><span>issued {{.IssuedAgo}}</span></div>
@@ -296,14 +299,16 @@
         <div class="cs-cell-value">{{.Price}}</div>
         {{if .Buyout}}<div class="cs-psub amber">Buyout: {{.Buyout}}</div>{{else if .Courier}}<div class="cs-psub gray">Collat: {{.Collateral}}</div>{{end}}
       </td>
-      <td class="cs-c4" data-th="{{if .Courier}}Collateral{{else}}Our value{{end}}">
+      <td class="cs-c4" data-th="{{if .Courier}}Collateral{{else}}Cost to buy{{end}}">
         {{if .Value}}<div class="cs-cell-value">{{.Value}}</div>{{end}}
+        {{if .EstValue}}<div class="cs-priced">value {{.EstValue}}</div>{{end}}
         {{if .PricedText}}<div class="cs-priced">{{.PricedText}}</div>{{else if .ValueNote}}<div class="cs-priced">{{.ValueNote}}</div>{{end}}
         {{if .Spread}}<div class="cs-spread{{if .SpreadNeg}} neg{{end}}">{{.Spread}} spread</div>{{end}}
       </td>
       <td class="cs-c5">
         <button type="button" class="cs-copy cs-rowcopy" data-copied-label="✓" data-copy data-copy-text="{{.CopyText}}" aria-label="Copy contract link" title="Copy contract link">⧉</button>
         {{if .SecKnown}}<span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span> {{end}}<span class="cs-place">{{placeLink .Location}}</span>
+        {{if .LocationIsStructure}}<div class="cs-struct{{if .LocationNotPublic}} priv{{end}}" title="{{if .LocationNotPublic}}Player structure, not public. {{else}}Player structure. {{end}}Docking is controlled by the structure's corporation, so check you can dock before you accept.">Player structure{{if .LocationNotPublic}} · not public{{end}}</div>{{end}}
         <div class="cs-expires">{{.ExpiresText}}</div>
       </td>
     </tr>

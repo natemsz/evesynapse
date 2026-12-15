@@ -54,13 +54,16 @@ func describeMarketChange(kind string, before, after, pct float64) (label, detai
 		if kind == "price_down" {
 			label, dir = "Price dropped", "down"
 		}
-		detail = fmt.Sprintf("7-day traded median moved from %s to %s ISK (%+.1f%%)", esi.FormatISK(before), esi.FormatISK(after), pct)
+		detail = fmt.Sprintf("VWAP (7d) %s ISK vs VWAP (30d) %s ISK (%+.1f%%)", esi.FormatISK(after), esi.FormatISK(before), pct)
 	case "supply_down":
 		label, dir = "Supply fell", "down"
-		detail = fmt.Sprintf("Units for sale went from %s to %s (%+.0f%%)", esi.FormatInt(int64(before)), esi.FormatInt(int64(after)), pct)
+		detail = fmt.Sprintf("%s to %s units for sale (%+.0f%%)", esi.FormatInt(int64(before)), esi.FormatInt(int64(after)), pct)
 	case "spread_wide":
 		label, dir = "Spread widened", "up"
-		detail = fmt.Sprintf("Gap between typical sell and buy grew from %.1f%% to %.1f%%", before, after)
+		detail = fmt.Sprintf("%.1f%% to %.1f%%", before, after)
+	case "buy_gap":
+		label, dir = "No real buyers", "down"
+		detail = fmt.Sprintf("Best Buy %s ISK vs estimated value %s ISK (under a tenth)", esi.FormatISK(after), esi.FormatISK(before))
 	default:
 		label = kind
 	}
@@ -70,22 +73,40 @@ func describeMarketChange(kind string, before, after, pct float64) (label, detai
 // marketChangeKinds are the feed's filter choices.
 var marketChangeKinds = []struct{ key, label string }{
 	{"", "Everything"}, {"price_up", "Price jumps"}, {"price_down", "Price drops"},
-	{"supply_down", "Supply falls"}, {"spread_wide", "Spreads widening"},
+	{"supply_down", "Supply falls"}, {"spread_wide", "Spreads widening"}, {"buy_gap", "No real buyers"},
 }
 
-// marketChangesForRegionFiltered reads a region's feed over the last
-// days with the active ISK traded/day and trades/day floors enforced in SQL.
-func (app *Application) marketChangesForRegionFiltered(ctx context.Context, regionID int64, kind string, days int, minISK, minTrades float64) []marketChangeRow {
+// marketChangesPerPage is how many feed rows one page of the Trends
+// change feed shows.
+const marketChangesPerPage = 50
+
+// marketChangesForRegionFiltered reads one page (1-based) of a region's
+// feed over the last days with the active ISK traded/day and trades/day
+// floors enforced in SQL, and how many rows the feed holds in all.
+func (app *Application) marketChangesForRegionFiltered(ctx context.Context, regionID int64, kind string, days, page int, minISK, minTrades float64) ([]marketChangeRow, int) {
+	if page < 1 {
+		page = 1
+	}
+	since := time.Now().UTC().AddDate(0, 0, -days+1).Format("2006-01-02")
+	total, err := app.queries.CountMarketChangesForRegion(ctx, db.CountMarketChangesForRegionParams{
+		RegionID: regionID, Since: since, Kind: kind, MinIsk: minISK, MinTrades: minTrades,
+	})
+	if err != nil {
+		logging.Errorf("market changes: count region %d: %v", regionID, err)
+		return nil, 0
+	}
 	rows, err := app.queries.ListMarketChangesForRegion(ctx, db.ListMarketChangesForRegionParams{
 		RegionID:  regionID,
-		Since:     time.Now().UTC().AddDate(0, 0, -days+1).Format("2006-01-02"),
+		Since:     since,
 		Kind:      kind,
 		MinIsk:    minISK,
 		MinTrades: minTrades,
+		RowLimit:  marketChangesPerPage,
+		RowOffset: int64((page - 1) * marketChangesPerPage),
 	})
 	if err != nil {
 		logging.Errorf("market changes: region %d: %v", regionID, err)
-		return nil
+		return nil, 0
 	}
 	now := time.Now()
 	out := make([]marketChangeRow, 0, len(rows))
@@ -109,7 +130,7 @@ func (app *Application) marketChangesForRegionFiltered(ctx context.Context, regi
 			HubTitle:      hubTitle,
 		})
 	}
-	return out
+	return out, int(total)
 }
 
 // attachMarketChanges fills an item view's recent changes in its region.
@@ -135,35 +156,42 @@ func (app *Application) attachMarketChanges(ctx context.Context, item *marketIte
 // and still speak for a watched item; past it the row shows dashes.
 const watchFreshFor = 6 * time.Hour
 
-// watchMove is a watched item's typical ask and its 7- and 30-day
-// changes, all from the stat pack (sell_chg_7d, sell_chg_30d): one
-// measure, no fallback; a missing figure shows a dash. Watch rows and
-// watch alerts both read it, so the number a player sees is the
-// number that alerts them.
+// watchMove is a watched item's estimated value (the engine's Mark) and
+// its 7- and 30-day moves against its daily closes (market_value_moves),
+// the same measure Trends ranks on: one measure, no fallback; a missing
+// figure shows a dash. Watch rows and watch alerts both read it, so the
+// number a player sees is the number that alerts them.
 type watchMove struct {
 	Current          float64
 	Chg7, Chg30      float64
 	Has7, Has30, Has bool
+	// Traded is the stored MA7-vs-MA30 trend of the traded price,
+	// shown beside the value moves as its own stat; it never alerts.
+	Traded    float64
+	HasTraded bool
 }
 
 func (app *Application) watchMove(ctx context.Context, typeID, regionID int64) watchMove {
 	var m watchMove
-	s, err := app.queries.GetMarketStatChange7(ctx, db.GetMarketStatChange7Params{RegionID: regionID, TypeID: typeID})
+	s, err := app.queries.GetMarketValueWatch(ctx, db.GetMarketValueWatchParams{RegionID: regionID, TypeID: typeID})
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
 			logging.Errorf("market watch: type %d in region %d: %v", typeID, regionID, err)
 		}
 		return m
 	}
-	if s.TypicalSell <= 0 || time.Since(s.SweptAt) >= watchFreshFor {
+	if s.Mark <= 0 || time.Since(s.SweptAt) >= watchFreshFor {
 		return m
 	}
-	m.Current, m.Has = s.TypicalSell, true
-	if s.SellChg7d.Valid {
-		m.Chg7, m.Has7 = s.SellChg7d.Float64, true
+	m.Current, m.Has = s.Mark, true
+	if s.Chg7d.Valid {
+		m.Chg7, m.Has7 = s.Chg7d.Float64, true
 	}
-	if s.SellChg30d.Valid {
-		m.Chg30, m.Has30 = s.SellChg30d.Float64, true
+	if s.Chg30d.Valid {
+		m.Chg30, m.Has30 = s.Chg30d.Float64, true
+	}
+	if s.MaTrendPct.Valid {
+		m.Traded, m.HasTraded = s.MaTrendPct.Float64, true
 	}
 	return m
 }

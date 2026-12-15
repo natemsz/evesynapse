@@ -23,7 +23,7 @@ func (q *Queries) DeleteTVContractObservation(ctx context.Context, contractID in
 
 const getTrueValue = `-- name: GetTrueValue :one
 SELECT type_id, build_cost, est_sell, sell_samples, computed_at, profile_version, sell_source,
-       ask_low, ask_high, ask_count
+       ask_low, ask_high, ask_count, est_evidence_at
 FROM true_values
 WHERE type_id = $1
 `
@@ -42,14 +42,458 @@ func (q *Queries) GetTrueValue(ctx context.Context, typeID int64) (TrueValue, er
 		&i.AskLow,
 		&i.AskHigh,
 		&i.AskCount,
+		&i.EstEvidenceAt,
 	)
 	return i, err
 }
 
+const ingestTVBlueprintObservationsBackfill = `-- name: IngestTVBlueprintObservationsBackfill :execrows
+INSERT INTO true_value_contract_observations (
+    contract_id, region_id, type_id, shape, listed_price, sample_price,
+    first_seen_at, last_seen_at, expires_at, vanished_at,
+    is_copy, runs, me, te, issuer_id
+)
+SELECT c.contract_id, c.region_id, i.type_id,
+       CASE WHEN i.is_blueprint_copy THEN 'bp_copy' ELSE 'bp_research' END,
+       c.price, c.price,
+       c.date_issued, c.last_seen, c.date_expired,
+       CASE WHEN c.departed_at IS NOT NULL AND c.date_expired > c.departed_at THEN c.departed_at END,
+       i.is_blueprint_copy,
+       CASE WHEN i.is_blueprint_copy THEN LEAST(i.runs, 2147483647)::integer ELSE 0 END,
+       COALESCE(i.material_efficiency, 0)::smallint,
+       COALESCE(i.time_efficiency, 0)::smallint,
+       c.issuer_id
+FROM pub_contracts c
+JOIN pub_contract_items i ON i.contract_id = c.contract_id
+WHERE c.type = 'item_exchange'
+  AND c.items_state = 'stored'
+  AND c.price > 0
+  AND (c.departed_at IS NULL OR c.date_expired > c.departed_at)
+  AND i.is_included
+  AND i.quantity = 1
+  AND (
+      (i.is_blueprint_copy AND i.runs IS NOT NULL AND i.runs > 0)
+      OR (NOT i.is_blueprint_copy
+          AND (COALESCE(i.material_efficiency, 0) > 0 OR COALESCE(i.time_efficiency, 0) > 0))
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM pub_contract_items x
+      WHERE x.contract_id = i.contract_id AND x.record_id <> i.record_id
+  )
+ON CONFLICT (contract_id) DO NOTHING
+`
+
+// One-time backfill of stored live and vanished-before-expiry single-blueprint
+// item_exchange contracts from pub_contracts into true_value_contract_observations.
+// Unresearched originals (ME = 0 and TE = 0) and copies without positive runs
+// are excluded.
+func (q *Queries) IngestTVBlueprintObservationsBackfill(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, ingestTVBlueprintObservationsBackfill)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const ingestTVBlueprintObservationsSince = `-- name: IngestTVBlueprintObservationsSince :execrows
+INSERT INTO true_value_contract_observations (
+    contract_id, region_id, type_id, shape, listed_price, sample_price,
+    first_seen_at, last_seen_at, expires_at, vanished_at,
+    is_copy, runs, me, te, issuer_id
+)
+SELECT c.contract_id, c.region_id, i.type_id,
+       CASE WHEN i.is_blueprint_copy THEN 'bp_copy' ELSE 'bp_research' END,
+       c.price, c.price,
+       c.date_issued, c.last_seen, c.date_expired,
+       CASE WHEN c.departed_at IS NOT NULL AND c.date_expired > c.departed_at THEN c.departed_at END,
+       i.is_blueprint_copy,
+       CASE WHEN i.is_blueprint_copy THEN LEAST(i.runs, 2147483647)::integer ELSE 0 END,
+       COALESCE(i.material_efficiency, 0)::smallint,
+       COALESCE(i.time_efficiency, 0)::smallint,
+       c.issuer_id
+FROM pub_contracts c
+JOIN pub_contract_items i ON i.contract_id = c.contract_id
+WHERE c.items_stored_at > $1::timestamptz
+  AND c.type = 'item_exchange'
+  AND c.items_state = 'stored'
+  AND c.price > 0
+  AND (c.departed_at IS NULL OR c.date_expired > c.departed_at)
+  AND i.is_included
+  AND i.quantity = 1
+  AND (
+      (i.is_blueprint_copy AND i.runs IS NOT NULL AND i.runs > 0)
+      OR (NOT i.is_blueprint_copy
+          AND (COALESCE(i.material_efficiency, 0) > 0 OR COALESCE(i.time_efficiency, 0) > 0))
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM pub_contract_items x
+      WHERE x.contract_id = i.contract_id AND x.record_id <> i.record_id
+  )
+ON CONFLICT (contract_id) DO NOTHING
+`
+
+// Incremental ingest of newly stored single-blueprint item_exchange contracts
+// since the cursor (indexed on pub_contracts.items_stored_at).
+func (q *Queries) IngestTVBlueprintObservationsSince(ctx context.Context, since time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, ingestTVBlueprintObservationsSince, since)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const listAllBlueprintFormulaInputs = `-- name: ListAllBlueprintFormulaInputs :many
+SELECT type_id, bp_class, bpo_price, max_runs, copy_time_sec,
+       res_me_time_sec, res_te_time_sec, eiv, product_net_margin,
+       product_liquid, inv_expected_cost, inv_base_runs, updated_at
+FROM blueprint_formula_inputs
+ORDER BY type_id
+`
+
+// Precomputed per-type blueprint formula inputs (schema 211): written at
+// ingest by the hourly blueprint pass so GetBlueprintPrices evaluates
+// unseen variants in O(1) without BOM joins at render.
+func (q *Queries) ListAllBlueprintFormulaInputs(ctx context.Context) ([]BlueprintFormulaInput, error) {
+	rows, err := q.db.Query(ctx, listAllBlueprintFormulaInputs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BlueprintFormulaInput
+	for rows.Next() {
+		var i BlueprintFormulaInput
+		if err := rows.Scan(
+			&i.TypeID,
+			&i.BpClass,
+			&i.BpoPrice,
+			&i.MaxRuns,
+			&i.CopyTimeSec,
+			&i.ResMeTimeSec,
+			&i.ResTeTimeSec,
+			&i.Eiv,
+			&i.ProductNetMargin,
+			&i.ProductLiquid,
+			&i.InvExpectedCost,
+			&i.InvBaseRuns,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAllMarketBlueprintPrices = `-- name: ListAllMarketBlueprintPrices :many
+SELECT type_id, is_copy, runs, me, te, price, samples, evidence, computed_at
+FROM market_blueprint_prices
+ORDER BY type_id, is_copy, runs, me, te
+`
+
+// Unified stored blueprint variant prices (schema 211): written by the
+// hourly true-value blueprint pass and read only through pricing_store.go.
+func (q *Queries) ListAllMarketBlueprintPrices(ctx context.Context) ([]MarketBlueprintPrice, error) {
+	rows, err := q.db.Query(ctx, listAllMarketBlueprintPrices)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MarketBlueprintPrice
+	for rows.Next() {
+		var i MarketBlueprintPrice
+		if err := rows.Scan(
+			&i.TypeID,
+			&i.IsCopy,
+			&i.Runs,
+			&i.Me,
+			&i.Te,
+			&i.Price,
+			&i.Samples,
+			&i.Evidence,
+			&i.ComputedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAllSDEBlueprintMaterialsForPricing = `-- name: ListAllSDEBlueprintMaterialsForPricing :many
+SELECT m.blueprint_type_id, m.material_type_id, m.quantity
+FROM sde_blueprint_materials m
+JOIN sde_blueprints b ON b.blueprint_type_id = m.blueprint_type_id
+WHERE NOT b.is_reaction
+ORDER BY m.blueprint_type_id, m.material_type_id
+`
+
+func (q *Queries) ListAllSDEBlueprintMaterialsForPricing(ctx context.Context) ([]SdeBlueprintMaterial, error) {
+	rows, err := q.db.Query(ctx, listAllSDEBlueprintMaterialsForPricing)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SdeBlueprintMaterial
+	for rows.Next() {
+		var i SdeBlueprintMaterial
+		if err := rows.Scan(&i.BlueprintTypeID, &i.MaterialTypeID, &i.Quantity); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAllSDEInventionMaterials = `-- name: ListAllSDEInventionMaterials :many
+SELECT blueprint_type_id, material_type_id, quantity
+FROM sde_invention_materials
+ORDER BY blueprint_type_id, material_type_id
+`
+
+func (q *Queries) ListAllSDEInventionMaterials(ctx context.Context) ([]SdeInventionMaterial, error) {
+	rows, err := q.db.Query(ctx, listAllSDEInventionMaterials)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SdeInventionMaterial
+	for rows.Next() {
+		var i SdeInventionMaterial
+		if err := rows.Scan(&i.BlueprintTypeID, &i.MaterialTypeID, &i.Quantity); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAllSDEInventionRecipes = `-- name: ListAllSDEInventionRecipes :many
+SELECT blueprint_type_id, product_type_id, runs, probability
+FROM sde_invention
+ORDER BY product_type_id, blueprint_type_id
+`
+
+func (q *Queries) ListAllSDEInventionRecipes(ctx context.Context) ([]SdeInvention, error) {
+	rows, err := q.db.Query(ctx, listAllSDEInventionRecipes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SdeInvention
+	for rows.Next() {
+		var i SdeInvention
+		if err := rows.Scan(
+			&i.BlueprintTypeID,
+			&i.ProductTypeID,
+			&i.Runs,
+			&i.Probability,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAnyRegionMicrostructurePricesForTypes = `-- name: ListAnyRegionMicrostructurePricesForTypes :many
+SELECT DISTINCT ON (type_id)
+    type_id, region_id, mark, source, updated_at
+FROM market_item_prices
+WHERE type_id = ANY($1::bigint[])
+  AND source IN ('region_microstructure', 'hub_microstructure')
+  AND mark > 0
+ORDER BY type_id, (region_id = 10000002) DESC, sell_near_orders DESC, updated_at DESC
+`
+
+type ListAnyRegionMicrostructurePricesForTypesRow struct {
+	TypeID    int64     `json:"type_id"`
+	RegionID  int64     `json:"region_id"`
+	Mark      float64   `json:"mark"`
+	Source    string    `json:"source"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// Best any-region market order-book price per type (Forge first, then
+// deepest near-order book across all regions). Used by the hourly blueprint
+// formula pass so lowsec/nullsec NPC BPOs stay in t1_bpo.
+// Each type's estimated value from its best-traded own market row
+// (The Forge first), for the blueprint formula's BPO price.
+func (q *Queries) ListAnyRegionMicrostructurePricesForTypes(ctx context.Context, typeIds []int64) ([]ListAnyRegionMicrostructurePricesForTypesRow, error) {
+	rows, err := q.db.Query(ctx, listAnyRegionMicrostructurePricesForTypes, typeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAnyRegionMicrostructurePricesForTypesRow
+	for rows.Next() {
+		var i ListAnyRegionMicrostructurePricesForTypesRow
+		if err := rows.Scan(
+			&i.TypeID,
+			&i.RegionID,
+			&i.Mark,
+			&i.Source,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBlueprintFormulaInputsForTypes = `-- name: ListBlueprintFormulaInputsForTypes :many
+SELECT type_id, bp_class, bpo_price, max_runs, copy_time_sec,
+       res_me_time_sec, res_te_time_sec, eiv, product_net_margin,
+       product_liquid, inv_expected_cost, inv_base_runs, updated_at
+FROM blueprint_formula_inputs
+WHERE type_id = ANY($1::bigint[])
+ORDER BY type_id
+`
+
+func (q *Queries) ListBlueprintFormulaInputsForTypes(ctx context.Context, typeIds []int64) ([]BlueprintFormulaInput, error) {
+	rows, err := q.db.Query(ctx, listBlueprintFormulaInputsForTypes, typeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BlueprintFormulaInput
+	for rows.Next() {
+		var i BlueprintFormulaInput
+		if err := rows.Scan(
+			&i.TypeID,
+			&i.BpClass,
+			&i.BpoPrice,
+			&i.MaxRuns,
+			&i.CopyTimeSec,
+			&i.ResMeTimeSec,
+			&i.ResTeTimeSec,
+			&i.Eiv,
+			&i.ProductNetMargin,
+			&i.ProductLiquid,
+			&i.InvExpectedCost,
+			&i.InvBaseRuns,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMarketBlueprintPricesForTypes = `-- name: ListMarketBlueprintPricesForTypes :many
+SELECT type_id, is_copy, runs, me, te, price, samples, evidence, computed_at
+FROM market_blueprint_prices
+WHERE type_id = ANY($1::bigint[])
+ORDER BY type_id, is_copy, runs, me, te
+`
+
+func (q *Queries) ListMarketBlueprintPricesForTypes(ctx context.Context, typeIds []int64) ([]MarketBlueprintPrice, error) {
+	rows, err := q.db.Query(ctx, listMarketBlueprintPricesForTypes, typeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MarketBlueprintPrice
+	for rows.Next() {
+		var i MarketBlueprintPrice
+		if err := rows.Scan(
+			&i.TypeID,
+			&i.IsCopy,
+			&i.Runs,
+			&i.Me,
+			&i.Te,
+			&i.Price,
+			&i.Samples,
+			&i.Evidence,
+			&i.ComputedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSDEBlueprintsForPricing = `-- name: ListSDEBlueprintsForPricing :many
+SELECT blueprint_type_id, product_type_id, product_quantity, max_production_limit,
+       manufacturing_time_seconds, copying_time_seconds,
+       research_me_time_seconds, research_te_time_seconds
+FROM sde_blueprints
+WHERE NOT is_reaction
+ORDER BY blueprint_type_id
+`
+
+type ListSDEBlueprintsForPricingRow struct {
+	BlueprintTypeID          int64 `json:"blueprint_type_id"`
+	ProductTypeID            int64 `json:"product_type_id"`
+	ProductQuantity          int64 `json:"product_quantity"`
+	MaxProductionLimit       int64 `json:"max_production_limit"`
+	ManufacturingTimeSeconds int64 `json:"manufacturing_time_seconds"`
+	CopyingTimeSeconds       int64 `json:"copying_time_seconds"`
+	ResearchMeTimeSeconds    int64 `json:"research_me_time_seconds"`
+	ResearchTeTimeSeconds    int64 `json:"research_te_time_seconds"`
+}
+
+// SDE inputs for the hourly blueprint formula precomputation pass.
+func (q *Queries) ListSDEBlueprintsForPricing(ctx context.Context) ([]ListSDEBlueprintsForPricingRow, error) {
+	rows, err := q.db.Query(ctx, listSDEBlueprintsForPricing)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSDEBlueprintsForPricingRow
+	for rows.Next() {
+		var i ListSDEBlueprintsForPricingRow
+		if err := rows.Scan(
+			&i.BlueprintTypeID,
+			&i.ProductTypeID,
+			&i.ProductQuantity,
+			&i.MaxProductionLimit,
+			&i.ManufacturingTimeSeconds,
+			&i.CopyingTimeSeconds,
+			&i.ResearchMeTimeSeconds,
+			&i.ResearchTeTimeSeconds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTVContractObservationsByRegion = `-- name: ListTVContractObservationsByRegion :many
-SELECT contract_id, region_id, type_id, shape, listed_price, sample_price, first_seen_at, last_seen_at, expires_at, vanished_at, sold, exit_status, exit_probed_at
+SELECT contract_id, region_id, type_id, shape, listed_price, sample_price, first_seen_at, last_seen_at, expires_at, vanished_at, sold, exit_status, exit_probed_at, is_copy, runs, me, te, issuer_id
 FROM true_value_contract_observations
 WHERE region_id = $1 AND vanished_at IS NULL AND exit_probed_at IS NULL
+  AND shape NOT IN ('bp_copy', 'bp_research')
 ORDER BY last_seen_at
 `
 
@@ -76,10 +520,63 @@ func (q *Queries) ListTVContractObservationsByRegion(ctx context.Context, region
 			&i.Sold,
 			&i.ExitStatus,
 			&i.ExitProbedAt,
+			&i.IsCopy,
+			&i.Runs,
+			&i.Me,
+			&i.Te,
+			&i.IssuerID,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTVContractOnlyCandidates = `-- name: ListTVContractOnlyCandidates :many
+SELECT t.type_id
+FROM sde_types t
+JOIN sde_groups g ON g.group_id = t.group_id
+WHERE t.published = 1
+  AND g.category_id NOT IN (6, 9)
+  AND NOT EXISTS (SELECT 1 FROM sde_blueprints b WHERE b.product_type_id = t.type_id)
+  AND NOT EXISTS (SELECT 1 FROM abyssal_mappings m WHERE m.resulting_type_id = t.type_id)
+  AND EXISTS (SELECT 1 FROM pub_contract_items i WHERE i.type_id = t.type_id AND i.is_included)
+ORDER BY t.type_id
+`
+
+// The stored public-contract corpus's live item exchanges
+// carrying one type: the newest-seen contracts first, capped,
+// with every stored item line of each, so the true-value pass
+// can judge a contract's shape from the corpus exactly as it
+// judges a crawl fetch. Departed rows (schema 096) are left
+// out, so a contract's last_seen is its ask standing now.
+//
+// The type's contracts are found from the item type index first and
+// only then sorted. Asked the other way round (newest contracts
+// first, each probed for the type), the planner walks the whole
+// corpus for a type on thousands of contracts: 24 ms a type against
+// 0.3 ms, and ~400 types a cycle.
+// Types public contracts carry that no blueprint makes and that are
+// not ships, blueprints or mutated items: the contract-only items true
+// values price from contract evidence alone. Types with a market price
+// are dropped by the caller. One index probe per published type.
+func (q *Queries) ListTVContractOnlyCandidates(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listTVContractOnlyCandidates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var type_id int64
+		if err := rows.Scan(&type_id); err != nil {
+			return nil, err
+		}
+		items = append(items, type_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -164,6 +661,7 @@ const listTVExitProbes = `-- name: ListTVExitProbes :many
 SELECT o.contract_id, o.expires_at, o.type_id, o.sample_price, o.first_seen_at
 FROM true_value_contract_observations o
 WHERE o.vanished_at IS NULL AND o.exit_probed_at IS NULL
+  AND o.shape NOT IN ('bp_copy', 'bp_research')
   AND o.expires_at > $1::timestamptz
   AND NOT EXISTS (SELECT 1 FROM pub_contracts c WHERE c.contract_id = o.contract_id
                   AND c.departed_at IS NULL)
@@ -192,6 +690,8 @@ type ListTVExitProbesRow struct {
 // ESI to answer whether it was accepted (a 204 before expiry
 // is a sale; see pub_contracts_sales.go). Freshest departures
 // first: ESI's memory of an accepted contract fades.
+// Blueprint observations are excluded: their departures are
+// marked directly from pub_contracts with zero ESI probes.
 func (q *Queries) ListTVExitProbes(ctx context.Context, arg ListTVExitProbesParams) ([]ListTVExitProbesRow, error) {
 	rows, err := q.db.Query(ctx, listTVExitProbes, arg.ProbeAfter, arg.MaxRows)
 	if err != nil {
@@ -218,36 +718,146 @@ func (q *Queries) ListTVExitProbes(ctx context.Context, arg ListTVExitProbesPara
 	return items, nil
 }
 
-const listTVVanishedSamplesSince = `-- name: ListTVVanishedSamplesSince :many
-SELECT contract_id, type_id, sample_price, vanished_at, sold
-FROM true_value_contract_observations
-WHERE vanished_at IS NOT NULL AND vanished_at >= $1
-ORDER BY type_id, vanished_at
+const listTVObservationSamples = `-- name: ListTVObservationSamples :many
+SELECT o.contract_id, o.type_id, o.is_copy, o.runs, o.me, o.te, o.sample_price,
+       o.vanished_at, o.sold, o.last_seen_at,
+       (o.vanished_at IS NOT NULL AND NOT o.sold AND o.issuer_id > 0 AND EXISTS (
+           SELECT 1
+           FROM true_value_contract_observations r
+           WHERE r.issuer_id = o.issuer_id
+             AND r.type_id = o.type_id
+             AND r.shape = o.shape
+             AND r.is_copy = o.is_copy
+             AND r.runs = o.runs
+             AND r.me = o.me
+             AND r.te = o.te
+             AND r.contract_id <> o.contract_id
+             AND r.first_seen_at >= o.first_seen_at
+             AND r.first_seen_at >= o.vanished_at - INTERVAL '2 hours'
+             AND r.first_seen_at <= o.vanished_at + INTERVAL '24 hours'
+             AND r.sample_price < o.sample_price
+       ))::bool AS undercut_relist
+FROM true_value_contract_observations o
+WHERE (o.shape IN ('bp_copy', 'bp_research')) = $1::bool
+  AND o.sample_price > 0
+  AND (
+      (o.vanished_at IS NOT NULL AND o.vanished_at >= $2::timestamptz)
+      OR ($3::bool AND o.vanished_at IS NULL AND o.expires_at > $4::timestamptz)
+  )
+ORDER BY o.type_id, o.contract_id
 `
 
-type ListTVVanishedSamplesSinceRow struct {
-	ContractID  int64        `json:"contract_id"`
-	TypeID      int64        `json:"type_id"`
-	SamplePrice float64      `json:"sample_price"`
-	VanishedAt  sql.NullTime `json:"vanished_at"`
-	Sold        bool         `json:"sold"`
+type ListTVObservationSamplesParams struct {
+	Blueprints    bool      `json:"blueprints"`
+	VanishedSince time.Time `json:"vanished_since"`
+	IncludeLive   bool      `json:"include_live"`
+	AsOf          time.Time `json:"as_of"`
 }
 
-func (q *Queries) ListTVVanishedSamplesSince(ctx context.Context, vanishedAt sql.NullTime) ([]ListTVVanishedSamplesSinceRow, error) {
-	rows, err := q.db.Query(ctx, listTVVanishedSamplesSince, vanishedAt)
+type ListTVObservationSamplesRow struct {
+	ContractID     int64        `json:"contract_id"`
+	TypeID         int64        `json:"type_id"`
+	IsCopy         bool         `json:"is_copy"`
+	Runs           int32        `json:"runs"`
+	Me             int16        `json:"me"`
+	Te             int16        `json:"te"`
+	SamplePrice    float64      `json:"sample_price"`
+	VanishedAt     sql.NullTime `json:"vanished_at"`
+	Sold           bool         `json:"sold"`
+	LastSeenAt     time.Time    `json:"last_seen_at"`
+	UndercutRelist bool         `json:"undercut_relist"`
+}
+
+// The watched listings' evidence for the true-value tiers, one row per
+// observation of the blueprint shapes (blueprints) or of the rest: its
+// variant, price, when it vanished (NULL while live), whether ESI
+// confirmed it sold, and whether its issuer relisted it cheaper within a
+// day (an undercut relist: no sale). The tiers themselves are ranked in
+// Go (rankContractEvidence), the same for every type. Live rows come
+// back only with include_live: blueprints read their asks here, other
+// types from the corpus.
+func (q *Queries) ListTVObservationSamples(ctx context.Context, arg ListTVObservationSamplesParams) ([]ListTVObservationSamplesRow, error) {
+	rows, err := q.db.Query(ctx, listTVObservationSamples,
+		arg.Blueprints,
+		arg.VanishedSince,
+		arg.IncludeLive,
+		arg.AsOf,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListTVVanishedSamplesSinceRow
+	var items []ListTVObservationSamplesRow
 	for rows.Next() {
-		var i ListTVVanishedSamplesSinceRow
+		var i ListTVObservationSamplesRow
 		if err := rows.Scan(
 			&i.ContractID,
 			&i.TypeID,
+			&i.IsCopy,
+			&i.Runs,
+			&i.Me,
+			&i.Te,
 			&i.SamplePrice,
 			&i.VanishedAt,
 			&i.Sold,
+			&i.LastSeenAt,
+			&i.UndercutRelist,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTVShipClassifications = `-- name: ListTVShipClassifications :many
+WITH RECURSIVE mg_path AS (
+    SELECT market_group_id, parent_group_id, name::text AS path
+    FROM sde_market_groups
+    WHERE parent_group_id = 0
+    UNION ALL
+    SELECT c.market_group_id, c.parent_group_id, p.path || ' > ' || c.name
+    FROM sde_market_groups c
+    JOIN mg_path p ON p.market_group_id = c.parent_group_id
+)
+SELECT t.type_id,
+       COALESCE(g.name, '')::text AS group_name,
+       t.market_group_id,
+       COALESCE(mp.path, '')::text AS market_path
+FROM sde_types t
+LEFT JOIN sde_groups g ON g.group_id = t.group_id
+LEFT JOIN mg_path mp ON mp.market_group_id = t.market_group_id
+WHERE t.type_id = ANY($1::bigint[])
+`
+
+type ListTVShipClassificationsRow struct {
+	TypeID        int64  `json:"type_id"`
+	GroupName     string `json:"group_name"`
+	MarketGroupID int64  `json:"market_group_id"`
+	MarketPath    string `json:"market_path"`
+}
+
+// Ship family and market-tier classification for true-value ship pricing:
+// returns each ship type's SDE group name, market_group_id, and full market
+// group path so special-edition, unmarketable, and non-Navy faction capital
+// hulls are never priced from standard ship build-cost ladders.
+func (q *Queries) ListTVShipClassifications(ctx context.Context, dollar_1 []int64) ([]ListTVShipClassificationsRow, error) {
+	rows, err := q.db.Query(ctx, listTVShipClassifications, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTVShipClassificationsRow
+	for rows.Next() {
+		var i ListTVShipClassificationsRow
+		if err := rows.Scan(
+			&i.TypeID,
+			&i.GroupName,
+			&i.MarketGroupID,
+			&i.MarketPath,
 		); err != nil {
 			return nil, err
 		}
@@ -266,7 +876,7 @@ WITH typed AS MATERIALIZED (
     WHERE x.type_id = $1 AND x.is_included
 ),
 cand AS (
-    SELECT c.contract_id, c.price, c.last_seen, c.region_id, c.date_expired, c.first_seen
+    SELECT c.contract_id, c.price, c.last_seen, c.region_id, c.date_expired, c.first_seen, c.issuer_id
     FROM typed
     JOIN pub_contracts c ON c.contract_id = typed.contract_id
     WHERE c.type = 'item_exchange' AND c.items_state = 'stored'
@@ -275,7 +885,7 @@ cand AS (
     ORDER BY c.last_seen DESC
     LIMIT $3
 )
-SELECT cand.contract_id, cand.price, cand.last_seen, cand.region_id, cand.date_expired, cand.first_seen,
+SELECT cand.contract_id, cand.price, cand.last_seen, cand.region_id, cand.date_expired, cand.first_seen, cand.issuer_id,
        i.type_id, i.quantity, i.is_included
 FROM cand
 JOIN pub_contract_items i ON i.contract_id = cand.contract_id
@@ -295,23 +905,12 @@ type ListTrueValueCorpusContractsRow struct {
 	RegionID    int64     `json:"region_id"`
 	DateExpired time.Time `json:"date_expired"`
 	FirstSeen   time.Time `json:"first_seen"`
+	IssuerID    int64     `json:"issuer_id"`
 	TypeID      int64     `json:"type_id"`
 	Quantity    int64     `json:"quantity"`
 	IsIncluded  bool      `json:"is_included"`
 }
 
-// The stored public-contract corpus's live item exchanges
-// carrying one type: the newest-seen contracts first, capped,
-// with every stored item line of each, so the true-value pass
-// can judge a contract's shape from the corpus exactly as it
-// judges a crawl fetch. Departed rows (schema 096) are left
-// out, so a contract's last_seen is its ask standing now.
-//
-// The type's contracts are found from the item type index first and
-// only then sorted. Asked the other way round (newest contracts
-// first, each probed for the type), the planner walks the whole
-// corpus for a type on thousands of contracts: 24 ms a type against
-// 0.3 ms, and ~400 types a cycle.
 func (q *Queries) ListTrueValueCorpusContracts(ctx context.Context, arg ListTrueValueCorpusContractsParams) ([]ListTrueValueCorpusContractsRow, error) {
 	rows, err := q.db.Query(ctx, listTrueValueCorpusContracts, arg.TypeID, arg.Price, arg.Limit)
 	if err != nil {
@@ -328,6 +927,7 @@ func (q *Queries) ListTrueValueCorpusContracts(ctx context.Context, arg ListTrue
 			&i.RegionID,
 			&i.DateExpired,
 			&i.FirstSeen,
+			&i.IssuerID,
 			&i.TypeID,
 			&i.Quantity,
 			&i.IsIncluded,
@@ -344,7 +944,7 @@ func (q *Queries) ListTrueValueCorpusContracts(ctx context.Context, arg ListTrue
 
 const listTrueValues = `-- name: ListTrueValues :many
 SELECT type_id, build_cost, est_sell, sell_samples, computed_at, profile_version, sell_source,
-       ask_low, ask_high, ask_count
+       ask_low, ask_high, ask_count, est_evidence_at
 FROM true_values
 ORDER BY type_id
 `
@@ -369,6 +969,55 @@ func (q *Queries) ListTrueValues(ctx context.Context) ([]TrueValue, error) {
 			&i.AskLow,
 			&i.AskHigh,
 			&i.AskCount,
+			&i.EstEvidenceAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTrueValuesDaily = `-- name: ListTrueValuesDaily :many
+SELECT day, est_sell, sell_source, sell_samples, seeded
+FROM true_values_daily
+WHERE type_id = $1 AND day >= $2::date
+ORDER BY day
+`
+
+type ListTrueValuesDailyParams struct {
+	TypeID int64     `json:"type_id"`
+	Since  time.Time `json:"since"`
+}
+
+type ListTrueValuesDailyRow struct {
+	Day         time.Time `json:"day"`
+	EstSell     float64   `json:"est_sell"`
+	SellSource  string    `json:"sell_source"`
+	SellSamples int64     `json:"sell_samples"`
+	Seeded      bool      `json:"seeded"`
+}
+
+// One type's daily estimates since a day, oldest first: the item
+// page's value-over-time line for items with no market history.
+func (q *Queries) ListTrueValuesDaily(ctx context.Context, arg ListTrueValuesDailyParams) ([]ListTrueValuesDailyRow, error) {
+	rows, err := q.db.Query(ctx, listTrueValuesDaily, arg.TypeID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTrueValuesDailyRow
+	for rows.Next() {
+		var i ListTrueValuesDailyRow
+		if err := rows.Scan(
+			&i.Day,
+			&i.EstSell,
+			&i.SellSource,
+			&i.SellSamples,
+			&i.Seeded,
 		); err != nil {
 			return nil, err
 		}
@@ -382,7 +1031,7 @@ func (q *Queries) ListTrueValues(ctx context.Context) ([]TrueValue, error) {
 
 const listTrueValuesForTypes = `-- name: ListTrueValuesForTypes :many
 SELECT type_id, build_cost, est_sell, sell_samples, computed_at, profile_version, sell_source,
-       ask_low, ask_high, ask_count
+       ask_low, ask_high, ask_count, est_evidence_at
 FROM true_values
 WHERE type_id = ANY($1::bigint[])
 ORDER BY type_id
@@ -408,6 +1057,7 @@ func (q *Queries) ListTrueValuesForTypes(ctx context.Context, dollar_1 []int64) 
 			&i.AskLow,
 			&i.AskHigh,
 			&i.AskCount,
+			&i.EstEvidenceAt,
 		); err != nil {
 			return nil, err
 		}
@@ -417,6 +1067,56 @@ func (q *Queries) ListTrueValuesForTypes(ctx context.Context, dollar_1 []int64) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const markTVBlueprintObservationsSold = `-- name: MarkTVBlueprintObservationsSold :execrows
+UPDATE true_value_contract_observations o
+SET sold = TRUE,
+    vanished_at = COALESCE(o.vanished_at, m.completed_at)
+FROM (
+    SELECT unnest($1::bigint[]) AS contract_id,
+           unnest($2::timestamptz[]) AS completed_at
+) m
+WHERE o.contract_id = m.contract_id
+  AND o.shape IN ('bp_copy', 'bp_research')
+  AND NOT o.sold
+`
+
+type MarkTVBlueprintObservationsSoldParams struct {
+	ContractIds  []int64     `json:"contract_ids"`
+	CompletedAts []time.Time `json:"completed_ats"`
+}
+
+// Mark single-blueprint observations confirmed sold from linked characters'
+// finished contracts (zero extra ESI calls).
+func (q *Queries) MarkTVBlueprintObservationsSold(ctx context.Context, arg MarkTVBlueprintObservationsSoldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markTVBlueprintObservationsSold, arg.ContractIds, arg.CompletedAts)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const markTVBlueprintObservationsVanished = `-- name: MarkTVBlueprintObservationsVanished :execrows
+UPDATE true_value_contract_observations o
+SET vanished_at = c.departed_at,
+    last_seen_at = GREATEST(o.last_seen_at, c.last_seen)
+FROM pub_contracts c
+WHERE o.contract_id = c.contract_id
+  AND o.shape IN ('bp_copy', 'bp_research')
+  AND o.vanished_at IS NULL
+  AND c.departed_at IS NOT NULL
+  AND c.date_expired > c.departed_at
+`
+
+// Mark live blueprint observations that departed pub_contracts before expiry
+// as vanished, using one bounded SQL update and zero ESI exit probes.
+func (q *Queries) MarkTVBlueprintObservationsVanished(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, markTVBlueprintObservationsVanished)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const markTVContractObservationExit = `-- name: MarkTVContractObservationExit :exec
@@ -473,19 +1173,70 @@ func (q *Queries) MarkTVContractObservationVanished(ctx context.Context, arg Mar
 	return err
 }
 
+const pruneMarketBlueprintPricesBefore = `-- name: PruneMarketBlueprintPricesBefore :execrows
+DELETE FROM market_blueprint_prices
+WHERE computed_at < $1::timestamptz
+`
+
+func (q *Queries) PruneMarketBlueprintPricesBefore(ctx context.Context, cutoff time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, pruneMarketBlueprintPricesBefore, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const pruneTrueValuesDaily = `-- name: PruneTrueValuesDaily :exec
+DELETE FROM true_values_daily WHERE day < $1::date
+`
+
+func (q *Queries) PruneTrueValuesDaily(ctx context.Context, before time.Time) error {
+	_, err := q.db.Exec(ctx, pruneTrueValuesDaily, before)
+	return err
+}
+
 const purgeTVContractObservations = `-- name: PurgeTVContractObservations :exec
-DELETE FROM true_value_contract_observations
-WHERE (vanished_at IS NULL AND expires_at < $1)
-   OR (vanished_at IS NOT NULL AND vanished_at < $2)
+WITH cand AS (
+    SELECT o.contract_id, o.type_id
+    FROM true_value_contract_observations o
+    WHERE NOT o.sold
+      AND ((o.vanished_at IS NULL AND o.expires_at < $1::timestamptz)
+        OR (o.vanished_at IS NOT NULL
+            AND o.shape NOT IN ('bp_copy', 'bp_research')
+            AND o.vanished_at < $2::timestamptz)
+        OR (o.vanished_at IS NOT NULL
+            AND o.shape IN ('bp_copy', 'bp_research')
+            AND o.vanished_at < $3::timestamptz))
+),
+kept AS (
+    SELECT k.contract_id
+    FROM (
+        SELECT o.contract_id,
+               row_number() OVER (PARTITION BY o.type_id
+                                  ORDER BY COALESCE(o.vanished_at, o.last_seen_at) DESC, o.contract_id DESC) AS rn
+        FROM true_value_contract_observations o
+        WHERE o.type_id IN (SELECT DISTINCT type_id FROM cand)
+    ) k
+    WHERE k.rn <= 15
+)
+DELETE FROM true_value_contract_observations d
+WHERE d.contract_id IN (SELECT contract_id FROM cand)
+  AND d.contract_id NOT IN (SELECT contract_id FROM kept)
 `
 
 type PurgeTVContractObservationsParams struct {
-	ExpiresAt  time.Time    `json:"expires_at"`
-	VanishedAt sql.NullTime `json:"vanished_at"`
+	ExpiredBefore    time.Time `json:"expired_before"`
+	VanishedBefore   time.Time `json:"vanished_before"`
+	BpVanishedBefore time.Time `json:"bp_vanished_before"`
 }
 
+// Old observations go, but never the proof a rare item rests on: a
+// confirmed sale (sold) is never deleted, and each type keeps its 15
+// newest observations whatever their age, so a hull seen a handful of
+// times over years keeps every sighting (schema 219). Types with many
+// observations still prune at the retention ages.
 func (q *Queries) PurgeTVContractObservations(ctx context.Context, arg PurgeTVContractObservationsParams) error {
-	_, err := q.db.Exec(ctx, purgeTVContractObservations, arg.ExpiresAt, arg.VanishedAt)
+	_, err := q.db.Exec(ctx, purgeTVContractObservations, arg.ExpiredBefore, arg.VanishedBefore, arg.BpVanishedBefore)
 	return err
 }
 
@@ -519,6 +1270,65 @@ func (q *Queries) RefreshTrueValueAsks(ctx context.Context) error {
 	return err
 }
 
+const seedTrueValuesDaily = `-- name: SeedTrueValuesDaily :execrows
+INSERT INTO true_values_daily (type_id, day, est_sell, sell_source, sell_samples, seeded)
+SELECT unnest($1::bigint[]), unnest($2::date[]), unnest($3::float8[]),
+       unnest($4::text[]), unnest($5::bigint[]), true
+ON CONFLICT (type_id, day) DO NOTHING
+`
+
+type SeedTrueValuesDailyParams struct {
+	TypeIds     []int64     `json:"type_ids"`
+	Days        []time.Time `json:"days"`
+	EstSells    []float64   `json:"est_sells"`
+	SellSources []string    `json:"sell_sources"`
+	SellSamples []int64     `json:"sell_samples"`
+}
+
+// Days rebuilt from the stored contract observations (seeded); a day
+// the pass already wrote is never replaced.
+func (q *Queries) SeedTrueValuesDaily(ctx context.Context, arg SeedTrueValuesDailyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, seedTrueValuesDaily,
+		arg.TypeIds,
+		arg.Days,
+		arg.EstSells,
+		arg.SellSources,
+		arg.SellSamples,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const snapshotTrueValuesDaily = `-- name: SnapshotTrueValuesDaily :execrows
+INSERT INTO true_values_daily AS d (type_id, day, est_sell, sell_source, sell_samples, seeded)
+SELECT tv.type_id, $1::date, tv.est_sell, tv.sell_source, tv.sell_samples, false
+FROM true_values tv
+LEFT JOIN true_values_daily cur ON cur.type_id = tv.type_id AND cur.day = $1::date
+WHERE tv.est_sell IS NOT NULL AND tv.est_sell > 0
+  AND (cur.type_id IS NULL
+       OR (cur.est_sell, cur.sell_source, cur.sell_samples, cur.seeded)
+          IS DISTINCT FROM (tv.est_sell, tv.sell_source, tv.sell_samples, false))
+ON CONFLICT (type_id, day) DO UPDATE SET
+    est_sell     = EXCLUDED.est_sell,
+    sell_source  = EXCLUDED.sell_source,
+    sell_samples = EXCLUDED.sell_samples,
+    seeded       = false
+`
+
+// Today's estimate for every type that has one, into the daily history
+// (schema 219). A day already holding the same figures is not written
+// again (unchanged rows are filtered before the insert, since ON
+// CONFLICT locks and logs every row it meets).
+func (q *Queries) SnapshotTrueValuesDaily(ctx context.Context, day time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, snapshotTrueValuesDaily, day)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const touchTVContractObservation = `-- name: TouchTVContractObservation :exec
 UPDATE true_value_contract_observations
 SET last_seen_at = $2
@@ -535,15 +1345,155 @@ func (q *Queries) TouchTVContractObservation(ctx context.Context, arg TouchTVCon
 	return err
 }
 
+const upsertBlueprintFormulaInputs = `-- name: UpsertBlueprintFormulaInputs :execrows
+INSERT INTO blueprint_formula_inputs (
+    type_id, bp_class, bpo_price, max_runs, copy_time_sec,
+    res_me_time_sec, res_te_time_sec, eiv, product_net_margin,
+    product_liquid, inv_expected_cost, inv_base_runs, updated_at
+)
+SELECT
+    unnest($1::bigint[]),
+    unnest($2::text[]),
+    unnest($3::float8[]),
+    unnest($4::integer[]),
+    unnest($5::bigint[]),
+    unnest($6::bigint[]),
+    unnest($7::bigint[]),
+    unnest($8::float8[]),
+    unnest($9::float8[]),
+    unnest($10::boolean[]),
+    unnest($11::float8[]),
+    unnest($12::integer[]),
+    $13::timestamptz
+ON CONFLICT (type_id) DO UPDATE SET
+    bp_class           = EXCLUDED.bp_class,
+    bpo_price          = EXCLUDED.bpo_price,
+    max_runs           = EXCLUDED.max_runs,
+    copy_time_sec      = EXCLUDED.copy_time_sec,
+    res_me_time_sec    = EXCLUDED.res_me_time_sec,
+    res_te_time_sec    = EXCLUDED.res_te_time_sec,
+    eiv                = EXCLUDED.eiv,
+    product_net_margin = EXCLUDED.product_net_margin,
+    product_liquid     = EXCLUDED.product_liquid,
+    inv_expected_cost  = EXCLUDED.inv_expected_cost,
+    inv_base_runs      = EXCLUDED.inv_base_runs,
+    updated_at         = EXCLUDED.updated_at
+WHERE blueprint_formula_inputs.bp_class IS DISTINCT FROM EXCLUDED.bp_class
+   OR blueprint_formula_inputs.bpo_price IS DISTINCT FROM EXCLUDED.bpo_price
+   OR blueprint_formula_inputs.max_runs IS DISTINCT FROM EXCLUDED.max_runs
+   OR blueprint_formula_inputs.copy_time_sec IS DISTINCT FROM EXCLUDED.copy_time_sec
+   OR blueprint_formula_inputs.res_me_time_sec IS DISTINCT FROM EXCLUDED.res_me_time_sec
+   OR blueprint_formula_inputs.res_te_time_sec IS DISTINCT FROM EXCLUDED.res_te_time_sec
+   OR blueprint_formula_inputs.eiv IS DISTINCT FROM EXCLUDED.eiv
+   OR blueprint_formula_inputs.product_net_margin IS DISTINCT FROM EXCLUDED.product_net_margin
+   OR blueprint_formula_inputs.product_liquid IS DISTINCT FROM EXCLUDED.product_liquid
+   OR blueprint_formula_inputs.inv_expected_cost IS DISTINCT FROM EXCLUDED.inv_expected_cost
+   OR blueprint_formula_inputs.inv_base_runs IS DISTINCT FROM EXCLUDED.inv_base_runs
+`
+
+type UpsertBlueprintFormulaInputsParams struct {
+	TypeIds           []int64   `json:"type_ids"`
+	BpClasses         []string  `json:"bp_classes"`
+	BpoPrices         []float64 `json:"bpo_prices"`
+	MaxRuns           []int32   `json:"max_runs"`
+	CopyTimeSecs      []int64   `json:"copy_time_secs"`
+	ResMeTimeSecs     []int64   `json:"res_me_time_secs"`
+	ResTeTimeSecs     []int64   `json:"res_te_time_secs"`
+	Eivs              []float64 `json:"eivs"`
+	ProductNetMargins []float64 `json:"product_net_margins"`
+	ProductLiquids    []bool    `json:"product_liquids"`
+	InvExpectedCosts  []float64 `json:"inv_expected_costs"`
+	InvBaseRuns       []int32   `json:"inv_base_runs"`
+	UpdatedAt         time.Time `json:"updated_at"`
+}
+
+func (q *Queries) UpsertBlueprintFormulaInputs(ctx context.Context, arg UpsertBlueprintFormulaInputsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, upsertBlueprintFormulaInputs,
+		arg.TypeIds,
+		arg.BpClasses,
+		arg.BpoPrices,
+		arg.MaxRuns,
+		arg.CopyTimeSecs,
+		arg.ResMeTimeSecs,
+		arg.ResTeTimeSecs,
+		arg.Eivs,
+		arg.ProductNetMargins,
+		arg.ProductLiquids,
+		arg.InvExpectedCosts,
+		arg.InvBaseRuns,
+		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const upsertMarketBlueprintPrices = `-- name: UpsertMarketBlueprintPrices :execrows
+INSERT INTO market_blueprint_prices (
+    type_id, is_copy, runs, me, te, price, samples, evidence, computed_at
+)
+SELECT
+    unnest($1::bigint[]),
+    unnest($2::boolean[]),
+    unnest($3::integer[]),
+    unnest($4::smallint[]),
+    unnest($5::smallint[]),
+    unnest($6::float8[]),
+    unnest($7::bigint[]),
+    unnest($8::text[]),
+    unnest($9::timestamptz[])
+ON CONFLICT (type_id, is_copy, runs, me, te) DO UPDATE SET
+    price       = EXCLUDED.price,
+    samples     = EXCLUDED.samples,
+    evidence    = EXCLUDED.evidence,
+    computed_at = EXCLUDED.computed_at
+WHERE market_blueprint_prices.price IS DISTINCT FROM EXCLUDED.price
+   OR market_blueprint_prices.samples IS DISTINCT FROM EXCLUDED.samples
+   OR market_blueprint_prices.evidence IS DISTINCT FROM EXCLUDED.evidence
+   OR market_blueprint_prices.computed_at IS DISTINCT FROM EXCLUDED.computed_at
+`
+
+type UpsertMarketBlueprintPricesParams struct {
+	TypeIds     []int64     `json:"type_ids"`
+	IsCopies    []bool      `json:"is_copies"`
+	Runs        []int32     `json:"runs"`
+	Mes         []int16     `json:"mes"`
+	Tes         []int16     `json:"tes"`
+	Prices      []float64   `json:"prices"`
+	Samples     []int64     `json:"samples"`
+	Evidences   []string    `json:"evidences"`
+	ComputedAts []time.Time `json:"computed_ats"`
+}
+
+func (q *Queries) UpsertMarketBlueprintPrices(ctx context.Context, arg UpsertMarketBlueprintPricesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, upsertMarketBlueprintPrices,
+		arg.TypeIds,
+		arg.IsCopies,
+		arg.Runs,
+		arg.Mes,
+		arg.Tes,
+		arg.Prices,
+		arg.Samples,
+		arg.Evidences,
+		arg.ComputedAts,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const upsertTVContractObservations = `-- name: UpsertTVContractObservations :exec
 
 INSERT INTO true_value_contract_observations
-    (contract_id, region_id, type_id, shape, listed_price, sample_price, first_seen_at, last_seen_at, expires_at)
-SELECT o.contract_id, o.region_id, o.type_id, o.shape, o.listed_price, o.sample_price, o.first_seen_at, o.first_seen_at, o.expires_at
+    (contract_id, region_id, type_id, shape, listed_price, sample_price, first_seen_at, last_seen_at, expires_at, issuer_id)
+SELECT o.contract_id, o.region_id, o.type_id, o.shape, o.listed_price, o.sample_price, o.first_seen_at, o.first_seen_at, o.expires_at, COALESCE(o.issuer_id, 0)
 FROM (SELECT unnest($1::bigint[]) AS contract_id, unnest($2::bigint[]) AS region_id,
              unnest($3::bigint[]) AS type_id, unnest($4::text[]) AS shape,
              unnest($5::float8[]) AS listed_price, unnest($6::float8[]) AS sample_price,
-             unnest($7::timestamptz[]) AS first_seen_at, unnest($8::timestamptz[]) AS expires_at) o
+             unnest($7::timestamptz[]) AS first_seen_at, unnest($8::timestamptz[]) AS expires_at,
+             unnest($9::bigint[]) AS issuer_id) o
 ON CONFLICT (contract_id) DO UPDATE SET
     region_id = EXCLUDED.region_id,
     type_id = EXCLUDED.type_id,
@@ -551,7 +1501,8 @@ ON CONFLICT (contract_id) DO UPDATE SET
     listed_price = EXCLUDED.listed_price,
     sample_price = EXCLUDED.sample_price,
     last_seen_at = EXCLUDED.last_seen_at,
-    expires_at = EXCLUDED.expires_at
+    expires_at = EXCLUDED.expires_at,
+    issuer_id = EXCLUDED.issuer_id
 `
 
 type UpsertTVContractObservationsParams struct {
@@ -563,6 +1514,7 @@ type UpsertTVContractObservationsParams struct {
 	SamplePrices []float64   `json:"sample_prices"`
 	FirstSeenAts []time.Time `json:"first_seen_ats"`
 	ExpiresAts   []time.Time `json:"expires_ats"`
+	IssuerIds    []int64     `json:"issuer_ids"`
 }
 
 // Contract observations (schema 052): the crawl's memory of
@@ -583,36 +1535,43 @@ func (q *Queries) UpsertTVContractObservations(ctx context.Context, arg UpsertTV
 		arg.SamplePrices,
 		arg.FirstSeenAts,
 		arg.ExpiresAts,
+		arg.IssuerIds,
 	)
 	return err
 }
 
 const upsertTrueValues = `-- name: UpsertTrueValues :exec
 
-INSERT INTO true_values (type_id, build_cost, est_sell, sell_samples, computed_at, profile_version, sell_source)
+INSERT INTO true_values (type_id, build_cost, est_sell, sell_samples, computed_at, profile_version, sell_source, est_evidence_at)
 SELECT r.type_id, r.build_cost, CASE WHEN r.has_est THEN r.est_sell END, r.sell_samples,
-       $1::timestamptz, $2::bigint, r.sell_source
+       $1::timestamptz, $2::bigint, r.sell_source,
+       CASE WHEN r.has_est AND r.has_evidence_at THEN r.evidence_at END
 FROM (SELECT unnest($3::bigint[]) AS type_id, unnest($4::float8[]) AS build_cost,
              unnest($5::float8[]) AS est_sell, unnest($6::bool[]) AS has_est,
-             unnest($7::bigint[]) AS sell_samples, unnest($8::text[]) AS sell_source) r
+             unnest($7::bigint[]) AS sell_samples, unnest($8::text[]) AS sell_source,
+             unnest($9::timestamptz[]) AS evidence_at,
+             unnest($10::bool[]) AS has_evidence_at) r
 ON CONFLICT (type_id) DO UPDATE SET
     build_cost = EXCLUDED.build_cost,
     est_sell = EXCLUDED.est_sell,
     sell_samples = EXCLUDED.sell_samples,
     computed_at = EXCLUDED.computed_at,
     profile_version = EXCLUDED.profile_version,
-    sell_source = EXCLUDED.sell_source
+    sell_source = EXCLUDED.sell_source,
+    est_evidence_at = EXCLUDED.est_evidence_at
 `
 
 type UpsertTrueValuesParams struct {
-	ComputedAt     time.Time `json:"computed_at"`
-	ProfileVersion int64     `json:"profile_version"`
-	TypeIds        []int64   `json:"type_ids"`
-	BuildCosts     []float64 `json:"build_costs"`
-	EstSells       []float64 `json:"est_sells"`
-	HasEsts        []bool    `json:"has_ests"`
-	SellSamples    []int64   `json:"sell_samples"`
-	SellSources    []string  `json:"sell_sources"`
+	ComputedAt     time.Time   `json:"computed_at"`
+	ProfileVersion int64       `json:"profile_version"`
+	TypeIds        []int64     `json:"type_ids"`
+	BuildCosts     []float64   `json:"build_costs"`
+	EstSells       []float64   `json:"est_sells"`
+	HasEsts        []bool      `json:"has_ests"`
+	SellSamples    []int64     `json:"sell_samples"`
+	SellSources    []string    `json:"sell_sources"`
+	EvidenceAts    []time.Time `json:"evidence_ats"`
+	HasEvidenceAts []bool      `json:"has_evidence_ats"`
 }
 
 // True values (schema 051): the worker's bottom-up price per
@@ -635,6 +1594,8 @@ type UpsertTrueValuesParams struct {
 // The pass's writes in one statement: the rows whose values moved.
 // An estimate is present where has_est is set (arrays carry no
 // nulls).
+// est_evidence_at is when the newest evidence behind the estimate was
+// seen (schema 219); has_evidence_at says whether one is carried.
 func (q *Queries) UpsertTrueValues(ctx context.Context, arg UpsertTrueValuesParams) error {
 	_, err := q.db.Exec(ctx, upsertTrueValues,
 		arg.ComputedAt,
@@ -645,6 +1606,8 @@ func (q *Queries) UpsertTrueValues(ctx context.Context, arg UpsertTrueValuesPara
 		arg.HasEsts,
 		arg.SellSamples,
 		arg.SellSources,
+		arg.EvidenceAts,
+		arg.HasEvidenceAts,
 	)
 	return err
 }

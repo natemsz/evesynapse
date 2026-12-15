@@ -62,6 +62,15 @@ SELECT corporation_id, name, offer_count FROM lp_store_corps
 WHERE offer_count > 0
 ORDER BY CASE WHEN name = '' THEN 1 ELSE 0 END, name, corporation_id;
 
+-- name: GetLPStoreCorp :one
+SELECT corporation_id, name, offer_count FROM lp_store_corps
+WHERE corporation_id = $1;
+
+-- name: ListLPStoreCorpsByIDs :many
+SELECT corporation_id, name, offer_count FROM lp_store_corps
+WHERE corporation_id = ANY(sqlc.arg(corporation_ids)::bigint[])
+  AND offer_count > 0;
+
 -- name: DeleteOrphanLPOfferValuesByRegion :exec
 DELETE FROM lp_offer_values v
 WHERE v.region_id = $1
@@ -73,10 +82,12 @@ WHERE v.region_id = $1
 -- name: RefreshLPOfferValues :execrows
 -- Values every mirrored offer in one region from the stat pack's
 -- stored rows, upserting only rows whose computed figures changed.
--- The product is listed at its best sell (net of broker fee and sales
--- tax via sell_net_factor) or sold at once into its best buy (net of
--- sales tax via buy_net_factor); every required item is bought at its
--- best sell, what it costs now. Unpriced when the product is a
+-- Prices are the engine's (market_item_prices): the product is listed
+-- at the hub's best sell order (net of broker fee and sales tax via
+-- sell_net_factor) or sold at once for its Bid (net of sales tax via
+-- buy_net_factor); every required item is bought at its Ask, what a
+-- typical order costs now. An item with no real market, or nothing on
+-- sale, takes its estimated value (Mark); it has no instant sale. Unpriced when the product is a
 -- blueprint copy (its original's market is not its price), when the
 -- product has neither price, or when any required item has nothing on
 -- sale.
@@ -93,25 +104,30 @@ SELECT sqlc.arg(region_id)::bigint, v.corporation_id, v.offer_id, v.type_id, v.q
 FROM (
     SELECT o.corporation_id, o.offer_id, o.type_id, o.quantity, o.lp_cost, o.isk_cost,
            COALESCE(r.cost, 0) AS required_cost,
-           COALESCE(s.best_sell, 0) AS unit_sell,
-           COALESCE(s.best_buy, 0) AS unit_buy,
+           (CASE WHEN COALESCE(p.no_market, false) OR COALESCE(p.ask_best, 0) <= 0 THEN COALESCE(p.mark, 0) ELSE p.ask_best END)::double precision AS unit_sell,
+           (CASE WHEN COALESCE(p.no_market, false) THEN 0 ELSE COALESCE(p.bid, 0) END)::double precision AS unit_buy,
            CASE
                WHEN COALESCE(g.category_id, 0) = 9 THEN 'blueprint copy'
-               WHEN COALESCE(s.best_sell, 0) <= 0 AND COALESCE(s.best_buy, 0) <= 0 THEN 'no market for the item'
+               WHEN (CASE WHEN COALESCE(p.no_market, false) OR COALESCE(p.ask_best, 0) <= 0 THEN COALESCE(p.mark, 0) ELSE p.ask_best END) <= 0 AND (CASE WHEN COALESCE(p.no_market, false) THEN 0 ELSE COALESCE(p.bid, 0) END) <= 0 THEN 'no market for the item'
                WHEN COALESCE(r.missing, 0) > 0 THEN 'a required item has no market'
                ELSE ''
            END AS reason,
-           COALESCE(s.avg_daily_volume, 0) AS daily_volume,
-           s.sell_chg_7d, s.volatility_30d, s.updated_at AS prices_at
+           COALESCE(NULLIF(p.daily_volume_14d, 0), s.avg_daily_volume, 0)::double precision AS daily_volume,
+           -- The value's 7-day change (market_value_moves); the stored
+           -- column keeps its old name until the typical columns go.
+           mv.chg_7d AS sell_chg_7d, COALESCE(s.volatility_30d, mv.swing_30d) AS volatility_30d, COALESCE(p.updated_at, s.updated_at) AS prices_at
     FROM lp_offers o
+    LEFT JOIN market_item_prices p ON p.region_id = sqlc.arg(region_id)::bigint AND p.type_id = o.type_id
     LEFT JOIN market_region_stats s ON s.region_id = sqlc.arg(region_id)::bigint AND s.type_id = o.type_id
+    LEFT JOIN market_value_moves mv ON mv.region_id = sqlc.arg(region_id)::bigint AND mv.type_id = o.type_id
     LEFT JOIN sde_types t ON t.type_id = o.type_id
     LEFT JOIN sde_groups g ON g.group_id = t.group_id
     LEFT JOIN (
         SELECT q.corporation_id, q.offer_id,
-               SUM(q.quantity * COALESCE(rs.best_sell, 0)) AS cost,
-               COUNT(*) FILTER (WHERE COALESCE(rs.best_sell, 0) <= 0) AS missing
+               SUM(q.quantity * (CASE WHEN COALESCE(rp.no_market, false) OR COALESCE(rp.ask, 0) <= 0 THEN COALESCE(rp.mark, 0) ELSE rp.ask END)) AS cost,
+               COUNT(*) FILTER (WHERE (CASE WHEN COALESCE(rp.no_market, false) OR COALESCE(rp.ask, 0) <= 0 THEN COALESCE(rp.mark, 0) ELSE rp.ask END) <= 0) AS missing
         FROM lp_offer_requirements q
+        LEFT JOIN market_item_prices rp ON rp.region_id = sqlc.arg(region_id)::bigint AND rp.type_id = q.type_id
         LEFT JOIN market_region_stats rs ON rs.region_id = sqlc.arg(region_id)::bigint AND rs.type_id = q.type_id
         GROUP BY q.corporation_id, q.offer_id
     ) r ON r.corporation_id = o.corporation_id AND r.offer_id = o.offer_id
@@ -172,27 +188,32 @@ SELECT sqlc.arg(region_id)::bigint, v.corporation_id, v.offer_id, v.type_id, v.q
 FROM (
     SELECT o.corporation_id, o.offer_id, o.type_id, o.quantity, o.lp_cost, o.isk_cost,
            COALESCE(r.cost, 0) AS required_cost,
-           COALESCE(s.best_sell, 0) AS unit_sell,
-           COALESCE(s.best_buy, 0) AS unit_buy,
+           (CASE WHEN COALESCE(p.no_market, false) OR COALESCE(p.ask_best, 0) <= 0 THEN COALESCE(p.mark, 0) ELSE p.ask_best END)::double precision AS unit_sell,
+           (CASE WHEN COALESCE(p.no_market, false) THEN 0 ELSE COALESCE(p.bid, 0) END)::double precision AS unit_buy,
            CASE
                WHEN COALESCE(g.category_id, 0) = 9 THEN 'blueprint copy'
-               WHEN COALESCE(s.best_sell, 0) <= 0 AND COALESCE(s.best_buy, 0) <= 0 THEN 'no market for the item'
+               WHEN (CASE WHEN COALESCE(p.no_market, false) OR COALESCE(p.ask_best, 0) <= 0 THEN COALESCE(p.mark, 0) ELSE p.ask_best END) <= 0 AND (CASE WHEN COALESCE(p.no_market, false) THEN 0 ELSE COALESCE(p.bid, 0) END) <= 0 THEN 'no market for the item'
                WHEN COALESCE(r.missing, 0) > 0 THEN 'a required item has no market'
                ELSE ''
            END AS reason,
-           COALESCE(s.avg_daily_volume, 0) AS daily_volume,
-           s.sell_chg_7d, s.volatility_30d, s.updated_at AS prices_at
+           COALESCE(NULLIF(p.daily_volume_14d, 0), s.avg_daily_volume, 0)::double precision AS daily_volume,
+           -- The value's 7-day change (market_value_moves); the stored
+           -- column keeps its old name until the typical columns go.
+           mv.chg_7d AS sell_chg_7d, COALESCE(s.volatility_30d, mv.swing_30d) AS volatility_30d, COALESCE(p.updated_at, s.updated_at) AS prices_at
     FROM affected af
     JOIN lp_offers o ON o.corporation_id = af.corporation_id AND o.offer_id = af.offer_id
+    LEFT JOIN market_item_prices p ON p.region_id = sqlc.arg(region_id)::bigint AND p.type_id = o.type_id
     LEFT JOIN market_region_stats s ON s.region_id = sqlc.arg(region_id)::bigint AND s.type_id = o.type_id
+    LEFT JOIN market_value_moves mv ON mv.region_id = sqlc.arg(region_id)::bigint AND mv.type_id = o.type_id
     LEFT JOIN sde_types t ON t.type_id = o.type_id
     LEFT JOIN sde_groups g ON g.group_id = t.group_id
     LEFT JOIN (
         SELECT q.corporation_id, q.offer_id,
-               SUM(q.quantity * COALESCE(rs.best_sell, 0)) AS cost,
-               COUNT(*) FILTER (WHERE COALESCE(rs.best_sell, 0) <= 0) AS missing
+               SUM(q.quantity * (CASE WHEN COALESCE(rp.no_market, false) OR COALESCE(rp.ask, 0) <= 0 THEN COALESCE(rp.mark, 0) ELSE rp.ask END)) AS cost,
+               COUNT(*) FILTER (WHERE (CASE WHEN COALESCE(rp.no_market, false) OR COALESCE(rp.ask, 0) <= 0 THEN COALESCE(rp.mark, 0) ELSE rp.ask END) <= 0) AS missing
         FROM affected af2
         JOIN lp_offer_requirements q ON q.corporation_id = af2.corporation_id AND q.offer_id = af2.offer_id
+        LEFT JOIN market_item_prices rp ON rp.region_id = sqlc.arg(region_id)::bigint AND rp.type_id = q.type_id
         LEFT JOIN market_region_stats rs ON rs.region_id = sqlc.arg(region_id)::bigint AND rs.type_id = q.type_id
         GROUP BY q.corporation_id, q.offer_id
     ) r ON r.corporation_id = o.corporation_id AND r.offer_id = o.offer_id
@@ -265,11 +286,33 @@ WHERE corporation_id = ANY(sqlc.arg(corporation_ids)::bigint[])
 ORDER BY corporation_id, offer_id, type_id;
 
 -- name: ListLPRequirementPrices :many
--- The stat pack's stored prices for a set of items in one
--- region: the best sell and best buy the requirement icons' tooltips
--- show, the best sell being what each costs in the offer. One bounded
--- read prices every requirement on the page, however they
--- spread across its offers.
-SELECT type_id, best_sell, best_buy
-FROM market_region_stats
-WHERE region_id = $1 AND type_id = ANY(sqlc.arg(type_ids)::bigint[]);
+-- The engine's buy price (Ask, else the estimated value) and instant
+-- sale (Bid) for LP requirement tooltips in one bounded read.
+SELECT s.type_id,
+       (CASE WHEN COALESCE(p.no_market, false) OR COALESCE(p.ask, 0) <= 0 THEN COALESCE(p.mark, 0) ELSE p.ask END)::double precision AS best_sell,
+       (CASE WHEN COALESCE(p.no_market, false) THEN 0 ELSE COALESCE(p.bid, 0) END)::double precision AS best_buy
+FROM market_region_stats s
+LEFT JOIN market_item_prices p ON p.region_id = s.region_id AND p.type_id = s.type_id
+WHERE s.region_id = $1 AND s.type_id = ANY(sqlc.arg(type_ids)::bigint[]);
+
+-- name: ListLPOffersForType :many
+-- NPC loyalty store offers for one item type, joined with stored
+-- per-region valuation when available. Uses lp_offers_type_idx.
+SELECT o.corporation_id,
+       COALESCE(c.name, '')::text AS corporation_name,
+       o.offer_id, o.quantity, o.lp_cost, o.isk_cost, o.ak_cost,
+       COALESCE(v.required_cost, 0)::double precision AS required_cost,
+       v.isk_per_lp_sell, v.isk_per_lp_buy,
+       COALESCE(v.unpriced_reason, '')::text AS unpriced_reason
+FROM lp_offers o
+JOIN lp_store_corps c ON c.corporation_id = o.corporation_id
+LEFT JOIN lp_offer_values v
+  ON v.region_id = sqlc.arg(region_id)::bigint
+ AND v.corporation_id = o.corporation_id
+ AND v.offer_id = o.offer_id
+WHERE o.type_id = sqlc.arg(type_id)::bigint
+ORDER BY o.lp_cost ASC, o.isk_cost ASC, c.name ASC, o.corporation_id ASC, o.offer_id ASC
+LIMIT sqlc.arg(row_limit)::bigint OFFSET sqlc.arg(row_offset)::bigint;
+
+-- name: CountLPOffersForType :one
+SELECT COUNT(*) FROM lp_offers WHERE type_id = $1;

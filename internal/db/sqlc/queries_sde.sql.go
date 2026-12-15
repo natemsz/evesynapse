@@ -38,6 +38,21 @@ func (q *Queries) CountSDEBlueprints(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countSDEBlueprintsUsingMaterial = `-- name: CountSDEBlueprintsUsingMaterial :one
+SELECT COUNT(*)
+FROM sde_blueprint_materials m
+JOIN sde_blueprints b ON b.blueprint_type_id = m.blueprint_type_id
+JOIN sde_types t ON t.type_id = b.product_type_id
+WHERE m.material_type_id = $1 AND NOT b.is_reaction
+`
+
+func (q *Queries) CountSDEBlueprintsUsingMaterial(ctx context.Context, materialTypeID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countSDEBlueprintsUsingMaterial, materialTypeID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countSDECategories = `-- name: CountSDECategories :one
 SELECT COUNT(*) FROM sde_categories
 `
@@ -254,6 +269,20 @@ func (q *Queries) CountSDETypesInMarketGroupSubtree(ctx context.Context, marketG
 	return count, err
 }
 
+const countSDETypesRequiringSkill = `-- name: CountSDETypesRequiringSkill :one
+SELECT COUNT(*)
+FROM sde_requirements r
+JOIN sde_types t ON t.type_id = r.type_id
+WHERE r.skill_type_id = $1 AND t.published = 1
+`
+
+func (q *Queries) CountSDETypesRequiringSkill(ctx context.Context, skillTypeID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countSDETypesRequiringSkill, skillTypeID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteSDEOverride = `-- name: DeleteSDEOverride :exec
 DELETE FROM sde_override WHERE id = 1
 `
@@ -334,7 +363,8 @@ func (q *Queries) GetSDEAttributeType(ctx context.Context, attributeID int64) (G
 }
 
 const getSDEBlueprint = `-- name: GetSDEBlueprint :one
-SELECT blueprint_type_id, product_type_id, product_quantity, max_production_limit, manufacturing_time_seconds
+SELECT blueprint_type_id, product_type_id, product_quantity, max_production_limit, manufacturing_time_seconds,
+       copying_time_seconds, research_me_time_seconds, research_te_time_seconds, invention_time_seconds, is_reaction
 FROM sde_blueprints
 WHERE blueprint_type_id = $1
 `
@@ -348,14 +378,20 @@ func (q *Queries) GetSDEBlueprint(ctx context.Context, blueprintTypeID int64) (S
 		&i.ProductQuantity,
 		&i.MaxProductionLimit,
 		&i.ManufacturingTimeSeconds,
+		&i.CopyingTimeSeconds,
+		&i.ResearchMeTimeSeconds,
+		&i.ResearchTeTimeSeconds,
+		&i.InventionTimeSeconds,
+		&i.IsReaction,
 	)
 	return i, err
 }
 
 const getSDEBlueprintForProduct = `-- name: GetSDEBlueprintForProduct :one
-SELECT blueprint_type_id, product_type_id, product_quantity, max_production_limit, manufacturing_time_seconds
+SELECT blueprint_type_id, product_type_id, product_quantity, max_production_limit, manufacturing_time_seconds,
+       copying_time_seconds, research_me_time_seconds, research_te_time_seconds, invention_time_seconds, is_reaction
 FROM sde_blueprints
-WHERE product_type_id = $1
+WHERE product_type_id = $1 AND NOT is_reaction
 ORDER BY blueprint_type_id
 LIMIT 1
 `
@@ -369,14 +405,20 @@ func (q *Queries) GetSDEBlueprintForProduct(ctx context.Context, productTypeID i
 		&i.ProductQuantity,
 		&i.MaxProductionLimit,
 		&i.ManufacturingTimeSeconds,
+		&i.CopyingTimeSeconds,
+		&i.ResearchMeTimeSeconds,
+		&i.ResearchTeTimeSeconds,
+		&i.InventionTimeSeconds,
+		&i.IsReaction,
 	)
 	return i, err
 }
 
 const getSDEBlueprintsForProducts = `-- name: GetSDEBlueprintsForProducts :many
-SELECT blueprint_type_id, product_type_id, product_quantity, max_production_limit, manufacturing_time_seconds
+SELECT blueprint_type_id, product_type_id, product_quantity, max_production_limit, manufacturing_time_seconds,
+       copying_time_seconds, research_me_time_seconds, research_te_time_seconds, invention_time_seconds, is_reaction
 FROM sde_blueprints
-WHERE product_type_id = ANY($1::bigint[])
+WHERE product_type_id = ANY($1::bigint[]) AND NOT is_reaction
 ORDER BY product_type_id, blueprint_type_id
 `
 
@@ -395,6 +437,11 @@ func (q *Queries) GetSDEBlueprintsForProducts(ctx context.Context, productIds []
 			&i.ProductQuantity,
 			&i.MaxProductionLimit,
 			&i.ManufacturingTimeSeconds,
+			&i.CopyingTimeSeconds,
+			&i.ResearchMeTimeSeconds,
+			&i.ResearchTeTimeSeconds,
+			&i.InventionTimeSeconds,
+			&i.IsReaction,
 		); err != nil {
 			return nil, err
 		}
@@ -586,6 +633,50 @@ func (q *Queries) GetSDEOverrideInfo(ctx context.Context) (GetSDEOverrideInfoRow
 	return i, err
 }
 
+const getSDEReactionsForProducts = `-- name: GetSDEReactionsForProducts :many
+SELECT b.blueprint_type_id, b.product_type_id, b.product_quantity, b.max_production_limit, b.manufacturing_time_seconds
+FROM sde_blueprints b
+JOIN sde_types f ON f.type_id = b.blueprint_type_id AND f.published = 1
+WHERE b.is_reaction AND b.product_type_id = ANY($1::bigint[])
+ORDER BY b.product_type_id, b.blueprint_type_id
+`
+
+type GetSDEReactionsForProductsRow struct {
+	BlueprintTypeID          int64 `json:"blueprint_type_id"`
+	ProductTypeID            int64 `json:"product_type_id"`
+	ProductQuantity          int64 `json:"product_quantity"`
+	MaxProductionLimit       int64 `json:"max_production_limit"`
+	ManufacturingTimeSeconds int64 `json:"manufacturing_time_seconds"`
+}
+
+// The published reaction formulas that make a set of products: the
+// Build Planner expands them when reaction chains are on.
+func (q *Queries) GetSDEReactionsForProducts(ctx context.Context, productIds []int64) ([]GetSDEReactionsForProductsRow, error) {
+	rows, err := q.db.Query(ctx, getSDEReactionsForProducts, productIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetSDEReactionsForProductsRow
+	for rows.Next() {
+		var i GetSDEReactionsForProductsRow
+		if err := rows.Scan(
+			&i.BlueprintTypeID,
+			&i.ProductTypeID,
+			&i.ProductQuantity,
+			&i.MaxProductionLimit,
+			&i.ManufacturingTimeSeconds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getSDERegion = `-- name: GetSDERegion :one
 SELECT region_id, name FROM sde_regions
 WHERE region_id = $1
@@ -647,6 +738,23 @@ func (q *Queries) GetSDEStation(ctx context.Context, stationID int64) (GetSDESta
 	row := q.db.QueryRow(ctx, getSDEStation, stationID)
 	var i GetSDEStationRow
 	err := row.Scan(&i.StationID, &i.Name, &i.SystemID)
+	return i, err
+}
+
+const getSDEStationDetail = `-- name: GetSDEStationDetail :one
+SELECT station_id, name, system_id, corporation_id FROM sde_stations
+WHERE station_id = $1
+`
+
+func (q *Queries) GetSDEStationDetail(ctx context.Context, stationID int64) (SdeStation, error) {
+	row := q.db.QueryRow(ctx, getSDEStationDetail, stationID)
+	var i SdeStation
+	err := row.Scan(
+		&i.StationID,
+		&i.Name,
+		&i.SystemID,
+		&i.CorporationID,
+	)
 	return i, err
 }
 
@@ -715,6 +823,37 @@ func (q *Queries) GetSDESystemByName(ctx context.Context, lower string) (GetSDES
 		&i.Name,
 		&i.RegionID,
 		&i.Security,
+	)
+	return i, err
+}
+
+const getSDESystemDetail = `-- name: GetSDESystemDetail :one
+SELECT system_id, name, region_id, constellation_id, security, security_class, faction_id
+FROM sde_systems
+WHERE system_id = $1
+`
+
+type GetSDESystemDetailRow struct {
+	SystemID        int64   `json:"system_id"`
+	Name            string  `json:"name"`
+	RegionID        int64   `json:"region_id"`
+	ConstellationID int64   `json:"constellation_id"`
+	Security        float64 `json:"security"`
+	SecurityClass   string  `json:"security_class"`
+	FactionID       int64   `json:"faction_id"`
+}
+
+func (q *Queries) GetSDESystemDetail(ctx context.Context, systemID int64) (GetSDESystemDetailRow, error) {
+	row := q.db.QueryRow(ctx, getSDESystemDetail, systemID)
+	var i GetSDESystemDetailRow
+	err := row.Scan(
+		&i.SystemID,
+		&i.Name,
+		&i.RegionID,
+		&i.ConstellationID,
+		&i.Security,
+		&i.SecurityClass,
+		&i.FactionID,
 	)
 	return i, err
 }
@@ -965,7 +1104,7 @@ func (q *Queries) ListCelestialNames(ctx context.Context, ids []int64) ([]ListCe
 }
 
 const listFitBrowseGroups = `-- name: ListFitBrowseGroups :many
-SELECT market_group_id, name, type_count
+SELECT market_group_id, name, type_count, icon_type_id
 FROM fit_browse_groups
 WHERE family = $1 AND parent_group_id = $2
 ORDER BY name
@@ -981,6 +1120,7 @@ type ListFitBrowseGroupsRow struct {
 	MarketGroupID int64  `json:"market_group_id"`
 	Name          string `json:"name"`
 	TypeCount     int32  `json:"type_count"`
+	IconTypeID    int64  `json:"icon_type_id"`
 }
 
 // ListFitBrowseGroups: one level of a family's Browse tree (schema
@@ -994,7 +1134,221 @@ func (q *Queries) ListFitBrowseGroups(ctx context.Context, arg ListFitBrowseGrou
 	var items []ListFitBrowseGroupsRow
 	for rows.Next() {
 		var i ListFitBrowseGroupsRow
-		if err := rows.Scan(&i.MarketGroupID, &i.Name, &i.TypeCount); err != nil {
+		if err := rows.Scan(
+			&i.MarketGroupID,
+			&i.Name,
+			&i.TypeCount,
+			&i.IconTypeID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFitBrowseGroupsFor = `-- name: ListFitBrowseGroupsFor :many
+SELECT market_group_id, name, type_count, icon_type_id FROM (
+    SELECT g.market_group_id, g.name, g.icon_type_id,
+           (SELECT COALESCE(SUM(c.value::int), 0) FROM jsonb_each_text(g.family_counts) c
+            WHERE c.key = ANY($1::text[]))::int AS type_count
+    FROM fit_browse_groups g
+    WHERE g.family = $2 AND g.parent_group_id = $3
+) f
+WHERE type_count > 0
+ORDER BY name
+LIMIT 200
+`
+
+type ListFitBrowseGroupsForParams struct {
+	Families      []string `json:"families"`
+	Family        string   `json:"family"`
+	ParentGroupID int64    `json:"parent_group_id"`
+}
+
+type ListFitBrowseGroupsForRow struct {
+	MarketGroupID int64  `json:"market_group_id"`
+	Name          string `json:"name"`
+	TypeCount     int32  `json:"type_count"`
+	IconTypeID    int64  `json:"icon_type_id"`
+}
+
+// ListFitBrowseGroupsFor: one level of a Browse tree counting only the
+// types of the given slot families (Fittable only: the families with a
+// free slot on the hull). A group with none of them drops out.
+func (q *Queries) ListFitBrowseGroupsFor(ctx context.Context, arg ListFitBrowseGroupsForParams) ([]ListFitBrowseGroupsForRow, error) {
+	rows, err := q.db.Query(ctx, listFitBrowseGroupsFor, arg.Families, arg.Family, arg.ParentGroupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFitBrowseGroupsForRow
+	for rows.Next() {
+		var i ListFitBrowseGroupsForRow
+		if err := rows.Scan(
+			&i.MarketGroupID,
+			&i.Name,
+			&i.TypeCount,
+			&i.IconTypeID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFitBrowseSourceAttributes = `-- name: ListFitBrowseSourceAttributes :many
+SELECT type_id, attribute_id, value FROM sde_type_attributes
+WHERE attribute_id = ANY($1::bigint[]) AND value > 0
+`
+
+func (q *Queries) ListFitBrowseSourceAttributes(ctx context.Context, attributeIds []int64) ([]SdeTypeAttribute, error) {
+	rows, err := q.db.Query(ctx, listFitBrowseSourceAttributes, attributeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SdeTypeAttribute
+	for rows.Next() {
+		var i SdeTypeAttribute
+		if err := rows.Scan(&i.TypeID, &i.AttributeID, &i.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFitBrowseSourceEffects = `-- name: ListFitBrowseSourceEffects :many
+SELECT type_id, effect_id FROM sde_type_effects
+WHERE effect_id = ANY($1::bigint[])
+`
+
+type ListFitBrowseSourceEffectsRow struct {
+	TypeID   int64 `json:"type_id"`
+	EffectID int64 `json:"effect_id"`
+}
+
+func (q *Queries) ListFitBrowseSourceEffects(ctx context.Context, effectIds []int64) ([]ListFitBrowseSourceEffectsRow, error) {
+	rows, err := q.db.Query(ctx, listFitBrowseSourceEffects, effectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFitBrowseSourceEffectsRow
+	for rows.Next() {
+		var i ListFitBrowseSourceEffectsRow
+		if err := rows.Scan(&i.TypeID, &i.EffectID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFitBrowseSourceGroups = `-- name: ListFitBrowseSourceGroups :many
+SELECT group_id, category_id FROM sde_groups
+`
+
+type ListFitBrowseSourceGroupsRow struct {
+	GroupID    int64 `json:"group_id"`
+	CategoryID int64 `json:"category_id"`
+}
+
+func (q *Queries) ListFitBrowseSourceGroups(ctx context.Context) ([]ListFitBrowseSourceGroupsRow, error) {
+	rows, err := q.db.Query(ctx, listFitBrowseSourceGroups)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFitBrowseSourceGroupsRow
+	for rows.Next() {
+		var i ListFitBrowseSourceGroupsRow
+		if err := rows.Scan(&i.GroupID, &i.CategoryID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFitBrowseSourceMarketGroups = `-- name: ListFitBrowseSourceMarketGroups :many
+SELECT market_group_id, parent_group_id, name FROM sde_market_groups
+`
+
+type ListFitBrowseSourceMarketGroupsRow struct {
+	MarketGroupID int64  `json:"market_group_id"`
+	ParentGroupID int64  `json:"parent_group_id"`
+	Name          string `json:"name"`
+}
+
+func (q *Queries) ListFitBrowseSourceMarketGroups(ctx context.Context) ([]ListFitBrowseSourceMarketGroupsRow, error) {
+	rows, err := q.db.Query(ctx, listFitBrowseSourceMarketGroups)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFitBrowseSourceMarketGroupsRow
+	for rows.Next() {
+		var i ListFitBrowseSourceMarketGroupsRow
+		if err := rows.Scan(&i.MarketGroupID, &i.ParentGroupID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFitBrowseSourceTypes = `-- name: ListFitBrowseSourceTypes :many
+SELECT type_id, name, group_id, market_group_id
+FROM sde_types
+WHERE published = 1 AND market_group_id > 0
+`
+
+type ListFitBrowseSourceTypesRow struct {
+	TypeID        int64  `json:"type_id"`
+	Name          string `json:"name"`
+	GroupID       int64  `json:"group_id"`
+	MarketGroupID int64  `json:"market_group_id"`
+}
+
+// The Browse tree rebuild from stored static data (app.ensureFitBrowse):
+// the inputs buildFitBrowse reads from the dump, read once per builder
+// change.
+func (q *Queries) ListFitBrowseSourceTypes(ctx context.Context) ([]ListFitBrowseSourceTypesRow, error) {
+	rows, err := q.db.Query(ctx, listFitBrowseSourceTypes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFitBrowseSourceTypesRow
+	for rows.Next() {
+		var i ListFitBrowseSourceTypesRow
+		if err := rows.Scan(
+			&i.TypeID,
+			&i.Name,
+			&i.GroupID,
+			&i.MarketGroupID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1011,7 +1365,12 @@ FROM fit_browse_types b
 JOIN sde_types t ON t.type_id = b.type_id
 LEFT JOIN sde_groups g ON g.group_id = t.group_id
 LEFT JOIN sde_type_attributes meta ON meta.type_id = b.type_id AND meta.attribute_id = 1692
-WHERE ($1::text = 'all' OR b.family = $1::text) AND b.market_group_id = $2
+WHERE (CASE $1::text
+    WHEN 'all' THEN b.family NOT IN ('ship', 'implant')
+    WHEN 'module' THEN b.family IN ('high', 'medium', 'low', 'rig', 'subsystem')
+    WHEN 'drone' THEN b.family IN ('drone', 'fighter')
+    ELSE b.family = $1::text END)
+  AND b.market_group_id = $2
   AND ($3::bigint = 0 OR ($3::bigint = 1 AND (meta.value IS NULL OR meta.value = 1)) OR ($3::bigint > 1 AND meta.value = $3::bigint))
 ORDER BY b.name
 LIMIT 200
@@ -1032,7 +1391,9 @@ type ListFitBrowseTypesRow struct {
 
 // ListFitBrowseTypes: the types a family lists directly in one
 // market group, with the meta filter the picker search uses. The
-// family 'all' lists every family's types in the group.
+// tree 'all' lists every slot, drone and charge family's types in
+// the group, 'module' the five slot families', and 'drone' takes
+// fighters too.
 func (q *Queries) ListFitBrowseTypes(ctx context.Context, arg ListFitBrowseTypesParams) ([]ListFitBrowseTypesRow, error) {
 	rows, err := q.db.Query(ctx, listFitBrowseTypes, arg.Family, arg.MarketGroupID, arg.Meta)
 	if err != nil {
@@ -1864,6 +2225,7 @@ func (q *Queries) ListSDEBlueprintMaterialsForBlueprints(ctx context.Context, bl
 
 const listSDEBlueprintProducts = `-- name: ListSDEBlueprintProducts :many
 SELECT blueprint_type_id, product_type_id FROM sde_blueprints
+WHERE NOT is_reaction
 `
 
 type ListSDEBlueprintProductsRow struct {
@@ -1980,12 +2342,12 @@ func (q *Queries) ListSDEBlueprintSkillsForBlueprints(ctx context.Context, bluep
 }
 
 const listSDEBlueprintsUsingMaterial = `-- name: ListSDEBlueprintsUsingMaterial :many
-SELECT b.blueprint_type_id, b.product_type_id, b.product_quantity, m.quantity AS material_quantity
+SELECT b.blueprint_type_id, b.product_type_id, b.product_quantity, m.quantity AS material_quantity, b.is_reaction
 FROM sde_blueprint_materials m
 JOIN sde_blueprints b ON b.blueprint_type_id = m.blueprint_type_id
 WHERE m.material_type_id = $1
-ORDER BY b.product_type_id
-LIMIT 50
+ORDER BY b.is_reaction DESC, b.product_type_id
+LIMIT 80
 `
 
 type ListSDEBlueprintsUsingMaterialRow struct {
@@ -1993,6 +2355,7 @@ type ListSDEBlueprintsUsingMaterialRow struct {
 	ProductTypeID    int64 `json:"product_type_id"`
 	ProductQuantity  int64 `json:"product_quantity"`
 	MaterialQuantity int64 `json:"material_quantity"`
+	IsReaction       bool  `json:"is_reaction"`
 }
 
 func (q *Queries) ListSDEBlueprintsUsingMaterial(ctx context.Context, materialTypeID int64) ([]ListSDEBlueprintsUsingMaterialRow, error) {
@@ -2008,6 +2371,55 @@ func (q *Queries) ListSDEBlueprintsUsingMaterial(ctx context.Context, materialTy
 			&i.BlueprintTypeID,
 			&i.ProductTypeID,
 			&i.ProductQuantity,
+			&i.MaterialQuantity,
+			&i.IsReaction,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSDEBlueprintsUsingMaterialPage = `-- name: ListSDEBlueprintsUsingMaterialPage :many
+SELECT b.blueprint_type_id, b.product_type_id, t.name AS product_name, m.quantity AS material_quantity
+FROM sde_blueprint_materials m
+JOIN sde_blueprints b ON b.blueprint_type_id = m.blueprint_type_id
+JOIN sde_types t ON t.type_id = b.product_type_id
+WHERE m.material_type_id = $1 AND NOT b.is_reaction
+ORDER BY b.product_type_id ASC, b.blueprint_type_id ASC
+LIMIT $3::bigint OFFSET $2::bigint
+`
+
+type ListSDEBlueprintsUsingMaterialPageParams struct {
+	MaterialTypeID int64 `json:"material_type_id"`
+	RowOffset      int64 `json:"row_offset"`
+	RowLimit       int64 `json:"row_limit"`
+}
+
+type ListSDEBlueprintsUsingMaterialPageRow struct {
+	BlueprintTypeID  int64  `json:"blueprint_type_id"`
+	ProductTypeID    int64  `json:"product_type_id"`
+	ProductName      string `json:"product_name"`
+	MaterialQuantity int64  `json:"material_quantity"`
+}
+
+func (q *Queries) ListSDEBlueprintsUsingMaterialPage(ctx context.Context, arg ListSDEBlueprintsUsingMaterialPageParams) ([]ListSDEBlueprintsUsingMaterialPageRow, error) {
+	rows, err := q.db.Query(ctx, listSDEBlueprintsUsingMaterialPage, arg.MaterialTypeID, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSDEBlueprintsUsingMaterialPageRow
+	for rows.Next() {
+		var i ListSDEBlueprintsUsingMaterialPageRow
+		if err := rows.Scan(
+			&i.BlueprintTypeID,
+			&i.ProductTypeID,
+			&i.ProductName,
 			&i.MaterialQuantity,
 		); err != nil {
 			return nil, err
@@ -2337,6 +2749,74 @@ func (q *Queries) ListSDEGroupsInCategory(ctx context.Context, categoryID int64)
 	return items, nil
 }
 
+const listSDEInventionFromBlueprint = `-- name: ListSDEInventionFromBlueprint :many
+SELECT blueprint_type_id, product_type_id, runs
+FROM sde_invention
+WHERE blueprint_type_id = $1
+ORDER BY product_type_id
+LIMIT 30
+`
+
+type ListSDEInventionFromBlueprintRow struct {
+	BlueprintTypeID int64 `json:"blueprint_type_id"`
+	ProductTypeID   int64 `json:"product_type_id"`
+	Runs            int64 `json:"runs"`
+}
+
+func (q *Queries) ListSDEInventionFromBlueprint(ctx context.Context, blueprintTypeID int64) ([]ListSDEInventionFromBlueprintRow, error) {
+	rows, err := q.db.Query(ctx, listSDEInventionFromBlueprint, blueprintTypeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSDEInventionFromBlueprintRow
+	for rows.Next() {
+		var i ListSDEInventionFromBlueprintRow
+		if err := rows.Scan(&i.BlueprintTypeID, &i.ProductTypeID, &i.Runs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSDEInventionToBlueprint = `-- name: ListSDEInventionToBlueprint :many
+SELECT blueprint_type_id, product_type_id, runs
+FROM sde_invention
+WHERE product_type_id = $1
+ORDER BY blueprint_type_id
+LIMIT 20
+`
+
+type ListSDEInventionToBlueprintRow struct {
+	BlueprintTypeID int64 `json:"blueprint_type_id"`
+	ProductTypeID   int64 `json:"product_type_id"`
+	Runs            int64 `json:"runs"`
+}
+
+func (q *Queries) ListSDEInventionToBlueprint(ctx context.Context, productTypeID int64) ([]ListSDEInventionToBlueprintRow, error) {
+	rows, err := q.db.Query(ctx, listSDEInventionToBlueprint, productTypeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSDEInventionToBlueprintRow
+	for rows.Next() {
+		var i ListSDEInventionToBlueprintRow
+		if err := rows.Scan(&i.BlueprintTypeID, &i.ProductTypeID, &i.Runs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSDEMarketGroupsByParent = `-- name: ListSDEMarketGroupsByParent :many
 SELECT market_group_id, parent_group_id, name, icon_id, has_types FROM sde_market_groups g
 WHERE g.parent_group_id = $1
@@ -2421,6 +2901,99 @@ func (q *Queries) ListSDEMetaPrefix(ctx context.Context, prefix string) ([]SdeMe
 	for rows.Next() {
 		var i SdeMetum
 		if err := rows.Scan(&i.Key, &i.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSDEReactionMaterials = `-- name: ListSDEReactionMaterials :many
+SELECT m.blueprint_type_id, m.material_type_id, m.quantity, COALESCE(t.name, '') AS material_name
+FROM sde_blueprint_materials m
+JOIN sde_blueprints b ON b.blueprint_type_id = m.blueprint_type_id
+LEFT JOIN sde_types t ON t.type_id = m.material_type_id
+WHERE b.is_reaction
+ORDER BY m.blueprint_type_id, m.material_type_id
+`
+
+type ListSDEReactionMaterialsRow struct {
+	BlueprintTypeID int64  `json:"blueprint_type_id"`
+	MaterialTypeID  int64  `json:"material_type_id"`
+	Quantity        int64  `json:"quantity"`
+	MaterialName    string `json:"material_name"`
+}
+
+func (q *Queries) ListSDEReactionMaterials(ctx context.Context) ([]ListSDEReactionMaterialsRow, error) {
+	rows, err := q.db.Query(ctx, listSDEReactionMaterials)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSDEReactionMaterialsRow
+	for rows.Next() {
+		var i ListSDEReactionMaterialsRow
+		if err := rows.Scan(
+			&i.BlueprintTypeID,
+			&i.MaterialTypeID,
+			&i.Quantity,
+			&i.MaterialName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSDEReactions = `-- name: ListSDEReactions :many
+SELECT b.blueprint_type_id, b.product_type_id, b.product_quantity, b.max_production_limit,
+       b.manufacturing_time_seconds, t.name AS product_name, COALESCE(g.name, '') AS group_name
+FROM sde_blueprints b
+JOIN sde_types f ON f.type_id = b.blueprint_type_id AND f.published = 1
+JOIN sde_types t ON t.type_id = b.product_type_id
+LEFT JOIN sde_groups g ON g.group_id = t.group_id
+WHERE b.is_reaction
+ORDER BY t.name, b.blueprint_type_id
+`
+
+type ListSDEReactionsRow struct {
+	BlueprintTypeID          int64  `json:"blueprint_type_id"`
+	ProductTypeID            int64  `json:"product_type_id"`
+	ProductQuantity          int64  `json:"product_quantity"`
+	MaxProductionLimit       int64  `json:"max_production_limit"`
+	ManufacturingTimeSeconds int64  `json:"manufacturing_time_seconds"`
+	ProductName              string `json:"product_name"`
+	GroupName                string `json:"group_name"`
+}
+
+// Every published reaction formula with its product's name and group:
+// the Reactions tool's resident graph (about 120 rows, read once per
+// SDE import).
+func (q *Queries) ListSDEReactions(ctx context.Context) ([]ListSDEReactionsRow, error) {
+	rows, err := q.db.Query(ctx, listSDEReactions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSDEReactionsRow
+	for rows.Next() {
+		var i ListSDEReactionsRow
+		if err := rows.Scan(
+			&i.BlueprintTypeID,
+			&i.ProductTypeID,
+			&i.ProductQuantity,
+			&i.MaxProductionLimit,
+			&i.ManufacturingTimeSeconds,
+			&i.ProductName,
+			&i.GroupName,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2627,28 +3200,72 @@ func (q *Queries) ListSDESkillRanks(ctx context.Context, typeIds []int64) ([]Lis
 	return items, nil
 }
 
-const listSDEStationsBySystem = `-- name: ListSDEStationsBySystem :many
-SELECT station_id, name, system_id FROM sde_stations
+const listSDEStationsWithOwnerBySystem = `-- name: ListSDEStationsWithOwnerBySystem :many
+SELECT station_id, name, system_id, corporation_id FROM sde_stations
 WHERE system_id = $1
 ORDER BY name
 `
 
-type ListSDEStationsBySystemRow struct {
-	StationID int64  `json:"station_id"`
-	Name      string `json:"name"`
-	SystemID  int64  `json:"system_id"`
-}
-
-func (q *Queries) ListSDEStationsBySystem(ctx context.Context, systemID int64) ([]ListSDEStationsBySystemRow, error) {
-	rows, err := q.db.Query(ctx, listSDEStationsBySystem, systemID)
+func (q *Queries) ListSDEStationsWithOwnerBySystem(ctx context.Context, systemID int64) ([]SdeStation, error) {
+	rows, err := q.db.Query(ctx, listSDEStationsWithOwnerBySystem, systemID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListSDEStationsBySystemRow
+	var items []SdeStation
 	for rows.Next() {
-		var i ListSDEStationsBySystemRow
-		if err := rows.Scan(&i.StationID, &i.Name, &i.SystemID); err != nil {
+		var i SdeStation
+		if err := rows.Scan(
+			&i.StationID,
+			&i.Name,
+			&i.SystemID,
+			&i.CorporationID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSDESystemNeighbors = `-- name: ListSDESystemNeighbors :many
+SELECT s.system_id, s.name, s.security, s.region_id,
+       COALESCE(r.name, '')::text AS region_name
+FROM sde_system_jumps j
+JOIN sde_systems s ON s.system_id = j.to_system_id
+LEFT JOIN sde_regions r ON r.region_id = s.region_id
+WHERE j.from_system_id = $1
+ORDER BY s.name ASC, s.system_id ASC
+LIMIT 30
+`
+
+type ListSDESystemNeighborsRow struct {
+	SystemID   int64   `json:"system_id"`
+	Name       string  `json:"name"`
+	Security   float64 `json:"security"`
+	RegionID   int64   `json:"region_id"`
+	RegionName string  `json:"region_name"`
+}
+
+func (q *Queries) ListSDESystemNeighbors(ctx context.Context, fromSystemID int64) ([]ListSDESystemNeighborsRow, error) {
+	rows, err := q.db.Query(ctx, listSDESystemNeighbors, fromSystemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSDESystemNeighborsRow
+	for rows.Next() {
+		var i ListSDESystemNeighborsRow
+		if err := rows.Scan(
+			&i.SystemID,
+			&i.Name,
+			&i.Security,
+			&i.RegionID,
+			&i.RegionName,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2676,6 +3293,92 @@ func (q *Queries) ListSDESystemNeighbours(ctx context.Context, fromSystemID int6
 			return nil, err
 		}
 		items = append(items, to_system_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSDETopologyGroups = `-- name: ListSDETopologyGroups :many
+SELECT group_id, name, category_id FROM sde_groups
+ORDER BY group_id
+`
+
+func (q *Queries) ListSDETopologyGroups(ctx context.Context) ([]SdeGroup, error) {
+	rows, err := q.db.Query(ctx, listSDETopologyGroups)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SdeGroup
+	for rows.Next() {
+		var i SdeGroup
+		if err := rows.Scan(&i.GroupID, &i.Name, &i.CategoryID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSDETopologyMarketGroups = `-- name: ListSDETopologyMarketGroups :many
+SELECT market_group_id, parent_group_id, name, icon_id, has_types FROM sde_market_groups
+ORDER BY market_group_id
+`
+
+func (q *Queries) ListSDETopologyMarketGroups(ctx context.Context) ([]SdeMarketGroup, error) {
+	rows, err := q.db.Query(ctx, listSDETopologyMarketGroups)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SdeMarketGroup
+	for rows.Next() {
+		var i SdeMarketGroup
+		if err := rows.Scan(
+			&i.MarketGroupID,
+			&i.ParentGroupID,
+			&i.Name,
+			&i.IconID,
+			&i.HasTypes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSDETopologyStations = `-- name: ListSDETopologyStations :many
+SELECT station_id, name, system_id, corporation_id FROM sde_stations
+ORDER BY station_id
+`
+
+func (q *Queries) ListSDETopologyStations(ctx context.Context) ([]SdeStation, error) {
+	rows, err := q.db.Query(ctx, listSDETopologyStations)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SdeStation
+	for rows.Next() {
+		var i SdeStation
+		if err := rows.Scan(
+			&i.StationID,
+			&i.Name,
+			&i.SystemID,
+			&i.CorporationID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -3183,6 +3886,57 @@ func (q *Queries) ListSDETypesInMarketGroupSubtree(ctx context.Context, arg List
 	return items, nil
 }
 
+const listSDETypesRequiringSkill = `-- name: ListSDETypesRequiringSkill :many
+SELECT r.type_id, t.name, r.level, g.category_id, c.name AS category_name
+FROM sde_requirements r
+JOIN sde_types t ON t.type_id = r.type_id
+JOIN sde_groups g ON g.group_id = t.group_id
+JOIN sde_categories c ON c.category_id = g.category_id
+WHERE r.skill_type_id = $1 AND t.published = 1
+ORDER BY r.level ASC, g.category_id ASC, t.name ASC, r.type_id ASC
+LIMIT $3::bigint OFFSET $2::bigint
+`
+
+type ListSDETypesRequiringSkillParams struct {
+	SkillTypeID int64 `json:"skill_type_id"`
+	RowOffset   int64 `json:"row_offset"`
+	RowLimit    int64 `json:"row_limit"`
+}
+
+type ListSDETypesRequiringSkillRow struct {
+	TypeID       int64  `json:"type_id"`
+	Name         string `json:"name"`
+	Level        int64  `json:"level"`
+	CategoryID   int64  `json:"category_id"`
+	CategoryName string `json:"category_name"`
+}
+
+func (q *Queries) ListSDETypesRequiringSkill(ctx context.Context, arg ListSDETypesRequiringSkillParams) ([]ListSDETypesRequiringSkillRow, error) {
+	rows, err := q.db.Query(ctx, listSDETypesRequiringSkill, arg.SkillTypeID, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSDETypesRequiringSkillRow
+	for rows.Next() {
+		var i ListSDETypesRequiringSkillRow
+		if err := rows.Scan(
+			&i.TypeID,
+			&i.Name,
+			&i.Level,
+			&i.CategoryID,
+			&i.CategoryName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSearchIndexAllianceRecords = `-- name: ListSearchIndexAllianceRecords :many
 SELECT alliance_id, payload
 FROM alliance_records
@@ -3355,7 +4109,7 @@ SELECT t.type_id, t.name,
        COALESCE(c.name, '') AS category_name,
        t.market_group_id,
        COALESCE(g.category_id, 0) AS category_id,
-       EXISTS (SELECT 1 FROM sde_blueprints b WHERE b.product_type_id = t.type_id) AS has_blueprint,
+       EXISTS (SELECT 1 FROM sde_blueprints b WHERE b.product_type_id = t.type_id AND NOT b.is_reaction) AS has_blueprint,
        EXISTS (SELECT 1 FROM sde_skill_meta m WHERE m.type_id = t.type_id) AS has_skill_meta
 FROM sde_types t
 LEFT JOIN sde_groups g ON g.group_id = t.group_id
@@ -3779,7 +4533,7 @@ const searchManufacturableProducts = `-- name: SearchManufacturableProducts :man
 SELECT t.type_id, t.name, b.blueprint_type_id
 FROM sde_blueprints b
 JOIN sde_types t ON t.type_id = b.product_type_id
-WHERE t.published = 1 AND strpos(lower(t.name), lower($1)) > 0
+WHERE t.published = 1 AND NOT b.is_reaction AND strpos(lower(t.name), lower($1)) > 0
 ORDER BY CASE WHEN strpos(lower(t.name), lower($1)) = 1 THEN 0 ELSE 1 END, t.name
 LIMIT 50
 `
@@ -4302,7 +5056,7 @@ WHERE strpos(lower(t.name), lower($1)) > 0
   AND (t.market_group_id > 0
        OR (CAST($2 AS TEXT) = 'all' AND COALESCE(g.category_id, 0) = 9))
   AND (CAST($2 AS TEXT) != 'planner' OR EXISTS (
-        SELECT 1 FROM sde_blueprints b WHERE b.product_type_id = t.type_id))
+        SELECT 1 FROM sde_blueprints b WHERE b.product_type_id = t.type_id AND NOT b.is_reaction))
   AND (CAST($2 AS TEXT) != 'skills' OR EXISTS (
         SELECT 1 FROM sde_skill_meta m WHERE m.type_id = t.type_id))
 ORDER BY CASE WHEN strpos(lower(t.name), lower($1)) = 1 THEN 0 ELSE 1 END, lower(t.name), t.type_id

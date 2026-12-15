@@ -16,7 +16,10 @@ import (
 
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/eveimg"
 	"evesynapse/internal/fitview"
+	"evesynapse/internal/holo"
+	"evesynapse/internal/htmlsanitize"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
@@ -26,35 +29,57 @@ import (
 // from its stored item sheet.
 type itemSheetView struct {
 	IsShip       bool
-	Slots        []itemSlotTile
+	IsStructure  bool
+	Slots        []itemsheet.SlotTile
 	Bonuses      []itemsheet.BonusBlock
-	Resists      []itemResistRow
+	Resists      []itemsheet.ResistRow
 	Sections     []itemSheetSection
 	FitsTo       []itemFitsGroup
 	Skills       []itemSkillLine
 	SkillPilot   string // the signed-in pilot the marks are for; "" when none
 	WorkbenchURL string
 	Variations   *itemVariationsView
+	// ShipPic is a hull's picture for the first slot tile: set only for
+	// the info drawer (handleItemSheetJSON), since the item page shows
+	// the ship in its own head.
+	ShipPic *itemShipPic
 }
 
-// itemSlotTile is one ship slot count on the slot strip.
-type itemSlotTile struct {
-	Label string
-	Value string
+// itemShipPic is a hull's render and, where the hull has one, its line
+// drawing; the page shows the drawing when its viewer turned the 3D
+// ship off (itemsheet.css).
+type itemShipPic struct {
+	Render string
+	Still  *holo.View
 }
 
-// itemResistRow is one defense layer's hit points and four
-// resistances, drawn with the workbench's resist cells.
-type itemResistRow struct {
-	Layer string
-	HP    string
-	Cells []itemResistCell
+// ResistsView is the sheet's defense layers in the full layout, for
+// the shared ui-resists partial.
+func (v *itemSheetView) ResistsView() itemsheet.ResistsView {
+	return itemsheet.ResistsView{Rows: v.Resists, Full: true}
 }
 
-type itemResistCell struct {
-	Kind string // em, th, kin, exp: the workbench's res-* classes
-	Pct  float64
-	Text string
+// DirectSkills returns the item's own (depth 0) required skills.
+func (v *itemSheetView) DirectSkills() []itemSkillLine {
+	var out []itemSkillLine
+	for _, s := range v.Skills {
+		if s.Depth == 0 {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// HasDeepSkills reports whether the prerequisite tree is large enough
+// to collapse under a disclosure toggle behind the direct skills.
+func (v *itemSheetView) HasDeepSkills() bool {
+	direct := 0
+	for _, s := range v.Skills {
+		if s.Depth == 0 {
+			direct++
+		}
+	}
+	return len(v.Skills) > direct && len(v.Skills) > 6
 }
 
 // itemFitsGroup is one line of "Fits to": the slot it takes, the
@@ -136,9 +161,40 @@ var (
 	shipSlotAttrs = []struct {
 		id    int64
 		label string
+		unit  string
+		bay   bool // shown only when the hull has one
+	}{
+		{14, "High slots", "", false}, {13, "Mid slots", "", false}, {12, "Low slots", "", false},
+		{1154, "Rig slots", "", false}, {102, "Turrets", "", false}, {101, "Launchers", "", false},
+		{283, "Drone bay", " m3", false}, {1271, "Bandwidth", " Mbit/s", false},
+		// Carriers' fighters and every specialty bay and hold a hull can have.
+		{2216, "Fighter tubes", "", true}, {0, "Fighter squadrons", "", true},
+		{2055, "Fighter hangar", " m3", true}, {912, "Fleet hangar", " m3", true},
+		{908, "Maintenance bay", " m3", true}, {3020, "Frigate escape bay", " m3", true},
+		{1549, "Fuel bay", " m3", true}, {1556, "Mining hold", " m3", true}, {3136, "Ice hold", " m3", true},
+		{1557, "Gas hold", " m3", true}, {1558, "Mineral hold", " m3", true}, {3227, "Asteroid hold", " m3", true},
+		{1559, "Salvage hold", " m3", true}, {1573, "Ammo hold", " m3", true},
+		{1653, "Planetary commodities hold", " m3", true}, {1646, "Command center hold", " m3", true},
+		{5646, "Colony resources hold", " m3", true}, {1560, "Ship hold", " m3", true},
+		{1561, "Small ship hold", " m3", true}, {1562, "Medium ship hold", " m3", true},
+		{1563, "Large ship hold", " m3", true}, {1564, "Industrial ship hold", " m3", true},
+		{5325, "Mobile depot hold", " m3", true}, {2675, "Subsystem hold", " m3", true},
+		{2657, "Booster hold", " m3", true}, {2467, "Corpse hold", " m3", true},
+		{1804, "Quafe hold", " m3", true}, {5944, "Expedition hold", " m3", true},
+	}
+	// fighterSquadAttrs are a carrier's squadron limits by size, shown
+	// together in the ship sheet's one Fighter squadrons tile (the
+	// id 0 entry above), as "4 Heavy / 3 Light".
+	fighterSquadAttrs = []struct {
+		id   int64
+		size string
+	}{{2219, "Heavy"}, {2217, "Light"}, {2218, "Support"}}
+	structureSlotAttrs = []struct {
+		id    int64
+		label string
 	}{
 		{14, "High slots"}, {13, "Mid slots"}, {12, "Low slots"}, {1154, "Rig slots"},
-		{102, "Turrets"}, {101, "Launchers"}, {283, "Drone bay"}, {1271, "Bandwidth"},
+		{2056, "Service slots"}, {101, "Launchers"}, {2216, "Fighter tubes"}, {2055, "Fighter hangar"},
 	}
 	resistLayers = []struct {
 		layer string
@@ -149,22 +205,24 @@ var (
 		{"Armor", 265, [4]int64{267, 270, 269, 268}},
 		{"Hull", 9, [4]int64{113, 110, 109, 111}},
 	}
-	resistKinds = [4]string{"em", "th", "kin", "exp"}
 )
 
 // Slot effects, from the dump's dgmEffects: which rack a module takes.
-var slotEffects = map[int64]string{11: "Low slot", 12: "High slot", 13: "Mid slot", 2663: "Rig slot", 3772: "Subsystem slot"}
+var slotEffects = map[int64]string{
+	11: "Low slot", 12: "High slot", 13: "Mid slot",
+	2663: "Rig slot", 3772: "Subsystem slot", 6306: "Service slot",
+}
 
 // buildItemSheetView is a type's sheet as the item page shows it: the
 // static sheet, the acting pilot's skill marks, and for a module its
-// variation table with prices (a ship's hulls are not compared).
+// variation table with prices (ships and structures are not compared).
 func (app *Application) buildItemSheetView(ctx context.Context, typeID int64) *itemSheetView {
 	_, v := app.itemSheetCore(ctx, typeID)
 	if v == nil {
 		return nil
 	}
 	app.markSheetSkills(ctx, v)
-	if !v.IsShip {
+	if !v.IsShip && !v.IsStructure {
 		v.Variations = app.itemVariations(ctx, typeID)
 	}
 	return v
@@ -182,28 +240,77 @@ func (app *Application) itemSheetCore(ctx context.Context, typeID int64) (*items
 		}
 		return nil, nil
 	}
-	v := &itemSheetView{IsShip: sh.CategoryID == itemsheet.CategoryShip, Bonuses: sh.Bonuses}
+	return sh, app.itemSheetViewFromSheet(ctx, typeID, sh)
+}
+
+func (app *Application) itemSheetViewFromSheet(ctx context.Context, typeID int64, sh *itemsheet.Sheet) *itemSheetView {
+	if sh == nil {
+		return nil
+	}
+	v := &itemSheetView{
+		IsShip:      sh.CategoryID == itemsheet.CategoryShip,
+		IsStructure: sh.CategoryID == itemsheet.CategoryStructure,
+		Bonuses:     sh.Bonuses,
+	}
 	moved := map[int64]bool{}
 
 	if v.IsShip {
-		v.WorkbenchURL = "/fittings/?ship=" + strconv.FormatInt(typeID, 10) + "#fit-editor"
+		v.WorkbenchURL = "/fittings/?ship=" + strconv.FormatInt(typeID, 10)
 		for _, s := range shipSlotAttrs {
+			if s.id == 0 {
+				var parts []string
+				for _, q := range fighterSquadAttrs {
+					moved[q.id] = true
+					if n, ok := sh.Value(q.id); ok && n > 0 {
+						parts = append(parts, itemsheet.Number(n)+" "+q.size)
+					}
+				}
+				if len(parts) > 0 {
+					v.Slots = append(v.Slots, itemsheet.SlotTile{Label: s.label, Value: strings.Join(parts, " / ")})
+				}
+				continue
+			}
 			val, ok := sh.Value(s.id)
 			if !ok {
 				continue
 			}
 			moved[s.id] = true
-			text := itemsheet.Number(val)
-			switch s.id {
-			case 283:
-				text += " m3"
-			case 1271:
-				text += " Mbit/s"
+			if s.bay && val <= 0 {
+				continue
 			}
-			v.Slots = append(v.Slots, itemSlotTile{Label: s.label, Value: text})
+			v.Slots = append(v.Slots, itemsheet.SlotTile{Label: s.label, Value: itemsheet.Number(val) + s.unit})
 		}
+	}
+	if v.IsStructure {
+		// Structures carry rigSlots (1137, unpublished) and upgradeSlotsLeft
+		// (1154, published); mark 1137 moved as well so rig slots never repeat.
+		moved[1137] = true
+		for _, s := range structureSlotAttrs {
+			val, ok := sh.Value(s.id)
+			if !ok {
+				continue
+			}
+			moved[s.id] = true
+			if val <= 0 {
+				continue
+			}
+			text := itemsheet.Number(val)
+			if s.id == 2055 {
+				text += " m3"
+			}
+			v.Slots = append(v.Slots, itemsheet.SlotTile{Label: s.label, Value: text})
+		}
+	}
+	if sh.CategoryID == itemsheet.CategorySkill {
+		// Skill pages show primary/secondary attributes and rank in the
+		// Training panel; drop raw dogma attribute IDs from Attributes.
+		moved[180] = true
+		moved[181] = true
+		moved[275] = true
+	}
+	if v.IsShip || v.IsStructure {
 		for _, l := range resistLayers {
-			row := itemResistRow{Layer: l.layer}
+			row := itemsheet.ResistRow{Layer: l.layer}
 			if hp, ok := sh.Value(l.hp); ok {
 				row.HP = itemsheet.Number(hp) + " HP"
 				moved[l.hp] = true
@@ -215,7 +322,7 @@ func (app *Application) itemSheetCore(ctx context.Context, typeID int64) (*items
 				}
 				moved[id] = true
 				pct := math.Max(0, math.Min(100, (1-res)*100))
-				row.Cells = append(row.Cells, itemResistCell{Kind: resistKinds[i], Pct: pct, Text: itemsheet.Number(math.Round(pct*10)/10) + "%"})
+				row.Cells = append(row.Cells, itemsheet.ResistCell{Kind: itemsheet.ResistKinds[i], Pct: pct, Text: itemsheet.Number(math.Round(pct*10)/10) + "%"})
 			}
 			v.Resists = append(v.Resists, row)
 		}
@@ -255,7 +362,7 @@ func (app *Application) itemSheetCore(ctx context.Context, typeID int64) (*items
 		kept := itemSheetSection{Title: sec.Title}
 		for _, r := range sec.Rows {
 			if !moved[r.AttributeID] {
-				kept.Rows = append(kept.Rows, itemSheetRow{Row: r, Kind: sheetRowKind(sec.Title, r)})
+				kept.Rows = append(kept.Rows, itemSheetRow{Row: r, Kind: itemsheet.RowKind(sec.Title, r)})
 			}
 		}
 		if len(kept.Rows) > 0 {
@@ -266,7 +373,7 @@ func (app *Application) itemSheetCore(ctx context.Context, typeID int64) (*items
 	for _, l := range sh.Skills {
 		v.Skills = append(v.Skills, itemSkillLine{SkillID: l.SkillID, Name: l.Name, Level: l.Level, Depth: l.Depth})
 	}
-	return sh, v
+	return v
 }
 
 // markSheetSkills marks each required skill, for a signed-in account,
@@ -371,12 +478,15 @@ func variationPriceNote(p module.AppraisedLine, now time.Time) string {
 		age = humanize.Duration(now.Sub(p.AsOf)) + " old"
 	}
 	switch p.Tier {
-	case module.AppraisalTierTypical, module.AppraisalTierWorth, module.AppraisalTierBestSell:
+	case module.AppraisalTierRetiredTypical, module.AppraisalTierWorth, module.AppraisalTierFillBuy, module.AppraisalTierFillSell:
 		if now.Sub(p.AsOf) >= fallbackOwnFresh {
 			return "Forge price, " + age
 		}
 		return ""
 	case module.AppraisalTierEstimate:
+		if age != "" {
+			return "Estimate, " + age
+		}
 		return "Estimate"
 	case module.AppraisalTierBuildCost:
 		return "Build cost"
@@ -405,17 +515,30 @@ type itemSheetJSON struct {
 }
 
 type itemSheetTopRow struct {
-	Label   string   `json:"k"`
-	Value   string   `json:"v"`
-	Section string   `json:"s,omitempty"` // the sheet section, for the row's glyph and colour
-	Layer   string   `json:"l,omitempty"` // a folded resist line: structure, armor, shield or bonus
-	Res     []string `json:"r,omitempty"` // its EM, thermal, kinetic, explosive figures
+	Label     string   `json:"k"`
+	Value     string   `json:"v"`
+	Section   string   `json:"s,omitempty"` // the sheet section, for the row's glyph and colour
+	Layer     string   `json:"l,omitempty"` // a folded resist line: structure, armor, shield or bonus
+	Res       []string `json:"r,omitempty"` // its EM, thermal, kinetic, explosive figures
+	BaseRes   []string `json:"-"`           // base resist figures when an overlay changed any cell
+	BaseValue string   `json:"-"`           // base formatted value when an overlay changed this row
+	Delta     string   `json:"-"`           // percentage change against BaseValue
+	Changed   bool     `json:"-"`
+	Good      bool     `json:"-"`
 }
 
 // handleItemSheetJSON serves GET /items/sheet/{typeID}.json. The
 // sheet comes from the static data only, so it is the same for every
 // reader until the next SDE import or release: the ETag names both,
 // and browsers keep it a day.
+// itemSheetAbout is the info drawer's last panel: a type's physical
+// facts and its description, so a type with no stats still says
+// what it is.
+type itemSheetAbout struct {
+	Facts       []itemsheet.AttrRow
+	Description template.HTML
+}
+
 func (app *Application) handleItemSheetJSON(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	typeID, err := strconv.ParseInt(strings.TrimSuffix(chi.URLParam(r, "file"), ".json"), 10, 64)
@@ -438,12 +561,28 @@ func (app *Application) handleItemSheetJSON(w http.ResponseWriter, r *http.Reque
 		http.NotFound(w, r)
 		return
 	}
+	if v.IsShip {
+		v.ShipPic = &itemShipPic{Render: eveimg.TypeRender(typeID, 256), Still: holo.For(typeID, nil)}
+	}
 	out := itemSheetJSON{ID: sh.TypeID, Name: sh.Name, Group: sh.GroupName, URL: "/items/type/" + strconv.FormatInt(sh.TypeID, 10) + "/", Top: sheetTopRows(v)}
 	html, err := app.Fragment("itemsheet.html", "item-sheet", v)
 	if err != nil {
 		logging.Errorf("items: sheet json %d: %v", typeID, err)
 		http.Error(w, "That item's details couldn't be read.", http.StatusInternalServerError)
 		return
+	}
+	about := itemSheetAbout{Description: htmlsanitize.Sanitize(app.sdeTypeDescription(ctx, typeID))}
+	if ph, err := app.queries.ListSDETypePhysicsByIDs(ctx, []int64{typeID}); err == nil && len(ph) > 0 {
+		for _, f := range itemPhysFacts(ph[0], sh.CategoryID, v.IsShip) {
+			about.Facts = append(about.Facts, itemsheet.AttrRow{Label: f.Label, Value: f.Value})
+		}
+	}
+	if len(about.Facts) > 0 || about.Description != "" {
+		more, err := app.Fragment("itemsheet.html", "item-sheet-about", about)
+		if err != nil {
+			logging.Errorf("items: sheet json %d about: %v", typeID, err)
+		}
+		html += more
 	}
 	out.HTML = html
 	if !v.IsShip {
@@ -491,35 +630,6 @@ func (app *Application) handleItemCompareJSON(w http.ResponseWriter, r *http.Req
 	_ = json.NewEncoder(w).Encode(itemCompareJSON{ID: typeID, Rows: len(v.Rows), HTML: html})
 }
 
-// sheetFigureKinds gives the figures with a glyph of their own
-// (fitview.FitGlyphKind's optimal, falloff, tracking) that kind
-// instead of their section's.
-var sheetFigureKinds = map[string]string{
-	"maxRange": "optimal", "falloff": "falloff", "trackingSpeed": "tracking",
-	// A charge's effect on its weapon: range, falloff and tracking
-	// as the weapon's own; a missile's reach (flight time) as range,
-	// its explosion as the signature and speed it hits.
-	"weaponRangeMultiplier":   "optimal",
-	"fallofMultiplier":        "falloff",
-	"trackingSpeedMultiplier": "tracking",
-	"explosionDelay":          "optimal",
-	"aoeCloudSize":            "navigation",
-	"aoeVelocity":             "navigation",
-	// Repairs read as a wrench, shield boosts as a shield with a plus.
-	"armorDamageAmount":             "repair",
-	"structureDamageAmount":         "repair",
-	"repairBonus":                   "repair",
-	"armorDamageAmountBonus":        "repair",
-	"displayArmorDamageAmountBonus": "repair",
-	"overloadArmorDamageAmount":     "repair",
-	"chargedArmorDamageMultiplier":  "repair",
-	"shieldBonus":                   "shieldboost",
-	"shieldBoostMultiplier":         "shieldboost",
-	"displayShieldBoostMultiplier":  "shieldboost",
-	"overloadShieldBonus":           "shieldboost",
-	"shieldBonusDurationBonus":      "shieldboost",
-}
-
 // itemSheetSection is one attribute section of the sheet, each row
 // with the kind it is drawn as.
 type itemSheetSection struct {
@@ -529,27 +639,16 @@ type itemSheetSection struct {
 
 // itemSheetRow is one attribute row and its kind: the glyph and
 // colour (fg-*, k-*) it wears in the sheet, its tooltip rows and the
-// inspectors (sheetRowKind).
+// inspectors (itemsheet.RowKind).
 type itemSheetRow struct {
 	itemsheet.Row
 	Kind string
 }
 
-// sheetRowKind is the kind a sheet row is drawn as: the attribute's
-// own when it has one (sheetFigureKinds, fittingCostKinds), else the figure label's
-// (fitview.FitGlyphKind, the fitted tooltips' kinds), else its
-// section's.
-func sheetRowKind(section string, row itemsheet.Row) string {
-	if k := sheetFigureKinds[row.Name]; k != "" {
-		return k
-	}
-	if k := fittingCostKinds[row.Name]; k != "" {
-		return k
-	}
-	if k := fitview.FitGlyphKind(row.Label); k != "" {
-		return k
-	}
-	return strings.ToLower(section)
+// Attr is the row as the shared ui-attr-row partial draws it.
+func (r itemSheetRow) Attr() itemsheet.AttrRow {
+	return itemsheet.AttrRow{Label: r.Label, Value: r.Value, Link: r.Link, BaseValue: r.BaseValue, Delta: r.Delta,
+		Changed: r.Changed, Good: r.Good, Kind: r.Kind}
 }
 
 // sheetTopRows is the start of a type's sheet as a tooltip shows it:
@@ -562,6 +661,7 @@ func sheetRowKind(section string, row itemsheet.Row) string {
 func sheetTopRows(v *itemSheetView) []itemSheetTopRow {
 	top := []itemSheetTopRow{}
 	folded := map[string]*[4]string{}
+	foldedBase := map[string]*[4]string{}
 	at := map[string]int{}
 	for _, sec := range v.Sections {
 		if sec.Title == "Fitting" {
@@ -571,7 +671,7 @@ func sheetTopRows(v *itemSheetView) []itemSheetTopRow {
 			if (row.Name == "hp" && !v.IsShip) || row.Name == "techLevel" || row.Name == "metaLevelOld" || strings.HasPrefix(row.Name, "requiredSkill") {
 				continue
 			}
-			if zeroFigure(row.Value) {
+			if zeroFigure(row.Value) && !row.Changed {
 				continue
 			}
 			if m := resistLabel.FindStringSubmatch(row.Label); m != nil {
@@ -580,7 +680,7 @@ func sheetTopRows(v *itemSheetView) []itemSheetTopRow {
 					layer, key = "Resist bonus", "bonus"
 				}
 				if folded[layer] == nil {
-					if len(top) >= itemSheetTopRows {
+					if len(top) >= itemSheetTopRows && !row.Changed {
 						continue
 					}
 					folded[layer] = &[4]string{"0", "0", "0", "0"}
@@ -592,17 +692,39 @@ func sheetTopRows(v *itemSheetView) []itemSheetTopRow {
 					// A lower damage multiplier is a resistance gain.
 					fig = "+" + strings.TrimPrefix(fig, "-")
 				}
-				folded[layer][resistKindOrder[m[2]]] = fig
+				idx := resistKindOrder[m[2]]
+				folded[layer][idx] = fig
+				if row.Changed && row.BaseValue != "" {
+					if foldedBase[layer] == nil {
+						foldedBase[layer] = &[4]string{}
+					}
+					bfig := strings.TrimSuffix(row.BaseValue, "%")
+					if m[1] == "" {
+						bfig = "+" + strings.TrimPrefix(bfig, "-")
+					}
+					foldedBase[layer][idx] = bfig
+				}
 				continue
 			}
-			if len(top) < itemSheetTopRows {
-				top = append(top, itemSheetTopRow{Label: row.Label, Value: row.Value, Section: row.Kind})
+			if len(top) < itemSheetTopRows || row.Changed {
+				top = append(top, itemSheetTopRow{
+					Label:     row.Label,
+					Value:     row.Value,
+					Section:   row.Kind,
+					BaseValue: row.BaseValue,
+					Delta:     row.Delta,
+					Changed:   row.Changed,
+					Good:      row.Good,
+				})
 			}
 		}
 	}
 	for layer, vals := range folded {
 		top[at[layer]].Value = strings.Join(vals[:], " / ") + "%"
 		top[at[layer]].Res = vals[:]
+		if bvals := foldedBase[layer]; bvals != nil {
+			top[at[layer]].BaseRes = bvals[:]
+		}
 	}
 	return top
 }
@@ -612,49 +734,51 @@ var (
 	resistKindOrder = map[string]int{"EM": 0, "Thermal": 1, "Kinetic": 2, "Explosive": 3}
 )
 
-// itemBasicStatLine is one fitting-tool styled stat row (glyph + label + value
-// or a 4-cell EM/TH/KIN/EXP resistance row), matching .fit-tip-line /
-// .fit-tip-res in style.css so inspectors reuse the fitting tool's styling.
-type itemBasicStatLine struct {
-	Label   string
-	Value   string
-	Kind    string
-	Layer   string
-	Resists []itemResistCell
-}
-
-// itemBasicStats is a compact, truncated stat summary for item inspectors:
-// slot counts and defense resists for ships, slot + fitting costs + top
-// attributes for modules/rigs/subsystems, and top attributes for charges,
-// drones, implants, and boosters. Nil when the type carries no stats.
-type itemBasicStats struct {
-	Slots   []itemSlotTile
-	Resists []itemResistRow
-	Slot    string
-	Lines   []itemBasicStatLine
-}
-
-// fittingCostKinds maps SDE fitting-section attribute names to the
-// fitting tool's glyph/color kinds.
-var fittingCostKinds = map[string]string{
-	"cpu":         "cpu",
-	"power":       "powergrid",
-	"upgradeCost": "calibration",
-}
-
 // buildItemBasicStats builds a compact stat summary from a type's stored
 // item sheet (1 primary-key read from sde_item_sheets), reusing itemSheetCore
 // and sheetTopRows so inspectors stay consistent with Item Details and the
 // fitting tool.
-func (app *Application) buildItemBasicStats(ctx context.Context, typeID int64) *itemBasicStats {
+func (app *Application) buildItemBasicStats(ctx context.Context, typeID int64) *itemsheet.ItemStatsView {
+	return app.buildItemBasicStatsWithValues(ctx, typeID, nil)
+}
+
+// buildItemBasicStatsWithValues builds compact inspector stats for typeID,
+// applying per-item rolled attribute values through itemsheet.Sheet.WithValues
+// when overlay is non-empty.
+func (app *Application) buildItemBasicStatsWithValues(ctx context.Context, typeID int64, overlay map[int64]float64) *itemsheet.ItemStatsView {
+	return app.buildItemBasicStatsFromSheet(ctx, typeID, app.loadItemSheet(ctx, typeID), overlay)
+}
+
+// loadItemSheet loads typeID's sheet, nil when the type has none.
+func (app *Application) loadItemSheet(ctx context.Context, typeID int64) *itemsheet.Sheet {
 	if typeID <= 0 {
 		return nil
 	}
-	_, v := app.itemSheetCore(ctx, typeID)
+	sh, err := itemsheet.Load(ctx, app.queries, typeID)
+	if err != nil {
+		if !errors.Is(err, itemsheet.ErrNotFound) {
+			logging.Errorf("items: sheet %d: %v", typeID, err)
+		}
+		return nil
+	}
+	return sh
+}
+
+// buildItemBasicStatsFromSheet is buildItemBasicStatsWithValues on an
+// already loaded sheet, which it never changes (the overlay works on a
+// copy), so one base sheet can serve several items in a render.
+func (app *Application) buildItemBasicStatsFromSheet(ctx context.Context, typeID int64, sh *itemsheet.Sheet, overlay map[int64]float64) *itemsheet.ItemStatsView {
+	if typeID <= 0 || sh == nil {
+		return nil
+	}
+	if len(overlay) > 0 {
+		sh = sh.WithValues(overlay)
+	}
+	v := app.itemSheetViewFromSheet(ctx, typeID, sh)
 	if v == nil {
 		return nil
 	}
-	out := &itemBasicStats{}
+	out := &itemsheet.ItemStatsView{}
 	if v.IsShip {
 		out.Slots = v.Slots
 		out.Resists = v.Resists
@@ -662,10 +786,12 @@ func (app *Application) buildItemBasicStats(ctx context.Context, typeID int64) *
 			if len(row.Res) > 0 {
 				continue
 			}
-			out.Lines = append(out.Lines, itemBasicStatLine{
-				Label: row.Label, Value: row.Value, Kind: row.Section,
+			out.Lines = append(out.Lines, itemsheet.AttrRow{
+				Label: row.Label, Value: row.Value,
+				BaseValue: row.BaseValue, Delta: row.Delta, Changed: row.Changed, Good: row.Good,
+				Kind: row.Section,
 			})
-			if len(out.Lines) >= 4 {
+			if len(out.Lines) >= 4 && !row.Changed {
 				break
 			}
 		}
@@ -681,18 +807,20 @@ func (app *Application) buildItemBasicStats(ctx context.Context, typeID int64) *
 				continue
 			}
 			for _, row := range sec.Rows {
-				kind, ok := fittingCostKinds[row.Name]
-				if !ok || zeroFigure(row.Value) {
+				kind := itemsheet.FittingCostKind(row.Name)
+				if kind == "" || (zeroFigure(row.Value) && !row.Changed) {
 					continue
 				}
-				out.Lines = append(out.Lines, itemBasicStatLine{
-					Label: row.Label, Value: row.Value, Kind: kind,
+				out.Lines = append(out.Lines, itemsheet.AttrRow{
+					Label: row.Label, Value: row.Value,
+					BaseValue: row.BaseValue, Delta: row.Delta, Changed: row.Changed, Good: row.Good,
+					Kind: kind,
 				})
 			}
 		}
 		for _, row := range sheetTopRows(v) {
 			if len(row.Res) == 4 && row.Layer != "" {
-				cells := make([]itemResistCell, 4)
+				cells := make([]itemsheet.ResistCell, 4)
 				for i, raw := range row.Res {
 					n, _ := strconv.ParseFloat(strings.TrimPrefix(raw, "+"), 64)
 					pct := math.Min(100, math.Abs(n))
@@ -700,7 +828,15 @@ func (app *Application) buildItemBasicStats(ctx context.Context, typeID int64) *
 					if !strings.HasPrefix(txt, "+") {
 						txt = strconv.FormatFloat(math.Round(math.Abs(n)*10)/10, 'f', -1, 64)
 					}
-					cells[i] = itemResistCell{Kind: resistKinds[i], Pct: pct, Text: txt}
+					baseTxt := ""
+					if i < len(row.BaseRes) && row.BaseRes[i] != "" {
+						baseTxt = row.BaseRes[i]
+						if !strings.HasPrefix(baseTxt, "+") {
+							bn, _ := strconv.ParseFloat(baseTxt, 64)
+							baseTxt = strconv.FormatFloat(math.Round(math.Abs(bn)*10)/10, 'f', -1, 64)
+						}
+					}
+					cells[i] = itemsheet.ResistCell{Kind: itemsheet.ResistKinds[i], Pct: pct, Text: txt, BaseText: baseTxt}
 				}
 				label := row.Label
 				switch row.Layer {
@@ -713,13 +849,15 @@ func (app *Application) buildItemBasicStats(ctx context.Context, typeID int64) *
 				case "bonus":
 					label = "Resists"
 				}
-				out.Lines = append(out.Lines, itemBasicStatLine{
+				out.Lines = append(out.Lines, itemsheet.AttrRow{
 					Label: label, Layer: row.Layer, Resists: cells,
 				})
 				continue
 			}
-			out.Lines = append(out.Lines, itemBasicStatLine{
-				Label: row.Label, Value: row.Value, Kind: row.Section,
+			out.Lines = append(out.Lines, itemsheet.AttrRow{
+				Label: row.Label, Value: row.Value,
+				BaseValue: row.BaseValue, Delta: row.Delta, Changed: row.Changed, Good: row.Good,
+				Kind: row.Section,
 			})
 		}
 	}

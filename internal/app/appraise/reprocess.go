@@ -137,6 +137,7 @@ func (app *page) rememberRefine(ctx context.Context, w http.ResponseWriter, r *h
 		Path:     "/",
 		MaxAge:   int(anonAppraisalTTL / time.Second),
 		HttpOnly: true,
+		Secure:   module.RequestIsSecure(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 }
@@ -347,6 +348,11 @@ func (app *page) handleAppraiseReprocess(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	res, err := app.storedResult(ctx, row)
+	if err == nil {
+		// The reprocessing view does not poll: its panel is not the
+		// one the live fragment renders.
+		res.LiveURL, res.RollsPending = "", false
+	}
 	if err != nil {
 		logging.Errorf("appraisal: reprocess snapshot: %v", err)
 		data.Error = "That shared appraisal could not be read."

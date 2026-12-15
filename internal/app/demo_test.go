@@ -79,6 +79,7 @@ func seedDemoSDEFixture(t *testing.T, conn *sql.DB) {
 		"1MN Afterburner II", "Medium Shield Extender II", "200mm AutoCannon II",
 		"125mm Gatling AutoCannon II", "Heavy Missile Launcher II",
 		"Warp Scrambler II", "Stasis Webifier II", "Small Armor Repairer II",
+		"Abyssal Warp Scrambler", "Gravid Warp Scrambler Mutaplasmid",
 		"Energized Adaptive Nano Membrane II", "Strip Miner I", "Mining Laser Upgrade II",
 		"Hobgoblin II", "Warrior II", "Republic Fleet EMP S", "Fusion S", "Scourge Heavy Missile",
 		"Tritanium", "Pyerite", "Mexallon", "Isogen", "Nocxium", "Zydrine", "Megacyte",
@@ -143,10 +144,10 @@ func seedDemoSDEFixture(t *testing.T, conn *sql.DB) {
 		{"PLEX", 4310000, 4050000, 26000},
 	}
 	for _, p := range prices {
-		exec(`INSERT INTO market_region_stats (region_id, type_id, best_sell, typical_sell, sell_band, best_buy, typical_buy, buy_band,
+		exec(`INSERT INTO market_region_stats (region_id, type_id, best_sell, best_buy,
 			sell_orders, buy_orders, sell_volume, buy_volume, avg_daily_volume, updated_at)
-			VALUES (10000002, $1, $2, $3, $4, $5, $6, $7, 24, 19, $8, $9, $10, now())`,
-			itemIDs[p.name], p.sell*0.99, p.sell, p.sell*0.06, p.buy*1.01, p.buy, p.buy*0.06,
+			VALUES (10000002, $1, $2, $3, 24, 19, $4, $5, $6, now())`,
+			itemIDs[p.name], p.sell*0.99, p.buy*1.01,
 			int64(p.dailyVol*0.6), int64(p.dailyVol*0.4), p.dailyVol)
 	}
 }
@@ -1009,7 +1010,7 @@ func TestDemoFleetReportOpensAsAnExplorer(t *testing.T) {
 	body := rec.Body.String()
 	mustContain(t, "explorer", body, `data-fleet-zoom`, `id="fl-zoom-data"`, `id="bt-hover-data" data-side="fleet"`,
 		`class="bt-ev bt-ev-`, `id="bt-moment-h"`, "Kills and losses", "Weapons and how they landed",
-		`class="bt-who spark-hover bt-tipped"`, `class="fl-x-pin spark-hover"`, `class="bt-mspark`, `class="bt-find-k"`)
+		`class="bt-who spark-hover bt-tipped"`, `class="fl-x-pin spark-hover gl`, `class="bt-mspark`, `class="bt-find-k"`)
 	if strings.Contains(body, "/intel/kill/") {
 		t.Error("the demo's invented killmails link to killboard pages")
 	}
@@ -1111,5 +1112,41 @@ func TestDemoReseedsBattlesWithoutAnExplorer(t *testing.T) {
 	}
 	if !app.demoSeedPresent(ctx) {
 		t.Error("seeding again left a demo battle without an explorer")
+	}
+}
+
+// TestClosedDemoEndsOpenSessions: once the demo is closed (here by an
+// EVE_ALLOWED_*_IDS private install), a demo session opened earlier
+// ends on its next request and the sign-in route opens no new one.
+func TestClosedDemoEndsOpenSessions(t *testing.T) {
+	app, _, _ := demoTestApp(t)
+	signIn := get(app, nil, "/auth/demo")
+	var cookie *http.Cookie
+	for _, c := range signIn.Result().Cookies() {
+		if c.Name == "evesynapse_session" {
+			cookie = c
+		}
+	}
+	if cookie == nil {
+		t.Fatal("demo sign-in set no session cookie")
+	}
+	if rec := get(app, cookie, "/characters/"); rec.Code != http.StatusOK {
+		t.Fatalf("open demo: GET /characters/ = %d, want 200", rec.Code)
+	}
+
+	app.cfg.signUp = loadSignUpPolicy(func(k string) string {
+		if k == "EVE_ALLOWED_ALLIANCE_IDS" {
+			return "99000001"
+		}
+		return ""
+	})
+	if rec := get(app, cookie, "/characters/"); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/?error=demooff" {
+		t.Fatalf("closed demo: GET /characters/ = %d to %q, want 303 to /?error=demooff", rec.Code, rec.Header().Get("Location"))
+	}
+	if rec := get(app, cookie, "/characters/"); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/" {
+		t.Fatalf("ended demo session: GET /characters/ = %d to %q, want 303 to / (signed out)", rec.Code, rec.Header().Get("Location"))
+	}
+	if rec := get(app, nil, "/auth/demo"); rec.Header().Get("Location") != "/?error=demooff" {
+		t.Fatalf("closed demo: GET /auth/demo went to %q, want /?error=demooff", rec.Header().Get("Location"))
 	}
 }

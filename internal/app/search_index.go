@@ -186,7 +186,11 @@ func (app *Application) searchSnapshot() *searchSnapshot {
 	}
 	snap, due := app.searchIdx.current(searchIndexMaxAge)
 	if due {
-		app.kickSearchIndexBuild()
+		if _, dirDue := app.entityDir.current(entityDirectoryMaxAge); dirDue {
+			app.kickSearchAndDirectoryBuild()
+		} else {
+			app.kickSearchIndexBuild()
+		}
 	}
 	return snap
 }
@@ -213,8 +217,10 @@ func (app *Application) buildSearchIndex(ctx context.Context) error {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	if _, err := tx.Exec(ctx, "SET LOCAL statement_timeout = '60s'"); err != nil {
-		return err
+	for _, set := range []string{"SET LOCAL statement_timeout = '60s'", setLocalSortMem} {
+		if _, err := tx.Exec(ctx, set); err != nil {
+			return err
+		}
 	}
 	q := app.queries.WithTx(tx)
 	typeRows, err := q.ListSearchIndexTypes(ctx)
@@ -283,6 +289,13 @@ func (app *Application) buildSearchIndex(ctx context.Context) error {
 		}
 	}
 
+	app.installSearchIndex(snap)
+	return nil
+}
+
+// installSearchIndex folds any record deltas noted while a build ran
+// and swaps the snapshot in.
+func (app *Application) installSearchIndex(snap *searchSnapshot) {
 	idx := &app.searchIdx
 	idx.mu.Lock()
 	for key, delta := range idx.pending {
@@ -291,7 +304,6 @@ func (app *Application) buildSearchIndex(ctx context.Context) error {
 	idx.pending = make(map[searchRecordKey]searchRecordDelta)
 	idx.swapLocked(snap)
 	idx.mu.Unlock()
-	return nil
 }
 
 // invalidateSearchIndexSDE marks the snapshot's SDE part stale

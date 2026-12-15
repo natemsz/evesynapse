@@ -83,8 +83,8 @@ func seedTradeIdeasScanner(t *testing.T, conn *sql.DB, q *db.Queries) {
 		}
 	}
 	for _, seed := range []db.UpsertMarketStationStatParams{
-		{LocationID: 60003760, RegionID: 10000002, TypeID: 34, BestSell: 10, BestBuy: 4, TypicalSell: 10, TypicalBuy: 4, SellOrders: 5, BuyOrders: 5, SellVolume: 100, BuyVolume: 50, UpdatedAt: now},
-		{LocationID: 60003760, RegionID: 10000002, TypeID: 35, BestSell: 100, BestBuy: 90, TypicalSell: 100, TypicalBuy: 90, SellOrders: 5, BuyOrders: 5, SellVolume: 10, BuyVolume: 5, UpdatedAt: now},
+		{LocationID: 60003760, RegionID: 10000002, TypeID: 34, BestSell: 10, BestBuy: 4, SellOrders: 5, BuyOrders: 5, SellVolume: 100, BuyVolume: 50, UpdatedAt: now},
+		{LocationID: 60003760, RegionID: 10000002, TypeID: 35, BestSell: 100, BestBuy: 90, SellOrders: 5, BuyOrders: 5, SellVolume: 10, BuyVolume: 5, UpdatedAt: now},
 	} {
 		if err := q.UpsertMarketStationStat(ctx, seed); err != nil {
 			t.Fatalf("seed station stat: %v", err)
@@ -121,8 +121,10 @@ func TestTradeIdeasCSVBounded(t *testing.T) {
 	if rows[1][1] != "Tritanium" || rows[0][1] != "Item" {
 		t.Fatalf("CSV shifted by the new column: header %q, first row %q", rows[0][1], rows[1][1])
 	}
-	if !strings.Contains(text, "Tritanium") || !strings.Contains(text, "136.7%") {
-		t.Fatalf("CSV lacks the seeded opportunity:\n%s", text)
+	for _, want := range []string{"Tritanium", "136.7%", "Orders (B/S)", "Sell supply days", "Best hub arb", "Contract vs sell", "5B / 5S", "5.0d"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("CSV missing %q:\n%s", want, text)
+		}
 	}
 	if got := transport.calls.Load(); got != 0 {
 		t.Fatalf("CSV build made %d outbound calls, want 0", got)
@@ -152,14 +154,14 @@ func TestTradeIdeasCSVSkipsJokeStationBook(t *testing.T) {
 	}
 	if err := q.UpsertMarketRegionStat(ctx, db.UpsertMarketRegionStatParams{
 		RegionID: 10000002, TypeID: 34,
-		TypicalSell: 105.60, TypicalBuy: 104.90,
+
 		AvgDailyVolume: 40000, UpdatedAt: now,
 	}); err != nil {
 		t.Fatalf("seed region stat: %v", err)
 	}
 	if err := q.UpsertMarketStationStat(ctx, db.UpsertMarketStationStatParams{
 		LocationID: 60003761, RegionID: 10000002, TypeID: 34,
-		BestSell: 110.25, BestBuy: 5.25, TypicalSell: 110.25, TypicalBuy: 5.25,
+		BestSell: 110.25, BestBuy: 5.25,
 		SellOrders: 1, BuyOrders: 1, SellVolume: 800000, BuyVolume: 2000000, UpdatedAt: now,
 	}); err != nil {
 		t.Fatalf("seed station stat: %v", err)
@@ -193,7 +195,7 @@ func TestTradeIdeasCSVRowCap(t *testing.T) {
 		}
 		if err := q.UpsertMarketStationStat(ctx, db.UpsertMarketStationStatParams{
 			LocationID: 60003760, RegionID: 10000002, TypeID: typeID,
-			BestSell: 20, BestBuy: 10, TypicalSell: 20, TypicalBuy: 10, SellOrders: 5, BuyOrders: 5,
+			BestSell: 20, BestBuy: 10, SellOrders: 5, BuyOrders: 5,
 			SellVolume: 1000, BuyVolume: 1000, UpdatedAt: now,
 		}); err != nil {
 			t.Fatalf("seed stat: %v", err)
@@ -238,13 +240,13 @@ func TestTradeIdeasCSVFiltersNetFloorAndRanksByNetProfit(t *testing.T) {
 	}
 	for _, s := range []db.UpsertMarketStationStatParams{
 		// 501: gross 6.38% >= 5%, net 0.72% < 5% -> dropped after fees.
-		{LocationID: 60003760, RegionID: 10000002, TypeID: 501, BestSell: 100, BestBuy: 94, TypicalSell: 100, TypicalBuy: 94, SellOrders: 5, BuyOrders: 5, SellVolume: 10000, BuyVolume: 10000, UpdatedAt: now},
+		{LocationID: 60003760, RegionID: 10000002, TypeID: 501, BestSell: 100, BestBuy: 94, SellOrders: 5, BuyOrders: 5, SellVolume: 10000, BuyVolume: 10000, UpdatedAt: now},
 		// 502: wide spread, only 20,000 ISK/day < 100M Forge floor -> dropped.
-		{LocationID: 60003760, RegionID: 10000002, TypeID: 502, BestSell: 20, BestBuy: 10, TypicalSell: 20, TypicalBuy: 10, SellOrders: 5, BuyOrders: 5, SellVolume: 1000, BuyVolume: 1000, UpdatedAt: now},
+		{LocationID: 60003760, RegionID: 10000002, TypeID: 502, BestSell: 20, BestBuy: 10, SellOrders: 5, BuyOrders: 5, SellVolume: 1000, BuyVolume: 1000, UpdatedAt: now},
 		// 503: gross profit 100 * 1000 = 100,000, net profit 47.25 * 1000 = 47,250, net spread 5.20%.
-		{LocationID: 60003760, RegionID: 10000002, TypeID: 503, BestSell: 1000, BestBuy: 900, TypicalSell: 1000, TypicalBuy: 900, SellOrders: 5, BuyOrders: 5, SellVolume: 1000, BuyVolume: 1000, UpdatedAt: now},
+		{LocationID: 60003760, RegionID: 10000002, TypeID: 503, BestSell: 1000, BestBuy: 900, SellOrders: 5, BuyOrders: 5, SellVolume: 1000, BuyVolume: 1000, UpdatedAt: now},
 		// 504: gross profit 100 * 900 = 90,000 (below 503), net profit 68.75 * 900 = 61,875 (above 503), net spread 13.61%.
-		{LocationID: 60003760, RegionID: 10000002, TypeID: 504, BestSell: 600, BestBuy: 500, TypicalSell: 600, TypicalBuy: 500, SellOrders: 5, BuyOrders: 5, SellVolume: 900, BuyVolume: 900, UpdatedAt: now},
+		{LocationID: 60003760, RegionID: 10000002, TypeID: 504, BestSell: 600, BestBuy: 500, SellOrders: 5, BuyOrders: 5, SellVolume: 900, BuyVolume: 900, UpdatedAt: now},
 	} {
 		if err := q.UpsertMarketStationStat(ctx, s); err != nil {
 			t.Fatalf("seed station stat %d: %v", s.TypeID, err)
@@ -374,7 +376,7 @@ func TestTradeIdeasPageRendersStored(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("GET /market/ideas/: status %d", code)
 	}
-	mustContain(t, "/market/ideas/", body, "Trade Ideas", "Station flips", "Gemma on the Forge spread scanner", "ti-a1")
+	mustContain(t, "/market/ideas/", body, "Trade Ideas", "Station flips", "Gemma on Forge market data", "ti-a1")
 	if strings.Contains(body, "<script>alert(1)</script>") {
 		t.Fatalf("model text rendered unescaped")
 	}
@@ -419,9 +421,9 @@ func TestTradeIdeasPageRendersStored(t *testing.T) {
 	}
 }
 
-// TestTradeIdeasPageComposesFromRows: a new-format answer and its
-// stored row set render the composed line, figures from the rows,
-// in the legacy format, no reference shown.
+// TestTradeIdeasPageComposesFromRows: a row-backed answer renders
+// structured strategy cards with verified metrics, item links, and no
+// raw (#n) references.
 func TestTradeIdeasPageComposesFromRows(t *testing.T) {
 	transport := &countingTransport{}
 	app, _, q := buildCorpTestApp(t, transport)
@@ -433,13 +435,18 @@ func TestTradeIdeasPageComposesFromRows(t *testing.T) {
 	seedCharacter(t, q, user.ID, fixtureCharA, "Fixture Alpha")
 	cookie := sessionCookie(t, app, user.ID, fixtureCharA, "Fixture Alpha")
 	raw, err := ideas.EncodeRows([]ideas.Row{
-		{N: 1, Item: "Tritanium", Station: "Jita IV - Moon 4", Buy: "4.00", Sell: "10.00", Spread: "150.0%", Sold: "20", Profit: "120.00"},
+		{
+			N: 1, TypeID: 34, Item: "Tritanium", Station: "Jita IV - Moon 4",
+			Buy: "4.00", Sell: "10.00", Spread: "150.0%", Sold: "20", Profit: "120.00",
+			Turnover: "4.2B", Orders: "14B / 9S", Heat: "quiet", SupplyDays: "0.8d",
+			HubArb: "Amarr +14.2%", Signal: "Supported",
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := q.PutTradeIdeasPage(ctx, db.PutTradeIdeasPageParams{
-		Body:  "### Station Flips\n* **Tritanium** (#1) — deep volume at the hub",
+		Body:  "### Station Trading\n*Active hub spreads.*\n* **Tritanium** (#1) - deep volume at the hub",
 		Rows:  sql.NullString{String: raw, Valid: true},
 		AsOf:  time.Now().UTC(),
 		Model: ideas.GemmaModel,
@@ -450,9 +457,10 @@ func TestTradeIdeasPageComposesFromRows(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("GET /market/ideas/: status %d", code)
 	}
-	mustContain(t, "/market/ideas/ (composed)", body,
-		"<strong>Tritanium</strong>", "Best buy 4.00", "Best sell 10.00",
-		"Spread 150.0%", "20 sold per day", "Estimated daily profit 120.00", "deep volume at the hub")
+	mustContain(t, "/market/ideas/ (cards)", body,
+		"Station Trading", "ti-card", `href="/market/?type=34"`, "Tritanium",
+		"150.0%", "120.00 ISK/d", "4.00", "10.00", "14B / 9S", "Amarr &#43;14.2%",
+		"ti-sig-Supported", "deep volume at the hub")
 	if strings.Contains(body, "(#1)") {
 		t.Error("the row reference is rendered on the page")
 	}

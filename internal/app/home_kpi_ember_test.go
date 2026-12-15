@@ -42,18 +42,19 @@ func TestHomeGlanceLinesAndPricedShare(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
-	seedCharacter(t, q, user.ID, fixtureCharA, "Fixture Alpha")
+	ch := seedCharacter(t, q, user.ID, fixtureCharA, "Fixture Alpha")
 	seedSnapshot(t, q, fixtureCharA, esi.SnapWallet, 1000.5)
 	seedSnapshot(t, q, fixtureCharA, esi.SnapAssets, []esi.Asset{
 		{ItemID: 31, TypeID: 34, Quantity: 100},
 		{ItemID: 32, TypeID: 999999, Quantity: 7},
 	})
 	if err := q.UpsertMarketRegionStat(ctx, db.UpsertMarketRegionStatParams{
-		RegionID: 10000002, TypeID: 34, BestSell: 5, TypicalSell: 5, AvgDailyVolume: 1_000_000,
+		RegionID: 10000002, TypeID: 34, BestSell: 5, AvgDailyVolume: 1_000_000,
 		UpdatedAt: time.Now().UTC(),
 	}); err != nil {
 		t.Fatalf("seed region stat: %v", err)
 	}
+	app.foldAssetLocationValues(ctx, ch, true)
 	setHomeLayout(t, q, user.ID, `[{"id":"glance","w":2,"h":2}]`)
 	cookie := sessionCookie(t, app, user.ID, fixtureCharA, "Fixture Alpha")
 

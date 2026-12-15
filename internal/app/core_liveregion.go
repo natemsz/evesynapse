@@ -48,7 +48,7 @@ func (app *Application) renderFragmentStatus(w http.ResponseWriter, status int, 
 // fragment handlers write it out, the live feeds (livefeed.go) send
 // it down a stream.
 func executeFragment(page, define string, data any) (*bytes.Buffer, error) {
-	ts, err := parsedTemplate(&fragmentTemplates, "fragment", page, "templates/balancechart.html", "templates/walletflow.html", "templates/charselector.html", "templates/fit_workbench.html", "templates/locked.html", "templates/sectiontabs.html", "templates/historysection.html", "templates/abyssalhowto.html", "templates/contractcards.html", "templates/fleetparts.html")
+	ts, err := parsedTemplate(&fragmentTemplates, "fragment", page, "templates/balancechart.html", "templates/walletflow.html", "templates/charselector.html", "templates/fit_workbench.html", "templates/item_components.html", "templates/locked.html", "templates/sectiontabs.html", "templates/historysection.html", "templates/abyssalhowto.html", "templates/contractcards.html", "templates/fleetparts.html", "templates/pager.html", "templates/chain_map.html")
 	if err != nil {
 		return nil, fmt.Errorf("parse fragment template %s: %w", page, err)
 	}
@@ -81,8 +81,8 @@ func (app *Application) handleMarketHistoryFragment(w http.ResponseWriter, r *ht
 	app.vizSetup(ctx, item, q.Get("range"))
 	// The poll URL carries the page's scope, so the re-rendered
 	// section quotes the same viewer as the page.
-	viewer, scope, _ := app.tradeViewerForRequest(ctx, q)
-	item.ScopeParam = scope.param()
+	viewer, feeSel, _ := app.tradeFeeViewerForRequest(ctx, q)
+	item.ScopeParam = feeSel.param()
 	app.attachHistory(ctx, item, typeID, regionID, app.userID(ctx), viewer)
 	app.renderFragment(w, "market.html", "history-section", item)
 }
@@ -113,8 +113,8 @@ func (app *Application) handleMarketTraderFragment(w http.ResponseWriter, r *htt
 	app.vizSetup(ctx, item, q.Get("range"))
 	// The poll URL carries the page's scope, so the re-rendered
 	// margin quotes the same viewer as the page.
-	viewer, scope, _ := app.tradeViewerForRequest(ctx, q)
-	item.ScopeParam = scope.param()
+	viewer, feeSel, _ := app.tradeFeeViewerForRequest(ctx, q)
+	item.ScopeParam = feeSel.param()
 	app.attachHistory(ctx, item, typeID, regionID, app.userID(ctx), viewer)
 	app.renderFragment(w, "market.html", "trader-section", item)
 }

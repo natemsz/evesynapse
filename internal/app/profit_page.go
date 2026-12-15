@@ -157,6 +157,8 @@ type profitView struct {
 	TrendLinks    []marketTrendChoice
 	EffLinks      []marketTrendChoice
 	BulLinks      []marketTrendChoice
+	IndustryLinks []marketTrendChoice
+	IndustryKind  string
 	ActivityLabel string // set when the activity filter is on
 	ClearActHref  string
 	UncoveredWhen string // "on Oct 14" under a bucket filter, "" for the whole span or no filter
@@ -212,6 +214,7 @@ type profitModes struct {
 	Bul       string // abs | pct
 	Activity  string // activity key filter, "" for all
 	Uncovered string // "" | "1" | a bucket start day
+	Industry  string // "" | manufacturing | reactions: the Industry table's filter
 }
 
 // profitItemGroup is a run of item rows under one subhead (the
@@ -251,7 +254,7 @@ func (app *Application) handleProfit(w http.ResponseWriter, r *http.Request) {
 		Split: module.QueryValue(q, "split"), Scale: module.QueryValue(q, "scale"),
 		Trend: module.QueryValue(q, "trend"), Eff: module.QueryValue(q, "eff"),
 		Bul: module.QueryValue(q, "bul"), Activity: module.QueryValue(q, "activity"),
-		Uncovered: module.QueryValue(q, "uncovered"),
+		Uncovered: module.QueryValue(q, "uncovered"), Industry: module.QueryValue(q, "industry"),
 	}
 	view, err := app.buildProfitView(ctx, userID, module.QueryValue(q, "owner"), module.QueryValue(q, "days"), module.QueryValue(q, "grain"), modes)
 	if err != nil {
@@ -331,6 +334,9 @@ func (app *Application) buildProfitView(ctx context.Context, userID int64, owner
 	}
 	if modes.Bul != "pct" {
 		modes.Bul = "abs"
+	}
+	if modes.Industry != "manufacturing" && modes.Industry != "reactions" {
+		modes.Industry = ""
 	}
 	if modes.Activity != "" {
 		ok := false
@@ -427,6 +433,9 @@ func (app *Application) buildProfitView(ctx context.Context, userID int64, owner
 		if m.Uncovered != "" {
 			q.Set("uncovered", m.Uncovered)
 		}
+		if m.Industry != "" {
+			q.Set("industry", m.Industry)
+		}
 		return "/profit/?" + q.Encode()
 	}
 	href := func(owner string, days int) string { return mkHref(owner, days, view.Grain, chosen, modes) }
@@ -450,6 +459,9 @@ func (app *Application) buildProfitView(ctx context.Context, userID int64, owner
 		[][2]string{{"efficiency", "Efficiency"}, {"fees", "Fee deep-dive"}}, modes.Eff)
 	view.BulLinks = modeLinks(func(m *profitModes, v string) { m.Bul = v },
 		[][2]string{{"abs", "Absolute ISK"}, {"pct", "Retention %"}}, modes.Bul)
+	view.IndustryLinks = modeLinks(func(m *profitModes, v string) { m.Industry = v },
+		[][2]string{{"", "All"}, {"manufacturing", "Manufacturing"}, {"reactions", "Reactions"}}, modes.Industry)
+	view.IndustryKind = modes.Industry
 	view.Owners = append(view.Owners, assetCharLink{Href: href("", view.Days), Name: "All your characters", Active: ownerParam == ""})
 	for _, ch := range chars {
 		o := strconv.FormatInt(ch.CharacterID, 10)
@@ -671,14 +683,29 @@ func (app *Application) attachNotExplained(ctx context.Context, view *profitView
 	}
 	start := make(map[int64]float64, len(typeIDs))
 	if len(typeIDs) > 0 {
-		rows, err := app.queries.ListMarketRegionStatsDailyFirstSince(ctx, db.ListMarketRegionStatsDailyFirstSinceParams{
-			RegionID: defaultMarketRegion, TypeIds: typeIDs, Since: fromDay,
-		})
-		if err != nil {
-			logging.Errorf("profit: price drift: %v", err)
+		if sinceDate, perr := time.Parse(time.DateOnly, fromDay); perr == nil {
+			if drows, derr := app.queries.ListMarketItemPriceDailyFirstSince(ctx, db.ListMarketItemPriceDailyFirstSinceParams{
+				RegionID: defaultMarketRegion, TypeIds: typeIDs, SinceDate: sinceDate,
+			}); derr == nil {
+				for _, r := range drows {
+					if r.Mark > 0 {
+						start[r.TypeID] = r.Mark
+					}
+				}
+			}
 		}
-		for _, r := range rows {
-			start[r.TypeID] = r.TypicalSell
+		if len(start) < len(typeIDs) {
+			rows, err := app.queries.ListMarketRegionStatsDailyFirstSince(ctx, db.ListMarketRegionStatsDailyFirstSinceParams{
+				RegionID: defaultMarketRegion, TypeIds: typeIDs, Since: fromDay,
+			})
+			if err != nil {
+				logging.Errorf("profit: price drift: %v", err)
+			}
+			for _, r := range rows {
+				if _, ok := start[r.TypeID]; !ok {
+					start[r.TypeID] = r.Mark
+				}
+			}
 		}
 	}
 	var drift float64
@@ -698,8 +725,8 @@ func (app *Application) attachNotExplained(ctx context.Context, view *profitView
 	view.NEUnaccounted, view.NEUnaccDir = signedISK(rest), dirOf(rest)
 }
 
-// attachProfitPositions marks the open positions at the house prices
-// in The Forge, through the stat pack loader.
+// attachProfitPositions values unsold open positions at flow-neutral Mark
+// from the unified pricing store (realized P&L stays on wallet tx/journal).
 func (app *Application) attachProfitPositions(ctx context.Context, view *profitView, kind string, ids []int64) error {
 	pos, err := app.queries.ListTradePositions(ctx, db.ListTradePositionsParams{OwnerKind: kind, OwnerIds: ids})
 	if err != nil || len(pos) == 0 {
@@ -709,7 +736,7 @@ func (app *Application) attachProfitPositions(ctx context.Context, view *profitV
 	for _, p := range pos {
 		typeIDs = append(typeIDs, p.TypeID)
 	}
-	packs, err := app.loadStatPacks(ctx, defaultMarketRegion, typeIDs)
+	prices, err := app.GetItemPrices(ctx, defaultMarketRegion, typeIDs)
 	if err != nil {
 		return err
 	}
@@ -718,19 +745,22 @@ func (app *Application) attachProfitPositions(ctx context.Context, view *profitV
 	for _, p := range pos {
 		row := profitPositionRow{TypeID: p.TypeID, Name: app.typeNameOrID(ctx, p.TypeID), Quantity: esi.FormatInt(p.Quantity), Cost: esi.FormatISK(p.Cost), qty: p.Quantity}
 		cost += p.Cost
-		if pk := packs[p.TypeID]; pk != nil {
-			price := resolveAppraisalPriceMode(pk.Own, pk.Estimate, pk.Fallback, now, module.AppraisalModeSell)
-			if price.ok {
-				v := price.unit * float64(p.Quantity)
+		if ip, ok := prices[p.TypeID]; ok {
+			// An open position is worth its estimated value.
+			unit := ip.Mark
+			if unit > 0 {
+				v := unit * float64(p.Quantity)
 				value += v
 				row.value = v
 				row.Value = esi.FormatISK(v)
 				row.Unrealized, row.Dir = signedISK(v-p.Cost), dirOf(v-p.Cost)
-				switch price.tier {
-				case module.AppraisalTierEstimate:
-					row.Source = "estimate"
-				case module.AppraisalTierFallback:
-					row.Source = fallbackSourceLabel + ", " + ageText(now, price.asOf)
+				switch ip.Source {
+				case "contract_history":
+					row.Source = "contract history"
+				case "outside_fallback":
+					row.Source = fallbackSourceLabel + ", " + ageText(now, ip.UpdatedAt)
+				case "build_cost":
+					row.Source = "build cost"
 				}
 			}
 		}

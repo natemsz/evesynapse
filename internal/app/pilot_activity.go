@@ -53,6 +53,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -102,6 +103,10 @@ func (app *Application) notePilotsEncountered(ids []int64) {
 	if !app.cfg.PilotBackfillEnabled() || len(ids) == 0 {
 		return
 	}
+	ids = slices.DeleteFunc(slices.Clone(ids), func(id int64) bool { return !plausibleCharacterID(id) })
+	if len(ids) == 0 {
+		return
+	}
 	app.pilotBackfill.offer(ids, func(id int64) {
 		logging.Warnf("pilot activity: backfill queue full; pilot %d waits for a later reading", id)
 	})
@@ -128,7 +133,10 @@ func (app *Application) runPilotBackfill(ctx context.Context) {
 		return
 	}
 	client := &http.Client{Timeout: 30 * time.Second}
-	app.pilotBackfill.drain(ctx, func(id int64) { app.backfillPilot(ctx, client, id) })
+	app.pilotBackfill.drain(ctx, func(id int64) {
+		app.waitWhileWarmingPaused(ctx)
+		app.backfillPilot(ctx, client, id)
+	})
 }
 
 // killInvolvementCutoff returns the moment kill involvement

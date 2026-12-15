@@ -8,12 +8,42 @@ INSERT INTO user_appraisals (user_id, input_text, input_hash, share_token, snaps
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
 RETURNING id;
 
+-- name: CountUserAppraisals :one
+SELECT COUNT(*) FROM user_appraisals
+WHERE user_id = $1;
+
 -- name: ListUserAppraisals :many
 SELECT id, user_id, created_at, input_text, input_hash, share_token, snapshot, total_value, priced_lines, total_lines, is_anonymous, last_viewed_at
 FROM user_appraisals
 WHERE user_id = $1
 ORDER BY id DESC
 LIMIT $2;
+
+-- name: ListUserAppraisalsBefore :many
+SELECT id, user_id, created_at, input_text, input_hash, share_token, snapshot, total_value, priced_lines, total_lines, is_anonymous, last_viewed_at
+FROM user_appraisals
+WHERE user_id = $1 AND id < sqlc.arg(before_id)::bigint
+ORDER BY id DESC
+LIMIT sqlc.arg(row_limit)::bigint;
+
+-- name: ListUserAppraisalsAfter :many
+SELECT id, user_id, created_at, input_text, input_hash, share_token, snapshot, total_value, priced_lines, total_lines, is_anonymous, last_viewed_at
+FROM user_appraisals
+WHERE user_id = $1 AND id > sqlc.arg(after_id)::bigint
+ORDER BY id ASC
+LIMIT sqlc.arg(row_limit)::bigint;
+
+-- name: HasNewerUserAppraisal :one
+SELECT EXISTS (
+    SELECT 1 FROM user_appraisals
+    WHERE user_id = $1 AND id > sqlc.arg(after_id)::bigint
+);
+
+-- name: HasOlderUserAppraisal :one
+SELECT EXISTS (
+    SELECT 1 FROM user_appraisals
+    WHERE user_id = $1 AND id < sqlc.arg(before_id)::bigint
+);
 
 -- name: GetUserAppraisal :one
 SELECT id, user_id, created_at, input_text, input_hash, share_token, snapshot, total_value, priced_lines, total_lines, is_anonymous, last_viewed_at
@@ -92,5 +122,9 @@ ON CONFLICT (user_id) DO UPDATE SET
 -- Pasted names arrive in whatever case the player typed; the
 -- SDE's canonical case comes back with the row.
 -- name: ListSDETypesByLowerNames :many
-SELECT type_id, name FROM sde_types
-WHERE lower(name) = ANY(sqlc.arg(names)::text[]);
+-- One type per pasted name: a name several types share (the Avatar titan
+-- and an unpublished Avatar) resolves to the published market type,
+-- never whichever row came back last.
+SELECT DISTINCT ON (lower(name)) type_id, name FROM sde_types
+WHERE lower(name) = ANY(sqlc.arg(names)::text[])
+ORDER BY lower(name), (market_group_id > 0) DESC, published DESC, type_id;

@@ -546,14 +546,9 @@ func (app *Application) killboardBoardStats(ctx context.Context, names *killName
 	return st, top
 }
 
-// scopedBiggestRow renders an entity's biggest kill. The
-// scoped queries rank on the PilotKillStats value basis (our
-// price, else zKillboard's figure), so a kill ranked on the
-// fallback figure shows that figure rather than nothing.
+// scopedBiggestRow renders an entity's biggest kill using our own
+// valuation only (never third-party zKillboard values).
 func scopedBiggestRow(names *killNames, k db.Kill) *killRow {
-	if !k.ValueOurs.Valid && k.ValueZkill.Valid {
-		k.ValueOurs = k.ValueZkill
-	}
 	row := names.row(k)
 	return &row
 }
@@ -646,6 +641,7 @@ type killAttackerRow struct {
 type killPageView struct {
 	Row           killRow
 	ShipGroup     string
+	ShipLinkHref  string // /items/type/<id>/ when the victim type is a player-ownable item
 	Damage        string
 	Points        int32
 	ValueFull     string
@@ -746,8 +742,15 @@ func (app *Application) killPageFor(ctx context.Context, names *killNames, k db.
 		}
 		v.Coverage = int(float64(k.ValueCoverage.Float64)*100 + 0.5)
 	}
-	if g, err := app.queries.ListTypeGroupNames(ctx, []int64{k.ShipTypeID}); err == nil && len(g) == 1 {
-		v.ShipGroup = g[0].Name
+	if t, err := app.queries.GetSDEType(ctx, k.ShipTypeID); err == nil {
+		catID := int64(-1)
+		if grp, gerr := app.queries.GetSDEGroup(ctx, t.GroupID); gerr == nil {
+			v.ShipGroup = grp.Name
+			catID = grp.CategoryID
+		}
+		if itemCanHaveContracts(t, catID) {
+			v.ShipLinkHref = "/items/type/" + idString(k.ShipTypeID) + "/"
+		}
 	}
 	if payload, err := app.queries.GetKillDetail(ctx, k.KillmailID); err == nil {
 		if km, ok := decodeKillDetail(payload); ok {
@@ -928,26 +931,34 @@ func (app *Application) fillKillDetail(ctx context.Context, names *killNames, v 
 	}
 }
 
-// killUnitPrices prices a kill's item types through the house
-// order, and reports the tier each price came from: a line
-// priced at the build-cost tier is stored with its tier so the
-// kill page can asterisk the value it feeds.
-func (app *Application) killUnitPrices(ctx context.Context, types map[int64]bool) (map[int64]float64, map[int64]string, error) {
+// killUnitPricesAtDate prices a kill's item types using immutable daily Mark
+// from market_item_price_daily on killTime's UTC date, falling back to
+// canonical ItemPrice for today before snapshot or thin/contract items.
+func (app *Application) killUnitPricesAtDate(ctx context.Context, types map[int64]bool, killTime time.Time) (map[int64]float64, map[int64]string, error) {
 	out := map[int64]float64{}
 	tiers := map[int64]string{}
-	lines := make([]module.AppraisalLine, 0, len(types))
-	for id := range types {
-		lines = append(lines, module.AppraisalLine{TypeID: id, Quantity: 1, Included: true})
+	if len(types) == 0 {
+		return out, tiers, nil
 	}
-	res, err := app.AppraiseLines(ctx, lines)
+	typeIDs := make([]int64, 0, len(types))
+	for id := range types {
+		typeIDs = append(typeIDs, id)
+	}
+	if killTime.IsZero() {
+		killTime = time.Now().UTC()
+	}
+	daily, err := app.GetDailyPricesAtDate(ctx, defaultMarketRegion, typeIDs, killTime)
 	if err != nil {
 		return out, tiers, err
 	}
-	for _, l := range res.Lines {
-		if l.Priced {
-			out[l.TypeID] = l.UnitPrice
-			tiers[l.TypeID] = l.Tier
+	for id, ip := range daily {
+		// ISK destroyed is the estimated value on the kill's day.
+		u := ip.Mark
+		if u <= 0 {
+			continue
 		}
+		out[id] = u
+		tiers[id] = pricingTierForItemPrice(ip, module.AppraisalModeMark)
 	}
 	return out, tiers, nil
 }
@@ -963,13 +974,22 @@ func (app *Application) warmKillNames(ctx context.Context) {
 	app.resolveEntityNames(ctx, ids)
 }
 
+const maxKillNameMisses = 8192
+
 // killNameBackedOff reports whether the ID was asked about
 // within the last hour and ESI had no answer for it.
 func (app *Application) killNameBackedOff(id int64) bool {
 	app.killNameMissesMu.Lock()
 	defer app.killNameMissesMu.Unlock()
 	t, bad := app.killNameMisses[id]
-	return bad && time.Since(t) < time.Hour
+	if !bad {
+		return false
+	}
+	if time.Since(t) >= time.Hour {
+		delete(app.killNameMisses, id)
+		return false
+	}
+	return true
 }
 
 // markKillNameMiss records that the ID was asked about and ESI
@@ -977,10 +997,32 @@ func (app *Application) killNameBackedOff(id int64) bool {
 func (app *Application) markKillNameMiss(id int64) {
 	app.killNameMissesMu.Lock()
 	defer app.killNameMissesMu.Unlock()
+	now := time.Now()
 	if app.killNameMisses == nil {
 		app.killNameMisses = map[int64]time.Time{}
 	}
-	app.killNameMisses[id] = time.Now()
+	if _, exists := app.killNameMisses[id]; !exists && len(app.killNameMisses) >= maxKillNameMisses {
+		for k, t := range app.killNameMisses {
+			if now.Sub(t) >= time.Hour {
+				delete(app.killNameMisses, k)
+			}
+		}
+		for len(app.killNameMisses) >= maxKillNameMisses {
+			var oldestKey int64
+			var oldestAt time.Time
+			first := true
+			for k, t := range app.killNameMisses {
+				if first || t.Before(oldestAt) {
+					oldestKey, oldestAt, first = k, t, false
+				}
+			}
+			if first {
+				break
+			}
+			delete(app.killNameMisses, oldestKey)
+		}
+	}
+	app.killNameMisses[id] = now
 }
 
 // resolveEntityNames settles a set of entity IDs into the shared

@@ -189,6 +189,51 @@ func TestPlanFacilityFactors(t *testing.T) {
 	}
 }
 
+// TestPlanReactionNodes pins a reaction formula inside a build: it
+// runs in the refinery (its own material and time factors, the
+// reaction cost index and tax), never takes ME, and saves nothing by
+// research, while the build structure's factors stay on the blueprint.
+func TestPlanReactionNodes(t *testing.T) {
+	src := fixturePlannerSource{
+		1001: {BlueprintTypeID: 2001, ProductTypeID: 1001, ProductQuantity: 1, TimeSeconds: 600,
+			Materials: []Material{{TypeID: 1003, Quantity: 2}}},
+		1003: {BlueprintTypeID: 2003, ProductTypeID: 1003, ProductQuantity: 200, TimeSeconds: 10800, Reaction: true,
+			Materials: []Material{{TypeID: 35, Quantity: 100}, {TypeID: 36, Quantity: 5}}},
+	}
+	res, err := Build(src, 1001, Input{
+		Runs:              100,
+		MEOverride:        map[int64]int{2003: 10},
+		FacilityMatFactor: 0.9702,
+		CostIndex:         0.02,
+		Adjusted:          map[int64]float64{35: 1000, 36: 10000, 1003: 50000},
+		Reaction:          ReactionFacility{MatFactor: 0.9736, TimeFactor: 0.4416, CostIndex: 0.05, Tax: 0.01},
+	})
+	if err != nil {
+		t.Fatalf("buildPlan: %v", err)
+	}
+	rx := findPlanNode(res.Root, 1003)
+	if rx == nil || rx.Blueprint == nil {
+		t.Fatal("reaction node not built")
+	}
+	// The widget needs ceil(2 x 100 x 0.9702) = 195 composites: one
+	// 200-unit run. Its inputs take the refinery's rounding.
+	if rx.RequiredQty != 195 || rx.Runs != 1 || rx.ME != 0 || rx.MESource != "reaction" {
+		t.Errorf("reaction node need/runs/ME/source = %d/%d/%d/%q, want 195/1/0/reaction", rx.RequiredQty, rx.Runs, rx.ME, rx.MESource)
+	}
+	if req, _ := leafQty(res.Root, 35); req != 98 {
+		t.Errorf("moon material = %d, want 98 (ceil 100 x 0.9736)", req)
+	}
+	if rx.TimeSeconds != 4770 {
+		t.Errorf("reaction time = %d, want 4770 (ceil 10800 x 0.4416)", rx.TimeSeconds)
+	}
+	if want := (100*1000.0 + 5*10000.0) * (0.05 + 0.01 + SCCSurcharge); math.Abs(rx.JobCost-want) > 1e-6 || !rx.JobKnown {
+		t.Errorf("reaction job cost = %v (known %v), want %v", rx.JobCost, rx.JobKnown, want)
+	}
+	if rx.ResearchSaving != 0 || !rx.ResearchKnown {
+		t.Errorf("reaction research saving = %v (known %v), want 0, known", rx.ResearchSaving, rx.ResearchKnown)
+	}
+}
+
 func TestPlanMEOverridesAtConsumingNode(t *testing.T) {
 	// ME 10 on the Widget blueprint: component need ceil(2×0.9)=2,
 	// mineral need ceil(10×0.9)=9, component branch unchanged.
@@ -618,5 +663,110 @@ func TestPlanResearchSaving(t *testing.T) {
 	}
 	if res.Root.ResearchKnown {
 		t.Error("root saving known without prices")
+	}
+}
+
+// TestPlanBuyVsBuildIncludesJobFeesAndOptimalChildren verifies that per-node
+// buy-vs-build counts installation fees and rolls up each child's optimal
+// (min of buy vs build) cost, so a high system cost index flips an expensive
+// sub-component to Buy instead of making Optimized worse than Buy Components.
+func TestPlanBuyVsBuildIncludesJobFeesAndOptimalChildren(t *testing.T) {
+	// Widget (1001) needs 2x Component (1002) + 10x Mineral (34).
+	// Component (1002) needs 5x Mineral (34).
+	// Mineral = 10 ISK -> Component materials = 100 ISK (for 2 runs).
+	// Component market buy = 55 each (110 ISK total): cheaper in materials (100 < 110),
+	// BUT with a 17% system cost index + 4% SCC (21% fee) on adjusted EIV = 100,
+	// component JobCost = 21 ISK -> true build cost = 121 ISK > 110 ISK buy!
+	prices := map[int64]esi.MarketPrice{
+		34:   {TypeID: 34, AveragePrice: 10},
+		1002: {TypeID: 1002, AveragePrice: 55},
+		1001: {TypeID: 1001, AveragePrice: 250},
+	}
+	adjusted := map[int64]float64{34: 10, 1002: 55}
+	res, err := Build(fixtureRecipes(), 1001, Input{
+		Runs: 1, Prices: prices, Adjusted: adjusted, CostIndex: 0.17,
+	})
+	if err != nil {
+		t.Fatalf("buildPlan: %v", err)
+	}
+	comp := findPlanNode(res.Root, 1002)
+	if comp == nil {
+		t.Fatal("component node missing")
+	}
+	// Component: 100 materials + 21 job fee = 121 build vs 110 buy -> delta = -11 (buy saves 11).
+	if !near(comp.BuildCost, 121) {
+		t.Errorf("component BuildCost = %v, want 121 (100 mat + 21 fee)", comp.BuildCost)
+	}
+	if !comp.BvBApplicable || comp.BvBDelta >= 0 || !near(comp.BvBDelta, -11) {
+		t.Errorf("component BvBDelta = %v (applicable=%v), want -11 (buy cheaper after fee)", comp.BvBDelta, comp.BvBApplicable)
+	}
+	// Root uses component's optimal BUY cost (110) + 10x mineral (100) + root job fee
+	// (EIV = 2*55 + 10*10 = 210, 21% fee = 44.10) = 254.10 vs 250 buy -> delta = -4.10.
+	wantRootBuild := 110.0 + 100.0 + 210.0*0.21
+	if !near(res.Root.BuildCost, wantRootBuild) {
+		t.Errorf("root BuildCost = %v, want %v (uses optimal bought child + root fee)", res.Root.BuildCost, wantRootBuild)
+	}
+	if !near(res.Root.BvBDelta, 250-wantRootBuild) {
+		t.Errorf("root BvBDelta = %v, want %v", res.Root.BvBDelta, 250-wantRootBuild)
+	}
+}
+
+func TestPlanDiamondDAGNoFalseCycleAndTrueCycle(t *testing.T) {
+	// Diamond DAG:
+	//   3001 Hull  <- 1x PartA(3002) + 1x PartB(3003)
+	//   3002 PartA <- 2x SharedSub(3004)
+	//   3003 PartB <- 3x SharedSub(3004)
+	//   3004 SharedSub <- 5x Mineral(34)
+	src := fixturePlannerSource{
+		3001: {BlueprintTypeID: 4001, ProductTypeID: 3001, ProductQuantity: 1, TimeSeconds: 600,
+			Materials: []Material{{TypeID: 3002, Quantity: 1}, {TypeID: 3003, Quantity: 1}}},
+		3002: {BlueprintTypeID: 4002, ProductTypeID: 3002, ProductQuantity: 1, TimeSeconds: 300,
+			Materials: []Material{{TypeID: 3004, Quantity: 2}}},
+		3003: {BlueprintTypeID: 4003, ProductTypeID: 3003, ProductQuantity: 1, TimeSeconds: 300,
+			Materials: []Material{{TypeID: 3004, Quantity: 3}}},
+		3004: {BlueprintTypeID: 4004, ProductTypeID: 3004, ProductQuantity: 1, TimeSeconds: 120,
+			Materials: []Material{{TypeID: 34, Quantity: 5}}},
+		1007: {BlueprintTypeID: 2006, ProductTypeID: 1007, ProductQuantity: 1, TimeSeconds: 10,
+			Materials: []Material{{TypeID: 1008, Quantity: 1}}},
+		1008: {BlueprintTypeID: 2007, ProductTypeID: 1008, ProductQuantity: 1, TimeSeconds: 10,
+			Materials: []Material{{TypeID: 1007, Quantity: 1}}},
+	}
+	prices := map[int64]esi.MarketPrice{34: {AveragePrice: 10}}
+
+	res, err := Build(src, 3001, Input{Runs: 1, Prices: prices})
+	if err != nil {
+		t.Fatalf("Build diamond: %v", err)
+	}
+	root := res.Root
+	sharedNodes := 0
+	Walk(root, func(n *Node) {
+		if n.Cycle {
+			t.Errorf("unexpected false cycle on type %d", n.TypeID)
+		}
+		if n.TypeID == 3004 {
+			sharedNodes++
+			if n.Blueprint == nil {
+				t.Errorf("shared sub-blueprint 3004 was not expanded as a build node")
+			}
+		}
+	})
+	if sharedNodes != 2 {
+		t.Fatalf("expected shared sub-blueprint 3004 to be built twice in diamond DAG, got %d", sharedNodes)
+	}
+
+	// True cycle: 1007 -> 1008 -> 1007 must still set Cycle = true.
+	cycRes, err := Build(src, 1007, Input{Runs: 1, Prices: prices})
+	if err != nil {
+		t.Fatalf("Build cycle: %v", err)
+	}
+	cycRoot := cycRes.Root
+	sawCycle := false
+	Walk(cycRoot, func(n *Node) {
+		if n.TypeID == 1007 && n.Cycle {
+			sawCycle = true
+		}
+	})
+	if !sawCycle {
+		t.Fatal("expected true cycle 1007 -> 1008 -> 1007 to mark Cycle = true")
 	}
 }

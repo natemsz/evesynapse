@@ -11,25 +11,19 @@ package app
 // feature, so it carries no contract fields: callers pass lines
 // in, totals come out (module.AppraisalLine / module.Appraisal).
 //
-// Every line prices in the house order (sell mode), from stored
-// data only:
-//  1. our own worth (the 7-day traded average kept inside the
-//     best buy and best sell), while the row is fresh;
-//  2. the stored true-value estimated sell;
-//  3. our own best sell, while the row is fresh;
-//  4. the Fuzzwork fallback's five-percent sell, inside its hard
-//     expiry, provenance and as-of attached;
-//  5. our own worth or best sell again however old (the floor
-//     rule: a stale own row still speaks, with its age, when the
-//     fallback is expired or absent);
-//  6. the stored build cost, then unpriced -- an honest gap.
-//     CCP's guide average is banned as a price source and is
-//     never consulted here.
+// Every line prices through the unified pricing store (GetItemPrices)
+// in this order, from stored data only:
+//  1. regional microstructure clamped price (Layer 1+2+3);
+//  2. The Forge hub microstructure reference;
+//  3. stored contract history (true_values est_sell, abyssal rolls,
+//     blueprint copy and researched original medians);
+//  4. outside aggregate fallback (Fuzzwork, 48h expiry, provenance shown);
+//  5. stale own row with age, or stored build cost, then unpriced.
+//     CCP's guide average is banned as a price source and is never used.
 //
-// Buy mode walks the buy orders for each line's quantity (an
-// instant sale), split averages the sell order with that walk,
-// and CostToBuy walks the sell orders instead (what the units
-// cost now); see depthWalk.
+// Buy mode walks the buy orders (instant sale), sell mode walks the
+// sell orders when CostToBuy is requested, mark uses flow-neutral fair
+// mark, and split averages clamped sell and buy via pricing.WalkBook.
 //
 // Abyssal (mutaplasmid) lines are the one step ahead of the
 // order: a line carrying a singleton item id with a stored
@@ -39,24 +33,19 @@ package app
 // falls through the order on its mutated type -- no market
 // exists for it, so it lands unpriced, an honest gap.
 //
-// Blueprint copy lines stand outside the order entirely: a
-// copy is not its original, and every type-level figure for
-// a blueprint type -- the swept typical, the fallback
-// median -- is the ORIGINAL's price, because originals are
-// what the market trades. A copy prices only from the
-// stored copy medians (schema 061: the median ask of
-// single-copy contracts for its type and runs, distilled
-// from our own corpus by refreshBlueprintCopyMedians below),
-// tier "copy_median", or it is unpriced. An original
-// blueprint line is an ordinary line: its typical is the
-// right price class and the order applies unchanged.
+// Blueprint copies and researched originals price through
+// GetBlueprintPrices (schema 211: market_blueprint_prices
+// evidence medians, concave/linear runs scaling, and
+// formula estimates). An unresearched original blueprint
+// line is an ordinary market item and follows the standard
+// ItemPrice order unchanged.
 // ---------------------------------------------------------------------------
 
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -64,7 +53,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
-	"github.com/jackc/pgx/v5"
+	"evesynapse/internal/pricing"
 )
 
 // appraisalRefreshAge is how old a stored appraisal may get
@@ -83,320 +72,46 @@ const appraisalBatchPerCycle = 400
 // due for the next cycle instead of stretching this one.
 const appraisalBudgetPerCycle = 20 * time.Second
 
-// copyMedianRefreshAge gates how often blueprint copy and
-// researched-original medians recompute from live contracts.
-const copyMedianRefreshAge = time.Hour
-
-// copyMedianMinSample is the thinnest corpus slice a stored
-// copy median may stand on -- the abyssal corpus's bucket
-// minimum, kept here too: below it a median is an anecdote,
-// and the copy stays unpriced instead.
-const copyMedianMinSample = 5
-
-// appraisalPrice is one type's resolved unit price: the
-// figure, the tier that spoke, and when that tier's figure was
-// current. ok is false when no tier could speak.
-type appraisalPrice struct {
-	unit float64
-	tier string
-	asOf time.Time
-	ok   bool
-}
-
-// copyMedianKey keys the stored copy medians: a blueprint
-// type and a copy's remaining runs. The medians stratify by
-// runs alone -- the corpus's copy listings are overwhelmingly
-// one efficiency grade, so per-efficiency strata would stand
-// on samples too thin to name a price.
-type copyMedianKey struct {
-	typeID int64
-	runs   int64
-}
-
-// resolveAppraisalPrice applies the house order to one type's
-// three stored rows (any may be nil). Pure, so the order and
-// the floor rule are testable without a database.
-func resolveAppraisalPrice(own *db.MarketRegionStat, tv *db.TrueValue, fb *db.MarketStatsFallback, now time.Time) appraisalPrice {
-	return resolveAppraisalPriceMode(own, tv, fb, now, module.AppraisalModeSell)
-}
-
-// typicalForMode reads one swept region row in a pricing
-// mode: its sell side, its buy side, or split between them.
-// A split with only one side uses that side and says so in
-// its tier. ok is false when the row has no usable side.
-func typicalForMode(own *db.MarketRegionStat, mode string) (appraisalPrice, bool) {
-	if own == nil {
-		return appraisalPrice{}, false
-	}
-	switch mode {
-	case module.AppraisalModeBuy:
-		if own.TypicalBuy > 0 {
-			return appraisalPrice{unit: own.TypicalBuy, tier: module.AppraisalTierTypicalBuy, asOf: own.UpdatedAt, ok: true}, true
+// blueprintKeyForAppraisalLine builds a pricing.BlueprintKey for a copy or
+// researched original line; returns false for ordinary items and unresearched BPOs.
+func blueprintKeyForAppraisalLine(ln module.AppraisalLine) (pricing.BlueprintKey, bool) {
+	if ln.BlueprintCopy {
+		var runs int32
+		if ln.Runs > 0 {
+			runs = int32(min(ln.Runs, int64(math.MaxInt32)))
 		}
-	case module.AppraisalModeSplit:
-		switch {
-		case own.TypicalSell > 0 && own.TypicalBuy > 0:
-			return appraisalPrice{unit: (own.TypicalSell + own.TypicalBuy) / 2, tier: module.AppraisalTierTypicalSplit, asOf: own.UpdatedAt, ok: true}, true
-		case own.TypicalSell > 0:
-			return appraisalPrice{unit: own.TypicalSell, tier: module.AppraisalTierTypicalSplitSell, asOf: own.UpdatedAt, ok: true}, true
-		case own.TypicalBuy > 0:
-			return appraisalPrice{unit: own.TypicalBuy, tier: module.AppraisalTierTypicalSplitBuy, asOf: own.UpdatedAt, ok: true}, true
-		}
-	default: // sell
-		if own.TypicalSell > 0 {
-			return appraisalPrice{unit: own.TypicalSell, tier: module.AppraisalTierTypical, asOf: own.UpdatedAt, ok: true}, true
-		}
+		return pricing.BlueprintKey{
+			TypeID: int32(ln.TypeID),
+			IsCopy: true,
+			Runs:   runs,
+			ME:     int16(ln.MaterialEfficiency),
+			TE:     int16(ln.TimeEfficiency),
+		}, true
 	}
-	return appraisalPrice{}, false
+	if ln.MaterialEfficiency > 0 || ln.TimeEfficiency > 0 {
+		return pricing.BlueprintKey{
+			TypeID: int32(ln.TypeID),
+			IsCopy: false,
+			Runs:   0,
+			ME:     int16(ln.MaterialEfficiency),
+			TE:     int16(ln.TimeEfficiency),
+		}, true
+	}
+	return pricing.BlueprintKey{}, false
 }
 
-// resolveAppraisalPriceMode is resolveAppraisalPrice in a pricing
-// mode. Sell keeps the sell order, buy reads only buy-side figures,
-// and split averages the two when both price.
-func resolveAppraisalPriceMode(own *db.MarketRegionStat, tv *db.TrueValue, fb *db.MarketStatsFallback, now time.Time, mode string) appraisalPrice {
-	switch mode {
-	case module.AppraisalModeBuy:
-		return resolveAppraisalBuy(own, fb, now)
-	case module.AppraisalModeSplit:
-		return splitAppraisalPrice(resolveAppraisalSell(own, tv, fb, now), resolveAppraisalBuy(own, fb, now))
-	}
-	return resolveAppraisalSell(own, tv, fb, now)
-}
-
-// resolveAppraisalSell is the sell-side order: fresh typical sell, the
-// stored estimate, the fallback's median sell, the stale typical sell
-// with its age, then build cost.
-func resolveAppraisalSell(own *db.MarketRegionStat, tv *db.TrueValue, fb *db.MarketStatsFallback, now time.Time) appraisalPrice {
-	fresh := own != nil && now.Sub(ownVerifiedAt(own)) < fallbackOwnFresh
-	if p, ok := worthPrice(own); ok && fresh {
-		return p
-	}
-	if tv != nil {
-		if est, ok := storedEstimate(*tv); ok {
-			return appraisalPrice{unit: est, tier: module.AppraisalTierEstimate, asOf: tv.ComputedAt, ok: true}
-		}
-	}
-	if p, ok := bestSellPrice(own); ok && fresh {
-		return p
-	}
-	if fb != nil && fb.FivepctSell > 0 && now.Sub(fb.SourceAsof) < fallbackHardExpiry {
-		return appraisalPrice{unit: fb.FivepctSell, tier: module.AppraisalTierFallback, asOf: fb.SourceAsof, ok: true}
-	}
-	// The floor rule: our own row, however old, still speaks when
-	// the fallback cannot -- and its as-of travels with it, so no
-	// reader mistakes it for fresh.
-	if p, ok := worthPrice(own); ok {
-		return p
-	}
-	if p, ok := bestSellPrice(own); ok {
-		return p
-	}
-	if tv != nil && tv.BuildCost > 0 {
-		return appraisalPrice{unit: tv.BuildCost, tier: module.AppraisalTierBuildCost, asOf: tv.ComputedAt, ok: true}
-	}
-	return appraisalPrice{tier: module.AppraisalTierUnpriced}
-}
-
-// worthPrice is a row's worth (schema 201): the 7-day traded average
-// kept inside the best buy and best sell, as of the row's sweep.
-func worthPrice(own *db.MarketRegionStat) (appraisalPrice, bool) {
-	if own == nil || !own.Worth.Valid || own.Worth.Float64 <= 0 {
-		return appraisalPrice{}, false
-	}
-	return appraisalPrice{unit: own.Worth.Float64, tier: module.AppraisalTierWorth, asOf: ownVerifiedAt(own), ok: true}, true
-}
-
-// bestSellPrice is a row's best sell, as of the row's sweep.
-func bestSellPrice(own *db.MarketRegionStat) (appraisalPrice, bool) {
-	if own == nil || own.BestSell <= 0 {
-		return appraisalPrice{}, false
-	}
-	return appraisalPrice{unit: own.BestSell, tier: module.AppraisalTierBestSell, asOf: ownVerifiedAt(own), ok: true}, true
-}
-
-// resolveAppraisalBuy is the buy-side order: fresh typical buy, the
-// fallback's median buy, the stale typical buy with its age, then
-// unpriced. The sell estimate and build cost never stand in: neither
-// is what an instant sale returns.
-func resolveAppraisalBuy(own *db.MarketRegionStat, fb *db.MarketStatsFallback, now time.Time) appraisalPrice {
-	if p, ok := typicalForMode(own, module.AppraisalModeBuy); ok && now.Sub(ownVerifiedAt(own)) < fallbackOwnFresh {
-		return p
-	}
-	if fb != nil && fb.MedianBuy > 0 && now.Sub(fb.SourceAsof) < fallbackHardExpiry {
-		return appraisalPrice{unit: fb.MedianBuy, tier: module.AppraisalTierFallback, asOf: fb.SourceAsof, ok: true}
-	}
-	if p, ok := typicalForMode(own, module.AppraisalModeBuy); ok {
-		return p
-	}
-	return appraisalPrice{tier: module.AppraisalTierUnpriced}
-}
-
-// splitAppraisalPrice averages the sell and buy results when both
-// price, with the older as-of: two typicals stay the typical split,
-// any other pair is our own price, named with Fuzzwork when it is one
-// half. Otherwise the side that priced speaks alone.
-func splitAppraisalPrice(sell, buy appraisalPrice) appraisalPrice {
-	switch {
-	case sell.ok && buy.ok:
-		p := appraisalPrice{unit: (sell.unit + buy.unit) / 2, asOf: sell.asOf, ok: true}
-		if buy.asOf.Before(p.asOf) {
-			p.asOf = buy.asOf
-		}
-		switch {
-		case sell.tier == module.AppraisalTierTypical && module.IsTypicalTier(buy.tier):
-			p.tier = module.AppraisalTierTypicalSplit
-		case sell.tier == module.AppraisalTierBuildCost:
-			// Keeps the build cost's asterisk wherever it is shown.
-			p.tier = module.AppraisalTierBuildCost
-		case sell.tier == module.AppraisalTierFallback || buy.tier == module.AppraisalTierFallback:
-			p.tier = module.AppraisalTierOwnFallbackSplit
-		default:
-			p.tier = module.AppraisalTierOwnSplit
-		}
-		return p
-	case sell.ok:
-		if sell.tier == module.AppraisalTierTypical {
-			sell.tier = module.AppraisalTierTypicalSplitSell
-		}
-		return sell
-	case buy.ok:
-		if buy.tier == module.AppraisalTierTypicalBuy {
-			buy.tier = module.AppraisalTierTypicalSplitBuy
-		}
-		return buy
-	}
-	return appraisalPrice{tier: module.AppraisalTierUnpriced}
-}
-
-// AppraiseLines prices a line list from stored data only: the
-// three pricing tables are read once per distinct type set,
-// and each line resolves through the house order. It is the
-// module.Deps seam the contracts module (and, later, the
-// appraisal tool) consumes; the worker's contract pass calls
-// it too.
+// AppraiseLines prices a line list at flow-neutral Mark in The Forge from
+// precomputed market_item_prices (plus per-instance abyssal, BPC, and
+// researched BPO resolvers).
 func (app *Application) AppraiseLines(ctx context.Context, lines []module.AppraisalLine) (module.Appraisal, error) {
-	return app.AppraiseLinesWithBasis(ctx, lines, module.AppraisalBasis{})
-}
-
-// depthOrder is one open order on one side of a book, for walking
-// a quantity through it.
-type depthOrder struct {
-	price  float64
-	volume int64
-}
-
-// depthBook is one side of one type's book, best order first: the
-// highest buy first on the buy side, the lowest sell first on the
-// sell side.
-type depthBook struct {
-	orders         []depthOrder
-	asOf           time.Time
-	sourceRegionID int64
-	storedCap      bool
-}
-
-// bookDepthOrders turns one side of a held book into walk order. A
-// held side is sorted by price ascending, so sells are already
-// cheapest first and buys are reversed to put the highest first.
-func bookDepthOrders(side []bookOrder, buy bool) []depthOrder {
-	orders := make([]depthOrder, len(side))
-	for i := range side {
-		o := side[i]
-		if buy {
-			o = side[len(side)-1-i]
-		}
-		orders[i] = depthOrder{price: o.Price, volume: o.VolumeRemain}
-	}
-	return orders
-}
-
-// walkDepth fills up to qty units against orders given best first:
-// selling into the buy side (what an instant sale gets) or buying
-// from the sell side (what the units cost now). Returns the total
-// ISK value of the filled units, the units filled (0..qty), and the
-// number of orders used.
-func walkDepth(orders []depthOrder, qty int64) (filledValue float64, filledQty int64, ordersUsed int) {
-	if qty <= 0 {
-		return 0, 0, 0
-	}
-	rem := qty
-	for _, o := range orders {
-		if rem <= 0 {
-			break
-		}
-		if o.price <= 0 || o.volume <= 0 {
-			continue
-		}
-		take := min(rem, o.volume)
-		filledValue += float64(take) * o.price
-		filledQty += take
-		ordersUsed++
-		rem -= take
-	}
-	return filledValue, filledQty, ordersUsed
-}
-
-// depthWalk walks qty units through one side of a book: the buy side
-// for an instant sale, the sell side for the cost to buy now. On the
-// buy side p.unit is the average price of the filled units; on the
-// sell side it is the cost of all qty units over qty, with any units
-// past the book priced at the highest sell walked (the planner's
-// walkSellCents uses the same rule). p.ok is false when nothing
-// filled, and note says how the fill went in the words the appraisal
-// shows beside the line.
-func depthWalk(bk depthBook, qty int64, buy bool) (p appraisalPrice, filled int64, note string) {
-	val, filled, used := walkDepth(bk.orders, qty)
-	if filled == 0 {
-		return appraisalPrice{}, 0, ""
-	}
-	tier, word := module.AppraisalTierSellDepth, "sell order"
-	if buy {
-		tier, word = module.AppraisalTierBuyDepth, "buy order"
-	}
-	if used != 1 {
-		word += "s"
-	}
-	p = appraisalPrice{unit: val / float64(filled), tier: tier, asOf: bk.asOf, ok: true}
-	if filled == qty {
-		return p, filled, fmt.Sprintf("Filled across %d %s", used, word)
-	}
-	across := fmt.Sprintf("%d %s", used, word)
-	if bk.storedCap && len(bk.orders) >= storedBookDepth {
-		across = fmt.Sprintf("top %d stored %s", used, word)
-	}
-	avgFilled := p.unit
-	rest := "unfilled"
-	if !buy {
-		// Every order was used, so the last valid one is the highest.
-		var highest float64
-		for _, o := range bk.orders {
-			if o.price > 0 && o.volume > 0 {
-				highest = o.price
-			}
-		}
-		p.unit = (val + float64(qty-filled)*highest) / float64(qty)
-		rest = "more priced at the highest sell, " + esi.FormatISK(highest) + " ISK"
-	}
-	return p, filled, fmt.Sprintf("Partial fill: %s of %s units filled across %s (%s ISK avg on filled); %s %s",
-		esi.FormatInt(filled), esi.FormatInt(qty), across, esi.FormatISK(avgFilled), esi.FormatInt(qty-filled), rest)
-}
-
-// loadBuyDepthBooks reads the buy side of typeIDs' books in
-// regionID, highest first; see loadDepthBooks.
-func (app *Application) loadBuyDepthBooks(ctx context.Context, regionID int64, typeIDs []int64) (map[int64]depthBook, error) {
-	return app.loadDepthBooks(ctx, regionID, typeIDs, true)
-}
-
-// loadSellDepthBooks reads the sell side of typeIDs' books in
-// regionID, lowest first; see loadDepthBooks.
-func (app *Application) loadSellDepthBooks(ctx context.Context, regionID int64, typeIDs []int64) (map[int64]depthBook, error) {
-	return app.loadDepthBooks(ctx, regionID, typeIDs, false)
+	return app.AppraiseLinesWithBasis(ctx, lines, module.AppraisalBasis{Mode: module.AppraisalModeMark})
 }
 
 // SellOrderDepth implements module.Deps: the sell side of typeIDs'
-// books in regionID, lowest price first (see loadDepthBooks).
+// books in regionID, lowest price first (held book in memory or
+// stored top orders in market_book_orders).
 func (app *Application) SellOrderDepth(ctx context.Context, regionID int64, typeIDs []int64) (map[int64][]module.BookLevel, error) {
-	books, err := app.loadSellDepthBooks(ctx, regionID, typeIDs)
+	books, err := app.loadPricingBookSlices(ctx, regionID, typeIDs, false)
 	if err != nil {
 		return nil, err
 	}
@@ -404,8 +119,8 @@ func (app *Application) SellOrderDepth(ctx context.Context, regionID int64, type
 	for id, bk := range books {
 		levels := make([]module.BookLevel, 0, len(bk.orders))
 		for _, o := range bk.orders {
-			if o.price > 0 && o.volume > 0 {
-				levels = append(levels, module.BookLevel{Price: o.price, Volume: o.volume})
+			if o.Price > 0 && o.VolumeRemain > 0 {
+				levels = append(levels, module.BookLevel{Price: o.Price, Volume: o.VolumeRemain})
 			}
 		}
 		if len(levels) > 0 {
@@ -415,88 +130,12 @@ func (app *Application) SellOrderDepth(ctx context.Context, regionID int64, type
 	return out, nil
 }
 
-// loadDepthBooks reads one side of typeIDs' books in regionID, best
-// order first, preferring the full in-memory swept book at any age
-// (asOf is its sweep time) and falling back to the top stored
-// orders in market_book_orders (storedCap set, so a walk that runs
-// out can say it saw only the stored depth). Global-market types
-// (PLEX) absent from regionID read from the global market book
-// under the same rule.
-func (app *Application) loadDepthBooks(ctx context.Context, regionID int64, typeIDs []int64, buy bool) (map[int64]depthBook, error) {
-	out := make(map[int64]depthBook, len(typeIDs))
-	if len(typeIDs) == 0 {
-		return out, nil
-	}
-	isBuy := int64(0)
-	if buy {
-		isBuy = 1
-	}
-	loadRegion := func(regID int64, ids []int64) error {
-		if hb := app.heldHubBook(regID); hb != nil {
-			for _, id := range ids {
-				tb := hb.types[id]
-				if tb == nil {
-					continue
-				}
-				side := tb.sells
-				if buy {
-					side = tb.buys
-				}
-				if len(side) == 0 {
-					continue
-				}
-				out[id] = depthBook{
-					orders:         bookDepthOrders(side, buy),
-					asOf:           hb.sweptAt,
-					sourceRegionID: regID,
-				}
-			}
-			return nil
-		}
-		rows, err := app.queries.ListMarketBookSideOrdersForTypes(ctx, db.ListMarketBookSideOrdersForTypesParams{
-			RegionID:   regID,
-			TypeIds:    ids,
-			IsBuyOrder: isBuy,
-		})
-		if err != nil {
-			return err
-		}
-		for _, r := range rows {
-			bk := out[r.TypeID]
-			bk.orders = append(bk.orders, depthOrder{price: r.Price, volume: r.VolumeRemain})
-			if r.UpdatedAt.After(bk.asOf) {
-				bk.asOf = r.UpdatedAt
-			}
-			bk.sourceRegionID = regID
-			bk.storedCap = true
-			out[r.TypeID] = bk
-		}
-		return nil
-	}
-	if err := loadRegion(regionID, typeIDs); err != nil {
-		return nil, fmt.Errorf("book depth: %w", err)
-	}
-	if globalMarketRegion != 0 && globalMarketRegion != regionID {
-		var missing []int64
-		for _, id := range typeIDs {
-			if _, ok := out[id]; !ok {
-				missing = append(missing, id)
-			}
-		}
-		if len(missing) > 0 {
-			if err := loadRegion(globalMarketRegion, missing); err != nil {
-				return nil, fmt.Errorf("global book depth: %w", err)
-			}
-		}
-	}
-	return out, nil
-}
-
 // AppraiseLinesWithBasis is AppraiseLines under a
-// user-selected basis: the hub region's stored typicals speak
-// in the chosen mode, and the percent modifier is applied on
-// top of every priced line. A hub with no stored typical for
-// a type never borrows another hub's: the line falls through
+// user-selected basis: the engine's prices at the hub region speak
+// in the chosen mode (estimated value, fill buy, fill sell or their
+// split), and the percent modifier is applied on top of every priced
+// line. A hub with no engine price for a type never borrows another
+// hub's: the line falls through
 // the remaining tiers for that hub or stays unpriced. The one
 // exception is not another hub at all: a type whose market
 // lives on ESI's global market (PLEX) has no hub book to
@@ -511,9 +150,9 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 	}
 	mode := basis.Mode
 	switch mode {
-	case module.AppraisalModeBuy, module.AppraisalModeSplit:
+	case module.AppraisalModeBuy, module.AppraisalModeSplit, module.AppraisalModeMark, module.AppraisalModeSell:
 	default:
-		mode = module.AppraisalModeSell
+		mode = module.AppraisalModeMark
 	}
 	pct := basis.Percent
 	if pct == 0 {
@@ -525,45 +164,76 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 	}
 	typeIDs := make([]int64, 0, len(lines))
 	seen := make(map[int64]bool, len(lines))
+	var bpKeys []pricing.BlueprintKey
 	for _, ln := range lines {
+		if bk, isBP := blueprintKeyForAppraisalLine(ln); isBP {
+			bpKeys = append(bpKeys, bk)
+			continue
+		}
 		if !seen[ln.TypeID] {
 			seen[ln.TypeID] = true
 			typeIDs = append(typeIDs, ln.TypeID)
 		}
 	}
-	// The stat pack loader reads the three pricing tables once
-	// for the distinct types, global-market rows included (see
-	// the basis doc above).
-	packs, err := app.loadStatPacks(ctx, regionID, typeIDs)
+	itemPrices, err := app.GetItemPrices(ctx, regionID, typeIDs)
 	if err != nil {
 		return out, fmt.Errorf("appraisal: %w", err)
 	}
-	own := make(map[int64]*db.MarketRegionStat, len(packs))
-	tvs := make(map[int64]*db.TrueValue, len(packs))
-	fbs := make(map[int64]*db.MarketStatsFallback, len(packs))
-	for id, p := range packs {
-		if p.Own != nil {
-			own[id] = p.Own
-		}
-		if p.Estimate != nil {
-			tvs[id] = p.Estimate
-		}
-		if p.Fallback != nil {
-			fbs[id] = p.Fallback
+	// A trade hub with no engine price of its own never borrows The
+	// Forge's (the engine's hub fallback serves regions without a hub):
+	// the line falls through the remaining tiers or stays unpriced.
+	if _, isHub := marketHubStations[regionID]; isHub && regionID != defaultMarketRegion {
+		for id, ip := range itemPrices {
+			if ip.Source == pricing.SourceHubMicrostructure {
+				delete(itemPrices, id)
+			}
 		}
 	}
-	// The books a line walks for its quantity: the sell side for the
-	// cost to buy now, the buy side for an instant sale (buy mode, and
-	// the buy half of split).
-	var books map[int64]depthBook
-	switch {
-	case basis.CostToBuy:
-		books, err = app.loadSellDepthBooks(ctx, regionID, typeIDs)
-	case mode == module.AppraisalModeBuy || mode == module.AppraisalModeSplit:
-		books, err = app.loadBuyDepthBooks(ctx, regionID, typeIDs)
+	var bpPrices map[pricing.BlueprintKey]pricing.ItemPrice
+	if len(bpKeys) > 0 {
+		bpPrices, err = app.GetBlueprintPrices(ctx, bpKeys)
+		if err != nil {
+			return out, fmt.Errorf("appraisal: blueprint prices: %w", err)
+		}
 	}
-	if err != nil {
-		return out, fmt.Errorf("appraisal: %w", err)
+
+	// Load order-book slices when walking is needed (CostToBuy, Buy/Split
+	// mode, or Appraisal slippage check when a line's qty exceeds nearby depth).
+	var sellBooks, buyBooks map[int64]pricingBookSlice
+	// Cost to buy always walks the asks for the quantity.
+	needSellBooks := basis.CostToBuy || mode == module.AppraisalModeSell || mode == module.AppraisalModeSplit
+	if !needSellBooks && mode == module.AppraisalModeMark {
+		for _, ln := range lines {
+			if ip, ok := itemPrices[ln.TypeID]; ok && ln.Quantity > pricing.TargetFillDepth(ip.DailyVolume14d) {
+				needSellBooks = true
+				break
+			}
+		}
+	}
+	if needSellBooks {
+		sellBooks, err = app.loadPricingBookSlices(ctx, regionID, typeIDs, false)
+		if err != nil {
+			return out, fmt.Errorf("appraisal: sell books: %w", err)
+		}
+	}
+	if mode == module.AppraisalModeBuy || mode == module.AppraisalModeSplit {
+		buyBooks, err = app.loadPricingBookSlices(ctx, regionID, typeIDs, true)
+		if err != nil {
+			return out, fmt.Errorf("appraisal: buy books: %w", err)
+		}
+	}
+	buyTargets := make(map[int64]pricing.BuyTarget, 2)
+	buyTarget := func(srcRegionID int64) pricing.BuyTarget {
+		reg := srcRegionID
+		if reg == 0 {
+			reg = regionID
+		}
+		if t, ok := buyTargets[reg]; ok {
+			return t
+		}
+		t := app.buyWalkTarget(ctx, reg)
+		buyTargets[reg] = t
+		return t
 	}
 
 	// Stored abyssal estimates for the singleton lines: a
@@ -589,81 +259,43 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 		}
 	}
 
-	// Stored copy medians for the blueprint copy lines: a
-	// copy prices from its type-and-runs median or not at
-	// all, so the rows are read once for the copy lines'
-	// distinct types and keyed by (type, runs). A copy row
-	// can never carry runs 0, so a line with unknown runs
-	// simply keys no median and stays unpriced.
-	copyMedians := map[copyMedianKey]*db.BlueprintCopyMedian{}
-	{
-		copyTypes := make([]int64, 0, len(lines))
-		seenCopy := make(map[int64]bool, len(lines))
-		for _, ln := range lines {
-			if ln.BlueprintCopy && !seenCopy[ln.TypeID] {
-				seenCopy[ln.TypeID] = true
-				copyTypes = append(copyTypes, ln.TypeID)
-			}
-		}
-		if len(copyTypes) > 0 {
-			cmRows, err := app.queries.ListBlueprintCopyMediansForTypes(ctx, copyTypes)
-			if err != nil {
-				return out, fmt.Errorf("appraisal: copy medians: %w", err)
-			}
-			for i := range cmRows {
-				copyMedians[copyMedianKey{cmRows[i].TypeID, cmRows[i].Runs}] = &cmRows[i]
-			}
-		}
-	}
-
-	// Stored research medians for the researched originals: a
-	// researched blueprint prices from its exact (type, ME, TE)
-	// median, ahead of the market's unresearched figure.
-	type researchKey struct{ typeID, me, te int64 }
-	research := map[researchKey]db.BlueprintResearchMedian{}
-	{
-		var ids []int64
-		seenRes := map[int64]bool{}
-		for _, ln := range lines {
-			if !ln.BlueprintCopy && (ln.MaterialEfficiency > 0 || ln.TimeEfficiency > 0) && !seenRes[ln.TypeID] {
-				seenRes[ln.TypeID] = true
-				ids = append(ids, ln.TypeID)
-			}
-		}
-		if len(ids) > 0 {
-			rows, err := app.queries.ListBlueprintResearchMediansForTypes(ctx, ids)
-			if err != nil {
-				return out, fmt.Errorf("appraisal: research medians: %w", err)
-			}
-			for _, r := range rows {
-				research[researchKey{r.TypeID, r.Me, r.Te}] = r
-			}
-		}
-	}
-
-	now := time.Now().UTC()
+	var tvMap map[int64]db.TrueValue
+	tvLoaded := false
 	for _, ln := range lines {
 		al := module.AppraisedLine{
 			TypeID: ln.TypeID, Quantity: ln.Quantity, ItemID: ln.ItemID,
 			Included: ln.Included, Tier: module.AppraisalTierUnpriced,
 		}
-		researched := !ln.BlueprintCopy && (ln.MaterialEfficiency > 0 || ln.TimeEfficiency > 0)
-		rm, hasResearch := research[researchKey{ln.TypeID, ln.MaterialEfficiency, ln.TimeEfficiency}]
-		if researched && hasResearch {
-			al.UnitPrice = rm.MedianPrice
-			al.LineValue = al.UnitPrice * float64(ln.Quantity)
-			al.Tier = module.AppraisalTierResearchMedian
-			al.AsOf = rm.ComputedAt
-			al.Priced = true
-			al.SampleCount = rm.SampleCount
-		} else if ln.BlueprintCopy {
-			if cm, ok := copyMedians[copyMedianKey{ln.TypeID, ln.Runs}]; ok {
-				al.UnitPrice = cm.MedianPrice
-				al.LineValue = al.UnitPrice * float64(ln.Quantity)
-				al.Tier = module.AppraisalTierCopyMedian
-				al.AsOf = cm.ComputedAt
+		bk, isBP := blueprintKeyForAppraisalLine(ln)
+		researched := isBP && !ln.BlueprintCopy
+		if isBP {
+			if bp, ok := bpPrices[bk]; ok {
+				u := bp.Mark
+				al.UnitPrice = u
+				al.LineValue = u * float64(ln.Quantity)
+				al.AsOf = bp.UpdatedAt
 				al.Priced = true
-				al.SampleCount = cm.SampleCount
+				al.SampleCount = int64(bp.Samples)
+				al.EstimateBasis = bp.Note
+				al.SellPrice = bp.Mark
+				al.MarkPrice = bp.Mark
+				al.Source = bp.Source
+				al.Confidence = bp.Confidence
+				al.Evidence = bp.Evidence
+				switch bp.Source {
+				case pricing.SourceBlueprintMedian:
+					if ln.BlueprintCopy {
+						al.Tier = module.AppraisalTierCopyMedian
+					} else {
+						al.Tier = module.AppraisalTierResearchMedian
+					}
+				case pricing.SourceBlueprintRunsEstimate:
+					al.Tier = module.AppraisalTierCopyRunsEstimate
+				default:
+					al.Tier = module.AppraisalTierBlueprintFormula
+				}
+			} else if researched {
+				al.ResearchUnmatched = true
 			}
 		} else if ab, ok := abyssalByItem[ln.ItemID]; ok && ln.ItemID > 0 {
 			al.UnitPrice = ab.EstValue.Float64
@@ -671,66 +303,250 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 			al.Tier = module.AppraisalTierAbyssal
 			al.AsOf = ab.ScoredAt.Time
 			al.Priced = true
-		} else {
-			sell := func() appraisalPrice {
-				return resolveAppraisalSell(own[ln.TypeID], tvs[ln.TypeID], fbs[ln.TypeID], now)
+			al.SellPrice = ab.EstValue.Float64
+			al.MarkPrice = ab.EstValue.Float64
+			al.Source = pricing.SourceContractHistory
+			al.Confidence = pricing.ConfidenceFallback
+			al.Evidence = pricing.EvidenceEstimate
+		} else if ip, hasIP := itemPrices[ln.TypeID]; hasIP || len(sellBooks[ln.TypeID].orders) > 0 || len(buyBooks[ln.TypeID].orders) > 0 {
+			if hasIP {
+				// The executable prices at the hub (Bid, Ask), never the
+				// blended references.
+				al.BuyPrice = ip.Bid
+				al.SellPrice = ip.Ask
+				al.MarkPrice = ip.Mark
+				al.RawBestBuy = ip.RawBestBuy
+				al.RawBestSell = ip.RawBestSell
+				al.FlowAlpha = ip.FlowAlpha
+				al.Confidence = ip.Confidence
+				al.Source = ip.Source
+				if int64(ip.RegionID) != 0 && int64(ip.RegionID) != regionID {
+					al.SourceRegionID = int64(ip.RegionID)
+				}
 			}
-			buy := func() appraisalPrice {
-				return resolveAppraisalBuy(own[ln.TypeID], fbs[ln.TypeID], now)
+			qty := max(ln.Quantity, 1)
+			formatWalkNote := func(w pricing.BookWalkResult, sl pricingBookSlice, isBuy bool) string {
+				if w.FilledQty == 0 {
+					return ""
+				}
+				word := "sell order"
+				if isBuy {
+					word = "buy order"
+				}
+				if w.OrdersUsed != 1 {
+					word += "s"
+				}
+				if w.UnfilledQty == 0 {
+					base := fmt.Sprintf("Filled across %d %s", w.OrdersUsed, word)
+					if w.SlippagePct > 0.02 {
+						base += fmt.Sprintf(" (%.1f%% depth slippage)", w.SlippagePct*100)
+					}
+					return base
+				}
+				across := fmt.Sprintf("%d %s", w.OrdersUsed, word)
+				if sl.storedCap && len(sl.orders) >= storedBookDepth {
+					across = fmt.Sprintf("top %d stored %s", w.OrdersUsed, word)
+				}
+				rest := "unfilled"
+				if !isBuy && w.WorstUnitPrice > 0 {
+					rest = "more priced at the highest sell, " + esi.FormatISK(w.WorstUnitPrice) + " ISK"
+				}
+				return fmt.Sprintf("Partial fill: %s of %s units filled across %s (%s ISK avg on filled); %s %s",
+					esi.FormatInt(w.FilledQty), esi.FormatInt(w.RequestedQty), across, esi.FormatISK(w.AvgUnitPrice), esi.FormatInt(w.UnfilledQty), rest)
 			}
-			bk := books[ln.TypeID]
-			walked, filled, note := depthWalk(bk, max(ln.Quantity, 1), !basis.CostToBuy)
-			var p appraisalPrice
-			value := -1.0 // -1: the unit price times the quantity
+
 			switch {
-			case basis.CostToBuy && walked.ok:
-				p = walked
-			case basis.CostToBuy:
-				p, note = sell(), "Nothing on sale in this region"
-			case mode == module.AppraisalModeBuy && walked.ok:
-				// An instant sale gets only what the buy orders
-				// take: units past them stay unpriced.
-				p = walked
-				value = walked.unit * float64(min(filled, ln.Quantity))
-				if ln.Quantity > 0 {
-					p.unit = value / float64(ln.Quantity)
+			case hasIP && ip.NoMarket:
+				// No real market (the engine's one rule): every mode
+				// prices the estimated value, the true value where the
+				// contracts give one. The hub's lowball bids and stray
+				// asks are not its price; they ride as a note.
+				if ip.Mark > 0 {
+					al.UnitPrice = ip.Mark
+					al.LineValue = ip.Mark * float64(ln.Quantity)
+					al.Tier = pricingTierForItemPrice(ip, module.AppraisalModeMark)
+					al.AsOf = ip.UpdatedAt
+					al.Priced = true
+				}
+				al.DepthNote = pricing.BookNote(ip.BidBest, ip.AskBest)
+			case basis.CostToBuy || mode == module.AppraisalModeSell:
+				// Cost to buy: walk the hub's sell orders for the
+				// quantity. A thin joke ask far above the value is not
+				// what the item costs: the value stands instead.
+				sl := sellBooks[ln.TypeID]
+				noMarket := hasIP && pricing.IsAskSpike(ip)
+				var w pricing.BookWalkResult
+				var total float64
+				if !noMarket {
+					w, total = pricing.WalkBookWithFallback(sl.orders, "sell", qty, ip.Mark, buyTarget(sl.sourceRegionID))
+				}
+				if w.FilledQty > 0 {
+					al.UnitPrice = total / float64(qty)
+					al.LineValue = al.UnitPrice * float64(ln.Quantity)
+					al.Tier = module.AppraisalTierSellDepth
+					al.AsOf = sl.asOf
+					al.Priced = true
+					al.SlippagePct = w.SlippagePct
+					al.DepthNote = formatWalkNote(w, sl, false)
+					if sl.sourceRegionID != 0 && sl.sourceRegionID != regionID {
+						al.SourceRegionID = sl.sourceRegionID
+					}
+				} else if hasIP && !noMarket && ip.Ask > 0 {
+					// No book read for the type here: the engine's
+					// depth-weighted Ask at the hub.
+					al.UnitPrice = ip.Ask
+					al.LineValue = ip.Ask * float64(ln.Quantity)
+					al.Tier = pricingTierForItemPrice(ip, module.AppraisalModeSell)
+					al.AsOf = ip.UpdatedAt
+					al.Priced = true
+				} else if hasIP && ip.Mark > 0 {
+					al.UnitPrice = ip.Mark
+					al.LineValue = ip.Mark * float64(ln.Quantity)
+					al.Tier = pricingTierForItemPrice(ip, module.AppraisalModeMark)
+					al.AsOf = ip.UpdatedAt
+					al.Priced = true
+					al.DepthNote = "Nothing on sale at the hub: estimated value"
+					if noMarket {
+						al.DepthNote = pricing.JoinNotes("Joke ask at the hub: estimated value", pricing.BookNote(0, ip.AskBest))
+					}
 				}
 			case mode == module.AppraisalModeBuy:
-				p, note = buy(), "No open buy orders in this region"
+				sl := buyBooks[ln.TypeID]
+				w := pricing.WalkBook(sl.orders, "buy", qty, buyTarget(sl.sourceRegionID))
+				if w.FilledQty > 0 {
+					al.LineValue = w.TotalISK
+					if ln.Quantity > 0 {
+						al.UnitPrice = w.TotalISK / float64(ln.Quantity)
+					} else {
+						al.UnitPrice = w.AvgUnitPrice
+					}
+					al.Tier = module.AppraisalTierBuyDepth
+					al.AsOf = sl.asOf
+					al.Priced = true
+					al.SlippagePct = w.SlippagePct
+					al.DepthNote = formatWalkNote(w, sl, true)
+					if sl.sourceRegionID != 0 && sl.sourceRegionID != regionID {
+						al.SourceRegionID = sl.sourceRegionID
+					}
+				} else if hasIP && len(sl.orders) == 0 && ip.Bid > 0 {
+					// No book read for the type here: the engine's
+					// instant-sale price at the hub.
+					al.UnitPrice = ip.Bid
+					al.LineValue = ip.Bid * float64(ln.Quantity)
+					al.Tier = pricingTierForItemPrice(ip, module.AppraisalModeBuy)
+					al.AsOf = ip.UpdatedAt
+					al.Priced = true
+				} else if hasIP && ip.Mark > 0 {
+					// Nothing to sell into at the hub: the line takes its
+					// estimated value, labeled, rather than no price.
+					al.UnitPrice = ip.Mark
+					al.LineValue = ip.Mark * float64(ln.Quantity)
+					al.Tier = pricingTierForItemPrice(ip, module.AppraisalModeMark)
+					al.AsOf = ip.UpdatedAt
+					al.Priced = true
+					al.DepthNote = "No usable buy orders at the hub: estimated value"
+				}
 			case mode == module.AppraisalModeSplit:
-				b := buy()
-				if walked.ok {
-					b = walked
-				} else {
-					note = ""
+				// Halfway between what buying the quantity costs (the
+				// walked sell orders, or the value where the hub has no
+				// real market) and what selling it fetches (the walked
+				// buy orders).
+				// With no book read for the type, each side takes the
+				// engine's hub price (Ask, Bid), as the other modes do.
+				var sellU, buyU float64
+				noMarket := hasIP && pricing.IsAskSpike(ip)
+				if ss := sellBooks[ln.TypeID]; !noMarket {
+					if w := pricing.WalkBook(ss.orders, "sell", qty, buyTarget(ss.sourceRegionID)); w.FilledQty > 0 {
+						sellU = w.AvgUnitPrice
+					} else if hasIP && len(ss.orders) == 0 {
+						sellU = ip.Ask
+					}
 				}
-				p = splitAppraisalPrice(sell(), b)
-			default:
-				p = sell()
-			}
-			if p.ok {
-				al.UnitPrice, al.LineValue = p.unit, p.unit*float64(ln.Quantity)
-				if value >= 0 {
-					al.LineValue = value
+				if sellU <= 0 && hasIP {
+					sellU = ip.Mark
 				}
-				al.Tier, al.AsOf, al.Priced = p.tier, p.asOf, true
+				sl := buyBooks[ln.TypeID]
+				if w := pricing.WalkBook(sl.orders, "buy", qty, buyTarget(sl.sourceRegionID)); w.FilledQty > 0 {
+					buyU = w.AvgUnitPrice
+					al.SlippagePct = w.SlippagePct
+					al.DepthNote = formatWalkNote(w, sl, true)
+				} else if hasIP && len(sl.orders) == 0 {
+					buyU = ip.Bid
+				}
 				switch {
-				case (p.tier == module.AppraisalTierBuyDepth || p.tier == module.AppraisalTierSellDepth) && bk.sourceRegionID != 0 && bk.sourceRegionID != regionID:
-					al.SourceRegionID = bk.sourceRegionID
-				case module.IsTypicalTier(p.tier):
-					if row := own[ln.TypeID]; row != nil && row.RegionID != regionID {
-						// The price spoke from another region's book
-						// (the global market's, per the fill above):
-						// the line carries that provenance so no
-						// reader words it as the basis hub's price.
-						al.SourceRegionID = row.RegionID
+				case sellU > 0 && buyU > 0:
+					al.UnitPrice = (sellU + buyU) / 2.0
+					al.Tier = module.AppraisalTierOwnSplit
+					if ip.Source == pricing.SourceOutsideFallback {
+						al.Tier = module.AppraisalTierOwnFallbackSplit
+					} else if ip.Source == pricing.SourceBuildCost {
+						al.Tier = module.AppraisalTierBuildCost
+					}
+					al.Priced = true
+				case sellU > 0:
+					al.UnitPrice = sellU
+					al.Tier = pricingTierForItemPrice(ip, module.AppraisalModeSell)
+					al.Priced = true
+				case buyU > 0:
+					al.UnitPrice = buyU
+					al.Tier = pricingTierForItemPrice(ip, module.AppraisalModeBuy)
+					al.Priced = true
+				}
+				if al.Priced {
+					al.LineValue = al.UnitPrice * float64(ln.Quantity)
+					al.AsOf = ip.UpdatedAt
+				}
+			default: // AppraisalModeMark: the estimated value
+				u := ip.Mark
+				if u > 0 {
+					al.UnitPrice = u
+					al.LineValue = u * float64(ln.Quantity)
+					al.Tier = pricingTierForItemPrice(ip, module.AppraisalModeMark)
+					al.AsOf = ip.UpdatedAt
+					al.Priced = true
+					if sl := sellBooks[ln.TypeID]; len(sl.orders) > 0 && qty > pricing.TargetFillDepth(ip.DailyVolume14d) {
+						w := pricing.WalkBook(sl.orders, "sell", qty, buyTarget(sl.sourceRegionID))
+						al.SlippagePct = w.SlippagePct
+						al.DepthNote = formatWalkNote(w, sl, false)
 					}
 				}
 			}
-			al.DepthNote = note
+			// The engine's word on the value (no real market and what it
+			// rests on, an NPC seed, trades standing in for an empty
+			// book) leads the line's note in every mode.
+			if hasIP && al.Priced {
+				al.DepthNote = pricing.JoinNotes(pricing.ValueNote(ip), al.DepthNote)
+			}
 		}
-		if researched && al.Tier != module.AppraisalTierResearchMedian {
-			al.ResearchUnmatched = true
+		if al.Priced && (al.Tier == module.AppraisalTierEstimate || (al.Tier == module.AppraisalTierOwnSplit && al.Source == pricing.SourceContractHistory)) {
+			if !tvLoaded {
+				tvMap = app.storedTrueValues(ctx)
+				tvLoaded = true
+			}
+			if tv, ok := tvMap[al.TypeID]; ok {
+				if tv.SellSamples >= 2 {
+					al.SampleCount = tv.SellSamples
+					// The engine's no-market note already names the
+					// contract basis; the line says it once.
+					if !strings.HasPrefix(al.DepthNote, pricing.NoMarketNote) {
+						al.EstimateBasis = trueValueBasis(tv)
+					}
+				}
+				al.Evidence = tvEvidenceLevel(tv.SellSource)
+			} else {
+				al.Evidence = pricing.EvidenceEstimate
+			}
+		} else if al.Priced && al.Evidence == "" {
+			switch al.Tier {
+			case module.AppraisalTierSellDepth, module.AppraisalTierBuyDepth,
+				module.AppraisalTierWorth, module.AppraisalTierFillBuy, module.AppraisalTierFillSell,
+				module.AppraisalTierRetiredTypical, module.AppraisalTierRetiredTypicalBuy,
+				module.AppraisalTierRetiredTypicalSplit, module.AppraisalTierRetiredTypicalSplitSell,
+				module.AppraisalTierRetiredTypicalSplitBuy, module.AppraisalTierOwnSplit:
+				al.Evidence = pricing.EvidenceOrderBook
+			default:
+				al.Evidence = pricing.EvidenceEstimate
+			}
 		}
 		if al.Priced && pct != 100 {
 			al.UnitPrice *= pct / 100
@@ -756,7 +572,7 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 
 // appraisalTierMix stamps what a contract's appraisal is made
 // of: the count of priced lines per tier, in house-order
-// sequence ("typical:4,fallback:1"), empty when nothing
+// sequence ("sell_depth:4,fallback:1"), empty when nothing
 // priced. The detail page words it for readers.
 func appraisalTierMix(lines []module.AppraisedLine) string {
 	counts := map[string]int{}
@@ -766,7 +582,7 @@ func appraisalTierMix(lines []module.AppraisedLine) string {
 		}
 	}
 	var parts []string
-	for _, tier := range []string{module.AppraisalTierWorth, module.AppraisalTierBestSell, module.AppraisalTierTypical, module.AppraisalTierTypicalBuy, module.AppraisalTierTypicalSplit, module.AppraisalTierTypicalSplitSell, module.AppraisalTierTypicalSplitBuy, module.AppraisalTierBuyDepth, module.AppraisalTierSellDepth, module.AppraisalTierEstimate, module.AppraisalTierAbyssal, module.AppraisalTierCopyMedian, module.AppraisalTierResearchMedian, module.AppraisalTierOwnSplit, module.AppraisalTierFallback, module.AppraisalTierOwnFallbackSplit} {
+	for _, tier := range []string{module.AppraisalTierWorth, module.AppraisalTierFillBuy, module.AppraisalTierFillSell, module.AppraisalTierRetiredTypical, module.AppraisalTierRetiredTypicalBuy, module.AppraisalTierRetiredTypicalSplit, module.AppraisalTierRetiredTypicalSplitSell, module.AppraisalTierRetiredTypicalSplitBuy, module.AppraisalTierBuyDepth, module.AppraisalTierSellDepth, module.AppraisalTierEstimate, module.AppraisalTierAbyssal, module.AppraisalTierCopyMedian, module.AppraisalTierCopyRunsEstimate, module.AppraisalTierResearchMedian, module.AppraisalTierBlueprintFormula, module.AppraisalTierOwnSplit, module.AppraisalTierFallback, module.AppraisalTierOwnFallbackSplit} {
 		if n := counts[tier]; n > 0 {
 			parts = append(parts, fmt.Sprintf("%s:%d", tier, n))
 		}
@@ -886,13 +702,14 @@ func (app *Application) appraiseOnePublicContract(ctx context.Context, contractI
 	if err != nil {
 		return err
 	}
-	// The deal is judged on what the items cost to buy now: each
-	// line's quantity walks The Forge's sell orders, and items with
-	// no market keep their estimates (abyssal, copy and research
-	// medians price before any walk). res stays the worth-based value
-	// the pages show.
 	cost, err := app.AppraiseLinesWithBasis(ctx, lines, module.AppraisalBasis{
 		RegionID: module.TheForgeRegionID, Mode: module.AppraisalModeSell, Percent: 100, CostToBuy: true,
+	})
+	if err != nil {
+		return err
+	}
+	buyFloor, err := app.AppraiseLinesWithBasis(ctx, lines, module.AppraisalBasis{
+		RegionID: module.TheForgeRegionID, Mode: module.AppraisalModeBuy, Percent: 100,
 	})
 	if err != nil {
 		return err
@@ -904,25 +721,62 @@ func (app *Application) appraiseOnePublicContract(ctx context.Context, contractI
 	}
 	defer tx.Rollback(ctx)
 	q := db.New(tx)
+	linesP := db.UpdatePublicContractItemAppraisalsParams{
+		RecordIds:  make([]int64, len(items)),
+		Priced:     make([]bool, len(items)),
+		UnitPrices: make([]float64, len(items)),
+		LineValues: make([]float64, len(items)),
+		PriceAsofs: make([]time.Time, len(items)),
+		PriceTiers: make([]string, len(items)),
+	}
 	for i, it := range items {
 		al := res.Lines[i]
-		params := db.UpdatePublicContractItemAppraisalParams{
-			RecordID: it.RecordID, PriceTier: al.Tier,
-		}
+		linesP.RecordIds[i], linesP.PriceTiers[i] = it.RecordID, al.Tier
 		if al.Priced {
-			params.UnitPrice = sql.NullFloat64{Float64: al.UnitPrice, Valid: true}
-			params.LineValue = sql.NullFloat64{Float64: al.LineValue, Valid: true}
-			params.PriceAsof = sql.NullTime{Time: al.AsOf, Valid: true}
-		}
-		if err := q.UpdatePublicContractItemAppraisal(ctx, params); err != nil {
-			return fmt.Errorf("store line %d: %w", it.RecordID, err)
+			linesP.Priced[i] = true
+			linesP.UnitPrices[i], linesP.LineValues[i], linesP.PriceAsofs[i] = al.UnitPrice, al.LineValue, al.AsOf
 		}
 	}
+	if len(items) > 0 {
+		if err := q.UpdatePublicContractItemAppraisals(ctx, linesP); err != nil {
+			return fmt.Errorf("store %d lines: %w", len(items), err)
+		}
+	}
+	// Deal score compares the ask against the cost to buy the same items
+	// on the market (cost: walked sell orders, or the estimated value
+	// where there is no real market; Nate 2026-12-03); buyFloor records
+	// what they sell for now beside it. Deal evidence is the weakest
+	// pricing evidence rank across the priced lines (included + wanted).
+	// Abyssal lines never weaken it: a contract whose only priced lines
+	// are abyssal is an abyssal deal.
 	ratio, hasRatio := appraisalDealRatio(contract, cost)
+	dealEvidence := ""
+	if hasRatio {
+		abyssal := false
+		for _, al := range res.Lines {
+			if !al.Priced {
+				continue
+			}
+			if al.Tier == module.AppraisalTierAbyssal {
+				abyssal = true
+				continue
+			}
+			dealEvidence = pricing.WeakestEvidence(dealEvidence, al.Evidence)
+		}
+		switch {
+		case dealEvidence != "":
+		case abyssal:
+			dealEvidence = pricing.DealEvidenceAbyssal
+		default:
+			dealEvidence = pricing.EvidenceEstimate
+		}
+	}
 	params := db.UpdatePublicContractAppraisalParams{
 		ContractID: contractID, OfferedValue: res.OfferedValue, WantValue: res.WantValue,
 		OfferedCost: cost.OfferedValue, WantCost: cost.WantValue,
-		PricedLines: int64(res.PricedOffered), TotalLines: int64(res.OfferedLines),
+		OfferedBuy: buyFloor.OfferedValue, WantBuy: buyFloor.WantValue,
+		DealEvidence: dealEvidence,
+		PricedLines:  int64(res.PricedOffered), TotalLines: int64(res.OfferedLines),
 		TierMix: appraisalTierMix(res.Lines), PricedAt: now,
 	}
 	if hasRatio {
@@ -932,95 +786,4 @@ func (app *Application) appraiseOnePublicContract(ctx context.Context, contractI
 		return fmt.Errorf("store contract appraisal: %w", err)
 	}
 	return tx.Commit(ctx)
-}
-
-// refreshBlueprintCopyMedians is the worker pass behind the
-// copy-median tier (schema 061): it recomputes the stored
-// medians from the live corpus at most once per
-// copyMedianRefreshAge. Returns the number of (type, runs)
-// rows stored, and 0 when the stored rows are still fresh.
-func (app *Application) refreshBlueprintCopyMedians(ctx context.Context) int {
-	stamp, err := app.queries.GetBlueprintCopyMediansStamp(ctx)
-	switch {
-	case err == nil:
-		if time.Since(stamp) < copyMedianRefreshAge {
-			return 0
-		}
-	case !errors.Is(err, pgx.ErrNoRows):
-		logging.Errorf("worker: copy medians: stamp: %v", err)
-		return 0
-	}
-	n, err := app.recomputeBlueprintCopyMedians(ctx, time.Now().UTC())
-	if err != nil {
-		logging.Errorf("worker: copy medians: %v", err)
-		return 0
-	}
-	return n
-}
-
-// recomputeBlueprintCopyMedians distills the live corpus
-// into the stored medians in one replace-all transaction:
-// single-line item exchanges whose one stored line is an
-// included copy with known runs, asked above zero, grouped
-// by type and runs, at or over the minimum sample (the
-// candidate query carries the shape and the gate). A
-// contract's own ask is one listing among its group's; at
-// the minimum sample the median stands on the group, not on
-// any one listing, so no anti-anchoring machinery rides
-// along. The corpus holds only live contracts (a row leaves
-// when its contract does), so a group that falls under the
-// sample simply stops being stored, and its copies fall back
-// to honestly unpriced on the next reprice.
-func (app *Application) recomputeBlueprintCopyMedians(ctx context.Context, now time.Time) (int, error) {
-	cands, err := app.queries.ListBlueprintCopyMedianCandidates(ctx, copyMedianMinSample)
-	if err != nil {
-		return 0, fmt.Errorf("candidates: %w", err)
-	}
-	tx, err := app.pool.Begin(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("begin copy median store: %w", err)
-	}
-	defer tx.Rollback(ctx)
-	q := db.New(tx)
-	if err := q.DeleteBlueprintCopyMedians(ctx); err != nil {
-		return 0, fmt.Errorf("clear stored medians: %w", err)
-	}
-	stored := 0
-	for _, c := range cands {
-		if !c.Runs.Valid {
-			continue // the candidate query filters runs in; belt and braces
-		}
-		if err := q.InsertBlueprintCopyMedian(ctx, db.InsertBlueprintCopyMedianParams{
-			TypeID: c.TypeID, Runs: c.Runs.Int64, MedianPrice: c.MedianPrice,
-			SampleCount: c.SampleCount, ComputedAt: now,
-		}); err != nil {
-			return 0, fmt.Errorf("store median %d/%d: %w", c.TypeID, c.Runs.Int64, err)
-		}
-		stored++
-	}
-	// Researched originals (schema 108), from the same corpus at the
-	// same minimum sample, replaced in the same transaction.
-	research, err := q.ListBlueprintResearchMedianCandidates(ctx, copyMedianMinSample)
-	if err != nil {
-		return 0, fmt.Errorf("research candidates: %w", err)
-	}
-	if err := q.DeleteBlueprintResearchMedians(ctx); err != nil {
-		return 0, fmt.Errorf("clear research medians: %w", err)
-	}
-	for _, c := range research {
-		if !c.Me.Valid || !c.Te.Valid {
-			continue
-		}
-		if err := q.InsertBlueprintResearchMedian(ctx, db.InsertBlueprintResearchMedianParams{
-			TypeID: c.TypeID, Me: c.Me.Int64, Te: c.Te.Int64, MedianPrice: c.MedianPrice,
-			SampleCount: c.SampleCount, ComputedAt: now,
-		}); err != nil {
-			return 0, fmt.Errorf("store research median %d/%d/%d: %w", c.TypeID, c.Me.Int64, c.Te.Int64, err)
-		}
-		stored++
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return 0, fmt.Errorf("commit copy medians: %w", err)
-	}
-	return stored, nil
 }

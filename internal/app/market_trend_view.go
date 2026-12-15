@@ -20,6 +20,8 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/markethistory"
+	"evesynapse/internal/pricing"
 	"evesynapse/internal/tradefees"
 )
 
@@ -34,11 +36,14 @@ func newTrendFigure(v sql.NullFloat64) trendFigure {
 	if !v.Valid || math.IsNaN(v.Float64) || math.IsInf(v.Float64, 0) {
 		return trendFigure{}
 	}
+	rounded := math.Round(v.Float64*10) / 10
+	if rounded == 0 {
+		return trendFigure{Text: "0.0%"}
+	}
 	f := trendFigure{Text: fmt.Sprintf("%+.1f%%", v.Float64)}
-	switch rounded := math.Round(v.Float64*10) / 10; {
-	case rounded > 0:
+	if rounded > 0 {
 		f.Dir = "up"
-	case rounded < 0:
+	} else {
 		f.Dir = "down"
 	}
 	return f
@@ -46,12 +51,19 @@ func newTrendFigure(v sql.NullFloat64) trendFigure {
 
 // statSideRow is one side of the book as the statistics table shows it.
 type statSideRow struct {
-	Label                                  string
-	Side                                   string // "sell" or "buy", for the live feed's in-place updates
-	Typical, Average, Best, Far, Edge, Dev string
-	Orders, Volume                         string
-	Has                                    bool
-	Chg1, Chg7, Chg30                      trendFigure
+	Label      string
+	Side       string // "sell" or "buy"
+	Has        bool   // the side has orders in the region
+	Best       string // the hub's best order (AskBest / BidBest)
+	Near       string // compact depth within 5% of hub best (e.g. "1.84 B (33)")
+	NearFull   string // full depth text for tooltip ("1,837,418,652 units in 33 orders")
+	Orders     string // orders on the side across the whole region
+	Volume     string // compact units on the side across the whole region
+	VolumeFull string // full unit count for tooltip
+	// The best now against the hub's daily best 1, 7 and 30 days back,
+	// stored at the sweep (market_value_moves ask_chg_* / bid_chg_*,
+	// schema 222).
+	Chg1, Chg7, Chg30 trendFigure
 }
 
 // bookDepthBar is one day's order count for one side of the book,
@@ -62,32 +74,66 @@ type bookDepthBar struct {
 	Title      string
 }
 
-// bookTrendChart is the daily typical sell and buy over the stored
-// days, as SVG geometry. With Extended set (the account's
-// book_depth switch), it also carries the daily best sell and buy
-// as dashed lines, the band between them, a depth strip of the
-// per-day order counts, and the daily spread percent series.
+// bookDay is one day of the book chart's input: its two lines (Sell
+// over Buy), the value line, and the day's order counts and units.
+// The item page's order book history fills Sell and Buy with the hub's
+// best sell and best buy (market_region_stats_daily ask_best and
+// bid_best, schema 221) and Value with the estimated value's daily
+// close; the basket page fills Sell with its worth at estimated value
+// and Buy with what it sells for now.
+type bookDay struct {
+	Day                                          string
+	Sell, Buy, Value                             float64
+	SellOrders, BuyOrders, SellVolume, BuyVolume int64
+}
+
+// bookDaysFromStats maps the stored daily rows to the order book
+// history's input: the hub's best prices and the value close.
+func bookDaysFromStats(rows []db.ListMarketRegionStatsDailyRecentRow) []bookDay {
+	out := make([]bookDay, len(rows))
+	for i, r := range rows {
+		out[i] = bookDay{Day: r.Day, Sell: r.AskBest, Buy: r.BidBest, Value: r.Mark,
+			SellOrders: r.SellOrders, BuyOrders: r.BuyOrders, SellVolume: r.SellVolume, BuyVolume: r.BuyVolume}
+	}
+	return out
+}
+
+// degenerateBookDay reports a day whose best buy is a joke bid
+// (pricing.DegenerateBidRatio of the value, else of the best sell): no
+// spread is drawn or quoted for it.
+func degenerateBookDay(r bookDay) bool {
+	ref := r.Value
+	if ref <= 0 {
+		ref = r.Sell
+	}
+	return ref > 0 && r.Buy < pricing.DegenerateBidRatio*ref
+}
+
+// bookTrendChart is the daily best sell and best buy at the hub and
+// the estimated value's daily close over the stored days, as SVG
+// geometry. With Extended set (the account's book_depth switch), it
+// also carries the band between the two best prices, a depth strip of
+// the per-day order counts, and the daily spread percent series.
 type bookTrendChart struct {
 	Width, Height int
 	SellPoints    string
 	BuyPoints     string
+	ValuePoints   string // the estimated value's daily close (mark), the engine's line
 	High, Low     string // axis labels, ISK
 	First, Last   string // date labels
 	Days          int
 
-	Extended       bool
-	BestSellPoints string
-	BestBuyPoints  string
-	BandPoints     string // polygon between the two best lines
-	DepthWidth     int
-	DepthHeight    int
-	DepthBars      []bookDepthBar
-	DepthMax       string // the depth strip's top count, formatted
-	SpreadWidth    int
-	SpreadHeight   int
-	SpreadPoints   string
-	SpreadHigh     string // axis labels, percent
-	SpreadLow      string
+	Extended     bool
+	BandPoints   string // polygon between the two best lines
+	DepthWidth   int
+	DepthHeight  int
+	DepthBars    []bookDepthBar
+	DepthMax     string // the depth strip's top count, formatted
+	SpreadWidth  int
+	SpreadHeight int
+	SpreadPoints string
+	SpreadHigh   string // axis labels, percent
+	SpreadLow    string
 
 	// The price plot's marks and words (drawn at its own aspect, like
 	// the price history chart, so labels stay crisp): a point per day
@@ -95,6 +141,7 @@ type bookTrendChart struct {
 	// tip (every figure that day), value gridlines and date labels.
 	SellDots   []bookDot
 	BuyDots    []bookDot
+	ValueDots  []bookDot
 	Hits       []pfHit
 	PriceTicks []bookTick
 	DateTicks  []bookTick
@@ -115,12 +162,25 @@ type statPackView struct {
 	NoOrders     bool // no row, and a sweep of the region is current: the item has no orders there
 	Age          string
 	Source       string        // "Global PLEX market" on a global-book row
+	HubScope     string        // where the hub figures come from ("Jita 4-4")
 	Sides        []statSideRow // sell side, then buy side
-	Volatility   string        // "3.2% a day", "" under seven daily returns
-	HistoryDays  int64
-	TradedPerDay string // 30-day average traded volume, "" when none recorded
-	Chart        *bookTrendChart
-	Changes      []marketChangeRow // the change feed for this type and region (schema 106)
+	BuySideEmpty bool          // the best buy is a joke bid (pricing.BuySideEmpty)
+	// The estimated value's change against its daily close 1, 7 and 30
+	// days back (market_value_moves).
+	ValueChg1, ValueChg7, ValueChg30 trendFigure
+	MATrend                          trendFigure // VWAP (7d) against VWAP (30d)
+	HoldDays                         int64       // days of the last 7 that 7d VWAP held on that side of 30d
+	Signal                           string      // momentum against the book price (markethistory.ReadValueTrend)
+	VsValue                          trendFigure // credibility-weighted book price against VWAP (7d)
+	BookPrice                        string      // credibility-weighted book price, ISK, "" when none
+	Volatility                       string      // "3.2%": the one volatility figure (swing_30d), "" when none
+	ValueNow                         string      // the estimated value, ISK, "" when none
+	Read                             string      // a short rule-based read of trend, value and risk (marketRead), "" when too little data
+	HistoryDays                      int64
+	TradedPerDay                     string // compact 30-day average traded volume, "" when none recorded
+	TradedPerDayFull                 string // full 30-day average traded volume for tooltip
+	Chart                            *bookTrendChart
+	Changes                          []marketChangeRow // the change feed for this type and region (schema 106)
 }
 
 const bookTrendDays = 90
@@ -148,29 +208,73 @@ func (app *Application) attachStatPack(ctx context.Context, item *marketItem, vi
 	if p.FromGlobal {
 		view.Source = "Global PLEX market"
 	}
-	sell := statSideRow{
-		Label: "Sell orders", Side: "sell", Has: own.SellOrders > 0,
-		Typical: esi.FormatISK(own.TypicalSell), Average: esi.FormatISK(own.SellAvg),
-		Best: esi.FormatISK(own.BestSell), Far: esi.FormatISK(own.SellMax),
-		Edge: esi.FormatISK(own.SellP5), Dev: esi.FormatISK(own.SellStddev),
-		Orders: esi.FormatInt(own.SellOrders), Volume: esi.FormatInt(own.SellVolume),
-		Chg1: newTrendFigure(own.SellChg1d), Chg7: newTrendFigure(own.SellChg7d), Chg30: newTrendFigure(own.SellChg30d),
+	// The hub figures are the engine's (the same as the cards above);
+	// the order and unit counts are the whole region's from the sweep.
+	view.HubScope = item.HubScope
+	ip, hasIP := app.GetItemPrice(ctx, item.RegionID, item.TypeID)
+	if hasIP && int64(ip.RegionID) != item.RegionID {
+		hasIP = false
 	}
-	buy := statSideRow{
-		Label: "Buy orders", Side: "buy", Has: own.BuyOrders > 0,
-		Typical: esi.FormatISK(own.TypicalBuy), Average: esi.FormatISK(own.BuyAvg),
-		Best: esi.FormatISK(own.BestBuy), Far: esi.FormatISK(own.BuyMin),
-		Edge: esi.FormatISK(own.BuyP5), Dev: esi.FormatISK(own.BuyStddev),
-		Orders: esi.FormatInt(own.BuyOrders), Volume: esi.FormatInt(own.BuyVolume),
-		Chg1: newTrendFigure(own.BuyChg1d), Chg7: newTrendFigure(own.BuyChg7d), Chg30: newTrendFigure(own.BuyChg30d),
+	isk := func(v float64) string {
+		if v <= 0 {
+			return "—"
+		}
+		return esi.FormatISK(v)
+	}
+	compactNear := func(units int64, orders int) string {
+		if orders <= 0 || units <= 0 {
+			return ""
+		}
+		return iskCompact(float64(units)) + " (" + strconv.Itoa(orders) + ")"
+	}
+	sell := statSideRow{Label: "Sell orders", Side: "sell", Has: own.SellOrders > 0,
+		Best: "—", Orders: esi.FormatInt(own.SellOrders), Volume: iskCompact(float64(own.SellVolume)), VolumeFull: esi.FormatInt(own.SellVolume)}
+	buy := statSideRow{Label: "Buy orders", Side: "buy", Has: own.BuyOrders > 0,
+		Best: "—", Orders: esi.FormatInt(own.BuyOrders), Volume: iskCompact(float64(own.BuyVolume)), VolumeFull: esi.FormatInt(own.BuyVolume)}
+	if hasIP {
+		sell.Best, sell.Near, sell.NearFull = isk(ip.AskBest), compactNear(ip.AskNearVol, ip.AskNearOrders), nearDepthText(ip.AskNearVol, ip.AskNearOrders)
+		buy.Best, buy.Near, buy.NearFull = isk(ip.BidBest), compactNear(ip.BidNearVol, ip.BidNearOrders), nearDepthText(ip.BidNearVol, ip.BidNearOrders)
+		view.BuySideEmpty = pricing.BuySideEmpty(ip)
 	}
 	view.Sides = []statSideRow{sell, buy}
-	if own.Volatility30d.Valid {
-		view.Volatility = fmt.Sprintf("%.1f%% a day", own.Volatility30d.Float64)
+	var (
+		swing   = own.Volatility30d
+		sig     string
+		vsValue sql.NullFloat64
+		valBand sql.NullFloat64
+	)
+	if mv, err := app.queries.ListMarketValueMovesForTypes(ctx, db.ListMarketValueMovesForTypesParams{
+		RegionID: own.RegionID, TypeIds: []int64{item.TypeID},
+	}); err != nil {
+		logging.Errorf("market: value moves for type %d: %v", item.TypeID, err)
+	} else if len(mv) > 0 {
+		view.ValueChg1, view.ValueChg7, view.ValueChg30 = newTrendFigure(mv[0].Chg1d), newTrendFigure(mv[0].Chg7d), newTrendFigure(mv[0].Chg30d)
+		if !swing.Valid {
+			swing = mv[0].Swing30d
+		}
+		sig, vsValue, valBand = mv[0].Signal, mv[0].VsValuePct, mv[0].ValueBand
+		view.Sides[0].Chg1, view.Sides[0].Chg7, view.Sides[0].Chg30 = newTrendFigure(mv[0].AskChg1d), newTrendFigure(mv[0].AskChg7d), newTrendFigure(mv[0].AskChg30d)
+		view.Sides[1].Chg1, view.Sides[1].Chg7, view.Sides[1].Chg30 = newTrendFigure(mv[0].BidChg1d), newTrendFigure(mv[0].BidChg7d), newTrendFigure(mv[0].BidChg30d)
+	}
+	if swing.Valid {
+		view.Volatility = fmt.Sprintf("%.1f%%", swing.Float64)
+	}
+	view.MATrend = newTrendFigure(own.MaTrendPct)
+	view.HoldDays = own.MoverHoldDays
+	if hasIP && ip.Mark > 0 {
+		view.ValueNow = esi.FormatISK(ip.Mark)
+		if spot := ip.SpotPrice(); spot > 0 {
+			view.BookPrice = esi.FormatISK(spot)
+		}
+		view.Signal = sig
+		view.VsValue = newTrendFigure(vsValue)
+		view.Read = marketRead(ip.SpotPrice(), own.TradedAvg7d, own.TradedAvg30d, ip.AskBest, own.MaTrendPct, swing,
+			sig, vsValue, valBand, pricing.BuySideEmpty(ip), own.AvgDailyVolume30d)
 	}
 	view.HistoryDays = own.HistoryDays
 	if own.AvgDailyVolume30d > 0 {
-		view.TradedPerDay = esi.FormatInt(int64(math.Round(own.AvgDailyVolume30d)))
+		view.TradedPerDay = iskCompact(own.AvgDailyVolume30d)
+		view.TradedPerDayFull = esi.FormatInt(int64(math.Round(own.AvgDailyVolume30d)))
 	}
 	// The book chart's read window: with the account's book_depth
 	// switch on, the chart set follows the item page's shared range
@@ -199,7 +303,69 @@ func (app *Application) attachStatPack(ctx context.Context, item *marketItem, vi
 	} else {
 		broker, salesTax = app.tradeRatesNoStation(viewer)
 	}
-	view.Chart = buildBookChart(rows, extended, broker, salesTax)
+	view.Chart = buildBookChart(bookDaysFromStats(rows), extended, broker, salesTax)
+}
+
+// bestMoves is a hub best price now against its stored daily best 1,
+// 7 and 30 days back: the day itself, else up to 2 days earlier, so a
+// day the sweep missed does not blank the figure. skip leaves out days
+// whose figure is no price (a joke bid). Empty until the history holds
+// the day (hub bests are stored from schema 221 on).
+// marketRead words a short read of where the item stands, from rules
+// over stored figures (no model): the trend (VWAP (7d) against VWAP
+// (30d)), the estimated value as the anchor (recent trades against
+// it), the Best Sell against both, and the risk (volatility, buyers,
+// volume). "" when there is no trade history to read.
+func marketRead(value, vwap7, vwap30, bestSell float64, trend, swing sql.NullFloat64, signal string, vsValue, valueBand sql.NullFloat64, noBuyers bool, dailyVol float64) string {
+	if !vsValue.Valid || !valueBand.Valid {
+		return ""
+	}
+	tr := trend.Float64
+	if !trend.Valid && vwap7 > 0 && vwap30 > 0 {
+		tr = (vwap7 - vwap30) / vwap30 * 100
+	}
+	vt := markethistory.ValueTrend{Label: signal, Trend: tr, Gap: vsValue.Float64, Band: valueBand.Float64, HasTrend: signal != ""}
+	anchor := "the book price is in line with VWAP (7d)"
+	switch {
+	case vt.Gap > vt.Band:
+		anchor = fmt.Sprintf("the book price is %.1f%% above VWAP (7d)", vt.Gap)
+	case vt.Gap < -vt.Band:
+		anchor = fmt.Sprintf("the book price is %.1f%% under VWAP (7d)", -vt.Gap)
+	}
+	var out []string
+	switch vt.Label {
+	case "Stretched":
+		out = append(out, fmt.Sprintf("Uptrend running ahead of trades: VWAP (7d) is %.1f%% above VWAP (30d) and %s, so the move may be stretched.", vt.Trend, anchor))
+	case "Supported":
+		out = append(out, fmt.Sprintf("Uptrend backed by trades: VWAP (7d) is %.1f%% above VWAP (30d) and %s.", vt.Trend, anchor))
+	case "Pullback":
+		out = append(out, fmt.Sprintf("Uptrend with the price pulled back: VWAP (7d) is %.1f%% above VWAP (30d) and %s.", vt.Trend, anchor))
+	case "Rebound":
+		out = append(out, fmt.Sprintf("Downtrend with the price bouncing: VWAP (7d) is %.1f%% under VWAP (30d) and %s.", -vt.Trend, anchor))
+	case "Discount":
+		out = append(out, fmt.Sprintf("Downtrend into a discount: VWAP (7d) is %.1f%% under VWAP (30d) and %s.", -vt.Trend, anchor))
+	case "Falling":
+		out = append(out, fmt.Sprintf("Downtrend: VWAP (7d) is %.1f%% under VWAP (30d), %s.", -vt.Trend, anchor))
+	case "Range":
+		out = append(out, "Range-bound: VWAP (7d) is within 2% of VWAP (30d), "+anchor+".")
+	default:
+		out = append(out, "Against recent trades, "+anchor+".")
+	}
+	switch {
+	case bestSell > 1.1*vwap7 && bestSell > 1.1*value:
+		out = append(out, fmt.Sprintf("Best Sell is %.1f%% above recent trades, a premium that tends to revert.", (bestSell-vwap7)/vwap7*100))
+	case noBuyers:
+		out = append(out, "No real buy orders at the hub.")
+	}
+	switch {
+	case swing.Valid && swing.Float64 >= 8:
+		out = append(out, fmt.Sprintf("Volatile: Volatility (30d) is %.1f%%.", swing.Float64))
+	case dailyVol > 0 && dailyVol < 5:
+		out = append(out, fmt.Sprintf("Thin: about %s units trade a day.", esi.FormatInt(int64(math.Round(dailyVol)))))
+	case swing.Valid && swing.Float64 <= 1.5:
+		out = append(out, fmt.Sprintf("Steady: Volatility (30d) is %.1f%%.", swing.Float64))
+	}
+	return strings.Join(out, " ")
 }
 
 // buildBookTrendChart shapes the daily rows into two polylines on a
@@ -207,7 +373,7 @@ func (app *Application) attachStatPack(ctx context.Context, item *marketItem, vi
 // per-day spread tips read the raw gap: the basket value chart
 // reuses this shape for holdings, not for a round trip at a
 // station, and its gap is not a trade spread.
-func buildBookTrendChart(rows []db.ListMarketRegionStatsDailyRecentRow) *bookTrendChart {
+func buildBookTrendChart(rows []bookDay) *bookTrendChart {
 	return buildBookChart(rows, false, 0, 0)
 }
 
@@ -217,7 +383,7 @@ func buildBookTrendChart(rows []db.ListMarketRegionStatsDailyRecentRow) *bookTre
 // broker and salesTax are the round-trip rates for the viewer at
 // the region hub's station; the spread series and the per-day
 // spread tips are net of them.
-func buildBookChart(rows []db.ListMarketRegionStatsDailyRecentRow, extended bool, broker, salesTax float64) *bookTrendChart {
+func buildBookChart(rows []bookDay, extended bool, broker, salesTax float64) *bookTrendChart {
 	if len(rows) < 2 {
 		return nil
 	}
@@ -228,24 +394,44 @@ func buildBookChart(rows []db.ListMarketRegionStatsDailyRecentRow, extended bool
 			lo, hi = math.Min(lo, v), math.Max(hi, v)
 		}
 	}
+	// The scale follows the estimated value when the rows carry it: a
+	// best price within 3 times of the value's range widens it, one
+	// further out (a joke ask or bid) is drawn clipped at the edge
+	// instead of flattening every other line. Without values the best
+	// prices set the scale.
+	vlo, vhi := math.Inf(1), math.Inf(-1)
 	for _, r := range rows {
-		consider(r.TypicalSell)
-		consider(r.TypicalBuy)
-		if extended {
-			consider(r.BestSell)
-			consider(r.BestBuy)
+		if r.Value > 0 {
+			vlo, vhi = math.Min(vlo, r.Value), math.Max(vhi, r.Value)
+		}
+	}
+	hasValue := !math.IsInf(vlo, 0)
+	near := func(v float64) bool { return !hasValue || (v >= vlo/3 && v <= vhi*3) }
+	for _, r := range rows {
+		consider(r.Value)
+		if near(r.Sell) {
+			consider(r.Sell)
+		}
+		if near(r.Buy) {
+			consider(r.Buy)
 		}
 	}
 	if math.IsInf(lo, 0) {
 		return nil
 	}
-	if hi == lo {
+	// A flat series, or one whose ends differ only by float rounding
+	// (an averaged value a unit in the last place apart), gets a
+	// visible band around it.
+	if hi-lo <= math.Abs(hi)*1e-9 {
 		hi, lo = hi*1.01+1, lo*0.99
 	}
 	n := len(rows)
 	x := func(i int) float64 { return padX + float64(i)*float64(w-2*padX)/float64(n-1) }
-	y := func(v float64) float64 { return padTop + (hi-v)/(hi-lo)*float64(h-padTop-padBottom) }
-	line := func(pick func(db.ListMarketRegionStatsDailyRecentRow) float64) string {
+	y := func(v float64) float64 {
+		v = math.Max(lo, math.Min(hi, v)) // a far best price clips at the edge
+		return padTop + (hi-v)/(hi-lo)*float64(h-padTop-padBottom)
+	}
+	line := func(pick func(bookDay) float64) string {
 		var b strings.Builder
 		for i, r := range rows {
 			v := pick(r)
@@ -263,9 +449,10 @@ func buildBookChart(rows []db.ListMarketRegionStatsDailyRecentRow, extended bool
 	}
 	chart := &bookTrendChart{
 		Width: w, Height: h, Days: n,
-		SellPoints: line(func(r db.ListMarketRegionStatsDailyRecentRow) float64 { return r.TypicalSell }),
-		BuyPoints:  line(func(r db.ListMarketRegionStatsDailyRecentRow) float64 { return r.TypicalBuy }),
-		High:       esi.FormatISK(hi), Low: esi.FormatISK(lo),
+		SellPoints:  line(func(r bookDay) float64 { return r.Sell }),
+		BuyPoints:   line(func(r bookDay) float64 { return r.Buy }),
+		ValuePoints: line(func(r bookDay) float64 { return r.Value }),
+		High:        esi.FormatISK(hi), Low: esi.FormatISK(lo),
 		First: rows[0].Day, Last: rows[n-1].Day,
 		Extended: extended,
 	}
@@ -273,8 +460,6 @@ func buildBookChart(rows []db.ListMarketRegionStatsDailyRecentRow, extended bool
 	if !extended {
 		return chart
 	}
-	chart.BestSellPoints = line(func(r db.ListMarketRegionStatsDailyRecentRow) float64 { return r.BestSell })
-	chart.BestBuyPoints = line(func(r db.ListMarketRegionStatsDailyRecentRow) float64 { return r.BestBuy })
 	chart.BandPoints = bookBandPoints(rows, x, y)
 	chart.DepthWidth, chart.DepthHeight, chart.DepthBars, chart.DepthMax = bookDepthStrip(rows)
 	chart.SpreadWidth, chart.SpreadHeight, chart.SpreadPoints, chart.SpreadHigh, chart.SpreadLow = bookSpreadSeries(rows, broker, salesTax)
@@ -283,19 +468,19 @@ func buildBookChart(rows []db.ListMarketRegionStatsDailyRecentRow, extended bool
 
 // bookBandPoints is the polygon between the daily best sell and
 // best buy lines: forward along the best sell, back along the best
-// buy. Only days carrying both bests take part; under two such days
-// there is no band.
-func bookBandPoints(rows []db.ListMarketRegionStatsDailyRecentRow, x func(int) float64, y func(float64) float64) string {
+// buy. Only days carrying both bests, and no joke bid, take part;
+// under two such days there is no band.
+func bookBandPoints(rows []bookDay, x func(int) float64, y func(float64) float64) string {
 	var top, bottom []string
 	for i, r := range rows {
-		if r.BestSell <= 0 || r.BestBuy <= 0 {
+		if r.Sell <= 0 || r.Buy <= 0 || degenerateBookDay(r) {
 			continue
 		}
 		pt := func(v float64) string {
 			return strconv.FormatFloat(x(i), 'f', 1, 64) + "," + strconv.FormatFloat(y(v), 'f', 1, 64)
 		}
-		top = append(top, pt(r.BestSell))
-		bottom = append(bottom, pt(r.BestBuy))
+		top = append(top, pt(r.Sell))
+		bottom = append(bottom, pt(r.Buy))
 	}
 	if len(top) < 2 {
 		return ""
@@ -308,7 +493,7 @@ func bookBandPoints(rows []db.ListMarketRegionStatsDailyRecentRow, x func(int) f
 
 // bookDepthStrip shapes the per-day order counts into paired bars,
 // sell then buy for each day, on one shared count scale.
-func bookDepthStrip(rows []db.ListMarketRegionStatsDailyRecentRow) (int, int, []bookDepthBar, string) {
+func bookDepthStrip(rows []bookDay) (int, int, []bookDepthBar, string) {
 	const w, h, pad = 600, 84, 6
 	var maxCount int64
 	for _, r := range rows {
@@ -344,22 +529,22 @@ func bookDepthStrip(rows []db.ListMarketRegionStatsDailyRecentRow) (int, int, []
 	return w, h, bars, esi.FormatInt(maxCount)
 }
 
-// bookSpreadSeries is the daily spread percent, net of broker
-// fees and sales tax at the given rates, across the days
-// carrying both typicals, drawn on its own scale. The series
-// prices each day's typicals at the current rates: the rates
-// of the day itself are not stored.
-func bookSpreadSeries(rows []db.ListMarketRegionStatsDailyRecentRow, broker, salesTax float64) (int, int, string, string, string) {
+// bookSpreadSeries is the daily spread percent between the day's
+// best buy and best sell, net of broker fees and sales tax at the
+// given rates, across the days carrying both and no joke bid, drawn
+// on its own scale. The series prices each day at the current rates:
+// the rates of the day itself are not stored.
+func bookSpreadSeries(rows []bookDay, broker, salesTax float64) (int, int, string, string, string) {
 	const w, h, pad = 600, 64, 6
 	vals := make([]float64, len(rows))
 	ok := make([]bool, len(rows))
 	lo, hi := math.Inf(1), math.Inf(-1)
 	count := 0
 	for i, r := range rows {
-		if r.TypicalSell <= 0 || r.TypicalBuy <= 0 {
+		if r.Sell <= 0 || r.Buy <= 0 || degenerateBookDay(r) {
 			continue
 		}
-		v := tradefees.NetSpreadPct(r.TypicalBuy, r.TypicalSell, broker, salesTax)
+		v := tradefees.NetSpreadPct(r.Buy, r.Sell, broker, salesTax)
 		vals[i], ok[i] = v, true
 		lo, hi = math.Min(lo, v), math.Max(hi, v)
 		count++
@@ -396,35 +581,27 @@ func bookSpreadSeries(rows []db.ListMarketRegionStatsDailyRecentRow, broker, sal
 // allRegionsCap bounds the all-regions strip.
 const allRegionsCap = 100
 
-// attachAllRegionStats fills the regions strip with every region a
-// stored row speaks for (our sweeps and the labeled fallback),
-// cheapest typical sell first, regions with no sell orders last.
+// attachAllRegionStats fills the regions table with every region the
+// engine prices this type in (its own sweeps and the labeled fallback),
+// cheapest buy price first, regions with no hub sell order last.
 func (app *Application) attachAllRegionStats(ctx context.Context, item *marketItem) {
-	own := make(map[int64]*db.MarketRegionStat)
+	ipByRegion := make(map[int64]pricing.ItemPrice)
+	if ipRows, err := app.GetItemPricesByType(ctx, item.TypeID); err == nil {
+		for _, ip := range ipRows {
+			ipByRegion[int64(ip.RegionID)] = ip
+		}
+	}
+	sweptAt := make(map[int64]time.Time)
 	if rows, err := regionStats(app.queries.ListMarketRegionStatsByType(ctx, item.TypeID)); err != nil {
 		logging.Errorf("market: region stats for type %d: %v", item.TypeID, err)
 	} else {
 		for i := range rows {
-			if rows[i].RegionID != globalMarketRegion {
-				own[rows[i].RegionID] = &rows[i]
-			}
+			sweptAt[rows[i].RegionID] = rows[i].SweptAt
 		}
 	}
-	fb := make(map[int64]*db.MarketStatsFallback)
-	if rows, err := app.queries.ListMarketStatsFallbackByType(ctx, item.TypeID); err != nil {
-		logging.Errorf("market: fallback stats for type %d: %v", item.TypeID, err)
-	} else {
-		for i := range rows {
-			fb[rows[i].RegionID] = &rows[i]
-		}
-	}
-	ids := make([]int64, 0, len(own)+len(fb))
-	seen := map[int64]bool{}
-	for id := range own {
-		ids, seen[id] = append(ids, id), true
-	}
-	for id := range fb {
-		if !seen[id] {
+	ids := make([]int64, 0, len(ipByRegion))
+	for id := range ipByRegion {
+		if id != globalMarketRegion && !isMadeUpMarketRegion(id) && !nonMarketRegion(id) {
 			ids = append(ids, id)
 		}
 	}
@@ -434,88 +611,67 @@ func (app *Application) attachAllRegionStats(ctx context.Context, item *marketIt
 			names[r.RegionID] = r.Name
 		}
 	}
-	type ranked struct {
-		row  marketRegionStatRow
-		sell float64
-	}
-	now := time.Now()
-	var out []ranked
+	now := time.Now().UTC()
+	closes := app.valueChanges7(ctx, item.TypeID, ids, now)
+	out := make([]marketRegionStatRow, 0, len(ids))
 	for _, id := range ids {
-		res, ok := resolvedRegionTypicals(own[id], fb[id], now)
-		if !ok {
-			continue
-		}
 		name := names[id]
 		if name == "" {
 			name = "Region " + strconv.FormatInt(id, 10)
 		}
 		_, market := app.marketRegionName(ctx, id)
-		row := marketRegionStatRow{
-			RegionID: id, RegionName: name, HasData: true, Market: market,
-			Active: id == item.RegionID, Age: ageText(now, res.AsOf),
+		row := marketRegionStatRow{TypeID: item.TypeID, RegionID: id, RegionName: name, Market: market, Active: id == item.RegionID}
+		if regionPriceRow(&row, ipByRegion[id], closes[id], sweptAt[id], now) {
+			out = append(out, row)
 		}
-		if res.TypicalSell > 0 {
-			row.TypicalSell = esi.FormatISK(res.TypicalSell)
-		}
-		if res.TypicalBuy > 0 {
-			row.TypicalBuy = esi.FormatISK(res.TypicalBuy)
-		}
-		if res.Fallback {
-			row.Source = fallbackSourceLabel
-		} else if o := own[id]; o != nil {
-			row.Chg7 = newTrendFigure(o.SellChg7d)
-		}
-		out = append(out, ranked{row: row, sell: res.TypicalSell})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		a, b := out[i], out[j]
-		if (a.sell > 0) != (b.sell > 0) {
-			return a.sell > 0
+		if (a.ask > 0) != (b.ask > 0) {
+			return a.ask > 0
 		}
-		if a.sell != b.sell {
-			return a.sell < b.sell
+		if a.ask != b.ask {
+			return a.ask < b.ask
 		}
-		return a.row.RegionName < b.row.RegionName
+		return a.RegionName < b.RegionName
 	})
 	if len(out) > allRegionsCap {
 		out = out[:allRegionsCap]
 	}
-	item.RegionStats = item.RegionStats[:0]
-	for _, r := range out {
-		item.RegionStats = append(item.RegionStats, r.row)
-	}
+	item.RegionStats = append(item.RegionStats[:0], out...)
 }
 
 // decorateBookChart adds the price plot's points, per-day hover
 // columns (the site's chart tip: every figure that day), round value
 // gridlines and first, middle and last date labels.
-func decorateBookChart(c *bookTrendChart, rows []db.ListMarketRegionStatsDailyRecentRow, x func(int) float64, y func(float64) float64, lo, hi float64, extended bool, w, h int, broker, salesTax float64) {
+func decorateBookChart(c *bookTrendChart, rows []bookDay, x func(int) float64, y func(float64) float64, lo, hi float64, extended bool, w, h int, broker, salesTax float64) {
 	n := len(rows)
 	for i, r := range rows {
 		xi := x(i)
-		if r.TypicalSell > 0 {
-			c.SellDots = append(c.SellDots, bookDot{X: xi, Y: y(r.TypicalSell)})
+		if r.Sell > 0 {
+			c.SellDots = append(c.SellDots, bookDot{X: xi, Y: y(r.Sell)})
 		}
-		if r.TypicalBuy > 0 {
-			c.BuyDots = append(c.BuyDots, bookDot{X: xi, Y: y(r.TypicalBuy)})
+		if r.Buy > 0 {
+			c.BuyDots = append(c.BuyDots, bookDot{X: xi, Y: y(r.Buy)})
+		}
+		if r.Value > 0 {
+			c.ValueDots = append(c.ValueDots, bookDot{X: xi, Y: y(r.Value)})
 		}
 		rowsTip := []pfTipRow{}
-		if r.TypicalSell > 0 {
-			rowsTip = append(rowsTip, pfTipRow{"Typical sell", esi.FormatISK(r.TypicalSell) + " ISK", "mt-swatch-sell"})
+		if r.Value > 0 {
+			rowsTip = append(rowsTip, pfTipRow{"Estimated value", esi.FormatISK(r.Value) + " ISK", "mt-swatch-value"})
 		}
-		if r.TypicalBuy > 0 {
-			rowsTip = append(rowsTip, pfTipRow{"Typical buy", esi.FormatISK(r.TypicalBuy) + " ISK", "mt-swatch-buy"})
+		if r.Sell > 0 {
+			rowsTip = append(rowsTip, pfTipRow{"Best Sell", esi.FormatISK(r.Sell) + " ISK", "mt-swatch-sell"})
 		}
-		if r.TypicalSell > 0 && r.TypicalBuy > 0 {
-			rowsTip = append(rowsTip, pfTipRow{"Spread", fmt.Sprintf("%.1f%%", tradefees.NetSpreadPct(r.TypicalBuy, r.TypicalSell, broker, salesTax)), "mt-swatch-spread"})
+		if r.Buy > 0 {
+			rowsTip = append(rowsTip, pfTipRow{"Best Buy", esi.FormatISK(r.Buy) + " ISK", "mt-swatch-buy"})
 		}
-		if extended {
-			if r.BestSell > 0 {
-				rowsTip = append(rowsTip, pfTipRow{"Best sell", esi.FormatISK(r.BestSell) + " ISK", "mt-swatch-best-sell"})
-			}
-			if r.BestBuy > 0 {
-				rowsTip = append(rowsTip, pfTipRow{"Best buy", esi.FormatISK(r.BestBuy) + " ISK", "mt-swatch-best-buy"})
-			}
+		switch {
+		case r.Sell > 0 && r.Buy > 0 && degenerateBookDay(r):
+			rowsTip = append(rowsTip, pfTipRow{"Spread %", "no real buyers", "mt-swatch-spread"})
+		case r.Sell > 0 && r.Buy > 0:
+			rowsTip = append(rowsTip, pfTipRow{"Spread %", fmt.Sprintf("%.1f%%", tradefees.NetSpreadPct(r.Buy, r.Sell, broker, salesTax)), "mt-swatch-spread"})
 		}
 		rowsTip = append(rowsTip,
 			pfTipRow{"Sell orders", esi.FormatInt(r.SellOrders) + " for " + esi.FormatInt(r.SellVolume) + " units", ""},
@@ -539,7 +695,7 @@ func decorateBookChart(c *bookTrendChart, rows []db.ListMarketRegionStatsDailyRe
 		c.Hits = append(c.Hits, pfHit{X: left, W: right - left, Date: heading, Label: heading, Rows: string(js)})
 	}
 	step := niceStep((hi - lo) / 4)
-	for v := math.Ceil(lo/step) * step; v <= hi+step*1e-9; v += step {
+	for _, v := range tickRange(math.Ceil(lo/step)*step, hi+step*1e-9, step) {
 		yy := y(v)
 		c.PriceTicks = append(c.PriceTicks, bookTick{Y: yy, LabelY: yy - 3, Label: pfShortISK(v)})
 	}

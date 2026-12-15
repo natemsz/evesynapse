@@ -40,6 +40,22 @@ const (
 	outerRegionLateBy = 2 * time.Minute
 )
 
+// nonMarketRegion reports whether id is a CCP-only or Jove region
+// where players cannot trade, or a non-K-space region outside the
+// global market.
+func nonMarketRegion(id int64) bool {
+	if id >= 11000000 && id != globalMarketRegion {
+		return true
+	}
+	switch id {
+	case 10000004, // UUA-F4 (Jove / Polaris / CCP)
+		10000017, // J7HZ-F (Jove / CCP)
+		10000019: // A821-A (Jove / CCP)
+		return true
+	}
+	return false
+}
+
 // marketOuterRegions lists the K-space regions outside the trade hubs,
 // by id. The global market is not among them: it sweeps with the
 // hubs.
@@ -56,7 +72,7 @@ func (app *Application) marketOuterRegions(ctx context.Context) []int64 {
 	}
 	var ids []int64
 	for _, r := range rows {
-		if !marketHubRegion(r.RegionID) {
+		if !marketHubRegion(r.RegionID) && !nonMarketRegion(r.RegionID) {
 			ids = append(ids, r.RegionID)
 		}
 	}
@@ -226,31 +242,28 @@ func (app *Application) nextOuterRegion(ctx context.Context, now time.Time, skip
 }
 
 // outerRegionsReading is the freshness row for the outer regions: how
-// many were swept within two of their gates, how many are late (last
-// swept more than outerRegionLateBy past their gate), and the oldest
-// sweep among them, from one bounded read of their fetch states.
+// many succeeded within two of their gates, how many are late (last
+// successful sweep more than outerRegionLateBy past their gate), and
+// both ends (newest and oldest successful sweep), from one bounded read
+// of market_region_sweeps.
 func (app *Application) outerRegionsReading(ctx context.Context, now time.Time) freshReading {
 	r := freshReading{name: "Market orders · other regions", cad: cadenceOuterMarketOrders}
 	regions := app.marketOuterRegions(ctx)
 	if len(regions) == 0 {
 		return r
 	}
-	kinds := make([]string, len(regions))
-	for i, id := range regions {
-		kinds[i] = regionSweepKind(id)
-	}
-	rows, err := app.queries.StatsFetchStatesByKinds(ctx, kinds)
+	rows, err := app.queries.StatsRegionSweepsByRegions(ctx, regions)
 	if err != nil {
-		logging.Errorf("freshness: outer region fetch states: %v", err)
+		logging.Errorf("freshness: outer region sweeps: %v", err)
 		return r
 	}
-	at := make(map[string]time.Time, len(rows))
+	swept := make(map[int64]time.Time, len(rows))
 	for _, row := range rows {
-		at[row.Kind] = row.AttemptedAt
+		swept[row.RegionID] = row.SweptAt
 	}
 	current, late := 0, 0
 	for _, id := range regions {
-		t, ok := at[regionSweepKind(id)]
+		t, ok := swept[id]
 		if !ok {
 			continue
 		}
@@ -261,11 +274,23 @@ func (app *Application) outerRegionsReading(ctx context.Context, now time.Time) 
 			late++
 		}
 		if !r.ok || t.Before(r.at) {
-			r.at, r.ok = t, true
+			r.at = t
 		}
+		if !r.ok || t.After(r.newest) {
+			r.newest = t
+		}
+		r.ok = true
 	}
 	r.never = !r.ok
-	r.name = fmt.Sprintf("Market orders · other regions (%d of %d current, %d late)", current, len(regions), late)
+	r.detailPrefix = fmt.Sprintf("%d of %d current, %d late", current, len(regions), late)
+	switch {
+	case r.never || current == 0 || current*2 < len(regions):
+		r.stateOverride = "bad"
+	case current < len(regions) || late > 0:
+		r.stateOverride = "warn"
+	default:
+		r.stateOverride = "ok"
+	}
 	return r
 }
 

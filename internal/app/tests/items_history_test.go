@@ -24,7 +24,8 @@ func TestItemPageHistoryChart(t *testing.T) {
 		`INSERT INTO sde_groups (group_id, name, category_id) VALUES (18, 'Mineral', 4)`,
 		`INSERT INTO sde_categories (category_id, name) VALUES (4, 'Material')`,
 		`INSERT INTO sde_regions (region_id, name) VALUES (10000002, 'The Forge')`,
-		`INSERT INTO market_region_stats (region_id, type_id, best_sell, typical_sell, sell_band, best_buy, typical_buy, buy_band, sell_orders, buy_orders, sell_volume, buy_volume, updated_at, avg_daily_volume) VALUES (10000002, 34, 6.5, 6.4, 7.0, 5.9, 6.0, 5.5, 40, 35, 1000000, 900000, NOW(), 500000)`,
+		`INSERT INTO market_region_stats (region_id, type_id, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume, updated_at, avg_daily_volume) VALUES (10000002, 34, 6.5, 5.9, 40, 35, 1000000, 900000, NOW(), 500000)`,
+		`INSERT INTO market_item_prices (region_id, type_id, buy, sell, mark, raw_best_buy, raw_best_sell, h_sell, h_buy, h_mid, flow_alpha, sell_trust, buy_trust, sell_near_orders, buy_near_orders, daily_volume_14d, confidence, source, updated_at, ask, bid, ask_best, bid_best) VALUES (10000002, 34, 5.9, 6.5, 6.2, 5.9, 6.5, 0, 0, 0, 0.5, 0.5, 0.5, 5, 5, 10, 'medium', 'region_microstructure', NOW(), 6.5, 5.9, 6.5, 5.9)`,
 		`INSERT INTO market_history (region_id, type_id, date, average, highest, lowest, volume, order_count) VALUES
 		   (10000002, 34, '2026-10-13', 5.50, 6, 5, 900000, 90),
 		   (10000002, 34, '2026-10-14', 6.00, 6.5, 5.5, 950000, 95),
@@ -45,18 +46,18 @@ func TestItemPageHistoryChart(t *testing.T) {
 		`data-chart-scrub="true"`,
 		"<polyline",
 		`class="chart-line"`,
-		"7-day moving average",
-		"30-day moving average",
+		"</span>VWAP (7d)</span>",
+		"</span>VWAP (30d)</span>",
 		"Donchian channel",
 		"Daily wicks",
-		"Units traded",
-		"Orders per day",
+		"</span>Units</span>",
+		"</span>Orders</span>",
 		"Volume",
-		"3 days of recorded trades in The Forge",
+		"3d in The Forge · Avg",
 		"Last recorded days",
 		"2026-10-15",
 		"Hub prices",
-		`href="/items/type/34/?range=7d"`,
+		`href="/items/type/34/?tab=market&amp;range=7d"`,
 		`data-history-fragment="/market/history-fragment?region=10000002&amp;type=34&amp;range=7d&amp;page=item"`,
 		`>7D</a>`,
 	)
@@ -70,7 +71,7 @@ func TestItemPageHistoryChart(t *testing.T) {
 		t.Fatalf("history fragment status = %d", code)
 	}
 	apptest.MustContain(t, "/market/history-fragment (item page)", frag,
-		`href="/items/type/34/?range=7d" data-no-swap data-history-fragment="/market/history-fragment?region=10000002&amp;type=34&amp;range=7d&amp;page=item" data-range="7d" class="active" aria-current="true"`,
+		`href="/items/type/34/?tab=market&amp;range=7d" data-no-swap data-history-fragment="/market/history-fragment?region=10000002&amp;type=34&amp;range=7d&amp;page=item" data-range="7d" class="active" aria-current="true"`,
 	)
 	// The page reads as a fact sheet: the hub prices panel, then
 	// the price history in its own panel below it.
@@ -99,7 +100,8 @@ func TestItemPageHistoryPendingQueuesWant(t *testing.T) {
 		`INSERT INTO sde_groups (group_id, name, category_id) VALUES (18, 'Mineral', 4)`,
 		`INSERT INTO sde_categories (category_id, name) VALUES (4, 'Material')`,
 		`INSERT INTO sde_regions (region_id, name) VALUES (10000002, 'The Forge')`,
-		`INSERT INTO market_region_stats (region_id, type_id, best_sell, typical_sell, sell_band, best_buy, typical_buy, buy_band, sell_orders, buy_orders, sell_volume, buy_volume, updated_at, avg_daily_volume) VALUES (10000002, 34, 6.5, 6.4, 7.0, 5.9, 6.0, 5.5, 40, 35, 1000000, 900000, NOW(), 500000)`,
+		`INSERT INTO market_region_stats (region_id, type_id, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume, updated_at, avg_daily_volume) VALUES (10000002, 34, 6.5, 5.9, 40, 35, 1000000, 900000, NOW(), 500000)`,
+		`INSERT INTO market_item_prices (region_id, type_id, buy, sell, mark, raw_best_buy, raw_best_sell, h_sell, h_buy, h_mid, flow_alpha, sell_trust, buy_trust, sell_near_orders, buy_near_orders, daily_volume_14d, confidence, source, updated_at, ask, bid, ask_best, bid_best) VALUES (10000002, 34, 5.9, 6.5, 6.2, 5.9, 6.5, 0, 0, 0, 0.5, 0.5, 0.5, 5, 5, 10, 'medium', 'region_microstructure', NOW(), 6.5, 5.9, 6.5, 5.9)`,
 	}
 	for _, stmt := range stmts {
 		if _, err := conn.ExecContext(ctx, stmt); err != nil {

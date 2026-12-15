@@ -17,6 +17,7 @@ import (
 	"evesynapse/internal/app/doctrines"
 	"evesynapse/internal/app/fitting"
 	"evesynapse/internal/app/groups"
+	"evesynapse/internal/app/heatmap"
 	"evesynapse/internal/app/intel"
 	"evesynapse/internal/app/leaderboard"
 	"evesynapse/internal/app/mail"
@@ -24,6 +25,7 @@ import (
 	"evesynapse/internal/app/orders"
 	"evesynapse/internal/app/piplanner"
 	"evesynapse/internal/app/publicfits"
+	"evesynapse/internal/app/reactions"
 	"evesynapse/internal/app/restock"
 	"evesynapse/internal/app/scanner"
 	"evesynapse/internal/app/skillplans"
@@ -46,6 +48,7 @@ type Entry struct {
 // entry sits after another module’s must come later.
 var All = []Entry{
 	{"buildplanner", buildplanner.Module},
+	{"reactions", reactions.Module},
 	{"fitting", fitting.Module},
 	{"publicfits", publicfits.Module},
 	{"skillplans", skillplans.Module},
@@ -54,6 +57,7 @@ var All = []Entry{
 	{"calendar", calendar.Module},
 	{"contacts", contacts.Module},
 	{"scanner", scanner.Module},
+	{"heatmap", heatmap.Module},
 	{"tradefinder", tradefinder.Module},
 	{"leaderboard", leaderboard.Module},
 	{"restock", restock.Module},

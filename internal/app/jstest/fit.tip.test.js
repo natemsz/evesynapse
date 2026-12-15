@@ -361,13 +361,16 @@ class EEl {
 // A ring of slots like the workbench renders: a 544px visual,
 // slots 46px across on a 239px radius around its center.
 const RING = { size: 544, radius: 239, slot: 46 };
+// The workbench sits this far down the window, so a tooltip above a
+// top slot has room there (one past the window's top flips below).
+const PAGE_TOP = 160;
 
 function ringSlot(env, angleDeg, attrs) {
   const s = new EEl("button", env);
   const a = (angleDeg * Math.PI) / 180;
   const cx = RING.size / 2 + RING.radius * Math.cos(a);
   const cy = RING.size / 2 + RING.radius * Math.sin(a);
-  s.rect = { left: cx - RING.slot / 2, top: cy - RING.slot / 2, width: RING.slot, height: RING.slot };
+  s.rect = { left: cx - RING.slot / 2, top: PAGE_TOP + cy - RING.slot / 2, width: RING.slot, height: RING.slot };
   for (const k of Object.keys(attrs)) s.setAttribute(k, attrs[k]);
   return s;
 }
@@ -375,14 +378,14 @@ function ringSlot(env, angleDeg, attrs) {
 function buildWorkbench(env, ro) {
   const wb = new EEl("div", env);
   wb.className = ro ? "fit-wb fit-ro" : "fit-wb";
-  wb.rect = { left: 0, top: 0, width: 900, height: 700 };
+  wb.rect = { left: 0, top: PAGE_TOP, width: 900, height: 700 };
   wb.setAttribute("data-fit-state", JSON.stringify({
     name: "Fixture", shipTypeId: 1,
     items: [{ typeId: 100, qty: 1 }, { typeId: 200, qty: 1 }], charges: {},
   }));
   const visual = new EEl("div", env);
   visual.className = "fit-visual";
-  visual.rect = { left: 0, top: 0, width: RING.size, height: RING.size };
+  visual.rect = { left: 0, top: PAGE_TOP, width: RING.size, height: RING.size };
   wb.appendChild(visual);
   const filled = function (angle, typeID, name, idx) {
     const s = ringSlot(env, angle, {
@@ -520,6 +523,10 @@ function makeEditorEnv() {
 
 // Longer than the editor's tooltip close delay.
 const PAST_CLOSE = 480;
+// Longer than the editor's tooltip open delays: a ring slot's, and
+// a rack row's (its icon or name).
+const PAST_OPEN = 340;
+const PAST_ROW_OPEN = 540;
 
 test("an empty slot opens the Browse pane from anywhere on it, not just its border", function () {
   const env = makeEditorEnv();
@@ -578,9 +585,11 @@ test("moving from one module to the next keeps the next module's tooltip up", as
   const a = env.slot("Alpha Blaster");
   const b = env.slot("Beta Blaster");
   env.hover(null, a);
+  assert.equal(env.tips().length, 0, "the tooltip waits for the pointer to rest");
+  await delay(PAST_OPEN);
   assert.equal(env.tipName(), "Alpha Blaster");
   env.hover(a, b);
-  assert.equal(env.tipName(), "Beta Blaster");
+  assert.equal(env.tipName(), "Beta Blaster", "with one showing, the next shows at once");
   await delay(PAST_CLOSE);
   assert.equal(env.tips().length, 1, "A's close timer must not take B's tooltip down");
   assert.equal(env.tipName(), "Beta Blaster");
@@ -592,6 +601,7 @@ test("moving from one module to the next keeps the next module's tooltip up", as
 test("a state change re-anchors the open tooltip and leaves none orphaned", async function () {
   const env = makeEditorEnv();
   env.hover(null, env.slot("Alpha Blaster"));
+  await delay(PAST_OPEN);
   const overheat = env.tips()[0].querySelectorAll(".fit-tip-state").filter(function (b) {
     return b.textContent === "Overheat";
   })[0];
@@ -612,51 +622,27 @@ test("a state change re-anchors the open tooltip and leaves none orphaned", asyn
   assert.equal(env.tips().length, 0, "nothing is left stuck on screen after the pointer leaves");
 });
 
-test("a state change re-anchors onto the swapped workbench's real slot positions", async function () {
+test("a state change re-anchors onto the swapped workbench's slot positions", async function () {
+  // Slots are placed by their geo classes, so a swapped-in
+  // workbench's slots sit on the ring the moment it is inserted
+  // and the re-anchor measures the new slot, not the old one.
   const env = makeEditorEnv();
-  // Production geometry: a swapped-in workbench's slots carry
-  // data-left / data-top and sit at the visual's top-left corner
-  // until the geometry pass applies them; the stub pass below
-  // restores each slot's ring position the way app.js does.
-  const real = new Map();
-  env.html.SIM = function () {
-    const wb = buildWorkbench(env, false);
-    for (const s of wb.querySelectorAll(".fit-vslot")) {
-      const key = s.getAttribute("data-tip-key") || s.getAttribute("data-v-index");
-      real.set(key, { left: s.rect.left, top: s.rect.top, width: s.rect.width, height: s.rect.height });
-      s.rect = { left: 0, top: 0, width: s.rect.width, height: s.rect.height };
-    }
-    return wb;
-  };
-  global.EveSynapseContent = {
-    applyDataGeometry(root) {
-      for (const s of root.querySelectorAll(".fit-vslot")) {
-        const r = real.get(s.getAttribute("data-tip-key") || s.getAttribute("data-v-index"));
-        if (r) s.rect = { left: r.left, top: r.top, width: r.width, height: r.height };
-      }
-    },
-  };
-  try {
-    env.hover(null, env.slot("Alpha Blaster"));
-    const overheat = env.tips()[0].querySelectorAll(".fit-tip-state").filter(function (b) {
-      return b.textContent === "Overheat";
-    })[0];
-    env.dispatch(overheat, "click");
-    await env.release();
-    assert.equal(env.tips().length, 1, "one tooltip after the re-render");
-    // Alpha's real position puts its tooltip above the slot:
-    // top edge at the slot's top minus the gap and the tip's
-    // height (the stub's 110 fallback). Measured against the
-    // un-geometried corner rect it would land far from there,
-    // at the workbench's top-left.
-    const placedTop = parseFloat(env.tips()[0].style.top);
-    const wantTop = Math.round(real.get("100:0").top - 8 - 110);
-    assert.ok(Math.abs(placedTop - wantTop) <= 1,
-      "the tooltip is placed from the slot's real position, got top " +
-      env.tips()[0].style.top + ", want about " + wantTop);
-  } finally {
-    delete global.EveSynapseContent;
-  }
+  env.hover(null, env.slot("Alpha Blaster"));
+  await delay(PAST_OPEN);
+  const overheat = env.tips()[0].querySelectorAll(".fit-tip-state").filter(function (b) {
+    return b.textContent === "Overheat";
+  })[0];
+  env.dispatch(overheat, "click");
+  await env.release();
+  assert.equal(env.tips().length, 1, "one tooltip after the re-render");
+  // Alpha's position puts its tooltip above the slot: top edge at
+  // the slot's top minus the gap and the tip's height (the stub's
+  // 110 fallback).
+  const placedTop = parseFloat(env.tips()[0].style.top);
+  const wantTop = Math.round(env.slot("Alpha Blaster").rect.top - PAGE_TOP - 8 - 110);
+  assert.ok(Math.abs(placedTop - wantTop) <= 1,
+    "the tooltip is placed from the slot's position, got top " +
+    env.tips()[0].style.top + ", want about " + wantTop);
 });
 
 function overlaps(a, b) {
@@ -664,17 +650,18 @@ function overlaps(a, b) {
     a.top < b.top + b.height && b.top < a.top + a.height;
 }
 
-test("a ring tooltip covers no module, in the editor and on a public fit", function () {
+test("a ring tooltip covers no module, in the editor and on a public fit", async function () {
   const env = makeEditorEnv();
   const check = function (wb, slot, where) {
     const tip = findByClass(wb, "fit-tip")[0];
     assert.ok(tip, where + ": a tooltip is open");
-    const box = { left: parseFloat(tip.style.left), top: parseFloat(tip.style.top), width: 190, height: 110 };
+    const box = { left: parseFloat(tip.style.left), top: PAGE_TOP + parseFloat(tip.style.top), width: 190, height: 110 };
     for (const s of wb.querySelectorAll(".fit-vslot")) {
       assert.ok(!overlaps(box, s.rect), where + ": the tooltip for " + slot + " covers a slot at " + JSON.stringify(s.rect));
     }
   };
   env.hover(null, env.slot("Alpha Blaster"));
+  await delay(PAST_OPEN);
   check(env.wb(), "Alpha Blaster", "editor");
 
   // The public page: same workbench, read-only, no editor.
@@ -709,8 +696,8 @@ Object.defineProperty(EEl.prototype, "nextSibling", {
 });
 
 // polishExtend dresses a fixture workbench the way the real
-// template does for these features: the stats panel's drone
-// rows, the Doesn't-fit ribbon with the solver action, a slot
+// template does for these features: the stats panel, the
+// Doesn't-fit ribbon with the solver action, a slot
 // row chip for the charge-taking module 100 with its ammunition
 // input, and a Drones card.
 function polishExtend(env, wb) {
@@ -721,16 +708,7 @@ function polishExtend(env, wb) {
     if (text != null) el.textContent = text;
     return el;
   };
-  const stats = mk("section", "fit-stats");
-  const dl = mk("dl", "fit-kv");
-  [["Drone bandwidth", "25 / 50 Mbit/s"], ["Drone bay", "75 / 100 m³"]].forEach(function (pair) {
-    const wrap = mk("div");
-    wrap.appendChild(mk("dt", "", null, pair[0]));
-    wrap.appendChild(mk("dd", "", null, pair[1]));
-    dl.appendChild(wrap);
-  });
-  stats.appendChild(dl);
-  wb.appendChild(stats);
+  wb.appendChild(mk("section", "fit-stats"));
 
   const problems = mk("div", "fit-problems");
   const solve = mk("div", "fit-solve");
@@ -839,20 +817,6 @@ async function polishEnv(solveJSON) {
   return { env: env, records: records };
 }
 
-test("fitting polish: drone gauges land on the Drones card", async function () {
-  const { env } = await polishEnv({ ok: true, solved: false, note: "" });
-  const dg = env.wb().querySelector('.fit-group[data-fit-group="drone"]');
-  assert.ok(dg, "drone group present");
-  const box = dg.querySelector(".fit-drone-gauges");
-  assert.ok(box, "gauges injected into the Drones card");
-  const rows = box.querySelectorAll(".fit-gauge-row");
-  assert.equal(rows.length, 2, "bandwidth and bay rows");
-  assert.equal(rows[0].querySelector(".fit-bar-nums").textContent, "25 / 50 Mbit/s");
-  assert.equal(rows[0].querySelector("[data-w]").getAttribute("data-w"), "50.0");
-  assert.equal(rows[1].querySelector(".fit-bar-nums").textContent, "75 / 100 m³");
-  assert.equal(rows[1].querySelector("[data-w]").getAttribute("data-w"), "75.0");
-});
-
 test("fitting polish: the charge drawer swaps charges from the slot row", async function () {
   const { env, records } = await polishEnv({ ok: true, solved: false, note: "" });
   const chip = env.wb().querySelector('.fit-chip[data-fit-rowtype="100"]');
@@ -946,7 +910,11 @@ test("editor chips: clicking the row shows its tooltip and removes nothing", asy
   env.dispatch(name, "click");
   assert.equal(env.tips().length, 0, "a second click on the row hides the tooltip");
   env.dispatch(chip, "mouseover");
-  assert.equal(env.tips().length, 1, "hover shows the tooltip too");
+  await delay(PAST_ROW_OPEN);
+  assert.equal(env.tips().length, 0, "hovering the row's controls shows nothing");
+  env.dispatch(name, "mouseover");
+  await delay(PAST_ROW_OPEN);
+  assert.equal(env.tips().length, 1, "resting on the name shows the tooltip too");
   assert.equal(env.tipName(), "Alpha Blaster");
   env.dispatch(chip, "mouseout");
   await delay(PAST_CLOSE);

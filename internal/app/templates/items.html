@@ -132,21 +132,36 @@
 {{$d := .}}
 <p class="ib-crumbs"><a href="/items/">Item Database</a>{{if $d.Category}} › <a href="/items/category/{{$d.Category.ID}}/">{{$d.Category.Name}}</a>{{end}}{{if $d.Group}} › <a href="/items/group/{{$d.Group.ID}}/">{{$d.Group.Name}}</a>{{end}}</p>
 
-<section class="l-panel ib-hero">
+<section class="l-panel l-focus ib-hero">
   <div class="item-art"><img src="{{$d.ArtURL}}"{{if $d.ArtFallback}} data-fallback-src="{{$d.ArtFallback}}"{{end}} alt="" width="128" height="128" loading="lazy"></div>
   <div class="ib-id">
     <h2 class="ib-title">{{$d.Name}}</h2>
     <div class="l-cluster ib-tags">
       {{if $d.Group}}<span class="ib-tag">{{$d.Group.Name}}</span>{{end}}
       {{if $d.Category}}<span class="ib-tag">{{$d.Category.Name}}</span>{{end}}
+      {{with $d.PI}}<span class="ib-tag ib-tag-accent">{{.Tier}} · {{.TierLabel}}</span>{{end}}
       <span class="ib-tag{{if $d.OnMarket}} ok{{end}}">{{if $d.OnMarket}}Traded on the market{{else}}Not traded on the market{{end}}</span>
+      {{range $d.PhysTags}}<span class="ib-tag ib-tag-phys">{{.}}</span>{{end}}
     </div>
     <div class="l-cluster ib-acts">
-      {{if $d.OnMarket}}<a href="/market/?type={{$d.ID}}">Orders &amp; price history</a>{{end}}
-      <a href="{{$d.ContractSearchURL}}">Find contracts for this item</a>
-      {{if $d.BlueprintID}}<a href="/planner/?product={{$d.ID}}">Plan manufacturing</a>{{end}}
-      {{with $d.Sheet}}{{if .WorkbenchURL}}<a href="{{.WorkbenchURL}}">Open in the workbench</a>{{end}}{{end}}
+      {{if $d.OnMarket}}<a class="btn btn-quiet small" href="/market/?type={{$d.ID}}">Orders &amp; price history</a>{{end}}
+      {{if $d.ContractSearchURL}}<a class="btn btn-quiet small" href="{{$d.ContractSearchURL}}">Find contracts for this item</a>{{end}}
+      {{if $d.BuildPlanURL}}<a class="btn btn-quiet small" href="{{$d.BuildPlanURL}}">Plan manufacturing</a>{{else if $d.BlueprintID}}<a class="btn btn-quiet small" href="/planner/?product={{$d.ID}}">Plan manufacturing</a>{{end}}
+      {{if $d.ReactionPlanURL}}<a class="btn btn-quiet small" href="{{$d.ReactionPlanURL}}">Plan reaction</a>{{end}}
+      {{if $d.PIPlanURL}}<a class="btn btn-quiet small" href="{{$d.PIPlanURL}}">Plan in PI Planner</a>{{end}}
+      {{if $d.StructuresURL}}<a class="btn btn-quiet small" href="{{$d.StructuresURL}}">Manage in My Structures</a>{{end}}
+      {{if and $d.SkillProfile (moduleOn "skillplans")}}<a class="btn btn-quiet small" href="{{$d.SkillProfile.PlansURL}}">Add to a skill plan</a>{{end}}
+      {{if $d.LPOffers}}<a class="btn btn-quiet small" href="{{$d.LPOffers.BrowseURL}}">View in LP Store</a>{{end}}
+      {{with $d.Sheet}}{{if .WorkbenchURL}}<a class="btn btn-quiet small" href="{{.WorkbenchURL}}">Open in the workbench</a>{{end}}{{end}}
     </div>
+    {{with $d.Holo}}
+    <div class="l-cluster ib-acts-sim">
+      <button class="btn small ib-sim-btn" type="button" data-open-ship-sim data-holo="{{.Data}}" data-holo-script="{{$d.HoloScript}}">
+        <svg class="ib-sim-ico" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.6 13.8 4.8v6.4L8 14.4 2.2 11.2V4.8Z"/><path d="M2.2 4.8 8 8l5.8-3.2M8 8v6.4"/></svg>
+        3D Simulation
+      </button>
+    </div>
+    {{end}}
   </div>
 </section>
 
@@ -157,56 +172,125 @@
   {{with $d.SellAt}}<div class="l-stat"><span class="l-stat-label">Highest buy</span><span class="l-stat-value">{{.BestBuy}}</span><span class="l-stat-sub">ISK, sell it in {{.Region}}</span></div>{{end}}
   {{if $d.BuildCost}}<div class="l-stat"><span class="l-stat-label">Build cost</span><span class="l-stat-value">{{$d.BuildCost}}</span><span class="l-stat-sub">ISK in materials</span></div>{{end}}
 </div>
-{{end}}
-
-{{template "item-sheet" $d.Sheet}}
-
-{{$desc := or (eq $d.DescState "ready") (eq $d.DescState "pending")}}
-{{if or $desc $d.Hubs}}
-<div class="l-grid">
-  {{if $desc}}<section class="l-panel ib-desc{{if $d.Hubs}} s5{{end}}">
-    <h3>Description</h3>
-    {{template "type-description" $d}}
-  </section>{{end}}
-  {{if $d.Hubs}}<section class="l-panel{{if $desc}} s7{{end}}">
-    <h3>Hub prices</h3>
-    <div class="tw">
-    <table class="ib-hubs">
-      <thead><tr><th>Hub</th><th class="num">Best sell</th><th class="num">Best buy</th><th class="num">Spread</th></tr></thead>
-      <tbody>
-      {{range $d.Hubs}}<tr>
-        <td>{{.Region}}</td>
-        <td class="num">{{if .BestSell}}{{.BestSell}}{{if .CheapestSell}} <span class="ib-tag ok">Lowest</span>{{end}}{{else}}—{{end}}</td>
-        <td class="num">{{if .BestBuy}}{{.BestBuy}}{{if .TopBuy}} <span class="ib-tag ok">Highest</span>{{end}}{{else}}—{{end}}</td>
-        <td class="num">{{if .Spread}}{{.Spread}}{{else}}—{{end}}</td>
-      </tr>{{end}}
-      </tbody>
-    </table>
-    </div>
-    <p class="prose">Best orders in each hub region, in ISK. Spread is the gap between them as a share of the sell.</p>
-  </section>{{end}}
+{{else if and $d.Recipe $d.Recipe.IsPrimary}}
+<div class="l-tiles">
+  {{if $d.Recipe.ProductQty}}<div class="l-stat"><span class="l-stat-label">Output per run</span><span class="l-stat-value">{{$d.Recipe.ProductQty}}</span><span class="l-stat-sub">{{if $d.Recipe.ProductName}}{{$d.Recipe.ProductName}}{{else}}units{{end}}</span></div>{{end}}
+  {{if $d.Recipe.CycleTime}}<div class="l-stat"><span class="l-stat-label">{{if $d.Recipe.IsReaction}}Reaction time{{else}}Build time{{end}}</span><span class="l-stat-value">{{$d.Recipe.CycleTime}}</span><span class="l-stat-sub">base per run</span></div>{{end}}
+  {{if $d.Recipe.MaterialsTotal}}<div class="l-stat"><span class="l-stat-label">Input cost</span><span class="l-stat-value">{{$d.Recipe.MaterialsTotal}}</span><span class="l-stat-sub">ISK, base materials per run</span></div>{{end}}
+  {{if $d.Recipe.OutputValue}}<div class="l-stat"><span class="l-stat-label">Output value</span><span class="l-stat-value">{{$d.Recipe.OutputValue}}</span><span class="l-stat-sub">ISK per run</span></div>{{end}}
+  {{if $d.Recipe.MaxRuns}}<div class="l-stat"><span class="l-stat-label">Max runs</span><span class="l-stat-value">{{$d.Recipe.MaxRuns}}</span><span class="l-stat-sub">per copy</span></div>{{end}}
 </div>
 {{end}}
 
-{{if $d.HistoryView}}
-<section class="l-panel ib-history">
-  <h3>Price history, {{$d.HistoryView.RegionName}}</h3>
-  {{template "history-section" $d.HistoryView}}
+{{$desc := or (eq $d.DescState "ready") (eq $d.DescState "pending")}}
+{{$k := $d.Kind}}
+{{$tabs := $d.Tabs}}
+{{template "ui-tabbar" $tabs}}
+
+{{/* Overview: what someone looking this kind of item up came for
+     (itemTypeDetail.pageKind), then its description. */}}
+{{with $tabs.Panel "overview"}}<div class="ib-tab" {{template "ui-tabpanel" .}}>
+{{if eq $k "blueprint"}}
+  {{if or $desc $d.Recipe.Skills $d.Recipe.InventsTo $d.Recipe.InventedFrom}}
+  <div class="l-grid">
+    <div class="s7 ib-col-stack">{{template "item-recipe" $d.Recipe}}</div>
+    <div class="s5 ib-col-stack">
+      {{if $desc}}<section class="l-panel ib-desc">
+        <h3>Description</h3>
+        {{template "type-description" $d}}
+      </section>{{end}}
+      {{if $d.Recipe.Skills}}<section class="l-panel">
+        <h3>Required skills</h3>
+        <ul class="is-tree">
+          {{range $d.Recipe.Skills}}<li><a href="/items/type/{{.SkillID}}/">{{.Name}}</a> <span class="is-lvl">Level {{.Level}}</span></li>{{end}}
+        </ul>
+      </section>{{end}}
+      {{if or $d.Recipe.InventsTo $d.Recipe.InventedFrom}}<section class="l-panel">
+        <h3>Invention</h3>
+        {{if $d.Recipe.InventedFrom}}<p class="ib-sub-label">Invented from</p>
+        <ul class="ib-linklist">{{range $d.Recipe.InventedFrom}}<li><img class="ib-icon ib-icon-sm" src="https://images.evetech.net/types/{{.TypeID}}/bp?size=32" alt="" width="24" height="24" loading="lazy"><a class="ib-name" href="/items/type/{{.TypeID}}/">{{.Name}}</a><span class="ib-qty">{{.Runs}} runs</span></li>{{end}}</ul>{{end}}
+        {{if $d.Recipe.InventsTo}}<p class="ib-sub-label">Invents into</p>
+        <ul class="ib-linklist">{{range $d.Recipe.InventsTo}}<li><img class="ib-icon ib-icon-sm" src="https://images.evetech.net/types/{{.TypeID}}/bp?size=32" alt="" width="24" height="24" loading="lazy"><a class="ib-name" href="/items/type/{{.TypeID}}/">{{.Name}}</a><span class="ib-qty">{{.Runs}} runs</span></li>{{end}}</ul>{{end}}
+        {{if $d.Recipe.InventionMaterials}}<p class="ib-sub-label">Datacores per attempt</p>
+        <ul class="ib-linklist">{{range $d.Recipe.InventionMaterials}}<li>{{template "ui-item" (((itemRef .TypeID .Name).Sized "sm").ItemPage)}}<span class="ib-qty">{{.Qty}}</span></li>{{end}}</ul>{{end}}
+      </section>{{end}}
+    </div>
+  </div>
+  {{else}}{{template "item-recipe" $d.Recipe}}{{end}}
+{{else if eq $k "abyssal"}}{{template "item-abyssal" $d}}
+{{else if eq $k "skill"}}{{template "item-skill-profile" $d.SkillProfile}}
+{{else if eq $k "pi"}}{{template "item-pi" $d.PI}}
+{{else if eq $k "ore"}}{{template "item-reprocess" $d.Reprocess}}
+{{else if eq $k "hull"}}{{template "item-sheet-head" $d.Sheet}}
+{{else if eq $k "gear"}}{{template "item-sheet" $d.Sheet}}{{if and $d.Abyssal $d.Abyssal.IsSource}}{{template "item-abyssal" $d}}{{end}}
+{{end}}
+{{if eq $k "market"}}
+  {{if or $desc $d.Hubs}}<div class="l-grid ib-desc-hubs">
+    {{if $desc}}<div class="{{if $d.Hubs}}s5{{else}}s12{{end}} ib-col-stack"><section class="l-panel ib-desc">
+      <h3>Description</h3>
+      {{template "type-description" $d}}
+    </section></div>{{end}}
+    {{if $d.Hubs}}<section class="l-panel{{if $desc}} s7{{else}} s12{{end}}">{{template "item-hubs" $d.Hubs}}</section>{{end}}
+  </div>{{end}}
+  {{template "item-history" $d}}
+{{else if and $desc (ne $k "blueprint")}}<section class="l-panel ib-desc">
+  <h3>Description</h3>
+  {{template "type-description" $d}}
+</section>{{end}}
+</div>{{end}}
+
+{{with $tabs.Panel "attributes"}}<div class="ib-tab" {{template "ui-tabpanel" .}}>
+{{if eq $k "hull"}}{{template "item-sheet-attrs" $d.Sheet}}
+{{else}}{{template "item-sheet" $d.Sheet}}{{if and $d.Abyssal $d.Abyssal.IsSource (ne $k "abyssal")}}{{template "item-abyssal" $d}}{{end}}
+{{end}}
+</div>{{end}}
+
+{{with $tabs.Panel "market"}}<div class="ib-tab" {{template "ui-tabpanel" .}}>
+{{if or $d.Hubs $d.Insured}}<div class="l-grid">
+  {{if $d.Hubs}}<section class="l-panel{{if $d.Insured}} s7{{else}} s12{{end}}">{{template "item-hubs" $d.Hubs}}</section>{{end}}
+  {{if $d.Insured}}<section class="l-panel ib-insure{{if $d.Hubs}} s5{{else}} s12{{end}}">
+    <h3>Insurance</h3>
+    <dl class="is-dl">
+      {{if $d.AveragePrice}}<div><dt>CCP average price</dt><dd>{{$d.AveragePrice}}</dd></div>{{end}}
+      {{if $d.AdjustedPrice}}<div><dt>CCP adjusted price</dt><dd>{{$d.AdjustedPrice}}</dd></div>{{end}}
+    </dl>
+    <p class="ib-note">CCP's published figures for this hull, the rates insurance pays against. They are not market prices.</p>
+  </section>{{end}}
+</div>{{end}}
+{{template "item-history" $d}}
+</div>{{end}}
+
+{{with $tabs.Panel "industry"}}<div class="ib-tab" {{template "ui-tabpanel" .}}>
+{{$recipe := and $d.Recipe (ne $k "blueprint")}}
+{{$reproc := and $d.Reprocess (ne $k "ore")}}
+{{if and $recipe $reproc}}
+<div class="l-grid">
+  <div class="s7 ib-col-stack">{{template "item-recipe" $d.Recipe}}</div>
+  <div class="s5 ib-col-stack">{{template "item-reprocess" $d.Reprocess}}</div>
+</div>
+{{else if $recipe}}
+{{template "item-recipe" $d.Recipe}}
+{{else if $reproc}}
+{{template "item-reprocess" $d.Reprocess}}
+{{end}}
+
+{{if $d.UsedInReactions}}
+<section class="l-panel">
+  <div class="ib-panel-head">
+    <h3>Used in reactions <small>{{len $d.UsedInReactions}} {{if eq (len $d.UsedInReactions) 1}}formula{{else}}formulas{{end}}</small></h3>
+    {{if $d.UsedInReactionsURL}}<a class="btn btn-quiet small" href="{{$d.UsedInReactionsURL}}">Open in Reaction Screener</a>{{end}}
+  </div>
+  <ul class="ib-uses">
+  {{range $d.UsedInReactions}}<li>{{template "ui-item" (((itemRef .ProductID .ProductName).Sized "sm").ItemPage)}}<span class="ib-qty">{{.PerRun}} per run</span></li>
+  {{end}}
+  </ul>
 </section>
 {{end}}
 
-{{if and $d.IsShip (or $d.AveragePrice $d.AdjustedPrice)}}
-<section class="l-panel ib-insure">
-  <h3>Insurance</h3>
-  <dl class="is-dl">
-    {{if $d.AveragePrice}}<div><dt>CCP average price</dt><dd>{{$d.AveragePrice}}</dd></div>{{end}}
-    {{if $d.AdjustedPrice}}<div><dt>CCP adjusted price</dt><dd>{{$d.AdjustedPrice}}</dd></div>{{end}}
-  </dl>
-  <p class="ib-note">CCP's published figures for this hull, the rates insurance pays against. They are not market prices.</p>
-</section>
-{{end}}
+{{template "item-used-in" $d.UsedInSection}}
+</div>{{end}}
 
-{{if $d.ShipFitsURL}}
+{{with $tabs.Panel "fits"}}<div class="ib-tab" {{template "ui-tabpanel" .}}>
 <section class="l-panel">
   <h3>Public fits for this hull{{if $d.ShipFits}} <small>{{len $d.ShipFits}}</small>{{end}}</h3>
   {{if $d.ShipFits}}<div class="fit-cards">
@@ -219,19 +303,393 @@
   </div>{{else}}<p class="ib-empty">No public fits for this hull yet.</p>{{end}}
   <p class="ib-note"><a href="{{$d.ShipFitsURL}}">All {{$d.Name}} fits in the fit browser</a></p>
 </section>
+</div>{{end}}
+
+{{with $tabs.Panel "lp"}}<div class="ib-tab" {{template "ui-tabpanel" .}}>
+{{template "item-lp-offers" $d.LPOffers}}
+</div>{{end}}
+{{with $d.Holo}}
+<div class="modal-backdrop" id="ship-sim-modal" hidden>
+  <section class="modal ib-sim-modal" role="dialog" aria-modal="true" aria-labelledby="ship-sim-title">
+    <div class="modal-head ib-sim-head">
+      <div class="ib-sim-titlewrap">
+        <h2 id="ship-sim-title">{{$d.Name}}</h2>
+        {{if $d.Group}}<span class="ib-tag">{{$d.Group.Name}}</span>{{end}}
+        <span class="ib-tag ib-sim-badge">3D Simulation</span>
+      </div>
+      <button class="modal-close" type="button" data-close-modal aria-label="Close">×</button>
+    </div>
+    <div class="ib-sim-stage" data-sim-stage>
+      <div class="ib-sim-loading" data-sim-loading>
+        <span class="ib-sim-spinner" aria-hidden="true"></span>
+        <span data-sim-status>Loading 3D simulation…</span>
+      </div>
+      <canvas class="fit-holo ib-sim-canvas" data-holo-mode="inspect" aria-label="Interactive 3D ship simulation"></canvas>
+      <div class="ib-sim-hud">
+        <span class="ib-sim-hint">Drag to orbit · Scroll, pinch, or + / − to zoom</span>
+        <div class="ib-sim-ctrls" role="group" aria-label="Simulation zoom controls">
+          <button class="btn btn-quiet small ib-sim-ctrl" type="button" data-sim-zoom="out" aria-label="Zoom out" title="Zoom out (-)">−</button>
+          <span class="ib-sim-zoomval" data-sim-zoom-val>100%</span>
+          <button class="btn btn-quiet small ib-sim-ctrl" type="button" data-sim-zoom="in" aria-label="Zoom in" title="Zoom in (+)">+</button>
+          <button class="btn btn-quiet small ib-sim-ctrl" type="button" data-sim-reset title="Reset view (0)">Reset</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{{end}}
 {{end}}
 
-{{if $d.UsedIn}}
-<section class="l-panel">
-  <h3>Used in <small>{{len $d.UsedIn}}{{if $d.UsedInMore}}+{{end}} products</small></h3>
+{{/* The hub price table of an item page. Takes []publicHubPrice. */}}
+{{define "item-hubs"}}
+    <h3>Hub prices</h3>
+    <div class="tw" tabindex="0" role="region" aria-label="Hub prices">
+    <table class="ib-hubs">
+      <thead><tr><th scope="col">Hub</th><th scope="col" class="num">Best sell</th><th scope="col" class="num">Best buy</th><th scope="col" class="num">Spread</th></tr></thead>
+      <tbody>
+      {{range .}}<tr>
+        <td>{{.Region}}</td>
+        <td class="num">{{if .BestSell}}{{.BestSell}}{{if .CheapestSell}} <span class="ib-tag ok">Lowest</span>{{end}}{{else}}-{{end}}</td>
+        <td class="num">{{if .BestBuy}}{{.BestBuy}}{{if .TopBuy}} <span class="ib-tag ok">Highest</span>{{end}}{{else}}-{{end}}</td>
+        <td class="num">{{if .Spread}}{{.Spread}}{{else}}-{{end}}</td>
+      </tr>{{end}}
+      </tbody>
+    </table>
+    </div>
+    <p class="prose">Best orders in each hub region, in ISK. Spread is the gap between them as a share of the sell.</p>
+{{end}}
+
+{{/* An item page's price history panel. Takes the *itemTypeDetail. */}}
+{{define "item-history"}}{{if .HistoryView}}
+<section class="l-panel ib-history">
+  <h3>Price history, {{.HistoryView.RegionName}}</h3>
+  {{template "history-section" .HistoryView}}
+</section>
+{{end}}{{end}}
+
+{{define "item-used-in"}}{{with .}}
+<section class="l-panel" id="ib-used-in" data-frag-root>
+  <div class="ib-panel-head">
+    <h3>Used in manufacturing <small>{{.TotalText}} {{if eq .Total 1}}product{{else}}products{{end}}</small></h3>
+    {{template "pager" .Pager}}
+  </div>
   <ul class="ib-uses">
-  {{range $d.UsedIn}}<li><img class="ib-icon" src="https://images.evetech.net/types/{{.ProductID}}/icon?size=32" alt="" width="32" height="32" loading="lazy" data-fallback-src="/static/img/item.svg"><a class="ib-name" href="/items/type/{{.ProductID}}/">{{.ProductName}}</a><span class="ib-qty">{{.PerRun}} per run</span></li>
+  {{range .Rows}}<li>{{template "ui-item" (((itemRef .ProductID .ProductName).Sized "sm").ItemPage)}}<span class="ib-qty">{{.PerRun}} per run</span></li>
   {{end}}
   </ul>
-  {{if $d.UsedInMore}}<p class="ib-note">Showing the first 50; bulk materials feed many more.</p>{{end}}
+  {{if .Pager}}<div class="ib-panel-foot">{{template "pager" .Pager}}</div>{{end}}
+</section>
+{{end}}{{end}}
+
+{{define "item-recipe"}}{{with .}}
+<section class="l-panel ib-recipe">
+  <div class="ib-panel-head">
+    <h3>{{.Heading}}</h3>
+    {{if .PlanHref}}<a class="btn btn-quiet small" href="{{.PlanHref}}">{{.PlanLabel}}</a>{{end}}
+  </div>
+  <div class="ib-recipe-meta">
+    {{if .ProductID}}<div class="ib-meta-row"><span class="ib-meta-k">Produces</span><span class="ib-meta-v">{{template "ui-item" (((itemRef .ProductID .ProductName).Sized "sm").ItemPage)}} <span class="ib-qty">× {{.ProductQty}}</span></span></div>{{end}}
+    {{if .FormulaID}}<div class="ib-meta-row"><span class="ib-meta-k">{{if .IsReaction}}Formula{{else}}Blueprint{{end}}</span><span class="ib-meta-v"><img class="ib-icon ib-icon-sm" src="https://images.evetech.net/types/{{.FormulaID}}/bp?size=32" alt="" width="24" height="24" loading="lazy"><a href="/items/type/{{.FormulaID}}/">{{.FormulaName}}</a>{{if .ProductQty}} <span class="ib-qty">({{.ProductQty}} / run)</span>{{end}}</span></div>{{end}}
+    {{if and .CycleTime (not .Times)}}<div class="ib-meta-row"><span class="ib-meta-k">Base time</span><span class="ib-meta-v ib-num">{{.CycleTime}}</span></div>{{end}}
+    {{if and .InventedFrom (not .IsPrimary)}}<div class="ib-meta-row"><span class="ib-meta-k">Invented from</span><span class="ib-meta-v">{{range .InventedFrom}}<a href="/items/type/{{.TypeID}}/">{{.Name}}</a> <span class="ib-qty">({{.Runs}} runs)</span> {{end}}</span></div>{{end}}
+  </div>
+  {{if .Times}}<div class="l-cluster ib-times">
+    {{range .Times}}<span class="ib-time-chip"><small>{{.Label}}</small> <strong>{{.Value}}</strong></span>{{end}}
+  </div>{{end}}
+  {{if .Materials}}
+  <div class="tw" tabindex="0" role="region" aria-label="Input materials">
+  <table class="ib-mat-table">
+    <thead><tr><th scope="col" class="card-title">Input material</th><th scope="col" class="num">Qty / run</th><th scope="col" class="num">Unit</th><th scope="col" class="num">Total (Forge)</th></tr></thead>
+    <tbody>
+    {{range .Materials}}<tr>
+      <td>{{template "ui-item" (((itemRef .TypeID .Name).Sized "sm").ItemPage)}}</td>
+      <td class="num">{{.Qty}}</td>
+      <td class="num">{{if .UnitPrice}}{{.UnitPrice}}{{else}}-{{end}}</td>
+      <td class="num">{{if .TotalPrice}}{{.TotalPrice}}{{else}}-{{end}}</td>
+    </tr>{{end}}
+    </tbody>
+    {{if .MaterialsTotal}}<tfoot><tr>
+      <th scope="row" colspan="3">{{if .IsReaction}}Base materials total (no rig bonus){{else}}Base materials total (ME 0, no facility bonus){{end}}</th>
+      <td class="num"><strong>{{.MaterialsTotal}} ISK</strong></td>
+    </tr></tfoot>{{end}}
+  </table>
+  </div>
+  {{end}}
+  {{if and .Skills (not .IsPrimary)}}
+  <p class="ib-sub-label">Required skills</p>
+  <div class="l-cluster ib-skill-chips">{{range .Skills}}<a class="ib-tag" href="/items/type/{{.SkillID}}/">{{.Name}} {{.Level}}</a>{{end}}</div>
+  {{end}}
+</section>
+{{end}}{{end}}
+
+{{define "item-reprocess"}}{{with .}}
+<section class="l-panel ib-reprocess">
+  <div class="ib-panel-head">
+    <h3>Reprocessing yield <small>per {{.BatchSize}} {{.BatchUnit}}</small></h3>
+  </div>
+  <div class="tw" tabindex="0" role="region" aria-label="Reprocessing yield">
+  <table class="ib-mat-table">
+    <thead><tr><th scope="col" class="card-title">Output material</th><th scope="col" class="num">100% base</th><th scope="col" class="num">Unit</th><th scope="col" class="num">Base value</th></tr></thead>
+    <tbody>
+    {{range .Outputs}}<tr>
+      <td>{{template "ui-item" (((itemRef .TypeID .Name).Sized "sm").ItemPage)}}</td>
+      <td class="num">{{.Qty}}</td>
+      <td class="num">{{if .UnitPrice}}{{.UnitPrice}}{{else}}-{{end}}</td>
+      <td class="num">{{if .TotalPrice}}{{.TotalPrice}}{{else}}-{{end}}</td>
+    </tr>{{end}}
+    </tbody>
+    {{if .TotalValue}}<tfoot><tr>
+      <th scope="row" colspan="3">100% base yield value (Forge)</th>
+      <td class="num"><strong>{{.TotalValue}} ISK</strong></td>
+    </tr></tfoot>{{end}}
+  </table>
+  </div>
+  <p class="ib-note">Base yield per {{.BatchSize}} {{.BatchUnit}} before reprocessing skills, implants and facility rate.</p>
+</section>
+{{end}}{{end}}
+
+{{define "item-pi"}}{{with .}}
+<section class="l-panel ib-pi">
+  <div class="ib-panel-head">
+    <h3>Planetary Industry <small>{{.Tier}} · {{.TierLabel}}</small></h3>
+    {{if .PlanHref}}<a class="btn btn-quiet small" href="{{.PlanHref}}">Plan in PI Planner</a>{{end}}
+  </div>
+  <div class="ib-recipe-meta">
+    {{if .TaxValue}}<div class="ib-meta-row"><span class="ib-meta-k">POCO base value</span><span class="ib-meta-v ib-num">{{.TaxValue}} ISK</span></div>{{end}}
+    {{if .Planets}}<div class="ib-meta-row"><span class="ib-meta-k">Extracted on</span><span class="ib-meta-v l-cluster">{{range .Planets}}<span class="ib-tag">{{.}}</span>{{end}}</span></div>{{end}}
+    {{if .HasRecipe}}<div class="ib-meta-row"><span class="ib-meta-k">Processor</span><span class="ib-meta-v">{{.Facility}} · {{.OutputQty}} units / {{.CycleTime}}</span></div>{{end}}
+  </div>
+  {{if .Inputs}}
+  <div class="tw" tabindex="0" role="region" aria-label="PI schematic inputs">
+  <table class="ib-mat-table">
+    <thead><tr><th scope="col" class="card-title">Schematic input</th><th scope="col" class="num">Qty / cycle</th><th scope="col" class="num">Unit</th><th scope="col" class="num">Total (Forge)</th></tr></thead>
+    <tbody>
+    {{range .Inputs}}<tr>
+      <td>{{if .TypeID}}{{template "ui-item" (((itemRef .TypeID .Name).Sized "sm").ItemPage)}}{{else}}{{.Name}}{{end}}</td>
+      <td class="num">{{.Qty}}</td>
+      <td class="num">{{if .UnitPrice}}{{.UnitPrice}}{{else}}-{{end}}</td>
+      <td class="num">{{if .TotalPrice}}{{.TotalPrice}}{{else}}-{{end}}</td>
+    </tr>{{end}}
+    </tbody>
+    {{if .InputsTotal}}<tfoot><tr>
+      <th scope="row" colspan="3">Inputs per cycle</th>
+      <td class="num"><strong>{{.InputsTotal}} ISK</strong></td>
+    </tr></tfoot>{{end}}
+  </table>
+  </div>
+  {{end}}
+  {{if .UsedIn}}
+  <p class="ib-sub-label">Used in PI schematics</p>
+  <ul class="ib-uses">
+  {{range .UsedIn}}<li>{{if .TypeID}}{{template "ui-item" (((itemRef .TypeID .Name).Sized "sm").ItemPage)}}{{else}}<span class="ib-name">{{.Name}}</span>{{end}}<span class="ib-qty">{{.PerCycle}} / cycle · {{.Tier}}</span></li>{{end}}
+  </ul>
+  {{end}}
+</section>
+{{end}}{{end}}
+
+{{define "item-skill-profile"}}{{with .}}
+<section class="l-panel ib-skill">
+  <div class="ib-panel-head">
+    <h3>Training{{if .HasPilot}} <small>{{if .TrainedLevel}}Level {{.TrainedRoman}} ({{.TrainedSP}} SP) on {{.PilotName}}{{else}}Not trained on {{.PilotName}}{{end}}</small>{{end}}</h3>
+    {{if moduleOn "skillplans"}}<a class="btn btn-quiet small" href="{{.PlansURL}}">Add to skill plan</a>{{end}}
+  </div>
+  <div class="l-tiles ib-skill-tiles">
+    <div class="l-stat"><span class="l-stat-label">Rank</span><span class="l-stat-value">{{.Rank}}</span><span class="l-stat-sub">Training multiplier</span></div>
+    <div class="l-stat"><span class="l-stat-label">Primary attribute</span><span class="l-stat-value">{{.PrimaryAttr}}</span><span class="l-stat-sub">100% training weight</span></div>
+    <div class="l-stat"><span class="l-stat-label">Secondary attribute</span><span class="l-stat-value">{{.SecondaryAttr}}</span><span class="l-stat-sub">50% training weight</span></div>
+    <div class="l-stat"><span class="l-stat-label">SP to Level V</span><span class="l-stat-value">{{.TotalSP}}</span><span class="l-stat-sub">Cumulative skill points</span></div>
+  </div>
+  <div class="tw" role="region" aria-label="Skill points per level" tabindex="0">
+    <table class="ib-spectable">
+      <thead>
+        <tr>
+          <th scope="col">Level</th>
+          <th scope="col" class="num">SP for level</th>
+          <th scope="col" class="num">Total SP</th>
+          {{if .HasPilot}}<th scope="col" class="num">Pilot status</th>{{end}}
+        </tr>
+      </thead>
+      <tbody>
+        {{$hasPilot := .HasPilot}}
+        {{range .Levels}}<tr{{if .Current}} class="ib-row-cur"{{end}}>
+          <th scope="row">Level {{.Roman}}</th>
+          <td class="num">{{.StepSP}}</td>
+          <td class="num">{{.TotalSP}}</td>
+          {{if $hasPilot}}<td class="num">{{if .Trained}}<span class="ib-tag ok">Trained</span>{{else}}<span class="ib-tag">Untrained</span>{{end}}</td>{{end}}
+        </tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{{template "item-skill-unlocks" .Unlocks}}
+{{end}}{{end}}
+
+{{define "item-skill-unlocks"}}{{with .}}
+<section class="l-panel ib-unlocks-panel" id="ib-unlocks" data-frag-root>
+  <div class="ib-panel-head">
+    <h3>Required by <small>{{.Total}} items</small></h3>
+    {{template "pager" .Pager}}
+  </div>
+  <ul class="ib-refgrid">
+    {{range .Rows}}<li class="ib-refrow">
+      {{template "ui-item" .Item}}
+      <span class="ib-refmeta"><span class="ib-tag">Level {{.LevelRoman}}</span></span>
+    </li>{{end}}
+  </ul>
+  {{if .Pager}}<div class="ib-panel-foot">{{template "pager" .Pager}}</div>{{end}}
+</section>
+{{end}}{{end}}
+
+{{define "item-abyssal"}}{{with .Abyssal}}
+{{if .IsMutator}}
+<div class="ib-spec-pair">
+  {{if .Ranges}}
+  <section class="l-panel ib-abyssal-ranges">
+    <h3>Stat roll ranges</h3>
+    <div class="tw" role="region" aria-label="Mutaplasmid stat roll ranges" tabindex="0">
+      <table class="ib-spectable">
+        <thead>
+          <tr>
+            <th scope="col">Attribute</th>
+            <th scope="col" class="num">Worst roll</th>
+            <th scope="col" class="num">Best roll</th>
+            <th scope="col" class="num">Multiplier</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Ranges}}<tr>
+            <th scope="row" class="ib-attr-cell k-{{.Kind}}"><svg class="attr-g" viewBox="0 0 16 16" aria-hidden="true"><use href="#fg-{{.Kind}}"/></svg><span>{{.Label}}</span></th>
+            <td class="num{{if .WorstBad}} ib-bad{{end}}">{{.WorstText}}</td>
+            <td class="num{{if .BestGood}} ib-good{{end}}">{{.BestText}}</td>
+            <td class="num ib-muted">{{.MultRange}}</td>
+          </tr>{{end}}
+        </tbody>
+      </table>
+    </div>
+    <p class="ib-note">Each attribute rolls independently within its multiplier band. Direction reflects whether higher or lower values improve the module.</p>
+  </section>
+  {{end}}
+  {{template "item-abyssal-compat" .Compat}}
+</div>
+{{else if .IsResult}}
+<div class="ib-spec-pair">
+  <section class="l-panel ib-abyssal-mutators">
+    <div class="ib-panel-head">
+      <h3>Created by mutaplasmids</h3>
+      {{if $.ContractSearchURL}}<a class="btn btn-quiet small" href="{{$.ContractSearchURL}}">Browse contracts</a>{{end}}
+    </div>
+    <p class="ib-note ib-note--lead">Abyssal items carry unique rolled stats and are traded on contracts rather than the regional market.</p>
+    {{if .Mutators}}
+    <ul class="ib-refgrid ib-refgrid--single">
+      {{range .Mutators}}<li class="ib-refrow">{{template "ui-item" .}}</li>{{end}}
+    </ul>
+    {{end}}
+  </section>
+  {{template "item-abyssal-sources" .Sources}}
+</div>
+{{else if .IsSource}}
+<section class="l-panel ib-abyssal-source">
+  <h3>Abyssal mutation</h3>
+  <div class="ib-spec-inline">
+    {{with .ResultItem}}
+    <div class="ib-subblock">
+      <h4>Mutates into</h4>
+      <div class="ib-refsingle">{{template "ui-item" .}}</div>
+    </div>
+    {{end}}
+    {{if .Mutators}}
+    <div class="ib-subblock">
+      <h4>Compatible mutaplasmids</h4>
+      <ul class="ib-refgrid ib-refgrid--tight">
+        {{range .Mutators}}<li class="ib-refrow">{{template "ui-item" .}}</li>{{end}}
+      </ul>
+    </div>
+    {{end}}
+  </div>
 </section>
 {{end}}
-{{end}}
+{{end}}{{end}}
+
+{{define "item-abyssal-compat"}}{{with .}}
+<section class="l-panel ib-abyssal-compat" id="ib-abyssal-compat" data-frag-root>
+  <div class="ib-panel-head">
+    <h3>Compatible modules</h3>
+    {{template "pager" .Pager}}
+  </div>
+  {{with .ResultItem}}
+  <div class="ib-subblock">
+    <h4>Creates</h4>
+    <div class="ib-refsingle">{{template "ui-item" .}}</div>
+  </div>
+  {{end}}
+  {{if .Rows}}
+  <div class="ib-subblock">
+    <h4>Base modules <small>{{.Total}}</small></h4>
+    <ul class="ib-refgrid ib-refgrid--tight">
+      {{range .Rows}}<li class="ib-refrow">{{template "ui-item" .}}</li>{{end}}
+    </ul>
+  </div>
+  {{end}}
+  {{if .Pager}}<div class="ib-panel-foot">{{template "pager" .Pager}}</div>{{end}}
+</section>
+{{end}}{{end}}
+
+{{define "item-abyssal-sources"}}{{with .}}
+<section class="l-panel ib-abyssal-sources" id="ib-abyssal-sources" data-frag-root>
+  <div class="ib-panel-head">
+    <h3>Compatible base modules <small>{{.Total}}</small></h3>
+    {{template "pager" .Pager}}
+  </div>
+  <ul class="ib-refgrid ib-refgrid--tight">
+    {{range .Rows}}<li class="ib-refrow">{{template "ui-item" .}}</li>{{end}}
+  </ul>
+  {{if .Pager}}<div class="ib-panel-foot">{{template "pager" .Pager}}</div>{{end}}
+</section>
+{{end}}{{end}}
+
+{{define "item-lp-offers"}}{{with .}}
+<section class="l-panel ib-lp" id="ib-lp" data-frag-root>
+  <div class="ib-panel-head">
+    <h3>LP Store offers <small>{{.Total}} offers</small></h3>
+    <div class="l-cluster">
+      {{template "pager" .Pager}}
+      <a class="btn btn-quiet small" href="{{.BrowseURL}}">Open in LP Store</a>
+    </div>
+  </div>
+  <div class="tw" role="region" aria-label="LP store offers" tabindex="0">
+    <table class="ib-spectable ib-lptable">
+      <thead>
+        <tr>
+          <th scope="col">Corporation</th>
+          <th scope="col" class="num">Qty</th>
+          <th scope="col" class="num">LP</th>
+          <th scope="col" class="num">ISK</th>
+          {{if .HasAK}}<th scope="col" class="num">AK</th>{{end}}
+          {{if .HasReqs}}<th scope="col">Required items</th>{{end}}
+          <th scope="col" class="num">ISK / LP</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{$hasAK := .HasAK}}{{$hasReqs := .HasReqs}}
+        {{range .Rows}}<tr>
+          <th scope="row"><a href="{{.CorpURL}}">{{.CorpName}}</a></th>
+          <td class="num">{{.Quantity}}</td>
+          <td class="num">{{.LPCost}}</td>
+          <td class="num">{{if .ISKCost}}{{.ISKCost}}{{else}}-{{end}}</td>
+          {{if $hasAK}}<td class="num">{{if .AKCost}}{{.AKCost}}{{else}}-{{end}}</td>{{end}}
+          {{if $hasReqs}}<td class="ib-lpreqs">{{if .Requirements}}{{range $i, $q := .Requirements}}{{if $i}}<span class="ib-lpreq-sep">, </span>{{end}}<span class="ib-lpreq">{{$q.Quantity}} x <a href="{{$q.Href}}">{{$q.Name}}</a></span>{{end}}{{else}}-{{end}}</td>{{end}}
+          <td class="num{{if eq .ISKPerLPDir "up"}} ib-good{{else if eq .ISKPerLPDir "down"}} ib-bad{{end}}">{{if .ISKPerLP}}{{.ISKPerLP}}{{if .ISKPerLPKind}} <span class="ib-tag">{{.ISKPerLPKind}}</span>{{end}}{{else}}<span class="ib-muted" title="{{.UnpricedNote}}">-</span>{{end}}</td>
+        </tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  <div class="ib-panel-foot">
+    <p class="ib-note">ISK / LP is valued in {{.RegionName}} from swept orders (instant buy when quoted, else sell). Blueprint copies and items without a live order book show a dash.</p>
+    {{template "pager" .Pager}}
+  </div>
+</section>
+{{end}}{{end}}
 
 {{define "type-description"}}
 {{if eq .DescState "ready"}}<div class="mailbody" data-poll-state="ready">{{.Description}}</div>

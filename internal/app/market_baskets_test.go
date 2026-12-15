@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"encoding/json"
+	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/markethistory"
 	"math"
 	"net/http"
@@ -34,7 +35,7 @@ func TestMarketBasketOwnershipAndValue(t *testing.T) {
 	ownerCookie := sessionCookie(t, app, owner.ID, fixtureCharA, "Owner")
 	otherCookie := sessionCookie(t, app, other.ID, fixtureCharB, "Other")
 
-	day := time.Now().UTC().AddDate(0, 0, -1).Format("2006-01-02")
+	day := time.Now().UTC().Format("2006-01-02")
 	for _, s := range []struct {
 		id   int64
 		name string
@@ -43,8 +44,8 @@ func TestMarketBasketOwnershipAndValue(t *testing.T) {
 		if _, err := app.db.ExecContext(ctx, `INSERT INTO sde_types (type_id, name, group_id) VALUES ($1, $2, 1)`, s.id, s.name); err != nil {
 			t.Fatalf("seed type: %v", err)
 		}
-		if _, err := app.db.ExecContext(ctx, `INSERT INTO market_region_stats_daily (region_id, type_id, day, typical_sell, typical_buy) VALUES (10000002, $1, $2, $3, $3)`, s.id, day, s.sell); err != nil {
-			t.Fatalf("seed daily: %v", err)
+		if _, err := app.db.ExecContext(ctx, `INSERT INTO market_region_stats (region_id, type_id, best_sell, best_buy, updated_at) VALUES (10000002, $1, $2, $2, now())`, s.id, s.sell); err != nil {
+			t.Fatalf("seed stats: %v", err)
 		}
 	}
 
@@ -73,19 +74,35 @@ func TestMarketBasketOwnershipAndValue(t *testing.T) {
 	}
 
 	// Outside movers apply the shared Trends activity floors and rank by
-	// mover_score rather than raw percentage change on thin books.
+	// the estimated value's move weighted by ISK traded (with the traded
+	// median moving the same way), never a thin book's raw percentage.
 	if _, err := app.db.ExecContext(ctx, `
 		UPDATE sde_types SET market_group_id = 910 WHERE type_id IN (900001, 900002);
 		INSERT INTO sde_types (type_id, name, group_id, market_group_id, published) VALUES
 		  (900003, 'Thin Spike Outside', 1, 910, 1),
 		  (900004, 'Liquid Mover High', 1, 910, 1),
 		  (900005, 'Liquid Mover Low', 1, 910, 1);
-		INSERT INTO market_region_stats (region_id, type_id, typical_sell, sell_orders, sell_chg_7d, mover_chg_7v30, isk_traded_7d, avg_orders_7d, mover_score, updated_at) VALUES
-		  (10000002, 900003, 100, 10, 500.0, 500.0, 1000000, 2, 6900.0, now()),
-		  (10000002, 900004, 1000, 10, 12.0, 18.0, 500000000, 40, 360.0, now()),
-		  (10000002, 900005, 1000, 10, 25.0, 10.0, 150000000, 15, 188.0, now());
+		INSERT INTO market_region_stats (region_id, type_id, best_sell, sell_orders, ma_trend_pct, isk_traded_7d, avg_orders_7d,
+		  avg_vol_7d, avg_vol_30d, mover_hold_days, volatility_30d, updated_at) VALUES
+		  (10000002, 900003, 100, 10, 500.0, 1000000, 2, 100, 50, 5, 5.0, now()),
+		  (10000002, 900004, 1000, 10, 18.0, 500000000, 40, 500, 400, 5, 4.0, now()),
+		  (10000002, 900005, 1000, 10, 10.0, 150000000, 15, 200, 150, 5, 4.0, now());
+		INSERT INTO market_item_prices (region_id, type_id, buy, sell, mark, raw_best_buy, raw_best_sell, ask_best, bid_best,
+		  h_sell, h_buy, h_mid, flow_alpha, sell_trust, buy_trust, sell_near_orders, buy_near_orders, daily_volume_14d, confidence, source, updated_at) VALUES
+		  (10000002, 900003, 90, 100, 95, 90, 100, 100, 90, 0, 0, 0, 0.5, 0.5, 0.5, 3, 3, 10, 'medium', 'region_microstructure', now()),
+		  (10000002, 900004, 990, 1000, 995, 990, 1000, 1000, 990, 0, 0, 0, 0.5, 0.5, 0.5, 3, 3, 10, 'medium', 'region_microstructure', now()),
+		  (10000002, 900005, 990, 1000, 995, 990, 1000, 1000, 990, 0, 0, 0, 0.5, 0.5, 0.5, 3, 3, 10, 'medium', 'region_microstructure', now());
+		INSERT INTO market_value_moves (region_id, type_id, chg_7d, swing_30d, signal, updated_at) VALUES
+		  (10000002, 900003, 500.0, 5.0, 'Supported', now()),
+		  (10000002, 900004, 18.0, 4.0, 'Supported', now()),
+		  (10000002, 900005, 12.0, 4.0, 'Supported', now());
 	`); err != nil {
 		t.Fatalf("seed outside movers: %v", err)
+	}
+	if _, err := q.MergeMarketMoversRankedForRegion(ctx, db.MergeMarketMoversRankedForRegionParams{
+		RegionID: 10000002, Now: time.Now().UTC(),
+	}); err != nil {
+		t.Fatalf("rank outside movers: %v", err)
 	}
 	if code, body := getPage(t, app, ownerCookie, path); code != http.StatusOK {
 		t.Errorf("owner GET with outside movers: status %d, want 200", code)
@@ -96,7 +113,7 @@ func TestMarketBasketOwnershipAndValue(t *testing.T) {
 		hi := strings.Index(body, "Liquid Mover High")
 		lo := strings.Index(body, "Liquid Mover Low")
 		if hi < 0 || lo < 0 || hi > lo {
-			t.Errorf("outside movers order: High=%d Low=%d, want High ranked ahead of Low by mover_score", hi, lo)
+			t.Errorf("outside movers order: High=%d Low=%d, want High ranked ahead of Low by the ISK-weighted value move", hi, lo)
 		}
 	}
 	if code, _ := getPage(t, app, otherCookie, path); code != http.StatusNotFound {
@@ -125,7 +142,7 @@ func TestMarketBasketBuilderAPI(t *testing.T) {
 	if _, err := app.db.ExecContext(ctx, `INSERT INTO sde_types (type_id, name, group_id) VALUES (900001, 'Basket Test Alpha', 1)`); err != nil {
 		t.Fatalf("seed type: %v", err)
 	}
-	if _, err := app.db.ExecContext(ctx, `INSERT INTO market_region_stats (region_id, type_id, typical_sell, typical_buy, updated_at) VALUES (10000002, 900001, 10, 9, now())`); err != nil {
+	if _, err := app.db.ExecContext(ctx, `INSERT INTO market_region_stats (region_id, type_id, best_sell, best_buy, updated_at) VALUES (10000002, 900001, 10, 9, now())`); err != nil {
 		t.Fatalf("seed stats: %v", err)
 	}
 
@@ -162,7 +179,7 @@ func TestMarketBasketBuilderAPI(t *testing.T) {
 
 	itemsPath := "/market/baskets/" + strconv.FormatInt(created.ID, 10) + "/items.json"
 	code, body = get(ownerCookie, itemsPath)
-	if code != http.StatusOK || !strings.Contains(string(body), `"Basket Test Alpha"`) || !strings.Contains(string(body), `"qty":5`) || !strings.Contains(string(body), `"10.00"`) {
+	if code != http.StatusOK || !strings.Contains(string(body), `"Basket Test Alpha"`) || !strings.Contains(string(body), `"qty":5`) || !strings.Contains(string(body), `"9.50"`) {
 		t.Errorf("items.json owner: status %d, body %s", code, body)
 	}
 	if code, _ := get(otherCookie, itemsPath); code != http.StatusNotFound {
@@ -178,8 +195,9 @@ func TestMarketBasketBuilderAPI(t *testing.T) {
 		t.Errorf("items after clearing edit = %d, err %v; want 0", n, err)
 	}
 
+	// Baskets price at Mark: best sell 10 and typical buy 9 give 9.50.
 	code, body = get(ownerCookie, "/market/baskets/prices?region=10000002&types=900001")
-	if code != http.StatusOK || !strings.Contains(string(body), `"10.00"`) {
+	if code != http.StatusOK || !strings.Contains(string(body), `"9.50"`) {
 		t.Errorf("prices: status %d, body %s", code, body)
 	}
 }
@@ -217,13 +235,14 @@ func TestWatchlistBasket(t *testing.T) {
 	if err := app.db.QueryRowContext(ctx, `SELECT id FROM market_baskets WHERE user_id = $1`, owner.ID).Scan(&basketID); err != nil {
 		t.Fatalf("read basket: %v", err)
 	}
-	// Stored totals: flat a month back, up 20% by yesterday.
+	// Stored house-order totals: flat a month back, up 20% by today
+	// (today's row replaces the unpriced one the create wrote).
 	for _, v := range []struct {
 		daysAgo int
 		value   float64
-	}{{-31, 100}, {-8, 100}, {-1, 120}} {
+	}{{-30, 100}, {-7, 100}, {0, 120}} {
 		day := time.Now().UTC().AddDate(0, 0, v.daysAgo).Format("2006-01-02")
-		if _, err := app.db.ExecContext(ctx, `INSERT INTO market_basket_values_daily (basket_id, day, value_sell, value_buy, priced_items, item_count) VALUES ($1, $2, $3, $3, 1, 1)`, basketID, day, v.value); err != nil {
+		if _, err := app.db.ExecContext(ctx, `INSERT INTO market_basket_values_daily (basket_id, day, value_sell, value_buy, priced_items, item_count, house) VALUES ($1, $2, $3, $3, 1, 1, true) ON CONFLICT (basket_id, day) DO UPDATE SET value_sell = excluded.value_sell, value_buy = excluded.value_buy, priced_items = 1, item_count = 1, house = true`, basketID, day, v.value); err != nil {
 			t.Fatalf("seed value: %v", err)
 		}
 	}

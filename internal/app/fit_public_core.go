@@ -55,8 +55,18 @@ func (app *Application) PublicFitBody(ctx context.Context, fitID int64, updatedA
 			// a copy, as the tool's own workbench made read-only.
 			sim := *stored.Sim
 			sim.ReadOnly = true
+			// Fresh prices; the multibuy list stays the stored one.
+			var multibuy string
+			if sim.Cost != nil {
+				multibuy = sim.Cost.Multibuy
+			}
 			sim.Cost = app.fitBuilder().FitCost(ctx, &doc, sim.FamilyOf())
-			body.Sim = &sim
+			sim.Cost.Multibuy = multibuy
+			view := &sim
+			if !app.FitHologram(ctx) {
+				view = view.WithStaticHologram()
+			}
+			body.Sim = view
 		}
 	} else {
 		body.Preparing = true

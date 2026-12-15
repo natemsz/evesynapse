@@ -272,7 +272,8 @@ func (q *Queries) FoldBrokerAlloc(ctx context.Context, arg FoldBrokerAllocParams
 
 const foldProfitDaily = `-- name: FoldProfitDaily :exec
 INSERT INTO profit_daily (owner_kind, owner_id, day, activity, income, costs)
-SELECT $1::text, $2::bigint, day, activity, SUM(income), SUM(costs)
+SELECT $1::text, $2::bigint, day, activity,
+       SUM(income ORDER BY income, costs), SUM(costs ORDER BY costs, income)
 FROM (
     SELECT to_char(j.at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, j.activity,
            GREATEST(j.amount, 0) AS income, GREATEST(-j.amount, 0) AS costs
@@ -310,6 +311,8 @@ type FoldProfitDailyParams struct {
 // like excluded: the transactions speak for trade), realized trades
 // (trading), unmatched sales (planetary industry or other sales),
 // and delivered jobs (industry: output value less materials).
+// Each sum runs in value order, so a refold over the same rows lands
+// on the same float8 bits whatever order the scan returns them in.
 func (q *Queries) FoldProfitDaily(ctx context.Context, arg FoldProfitDailyParams) error {
 	_, err := q.db.Exec(ctx, foldProfitDaily,
 		arg.OwnerKind,
@@ -325,9 +328,13 @@ INSERT INTO profit_daily (owner_kind, owner_id, day, activity, income, costs)
 SELECT 'char', $1::bigint, w.day, 'unattributed',
        GREATEST(w.change - COALESCE(a.net, 0), 0), GREATEST(COALESCE(a.net, 0) - w.change, 0)
 FROM (
-    SELECT h.day, h.net_worth - LAG(h.net_worth) OVER (ORDER BY h.day) AS change
-    FROM wallet_history h
-    WHERE h.character_id = $1
+    SELECT d.day, d.net_worth - LAG(d.net_worth) OVER (ORDER BY d.day) AS change
+    FROM (
+        SELECT DISTINCT ON (h.day) h.day, h.net_worth
+        FROM wallet_history h
+        WHERE h.character_id = $1
+        ORDER BY h.day, h.sampled_at DESC, h.user_id DESC
+    ) d
 ) w
 LEFT JOIN (
     -- Summed in activity order: float8 sums in scan order move the
@@ -588,34 +595,6 @@ func (q *Queries) GetLedgerState(ctx context.Context, arg GetLedgerStateParams) 
 		&i.JobsHash,
 		&i.FoldedAt,
 	)
-	return i, err
-}
-
-const getObservedSalesTaxRate = `-- name: GetObservedSalesTaxRate :one
-SELECT COALESCE((SELECT SUM(-j.amount) FROM ledger_journal j
-                 WHERE j.owner_kind = 'char' AND j.owner_id = $1::bigint
-                   AND j.ref_type = 'transaction_tax' AND j.at >= $2::timestamptz), 0)::float8 AS tax,
-       COALESCE((SELECT SUM(t.quantity * t.unit_price) FROM ledger_txns t
-                 WHERE t.owner_kind = 'char' AND t.owner_id = $1::bigint
-                   AND NOT t.is_buy AND t.at >= $2::timestamptz), 0)::float8 AS revenue
-`
-
-type GetObservedSalesTaxRateParams struct {
-	CharacterID int64     `json:"character_id"`
-	Since       time.Time `json:"since"`
-}
-
-type GetObservedSalesTaxRateRow struct {
-	Tax     float64 `json:"tax"`
-	Revenue float64 `json:"revenue"`
-}
-
-// A character's effective sales tax rate over a span: transaction
-// tax paid over market sell revenue in the ledger.
-func (q *Queries) GetObservedSalesTaxRate(ctx context.Context, arg GetObservedSalesTaxRateParams) (GetObservedSalesTaxRateRow, error) {
-	row := q.db.QueryRow(ctx, getObservedSalesTaxRate, arg.CharacterID, arg.Since)
-	var i GetObservedSalesTaxRateRow
-	err := row.Scan(&i.Tax, &i.Revenue)
 	return i, err
 }
 
@@ -1322,8 +1301,8 @@ func (q *Queries) ListProfitByActivity(ctx context.Context, arg ListProfitByActi
 
 const listProfitDaily = `-- name: ListProfitDaily :many
 SELECT day,
-       SUM(CASE WHEN activity <> 'unattributed' THEN income - costs ELSE 0 END)::float8 AS attributed,
-       SUM(CASE WHEN activity = 'unattributed' THEN income - costs ELSE 0 END)::float8 AS unattributed
+       SUM(CASE WHEN activity <> 'unattributed' THEN income - costs ELSE 0 END ORDER BY activity, owner_id)::float8 AS attributed,
+       SUM(CASE WHEN activity = 'unattributed' THEN income - costs ELSE 0 END ORDER BY activity, owner_id)::float8 AS unattributed
 FROM profit_daily
 WHERE owner_kind = $1 AND owner_id = ANY($2::bigint[])
   AND day >= $3::text
@@ -1345,6 +1324,8 @@ type ListProfitDailyRow struct {
 }
 
 // Net per day for the chart, attributed and unattributed apart.
+// Summed in activity order: float8 sums in scan order move the last
+// bit, and the demo seed walks net worth back from these figures.
 func (q *Queries) ListProfitDaily(ctx context.Context, arg ListProfitDailyParams) ([]ListProfitDailyRow, error) {
 	rows, err := q.db.Query(ctx, listProfitDaily, arg.OwnerKind, arg.OwnerIds, arg.FromDay)
 	if err != nil {

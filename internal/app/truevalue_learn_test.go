@@ -399,11 +399,13 @@ func TestTVExitProbes(t *testing.T) {
 	if transport.calls[7006] != 0 {
 		t.Errorf("probes asked about 7006 x%d; a listing still in the corpus must not be asked", transport.calls[7006])
 	}
-	vanished, err := q.ListTVVanishedSamplesSince(ctx, sql.NullTime{Time: now.Add(-time.Hour), Valid: true})
+	vanished, err := q.ListTVObservationSamples(ctx, db.ListTVObservationSamplesParams{
+		Blueprints: false, VanishedSince: now.Add(-time.Hour), IncludeLive: false, AsOf: now,
+	})
 	if err != nil {
 		t.Fatalf("list vanished: %v", err)
 	}
-	byID := make(map[int64]db.ListTVVanishedSamplesSinceRow)
+	byID := make(map[int64]db.ListTVObservationSamplesRow)
 	for _, row := range vanished {
 		byID[row.ContractID] = row
 	}
@@ -451,5 +453,72 @@ func TestTVExitProbes(t *testing.T) {
 	app.probeContractExits(ctx, now.Add(time.Minute))
 	if transport.calls[7007] != 1 {
 		t.Errorf("contract 7007 asked %d times over two passes, want once", transport.calls[7007])
+	}
+}
+
+func TestClassifyTVShipFamily(t *testing.T) {
+	cases := []struct {
+		name          string
+		typeID        int64
+		groupName     string
+		marketGroupID int64
+		marketPath    string
+		wantFamily    string
+		wantLevel     bool
+	}{
+		{
+			name:   "Scorpion Ishukone Watch (Special Edition)",
+			typeID: 4005, groupName: "Battleship", marketGroupID: 1620,
+			marketPath: "Ships > Special Edition Ships > Special Edition Battleships",
+			wantFamily: "Special Edition:Battleship", wantLevel: true,
+		},
+		{
+			name:   "Unmarketable Edition battleship",
+			typeID: 34213, groupName: "Battleship", marketGroupID: 0,
+			marketPath: "",
+			wantFamily: "type:34213", wantLevel: true,
+		},
+		{
+			name:   "Molok (Faction Titan)",
+			typeID: 42241, groupName: "Titan", marketGroupID: 2287,
+			marketPath: "Ships > Capital Ships > Titans > Faction Titans",
+			wantFamily: "Faction Capital:Titan", wantLevel: true,
+		},
+		{
+			name:   "Chemosh (Pirate Faction Dreadnought)",
+			typeID: 42243, groupName: "Dreadnought", marketGroupID: 3483,
+			marketPath: "Ships > Capital Ships > Dreadnoughts > Faction Dreadnoughts > Pirate Faction",
+			wantFamily: "Faction Capital:Dreadnought", wantLevel: true,
+		},
+		{
+			name:   "Revenant (Faction Supercarrier)",
+			typeID: 3514, groupName: "Supercarrier", marketGroupID: 1392,
+			marketPath: "Ships > Capital Ships > Carriers > Faction Carrier",
+			wantFamily: "Faction Capital:Supercarrier", wantLevel: true,
+		},
+		{
+			name:   "Revelation Navy Issue (Navy Faction Dreadnought)",
+			typeID: 73790, groupName: "Dreadnought", marketGroupID: 3484,
+			marketPath: "Ships > Capital Ships > Dreadnoughts > Faction Dreadnoughts > Navy Faction",
+			wantFamily: "Navy Faction:Dreadnought", wantLevel: false,
+		},
+		{
+			name:   "Avatar (Standard Empire Titan)",
+			typeID: 11567, groupName: "Titan", marketGroupID: 813,
+			marketPath: "Ships > Capital Ships > Titans > Amarr",
+			wantFamily: "Titan", wantLevel: false,
+		},
+		{
+			name:   "Nyx (Standard Empire Supercarrier)",
+			typeID: 23913, groupName: "Supercarrier", marketGroupID: 820,
+			marketPath: "Ships > Capital Ships > Carriers > Standard Carriers > Gallente",
+			wantFamily: "Supercarrier", wantLevel: false,
+		},
+	}
+	for _, tc := range cases {
+		fam, level := classifyTVShipFamily(tc.typeID, tc.groupName, tc.marketGroupID, tc.marketPath)
+		if fam != tc.wantFamily || level != tc.wantLevel {
+			t.Errorf("%s: got (%q, %v), want (%q, %v)", tc.name, fam, level, tc.wantFamily, tc.wantLevel)
+		}
 	}
 }

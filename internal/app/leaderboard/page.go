@@ -29,15 +29,17 @@ import (
 const leaderboardRowCap = 100
 
 type leaderboardRow struct {
-	Rank       int
-	Station    module.PlaceRef
-	RegionID   int64
-	RegionName string
-	Orders     string // esi.FormatInt
-	OpenValue  string // esi.FormatISK
-	SharePct   string // the ranked figure against the top station's, 0 to 100
-	ordersRaw  int64
-	valueRaw   float64
+	Rank          int
+	Station       module.PlaceRef
+	RegionID      int64
+	RegionName    string
+	Orders        string // esi.FormatInt
+	OpenValue     string // esi.FormatISK
+	TradeWorth    string // DailyVolume14d * HMid allocated share
+	SharePct      string // the ranked figure against the top station's, 0 to 100
+	ordersRaw     int64
+	valueRaw      float64
+	tradeWorthRaw float64
 }
 
 type leaderboardView struct {
@@ -77,7 +79,29 @@ func (app *page) serveLeaderboardCSV(w http.ResponseWriter, view *leaderboardVie
 	app.deps.ServeCSV(w, "top-stations", header, rows)
 }
 
+var leaderboardCache = module.NewViewCache[leaderboardView](30*time.Second, 64)
+
+func canonicalLeaderboardQuery(q url.Values) url.Values {
+	out := url.Values{}
+	if v := q.Get("region"); v != "" {
+		out.Set("region", v)
+	}
+	if q.Get("sort") == "orders" {
+		out.Set("sort", "orders")
+	}
+	return out
+}
+
 func (app *page) buildLeaderboardView(ctx context.Context, q url.Values) *leaderboardView {
+	canon := canonicalLeaderboardQuery(q)
+	key := fmt.Sprintf("%p:%s", app.deps, canon.Encode())
+	return leaderboardCache.GetOrBuild(key, func() (*leaderboardView, bool) {
+		view := app.buildLeaderboardViewFresh(ctx, canon)
+		return view, view.HasData
+	})
+}
+
+func (app *page) buildLeaderboardViewFresh(ctx context.Context, q url.Values) *leaderboardView {
 	view := &leaderboardView{Sort: "value"}
 	if q.Get("sort") == "orders" {
 		view.Sort = "orders"
@@ -122,13 +146,15 @@ func (app *page) buildLeaderboardView(ctx context.Context, q url.Values) *leader
 			continue
 		}
 		view.Rows = append(view.Rows, leaderboardRow{
-			Station:    app.deps.StationRef(ctx, stationMemo, row.LocationID),
-			RegionID:   row.RegionID,
-			RegionName: regionName,
-			Orders:     esi.FormatInt(row.OpenOrders),
-			OpenValue:  esi.FormatISK(row.OpenValue),
-			ordersRaw:  row.OpenOrders,
-			valueRaw:   row.OpenValue,
+			Station:       app.deps.StationRef(ctx, stationMemo, row.LocationID),
+			RegionID:      row.RegionID,
+			RegionName:    regionName,
+			Orders:        esi.FormatInt(row.OpenOrders),
+			OpenValue:     esi.FormatISK(row.OpenValue),
+			TradeWorth:    esi.FormatISK(row.TradeWorth),
+			ordersRaw:     row.OpenOrders,
+			valueRaw:      row.OpenValue,
+			tradeWorthRaw: row.TradeWorth,
 		})
 	}
 	if len(view.Rows) == 0 {

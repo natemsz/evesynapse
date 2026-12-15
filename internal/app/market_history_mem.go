@@ -29,6 +29,7 @@ import (
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
+	"evesynapse/internal/pricing"
 )
 
 // histDay is one stored day of one pair: the date as whole days since
@@ -62,12 +63,17 @@ type historyMem struct {
 	// writeMu keeps one write at a time; wake starts the writer early.
 	writeMu sync.Mutex
 	wake    chan struct{}
+	// done closes once the startup load finishes (ready or failed),
+	// waking lanes waiting to avoid the SQL fallback during boot.
+	done     chan struct{}
+	doneOnce sync.Once
 }
 
 // histUnwritten is one pair's landed change the table does not have.
 type histUnwritten struct {
 	days    []histDay // the changed days, date order
 	figures historyFigures
+	anchor  *pricing.HistoryAnchor
 	readAt  time.Time
 }
 
@@ -75,13 +81,36 @@ func newHistoryMem() *historyMem {
 	return &historyMem{
 		series: map[marketKey][]histDay{}, pending: map[marketKey]bool{},
 		unwritten: map[marketKey]*histUnwritten{}, wake: make(chan struct{}, 1),
+		done: make(chan struct{}),
+	}
+}
+
+// markDone closes done once, waking any lane waiting on the boot load.
+func (m *historyMem) markDone() {
+	m.doneOnce.Do(func() {
+		if m.done != nil {
+			close(m.done)
+		}
+	})
+}
+
+// waitHistoryMem blocks until the startup load of in-memory history
+// finishes (either ready or fallen back to SQL), or ctx ends. In
+// low-RAM mode (histMem is nil) it returns at once.
+func (app *Application) waitHistoryMem(ctx context.Context) {
+	if app.histMem == nil || app.histMem.done == nil {
+		return
+	}
+	select {
+	case <-app.histMem.done:
+	case <-ctx.Done():
 	}
 }
 
 // land puts one read's merged days in memory and records the change
 // for the writer: days changed since the last write (a later answer's
-// day replaces an earlier one), the latest figures and read time.
-func (m *historyMem) land(key marketKey, merged, changed []histDay, f historyFigures, at time.Time) {
+// day replaces an earlier one), the latest figures, Layer 2 anchor and read time.
+func (m *historyMem) land(key marketKey, merged, changed []histDay, f historyFigures, anchor *pricing.HistoryAnchor, at time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if len(merged) == 0 {
@@ -97,7 +126,7 @@ func (m *historyMem) land(key marketKey, merged, changed []histDay, f historyFig
 	if len(changed) > 0 {
 		u.days, _ = mergeHistory(u.days, changed)
 	}
-	u.figures, u.readAt = f, at
+	u.figures, u.anchor, u.readAt = f, anchor, at
 	m.version++
 }
 
@@ -155,10 +184,11 @@ func (m *historyMem) notePending(key marketKey) bool {
 // giveUp leaves the in-memory history off after a failed load.
 func (m *historyMem) giveUp() {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	m.failed = true
 	m.pending = nil
 	m.series = map[marketKey][]histDay{}
+	m.mu.Unlock()
+	m.markDone()
 }
 
 // histDate turns a stored date ("2006-01-02") into whole days since
@@ -211,6 +241,33 @@ func (m *historyMem) trim(cutoff int32) {
 	}
 }
 
+// evictUnwanted drops from memory the pairs outside the hub regions
+// (and the global PLEX market) that keep does not hold: pairs no
+// want, watchlist or open order asks to refresh any more, which would
+// otherwise sit here for the whole keep window. The table keeps their
+// rows, and a later view asks for the pair again. A pair the table
+// does not have yet stays. Returns how many pairs were dropped.
+func (m *historyMem) evictUnwanted(keep map[marketKey]bool) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for k := range m.series {
+		if _, hub := marketHubStations[k.RegionID]; hub || k.RegionID == globalMarketRegion {
+			continue
+		}
+		if keep[k] || m.unwritten[k] != nil {
+			continue
+		}
+		delete(m.series, k)
+		n++
+	}
+	return n
+}
+
+// historyLoadTimeout is the statement timeout of the boot load of
+// stored history into memory.
+const historyLoadTimeout = "5min"
+
 // loadHistoryMem reads every real region's stored history into memory,
 // then the pairs written while it ran. It runs once, before the
 // history lane's first pass; pages read the table until it is done.
@@ -220,7 +277,19 @@ func (app *Application) loadHistoryMem(ctx context.Context) error {
 		return nil
 	}
 	start := time.Now()
-	rows, err := app.pool.Query(ctx, `SELECT region_id, type_id, date, average, highest, lowest, volume, order_count
+	// The load reads every kept row (about 24 million on a full
+	// install, near 30 s at boot); it gets its own ceiling so the
+	// tight server-wide timeout never cuts it short and leaves the
+	// whole run on the per-read SQL path.
+	tx, err := app.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // read-only, nothing to keep
+	if _, err := tx.Exec(ctx, "SET LOCAL statement_timeout = '"+historyLoadTimeout+"'"); err != nil {
+		return err
+	}
+	rows, err := tx.Query(ctx, `SELECT region_id, type_id, date, average, highest, lowest, volume, order_count
 		FROM market_history WHERE date >= $1 ORDER BY region_id, type_id, date`,
 		histDateString(historyCutoff(time.Now())))
 	if err != nil {
@@ -264,6 +333,7 @@ func (app *Application) loadHistoryMem(ctx context.Context) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	tx.Rollback(ctx) //nolint:errcheck // read-only: end it before the pending reloads
 	flip()
 	m.mu.Lock()
 	m.series = series
@@ -274,6 +344,7 @@ func (app *Application) loadHistoryMem(ctx context.Context) error {
 	for k := range pending {
 		app.reloadHistoryPair(ctx, k)
 	}
+	m.markDone()
 	logging.Infof("market history: %d rows (one item, one region, one date each) of %d pairs in memory in %s", n, len(series), time.Since(start).Round(time.Millisecond))
 	return nil
 }
@@ -308,6 +379,17 @@ func (app *Application) reloadHistoryPair(ctx context.Context, key marketKey) {
 		m.series[key] = days
 	}
 	m.mu.Unlock()
+	if len(days) > 0 {
+		now := time.Now().UTC()
+		if a, ok := pricing.ComputeHistoryAnchor(int32(key.RegionID), int32(key.TypeID), histDaysToPricingBars(days), now); ok {
+			if err := upsertHistoryAnchorsTx(ctx, app.queries, key.RegionID, []pricing.HistoryAnchor{a}, now); err != nil {
+				logging.Errorf("market history: upsert anchor reload %s: %v", marketFetchKind("history", key), err)
+			}
+			if app.anchorStore != nil && app.isIndexedPricingRegion(key.RegionID) {
+				app.anchorStore.put(a, true)
+			}
+		}
+	}
 }
 
 // ReloadMarketHistory is reloadHistoryPair for the swarm module, after
@@ -382,6 +464,12 @@ type historyFigures struct {
 	// [ref-29..ref] and [ref-13..ref-7]; 0 for no trades.
 	tradedAvg30d, tradedAvgPrev7d float64
 	holdDays                      int64
+	// volatility30d is the sample standard deviation of log returns of
+	// the daily traded average over [ref-29..ref], days with no trades
+	// skipped, in percent; hasVolatility is false under 7 traded days
+	// (schema 220).
+	volatility30d float64
+	hasVolatility bool
 }
 
 // figuresFromHistory works out a pair's figures from its days (date
@@ -394,10 +482,7 @@ func figuresFromHistory(days []histDay, today int32) historyFigures {
 		return f
 	}
 	maxDate := days[len(days)-1].date
-	ref := today - 1
-	if maxDate >= today-2 && maxDate <= today {
-		ref = maxDate
-	}
+	ref := historyRefDay(days, today)
 	var (
 		vol7Sum, vol30Sum float64
 		vol7N, vol30N     int
@@ -416,12 +501,16 @@ func figuresFromHistory(days []histDay, today int32) historyFigures {
 		}
 		in7 := d.date >= ref-6 && d.date <= ref
 		in30 := d.date >= ref-29 && d.date <= ref
+		mid := d.average
+		if d.highest > 0 && d.lowest > 0 {
+			mid = 0.5 * (d.highest + d.lowest)
+		}
 		if in7 {
 			f.iskTraded7d += float64(d.volume) * d.average
 			f.avgOrders7d += float64(d.orders)
 			f.avgVol7d += float64(d.volume)
-			if d.average > 0 {
-				w7 = append(w7, d.average)
+			if mid > 0 {
+				w7 = append(w7, mid)
 			}
 		}
 		if d.date >= ref-13 && d.date <= ref-7 {
@@ -432,8 +521,8 @@ func figuresFromHistory(days []histDay, today int32) historyFigures {
 			isk30 += float64(d.volume) * d.average
 			units30 += float64(d.volume)
 			f.avgVol30d += float64(d.volume)
-			if d.average > 0 {
-				w30 = append(w30, d.average)
+			if mid > 0 {
+				w30 = append(w30, mid)
 			}
 		}
 	}
@@ -455,19 +544,91 @@ func figuresFromHistory(days []histDay, today int32) historyFigures {
 	f.avgVol30d /= 30
 	f.sellMedian7d = percentileCont50(w7)
 	f.sellMedian30d = percentileCont50(w30)
-	m7, m30 := f.sellMedian7d, f.sellMedian30d
+	f.volatility30d, f.hasVolatility = tradedVolatility(days, ref)
+	// Hold days: of the last 7, the traded days whose average sits past
+	// the midpoint of MA30 and MA7 on MA7's side (the stored MA trend).
+	m7, m30 := tradedAvg7d(f.iskTraded7d, f.avgVol7d), f.tradedAvg30d
 	if m7 > 0 && m30 > 0 && m7 != m30 {
-		mid := m30 + 0.5*(m7-m30)
+		midTarget := m30 + 0.5*(m7-m30)
 		for _, d := range days {
-			if d.date < ref-6 || d.date > ref || d.average <= 0 {
+			if d.date < ref-6 || d.date > ref {
 				continue
 			}
-			if (m7 > m30 && d.average >= mid) || (m7 < m30 && d.average <= mid) {
+			dm := d.average
+			if d.volume <= 0 || dm <= 0 {
+				continue
+			}
+			if (m7 > m30 && dm >= midTarget) || (m7 < m30 && dm <= midTarget) {
 				f.holdDays++
 			}
 		}
 	}
 	return f
+}
+
+// tradedVolatility is the sample standard deviation of log returns of
+// the daily traded average over [ref-29..ref], in percent, skipping days
+// with no trades; ok is false under 7 traded days. days is oldest first.
+// RefreshMarketRegionStatAvgVolume(s) compute the same in SQL.
+func tradedVolatility(days []histDay, ref int32) (float64, bool) {
+	var rets []float64
+	traded := 0
+	prev := 0.0
+	for _, d := range days {
+		if d.date < ref-29 || d.date > ref || d.volume <= 0 || d.average <= 0 {
+			continue
+		}
+		traded++
+		if prev > 0 {
+			rets = append(rets, math.Log(d.average/prev))
+		}
+		prev = d.average
+	}
+	if traded < 7 || len(rets) < 2 {
+		return 0, false
+	}
+	mean := 0.0
+	for _, r := range rets {
+		mean += r
+	}
+	mean /= float64(len(rets))
+	ss := 0.0
+	for _, r := range rets {
+		ss += (r - mean) * (r - mean)
+	}
+	return math.Sqrt(ss/float64(len(rets)-1)) * 100, true
+}
+
+// historyRefDay is the day the traded windows end on: the newest
+// recorded day when it is at most two days old, else yesterday. days
+// is non-empty and date-ascending.
+func historyRefDay(days []histDay, today int32) int32 {
+	if maxDate := days[len(days)-1].date; maxDate >= today-2 && maxDate <= today {
+		return maxDate
+	}
+	return today - 1
+}
+
+// tradedBand30d is the P10 and P90 (nearest rank) of the daily average
+// traded prices over the 30 days figuresFromHistory's 30-day figures
+// cover, days with trades only: the range a traded typical anchor
+// expects. 0, 0 with no trade in the window.
+func tradedBand30d(days []histDay, today int32) [2]float64 {
+	if len(days) == 0 {
+		return [2]float64{}
+	}
+	ref := historyRefDay(days, today)
+	var avgs []float64
+	for _, d := range days {
+		if d.date >= ref-29 && d.date <= ref && d.average > 0 {
+			avgs = append(avgs, d.average)
+		}
+	}
+	if len(avgs) == 0 {
+		return [2]float64{}
+	}
+	sort.Float64s(avgs)
+	return [2]float64{pricePercentileNR(avgs, 10), pricePercentileNR(avgs, 90)}
 }
 
 // percentileCont50 is PostgreSQL's PERCENTILE_CONT(0.5): the middle
@@ -626,14 +787,18 @@ func (app *Application) writeHistoryMem(ctx context.Context) (pairs int, err err
 }
 
 // writeHistoryChunk writes some pairs' landed changes in one
-// transaction: their days, their figures and their fetch states.
+// transaction: their days, their figures, their Layer 2 history anchors,
+// and their fetch states.
 func (app *Application) writeHistoryChunk(ctx context.Context, keys []marketKey, taken map[marketKey]*histUnwritten, cutoff int32) error {
 	var (
-		rows   db.UpsertMarketHistoryRowsParams
-		figs   db.SetMarketRegionStatHistoryFiguresParams
-		states db.UpsertMarketFetchStatesParams
+		rows    db.UpsertMarketHistoryRowsParams
+		figs    db.SetMarketRegionStatHistoryFiguresParams
+		states  db.UpsertMarketFetchStatesParams
+		anchors []pricing.HistoryAnchor
 	)
+	var regionID int64
 	for _, k := range keys {
+		regionID = k.RegionID
 		u := taken[k]
 		for _, d := range daysFrom(u.days, cutoff) {
 			rows.RegionIds = append(rows.RegionIds, k.RegionID)
@@ -659,6 +824,12 @@ func (app *Application) writeHistoryChunk(ctx context.Context, keys []marketKey,
 		figs.AvgVols30d = append(figs.AvgVols30d, f.avgVol30d)
 		figs.TradedAvgs30d = append(figs.TradedAvgs30d, f.tradedAvg30d)
 		figs.TradedAvgsPrev7d = append(figs.TradedAvgsPrev7d, f.tradedAvgPrev7d)
+		figs.TradedAvgs7d = append(figs.TradedAvgs7d, tradedAvg7d(f.iskTraded7d, f.avgVol7d))
+		figs.Volatilities30d = append(figs.Volatilities30d, f.volatility30d)
+		figs.HasVolatilities = append(figs.HasVolatilities, f.hasVolatility)
+		if u.anchor != nil {
+			anchors = append(anchors, *u.anchor)
+		}
 		if !u.readAt.IsZero() { // a built pair (Universe, Trade hubs) was not read
 			states.Kinds = append(states.Kinds, marketFetchKind("history", k))
 			states.States = append(states.States, fetchStateOK)
@@ -680,6 +851,11 @@ func (app *Application) writeHistoryChunk(ctx context.Context, keys []marketKey,
 	}
 	if _, err := qtx.SetMarketRegionStatHistoryFigures(ctx, figs); err != nil {
 		return err
+	}
+	if len(anchors) > 0 {
+		if err := upsertHistoryAnchorsTx(ctx, qtx, regionID, anchors, time.Now().UTC()); err != nil {
+			return err
+		}
 	}
 	if len(states.Kinds) > 0 {
 		if err := qtx.UpsertMarketFetchStates(ctx, states); err != nil {
@@ -730,6 +906,38 @@ func (app *Application) setRegionHistoryFigures(ctx context.Context, qtx *db.Que
 	return err
 }
 
+// setLocalCustomPlans plans each statement of a transaction for its
+// own arguments. A query with an optional type list (empty means all)
+// otherwise runs a cached generic plan that reads the whole region.
+const setLocalCustomPlans = "SET LOCAL plan_cache_mode = force_custom_plan"
+
+// setLocalSortMem lets one transaction's large reads sort and hash in
+// memory: the search index builds and the abyssal calibration corpus
+// sort tens of megabytes of rows, which at the server's 4 MB work_mem
+// spilled to temp files on every run (100+ GB a week).
+const setLocalSortMem = "SET LOCAL work_mem = '128MB'"
+
+// refreshAvgVolumesFromTable sets the figures from market history of a
+// region's items (empty means every item) from the table, outside a
+// sweep: in its own transaction, with its own statement ceiling.
+func (app *Application) refreshAvgVolumesFromTable(ctx context.Context, regionID int64, typeIDs []int64) (int64, error) {
+	tx, err := app.pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+	for _, set := range []string{"SET LOCAL statement_timeout = '120s'", setLocalCustomPlans} {
+		if _, err := tx.Exec(ctx, set); err != nil {
+			return 0, err
+		}
+	}
+	n, err := app.queries.WithTx(tx).RefreshMarketRegionStatAvgVolumes(ctx, db.RefreshMarketRegionStatAvgVolumesParams{RegionID: regionID, TypeIds: typeIDs})
+	if err != nil {
+		return 0, err
+	}
+	return n, tx.Commit(ctx)
+}
+
 // regionFigures works out the figures of a region's items that have
 // history (scope; empty means every one), as one write's columns.
 func (m *historyMem) regionFigures(regionID int64, scope []int64, today int32) db.SetMarketRegionStatHistoryFiguresParams {
@@ -752,6 +960,9 @@ func (m *historyMem) regionFigures(regionID int64, scope []int64, today int32) d
 		p.AvgVols30d = append(p.AvgVols30d, f.avgVol30d)
 		p.TradedAvgs30d = append(p.TradedAvgs30d, f.tradedAvg30d)
 		p.TradedAvgsPrev7d = append(p.TradedAvgsPrev7d, f.tradedAvgPrev7d)
+		p.TradedAvgs7d = append(p.TradedAvgs7d, tradedAvg7d(f.iskTraded7d, f.avgVol7d))
+		p.Volatilities30d = append(p.Volatilities30d, f.volatility30d)
+		p.HasVolatilities = append(p.HasVolatilities, f.hasVolatility)
 	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -790,6 +1001,8 @@ type historyRead struct {
 // without it each pair takes the per-read SQL path.
 func (app *Application) storeHistoryReads(ctx context.Context, reads []historyRead) (landed []marketKey, limited bool) {
 	var ok []historyRead
+	var limitedCount int
+	var firstLimited string
 	for _, r := range reads {
 		if r.err == nil {
 			ok = append(ok, r)
@@ -797,7 +1010,10 @@ func (app *Application) storeHistoryReads(ctx context.Context, reads []historyRe
 		}
 		kind := marketFetchKind("history", r.key)
 		if errors.Is(r.err, esi.ErrErrorLimit) {
-			logging.Warnf("worker: market history: ESI error limit hit fetching %s; backing off", kind)
+			if limitedCount == 0 {
+				firstLimited = kind
+			}
+			limitedCount++
 			limited = true
 			continue
 		}
@@ -806,6 +1022,9 @@ func (app *Application) storeHistoryReads(ctx context.Context, reads []historyRe
 		if historyTypeRefused(r.err) {
 			app.markHistoryUntradable(ctx, r.key.TypeID, r.err.Error())
 		}
+	}
+	if limitedCount > 0 {
+		logging.Warnf("worker: market history: ESI limit hit on %d/%d pair(s) (first %s); pacing", limitedCount, len(reads), firstLimited)
 	}
 	if len(ok) == 0 {
 		return nil, limited
@@ -830,6 +1049,17 @@ func (app *Application) storeHistorySQL(ctx context.Context, r historyRead) bool
 		if err := app.queries.UpsertMarketHistoryDays(ctx, p); err != nil {
 			logging.Errorf("worker: market history: store %s (%d days): %v", kind, len(r.rows), err)
 			return false
+		}
+		// Incrementally recompute Layer 2 HistoryAnchor for this dirty pair
+		// right from the fetched ESI history bars (zero extra DB scan).
+		now := time.Now().UTC()
+		if a, ok := pricing.ComputeHistoryAnchor(int32(r.key.RegionID), int32(r.key.TypeID), esiHistoryToPricingBars(r.rows), now); ok {
+			if err := upsertHistoryAnchorsTx(ctx, app.queries, r.key.RegionID, []pricing.HistoryAnchor{a}, now); err != nil {
+				logging.Errorf("worker: market history: anchor %s: %v", kind, err)
+			}
+			if app.anchorStore != nil && app.isIndexedPricingRegion(r.key.RegionID) {
+				app.anchorStore.put(a, true)
+			}
 		}
 		// Memory catches up: now, or once its load ends.
 		app.reloadHistoryPair(ctx, r.key)
@@ -858,7 +1088,14 @@ func (app *Application) storeHistoryMem(reads []historyRead) []marketKey {
 	landed := make([]marketKey, 0, len(reads))
 	for _, r := range reads {
 		merged, changed := mergeHistory(daysFrom(m.get(r.key), cutoff), daysFrom(historyDaysFromESI(r.rows), cutoff))
-		m.land(r.key, merged, changed, figuresFromHistory(merged, today), now)
+		var anchorPtr *pricing.HistoryAnchor
+		if a, ok := pricing.ComputeHistoryAnchor(int32(r.key.RegionID), int32(r.key.TypeID), histDaysToPricingBars(merged), now); ok {
+			anchorPtr = &a
+			if app.anchorStore != nil && app.isIndexedPricingRegion(r.key.RegionID) {
+				app.anchorStore.put(a, true)
+			}
+		}
+		m.land(r.key, merged, changed, figuresFromHistory(merged, today), anchorPtr, now)
 		landed = append(landed, r.key)
 	}
 	m.nudge()
@@ -911,6 +1148,19 @@ func (app *Application) pruneMarketHistory(ctx context.Context, now time.Time) {
 	}
 	if app.histMem != nil {
 		app.histMem.trim(cutoff)
+		// Outside the hubs, memory holds only what the lane still
+		// refreshes, so a crawl of every region cannot pile up.
+		if keys, _, err := app.collectHistoryCandidates(ctx); err == nil {
+			keep := make(map[marketKey]bool, len(keys))
+			for _, k := range keys {
+				keep[k] = true
+			}
+			if n := app.histMem.evictUnwanted(keep); n > 0 {
+				logging.Infof("market history: released %d pairs outside the hubs that nothing asks for from memory", n)
+			}
+		} else {
+			logging.Warnf("market history: release unwanted pairs: %v", err)
+		}
 	}
 	app.historyPrunedOn.Store(day)
 	if dropped > 0 {
@@ -970,8 +1220,15 @@ func (app *Application) aggregateHistoryMem(id int64, members, types []int64, si
 		sort.Slice(built, func(i, j int) bool { return built[i].date < built[j].date })
 		key := marketKey{RegionID: id, TypeID: typeID}
 		merged, changed := mergeHistoryBy(daysFrom(m.get(key), historyCutoff(now)), built, histDayNear)
+		var anchorPtr *pricing.HistoryAnchor
+		if a, ok := pricing.ComputeHistoryAnchor(int32(key.RegionID), int32(key.TypeID), histDaysToPricingBars(merged), now); ok {
+			anchorPtr = &a
+			if app.anchorStore != nil && app.isIndexedPricingRegion(key.RegionID) {
+				app.anchorStore.put(a, true)
+			}
+		}
 		// Landed even with no changed day: the figures move with today.
-		m.land(key, merged, changed, figuresFromHistory(merged, today), time.Time{})
+		m.land(key, merged, changed, figuresFromHistory(merged, today), anchorPtr, time.Time{})
 	}
 	m.nudge()
 }

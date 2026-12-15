@@ -31,13 +31,16 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
+	"evesynapse/internal/pricing"
 )
 
 const sweepBatchSize = 2000
@@ -83,21 +86,15 @@ type stationKey struct {
 }
 
 // stationAccum gathers one place-and-type's book during a sweep:
-// the best and typical (median) prices on each side, the order
-// counts, and the remaining volumes. The bests, counts and
-// volumes come from the staged book's SQL aggregates; the
-// typicals are distilled from the per-type price lists the
-// region pass already walks (see storeRegionSweepState), so no
-// second pass over the book is needed.
+// the best price on each side, the order counts, and the remaining
+// volumes, from the book the region pass already walks.
 type stationAccum struct {
-	BestSell    float64 // lowest sell price seen; 0 = none yet
-	BestBuy     float64 // highest buy price seen; 0 = none yet
-	TypicalSell float64 // median sell price; 0 = no sell orders
-	TypicalBuy  float64 // median buy price; 0 = no buy orders
-	SellOrders  int64
-	BuyOrders   int64
-	SellVolume  int64
-	BuyVolume   int64
+	BestSell   float64 // lowest sell price seen; 0 = none yet
+	BestBuy    float64 // highest buy price seen; 0 = none yet
+	SellOrders int64
+	BuyOrders  int64
+	SellVolume int64
+	BuyVolume  int64
 }
 
 // sweepPageWindow is how many of one region's book pages are read
@@ -253,12 +250,17 @@ type regionStoreResult struct {
 	stationRows int
 	changed     []int64
 	gone        []int64
+	itemPrices  []pricing.ItemPrice
 }
 
 // regionTypeStats is one item's region figures from its book.
 type regionTypeStats struct {
 	sell, buy             sideStats
 	sellVolume, buyVolume int64
+	// sellExpect and buyExpect are the range (low, high) each side's
+	// anchor source expects, for the far-price warning; 0, 0 when
+	// unknown or the side is empty.
+	sellExpect, buyExpect [2]float64
 }
 
 // bookRow is one stored-book row: the top orders per side the sweep
@@ -269,12 +271,135 @@ type bookRow struct {
 	rank                 int64
 	price                float64
 	volumeRemain         int64
+	minVolume            int64
 	locationID, systemID int64
+	orderRange           string
+}
+
+// bookOrderKey is one stored top-order row's place: item, side, rank.
+type bookOrderKey struct{ typeID, isBuy, rank int64 }
+
+// bookDiffChunk is how many items one stored-book comparison reads at
+// a time, so a full rewrite never holds a region's whole stored book.
+const bookDiffChunk = 2000
+
+// writeBookOrderDiff stores a region's top orders (market_book_orders)
+// writing only what differs from the stored rows: a row whose order
+// changed is upserted, a rank the book no longer fills and an item no
+// longer in the book are deleted, and an unchanged row is left as it
+// is. Readers date unchanged rows by the region's sweep stamp. (The
+// table was rewritten wholesale per changed item, about 806k rows an
+// hour on prod; Nate 2026-12-02: write only what changed.)
+func writeBookOrderDiff(ctx context.Context, tx pgx.Tx, regionID int64, full bool, changed, gone []int64, bookByType map[int64][]bookRow, now time.Time) (upserted, deleted int64, err error) {
+	for start := 0; start < len(changed); start += bookDiffChunk {
+		chunk := changed[start:min(start+bookDiffChunk, len(changed))]
+		stored := make(map[bookOrderKey]bookRow)
+		rows, err := tx.Query(ctx, `
+			SELECT type_id, is_buy_order, rank, price, volume_remain, min_volume, location_id, system_id, order_range
+			FROM market_book_orders
+			WHERE region_id = $1 AND type_id = ANY($2::bigint[])
+		`, regionID, chunk)
+		if err != nil {
+			return upserted, deleted, err
+		}
+		for rows.Next() {
+			var typeID int64
+			var br bookRow
+			if err := rows.Scan(&typeID, &br.isBuy, &br.rank, &br.price, &br.volumeRemain, &br.minVolume, &br.locationID, &br.systemID, &br.orderRange); err != nil {
+				rows.Close()
+				return upserted, deleted, err
+			}
+			stored[bookOrderKey{typeID, br.isBuy, br.rank}] = br
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return upserted, deleted, err
+		}
+
+		var put []bookOrderKey
+		putRow := make(map[bookOrderKey]bookRow)
+		for _, typeID := range chunk {
+			for _, br := range bookByType[typeID] {
+				k := bookOrderKey{typeID, br.isBuy, br.rank}
+				if old, ok := stored[k]; ok && old == br {
+					delete(stored, k) // unchanged: left as it is
+					continue
+				}
+				delete(stored, k)
+				put = append(put, k)
+				putRow[k] = br
+			}
+		}
+		// What is left in stored is no longer in the book.
+		drop := make([]bookOrderKey, 0, len(stored))
+		for k := range stored {
+			drop = append(drop, k)
+		}
+
+		for s := 0; s < len(put); s += sweepBatchSize {
+			part := put[s:min(s+sweepBatchSize, len(put))]
+			n := len(part)
+			tIDs, isBuys, ranks := make([]int64, n), make([]int64, n), make([]int64, n)
+			prices, vols, minVols := make([]float64, n), make([]int64, n), make([]int64, n)
+			locIDs, sysIDs, ranges := make([]int64, n), make([]int64, n), make([]string, n)
+			for i, k := range part {
+				br := putRow[k]
+				tIDs[i], isBuys[i], ranks[i] = k.typeID, k.isBuy, k.rank
+				prices[i], vols[i], minVols[i] = br.price, br.volumeRemain, br.minVolume
+				locIDs[i], sysIDs[i], ranges[i] = br.locationID, br.systemID, br.orderRange
+			}
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO market_book_orders (region_id, type_id, is_buy_order, rank, price, volume_remain, min_volume, location_id, system_id, order_range, updated_at)
+				SELECT $1, unnest($2::bigint[]), unnest($3::bigint[]), unnest($4::bigint[]), unnest($5::float8[]), unnest($6::bigint[]), unnest($7::bigint[]), unnest($8::bigint[]), unnest($9::bigint[]), unnest($10::text[]), $11
+				ON CONFLICT (region_id, type_id, is_buy_order, rank) DO UPDATE SET
+					price = excluded.price, volume_remain = excluded.volume_remain,
+					min_volume = excluded.min_volume, location_id = excluded.location_id,
+					system_id = excluded.system_id, order_range = excluded.order_range,
+					updated_at = excluded.updated_at
+			`, regionID, tIDs, isBuys, ranks, prices, vols, minVols, locIDs, sysIDs, ranges, now); err != nil {
+				return upserted, deleted, err
+			}
+			upserted += int64(n)
+		}
+		for s := 0; s < len(drop); s += sweepBatchSize {
+			part := drop[s:min(s+sweepBatchSize, len(drop))]
+			n := len(part)
+			tIDs, isBuys, ranks := make([]int64, n), make([]int64, n), make([]int64, n)
+			for i, k := range part {
+				tIDs[i], isBuys[i], ranks[i] = k.typeID, k.isBuy, k.rank
+			}
+			tag, err := tx.Exec(ctx, `
+				DELETE FROM market_book_orders m
+				USING unnest($2::bigint[], $3::bigint[], $4::bigint[]) AS d(type_id, is_buy_order, rank)
+				WHERE m.region_id = $1 AND m.type_id = d.type_id AND m.is_buy_order = d.is_buy_order AND m.rank = d.rank
+			`, regionID, tIDs, isBuys, ranks)
+			if err != nil {
+				return upserted, deleted, err
+			}
+			deleted += tag.RowsAffected()
+		}
+	}
+	// Items no longer in the book. A full write names every item the
+	// book holds; anything else stored for the region is gone.
+	var tag pgconn.CommandTag
+	switch {
+	case full:
+		tag, err = tx.Exec(ctx, `DELETE FROM market_book_orders WHERE region_id = $1 AND NOT (type_id = ANY($2::bigint[]))`, regionID, changed)
+	case len(gone) > 0:
+		tag, err = tx.Exec(ctx, `DELETE FROM market_book_orders WHERE region_id = $1 AND type_id = ANY($2::bigint[])`, regionID, gone)
+	}
+	if err != nil {
+		return upserted, deleted, err
+	}
+	deleted += tag.RowsAffected()
+	return upserted, deleted, nil
 }
 
 // typeFigures distills one item's book into its region figures and
-// its top orders.
-func typeFigures(tb *typeBook) (regionTypeStats, []bookRow) {
+// its top orders, each side's typical trimmed around its anchor.
+// Margin-scam buy orders (min_volume > qBuyTarget) are filtered out of
+// stored buy book rows so LOW_RAM_MODE walks match full-RAM walks.
+func typeFigures(tb *typeBook, a typeAnchors, qBuyTarget int64) (regionTypeStats, []bookRow) {
 	var st regionTypeStats
 	sellPrices := make([]float64, len(tb.sells))
 	for i, o := range tb.sells {
@@ -286,27 +411,160 @@ func typeFigures(tb *typeBook) (regionTypeStats, []bookRow) {
 		buyPrices[i] = o.Price
 		st.buyVolume += o.VolumeRemain
 	}
-	st.sell = summarizeSide(sellPrices, false)
-	st.buy = summarizeSide(buyPrices, true)
+	st.sell = summarizeSide(sellPrices, false, a.sell.price)
+	st.buy = summarizeSide(buyPrices, true, a.buy.price)
+	st.sellExpect = sideExpect(st.sell, a.sell)
+	st.buyExpect = sideExpect(st.buy, a.buy)
 	var top []bookRow
 	for i := 0; i < len(tb.sells) && i < storedBookDepth; i++ {
 		o := tb.sells[i]
-		top = append(top, bookRow{isBuy: 0, rank: int64(i), price: o.Price, volumeRemain: o.VolumeRemain, locationID: o.LocationID, systemID: o.SystemID})
+		minVol := o.MinVolume
+		if minVol <= 0 {
+			minVol = 1
+		}
+		top = append(top, bookRow{isBuy: 0, rank: int64(i), price: o.Price, volumeRemain: o.VolumeRemain, minVolume: minVol, locationID: o.LocationID, systemID: o.SystemID, orderRange: orderRanges[o.Range]})
 	}
-	for i := 0; i < len(tb.buys) && i < storedBookDepth; i++ {
+	buyRank := int64(0)
+	for i := 0; i < len(tb.buys) && buyRank < storedBookDepth; i++ {
 		o := tb.buys[len(tb.buys)-1-i]
-		top = append(top, bookRow{isBuy: 1, rank: int64(i), price: o.Price, volumeRemain: o.VolumeRemain, locationID: o.LocationID, systemID: o.SystemID})
+		minVol := o.MinVolume
+		if minVol <= 0 {
+			minVol = 1
+		}
+		po := pricing.Order{Price: o.Price, VolumeRemain: o.VolumeRemain, MinVolume: minVol, IsBuy: true}
+		if !pricing.IsValidBuyOrder(po, qBuyTarget) {
+			continue
+		}
+		top = append(top, bookRow{isBuy: 1, rank: buyRank, price: o.Price, volumeRemain: o.VolumeRemain, minVolume: minVol, locationID: o.LocationID, systemID: o.SystemID, orderRange: orderRanges[o.Range]})
+		buyRank++
 	}
 	return st, top
 }
 
-// typeStations distills one item's book per place: bests, counts,
-// volumes and the typical (median) price on each side, over orders
-// with a known place.
-func typeStations(tb *typeBook) map[int64]*stationAccum {
+// sideExpect is the range a side's anchor source expects: the
+// anchor's own, or, for a side anchored on its own orders, its own
+// trimmed 9-in-10 band.
+func sideExpect(s sideStats, a sideAnchor) [2]float64 {
+	switch {
+	case s.Orders == 0:
+		return [2]float64{}
+	case a.price > 0:
+		return a.expect
+	}
+	return [2]float64{s.Trim.Low90, s.Trim.High90}
+}
+
+// typeAnchors are one item's typical anchors in a region.
+type typeAnchors struct {
+	sell, buy sideAnchor
+}
+
+// sideAnchor is one side's anchor (0: the side anchors on its own
+// orders) and the range (low, high) its source expects: the 30-day
+// P10 to P90 of daily average traded prices for a traded anchor, the
+// Universe book's trimmed 9-in-10 band for a value anchor; 0, 0
+// when unknown.
+type sideAnchor struct {
+	price  float64
+	expect [2]float64
+}
+
+// typicalAnchors reads the anchors (bookAnchor) of the items a
+// region's sweep writes, in batch reads made before the write replaces
+// the rows: the region's own stats rows, the engine's estimated values
+// at The Forge, and the Universe region's rows (for the expected band
+// around a value anchor), as stored at their last sweeps.
+func (app *Application) typicalAnchors(ctx context.Context, regionID int64, typeIDs []int64, now time.Time) (map[int64]typeAnchors, error) {
+	out := make(map[int64]typeAnchors, len(typeIDs))
+	if len(typeIDs) == 0 {
+		return out, nil
+	}
+	own, err := app.anchorFiguresFor(ctx, regionID, typeIDs)
+	if err != nil {
+		return nil, err
+	}
+	universe := map[int64]anchorFigures{}
+	values := map[int64]float64{}
+	var universeBook *hubBook
+	if regionID != marketUniverseRegion {
+		if universe, err = app.anchorFiguresFor(ctx, marketUniverseRegion, typeIDs); err != nil {
+			return nil, err
+		}
+		universeBook = app.heldHubBook(marketUniverseRegion)
+		values = app.valueAnchors(ctx, typeIDs)
+	}
+	today := histToday(now)
+	for _, typeID := range typeIDs {
+		price, source := bookAnchor(regionID, own[typeID], anchorFigures{value: values[typeID]})
+		var a typeAnchors
+		for _, buy := range []bool{false, true} {
+			side := sideAnchor{price: price}
+			switch source {
+			case anchorTraded:
+				if app.historyMemOn() {
+					side.expect = tradedBand30d(app.histMem.get(marketKey{RegionID: regionID, TypeID: typeID}), today)
+				}
+			case anchorValue:
+				side.expect = universeBand(universeBook, typeID, universe[typeID], buy)
+			}
+			if buy {
+				a.buy = side
+			} else {
+				a.sell = side
+			}
+		}
+		out[typeID] = a
+	}
+	return out, nil
+}
+
+// anchorFiguresFor reads the anchor figures of a region's stored rows
+// for a set of types in one read; a type with no row is absent.
+func (app *Application) anchorFiguresFor(ctx context.Context, regionID int64, typeIDs []int64) (map[int64]anchorFigures, error) {
+	rows, err := app.queries.ListMarketAnchorFigures(ctx, db.ListMarketAnchorFiguresParams{RegionID: regionID, TypeIds: typeIDs})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]anchorFigures, len(rows))
+	for _, r := range rows {
+		out[r.TypeID] = anchorFigures{iskTraded7d: r.IskTraded7d, avgOrders7d: r.AvgOrders7d, avgVol7d: r.AvgVol7d}
+	}
+	return out, nil
+}
+
+// universeBand is the held Universe book's trimmed 9-in-10 band for
+// one side of an item, around the Universe's own anchor; 0, 0 without
+// a held Universe book (low-RAM mode, or before its first build).
+func universeBand(book *hubBook, typeID int64, universe anchorFigures, buy bool) [2]float64 {
+	if book == nil || book.types[typeID] == nil {
+		return [2]float64{}
+	}
+	side := book.types[typeID].sells
+	if buy {
+		side = book.types[typeID].buys
+	}
+	n := len(side)
+	if n == 0 {
+		return [2]float64{}
+	}
+	// The held sides are price-ascending; buys read best first from
+	// the end.
+	at := func(i int) float64 { return side[i].Price }
+	if buy {
+		at = func(i int) float64 { return side[n-1-i].Price }
+	}
+	anchor, _ := bookAnchor(marketUniverseRegion, universe, anchorFigures{})
+	t := trimSorted(len(side), at, anchor)
+	return [2]float64{t.Low90, t.High90}
+}
+
+// typeStations distills one item's book per place: bests, counts and
+// volumes on each side, over orders with a known place. A buy order whose min_volume exceeds the fill target (fill) counts in
+// the place's orders and volume but is never its best buy: the engine's
+// margin-scam rule (pricing.IsValidBuyOrder), so the scanner and the
+// item page read one best buy.
+func typeStations(tb *typeBook, fill int64) map[int64]*stationAccum {
 	out := make(map[int64]*stationAccum)
-	sells := make(map[int64][]float64)
-	buys := make(map[int64][]float64)
 	for _, o := range tb.sells {
 		if o.LocationID <= 0 {
 			continue
@@ -321,7 +579,6 @@ func typeStations(tb *typeBook) map[int64]*stationAccum {
 		}
 		acc.SellOrders++
 		acc.SellVolume += o.VolumeRemain
-		sells[o.LocationID] = append(sells[o.LocationID], o.Price)
 	}
 	for _, o := range tb.buys {
 		if o.LocationID <= 0 {
@@ -332,18 +589,15 @@ func typeStations(tb *typeBook) map[int64]*stationAccum {
 			acc = &stationAccum{}
 			out[o.LocationID] = acc
 		}
-		if acc.BuyOrders == 0 || o.Price > acc.BestBuy {
+		minVol := o.MinVolume
+		if minVol <= 0 {
+			minVol = 1
+		}
+		if o.Price > acc.BestBuy && pricing.IsValidBuyOrder(pricing.Order{Price: o.Price, VolumeRemain: o.VolumeRemain, MinVolume: minVol}, fill) {
 			acc.BestBuy = o.Price
 		}
 		acc.BuyOrders++
 		acc.BuyVolume += o.VolumeRemain
-		buys[o.LocationID] = append(buys[o.LocationID], o.Price)
-	}
-	for loc, p := range sells {
-		out[loc].TypicalSell = summarizePrices(p).Median
-	}
-	for loc, p := range buys {
-		out[loc].TypicalBuy = summarizePrices(p).Median
 	}
 	return out
 }
@@ -390,42 +644,83 @@ func regionStats[T regionStatRow](rows []T, err error) ([]db.MarketRegionStat, e
 // book moved. Absent, the region's next store is a full write.
 const pointTrendSeedKind = "point_trend_seed"
 
-// pointTrendSeedDue reports whether a region still needs that rewrite.
-// A region found done is kept in memory, so the table is asked once per
-// region per process. A failed read is not a reason to rewrite.
-func (app *Application) pointTrendSeedDue(ctx context.Context, regionID int64) bool {
-	app.pointTrendSeededMu.Lock()
-	done := app.pointTrendSeeded[regionID]
-	app.pointTrendSeededMu.Unlock()
+// typicalTrimSeedKind prefixes the record of a region's one full
+// rewrite after schema 204: every typical became the trimmed median
+// (trimSide) and the rows gained far flags and expected ranges.
+const typicalTrimSeedKind = "typical_trim_seed"
+
+// pricingSeedKind prefixes the record of a region's one full rewrite
+// so market_item_prices populates every active type: v1 after schema
+// 205, v2 after schema 213 so every row gains its executable prices.
+const pricingSeedKind = "unified_pricing_seed_v3"
+
+// pricingAnchorRewriteKind prefixes the record of a region's one full
+// rewrite after the Layer 2 anchor seed, so every item's ItemPrice is
+// recomputed with its anchor (the first rewrite can run before the seed).
+const pricingAnchorRewriteKind = "unified_pricing_anchor_rewrite_v1"
+
+// valueMovesSeedKind prefixes the record of a region's one full rewrite
+// after schemas 214 and 215 and the value daily backfill, so
+// market_value_moves holds every priced type's value moves before Trends,
+// the watchlist and its alerts read them.
+const valueMovesSeedKind = "value_moves_seed_v3"
+
+// anchorsSeeded reports whether the one-time Layer 2 anchor seed has
+// run, remembered once seen.
+func (app *Application) anchorsSeeded(ctx context.Context) bool {
+	app.regionSeededMu.Lock()
+	done := app.regionSeeded[pricingAnchorsSeedKind]
+	app.regionSeededMu.Unlock()
+	if done {
+		return true
+	}
+	if _, err := app.queries.GetMarketFetchState(ctx, pricingAnchorsSeedKind); err != nil {
+		return false
+	}
+	app.noteRegionSeeded(pricingAnchorsSeedKind)
+	return true
+}
+
+// regionSeedDue reports whether a region still needs the one full
+// rewrite a seed kind marks. A region found done is kept in memory, so
+// the table is asked once per region and kind per process. A failed
+// read is not a reason to rewrite.
+func (app *Application) regionSeedDue(ctx context.Context, kind string, regionID int64) bool {
+	key := kind + "_" + strconv.FormatInt(regionID, 10)
+	app.regionSeededMu.Lock()
+	done := app.regionSeeded[key]
+	app.regionSeededMu.Unlock()
 	if done {
 		return false
 	}
-	_, err := app.queries.GetMarketFetchState(ctx, pointTrendSeedKind+"_"+strconv.FormatInt(regionID, 10))
+	_, err := app.queries.GetMarketFetchState(ctx, key)
 	switch {
 	case err == nil:
-		app.notePointTrendSeeded(regionID)
+		app.noteRegionSeeded(key)
 		return false
 	case errors.Is(err, pgx.ErrNoRows):
 		return true
 	default:
-		logging.Errorf("worker: point trend seed state for %s: %v", marketRegionLabel(regionID), err)
+		logging.Errorf("worker: %s state for %s: %v", kind, marketRegionLabel(regionID), err)
 		return false
 	}
 }
 
-// markPointTrendSeeded records a region's full rewrite as done.
-func (app *Application) markPointTrendSeeded(ctx context.Context, regionID int64) {
-	app.recordMarketFetch(ctx, pointTrendSeedKind+"_"+strconv.FormatInt(regionID, 10), fetchStateOK, "")
-	app.notePointTrendSeeded(regionID)
+// markRegionSeeded records a region's full rewrite for a seed kind as
+// done.
+func (app *Application) markRegionSeeded(ctx context.Context, kind string, regionID int64) {
+	key := kind + "_" + strconv.FormatInt(regionID, 10)
+	app.recordMarketFetch(ctx, key, fetchStateOK, "")
+	app.noteRegionSeeded(key)
 }
 
-func (app *Application) notePointTrendSeeded(regionID int64) {
-	app.pointTrendSeededMu.Lock()
-	defer app.pointTrendSeededMu.Unlock()
-	if app.pointTrendSeeded == nil {
-		app.pointTrendSeeded = make(map[int64]bool)
+func (app *Application) noteRegionSeeded(key string) {
+	app.regionSeededMu.Lock()
+	defer app.regionSeededMu.Unlock()
+	if app.regionSeeded == nil {
+		app.regionSeeded = make(map[string]bool)
 	}
-	app.pointTrendSeeded[regionID] = true
+	app.regionSeeded[key] = true
 }
 
 func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb, ob *hubBook) (regionStoreResult, error) {
@@ -474,15 +769,24 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		}
 	}
 
-	seed := app.pointTrendSeedDue(ctx, regionID)
-	res.full = ob == nil || ob.day != day || seed
+	pointSeed := app.regionSeedDue(ctx, pointTrendSeedKind, regionID)
+	trimSeed := app.regionSeedDue(ctx, typicalTrimSeedKind, regionID)
+	pricingSeed := app.regionSeedDue(ctx, pricingSeedKind, regionID)
+	anchorRewrite := app.anchorsSeeded(ctx) && app.regionSeedDue(ctx, pricingAnchorRewriteKind, regionID)
+	valueMovesSeed := app.valueDailyBackfilled(ctx) && app.regionSeedDue(ctx, valueMovesSeedKind, regionID)
+	anchorDirty := app.anchorStore.takeDirty(regionID)
+	anchorDirtySet := make(map[int64]bool, len(anchorDirty))
+	for _, t := range anchorDirty {
+		anchorDirtySet[t] = true
+	}
+	res.full = ob == nil || ob.day != day || pointSeed || trimSeed || pricingSeed || anchorRewrite || valueMovesSeed
 	if res.full {
 		for typeID := range nb.types {
 			res.changed = append(res.changed, typeID)
 		}
 	} else {
 		for typeID, tb := range nb.types {
-			if !sameTypeBook(ob.types[typeID], tb) || ob.avgVolume[typeID] != nb.avgVolume[typeID] {
+			if !sameTypeBook(ob.types[typeID], tb) || ob.avgVolume[typeID] != nb.avgVolume[typeID] || anchorDirtySet[typeID] {
 				res.changed = append(res.changed, typeID)
 			}
 		}
@@ -502,18 +806,61 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		if err := app.queries.UpsertMarketRegionSweep(ctx, db.UpsertMarketRegionSweepParams{RegionID: regionID, SweptAt: now}); err != nil {
 			return res, err
 		}
+		app.noteRegionVerified(regionID, now)
 		res.sweptAt = now
 		app.recordMarketFetch(ctx, regionSweepKind(regionID), fetchStateOK, "")
 		return res, nil
 	}
 	touched := append(append([]int64(nil), res.changed...), res.gone...)
 
+	// Load Layer 2 HistoryAnchors (O(1) RAM map in normal mode, single
+	// region-scoped SELECT in LOW_RAM_MODE=1).
+	regionAnchors, err := app.loadRegionAnchors(ctx, regionID)
+	if err != nil {
+		return res, fmt.Errorf("history anchors: %w", err)
+	}
+	var forgeAnchors map[int64]pricing.HistoryAnchor
+	if regionID != defaultMarketRegion && regionID != globalMarketRegion {
+		if fa, ferr := app.loadRegionAnchors(ctx, defaultMarketRegion); ferr == nil {
+			forgeAnchors = fa
+		}
+	}
+
+	// The typicals' anchors, read before the write replaces the rows
+	// they come from.
+	anchors, err := app.typicalAnchors(ctx, regionID, res.changed, now)
+	if err != nil {
+		return res, fmt.Errorf("typical anchors: %w", err)
+	}
 	statsByType := make(map[int64]regionTypeStats, len(res.changed))
 	bookByType := make(map[int64][]bookRow, len(res.changed))
 	stations := make(map[stationKey]*stationAccum)
+	itemPrices := make([]pricing.ItemPrice, 0, len(res.changed))
+	priceByType := make(map[int64]pricing.ItemPrice, len(res.changed))
+	hub := app.buyWalkTarget(ctx, regionID)
 	for _, typeID := range res.changed {
 		tb := nb.types[typeID]
-		st, rows := typeFigures(tb)
+		var anchorPtr, hubAnchorPtr *pricing.HistoryAnchor
+		if a, ok := regionAnchors[typeID]; ok {
+			cp := a
+			anchorPtr = &cp
+		}
+		if fa, ok := forgeAnchors[typeID]; ok {
+			cp := fa
+			hubAnchorPtr = &cp
+		}
+		var dailyVol float64
+		if anchorPtr != nil {
+			dailyVol = anchorPtr.DailyVolume14d
+		}
+		qBuyTarget := pricing.TargetFillDepth(dailyVol)
+		sellsAsc := bookOrdersToPricing(tb, false)
+		buysDesc := bookOrdersToPricing(tb, true)
+		if ip, ok := pricing.ComputeItemPrice(int32(regionID), int32(typeID), sellsAsc, buysDesc, anchorPtr, hubAnchorPtr, hub, now); ok {
+			itemPrices = append(itemPrices, ip)
+			priceByType[typeID] = ip
+		}
+		st, rows := typeFigures(tb, anchors[typeID], qBuyTarget)
 		statsByType[typeID] = st
 		if aggregate {
 			// A made-up region's book is held in memory only: the
@@ -521,10 +868,38 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 			continue
 		}
 		bookByType[typeID] = rows
-		for loc, acc := range typeStations(tb) {
+		for loc, acc := range typeStations(tb, qBuyTarget) {
 			stations[stationKey{LocationID: loc, TypeID: typeID}] = acc
 		}
 	}
+	// History carry-forward for items traded within the history's life
+	// (MaxAnchorCarryDays) that currently have no live orders (a buyout, a
+	// rare item between listings): their own record of real trades keeps
+	// speaking, ahead of any outside aggregate (Nate 2026-12-03).
+	carryTypes := res.gone
+	if res.full {
+		carryTypes = make([]int64, 0)
+		for tID := range regionAnchors {
+			if nb.types[tID] == nil {
+				carryTypes = append(carryTypes, tID)
+			}
+		}
+	}
+	for _, tID := range carryTypes {
+		if nb.types[tID] != nil {
+			continue
+		}
+		a, ok := regionAnchors[tID]
+		if !ok || now.Sub(a.LastHistoryDate) > time.Duration(pricing.MaxAnchorCarryDays*24)*time.Hour {
+			continue
+		}
+		cp := a
+		if ip, ok := pricing.ComputeItemPrice(int32(regionID), int32(tID), nil, nil, &cp, nil, pricing.BuyTarget{}, now); ok {
+			itemPrices = append(itemPrices, ip)
+			priceByType[tID] = ip
+		}
+	}
+	res.itemPrices = itemPrices
 	stationKeys := make([]stationKey, 0, len(stations))
 	for k := range stations {
 		stationKeys = append(stationKeys, k)
@@ -544,25 +919,58 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	// durations) are excluded so permanent NPC stock at empire school
 	// and shipyard stations cannot outrank real trading hubs. Only
 	// player orders priced inside each item's Low90..High90 band and
-	// within 5x of the median (plus The Forge median on thin books)
-	// count toward open value so outlier listings cannot distort
+	// within 5x of the median (plus the item's traded-history anchor,
+	// or The Forge's stored Mark on thin books with no history) count
+	// toward open value so outlier listings cannot distort
 	// rankings.
 	const maxPlayerOrderDuration = 90
 	type stationLeaderAccum struct {
 		sellOrders, buyOrders int64
 		sellValue, buyValue   float64
-	}
-	var forgeBook *hubBook
-	if regionID != defaultMarketRegion && regionID != globalMarketRegion {
-		forgeBook = app.heldHubBook(defaultMarketRegion)
+		tradeWorth            float64
 	}
 	leaderAcc := make(map[int64]*stationLeaderAccum)
 	leaderTypes := nb.types
 	if aggregate {
 		leaderTypes = nil
 	}
+	// Items with no traded history here or in The Forge fall back to The
+	// Forge's stored Mark on thin sides (the item's own unanchored Mark is
+	// its best price, so a bait order would set its own band).
+	var forgeMarks map[int64]float64
+	if regionID != defaultMarketRegion && regionID != globalMarketRegion {
+		var unanchored []int64
+		for typeID := range leaderTypes {
+			if regionAnchors[typeID].HMid <= 0 && forgeAnchors[typeID].HMid <= 0 {
+				unanchored = append(unanchored, typeID)
+			}
+		}
+		forgeMarks = app.storedForgeMarks(ctx, unanchored)
+	}
 	for typeID, tb := range leaderTypes {
-		for sideIdx, side := range [][]bookOrder{tb.sells, tb.buys} {
+		// Anchor band from unified Layer 2/3 (identical in normal and
+		// LOW_RAM_MODE). Only an anchored Mark counts.
+		var refMid float64
+		if ip, ok := priceByType[typeID]; ok && ip.Mark > 0 && ip.HMid > 0 {
+			refMid = ip.Mark
+		} else if a, ok := regionAnchors[typeID]; ok && a.HMid > 0 {
+			refMid = a.HMid
+		} else if fa, ok := forgeAnchors[typeID]; ok && fa.HMid > 0 {
+			refMid = fa.HMid
+		}
+		// Track per-station filtered depth weight for allocating regional
+		// DailyVolume14d * HMid trade worth across stations in this region.
+		var itemTradeWorth float64
+		if a, ok := regionAnchors[typeID]; ok && a.DailyVolume14d > 0 && a.HMid > 0 {
+			itemTradeWorth = a.DailyVolume14d * a.HMid
+		}
+		var stationDepthShare map[int64]float64
+		var totalDepthShare float64
+		if itemTradeWorth > 0 {
+			stationDepthShare = make(map[int64]float64)
+		}
+
+		for _, side := range [][]bookOrder{tb.sells, tb.buys} {
 			if len(side) == 0 {
 				continue
 			}
@@ -581,23 +989,16 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 					}
 				}
 			}
-			if len(playerSide) < 10 && forgeBook != nil {
-				if ftb := forgeBook.types[typeID]; ftb != nil {
-					fside := ftb.sells
-					if sideIdx == 1 {
-						fside = ftb.buys
-					}
-					fplayer := filterPlayerOrders(fside, maxPlayerOrderDuration)
-					if len(fplayer) > 0 {
-						if fmed := medianBookPrice(fplayer); fmed > 0 {
-							if low90 < fmed/5 {
-								low90 = fmed / 5
-							}
-							if high90 > fmed*5 {
-								high90 = fmed * 5
-							}
-						}
-					}
+			ref := refMid
+			if ref <= 0 && len(playerSide) < 10 {
+				ref = forgeMarks[typeID]
+			}
+			if ref > 0 {
+				if low90 < ref/5 {
+					low90 = ref / 5
+				}
+				if high90 > ref*5 {
+					high90 = ref * 5
 				}
 			}
 			for _, o := range playerSide {
@@ -610,16 +1011,32 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 					leaderAcc[o.LocationID] = acc
 				}
 				inBand := o.Price >= low90 && o.Price <= high90
+				val := o.Price * float64(o.VolumeRemain)
 				if o.IsBuy {
 					acc.buyOrders++
 					if inBand {
-						acc.buyValue += o.Price * float64(o.VolumeRemain)
+						acc.buyValue += val
+						if stationDepthShare != nil {
+							stationDepthShare[o.LocationID] += val
+							totalDepthShare += val
+						}
 					}
 				} else {
 					acc.sellOrders++
 					if inBand {
-						acc.sellValue += o.Price * float64(o.VolumeRemain)
+						acc.sellValue += val
+						if stationDepthShare != nil {
+							stationDepthShare[o.LocationID] += val
+							totalDepthShare += val
+						}
 					}
+				}
+			}
+		}
+		if itemTradeWorth > 0 && totalDepthShare > 0 {
+			for loc, share := range stationDepthShare {
+				if acc := leaderAcc[loc]; acc != nil {
+					acc.tradeWorth += itemTradeWorth * (share / totalDepthShare)
 				}
 			}
 		}
@@ -637,7 +1054,10 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	if ob != nil && !aggregate {
 		for _, typeID := range res.changed {
 			if tb := ob.types[typeID]; tb != nil {
-				for loc, acc := range typeStations(tb) {
+				// Only the bests are read: no anchors needed, and the
+				// same margin-scam rule as the new bests.
+				fill := pricing.TargetFillDepth(regionAnchors[typeID].DailyVolume14d)
+				for loc, acc := range typeStations(tb, fill) {
 					oldBests[stationKey{LocationID: loc, TypeID: typeID}] = *acc
 				}
 			}
@@ -658,6 +1078,12 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	// region on a cold full write; it gets its own ceiling so the
 	// tight server-wide timeout never rolls the sweep back.
 	if _, err := tx.Exec(ctx, "SET LOCAL statement_timeout = '120s'"); err != nil {
+		return res, err
+	}
+	// The derived refreshes narrow to the written items with an
+	// optional type list (empty means all). A cached generic plan
+	// cannot see which, so it reads the whole region every sweep.
+	if _, err := tx.Exec(ctx, setLocalCustomPlans); err != nil {
 		return res, err
 	}
 	qtx := app.queries.WithTx(tx)
@@ -693,11 +1119,6 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		if err := qtx.DeleteMarketStationStatsByRegion(ctx, regionID); err != nil {
 			return res, err
 		}
-		if !aggregate {
-			if err := qtx.DeleteMarketBookOrdersByRegion(ctx, regionID); err != nil {
-				return res, err
-			}
-		}
 		if err := pruneDailyStats(ctx, qtx, regionID, now); err != nil {
 			return res, fmt.Errorf("prune daily stats: %w", err)
 		}
@@ -707,13 +1128,22 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 				return res, err
 			}
 		}
-		if _, err := tx.Exec(ctx, `DELETE FROM market_station_stats WHERE region_id = $1 AND type_id = ANY($2::bigint[])`, regionID, touched); err != nil {
-			return res, err
+		// Only the station rows of the touched items that left their
+		// station go; the rest are upserted below, where a row whose
+		// figures did not change is not written again (schema 218).
+		keepLocs := make([]int64, len(stationKeys))
+		keepTypes := make([]int64, len(stationKeys))
+		for i, k := range stationKeys {
+			keepLocs[i], keepTypes[i] = k.LocationID, k.TypeID
 		}
-		if !aggregate {
-			if _, err := tx.Exec(ctx, `DELETE FROM market_book_orders WHERE region_id = $1 AND type_id = ANY($2::bigint[])`, regionID, touched); err != nil {
-				return res, err
-			}
+		if _, err := tx.Exec(ctx, `
+			DELETE FROM market_station_stats s
+			WHERE s.region_id = $1 AND s.type_id = ANY($2::bigint[])
+			  AND NOT EXISTS (
+			      SELECT 1 FROM unnest($3::bigint[], $4::bigint[]) AS k(location_id, type_id)
+			      WHERE k.location_id = s.location_id AND k.type_id = s.type_id
+			  )`, regionID, touched, keepLocs, keepTypes); err != nil {
+			return res, err
 		}
 	}
 
@@ -722,108 +1152,104 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		chunk := res.changed[start:end]
 		n := len(chunk)
 		bestSells := make([]float64, n)
-		typSells := make([]float64, n)
-		sellBands := make([]float64, n)
 		bestBuys := make([]float64, n)
-		typBuys := make([]float64, n)
-		buyBands := make([]float64, n)
 		sellOrds := make([]int64, n)
 		buyOrds := make([]int64, n)
 		sellVols := make([]int64, n)
 		buyVols := make([]int64, n)
 		avgVols := make([]float64, n)
-		sellAvgs := make([]float64, n)
-		sellMaxes := make([]float64, n)
-		sellP5s := make([]float64, n)
-		sellDevs := make([]float64, n)
-		buyAvgs := make([]float64, n)
-		buyMins := make([]float64, n)
-		buyP5s := make([]float64, n)
-		buyDevs := make([]float64, n)
+		sellFars := make([]int16, n)
+		buyFars := make([]int16, n)
+		sellExpLos := make([]float64, n)
+		sellExpHis := make([]float64, n)
+		buyExpLos := make([]float64, n)
+		buyExpHis := make([]float64, n)
 		for i, typeID := range chunk {
 			st := statsByType[typeID]
 			bestSells[i] = st.sell.Best
-			typSells[i] = st.sell.Median
-			sellBands[i] = st.sell.High90
 			bestBuys[i] = st.buy.Best
-			typBuys[i] = st.buy.Median
-			buyBands[i] = st.buy.Low90
 			sellOrds[i] = st.sell.Orders
 			buyOrds[i] = st.buy.Orders
 			sellVols[i] = st.sellVolume
 			buyVols[i] = st.buyVolume
 			avgVols[i] = nb.avgVolume[typeID]
-			sellAvgs[i] = st.sell.Avg
-			sellMaxes[i] = st.sell.Far
-			sellP5s[i] = st.sell.P5
-			sellDevs[i] = st.sell.StdDev
-			buyAvgs[i] = st.buy.Avg
-			buyMins[i] = st.buy.Far
-			buyP5s[i] = st.buy.P5
-			buyDevs[i] = st.buy.StdDev
+			sellFars[i] = st.sell.Trim.flags()
+			buyFars[i] = st.buy.Trim.flags()
+			sellExpLos[i], sellExpHis[i] = st.sellExpect[0], st.sellExpect[1]
+			buyExpLos[i], buyExpHis[i] = st.buyExpect[0], st.buyExpect[1]
 		}
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO market_region_stats (region_id, type_id, best_sell, typical_sell, sell_band, best_buy, typical_buy, buy_band, sell_orders, buy_orders, sell_volume, buy_volume, avg_daily_volume, updated_at,
-				sell_avg, sell_max, sell_p5, sell_stddev, buy_avg, buy_min, buy_p5, buy_stddev)
-			SELECT $1, unnest($2::bigint[]), unnest($3::float8[]), unnest($4::float8[]), unnest($5::float8[]), unnest($6::float8[]), unnest($7::float8[]), unnest($8::float8[]), unnest($9::bigint[]), unnest($10::bigint[]), unnest($11::bigint[]), unnest($12::bigint[]), unnest($13::float8[]), $14,
-				unnest($15::float8[]), unnest($16::float8[]), unnest($17::float8[]), unnest($18::float8[]), unnest($19::float8[]), unnest($20::float8[]), unnest($21::float8[]), unnest($22::float8[])
+			INSERT INTO market_region_stats (region_id, type_id, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume, avg_daily_volume, updated_at,
+				sell_far, buy_far, sell_expect_lo, sell_expect_hi, buy_expect_lo, buy_expect_hi)
+			SELECT $1, unnest($2::bigint[]), unnest($3::float8[]), unnest($4::float8[]), unnest($5::bigint[]), unnest($6::bigint[]), unnest($7::bigint[]), unnest($8::bigint[]), unnest($9::float8[]), $10,
+				unnest($11::smallint[]), unnest($12::smallint[]), unnest($13::float8[]), unnest($14::float8[]), unnest($15::float8[]), unnest($16::float8[])
 			ON CONFLICT (region_id, type_id) DO UPDATE SET
 				best_sell        = excluded.best_sell,
-				typical_sell     = excluded.typical_sell,
-				sell_band        = excluded.sell_band,
 				best_buy         = excluded.best_buy,
-				typical_buy      = excluded.typical_buy,
-				buy_band         = excluded.buy_band,
 				sell_orders      = excluded.sell_orders,
 				buy_orders       = excluded.buy_orders,
 				sell_volume      = excluded.sell_volume,
 				buy_volume       = excluded.buy_volume,
 				avg_daily_volume = excluded.avg_daily_volume,
 				updated_at       = excluded.updated_at,
-				sell_avg         = excluded.sell_avg,
-				sell_max         = excluded.sell_max,
-				sell_p5          = excluded.sell_p5,
-				sell_stddev      = excluded.sell_stddev,
-				buy_avg          = excluded.buy_avg,
-				buy_min          = excluded.buy_min,
-				buy_p5           = excluded.buy_p5,
-				buy_stddev       = excluded.buy_stddev
-		`, regionID, chunk, bestSells, typSells, sellBands,
-			bestBuys, typBuys, buyBands, sellOrds,
-			buyOrds, sellVols, buyVols, avgVols, now,
-			sellAvgs, sellMaxes, sellP5s, sellDevs,
-			buyAvgs, buyMins, buyP5s, buyDevs); err != nil {
+				sell_far         = excluded.sell_far,
+				buy_far          = excluded.buy_far,
+				sell_expect_lo   = excluded.sell_expect_lo,
+				sell_expect_hi   = excluded.sell_expect_hi,
+				buy_expect_lo    = excluded.buy_expect_lo,
+				buy_expect_hi    = excluded.buy_expect_hi
+		`, regionID, chunk, bestSells, bestBuys,
+			sellOrds, buyOrds, sellVols, buyVols, avgVols, now,
+			sellFars, buyFars, sellExpLos, sellExpHis, buyExpLos, buyExpHis); err != nil {
 			return res, err
 		}
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO market_region_stats_daily (region_id, type_id, day, best_sell, typical_sell, sell_band, best_buy, typical_buy, buy_band, sell_orders, buy_orders, sell_volume, buy_volume,
-				sell_avg, sell_max, sell_p5, sell_stddev, buy_avg, buy_min, buy_p5, buy_stddev)
-			SELECT $1, unnest($2::bigint[]), $3, unnest($4::float8[]), unnest($5::float8[]), unnest($6::float8[]), unnest($7::float8[]), unnest($8::float8[]), unnest($9::float8[]), unnest($10::bigint[]), unnest($11::bigint[]), unnest($12::bigint[]), unnest($13::bigint[]),
-				unnest($14::float8[]), unnest($15::float8[]), unnest($16::float8[]), unnest($17::float8[]), unnest($18::float8[]), unnest($19::float8[]), unnest($20::float8[]), unnest($21::float8[])
+			INSERT INTO market_region_stats_daily (region_id, type_id, day, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume)
+			SELECT $1, unnest($2::bigint[]), $3, unnest($4::float8[]), unnest($5::float8[]), unnest($6::bigint[]), unnest($7::bigint[]), unnest($8::bigint[]), unnest($9::bigint[])
 			ON CONFLICT (region_id, type_id, day) DO UPDATE SET
 				best_sell    = excluded.best_sell,
-				typical_sell = excluded.typical_sell,
-				sell_band    = excluded.sell_band,
 				best_buy     = excluded.best_buy,
-				typical_buy  = excluded.typical_buy,
-				buy_band     = excluded.buy_band,
 				sell_orders  = excluded.sell_orders,
 				buy_orders   = excluded.buy_orders,
 				sell_volume  = excluded.sell_volume,
-				buy_volume   = excluded.buy_volume,
-				sell_avg     = excluded.sell_avg,
-				sell_max     = excluded.sell_max,
-				sell_p5      = excluded.sell_p5,
-				sell_stddev  = excluded.sell_stddev,
-				buy_avg      = excluded.buy_avg,
-				buy_min      = excluded.buy_min,
-				buy_p5       = excluded.buy_p5,
-				buy_stddev   = excluded.buy_stddev
-		`, regionID, chunk, day, bestSells, typSells, sellBands,
-			bestBuys, typBuys, buyBands, sellOrds,
-			buyOrds, sellVols, buyVols,
-			sellAvgs, sellMaxes, sellP5s, sellDevs,
-			buyAvgs, buyMins, buyP5s, buyDevs); err != nil {
+				buy_volume   = excluded.buy_volume
+		`, regionID, chunk, day, bestSells, bestBuys,
+			sellOrds, buyOrds, sellVols, buyVols); err != nil {
+			return res, err
+		}
+	}
+
+	// Batch-upsert Layer 3 ItemPrice snapshots in the same sweep transaction
+	// so every consumer sees consistent prices beside region stats.
+	if len(itemPrices) > 0 {
+		if err := upsertItemPricesTx(ctx, qtx, regionID, itemPrices, now); err != nil {
+			return res, fmt.Errorf("upsert item prices: %w", err)
+		}
+	}
+	if !res.full && len(res.gone) > 0 {
+		// Drop microstructure rows for types that left both book and 30d history.
+		var drop []int64
+		for _, tID := range res.gone {
+			if _, carried := priceByType[tID]; !carried {
+				drop = append(drop, tID)
+			}
+		}
+		if len(drop) > 0 {
+			if _, err := tx.Exec(ctx, `DELETE FROM market_item_prices WHERE region_id = $1 AND type_id = ANY($2::bigint[]) AND source = 'region_microstructure'`, regionID, drop); err != nil {
+				return res, err
+			}
+		}
+	}
+	if res.full && !aggregate {
+		// A full rewrite holds every type the book (or its carried history)
+		// still prices: any other own row is a type that left the book, and
+		// goes, as the resident store drops it. The region's verified stamp
+		// then vouches only for rows the sweep still stands behind.
+		kept := make([]int64, 0, len(priceByType))
+		for tID := range priceByType {
+			kept = append(kept, tID)
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM market_item_prices WHERE region_id = $1 AND source = 'region_microstructure' AND type_id <> ALL($2::bigint[])`, regionID, kept); err != nil {
 			return res, err
 		}
 	}
@@ -838,6 +1264,11 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	// basket values) are written for the hubs and the global market
 	// only; the surfaces that read them offer only those regions.
 	extras := storesHubExtras(regionID)
+	// When the ranked movers statement below starts (noteMoversBuilt).
+	var moversAt time.Time
+	// Whether the Sector HMAP's tiles were rewritten: open heatmap
+	// pages hear about it once the sweep commits.
+	heatWritten := false
 	if len(res.changed) > 0 {
 		// The stat pack's trend and mover figures (schemas 101, 188, 189),
 		// so a reader never sees today's prices beside yesterday's trends.
@@ -851,18 +1282,27 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		if err := app.setRegionHistoryFigures(ctx, qtx, regionID, scope, now); err != nil {
 			return res, fmt.Errorf("history figures: %w", err)
 		}
+		// The estimated value's daily close (schema 215) and how it moved
+		// (schema 214), in every region, before the ranked movers rank on
+		// it: the watchlist and its alerts read it wherever they watch.
+		if _, err := qtx.SetMarketRegionStatsDailyMarks(ctx, db.SetMarketRegionStatsDailyMarksParams{
+			RegionID: regionID, Day: day, TypeIds: scope,
+		}); err != nil {
+			return res, fmt.Errorf("daily value closes: %w", err)
+		}
+		if _, err := qtx.RefreshMarketValueMoves(ctx, db.RefreshMarketValueMovesParams{
+			RegionID: regionID, Today: now, TypeIds: scope, Now: now,
+			TrendMin: markethistory.ValueTrendMinimum, BandFloor: markethistory.ValueBandFloor, BandNoVol: markethistory.ValueBandNoVol,
+		}); err != nil {
+			return res, fmt.Errorf("value moves: %w", err)
+		}
 		// Ranked movers (schema 189), so Trends and Market Movers
 		// read stored rows in rank order with LIMIT only.
 		if extras {
+			moversAt = time.Now()
 			if err := refreshMarketMoversRankedTx(ctx, qtx, regionID, now); err != nil {
 				return res, fmt.Errorf("ranked movers: %w", err)
 			}
-		}
-		// The 30-day price line every hover card reads (schema 121).
-		if _, err := qtx.RefreshMarketStatPackSparks(ctx, db.RefreshMarketStatPackSparksParams{
-			RegionID: regionID, Today: now, TypeIds: scope,
-		}); err != nil {
-			return res, fmt.Errorf("stat pack sparks: %w", err)
 		}
 		// The change feed (schema 106) compares the traded history
 		// medians (and trailing 7-day supply/spread baseline), gated
@@ -879,6 +1319,12 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 			}); err != nil {
 				return res, fmt.Errorf("change feed: %w", err)
 			}
+			// The Sector HMAP's tiles (schema 225), after the change
+			// feed so a fresh supply drop marks its tile.
+			if err := qtx.RefreshMarketSectorHeat(ctx, db.RefreshMarketSectorHeatParams{RegionID: regionID, Now: now}); err != nil {
+				return res, fmt.Errorf("sector heat: %w", err)
+			}
+			heatWritten = true
 		}
 	}
 	if extras {
@@ -915,11 +1361,6 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		} else {
 			lpRefreshedOK = true
 		}
-		// Basket values (schema 103): today's value of every basket
-		// priced in this region, from the same rows.
-		if err := refreshBasketValues(ctx, tx, regionID, day); err != nil {
-			return res, fmt.Errorf("basket values: %w", err)
-		}
 	}
 
 	for start := 0; start < len(stationKeys); start += sweepBatchSize {
@@ -930,8 +1371,6 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		sTypeIDs := make([]int64, n)
 		bestSells := make([]float64, n)
 		bestBuys := make([]float64, n)
-		typSells := make([]float64, n)
-		typBuys := make([]float64, n)
 		sellOrds := make([]int64, n)
 		buyOrds := make([]int64, n)
 		sellVols := make([]int64, n)
@@ -942,30 +1381,41 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 			sTypeIDs[i] = k.TypeID
 			bestSells[i] = sacc.BestSell
 			bestBuys[i] = sacc.BestBuy
-			typSells[i] = sacc.TypicalSell
-			typBuys[i] = sacc.TypicalBuy
 			sellOrds[i] = sacc.SellOrders
 			buyOrds[i] = sacc.BuyOrders
 			sellVols[i] = sacc.SellVolume
 			buyVols[i] = sacc.BuyVolume
 		}
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO market_station_stats (location_id, region_id, type_id, best_sell, best_buy, typical_sell, typical_buy, sell_orders, buy_orders, sell_volume, buy_volume, updated_at)
-			SELECT unnest($1::bigint[]), $2, unnest($3::bigint[]), unnest($4::float8[]), unnest($5::float8[]), unnest($6::float8[]), unnest($7::float8[]), unnest($8::bigint[]), unnest($9::bigint[]), unnest($10::bigint[]), unnest($11::bigint[]), $12
+			INSERT INTO market_station_stats (location_id, region_id, type_id, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume, updated_at)
+			SELECT n.location_id, $2, n.type_id, n.best_sell, n.best_buy, n.sell_orders, n.buy_orders, n.sell_volume, n.buy_volume, $10
+			FROM unnest($1::bigint[], $3::bigint[], $4::float8[], $5::float8[], $6::bigint[], $7::bigint[], $8::bigint[], $9::bigint[])
+			     AS n(location_id, type_id, best_sell, best_buy, sell_orders, buy_orders, sell_volume, buy_volume)
+			-- Unchanged rows are filtered out here (schema 218): ON CONFLICT
+			-- locks every row it meets, and each lock is written to the WAL.
+			LEFT JOIN market_station_stats cur ON cur.location_id = n.location_id AND cur.type_id = n.type_id
+			WHERE cur.location_id IS NULL
+			   OR (cur.region_id, cur.best_sell, cur.best_buy,
+			       cur.sell_orders, cur.buy_orders, cur.sell_volume, cur.buy_volume)
+			      IS DISTINCT FROM ($2::bigint, n.best_sell, n.best_buy,
+			       n.sell_orders, n.buy_orders, n.sell_volume, n.buy_volume)
 			ON CONFLICT (location_id, type_id) DO UPDATE SET
 				region_id    = excluded.region_id,
 				best_sell    = excluded.best_sell,
 				best_buy     = excluded.best_buy,
-				typical_sell = excluded.typical_sell,
-				typical_buy  = excluded.typical_buy,
 				sell_orders  = excluded.sell_orders,
 				buy_orders   = excluded.buy_orders,
 				sell_volume  = excluded.sell_volume,
 				buy_volume   = excluded.buy_volume,
 				updated_at   = excluded.updated_at
+			WHERE (market_station_stats.region_id, market_station_stats.best_sell, market_station_stats.best_buy,
+			       market_station_stats.sell_orders, market_station_stats.buy_orders,
+			       market_station_stats.sell_volume, market_station_stats.buy_volume)
+			      IS DISTINCT FROM (excluded.region_id, excluded.best_sell, excluded.best_buy,
+			       excluded.sell_orders, excluded.buy_orders,
+			       excluded.sell_volume, excluded.buy_volume)
 		`, locIDs, regionID, sTypeIDs, bestSells, bestBuys,
-			typSells, typBuys, sellOrds, buyOrds,
-			sellVols, buyVols, now); err != nil {
+			sellOrds, buyOrds, sellVols, buyVols, now); err != nil {
 			return res, err
 		}
 	}
@@ -997,15 +1447,37 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 			return res, err
 		}
 	}
-	if _, err := tx.Exec(ctx, `DELETE FROM market_station_heat WHERE region_id = $1`, regionID); err != nil {
-		return res, err
-	}
+	// Restated as a merge (schema 218): a count that did not change is
+	// not written again and only pairs with no beats left are deleted.
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO market_station_heat (location_id, region_id, type_id, is_buy_order, beats_12h, computed_at)
-		SELECT location_id, region_id, type_id, is_buy_order, COUNT(*), $3
-		FROM market_best_beats
-		WHERE region_id = $1 AND at >= $2
-		GROUP BY location_id, region_id, type_id, is_buy_order
+		WITH fresh AS (
+			SELECT location_id, region_id, type_id, is_buy_order, COUNT(*) AS beats_12h
+			FROM market_best_beats
+			WHERE region_id = $1 AND at >= $2
+			GROUP BY location_id, region_id, type_id, is_buy_order
+		),
+		upserted AS (
+			INSERT INTO market_station_heat AS h (location_id, region_id, type_id, is_buy_order, beats_12h, computed_at)
+			SELECT f.location_id, f.region_id, f.type_id, f.is_buy_order, f.beats_12h, $3
+			FROM fresh f
+			-- Unchanged pairs are filtered out here: ON CONFLICT locks every
+			-- row it meets, and each lock is written to the WAL.
+			LEFT JOIN market_station_heat cur
+			  ON cur.location_id = f.location_id AND cur.type_id = f.type_id AND cur.is_buy_order = f.is_buy_order
+			WHERE cur.location_id IS NULL OR (cur.region_id, cur.beats_12h) IS DISTINCT FROM (f.region_id, f.beats_12h)
+			ON CONFLICT (location_id, type_id, is_buy_order) DO UPDATE SET
+				region_id   = EXCLUDED.region_id,
+				beats_12h   = EXCLUDED.beats_12h,
+				computed_at = EXCLUDED.computed_at
+			WHERE (h.region_id, h.beats_12h) IS DISTINCT FROM (EXCLUDED.region_id, EXCLUDED.beats_12h)
+			RETURNING 1
+		)
+		DELETE FROM market_station_heat h
+		WHERE h.region_id = $1
+		  AND NOT EXISTS (
+		      SELECT 1 FROM fresh f
+		      WHERE f.location_id = h.location_id AND f.type_id = h.type_id AND f.is_buy_order = h.is_buy_order
+		  )
 	`, regionID, now.Add(-12*time.Hour), now); err != nil {
 		return res, err
 	}
@@ -1015,43 +1487,13 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	}
 
 	// The stored top orders of every written item, beside the stats
-	// distilled from the same book.
-	type flatBookRow struct {
-		typeID int64
-		br     bookRow
-	}
-	var allBookRows []flatBookRow
-	for _, typeID := range res.changed {
-		for _, br := range bookByType[typeID] {
-			allBookRows = append(allBookRows, flatBookRow{typeID: typeID, br: br})
+	// distilled from the same book: only the rows that changed.
+	if !aggregate {
+		up, del, err := writeBookOrderDiff(ctx, tx, regionID, res.full, res.changed, res.gone, bookByType, now)
+		if err != nil {
+			return res, fmt.Errorf("book orders: %w", err)
 		}
-	}
-	for start := 0; start < len(allBookRows); start += sweepBatchSize {
-		end := min(start+sweepBatchSize, len(allBookRows))
-		chunk := allBookRows[start:end]
-		n := len(chunk)
-		bTypeIDs := make([]int64, n)
-		bIsBuys := make([]int64, n)
-		bRanks := make([]int64, n)
-		bPrices := make([]float64, n)
-		bVols := make([]int64, n)
-		bLocIDs := make([]int64, n)
-		bSysIDs := make([]int64, n)
-		for i, fb := range chunk {
-			bTypeIDs[i] = fb.typeID
-			bIsBuys[i] = fb.br.isBuy
-			bRanks[i] = fb.br.rank
-			bPrices[i] = fb.br.price
-			bVols[i] = fb.br.volumeRemain
-			bLocIDs[i] = fb.br.locationID
-			bSysIDs[i] = fb.br.systemID
-		}
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO market_book_orders (region_id, type_id, is_buy_order, rank, price, volume_remain, location_id, system_id, updated_at)
-			SELECT $1, unnest($2::bigint[]), unnest($3::bigint[]), unnest($4::bigint[]), unnest($5::float8[]), unnest($6::bigint[]), unnest($7::bigint[]), unnest($8::bigint[]), $9
-		`, regionID, bTypeIDs, bIsBuys, bRanks, bPrices, bVols, bLocIDs, bSysIDs, now); err != nil {
-			return res, err
-		}
+		logging.Debugf("market: region %d stored book: %d rows written, %d removed", regionID, up, del)
 	}
 
 	if err := qtx.DeleteMarketStationLeaderboardByRegion(ctx, regionID); err != nil {
@@ -1068,6 +1510,7 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		buyVals := make([]float64, n)
 		openOrds := make([]int64, n)
 		openVals := make([]float64, n)
+		tradeWorths := make([]float64, n)
 		for i, loc := range chunk {
 			acc := leaderAcc[loc]
 			locIDs[i] = loc
@@ -1077,10 +1520,11 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 			buyVals[i] = acc.buyValue
 			openOrds[i] = acc.sellOrders + acc.buyOrders
 			openVals[i] = acc.sellValue + acc.buyValue
+			tradeWorths[i] = acc.tradeWorth
 		}
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO market_station_leaderboard (region_id, location_id, sell_orders, buy_orders, sell_value, buy_value, open_orders, open_value, updated_at)
-			SELECT $1, unnest($2::bigint[]), unnest($3::bigint[]), unnest($4::bigint[]), unnest($5::float8[]), unnest($6::float8[]), unnest($7::bigint[]), unnest($8::float8[]), $9
+			INSERT INTO market_station_leaderboard (region_id, location_id, sell_orders, buy_orders, sell_value, buy_value, open_orders, open_value, trade_worth, updated_at)
+			SELECT $1, unnest($2::bigint[]), unnest($3::bigint[]), unnest($4::bigint[]), unnest($5::float8[]), unnest($6::float8[]), unnest($7::bigint[]), unnest($8::float8[]), unnest($9::float8[]), $10
 			ON CONFLICT (region_id, location_id) DO UPDATE SET
 				sell_orders = excluded.sell_orders,
 				buy_orders  = excluded.buy_orders,
@@ -1088,9 +1532,10 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 				buy_value   = excluded.buy_value,
 				open_orders = excluded.open_orders,
 				open_value  = excluded.open_value,
+				trade_worth = excluded.trade_worth,
 				updated_at  = excluded.updated_at
 		`, regionID, locIDs, sellOrds, buyOrds,
-			sellVals, buyVals, openOrds, openVals, now); err != nil {
+			sellVals, buyVals, openOrds, openVals, tradeWorths, now); err != nil {
 			return res, err
 		}
 	}
@@ -1103,9 +1548,28 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	if err := tx.Commit(ctx); err != nil {
 		return res, err
 	}
+	app.noteRegionVerified(regionID, now)
 	res.sweptAt = now
-	if seed {
-		app.markPointTrendSeeded(ctx, regionID)
+	if heatWritten {
+		app.heatLive.publish(regionID, now)
+	}
+	if !moversAt.IsZero() {
+		app.noteMoversBuilt(regionID, moversAt)
+	}
+	if pointSeed {
+		app.markRegionSeeded(ctx, pointTrendSeedKind, regionID)
+	}
+	if trimSeed {
+		app.markRegionSeeded(ctx, typicalTrimSeedKind, regionID)
+	}
+	if pricingSeed {
+		app.markRegionSeeded(ctx, pricingSeedKind, regionID)
+	}
+	if anchorRewrite {
+		app.markRegionSeeded(ctx, pricingAnchorRewriteKind, regionID)
+	}
+	if valueMovesSeed {
+		app.markRegionSeeded(ctx, valueMovesSeedKind, regionID)
 	}
 	if needFullLP && lpRefreshedOK {
 		app.markLPRegionRefreshed(regionID)
@@ -1154,18 +1618,20 @@ func storesHubExtras(regionID int64) bool {
 // refreshMarketMoversRankedTx replaces one region's pre-ranked mover rows
 // inside an existing transaction (region sweeps or history refreshes).
 func refreshMarketMoversRankedTx(ctx context.Context, qtx *db.Queries, regionID int64, now time.Time) error {
-	if err := qtx.DeleteMarketMoversRankedByRegion(ctx, regionID); err != nil {
-		return err
-	}
-	_, err := qtx.InsertMarketMoversRankedForRegion(ctx, db.InsertMarketMoversRankedForRegionParams{
+	// A merge, not a rebuild (schema 218): unchanged ranks are not
+	// written again and only ranks that left the set are deleted.
+	if _, err := qtx.MergeMarketMoversRankedForRegion(ctx, db.MergeMarketMoversRankedForRegionParams{
 		RegionID: regionID,
 		Now:      now,
-	})
-	return err
+	}); err != nil {
+		return err
+	}
+	return qtx.UpsertMarketMoversStamp(ctx, db.UpsertMarketMoversStampParams{RegionID: regionID, RankedAt: now})
 }
 
 // refreshMarketMoversRanked refreshes one region's pre-ranked mover rows
-// atomically in its own transaction (called after history ingest updates).
+// atomically in its own transaction (rebuildDirtyMovers, after history
+// ingest changed the figures they rank on).
 func (app *Application) refreshMarketMoversRanked(ctx context.Context, regionID int64, now time.Time) error {
 	// The region's sweep rebuilds this table inside its own transaction
 	// under the same lock; without it the two delete-and-insert passes
@@ -1178,8 +1644,92 @@ func (app *Application) refreshMarketMoversRanked(ctx context.Context, regionID 
 		return err
 	}
 	defer tx.Rollback(ctx)
+	// Its own ceiling, like the sweep's store: the ranking reads every
+	// stats row of the region.
+	if _, err := tx.Exec(ctx, "SET LOCAL statement_timeout = '120s'"); err != nil {
+		return err
+	}
+	start := time.Now()
 	if err := refreshMarketMoversRankedTx(ctx, app.queries.WithTx(tx), regionID, now); err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	app.noteMoversBuilt(regionID, start)
+	return nil
+}
+
+// moversRebuildGap is the least time between two rebuilds of one
+// region's ranked movers; history ingest asks for one after every
+// window it lands, and the hubs' sweeps rebuild them every 5 minutes.
+const moversRebuildGap = 5 * time.Minute
+
+// moversRebuilds tracks the regions whose ranked movers history ingest
+// left out of date (dirty, by when it asked) and when each region's
+// were last rebuilt, by rebuildDirtyMovers or inside a sweep.
+type moversRebuilds struct {
+	mu    sync.Mutex
+	dirty map[int64]time.Time
+	built map[int64]time.Time
+}
+
+// markMoversDirty asks for a rebuild of regionID's ranked movers after
+// the figures they rank on changed in the table. Only the regions that
+// store hub extras have ranked movers.
+func (app *Application) markMoversDirty(regionID int64) {
+	if !storesHubExtras(regionID) {
+		return
+	}
+	m := &app.movers
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.dirty == nil {
+		m.dirty = map[int64]time.Time{}
+	}
+	m.dirty[regionID] = time.Now()
+}
+
+// noteMoversBuilt records a rebuild of regionID's ranked movers whose
+// statement started at start. It clears a request made before then: that
+// statement read the figures the request was for.
+func (app *Application) noteMoversBuilt(regionID int64, start time.Time) {
+	m := &app.movers
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.built == nil {
+		m.built = map[int64]time.Time{}
+	}
+	if start.After(m.built[regionID]) {
+		m.built[regionID] = start
+	}
+	if asked, ok := m.dirty[regionID]; ok && !asked.After(start) {
+		delete(m.dirty, regionID)
+	}
+}
+
+// rebuildDirtyMovers rebuilds the ranked movers of every region marked
+// dirty whose last rebuild is at least moversRebuildGap old; the others
+// wait for a later call. The history lane calls it once a tick, so a
+// region's movers rebuild at most once per gap however many history
+// windows land in it.
+func (app *Application) rebuildDirtyMovers(ctx context.Context, now time.Time) {
+	m := &app.movers
+	m.mu.Lock()
+	var due []int64
+	for regionID := range m.dirty {
+		if now.Sub(m.built[regionID]) >= moversRebuildGap {
+			due = append(due, regionID)
+		}
+	}
+	m.mu.Unlock()
+	sort.Slice(due, func(i, j int) bool { return due[i] < due[j] })
+	for _, regionID := range due {
+		if ctx.Err() != nil {
+			return
+		}
+		if err := app.refreshMarketMoversRanked(ctx, regionID, now.UTC()); err != nil {
+			logging.Errorf("worker: ranked movers for region %d: %v", regionID, err)
+		}
+	}
 }

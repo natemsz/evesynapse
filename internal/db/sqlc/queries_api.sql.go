@@ -37,16 +37,18 @@ func (q *Queries) AddAPIKeyUsage(ctx context.Context, arg AddAPIKeyUsageParams) 
 }
 
 const addAbyssalWant = `-- name: AddAbyssalWant :execrows
-INSERT INTO abyssal_wants (item_id, type_id, key_id, requested_at)
-VALUES ($1, $2, $3, $4)
+INSERT INTO abyssal_wants (item_id, type_id, key_id, source, user_id, requested_at)
+VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (item_id) DO NOTHING
 `
 
 type AddAbyssalWantParams struct {
-	ItemID      int64     `json:"item_id"`
-	TypeID      int64     `json:"type_id"`
-	KeyID       int64     `json:"key_id"`
-	RequestedAt time.Time `json:"requested_at"`
+	ItemID      int64         `json:"item_id"`
+	TypeID      int64         `json:"type_id"`
+	KeyID       sql.NullInt64 `json:"key_id"`
+	Source      string        `json:"source"`
+	UserID      sql.NullInt64 `json:"user_id"`
+	RequestedAt time.Time     `json:"requested_at"`
 }
 
 // A caller's request to price a mutated item the corpus has not
@@ -56,6 +58,8 @@ func (q *Queries) AddAbyssalWant(ctx context.Context, arg AddAbyssalWantParams) 
 		arg.ItemID,
 		arg.TypeID,
 		arg.KeyID,
+		arg.Source,
+		arg.UserID,
 		arg.RequestedAt,
 	)
 	if err != nil {
@@ -81,7 +85,9 @@ func (q *Queries) CountAPIKeysCreatedSince(ctx context.Context, arg CountAPIKeys
 }
 
 const countAbyssalWantsSince = `-- name: CountAbyssalWantsSince :one
-SELECT COUNT(*) FROM abyssal_wants WHERE key_id = $1 AND requested_at >= $2::timestamptz
+SELECT COUNT(*) FROM abyssal_wants
+WHERE key_id = $1::bigint
+  AND requested_at >= $2::timestamptz
 `
 
 type CountAbyssalWantsSinceParams struct {
@@ -118,6 +124,19 @@ func (q *Queries) CountPendingAbyssalWants(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countPendingAbyssalWantsByUser = `-- name: CountPendingAbyssalWantsByUser :one
+SELECT COUNT(*) FROM abyssal_wants
+WHERE user_id = $1::bigint AND state = 'pending'
+`
+
+// How many items one account has waiting (schema 209).
+func (q *Queries) CountPendingAbyssalWantsByUser(ctx context.Context, userID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingAbyssalWantsByUser, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createAPIKey = `-- name: CreateAPIKey :one
 
 INSERT INTO api_keys (user_id, name, prefix, key_hash)
@@ -132,8 +151,7 @@ type CreateAPIKeyParams struct {
 	KeyHash string `json:"key_hash"`
 }
 
-// Market API (schema 108): keys, usage, abyssal wants, researched
-// blueprint medians.
+// Market API (schema 108): keys, usage, and abyssal wants.
 func (q *Queries) CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (int64, error) {
 	row := q.db.QueryRow(ctx, createAPIKey,
 		arg.UserID,
@@ -144,15 +162,6 @@ func (q *Queries) CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (int
 	var id int64
 	err := row.Scan(&id)
 	return id, err
-}
-
-const deleteBlueprintResearchMedians = `-- name: DeleteBlueprintResearchMedians :exec
-DELETE FROM blueprint_research_medians
-`
-
-func (q *Queries) DeleteBlueprintResearchMedians(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, deleteBlueprintResearchMedians)
-	return err
 }
 
 const getAPIKeyUsage = `-- name: GetAPIKeyUsage :one
@@ -211,32 +220,6 @@ func (q *Queries) GetLiveAPIKeyByHash(ctx context.Context, keyHash string) (GetL
 	var i GetLiveAPIKeyByHashRow
 	err := row.Scan(&i.ID, &i.UserID, &i.DailyQuota)
 	return i, err
-}
-
-const insertBlueprintResearchMedian = `-- name: InsertBlueprintResearchMedian :exec
-INSERT INTO blueprint_research_medians (type_id, me, te, median_price, sample_count, computed_at)
-VALUES ($1, $2, $3, $4, $5, $6)
-`
-
-type InsertBlueprintResearchMedianParams struct {
-	TypeID      int64     `json:"type_id"`
-	Me          int64     `json:"me"`
-	Te          int64     `json:"te"`
-	MedianPrice float64   `json:"median_price"`
-	SampleCount int64     `json:"sample_count"`
-	ComputedAt  time.Time `json:"computed_at"`
-}
-
-func (q *Queries) InsertBlueprintResearchMedian(ctx context.Context, arg InsertBlueprintResearchMedianParams) error {
-	_, err := q.db.Exec(ctx, insertBlueprintResearchMedian,
-		arg.TypeID,
-		arg.Me,
-		arg.Te,
-		arg.MedianPrice,
-		arg.SampleCount,
-		arg.ComputedAt,
-	)
-	return err
 }
 
 const listAPIKeys = `-- name: ListAPIKeys :many
@@ -328,100 +311,10 @@ func (q *Queries) ListAbyssalWantsByItems(ctx context.Context, itemIds []int64) 
 	return items, nil
 }
 
-const listBlueprintResearchMedianCandidates = `-- name: ListBlueprintResearchMedianCandidates :many
-SELECT i.type_id AS type_id, i.material_efficiency AS me, i.time_efficiency AS te,
-    percentile_cont(0.5) WITHIN GROUP (ORDER BY c.price) AS median_price,
-    COUNT(*) AS sample_count
-FROM pub_contract_items i
-JOIN pub_contracts c ON c.contract_id = i.contract_id
-WHERE c.type = 'item_exchange'
-  AND c.departed_at IS NULL
-  AND c.price > 0
-  AND i.is_included
-  AND NOT i.is_blueprint_copy
-  AND i.material_efficiency IS NOT NULL AND i.time_efficiency IS NOT NULL
-  AND (i.material_efficiency > 0 OR i.time_efficiency > 0)
-  AND i.quantity = 1
-  AND NOT EXISTS (SELECT 1 FROM pub_contract_items x
-                  WHERE x.contract_id = i.contract_id AND x.record_id <> i.record_id)
-GROUP BY i.type_id, i.material_efficiency, i.time_efficiency
-HAVING COUNT(*) >= $1::bigint
-`
-
-type ListBlueprintResearchMedianCandidatesRow struct {
-	TypeID      int64         `json:"type_id"`
-	Me          sql.NullInt64 `json:"me"`
-	Te          sql.NullInt64 `json:"te"`
-	MedianPrice float64       `json:"median_price"`
-	SampleCount int64         `json:"sample_count"`
-}
-
-// Single-blueprint item exchanges whose one line is an included,
-// researched original (ME or TE above zero), grouped by type and
-// research level, at or over the minimum sample.
-func (q *Queries) ListBlueprintResearchMedianCandidates(ctx context.Context, minSample int64) ([]ListBlueprintResearchMedianCandidatesRow, error) {
-	rows, err := q.db.Query(ctx, listBlueprintResearchMedianCandidates, minSample)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListBlueprintResearchMedianCandidatesRow
-	for rows.Next() {
-		var i ListBlueprintResearchMedianCandidatesRow
-		if err := rows.Scan(
-			&i.TypeID,
-			&i.Me,
-			&i.Te,
-			&i.MedianPrice,
-			&i.SampleCount,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listBlueprintResearchMediansForTypes = `-- name: ListBlueprintResearchMediansForTypes :many
-SELECT type_id, me, te, median_price, sample_count, computed_at
-FROM blueprint_research_medians
-WHERE type_id = ANY($1::bigint[])
-`
-
-func (q *Queries) ListBlueprintResearchMediansForTypes(ctx context.Context, typeIds []int64) ([]BlueprintResearchMedian, error) {
-	rows, err := q.db.Query(ctx, listBlueprintResearchMediansForTypes, typeIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []BlueprintResearchMedian
-	for rows.Next() {
-		var i BlueprintResearchMedian
-		if err := rows.Scan(
-			&i.TypeID,
-			&i.Me,
-			&i.Te,
-			&i.MedianPrice,
-			&i.SampleCount,
-			&i.ComputedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listPendingAbyssalWants = `-- name: ListPendingAbyssalWants :many
 SELECT item_id, type_id, attempts FROM abyssal_wants
 WHERE state = 'pending' AND (tried_at IS NULL OR tried_at < $1::timestamptz)
-ORDER BY requested_at
+ORDER BY (source = 'assets') DESC, requested_at
 LIMIT $2::bigint
 `
 
@@ -436,6 +329,8 @@ type ListPendingAbyssalWantsRow struct {
 	Attempts int64 `json:"attempts"`
 }
 
+// Items a character owns are real (ESI listed them), so they go first;
+// pasted links and API requests follow.
 func (q *Queries) ListPendingAbyssalWants(ctx context.Context, arg ListPendingAbyssalWantsParams) ([]ListPendingAbyssalWantsRow, error) {
 	rows, err := q.db.Query(ctx, listPendingAbyssalWants, arg.RetryBefore, arg.RowCap)
 	if err != nil {

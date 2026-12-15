@@ -49,7 +49,7 @@ variables:
 # work in the publish steps) the same pinned way the GitHub
 # workflow fetched sqlc.
 .toolbox:
-  image: golang:1.27.4-bookworm
+  image: golang:1.27.5-bookworm
   before_script:
     - apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates python3 >/dev/null
     # The checkout lands owned by the runner host's user; root's
@@ -61,7 +61,7 @@ variables:
 test:
   stage: check
   extends: .go-cache
-  image: golang:1.27.4-bookworm
+  image: golang:1.27.5-bookworm
   before_script:
     - apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates xz-utils git make >/dev/null
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
@@ -132,12 +132,15 @@ test:
       internal/app/jstest/pi.test.js
       internal/app/jstest/fit.tip.test.js
       internal/app/jstest/fit.loadoutpreview.test.js
+      internal/app/jstest/fit.loadoutdelete.test.js
       internal/app/jstest/fit.phoneviews.test.js
       internal/app/jstest/tabs.more.test.js
       internal/app/jstest/phonebar.test.js
       internal/app/jstest/map.test.js
       internal/app/jstest/dashboard.test.js
+      internal/app/jstest/home.grid.test.js
       internal/app/jstest/assets.rows.test.js
+      internal/app/jstest/sharecard.test.js
       internal/app/jstest/isk.test.js
 
 # The same suite under the race detector, as its own job so
@@ -259,8 +262,8 @@ release:
     - VERSION="$(tr -d '[:space:]' < internal/app/version.txt)"
     - |
       mkdir -p dist
-      CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o dist/evesynapse-arm64 ./cmd/evesynapse
-      CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o dist/evesynapse-amd64 ./cmd/evesynapse
+      CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags='-s -w' -o dist/evesynapse-arm64 ./cmd/evesynapse
+      CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags='-s -w' -o dist/evesynapse-amd64 ./cmd/evesynapse
       cd dist
       for a in arm64 amd64; do
         sha=$(sha256sum "evesynapse-$a" | cut -d' ' -f1)
@@ -320,7 +323,7 @@ release:
       HOW="evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers)"
       if [ "$VERSION" != "${VERSION%%-*}" ]; then HOW="evesynapse -update -dev"; fi
       printf 'Automated build of EveSynapse v%s. Update with: %s.\n' "$VERSION" "$HOW" > release-notes.md
-      printf 'If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).\n' >> release-notes.md
+      printf 'If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).\n' >> release-notes.md
       API="$CI_API_V4_URL/projects/$CI_PROJECT_ID" VERSION="$VERSION" python3 - <<'PYEOF'
       import json, os, urllib.request
 
@@ -491,7 +494,7 @@ mirror:
 # access token) where they do not.
 android:
   stage: check
-  image: gradle:9.9.2-jdk17
+  image: gradle:9.9.4-jdk17
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes:

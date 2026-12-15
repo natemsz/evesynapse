@@ -55,7 +55,7 @@ func TestHomeOverviewMultiChar(t *testing.T) {
 	}
 
 	// --- Alpha: healthy, training, rich in signals. ---
-	seedOverviewCharacter(t, q, user.ID, fixtureCharA, "Fixture Alpha", "Trader, PI alt")
+	alpha := seedOverviewCharacter(t, q, user.ID, fixtureCharA, "Fixture Alpha", "Trader, PI alt")
 	seedSnapshot(t, q, fixtureCharA, esi.SnapProfile, esi.Character{
 		Name: "Fixture Alpha", CorporationID: fixtureCorpA,
 		Birthday: "2009-12-24T00:00:00Z", SecurityStatus: 0.55,
@@ -132,13 +132,15 @@ func TestHomeOverviewMultiChar(t *testing.T) {
 	// sell of 5.00 (house source; the guide average prices
 	// nothing).
 	if err := q.UpsertMarketRegionStat(ctx, db.UpsertMarketRegionStatParams{
-		RegionID: 10000002, TypeID: 34, BestSell: 5, TypicalSell: 5, AvgDailyVolume: 1_000_000,
+		RegionID: 10000002, TypeID: 34, BestSell: 5, AvgDailyVolume: 1_000_000,
 		UpdatedAt: time.Now().UTC(),
 	}); err != nil {
 		t.Fatalf("seed region stat: %v", err)
 	}
-	// The sweep landing mid-test: the cache window lapses.
+	// The sweep landing mid-test: the cache window lapses, and the
+	// worker folds Alpha's assets at the new price.
 	lapsePriceCaches(app)
+	app.foldAssetLocationValues(ctx, alpha, true)
 
 	cookie := sessionCookie(t, app, user.ID, fixtureCharA, "Fixture Alpha")
 	code, body := getPage(t, app, cookie, "/")

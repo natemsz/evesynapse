@@ -1243,11 +1243,11 @@ func TestSwarmHistoryAppliesOnlyConfirmedDays(t *testing.T) {
 	p.pinA(t)
 	// Recent days, so the entry is young enough to be checked.
 	now := time.Now().UTC()
-	day := func(ago int) string { return now.AddDate(0, 0, -ago).Format(time.DateOnly) }
-	p.stubB.history = esiHistory(day(3), day(2), day(1))
 	fetched := now.Add(-time.Minute)
+	day := func(ago int) string { return fetched.AddDate(0, 0, -ago).Format(time.DateOnly) }
+	p.stubB.history = esiHistory(day(3), day(2), day(1))
 	entry := signedBy(t, swarm.StateFor(p.a).SwarmID, swarm.SwarmKindHistory, "10000002/34",
-		historyDays(day(15), day(3), day(2), day(1), fetched.Format(time.DateOnly)), fetched)
+		historyDays(day(15), day(3), day(2), day(1), day(0)), fetched)
 	asked := []swarm.SwarmPullKey{{Kind: swarm.SwarmKindHistory, Key: "10000002/34"}}
 	if got := swarm.StateFor(p.b).SwarmStagePulled(ctx, p.idA, p.urlA, asked, []swarm.SwarmSignedEntry{entry}, now); got != 1 {
 		t.Fatalf("staged %d entries, want 1", got)
@@ -1456,7 +1456,7 @@ func TestSwarmDemandAsksForNames(t *testing.T) {
 	if name := app.esi.CachedTypeName(ctx, unknownType); name != "" {
 		t.Fatalf("fixture type %d is already named %q", unknownType, name)
 	}
-	if err := app.queries.UpsertStructureSeen(ctx, 1035000000001); err != nil {
+	if err := app.queries.UpsertStructuresSeen(ctx, []int64{1035000000001}); err != nil {
 		t.Fatalf("note a structure: %v", err)
 	}
 	keys := swarm.StateFor(app).SwarmDemandKeys(ctx)
@@ -1496,7 +1496,7 @@ func TestSwarmPairNamesFlowOnDemand(t *testing.T) {
 	}
 	p.pinA(t)
 	p.b.esi.CachedTypeName(ctx, unknownType) // a reader on B misses it
-	if err := p.b.queries.UpsertStructureSeen(ctx, 1035000000001); err != nil {
+	if err := p.b.queries.UpsertStructuresSeen(ctx, []int64{1035000000001}); err != nil {
 		t.Fatalf("note the structure on B: %v", err)
 	}
 

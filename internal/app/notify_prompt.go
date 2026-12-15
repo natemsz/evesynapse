@@ -77,7 +77,16 @@ func (app *Application) discordChannelState(ctx context.Context, userID int64) (
 
 // notifyPromptFor builds the card for an account.
 func (app *Application) notifyPromptFor(ctx context.Context, userID int64) *notifyPromptView {
-	prefs := app.notifyPrefsFor(ctx, userID)
+	if userID <= 0 {
+		return nil
+	}
+	return app.notifyPromptForWith(ctx, userID, app.notifyPrefsFor(ctx, userID))
+}
+
+func (app *Application) notifyPromptForWith(ctx context.Context, userID int64, prefs notifyPrefs) *notifyPromptView {
+	if userID <= 0 {
+		return nil
+	}
 	view := &notifyPromptView{
 		Answered:       prefs.PromptAnswered,
 		InApp:          !prefs.channelOff(notifyChannelInApp),

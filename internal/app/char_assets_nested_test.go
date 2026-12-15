@@ -11,11 +11,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
@@ -254,6 +257,7 @@ func TestAssetsScopeSelectorChecklist(t *testing.T) {
 func TestAssetSearchCoversTheAccountAndSaysWhere(t *testing.T) {
 	f := newAssetsFixture(t)
 	seedNestedAssets(t, f)
+	seedAssetGroups(t, f)
 	cookie := sessionCookie(t, f.app, f.userID, f.ch.CharacterID, f.ch.Name)
 
 	code, body := getPage(t, f.app, cookie, "/assets/?q=trit")
@@ -273,6 +277,37 @@ func TestAssetSearchCoversTheAccountAndSaysWhere(t *testing.T) {
 	if strings.Contains(body, "Inside: ") {
 		t.Fatal("a search hit is filed under a ship instead of the station")
 	}
+
+	// Follow the search hit for Tritanium inside the container inside the Loki:
+	// the link points to the Loki's ship inspector with item 103 highlighted.
+	hitRe := regexp.MustCompile(`<tr[^>]*data-sel="([^"]+)"[^>]*>[\s\S]*?in Loki › Small Secure Container`)
+	m := hitRe.FindStringSubmatch(body)
+	if len(m) < 2 {
+		t.Fatalf("could not find link for Tritanium inside Loki in search results")
+	}
+	hitHref := html.UnescapeString(m[1])
+	if !strings.Contains(hitHref, "ship=100") || !strings.Contains(hitHref, "item=103") {
+		t.Fatalf("ship search hit href = %q, want ship=100 and item=103", hitHref)
+	}
+	code, inspBody := getPage(t, f.app, cookie, hitHref)
+	if code != http.StatusOK {
+		t.Fatalf("follow hit %s = %d", hitHref, code)
+	}
+	mustContain(t, "ship inspector from search hit", inspBody,
+		"Hull + fitted estimate",
+		"Cargo · in Small Secure Container",
+		`<div class="modrow on" aria-current="true"><span class="modrow-name"><span class="mq">1000 ×</span> <a href="/items/type/34/">Tritanium</a>`,
+	)
+
+	// A direct ?item=103 link without ship= also maps to the Loki inspector.
+	code, directBody := getPage(t, f.app, cookie, "/assets/?item=103&loc=all")
+	if code != http.StatusOK {
+		t.Fatalf("direct item inside ship = %d", code)
+	}
+	mustContain(t, "direct item inside ship", directBody,
+		"Hull + fitted estimate",
+		`<div class="modrow on" aria-current="true"><span class="modrow-name"><span class="mq">1000 ×</span> <a href="/items/type/34/">Tritanium</a>`,
+	)
 
 	// Ticked, the search is the acting character's alone.
 	_, body = getPage(t, f.app, cookie, "/assets/?q=trit&only=1")
@@ -319,6 +354,25 @@ func TestAssetSuggestionsAreWhatTheAccountOwns(t *testing.T) {
 	}
 	if rows := suggest("q=trit&only=1"); len(rows) != 1 || rows[0].Label != "Fixture Ceo" {
 		t.Fatalf("trit, only: %+v", rows)
+	}
+	// Scoped via scope=: suggests only what that scope owns.
+	if rows := suggest(fmt.Sprintf("q=rif&scope=%d", fixtureCharA)); len(rows) != 0 {
+		t.Fatalf("rif, scope charA: %+v", rows)
+	}
+	if rows := suggest(fmt.Sprintf("q=rif&scope=%d", fixtureCharB)); len(rows) != 1 || rows[0].Label != "Fixture Alt" {
+		t.Fatalf("rif, scope charB: %+v", rows)
+	}
+	if rows := suggest(fmt.Sprintf("q=scourge&scope=%d", fixtureCharB)); len(rows) != 0 {
+		t.Fatalf("scourge, scope charB: %+v", rows)
+	}
+	if rows := suggest(fmt.Sprintf("q=trit&scope=%d", fixtureCharB)); len(rows) != 1 || rows[0].Label != "Fixture Alt" {
+		t.Fatalf("trit, scope charB: %+v", rows)
+	}
+	if rows := suggest(fmt.Sprintf("q=trit&scope=%d,%d", fixtureCharA, fixtureCharB)); len(rows) != 1 || rows[0].Label != "2 characters" {
+		t.Fatalf("trit, scope both: %+v", rows)
+	}
+	if rows := suggest("q=trit&scope=none"); len(rows) != 0 {
+		t.Fatalf("trit, scope none: %+v", rows)
 	}
 	// Names that start with the query come first; nothing the account
 	// does not own is ever offered; one letter is not a query.
@@ -547,7 +601,7 @@ func TestAssetsSortingReversesAndPaginatesFullList(t *testing.T) {
 			t.Fatalf("seed physics %d: %v", tid, err)
 		}
 		if _, err := f.app.db.ExecContext(ctx,
-			`INSERT INTO market_region_stats (region_id, type_id, typical_sell, best_sell, updated_at, swept_at) VALUES (10000002, $1, $2, $2, NOW(), NOW())`,
+			`INSERT INTO market_region_stats (region_id, type_id, best_sell, updated_at, swept_at) VALUES (10000002, $1, $2, NOW(), NOW())`,
 			tid, float64(i*100)); err != nil {
 			t.Fatalf("seed price %d: %v", tid, err)
 		}
@@ -614,32 +668,62 @@ func TestAssetsSortingReversesAndPaginatesFullList(t *testing.T) {
 func TestAssetsInspectorShowsLinksAndBasicStats(t *testing.T) {
 	f := newAssetsFixture(t)
 	ctx := context.Background()
+	now := time.Now().UTC()
 	stmts := []string{
-		`INSERT INTO sde_groups (group_id, name, category_id) VALUES (77, 'Shield Hardener', 7)`,
-		`INSERT INTO sde_categories (category_id, name) VALUES (7, 'Module')`,
-		`INSERT INTO sde_types (type_id, name, group_id, market_group_id) VALUES (2281, 'Multispectrum Shield Hardener II', 77, 1)`,
-		`INSERT INTO sde_type_physics (type_id, volume) VALUES (2281, 5)`,
-		`INSERT INTO sde_units (unit_id, display_name) VALUES (105, '%'), (106, 'tf'), (107, 'MW')`,
-		`INSERT INTO sde_attribute_types (attribute_id, name, display_name, unit_id, category_id, published) VALUES
-			(50, 'cpu', 'CPU usage', 106, 1, 1),
-			(30, 'power', 'Powergrid usage', 107, 1, 1),
-			(984, 'emDamageResistanceBonus', 'EM Damage Resistance Bonus', 105, 2, 1),
-			(985, 'explosiveDamageResistanceBonus', 'Explosive Damage Resistance Bonus', 105, 2, 1),
-			(986, 'kineticDamageResistanceBonus', 'Kinetic Damage Resistance Bonus', 105, 2, 1),
-			(987, 'thermalDamageResistanceBonus', 'Thermal Damage Resistance Bonus', 105, 2, 1)`,
+		`INSERT INTO sde_groups (group_id, name, category_id) VALUES (77, 'Shield Hardener', 7), (52, 'Warp Scrambler', 7), (25, 'Frigate', 6)`,
+		`INSERT INTO sde_categories (category_id, name) VALUES (7, 'Module'), (6, 'Ship')`,
+		`INSERT INTO sde_types (type_id, name, group_id, market_group_id) VALUES
+			(2281, 'Multispectrum Shield Hardener II', 77, 1),
+			(448, 'Warp Scrambler II', 52, 1),
+			(47732, 'Abyssal Warp Scrambler', 52, 0),
+			(47736, 'Gravid Warp Scrambler Mutaplasmid', 52, 1),
+			(587, 'Rifter', 25, 1)`,
+		`INSERT INTO sde_type_physics (type_id, volume) VALUES (2281, 5), (448, 5), (47732, 5), (587, 2500)`,
+		`INSERT INTO sde_units (unit_id, display_name) VALUES (1, 'm'), (105, '%'), (106, 'tf'), (107, 'MW'), (114, 'GJ')`,
+		`INSERT INTO sde_attribute_types (attribute_id, name, display_name, unit_id, category_id, high_is_good, published) VALUES
+			(6, 'capacitorNeed', 'Activation Cost', 114, 5, 0, 1),
+			(50, 'cpu', 'CPU usage', 106, 1, 0, 1),
+			(30, 'power', 'Powergrid usage', 107, 1, 0, 1),
+			(54, 'maxRange', 'Optimal Range', 1, 6, 1, 1),
+			(984, 'emDamageResistanceBonus', 'EM Damage Resistance Bonus', 105, 2, 0, 1),
+			(985, 'explosiveDamageResistanceBonus', 'Explosive Damage Resistance Bonus', 105, 2, 0, 1),
+			(986, 'kineticDamageResistanceBonus', 'Kinetic Damage Resistance Bonus', 105, 2, 0, 1),
+			(987, 'thermalDamageResistanceBonus', 'Thermal Damage Resistance Bonus', 105, 2, 0, 1)`,
 		`INSERT INTO sde_type_attributes (type_id, attribute_id, value) VALUES
 			(2281, 50, 30), (2281, 30, 1),
-			(2281, 984, -32.5), (2281, 985, -32.5), (2281, 986, -32.5), (2281, 987, -32.5)`,
-		`INSERT INTO sde_type_effects (type_id, effect_id) VALUES (2281, 13)`,
+			(2281, 984, -32.5), (2281, 985, -32.5), (2281, 986, -32.5), (2281, 987, -32.5),
+			(448, 50, 36), (448, 30, 1), (448, 6, 6), (448, 54, 9000)`,
+		`INSERT INTO sde_type_effects (type_id, effect_id) VALUES (2281, 13), (448, 13)`,
+		`INSERT INTO abyssal_mappings (mutator_type_id, applicable_type_id, resulting_type_id) VALUES (47736, 448, 47732)`,
 	}
 	for _, stmt := range stmts {
 		if _, err := f.app.db.ExecContext(ctx, stmt); err != nil {
 			t.Fatalf("seed: %v (%s)", err, stmt)
 		}
 	}
+	for _, itemID := range []int64{902, 904} {
+		if _, err := f.app.db.ExecContext(ctx, `
+			INSERT INTO abyssal_items (
+				item_id, type_id, source_type_id, mutator_type_id, created_by,
+				attributes, fetched_at, first_seen_at, last_seen_at,
+				family, score, percentiles, derived_stats,
+				est_value, est_basis, est_scope, est_comps, premium_mult, scored_at
+			) VALUES (
+				$1, 47732, 448, 47736, 90000001,
+				'[{"attribute_id":50,"value":28.85},{"attribute_id":30,"value":1},{"attribute_id":6,"value":7.2},{"attribute_id":54,"value":10450}]',
+				$2, $2, $2,
+				'warp_scrambler', 0.84, '{"6":0.4,"50":0.92,"54":0.86}', '[]',
+				185000000, 'corpus', 'module', 12, 1, $2
+			)`, itemID, now); err != nil {
+			t.Fatalf("seed abyssal %d: %v", itemID, err)
+		}
+	}
 	f.app.esi.StorePlaceName(nestStation, "Jita IV - Moon 4 - Caldari Navy Assembly Plant")
 	seedSnapshot(t, f.q, fixtureCharA, esi.SnapAssets, []esi.Asset{
 		{ItemID: 901, TypeID: 2281, Quantity: 2, LocationID: nestStation, LocationType: "station", LocationFlag: "Hangar"},
+		{ItemID: 902, TypeID: 47732, Quantity: 1, IsSingleton: true, LocationID: nestStation, LocationType: "station", LocationFlag: "Hangar"},
+		{ItemID: 903, TypeID: 587, Quantity: 1, IsSingleton: true, LocationID: nestStation, LocationType: "station", LocationFlag: "Hangar"},
+		{ItemID: 904, TypeID: 47732, Quantity: 1, IsSingleton: true, LocationID: 903, LocationType: "item", LocationFlag: "MedSlot0"},
 	})
 	cookie := sessionCookie(t, f.app, f.userID, f.ch.CharacterID, f.ch.Name)
 	code, body := getPage(t, f.app, cookie, "/assets/?scope=90000001&item=901")
@@ -651,9 +735,118 @@ func TestAssetsInspectorShowsLinksAndBasicStats(t *testing.T) {
 		`href="/items/type/2281/">Item Details</a>`,
 		`href="/contracts/search/?item_type=2281">Contracts</a>`,
 		`Mid slot`,
-		`fit-tip-line k-cpu`,
-		`fit-tip-line k-powergrid`,
-		`fit-tip-res k-bonus`,
-		`data-w="32.5"`,
+		`attr-row k-cpu`,
+		`attr-row k-powergrid`,
+		`attr-res k-bonus`,
+		`<rect width="32.5"`,
 	)
+
+	// A mutated singleton shows its rolled stats against the base module,
+	// links Item Details to its rolled item page, keeps Base module on the
+	// source type, and points Contracts at the family.
+	code, abBody := getPage(t, f.app, cookie, "/assets/?scope=90000001&item=902")
+	if code != http.StatusOK {
+		t.Fatalf("GET abyssal item inspector = %d", code)
+	}
+	mustContain(t, "abyssal item inspector", abBody,
+		`href="/items/abyssal/902/">Item Details</a>`,
+		`href="/items/type/448/">`,
+		`href="/contracts/search/?family=warp_scrambler">Contracts</a>`,
+		`84 / 100`,
+		`28.85 tf`,
+		`base 36 tf`,
+		`10.45 km`,
+		`base 9,000 m`,
+		`attr-v good`,
+		`attr-v bad`,
+	)
+	if strings.Contains(abBody, `item_type=47732`) {
+		t.Error("abyssal contracts link fell back to generic item_type instead of family")
+	}
+
+	// A fitted abyssal inside an assembled ship keeps its ItemID and
+	// shows its rolled stats and family contracts link in the ship inspector.
+	code, shipBody := getPage(t, f.app, cookie, "/assets/?scope=90000001&ship=903")
+	if code != http.StatusOK {
+		t.Fatalf("GET ship inspector with fitted abyssal = %d", code)
+	}
+	mustContain(t, "ship inspector fitted abyssal", shipBody,
+		`<a href="/items/abyssal/904/">Abyssal Warp Scrambler</a>`,
+		`Roll 84/100`,
+		`28.85 tf`,
+		`base 36 tf`,
+		`href="/contracts/search/?family=warp_scrambler"`,
+	)
+
+	// The type-level ETag'd sheet JSON stays clean of per-item overlays.
+	code, sheetJSON := getPage(t, f.app, cookie, "/items/sheet/448.json")
+	if code != http.StatusOK {
+		t.Fatalf("GET /items/sheet/448.json = %d", code)
+	}
+	mustContain(t, "base type sheet JSON", sheetJSON, `9,000 m`)
+	if strings.Contains(sheetJSON, `10.45 km`) || strings.Contains(sheetJSON, `28.85 tf`) {
+		t.Error("per-item overlay leaked into type-level sheet JSON")
+	}
+}
+
+// TestAssetsBasisToggleRendersTotals verifies that the Assets page renders
+// without error when total value is present in both default Fair Mark mode
+// and ?basis=buy Instant cash-out mode.
+func TestAssetsBasisToggleRendersTotals(t *testing.T) {
+	f := newAssetsFixture(t)
+	ctx := context.Background()
+	if _, err := f.app.db.ExecContext(ctx, `INSERT INTO sde_types (type_id, name, group_id, market_group_id) VALUES (34, 'Tritanium', 18, 1) ON CONFLICT DO NOTHING`); err != nil {
+		t.Fatalf("seed type: %v", err)
+	}
+	if _, err := f.app.db.ExecContext(ctx, `
+		INSERT INTO market_item_prices (
+			region_id, type_id, buy, sell, mark, raw_best_buy, raw_best_sell,
+			h_sell, h_buy, h_mid, flow_alpha, sell_trust, buy_trust,
+			sell_near_orders, buy_near_orders, daily_volume_14d, confidence, source, updated_at,
+		ask_best, bid_best, ask, bid
+		) VALUES (10000002, 34, 4.0, 6.0, 5.0, 4.0, 6.0, 6.0, 4.0, 5.0, 0.5, 0.9, 0.9, 10, 10, 100000, 'high', 'region_microstructure', NOW(), 6.0, 4.0, 6.0, 4.0)
+	`); err != nil {
+		t.Fatalf("seed price: %v", err)
+	}
+	f.app.esi.StorePlaceName(nestStation, "Jita IV - Moon 4 - Caldari Navy Assembly Plant")
+	seedSnapshot(t, f.q, fixtureCharA, esi.SnapAssets, []esi.Asset{
+		{ItemID: 950, TypeID: 34, Quantity: 1000, LocationID: nestStation, LocationType: "station", LocationFlag: "Hangar"},
+	})
+	f.app.refreshAssetLocationValues(ctx, f.ch)
+	cookie := sessionCookie(t, f.app, f.userID, f.ch.CharacterID, f.ch.Name)
+
+	code, markBody := getPage(t, f.app, cookie, "/assets/?scope=90000001")
+	if code != http.StatusOK {
+		t.Fatalf("GET /assets/ fair mark = %d", code)
+	}
+	mustContain(t, "assets fair mark", markBody, "Total fair mark value", "5.00\u00a0K", "basis=buy")
+
+	code, buyBody := getPage(t, f.app, cookie, "/assets/?scope=90000001&basis=buy")
+	if code != http.StatusOK {
+		t.Fatalf("GET /assets/?basis=buy = %d", code)
+	}
+	mustContain(t, "assets instant buy", buyBody, "Instant cash-out value", "4.00\u00a0K")
+
+	// A fold stored before value_buy existed (0, watermark current) is
+	// rebuilt once The Forge's rewrite after the anchor seed ran.
+	if _, err := f.app.db.ExecContext(ctx, `UPDATE asset_location_values SET value_buy = 0`); err != nil {
+		t.Fatalf("zero value_buy: %v", err)
+	}
+	valueBuy := func() float64 {
+		t.Helper()
+		var v float64
+		if err := f.app.db.QueryRowContext(ctx, `SELECT SUM(value_buy) FROM asset_location_values`).Scan(&v); err != nil {
+			t.Fatalf("read value_buy: %v", err)
+		}
+		return v
+	}
+	f.app.maybeRebuildAssetValues(ctx)
+	if v := valueBuy(); v != 0 {
+		t.Fatalf("value_buy = %v before The Forge's anchored rewrite, want 0", v)
+	}
+	f.app.markRegionSeeded(ctx, pricingAnchorRewriteKind, defaultMarketRegion)
+	f.app.maybeRebuildAssetValues(ctx)
+	if v := valueBuy(); v != 4000 {
+		t.Errorf("value_buy after the rebuild = %v, want 4000 (1000 x Buy 4)", v)
+	}
 }

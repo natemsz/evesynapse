@@ -44,7 +44,7 @@ func fitSolveSeed(t *testing.T, app *Application) {
 		`INSERT INTO sde_effects (effect_id, name, category) VALUES (9101, 'fixtureCPUOutputBonus', 0)`,
 		`INSERT INTO sde_effect_modifiers (effect_id, domain, func, modified_attr, modifying_attr, operation, group_id, skill_type_id)
 		 VALUES (9101, 'shipID', 'ItemModifier', 48, 9601, 6, 0, 0)`,
-		`INSERT INTO market_region_stats (region_id, type_id, best_sell, typical_sell, avg_daily_volume, updated_at) VALUES (10000002, 7104, 1234567, 1234567, 100, '2026-01-01T00:00:00Z')`,
+		`INSERT INTO market_region_stats (region_id, type_id, best_sell, avg_daily_volume, updated_at) VALUES (10000002, 7104, 1234567, 100, '2026-01-01T00:00:00Z')`,
 		// The Drones skill for the gauge case: the fixture drone
 		// requires it, and charA flies it at V (snapshot below),
 		// so both carried drones count as in space (bandwidth
@@ -188,14 +188,13 @@ func TestFitPolishSimRender(t *testing.T) {
 	}
 
 	// Drones: two fixture drones use 20 of 25 Mbit/s and 10 of
-	// 30 m3 of bay, the gauge source rows, with the drone group
-	// the gauges attach to.
+	// 30 m3 of bay, shown as the Drones card's gauges.
 	code, body = postFitJSON(t, app, cookie, "/fittings/simulate/",
 		`{"shipTypeId":1001,"items":[{"typeId":5001,"qty":2}],"charges":{},"pilot":90000001}`)
 	if code != http.StatusOK {
 		t.Fatalf("drone simulate status = %d", code)
 	}
 	mustContain(t, "/fittings/simulate/ (drones)", body,
-		`data-fit-group="drone"`, "Drone bandwidth", "20 / 25 Mbit/s",
-		"Drone bay", "10 / 30 m³")
+		`data-fit-group="drone"`, "20 / 25 Mbit/s", "10 / 30 m³",
+		`class="fit-drone-gauges"`, `class="gw gw-t8"`, `class="gw gw-t3 gw-u3 gw-d3"`)
 }

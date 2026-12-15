@@ -92,6 +92,19 @@ type pageWant struct {
 }
 
 type pageWantCtxKey struct{}
+type botRequestCtxKey struct{}
+
+func withBotRequest(ctx context.Context) context.Context {
+	return context.WithValue(ctx, botRequestCtxKey{}, true)
+}
+
+func isBotRequest(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	b, _ := ctx.Value(botRequestCtxKey{}).(bool)
+	return b
+}
 
 func withPageScope(ctx context.Context, scope string) context.Context {
 	return context.WithValue(ctx, pageWantCtxKey{}, scope)
@@ -122,11 +135,12 @@ func pageScopeExemptPath(p string) bool {
 // they fail to resolve.
 func (app *Application) pageWantScopeMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && !pageScopeExemptPath(r.URL.Path) {
-			if userID := app.userID(r.Context()); userID != 0 {
-				scope := fmt.Sprintf("%d|%s", userID, r.URL.RequestURI())
-				r = r.WithContext(withPageScope(r.Context(), scope))
-			}
+		userID := app.userID(r.Context())
+		if userID == 0 && strings.TrimSpace(r.UserAgent()) != "" && isBotUserAgent(r.UserAgent()) {
+			r = r.WithContext(withBotRequest(r.Context()))
+		} else if r.Method == http.MethodGet && !pageScopeExemptPath(r.URL.Path) && userID != 0 {
+			scope := fmt.Sprintf("%d|%s", userID, r.URL.RequestURI())
+			r = r.WithContext(withPageScope(r.Context(), scope))
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -137,7 +151,7 @@ func (app *Application) pageWantScopeMiddleware(next http.Handler) http.Handler 
 // the page scope (when rendering a page) for the sync indicator.
 // Writes only; safe to call from any handler.
 func (app *Application) notePageWant(ctx context.Context, kind pageWantKind, id int64, regionID int64) {
-	if id <= 0 {
+	if id <= 0 || isBotRequest(ctx) {
 		return
 	}
 	switch kind {
@@ -156,7 +170,12 @@ func (app *Application) notePageWant(ctx context.Context, kind pageWantKind, id 
 	case pageWantStructure:
 		app.noteStructureIDs(ctx, id)
 	case pageWantHistory:
-		if regionID > 0 {
+		// A signed-out view asks for history only in the hub regions
+		// (and the global PLEX market): a crawler walking every
+		// region's item pages must not pull all of them into memory
+		// and the history lane.
+		_, hub := marketHubStations[regionID]
+		if regionID > 0 && (hub || regionID == globalMarketRegion || app.userID(ctx) > 0) {
 			if err := app.queries.UpsertMarketHistoryWant(ctx, db.UpsertMarketHistoryWantParams{
 				RegionID: regionID, TypeID: id,
 				LastRequestedAt: time.Now().UTC(), Priority: viewedPriority(ctx),
@@ -186,7 +205,13 @@ func (app *Application) notePageWant(ctx context.Context, kind pageWantKind, id 
 			logging.Errorf("pagewant: note guide price want: %v", err)
 		}
 	}
+	app.registerPageWant(ctx, kind, id, regionID)
+}
 
+// registerPageWant registers an unresolved entity against the page
+// scope for the sync indicator, without touching any queue. A
+// no-op outside a signed-in page render.
+func (app *Application) registerPageWant(ctx context.Context, kind pageWantKind, id int64, regionID int64) {
 	scope := pageScope(ctx)
 	if scope == "" {
 		return

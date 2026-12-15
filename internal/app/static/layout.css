@@ -31,8 +31,8 @@
    Surfaces: the frame is glass (top bar, sub-nav, bottom bar,
    sidebar, menus, sheets); the page body and everything dense on
    it is solid, so text renders on an opaque ground. Selection
-   reads from the theme's accent, so every scheme and the light
-   theme get a highlight in their own colour. */
+   reads from the theme's accent, so every scheme gets a highlight
+   in its own colour. */
 :root {
   --space-1: clamp(0.25rem, 0.2rem + 0.15vw, 0.35rem);
   --space-2: clamp(0.4rem, 0.32rem + 0.25vw, 0.6rem);
@@ -50,6 +50,13 @@
   --hairline: var(--box-edge);
   --sel-bg: color-mix(in srgb, var(--accent) 13%, transparent);
   --sel-edge: var(--accent);
+  /* Depth (FRONTEND.md Tokens, "Depth"). --lift raises a light
+     inset box off the page: the cards' drop shadow at a fraction of
+     its weight, since the tinted boxes already contrast.
+     --focus-wash is the killboard hero's corner light, for the one
+     .l-focus block at the top of a page. */
+  --lift: 0 1px 1px rgba(0, 0, 0, 0.18), 0 6px 14px -8px rgba(0, 0, 0, 0.55);
+  --focus-wash: radial-gradient(90% 130% at 0% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 62%);
   /* The sub-nav's height, and the line in-page sticky bars park
      on: under the top bar and the sub-nav together. */
   --subnav-h: 2.6rem;
@@ -200,6 +207,7 @@ html:not(.js) .subnav a { flex: none; }
   border-radius: 0;
 }
 .subnav .subtab-note { margin-left: auto; }
+.l-subtab-note-fallback { display: none; }
 /* More: tabs that stop fitting fold into this disclosure (app.js);
    its button speaks the row's tab language and takes the active
    treatment when the current page is folded inside it. */
@@ -320,7 +328,7 @@ html[data-scheme] .subnav a.active { color: var(--sch-hi); }
 
 /* ---- The page ----
    .l-page is the size container every page part measures. */
-.l-page { container: page / inline-size; display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.l-page { container: page / inline-size; display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 
 /* Root content: page parts that belong to the top level (summary
    cards, overview tables, banners) carry .l-root. On a narrow page,
@@ -343,6 +351,7 @@ html[data-scheme] .subnav a.active { color: var(--sch-hi); }
 /* Page head: the summary line, the scope control and the page's
    primary action. The title itself is the shell's h1 above. */
 .l-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.l-head > .prose { margin: 0; }
 /* A page about one named thing says its name here, inside the page
    body: the active tab only names the list it came from. */
 .l-head-title { flex: 1 0 100%; min-width: 0; margin: 0; overflow-wrap: anywhere; }
@@ -449,7 +458,21 @@ html[data-scheme] .subnav a.active { color: var(--sch-hi); }
 .l-seg[hidden] { display: none; }
 /* The same control as links between views of one page: the current one
    carries aria-current. */
-.l-seg > :is([role="tab"], a) { min-height: 2.25rem; padding: 0 0.9rem; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font: inherit; font-family: var(--font-display); font-synthesis-weight: none; font-weight: var(--fw-display); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; cursor: pointer; }
+.l-seg > :is([role="tab"], a) { position: relative; min-height: 2.25rem; padding: 0 0.9rem; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font: inherit; font-family: var(--font-display); font-synthesis-weight: none; font-weight: var(--fw-display); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; cursor: pointer; }
+.l-seg > :is([role="tab"], a) + :is([role="tab"], a)::before {
+  content: "";
+  position: absolute;
+  left: -0.1rem;
+  top: 24%;
+  bottom: 24%;
+  width: 1px;
+  background: var(--hairline);
+  pointer-events: none;
+}
+.l-seg > :is([role="tab"][aria-selected="true"], a[aria-current])::before,
+.l-seg > :is([role="tab"][aria-selected="true"], a[aria-current]) + :is([role="tab"], a)::before,
+.l-seg > :is([role="tab"], a):hover::before,
+.l-seg > :is([role="tab"], a):hover + :is([role="tab"], a)::before { opacity: 0; }
 .l-seg > a { display: inline-flex; align-items: center; text-decoration: none; }
 .l-seg > :is([role="tab"], a):hover { color: var(--text); background: var(--row-hover); }
 .l-seg > :is([role="tab"][aria-selected="true"], a[aria-current]) { background: var(--sel-bg); color: var(--text-bright); box-shadow: inset 0 0 0 1px var(--sel-edge); }
@@ -460,7 +483,7 @@ html[data-scheme] .subnav a.active { color: var(--sch-hi); }
 /* Stat tile: a labelled figure with a line under it. A tile that
    links filters the page; .on marks the filter in force. Rows of
    them sit in .l-tiles. */
-.l-stat { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); color: var(--text); text-decoration: none; container-type: inline-size; }
+.l-stat { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lift); color: var(--text); text-decoration: none; container-type: inline-size; }
 a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); text-decoration: none; }
 .l-stat.on { border-color: var(--sel-edge); background: var(--sel-bg); }
 
@@ -492,7 +515,31 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
 .l-local:not(.on) { display: none; }
 
 /* Panel: the standard solid block on the page. */
-.l-panel { min-width: 0; padding: var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045); }
+.l-panel { min-width: 0; padding: var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), var(--lift); }
+/* The page's focus: the one block at the top that holds what the
+   page is about (an item's name and picture, the ship being fitted,
+   the market item). Once per page. The wash is its own layer, so a
+   page sheet's background on the block keeps it; position is
+   zero-specificity, so a sticky block stays sticky. */
+:where(.l-focus) { position: relative; }
+/* isolation makes the block its own layer, so a search list opened
+   inside it would sit under the blocks below; while it is in use the
+   block comes forward. */
+:where(.l-focus:focus-within, .l-focus:has(.suggest:not([hidden]))) { z-index: 20; }
+.l-focus {
+  isolation: isolate;
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent) 22%, transparent), 0 4px 18px rgba(0, 0, 0, 0.5);
+}
+.l-focus::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--focus-wash);
+  pointer-events: none;
+}
 .l-panel > h2:first-child, .l-panel > h3:first-child { margin-top: 0; }
 
 /* ---- The console ----
@@ -670,6 +717,42 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
   .l-console:is([data-depth="2"], [data-insp="ambient"]) .l-panes:not(:has(> .l-pane--dir)) { grid-template-columns: minmax(0, 1fr) var(--l-insp); }
   .l-panes:not(:has(> .l-pane--dir)) > .l-pane--main { grid-column: 1; border-left: 0; }
   .l-panes:not(:has(> .l-pane--dir)) > .l-pane--insp { grid-column: 2; }
+}
+
+/* An inspector over the list (data-insp="over" on the console): for
+   a main pane that needs the console's whole width, like a wide
+   ranking table, the medium form's drawer holds up to 120rem. Only
+   from 120rem, where the list and the inspector both fit, does the
+   inspector sit beside it. */
+@container console (70rem <= width < 120rem) {
+  .l-console[data-insp="over"] .l-panes { --l-mode: 2; }
+  .l-console[data-insp="over"][data-depth="2"] .l-panes { grid-template-columns: var(--l-dir) minmax(0, 1fr); }
+  .l-console[data-insp="over"][data-depth="2"] .l-panes:not(:has(> .l-pane--dir)) { grid-template-columns: minmax(0, 1fr); }
+  .l-console[data-insp="over"] .l-pane--insp {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    z-index: 6;
+    width: min(var(--l-insp), 92%);
+    min-height: calc(100dvh - var(--l-top));
+    background: var(--surface-float);
+    border-left: 1px solid var(--glass-edge);
+    box-shadow: -18px 0 40px rgba(0, 0, 0, 0.45);
+  }
+  .l-console[data-insp="over"] .l-pane--insp > .l-pane-bar { display: flex; }
+  /* The wide form pads an inspector whose bar it hides; this bar
+     shows, so it sits flush with the drawer's top, as at medium. */
+  .l-console[data-insp="over"] .l-pane--insp { padding-top: 0; }
+  .l-console[data-insp="over"] .l-pane--insp .l-close { display: inline-flex; }
+  .l-console[data-insp="over"][data-depth="2"] .l-scrim {
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+    align-self: stretch;
+    z-index: 5;
+    background: rgba(0, 0, 0, 0.45);
+  }
+  .l-console[data-insp="over"] .l-panes:not(:has(> .l-pane--dir)) > :is(.l-pane--insp, .l-scrim) { grid-column: 1; }
 }
 
 /* Side panes in the wider forms pin under the sub-nav and scroll
@@ -910,6 +993,7 @@ tbody tr[data-row-sel] { cursor: pointer; }
   /* The sub-nav is one row of tabs here: a page's note steps out
      of it (a page that has one repeats it in its own body). */
   .subnav .subtab-note { display: none; }
+  .l-subtab-note-fallback { display: block; }
   .subnav .section-subtabs > a { min-height: var(--tap); }
   .l-panes { border-radius: 0; border-left: 0; border-right: 0; }
   .l-panes > .l-pane > .l-pane-bar { border-top-left-radius: 0; border-top-right-radius: 0; }

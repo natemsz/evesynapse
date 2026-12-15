@@ -34,6 +34,7 @@ type bookOrder struct {
 	Price        float64
 	VolumeRemain int64
 	VolumeTotal  int64
+	MinVolume    int64
 	Issued       int64 // unix seconds
 	Duration     int32
 	Range        uint8 // index into orderRanges
@@ -58,9 +59,13 @@ func compactOrder(o esi.MarketOrder) bookOrder {
 	if t, err := time.Parse(time.RFC3339, o.Issued); err == nil {
 		issued = t.Unix()
 	}
+	minVol := o.MinVolume
+	if minVol <= 0 {
+		minVol = 1
+	}
 	return bookOrder{
 		OrderID: o.OrderID, LocationID: o.LocationID, SystemID: o.SystemID,
-		Price: o.Price, VolumeRemain: o.VolumeRemain, VolumeTotal: o.VolumeTotal,
+		Price: o.Price, VolumeRemain: o.VolumeRemain, VolumeTotal: o.VolumeTotal, MinVolume: minVol,
 		Issued: issued, Duration: int32(o.Duration), Range: orderRangeIndex(o.Range),
 		IsBuy: o.IsBuyOrder,
 	}
@@ -74,15 +79,56 @@ func (o bookOrder) marketOrder(typeID int64) esi.MarketOrder {
 	return esi.MarketOrder{
 		OrderID: o.OrderID, TypeID: typeID, LocationID: o.LocationID, SystemID: o.SystemID,
 		IsBuyOrder: o.IsBuy, Price: o.Price, VolumeTotal: o.VolumeTotal, VolumeRemain: o.VolumeRemain,
-		Range: orderRanges[o.Range], Issued: issued, Duration: int(o.Duration),
+		MinVolume: o.MinVolume, Range: orderRanges[o.Range], Issued: issued, Duration: int(o.Duration),
+	}
+}
+
+// viewOrder is marketOrder without Issued, for the item page.
+func (o bookOrder) viewOrder(typeID int64) esi.MarketOrder {
+	return esi.MarketOrder{
+		OrderID: o.OrderID, TypeID: typeID, LocationID: o.LocationID, SystemID: o.SystemID,
+		IsBuyOrder: o.IsBuy, Price: o.Price, VolumeTotal: o.VolumeTotal, VolumeRemain: o.VolumeRemain,
+		MinVolume: o.MinVolume, Range: orderRanges[o.Range], Duration: int(o.Duration),
 	}
 }
 
 // typeBook is one item's orders in one region, each side sorted by
 // price ascending (then order ID), so two reads of the same book
-// compare equal element by element.
+// compare equal element by element. Its totals are noted once when
+// the book is held, so an item view never walks a deep book.
 type typeBook struct {
 	sells, buys []bookOrder
+	totals      bookTotals
+}
+
+// bookTotals are the whole-book figures an item view shows beside its
+// top rows that take a walk over every order to find.
+type bookTotals struct {
+	sellVolume, buyVolume int64
+	hubSell, hubBuy       float64 // best prices at the region's hub station; 0 when none
+	structures            []int64 // the player structures the book lists, once each
+}
+
+// note adds one order to the totals. Each side is walked best first,
+// so the first order at the hub station is its best price there.
+func (t *bookTotals) note(seen map[int64]bool, station int64, price float64, locationID, volume int64, buy bool) {
+	if buy {
+		t.buyVolume += volume
+	} else {
+		t.sellVolume += volume
+	}
+	if isStructureID(locationID) && !seen[locationID] {
+		seen[locationID] = true
+		t.structures = append(t.structures, locationID)
+	}
+	if station <= 0 || locationID != station || price <= 0 {
+		return
+	}
+	if buy && t.hubBuy == 0 {
+		t.hubBuy = price
+	} else if !buy && t.hubSell == 0 {
+		t.hubSell = price
+	}
 }
 
 func sortBookSide(side []bookOrder) {
@@ -151,6 +197,25 @@ func newHubBook(pages [][]esi.MarketOrder) *hubBook {
 	return b
 }
 
+// noteTotals notes every item's totals once, before the book is held
+// and read by views. station is the region's hub station, 0 for a
+// region without one.
+func (b *hubBook) noteTotals(station int64) {
+	seen := make(map[int64]bool)
+	for _, tb := range b.types {
+		var t bookTotals
+		clear(seen)
+		for _, o := range tb.sells {
+			t.note(seen, station, o.Price, o.LocationID, o.VolumeRemain, false)
+		}
+		for i := len(tb.buys) - 1; i >= 0; i-- {
+			o := tb.buys[i]
+			t.note(seen, station, o.Price, o.LocationID, o.VolumeRemain, true)
+		}
+		tb.totals = t
+	}
+}
+
 // heldHubBook is the region's held book, or nil.
 func (app *Application) heldHubBook(regionID int64) *hubBook {
 	app.hubBooksMu.RLock()
@@ -162,6 +227,7 @@ func (app *Application) holdHubBook(regionID int64, b *hubBook) {
 	if app.cfg.lowRAMMode {
 		return
 	}
+	b.noteTotals(marketHubStations[regionID])
 	app.hubBooksMu.Lock()
 	defer app.hubBooksMu.Unlock()
 	if app.hubBooks == nil {
@@ -200,4 +266,46 @@ func (b *hubBook) itemOrders(typeID int64) (sells, buys []esi.MarketOrder) {
 		buys[i] = tb.buys[len(tb.buys)-1-i].marketOrder(typeID)
 	}
 	return sells, buys
+}
+
+// itemView reads one item out of a held book for a market item view:
+// the top rows of each side (sells price-ascending, buys
+// price-descending, Issued left empty since the page never shows it)
+// and the whole-book figures, without walking the book: the typicals
+// trim around the anchors given (trimSorted, a binary search). The
+// cost of a view does not grow with the book. An item absent from the
+// book has no orders there.
+func (b *hubBook) itemView(typeID int64, rows int, sellAnchor, buyAnchor float64) (sells, buys []esi.MarketOrder, fig itemBookFigures) {
+	tb := b.types[typeID]
+	if tb == nil {
+		return []esi.MarketOrder{}, []esi.MarketOrder{}, fig
+	}
+	sells = make([]esi.MarketOrder, min(rows, len(tb.sells)))
+	for i := range sells {
+		sells[i] = tb.sells[i].viewOrder(typeID)
+	}
+	buys = make([]esi.MarketOrder, min(rows, len(tb.buys)))
+	for i := range buys {
+		buys[i] = tb.buys[len(tb.buys)-1-i].viewOrder(typeID)
+	}
+	fig = itemBookFigures{bookTotals: tb.totals, sellOrders: len(tb.sells), buyOrders: len(tb.buys)}
+	for _, o := range tb.sells {
+		if o.Price > 0 {
+			fig.bestSell = o.Price
+			break
+		}
+	}
+	// Both sides are held price-ascending: index i is the i-th lowest,
+	// and a buy side reads best first from the end.
+	if n := len(tb.sells); n > 0 {
+		low, high := bookSideBand90(tb.sells)
+		median := trimSorted(n, func(i int) float64 { return tb.sells[i].Price }, sellAnchor).Median
+		fig.sell, fig.hasSell = bookStats{Median: median, Low90: low, High90: high}, true
+	}
+	if n := len(tb.buys); n > 0 {
+		low, high := bookSideBand90(tb.buys)
+		median := trimSorted(n, func(i int) float64 { return tb.buys[n-1-i].Price }, buyAnchor).Median
+		fig.buy, fig.hasBuy = bookStats{Median: median, Low90: low, High90: high}, true
+	}
+	return sells, buys, fig
 }

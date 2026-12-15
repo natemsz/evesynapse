@@ -163,6 +163,15 @@ func (q *Queries) DeleteStatsESIRolled(ctx context.Context, cutoff time.Time) er
 	return err
 }
 
+const deleteStatsESIRoutesRolled = `-- name: DeleteStatsESIRoutesRolled :exec
+DELETE FROM stats_esi_route_minute WHERE minute < $1::timestamptz
+`
+
+func (q *Queries) DeleteStatsESIRoutesRolled(ctx context.Context, cutoff time.Time) error {
+	_, err := q.db.Exec(ctx, deleteStatsESIRoutesRolled, cutoff)
+	return err
+}
+
 const deleteStatsEventsRolled = `-- name: DeleteStatsEventsRolled :exec
 DELETE FROM stats_events_minute WHERE minute < $1::timestamptz
 `
@@ -187,6 +196,15 @@ DELETE FROM stats_requests_minute WHERE minute < $1::timestamptz
 
 func (q *Queries) DeleteStatsRequestsRolled(ctx context.Context, cutoff time.Time) error {
 	_, err := q.db.Exec(ctx, deleteStatsRequestsRolled, cutoff)
+	return err
+}
+
+const deleteStatsUsageRolled = `-- name: DeleteStatsUsageRolled :exec
+DELETE FROM stats_usage_minute WHERE minute < $1::timestamptz
+`
+
+func (q *Queries) DeleteStatsUsageRolled(ctx context.Context, cutoff time.Time) error {
+	_, err := q.db.Exec(ctx, deleteStatsUsageRolled, cutoff)
 	return err
 }
 
@@ -253,6 +271,38 @@ func (q *Queries) InsertStatsCyclePhase(ctx context.Context, arg InsertStatsCycl
 	return err
 }
 
+const listUnnamedIDs = `-- name: ListUnnamedIDs :many
+SELECT id FROM esi_unnamed_ids
+WHERE id = ANY($1::bigint[]) AND checked_at >= $2::timestamptz
+`
+
+type ListUnnamedIDsParams struct {
+	Ids   []int64   `json:"ids"`
+	Since time.Time `json:"since"`
+}
+
+// IDs POST /universe/names/ answered 404 for on their own since the
+// cutoff (schema 210): left out of later batches.
+func (q *Queries) ListUnnamedIDs(ctx context.Context, arg ListUnnamedIDsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listUnnamedIDs, arg.Ids, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pruneStatsBacklogsHourly = `-- name: PruneStatsBacklogsHourly :exec
 DELETE FROM stats_backlogs_hourly WHERE hour < $1::timestamptz
 `
@@ -298,6 +348,15 @@ func (q *Queries) PruneStatsESIHourly(ctx context.Context, cutoff time.Time) err
 	return err
 }
 
+const pruneStatsESIRoutesHourly = `-- name: PruneStatsESIRoutesHourly :exec
+DELETE FROM stats_esi_route_hourly WHERE hour < $1::timestamptz
+`
+
+func (q *Queries) PruneStatsESIRoutesHourly(ctx context.Context, cutoff time.Time) error {
+	_, err := q.db.Exec(ctx, pruneStatsESIRoutesHourly, cutoff)
+	return err
+}
+
 const pruneStatsEventsHourly = `-- name: PruneStatsEventsHourly :exec
 DELETE FROM stats_events_hourly WHERE hour < $1::timestamptz
 `
@@ -331,6 +390,30 @@ DELETE FROM stats_requests_hourly WHERE hour < $1::timestamptz
 
 func (q *Queries) PruneStatsRequestsHourly(ctx context.Context, cutoff time.Time) error {
 	_, err := q.db.Exec(ctx, pruneStatsRequestsHourly, cutoff)
+	return err
+}
+
+const pruneStatsUsageHourly = `-- name: PruneStatsUsageHourly :exec
+DELETE FROM stats_usage_hourly WHERE hour < $1::timestamptz
+`
+
+func (q *Queries) PruneStatsUsageHourly(ctx context.Context, cutoff time.Time) error {
+	_, err := q.db.Exec(ctx, pruneStatsUsageHourly, cutoff)
+	return err
+}
+
+const rememberUnnamedID = `-- name: RememberUnnamedID :exec
+INSERT INTO esi_unnamed_ids (id, checked_at) VALUES ($1, $2)
+ON CONFLICT (id) DO UPDATE SET checked_at = excluded.checked_at
+`
+
+type RememberUnnamedIDParams struct {
+	ID        int64     `json:"id"`
+	CheckedAt time.Time `json:"checked_at"`
+}
+
+func (q *Queries) RememberUnnamedID(ctx context.Context, arg RememberUnnamedIDParams) error {
+	_, err := q.db.Exec(ctx, rememberUnnamedID, arg.ID, arg.CheckedAt)
 	return err
 }
 
@@ -414,6 +497,20 @@ func (q *Queries) RollupStatsESI(ctx context.Context, cutoff time.Time) error {
 	return err
 }
 
+const rollupStatsESIRoutes = `-- name: RollupStatsESIRoutes :exec
+INSERT INTO stats_esi_route_hourly (hour, route, status, calls)
+SELECT date_trunc('hour', minute), route, status, sum(calls)
+FROM stats_esi_route_minute WHERE minute < $1::timestamptz
+GROUP BY 1, 2, 3
+ON CONFLICT (hour, route, status)
+DO UPDATE SET calls = stats_esi_route_hourly.calls + excluded.calls
+`
+
+func (q *Queries) RollupStatsESIRoutes(ctx context.Context, cutoff time.Time) error {
+	_, err := q.db.Exec(ctx, rollupStatsESIRoutes, cutoff)
+	return err
+}
+
 const rollupStatsEvents = `-- name: RollupStatsEvents :exec
 INSERT INTO stats_events_hourly (hour, kind, count)
 SELECT date_trunc('hour', minute), kind, sum(count)
@@ -429,15 +526,26 @@ func (q *Queries) RollupStatsEvents(ctx context.Context, cutoff time.Time) error
 }
 
 const rollupStatsHost = `-- name: RollupStatsHost :exec
-INSERT INTO stats_host_hourly (hour, samples, load1_sum, load5_sum, load15_sum, mem_used_sum, mem_used_max, mem_total_bytes, app_rss_sum, goroutines_max, disk_used_bytes, disk_total_bytes)
-SELECT date_trunc('hour', minute), count(*), sum(load1), sum(load5), sum(load15),
+INSERT INTO stats_host_hourly (
+    hour, samples, load1_sum, load1_max, load5_sum, load15_sum,
+    mem_used_sum, mem_used_max, mem_total_bytes, app_rss_sum, goroutines_max,
+    disk_used_bytes, disk_total_bytes,
+    cpu_pct_sum, cpu_pct_max, app_cpu_pct_sum, mem_cache_sum,
+    swap_used_sum, swap_total_bytes, heap_inuse_sum,
+    net_rx_bps_sum, net_tx_bps_sum, disk_read_bps_sum, disk_write_bps_sum
+)
+SELECT date_trunc('hour', minute), count(*), sum(load1), max(load1), sum(load5), sum(load15),
        sum(mem_used_bytes), max(mem_used_bytes), max(mem_total_bytes),
-       sum(app_rss_bytes), max(goroutines), max(disk_used_bytes), max(disk_total_bytes)
+       sum(app_rss_bytes), max(goroutines), max(disk_used_bytes), max(disk_total_bytes),
+       sum(cpu_pct), max(cpu_pct), sum(app_cpu_pct), sum(mem_cache_bytes),
+       sum(swap_used_bytes), max(swap_total_bytes), sum(heap_inuse_bytes),
+       sum(net_rx_bps), sum(net_tx_bps), sum(disk_read_bps), sum(disk_write_bps)
 FROM stats_host_minute WHERE minute < $1::timestamptz
 GROUP BY 1
 ON CONFLICT (hour) DO UPDATE SET
     samples = stats_host_hourly.samples + excluded.samples,
     load1_sum = stats_host_hourly.load1_sum + excluded.load1_sum,
+    load1_max = GREATEST(stats_host_hourly.load1_max, excluded.load1_max),
     load5_sum = stats_host_hourly.load5_sum + excluded.load5_sum,
     load15_sum = stats_host_hourly.load15_sum + excluded.load15_sum,
     mem_used_sum = stats_host_hourly.mem_used_sum + excluded.mem_used_sum,
@@ -446,7 +554,18 @@ ON CONFLICT (hour) DO UPDATE SET
     app_rss_sum = stats_host_hourly.app_rss_sum + excluded.app_rss_sum,
     goroutines_max = GREATEST(stats_host_hourly.goroutines_max, excluded.goroutines_max),
     disk_used_bytes = excluded.disk_used_bytes,
-    disk_total_bytes = excluded.disk_total_bytes
+    disk_total_bytes = excluded.disk_total_bytes,
+    cpu_pct_sum = stats_host_hourly.cpu_pct_sum + excluded.cpu_pct_sum,
+    cpu_pct_max = GREATEST(stats_host_hourly.cpu_pct_max, excluded.cpu_pct_max),
+    app_cpu_pct_sum = stats_host_hourly.app_cpu_pct_sum + excluded.app_cpu_pct_sum,
+    mem_cache_sum = stats_host_hourly.mem_cache_sum + excluded.mem_cache_sum,
+    swap_used_sum = stats_host_hourly.swap_used_sum + excluded.swap_used_sum,
+    swap_total_bytes = excluded.swap_total_bytes,
+    heap_inuse_sum = stats_host_hourly.heap_inuse_sum + excluded.heap_inuse_sum,
+    net_rx_bps_sum = stats_host_hourly.net_rx_bps_sum + excluded.net_rx_bps_sum,
+    net_tx_bps_sum = stats_host_hourly.net_tx_bps_sum + excluded.net_tx_bps_sum,
+    disk_read_bps_sum = stats_host_hourly.disk_read_bps_sum + excluded.disk_read_bps_sum,
+    disk_write_bps_sum = stats_host_hourly.disk_write_bps_sum + excluded.disk_write_bps_sum
 `
 
 func (q *Queries) RollupStatsHost(ctx context.Context, cutoff time.Time) error {
@@ -477,12 +596,30 @@ func (q *Queries) RollupStatsRequests(ctx context.Context, cutoff time.Time) err
 	return err
 }
 
-const statsActiveSessions = `-- name: StatsActiveSessions :one
-SELECT count(*)::bigint AS active FROM sessions WHERE expiry > now()
+const rollupStatsUsage = `-- name: RollupStatsUsage :exec
+INSERT INTO stats_usage_hourly (hour, route_group, audience, requests, errors)
+SELECT date_trunc('hour', minute), route_group, audience, sum(requests), sum(errors)
+FROM stats_usage_minute WHERE minute < $1::timestamptz
+GROUP BY 1, 2, 3
+ON CONFLICT (hour, route_group, audience)
+DO UPDATE SET
+    requests = stats_usage_hourly.requests + excluded.requests,
+    errors = stats_usage_hourly.errors + excluded.errors
 `
 
-func (q *Queries) StatsActiveSessions(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, statsActiveSessions)
+func (q *Queries) RollupStatsUsage(ctx context.Context, cutoff time.Time) error {
+	_, err := q.db.Exec(ctx, rollupStatsUsage, cutoff)
+	return err
+}
+
+const statsActiveAccountsWindow = `-- name: StatsActiveAccountsWindow :one
+SELECT count(*)::bigint AS active
+FROM users
+WHERE last_seen_at >= $1::timestamptz
+`
+
+func (q *Queries) StatsActiveAccountsWindow(ctx context.Context, fromTs time.Time) (int64, error) {
+	row := q.db.QueryRow(ctx, statsActiveAccountsWindow, fromTs)
 	var active int64
 	err := row.Scan(&active)
 	return active, err
@@ -756,33 +893,34 @@ func (q *Queries) StatsCycleSummaryHours(ctx context.Context, arg StatsCycleSumm
 	return i, err
 }
 
-const statsDurationsAllHours = `-- name: StatsDurationsAllHours :many
-SELECT bucket, sum(hits)::bigint AS hits
-FROM stats_durations_hourly
+const statsESIRoutesWindowHours = `-- name: StatsESIRoutesWindowHours :many
+SELECT route, status, sum(calls)::bigint AS calls
+FROM stats_esi_route_hourly
 WHERE hour >= $1::timestamptz AND hour < $2::timestamptz
-GROUP BY 1
+GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 1000
 `
 
-type StatsDurationsAllHoursParams struct {
+type StatsESIRoutesWindowHoursParams struct {
 	FromTs time.Time `json:"from_ts"`
 	ToTs   time.Time `json:"to_ts"`
 }
 
-type StatsDurationsAllHoursRow struct {
-	Bucket int16 `json:"bucket"`
-	Hits   int64 `json:"hits"`
+type StatsESIRoutesWindowHoursRow struct {
+	Route  string `json:"route"`
+	Status int32  `json:"status"`
+	Calls  int64  `json:"calls"`
 }
 
-func (q *Queries) StatsDurationsAllHours(ctx context.Context, arg StatsDurationsAllHoursParams) ([]StatsDurationsAllHoursRow, error) {
-	rows, err := q.db.Query(ctx, statsDurationsAllHours, arg.FromTs, arg.ToTs)
+func (q *Queries) StatsESIRoutesWindowHours(ctx context.Context, arg StatsESIRoutesWindowHoursParams) ([]StatsESIRoutesWindowHoursRow, error) {
+	rows, err := q.db.Query(ctx, statsESIRoutesWindowHours, arg.FromTs, arg.ToTs)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []StatsDurationsAllHoursRow
+	var items []StatsESIRoutesWindowHoursRow
 	for rows.Next() {
-		var i StatsDurationsAllHoursRow
-		if err := rows.Scan(&i.Bucket, &i.Hits); err != nil {
+		var i StatsESIRoutesWindowHoursRow
+		if err := rows.Scan(&i.Route, &i.Status, &i.Calls); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -793,113 +931,34 @@ func (q *Queries) StatsDurationsAllHours(ctx context.Context, arg StatsDurations
 	return items, nil
 }
 
-const statsDurationsAllMinutes = `-- name: StatsDurationsAllMinutes :many
-SELECT bucket, sum(hits)::bigint AS hits
-FROM stats_durations_minute
+const statsESIRoutesWindowMinutes = `-- name: StatsESIRoutesWindowMinutes :many
+SELECT route, status, sum(calls)::bigint AS calls
+FROM stats_esi_route_minute
 WHERE minute >= $1::timestamptz AND minute < $2::timestamptz
-GROUP BY 1
+GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 1000
 `
 
-type StatsDurationsAllMinutesParams struct {
+type StatsESIRoutesWindowMinutesParams struct {
 	FromTs time.Time `json:"from_ts"`
 	ToTs   time.Time `json:"to_ts"`
 }
 
-type StatsDurationsAllMinutesRow struct {
-	Bucket int16 `json:"bucket"`
-	Hits   int64 `json:"hits"`
+type StatsESIRoutesWindowMinutesRow struct {
+	Route  string `json:"route"`
+	Status int32  `json:"status"`
+	Calls  int64  `json:"calls"`
 }
 
-func (q *Queries) StatsDurationsAllMinutes(ctx context.Context, arg StatsDurationsAllMinutesParams) ([]StatsDurationsAllMinutesRow, error) {
-	rows, err := q.db.Query(ctx, statsDurationsAllMinutes, arg.FromTs, arg.ToTs)
+func (q *Queries) StatsESIRoutesWindowMinutes(ctx context.Context, arg StatsESIRoutesWindowMinutesParams) ([]StatsESIRoutesWindowMinutesRow, error) {
+	rows, err := q.db.Query(ctx, statsESIRoutesWindowMinutes, arg.FromTs, arg.ToTs)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []StatsDurationsAllMinutesRow
+	var items []StatsESIRoutesWindowMinutesRow
 	for rows.Next() {
-		var i StatsDurationsAllMinutesRow
-		if err := rows.Scan(&i.Bucket, &i.Hits); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const statsDurationsForGroupsHours = `-- name: StatsDurationsForGroupsHours :many
-SELECT route_group, bucket, sum(hits)::bigint AS hits
-FROM stats_durations_hourly
-WHERE hour >= $1::timestamptz AND hour < $2::timestamptz
-  AND route_group = ANY($3::text[])
-GROUP BY 1, 2
-`
-
-type StatsDurationsForGroupsHoursParams struct {
-	FromTs time.Time `json:"from_ts"`
-	ToTs   time.Time `json:"to_ts"`
-	Groups []string  `json:"groups"`
-}
-
-type StatsDurationsForGroupsHoursRow struct {
-	RouteGroup string `json:"route_group"`
-	Bucket     int16  `json:"bucket"`
-	Hits       int64  `json:"hits"`
-}
-
-func (q *Queries) StatsDurationsForGroupsHours(ctx context.Context, arg StatsDurationsForGroupsHoursParams) ([]StatsDurationsForGroupsHoursRow, error) {
-	rows, err := q.db.Query(ctx, statsDurationsForGroupsHours, arg.FromTs, arg.ToTs, arg.Groups)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []StatsDurationsForGroupsHoursRow
-	for rows.Next() {
-		var i StatsDurationsForGroupsHoursRow
-		if err := rows.Scan(&i.RouteGroup, &i.Bucket, &i.Hits); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const statsDurationsForGroupsMinutes = `-- name: StatsDurationsForGroupsMinutes :many
-SELECT route_group, bucket, sum(hits)::bigint AS hits
-FROM stats_durations_minute
-WHERE minute >= $1::timestamptz AND minute < $2::timestamptz
-  AND route_group = ANY($3::text[])
-GROUP BY 1, 2
-`
-
-type StatsDurationsForGroupsMinutesParams struct {
-	FromTs time.Time `json:"from_ts"`
-	ToTs   time.Time `json:"to_ts"`
-	Groups []string  `json:"groups"`
-}
-
-type StatsDurationsForGroupsMinutesRow struct {
-	RouteGroup string `json:"route_group"`
-	Bucket     int16  `json:"bucket"`
-	Hits       int64  `json:"hits"`
-}
-
-func (q *Queries) StatsDurationsForGroupsMinutes(ctx context.Context, arg StatsDurationsForGroupsMinutesParams) ([]StatsDurationsForGroupsMinutesRow, error) {
-	rows, err := q.db.Query(ctx, statsDurationsForGroupsMinutes, arg.FromTs, arg.ToTs, arg.Groups)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []StatsDurationsForGroupsMinutesRow
-	for rows.Next() {
-		var i StatsDurationsForGroupsMinutesRow
-		if err := rows.Scan(&i.RouteGroup, &i.Bucket, &i.Hits); err != nil {
+		var i StatsESIRoutesWindowMinutesRow
+		if err := rows.Scan(&i.Route, &i.Status, &i.Calls); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1129,38 +1188,11 @@ func (q *Queries) StatsEventsWindowMinutes(ctx context.Context, arg StatsEventsW
 	return items, nil
 }
 
-const statsFetchStatesByKinds = `-- name: StatsFetchStatesByKinds :many
-SELECT kind, attempted_at FROM market_fetch_state
-WHERE kind = ANY($1::text[])
-`
-
-type StatsFetchStatesByKindsRow struct {
-	Kind        string    `json:"kind"`
-	AttemptedAt time.Time `json:"attempted_at"`
-}
-
-func (q *Queries) StatsFetchStatesByKinds(ctx context.Context, kinds []string) ([]StatsFetchStatesByKindsRow, error) {
-	rows, err := q.db.Query(ctx, statsFetchStatesByKinds, kinds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []StatsFetchStatesByKindsRow
-	for rows.Next() {
-		var i StatsFetchStatesByKindsRow
-		if err := rows.Scan(&i.Kind, &i.AttemptedAt); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const statsHostLatest = `-- name: StatsHostLatest :one
-SELECT minute, load1, load5, load15, mem_used_bytes, mem_total_bytes, app_rss_bytes, goroutines, disk_used_bytes, disk_total_bytes
+SELECT minute, load1, load5, load15, mem_used_bytes, mem_total_bytes, app_rss_bytes, goroutines,
+       disk_used_bytes, disk_total_bytes, cpu_pct, app_cpu_pct, mem_cache_bytes,
+       swap_used_bytes, swap_total_bytes, heap_inuse_bytes,
+       net_rx_bps, net_tx_bps, disk_read_bps, disk_write_bps
 FROM stats_host_minute
 ORDER BY minute DESC LIMIT 1
 `
@@ -1179,14 +1211,32 @@ func (q *Queries) StatsHostLatest(ctx context.Context) (StatsHostMinute, error) 
 		&i.Goroutines,
 		&i.DiskUsedBytes,
 		&i.DiskTotalBytes,
+		&i.CpuPct,
+		&i.AppCpuPct,
+		&i.MemCacheBytes,
+		&i.SwapUsedBytes,
+		&i.SwapTotalBytes,
+		&i.HeapInuseBytes,
+		&i.NetRxBps,
+		&i.NetTxBps,
+		&i.DiskReadBps,
+		&i.DiskWriteBps,
 	)
 	return i, err
 }
 
 const statsHostSeries = `-- name: StatsHostSeries :many
 SELECT (to_timestamp(floor(extract(epoch FROM minute) / $1::float8) * $1::float8))::timestamptz AS bucket,
-       avg(load1)::float8 AS load1, avg(mem_used_bytes)::float8 AS mem_used_bytes,
-       max(mem_total_bytes)::bigint AS mem_total_bytes
+       avg(load1)::float8 AS load1, max(load1)::float8 AS load1_max,
+       avg(mem_used_bytes)::float8 AS mem_used_bytes, max(mem_used_bytes)::bigint AS mem_used_max,
+       max(mem_total_bytes)::bigint AS mem_total_bytes,
+       avg(app_rss_bytes)::float8 AS app_rss_bytes,
+       avg(heap_inuse_bytes)::float8 AS heap_inuse_bytes,
+       avg(cpu_pct)::float8 AS cpu_pct, max(cpu_pct)::float8 AS cpu_pct_max,
+       avg(app_cpu_pct)::float8 AS app_cpu_pct,
+       avg(mem_cache_bytes)::float8 AS mem_cache_bytes,
+       avg(net_rx_bps)::float8 AS net_rx_bps, avg(net_tx_bps)::float8 AS net_tx_bps,
+       avg(disk_read_bps)::float8 AS disk_read_bps, avg(disk_write_bps)::float8 AS disk_write_bps
 FROM stats_host_minute
 WHERE minute >= $2::timestamptz AND minute < $3::timestamptz
 GROUP BY 1 ORDER BY 1
@@ -1199,10 +1249,22 @@ type StatsHostSeriesParams struct {
 }
 
 type StatsHostSeriesRow struct {
-	Bucket        time.Time `json:"bucket"`
-	Load1         float64   `json:"load1"`
-	MemUsedBytes  float64   `json:"mem_used_bytes"`
-	MemTotalBytes int64     `json:"mem_total_bytes"`
+	Bucket         time.Time `json:"bucket"`
+	Load1          float64   `json:"load1"`
+	Load1Max       float64   `json:"load1_max"`
+	MemUsedBytes   float64   `json:"mem_used_bytes"`
+	MemUsedMax     int64     `json:"mem_used_max"`
+	MemTotalBytes  int64     `json:"mem_total_bytes"`
+	AppRssBytes    float64   `json:"app_rss_bytes"`
+	HeapInuseBytes float64   `json:"heap_inuse_bytes"`
+	CpuPct         float64   `json:"cpu_pct"`
+	CpuPctMax      float64   `json:"cpu_pct_max"`
+	AppCpuPct      float64   `json:"app_cpu_pct"`
+	MemCacheBytes  float64   `json:"mem_cache_bytes"`
+	NetRxBps       float64   `json:"net_rx_bps"`
+	NetTxBps       float64   `json:"net_tx_bps"`
+	DiskReadBps    float64   `json:"disk_read_bps"`
+	DiskWriteBps   float64   `json:"disk_write_bps"`
 }
 
 func (q *Queries) StatsHostSeries(ctx context.Context, arg StatsHostSeriesParams) ([]StatsHostSeriesRow, error) {
@@ -1217,8 +1279,20 @@ func (q *Queries) StatsHostSeries(ctx context.Context, arg StatsHostSeriesParams
 		if err := rows.Scan(
 			&i.Bucket,
 			&i.Load1,
+			&i.Load1Max,
 			&i.MemUsedBytes,
+			&i.MemUsedMax,
 			&i.MemTotalBytes,
+			&i.AppRssBytes,
+			&i.HeapInuseBytes,
+			&i.CpuPct,
+			&i.CpuPctMax,
+			&i.AppCpuPct,
+			&i.MemCacheBytes,
+			&i.NetRxBps,
+			&i.NetTxBps,
+			&i.DiskReadBps,
+			&i.DiskWriteBps,
 		); err != nil {
 			return nil, err
 		}
@@ -1233,8 +1307,20 @@ func (q *Queries) StatsHostSeries(ctx context.Context, arg StatsHostSeriesParams
 const statsHostSeriesHours = `-- name: StatsHostSeriesHours :many
 SELECT hour AS bucket,
        (sum(load1_sum) / NULLIF(sum(samples), 0))::float8 AS load1,
+       GREATEST(max(load1_max), max(load1_sum / NULLIF(samples, 0)))::float8 AS load1_max,
        (sum(mem_used_sum) / NULLIF(sum(samples), 0))::float8 AS mem_used_bytes,
-       max(mem_total_bytes)::bigint AS mem_total_bytes
+       max(mem_used_max)::bigint AS mem_used_max,
+       max(mem_total_bytes)::bigint AS mem_total_bytes,
+       (sum(app_rss_sum) / NULLIF(sum(samples), 0))::float8 AS app_rss_bytes,
+       (sum(heap_inuse_sum) / NULLIF(sum(samples), 0))::float8 AS heap_inuse_bytes,
+       (sum(cpu_pct_sum) / NULLIF(sum(samples), 0))::float8 AS cpu_pct,
+       max(cpu_pct_max)::float8 AS cpu_pct_max,
+       (sum(app_cpu_pct_sum) / NULLIF(sum(samples), 0))::float8 AS app_cpu_pct,
+       (sum(mem_cache_sum) / NULLIF(sum(samples), 0))::float8 AS mem_cache_bytes,
+       (sum(net_rx_bps_sum) / NULLIF(sum(samples), 0))::float8 AS net_rx_bps,
+       (sum(net_tx_bps_sum) / NULLIF(sum(samples), 0))::float8 AS net_tx_bps,
+       (sum(disk_read_bps_sum) / NULLIF(sum(samples), 0))::float8 AS disk_read_bps,
+       (sum(disk_write_bps_sum) / NULLIF(sum(samples), 0))::float8 AS disk_write_bps
 FROM stats_host_hourly
 WHERE hour >= $1::timestamptz AND hour < $2::timestamptz
 GROUP BY 1 ORDER BY 1
@@ -1246,10 +1332,22 @@ type StatsHostSeriesHoursParams struct {
 }
 
 type StatsHostSeriesHoursRow struct {
-	Bucket        time.Time `json:"bucket"`
-	Load1         float64   `json:"load1"`
-	MemUsedBytes  float64   `json:"mem_used_bytes"`
-	MemTotalBytes int64     `json:"mem_total_bytes"`
+	Bucket         time.Time `json:"bucket"`
+	Load1          float64   `json:"load1"`
+	Load1Max       float64   `json:"load1_max"`
+	MemUsedBytes   float64   `json:"mem_used_bytes"`
+	MemUsedMax     int64     `json:"mem_used_max"`
+	MemTotalBytes  int64     `json:"mem_total_bytes"`
+	AppRssBytes    float64   `json:"app_rss_bytes"`
+	HeapInuseBytes float64   `json:"heap_inuse_bytes"`
+	CpuPct         float64   `json:"cpu_pct"`
+	CpuPctMax      float64   `json:"cpu_pct_max"`
+	AppCpuPct      float64   `json:"app_cpu_pct"`
+	MemCacheBytes  float64   `json:"mem_cache_bytes"`
+	NetRxBps       float64   `json:"net_rx_bps"`
+	NetTxBps       float64   `json:"net_tx_bps"`
+	DiskReadBps    float64   `json:"disk_read_bps"`
+	DiskWriteBps   float64   `json:"disk_write_bps"`
 }
 
 func (q *Queries) StatsHostSeriesHours(ctx context.Context, arg StatsHostSeriesHoursParams) ([]StatsHostSeriesHoursRow, error) {
@@ -1264,8 +1362,20 @@ func (q *Queries) StatsHostSeriesHours(ctx context.Context, arg StatsHostSeriesH
 		if err := rows.Scan(
 			&i.Bucket,
 			&i.Load1,
+			&i.Load1Max,
 			&i.MemUsedBytes,
+			&i.MemUsedMax,
 			&i.MemTotalBytes,
+			&i.AppRssBytes,
+			&i.HeapInuseBytes,
+			&i.CpuPct,
+			&i.CpuPctMax,
+			&i.AppCpuPct,
+			&i.MemCacheBytes,
+			&i.NetRxBps,
+			&i.NetTxBps,
+			&i.DiskReadBps,
+			&i.DiskWriteBps,
 		); err != nil {
 			return nil, err
 		}
@@ -1373,6 +1483,31 @@ func (q *Queries) StatsPubContractsDeparted(ctx context.Context) (int64, error) 
 	return departed, err
 }
 
+const statsRegionSweepsByRegions = `-- name: StatsRegionSweepsByRegions :many
+SELECT region_id, swept_at FROM market_region_sweeps
+WHERE region_id = ANY($1::bigint[])
+`
+
+func (q *Queries) StatsRegionSweepsByRegions(ctx context.Context, regions []int64) ([]MarketRegionSweep, error) {
+	rows, err := q.db.Query(ctx, statsRegionSweepsByRegions, regions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MarketRegionSweep
+	for rows.Next() {
+		var i MarketRegionSweep
+		if err := rows.Scan(&i.RegionID, &i.SweptAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const statsSignupsByDay = `-- name: StatsSignupsByDay :many
 
 SELECT date_trunc('day', created_at)::timestamptz AS day, count(*)::bigint AS signups
@@ -1410,6 +1545,108 @@ func (q *Queries) StatsSignupsByDay(ctx context.Context, fromTs time.Time) ([]St
 	return items, nil
 }
 
+const statsSignupsCountWindow = `-- name: StatsSignupsCountWindow :one
+SELECT count(*)::bigint AS signups
+FROM users
+WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz
+`
+
+type StatsSignupsCountWindowParams struct {
+	FromTs time.Time `json:"from_ts"`
+	ToTs   time.Time `json:"to_ts"`
+}
+
+func (q *Queries) StatsSignupsCountWindow(ctx context.Context, arg StatsSignupsCountWindowParams) (int64, error) {
+	row := q.db.QueryRow(ctx, statsSignupsCountWindow, arg.FromTs, arg.ToTs)
+	var signups int64
+	err := row.Scan(&signups)
+	return signups, err
+}
+
+const statsSlowRoutesHours = `-- name: StatsSlowRoutesHours :many
+SELECT route_group, bucket, sum(hits)::bigint AS hits
+FROM stats_durations_hourly
+WHERE hour >= $1::timestamptz AND hour < $2::timestamptz
+  AND route_group != 'unmatched'
+  AND route_group NOT LIKE '/static/%'
+  AND route_group NOT LIKE '/api/%'
+  AND route_group NOT LIKE '/live/%'
+GROUP BY 1, 2
+`
+
+type StatsSlowRoutesHoursParams struct {
+	FromTs time.Time `json:"from_ts"`
+	ToTs   time.Time `json:"to_ts"`
+}
+
+type StatsSlowRoutesHoursRow struct {
+	RouteGroup string `json:"route_group"`
+	Bucket     int16  `json:"bucket"`
+	Hits       int64  `json:"hits"`
+}
+
+func (q *Queries) StatsSlowRoutesHours(ctx context.Context, arg StatsSlowRoutesHoursParams) ([]StatsSlowRoutesHoursRow, error) {
+	rows, err := q.db.Query(ctx, statsSlowRoutesHours, arg.FromTs, arg.ToTs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsSlowRoutesHoursRow
+	for rows.Next() {
+		var i StatsSlowRoutesHoursRow
+		if err := rows.Scan(&i.RouteGroup, &i.Bucket, &i.Hits); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const statsSlowRoutesMinutes = `-- name: StatsSlowRoutesMinutes :many
+SELECT route_group, bucket, sum(hits)::bigint AS hits
+FROM stats_durations_minute
+WHERE minute >= $1::timestamptz AND minute < $2::timestamptz
+  AND route_group != 'unmatched'
+  AND route_group NOT LIKE '/static/%'
+  AND route_group NOT LIKE '/api/%'
+  AND route_group NOT LIKE '/live/%'
+GROUP BY 1, 2
+`
+
+type StatsSlowRoutesMinutesParams struct {
+	FromTs time.Time `json:"from_ts"`
+	ToTs   time.Time `json:"to_ts"`
+}
+
+type StatsSlowRoutesMinutesRow struct {
+	RouteGroup string `json:"route_group"`
+	Bucket     int16  `json:"bucket"`
+	Hits       int64  `json:"hits"`
+}
+
+func (q *Queries) StatsSlowRoutesMinutes(ctx context.Context, arg StatsSlowRoutesMinutesParams) ([]StatsSlowRoutesMinutesRow, error) {
+	rows, err := q.db.Query(ctx, statsSlowRoutesMinutes, arg.FromTs, arg.ToTs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsSlowRoutesMinutesRow
+	for rows.Next() {
+		var i StatsSlowRoutesMinutesRow
+		if err := rows.Scan(&i.RouteGroup, &i.Bucket, &i.Hits); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const statsSwarmLastApplied = `-- name: StatsSwarmLastApplied :one
 SELECT max(applied_at) AS latest FROM swarm_applied
 `
@@ -1419,82 +1656,6 @@ func (q *Queries) StatsSwarmLastApplied(ctx context.Context) (interface{}, error
 	var latest interface{}
 	err := row.Scan(&latest)
 	return latest, err
-}
-
-const statsTopGroupsHours = `-- name: StatsTopGroupsHours :many
-SELECT route_group, sum(requests)::bigint AS requests
-FROM stats_requests_hourly
-WHERE hour >= $1::timestamptz AND hour < $2::timestamptz
-GROUP BY 1 ORDER BY 2 DESC LIMIT $3
-`
-
-type StatsTopGroupsHoursParams struct {
-	FromTs time.Time `json:"from_ts"`
-	ToTs   time.Time `json:"to_ts"`
-	Lim    int32     `json:"lim"`
-}
-
-type StatsTopGroupsHoursRow struct {
-	RouteGroup string `json:"route_group"`
-	Requests   int64  `json:"requests"`
-}
-
-func (q *Queries) StatsTopGroupsHours(ctx context.Context, arg StatsTopGroupsHoursParams) ([]StatsTopGroupsHoursRow, error) {
-	rows, err := q.db.Query(ctx, statsTopGroupsHours, arg.FromTs, arg.ToTs, arg.Lim)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []StatsTopGroupsHoursRow
-	for rows.Next() {
-		var i StatsTopGroupsHoursRow
-		if err := rows.Scan(&i.RouteGroup, &i.Requests); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const statsTopGroupsMinutes = `-- name: StatsTopGroupsMinutes :many
-SELECT route_group, sum(requests)::bigint AS requests
-FROM stats_requests_minute
-WHERE minute >= $1::timestamptz AND minute < $2::timestamptz
-GROUP BY 1 ORDER BY 2 DESC LIMIT $3
-`
-
-type StatsTopGroupsMinutesParams struct {
-	FromTs time.Time `json:"from_ts"`
-	ToTs   time.Time `json:"to_ts"`
-	Lim    int32     `json:"lim"`
-}
-
-type StatsTopGroupsMinutesRow struct {
-	RouteGroup string `json:"route_group"`
-	Requests   int64  `json:"requests"`
-}
-
-func (q *Queries) StatsTopGroupsMinutes(ctx context.Context, arg StatsTopGroupsMinutesParams) ([]StatsTopGroupsMinutesRow, error) {
-	rows, err := q.db.Query(ctx, statsTopGroupsMinutes, arg.FromTs, arg.ToTs, arg.Lim)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []StatsTopGroupsMinutesRow
-	for rows.Next() {
-		var i StatsTopGroupsMinutesRow
-		if err := rows.Scan(&i.RouteGroup, &i.Requests); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const statsTrafficHours = `-- name: StatsTrafficHours :many
@@ -1594,6 +1755,561 @@ func (q *Queries) StatsTrueValuesLatest(ctx context.Context) (interface{}, error
 	return latest, err
 }
 
+const statsUsageAudienceTotalsHours = `-- name: StatsUsageAudienceTotalsHours :many
+SELECT audience, sum(requests)::bigint AS requests, sum(errors)::bigint AS errors
+FROM stats_usage_hourly
+WHERE hour >= $1::timestamptz AND hour < $2::timestamptz
+GROUP BY 1
+`
+
+type StatsUsageAudienceTotalsHoursParams struct {
+	FromTs time.Time `json:"from_ts"`
+	ToTs   time.Time `json:"to_ts"`
+}
+
+type StatsUsageAudienceTotalsHoursRow struct {
+	Audience string `json:"audience"`
+	Requests int64  `json:"requests"`
+	Errors   int64  `json:"errors"`
+}
+
+func (q *Queries) StatsUsageAudienceTotalsHours(ctx context.Context, arg StatsUsageAudienceTotalsHoursParams) ([]StatsUsageAudienceTotalsHoursRow, error) {
+	rows, err := q.db.Query(ctx, statsUsageAudienceTotalsHours, arg.FromTs, arg.ToTs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsUsageAudienceTotalsHoursRow
+	for rows.Next() {
+		var i StatsUsageAudienceTotalsHoursRow
+		if err := rows.Scan(&i.Audience, &i.Requests, &i.Errors); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const statsUsageAudienceTotalsMinutes = `-- name: StatsUsageAudienceTotalsMinutes :many
+
+SELECT audience, sum(requests)::bigint AS requests, sum(errors)::bigint AS errors
+FROM stats_usage_minute
+WHERE minute >= $1::timestamptz AND minute < $2::timestamptz
+GROUP BY 1
+`
+
+type StatsUsageAudienceTotalsMinutesParams struct {
+	FromTs time.Time `json:"from_ts"`
+	ToTs   time.Time `json:"to_ts"`
+}
+
+type StatsUsageAudienceTotalsMinutesRow struct {
+	Audience string `json:"audience"`
+	Requests int64  `json:"requests"`
+	Errors   int64  `json:"errors"`
+}
+
+// ---------------------------------------------------------------------
+// Site usage split by audience (signed, public, bot): powers the
+// Admin Usage tab without bot or blocked-traffic pollution.
+// ---------------------------------------------------------------------
+func (q *Queries) StatsUsageAudienceTotalsMinutes(ctx context.Context, arg StatsUsageAudienceTotalsMinutesParams) ([]StatsUsageAudienceTotalsMinutesRow, error) {
+	rows, err := q.db.Query(ctx, statsUsageAudienceTotalsMinutes, arg.FromTs, arg.ToTs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsUsageAudienceTotalsMinutesRow
+	for rows.Next() {
+		var i StatsUsageAudienceTotalsMinutesRow
+		if err := rows.Scan(&i.Audience, &i.Requests, &i.Errors); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const statsUsageByHourOfDayHours = `-- name: StatsUsageByHourOfDayHours :many
+SELECT extract(hour FROM hour AT TIME ZONE 'UTC')::int AS utc_hour,
+       audience, sum(requests)::bigint AS requests
+FROM stats_usage_hourly
+WHERE hour >= $1::timestamptz AND hour < $2::timestamptz
+  AND audience IN ('signed', 'public')
+GROUP BY 1, 2 ORDER BY 1, 2
+`
+
+type StatsUsageByHourOfDayHoursParams struct {
+	FromTs time.Time `json:"from_ts"`
+	ToTs   time.Time `json:"to_ts"`
+}
+
+type StatsUsageByHourOfDayHoursRow struct {
+	UtcHour  int32  `json:"utc_hour"`
+	Audience string `json:"audience"`
+	Requests int64  `json:"requests"`
+}
+
+func (q *Queries) StatsUsageByHourOfDayHours(ctx context.Context, arg StatsUsageByHourOfDayHoursParams) ([]StatsUsageByHourOfDayHoursRow, error) {
+	rows, err := q.db.Query(ctx, statsUsageByHourOfDayHours, arg.FromTs, arg.ToTs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsUsageByHourOfDayHoursRow
+	for rows.Next() {
+		var i StatsUsageByHourOfDayHoursRow
+		if err := rows.Scan(&i.UtcHour, &i.Audience, &i.Requests); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const statsUsageByHourOfDayMinutes = `-- name: StatsUsageByHourOfDayMinutes :many
+SELECT extract(hour FROM minute AT TIME ZONE 'UTC')::int AS utc_hour,
+       audience, sum(requests)::bigint AS requests
+FROM stats_usage_minute
+WHERE minute >= $1::timestamptz AND minute < $2::timestamptz
+  AND audience IN ('signed', 'public')
+GROUP BY 1, 2 ORDER BY 1, 2
+`
+
+type StatsUsageByHourOfDayMinutesParams struct {
+	FromTs time.Time `json:"from_ts"`
+	ToTs   time.Time `json:"to_ts"`
+}
+
+type StatsUsageByHourOfDayMinutesRow struct {
+	UtcHour  int32  `json:"utc_hour"`
+	Audience string `json:"audience"`
+	Requests int64  `json:"requests"`
+}
+
+func (q *Queries) StatsUsageByHourOfDayMinutes(ctx context.Context, arg StatsUsageByHourOfDayMinutesParams) ([]StatsUsageByHourOfDayMinutesRow, error) {
+	rows, err := q.db.Query(ctx, statsUsageByHourOfDayMinutes, arg.FromTs, arg.ToTs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsUsageByHourOfDayMinutesRow
+	for rows.Next() {
+		var i StatsUsageByHourOfDayMinutesRow
+		if err := rows.Scan(&i.UtcHour, &i.Audience, &i.Requests); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const statsUsageErrorRoutesHours = `-- name: StatsUsageErrorRoutesHours :many
+SELECT route_group,
+       sum(CASE WHEN audience = 'signed' THEN errors ELSE 0 END)::bigint AS signed_errors,
+       sum(CASE WHEN audience = 'public' THEN errors ELSE 0 END)::bigint AS public_errors,
+       sum(errors)::bigint AS total_errors,
+       sum(requests)::bigint AS total_requests
+FROM stats_usage_hourly
+WHERE hour >= $1::timestamptz AND hour < $2::timestamptz
+  AND audience IN ('signed', 'public')
+  AND errors > 0
+GROUP BY 1
+ORDER BY total_errors DESC, route_group
+LIMIT $3
+`
+
+type StatsUsageErrorRoutesHoursParams struct {
+	FromTs time.Time `json:"from_ts"`
+	ToTs   time.Time `json:"to_ts"`
+	Lim    int32     `json:"lim"`
+}
+
+type StatsUsageErrorRoutesHoursRow struct {
+	RouteGroup    string `json:"route_group"`
+	SignedErrors  int64  `json:"signed_errors"`
+	PublicErrors  int64  `json:"public_errors"`
+	TotalErrors   int64  `json:"total_errors"`
+	TotalRequests int64  `json:"total_requests"`
+}
+
+func (q *Queries) StatsUsageErrorRoutesHours(ctx context.Context, arg StatsUsageErrorRoutesHoursParams) ([]StatsUsageErrorRoutesHoursRow, error) {
+	rows, err := q.db.Query(ctx, statsUsageErrorRoutesHours, arg.FromTs, arg.ToTs, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsUsageErrorRoutesHoursRow
+	for rows.Next() {
+		var i StatsUsageErrorRoutesHoursRow
+		if err := rows.Scan(
+			&i.RouteGroup,
+			&i.SignedErrors,
+			&i.PublicErrors,
+			&i.TotalErrors,
+			&i.TotalRequests,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const statsUsageErrorRoutesMinutes = `-- name: StatsUsageErrorRoutesMinutes :many
+SELECT route_group,
+       sum(CASE WHEN audience = 'signed' THEN errors ELSE 0 END)::bigint AS signed_errors,
+       sum(CASE WHEN audience = 'public' THEN errors ELSE 0 END)::bigint AS public_errors,
+       sum(errors)::bigint AS total_errors,
+       sum(requests)::bigint AS total_requests
+FROM stats_usage_minute
+WHERE minute >= $1::timestamptz AND minute < $2::timestamptz
+  AND audience IN ('signed', 'public')
+  AND errors > 0
+GROUP BY 1
+ORDER BY total_errors DESC, route_group
+LIMIT $3
+`
+
+type StatsUsageErrorRoutesMinutesParams struct {
+	FromTs time.Time `json:"from_ts"`
+	ToTs   time.Time `json:"to_ts"`
+	Lim    int32     `json:"lim"`
+}
+
+type StatsUsageErrorRoutesMinutesRow struct {
+	RouteGroup    string `json:"route_group"`
+	SignedErrors  int64  `json:"signed_errors"`
+	PublicErrors  int64  `json:"public_errors"`
+	TotalErrors   int64  `json:"total_errors"`
+	TotalRequests int64  `json:"total_requests"`
+}
+
+func (q *Queries) StatsUsageErrorRoutesMinutes(ctx context.Context, arg StatsUsageErrorRoutesMinutesParams) ([]StatsUsageErrorRoutesMinutesRow, error) {
+	rows, err := q.db.Query(ctx, statsUsageErrorRoutesMinutes, arg.FromTs, arg.ToTs, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsUsageErrorRoutesMinutesRow
+	for rows.Next() {
+		var i StatsUsageErrorRoutesMinutesRow
+		if err := rows.Scan(
+			&i.RouteGroup,
+			&i.SignedErrors,
+			&i.PublicErrors,
+			&i.TotalErrors,
+			&i.TotalRequests,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const statsUsageSeriesHours = `-- name: StatsUsageSeriesHours :many
+SELECT (to_timestamp(floor(extract(epoch FROM hour) / $1::float8) * $1::float8))::timestamptz AS bucket,
+       audience, sum(requests)::bigint AS requests
+FROM stats_usage_hourly
+WHERE hour >= $2::timestamptz AND hour < $3::timestamptz
+  AND audience IN ('signed', 'public')
+GROUP BY 1, 2 ORDER BY 1, 2
+`
+
+type StatsUsageSeriesHoursParams struct {
+	StepSeconds float64   `json:"step_seconds"`
+	FromTs      time.Time `json:"from_ts"`
+	ToTs        time.Time `json:"to_ts"`
+}
+
+type StatsUsageSeriesHoursRow struct {
+	Bucket   time.Time `json:"bucket"`
+	Audience string    `json:"audience"`
+	Requests int64     `json:"requests"`
+}
+
+func (q *Queries) StatsUsageSeriesHours(ctx context.Context, arg StatsUsageSeriesHoursParams) ([]StatsUsageSeriesHoursRow, error) {
+	rows, err := q.db.Query(ctx, statsUsageSeriesHours, arg.StepSeconds, arg.FromTs, arg.ToTs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsUsageSeriesHoursRow
+	for rows.Next() {
+		var i StatsUsageSeriesHoursRow
+		if err := rows.Scan(&i.Bucket, &i.Audience, &i.Requests); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const statsUsageSeriesMinutes = `-- name: StatsUsageSeriesMinutes :many
+SELECT (to_timestamp(floor(extract(epoch FROM minute) / $1::float8) * $1::float8))::timestamptz AS bucket,
+       audience, sum(requests)::bigint AS requests
+FROM stats_usage_minute
+WHERE minute >= $2::timestamptz AND minute < $3::timestamptz
+  AND audience IN ('signed', 'public')
+GROUP BY 1, 2 ORDER BY 1, 2
+`
+
+type StatsUsageSeriesMinutesParams struct {
+	StepSeconds float64   `json:"step_seconds"`
+	FromTs      time.Time `json:"from_ts"`
+	ToTs        time.Time `json:"to_ts"`
+}
+
+type StatsUsageSeriesMinutesRow struct {
+	Bucket   time.Time `json:"bucket"`
+	Audience string    `json:"audience"`
+	Requests int64     `json:"requests"`
+}
+
+func (q *Queries) StatsUsageSeriesMinutes(ctx context.Context, arg StatsUsageSeriesMinutesParams) ([]StatsUsageSeriesMinutesRow, error) {
+	rows, err := q.db.Query(ctx, statsUsageSeriesMinutes, arg.StepSeconds, arg.FromTs, arg.ToTs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsUsageSeriesMinutesRow
+	for rows.Next() {
+		var i StatsUsageSeriesMinutesRow
+		if err := rows.Scan(&i.Bucket, &i.Audience, &i.Requests); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const statsUsageSignInRoutesHours = `-- name: StatsUsageSignInRoutesHours :many
+SELECT route_group, sum(requests)::bigint AS requests
+FROM stats_usage_hourly
+WHERE hour >= $1::timestamptz AND hour < $2::timestamptz
+  AND audience = 'signin'
+GROUP BY 1
+ORDER BY requests DESC, route_group
+LIMIT $3
+`
+
+type StatsUsageSignInRoutesHoursParams struct {
+	FromTs time.Time `json:"from_ts"`
+	ToTs   time.Time `json:"to_ts"`
+	Lim    int32     `json:"lim"`
+}
+
+type StatsUsageSignInRoutesHoursRow struct {
+	RouteGroup string `json:"route_group"`
+	Requests   int64  `json:"requests"`
+}
+
+func (q *Queries) StatsUsageSignInRoutesHours(ctx context.Context, arg StatsUsageSignInRoutesHoursParams) ([]StatsUsageSignInRoutesHoursRow, error) {
+	rows, err := q.db.Query(ctx, statsUsageSignInRoutesHours, arg.FromTs, arg.ToTs, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsUsageSignInRoutesHoursRow
+	for rows.Next() {
+		var i StatsUsageSignInRoutesHoursRow
+		if err := rows.Scan(&i.RouteGroup, &i.Requests); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const statsUsageSignInRoutesMinutes = `-- name: StatsUsageSignInRoutesMinutes :many
+SELECT route_group, sum(requests)::bigint AS requests
+FROM stats_usage_minute
+WHERE minute >= $1::timestamptz AND minute < $2::timestamptz
+  AND audience = 'signin'
+GROUP BY 1
+ORDER BY requests DESC, route_group
+LIMIT $3
+`
+
+type StatsUsageSignInRoutesMinutesParams struct {
+	FromTs time.Time `json:"from_ts"`
+	ToTs   time.Time `json:"to_ts"`
+	Lim    int32     `json:"lim"`
+}
+
+type StatsUsageSignInRoutesMinutesRow struct {
+	RouteGroup string `json:"route_group"`
+	Requests   int64  `json:"requests"`
+}
+
+func (q *Queries) StatsUsageSignInRoutesMinutes(ctx context.Context, arg StatsUsageSignInRoutesMinutesParams) ([]StatsUsageSignInRoutesMinutesRow, error) {
+	rows, err := q.db.Query(ctx, statsUsageSignInRoutesMinutes, arg.FromTs, arg.ToTs, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsUsageSignInRoutesMinutesRow
+	for rows.Next() {
+		var i StatsUsageSignInRoutesMinutesRow
+		if err := rows.Scan(&i.RouteGroup, &i.Requests); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const statsUsageTopRoutesHours = `-- name: StatsUsageTopRoutesHours :many
+SELECT route_group,
+       sum(CASE WHEN audience = 'signed' THEN requests ELSE 0 END)::bigint AS signed_requests,
+       sum(CASE WHEN audience = 'public' THEN requests ELSE 0 END)::bigint AS public_requests,
+       sum(requests)::bigint AS total_requests
+FROM stats_usage_hourly
+WHERE hour >= $1::timestamptz AND hour < $2::timestamptz
+  AND (
+      ($3::text = 'together' AND audience IN ('signed', 'public'))
+      OR audience = $3::text
+  )
+GROUP BY 1
+ORDER BY total_requests DESC, route_group
+LIMIT $4
+`
+
+type StatsUsageTopRoutesHoursParams struct {
+	FromTs   time.Time `json:"from_ts"`
+	ToTs     time.Time `json:"to_ts"`
+	Audience string    `json:"audience"`
+	Lim      int32     `json:"lim"`
+}
+
+type StatsUsageTopRoutesHoursRow struct {
+	RouteGroup     string `json:"route_group"`
+	SignedRequests int64  `json:"signed_requests"`
+	PublicRequests int64  `json:"public_requests"`
+	TotalRequests  int64  `json:"total_requests"`
+}
+
+func (q *Queries) StatsUsageTopRoutesHours(ctx context.Context, arg StatsUsageTopRoutesHoursParams) ([]StatsUsageTopRoutesHoursRow, error) {
+	rows, err := q.db.Query(ctx, statsUsageTopRoutesHours,
+		arg.FromTs,
+		arg.ToTs,
+		arg.Audience,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsUsageTopRoutesHoursRow
+	for rows.Next() {
+		var i StatsUsageTopRoutesHoursRow
+		if err := rows.Scan(
+			&i.RouteGroup,
+			&i.SignedRequests,
+			&i.PublicRequests,
+			&i.TotalRequests,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const statsUsageTopRoutesMinutes = `-- name: StatsUsageTopRoutesMinutes :many
+SELECT route_group,
+       sum(CASE WHEN audience = 'signed' THEN requests ELSE 0 END)::bigint AS signed_requests,
+       sum(CASE WHEN audience = 'public' THEN requests ELSE 0 END)::bigint AS public_requests,
+       sum(requests)::bigint AS total_requests
+FROM stats_usage_minute
+WHERE minute >= $1::timestamptz AND minute < $2::timestamptz
+  AND (
+      ($3::text = 'together' AND audience IN ('signed', 'public'))
+      OR audience = $3::text
+  )
+GROUP BY 1
+ORDER BY total_requests DESC, route_group
+LIMIT $4
+`
+
+type StatsUsageTopRoutesMinutesParams struct {
+	FromTs   time.Time `json:"from_ts"`
+	ToTs     time.Time `json:"to_ts"`
+	Audience string    `json:"audience"`
+	Lim      int32     `json:"lim"`
+}
+
+type StatsUsageTopRoutesMinutesRow struct {
+	RouteGroup     string `json:"route_group"`
+	SignedRequests int64  `json:"signed_requests"`
+	PublicRequests int64  `json:"public_requests"`
+	TotalRequests  int64  `json:"total_requests"`
+}
+
+func (q *Queries) StatsUsageTopRoutesMinutes(ctx context.Context, arg StatsUsageTopRoutesMinutesParams) ([]StatsUsageTopRoutesMinutesRow, error) {
+	rows, err := q.db.Query(ctx, statsUsageTopRoutesMinutes,
+		arg.FromTs,
+		arg.ToTs,
+		arg.Audience,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsUsageTopRoutesMinutesRow
+	for rows.Next() {
+		var i StatsUsageTopRoutesMinutesRow
+		if err := rows.Scan(
+			&i.RouteGroup,
+			&i.SignedRequests,
+			&i.PublicRequests,
+			&i.TotalRequests,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const upsertStatsDuration = `-- name: UpsertStatsDuration :exec
 INSERT INTO stats_durations_minute (minute, route_group, bucket, hits)
 VALUES ($1::timestamptz, $2, $3::smallint, $4)
@@ -1643,6 +2359,32 @@ func (q *Queries) UpsertStatsESI(ctx context.Context, arg UpsertStatsESIParams) 
 	return err
 }
 
+const upsertStatsESIRoutes = `-- name: UpsertStatsESIRoutes :exec
+INSERT INTO stats_esi_route_minute (minute, route, status, calls)
+SELECT $1::timestamptz, unnest($2::text[]),
+       unnest($3::int[]), unnest($4::bigint[])
+ON CONFLICT (minute, route, status)
+DO UPDATE SET calls = stats_esi_route_minute.calls + excluded.calls
+`
+
+type UpsertStatsESIRoutesParams struct {
+	Minute   time.Time `json:"minute"`
+	Routes   []string  `json:"routes"`
+	Statuses []int32   `json:"statuses"`
+	Calls    []int64   `json:"calls"`
+}
+
+// One minute's ESI calls per route and answer (schema 210), in one write.
+func (q *Queries) UpsertStatsESIRoutes(ctx context.Context, arg UpsertStatsESIRoutesParams) error {
+	_, err := q.db.Exec(ctx, upsertStatsESIRoutes,
+		arg.Minute,
+		arg.Routes,
+		arg.Statuses,
+		arg.Calls,
+	)
+	return err
+}
+
 const upsertStatsEvent = `-- name: UpsertStatsEvent :exec
 INSERT INTO stats_events_minute (minute, kind, count)
 VALUES ($1::timestamptz, $2, $3)
@@ -1662,13 +2404,31 @@ func (q *Queries) UpsertStatsEvent(ctx context.Context, arg UpsertStatsEventPara
 }
 
 const upsertStatsHost = `-- name: UpsertStatsHost :exec
-INSERT INTO stats_host_minute (minute, load1, load5, load15, mem_used_bytes, mem_total_bytes, app_rss_bytes, goroutines, disk_used_bytes, disk_total_bytes)
-VALUES ($1::timestamptz, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO stats_host_minute (
+    minute, load1, load5, load15, mem_used_bytes, mem_total_bytes, app_rss_bytes, goroutines,
+    disk_used_bytes, disk_total_bytes, cpu_pct, app_cpu_pct, mem_cache_bytes,
+    swap_used_bytes, swap_total_bytes, heap_inuse_bytes,
+    net_rx_bps, net_tx_bps, disk_read_bps, disk_write_bps
+)
+VALUES (
+    $1::timestamptz, $2, $3, $4,
+    $5, $6, $7, $8,
+    $9, $10,
+    $11, $12, $13,
+    $14, $15, $16,
+    $17, $18, $19, $20
+)
 ON CONFLICT (minute) DO UPDATE SET
     load1 = excluded.load1, load5 = excluded.load5, load15 = excluded.load15,
     mem_used_bytes = excluded.mem_used_bytes, mem_total_bytes = excluded.mem_total_bytes,
     app_rss_bytes = excluded.app_rss_bytes, goroutines = excluded.goroutines,
-    disk_used_bytes = excluded.disk_used_bytes, disk_total_bytes = excluded.disk_total_bytes
+    disk_used_bytes = excluded.disk_used_bytes, disk_total_bytes = excluded.disk_total_bytes,
+    cpu_pct = excluded.cpu_pct, app_cpu_pct = excluded.app_cpu_pct,
+    mem_cache_bytes = excluded.mem_cache_bytes,
+    swap_used_bytes = excluded.swap_used_bytes, swap_total_bytes = excluded.swap_total_bytes,
+    heap_inuse_bytes = excluded.heap_inuse_bytes,
+    net_rx_bps = excluded.net_rx_bps, net_tx_bps = excluded.net_tx_bps,
+    disk_read_bps = excluded.disk_read_bps, disk_write_bps = excluded.disk_write_bps
 `
 
 type UpsertStatsHostParams struct {
@@ -1682,6 +2442,16 @@ type UpsertStatsHostParams struct {
 	Goroutines     int64     `json:"goroutines"`
 	DiskUsedBytes  int64     `json:"disk_used_bytes"`
 	DiskTotalBytes int64     `json:"disk_total_bytes"`
+	CpuPct         float64   `json:"cpu_pct"`
+	AppCpuPct      float64   `json:"app_cpu_pct"`
+	MemCacheBytes  int64     `json:"mem_cache_bytes"`
+	SwapUsedBytes  int64     `json:"swap_used_bytes"`
+	SwapTotalBytes int64     `json:"swap_total_bytes"`
+	HeapInuseBytes int64     `json:"heap_inuse_bytes"`
+	NetRxBps       float64   `json:"net_rx_bps"`
+	NetTxBps       float64   `json:"net_tx_bps"`
+	DiskReadBps    float64   `json:"disk_read_bps"`
+	DiskWriteBps   float64   `json:"disk_write_bps"`
 }
 
 func (q *Queries) UpsertStatsHost(ctx context.Context, arg UpsertStatsHostParams) error {
@@ -1696,6 +2466,16 @@ func (q *Queries) UpsertStatsHost(ctx context.Context, arg UpsertStatsHostParams
 		arg.Goroutines,
 		arg.DiskUsedBytes,
 		arg.DiskTotalBytes,
+		arg.CpuPct,
+		arg.AppCpuPct,
+		arg.MemCacheBytes,
+		arg.SwapUsedBytes,
+		arg.SwapTotalBytes,
+		arg.HeapInuseBytes,
+		arg.NetRxBps,
+		arg.NetTxBps,
+		arg.DiskReadBps,
+		arg.DiskWriteBps,
 	)
 	return err
 }
@@ -1750,6 +2530,34 @@ func (q *Queries) UpsertStatsRequest(ctx context.Context, arg UpsertStatsRequest
 		arg.RouteGroup,
 		arg.StatusClass,
 		arg.Requests,
+	)
+	return err
+}
+
+const upsertStatsUsage = `-- name: UpsertStatsUsage :exec
+INSERT INTO stats_usage_minute (minute, route_group, audience, requests, errors)
+VALUES ($1::timestamptz, $2, $3, $4, $5)
+ON CONFLICT (minute, route_group, audience)
+DO UPDATE SET
+    requests = stats_usage_minute.requests + excluded.requests,
+    errors = stats_usage_minute.errors + excluded.errors
+`
+
+type UpsertStatsUsageParams struct {
+	Minute     time.Time `json:"minute"`
+	RouteGroup string    `json:"route_group"`
+	Audience   string    `json:"audience"`
+	Requests   int64     `json:"requests"`
+	Errors     int64     `json:"errors"`
+}
+
+func (q *Queries) UpsertStatsUsage(ctx context.Context, arg UpsertStatsUsageParams) error {
+	_, err := q.db.Exec(ctx, upsertStatsUsage,
+		arg.Minute,
+		arg.RouteGroup,
+		arg.Audience,
+		arg.Requests,
+		arg.Errors,
 	)
 	return err
 }

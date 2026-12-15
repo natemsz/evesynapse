@@ -15,12 +15,14 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/sectorheat"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -40,15 +42,20 @@ type marketBrowseNode struct {
 	Children    []marketBrowseNode
 }
 
-// marketBrowseType is one item row with its stat pack figures.
+// marketBrowseType is one item row: the engine's best sell and buy
+// orders at the region's hub and its value's 7-day move, with its stat
+// pack's volume and swing.
 type marketBrowseType struct {
-	ID          int64
-	Name        string
-	TypicalSell string
-	TypicalBuy  string
-	Chg7        trendFigure
-	TradedDay   string
-	Swing       string
+	ID         int64
+	Name       string
+	BestSell   string
+	BestBuy    string
+	FlowAlpha  float64
+	Confidence string
+	Source     string
+	Chg7       trendFigure
+	TradedDay  string
+	Swing      string
 }
 
 // marketBrowseView is the browser panel.
@@ -73,7 +80,33 @@ type marketBrowseView struct {
 	TotalTypes    int64
 	PrevHref      string
 	NextHref      string
-	AwaitingPick  bool // nothing chosen or searched yet: no item list
+	AwaitingPick  bool // nothing chosen or searched yet: the most traded list instead
+	// Top is the opening list while nothing is chosen: the region's
+	// most traded items by 7-day ISK traded, with their market figures.
+	Top []marketTopRow
+	// Heat is the hub region's Sector HMAP in brief above the list (7-day
+	// move, sized by ISK traded); HeatHref opens the full map when the
+	// Sector HMAP module is built in.
+	Heat     *sectorheat.Map
+	HeatHref string
+	// Combined is set on a combined region (Universe, Trade Hubs): the
+	// opening list and the map are per region, so the view names the
+	// hubs to pick instead. HubLinks are those picks.
+	Combined bool
+	HubLinks []marketBrowseCrumb
+}
+
+// marketTopRow is one line of the market browser's opening list.
+type marketTopRow struct {
+	ID        int64
+	Name      string
+	Value     string
+	BestSell  string
+	BestBuy   string
+	Chg7      trendFigure
+	ISKTraded string
+	TradedDay string
+	ISKRaw    float64
 }
 
 // marketBrowseCrumb is one breadcrumb step (an ancestor group).
@@ -300,16 +333,23 @@ var marketBrowseCache = newViewCache[marketBrowseView](30*time.Second, 256)
 // pure function of the query over stored rows, so a built view is
 // reused for a few seconds: the subtree count and ranking under it
 // are the market's most expensive anonymous reads.
+func canonicalMarketBrowseQuery(q url.Values) url.Values {
+	out := url.Values{}
+	for _, k := range []string{"group", "bq", "minvol", "sort", "floors", "page"} {
+		if v := q.Get(k); v != "" {
+			out.Set(k, v)
+		}
+	}
+	return out
+}
+
 func (app *Application) buildMarketBrowse(ctx context.Context, region int64, q url.Values) *marketBrowseView {
-	key := strconv.FormatInt(region, 10) + "?" + q.Encode()
-	if view, ok := marketBrowseCache.get(key); ok {
-		return view
-	}
-	view := app.buildMarketBrowseFresh(ctx, region, q)
-	if len(view.Tree) > 0 {
-		marketBrowseCache.put(key, view)
-	}
-	return view
+	canon := canonicalMarketBrowseQuery(q)
+	key := fmt.Sprintf("%p:%d?%s", app, region, canon.Encode())
+	return marketBrowseCache.getOrBuild(key, func() (*marketBrowseView, bool) {
+		view := app.buildMarketBrowseFresh(ctx, region, canon)
+		return view, len(view.Tree) > 0
+	})
 }
 
 func (app *Application) buildMarketBrowseFresh(ctx context.Context, region int64, q url.Values) *marketBrowseView {
@@ -351,14 +391,24 @@ func (app *Application) buildMarketBrowseFresh(ctx context.Context, region int64
 	// real trees are a handful of levels deep).
 	var path []db.SdeMarketGroup
 	if view.GroupID > 0 {
-		if g, err := app.queries.GetSDEMarketGroup(ctx, view.GroupID); err == nil {
+		g, ok := app.sdeMarketGroup(view.GroupID)
+		if !ok {
+			if row, err := app.queries.GetSDEMarketGroup(ctx, view.GroupID); err == nil {
+				g, ok = row, true
+			}
+		}
+		if ok {
 			path = append(path, g)
 			seen := map[int64]bool{g.MarketGroupID: true}
 			for p := g.ParentGroupID; p > 0 && !seen[p] && len(path) < 16; {
 				seen[p] = true
-				parent, err := app.queries.GetSDEMarketGroup(ctx, p)
-				if err != nil {
-					break
+				parent, pok := app.sdeMarketGroup(p)
+				if !pok {
+					var err error
+					parent, err = app.queries.GetSDEMarketGroup(ctx, p)
+					if err != nil {
+						break
+					}
 				}
 				path = append([]db.SdeMarketGroup{parent}, path...)
 				p = parent.ParentGroupID
@@ -394,6 +444,18 @@ func (app *Application) buildMarketBrowseFresh(ctx context.Context, region int64
 		// under no category at all is noise, not a starting point.
 		view.AwaitingPick = true
 		view.TotalPages = 1
+		if region == marketUniverseRegion || region == marketHubsRegion {
+			// Combined regions sum the hubs' books; the stored traded
+			// figures and the map's tiles are per region, so offer the
+			// hubs instead of a list that would read near empty.
+			view.Combined = true
+			for _, r := range marketRegions {
+				view.HubLinks = append(view.HubLinks, marketBrowseCrumb(r))
+			}
+		} else {
+			view.Top = app.marketTopTraded(ctx, region)
+			view.Heat, view.HeatHref = app.marketBrowseHeat(ctx, region)
+		}
 		return view
 	}
 
@@ -448,12 +510,15 @@ func (app *Application) buildMarketBrowseFresh(ctx context.Context, region int64
 		return view
 	}
 	for _, r := range rows {
-		row := marketBrowseType{ID: r.TypeID, Name: r.Name, Chg7: newTrendFigure(r.SellChg7d)}
-		if r.TypicalSell > 0 {
-			row.TypicalSell = esi.FormatISK(r.TypicalSell)
+		row := marketBrowseType{
+			ID: r.TypeID, Name: r.Name, Chg7: newTrendFigure(r.ValueChg7d),
+			FlowAlpha: r.FlowAlpha, Confidence: r.Confidence, Source: r.Source,
 		}
-		if r.TypicalBuy > 0 {
-			row.TypicalBuy = esi.FormatISK(r.TypicalBuy)
+		if r.BestSell > 0 {
+			row.BestSell = esi.FormatISK(r.BestSell)
+		}
+		if r.BestBuy > 0 {
+			row.BestBuy = esi.FormatISK(r.BestBuy)
 		}
 		if r.TradedPerDay > 0 {
 			row.TradedDay = esi.FormatInt(int64(r.TradedPerDay + 0.5))
@@ -464,4 +529,86 @@ func (app *Application) buildMarketBrowseFresh(ctx context.Context, region int64
 		view.Types = append(view.Types, row)
 	}
 	return view
+}
+
+// marketTopRows is how many items the market browser's opening list shows.
+const marketTopRows = 25
+
+// marketTopTraded is the market browser's opening list for a region: its
+// most traded items by 7-day ISK traded (an index read, schema 226), with
+// the estimated value, the hub's bests, the value's moves and swing.
+func (app *Application) marketTopTraded(ctx context.Context, region int64) []marketTopRow {
+	rows, err := app.queries.ListMarketTopTraded(ctx, db.ListMarketTopTradedParams{RegionID: region, RowLimit: marketTopRows})
+	if err != nil {
+		logging.Errorf("market: most traded in region %d: %v", region, err)
+		return nil
+	}
+	out := make([]marketTopRow, 0, len(rows))
+	for _, r := range rows {
+		row := marketTopRow{
+			ID: r.TypeID, Name: r.Name,
+			Chg7:      newTrendFigure(r.Chg7d),
+			ISKTraded: iskCompact(r.IskTraded7d), ISKRaw: r.IskTraded7d,
+		}
+		if r.Mark > 0 {
+			row.Value = esi.FormatISK(r.Mark)
+		}
+		if r.BestSell > 0 {
+			row.BestSell = esi.FormatISK(r.BestSell)
+		}
+		if r.BestBuy > 0 {
+			row.BestBuy = esi.FormatISK(r.BestBuy)
+		}
+		if r.TradedPerDay > 0 {
+			row.TradedDay = esi.FormatInt(int64(r.TradedPerDay + 0.5))
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
+// marketBrowseHeatTiles is how many tiles each sector shows in the
+// market browser's brief map (the full map shows 12, a zoomed sector 30).
+const marketBrowseHeatTiles = 8
+
+// marketBrowseHeat is a hub region's Sector HMAP in brief, from the same
+// stored tiles (market_sector_heat) the full map reads: 7-day moves,
+// sized by ISK traded, each tile leading to its item. Nil outside the
+// hubs (no stored tiles). The link to the full map, and each sector's
+// zoom, show only when the Sector HMAP module is built in.
+func (app *Application) marketBrowseHeat(ctx context.Context, region int64) (*sectorheat.Map, string) {
+	rows, err := app.queries.ListMarketSectorHeat(ctx, db.ListMarketSectorHeatParams{RegionID: region, MaxRank: marketBrowseHeatTiles})
+	if err != nil {
+		logging.Errorf("market: sector heat for region %d: %v", region, err)
+		return nil, ""
+	}
+	if len(rows) == 0 {
+		return nil, ""
+	}
+	metric := sectorheat.MetricByKey("7d")
+	tiles := make([]sectorheat.Tile, 0, len(rows))
+	for _, r := range rows {
+		// PLEX and the skill injectors stay off the brief map, as off
+		// the Sector HMAP by default: they trade over half a hub's ISK.
+		in := sectorheat.FromRow(r)
+		if sectorheat.Hidden(in, true, true) {
+			continue
+		}
+		t := sectorheat.NewTile(in, metric, "isk")
+		t.Href = "/market/?type=" + strconv.FormatInt(t.TypeID, 10) + "&region=" + strconv.FormatInt(region, 10)
+		tiles = append(tiles, t)
+	}
+	full := ""
+	for _, m := range registeredModules {
+		if m.ID == "heatmap" {
+			full = "/market/heatmap/?region=" + strconv.FormatInt(region, 10)
+		}
+	}
+	sectors := sectorheat.Layout(tiles, sectorheat.Sectors, marketBrowseHeatTiles, func(key string) string {
+		if full == "" {
+			return ""
+		}
+		return full + "&sector=" + key
+	})
+	return &sectorheat.Map{Sectors: sectors, ColorLabel: metric.Label, Limit: metric.LimitText()}, full
 }

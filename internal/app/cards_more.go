@@ -136,7 +136,7 @@ func fitGlanceTiles(st *fitview.FitStatsView) []card.Tile {
 	}
 	return []card.Tile{
 		dps,
-		{Label: "EHP", Value: st.EHPOmni, Sub: st.TankLine, Color: card.KindArmor},
+		{Label: "EHP", Value: st.EHPOmni, Sub: st.TankName + " " + st.TankRate, Color: card.KindArmor},
 		{Label: strings.ToUpper(st.CapChipLabel), Value: st.CapChip, Sub: st.CapDraw + " use", Color: card.KindCapacitor, Warn: !st.CapStable},
 		{Label: "SPEED", Value: st.Velocity, Sub: "align " + st.Align, Color: card.KindNavigation},
 		{Label: "LOCK RANGE", Value: st.TargetRng, Sub: st.LockedTgts + " targets, " + st.ScanRes, Color: card.KindTargeting},
@@ -265,8 +265,9 @@ func marketCardPath(typeID, regionID int64) string {
 const marketSparkMinDays = 7
 
 // marketCardJob reads a market item view's card: the item's art and
-// name, the region, and the region's swept best sell, best buy and
-// spread (the same stats row the item page lists per hub).
+// name, the region, and the engine's best sell and buy orders at the
+// region's hub with the estimated value (the item page's own figures),
+// or the margin at those best prices when nothing values the item.
 func (app *Application) marketCardJob(ctx context.Context, typeID, regionID int64) (cardJob, bool) {
 	t, err := app.queries.GetSDEType(ctx, typeID)
 	if err != nil {
@@ -277,22 +278,18 @@ func (app *Application) marketCardJob(ctx context.Context, typeID, regionID int6
 		return cardJob{}, false
 	}
 	c := card.Card{Kind: "MARKET", Title: t.Name, Subtitle: regionName}
-	if rows, err := app.queries.ListPublicHubStats(ctx, typeID); err == nil {
-		for _, row := range rows {
-			if row.RegionID != regionID {
-				continue
-			}
-			if row.BestSell > 0 {
-				c.Stats = append(c.Stats, card.Stat{Label: "SELL", Value: card.Figure(iskCompact(row.BestSell))})
-			}
-			if row.BestBuy > 0 {
-				c.Stats = append(c.Stats, card.Stat{Label: "BUY", Value: card.Figure(iskCompact(row.BestBuy))})
-			}
-			if row.BestSell > 0 && row.BestBuy > 0 {
-				spread := tradefees.NetMarginPct(row.BestBuy, row.BestSell, tradefees.PerfectBrokerFee(), tradefees.PerfectSalesTax())
-				c.Stats = append(c.Stats, card.Stat{Label: "SPREAD", Value: card.Figure(strconv.FormatFloat(spread, 'f', 1, 64) + "%")})
-			}
-			break
+	if ip, ok := app.GetItemPrice(ctx, regionID, typeID); ok {
+		if ip.AskBest > 0 {
+			c.Stats = append(c.Stats, card.Stat{Label: "BEST SELL", Value: card.Figure(iskCompact(ip.AskBest))})
+		}
+		if ip.BidBest > 0 {
+			c.Stats = append(c.Stats, card.Stat{Label: "BEST BUY", Value: card.Figure(iskCompact(ip.BidBest))})
+		}
+		if ip.Mark > 0 {
+			c.Stats = append(c.Stats, card.Stat{Label: "VALUE", Value: card.Figure(iskCompact(ip.Mark))})
+		} else if ip.AskBest > ip.BidBest && ip.BidBest > 0 {
+			margin := tradefees.NetMarginPct(ip.BidBest, ip.AskBest, tradefees.PerfectBrokerFee(), tradefees.PerfectSalesTax())
+			c.Stats = append(c.Stats, card.Stat{Label: "MARGIN", Value: card.Figure(strconv.FormatFloat(margin, 'f', 1, 64) + "%")})
 		}
 	}
 	// The price history line: the stored daily averages for this

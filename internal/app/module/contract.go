@@ -21,6 +21,7 @@ import (
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
 	"evesynapse/internal/humanize"
+	"evesynapse/internal/pricing"
 	"evesynapse/internal/standing"
 )
 
@@ -81,10 +82,17 @@ type ScopeSelectorChar struct {
 // account's characters. The charselectormulti template reads
 // these fields. Nil when the page has no signed-in viewer.
 type ScopeSelector struct {
-	Label   string // "All characters", selected names, or "N characters"
-	All     bool
-	AllHref string // the reset: every character in scope
-	Chars   []ScopeSelectorChar
+	Label      string // "All characters", selected names, or "N characters"
+	All        bool
+	AllHref    string // the reset: every character in scope
+	Chars      []ScopeSelectorChar
+	FeeMode    bool // single-choice trade-fee picker (Active / Best / specific character)
+	ActiveOn   bool
+	ActiveName string
+	ActiveHref string
+	BestOn     bool
+	BestHref   string
+	Info       string // optional (i) hover text explaining what this tool calculates
 }
 
 // TradePricer resolves net-trade rates for one page render:
@@ -152,6 +160,7 @@ type PublicFitCard struct {
 	ShipTypeID  int64
 	Hull        string
 	Author      string
+	AuthorID    int64 // the author's character, 0 where the page doesn't show it
 	Mine        bool
 	Stars       float64
 	StarCount   int64
@@ -186,10 +195,10 @@ func PublicFitCardOf(row db.ListPublicFitsRow, userID int64) PublicFitCard {
 	if card.Mine {
 		// A public fit is a saved fit made public: the author's own
 		// adds to a doctrine as one of their saved fits.
-		card.OpenToolURL = "/fittings/?local=" + id + "#fit-editor"
+		card.OpenToolURL = "/fittings/?local=" + id
 		card.AddField = "fit"
 	} else {
-		card.OpenToolURL = "/fittings/?public=" + id + "#fit-editor"
+		card.OpenToolURL = "/fittings/?public=" + id
 		card.AddField = "public"
 	}
 	if card.PriceKnown {
@@ -427,17 +436,22 @@ func OrderRangeLabel(r string) string {
 // spoke for a line. The strings are stored on priced rows, so
 // they are data, not display text; pages word them for readers.
 const (
-	// AppraisalTierTypical: our own swept Forge typical sell (no
-	// longer a sell-side value; kept for stored rows and the
-	// buy and split families).
-	AppraisalTierTypical = "typical"
-	// AppraisalTierWorth: worth, the sell side's first tier: the
-	// stats row's 7-day unit-weighted traded average kept inside
-	// today's best buy and best sell (schema 201).
+	// AppraisalTierRetiredTypical: the retired typical sell (the
+	// region's order median, retired 2026-12-04). Nothing prices at it
+	// now; the value is kept so appraisals saved before then still word
+	// their lines.
+	AppraisalTierRetiredTypical = "typical"
+	// AppraisalTierWorth: the engine's estimated value (Mark) at the
+	// basis hub.
 	AppraisalTierWorth = "worth"
-	// AppraisalTierBestSell: the row's best sell, for an item that
-	// did not trade in the last 7 days and has no stored estimate.
-	AppraisalTierBestSell = "best_sell"
+	// AppraisalTierFillBuy: the engine's depth-weighted Ask at the basis
+	// hub (Ask: the average price walking the hub's sell orders over a
+	// typical fill). The stored value keeps its old name.
+	AppraisalTierFillBuy = "best_sell"
+	// AppraisalTierFillSell: the engine's depth-weighted Bid at the basis
+	// hub (Bid: the average price walking the hub's usable buy orders
+	// over a typical fill).
+	AppraisalTierFillSell = "fill_sell"
 	// AppraisalTierEstimate: the stored true-value estimated sell.
 	AppraisalTierEstimate = "estimate"
 	// AppraisalTierAbyssal: the stored abyssal estimate of one
@@ -449,12 +463,18 @@ const (
 	// from, because every type-level price for a blueprint
 	// type is its original's price.
 	AppraisalTierCopyMedian = "copy_median"
-	// AppraisalTierResearchMedian: the stored median ask of
+	// AppraisalTierCopyRunsEstimate: a copy whose run count has
+	// no stored median, priced from the type's nearest stored run
+	// counts (CopyRunsEstimate).
+	AppraisalTierCopyRunsEstimate = "copy_runs_estimate"
+	// AppraisalTierResearchMedian: the stored median of
 	// single-blueprint contracts for a researched original's type
-	// at its exact material and time efficiency (schema 108). The
-	// market sells only unresearched originals, so a researched one
-	// prices here first.
+	// at its exact material and time efficiency.
 	AppraisalTierResearchMedian = "research_median"
+	// AppraisalTierBlueprintFormula: a blueprint copy or researched
+	// original priced by the calibrated formula fallback when no
+	// stored contract median or copy runs estimate exists.
+	AppraisalTierBlueprintFormula = "blueprint_formula"
 	// AppraisalTierFallback: the labeled Fuzzwork aggregate,
 	// inside its hard expiry, with its as-of stamp.
 	AppraisalTierFallback = "fallback"
@@ -466,13 +486,13 @@ const (
 	AppraisalTierBuildCost = "build_cost"
 	// AppraisalTierUnpriced: no tier could price the line.
 	AppraisalTierUnpriced = "unpriced"
-	// The typical tiers of the other pricing modes: the same
-	// swept region row read on its buy side, or split between
-	// the two sides (naming the one side when only it exists).
-	AppraisalTierTypicalBuy       = "typical_buy"
-	AppraisalTierTypicalSplit     = "typical_split"
-	AppraisalTierTypicalSplitSell = "typical_split_sell"
-	AppraisalTierTypicalSplitBuy  = "typical_split_buy"
+	// The retired typical tiers of the other pricing modes (the typical
+	// buy, or split between the two typicals): kept only so appraisals
+	// saved before 2026-12-04 still word their lines.
+	AppraisalTierRetiredTypicalBuy       = "typical_buy"
+	AppraisalTierRetiredTypicalSplit     = "typical_split"
+	AppraisalTierRetiredTypicalSplitSell = "typical_split_sell"
+	AppraisalTierRetiredTypicalSplitBuy  = "typical_split_buy"
 	// AppraisalTierOwnSplit: a split price averaging two of our own
 	// figures from different tiers, such as the sell estimate and the
 	// typical buy. AppraisalTierOwnFallbackSplit: a split price with
@@ -501,7 +521,19 @@ const (
 	AppraisalModeSell  = "sell"
 	AppraisalModeBuy   = "buy"
 	AppraisalModeSplit = "split"
+	AppraisalModeMark  = "mark"
 )
+
+// SRPLossValuation is the replacement-cost valuation for an SRP claim, using
+// clamped Sell plus source/confidence metadata so reviewers see when a spike
+// was clamped.
+type SRPLossValuation struct {
+	LossValue   float64
+	Source      string
+	Confidence  string
+	Clamped     bool
+	ClampedNote string
+}
 
 // AppraisalBasis is a user-selected pricing basis: the hub
 // region whose figures speak first, the side (sell is worth, buy
@@ -556,6 +588,28 @@ type AskEvidence struct {
 	Count     int64
 }
 
+// AbyssalWant is one mutated item to have its rolls fetched.
+type AbyssalWant struct {
+	ItemID int64
+	TypeID int64
+}
+
+type abyssalRequesterKey struct{}
+
+// WithAbyssalRequester marks ctx with who is asking for abyssal roll
+// lookups ("u:<account>" signed in, "ip:<address>" signed out), the
+// key their lookup allowance is kept under (in memory only).
+func WithAbyssalRequester(ctx context.Context, requester string) context.Context {
+	return context.WithValue(ctx, abyssalRequesterKey{}, requester)
+}
+
+// AbyssalRequesterFrom returns the requester WithAbyssalRequester set,
+// or "".
+func AbyssalRequesterFrom(ctx context.Context) string {
+	s, _ := ctx.Value(abyssalRequesterKey{}).(string)
+	return s
+}
+
 // Note words the asks for the line beside an unpriced item, with
 // the warning that they are not a price.
 func (a AskEvidence) Note() string {
@@ -582,7 +636,7 @@ type AppraisedLine struct {
 	AsOf      time.Time
 	Priced    bool
 	// SourceRegionID is the region whose swept book spoke
-	// for a typical-tier price when it differs from the
+	// for a hub-priced line when it differs from the
 	// pricing basis's region: a global-market type (PLEX)
 	// priced at a hub speaks from the global market's book,
 	// and readers word its provenance from this, never from
@@ -590,15 +644,34 @@ type AppraisedLine struct {
 	// (or a basis-independent tier) spoke.
 	SourceRegionID int64
 	// ResearchUnmatched: a researched original (ME or TE above zero)
-	// that no stored research median covers, so it priced at the
-	// unresearched original's figure; readers say so.
+	// that no stored research median or formula covers: it stays
+	// unpriced, never priced at the unresearched original's figure (an
+	// improved blueprint is not the base); readers say so.
 	ResearchUnmatched bool
-	// SampleCount is how many listings the stored copy or research
-	// median behind the price stands on; zero for every other tier.
+	// SampleCount is how many listings the stored copy median,
+	// research median, or contract estimate behind the price
+	// stands on; zero for every other tier.
 	SampleCount int64
+	// EstimateBasis words a stored estimate's provenance
+	// (for example "from 19 contract asks"); empty otherwise.
+	EstimateBasis string
 	// DepthNote describes how a walked line filled (buy mode, split,
-	// CostToBuy); empty otherwise.
+	// CostToBuy, or slippage warning); empty otherwise.
 	DepthNote string
+	// Unified microstructure primitives for side-by-side display & badges.
+	BuyPrice    float64
+	SellPrice   float64
+	MarkPrice   float64
+	RawBestBuy  float64
+	RawBestSell float64
+	FlowAlpha   float64
+	Confidence  string
+	Source      string
+	// Evidence ranks the strength of the data behind the price
+	// (order_book, confirmed_sale, likely_sale, ask_only, estimate);
+	// empty when unpriced.
+	Evidence    string
+	SlippagePct float64
 }
 
 // Appraisal is a priced line list: the lines, the offered and
@@ -659,7 +732,7 @@ const (
 	HistoryPublishHourUTC  = 11 // ESI publishes a day of market history at downtime, about 11:05 UTC
 	HistoryPublishMinute   = 30 // asked after 11:30 UTC, the new day is in the answer
 	StructureRenameWindow  = 30 * 24 * time.Hour
-	StructureMissingWindow = 24 * time.Hour
+	StructureMissingWindow = 30 * 24 * time.Hour // a 403/404 structure is asked again after a month
 	StructureScope         = "esi-universe.read_structures.v1"
 	// WantViewed is the priority of a want a page view noted.
 	WantViewed int64 = 3
@@ -1012,26 +1085,37 @@ type DiscordConfig struct {
 }
 
 // ModelConfig is the access a module has to the configured language
-// model (Meta's Muse Wonder with an API key, else Gemma on Cloudflare
-// Workers AI). HTTP and MetaAPIBase are test injections; nil and empty
-// mean the real endpoints.
+// model. MetaKey holds MODEL_API_KEY: a Google AI Studio key (AQ. or AIza)
+// selects Gemini, any other key Meta's Muse Wonder, and no key Gemma on
+// Cloudflare Workers AI. GeminiModel holds GEMINI_MODEL, the Gemini
+// model to ask (empty means the default). HTTP, MetaAPIBase and
+// GeminiAPIBase are test injections; nil and empty mean the real endpoints.
 type ModelConfig struct {
 	MetaKey             string
+	GeminiModel         string
 	CloudflareAccountID string
 	CloudflareToken     string
 	HTTP                *http.Client
 	MetaAPIBase         string
+	GeminiAPIBase       string
 }
 
-// Configured reports whether a model can be asked at all: a Meta API
-// key, or both Cloudflare credentials.
+// Configured reports whether a model can be asked at all: a model API
+// key (Gemini or Meta), or both Cloudflare credentials.
 func (c ModelConfig) Configured() bool {
 	return c.MetaKey != "" || (c.CloudflareAccountID != "" && c.CloudflareToken != "")
 }
 
-// UsesMeta reports whether Muse Wonder (MODEL_API_KEY set) answers
-// rather than Gemma.
-func (c ModelConfig) UsesMeta() bool { return c.MetaKey != "" }
+// UsesGemini reports whether Gemini answers: MODEL_API_KEY is a Google
+// AI Studio key, free or paid tier. AI Studio issues AQ. keys since
+// May 2026; older keys start with AIza.
+func (c ModelConfig) UsesGemini() bool {
+	return strings.HasPrefix(c.MetaKey, "AQ.") || strings.HasPrefix(c.MetaKey, "AIza")
+}
+
+// UsesMeta reports whether Muse Wonder answers: MODEL_API_KEY is set
+// and is not a Google AI Studio key.
+func (c ModelConfig) UsesMeta() bool { return c.MetaKey != "" && !c.UsesGemini() }
 
 // SuggestPool represents a search or quick-jump suggestion pool.
 type SuggestPool struct {
@@ -1156,6 +1240,9 @@ type ShellData struct {
 	NavGroups      map[string][]NavGroup
 	SectionTabs    []NavLink
 	SectionSubTabs []NavLink
+	// AdminNav is the sidebar's Admin menu, one link per Admin
+	// tab; set for administrators only.
+	AdminNav       []NavLink
 	BottomNav      []BottomNavItem
 	BottomSections []BottomSection
 	// SubTabNote is a quiet right-aligned readout a page
@@ -1213,8 +1300,8 @@ type PriceSpark struct {
 	Line template.HTML
 }
 
-// TheForgeRegionID is the house price region: TypicalSells reads its
-// swept book, so a figure priced from it keys its hover card here.
+// TheForgeRegionID is the house price region: the pricing engine's
+// default hub, so a figure priced from its book keys its hover card here.
 const TheForgeRegionID int64 = 10000002
 
 // LiveFeed is one named Server-Sent Events broadcast: Serve holds a
@@ -1237,17 +1324,23 @@ type Deps interface {
 	// bytes-served counter uses it with byte counts.
 	NoteActivityN(kind string, n int64)
 	ValuationPrices(ctx context.Context) map[int64]esi.MarketPrice
-	// KillmailLossValue is what a loss cost, in the killboard's own
-	// pricing: the kill's stored value when the killboard has priced
-	// it, else the same appraisal over the stored payload's lines
-	// (hull and every item destroyed or dropped). 0 when nothing
-	// prices.
-	KillmailLossValue(ctx context.Context, killmailID int64, payload string) float64
-	// HouseValues is every type's price in the house order, with
+	// SRPLossValue values a loss at current replacement cost (clamped Sell)
+	// and reports Source/Confidence and spike-clamp status for SRP review.
+	SRPLossValue(ctx context.Context, killmailID int64, payload string) SRPLossValuation
+	// GetItemPrices returns canonical precomputed ItemPrice rows for a bounded
+	// set of types in regionID.
+	GetItemPrices(ctx context.Context, regionID int64, typeIDs []int64) (map[int64]pricing.ItemPrice, error)
+	// GetBlueprintPrices returns canonical prices for a bounded batch of
+	// blueprint copy or researched-original keys with full RAM and
+	// LOW_RAM_MODE=1 parity.
+	GetBlueprintPrices(ctx context.Context, keys []pricing.BlueprintKey) (map[pricing.BlueprintKey]pricing.ItemPrice, error)
+	// WalkBooks executes deterministic Layer 1 order-book walks for a batch.
+	WalkBooks(ctx context.Context, regionID int64, side string, qtys map[int64]int64) (map[int64]pricing.BookWalkResult, error)
+	// HouseValues is each of typeIDs' price in the house order, with
 	// its tier and as-of (the appraisal tool's sell order: own
 	// fresh, estimate, outside fallback, own stale, build cost):
-	// what fits and the planners price from.
-	HouseValues(ctx context.Context) map[int64]fitview.HouseValue
+	// what fits and the planners price from. A bounded read.
+	HouseValues(ctx context.Context, typeIDs []int64) map[int64]fitview.HouseValue
 	// TrueValues is the stored true-value estimated sell per
 	// type (thin types only).
 	TrueValues(ctx context.Context) map[int64]float64
@@ -1256,6 +1349,23 @@ type Deps interface {
 	// gap with a warning, never used as a price. ok is false when
 	// the type is priced or nobody is asking.
 	AskEvidence(ctx context.Context, typeID int64) (AskEvidence, bool)
+	// QueueAbyssalWants queues mutated items for the worker's dogma
+	// fetch under source, for userID (0 when signed out), within the
+	// queue's limits. It returns the item IDs now pending: newly
+	// queued or already waiting.
+	QueueAbyssalWants(ctx context.Context, source string, userID int64, wants []AbyssalWant) map[int64]bool
+	// ReadAbyssalItems reads unknown mutated items' rolls from ESI
+	// and scores them within wait, inside the requester's lookup
+	// allowance (AbyssalRequesterFrom) and ESI's error budget. It maps
+	// each item read to whether its score landed in time; callers
+	// queue the rest.
+	ReadAbyssalItems(ctx context.Context, wants []AbyssalWant, wait time.Duration) map[int64]bool
+	// AbyssalRequester names who is asking in r: the signed-in account,
+	// else the visitor's address (kept in memory only).
+	AbyssalRequester(r *http.Request) string
+	// EstimateBasis returns the plain-English provenance behind a
+	// stored estimate (sample count and source), or "" when none.
+	EstimateBasis(ctx context.Context, typeID int64) string
 	LoadCorpSnapshot(ctx context.Context, characterID int64, kind string, out any) bool
 	PINotEnabled(ctx context.Context, ch db.Character) bool
 	PublicShell(ctx context.Context) ShellData
@@ -1374,11 +1484,9 @@ type Deps interface {
 	// MarketRegionName names a region the market may show; false for any
 	// other region. MarketHubName names a trade hub or the global
 	// market, for pages that work only there; false for any other
-	// region. MarketHubRegion reports whether id is one of the trade
-	// hubs (the global market is not).
+	// region.
 	MarketRegionName(ctx context.Context, id int64) (string, bool)
 	MarketHubName(id int64) (string, bool)
-	MarketHubRegion(id int64) bool
 	// MarketAllRegions lists every region the market sweeps for
 	// items: the trade hubs, then every other K-space region.
 	// RegionPicks builds a region picker's options for ids (hubs
@@ -1430,14 +1538,15 @@ type Deps interface {
 	// answer 204); a refusal is an *esi.StatusError.
 	PostESINoContent(ctx context.Context, token, path string, body any) error
 	// AppraiseLines prices a line list against the house price
-	// order from stored data only (own swept Forge typicals,
-	// then the stored true-value estimated sell, then the
-	// labeled Fuzzwork fallback inside its expiry, else
-	// unpriced). No ESI, no guide average, ever.
+	// order from stored data only (the pricing engine's Forge
+	// prices from our own swept orders, then the stored
+	// true-value estimated sell, then the labeled outside
+	// fallback inside its expiry, else unpriced). No ESI, no
+	// guide average, ever.
 	AppraiseLines(ctx context.Context, lines []AppraisalLine) (Appraisal, error)
 	// AppraiseLinesWithBasis prices like AppraiseLines under a
-	// user-selected basis: the hub region's stored typicals in
-	// the chosen mode, with the percent modifier applied on
+	// user-selected basis: the hub region's engine prices and
+	// walked orders in the chosen mode, with the percent modifier applied on
 	// top. Copy-median and abyssal-estimate lines keep their
 	// basis independence; only the percent modifier reaches
 	// them. Stored reads only, like AppraiseLines.
@@ -1548,12 +1657,13 @@ type Deps interface {
 	PostESIPublic(ctx context.Context, path string, body, out any) error
 	// --- the fetch seam: what a module that shares fetched data (the swarm) may ask ---
 
-	// HistoryFetchDue, RecordMarketFetchAt, HistoryCandidates and
+	// HistoryDueAmong, RecordMarketFetchAt, HistoryCandidates and
 	// FetchMarketHistory are the market history bookkeeping; NoteStructureIDs,
 	// WantCorporation and WantAlliance queue what pages want resolved.
-	// HistoryFetchDue says whether one history pair is due, under
-	// HistoryCurrent.
-	HistoryFetchDue(ctx context.Context, key MarketKey) bool
+	// HistoryDueAmong returns, in order, up to limit of the candidates
+	// whose history fetch is due under HistoryCurrent, reading the fetch
+	// states in bulk.
+	HistoryDueAmong(ctx context.Context, candidates []MarketKey, limit int) []MarketKey
 	RecordMarketFetchAt(ctx context.Context, kind, state, detail string, at time.Time)
 	HistoryCandidates(ctx context.Context) ([]MarketKey, error)
 	FetchMarketHistory(ctx context.Context, key MarketKey) ([]esi.MarketHistoryDay, error)
@@ -1582,10 +1692,8 @@ type Deps interface {
 	// RequireAdmin guards a route group for administrators.
 	RequireAdmin() func(http.Handler) http.Handler
 
-	// CorpActorFor is how an account acts for a corporation; UserCorps the
-	// corporations it has a character in, in the order of its characters.
+	// CorpActorFor is how an account acts for a corporation.
 	CorpActorFor(ctx context.Context, userID, corp int64) CorpActor
-	UserCorps(ctx context.Context, userID int64) []int64
 	// SendEVEMail sends an in-game mail from one of the account’s
 	// characters; ESIRefusalDetail says why the game refused one.
 	SendEVEMail(ctx context.Context, from db.Character, recipientID int64, recipientType, subject, body string, approvedCost int) error
@@ -1596,6 +1704,9 @@ type Deps interface {
 	// FitBuilder builds fit views (document, EFT, simulation) from the
 	// foundation package, over core's stored state.
 	FitBuilder() *fitview.Builder
+	// FitHologram says whether the viewer wants the fitting hologram in
+	// 3D; off, the ring shows the hull's line drawing only.
+	FitHologram(ctx context.Context) bool
 
 	// --- public fit upkeep: the work that keeps anonymous renders stored-only ---
 

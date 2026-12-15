@@ -32,9 +32,9 @@ import (
 // blueprints table, as JSON Lines.
 // ---------------------------------------------------------------------------
 
-// fixtureBlueprints: 2001 manufactures (and invents, with its own
-// skill), 2002 manufactures, 2003 only reacts.
-const fixtureBlueprints = `{"blueprintTypeID":2001,"maxProductionLimit":300,"activities":{"manufacturing":{"time":600,"materials":[{"typeID":1002,"quantity":2},{"typeID":34,"quantity":10}],"products":[{"typeID":1001,"quantity":1}],"skills":[{"typeID":3380,"level":1}]},"copying":{"time":210},"invention":{"time":100,"skills":[{"typeID":11442,"level":2}]}}}
+// fixtureBlueprints: 2001 manufactures (with copying, research, and
+// invention activities), 2002 manufactures, 2003 only reacts.
+const fixtureBlueprints = `{"blueprintTypeID":2001,"maxProductionLimit":300,"activities":{"manufacturing":{"time":600,"materials":[{"typeID":1002,"quantity":2},{"typeID":34,"quantity":10}],"products":[{"typeID":1001,"quantity":1}],"skills":[{"typeID":3380,"level":1}]},"copying":{"time":210},"research_material":{"time":105},"research_time":{"time":115},"invention":{"time":100,"products":[{"typeID":2011,"quantity":10,"probability":0.34}],"skills":[{"typeID":11442,"level":2}]}}}
 {"blueprintTypeID":2002,"maxProductionLimit":60,"activities":{"manufacturing":{"time":300,"materials":[{"typeID":34,"quantity":5}],"products":[{"typeID":1002,"quantity":1}],"skills":[{"typeID":3380,"level":4}]}}}
 {"blueprintTypeID":2003,"maxProductionLimit":0,"activities":{"reaction":{"time":120,"materials":[{"typeID":34,"quantity":7}],"products":[{"typeID":1003,"quantity":1}]}}}
 `
@@ -51,36 +51,48 @@ func parseFixtureSDE(t *testing.T, tables map[string]string) *parsedSDE {
 	}
 	parsed.finishJSONL()
 	parsed.buildIndustryRows()
+	parsed.buildInventionRows()
 	return parsed
 }
 
 func TestIndustryImportJoinsBlueprints(t *testing.T) {
 	parsed := parseFixtureSDE(t, map[string]string{"blueprints": fixtureBlueprints})
 
-	// Blueprint 2003 only reacts: no planner row.
-	if len(parsed.blueprints) != 2 {
-		t.Fatalf("blueprints: got %d rows, want 2 (2001, 2002)", len(parsed.blueprints))
+	// Manufacturing blueprints (2001, 2002) and reaction formulas (2003)
+	// are both stored, separated by isReaction.
+	if len(parsed.blueprints) != 3 {
+		t.Fatalf("blueprints: got %d rows, want 3 (2001, 2002, 2003)", len(parsed.blueprints))
 	}
 	bp := parsed.blueprints[0]
 	if bp.blueprintTypeID != 2001 || bp.productTypeID != 1001 || bp.productQuantity != 1 ||
-		bp.maxProductionLimit != 300 || bp.manufacturingTimeSeconds != 600 {
+		bp.maxProductionLimit != 300 || bp.manufacturingTimeSeconds != 600 ||
+		bp.copyingTimeSeconds != 210 || bp.researchMETimeSeconds != 105 ||
+		bp.researchTETimeSeconds != 115 || bp.inventionTimeSeconds != 100 || bp.isReaction {
 		t.Errorf("blueprint 2001 joined wrong: %+v", bp)
 	}
-	if parsed.blueprints[1].manufacturingTimeSeconds != 300 {
-		t.Errorf("blueprint 2002 time: got %d, want 300", parsed.blueprints[1].manufacturingTimeSeconds)
+	if parsed.blueprints[1].manufacturingTimeSeconds != 300 || parsed.blueprints[1].isReaction {
+		t.Errorf("blueprint 2002 wrong: %+v", parsed.blueprints[1])
+	}
+	rx := parsed.blueprints[2]
+	if rx.blueprintTypeID != 2003 || rx.productTypeID != 1003 || rx.manufacturingTimeSeconds != 120 || !rx.isReaction {
+		t.Errorf("reaction 2003 wrong: %+v", rx)
 	}
 
-	// Materials: manufacturing only, the reaction's 34×7 under 2003
-	// must not appear.
+	// Invention probability and runs from blueprints.jsonl.
+	if len(parsed.invention) != 1 || parsed.invention[0].blueprintTypeID != 2001 ||
+		parsed.invention[0].productTypeID != 2011 || parsed.invention[0].runs != 10 ||
+		parsed.invention[0].probability != 0.34 {
+		t.Errorf("invention rows wrong: %+v", parsed.invention)
+	}
+
+	// Materials: manufacturing and reaction materials both stored.
 	mats := map[[2]int64]int64{}
 	for _, m := range parsed.bpMaterials {
 		mats[[2]int64{m.blueprintTypeID, m.materialTypeID}] = m.quantity
 	}
-	if mats[[2]int64{2001, 1002}] != 2 || mats[[2]int64{2001, 34}] != 10 || mats[[2]int64{2002, 34}] != 5 {
+	if mats[[2]int64{2001, 1002}] != 2 || mats[[2]int64{2001, 34}] != 10 ||
+		mats[[2]int64{2002, 34}] != 5 || mats[[2]int64{2003, 34}] != 7 {
 		t.Errorf("materials wrong: %v", mats)
-	}
-	if _, bad := mats[[2]int64{2003, 34}]; bad {
-		t.Error("a reaction material leaked into the planner tables")
 	}
 
 	// Skills: manufacturing only, the invention skill under 2001
@@ -202,7 +214,7 @@ func TestPlannerRendersFromLocalData(t *testing.T) {
 		// (1,050 at the widget, 50 at the component): 111.83 + 5.33.
 		"142.16 ISK", // landed: 25.00 materials + 117.16 fees
 		"857.84 ISK", // margin: 1,000.00 value − 142.16 landed
-		"2.74K ISK/hour",
+		"2.74\u00a0K ISK/hour",
 		"facility tax 0.25% · SCC surcharge 4%",
 		"materials &#43; fees", // html/template escapes the plus
 		"Building saves 857.84 ISK",
@@ -390,8 +402,8 @@ func TestPlannerJitaMarket(t *testing.T) {
 	if p.Optimized.Landed != 3000 || p.Optimized.Value != 110000 {
 		t.Errorf("jita landed/value = %v/%v, want 3000/110000", p.Optimized.Landed, p.Optimized.Value)
 	}
-	if p.Market != "10000002" || !strings.Contains(p.PricesNote, "Inputs at The Forge best sell as of") || !strings.Contains(p.PricesNote, "house values elsewhere") {
-		t.Errorf("market/note = %q/%q, want region id + layered note", p.Market, p.PricesNote)
+	if p.Market != "10000002" || !strings.Contains(p.PricesNote, "Inputs at The Forge sell walk; output at sell as of") {
+		t.Errorf("market/note = %q/%q, want region id + walk note", p.Market, p.PricesNote)
 	}
 	code, body = getPage(t, app, cookie, "/planner/?product=1001&runs=1&market=jita")
 	if code != http.StatusOK {
@@ -421,8 +433,8 @@ func TestPlannerJitaMarket(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &d); err != nil {
 		t.Fatalf("planner domain json decodes: %v", err)
 	}
-	if d.Market != "10000043" || !strings.Contains(d.PricesNote, "Inputs at Domain best sell as of") || !strings.Contains(d.PricesNote, "house values elsewhere") {
-		t.Errorf("domain market/note = %q/%q, want region id + layered note", d.Market, d.PricesNote)
+	if d.Market != "10000043" || !strings.Contains(d.PricesNote, "Inputs at Domain sell walk; output at sell as of") {
+		t.Errorf("domain market/note = %q/%q, want region id + walk note", d.Market, d.PricesNote)
 	}
 	code, csv = getPage(t, app, cookie, "/planner/?product=1001&runs=1&market=10000043&format=csv")
 	if code != http.StatusOK {
@@ -477,7 +489,7 @@ func TestPlannerRegionWithoutRowsFallsBackToGuide(t *testing.T) {
 	if p.Market != "10000043" {
 		t.Errorf("market = %q, want the picked region id", p.Market)
 	}
-	if !strings.Contains(p.PricesNote, "no sell rows on file yet; house values shown.") {
+	if !strings.Contains(p.PricesNote, "has no market prices on file yet; default prices shown.") {
 		t.Errorf("prices note = %q, want the fallback note", p.PricesNote)
 	}
 	// Same totals as the plain Jita-market plan: 142.16 landed

@@ -7,7 +7,9 @@ import (
 	"evesynapse/internal/app/module"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -142,6 +144,9 @@ func (app *Application) warmMarketHistory(ctx context.Context, allowance *fetchB
 		dueNow := time.Now()
 		for i := range candidates {
 			state, ok := states[kinds[i]]
+			if ok && historyStateDeadHeld(state, dueNow) {
+				continue
+			}
 			if !ok || historyFetchStateDue(state, dueNow) {
 				due++
 			}
@@ -166,17 +171,15 @@ func (app *Application) warmMarketHistory(ctx context.Context, allowance *fetchB
 		if len(touchedRegions) == 0 {
 			return
 		}
-		// Movers and the confirmation read the table's figures.
+		// Movers and the confirmation read the table's figures. The
+		// movers rebuild on the history lane's tick (rebuildDirtyMovers).
 		app.writeHistoryBeforeTableReads(ctx)
-		now := time.Now().UTC()
 		hubTouched := false
 		for regionID := range touchedRegions {
 			if !storesHubExtras(regionID) {
 				continue
 			}
-			if err := app.refreshMarketMoversRanked(ctx, regionID, now); err != nil {
-				logging.Errorf("worker: market history: refresh ranked movers for region %d: %v", regionID, err)
-			}
+			app.markMoversDirty(regionID)
 			if marketHubRegion(regionID) {
 				hubTouched = true
 			}
@@ -197,7 +200,8 @@ func (app *Application) warmMarketHistory(ctx context.Context, allowance *fetchB
 		}
 		kind := kinds[i]
 		if statesOK {
-			if state, ok := states[kind]; ok && !historyFetchStateDue(state, time.Now()) {
+			now := time.Now()
+			if state, ok := states[kind]; ok && (historyStateDeadHeld(state, now) || !historyFetchStateDue(state, now)) {
 				continue
 			}
 		} else if !app.historyFetchDue(ctx, key) {
@@ -240,6 +244,16 @@ const historyFetchWindow = 6
 // window together (storeHistoryReads), reporting the keys that landed
 // and whether ESI's error limit stopped any of them.
 func (app *Application) fetchHistoryWindow(ctx context.Context, keys []marketKey) (landed []marketKey, limited bool) {
+	landed, rateLimited, hardLimited := app.fetchHistoryWindowDetailed(ctx, keys)
+	return landed, hardLimited || len(rateLimited) > 0
+}
+
+// fetchHistoryWindowDetailed reads keys from ESI concurrently, stores
+// the successful answers, and separates per-route rate limits
+// (ErrRateLimited, which the walk paces past and retries) from hard
+// application-wide error limits (420 / ErrorBudgetLow, which stop the
+// pass).
+func (app *Application) fetchHistoryWindowDetailed(ctx context.Context, keys []marketKey) (landed, rateLimited []marketKey, hardLimited bool) {
 	reads := make([]historyRead, len(keys))
 	var wg sync.WaitGroup
 	for i, key := range keys {
@@ -254,7 +268,18 @@ func (app *Application) fetchHistoryWindow(ctx context.Context, keys []marketKey
 		}()
 	}
 	wg.Wait()
-	return app.storeHistoryReads(ctx, reads)
+	for _, r := range reads {
+		if r.err == nil {
+			continue
+		}
+		if errors.Is(r.err, esi.ErrRateLimited) {
+			rateLimited = append(rateLimited, r.key)
+		} else if errors.Is(r.err, esi.ErrErrorLimit) {
+			hardLimited = true
+		}
+	}
+	landed, _ = app.storeHistoryReads(ctx, reads)
+	return landed, rateLimited, hardLimited
 }
 
 // errHistoryReadStopped marks a history read that ended without an
@@ -519,19 +544,15 @@ func (app *Application) refreshWantedAvgVolumes(ctx context.Context, wants []db.
 				n, err = app.queries.SetMarketRegionStatHistoryFigures(ctx, figs)
 			}
 		} else {
-			n, err = app.queries.RefreshMarketRegionStatAvgVolumes(ctx, db.RefreshMarketRegionStatAvgVolumesParams{
-				RegionID: regionID, TypeIds: typeIDs,
-			})
+			n, err = app.refreshAvgVolumesFromTable(ctx, regionID, typeIDs)
 		}
 		lock.Unlock()
 		if err != nil {
 			logging.Errorf("worker: market history: refresh sold-per-day for wanted types in region %d: %v", regionID, err)
 			continue
 		}
-		if n > 0 && storesHubExtras(regionID) {
-			if err := app.refreshMarketMoversRanked(ctx, regionID, time.Now().UTC()); err != nil {
-				logging.Errorf("worker: market history: refresh ranked movers for wanted types in region %d: %v", regionID, err)
-			}
+		if n > 0 {
+			app.markMoversDirty(regionID)
 		}
 	}
 }
@@ -622,62 +643,134 @@ func (app *Application) rankLiquidCore(ctx context.Context) (out []int64, full b
 // has nothing to say this cycle.
 func (app *Application) orbitForgeTypeIDs(ctx context.Context) map[int64]bool {
 	out := make(map[int64]bool)
-	add := func(typeID int64) {
-		if typeID > 0 {
-			out[typeID] = true
-		}
-	}
-	bpProduct := make(map[int64]int64)
-	if rows, err := app.queries.ListSDEBlueprintProducts(ctx); err != nil {
-		logging.Errorf("worker: market history: orbit blueprint products: %v", err)
-	} else {
-		for _, r := range rows {
-			bpProduct[r.BlueprintTypeID] = r.ProductTypeID
-		}
-	}
 	characters, err := app.queries.ListAllCharacters(ctx)
 	if err != nil {
 		logging.Errorf("worker: market history: orbit characters: %v", err)
 		return out
 	}
-	for _, ch := range characters {
-		if jobs, ok := loadSnapshot[[]esi.IndustryJob](app, ctx, ch.CharacterID, esi.SnapIndustryJobs); ok {
-			for _, j := range jobs {
-				add(j.ProductTypeID)
+	ids := make([]int64, len(characters))
+	for i, ch := range characters {
+		ids[i] = ch.CharacterID
+	}
+	// One read of every character's snapshot and contract-list stamps:
+	// a character whose stamps match the cache contributes its cached
+	// types without a payload read or a decode.
+	stamps := app.orbitStamps(ctx, ids)
+	var bpProduct map[int64]int64
+	for _, id := range ids {
+		stamp := stamps[id]
+		if types, ok := app.orbit.get(id, stamp); ok {
+			for _, t := range types {
+				out[t] = true
 			}
-		}
-		if owned, ok := loadSnapshot[[]esi.Blueprint](app, ctx, ch.CharacterID, esi.SnapBlueprints); ok {
-			for _, bp := range owned {
-				if product, ok := bpProduct[bp.TypeID]; ok {
-					add(product)
-				}
-			}
-		}
-		if fits, ok := loadSnapshot[[]esi.Fitting](app, ctx, ch.CharacterID, esi.SnapFittings); ok {
-			for _, f := range fits {
-				add(f.ShipTypeID)
-				for _, item := range f.Items {
-					add(item.TypeID)
-				}
-			}
-		}
-		if assets, ok := loadSnapshot[[]esi.Asset](app, ctx, ch.CharacterID, esi.SnapAssets); ok {
-			for _, a := range assets {
-				add(a.TypeID)
-			}
-		}
-		detailIDs, err := app.queries.ListContractDetailIDsByCharacter(ctx, ch.CharacterID)
-		if err != nil {
-			logging.Errorf("worker: market history: orbit contract ids %d: %v", ch.CharacterID, err)
 			continue
 		}
-		for _, contractID := range detailIDs {
-			rec, err := app.queries.GetContractDetail(ctx, contractID)
-			if err != nil {
-				continue
+		if bpProduct == nil {
+			bpProduct = app.orbitBlueprintProducts(ctx)
+		}
+		types := app.orbitCharacterTypes(ctx, id, bpProduct)
+		for _, t := range types {
+			out[t] = true
+		}
+		if stamp != "" && !app.cfg.lowRAMMode {
+			app.orbit.put(id, stamp, types)
+		}
+	}
+	app.orbit.prune(ids)
+	return out
+}
+
+// orbitSnapshotKinds are the snapshots whose types count toward a
+// character's orbit coverage.
+var orbitSnapshotKinds = []string{esi.SnapIndustryJobs, esi.SnapBlueprints, esi.SnapFittings, esi.SnapAssets}
+
+// orbitStamps reads, for every character, one string naming the fetch
+// time of each orbit snapshot and the count and newest fetch of its
+// contract item lists: two bounded reads with no payloads. A character
+// absent from both reads, or a failed read, gives the empty stamp,
+// which is never cached.
+func (app *Application) orbitStamps(ctx context.Context, ids []int64) map[int64]string {
+	parts := make(map[int64][]string, len(ids))
+	snaps, err := app.queries.ListSnapshotStamps(ctx, db.ListSnapshotStampsParams{CharacterIds: ids, Kinds: orbitSnapshotKinds})
+	if err != nil {
+		logging.Errorf("worker: market history: orbit snapshot stamps: %v", err)
+		return nil
+	}
+	for _, r := range snaps {
+		parts[r.CharacterID] = append(parts[r.CharacterID], r.Kind+"@"+strconv.FormatInt(r.FetchedAt.UnixNano(), 10))
+	}
+	lists, err := app.queries.ListContractDetailStampsForCharacters(ctx, ids)
+	if err != nil {
+		logging.Errorf("worker: market history: orbit contract stamps: %v", err)
+		return nil
+	}
+	for _, r := range lists {
+		parts[r.CharacterID] = append(parts[r.CharacterID], "contracts@"+strconv.FormatInt(r.Lists, 10)+"/"+strconv.FormatInt(r.Newest.UnixNano(), 10))
+	}
+	out := make(map[int64]string, len(parts))
+	for id, p := range parts {
+		sort.Strings(p)
+		out[id] = strings.Join(p, ",")
+	}
+	return out
+}
+
+// orbitBlueprintProducts maps each blueprint type to its product (SDE).
+func (app *Application) orbitBlueprintProducts(ctx context.Context) map[int64]int64 {
+	out := make(map[int64]int64)
+	rows, err := app.queries.ListSDEBlueprintProducts(ctx)
+	if err != nil {
+		logging.Errorf("worker: market history: orbit blueprint products: %v", err)
+		return out
+	}
+	for _, r := range rows {
+		out[r.BlueprintTypeID] = r.ProductTypeID
+	}
+	return out
+}
+
+// orbitCharacterTypes is one character's orbit coverage: industry job
+// products, the products of owned blueprints, saved-fitting ships and
+// modules, asset inventory types, and contract item types (one read of
+// all its contract item lists). Sorted, without duplicates.
+func (app *Application) orbitCharacterTypes(ctx context.Context, characterID int64, bpProduct map[int64]int64) []int64 {
+	seen := make(map[int64]bool)
+	add := func(typeID int64) {
+		if typeID > 0 {
+			seen[typeID] = true
+		}
+	}
+	if jobs, ok := loadSnapshot[[]esi.IndustryJob](app, ctx, characterID, esi.SnapIndustryJobs); ok {
+		for _, j := range jobs {
+			add(j.ProductTypeID)
+		}
+	}
+	if owned, ok := loadSnapshot[[]esi.Blueprint](app, ctx, characterID, esi.SnapBlueprints); ok {
+		for _, bp := range owned {
+			if product, ok := bpProduct[bp.TypeID]; ok {
+				add(product)
 			}
+		}
+	}
+	if fits, ok := loadSnapshot[[]esi.Fitting](app, ctx, characterID, esi.SnapFittings); ok {
+		for _, f := range fits {
+			add(f.ShipTypeID)
+			for _, item := range f.Items {
+				add(item.TypeID)
+			}
+		}
+	}
+	if assets, ok := loadSnapshot[[]esi.Asset](app, ctx, characterID, esi.SnapAssets); ok {
+		for _, a := range assets {
+			add(a.TypeID)
+		}
+	}
+	if payloads, err := app.queries.ListContractDetailPayloadsByCharacter(ctx, characterID); err != nil {
+		logging.Errorf("worker: market history: orbit contract lists %d: %v", characterID, err)
+	} else {
+		for _, payload := range payloads {
 			var items []esi.ContractItem
-			if err := stdjson.Unmarshal([]byte(rec.Payload), &items); err != nil {
+			if err := stdjson.Unmarshal([]byte(payload), &items); err != nil {
 				continue
 			}
 			for _, item := range items {
@@ -685,6 +778,11 @@ func (app *Application) orbitForgeTypeIDs(ctx context.Context) map[int64]bool {
 			}
 		}
 	}
+	out := make([]int64, 0, len(seen))
+	for t := range seen {
+		out = append(out, t)
+	}
+	slices.Sort(out)
 	return out
 }
 
@@ -1119,18 +1217,58 @@ func (app *Application) windowDue(ctx context.Context, kind string, gate time.Du
 	if state.State == fetchStateError {
 		return now.Sub(state.AttemptedAt) >= marketFetchErrorGate
 	}
-	if v, ok := app.esiExpires.Load(kind); ok {
-		return !now.Before(v.(time.Time).Add(sweepStartAfter))
+	app.esiExpiresMu.Lock()
+	exp, ok := app.esiExpires[kind]
+	if ok && !now.Before(exp.Add(sweepStartAfter)) {
+		delete(app.esiExpires, kind)
+		app.esiExpiresMu.Unlock()
+		return true
+	}
+	app.esiExpiresMu.Unlock()
+	if ok {
+		return false
 	}
 	return now.Sub(state.AttemptedAt) >= gate
 }
 
+const maxESIExpires = 2048
+
 // noteExpires remembers the Expires of an answer for kind, for
-// windowDue.
+// windowDue, with bounded pruning so per-auction keys cannot grow
+// unboundedly.
 func (app *Application) noteExpires(kind string, h http.Header) {
-	if t := windowOf(h).expires; !t.IsZero() {
-		app.esiExpires.Store(kind, t)
+	t := windowOf(h).expires
+	if t.IsZero() {
+		return
 	}
+	now := time.Now()
+	app.esiExpiresMu.Lock()
+	defer app.esiExpiresMu.Unlock()
+	if app.esiExpires == nil {
+		app.esiExpires = make(map[string]time.Time)
+	}
+	if _, exists := app.esiExpires[kind]; !exists && len(app.esiExpires) >= maxESIExpires {
+		for k, exp := range app.esiExpires {
+			if !now.Before(exp.Add(sweepStartAfter)) {
+				delete(app.esiExpires, k)
+			}
+		}
+		for len(app.esiExpires) >= maxESIExpires {
+			var oldestKey string
+			var oldestExp time.Time
+			first := true
+			for k, exp := range app.esiExpires {
+				if first || exp.Before(oldestExp) {
+					oldestKey, oldestExp, first = k, exp, false
+				}
+			}
+			if first {
+				break
+			}
+			delete(app.esiExpires, oldestKey)
+		}
+	}
+	app.esiExpires[kind] = t
 }
 
 // marketFetchStateDue is marketFetchDue's rule for a record already
@@ -1153,6 +1291,12 @@ func historyFetchStateDue(state db.MarketFetchState, now time.Time) bool {
 	return !module.HistoryCurrent(state.AttemptedAt, now)
 }
 
+// historyStateDeadHeld reports whether a permanently refused history pair
+// is still inside its historyDeadRetry hold window.
+func historyStateDeadHeld(state db.MarketFetchState, now time.Time) bool {
+	return state.State == fetchStateDead && now.Sub(state.AttemptedAt) < historyDeadRetry
+}
+
 // historyFetchDue is marketFetchDue for one history pair, under
 // historyFetchStateDue; a missing record is due.
 func (app *Application) historyFetchDue(ctx context.Context, key marketKey) bool {
@@ -1160,8 +1304,51 @@ func (app *Application) historyFetchDue(ctx context.Context, key marketKey) bool
 	if err != nil {
 		return true
 	}
-	return historyFetchStateDue(state, time.Now())
+	now := time.Now()
+	if historyStateDeadHeld(state, now) {
+		return false
+	}
+	return historyFetchStateDue(state, now)
 }
+
+// historyDueAmong returns, in candidate order, up to limit of the
+// candidates whose history fetch is due under historyFetchStateDue (a
+// missing record is due). It reads fetch states in bulk, historyDueChunk
+// kinds a read, and stops reading once limit keys are found; a failed
+// bulk read falls back to historyFetchDue for that chunk only.
+func (app *Application) historyDueAmong(ctx context.Context, candidates []marketKey, limit int) []marketKey {
+	now := time.Now()
+	var out []marketKey
+	for start := 0; start < len(candidates) && len(out) < limit; start += historyDueChunk {
+		part := candidates[start:min(start+historyDueChunk, len(candidates))]
+		kinds := make([]string, len(part))
+		for i, k := range part {
+			kinds[i] = marketFetchKind("history", k)
+		}
+		states, ok := app.marketFetchStates(ctx, kinds)
+		for i, k := range part {
+			if len(out) >= limit {
+				break
+			}
+			var due bool
+			switch st, has := states[kinds[i]]; {
+			case !ok:
+				due = app.historyFetchDue(ctx, k)
+			case !has:
+				due = true
+			default:
+				due = historyFetchStateDue(st, now)
+			}
+			if due {
+				out = append(out, k)
+			}
+		}
+	}
+	return out
+}
+
+// historyDueChunk is how many fetch kinds historyDueAmong reads at once.
+const historyDueChunk = 500
 
 // marketFetchStates reads the records of many fetch kinds at once,
 // keyed by kind; a kind with no record is absent, which is due. ok
@@ -1333,14 +1520,14 @@ func (app *Application) refreshGuidePrices(ctx context.Context) (stored bool, li
 // without this it kept that price for good, and the public
 // browser sorted and filtered on it.
 func (app *Application) repriceFittings(ctx context.Context) int64 {
-	values := app.houseValuations(ctx)
+	values := app.allHouseValues(ctx)
 	if len(values) == 0 {
 		return 0 // nothing priced yet: never zero every stored fit
 	}
 	p := db.RepriceLocalFittingsParams{TypeIds: make([]int64, 0, len(values)), Units: make([]float64, 0, len(values))}
 	for id, v := range values {
 		p.TypeIds = append(p.TypeIds, id)
-		p.Units = append(p.Units, v)
+		p.Units = append(p.Units, v.Unit)
 	}
 	n, err := app.queries.RepriceLocalFittings(ctx, p)
 	if err != nil {

@@ -21,7 +21,8 @@
       });
     },
     // iskCompact mirrors Go's humanize.ISKCompact, the one compact
-    // ISK form: "312.40M", "1.27B", "940.00K"; whole under 1,000.
+    // ISK form: "312.40 M", "1.27 B", "940.00 K" (a no-break space
+    // before the unit); whole under 1,000.
     iskCompact: function (v) {
       var neg = v < 0;
       if (neg) v = -v;
@@ -29,11 +30,31 @@
       var units = [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]];
       for (var i = 0; i < units.length; i++) {
         if (v >= units[i][0] * 0.999995) {
-          out = (v / units[i][0]).toFixed(2) + units[i][1];
+          out = (v / units[i][0]).toFixed(2) + "\u00a0" + units[i][1];
           break;
         }
       }
       return neg && out !== "0" ? "-" + out : out;
+    },
+    copyText: function (text, onDone, onFail) {
+      var ok = function () { if (onDone) onDone(); };
+      var fb = function () {
+        if (onFail) { onFail(); return; }
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.className = "visually-hidden";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        ta.remove();
+        ok();
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(ok, fb);
+      } else {
+        fb();
+      }
     }
   };
   function onContentReady(fn) {
@@ -247,6 +268,11 @@
       if (campModal) EveSynapseModal.open(campModal);
       return;
     }
+    var simOpener = t.closest && t.closest("[data-open-ship-sim]");
+    if (simOpener) {
+      openShipSim(simOpener);
+      return;
+    }
     if (t.classList.contains("modal-backdrop")) { EveSynapseModal.close(t); return; }
     var closer = t.closest && t.closest("[data-close-modal]");
     var box = closer && closer.closest(".modal-backdrop");
@@ -257,11 +283,110 @@
     ev.preventDefault();
     EveSynapseModal.close(modalStack[modalStack.length - 1].el);
   });
+  // Lazy-loaded 3D ship simulation modal on ship item pages: fitholo.js
+  // and the ship mesh are never fetched until the viewer clicks the button.
+  var holoScriptPromise = null;
+  function loadHoloScript(url) {
+    if (window.FitHolo && typeof window.FitHolo.mount === "function") return Promise.resolve();
+    if (!holoScriptPromise) {
+      holoScriptPromise = new Promise(function (resolve, reject) {
+        var s = document.createElement("script");
+        s.src = url;
+        s.async = true;
+        s.onload = function () { resolve(); };
+        s.onerror = function () { holoScriptPromise = null; reject(new Error("script failed")); };
+        document.head.appendChild(s);
+      });
+    }
+    return holoScriptPromise;
+  }
+  function openShipSim(opener) {
+    var modal = document.getElementById("ship-sim-modal");
+    if (!modal) return;
+    var stage = modal.querySelector("[data-sim-stage]");
+    var canvas = modal.querySelector("canvas.ib-sim-canvas");
+    var status = modal.querySelector("[data-sim-status]");
+    var zoomVal = modal.querySelector("[data-sim-zoom-val]");
+    var data = opener.getAttribute("data-holo") || "";
+    var scriptURL = opener.getAttribute("data-holo-script") || "/static/fitholo.js";
+    if (!canvas || !data) return;
+
+    var active = true;
+    var holoCtrl = null;
+    if (stage) stage.classList.remove("holo-live", "holo-turning");
+    if (status) status.textContent = "Loading 3D simulation…";
+    if (zoomVal) zoomVal.textContent = "100%";
+
+    function onKey(ev) {
+      if (!active || !holoCtrl || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      var tag = ev.target && ev.target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (ev.key === "+" || ev.key === "=") {
+        ev.preventDefault();
+        holoCtrl.zoomBy(1.18);
+      } else if (ev.key === "-" || ev.key === "_") {
+        ev.preventDefault();
+        holoCtrl.zoomBy(1 / 1.18);
+      } else if (ev.key === "0") {
+        ev.preventDefault();
+        holoCtrl.resetView();
+      }
+    }
+    function onCtrlClick(ev) {
+      if (!holoCtrl) return;
+      var zbtn = ev.target && ev.target.closest && ev.target.closest("[data-sim-zoom]");
+      if (zbtn) {
+        holoCtrl.zoomBy(zbtn.getAttribute("data-sim-zoom") === "in" ? 1.2 : 1 / 1.2);
+        return;
+      }
+      if (ev.target && ev.target.closest && ev.target.closest("[data-sim-reset]")) {
+        holoCtrl.resetView();
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    modal.addEventListener("click", onCtrlClick);
+
+    EveSynapseModal.open(modal, {
+      onClose: function () {
+        active = false;
+        holoCtrl = null;
+        document.removeEventListener("keydown", onKey);
+        modal.removeEventListener("click", onCtrlClick);
+        if (window.FitHolo && typeof window.FitHolo.unmount === "function") {
+          window.FitHolo.unmount(canvas);
+        } else {
+          canvas.removeAttribute("data-holo");
+        }
+      }
+    });
+
+    loadHoloScript(scriptURL).then(function () {
+      if (!active) return;
+      if (!window.WebGL2RenderingContext || !window.FitHolo || typeof window.FitHolo.mount !== "function") {
+        if (status) status.textContent = "3D simulation requires WebGL 2.";
+        return;
+      }
+      canvas.setAttribute("data-holo", data);
+      holoCtrl = window.FitHolo.mount(canvas, {
+        onZoom: function (z) {
+          if (zoomVal) zoomVal.textContent = Math.round(z * 100) + "%";
+        },
+        onError: function () {
+          if (status) status.textContent = "Could not load 3D simulation.";
+        }
+      });
+    }).catch(function () {
+      if (active && status) status.textContent = "Could not load 3D simulation.";
+    });
+  }
+
   // A dialog in content that is being swapped out closes with it.
   document.addEventListener("evesynapse:content-will-swap", function () {
     var main = document.getElementById("main-content");
     for (var i = modalStack.length - 1; i >= 0; i--) {
-      if (main && main.contains(modalStack[i].el)) EveSynapseModal.close(modalStack[i].el);
+      if ((main && main.contains(modalStack[i].el)) || modalStack[i].el.id === "ship-sim-modal") {
+        EveSynapseModal.close(modalStack[i].el);
+      }
     }
   });
 
@@ -710,8 +835,8 @@
   }
 
   // The current section, read off the sidebar's synced state:
-  // the marked branch's category, or the marked top-level link's
-  // own section (Home, and the admin utility pair).
+  // the marked branch's category (Admin included), or the marked
+  // top-level link's own section (Home).
   function phoneCurrentSection() {
     var branches = document.querySelectorAll(".sidenav details.branch"), i;
     for (i = 0; i < branches.length; i++) {
@@ -1069,18 +1194,42 @@
   // Here the list appears, one panel shows at a time, and the
   // container gets .tabs-on so the CSS can drop the per-panel
   // headings the tabs now carry. Arrow keys move along the list; a
-  // URL hash naming a panel opens it.
+  // URL hash naming a panel, or anything inside one, opens it.
+  //
+  // Link tabs (data-tabs-param, the "ui-tabbar" partial) render
+  // visible with the server's choice of panel already showing, each
+  // tab a link to ?<param>=<key>, so they work without JavaScript.
+  // Here a plain click switches the panel in place and writes the
+  // tab's address into the location bar, so the tab can be shared,
+  // with no reload. A modified click still opens the link.
+  var tabLists = [];
   function initTabs(root) {
     var lists = root.querySelectorAll("[data-tabs]");
     for (var i = 0; i < lists.length; i++) setupTabs(lists[i]);
+  }
+  // tabForTarget finds, in every live tab list, the tab whose panel
+  // is or holds the element with this id.
+  function tabForTarget(id) {
+    var el = id ? document.getElementById(id) : null;
+    var panel = el && el.closest ? el.closest('[role="tabpanel"]') : null;
+    if (!panel || !panel.id) return null;
+    for (var i = 0; i < tabLists.length; i++) {
+      var l = tabLists[i];
+      if (!l.list.isConnected) continue;
+      for (var j = 0; j < l.tabs.length; j++) {
+        if (l.tabs[j].getAttribute("aria-controls") === panel.id) return { tab: l.tabs[j], select: l.select };
+      }
+    }
+    return null;
   }
   function setupTabs(list) {
     if (list.getAttribute("data-tabs-ready")) return;
     list.setAttribute("data-tabs-ready", "1");
     var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
     if (!tabs.length) return;
+    var linked = list.hasAttribute("data-tabs-param");
     function panelOf(tab) { return document.getElementById(tab.getAttribute("aria-controls")); }
-    function select(tab, focus) {
+    function select(tab, focus, share) {
       tabs.forEach(function (t) {
         var on = t === tab;
         t.setAttribute("aria-selected", on ? "true" : "false");
@@ -1089,9 +1238,19 @@
         if (p) p.hidden = !on;
       });
       if (focus) tab.focus();
+      if (linked && share && window.history && window.history.replaceState) {
+        var u = new URL(tab.getAttribute("href"), window.location.href);
+        window.history.replaceState(window.history.state, "", u.pathname + u.search);
+      }
     }
+    tabLists = tabLists.filter(function (l) { return l.list.isConnected; });
+    tabLists.push({ list: list, tabs: tabs, select: select });
     tabs.forEach(function (t, n) {
-      t.addEventListener("click", function () { select(t, false); });
+      t.addEventListener("click", function (ev) {
+        if (linked && (ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey)) return;
+        if (linked) ev.preventDefault();
+        select(t, false, true);
+      });
       t.addEventListener("keydown", function (ev) {
         var k = ev.key, to = -1;
         if (k === "ArrowRight") to = (n + 1) % tabs.length;
@@ -1100,17 +1259,26 @@
         else if (k === "End") to = tabs.length - 1;
         if (to < 0) return;
         ev.preventDefault();
-        select(tabs[to], true);
+        select(tabs[to], true, true);
       });
     });
-    var start = tabs[0];
-    var hash = window.location.hash ? window.location.hash.slice(1) : "";
-    tabs.forEach(function (t) {
-      if (t.getAttribute("aria-controls") === hash) start = t;
-    });
+    var start = null;
+    var hit = tabForTarget(window.location.hash ? window.location.hash.slice(1) : "");
+    if (hit && tabs.indexOf(hit.tab) >= 0) start = hit.tab;
+    if (!start) {
+      tabs.forEach(function (t) {
+        if (!start && t.getAttribute("aria-selected") === "true") start = t;
+      });
+    }
+    if (!start) start = tabs[0];
     list.hidden = false;
     if (list.parentElement) list.parentElement.classList.add("tabs-on");
-    select(start, false);
+    select(start, false, false);
+    // A row that scrolls sideways brings the shown tab into view.
+    if (linked && list.scrollWidth > list.clientWidth) {
+      var over = start.getBoundingClientRect().right - list.getBoundingClientRect().right;
+      if (over > 0) list.scrollLeft += over;
+    }
   }
   onContentReady(initTabs);
   initTabs(document);
@@ -1141,15 +1309,17 @@
   }
   onContentReady(initChartText);
   initChartText(document);
-  // A same-page link to a panel (a stat tile pointing at its
-  // section) opens that panel too. Shell code: app.js runs once, so
+  // A same-page link to a panel, or to anything inside one (a stat
+  // tile pointing at its section), opens that panel too. Shell code: app.js runs once, so
   // this binds once, and it looks the tab up at the time, so
   // swapped-in pages need nothing.
   window.addEventListener("hashchange", function () {
     var id = window.location.hash ? window.location.hash.slice(1) : "";
-    if (!id) return;
-    var tab = document.querySelector('[data-tabs] [role="tab"][aria-controls="' + id.replace(/"/g, "") + '"]');
-    if (tab) tab.click();
+    var hit = tabForTarget(id);
+    if (!hit || hit.tab.getAttribute("aria-selected") === "true") return;
+    hit.select(hit.tab, false, false);
+    var el = document.getElementById(id);
+    if (el && el.scrollIntoView) el.scrollIntoView();
   });
 
   // --- Expanders -------------------------------------------------
@@ -1480,26 +1650,23 @@
   window.EveSynapseHitLabel = hitLabel;
 
   function attachSuggest(input, list, endpoint, onPick) {
-    if (!input || !list || !window.fetch) return;
+    if (!input || !list || !window.fetch) return null;
+    if (input.dataset.suggestBound) return input.__suggest || null;
+    input.dataset.suggestBound = "1";
     var items = [];
     var selected = -1;
     var timer = null;
     var retryTimer = null;
     var pendingRetries = 0;
-    var lastQuery = "";
+    var lastQuery = input.value.trim();
+    var seq = 0;
 
     function isPending(it) {
       return !!(it && it.kind === "pilot-pending");
     }
-    function firstSelectable() {
-      for (var i = 0; i < items.length; i++) {
-        if (!isPending(items[i])) return i;
-      }
-      return -1;
-    }
     function nextSelectable(from, delta) {
       if (!items.length) return -1;
-      var idx = from;
+      var idx = from < 0 ? (delta > 0 ? -1 : 0) : from;
       for (var step = 0; step < items.length; step++) {
         idx = (idx + delta + items.length) % items.length;
         if (!isPending(items[idx])) return idx;
@@ -1508,6 +1675,9 @@
     }
 
     function close() {
+      seq++;
+      if (timer) window.clearTimeout(timer);
+      timer = null;
       if (retryTimer) window.clearTimeout(retryTimer);
       retryTimer = null;
       list.hidden = true;
@@ -1519,10 +1689,14 @@
 
     function paint() {
       list.innerHTML = "";
+      if (selected < 0 || selected >= items.length) {
+        input.removeAttribute("aria-activedescendant");
+      }
       items.forEach(function (it, idx) {
         var li = document.createElement("li");
         li.id = list.id + "-" + idx;
         li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", idx === selected ? "true" : "false");
         var name = document.createElement("span");
         name.textContent = it.name;
         li.appendChild(name);
@@ -1568,6 +1742,7 @@
     }
 
     function query(q) {
+      var reqSeq = ++seq;
       // The server's own cache header governs: a settled answer
       // may be reused for its short window, and a pending one
       // arrives marked no-store so the re-ask below still fires.
@@ -1576,9 +1751,9 @@
       }).then(function (resp) {
         return resp.ok ? resp.json() : [];
       }).then(function (rows) {
-        if (input.value.trim() !== q) return; // typed past this result
+        if (reqSeq !== seq || input.value.trim() !== q) return; // closed or typed past this result
         items = Array.isArray(rows) ? rows : [];
-        selected = firstSelectable();
+        selected = -1;
         paint();
         // A pilot-name search still warming re-asks on a short
         // fuse; the same query returns the real suggestion once
@@ -1625,8 +1800,10 @@
         if (selected >= 0) {
           ev.preventDefault();
           pick(selected);
+        } else {
+          // No selection: close the list and let the form submit the typed query.
+          close();
         }
-        // No selection: let the form submit as it always has.
       } else if (ev.key === "Escape") {
         close();
       }
@@ -1638,6 +1815,19 @@
     });
     var form = input.form;
     if (form) form.addEventListener("submit", function () { close(); });
+
+    var api = {
+      close: close,
+      fetch: function (q) {
+        if (q.length < 2) { close(); return; }
+        lastQuery = q;
+        if (timer) window.clearTimeout(timer);
+        timer = null;
+        query(q);
+      }
+    };
+    input.__suggest = api;
+    return api;
   }
 
   function suggestURL(base, pool) {
@@ -1749,33 +1939,37 @@
 
     })();
 
-    // Assets: suggestions come from what the account actually owns
-    // (each says whose it is). A pick fills the box and runs the
-    // search.
-    (function () {
-      attachSuggest(
-        root.querySelector("#assets-q"),
-        root.querySelector("#assets-suggest"),
-        function (q) {
-          return "/assets/suggest?q=" + encodeURIComponent(q);
-        },
-        function (it, input) {
-          input.value = it.name;
-          if (input.form) {
-            if (input.form.requestSubmit) input.form.requestSubmit();
-            else input.form.submit();
-          }
-        });
-    })();
-
-    // Assets: the search is live. Typing (debounced) and submitting
-    // both ride the shell's swap to the results URL, so the page
-    // never reloads; the shell keeps the scroll place, and when the
-    // swap lands the caret goes back into the box where it was.
+    // Assets: suggestions come from what the characters in scope
+    // actually own (each says whose it is), and the search is live.
+    // Typing (debounced) and submitting both ride the shell's swap to
+    // the results URL so the page never reloads; only a typing swap
+    // asks for suggestions after the swap lands, never an explicit
+    // submit, suggestion pick, or Escape.
     (function () {
       var form = root.querySelector("#assets-search");
       var input = root.querySelector("#assets-q");
+      var list = root.querySelector("#assets-suggest");
       if (!form || !input) return;
+      var suggest = attachSuggest(
+        input,
+        list,
+        function (q) {
+          var url = "/assets/suggest?q=" + encodeURIComponent(q);
+          var scopeEl = form.querySelector('input[name="scope"]');
+          if (scopeEl && scopeEl.value) {
+            url += "&scope=" + encodeURIComponent(scopeEl.value);
+          }
+          return url;
+        },
+        function (it, box) {
+          box.value = it.name;
+          if (box.form) {
+            if (box.form.requestSubmit) box.form.requestSubmit();
+            else box.form.submit();
+          }
+        });
+      if (form.dataset.liveSearchBound) return;
+      form.dataset.liveSearchBound = "1";
       var stash = window.__assetsLiveSearch;
       if (stash && stash.q === input.value) {
         window.__assetsLiveSearch = null;
@@ -1783,18 +1977,21 @@
           input.focus();
           input.setSelectionRange(stash.caret, stash.caret);
         } catch (e) { /* the box keeps the browser's default focus */ }
-        // The swap replaced the box and its suggestion list: ask
-        // again for the text in it, so the suggestions show.
-        input.dispatchEvent(new Event("input"));
+        if (stash.suggest && suggest && input.value.trim().length >= 2) {
+          suggest.fetch(input.value.trim());
+        }
       }
       var last = input.value;
       var timer = null;
-      function go() {
+      var dismissed = false;
+      function go(wantSuggest) {
         last = input.value;
+        if (suggest) suggest.close();
         var params = new URLSearchParams(new FormData(form));
         window.__assetsLiveSearch = {
           q: last,
-          caret: input.selectionStart == null ? last.length : input.selectionStart
+          caret: input.selectionStart == null ? last.length : input.selectionStart,
+          suggest: !!wantSuggest
         };
         var a = document.createElement("a");
         a.href = form.action + "?" + params.toString();
@@ -1802,16 +1999,21 @@
         a.click();
         a.remove();
       }
+      input.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape") dismissed = true;
+      });
       input.addEventListener("input", function () {
+        dismissed = false;
         if (timer) window.clearTimeout(timer);
         timer = window.setTimeout(function () {
-          if (input.value !== last) go();
+          if (input.value !== last) go(!dismissed);
         }, 250);
       });
       form.addEventListener("submit", function (ev) {
         ev.preventDefault();
+        dismissed = true;
         if (timer) window.clearTimeout(timer);
-        go();
+        go(false);
       });
     })();
 
@@ -2120,19 +2322,42 @@
     } else if (balance) {
       rows.push(["Balance", balance + " ISK"]);
     }
+    // Market history dots: each row carries its series' legend
+    // swatch, so a value reads against its line at a glance. High and
+    // Low share the wick; rows with no line keep an empty swatch so
+    // the names stay aligned.
+    var swatched = false;
     if (dot.getAttribute("data-avg")) {
-      rows.push(["Average", dot.getAttribute("data-avg") + " ISK"]);
-      rows.push(["High", dot.getAttribute("data-high") + " ISK"]);
-      rows.push(["Low", dot.getAttribute("data-low") + " ISK"]);
-      rows.push(["Volume", dot.getAttribute("data-vol")]);
-      if (dot.getAttribute("data-orders")) rows.push(["Orders", dot.getAttribute("data-orders")]);
-      if (dot.getAttribute("data-ma7")) rows.push(["7-day moving average", dot.getAttribute("data-ma7") + " ISK"]);
-      if (dot.getAttribute("data-ma30")) rows.push(["30-day moving average", dot.getAttribute("data-ma30") + " ISK"]);
+      swatched = true;
+      if (dot.getAttribute("data-value")) rows.push(["Estimated value", dot.getAttribute("data-value") + " ISK", "legend-value"]);
+      rows.push(["Daily Avg", dot.getAttribute("data-avg") + " ISK", "legend-price"]);
+      rows.push(["High", dot.getAttribute("data-high") + " ISK", "legend-wick"]);
+      rows.push(["Low", dot.getAttribute("data-low") + " ISK", "legend-wick"]);
+      if (dot.getAttribute("data-ma7")) rows.push(["VWAP (7d)", dot.getAttribute("data-ma7") + " ISK", "legend-ma7"]);
+      if (dot.getAttribute("data-ma30")) rows.push(["VWAP (30d)", dot.getAttribute("data-ma30") + " ISK", "legend-ma30"]);
+      rows.push(["Units", dot.getAttribute("data-vol"), "legend-volume"]);
+      if (dot.getAttribute("data-orders")) rows.push(["Orders", dot.getAttribute("data-orders"), "legend-orders"]);
     }
     for (var i = 0; i < rows.length; i++) {
-      var line = document.createElement("div");
-      line.textContent = rows[i][0] + ": " + rows[i][1];
-      tip.appendChild(line);
+      if (!swatched) {
+        var line = document.createElement("div");
+        line.textContent = rows[i][0] + ": " + rows[i][1];
+        tip.appendChild(line);
+        continue;
+      }
+      var r = document.createElement("div");
+      r.className = "ctip-row";
+      var s = document.createElement("span");
+      s.className = "ctip-sw " + rows[i][2];
+      r.appendChild(s);
+      var n = document.createElement("span");
+      n.textContent = rows[i][0];
+      r.appendChild(n);
+      var v = document.createElement("span");
+      v.className = "ctip-val";
+      v.textContent = rows[i][1];
+      r.appendChild(v);
+      tip.appendChild(r);
     }
   }
 
@@ -2146,6 +2371,19 @@
     dot.classList.add("is-selected");
   }
 
+  function dotAnchorX(dot, crect) {
+    var cxAttr = dot && dot.getAttribute ? dot.getAttribute("data-cx") : null;
+    if (cxAttr !== null && cxAttr !== "") {
+      var svg = dot.ownerSVGElement;
+      if (svg && svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width > 0) {
+        var srect = svg.getBoundingClientRect();
+        return srect.left - crect.left + (Number(cxAttr) / svg.viewBox.baseVal.width) * srect.width;
+      }
+    }
+    var drect = dot.getBoundingClientRect();
+    return drect.left - crect.left + drect.width / 2;
+  }
+
   function show(dot, clientX, clientY) {
     var tip = tipOf(dot);
     if (!tip) return;
@@ -2157,7 +2395,7 @@
     var drect = dot.getBoundingClientRect();
     var left = (typeof clientX === "number")
       ? clientX - crect.left
-      : drect.left - crect.left + drect.width / 2;
+      : dotAnchorX(dot, crect);
     var half = tip.offsetWidth / 2;
     if (left < half) left = half;
     if (left > crect.width - half) left = crect.width - half;
@@ -2201,10 +2439,9 @@
       chart.appendChild(line);
     }
     var crect = chart.getBoundingClientRect();
-    var drect = dot.getBoundingClientRect();
     var first = svgs[0].getBoundingClientRect();
     var last = svgs[svgs.length - 1].getBoundingClientRect();
-    line.style.left = (drect.left - crect.left + drect.width / 2) + "px";
+    line.style.left = dotAnchorX(dot, crect) + "px";
     line.style.top = (first.top - crect.top) + "px";
     line.style.height = (last.bottom - first.top) + "px";
     line.hidden = false;
@@ -2403,6 +2640,97 @@
       hide(pinned);
       pinned = null;
     }
+  });
+})();
+
+// --- Fragment pager -------------------------------------------
+// Pager links carrying data-frag-url (pageNav.withFragments) swap only
+// the enclosing [data-frag-root] element with the same element from the
+// fragment endpoint, without reloading the page, and keep the address
+// bar on the link's plain href. Without JS (or on any failure) the link
+// loads its plain href.
+(function () {
+  if (!window.fetch || !window.DOMParser) return;
+  var reqSeq = 0;
+  document.addEventListener("click", function (ev) {
+    if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    var link = ev.target && ev.target.closest ? ev.target.closest("a[data-frag-url]") : null;
+    if (!link) return;
+    var root = link.closest("[data-frag-root]");
+    if (!root || !root.id) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    var seq = ++reqSeq;
+    var href = link.getAttribute("href");
+    root.setAttribute("aria-busy", "true");
+    window.fetch(link.getAttribute("data-frag-url"), { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("status " + resp.status);
+        return resp.text();
+      })
+      .then(function (html) {
+        if (seq !== reqSeq || !root.isConnected) return;
+        var doc = new window.DOMParser().parseFromString(html, "text/html");
+        var next = doc.getElementById(root.id);
+        if (!next) throw new Error("missing fragment root");
+        root.parentNode.replaceChild(next, root);
+        if (href && window.history && window.history.replaceState) {
+          try { window.history.replaceState(window.history.state, "", href); } catch (e) { /* keep current URL */ }
+        }
+        document.dispatchEvent(new CustomEvent("evesynapse:content-ready", { detail: { root: next, part: true } }));
+        if (next.scrollIntoView && next.getBoundingClientRect().top < 0) next.scrollIntoView({ block: "start" });
+      })
+      .catch(function () {
+        if (root.isConnected) root.removeAttribute("aria-busy");
+        if (href) window.location.href = href;
+      });
+  }, true);
+
+  // Forms carrying data-frag-submit inside a [data-frag-root] post
+  // through fetch (on submit, or a moment after a field changes) and
+  // swap the root with the same element from the page the post lands
+  // on. Without JS the form posts and the page reloads.
+  var formSeq = 0;
+  var timers = new WeakMap();
+  function sendForm(form) {
+    var root = form.closest("[data-frag-root]");
+    if (!root || !root.id) { form.submit(); return; }
+    var seq = ++formSeq;
+    root.setAttribute("aria-busy", "true");
+    window.fetch(form.action, {
+      method: "POST", credentials: "same-origin",
+      headers: { "X-Requested-With": "fetch", "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(new FormData(form)).toString()
+    })
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("status " + resp.status);
+        return resp.text();
+      })
+      .then(function (html) {
+        if (seq !== formSeq || !root.isConnected) return;
+        var doc = new window.DOMParser().parseFromString(html, "text/html");
+        var next = doc.getElementById(root.id);
+        if (!next) throw new Error("missing fragment root");
+        root.parentNode.replaceChild(next, root);
+        document.dispatchEvent(new CustomEvent("evesynapse:content-ready", { detail: { root: next, part: true } }));
+      })
+      .catch(function () {
+        if (root.isConnected) root.removeAttribute("aria-busy");
+        form.submit();
+      });
+  }
+  document.addEventListener("submit", function (ev) {
+    var form = ev.target;
+    if (!form || !form.matches || !form.matches("form[data-frag-submit]")) return;
+    ev.preventDefault();
+    sendForm(form);
+  });
+  document.addEventListener("change", function (ev) {
+    var form = ev.target && ev.target.form;
+    if (!form || !form.matches("form[data-frag-submit]")) return;
+    if (ev.target.checkValidity && !ev.target.checkValidity()) return;
+    clearTimeout(timers.get(form));
+    timers.set(form, setTimeout(function () { sendForm(form); }, 500));
   });
 })();
 
@@ -3003,12 +3331,16 @@
     { name: "My Jobs", url: "/industry/jobs/" },
     { name: "Mining Ledger", url: "/industry/mining/" },
     { name: "Build Planner", url: "/planner/" },
+    { name: "Reaction Screener", url: "/industry/reactions/" },
+    { name: "Reaction Planner", url: "/industry/reactions/plan/" },
+    { name: "My Structures", url: "/industry/structures/" },
     { name: "My Colonies", url: "/planets/" },
     { name: "PI Planner", url: "/industry/pi/" },
     { name: "Market", url: "/market/" },
     { name: "Contract Search", url: "/contracts/search/" },
     { name: "LP Store", url: "/market/lp/" },
     { name: "Market Trends", url: "/market/trends/" },
+    { name: "Sector HMAP", url: "/market/heatmap/" },
     { name: "Market Baskets", url: "/market/baskets/" },
     { name: "Trade Ideas", url: "/market/ideas/" },
     { name: "Spread Scanner", url: "/market/scanner/" },
@@ -3049,14 +3381,23 @@
     { name: "Incursions", url: "/intel/incursions/" },
     { name: "Faction Warfare", url: "/intel/fw/" },
     { name: "Sovereignty", url: "/intel/sov/" },
+    { name: "Admin", url: "/admin/" },
+    { name: "Admin Usage", url: "/admin/usage/" },
+    { name: "Admin System", url: "/admin/system/" },
+    { name: "ESI & Worker", url: "/admin/esi/" },
     { name: "Sync", url: "/admin/sync/" },
-    { name: "Admin", url: "/admin/" }
+    { name: "Admin Accounts", url: "/admin/accounts/" },
+    { name: "Notices", url: "/admin/notices/" },
+    { name: "Audit Log", url: "/admin/audit/" }
   ];
 
-  // Sync and Admin are for administrators: the menu only has them for
-  // one (base.html), and the palette offers them on the same terms.
-  // The server refuses the pages to anyone else either way.
-  var adminOnlyPages = { "/admin/sync/": true, "/admin/": true };
+  // The Admin pages are for administrators: the sidebar's Admin menu
+  // is only there for one (base.html), and the palette offers them on
+  // the same terms. The server refuses the pages to anyone else.
+  var adminOnlyPages = {};
+  for (var ai = 0; ai < quickJumpPages.length; ai++) {
+    if (quickJumpPages[ai].url.indexOf("/admin/") === 0) adminOnlyPages[quickJumpPages[ai].url] = true;
+  }
   var isAdmin = !!document.querySelector(".sidenav-utility");
 
   // Result groups, in display order; server hits carry these
@@ -3425,6 +3766,222 @@
   document.addEventListener('evesynapse:content-will-swap', pruneSelectors);
   initCharselectors(document);
 
+  // --- Select lists -------------------------------------------
+  // A single-choice <select> opens the selector's styled list instead
+  // of the browser's own popup, on every page and in markup scripts
+  // build: one delegated handler, nothing to wire per page. The select
+  // stays the control: its box, its value, its label and its form
+  // field are untouched, a pick sets it and fires input and change,
+  // and a script that sets its value needs nothing more. The list is
+  // built fresh from the options on each open and lives in the top
+  // layer beside the select, so a window around it stays open and its
+  // overflow cannot clip it. A list of eight or more choices gets a
+  // box to type in that filters them. Touch screens keep the system
+  // picker, and so does a select marked data-native. Without
+  // JavaScript the select is the browser's own, as before.
+  var SELECT_SEARCH_FROM = 8;
+  var finePointer = window.matchMedia ? window.matchMedia('(pointer: fine)') : null;
+  var openList = null;
+  var listSeq = 0;
+  var lastClosed = { select: null, at: 0 };
+  function listable(sel) {
+    return sel && sel.tagName === 'SELECT' && !sel.multiple && !(sel.size > 1) && !sel.disabled &&
+      !sel.hasAttribute('data-native') && typeof HTMLElement.prototype.showPopover === 'function' &&
+      (!finePointer || finePointer.matches);
+  }
+  function selectLabel(sel) {
+    var own = sel.getAttribute('aria-label');
+    if (own) return own;
+    var lab = sel.labels && sel.labels[0];
+    if (!lab) return '';
+    // A label around its select: its own words, not the choices.
+    var copy = lab.cloneNode(true);
+    Array.prototype.forEach.call(copy.querySelectorAll('select'), function (s) { s.remove(); });
+    return (copy.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+  function buildList(sel) {
+    var list = document.createElement('div');
+    list.className = 'charselector-dropdown selectlist';
+    list.id = 'selectlist-' + (++listSeq);
+    list.setAttribute('popover', 'auto');
+    list.setAttribute('role', 'listbox');
+    var label = selectLabel(sel);
+    if (label) list.setAttribute('aria-label', label);
+    var search = null;
+    if (sel.options.length >= SELECT_SEARCH_FROM) {
+      search = document.createElement('input');
+      search.type = 'search';
+      search.className = 'charselector-input selectlist-search';
+      search.autocomplete = 'off';
+      search.placeholder = 'Type to filter';
+      search.setAttribute('aria-label', label ? 'Filter ' + label : 'Filter the choices');
+      list.appendChild(search);
+    }
+    var items = [];
+    function add(opt, head) {
+      if (opt.hidden) return;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.tabIndex = -1;
+      b.className = 'charselector-option selectlist-option';
+      b.setAttribute('role', 'option');
+      b.textContent = opt.label || opt.textContent;
+      b.disabled = opt.disabled;
+      b.setAttribute('aria-selected', opt.selected ? 'true' : 'false');
+      if (opt.selected) b.classList.add('active');
+      list.appendChild(b);
+      items.push({ button: b, option: opt, head: head });
+    }
+    Array.prototype.forEach.call(sel.children, function (node) {
+      if (node.tagName === 'OPTGROUP') {
+        var head = document.createElement('div');
+        head.className = 'field-label selectlist-group';
+        head.setAttribute('role', 'presentation');
+        head.textContent = node.label;
+        list.appendChild(head);
+        Array.prototype.forEach.call(node.children, function (opt) {
+          if (opt.tagName === 'OPTION') add(opt, head);
+        });
+      } else if (node.tagName === 'OPTION') {
+        add(node, null);
+      }
+    });
+    return { select: sel, list: list, search: search, items: items };
+  }
+  // placeList sets the list under the select, or over it when there is
+  // more room above, and keeps it inside the window.
+  function placeList(o) {
+    var r = o.select.getBoundingClientRect();
+    if (!r.width && !r.height) { closeList(false); return; }
+    var l = o.list, gap = 4, edge = 8;
+    l.style.minWidth = Math.round(r.width) + 'px';
+    var h = l.offsetHeight, w = l.offsetWidth;
+    var below = window.innerHeight - r.bottom - gap - edge;
+    var top = h <= below || below >= r.top - gap - edge ? r.bottom + gap : r.top - gap - h;
+    var left = Math.max(edge, Math.min(r.left, window.innerWidth - w - edge));
+    l.style.top = Math.round(Math.max(edge, top)) + 'px';
+    l.style.left = Math.round(left) + 'px';
+  }
+  function shownItems(o) {
+    return o.items.filter(function (it) { return !it.button.hidden && !it.button.disabled; });
+  }
+  function filterList(o) {
+    var q = o.search.value.toLowerCase().trim();
+    o.items.forEach(function (it) {
+      it.button.hidden = !!q && it.button.textContent.toLowerCase().indexOf(q) < 0;
+    });
+    Array.prototype.forEach.call(o.list.querySelectorAll('.selectlist-group'), function (head) {
+      head.hidden = !o.items.some(function (it) { return it.head === head && !it.button.hidden; });
+    });
+    placeList(o);
+  }
+  function closeList(refocus) {
+    var o = openList;
+    if (!o) return;
+    openList = null;
+    lastClosed = { select: o.select, at: Date.now() };
+    window.removeEventListener('scroll', o.place, true);
+    window.removeEventListener('resize', o.place);
+    try { o.list.hidePopover(); } catch (err) { /* already closed */ }
+    if (o.list.parentNode) o.list.parentNode.removeChild(o.list);
+    if (refocus) o.select.focus();
+  }
+  function pickItem(o, it) {
+    var sel = o.select;
+    closeList(true);
+    if (it.option.selected) return;
+    it.option.selected = true;
+    sel.dispatchEvent(new Event('input', { bubbles: true }));
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function openListFor(sel) {
+    closeList(false);
+    var o = buildList(sel);
+    o.place = function () { placeList(o); };
+    sel.insertAdjacentElement('afterend', o.list);
+    o.list.addEventListener('toggle', function (e) {
+      if (e.newState === 'closed' && openList === o) closeList(false);
+    });
+    o.list.addEventListener('click', function (e) {
+      var b = e.target.closest('.selectlist-option');
+      if (!b) return;
+      o.items.forEach(function (it) { if (it.button === b) pickItem(o, it); });
+    });
+    o.list.addEventListener('keydown', function (e) {
+      var list = shownItems(o);
+      var at = -1;
+      list.forEach(function (it, i) { if (it.button === document.activeElement) at = i; });
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeList(true);
+      } else if (e.key === 'Tab') {
+        closeList(true);
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        var next = at + (e.key === 'ArrowDown' ? 1 : -1);
+        if (next < 0 && o.search) o.search.focus();
+        else if (list.length) list[Math.max(0, Math.min(next, list.length - 1))].button.focus();
+      } else if (e.key === 'Home' || e.key === 'End') {
+        if (document.activeElement === o.search || !list.length) return;
+        e.preventDefault();
+        list[e.key === 'Home' ? 0 : list.length - 1].button.focus();
+      } else if (e.key === 'Enter' && document.activeElement === o.search) {
+        // Enter in the filter takes the first choice left, and never
+        // submits the form around the select.
+        e.preventDefault();
+        if (list.length) pickItem(o, list[0]);
+      } else if (!o.search && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        // A short list jumps to the next choice starting with the key.
+        var k = e.key.toLowerCase();
+        for (var i = 1; i <= list.length; i++) {
+          var it = list[(at + i) % list.length];
+          if (it.button.textContent.trim().toLowerCase().indexOf(k) === 0) { it.button.focus(); break; }
+        }
+      }
+    });
+    if (o.search) o.search.addEventListener('input', function () { filterList(o); });
+    o.list.showPopover();
+    openList = o;
+    placeList(o);
+    window.addEventListener('scroll', o.place, true);
+    window.addEventListener('resize', o.place);
+    var current = null;
+    o.items.forEach(function (it) { if (it.option.selected) current = it; });
+    if (o.search) o.search.focus();
+    else if (current && !current.button.disabled) current.button.focus();
+    else if (shownItems(o).length) shownItems(o)[0].button.focus();
+    if (current && current.button.scrollIntoView) current.button.scrollIntoView({ block: 'nearest' });
+  }
+  // The press keeps the browser's popup shut; the click that follows
+  // opens the list, after light dismiss has had its say on the press,
+  // so a click on the select while its list is open just closes it.
+  document.addEventListener('mousedown', function (e) {
+    if (e.button !== 0) return;
+    var sel = e.target.closest && e.target.closest('select');
+    if (!listable(sel)) return;
+    e.preventDefault();
+    sel.focus();
+  });
+  document.addEventListener('click', function (e) {
+    if (e.button !== 0) return;
+    var sel = e.target.closest && e.target.closest('select');
+    if (!listable(sel)) return;
+    if (openList && openList.select === sel) { closeList(true); return; }
+    if (lastClosed.select === sel && Date.now() - lastClosed.at < 400) return;
+    openListFor(sel);
+  });
+  document.addEventListener('keydown', function (e) {
+    var sel = e.target;
+    if (!listable(sel)) return;
+    var opens = e.key === 'Enter' || e.key === ' ' || e.key === 'F4' ||
+      ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.altKey);
+    if (!opens) return;
+    e.preventDefault();
+    openListFor(sel);
+  });
+  document.addEventListener('evesynapse:content-will-swap', function () { closeList(false); });
+
   // --- CSV export links ---------------------------------------
   // Market/planner pages carry an "Export CSV" link whose href is
   // the current URL plus format=csv, set here. The address bar
@@ -3551,7 +4108,8 @@
   // --- Sortable tables ------------------------------------------
   // Any table under the page content sorts by a header click: again
   // reverses. A column whose cells all read as numbers (ISK, counts,
-  // percentages, "1.2B") sorts numerically, else as text. A row's
+  // percentages, "1.2B", a raw data-sort like "9.1e+09") sorts
+  // numerically, else as text. A row's
   // detail rows (rows that are one wide cell, like the fleet table's)
   // move with it, and in a capped widget the rows past the cap
   // (data-w-over) are re-marked by position. A row marked
@@ -3563,7 +4121,7 @@
     var pop = cell && cell.querySelector(".spark-pop");
     var text = cell ? (pop ? cell.textContent.replace(pop.textContent, "") : cell.textContent) : "";
     var raw = (cell ? (cell.getAttribute("data-sort") || text) : "").trim();
-    var m = raw.replace(/ISK|m³|,|\s|%|\+|×/g, "").replace(/^[−–]/, "-").match(/^(-?\d+(?:\.\d+)?)([KMBT]?)$/i);
+    var m = raw.replace(/ISK|m³|,|\s|%|\+|×/g, "").replace(/^[−–]/, "-").match(/^(-?\d+(?:\.\d+)?(?:e[-+]?\d+)?)([KMBT]?)$/i);
     if (m) {
       var mult = { "": 1, k: 1e3, m: 1e6, b: 1e9, t: 1e12 }[m[2].toLowerCase()];
       return { num: parseFloat(m[1]) * mult, text: raw };
@@ -3574,7 +4132,7 @@
     var th = ev.target && ev.target.closest ? ev.target.closest("#main-content table > thead th") : null;
     if (!th || ev.target.closest("a, button, input, select")) return;
     var table = th.closest("table");
-    if (!table || table.hasAttribute("data-nosort") || !th.textContent.trim()) return;
+    if (!table || table.hasAttribute("data-nosort") || th.hasAttribute("data-nosort") || !th.textContent.trim()) return;
     var body = table.tBodies[0];
     if (!body || body.rows.length < 2) return;
     var col = th.cellIndex;
@@ -3769,7 +4327,7 @@
     sel.appendChild(none);
     for (var i = 0; i < head.cells.length; i++) {
       var t = head.cells[i].textContent.trim();
-      if (!t) continue;
+      if (!t || head.cells[i].hasAttribute("data-nosort")) continue;
       ["ascending", "descending"].forEach(function (dir) {
         var o = document.createElement("option");
         o.value = i + ":" + dir;
@@ -4084,68 +4642,6 @@
   }
   window.EveSynapseContent.onReady(initPlanPicker);
   initPlanPicker(document);
-
-  // --- Data-driven geometry ------------------------------------
-  // The content security policy forbids inline style attributes, so
-  // per-element numbers ride data-* attributes and are applied here
-  // through the CSSOM (which the policy allows):
-  //   data-w         fill width of a bar, percent
-  //   data-left      absolute position from the left, percent
-  //   data-top       absolute position from the top, percent
-  //   data-rot       rotation in degrees; an element with data-rot
-  //                  (the fitting separators) is also centered on
-  //                  its left/top point, i.e.
-  //                  transform: translate(-50%,-50%) rotate(<n>deg)
-  //   data-pad-left  left padding (indent), px
-  // applyGeometry is the rule for one element; the code below only
-  // finds elements: at load, and again for markup injected later
-  // (fit.js swaps whole server-rendered fragments into the page).
-  // A missing, empty, or non-numeric value sets nothing (never
-  // "NaNpx"). Widths clamp to 0–100: a bar over capacity arrives as
-  // e.g. 123.4 and its track hides the overflow anyway. Positions
-  // pass through as sent, as the inline styles did.
-  function geometryNumber(el, name) {
-    var raw = el.getAttribute(name);
-    if (raw === null || raw.trim() === "") return null;
-    var n = Number(raw);
-    return isFinite(n) ? n : null;
-  }
-
-  function applyGeometry(el) {
-    var w = geometryNumber(el, "data-w");
-    if (w !== null) el.style.width = Math.min(Math.max(w, 0), 100) + "%";
-    var left = geometryNumber(el, "data-left");
-    if (left !== null) el.style.left = left + "%";
-    var top = geometryNumber(el, "data-top");
-    if (top !== null) el.style.top = top + "%";
-    var rot = geometryNumber(el, "data-rot");
-    if (rot !== null) el.style.transform = "translate(-50%,-50%) rotate(" + rot + "deg)";
-    var pad = geometryNumber(el, "data-pad-left");
-    if (pad !== null && pad >= 0) el.style.paddingLeft = pad + "px";
-  }
-
-  var GEOMETRY_SELECTOR = "[data-w],[data-left],[data-top],[data-rot],[data-pad-left]";
-
-  function applyDataGeometry(root) {
-    if (!root || root.nodeType !== 1) return;
-    if (root.matches(GEOMETRY_SELECTOR)) applyGeometry(root);
-    root.querySelectorAll(GEOMETRY_SELECTOR).forEach(applyGeometry);
-  }
-
-  // Code that swaps a fragment in and immediately measures the
-  // new elements (the fitting workbench's tooltip re-anchor does)
-  // cannot wait for the observer below, which runs after the
-  // current task; it applies the pass itself through this handle.
-  window.EveSynapseContent.applyDataGeometry = applyDataGeometry;
-
-  applyDataGeometry(document.body);
-  if (window.MutationObserver) {
-    new MutationObserver(function (records) {
-      records.forEach(function (record) {
-        record.addedNodes.forEach(applyDataGeometry);
-      });
-    }).observe(document.body, { childList: true, subtree: true });
-  }
 })();
 
 // The header flyouts (the notification list, the character
@@ -5080,6 +5576,17 @@
     if (dl && opener.getAttribute("data-share-download")) dl.setAttribute("href", opener.getAttribute("data-share-download"));
     if (dl && opener.getAttribute("data-share-name")) dl.setAttribute("download", opener.getAttribute("data-share-name"));
   }
+  // syncURLBox shows the link's full address in the dialog's box,
+  // the one its Copy URL button copies; no link, no box.
+  function syncURLBox(modal) {
+    var input = modal.querySelector("[data-share-url]");
+    if (!input) return;
+    var btn = modal.querySelector("[data-share-copy-link]");
+    var link = btn ? btn.getAttribute("data-share-copy-link") : "";
+    var field = input.closest ? input.closest(".share-url") : input.parentNode;
+    if (field) field.hidden = !link;
+    input.value = link ? absolute(link) : "";
+  }
   function showDialog(modal) {
     if (typeof modal.showModal === "function") {
       if (!modal.open) modal.showModal();
@@ -5103,6 +5610,7 @@
     }
   }
   function open(modal) {
+    syncURLBox(modal);
     if (modal.open) return;
     if (typeof document !== "undefined" && document.body && modal.parentNode !== document.body && typeof document.body.appendChild === "function") {
       modal.setAttribute("data-hoisted", "1");
@@ -5293,6 +5801,7 @@
         closeDialog(box);
         return;
       }
+      if (t.matches && t.matches("[data-share-url]")) { t.select(); return; }
       var img = box.querySelector("img[data-share-src]");
       var linkBtn = t.closest("[data-share-copy-link]");
       if (linkBtn) {
@@ -5382,22 +5891,36 @@
     eft: {
       items: [
         "[Ishtar, C3 Ratting Standard]",
-        "Multispectrum Shield Hardener II x2",
-        "Dread Guristas Warp Scrambler x1",
-        "50MN Quad LiF Restrained Microwarpdrive x1",
-        "Medium Micro Jump Drive x1",
-        "Ishtar Blueprint [BPC, ME 10, TE 20, 5 runs]",
-        "Gravid Damage Control II"
+        "Damage Control II",
+        "Drone Damage Amplifier II",
+        "Drone Damage Amplifier II",
+        "Drone Damage Amplifier II",
+        "",
+        "50MN Quad LiF Restrained Microwarpdrive",
+        "Multispectrum Shield Hardener II",
+        "Multispectrum Shield Hardener II",
+        "Medium Micro Jump Drive",
+        "",
+        "Ogre II x5",
+        "Hobgoblin II x5"
       ].join("\n"),
-      exclude: "Warp Disruptor II x1"
+      exclude: ""
+    },
+    bpc: {
+      items: [
+        "Ishtar Blueprint (BPC, ME 2, TE 4, 4 runs)",
+        "Gravid Damage Control II",
+        "Multispectrum Shield Hardener II x2",
+        "Dread Guristas Warp Scrambler x1"
+      ].join("\n"),
+      exclude: ""
     },
     moon: {
       items: [
-        "Tritanium x 1,000,000",
-        "Pyerite 250000",
-        "Xenotime 4500",
-        "Monazite 3200",
-        "X-Large Ancillary Shield Booster x2"
+        "Xenotime 28%",
+        "Monazite 22%",
+        "Sylvite 30%",
+        "Bitumens 20%"
       ].join("\n"),
       exclude: ""
     }
@@ -5463,6 +5986,97 @@
   recount();
   syncBadge();
   syncPresets();
+})();
+
+// Escape closes a console's open inspector drawer (layout.css), the
+// same as its close link: only while that link shows (the drawer
+// forms; side by side it is hidden and there is nothing to close),
+// and never while typing, in a dialog or with a popover open.
+(function () {
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape" || ev.defaultPrevented) return;
+    var t = ev.target;
+    if (t && t.closest && t.closest("input, textarea, select, [contenteditable], dialog")) return;
+    if (document.querySelector("dialog[open], :popover-open")) return;
+    var close = document.querySelector('.l-console[data-depth="2"] .l-pane--insp .l-close');
+    if (!close || !close.checkVisibility()) return;
+    ev.preventDefault();
+    close.click();
+  });
+})();
+
+// The appraisal basis switch: a result priced under every basis
+// (data-ap-basis-switch on its re-price select) swaps its line
+// figures, tiers, total, highlighted card, basis sentence and hub
+// strip in place when the basis changes, with no reprice. The hub
+// pills then re-price under the chosen basis. "Re-price as New"
+// still posts for fresh prices; without JavaScript the select simply
+// rides that post.
+(function () {
+  var stored = new WeakMap();
+  document.addEventListener("change", function (ev) {
+    var sel = ev.target && ev.target.closest ? ev.target.closest("[data-ap-basis-switch]") : null;
+    if (!sel) return;
+    var root = sel.closest(".ap-right") || document;
+    var mode = sel.value;
+    var initial = "";
+    for (var i = 0; i < sel.options.length; i++) {
+      if (sel.options[i].defaultSelected) initial = sel.options[i].value;
+    }
+    root.querySelectorAll("[data-ap-row]").forEach(function (row) {
+      ["unit", "value", "tier"].forEach(function (part) {
+        var el = row.querySelector("[data-ap-" + part + "]");
+        if (!el) return;
+        if (!stored.has(el)) stored.set(el, el.innerHTML);
+        if (mode === initial) {
+          el.innerHTML = stored.get(el);
+          return;
+        }
+        var key = { unit: "data-u-", value: "data-v-", tier: "data-t-" }[part] + mode;
+        var text = row.getAttribute(key);
+        if (part === "tier") {
+          if (text) el.textContent = text;
+        } else {
+          el.textContent = text || "\u2014";
+        }
+      });
+    });
+    var total = "";
+    var basisText = "";
+    var label = "";
+    root.querySelectorAll("[data-ap-card]").forEach(function (card) {
+      var on = card.getAttribute("data-ap-card") === mode;
+      card.classList.toggle("hero", on);
+      if (on) {
+        var cv = card.querySelector(".ap-cv");
+        total = cv ? cv.textContent : "";
+        basisText = card.getAttribute("data-ap-text") || "";
+        var ck = card.querySelector(".ap-ck span");
+        label = ck ? ck.textContent : "";
+      }
+    });
+    var tf = root.querySelector("[data-ap-total]");
+    if (tf && total) tf.textContent = total;
+    var bt = root.querySelector("[data-ap-basis-text]");
+    if (bt && basisText) bt.textContent = basisText;
+    var pills = root.querySelectorAll("[data-ap-hub]");
+    pills.forEach(function (pill) {
+      var t = pill.getAttribute("data-ht-" + mode);
+      if (!t) return;
+      var tot = pill.querySelector("[data-ap-hub-total]");
+      var dl = pill.querySelector("[data-ap-hub-delta]");
+      if (tot) tot.textContent = t + " ISK";
+      if (dl) {
+        var d = pill.getAttribute("data-hd-" + mode);
+        dl.textContent = d ? "(" + d + ")" : "";
+      }
+    });
+    var hl = root.querySelector("[data-ap-hub-label]");
+    if (hl && pills.length && label) hl.textContent = label + " at each hub:";
+    root.querySelectorAll("[data-ap-mode-field]").forEach(function (f) {
+      f.value = mode;
+    });
+  });
 })();
 
 // The appraisal bench on phones (mobile pass 2): a segmented
@@ -5676,6 +6290,9 @@
   function show(fig) {
     var pop = fig.querySelector(".spark-pop");
     if (!pop) return;
+    // A noted price carries its note as the title for JS off; the
+    // layer shows it here, so the native tooltip would only repeat it.
+    if (fig.hasAttribute("title")) fig.removeAttribute("title");
     var l = ensure();
     l.innerHTML = pop.innerHTML;
     l.className = pop.getAttribute("data-layer") || "";
@@ -5780,11 +6397,17 @@
           var name = document.createElement("span");
           name.className = "status-row-name";
           name.textContent = row.name;
-          var state = document.createElement("span");
-          state.className = "status-rows-state st-" + row.state;
-          state.textContent = row.text;
+          var age = document.createElement("span");
+          age.className = "status-row-age st-" + row.state;
+          age.textContent = row.age || row.text;
           li.appendChild(name);
-          li.appendChild(state);
+          li.appendChild(age);
+          if (row.detail) {
+            var detail = document.createElement("span");
+            detail.className = "status-row-detail";
+            detail.textContent = row.detail;
+            li.appendChild(detail);
+          }
           rowsBody.appendChild(li);
         });
         note.textContent = data.note || "";
@@ -6163,6 +6786,18 @@
   }
   initChangelogExplorer();
   document.addEventListener("evesynapse:content-ready", initChangelogExplorer);
+
+  // Auto-submit GET filter forms when a select or checkbox changes so
+  // switching Rank by, ISK floor, Hub-only, or Sale mode updates right away.
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t || !t.matches) return;
+    if (!t.matches("select, input[type='checkbox'], input[type='radio']")) return;
+    var form = t.closest("form[data-auto-submit]");
+    if (!form) return;
+    if (typeof form.requestSubmit === "function") form.requestSubmit();
+    else form.submit();
+  });
 
   window.esLive = { mark: mark, settle: settle, drop: drop, reset: reset, flash: flash, pill: pill, stream: stream, seen: seen, retime: retime };
 })();

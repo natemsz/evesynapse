@@ -39,6 +39,7 @@ import (
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
 	"evesynapse/internal/marketwire"
+	"evesynapse/internal/pricing"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -136,7 +137,7 @@ func (app *Application) apiRegion(ctx context.Context, raw string) (int64, bool)
 		return defaultMarketRegion, true
 	}
 	id, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil || id <= 0 {
+	if err != nil || id <= 0 || nonMarketRegion(id) {
 		return 0, false
 	}
 	if _, ok := app.marketRegionName(ctx, id); ok {
@@ -203,52 +204,89 @@ func (app *Application) handleMarketAPIPrices(w http.ResponseWriter, r *http.Req
 		writeMarketAPIError(w, http.StatusBadRequest, "bad_types", "Send types=1,2,3: one to 200 type ids.")
 		return
 	}
-	packs, err := app.loadStatPacks(ctx, region, types)
+	itemPrices, err := app.GetItemPrices(ctx, region, types)
 	if err != nil {
 		logging.Errorf("market api: prices: %v", err)
 		writeMarketAPIError(w, http.StatusServiceUnavailable, "unavailable", "Try again shortly.")
 		return
 	}
-	now := time.Now()
+	packs, _ := app.loadStatPacks(ctx, region, types)
+	moves := make(map[int64]db.ListMarketValueMovesForTypesRow, len(types))
+	if rows, err := app.queries.ListMarketValueMovesForTypes(ctx, db.ListMarketValueMovesForTypesParams{RegionID: region, TypeIds: types}); err != nil {
+		logging.Errorf("market api: value moves: %v", err)
+	} else {
+		for _, m := range rows {
+			moves[m.TypeID] = m
+		}
+	}
 	out := make([]marketwire.TypePrice, 0, len(types))
 	for _, id := range types {
-		p := packs[id]
 		tp := marketwire.TypePrice{TypeID: id, RegionID: region}
-		if p == nil {
-			out = append(out, tp)
-			continue
-		}
-		for _, side := range []struct {
-			mode string
-			dst  **marketwire.Price
-		}{{module.AppraisalModeSell, &tp.Sell}, {module.AppraisalModeBuy, &tp.Buy}} {
-			if pr := resolveAppraisalPriceMode(p.Own, p.Estimate, p.Fallback, now, side.mode); pr.ok {
-				wp := &marketwire.Price{Value: pr.unit, Tier: pr.tier, AsOf: pr.asOf.UTC()}
-				if p.FromGlobal && module.IsTypicalTier(pr.tier) {
-					wp.SourceRegionID = globalMarketRegion
-				}
-				*side.dst = wp
+		if ip, ok := itemPrices[id]; ok {
+			tp.RawBestBuy = ip.RawBestBuy
+			tp.RawBestSell = ip.RawBestSell
+			tp.BestBuy = ip.BidBest
+			tp.BestSell = ip.AskBest
+			tp.FlowAlpha = ip.FlowAlpha
+			tp.DailyVolume14d = ip.DailyVolume14d
+			tp.Confidence = ip.Confidence
+			tp.Source = ip.Source
+			tp.Evidence = ip.Evidence
+			tp.Samples = ip.Samples
+			tp.NoMarket = ip.NoMarket
+			tp.Seeded = ip.Seeded
+			tp.BuySideEmpty = pricing.BuySideEmpty(ip)
+			var srcReg int64
+			if int64(ip.RegionID) != 0 && int64(ip.RegionID) != region {
+				srcReg = int64(ip.RegionID)
+			}
+			// sell and buy are the executable prices at the hub (the
+			// engine's Ask and Bid), never its blended references.
+			if ip.Ask > 0 {
+				tp.Sell = &marketwire.Price{Value: ip.Ask, Tier: pricingTierForItemPrice(ip, module.AppraisalModeSell), AsOf: ip.UpdatedAt.UTC(), SourceRegionID: srcReg}
+			}
+			if ip.Bid > 0 {
+				tp.Buy = &marketwire.Price{Value: ip.Bid, Tier: pricingTierForItemPrice(ip, module.AppraisalModeBuy), AsOf: ip.UpdatedAt.UTC(), SourceRegionID: srcReg}
+			}
+			if ip.Mark > 0 {
+				tp.Mark = &marketwire.Price{Value: ip.Mark, Tier: pricingTierForItemPrice(ip, module.AppraisalModeMark), AsOf: ip.UpdatedAt.UTC(), SourceRegionID: srcReg}
+			}
+			if um := ip.UnconstrainedMark(); um > 0 {
+				tp.MarkUnconstrained = &marketwire.Price{Value: um, Tier: pricingTierForItemPrice(ip, module.AppraisalModeMark), AsOf: ip.UpdatedAt.UTC(), SourceRegionID: srcReg}
 			}
 		}
-		if s := p.Own; s != nil {
+		if p := packs[id]; p != nil && p.Own != nil {
+			// The book sides: the hub's engine figures beside the
+			// region's order and unit counts from our sweep.
+			s := p.Own
+			ip := itemPrices[id]
 			tp.BookAsOf = s.UpdatedAt.UTC()
 			if s.SellOrders > 0 {
-				tp.BookSell = &marketwire.BookSide{Typical: s.TypicalSell, Average: s.SellAvg, Best: s.BestSell, Far: s.SellMax,
-					Edge5: s.SellP5, StdDev: s.SellStddev, Orders: s.SellOrders, Units: s.SellVolume}
+				tp.BookSell = &marketwire.BookSide{Best: ip.AskBest, Fill: ip.Ask, NearUnits: ip.AskNearVol, NearOrders: int64(ip.AskNearOrders),
+					Orders: s.SellOrders, Units: s.SellVolume}
 			}
 			if s.BuyOrders > 0 {
-				tp.BookBuy = &marketwire.BookSide{Typical: s.TypicalBuy, Average: s.BuyAvg, Best: s.BestBuy, Far: s.BuyMin,
-					Edge5: s.BuyP5, StdDev: s.BuyStddev, Orders: s.BuyOrders, Units: s.BuyVolume}
+				tp.BookBuy = &marketwire.BookSide{Best: ip.BidBest, Fill: ip.Bid, NearUnits: ip.BidNearVol, NearOrders: int64(ip.BidNearOrders),
+					Orders: s.BuyOrders, Units: s.BuyVolume}
+			}
+			mv := moves[id]
+			vol := s.Volatility30d
+			if !vol.Valid {
+				vol = mv.Swing30d
 			}
 			tp.Trend = &marketwire.Trend{
-				SellChange1d: nullPtr(s.SellChg1d), SellChange7d: nullPtr(s.SellChg7d), SellChange30d: nullPtr(s.SellChg30d),
-				BuyChange1d: nullPtr(s.BuyChg1d), BuyChange7d: nullPtr(s.BuyChg7d), BuyChange30d: nullPtr(s.BuyChg30d),
-				Volatility30d: nullPtr(s.Volatility30d), HistoryDays: s.HistoryDays, TradedPerDay30d: s.AvgDailyVolume30d,
+				ValueChange1d: nullPtr(mv.Chg1d), ValueChange7d: nullPtr(mv.Chg7d), ValueChange30d: nullPtr(mv.Chg30d),
+				AskChange1d: nullPtr(mv.AskChg1d), AskChange7d: nullPtr(mv.AskChg7d), AskChange30d: nullPtr(mv.AskChg30d),
+				BidChange1d: nullPtr(mv.BidChg1d), BidChange7d: nullPtr(mv.BidChg7d), BidChange30d: nullPtr(mv.BidChg30d),
+				Volatility30d: nullPtr(vol), MATrendPct: nullPtr(s.MaTrendPct), HoldDays: s.MoverHoldDays,
+				Signal: mv.Signal, VsValuePct: nullPtr(mv.VsValuePct), ValueBandPct: nullPtr(mv.ValueBand),
+				TradedAvg7d: s.TradedAvg7d, TradedAvg30d: s.TradedAvg30d,
+				HistoryDays: s.HistoryDays, TradedPerDay30d: s.AvgDailyVolume30d,
 			}
 		}
 		out = append(out, tp)
 	}
-	writeMarketAPIData(w, out, "Prices resolve in order: our own swept order book, our stored estimate, the labeled Fuzzwork fallback; a missing price is absent.")
+	writeMarketAPIData(w, out, "Prices resolve from our unified microstructure engine (region microstructure, hub microstructure, contract history, labeled 48h outside fallback, or build cost). Value change series track the unconstrained mark (mark_unconstrained); signals compare the credibility-weighted book price (book_price, fallback Mark) against VWAP (7d).")
 }
 
 func (app *Application) handleMarketAPIHistory(w http.ResponseWriter, r *http.Request) {
@@ -279,11 +317,15 @@ func (app *Application) handleMarketAPIHistory(w http.ResponseWriter, r *http.Re
 	}
 	out := make([]marketwire.HistoryDay, 0, len(rows))
 	for _, d := range rows {
-		out = append(out, marketwire.HistoryDay{Day: d.Day, TypicalSell: d.TypicalSell, TypicalBuy: d.TypicalBuy,
-			BestSell: d.BestSell, BestBuy: d.BestBuy, SellOrders: d.SellOrders, BuyOrders: d.BuyOrders,
-			SellUnits: d.SellVolume, BuyUnits: d.BuyVolume})
+		unconstrained := d.MarkUnconstrained
+		if unconstrained <= 0 {
+			unconstrained = d.Mark
+		}
+		out = append(out, marketwire.HistoryDay{Day: d.Day, HubBestSell: d.AskBest, HubBestBuy: d.BidBest, Value: d.Mark,
+			ValueUnconstrained: unconstrained,
+			SellOrders:         d.SellOrders, BuyOrders: d.BuyOrders, SellUnits: d.SellVolume, BuyUnits: d.BuyVolume})
 	}
-	writeMarketAPIData(w, out, "Daily rows from our own sweeps of the region's whole book; at most 90 rows per request.")
+	writeMarketAPIData(w, out, "Daily rows from our own sweeps: the hub's best sell and buy at the day's last sweep (recorded from December 2026 on), the estimated value's daily close, and the region's orders and units; at most 90 rows per request.")
 }
 
 func (app *Application) handleMarketAPIChanges(w http.ResponseWriter, r *http.Request) {
@@ -304,10 +346,11 @@ func (app *Application) handleMarketAPIChanges(w http.ResponseWriter, r *http.Re
 		valid = valid || k.key == kind
 	}
 	if !valid {
-		writeMarketAPIError(w, http.StatusBadRequest, "bad_kind", "kind is one of price_up, price_down, supply_down, spread_wide, or empty.")
+		writeMarketAPIError(w, http.StatusBadRequest, "bad_kind", "kind is one of price_up, price_down, supply_down, spread_wide, buy_gap, or empty.")
 		return
 	}
 	rows, err := app.queries.ListMarketChangesForRegion(ctx, db.ListMarketChangesForRegionParams{
+		RowLimit:  100,
 		RegionID:  region,
 		Since:     time.Now().UTC().AddDate(0, 0, -days+1).Format("2006-01-02"),
 		Kind:      kind,
@@ -351,9 +394,9 @@ func (app *Application) handleMarketAPIAppraise(w http.ResponseWriter, r *http.R
 	switch mode {
 	case "", module.AppraisalModeSell:
 		mode = module.AppraisalModeSell
-	case module.AppraisalModeBuy, module.AppraisalModeSplit:
+	case module.AppraisalModeBuy, module.AppraisalModeSplit, module.AppraisalModeMark:
 	default:
-		writeMarketAPIError(w, http.StatusBadRequest, "bad_mode", "mode is sell, buy or split.")
+		writeMarketAPIError(w, http.StatusBadRequest, "bad_mode", "mode is sell, buy, split or mark.")
 		return
 	}
 	lines := make([]module.AppraisalLine, 0, len(req.Lines))
@@ -431,13 +474,22 @@ func (app *Application) wantAbyssalPending(ctx context.Context, key apiKeyRef, a
 			known[item.ItemID] = true
 		}
 	}
+	// Only what could be a real mutated item may reach ESI.
+	screen := make([]module.AbyssalWant, len(cands))
+	for i, c := range cands {
+		screen[i] = module.AbyssalWant{ItemID: c.itemID, TypeID: c.typeID}
+	}
+	plausible := make(map[int64]bool, len(cands))
+	for _, w := range app.screenAbyssalWants(ctx, screen) {
+		plausible[w.ItemID] = true
+	}
 	keyLeft, globalLeft := -1, -1
 	for _, c := range cands {
 		if state, ok := wantState[c.itemID]; ok {
 			out[c.itemID] = state == abyssalWantPending
 			continue
 		}
-		if known[c.itemID] {
+		if known[c.itemID] || !plausible[c.itemID] {
 			continue
 		}
 		if keyLeft < 0 {
@@ -456,7 +508,7 @@ func (app *Application) wantAbyssalPending(ctx context.Context, key apiKeyRef, a
 		if keyLeft == 0 || globalLeft == 0 {
 			continue
 		}
-		if _, err := app.queries.AddAbyssalWant(ctx, db.AddAbyssalWantParams{ItemID: c.itemID, TypeID: c.typeID, KeyID: key.ID, RequestedAt: time.Now().UTC()}); err != nil {
+		if _, err := app.queries.AddAbyssalWant(ctx, db.AddAbyssalWantParams{ItemID: c.itemID, TypeID: c.typeID, KeyID: sql.NullInt64{Int64: key.ID, Valid: true}, Source: "api", RequestedAt: time.Now().UTC()}); err != nil {
 			logging.Errorf("market api: queue abyssal %d: %v", c.itemID, err)
 			continue
 		}
@@ -476,13 +528,16 @@ func (app *Application) wantAbyssal(ctx context.Context, key apiKeyRef, itemID, 
 	if _, err := app.queries.GetAbyssalItem(ctx, itemID); err == nil {
 		return "unpriced" // read already; the scoring pass has no estimate for it
 	}
+	if len(app.screenAbyssalWants(ctx, []module.AbyssalWant{{ItemID: itemID, TypeID: typeID}})) == 0 {
+		return "unpriced" // cannot be a real mutated item: no ESI call
+	}
 	if n, err := app.queries.CountAbyssalWantsSince(ctx, db.CountAbyssalWantsSinceParams{KeyID: key.ID, Since: time.Now().UTC().Add(-24 * time.Hour)}); err != nil || n >= apiAbyssalWantsPerKeyDay {
 		return "unpriced"
 	}
 	if n, err := app.queries.CountPendingAbyssalWants(ctx); err != nil || n >= apiAbyssalWantsPending {
 		return "unpriced"
 	}
-	if _, err := app.queries.AddAbyssalWant(ctx, db.AddAbyssalWantParams{ItemID: itemID, TypeID: typeID, KeyID: key.ID, RequestedAt: time.Now().UTC()}); err != nil {
+	if _, err := app.queries.AddAbyssalWant(ctx, db.AddAbyssalWantParams{ItemID: itemID, TypeID: typeID, KeyID: sql.NullInt64{Int64: key.ID, Valid: true}, Source: "api", RequestedAt: time.Now().UTC()}); err != nil {
 		logging.Errorf("market api: queue abyssal %d: %v", itemID, err)
 		return "unpriced"
 	}

@@ -29,11 +29,11 @@ func init() {
 	registerHomeWidget(homeWidgetDef{
 		ID: widgetMovers, Title: "Market Movers", Category: wcatMarket, Feature: "market_public",
 		Href:        "/market/trends/",
-		Description: "Volume-confirmed price movers at a trade hub, with settings for ISK move, spread profit, or raw % swings.",
+		Description: "Confirmed price trends at a trade hub, ranked by Move (σ), biggest ISK shift, or raw % swings.",
 		Default:     wSize{1, 2},
 		Forms: []homeWidgetForm{
 			{Name: "small", Sizes: "1x1", Says: "The top riser and top faller at the chosen trade hub."},
-			{Name: "tall", Sizes: "1x2 1x3", Says: "The top movers, each with its change, hub confirmation, and 30-day line."},
+			{Name: "tall", Sizes: "1x2 1x3", Says: "The top movers, each with its change, hub confirmation, and 7-day line."},
 			{Name: "medium", Sizes: "2x2 2x3", Says: "Risers and fallers side by side."},
 			{Name: "large", Sizes: "3x2 3x3", Says: "Risers, fallers and the most volatile side by side."},
 		},
@@ -41,11 +41,11 @@ func init() {
 			optChoice("region", "Trade hub", strconv.FormatInt(defaultMarketRegion, 10), regions...),
 			optChoice("show", "Show", "both", "both:Risers and fallers", "rising:Risers", "falling:Fallers", "volatile:Most volatile"),
 			withHint(optChoice("sort", "Rank by", moversSortConfirmed, sorts...),
-				"Volume-confirmed screens out thin spikes. Raw % move turns off all gates and shows warning signs."),
+				"Trend strength (σ) ranks confirmed trends by volatility-adjusted move. Raw % move skips volume checks and shows warning signs."),
 			withHint(optChoice("min_isk", "Minimum ISK traded/day", "auto", iskChoices...),
-				"7-day average daily ISK traded from regional history. Ignored for Raw % move."),
+				"7-day average daily ISK traded from regional history."),
 			withHint(optChoice("min_trades", "Minimum trades/day", strconv.FormatInt(defaultMoversMinTrades, 10), tradeChoices...),
-				"7-day average daily trade count from regional history. Ignored for Raw % move."),
+				"7-day average daily trade count from regional history."),
 		},
 		Build: buildMoversWidget,
 	})
@@ -59,33 +59,21 @@ type moverRow struct {
 	TypeID   int64
 	Name     string
 	Href     string
-	Price    string // the typical sell, short
+	Price    string // the value (Mark), short
 	Change   trendFigure
-	ChgName  string // what Change measures, moverChangeLabel
+	ChgName  string // what Change measures (moverChangeLabel)
 	Swing    string // the 30-day volatility, on the volatile list
 	Line     string // the stored 30-day line: polyline points in a 100 by 28 box
 	HubBadge string
 	HubTitle string
-	Meta     string // secondary figure (ISK traded/day, ISK move/day, spread profit/day, or swing)
+	Meta     string // secondary figure (Move sigma + ISK traded/day, ISK move/day, or swing)
 	Warn     string // raw % warning signs (low trades, widening spread, 1 hub only)
 }
 
-// moverChangeTraded reports whether a movers list's change column is
-// the traded 7-day vs 30-day median move (mover_chg_7v30: the
-// volume-confirmed and ISK move sorts) rather than the typical ask's
-// 7-day change (sell_chg_7d). One measure per list, never per row: a
-// row missing its list's measure shows a dash.
-func moverChangeTraded(sortBy string) bool {
-	return sortBy == moversSortConfirmed || sortBy == moversSortISKMove
-}
-
-// moverChangeLabel names a movers list's change column.
-func moverChangeLabel(sortBy string) string {
-	if moverChangeTraded(sortBy) {
-		return "Traded 7d vs 30d"
-	}
-	return "Typical ask, 7 days"
-}
+// moverChangeLabel names a movers list's change column: every sort ranks
+// and shows the value's move against its daily close 7 days back
+// (market_value_moves), one measure for every list and row.
+const moverChangeLabel = "Value, 7 days"
 
 // moversWidgetView is what the Market Movers forms draw.
 type moversWidgetView struct {
@@ -134,13 +122,7 @@ func buildMoversWidget(ctx context.Context, app *Application, in *widgetInput) a
 			minTrades = n
 		}
 	}
-	rawMode := sortBy == moversSortRawPct
-	effectiveMinISK := minISK
-	effectiveMinTrades := minTrades
-	if rawMode {
-		effectiveMinISK = 0
-		effectiveMinTrades = 0
-	}
+	// The activity floors apply in every sort, raw % included.
 
 	trendsHref := "/market/trends/?region=" + strconv.FormatInt(regionID, 10) +
 		"&sort=" + sortBy + "&minisk=" + minISKParam + "&mintrades=" + strconv.FormatInt(minTrades, 10)
@@ -154,20 +136,20 @@ func buildMoversWidget(ctx context.Context, app *Application, in *widgetInput) a
 		},
 	}
 
-	traded := moverChangeTraded(sortBy)
-	chgName := moverChangeLabel(sortBy)
+	chgName := moverChangeLabel
 	read := func(mode string) []moverRow {
+		modeSort := sortBy
 		period := int32(7)
 		if mode == "volatile" {
 			period = 0
 		}
 		rows, err := app.queries.ListRankedMarketMovers(ctx, db.ListRankedMarketMoversParams{
 			RegionID:  regionID,
-			SortBy:    sortBy,
+			SortBy:    modeSort,
 			Mode:      mode,
 			Period:    period,
-			MinIsk:    float64(effectiveMinISK),
-			MinTrades: float64(effectiveMinTrades),
+			MinIsk:    float64(minISK),
+			MinTrades: float64(minTrades),
 			RowCap:    moversWidgetRows,
 		})
 		if err != nil {
@@ -176,32 +158,39 @@ func buildMoversWidget(ctx context.Context, app *Application, in *widgetInput) a
 		}
 		out := make([]moverRow, 0, len(rows))
 		for _, r := range rows {
-			chgFig := newTrendFigure(r.SellChg7d)
-			if traded {
-				chgFig = newTrendFigure(r.MoverChg7v30)
-			}
+			chgFig := newTrendFigure(r.Chg7d)
 			hubBadge, hubTitle := hubConfirmBadge(r.ConfirmedHubs)
+			line := r.Spark30d
+			if mode != "volatile" && r.Spark7d != "" {
+				line = r.Spark7d
+			}
 			row := moverRow{
 				TypeID:   r.TypeID,
 				Name:     app.typeNameOrID(ctx, r.TypeID),
 				Href:     "/market/?type=" + strconv.FormatInt(r.TypeID, 10) + "&region=" + strconv.FormatInt(regionID, 10),
-				Price:    iskCompact(r.TypicalSell),
+				Price:    iskCompact(moverDisplayValue(r.Value, r.MarkUnconstrained)),
 				Change:   chgFig,
 				ChgName:  chgName,
-				Line:     r.SellSpark30d,
+				Line:     line,
 				HubBadge: hubBadge,
 				HubTitle: hubTitle,
 			}
-			if r.Volatility30d.Valid {
-				row.Swing = strconv.FormatFloat(r.Volatility30d.Float64, 'f', 1, 64) + "%"
+			if r.Swing30d.Valid {
+				row.Swing = strconv.FormatFloat(r.Swing30d.Float64, 'f', 1, 64) + "%"
 			}
-			switch sortBy {
+			switch modeSort {
 			case moversSortConfirmed:
-				row.Meta = iskCompact(r.IskTraded7d) + "/d"
+				if mode != "volatile" && r.Score > 0 {
+					row.Meta = strconv.FormatFloat(r.Score, 'f', 1, 64) + "σ · " + iskCompact(r.IskTraded7d) + "/d"
+				} else {
+					row.Meta = iskCompact(r.IskTraded7d) + "/d"
+				}
 			case moversSortISKMove:
-				row.Meta = "move " + iskCompact(r.IskMove7d) + "/d"
-			case moversSortSpreadProfit:
-				row.Meta = "profit " + iskCompact(r.DailySpreadProfit) + "/d"
+				if mode == "volatile" {
+					row.Meta = "swing " + iskCompact(r.Score) + "/d"
+				} else {
+					row.Meta = "move " + iskCompact(r.IskMove7d) + " (7d)"
+				}
 			default:
 				var flags []string
 				if r.AvgOrders7d < float64(defaultMoversMinTrades) {
@@ -248,13 +237,19 @@ func buildMoversWidget(ctx context.Context, app *Application, in *widgetInput) a
 
 	switch sortBy {
 	case moversSortConfirmed:
-		v.Note = "Volume-confirmed traded 7d vs 30d moves in " + region + " (at least " + iskCompact(float64(effectiveMinISK)) + " ISK/d, " + strconv.FormatInt(effectiveMinTrades, 10) + " trades/d)."
+		if show == "volatile" {
+			v.Note = "Trusted two-sided markets ranked by 30-day volatility in " + region + " (at least " + iskCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d)."
+		} else {
+			v.Note = "Confirmed 7-day trends ranked by Move (σ) in " + region + " (at least " + iskCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d)."
+		}
 	case moversSortISKMove:
-		v.Note = "Ranked by daily ISK move in " + region + ", traded 7d vs 30d (at least " + iskCompact(float64(effectiveMinISK)) + " ISK/d, " + strconv.FormatInt(effectiveMinTrades, 10) + " trades/d)."
-	case moversSortSpreadProfit:
-		v.Note = "Ranked by daily spread profit in " + region + ", typical ask over 7 days (at least " + iskCompact(float64(effectiveMinISK)) + " ISK/d, " + strconv.FormatInt(effectiveMinTrades, 10) + " trades/d)."
+		if show == "volatile" {
+			v.Note = "Ranked by daily ISK swing of the estimated value in " + region + " (at least " + iskCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d)."
+		} else {
+			v.Note = "Ranked by 7-day ISK shift of the estimated value in " + region + " (at least " + iskCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d)."
+		}
 	default:
-		v.Note = "Typical ask change over 7 days in " + region + " (all gates off; warning signs shown)."
+		v.Note = "Estimated value change over 7 days in " + region + " (at least " + iskCompact(float64(minISK)) + " ISK/d, " + strconv.FormatInt(minTrades, 10) + " trades/d; warning signs shown)."
 	}
 	return v
 }

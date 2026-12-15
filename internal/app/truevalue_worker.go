@@ -3,16 +3,21 @@ package app
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	json "github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
+	"math"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"evesynapse/internal/buildplan"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/pricing"
 )
 
 // ---------------------------------------------------------------------------
@@ -91,6 +96,7 @@ type tvPassState struct {
 type tvCorpusContract struct {
 	id        int64
 	regionID  int64
+	issuerID  int64 // for the undercut-relist test on its observation
 	price     float64
 	firstSeen time.Time
 	lastSeen  time.Time
@@ -108,6 +114,32 @@ const (
 	tvSampleFulfilled = "fulfilled"
 	tvSampleVanished  = "vanished"
 	tvSampleListing   = "listing"
+	// tvSampleRetiredAsks is the source of the retired contract-ask
+	// median (its own side query, outside these tiers); a pass clears
+	// any row still carrying it that the tiers do not price again.
+	tvSampleRetiredAsks = "contract_asks"
+
+	// tvEvidenceOnlyMinListings: a contract-only item has no build cost
+	// to band its samples against, so its live asks alone price it
+	// only on at least this many listings. Sales tiers keep the usual
+	// two (estimatedSellTiered).
+	tvEvidenceOnlyMinListings = 5
+
+	// Blueprint vanished observations stay for 90 days (non-blueprint
+	// observations stay at tvEvidenceRetention = 240 days).
+	tvBPEvidenceRetention = 90 * 24 * time.Hour
+	tvBPObsCursorKind     = "true_value_bp_obs_cursor"
+
+	// Hourly unified blueprint pricing pass: ranks confirmed sales (min 2),
+	// likely sales (min 5), and contract asks (min 5, 7d vanished window),
+	// keeping stale rows up to 30 days with their original stamp.
+	tvBPPriceStampKind  = "true_value_blueprint_prices"
+	tvBPPriceRefreshAge = time.Hour
+	tvBPAskWindow       = 7 * 24 * time.Hour
+	tvBPAskKeepFor      = 30 * 24 * time.Hour
+	tvBPMinConfirmed    = 2
+	tvBPMinLikely       = 5
+	tvBPMinAsk          = 5
 )
 
 // tvContractSample is one clean contract observation of a
@@ -125,13 +157,12 @@ type tvContractSample struct {
 	contractID int64
 }
 
-// tvSampleWindow is how long a sample stays meaningful
-// for the TIERED estimate (thin non-ship types): contracts
-// turn over fast, and a fortnight holds several turnovers
-// of the corpus. Ship evidence is not cut
-// off at this window -- the learned fit weights age
-// instead (tvSampleWeight) -- and is kept to
-// tvEvidenceRetention.
+// tvSampleWindow is how stale a live blueprint ask may be
+// (tvRuleBlueprint). No other evidence is cut off at a window:
+// thin types, contract-only items and ships weight samples by
+// age (tvSampleWeight) out to tvEvidenceRetention, and a type's
+// last verified estimate is carried when its evidence ages out
+// (schema 219).
 const tvSampleWindow = 14 * 24 * time.Hour
 
 // tvEvidenceRetention bounds how long evidence is KEPT --
@@ -265,6 +296,8 @@ func (app *Application) refreshTrueValues(ctx context.Context) {
 	// contract only for a while), contracts that left the live
 	// set leave the cache, and types whose corpus gained a
 	// contract are queued to be mined again.
+	app.syncBlueprintObservations(ctx, now)
+	app.refreshBlueprintPrices(ctx, now)
 	app.probeContractExits(ctx, now)
 	app.refreshTVCorpusLive(ctx)
 	app.noteTVCorpusArrivals(ctx)
@@ -295,23 +328,48 @@ func (app *Application) refreshTrueValues(ctx context.Context) {
 		return // no guide yet: nothing honest to price from
 	}
 
-	// The Forge's swept stats are the input price book, in the
-	// house order's market tiers: a type's worth there (schema 201),
-	// else, behind the stored estimate, its best sell.
+	// The input price book is the unified engine's ItemPrice for The
+	// Forge (Global PLEX included): Mark, else, behind the stored
+	// estimate, Sell. Only the market's own rows count here; the
+	// engine's fallback rows are this pass's own estimates and build
+	// costs (read from true_values below) or an outside fallback, which
+	// is never a build input.
+	marketSell := tvMarketSell{worth: make(map[int64]float64), bestSell: make(map[int64]float64)}
+	hasMarketPrice := make(map[int64]bool)
+	forgeMarket := false
+	for typeID, ip := range app.GetAllForgeItemPrices(ctx) {
+		if ip.Source != pricing.SourceRegionMicrostructure && ip.Source != pricing.SourceHubMicrostructure {
+			continue
+		}
+		if int64(ip.RegionID) == defaultMarketRegion {
+			forgeMarket = true
+		}
+		if ip.Mark > 0 {
+			marketSell.worth[typeID] = ip.Mark
+			hasMarketPrice[typeID] = true
+		}
+		if ip.AskBest > 0 {
+			marketSell.bestSell[typeID] = ip.AskBest
+			hasMarketPrice[typeID] = true
+		}
+	}
+	// No Forge market row yet (a new install, or a table only the
+	// Global sweep has reached): every contract item would look
+	// contract-only and every build would lack its inputs. The pass
+	// waits, unrecorded, and runs once the Forge sweep lands.
+	if !forgeMarket {
+		logging.Debugf("true values: waiting for The Forge's market prices")
+		return
+	}
+	// How liquid a type is (thin or not) still reads the swept stats'
+	// daily volume: a volume, not a price.
 	statsRows, err := app.queries.ListMarketRegionStatsByRegion(ctx, defaultMarketRegion)
 	if err != nil {
 		logging.Errorf("true values: forge stats: %v", err)
 		return
 	}
-	marketSell := tvMarketSell{worth: make(map[int64]float64, len(statsRows)), bestSell: make(map[int64]float64, len(statsRows))}
 	dailyVolume := make(map[int64]float64, len(statsRows))
 	for _, row := range statsRows {
-		if row.Worth.Valid && row.Worth.Float64 > 0 {
-			marketSell.worth[row.TypeID] = row.Worth.Float64
-		}
-		if row.BestSell > 0 {
-			marketSell.bestSell[row.TypeID] = row.BestSell
-		}
 		dailyVolume[row.TypeID] = row.AvgDailyVolume
 	}
 
@@ -343,18 +401,15 @@ func (app *Application) refreshTrueValues(ctx context.Context) {
 	// back from the observation table.
 	priceOf := tvStoredPricerFrom(marketSell, existing)
 	vanished := make(map[int64][]tvContractSample)
-	if rows, err := app.queries.ListTVVanishedSamplesSince(ctx, sql.NullTime{Time: now.Add(-tvEvidenceRetention), Valid: true}); err == nil {
+	if rows, err := app.queries.ListTVObservationSamples(ctx, db.ListTVObservationSamplesParams{
+		// Every stored exit: the purge already keeps confirmed sales
+		// and each type's newest 15 however old (schema 219), and the
+		// rules' windows and age weights decide what counts.
+		Blueprints: false, VanishedSince: time.Time{}, IncludeLive: false, AsOf: now,
+	}); err == nil {
 		for _, row := range rows {
-			if row.VanishedAt.Valid {
-				// A listing ESI confirmed accepted is a recorded
-				// sale (pub_contracts_sales.go), not a likely one.
-				source := tvSampleVanished
-				if row.Sold {
-					source = tvSampleFulfilled
-				}
-				vanished[row.TypeID] = append(vanished[row.TypeID], tvContractSample{
-					price: row.SamplePrice, at: row.VanishedAt.Time, source: source, contractID: row.ContractID,
-				})
+			if s, ok := tvObservationSample(row); ok {
+				vanished[row.TypeID] = append(vanished[row.TypeID], s)
 			}
 		}
 	} else {
@@ -419,6 +474,23 @@ func (app *Application) refreshTrueValues(ctx context.Context) {
 			evidenceTypes = append(evidenceTypes, id)
 		}
 	}
+	// Contract-only items: types public contracts carry that no
+	// blueprint makes and no market we sweep prices (SKINs, keys,
+	// cards). Like the evidence-only hulls they join the subject set,
+	// so the corpus miner and the observation store follow their
+	// contracts, and they are priced from that evidence alone below.
+	var contractOnly []int64
+	if ids, err := app.queries.ListTVContractOnlyCandidates(ctx); err == nil {
+		for _, id := range ids {
+			if _, made := graph.byProduct[id]; made || graph.shipsAll[id] || hasMarketPrice[id] {
+				continue
+			}
+			thinSubjects[id] = true
+			contractOnly = append(contractOnly, id)
+		}
+	} else {
+		logging.Errorf("true values: contract-only candidates: %v", err)
+	}
 
 	mined, waiting := app.mineTVCorpus(ctx, thinSubjects, graph.shipsAll)
 	observed := make(map[int64]db.TrueValueContractObservation)
@@ -472,9 +544,8 @@ func (app *Application) refreshTrueValues(ctx context.Context) {
 			// estimate is stored only when the evidence
 			// produces one -- never the build cost standing
 			// in for a price.
-			samples := freshContractSamples(listings, now)
-			samples = append(samples, freshContractSamples(vanished[typeID], now)...)
-			samples = append(samples, freshContractSamples(st.fulfilled[typeID], now)...)
+			samples := append(retainedContractSamples(listings, now), vanished[typeID]...)
+			samples = append(samples, st.fulfilled[typeID]...)
 			samples = dedupeSamplesByContract(samples)
 			var inBand []tvContractSample
 			for _, s := range samples {
@@ -482,7 +553,7 @@ func (app *Application) refreshTrueValues(ctx context.Context) {
 					inBand = append(inBand, s)
 				}
 			}
-			est, source, count, ok := estimatedSellTiered(inBand)
+			est, source, count, ok := rankContractEvidence(inBand, tvRuleBuilt, now)
 			if !ok {
 				count, source = len(samples), ""
 			}
@@ -490,6 +561,7 @@ func (app *Application) refreshTrueValues(ctx context.Context) {
 			row.SellSource = source
 			if ok {
 				row.EstSell = sql.NullFloat64{Float64: est, Valid: true}
+				row.EstEvidenceAt = sql.NullTime{Time: newestSampleAt(inBand, source), Valid: true}
 			}
 		}
 		rows = append(rows, row)
@@ -503,8 +575,59 @@ func (app *Application) refreshTrueValues(ctx context.Context) {
 			thinCosts[typeID] = row.BuildCost
 		}
 	}
-	rows = append(rows, app.priceThinShips(ctx, pendingShips, evidenceTypes, thinSubjects, thinCosts, vanished, graph, listingsOf, now)...)
-	written := app.storeTrueValues(ctx, rows, existing, now)
+	shipRows, noBuildFallback := app.priceThinShips(ctx, pendingShips, evidenceTypes, thinSubjects, thinCosts, vanished, graph, listingsOf, now)
+	rows = append(rows, shipRows...)
+	// Contract-only items, from their contract evidence in the same
+	// tiers as every thin type: recorded sales, then likely sales, then
+	// live asks (only on tvEvidenceOnlyMinListings of them).
+	for _, typeID := range contractOnly {
+		listings, ok := listingsOf(typeID)
+		if !ok {
+			continue // its row waits for its corpus to be mined
+		}
+		samples := append(retainedContractSamples(listings, now), vanished[typeID]...)
+		samples = dedupeSamplesByContract(samples)
+		row := db.TrueValue{TypeID: typeID, ComputedAt: now, ProfileVersion: trueValueProfileVersion}
+		est, source, count, ok := rankContractEvidence(samples, tvRuleContractOnly, now)
+		if !ok {
+			if e, src, n, sold := rankContractEvidence(samples, tvRuleAnySale, now); sold {
+				est, source, count, ok = e, src, n, true
+			}
+		}
+		row.SellSamples = int64(count)
+		row.SellSource = source
+		if ok {
+			row.EstSell = sql.NullFloat64{Float64: est, Valid: true}
+			row.EstEvidenceAt = sql.NullTime{Time: newestSampleAt(samples, source), Valid: true}
+		}
+		rows = append(rows, row)
+	}
+	// Rows this pass did not price again lose their estimate when
+	// nothing prices them from contracts any more: rows the retired
+	// contract-ask median wrote, and contract-only types that have
+	// since gained a market price (the market prices them now).
+	priced := make(map[int64]bool, len(rows))
+	for _, row := range rows {
+		priced[row.TypeID] = true
+	}
+	for typeID, old := range existing {
+		if priced[typeID] {
+			continue
+		}
+		_, made := graph.byProduct[typeID]
+		gainedMarket := old.EstSell.Valid && !made && !graph.shipsAll[typeID] && hasMarketPrice[typeID]
+		if old.SellSource == tvSampleRetiredAsks || gainedMarket {
+			rows = append(rows, db.TrueValue{TypeID: typeID, ComputedAt: now, ProfileVersion: trueValueProfileVersion})
+		}
+	}
+	// Proof is never cleared for age alone (schema 219): a type that is
+	// still thin or contract-only and whose evidence produced no
+	// estimate this pass keeps its last verified one, with the time of
+	// the evidence behind it. Newer evidence replaces it; a type that
+	// gained a real market drops it (the market prices it now).
+	carryVerifiedEstimates(rows, existing, thinSubjects)
+	written := app.storeTrueValues(ctx, rows, existing, noBuildFallback, now)
+	app.snapshotTrueValuesDaily(ctx, now)
 	app.storeTVObservations(ctx, observed)
 	if waiting == 0 {
 		st.fingerprint = fingerprint
@@ -669,7 +792,7 @@ func (app *Application) readTVCorpus(ctx context.Context, typeID int64) ([]*tvCo
 	for _, row := range rows {
 		if cur == nil || cur.id != row.ContractID {
 			cur = &tvCorpusContract{
-				id: row.ContractID, regionID: row.RegionID, price: row.Price,
+				id: row.ContractID, regionID: row.RegionID, issuerID: row.IssuerID, price: row.Price,
 				firstSeen: row.FirstSeen, lastSeen: row.LastSeen, expiresAt: row.DateExpired,
 			}
 			out = append(out, cur)
@@ -682,7 +805,7 @@ func (app *Application) readTVCorpus(ctx context.Context, typeID int64) ([]*tvCo
 // storeTrueValues writes the rows whose values differ from the
 // stored ones, in one statement per batch, and returns how
 // many it wrote. An unchanged row keeps its stored stamp.
-func (app *Application) storeTrueValues(ctx context.Context, rows []db.TrueValue, existing map[int64]db.TrueValue, now time.Time) int {
+func (app *Application) storeTrueValues(ctx context.Context, rows []db.TrueValue, existing map[int64]db.TrueValue, noBuildFallback map[int64]bool, now time.Time) int {
 	const batch = 1000
 	written := 0
 	var p db.UpsertTrueValuesParams
@@ -708,12 +831,53 @@ func (app *Application) storeTrueValues(ctx context.Context, rows []db.TrueValue
 		p.HasEsts = append(p.HasEsts, row.EstSell.Valid)
 		p.SellSamples = append(p.SellSamples, row.SellSamples)
 		p.SellSources = append(p.SellSources, row.SellSource)
+		p.EvidenceAts = append(p.EvidenceAts, row.EstEvidenceAt.Time)
+		p.HasEvidenceAts = append(p.HasEvidenceAts, row.EstEvidenceAt.Valid)
 		app.noteStatPackTrueValue(row)
 		if len(p.TypeIds) == batch {
 			flush()
 		}
 	}
 	flush()
+	if written > 0 {
+		app.trueValuesMu.Lock()
+		app.trueValuesCache = nil
+		app.trueValuesMu.Unlock()
+		app.clearStaleContractHistoryPrices(ctx)
+	}
+	if len(noBuildFallback) > 0 {
+		ids := make([]int64, 0, len(noBuildFallback))
+		for id := range noBuildFallback {
+			ids = append(ids, id)
+		}
+		app.deleteBuildCostItemPrices(ctx, ids)
+	}
+	// One-way materialization into market_item_prices (contract_history and
+	// build_cost fallbacks); never clobbers fresh region_microstructure rows.
+	var fallbackItems []pricing.ItemPrice
+	for _, row := range rows {
+		ts := row.ComputedAt
+		if ts.IsZero() {
+			ts = now
+		}
+		if est, ok := storedEstimate(row); ok {
+			// An estimate's as-of is its newest evidence, so a carried
+			// estimate shows how old its proof is (schema 219).
+			if row.EstEvidenceAt.Valid && !row.EstEvidenceAt.Time.IsZero() {
+				ts = row.EstEvidenceAt.Time
+			}
+			cp := pricing.FromContractHistory(int32(defaultMarketRegion), int32(row.TypeID), est, ts)
+			cp.Evidence = tvEvidenceLevel(row.SellSource)
+			fallbackItems = append(fallbackItems, cp)
+		} else if row.BuildCost > 0 && !noBuildFallback[row.TypeID] {
+			fallbackItems = append(fallbackItems, pricing.FromBuildCost(int32(defaultMarketRegion), int32(row.TypeID), row.BuildCost, ts))
+		}
+	}
+	if len(fallbackItems) > 0 {
+		if err := app.materializeFallbackItemPrices(ctx, defaultMarketRegion, fallbackItems, now); err != nil {
+			logging.Errorf("true values: materialize item prices: %v", err)
+		}
+	}
 	return written
 }
 
@@ -722,7 +886,152 @@ func (app *Application) storeTrueValues(ctx context.Context, rows []db.TrueValue
 func tvRowChanged(old, row db.TrueValue) bool {
 	return old.BuildCost != row.BuildCost || old.EstSell != row.EstSell ||
 		old.SellSamples != row.SellSamples || old.SellSource != row.SellSource ||
-		old.ProfileVersion != row.ProfileVersion
+		old.ProfileVersion != row.ProfileVersion ||
+		old.EstEvidenceAt.Valid != row.EstEvidenceAt.Valid || !old.EstEvidenceAt.Time.Equal(row.EstEvidenceAt.Time)
+}
+
+// carryVerifiedEstimates keeps a type's last verified estimate when this
+// pass priced its row without one: the type is still a contract subject
+// (thinSubjects) and its stored estimate was verified by evidence. Rows
+// the retired contract-ask median wrote are not carried.
+func carryVerifiedEstimates(rows []db.TrueValue, existing map[int64]db.TrueValue, thinSubjects map[int64]bool) {
+	for i := range rows {
+		row := &rows[i]
+		if row.EstSell.Valid || !thinSubjects[row.TypeID] {
+			continue
+		}
+		old, ok := existing[row.TypeID]
+		if !ok || !old.EstSell.Valid || old.EstSell.Float64 <= 0 || old.SellSource == "" || old.SellSource == tvSampleRetiredAsks {
+			continue
+		}
+		row.EstSell = old.EstSell
+		row.SellSource = old.SellSource
+		row.SellSamples = old.SellSamples
+		row.EstEvidenceAt = old.EstEvidenceAt
+		if !row.EstEvidenceAt.Valid {
+			row.EstEvidenceAt = sql.NullTime{Time: old.ComputedAt, Valid: true}
+		}
+	}
+}
+
+// trueValuesDailyKeepDays is how long the daily true-value history is
+// kept, the same window as the market's daily stats.
+const trueValuesDailyKeepDays = 400
+
+// trueValuesDailySeedKind records the one rebuild of past days from the
+// stored contract observations (schema 219).
+const trueValuesDailySeedKind = "true_values_daily_seed_v1"
+
+// snapshotTrueValuesDaily writes today's estimate of every type that has
+// one into true_values_daily (unchanged days are not written again),
+// prunes days past the keep window, and seeds past days once.
+func (app *Application) snapshotTrueValuesDaily(ctx context.Context, now time.Time) {
+	day := now.UTC().Truncate(24 * time.Hour)
+	if _, err := app.queries.SnapshotTrueValuesDaily(ctx, day); err != nil {
+		logging.Errorf("true values: daily snapshot: %v", err)
+		return
+	}
+	if err := app.queries.PruneTrueValuesDaily(ctx, day.AddDate(0, 0, -trueValuesDailyKeepDays)); err != nil {
+		logging.Errorf("true values: prune daily: %v", err)
+	}
+	if app.regionSeedDue(ctx, trueValuesDailySeedKind, defaultMarketRegion) {
+		if err := app.seedTrueValuesDaily(ctx, day); err != nil {
+			logging.Errorf("true values: seed daily history: %v", err)
+			return
+		}
+		app.markRegionSeeded(ctx, trueValuesDailySeedKind, defaultMarketRegion)
+	}
+}
+
+// seedTrueValuesDaily rebuilds the days before today, back to the
+// evidence retention, for every type priced from contract evidence: each
+// day's estimate is the same tiered, age-weighted ranking the pass uses,
+// over the exits (recorded and likely sales) stored by that day's end.
+// Live asks are not rebuilt (their history is not stored). Thin built
+// types keep the pass's band around their stored build cost. A day the
+// pass wrote is never replaced; rebuilt days are marked seeded.
+func (app *Application) seedTrueValuesDaily(ctx context.Context, today time.Time) error {
+	stored, err := app.queries.ListTrueValues(ctx)
+	if err != nil {
+		return err
+	}
+	subjects := make(map[int64]db.TrueValue)
+	for _, tv := range stored {
+		if tv.EstSell.Valid && tv.EstSell.Float64 > 0 && tv.SellSource != "" {
+			subjects[tv.TypeID] = tv
+		}
+	}
+	if len(subjects) == 0 {
+		return nil
+	}
+	rows, err := app.queries.ListTVObservationSamples(ctx, db.ListTVObservationSamplesParams{
+		Blueprints: false, VanishedSince: time.Time{}, IncludeLive: false, AsOf: today,
+	})
+	if err != nil {
+		return err
+	}
+	byType := make(map[int64][]tvContractSample)
+	for _, row := range rows {
+		tv, ok := subjects[row.TypeID]
+		if !ok {
+			continue
+		}
+		smp, ok := tvObservationSample(row)
+		if !ok {
+			continue
+		}
+		if tv.BuildCost > 0 && (smp.price < tvContractBandLow*tv.BuildCost || smp.price > tvContractBandHigh*tv.BuildCost) {
+			continue
+		}
+		byType[row.TypeID] = append(byType[row.TypeID], smp)
+	}
+	first := today.AddDate(0, 0, -int(tvEvidenceRetention/(24*time.Hour)))
+	var p db.SeedTrueValuesDailyParams
+	flush := func() error {
+		if len(p.TypeIds) == 0 {
+			return nil
+		}
+		_, err := app.queries.SeedTrueValuesDaily(ctx, p)
+		p = db.SeedTrueValuesDailyParams{}
+		return err
+	}
+	for typeID, samples := range byType {
+		samples = dedupeSamplesByContract(samples)
+		rule := tvRuleContractOnly
+		if subjects[typeID].BuildCost > 0 {
+			rule = tvRuleBuilt
+		}
+		for day := first; day.Before(today); day = day.AddDate(0, 0, 1) {
+			end := day.Add(24 * time.Hour)
+			var seen []tvContractSample
+			for _, smp := range samples {
+				if smp.at.Before(end) {
+					seen = append(seen, smp)
+				}
+			}
+			if len(seen) == 0 {
+				continue
+			}
+			est, source, count, ok := rankContractEvidence(seen, rule, end)
+			if !ok {
+				est, source, count, ok = rankContractEvidence(seen, tvRuleAnySale, end)
+			}
+			if !ok || est <= 0 {
+				continue
+			}
+			p.TypeIds = append(p.TypeIds, typeID)
+			p.Days = append(p.Days, day)
+			p.EstSells = append(p.EstSells, est)
+			p.SellSources = append(p.SellSources, source)
+			p.SellSamples = append(p.SellSamples, int64(count))
+			if len(p.TypeIds) >= 5000 {
+				if err := flush(); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return flush()
 }
 
 // tvObservationSame reports whether two observations of a
@@ -730,7 +1039,7 @@ func tvRowChanged(old, row db.TrueValue) bool {
 func tvObservationSame(a, b db.TrueValueContractObservation) bool {
 	return a.ContractID == b.ContractID && a.RegionID == b.RegionID && a.TypeID == b.TypeID &&
 		a.Shape == b.Shape && a.ListedPrice == b.ListedPrice && a.SamplePrice == b.SamplePrice &&
-		a.FirstSeenAt.Equal(b.FirstSeenAt) && a.ExpiresAt.Equal(b.ExpiresAt)
+		a.FirstSeenAt.Equal(b.FirstSeenAt) && a.ExpiresAt.Equal(b.ExpiresAt) && a.IssuerID == b.IssuerID
 }
 
 // storeTVObservations records the corpus listings the pass
@@ -751,6 +1060,7 @@ func (app *Application) storeTVObservations(ctx context.Context, observed map[in
 		p.SamplePrices = append(p.SamplePrices, o.SamplePrice)
 		p.FirstSeenAts = append(p.FirstSeenAts, o.FirstSeenAt)
 		p.ExpiresAts = append(p.ExpiresAts, o.ExpiresAt)
+		p.IssuerIds = append(p.IssuerIds, o.IssuerID)
 	}
 	if len(p.ContractIds) == 0 {
 		return
@@ -774,20 +1084,6 @@ func (app *Application) storeTVObservations(ctx context.Context, observed map[in
 // swept and recorded data decides it.
 func isThinType(dailyVolume map[int64]float64, typeID int64) bool {
 	return dailyVolume[typeID] < trueValueHealthyDailyVolume
-}
-
-// freshContractSamples drops samples older than the window
-// they stay meaningful for (tvSampleWindow): the tiered
-// estimate's freshness rule, applied where that estimate
-// consumes samples.
-func freshContractSamples(samples []tvContractSample, now time.Time) []tvContractSample {
-	out := samples[:0]
-	for _, s := range samples {
-		if now.Sub(s.at) < tvSampleWindow {
-			out = append(out, s)
-		}
-	}
-	return out
 }
 
 // retainedContractSamples drops samples past the evidence
@@ -819,6 +1115,51 @@ func medianSamplePrice(samples []tvContractSample) float64 {
 	return (prices[mid-1] + prices[mid]) / 2
 }
 
+// weightedMedianSamplePrice is the median of a sample set's prices with
+// each sample weighted by its age (tvSampleWeight): newer evidence leads
+// and old evidence keeps a floored voice. With equal weights it is the
+// plain median (an even set averages its middle two).
+func weightedMedianSamplePrice(samples []tvContractSample, now time.Time) float64 {
+	type pw struct{ price, weight float64 }
+	in := make([]pw, 0, len(samples))
+	total := 0.0
+	for _, s := range samples {
+		w := tvSampleWeight(s, now)
+		in = append(in, pw{s.price, w})
+		total += w
+	}
+	sort.Slice(in, func(i, j int) bool { return in[i].price < in[j].price })
+	half, eps := total/2, 1e-6*total
+	cum := 0.0
+	for i, x := range in {
+		cum += x.weight
+		switch {
+		case cum > half+eps:
+			return x.price
+		case cum >= half-eps:
+			// The cumulative weight lands on the middle (equal weights,
+			// an even set): average the two prices either side of it.
+			if i+1 < len(in) {
+				return (x.price + in[i+1].price) / 2
+			}
+			return x.price
+		}
+	}
+	return in[len(in)-1].price
+}
+
+// newestSampleAt is when the newest sample of one evidence tier was
+// seen: the as-of of an estimate that tier priced.
+func newestSampleAt(samples []tvContractSample, source string) time.Time {
+	var newest time.Time
+	for _, s := range samples {
+		if s.source == source && s.at.After(newest) {
+			newest = s.at
+		}
+	}
+	return newest
+}
+
 // estimatedSellTiered spends samples by evidence tier: the
 // strongest tier holding at least two samples sets the
 // estimate -- its median, its name, and its count. A tier
@@ -827,15 +1168,118 @@ func medianSamplePrice(samples []tvContractSample) float64 {
 // speaks, ok is false and the count is every sample (the
 // informational count the stored row carries).
 func estimatedSellTiered(samples []tvContractSample) (est float64, source string, count int, ok bool) {
-	for _, tier := range []string{tvSampleFulfilled, tvSampleVanished, tvSampleListing} {
-		var tierSamples []tvContractSample
+	return rankEvidenceTiers(samples, tvRuleBuilt, time.Now())
+}
+
+// tvEvidenceRule is how one class of contract evidence becomes a price.
+// Every class ranks the same tiers the same way (rankContractEvidence):
+// recorded sales, then likely sales, then live asks, the first tier with
+// its minimum count of fresh samples speaking. Only the windows and the
+// minimums differ by class.
+type tvEvidenceRule struct {
+	SaleWindow time.Duration // how old a recorded or likely sale may be
+	AskWindow  time.Duration // how stale a live ask may be
+	MinSold    int
+	MinLikely  int
+	MinAsk     int
+	// Decay weights each sample by its age (tvSampleWeight, the
+	// learned fit's curves) and takes the weighted median, so newer
+	// evidence leads without a hard cutoff. Off for blueprints.
+	Decay bool
+}
+
+var (
+	// tvRuleBuilt: thin types with a build cost, whose samples are
+	// already banded around it.
+	tvRuleBuilt = tvEvidenceRule{SaleWindow: tvEvidenceRetention, AskWindow: tvEvidenceRetention, MinSold: 2, MinLikely: 2, MinAsk: 2, Decay: true}
+	// tvRuleContractOnly: contract-only items, with no build cost to band
+	// their samples, so asks alone need tvEvidenceOnlyMinListings.
+	tvRuleContractOnly = tvEvidenceRule{SaleWindow: tvEvidenceRetention, AskWindow: tvEvidenceRetention, MinSold: 2, MinLikely: 2, MinAsk: tvEvidenceOnlyMinListings, Decay: true}
+	// tvRuleBlueprint: copies and researched originals (E2 rulings
+	// 2026-12-02): sales trade slowly, so likely sales count back to the
+	// blueprint evidence retention, and likely sales and asks need 5.
+	tvRuleBlueprint = tvEvidenceRule{SaleWindow: tvBPEvidenceRetention, AskWindow: tvSampleWindow, MinSold: tvBPMinConfirmed, MinLikely: tvBPMinLikely, MinAsk: tvBPMinAsk}
+	// tvRuleAnySale: the last word for an item with no real market whose
+	// stronger rules found too few samples (Nate 2026-12-03): any recorded
+	// or likely sale speaks, labeled with its count, before an outside
+	// aggregate prices a 600B hull at 1.4M. Asks alone never speak here.
+	// Ships and contract-only items only: never blueprints, whose
+	// observations do not tell copies, researched and base apart. Any
+	// sale on record counts, however old, weighted by its age.
+	tvRuleAnySale = tvEvidenceRule{SaleWindow: math.MaxInt64, AskWindow: tvEvidenceRetention, MinSold: 1, MinLikely: 1, MinAsk: math.MaxInt, Decay: true}
+)
+
+// rankContractEvidence prices one type's (or blueprint variant's)
+// contract samples under rule: the samples outside their tier's window
+// drop, then the tiers rank.
+// tvObservationSample is one watched listing as evidence: a recorded
+// sale when ESI confirmed it accepted (pub_contracts_sales.go), a likely
+// sale when it left before expiry, and an ask while it is still live. A
+// listing its issuer relisted cheaper within a day (an undercut relist,
+// Nate 2026-12-02) is no sale and is dropped.
+func tvObservationSample(row db.ListTVObservationSamplesRow) (tvContractSample, bool) {
+	s := tvContractSample{price: row.SamplePrice, contractID: row.ContractID}
+	switch {
+	case row.VanishedAt.Valid && row.Sold:
+		s.source, s.at = tvSampleFulfilled, row.VanishedAt.Time
+	case row.VanishedAt.Valid && row.UndercutRelist:
+		return s, false
+	case row.VanishedAt.Valid:
+		s.source, s.at = tvSampleVanished, row.VanishedAt.Time
+	default:
+		s.source, s.at = tvSampleListing, row.LastSeenAt
+	}
+	return s, true
+}
+
+// tvEvidenceLevel names a tier as the engine's evidence level
+// (pricing.Evidence*), the word ItemPrice and the deal rule read.
+func tvEvidenceLevel(source string) string {
+	switch source {
+	case tvSampleFulfilled:
+		return pricing.EvidenceConfirmedSale
+	case tvSampleVanished:
+		return pricing.EvidenceLikelySale
+	case tvSampleListing, tvSampleRetiredAsks:
+		return pricing.EvidenceAskOnly
+	default:
+		return pricing.EvidenceEstimate
+	}
+}
+
+func rankContractEvidence(samples []tvContractSample, rule tvEvidenceRule, now time.Time) (est float64, source string, count int, ok bool) {
+	fresh := make([]tvContractSample, 0, len(samples))
+	for _, s := range samples {
+		window := rule.SaleWindow
+		if s.source == tvSampleListing {
+			window = rule.AskWindow
+		}
+		if now.Sub(s.at) < window {
+			fresh = append(fresh, s)
+		}
+	}
+	return rankEvidenceTiers(fresh, rule, now)
+}
+
+// rankEvidenceTiers is the one tier order every true-value price uses:
+// recorded sales, then likely sales, then live asks, each speaking only
+// on its rule minimum; the first that does gives its median.
+func rankEvidenceTiers(samples []tvContractSample, rule tvEvidenceRule, now time.Time) (est float64, source string, count int, ok bool) {
+	for _, tier := range []struct {
+		source string
+		min    int
+	}{{tvSampleFulfilled, rule.MinSold}, {tvSampleVanished, rule.MinLikely}, {tvSampleListing, rule.MinAsk}} {
+		var in []tvContractSample
 		for _, s := range samples {
-			if s.source == tier {
-				tierSamples = append(tierSamples, s)
+			if s.source == tier.source {
+				in = append(in, s)
 			}
 		}
-		if len(tierSamples) >= 2 {
-			return medianSamplePrice(tierSamples), tier, len(tierSamples), true
+		if len(in) > 0 && len(in) >= tier.min {
+			if rule.Decay {
+				return weightedMedianSamplePrice(in, now), tier.source, len(in), true
+			}
+			return medianSamplePrice(in), tier.source, len(in), true
 		}
 	}
 	return 0, "", len(samples), false
@@ -873,6 +1317,7 @@ func corpusListingSamples(typeID int64, contracts []*tvCorpusContract, subjects 
 			observed[c.id] = db.TrueValueContractObservation{
 				ContractID: c.id, RegionID: c.regionID, TypeID: typeID, Shape: shape,
 				ListedPrice: c.price, SamplePrice: unit, FirstSeenAt: c.firstSeen, ExpiresAt: c.expiresAt,
+				IssuerID: c.issuerID,
 			}
 		}
 	}
@@ -928,7 +1373,38 @@ func dedupeSamplesByContract(samples []tvContractSample) []tvContractSample {
 // read back from the
 // observation store, and the fulfilled harvest -- deduped
 // by contract at the strongest tier.
-func (app *Application) priceThinShips(ctx context.Context, pending []int64, evidenceTypes []int64, subjects map[int64]bool, ladders map[int64]float64, vanished map[int64][]tvContractSample, graph *tvBlueprintGraph, listingsOf func(int64) ([]tvContractSample, bool), now time.Time) []db.TrueValue {
+// classifyTVShipFamily assigns a thin ship's learned-fit family and reports
+// whether its SDE build-cost ladder must be suppressed (forceLevel = true).
+// Special Edition hulls (Alliance Tournament, Championship, collector prizes),
+// unmarketable promo hulls (market_group_id = 0), and non-Navy Faction Capital
+// hulls (Pirate Dreadnoughts, Faction Titans/Carriers/FAXs) owe their value to
+// scarcity or ultra-rare BPCs rather than hull minerals, so they must never
+// inherit regular ship family factors over build cost.
+func classifyTVShipFamily(typeID int64, groupName string, marketGroupID int64, marketPath string) (family string, forceLevel bool) {
+	if groupName == "" {
+		groupName = fmt.Sprintf("type:%d", typeID)
+	}
+	if marketGroupID == 0 {
+		return fmt.Sprintf("type:%d", typeID), true
+	}
+	if strings.Contains(marketPath, "Special Edition Ships") {
+		return "Special Edition:" + groupName, true
+	}
+	if strings.Contains(marketPath, "Capital Ships >") &&
+		strings.Contains(marketPath, "Faction") &&
+		!strings.Contains(marketPath, "Navy Faction") {
+		return "Faction Capital:" + groupName, true
+	}
+	if strings.Contains(marketPath, "Navy Faction") {
+		return "Navy Faction:" + groupName, false
+	}
+	if strings.Contains(marketPath, "Pirate Faction") {
+		return "Pirate Faction:" + groupName, false
+	}
+	return groupName, false
+}
+
+func (app *Application) priceThinShips(ctx context.Context, pending []int64, evidenceTypes []int64, subjects map[int64]bool, ladders map[int64]float64, vanished map[int64][]tvContractSample, graph *tvBlueprintGraph, listingsOf func(int64) ([]tvContractSample, bool), now time.Time) ([]db.TrueValue, map[int64]bool) {
 	st := &app.trueValuePass
 	shipSubjects := make(map[int64]bool, len(subjects))
 	subjectIDs := make([]int64, 0, len(subjects))
@@ -939,7 +1415,7 @@ func (app *Application) priceThinShips(ctx context.Context, pending []int64, evi
 		}
 	}
 	if len(shipSubjects) == 0 {
-		return nil
+		return nil, nil
 	}
 	sort.Slice(subjectIDs, func(i, j int) bool { return subjectIDs[i] < subjectIDs[j] })
 
@@ -953,35 +1429,48 @@ func (app *Application) priceThinShips(ctx context.Context, pending []int64, evi
 		// real ship estimates lapse.
 		samples, ok := listingsOf(typeID)
 		if !ok {
-			return nil // a hull's corpus is still to be mined
+			return nil, nil // a hull's corpus is still to be mined
 		}
 		samples = append(samples, vanished[typeID]...)
 		samples = append(samples, st.fulfilled[typeID]...)
 		samplesByType[typeID] = dedupeSamplesByContract(samples)
 	}
 
-	// The family of a hull is its class: the SDE group name.
-	// A type the SDE does not group stands alone as its own
-	// family (its fit then rests on its own samples only).
+	// Classify each ship by SDE group and market-group tier so Special Edition,
+	// unmarketable promo hulls, and non-Navy Faction Capitals never borrow
+	// build-cost family factors from regular ships.
 	families := make(map[int64]string, len(subjectIDs))
+	shipLadders := make(map[int64]float64, len(subjectIDs))
+	noBuildFallback := make(map[int64]bool)
 	for _, typeID := range subjectIDs {
 		families[typeID] = fmt.Sprintf("type:%d", typeID)
+		shipLadders[typeID] = ladders[typeID]
 	}
-	if rows, err := app.queries.ListTypeGroupNames(ctx, subjectIDs); err == nil {
+	if rows, err := app.queries.ListTVShipClassifications(ctx, subjectIDs); err == nil {
 		for _, row := range rows {
-			if row.Name != "" {
-				families[row.TypeID] = row.Name
+			fam, forceLevel := classifyTVShipFamily(row.TypeID, row.GroupName, row.MarketGroupID, row.MarketPath)
+			families[row.TypeID] = fam
+			if forceLevel {
+				shipLadders[row.TypeID] = 0
+				noBuildFallback[row.TypeID] = true
 			}
 		}
 	} else {
-		logging.Errorf("true values: ship families: %v", err)
+		logging.Errorf("true values: ship classifications: %v", err)
 	}
-	pricing := buildTVShipPricing(shipSubjects, ladders, samplesByType, families, now)
+	pricing := buildTVShipPricing(shipSubjects, shipLadders, samplesByType, families, now)
 
 	rows := make([]db.TrueValue, 0, len(pending)+len(evidenceTypes))
 	for _, list := range [][]int64{pending, evidenceTypes} {
 		for _, typeID := range list {
 			est, source, count, ok := pricing.price(typeID)
+			if !ok {
+				// Hulls move slowly: any sale on record, however old
+				// the fit lets it be, speaks before an outside figure.
+				if e, src, n, sold := rankEvidenceTiers(samplesByType[typeID], tvRuleAnySale, now); sold {
+					est, source, count, ok = e, src, n, true
+				}
+			}
 			row := db.TrueValue{
 				TypeID:         typeID,
 				BuildCost:      ladders[typeID],
@@ -992,16 +1481,31 @@ func (app *Application) priceThinShips(ctx context.Context, pending []int64, evi
 			}
 			if ok {
 				row.EstSell = sql.NullFloat64{Float64: est, Valid: true}
+				// The fit's as-of is the hull's newest sample of the
+				// tier that priced it, else of any tier, else now (a
+				// family estimate made this pass).
+				at := newestSampleAt(samplesByType[typeID], source)
+				if at.IsZero() {
+					for _, src := range []string{tvSampleFulfilled, tvSampleVanished, tvSampleListing} {
+						if t := newestSampleAt(samplesByType[typeID], src); t.After(at) {
+							at = t
+						}
+					}
+				}
+				if at.IsZero() {
+					at = now
+				}
+				row.EstEvidenceAt = sql.NullTime{Time: at, Valid: true}
 			}
 			rows = append(rows, row)
 		}
 	}
-	return rows
+	return rows, noBuildFallback
 }
 
 // tvStoredPricer prices a type from stored data alone, in the
-// house order's sell side: The Forge's worth, then the stored
-// true-value estimated sell, then The Forge's best sell, then the
+// house order's sell side: The Forge's Mark, then the stored
+// true-value estimated sell, then The Forge's Sell, then the
 // stored build cost (a cost input to the netting arithmetic, quoted
 // as nobody's price). CCP's published prices are never a price here.
 // The contract sampler nets a fitted contract's other items out at
@@ -1010,7 +1514,8 @@ func (app *Application) priceThinShips(ctx context.Context, pending []int64, evi
 type tvStoredPricer func(typeID int64) (float64, bool)
 
 // tvMarketSell is The Forge's market tiers of the house order, per
-// type: worth (schema 201) and the best sell.
+// type, from the engine's ItemPrice: the estimated value (Mark) and the
+// hub's best sell order (AskBest).
 type tvMarketSell struct {
 	worth, bestSell map[int64]float64
 }
@@ -1099,11 +1604,496 @@ type tvPublicContractItem struct {
 // still count its sale, age-weighted, long after it leaves.
 func (app *Application) purgeContractObservations(ctx context.Context, now time.Time) {
 	if err := app.queries.PurgeTVContractObservations(ctx, db.PurgeTVContractObservationsParams{
-		ExpiresAt:  now.Add(-tvContractVanishMargin),
-		VanishedAt: sql.NullTime{Time: now.Add(-tvEvidenceRetention), Valid: true},
+		ExpiredBefore:    now.Add(-tvContractVanishMargin),
+		VanishedBefore:   now.Add(-tvEvidenceRetention),
+		BpVanishedBefore: now.Add(-tvBPEvidenceRetention),
 	}); err != nil {
 		logging.Errorf("true values: purge observations: %v", err)
 	}
+}
+
+// syncBlueprintObservations keeps single-blueprint contract observations in
+// sync with pub_contracts using zero ESI calls: a one-time backfill seeds
+// currently stored live and vanished-before-expiry single-blueprint contracts,
+// subsequent ticks ingest new arrivals incrementally by items_stored_at, and
+// one bounded update marks departed-before-expiry contracts vanished.
+func (app *Application) syncBlueprintObservations(ctx context.Context, now time.Time) {
+	st, err := app.queries.GetMarketFetchState(ctx, tvBPObsCursorKind)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		if _, err := app.queries.IngestTVBlueprintObservationsBackfill(ctx); err != nil {
+			logging.Errorf("true values: blueprint backfill: %v", err)
+			return
+		}
+		app.recordMarketFetchAt(ctx, tvBPObsCursorKind, fetchStateOK, "", now)
+	case err != nil:
+		logging.Errorf("true values: blueprint cursor: %v", err)
+		return
+	default:
+		since := st.AttemptedAt.Add(-tvArrivalOverlap)
+		if _, err := app.queries.IngestTVBlueprintObservationsSince(ctx, since); err != nil {
+			logging.Errorf("true values: blueprint incremental ingest: %v", err)
+			return
+		}
+		app.recordMarketFetchAt(ctx, tvBPObsCursorKind, fetchStateOK, "", now)
+	}
+	if _, err := app.queries.MarkTVBlueprintObservationsVanished(ctx); err != nil {
+		logging.Errorf("true values: mark blueprint vanished: %v", err)
+	}
+}
+
+// refreshBlueprintPrices runs the unified blueprint pricing pass at most
+// once an hour, computing market_blueprint_prices (evidence-ranked medians)
+// and blueprint_formula_inputs (precomputed per-type formula inputs), and
+// patching the resident blueprintStore when LOW_RAM_MODE is off.
+func (app *Application) refreshBlueprintPrices(ctx context.Context, now time.Time) int {
+	if st, err := app.queries.GetMarketFetchState(ctx, tvBPPriceStampKind); err == nil && now.Sub(st.AttemptedAt) < tvBPPriceRefreshAge {
+		return 0
+	} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		logging.Errorf("true values: blueprint prices stamp: %v", err)
+		return 0
+	}
+	written, err := app.recomputeBlueprintPrices(ctx, now)
+	if err != nil {
+		logging.Errorf("true values: blueprint prices: %v", err)
+		return 0
+	}
+	app.recordMarketFetchAt(ctx, tvBPPriceStampKind, fetchStateOK, "", now.UTC())
+	if written > 0 {
+		logging.Infof("true values: blueprint pricing updated %d rows", written)
+	}
+	return written
+}
+
+// recomputeBlueprintPrices computes and upserts market_blueprint_prices and
+// blueprint_formula_inputs in bounded batches, writing only changed rows,
+// pruning expired rows past 30 days, and refreshing blueprintStore in RAM.
+func (app *Application) recomputeBlueprintPrices(ctx context.Context, now time.Time) (int, error) {
+	now = now.UTC().Truncate(time.Microsecond)
+	keepCutoff := now.Add(-tvBPAskKeepFor)
+
+	// 1. Evidence-ranked blueprint variant medians from retained observations.
+	existingRows, err := app.queries.ListAllMarketBlueprintPrices(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("load existing blueprint prices: %w", err)
+	}
+	existing := make(map[pricing.BlueprintKey]db.MarketBlueprintPrice, len(existingRows))
+	for _, r := range existingRows {
+		k := pricing.BlueprintKey{
+			TypeID: int32(r.TypeID), IsCopy: r.IsCopy, Runs: r.Runs, ME: r.Me, TE: r.Te,
+		}
+		existing[k] = r
+	}
+
+	// Evidence per variant, ranked by the same tiers as every type
+	// (rankContractEvidence). A copy's observation also speaks for its
+	// ME/TE-pooled variant (me = te = -1).
+	obs, err := app.queries.ListTVObservationSamples(ctx, db.ListTVObservationSamplesParams{
+		Blueprints: true, VanishedSince: now.Add(-tvBPEvidenceRetention), IncludeLive: true, AsOf: now,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("list blueprint evidence: %w", err)
+	}
+	byKey := make(map[pricing.BlueprintKey][]tvContractSample)
+	for _, r := range obs {
+		smp, ok := tvObservationSample(r)
+		if !ok {
+			continue
+		}
+		k := pricing.BlueprintKey{TypeID: int32(r.TypeID), IsCopy: r.IsCopy, Runs: r.Runs, ME: r.Me, TE: r.Te}
+		byKey[k] = append(byKey[k], smp)
+		if r.IsCopy {
+			pooled := k
+			pooled.ME, pooled.TE = -1, -1
+			byKey[pooled] = append(byKey[pooled], smp)
+		}
+	}
+	type bpEvidence struct {
+		price    float64
+		samples  int
+		evidence string
+	}
+	fresh := make(map[pricing.BlueprintKey]bpEvidence, len(byKey))
+	for k, samples := range byKey {
+		est, source, n, ok := rankContractEvidence(samples, tvRuleBlueprint, now)
+		if !ok || est <= 0 || math.IsNaN(est) || math.IsInf(est, 0) {
+			continue
+		}
+		fresh[k] = bpEvidence{price: est, samples: n, evidence: tvEvidenceLevel(source)}
+	}
+
+	var toUpsert []pricing.BlueprintPriceRow
+	finalPrices := make([]pricing.BlueprintPriceRow, 0, len(fresh)+len(existing))
+	for k, c := range fresh {
+		row := pricing.BlueprintPriceRow{
+			Key:        k,
+			Price:      c.price,
+			Samples:    c.samples,
+			Evidence:   c.evidence,
+			ComputedAt: now,
+		}
+		old, hasOld := existing[k]
+		if !hasOld || old.Price != c.price || old.Samples != int64(c.samples) ||
+			old.Evidence != c.evidence || now.Sub(old.ComputedAt.UTC()) >= 24*time.Hour {
+			toUpsert = append(toUpsert, row)
+		} else {
+			row.ComputedAt = old.ComputedAt.UTC()
+		}
+		finalPrices = append(finalPrices, row)
+	}
+	// Keep previously stored rows with their original computed_at up to 30 days
+	// when fresh samples thin under the floor; older rows are pruned below.
+	for k, old := range existing {
+		if _, ok := fresh[k]; ok {
+			continue
+		}
+		if !old.ComputedAt.UTC().Before(keepCutoff) {
+			finalPrices = append(finalPrices, dbBlueprintPriceToPricing(old))
+		}
+	}
+
+	written := 0
+	for start := 0; start < len(toUpsert); start += sweepBatchSize {
+		chunk := toUpsert[start:min(start+sweepBatchSize, len(toUpsert))]
+		n := len(chunk)
+		p := db.UpsertMarketBlueprintPricesParams{
+			TypeIds:     make([]int64, n),
+			IsCopies:    make([]bool, n),
+			Runs:        make([]int32, n),
+			Mes:         make([]int16, n),
+			Tes:         make([]int16, n),
+			Prices:      make([]float64, n),
+			Samples:     make([]int64, n),
+			Evidences:   make([]string, n),
+			ComputedAts: make([]time.Time, n),
+		}
+		for i, r := range chunk {
+			p.TypeIds[i] = int64(r.Key.TypeID)
+			p.IsCopies[i] = r.Key.IsCopy
+			p.Runs[i] = r.Key.Runs
+			p.Mes[i] = r.Key.ME
+			p.Tes[i] = r.Key.TE
+			p.Prices[i] = r.Price
+			p.Samples[i] = int64(r.Samples)
+			p.Evidences[i] = r.Evidence
+			p.ComputedAts[i] = r.ComputedAt
+		}
+		c, err := app.queries.UpsertMarketBlueprintPrices(ctx, p)
+		if err != nil {
+			return written, fmt.Errorf("upsert blueprint prices: %w", err)
+		}
+		written += int(c)
+	}
+	if pruned, err := app.queries.PruneMarketBlueprintPricesBefore(ctx, keepCutoff); err != nil {
+		return written, fmt.Errorf("prune blueprint prices: %w", err)
+	} else if pruned > 0 {
+		written += int(pruned)
+	}
+
+	// 2. Precompute per-type blueprint formula inputs from SDE + market prices.
+	formulaWritten, finalFormulas, err := app.recomputeBlueprintFormulaInputs(ctx, now)
+	if err != nil {
+		return written, err
+	}
+	written += formulaWritten
+
+	// 3. Patch resident blueprintStore atomically when LOW_RAM_MODE is off.
+	if !app.cfg.lowRAMMode && app.blueprintStore != nil {
+		app.blueprintStore.replaceAll(finalPrices, finalFormulas)
+	}
+	return written, nil
+}
+
+func (app *Application) recomputeBlueprintFormulaInputs(ctx context.Context, now time.Time) (int, []pricing.BlueprintFormulaInput, error) {
+	existingRows, err := app.queries.ListAllBlueprintFormulaInputs(ctx)
+	if err != nil {
+		return 0, nil, fmt.Errorf("load blueprint formula inputs: %w", err)
+	}
+	existing := make(map[int32]db.BlueprintFormulaInput, len(existingRows))
+	for _, r := range existingRows {
+		existing[int32(r.TypeID)] = r
+	}
+
+	bps, err := app.queries.ListSDEBlueprintsForPricing(ctx)
+	if err != nil {
+		return 0, nil, fmt.Errorf("list sde blueprints for pricing: %w", err)
+	}
+	if len(bps) == 0 {
+		// SDE not imported yet: preserve any existing rows as stored.
+		kept := make([]pricing.BlueprintFormulaInput, len(existingRows))
+		for i, r := range existingRows {
+			kept[i] = dbBlueprintFormulaToPricing(r)
+		}
+		return 0, kept, nil
+	}
+
+	matRows, err := app.queries.ListAllSDEBlueprintMaterialsForPricing(ctx)
+	if err != nil {
+		return 0, nil, fmt.Errorf("list sde blueprint materials: %w", err)
+	}
+	invRows, err := app.queries.ListAllSDEInventionRecipes(ctx)
+	if err != nil {
+		return 0, nil, fmt.Errorf("list sde invention recipes: %w", err)
+	}
+	invMatRows, err := app.queries.ListAllSDEInventionMaterials(ctx)
+	if err != nil {
+		return 0, nil, fmt.Errorf("list sde invention materials: %w", err)
+	}
+
+	matsByBP := make(map[int64][]db.SdeBlueprintMaterial, len(bps))
+	for _, m := range matRows {
+		matsByBP[m.BlueprintTypeID] = append(matsByBP[m.BlueprintTypeID], m)
+	}
+	invByProduct := make(map[int64][]db.SdeInvention, len(invRows))
+	for _, r := range invRows {
+		invByProduct[r.ProductTypeID] = append(invByProduct[r.ProductTypeID], r)
+	}
+	invMatsByT1 := make(map[int64][]db.SdeInventionMaterial, len(invRows))
+	for _, m := range invMatRows {
+		invMatsByT1[m.BlueprintTypeID] = append(invMatsByT1[m.BlueprintTypeID], m)
+	}
+
+	// Any-region BPO prices (Forge prioritized, then deepest near-order book).
+	bpTypeIDs := make([]int64, len(bps))
+	for i, bp := range bps {
+		bpTypeIDs[i] = bp.BlueprintTypeID
+	}
+	bpoPriceByType := make(map[int64]float64, len(bps))
+	for start := 0; start < len(bpTypeIDs); start += sweepBatchSize {
+		chunk := bpTypeIDs[start:min(start+sweepBatchSize, len(bpTypeIDs))]
+		rows, err := app.queries.ListAnyRegionMicrostructurePricesForTypes(ctx, chunk)
+		if err != nil {
+			return 0, nil, fmt.Errorf("any-region bpo prices: %w", err)
+		}
+		for _, r := range rows {
+			if r.Mark > 0 {
+				bpoPriceByType[r.TypeID] = r.Mark
+			}
+		}
+	}
+
+	// Forge ItemPrices for products, manufacturing materials, and invention datacores.
+	forgeSeen := make(map[int64]bool, len(bps)*2)
+	forgeIDs := make([]int64, 0, len(bps)*2)
+	addForgeID := func(id int64) {
+		if id > 0 && !forgeSeen[id] {
+			forgeSeen[id] = true
+			forgeIDs = append(forgeIDs, id)
+		}
+	}
+	for _, bp := range bps {
+		addForgeID(bp.ProductTypeID)
+	}
+	for _, m := range matRows {
+		addForgeID(m.MaterialTypeID)
+	}
+	for _, m := range invMatRows {
+		addForgeID(m.MaterialTypeID)
+	}
+	forgePrices, err := app.GetItemPrices(ctx, defaultMarketRegion, forgeIDs)
+	if err != nil {
+		return 0, nil, fmt.Errorf("forge item prices for blueprints: %w", err)
+	}
+
+	adjusted := make(map[int64]float64)
+	if guide := app.storedGuidePrices(ctx); guide != nil {
+		for id, p := range guide {
+			if p.AdjustedPrice > 0 {
+				adjusted[id] = p.AdjustedPrice
+			}
+		}
+	}
+	tvMap := app.storedTrueValues(ctx)
+
+	forgeMark := func(typeID int64) float64 {
+		ip, ok := forgePrices[typeID]
+		if !ok {
+			return 0
+		}
+		return ip.Mark
+	}
+
+	finalFormulas := make([]pricing.BlueprintFormulaInput, 0, len(bps))
+	var toUpsert []pricing.BlueprintFormulaInput
+	for _, bp := range bps {
+		mats := matsByBP[bp.BlueprintTypeID]
+		var eiv, bomCost float64
+		bomOK := len(mats) > 0
+		for _, m := range mats {
+			if adj := adjusted[m.MaterialTypeID]; adj > 0 {
+				eiv += float64(m.Quantity) * adj
+			}
+			mp := forgeMark(m.MaterialTypeID)
+			if mp <= 0 && tvMap != nil {
+				if tv, ok := tvMap[m.MaterialTypeID]; ok && tv.BuildCost > 0 {
+					mp = tv.BuildCost
+				}
+			}
+			if mp <= 0 {
+				bomOK = false
+			} else {
+				bomCost += float64(m.Quantity) * mp
+			}
+		}
+
+		copyTime := bp.CopyingTimeSeconds
+		if copyTime <= 0 && bp.ManufacturingTimeSeconds > 0 {
+			copyTime = int64(float64(bp.ManufacturingTimeSeconds) * 0.80)
+		}
+		resMETime := bp.ResearchMeTimeSeconds
+		if resMETime <= 0 && bp.ManufacturingTimeSeconds > 0 {
+			resMETime = int64(float64(bp.ManufacturingTimeSeconds) * 0.35)
+		}
+		resTETime := bp.ResearchTeTimeSeconds
+		if resTETime <= 0 && bp.ManufacturingTimeSeconds > 0 {
+			resTETime = int64(float64(bp.ManufacturingTimeSeconds) * 0.35)
+		}
+
+		bpoPrice := bpoPriceByType[bp.BlueprintTypeID]
+		invRecs := invByProduct[bp.BlueprintTypeID]
+
+		var (
+			bpClass          = pricing.BPClassNone
+			productNetMargin float64
+			productLiquid    bool
+			invExpectedCost  float64
+			invBaseRuns      int32
+		)
+		switch {
+		case len(invRecs) > 0:
+			bpClass = pricing.BPClassT2Invented
+			for _, ir := range invRecs {
+				ims := invMatsByT1[ir.BlueprintTypeID]
+				if len(ims) == 0 {
+					continue
+				}
+				var dcCost float64
+				dcOK := true
+				for _, im := range ims {
+					p := forgeMark(im.MaterialTypeID)
+					if p <= 0 {
+						dcOK = false
+						break
+					}
+					dcCost += float64(im.Quantity) * p
+				}
+				if !dcOK || dcCost <= 0 {
+					continue
+				}
+				prob := ir.Probability
+				if prob <= 0 {
+					prob = 0.22
+				}
+				cost := (dcCost / prob) + 0.02*eiv*0.06
+				baseRuns := int32(min(max(ir.Runs, int64(1)), int64(math.MaxInt32)))
+				if invExpectedCost == 0 || cost < invExpectedCost {
+					invExpectedCost = cost
+					invBaseRuns = baseRuns
+				}
+			}
+		case bpoPrice > 0:
+			bpClass = pricing.BPClassT1BPO
+		case bp.ProductTypeID > 0:
+			bpClass = pricing.BPClassDropMargin
+			if prodIP, ok := forgePrices[bp.ProductTypeID]; ok && bomOK && bp.ProductQuantity > 0 &&
+				prodIP.Source == pricing.SourceRegionMicrostructure &&
+				(prodIP.Confidence == pricing.ConfidenceHigh || prodIP.Confidence == pricing.ConfidenceMedium) &&
+				prodIP.DailyVolume14d >= 1 &&
+				prodIP.SellNearOrders >= 5 {
+				prodMark := prodIP.Mark
+				netMargin := prodMark*float64(bp.ProductQuantity) - bomCost - 0.05*eiv
+				if netMargin > 0 {
+					productLiquid = true
+					productNetMargin = netMargin
+				}
+			}
+		}
+
+		maxRuns := int32(min(max(bp.MaxProductionLimit, int64(0)), int64(math.MaxInt32)))
+		next := pricing.BlueprintFormulaInput{
+			TypeID:           int32(bp.BlueprintTypeID),
+			BPClass:          bpClass,
+			BPOPrice:         sanitizeFloat(bpoPrice),
+			MaxRuns:          maxRuns,
+			CopyTimeSec:      copyTime,
+			ResMETimeSec:     resMETime,
+			ResTETimeSec:     resTETime,
+			EIV:              sanitizeFloat(eiv),
+			ProductNetMargin: sanitizeFloat(productNetMargin),
+			ProductLiquid:    productLiquid,
+			InvExpectedCost:  sanitizeFloat(invExpectedCost),
+			InvBaseRuns:      invBaseRuns,
+			UpdatedAt:        now,
+		}
+		if old, hasOld := existing[next.TypeID]; hasOld && !blueprintFormulaChanged(old, next) {
+			next.UpdatedAt = old.UpdatedAt.UTC()
+		} else {
+			toUpsert = append(toUpsert, next)
+		}
+		finalFormulas = append(finalFormulas, next)
+	}
+
+	written := 0
+	for start := 0; start < len(toUpsert); start += sweepBatchSize {
+		chunk := toUpsert[start:min(start+sweepBatchSize, len(toUpsert))]
+		n := len(chunk)
+		p := db.UpsertBlueprintFormulaInputsParams{
+			TypeIds:           make([]int64, n),
+			BpClasses:         make([]string, n),
+			BpoPrices:         make([]float64, n),
+			MaxRuns:           make([]int32, n),
+			CopyTimeSecs:      make([]int64, n),
+			ResMeTimeSecs:     make([]int64, n),
+			ResTeTimeSecs:     make([]int64, n),
+			Eivs:              make([]float64, n),
+			ProductNetMargins: make([]float64, n),
+			ProductLiquids:    make([]bool, n),
+			InvExpectedCosts:  make([]float64, n),
+			InvBaseRuns:       make([]int32, n),
+			UpdatedAt:         now,
+		}
+		for i, f := range chunk {
+			p.TypeIds[i] = int64(f.TypeID)
+			p.BpClasses[i] = f.BPClass
+			p.BpoPrices[i] = f.BPOPrice
+			p.MaxRuns[i] = f.MaxRuns
+			p.CopyTimeSecs[i] = f.CopyTimeSec
+			p.ResMeTimeSecs[i] = f.ResMETimeSec
+			p.ResTeTimeSecs[i] = f.ResTETimeSec
+			p.Eivs[i] = f.EIV
+			p.ProductNetMargins[i] = f.ProductNetMargin
+			p.ProductLiquids[i] = f.ProductLiquid
+			p.InvExpectedCosts[i] = f.InvExpectedCost
+			p.InvBaseRuns[i] = f.InvBaseRuns
+		}
+		c, err := app.queries.UpsertBlueprintFormulaInputs(ctx, p)
+		if err != nil {
+			return written, nil, fmt.Errorf("upsert blueprint formula inputs: %w", err)
+		}
+		written += int(c)
+	}
+	return written, finalFormulas, nil
+}
+
+func blueprintFormulaChanged(old db.BlueprintFormulaInput, next pricing.BlueprintFormulaInput) bool {
+	return old.BpClass != next.BPClass ||
+		old.BpoPrice != next.BPOPrice ||
+		old.MaxRuns != next.MaxRuns ||
+		old.CopyTimeSec != next.CopyTimeSec ||
+		old.ResMeTimeSec != next.ResMETimeSec ||
+		old.ResTeTimeSec != next.ResTETimeSec ||
+		old.Eiv != next.EIV ||
+		old.ProductNetMargin != next.ProductNetMargin ||
+		old.ProductLiquid != next.ProductLiquid ||
+		old.InvExpectedCost != next.InvExpectedCost ||
+		old.InvBaseRuns != next.InvBaseRuns
+}
+
+func sanitizeFloat(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0
+	}
+	return v
 }
 
 // tvVanishedBeforeExpiry reports whether a listing seen gone
@@ -1115,8 +2105,10 @@ func tvVanishedBeforeExpiry(now, expiresAt time.Time) bool {
 
 // The shapes tvContractSampleFor accepts.
 const (
-	tvContractShapeSingle = "single"
-	tvContractShapeFitted = "fitted"
+	tvContractShapeSingle     = "single"
+	tvContractShapeFitted     = "fitted"
+	tvContractShapeBPCopy     = "bp_copy"
+	tvContractShapeBPResearch = "bp_research"
 )
 
 // tvContractSampleFor is the strict filter, run on a contract's
@@ -1241,6 +2233,9 @@ func (app *Application) harvestFulfilledSamples(ctx context.Context, thinCosts m
 		logging.Errorf("true values: fulfilled harvest: list snapshots: %v", err)
 		return
 	}
+	var bpIDs []int64
+	var bpCompleted []time.Time
+	seenBP := make(map[int64]bool)
 	for _, snap := range snaps {
 		if seen, ok := st.snapshotSeen[snap.CharacterID]; ok && seen.Equal(snap.FetchedAt) {
 			continue
@@ -1250,23 +2245,47 @@ func (app *Application) harvestFulfilledSamples(ctx context.Context, thinCosts m
 		if err := json.Unmarshal([]byte(snap.Payload), &contracts); err != nil {
 			continue
 		}
+		// Fulfilled sales whose items to read: one query per
+		// snapshot reads them all.
+		type fulfilledSale struct {
+			c         esi.Contract
+			completed time.Time
+		}
+		var due []fulfilledSale
+		var dueIDs []int64
 		for _, c := range contracts {
+			completed := tvContractCompletedAt(c)
+			if !completed.IsZero() && !completed.After(now) && now.Sub(completed) < tvBPEvidenceRetention &&
+				tvFulfilledBlueprintSale(c, snap.CharacterID) && !seenBP[c.ContractID] {
+				seenBP[c.ContractID] = true
+				bpIDs = append(bpIDs, c.ContractID)
+				bpCompleted = append(bpCompleted, completed)
+			}
 			if st.fulfilledSeen[c.ContractID] {
 				continue
 			}
 			if !tvFulfilledSale(c, snap.CharacterID) {
 				continue
 			}
-			completed := tvContractCompletedAt(c)
 			if completed.IsZero() || now.Sub(completed) >= tvEvidenceRetention || completed.After(now) {
 				continue
 			}
-			detail, err := app.queries.GetContractDetail(ctx, c.ContractID)
-			if err != nil {
+			due = append(due, fulfilledSale{c, completed})
+			dueIDs = append(dueIDs, c.ContractID)
+		}
+		payloads, err := app.contractDetailPayloads(ctx, dueIDs)
+		if err != nil {
+			logging.Errorf("true values: fulfilled harvest: contract items: %v", err)
+			continue
+		}
+		for _, d := range due {
+			c, completed := d.c, d.completed
+			payload, ok := payloads[c.ContractID]
+			if !ok {
 				continue // items not warmed yet; a later snapshot vintage retries
 			}
 			var stored esi.ContractItems
-			if err := json.Unmarshal([]byte(detail.Payload), &stored); err != nil {
+			if err := json.Unmarshal([]byte(payload), &stored); err != nil {
 				continue
 			}
 			items := make([]tvPublicContractItem, 0, len(stored))
@@ -1282,6 +2301,28 @@ func (app *Application) harvestFulfilledSamples(ctx context.Context, thinCosts m
 			}
 		}
 	}
+	if len(bpIDs) > 0 {
+		if _, err := app.queries.MarkTVBlueprintObservationsSold(ctx, db.MarkTVBlueprintObservationsSoldParams{
+			ContractIds:  bpIDs,
+			CompletedAts: bpCompleted,
+		}); err != nil {
+			logging.Errorf("true values: fulfilled blueprint harvest: %v", err)
+		}
+	}
+}
+
+// tvFulfilledBlueprintSale checks whether a linked character's finished
+// contract is a positive-price item exchange they issued or accepted.
+// Unlike thin-hull fulfilled sales, blueprint copies routinely trade
+// below tvContractMinPrice.
+func tvFulfilledBlueprintSale(c esi.Contract, characterID int64) bool {
+	if c.Type != "item_exchange" || !tvFulfilledStatuses[c.Status] {
+		return false
+	}
+	if c.Price <= 0 {
+		return false
+	}
+	return c.IssuerID == characterID || c.AcceptorID == characterID
 }
 
 // tvFulfilledSale reports whether a synced contract is a

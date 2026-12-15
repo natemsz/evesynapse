@@ -33,6 +33,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
+	"evesynapse/internal/holo"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/store"
 	"evesynapse/internal/webpush"
@@ -70,6 +71,14 @@ type Application struct {
 	// record and SDE tables per keystroke.
 	searchIdx searchIndexState
 
+	// nameMarks records which snapshots the name warm-up last
+	// harvested in a complete pass (worker_name_marks.go).
+	nameMarks nameHarvestMarks
+
+	// orbit caches each character's orbit coverage types under its
+	// snapshot and contract-list stamps (market_orbit_cache.go).
+	orbit orbitTypeCache
+
 	// statPackIdx is the in-memory market stat pack snapshot
 	// (market_stat_pack.go): the snapshot market readers serve
 	// from RAM instead of Postgres.
@@ -87,6 +96,12 @@ type Application struct {
 	// marketLive is the live market feed's fan-out (livefeed.go):
 	// the subscribers watching /market/stream for stat-pack updates.
 	marketLive marketLiveHub
+	// heatLive tells open Sector HMAP pages (/market/stream/heat) that
+	// a hub sweep rewrote their region's tiles (livefeed.go).
+	heatLive heatLiveHub
+	// fleetLive tells open Composition tabs that their fleet's stored
+	// read changed (fleet_live.go).
+	fleetLive fleetLiveHub
 
 	// webauthnQR holds short-lived cross-device passkey handoffs
 	// for browsers without the WebAuthn hybrid transport.
@@ -170,6 +185,9 @@ type Application struct {
 	demoMu           sync.Mutex
 	demoUserIDCached int64
 	demoUserKnown    bool
+
+	allowCheckMu   sync.Mutex
+	lastAllowCheck time.Time
 
 	// tokenLocks serializes access-token refreshes one character at a
 	// time: CCP rotates refresh tokens on every refresh, so two
@@ -272,6 +290,11 @@ type Application struct {
 	hubBooks   map[int64]*hubBook
 	hubWindows map[int64]esiWindow
 
+	// structuresNoted holds the structure ids already queued in
+	// structure_names this process (rows there are never deleted), so
+	// a market view does not upsert every structure order again.
+	structuresNoted sync.Map
+
 	// outerRegionsMu guards outerRegions, the K-space regions outside
 	// the trade hubs (market_outer_regions.go), read from the SDE at
 	// outerRegionsAt. outerSweepBusy is set while the outer regions'
@@ -299,16 +322,31 @@ type Application struct {
 	// histMem is market history in memory (market_history_mem.go);
 	// nil on a low-RAM install.
 	histMem *historyMem
+	// anchorStore, priceStore, and blueprintStore hold Layer 2 HistoryAnchor,
+	// Layer 3 ItemPrice, and blueprint pricing snapshots in RAM
+	// (pricing_store.go); nil on a low-RAM install.
+	anchorStore    *anchorStore
+	priceStore     *priceStore
+	blueprintStore *blueprintStore
 	// regionStatLocks: region id -> *sync.Mutex (regionStatLock).
 	regionStatLocks sync.Map
+	// regionVerified: region id -> time.Time, when the region's last sweep
+	// verified its whole book (market_region_sweeps; regionVerifiedTimes).
+	regionVerified sync.Map
 	// historyPrunedOn is the UTC day (histToday) history was last
 	// pruned to its window.
 	historyPrunedOn atomic.Int32
+	// dailySnapshotOn is the UTC day (histToday) market_item_price_daily
+	// last wrote its immutable daily snapshot.
+	dailySnapshotOn atomic.Int32
 
 	// hubConfirmMu serializes post-commit cross-hub confirmation updates
 	// across the trade hub regions so concurrent hub sweeps always see
 	// each other's committed stats without lock-ordering conflicts.
 	hubConfirmMu sync.Mutex
+	// movers holds the ranked-mover rebuilds history ingest asked for
+	// (markMoversDirty, rebuildDirtyMovers).
+	movers moversRebuilds
 
 	// abyssalModelsMu guards abyssalModels, the per-family cached
 	// learned correction models reused across scoring passes while
@@ -323,15 +361,17 @@ type Application struct {
 	// (market_lp.go, market_region_stats.go).
 	lpFullRefreshedMu sync.Mutex
 	lpFullRefreshed   map[int64]bool
-	// pointTrendSeededMu guards pointTrendSeeded, the regions known to
-	// have had schema 200's one full rewrite (pointTrendSeedDue).
-	pointTrendSeededMu sync.Mutex
-	pointTrendSeeded   map[int64]bool
+	// regionSeededMu guards regionSeeded, the fetch-state records of
+	// the one-time full region rewrites known done (regionSeedDue:
+	// schema 200's point trends, schema 204's trimmed typicals).
+	regionSeededMu sync.Mutex
+	regionSeeded   map[string]bool
 
 	// esiExpires holds, per fetch kind, the Expires ESI gave the
 	// last answer (string -> time.Time), for the passes that wait
 	// out ESI's own cache window instead of a fixed gate.
-	esiExpires sync.Map
+	esiExpiresMu sync.Mutex
+	esiExpires   map[string]time.Time
 
 	// globalRetryAt holds, per global snapshot kind, when a failed
 	// refresh may be tried again (string -> time.Time), so a route
@@ -380,25 +420,14 @@ type Application struct {
 	// The killboard (killfeed.go): each system's region, loaded
 	// once from the SDE for kill ingest, and when retention last
 	// pruned the year-old details.
-	killRegionsMu  sync.Mutex
-	killRegions    map[int64]int64
-	killLastPruned time.Time
+	killRegionsMu sync.Mutex
+	killRegions   map[int64]int64
 	// killSDEIndex is the SDE in memory for the killboard's stream
 	// filters and the sov fight correlation (killboard_filter.go).
 	killSDEIndex killSDEIndex
 	// sovFights indexes the open sov fights for the kill ingest
 	// (sov_fights.go).
 	sovFights sovFightState
-	// killStatsRebuilding is set while the one time stats rebuild
-	// (killboard_rebuild.go) runs: the fold writes feed rows only
-	// and leaves kills queued until the swap.
-	killStatsRebuilding atomic.Bool
-	// killStatsRebuildMu keeps two rebuild runs from overlapping.
-	killStatsRebuildMu sync.Mutex
-	// When the legacy kill-feed backfill last found less than a
-	// batch to do: it is drained, and rechecked only rarely
-	// (killboard_stats.go).
-	killFeedBackfillDone bool
 	// memView is the last measured memory breakdown for the admin
 	// page (admin_memory.go), written by the stats flush.
 	memView atomic.Pointer[memoryView]
@@ -429,6 +458,10 @@ type Application struct {
 	// Pilot activity profiles (pilot_activity.go): the backfill
 	// queue, which keeps a much-reported pilot queued once.
 	pilotBackfill backfillQueue
+	// New pilots signed-out views may queue (intel_pilot_guard.go).
+	pilotWants pilotWantBudget
+	// Where the abyssal probe pass reads from (pub_contracts_warm.go).
+	abyssalProbeScan abyssalProbeScan
 	// When kill involvement became permanent (schema step
 	// 127's applied_at), read once and cached: profiles
 	// backfilled before it are offered one restoration walk
@@ -466,17 +499,7 @@ type Application struct {
 	gateGraphMu   sync.Mutex
 	gateGraph     map[int64][]int64
 	gateGraphDone bool
-
-	// The Forge's swept typical sells (market_guide_prices.go),
-	// the first tier of the house price order, cached in memory
-	// on the same window as the true values so renders reload
-	// the stats table only a few times an hour.
-	// houseValuations' cache (truevalue.go): one unit's value per
-	// type in the appraisal tool's house order.
-	houseValuesMu     sync.Mutex
-	houseValuesCache  map[int64]float64
-	houseValuesFull   map[int64]fitview.HouseValue
-	houseValuesLoaded time.Time
+	hubJumps      map[int64]map[int64]int
 
 	// Character IDs flagged for first-in-line warm-up on the next
 	// worker cycle (fresh SSO logins, Sync-page re-warm requests).
@@ -506,6 +529,16 @@ type Application struct {
 	anonThrottleOnce sync.Once
 	anonPageThrottle *anonThrottle
 	anonSimThrottle  *anonThrottle
+
+	// Abyssal roll lookups (market_api_abyssal.go): each requester's
+	// allowance of new ESI lookups, and the newest stored mutated
+	// item ID that bounds what a pasted ID can be.
+	abyssalLookupOnce     sync.Once
+	abyssalLookupThrottle *anonThrottle
+	abyssalNewestMu       sync.Mutex
+	abyssalNewestID       int64
+	abyssalNewestAt       time.Time
+	abyssalReading        sync.Map // item IDs being read from ESI now
 
 	// The bot guard's behavioral watches (core_bot_guard.go):
 	// per-fingerprint page/asset counts and the enumeration
@@ -571,11 +604,12 @@ type Application struct {
 	// (unix seconds).
 	fleetLeadersAt atomic.Int64
 
-	// Trade ideas (tradeideas.go): the model client and the Meta API
-	// base, set in tests; production builds a timeout client per
-	// refresh and calls api.meta.ai.
+	// Trade ideas (tradeideas.go): the model client and the Meta and
+	// Gemini API bases, set in tests; production builds a timeout
+	// client per refresh and calls the real endpoints.
 	tradeIdeasHTTP *http.Client
 	metaAIAPIBase  string
+	geminiAPIBase  string
 	// moduleWG counts module goroutines started through Background;
 	// Close waits on it.
 	moduleWG sync.WaitGroup
@@ -590,6 +624,11 @@ type Application struct {
 	// MARKET_ANON boot default at startup, flipped by the Admin
 	// page without a restart.
 	anonMarketOffState atomic.Bool
+	// The Admin page's runtime switches (admin_switches.go), seeded
+	// from their stored settings at startup.
+	signUpsPausedState atomic.Bool
+	heavyToolsOffState atomic.Bool
+	warmingPausedState atomic.Bool
 }
 
 // New opens the database (applying the embedded baseline schema
@@ -616,6 +655,9 @@ func New(cfg Config) (*Application, error) {
 	}
 	if cfg.signUp.err != nil {
 		return nil, cfg.signUp.err
+	}
+	if cfg.publicTools.err != nil {
+		return nil, cfg.publicTools.err
 	}
 	if p := cfg.signUp; p.restricted() {
 		logging.Infof("evesynapse: new accounts are limited to %d listed character(s), %d corporation(s) and %d alliance(s)",
@@ -655,11 +697,15 @@ func New(cfg Config) (*Application, error) {
 	app.esi.SetHistoryHTTPClient(esi.NewHistoryHTTPClient(historyPoolConns))
 	if !cfg.lowRAMMode {
 		app.histMem = newHistoryMem()
+		app.anchorStore = newAnchorStore()
+		app.priceStore = newPriceStore()
+		app.blueprintStore = newBlueprintStore()
 	}
 	app.esi.SetUserAgent(cfg.esiUserAgent())
 	// Every stored name is in memory before the first request, and
 	// every name learned from here on is kept (entity_names.go).
 	app.loadAnonMarketSetting(context.Background())
+	app.loadAdminSwitches(context.Background())
 	app.loadBotGuardSecret(context.Background())
 	app.loadEntityNames(context.Background())
 	app.names = newNameWriter(app.db)
@@ -730,15 +776,18 @@ func New(cfg Config) (*Application, error) {
 	// account to open. A failure is a warning, not a boot
 	// failure: the sign-in route retries, and the worker's
 	// reset pass keeps retrying until the seed lands.
-	if err := app.ensureDemoAccount(context.Background()); err != nil {
+	// A closed demo (demoOpen) is not prepared at all.
+	if !app.demoOpen() {
+		logging.Infof("demo: closed on this install, not prepared")
+	} else if err := app.ensureDemoAccount(context.Background()); err != nil {
 		logging.Warnf("demo: prepare the demo account: %v", err)
 	}
 
 	// One-shot reachability probe so phone (Termux) logs immediately
 	// show whether CCP is reachable, DNS trouble there otherwise only
 	// surfaces midway through a login attempt.
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	app.moduleWG.Go(func() {
+		ctx, cancel := context.WithTimeout(workerCtx, 8*time.Second)
 		defer cancel()
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, eveDiscoveryURL, nil)
 		if err != nil {
@@ -751,7 +800,7 @@ func New(cfg Config) (*Application, error) {
 		}
 		defer resp.Body.Close()
 		logging.Infof("evesynapse: EVE SSO discovery reachable (HTTP %d)", resp.StatusCode)
-	}()
+	})
 
 	return app, nil
 }
@@ -807,6 +856,7 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 	// throttled per address (core_throttle.go).
 	pageThrottle, _ := app.anonThrottles()
 	anonPages := app.throttleAnon(pageThrottle)
+	authStart := app.throttleAnon(newAnonThrottle(20, 10))
 	r.Use(requestLogger)
 	r.Use(app.countRequests)
 	r.Use(middleware.Recoverer)
@@ -828,8 +878,11 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 	r.Use(app.crossOriginGuard())
 	r.Use(markPrefetch)
 	r.Use(app.sessions.LoadAndSave)
+	r.Use(withReqUserChars)
 	r.Use(app.slideSession)
 	r.Use(app.holdPendingFactor)
+	r.Use(app.gatePublicTools)
+	r.Use(app.shedHeavyTools)
 	r.Use(app.trackActivity)
 	r.Use(app.pageWantScopeMiddleware)
 	// The demo account's write safeguards (demo.go): turns away
@@ -873,6 +926,9 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 	} else {
 		r.Handle("/static/*", assets)
 	}
+	// The fitting hologram's baked meshes and stills (internal/holo),
+	// named by content and cached for good.
+	r.Handle("/holo/*", holo.Handler())
 	// The About page (about, contact, privacy policy) is public:
 	// the footer on every page links into its anchored sections.
 	r.Get("/about", app.handleAbout)
@@ -890,8 +946,8 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 	r.Get("/report", app.handleReport)
 	r.Get("/report/", app.handleReport)
 	r.Get("/auth/link", app.handleLinkChoose)
-	r.Get("/auth/eve", app.handleEVELogin)
-	r.Get("/auth/login", app.handleEVELoginIdentity)
+	r.With(authStart).Get("/auth/eve", app.handleEVELogin)
+	r.With(authStart).Get("/auth/login", app.handleEVELoginIdentity)
 	// A Fleets sign-in with no account and no permissions
 	// (verified_pilots.go).
 	r.With(anonPages).Get("/auth/pilot", app.handlePilotSignIn)
@@ -943,6 +999,18 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 	r.Route("/admin", func(r chi.Router) {
 		r.Use(app.requireAdmin)
 		r.Get("/", app.handleAdmin)
+		// The Usage tab (admin_usage.go): human-only usage analytics split by
+		// signed-up and public visitors, peak hours, sign-in entry pages,
+		// slow pages, and real user errors.
+		r.Get("/usage/", app.handleAdminUsage)
+		// The System tab (admin_system.go): host and process
+		// telemetry alongside EveSynapse's app-specific memory breakdown.
+		r.Get("/system/", app.handleAdminSystem)
+		// The live feed the Overview and System tabs hold (admin_live.go).
+		r.Get("/stream", app.handleAdminStream)
+		// The Accounts tab (core_admin.go): account totals, lookup, removal,
+		// and the anonymous-market switch.
+		r.Get("/accounts/", app.handleAdminAccounts)
 		// The ESI Details tab (admin_esi.go): the instance's ESI
 		// traffic and the worker's backlogs, read-only like the rest.
 		r.Get("/esi/", app.handleAdminESI)
@@ -958,11 +1026,17 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 		r.Get("/suggest", app.handleCharacterSuggest)
 		r.Post("/accounts/remove", app.handleAdminAccountRemove)
 		r.Post("/market-anon", app.handleAdminMarketAnon)
+		// The runtime switches (admin_switches.go).
+		r.Post("/switch", app.handleAdminSwitch)
 		// The Notices tab (notices.go): global banners and their audit trail.
 		r.Get("/notices/", app.handleAdminNotices)
 		r.Post("/notices/save", app.handleAdminNoticeSave)
 		r.Post("/notices/retire", app.handleAdminNoticeRetire)
 		r.Post("/notices/preview", app.handleAdminNoticePreview)
+		// The Audit tab (admin_audit.go): every admin write, filterable.
+		r.Get("/audit/", app.handleAdminAudit)
+		// The Go profiler (admin_pprof.go).
+		mountAdminPprof(r)
 	})
 
 	r.Route("/corporations", func(r chi.Router) {
@@ -1005,6 +1079,7 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 	r.With(app.requireAuth).Get("/status/freshness", app.handleStatusFreshness)
 	r.With(app.requireAuth).Post("/settings/theme", app.handleSettingsThemeSave)
 	r.With(app.requireAuth).Post("/settings/visualizations", app.handleSettingsVisualizationsSave)
+	r.With(app.requireAuth).Post("/settings/fitting", app.handleSettingsFittingSave)
 	r.With(app.requireAuth).Post("/settings/api-keys", app.handleAPIKeyCreate)
 	r.With(app.requireAuth).Post("/settings/api-keys/revoke", app.handleAPIKeyRevoke)
 	// A signed-in visitor dismissing a global notice (notices.go);
@@ -1051,6 +1126,7 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 	fleets.Post("/fleets/{opID:[0-9]+}/share", app.handleFleetShareReset)
 	fleets.Get("/fleets/{opID:[0-9]+}/composition", app.handleFleetComposition)
 	fleets.Get("/fleets/{opID:[0-9]+}/composition/live", app.handleFleetLive)
+	fleets.Get("/fleets/{opID:[0-9]+}/composition/stream", app.handleFleetStream)
 	fleets.Post("/fleets/{opID:[0-9]+}/composition/try", app.handleFleetTry)
 	fleets.Post("/fleets/{opID:[0-9]+}/pilot", app.handleFleetPilot)
 	fleets.Post("/fleets/{opID:[0-9]+}/invite", app.handleFleetInvite)
@@ -1093,12 +1169,14 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 		r.With(anonPages).Get("/", app.handleMarket)
 		r.With(anonPages).Get("/card.png", app.handleMarketCard)
 		r.With(anonPages).Get("/stream", app.handleMarketStream)
+		r.With(anonPages).Get("/stream/heat", app.handleHeatStream)
 		r.With(anonPages).Get("/suggest", app.handleMarketSuggest)
 		r.With(anonPages).Get("/history-fragment", app.handleMarketHistoryFragment)
 		r.With(anonPages).Get("/trader-fragment", app.handleMarketTraderFragment)
 		r.With(anonPages).Get("/browse-fragment", app.handleMarketBrowseFragment)
 		r.With(anonPages).Get("/browse-children", app.handleMarketBrowseChildren)
 		r.With(anonPages).Get("/trends/", app.handleMarketTrends)
+		r.With(anonPages).Get("/trends/changes-fragment", app.handleMarketTrendsChangesFragment)
 		r.With(anonPages).Get("/lp/", app.handleMarketLP)
 		r.With(anonPages).Get("/lp/export.csv", app.handleMarketLPExportCSV)
 		r.With(anonPages).Get("/lp/export.json", app.handleMarketLPExportJSON)
@@ -1108,6 +1186,7 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 		r.With(app.requireAuth).Post("/baskets/{basketID}/edit", app.handleMarketBasketEdit)
 		r.With(app.requireAuth).Post("/baskets/{basketID}/delete", app.handleMarketBasketDelete)
 		r.With(app.requireAuth).Post("/baskets/{basketID}/add", app.handleMarketBasketAddItem)
+		r.With(app.requireAuth).Post("/baskets/{basketID}/qty", app.handleMarketBasketQuantities)
 		r.With(app.requireAuth).Get("/baskets/{basketID}/items.json", app.handleMarketBasketItemsJSON)
 		r.With(app.requireAuth).Get("/baskets/prices", app.handleMarketBasketPrices)
 		r.With(app.requireAuth).Get("/baskets/suggest", app.handleMarketBasketSuggest)
@@ -1124,6 +1203,7 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 		// only (a description not stored yet is not queued).
 		r.With(anonPages).Get("/", app.handleItems)
 		r.With(anonPages).Get("/type/{typeID}/", app.handleItemType)
+		r.With(anonPages).Get("/type/{typeID}/section/{section}", app.handleItemSectionFragment)
 		r.With(anonPages).Get("/type/{typeID}/card.png", app.handleItemCard)
 		r.With(anonPages).Get("/sheet/{file}", app.handleItemSheetJSON)
 		r.With(anonPages).Get("/compare/{file}", app.handleItemCompareJSON)
@@ -1215,6 +1295,11 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 	r.With(anonPages).Get("/intel/kills/suggest", app.handleKillboardSuggest)
 	r.With(anonPages).Get("/intel/kill/{id}/", app.handleKillPage)
 	r.With(anonPages).Get("/intel/kill/{id}/card.png", app.handleKillCard)
+	if moduleCompiledIn("heatmap") {
+		// The Sector HMAP's share card (cards_heatmap.go), beside the
+		// page the heatmap module routes.
+		r.With(anonPages).Get("/market/heatmap/card.png", app.handleHeatmapCard)
+	}
 	if moduleCompiledIn("publicfits") {
 		// The public fit page's card (cards_more.go), beside the
 		// page the publicfits module routes.
@@ -1350,6 +1435,9 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 		r.With(app.requireAuth).Get("/jobs/", app.handleIndustryJobs)
 		r.With(app.requireAuth).Get("/mining/", app.handleIndustryMining)
 		r.With(app.requireAuth).Post("/pin/", app.handleBlueprintPin)
+		r.With(anonPages).Get("/structures/", app.handleIndustryStructures)
+		r.With(app.requireAuth).Post("/structures/", app.handleIndustryStructureSave)
+		r.With(app.requireAuth).Post("/structures/delete", app.handleIndustryStructureDelete)
 	})
 
 	r.Route("/sync", func(r chi.Router) {
@@ -1405,6 +1493,11 @@ func (app *Application) requireAuth(next http.Handler) http.Handler {
 			// The page asked for waits for the sign-in (auth_return.go).
 			app.rememberReturnTo(r)
 			http.Redirect(w, r, "/", http.StatusSeeOther)
+			return
+		}
+		if uid := app.userID(r.Context()); app.accountBlockedByPolicy(r.Context(), uid) {
+			_ = app.sessions.Destroy(r.Context())
+			http.Redirect(w, r, "/?error=notallowed", http.StatusSeeOther)
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -1613,10 +1706,12 @@ func (app *Application) WarDetailWindow() int { return maxWarsShown }
 func (app *Application) ModelConfig() module.ModelConfig {
 	return module.ModelConfig{
 		MetaKey:             app.cfg.MetaAIKey(),
+		GeminiModel:         app.cfg.geminiModel,
 		CloudflareAccountID: app.cfg.cloudflareAccountID,
 		CloudflareToken:     app.cfg.cloudflareAuthToken,
 		HTTP:                app.tradeIdeasHTTP,
 		MetaAPIBase:         app.metaAIAPIBase,
+		GeminiAPIBase:       app.geminiAPIBase,
 	}
 }
 
@@ -1670,7 +1765,7 @@ func (app *Application) PageShell(ctx context.Context) module.ShellData {
 }
 
 func (app *Application) Fragment(page, define string, data any) (template.HTML, error) {
-	ts, err := parsedTemplate(&fragmentTemplates, "fragment", page, "templates/balancechart.html", "templates/walletflow.html", "templates/charselector.html", "templates/fit_workbench.html", "templates/locked.html", "templates/sectiontabs.html")
+	ts, err := parsedTemplate(&fragmentTemplates, "fragment", page, "templates/balancechart.html", "templates/walletflow.html", "templates/charselector.html", "templates/fit_workbench.html", "templates/item_components.html", "templates/locked.html", "templates/sectiontabs.html", "templates/chain_map.html")
 	if err != nil {
 		return "", err
 	}
@@ -1817,8 +1912,6 @@ func (app *Application) MarketRegionName(ctx context.Context, id int64) (string,
 
 func (app *Application) MarketHubName(id int64) (string, bool) { return marketStaticRegionName(id) }
 
-func (app *Application) MarketHubRegion(id int64) bool { return marketHubRegion(id) }
-
 func (app *Application) MarketAllRegions(ctx context.Context) []int64 {
 	return app.marketAllRegions(ctx)
 }
@@ -1830,6 +1923,9 @@ func (app *Application) RegionPicks(ctx context.Context, ids []int64, current in
 }
 
 func (app *Application) QueueHistoryWant(ctx context.Context, regionID, typeID int64) error {
+	if isBotRequest(ctx) {
+		return nil
+	}
 	return app.queries.UpsertMarketHistoryWant(ctx, db.UpsertMarketHistoryWantParams{
 		RegionID: regionID, TypeID: typeID, LastRequestedAt: time.Now().UTC(), Priority: wantOrbit,
 	})
@@ -2037,8 +2133,8 @@ func (app *Application) PostESIPublic(ctx context.Context, path string, body, ou
 	return app.esi.PostJSON(ctx, path, body, out)
 }
 
-func (app *Application) HistoryFetchDue(ctx context.Context, key module.MarketKey) bool {
-	return app.historyFetchDue(ctx, key)
+func (app *Application) HistoryDueAmong(ctx context.Context, candidates []module.MarketKey, limit int) []module.MarketKey {
+	return app.historyDueAmong(ctx, candidates, limit)
 }
 
 func (app *Application) RecordMarketFetchAt(ctx context.Context, kind, state, detail string, at time.Time) {

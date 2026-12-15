@@ -64,6 +64,17 @@ type AbyssalItem struct {
 	MarketBasis        string          `json:"market_basis"`
 }
 
+type AbyssalItemValuesDaily struct {
+	ItemID    int64           `json:"item_id"`
+	Day       time.Time       `json:"day"`
+	Value     float64         `json:"value"`
+	Low       float64         `json:"low"`
+	High      float64         `json:"high"`
+	RangeLow  sql.NullFloat64 `json:"range_low"`
+	RangeHigh sql.NullFloat64 `json:"range_high"`
+	UpdatedAt time.Time       `json:"updated_at"`
+}
+
 type AbyssalMapping struct {
 	MutatorTypeID    int64  `json:"mutator_type_id"`
 	ApplicableTypeID int64  `json:"applicable_type_id"`
@@ -112,19 +123,32 @@ type AbyssalSighting struct {
 }
 
 type AbyssalWant struct {
-	ItemID      int64        `json:"item_id"`
-	TypeID      int64        `json:"type_id"`
-	KeyID       int64        `json:"key_id"`
-	RequestedAt time.Time    `json:"requested_at"`
-	State       string       `json:"state"`
-	Attempts    int64        `json:"attempts"`
-	TriedAt     sql.NullTime `json:"tried_at"`
+	ItemID      int64         `json:"item_id"`
+	TypeID      int64         `json:"type_id"`
+	KeyID       sql.NullInt64 `json:"key_id"`
+	RequestedAt time.Time     `json:"requested_at"`
+	State       string        `json:"state"`
+	Attempts    int64         `json:"attempts"`
+	TriedAt     sql.NullTime  `json:"tried_at"`
+	Source      string        `json:"source"`
+	UserID      sql.NullInt64 `json:"user_id"`
 }
 
 type AccountLinkChoice struct {
 	UserID    int64     `json:"user_id"`
 	Choice    string    `json:"choice"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type AdminAudit struct {
+	ID            int64     `json:"id"`
+	At            time.Time `json:"at"`
+	Action        string    `json:"action"`
+	UserID        int64     `json:"user_id"`
+	CharacterID   int64     `json:"character_id"`
+	CharacterName string    `json:"character_name"`
+	Target        string    `json:"target"`
+	Detail        string    `json:"detail"`
 }
 
 type AdminOwner struct {
@@ -182,6 +206,49 @@ type AppraisalCookieSecret struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+type AssetItemValue struct {
+	UserID          int64        `json:"user_id"`
+	CharacterID     int64        `json:"character_id"`
+	ItemID          int64        `json:"item_id"`
+	LocationID      int64        `json:"location_id"`
+	LocationType    string       `json:"location_type"`
+	Division        string       `json:"division"`
+	ParentItemID    int64        `json:"parent_item_id"`
+	AncestorIds     []int64      `json:"ancestor_ids"`
+	HasChildren     bool         `json:"has_children"`
+	TypeID          int64        `json:"type_id"`
+	GroupID         int64        `json:"group_id"`
+	CategoryID      int64        `json:"category_id"`
+	MetaGroup       int32        `json:"meta_group"`
+	IsShip          bool         `json:"is_ship"`
+	IsSingleton     bool         `json:"is_singleton"`
+	IsBlueprintCopy bool         `json:"is_blueprint_copy"`
+	IsAbyssal       bool         `json:"is_abyssal"`
+	Assembled       bool         `json:"assembled"`
+	Name            string       `json:"name"`
+	TypeName        string       `json:"type_name"`
+	Quantity        int64        `json:"quantity"`
+	Volume          float64      `json:"volume"`
+	EstValue        float64      `json:"est_value"`
+	ValueBuy        float64      `json:"value_buy"`
+	HasValue        bool         `json:"has_value"`
+	HasBuy          bool         `json:"has_buy"`
+	InsideEstValue  float64      `json:"inside_est_value"`
+	InsideValueBuy  float64      `json:"inside_value_buy"`
+	InsideVolume    float64      `json:"inside_volume"`
+	InsideStacks    int32        `json:"inside_stacks"`
+	InsideUnpriced  int32        `json:"inside_unpriced"`
+	SubSlots        int32        `json:"sub_slots"`
+	HighSlots       int32        `json:"high_slots"`
+	MidSlots        int32        `json:"mid_slots"`
+	LowSlots        int32        `json:"low_slots"`
+	RigSlots        int32        `json:"rig_slots"`
+	CargoStacks     int32        `json:"cargo_stacks"`
+	PriceTier       string       `json:"price_tier"`
+	PriceAsof       sql.NullTime `json:"price_asof"`
+	ComputedAt      time.Time    `json:"computed_at"`
+}
+
 type AssetLocationValue struct {
 	UserID       int64     `json:"user_id"`
 	CharacterID  int64     `json:"character_id"`
@@ -194,6 +261,7 @@ type AssetLocationValue struct {
 	Ships        int64     `json:"ships"`
 	Volume       float64   `json:"volume"`
 	ComputedAt   time.Time `json:"computed_at"`
+	ValueBuy     float64   `json:"value_buy"`
 }
 
 type BattleFight struct {
@@ -345,27 +413,26 @@ type BlueprintBuildableFold struct {
 	ComputedAt time.Time `json:"computed_at"`
 }
 
-type BlueprintCopyMedian struct {
-	TypeID      int64     `json:"type_id"`
-	Runs        int64     `json:"runs"`
-	MedianPrice float64   `json:"median_price"`
-	SampleCount int64     `json:"sample_count"`
-	ComputedAt  time.Time `json:"computed_at"`
+type BlueprintFormulaInput struct {
+	TypeID           int64     `json:"type_id"`
+	BpClass          string    `json:"bp_class"`
+	BpoPrice         float64   `json:"bpo_price"`
+	MaxRuns          int32     `json:"max_runs"`
+	CopyTimeSec      int64     `json:"copy_time_sec"`
+	ResMeTimeSec     int64     `json:"res_me_time_sec"`
+	ResTeTimeSec     int64     `json:"res_te_time_sec"`
+	Eiv              float64   `json:"eiv"`
+	ProductNetMargin float64   `json:"product_net_margin"`
+	ProductLiquid    bool      `json:"product_liquid"`
+	InvExpectedCost  float64   `json:"inv_expected_cost"`
+	InvBaseRuns      int32     `json:"inv_base_runs"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
 type BlueprintPin struct {
 	UserID          int64     `json:"user_id"`
 	BlueprintTypeID int64     `json:"blueprint_type_id"`
 	PinnedAt        time.Time `json:"pinned_at"`
-}
-
-type BlueprintResearchMedian struct {
-	TypeID      int64     `json:"type_id"`
-	Me          int64     `json:"me"`
-	Te          int64     `json:"te"`
-	MedianPrice float64   `json:"median_price"`
-	SampleCount int64     `json:"sample_count"`
-	ComputedAt  time.Time `json:"computed_at"`
 }
 
 type BotGuardSecret struct {
@@ -464,6 +531,15 @@ type CorpPermission struct {
 	Ref           string    `json:"ref"`
 	UpdatedBy     int64     `json:"updated_by"`
 	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+type CorpStructureRig struct {
+	StructureID int64     `json:"structure_id"`
+	CorpID      int64     `json:"corp_id"`
+	MeRig       string    `json:"me_rig"`
+	TeRig       string    `json:"te_rig"`
+	RigsKnown   bool      `json:"rigs_known"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 type CorporationRecord struct {
@@ -618,12 +694,19 @@ type EsiNameMiss struct {
 	MissedAt time.Time `json:"missed_at"`
 }
 
+type EsiUnnamedID struct {
+	ID        int64     `json:"id"`
+	CheckedAt time.Time `json:"checked_at"`
+}
+
 type FitBrowseGroup struct {
-	Family        string `json:"family"`
-	MarketGroupID int64  `json:"market_group_id"`
-	ParentGroupID int64  `json:"parent_group_id"`
-	Name          string `json:"name"`
-	TypeCount     int32  `json:"type_count"`
+	Family        string          `json:"family"`
+	MarketGroupID int64           `json:"market_group_id"`
+	ParentGroupID int64           `json:"parent_group_id"`
+	Name          string          `json:"name"`
+	TypeCount     int32           `json:"type_count"`
+	IconTypeID    int64           `json:"icon_type_id"`
+	FamilyCounts  json.RawMessage `json:"family_counts"`
 }
 
 type FitBrowseType struct {
@@ -870,6 +953,7 @@ type IndustryBpSummary struct {
 	InventionCost   float64      `json:"invention_cost"`
 	InventionPerRun float64      `json:"invention_per_run"`
 	Invention       string       `json:"invention"`
+	SlotSeconds     int64        `json:"slot_seconds"`
 }
 
 type IndustryCostIndex struct {
@@ -1279,6 +1363,19 @@ type KillLeadersDay struct {
 	ComputedAt time.Time `json:"computed_at"`
 }
 
+type KillLeadersStage struct {
+	Period    string  `json:"period"`
+	ScopeKind string  `json:"scope_kind"`
+	ScopeID   int64   `json:"scope_id"`
+	Board     string  `json:"board"`
+	EntityID  int64   `json:"entity_id"`
+	Kills     int64   `json:"kills"`
+	Solo      int64   `json:"solo"`
+	Isk       float64 `json:"isk"`
+	RankKills int32   `json:"rank_kills"`
+	RankIsk   int32   `json:"rank_isk"`
+}
+
 type KillLeadersState struct {
 	Period     string    `json:"period"`
 	Since      time.Time `json:"since"`
@@ -1287,6 +1384,17 @@ type KillLeadersState struct {
 }
 
 type KillLeadersTotal struct {
+	Day      time.Time `json:"day"`
+	Board    int16     `json:"board"`
+	Scope    int16     `json:"scope"`
+	ScopeID  int64     `json:"scope_id"`
+	EntityID int64     `json:"entity_id"`
+	Kills    int32     `json:"kills"`
+	Solo     int32     `json:"solo"`
+	Isk      float64   `json:"isk"`
+}
+
+type KillLeadersTotalsStage struct {
 	Day      time.Time `json:"day"`
 	Board    int16     `json:"board"`
 	Scope    int16     `json:"scope"`
@@ -1422,6 +1530,7 @@ type LedgerJob struct {
 	PriceRegion     int64        `json:"price_region"`
 	InputsAtTime    float64      `json:"inputs_at_time"`
 	InputsSource    string       `json:"inputs_source"`
+	DurationSeconds int64        `json:"duration_seconds"`
 }
 
 type LedgerJobMaterial struct {
@@ -1697,6 +1806,14 @@ type MarketBasketSummary struct {
 	UpdatedAt   time.Time       `json:"updated_at"`
 }
 
+type MarketBasketTypeValuesDaily struct {
+	RegionID int64           `json:"region_id"`
+	TypeID   int64           `json:"type_id"`
+	Day      string          `json:"day"`
+	UnitSell sql.NullFloat64 `json:"unit_sell"`
+	UnitBuy  sql.NullFloat64 `json:"unit_buy"`
+}
+
 type MarketBasketValuesDaily struct {
 	BasketID    int64   `json:"basket_id"`
 	Day         string  `json:"day"`
@@ -1704,6 +1821,7 @@ type MarketBasketValuesDaily struct {
 	ValueBuy    float64 `json:"value_buy"`
 	PricedItems int64   `json:"priced_items"`
 	ItemCount   int64   `json:"item_count"`
+	House       bool    `json:"house"`
 }
 
 type MarketBestBeat struct {
@@ -1713,6 +1831,18 @@ type MarketBestBeat struct {
 	TypeID     int64     `json:"type_id"`
 	IsBuyOrder int64     `json:"is_buy_order"`
 	At         time.Time `json:"at"`
+}
+
+type MarketBlueprintPrice struct {
+	TypeID     int64     `json:"type_id"`
+	IsCopy     bool      `json:"is_copy"`
+	Runs       int32     `json:"runs"`
+	Me         int16     `json:"me"`
+	Te         int16     `json:"te"`
+	Price      float64   `json:"price"`
+	Samples    int64     `json:"samples"`
+	Evidence   string    `json:"evidence"`
+	ComputedAt time.Time `json:"computed_at"`
 }
 
 type MarketBookOrder struct {
@@ -1725,6 +1855,8 @@ type MarketBookOrder struct {
 	LocationID   int64     `json:"location_id"`
 	SystemID     int64     `json:"system_id"`
 	UpdatedAt    time.Time `json:"updated_at"`
+	MinVolume    int64     `json:"min_volume"`
+	OrderRange   string    `json:"order_range"`
 }
 
 type MarketChange struct {
@@ -1756,6 +1888,23 @@ type MarketHistory struct {
 	OrderCount int64   `json:"order_count"`
 }
 
+type MarketHistoryAnchor struct {
+	RegionID        int64     `json:"region_id"`
+	TypeID          int64     `json:"type_id"`
+	HSell           float64   `json:"h_sell"`
+	HBuy            float64   `json:"h_buy"`
+	HMid            float64   `json:"h_mid"`
+	MadLogSell      float64   `json:"mad_log_sell"`
+	MadLogBuy       float64   `json:"mad_log_buy"`
+	DailyVolume14d  float64   `json:"daily_volume_14d"`
+	FlowAlpha       float64   `json:"flow_alpha"`
+	RecentHigh2d    float64   `json:"recent_high_2d"`
+	RecentLow2d     float64   `json:"recent_low_2d"`
+	LastHistoryDate time.Time `json:"last_history_date"`
+	UpdatedAt       time.Time `json:"updated_at"`
+	TradePos        float64   `json:"trade_pos"`
+}
+
 type MarketHistoryUntradable struct {
 	TypeID        int64     `json:"type_id"`
 	Published     int64     `json:"published"`
@@ -1771,6 +1920,54 @@ type MarketHistoryWant struct {
 	Priority        int64     `json:"priority"`
 }
 
+type MarketItemPrice struct {
+	RegionID          int64     `json:"region_id"`
+	TypeID            int64     `json:"type_id"`
+	Buy               float64   `json:"buy"`
+	Sell              float64   `json:"sell"`
+	Mark              float64   `json:"mark"`
+	RawBestBuy        float64   `json:"raw_best_buy"`
+	RawBestSell       float64   `json:"raw_best_sell"`
+	HSell             float64   `json:"h_sell"`
+	HBuy              float64   `json:"h_buy"`
+	HMid              float64   `json:"h_mid"`
+	FlowAlpha         float64   `json:"flow_alpha"`
+	SellTrust         float64   `json:"sell_trust"`
+	BuyTrust          float64   `json:"buy_trust"`
+	SellNearOrders    int32     `json:"sell_near_orders"`
+	BuyNearOrders     int32     `json:"buy_near_orders"`
+	DailyVolume14d    float64   `json:"daily_volume_14d"`
+	Confidence        string    `json:"confidence"`
+	Source            string    `json:"source"`
+	UpdatedAt         time.Time `json:"updated_at"`
+	AskBest           float64   `json:"ask_best"`
+	BidBest           float64   `json:"bid_best"`
+	Ask               float64   `json:"ask"`
+	Bid               float64   `json:"bid"`
+	AskNearVol        int64     `json:"ask_near_vol"`
+	BidNearVol        int64     `json:"bid_near_vol"`
+	AskNearOrders     int32     `json:"ask_near_orders"`
+	BidNearOrders     int32     `json:"bid_near_orders"`
+	NoMarket          bool      `json:"no_market"`
+	Seeded            bool      `json:"seeded"`
+	MarkUnconstrained float64   `json:"mark_unconstrained"`
+	BookPrice         float64   `json:"book_price"`
+}
+
+type MarketItemPriceDaily struct {
+	PriceDate   time.Time `json:"price_date"`
+	RegionID    int64     `json:"region_id"`
+	TypeID      int64     `json:"type_id"`
+	Buy         float64   `json:"buy"`
+	Sell        float64   `json:"sell"`
+	Mark        float64   `json:"mark"`
+	HMid        float64   `json:"h_mid"`
+	FlowAlpha   float64   `json:"flow_alpha"`
+	DailyVolume float64   `json:"daily_volume"`
+	Confidence  string    `json:"confidence"`
+	Source      string    `json:"source"`
+}
+
 type MarketMoversRanked struct {
 	RegionID    int64     `json:"region_id"`
 	SortBy      string    `json:"sort_by"`
@@ -1784,35 +1981,22 @@ type MarketMoversRanked struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
+type MarketMoversStamp struct {
+	RegionID int64     `json:"region_id"`
+	RankedAt time.Time `json:"ranked_at"`
+}
+
 type MarketRegionStat struct {
 	RegionID          int64           `json:"region_id"`
 	TypeID            int64           `json:"type_id"`
 	BestSell          float64         `json:"best_sell"`
-	TypicalSell       float64         `json:"typical_sell"`
-	SellBand          float64         `json:"sell_band"`
 	BestBuy           float64         `json:"best_buy"`
-	TypicalBuy        float64         `json:"typical_buy"`
-	BuyBand           float64         `json:"buy_band"`
 	SellOrders        int64           `json:"sell_orders"`
 	BuyOrders         int64           `json:"buy_orders"`
 	SellVolume        int64           `json:"sell_volume"`
 	BuyVolume         int64           `json:"buy_volume"`
 	UpdatedAt         time.Time       `json:"updated_at"`
 	AvgDailyVolume    float64         `json:"avg_daily_volume"`
-	SellAvg           float64         `json:"sell_avg"`
-	SellMax           float64         `json:"sell_max"`
-	SellP5            float64         `json:"sell_p5"`
-	SellStddev        float64         `json:"sell_stddev"`
-	BuyAvg            float64         `json:"buy_avg"`
-	BuyMin            float64         `json:"buy_min"`
-	BuyP5             float64         `json:"buy_p5"`
-	BuyStddev         float64         `json:"buy_stddev"`
-	SellChg1d         sql.NullFloat64 `json:"sell_chg_1d"`
-	SellChg7d         sql.NullFloat64 `json:"sell_chg_7d"`
-	SellChg30d        sql.NullFloat64 `json:"sell_chg_30d"`
-	BuyChg1d          sql.NullFloat64 `json:"buy_chg_1d"`
-	BuyChg7d          sql.NullFloat64 `json:"buy_chg_7d"`
-	BuyChg30d         sql.NullFloat64 `json:"buy_chg_30d"`
 	Volatility30d     sql.NullFloat64 `json:"volatility_30d"`
 	HistoryDays       int64           `json:"history_days"`
 	AvgDailyVolume30d float64         `json:"avg_daily_volume_30d"`
@@ -1821,16 +2005,13 @@ type MarketRegionStat struct {
 	SellHigh30d       float64         `json:"sell_high_30d"`
 	SellMean30d       float64         `json:"sell_mean_30d"`
 	SweptAt           time.Time       `json:"swept_at"`
-	SellAvg7d         float64         `json:"sell_avg_7d"`
 	SellMedian7d      float64         `json:"sell_median_7d"`
 	SellMedian30d     float64         `json:"sell_median_30d"`
-	MoverChg7v30      sql.NullFloat64 `json:"mover_chg_7v30"`
 	MoverHoldDays     int64           `json:"mover_hold_days"`
 	IskTraded7d       float64         `json:"isk_traded_7d"`
 	AvgOrders7d       float64         `json:"avg_orders_7d"`
 	AvgVol7d          float64         `json:"avg_vol_7d"`
 	AvgVol30d         float64         `json:"avg_vol_30d"`
-	MoverScore        sql.NullFloat64 `json:"mover_score"`
 	IskMove7d         float64         `json:"isk_move_7d"`
 	DailySpreadProfit float64         `json:"daily_spread_profit"`
 	SpreadPct         sql.NullFloat64 `json:"spread_pct"`
@@ -1839,35 +2020,55 @@ type MarketRegionStat struct {
 	TradedAvg30d      float64         `json:"traded_avg_30d"`
 	TradedAvgPrev7d   float64         `json:"traded_avg_prev7d"`
 	Worth             sql.NullFloat64 `json:"worth"`
+	SellFar           int16           `json:"sell_far"`
+	BuyFar            int16           `json:"buy_far"`
+	SellExpectLo      float64         `json:"sell_expect_lo"`
+	SellExpectHi      float64         `json:"sell_expect_hi"`
+	BuyExpectLo       float64         `json:"buy_expect_lo"`
+	BuyExpectHi       float64         `json:"buy_expect_hi"`
+	TradedAvg7d       float64         `json:"traded_avg_7d"`
+	MaTrendPct        sql.NullFloat64 `json:"ma_trend_pct"`
 }
 
 type MarketRegionStatsDaily struct {
-	RegionID    int64   `json:"region_id"`
-	TypeID      int64   `json:"type_id"`
-	Day         string  `json:"day"`
-	BestSell    float64 `json:"best_sell"`
-	TypicalSell float64 `json:"typical_sell"`
-	SellBand    float64 `json:"sell_band"`
-	BestBuy     float64 `json:"best_buy"`
-	TypicalBuy  float64 `json:"typical_buy"`
-	BuyBand     float64 `json:"buy_band"`
-	SellOrders  int64   `json:"sell_orders"`
-	BuyOrders   int64   `json:"buy_orders"`
-	SellVolume  int64   `json:"sell_volume"`
-	BuyVolume   int64   `json:"buy_volume"`
-	SellAvg     float64 `json:"sell_avg"`
-	SellMax     float64 `json:"sell_max"`
-	SellP5      float64 `json:"sell_p5"`
-	SellStddev  float64 `json:"sell_stddev"`
-	BuyAvg      float64 `json:"buy_avg"`
-	BuyMin      float64 `json:"buy_min"`
-	BuyP5       float64 `json:"buy_p5"`
-	BuyStddev   float64 `json:"buy_stddev"`
+	RegionID          int64   `json:"region_id"`
+	TypeID            int64   `json:"type_id"`
+	Day               string  `json:"day"`
+	BestSell          float64 `json:"best_sell"`
+	BestBuy           float64 `json:"best_buy"`
+	SellOrders        int64   `json:"sell_orders"`
+	BuyOrders         int64   `json:"buy_orders"`
+	SellVolume        int64   `json:"sell_volume"`
+	BuyVolume         int64   `json:"buy_volume"`
+	Mark              float64 `json:"mark"`
+	AskBest           float64 `json:"ask_best"`
+	BidBest           float64 `json:"bid_best"`
+	MarkUnconstrained float64 `json:"mark_unconstrained"`
 }
 
 type MarketRegionSweep struct {
 	RegionID int64     `json:"region_id"`
 	SweptAt  time.Time `json:"swept_at"`
+}
+
+type MarketSectorHeat struct {
+	RegionID      int64           `json:"region_id"`
+	TypeID        int64           `json:"type_id"`
+	Sector        string          `json:"sector"`
+	Rank          int32           `json:"rank"`
+	Mark          float64         `json:"mark"`
+	BestSell      float64         `json:"best_sell"`
+	BestBuy       float64         `json:"best_buy"`
+	Chg1d         sql.NullFloat64 `json:"chg_1d"`
+	Chg7d         sql.NullFloat64 `json:"chg_7d"`
+	Chg30d        sql.NullFloat64 `json:"chg_30d"`
+	Vwap30d       float64         `json:"vwap_30d"`
+	Volatility30d sql.NullFloat64 `json:"volatility_30d"`
+	Sigma1d       sql.NullFloat64 `json:"sigma_1d"`
+	IskTraded7d   float64         `json:"isk_traded_7d"`
+	DepthIsk      float64         `json:"depth_isk"`
+	SupplyDown    bool            `json:"supply_down"`
+	UpdatedAt     time.Time       `json:"updated_at"`
 }
 
 type MarketStationHeat struct {
@@ -1889,21 +2090,20 @@ type MarketStationLeaderboard struct {
 	UpdatedAt  time.Time `json:"updated_at"`
 	OpenOrders int64     `json:"open_orders"`
 	OpenValue  float64   `json:"open_value"`
+	TradeWorth float64   `json:"trade_worth"`
 }
 
 type MarketStationStat struct {
-	LocationID  int64     `json:"location_id"`
-	RegionID    int64     `json:"region_id"`
-	TypeID      int64     `json:"type_id"`
-	BestSell    float64   `json:"best_sell"`
-	BestBuy     float64   `json:"best_buy"`
-	SellOrders  int64     `json:"sell_orders"`
-	BuyOrders   int64     `json:"buy_orders"`
-	SellVolume  int64     `json:"sell_volume"`
-	BuyVolume   int64     `json:"buy_volume"`
-	UpdatedAt   time.Time `json:"updated_at"`
-	TypicalSell float64   `json:"typical_sell"`
-	TypicalBuy  float64   `json:"typical_buy"`
+	LocationID int64     `json:"location_id"`
+	RegionID   int64     `json:"region_id"`
+	TypeID     int64     `json:"type_id"`
+	BestSell   float64   `json:"best_sell"`
+	BestBuy    float64   `json:"best_buy"`
+	SellOrders int64     `json:"sell_orders"`
+	BuyOrders  int64     `json:"buy_orders"`
+	SellVolume int64     `json:"sell_volume"`
+	BuyVolume  int64     `json:"buy_volume"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 type MarketStatsFallback struct {
@@ -1956,12 +2156,42 @@ type MarketSweepState struct {
 	UpdatedAt  time.Time `json:"updated_at"`
 }
 
+type MarketValueMove struct {
+	RegionID   int64           `json:"region_id"`
+	TypeID     int64           `json:"type_id"`
+	Chg1d      sql.NullFloat64 `json:"chg_1d"`
+	Chg7d      sql.NullFloat64 `json:"chg_7d"`
+	Chg30d     sql.NullFloat64 `json:"chg_30d"`
+	Swing30d   sql.NullFloat64 `json:"swing_30d"`
+	Spark30d   string          `json:"spark_30d"`
+	Low30d     float64         `json:"low_30d"`
+	High30d    float64         `json:"high_30d"`
+	Mean30d    float64         `json:"mean_30d"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+	AskChg1d   sql.NullFloat64 `json:"ask_chg_1d"`
+	AskChg7d   sql.NullFloat64 `json:"ask_chg_7d"`
+	AskChg30d  sql.NullFloat64 `json:"ask_chg_30d"`
+	BidChg1d   sql.NullFloat64 `json:"bid_chg_1d"`
+	BidChg7d   sql.NullFloat64 `json:"bid_chg_7d"`
+	BidChg30d  sql.NullFloat64 `json:"bid_chg_30d"`
+	Signal     string          `json:"signal"`
+	VsValuePct sql.NullFloat64 `json:"vs_value_pct"`
+	ValueBand  sql.NullFloat64 `json:"value_band"`
+	Spark7d    string          `json:"spark_7d"`
+	Low7d      float64         `json:"low_7d"`
+	High7d     float64         `json:"high_7d"`
+	Mean7d     float64         `json:"mean_7d"`
+}
+
 type MarketWatchlist struct {
-	UserID       int64     `json:"user_id"`
-	TypeID       int64     `json:"type_id"`
-	RegionID     int64     `json:"region_id"`
-	ThresholdPct float64   `json:"threshold_pct"`
-	CreatedAt    time.Time `json:"created_at"`
+	UserID       int64        `json:"user_id"`
+	TypeID       int64        `json:"type_id"`
+	RegionID     int64        `json:"region_id"`
+	ThresholdPct float64      `json:"threshold_pct"`
+	CreatedAt    time.Time    `json:"created_at"`
+	AlertAt      sql.NullTime `json:"alert_at"`
+	AlertDir     int16        `json:"alert_dir"`
+	AlertPrice   float64      `json:"alert_price"`
 }
 
 type MarketWatchlistBasket struct {
@@ -2298,6 +2528,9 @@ type PubContract struct {
 	ItemsStoredAt       sql.NullTime    `json:"items_stored_at"`
 	OfferedCost         sql.NullFloat64 `json:"offered_cost"`
 	WantCost            sql.NullFloat64 `json:"want_cost"`
+	OfferedBuy          sql.NullFloat64 `json:"offered_buy"`
+	WantBuy             sql.NullFloat64 `json:"want_buy"`
+	DealEvidence        string          `json:"deal_evidence"`
 }
 
 type PubContractBid struct {
@@ -2450,6 +2683,11 @@ type SdeBlueprint struct {
 	ProductQuantity          int64 `json:"product_quantity"`
 	MaxProductionLimit       int64 `json:"max_production_limit"`
 	ManufacturingTimeSeconds int64 `json:"manufacturing_time_seconds"`
+	CopyingTimeSeconds       int64 `json:"copying_time_seconds"`
+	ResearchMeTimeSeconds    int64 `json:"research_me_time_seconds"`
+	ResearchTeTimeSeconds    int64 `json:"research_te_time_seconds"`
+	InventionTimeSeconds     int64 `json:"invention_time_seconds"`
+	IsReaction               bool  `json:"is_reaction"`
 }
 
 type SdeBlueprintMaterial struct {
@@ -2534,9 +2772,10 @@ type SdeGroup struct {
 }
 
 type SdeInvention struct {
-	BlueprintTypeID int64 `json:"blueprint_type_id"`
-	ProductTypeID   int64 `json:"product_type_id"`
-	Runs            int64 `json:"runs"`
+	BlueprintTypeID int64   `json:"blueprint_type_id"`
+	ProductTypeID   int64   `json:"product_type_id"`
+	Runs            int64   `json:"runs"`
+	Probability     float64 `json:"probability"`
 }
 
 type SdeInventionMaterial struct {
@@ -2924,6 +3163,20 @@ type StatsEsiMinute struct {
 	Errors int64     `json:"errors"`
 }
 
+type StatsEsiRouteHourly struct {
+	Hour   time.Time `json:"hour"`
+	Route  string    `json:"route"`
+	Status int32     `json:"status"`
+	Calls  int64     `json:"calls"`
+}
+
+type StatsEsiRouteMinute struct {
+	Minute time.Time `json:"minute"`
+	Route  string    `json:"route"`
+	Status int32     `json:"status"`
+	Calls  int64     `json:"calls"`
+}
+
 type StatsEventsHourly struct {
 	Hour  time.Time `json:"hour"`
 	Kind  string    `json:"kind"`
@@ -2937,18 +3190,30 @@ type StatsEventsMinute struct {
 }
 
 type StatsHostHourly struct {
-	Hour           time.Time `json:"hour"`
-	Samples        int64     `json:"samples"`
-	Load1Sum       float64   `json:"load1_sum"`
-	Load5Sum       float64   `json:"load5_sum"`
-	Load15Sum      float64   `json:"load15_sum"`
-	MemUsedSum     int64     `json:"mem_used_sum"`
-	MemUsedMax     int64     `json:"mem_used_max"`
-	MemTotalBytes  int64     `json:"mem_total_bytes"`
-	AppRssSum      int64     `json:"app_rss_sum"`
-	GoroutinesMax  int64     `json:"goroutines_max"`
-	DiskUsedBytes  int64     `json:"disk_used_bytes"`
-	DiskTotalBytes int64     `json:"disk_total_bytes"`
+	Hour            time.Time `json:"hour"`
+	Samples         int64     `json:"samples"`
+	Load1Sum        float64   `json:"load1_sum"`
+	Load5Sum        float64   `json:"load5_sum"`
+	Load15Sum       float64   `json:"load15_sum"`
+	MemUsedSum      int64     `json:"mem_used_sum"`
+	MemUsedMax      int64     `json:"mem_used_max"`
+	MemTotalBytes   int64     `json:"mem_total_bytes"`
+	AppRssSum       int64     `json:"app_rss_sum"`
+	GoroutinesMax   int64     `json:"goroutines_max"`
+	DiskUsedBytes   int64     `json:"disk_used_bytes"`
+	DiskTotalBytes  int64     `json:"disk_total_bytes"`
+	Load1Max        float64   `json:"load1_max"`
+	CpuPctSum       float64   `json:"cpu_pct_sum"`
+	CpuPctMax       float64   `json:"cpu_pct_max"`
+	AppCpuPctSum    float64   `json:"app_cpu_pct_sum"`
+	MemCacheSum     int64     `json:"mem_cache_sum"`
+	SwapUsedSum     int64     `json:"swap_used_sum"`
+	SwapTotalBytes  int64     `json:"swap_total_bytes"`
+	HeapInuseSum    int64     `json:"heap_inuse_sum"`
+	NetRxBpsSum     float64   `json:"net_rx_bps_sum"`
+	NetTxBpsSum     float64   `json:"net_tx_bps_sum"`
+	DiskReadBpsSum  float64   `json:"disk_read_bps_sum"`
+	DiskWriteBpsSum float64   `json:"disk_write_bps_sum"`
 }
 
 type StatsHostMinute struct {
@@ -2962,6 +3227,16 @@ type StatsHostMinute struct {
 	Goroutines     int64     `json:"goroutines"`
 	DiskUsedBytes  int64     `json:"disk_used_bytes"`
 	DiskTotalBytes int64     `json:"disk_total_bytes"`
+	CpuPct         float64   `json:"cpu_pct"`
+	AppCpuPct      float64   `json:"app_cpu_pct"`
+	MemCacheBytes  int64     `json:"mem_cache_bytes"`
+	SwapUsedBytes  int64     `json:"swap_used_bytes"`
+	SwapTotalBytes int64     `json:"swap_total_bytes"`
+	HeapInuseBytes int64     `json:"heap_inuse_bytes"`
+	NetRxBps       float64   `json:"net_rx_bps"`
+	NetTxBps       float64   `json:"net_tx_bps"`
+	DiskReadBps    float64   `json:"disk_read_bps"`
+	DiskWriteBps   float64   `json:"disk_write_bps"`
 }
 
 type StatsInventory struct {
@@ -2983,6 +3258,22 @@ type StatsRequestsMinute struct {
 	RouteGroup  string    `json:"route_group"`
 	StatusClass int16     `json:"status_class"`
 	Requests    int64     `json:"requests"`
+}
+
+type StatsUsageHourly struct {
+	Hour       time.Time `json:"hour"`
+	RouteGroup string    `json:"route_group"`
+	Audience   string    `json:"audience"`
+	Requests   int64     `json:"requests"`
+	Errors     int64     `json:"errors"`
+}
+
+type StatsUsageMinute struct {
+	Minute     time.Time `json:"minute"`
+	RouteGroup string    `json:"route_group"`
+	Audience   string    `json:"audience"`
+	Requests   int64     `json:"requests"`
+	Errors     int64     `json:"errors"`
 }
 
 type StructureContext struct {
@@ -3243,6 +3534,7 @@ type TrueValue struct {
 	AskLow         sql.NullFloat64 `json:"ask_low"`
 	AskHigh        sql.NullFloat64 `json:"ask_high"`
 	AskCount       int64           `json:"ask_count"`
+	EstEvidenceAt  sql.NullTime    `json:"est_evidence_at"`
 }
 
 type TrueValueContractObservation struct {
@@ -3259,6 +3551,20 @@ type TrueValueContractObservation struct {
 	Sold         bool          `json:"sold"`
 	ExitStatus   sql.NullInt64 `json:"exit_status"`
 	ExitProbedAt sql.NullTime  `json:"exit_probed_at"`
+	IsCopy       bool          `json:"is_copy"`
+	Runs         int32         `json:"runs"`
+	Me           int16         `json:"me"`
+	Te           int16         `json:"te"`
+	IssuerID     int64         `json:"issuer_id"`
+}
+
+type TrueValuesDaily struct {
+	TypeID      int64     `json:"type_id"`
+	Day         time.Time `json:"day"`
+	EstSell     float64   `json:"est_sell"`
+	SellSource  string    `json:"sell_source"`
+	SellSamples int64     `json:"sell_samples"`
+	Seeded      bool      `json:"seeded"`
 }
 
 type TypeDetail struct {
@@ -3322,6 +3628,23 @@ type UserAppraisalPref struct {
 	PruneOres  bool      `json:"prune_ores"`
 }
 
+type UserIndustryFacility struct {
+	ID             int64           `json:"id"`
+	UserID         int64           `json:"user_id"`
+	Name           string          `json:"name"`
+	StructureID    sql.NullInt64   `json:"structure_id"`
+	SystemID       int64           `json:"system_id"`
+	HullTypeID     int64           `json:"hull_type_id"`
+	Activity       string          `json:"activity"`
+	MeRig          string          `json:"me_rig"`
+	TeRig          string          `json:"te_rig"`
+	FacilityTaxPct float64         `json:"facility_tax_pct"`
+	SciOverridePct sql.NullFloat64 `json:"sci_override_pct"`
+	IsDefault      bool            `json:"is_default"`
+	CreatedAt      time.Time       `json:"created_at"`
+	UpdatedAt      time.Time       `json:"updated_at"`
+}
+
 type UserProfitPref struct {
 	UserID         int64     `json:"user_id"`
 	Pooled         bool      `json:"pooled"`
@@ -3330,6 +3653,22 @@ type UserProfitPref struct {
 	IndustryRegion int64     `json:"industry_region"`
 	IndustrySide   string    `json:"industry_side"`
 	LpIskValue     float64   `json:"lp_isk_value"`
+}
+
+type UserReactionPref struct {
+	UserID     int64     `json:"user_id"`
+	Facility   string    `json:"facility"`
+	RegionID   int64     `json:"region_id"`
+	InBasis    string    `json:"in_basis"`
+	OutBasis   string    `json:"out_basis"`
+	HaulIskM3  float64   `json:"haul_isk_m3"`
+	RxLevel    int32     `json:"rx_level"`
+	MaxJob     string    `json:"max_job"`
+	Stages     string    `json:"stages"`
+	MinSplit   string    `json:"min_split"`
+	SubRunning bool      `json:"sub_running"`
+	SubHangar  bool      `json:"sub_hangar"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 type VerifiedPilot struct {

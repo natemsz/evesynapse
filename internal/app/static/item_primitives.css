@@ -1,0 +1,166 @@
+/* Item and attribute primitives: the one look for an EVE item (icon,
+   name, quantity, tier) and its attributes (glyph, colour, value,
+   resist bars) on every page. The item_components.html partials
+   (ui-item, ui-attr-row, ui-resists, ui-item-stats) render these
+   classes; the kinds come from internal/itemsheet (kinds.go). Linked
+   on every page right after style.css, before bg.css, whose vision
+   schemes override the kind colours. The fitting tooltips' fit-tip-*
+   rules in style.css stay as they are until their callers move here. */
+
+/* Kind colours: one per fg-* glyph in base.html. A kind class (k-cpu)
+   sets --k for everything inside it. */
+:root {
+  --k-shield: #5fc9e8; --k-armor: #e0a060; --k-structure: #b9b2a6; --k-bonus: #9fd8ff;
+  --k-capacitor: #f2d04a; --k-targeting: #c79bff; --k-navigation: #7dc96f; --k-weapon: #ff8a5c;
+  --k-drones: #8fd1c0; --k-fitting: #a9a39a; --k-miscellaneous: var(--muted);
+  --k-cpu: #6fb6e8; --k-powergrid: #f29a4a; --k-calibration: #d98ad0;
+  --k-optimal: #c79bff; --k-falloff: #9c8ad8; --k-tracking: #b5e06f;
+  --k-repair: var(--k-armor); --k-shieldboost: var(--k-shield);
+  --k-time: #9fbcdc; --k-heat: #ffa860; --k-skill: #e8c46a; --k-ewar: #ff79a8;
+  --k-charge: #cfae84; --k-meta: #d6cfc4; --k-restrict: #e08a7a; --k-mining: #a8dce6;
+  /* Tier pips, the corner mark on an item's icon. */
+  --meta-t2: #e8b24a; --meta-t3: #8fa3b8; --meta-storyline: #f29a4a; --meta-faction: #6fcf6f;
+  --meta-officer: #c79bff; --meta-deadspace: #5fb0f0; --meta-abyssal: #ff5c5c; --meta-bpc: #6fd6e8;
+}
+.k-shield { --k: var(--k-shield); } .k-armor { --k: var(--k-armor); } .k-structure { --k: var(--k-structure); }
+.k-bonus { --k: var(--k-bonus); } .k-capacitor { --k: var(--k-capacitor); } .k-targeting { --k: var(--k-targeting); }
+.k-navigation { --k: var(--k-navigation); } .k-weapon { --k: var(--k-weapon); } .k-drones { --k: var(--k-drones); }
+.k-fitting { --k: var(--k-fitting); } .k-miscellaneous { --k: var(--k-miscellaneous); }
+.k-cpu { --k: var(--k-cpu); } .k-powergrid { --k: var(--k-powergrid); } .k-calibration { --k: var(--k-calibration); }
+.k-optimal { --k: var(--k-optimal); } .k-falloff { --k: var(--k-falloff); } .k-tracking { --k: var(--k-tracking); }
+.k-repair { --k: var(--k-repair); } .k-shieldboost { --k: var(--k-shieldboost); }
+.k-time { --k: var(--k-time); } .k-heat { --k: var(--k-heat); } .k-skill { --k: var(--k-skill); }
+.k-ewar { --k: var(--k-ewar); } .k-charge { --k: var(--k-charge); } .k-meta { --k: var(--k-meta); }
+.k-restrict { --k: var(--k-restrict); } .k-mining { --k: var(--k-mining); }
+
+/* --- Items (ui-item) ---------------------------------------------
+   An icon and a name, optionally a sub-line, a quantity and a tier
+   pip. Sizes: itm--xs 16px, itm--sm 24px, itm--md 28px (table rows),
+   itm--lg 56px (inspector heads).
+   itm--trunc keeps the name on one line with an ellipsis inside a
+   table cell or a drawer. */
+.itm {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  min-width: 0; max-width: 100%; vertical-align: middle;
+  --itm-px: 1.75rem;
+}
+.itm--xs { --itm-px: 1rem; gap: 0.3rem; }
+.itm--sm { --itm-px: 1.5rem; gap: 0.4rem; }
+.itm--lg { --itm-px: 3.5rem; gap: 0.75rem; }
+.itm-pic { position: relative; flex: none; width: var(--itm-px); height: var(--itm-px); line-height: 0; }
+.itm-icon { width: 100%; height: 100%; object-fit: contain; border-radius: var(--r-xs); }
+.itm-meta {
+  position: absolute; inset: 0 auto auto 0; width: 42%; height: 42%; max-width: 0.7rem; max-height: 0.7rem;
+  clip-path: polygon(0 0, 100% 0, 0 100%); background: var(--meta-c, var(--gold));
+}
+.meta-t2 { --meta-c: var(--meta-t2); } .meta-t3 { --meta-c: var(--meta-t3); }
+.meta-storyline { --meta-c: var(--meta-storyline); } .meta-faction { --meta-c: var(--meta-faction); }
+.meta-officer { --meta-c: var(--meta-officer); } .meta-deadspace { --meta-c: var(--meta-deadspace); }
+.meta-abyssal { --meta-c: var(--meta-abyssal); } .meta-bpc { --meta-c: var(--meta-bpc); }
+.itm-body { display: flex; flex-direction: column; min-width: 0; }
+.itm-line { display: flex; align-items: baseline; gap: 0.35rem; min-width: 0; }
+.itm-name { min-width: 0; overflow-wrap: anywhere; }
+span.itm-name { color: var(--text-bright, var(--text)); }
+.itm-sub { color: var(--muted); font-size: var(--fs-xs); }
+.itm-qty { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.itm--trunc, .itm--trunc .itm-body, .itm--trunc .itm-line { overflow: hidden; }
+.itm--trunc .itm-name, .itm--trunc .itm-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.itm--lg .itm-name { font-size: var(--fs-md); }
+
+/* --- Attributes (ui-attr-row, ui-resists) ------------------------
+   A row is the kind's glyph, the label and the value; a value moved
+   off its base is good or bad and shows the base under it. Compact
+   (tooltips, inspectors) is the default; attr-list--full is the item
+   sheet's size. */
+.attr-list { display: grid; gap: 0.12rem; }
+.attr-list--full { gap: 0.28rem; }
+.attr-row {
+  display: grid; grid-template-columns: 0.95rem minmax(0, 1fr) auto;
+  align-items: center; gap: 0 0.45rem; font-size: var(--fs-xs);
+}
+.attr-list--full .attr-row { font-size: var(--fs-sm); align-items: baseline; }
+.attr-list--full .attr-row .attr-g { align-self: center; }
+.attr-g {
+  width: 0.95rem; height: 0.95rem; flex: none; vertical-align: -0.15em;
+  fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round;
+  color: var(--k, var(--muted));
+}
+.attr-k { color: var(--muted); min-width: 0; }
+.attr-v { color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
+.attr-v a { color: inherit; }
+.attr-v.good { color: var(--v-good, #7dc96f); }
+.attr-v.bad { color: var(--v-bad, #ff7a6b); }
+[class*=" k-"] > .attr-v:not(.good):not(.bad):not([class*="res-"]) { color: color-mix(in srgb, var(--k) 70%, var(--text)); }
+.attr-base { display: block; color: var(--muted); font-size: var(--fs-2xs); }
+
+/* A layer's resists: glyph, layer, then four damage-type cells, each
+   filled to its figure in its damage type's colour. */
+.attr-resists { display: grid; gap: 0.12rem; }
+.attr-res {
+  display: grid; grid-template-columns: 0.95rem 3.4rem repeat(4, minmax(2.2rem, 1fr));
+  align-items: center; gap: 0 0.3rem; font-size: var(--fs-xs); margin: 0.05rem 0;
+}
+/* The stats block (inspectors) and full lists read at the data size,
+   as the inspectors always have. */
+.itm-stats .attr-res, .attr-list--full .attr-res { font-size: var(--fs-sm); }
+.attr-rc {
+  position: relative; overflow: hidden; text-align: center; border-radius: var(--r-xs);
+  background: rgb(255 255 255 / 0.05); font-family: var(--font-num); font-variant-numeric: tabular-nums; line-height: 1.5;
+}
+.attr-rc > span:last-child { position: relative; }
+/* The bar is SVG geometry (the rect's width is the figure), so it
+   draws without JavaScript and without an inline style. */
+.attr-rbar { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.28; }
+.attr-rbar rect { fill: currentColor; }
+.attr-rc.res-em { color: var(--v-res-em, #6fb6ff); }
+.attr-rc.res-th { color: var(--v-res-th, #ff7a5c); }
+.attr-rc.res-kin { color: var(--v-res-kin, #c9c2b8); }
+.attr-rc.res-exp { color: var(--v-res-exp, #ffc266); }
+
+/* The full layout (item sheets): a header of damage types, each
+   layer's name with its hit points under it, boxed cells. */
+.attr-resists--full { gap: 0.35rem; margin-bottom: 0.4rem; }
+.attr-res-head, .attr-resists--full .attr-res {
+  display: grid; grid-template-columns: minmax(6.5rem, 1.4fr) repeat(4, minmax(0, 1fr)); gap: 0.3rem; align-items: center;
+  margin: 0; font-size: inherit; /* the host's size: the item sheet's, the workbench panel's */
+}
+.attr-res-head span { font-size: var(--fs-2xs); letter-spacing: 0.08em; text-align: center; }
+.attr-res-layer { min-width: 0; line-height: 1.2; }
+.attr-res-layer small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.attr-resists--full .attr-rc {
+  display: block; height: 1.5rem; border: 1px solid #2a2a2a; border-radius: var(--r-sm); background: #0b0b0b; line-height: normal;
+}
+.attr-resists--full .attr-rbar { opacity: 0.35; }
+.attr-resists--full .res-em .attr-rbar rect { fill: var(--v-res-em-bar, #2f7fd6); }
+.attr-resists--full .res-th .attr-rbar rect { fill: var(--v-res-th-bar, #c62f10); }
+.attr-resists--full .res-kin .attr-rbar rect { fill: #8a847c; }
+.attr-resists--full .res-exp .attr-rbar rect { fill: var(--v-res-exp-bar, #d98a1a); }
+.attr-resists--full .attr-rc > b { position: relative; display: block; text-align: center; font-weight: var(--fw-num); font-size: var(--fs-xs); line-height: 1.45rem; }
+
+/* A lined list (the item sheet's attribute sections): one row per
+   figure on a hairline, the figure in the number face. */
+.attr-list--lined { gap: 0; }
+.attr-list--lined .attr-row { padding: 0.3rem 0; border-bottom: 1px solid var(--hairline); font-size: var(--fs-sm); align-items: baseline; gap: 0 0.35rem; }
+.attr-list--lined .attr-g { align-self: center; }
+.attr-list--lined .attr-v { font-family: var(--font-num); overflow-wrap: anywhere; }
+
+/* Rolls (ui-rolls): a mutated item's rolls, the change beside the
+   value; full adds the band position, its figure and a bar under the
+   row filling toward the best end (the roll-bar gradient in base.html). */
+.attr-rolls .attr-row { align-items: baseline; }
+.attr-rolls .attr-g { align-self: center; }
+.attr-delta, .attr-pos, .attr-base { font-size: var(--fs-2xs); }
+.attr-pos, .attr-base { color: var(--muted); }
+.attr-rolls--full { gap: 0.45rem; }
+.attr-rolls--full .attr-row { row-gap: 0.25rem; font-size: var(--fs-sm); }
+.attr-rollbar { grid-column: 1 / -1; display: block; width: 100%; height: 6px; border-radius: 3px; overflow: hidden; }
+.attr-rollbar-bg { fill: rgb(255 255 255 / 0.10); }
+.attr-rollbar-fill { fill: url(#roll-bar-grad); }
+.attr-rollbar-fill.is-bad { fill: var(--v-bad, #ff5a4e); }
+.attr-rollbar-base { stroke: var(--text-bright, #f4f4f5); stroke-width: 2px; opacity: 0.85; }
+.roll-grad-a { stop-color: var(--v-info, #06b6d4); }
+.roll-grad-b { stop-color: var(--v-good, #34d399); }
+
+/* --- The stats block (ui-item-stats) ----------------------------- */
+.itm-stats { display: grid; gap: 0.5rem; }
+.itm-stats-tags { display: flex; flex-wrap: wrap; gap: 0.3rem; }

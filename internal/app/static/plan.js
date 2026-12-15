@@ -19,11 +19,27 @@
 // an invented number.
 //
 // Markup rules (CSP): no inline styles or handlers anywhere.
-// Geometry rides data-w / data-left attributes that app.js
-// applies; all listeners attach here.
+// Geometry rides geo classes (geo.css); all listeners attach here.
 
 (function () {
 "use strict";
+
+// geo: the classes that size or place an element (geo.css), the
+// same as the server's geo template function (ui_geometry.go): prop
+// is w or h (percent, held to 0 to 100 by the sheet), l or t
+// (percent), or r (degrees); v is kept to a tenth.
+function geo(prop, v) {
+  var n = Number(v);
+  if (!isFinite(n) || prop.length !== 1 || "whltr".indexOf(prop) < 0) return "";
+  var t = Math.min(Math.round(Math.abs(n) * 10), 9999);
+  var b = "g" + prop, out = b;
+  if (n < 0 && t > 0) out += " " + b + "-n";
+  [["h", 1000], ["t", 100], ["u", 10], ["d", 1]].forEach(function (p) {
+    var d = Math.floor(t / p[1]) % 10;
+    if (d) out += " " + b + "-" + p[0] + d;
+  });
+  return out;
+}
 
 // The plan section is looked up on every init, never kept from the
 // first run: the script loads with any planner page, including the
@@ -34,14 +50,11 @@ function $(id) { return document.getElementById(id); }
 
 // --- formatting (mirrors Go: iskCompactCents, humanDuration) ---
 function iskC(cents) {
-  var neg = cents < 0;
-  var f = Math.abs(cents) / 100;
-  var s;
-  if (f >= 1e9) s = (f / 1e9).toFixed(2) + "B";
-  else if (f >= 1e6) s = (f / 1e6).toFixed(2) + "M";
-  else if (f >= 1e3) s = (f / 1e3).toFixed(2) + "K";
-  else s = f.toFixed(2);
-  return (neg ? "-" : "") + s + " ISK";
+  var v = cents / 100;
+  if (window.EveSynapseContent && window.EveSynapseContent.iskCompact) {
+    return window.EveSynapseContent.iskCompact(v) + " ISK";
+  }
+  return (v < 0 ? "-" : "") + Math.abs(v).toFixed(2) + " ISK";
 }
 
 function intF(n) { return n.toLocaleString("en-US"); }
@@ -88,7 +101,8 @@ function listMode() {
     window.matchMedia("(max-width: " + LIST_BELOW_REM + "rem)").matches);
 }
 var selected = "0";       // path
-var serverMode = false;   // cross-check failed: server figures only
+var custom = null;        // the server's totals for the current overrides
+var customSeq = 0;        // drops a stale answer when overrides change fast
 var judgeDocWired = false; // one outside-click closer for every reboot
 
 function planURL() {
@@ -113,8 +127,9 @@ function findNode(path) {
   return n;
 }
 
-// --- the one compute path (mirrors Go planRollup and
-// planFinishPreset: change both) ---
+// --- decisions for display: which way each node goes under the
+// current mask (mirrors Go planRollup.buyNode). Every figure comes
+// from the server (planTotalsFor); this page does no money math. ---
 function decide(n, isRoot, mask) {
   if (n.short <= 0) return "have";
   if (!n.build) return "buy";
@@ -126,222 +141,8 @@ function decide(n, isRoot, mask) {
   return (n.deltaOn && n.delta < 0 && n.known) ? "buy" : "build";
 }
 
-function compute(mask) {
-  var t = { materials: 0, fees: 0, feesKnown: true, complete: true,
-    unpriced: 0, buyValue: 0, bought: 0, built: 0, rootBought: false };
-  var shop = {};
-  var jobs = [];
-  function add(n, isRoot, built) {
-    if (n.short <= 0) return null;
-    var d = decide(n, isRoot, mask);
-    if (d === "buy") {
-      // Mirrors the server: the finished product never lands in
-      // the shopping aggregation (its outright cost still
-      // accrues to the money totals below).
-      if (isRoot) t.rootBought = true;
-      else shop[n.id] = (shop[n.id] || 0) + n.short;
-      if (n.known) {
-        var c = n.build ? n.buy : n.materials;
-        t.materials += c;
-        t.buyValue += c;
-        if (n.build || !built) t.bought += c;
-        else t.built += c;
-      } else { t.complete = false; t.unpriced++; }
-      return null;
-    }
-    var job = { n: n, dur: n.timeSec, deps: [] };
-    if (n.jobKnown) t.fees += n.job;
-    else t.feesKnown = false;
-    (n.kids || []).forEach(function (k) {
-      var dep = add(k, false, true);
-      if (dep) job.deps.push(dep);
-    });
-    jobs.push(job);
-    return job;
-  }
-  add(P.root, true, false);
-  t.landed = t.materials + t.fees;
-  // product value and margin
-  t.value = 0; t.known = false; t.profit = 0; t.profKnown = false; t.marginPct = 0;
-  if (P.root.known) {
-    t.value = P.root.unit * P.root.produced;
-    t.known = true;
-    if (t.complete && t.feesKnown && t.value > 0) {
-      t.profit = t.value - t.landed;
-      t.profKnown = true;
-      t.marginPct = t.profit / t.value * 100;
-    }
-  }
-  var sched = schedule(jobs, P.slots);
-  t.jobs = sched.spans;
-  t.elapsed = sched.elapsed;
-  // shopping lines, name-sorted like the server
-  t.shopping = Object.keys(shop).map(function (id) {
-    return { id: Number(id), qty: shop[id] };
-  });
-  t.shopping.forEach(function (L) {
-    var n = findFirst(L.id);
-    L.name = n ? n.name : ("Type " + L.id);
-    var levels = P.depth && P.depth[L.id];
-    if (levels && levels.length && L.qty > 0) {
-      // what buying the quantity costs now, walking the sell orders
-      L.cost = walkSellCents(levels, L.qty);
-      L.unit = Math.round(L.cost / L.qty);
-      L.known = true;
-      return;
-    }
-    L.unit = n && n.known ? n.unit : 0;
-    L.known = !!(n && n.known);
-    L.cost = L.known ? L.unit * L.qty : 0;
-  });
-  t.shopping.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
-  return t;
-}
-
-// walkSellCents (mirrors payload.go walkSellCents: change both)
-// prices qty units by buying from levels ([cents, units], lowest
-// sell first); units past the last level are priced at the highest
-// sell walked.
-function walkSellCents(levels, qty) {
-  var cost = 0, last = 0, rem = qty;
-  for (var i = 0; i < levels.length && rem > 0; i++) {
-    var take = Math.min(rem, levels[i][1]);
-    cost += take * levels[i][0];
-    last = levels[i][0];
-    rem -= take;
-  }
-  return cost + rem * last;
-}
-
-var byIdCache = {};
-// Shopping lines price from the tree, but a covered leaf carries
-// no price (the engine prices shortfalls only), so the first
-// same-type node can be unpriced while a deeper twin is priced.
-// Prefer a priced node: the server prices the same price map, so
-// both sides then agree exactly and the cross-check holds.
-function findFirst(id) {
-  if (byIdCache[id]) return byIdCache[id];
-  var hit = null, priced = null;
-  (function walk(n) {
-    if (!n) return;
-    if (n.id === id) {
-      if (!hit) hit = n;
-      if (n.known) { priced = n; return; }
-    }
-    (n.kids || []).forEach(walk);
-  })(P.root);
-  byIdCache[id] = priced || hit;
-  return priced || hit;
-}
-
-// Deterministic list scheduling (mirrors Go planSchedule: change
-// both).
-function schedule(jobs, slots) {
-  if (slots < 1) slots = 1;
-  var ordered = jobs.slice().sort(function (a, b) {
-    if (a.n.depth !== b.n.depth) return b.n.depth - a.n.depth;
-    return a.n.id - b.n.id;
-  });
-  var free = [], end = new Map();
-  for (var i = 0; i < slots; i++) free.push(0);
-  var spans = [], makespan = 0;
-  var at = new Map();
-  ordered.forEach(function (job) {
-    var ready = 0;
-    job.deps.forEach(function (d) { ready = Math.max(ready, end.get(d) || 0); });
-    var slot = 0;
-    for (var s = 1; s < slots; s++) if (free[s] < free[slot]) slot = s;
-    var start = Math.max(ready, free[slot]);
-    var finish = start + job.dur;
-    free[slot] = finish;
-    end.set(job, finish);
-    if (finish > makespan) makespan = finish;
-    at.set(job, spans.length);
-    spans.push({ id: job.n.id, name: job.n.name, start: start,
-      end: finish, slot: slot, critical: false });
-  });
-  // critical path: longest chain back from the depth-0 job
-  var longest = new Map();
-  function chain(job) {
-    if (longest.has(job)) return longest.get(job);
-    var best = 0;
-    job.deps.forEach(function (d) { best = Math.max(best, chain(d)); });
-    longest.set(job, job.dur + best);
-    return job.dur + best;
-  }
-  if (ordered.length) {
-    var rootJob = null;
-    ordered.forEach(function (job) { if (!rootJob && job.n.depth === 0) rootJob = job; });
-    if (!rootJob) rootJob = ordered[0];
-    chain(rootJob);
-    var cur = rootJob;
-    while (cur) {
-      spans[at.get(cur)].critical = true;
-      var next = null, best = -1;
-      cur.deps.forEach(function (d) {
-        if (longest.get(d) > best) { best = longest.get(d); next = d; }
-      });
-      cur = next;
-    }
-  }
-  spans.sort(function (a, b) {
-    return a.start !== b.start ? a.start - b.start : a.slot - b.slot;
-  });
-  return { spans: spans, elapsed: makespan };
-}
-
-// --- cross-check: presets must equal the server exactly ---
-function sameLines(a, b) {
-  if (a.length !== b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    var x = a[i], y = b[i];
-    if (x.id !== y.id || x.qty !== y.qty || x.unit !== y.unit ||
-        x.cost !== y.cost || x.known !== y.known) return false;
-  }
-  return true;
-}
-
-function sameSpans(a, b) {
-  if (a.length !== b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    var x = a[i], y = b[i];
-    if (x.id !== y.id || x.start !== y.start || x.end !== y.end ||
-        x.slot !== y.slot || x.critical !== y.critical) return false;
-  }
-  return true;
-}
-
-function checkPreset(name, server) {
-  var c = compute({ preset: name, overrides: {} });
-  var keys = ["materials", "fees", "landed", "bought", "built",
-    "unpriced", "value", "profit", "elapsed", "buyValue"];
-  for (var i = 0; i < keys.length; i++) {
-    if (c[keys[i]] !== server[keys[i]]) return false;
-  }
-  var flags = [["feesKnown", "feesKnown"], ["complete", "complete"],
-    ["known", "valueKnown"], ["profKnown", "profKnown"],
-    ["rootBought", "rootBought"]];
-  for (var j = 0; j < flags.length; j++) {
-    if (!!c[flags[j][0]] !== !!server[flags[j][1]]) return false;
-  }
-  if (!sameLines(c.shopping, server.shopping)) return false;
-  if (!sameSpans(c.jobs, server.jobs)) return false;
-  return true;
-}
-
-function crossCheck() {
-  var ok = checkPreset("full", P.full) &&
-    checkPreset("optimized", P.optimized) &&
-    checkPreset("buycomp", P.buyComp);
-  if (!ok) {
-    serverMode = true;
-    var flag = $("plan-serverflag");
-    if (flag) flag.hidden = false;
-  }
-  return ok;
-}
-
-// --- current view: server structs in serverMode, compute() else ---
+// --- current view: the server's preset totals, or its custom totals
+// for the reader's overrides (refreshCustom) ---
 function serverTotals(name) {
   return name === "full" ? P.full : name === "buycomp" ? P.buyComp : P.optimized;
 }
@@ -354,8 +155,41 @@ function hasOverrides() {
 }
 
 function currentTotals() {
-  if (serverMode || !hasOverrides()) return serverTotals(preset);
-  return compute(currentMask());
+  if (!hasOverrides()) return serverTotals(preset);
+  return custom || serverTotals(preset);
+}
+
+// refreshCustom asks the server for the totals under the reader's
+// overrides (?pmask=&ov=, buildplanner planMaskFromQuery) and renders
+// them: the server is the one compute path. Until the answer lands the
+// page keeps showing what it had.
+function refreshCustom() {
+  var seq = ++customSeq;
+  if (!hasOverrides()) { custom = null; renderAll(); return; }
+  var ov = [];
+  for (var k in overrides) if (overrides.hasOwnProperty(k)) ov.push(k + ":" + (overrides[k] ? "b" : "m"));
+  var url = planURL() + "&pmask=" + encodeURIComponent(preset) + "&ov=" + encodeURIComponent(ov.join(","));
+  var flag = $("plan-serverflag");
+  if (flag) flag.hidden = false;
+  fetch(url, { headers: { Accept: "application/json" } }).then(function (r) {
+    if (!r.ok) throw new Error("plan data unavailable");
+    return r.json();
+  }).then(function (payload) {
+    if (seq !== customSeq || !payload || !payload.custom) return;
+    custom = normalizeTotals(payload.custom);
+    if (flag) flag.hidden = true;
+    renderAll();
+  }).catch(function () {
+    if (seq === customSeq && flag) flag.hidden = true;
+  });
+}
+
+// Server structs name it valueKnown; the renderers read known.
+function normalizeTotals(t) {
+  t.known = !!t.valueKnown;
+  if (!t.shopping) t.shopping = [];
+  if (!t.jobs) t.jobs = [];
+  return t;
 }
 
 // --- header ---
@@ -375,8 +209,7 @@ function renderHeader(t) {
     var sub = "";
     if (t.value > 0) sub = t.marginPct.toFixed(1) + "% of market value";
     if (t.elapsed > 0) {
-      var perHour = t.profit / 100 / (t.elapsed / 3600);
-      sub += (sub ? " · " : "") + iskC(Math.round(perHour * 100)) + "/hour";
+      sub += (sub ? " · " : "") + iskC(t.perHour) + "/hour";
     }
     setText("plan-margin-sub", sub);
   } else {
@@ -424,6 +257,26 @@ function showTab(name) {
     if (on) btn.setAttribute("data-active", "1");
     else btn.removeAttribute("data-active");
   });
+  if (name === "tree" && window.EveSynapseChainMap) {
+    var cols = document.querySelector("#plan-map .plan-map-cols");
+    if (cols) {
+      requestAnimationFrame(function () {
+        window.EveSynapseChainMap.draw(cols, {
+          stageSel: ".plan-stage",
+          nodeSel: ".plan-node[data-path]",
+          idAttr: "data-path",
+          parentAttr: "data-parent",
+          scrollSel: ".plan-stage-cards",
+          isHi: function (pid, cid, pEl, cEl) {
+            if (selected === "0") return false;
+            var pOn = pEl.classList.contains("plan-onpath") || pEl.classList.contains("plan-sel");
+            var cOn = cEl.classList.contains("plan-onpath") || cEl.classList.contains("plan-sel");
+            return pOn && cOn;
+          },
+        });
+      });
+    }
+  }
 }
 
 function setPreset(name) {
@@ -457,7 +310,7 @@ function nodeTitle(n) {
   if (n.build && n.short > 0) {
     parts.push("build " + iskC(n.materials) + " + " + iskC(n.job) + " fees");
     parts.push(n.runs + " runs · " + dur(n.timeSec));
-    parts.push("ME" + n.me + "/TE" + n.te + " (" + n.meSrc + ")");
+    parts.push(n.reaction ? "reaction formula" : "ME" + n.me + "/TE" + n.te + " (" + n.meSrc + ")");
     if (n.deltaOn) parts.push(n.delta >= 0 ? "building saves " + iskC(n.delta) : "buying saves " + iskC(-n.delta));
     if (n.saveKnown && n.save > 0 && n.me < 10)
       parts.push("research to ME10 saves " + iskC(n.save));
@@ -474,7 +327,7 @@ function nodeCost(n, mask) {
   if (d === "have") return 0;
   var buying = !n.build || d === "buy";
   if (buying && n.build) return n.known ? n.buy : n.materials;
-  return n.build ? n.materials + n.job : n.materials;
+  return n.build ? n.buildCost : n.materials;
 }
 
 // Hidden descendants under a collapsed branch: the +N label.
@@ -484,10 +337,30 @@ function subtreeSize(n) {
   return c;
 }
 
+function reactionPlanLink(n, text) {
+  if (!P || !P.rxEnabled) return "";
+  var href = "/industry/reactions/plan/?target=" + encodeURIComponent(n.id);
+  if (n.runs && n.runs > 0) href += "&mode=runs&runs=" + encodeURIComponent(n.runs);
+  if (P.rxFac) href += "&fac=" + encodeURIComponent(P.rxFac);
+  if (P.market && /^\d+$/.test(String(P.market))) href += "&region=" + encodeURIComponent(P.market);
+  var cls = "plan-origin-link plan-rx-link";
+  var title = "Open chain in Reaction Planner";
+  if (P.rxSlotsKnown) {
+    if (P.rxSlotsFree > 0) {
+      cls += " plan-rx-free";
+      title = P.rxSlotsFree + " of " + P.rxSlotsTotal + " reaction slots free: open chain in Reaction Planner";
+    } else {
+      cls += " plan-rx-full";
+      title = "All " + P.rxSlotsTotal + " reaction slots in use: open chain in Reaction Planner";
+    }
+  }
+  return '<a class="' + cls + '" href="' + href + '" title="' + esc(title) + '">' + esc(text) + "</a>";
+}
+
 function nodeCard(n, mask, elapsed, maxCost, parentPath) {
   var d = decide(n, n.path === "0", mask);
   var buying = !n.build || d === "buy";
-  var label = d === "have" ? "HAVE" : buying ? "BUY" : "BUILD";
+  var label = d === "have" ? "HAVE" : buying ? "BUY" : n.reaction ? "REACT" : "BUILD";
   var cost = nodeCost(n, mask);
   var pct = maxCost > 0 ? Math.round(cost / maxCost * 1000) / 10 : 0;
   var fold = "";
@@ -513,33 +386,36 @@ function nodeCard(n, mask, elapsed, maxCost, parentPath) {
   } else if (n.short > 0 && n.known) {
     meta = "<small>" + intF(n.short) + " × " + iskC(n.unit) + "</small>";
   }
-  // Origin line: where an unbuildable node comes from. PI
-  // commodities link across to their recipe in the PI planner.
+  // Origin line: where an unbuildable node comes from, or a direct link
+  // into the Reaction Planner for reaction nodes.
   var origin = "";
   if (!n.build && n.origin === "pi") {
     origin = '<div class="plan-origin">Planetary interaction' +
       (n.originTier ? " · " + esc(n.originTier) : "") +
       ' <a class="plan-origin-link" href="/industry/pi/?product=' +
       encodeURIComponent(n.name) + '">Plan it in the PI planner</a></div>';
+  } else if (n.reaction) {
+    var rxLink = reactionPlanLink(n, "Reaction Planner");
+    if (rxLink) origin = '<div class="plan-origin">' + rxLink + "</div>";
   } else if (!n.build && n.origin === "reaction") {
-    origin = '<div class="plan-origin">Reaction product</div>';
+    var rxBuyLink = reactionPlanLink(n, "Open in Reaction Planner");
+    origin = '<div class="plan-origin">Reaction product' + (rxBuyLink ? " " + rxBuyLink : "") + "</div>";
   }
   var bar = "";
   if (d !== "have") {
     bar = '<div class="plan-bar"><div class="plan-fill' +
       (risk ? " plan-risk" : buying ? " plan-buy" : "") +
-      '" data-w="' + pct + '"></div></div>';
+      " " + geo("w", pct) + '"></div></div>';
   }
   var cls = nodeClass(n, mask, elapsed);
   if (pathAnc[n.path] || pathDesc[n.path]) cls += " plan-onpath";
   // Depth reads from the layout, never from padding inside the
   // card: the stage column in map mode, the indented card box
   // (the .plan-kids wrapper) in list mode.
-  var pad = 0;
   return '<div class="' + cls + '" data-path="' + esc(n.path) +
     (parentPath != null ? '" data-parent="' + esc(parentPath) : "") +
     '" title="' + esc(nodeTitle(n)) + '" role="button" tabindex="0">' +
-    '<div class="plan-node-main"' + (pad ? ' data-pad-left="' + pad + '"' : "") + '>' +
+    '<div class="plan-node-main">' +
     '<div class="plan-node-top"><strong>' + esc(n.name) + "</strong>" +
     '<span class="plan-chips">' +
     (n.build && n.short > 0 && n.path !== "0"
@@ -640,7 +516,7 @@ function renderMap(t) {
   computePathSets();
   var saved = captureScroll(host);
   if (listMode()) {
-    host.innerHTML = renderNodeList(root, mask, t.elapsed, root.materials + root.job || 1);
+    host.innerHTML = renderNodeList(root, mask, t.elapsed, root.buildCost || 1);
     wireMap(host);
     finishRender(host, saved);
     return;
@@ -667,6 +543,25 @@ function renderMap(t) {
   host.innerHTML = html;
   wireMap(host);
   finishRender(host, saved);
+  var cols = host.querySelector(".plan-map-cols");
+  if (cols && window.EveSynapseChainMap) {
+    var drawPlanWires = function () {
+      window.EveSynapseChainMap.draw(cols, {
+        stageSel: ".plan-stage",
+        nodeSel: ".plan-node[data-path]",
+        idAttr: "data-path",
+        parentAttr: "data-parent",
+        scrollSel: ".plan-stage-cards",
+        isHi: function (pid, cid, pEl, cEl) {
+          if (selected === "0") return false;
+          var pOn = pEl.classList.contains("plan-onpath") || pEl.classList.contains("plan-sel");
+          var cOn = cEl.classList.contains("plan-onpath") || cEl.classList.contains("plan-sel");
+          return pOn && cOn;
+        },
+      });
+    };
+    window.EveSynapseChainMap.bindAutoRedraw(cols, drawPlanWires, ".plan-stage-cards");
+  }
 }
 
 // Opening a branch selects it, so the column after it fills with
@@ -703,16 +598,16 @@ function wireMap(host) {
   host.querySelectorAll("[data-plan-toggle]").forEach(function (btn) {
     btn.addEventListener("click", function (ev) {
       ev.stopPropagation();
-      if (serverMode) return;
       var path = btn.getAttribute("data-plan-toggle");
       var n = findNode(path);
       if (!n) return;
       overrides[path] = decide(n, false, currentMask()) !== "buy";
-      renderAll();
+      refreshCustom();
     });
   });
   host.querySelectorAll(".plan-node").forEach(function (el) {
     function pick(ev) {
+      if (ev && ev.target && ev.target.closest && ev.target.closest("a")) return;
       // Rows are siblings, so the closest card is always this
       // row's own; the guard below keeps that true if markup
       // ever nests again.
@@ -769,21 +664,23 @@ function renderInspector(t) {
   var html = "<h4>Node inspector</h4>";
   html += "<p><strong>" + esc(n.name) + "</strong><br><small>" +
     esc(n.path === "0" ? "final assembly" : "depth " + n.depth) + "</small></p>";
-  if (n.build && n.short > 0 && n.path !== "0" && !serverMode) {
+  if (n.build && n.short > 0 && n.path !== "0") {
     var buying = d === "buy";
     html += '<div class="plan-pick" role="group" aria-label="Make or buy">' +
-      '<button type="button" data-plan-make="build"' + (buying ? "" : ' data-active="1"') + ">Build</button>" +
-      '<button type="button" data-plan-make="buy"' + (buying ? ' data-active="1"' : "") + ">Buy</button></div>";
+      '<button type="button" class="chip" data-plan-make="build"' + (buying ? "" : ' data-active="1"') + ">Build</button>" +
+      '<button type="button" class="chip" data-plan-make="buy"' + (buying ? ' data-active="1"' : "") + ">Buy</button></div>";
   }
   var rows = [];
   if (n.build && n.short > 0) {
     rows.push(["Branch cost", iskC(n.materials)]);
     rows.push(["Fees", n.jobKnown ? iskC(n.job) : "unknown"]);
     rows.push(["Duration", dur(n.timeSec)]);
-    rows.push(["Blueprint", "ME" + n.me + " / TE" + n.te + " (" + esc(n.meSrc) + ")"]);
-    if (n.saveKnown && n.save > 0 && n.me < 10)
+    if (n.reaction) rows.push(["Formula", "Reaction: runs in the plan's refinery, no ME or TE"]);
+    else rows.push(["Blueprint", "ME" + n.me + " / TE" + n.te + " (" + esc(n.meSrc) + ")"]);
+    // A reaction formula cannot be researched: no opportunity row.
+    if (!n.reaction && n.saveKnown && n.save > 0 && n.me < 10)
       rows.push(["Blueprint opportunity", "Research to ME10 saves " + iskC(n.save) + " on this build."]);
-    else if (n.me >= 10)
+    else if (!n.reaction && n.me >= 10)
       rows.push(["Blueprint opportunity", "Already at ME10: nothing left to research here."]);
     if (n.deltaOn)
       rows.push(["Buy vs build", n.delta >= 0 ? "Building saves " + iskC(n.delta) : "Buying saves " + iskC(-n.delta)]);
@@ -795,12 +692,14 @@ function renderInspector(t) {
   html += '<table class="stat-table"><tbody>' + rows.map(function (r) {
     return "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td></tr>";
   }).join("") + "</tbody></table>";
+  if ((n.reaction || n.origin === "reaction") && P && P.rxEnabled) {
+    html += '<p class="plan-rx-insp">' + reactionPlanLink(n, "Open chain in Reaction Planner") + "</p>";
+  }
   host.innerHTML = html;
   host.querySelectorAll("[data-plan-make]").forEach(function (btn) {
     btn.addEventListener("click", function () {
-      if (serverMode) return;
       overrides[n.path] = btn.getAttribute("data-plan-make") === "buy";
-      renderAll();
+      refreshCustom();
     });
   });
 }
@@ -823,15 +722,18 @@ function renderGantt(t) {
     var width = Math.max(Math.round((j.end - j.start) / span * 1000) / 10, j.end > j.start ? 0.5 : 0);
     return '<div class="plan-grow"><span class="plan-gname">' + esc(j.name) + "</span>" +
       '<div class="plan-gtrack"><div class="plan-gbar' + (j.critical ? " plan-crit" : "") +
-      '" data-left="' + left + '" data-w="' + width +
-      '" title="' + esc(j.name + " · " + dur(j.end - j.start) + (j.critical ? " · critical path" : "")) + '">' +
+      " " + geo("l", left) + " " + geo("w", width) +
+      '" title="' + esc(j.name + " · " + dur(j.end - j.start) + (j.reaction ? " · reaction slot" : "") + (j.critical ? " · critical path" : "")) + '">' +
       "<small>" + esc(j.name) + "</small></div></div></div>";
   }).join("");
-  var busy = {};
-  t.jobs.forEach(function (j) { busy[j.slot] = true; });
+  // Reaction jobs queue on their own slots: count each pool apart.
+  var busy = {}, rxBusy = {};
+  t.jobs.forEach(function (j) { (j.reaction ? rxBusy : busy)[j.slot] = true; });
+  var rxLine = Object.keys(rxBusy).length ?
+    " · Busy reaction slots " + Object.keys(rxBusy).length + " / " + (P.rxSlots || 1) : "";
   host.innerHTML = head + rows +
     "<p><small>Earliest completion " + esc(dur(t.elapsed)) +
-    " · Busy slots " + Object.keys(busy).length + " / " + P.slots + "</small></p>";
+    " · Busy manufacturing slots " + Object.keys(busy).length + " / " + P.slots + rxLine + "</small></p>";
 }
 
 // --- buy list and hub split ---
@@ -855,9 +757,8 @@ function renderBuyList(list, t) {
       "This scenario buys the finished product outright; see the header verdict." :
       "Nothing to buy: stock covers the plan.") + "</small></p>";
   } else {
-    var total = 0;
+    var total = t.materials;
     var rows = t.shopping.map(function (L) {
-      if (L.known) total += L.cost;
       return "<tr><td><strong>" + esc(L.name) + "</strong></td>" +
         '<td class="num">' + intF(L.qty) + "</td>" +
         '<td class="num">' + (L.known ? iskC(L.unit) : "—") + "</td>" +
@@ -868,18 +769,17 @@ function renderBuyList(list, t) {
       "<tbody>" + rows + "</tbody>" +
       '<tfoot><tr><td colspan="3">Total</td><td class="num">' + iskC(total) + "</td></tr></tfoot></table>" +
       (t.complete ? "" : "<p><small>" + t.unpriced + " line(s) have no price data and are not in the total.</small></p>") +
-      '<p><button type="button" id="plan-copy">Copy multibuy list</button></p>';
+      '<p class="plan-buyact"><button type="button" id="plan-copy" class="btn small">Copy multibuy list</button></p>';
   }
 }
 
 function renderHubSplit(hub, t) {
-  var buy = t.buyValue, stock = P.stockVal, tot = buy + stock;
   var html = "<h4>Hub split</h4>";
-  if (tot > 0) {
-    html += "<p><small>" + P.marketName + " buy " + Math.round(buy / tot * 100) + "% · " +
-      "Local stock " + Math.round(stock / tot * 100) + "%</small></p>";
-    html += '<div class="plan-bar"><div class="plan-fill plan-buy" data-w="' +
-      Math.round(buy / tot * 1000) / 10 + '"></div></div>';
+  if (t.splitKnown) {
+    html += "<p><small>" + P.marketName + " buy " + t.buyPctRound + "% · " +
+      "Local stock " + t.stockPctRound + "%</small></p>";
+    html += '<div class="plan-bar"><div class="plan-fill plan-buy ' +
+      geo("w", t.buyPct) + '"></div></div>';
   } else {
     html += "<p><small>No priced value to split yet.</small></p>";
   }
@@ -895,18 +795,12 @@ function copyMultibuy() {
     if (btn) btn.textContent = s;
   }
   var btn = $("plan-copy");
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(function () { done(btn, "Copied"); },
-      function () { done(btn, "Copy failed"); });
+  if (window.EveSynapseContent && window.EveSynapseContent.copyText) {
+    window.EveSynapseContent.copyText(text, function () { done(btn, "Copied"); }, function () { done(btn, "Copy failed"); });
+  } else if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { done(btn, "Copied"); }, function () { done(btn, "Copy failed"); });
   } else {
-    var ta = document.createElement("textarea");
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    try {
-      done(btn, document.execCommand("copy") ? "Copied" : "Copy failed");
-    } catch (e) { done(btn, "Copy failed"); }
-    document.body.removeChild(ta);
+    done(btn, "Copy failed");
   }
 }
 
@@ -932,7 +826,7 @@ function renderFall(t) {
     var width = Math.round(s.value / scale * 1000) / 10;
     html += '<div class="plan-frow"><span class="plan-fname">' + esc(s.name) + "</span>" +
       '<div class="plan-ftrack"><div class="plan-fbar ' + s.cls +
-      '" data-left="' + left + '" data-w="' + width + '"></div></div>' +
+      " " + geo("l", left) + " " + geo("w", width) + '"></div></div>' +
       "<span>" + (s.unknown ? "unknown" : iskC(s.value)) + "</span></div>";
     at += s.value;
   });
@@ -940,8 +834,8 @@ function renderFall(t) {
     var left = Math.round(at / scale * 1000) / 10;
     var width = Math.max(Math.round(t.profit / scale * 1000) / 10, 0);
     html += '<div class="plan-frow"><span class="plan-fname">Market margin</span>' +
-      '<div class="plan-ftrack"><div class="plan-fbar plan-crit' +
-      '" data-left="' + left + '" data-w="' + width + '"></div></div>' +
+      '<div class="plan-ftrack"><div class="plan-fbar plan-crit ' +
+      geo("l", left) + " " + geo("w", width) + '"></div></div>' +
       "<span>" + (t.profit > 0 ? "+" : "") + iskC(t.profit) + "</span></div>";
   } else {
     html += "<p><small>Margin needs full prices.</small></p>";
@@ -984,23 +878,17 @@ function setPayload(payload) {
   P = payload;
   if (!P || !P.root) throw new Error("empty plan");
   assignPaths(P.root, "0");
-  byIdCache = {};
-  // Server structs name it valueKnown; compute() names it
-  // known. Normalize once so every renderer reads one shape.
+  // Normalize once so every renderer reads one shape.
   ["full", "optimized", "buyComp"].forEach(function (k) {
-    if (P[k]) {
-      P[k].known = !!P[k].valueKnown;
-      if (!P[k].shopping) P[k].shopping = [];
-      if (!P[k].jobs) P[k].jobs = [];
-    }
+    if (P[k]) normalizeTotals(P[k]);
   });
   // A fresh tree invalidates view state; the preset choice
   // survives, its buttons re-synced below.
   overrides = {};
   selected = "0";
-  serverMode = false;
+  custom = null;
+  customSeq++;
   defaultCollapse();
-  crossCheck();
   renderAll();
 }
 
@@ -1058,7 +946,24 @@ function wireME() {
 }
 
 function wirePlanSettings() {
-  wireModal($("plan-settings-toggle"), $("plan-settings-modal"), $("plan-settings-close"));
+  var modal = $("plan-settings-modal");
+  wireModal($("plan-settings-toggle"), modal, $("plan-settings-close"));
+  // A saved structure sets the build system, rigs and tax, so the
+  // server renders those fields locked; picking another structure
+  // unlocks them at once rather than after a recalculation.
+  var pick = modal && modal.querySelector('select[name="structure"]');
+  if (pick && !pick.dataset.savedWired) {
+    pick.dataset.savedWired = "1";
+    pick.addEventListener("change", function () {
+      var saved = pick.value.indexOf("s:") === 0 || pick.value.indexOf("c:") === 0;
+      ["system", "rig", "ftax"].forEach(function (name) {
+        var el = modal.querySelector('[name="' + name + '"]');
+        if (el) el.disabled = saved;
+      });
+      var note = modal.querySelector(".plan-setwide");
+      if (note) note.hidden = !saved;
+    });
+  }
 }
 
 // Recalculate without a page reload: the server re-renders the
@@ -1112,6 +1017,10 @@ function onRecalc(ev) {
       parked.remove();
     });
     window.history.replaceState(null, "", url);
+    var csv = document.getElementById("csv-export");
+    if (csv) {
+      csv.setAttribute("href", url + (url.indexOf("?") === -1 ? "?" : "&") + "format=csv");
+    }
     section = document.getElementById("plan");
     if (!section) throw new Error("recalc unavailable");
     wireStatic();

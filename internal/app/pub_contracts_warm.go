@@ -41,6 +41,8 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
+
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -84,6 +86,20 @@ func (app *Application) warmPublicContractItems(ctx context.Context, allowance *
 		logging.Errorf("worker: public contracts: pending items: %v", err)
 		return 0, false
 	}
+	// Courier cargo is private by design: ESI refuses its list with a
+	// 400, and every refusal spends the app's shared ESI error budget.
+	// The contract's type already says so, so it is recorded without
+	// asking.
+	asks := pending[:0]
+	for _, pc := range pending {
+		if pc.Type == "courier" {
+			app.setPublicContractItemsState(ctx, pc.ContractID, "private")
+			stored++
+			continue
+		}
+		asks = append(asks, pc)
+	}
+	pending = asks
 	paths := make([]string, len(pending))
 	for i, pc := range pending {
 		paths[i] = fmt.Sprintf("/contracts/public/items/%d/", pc.ContractID)
@@ -103,9 +119,13 @@ func (app *Application) warmPublicContractItems(ctx context.Context, allowance *
 					app.setPublicContractItemsState(ctx, pc.ContractID, "private")
 					stored++
 					continue
-				case http.StatusNotFound:
+				case http.StatusNotFound, http.StatusForbidden:
 					// The contract ended before its list was
-					// ever fetched; it leaves with the sweep.
+					// ever fetched (404, or 403 "Contract not
+					// public" once it left the public market);
+					// it leaves with the sweep. Final on the
+					// first answer: asking again only spends
+					// error budget.
 					app.setPublicContractItemsState(ctx, pc.ContractID, "gone")
 					stored++
 					continue
@@ -196,18 +216,44 @@ func (app *Application) storePublicContractItems(ctx context.Context, contractID
 	}
 	defer tx.Rollback(ctx)
 	q := db.New(tx)
-	for _, item := range items {
-		if err := q.InsertPublicContractItem(ctx, db.InsertPublicContractItemParams{
-			RecordID: item.RecordID, ContractID: contractID, TypeID: item.TypeID,
-			ItemID:             nullInt64(item.ItemID),
-			Quantity:           item.Quantity,
-			IsIncluded:         item.IsIncluded,
-			IsBlueprintCopy:    item.IsBlueprintCopy,
-			Runs:               nullInt64Ptr(item.Runs),
-			MaterialEfficiency: nullInt64Ptr(item.MaterialEfficiency),
-			TimeEfficiency:     nullInt64Ptr(item.TimeEfficiency),
-		}); err != nil {
-			return fmt.Errorf("insert item %d: %w", item.RecordID, err)
+	if len(items) > 0 {
+		p := db.InsertPublicContractItemsBatchParams{
+			ContractID:        contractID,
+			RecordIds:         make([]int64, len(items)),
+			TypeIds:           make([]int64, len(items)),
+			ItemIds:           make([]int64, len(items)),
+			Quantities:        make([]int64, len(items)),
+			IsIncludeds:       make([]bool, len(items)),
+			IsBlueprintCopies: make([]bool, len(items)),
+			HasRuns:           make([]bool, len(items)),
+			Runs:              make([]int64, len(items)),
+			HasMes:            make([]bool, len(items)),
+			Mes:               make([]int64, len(items)),
+			HasTes:            make([]bool, len(items)),
+			Tes:               make([]int64, len(items)),
+		}
+		for i, item := range items {
+			p.RecordIds[i] = item.RecordID
+			p.TypeIds[i] = item.TypeID
+			p.ItemIds[i] = item.ItemID
+			p.Quantities[i] = item.Quantity
+			p.IsIncludeds[i] = item.IsIncluded
+			p.IsBlueprintCopies[i] = item.IsBlueprintCopy
+			if item.Runs != nil {
+				p.HasRuns[i] = true
+				p.Runs[i] = *item.Runs
+			}
+			if item.MaterialEfficiency != nil {
+				p.HasMes[i] = true
+				p.Mes[i] = *item.MaterialEfficiency
+			}
+			if item.TimeEfficiency != nil {
+				p.HasTes[i] = true
+				p.Tes[i] = *item.TimeEfficiency
+			}
+		}
+		if err := q.InsertPublicContractItemsBatch(ctx, p); err != nil {
+			return fmt.Errorf("insert items for contract %d: %w", contractID, err)
 		}
 	}
 	if err := q.SetPublicContractItemsState(ctx, db.SetPublicContractItemsStateParams{
@@ -255,17 +301,6 @@ func (app *Application) notePublicContractItemsFailure(ctx context.Context, cont
 		logging.Errorf("worker: public contracts: items %d: parked after %d failed attempts (last: %s)",
 			contractID, ledger.ItemsAttempts, ledger.ItemsError)
 	}
-}
-
-func nullInt64(v int64) sql.NullInt64 {
-	return sql.NullInt64{Int64: v, Valid: v != 0}
-}
-
-func nullInt64Ptr(v *int64) sql.NullInt64 {
-	if v == nil {
-		return sql.NullInt64{}
-	}
-	return sql.NullInt64{Int64: *v, Valid: true}
 }
 
 // warmPublicContractBids refreshes the bid lists of live
@@ -324,31 +359,34 @@ func (app *Application) warmPublicContractBids(ctx context.Context, allowance *f
 	return stored, false
 }
 
-// storePublicContractBids replaces one auction's bid list:
-// ESI returns the whole list each time, and a stored list
-// that lags the route's by a bid is worse than one replaced.
+// storePublicContractBids appends any new bids on an auction in a
+// single batched insert (auction bids in EVE are immutable and append-only).
 func (app *Application) storePublicContractBids(ctx context.Context, contractID int64, bids []esi.PublicContractBid) error {
-	tx, err := app.pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin bids store: %w", err)
+	if len(bids) == 0 {
+		return nil
 	}
-	defer tx.Rollback(ctx)
-	q := db.New(tx)
-	if err := q.DeletePublicContractBids(ctx, contractID); err != nil {
-		return fmt.Errorf("clear bids %d: %w", contractID, err)
+	p := db.InsertPublicContractBidsBatchParams{
+		ContractID: contractID,
+		BidIds:     make([]int64, 0, len(bids)),
+		Amounts:    make([]float64, 0, len(bids)),
+		DateBids:   make([]time.Time, 0, len(bids)),
 	}
 	for _, bid := range bids {
 		at, err := time.Parse(time.RFC3339, bid.DateBid)
 		if err != nil {
 			continue
 		}
-		if err := q.InsertPublicContractBid(ctx, db.InsertPublicContractBidParams{
-			BidID: bid.BidID, ContractID: contractID, Amount: bid.Amount, DateBid: at,
-		}); err != nil {
-			return fmt.Errorf("insert bid %d: %w", bid.BidID, err)
-		}
+		p.BidIds = append(p.BidIds, bid.BidID)
+		p.Amounts = append(p.Amounts, bid.Amount)
+		p.DateBids = append(p.DateBids, at)
 	}
-	return tx.Commit(ctx)
+	if len(p.BidIds) == 0 {
+		return nil
+	}
+	if err := app.queries.InsertPublicContractBidsBatch(ctx, p); err != nil {
+		return fmt.Errorf("insert bids for contract %d: %w", contractID, err)
+	}
+	return nil
 }
 
 // warmAbyssalProbes probes singleton items no probe has
@@ -357,12 +395,98 @@ func (app *Application) storePublicContractBids(ctx context.Context, contractID 
 // opens the instance's corpus row and its sighting for the
 // listing that surfaced it; a 404 means the instance is
 // gone or was never dynamic, and is never asked about again.
+// abyssalProbeFullEvery is how often the probe pass reads every live
+// listing. Between full reads it reads only the listings whose items
+// were stored since its last read, the only place a new candidate can
+// come from; the full read retries probes that failed in passing and
+// picks up types a new mutaplasmid mapping made probeable.
+const abyssalProbeFullEvery = time.Hour
+
+// abyssalProbeOverlap is how far back each read reaches past the last
+// one: items_stored_at is stamped at its transaction's start, so a
+// listing can commit after a read that began later than its stamp.
+const abyssalProbeOverlap = 10 * time.Minute
+
+// abyssalProbeScan is where the probe pass reads from: since, the
+// start of its last finished read, and fullAt, when a full read last
+// finished. The zero value makes the first pass a full read.
+type abyssalProbeScan struct {
+	mu     sync.Mutex
+	since  time.Time
+	fullAt time.Time
+}
+
+// fullDue reports whether the pass at now reads every live listing.
+func (s *abyssalProbeScan) fullDue(now time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.since.IsZero() || now.Sub(s.fullAt) >= abyssalProbeFullEvery
+}
+
+// readFrom is the items_stored_at the next partial read starts at.
+func (s *abyssalProbeScan) readFrom() time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.since.Add(-abyssalProbeOverlap)
+}
+
+// done records a read that began at start and left no candidate
+// behind.
+func (s *abyssalProbeScan) done(start time.Time, full bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.since = start
+	if full {
+		s.fullAt = start
+	}
+}
+
+// abyssalProbeCandidates reads the probe pass's candidates: every
+// live listing's when full, else the listings stored since the last
+// read, with custom plans so the stored-at index serves it.
+func (app *Application) abyssalProbeCandidates(ctx context.Context, full bool) ([]db.ListAbyssalProbeCandidatesRow, error) {
+	if full {
+		return app.queries.ListAbyssalProbeCandidates(ctx, pubContractProbesPerCycle)
+	}
+	tx, err := app.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // read-only, nothing to keep
+	if _, err := tx.Exec(ctx, setLocalCustomPlans); err != nil {
+		return nil, err
+	}
+	rows, err := app.queries.WithTx(tx).ListAbyssalProbeCandidatesSince(ctx, db.ListAbyssalProbeCandidatesSinceParams{
+		StoredSince: app.abyssalProbeScan.readFrom(),
+		MaxRows:     pubContractProbesPerCycle,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]db.ListAbyssalProbeCandidatesRow, len(rows))
+	for i, r := range rows {
+		out[i] = db.ListAbyssalProbeCandidatesRow(r)
+	}
+	return out, nil
+}
+
 func (app *Application) warmAbyssalProbes(ctx context.Context, allowance *fetchBudget) (stored int, limited bool) {
-	candidates, err := app.queries.ListAbyssalProbeCandidates(ctx, pubContractProbesPerCycle)
+	start := time.Now()
+	full := app.abyssalProbeScan.fullDue(start)
+	candidates, err := app.abyssalProbeCandidates(ctx, full)
 	if err != nil {
 		logging.Errorf("worker: public contracts: probe candidates: %v", err)
 		return 0, false
 	}
+	// The pass only moves its read forward once it has handled every
+	// candidate: a full page or a stop for budget leaves the rest for
+	// the next pass to read again.
+	finished := false
+	defer func() {
+		if finished && len(candidates) < pubContractProbesPerCycle {
+			app.abyssalProbeScan.done(start, full)
+		}
+	}()
 	now := time.Now().UTC()
 	for _, cand := range candidates {
 		if !cand.ItemID.Valid {
@@ -378,7 +502,7 @@ func (app *Application) warmAbyssalProbes(ctx context.Context, allowance *fetchB
 			if errors.Is(err, esi.ErrErrorLimit) {
 				return stored, true
 			}
-			if code, ok := esi.StatusCode(err); ok && code == http.StatusNotFound {
+			if code, ok := esi.StatusCode(err); ok && (code == http.StatusNotFound || code == http.StatusBadRequest) {
 				if err := app.queries.InsertAbyssalProbe(ctx, db.InsertAbyssalProbeParams{
 					ItemID: itemID, TypeID: cand.TypeID, IsDynamic: false, ProbedAt: now,
 				}); err != nil {
@@ -387,7 +511,7 @@ func (app *Application) warmAbyssalProbes(ctx context.Context, allowance *fetchB
 				}
 				stored++
 			}
-			continue // anything else is transient: no probe row, retried later
+			continue // anything else is transient: no probe row, retried by the next full read
 		}
 		var dyn esi.DynamicItem
 		if err := json.Unmarshal(body, &dyn); err != nil {
@@ -405,6 +529,7 @@ func (app *Application) warmAbyssalProbes(ctx context.Context, allowance *fetchB
 		}
 		stored++
 	}
+	finished = true
 	return stored, false
 }
 

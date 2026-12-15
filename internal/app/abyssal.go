@@ -1460,17 +1460,78 @@ func abyssalAttributedAsk(a abyssalAttribution) (ask, weight float64, ok bool) {
 	return a.Price - a.OtherValue, 1 - a.OtherValue/a.Price, true
 }
 
-// abyssalAgeHalfLife: a sighting's say halves every 30 days
-// since it was last on the market, so the corpus follows the
-// market's drift while a thin family keeps its history.
-const abyssalAgeHalfLife = 30 * 24 * time.Hour
+// Adaptive recency decay: high-velocity types stay locked to a 30-day
+// half-life so they track meta and event swings, while thin/rare types
+// stretch up to 180 days (270 days for confirmed sales) so sparse comps
+// do not evaporate before new trades arrive.
+const (
+	abyssalAgeHalfLife      = 30 * 24 * time.Hour  // default/floor half-life for high-velocity types
+	abyssalAgeHalfLifeMax   = 180 * 24 * time.Hour // ceiling half-life for thin/rare types
+	abyssalAgeTargetWeight  = 100.0                // target recent-equivalent uncensored comp weight
+	abyssalAgeFloor         = 0.1                  // decay floor for uncensored comps (protects rare god-rolls)
+	abyssalSoldHalfLifeMult = 1.5                  // confirmed sales decay 1.5x slower (45d..270d)
+	abyssalExpHalfLifeMult  = 0.5                  // expired upper bounds decay 2x faster (15d..90d, no floor)
+	abyssalSellerVelCap     = 10.0                 // max total velocity vote any single seller contributes per type
+)
 
-// abyssalAgeWeight is a sighting's recency and staleness: its
-// say decays with time since it was last seen (or left), never
-// below a tenth; a listing still live after more than ten days
-// is evidence its ask is above what clears, and loses say as it
-// sits (to a floor of 0.35 at two months).
+// abyssalSolveHalfLife finds H in [minDays, maxDays] via bisection such
+// that sum_i w_i * 0.5^(age_i / H) = targetWeight (clamped to bounds).
+// Because the sum is strictly increasing in H for all non-negative ages,
+// bisection converges to the unique solution without window-edge cliffs.
+func abyssalSolveHalfLife(agesDays, weights []float64, targetWeight, minDays, maxDays float64) time.Duration {
+	if len(agesDays) == 0 || minDays <= 0 || maxDays <= minDays {
+		return time.Duration(maxDays * float64(24*time.Hour))
+	}
+	sumWeights := func(h float64) float64 {
+		invH := 1.0 / h
+		total := 0.0
+		for i, age := range agesDays {
+			if age < 0 {
+				age = 0
+			}
+			w := 1.0
+			if i < len(weights) {
+				w = weights[i]
+			}
+			if w <= 0 {
+				continue
+			}
+			total += w * math.Exp2(-age*invH)
+		}
+		return total
+	}
+	if sumWeights(minDays) >= targetWeight {
+		return time.Duration(minDays * float64(24*time.Hour))
+	}
+	if sumWeights(maxDays) <= targetWeight {
+		return time.Duration(maxDays * float64(24*time.Hour))
+	}
+	lo, hi := minDays, maxDays
+	for i := 0; i < 30; i++ {
+		mid := 0.5 * (lo + hi)
+		if sumWeights(mid) < targetWeight {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return time.Duration(0.5 * (lo + hi) * float64(24*time.Hour))
+}
+
+// abyssalAgeWeight is a sighting's recency and staleness using the
+// default 30-day half-life and 0.1 decay floor.
 func abyssalAgeWeight(departed sql.NullTime, firstSeen, lastSeen, now time.Time) float64 {
+	return abyssalAgeWeightFor(departed, firstSeen, lastSeen, now, abyssalAgeHalfLife, true)
+}
+
+// abyssalAgeWeightFor computes recency decay with a caller-supplied
+// half-life and optional decay floor. Uncensored comps keep the 0.1 floor
+// so rare god-roll anchors survive inside liquid types; expired upper
+// bounds pass withFloor=false so stale failed asks eventually fade out.
+func abyssalAgeWeightFor(departed sql.NullTime, firstSeen, lastSeen, now time.Time, halfLife time.Duration, withFloor bool) float64 {
+	if halfLife <= 0 {
+		halfLife = abyssalAgeHalfLife
+	}
 	ref := lastSeen
 	if departed.Valid {
 		ref = departed.Time
@@ -1479,7 +1540,10 @@ func abyssalAgeWeight(departed sql.NullTime, firstSeen, lastSeen, now time.Time)
 	if age < 0 {
 		age = 0
 	}
-	w := math.Max(0.1, math.Pow(0.5, float64(age)/float64(abyssalAgeHalfLife)))
+	w := math.Pow(0.5, float64(age)/float64(halfLife))
+	if withFloor && w < abyssalAgeFloor {
+		w = abyssalAgeFloor
+	}
 	if !departed.Valid {
 		sat := lastSeen.Sub(firstSeen).Hours() / 24
 		if sat > 10 {
@@ -2161,7 +2225,7 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 	}
 	dailyMarks := map[int64][]dailyMarkPt{}
 	dailyLoaded := map[int64]bool{}
-	sinceDay := now.AddDate(0, 0, -180).UTC().Format("2006-01-02")
+	sinceDay := now.AddDate(0, 0, -365).UTC().Format("2006-01-02")
 	mTypeAt := func(ref *abyssalTypeRef, seen time.Time) float64 {
 		if ref == nil || ref.mType <= 0 || len(ref.mTypeIDs) == 0 || seen.IsZero() || now.Sub(seen) < 24*time.Hour {
 			if ref == nil {
@@ -2300,16 +2364,71 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 		}
 	}
 
-	// How many of each family's comps each seller lists (used by legacy factor).
+	// How many of each family's comps each seller lists (used by legacy factor)
+	// and velocity-scaled recency half-life per mutated type_id (solved over
+	// uncensored comps with per-seller capping so one spammer cannot shrink H).
 	sellerCount := map[string]map[int64]int{}
-	for fam, rows := range corpusByFamily {
-		m := map[int64]int{}
-		for _, r := range rows {
-			if r.IssuerID.Valid {
-				m[r.IssuerID.Int64]++
-			}
+	halfLifeByType := map[int64]time.Duration{}
+	{
+		type typeVel struct {
+			ages    []float64
+			issuers []int64
+			byIss   map[int64]int
 		}
-		sellerCount[fam] = m
+		velByType := map[int64]*typeVel{}
+		for fam, rows := range corpusByFamily {
+			m := map[int64]int{}
+			for _, r := range rows {
+				if r.IssuerID.Valid {
+					m[r.IssuerID.Int64]++
+				}
+				sold := r.SoldAt.Valid || r.AuctionSold
+				departKind := r.DepartKind
+				if r.RelistedCheaper && !sold {
+					departKind = "expired"
+				}
+				departed := r.DepartedAt.Valid && departKind != ""
+				censored := !sold && ((departed && departKind == "expired") || r.RelistedCheaper || r.PriorExpiredAtOrBelow)
+				if censored {
+					continue
+				}
+				refT := r.LastSeenAt
+				if r.DepartedAt.Valid {
+					refT = r.DepartedAt.Time
+				}
+				ageDays := now.Sub(refT).Hours() / 24.0
+				if ageDays < 0 {
+					ageDays = 0
+				}
+				v := velByType[r.TypeID]
+				if v == nil {
+					v = &typeVel{byIss: map[int64]int{}}
+					velByType[r.TypeID] = v
+				}
+				iss := r.IssuerID.Int64
+				v.ages = append(v.ages, ageDays)
+				v.issuers = append(v.issuers, iss)
+				if iss > 0 {
+					v.byIss[iss]++
+				}
+			}
+			sellerCount[fam] = m
+		}
+		minDays := abyssalAgeHalfLife.Hours() / 24.0
+		maxDays := abyssalAgeHalfLifeMax.Hours() / 24.0
+		for tid, v := range velByType {
+			ws := make([]float64, len(v.ages))
+			for i, iss := range v.issuers {
+				w := 1.0
+				if iss > 0 {
+					if n := float64(v.byIss[iss]); n > abyssalSellerVelCap {
+						w = abyssalSellerVelCap / n
+					}
+				}
+				ws[i] = w
+			}
+			halfLifeByType[tid] = abyssalSolveHalfLife(v.ages, ws, abyssalAgeTargetWeight, minDays, maxDays)
+		}
 	}
 
 	compsFor := func(family string, selfID int64) []abyssalComp {
@@ -2344,8 +2463,29 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 				departKind = "expired"
 			}
 			departed := r.DepartedAt.Valid && departKind != ""
-			rawW := abyssalSightingWeight(departed, departKind, sold) * attrW
-			rawW *= abyssalAgeWeight(r.DepartedAt, r.FirstSeenAt, r.LastSeenAt, now)
+			censored := !sold && ((departed && departKind == "expired") || r.RelistedCheaper || r.PriorExpiredAtOrBelow)
+			effDeparted, effDepartKind := departed, departKind
+			if r.PriorExpiredAtOrBelow && !sold {
+				effDeparted, effDepartKind = true, "expired"
+			}
+			rawW := abyssalSightingWeight(effDeparted, effDepartKind, sold) * attrW
+			hl := halfLifeByType[r.TypeID]
+			if hl <= 0 {
+				hl = abyssalAgeHalfLifeMax
+			}
+			withFloor := true
+			switch {
+			case sold:
+				hl = time.Duration(float64(hl) * abyssalSoldHalfLifeMult)
+			case censored:
+				hl = time.Duration(float64(hl) * abyssalExpHalfLifeMult)
+				withFloor = false
+			}
+			effFirstSeen := r.FirstSeenAt
+			if r.PriorUnsoldDays > 0 {
+				effFirstSeen = effFirstSeen.Add(-time.Duration(r.PriorUnsoldDays * float64(24*time.Hour)))
+			}
+			rawW *= abyssalAgeWeightFor(r.DepartedAt, effFirstSeen, r.LastSeenAt, now, hl, withFloor)
 			// Only damp a listing hugging an estimate that already existed
 			// BEFORE the listing first appeared. Prefer the sighting's
 			// creation-time snapshot so later rescores never erase it, and
@@ -2371,12 +2511,16 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 					w /= math.Sqrt(float64(n))
 				}
 			}
-			censored := !sold && ((departed && departKind == "expired") || r.RelistedCheaper)
 			censFrac := 0.0
-			if !departed && !sold {
-				if ageDays := now.Sub(r.FirstSeenAt).Hours() / 24.0; ageDays > 7 {
-					censFrac = math.Min(0.60, (ageDays-7.0)/38.0)
+			if !departed && !sold && !censored {
+				ageDays := now.Sub(r.FirstSeenAt).Hours() / 24.0
+				if ageDays < 0 {
+					ageDays = 0
 				}
+				if r.PriorUnsoldDays > 0 {
+					ageDays += r.PriorUnsoldDays
+				}
+				censFrac = math.Min(0.70, 0.20+0.50*(ageDays/30.0))
 			}
 			comps = append(comps, abyssalComp{
 				ItemID:         r.ItemID,

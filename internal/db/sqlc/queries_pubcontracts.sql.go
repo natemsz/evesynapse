@@ -1041,7 +1041,29 @@ SELECT DISTINCT ON (a.item_id)
           AND r.first_seen_at >= s.first_seen_at
           AND r.price > 0
           AND r.price < s.price
-    ))::bool AS relisted_cheaper
+    ))::bool AS relisted_cheaper,
+    (s.contract_type = 'item_exchange' AND s.departed_at IS NULL AND s.sold_at IS NULL AND EXISTS (
+        SELECT 1 FROM abyssal_sightings p
+        WHERE p.item_id = s.item_id
+          AND p.contract_id <> s.contract_id
+          AND p.contract_type = 'item_exchange'
+          AND p.depart_kind = 'expired'
+          AND p.sold_at IS NULL
+          AND p.first_seen_at < s.first_seen_at
+          AND p.price > 0
+          AND p.price <= s.price * 1.02
+    ))::bool AS prior_expired_at_or_below,
+    COALESCE((
+        SELECT SUM(GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(p.departed_at, p.last_seen_at) - p.first_seen_at)) / 86400.0))
+        FROM abyssal_sightings p
+        WHERE p.item_id = s.item_id
+          AND p.contract_id <> s.contract_id
+          AND p.contract_type = 'item_exchange'
+          AND p.sold_at IS NULL
+          AND p.first_seen_at < s.first_seen_at
+          AND p.price > 0
+          AND p.price <= s.price * 1.02
+    ), 0)::double precision AS prior_unsold_days
 FROM abyssal_items a
 JOIN abyssal_sightings s ON s.item_id = a.item_id
 JOIN sde_types t ON t.type_id = a.type_id
@@ -1068,33 +1090,35 @@ ORDER BY
 `
 
 type ListAbyssalCorpusByGroupNamesRow struct {
-	ItemID          int64           `json:"item_id"`
-	TypeID          int64           `json:"type_id"`
-	SourceTypeID    int64           `json:"source_type_id"`
-	MutatorTypeID   int64           `json:"mutator_type_id"`
-	Score           sql.NullFloat64 `json:"score"`
-	EstValue        sql.NullFloat64 `json:"est_value"`
-	PrimaryAbs      sql.NullFloat64 `json:"primary_abs"`
-	LadderValue     sql.NullFloat64 `json:"ladder_value"`
-	Attributes      json.RawMessage `json:"attributes"`
-	ScoredAt        sql.NullTime    `json:"scored_at"`
-	EstValueAtSeen  sql.NullFloat64 `json:"est_value_at_seen"`
-	Price           float64         `json:"price"`
-	DepartedAt      sql.NullTime    `json:"departed_at"`
-	DepartKind      string          `json:"depart_kind"`
-	SoldAt          sql.NullTime    `json:"sold_at"`
-	AuctionSold     bool            `json:"auction_sold"`
-	FirstSeenAt     time.Time       `json:"first_seen_at"`
-	LastSeenAt      time.Time       `json:"last_seen_at"`
-	DateExpired     sql.NullTime    `json:"date_expired"`
-	GroupName       string          `json:"group_name"`
-	IssuerID        sql.NullInt64   `json:"issuer_id"`
-	AbyssalLines    sql.NullInt64   `json:"abyssal_lines"`
-	WantedLines     sql.NullInt64   `json:"wanted_lines"`
-	OtherLines      sql.NullInt64   `json:"other_lines"`
-	OtherUnpriced   sql.NullInt64   `json:"other_unpriced"`
-	OtherValue      sql.NullFloat64 `json:"other_value"`
-	RelistedCheaper bool            `json:"relisted_cheaper"`
+	ItemID                int64           `json:"item_id"`
+	TypeID                int64           `json:"type_id"`
+	SourceTypeID          int64           `json:"source_type_id"`
+	MutatorTypeID         int64           `json:"mutator_type_id"`
+	Score                 sql.NullFloat64 `json:"score"`
+	EstValue              sql.NullFloat64 `json:"est_value"`
+	PrimaryAbs            sql.NullFloat64 `json:"primary_abs"`
+	LadderValue           sql.NullFloat64 `json:"ladder_value"`
+	Attributes            json.RawMessage `json:"attributes"`
+	ScoredAt              sql.NullTime    `json:"scored_at"`
+	EstValueAtSeen        sql.NullFloat64 `json:"est_value_at_seen"`
+	Price                 float64         `json:"price"`
+	DepartedAt            sql.NullTime    `json:"departed_at"`
+	DepartKind            string          `json:"depart_kind"`
+	SoldAt                sql.NullTime    `json:"sold_at"`
+	AuctionSold           bool            `json:"auction_sold"`
+	FirstSeenAt           time.Time       `json:"first_seen_at"`
+	LastSeenAt            time.Time       `json:"last_seen_at"`
+	DateExpired           sql.NullTime    `json:"date_expired"`
+	GroupName             string          `json:"group_name"`
+	IssuerID              sql.NullInt64   `json:"issuer_id"`
+	AbyssalLines          sql.NullInt64   `json:"abyssal_lines"`
+	WantedLines           sql.NullInt64   `json:"wanted_lines"`
+	OtherLines            sql.NullInt64   `json:"other_lines"`
+	OtherUnpriced         sql.NullInt64   `json:"other_unpriced"`
+	OtherValue            sql.NullFloat64 `json:"other_value"`
+	RelistedCheaper       bool            `json:"relisted_cheaper"`
+	PriorExpiredAtOrBelow bool            `json:"prior_expired_at_or_below"`
+	PriorUnsoldDays       float64         `json:"prior_unsold_days"`
 }
 
 // The calibration corpus of one or more families: every item in
@@ -1141,6 +1165,8 @@ func (q *Queries) ListAbyssalCorpusByGroupNames(ctx context.Context, groupNames 
 			&i.OtherUnpriced,
 			&i.OtherValue,
 			&i.RelistedCheaper,
+			&i.PriorExpiredAtOrBelow,
+			&i.PriorUnsoldDays,
 		); err != nil {
 			return nil, err
 		}

@@ -1264,7 +1264,29 @@ SELECT DISTINCT ON (a.item_id)
           AND r.first_seen_at >= s.first_seen_at
           AND r.price > 0
           AND r.price < s.price
-    ))::bool AS relisted_cheaper
+    ))::bool AS relisted_cheaper,
+    (s.contract_type = 'item_exchange' AND s.departed_at IS NULL AND s.sold_at IS NULL AND EXISTS (
+        SELECT 1 FROM abyssal_sightings p
+        WHERE p.item_id = s.item_id
+          AND p.contract_id <> s.contract_id
+          AND p.contract_type = 'item_exchange'
+          AND p.depart_kind = 'expired'
+          AND p.sold_at IS NULL
+          AND p.first_seen_at < s.first_seen_at
+          AND p.price > 0
+          AND p.price <= s.price * 1.02
+    ))::bool AS prior_expired_at_or_below,
+    COALESCE((
+        SELECT SUM(GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(p.departed_at, p.last_seen_at) - p.first_seen_at)) / 86400.0))
+        FROM abyssal_sightings p
+        WHERE p.item_id = s.item_id
+          AND p.contract_id <> s.contract_id
+          AND p.contract_type = 'item_exchange'
+          AND p.sold_at IS NULL
+          AND p.first_seen_at < s.first_seen_at
+          AND p.price > 0
+          AND p.price <= s.price * 1.02
+    ), 0)::double precision AS prior_unsold_days
 FROM abyssal_items a
 JOIN abyssal_sightings s ON s.item_id = a.item_id
 JOIN sde_types t ON t.type_id = a.type_id

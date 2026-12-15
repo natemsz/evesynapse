@@ -1501,22 +1501,40 @@ SELECT
     COALESCE(st.name, '')::text AS source_name,
     COALESCE(mt.name, '')::text AS mutator_name,
     COALESCE(oc.contract_id, 0)::bigint AS open_contract_id,
-    COALESCE(oc.price, 0)::double precision AS open_price,
+    COALESCE(oc.eff_price, 0)::double precision AS open_price,
     COALESCE(oc.contract_type, '')::text AS open_type,
-    COALESCE(oc.region_id, 0)::bigint AS open_region_id
+    COALESCE(oc.region_id, 0)::bigint AS open_region_id,
+    COALESCE(oc.is_bundle, false)::boolean AS open_bundle,
+    COALESCE(oc.is_barter, false)::boolean AS open_barter,
+    COALESCE(oc.barter_unpriced, false)::boolean AS open_barter_unpriced
 FROM abyssal_items a
 LEFT JOIN sde_types t ON t.type_id = a.type_id
 LEFT JOIN sde_types st ON st.type_id = a.source_type_id
 LEFT JOIN sde_types mt ON mt.type_id = a.mutator_type_id
 LEFT JOIN LATERAL (
-    SELECT c.contract_id, c.price, c.type AS contract_type, c.region_id
+    SELECT c.contract_id,
+           (c.price + COALESCE(c.want_value, 0))::double precision AS eff_price,
+           c.type AS contract_type,
+           c.region_id,
+           (c.total_lines > 1 OR EXISTS (
+               SELECT 1 FROM pub_contract_items oi
+               WHERE oi.contract_id = c.contract_id AND oi.is_included AND oi.item_id IS DISTINCT FROM a.item_id
+           )) AS is_bundle,
+           (c.want_value > 0 OR EXISTS (
+               SELECT 1 FROM pub_contract_items wi
+               WHERE wi.contract_id = c.contract_id AND NOT wi.is_included
+           )) AS is_barter,
+           EXISTS (
+               SELECT 1 FROM pub_contract_items wi
+               WHERE wi.contract_id = c.contract_id AND NOT wi.is_included AND wi.line_value IS NULL
+           ) AS barter_unpriced
     FROM pub_contract_items i
     JOIN pub_contracts c ON c.contract_id = i.contract_id
     WHERE i.item_id = a.item_id
       AND i.is_included
       AND c.departed_at IS NULL
       AND c.date_expired > sqlc.arg(now_at)::timestamptz
-    ORDER BY c.price ASC, c.contract_id ASC
+    ORDER BY (c.total_lines > 1) ASC, (c.price + COALESCE(c.want_value, 0)) ASC, c.contract_id ASC
     LIMIT 1
 ) oc ON TRUE
 WHERE (sqlc.arg(ab_family)::text = '' OR a.family = sqlc.arg(ab_family)::text)
@@ -1539,10 +1557,10 @@ WHERE (sqlc.arg(ab_family)::text = '' OR a.family = sqlc.arg(ab_family)::text)
 ORDER BY
     CASE WHEN sqlc.arg(sort_by)::text = 'score' THEN a.score END DESC NULLS LAST,
     CASE WHEN sqlc.arg(sort_by)::text = 'est_desc' THEN a.est_value END DESC NULLS LAST,
-    CASE WHEN sqlc.arg(sort_by)::text = 'price_asc' THEN (CASE WHEN oc.contract_id IS NOT NULL THEN 0 ELSE 1 END) END ASC,
-    CASE WHEN sqlc.arg(sort_by)::text = 'price_asc' THEN oc.price END ASC NULLS LAST,
-    CASE WHEN sqlc.arg(sort_by)::text = 'deal' THEN (CASE WHEN oc.contract_id IS NOT NULL AND oc.price > 0 AND a.est_value > 0 THEN 0 ELSE 1 END) END ASC,
-    CASE WHEN sqlc.arg(sort_by)::text = 'deal' THEN (CASE WHEN oc.price > 0 AND a.est_value > 0 THEN oc.price / a.est_value END) END ASC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'price_asc' THEN (CASE WHEN oc.contract_id IS NOT NULL AND NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN sqlc.arg(sort_by)::text = 'price_asc' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 THEN oc.eff_price END) END ASC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'deal' THEN (CASE WHEN oc.contract_id IS NOT NULL AND NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN sqlc.arg(sort_by)::text = 'deal' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN oc.eff_price / a.est_value END) END ASC NULLS LAST,
     CASE WHEN sqlc.arg(sort_by)::text = 'newest' THEN a.last_seen_at END DESC NULLS LAST,
     a.score DESC NULLS LAST,
     a.est_value DESC NULLS LAST,
@@ -1587,15 +1605,25 @@ WHERE (sqlc.arg(ab_family)::text = '' OR a.family = sqlc.arg(ab_family)::text)
 -- is not listed right now.
 SELECT a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.family,
        a.score, a.est_value, a.percentiles, a.attributes,
-       c.contract_id, c.price, c.type AS contract_type, c.region_id
+       c.contract_id, (c.price + COALESCE(c.want_value, 0))::double precision AS price,
+       c.type AS contract_type, c.region_id
 FROM pub_contracts c
 JOIN pub_contract_items i ON i.contract_id = c.contract_id AND i.is_included
 JOIN abyssal_items a ON a.item_id = i.item_id
 WHERE c.departed_at IS NULL
   AND c.date_expired > sqlc.arg(now_at)::timestamptz
+  AND c.total_lines <= 1
+  AND NOT EXISTS (
+      SELECT 1 FROM pub_contract_items oi
+      WHERE oi.contract_id = c.contract_id AND oi.is_included AND oi.item_id IS DISTINCT FROM a.item_id
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM pub_contract_items wi
+      WHERE wi.contract_id = c.contract_id AND NOT wi.is_included AND wi.line_value IS NULL
+  )
   AND a.type_id = sqlc.arg(type_id)::bigint
   AND a.item_id <> sqlc.arg(exclude_item_id)::bigint
   AND (sqlc.arg(family)::text = '' OR a.family = sqlc.arg(family)::text)
 ORDER BY ABS(COALESCE(a.score, 0) - sqlc.arg(target_score)::double precision) ASC,
-         c.price ASC, c.contract_id ASC
+         (c.price + COALESCE(c.want_value, 0)) ASC, c.contract_id ASC
 LIMIT 5;

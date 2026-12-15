@@ -473,17 +473,26 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 		if r.OpenContractID > 0 {
 			row.Listed = true
 			row.ContractHref = fmt.Sprintf("/contracts/search/%d/", r.OpenContractID)
-			if r.OpenPrice > 0 {
-				row.AskText = esi.FormatISK(r.OpenPrice) + " ISK"
-			}
-			if r.OpenType == "auction" {
-				row.AskKind = "Auction"
-			}
-			if r.EstValue.Valid && r.EstValue.Float64 > 0 && r.OpenPrice > 0 {
-				diff := (r.OpenPrice - r.EstValue.Float64) / r.EstValue.Float64 * 100
-				row.DealText = fmt.Sprintf("%+.0f%% vs est.", diff)
-				row.DealGood = diff <= -5
-				row.DealBad = diff >= 5
+			switch {
+			case r.OpenBundle:
+				row.AskKind = "In bundle"
+			case r.OpenBarterUnpriced:
+				row.AskKind = "Barter"
+			default:
+				if r.OpenPrice > 0 {
+					row.AskText = esi.FormatISK(r.OpenPrice) + " ISK"
+				}
+				if r.OpenType == "auction" {
+					row.AskKind = "Auction"
+				} else if r.OpenBarter {
+					row.AskKind = "incl. barter items"
+				}
+				if r.EstValue.Valid && r.EstValue.Float64 > 0 && r.OpenPrice > 0 {
+					diff := (r.OpenPrice - r.EstValue.Float64) / r.EstValue.Float64 * 100
+					row.DealText = fmt.Sprintf("%+.0f%% vs est.", diff)
+					row.DealGood = diff <= -5
+					row.DealBad = diff >= 5
+				}
 			}
 		}
 		if rolled := rolledByID[r.ItemID]; rolled != nil {

@@ -8,14 +8,7 @@
 {{if .MarketScanner}}
 {{$s := .MarketScanner}}
 <div class="l-page">
-<div class="sc-hero l-root">
-  <p class="prose">Find items where buying low and selling high at the same station leaves a wide gap. Prices come from each region's latest sweep: <b>buy at the highest buy price</b>, <b>sell at the lowest sell price</b>, and the gap between them is your margin after broker fees and sales tax.</p>
-  <div class="sc-mech" aria-hidden="true">
-    <span class="sc-node sc-buy"><small>Station bid</small>Highest buy</span>
-    <span class="sc-bridge"><small>Margin after fees</small><i></i><small>Same-station gap</small></span>
-    <span class="sc-node sc-sell"><small>Station ask</small>Lowest sell</span>
-  </div>
-</div>
+<p class="prose l-root">Find items where buying low and selling high at the same station leaves a wide gap. Prices come from each region's latest sweep: <b>buy at the highest buy price</b>, <b>sell at the lowest sell price</b>, and the gap between them is your margin after broker fees and sales tax.</p>
 
 {{with $s.Selector}}<div class="l-head-pick">{{template "charselectormulti" .}}</div>{{end}}
 

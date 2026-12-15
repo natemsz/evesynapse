@@ -497,19 +497,17 @@ func (l *abyssalLearned) PredictRawMean(x []float64, margin float64) (float64, b
 	return logRel, true
 }
 
-// PredictLogRel returns the bagged ensemble's log(price / M_type) prediction
-// with strictly monotone god-roll tail extrapolation past the 98th training
-// ladder and recreation-cost percentiles. Every item is scored by the same
-// ensemble so cross-item monotonicity holds everywhere.
-func (l *abyssalLearned) PredictLogRel(x []float64, zL, zRec, margin float64) (float64, bool) {
-	logRel, ok := l.PredictRawMean(x, margin)
+// predictLogRelWithTail returns the bagged ensemble's log(price / M_type)
+// prediction plus the strictly monotone god-roll tail lift past the 98th
+// training ladder and recreation-cost percentiles.
+func (l *abyssalLearned) predictLogRelWithTail(x []float64, zL, zRec, margin float64) (logRel, tailLift float64, ok bool) {
+	logRel, ok = l.PredictRawMean(x, margin)
 	if !ok {
-		return 0, false
+		return 0, 0, false
 	}
 	// Strictly monotone god-roll tail extrapolation past the 98th training
 	// ladder and recreation-cost percentiles so ultra-rare officer rolls
 	// climb smoothly instead of flat-clamping at the top tree leaf.
-	tailLift := 0.0
 	if !math.IsNaN(zL) && !math.IsInf(zL, 0) && zL > l.zL98 {
 		tailLift = math.Max(tailLift, zL-l.zL98)
 	}
@@ -518,9 +516,18 @@ func (l *abyssalLearned) PredictLogRel(x []float64, zL, zRec, margin float64) (f
 	}
 	logRel += tailLift
 	if math.IsNaN(logRel) || math.IsInf(logRel, 0) {
-		return 0, false
+		return 0, 0, false
 	}
-	return logRel, true
+	return logRel, tailLift, true
+}
+
+// PredictLogRel returns the bagged ensemble's log(price / M_type) prediction
+// with strictly monotone god-roll tail extrapolation past the 98th training
+// ladder and recreation-cost percentiles. Every item is scored by the same
+// ensemble so cross-item monotonicity holds everywhere.
+func (l *abyssalLearned) PredictLogRel(x []float64, zL, zRec, margin float64) (float64, bool) {
+	logRel, _, ok := l.predictLogRelWithTail(x, zL, zRec, margin)
+	return logRel, ok
 }
 
 // Predict returns the bagged xgoboost predicted price and calibrated [low, high]
@@ -530,7 +537,7 @@ func (l *abyssalLearned) Predict(x []float64, zL, zRec, margin, mType float64) (
 	if mType <= 0 {
 		return 0, 0, 0, false
 	}
-	logRel, ok := l.PredictLogRel(x, zL, zRec, margin)
+	logRel, tailLift, ok := l.predictLogRelWithTail(x, zL, zRec, margin)
 	if !ok {
 		return 0, 0, 0, false
 	}
@@ -550,8 +557,14 @@ func (l *abyssalLearned) Predict(x []float64, zL, zRec, margin, mType float64) (
 	if cHi <= 0.25 {
 		cHi = 0.5
 	}
-	lo = val * math.Exp(cLo*s)
-	hi = val * math.Exp(cHi*s)
+	// Out-of-distribution tail extrapolation widens the likely band
+	// proportionally to how far past the training 98th percentile the
+	// item sits (asymmetric upward because rare god rolls trade with
+	// wide collector upside up toward recreation cost).
+	tailLo := 0.35 * tailLift
+	tailHi := 0.50 * tailLift
+	lo = val * math.Exp(cLo*s-tailLo)
+	hi = val * math.Exp(cHi*s+tailHi)
 	if lo >= val {
 		lo = val * 0.75
 	}

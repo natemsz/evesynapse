@@ -268,6 +268,24 @@ func NoRealMarket(p ItemPrice) bool {
 	return !p.Seeded && p.DailyVolume14d <= 0 && p.SellNearOrders < 2
 }
 
+// ThinContractHandoffDailyVol is the 14-day median daily market volume cap
+// below which a low-confidence non-seeded market book (such as Dreadnoughts,
+// Carriers, Force Auxiliaries, and Lancer Dreadnoughts that cannot dock at
+// high-sec hubs and trade mostly on contracts) hands off Sell/Mark to our
+// verified contract-history estimate (TrueValue) when one exists. Active
+// regional markets (DailyVolume14d >= 0.5 or medium/high confidence) keep
+// their own regional order book.
+const ThinContractHandoffDailyVol = 0.5
+
+// ShouldHandoffToContract reports whether a regional or hub microstructure
+// row is too thin to override a verified TrueValue contract estimate.
+func ShouldHandoffToContract(p ItemPrice) bool {
+	if p.NoMarket {
+		return true
+	}
+	return !p.Seeded && p.Confidence == ConfidenceLow && p.DailyVolume14d < ThinContractHandoffDailyVol
+}
+
 // bestSellSeeded reports whether the best (lowest) sell order is an NPC
 // seed: NPC orders carry durations past MaxPlayerOrderDuration, which no
 // player order can.

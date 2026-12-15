@@ -991,22 +991,27 @@ SELECT
     unnest($30::boolean[]),
     unnest($31::boolean[])
 ON CONFLICT (region_id, type_id) DO UPDATE SET
-    buy              = CASE WHEN market_item_prices.source = 'contract_history' AND excluded.no_market
+    buy              = CASE WHEN market_item_prices.source = 'contract_history'
+                             AND (excluded.no_market OR (NOT excluded.seeded AND excluded.confidence = 'low' AND excluded.daily_volume_14d < 0.5))
                              AND market_item_prices.sell > 0 AND excluded.buy > market_item_prices.sell
                             THEN CASE WHEN excluded.raw_best_buy > 0 AND excluded.raw_best_buy <= market_item_prices.sell
                                       THEN excluded.raw_best_buy ELSE market_item_prices.sell END
                             ELSE excluded.buy END,
-    sell             = CASE WHEN market_item_prices.source = 'contract_history' AND excluded.no_market
+    sell             = CASE WHEN market_item_prices.source = 'contract_history'
+                             AND (excluded.no_market OR (NOT excluded.seeded AND excluded.confidence = 'low' AND excluded.daily_volume_14d < 0.5))
                             THEN market_item_prices.sell ELSE excluded.sell END,
-    mark             = CASE WHEN market_item_prices.source = 'contract_history' AND excluded.no_market
+    mark             = CASE WHEN market_item_prices.source = 'contract_history'
+                             AND (excluded.no_market OR (NOT excluded.seeded AND excluded.confidence = 'low' AND excluded.daily_volume_14d < 0.5))
                             -- The kept contract Mark: the book never bounds a
                             -- no-market value (a joke ask cannot drag it).
                             THEN market_item_prices.mark
                             ELSE excluded.mark END,
-    mark_unconstrained = CASE WHEN market_item_prices.source = 'contract_history' AND excluded.no_market
+    mark_unconstrained = CASE WHEN market_item_prices.source = 'contract_history'
+                               AND (excluded.no_market OR (NOT excluded.seeded AND excluded.confidence = 'low' AND excluded.daily_volume_14d < 0.5))
                               THEN COALESCE(NULLIF(market_item_prices.mark_unconstrained, 0), market_item_prices.mark)
                               ELSE COALESCE(NULLIF(excluded.mark_unconstrained, 0), excluded.mark) END,
-    book_price         = CASE WHEN market_item_prices.source = 'contract_history' AND excluded.no_market
+    book_price         = CASE WHEN market_item_prices.source = 'contract_history'
+                               AND (excluded.no_market OR (NOT excluded.seeded AND excluded.confidence = 'low' AND excluded.daily_volume_14d < 0.5))
                               THEN COALESCE(NULLIF(market_item_prices.book_price, 0), market_item_prices.mark)
                               ELSE COALESCE(NULLIF(excluded.book_price, 0), excluded.mark) END,
     raw_best_buy     = excluded.raw_best_buy,
@@ -1019,7 +1024,9 @@ ON CONFLICT (region_id, type_id) DO UPDATE SET
     bid_near_vol     = excluded.bid_near_vol,
     ask_near_orders  = excluded.ask_near_orders,
     bid_near_orders  = excluded.bid_near_orders,
-    no_market        = excluded.no_market,
+    no_market        = CASE WHEN market_item_prices.source = 'contract_history'
+                             AND (excluded.no_market OR (NOT excluded.seeded AND excluded.confidence = 'low' AND excluded.daily_volume_14d < 0.5))
+                            THEN true ELSE excluded.no_market END,
     seeded           = excluded.seeded,
     h_sell           = excluded.h_sell,
     h_buy            = excluded.h_buy,
@@ -1030,11 +1037,14 @@ ON CONFLICT (region_id, type_id) DO UPDATE SET
     sell_near_orders = excluded.sell_near_orders,
     buy_near_orders  = excluded.buy_near_orders,
     daily_volume_14d = excluded.daily_volume_14d,
-    confidence       = CASE WHEN market_item_prices.source = 'contract_history' AND excluded.no_market
+    confidence       = CASE WHEN market_item_prices.source = 'contract_history'
+                             AND (excluded.no_market OR (NOT excluded.seeded AND excluded.confidence = 'low' AND excluded.daily_volume_14d < 0.5))
                             THEN market_item_prices.confidence ELSE excluded.confidence END,
-    source           = CASE WHEN market_item_prices.source = 'contract_history' AND excluded.no_market
+    source           = CASE WHEN market_item_prices.source = 'contract_history'
+                             AND (excluded.no_market OR (NOT excluded.seeded AND excluded.confidence = 'low' AND excluded.daily_volume_14d < 0.5))
                             THEN market_item_prices.source ELSE excluded.source END,
-    updated_at       = CASE WHEN market_item_prices.source = 'contract_history' AND excluded.no_market
+    updated_at       = CASE WHEN market_item_prices.source = 'contract_history'
+                             AND (excluded.no_market OR (NOT excluded.seeded AND excluded.confidence = 'low' AND excluded.daily_volume_14d < 0.5))
                             THEN market_item_prices.updated_at ELSE excluded.updated_at END
 `
 
@@ -1151,6 +1161,7 @@ WHERE (
     AND (
         market_item_prices.source NOT IN ('region_microstructure', 'hub_microstructure')
         OR market_item_prices.no_market
+        OR (NOT market_item_prices.seeded AND market_item_prices.confidence = 'low' AND market_item_prices.daily_volume_14d < 0.5)
     )
 ) OR (
     excluded.source = 'outside_fallback'

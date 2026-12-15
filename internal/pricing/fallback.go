@@ -64,7 +64,7 @@ func ResolveFallback(in FallbackInputs, now time.Time) (ItemPrice, bool) {
 		p := *in.RegionMicro
 		p.Source = SourceRegionMicrostructure
 		p.Evidence = EvidenceOrderBook
-		if p.NoMarket && in.ContractEst != nil && hasUsablePrice(*in.ContractEst) {
+		if ShouldHandoffToContract(p) && in.ContractEst != nil && hasUsablePrice(*in.ContractEst) {
 			applyContractHandoff(&p, *in.ContractEst)
 		}
 		return p, true
@@ -74,7 +74,7 @@ func ResolveFallback(in FallbackInputs, now time.Time) (ItemPrice, bool) {
 		p.RegionID = in.RegionID
 		p.Source = SourceHubMicrostructure
 		p.Evidence = EvidenceOrderBook
-		if p.NoMarket && in.ContractEst != nil && hasUsablePrice(*in.ContractEst) {
+		if ShouldHandoffToContract(p) && in.ContractEst != nil && hasUsablePrice(*in.ContractEst) {
 			applyContractHandoff(&p, *in.ContractEst)
 			return p, true
 		}

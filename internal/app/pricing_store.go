@@ -161,7 +161,7 @@ func (s *priceStore) patchMicrostructure(regionID int64, items []pricing.ItemPri
 	}
 	for _, p := range items {
 		k := pricingKey{regionID: int64(p.RegionID), typeID: int64(p.TypeID)}
-		if existing, ok := s.prices[k]; ok && existing.Source == pricing.SourceContractHistory && p.NoMarket {
+		if existing, ok := s.prices[k]; ok && existing.Source == pricing.SourceContractHistory && pricing.ShouldHandoffToContract(p) {
 			// Preserve contract_history Sell/Mark/Source while refreshing live book telemetry,
 			// capping Buy at contract Sell so stale history never inverts buy > sell.
 			// The book does not bound a no-market value: a joke ask or a
@@ -200,7 +200,7 @@ func (s *priceStore) patchFallback(items []pricing.ItemPrice, ownStaleCutoff tim
 			isOwn := existing.Source == pricing.SourceRegionMicrostructure || existing.Source == pricing.SourceHubMicrostructure
 			switch p.Source {
 			case pricing.SourceContractHistory:
-				if isOwn && !existing.NoMarket {
+				if isOwn && !pricing.ShouldHandoffToContract(existing) {
 					continue
 				}
 				merged := existing
@@ -441,7 +441,7 @@ func (app *Application) GetItemPrices(ctx context.Context, regionID int64, typeI
 	var needFallback []int64
 	for _, id := range ids {
 		p, ok := byKey[pricingKey{regionID: regionID, typeID: id}]
-		if ok && p.Source == pricing.SourceRegionMicrostructure && now.Sub(vt.lift(p).UpdatedAt) < pricing.OwnFreshWindow {
+		if ok && p.Source == pricing.SourceRegionMicrostructure && now.Sub(vt.lift(p).UpdatedAt) < pricing.OwnFreshWindow && !pricing.ShouldHandoffToContract(p) {
 			continue
 		}
 		needFallback = append(needFallback, id)

@@ -1199,12 +1199,33 @@ live_due AS (
     WHERE a.scored_at < sqlc.arg(cutoff)::timestamptz
     ORDER BY a.family ASC, a.scored_at ASC, a.item_id ASC
     LIMIT sqlc.arg(max_rows)::bigint
+),
+inventory_due AS (
+    SELECT a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.attributes,
+           2 AS prio, a.family, a.scored_at
+    FROM (
+        SELECT DISTINCT item_id
+        FROM asset_item_values
+        WHERE is_abyssal
+    ) v
+    JOIN abyssal_items a ON a.item_id = v.item_id
+    WHERE a.scored_at < sqlc.arg(inventory_cutoff)::timestamptz
+      AND NOT EXISTS (
+          SELECT 1
+          FROM abyssal_sightings s
+          WHERE s.item_id = a.item_id
+            AND s.departed_at IS NULL
+      )
+    ORDER BY a.family ASC, a.scored_at ASC, a.item_id ASC
+    LIMIT sqlc.arg(max_rows)::bigint
 )
 SELECT item_id, type_id, source_type_id, mutator_type_id, attributes
 FROM (
     SELECT * FROM unscored
     UNION ALL
     SELECT * FROM live_due
+    UNION ALL
+    SELECT * FROM inventory_due
 ) d
 ORDER BY prio ASC, family ASC, scored_at ASC NULLS FIRST, item_id ASC
 LIMIT sqlc.arg(max_rows)::bigint;

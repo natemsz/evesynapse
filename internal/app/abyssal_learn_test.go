@@ -108,11 +108,11 @@ func TestAbyssalLearnGate(t *testing.T) {
 		t.Errorf("conformal band must bracket prediction: [%v, %v, %v]", hiLo, hi, hiHi)
 	}
 
-	// God-roll tail extrapolation above zL98 must climb strictly rather than flat-clamp.
-	at98, _, _, _ := l.Predict([]float64{1.0, 1.0, l.zL98}, l.zL98, l.zL98, 0, mType)
-	past98, _, _, _ := l.Predict([]float64{1.0, 1.0, l.zL98 + 0.5}, l.zL98+0.5, l.zL98+0.5, 0, mType)
-	if !(past98 > at98*1.4) {
-		t.Errorf("god-roll past zL98 must extrapolate monotonically: at98=%v past98=%v", at98, past98)
+	// God-roll tail extrapolation above zLMax must climb strictly rather than flat-clamp.
+	atMax, _, _, _ := l.Predict([]float64{1.0, 1.0, l.zLMax}, l.zLMax, l.zLMax, 0, mType)
+	pastMax, _, _, _ := l.Predict([]float64{1.0, 1.0, l.zLMax + 0.5}, l.zLMax+0.5, l.zLMax+0.5, 0, mType)
+	if !(pastMax > atMax*1.4) {
+		t.Errorf("god-roll past zLMax must extrapolate monotonically: atMax=%v pastMax=%v", atMax, pastMax)
 	}
 
 	noise := learnFixture(240, 3, func(x []float64) float64 { return x[2] }, 0.35)
@@ -427,5 +427,92 @@ func TestAbyssalModelCacheParity(t *testing.T) {
 	frozen, err = q.GetAbyssalItem(ctx, 999001)
 	if err != nil || !frozen.ScoredAt.Valid || !frozen.ScoredAt.Time.Equal(frozenAt) {
 		t.Fatalf("departed item was rescored: %+v (err=%v)", frozen.ScoredAt, err)
+	}
+}
+
+// TestAbyssalTailNoDoubleCountOrRecreationOvershoot: an officer-tier roll
+// inside the top 2% of training data or with an extreme recreation cost
+// must stay anchored to the learned market price rather than double-counting
+// the 98th-to-100th percentile jump or inflating toward expected rolling cost.
+func TestAbyssalTailNoDoubleCountOrRecreationOvershoot(t *testing.T) {
+	rng := rand.New(rand.NewSource(29))
+	t0 := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	spec := abyssalFeatureSpec{
+		Family:      "test_officer_tail",
+		Monotone:    []int{+1, +1, +1, +1},
+		HasLadderZL: true,
+		HasRecZ:     true,
+	}
+	var rows []abyssalLearnRow
+	// 200 rolls spanning T2 -> Faction -> Deadspace (zL in [-0.4, 1.2], zRec in [0, 2.2]).
+	for i := 0; i < 200; i++ {
+		x0, x1 := rng.Float64()*0.85, rng.Float64()*0.85
+		zL := 1.4*x0 + 0.3*x1 - 0.3
+		zRec := 1.8*x0 + 0.6*x1 + 0.1
+		y := 2.2*x0 + 0.5*x1 + 0.08*rng.NormFloat64()
+		rows = append(rows, abyssalLearnRow{
+			ItemID:   int64(2000 + i),
+			IssuerID: int64(6000 + i%40),
+			X:        []float64{x0, x1, zL, zRec},
+			W:        1,
+			ZL:       zL,
+			ZRec:     zRec,
+			Y:        y,
+			Seen:     t0.Add(time.Duration(i) * time.Hour),
+		})
+	}
+	// 12 top-tier Officer rolls (top ~5%): zL = 1.6, zRec in [3.2, 3.8], market price ~ 3.0 in log (20x M_type).
+	for i := 0; i < 12; i++ {
+		x0 := 0.90 + 0.08*rng.Float64()
+		x1 := 0.85 + 0.10*rng.Float64()
+		zL := 1.6
+		zRec := 3.2 + 0.6*rng.Float64()
+		y := 3.0 + 0.06*rng.NormFloat64()
+		rows = append(rows, abyssalLearnRow{
+			ItemID:   int64(3000 + i),
+			IssuerID: int64(7000 + i),
+			X:        []float64{x0, x1, zL, zRec},
+			W:        1,
+			ZL:       zL,
+			ZRec:     zRec,
+			Y:        y,
+			Seen:     t0.Add(time.Duration(200+i) * time.Hour),
+		})
+	}
+
+	l := abyssalLearnModel(rows, spec)
+	if !l.Fit.UseModel {
+		t.Fatalf("expected xgoboost model to pass gate: %+v", l.Fit)
+	}
+	if l.zLMax < 1.59 {
+		t.Fatalf("expected officer rows to survive outlier trimming: zLMax=%v", l.zLMax)
+	}
+
+	const mType = 1e9 // 1B basket -> officer market ~20B, extreme recreation ~88B (zRec ~ 4.48)
+	zL := l.zLMax
+	zRec := math.Log(88.0)
+	x := []float64{0.97, 0.90, zL, zRec}
+	val, lo, hi, ok := l.Predict(x, zL, zRec, 0, mType)
+	if !ok {
+		t.Fatal("Predict returned !ok")
+	}
+	// Point estimate must stay grounded near the learned ~20B officer market,
+	// not double-count or shoot up toward the 88B recreation cost.
+	if val > 35e9 {
+		t.Errorf("extreme zRec inflated point estimate toward recreation cost: got %.2fB (want <= 35B)", val/1e9)
+	}
+	if !(lo < val && val < hi) {
+		t.Errorf("likely band must bracket estimate: [%.2fB, %.2fB, %.2fB]", lo/1e9, val/1e9, hi/1e9)
+	}
+	// Higher zRec past zRecMax must widen upper band without inflating point estimate.
+	valAtMax, _, hiAtMax, ok := l.Predict([]float64{0.97, 0.90, zL, l.zRecMax}, zL, l.zRecMax, 0, mType)
+	if !ok {
+		t.Fatal("Predict at zRecMax returned !ok")
+	}
+	if val > valAtMax*1.01 {
+		t.Errorf("zRec past zRecMax inflated point estimate: atMax=%.2fB pastMax=%.2fB", valAtMax/1e9, val/1e9)
+	}
+	if !(hi > hiAtMax) {
+		t.Errorf("zRec past zRecMax should widen upper uncertainty band: hiAtMax=%.2fB hi=%.2fB", hiAtMax/1e9, hi/1e9)
 	}
 }

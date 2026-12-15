@@ -1638,20 +1638,42 @@ live_due AS (
     WHERE a.scored_at < $2::timestamptz
     ORDER BY a.family ASC, a.scored_at ASC, a.item_id ASC
     LIMIT $1::bigint
+),
+inventory_due AS (
+    SELECT a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.attributes,
+           2 AS prio, a.family, a.scored_at
+    FROM (
+        SELECT DISTINCT item_id
+        FROM asset_item_values
+        WHERE is_abyssal
+    ) v
+    JOIN abyssal_items a ON a.item_id = v.item_id
+    WHERE a.scored_at < $3::timestamptz
+      AND NOT EXISTS (
+          SELECT 1
+          FROM abyssal_sightings s
+          WHERE s.item_id = a.item_id
+            AND s.departed_at IS NULL
+      )
+    ORDER BY a.family ASC, a.scored_at ASC, a.item_id ASC
+    LIMIT $1::bigint
 )
 SELECT item_id, type_id, source_type_id, mutator_type_id, attributes
 FROM (
     SELECT item_id, type_id, source_type_id, mutator_type_id, attributes, prio, family, scored_at FROM unscored
     UNION ALL
     SELECT item_id, type_id, source_type_id, mutator_type_id, attributes, prio, family, scored_at FROM live_due
+    UNION ALL
+    SELECT item_id, type_id, source_type_id, mutator_type_id, attributes, prio, family, scored_at FROM inventory_due
 ) d
 ORDER BY prio ASC, family ASC, scored_at ASC NULLS FIRST, item_id ASC
 LIMIT $1::bigint
 `
 
 type ListAbyssalItemsDueScoringParams struct {
-	MaxRows int64     `json:"max_rows"`
-	Cutoff  time.Time `json:"cutoff"`
+	MaxRows         int64     `json:"max_rows"`
+	Cutoff          time.Time `json:"cutoff"`
+	InventoryCutoff time.Time `json:"inventory_cutoff"`
 }
 
 type ListAbyssalItemsDueScoringRow struct {
@@ -1663,7 +1685,7 @@ type ListAbyssalItemsDueScoringRow struct {
 }
 
 func (q *Queries) ListAbyssalItemsDueScoring(ctx context.Context, arg ListAbyssalItemsDueScoringParams) ([]ListAbyssalItemsDueScoringRow, error) {
-	rows, err := q.db.Query(ctx, listAbyssalItemsDueScoring, arg.MaxRows, arg.Cutoff)
+	rows, err := q.db.Query(ctx, listAbyssalItemsDueScoring, arg.MaxRows, arg.Cutoff, arg.InventoryCutoff)
 	if err != nil {
 		return nil, err
 	}

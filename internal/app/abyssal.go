@@ -82,14 +82,22 @@ import (
 )
 
 const (
-	// abyssalScoreBatch caps one pass; at 300/min (18,000/hour)
-	// against the live corpus on a 3h refresh window, the queue
-	// drains inside the window with wide headroom.
+	// abyssalScoreBatch caps one DB fetch chunk inside a budgeted
+	// scoring pass so each chunk bounds memory and transaction size.
 	abyssalScoreBatch = 300
+	// abyssalScoreBudgetPerCycle is the wall-clock budget of one
+	// worker scoring pass: cached-model passes drain multiple chunks
+	// per cycle, while cold-start model refits yield cleanly without
+	// stalling the shared worker loop.
+	abyssalScoreBudgetPerCycle = 20 * time.Second
 	// abyssalRescoreAge: stored scores of live listings refresh
 	// every three hours so the queue drains inside the window;
 	// departed items stay frozen until a new sighting opens.
 	abyssalRescoreAge = 3 * time.Hour
+	// abyssalInventoryRescoreAge: inventory-only abyssals in user
+	// assets refresh daily so asset and appraisal values track
+	// current market and model updates without crowding live listings.
+	abyssalInventoryRescoreAge = 24 * time.Hour
 	// abyssalModelCacheTTL caps how often a family's learned GBM
 	// correction may be refit when new sightings arrive.
 	abyssalModelCacheTTL = time.Hour
@@ -1558,7 +1566,14 @@ func (app *Application) storeAbyssalModel(family string, fp abyssalCorpusFP, now
 }
 
 func (app *Application) scoreAbyssalItems(ctx context.Context) int {
-	return app.scoreAbyssalItemsAt(ctx, time.Now().UTC())
+	return app.scoreAbyssalItemsWithin(ctx, abyssalScoreBudgetPerCycle)
+}
+
+// scoreAbyssalItemsWithin drains due abyssal items in chunks of
+// abyssalScoreBatch until the queue is empty or the wall-clock budget
+// expires. A non-positive budget runs a single chunk.
+func (app *Application) scoreAbyssalItemsWithin(ctx context.Context, budget time.Duration) int {
+	return app.scoreAbyssalItemsAtWithin(ctx, time.Now().UTC(), abyssalScoreBatch, budget)
 }
 
 // abyssalValueHistoryDays is how long each rolled item's daily
@@ -1566,21 +1581,46 @@ func (app *Application) scoreAbyssalItems(ctx context.Context) int {
 const abyssalValueHistoryDays = 365
 
 func (app *Application) scoreAbyssalItemsAt(ctx context.Context, now time.Time) int {
+	return app.scoreAbyssalItemsAtWithin(ctx, now, abyssalScoreBatch, 0)
+}
+
+func (app *Application) scoreAbyssalItemsAtWithin(ctx context.Context, now time.Time, batchSize int64, budget time.Duration) int {
+	if batchSize <= 0 {
+		batchSize = abyssalScoreBatch
+	}
 	// The value history the estimates below write keeps a year; the
 	// delete reads the day index, so a pass with nothing past it is
 	// nearly free.
 	if err := app.queries.PruneAbyssalItemValuesDaily(ctx, now.AddDate(0, 0, -abyssalValueHistoryDays)); err != nil {
 		logging.Errorf("worker: abyssal scoring: prune value history: %v", err)
 	}
-	due, err := app.queries.ListAbyssalItemsDueScoring(ctx, db.ListAbyssalItemsDueScoringParams{
-		Cutoff:  now.Add(-abyssalRescoreAge),
-		MaxRows: abyssalScoreBatch,
-	})
-	if err != nil {
-		logging.Errorf("worker: abyssal scoring: due list: %v", err)
-		return 0
+	started := time.Now()
+	total := 0
+	for {
+		if ctx.Err() != nil {
+			break
+		}
+		due, err := app.queries.ListAbyssalItemsDueScoring(ctx, db.ListAbyssalItemsDueScoringParams{
+			Cutoff:          now.Add(-abyssalRescoreAge),
+			InventoryCutoff: now.Add(-abyssalInventoryRescoreAge),
+			MaxRows:         batchSize,
+		})
+		if err != nil {
+			logging.Errorf("worker: abyssal scoring: due list: %v", err)
+			break
+		}
+		if len(due) == 0 {
+			break
+		}
+		scored := app.scoreAbyssalRows(ctx, due, now)
+		total += scored
+		// Stop if no forward progress was made (avoids spinning on
+		// un-scorable rows), the queue drained, or the budget ran out.
+		if scored == 0 || len(due) < int(batchSize) || budget <= 0 || time.Since(started) >= budget {
+			break
+		}
 	}
-	return app.scoreAbyssalRows(ctx, due, now)
+	return total
 }
 
 // scoreAbyssalItemIDs scores the given stored items now, outside the

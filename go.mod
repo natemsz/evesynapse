@@ -13,6 +13,7 @@ require (
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/klauspost/compress v1.20.5
+	github.com/natemsz/xgoboost v0.1.1-0.20261215042457-c9cc44bafc31
 	github.com/tdewolff/minify/v2 v2.25.0
 	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.48.0
@@ -33,7 +34,6 @@ require (
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.4 // indirect
 	github.com/lib/pq v1.12.3 // indirect
-	github.com/natemsz/xgoboost v0.1.0 // indirect
 	github.com/philhofer/fwd v1.2.1 // indirect
 	github.com/tdewolff/parse/v2 v2.25.0 // indirect
 	github.com/tetratelabs/wazero v1.12.0 // indirect

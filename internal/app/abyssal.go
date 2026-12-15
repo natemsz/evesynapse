@@ -1967,6 +1967,7 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 		canonRange map[int64]abyssalRange
 		canonIn    abyssalScoringInputs
 		mType      float64
+		mTypeIDs   []int64
 		paths      []abyssalRecreationPath
 		residual   func(abyssalRecreationPath) float64
 		rungs      []abyssalRung // includes perfect rung when applicable
@@ -2143,35 +2144,106 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 		// Provenance-free market basket M_type: geometric mean of priced
 		// applicable bases (falling back to priced rungs + mutators).
 		var logSum float64
-		var count int
+		var mIDs []int64
 		for _, sid := range baseIDs {
 			if p := priceByType[sid]; p > 0 {
 				logSum += math.Log(p)
-				count++
+				mIDs = append(mIDs, sid)
 			}
 		}
-		if count < 2 {
+		if len(mIDs) < 2 {
 			for _, r := range ref.rawRungs {
 				if r.Price > 0 && !baseSet[r.TypeID] {
 					logSum += math.Log(r.Price)
-					count++
+					mIDs = append(mIDs, r.TypeID)
 				}
 			}
 		}
-		if count == 0 {
+		if len(mIDs) == 0 {
 			for _, mid := range mutIDs {
 				if p := priceByType[mid]; p > 0 {
 					logSum += math.Log(p)
-					count++
+					mIDs = append(mIDs, mid)
 				}
 			}
 		}
-		if count > 0 {
-			ref.mType = math.Exp(logSum / float64(count))
+		if len(mIDs) > 0 {
+			ref.mType = math.Exp(logSum / float64(len(mIDs)))
+			ref.mTypeIDs = mIDs
 		}
 
 		typeRefs[typeID] = ref
 		return ref
+	}
+
+	// Historical M_type(day): lazily loads Forge daily marks for each base type
+	// so weeks-old asks normalize against the market basket on the day they
+	// were first listed instead of today's live basket.
+	type dailyMarkPt struct {
+		day  string
+		mark float64
+	}
+	dailyMarks := map[int64][]dailyMarkPt{}
+	dailyLoaded := map[int64]bool{}
+	sinceDay := now.AddDate(0, 0, -180).UTC().Format("2006-01-02")
+	mTypeAt := func(ref *abyssalTypeRef, seen time.Time) float64 {
+		if ref == nil || ref.mType <= 0 || len(ref.mTypeIDs) == 0 || seen.IsZero() || now.Sub(seen) < 24*time.Hour {
+			if ref == nil {
+				return 0
+			}
+			return ref.mType
+		}
+		var missing []int64
+		for _, id := range ref.mTypeIDs {
+			if !dailyLoaded[id] {
+				missing = append(missing, id)
+				dailyLoaded[id] = true
+			}
+		}
+		if len(missing) > 0 {
+			if rows, err := q.ListMarketDailyMarksForTypes(ctx, db.ListMarketDailyMarksForTypesParams{
+				RegionID: 10000002, // The Forge
+				TypeIds:  missing,
+				SinceDay: sinceDay,
+			}); err == nil {
+				for _, r := range rows {
+					dailyMarks[r.TypeID] = append(dailyMarks[r.TypeID], dailyMarkPt{day: r.Day, mark: r.Mark})
+				}
+			}
+		}
+		day := seen.UTC().Format("2006-01-02")
+		logRatioSum := 0.0
+		matched := 0
+		for _, id := range ref.mTypeIDs {
+			pts := dailyMarks[id]
+			if len(pts) < 2 {
+				continue
+			}
+			// Compare daily mark at sighting date against the latest daily
+			// mark from the same table (apples-to-apples, avoiding mark vs
+			// sell spread bias).
+			latest := pts[len(pts)-1].mark
+			if latest <= 0 {
+				continue
+			}
+			// Latest daily mark on or before day.
+			idx := sort.Search(len(pts), func(i int) bool { return pts[i].day > day }) - 1
+			if idx < 0 {
+				continue
+			}
+			if hist := pts[idx].mark; hist > 0 {
+				logRatioSum += math.Log(hist / latest)
+				matched++
+			}
+		}
+		if matched == 0 || matched*2 < len(ref.mTypeIDs) {
+			return ref.mType
+		}
+		ratio := math.Exp(logRatioSum / float64(matched))
+		if ratio < 0.35 || ratio > 3.0 || math.IsNaN(ratio) || math.IsInf(ratio, 0) {
+			return ref.mType
+		}
+		return ref.mType * ratio
 	}
 
 	ladderForType := func(ref *abyssalTypeRef, rolls map[int64]float64) (ladderISK, index float64, hasIndex bool) {
@@ -2290,7 +2362,13 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 			if !ok {
 				continue // the contract cannot say what this item asked
 			}
-			rawW := abyssalSightingWeight(r.DepartedAt.Valid, r.DepartKind.String, r.SoldAt.Valid) * attrW
+			sold := r.SoldAt.Valid || r.AuctionSold
+			departKind := r.DepartKind
+			if r.RelistedCheaper && !sold {
+				departKind = "expired"
+			}
+			departed := r.DepartedAt.Valid && departKind != ""
+			rawW := abyssalSightingWeight(departed, departKind, sold) * attrW
 			rawW *= abyssalAgeWeight(r.DepartedAt, r.FirstSeenAt, r.LastSeenAt, now)
 			// Only damp a listing hugging an estimate that already existed
 			// BEFORE the listing first appeared (prevents penalizing genuine
@@ -2309,9 +2387,9 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 					w /= math.Sqrt(float64(n))
 				}
 			}
-			censored := r.DepartedAt.Valid && r.DepartKind.String == "expired"
+			censored := !sold && ((departed && departKind == "expired") || r.RelistedCheaper)
 			censFrac := 0.0
-			if !r.DepartedAt.Valid && !r.SoldAt.Valid {
+			if !departed && !sold {
 				if ageDays := now.Sub(r.FirstSeenAt).Hours() / 24.0; ageDays > 7 {
 					censFrac = math.Min(0.60, (ageDays-7.0)/38.0)
 				}
@@ -2331,7 +2409,7 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 				Rolls:          r.Attributes,
 				MutatorTypeID:  r.MutatorTypeID,
 				FirstSeen:      r.FirstSeenAt,
-				Sold:           r.SoldAt.Valid,
+				Sold:           sold,
 				Censored:       censored,
 				CensFrac:       censFrac,
 			})
@@ -2427,12 +2505,16 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 				if recCost, _, ok := recreationForType(ref, rolls); ok && recCost > 0 {
 					zRec = math.Log(recCost / ref.mType)
 				}
+				mAtSeen := mTypeAt(ref, c.FirstSeen)
+				if mAtSeen <= 0 {
+					continue
+				}
 				logM := math.Log(ref.mType)
 				rows = append(rows, abyssalLearnRow{
 					ItemID:   c.ItemID,
 					IssuerID: c.IssuerID,
 					X:        abyssalExtractFeatures(spec, rolls, ref.canonBase, zL, zRec, 0, logM),
-					Y:        math.Log(c.Ask / ref.mType),
+					Y:        math.Log(c.Ask / mAtSeen),
 					W:        c.RawWeight,
 					ZL:       zL,
 					ZRec:     zRec,
@@ -2511,25 +2593,32 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 				if recCost, _, ok := recreationForType(ref, rolls); ok && recCost > 0 {
 					zRec = math.Log(recCost / ref.mType)
 				}
-				zPool := zL
+				mAtSeen := mTypeAt(ref, c.FirstSeen)
+				if mAtSeen <= 0 {
+					continue
+				}
+				baseMargin := 0.0
 				if famPrior != nil {
 					px := abyssalExtractFeatures(famPrior.Spec, rolls, ref.canonBase, zL, zRec, 0, logM)
-					if lp, ok := famPrior.PredictLogRel(px, zL, zRec); ok {
-						zPool = lp
+					if lp, ok := famPrior.PredictRawMean(px, 0); ok {
+						baseMargin = lp
+					} else {
+						baseMargin = zL
 					}
 				}
 				rows = append(rows, abyssalLearnRow{
-					ItemID:   c.ItemID,
-					IssuerID: c.IssuerID,
-					X:        abyssalExtractFeatures(spec, rolls, ref.canonBase, zL, zRec, zPool, logM),
-					Y:        math.Log(c.Ask / ref.mType),
-					W:        c.RawWeight,
-					ZL:       zL,
-					ZRec:     zRec,
-					Seen:     c.FirstSeen,
-					Sold:     c.Sold,
-					Censored: c.Censored,
-					CensFrac: c.CensFrac,
+					ItemID:     c.ItemID,
+					IssuerID:   c.IssuerID,
+					X:          abyssalExtractFeatures(spec, rolls, ref.canonBase, zL, zRec, 0, logM),
+					Y:          math.Log(c.Ask / mAtSeen),
+					W:          c.RawWeight,
+					ZL:         zL,
+					ZRec:       zRec,
+					BaseMargin: baseMargin,
+					Seen:       c.FirstSeen,
+					Sold:       c.Sold,
+					Censored:   c.Censored,
+					CensFrac:   c.CensFrac,
 				})
 			}
 		}
@@ -2600,15 +2689,17 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 				if recreation > 0 {
 					zRec = math.Log(recreation / ref.mType)
 				}
-				zPool := zL
+				margin := 0.0
 				if learned.Spec.HasFamilyPrior && learned.familyPrior != nil {
 					px := abyssalExtractFeatures(learned.familyPrior.Spec, rolls, ref.canonBase, zL, zRec, 0, logM)
-					if lp, ok := learned.familyPrior.PredictLogRel(px, zL, zRec); ok {
-						zPool = lp
+					if lp, ok := learned.familyPrior.PredictRawMean(px, 0); ok {
+						margin = lp
+					} else {
+						margin = zL
 					}
 				}
-				x := abyssalExtractFeatures(learned.Spec, rolls, ref.canonBase, zL, zRec, zPool, logM)
-				if v, lo, hi, ok := learned.Predict(x, zL, zRec, ref.mType); ok {
+				x := abyssalExtractFeatures(learned.Spec, rolls, ref.canonBase, zL, zRec, 0, logM)
+				if v, lo, hi, ok := learned.Predict(x, zL, zRec, margin, ref.mType); ok {
 					directEst, directLo, directHi = v, lo, hi
 				}
 			}

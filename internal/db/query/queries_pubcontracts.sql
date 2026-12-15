@@ -1201,36 +1201,55 @@ FROM (
 ORDER BY prio ASC, family ASC, scored_at ASC NULLS FIRST, item_id ASC
 LIMIT sqlc.arg(max_rows)::bigint;
 
--- The calibration corpus for one family: every scored item of
--- the family with its most recent exchange listing's ask and
--- how that listing ended. Auctions carry no comparable ask in
--- the sighting row (their price is an opening bid), so the
--- corpus is exchange listings only.
+-- The calibration corpus of one or more families: every item in
+-- the family with its strongest exchange or completed-auction
+-- sighting. Completed single-item auctions (expired with bids)
+-- contribute their clearing top_bid as confirmed sales; vanished
+-- exchange listings that were later relisted cheaper or whose
+-- exit probe saw HTTP 200 are flagged so they are never treated
+-- as sales.
 -- name: ListAbyssalCorpusByGroupNames :many
 SELECT DISTINCT ON (a.item_id)
     a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.score, a.est_value, a.primary_abs,
     a.ladder_value, a.attributes, a.scored_at,
-    s.price, s.departed_at, s.depart_kind, s.sold_at,
+    (CASE WHEN s.contract_type = 'auction' THEN COALESCE(s.top_bid, 0) ELSE s.price END)::double precision AS price,
+    s.departed_at,
+    COALESCE(CASE WHEN s.depart_kind = 'vanished' AND s.sale_probe_status = 200 THEN '' ELSE s.depart_kind END, '')::text AS depart_kind,
+    s.sold_at,
+    (s.contract_type = 'auction' AND s.depart_kind = 'expired' AND COALESCE(s.top_bid, 0) > 0 AND COALESCE(s.bid_count, 0) > 0)::bool AS auction_sold,
     s.first_seen_at, s.last_seen_at, s.date_expired,
     g.name AS group_name,
     s.issuer_id, s.abyssal_lines, s.wanted_lines, s.other_lines,
-    s.other_unpriced, s.other_value
+    s.other_unpriced, s.other_value,
+    (s.contract_type = 'item_exchange' AND s.depart_kind = 'vanished' AND s.sold_at IS NULL AND EXISTS (
+        SELECT 1 FROM abyssal_sightings r
+        WHERE r.item_id = s.item_id
+          AND r.contract_id <> s.contract_id
+          AND r.first_seen_at >= s.first_seen_at
+          AND r.price > 0
+          AND r.price < s.price
+    ))::bool AS relisted_cheaper
 FROM abyssal_items a
 JOIN abyssal_sightings s ON s.item_id = a.item_id
 JOIN sde_types t ON t.type_id = a.type_id
 JOIN sde_groups g ON g.group_id = t.group_id
 WHERE g.name = ANY(sqlc.arg(group_names)::text[])
-  AND s.contract_type = 'item_exchange'
-  AND s.price > 0
+  AND (
+      (s.contract_type = 'item_exchange' AND s.price > 0)
+      OR (s.contract_type = 'auction' AND s.depart_kind = 'expired'
+          AND COALESCE(s.top_bid, 0) > 0 AND COALESCE(s.bid_count, 0) > 0)
+  )
 ORDER BY
     a.item_id,
-    (s.sold_at IS NOT NULL) DESC,
-    (s.depart_kind = 'vanished' AND NOT EXISTS (
+    (s.sold_at IS NOT NULL OR (s.contract_type = 'auction' AND s.depart_kind = 'expired'
+        AND COALESCE(s.top_bid, 0) > 0 AND COALESCE(s.bid_count, 0) > 0)) DESC,
+    (s.depart_kind = 'vanished' AND COALESCE(s.sale_probe_status, 0) <> 200 AND NOT EXISTS (
         SELECT 1 FROM abyssal_sightings s2
         WHERE s2.item_id = s.item_id
-          AND s2.issuer_id IS NOT DISTINCT FROM s.issuer_id
-          AND s2.first_seen_at > s.first_seen_at
-          AND s2.first_seen_at <= COALESCE(s.departed_at, s.last_seen_at) + interval '7 days'
+          AND s2.contract_id <> s.contract_id
+          AND s2.first_seen_at >= s.first_seen_at
+          AND s2.price > 0
+          AND s2.price < s.price
     )) DESC,
     s.first_seen_at DESC;
 
@@ -1478,6 +1497,17 @@ UPDATE abyssal_sightings SET sale_probed_at = sqlc.arg(probed_at)::timestamptz,
     sale_probe_status = sqlc.arg(status)::bigint
 WHERE contract_id = sqlc.arg(contract_id)::bigint
   AND sale_probed_at IS NULL;
+
+-- A departed abyssal sighting whose exit probe got HTTP 200 is
+-- still live on ESI: clear its false departure stamp and leave
+-- sale_probed_at NULL so a real departure later still probes.
+-- name: TouchAbyssalSightingLive :exec
+UPDATE abyssal_sightings
+SET last_seen_at = sqlc.arg(seen_at)::timestamptz,
+    departed_at = NULL,
+    depart_kind = NULL
+WHERE contract_id = sqlc.arg(contract_id)::bigint
+  AND sold_at IS NULL;
 
 -- name: UpsertAbyssalFamilyFit :exec
 INSERT INTO abyssal_family_fit (family, comps, n_eff, holdout_n, sales_n,

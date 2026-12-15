@@ -133,7 +133,14 @@ func (app *Application) probeAbyssalSales(ctx context.Context, allowance *fetchB
 				continue
 			}
 			sold++
-		case exitLive, exitGone, exitClosed:
+		case exitLive:
+			if err := app.queries.TouchAbyssalSightingLive(ctx, db.TouchAbyssalSightingLiveParams{
+				SeenAt: now, ContractID: d.ContractID,
+			}); err != nil {
+				logging.Errorf("worker: abyssal sales: touch live %d: %v", d.ContractID, err)
+				continue
+			}
+		case exitGone, exitClosed:
 			if err := app.queries.MarkAbyssalSaleProbed(ctx, db.MarkAbyssalSaleProbedParams{
 				ProbedAt: now, Status: status, ContractID: d.ContractID,
 			}); err != nil {

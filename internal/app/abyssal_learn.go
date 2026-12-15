@@ -75,17 +75,18 @@ const (
 // W, seller ID (for GroupKFold and wall collapse), ladder anchor ZL =
 // log(L_type / M_type), censoring status, and timestamp.
 type abyssalLearnRow struct {
-	ItemID   int64
-	IssuerID int64
-	X        []float64
-	Y        float64
-	W        float64
-	ZL       float64 // log(L_type(x) / M_type), 0 if unavailable
-	ZRec     float64 // log(recreation_cost / M_type), falls back to ZL
-	Seen     time.Time
-	Sold     bool
-	Censored bool    // true for expired listings (strict upper bound Y* <= Y)
-	CensFrac float64 // 0..1 partial censoring fraction for stale live listings
+	ItemID     int64
+	IssuerID   int64
+	X          []float64
+	Y          float64
+	W          float64
+	ZL         float64 // log(L_type(x) / M_type), 0 if unavailable
+	ZRec       float64 // log(recreation_cost / M_type), falls back to ZL
+	BaseMargin float64 // optional Tier-2 pooled family prior margin (when Spec.HasFamilyPrior)
+	Seen       time.Time
+	Sold       bool
+	Censored   bool    // true for expired listings (strict upper bound Y* <= Y)
+	CensFrac   float64 // 0..1 partial censoring fraction for stale live listings
 }
 
 // abyssalFeatureSpec describes the ordered feature schema and per-feature
@@ -170,13 +171,10 @@ func buildAbyssalFeatureSpec(family string, weights []db.AbyssalFamilyWeight, hi
 	// Provenance-free ladder anchor z_L = log(L_type(x) / M_type) and
 	// continuous recreation-cost anchor z_rec = log(recreation / M_type).
 	mono = append(mono, +1, +1)
-	// Hierarchical family prior: Tier-1 per-type models borrow sibling-type
-	// stat curvature from the pooled family model when one is available.
-	if hasFamilyPrior && !pooled {
-		mono = append(mono, +1)
-	}
 	// Tier-2 pooled family model also gets log(M_type) unconstrained (0)
 	// so sibling sizes can adjust their offset freely without inverting stats.
+	// Tier-1 models with a sibling family prior boost directly on top of
+	// Params.BaseMargin (no extra feature column needed).
 	if pooled {
 		mono = append(mono, 0)
 	}
@@ -444,12 +442,6 @@ func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float
 		}
 		x = append(x, zRec)
 	}
-	if spec.HasFamilyPrior {
-		if math.IsNaN(zPool) || math.IsInf(zPool, 0) {
-			zPool = zL
-		}
-		x = append(x, zPool)
-	}
 	if spec.Pooled {
 		x = append(x, logMType)
 	}
@@ -483,19 +475,37 @@ type abyssalLearned struct {
 	zRec98      float64 // 98th percentile of training z_rec
 }
 
-// PredictLogRel returns the bagged ensemble's log(price / M_type) prediction
-// with strictly monotone god-roll tail extrapolation past the 98th training
-// ladder and recreation-cost percentiles. Every item is scored by the same
-// ensemble so cross-item monotonicity holds everywhere.
-func (l *abyssalLearned) PredictLogRel(x []float64, zL, zRec float64) (float64, bool) {
+// PredictRawMean returns the bagged ensemble's raw log(price / M_type)
+// prediction before tail extrapolation, used as a monotone BaseMargin prior
+// for Tier-1 residual boosting without double-counting tail lifts.
+func (l *abyssalLearned) PredictRawMean(x []float64, margin float64) (float64, bool) {
 	if l == nil || !l.Fit.UseModel || len(l.models) == 0 {
 		return 0, false
 	}
 	sum := 0.0
 	for _, m := range l.models {
-		sum += m.Predict(x)
+		if l.Spec.HasFamilyPrior {
+			sum += m.PredictWithMargin(x, margin)
+		} else {
+			sum += m.Predict(x)
+		}
 	}
 	logRel := sum / float64(len(l.models))
+	if math.IsNaN(logRel) || math.IsInf(logRel, 0) {
+		return 0, false
+	}
+	return logRel, true
+}
+
+// PredictLogRel returns the bagged ensemble's log(price / M_type) prediction
+// with strictly monotone god-roll tail extrapolation past the 98th training
+// ladder and recreation-cost percentiles. Every item is scored by the same
+// ensemble so cross-item monotonicity holds everywhere.
+func (l *abyssalLearned) PredictLogRel(x []float64, zL, zRec, margin float64) (float64, bool) {
+	logRel, ok := l.PredictRawMean(x, margin)
+	if !ok {
+		return 0, false
+	}
 	// Strictly monotone god-roll tail extrapolation past the 98th training
 	// ladder and recreation-cost percentiles so ultra-rare officer rolls
 	// climb smoothly instead of flat-clamping at the top tree leaf.
@@ -515,12 +525,12 @@ func (l *abyssalLearned) PredictLogRel(x []float64, zL, zRec float64) (float64, 
 
 // Predict returns the bagged xgoboost predicted price and calibrated [low, high]
 // range in ISK for an item with features x, ladder anchor zL, recreation anchor
-// zRec, and live market basket M_type.
-func (l *abyssalLearned) Predict(x []float64, zL, zRec, mType float64) (val, lo, hi float64, ok bool) {
+// zRec, optional family-prior margin, and live market basket M_type.
+func (l *abyssalLearned) Predict(x []float64, zL, zRec, margin, mType float64) (val, lo, hi float64, ok bool) {
 	if mType <= 0 {
 		return 0, 0, 0, false
 	}
-	logRel, ok := l.PredictLogRel(x, zL, zRec)
+	logRel, ok := l.PredictLogRel(x, zL, zRec, margin)
 	if !ok {
 		return 0, 0, 0, false
 	}
@@ -637,25 +647,28 @@ func xgoboostWorkers() int {
 	return n
 }
 
-func abyssalXGOParams(monotone []int, nEff float64, rounds int, seed uint64, val *xgoboost.ValidationSet) xgoboost.Params {
+func abyssalXGOParams(monotone []int, nEff float64, rounds int, seed uint64, margin []float64, val *xgoboost.ValidationSet) xgoboost.Params {
 	depth := 4
 	if nEff < 80 {
 		depth = 3
 	}
 	p := xgoboost.Params{
-		Loss:           xgoboost.Huber{Delta: 0.8},
-		Rounds:         rounds,
-		LearningRate:   0.08,
-		MaxDepth:       depth,
-		Lambda:         6.0,
-		MinChildWeight: 3.0,
-		MinSplitGain:   0.02,
-		Monotone:       monotone,
-		Subsample:      0.80,
-		ColSample:      0.80,
-		Seed:           seed,
-		Method:         xgoboost.Auto,
-		Workers:        xgoboostWorkers(),
+		Loss:            xgoboost.Huber{Delta: 0.8},
+		Rounds:          rounds,
+		LearningRate:    0.08,
+		MaxDepth:        depth,
+		Lambda:          6.0,
+		Alpha:           0.1,
+		MinChildWeight:  3.0,
+		MinSplitGain:    0.02,
+		Monotone:        monotone,
+		Subsample:       0.80,
+		ColSample:       0.80,
+		NumParallelTree: 2,
+		BaseMargin:      margin,
+		Seed:            seed,
+		Method:          xgoboost.Auto,
+		Workers:         xgoboostWorkers(),
 	}
 	if val != nil && len(val.Y) >= 8 {
 		p.Validation = val
@@ -683,15 +696,21 @@ func upperBoundTarget(u, mu, sigma float64) float64 {
 // vanished, live). Passes 1..2 incorporate expired listings whose ask
 // fell below the current prediction (active upper-bound constraints) and
 // damp stale live asks that sit above the current prediction.
-func fitAbyssalTobitXGOBoost(rows []abyssalLearnRow, monotone []int, rounds int, seed uint64, val *xgoboost.ValidationSet) *xgoboost.Model {
+func fitAbyssalTobitXGOBoost(rows []abyssalLearnRow, monotone []int, useMargin bool, rounds int, seed uint64, val *xgoboost.ValidationSet) *xgoboost.Model {
 	if len(rows) == 0 {
 		return nil
 	}
 	nEff := learnNEff(rows)
+	predRow := func(m *xgoboost.Model, r abyssalLearnRow) float64 {
+		if useMargin {
+			return m.PredictWithMargin(r.X, r.BaseMargin)
+		}
+		return m.Predict(r.X)
+	}
 
 	// Pass 0: uncensored rows (sold, vanished, live).
 	var uX [][]float64
-	var uY, uW []float64
+	var uY, uW, uM []float64
 	for _, r := range rows {
 		if r.Censored {
 			continue
@@ -699,17 +718,23 @@ func fitAbyssalTobitXGOBoost(rows []abyssalLearnRow, monotone []int, rounds int,
 		uX = append(uX, r.X)
 		uY = append(uY, r.Y)
 		uW = append(uW, r.W)
+		if useMargin {
+			uM = append(uM, r.BaseMargin)
+		}
 	}
 	// If almost every row is expired (rare degenerate family), initialize on all rows.
 	if len(uY) < 10 {
-		uX, uY, uW = uX[:0], uY[:0], uW[:0]
+		uX, uY, uW, uM = uX[:0], uY[:0], uW[:0], uM[:0]
 		for _, r := range rows {
 			uX = append(uX, r.X)
 			uY = append(uY, r.Y)
 			uW = append(uW, r.W)
+			if useMargin {
+				uM = append(uM, r.BaseMargin)
+			}
 		}
 	}
-	p0 := abyssalXGOParams(monotone, nEff, rounds, seed, val)
+	p0 := abyssalXGOParams(monotone, nEff, rounds, seed, uM, val)
 	m, err := xgoboost.Train(uX, uY, uW, p0)
 	if err != nil || m == nil {
 		return nil
@@ -732,7 +757,7 @@ func fitAbyssalTobitXGOBoost(rows []abyssalLearnRow, monotone []int, rounds int,
 			if r.Censored {
 				continue
 			}
-			pred := m.Predict(r.X)
+			pred := predRow(m, r)
 			absRes = append(absRes, weightedValue{v: math.Abs(r.Y - pred), w: r.W})
 		}
 		sigma := 0.35
@@ -743,8 +768,12 @@ func fitAbyssalTobitXGOBoost(rows []abyssalLearnRow, monotone []int, rounds int,
 		iterX := make([][]float64, 0, len(rows))
 		iterY := make([]float64, 0, len(rows))
 		iterW := make([]float64, 0, len(rows))
+		var iterM []float64
+		if useMargin {
+			iterM = make([]float64, 0, len(rows))
+		}
 		for _, r := range rows {
-			mu := m.Predict(r.X)
+			mu := predRow(m, r)
 			switch {
 			case r.Censored:
 				// Only active upper bounds (failed ask < prediction) pull down;
@@ -753,22 +782,31 @@ func fitAbyssalTobitXGOBoost(rows []abyssalLearnRow, monotone []int, rounds int,
 					iterX = append(iterX, r.X)
 					iterY = append(iterY, upperBoundTarget(r.Y, mu, sigma))
 					iterW = append(iterW, r.W*abyssalExpiredWeight)
+					if useMargin {
+						iterM = append(iterM, r.BaseMargin)
+					}
 				}
 			case r.CensFrac > 0.05 && r.Y > mu:
 				// Stale overpriced live listing: progressively damp its upward pull.
 				iterX = append(iterX, r.X)
 				iterY = append(iterY, (1-r.CensFrac)*r.Y+r.CensFrac*mu)
 				iterW = append(iterW, r.W)
+				if useMargin {
+					iterM = append(iterM, r.BaseMargin)
+				}
 			default:
 				iterX = append(iterX, r.X)
 				iterY = append(iterY, r.Y)
 				iterW = append(iterW, r.W)
+				if useMargin {
+					iterM = append(iterM, r.BaseMargin)
+				}
 			}
 		}
 		if len(iterY) < 10 {
 			break
 		}
-		p := abyssalXGOParams(monotone, nEff, rounds, seed, val)
+		p := abyssalXGOParams(monotone, nEff, rounds, seed, iterM, val)
 		next, err := xgoboost.Train(iterX, iterY, iterW, p)
 		if err != nil || next == nil {
 			break
@@ -825,16 +863,19 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 		train = dev[:len(dev)-valN]
 		valRows := dev[len(dev)-valN:]
 		var vX [][]float64
-		var vY, vW []float64
+		var vY, vW, vM []float64
 		for _, r := range valRows {
 			if !r.Censored {
 				vX = append(vX, r.X)
 				vY = append(vY, r.Y)
 				vW = append(vW, r.W)
+				if spec.HasFamilyPrior {
+					vM = append(vM, r.BaseMargin)
+				}
 			}
 		}
 		if len(vY) >= 8 {
-			valSet = &xgoboost.ValidationSet{X: vX, Y: vY, W: vW}
+			valSet = &xgoboost.ValidationSet{X: vX, Y: vY, W: vW, BaseMargin: vM}
 		}
 	} else {
 		train = dev
@@ -859,7 +900,7 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 	var btModels []*xgoboost.Model
 	bestIterSum, bestIterN := 0, 0
 	for s := 0; s < 3; s++ {
-		m := fitAbyssalTobitXGOBoost(train, spec.Monotone, 150, uint64(42+s), valSet)
+		m := fitAbyssalTobitXGOBoost(train, spec.Monotone, spec.HasFamilyPrior, 150, uint64(42+s), valSet)
 		if m == nil {
 			continue
 		}
@@ -892,7 +933,11 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 	predictBT := func(r abyssalLearnRow) float64 {
 		sum := 0.0
 		for _, m := range btModels {
-			sum += m.Predict(r.X)
+			if spec.HasFamilyPrior {
+				sum += m.PredictWithMargin(r.X, r.BaseMargin)
+			} else {
+				sum += m.Predict(r.X)
+			}
 		}
 		p := sum / float64(len(btModels))
 		lift := 0.0
@@ -992,14 +1037,18 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 		if len(rest) < 15 {
 			continue
 		}
-		fm := fitAbyssalTobitXGOBoost(rest, spec.Monotone, prodRounds, uint64(42+k), nil)
+		fm := fitAbyssalTobitXGOBoost(rest, spec.Monotone, spec.HasFamilyPrior, prodRounds, uint64(42+k), nil)
 		if fm == nil {
 			continue
 		}
 		l.models = append(l.models, fm)
 		for i, r := range rows {
 			if foldOf[i] == k {
-				oofByIdx[i] = fm.Predict(r.X)
+				if spec.HasFamilyPrior {
+					oofByIdx[i] = fm.PredictWithMargin(r.X, r.BaseMargin)
+				} else {
+					oofByIdx[i] = fm.Predict(r.X)
+				}
 				hasOOFIdx[i] = true
 			}
 		}
@@ -1007,7 +1056,7 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 	if len(l.models) < 3 {
 		l.models = l.models[:0]
 		for s := 0; s < abyssalLearnFolds; s++ {
-			if m := fitAbyssalTobitXGOBoost(rows, spec.Monotone, prodRounds, uint64(42+s), nil); m != nil {
+			if m := fitAbyssalTobitXGOBoost(rows, spec.Monotone, spec.HasFamilyPrior, prodRounds, uint64(42+s), nil); m != nil {
 				l.models = append(l.models, m)
 			}
 		}

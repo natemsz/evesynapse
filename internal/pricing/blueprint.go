@@ -81,6 +81,8 @@ func BlueprintEvidenceNote(evidence string, samples int) string {
 			return "from 1 contract ask"
 		}
 		return fmt.Sprintf("from %d contract asks", samples)
+	case EvidenceEstimate:
+		return "estimated from blueprint sales model"
 	default:
 		return ""
 	}

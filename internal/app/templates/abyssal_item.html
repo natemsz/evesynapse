@@ -50,7 +50,15 @@
     {{else}}
     <a class="btn" href="{{.SimilarHref}}">Find similar in contracts</a>
     {{end}}
+    {{if .SignedIn}}
+      {{if .Watched}}
+      <form method="post" action="/items/abyssal/{{.ItemID}}/watch"><input type="hidden" name="action" value="remove"><button type="submit" class="btn btn-quiet">Watching ({{if eq .WatchTolerance 0}}exact{{else}}±{{.WatchTolerance}}%{{end}}) · Remove</button></form>
+      {{else}}
+      <form method="post" action="/items/abyssal/{{.ItemID}}/watch"><button type="submit" class="btn btn-quiet">Watch for similar (±10%)</button></form>
+      {{end}}
+    {{end}}
   </div>
+  {{if .Watched}}<p class="cd-note">Alerts fire at most once a day when a matching roll is listed. <a href="/settings#abyssal-watches">Manage watches in Settings</a>.</p>{{end}}
   {{if not .Open}}<p class="cd-note">Not listed in contracts right now.{{if .LastSeen}} Last seen {{.LastSeen}}.{{end}}</p>{{end}}
 </section>
 

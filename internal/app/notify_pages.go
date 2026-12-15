@@ -37,23 +37,24 @@ var notifyKindIcons = map[string]bool{notifyMail: true, notifyPI: true}
 // notifyKindWording is how a count of each kind reads in the list:
 // "1 new mail", "3 new mails".
 var notifyKindWording = map[string][2]string{
-	notifyWatch:      {"watch list alert", "watch list alerts"},
-	notifyMarket:     {"market change", "market changes"},
-	notifySRPNew:     {"new SRP request", "new SRP requests"},
-	notifySRPDone:    {"SRP request settled", "SRP requests settled"},
-	notifySkill:      {"skill finished", "skills finished"},
-	notifyMail:       {"new mail", "new mails"},
-	notifyCalendar:   {"new calendar event", "new calendar events"},
-	notifyKillmail:   {"new killmail", "new killmails"},
-	notifyPI:         {"planet with stopped extractors", "planets with stopped extractors"},
-	notifyIndustry:   {"industry job finished", "industry jobs finished"},
-	notifyOp:         {"new fleet", "new fleets"},
-	notifyOpReminder: {"fleet starting soon", "fleets starting soon"},
-	notifyCamp:       {"gate camp alert", "gate camp alerts"},
-	notifyContract:   {"contract event", "contract events"},
-	notifyRelink:     {"character needing re-login", "characters needing re-login"},
-	notifyUndercut:   {"undercut digest", "undercut digests"},
-	notifyNotice:     {"service notice", "service notices"},
+	notifyWatch:        {"watch list alert", "watch list alerts"},
+	notifyAbyssalWatch: {"abyssal roll match", "abyssal roll matches"},
+	notifyMarket:       {"market change", "market changes"},
+	notifySRPNew:       {"new SRP request", "new SRP requests"},
+	notifySRPDone:      {"SRP request settled", "SRP requests settled"},
+	notifySkill:        {"skill finished", "skills finished"},
+	notifyMail:         {"new mail", "new mails"},
+	notifyCalendar:     {"new calendar event", "new calendar events"},
+	notifyKillmail:     {"new killmail", "new killmails"},
+	notifyPI:           {"planet with stopped extractors", "planets with stopped extractors"},
+	notifyIndustry:     {"industry job finished", "industry jobs finished"},
+	notifyOp:           {"new fleet", "new fleets"},
+	notifyOpReminder:   {"fleet starting soon", "fleets starting soon"},
+	notifyCamp:         {"gate camp alert", "gate camp alerts"},
+	notifyContract:     {"contract event", "contract events"},
+	notifyRelink:       {"character needing re-login", "characters needing re-login"},
+	notifyUndercut:     {"undercut digest", "undercut digests"},
+	notifyNotice:       {"service notice", "service notices"},
 }
 
 // notifyBadge is the top-bar icon and the summarized list behind it.
@@ -281,7 +282,7 @@ func (app *Application) handleNotificationsOpen(w http.ResponseWriter, r *http.R
 			if rows, err := app.queries.ListUnreadNotificationSummary(ctx, userID); err == nil {
 				for _, row := range rows {
 					if row.Kind == kind.ID {
-						if row.Unread == 1 || (row.Kind != notifyWatch && row.Kind != notifyMarket && row.SameUrl) {
+						if row.Unread == 1 || (row.Kind != notifyWatch && row.Kind != notifyAbyssalWatch && row.Kind != notifyMarket && row.SameUrl) {
 							target = notifyViewTarget(row.Url)
 						} else {
 							target = "/notifications/?kind=" + url.QueryEscape(kind.ID)

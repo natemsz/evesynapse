@@ -1030,41 +1030,83 @@ ORDER BY location_id, type_id, is_buy_order;
 -- buys whose range reaches it, pricing.InHubScope), the buy side sized
 -- by the units near that best (bid_near_vol): a station row's own best
 -- buy misses the ranged buys that reach it.
-SELECT type_id, location_id, best_sell, best_buy, sell_volume, buy_volume, daily_volume
-FROM (
-    SELECT ss.type_id, ss.location_id,
+WITH base AS (
+    SELECT ss.type_id, ss.location_id, ss.updated_at, ss.sell_orders, ss.buy_orders,
            (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.ask_best, 0) ELSE ss.best_sell END)::double precision AS best_sell,
            (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_best, 0) ELSE ss.best_buy END)::double precision AS best_buy,
-           ss.sell_volume,
+           (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(NULLIF(p.ask_near_vol, 0), ss.sell_volume) ELSE ss.sell_volume END)::bigint AS sell_volume,
            (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_near_vol, 0) ELSE ss.buy_volume END)::bigint AS buy_volume,
-           COALESCE(rs.avg_daily_volume, 0) AS daily_volume,
-           ((CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.ask_best, 0) ELSE ss.best_sell END) - (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_best, 0) ELSE ss.best_buy END)) * LEAST(COALESCE(rs.avg_daily_volume, 0), ss.sell_volume::double precision, (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_near_vol, 0) ELSE ss.buy_volume END)::double precision) AS profit
+           COALESCE(rs.avg_daily_volume, 0)::double precision AS daily_volume,
+           COALESCE(rs.isk_traded_7d, 0)::double precision AS isk_traded_7d,
+           COALESCE(rs.avg_orders_7d, 0)::double precision AS avg_orders_7d,
+           COALESCE(rs.volatility_30d, 0)::double precision AS volatility_30d,
+           COALESCE(p.flow_alpha, 0.5)::double precision AS flow_alpha,
+           (COALESCE(hs.beats_12h, 0) + COALESCE(hb.beats_12h, 0))::bigint AS competition_12h,
+           COALESCE(p.bid_near_orders, 0) AS bid_near_orders,
+           COALESCE(p.no_market, FALSE) AS no_market,
+           COALESCE(p.mark, 0)::double precision AS mark,
+           COALESCE(p.sell, 0)::double precision AS sell_ref,
+           COALESCE(p.buy, 0)::double precision AS buy_ref,
+           COALESCE(p.raw_best_sell, 0)::double precision AS raw_best_sell,
+           COALESCE(p.raw_best_buy, 0)::double precision AS raw_best_buy,
+           COALESCE(p.sell_near_orders, 0) AS sell_near_orders,
+           COALESCE(p.buy_near_orders, 0) AS buy_near_orders,
+           COALESCE(p.sell_trust, 0)::double precision AS sell_trust,
+           COALESCE(p.buy_trust, 0)::double precision AS buy_trust,
+           (p.type_id IS NOT NULL) AS has_price,
+           COALESCE(rs.sell_far, 0) AS sell_far,
+           COALESCE(rs.buy_far, 0) AS buy_far
     FROM market_station_stats ss
     LEFT JOIN market_region_stats rs ON rs.region_id = ss.region_id AND rs.type_id = ss.type_id
     LEFT JOIN market_item_prices p ON p.region_id = ss.region_id AND p.type_id = ss.type_id
+    LEFT JOIN market_station_heat hs ON hs.location_id = ss.location_id AND hs.type_id = ss.type_id AND hs.is_buy_order = 0
+    LEFT JOIN market_station_heat hb ON hb.location_id = ss.location_id AND hb.type_id = ss.type_id AND hb.is_buy_order = 1
     WHERE ss.region_id = $1
       AND (sqlc.arg(hub_station_id)::bigint <= 0 OR ss.location_id = sqlc.arg(hub_station_id)::bigint)
-      AND (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_best, 0) ELSE ss.best_buy END) > 0
-      AND (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.ask_best, 0) ELSE ss.best_sell END) > (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_best, 0) ELSE ss.best_buy END)
+      AND ss.updated_at >= sqlc.arg(cutoff)
       AND ss.sell_orders >= 3
-      AND (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN GREATEST(ss.buy_orders, COALESCE(p.bid_near_orders, 0)) ELSE ss.buy_orders END) >= 3
-      AND ((CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.ask_best, 0) ELSE ss.best_sell END) - (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_best, 0) ELSE ss.best_buy END)) / (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_best, 0) ELSE ss.best_buy END) * 100 >= sqlc.arg(min_spread)
-      AND COALESCE(rs.avg_daily_volume, 0) >= sqlc.arg(min_volume)::bigint
-      AND (sqlc.arg(min_isk)::double precision <= 0 OR COALESCE(rs.isk_traded_7d, 0) >= sqlc.arg(min_isk)::double precision)
-      AND LEAST(COALESCE(rs.avg_daily_volume, 0), ss.sell_volume::double precision, (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_near_vol, 0) ELSE ss.buy_volume END)::double precision) > 0
-      AND (COALESCE(p.mark, 0) <= 0 OR (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.ask_best, 0) ELSE ss.best_sell END) <= p.mark * 10)
-      AND (COALESCE(p.mark, 0) <= 0 OR (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_best, 0) ELSE ss.best_buy END) >= 0.1 * p.mark)
-      AND (COALESCE(p.sell, 0) <= 0 OR (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN COALESCE(p.bid_best, 0) ELSE ss.best_buy END) <= p.sell)
-      AND (COALESCE(rs.sell_far, 0) & 2) = 0
-      AND (COALESCE(rs.buy_far, 0) & 2) = 0
-      AND (p.type_id IS NULL OR (
-          p.sell_near_orders >= 2 AND p.buy_near_orders >= 2
-          AND p.sell_trust >= 0.25 AND p.buy_trust >= 0.25
-          AND (p.sell <= 0 OR ABS(p.raw_best_sell - p.sell) / p.sell <= 0.25)
-          AND (p.buy <= 0 OR ABS(p.raw_best_buy - p.buy) / p.buy <= 0.25)
+),
+scored AS (
+    SELECT b.type_id, b.location_id, b.best_sell, b.best_buy, b.sell_volume, b.buy_volume, b.daily_volume,
+           b.volatility_30d, b.flow_alpha, b.avg_orders_7d, b.competition_12h,
+           (b.best_sell * (1.0 - sqlc.arg(broker_fee)::double precision - sqlc.arg(sales_tax)::double precision)
+            - b.best_buy * (1.0 + sqlc.arg(broker_fee)::double precision))::double precision AS net_unit,
+           CASE WHEN b.best_buy > 0
+                THEN ((b.best_sell * (1.0 - sqlc.arg(broker_fee)::double precision - sqlc.arg(sales_tax)::double precision)
+                       - b.best_buy * (1.0 + sqlc.arg(broker_fee)::double precision))
+                      / (b.best_buy * (1.0 + sqlc.arg(broker_fee)::double precision)) * 100.0)
+                ELSE 0.0 END::double precision AS net_spread_pct
+    FROM base b
+    WHERE b.best_buy > 0
+      AND b.best_sell > b.best_buy
+      AND (CASE WHEN sqlc.arg(hub_station_id)::bigint > 0 THEN GREATEST(b.buy_orders, b.bid_near_orders) ELSE b.buy_orders END) >= 3
+      AND b.daily_volume >= sqlc.arg(min_volume)::bigint
+      AND (sqlc.arg(min_isk)::double precision <= 0 OR b.isk_traded_7d >= sqlc.arg(min_isk)::double precision)
+      AND (sqlc.arg(min_trades)::double precision <= 0 OR b.avg_orders_7d >= sqlc.arg(min_trades)::double precision)
+      AND LEAST(b.daily_volume, b.sell_volume::double precision, b.buy_volume::double precision) > 0
+      AND b.no_market = FALSE
+      AND (b.mark <= 0 OR b.best_sell <= b.mark * 10)
+      AND (b.mark <= 0 OR b.best_buy >= 0.1 * b.mark)
+      AND (b.sell_ref <= 0 OR b.best_buy <= b.sell_ref)
+      AND (b.sell_far & 2) = 0
+      AND (b.buy_far & 2) = 0
+      AND (NOT b.has_price OR (
+          b.sell_near_orders >= 2 AND b.buy_near_orders >= 2
+          AND b.sell_trust >= 0.25 AND b.buy_trust >= 0.25
+          AND (b.sell_ref <= 0 OR ABS(b.raw_best_sell - b.sell_ref) / b.sell_ref <= 0.25)
+          AND (b.buy_ref <= 0 OR ABS(b.raw_best_buy - b.buy_ref) / b.buy_ref <= 0.25)
       ))
-) ranked
-ORDER BY profit DESC, type_id, location_id
+)
+SELECT type_id, location_id, best_sell, best_buy, sell_volume, buy_volume, daily_volume,
+       volatility_30d, flow_alpha, avg_orders_7d, competition_12h
+FROM scored
+WHERE scored.net_unit > 0
+  AND scored.net_spread_pct >= sqlc.arg(min_spread)::double precision
+ORDER BY CASE sqlc.arg(sort_by)::text
+    WHEN 'spread' THEN scored.net_spread_pct
+    WHEN 'calm'   THEN scored.net_spread_pct / GREATEST(COALESCE(NULLIF(scored.volatility_30d, 0), 5.0), 2.0)
+    ELSE scored.net_unit * LEAST(scored.daily_volume, scored.sell_volume::double precision, scored.buy_volume::double precision) END DESC,
+    scored.type_id, scored.location_id
 LIMIT sqlc.arg(row_cap)::bigint;
 -- name: GetMarketStationStatsStamp :one
 -- The freshest station-stat write for a region: the scanner
@@ -1100,40 +1142,62 @@ FROM market_region_stats WHERE region_id = $1;
 -- serving row's own updated_at is what the freshness rule judges.
 -- The rank is gross; the page re-ranks net of fees on the same
 -- two prices.
-SELECT o.type_id,
-       op.ask_best AS origin_price,
-       (CASE WHEN sqlc.arg(instant)::bigint = 1 THEN dp.bid_best ELSE dp.ask_best END)::double precision AS dest_price,
-       d.avg_daily_volume AS dest_daily_volume,
-       o.sell_volume AS origin_sell_volume
-FROM market_region_stats o
-JOIN market_region_stats d
-  ON d.type_id = o.type_id
- AND d.region_id IN (sqlc.arg(dest_region), sqlc.arg(global_region))
- AND (d.region_id = sqlc.arg(dest_region)
-      OR NOT EXISTS (SELECT 1 FROM market_region_stats dd
-                     WHERE dd.region_id = sqlc.arg(dest_region) AND dd.type_id = o.type_id))
-JOIN market_item_prices op ON op.region_id = o.region_id AND op.type_id = o.type_id
-JOIN market_item_prices dp ON dp.region_id = d.region_id AND dp.type_id = d.type_id
-WHERE o.region_id IN (sqlc.arg(origin_region), sqlc.arg(global_region))
-  AND (o.region_id = sqlc.arg(origin_region)
-       OR NOT EXISTS (SELECT 1 FROM market_region_stats oo
-                      WHERE oo.region_id = sqlc.arg(origin_region) AND oo.type_id = o.type_id))
-  AND op.ask_best > 0 AND (CASE WHEN sqlc.arg(instant)::bigint = 1 THEN dp.bid_best ELSE dp.ask_best END) > op.ask_best
-  AND (o.sell_far & 2) = 0
-  AND ((CASE WHEN sqlc.arg(instant)::bigint = 1 THEN d.buy_far ELSE d.sell_far END) & 2) = 0
-  AND (op.type_id IS NULL OR (op.sell_near_orders >= 2 AND op.sell_trust >= 0.25 AND (op.sell <= 0 OR ABS(op.raw_best_sell - op.sell) / op.sell <= 0.25)))
-  AND (dp.type_id IS NULL OR (CASE WHEN sqlc.arg(instant)::bigint = 1
-        THEN dp.buy_near_orders >= 2 AND dp.buy_trust >= 0.25 AND (dp.buy <= 0 OR ABS(dp.raw_best_buy - dp.buy) / dp.buy <= 0.25)
-        ELSE dp.sell_near_orders >= 2 AND dp.sell_trust >= 0.25 AND (dp.sell <= 0 OR ABS(dp.raw_best_sell - dp.sell) / dp.sell <= 0.25) END))
-  AND (sqlc.arg(include_lowball)::bigint = 1 OR (CASE WHEN sqlc.arg(instant)::bigint = 1 THEN dp.bid_best ELSE dp.ask_best END) <= op.ask_best * 10)
-  AND ((CASE WHEN sqlc.arg(instant)::bigint = 1 THEN dp.bid_best ELSE dp.ask_best END) - op.ask_best) / op.ask_best * 100 >= sqlc.arg(min_margin)
-  AND d.avg_daily_volume >= sqlc.arg(min_volume)::bigint
-  AND (sqlc.arg(min_isk)::double precision <= 0 OR d.isk_traded_7d >= sqlc.arg(min_isk)::double precision)
-  AND d.isk_traded_7d >= sqlc.arg(floor_isk)::double precision
-  AND d.avg_orders_7d >= sqlc.arg(floor_trades)::double precision
-  AND LEAST(d.avg_daily_volume, o.sell_volume::double precision) > 0
-  AND o.updated_at >= sqlc.arg(cutoff) AND d.updated_at >= sqlc.arg(cutoff)
-ORDER BY ((CASE WHEN sqlc.arg(instant)::bigint = 1 THEN dp.bid_best ELSE dp.ask_best END) - op.ask_best) * LEAST(d.avg_daily_volume, o.sell_volume::double precision) DESC, o.type_id
+WITH base AS (
+    SELECT o.type_id,
+           op.ask_best::double precision AS origin_price,
+           (CASE WHEN sqlc.arg(instant)::bigint = 1 THEN dp.bid_best ELSE dp.ask_best END)::double precision AS dest_price,
+           d.avg_daily_volume::double precision AS dest_daily_volume,
+           COALESCE(NULLIF(op.ask_near_vol, 0), o.sell_volume)::bigint AS origin_sell_volume,
+           COALESCE(phys.volume, 0)::double precision AS unit_volume,
+           COALESCE(dp.flow_alpha, 0.5)::double precision AS dest_flow_alpha,
+           COALESCE(d.volatility_30d, 0)::double precision AS dest_volatility_30d
+    FROM market_region_stats o
+    JOIN market_region_stats d
+      ON d.type_id = o.type_id
+     AND d.region_id IN (sqlc.arg(dest_region), sqlc.arg(global_region))
+     AND (d.region_id = sqlc.arg(dest_region)
+          OR NOT EXISTS (SELECT 1 FROM market_region_stats dd
+                         WHERE dd.region_id = sqlc.arg(dest_region) AND dd.type_id = o.type_id))
+    JOIN market_item_prices op ON op.region_id = o.region_id AND op.type_id = o.type_id
+    JOIN market_item_prices dp ON dp.region_id = d.region_id AND dp.type_id = d.type_id
+    LEFT JOIN sde_type_physics phys ON phys.type_id = o.type_id
+    WHERE o.region_id IN (sqlc.arg(origin_region), sqlc.arg(global_region))
+      AND (o.region_id = sqlc.arg(origin_region)
+           OR NOT EXISTS (SELECT 1 FROM market_region_stats oo
+                          WHERE oo.region_id = sqlc.arg(origin_region) AND oo.type_id = o.type_id))
+      AND op.no_market = FALSE AND dp.no_market = FALSE
+      AND op.ask_best > 0
+      AND (o.sell_far & 2) = 0
+      AND ((CASE WHEN sqlc.arg(instant)::bigint = 1 THEN d.buy_far ELSE d.sell_far END) & 2) = 0
+      AND op.sell_near_orders >= 2 AND op.sell_trust >= 0.25 AND (op.sell <= 0 OR ABS(op.raw_best_sell - op.sell) / op.sell <= 0.25)
+      AND (CASE WHEN sqlc.arg(instant)::bigint = 1
+            THEN dp.buy_near_orders >= 2 AND dp.buy_trust >= 0.25 AND (dp.buy <= 0 OR ABS(dp.raw_best_buy - dp.buy) / dp.buy <= 0.25)
+            ELSE dp.sell_near_orders >= 2 AND dp.sell_trust >= 0.25 AND (dp.sell <= 0 OR ABS(dp.raw_best_sell - dp.sell) / dp.sell <= 0.25) END)
+      AND d.avg_daily_volume >= sqlc.arg(min_volume)::bigint
+      AND (sqlc.arg(min_isk)::double precision <= 0 OR d.isk_traded_7d >= sqlc.arg(min_isk)::double precision)
+      AND d.isk_traded_7d >= sqlc.arg(floor_isk)::double precision
+      AND d.avg_orders_7d >= sqlc.arg(floor_trades)::double precision
+      AND o.updated_at >= sqlc.arg(cutoff) AND d.updated_at >= sqlc.arg(cutoff)
+),
+scored AS (
+    SELECT b.type_id, b.origin_price, b.dest_price, b.dest_daily_volume, b.origin_sell_volume,
+           b.unit_volume, b.dest_flow_alpha, b.dest_volatility_30d,
+           (b.dest_price * (1.0 - sqlc.arg(dest_broker)::double precision - sqlc.arg(dest_tax)::double precision) - b.origin_price)::double precision AS net_unit
+    FROM base b
+    WHERE b.dest_price > b.origin_price
+      AND (sqlc.arg(include_lowball)::bigint = 1 OR b.dest_price <= b.origin_price * 10)
+      AND LEAST(b.dest_daily_volume, b.origin_sell_volume::double precision) > 0
+)
+SELECT scored.type_id, scored.origin_price, scored.dest_price, scored.dest_daily_volume, scored.origin_sell_volume,
+       scored.unit_volume, scored.dest_flow_alpha, scored.dest_volatility_30d
+FROM scored
+WHERE scored.net_unit > 0
+  AND scored.net_unit / scored.origin_price * 100.0 >= sqlc.arg(min_margin)::double precision
+ORDER BY CASE sqlc.arg(sort_by)::text
+    WHEN 'isk_m3' THEN CASE WHEN scored.unit_volume > 0 THEN scored.net_unit / scored.unit_volume ELSE 0.0 END
+    WHEN 'margin' THEN scored.net_unit / scored.origin_price * 100.0
+    ELSE scored.net_unit * LEAST(scored.dest_daily_volume, scored.origin_sell_volume::double precision) END DESC,
+    scored.type_id
 LIMIT sqlc.arg(row_cap)::bigint;
 -- name: ListTradefinderPendingRoutes :many
 -- Routes that pass every price rule but have no sold-per-day

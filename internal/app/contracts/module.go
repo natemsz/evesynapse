@@ -29,7 +29,13 @@ var Module = module.Module{
 	},
 	Snapshots:      []string{esi.SnapContracts},
 	BriefingTopics: []module.BriefingTopicDecl{{ID: "contracts", Title: "Contract deadlines"}},
-	Activities:     []string{"market"},
+	NotifyKinds: []module.NotifyKindDecl{
+		{ID: "abyssal_watch", Title: "Abyssal roll alerts", Feature: "market_public", Account: true, After: "watch"},
+	},
+	NotifySettings: &module.SettingsSection{
+		Account: settingsAbyssalWatches,
+	},
+	Activities: []string{"market"},
 	Sitemap: []module.SitemapEntry{
 		{Path: "/contracts/search/", ChangeFreq: "daily", Priority: "0.7"},
 		{Path: "/market/abyssal/", ChangeFreq: "daily", Priority: "0.7"},
@@ -76,6 +82,8 @@ var Module = module.Module{
 		// A rolled (abyssal) item's own page: the exact roll, read
 		// from the same stored corpus as the contract pages.
 		anon.Get("/items/abyssal/{itemID}/", h((*mod).handleAbyssalItem))
+		auth.Post("/items/abyssal/{itemID}/watch", h((*mod).handleAbyssalWatchToggle))
+		auth.Post("/abyssal/watches/{watchID}", h((*mod).handleAbyssalWatchManage))
 		// View in game acts as one of the reader's characters,
 		// so it is signed-in only.
 		auth.Post("/ui/openwindow/contract/{contractID}", h((*mod).handleOpenContractInGame))

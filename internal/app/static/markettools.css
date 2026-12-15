@@ -34,7 +34,37 @@
 /* The column a table is ranked by reads in a subtle highlight. */
 .mk-table[data-rank="3"] :is(th, td):nth-child(3),
 .mk-table[data-rank="4"] :is(th, td):nth-child(4),
-.mk-table[data-rank="7"] :is(th, td):nth-child(7) { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.mk-table[data-rank="7"] :is(th, td):nth-child(7),
+.mk-table[data-rank="profit"] .mk-col-profit,
+.mk-table[data-rank="spread"] .mk-col-spread,
+.mk-table[data-rank="calm"] .mk-col-calm,
+.mk-table[data-rank="isk_m3"] .mk-col-iskm3,
+.mk-table[data-rank="margin"] .mk-col-margin { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.mk-table[data-rank="profit"] td.mk-col-profit,
+.mk-table[data-rank="spread"] td.mk-col-spread,
+.mk-table[data-rank="calm"] td.mk-col-calm,
+.mk-table[data-rank="isk_m3"] td.mk-col-iskm3,
+.mk-table[data-rank="margin"] td.mk-col-margin { color: var(--gold); font-weight: 600; }
+
+.mk-warn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.4rem;
+  border-radius: var(--r-xs);
+  font-family: var(--font-display);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--v-warn, #e8b04a);
+  background: color-mix(in srgb, var(--v-warn, #e8b04a) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--v-warn, #e8b04a) 38%, transparent);
+}
+.sc-comp { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.sc-comp-low { color: var(--v-good-ink, #7fe0a3); }
+.sc-comp-med { color: var(--v-warn, #e8b04a); }
+.sc-comp-high { color: var(--danger); }
 
 /* Top Stations: the rank leads the station, and a bar sets it
    against the top one. */
@@ -42,12 +72,11 @@
 .mk-rank-in { min-width: 1.6rem; color: var(--muted); font-family: var(--font-num); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; text-align: right; }
 .mk-meter { max-width: 12rem; margin: 0.35rem 0 0 2.15rem; }
 
-/* Spread Scanner. The purpose line sits beside a small picture of the
-   same-station gap (bid, margin, ask); the results are the console's
-   main pane and one opportunity opens as its inspector. Each figure
-   cell carries a meter against the page's best. */
+/* Spread Scanner. The results are the console's main pane and one
+   opportunity opens as its inspector, which diagrams the same-station
+   gap (bid, spread after fees, ask). Each figure cell carries a meter
+   against the page's best. */
 .sc .l-panes { --l-insp: 22rem; }
-.sc-hero { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
 .sc-mech { flex: 0 1 26rem; display: grid; grid-template-columns: auto minmax(4rem, 1fr) auto; align-items: center; gap: var(--space-2); min-width: 0; }
 .sc-node { display: flex; flex-direction: column; gap: 0.1rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface-inset); font-family: var(--font-num); font-size: var(--fs-md); font-weight: var(--fw-num); white-space: nowrap; }
 .sc-node small, .sc-bridge small { color: var(--muted); font-family: var(--font-display); font-size: var(--fs-xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; }
@@ -60,8 +89,9 @@
 .sc-region { padding: 0.1rem 0.55rem; border: 1px solid var(--sel-edge); border-radius: var(--r-xs); background: var(--sel-bg); color: var(--text-bright); font-size: var(--fs-sm); }
 .sc-meta { flex: 1 1 18rem; min-width: 0; color: var(--muted); font-size: var(--fs-sm); }
 .sc-age { color: var(--muted-2); }
-.sc-csv { margin-left: auto; }
 
+.sc-table th { white-space: normal; vertical-align: bottom; line-height: 1.2; }
+.sc-table th, .sc-table td { padding-inline: 0.45rem; }
 .sc-table .sc-row { cursor: pointer; }
 .sc-table sup, .mk-note sup, .sc-insp sup { color: var(--gold); }
 .sc-station { display: inline-flex; align-items: baseline; gap: 0.4rem; min-width: 0; }
@@ -84,10 +114,6 @@
 .sc-mech-insp { margin: 0 0 var(--space-3); }
 .sc-mech-insp .sc-node { font-size: var(--fs-sm); white-space: normal; overflow-wrap: anywhere; }
 .sc-open { width: 100%; margin-top: var(--space-3); justify-content: center; }
-
-/* With an opportunity open beside the list, the columns its inspector
-   repeats step out so the rest stays a table. */
-.l-console.sc[data-depth="2"] .sc-table :is(th, td):is(:nth-child(3), :nth-child(4)) { display: none; }
 
 @container page (max-width: 40rem) {
   .sc-mech { flex-basis: 100%; }

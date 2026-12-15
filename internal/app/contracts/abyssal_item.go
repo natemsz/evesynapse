@@ -52,6 +52,10 @@ type abyssalItemView struct {
 	// SimilarListed holds up to 5 similar rolls currently on public
 	// contracts when this item is not listed right now.
 	SimilarListed []similarListedItem
+	// Watch controls for signed-in readers.
+	SignedIn       bool
+	Watched        bool
+	WatchTolerance int
 }
 
 // abyssalListing is one contract the item was seen in.
@@ -121,6 +125,17 @@ func (app *mod) handleAbyssalItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view, ok := app.buildAbyssalItemView(ctx, id, time.Now().UTC())
+	if ok {
+		if userID := app.deps.UserID(ctx); userID > 0 {
+			view.SignedIn = true
+			if w, err := app.queries.GetAbyssalWatchByUserItem(ctx, db.GetAbyssalWatchByUserItemParams{
+				UserID: userID, ItemID: id,
+			}); err == nil {
+				view.Watched = true
+				view.WatchTolerance = int(math.Round(w.TolerancePct))
+			}
+		}
+	}
 	data.AbyssalItem = view
 	status := http.StatusOK
 	if !ok {

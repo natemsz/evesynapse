@@ -988,14 +988,20 @@
       // container, ship or item keeps the reader's place.
       var placeOf = function (params) {
         var v = params.get("loc") || "";
-        return v === "0" ? "" : v;
+        return (v === "0" || v === "all") ? "" : v;
       };
       if (placeOf(from) !== placeOf(to)) return "top";
+      if ((from.get("q") || "") !== (to.get("q") || "")) return "top";
       var pageOf = function (params) {
         var p = params.get("page") || "1";
         return p === "0" ? "1" : p;
       };
-      if (pageOf(from) !== pageOf(to)) return "target:assets-list-top";
+      if (pageOf(from) !== pageOf(to)) {
+        var pickingInspector =
+          (to.get("item") || "") !== (from.get("item") || "") ||
+          (to.get("ship") || "") !== (from.get("ship") || "");
+        if (!pickingInspector) return "target:assets-list-top";
+      }
       return "keep";
     }
     if (path === "/character") {

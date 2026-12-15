@@ -558,19 +558,23 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 	} else {
 		pageSlice = nil
 	}
+	rowLoc := stPage.loc
+	if global {
+		rowLoc = "all"
+	}
 	for _, c := range pageSlice {
 		row := c.row
-		if page != st.page {
+		if page != st.page || st.loc == "" {
 			if row.ItemHref != "" {
 				row.ItemHref = stPage.href(map[string]string{
 					"item": strconv.FormatInt(row.ItemID, 10), "ship": "",
-					"loc": stPage.viewLoc(), "page": pageParam(page),
+					"loc": rowLoc, "page": pageParam(page),
 				})
 			}
 			if row.ShipHref != "" {
 				row.ShipHref = stPage.href(map[string]string{
 					"ship": strconv.FormatInt(row.ItemID, 10),
-					"loc":  stPage.viewLoc(), "can": "", "page": pageParam(page),
+					"loc":  rowLoc, "can": "", "page": pageParam(page),
 				})
 			}
 		}
@@ -1002,18 +1006,48 @@ func (app *Application) buildAssetInspector(ctx context.Context, cd *assetCharDa
 			}
 			if lk.isMutated(g.typeID) && g.sample.IsSingleton && g.qty == 1 && lk.abyssalOf != nil {
 				if ab, ok := lk.abyssalOf(g.sample.ItemID); ok {
+					row.AbyssalItemID = ab.ItemID
+					row.TipMeta = "Abyssal"
 					if moduleCompiledIn("contracts") {
 						row.ItemHref = "/items/abyssal/" + strconv.FormatInt(ab.ItemID, 10) + "/"
-						if ab.Family != "" {
-							row.ContractsHref = "/contracts/search/?family=" + url.QueryEscape(ab.Family)
-						}
 					} else if ab.SourceTypeID > 0 {
 						row.ItemHref = "/items/type/" + strconv.FormatInt(ab.SourceTypeID, 10) + "/"
 					}
 					if ab.Score.Valid {
 						row.RollScore = itemsheet.ScoreTag(ab.Score.Float64)
 					}
-					row.Stats = app.buildAbyssalBasicStats(ctx, *ab, baseSheets)
+					var subParts []string
+					if ab.SourceTypeID > 0 {
+						subParts = append(subParts, "From "+app.typeNameOrID(ctx, ab.SourceTypeID))
+					}
+					if row.RollScore != "" {
+						subParts = append(subParts, row.RollScore)
+					}
+					row.TipSub = strings.Join(subParts, " · ")
+					row.TipLines = assetStatsToTipLines(app.buildAbyssalBasicStats(ctx, *ab, baseSheets))
+				}
+			} else if g.typeID > 0 {
+				sh, loaded := baseSheets[g.typeID]
+				if !loaded {
+					sh, _ = itemsheet.Load(ctx, app.queries, g.typeID)
+					baseSheets[g.typeID] = sh
+				}
+				if stats := app.buildItemBasicStatsFromSheet(ctx, g.typeID, sh, nil); stats != nil {
+					if tip := assetStatsToTipLines(stats); tip != "" {
+						row.TipLines = tip
+						if g.sub != "" {
+							row.TipSub = g.sub
+						} else if grp := lk.groupOf(g.typeID); grp != "" {
+							row.TipSub = grp
+						} else {
+							row.TipSub = fam.title
+						}
+						if lk.metaOf != nil {
+							if mg := lk.metaOf(g.typeID); mg > 0 {
+								row.TipMeta = itemsheet.MetaTier(mg).Label
+							}
+						}
+					}
 				}
 			}
 			sec.Rows = append(sec.Rows, row)
@@ -1028,6 +1062,41 @@ func (app *Application) buildAssetInspector(ctx context.Context, cd *assetCharDa
 	}
 	app.attachAssetInspectorLinks(ctx, insp, ship.ItemID, ship.TypeID, ship.IsBlueprintCopy)
 	return insp
+}
+
+// assetStatsToTipLines formats an ItemStatsView's compact lines for the
+// shared FitTipUI hover tooltip ("Label|Value|Class|Kind" joined by ";").
+func assetStatsToTipLines(st *itemsheet.ItemStatsView) string {
+	if st == nil || len(st.Lines) == 0 {
+		return ""
+	}
+	clean := func(s string) string {
+		return strings.NewReplacer("|", "/", ";", ",").Replace(s)
+	}
+	parts := make([]string, 0, len(st.Lines))
+	for _, l := range st.Lines {
+		if l.Label == "" || l.Value == "" {
+			continue
+		}
+		val := l.Value
+		cls := ""
+		if l.Changed {
+			if l.Good {
+				cls = "good"
+			} else {
+				cls = "bad"
+			}
+			if l.Delta != "" {
+				val += " (" + l.Delta + ")"
+			}
+		}
+		kind := l.Kind
+		if kind == "" {
+			kind = itemsheet.KindForLabel(l.Label)
+		}
+		parts = append(parts, clean(l.Label)+"|"+clean(val)+"|"+cls+"|"+clean(kind))
+	}
+	return strings.Join(parts, ";")
 }
 
 // assetFitDoc builds the fitting document for one docked ship: fitted
@@ -1104,7 +1173,7 @@ func assetSearchPricedItems(datas []*assetCharData, query string) []esi.Asset {
 	return out
 }
 
-func (app *Application) buildAssetSearch(datas []*assetCharData, st assetPageState, directory []assetDirEntry, lk assetLookups) *assetSearch {
+func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetCharData, st assetPageState, directory []assetDirEntry, lk assetLookups) *assetSearch {
 	needle := strings.ToLower(st.query)
 	titles := make(map[int64]string)
 	for _, e := range directory {
@@ -1119,10 +1188,33 @@ func (app *Application) buildAssetSearch(datas []*assetCharData, st assetPageSta
 		SortDir:   st.dir,
 		SortHrefs: buildAssetSortHrefs(st),
 	}
+	showOwner := len(datas) > 1
+	var shipCD *assetCharData
+	var shipItem esi.Asset
+	var itemCD *assetCharData
+	var itemSel esi.Asset
+	var itemOuterShip esi.Asset
 	hitChars := make(map[int64]bool)
-	var cands []assetRowCand
+	type searchEntry struct {
+		cand      assetRowCand
+		outerShip int64
+	}
+	var entries []searchEntry
 	for _, cd := range datas {
 		for _, it := range cd.items {
+			if st.ship != 0 && it.ItemID == st.ship && lk.shipTypes[it.TypeID] && it.IsSingleton {
+				shipCD, shipItem = cd, it
+			}
+			if st.item != 0 && it.ItemID == st.item {
+				itemCD, itemSel = cd, it
+				_, _, ic := cd.ix.place(it)
+				for _, c := range ic {
+					if lk.shipTypes[c.TypeID] && c.IsSingleton {
+						itemOuterShip = c
+						break
+					}
+				}
+			}
 			if !assetSearchHit(cd, it, needle) {
 				continue
 			}
@@ -1135,17 +1227,6 @@ func (app *Application) buildAssetSearch(datas []*assetCharData, st assetPageSta
 					break
 				}
 			}
-			itemHref := st.href(map[string]string{
-				"item": strconv.FormatInt(it.ItemID, 10), "ship": "", "q": "",
-				"loc": st.viewLoc(), "page": "",
-			})
-			if outerShip.ItemID != 0 {
-				itemHref = st.href(map[string]string{
-					"ship": strconv.FormatInt(outerShip.ItemID, 10),
-					"item": strconv.FormatInt(it.ItemID, 10),
-					"q":    "", "loc": st.viewLoc(), "page": "",
-				})
-			}
 			name, typeName := cd.ix.label(it)
 			row := assetMatrixRow{
 				ItemID: it.ItemID, OwnerID: cd.ch.CharacterID, OwnerName: cd.ch.Name,
@@ -1153,7 +1234,6 @@ func (app *Application) buildAssetSearch(datas []*assetCharData, st assetPageSta
 				GroupName: lk.groupOf(it.TypeID),
 				Quantity:  esi.FormatInt(it.Quantity),
 				Note:      assetNote(it),
-				ItemHref:  itemHref,
 			}
 			row.Pip, row.PipClass = assetPip(lk, it.TypeID, row.GroupName)
 			row.IconURL = assetRowIconURL(lk, it.TypeID)
@@ -1174,10 +1254,6 @@ func (app *Application) buildAssetSearch(datas []*assetCharData, st assetPageSta
 				}
 				if it.IsSingleton && it.Quantity == 1 {
 					cand.row.Assembled = true
-					cand.row.ShipHref = st.href(map[string]string{
-						"ship": strconv.FormatInt(it.ItemID, 10), "q": "",
-						"loc": st.viewLoc(), "page": "",
-					})
 				}
 			} else {
 				if unit, ok := lk.itemPrice(it); ok {
@@ -1190,7 +1266,15 @@ func (app *Application) buildAssetSearch(datas []*assetCharData, st assetPageSta
 			}
 			cand.volume = lk.volumeOf(it.TypeID) * float64(it.Quantity)
 			cand.row.VolumeText = assetVolume(cand.volume)
-			cands = append(cands, cand)
+			entries = append(entries, searchEntry{cand: cand, outerShip: outerShip.ItemID})
+		}
+	}
+	cands := make([]assetRowCand, len(entries))
+	outerByItem := make(map[int64]int64, len(entries))
+	for i, e := range entries {
+		cands[i] = e.cand
+		if e.outerShip != 0 {
+			outerByItem[e.cand.row.ItemID] = e.outerShip
 		}
 	}
 	view.TotalStacks = len(cands)
@@ -1201,22 +1285,117 @@ func (app *Application) buildAssetSearch(datas []*assetCharData, st assetPageSta
 		pages = 1
 	}
 	page := st.page
+	if !st.hasPage && pages > 1 && (st.item != 0 || st.ship != 0) {
+		targetID := st.item
+		if targetID == 0 {
+			targetID = st.ship
+		}
+		for i := range cands {
+			if cands[i].row.ItemID == targetID {
+				page = i/maxMatrixRows + 1
+				break
+			}
+		}
+	}
 	if page < 1 {
 		page = 1
 	}
 	if page > pages {
 		page = pages
 	}
+	stPage := st
+	stPage.page = page
+	pParam := pageParam(page)
 	start := (page - 1) * maxMatrixRows
 	end := min(start+maxMatrixRows, len(cands))
 	if start < len(cands) {
 		for _, c := range cands[start:end] {
-			view.Rows = append(view.Rows, c.row)
+			row := c.row
+			if outer := outerByItem[row.ItemID]; outer != 0 {
+				row.ItemHref = stPage.href(map[string]string{
+					"ship": strconv.FormatInt(outer, 10),
+					"item": strconv.FormatInt(row.ItemID, 10),
+					"page": pParam,
+				})
+			} else {
+				row.ItemHref = stPage.href(map[string]string{
+					"item": strconv.FormatInt(row.ItemID, 10),
+					"ship": "",
+					"page": pParam,
+				})
+			}
+			if row.Assembled {
+				row.ShipHref = stPage.href(map[string]string{
+					"ship": strconv.FormatInt(row.ItemID, 10),
+					"item": "",
+					"page": pParam,
+				})
+			}
+			if (st.item != 0 && row.ItemID == st.item) || (st.item == 0 && st.ship != 0 && row.ItemID == st.ship) {
+				row.Selected = true
+			}
+			view.Rows = append(view.Rows, row)
 		}
 	}
 	view.Pager = buildPageNav(page, pages, len(cands), "assets-list-top", func(p int) string {
-		return st.href(map[string]string{"page": pageParam(p)})
+		return stPage.href(map[string]string{"page": pageParam(p), "ship": "", "item": ""})
 	})
+
+	// Keep the search results open beside the inspector when a search hit
+	// is clicked (assembled ship, item inside a ship, or loose hangar stack).
+	if shipCD == nil && itemCD != nil && itemOuterShip.ItemID != 0 {
+		shipCD, shipItem = itemCD, itemOuterShip
+	}
+	if shipCD != nil {
+		view.Inspector = app.buildAssetInspector(ctx, shipCD, shipItem, stPage, lk)
+	} else if itemCD != nil {
+		var matched *assetMatrixRow
+		for i := range view.Rows {
+			if view.Rows[i].ItemID == itemSel.ItemID {
+				matched = &view.Rows[i]
+				break
+			}
+		}
+		if matched == nil {
+			for i := range cands {
+				if cands[i].row.ItemID == itemSel.ItemID {
+					r := cands[i].row
+					matched = &r
+					break
+				}
+			}
+		}
+		name, typeName := itemCD.ix.label(itemSel)
+		gname := lk.groupOf(itemSel.TypeID)
+		valText := ""
+		valNote := lk.itemPriceNote(itemSel)
+		volText := assetVolume(lk.volumeOf(itemSel.TypeID) * float64(itemSel.Quantity))
+		iconURL := assetRowIconURL(lk, itemSel.TypeID)
+		if matched != nil {
+			valText, valNote, volText, iconURL = matched.ValueText, matched.ValueNote, matched.VolumeText, matched.IconURL
+		} else if unit, ok := lk.itemPrice(itemSel); ok {
+			valText = assetISK(unit * float64(itemSel.Quantity))
+		}
+		insp := &assetInspector{
+			Fallback:     true,
+			ItemID:       itemSel.ItemID,
+			Name:         name,
+			TypeName:     typeName,
+			GroupName:    gname,
+			IconURL:      iconURL,
+			CloseHref:    stPage.href(map[string]string{"item": "", "ship": "", "page": pParam}),
+			QuantityText: esi.FormatInt(itemSel.Quantity),
+			VolumeText:   volText,
+			ValueText:    valText,
+			ValueNote:    valNote,
+		}
+		insp.Pip, insp.PipClass = assetPip(lk, itemSel.TypeID, gname)
+		if showOwner {
+			insp.OwnerName = itemCD.ch.Name
+		}
+		app.attachAssetInspectorLinks(ctx, insp, itemSel.ItemID, itemSel.TypeID, itemSel.IsBlueprintCopy)
+		view.Inspector = insp
+	}
 	return view
 }
 
@@ -1479,15 +1658,19 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 
 	showOwner := len(chars) > 1
 	now := time.Now().UTC()
+	rowLoc := stPage.loc
+	if global {
+		rowLoc = "all"
+	}
 	rowHrefParam := func(r db.AssetItemValue) (itemHref, shipHref string) {
 		itemHref = stPage.href(map[string]string{
 			"item": strconv.FormatInt(r.ItemID, 10), "ship": "",
-			"loc": stPage.viewLoc(), "page": pageParam(page),
+			"loc": rowLoc, "page": pageParam(page),
 		})
 		if r.Assembled {
 			shipHref = stPage.href(map[string]string{
 				"ship": strconv.FormatInt(r.ItemID, 10),
-				"loc":  stPage.viewLoc(), "can": "", "page": pageParam(page),
+				"loc":  rowLoc, "can": "", "page": pageParam(page),
 			})
 		}
 		return itemHref, shipHref

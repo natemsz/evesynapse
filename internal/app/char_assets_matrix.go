@@ -151,16 +151,18 @@ type assetMatrixRow struct {
 type assetSlotRow struct {
 	ItemID        int64
 	TypeID        int64
+	AbyssalItemID int64
 	Name          string
 	Qty           int64
 	ValueText     string
 	ValueNote     string
 	Sub           string // the cargo section's bay label
 	Highlighted   bool
-	ItemHref      string                   // overrides generic itemLink (e.g. abyssal base module)
-	ContractsHref string                   // abyssal family filter link when mutated
-	RollScore     string                   // e.g. "Roll 84/100" when scored
-	Stats         *itemsheet.ItemStatsView // per-item rolled stats for fitted/cargo abyssals
+	ItemHref      string // overrides generic itemLink (e.g. abyssal item page)
+	RollScore     string // e.g. "Roll 84/100" when scored
+	TipSub        string // tooltip subtitle (base module + roll score, or slot/group)
+	TipMeta       string // tooltip meta badge ("Abyssal", "Tech II", "Faction")
+	TipLines      string // serialized FitTipUI lines ("Label|Value|Class|Kind;...")
 }
 
 // assetSlotSection is one slot family of the inspector.
@@ -252,6 +254,7 @@ type assetSearch struct {
 	Sort        string
 	SortDir     string
 	SortHrefs   map[string]string
+	Inspector   *assetInspector
 }
 
 // assetFilterChip is one saved quick filter on the page.
@@ -744,7 +747,7 @@ func (app *Application) buildAssetsPage(ctx context.Context, userID int64, chara
 	}
 
 	if st.query != "" {
-		view.Search = app.buildAssetSearch(datas, st, view.Directory, lk)
+		view.Search = app.buildAssetSearch(ctx, datas, st, view.Directory, lk)
 		return view
 	}
 	view.Matrix = app.buildAssetMatrix(ctx, datas, st, view.Directory, lk)

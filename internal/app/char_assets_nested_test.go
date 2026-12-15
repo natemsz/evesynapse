@@ -764,18 +764,40 @@ func TestAssetsInspectorShowsLinksAndBasicStats(t *testing.T) {
 		t.Error("abyssal contracts link fell back to generic item_type instead of family")
 	}
 
-	// A fitted abyssal inside an assembled ship keeps its ItemID and
-	// shows its rolled stats and family contracts link in the ship inspector.
+	// A fitted abyssal inside an assembled ship keeps its ItemID, links to
+	// its abyssal page, and carries its rolled stats in the shared hover tooltip.
 	code, shipBody := getPage(t, f.app, cookie, "/assets/?scope=90000001&ship=903")
 	if code != http.StatusOK {
 		t.Fatalf("GET ship inspector with fitted abyssal = %d", code)
 	}
 	mustContain(t, "ship inspector fitted abyssal", shipBody,
 		`<a href="/items/abyssal/904/">Abyssal Warp Scrambler</a>`,
+		`data-tip-hover`,
+		`data-fit-abyssal="904"`,
+		`data-tip-meta="Abyssal"`,
 		`Roll 84/100`,
 		`28.85 tf`,
-		`base 36 tf`,
-		`href="/contracts/search/?family=warp_scrambler"`,
+	)
+
+	// Searching for an abyssal item in Assets and opening it keeps the
+	// search results visible with the inspector alongside them.
+	code, searchBody := getPage(t, f.app, cookie, "/assets/?scope=90000001&q=abyssal")
+	if code != http.StatusOK {
+		t.Fatalf("GET assets search abyssal = %d", code)
+	}
+	mustContain(t, "assets search keeps query on row links", searchBody,
+		`item=902`,
+		`q=abyssal`,
+	)
+	code, searchInspBody := getPage(t, f.app, cookie, "/assets/?scope=90000001&q=abyssal&item=902")
+	if code != http.StatusOK {
+		t.Fatalf("GET assets search with inspector = %d", code)
+	}
+	mustContain(t, "assets search with inspector", searchInspBody,
+		`matching "abyssal"`,
+		`data-depth="2"`,
+		`href="/items/abyssal/902/">Item Details</a>`,
+		`84 / 100`,
 	)
 
 	// The type-level ETag'd sheet JSON stays clean of per-item overlays.

@@ -1971,10 +1971,10 @@
       if (form.dataset.liveSearchBound) return;
       form.dataset.liveSearchBound = "1";
       var stash = window.__assetsLiveSearch;
+      window.__assetsLiveSearch = null;
       if (stash && stash.q === input.value) {
-        window.__assetsLiveSearch = null;
         try {
-          input.focus();
+          input.focus({ preventScroll: true });
           input.setSelectionRange(stash.caret, stash.caret);
         } catch (e) { /* the box keeps the browser's default focus */ }
         if (stash.suggest && suggest && input.value.trim().length >= 2) {

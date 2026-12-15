@@ -39,7 +39,7 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      FORGEJO_API: https://natems.dev/api/v1/repos/EveSynapse/evesynapse
+      FORGEJO_API: https://forge.natems.dev/api/v1/repos/EveSynapse/evesynapse
     steps:
       - name: Resolve the tag and wait for the Forgejo release
         id: forgejo

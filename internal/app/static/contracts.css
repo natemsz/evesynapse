@@ -987,20 +987,29 @@
    past the edge. Each label is its own anchor (anchor-scope), so a
    list of them never points at the last one. Elsewhere the rules
    above stand. */
+@position-try --ab-howto-span {
+  position-area: block-end span-all;
+  width: min(26rem, calc(100% - 1rem));
+}
+@position-try --ab-howto-span-above {
+  position-area: block-start span-all;
+  width: min(26rem, calc(100% - 1rem));
+}
 @supports (position-area: block-end) {
   span.ab-howto {
+    position: static;
     anchor-name: --ab-howto;
     anchor-scope: --ab-howto;
   }
   span.ab-howto > .ab-howto-tip {
-    position: fixed;
+    position: absolute; z-index: 95;
     position-anchor: --ab-howto;
     position-area: block-end span-inline-end;
-    position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+    position-try-fallbacks: flip-inline, --ab-howto-span, flip-block, flip-block flip-inline, --ab-howto-span-above;
     inset: auto;
     margin: 0.4rem 0;
-    width: min(26rem, calc(100vw - 1rem));
-    max-width: calc(100vw - 1rem);
+    width: 26rem;
+    max-width: calc(100cqi - 1rem);
     max-height: 70vh; overflow-y: auto;
   }
 }

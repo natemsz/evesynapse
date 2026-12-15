@@ -190,8 +190,8 @@
   font-weight: var(--fw-num);
 }
 
-/* Trend vs value (markethistory.ReadValueTrend): momentum paired with
-   the estimated value as its anchor. Shared by market item KPIs and
+/* Signal (markethistory.ReadValueTrend): VWAP 7d vs 30d paired with
+   the live book price against VWAP (7d). Shared by market item KPIs and
    /market/trends/. */
 .tr-sig {
   display: inline-block;

@@ -169,7 +169,7 @@ Unknown Item XYZ x 3`}})
 	// The form rides the shared box kit with its label above the
 	// textarea.
 	mustContain(t, "anonymous appraisal form", body,
-		`<section class="l-panel ap-form">`, `<label class="ap-label" for="ap-items">Items to appraise</label>`,
+		`<section class="l-panel l-focus ap-form">`, `<label class="ap-label" for="ap-items">Items to appraise</label>`,
 		`<section class="l-panel ap-result">`)
 	// The workbench's telemetry cards: every basis total (the
 	// appraisal's own basis highlighted), volume and coverage.
@@ -270,6 +270,7 @@ Rifter Blueprint (BPC, ME 10, TE 20, 5 runs)`}})
 	// never takes its original's price (the original's
 	// typical here is 1,000,000).
 	mustContain(t, "abyssal item link", body,
+		`<a href="/items/abyssal/900001/">Abyssal Damage Control II</a>`,
 		"205,000,650.00", "Priced 2 of 3 lines",
 		"Our abyssal estimate", "205,000,000.00",
 		"likely 180,000,000.00 to 240,000,000.00", "from 8 listings of this module",
@@ -339,7 +340,8 @@ func TestAppraisalToolAbyssalItemLinkNoEstimate(t *testing.T) {
 	// says so.
 	body, _, _ := postAnonAppraisal(t, app, url.Values{"items": {`<url=showinfo:60001//900003>Abyssal Damage Control II</url>`}})
 	mustContain(t, "unestimated abyssal item link", body,
-		"150,000.00", ">Damage Control II</a>",
+		`<a href="/items/abyssal/900003/">Damage Control II</a>`,
+		"150,000.00",
 		"Base item price", "we hold this item", "no estimate for it yet")
 }
 

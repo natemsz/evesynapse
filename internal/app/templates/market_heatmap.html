@@ -8,7 +8,7 @@
 {{with .Heatmap}}
 {{$h := .}}
 <div class="l-page hm">
-<form method="get" action="/market/heatmap/" class="l-panel hm-controls l-root">
+<form method="get" action="/market/heatmap/" class="l-panel l-focus hm-controls l-root">
   <div class="region-pick"><span class="field-label">Region</span>{{template "regionselector" $h.Picker}}</div>
   <input type="hidden" name="region" value="{{$h.RegionID}}">
   {{if ne $h.Color "7d"}}<input type="hidden" name="color" value="{{$h.Color}}">{{end}}

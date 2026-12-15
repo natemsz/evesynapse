@@ -1,8 +1,8 @@
 package app
 
-// The Trends screen (/market/trends/): volume-confirmed price movers,
-// ISK-move and spread-profit rankings, raw % movers with manipulation
-// warning columns, volatility leaders, and the filtered change feed.
+// The Trends screen (/market/trends/): confirmed price trends ranked
+// by Move (sigma), biggest ISK shifts, raw % movers with warning
+// flags, volatility leaders, and the filtered change feed.
 // Every figure and ranking is precomputed at sweep and history ingest
 // time (schemas 101, 188, and 189) and read directly from
 // market_movers_ranked with LIMIT; the page never scores, sorts, or
@@ -33,10 +33,9 @@ import (
 const (
 	marketTrendsRowCap = 100
 
-	moversSortConfirmed    = "confirmed"
-	moversSortISKMove      = "isk_move"
-	moversSortSpreadProfit = "spread_profit"
-	moversSortRawPct       = "raw_pct"
+	moversSortConfirmed = "confirmed"
+	moversSortISKMove   = "isk_move"
+	moversSortRawPct    = "raw_pct"
 
 	defaultMoversMinISKForge = markethistory.DefaultMinISKForge
 	defaultMoversMinISKHub   = markethistory.DefaultMinISKHub
@@ -49,9 +48,8 @@ type moversFloorChoice struct {
 }
 
 var moversSortChoices = []moversFloorChoice{
-	{moversSortConfirmed, "Volume-confirmed move"},
-	{moversSortISKMove, "ISK value of the move"},
-	{moversSortSpreadProfit, "Daily spread profit"},
+	{moversSortConfirmed, "Trend strength (σ)"},
+	{moversSortISKMove, "Biggest ISK shift"},
 	{moversSortRawPct, "Raw % move"},
 }
 
@@ -87,8 +85,35 @@ var moversSignalChoices = []moversFloorChoice{
 	{"Range", "Range"},
 }
 
-func normalizeMoversSignal(s string) string {
-	for _, c := range moversSignalChoices {
+var (
+	moversRisingSignalChoices = []moversFloorChoice{
+		{"", "Any signal"},
+		{"Supported", "Supported"},
+		{"Pullback", "Pullback"},
+		{"Stretched", "Stretched"},
+	}
+	moversFallingSignalChoices = []moversFloorChoice{
+		{"", "Any signal"},
+		{"Falling", "Falling"},
+		{"Discount", "Discount"},
+		{"Rebound", "Rebound"},
+	}
+)
+
+func moversSignalChoicesFor(mode, sortBy string, period int) []moversFloorChoice {
+	if sortBy == moversSortConfirmed && (period == 7 || period == 30) {
+		if mode == "rising" {
+			return moversRisingSignalChoices
+		}
+		if mode == "falling" {
+			return moversFallingSignalChoices
+		}
+	}
+	return moversSignalChoices
+}
+
+func normalizeMoversSignal(s string, allowed []moversFloorChoice) string {
+	for _, c := range allowed {
 		if c.Value != "" && c.Value == s {
 			return c.Value
 		}
@@ -96,11 +121,92 @@ func normalizeMoversSignal(s string) string {
 	return ""
 }
 
-func moverDisplayValue(unconstrained, mark float64) float64 {
-	if unconstrained > 0 {
-		return unconstrained
+func periodMoveSigma(mode string, period int, sortBy string, score float64, chg1, chg7, chg30, swing30 sql.NullFloat64) float64 {
+	if mode == "volatile" {
+		return 0
 	}
-	return mark
+	if sortBy == moversSortConfirmed && score > 0 {
+		return score
+	}
+	var chg sql.NullFloat64
+	days := 7.0
+	switch period {
+	case 1:
+		chg, days = chg1, 1.0
+	case 30:
+		chg, days = chg30, 30.0
+	default:
+		chg, days = chg7, 7.0
+	}
+	if !chg.Valid || chg.Float64 <= -100 {
+		return 0
+	}
+	vol := 5.0
+	if swing30.Valid && swing30.Float64 > 0 {
+		vol = swing30.Float64
+	}
+	if vol < 2.0 {
+		vol = 2.0
+	}
+	return math.Abs(math.Log(1.0+chg.Float64/100.0)) * 100.0 / (vol * math.Sqrt(days))
+}
+
+func moversRankSummary(mode, sortBy string, period int) string {
+	if mode == "changes" {
+		return "Items whose VWAP trend, supply, or book spread shifted sharply over the selected period. All figures are precomputed from regional sweeps and trade history."
+	}
+	switch sortBy {
+	case moversSortISKMove:
+		if mode == "volatile" {
+			return "Trusted two-sided markets ranked by daily ISK swing (price times daily units times 30-day volatility). All figures are precomputed from regional sweeps and trade history."
+		}
+		return "Trusted two-sided markets ranked by daily ISK repriced over the selected period. All figures are precomputed from regional sweeps and trade history."
+	case moversSortRawPct:
+		if mode == "volatile" {
+			return "All markets clearing the activity floors ranked by 30-day volatility, with warning badges shown."
+		}
+		return "All markets clearing the activity floors ranked by raw % move, with warning badges for thin or one-hub moves."
+	default:
+		if mode == "volatile" {
+			return "Trusted two-sided markets ranked by Volatility (30d). All figures are precomputed from regional sweeps and trade history."
+		}
+		if period == 1 {
+			return "Confirmed 1-day moves ranked by Move (σ), the volatility-adjusted price move. Requires a real buy book and expanding volume."
+		}
+		return "Confirmed trends ranked by Move (σ), how many normal volatility swings the price moved. Requires a real buy book, expanding volume, and VWAP trend agreement."
+	}
+}
+
+func moverDisplayValue(mark, unconstrained float64) float64 {
+	if mark > 0 {
+		return mark
+	}
+	return unconstrained
+}
+
+func periodISKMove(mode string, period int, sortBy string, score, uMark, avgVol7d float64, chg1, chg7, chg30, swing30 sql.NullFloat64, iskMove7d float64) float64 {
+	if sortBy == moversSortISKMove {
+		return score
+	}
+	if mode == "volatile" {
+		if swing30.Valid && swing30.Float64 > 0 && uMark > 0 && avgVol7d > 0 {
+			return uMark * avgVol7d * (swing30.Float64 / 100.0)
+		}
+		return 0
+	}
+	var chg sql.NullFloat64
+	switch period {
+	case 1:
+		chg = chg1
+	case 30:
+		chg = chg30
+	default:
+		return iskMove7d
+	}
+	if chg.Valid && chg.Float64 > -100 && uMark > 0 && avgVol7d > 0 {
+		return math.Abs(uMark-uMark/(1.0+chg.Float64/100.0)) * avgVol7d
+	}
+	return 0
 }
 
 func iskMoveColumnHeader(mode string, period int) string {
@@ -124,7 +230,7 @@ func defaultMoversMinISK(regionID int64) int64 {
 
 func normalizeMoversSort(s string) string {
 	switch s {
-	case moversSortISKMove, moversSortSpreadProfit, moversSortRawPct:
+	case moversSortISKMove, moversSortRawPct:
 		return s
 	default:
 		return moversSortConfirmed
@@ -175,14 +281,17 @@ func hubConfirmBadge(confirmedHubs int64) (label, title string) {
 // (Mark), its moves and 30-day line, the hub's best orders, and the
 // traded figures from market history.
 type marketTrendRow struct {
-	TypeID     int64
-	Name       string
-	Value      string // esi.FormatISK of Mark
-	ValueShort string // compact figure for the table (4.82M)
-	BestSell   string // the hub's best sell order
-	BestBuy    string // the hub's best buy order
-	SellShort  string // compact best sell
-	BuyShort   string // compact best buy
+	TypeID           int64
+	Name             string
+	Value            string // esi.FormatISK of Mark
+	ValueShort       string // compact figure for the table (4.82M)
+	UnconstrainedVal string // esi.FormatISK of MarkUnconstrained when diverging >2% from Mark
+	BookPrice        string // esi.FormatISK of BookPrice (credibility-weighted spot price)
+	SparkSort        string // period-matched change text for sparkline column sort
+	BestSell         string // the hub's best sell order
+	BestBuy          string // the hub's best buy order
+	SellShort        string // compact best sell
+	BuyShort         string // compact best buy
 	// Line is the value's stored 30-day line for the trend column; Spark
 	// the value's hover card, live only where cards drop the column.
 	Line           template.HTML
@@ -192,7 +301,11 @@ type marketTrendRow struct {
 	ISKTradedDay   string
 	TradesDay      string
 	ISKMoveDay     string
-	SpreadProfit   string
+	MoveSigma      string // period z-score in sigma units (e.g. "2.16σ")
+	MoveSigmaSort  string // numeric sort value for Move (σ)
+	VolRatio       string // 7d avg units / 30d avg units (e.g. "1.8x")
+	VolRatioSort   string // numeric sort value for Vol vs 30d
+	ValueBand      string // 2-sigma VWAP band percent (e.g. "8.1%")
 	SpreadPct      string
 	HoldDays       int64
 	Vol7d          string
@@ -236,8 +349,9 @@ type marketTrendsView struct {
 	RegionName    string
 	Picker        module.RegionPicker
 	Mode          string // rising | falling | volatile | changes
-	Sort          string // confirmed | isk_move | spread_profit | raw_pct
+	Sort          string // confirmed | isk_move | raw_pct
 	SortLabel     string
+	RankSummary   string
 	Sorts         []marketTrendChoice
 	Period        int // 1, 7 or 30
 	MinISK        int64
@@ -250,6 +364,7 @@ type marketTrendsView struct {
 	MultiHub      bool
 	HideBuyDump   bool
 	ISKMoveHeader string
+	SparkHeader   string
 	RawMode       bool
 	Modes         []marketTrendChoice
 	Periods       []marketTrendChoice
@@ -342,19 +457,23 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		view.Period = 30
 	}
 
-	if view.Mode == "volatile" && view.Sort == moversSortSpreadProfit {
-		view.Sort = moversSortConfirmed
-	}
 	view.MinISK, view.MinISKParam = resolveMoversMinISK(get("minisk"), view.RegionID)
 	if v, err := strconv.ParseInt(get("mintrades"), 10, 64); err == nil && v >= 0 {
 		view.MinTrades = v
 	}
-	view.Signal = normalizeMoversSignal(get("signal"))
+	allowedSignals := moversSignalChoicesFor(view.Mode, view.Sort, view.Period)
+	view.Signal = normalizeMoversSignal(get("signal"), allowedSignals)
 	view.MultiHub = get("hubs") == "multi"
 	view.HideBuyDump = get("flow") == "clean"
 	view.ISKMoveHeader = iskMoveColumnHeader(view.Mode, view.Period)
+	if view.Mode != "volatile" && view.Period != 30 {
+		view.SparkHeader = "7d trend"
+	} else {
+		view.SparkHeader = "30d trend"
+	}
 	view.RawMode = view.Sort == moversSortRawPct
 	view.SortLabel = moversSortLabel(view.Sort)
+	view.RankSummary = moversRankSummary(view.Mode, view.Sort, view.Period)
 
 	// The activity floors apply in every sort, raw % included.
 	if view.MinISK == 0 {
@@ -365,12 +484,9 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 
 	view.Picker = module.RegionPicker{Picks: app.regionPicks(ctx, marketHubRegionIDs(), view.RegionID, module.RegionQueryHref("/market/trends/", q, "region"))}
 	for _, s := range moversSortChoices {
-		if view.Mode == "volatile" && s.Value == moversSortSpreadProfit {
-			continue
-		}
 		view.Sorts = append(view.Sorts, marketTrendChoice{Value: s.Value, Label: s.Label, Active: s.Value == view.Sort})
 	}
-	for _, c := range moversSignalChoices {
+	for _, c := range allowedSignals {
 		view.Signals = append(view.Signals, marketTrendChoice{Value: c.Value, Label: c.Label, Active: c.Value == view.Signal})
 	}
 	matchedISK := false
@@ -422,11 +538,13 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 
 	switch view.Sort {
 	case moversSortConfirmed:
-		view.RankCol = "confirmed"
+		if view.Mode == "volatile" {
+			view.RankCol = "swing"
+		} else {
+			view.RankCol = "sigma"
+		}
 	case moversSortISKMove:
 		view.RankCol = "iskmove"
-	case moversSortSpreadProfit:
-		view.RankCol = "profit"
 	default:
 		view.RankCol = "swing"
 		if view.Mode == "rising" || view.Mode == "falling" {
@@ -530,41 +648,67 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		if r.FlowAlpha < 0.25 {
 			flowBadge = "Buy-dump heavy"
 		}
-		displayVal := moverDisplayValue(r.MarkUnconstrained, r.Value)
-		iskMove := r.IskMove7d
-		if view.Sort == moversSortISKMove {
-			iskMove = r.Score
+		displayVal := moverDisplayValue(r.Value, r.MarkUnconstrained)
+		uMark := r.MarkUnconstrained
+		if uMark <= 0 {
+			uMark = r.Value
+		}
+		var unconVal string
+		if r.MarkUnconstrained > 0 && r.Value > 0 && math.Abs(r.MarkUnconstrained-r.Value)/r.Value > 0.02 {
+			unconVal = esi.FormatISK(r.MarkUnconstrained)
+		}
+		iskMove := periodISKMove(view.Mode, view.Period, view.Sort, r.Score, uMark, r.AvgVol7d, r.Chg1d, r.Chg7d, r.Chg30d, r.Swing30d, r.IskMove7d)
+		moveSigma := periodMoveSigma(view.Mode, view.Period, view.Sort, r.Score, r.Chg1d, r.Chg7d, r.Chg30d, r.Swing30d)
+		var moveSigmaText, moveSigmaSort string
+		if moveSigma > 0 {
+			moveSigmaText = strconv.FormatFloat(moveSigma, 'f', 2, 64) + "σ"
+			moveSigmaSort = strconv.FormatFloat(moveSigma, 'f', 4, 64)
+		}
+		var volRatioText, volRatioSort string
+		if r.AvgVol7d > 0 && r.AvgVol30d > 0 {
+			ratio := r.AvgVol7d / r.AvgVol30d
+			volRatioText = strconv.FormatFloat(ratio, 'f', 2, 64) + "x"
+			volRatioSort = strconv.FormatFloat(ratio, 'f', 4, 64)
+		}
+		var valueBandText string
+		if r.ValueBand.Valid && r.ValueBand.Float64 > 0 {
+			valueBandText = strconv.FormatFloat(r.ValueBand.Float64, 'f', 1, 64) + "%"
 		}
 		row := marketTrendRow{
-			Rank:          i + 1,
-			IconURL:       contracts.TypeCategoryIconURL(r.TypeID, categories[r.TypeID], 32),
-			Href:          view.ListHref + "&type=" + strconv.FormatInt(r.TypeID, 10),
-			TypeID:        r.TypeID,
-			Name:          app.typeNameOrID(ctx, r.TypeID),
-			Value:         esi.FormatISK(displayVal),
-			ValueShort:    iskCompact(displayVal),
-			FlowAlpha:     r.FlowAlpha,
-			FlowBadge:     flowBadge,
-			Confidence:    r.Confidence,
-			Orders:        esi.FormatInt(r.SellOrders),
-			TradedDay:     esi.FormatInt(int64(math.Round(r.AvgDailyVolume30d))),
-			ISKTradedDay:  iskCompact(r.IskTraded7d),
-			TradesDay:     formatTradesPerDay(r.AvgOrders7d),
-			ISKMoveDay:    iskCompact(iskMove),
-			SpreadProfit:  iskCompact(r.DailySpreadProfit),
-			HoldDays:      r.MoverHoldDays,
-			Vol7d:         esi.FormatInt(int64(math.Round(r.AvgVol7d))),
-			Vol30d:        esi.FormatInt(int64(math.Round(r.AvgVol30d))),
-			Chg1:          newTrendFigure(r.Chg1d),
-			Chg7:          newTrendFigure(r.Chg7d),
-			MATrend:       newTrendFigure(r.MaTrendPct),
-			Chg30:         newTrendFigure(r.Chg30d),
-			ConfirmedHubs: r.ConfirmedHubs,
-			HubBadge:      hubBadge,
-			HubTitle:      hubTitle,
-			LowTrades:     r.AvgOrders7d < float64(defaultMoversMinTrades),
-			SpreadWidened: r.SpreadWidened,
-			SingleHub:     r.ConfirmedHubs == 0,
+			Rank:             i + 1,
+			IconURL:          contracts.TypeCategoryIconURL(r.TypeID, categories[r.TypeID], 32),
+			Href:             view.ListHref + "&type=" + strconv.FormatInt(r.TypeID, 10),
+			TypeID:           r.TypeID,
+			Name:             app.typeNameOrID(ctx, r.TypeID),
+			Value:            esi.FormatISK(displayVal),
+			ValueShort:       iskCompact(displayVal),
+			UnconstrainedVal: unconVal,
+			FlowAlpha:        r.FlowAlpha,
+			FlowBadge:        flowBadge,
+			Confidence:       r.Confidence,
+			Orders:           esi.FormatInt(r.SellOrders),
+			TradedDay:        esi.FormatInt(int64(math.Round(r.AvgDailyVolume30d))),
+			ISKTradedDay:     iskCompact(r.IskTraded7d),
+			TradesDay:        formatTradesPerDay(r.AvgOrders7d),
+			ISKMoveDay:       iskCompact(iskMove),
+			MoveSigma:        moveSigmaText,
+			MoveSigmaSort:    moveSigmaSort,
+			VolRatio:         volRatioText,
+			VolRatioSort:     volRatioSort,
+			ValueBand:        valueBandText,
+			HoldDays:         r.MoverHoldDays,
+			Vol7d:            esi.FormatInt(int64(math.Round(r.AvgVol7d))),
+			Vol30d:           esi.FormatInt(int64(math.Round(r.AvgVol30d))),
+			Chg1:             newTrendFigure(r.Chg1d),
+			Chg7:             newTrendFigure(r.Chg7d),
+			MATrend:          newTrendFigure(r.MaTrendPct),
+			Chg30:            newTrendFigure(r.Chg30d),
+			ConfirmedHubs:    r.ConfirmedHubs,
+			HubBadge:         hubBadge,
+			HubTitle:         hubTitle,
+			LowTrades:        r.AvgOrders7d < float64(defaultMoversMinTrades),
+			SpreadWidened:    r.SpreadWidened,
+			SingleHub:        r.ConfirmedHubs == 0,
 		}
 		if r.BestSell > 0 {
 			row.BestSell, row.SellShort = esi.FormatISK(r.BestSell), iskCompact(r.BestSell)
@@ -586,16 +730,36 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		}
 		row.Signal = r.Signal
 		row.VsValue = newTrendFigure(r.VsValuePct)
+		if r.BookPrice > 0 {
+			row.BookPrice = esi.FormatISK(r.BookPrice)
+		}
 		if r.TrueValue.Valid && r.TrueValue.Float64 > 0 {
 			row.TrueValue, row.TrueValueShort = esi.FormatISK(r.TrueValue.Float64), iskCompact(r.TrueValue.Float64)
 		}
-		// The value's stored 30-day line (schema 214): the trend
-		// column's chart, and the value's hover card where cards drop
-		// that column.
-		if r.Spark30d != "" {
-			row.Line = template.HTML(`<svg class="tr-line ` + row.Chg30.Dir + `" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="` + template.HTMLEscapeString(r.Spark30d) + `"/></svg>`)
-			if sparkOn {
-				row.Spark = storedSparkCard(r.Spark30d, r.Low30d, r.High30d, r.Mean30d, view.RegionName)
+		// Period-matched sparkline (schema 214 + 243): 7-day line for
+		// 1d/7d views (falling back to 30-day before backfill), 30-day
+		// line for 30d and volatile views.
+		sparkPts := r.Spark30d
+		sparkDir := row.Chg30.Dir
+		row.SparkSort = row.Chg30.Text
+		if view.Mode != "volatile" && view.Period != 30 {
+			if r.Spark7d != "" {
+				sparkPts = r.Spark7d
+			}
+			if view.Period == 1 {
+				sparkDir, row.SparkSort = row.Chg1.Dir, row.Chg1.Text
+			} else {
+				sparkDir, row.SparkSort = row.Chg7.Dir, row.Chg7.Text
+			}
+		}
+		if sparkPts != "" {
+			row.Line = template.HTML(`<svg class="tr-line ` + sparkDir + `" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="` + template.HTMLEscapeString(sparkPts) + `"/></svg>`)
+		}
+		if sparkOn {
+			if view.Mode != "volatile" && view.Period != 30 && r.Spark7d != "" {
+				row.Spark = storedSparkCardPeriod(r.Spark7d, r.Low7d, r.High7d, r.Mean7d, view.RegionName, 7)
+			} else if r.Spark30d != "" {
+				row.Spark = storedSparkCardPeriod(r.Spark30d, r.Low30d, r.High30d, r.Mean30d, view.RegionName, 30)
 			}
 		}
 		if r.Swing30d.Valid {

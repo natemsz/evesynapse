@@ -162,7 +162,7 @@ func RenderPageMeta(m PageMeta) template.HTML {
 				"name":     "EveSynapse",
 				"url":      CanonicalHost + "/",
 				"logo":     CanonicalHost + "/static/logo-512.png",
-				"sameAs":   []string{"https://natems.dev/EveSynapse/evesynapse"},
+				"sameAs":   []string{"https://forge.natems.dev/EveSynapse/evesynapse"},
 			}) + `</script>` + "\n")
 	}
 	if len(m.Breadcrumbs) > 0 {

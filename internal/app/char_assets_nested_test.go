@@ -742,13 +742,15 @@ func TestAssetsInspectorShowsLinksAndBasicStats(t *testing.T) {
 	)
 
 	// A mutated singleton shows its rolled stats against the base module,
-	// links Item Details to the base type, and points Contracts at the family.
+	// links Item Details to its rolled item page, keeps Base module on the
+	// source type, and points Contracts at the family.
 	code, abBody := getPage(t, f.app, cookie, "/assets/?scope=90000001&item=902")
 	if code != http.StatusOK {
 		t.Fatalf("GET abyssal item inspector = %d", code)
 	}
 	mustContain(t, "abyssal item inspector", abBody,
-		`href="/items/type/448/">Item Details</a>`,
+		`href="/items/abyssal/902/">Item Details</a>`,
+		`href="/items/type/448/">`,
 		`href="/contracts/search/?family=warp_scrambler">Contracts</a>`,
 		`84 / 100`,
 		`28.85 tf`,
@@ -769,7 +771,7 @@ func TestAssetsInspectorShowsLinksAndBasicStats(t *testing.T) {
 		t.Fatalf("GET ship inspector with fitted abyssal = %d", code)
 	}
 	mustContain(t, "ship inspector fitted abyssal", shipBody,
-		`<a href="/items/type/448/">Abyssal Warp Scrambler</a>`,
+		`<a href="/items/abyssal/904/">Abyssal Warp Scrambler</a>`,
 		`Roll 84/100`,
 		`28.85 tf`,
 		`base 36 tf`,

@@ -140,34 +140,30 @@ LIMIT 2000;
 -- name: ListMarketBasketOutsideMovers :many
 -- The biggest movers outside a basket: types in the same market
 -- groups as its items, in its region, that it does not hold, gated
--- by the shared Trends activity floors (7-day average ISK traded
--- and daily trade count) and ranked like Trends' volume-confirmed
--- sort: the estimated value's move against its daily close over the
--- period (market_value_moves) weighted by ISK traded, with the traded
--- 7d-vs-30d median moving the same way for 7 and 30 days.
+-- by the shared Trends activity floors and ranked directly by Trends'
+-- precomputed volume-confirmed score (market_movers_ranked) so baskets
+-- and Trends never drift.
 SELECT s.type_id, p.mark::double precision AS value,
        v.chg_1d, v.chg_7d, v.chg_30d,
        s.avg_daily_volume_30d, s.isk_traded_7d, s.avg_orders_7d
-FROM market_region_stats s
-JOIN market_item_prices p ON p.region_id = s.region_id AND p.type_id = s.type_id
-JOIN market_value_moves v ON v.region_id = s.region_id AND v.type_id = s.type_id
-JOIN sde_types t ON t.type_id = s.type_id
-WHERE s.region_id = sqlc.arg(region_id)
+FROM market_movers_ranked m
+JOIN market_region_stats s ON s.region_id = m.region_id AND s.type_id = m.type_id
+JOIN market_item_prices p ON p.region_id = m.region_id AND p.type_id = m.type_id
+JOIN market_value_moves v ON v.region_id = m.region_id AND v.type_id = m.type_id
+JOIN sde_types t ON t.type_id = m.type_id
+WHERE m.region_id = sqlc.arg(region_id)
+  AND m.sort_by = 'confirmed'
+  AND m.mode IN ('rising', 'falling')
+  AND m.period = sqlc.arg(period)::int
   AND t.market_group_id IN (
       SELECT DISTINCT bt.market_group_id FROM market_basket_items bi
       JOIN sde_types bt ON bt.type_id = bi.type_id
       WHERE bi.basket_id = sqlc.arg(basket_id) AND bt.market_group_id > 0)
-  AND s.type_id NOT IN (SELECT bi.type_id FROM market_basket_items bi WHERE bi.basket_id = sqlc.arg(basket_id))
+  AND m.type_id NOT IN (SELECT bi.type_id FROM market_basket_items bi WHERE bi.basket_id = sqlc.arg(basket_id))
   AND p.mark > 0
-  AND s.isk_traded_7d >= sqlc.arg(min_isk)::double precision
-  AND s.avg_orders_7d >= sqlc.arg(min_trades)::double precision
-  AND (CASE sqlc.arg(period)::int
-       WHEN 1 THEN v.chg_1d <> 0
-       WHEN 30 THEN v.chg_30d <> 0 AND SIGN(v.chg_30d) = SIGN(s.ma_trend_pct)
-       ELSE v.chg_7d <> 0 AND SIGN(v.chg_7d) = SIGN(s.ma_trend_pct)
-       END)
-ORDER BY ABS(CASE sqlc.arg(period)::int WHEN 1 THEN v.chg_1d WHEN 30 THEN v.chg_30d ELSE v.chg_7d END)
-         * LN(1.0 + GREATEST(s.isk_traded_7d, 0)) DESC, s.type_id
+  AND m.isk_traded_7d >= sqlc.arg(min_isk)::double precision
+  AND m.avg_orders_7d >= sqlc.arg(min_trades)::double precision
+ORDER BY m.score DESC, m.type_id
 LIMIT 10;
 
 -- name: ResolveTypeNamesExact :many

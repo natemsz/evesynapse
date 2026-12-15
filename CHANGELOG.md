@@ -7,7 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v1.0.9.7] - 2026-12-13
+## [v1.1.0.0] - 2026-12-15
+
+Automated build of EveSynapse v1.1.0.0. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Follow redirects when posting CI statuses by @miko in #902
+* Point Forgejo URLs at forge.natems.dev by @miko in #900
+* Add Abyssal Marketplace under Market Browse by @natemsz in #897
+* Add rolled abyssal item watches and daily digest alerts by @natemsz in #896
+* Link assets and appraisals to rolled abyssal pages and add 10% similar search by @natemsz in #895
+* Align Build Planner layout and styling with Reaction Planner by @natemsz in #892
+* Upgrade Spread Scanner and Trade Finder accuracy, net SQL ranking, and risk metrics by @natemsz in #891
+* Show blank three-column fitting workbench with drag-to-load radial by @natemsz in #890
+* Align market trends scoring, signals, sparklines, and suite labels by @natemsz in #889
+* Fix fighter tube recall, hangar removals, tube drag, and fighter stats by @natemsz in #888
+
+### 🧰 Maintenance & Dependencies
+* Update Gradle to v9.9.4 by @renovate in #894
+* Update GitLab CI by @renovate in #893
+
+### Other Changes
+* Replace abyssal and ship GBM estimators with xgoboost valuation engine by @natemsz in #901
+* Unify segmented controls and upgrade shared abyssal rolls UI by @natemsz in #899
+* Squash PostgreSQL migrations 001-212 into v1.0.7.0 baseline by @natemsz in #898
+
+## [v1.0.9.7]
 
 Automated build of EveSynapse v1.0.9.7. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
 If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).

@@ -118,7 +118,7 @@ func TestRenderPageMetaStructuredData(t *testing.T) {
 	for _, want := range []string{
 		`"@type":"WebSite"`, `"alternateName":["EveSynapse.app"]`, `"url":"https://evesynapse.app/"`,
 		`"@type":"Organization"`, `"logo":"https://evesynapse.app/static/logo-512.png"`,
-		`"sameAs":["https://natems.dev/EveSynapse/evesynapse"]`,
+		`"sameAs":["https://forge.natems.dev/EveSynapse/evesynapse"]`,
 		`<meta property="og:site_name" content="EveSynapse">`,
 	} {
 		if !strings.Contains(front, want) {

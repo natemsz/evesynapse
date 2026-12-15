@@ -81,6 +81,7 @@ type abyssalLearnRow struct {
 	Y        float64
 	W        float64
 	ZL       float64 // log(L_type(x) / M_type), 0 if unavailable
+	ZRec     float64 // log(recreation_cost / M_type), falls back to ZL
 	Seen     time.Time
 	Sold     bool
 	Censored bool    // true for expired listings (strict upper bound Y* <= Y)
@@ -90,13 +91,15 @@ type abyssalLearnRow struct {
 // abyssalFeatureSpec describes the ordered feature schema and per-feature
 // xgoboost monotone constraints (+1, -1, 0) for a model.
 type abyssalFeatureSpec struct {
-	Family      string
-	AttrIDs     []int64
-	Dirs        []float64 // +1 or -1 per AttrID so Dir*val is higher-is-better
-	CanonBase   map[int64]float64
-	Monotone    []int
-	Pooled      bool // true for Tier-2 dimensionless family fallback
-	HasLadderZL bool
+	Family         string
+	AttrIDs        []int64
+	Dirs           []float64 // +1 or -1 per AttrID so Dir*val is higher-is-better
+	CanonBase      map[int64]float64
+	Monotone       []int
+	Pooled         bool // true for Tier-2 dimensionless family fallback
+	HasLadderZL    bool
+	HasRecZ        bool
+	HasFamilyPrior bool
 }
 
 // abyssalAttrDirection returns +1 or -1 such that dir*val strictly
@@ -125,7 +128,7 @@ func abyssalAttrDirection(family string, attrID int64, highGood bool, canonBase 
 
 // buildAbyssalFeatureSpec builds a deterministic feature layout and
 // xgoboost Monotone vector for a family (or single type_id in that family).
-func buildAbyssalFeatureSpec(family string, weights []db.AbyssalFamilyWeight, highGood map[int64]bool, canonBase map[int64]float64, pooled bool) abyssalFeatureSpec {
+func buildAbyssalFeatureSpec(family string, weights []db.AbyssalFamilyWeight, highGood map[int64]bool, canonBase map[int64]float64, pooled, hasFamilyPrior bool) abyssalFeatureSpec {
 	attrSet := map[int64]bool{}
 	for _, w := range weights {
 		attrSet[w.AttributeID] = true
@@ -164,21 +167,29 @@ func buildAbyssalFeatureSpec(family string, weights []db.AbyssalFamilyWeight, hi
 	// unordered damage flavor fractions (0) for combat drones.
 	derivedMono := abyssalDerivedMonotone(family)
 	mono = append(mono, derivedMono...)
-	// Provenance-free ladder anchor z_L = log(L_type(x) / M_type).
-	mono = append(mono, +1)
+	// Provenance-free ladder anchor z_L = log(L_type(x) / M_type) and
+	// continuous recreation-cost anchor z_rec = log(recreation / M_type).
+	mono = append(mono, +1, +1)
+	// Hierarchical family prior: Tier-1 per-type models borrow sibling-type
+	// stat curvature from the pooled family model when one is available.
+	if hasFamilyPrior && !pooled {
+		mono = append(mono, +1)
+	}
 	// Tier-2 pooled family model also gets log(M_type) unconstrained (0)
 	// so sibling sizes can adjust their offset freely without inverting stats.
 	if pooled {
 		mono = append(mono, 0)
 	}
 	return abyssalFeatureSpec{
-		Family:      family,
-		AttrIDs:     ids,
-		Dirs:        dirs,
-		CanonBase:   canonBase,
-		Monotone:    mono,
-		Pooled:      pooled,
-		HasLadderZL: true,
+		Family:         family,
+		AttrIDs:        ids,
+		Dirs:           dirs,
+		CanonBase:      canonBase,
+		Monotone:       mono,
+		Pooled:         pooled,
+		HasLadderZL:    true,
+		HasRecZ:        true,
+		HasFamilyPrior: hasFamilyPrior && !pooled,
 	}
 }
 
@@ -210,7 +221,7 @@ func abyssalDerivedMonotone(family string) []int {
 // abyssalExtractFeatures turns an item's effective stats (rolls merged
 // over its base stats, never hiding unrolled attributes behind NaN) plus
 // its provenance-free ladder anchor z_L into the feature vector for spec.
-func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float64, zL, logMType float64) []float64 {
+func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float64, zL, zRec, zPool, logMType float64) []float64 {
 	eff := func(id int64) (float64, bool) {
 		if v, ok := rolls[id]; ok {
 			return v, true
@@ -427,6 +438,18 @@ func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float
 		zL = 0
 	}
 	x = append(x, zL)
+	if spec.HasRecZ {
+		if math.IsNaN(zRec) || math.IsInf(zRec, 0) {
+			zRec = zL
+		}
+		x = append(x, zRec)
+	}
+	if spec.HasFamilyPrior {
+		if math.IsNaN(zPool) || math.IsInf(zPool, 0) {
+			zPool = zL
+		}
+		x = append(x, zPool)
+	}
 	if spec.Pooled {
 		x = append(x, logMType)
 	}
@@ -446,36 +469,60 @@ type abyssalFamilyFitRecord struct {
 	UseModel    bool
 }
 
-// abyssalLearned is one fitted xgoboost model (per type_id or pooled family).
+// abyssalLearned is one fitted cross-fitted bagged xgoboost ensemble
+// (per type_id or pooled family).
 type abyssalLearned struct {
-	Fit     abyssalFamilyFitRecord
-	Spec    abyssalFeatureSpec
-	model   *xgoboost.Model
-	spread  *xgoboost.Model
-	oofPred map[int64]float64 // out-of-fold log(price / M_type) for corpus items
-	cLo     float64           // calibrated lower conformal multiplier (negative)
-	cHi     float64           // calibrated upper conformal multiplier (positive)
-	zL98    float64           // 98th percentile of training z_L for god-roll tail extrapolation
+	Fit         abyssalFamilyFitRecord
+	Spec        abyssalFeatureSpec
+	models      []*xgoboost.Model // cross-fitted seller-grouped bagged ensemble
+	familyPrior *abyssalLearned   // optional Tier-2 pooled family model for hierarchical stacking
+	spread      *xgoboost.Model
+	cLo         float64 // calibrated lower conformal multiplier (negative)
+	cHi         float64 // calibrated upper conformal multiplier (positive)
+	zL98        float64 // 98th percentile of training z_L
+	zRec98      float64 // 98th percentile of training z_rec
 }
 
-// Predict returns the xgoboost predicted price and calibrated [low, high]
-// range in ISK for an item with features x, ladder anchor zL, and live
-// market basket M_type. For corpus items, the seller-grouped out-of-fold
-// prediction is used so an item never prices itself.
-func (l *abyssalLearned) Predict(itemID int64, x []float64, zL, mType float64) (val, lo, hi float64, ok bool) {
-	if l == nil || !l.Fit.UseModel || l.model == nil || mType <= 0 {
+// PredictLogRel returns the bagged ensemble's log(price / M_type) prediction
+// with strictly monotone god-roll tail extrapolation past the 98th training
+// ladder and recreation-cost percentiles. Every item is scored by the same
+// ensemble so cross-item monotonicity holds everywhere.
+func (l *abyssalLearned) PredictLogRel(x []float64, zL, zRec float64) (float64, bool) {
+	if l == nil || !l.Fit.UseModel || len(l.models) == 0 {
+		return 0, false
+	}
+	sum := 0.0
+	for _, m := range l.models {
+		sum += m.Predict(x)
+	}
+	logRel := sum / float64(len(l.models))
+	// Strictly monotone god-roll tail extrapolation past the 98th training
+	// ladder and recreation-cost percentiles so ultra-rare officer rolls
+	// climb smoothly instead of flat-clamping at the top tree leaf.
+	tailLift := 0.0
+	if !math.IsNaN(zL) && !math.IsInf(zL, 0) && zL > l.zL98 {
+		tailLift = math.Max(tailLift, zL-l.zL98)
+	}
+	if l.Spec.HasRecZ && !math.IsNaN(zRec) && !math.IsInf(zRec, 0) && zRec > l.zRec98 {
+		tailLift = math.Max(tailLift, 0.75*(zRec-l.zRec98))
+	}
+	logRel += tailLift
+	if math.IsNaN(logRel) || math.IsInf(logRel, 0) {
+		return 0, false
+	}
+	return logRel, true
+}
+
+// Predict returns the bagged xgoboost predicted price and calibrated [low, high]
+// range in ISK for an item with features x, ladder anchor zL, recreation anchor
+// zRec, and live market basket M_type.
+func (l *abyssalLearned) Predict(x []float64, zL, zRec, mType float64) (val, lo, hi float64, ok bool) {
+	if mType <= 0 {
 		return 0, 0, 0, false
 	}
-	var logRel float64
-	if oof, hasOOF := l.oofPred[itemID]; hasOOF {
-		logRel = oof
-	} else {
-		logRel = l.model.Predict(x)
-	}
-	// Strictly monotone god-roll tail extrapolation past the 98th
-	// training ladder percentile so ultra-rare rolls never flat-clamp.
-	if !math.IsNaN(zL) && !math.IsInf(zL, 0) && zL > l.zL98 {
-		logRel += zL - l.zL98
+	logRel, ok := l.PredictLogRel(x, zL, zRec)
+	if !ok {
+		return 0, 0, 0, false
 	}
 	val = mType * math.Exp(logRel)
 	if math.IsNaN(val) || math.IsInf(val, 0) || val <= 0 {
@@ -590,7 +637,7 @@ func xgoboostWorkers() int {
 	return n
 }
 
-func abyssalXGOParams(monotone []int, nEff float64, rounds int, val *xgoboost.ValidationSet) xgoboost.Params {
+func abyssalXGOParams(monotone []int, nEff float64, rounds int, seed uint64, val *xgoboost.ValidationSet) xgoboost.Params {
 	depth := 4
 	if nEff < 80 {
 		depth = 3
@@ -600,13 +647,13 @@ func abyssalXGOParams(monotone []int, nEff float64, rounds int, val *xgoboost.Va
 		Rounds:         rounds,
 		LearningRate:   0.08,
 		MaxDepth:       depth,
-		Lambda:         5.0,
-		MinChildWeight: 5.0,
+		Lambda:         6.0,
+		MinChildWeight: 3.0,
 		MinSplitGain:   0.02,
 		Monotone:       monotone,
-		Subsample:      0.85,
-		ColSample:      0.85,
-		Seed:           42,
+		Subsample:      0.80,
+		ColSample:      0.80,
+		Seed:           seed,
 		Method:         xgoboost.Auto,
 		Workers:        xgoboostWorkers(),
 	}
@@ -636,7 +683,7 @@ func upperBoundTarget(u, mu, sigma float64) float64 {
 // vanished, live). Passes 1..2 incorporate expired listings whose ask
 // fell below the current prediction (active upper-bound constraints) and
 // damp stale live asks that sit above the current prediction.
-func fitAbyssalTobitXGOBoost(rows []abyssalLearnRow, monotone []int, rounds int, val *xgoboost.ValidationSet) *xgoboost.Model {
+func fitAbyssalTobitXGOBoost(rows []abyssalLearnRow, monotone []int, rounds int, seed uint64, val *xgoboost.ValidationSet) *xgoboost.Model {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -662,7 +709,7 @@ func fitAbyssalTobitXGOBoost(rows []abyssalLearnRow, monotone []int, rounds int,
 			uW = append(uW, r.W)
 		}
 	}
-	p0 := abyssalXGOParams(monotone, nEff, rounds, val)
+	p0 := abyssalXGOParams(monotone, nEff, rounds, seed, val)
 	m, err := xgoboost.Train(uX, uY, uW, p0)
 	if err != nil || m == nil {
 		return nil
@@ -721,7 +768,7 @@ func fitAbyssalTobitXGOBoost(rows []abyssalLearnRow, monotone []int, rounds int,
 		if len(iterY) < 10 {
 			break
 		}
-		p := abyssalXGOParams(monotone, nEff, rounds, val)
+		p := abyssalXGOParams(monotone, nEff, rounds, seed, val)
 		next, err := xgoboost.Train(iterX, iterY, iterW, p)
 		if err != nil || next == nil {
 			break
@@ -807,9 +854,55 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 	}
 	logF, _ := abyssalShrunkLogFactor(baseLogs)
 
-	btModel := fitAbyssalTobitXGOBoost(train, spec.Monotone, 150, valSet)
-	if btModel == nil {
+	// 3-seed bagged ensemble on the chronological train split so the forward
+	// backtest evaluates the same bagged variance-reduced predictor we serve.
+	var btModels []*xgoboost.Model
+	bestIterSum, bestIterN := 0, 0
+	for s := 0; s < 3; s++ {
+		m := fitAbyssalTobitXGOBoost(train, spec.Monotone, 150, uint64(42+s), valSet)
+		if m == nil {
+			continue
+		}
+		btModels = append(btModels, m)
+		if m.BestIteration > 0 {
+			bestIterSum += m.BestIteration + 1
+			bestIterN++
+		}
+	}
+	if len(btModels) == 0 {
 		return l
+	}
+	// Compute training-only P98 tail anchors so backtest extrapolation never leaks test.
+	var trZLs, trZRecs []weightedValue
+	for _, r := range train {
+		if !math.IsNaN(r.ZL) && !math.IsInf(r.ZL, 0) {
+			trZLs = append(trZLs, weightedValue{v: r.ZL, w: r.W})
+		}
+		if !math.IsNaN(r.ZRec) && !math.IsInf(r.ZRec, 0) {
+			trZRecs = append(trZRecs, weightedValue{v: r.ZRec, w: r.W})
+		}
+	}
+	btZL98, btZRec98 := 0.0, 0.0
+	if len(trZLs) > 0 {
+		btZL98 = abyssalWeightedQuantile(trZLs, 0.98)
+	}
+	if len(trZRecs) > 0 {
+		btZRec98 = abyssalWeightedQuantile(trZRecs, 0.98)
+	}
+	predictBT := func(r abyssalLearnRow) float64 {
+		sum := 0.0
+		for _, m := range btModels {
+			sum += m.Predict(r.X)
+		}
+		p := sum / float64(len(btModels))
+		lift := 0.0
+		if !math.IsNaN(r.ZL) && !math.IsInf(r.ZL, 0) && r.ZL > btZL98 {
+			lift = math.Max(lift, r.ZL-btZL98)
+		}
+		if spec.HasRecZ && !math.IsNaN(r.ZRec) && !math.IsInf(r.ZRec, 0) && r.ZRec > btZRec98 {
+			lift = math.Max(lift, 0.75*(r.ZRec-btZRec98))
+		}
+		return p + lift
 	}
 	// Evaluate untouched forward backtest on uncensored test rows (or all test rows if all censored).
 	var errLadder, errModel, signed []weightedValue
@@ -819,7 +912,7 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 			if r.Censored && !includeCensored {
 				continue
 			}
-			predM := btModel.Predict(r.X)
+			predM := predictBT(r)
 			predL := r.ZL + logF
 			errLadder = append(errLadder, weightedValue{v: math.Abs(r.Y - predL), w: r.W})
 			errModel = append(errModel, weightedValue{v: math.Abs(r.Y - predM), w: r.W})
@@ -846,8 +939,9 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 
 	// Pick production rounds from early-stopping best iteration (scaled 1.1x).
 	prodRounds := 120
-	if btModel.BestIteration > 0 {
-		prodRounds = int(math.Round(float64(btModel.BestIteration+1) * 1.1))
+	if bestIterN > 0 {
+		avgBest := float64(bestIterSum) / float64(bestIterN)
+		prodRounds = int(math.Round(avgBest * 1.1))
 		if prodRounds < 30 {
 			prodRounds = 30
 		}
@@ -856,25 +950,28 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 		}
 	}
 
-	// Full production model.
-	l.model = fitAbyssalTobitXGOBoost(rows, spec.Monotone, prodRounds, nil)
-	if l.model == nil {
-		l.Fit.UseModel = false
-		return l
-	}
-
-	// 98th percentile of training z_L for monotone god-roll tail extrapolation.
-	var zls []weightedValue
+	// 98th percentile of training z_L and z_rec for monotone god-roll tail extrapolation.
+	var zls, zrecs []weightedValue
 	for _, r := range rows {
 		if !math.IsNaN(r.ZL) && !math.IsInf(r.ZL, 0) {
 			zls = append(zls, weightedValue{v: r.ZL, w: r.W})
+		}
+		if !math.IsNaN(r.ZRec) && !math.IsInf(r.ZRec, 0) {
+			zrecs = append(zrecs, weightedValue{v: r.ZRec, w: r.W})
 		}
 	}
 	if len(zls) > 0 {
 		l.zL98 = abyssalWeightedQuantile(zls, 0.98)
 	}
+	if len(zrecs) > 0 {
+		l.zRec98 = abyssalWeightedQuantile(zrecs, 0.98)
+	}
 
-	// 5-fold seller-grouped OOF predictions (GroupKFold by IssuerID).
+	// Cross-fitted 5-fold seller-grouped bagging (GroupKFold by IssuerID):
+	// each fold model trains with its own deterministic seed and serves both
+	// as one member of the production bagged ensemble (zero extra CPU, 100%
+	// cross-item monotone, capped single-seller influence) and to produce
+	// leakage-free OOF residuals for the conformal spread model.
 	foldOf := make([]int, len(rows))
 	for i, r := range rows {
 		key := r.IssuerID
@@ -883,7 +980,6 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 		}
 		foldOf[i] = int(uint64(key) % abyssalLearnFolds)
 	}
-	l.oofPred = make(map[int64]float64, len(rows))
 	oofByIdx := make([]float64, len(rows))
 	hasOOFIdx := make([]bool, len(rows))
 	for k := 0; k < abyssalLearnFolds; k++ {
@@ -896,18 +992,29 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 		if len(rest) < 15 {
 			continue
 		}
-		fm := fitAbyssalTobitXGOBoost(rest, spec.Monotone, prodRounds, nil)
+		fm := fitAbyssalTobitXGOBoost(rest, spec.Monotone, prodRounds, uint64(42+k), nil)
 		if fm == nil {
 			continue
 		}
+		l.models = append(l.models, fm)
 		for i, r := range rows {
 			if foldOf[i] == k {
-				p := fm.Predict(r.X)
-				l.oofPred[r.ItemID] = p
-				oofByIdx[i] = p
+				oofByIdx[i] = fm.Predict(r.X)
 				hasOOFIdx[i] = true
 			}
 		}
+	}
+	if len(l.models) < 3 {
+		l.models = l.models[:0]
+		for s := 0; s < abyssalLearnFolds; s++ {
+			if m := fitAbyssalTobitXGOBoost(rows, spec.Monotone, prodRounds, uint64(42+s), nil); m != nil {
+				l.models = append(l.models, m)
+			}
+		}
+	}
+	if len(l.models) == 0 {
+		l.Fit.UseModel = false
+		return l
 	}
 
 	// Conformalized residual scale model: depth-2 Huber on log(|r_oof| + 0.05)

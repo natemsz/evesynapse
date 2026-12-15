@@ -480,3 +480,15 @@ func TestTVFulfilledSaleGate(t *testing.T) {
 		t.Error("a sub-floor contract counted")
 	}
 }
+
+func TestTVContractSampleShapeRejectsBarter(t *testing.T) {
+	subjects := map[int64]bool{5003: true}
+	ships := map[int64]bool{5003: true}
+	items := []tvPublicContractItem{
+		{TypeID: 5003, Quantity: 1, IsIncluded: true},
+		{TypeID: 44992, Quantity: 2000, IsIncluded: false}, // wanted PLEX
+	}
+	if _, _, _, ok := tvContractSampleShape(10_000_000, items, subjects, ships, nil); ok {
+		t.Fatal("barter contract with wanted PLEX must be rejected")
+	}
+}

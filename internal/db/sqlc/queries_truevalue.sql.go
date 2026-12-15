@@ -740,6 +740,10 @@ SELECT o.contract_id, o.type_id, o.is_copy, o.runs, o.me, o.te, o.sample_price,
 FROM true_value_contract_observations o
 WHERE (o.shape IN ('bp_copy', 'bp_research')) = $1::bool
   AND o.sample_price > 0
+  AND NOT EXISTS (
+      SELECT 1 FROM pub_contract_items pci
+      WHERE pci.contract_id = o.contract_id AND NOT pci.is_included
+  )
   AND (
       (o.vanished_at IS NOT NULL AND o.vanished_at >= $2::timestamptz)
       OR ($3::bool AND o.vanished_at IS NULL AND o.expires_at > $4::timestamptz)
@@ -1246,6 +1250,10 @@ WITH asks AS (
     FROM true_value_contract_observations o
     WHERE o.vanished_at IS NULL AND o.expires_at > now()
       AND o.shape = 'single' AND o.listed_price > 0
+      AND NOT EXISTS (
+          SELECT 1 FROM pub_contract_items pci
+          WHERE pci.contract_id = o.contract_id AND NOT pci.is_included
+      )
     GROUP BY o.type_id
 ),
 want AS (

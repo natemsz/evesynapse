@@ -2153,7 +2153,12 @@ func tvContractSampleFor(price float64, items []tvPublicContractItem, thinCosts 
 func tvContractSampleShape(price float64, items []tvPublicContractItem, subjects map[int64]bool, ships map[int64]bool, priceOf tvStoredPricer) (typeID int64, unitPrice float64, shape string, ok bool) {
 	byType := make(map[int64]int64)
 	for _, it := range items {
-		if !it.IsIncluded || it.Quantity <= 0 {
+		// Reject barter contracts (any wanted item such as PLEX): the
+		// ISK price field alone omits the wanted items' value.
+		if !it.IsIncluded {
+			return 0, 0, "", false
+		}
+		if it.Quantity <= 0 {
 			continue
 		}
 		byType[it.TypeID] += it.Quantity

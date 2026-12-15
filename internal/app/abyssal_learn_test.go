@@ -50,7 +50,7 @@ func testFeatureSpec() abyssalFeatureSpec {
 // plus ADC duration orient in the true gameplay direction.
 func TestAbyssalXGOBoostMonotone(t *testing.T) {
 	rows := learnFixture(300, 1, func(x []float64) float64 { return 0.8*x[0] - 0.4*x[1] }, 0.05)
-	m := fitAbyssalTobitXGOBoost(abyssalWeightRows(rows), []int{+1, +1, +1}, 80, nil)
+	m := fitAbyssalTobitXGOBoost(abyssalWeightRows(rows), []int{+1, +1, +1}, 80, 42, nil)
 	if m == nil {
 		t.Fatal("xgoboost returned nil model")
 	}
@@ -99,8 +99,8 @@ func TestAbyssalLearnGate(t *testing.T) {
 		t.Errorf("model error %v must beat ladder %v", l.Fit.MAEModel, l.Fit.MAELadder)
 	}
 	const mType = 100e6
-	hi, hiLo, hiHi, okHi := l.Predict(-1, []float64{0.9, 0.5, 0.08}, 0.08, mType)
-	lo, _, _, okLo := l.Predict(-1, []float64{0.2, 0.5, -0.06}, -0.06, mType)
+	hi, hiLo, hiHi, okHi := l.Predict([]float64{0.9, 0.5, 0.08}, 0.08, 0.08, mType)
+	lo, _, _, okLo := l.Predict([]float64{0.2, 0.5, -0.06}, -0.06, -0.06, mType)
 	if !okHi || !okLo || !(hi > lo*1.5) {
 		t.Errorf("xgoboost must lift premium rolls cleanly: hi=%v lo=%v ok=%v/%v", hi, lo, okHi, okLo)
 	}
@@ -109,8 +109,8 @@ func TestAbyssalLearnGate(t *testing.T) {
 	}
 
 	// God-roll tail extrapolation above zL98 must climb strictly rather than flat-clamp.
-	at98, _, _, _ := l.Predict(-1, []float64{1.0, 1.0, l.zL98}, l.zL98, mType)
-	past98, _, _, _ := l.Predict(-1, []float64{1.0, 1.0, l.zL98 + 0.5}, l.zL98+0.5, mType)
+	at98, _, _, _ := l.Predict([]float64{1.0, 1.0, l.zL98}, l.zL98, l.zL98, mType)
+	past98, _, _, _ := l.Predict([]float64{1.0, 1.0, l.zL98 + 0.5}, l.zL98+0.5, l.zL98+0.5, mType)
 	if !(past98 > at98*1.4) {
 		t.Errorf("god-roll past zL98 must extrapolate monotonically: at98=%v past98=%v", at98, past98)
 	}
@@ -135,7 +135,7 @@ func TestAbyssalTobitAndBaitResistance(t *testing.T) {
 		t.Fatalf("baseline model should pass gate: %+v", baseModel.Fit)
 	}
 	probe := []float64{0.7, 0.5, 0.04}
-	baseVal, _, _, _ := baseModel.Predict(-1, probe, 0.04, 100e6)
+	baseVal, _, _, _ := baseModel.Predict(probe, 0.04, 0.04, 100e6)
 
 	// Add 50 delusional expired listings asking 10x truth (log +2.3).
 	withExpired := append([]abyssalLearnRow(nil), clean...)
@@ -153,7 +153,7 @@ func TestAbyssalTobitAndBaitResistance(t *testing.T) {
 		})
 	}
 	expModel := abyssalLearnModel(withExpired, spec)
-	expVal, _, _, ok := expModel.Predict(-1, probe, 0.04, 100e6)
+	expVal, _, _, ok := expModel.Predict(probe, 0.04, 0.04, 100e6)
 	if !ok {
 		t.Fatalf("model with expired listings failed gate: %+v", expModel.Fit)
 	}
@@ -175,7 +175,7 @@ func TestAbyssalTobitAndBaitResistance(t *testing.T) {
 		})
 	}
 	baitModel := abyssalLearnModel(withBait, spec)
-	baitVal, _, _, ok := baitModel.Predict(-1, probe, 0.04, 100e6)
+	baitVal, _, _, ok := baitModel.Predict(probe, 0.04, 0.04, 100e6)
 	if !ok {
 		t.Fatalf("model with bait wall failed gate: %+v", baitModel.Fit)
 	}

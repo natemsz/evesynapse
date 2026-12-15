@@ -120,7 +120,7 @@ jobs:
             failure) state=failure ;;
             *) state=error ;;
           esac
-          curl -fsS -X POST \
+          curl -fsSL -X POST \
             -H "Authorization: token $FORGEJO_TOKEN" \
             -H "Content-Type: application/json" \
             -d "{\"state\":\"$state\",\"context\":\"github/android\",\"description\":\"Android build on GitHub runners\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" \

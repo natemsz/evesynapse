@@ -2347,11 +2347,19 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 			rawW := abyssalSightingWeight(departed, departKind, sold) * attrW
 			rawW *= abyssalAgeWeight(r.DepartedAt, r.FirstSeenAt, r.LastSeenAt, now)
 			// Only damp a listing hugging an estimate that already existed
-			// BEFORE the listing first appeared (prevents penalizing genuine
-			// agreement with later rescores).
-			if r.EstValue.Valid && r.EstValue.Float64 > 0 &&
+			// BEFORE the listing first appeared. Prefer the sighting's
+			// creation-time snapshot so later rescores never erase it, and
+			// fall back to abyssal_items.est_value when scored_at predates
+			// first_seen_at.
+			echoEst := 0.0
+			if r.EstValueAtSeen.Valid && r.EstValueAtSeen.Float64 > 0 {
+				echoEst = r.EstValueAtSeen.Float64
+			} else if r.EstValue.Valid && r.EstValue.Float64 > 0 &&
 				r.ScoredAt.Valid && r.ScoredAt.Time.Before(r.FirstSeenAt) {
-				if d := math.Abs(ask-r.EstValue.Float64) / r.EstValue.Float64; d < 0.01 {
+				echoEst = r.EstValue.Float64
+			}
+			if echoEst > 0 {
+				if d := math.Abs(ask-echoEst) / echoEst; d < 0.01 {
 					rawW *= 0.5
 				}
 			}

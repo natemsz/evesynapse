@@ -394,8 +394,11 @@ SELECT COUNT(*) FROM abyssal_items;
 -- name: UpsertAbyssalSighting :exec
 INSERT INTO abyssal_sightings (
     item_id, contract_id, contract_type, price, region_id,
-    location_id, date_expired, first_seen_at, last_seen_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    location_id, date_expired, first_seen_at, last_seen_at, est_value_at_seen)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+    (SELECT a.est_value FROM abyssal_items a
+     WHERE a.item_id = $1 AND a.est_value > 0
+       AND a.scored_at IS NOT NULL AND a.scored_at < $8))
 ON CONFLICT (item_id, contract_id) DO UPDATE SET
     price        = excluded.price,
     region_id    = excluded.region_id,
@@ -411,9 +414,11 @@ ON CONFLICT (item_id, contract_id) DO UPDATE SET
 -- name: OpenAbyssalSightingsForContract :exec
 INSERT INTO abyssal_sightings (
     item_id, contract_id, contract_type, price, region_id,
-    location_id, date_expired, first_seen_at, last_seen_at)
+    location_id, date_expired, first_seen_at, last_seen_at, est_value_at_seen)
 SELECT i.item_id, c.contract_id, c.type, c.price, c.region_id,
-    c.start_location_id, c.date_expired, c.first_seen, $2
+    c.start_location_id, c.date_expired, c.first_seen, $2,
+    CASE WHEN a.est_value > 0 AND a.scored_at IS NOT NULL AND a.scored_at < c.first_seen
+         THEN a.est_value ELSE NULL END
 FROM pub_contracts c
 JOIN pub_contract_items i ON i.contract_id = c.contract_id
 JOIN abyssal_items a ON a.item_id = i.item_id
@@ -431,9 +436,11 @@ ON CONFLICT (item_id, contract_id) DO UPDATE SET
 -- name: RefreshAbyssalSightingsForRegionCycle :exec
 INSERT INTO abyssal_sightings (
     item_id, contract_id, contract_type, price, region_id,
-    location_id, date_expired, first_seen_at, last_seen_at)
+    location_id, date_expired, first_seen_at, last_seen_at, est_value_at_seen)
 SELECT i.item_id, c.contract_id, c.type, c.price, c.region_id,
-    c.start_location_id, c.date_expired, c.first_seen, $3
+    c.start_location_id, c.date_expired, c.first_seen, $3,
+    CASE WHEN a.est_value > 0 AND a.scored_at IS NOT NULL AND a.scored_at < c.first_seen
+         THEN a.est_value ELSE NULL END
 FROM pub_contracts c
 JOIN pub_contract_items i ON i.contract_id = c.contract_id
 JOIN abyssal_items a ON a.item_id = i.item_id
@@ -1240,7 +1247,7 @@ LIMIT sqlc.arg(max_rows)::bigint;
 -- name: ListAbyssalCorpusByGroupNames :many
 SELECT DISTINCT ON (a.item_id)
     a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.score, a.est_value, a.primary_abs,
-    a.ladder_value, a.attributes, a.scored_at,
+    a.ladder_value, a.attributes, a.scored_at, s.est_value_at_seen,
     (CASE WHEN s.contract_type = 'auction' THEN COALESCE(s.top_bid, 0) ELSE s.price END)::double precision AS price,
     s.departed_at,
     COALESCE(CASE WHEN s.depart_kind = 'vanished' AND s.sale_probe_status = 200 THEN '' ELSE s.depart_kind END, '')::text AS depart_kind,

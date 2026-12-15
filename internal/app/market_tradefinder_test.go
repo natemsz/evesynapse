@@ -279,7 +279,7 @@ func TestTradefinderPageRendersStoredRowsZeroOutbound(t *testing.T) {
 		"Sell in",
 		"Tritanium",
 		"Profit per item",
-		"Sold per day in Domain",
+		"Sold/day (Domain)",
 		"Estimated profit per day",
 		"Cheapest at",
 		"Best buyer at",
@@ -647,5 +647,57 @@ func TestTradefinderGlobalMarketFill(t *testing.T) {
 	}
 	if got := transport.calls.Load(); got != 0 {
 		t.Fatalf("tradefinder build made %d outbound calls, want 0", got)
+	}
+}
+
+func TestTradefinderISKM3ListWalkAndNoMarket(t *testing.T) {
+	transport := &countingTransport{}
+	app, _, _ := buildCorpTestApp(t, transport)
+	ctx := context.Background()
+	seedTradefinderFixture(t, app)
+	now := time.Now().UTC()
+	conn := app.db
+
+	for _, stmt := range []string{
+		`INSERT INTO sde_types (type_id, name, group_id) VALUES (7001, 'Compact Dense Item', 18), (7002, 'Bulky Profit Item', 18), (7003, 'No Market Route', 18)`,
+		`INSERT INTO sde_type_physics (type_id, volume) VALUES (7001, 1.0), (7002, 100.0), (7003, 1.0)`,
+	} {
+		if _, err := conn.ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("seed sde: %v", err)
+		}
+	}
+
+	seedTFBook(t, app, tfRegionStat(tfOrigin, 7001, 0, 100, 0, 100, 0, now))
+	seedTFBook(t, app, tfRegionStat(tfDest, 7001, 0, 150, 0, 100, 10, now))
+	seedTFBook(t, app, tfRegionStat(tfOrigin, 7002, 0, 100, 0, 100, 0, now))
+	seedTFBook(t, app, tfRegionStat(tfDest, 7002, 0, 200, 0, 100, 20, now))
+	if _, err := conn.ExecContext(ctx, `UPDATE market_item_prices SET flow_alpha = 0.15 WHERE region_id = $1 AND type_id = 7002`, tfDest); err != nil {
+		t.Fatalf("update flow_alpha: %v", err)
+	}
+	seedTFBook(t, app, tfRegionStat(tfOrigin, 7003, 0, 100, 0, 100, 0, now))
+	seedTFBook(t, app, tfRegionStat(tfDest, 7003, 0, 300, 0, 100, 20, now))
+	if _, err := conn.ExecContext(ctx, `UPDATE market_item_prices SET no_market = TRUE WHERE region_id = $1 AND type_id = 7003`, tfDest); err != nil {
+		t.Fatalf("update no_market: %v", err)
+	}
+	if _, err := conn.ExecContext(ctx, `INSERT INTO market_book_orders (region_id, type_id, is_buy_order, rank, price, volume_remain, min_volume, location_id, system_id, order_range, updated_at)
+		VALUES ($1, 7001, 0, 0, 150, 1, 1, 60008494, 30002187, 'station', $2),
+		       ($1, 7001, 0, 1, 500, 100, 1, 60008494, 30002187, 'station', $2)`, tfDest, now); err != nil {
+		t.Fatalf("seed dest orders: %v", err)
+	}
+
+	vProfit := tradefinder.BuildView(ctx, app, url.Values{})
+	if len(vProfit.Rows) != 2 || vProfit.Rows[0].TypeID != 7002 || vProfit.Rows[1].TypeID != 7001 {
+		t.Fatalf("sort=profit rows = %+v, want [7002, 7001]", vProfit.Rows)
+	}
+	if vProfit.Rows[0].FlowBadge != "Buy-dump heavy" {
+		t.Errorf("7002 FlowBadge = %q, want Buy-dump heavy", vProfit.Rows[0].FlowBadge)
+	}
+	if vProfit.Rows[1].SellPrice != esi.FormatISK(150) {
+		t.Errorf("7001 list-mode SellPrice = %s, want %s (must not walk up dest asks)", vProfit.Rows[1].SellPrice, esi.FormatISK(150))
+	}
+
+	vM3 := tradefinder.BuildView(ctx, app, url.Values{"sort": {"isk_m3"}})
+	if len(vM3.Rows) != 2 || vM3.Rows[0].TypeID != 7001 || vM3.Rows[0].ProfitPerM3 == "" {
+		t.Fatalf("sort=isk_m3 rows = %+v, want 7001 first with ProfitPerM3", vM3.Rows)
 	}
 }

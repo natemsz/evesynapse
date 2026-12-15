@@ -33,7 +33,7 @@ func seedScannerVolume(t *testing.T, conn *sql.DB, q *db.Queries, regionID, type
 		t.Fatalf("seed region volume type %d: %v", typeID, err)
 	}
 	if avgDailyVolume > 0 {
-		if _, err := conn.ExecContext(ctx, `UPDATE market_region_stats SET isk_traded_7d = 200000000 WHERE region_id = $1 AND type_id = $2`, regionID, typeID); err != nil {
+		if _, err := conn.ExecContext(ctx, `UPDATE market_region_stats SET isk_traded_7d = 200000000, avg_orders_7d = 20 WHERE region_id = $1 AND type_id = $2`, regionID, typeID); err != nil {
 			t.Fatalf("seed region isk_traded_7d type %d: %v", typeID, err)
 		}
 	}
@@ -164,7 +164,7 @@ func TestScannerMathFiltersSortAndCap(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed thin region stat: %v", err)
 	}
-	if _, err := conn.ExecContext(ctx, `UPDATE market_region_stats SET isk_traded_7d = 500000 WHERE region_id = 10000002 AND type_id = 37`); err != nil {
+	if _, err := conn.ExecContext(ctx, `UPDATE market_region_stats SET isk_traded_7d = 500000, avg_orders_7d = 20 WHERE region_id = 10000002 AND type_id = 37`); err != nil {
 		t.Fatalf("seed thin isk_traded_7d: %v", err)
 	}
 
@@ -277,7 +277,7 @@ func TestScannerSuppressesThinAndImplausibleBooks(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("seed region stat type %d: %v", typeID, err)
 		}
-		if _, err := conn.ExecContext(ctx, `UPDATE market_region_stats SET isk_traded_7d = 200000000 WHERE region_id = 10000002 AND type_id = $1`, typeID); err != nil {
+		if _, err := conn.ExecContext(ctx, `UPDATE market_region_stats SET isk_traded_7d = 200000000, avg_orders_7d = 20 WHERE region_id = 10000002 AND type_id = $1`, typeID); err != nil {
 			t.Fatalf("seed region isk_traded_7d type %d: %v", typeID, err)
 		}
 	}
@@ -360,7 +360,7 @@ func TestScannerPageRendersStoredRowsZeroOutbound(t *testing.T) {
 		"Tritanium",
 		"Jita 4 - Moon 4 - Caldari Navy Assembly Plant",
 		"Player structure",
-		"Sold per day in The Forge (region)",
+		"Sold/day (The Forge)",
 		"Prices as of",
 		"/market/?type=34",
 		"/station/?station=60003760",
@@ -452,5 +452,77 @@ func TestScannerProfitRankingAndCapInSQL(t *testing.T) {
 	}
 	if got := transport.calls.Load(); got != 0 {
 		t.Fatalf("scanner build made %d outbound calls, want 0", got)
+	}
+}
+
+func TestScannerRanksFreshnessAndRiskMetrics(t *testing.T) {
+	transport := &countingTransport{}
+	app, conn, q := buildCorpTestApp(t, transport)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	stale := now.Add(-4 * 24 * time.Hour)
+	const hub = int64(60003760)
+
+	for _, stmt := range []string{
+		`INSERT INTO sde_types (type_id, name, group_id) VALUES (6001, 'Calm Margin Item', 18), (6002, 'Wild Wide Item', 18), (6003, 'Stale Item', 18), (6004, 'No Market Item', 18)`,
+		`INSERT INTO sde_stations (station_id, name, system_id) VALUES (60003760, 'Jita 4 - Moon 4 - Caldari Navy Assembly Plant', 30000142)`,
+		`INSERT INTO sde_systems (system_id, name, region_id, security) VALUES (30000142, 'Jita', 10000002, 0.9)`,
+		`INSERT INTO sde_regions (region_id, name) VALUES (10000002, 'The Forge')`,
+	} {
+		if _, err := conn.ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("seed sde: %v", err)
+		}
+	}
+
+	seedItem := func(id int64, buy, sell, vol30d, flow float64, noMarket bool, stamp time.Time, beats int64) {
+		t.Helper()
+		if err := q.UpsertMarketStationStat(ctx, db.UpsertMarketStationStatParams{
+			LocationID: hub, RegionID: 10000002, TypeID: id,
+			BestSell: sell, BestBuy: buy, SellOrders: 6, BuyOrders: 6,
+			SellVolume: 1000, BuyVolume: 1000, UpdatedAt: stamp,
+		}); err != nil {
+			t.Fatalf("seed station stat %d: %v", id, err)
+		}
+		seedScannerVolume(t, conn, q, 10000002, id, 100)
+		if _, err := conn.ExecContext(ctx, `UPDATE market_region_stats SET volatility_30d = $1 WHERE region_id = 10000002 AND type_id = $2`, vol30d, id); err != nil {
+			t.Fatalf("seed vol %d: %v", id, err)
+		}
+		if _, err := conn.ExecContext(ctx, `INSERT INTO market_item_prices (
+			region_id, type_id, buy, sell, mark, raw_best_buy, raw_best_sell,
+			h_sell, h_buy, h_mid, flow_alpha, sell_trust, buy_trust,
+			sell_near_orders, buy_near_orders, daily_volume_14d, confidence, source, updated_at,
+			ask, bid, ask_best, bid_best, ask_near_vol, bid_near_vol, bid_near_orders, no_market
+		) VALUES (
+			10000002, $1, $2, $3, $3, $2, $3,
+			$3, $2, $3, $4, 0.8, 0.8,
+			5, 5, 100, 'high', 'region_microstructure', $5,
+			$3, $2, $3, $2, 1000, 1000, 5, $6
+		)`, id, buy, sell, flow, stamp, noMarket); err != nil {
+			t.Fatalf("seed price %d: %v", id, err)
+		}
+		if _, err := conn.ExecContext(ctx, `INSERT INTO market_station_heat (location_id, region_id, type_id, is_buy_order, beats_12h, computed_at) VALUES ($1, 10000002, $2, 0, $3, $4)`, hub, id, beats, stamp); err != nil {
+			t.Fatalf("seed heat %d: %v", id, err)
+		}
+	}
+
+	seedItem(6001, 100, 120, 2.0, 0.50, false, now, 3)
+	seedItem(6002, 100, 150, 25.0, 0.15, false, now, 25)
+	seedItem(6003, 100, 200, 2.0, 0.50, false, stale, 0)
+	seedItem(6004, 100, 200, 2.0, 0.50, true, now, 0)
+
+	vCalm := scanner.BuildView(ctx, app, url.Values{"sort": {"calm"}})
+	if len(vCalm.Rows) != 2 || vCalm.Rows[0].TypeID != 6001 || vCalm.Rows[1].TypeID != 6002 {
+		t.Fatalf("sort=calm rows = %+v, want [6001, 6002]", vCalm.Rows)
+	}
+	if vCalm.Rows[0].Competition12h != "3" || vCalm.Rows[0].CompTier != "low" {
+		t.Errorf("calm row competition = %q (%s), want 3 (low)", vCalm.Rows[0].Competition12h, vCalm.Rows[0].CompTier)
+	}
+	if vCalm.Rows[1].FlowBadge != "Buy-dump heavy" || vCalm.Rows[1].CompTier != "high" {
+		t.Errorf("wild row badges = flow=%q comp=%s, want Buy-dump heavy / high", vCalm.Rows[1].FlowBadge, vCalm.Rows[1].CompTier)
+	}
+
+	vSpread := scanner.BuildView(ctx, app, url.Values{"sort": {"spread"}})
+	if len(vSpread.Rows) != 2 || vSpread.Rows[0].TypeID != 6002 {
+		t.Fatalf("sort=spread top = %+v, want 6002 first", vSpread.Rows)
 	}
 }

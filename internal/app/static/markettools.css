@@ -89,7 +89,6 @@
 .sc-region { padding: 0.1rem 0.55rem; border: 1px solid var(--sel-edge); border-radius: var(--r-xs); background: var(--sel-bg); color: var(--text-bright); font-size: var(--fs-sm); }
 .sc-meta { flex: 1 1 18rem; min-width: 0; color: var(--muted); font-size: var(--fs-sm); }
 .sc-age { color: var(--muted-2); }
-.sc-csv { margin-left: auto; }
 
 .sc-table th { white-space: normal; vertical-align: bottom; line-height: 1.2; }
 .sc-table th, .sc-table td { padding-inline: 0.45rem; }

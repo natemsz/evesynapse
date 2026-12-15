@@ -8,12 +8,11 @@
 {{if .MarketTradefinder}}
 {{$s := .MarketTradefinder}}
 <div class="l-page">
-<div class="l-head">
-  <p class="prose">Items that are cheap to buy in one region and sell for more in another. A route buys at the best sell in the first region and sells at the best sell or the best buy in the second, from the latest sweep of each region.</p>
+<div class="l-head l-root">
+  {{with $s.Selector}}<div class="l-head-pick">{{template "charselectormulti" .}}</div>{{end}}
+  <p class="l-head-sum">Items that are cheap to buy in one region and sell for more in another. A route buys at the best sell in the first region and sells at the best sell or the best buy in the second, from the latest sweep of each region.</p>
   {{if and $s.HasData $s.Rows (not $s.SameRegion)}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">Export CSV</a></div>{{end}}
 </div>
-
-{{with $s.Selector}}<div class="l-head-pick">{{template "charselectormulti" .}}</div>{{end}}
 
 <form method="get" action="/market/tradefinder/" class="l-panel l-focus mk-filters" data-auto-submit>
   <div class="region-pick"><span class="field-label">Buy in</span>{{template "regionselector" $s.OriginPicker}}</div>

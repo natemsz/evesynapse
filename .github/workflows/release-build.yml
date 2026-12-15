@@ -50,7 +50,7 @@ jobs:
       publish: ${{ steps.decide.outputs.publish }}
       released: ${{ steps.decide.outputs.released }}
     env:
-      FORGEJO_API: https://natems.dev/api/v1/repos/EveSynapse/evesynapse
+      FORGEJO_API: https://forge.natems.dev/api/v1/repos/EveSynapse/evesynapse
       FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
     steps:
       - name: Check out the source
@@ -137,7 +137,7 @@ jobs:
           HOW="evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers)"
           if [ "$VERSION" != "${VERSION%%-*}" ]; then HOW="evesynapse -update -dev"; fi
           printf 'Automated build of EveSynapse v%s. Update with: %s.\n' "$VERSION" "$HOW" > release-notes.md
-          printf 'If this is your first install, use the [EveSynapse Installer](https://natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://natems.dev/EveSynapse/evesynapse/wiki/Installation).\n' >> release-notes.md
+          printf 'If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).\n' >> release-notes.md
           python3 - <<'PYEOF'
           import json, os, re, urllib.request
 
@@ -279,7 +279,7 @@ jobs:
           go run ./cmd/releasesign openssh -out "$RUNNER_TEMP/release-key"
           printf 'nate@evesynapse.app %s\n' "$(cat "$RUNNER_TEMP/release-key.pub")" > "$RUNNER_TEMP/allowed-signers"
           git config gpg.ssh.allowedSignersFile "$RUNNER_TEMP/allowed-signers"
-          FORGEJO_GIT="https://natems.dev/EveSynapse/evesynapse.git"
+          FORGEJO_GIT="https://forge.natems.dev/EveSynapse/evesynapse.git"
           if git ls-remote --exit-code "$FORGEJO_GIT" "refs/tags/v$VERSION" >/dev/null 2>&1; then
             git fetch "$FORGEJO_GIT" "refs/tags/v$VERSION:refs/tags/v$VERSION"
             if [ "$(git cat-file -t "v$VERSION")" = "tag" ] && [ "$(git rev-list -n 1 "v$VERSION")" = "$GITHUB_SHA" ] && git tag -v "v$VERSION" >/dev/null 2>&1; then
@@ -295,7 +295,7 @@ jobs:
           git config user.signingkey "$RUNNER_TEMP/release-key"
           git tag -s "v$VERSION" -m "EveSynapse v$VERSION" "$GITHUB_SHA"
           git tag -v "v$VERSION"
-          git -c "http.https://natems.dev/.extraheader=Authorization: token $FORGEJO_TOKEN" push "$FORGEJO_GIT" "refs/tags/v$VERSION"
+          git -c "http.https://forge.natems.dev/.extraheader=Authorization: token $FORGEJO_TOKEN" push "$FORGEJO_GIT" "refs/tags/v$VERSION"
       - name: Publish the release
         env:
           RESUME_RELEASE_ID: ${{ steps.decide.outputs.release_id }}
@@ -589,8 +589,8 @@ jobs:
     continue-on-error: true
     env:
       VERSION: ${{ needs.release.outputs.version }}
-      FORGEJO_API: https://natems.dev/api/v1/repos/EveSynapse/evesynapse
-      FORGEJO_GIT: https://natems.dev/EveSynapse/evesynapse.git
+      FORGEJO_API: https://forge.natems.dev/api/v1/repos/EveSynapse/evesynapse
+      FORGEJO_GIT: https://forge.natems.dev/EveSynapse/evesynapse.git
       FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
     steps:
       - name: Fetch the built files
@@ -604,7 +604,7 @@ jobs:
             echo "Development build $VERSION; skipping changelog update."
             exit 0
           fi
-          AUTH_CFG="http.https://natems.dev/.extraheader=Authorization: token $FORGEJO_TOKEN"
+          AUTH_CFG="http.https://forge.natems.dev/.extraheader=Authorization: token $FORGEJO_TOKEN"
           git -c "$AUTH_CFG" clone --depth=5 --branch main "$FORGEJO_GIT" repo
           cd repo
           if grep -qF "## [v$VERSION]" CHANGELOG.md; then

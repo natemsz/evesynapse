@@ -929,7 +929,7 @@ func (c *cycleState) refreshPublicData(ctx context.Context, characters []db.Char
 		return app.refreshAbyssalWants(ctx)
 	})
 	c.pass("scoring abyssal items", func() (int, bool) {
-		return app.scoreAbyssalItems(ctx), false
+		return app.scoreAbyssalItemsWithin(ctx, abyssalScoreBudgetPerCycle), false
 	})
 	clock.mark("abyssal scoring", time.Now())
 

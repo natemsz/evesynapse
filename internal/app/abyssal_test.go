@@ -699,3 +699,124 @@ func TestAbyssalRecreationCostReachability(t *testing.T) {
 		t.Fatalf("recreation cost = %.2f ISK, want >= 87M (T1 path must be rejected)", cost)
 	}
 }
+
+// TestAbyssalInventoryDueScoring verifies issue #903: inventory-only
+// abyssals refresh on the daily interval behind unscored and live-listed
+// items, items present in both live listings and assets are not returned
+// twice, and departed non-inventory items stay frozen.
+func TestAbyssalInventoryDueScoring(t *testing.T) {
+	ctx := context.Background()
+	app, _, q := buildCorpTestApp(t, &countingTransport{})
+	exec := func(stmt string, args ...any) {
+		t.Helper()
+		if _, err := app.db.ExecContext(ctx, stmt, args...); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	scored4h := now.Add(-4 * time.Hour)
+	scored25h := now.Add(-25 * time.Hour)
+
+	// 1001: unscored (prio 0)
+	// 1002: live-listed, scored 4h ago (prio 1)
+	// 1003: inventory-only, scored 4h ago (NOT due yet; < 24h)
+	// 1004: inventory-only, scored 25h ago (prio 2)
+	// 1005: BOTH live-listed AND in inventory, scored 25h ago (prio 1, once only)
+	// 1006: departed historical sighting, NOT in inventory, scored 25h ago (frozen)
+	exec(`INSERT INTO abyssal_items (item_id, type_id, source_type_id, mutator_type_id, family, attributes, fetched_at, first_seen_at, last_seen_at, scored_at) VALUES
+		(1001, 47740, 30001, 47735, 'dda', '{}'::jsonb, $1, $1, $1, NULL),
+		(1002, 47740, 30001, 47735, 'dda', '{}'::jsonb, $1, $1, $1, $2),
+		(1003, 47740, 30001, 47735, 'dda', '{}'::jsonb, $1, $1, $1, $2),
+		(1004, 47740, 30001, 47735, 'dda', '{}'::jsonb, $1, $1, $1, $3),
+		(1005, 47740, 30001, 47735, 'dda', '{}'::jsonb, $1, $1, $1, $3),
+		(1006, 47740, 30001, 47735, 'dda', '{}'::jsonb, $1, $1, $1, $3)`,
+		now.Add(-48*time.Hour), scored4h, scored25h)
+
+	exec(`INSERT INTO abyssal_sightings (contract_id, item_id, region_id, price, first_seen_at, last_seen_at, departed_at) VALUES
+		(5002, 1002, 10000002, 1e9, $1, $2, NULL),
+		(5005, 1005, 10000002, 2e9, $1, $2, NULL),
+		(5006, 1006, 10000002, 3e9, $1, $2, $2)`,
+		now.Add(-48*time.Hour), now.Add(-1*time.Hour))
+
+	exec(`INSERT INTO asset_item_values (user_id, character_id, item_id, location_id, type_id, is_abyssal, computed_at) VALUES
+		(1, 9001, 1003, 60003760, 47740, true, $1),
+		(1, 9001, 1004, 60003760, 47740, true, $1),
+		(1, 9001, 1005, 60003760, 47740, true, $1)`,
+		now)
+
+	due, err := q.ListAbyssalItemsDueScoring(ctx, db.ListAbyssalItemsDueScoringParams{
+		Cutoff:          now.Add(-abyssalRescoreAge),
+		InventoryCutoff: now.Add(-abyssalInventoryRescoreAge),
+		MaxRows:         50,
+	})
+	if err != nil {
+		t.Fatalf("ListAbyssalItemsDueScoring: %v", err)
+	}
+
+	got := make([]int64, len(due))
+	for i, r := range due {
+		got[i] = r.ItemID
+	}
+	want := []int64{1001, 1005, 1002, 1004}
+	if len(got) != len(want) {
+		t.Fatalf("due item_ids = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("due item_ids = %v, want %v", got, want)
+		}
+	}
+}
+
+func TestAbyssalScoringWallClockBudget(t *testing.T) {
+	app, _, q := buildCorpTestApp(t, &countingTransport{})
+	ctx := context.Background()
+
+	exec := func(stmt string, args ...any) {
+		t.Helper()
+		if _, err := app.db.ExecContext(ctx, stmt, args...); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	// Seed 5 unscored abyssal items with valid JSON arrays so scoreAbyssalRows
+	// updates scored_at on each item.
+	exec(`INSERT INTO abyssal_items (item_id, type_id, source_type_id, mutator_type_id, family, attributes, fetched_at, first_seen_at, last_seen_at, scored_at) VALUES
+		(2001, 47740, 30001, 47735, 'dda', '[]'::jsonb, $1, $1, $1, NULL),
+		(2002, 47740, 30001, 47735, 'dda', '[]'::jsonb, $1, $1, $1, NULL),
+		(2003, 47740, 30001, 47735, 'dda', '[]'::jsonb, $1, $1, $1, NULL),
+		(2004, 47740, 30001, 47735, 'dda', '[]'::jsonb, $1, $1, $1, NULL),
+		(2005, 47740, 30001, 47735, 'dda', '[]'::jsonb, $1, $1, $1, NULL)`,
+		now.Add(-48*time.Hour))
+
+	// Budget <= 0 runs exactly one chunk of batchSize=2.
+	if got := app.scoreAbyssalItemsAtWithin(ctx, now, 2, 0); got != 2 {
+		t.Fatalf("single-chunk pass scored %d, want 2", got)
+	}
+
+	// Positive wall-clock budget drains the remaining 3 items across 2 chunks (2 + 1).
+	if got := app.scoreAbyssalItemsAtWithin(ctx, now, 2, 10*time.Second); got != 3 {
+		t.Fatalf("budgeted drain pass scored %d, want 3", got)
+	}
+
+	// Queue is now empty.
+	due, err := q.ListAbyssalItemsDueScoring(ctx, db.ListAbyssalItemsDueScoringParams{
+		Cutoff:          now.Add(-abyssalRescoreAge),
+		InventoryCutoff: now.Add(-abyssalInventoryRescoreAge),
+		MaxRows:         50,
+	})
+	if err != nil {
+		t.Fatalf("ListAbyssalItemsDueScoring: %v", err)
+	}
+	if len(due) != 0 {
+		t.Fatalf("remaining due items = %d, want 0", len(due))
+	}
+
+	// Re-mark all 5 unscored and verify an exhausted budget stops after 1 chunk.
+	exec(`UPDATE abyssal_items SET scored_at = NULL WHERE item_id BETWEEN 2001 AND 2005`)
+	if got := app.scoreAbyssalItemsAtWithin(ctx, now, 2, time.Nanosecond); got != 2 {
+		t.Fatalf("exhausted-budget pass scored %d, want 2", got)
+	}
+}

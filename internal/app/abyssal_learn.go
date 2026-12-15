@@ -33,7 +33,7 @@ package app
 //     producing calibrated [low, high] bands instead of fixed-error
 //     multipliers.
 //   - Strictly monotone god-roll tail extrapolation above the training
-//     98th-percentile ladder anchor, bounded by recreation cost.
+//     maximum ordinary-ladder anchor (zLMax), bounded by recreation cost.
 //
 // Thin type_ids fall back to a dimensionless pooled family model (stats
 // normalized against each type_id's canonical base so cross-size power/
@@ -66,7 +66,7 @@ const (
 	abyssalLearnTrimMADs   = 4.5  // drop only extreme typos/mispastes
 	abyssalSellerShareCap  = 0.15 // max weight share any one seller may hold per type
 	abyssalTobitIters      = 3    // 0: uncensored init, 1..2: Tobit EM with expired bounds
-	abyssalExpiredWeight   = 0.45 // relative weight of right-censored expired bounds
+	abyssalExpiredWeight   = 0.85 // relative weight of right-censored expired bounds (net 0.51 with 0.6 sighting weight)
 	abyssalWallBinWidth    = 0.05 // log-price bin width (~5%) for collapsing seller walls
 )
 
@@ -471,8 +471,8 @@ type abyssalLearned struct {
 	spread      *xgoboost.Model
 	cLo         float64 // calibrated lower conformal multiplier (negative)
 	cHi         float64 // calibrated upper conformal multiplier (positive)
-	zL98        float64 // 98th percentile of training z_L
-	zRec98      float64 // 98th percentile of training z_rec
+	zLMax       float64 // highest training z_L (tree support ceiling)
+	zRecMax     float64 // highest training z_rec (tree support ceiling)
 }
 
 // PredictRawMean returns the bagged ensemble's raw log(price / M_type)
@@ -498,21 +498,20 @@ func (l *abyssalLearned) PredictRawMean(x []float64, margin float64) (float64, b
 }
 
 // predictLogRelWithTail returns the bagged ensemble's log(price / M_type)
-// prediction plus the strictly monotone god-roll tail lift past the 98th
-// training ladder and recreation-cost percentiles.
-func (l *abyssalLearned) predictLogRelWithTail(x []float64, zL, zRec, margin float64) (logRel, tailLift float64, ok bool) {
+// prediction plus the strictly monotone god-roll tail lift past the highest
+// training ordinary-ladder anchor zLMax.
+func (l *abyssalLearned) predictLogRelWithTail(x []float64, zL, margin float64) (logRel, tailLift float64, ok bool) {
 	logRel, ok = l.PredictRawMean(x, margin)
 	if !ok {
 		return 0, 0, false
 	}
-	// Strictly monotone god-roll tail extrapolation past the 98th training
-	// ladder and recreation-cost percentiles so ultra-rare officer rolls
-	// climb smoothly instead of flat-clamping at the top tree leaf.
-	if !math.IsNaN(zL) && !math.IsInf(zL, 0) && zL > l.zL98 {
-		tailLift = math.Max(tailLift, zL-l.zL98)
-	}
-	if l.Spec.HasRecZ && !math.IsNaN(zRec) && !math.IsInf(zRec, 0) && zRec > l.zRec98 {
-		tailLift = math.Max(tailLift, 0.75*(zRec-l.zRec98))
+	// Strictly monotone god-roll tail extrapolation only past the training
+	// maximum ordinary-ladder anchor zLMax so rolls beyond training support
+	// climb with real ordinary-module prices without double-counting the top
+	// 2% of training data or inflating point estimates toward expected
+	// rolling (gambling) cost.
+	if !math.IsNaN(zL) && !math.IsInf(zL, 0) && zL > l.zLMax {
+		tailLift = zL - l.zLMax
 	}
 	logRel += tailLift
 	if math.IsNaN(logRel) || math.IsInf(logRel, 0) {
@@ -522,11 +521,11 @@ func (l *abyssalLearned) predictLogRelWithTail(x []float64, zL, zRec, margin flo
 }
 
 // PredictLogRel returns the bagged ensemble's log(price / M_type) prediction
-// with strictly monotone god-roll tail extrapolation past the 98th training
-// ladder and recreation-cost percentiles. Every item is scored by the same
-// ensemble so cross-item monotonicity holds everywhere.
-func (l *abyssalLearned) PredictLogRel(x []float64, zL, zRec, margin float64) (float64, bool) {
-	logRel, _, ok := l.predictLogRelWithTail(x, zL, zRec, margin)
+// with strictly monotone god-roll tail extrapolation past the highest training
+// ordinary-ladder anchor zLMax. Every item is scored by the same ensemble so
+// cross-item monotonicity holds everywhere.
+func (l *abyssalLearned) PredictLogRel(x []float64, zL, margin float64) (float64, bool) {
+	logRel, _, ok := l.predictLogRelWithTail(x, zL, margin)
 	return logRel, ok
 }
 
@@ -537,7 +536,7 @@ func (l *abyssalLearned) Predict(x []float64, zL, zRec, margin, mType float64) (
 	if mType <= 0 {
 		return 0, 0, 0, false
 	}
-	logRel, tailLift, ok := l.predictLogRelWithTail(x, zL, zRec, margin)
+	logRel, tailLift, ok := l.predictLogRelWithTail(x, zL, margin)
 	if !ok {
 		return 0, 0, 0, false
 	}
@@ -558,11 +557,17 @@ func (l *abyssalLearned) Predict(x []float64, zL, zRec, margin, mType float64) (
 		cHi = 0.5
 	}
 	// Out-of-distribution tail extrapolation widens the likely band
-	// proportionally to how far past the training 98th percentile the
-	// item sits (asymmetric upward because rare god rolls trade with
-	// wide collector upside up toward recreation cost).
+	// proportionally to how far past training support the item sits.
+	// High recreation cost past zRecMax widens only the upper collector
+	// upside band (bounded), never the point estimate.
 	tailLo := 0.35 * tailLift
 	tailHi := 0.50 * tailLift
+	if l.Spec.HasRecZ && !math.IsNaN(zRec) && !math.IsInf(zRec, 0) && zRec > l.zRecMax {
+		recSpread := math.Min(0.25*(zRec-l.zRecMax), 0.50)
+		if recSpread > tailHi {
+			tailHi = recSpread
+		}
+	}
 	lo = val * math.Exp(cLo*s-tailLo)
 	hi = val * math.Exp(cHi*s+tailHi)
 	if lo >= val {
@@ -926,22 +931,19 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 	if len(btModels) == 0 {
 		return l
 	}
-	// Compute training-only P98 tail anchors so backtest extrapolation never leaks test.
-	var trZLs, trZRecs []weightedValue
+	// Compute training-only max z_L anchor over uncensored rows (the actual
+	// tree support ceiling) so backtest extrapolation matches production
+	// without leaking test rows or being inflated by skipped expired asks.
+	btZLMax := math.Inf(1)
+	hasBTZLMax := false
 	for _, r := range train {
-		if !math.IsNaN(r.ZL) && !math.IsInf(r.ZL, 0) {
-			trZLs = append(trZLs, weightedValue{v: r.ZL, w: r.W})
+		if r.Censored || math.IsNaN(r.ZL) || math.IsInf(r.ZL, 0) {
+			continue
 		}
-		if !math.IsNaN(r.ZRec) && !math.IsInf(r.ZRec, 0) {
-			trZRecs = append(trZRecs, weightedValue{v: r.ZRec, w: r.W})
+		if !hasBTZLMax || r.ZL > btZLMax {
+			btZLMax = r.ZL
+			hasBTZLMax = true
 		}
-	}
-	btZL98, btZRec98 := 0.0, 0.0
-	if len(trZLs) > 0 {
-		btZL98 = abyssalWeightedQuantile(trZLs, 0.98)
-	}
-	if len(trZRecs) > 0 {
-		btZRec98 = abyssalWeightedQuantile(trZRecs, 0.98)
 	}
 	predictBT := func(r abyssalLearnRow) float64 {
 		sum := 0.0
@@ -953,14 +955,10 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 			}
 		}
 		p := sum / float64(len(btModels))
-		lift := 0.0
-		if !math.IsNaN(r.ZL) && !math.IsInf(r.ZL, 0) && r.ZL > btZL98 {
-			lift = math.Max(lift, r.ZL-btZL98)
+		if !math.IsNaN(r.ZL) && !math.IsInf(r.ZL, 0) && r.ZL > btZLMax {
+			p += r.ZL - btZLMax
 		}
-		if spec.HasRecZ && !math.IsNaN(r.ZRec) && !math.IsInf(r.ZRec, 0) && r.ZRec > btZRec98 {
-			lift = math.Max(lift, 0.75*(r.ZRec-btZRec98))
-		}
-		return p + lift
+		return p
 	}
 	// Evaluate untouched forward backtest on uncensored test rows (or all test rows if all censored).
 	var errLadder, errModel, signed []weightedValue
@@ -1008,21 +1006,28 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 		}
 	}
 
-	// 98th percentile of training z_L and z_rec for monotone god-roll tail extrapolation.
-	var zls, zrecs []weightedValue
+	// Maximum uncensored training z_L and z_rec (tree support ceiling) so
+	// tail extrapolation only activates strictly outside training support
+	// and cannot be inflated by skipped overpriced expired asks.
+	l.zLMax = math.Inf(1)
+	l.zRecMax = math.Inf(1)
+	hasZLMax, hasZRecMax := false, false
 	for _, r := range rows {
+		if r.Censored {
+			continue
+		}
 		if !math.IsNaN(r.ZL) && !math.IsInf(r.ZL, 0) {
-			zls = append(zls, weightedValue{v: r.ZL, w: r.W})
+			if !hasZLMax || r.ZL > l.zLMax {
+				l.zLMax = r.ZL
+				hasZLMax = true
+			}
 		}
 		if !math.IsNaN(r.ZRec) && !math.IsInf(r.ZRec, 0) {
-			zrecs = append(zrecs, weightedValue{v: r.ZRec, w: r.W})
+			if !hasZRecMax || r.ZRec > l.zRecMax {
+				l.zRecMax = r.ZRec
+				hasZRecMax = true
+			}
 		}
-	}
-	if len(zls) > 0 {
-		l.zL98 = abyssalWeightedQuantile(zls, 0.98)
-	}
-	if len(zrecs) > 0 {
-		l.zRec98 = abyssalWeightedQuantile(zrecs, 0.98)
 	}
 
 	// Cross-fitted 5-fold seller-grouped bagging (GroupKFold by IssuerID):

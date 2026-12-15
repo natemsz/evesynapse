@@ -1,7 +1,9 @@
 package contracts
 
 import (
+	"context"
 	"encoding/json"
+	db "evesynapse/internal/db/sqlc"
 	"net/url"
 	"testing"
 	"time"
@@ -97,5 +99,32 @@ func TestSearchFiltersRollBands(t *testing.T) {
 	sp, cp := f.params(time.Now().UTC())
 	if string(sp.AbRollBands) != "{}" || string(cp.AbRollBands) != "{}" {
 		t.Error("search and count params should share the empty bands object")
+	}
+}
+
+func TestLadderBasisLabelLearnedNoDuplicate(t *testing.T) {
+	m := &mod{}
+	wantPlain := "priced by the learned stat model from clean listings and sales"
+	for _, tc := range []struct {
+		name  string
+		scope string
+		lo    int64
+		hi    int64
+	}{
+		{"perfect_hi_only", "between", 0, -1},
+		{"perfect_lo_only", "above", -1, 0},
+		{"no_rungs", "", 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := m.ladderBasisLabel(context.Background(), db.AbyssalItem{
+				MarketBasis:    "learned",
+				EstScope:       tc.scope,
+				LadderLoTypeID: tc.lo,
+				LadderHiTypeID: tc.hi,
+			})
+			if got != wantPlain {
+				t.Errorf("ladderBasisLabel = %q, want %q", got, wantPlain)
+			}
+		})
 	}
 }

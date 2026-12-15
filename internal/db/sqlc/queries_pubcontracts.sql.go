@@ -1024,7 +1024,7 @@ func (q *Queries) InsertPublicContractItemsBatch(ctx context.Context, arg Insert
 const listAbyssalCorpusByGroupNames = `-- name: ListAbyssalCorpusByGroupNames :many
 SELECT DISTINCT ON (a.item_id)
     a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.score, a.est_value, a.primary_abs,
-    a.ladder_value, a.attributes, a.scored_at,
+    a.ladder_value, a.attributes, a.scored_at, s.est_value_at_seen,
     (CASE WHEN s.contract_type = 'auction' THEN COALESCE(s.top_bid, 0) ELSE s.price END)::double precision AS price,
     s.departed_at,
     COALESCE(CASE WHEN s.depart_kind = 'vanished' AND s.sale_probe_status = 200 THEN '' ELSE s.depart_kind END, '')::text AS depart_kind,
@@ -1078,6 +1078,7 @@ type ListAbyssalCorpusByGroupNamesRow struct {
 	LadderValue     sql.NullFloat64 `json:"ladder_value"`
 	Attributes      json.RawMessage `json:"attributes"`
 	ScoredAt        sql.NullTime    `json:"scored_at"`
+	EstValueAtSeen  sql.NullFloat64 `json:"est_value_at_seen"`
 	Price           float64         `json:"price"`
 	DepartedAt      sql.NullTime    `json:"departed_at"`
 	DepartKind      string          `json:"depart_kind"`
@@ -1123,6 +1124,7 @@ func (q *Queries) ListAbyssalCorpusByGroupNames(ctx context.Context, groupNames 
 			&i.LadderValue,
 			&i.Attributes,
 			&i.ScoredAt,
+			&i.EstValueAtSeen,
 			&i.Price,
 			&i.DepartedAt,
 			&i.DepartKind,
@@ -1638,20 +1640,42 @@ live_due AS (
     WHERE a.scored_at < $2::timestamptz
     ORDER BY a.family ASC, a.scored_at ASC, a.item_id ASC
     LIMIT $1::bigint
+),
+inventory_due AS (
+    SELECT a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.attributes,
+           2 AS prio, a.family, a.scored_at
+    FROM (
+        SELECT DISTINCT item_id
+        FROM asset_item_values
+        WHERE is_abyssal
+    ) v
+    JOIN abyssal_items a ON a.item_id = v.item_id
+    WHERE a.scored_at < $3::timestamptz
+      AND NOT EXISTS (
+          SELECT 1
+          FROM abyssal_sightings s
+          WHERE s.item_id = a.item_id
+            AND s.departed_at IS NULL
+      )
+    ORDER BY a.family ASC, a.scored_at ASC, a.item_id ASC
+    LIMIT $1::bigint
 )
 SELECT item_id, type_id, source_type_id, mutator_type_id, attributes
 FROM (
     SELECT item_id, type_id, source_type_id, mutator_type_id, attributes, prio, family, scored_at FROM unscored
     UNION ALL
     SELECT item_id, type_id, source_type_id, mutator_type_id, attributes, prio, family, scored_at FROM live_due
+    UNION ALL
+    SELECT item_id, type_id, source_type_id, mutator_type_id, attributes, prio, family, scored_at FROM inventory_due
 ) d
 ORDER BY prio ASC, family ASC, scored_at ASC NULLS FIRST, item_id ASC
 LIMIT $1::bigint
 `
 
 type ListAbyssalItemsDueScoringParams struct {
-	MaxRows int64     `json:"max_rows"`
-	Cutoff  time.Time `json:"cutoff"`
+	MaxRows         int64     `json:"max_rows"`
+	Cutoff          time.Time `json:"cutoff"`
+	InventoryCutoff time.Time `json:"inventory_cutoff"`
 }
 
 type ListAbyssalItemsDueScoringRow struct {
@@ -1663,7 +1687,7 @@ type ListAbyssalItemsDueScoringRow struct {
 }
 
 func (q *Queries) ListAbyssalItemsDueScoring(ctx context.Context, arg ListAbyssalItemsDueScoringParams) ([]ListAbyssalItemsDueScoringRow, error) {
-	rows, err := q.db.Query(ctx, listAbyssalItemsDueScoring, arg.MaxRows, arg.Cutoff)
+	rows, err := q.db.Query(ctx, listAbyssalItemsDueScoring, arg.MaxRows, arg.Cutoff, arg.InventoryCutoff)
 	if err != nil {
 		return nil, err
 	}
@@ -3300,9 +3324,11 @@ func (q *Queries) NotePublicContractItemsFailure(ctx context.Context, arg NotePu
 const openAbyssalSightingsForContract = `-- name: OpenAbyssalSightingsForContract :exec
 INSERT INTO abyssal_sightings (
     item_id, contract_id, contract_type, price, region_id,
-    location_id, date_expired, first_seen_at, last_seen_at)
+    location_id, date_expired, first_seen_at, last_seen_at, est_value_at_seen)
 SELECT i.item_id, c.contract_id, c.type, c.price, c.region_id,
-    c.start_location_id, c.date_expired, c.first_seen, $2
+    c.start_location_id, c.date_expired, c.first_seen, $2,
+    CASE WHEN a.est_value > 0 AND a.scored_at IS NOT NULL AND a.scored_at < c.first_seen
+         THEN a.est_value ELSE NULL END
 FROM pub_contracts c
 JOIN pub_contract_items i ON i.contract_id = c.contract_id
 JOIN abyssal_items a ON a.item_id = i.item_id
@@ -3342,9 +3368,11 @@ func (q *Queries) PruneAbyssalItemValuesDaily(ctx context.Context, before time.T
 const refreshAbyssalSightingsForRegionCycle = `-- name: RefreshAbyssalSightingsForRegionCycle :exec
 INSERT INTO abyssal_sightings (
     item_id, contract_id, contract_type, price, region_id,
-    location_id, date_expired, first_seen_at, last_seen_at)
+    location_id, date_expired, first_seen_at, last_seen_at, est_value_at_seen)
 SELECT i.item_id, c.contract_id, c.type, c.price, c.region_id,
-    c.start_location_id, c.date_expired, c.first_seen, $3
+    c.start_location_id, c.date_expired, c.first_seen, $3,
+    CASE WHEN a.est_value > 0 AND a.scored_at IS NOT NULL AND a.scored_at < c.first_seen
+         THEN a.est_value ELSE NULL END
 FROM pub_contracts c
 JOIN pub_contract_items i ON i.contract_id = c.contract_id
 JOIN abyssal_items a ON a.item_id = i.item_id
@@ -4486,8 +4514,11 @@ func (q *Queries) UpsertAbyssalItem(ctx context.Context, arg UpsertAbyssalItemPa
 const upsertAbyssalSighting = `-- name: UpsertAbyssalSighting :exec
 INSERT INTO abyssal_sightings (
     item_id, contract_id, contract_type, price, region_id,
-    location_id, date_expired, first_seen_at, last_seen_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    location_id, date_expired, first_seen_at, last_seen_at, est_value_at_seen)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+    (SELECT a.est_value FROM abyssal_items a
+     WHERE a.item_id = $1 AND a.est_value > 0
+       AND a.scored_at IS NOT NULL AND a.scored_at < $8))
 ON CONFLICT (item_id, contract_id) DO UPDATE SET
     price        = excluded.price,
     region_id    = excluded.region_id,

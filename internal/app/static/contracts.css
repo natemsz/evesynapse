@@ -357,16 +357,16 @@
 }
 .cs-abyssal-sliders-wrap[hidden] { display: none !important; }
 
-/* The abyssal roll bands: one field per attribute, each
-   carrying its min and max slider pairs, laid on the same
-   fixed six-track rhythm as the drawer grid above it. */
+/* The abyssal roll bands: one card per attribute, carrying a unified
+   dual-thumb native range track with on-track circle variant markers
+   and a 5-point labeled stat scale underneath. */
 .cs-rollgrid {
-  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.6rem 0.9rem; margin-top: 0.65rem;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1.25rem; margin-top: 0.65rem;
 }
-.cs-rollgrid > .cs-field { grid-column: span 2; }
-/* Sliders outside the picked family's set (or carrying no
-   band) render hidden until the family pick swaps them
+.cs-rollgrid > .cs-field { grid-column: auto; }
+/* Sliders outside the picked category's set (or carrying no
+   band) render hidden until the category pick swaps them
    in; the flex field rule would otherwise beat [hidden]. */
 .cs-rollgrid > .cs-field[hidden] { display: none !important; }
 
@@ -382,98 +382,204 @@
     grid-column: 1 / -1 !important;
   }
 }
-.cs-roll-head {
-  display: flex; justify-content: space-between; align-items: baseline;
-  gap: 0.5rem; margin-bottom: 0.35rem; width: 100%;
+.cs-roll-card {
+  padding: 0.6rem 0.75rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--box-edge) 70%, transparent);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+  gap: 0.45rem;
 }
-.cs-roll-name {
+.cs-roll-head {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: 0.35rem 0.6rem; width: 100%;
+}
+.cs-roll-title {
+  display: flex; align-items: baseline; gap: 0.45rem; min-width: 0; flex: 1 1 auto;
+}
+.cs-roll-card .cs-roll-name {
   font-weight: var(--fw-display); color: var(--text-bright);
+  font-size: var(--fs-sm);
   text-transform: none; letter-spacing: normal;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .cs-roll-range {
-  font-size: var(--fs-2xs); color: var(--gold);
+  font-size: var(--fs-2xs); color: var(--muted);
   font-variant-numeric: tabular-nums; white-space: nowrap;
   letter-spacing: normal; text-transform: none;
 }
+.cs-roll-bounds {
+  display: inline-flex; align-items: center; gap: 0.3rem; flex: none;
+}
+.cs-roll-bound {
+  display: inline-flex; align-items: center; gap: 0.25rem;
+  font-size: var(--fs-2xs); text-transform: none; letter-spacing: normal;
+}
+.cs-slider-bound-label {
+  flex: none;
+  font-size: var(--fs-2xs); font-weight: var(--fw-display); text-transform: uppercase;
+  color: var(--muted); letter-spacing: 0.04em;
+}
+.cs-roll-bound input[type="number"] {
+  width: 3.35rem; flex: none; font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  padding: 0.16rem 0.2rem 0.16rem 0.35rem;
+  min-height: 1.75rem;
+  text-align: left;
+}
+.cs-roll-bound input[type="number"]::-webkit-inner-spin-button,
+.cs-roll-bound input[type="number"]::-webkit-outer-spin-button {
+  opacity: 0.25;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+  margin-left: 2px;
+}
+.cs-roll-bound input[type="number"]:hover::-webkit-inner-spin-button,
+.cs-roll-bound input[type="number"]:focus::-webkit-inner-spin-button {
+  opacity: 0.85;
+}
+.cs-roll-sep {
+  color: var(--muted); font-size: var(--fs-xs);
+}
+.cs-roll-val {
+  font-size: var(--fs-2xs); font-variant-numeric: tabular-nums;
+  color: var(--gold); letter-spacing: normal; text-transform: none;
+  white-space: nowrap;
+}
+.cs-roll-val:empty { display: none; }
 .cs-roll-track-container {
   --min: 0%;
   --max: 100%;
   position: relative; display: flex; flex-direction: column; gap: 0.35rem;
   margin-top: auto; width: 100%;
 }
-.cs-slider-row {
-  display: flex; align-items: center; gap: 0.5rem; width: 100%;
+.cs-roll-track {
+  position: relative;
+  height: 1.5rem;
+  display: flex; align-items: center;
+  margin: 0 0.45rem;
 }
-.cs-slider-bound-label {
-  flex: none; min-width: 1.8rem;
-  font-size: var(--fs-2xs); font-weight: var(--fw-display); text-transform: uppercase;
-  color: var(--muted); letter-spacing: 0.04em;
+.cs-roll-rail {
+  position: relative; width: 100%; height: 0.375rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--box-edge) 55%, var(--bg));
+  pointer-events: none;
 }
-.cs-slider-row input[type="range"] { flex: 1; min-width: 0; }
-.cs-slider-row input[type="number"] {
-  width: 4.4rem; flex: none; font-size: var(--fs-xs);
-  font-variant-numeric: tabular-nums;
-  padding: 0.2rem 0.25rem 0.2rem 0.5rem;
-  text-align: left;
+.cs-roll-fill {
+  position: absolute; top: 0; bottom: 0;
+  left: var(--min); right: calc(100% - var(--max));
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--gold));
 }
-.cs-slider-row input[type="number"]::-webkit-inner-spin-button,
-.cs-slider-row input[type="number"]::-webkit-outer-spin-button {
-  opacity: 0.25;
-  cursor: pointer;
-  transition: opacity 0.15s ease;
-  margin-left: 2px;
+/* Dual native range inputs overlaid on the shared rail.
+   Track events pass through so on-track variant circles remain clickable;
+   only the thumbs accept pointer input. WebKit and Mozilla rules stay in
+   separate blocks so neither engine drops the declaration. */
+.cs-rollslider {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  margin: 0; padding: 0;
+  appearance: none; -webkit-appearance: none;
+  background: transparent;
+  border: 0;
+  pointer-events: none;
+  z-index: 4;
 }
-.cs-slider-row input[type="number"]:hover::-webkit-inner-spin-button,
-.cs-slider-row input[type="number"]:focus::-webkit-inner-spin-button {
-  opacity: 0.85;
+.cs-rollslider.is-front { z-index: 5; }
+.cs-rollslider:focus { outline: none; }
+.cs-rollslider::-webkit-slider-runnable-track {
+  height: 0.375rem;
+  background: transparent;
+  border: 0;
 }
-.cs-roll-val {
-  flex: none; min-width: 4.2rem; text-align: right;
-  font-size: var(--fs-xs); font-variant-numeric: tabular-nums;
-  color: var(--text); letter-spacing: normal; text-transform: none;
+.cs-rollslider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 0.95rem; height: 0.95rem;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 2px solid var(--bg);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 80%, #fff), 0 1px 4px rgba(0, 0, 0, 0.7);
+  margin-top: -0.2875rem;
+  cursor: ew-resize;
+  pointer-events: auto;
+  transition: transform 0.1s ease, background 0.1s ease;
 }
+.cs-rollslider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+  background: var(--text-bright);
+}
+.cs-rollslider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.cs-rollslider::-moz-range-track {
+  height: 0.375rem;
+  background: transparent;
+  border: 0;
+}
+.cs-rollslider::-moz-range-thumb {
+  width: 0.95rem; height: 0.95rem;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 2px solid var(--bg);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 80%, #fff), 0 1px 4px rgba(0, 0, 0, 0.7);
+  cursor: ew-resize;
+  pointer-events: auto;
+  transition: transform 0.1s ease, background 0.1s ease;
+}
+.cs-rollslider::-moz-range-thumb:hover {
+  transform: scale(1.15);
+  background: var(--text-bright);
+}
+.cs-rollslider:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+/* Non-mutated module variant circles sitting directly on the slider track.
+   Markers inside the active range use a darkening/contrast/desaturation
+   visual filter so their ring stays clearly legible against the fill bar. */
 .cs-roll-marks {
-  position: relative; width: calc(100% - 1.8rem - 4.4rem - 4.2rem - 1.5rem);
-  margin-left: calc(1.8rem + 0.5rem);
-  height: 0.55rem; margin-bottom: -0.2rem;
+  position: absolute; inset: 0;
+  pointer-events: none;
+  z-index: 3;
 }
 .cs-roll-mark {
   position: absolute; top: 50%; transform: translate(-50%, -50%);
-  background: none; border: none; padding: 0; margin: 0;
-  cursor: pointer; z-index: 2;
+  background: none; border: none; padding: 0.25rem; margin: 0;
+  cursor: pointer; pointer-events: auto; z-index: 3;
   display: flex; align-items: center; justify-content: center;
 }
-.cs-roll-mark-wick {
-  position: absolute; top: 50%; left: 50%;
-  transform: translateX(-50%);
-  width: 1px; height: 1.15rem;
-  background: color-mix(in srgb, var(--accent) 45%, rgba(255, 255, 255, 0.35));
-  pointer-events: none; opacity: 0.45; z-index: 1;
-  transition: opacity 0.1s ease, background 0.1s ease, height 0.1s ease;
+.cs-roll-mark:hover,
+.cs-roll-mark:focus-visible { z-index: 6; }
+.cs-roll-mark:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+  border-radius: 50%;
 }
 .cs-roll-mark-pip {
-  display: block; width: 0.45rem; height: 0.45rem; border-radius: 50%;
-  background: #2a2018; border: 1.5px solid var(--box-edge);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
-  transition: transform 0.1s ease, border-color 0.1s ease, background 0.1s ease;
-  position: relative; z-index: 2;
+  display: block; width: 0.62rem; height: 0.62rem; border-radius: 50%;
+  background: var(--bg);
+  border: 2px solid var(--muted);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.65);
+  transition: transform 0.1s ease, border-color 0.1s ease, filter 0.1s ease;
+}
+.cs-roll-mark.is-in .cs-roll-mark-pip {
+  border-color: var(--accent);
+  background: var(--bg);
+  filter: brightness(0.75) contrast(1.35) saturate(0.72);
 }
 .cs-roll-mark:hover .cs-roll-mark-pip,
 .cs-roll-mark:focus-visible .cs-roll-mark-pip {
-  transform: scale(1.35); border-color: #ffd27a; background: #ffd27a;
-}
-.cs-roll-mark:hover .cs-roll-mark-wick,
-.cs-roll-mark:focus-visible .cs-roll-mark-wick {
-  opacity: 1; background: #ffd27a; height: 1.35rem; z-index: 3;
+  transform: scale(1.32);
+  border-color: var(--text-bright);
+  background: var(--accent);
+  filter: none;
 }
 .cs-roll-mark-tip {
-  display: none; position: absolute; bottom: calc(100% + 4px); left: 50%;
+  display: none; position: absolute; bottom: calc(100% + 2px); left: 50%;
   transform: translateX(-50%);
   background: rgba(18, 12, 8, 0.96); color: var(--text-bright);
   border: 1px solid var(--box-edge); border-radius: var(--r-xs);
   padding: 0.15rem 0.45rem; font-size: var(--fs-2xs); white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); pointer-events: none; z-index: 10;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55); pointer-events: none; z-index: 12;
   font-family: var(--font-body); text-transform: none;
   letter-spacing: normal;
 }
@@ -481,6 +587,16 @@
 .cs-roll-mark:focus-visible .cs-roll-mark-tip {
   display: block;
 }
+.cs-roll-ticks {
+  display: flex; justify-content: space-between; align-items: baseline;
+  gap: 0.25rem; padding: 0 0.2rem;
+  font-size: var(--fs-2xs); font-variant-numeric: tabular-nums;
+  color: var(--muted); letter-spacing: normal; text-transform: none;
+  user-select: none;
+}
+.cs-roll-tick { white-space: nowrap; }
+.cs-roll-tick.is-bad { color: var(--neg); }
+.cs-roll-tick.is-good { color: var(--deal); }
 
 /* ---- results: the count bar over one continuous table ---- */
 /* The count bar sits above the results panel: the match

@@ -138,10 +138,10 @@
       <p class="cs-drawer-sub">Rolls are scored 0–100 against their mutaplasmid's theoretical ceiling. {{template "abyssal-howto" "How does EveSynapse price Abyssal modules?"}} <a href="/market/abyssal/">Browse all rolled items in Abyssal Market →</a></p>
       
       <div class="cs-abyssal-primary">
-        <label class="cs-field cs-field-family">Module family
+        <label class="cs-field cs-field-family">Module category
           <select name="family">
-            <option value="">All families</option>
-            {{range $s.Families}}<option value="{{.Slug}}"{{if eq $s.Filters.AbFamily .Slug}} selected{{end}}>{{.Label}}</option>{{end}}
+            <option value="">All modules</option>
+            {{$g := ""}}{{range $s.Families}}{{if ne .Group $g}}{{if $g}}</optgroup>{{end}}{{if .Group}}<optgroup label="{{.Group}}">{{end}}{{$g = .Group}}{{end}}<option value="{{.Slug}}"{{if eq $s.Filters.AbFamily .Slug}} selected{{end}}>{{.Label}}</option>{{end}}{{if $g}}</optgroup>{{end}}
           </select></label>
         <label class="cs-field cs-field-size" data-ab-size-wrap{{if not $s.Sizes}} hidden{{end}}>Size
           <select name="module_size">
@@ -176,30 +176,34 @@
       <div class="cs-abyssal-sliders-wrap" data-ab-sliders{{if not (or $s.Filters.AbSize $s.Filters.AbSourceQ)}} hidden{{end}}>
         <p class="cs-drawer-sub">Filter rolls by stats in the mutaplasmid's range (higher is the better roll). Bands test the same contract line as the other abyssal filters. <span data-roll-hint{{if $s.Filters.AbFamily}} hidden{{end}}>Pick a module family to band any of its rolls.</span></p>
         <div class="cs-rollgrid">
-          {{range $s.RollSliders}}<div class="cs-field" data-roll-field="{{.ID}}"{{if not .Visible}} hidden{{end}}>
+          {{range $s.RollSliders}}<div class="cs-field cs-roll-card" data-roll-field="{{.ID}}"{{if not .Visible}} hidden{{end}}>
             <div class="cs-roll-head">
-              <span class="cs-roll-name">{{.Name}}</span>
-              <span class="cs-roll-range" data-roll-range="{{.ID}}">{{if .RangeText}}{{.RangeText}}{{end}}</span>
+              <div class="cs-roll-title">
+                <span class="cs-roll-name">{{.Name}}</span>
+                <span class="cs-roll-range" data-roll-range="{{.ID}}">{{if .RangeText}}{{.RangeText}}{{end}}</span>
+              </div>
+              <div class="cs-roll-bounds">
+                <label class="cs-roll-bound"><span class="cs-slider-bound-label">Min</span><input type="number" id="cs-rollmin-{{.ID}}" name="rollmin_{{.ID}}" min="0" max="100" value="{{if .MinSet}}{{.Min}}{{end}}" placeholder="0"{{if not .Visible}} disabled{{end}}></label>
+                <span class="cs-roll-val" data-readout-for="cs-rollmin-{{.ID}}"></span>
+                <span class="cs-roll-sep" aria-hidden="true">-</span>
+                <label class="cs-roll-bound"><span class="cs-slider-bound-label">Max</span><input type="number" id="cs-rollmax-{{.ID}}" name="rollmax_{{.ID}}" min="0" max="100" value="{{if .MaxSet}}{{.Max}}{{end}}" placeholder="100"{{if not .Visible}} disabled{{end}}></label>
+                <span class="cs-roll-val" data-readout-for="cs-rollmax-{{.ID}}"></span>
+              </div>
             </div>
             <div class="cs-roll-track-container" data-roll-track="{{.ID}}">
-              <div class="cs-roll-marks" data-marks-for="{{.ID}}">
-                {{range .Marks}}<button type="button" class="cs-roll-mark {{geo "l" .Percentile}}" data-pct="{{.Percentile}}" data-val="{{.Value}}" data-fmt="{{.Formatted}}" data-tooltip="{{.Label}}: {{.Formatted}}" aria-label="{{.Label}}: {{.Formatted}}">
-                  <span class="cs-roll-mark-wick"></span>
-                  <span class="cs-roll-mark-pip"></span>
-                  <span class="cs-roll-mark-tip">{{.Label}}: {{.Formatted}}</span>
-                </button>{{end}}
-              </div>
-              <div class="cs-slider-row">
-                <span class="cs-slider-bound-label">Min</span>
+              <div class="cs-roll-track">
+                <div class="cs-roll-rail" aria-hidden="true"><div class="cs-roll-fill"></div></div>
+                <div class="cs-roll-marks" data-marks-for="{{.ID}}">
+                  {{range .Marks}}<button type="button" class="cs-roll-mark {{geo "l" .Percentile}}" data-pct="{{.Percentile}}" data-val="{{.Value}}" data-fmt="{{.Formatted}}" data-tooltip="{{.Label}}: {{.Formatted}}" aria-label="{{.Label}}: {{.Formatted}}">
+                    <span class="cs-roll-mark-pip"></span>
+                    <span class="cs-roll-mark-tip">{{.Label}}: {{.Formatted}}</span>
+                  </button>{{end}}
+                </div>
                 <input type="range" class="cs-rollslider cs-rollslider-min" min="0" max="100" step="1" value="{{if .MinSet}}{{.Min}}{{else}}0{{end}}" data-slider-for="cs-rollmin-{{.ID}}" data-slider-rest="0" data-attr-id="{{.ID}}" data-role="min" aria-label="{{.Name}} minimum"{{if not .Visible}} disabled{{end}}>
-                <input type="number" id="cs-rollmin-{{.ID}}" name="rollmin_{{.ID}}" min="0" max="100" value="{{if .MinSet}}{{.Min}}{{end}}" placeholder="0"{{if not .Visible}} disabled{{end}}>
-                <span class="cs-roll-val" data-readout-for="cs-rollmin-{{.ID}}"></span>
-              </div>
-              <div class="cs-slider-row">
-                <span class="cs-slider-bound-label">Max</span>
                 <input type="range" class="cs-rollslider cs-rollslider-max" min="0" max="100" step="1" value="{{if .MaxSet}}{{.Max}}{{else}}100{{end}}" data-slider-for="cs-rollmax-{{.ID}}" data-slider-rest="100" data-attr-id="{{.ID}}" data-role="max" aria-label="{{.Name}} maximum"{{if not .Visible}} disabled{{end}}>
-                <input type="number" id="cs-rollmax-{{.ID}}" name="rollmax_{{.ID}}" min="0" max="100" value="{{if .MaxSet}}{{.Max}}{{end}}" placeholder="100"{{if not .Visible}} disabled{{end}}>
-                <span class="cs-roll-val" data-readout-for="cs-rollmax-{{.ID}}"></span>
+              </div>
+              <div class="cs-roll-ticks" data-ticks-for="{{.ID}}">
+                {{range .Ticks}}<span class="cs-roll-tick{{if .Tone}} is-{{.Tone}}{{end}}">{{.Label}}</span>{{end}}
               </div>
             </div>
           </div>{{end}}
@@ -296,14 +300,14 @@
       </td>
       <td class="cs-c3">
         <div class="cs-cell-label">{{.PriceLabel}}</div>
-        <div class="cs-cell-value">{{.Price}}</div>
+        <div class="cs-cell-value"{{if .PriceTitle}} title="{{.PriceTitle}}"{{end}}>{{.Price}}</div>
         {{if .Buyout}}<div class="cs-psub amber">Buyout: {{.Buyout}}</div>{{else if .Courier}}<div class="cs-psub gray">Collat: {{.Collateral}}</div>{{end}}
       </td>
       <td class="cs-c4" data-th="{{if .Courier}}Collateral{{else}}Cost to buy{{end}}">
-        {{if .Value}}<div class="cs-cell-value">{{.Value}}</div>{{end}}
+        {{if .Value}}<div class="cs-cell-value"{{if .ValueTitle}} title="{{.ValueTitle}}"{{end}}>{{.Value}}</div>{{end}}
         {{if .EstValue}}<div class="cs-priced">value {{.EstValue}}</div>{{end}}
         {{if .PricedText}}<div class="cs-priced">{{.PricedText}}</div>{{else if .ValueNote}}<div class="cs-priced">{{.ValueNote}}</div>{{end}}
-        {{if .Spread}}<div class="cs-spread{{if .SpreadNeg}} neg{{end}}">{{.Spread}} spread</div>{{end}}
+        {{if .Spread}}<div class="cs-spread{{if .SpreadNeg}} neg{{end}}"{{if .SpreadTitle}} title="{{.SpreadTitle}}"{{end}}>{{.Spread}} spread</div>{{end}}
       </td>
       <td class="cs-c5">
         <button type="button" class="cs-copy cs-rowcopy" data-copied-label="✓" data-copy data-copy-text="{{.CopyText}}" aria-label="Copy contract link" title="Copy contract link">⧉</button>

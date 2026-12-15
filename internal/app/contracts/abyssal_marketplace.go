@@ -182,6 +182,8 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 	estMax := iskBand(q, "est_max")
 	rollMin, rollMax := parseRollBands(q)
 	rc := app.buildAbyssalRollControls(ctx, v.Family, v.ModuleSize, rollMin, rollMax)
+	v.Family = rc.CategorySlug
+	v.Families = rc.Families
 	v.Sizes = rc.Sizes
 	v.SourceMods = rc.SourceMods
 	v.RollSliders = rc.RollSliders
@@ -189,14 +191,6 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 	rollBands := (searchFilters{AbRollMin: rollMin, AbRollMax: rollMax}).rollBandsJSON()
 	v.HasRollBands = len(rollMin) > 0 || len(rollMax) > 0
 	v.SlidersOpen = v.HasRollBands || (v.Family != "" && (len(v.Sizes) == 0 || v.ModuleSize != "" || v.SourceQ != ""))
-
-	if fams, err := app.queries.ListAbyssalFamilies(ctx); err == nil {
-		for _, fam := range fams {
-			v.Families = append(v.Families, familyOption{
-				Slug: fam, Label: abyssalFamilyLabel(fam), Selected: fam == v.Family,
-			})
-		}
-	}
 
 	sortChoices := []struct{ val, label string }{
 		{"score", "Roll score"},
@@ -260,8 +254,12 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 
 	// Removable active filter chips.
 	if v.Family != "" {
+		famLbl := rc.CategoryLabel
+		if famLbl == "" {
+			famLbl = abyssalFamilyLabel(v.Family)
+		}
 		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
-			Label:      "Family: " + abyssalFamilyLabel(v.Family),
+			Label:      "Category: " + famLbl,
 			RemoveHref: buildHref(map[string]string{"family": "", "module_size": "", "source_q": "", "page": "", "pick": ""}),
 		})
 	}
@@ -273,7 +271,7 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 	}
 	if v.SourceQ != "" {
 		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
-			Label:      "Module: " + v.SourceQ,
+			Label:      "Base: " + v.SourceQ,
 			RemoveHref: buildHref(map[string]string{"source_q": "", "page": "", "pick": ""}),
 		})
 	}
@@ -372,10 +370,21 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 		v.ContractsHref += "?" + enc
 	}
 
-	effectiveSource := searchFilters{AbFamily: v.Family, AbSize: v.ModuleSize, AbSourceQ: v.SourceQ}.effectiveSourceQ()
+	effectiveSource := searchFilters{
+		AbFamily:       v.Family,
+		AbSize:         v.ModuleSize,
+		AbSourceQ:      v.SourceQ,
+		AbTypeIDs:      rc.FilterTypeIDs,
+		AbUseSizeAsSrc: rc.UseSizeAsSrc,
+	}.effectiveSourceQ()
+	abTypeIDs := rc.FilterTypeIDs
+	if abTypeIDs == nil {
+		abTypeIDs = []int64{}
+	}
 
 	total, err := app.queries.CountAbyssalMarketplace(ctx, db.CountAbyssalMarketplaceParams{
-		AbFamily:   v.Family,
+		AbFamily:   rc.FilterFamily,
+		AbTypeIds:  abTypeIDs,
 		ItemTypeID: itemTypeID,
 		SourceQ:    effectiveSource,
 		ScoreMin:   scoreMin,
@@ -401,7 +410,8 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 
 	rows, err := app.queries.SearchAbyssalMarketplace(ctx, db.SearchAbyssalMarketplaceParams{
 		NowAt:      now,
-		AbFamily:   v.Family,
+		AbFamily:   rc.FilterFamily,
+		AbTypeIds:  abTypeIDs,
 		ItemTypeID: itemTypeID,
 		SourceQ:    effectiveSource,
 		ScoreMin:   scoreMin,

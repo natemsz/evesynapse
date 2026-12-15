@@ -4,15 +4,28 @@
 {{define "content"}}
 {{with .AbyssalMarket}}{{$v := .}}
 <div class="l-page">
-<p class="prose">Browse every rolled abyssal module in our database, listed or off market. Filter by module family, size, base module, or exact roll bands, inspect valuations, jump straight to live contracts, or find similar rolls listed now when an item is gone.<br>{{template "abyssal-howto" "How does EveSynapse price Abyssal modules?"}}</p>
+<p class="prose">Browse every rolled abyssal module in our database, listed or off market. Filter by module category, size, base module, or exact roll bands, inspect valuations, jump straight to live contracts, or find similar rolls listed now when an item is gone.<br>{{template "abyssal-howto" "How does EveSynapse price Abyssal modules?"}}</p>
+
+<div class="abm-toolbar">
+  <div class="abm-seg-group">
+    <span class="abm-seg-label" id="abm-status-lbl">Status</span>
+    <nav class="seg" aria-labelledby="abm-status-lbl">
+      {{range .StatusTabs}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+    </nav>
+  </div>
+  <div class="abm-toolbar-act">
+    {{if .ActiveChips}}<a class="btn btn-quiet small" href="{{.ClearHref}}">Reset filters</a>{{end}}
+    <a class="btn btn-quiet small" href="{{.ContractsHref}}">Open in Contract Search &#8594;</a>
+  </div>
+</div>
 
 <form method="get" action="/market/abyssal/" class="l-panel l-focus abm-form" data-ab-roll-form data-ab-unlock="family">
   {{if ne .ListedMode "all"}}<input type="hidden" name="status" value="{{.ListedMode}}">{{end}}
   <div class="abm-filters">
-    <label class="abm-f-wide"><small>Module family</small>
+    <label class="abm-f-wide"><small>Module category</small>
       <select name="family">
-        <option value="">All families</option>
-        {{range .Families}}<option value="{{.Slug}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+        <option value="">All modules</option>
+        {{$g := ""}}{{range .Families}}{{if ne .Group $g}}{{if $g}}</optgroup>{{end}}{{if .Group}}<optgroup label="{{.Group}}">{{end}}{{$g = .Group}}{{end}}<option value="{{.Slug}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}{{if $g}}</optgroup>{{end}}
       </select>
     </label>
     <label data-ab-size-wrap{{if not .Sizes}} hidden{{end}}><small>Size</small>
@@ -53,30 +66,34 @@
       <span class="abm-sliders-sub">Higher percentage is the better end of the mutaplasmid range. Click a variant marker to set a minimum.</span>
     </div>
     <div class="cs-rollgrid">
-      {{range .RollSliders}}<div class="cs-field" data-roll-field="{{.ID}}"{{if not .Visible}} hidden{{end}}>
+      {{range .RollSliders}}<div class="cs-field cs-roll-card" data-roll-field="{{.ID}}"{{if not .Visible}} hidden{{end}}>
         <div class="cs-roll-head">
-          <span class="cs-roll-name">{{.Name}}</span>
-          <span class="cs-roll-range" data-roll-range="{{.ID}}">{{if .RangeText}}{{.RangeText}}{{end}}</span>
+          <div class="cs-roll-title">
+            <span class="cs-roll-name">{{.Name}}</span>
+            <span class="cs-roll-range" data-roll-range="{{.ID}}">{{if .RangeText}}{{.RangeText}}{{end}}</span>
+          </div>
+          <div class="cs-roll-bounds">
+            <label class="cs-roll-bound"><span class="cs-slider-bound-label">Min</span><input type="number" id="cs-rollmin-{{.ID}}" name="rollmin_{{.ID}}" min="0" max="100" value="{{if .MinSet}}{{.Min}}{{end}}" placeholder="0"{{if not .Visible}} disabled{{end}}></label>
+            <span class="cs-roll-val" data-readout-for="cs-rollmin-{{.ID}}"></span>
+            <span class="cs-roll-sep" aria-hidden="true">-</span>
+            <label class="cs-roll-bound"><span class="cs-slider-bound-label">Max</span><input type="number" id="cs-rollmax-{{.ID}}" name="rollmax_{{.ID}}" min="0" max="100" value="{{if .MaxSet}}{{.Max}}{{end}}" placeholder="100"{{if not .Visible}} disabled{{end}}></label>
+            <span class="cs-roll-val" data-readout-for="cs-rollmax-{{.ID}}"></span>
+          </div>
         </div>
         <div class="cs-roll-track-container" data-roll-track="{{.ID}}">
-          <div class="cs-roll-marks" data-marks-for="{{.ID}}">
-            {{range .Marks}}<button type="button" class="cs-roll-mark {{geo "l" .Percentile}}" data-pct="{{.Percentile}}" data-val="{{.Value}}" data-fmt="{{.Formatted}}" data-tooltip="{{.Label}}: {{.Formatted}}" aria-label="{{.Label}}: {{.Formatted}}">
-              <span class="cs-roll-mark-wick"></span>
-              <span class="cs-roll-mark-pip"></span>
-              <span class="cs-roll-mark-tip">{{.Label}}: {{.Formatted}}</span>
-            </button>{{end}}
-          </div>
-          <div class="cs-slider-row">
-            <span class="cs-slider-bound-label">Min</span>
+          <div class="cs-roll-track">
+            <div class="cs-roll-rail" aria-hidden="true"><div class="cs-roll-fill"></div></div>
+            <div class="cs-roll-marks" data-marks-for="{{.ID}}">
+              {{range .Marks}}<button type="button" class="cs-roll-mark {{geo "l" .Percentile}}" data-pct="{{.Percentile}}" data-val="{{.Value}}" data-fmt="{{.Formatted}}" data-tooltip="{{.Label}}: {{.Formatted}}" aria-label="{{.Label}}: {{.Formatted}}">
+                <span class="cs-roll-mark-pip"></span>
+                <span class="cs-roll-mark-tip">{{.Label}}: {{.Formatted}}</span>
+              </button>{{end}}
+            </div>
             <input type="range" class="cs-rollslider cs-rollslider-min" min="0" max="100" step="1" value="{{if .MinSet}}{{.Min}}{{else}}0{{end}}" data-slider-for="cs-rollmin-{{.ID}}" data-slider-rest="0" data-attr-id="{{.ID}}" data-role="min" aria-label="{{.Name}} minimum"{{if not .Visible}} disabled{{end}}>
-            <input type="number" id="cs-rollmin-{{.ID}}" name="rollmin_{{.ID}}" min="0" max="100" value="{{if .MinSet}}{{.Min}}{{end}}" placeholder="0"{{if not .Visible}} disabled{{end}}>
-            <span class="cs-roll-val" data-readout-for="cs-rollmin-{{.ID}}"></span>
-          </div>
-          <div class="cs-slider-row">
-            <span class="cs-slider-bound-label">Max</span>
             <input type="range" class="cs-rollslider cs-rollslider-max" min="0" max="100" step="1" value="{{if .MaxSet}}{{.Max}}{{else}}100{{end}}" data-slider-for="cs-rollmax-{{.ID}}" data-slider-rest="100" data-attr-id="{{.ID}}" data-role="max" aria-label="{{.Name}} maximum"{{if not .Visible}} disabled{{end}}>
-            <input type="number" id="cs-rollmax-{{.ID}}" name="rollmax_{{.ID}}" min="0" max="100" value="{{if .MaxSet}}{{.Max}}{{end}}" placeholder="100"{{if not .Visible}} disabled{{end}}>
-            <span class="cs-roll-val" data-readout-for="cs-rollmax-{{.ID}}"></span>
+          </div>
+          <div class="cs-roll-ticks" data-ticks-for="{{.ID}}">
+            {{range .Ticks}}<span class="cs-roll-tick{{if .Tone}} is-{{.Tone}}{{end}}">{{.Label}}</span>{{end}}
           </div>
         </div>
       </div>{{end}}
@@ -85,19 +102,6 @@
   {{if .RollCatalogURL}}<template id="cs-roll-catalog" data-src="{{.RollCatalogURL}}"></template>{{end}}
   {{end}}
 </form>
-
-<div class="abm-toolbar">
-  <div class="abm-seg-group">
-    <span class="abm-seg-label" id="abm-status-lbl">Status</span>
-    <nav class="seg" aria-labelledby="abm-status-lbl">
-      {{range .StatusTabs}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}
-    </nav>
-  </div>
-  <div class="abm-toolbar-act">
-    {{if .ActiveChips}}<a class="btn btn-quiet small" href="{{.ClearHref}}">Reset filters</a>{{end}}
-    <a class="btn btn-quiet small" href="{{.ContractsHref}}">Open in Contract Search &#8594;</a>
-  </div>
-</div>
 
 {{if .ActiveChips}}
 <div class="abm-chips" aria-label="Active filters">

@@ -19,21 +19,21 @@ import (
 	"evesynapse/internal/logging"
 )
 
-// The roll sliders' catalog rows (every abyssal family's rollable
-// attributes with their base modules) come from a join over the
-// whole abyssal corpus and the SDE. It changes only when a new
-// family, mutaplasmid or base module is first seen, so the rows
-// are held in memory and re-read by the worker; a search render
-// never runs the join.
+// The roll sliders' catalog rows (every mutated abyssal type's rollable
+// attributes with their applicable base modules) come from a join over
+// the abyssal corpus and the SDE. It changes only when a new mutated
+// type, mutaplasmid or base module is first seen, so the rows are held
+// in memory and re-read by the worker; a search render never runs the join.
 
 // rollCatalogMaxAge is how old the held rows may get before the
 // worker reads them again.
 const rollCatalogMaxAge = 30 * time.Minute
 
 type rollCatalogRows struct {
-	mu     sync.Mutex
-	rows   []db.ListAbyssalFamilyMetaVariantsRow
-	readAt time.Time
+	mu        sync.Mutex
+	rows      []db.ListAbyssalFamilyMetaVariantsRow
+	seenTypes []db.ListAbyssalSeenTypesRow
+	readAt    time.Time
 	// payload is the slider catalog JSON the search page links to
 	// (/contracts/search/rolls.json), version its content hash.
 	payload []byte
@@ -52,34 +52,39 @@ func rollCatalogFor(q *db.Queries) *rollCatalogRows {
 	return c.(*rollCatalogRows)
 }
 
-// read runs the join and holds its rows.
+// read runs the catalog joins and holds their rows.
 func (c *rollCatalogRows) read(ctx context.Context, q *db.Queries) error {
 	rows, err := q.ListAbyssalFamilyMetaVariants(ctx)
 	if err != nil {
 		return err
 	}
+	seen, err := q.ListAbyssalSeenTypes(ctx)
+	if err != nil {
+		return err
+	}
 	c.mu.Lock()
-	c.rows, c.readAt = rows, time.Now()
+	c.rows, c.seenTypes, c.readAt = rows, seen, time.Now()
 	c.mu.Unlock()
 	return nil
 }
 
-// familyMetaVariants is the held catalog rows. Before the worker's
-// first read (a fresh start) the caller's render reads them once.
-func (app *mod) familyMetaVariants(ctx context.Context) ([]db.ListAbyssalFamilyMetaVariantsRow, error) {
+// familyMetaVariants returns the held catalog rows and distinct seen mutated
+// types. Before the worker's first read (a fresh start) the caller's render
+// reads them once.
+func (app *mod) familyMetaVariants(ctx context.Context) ([]db.ListAbyssalFamilyMetaVariantsRow, []db.ListAbyssalSeenTypesRow, error) {
 	c := rollCatalogFor(app.queries)
 	c.mu.Lock()
-	rows, held := c.rows, !c.readAt.IsZero()
+	rows, seen, held := c.rows, c.seenTypes, !c.readAt.IsZero()
 	c.mu.Unlock()
 	if held {
-		return rows, nil
+		return rows, seen, nil
 	}
 	if err := c.read(ctx, app.queries); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.rows, nil
+	return c.rows, c.seenTypes, nil
 }
 
 // refreshRollCatalog is the worker job: it re-reads the rows once
@@ -141,24 +146,224 @@ func (app *mod) handleRollCatalog(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(payload)
 }
 
-// abyssalRollControls holds the shared per-family/size/module roll filter
+type abyssalCategoryInfo struct {
+	Slug   string
+	Label  string
+	Group  string
+	Size   string
+	Mapped bool
+}
+
+var abyssalExactCategories = map[string]abyssalCategoryInfo{
+	// Electronic Warfare
+	"Abyssal Stasis Webifier":      {Slug: "stasis_webifier", Label: "Stasis Webifier", Group: "Electronic Warfare", Mapped: true},
+	"Abyssal Warp Scrambler":       {Slug: "warp_scrambler", Label: "Warp Scrambler", Group: "Electronic Warfare", Mapped: true},
+	"Abyssal Warp Disruptor":       {Slug: "warp_disruptor", Label: "Warp Disruptor", Group: "Electronic Warfare", Mapped: true},
+	"Heavy Abyssal Warp Scrambler": {Slug: "heavy_warp_scrambler", Label: "Heavy Warp Scrambler", Group: "Electronic Warfare", Mapped: true},
+	"Heavy Abyssal Warp Disruptor": {Slug: "heavy_warp_disruptor", Label: "Heavy Warp Disruptor", Group: "Electronic Warfare", Mapped: true},
+	// Weapon Upgrades
+	"Abyssal Magnetic Field Stabilizer": {Slug: "magnetic_field_stabilizer", Label: "Magnetic Field Stabilizer", Group: "Weapon Upgrades", Mapped: true},
+	"Abyssal Heat Sink":                 {Slug: "heat_sink", Label: "Heat Sink", Group: "Weapon Upgrades", Mapped: true},
+	"Abyssal Gyrostabilizer":            {Slug: "gyrostabilizer", Label: "Gyrostabilizer", Group: "Weapon Upgrades", Mapped: true},
+	"Abyssal Entropic Radiation Sink":   {Slug: "entropic_radiation_sink", Label: "Entropic Radiation Sink", Group: "Weapon Upgrades", Mapped: true},
+	"Abyssal Ballistic Control System":  {Slug: "ballistic_control_system", Label: "Ballistic Control System", Group: "Weapon Upgrades", Mapped: true},
+	"Abyssal Siege Module":              {Slug: "siege_module", Label: "Siege Module", Group: "Weapon Upgrades", Mapped: true},
+	"Abyssal Vorton Tuning System":      {Slug: "vorton_tuning_system", Label: "Vorton Tuning System", Group: "Weapon Upgrades", Mapped: true},
+	// Drone Upgrades
+	"Mutated Drone Damage Amplifier":            {Slug: "drone_damage_amplifier", Label: "Drone Damage Amplifier", Group: "Drone Upgrades", Mapped: true},
+	"Mutated Drone Link Augmentor":              {Slug: "drone_link_augmentor", Label: "Drone Link Augmentor", Group: "Drone Upgrades", Mapped: true},
+	"Mutated Drone Navigation Computer":         {Slug: "drone_navigation_computer", Label: "Drone Navigation Computer", Group: "Drone Upgrades", Mapped: true},
+	"Mutated Omnidirectional Tracking Link":     {Slug: "omnidirectional_tracking_link", Label: "Omnidirectional Tracking Link", Group: "Drone Upgrades", Mapped: true},
+	"Mutated Omnidirectional Tracking Enhancer": {Slug: "omnidirectional_tracking_enhancer", Label: "Omnidirectional Tracking Enhancer", Group: "Drone Upgrades", Mapped: true},
+	"Mutated Fighter Support Unit":              {Slug: "fighter_support_unit", Label: "Fighter Support Unit", Group: "Drone Upgrades", Mapped: true},
+	// Gas Harvesting
+	"Abyssal Gas Cloud Scoop":     {Slug: "gas_cloud_scoop", Label: "Gas Cloud Scoop", Group: "Gas Harvesting", Mapped: true},
+	"Abyssal Gas Cloud Harvester": {Slug: "gas_cloud_harvester", Label: "Gas Cloud Harvester", Group: "Gas Harvesting", Mapped: true},
+	// Mining Lasers
+	"Abyssal Mining Laser":              {Slug: "mining_laser", Label: "Mining Laser", Group: "Mining Lasers", Mapped: true},
+	"Abyssal Deep Core Mining Laser":    {Slug: "deep_core_mining_laser", Label: "Deep Core Mining Laser", Group: "Mining Lasers", Mapped: true},
+	"Abyssal Modulated Deep Core Miner": {Slug: "modulated_deep_core_miner", Label: "Modulated Deep Core Miner", Group: "Mining Lasers", Mapped: true},
+	// Strip Miners
+	"Abyssal Strip Miner":                     {Slug: "strip_miner", Label: "Strip Miner", Group: "Strip Miners", Mapped: true},
+	"Abyssal Deep Core Strip Miner":           {Slug: "deep_core_strip_miner", Label: "Deep Core Strip Miner", Group: "Strip Miners", Mapped: true},
+	"Abyssal Modulated Strip Miner":           {Slug: "modulated_strip_miner", Label: "Modulated Strip Miner", Group: "Strip Miners", Mapped: true},
+	"Abyssal Modulated Deep Core Strip Miner": {Slug: "modulated_deep_core_strip_miner", Label: "Modulated Deep Core Strip Miner", Group: "Strip Miners", Mapped: true},
+	// Ice Mining
+	"Abyssal Ice Mining Laser": {Slug: "ice_mining_laser", Label: "Ice Mining Laser", Group: "Ice Mining", Mapped: true},
+	"Abyssal Ice Harvester":    {Slug: "ice_harvester", Label: "Ice Harvester", Group: "Ice Mining", Mapped: true},
+	// Mining Drones
+	"Mutated Mining Drone":                     {Slug: "mining_drone", Label: "Mining Drone", Group: "Mining Drones", Mapped: true},
+	"Mutated Ice Harvesting Drone":             {Slug: "ice_harvesting_drone", Label: "Ice Harvesting Drone", Group: "Mining Drones", Mapped: true},
+	"Mutated 'Excavator' Mining Drone":         {Slug: "excavator_mining_drone", Label: "'Excavator' Mining Drone", Group: "Mining Drones", Mapped: true},
+	"Mutated 'Excavator' Ice Harvesting Drone": {Slug: "excavator_ice_harvesting_drone", Label: "'Excavator' Ice Harvesting Drone", Group: "Mining Drones", Mapped: true},
+	// Miscellaneous (Damage Control variants)
+	"Abyssal Damage Control":         {Slug: "damage_control", Label: "Damage Control", Group: "Miscellaneous", Size: "Regular", Mapped: true},
+	"Abyssal Assault Damage Control": {Slug: "damage_control", Label: "Damage Control", Group: "Miscellaneous", Size: "Assault", Mapped: true},
+}
+
+var abyssalSuffixCategories = []struct {
+	Suffix string
+	Slug   string
+	Label  string
+	Group  string
+}{
+	// Shield (more specific suffixes first)
+	{" Abyssal Ancillary Shield Booster", "ancillary_shield_booster", "Ancillary Shield Booster", "Shield"},
+	{" Abyssal Shield Booster", "shield_booster", "Shield Booster", "Shield"},
+	{" Abyssal Shield Extender", "shield_extender", "Shield Extender", "Shield"},
+	// Armor (more specific suffixes first)
+	{" Abyssal Ancillary Armor Repairer", "ancillary_armor_repairer", "Ancillary Armor Repairer", "Armor"},
+	{" Abyssal Remote Armor Repairer", "remote_armor_repairer", "Remote Armor Repairer", "Armor"},
+	{" Abyssal Armor Repairer", "armor_repairer", "Armor Repairer", "Armor"},
+	{" Abyssal Armor Plates", "armor_plates", "Armor Plates", "Armor"},
+	// Propulsion
+	{" Abyssal Afterburner", "afterburner", "Afterburner", "Propulsion"},
+	{" Abyssal Microwarpdrive", "microwarpdrive", "Microwarpdrive", "Propulsion"},
+	// Engineering
+	{" Abyssal Energy Neutralizer", "energy_neutralizer", "Energy Neutralizer", "Engineering"},
+	{" Abyssal Energy Nosferatu", "energy_nosferatu", "Energy Nosferatu", "Engineering"},
+	{" Abyssal Cap Battery", "cap_battery", "Cap Battery", "Engineering"},
+	// Smartbombs (split by damage type)
+	{" Abyssal EMP Smartbomb", "emp_smartbomb", "EMP Smartbombs", "Miscellaneous"},
+	{" Abyssal Graviton Smartbomb", "graviton_smartbomb", "Graviton Smartbombs", "Miscellaneous"},
+	{" Abyssal Plasma Smartbomb", "plasma_smartbomb", "Plasma Smartbombs", "Miscellaneous"},
+	{" Abyssal Proton Smartbomb", "proton_smartbomb", "Proton Smartbombs", "Miscellaneous"},
+	// Combat Drones
+	{" Mutated Drone", "drones", "Drones", "Miscellaneous"},
+}
+
+var abyssalLegacySlugAliases = map[string]string{
+	"stasis_web":                 "stasis_webifier",
+	"armor_plate":                "armor_plates",
+	"armor_repair_unit":          "armor_repairer",
+	"capacitor_battery":          "cap_battery",
+	"combat_drone":               "drones",
+	"drone_damage_modules":       "drone_damage_amplifier",
+	"drone_control_range_module": "drone_link_augmentor",
+	"drone_tracking_enhancer":    "omnidirectional_tracking_enhancer",
+	"drone_tracking_modules":     "omnidirectional_tracking_link",
+	"gas_cloud_harvesters":       "gas_cloud_harvester",
+	"gas_cloud_scoops":           "gas_cloud_scoop",
+	"vorton_projector_upgrade":   "vorton_tuning_system",
+}
+
+var abyssalCategoryGroupOrder = map[string]int{
+	"Electronic Warfare": 1,
+	"Weapon Upgrades":    2,
+	"Drone Upgrades":     3,
+	"Shield":             4,
+	"Armor":              5,
+	"Propulsion":         6,
+	"Engineering":        7,
+	"Mining Lasers":      8,
+	"Strip Miners":       9,
+	"Ice Mining":         10,
+	"Gas Harvesting":     11,
+	"Mining Drones":      12,
+	"Miscellaneous":      13,
+}
+
+var abyssalSizeOrder = map[string]int{
+	"Small": 1, "Light": 1, "Regular": 1, "1MN": 1, "5MN": 1,
+	"Medium": 2, "Assault": 2, "10MN": 2, "50MN": 2,
+	"Large": 3, "Heavy": 3, "100MN": 3, "500MN": 3,
+	"X-Large": 4, "Sentry": 4,
+	"Capital": 5, "10000MN": 5, "50000MN": 5,
+}
+
+// normalizeAbyssalCategorySlug maps old coarse single-category SDE family
+// slugs onto their current canonical category slugs so bookmarked links keep
+// working.
+func normalizeAbyssalCategorySlug(slug string) string {
+	if mapped, ok := abyssalLegacySlugAliases[slug]; ok {
+		return mapped
+	}
+	return slug
+}
+
+// abyssalCategoryForMutated classifies a mutated abyssal type name into a
+// clean UI category, group heading, and size label. Unrecognized or synthetic
+// test types fall back to their stored SDE family slug.
+func abyssalCategoryForMutated(mutatedName, sdeFamily string) abyssalCategoryInfo {
+	if info, ok := abyssalExactCategories[mutatedName]; ok {
+		return info
+	}
+	for _, sc := range abyssalSuffixCategories {
+		if prefix, ok := strings.CutSuffix(mutatedName, sc.Suffix); ok && prefix != "" {
+			return abyssalCategoryInfo{
+				Slug:   sc.Slug,
+				Label:  sc.Label,
+				Group:  sc.Group,
+				Size:   prefix,
+				Mapped: true,
+			}
+		}
+	}
+	return abyssalCategoryInfo{
+		Slug:   sdeFamily,
+		Label:  abyssalFamilyLabel(sdeFamily),
+		Mapped: false,
+	}
+}
+
+// formatRollTickVal formats an intermediate tick label on a roll slider
+// scale, rounding large non-multiplier values to whole integers so 5 labels
+// sit cleanly without crowding.
+func formatRollTickVal(v float64, unit string) string {
+	if unit != "x" && math.Abs(v) >= 100 {
+		v = math.Round(v)
+	}
+	return formatRollVal(v, unit)
+}
+
+// buildRollTicks produces 5 evenly-spaced scale points from worst (0%) to
+// best (100%) for a roll slider.
+func buildRollTicks(worst, best float64, unit string) []rollTick {
+	ticks := make([]rollTick, 5)
+	for i, pct := range []int{0, 25, 50, 75, 100} {
+		val := worst + (best-worst)*float64(pct)/100
+		var lbl, tone string
+		switch pct {
+		case 0:
+			lbl, tone = formatRollVal(worst, unit), "bad"
+		case 100:
+			lbl, tone = formatRollVal(best, unit), "good"
+		default:
+			lbl = formatRollTickVal(val, unit)
+		}
+		ticks[i] = rollTick{Pct: pct, Label: lbl, Tone: tone}
+	}
+	return ticks
+}
+
+// abyssalRollControls holds the shared per-category/size/module roll filter
 // controls used by both Contract Search and Abyssal Marketplace.
 type abyssalRollControls struct {
+	Families       []familyOption
+	CategorySlug   string
+	CategoryLabel  string
 	Sizes          []string
 	SourceMods     []string
 	RollSliders    []rollSlider
 	RollAttrNames  map[int64]string
 	RollCatalogURL string
+	FilterFamily   string
+	FilterTypeIDs  []int64
+	UseSizeAsSrc   bool
 }
 
 // buildAbyssalRollControls prunes invalid attribute IDs from rollMin and
-// rollMax, computes the per-family/size variant metadata and cached JSON
-// catalog, and builds the ordered roll sliders for contracts.js.
-func (app *mod) buildAbyssalRollControls(ctx context.Context, family, size string, rollMin, rollMax map[int64]float64) abyssalRollControls {
+// rollMax, computes the per-category/size variant metadata and cached JSON
+// catalog, resolves the clean SQL filter for the chosen category/size, and
+// builds the ordered roll sliders for contracts.js.
+func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size string, rollMin, rollMax map[int64]float64) abyssalRollControls {
 	var out abyssalRollControls
+	family := normalizeAbyssalCategorySlug(rawFamily)
+	out.CategorySlug = family
+
 	rollIDs, err := app.queries.ListAbyssalRollAttributeIDs(ctx)
 	if err != nil {
-		return out
+		rollIDs = nil
 	}
 	rollable := make(map[int64]bool, len(rollIDs))
 	for _, id := range rollIDs {
@@ -175,19 +380,65 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, family, size strin
 		}
 	}
 	names := map[int64]string{}
-	if rows, err := app.queries.ListSDEAttributeTypesByIDs(ctx, rollIDs); err == nil {
-		for _, row := range rows {
-			names[row.AttributeID] = attrDisplayName(row.AttributeID, row.Name)
+	if len(rollIDs) > 0 {
+		if rows, err := app.queries.ListSDEAttributeTypesByIDs(ctx, rollIDs); err == nil {
+			for _, row := range rows {
+				names[row.AttributeID] = attrDisplayName(row.AttributeID, row.Name)
+			}
 		}
 	}
 	out.RollAttrNames = names
+
+	type catRecord struct {
+		Slug        string
+		Label       string
+		Group       string
+		Mapped      bool
+		TypeIDs     map[int64]bool
+		SizeTypeIDs map[string]map[int64]bool
+	}
+	cats := map[string]*catRecord{}
+	ensureCat := func(info abyssalCategoryInfo) *catRecord {
+		rec := cats[info.Slug]
+		if rec == nil {
+			rec = &catRecord{
+				Slug:        info.Slug,
+				Label:       info.Label,
+				Group:       info.Group,
+				Mapped:      info.Mapped,
+				TypeIDs:     map[int64]bool{},
+				SizeTypeIDs: map[string]map[int64]bool{},
+			}
+			cats[info.Slug] = rec
+		} else if info.Mapped && !rec.Mapped {
+			rec.Label = info.Label
+			rec.Group = info.Group
+			rec.Mapped = true
+		}
+		return rec
+	}
 
 	familyMeta := map[string]map[int64]*rollAttrMeta{}
 	familyMetaBySize := map[string]map[string]map[int64]*rollAttrMeta{}
 	familySizes := map[string][]string{}
 	familyModules := map[string]map[string][]string{}
 
-	if rows, err := app.familyMetaVariants(ctx); err == nil {
+	rows, seenTypes, metaErr := app.familyMetaVariants(ctx)
+	if metaErr == nil {
+		for _, st := range seenTypes {
+			info := abyssalCategoryForMutated(st.MutatedName, st.Family)
+			rec := ensureCat(info)
+			if st.MutatedTypeID > 0 {
+				rec.TypeIDs[st.MutatedTypeID] = true
+				if info.Size != "" {
+					if rec.SizeTypeIDs[info.Size] == nil {
+						rec.SizeTypeIDs[info.Size] = map[int64]bool{}
+					}
+					rec.SizeTypeIDs[info.Size][st.MutatedTypeID] = true
+				}
+			}
+		}
+
 		type varEntry struct {
 			name string
 			val  float64
@@ -199,6 +450,7 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, family, size strin
 			minMult  float64
 			maxMult  float64
 			sdeName  string
+			seenSrc  map[string]bool
 			variants []varEntry
 		}
 		accum := map[string]map[int64]*attrAccum{}
@@ -207,10 +459,27 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, family, size strin
 		familyModulesSet := map[string]map[string]map[string]bool{}
 
 		for _, r := range rows {
-			fMap := accum[r.Family]
+			info := abyssalCategoryForMutated(r.MutatedName, r.Family)
+			catSlug := info.Slug
+			rec := ensureCat(info)
+			if r.MutatedTypeID > 0 {
+				rec.TypeIDs[r.MutatedTypeID] = true
+			}
+			sz := info.Size
+			if sz == "" && !info.Mapped {
+				sz = detectModuleSize(r.SourceName)
+			}
+			if sz != "" && info.Mapped && r.MutatedTypeID > 0 {
+				if rec.SizeTypeIDs[sz] == nil {
+					rec.SizeTypeIDs[sz] = map[int64]bool{}
+				}
+				rec.SizeTypeIDs[sz][r.MutatedTypeID] = true
+			}
+
+			fMap := accum[catSlug]
 			if fMap == nil {
 				fMap = map[int64]*attrAccum{}
-				accum[r.Family] = fMap
+				accum[catSlug] = fMap
 			}
 			a := fMap[r.AttributeID]
 			if a == nil {
@@ -220,6 +489,7 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, family, size strin
 					minMult:  r.MinMult,
 					maxMult:  r.MaxMult,
 					sdeName:  r.AttrSdeName,
+					seenSrc:  map[string]bool{},
 				}
 				fMap[r.AttributeID] = a
 			}
@@ -229,22 +499,24 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, family, size strin
 			if r.MaxMult > a.maxMult {
 				a.maxMult = r.MaxMult
 			}
-			sz := detectModuleSize(r.SourceName)
-			a.variants = append(a.variants, varEntry{name: r.SourceName, val: r.BaseValue, size: sz})
+			if !a.seenSrc[r.SourceName] {
+				a.seenSrc[r.SourceName] = true
+				a.variants = append(a.variants, varEntry{name: r.SourceName, val: r.BaseValue, size: sz})
+			}
 
 			if sz != "" {
-				if familySizesSet[r.Family] == nil {
-					familySizesSet[r.Family] = map[string]bool{}
+				if familySizesSet[catSlug] == nil {
+					familySizesSet[catSlug] = map[string]bool{}
 				}
-				familySizesSet[r.Family][sz] = true
+				familySizesSet[catSlug][sz] = true
 
-				if accumBySize[r.Family] == nil {
-					accumBySize[r.Family] = map[string]map[int64]*attrAccum{}
+				if accumBySize[catSlug] == nil {
+					accumBySize[catSlug] = map[string]map[int64]*attrAccum{}
 				}
-				if accumBySize[r.Family][sz] == nil {
-					accumBySize[r.Family][sz] = map[int64]*attrAccum{}
+				if accumBySize[catSlug][sz] == nil {
+					accumBySize[catSlug][sz] = map[int64]*attrAccum{}
 				}
-				sAttr := accumBySize[r.Family][sz][r.AttributeID]
+				sAttr := accumBySize[catSlug][sz][r.AttributeID]
 				if sAttr == nil {
 					sAttr = &attrAccum{
 						unitID:   r.UnitID,
@@ -252,8 +524,9 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, family, size strin
 						minMult:  r.MinMult,
 						maxMult:  r.MaxMult,
 						sdeName:  r.AttrSdeName,
+						seenSrc:  map[string]bool{},
 					}
-					accumBySize[r.Family][sz][r.AttributeID] = sAttr
+					accumBySize[catSlug][sz][r.AttributeID] = sAttr
 				}
 				if r.MinMult < sAttr.minMult {
 					sAttr.minMult = r.MinMult
@@ -261,16 +534,19 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, family, size strin
 				if r.MaxMult > sAttr.maxMult {
 					sAttr.maxMult = r.MaxMult
 				}
-				sAttr.variants = append(sAttr.variants, varEntry{name: r.SourceName, val: r.BaseValue, size: sz})
+				if !sAttr.seenSrc[r.SourceName] {
+					sAttr.seenSrc[r.SourceName] = true
+					sAttr.variants = append(sAttr.variants, varEntry{name: r.SourceName, val: r.BaseValue, size: sz})
+				}
 			}
 
-			if familyModulesSet[r.Family] == nil {
-				familyModulesSet[r.Family] = map[string]map[string]bool{}
+			if familyModulesSet[catSlug] == nil {
+				familyModulesSet[catSlug] = map[string]map[string]bool{}
 			}
-			if familyModulesSet[r.Family][sz] == nil {
-				familyModulesSet[r.Family][sz] = map[string]bool{}
+			if familyModulesSet[catSlug][sz] == nil {
+				familyModulesSet[catSlug][sz] = map[string]bool{}
 			}
-			familyModulesSet[r.Family][sz][r.SourceName] = true
+			familyModulesSet[catSlug][sz][r.SourceName] = true
 		}
 
 		buildMetaFromAccum := func(attrID int64, a *attrAccum) *rollAttrMeta {
@@ -354,11 +630,8 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, family, size strin
 				HighGood:  a.highGood,
 				RangeText: rangeText,
 				Marks:     marks,
+				Ticks:     buildRollTicks(worst, best, unit),
 			}
-		}
-
-		sizeOrder := map[string]int{
-			"Small": 1, "Medium": 2, "Large": 3, "X-Large": 4, "Capital": 5,
 		}
 
 		for fam, aMap := range accum {
@@ -387,7 +660,7 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, family, size strin
 					sizes = append(sizes, sz)
 				}
 				sort.Slice(sizes, func(i, j int) bool {
-					ri, rj := sizeOrder[sizes[i]], sizeOrder[sizes[j]]
+					ri, rj := abyssalSizeOrder[sizes[i]], abyssalSizeOrder[sizes[j]]
 					if ri != rj {
 						return ri < rj
 					}
@@ -408,6 +681,100 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, family, size strin
 				}
 			}
 		}
+	}
+
+	// Build sorted family dropdown options from seen categories (grouped by
+	// category heading when real EVE modules are present).
+	catList := make([]*catRecord, 0, len(cats))
+	for _, rec := range cats {
+		catList = append(catList, rec)
+	}
+	sort.Slice(catList, func(i, j int) bool {
+		gi := abyssalCategoryGroupOrder[catList[i].Group]
+		gj := abyssalCategoryGroupOrder[catList[j].Group]
+		if gi == 0 {
+			gi = 99
+		}
+		if gj == 0 {
+			gj = 99
+		}
+		if gi != gj {
+			return gi < gj
+		}
+		if catList[i].Group != catList[j].Group {
+			return catList[i].Group < catList[j].Group
+		}
+		return catList[i].Label < catList[j].Label
+	})
+	for _, rec := range catList {
+		out.Families = append(out.Families, familyOption{
+			Slug:     rec.Slug,
+			Label:    rec.Label,
+			Group:    rec.Group,
+			Selected: rec.Slug == family,
+		})
+	}
+
+	// Resolve category label and SQL filter for the chosen category + size.
+	if rec := cats[family]; rec != nil {
+		out.CategoryLabel = rec.Label
+		if rec.Mapped {
+			var srcMap map[int64]bool
+			if size != "" && len(rec.SizeTypeIDs[size]) > 0 {
+				srcMap = rec.SizeTypeIDs[size]
+			} else {
+				srcMap = rec.TypeIDs
+			}
+			for tid := range srcMap {
+				out.FilterTypeIDs = append(out.FilterTypeIDs, tid)
+			}
+			slices.Sort(out.FilterTypeIDs)
+		} else {
+			out.FilterFamily = family
+			out.UseSizeAsSrc = size != ""
+		}
+	} else if rawFamily != "" {
+		// Unrecognized or legacy multi-category slug (e.g. propulsion_module).
+		out.CategoryLabel = abyssalFamilyLabel(rawFamily)
+		out.FilterFamily = rawFamily
+		out.UseSizeAsSrc = size != ""
+	}
+
+	// Group rollable attributes per clean category, keeping heaviest scoring
+	// weight first.
+	type attrWeight struct {
+		id     int64
+		weight float64
+	}
+	byCatWeight := map[string]map[int64]float64{}
+	if attrRows, err := app.queries.ListAbyssalFamilyRollAttributesAll(ctx); err == nil {
+		for _, row := range attrRows {
+			info := abyssalCategoryForMutated(row.MutatedName, row.Family)
+			if byCatWeight[info.Slug] == nil {
+				byCatWeight[info.Slug] = map[int64]float64{}
+			}
+			if prev, ok := byCatWeight[info.Slug][row.AttributeID]; !ok || row.Weight > prev {
+				byCatWeight[info.Slug][row.AttributeID] = row.Weight
+			}
+		}
+	}
+	byFamily := map[string][]int64{}
+	for slug, wMap := range byCatWeight {
+		list := make([]attrWeight, 0, len(wMap))
+		for id, w := range wMap {
+			list = append(list, attrWeight{id: id, weight: w})
+		}
+		sort.Slice(list, func(i, j int) bool {
+			if list[i].weight != list[j].weight {
+				return list[i].weight > list[j].weight
+			}
+			return list[i].id < list[j].id
+		})
+		ids := make([]int64, len(list))
+		for i, aw := range list {
+			ids[i] = aw.id
+		}
+		byFamily[slug] = ids
 	}
 
 	sliderFor := func(id int64) rollSlider {
@@ -438,16 +805,11 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, family, size strin
 			s.HighGood = meta.HighGood
 			s.RangeText = meta.RangeText
 			s.Marks = meta.Marks
+			s.Ticks = meta.Ticks
 		}
 		return s
 	}
 
-	byFamily := map[string][]int64{}
-	if rows, err := app.queries.ListAbyssalFamilyRollAttributesAll(ctx); err == nil {
-		for _, row := range rows {
-			byFamily[row.Family] = append(byFamily[row.Family], row.AttributeID)
-		}
-	}
 	famSlugs := make([]string, 0, len(byFamily))
 	for slug := range byFamily {
 		famSlugs = append(famSlugs, slug)
@@ -503,7 +865,7 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, family, size strin
 
 	famAttrs := byFamily[family]
 	if family != "" && famAttrs == nil {
-		if rows, err := app.queries.ListAbyssalFamilyRollAttributes(ctx, family); err == nil {
+		if rows, err := app.queries.ListAbyssalFamilyRollAttributes(ctx, rawFamily); err == nil {
 			for _, row := range rows {
 				famAttrs = append(famAttrs, row.AttributeID)
 			}

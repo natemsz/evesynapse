@@ -102,17 +102,21 @@ type searchFilters struct {
 	ExcludeMulti      bool
 	SecMin            float64
 	// Abyssal filters (schema 057): all off unless AbActive.
-	AbActive   bool
-	AbFamily   string
-	AbSize     string
-	AbScoreMin float64 // -1 off, else 0..1
-	AbQuality  string  // "" | "75" | "90": the "one roll at least" preset, a score floor
-	AbSourceQ  string
-	AbEstMin   float64
-	AbEstMax   float64
-	AbAttrKey  string  // attribute id as text, "" off
-	AbAttrMin  float64 // one named roll's percentile floor (URL-only)
-	AbPosMin   float64 // -1 off, else 0..1: the primary roll's percentile floor
+	AbActive       bool
+	AbFamily       string
+	AbFamilyLabel  string
+	AbSQLFamily    string
+	AbTypeIDs      []int64
+	AbUseSizeAsSrc bool
+	AbSize         string
+	AbScoreMin     float64 // -1 off, else 0..1
+	AbQuality      string  // "" | "75" | "90": the "one roll at least" preset, a score floor
+	AbSourceQ      string
+	AbEstMin       float64
+	AbEstMax       float64
+	AbAttrKey      string  // attribute id as text, "" off
+	AbAttrMin      float64 // one named roll's percentile floor (URL-only)
+	AbPosMin       float64 // -1 off, else 0..1: the primary roll's percentile floor
 	// Roll slider bands: per-attribute percentile bounds
 	// (0..1 fractions) from the drawer's rollmin_<id> /
 	// rollmax_<id> inputs. A side is present only when its
@@ -437,7 +441,7 @@ func (f searchFilters) params(now time.Time) (sp db.SearchPublicContractsParams,
 		BpActive:      f.BPActive, BpMode: f.BPMode, MeMin: f.MEMin, TeMin: f.TEMin, RunsMin: f.RunsMin,
 		IssuedAfter: issuedAfter, ExpiringBefore: expiringBefore, DealsOnly: f.DealsOnly,
 		ExcludeUndockable: f.ExcludeUndockable, ExcludeMulti: f.ExcludeMulti, SecMin: f.SecMin,
-		AbyssalActive: f.AbActive, AbFamily: f.AbFamily, AbScoreMin: f.AbScoreMin,
+		AbyssalActive: f.AbActive, AbFamily: f.AbSQLFamily, AbTypeIds: f.AbTypeIDs, AbScoreMin: f.AbScoreMin,
 		AbSourceQ: f.effectiveSourceQ(), AbEstMin: f.AbEstMin, AbEstMax: f.AbEstMax,
 		AbAttrKey: f.AbAttrKey, AbAttrMin: f.AbAttrMin, AbPosMin: f.AbPosMin,
 		AbRollBands: f.rollBandsJSON(),
@@ -448,6 +452,9 @@ func (f searchFilters) params(now time.Time) (sp db.SearchPublicContractsParams,
 	}
 	if sp.RegionIds == nil {
 		sp.RegionIds = []int64{}
+	}
+	if sp.AbTypeIds == nil {
+		sp.AbTypeIds = []int64{}
 	}
 	cp = db.CountPublicContractsSearchParams{
 		Types: sp.Types, RegionIds: sp.RegionIds, TitleQ: sp.TitleQ,
@@ -460,7 +467,7 @@ func (f searchFilters) params(now time.Time) (sp db.SearchPublicContractsParams,
 		BpActive:      sp.BpActive, BpMode: sp.BpMode, MeMin: sp.MeMin, TeMin: sp.TeMin, RunsMin: sp.RunsMin,
 		IssuedAfter: sp.IssuedAfter, ExpiringBefore: sp.ExpiringBefore, DealsOnly: sp.DealsOnly,
 		ExcludeUndockable: sp.ExcludeUndockable, ExcludeMulti: sp.ExcludeMulti, SecMin: sp.SecMin,
-		AbyssalActive: sp.AbyssalActive, AbFamily: sp.AbFamily, AbScoreMin: sp.AbScoreMin,
+		AbyssalActive: sp.AbyssalActive, AbFamily: sp.AbFamily, AbTypeIds: sp.AbTypeIds, AbScoreMin: sp.AbScoreMin,
 		AbSourceQ: sp.AbSourceQ, AbEstMin: sp.AbEstMin, AbEstMax: sp.AbEstMax,
 		AbAttrKey: sp.AbAttrKey, AbAttrMin: sp.AbAttrMin, AbPosMin: sp.AbPosMin,
 		AbRollBands: sp.AbRollBands,
@@ -470,12 +477,13 @@ func (f searchFilters) params(now time.Time) (sp db.SearchPublicContractsParams,
 
 // effectiveSourceQ returns the search query string for the source module name.
 // When an explicit original module or substring is given, it is used directly;
-// when only a size is selected, standard keyword patterns are used.
+// when a mapped category already pinned mutated type IDs, size needs no name
+// match (so faction/deadspace names without size words still match).
 func (f searchFilters) effectiveSourceQ() string {
 	if f.AbSourceQ != "" {
 		return f.AbSourceQ
 	}
-	if f.AbSize == "" {
+	if f.AbSize == "" || (len(f.AbTypeIDs) > 0 && !f.AbUseSizeAsSrc) {
 		return ""
 	}
 	switch f.AbFamily {
@@ -490,7 +498,7 @@ func (f searchFilters) effectiveSourceQ() string {
 		case "Capital":
 			return "10000MN"
 		}
-	case "armor_plate":
+	case "armor_plate", "armor_plates":
 		switch f.AbSize {
 		case "Small":
 			return "100mm"
@@ -576,6 +584,26 @@ func countdownText(until time.Time, now time.Time) string {
 // with its unit: "205.00M ISK", "940 ISK".
 func formatShortISK(v float64) string {
 	return humanize.ISKCompact(v) + " ISK"
+}
+
+// formatFullISK writes a contract figure with full comma-separated precision.
+func formatFullISK(v float64) string {
+	return esi.FormatISK(v) + " ISK"
+}
+
+// isMarketBookTier reports whether an appraisal tier came from a real
+// regional/hub market order book (as opposed to abyssal, blueprint,
+// contract-history, or build-cost estimates).
+func isMarketBookTier(tier string) bool {
+	switch tier {
+	case "", module.AppraisalTierUnpriced, module.AppraisalTierAbyssal,
+		module.AppraisalTierCopyMedian, module.AppraisalTierCopyRunsEstimate,
+		module.AppraisalTierResearchMedian, module.AppraisalTierBlueprintFormula,
+		module.AppraisalTierBuildCost, module.AppraisalTierEstimate:
+		return false
+	default:
+		return true
+	}
 }
 
 // expiryText words the time until expiry for a result row:
@@ -744,7 +772,10 @@ type searchRow struct {
 	DealPct             int    // discount percent against our value, when IsDeal or IsEstimatedDeal
 	DealEvidenceNote    string // plain-English reason when IsEstimatedDeal
 	Spread              string // "+N" ISK the value beats the ask by, "-N" when it falls short, "" when none
+	SpreadTitle         string // full-precision ISK tooltip for compact Spread
 	SpreadNeg           bool   // the spread is a shortfall, painted in the negative tone
+	PriceTitle          string // full-precision ISK tooltip for compact Price
+	ValueTitle          string // full-precision ISK tooltip for compact Value
 	PricedLine          int64
 	TotalLine           int64
 	Location            module.PlaceRef
@@ -776,6 +807,7 @@ type regionOption struct {
 type familyOption struct {
 	Slug     string
 	Label    string
+	Group    string
 	Selected bool
 }
 
@@ -805,8 +837,15 @@ type rollMetaMark struct {
 	Formatted  string  `json:"fmt"`
 }
 
-// rollAttrMeta carries the range span, unit, and meta marks
-// for one attribute in a module family.
+// rollTick is one labeled scale point below a roll slider track.
+type rollTick struct {
+	Pct   int    `json:"pct"`
+	Label string `json:"label"`
+	Tone  string `json:"tone,omitempty"`
+}
+
+// rollAttrMeta carries the range span, unit, meta marks, and labeled
+// scale ticks for one attribute in a module category.
 type rollAttrMeta struct {
 	ID        int64          `json:"id"`
 	Name      string         `json:"name"`
@@ -818,6 +857,7 @@ type rollAttrMeta struct {
 	HighGood  bool           `json:"high_good"`
 	RangeText string         `json:"range_text"`
 	Marks     []rollMetaMark `json:"marks"`
+	Ticks     []rollTick     `json:"ticks,omitempty"`
 }
 
 type rollSlider struct {
@@ -836,6 +876,7 @@ type rollSlider struct {
 	HighGood  bool
 	RangeText string
 	Marks     []rollMetaMark
+	Ticks     []rollTick
 }
 
 // rollFamilyGroup is one family's entry in the roll slider
@@ -998,15 +1039,6 @@ func (app *mod) buildSearchView(ctx context.Context, q url.Values) *searchView {
 		view.Regions = append(view.Regions, regionOption{ID: rr.RegionID, Name: name, Selected: selected[rr.RegionID]})
 	}
 
-	// Abyssal filter options: the families the corpus holds,
-	// and the attributes any family scores.
-	if fams, err := app.queries.ListAbyssalFamilies(ctx); err == nil {
-		for _, fam := range fams {
-			view.Families = append(view.Families, familyOption{
-				Slug: fam, Label: abyssalFamilyLabel(fam), Selected: fam == f.AbFamily,
-			})
-		}
-	}
 	if attrIDs, err := app.queries.ListAbyssalWeightAttributeIDs(ctx); err == nil && len(attrIDs) > 0 {
 		names := map[int64]string{}
 		if rows, err := app.queries.ListSDEAttributeTypesByIDs(ctx, attrIDs); err == nil {
@@ -1024,11 +1056,15 @@ func (app *mod) buildSearchView(ctx context.Context, q url.Values) *searchView {
 		}
 	}
 
-	// Roll sliders: the attributes on offer are the ones
-	// some mutaplasmid can actually move (schema 055
-	// ranges). Bands naming anything else are pruned here,
-	// Roll band controls, shared with Abyssal Marketplace.
+	// Roll band controls and clean module categories, shared with Abyssal Marketplace.
 	rc := app.buildAbyssalRollControls(ctx, f.AbFamily, f.AbSize, f.AbRollMin, f.AbRollMax)
+	f.AbFamily = rc.CategorySlug
+	f.AbFamilyLabel = rc.CategoryLabel
+	f.AbSQLFamily = rc.FilterFamily
+	f.AbTypeIDs = rc.FilterTypeIDs
+	f.AbUseSizeAsSrc = rc.UseSizeAsSrc
+	view.Filters = f
+	view.Families = rc.Families
 	view.RollAttrNames = rc.RollAttrNames
 	view.Sizes = rc.Sizes
 	view.SourceMods = rc.SourceMods
@@ -1262,7 +1298,11 @@ func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Va
 	}
 	// Abyssal drawer.
 	if f.AbFamily != "" {
-		add("Family: "+abyssalFamilyLabel(f.AbFamily), false, map[string]string{"family": "", "module_size": "", "source_q": ""})
+		lbl := f.AbFamilyLabel
+		if lbl == "" {
+			lbl = abyssalFamilyLabel(f.AbFamily)
+		}
+		add("Family: "+lbl, false, map[string]string{"family": "", "module_size": "", "source_q": ""})
 		view.AbCount++
 	}
 	if f.AbSize != "" {
@@ -1539,7 +1579,7 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 	switch row.Type {
 	case "courier":
 		out.PriceLabel = "Reward"
-		out.Price = formatShortISK(row.Reward)
+		out.Price, out.PriceTitle = formatShortISK(row.Reward), formatFullISK(row.Reward)
 		out.Reward = formatShortISK(row.Reward)
 		out.Collateral = formatShortISK(row.Collateral)
 		out.VolumeText = fmt.Sprintf("%s m³", esi.FormatInt(int64(row.Volume)))
@@ -1550,18 +1590,18 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 	case "auction":
 		if row.BidCount > 0 {
 			out.PriceLabel = "Current Bid"
-			out.Price = formatShortISK(row.TopBid)
+			out.Price, out.PriceTitle = formatShortISK(row.TopBid), formatFullISK(row.TopBid)
 			effPrice = row.TopBid
 		} else {
 			out.PriceLabel = "Starting Price"
-			out.Price = formatShortISK(row.Price)
+			out.Price, out.PriceTitle = formatShortISK(row.Price), formatFullISK(row.Price)
 		}
 		if row.Buyout > 0 {
 			out.Buyout = formatShortISK(row.Buyout)
 		}
 	default:
 		out.PriceLabel = "Price"
-		out.Price = formatShortISK(row.Price)
+		out.Price, out.PriceTitle = formatShortISK(row.Price), formatFullISK(row.Price)
 	}
 
 	if row.PricedAt.Valid && row.TotalLines > 0 {
@@ -1584,7 +1624,7 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 			}
 		}
 		if row.PricedLines > 0 {
-			out.Value = formatShortISK(offered)
+			out.Value, out.ValueTitle = formatShortISK(offered), formatFullISK(offered)
 		}
 		out.PricedLine, out.TotalLine = row.PricedLines, row.TotalLines
 		out.PricedText = fmt.Sprintf("priced %d of %d lines", row.PricedLines, row.TotalLines)
@@ -1617,12 +1657,14 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 		}
 		if !out.Courier && costKnown && offered > cost {
 			out.Spread = "+" + formatShortISK(offered-cost)
+			out.SpreadTitle = "+" + formatFullISK(offered-cost)
 		} else if !out.Courier && costKnown && row.PricedLines > 0 && offered < cost {
 			// A shortfall shows too, in the negative
 			// tone: the value column's honesty runs both
 			// ways. (PricedLines guards the unpriced row,
 			// whose stored value is no figure at all.)
 			out.Spread = "-" + formatShortISK(cost-offered)
+			out.SpreadTitle = "-" + formatFullISK(cost-offered)
 			out.SpreadNeg = true
 		}
 	}
@@ -1630,7 +1672,7 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 		// A courier's cargo is private and never appraised;
 		// the figure in the value column is its collateral,
 		// labeled as itself.
-		out.Value = formatShortISK(row.Collateral)
+		out.Value, out.ValueTitle = formatShortISK(row.Collateral), formatFullISK(row.Collateral)
 		out.ValueNote = "collateral"
 	} else if out.Value == "" && out.PricedText == "" {
 		out.ValueNote = "Not appraised yet"
@@ -2057,14 +2099,15 @@ type detailView struct {
 	Wanted     []detailLine
 	HasWanted  bool
 
-	OfferedValue  string
-	WantValue     string
-	OfferedBuy    string // instant-flip floor at clamped buy prices
-	WantBuy       string
-	OfferedCost   string // what the offered items cost to buy now, the deal's basis
-	CoverageNote  string
-	TierMix       string
-	AppraisedNote string
+	OfferedValue    string
+	WantValue       string
+	OfferedBuy      string // instant-flip floor at real market buy orders
+	OfferedBuyLabel string // "Instant sale" or "Instant sale (market items)"
+	WantBuy         string
+	OfferedCost     string // what the offered items cost to buy now, the deal's basis
+	CoverageNote    string
+	TierMix         string
+	AppraisedNote   string
 
 	PriceLabel       string
 	Price            string
@@ -2166,7 +2209,8 @@ type panelLine struct {
 	BasisAmber bool
 	// Basis and Value are BasisText's two halves, the source's
 	// words and the figure, for the contract page's columns.
-	Basis, Value string
+	Basis, Value, ValueTitle string
+	FullValue                bool
 	// ValueNum and QtyNum are the figures behind Value and
 	// QtyText, so the page can merge repeated lines.
 	ValueNum float64
@@ -2252,7 +2296,12 @@ func mergeRepeatedLine(lines []panelLine, l panelLine) []panelLine {
 				m.QtyText = esi.FormatInt(m.QtyNum)
 				if m.Priced {
 					m.ValueNum += l.ValueNum
-					m.Value = formatShortISK(m.ValueNum)
+					m.ValueTitle = formatFullISK(m.ValueNum)
+					if m.FullValue {
+						m.Value = m.ValueTitle
+					} else {
+						m.Value = formatShortISK(m.ValueNum)
+					}
 				}
 				return lines
 			}
@@ -2300,12 +2349,16 @@ type panelView struct {
 	// The execution summary (the right card when there is
 	// no telemetry): the effective ask, our value, and the
 	// spread between them where both are honestly known.
-	SumAsking    string
-	SumValue     string // cost to buy the offered items on the market (the estimated value before that is stored)
-	SumEstValue  string // the offered items' estimated value, beside the cost to buy
-	SumSpread    string // "930.0M ISK (16.7%)", "" when not computable
-	SumSpreadNeg bool   // the spread is a shortfall, painted in the negative tone
-	CopyText     string
+	SumAsking        string
+	SumAskingTitle   string
+	SumValue         string // cost to buy the offered items on the market (the estimated value before that is stored)
+	SumValueTitle    string
+	SumEstValue      string // the offered items' estimated value, beside the cost to buy
+	SumEstValueTitle string
+	SumSpread        string // "930.0M ISK (16.7%)", "" when not computable
+	SumSpreadTitle   string
+	SumSpreadNeg     bool // the spread is a shortfall, painted in the negative tone
+	CopyText         string
 }
 
 // pinSearch is the item context of the search that led
@@ -2464,8 +2517,17 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 				pl.BasisText = module.TierLabel(l.Tier, "Forge") + ": " + formatShortISK(l.LineValueNum)
 			}
 			if pl.Priced {
-				pl.Value, pl.ValueNum = formatShortISK(l.LineValueNum), l.LineValueNum
-				pl.Basis = strings.TrimSuffix(pl.BasisText, ": "+pl.Value)
+				shortVal := formatShortISK(l.LineValueNum)
+				fullVal := formatFullISK(l.LineValueNum)
+				pl.ValueNum = l.LineValueNum
+				pl.Basis = strings.TrimSuffix(pl.BasisText, ": "+shortVal)
+				pl.ValueTitle = fullVal
+				pl.FullValue = full
+				if full {
+					pl.Value = fullVal
+				} else {
+					pl.Value = shortVal
+				}
 			} else {
 				pl.Basis = pl.BasisText
 			}
@@ -2494,7 +2556,7 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 	switch row.Type {
 	case "courier":
 		effAsk = row.Reward
-		out.SumValue = formatShortISK(row.Collateral)
+		out.SumValue, out.SumValueTitle = formatShortISK(row.Collateral), formatFullISK(row.Collateral)
 	case "auction":
 		if dv.HasTopBid {
 			effAsk = dv.TopBidNum
@@ -2528,14 +2590,14 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 		}
 	}
 	if costKnown {
-		out.SumAsking = formatShortISK(cost)
+		out.SumAsking, out.SumAskingTitle = formatShortISK(cost), formatFullISK(cost)
 	} else {
-		out.SumAsking = formatShortISK(effAsk)
+		out.SumAsking, out.SumAskingTitle = formatShortISK(effAsk), formatFullISK(effAsk)
 	}
 	if row.Type != "courier" && row.PricedAt.Valid && row.PricedLines > 0 {
-		out.SumValue = formatShortISK(offered)
+		out.SumValue, out.SumValueTitle = formatShortISK(offered), formatFullISK(offered)
 		if hasCost {
-			out.SumEstValue = formatShortISK(row.OfferedValue)
+			out.SumEstValue, out.SumEstValueTitle = formatShortISK(row.OfferedValue), formatFullISK(row.OfferedValue)
 		}
 		if costKnown && offered != cost {
 			// The spread runs both ways: a value under
@@ -2543,10 +2605,13 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 			// in the negative tone, never quietly dropped.
 			spread := offered - cost
 			figure := formatShortISK(spread)
+			fullFig := formatFullISK(spread)
 			if spread < 0 {
 				figure = "-" + formatShortISK(-spread)
+				fullFig = "-" + formatFullISK(-spread)
 				out.SumSpreadNeg = true
 			}
+			out.SumSpreadTitle = fullFig
 			if offered > 0 {
 				out.SumSpread = fmt.Sprintf("%s (%.1f%%)", figure, spread/offered*100)
 			} else {
@@ -2828,7 +2893,22 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 			v.WantValue = esi.FormatISK(c.WantValue)
 		}
 		if c.OfferedBuy.Valid && c.OfferedBuy.Float64 > 0 {
-			v.OfferedBuy = esi.FormatISK(c.OfferedBuy.Float64)
+			hasMarketOffered, hasNonMarketOffered := false, false
+			for _, l := range v.Offered {
+				if isMarketBookTier(l.Tier) {
+					hasMarketOffered = true
+				} else if l.Tier != "" {
+					hasNonMarketOffered = true
+				}
+			}
+			if hasMarketOffered {
+				v.OfferedBuy = esi.FormatISK(c.OfferedBuy.Float64)
+				if hasNonMarketOffered {
+					v.OfferedBuyLabel = "Instant sale (market items)"
+				} else {
+					v.OfferedBuyLabel = "Instant sale"
+				}
+			}
 		}
 		if c.WantBuy.Valid && c.WantBuy.Float64 > 0 {
 			v.WantBuy = esi.FormatISK(c.WantBuy.Float64)

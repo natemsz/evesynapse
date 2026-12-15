@@ -370,16 +370,23 @@
     var maxInput = container.querySelector(".cs-rollslider-max");
     var minNum = document.getElementById("cs-rollmin-" + attrId);
     var maxNum = document.getElementById("cs-rollmax-" + attrId);
-    var minReadout = container.querySelector('[data-readout-for="cs-rollmin-' + attrId + '"]');
-    var maxReadout = container.querySelector('[data-readout-for="cs-rollmax-' + attrId + '"]');
+    var minReadout = field.querySelector('[data-readout-for="cs-rollmin-' + attrId + '"]');
+    var maxReadout = field.querySelector('[data-readout-for="cs-rollmax-' + attrId + '"]');
 
     var mn = minNum && minNum.value !== "" ? Number(minNum.value) : (minInput ? Number(minInput.value) : 0);
     var mx = maxNum && maxNum.value !== "" ? Number(maxNum.value) : (maxInput ? Number(maxInput.value) : 100);
     if (isNaN(mn)) mn = 0;
     if (isNaN(mx)) mx = 100;
+    mn = Math.max(0, Math.min(100, mn));
+    mx = Math.max(0, Math.min(100, mx));
+    var lo = Math.min(mn, mx);
+    var hi = Math.max(mn, mx);
 
-    container.style.setProperty("--min", mn + "%");
-    container.style.setProperty("--max", mx + "%");
+    container.style.setProperty("--min", lo + "%");
+    container.style.setProperty("--max", hi + "%");
+    if (minInput && maxInput) {
+      minInput.classList.toggle("is-front", mn >= 95);
+    }
 
     var meta = currentAttrMeta(attrId);
     if (minReadout) {
@@ -405,17 +412,7 @@
 
     container.querySelectorAll(".cs-roll-mark").forEach(function (mark) {
       var pct = Number(mark.getAttribute("data-pct"));
-      var inRange = pct >= mn && pct <= mx;
-      var pip = mark.querySelector(".cs-roll-mark-pip");
-      var wick = mark.querySelector(".cs-roll-mark-wick");
-      if (pip) {
-        pip.style.borderColor = inRange ? "#ffd27a" : "var(--box-edge)";
-        pip.style.background = inRange ? "#ffd27a" : "#2a2018";
-      }
-      if (wick) {
-        wick.style.background = inRange ? "color-mix(in srgb, #ffd27a 65%, rgba(255, 255, 255, 0.4))" : "color-mix(in srgb, var(--accent) 45%, rgba(255, 255, 255, 0.35))";
-        wick.style.opacity = inRange ? "0.85" : "0.45";
-      }
+      mark.classList.toggle("is-in", pct >= lo && pct <= hi);
     });
   }
 
@@ -522,20 +519,27 @@
           btn.setAttribute("data-tooltip", m.label + ": " + m.fmt);
           btn.setAttribute("aria-label", m.label + ": " + m.fmt);
 
-          var wick = document.createElement("span");
-          wick.className = "cs-roll-mark-wick";
           var pip = document.createElement("span");
           pip.className = "cs-roll-mark-pip";
           var tip = document.createElement("span");
           tip.className = "cs-roll-mark-tip";
           tip.textContent = m.label + ": " + m.fmt;
 
-          btn.appendChild(wick);
           btn.appendChild(pip);
           btn.appendChild(tip);
           marksContainer.appendChild(btn);
         });
         auditMarkTooltips(marksContainer);
+      }
+      var ticksContainer = field.querySelector('[data-ticks-for="' + id + '"]');
+      if (ticksContainer && meta && meta.ticks) {
+        ticksContainer.innerHTML = "";
+        meta.ticks.forEach(function (t) {
+          var sp = document.createElement("span");
+          sp.className = "cs-roll-tick" + (t.tone ? " is-" + t.tone : "");
+          sp.textContent = t.label;
+          ticksContainer.appendChild(sp);
+        });
       }
       var container = field.querySelector(".cs-roll-track-container");
       if (container) {

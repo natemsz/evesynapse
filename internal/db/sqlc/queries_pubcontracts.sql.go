@@ -40,26 +40,28 @@ FROM abyssal_items a
 LEFT JOIN sde_types t ON t.type_id = a.type_id
 LEFT JOIN sde_types st ON st.type_id = a.source_type_id
 WHERE ($1::text = '' OR a.family = $1::text)
-  AND ($2::bigint <= 0 OR a.type_id = $2::bigint)
-  AND ($3::text = ''
-       OR COALESCE(st.name, '') ILIKE '%' || $3::text || '%'
-       OR COALESCE(t.name, '') ILIKE '%' || $3::text || '%')
-  AND ($4::double precision < 0 OR a.score >= $4::double precision)
-  AND ($5::double precision < 0 OR a.est_value >= $5::double precision)
-  AND ($6::double precision < 0 OR a.est_value <= $6::double precision)
-  AND ($7::text = 'all'
-       OR ($7::text = 'listed' AND EXISTS (
+  AND (coalesce(cardinality($2::bigint[]), 0) = 0
+       OR a.type_id = ANY($2::bigint[]))
+  AND ($3::bigint <= 0 OR a.type_id = $3::bigint)
+  AND ($4::text = ''
+       OR COALESCE(st.name, '') ILIKE '%' || $4::text || '%'
+       OR COALESCE(t.name, '') ILIKE '%' || $4::text || '%')
+  AND ($5::double precision < 0 OR a.score >= $5::double precision)
+  AND ($6::double precision < 0 OR a.est_value >= $6::double precision)
+  AND ($7::double precision < 0 OR a.est_value <= $7::double precision)
+  AND ($8::text = 'all'
+       OR ($8::text = 'listed' AND EXISTS (
              SELECT 1 FROM pub_contract_items i
              JOIN pub_contracts c ON c.contract_id = i.contract_id
              WHERE i.item_id = a.item_id AND i.is_included
-               AND c.departed_at IS NULL AND c.date_expired > $8::timestamptz))
-       OR ($7::text = 'unlisted' AND NOT EXISTS (
+               AND c.departed_at IS NULL AND c.date_expired > $9::timestamptz))
+       OR ($8::text = 'unlisted' AND NOT EXISTS (
              SELECT 1 FROM pub_contract_items i
              JOIN pub_contracts c ON c.contract_id = i.contract_id
              WHERE i.item_id = a.item_id AND i.is_included
-               AND c.departed_at IS NULL AND c.date_expired > $8::timestamptz)))
-  AND ($9::jsonb = '{}'::jsonb OR NOT EXISTS (
-        SELECT 1 FROM jsonb_each($9::jsonb) AS rb(attr_key, band)
+               AND c.departed_at IS NULL AND c.date_expired > $9::timestamptz)))
+  AND ($10::jsonb = '{}'::jsonb OR NOT EXISTS (
+        SELECT 1 FROM jsonb_each($10::jsonb) AS rb(attr_key, band)
         WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
                 < (rb.band ->> 0)::double precision
            OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
@@ -68,6 +70,7 @@ WHERE ($1::text = '' OR a.family = $1::text)
 
 type CountAbyssalMarketplaceParams struct {
 	AbFamily   string          `json:"ab_family"`
+	AbTypeIds  []int64         `json:"ab_type_ids"`
 	ItemTypeID int64           `json:"item_type_id"`
 	SourceQ    string          `json:"source_q"`
 	ScoreMin   float64         `json:"score_min"`
@@ -81,6 +84,7 @@ type CountAbyssalMarketplaceParams struct {
 func (q *Queries) CountAbyssalMarketplace(ctx context.Context, arg CountAbyssalMarketplaceParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countAbyssalMarketplace,
 		arg.AbFamily,
+		arg.AbTypeIds,
 		arg.ItemTypeID,
 		arg.SourceQ,
 		arg.ScoreMin,
@@ -265,26 +269,28 @@ WHERE c.departed_at IS NULL
         WHERE i.contract_id = c.contract_id AND i.is_included
           AND ($29::text = ''
                OR a.family = $29::text)
-          AND ($30::double precision < 0
-               OR a.score >= $30::double precision)
-          AND ($31::text = '' OR EXISTS (
+          AND (coalesce(cardinality($30::bigint[]), 0) = 0
+               OR a.type_id = ANY($30::bigint[]))
+          AND ($31::double precision < 0
+               OR a.score >= $31::double precision)
+          AND ($32::text = '' OR EXISTS (
                 SELECT 1 FROM sde_types st
                 WHERE st.type_id = a.source_type_id
-                  AND st.name ILIKE '%' || $31::text || '%'))
-          AND ($32::double precision < 0
-               OR a.est_value >= $32::double precision)
+                  AND st.name ILIKE '%' || $32::text || '%'))
           AND ($33::double precision < 0
-               OR a.est_value <= $33::double precision)
-          AND ($34::text = ''
-               OR COALESCE((a.percentiles ->> $34::text)::double precision, -1)
-                    >= $35::double precision)
-          AND ($36::jsonb = '{}'::jsonb OR NOT EXISTS (
-                SELECT 1 FROM jsonb_each($36::jsonb) AS rb(attr_key, band)
+               OR a.est_value >= $33::double precision)
+          AND ($34::double precision < 0
+               OR a.est_value <= $34::double precision)
+          AND ($35::text = ''
+               OR COALESCE((a.percentiles ->> $35::text)::double precision, -1)
+                    >= $36::double precision)
+          AND ($37::jsonb = '{}'::jsonb OR NOT EXISTS (
+                SELECT 1 FROM jsonb_each($37::jsonb) AS rb(attr_key, band)
                 WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
                         < (rb.band ->> 0)::double precision
                    OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
                         > (rb.band ->> 1)::double precision))
-          AND ($37::double precision < 0
+          AND ($38::double precision < 0
                OR EXISTS (
                      SELECT 1 FROM abyssal_family_weights w
                      WHERE w.family = a.family AND NOT w.penalty_only
@@ -292,19 +298,19 @@ WHERE c.departed_at IS NULL
                              SELECT MAX(w2.weight) FROM abyssal_family_weights w2
                              WHERE w2.family = a.family AND NOT w2.penalty_only)
                        AND COALESCE((a.percentiles ->> CAST(w.attribute_id AS text))::double precision, -1)
-                             >= $37::double precision))))
-  AND (NOT $38::boolean
+                             >= $38::double precision))))
+  AND (NOT $39::boolean
        OR (c.deal_ratio IS NOT NULL
            AND c.deal_ratio <= 0.85
            AND c.deal_evidence IN ('order_book', 'confirmed_sale', 'likely_sale', 'abyssal')))
-  AND (NOT $39::boolean
+  AND (NOT $40::boolean
        OR c.start_location_id IN (SELECT station_id FROM sde_stations)
        OR c.start_location_id IN (SELECT structure_id FROM public_structures))
-  AND (NOT $40::boolean
+  AND (NOT $41::boolean
        OR c.type = 'courier'
        OR (SELECT COUNT(DISTINCT i.type_id) FROM pub_contract_items i
            WHERE i.contract_id = c.contract_id AND i.is_included) <= 1)
-  AND ($41::double precision <= -1
+  AND ($42::double precision <= -1
        OR COALESCE((
             SELECT ROUND(sys.security::numeric, 1)::double precision
             FROM sde_systems sys
@@ -316,7 +322,7 @@ WHERE c.departed_at IS NULL
               CASE WHEN EXISTS (SELECT 1 FROM sde_systems s2
                                 WHERE s2.system_id = c.start_location_id)
                    THEN c.start_location_id END)
-       ), -1) >= $41::double precision)
+       ), -1) >= $42::double precision)
 `
 
 type CountPublicContractsSearchParams struct {
@@ -349,6 +355,7 @@ type CountPublicContractsSearchParams struct {
 	ExpiringBefore    time.Time       `json:"expiring_before"`
 	AbyssalActive     bool            `json:"abyssal_active"`
 	AbFamily          string          `json:"ab_family"`
+	AbTypeIds         []int64         `json:"ab_type_ids"`
 	AbScoreMin        float64         `json:"ab_score_min"`
 	AbSourceQ         string          `json:"ab_source_q"`
 	AbEstMin          float64         `json:"ab_est_min"`
@@ -394,6 +401,7 @@ func (q *Queries) CountPublicContractsSearch(ctx context.Context, arg CountPubli
 		arg.ExpiringBefore,
 		arg.AbyssalActive,
 		arg.AbFamily,
+		arg.AbTypeIds,
 		arg.AbScoreMin,
 		arg.AbSourceQ,
 		arg.AbEstMin,
@@ -1034,63 +1042,92 @@ func (q *Queries) ListAbyssalFamilies(ctx context.Context) ([]string, error) {
 }
 
 const listAbyssalFamilyMetaVariants = `-- name: ListAbyssalFamilyMetaVariants :many
-WITH family_mutators AS (
-    SELECT a.family,
+WITH seen_types AS (
+    SELECT a.type_id AS mutated_type_id,
+           COALESCE(mt.name, '')::text AS mutated_name,
+           a.family
+    FROM abyssal_items a
+    LEFT JOIN sde_types mt ON mt.type_id = a.type_id
+    WHERE a.family <> ''
+    GROUP BY a.type_id, mt.name, a.family
+),
+type_mutator_ids AS (
+    SELECT DISTINCT a.type_id AS mutated_type_id, a.family, a.mutator_type_id
+    FROM abyssal_items a
+    WHERE a.family <> '' AND a.mutator_type_id > 0
+    UNION
+    SELECT DISTINCT m.resulting_type_id AS mutated_type_id, st.family, m.mutator_type_id
+    FROM abyssal_mappings m
+    JOIN seen_types st ON st.mutated_type_id = m.resulting_type_id
+),
+type_mutators AS (
+    SELECT st.mutated_type_id,
+           st.mutated_name,
+           st.family,
            r.attribute_id,
            MIN(r.min_mult)::double precision AS min_mult,
            MAX(r.max_mult)::double precision AS max_mult
-    FROM abyssal_items a
-    JOIN abyssal_ranges r ON r.mutator_type_id = a.mutator_type_id
-    WHERE a.family <> '' AND a.mutator_type_id > 0 AND r.min_mult <> r.max_mult
-    GROUP BY a.family, r.attribute_id
+    FROM seen_types st
+    JOIN type_mutator_ids tm ON tm.mutated_type_id = st.mutated_type_id AND tm.family = st.family
+    JOIN abyssal_ranges r ON r.mutator_type_id = tm.mutator_type_id
+    WHERE r.min_mult <> r.max_mult
+    GROUP BY st.mutated_type_id, st.mutated_name, st.family, r.attribute_id
 ),
-family_sources AS (
-    SELECT DISTINCT a.family, t.type_id AS source_type_id, t.name AS source_name
+type_sources AS (
+    SELECT DISTINCT a.type_id AS mutated_type_id, a.family, t.type_id AS source_type_id, t.name AS source_name
     FROM abyssal_items a
     JOIN sde_types t ON t.type_id = a.source_type_id
     WHERE a.family <> '' AND a.source_type_id > 0
     UNION
-    SELECT DISTINCT a.family, t2.type_id AS source_type_id, t2.name AS source_name
-    FROM abyssal_items a
-    JOIN sde_types src ON src.type_id = a.source_type_id
-    JOIN sde_types t2 ON t2.group_id = src.group_id AND t2.published = 1 AND t2.market_group_id > 0
-    WHERE a.family <> '' AND a.source_type_id > 0 AND src.group_id > 0
+    SELECT DISTINCT m.resulting_type_id AS mutated_type_id, st.family, t.type_id AS source_type_id, t.name AS source_name
+    FROM abyssal_mappings m
+    JOIN seen_types st ON st.mutated_type_id = m.resulting_type_id
+    JOIN sde_types t ON t.type_id = m.applicable_type_id
+    WHERE t.published = 1
 )
-SELECT fm.family,
-       fm.attribute_id,
-       fs.source_type_id,
-       fs.source_name,
+SELECT tm.mutated_type_id,
+       tm.mutated_name,
+       tm.family,
+       tm.attribute_id,
+       ts.source_type_id,
+       ts.source_name,
        COALESCE(ta.value, 0)::double precision AS base_value,
-       fm.min_mult,
-       fm.max_mult,
+       tm.min_mult,
+       tm.max_mult,
        COALESCE(at.unit_id, 0)::bigint AS unit_id,
        COALESCE(at.high_is_good, 1)::bigint AS high_is_good,
-       COALESCE(at.name, '')::text AS attr_sde_name
-FROM family_mutators fm
-JOIN family_sources fs ON fs.family = fm.family
-JOIN sde_type_attributes ta ON ta.type_id = fs.source_type_id AND ta.attribute_id = fm.attribute_id
-LEFT JOIN sde_attribute_types at ON at.attribute_id = fm.attribute_id
+       COALESCE(at.name, '')::text AS attr_sde_name,
+       COALESCE(w.weight, 0)::double precision AS weight
+FROM type_mutators tm
+JOIN type_sources ts ON ts.mutated_type_id = tm.mutated_type_id AND ts.family = tm.family
+JOIN sde_type_attributes ta ON ta.type_id = ts.source_type_id AND ta.attribute_id = tm.attribute_id
+LEFT JOIN sde_attribute_types at ON at.attribute_id = tm.attribute_id
+LEFT JOIN abyssal_family_weights w ON w.family = tm.family AND w.attribute_id = tm.attribute_id
 WHERE ta.value <> 0
-ORDER BY fm.family, fm.attribute_id, ta.value
+ORDER BY tm.mutated_type_id, tm.family, tm.attribute_id, ta.value
 `
 
 type ListAbyssalFamilyMetaVariantsRow struct {
-	Family       string  `json:"family"`
-	AttributeID  int64   `json:"attribute_id"`
-	SourceTypeID int64   `json:"source_type_id"`
-	SourceName   string  `json:"source_name"`
-	BaseValue    float64 `json:"base_value"`
-	MinMult      float64 `json:"min_mult"`
-	MaxMult      float64 `json:"max_mult"`
-	UnitID       int64   `json:"unit_id"`
-	HighIsGood   int64   `json:"high_is_good"`
-	AttrSdeName  string  `json:"attr_sde_name"`
+	MutatedTypeID int64   `json:"mutated_type_id"`
+	MutatedName   string  `json:"mutated_name"`
+	Family        string  `json:"family"`
+	AttributeID   int64   `json:"attribute_id"`
+	SourceTypeID  int64   `json:"source_type_id"`
+	SourceName    string  `json:"source_name"`
+	BaseValue     float64 `json:"base_value"`
+	MinMult       float64 `json:"min_mult"`
+	MaxMult       float64 `json:"max_mult"`
+	UnitID        int64   `json:"unit_id"`
+	HighIsGood    int64   `json:"high_is_good"`
+	AttrSdeName   string  `json:"attr_sde_name"`
+	Weight        float64 `json:"weight"`
 }
 
-// Every family's rollable attributes with their mutator multiplier spans,
-// base modules (observed sources and ordinary group ladder types), and base values.
-// The roll sliders read these for real attribute bounds and
-// meta variant indicators on the track.
+// Every mutated abyssal type's rollable attributes with their mutator
+// multiplier spans, applicable base modules (from SDE abyssal_mappings
+// and observed sources), and base dogma values. The roll sliders group
+// mutated types into clean module categories and sizes for real bounds
+// and non-mutated variant markers on the track.
 func (q *Queries) ListAbyssalFamilyMetaVariants(ctx context.Context) ([]ListAbyssalFamilyMetaVariantsRow, error) {
 	rows, err := q.db.Query(ctx, listAbyssalFamilyMetaVariants)
 	if err != nil {
@@ -1101,6 +1138,8 @@ func (q *Queries) ListAbyssalFamilyMetaVariants(ctx context.Context) ([]ListAbys
 	for rows.Next() {
 		var i ListAbyssalFamilyMetaVariantsRow
 		if err := rows.Scan(
+			&i.MutatedTypeID,
+			&i.MutatedName,
 			&i.Family,
 			&i.AttributeID,
 			&i.SourceTypeID,
@@ -1111,6 +1150,7 @@ func (q *Queries) ListAbyssalFamilyMetaVariants(ctx context.Context) ([]ListAbys
 			&i.UnitID,
 			&i.HighIsGood,
 			&i.AttrSdeName,
+			&i.Weight,
 		); err != nil {
 			return nil, err
 		}
@@ -1166,31 +1206,35 @@ func (q *Queries) ListAbyssalFamilyRollAttributes(ctx context.Context, family st
 }
 
 const listAbyssalFamilyRollAttributesAll = `-- name: ListAbyssalFamilyRollAttributesAll :many
-SELECT a.family AS family,
+SELECT a.type_id AS mutated_type_id,
+       COALESCE(mt.name, '')::text AS mutated_name,
+       a.family AS family,
        r.attribute_id AS attribute_id,
        COALESCE(MAX(w.weight), 0)::double precision AS weight
 FROM abyssal_items a
+LEFT JOIN sde_types mt ON mt.type_id = a.type_id
 JOIN abyssal_ranges r ON r.mutator_type_id = a.mutator_type_id
 LEFT JOIN abyssal_family_weights w
   ON w.family = a.family AND w.attribute_id = r.attribute_id
 WHERE a.family <> ''
   AND a.mutator_type_id <> 0
   AND r.min_mult <> r.max_mult
-GROUP BY a.family, r.attribute_id
-ORDER BY a.family, weight DESC, r.attribute_id
+GROUP BY a.type_id, mt.name, a.family, r.attribute_id
+ORDER BY a.family, a.type_id, weight DESC, r.attribute_id
 `
 
 type ListAbyssalFamilyRollAttributesAllRow struct {
-	Family      string  `json:"family"`
-	AttributeID int64   `json:"attribute_id"`
-	Weight      float64 `json:"weight"`
+	MutatedTypeID int64   `json:"mutated_type_id"`
+	MutatedName   string  `json:"mutated_name"`
+	Family        string  `json:"family"`
+	AttributeID   int64   `json:"attribute_id"`
+	Weight        float64 `json:"weight"`
 }
 
-// Every family's rollable attributes in one grouped pass:
+// Every mutated type's rollable attributes in one grouped pass:
 // the roll slider catalog the search page carries so the
-// drawer can swap slider sets as families are picked,
-// without a submit. Same rows as
-// ListAbyssalFamilyRollAttributes, grouped per family.
+// drawer can swap slider sets as categories are picked,
+// without a submit.
 func (q *Queries) ListAbyssalFamilyRollAttributesAll(ctx context.Context) ([]ListAbyssalFamilyRollAttributesAllRow, error) {
 	rows, err := q.db.Query(ctx, listAbyssalFamilyRollAttributesAll)
 	if err != nil {
@@ -1200,7 +1244,13 @@ func (q *Queries) ListAbyssalFamilyRollAttributesAll(ctx context.Context) ([]Lis
 	var items []ListAbyssalFamilyRollAttributesAllRow
 	for rows.Next() {
 		var i ListAbyssalFamilyRollAttributesAllRow
-		if err := rows.Scan(&i.Family, &i.AttributeID, &i.Weight); err != nil {
+		if err := rows.Scan(
+			&i.MutatedTypeID,
+			&i.MutatedName,
+			&i.Family,
+			&i.AttributeID,
+			&i.Weight,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2111,6 +2161,46 @@ func (q *Queries) ListAbyssalSaleProbes(ctx context.Context, arg ListAbyssalSale
 	for rows.Next() {
 		var i ListAbyssalSaleProbesRow
 		if err := rows.Scan(&i.ContractID, &i.DepartedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAbyssalSeenTypes = `-- name: ListAbyssalSeenTypes :many
+SELECT a.type_id AS mutated_type_id,
+       COALESCE(t.name, '')::text AS mutated_name,
+       a.family
+FROM abyssal_items a
+LEFT JOIN sde_types t ON t.type_id = a.type_id
+WHERE a.family <> ''
+GROUP BY a.type_id, t.name, a.family
+ORDER BY a.family, a.type_id
+`
+
+type ListAbyssalSeenTypesRow struct {
+	MutatedTypeID int64  `json:"mutated_type_id"`
+	MutatedName   string `json:"mutated_name"`
+	Family        string `json:"family"`
+}
+
+// Distinct mutated types present in abyssal_items with their SDE names
+// and stored family slugs, used to build clean module categories and
+// size groupings without scanning abyssal_items at render time.
+func (q *Queries) ListAbyssalSeenTypes(ctx context.Context) ([]ListAbyssalSeenTypesRow, error) {
+	rows, err := q.db.Query(ctx, listAbyssalSeenTypes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAbyssalSeenTypesRow
+	for rows.Next() {
+		var i ListAbyssalSeenTypesRow
+		if err := rows.Scan(&i.MutatedTypeID, &i.MutatedName, &i.Family); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -3055,40 +3145,43 @@ LEFT JOIN LATERAL (
     LIMIT 1
 ) oc ON TRUE
 WHERE ($2::text = '' OR a.family = $2::text)
-  AND ($3::bigint <= 0 OR a.type_id = $3::bigint)
-  AND ($4::text = ''
-       OR COALESCE(st.name, '') ILIKE '%' || $4::text || '%'
-       OR COALESCE(t.name, '') ILIKE '%' || $4::text || '%')
-  AND ($5::double precision < 0 OR a.score >= $5::double precision)
-  AND ($6::double precision < 0 OR a.est_value >= $6::double precision)
-  AND ($7::double precision < 0 OR a.est_value <= $7::double precision)
-  AND ($8::text = 'all'
-       OR ($8::text = 'listed' AND oc.contract_id IS NOT NULL)
-       OR ($8::text = 'unlisted' AND oc.contract_id IS NULL))
-  AND ($9::jsonb = '{}'::jsonb OR NOT EXISTS (
-        SELECT 1 FROM jsonb_each($9::jsonb) AS rb(attr_key, band)
+  AND (coalesce(cardinality($3::bigint[]), 0) = 0
+       OR a.type_id = ANY($3::bigint[]))
+  AND ($4::bigint <= 0 OR a.type_id = $4::bigint)
+  AND ($5::text = ''
+       OR COALESCE(st.name, '') ILIKE '%' || $5::text || '%'
+       OR COALESCE(t.name, '') ILIKE '%' || $5::text || '%')
+  AND ($6::double precision < 0 OR a.score >= $6::double precision)
+  AND ($7::double precision < 0 OR a.est_value >= $7::double precision)
+  AND ($8::double precision < 0 OR a.est_value <= $8::double precision)
+  AND ($9::text = 'all'
+       OR ($9::text = 'listed' AND oc.contract_id IS NOT NULL)
+       OR ($9::text = 'unlisted' AND oc.contract_id IS NULL))
+  AND ($10::jsonb = '{}'::jsonb OR NOT EXISTS (
+        SELECT 1 FROM jsonb_each($10::jsonb) AS rb(attr_key, band)
         WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
                 < (rb.band ->> 0)::double precision
            OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
                 > (rb.band ->> 1)::double precision))
 ORDER BY
-    CASE WHEN $10::text = 'score' THEN a.score END DESC NULLS LAST,
-    CASE WHEN $10::text = 'est_desc' THEN a.est_value END DESC NULLS LAST,
-    CASE WHEN $10::text = 'price_asc' THEN (CASE WHEN oc.contract_id IS NOT NULL AND NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 THEN 0 ELSE 1 END) END ASC,
-    CASE WHEN $10::text = 'price_asc' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 THEN oc.eff_price END) END ASC NULLS LAST,
-    CASE WHEN $10::text = 'deal' THEN (CASE WHEN oc.contract_id IS NOT NULL AND NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN 0 ELSE 1 END) END ASC,
-    CASE WHEN $10::text = 'deal' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN oc.eff_price / a.est_value END) END ASC NULLS LAST,
-    CASE WHEN $10::text = 'newest' THEN a.last_seen_at END DESC NULLS LAST,
+    CASE WHEN $11::text = 'score' THEN a.score END DESC NULLS LAST,
+    CASE WHEN $11::text = 'est_desc' THEN a.est_value END DESC NULLS LAST,
+    CASE WHEN $11::text = 'price_asc' THEN (CASE WHEN oc.contract_id IS NOT NULL AND NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN $11::text = 'price_asc' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 THEN oc.eff_price END) END ASC NULLS LAST,
+    CASE WHEN $11::text = 'deal' THEN (CASE WHEN oc.contract_id IS NOT NULL AND NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN $11::text = 'deal' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN oc.eff_price / a.est_value END) END ASC NULLS LAST,
+    CASE WHEN $11::text = 'newest' THEN a.last_seen_at END DESC NULLS LAST,
     a.score DESC NULLS LAST,
     a.est_value DESC NULLS LAST,
     a.item_id DESC
-LIMIT $12::integer
-OFFSET $11::integer
+LIMIT $13::integer
+OFFSET $12::integer
 `
 
 type SearchAbyssalMarketplaceParams struct {
 	NowAt      time.Time       `json:"now_at"`
 	AbFamily   string          `json:"ab_family"`
+	AbTypeIds  []int64         `json:"ab_type_ids"`
 	ItemTypeID int64           `json:"item_type_id"`
 	SourceQ    string          `json:"source_q"`
 	ScoreMin   float64         `json:"score_min"`
@@ -3134,6 +3227,7 @@ func (q *Queries) SearchAbyssalMarketplace(ctx context.Context, arg SearchAbyssa
 	rows, err := q.db.Query(ctx, searchAbyssalMarketplace,
 		arg.NowAt,
 		arg.AbFamily,
+		arg.AbTypeIds,
 		arg.ItemTypeID,
 		arg.SourceQ,
 		arg.ScoreMin,
@@ -3310,26 +3404,28 @@ WHERE c.departed_at IS NULL
         WHERE i.contract_id = c.contract_id AND i.is_included
           AND ($29::text = ''
                OR a.family = $29::text)
-          AND ($30::double precision < 0
-               OR a.score >= $30::double precision)
-          AND ($31::text = '' OR EXISTS (
+          AND (coalesce(cardinality($30::bigint[]), 0) = 0
+               OR a.type_id = ANY($30::bigint[]))
+          AND ($31::double precision < 0
+               OR a.score >= $31::double precision)
+          AND ($32::text = '' OR EXISTS (
                 SELECT 1 FROM sde_types st
                 WHERE st.type_id = a.source_type_id
-                  AND st.name ILIKE '%' || $31::text || '%'))
-          AND ($32::double precision < 0
-               OR a.est_value >= $32::double precision)
+                  AND st.name ILIKE '%' || $32::text || '%'))
           AND ($33::double precision < 0
-               OR a.est_value <= $33::double precision)
-          AND ($34::text = ''
-               OR COALESCE((a.percentiles ->> $34::text)::double precision, -1)
-                    >= $35::double precision)
-          AND ($36::jsonb = '{}'::jsonb OR NOT EXISTS (
-                SELECT 1 FROM jsonb_each($36::jsonb) AS rb(attr_key, band)
+               OR a.est_value >= $33::double precision)
+          AND ($34::double precision < 0
+               OR a.est_value <= $34::double precision)
+          AND ($35::text = ''
+               OR COALESCE((a.percentiles ->> $35::text)::double precision, -1)
+                    >= $36::double precision)
+          AND ($37::jsonb = '{}'::jsonb OR NOT EXISTS (
+                SELECT 1 FROM jsonb_each($37::jsonb) AS rb(attr_key, band)
                 WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
                         < (rb.band ->> 0)::double precision
                    OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
                         > (rb.band ->> 1)::double precision))
-          AND ($37::double precision < 0
+          AND ($38::double precision < 0
                OR EXISTS (
                      SELECT 1 FROM abyssal_family_weights w
                      WHERE w.family = a.family AND NOT w.penalty_only
@@ -3337,19 +3433,19 @@ WHERE c.departed_at IS NULL
                              SELECT MAX(w2.weight) FROM abyssal_family_weights w2
                              WHERE w2.family = a.family AND NOT w2.penalty_only)
                        AND COALESCE((a.percentiles ->> CAST(w.attribute_id AS text))::double precision, -1)
-                             >= $37::double precision))))
-  AND (NOT $38::boolean
+                             >= $38::double precision))))
+  AND (NOT $39::boolean
        OR (c.deal_ratio IS NOT NULL
            AND c.deal_ratio <= 0.85
            AND c.deal_evidence IN ('order_book', 'confirmed_sale', 'likely_sale', 'abyssal')))
-  AND (NOT $39::boolean
+  AND (NOT $40::boolean
        OR c.start_location_id IN (SELECT station_id FROM sde_stations)
        OR c.start_location_id IN (SELECT structure_id FROM public_structures))
-  AND (NOT $40::boolean
+  AND (NOT $41::boolean
        OR c.type = 'courier'
        OR (SELECT COUNT(DISTINCT i.type_id) FROM pub_contract_items i
            WHERE i.contract_id = c.contract_id AND i.is_included) <= 1)
-  AND ($41::double precision <= -1
+  AND ($42::double precision <= -1
        OR COALESCE((
             SELECT ROUND(sys.security::numeric, 1)::double precision
             FROM sde_systems sys
@@ -3361,28 +3457,28 @@ WHERE c.departed_at IS NULL
               CASE WHEN EXISTS (SELECT 1 FROM sde_systems s2
                                 WHERE s2.system_id = c.start_location_id)
                    THEN c.start_location_id END)
-       ), -1) >= $41::double precision)
+       ), -1) >= $42::double precision)
 ORDER BY
-  CASE WHEN $42::text = 'price_asc' THEN
+  CASE WHEN $43::text = 'price_asc' THEN
        CASE WHEN c.type = 'courier' THEN c.reward ELSE c.price END END ASC NULLS LAST,
-  CASE WHEN $42::text = 'price_desc' THEN
+  CASE WHEN $43::text = 'price_desc' THEN
        CASE WHEN c.type = 'courier' THEN c.reward ELSE c.price END END DESC NULLS LAST,
-  CASE WHEN $42::text = 'margin_desc' THEN
+  CASE WHEN $43::text = 'margin_desc' THEN
        CASE WHEN c.type = 'courier' THEN c.offered_value - c.reward
             ELSE COALESCE(c.offered_cost, c.offered_value) - c.price END
        END DESC NULLS LAST,
-  CASE WHEN $42::text = 'value_desc' THEN COALESCE(c.offered_cost, c.offered_value) END DESC NULLS LAST,
-  CASE WHEN $42::text = 'deal_asc' THEN c.deal_ratio END ASC NULLS LAST,
-  CASE WHEN $42::text = 'expiry_asc' THEN c.date_expired END ASC NULLS LAST,
-  CASE WHEN $42::text = 'reward_desc' THEN c.reward END DESC NULLS LAST,
-  CASE WHEN $42::text = 'reward_m3_desc' THEN
+  CASE WHEN $43::text = 'value_desc' THEN COALESCE(c.offered_cost, c.offered_value) END DESC NULLS LAST,
+  CASE WHEN $43::text = 'deal_asc' THEN c.deal_ratio END ASC NULLS LAST,
+  CASE WHEN $43::text = 'expiry_asc' THEN c.date_expired END ASC NULLS LAST,
+  CASE WHEN $43::text = 'reward_desc' THEN c.reward END DESC NULLS LAST,
+  CASE WHEN $43::text = 'reward_m3_desc' THEN
        CASE WHEN c.volume > 0 THEN c.reward / c.volume END END DESC NULLS LAST,
-  CASE WHEN $42::text = 'score_desc' THEN
+  CASE WHEN $43::text = 'score_desc' THEN
        (SELECT MAX(a.score) FROM pub_contract_items i
         JOIN abyssal_items a ON a.item_id = i.item_id
         WHERE i.contract_id = c.contract_id AND i.is_included) END DESC NULLS LAST,
   c.date_issued DESC, c.contract_id DESC
-LIMIT $44::bigint OFFSET $43::bigint
+LIMIT $45::bigint OFFSET $44::bigint
 `
 
 type SearchPublicContractsParams struct {
@@ -3415,6 +3511,7 @@ type SearchPublicContractsParams struct {
 	ExpiringBefore    time.Time       `json:"expiring_before"`
 	AbyssalActive     bool            `json:"abyssal_active"`
 	AbFamily          string          `json:"ab_family"`
+	AbTypeIds         []int64         `json:"ab_type_ids"`
 	AbScoreMin        float64         `json:"ab_score_min"`
 	AbSourceQ         string          `json:"ab_source_q"`
 	AbEstMin          float64         `json:"ab_est_min"`
@@ -3506,6 +3603,7 @@ func (q *Queries) SearchPublicContracts(ctx context.Context, arg SearchPublicCon
 		arg.ExpiringBefore,
 		arg.AbyssalActive,
 		arg.AbFamily,
+		arg.AbTypeIds,
 		arg.AbScoreMin,
 		arg.AbSourceQ,
 		arg.AbEstMin,

@@ -70,6 +70,17 @@
   {{with .Description}}<div class="mailbody is-desc">{{.}}</div>{{end}}
 </section>{{end}}
 
+{{define "item-sheet-abyssal"}}<section class="l-panel is-abyssal">
+  <h3>Mutaplasmid rolls{{if .ScoreText}} <small>Roll {{.ScoreText}}</small>{{end}}</h3>
+  {{if or .SourceName .MutatorName .EstText}}<dl class="is-dl">
+    {{if .SourceName}}<div><dt>Base module</dt><dd><a href="{{.SourceURL}}">{{.SourceName}}</a></dd></div>{{end}}
+    {{if .MutatorName}}<div><dt>Mutaplasmid</dt><dd><a href="{{.MutatorURL}}">{{.MutatorName}}</a></dd></div>{{end}}
+    {{if .EstText}}<div><dt>Our estimate</dt><dd>{{.EstText}}</dd></div>{{end}}
+  </dl>{{end}}
+  {{if .Rolls.Rows}}{{template "ui-rolls" .Rolls}}{{end}}
+  {{if .Derived.Rows}}{{template "ui-rolls" .Derived}}{{end}}
+</section>{{end}}
+
 {{define "item-skills"}}<section class="l-panel is-skills">
   <h3>Required skills{{if .SkillPilot}} <small>checked against {{.SkillPilot}}</small>{{end}}</h3>
   {{if .HasDeepSkills}}

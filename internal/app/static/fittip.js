@@ -28,9 +28,16 @@ var FitSheet = (function () {
   var cache = {};
   function get(id) {
     id = String(id || "");
-    if (!/^[0-9]+$/.test(id)) return Promise.resolve(null);
+    var url = "";
+    if (/^[0-9]+$/.test(id)) {
+      url = "/items/sheet/" + id + ".json";
+    } else if (/^abyssal:[0-9]+$/.test(id)) {
+      url = "/items/sheet/abyssal/" + id.slice(8) + ".json";
+    } else {
+      return Promise.resolve(null);
+    }
     if (!cache[id]) {
-      cache[id] = fetch("/items/sheet/" + id + ".json", { headers: { "Accept": "application/json" } })
+      cache[id] = fetch(url, { headers: { "Accept": "application/json" } })
         .then(function (r) { return r.ok ? r.json() : null; })
         .catch(function () { return null; })
         .then(function (d) { if (!d) delete cache[id]; return d; });
@@ -499,7 +506,8 @@ var FitTipUI = (function () {
         ev.stopPropagation();
         ev.preventDefault();
         if (opts.onClose) opts.onClose();
-        FitSheet.open(typeID, slot);
+        var abID = slot && slot.getAttribute ? slot.getAttribute("data-fit-abyssal") : "";
+        FitSheet.open(abID ? ("abyssal:" + abID) : typeID, slot);
       });
       tipEl.appendChild(info);
     }

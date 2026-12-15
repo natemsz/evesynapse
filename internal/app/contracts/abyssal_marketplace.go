@@ -1,0 +1,654 @@
+package contracts
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
+	"evesynapse/internal/itemsheet"
+	"evesynapse/internal/logging"
+)
+
+const (
+	abyssalMarketPerPage = 40
+	abyssalMarketMaxPage = 100
+)
+
+type abyssalMarketPager struct {
+	Page, Pages                             int
+	FirstHref, PrevHref, NextHref, LastHref string
+	LandTarget                              string
+	FirstFrag, PrevFrag, NextFrag, LastFrag string
+}
+
+type abyssalMarketSortOpt struct {
+	Value    string
+	Label    string
+	Selected bool
+}
+
+type abyssalMarketScoreOpt struct {
+	Value    string
+	Label    string
+	Selected bool
+}
+
+type abyssalMarketTab struct {
+	Value  string
+	Label  string
+	Href   string
+	Active bool
+}
+
+type abyssalMarketRow struct {
+	ItemID       int64
+	TypeID       int64
+	Name         string
+	SourceName   string
+	MutatorName  string
+	FamilyLabel  string
+	ItemHref     string
+	PickHref     string
+	Picked       bool
+	ScoreText    string
+	HasScore     bool
+	ScoreTier    string
+	EstText      string
+	HasEst       bool
+	Listed       bool
+	ContractHref string
+	AskText      string
+	AskKind      string
+	DealText     string
+	DealGood     bool
+	DealBad      bool
+	LastSeen     string
+	Rolls        itemsheet.RollsView
+}
+
+type similarListedItem struct {
+	ItemID       int64
+	TypeID       int64
+	Name         string
+	SourceName   string
+	ScoreText    string
+	HasScore     bool
+	AskText      string
+	EstText      string
+	ItemHref     string
+	ContractHref string
+}
+
+type abyssalMarketInsp struct {
+	ItemID        int64
+	TypeID        int64
+	Name          string
+	ItemHref      string
+	Panel         *abyssalPanel
+	Listed        bool
+	ContractHref  string
+	AskText       string
+	SimilarHref   string
+	SimilarListed []similarListedItem
+}
+
+type abyssalMarketChip struct {
+	Label      string
+	RemoveHref string
+}
+
+type abyssalMarketView struct {
+	Family         string
+	ModuleSize     string
+	MetaGroup      string
+	MetaLevel      int
+	SourceQ        string
+	ScoreMin       string
+	EstMin         string
+	EstMax         string
+	ListedMode     string
+	Sort           string
+	Families       []familyOption
+	Sizes          []string
+	MetaGroups     []metaGroupOption
+	MetaLevels     []int
+	SourceMods     []string
+	RollSliders    []rollSlider
+	RollCatalogURL string
+	SlidersOpen    bool
+	ActiveChips    []abyssalMarketChip
+	Sorts          []abyssalMarketSortOpt
+	ScoreOpts      []abyssalMarketScoreOpt
+	StatusTabs     []abyssalMarketTab
+	Total          int64
+	TotalLabel     string
+	Rows           []abyssalMarketRow
+	Pager          *abyssalMarketPager
+	Depth          int
+	CloseHref      string
+	Insp           *abyssalMarketInsp
+	ContractsHref  string
+	HasRollBands   bool
+	ClearHref      string
+}
+
+func (app *mod) handleAbyssalMarketplace(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	data := &PageData{ShellData: app.deps.PublicShell(ctx)}
+	data.AbyssalMarket = app.buildAbyssalMarketView(ctx, r.URL.Query(), time.Now().UTC())
+	app.deps.Render(ctx, w, http.StatusOK, "abyssal_marketplace.html", data)
+}
+
+func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now time.Time) *abyssalMarketView {
+	v := &abyssalMarketView{
+		Family:     strings.TrimSpace(q.Get("family")),
+		ModuleSize: strings.TrimSpace(q.Get("module_size")),
+		MetaGroup:  validAbyssalMetaGroup(strings.TrimSpace(q.Get("meta_group"))),
+		MetaLevel:  -1,
+		SourceQ:    strings.TrimSpace(q.Get("source_q")),
+		ScoreMin:   strings.TrimSpace(q.Get("score_min")),
+		EstMin:     strings.TrimSpace(q.Get("est_min")),
+		EstMax:     strings.TrimSpace(q.Get("est_max")),
+		ListedMode: "all",
+		Sort:       "score",
+		Depth:      1,
+		ClearHref:  "/market/abyssal/",
+	}
+	if ml := intOr(q, "meta_level", -1); ml >= 0 && ml <= 30 {
+		v.MetaLevel = int(ml)
+	}
+	if v.SourceQ != "" && v.ModuleSize == "" {
+		if sz := detectModuleSize(v.SourceQ); sz != "" {
+			v.ModuleSize = sz
+		}
+	}
+	switch q.Get("status") {
+	case "listed", "unlisted":
+		v.ListedMode = q.Get("status")
+	}
+	switch q.Get("sort") {
+	case "score", "est_desc", "price_asc", "deal", "newest":
+		v.Sort = q.Get("sort")
+	}
+	page := 1
+	if p, err := strconv.Atoi(q.Get("page")); err == nil && p > 1 {
+		page = min(p, abyssalMarketMaxPage)
+	}
+	itemTypeID := intOr(q, "item_type", 0)
+	scoreMin := -1.0
+	if sc := intOr(q, "score_min", -1); sc >= 0 && sc <= 100 {
+		scoreMin = float64(sc) / 100
+	}
+	estMin := iskBand(q, "est_min")
+	estMax := iskBand(q, "est_max")
+	rollMin, rollMax := parseRollBands(q)
+	rc := app.buildAbyssalRollControls(ctx, v.Family, v.ModuleSize, v.MetaGroup, v.MetaLevel, rollMin, rollMax)
+	v.Family = rc.CategorySlug
+	v.Families = rc.Families
+	v.Sizes = rc.Sizes
+	v.MetaGroups = rc.MetaGroups
+	v.MetaLevels = rc.MetaLevels
+	v.SourceMods = rc.SourceMods
+	v.RollSliders = rc.RollSliders
+	v.RollCatalogURL = rc.RollCatalogURL
+	rollBands := (searchFilters{AbRollMin: rollMin, AbRollMax: rollMax}).rollBandsJSON()
+	v.HasRollBands = len(rollMin) > 0 || len(rollMax) > 0
+	v.SlidersOpen = v.HasRollBands || (v.Family != "" && (len(v.Sizes) == 0 || v.ModuleSize != "" || v.SourceQ != ""))
+
+	sortChoices := []struct{ val, label string }{
+		{"score", "Roll score"},
+		{"est_desc", "Highest estimate"},
+		{"price_asc", "Lowest ask price"},
+		{"deal", "Best deal vs estimate"},
+		{"newest", "Recently seen"},
+	}
+	for _, sc := range sortChoices {
+		v.Sorts = append(v.Sorts, abyssalMarketSortOpt{Value: sc.val, Label: sc.label, Selected: v.Sort == sc.val})
+	}
+	scoreChoices := []struct{ val, label string }{
+		{"", "Any score"},
+		{"50", "50+ / 100"},
+		{"60", "60+ / 100"},
+		{"70", "70+ / 100"},
+		{"80", "80+ / 100"},
+		{"90", "90+ / 100"},
+	}
+	for _, sc := range scoreChoices {
+		v.ScoreOpts = append(v.ScoreOpts, abyssalMarketScoreOpt{Value: sc.val, Label: sc.label, Selected: v.ScoreMin == sc.val})
+	}
+
+	buildHref := func(overrides map[string]string) string {
+		cp := url.Values{}
+		for k, vals := range q {
+			for _, val := range vals {
+				cp.Add(k, val)
+			}
+		}
+		for k, val := range overrides {
+			if val == "" {
+				cp.Del(k)
+			} else {
+				cp.Set(k, val)
+			}
+		}
+		enc := cp.Encode()
+		if enc == "" {
+			return "/market/abyssal/"
+		}
+		return "/market/abyssal/?" + enc
+	}
+
+	for _, st := range []struct{ val, label string }{
+		{"all", "All rolls"},
+		{"listed", "Listed now"},
+		{"unlisted", "Off market"},
+	} {
+		val := st.val
+		if val == "all" {
+			val = ""
+		}
+		v.StatusTabs = append(v.StatusTabs, abyssalMarketTab{
+			Value:  st.val,
+			Label:  st.label,
+			Href:   buildHref(map[string]string{"status": val, "page": "", "pick": ""}),
+			Active: v.ListedMode == st.val,
+		})
+	}
+
+	// Removable active filter chips.
+	if v.Family != "" {
+		famLbl := rc.CategoryLabel
+		if famLbl == "" {
+			famLbl = abyssalFamilyLabel(v.Family)
+		}
+		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
+			Label:      "Category: " + famLbl,
+			RemoveHref: buildHref(map[string]string{"family": "", "module_size": "", "source_q": "", "page": "", "pick": ""}),
+		})
+	}
+	if v.ModuleSize != "" {
+		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
+			Label:      "Size: " + v.ModuleSize,
+			RemoveHref: buildHref(map[string]string{"module_size": "", "page": "", "pick": ""}),
+		})
+	}
+	if v.MetaGroup != "" {
+		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
+			Label:      "Meta: " + abyssalMetaGroupLabel(v.MetaGroup),
+			RemoveHref: buildHref(map[string]string{"meta_group": "", "source_q": "", "page": "", "pick": ""}),
+		})
+	}
+	if v.MetaLevel >= 0 {
+		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
+			Label:      fmt.Sprintf("Meta level: %d", v.MetaLevel),
+			RemoveHref: buildHref(map[string]string{"meta_level": "", "source_q": "", "page": "", "pick": ""}),
+		})
+	}
+	if v.SourceQ != "" {
+		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
+			Label:      "Base: " + v.SourceQ,
+			RemoveHref: buildHref(map[string]string{"source_q": "", "page": "", "pick": ""}),
+		})
+	}
+	if v.ScoreMin != "" {
+		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
+			Label:      "Score: " + v.ScoreMin + "+",
+			RemoveHref: buildHref(map[string]string{"score_min": "", "page": "", "pick": ""}),
+		})
+	}
+	if v.EstMin != "" || v.EstMax != "" {
+		lbl := "Estimate: "
+		switch {
+		case v.EstMin != "" && v.EstMax != "":
+			lbl += v.EstMin + " to " + v.EstMax
+		case v.EstMin != "":
+			lbl += ">= " + v.EstMin
+		default:
+			lbl += "<= " + v.EstMax
+		}
+		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
+			Label:      lbl,
+			RemoveHref: buildHref(map[string]string{"est_min": "", "est_max": "", "page": "", "pick": ""}),
+		})
+	}
+	if v.HasRollBands {
+		idSet := map[int64]bool{}
+		for id := range rollMin {
+			idSet[id] = true
+		}
+		for id := range rollMax {
+			idSet[id] = true
+		}
+		ids := make([]int64, 0, len(idSet))
+		for id := range idSet {
+			ids = append(ids, id)
+		}
+		slices.Sort(ids)
+		for _, id := range ids {
+			name := rc.RollAttrNames[id]
+			if name == "" {
+				name = fmt.Sprintf("Attr #%d", id)
+			}
+			mn, hasMin := rollMin[id]
+			mx, hasMax := rollMax[id]
+			band := ""
+			switch {
+			case hasMin && hasMax:
+				band = fmt.Sprintf("%d%%-%d%%", int(math.Round(mn*100)), int(math.Round(mx*100)))
+			case hasMin:
+				band = fmt.Sprintf(">= %d%%", int(math.Round(mn*100)))
+			case hasMax:
+				band = fmt.Sprintf("<= %d%%", int(math.Round(mx*100)))
+			}
+			v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
+				Label: fmt.Sprintf("Roll: %s %s", name, band),
+				RemoveHref: buildHref(map[string]string{
+					fmt.Sprintf("rollmin_%d", id): "",
+					fmt.Sprintf("rollmax_%d", id): "",
+					"page":                        "",
+					"pick":                        "",
+				}),
+			})
+		}
+	}
+
+	// Cross-link to Contract Search preserving active abyssal filters.
+	csq := url.Values{}
+	if v.Family != "" {
+		csq.Set("family", v.Family)
+	}
+	if v.ModuleSize != "" {
+		csq.Set("module_size", v.ModuleSize)
+	}
+	if v.MetaGroup != "" {
+		csq.Set("meta_group", v.MetaGroup)
+	}
+	if v.MetaLevel >= 0 {
+		csq.Set("meta_level", strconv.Itoa(v.MetaLevel))
+	}
+	if itemTypeID > 0 {
+		csq.Set("item_type", strconv.FormatInt(itemTypeID, 10))
+	}
+	if v.SourceQ != "" {
+		csq.Set("source_q", v.SourceQ)
+	}
+	if v.ScoreMin != "" {
+		csq.Set("score_min", v.ScoreMin)
+	}
+	if v.EstMin != "" {
+		csq.Set("est_min", v.EstMin)
+	}
+	if v.EstMax != "" {
+		csq.Set("est_max", v.EstMax)
+	}
+	for k, vals := range q {
+		if (strings.HasPrefix(k, "rollmin_") || strings.HasPrefix(k, "rollmax_")) && len(vals) > 0 {
+			csq.Set(k, vals[0])
+		}
+	}
+	v.ContractsHref = "/contracts/search/"
+	if enc := csq.Encode(); enc != "" {
+		v.ContractsHref += "?" + enc
+	}
+
+	effectiveSource := searchFilters{
+		AbFamily:       v.Family,
+		AbSize:         v.ModuleSize,
+		AbSourceQ:      v.SourceQ,
+		AbTypeIDs:      rc.FilterTypeIDs,
+		AbUseSizeAsSrc: rc.UseSizeAsSrc,
+	}.effectiveSourceQ()
+	abTypeIDs := rc.FilterTypeIDs
+	if abTypeIDs == nil {
+		abTypeIDs = []int64{}
+	}
+	abSourceTypeIDs := rc.FilterSourceTypeIDs
+	if abSourceTypeIDs == nil {
+		abSourceTypeIDs = []int64{}
+	}
+
+	total, err := app.queries.CountAbyssalMarketplace(ctx, db.CountAbyssalMarketplaceParams{
+		AbFamily:        rc.FilterFamily,
+		AbTypeIds:       abTypeIDs,
+		AbSourceTypeIds: abSourceTypeIDs,
+		ItemTypeID:      itemTypeID,
+		SourceQ:         effectiveSource,
+		ScoreMin:        scoreMin,
+		EstMin:          estMin,
+		EstMax:          estMax,
+		ListedMode:      v.ListedMode,
+		NowAt:           now,
+		RollBands:       rollBands,
+	})
+	if err != nil {
+		logging.Errorf("abyssal market count: %v", err)
+	}
+	v.Total = total
+	v.TotalLabel = esi.FormatInt(total)
+
+	pages := int((total + abyssalMarketPerPage - 1) / abyssalMarketPerPage)
+	if pages > abyssalMarketMaxPage {
+		pages = abyssalMarketMaxPage
+	}
+	if pages > 0 && page > pages {
+		page = pages
+	}
+
+	rows, err := app.queries.SearchAbyssalMarketplace(ctx, db.SearchAbyssalMarketplaceParams{
+		NowAt:           now,
+		AbFamily:        rc.FilterFamily,
+		AbTypeIds:       abTypeIDs,
+		AbSourceTypeIds: abSourceTypeIDs,
+		ItemTypeID:      itemTypeID,
+		SourceQ:         effectiveSource,
+		ScoreMin:        scoreMin,
+		EstMin:          estMin,
+		EstMax:          estMax,
+		ListedMode:      v.ListedMode,
+		RollBands:       rollBands,
+		SortBy:          v.Sort,
+		PageLimit:       abyssalMarketPerPage,
+		PageOffset:      int32((page - 1) * abyssalMarketPerPage),
+	})
+	if err != nil {
+		logging.Errorf("abyssal market search: %v", err)
+	}
+
+	pickID := intOr(q, "pick", 0)
+	v.CloseHref = buildHref(map[string]string{"pick": ""})
+
+	abItems := make([]db.AbyssalItem, 0, len(rows))
+	for _, r := range rows {
+		abItems = append(abItems, db.AbyssalItem{
+			ItemID:        r.ItemID,
+			TypeID:        r.TypeID,
+			SourceTypeID:  r.SourceTypeID,
+			MutatorTypeID: r.MutatorTypeID,
+			Family:        r.Family,
+			Score:         r.Score,
+			Attributes:    r.Attributes,
+			Percentiles:   r.Percentiles,
+			DerivedStats:  r.DerivedStats,
+		})
+	}
+	rolledByID := itemsheet.LoadRolled(ctx, app.queries, abItems, nil)
+
+	for _, r := range rows {
+		name := r.ItemName
+		if name == "" {
+			name = app.deps.TypeNameOrID(ctx, r.TypeID)
+		}
+		row := abyssalMarketRow{
+			ItemID:      r.ItemID,
+			TypeID:      r.TypeID,
+			Name:        name,
+			SourceName:  r.SourceName,
+			MutatorName: r.MutatorName,
+			FamilyLabel: abyssalFamilyLabel(r.Family),
+			ItemHref:    fmt.Sprintf("/items/abyssal/%d/", r.ItemID),
+			PickHref:    buildHref(map[string]string{"pick": strconv.FormatInt(r.ItemID, 10)}),
+			Picked:      pickID > 0 && r.ItemID == pickID,
+			LastSeen:    app.deps.AgeText(r.LastSeenAt),
+		}
+		if r.Score.Valid {
+			row.HasScore = true
+			row.ScoreText = itemsheet.ScoreText(r.Score.Float64)
+			pct := int(math.Round(r.Score.Float64 * 100))
+			switch {
+			case pct >= 80:
+				row.ScoreTier = "high"
+			case pct >= 55:
+				row.ScoreTier = "mid"
+			default:
+				row.ScoreTier = "low"
+			}
+		}
+		if r.EstValue.Valid && r.EstValue.Float64 > 0 {
+			row.HasEst = true
+			row.EstText = esi.FormatISK(r.EstValue.Float64) + " ISK"
+		}
+		if r.OpenContractID > 0 {
+			row.Listed = true
+			row.ContractHref = fmt.Sprintf("/contracts/search/%d/", r.OpenContractID)
+			switch {
+			case r.OpenBundle:
+				row.AskKind = "In bundle"
+			case r.OpenBarterUnpriced:
+				row.AskKind = "Barter"
+			default:
+				if r.OpenPrice > 0 {
+					row.AskText = esi.FormatISK(r.OpenPrice) + " ISK"
+				}
+				if r.OpenType == "auction" {
+					row.AskKind = "Auction"
+				} else if r.OpenBarter {
+					row.AskKind = "incl. barter items"
+				}
+				if r.EstValue.Valid && r.EstValue.Float64 > 0 && r.OpenPrice > 0 {
+					diff := (r.OpenPrice - r.EstValue.Float64) / r.EstValue.Float64 * 100
+					row.DealText = fmt.Sprintf("%+.0f%% vs est.", diff)
+					row.DealGood = diff <= -5
+					row.DealBad = diff >= 5
+				}
+			}
+		}
+		if rolled := rolledByID[r.ItemID]; rolled != nil {
+			row.Rolls = rolled.Compact()
+		}
+		v.Rows = append(v.Rows, row)
+	}
+
+	if pages > 1 {
+		pg := &abyssalMarketPager{Page: page, Pages: pages, LandTarget: ".abm"}
+		if page > 1 {
+			pg.FirstHref = buildHref(map[string]string{"page": "", "pick": ""})
+			prev := ""
+			if page > 2 {
+				prev = strconv.Itoa(page - 1)
+			}
+			pg.PrevHref = buildHref(map[string]string{"page": prev, "pick": ""})
+		}
+		if page < pages {
+			pg.NextHref = buildHref(map[string]string{"page": strconv.Itoa(page + 1), "pick": ""})
+			pg.LastHref = buildHref(map[string]string{"page": strconv.Itoa(pages), "pick": ""})
+		}
+		v.Pager = pg
+	}
+
+	if pickID > 0 {
+		if ab, err := app.queries.GetAbyssalItem(ctx, pickID); err == nil {
+			v.Depth = 2
+			name := app.deps.TypeNameOrID(ctx, ab.TypeID)
+			insp := &abyssalMarketInsp{
+				ItemID:      ab.ItemID,
+				TypeID:      ab.TypeID,
+				Name:        name,
+				ItemHref:    fmt.Sprintf("/items/abyssal/%d/", ab.ItemID),
+				Panel:       app.abyssalPanel(ctx, ab),
+				SimilarHref: "/contracts/search/?q_item=" + url.QueryEscape(name),
+			}
+			if ab.Family != "" || ab.TypeID > 0 {
+				sq := url.Values{}
+				if ab.TypeID > 0 {
+					sq.Set("item_type", strconv.FormatInt(ab.TypeID, 10))
+				}
+				if ab.Family != "" {
+					sq.Set("family", ab.Family)
+				}
+				insp.SimilarHref = "/contracts/search/?" + sq.Encode()
+			}
+			if listings, err := app.queries.ListAbyssalItemListings(ctx, ab.ItemID); err == nil {
+				for _, l := range listings {
+					if !l.DepartedAt.Valid && l.Stored {
+						insp.Listed = true
+						insp.ContractHref = fmt.Sprintf("/contracts/search/%d/", l.ContractID)
+						if l.Price > 0 {
+							insp.AskText = esi.FormatISK(l.Price) + " ISK"
+						}
+						break
+					}
+				}
+			}
+			if !insp.Listed {
+				insp.SimilarListed = app.loadSimilarListedAbyssal(ctx, ab, now)
+			}
+			v.Insp = insp
+		}
+	}
+
+	return v
+}
+
+// loadSimilarListedAbyssal returns up to 5 currently-open public
+// contracts holding the same abyssal module type with nearest score,
+// used to suggest listed alternatives when an item is off-market.
+func (app *mod) loadSimilarListedAbyssal(ctx context.Context, ab db.AbyssalItem, now time.Time) []similarListedItem {
+	if ab.TypeID <= 0 {
+		return nil
+	}
+	targetScore := 0.5
+	if ab.Score.Valid {
+		targetScore = ab.Score.Float64
+	}
+	rows, err := app.queries.ListSimilarListedAbyssalItems(ctx, db.ListSimilarListedAbyssalItemsParams{
+		NowAt:         now,
+		TypeID:        ab.TypeID,
+		ExcludeItemID: ab.ItemID,
+		Family:        ab.Family,
+		TargetScore:   targetScore,
+	})
+	if err != nil || len(rows) == 0 {
+		return nil
+	}
+	out := make([]similarListedItem, 0, len(rows))
+	for _, r := range rows {
+		item := similarListedItem{
+			ItemID:       r.ItemID,
+			TypeID:       r.TypeID,
+			Name:         app.deps.TypeNameOrID(ctx, r.TypeID),
+			SourceName:   app.deps.TypeNameOrID(ctx, r.SourceTypeID),
+			ItemHref:     fmt.Sprintf("/items/abyssal/%d/", r.ItemID),
+			ContractHref: fmt.Sprintf("/contracts/search/%d/", r.ContractID),
+		}
+		if r.Score.Valid {
+			item.HasScore = true
+			item.ScoreText = itemsheet.ScoreText(r.Score.Float64)
+		}
+		if r.Price > 0 {
+			item.AskText = esi.FormatISK(r.Price) + " ISK"
+		}
+		if r.EstValue.Valid && r.EstValue.Float64 > 0 {
+			item.EstText = esi.FormatISK(r.EstValue.Float64) + " ISK"
+		}
+		out = append(out, item)
+	}
+	return out
+}

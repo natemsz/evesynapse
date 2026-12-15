@@ -92,7 +92,7 @@
 {{define "assets-slotsec"}}
 <div class="slotsec">
   <h4>{{.Title}}{{if .Note}} <small>{{.Note}}</small>{{end}}</h4>
-  {{range .Rows}}<div class="modrow{{if .Highlighted}} on{{end}}"{{if .Highlighted}} aria-current="true"{{end}}><span class="modrow-name"><span class="mq">{{.Qty}} ×</span> {{if .ItemHref}}<a href="{{.ItemHref}}">{{.Name}}</a>{{else if .TypeID}}{{itemLink .TypeID .Name}}{{else}}{{.Name}}{{end}}{{if .Sub}} <small>{{.Sub}}</small>{{end}}</span><span class="modrow-val">{{if .ValueText}}{{.ValueText}} ISK{{if .ValueNote}} <small class="muted">{{.ValueNote}}</small>{{end}}{{else if .ValueNote}}<span class="muted">{{.ValueNote}}</span>{{else}}<span class="muted">no price</span>{{end}}</span></div>{{if .Stats}}<details class="modrow-ab"{{if .Highlighted}} open{{end}}><summary>Rolled stats{{if .RollScore}} · {{.RollScore}}{{end}}</summary><div class="insp-stats">{{template "ui-item-stats" .Stats}}</div>{{if .ContractsHref}}<p class="modrow-ab-links"><a href="{{.ContractsHref}}">Similar abyssal contracts</a></p>{{end}}</details>{{end}}{{end}}
+  {{range .Rows}}<div class="modrow{{if .Highlighted}} on{{end}}"{{if .Highlighted}} aria-current="true"{{end}}{{if .TipLines}} data-tip-hover data-tip-type="{{.TypeID}}"{{if .AbyssalItemID}} data-fit-abyssal="{{.AbyssalItemID}}"{{end}} data-tip-name="{{.Name}}"{{if .TipSub}} data-tip-sub="{{.TipSub}}"{{end}}{{if .TipMeta}} data-tip-meta="{{.TipMeta}}"{{end}} data-tip-lines="{{.TipLines}}"{{end}}><span class="modrow-name"><span class="mq">{{.Qty}} ×</span> {{if .ItemHref}}<a href="{{.ItemHref}}">{{.Name}}</a>{{else if .TypeID}}{{itemLink .TypeID .Name}}{{else}}{{.Name}}{{end}}{{if .Sub}} <small>{{.Sub}}</small>{{end}}</span><span class="modrow-val"{{if and .ValueText .ValueNote}} title="{{.ValueNote}}"{{end}}>{{if .ValueText}}{{.ValueText}} ISK{{else if .ValueNote}}<span class="muted">{{.ValueNote}}</span>{{else}}<span class="muted">no price</span>{{end}}</span></div>{{end}}
 </div>
 {{end}}
 
@@ -115,7 +115,8 @@
 {{if .Warming}}
 <p>Still syncing.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</p>
 {{else if .Loaded}}
-{{$depth := 0}}{{if .Deep}}{{$depth = 1}}{{end}}{{with .Matrix}}{{if .Inspector}}{{$depth = 2}}{{end}}{{end}}
+{{$insp := false}}{{$place := ""}}{{with .Matrix}}{{if .Inspector}}{{$insp = .Inspector}}{{$place = .CrumbLoc}}{{end}}{{end}}{{if not $insp}}{{with .Search}}{{if .Inspector}}{{$insp = .Inspector}}{{$place = "Search"}}{{end}}{{end}}{{end}}
+{{$depth := 0}}{{if .Deep}}{{$depth = 1}}{{end}}{{if $insp}}{{$depth = 2}}{{end}}
 <div class="l-console amx" data-depth="{{$depth}}" data-land-top>
 <div class="l-panes">
   <nav class="l-pane l-pane--dir pane-dir" aria-label="Station directory">
@@ -190,7 +191,7 @@
     {{else}}<p>Nothing here under this division.</p>{{end}}
   {{end}}
   </section>
-  {{with .Matrix}}{{$place := .CrumbLoc}}{{with .Inspector}}
+  {{with $insp}}
   <aside class="l-pane l-pane--insp pane-insp insp" aria-label="Inspector">
     <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="{{.CloseHref}}">{{if $place}}{{$place}}{{else}}Back{{end}}</a></div>
     {{if .Fallback}}
@@ -219,7 +220,7 @@
     {{template "assets-insp-links" .}}
     <div class="estbar">
       <span class="estbar-l"><span class="estbar-lab">Hull + fitted estimate</span><span class="estbar-v">{{if .TotalText}}{{.TotalText}} ISK{{else}}no price{{end}}</span></span>
-      <form method="post" action="/fittings/import/" class="insp-fitform"><textarea name="eft" hidden>{{.EFT}}</textarea><button type="submit" class="btn insp-eft">Open in fitting tool</button></form>
+      <form method="post" action="/fittings/import/" class="insp-fitform"><textarea name="eft" hidden>{{.EFT}}</textarea>{{if .FitDocJSON}}<input type="hidden" name="fit_doc" value="{{.FitDocJSON}}">{{end}}<button type="submit" class="btn insp-eft">Open in fitting tool</button></form>
     </div>
     {{with .Stats}}<div class="insp-stats"><h4>Hull stats</h4>{{template "ui-item-stats" .}}</div>{{end}}
     {{range .Sections}}{{template "assets-slotsec" .}}{{end}}
@@ -228,7 +229,7 @@
     {{end}}
   </aside>
   <a class="l-scrim" href="{{.CloseHref}}" aria-label="Close the inspector" tabindex="-1"></a>
-  {{end}}{{end}}
+  {{end}}
 </div>
 </div>
 {{end}}

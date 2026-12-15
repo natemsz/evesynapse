@@ -6,7 +6,7 @@
 {{with .AbyssalItem}}{{$v := .}}
 {{if .Found}}
 <div class="cd-page ai-page">
-<p class="cd-back"><a href="/contracts/search/">← Contract search</a></p>
+<p class="cd-back"><a href="/market/abyssal/">← Abyssal Market</a> · <a href="/contracts/search/">Contract search</a></p>
 
 {{/* One mutated item, the exact roll. Wide, what it is worth and
      where to find it ride a sticky column beside its value chart,
@@ -149,6 +149,26 @@
   <p class="cd-empty">We have not seen this item on a public contract.</p>
   {{end}}
 </section>
+
+{{if and (not .Open) .SimilarListed}}
+<section class="l-panel ai-similar" aria-labelledby="ai-similar-h">
+  <div class="cd-card-head"><h3 id="ai-similar-h">Similar items listed now</h3><span class="cd-card-id">{{len .SimilarListed}} available</span></div>
+  <ul class="abm-simlist">
+    {{range .SimilarListed}}
+    <li>
+      <div class="abm-simrow">
+        <a href="{{.ItemHref}}">{{.Name}}</a>
+        {{if .HasScore}}<span class="cs-gchip">Roll {{.ScoreText}}</span>{{end}}
+      </div>
+      <div class="abm-simmeta">
+        <span>{{if .AskText}}{{.AskText}}{{else}}Listed{{end}}{{if .SourceName}} · {{.SourceName}}{{end}}</span>
+        <a href="{{.ContractHref}}">Open contract →</a>
+      </div>
+    </li>
+    {{end}}
+  </ul>
+</section>
+{{end}}
 </div>
 </div>
 </div>

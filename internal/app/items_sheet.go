@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"html/template"
@@ -15,6 +16,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"evesynapse/internal/app/module"
+	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/eveimg"
 	"evesynapse/internal/fitview"
@@ -591,6 +593,127 @@ func (app *Application) handleItemSheetJSON(w http.ResponseWriter, r *http.Reque
 			out.Compare = has
 		}
 	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+// itemSheetAbyssal is the top panel rendered in the info drawer for a
+// rolled abyssal item: its source module, mutaplasmid, roll score,
+// estimate, and full mutaplasmid roll bars.
+type itemSheetAbyssal struct {
+	SourceName  string
+	SourceURL   string
+	MutatorName string
+	MutatorURL  string
+	ScoreText   string
+	EstText     string
+	Rolls       itemsheet.RollsView
+	Derived     itemsheet.RollsView
+}
+
+// handleAbyssalItemSheetJSON serves GET /items/sheet/abyssal/{itemID}.json
+// for the fitting tool's info drawer: rolled mutaplasmid bars, the base
+// module's sheet overlaid with the item's rolled dogma attributes, and
+// a link straight to /items/abyssal/{itemID}/.
+func (app *Application) handleAbyssalItemSheetJSON(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	file := chi.URLParam(r, "file")
+	itemID, err := strconv.ParseInt(strings.TrimSuffix(file, ".json"), 10, 64)
+	if err != nil || itemID <= 0 || !strings.HasSuffix(file, ".json") {
+		http.NotFound(w, r)
+		return
+	}
+	ab, err := app.queries.GetAbyssalItem(ctx, itemID)
+	if err != nil {
+		if !errors.Is(err, sql.ErrNoRows) {
+			logging.Errorf("items: abyssal sheet json %d: %v", itemID, err)
+		}
+		http.NotFound(w, r)
+		return
+	}
+	rolledMap, _ := itemsheet.ParseRolls(ab.Attributes)
+	baseTypeID := ab.SourceTypeID
+	if baseTypeID <= 0 {
+		baseTypeID = ab.TypeID
+	}
+	sh, err := itemsheet.Load(ctx, app.queries, baseTypeID)
+	if err != nil && baseTypeID != ab.TypeID {
+		sh, err = itemsheet.Load(ctx, app.queries, ab.TypeID)
+	}
+	if err != nil || sh == nil {
+		if err != nil && !errors.Is(err, itemsheet.ErrNotFound) {
+			logging.Errorf("items: abyssal sheet core %d (base %d): %v", itemID, baseTypeID, err)
+		}
+		http.NotFound(w, r)
+		return
+	}
+	rolledSh := sh.WithValues(rolledMap)
+	if rolledSh == nil {
+		rolledSh = sh
+	}
+	v := app.itemSheetViewFromSheet(ctx, baseTypeID, rolledSh)
+	if v == nil {
+		http.NotFound(w, r)
+		return
+	}
+	names := app.CachedTypeNames(ctx, []int64{ab.TypeID, ab.SourceTypeID, ab.MutatorTypeID})
+	itemName := names[ab.TypeID]
+	if itemName == "" {
+		itemName = sh.Name
+	}
+	rolled := itemsheet.LoadRolled(ctx, app.queries, []db.AbyssalItem{ab}, func(id int64) string { return names[id] })[ab.ItemID]
+	abPanel := itemSheetAbyssal{}
+	if ab.SourceTypeID > 0 {
+		abPanel.SourceName = names[ab.SourceTypeID]
+		abPanel.SourceURL = "/items/type/" + strconv.FormatInt(ab.SourceTypeID, 10) + "/"
+	}
+	if ab.MutatorTypeID > 0 {
+		abPanel.MutatorName = names[ab.MutatorTypeID]
+		abPanel.MutatorURL = "/items/type/" + strconv.FormatInt(ab.MutatorTypeID, 10) + "/"
+	}
+	if ab.EstValue.Valid && ab.EstValue.Float64 > 0 {
+		abPanel.EstText = humanize.ISKCompact(ab.EstValue.Float64) + " ISK"
+	}
+	if rolled != nil {
+		abPanel.ScoreText = rolled.ScoreText()
+		abPanel.Rolls = rolled.Full()
+		abPanel.Derived = rolled.DerivedView()
+		if abPanel.SourceName == "" {
+			abPanel.SourceName = rolled.SourceName
+		}
+		if abPanel.MutatorName == "" {
+			abPanel.MutatorName = rolled.MutatorName
+		}
+	}
+	var html template.HTML
+	if abPanel.SourceName != "" || abPanel.MutatorName != "" || len(abPanel.Rolls.Rows) > 0 || abPanel.EstText != "" {
+		headHTML, err := app.Fragment("itemsheet.html", "item-sheet-abyssal", abPanel)
+		if err != nil {
+			logging.Errorf("items: abyssal sheet json %d head: %v", itemID, err)
+		}
+		html += headHTML
+	}
+	sheetHTML, err := app.Fragment("itemsheet.html", "item-sheet", v)
+	if err != nil {
+		logging.Errorf("items: abyssal sheet json %d body: %v", itemID, err)
+		http.Error(w, "That item's details couldn't be read.", http.StatusInternalServerError)
+		return
+	}
+	html += sheetHTML
+	subtitle := sh.GroupName
+	if abPanel.SourceName != "" {
+		subtitle = "From " + abPanel.SourceName
+	}
+	out := itemSheetJSON{
+		ID:      ab.ItemID,
+		Name:    itemName,
+		Group:   subtitle,
+		URL:     "/items/abyssal/" + strconv.FormatInt(ab.ItemID, 10) + "/",
+		Top:     sheetTopRows(v),
+		HTML:    html,
+		Compare: false,
+	}
+	w.Header().Set("Cache-Control", "private, max-age=300")
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_ = json.NewEncoder(w).Encode(out)
 }

@@ -1205,6 +1205,7 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 		r.With(anonPages).Get("/type/{typeID}/", app.handleItemType)
 		r.With(anonPages).Get("/type/{typeID}/section/{section}", app.handleItemSectionFragment)
 		r.With(anonPages).Get("/type/{typeID}/card.png", app.handleItemCard)
+		r.With(anonPages).Get("/sheet/abyssal/{file}", app.handleAbyssalItemSheetJSON)
 		r.With(anonPages).Get("/sheet/{file}", app.handleItemSheetJSON)
 		r.With(anonPages).Get("/compare/{file}", app.handleItemCompareJSON)
 		r.With(anonPages).Get("/search.json", app.handleItemSearchJSON)

@@ -41,13 +41,13 @@
   </div>
   {{with $d.Panel}}{{if or .SumValue .SumSpread}}
   <dl class="cd-vs">
-    {{if .SumValue}}<div><dt class="l-stat-label">{{if eq $d.TypeLabel "Courier"}}Collateral{{else}}Our estimated price{{end}}</dt><dd class="cd-vs-fig">{{.SumValue}}</dd></div>{{end}}
-    {{if .SumSpread}}<div><dt class="l-stat-label">Spread</dt><dd class="cd-vs-fig cd-spread{{if .SumSpreadNeg}} neg{{end}}">{{.SumSpread}}</dd></div>{{end}}
+    {{if .SumValue}}<div><dt class="l-stat-label">{{if eq $d.TypeLabel "Courier"}}Collateral{{else}}Our estimated price{{end}}</dt><dd class="cd-vs-fig"{{if .SumValueTitle}} title="{{.SumValueTitle}}"{{end}}>{{.SumValue}}</dd></div>{{end}}
+    {{if .SumSpread}}<div><dt class="l-stat-label">Spread</dt><dd class="cd-vs-fig cd-spread{{if .SumSpreadNeg}} neg{{end}}"{{if .SumSpreadTitle}} title="{{.SumSpreadTitle}}"{{end}}>{{.SumSpread}}</dd></div>{{end}}
   </dl>
   {{if or $d.CoverageNote .SumEstValue $d.OfferedBuy}}<ul class="cd-vs-notes">
     {{if $d.CoverageNote}}<li>{{$d.CoverageNote}}</li>{{end}}
-    {{if .SumEstValue}}<li>Estimated value {{.SumEstValue}}</li>{{end}}
-    {{if $d.OfferedBuy}}<li>Instant sale {{$d.OfferedBuy}} ISK</li>{{end}}
+    {{if .SumEstValue}}<li{{if .SumEstValueTitle}} title="{{.SumEstValueTitle}}"{{end}}>Estimated value {{.SumEstValue}}</li>{{end}}
+    {{if $d.OfferedBuy}}<li>{{$d.OfferedBuyLabel}} {{$d.OfferedBuy}} ISK</li>{{end}}
   </ul>{{end}}
   {{end}}{{end}}
 
@@ -78,7 +78,7 @@
     <div><dt>Expires</dt><dd>{{$d.ExpiresNote}}</dd></div>
     <div><dt>Seen</dt><dd>{{$d.LastSeenNote}}</dd></div>
   </dl>
-  {{if $d.AppraisedNote}}<p class="cd-note">{{if $d.TierMix}}Priced from: {{$d.TierMix}}. {{end}}{{$d.AppraisedNote}}. Our own swept prices and stored estimates come first; an outside aggregate is used only where neither reaches, is named where it is used, and is never older than two days. The game's guide average is never used.</p>{{end}}
+  {{if $d.AppraisedNote}}<p class="cd-note">{{if $d.TierMix}}Priced from: {{$d.TierMix}}. {{end}}{{$d.AppraisedNote}}. Market items use our own swept order books and daily trade history; abyssal modules, blueprints, and rarely traded hulls use our contract-history and xgoboost models. An outside aggregate is used only where neither reaches, is named where it is used, and is never older than two days. The game's guide average is never used.</p>{{end}}
 </section>
 
 {{if $d.Bids}}

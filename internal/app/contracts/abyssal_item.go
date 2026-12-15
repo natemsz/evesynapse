@@ -49,6 +49,9 @@ type abyssalItemView struct {
 	CreatedByName string
 	// SimilarHref is contract search for rolls within 10% on every rolled stat.
 	SimilarHref string
+	// SimilarListed holds up to 5 similar rolls currently on public
+	// contracts when this item is not listed right now.
+	SimilarListed []similarListedItem
 	// Watch controls for signed-in readers.
 	SignedIn       bool
 	Watched        bool
@@ -246,6 +249,9 @@ func (app *mod) buildAbyssalItemView(ctx context.Context, itemID int64, now time
 	}
 	if c, ok := buildAbyssalChart(chartDays, asks, now); ok {
 		view.Chart = c
+	}
+	if len(view.Open) == 0 {
+		view.SimilarListed = app.loadSimilarListedAbyssal(ctx, ab, now)
 	}
 	return view, true
 }

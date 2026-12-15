@@ -774,6 +774,10 @@ WHERE c.departed_at IS NULL
         WHERE i.contract_id = c.contract_id AND i.is_included
           AND (sqlc.arg(ab_family)::text = ''
                OR a.family = sqlc.arg(ab_family)::text)
+          AND (coalesce(cardinality(sqlc.arg(ab_type_ids)::bigint[]), 0) = 0
+               OR a.type_id = ANY(sqlc.arg(ab_type_ids)::bigint[]))
+          AND (coalesce(cardinality(sqlc.arg(ab_source_type_ids)::bigint[]), 0) = 0
+               OR a.source_type_id = ANY(sqlc.arg(ab_source_type_ids)::bigint[]))
           AND (sqlc.arg(ab_score_min)::double precision < 0
                OR a.score >= sqlc.arg(ab_score_min)::double precision)
           AND (sqlc.arg(ab_source_q)::text = '' OR EXISTS (
@@ -957,6 +961,10 @@ WHERE c.departed_at IS NULL
         WHERE i.contract_id = c.contract_id AND i.is_included
           AND (sqlc.arg(ab_family)::text = ''
                OR a.family = sqlc.arg(ab_family)::text)
+          AND (coalesce(cardinality(sqlc.arg(ab_type_ids)::bigint[]), 0) = 0
+               OR a.type_id = ANY(sqlc.arg(ab_type_ids)::bigint[]))
+          AND (coalesce(cardinality(sqlc.arg(ab_source_type_ids)::bigint[]), 0) = 0
+               OR a.source_type_id = ANY(sqlc.arg(ab_source_type_ids)::bigint[]))
           AND (sqlc.arg(ab_score_min)::double precision < 0
                OR a.score >= sqlc.arg(ab_score_min)::double precision)
           AND (sqlc.arg(ab_source_q)::text = '' OR EXISTS (
@@ -1370,68 +1378,114 @@ WHERE a.family = sqlc.arg(family)::text
 GROUP BY r.attribute_id
 ORDER BY weight DESC, r.attribute_id;
 
+-- name: ListAbyssalSeenTypes :many
+-- Distinct mutated types present in abyssal_items with their SDE names
+-- and stored family slugs, used to build clean module categories and
+-- size groupings without scanning abyssal_items at render time.
+SELECT a.type_id AS mutated_type_id,
+       COALESCE(t.name, '')::text AS mutated_name,
+       a.family
+FROM abyssal_items a
+LEFT JOIN sde_types t ON t.type_id = a.type_id
+WHERE a.family <> ''
+GROUP BY a.type_id, t.name, a.family
+ORDER BY a.family, a.type_id;
+
 -- name: ListAbyssalFamilyRollAttributesAll :many
--- Every family's rollable attributes in one grouped pass:
+-- Every mutated type's rollable attributes in one grouped pass:
 -- the roll slider catalog the search page carries so the
--- drawer can swap slider sets as families are picked,
--- without a submit. Same rows as
--- ListAbyssalFamilyRollAttributes, grouped per family.
-SELECT a.family AS family,
+-- drawer can swap slider sets as categories are picked,
+-- without a submit.
+SELECT a.type_id AS mutated_type_id,
+       COALESCE(mt.name, '')::text AS mutated_name,
+       a.family AS family,
        r.attribute_id AS attribute_id,
        COALESCE(MAX(w.weight), 0)::double precision AS weight
 FROM abyssal_items a
+LEFT JOIN sde_types mt ON mt.type_id = a.type_id
 JOIN abyssal_ranges r ON r.mutator_type_id = a.mutator_type_id
 LEFT JOIN abyssal_family_weights w
   ON w.family = a.family AND w.attribute_id = r.attribute_id
 WHERE a.family <> ''
   AND a.mutator_type_id <> 0
   AND r.min_mult <> r.max_mult
-GROUP BY a.family, r.attribute_id
-ORDER BY a.family, weight DESC, r.attribute_id;
+GROUP BY a.type_id, mt.name, a.family, r.attribute_id
+ORDER BY a.family, a.type_id, weight DESC, r.attribute_id;
 
 -- name: ListAbyssalFamilyMetaVariants :many
--- Every family's rollable attributes with their mutator multiplier spans,
--- base modules (observed sources and ordinary group ladder types), and base values.
--- The roll sliders read these for real attribute bounds and
--- meta variant indicators on the track.
-WITH family_mutators AS (
-    SELECT a.family,
+-- Every mutated abyssal type's rollable attributes with their mutator
+-- multiplier spans, applicable base modules (from SDE abyssal_mappings
+-- and observed sources), and base dogma values. The roll sliders group
+-- mutated types into clean module categories and sizes for real bounds
+-- and non-mutated variant markers on the track.
+WITH seen_types AS (
+    SELECT a.type_id AS mutated_type_id,
+           COALESCE(mt.name, '')::text AS mutated_name,
+           a.family
+    FROM abyssal_items a
+    LEFT JOIN sde_types mt ON mt.type_id = a.type_id
+    WHERE a.family <> ''
+    GROUP BY a.type_id, mt.name, a.family
+),
+type_mutator_ids AS (
+    SELECT DISTINCT a.type_id AS mutated_type_id, a.family, a.mutator_type_id
+    FROM abyssal_items a
+    WHERE a.family <> '' AND a.mutator_type_id > 0
+    UNION
+    SELECT DISTINCT m.resulting_type_id AS mutated_type_id, st.family, m.mutator_type_id
+    FROM abyssal_mappings m
+    JOIN seen_types st ON st.mutated_type_id = m.resulting_type_id
+),
+type_mutators AS (
+    SELECT st.mutated_type_id,
+           st.mutated_name,
+           st.family,
            r.attribute_id,
            MIN(r.min_mult)::double precision AS min_mult,
            MAX(r.max_mult)::double precision AS max_mult
-    FROM abyssal_items a
-    JOIN abyssal_ranges r ON r.mutator_type_id = a.mutator_type_id
-    WHERE a.family <> '' AND a.mutator_type_id > 0 AND r.min_mult <> r.max_mult
-    GROUP BY a.family, r.attribute_id
+    FROM seen_types st
+    JOIN type_mutator_ids tm ON tm.mutated_type_id = st.mutated_type_id AND tm.family = st.family
+    JOIN abyssal_ranges r ON r.mutator_type_id = tm.mutator_type_id
+    WHERE r.min_mult <> r.max_mult
+    GROUP BY st.mutated_type_id, st.mutated_name, st.family, r.attribute_id
 ),
-family_sources AS (
-    SELECT DISTINCT a.family, t.type_id AS source_type_id, t.name AS source_name
+type_sources AS (
+    SELECT DISTINCT a.type_id AS mutated_type_id, a.family, t.type_id AS source_type_id, t.name AS source_name
     FROM abyssal_items a
     JOIN sde_types t ON t.type_id = a.source_type_id
     WHERE a.family <> '' AND a.source_type_id > 0
     UNION
-    SELECT DISTINCT a.family, t2.type_id AS source_type_id, t2.name AS source_name
-    FROM abyssal_items a
-    JOIN sde_types src ON src.type_id = a.source_type_id
-    JOIN sde_types t2 ON t2.group_id = src.group_id AND t2.published = 1 AND t2.market_group_id > 0
-    WHERE a.family <> '' AND a.source_type_id > 0 AND src.group_id > 0
+    SELECT DISTINCT m.resulting_type_id AS mutated_type_id, st.family, t.type_id AS source_type_id, t.name AS source_name
+    FROM abyssal_mappings m
+    JOIN seen_types st ON st.mutated_type_id = m.resulting_type_id
+    JOIN sde_types t ON t.type_id = m.applicable_type_id
+    WHERE t.published = 1
 )
-SELECT fm.family,
-       fm.attribute_id,
-       fs.source_type_id,
-       fs.source_name,
+SELECT tm.mutated_type_id,
+       tm.mutated_name,
+       tm.family,
+       tm.attribute_id,
+       ts.source_type_id,
+       ts.source_name,
        COALESCE(ta.value, 0)::double precision AS base_value,
-       fm.min_mult,
-       fm.max_mult,
+       tm.min_mult,
+       tm.max_mult,
        COALESCE(at.unit_id, 0)::bigint AS unit_id,
        COALESCE(at.high_is_good, 1)::bigint AS high_is_good,
-       COALESCE(at.name, '')::text AS attr_sde_name
-FROM family_mutators fm
-JOIN family_sources fs ON fs.family = fm.family
-JOIN sde_type_attributes ta ON ta.type_id = fs.source_type_id AND ta.attribute_id = fm.attribute_id
-LEFT JOIN sde_attribute_types at ON at.attribute_id = fm.attribute_id
+       COALESCE(at.name, '')::text AS attr_sde_name,
+       COALESCE(w.weight, 0)::double precision AS weight,
+       COALESCE(NULLIF(mg.value, 0), CASE WHEN COALESCE(tl.value, 0) = 2 THEN 2 WHEN tl.value IS NOT NULL THEN 1 ELSE 0 END)::bigint AS meta_group_id,
+       COALESCE(ml.value, -1)::bigint AS meta_level
+FROM type_mutators tm
+JOIN type_sources ts ON ts.mutated_type_id = tm.mutated_type_id AND ts.family = tm.family
+JOIN sde_type_attributes ta ON ta.type_id = ts.source_type_id AND ta.attribute_id = tm.attribute_id
+LEFT JOIN sde_attribute_types at ON at.attribute_id = tm.attribute_id
+LEFT JOIN abyssal_family_weights w ON w.family = tm.family AND w.attribute_id = tm.attribute_id
+LEFT JOIN sde_type_attributes mg ON mg.type_id = ts.source_type_id AND mg.attribute_id = 1692
+LEFT JOIN sde_type_attributes tl ON tl.type_id = ts.source_type_id AND tl.attribute_id = 422
+LEFT JOIN sde_type_attributes ml ON ml.type_id = ts.source_type_id AND ml.attribute_id = 633
 WHERE ta.value <> 0
-ORDER BY fm.family, fm.attribute_id, ta.value;
+ORDER BY tm.mutated_type_id, tm.family, tm.attribute_id, ta.value;
 
 
 -- A finished contract seen on the public crawl: its abyssal
@@ -1489,6 +1543,152 @@ WHERE family = $1;
 -- contracts, without running the search. A primary key max is an
 -- index read.
 SELECT COALESCE(MAX(contract_id), 0)::bigint AS newest FROM pub_contracts;
+
+-- name: SearchAbyssalMarketplace :many
+-- Paginated browse over all stored rolled abyssal items (listed or off-market),
+-- joined with the cheapest currently-open public contract holding each item.
+SELECT
+    a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.family,
+    a.score, a.est_value, a.est_low, a.est_high, a.est_basis,
+    a.attributes, a.percentiles, a.derived_stats, a.last_seen_at,
+    COALESCE(t.name, '')::text AS item_name,
+    COALESCE(st.name, '')::text AS source_name,
+    COALESCE(mt.name, '')::text AS mutator_name,
+    COALESCE(oc.contract_id, 0)::bigint AS open_contract_id,
+    COALESCE(oc.eff_price, 0)::double precision AS open_price,
+    COALESCE(oc.contract_type, '')::text AS open_type,
+    COALESCE(oc.region_id, 0)::bigint AS open_region_id,
+    COALESCE(oc.is_bundle, false)::boolean AS open_bundle,
+    COALESCE(oc.is_barter, false)::boolean AS open_barter,
+    COALESCE(oc.barter_unpriced, false)::boolean AS open_barter_unpriced
+FROM abyssal_items a
+LEFT JOIN sde_types t ON t.type_id = a.type_id
+LEFT JOIN sde_types st ON st.type_id = a.source_type_id
+LEFT JOIN sde_types mt ON mt.type_id = a.mutator_type_id
+LEFT JOIN LATERAL (
+    SELECT c.contract_id,
+           (c.price + COALESCE(c.want_value, 0))::double precision AS eff_price,
+           c.type AS contract_type,
+           c.region_id,
+           (c.total_lines > 1 OR EXISTS (
+               SELECT 1 FROM pub_contract_items oi
+               WHERE oi.contract_id = c.contract_id AND oi.is_included AND oi.item_id IS DISTINCT FROM a.item_id
+           )) AS is_bundle,
+           (c.want_value > 0 OR EXISTS (
+               SELECT 1 FROM pub_contract_items wi
+               WHERE wi.contract_id = c.contract_id AND NOT wi.is_included
+           )) AS is_barter,
+           EXISTS (
+               SELECT 1 FROM pub_contract_items wi
+               WHERE wi.contract_id = c.contract_id AND NOT wi.is_included AND wi.line_value IS NULL
+           ) AS barter_unpriced
+    FROM pub_contract_items i
+    JOIN pub_contracts c ON c.contract_id = i.contract_id
+    WHERE i.item_id = a.item_id
+      AND i.is_included
+      AND c.departed_at IS NULL
+      AND c.date_expired > sqlc.arg(now_at)::timestamptz
+    ORDER BY (c.total_lines > 1) ASC, (c.price + COALESCE(c.want_value, 0)) ASC, c.contract_id ASC
+    LIMIT 1
+) oc ON TRUE
+WHERE (sqlc.arg(ab_family)::text = '' OR a.family = sqlc.arg(ab_family)::text)
+  AND (coalesce(cardinality(sqlc.arg(ab_type_ids)::bigint[]), 0) = 0
+       OR a.type_id = ANY(sqlc.arg(ab_type_ids)::bigint[]))
+  AND (coalesce(cardinality(sqlc.arg(ab_source_type_ids)::bigint[]), 0) = 0
+       OR a.source_type_id = ANY(sqlc.arg(ab_source_type_ids)::bigint[]))
+  AND (sqlc.arg(item_type_id)::bigint <= 0 OR a.type_id = sqlc.arg(item_type_id)::bigint)
+  AND (sqlc.arg(source_q)::text = ''
+       OR COALESCE(st.name, '') ILIKE '%' || sqlc.arg(source_q)::text || '%'
+       OR COALESCE(t.name, '') ILIKE '%' || sqlc.arg(source_q)::text || '%')
+  AND (sqlc.arg(score_min)::double precision < 0 OR a.score >= sqlc.arg(score_min)::double precision)
+  AND (sqlc.arg(est_min)::double precision < 0 OR a.est_value >= sqlc.arg(est_min)::double precision)
+  AND (sqlc.arg(est_max)::double precision < 0 OR a.est_value <= sqlc.arg(est_max)::double precision)
+  AND (sqlc.arg(listed_mode)::text = 'all'
+       OR (sqlc.arg(listed_mode)::text = 'listed' AND oc.contract_id IS NOT NULL)
+       OR (sqlc.arg(listed_mode)::text = 'unlisted' AND oc.contract_id IS NULL))
+  AND (sqlc.arg(roll_bands)::jsonb = '{}'::jsonb OR NOT EXISTS (
+        SELECT 1 FROM jsonb_each(sqlc.arg(roll_bands)::jsonb) AS rb(attr_key, band)
+        WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                < (rb.band ->> 0)::double precision
+           OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                > (rb.band ->> 1)::double precision))
+ORDER BY
+    CASE WHEN sqlc.arg(sort_by)::text = 'score' THEN a.score END DESC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'est_desc' THEN a.est_value END DESC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'price_asc' THEN (CASE WHEN oc.contract_id IS NOT NULL AND NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN sqlc.arg(sort_by)::text = 'price_asc' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 THEN oc.eff_price END) END ASC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'deal' THEN (CASE WHEN oc.contract_id IS NOT NULL AND NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN sqlc.arg(sort_by)::text = 'deal' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN oc.eff_price / a.est_value END) END ASC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'newest' THEN a.last_seen_at END DESC NULLS LAST,
+    a.score DESC NULLS LAST,
+    a.est_value DESC NULLS LAST,
+    a.item_id DESC
+LIMIT sqlc.arg(page_limit)::integer
+OFFSET sqlc.arg(page_offset)::integer;
+
+-- name: CountAbyssalMarketplace :one
+SELECT COUNT(*)::bigint AS total
+FROM abyssal_items a
+LEFT JOIN sde_types t ON t.type_id = a.type_id
+LEFT JOIN sde_types st ON st.type_id = a.source_type_id
+WHERE (sqlc.arg(ab_family)::text = '' OR a.family = sqlc.arg(ab_family)::text)
+  AND (coalesce(cardinality(sqlc.arg(ab_type_ids)::bigint[]), 0) = 0
+       OR a.type_id = ANY(sqlc.arg(ab_type_ids)::bigint[]))
+  AND (coalesce(cardinality(sqlc.arg(ab_source_type_ids)::bigint[]), 0) = 0
+       OR a.source_type_id = ANY(sqlc.arg(ab_source_type_ids)::bigint[]))
+  AND (sqlc.arg(item_type_id)::bigint <= 0 OR a.type_id = sqlc.arg(item_type_id)::bigint)
+  AND (sqlc.arg(source_q)::text = ''
+       OR COALESCE(st.name, '') ILIKE '%' || sqlc.arg(source_q)::text || '%'
+       OR COALESCE(t.name, '') ILIKE '%' || sqlc.arg(source_q)::text || '%')
+  AND (sqlc.arg(score_min)::double precision < 0 OR a.score >= sqlc.arg(score_min)::double precision)
+  AND (sqlc.arg(est_min)::double precision < 0 OR a.est_value >= sqlc.arg(est_min)::double precision)
+  AND (sqlc.arg(est_max)::double precision < 0 OR a.est_value <= sqlc.arg(est_max)::double precision)
+  AND (sqlc.arg(listed_mode)::text = 'all'
+       OR (sqlc.arg(listed_mode)::text = 'listed' AND EXISTS (
+             SELECT 1 FROM pub_contract_items i
+             JOIN pub_contracts c ON c.contract_id = i.contract_id
+             WHERE i.item_id = a.item_id AND i.is_included
+               AND c.departed_at IS NULL AND c.date_expired > sqlc.arg(now_at)::timestamptz))
+       OR (sqlc.arg(listed_mode)::text = 'unlisted' AND NOT EXISTS (
+             SELECT 1 FROM pub_contract_items i
+             JOIN pub_contracts c ON c.contract_id = i.contract_id
+             WHERE i.item_id = a.item_id AND i.is_included
+               AND c.departed_at IS NULL AND c.date_expired > sqlc.arg(now_at)::timestamptz)))
+  AND (sqlc.arg(roll_bands)::jsonb = '{}'::jsonb OR NOT EXISTS (
+        SELECT 1 FROM jsonb_each(sqlc.arg(roll_bands)::jsonb) AS rb(attr_key, band)
+        WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                < (rb.band ->> 0)::double precision
+           OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                > (rb.band ->> 1)::double precision));
+
+-- name: ListSimilarListedAbyssalItems :many
+-- Currently-listed open contracts holding the same abyssal module type
+-- with nearest roll profile, for suggesting alternatives when an item
+-- is not listed right now.
+SELECT a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.family,
+       a.score, a.est_value, a.percentiles, a.attributes,
+       c.contract_id, (c.price + COALESCE(c.want_value, 0))::double precision AS price,
+       c.type AS contract_type, c.region_id
+FROM pub_contracts c
+JOIN pub_contract_items i ON i.contract_id = c.contract_id AND i.is_included
+JOIN abyssal_items a ON a.item_id = i.item_id
+WHERE c.departed_at IS NULL
+  AND c.date_expired > sqlc.arg(now_at)::timestamptz
+  AND c.total_lines <= 1
+  AND NOT EXISTS (
+      SELECT 1 FROM pub_contract_items oi
+      WHERE oi.contract_id = c.contract_id AND oi.is_included AND oi.item_id IS DISTINCT FROM a.item_id
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM pub_contract_items wi
+      WHERE wi.contract_id = c.contract_id AND NOT wi.is_included AND wi.line_value IS NULL
+  )
+  AND a.type_id = sqlc.arg(type_id)::bigint
+  AND a.item_id <> sqlc.arg(exclude_item_id)::bigint
+  AND (sqlc.arg(family)::text = '' OR a.family = sqlc.arg(family)::text)
+ORDER BY ABS(COALESCE(a.score, 0) - sqlc.arg(target_score)::double precision) ASC,
+         (c.price + COALESCE(c.want_value, 0)) ASC, c.contract_id ASC
+LIMIT 5;
 
 -- name: ListAbyssalWatchesByUser :many
 SELECT id, user_id, item_id, type_id, family, label, roll_bands,

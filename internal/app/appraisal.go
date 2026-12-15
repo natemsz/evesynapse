@@ -771,10 +771,24 @@ func (app *Application) appraiseOnePublicContract(ctx context.Context, contractI
 			dealEvidence = pricing.EvidenceEstimate
 		}
 	}
+	// Instant-sale floor sums only lines backed by actual market buy orders;
+	// abyssal modules, blueprints, and contract-only items have no instant-buy
+	// order book and must never be counted as instant-sale liquidity.
+	var offeredBuy, wantBuy float64
+	for i, al := range buyFloor.Lines {
+		if !al.Priced || (al.Tier != module.AppraisalTierBuyDepth && al.Tier != module.AppraisalTierFillSell) {
+			continue
+		}
+		if i < len(items) && !items[i].IsIncluded {
+			wantBuy += al.LineValue
+		} else {
+			offeredBuy += al.LineValue
+		}
+	}
 	params := db.UpdatePublicContractAppraisalParams{
 		ContractID: contractID, OfferedValue: res.OfferedValue, WantValue: res.WantValue,
 		OfferedCost: cost.OfferedValue, WantCost: cost.WantValue,
-		OfferedBuy: buyFloor.OfferedValue, WantBuy: buyFloor.WantValue,
+		OfferedBuy: offeredBuy, WantBuy: wantBuy,
 		DealEvidence: dealEvidence,
 		PricedLines:  int64(res.PricedOffered), TotalLines: int64(res.OfferedLines),
 		TierMix: appraisalTierMix(res.Lines), PricedAt: now,

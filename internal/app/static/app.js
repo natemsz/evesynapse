@@ -1971,10 +1971,10 @@
       if (form.dataset.liveSearchBound) return;
       form.dataset.liveSearchBound = "1";
       var stash = window.__assetsLiveSearch;
+      window.__assetsLiveSearch = null;
       if (stash && stash.q === input.value) {
-        window.__assetsLiveSearch = null;
         try {
-          input.focus();
+          input.focus({ preventScroll: true });
           input.setSelectionRange(stash.caret, stash.caret);
         } catch (e) { /* the box keeps the browser's default focus */ }
         if (stash.suggest && suggest && input.value.trim().length >= 2) {
@@ -3338,6 +3338,7 @@
     { name: "PI Planner", url: "/industry/pi/" },
     { name: "Market", url: "/market/" },
     { name: "Contract Search", url: "/contracts/search/" },
+    { name: "Abyssal Market", url: "/market/abyssal/" },
     { name: "LP Store", url: "/market/lp/" },
     { name: "Market Trends", url: "/market/trends/" },
     { name: "Sector HMAP", url: "/market/heatmap/" },
@@ -5207,8 +5208,8 @@
   function initMatrixRows(root) {
     var rows = root.querySelectorAll(".amx-trow[data-sel], tr[data-row-sel][data-sel]");
     rows.forEach(function (row) {
-      if (row.hasAttribute("data-sel-ready")) return;
-      row.setAttribute("data-sel-ready", "1");
+      if (row._esRowSelWired) return;
+      row._esRowSelWired = true;
       row.addEventListener("click", function (ev) {
         if (ev.target.closest("a, button, input, select, details, summary")) return;
         var sel = window.getSelection && window.getSelection();

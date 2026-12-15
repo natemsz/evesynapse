@@ -8,7 +8,7 @@
 <div class="l-page ap">
 {{with .Appraise}}
 <div class="l-head ap-head">
-  <p class="ap-intro prose">Paste a list of items (a fit, a cargo scan, an asset window, a loot haul) and every line is priced from The Forge's swept prices and EveSynapse's own stored estimates. Each price says where it came from and when it was current. Lines that cannot be priced say so; nothing is filled in with a guess. Up to 1,000 lines at a time.</p>
+  <p class="ap-intro prose">Paste a list of items (a fit, a cargo scan, an asset window, a loot haul) and every line is priced from our swept market order books, contract-history and xgoboost models (for blueprints, abyssal modules, and rarely traded hulls), and stored estimates, never the in-game guide average. Each price says where it came from and when it was current. Lines that cannot be priced say so; nothing is filled in with a guess. Up to 1,000 lines at a time.</p>
   <div class="ap-samples">
     <span class="ap-samples-lbl">Load a sample paste:</span>
     <button type="button" class="ap-samplebtn" data-ap-sample="haul">Faction &amp; T2 Loot Haul</button>
@@ -52,7 +52,7 @@ Pyerite 250000</pre>
         <h4>Mutated (abyssal) items</h4>
         <p class="prose">Mutated (abyssal) items appraise too: when the line carries the item's link from the game, the line prices that item from its stored rolls estimate. A mutated line without its link, or an item with no estimate on record, prices its base item and says so.</p>
         <div class="ap-honest">
-          <p class="prose">Prices are EveSynapse's own swept market stats and stored estimates for the hub you choose, never the in-game guide average.</p>
+          <p class="prose">Prices come from EveSynapse's own swept market books for the hub you choose, plus our contract-history and xgoboost models for blueprints, abyssal modules, and rarely traded hulls. The in-game guide average is never used.</p>
           <p class="prose">A line with no price at that hub is reported unpriced rather than guessed, and when our own price is stale, the result says how old it is.</p>
         </div>
       </div>

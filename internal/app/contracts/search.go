@@ -102,17 +102,24 @@ type searchFilters struct {
 	ExcludeMulti      bool
 	SecMin            float64
 	// Abyssal filters (schema 057): all off unless AbActive.
-	AbActive   bool
-	AbFamily   string
-	AbSize     string
-	AbScoreMin float64 // -1 off, else 0..1
-	AbQuality  string  // "" | "75" | "90": the "one roll at least" preset, a score floor
-	AbSourceQ  string
-	AbEstMin   float64
-	AbEstMax   float64
-	AbAttrKey  string  // attribute id as text, "" off
-	AbAttrMin  float64 // one named roll's percentile floor (URL-only)
-	AbPosMin   float64 // -1 off, else 0..1: the primary roll's percentile floor
+	AbActive        bool
+	AbFamily        string
+	AbFamilyLabel   string
+	AbSQLFamily     string
+	AbTypeIDs       []int64
+	AbSourceTypeIDs []int64
+	AbUseSizeAsSrc  bool
+	AbSize          string
+	AbMetaGroup     string
+	AbMetaLevel     int     // -1 off
+	AbScoreMin      float64 // -1 off, else 0..1
+	AbQuality       string  // "" | "75" | "90": the "one roll at least" preset, a score floor
+	AbSourceQ       string
+	AbEstMin        float64
+	AbEstMax        float64
+	AbAttrKey       string  // attribute id as text, "" off
+	AbAttrMin       float64 // one named roll's percentile floor (URL-only)
+	AbPosMin        float64 // -1 off, else 0..1: the primary roll's percentile floor
 	// Roll slider bands: per-attribute percentile bounds
 	// (0..1 fractions) from the drawer's rollmin_<id> /
 	// rollmax_<id> inputs. A side is present only when its
@@ -213,7 +220,7 @@ func parseSearchFilters(q url.Values) searchFilters {
 		VolumeMin: -1, VolumeMax: -1, DaysMax: -1,
 		BPMode: "any", MEMin: -1, TEMin: -1, RunsMin: -1,
 		IssuedHrs: -1, ExpiringHrs: -1,
-		AbScoreMin: -1, AbEstMin: -1, AbEstMax: -1, AbPosMin: -1,
+		AbScoreMin: -1, AbMetaLevel: -1, AbEstMin: -1, AbEstMax: -1, AbPosMin: -1,
 		SecMin: -1,
 		Sort:   "newest", Page: 1,
 	}
@@ -307,6 +314,10 @@ func parseSearchFilters(q url.Values) searchFilters {
 		}
 	}
 	f.AbSize = strings.TrimSpace(q.Get("module_size"))
+	f.AbMetaGroup = validAbyssalMetaGroup(strings.TrimSpace(q.Get("meta_group")))
+	if v := intOr(q, "meta_level", -1); v >= 0 && v <= 30 {
+		f.AbMetaLevel = int(v)
+	}
 	f.AbSourceQ = strings.TrimSpace(q.Get("source_q"))
 	if f.AbSourceQ != "" && f.AbSize == "" {
 		if sz := detectModuleSize(f.AbSourceQ); sz != "" {
@@ -325,7 +336,8 @@ func parseSearchFilters(q url.Values) searchFilters {
 		f.AbPosMin = float64(v) / 100
 	}
 	f.AbRollMin, f.AbRollMax = parseRollBands(q)
-	f.AbActive = f.AbFamily != "" || f.AbSize != "" || f.AbScoreMin >= 0 || f.AbSourceQ != "" ||
+	f.AbActive = f.AbFamily != "" || f.AbSize != "" || f.AbMetaGroup != "" || f.AbMetaLevel >= 0 ||
+		f.AbScoreMin >= 0 || f.AbSourceQ != "" ||
 		f.AbEstMin >= 0 || f.AbEstMax >= 0 || f.AbAttrKey != "" || f.AbPosMin >= 0 ||
 		len(f.AbRollMin) > 0 || len(f.AbRollMax) > 0
 	if s := q.Get("sort"); validSort(s) {
@@ -437,7 +449,7 @@ func (f searchFilters) params(now time.Time) (sp db.SearchPublicContractsParams,
 		BpActive:      f.BPActive, BpMode: f.BPMode, MeMin: f.MEMin, TeMin: f.TEMin, RunsMin: f.RunsMin,
 		IssuedAfter: issuedAfter, ExpiringBefore: expiringBefore, DealsOnly: f.DealsOnly,
 		ExcludeUndockable: f.ExcludeUndockable, ExcludeMulti: f.ExcludeMulti, SecMin: f.SecMin,
-		AbyssalActive: f.AbActive, AbFamily: f.AbFamily, AbScoreMin: f.AbScoreMin,
+		AbyssalActive: f.AbActive, AbFamily: f.AbSQLFamily, AbTypeIds: f.AbTypeIDs, AbSourceTypeIds: f.AbSourceTypeIDs, AbScoreMin: f.AbScoreMin,
 		AbSourceQ: f.effectiveSourceQ(), AbEstMin: f.AbEstMin, AbEstMax: f.AbEstMax,
 		AbAttrKey: f.AbAttrKey, AbAttrMin: f.AbAttrMin, AbPosMin: f.AbPosMin,
 		AbRollBands: f.rollBandsJSON(),
@@ -448,6 +460,12 @@ func (f searchFilters) params(now time.Time) (sp db.SearchPublicContractsParams,
 	}
 	if sp.RegionIds == nil {
 		sp.RegionIds = []int64{}
+	}
+	if sp.AbTypeIds == nil {
+		sp.AbTypeIds = []int64{}
+	}
+	if sp.AbSourceTypeIds == nil {
+		sp.AbSourceTypeIds = []int64{}
 	}
 	cp = db.CountPublicContractsSearchParams{
 		Types: sp.Types, RegionIds: sp.RegionIds, TitleQ: sp.TitleQ,
@@ -460,7 +478,7 @@ func (f searchFilters) params(now time.Time) (sp db.SearchPublicContractsParams,
 		BpActive:      sp.BpActive, BpMode: sp.BpMode, MeMin: sp.MeMin, TeMin: sp.TeMin, RunsMin: sp.RunsMin,
 		IssuedAfter: sp.IssuedAfter, ExpiringBefore: sp.ExpiringBefore, DealsOnly: sp.DealsOnly,
 		ExcludeUndockable: sp.ExcludeUndockable, ExcludeMulti: sp.ExcludeMulti, SecMin: sp.SecMin,
-		AbyssalActive: sp.AbyssalActive, AbFamily: sp.AbFamily, AbScoreMin: sp.AbScoreMin,
+		AbyssalActive: sp.AbyssalActive, AbFamily: sp.AbFamily, AbTypeIds: sp.AbTypeIds, AbSourceTypeIds: sp.AbSourceTypeIds, AbScoreMin: sp.AbScoreMin,
 		AbSourceQ: sp.AbSourceQ, AbEstMin: sp.AbEstMin, AbEstMax: sp.AbEstMax,
 		AbAttrKey: sp.AbAttrKey, AbAttrMin: sp.AbAttrMin, AbPosMin: sp.AbPosMin,
 		AbRollBands: sp.AbRollBands,
@@ -470,12 +488,13 @@ func (f searchFilters) params(now time.Time) (sp db.SearchPublicContractsParams,
 
 // effectiveSourceQ returns the search query string for the source module name.
 // When an explicit original module or substring is given, it is used directly;
-// when only a size is selected, standard keyword patterns are used.
+// when a mapped category already pinned mutated type IDs, size needs no name
+// match (so faction/deadspace names without size words still match).
 func (f searchFilters) effectiveSourceQ() string {
 	if f.AbSourceQ != "" {
 		return f.AbSourceQ
 	}
-	if f.AbSize == "" {
+	if f.AbSize == "" || (len(f.AbTypeIDs) > 0 && !f.AbUseSizeAsSrc) {
 		return ""
 	}
 	switch f.AbFamily {
@@ -490,7 +509,7 @@ func (f searchFilters) effectiveSourceQ() string {
 		case "Capital":
 			return "10000MN"
 		}
-	case "armor_plate":
+	case "armor_plate", "armor_plates":
 		switch f.AbSize {
 		case "Small":
 			return "100mm"
@@ -576,6 +595,26 @@ func countdownText(until time.Time, now time.Time) string {
 // with its unit: "205.00M ISK", "940 ISK".
 func formatShortISK(v float64) string {
 	return humanize.ISKCompact(v) + " ISK"
+}
+
+// formatFullISK writes a contract figure with full comma-separated precision.
+func formatFullISK(v float64) string {
+	return esi.FormatISK(v) + " ISK"
+}
+
+// isMarketBookTier reports whether an appraisal tier came from a real
+// regional/hub market order book (as opposed to abyssal, blueprint,
+// contract-history, or build-cost estimates).
+func isMarketBookTier(tier string) bool {
+	switch tier {
+	case "", module.AppraisalTierUnpriced, module.AppraisalTierAbyssal,
+		module.AppraisalTierCopyMedian, module.AppraisalTierCopyRunsEstimate,
+		module.AppraisalTierResearchMedian, module.AppraisalTierBlueprintFormula,
+		module.AppraisalTierBuildCost, module.AppraisalTierEstimate:
+		return false
+	default:
+		return true
+	}
 }
 
 // expiryText words the time until expiry for a result row:
@@ -744,7 +783,10 @@ type searchRow struct {
 	DealPct             int    // discount percent against our value, when IsDeal or IsEstimatedDeal
 	DealEvidenceNote    string // plain-English reason when IsEstimatedDeal
 	Spread              string // "+N" ISK the value beats the ask by, "-N" when it falls short, "" when none
+	SpreadTitle         string // full-precision ISK tooltip for compact Spread
 	SpreadNeg           bool   // the spread is a shortfall, painted in the negative tone
+	PriceTitle          string // full-precision ISK tooltip for compact Price
+	ValueTitle          string // full-precision ISK tooltip for compact Value
 	PricedLine          int64
 	TotalLine           int64
 	Location            module.PlaceRef
@@ -776,6 +818,7 @@ type regionOption struct {
 type familyOption struct {
 	Slug     string
 	Label    string
+	Group    string
 	Selected bool
 }
 
@@ -805,8 +848,15 @@ type rollMetaMark struct {
 	Formatted  string  `json:"fmt"`
 }
 
-// rollAttrMeta carries the range span, unit, and meta marks
-// for one attribute in a module family.
+// rollTick is one labeled scale point below a roll slider track.
+type rollTick struct {
+	Pct   int    `json:"pct"`
+	Label string `json:"label"`
+	Tone  string `json:"tone,omitempty"`
+}
+
+// rollAttrMeta carries the range span, unit, meta marks, and labeled
+// scale ticks for one attribute in a module category.
 type rollAttrMeta struct {
 	ID        int64          `json:"id"`
 	Name      string         `json:"name"`
@@ -818,6 +868,7 @@ type rollAttrMeta struct {
 	HighGood  bool           `json:"high_good"`
 	RangeText string         `json:"range_text"`
 	Marks     []rollMetaMark `json:"marks"`
+	Ticks     []rollTick     `json:"ticks,omitempty"`
 }
 
 type rollSlider struct {
@@ -836,6 +887,19 @@ type rollSlider struct {
 	HighGood  bool
 	RangeText string
 	Marks     []rollMetaMark
+	Ticks     []rollTick
+}
+
+type metaGroupOption struct {
+	Slug     string
+	Label    string
+	Selected bool
+}
+
+type rollModuleMeta struct {
+	Name      string `json:"name"`
+	MetaGroup string `json:"mg,omitempty"`
+	MetaLevel int    `json:"ml"`
 }
 
 // rollFamilyGroup is one family's entry in the roll slider
@@ -844,12 +908,13 @@ type rollSlider struct {
 // scoring weight first, along with their value ranges, meta marks,
 // and available module sizes and source modules.
 type rollFamilyGroup struct {
-	Family     string                    `json:"family"`
-	Attrs      []int64                   `json:"attrs"`
-	Meta       []rollAttrMeta            `json:"meta,omitempty"`
-	Sizes      []string                  `json:"sizes,omitempty"`
-	Modules    map[string][]string       `json:"modules,omitempty"`
-	MetaBySize map[string][]rollAttrMeta `json:"meta_by_size,omitempty"`
+	Family     string                      `json:"family"`
+	Attrs      []int64                     `json:"attrs"`
+	Meta       []rollAttrMeta              `json:"meta,omitempty"`
+	Sizes      []string                    `json:"sizes,omitempty"`
+	Modules    map[string][]string         `json:"modules,omitempty"`
+	ModuleMeta map[string][]rollModuleMeta `json:"module_meta,omitempty"`
+	MetaBySize map[string][]rollAttrMeta   `json:"meta_by_size,omitempty"`
 }
 
 // rowAbyssal is a result row's mutated-line summary for
@@ -880,7 +945,10 @@ type searchView struct {
 	Regions      []regionOption
 	Families     []familyOption
 	Sizes        []string
+	MetaGroups   []metaGroupOption
+	MetaLevels   []int
 	SourceMods   []string
+	SlidersOpen  bool
 	AttrOpts     []attrOption
 	// RollSliders are the abyssal drawer's per-attribute
 	// percentile bands, one per rollable attribute;
@@ -998,15 +1066,6 @@ func (app *mod) buildSearchView(ctx context.Context, q url.Values) *searchView {
 		view.Regions = append(view.Regions, regionOption{ID: rr.RegionID, Name: name, Selected: selected[rr.RegionID]})
 	}
 
-	// Abyssal filter options: the families the corpus holds,
-	// and the attributes any family scores.
-	if fams, err := app.queries.ListAbyssalFamilies(ctx); err == nil {
-		for _, fam := range fams {
-			view.Families = append(view.Families, familyOption{
-				Slug: fam, Label: abyssalFamilyLabel(fam), Selected: fam == f.AbFamily,
-			})
-		}
-	}
 	if attrIDs, err := app.queries.ListAbyssalWeightAttributeIDs(ctx); err == nil && len(attrIDs) > 0 {
 		names := map[int64]string{}
 		if rows, err := app.queries.ListSDEAttributeTypesByIDs(ctx, attrIDs); err == nil {
@@ -1024,410 +1083,25 @@ func (app *mod) buildSearchView(ctx context.Context, q url.Values) *searchView {
 		}
 	}
 
-	// Roll sliders: the attributes on offer are the ones
-	// some mutaplasmid can actually move (schema 055
-	// ranges). Bands naming anything else are pruned here,
-	// before the chips and the search read the maps (the
-	// view's Filters share them), so a hand-typed id can
-	// neither filter nor render.
-	if rollIDs, err := app.queries.ListAbyssalRollAttributeIDs(ctx); err == nil {
-		rollable := make(map[int64]bool, len(rollIDs))
-		for _, id := range rollIDs {
-			rollable[id] = true
-		}
-		for id := range f.AbRollMin {
-			if !rollable[id] {
-				delete(f.AbRollMin, id)
-			}
-		}
-		for id := range f.AbRollMax {
-			if !rollable[id] {
-				delete(f.AbRollMax, id)
-			}
-		}
-		names := map[int64]string{}
-		if rows, err := app.queries.ListSDEAttributeTypesByIDs(ctx, rollIDs); err == nil {
-			for _, row := range rows {
-				names[row.AttributeID] = attrDisplayName(row.AttributeID, row.Name)
-			}
-		}
-		view.RollAttrNames = names
-		// Fetch meta variants and attribute bounds for each family, overall and per size.
-		familyMeta := map[string]map[int64]*rollAttrMeta{}
-		familyMetaBySize := map[string]map[string]map[int64]*rollAttrMeta{}
-		familySizes := map[string][]string{}
-		familyModules := map[string]map[string][]string{}
-
-		if rows, err := app.familyMetaVariants(ctx); err == nil {
-			type varEntry struct {
-				name string
-				val  float64
-				size string
-			}
-			type attrAccum struct {
-				unitID   int64
-				highGood bool
-				minMult  float64
-				maxMult  float64
-				sdeName  string
-				variants []varEntry
-			}
-			accum := map[string]map[int64]*attrAccum{}
-			accumBySize := map[string]map[string]map[int64]*attrAccum{}
-			familySizesSet := map[string]map[string]bool{}
-			familyModulesSet := map[string]map[string]map[string]bool{}
-
-			for _, r := range rows {
-				fMap := accum[r.Family]
-				if fMap == nil {
-					fMap = map[int64]*attrAccum{}
-					accum[r.Family] = fMap
-				}
-				a := fMap[r.AttributeID]
-				if a == nil {
-					a = &attrAccum{
-						unitID:   r.UnitID,
-						highGood: r.HighIsGood != 0,
-						minMult:  r.MinMult,
-						maxMult:  r.MaxMult,
-						sdeName:  r.AttrSdeName,
-					}
-					fMap[r.AttributeID] = a
-				}
-				if r.MinMult < a.minMult {
-					a.minMult = r.MinMult
-				}
-				if r.MaxMult > a.maxMult {
-					a.maxMult = r.MaxMult
-				}
-				sz := detectModuleSize(r.SourceName)
-				a.variants = append(a.variants, varEntry{name: r.SourceName, val: r.BaseValue, size: sz})
-
-				if sz != "" {
-					if familySizesSet[r.Family] == nil {
-						familySizesSet[r.Family] = map[string]bool{}
-					}
-					familySizesSet[r.Family][sz] = true
-
-					if accumBySize[r.Family] == nil {
-						accumBySize[r.Family] = map[string]map[int64]*attrAccum{}
-					}
-					if accumBySize[r.Family][sz] == nil {
-						accumBySize[r.Family][sz] = map[int64]*attrAccum{}
-					}
-					sAttr := accumBySize[r.Family][sz][r.AttributeID]
-					if sAttr == nil {
-						sAttr = &attrAccum{
-							unitID:   r.UnitID,
-							highGood: r.HighIsGood != 0,
-							minMult:  r.MinMult,
-							maxMult:  r.MaxMult,
-							sdeName:  r.AttrSdeName,
-						}
-						accumBySize[r.Family][sz][r.AttributeID] = sAttr
-					}
-					if r.MinMult < sAttr.minMult {
-						sAttr.minMult = r.MinMult
-					}
-					if r.MaxMult > sAttr.maxMult {
-						sAttr.maxMult = r.MaxMult
-					}
-					sAttr.variants = append(sAttr.variants, varEntry{name: r.SourceName, val: r.BaseValue, size: sz})
-				}
-
-				if familyModulesSet[r.Family] == nil {
-					familyModulesSet[r.Family] = map[string]map[string]bool{}
-				}
-				if familyModulesSet[r.Family][sz] == nil {
-					familyModulesSet[r.Family][sz] = map[string]bool{}
-				}
-				familyModulesSet[r.Family][sz][r.SourceName] = true
-			}
-
-			buildMetaFromAccum := func(attrID int64, a *attrAccum) *rollAttrMeta {
-				if a == nil || len(a.variants) == 0 {
-					return nil
-				}
-				unit := attrUnitSymbol(attrID, a.unitID, a.sdeName)
-				attrName := names[attrID]
-				if attrName == "" {
-					attrName = attrDisplayName(attrID, a.sdeName)
-				}
-
-				minBase := a.variants[0].val
-				maxBase := a.variants[0].val
-				for _, v := range a.variants {
-					if v.val < minBase {
-						minBase = v.val
-					}
-					if v.val > maxBase {
-						maxBase = v.val
-					}
-				}
-
-				var worst, best float64
-				if a.highGood {
-					worst = minBase * a.minMult
-					best = maxBase * a.maxMult
-				} else {
-					worst = maxBase * a.maxMult
-					best = minBase * a.minMult
-				}
-
-				minVal := math.Min(worst, best)
-				maxVal := math.Max(worst, best)
-				rangeText := fmt.Sprintf("%s – %s", formatRollVal(minVal, unit), formatRollVal(maxVal, unit))
-
-				markMap := map[int]*rollMetaMark{}
-				var markPcts []int
-				span := best - worst
-				for _, v := range a.variants {
-					var pct int
-					if span != 0 {
-						pct = min(max(int(math.Round((v.val-worst)/span*100)), 0), 100)
-					} else {
-						pct = 50
-					}
-					lbl := variantShortLabel(v.name)
-					if existing, ok := markMap[pct]; ok {
-						if !strings.Contains(existing.Label, lbl) {
-							existing.Label += " / " + lbl
-						}
-					} else {
-						markPcts = append(markPcts, pct)
-						markMap[pct] = &rollMetaMark{
-							Label:      lbl,
-							Percentile: pct,
-							Value:      v.val,
-							Formatted:  formatRollVal(v.val, unit),
-						}
-					}
-				}
-				sort.Ints(markPcts)
-				var marks []rollMetaMark
-				for _, pct := range markPcts {
-					marks = append(marks, *markMap[pct])
-				}
-
-				return &rollAttrMeta{
-					ID:        attrID,
-					Name:      attrName,
-					Unit:      unit,
-					MinVal:    minVal,
-					MaxVal:    maxVal,
-					Worst:     worst,
-					Best:      best,
-					HighGood:  a.highGood,
-					RangeText: rangeText,
-					Marks:     marks,
-				}
-			}
-
-			sizeOrder := map[string]int{
-				"Small": 1, "Medium": 2, "Large": 3, "X-Large": 4, "Capital": 5,
-			}
-
-			for fam, aMap := range accum {
-				familyMeta[fam] = map[int64]*rollAttrMeta{}
-				for attrID, a := range aMap {
-					if meta := buildMetaFromAccum(attrID, a); meta != nil {
-						familyMeta[fam][attrID] = meta
-					}
-				}
-
-				if sMap, ok := accumBySize[fam]; ok {
-					familyMetaBySize[fam] = map[string]map[int64]*rollAttrMeta{}
-					for sz, szAttrMap := range sMap {
-						familyMetaBySize[fam][sz] = map[int64]*rollAttrMeta{}
-						for attrID, a := range szAttrMap {
-							if meta := buildMetaFromAccum(attrID, a); meta != nil {
-								familyMetaBySize[fam][sz][attrID] = meta
-							}
-						}
-					}
-				}
-
-				if szSet, ok := familySizesSet[fam]; ok && len(szSet) > 0 {
-					var sizes []string
-					for sz := range szSet {
-						sizes = append(sizes, sz)
-					}
-					sort.Slice(sizes, func(i, j int) bool {
-						ri, rj := sizeOrder[sizes[i]], sizeOrder[sizes[j]]
-						if ri != rj {
-							return ri < rj
-						}
-						return sizes[i] < sizes[j]
-					})
-					familySizes[fam] = sizes
-				}
-
-				if modMap, ok := familyModulesSet[fam]; ok {
-					familyModules[fam] = map[string][]string{}
-					for sz, namesMap := range modMap {
-						var list []string
-						for name := range namesMap {
-							list = append(list, name)
-						}
-						sort.Strings(list)
-						familyModules[fam][sz] = list
-					}
-				}
-			}
-		}
-
-		sliderFor := func(id int64) rollSlider {
-			name := names[id]
-			if name == "" {
-				name = fmt.Sprintf("Attribute #%d", id)
-			}
-			s := rollSlider{ID: id, Name: name}
-			if v, ok := f.AbRollMin[id]; ok {
-				s.Min, s.MinSet = int(math.Round(v*100)), true
-			}
-			if v, ok := f.AbRollMax[id]; ok {
-				s.Max, s.MaxSet = int(math.Round(v*100)), true
-			}
-			var meta *rollAttrMeta
-			if f.AbSize != "" && familyMetaBySize[f.AbFamily] != nil && familyMetaBySize[f.AbFamily][f.AbSize] != nil {
-				meta = familyMetaBySize[f.AbFamily][f.AbSize][id]
-			}
-			if meta == nil && familyMeta[f.AbFamily] != nil {
-				meta = familyMeta[f.AbFamily][id]
-			}
-			if meta != nil {
-				s.Unit = meta.Unit
-				s.MinVal = meta.MinVal
-				s.MaxVal = meta.MaxVal
-				s.Worst = meta.Worst
-				s.Best = meta.Best
-				s.HighGood = meta.HighGood
-				s.RangeText = meta.RangeText
-				s.Marks = meta.Marks
-			}
-			return s
-		}
-
-		// The slider catalog: every family's rollable
-		// attributes, heaviest weight first, from one
-		// grouped pass over the same rows the per-family
-		// query reads. The page carries it as JSON so
-		// picking a family can swap the visible sliders
-		// without a submit.
-		byFamily := map[string][]int64{}
-		if rows, err := app.queries.ListAbyssalFamilyRollAttributesAll(ctx); err == nil {
-			for _, row := range rows {
-				byFamily[row.Family] = append(byFamily[row.Family], row.AttributeID)
-			}
-		}
-		famSlugs := make([]string, 0, len(byFamily))
-		for slug := range byFamily {
-			famSlugs = append(famSlugs, slug)
-		}
-		sort.Strings(famSlugs)
-		catalog := make([]rollFamilyGroup, 0, len(famSlugs))
-		for _, slug := range famSlugs {
-			var metas []rollAttrMeta
-			if fm, ok := familyMeta[slug]; ok {
-				for _, attrID := range byFamily[slug] {
-					if m, okM := fm[attrID]; okM {
-						metas = append(metas, *m)
-					}
-				}
-			}
-			metaBySize := map[string][]rollAttrMeta{}
-			if fmb, ok := familyMetaBySize[slug]; ok {
-				for sz, szMetaMap := range fmb {
-					var szMetas []rollAttrMeta
-					for _, attrID := range byFamily[slug] {
-						if m, okM := szMetaMap[attrID]; okM {
-							szMetas = append(szMetas, *m)
-						}
-					}
-					metaBySize[sz] = szMetas
-				}
-			}
-			catalog = append(catalog, rollFamilyGroup{
-				Family:     slug,
-				Attrs:      byFamily[slug],
-				Meta:       metas,
-				Sizes:      familySizes[slug],
-				Modules:    familyModules[slug],
-				MetaBySize: metaBySize,
-			})
-		}
-		view.Sizes = familySizes[f.AbFamily]
-		if f.AbFamily != "" {
-			if f.AbSize != "" && familyModules[f.AbFamily] != nil {
-				view.SourceMods = familyModules[f.AbFamily][f.AbSize]
-			} else if familyModules[f.AbFamily] != nil {
-				var allMods []string
-				for _, list := range familyModules[f.AbFamily] {
-					allMods = append(allMods, list...)
-				}
-				sort.Strings(allMods)
-				view.SourceMods = allMods
-			}
-		}
-		if payload, err := json.Marshal(catalog); err == nil {
-			view.RollCatalogURL = "/contracts/search/rolls.json?v=" + app.storeRollCatalog(payload)
-		}
-
-		// The family in scope's own rollable attributes,
-		// heaviest weight first. The grouped pass normally
-		// answers this; if it failed, the per-family read
-		// still can.
-		famAttrs := byFamily[f.AbFamily]
-		if f.AbFamily != "" && famAttrs == nil {
-			if rows, err := app.queries.ListAbyssalFamilyRollAttributes(ctx, f.AbFamily); err == nil {
-				for _, row := range rows {
-					famAttrs = append(famAttrs, row.AttributeID)
-				}
-			}
-		}
-
-		// The visible split the render ships: the family in
-		// scope leads, then any banded attribute outside
-		// that set, so an active band is never invisible.
-		// Every remaining rollable attribute renders after
-		// them, hidden and disabled, for contracts.js to
-		// swap in when the family pick changes.
-		visible := map[int64]bool{}
-		ordered := []int64{}
-		add := func(id int64) {
-			if !visible[id] {
-				visible[id] = true
-				ordered = append(ordered, id)
-			}
-		}
-		for _, id := range famAttrs {
-			add(id)
-		}
-		extraSeen := map[int64]bool{}
-		extra := []int64{}
-		for _, banded := range []map[int64]float64{f.AbRollMin, f.AbRollMax} {
-			for id := range banded {
-				if !visible[id] && !extraSeen[id] {
-					extraSeen[id] = true
-					extra = append(extra, id)
-				}
-			}
-		}
-		slices.Sort(extra)
-		for _, id := range extra {
-			add(id)
-		}
-		for _, id := range ordered {
-			s := sliderFor(id)
-			s.Visible = true
-			view.RollSliders = append(view.RollSliders, s)
-		}
-		for _, id := range rollIDs {
-			if !visible[id] {
-				view.RollSliders = append(view.RollSliders, sliderFor(id))
-			}
-		}
-	}
+	// Roll band controls and clean module categories, shared with Abyssal Marketplace.
+	rc := app.buildAbyssalRollControls(ctx, f.AbFamily, f.AbSize, f.AbMetaGroup, f.AbMetaLevel, f.AbRollMin, f.AbRollMax)
+	f.AbFamily = rc.CategorySlug
+	f.AbFamilyLabel = rc.CategoryLabel
+	f.AbSQLFamily = rc.FilterFamily
+	f.AbTypeIDs = rc.FilterTypeIDs
+	f.AbSourceTypeIDs = rc.FilterSourceTypeIDs
+	f.AbUseSizeAsSrc = rc.UseSizeAsSrc
+	view.Filters = f
+	view.Families = rc.Families
+	view.RollAttrNames = rc.RollAttrNames
+	view.Sizes = rc.Sizes
+	view.MetaGroups = rc.MetaGroups
+	view.MetaLevels = rc.MetaLevels
+	view.SourceMods = rc.SourceMods
+	view.RollCatalogURL = rc.RollCatalogURL
+	view.RollSliders = rc.RollSliders
+	hasRollBands := len(f.AbRollMin) > 0 || len(f.AbRollMax) > 0
+	view.SlidersOpen = hasRollBands || (f.AbFamily != "" && (len(rc.Sizes) == 0 || f.AbSize != "" || f.AbSourceQ != ""))
 
 	app.buildSearchFurniture(view, f, q, regionNames)
 
@@ -1656,11 +1330,23 @@ func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Va
 	}
 	// Abyssal drawer.
 	if f.AbFamily != "" {
-		add("Family: "+abyssalFamilyLabel(f.AbFamily), false, map[string]string{"family": "", "module_size": "", "source_q": ""})
+		lbl := f.AbFamilyLabel
+		if lbl == "" {
+			lbl = abyssalFamilyLabel(f.AbFamily)
+		}
+		add("Family: "+lbl, false, map[string]string{"family": "", "module_size": "", "source_q": ""})
 		view.AbCount++
 	}
 	if f.AbSize != "" {
 		add("Size: "+f.AbSize, false, map[string]string{"module_size": "", "source_q": ""})
+		view.AbCount++
+	}
+	if f.AbMetaGroup != "" {
+		add("Meta: "+abyssalMetaGroupLabel(f.AbMetaGroup), false, map[string]string{"meta_group": "", "source_q": ""})
+		view.AbCount++
+	}
+	if f.AbMetaLevel >= 0 {
+		add(fmt.Sprintf("Meta level: %d", f.AbMetaLevel), false, map[string]string{"meta_level": "", "source_q": ""})
 		view.AbCount++
 	}
 	if f.AbSourceQ != "" {
@@ -1933,7 +1619,7 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 	switch row.Type {
 	case "courier":
 		out.PriceLabel = "Reward"
-		out.Price = formatShortISK(row.Reward)
+		out.Price, out.PriceTitle = formatShortISK(row.Reward), formatFullISK(row.Reward)
 		out.Reward = formatShortISK(row.Reward)
 		out.Collateral = formatShortISK(row.Collateral)
 		out.VolumeText = fmt.Sprintf("%s m³", esi.FormatInt(int64(row.Volume)))
@@ -1944,18 +1630,18 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 	case "auction":
 		if row.BidCount > 0 {
 			out.PriceLabel = "Current Bid"
-			out.Price = formatShortISK(row.TopBid)
+			out.Price, out.PriceTitle = formatShortISK(row.TopBid), formatFullISK(row.TopBid)
 			effPrice = row.TopBid
 		} else {
 			out.PriceLabel = "Starting Price"
-			out.Price = formatShortISK(row.Price)
+			out.Price, out.PriceTitle = formatShortISK(row.Price), formatFullISK(row.Price)
 		}
 		if row.Buyout > 0 {
 			out.Buyout = formatShortISK(row.Buyout)
 		}
 	default:
 		out.PriceLabel = "Price"
-		out.Price = formatShortISK(row.Price)
+		out.Price, out.PriceTitle = formatShortISK(row.Price), formatFullISK(row.Price)
 	}
 
 	if row.PricedAt.Valid && row.TotalLines > 0 {
@@ -1978,7 +1664,7 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 			}
 		}
 		if row.PricedLines > 0 {
-			out.Value = formatShortISK(offered)
+			out.Value, out.ValueTitle = formatShortISK(offered), formatFullISK(offered)
 		}
 		out.PricedLine, out.TotalLine = row.PricedLines, row.TotalLines
 		out.PricedText = fmt.Sprintf("priced %d of %d lines", row.PricedLines, row.TotalLines)
@@ -2011,12 +1697,14 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 		}
 		if !out.Courier && costKnown && offered > cost {
 			out.Spread = "+" + formatShortISK(offered-cost)
+			out.SpreadTitle = "+" + formatFullISK(offered-cost)
 		} else if !out.Courier && costKnown && row.PricedLines > 0 && offered < cost {
 			// A shortfall shows too, in the negative
 			// tone: the value column's honesty runs both
 			// ways. (PricedLines guards the unpriced row,
 			// whose stored value is no figure at all.)
 			out.Spread = "-" + formatShortISK(cost-offered)
+			out.SpreadTitle = "-" + formatFullISK(cost-offered)
 			out.SpreadNeg = true
 		}
 	}
@@ -2024,7 +1712,7 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 		// A courier's cargo is private and never appraised;
 		// the figure in the value column is its collateral,
 		// labeled as itself.
-		out.Value = formatShortISK(row.Collateral)
+		out.Value, out.ValueTitle = formatShortISK(row.Collateral), formatFullISK(row.Collateral)
 		out.ValueNote = "collateral"
 	} else if out.Value == "" && out.PricedText == "" {
 		out.ValueNote = "Not appraised yet"
@@ -2451,14 +2139,15 @@ type detailView struct {
 	Wanted     []detailLine
 	HasWanted  bool
 
-	OfferedValue  string
-	WantValue     string
-	OfferedBuy    string // instant-flip floor at clamped buy prices
-	WantBuy       string
-	OfferedCost   string // what the offered items cost to buy now, the deal's basis
-	CoverageNote  string
-	TierMix       string
-	AppraisedNote string
+	OfferedValue    string
+	WantValue       string
+	OfferedBuy      string // instant-flip floor at real market buy orders
+	OfferedBuyLabel string // "Instant sale" or "Instant sale (market items)"
+	WantBuy         string
+	OfferedCost     string // what the offered items cost to buy now, the deal's basis
+	CoverageNote    string
+	TierMix         string
+	AppraisedNote   string
 
 	PriceLabel       string
 	Price            string
@@ -2560,7 +2249,8 @@ type panelLine struct {
 	BasisAmber bool
 	// Basis and Value are BasisText's two halves, the source's
 	// words and the figure, for the contract page's columns.
-	Basis, Value string
+	Basis, Value, ValueTitle string
+	FullValue                bool
 	// ValueNum and QtyNum are the figures behind Value and
 	// QtyText, so the page can merge repeated lines.
 	ValueNum float64
@@ -2646,7 +2336,12 @@ func mergeRepeatedLine(lines []panelLine, l panelLine) []panelLine {
 				m.QtyText = esi.FormatInt(m.QtyNum)
 				if m.Priced {
 					m.ValueNum += l.ValueNum
-					m.Value = formatShortISK(m.ValueNum)
+					m.ValueTitle = formatFullISK(m.ValueNum)
+					if m.FullValue {
+						m.Value = m.ValueTitle
+					} else {
+						m.Value = formatShortISK(m.ValueNum)
+					}
 				}
 				return lines
 			}
@@ -2694,12 +2389,16 @@ type panelView struct {
 	// The execution summary (the right card when there is
 	// no telemetry): the effective ask, our value, and the
 	// spread between them where both are honestly known.
-	SumAsking    string
-	SumValue     string // cost to buy the offered items on the market (the estimated value before that is stored)
-	SumEstValue  string // the offered items' estimated value, beside the cost to buy
-	SumSpread    string // "930.0M ISK (16.7%)", "" when not computable
-	SumSpreadNeg bool   // the spread is a shortfall, painted in the negative tone
-	CopyText     string
+	SumAsking        string
+	SumAskingTitle   string
+	SumValue         string // cost to buy the offered items on the market (the estimated value before that is stored)
+	SumValueTitle    string
+	SumEstValue      string // the offered items' estimated value, beside the cost to buy
+	SumEstValueTitle string
+	SumSpread        string // "930.0M ISK (16.7%)", "" when not computable
+	SumSpreadTitle   string
+	SumSpreadNeg     bool // the spread is a shortfall, painted in the negative tone
+	CopyText         string
 }
 
 // pinSearch is the item context of the search that led
@@ -2858,8 +2557,17 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 				pl.BasisText = module.TierLabel(l.Tier, "Forge") + ": " + formatShortISK(l.LineValueNum)
 			}
 			if pl.Priced {
-				pl.Value, pl.ValueNum = formatShortISK(l.LineValueNum), l.LineValueNum
-				pl.Basis = strings.TrimSuffix(pl.BasisText, ": "+pl.Value)
+				shortVal := formatShortISK(l.LineValueNum)
+				fullVal := formatFullISK(l.LineValueNum)
+				pl.ValueNum = l.LineValueNum
+				pl.Basis = strings.TrimSuffix(pl.BasisText, ": "+shortVal)
+				pl.ValueTitle = fullVal
+				pl.FullValue = full
+				if full {
+					pl.Value = fullVal
+				} else {
+					pl.Value = shortVal
+				}
 			} else {
 				pl.Basis = pl.BasisText
 			}
@@ -2888,7 +2596,7 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 	switch row.Type {
 	case "courier":
 		effAsk = row.Reward
-		out.SumValue = formatShortISK(row.Collateral)
+		out.SumValue, out.SumValueTitle = formatShortISK(row.Collateral), formatFullISK(row.Collateral)
 	case "auction":
 		if dv.HasTopBid {
 			effAsk = dv.TopBidNum
@@ -2922,14 +2630,14 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 		}
 	}
 	if costKnown {
-		out.SumAsking = formatShortISK(cost)
+		out.SumAsking, out.SumAskingTitle = formatShortISK(cost), formatFullISK(cost)
 	} else {
-		out.SumAsking = formatShortISK(effAsk)
+		out.SumAsking, out.SumAskingTitle = formatShortISK(effAsk), formatFullISK(effAsk)
 	}
 	if row.Type != "courier" && row.PricedAt.Valid && row.PricedLines > 0 {
-		out.SumValue = formatShortISK(offered)
+		out.SumValue, out.SumValueTitle = formatShortISK(offered), formatFullISK(offered)
 		if hasCost {
-			out.SumEstValue = formatShortISK(row.OfferedValue)
+			out.SumEstValue, out.SumEstValueTitle = formatShortISK(row.OfferedValue), formatFullISK(row.OfferedValue)
 		}
 		if costKnown && offered != cost {
 			// The spread runs both ways: a value under
@@ -2937,10 +2645,13 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 			// in the negative tone, never quietly dropped.
 			spread := offered - cost
 			figure := formatShortISK(spread)
+			fullFig := formatFullISK(spread)
 			if spread < 0 {
 				figure = "-" + formatShortISK(-spread)
+				fullFig = "-" + formatFullISK(-spread)
 				out.SumSpreadNeg = true
 			}
+			out.SumSpreadTitle = fullFig
 			if offered > 0 {
 				out.SumSpread = fmt.Sprintf("%s (%.1f%%)", figure, spread/offered*100)
 			} else {
@@ -3222,7 +2933,22 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 			v.WantValue = esi.FormatISK(c.WantValue)
 		}
 		if c.OfferedBuy.Valid && c.OfferedBuy.Float64 > 0 {
-			v.OfferedBuy = esi.FormatISK(c.OfferedBuy.Float64)
+			hasMarketOffered, hasNonMarketOffered := false, false
+			for _, l := range v.Offered {
+				if isMarketBookTier(l.Tier) {
+					hasMarketOffered = true
+				} else if l.Tier != "" {
+					hasNonMarketOffered = true
+				}
+			}
+			if hasMarketOffered {
+				v.OfferedBuy = esi.FormatISK(c.OfferedBuy.Float64)
+				if hasNonMarketOffered {
+					v.OfferedBuyLabel = "Instant sale (market items)"
+				} else {
+					v.OfferedBuyLabel = "Instant sale"
+				}
+			}
 		}
 		if c.WantBuy.Valid && c.WantBuy.Float64 > 0 {
 			v.WantBuy = esi.FormatISK(c.WantBuy.Float64)

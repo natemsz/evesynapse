@@ -1262,3 +1262,37 @@ func TestChargeFitsGroupAndSize(t *testing.T) {
 		}
 	}
 }
+
+// Rolled abyssal modules keep separate entities per ItemID, apply their
+// rolled base attributes instead of folding into the unmutated source
+// type, and report their folded attributes in Result.ItemInstanceAttrs
+// without overwriting the unmutated type's entry.
+func TestAbyssalItemInstanceSimulation(t *testing.T) {
+	const ship, plate, effArmor = 1001, 3002, 2837
+	f := newFitFixture().
+		attrs(ship, map[int64]float64{
+			AttrLowSlots: 4, AttrPowerOutput: 100, AttrCPUOutput: 100,
+			AttrArmorHP: 500,
+		}).
+		attrs(plate, map[int64]float64{
+			AttrPower: 10, AttrCPU: 10, 1159: 200,
+		}).
+		flag(plate, EffectLoPower).
+		effect(plate, effArmor, 4, Modifier{
+			Domain: "shipID", Func: "ItemModifier",
+			ModifiedAttr: AttrArmorHP, ModifyingAttr: 1159, Operation: opModAdd,
+		})
+
+	res := Compute(f.snap, ship, []ItemInput{
+		{TypeID: plate, Quantity: 1},
+		{TypeID: plate, Quantity: 1, ItemID: 90001, Attrs: map[int64]float64{AttrPower: 7, AttrCPU: 8, 1159: 310}},
+		{TypeID: plate, Quantity: 1, ItemID: 90002, Attrs: map[int64]float64{AttrPower: 12, AttrCPU: 6, 1159: 150}},
+	}, nil, nil, nil)
+
+	near(t, "armor HP", res.ArmorHP, 500+200+310+150, 1e-6)
+	near(t, "powergrid", res.PowergridUsed, 10+7+12, 1e-6)
+	near(t, "cpu", res.CPUUsed, 10+8+6, 1e-6)
+	near(t, "unmutated item attrs", res.ItemAttrs[plate][1159], 200, 1e-6)
+	near(t, "abyssal 90001 armor bonus", res.ItemInstanceAttrs[90001][1159], 310, 1e-6)
+	near(t, "abyssal 90002 armor bonus", res.ItemInstanceAttrs[90002][1159], 150, 1e-6)
+}

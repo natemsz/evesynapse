@@ -7,30 +7,31 @@
 
 {{with .MarketTrends}}
 <div class="l-page">
-<div class="l-head">
-  <p class="prose">{{.RankSummary}}</p>
+<div class="l-head l-root">
+  <p class="l-head-sum">{{.RankSummary}}</p>
+  <div class="l-head-act">
+    <div class="seg-row seg-row--end">
+      <div class="seg-group">
+        <span class="seg-label" id="tr-view-lbl">View</span>
+        <nav class="seg" aria-labelledby="tr-view-lbl">{{range .Modes}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
+      </div>
+      {{if ne .Mode "volatile"}}
+      <div class="seg-group">
+        <span class="seg-label" id="tr-window-lbl">Window</span>
+        <nav class="seg" aria-labelledby="tr-window-lbl">{{range .Periods}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
+      </div>
+      {{end}}
+      {{if eq .Mode "changes"}}
+      <div class="seg-group">
+        <span class="seg-label" id="tr-change-lbl">Change</span>
+        <nav class="seg" aria-labelledby="tr-change-lbl">{{range .Kinds}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
+      </div>
+      {{end}}
+    </div>
+  </div>
 </div>
 
 <div class="l-stack tr-controls l-root">
-<div class="seg-row seg-row--end">
-  <div class="seg-group">
-    <span class="seg-label" id="tr-view-lbl">View</span>
-    <nav class="seg" aria-labelledby="tr-view-lbl">{{range .Modes}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
-  </div>
-  {{if ne .Mode "volatile"}}
-  <div class="seg-group">
-    <span class="seg-label" id="tr-window-lbl">Window</span>
-    <nav class="seg" aria-labelledby="tr-window-lbl">{{range .Periods}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
-  </div>
-  {{end}}
-  {{if eq .Mode "changes"}}
-  <div class="seg-group">
-    <span class="seg-label" id="tr-change-lbl">Change</span>
-    <nav class="seg" aria-labelledby="tr-change-lbl">{{range .Kinds}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
-  </div>
-  {{end}}
-</div>
-
 <search>
 <form method="get" action="/market/trends/" class="l-panel l-focus tr-filters" aria-label="Market Trends filters" data-auto-submit>
   <input type="hidden" name="mode" value="{{.Mode}}">

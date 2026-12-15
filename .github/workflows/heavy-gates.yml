@@ -134,7 +134,7 @@ jobs:
             failure) state=failure ;;
             *) state=error ;;
           esac
-          curl -fsS -X POST \
+          curl -fsSL -X POST \
             -H "Authorization: token $FORGEJO_TOKEN" \
             -H "Content-Type: application/json" \
             -d "{\"state\":\"$state\",\"context\":\"github/test\",\"description\":\"Test gate on GitHub runners\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" \
@@ -175,7 +175,7 @@ jobs:
             failure) state=failure ;;
             *) state=error ;;
           esac
-          curl -fsS -X POST \
+          curl -fsSL -X POST \
             -H "Authorization: token $FORGEJO_TOKEN" \
             -H "Content-Type: application/json" \
             -d "{\"state\":\"$state\",\"context\":\"github/race\",\"description\":\"Race gate on GitHub runners\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" \
@@ -229,7 +229,7 @@ jobs:
             failure) state=failure ;;
             *) state=error ;;
           esac
-          curl -fsS -X POST \
+          curl -fsSL -X POST \
             -H "Authorization: token $FORGEJO_TOKEN" \
             -H "Content-Type: application/json" \
             -d "{\"state\":\"$state\",\"context\":\"github/core-only\",\"description\":\"Core-only gate on GitHub runners\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" \
@@ -278,7 +278,7 @@ jobs:
             failure) state=failure ;;
             *) state=error ;;
           esac
-          curl -fsS -X POST \
+          curl -fsSL -X POST \
             -H "Authorization: token $FORGEJO_TOKEN" \
             -H "Content-Type: application/json" \
             -d "{\"state\":\"$state\",\"context\":\"github/analysis\",\"description\":\"Analysis gate on GitHub runners\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" \

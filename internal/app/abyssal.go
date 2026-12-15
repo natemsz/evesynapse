@@ -578,9 +578,6 @@ type abyssalEstimateInput struct {
 	DirectEst  float64
 	DirectLow  float64
 	DirectHigh float64
-	// DominanceFloor is the highest market price among ordinary modules
-	// strictly dominated on every weighted attribute by this roll.
-	DominanceFloor float64
 	// ErrFloor is the family's measured out-of-sample median
 	// log error for whichever adjustment applies (0: none yet).
 	// The range is never narrower than it.
@@ -1048,57 +1045,6 @@ func abyssalCurveCorrection(comps []abyssalComp) (float64, int) {
 // item's place on its family's ladder of ordinary modules, then
 // the score curve over the source module's price, then the
 // source price alone as a labeled prior. No anchor, no estimate.
-// abyssalDominanceFloor returns the highest market price among priced
-// ordinary modules in rawRungs that the rolled item matches or beats on
-// every weighted attribute in gameplay direction. A strictly better roll
-// should never appraise below a liquid ordinary module it dominates.
-func abyssalDominanceFloor(family string, weights []db.AbyssalFamilyWeight, highGood map[int64]bool, rolls, canonBase map[int64]float64, rawRungs []abyssalRung, baseFor func(int64) map[int64]float64) float64 {
-	if len(weights) == 0 || len(rawRungs) == 0 {
-		return 0
-	}
-	floor := 0.0
-	for _, r := range rawRungs {
-		if r.Price <= 0 || r.TypeID == abyssalPerfectRungID || r.Price <= floor {
-			continue
-		}
-		rv := baseFor(r.TypeID)
-		if len(rv) == 0 {
-			continue
-		}
-		compared := 0
-		dominates := true
-		for _, w := range weights {
-			rungVal, hasRung := rv[w.AttributeID]
-			if !hasRung {
-				continue
-			}
-			itemVal, hasItem := rolls[w.AttributeID]
-			if !hasItem {
-				itemVal, hasItem = canonBase[w.AttributeID]
-			}
-			if !hasItem {
-				dominates = false
-				break
-			}
-			hg := true
-			if h, ok := highGood[w.AttributeID]; ok {
-				hg = h
-			}
-			dir := abyssalAttrDirection(family, w.AttributeID, hg, rungVal)
-			tol := 1e-6 * math.Max(1, math.Abs(rungVal))
-			if dir*itemVal < dir*rungVal-tol {
-				dominates = false
-				break
-			}
-			compared++
-		}
-		if dominates && compared > 0 {
-			floor = r.Price
-		}
-	}
-	return floor
-}
-
 func estimateAbyssal(in abyssalEstimateInput) abyssalEstimate {
 	est := abyssalEstimate{PremiumMult: 1, Calib: 1, MarketBasis: "factor"}
 	usable := make([]abyssalComp, 0, len(in.Comps))
@@ -1111,16 +1057,6 @@ func estimateAbyssal(in abyssalEstimateInput) abyssalEstimate {
 	if in.DirectEst > 0 {
 		value := in.DirectEst
 		low, high := in.DirectLow, in.DirectHigh
-		if in.DominanceFloor > 0 && value < in.DominanceFloor {
-			scale := in.DominanceFloor / value
-			value = in.DominanceFloor
-			if low > 0 {
-				low *= scale
-			}
-			if high > 0 {
-				high *= scale
-			}
-		}
 		if low <= 0 || low > value {
 			low = value * 0.75
 		}
@@ -1134,8 +1070,8 @@ func estimateAbyssal(in abyssalEstimateInput) abyssalEstimate {
 			if high > in.Recreation {
 				high = math.Max(in.Recreation, value)
 			}
-			if low > value {
-				low = value
+			if low >= value {
+				low = value * 0.75
 			}
 		}
 		est.OK = true
@@ -2703,7 +2639,6 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 					directEst, directLo, directHi = v, lo, hi
 				}
 			}
-			domFloor := abyssalDominanceFloor(family, weightsByFamily[family], highGood, rolls, ref.canonBase, ref.rawRungs, baseFor)
 			errFloor := 0.0
 			if learned != nil && learned.Fit.HasBacktest {
 				errFloor = learned.Fit.MAELadder
@@ -2712,20 +2647,19 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 				}
 			}
 			est := estimateAbyssal(abyssalEstimateInput{
-				DirectEst:      directEst,
-				DirectLow:      directLo,
-				DirectHigh:     directHi,
-				DominanceFloor: domFloor,
-				ErrFloor:       errFloor,
-				Score:          sc.Score,
-				SourceTypical:  priceByType[it.SourceTypeID],
-				SourceTypeID:   it.SourceTypeID,
-				PrimaryAbs:     sc.PrimaryAbs,
-				Index:          index,
-				HasIndex:       hasIndex,
-				Rungs:          ref.rungs,
-				Recreation:     recreation,
-				Comps:          compsFor(family, it.ItemID),
+				DirectEst:     directEst,
+				DirectLow:     directLo,
+				DirectHigh:    directHi,
+				ErrFloor:      errFloor,
+				Score:         sc.Score,
+				SourceTypical: priceByType[it.SourceTypeID],
+				SourceTypeID:  it.SourceTypeID,
+				PrimaryAbs:    sc.PrimaryAbs,
+				Index:         index,
+				HasIndex:      hasIndex,
+				Rungs:         ref.rungs,
+				Recreation:    recreation,
+				Comps:         compsFor(family, it.ItemID),
 			})
 			params.MarketCalib = 1
 			if est.OK {

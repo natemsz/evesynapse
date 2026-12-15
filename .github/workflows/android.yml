@@ -48,7 +48,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
-          gradle-version: "9.9.3"
+          gradle-version: "9.9.4"
 
       # The signing key is used only for a build somebody asked for by
       # hand, never for a pull request's.
@@ -120,8 +120,8 @@ jobs:
             failure) state=failure ;;
             *) state=error ;;
           esac
-          curl -fsS -X POST \
+          curl -fsSL -X POST \
             -H "Authorization: token $FORGEJO_TOKEN" \
             -H "Content-Type: application/json" \
             -d "{\"state\":\"$state\",\"context\":\"github/android\",\"description\":\"Android build on GitHub runners\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" \
-            "https://natems.dev/api/v1/repos/EveSynapse/evesynapse/statuses/${{ github.sha }}"
+            "https://forge.natems.dev/api/v1/repos/EveSynapse/evesynapse/statuses/${{ github.sha }}"

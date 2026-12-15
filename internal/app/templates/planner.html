@@ -43,13 +43,13 @@
 {{if .Planner.Notice}}<p>{{.Planner.Notice}}</p>{{end}}
 
 {{if not .Planner.Plan}}
-<section class="l-panel bpl-empty">
-  <div class="l-tiles">
-    <div class="l-stat"><span class="l-stat-label">Landed cost</span><span class="l-stat-value">—</span></div>
-    <div class="l-stat"><span class="l-stat-label">Market value</span><span class="l-stat-value">—</span></div>
-    <div class="l-stat"><span class="l-stat-label">Projected margin</span><span class="l-stat-value">—</span></div>
-    <div class="l-stat"><span class="l-stat-label">Elapsed time</span><span class="l-stat-value">—</span></div>
-  </div>
+<div class="l-tiles bpl-tiles">
+  <div class="l-stat"><span class="l-stat-label">Landed cost</span><span class="l-stat-value">—</span></div>
+  <div class="l-stat"><span class="l-stat-label">Market value</span><span class="l-stat-value">—</span></div>
+  <div class="l-stat"><span class="l-stat-label">Projected margin</span><span class="l-stat-value">—</span></div>
+  <div class="l-stat"><span class="l-stat-label">Elapsed time</span><span class="l-stat-value">—</span></div>
+</div>
+<section class="l-panel bpl-work bpl-empty">
   <div class="plan-tabs" role="tablist" aria-label="Plan views">
     <button type="button" role="tab" aria-selected="true" data-active="1">Build tree</button>
     <button type="button" role="tab" aria-selected="false">Timeline</button>
@@ -62,16 +62,23 @@
 
 {{with .Planner.Plan}}
 <div id="plan-wrap" class="l-stack">
-<section class="l-panel plan-head">
-<h2 class="plan-title">{{.ProductName}}</h2>
-<div class="plan-fromrow">
-<p class="plan-from"><small>From <strong>{{.BlueprintName}}</strong>: builds {{.ProducedLine}}.{{if .MaxRunNote}} {{.MaxRunNote}}.{{end}}</small></p>
-<span class="cmap-act plan-headbtns">
-{{if .MEInputs}}<button type="button" id="me-toggle" class="btn btn-quiet" aria-haspopup="dialog">Blueprint ME</button>{{end}}
-<span class="cmap-has-tip"><a href="#" id="csv-export" class="btn btn-quiet cmap-iconbtn" aria-label="Export CSV" title="Export CSV">{{template "cmap-ico-csv"}}</a><span class="cmap-tip cmap-tip-fit" aria-hidden="true"><span class="cmap-tip-note">Export CSV</span></span></span>
-<span class="cmap-has-tip"><button type="button" id="plan-settings-toggle" class="btn btn-quiet cmap-iconbtn" aria-haspopup="dialog" aria-label="Build settings" title="Build settings">{{template "cmap-ico-cog"}}</button><span class="cmap-tip cmap-tip-fit" aria-hidden="true"><span class="cmap-tip-note">Build settings</span></span></span>
-{{with .SkillsJudge}}<span class="cmap-skillglyph plan-skillglyph {{if and .Known .CanBuild}}ok{{else}}bad{{end}} cmap-has-tip" role="img" aria-label="{{.Heading}} {{if and .Known .CanBuild}}All skills covered.{{else}}Some skills missing.{{end}}" tabindex="0">{{template "cmap-ico-skills"}}<span class="cmap-skillbadge" aria-hidden="true">{{if and .Known .CanBuild}}✓{{else}}✕{{end}}</span><span class="cmap-tip" aria-hidden="true">{{if not .Known}}<span class="cmap-tip-note">{{.Note}}</span>{{else if .CanBuild}}<span class="cmap-tip-note">{{.Tip}}</span>{{else}}{{if .Note}}<span class="cmap-tip-note">{{.Note}}</span>{{end}}<span class="cmap-tip-head">Missing skills</span><ul>{{range .Lines}}{{if not .OK}}<li>{{.Text}}</li>{{end}}{{end}}</ul>{{end}}</span></span>{{end}}
-</span>
+{{if .Meta}}
+<div class="bpl-facsum">
+  <p class="bpl-facline"><small id="plan-badges">Market {{.MarketName}} · Build system {{.SystemName}}{{if .SavedStructure}} · {{.SavedStructure}}{{end}}{{if .FacilityNote}} · Building in {{.FacilityNote}}{{end}} · Index {{.IndexLine}}{{if .FeeTerms}} · {{.FeeTerms}}{{end}} · {{.SlotsLine}} · {{.TimeFactorNote}}{{if .OwnerNote}} · {{.OwnerNote}}{{end}}{{if .Reactions.On}}<br>{{.Reactions.Note}}{{end}}</small><span id="plan-serverflag" hidden><small> · updating totals</small></span></p>
+</div>
+{{end}}
+<section class="l-panel l-focus plan-head">
+<div class="plan-headrow">
+  <div class="plan-head-id">
+    <h2 class="plan-title">{{.ProductName}}</h2>
+    <p class="plan-from"><small>From <strong>{{.BlueprintName}}</strong>: builds {{.ProducedLine}}.{{if .MaxRunNote}} {{.MaxRunNote}}.{{end}}</small></p>
+  </div>
+  <span class="cmap-act plan-headbtns">
+    {{if .MEInputs}}<button type="button" id="me-toggle" class="btn btn-quiet" aria-haspopup="dialog">Blueprint ME</button>{{end}}
+    <span class="cmap-has-tip"><a href="#" id="csv-export" class="btn btn-quiet cmap-iconbtn" aria-label="Export CSV" title="Export CSV">{{template "cmap-ico-csv"}}</a><span class="cmap-tip cmap-tip-fit" aria-hidden="true"><span class="cmap-tip-note">Export CSV</span></span></span>
+    <span class="cmap-has-tip"><button type="button" id="plan-settings-toggle" class="btn btn-quiet cmap-iconbtn" aria-haspopup="dialog" aria-label="Build settings" title="Build settings">{{template "cmap-ico-cog"}}</button><span class="cmap-tip cmap-tip-fit" aria-hidden="true"><span class="cmap-tip-note">Build settings</span></span></span>
+    {{with .SkillsJudge}}<span class="cmap-skillglyph plan-skillglyph {{if and .Known .CanBuild}}ok{{else}}bad{{end}} cmap-has-tip" role="img" aria-label="{{.Heading}} {{if and .Known .CanBuild}}All skills covered.{{else}}Some skills missing.{{end}}" tabindex="0">{{template "cmap-ico-skills"}}<span class="cmap-skillbadge" aria-hidden="true">{{if and .Known .CanBuild}}✓{{else}}✕{{end}}</span><span class="cmap-tip" aria-hidden="true">{{if not .Known}}<span class="cmap-tip-note">{{.Note}}</span>{{else if .CanBuild}}<span class="cmap-tip-note">{{.Tip}}</span>{{else}}{{if .Note}}<span class="cmap-tip-note">{{.Note}}</span>{{end}}<span class="cmap-tip-head">Missing skills</span><ul>{{range .Lines}}{{if not .OK}}<li>{{.Text}}</li>{{end}}{{end}}</ul>{{end}}</span></span>{{end}}
+  </span>
 </div>
 {{if .StockNote}}<p class="plan-stocknote"><small>{{.StockNote}}</small></p>{{end}}
 
@@ -139,55 +146,61 @@
 </section>
 
 {{if .Meta}}
-<section class="l-panel bpl-plan" id="plan" data-plan="1">
+<div class="l-stack bpl-plan" id="plan" data-plan="1">
 <div class="l-tiles bpl-tiles">
   <div class="l-stat"><span class="l-stat-label">Landed cost</span><span class="l-stat-value" id="plan-landed">{{.HdrLanded}}</span><span class="l-stat-sub" id="plan-landed-sub">{{.HdrLandedSub}}</span></div>
   <div class="l-stat"><span class="l-stat-label">Market value</span><span class="l-stat-value" id="plan-value">{{.HdrValue}}</span><span class="l-stat-sub">reference sell price</span></div>
   <div class="l-stat"><span class="l-stat-label">Projected margin</span><span class="l-stat-value{{if .HdrProfitCls}} {{.HdrProfitCls}}{{end}}" id="plan-margin">{{.HdrMargin}}</span><span class="l-stat-sub{{if .HdrProfitCls}} {{.HdrProfitCls}}{{end}}" id="plan-margin-sub">{{.HdrMarginSub}}</span></div>
   <div class="l-stat"><span class="l-stat-label">Elapsed time</span><span class="l-stat-value" id="plan-elapsed">{{.HdrElapsed}}</span><span class="l-stat-sub" id="plan-elapsed-sub">{{.HdrElapsedSub}}</span></div>
 </div>
-<p class="plan-basis"><small>{{.Meta.PricesNote}}</small></p>
-<p><small id="plan-badges">Market {{.MarketName}} · Build system {{.SystemName}}{{if .SavedStructure}} · {{.SavedStructure}}{{end}}{{if .FacilityNote}} · Building in {{.FacilityNote}}{{end}} · Index {{.IndexLine}}{{if .FeeTerms}} · {{.FeeTerms}}{{end}} · {{.SlotsLine}} · {{.TimeFactorNote}}{{if .OwnerNote}} · {{.OwnerNote}}{{end}}{{if .Reactions.On}}<br>{{.Reactions.Note}}{{end}}</small>
-<span id="plan-serverflag" hidden><small> · updating totals</small></span></p>
-<div class="plan-verdictrow"><p class="plan-verdict {{.VerdictCls}}" id="plan-verdict">{{.VerdictText}}</p><p class="plan-nodehint"><small>Double-click to expand/collapse a node</small></p></div>
-<div class="plan-presets" role="group" aria-label="Scenario">
-  <button type="button" data-plan-preset="optimized" aria-pressed="true">Optimized</button>
-  <button type="button" data-plan-preset="full" aria-pressed="false">Full build</button>
-  <button type="button" data-plan-preset="buycomp" aria-pressed="false">Buy components</button>
-</div>
-<div class="plan-tools"><button type="button" class="btn btn-quiet" data-sheet-open="plan-insp-sheet" hidden>Inspector</button><span class="plan-expand"><button type="button" data-plan-expand-all>Expand all</button> <button type="button" data-plan-collapse-all>Collapse all</button></span></div>
-<div class="plan-tabs" role="tablist" aria-label="Plan views">
-  <button type="button" role="tab" data-plan-tab="tree" aria-selected="true">Build tree</button>
-  <button type="button" role="tab" data-plan-tab="time" aria-selected="false">Timeline</button>
-  <button type="button" role="tab" data-plan-tab="buy" aria-selected="false">Buy list</button>
-  <button type="button" role="tab" data-plan-tab="cost" aria-selected="false">Cost flow</button>
-  <span class="plan-legend"><small><i class="plan-dot plan-build"></i> build <i class="plan-dot plan-buy"></i> buy <i class="plan-dot plan-have"></i> covered <i class="plan-dot plan-risk"></i> bottleneck <i class="plan-dot plan-crit"></i> selected / critical</small></span>
-</div>
-<div id="plan-tab-tree" role="tabpanel"><div class="plan-treecols"><div id="plan-map">{{if .ChainMap}}{{template "chain-map" .ChainMap}}{{else}}<p><small>Loading the decision map…</small></p>{{end}}</div><aside class="plan-insp" id="plan-insp-sheet" data-sheet data-sheet-title="Node inspector"><div id="plan-inspector" aria-live="polite"></div></aside></div></div>
-<div id="plan-tab-time" role="tabpanel" hidden><div id="plan-gantt"><p><small>Loading the schedule…</small></p></div></div>
-<div id="plan-tab-buy" role="tabpanel" hidden><div id="plan-buylist"></div><div id="plan-hubsplit"></div></div>
-<div id="plan-tab-cost" role="tabpanel" hidden><div id="plan-fall"></div></div>
-<noscript><p><small>The decision map above works without JavaScript; the interactive tabs, timeline and cost flow need JavaScript.</small></p></noscript>
-{{if .Payload}}<script type="application/json" id="plan-data">{{.Payload}}</script>{{end}}
+<section class="l-panel bpl-work">
+  <div class="plan-tabs" role="tablist" aria-label="Plan views">
+    <button type="button" role="tab" data-plan-tab="tree" aria-selected="true">Build tree</button>
+    <button type="button" role="tab" data-plan-tab="time" aria-selected="false">Timeline</button>
+    <button type="button" role="tab" data-plan-tab="buy" aria-selected="false">Buy list</button>
+    <button type="button" role="tab" data-plan-tab="cost" aria-selected="false">Cost flow</button>
+    <span class="plan-legend"><small><i class="plan-dot plan-build"></i> build <i class="plan-dot plan-buy"></i> buy <i class="plan-dot plan-have"></i> covered <i class="plan-dot plan-risk"></i> bottleneck <i class="plan-dot plan-crit"></i> selected / critical</small></span>
+  </div>
+  <div class="plan-toolbar">
+    <p class="plan-verdict {{.VerdictCls}}" id="plan-verdict">{{.VerdictText}}</p>
+    <div class="plan-toolbar-act">
+      <div class="plan-presets" role="group" aria-label="Scenario">
+        <button type="button" class="chip" data-plan-preset="optimized" aria-pressed="true">Optimized</button>
+        <button type="button" class="chip" data-plan-preset="full" aria-pressed="false">Full build</button>
+        <button type="button" class="chip" data-plan-preset="buycomp" aria-pressed="false">Buy components</button>
+      </div>
+      <div class="plan-tools"><button type="button" class="btn btn-quiet small" data-sheet-open="plan-insp-sheet" hidden>Inspector</button><span class="plan-expand"><button type="button" class="chip" data-plan-expand-all>Expand all</button><button type="button" class="chip" data-plan-collapse-all>Collapse all</button></span></div>
+    </div>
+  </div>
+  <div id="plan-tab-tree" role="tabpanel">
+    <div class="plan-treecols"><div id="plan-map">{{if .ChainMap}}{{template "chain-map" .ChainMap}}{{else}}<p><small>Loading the decision map…</small></p>{{end}}</div><aside class="plan-insp" id="plan-insp-sheet" data-sheet data-sheet-title="Node inspector"><div id="plan-inspector" aria-live="polite"></div></aside></div>
+    <p class="field-hint plan-nodehint">Double-click to expand/collapse a node</p>
+  </div>
+  <div id="plan-tab-time" role="tabpanel" hidden><div id="plan-gantt"><p><small>Loading the schedule…</small></p></div></div>
+  <div id="plan-tab-buy" role="tabpanel" hidden><div id="plan-buylist"></div><div id="plan-hubsplit"></div></div>
+  <div id="plan-tab-cost" role="tabpanel" hidden><div id="plan-fall"></div></div>
+  <noscript><p class="field-hint">The decision map above works without JavaScript; the interactive tabs, timeline and cost flow need JavaScript.</p></noscript>
+  {{if .Payload}}<script type="application/json" id="plan-data">{{.Payload}}</script>{{end}}
 </section>
+<p class="field-hint plan-basis">{{.Meta.PricesNote}}</p>
+</div>
 {{end}}
 
 {{with .Verdict}}
 <section class="l-panel bpl-verdict">
 <h3>{{.Heading}}</h3>
-<p class="prose">Cash view of the full build: every buildable part built, stock on hand used first. The figures above follow the scenario you pick.</p>
-<table>
+<p class="field-hint bpl-verdict-sub">Cash view of the full build: every buildable part built, stock on hand used first. The figures above follow the scenario you pick.</p>
+<div class="tw"><table class="bpl-verdict-table">
   <tbody>
-    <tr><th>Materials to buy (after stock on hand)</th><td>{{if .Cost}}{{.Cost}}{{else}}—{{end}}</td></tr>
-    <tr><th>Job fees</th><td>{{if .Fees}}{{.Fees}}{{else}}—{{end}}</td></tr>
-    <tr><th>Sell value of what comes out</th><td>{{if .SellValue}}{{.SellValue}}{{else}}—{{end}}</td></tr>
-    {{if .Profit}}<tr><th>Profit before fees</th><td>{{.Profit}}</td></tr>{{end}}
-    {{if .ProfitAfterFees}}<tr><th>Profit after fees</th><td class="{{.AfterFeesCls}}">{{.ProfitAfterFees}}</td></tr>{{end}}
-    {{if .ProfitPerRun}}<tr><th>Profit per run</th><td>{{.ProfitPerRun}}{{if .MarginPct}} ({{.MarginPct}}){{end}}</td></tr>{{end}}
+    <tr><th>Materials to buy (after stock on hand)</th><td class="num">{{if .Cost}}{{.Cost}}{{else}}-{{end}}</td></tr>
+    <tr><th>Job fees</th><td class="num">{{if .Fees}}{{.Fees}}{{else}}-{{end}}</td></tr>
+    <tr><th>Sell value of what comes out</th><td class="num">{{if .SellValue}}{{.SellValue}}{{else}}-{{end}}</td></tr>
+    {{if .Profit}}<tr><th>Profit before fees</th><td class="num">{{.Profit}}</td></tr>{{end}}
+    {{if .ProfitAfterFees}}<tr><th>Profit after fees</th><td class="num {{.AfterFeesCls}}">{{.ProfitAfterFees}}</td></tr>{{end}}
+    {{if .ProfitPerRun}}<tr><th>Profit per run</th><td class="num">{{.ProfitPerRun}}{{if .MarginPct}} ({{.MarginPct}}){{end}}</td></tr>{{end}}
   </tbody>
-</table>
-{{if .Note}}<p><small>{{.Note}}</small></p>
-{{end}}
+</table></div>
+{{if .Note}}<p class="field-hint bpl-verdict-note">{{.Note}}</p>{{end}}
 </section>
 {{end}}
 </div>

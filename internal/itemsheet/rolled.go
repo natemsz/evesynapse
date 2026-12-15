@@ -208,6 +208,9 @@ func BuildRolls(src *Sheet, rolls, pcts map[int64]float64, fb RollFallback) []At
 					BaseValue: row.BaseValue, Delta: row.Delta, Changed: row.Changed, Good: row.Good || !row.Changed,
 					Kind: RowKind(sec.Title, row), RollPct: pct, HasRoll: hasRoll,
 				}
+				if bp, ok := fb.BasePct[row.AttributeID]; ok && hasRoll {
+					ar.BaseRollPct, ar.HasBaseRoll = bp, true
+				}
 				out = append(out, ar)
 			}
 		}
@@ -236,12 +239,15 @@ func BuildRolls(src *Sheet, rolls, pcts map[int64]float64, fb RollFallback) []At
 		if hasBase && changed {
 			ar.BaseValue = Number(bv)
 			if bv != 0 {
-				d := (v - bv) / math.Abs(bv) * 100
+				d := (v/bv - 1) * 100
 				ar.Delta = fmt.Sprintf("%+.1f%%", d)
 				ar.Good = (d > 0) == meta.HighIsGood
 			} else {
 				ar.Good = (v > 0) == meta.HighIsGood
 			}
+		}
+		if bp, ok := fb.BasePct[id]; ok && hasRoll {
+			ar.BaseRollPct, ar.HasBaseRoll = bp, true
 		}
 		out = append(out, ar)
 	}
@@ -252,8 +258,9 @@ func BuildRolls(src *Sheet, rolls, pcts map[int64]float64, fb RollFallback) []At
 // source sheet does not show: the source type's raw values and each
 // attribute's dogma name and direction.
 type RollFallback struct {
-	Base map[int64]float64
-	Meta map[int64]AttrMeta
+	Base    map[int64]float64
+	Meta    map[int64]AttrMeta
+	BasePct map[int64]int // attribute id -> unmutated 1.0x position on 0..100 roll bar
 }
 
 // AttrMeta is an attribute's dogma name and whether more is better.
@@ -312,6 +319,43 @@ func LoadRolled(ctx context.Context, q RolledQuerier, items []db.AbyssalItem, na
 			}
 		}
 	}
+	// Optional mutaplasmid ranges: places the unmutated 1.0x marker on
+	// each attribute's 0..100 roll bar when the querier provides ranges.
+	type rangeQuerier interface {
+		ListAbyssalRangesForMutator(ctx context.Context, mutatorTypeID int64) ([]db.AbyssalRange, error)
+	}
+	rq, hasRanges := q.(rangeQuerier)
+	basePctByMut := map[int64]map[int64]int{}
+	loadMutBasePct := func(mutID int64) map[int64]int {
+		if !hasRanges || mutID <= 0 {
+			return nil
+		}
+		if cached, ok := basePctByMut[mutID]; ok {
+			return cached
+		}
+		m := map[int64]int{}
+		if rows, err := rq.ListAbyssalRangesForMutator(ctx, mutID); err == nil {
+			for _, rng := range rows {
+				span := rng.MaxMult - rng.MinMult
+				if span <= 0 {
+					continue
+				}
+				bp := (1.0 - rng.MinMult) / span
+				highGood := true
+				if meta, ok := fb.Meta[rng.AttributeID]; ok {
+					highGood = meta.HighIsGood
+				}
+				if !highGood {
+					bp = 1.0 - bp
+				}
+				if bp >= 0 && bp <= 1 {
+					m[rng.AttributeID] = int(math.Round(bp * 100))
+				}
+			}
+		}
+		basePctByMut[mutID] = m
+		return m
+	}
 	sheets := map[int64]*Sheet{}
 	for _, ab := range items {
 		rolls, ok := rollsOf[ab.ItemID]
@@ -328,7 +372,7 @@ func LoadRolled(ctx context.Context, q RolledQuerier, items []db.AbyssalItem, na
 		if name != nil {
 			r.SourceName, r.MutatorName = name(ab.SourceTypeID), name(ab.MutatorTypeID)
 		}
-		itemFB := RollFallback{Base: baseBySrc[ab.SourceTypeID], Meta: fb.Meta}
+		itemFB := RollFallback{Base: baseBySrc[ab.SourceTypeID], Meta: fb.Meta, BasePct: loadMutBasePct(ab.MutatorTypeID)}
 		r.Rows = BuildRolls(src, rolls, ParsePercentiles(ab.Percentiles), itemFB)
 		if ab.Score.Valid {
 			r.Score, r.HasScore = ab.Score.Float64, true

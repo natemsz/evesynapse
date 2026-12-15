@@ -646,7 +646,7 @@ func resolveLinked(pl pasteLine, row *db.AbyssalItem,
 	if row != nil {
 		return resolvedLine{
 			TypeID: row.SourceTypeID, Name: canonName(row.SourceTypeID, pl.LinkName), Qty: 1,
-			NoEstimate: true, Facts: pl,
+			ItemID: row.ItemID, NoEstimate: true, Facts: pl,
 		}, nil
 	}
 	if len(resultingBases) > 0 {
@@ -942,6 +942,7 @@ func lineNote(ln resolvedLine) string {
 // resultLine is one display row of a rendered snapshot.
 type resultLine struct {
 	TypeID    int64
+	ItemHref  string // /items/abyssal/{id}/ for stored rolled items; empty falls back to /market/?type=
 	Name      string
 	Qty       string
 	UnitPrice string
@@ -1331,7 +1332,10 @@ func (app *page) buildResult(ctx context.Context, snap *snapshot) *resultView {
 			}
 		}
 		if ln.ItemID > 0 {
-			rl.Rolls = rolled[ln.ItemID].Compact()
+			if r := rolled[ln.ItemID]; r != nil {
+				rl.Rolls = r.Compact()
+				rl.ItemHref = fmt.Sprintf("/items/abyssal/%d/", ln.ItemID)
+			}
 		}
 		v.Lines = append(v.Lines, rl)
 	}

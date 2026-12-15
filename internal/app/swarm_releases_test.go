@@ -18,10 +18,10 @@ import (
 
 const stormReleasesFixture = `[
  {"tag_name": "v0.1.1", "draft": false, "assets": [
-  {"name": "storm-amd64", "browser_download_url": "https://natems.dev/EveSynapse/evesynapse-storm/releases/download/v0.1.1/storm-amd64"},
-  {"name": "SHA256SUMS", "browser_download_url": "https://natems.dev/EveSynapse/evesynapse-storm/releases/download/v0.1.1/SHA256SUMS"}]},
+  {"name": "storm-amd64", "browser_download_url": "https://forge.natems.dev/EveSynapse/evesynapse-storm/releases/download/v0.1.1/storm-amd64"},
+  {"name": "SHA256SUMS", "browser_download_url": "https://forge.natems.dev/EveSynapse/evesynapse-storm/releases/download/v0.1.1/SHA256SUMS"}]},
  {"tag_name": "v0.1.0", "draft": false, "assets": [
-  {"name": "SHA256SUMS", "browser_download_url": "https://natems.dev/EveSynapse/evesynapse-storm/releases/download/v0.1.0/SHA256SUMS"}]}
+  {"name": "SHA256SUMS", "browser_download_url": "https://forge.natems.dev/EveSynapse/evesynapse-storm/releases/download/v0.1.0/SHA256SUMS"}]}
 ]`
 
 const stormSumsV011 = `9ec717334ac81d5229bb2e245c77a4fd829de63d7115b3d90344a5fda8371b3e  storm-amd64
@@ -50,7 +50,7 @@ const stormSumsV014 = `a0cd5a88a8136a032e77042acd6f3115e6406511e520f8e15759cac77
 // builds: its binaries are not hashed on trust.
 const appReleasesFixture = `[
  {"tag_name": "v0.5.7.3", "draft": false, "assets": [
-  {"name": "evesynapse-amd64", "browser_download_url": "https://natems.dev/EveSynapse/evesynapse/releases/download/v0.5.7.3/evesynapse-amd64"}]}
+  {"name": "evesynapse-amd64", "browser_download_url": "https://forge.natems.dev/EveSynapse/evesynapse/releases/download/v0.5.7.3/evesynapse-amd64"}]}
 ]`
 
 // fixtureReleaseFetch serves the fixture payloads by URL.

@@ -653,7 +653,7 @@ FROM (
            COALESCE(NULLIF(p.daily_volume_14d, 0), s.avg_daily_volume, 0)::double precision AS daily_volume,
            -- The value's 7-day change (market_value_moves); the stored
            -- column keeps its old name until the typical columns go.
-           mv.chg_7d AS sell_chg_7d, mv.swing_30d AS volatility_30d, COALESCE(p.updated_at, s.updated_at) AS prices_at
+           mv.chg_7d AS sell_chg_7d, COALESCE(s.volatility_30d, mv.swing_30d) AS volatility_30d, COALESCE(p.updated_at, s.updated_at) AS prices_at
     FROM lp_offers o
     LEFT JOIN market_item_prices p ON p.region_id = $1::bigint AND p.type_id = o.type_id
     LEFT JOIN market_region_stats s ON s.region_id = $1::bigint AND s.type_id = o.type_id
@@ -767,7 +767,7 @@ FROM (
            COALESCE(NULLIF(p.daily_volume_14d, 0), s.avg_daily_volume, 0)::double precision AS daily_volume,
            -- The value's 7-day change (market_value_moves); the stored
            -- column keeps its old name until the typical columns go.
-           mv.chg_7d AS sell_chg_7d, mv.swing_30d AS volatility_30d, COALESCE(p.updated_at, s.updated_at) AS prices_at
+           mv.chg_7d AS sell_chg_7d, COALESCE(s.volatility_30d, mv.swing_30d) AS volatility_30d, COALESCE(p.updated_at, s.updated_at) AS prices_at
     FROM affected af
     JOIN lp_offers o ON o.corporation_id = af.corporation_id AND o.offer_id = af.offer_id
     LEFT JOIN market_item_prices p ON p.region_id = $1::bigint AND p.type_id = o.type_id

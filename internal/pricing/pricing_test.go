@@ -641,3 +641,74 @@ func TestMarkUnconstrainedBeforeBookClamp(t *testing.T) {
 		t.Fatalf("zero MarkUnconstrained fallback = %.4f, want 42", fallback)
 	}
 }
+
+func TestBookPriceTracksBreakoutLeanAndResistsBuyout(t *testing.T) {
+	now := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	hub := BuyTarget{StationID: HubStations[10000002], SystemID: 30000142, Systems: HubScope(10000002)}
+
+	// 1) Corroborated breakout: BookPrice avoids the second 50% 14d anchor lag.
+	breakoutAnchor := &HistoryAnchor{
+		RegionID: 10000002, TypeID: 34,
+		HSell: 102, HBuy: 98, HMid: 100,
+		MadLogSell: 0.04, MadLogBuy: 0.04,
+		DailyVolume14d: 1000, FlowAlpha: 0.65, TradePos: 0.5,
+		RecentHigh2d: 136, RecentLow2d: 132,
+		LastHistoryDate: now.AddDate(0, 0, -1),
+	}
+	var sells, buys []Order
+	for i := 0; i < 10; i++ {
+		sells = append(sells, Order{Price: 136 + float64(i)*0.2, VolumeRemain: 200, LocationID: HubStations[10000002], SystemID: 30000142, Duration: 90})
+		buys = append(buys, Order{Price: 132 - float64(i)*0.2, VolumeRemain: 200, LocationID: HubStations[10000002], SystemID: 30000142, Duration: 90, IsBuy: true, Range: "station"})
+	}
+	got, ok := ComputeItemPrice(10000002, 34, sells, buys, breakoutAnchor, nil, hub, now)
+	if !ok {
+		t.Fatal("breakout ComputeItemPrice returned !ok")
+	}
+	if got.BookPrice <= got.MarkUnconstrained {
+		t.Fatalf("breakout BookPrice = %.4f, want > MarkUnconstrained (%.4f)", got.BookPrice, got.MarkUnconstrained)
+	}
+
+	// 2) Wide-spread item clearing near ask (TradePos=0.85): BookPrice leans above midpoint.
+	wideAnchor := &HistoryAnchor{
+		RegionID: 10000002, TypeID: 35,
+		HSell: 155, HBuy: 130, HMid: 142.5,
+		MadLogSell: 0.03, MadLogBuy: 0.03,
+		DailyVolume14d: 100, FlowAlpha: 0.85, TradePos: 0.85,
+		LastHistoryDate: now.AddDate(0, 0, -1),
+	}
+	var wSells, wBuys []Order
+	for i := 0; i < 6; i++ {
+		wSells = append(wSells, Order{Price: 155, VolumeRemain: 50, LocationID: HubStations[10000002], SystemID: 30000142, Duration: 90})
+		wBuys = append(wBuys, Order{Price: 130, VolumeRemain: 50, LocationID: HubStations[10000002], SystemID: 30000142, Duration: 90, IsBuy: true, Range: "station"})
+	}
+	wide, ok := ComputeItemPrice(10000002, 35, wSells, wBuys, wideAnchor, nil, hub, now)
+	if !ok {
+		t.Fatal("wide ComputeItemPrice returned !ok")
+	}
+	if wide.BookPrice <= 145 {
+		t.Fatalf("wide-spread BookPrice = %.4f, want leaned toward ask (> 145)", wide.BookPrice)
+	}
+
+	// 3) Single-order thin buyout (100 -> 200): BookPrice resists manipulation.
+	buyoutAnchor := &HistoryAnchor{
+		RegionID: 10000002, TypeID: 36,
+		HSell: 102, HBuy: 98, HMid: 100,
+		MadLogSell: 0.03, MadLogBuy: 0.03,
+		DailyVolume14d: 500, FlowAlpha: 0.5, TradePos: 0.5,
+		LastHistoryDate: now.AddDate(0, 0, -1),
+	}
+	thinSells := []Order{{Price: 200, VolumeRemain: 50, LocationID: HubStations[10000002], SystemID: 30000142, Duration: 90}}
+	thinBuys := []Order{{Price: 98, VolumeRemain: 500, LocationID: HubStations[10000002], SystemID: 30000142, Duration: 90, IsBuy: true, Range: "station"}}
+	buyout, ok := ComputeItemPrice(10000002, 36, thinSells, thinBuys, buyoutAnchor, nil, hub, now)
+	if !ok {
+		t.Fatal("buyout ComputeItemPrice returned !ok")
+	}
+	if buyout.BookPrice >= 110 {
+		t.Fatalf("thin buyout BookPrice = %.4f, want anchored near 100 (< 110)", buyout.BookPrice)
+	}
+
+	// 4) Zero BookPrice falls back to Mark via SpotPrice().
+	if fallback := (ItemPrice{Mark: 42}).SpotPrice(); fallback != 42 {
+		t.Fatalf("zero BookPrice SpotPrice() = %.4f, want 42", fallback)
+	}
+}

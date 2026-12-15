@@ -13,6 +13,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/markethistory"
+	"evesynapse/internal/pricing"
 )
 
 // The market API's front door and its pricing: no key or a revoked
@@ -162,12 +163,12 @@ func TestMarketAPIPricesUnconstrainedAndTrends(t *testing.T) {
 	one := func(v float64) []float64 { return []float64{v} }
 	if err := q.UpsertMarketItemPrices(ctx, db.UpsertMarketItemPricesParams{
 		RegionID: 10000002, TypeIds: []int64{34}, Buys: one(95), Sells: one(100),
-		Marks: one(100), MarkUnconstraineds: one(120),
+		Marks: one(100), MarkUnconstraineds: one(120), BookPrices: one(120),
 		RawBestBuys: one(95), RawBestSells: one(100), HSells: one(122), HBuys: one(118), HMids: one(120),
 		FlowAlphas: one(0.6), SellTrusts: one(0.7), BuyTrusts: one(0.7),
 		SellNearOrders: []int32{5}, BuyNearOrders: []int32{5}, DailyVolumes: one(500),
 		Confidences: []string{"high"}, Sources: []string{"region_microstructure"}, UpdatedAt: now,
-		AskBests: one(100), BidBests: one(95), Asks: one(100), Bids: one(95),
+		AskBests: one(122), BidBests: one(118), Asks: one(122), Bids: one(118),
 		AskNearVols: []int64{500}, BidNearVols: []int64{500}, AskNearOrders: []int32{5}, BidNearOrders: []int32{5},
 		NoMarkets: []bool{false}, Seededs: []bool{false},
 	}); err != nil {
@@ -265,25 +266,29 @@ func TestRefreshMarketValueMovesSignalParity(t *testing.T) {
 		typeID int64
 		mark   float64
 		uncon  float64
+		book   float64
 		vwap7  float64
 		vwap30 float64
 		trend  sql.NullFloat64
 		vol    sql.NullFloat64
 		want   string
 	}{
-		{9001, 100, 120, 100, 90, sql.NullFloat64{Float64: 11.1, Valid: true}, sql.NullFloat64{Float64: 6.0, Valid: true}, "Stretched"},
-		{9002, 100, 103, 100, 90, sql.NullFloat64{Float64: 11.1, Valid: true}, sql.NullFloat64{Float64: 6.0, Valid: true}, "Supported"},
-		{9003, 100, 90, 100, 90, sql.NullFloat64{Float64: 11.1, Valid: true}, sql.NullFloat64{Float64: 6.0, Valid: true}, "Pullback"},
-		{9004, 100, 90, 100, 110, sql.NullFloat64{Float64: -9.1, Valid: true}, sql.NullFloat64{Float64: 6.0, Valid: true}, "Discount"},
-		{9005, 100, 110, 100, 110, sql.NullFloat64{Float64: -9.1, Valid: true}, sql.NullFloat64{Float64: 6.0, Valid: true}, "Rebound"},
-		{9006, 100, 97, 100, 110, sql.NullFloat64{Float64: -9.1, Valid: true}, sql.NullFloat64{Float64: 6.0, Valid: true}, "Falling"},
-		{9007, 100, 100, 100, 99, sql.NullFloat64{Float64: 1.0, Valid: true}, sql.NullFloat64{Float64: 1.0, Valid: true}, "Range"},
+		{9001, 100, 120, 120, 100, 90, sql.NullFloat64{Float64: 11.1, Valid: true}, sql.NullFloat64{Float64: 3.0, Valid: true}, "Stretched"},
+		{9002, 100, 103, 103, 100, 90, sql.NullFloat64{Float64: 11.1, Valid: true}, sql.NullFloat64{Float64: 3.0, Valid: true}, "Supported"},
+		{9003, 100, 90, 90, 100, 90, sql.NullFloat64{Float64: 11.1, Valid: true}, sql.NullFloat64{Float64: 3.0, Valid: true}, "Pullback"},
+		{9004, 100, 90, 90, 100, 110, sql.NullFloat64{Float64: -9.1, Valid: true}, sql.NullFloat64{Float64: 3.0, Valid: true}, "Discount"},
+		{9005, 100, 110, 110, 100, 110, sql.NullFloat64{Float64: -9.1, Valid: true}, sql.NullFloat64{Float64: 3.0, Valid: true}, "Rebound"},
+		{9006, 100, 97, 97, 100, 110, sql.NullFloat64{Float64: -9.1, Valid: true}, sql.NullFloat64{Float64: 3.0, Valid: true}, "Falling"},
+		{9007, 100, 100, 100, 100, 99, sql.NullFloat64{Float64: 1.0, Valid: true}, sql.NullFloat64{Float64: 1.0, Valid: true}, "Range"},
 		// No volatility -> 5% default band; trend derived from VWAPs when ma_trend_pct is NULL.
-		{9008, 100, 104, 100, 95, sql.NullFloat64{}, sql.NullFloat64{}, "Supported"},
+		{9008, 100, 104, 104, 100, 95, sql.NullFloat64{}, sql.NullFloat64{}, "Supported"},
 		// Volatility under 2% floor -> 2% band floor applies.
-		{9009, 100, 101.5, 100, 95, sql.NullFloat64{Float64: 5.2, Valid: true}, sql.NullFloat64{Float64: 0.5, Valid: true}, "Supported"},
-		// Zero unconstrained mark falls back to constrained mark.
-		{9010, 110, 0, 100, 95, sql.NullFloat64{Float64: 5.2, Valid: true}, sql.NullFloat64{Float64: 4.0, Valid: true}, "Stretched"},
+		{9009, 100, 101.5, 101.5, 100, 95, sql.NullFloat64{Float64: 5.2, Valid: true}, sql.NullFloat64{Float64: 0.5, Valid: true}, "Supported"},
+		// Fast breakout: lagging 14d-blended unconstrained mark sits below VWAP (7d),
+		// while credibility-weighted book_price sits inside band -> Supported, not Pullback.
+		{9010, 95, 88, 103, 100, 80, sql.NullFloat64{Float64: 25.0, Valid: true}, sql.NullFloat64{Float64: 6.0, Valid: true}, "Supported"},
+		// Zero book_price (legacy/fallback row) falls back to Mark.
+		{9011, 110, 0, 0, 100, 95, sql.NullFloat64{Float64: 5.2, Valid: true}, sql.NullFloat64{Float64: 4.0, Valid: true}, "Stretched"},
 	}
 
 	ids := make([]int64, 0, len(cases))
@@ -292,7 +297,7 @@ func TestRefreshMarketValueMovesSignalParity(t *testing.T) {
 		ids = append(ids, tc.typeID)
 		if err := q.UpsertMarketItemPrices(ctx, db.UpsertMarketItemPricesParams{
 			RegionID: region, TypeIds: []int64{tc.typeID}, Buys: one(tc.mark), Sells: one(tc.mark),
-			Marks: one(tc.mark), MarkUnconstraineds: one(tc.uncon),
+			Marks: one(tc.mark), MarkUnconstraineds: one(tc.uncon), BookPrices: one(tc.book),
 			RawBestBuys: one(tc.mark), RawBestSells: one(tc.mark), HSells: one(tc.mark), HBuys: one(tc.mark), HMids: one(tc.mark),
 			FlowAlphas: one(0.5), SellTrusts: one(0.7), BuyTrusts: one(0.7),
 			SellNearOrders: []int32{1}, BuyNearOrders: []int32{1}, DailyVolumes: one(100),
@@ -333,10 +338,7 @@ func TestRefreshMarketValueMovesSignalParity(t *testing.T) {
 		byID[r.TypeID] = r
 	}
 	for _, tc := range cases {
-		val := tc.uncon
-		if val <= 0 {
-			val = tc.mark
-		}
+		val := (pricing.ItemPrice{Mark: tc.mark, BookPrice: tc.book}).SpotPrice()
 		goVT, ok := markethistory.ReadValueTrend(val, tc.vwap7, tc.vwap30, tc.trend, tc.vol)
 		if !ok {
 			t.Fatalf("type %d: ReadValueTrend returned !ok", tc.typeID)

@@ -3,6 +3,8 @@ package app
 import (
 	"bytes"
 	"context"
+	"database/sql"
+	"math"
 	"net/http"
 	"strings"
 	"testing"
@@ -296,19 +298,7 @@ func TestTrendsIngestRankingAndWhatChangedFilter(t *testing.T) {
 	}
 	mustContain(t, "Domain default", recDom.Body.String(), "Eta Domain Mover", "20.00\u00a0M ISK")
 
-	// 3) Spread profit sort ranks Zeta Spread Leader #1.
-	recProfit := get(app, nil, "/market/trends/?sort=spread_profit")
-	if recProfit.Code != http.StatusOK {
-		t.Fatalf("GET /market/trends/?sort=spread_profit = %d", recProfit.Code)
-	}
-	profitBody := recProfit.Body.String()
-	idxZeta := strings.Index(profitBody, "Zeta Spread Leader")
-	idxBeta := strings.Index(profitBody, "Beta Confirmed Single")
-	if idxZeta < 0 || idxBeta < 0 || idxZeta > idxBeta {
-		t.Errorf("spread_profit sort did not rank Zeta Spread Leader ahead of Beta Confirmed Single")
-	}
-
-	// 4) Raw % mode keeps the floors it is given; with them at 0 it shows
+	// 3) Raw % mode keeps the floors it is given; with them at 0 it shows
 	//    a thin spike with manipulation warning columns.
 	recRaw := get(app, nil, "/market/trends/?sort=raw_pct&minisk=0&mintrades=0")
 	if recRaw.Code != http.StatusOK {
@@ -317,7 +307,7 @@ func TestTrendsIngestRankingAndWhatChangedFilter(t *testing.T) {
 	rawBody := recRaw.Body.String()
 	mustContain(t, "raw % mode", rawBody,
 		"Gamma Manipulated Spike",
-		"warning signs shown",
+		"warning badges",
 		"Low",
 		"Widening",
 		"1 hub only",
@@ -356,7 +346,7 @@ func TestTrendsIngestRankingAndWhatChangedFilter(t *testing.T) {
 		"Gamma Manipulated Spike",
 	)
 
-	// 6) Market Movers widget: confirmed default, Domain 20M default, spread_profit, isk_move, and raw_pct.
+	// 5) Market Movers widget: confirmed default, Domain 20M default, isk_move, and raw_pct.
 	def := homeWidgetRegistry[widgetMovers]
 	if def == nil {
 		t.Fatalf("widgetMovers not registered")
@@ -404,11 +394,6 @@ func TestTrendsIngestRankingAndWhatChangedFilter(t *testing.T) {
 	}
 	if !foundEta {
 		t.Errorf("Domain default movers widget missing Eta Domain Mover (35M ISK/d >= 20M hub default)")
-	}
-
-	wProfit := runWidget(map[string]string{"sort": moversSortSpreadProfit})
-	if len(wProfit.Rising) == 0 || wProfit.Rising[0].TypeID != typeSpreadLeader {
-		t.Errorf("spread_profit movers widget top = %+v, want Zeta Spread Leader", wProfit.Rising)
 	}
 
 	wRaw := runWidget(map[string]string{"sort": moversSortRawPct, "min_isk": "0", "min_trades": "0"})
@@ -497,9 +482,9 @@ func TestHubConfirmationSkipsRowsAStoreHolds(t *testing.T) {
 	}
 }
 
-// TestTrendsScoringFiltersAndDisplayAlignment verifies the volatility-normalized
-// confirmed score, signal weighting, unconstrained mark display, period-matched
-// ISK move display, volatile/spread_profit alignment, and new signal/hub/flow filters.
+// TestTrendsScoringFiltersAndDisplayAlignment verifies pure period z-score
+// Move (sigma) ranking, context-aware signals, clamped mark display,
+// period-matched sparkline and ISK move display, and signal/hub/flow filters.
 func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 	app, _, q := buildCorpTestApp(t, &regionBookTransport{books: map[int64][][]esi.MarketOrder{}})
 	ctx := context.Background()
@@ -511,6 +496,9 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 		typeNoisySmall    int64 = 920003
 		typeVolatileCool  int64 = 920004
 		typeUntrustedSpr  int64 = 920005
+		typeChaosSpike    int64 = 920006
+		typeJokeBid       int64 = 920007
+		typeRangeFlat     int64 = 920008
 	)
 	for id, name := range map[int64]string{
 		typeSteadyBacked:  "Steady Backed Staple",
@@ -518,6 +506,9 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 		typeNoisySmall:    "Noisy Small Mover",
 		typeVolatileCool:  "Volatile Cooling Item",
 		typeUntrustedSpr:  "Untrusted Wide Spread",
+		typeChaosSpike:    "Chaotic Mutaplasmid Spike",
+		typeJokeBid:       "Joke Bid One-Sided",
+		typeRangeFlat:     "Range Bound Flatline",
 	} {
 		if _, err := app.db.ExecContext(ctx,
 			`INSERT INTO sde_types (type_id, name, group_id, published) VALUES ($1, $2, 18, 1)
@@ -554,15 +545,15 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 			t.Fatalf("seed stat %d: %v", id, err)
 		}
 		if _, err := app.db.ExecContext(ctx, `
-			INSERT INTO market_value_moves (region_id, type_id, chg_1d, chg_7d, chg_30d, swing_30d, signal, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			INSERT INTO market_value_moves (region_id, type_id, chg_1d, chg_7d, chg_30d, swing_30d, spark_7d, spark_30d, signal, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, '2.0,20.0 98.0,6.0', '2.0,26.0 98.0,2.0', $7, $8)`,
 			forge, id, chg1, chg7, chg30, swing30, signal, now); err != nil {
 			t.Fatalf("seed move %d: %v", id, err)
 		}
 	}
 
 	// Steady Backed: 6% 7d move, 1% swing (floored to 2%), 2B ISK/day, Supported, multi-hub, clean flow.
-	// Also has capped mark=1000 vs mark_unconstrained=1250 to verify unconstrained display.
+	// Also has clamped mark=1000 vs mark_unconstrained=1250 to verify clamped Mark display.
 	seed(typeSteadyBacked, 1000, 1250, 1300, 1200, 0.60, "high", 10,
 		2_000_000_000, 80, 1_600_000, 1_200_000, 6.0, 6, 50_000_000, 7.7, 1.0,
 		2, 2.0, 6.0, 10.0, 1.0, "Supported")
@@ -570,7 +561,7 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 	seed(typeSteadyStretch, 1250, 1250, 1300, 1200, 0.15, "high", 10,
 		2_000_000_000, 80, 1_600_000, 1_200_000, 6.0, 6, 40_000_000, 7.7, 1.0,
 		0, 2.0, 6.0, 10.0, 1.0, "Stretched")
-	// Noisy Small: 18% 7d move, 15% swing, 150M ISK/day -> lower vol-normalized + liquidity score than Steady Backed.
+	// Noisy Small: 18% 7d move, 15% swing, 150M ISK/day -> lower log-space vol-normalized + liquidity score than Steady Backed.
 	seed(typeNoisySmall, 500, 500, 520, 480, 0.50, "high", 8,
 		150_000_000, 30, 300_000, 200_000, 12.0, 5, 10_000_000, 7.7, 15.0,
 		0, 1.0, 18.0, 25.0, 15.0, "Supported")
@@ -578,10 +569,22 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 	seed(typeVolatileCool, 2000, 2000, 2100, 1900, 0.50, "high", 6,
 		500_000_000, 40, 100_000, 150_000, 4.0, 4, 20_000_000, 9.5, 22.0,
 		1, 3.0, 8.0, 12.0, 22.0, "Supported")
-	// Untrusted Wide Spread: huge daily_spread_profit, but confidence='low' and sell_near_orders=0 -> gated out of spread_profit.
+	// Untrusted Low Confidence: confidence='low' and sell_near_orders=0 -> gated out of confirmed and isk_move.
 	seed(typeUntrustedSpr, 10000, 10000, 12000, 8000, 0.50, "low", 0,
 		300_000_000, 20, 30_000, 20_000, 5.0, 5, 900_000_000, 33.3, 4.0,
 		0, 1.0, 5.0, 8.0, 4.0, "Supported")
+	// Chaotic spike: +3154% 7d move with 146% volatility -> gated out of confirmed rising by 50% vol cap.
+	seed(typeChaosSpike, 290000, 290000, 300000, 250000, 0.50, "high", 10,
+		200_000_000, 70, 800, 500, 47.4, 5, 10_000_000, 16.0, 146.1,
+		0, 0.0, 3154.0, 5167.4, 146.1, "Supported")
+	// Joke bid: buy side under 10% of mark -> gated out of confirmed rising by two-sided book check.
+	seed(typeJokeBid, 100000, 100000, 105000, 1000, 0.50, "high", 10,
+		300_000_000, 40, 3000, 2000, 15.0, 6, 0, 0, 5.0,
+		1, 1.0, 25.0, 30.0, 5.0, "Supported")
+	// Range bound: ma_trend_pct = 1.4% (< 2%) -> gated out of confirmed rising 7d/30d.
+	seed(typeRangeFlat, 500000, 500000, 505000, 495000, 0.50, "high", 10,
+		2_500_000_000, 100, 5000, 4000, 1.4, 5, 10_000_000, 2.0, 2.0,
+		1, 0.0, 11.0, 5.0, 2.0, "Range")
 
 	if _, err := q.MergeMarketMoversRankedForRegion(ctx, db.MergeMarketMoversRankedForRegionParams{
 		RegionID: forge, Now: now,
@@ -594,8 +597,10 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 		t.Fatalf("UpsertMarketMoversStamp: %v", err)
 	}
 
-	// 1) Confirmed rising 7d: Steady Backed outranks both Steady Stretched (0.7x) and Noisy Small (vol-normalized + liq).
-	// Also verify unconstrained mark (1,250.00 ISK) is rendered instead of capped 1,000.00 ISK.
+	// 1) Confirmed rising 7d: Steady Backed outranks both Steady Stretched and Noisy Small.
+	// Chaotic (>50% vol), joke-bid, and Range (<2% VWAP 7d vs 30d) items are excluded.
+	// Clamped Mark (1,000.00 ISK) is displayed as Estimated value (unconstrained in title),
+	// sparkline matches 7d, and VWAP 7d vs 30d + Signal are separate columns.
 	rec := get(app, nil, "/market/trends/")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /market/trends/ = %d", rec.Code)
@@ -610,7 +615,35 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 	if !(idxBacked < idxStretched && idxBacked < idxNoisy) {
 		t.Errorf("ranking order wrong: backed=%d stretched=%d noisy=%d", idxBacked, idxStretched, idxNoisy)
 	}
-	mustContain(t, "unconstrained mark display", body, "1,250.00 ISK")
+	for _, excluded := range []string{"Chaotic Mutaplasmid Spike", "Joke Bid One-Sided", "Range Bound Flatline"} {
+		if strings.Contains(body, excluded) {
+			t.Errorf("confirmed rising leaked excluded item %q", excluded)
+		}
+	}
+	mustContain(t, "clamped mark + 7d spark + split cols + sigma + rvol", body,
+		"1,000.00 ISK", "unconstrained 1,250.00 ISK",
+		"7d trend", `points="2.0,20.0 98.0,6.0"`,
+		"VWAP 7d vs 30d", ">Signal</th>",
+		`Move (<span class="tr-sym">σ</span>)`, "Volume vs 30d", "1.10σ", "1.33x")
+	// Context-aware Signal dropdown on Rising 7d confirmed offers only rising signals.
+	if strings.Contains(body, `value="Discount"`) || strings.Contains(body, `value="Falling"`) {
+		t.Errorf("rising 7d confirmed Signal dropdown offered falling-only signals")
+	}
+
+	// 1b) Period 30d uses 30d sparkline.
+	rec30 := get(app, nil, "/market/trends/?period=30")
+	if rec30.Code != http.StatusOK {
+		t.Fatalf("GET /market/trends/?period=30 = %d", rec30.Code)
+	}
+	mustContain(t, "30d spark", rec30.Body.String(), "30d trend", `points="2.0,26.0 98.0,2.0"`)
+
+	// 1c) Near-zero values never render as -0.0% or +0.0%.
+	for _, v := range []float64{-0.04, math.Copysign(0, -1), 0.0, 0.04} {
+		f := newTrendFigure(sql.NullFloat64{Float64: v, Valid: true})
+		if f.Text != "0.0%" || f.Dir != "" {
+			t.Errorf("newTrendFigure(%v) = %+v, want Text=0.0%% Dir=''", v, f)
+		}
+	}
 
 	// 2) Signal, multi-hub, and buy-dump filters.
 	recFilt := get(app, nil, "/market/trends/?signal=Supported&hubs=multi&flow=clean")
@@ -623,20 +656,13 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 		t.Errorf("filtered trends leaked excluded rows")
 	}
 
-	// 3) Volatile confirmed includes Volatile Cooling even though avg_vol_7d < avg_vol_30d,
-	//    omits spread_profit from Rank by, and falls back from spread_profit to confirmed.
-	recVol := get(app, nil, "/market/trends/?mode=volatile&sort=spread_profit")
+	// 3) Volatile confirmed includes Volatile Cooling even though avg_vol_7d < avg_vol_30d.
+	recVol := get(app, nil, "/market/trends/?mode=volatile")
 	if recVol.Code != http.StatusOK {
 		t.Fatalf("GET volatile trends = %d", recVol.Code)
 	}
 	volBody := recVol.Body.String()
-	mustContain(t, "volatile confirmed", volBody, "Volatile Cooling Item", "Volume-confirmed move")
-	if strings.Contains(volBody, `value="spread_profit"`) {
-		t.Errorf("volatile mode should omit spread_profit from Rank by select")
-	}
-	if strings.Contains(volBody, "7d vol &gt;= 30d") || strings.Contains(volBody, "7d vol >= 30d") {
-		t.Errorf("volatile mode should not show 7d vol >= 30d chip")
-	}
+	mustContain(t, "volatile confirmed", volBody, "Volatile Cooling Item", "Trend strength (σ)", "Volatility (30d)")
 
 	// 4) Volatile + raw_pct keeps Volatility (30d) column visible.
 	recVolRaw := get(app, nil, "/market/trends/?mode=volatile&sort=raw_pct")
@@ -645,22 +671,16 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 	}
 	mustContain(t, "volatile raw_pct", recVolRaw.Body.String(), "Volatility (30d)", "22.0%")
 
-	// 5) ISK move on period=1 displays ISK move (1d) header and the 1d score (~39.22M for Steady Backed, not 7d ~113.21M).
+	// 5) ISK move on period=1 displays ISK move (1d) header, gates out untrusted low-confidence items,
+	//    and displays the 1d score (~39.22M for Steady Backed, not 7d ~113.21M).
 	recISK1 := get(app, nil, "/market/trends/?sort=isk_move&period=1")
 	if recISK1.Code != http.StatusOK {
 		t.Fatalf("GET isk_move 1d = %d", recISK1.Code)
 	}
-	mustContain(t, "isk_move 1d", recISK1.Body.String(), "ISK move (1d)", "39.22\u00a0M")
-
-	// 6) Spread profit gates out Untrusted Wide Spread and shows the Spread column.
-	recSpr := get(app, nil, "/market/trends/?sort=spread_profit")
-	if recSpr.Code != http.StatusOK {
-		t.Fatalf("GET spread_profit = %d", recSpr.Code)
-	}
-	sprBody := recSpr.Body.String()
-	mustContain(t, "spread_profit", sprBody, "Steady Backed Staple", ">Spread</th>", "7.7%")
-	if strings.Contains(sprBody, "Untrusted Wide Spread") {
-		t.Errorf("spread_profit leaked untrusted low-confidence item")
+	iskBody := recISK1.Body.String()
+	mustContain(t, "isk_move 1d", iskBody, "ISK move (1d)", "39.22\u00a0M")
+	if strings.Contains(iskBody, "Untrusted Wide Spread") {
+		t.Errorf("isk_move leaked untrusted low-confidence item")
 	}
 
 	// 7) What changed hides Rank by, shows active period chip, and has fixed footnote.

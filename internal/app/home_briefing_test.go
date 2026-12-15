@@ -415,7 +415,7 @@ func TestBriefingFontPreloadAndFooter(t *testing.T) {
 		// its build-identity middle (the binary hash) is pinned
 		// in core_version_test.go, which controls the identity
 		// the line is rendered from.
-		`<a href="https://natems.dev/EveSynapse" target="_blank" rel="noopener noreferrer">EveSynapse</a> <a class="version-number" href="https://natems.dev/EveSynapse/evesynapse/releases/tag/`+appVersion+`" target="_blank" rel="noopener noreferrer">`+appVersion+`</a>`,
+		`<a href="https://forge.natems.dev/EveSynapse" target="_blank" rel="noopener noreferrer">EveSynapse</a> <a class="version-number" href="https://forge.natems.dev/EveSynapse/evesynapse/releases/tag/`+appVersion+`" target="_blank" rel="noopener noreferrer">`+appVersion+`</a>`,
 		`Made in Seattle, WA by <a href="https://natems.dev" target="_blank" rel="noopener noreferrer">natemsz</a>`,
 	)
 

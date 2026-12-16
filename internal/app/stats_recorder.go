@@ -841,6 +841,10 @@ func (app *Application) flushStats(ctx context.Context, t workerTiming) {
 		At: t.At, TookMs: t.Took.Milliseconds(), Fetches: int64(t.Fetches),
 		Budget: int64(t.Budget), Deferred: int64(t.Deferred),
 		Characters: int64(t.Characters), EsiState: esiState,
+		CharsTookMs:     t.CharsTook.Milliseconds(),
+		MarketTookMs:    t.MarketTook.Milliseconds(),
+		ContractsTookMs: t.ContractsTook.Milliseconds(),
+		CharLanes:       int32(t.Lanes),
 	}); err != nil {
 		logging.Errorf("stats: flush cycle: %v", err)
 		return

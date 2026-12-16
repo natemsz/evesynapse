@@ -66,18 +66,139 @@ func (app *Application) guardedCycle(ctx context.Context, cycle func(context.Con
 	cycle(ctx)
 }
 
+// subWorkerStatus tracks one worker loop (Characters, Main, or the
+// off-cycle Market sweep lane) for honest liveness, healthz stall
+// detection, and Admin Sync/ESI observability.
+type subWorkerStatus struct {
+	LastRunAt time.Time
+	Summary   string
+	Warming   bool
+	Timing    workerTiming
+}
+
 // workerStatus is the worker's user-visible heartbeat: when the last
 // cycle ran, what it did, and how many names it has resolved since
 // boot. The Sync and Admin pages read it via snapshotWorkerStatus.
 type workerStatus struct {
 	LastRunAt          time.Time
 	Summary            string
-	Warming            bool // a cycle is running right now
+	Warming            bool // any in-cycle worker is running right now
 	NamesResolvedTotal int  // cumulative since boot
-	// Timing is the last finished cycle's measurements and Recent the
+	// Timing is the last finished cycle's combined measurements and Recent the
 	// last hour's worth (worker_timing.go).
 	Timing workerTiming
 	Recent []workerTiming
+	// Per-worker telemetry: two 60s workers (Characters + Main) plus the
+	// two real off-cycle lanes (runMarketLane and runContractLane).
+	Characters subWorkerStatus
+	Market     subWorkerStatus
+	Contracts  subWorkerStatus
+	Main       subWorkerStatus
+	// Shared fixed-total fetch budget cap-hit counters and blueprint
+	// fold hit-rate counters surfaced on /admin/sync/.
+	CharsCapHits                uint64
+	CharsCapHitsWithOtherUnused uint64
+	MainCapHits                 uint64
+	MainCapHitsWithOtherUnused  uint64
+	BlueprintFoldHits           uint64
+	BlueprintFoldMisses         uint64
+	// Cross-loop fetch accounting: Characters increments charsCycleSeq on
+	// each completed cycle; Main tracks the last folded sequence/timestamp
+	// so each Characters cycle's fetches are folded into stats_cycles at
+	// most once alongside Main's own fetches.
+	charsCycleSeq      uint64
+	charsLastRefreshed int
+	charsLastFailed    int
+	charsLastParked    int
+	charsLastLimited   bool
+	lastFoldedCharsSeq uint64
+	lastFoldedCharsAt  time.Time
+}
+
+// hasSubWorkerActivity reports whether either of the two 60s split
+// workers (Characters or Main) has recorded a cycle start (false for
+// legacy tests that set LastRunAt directly on workerStatus).
+func (s workerStatus) hasSubWorkerActivity() bool {
+	return !s.Characters.LastRunAt.IsZero() || !s.Main.LastRunAt.IsZero()
+}
+
+// guardedSubWorkerCycle runs one independent worker pass under a panic
+// guard, clearing that sub-worker's Warming flag on panic so Sync and
+// healthz stay truthful.
+func (app *Application) guardedSubWorkerCycle(ctx context.Context, name string, pick func(*workerStatus) *subWorkerStatus, cycle func(context.Context)) {
+	defer func() {
+		if r := recover(); r != nil {
+			logging.Errorf("worker (%s): PANIC in cycle (recovered; the next cycle retries): %v\n%s", name, r, debug.Stack())
+			app.updateWorkerStatus(func(s *workerStatus) {
+				sub := pick(s)
+				sub.Warming = false
+				sub.Summary = "cycle stopped by an internal error; see the server log"
+				s.Warming = s.Characters.Warming || s.Main.Warming
+			})
+		}
+	}()
+	cycle(ctx)
+}
+
+// recordMarketSweepTiming records the real off-cycle market sweep lane's
+// wall-clock duration and completion timestamp on workerStatus without
+// spawning any extra goroutine or DB contention.
+func (app *Application) recordMarketSweepTiming(started time.Time, took time.Duration, pages int, limited bool) {
+	doneAt := started.Add(took)
+	summary := fmt.Sprintf("swept %d page(s)", pages)
+	if limited {
+		summary += " (ESI rate limited)"
+	}
+	t := workerTiming{
+		At:         started,
+		Took:       took,
+		MarketTook: took,
+		Phases:     []phaseTiming{{Name: "hub sweep", Took: took}},
+	}
+	app.updateWorkerStatus(func(s *workerStatus) {
+		s.Market.LastRunAt = doneAt
+		s.Market.Warming = false
+		s.Market.Summary = summary
+		s.Market.Timing = t
+		s.Timing.MarketTook = took
+	})
+}
+
+// recordContractLaneTiming records the real off-cycle public contract
+// lane's wall-clock duration and completion timestamp on workerStatus
+// without spawning any extra goroutine or DB contention.
+func (app *Application) recordContractLaneTiming(started time.Time, took time.Duration, stored int, limited bool) {
+	doneAt := started.Add(took)
+	summary := fmt.Sprintf("updated %d record(s)", stored)
+	if limited {
+		summary += " (ESI rate limited)"
+	}
+	t := workerTiming{
+		At:            started,
+		Took:          took,
+		ContractsTook: took,
+		Phases:        []phaseTiming{{Name: "public contracts", Took: took}},
+	}
+	app.updateWorkerStatus(func(s *workerStatus) {
+		s.Contracts.LastRunAt = doneAt
+		s.Contracts.Warming = false
+		s.Contracts.Summary = summary
+		s.Contracts.Timing = t
+		s.Timing.ContractsTook = took
+	})
+}
+
+// recordBlueprintFoldResult tracks blueprint buildability fold cache
+// hits (skipped because fold key matched) and misses (full recompute)
+// on workerStatus for /admin/sync/ observability.
+func (app *Application) recordBlueprintFoldResult(hit bool) {
+	app.updateWorkerStatus(func(s *workerStatus) {
+		if hit {
+			s.BlueprintFoldHits++
+		} else {
+			s.BlueprintFoldMisses++
+		}
+	})
 }
 
 // markCharacterPriority flags a character for first-in-line warm-up
@@ -269,6 +390,18 @@ func (app *Application) runWorker(ctx context.Context) {
 		logging.Infof("worker: stopped")
 	}()
 
+	// Characters worker: independent 60s loop for character eligibility,
+	// tier/overdue accounting, round-robin per-user fairness, character
+	// refresh, and fleet doctrine snapshots.
+	children.Go(func() {
+		app.runSubWorkerLoop(ctx, "characters", time.Minute,
+			func(s *workerStatus) *subWorkerStatus { return &s.Characters },
+			app.refreshCharactersCycle)
+	})
+
+	// Main worker: independent 60s loop for all remaining passes from
+	// refreshCycle in exact original order, plus single-owner telemetry
+	// flush (TakeRateBudgets, flushStats).
 	cycle := time.NewTicker(time.Minute)
 	heartbeat := time.NewTicker(10 * time.Minute)
 	sdeTick := time.NewTicker(sdeCheckEvery / 2)
@@ -279,9 +412,9 @@ func (app *Application) runWorker(ctx context.Context) {
 	// against the last (worker_timing.go).
 	runtimeLast := readRuntimeSample()
 
-	// First pass right away so a cold start doesn't wait a minute for
-	// fresh data.
-	app.guardedCycle(ctx, app.refreshCycle)
+	// First Main pass right away so a cold start doesn't wait a minute
+	// for fresh data.
+	app.guardedSubWorkerCycle(ctx, "main", func(s *workerStatus) *subWorkerStatus { return &s.Main }, app.refreshMainCycle)
 
 	for {
 		select {
@@ -295,35 +428,65 @@ func (app *Application) runWorker(ctx context.Context) {
 		case <-sdeTick.C:
 			runGuarded("SDE maintenance", func() { app.sdeMaintenance(ctx) })
 		case <-cycle.C:
-			app.guardedCycle(ctx, app.refreshCycle)
+			app.guardedSubWorkerCycle(ctx, "main", func(s *workerStatus) *subWorkerStatus { return &s.Main }, app.refreshMainCycle)
 		}
 	}
 }
 
-// refreshCycle performs one pass over all characters. See runWorker.
-func (app *Application) refreshCycle(ctx context.Context) {
-	// The cycle's passes share one read and one decode of each
-	// stored snapshot (core_snapshots.go), however many of them
-	// look at it.
-	ctx = withCycleSnapshotCache(ctx)
-	// Expired page wants nobody is polling for any more go here;
-	// the banner's own count only ever settles the scope it is
-	// asked about (worker_pagewants.go).
-	app.sweepPageWants(time.Now())
-	app.maybeEnforceAllowedMemberships(ctx)
+// runSubWorkerLoop runs an independent guarded ticker loop for a split
+// worker, executing an immediate cold-start pass before ticking on
+// interval.
+func (app *Application) runSubWorkerLoop(ctx context.Context, name string, interval time.Duration, pick func(*workerStatus) *subWorkerStatus, cycle func(context.Context)) {
+	if interval <= 0 {
+		interval = time.Minute
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
 
+	app.guardedSubWorkerCycle(ctx, name, pick, cycle)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			app.guardedSubWorkerCycle(ctx, name, pick, cycle)
+		}
+	}
+}
+
+// refreshCycle runs the Characters and Main worker passes sequentially
+// for tests and one-shot callers that invoke a full cycle synchronously.
+// Production runs them as two independent guarded 60s loops inside
+// runWorker.
+func (app *Application) refreshCycle(ctx context.Context) {
+	app.resetCycleBudget()
+	app.refreshCharactersCycle(ctx)
+	if ctx.Err() != nil {
+		return
+	}
+	app.refreshMainCycle(ctx)
+}
+
+// refreshCharactersCycle is the Characters worker pass: character
+// eligibility, tier/overdue accounting, round-robin per-user fairness,
+// fixed-lane character refresh, and fleet doctrine snapshots.
+func (app *Application) refreshCharactersCycle(ctx context.Context) {
+	ctx = withCycleSnapshotCache(ctx)
 	clock := newPhaseClock(time.Now())
 	app.updateWorkerStatus(func(s *workerStatus) {
+		s.Characters.LastRunAt = clock.start
+		s.Characters.Warming = true
 		s.LastRunAt = clock.start
 		s.Warming = true
 	})
 
 	characters, err := app.queries.ListAllCharacters(ctx)
 	if err != nil {
-		logging.Errorf("worker: list characters: %v", err)
+		logging.Errorf("worker (characters): list characters: %v", err)
 		app.updateWorkerStatus(func(s *workerStatus) {
-			s.Warming = false
-			s.Summary = "could not list characters"
+			s.Characters.Warming = false
+			s.Characters.Summary = "could not list characters"
+			s.Warming = s.Characters.Warming || s.Main.Warming
 		})
 		return
 	}
@@ -347,13 +510,26 @@ func (app *Application) refreshCycle(ctx context.Context) {
 	}
 
 	// Due order: characters flagged since the last cycle (fresh
-	// logins, Sync page requests) first, then most-overdue first
-	// (earliest cached_until across the core kinds; a kind with no
-	// snapshot at all counts as due immediately). With dozens of
-	// linked characters the stalest work always goes first.
+	// logins, Sync page requests) first, then most-overdue first,
+	// interleaved round-robin by user_id within each priority/tier
+	// bucket so multi-alt accounts never starve other users.
 	eligible, due := app.orderByDueTimed(ctx, eligible)
-	eligible = orderByPriority(eligible, app.takePriorityCharacters())
-	timing := workerTiming{At: clock.start, Characters: len(eligible), Budget: app.fetchesPerCycle()}
+	priorityIDs := app.takePriorityCharacters()
+	eligible = orderByPriority(eligible, priorityIDs)
+	eligible = interleaveCharactersByUser(eligible, priorityIDs, func(ch db.Character) warmTier {
+		return app.tierOf(ch, clock.start)
+	})
+
+	totalBudget := app.fetchesPerCycle()
+	charsReserve, _, sharedPool := partitionCycleFetches(totalBudget)
+	charBudget := charsReserve + sharedPool
+	lanes := app.workerLanes()
+	timing := workerTiming{
+		At:         clock.start,
+		Characters: len(eligible),
+		Budget:     charBudget,
+		Lanes:      lanes,
+	}
 	// Lateness is measured where somebody is looking: an active
 	// account's data is meant to be as fresh as ESI allows, and a
 	// dormant one's is held back on purpose.
@@ -389,13 +565,120 @@ func (app *Application) refreshCycle(ctx context.Context) {
 	}
 	clock.mark("ordering", time.Now())
 
-	c := &cycleState{app: app, allowance: &fetchBudget{left: app.fetchesPerCycle()}, halt: newHalt()}
+	c := &cycleState{app: app, allowance: app.cycleFetchBudget(budgetRoleCharacters, clock.start), halt: newHalt()}
+	c.refreshCharactersWithLanes(ctx, eligible, lanes)
+	if ctx.Err() != nil {
+		app.updateWorkerStatus(func(s *workerStatus) {
+			s.Characters.Warming = false
+			s.Warming = s.Characters.Warming || s.Main.Warming
+		})
+		return
+	}
+	clock.mark("characters", time.Now())
+
+	// Fleets that have started keep the doctrine they flew, whatever
+	// happens to it later (corp_doctrine_access.go).
+	c.pass("storing fleet doctrines", func() (int, bool) {
+		stored, err := app.snapshotFleetDoctrines(ctx, 0, time.Now().UTC())
+		if err != nil {
+			logging.Errorf("worker: fleet doctrines: %v", err)
+		}
+		return stored, false
+	})
+
+	timing.Took = time.Since(clock.start)
+	timing.CharsTook = timing.Took
+	timing.Phases = clock.phases
+	timing.Fetches = c.allowance.used(charBudget)
+	timing.Deferred = c.deferred
+	timing.RateHeld = c.rateHeld
+	timing.CharacterBreakdown = c.times.summary()
+
+	charsHitCap := c.allowance.hitCap() || c.deferred > 0
+	charsHitCapWithOtherUnused := c.allowance.hitCapWithOtherUnused() || (c.deferred > 0 && c.allowance.otherUnused())
+	summary := cycleSummary(c.refreshed, c.namesResolved, c.failed, c.limited, parked, c.deferred)
+	app.updateWorkerStatus(func(s *workerStatus) {
+		s.Characters.Warming = false
+		s.Characters.Summary = summary
+		s.Characters.Timing = timing
+		s.charsCycleSeq++
+		s.charsLastRefreshed = c.refreshed
+		s.charsLastFailed = c.failed
+		s.charsLastParked = parked
+		s.charsLastLimited = c.limited
+		if charsHitCap {
+			s.CharsCapHits++
+			if charsHitCapWithOtherUnused {
+				s.CharsCapHitsWithOtherUnused++
+			}
+		}
+		// Mirror character metrics onto top-level Timing immediately so
+		// freshness and Sync see fresh character state before Main ticks.
+		s.Timing.Characters = timing.Characters
+		s.Timing.Active = timing.Active
+		s.Timing.Watched = timing.Watched
+		s.Timing.Recent = timing.Recent
+		s.Timing.Dormant = timing.Dormant
+		s.Timing.Asleep = timing.Asleep
+		s.Timing.Fetches = timing.Fetches
+		s.Timing.Budget = totalBudget
+		s.Timing.Deferred = timing.Deferred
+		s.Timing.Overdue = timing.Overdue
+		s.Timing.NeverFetched = timing.NeverFetched
+		s.Timing.RateHeld = timing.RateHeld
+		s.Timing.Lanes = timing.Lanes
+		s.Timing.CharsTook = timing.Took
+		s.Timing.CharacterBreakdown = timing.CharacterBreakdown
+		s.Warming = s.Characters.Warming || s.Main.Warming
+	})
+	if timing.Took > time.Minute {
+		logWorkerOverrun(timing)
+	}
+	if c.refreshed > 0 || c.failed > 0 {
+		logging.Infof("worker (characters): cycle done (%d lanes): %s", lanes, summary)
+	}
+}
+
+// refreshMainCycle is the Main worker pass: runs all remaining passes
+// from refreshCycle in exact original order, plus single-owner
+// telemetry flush (TakeRateBudgets, flushStats).
+func (app *Application) refreshMainCycle(ctx context.Context) {
+	// The cycle's passes share one read and one decode of each
+	// stored snapshot (core_snapshots.go), however many of them
+	// look at it.
+	ctx = withCycleSnapshotCache(ctx)
+	// Expired page wants nobody is polling for any more go here;
+	// the banner's own count only ever settles the scope it is
+	// asked about (worker_pagewants.go).
+	app.sweepPageWants(time.Now())
+	app.maybeEnforceAllowedMemberships(ctx)
+
+	clock := newPhaseClock(time.Now())
+	app.updateWorkerStatus(func(s *workerStatus) {
+		s.Main.LastRunAt = clock.start
+		s.Main.Warming = true
+		s.LastRunAt = clock.start
+		s.Warming = true
+	})
+
+	characters, err := app.queries.ListAllCharacters(ctx)
+	if err != nil {
+		logging.Errorf("worker (main): list characters: %v", err)
+		app.updateWorkerStatus(func(s *workerStatus) {
+			s.Main.Warming = false
+			s.Main.Summary = "could not list characters"
+			s.Warming = s.Characters.Warming || s.Main.Warming
+		})
+		return
+	}
+
+	totalBudget := app.fetchesPerCycle()
+	_, mainReserve, sharedPool := partitionCycleFetches(totalBudget)
+	mainBudget := mainReserve + sharedPool
+	c := &cycleState{app: app, allowance: app.cycleFetchBudget(budgetRoleMain, clock.start), halt: newHalt()}
 
 	// The market guide: one public call mirrors into
-	// the stored table on ESI's cache window, ahead of the
-	// character pass so asset valuation, the net-worth card
-	// and the daily sampler below, always has prices to work
-	// with. Fresh tables cost nothing here.
+	// the stored table on ESI's cache window. Fresh tables cost nothing here.
 	if stored, gLimited := app.refreshGuidePrices(ctx); stored {
 		c.refreshed++
 	} else if gLimited {
@@ -423,8 +706,7 @@ func (app *Application) refreshCycle(ctx context.Context) {
 	// True values ride behind both: the bottom-up price of
 	// everything manufacturable, computed from the stored
 	// guide, the Forge sweep and the cost indices above
-	// (plus the stored public-contract corpus), ahead of
-	// the character pass so valuation reads fresh rows.
+	// (plus the stored public-contract corpus).
 	app.refreshTrueValues(ctx)
 	clock.mark("true values", time.Now())
 
@@ -453,25 +735,6 @@ func (app *Application) refreshCycle(ctx context.Context) {
 		app.syncSovFights(ctx)
 	}
 	clock.mark("places and sov", time.Now())
-
-	// The character pass, several characters at a time
-	// (worker_lanes.go).
-	c.refreshCharacters(ctx, eligible)
-	if ctx.Err() != nil {
-		app.updateWorkerStatus(func(s *workerStatus) { s.Warming = false })
-		return
-	}
-	clock.mark("characters", time.Now())
-
-	// Fleets that have started keep the doctrine they flew, whatever
-	// happens to it later (corp_doctrine_access.go).
-	c.pass("storing fleet doctrines", func() (int, bool) {
-		stored, err := app.snapshotFleetDoctrines(ctx, 0, time.Now().UTC())
-		if err != nil {
-			logging.Errorf("worker: fleet doctrines: %v", err)
-		}
-		return stored, false
-	})
 
 	// Module passes that run ahead of the public-data passes (the
 	// swarm's fetch phase: gossip when due, then demand-driven pulls;
@@ -542,26 +805,93 @@ func (app *Application) refreshCycle(ctx context.Context) {
 	// new ops to their channels, roles brought in line with what was
 	// just synced, then removals). Each runs under its own guard.
 	app.runModuleJobs(ctx, module.AfterNotifications, clock.mark)
-	timing.Took, timing.Phases = time.Since(clock.start), clock.phases
-	timing.Fetches, timing.Deferred = c.allowance.used(app.fetchesPerCycle()), c.deferred
-	timing.RateHeld = c.rateHeld
-	timing.CharacterBreakdown = c.times.summary()
-	timing.Budgets = app.esi.TakeRateBudgets()
-	app.recordWorkerTiming(timing)
+
+	mainTook := time.Since(clock.start)
+	mainFetches := c.allowance.used(mainBudget)
+	mainTiming := workerTiming{
+		At:      clock.start,
+		Took:    mainTook,
+		Fetches: mainFetches,
+		Budget:  mainBudget,
+		Phases:  append([]phaseTiming(nil), clock.phases...),
+	}
+
+	// Single-owner telemetry flush: Main owns stats_cycles PK (at),
+	// TakeRateBudgets, TakeFamilyCounts, TakeRouteCounts, and flushStats.
+	// Merge the latest Characters timing and real off-cycle Market sweep
+	// timing so Admin charts and phase breakdowns reflect all workers
+	// honestly. Each completed Characters cycle's fetches are folded at
+	// most once.
+	mainHitCap := c.allowance.hitCap()
+	mainHitCapWithOtherUnused := c.allowance.hitCapWithOtherUnused()
+	var snap workerStatus
+	var charFetches, charRefreshed, charFailed, charParked int
+	var charLimited bool
+	app.updateWorkerStatus(func(s *workerStatus) {
+		if mainHitCap {
+			s.MainCapHits++
+			if mainHitCapWithOtherUnused {
+				s.MainCapHitsWithOtherUnused++
+			}
+		}
+		snap = *s
+		if !s.Characters.Timing.At.IsZero() && (!s.Characters.Timing.At.Equal(s.lastFoldedCharsAt) || s.charsCycleSeq != s.lastFoldedCharsSeq) {
+			charFetches = s.Characters.Timing.Fetches
+			charRefreshed = s.charsLastRefreshed
+			charFailed = s.charsLastFailed
+			charParked = s.charsLastParked
+			charLimited = s.charsLastLimited
+			s.lastFoldedCharsAt = s.Characters.Timing.At
+			s.lastFoldedCharsSeq = s.charsCycleSeq
+		}
+	})
+	combinedLanes := snap.Characters.Timing.Lanes
+	if combinedLanes <= 0 {
+		combinedLanes = app.workerLanes()
+	}
+	combined := workerTiming{
+		At:                 clock.start,
+		Took:               mainTook,
+		CharsTook:          snap.Characters.Timing.Took,
+		MarketTook:         snap.Market.Timing.Took,
+		ContractsTook:      snap.Contracts.Timing.Took,
+		Lanes:              combinedLanes,
+		Characters:         snap.Characters.Timing.Characters,
+		Active:             snap.Characters.Timing.Active,
+		Watched:            snap.Characters.Timing.Watched,
+		Recent:             snap.Characters.Timing.Recent,
+		Dormant:            snap.Characters.Timing.Dormant,
+		Asleep:             snap.Characters.Timing.Asleep,
+		Fetches:            mainFetches + charFetches,
+		Budget:             totalBudget,
+		Deferred:           snap.Characters.Timing.Deferred,
+		Overdue:            snap.Characters.Timing.Overdue,
+		NeverFetched:       snap.Characters.Timing.NeverFetched,
+		RateHeld:           snap.Characters.Timing.RateHeld,
+		CharacterBreakdown: snap.Characters.Timing.CharacterBreakdown,
+		Budgets:            app.esi.TakeRateBudgets(),
+	}
+	combined.Phases = mergeWorkerPhases(snap.Characters.Timing.Phases, mainTiming.Phases)
+
+	app.recordWorkerTiming(combined)
 	// The analytics flush rides the cycle's end: the per-minute
 	// counters land about once a minute and this cycle's row with
 	// them (stats_recorder.go).
-	app.flushStats(ctx, timing)
+	app.flushStats(ctx, combined)
 
-	summary := cycleSummary(c.refreshed, c.namesResolved, c.failed, c.limited, parked, c.deferred)
+	mainSummary := cycleSummary(c.refreshed, c.namesResolved, c.failed, c.limited, 0, 0)
+	summary := cycleSummary(c.refreshed+charRefreshed, c.namesResolved, c.failed+charFailed, c.limited || charLimited, charParked, combined.Deferred)
 	app.updateWorkerStatus(func(s *workerStatus) {
-		s.Warming = false
+		s.Main.Warming = false
+		s.Main.Summary = mainSummary
+		s.Main.Timing = mainTiming
 		s.Summary = summary
 		s.NamesResolvedTotal += c.namesResolved
+		s.Warming = s.Characters.Warming || s.Main.Warming
 	})
 
 	if c.refreshed > 0 || c.failed > 0 || c.namesResolved > 0 {
-		logging.Infof("worker: cycle done: %s", summary)
+		logging.Infof("worker (main): cycle done: %s", summary)
 	}
 }
 
@@ -1110,8 +1440,12 @@ const maxFetchesPerCycle = 180
 // concurrent use: the region sweep pass advances every hub
 // region in parallel from the market lane's one allowance.
 type fetchBudget struct {
-	mu   sync.Mutex
-	left int
+	mu     sync.Mutex
+	left   int
+	capHit bool
+
+	shared *sharedCycleBudget
+	role   budgetRole
 }
 
 // Take and Exhausted are take and exhausted for the modules' cycle jobs
@@ -1122,16 +1456,48 @@ func (b *fetchBudget) Exhausted() bool { return b.exhausted() }
 
 // take spends one fetch, reporting whether it was available.
 func (b *fetchBudget) take() bool {
+	if b.shared != nil {
+		return b.shared.take(b.role)
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.left <= 0 {
+		b.capHit = true
 		return false
 	}
 	b.left--
 	return true
 }
 
+// hitCap reports whether at least one fetch request was rejected
+// because this allowance had no fetches left.
+func (b *fetchBudget) hitCap() bool {
+	if b.shared != nil {
+		return b.shared.hitCap(b.role)
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.capHit
+}
+
+func (b *fetchBudget) hitCapWithOtherUnused() bool {
+	if b.shared != nil {
+		return b.shared.hitCapWithOtherUnused(b.role)
+	}
+	return false
+}
+
+func (b *fetchBudget) otherUnused() bool {
+	if b.shared != nil {
+		return b.shared.otherUnused(b.role)
+	}
+	return false
+}
+
 func (b *fetchBudget) exhausted() bool {
+	if b.shared != nil {
+		return b.shared.exhausted(b.role)
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.left <= 0
@@ -1887,4 +2253,55 @@ func (app *Application) runModuleJobs(ctx context.Context, phase module.JobPhase
 			}
 		}
 	}
+}
+
+// mergeWorkerPhases merges the phase timings of Characters and Main
+// into a single ordered slice for stats_cycle_phases and telemetry
+// consumers, preserving the canonical phase ordering.
+func mergeWorkerPhases(charPhases, mainPhases []phaseTiming) []phaseTiming {
+	byName := make(map[string]phaseTiming, len(charPhases)+len(mainPhases))
+	var extras []phaseTiming
+	canonical := []string{
+		"ordering",
+		"guide and indices",
+		"true values",
+		"places and sov",
+		"characters",
+		"swarm fetch",
+		"market data",
+		"abyssal scoring",
+		"contract appraisal",
+		"public records",
+		"doctrine fit search",
+		"swarm",
+		"foresight",
+		"names",
+		"battle reports",
+		"fleet reports",
+		"corp pulse",
+		"notifications",
+		"discord announce ops",
+		"discord role sync",
+		"discord kick pass",
+	}
+	known := make(map[string]bool, len(canonical))
+	for _, name := range canonical {
+		known[name] = true
+	}
+	for _, list := range [][]phaseTiming{charPhases, mainPhases} {
+		for _, pt := range list {
+			if known[pt.Name] {
+				byName[pt.Name] = pt
+			} else {
+				extras = append(extras, pt)
+			}
+		}
+	}
+	out := make([]phaseTiming, 0, len(byName)+len(extras))
+	for _, name := range canonical {
+		if pt, ok := byName[name]; ok {
+			out = append(out, pt)
+		}
+	}
+	return append(out, extras...)
 }

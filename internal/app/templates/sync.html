@@ -11,7 +11,18 @@
 <section class="card spanall" id="sync-worker">
 <h2>Worker</h2>
 <p>{{.Sync.WorkerLine}}{{if .Sync.Warming}}. A cycle is running now…{{end}}</p>
-<p><small>ESI error budget: {{.Sync.ErrorBudget}}</small></p>
+<p><small>ESI error budget: {{.Sync.ErrorBudget}} · Character lanes: {{.Sync.LanesSummary}}</small></p>
+<p><small>Fetch cap hits: {{.Sync.BudgetCapsSummary}} · Blueprint fold hit rate: {{.Sync.BlueprintFoldSummary}}</small></p>
+{{if .Sync.Workers}}
+<div class="tw">
+<table class="stat-table">
+  <thead><tr><th>Worker</th><th>Status</th><th>Last run</th><th>Duration</th><th>Cadence</th><th>Phases</th></tr></thead>
+  <tbody>
+  {{range .Sync.Workers}}<tr><td>{{.Name}}</td><td>{{.Status}}</td><td>{{.LastRun}}</td><td>{{.Duration}}</td><td>{{.Cadence}}</td><td>{{.Phases}}</td></tr>
+  {{end}}</tbody>
+</table>
+</div>
+{{end}}
 {{with .Sync.Timing}}
 {{if .Behind}}<p class="err">{{.Behind}}</p>{{end}}
 <div class="stat-grid">
@@ -28,7 +39,7 @@
     <table class="stat-table">
       <thead><tr><th>Group</th><th>Left</th><th>Limit</th></tr></thead>
       <tbody>
-      {{range .BudgetRows}}<tr><td>{{.Group}}</td><td>{{.Left}}</td><td>{{if .Limit}}{{.Limit}}{{else}}—{{end}}</td></tr>
+      {{range .BudgetRows}}<tr><td>{{.Group}}</td><td>{{.Left}}</td><td>{{if .Limit}}{{.Limit}}{{else}}-{{end}}</td></tr>
       {{end}}</tbody>
     </table>
   </div>{{end}}
@@ -64,9 +75,9 @@
 <p class="an-note prose">Whether pages render complete, how old what they show is, and what viewing costs in ESI calls.</p>
 <table class="stat-table">
   <tbody>
-    <tr><td>Renders fully loaded at first paint</td><td>{{if .RendersFull}}{{.Renders}}{{else}}—{{end}}</td></tr>
-    <tr><td>Rendered records under an hour old</td><td>{{if .AgeFull}}{{.Age}}{{else}}—{{end}}</td></tr>
-    <tr><td>ESI calls per active pilot per day</td><td>{{if .CallsFull}}{{.Calls}}{{else}}—{{end}}</td></tr>
+    <tr><td>Renders fully loaded at first paint</td><td>{{if .RendersFull}}{{.Renders}}{{else}}-{{end}}</td></tr>
+    <tr><td>Rendered records under an hour old</td><td>{{if .AgeFull}}{{.Age}}{{else}}-{{end}}</td></tr>
+    <tr><td>ESI calls per active pilot per day</td><td>{{if .CallsFull}}{{.Calls}}{{else}}-{{end}}</td></tr>
   </tbody>
 </table>
 {{if .Guesses}}

@@ -220,7 +220,37 @@ func (app *Application) statusDatabase(ctx context.Context) bool {
 // stall limit /healthz uses. A worker that has not run yet is
 // measured from startup, without an age of its own.
 func (app *Application) statusWorker(now time.Time) (string, time.Time) {
-	last := app.snapshotWorkerStatus().LastRunAt
+	st := app.snapshotWorkerStatus()
+	if st.hasSubWorkerActivity() {
+		worst := statusOK
+		var oldest time.Time
+		zeroDown := false
+		for _, last := range []time.Time{st.Characters.LastRunAt, st.Main.LastRunAt} {
+			from := last
+			if from.IsZero() {
+				from = app.startedAt
+			}
+			state := statusOK
+			switch idle := now.Sub(from); {
+			case idle > workerStallAfter:
+				state = statusDown
+				if last.IsZero() {
+					zeroDown = true
+				}
+			case idle > workerLagAfter:
+				state = statusDegraded
+			}
+			worst = worseStatus(worst, state)
+			if !last.IsZero() && (oldest.IsZero() || last.Before(oldest)) {
+				oldest = last
+			}
+		}
+		if zeroDown {
+			return statusDown, time.Time{}
+		}
+		return worst, oldest
+	}
+	last := st.LastRunAt
 	from := last
 	if from.IsZero() {
 		from = app.startedAt
@@ -238,7 +268,11 @@ func (app *Application) statusWorker(now time.Time) (string, time.Time) {
 // worker cycle, and whether that cycle reached the pass (it runs
 // last, so a cycle that stopped early did not).
 func (app *Application) statusNotifications(now time.Time) (string, time.Time) {
-	t := app.snapshotWorkerStatus().Timing
+	st := app.snapshotWorkerStatus()
+	t := st.Main.Timing
+	if t.At.IsZero() {
+		t = st.Timing
+	}
 	if t.At.IsZero() {
 		if now.Sub(app.startedAt) > workerStallAfter {
 			return statusDown, time.Time{}

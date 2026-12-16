@@ -66,8 +66,8 @@ ON CONFLICT (minute) DO UPDATE SET
     disk_read_bps = excluded.disk_read_bps, disk_write_bps = excluded.disk_write_bps;
 
 -- name: InsertStatsCycle :exec
-INSERT INTO stats_cycles (at, took_ms, fetches, budget, deferred, characters, esi_state)
-VALUES (sqlc.arg(at)::timestamptz, sqlc.arg(took_ms), sqlc.arg(fetches), sqlc.arg(budget), sqlc.arg(deferred), sqlc.arg(characters), sqlc.arg(esi_state))
+INSERT INTO stats_cycles (at, took_ms, fetches, budget, deferred, characters, esi_state, chars_took_ms, market_took_ms, contracts_took_ms, char_lanes)
+VALUES (sqlc.arg(at)::timestamptz, sqlc.arg(took_ms), sqlc.arg(fetches), sqlc.arg(budget), sqlc.arg(deferred), sqlc.arg(characters), sqlc.arg(esi_state), sqlc.arg(chars_took_ms), sqlc.arg(market_took_ms), sqlc.arg(contracts_took_ms), sqlc.arg(char_lanes))
 ON CONFLICT (at) DO NOTHING;
 
 -- name: InsertStatsCyclePhase :exec
@@ -261,8 +261,8 @@ ON CONFLICT (hour) DO UPDATE SET
 DELETE FROM stats_host_minute WHERE minute < sqlc.arg(cutoff)::timestamptz;
 
 -- name: RollupStatsCycles :exec
-INSERT INTO stats_cycles_hourly (hour, cycles, took_sum_ms, took_max_ms, fetches_sum, deferred_sum)
-SELECT date_trunc('hour', at), count(*), sum(took_ms), max(took_ms), sum(fetches), sum(deferred)
+INSERT INTO stats_cycles_hourly (hour, cycles, took_sum_ms, took_max_ms, fetches_sum, deferred_sum, chars_took_sum_ms, market_took_sum_ms, contracts_took_sum_ms, char_lanes_sum, char_lanes_max)
+SELECT date_trunc('hour', at), count(*), sum(took_ms), max(took_ms), sum(fetches), sum(deferred), sum(chars_took_ms), sum(market_took_ms), sum(contracts_took_ms), sum(char_lanes), max(char_lanes)
 FROM stats_cycles WHERE at < sqlc.arg(cutoff)::timestamptz
 GROUP BY 1
 ON CONFLICT (hour) DO UPDATE SET
@@ -270,7 +270,12 @@ ON CONFLICT (hour) DO UPDATE SET
     took_sum_ms = stats_cycles_hourly.took_sum_ms + excluded.took_sum_ms,
     took_max_ms = GREATEST(stats_cycles_hourly.took_max_ms, excluded.took_max_ms),
     fetches_sum = stats_cycles_hourly.fetches_sum + excluded.fetches_sum,
-    deferred_sum = stats_cycles_hourly.deferred_sum + excluded.deferred_sum;
+    deferred_sum = stats_cycles_hourly.deferred_sum + excluded.deferred_sum,
+    chars_took_sum_ms = stats_cycles_hourly.chars_took_sum_ms + excluded.chars_took_sum_ms,
+    market_took_sum_ms = stats_cycles_hourly.market_took_sum_ms + excluded.market_took_sum_ms,
+    contracts_took_sum_ms = stats_cycles_hourly.contracts_took_sum_ms + excluded.contracts_took_sum_ms,
+    char_lanes_sum = stats_cycles_hourly.char_lanes_sum + excluded.char_lanes_sum,
+    char_lanes_max = GREATEST(stats_cycles_hourly.char_lanes_max, excluded.char_lanes_max);
 
 -- name: DeleteStatsCyclesRolled :exec
 DELETE FROM stats_cycles WHERE at < sqlc.arg(cutoff)::timestamptz;
@@ -375,7 +380,13 @@ GROUP BY 1;
 
 -- name: StatsCycleSeries :many
 SELECT (to_timestamp(floor(extract(epoch FROM at) / sqlc.arg(step_seconds)::float8) * sqlc.arg(step_seconds)::float8))::timestamptz AS bucket,
-       avg(took_ms)::float8 AS avg_ms, count(*)::bigint AS cycles
+       avg(took_ms)::float8 AS avg_ms,
+       avg(chars_took_ms)::float8 AS chars_avg_ms,
+       avg(market_took_ms)::float8 AS market_avg_ms,
+       avg(contracts_took_ms)::float8 AS contracts_avg_ms,
+       avg(char_lanes)::float8 AS char_lanes_avg,
+       max(char_lanes)::integer AS char_lanes_max,
+       count(*)::bigint AS cycles
 FROM stats_cycles
 WHERE at >= sqlc.arg(from_ts)::timestamptz AND at < sqlc.arg(to_ts)::timestamptz
 GROUP BY 1 ORDER BY 1;
@@ -383,6 +394,11 @@ GROUP BY 1 ORDER BY 1;
 -- name: StatsCycleSeriesHours :many
 SELECT hour AS bucket,
        (sum(took_sum_ms) / NULLIF(sum(cycles), 0))::float8 AS avg_ms,
+       (sum(chars_took_sum_ms) / NULLIF(sum(cycles), 0))::float8 AS chars_avg_ms,
+       (sum(market_took_sum_ms) / NULLIF(sum(cycles), 0))::float8 AS market_avg_ms,
+       (sum(contracts_took_sum_ms) / NULLIF(sum(cycles), 0))::float8 AS contracts_avg_ms,
+       (sum(char_lanes_sum) / NULLIF(sum(cycles), 0))::float8 AS char_lanes_avg,
+       max(char_lanes_max)::integer AS char_lanes_max,
        sum(cycles)::bigint AS cycles
 FROM stats_cycles_hourly
 WHERE hour >= sqlc.arg(from_ts)::timestamptz AND hour < sqlc.arg(to_ts)::timestamptz
@@ -418,6 +434,22 @@ SELECT phase, sum(took_sum_ms)::bigint AS took_sum_ms, sum(samples)::bigint AS s
 FROM stats_cycle_phases_hourly
 WHERE hour >= sqlc.arg(from_ts)::timestamptz AND hour < sqlc.arg(to_ts)::timestamptz
 GROUP BY 1;
+
+-- name: StatsCyclePhasesSeries :many
+SELECT (to_timestamp(floor(extract(epoch FROM cycle_at) / sqlc.arg(step_seconds)::float8) * sqlc.arg(step_seconds)::float8))::timestamptz AS bucket,
+       phase,
+       avg(took_ms)::float8 AS avg_ms
+FROM stats_cycle_phases
+WHERE cycle_at >= sqlc.arg(from_ts)::timestamptz AND cycle_at < sqlc.arg(to_ts)::timestamptz
+GROUP BY 1, 2 ORDER BY 1, 3 DESC;
+
+-- name: StatsCyclePhasesSeriesHours :many
+SELECT hour AS bucket,
+       phase,
+       (sum(took_sum_ms) / NULLIF(sum(samples), 0))::float8 AS avg_ms
+FROM stats_cycle_phases_hourly
+WHERE hour >= sqlc.arg(from_ts)::timestamptz AND hour < sqlc.arg(to_ts)::timestamptz
+GROUP BY 1, 2 ORDER BY 1, 3 DESC;
 
 -- name: StatsHostSeries :many
 SELECT (to_timestamp(floor(extract(epoch FROM minute) / sqlc.arg(step_seconds)::float8) * sqlc.arg(step_seconds)::float8))::timestamptz AS bucket,

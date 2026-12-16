@@ -226,19 +226,23 @@ func (q *Queries) InsertStatsBacklog(ctx context.Context, arg InsertStatsBacklog
 }
 
 const insertStatsCycle = `-- name: InsertStatsCycle :exec
-INSERT INTO stats_cycles (at, took_ms, fetches, budget, deferred, characters, esi_state)
-VALUES ($1::timestamptz, $2, $3, $4, $5, $6, $7)
+INSERT INTO stats_cycles (at, took_ms, fetches, budget, deferred, characters, esi_state, chars_took_ms, market_took_ms, contracts_took_ms, char_lanes)
+VALUES ($1::timestamptz, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 ON CONFLICT (at) DO NOTHING
 `
 
 type InsertStatsCycleParams struct {
-	At         time.Time `json:"at"`
-	TookMs     int64     `json:"took_ms"`
-	Fetches    int64     `json:"fetches"`
-	Budget     int64     `json:"budget"`
-	Deferred   int64     `json:"deferred"`
-	Characters int64     `json:"characters"`
-	EsiState   string    `json:"esi_state"`
+	At              time.Time `json:"at"`
+	TookMs          int64     `json:"took_ms"`
+	Fetches         int64     `json:"fetches"`
+	Budget          int64     `json:"budget"`
+	Deferred        int64     `json:"deferred"`
+	Characters      int64     `json:"characters"`
+	EsiState        string    `json:"esi_state"`
+	CharsTookMs     int64     `json:"chars_took_ms"`
+	MarketTookMs    int64     `json:"market_took_ms"`
+	ContractsTookMs int64     `json:"contracts_took_ms"`
+	CharLanes       int32     `json:"char_lanes"`
 }
 
 func (q *Queries) InsertStatsCycle(ctx context.Context, arg InsertStatsCycleParams) error {
@@ -250,6 +254,10 @@ func (q *Queries) InsertStatsCycle(ctx context.Context, arg InsertStatsCyclePara
 		arg.Deferred,
 		arg.Characters,
 		arg.EsiState,
+		arg.CharsTookMs,
+		arg.MarketTookMs,
+		arg.ContractsTookMs,
+		arg.CharLanes,
 	)
 	return err
 }
@@ -451,8 +459,8 @@ func (q *Queries) RollupStatsCyclePhases(ctx context.Context, cutoff time.Time) 
 }
 
 const rollupStatsCycles = `-- name: RollupStatsCycles :exec
-INSERT INTO stats_cycles_hourly (hour, cycles, took_sum_ms, took_max_ms, fetches_sum, deferred_sum)
-SELECT date_trunc('hour', at), count(*), sum(took_ms), max(took_ms), sum(fetches), sum(deferred)
+INSERT INTO stats_cycles_hourly (hour, cycles, took_sum_ms, took_max_ms, fetches_sum, deferred_sum, chars_took_sum_ms, market_took_sum_ms, contracts_took_sum_ms, char_lanes_sum, char_lanes_max)
+SELECT date_trunc('hour', at), count(*), sum(took_ms), max(took_ms), sum(fetches), sum(deferred), sum(chars_took_ms), sum(market_took_ms), sum(contracts_took_ms), sum(char_lanes), max(char_lanes)
 FROM stats_cycles WHERE at < $1::timestamptz
 GROUP BY 1
 ON CONFLICT (hour) DO UPDATE SET
@@ -460,7 +468,12 @@ ON CONFLICT (hour) DO UPDATE SET
     took_sum_ms = stats_cycles_hourly.took_sum_ms + excluded.took_sum_ms,
     took_max_ms = GREATEST(stats_cycles_hourly.took_max_ms, excluded.took_max_ms),
     fetches_sum = stats_cycles_hourly.fetches_sum + excluded.fetches_sum,
-    deferred_sum = stats_cycles_hourly.deferred_sum + excluded.deferred_sum
+    deferred_sum = stats_cycles_hourly.deferred_sum + excluded.deferred_sum,
+    chars_took_sum_ms = stats_cycles_hourly.chars_took_sum_ms + excluded.chars_took_sum_ms,
+    market_took_sum_ms = stats_cycles_hourly.market_took_sum_ms + excluded.market_took_sum_ms,
+    contracts_took_sum_ms = stats_cycles_hourly.contracts_took_sum_ms + excluded.contracts_took_sum_ms,
+    char_lanes_sum = stats_cycles_hourly.char_lanes_sum + excluded.char_lanes_sum,
+    char_lanes_max = GREATEST(stats_cycles_hourly.char_lanes_max, excluded.char_lanes_max)
 `
 
 func (q *Queries) RollupStatsCycles(ctx context.Context, cutoff time.Time) error {
@@ -700,6 +713,87 @@ func (q *Queries) StatsCyclePhasesHours(ctx context.Context, arg StatsCyclePhase
 	return items, nil
 }
 
+const statsCyclePhasesSeries = `-- name: StatsCyclePhasesSeries :many
+SELECT (to_timestamp(floor(extract(epoch FROM cycle_at) / $1::float8) * $1::float8))::timestamptz AS bucket,
+       phase,
+       avg(took_ms)::float8 AS avg_ms
+FROM stats_cycle_phases
+WHERE cycle_at >= $2::timestamptz AND cycle_at < $3::timestamptz
+GROUP BY 1, 2 ORDER BY 1, 3 DESC
+`
+
+type StatsCyclePhasesSeriesParams struct {
+	StepSeconds float64   `json:"step_seconds"`
+	FromTs      time.Time `json:"from_ts"`
+	ToTs        time.Time `json:"to_ts"`
+}
+
+type StatsCyclePhasesSeriesRow struct {
+	Bucket time.Time `json:"bucket"`
+	Phase  string    `json:"phase"`
+	AvgMs  float64   `json:"avg_ms"`
+}
+
+func (q *Queries) StatsCyclePhasesSeries(ctx context.Context, arg StatsCyclePhasesSeriesParams) ([]StatsCyclePhasesSeriesRow, error) {
+	rows, err := q.db.Query(ctx, statsCyclePhasesSeries, arg.StepSeconds, arg.FromTs, arg.ToTs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsCyclePhasesSeriesRow
+	for rows.Next() {
+		var i StatsCyclePhasesSeriesRow
+		if err := rows.Scan(&i.Bucket, &i.Phase, &i.AvgMs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const statsCyclePhasesSeriesHours = `-- name: StatsCyclePhasesSeriesHours :many
+SELECT hour AS bucket,
+       phase,
+       (sum(took_sum_ms) / NULLIF(sum(samples), 0))::float8 AS avg_ms
+FROM stats_cycle_phases_hourly
+WHERE hour >= $1::timestamptz AND hour < $2::timestamptz
+GROUP BY 1, 2 ORDER BY 1, 3 DESC
+`
+
+type StatsCyclePhasesSeriesHoursParams struct {
+	FromTs time.Time `json:"from_ts"`
+	ToTs   time.Time `json:"to_ts"`
+}
+
+type StatsCyclePhasesSeriesHoursRow struct {
+	Bucket time.Time `json:"bucket"`
+	Phase  string    `json:"phase"`
+	AvgMs  float64   `json:"avg_ms"`
+}
+
+func (q *Queries) StatsCyclePhasesSeriesHours(ctx context.Context, arg StatsCyclePhasesSeriesHoursParams) ([]StatsCyclePhasesSeriesHoursRow, error) {
+	rows, err := q.db.Query(ctx, statsCyclePhasesSeriesHours, arg.FromTs, arg.ToTs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatsCyclePhasesSeriesHoursRow
+	for rows.Next() {
+		var i StatsCyclePhasesSeriesHoursRow
+		if err := rows.Scan(&i.Bucket, &i.Phase, &i.AvgMs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const statsCyclePhasesWindow = `-- name: StatsCyclePhasesWindow :many
 SELECT phase, sum(took_ms)::bigint AS took_sum_ms, count(*)::bigint AS samples
 FROM stats_cycle_phases
@@ -740,7 +834,13 @@ func (q *Queries) StatsCyclePhasesWindow(ctx context.Context, arg StatsCyclePhas
 
 const statsCycleSeries = `-- name: StatsCycleSeries :many
 SELECT (to_timestamp(floor(extract(epoch FROM at) / $1::float8) * $1::float8))::timestamptz AS bucket,
-       avg(took_ms)::float8 AS avg_ms, count(*)::bigint AS cycles
+       avg(took_ms)::float8 AS avg_ms,
+       avg(chars_took_ms)::float8 AS chars_avg_ms,
+       avg(market_took_ms)::float8 AS market_avg_ms,
+       avg(contracts_took_ms)::float8 AS contracts_avg_ms,
+       avg(char_lanes)::float8 AS char_lanes_avg,
+       max(char_lanes)::integer AS char_lanes_max,
+       count(*)::bigint AS cycles
 FROM stats_cycles
 WHERE at >= $2::timestamptz AND at < $3::timestamptz
 GROUP BY 1 ORDER BY 1
@@ -753,9 +853,14 @@ type StatsCycleSeriesParams struct {
 }
 
 type StatsCycleSeriesRow struct {
-	Bucket time.Time `json:"bucket"`
-	AvgMs  float64   `json:"avg_ms"`
-	Cycles int64     `json:"cycles"`
+	Bucket         time.Time `json:"bucket"`
+	AvgMs          float64   `json:"avg_ms"`
+	CharsAvgMs     float64   `json:"chars_avg_ms"`
+	MarketAvgMs    float64   `json:"market_avg_ms"`
+	ContractsAvgMs float64   `json:"contracts_avg_ms"`
+	CharLanesAvg   float64   `json:"char_lanes_avg"`
+	CharLanesMax   int32     `json:"char_lanes_max"`
+	Cycles         int64     `json:"cycles"`
 }
 
 func (q *Queries) StatsCycleSeries(ctx context.Context, arg StatsCycleSeriesParams) ([]StatsCycleSeriesRow, error) {
@@ -767,7 +872,16 @@ func (q *Queries) StatsCycleSeries(ctx context.Context, arg StatsCycleSeriesPara
 	var items []StatsCycleSeriesRow
 	for rows.Next() {
 		var i StatsCycleSeriesRow
-		if err := rows.Scan(&i.Bucket, &i.AvgMs, &i.Cycles); err != nil {
+		if err := rows.Scan(
+			&i.Bucket,
+			&i.AvgMs,
+			&i.CharsAvgMs,
+			&i.MarketAvgMs,
+			&i.ContractsAvgMs,
+			&i.CharLanesAvg,
+			&i.CharLanesMax,
+			&i.Cycles,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -781,6 +895,11 @@ func (q *Queries) StatsCycleSeries(ctx context.Context, arg StatsCycleSeriesPara
 const statsCycleSeriesHours = `-- name: StatsCycleSeriesHours :many
 SELECT hour AS bucket,
        (sum(took_sum_ms) / NULLIF(sum(cycles), 0))::float8 AS avg_ms,
+       (sum(chars_took_sum_ms) / NULLIF(sum(cycles), 0))::float8 AS chars_avg_ms,
+       (sum(market_took_sum_ms) / NULLIF(sum(cycles), 0))::float8 AS market_avg_ms,
+       (sum(contracts_took_sum_ms) / NULLIF(sum(cycles), 0))::float8 AS contracts_avg_ms,
+       (sum(char_lanes_sum) / NULLIF(sum(cycles), 0))::float8 AS char_lanes_avg,
+       max(char_lanes_max)::integer AS char_lanes_max,
        sum(cycles)::bigint AS cycles
 FROM stats_cycles_hourly
 WHERE hour >= $1::timestamptz AND hour < $2::timestamptz
@@ -793,9 +912,14 @@ type StatsCycleSeriesHoursParams struct {
 }
 
 type StatsCycleSeriesHoursRow struct {
-	Bucket time.Time `json:"bucket"`
-	AvgMs  float64   `json:"avg_ms"`
-	Cycles int64     `json:"cycles"`
+	Bucket         time.Time `json:"bucket"`
+	AvgMs          float64   `json:"avg_ms"`
+	CharsAvgMs     float64   `json:"chars_avg_ms"`
+	MarketAvgMs    float64   `json:"market_avg_ms"`
+	ContractsAvgMs float64   `json:"contracts_avg_ms"`
+	CharLanesAvg   float64   `json:"char_lanes_avg"`
+	CharLanesMax   int32     `json:"char_lanes_max"`
+	Cycles         int64     `json:"cycles"`
 }
 
 func (q *Queries) StatsCycleSeriesHours(ctx context.Context, arg StatsCycleSeriesHoursParams) ([]StatsCycleSeriesHoursRow, error) {
@@ -807,7 +931,16 @@ func (q *Queries) StatsCycleSeriesHours(ctx context.Context, arg StatsCycleSerie
 	var items []StatsCycleSeriesHoursRow
 	for rows.Next() {
 		var i StatsCycleSeriesHoursRow
-		if err := rows.Scan(&i.Bucket, &i.AvgMs, &i.Cycles); err != nil {
+		if err := rows.Scan(
+			&i.Bucket,
+			&i.AvgMs,
+			&i.CharsAvgMs,
+			&i.MarketAvgMs,
+			&i.ContractsAvgMs,
+			&i.CharLanesAvg,
+			&i.CharLanesMax,
+			&i.Cycles,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

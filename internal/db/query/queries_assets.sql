@@ -120,11 +120,75 @@ ON CONFLICT (character_id, item_id) DO UPDATE SET
     any_short_materials = excluded.any_short_materials,
     computed_at         = excluded.computed_at;
 
+-- name: UpsertBlueprintBuildableBatch :exec
+INSERT INTO blueprint_buildable (
+    user_id, character_id, item_id, blueprint_type, total_materials,
+    has_skills, has_materials, missing_skills, short_materials,
+    any_skills, any_materials, any_missing_skills, any_short_materials,
+    computed_at
+)
+SELECT
+    sqlc.arg(user_id)::bigint,
+    unnest(sqlc.arg(character_ids)::bigint[]),
+    unnest(sqlc.arg(item_ids)::bigint[]),
+    unnest(sqlc.arg(blueprint_types)::bigint[]),
+    unnest(sqlc.arg(total_materials)::bigint[]),
+    unnest(sqlc.arg(has_skills)::boolean[]),
+    unnest(sqlc.arg(has_materials)::boolean[]),
+    unnest(sqlc.arg(missing_skills)::text[]),
+    unnest(sqlc.arg(short_materials)::bigint[]),
+    unnest(sqlc.arg(any_skills)::boolean[]),
+    unnest(sqlc.arg(any_materials)::boolean[]),
+    unnest(sqlc.arg(any_missing_skills)::text[]),
+    unnest(sqlc.arg(any_short_materials)::bigint[]),
+    sqlc.arg(computed_at)::timestamptz
+ON CONFLICT (character_id, item_id) DO UPDATE SET
+    user_id             = excluded.user_id,
+    blueprint_type      = excluded.blueprint_type,
+    total_materials     = excluded.total_materials,
+    has_skills          = excluded.has_skills,
+    has_materials       = excluded.has_materials,
+    missing_skills      = excluded.missing_skills,
+    short_materials     = excluded.short_materials,
+    any_skills          = excluded.any_skills,
+    any_materials       = excluded.any_materials,
+    any_missing_skills  = excluded.any_missing_skills,
+    any_short_materials = excluded.any_short_materials,
+    computed_at         = excluded.computed_at
+WHERE
+    blueprint_buildable.user_id             IS DISTINCT FROM excluded.user_id
+    OR blueprint_buildable.blueprint_type      IS DISTINCT FROM excluded.blueprint_type
+    OR blueprint_buildable.total_materials     IS DISTINCT FROM excluded.total_materials
+    OR blueprint_buildable.has_skills          IS DISTINCT FROM excluded.has_skills
+    OR blueprint_buildable.has_materials       IS DISTINCT FROM excluded.has_materials
+    OR blueprint_buildable.missing_skills      IS DISTINCT FROM excluded.missing_skills
+    OR blueprint_buildable.short_materials     IS DISTINCT FROM excluded.short_materials
+    OR blueprint_buildable.any_skills          IS DISTINCT FROM excluded.any_skills
+    OR blueprint_buildable.any_materials       IS DISTINCT FROM excluded.any_materials
+    OR blueprint_buildable.any_missing_skills  IS DISTINCT FROM excluded.any_missing_skills
+    OR blueprint_buildable.any_short_materials IS DISTINCT FROM excluded.any_short_materials;
+
 -- name: DeleteBlueprintBuildableOlder :exec
 -- Drops the account's verdicts the latest fold did not write: the
 -- blueprints its characters no longer own.
 DELETE FROM blueprint_buildable
 WHERE user_id = sqlc.arg(user_id) AND computed_at < sqlc.arg(fold_at);
+
+-- name: DeleteBlueprintBuildableByUser :exec
+-- Drops all blueprint buildability verdicts for a user when no owned
+-- blueprints remain.
+DELETE FROM blueprint_buildable WHERE user_id = $1;
+
+-- name: DeleteBlueprintBuildableExcept :exec
+-- Drops the account's verdicts whose (character_id, item_id) are no
+-- longer owned, while leaving unchanged rows untouched by the batch
+-- upsert's IS DISTINCT FROM guard.
+DELETE FROM blueprint_buildable
+WHERE user_id = sqlc.arg(user_id)::bigint
+  AND (character_id, item_id) NOT IN (
+    SELECT unnest(sqlc.arg(keep_character_ids)::bigint[]),
+           unnest(sqlc.arg(keep_item_ids)::bigint[])
+  );
 
 -- name: ListBlueprintBuildable :many
 -- The stored verdicts for the blueprints a page shows.

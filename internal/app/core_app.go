@@ -197,6 +197,16 @@ type Application struct {
 	// anyone else's.
 	tokenLocks keyedLocks
 
+	// blueprintFoldLocks serializes account-level blueprint buildability
+	// folds per user_id so concurrent alt refreshes never contend on
+	// the same rows.
+	blueprintFoldLocks keyedLocks
+
+	// cycleBudgetMu guards cycleBudget, the contemporaneous 3-bucket
+	// per-minute fetch allowance shared by Characters and Main.
+	cycleBudgetMu sync.Mutex
+	cycleBudget   *sharedCycleBudget
+
 	// tokens seals and opens the EVE SSO tokens stored in the
 	// characters table (auth_tokencrypt.go). Its key comes from
 	// the configured provider (auth_tokenkey.go); with no key it

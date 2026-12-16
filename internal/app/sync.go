@@ -65,10 +65,24 @@ type syncCharacterView struct {
 // syncView is the Sync page body: the worker, the data everyone
 // shares, and one character's data found through the search box. It
 // is about data and nothing else; accounts are the Admin page's.
+// syncWorkerRow is one worker's live state on /admin/sync/.
+type syncWorkerRow struct {
+	Name     string
+	Status   string
+	LastRun  string
+	Duration string
+	Cadence  string
+	Phases   string
+}
+
 type syncView struct {
-	WorkerLine  string
-	ErrorBudget string // ESI's app-wide error budget, in words
-	Warming     bool   // a worker cycle is running right now
+	WorkerLine           string
+	ErrorBudget          string // ESI's app-wide error budget, in words
+	Warming              bool   // any in-cycle worker is running right now
+	LanesSummary         string // Characters fixed lane status and per-user cap
+	BudgetCapsSummary    string // Fetch budget cap hits per side
+	BlueprintFoldSummary string // Blueprint buildable fold hit rate
+	Workers              []syncWorkerRow
 	// Timing: how long the worker's cycles take and how far behind
 	// it is (worker_timing.go); nil before the first has finished.
 	Timing *workerTimingView
@@ -100,14 +114,18 @@ func (app *Application) handleSync(w http.ResponseWriter, r *http.Request) {
 
 	status := app.snapshotWorkerStatus()
 	view := &syncView{
-		WorkerLine:  app.workerStatusText(),
-		ErrorBudget: errorBudgetWords(app.esi.ErrorBudgetStatus()),
-		Warming:     status.Warming,
-		Timing:      workerTimingViewFor(status),
-		Foresight:   app.foresightStats(ctx, time.Now().UTC()),
-		Serving:     app.serveMetrics(ctx, time.Now().UTC()),
-		SDE:         app.loadSDEView(ctx),
-		Global:      app.loadGlobalView(ctx),
+		WorkerLine:           app.workerStatusText(),
+		ErrorBudget:          errorBudgetWords(app.esi.ErrorBudgetStatus()),
+		Warming:              status.Warming,
+		LanesSummary:         app.workerLanesSummary(),
+		BudgetCapsSummary:    workerBudgetCapsSummary(status),
+		BlueprintFoldSummary: blueprintFoldSummary(status),
+		Workers:              app.syncWorkerRows(status),
+		Timing:               workerTimingViewFor(status),
+		Foresight:            app.foresightStats(ctx, time.Now().UTC()),
+		Serving:              app.serveMetrics(ctx, time.Now().UTC()),
+		SDE:                  app.loadSDEView(ctx),
+		Global:               app.loadGlobalView(ctx),
 	}
 	app.moduleSections(ctx, func(m module.Module) []module.PageSection { return m.SyncSections }, func(sec module.PageSection, html template.HTML) {
 		view.Sections = append(view.Sections, syncSection{Anchor: sec.Anchor, Title: sec.Title, HTML: html})
@@ -392,4 +410,82 @@ func errorBudgetWords(remain int, resetUnix int64) string {
 		return "full (the last window has reset)"
 	}
 	return fmt.Sprintf("%d errors left, resets in %ds", remain, int(left.Round(time.Second).Seconds()))
+}
+
+// workerLanesSummary describes the Characters worker's fixed lane count
+// and per-user concurrency cap.
+func (app *Application) workerLanesSummary() string {
+	status := app.snapshotWorkerStatus()
+	active := status.Characters.Timing.Lanes
+	if active <= 0 {
+		active = status.Timing.Lanes
+	}
+	if active <= 0 {
+		active = app.workerLanes()
+	}
+	return fmt.Sprintf("%d lanes (fixed), max %d/user", active, maxLanesPerUser)
+}
+
+func (app *Application) syncWorkerRows(status workerStatus) []syncWorkerRow {
+	formatRow := func(name string, sub subWorkerStatus, cadence time.Duration, idleZero string) syncWorkerRow {
+		row := syncWorkerRow{
+			Name:     name,
+			Status:   idleZero,
+			LastRun:  "-",
+			Duration: "-",
+			Cadence:  shortDuration(cadence),
+			Phases:   "-",
+		}
+		if !sub.LastRunAt.IsZero() {
+			row.LastRun = sub.LastRunAt.UTC().Format("2006-01-02 15:04:05 UTC")
+			if sub.Warming {
+				row.Status = "Running"
+			} else if sub.Summary != "" {
+				row.Status = sub.Summary
+			} else {
+				row.Status = "idle"
+			}
+		}
+		if !sub.Timing.At.IsZero() {
+			row.Duration = shortDuration(sub.Timing.Took)
+			var parts []string
+			for _, ph := range sub.Timing.Phases {
+				if ph.Took >= 10*time.Millisecond {
+					parts = append(parts, fmt.Sprintf("%s %s", ph.Name, shortDuration(ph.Took)))
+				}
+			}
+			if len(parts) > 0 {
+				row.Phases = strings.Join(parts, ", ")
+			} else if len(sub.Timing.Phases) > 0 {
+				row.Phases = fmt.Sprintf("%d phases (<10ms)", len(sub.Timing.Phases))
+			}
+		}
+		return row
+	}
+	return []syncWorkerRow{
+		formatRow("Main", status.Main, time.Minute, "Starting"),
+		formatRow("Characters", status.Characters, time.Minute, "Starting"),
+		formatRow("Market (off-cycle)", status.Market, regionSweepGate, "Waiting for sweep"),
+		formatRow("Contracts (off-cycle)", status.Contracts, contractLaneTick, "Waiting for sweep"),
+	}
+}
+
+// workerBudgetCapsSummary formats cumulative shared fetch budget cap
+// hits for Characters and Main, noting when the other side had unused
+// allowance.
+func workerBudgetCapsSummary(status workerStatus) string {
+	return fmt.Sprintf("Chars %d (%d w/ Main unused), Main %d (%d w/ Chars unused)",
+		status.CharsCapHits, status.CharsCapHitsWithOtherUnused,
+		status.MainCapHits, status.MainCapHitsWithOtherUnused)
+}
+
+// blueprintFoldSummary formats the blueprint buildability fold cache
+// hit rate since boot.
+func blueprintFoldSummary(status workerStatus) string {
+	total := status.BlueprintFoldHits + status.BlueprintFoldMisses
+	if total == 0 {
+		return "no folds yet"
+	}
+	pct := float64(status.BlueprintFoldHits) * 100 / float64(total)
+	return fmt.Sprintf("%.1f%% (%d/%d hits)", pct, status.BlueprintFoldHits, total)
 }

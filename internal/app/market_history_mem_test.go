@@ -418,3 +418,53 @@ func TestLiquidCoreAndSoldPerDayFromMemoryMatchTheQueries(t *testing.T) {
 		}
 	}
 }
+
+func TestMergeHistoryCapacityTight(t *testing.T) {
+	makeSeries := func(start int32, n int) []histDay {
+		out := make([]histDay, n)
+		for i := range n {
+			out[i] = histDay{
+				date:    start + int32(i),
+				orders:  10,
+				average: 100.0,
+				highest: 105.0,
+				lowest:  95.0,
+				volume:  1000,
+			}
+		}
+		return out
+	}
+
+	// Typical post-downtime refresh: 400 stored days + 400 ESI days shifted
+	// forward by 1 day -> 401 merged days with exact backing capacity.
+	stored := makeSeries(19000, 400)
+	answer := makeSeries(19001, 400)
+	merged, changed := mergeHistory(stored, answer)
+	if len(merged) != 401 {
+		t.Fatalf("overlapping merge len = %d, want 401", len(merged))
+	}
+	if cap(merged) != len(merged) {
+		t.Fatalf("overlapping merge cap = %d, want %d (no 2x over-allocation)", cap(merged), len(merged))
+	}
+	if len(changed) != 1 || changed[0].date != 19400 {
+		t.Fatalf("overlapping merge changed = %+v, want 1 day (19400)", changed)
+	}
+
+	// Identical 400-day series: exact capacity, zero changed days.
+	mergedSame, changedSame := mergeHistory(stored, makeSeries(19000, 400))
+	if len(mergedSame) != 400 || cap(mergedSame) != 400 || len(changedSame) != 0 {
+		t.Fatalf("identical merge len=%d cap=%d changed=%d, want 400/400/0", len(mergedSame), cap(mergedSame), len(changedSame))
+	}
+
+	// Disjoint series: forces growth past initial max(len)+2, still compacted.
+	mergedDisjoint, changedDisjoint := mergeHistory(makeSeries(19000, 100), makeSeries(19200, 100))
+	if len(mergedDisjoint) != 200 || cap(mergedDisjoint) != 200 || len(changedDisjoint) != 100 {
+		t.Fatalf("disjoint merge len=%d cap=%d changed=%d, want 200/200/100", len(mergedDisjoint), cap(mergedDisjoint), len(changedDisjoint))
+	}
+
+	// Empty inputs: zero length and zero capacity.
+	mergedEmpty, changedEmpty := mergeHistory(nil, nil)
+	if len(mergedEmpty) != 0 || cap(mergedEmpty) != 0 || len(changedEmpty) != 0 {
+		t.Fatalf("empty merge len=%d cap=%d changed=%d, want 0/0/0", len(mergedEmpty), cap(mergedEmpty), len(changedEmpty))
+	}
+}

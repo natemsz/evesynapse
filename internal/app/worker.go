@@ -102,17 +102,17 @@ type workerStatus struct {
 	MainCapHitsWithOtherUnused  uint64
 	BlueprintFoldHits           uint64
 	BlueprintFoldMisses         uint64
-	// Cross-loop fetch accounting: Characters increments charsCycleSeq on
-	// each completed cycle; Main tracks the last folded sequence/timestamp
-	// so each Characters cycle's fetches are folded into stats_cycles at
-	// most once alongside Main's own fetches.
-	charsCycleSeq      uint64
-	charsLastRefreshed int
-	charsLastFailed    int
-	charsLastParked    int
-	charsLastLimited   bool
-	lastFoldedCharsSeq uint64
-	lastFoldedCharsAt  time.Time
+	// Cross-loop fetch and summary accounting: Characters accumulates
+	// completed-cycle metrics here and Main atomically drains them when
+	// folding combined telemetry, preventing both double-counting when Main
+	// ticks twice and dropped counts when Characters ticks multiple times.
+	charsPendingFetches   int
+	charsPendingRefreshed int
+	charsPendingFailed    int
+	charsPendingDeferred  int
+	charsPendingLimited   bool
+	charsLastParked       int
+	charsHasPending       bool
 }
 
 // hasSubWorkerActivity reports whether either of the two 60s split
@@ -601,11 +601,13 @@ func (app *Application) refreshCharactersCycle(ctx context.Context) {
 		s.Characters.Warming = false
 		s.Characters.Summary = summary
 		s.Characters.Timing = timing
-		s.charsCycleSeq++
-		s.charsLastRefreshed = c.refreshed
-		s.charsLastFailed = c.failed
+		s.charsPendingFetches += timing.Fetches
+		s.charsPendingRefreshed += c.refreshed
+		s.charsPendingFailed += c.failed
+		s.charsPendingDeferred += timing.Deferred
+		s.charsPendingLimited = s.charsPendingLimited || c.limited
 		s.charsLastParked = parked
-		s.charsLastLimited = c.limited
+		s.charsHasPending = true
 		if charsHitCap {
 			s.CharsCapHits++
 			if charsHitCapWithOtherUnused {
@@ -824,9 +826,12 @@ func (app *Application) refreshMainCycle(ctx context.Context) {
 	// most once.
 	mainHitCap := c.allowance.hitCap()
 	mainHitCapWithOtherUnused := c.allowance.hitCapWithOtherUnused()
-	var snap workerStatus
-	var charFetches, charRefreshed, charFailed, charParked int
-	var charLimited bool
+	budgets := app.esi.TakeRateBudgets()
+	fallbackLanes := app.workerLanes()
+	mainSummary := cycleSummary(c.refreshed, c.namesResolved, c.failed, c.limited, 0, 0)
+
+	var combined workerTiming
+	var summary string
 	app.updateWorkerStatus(func(s *workerStatus) {
 		if mainHitCap {
 			s.MainCapHits++
@@ -834,54 +839,56 @@ func (app *Application) refreshMainCycle(ctx context.Context) {
 				s.MainCapHitsWithOtherUnused++
 			}
 		}
-		snap = *s
-		if !s.Characters.Timing.At.IsZero() && (!s.Characters.Timing.At.Equal(s.lastFoldedCharsAt) || s.charsCycleSeq != s.lastFoldedCharsSeq) {
-			charFetches = s.Characters.Timing.Fetches
-			charRefreshed = s.charsLastRefreshed
-			charFailed = s.charsLastFailed
+		var charFetches, charRefreshed, charFailed, charDeferred, charParked int
+		var charLimited bool
+		if s.charsHasPending {
+			charFetches = s.charsPendingFetches
+			charRefreshed = s.charsPendingRefreshed
+			charFailed = s.charsPendingFailed
+			charDeferred = s.charsPendingDeferred
+			charLimited = s.charsPendingLimited
 			charParked = s.charsLastParked
-			charLimited = s.charsLastLimited
-			s.lastFoldedCharsAt = s.Characters.Timing.At
-			s.lastFoldedCharsSeq = s.charsCycleSeq
+			s.charsPendingFetches = 0
+			s.charsPendingRefreshed = 0
+			s.charsPendingFailed = 0
+			s.charsPendingDeferred = 0
+			s.charsPendingLimited = false
+			s.charsHasPending = false
 		}
-	})
-	combinedLanes := snap.Characters.Timing.Lanes
-	if combinedLanes <= 0 {
-		combinedLanes = app.workerLanes()
-	}
-	combined := workerTiming{
-		At:                 clock.start,
-		Took:               mainTook,
-		CharsTook:          snap.Characters.Timing.Took,
-		MarketTook:         snap.Market.Timing.Took,
-		ContractsTook:      snap.Contracts.Timing.Took,
-		Lanes:              combinedLanes,
-		Characters:         snap.Characters.Timing.Characters,
-		Active:             snap.Characters.Timing.Active,
-		Watched:            snap.Characters.Timing.Watched,
-		Recent:             snap.Characters.Timing.Recent,
-		Dormant:            snap.Characters.Timing.Dormant,
-		Asleep:             snap.Characters.Timing.Asleep,
-		Fetches:            mainFetches + charFetches,
-		Budget:             totalBudget,
-		Deferred:           snap.Characters.Timing.Deferred,
-		Overdue:            snap.Characters.Timing.Overdue,
-		NeverFetched:       snap.Characters.Timing.NeverFetched,
-		RateHeld:           snap.Characters.Timing.RateHeld,
-		CharacterBreakdown: snap.Characters.Timing.CharacterBreakdown,
-		Budgets:            app.esi.TakeRateBudgets(),
-	}
-	combined.Phases = mergeWorkerPhases(snap.Characters.Timing.Phases, mainTiming.Phases)
+		combinedLanes := s.Characters.Timing.Lanes
+		if combinedLanes <= 0 {
+			combinedLanes = fallbackLanes
+		}
+		combined = workerTiming{
+			At:                 clock.start,
+			Took:               mainTook,
+			CharsTook:          s.Characters.Timing.Took,
+			MarketTook:         s.Market.Timing.Took,
+			ContractsTook:      s.Contracts.Timing.Took,
+			Lanes:              combinedLanes,
+			Characters:         s.Characters.Timing.Characters,
+			Active:             s.Characters.Timing.Active,
+			Watched:            s.Characters.Timing.Watched,
+			Recent:             s.Characters.Timing.Recent,
+			Dormant:            s.Characters.Timing.Dormant,
+			Asleep:             s.Characters.Timing.Asleep,
+			Fetches:            mainFetches + charFetches,
+			Budget:             totalBudget,
+			Deferred:           charDeferred,
+			Overdue:            s.Characters.Timing.Overdue,
+			NeverFetched:       s.Characters.Timing.NeverFetched,
+			RateHeld:           s.Characters.Timing.RateHeld,
+			CharacterBreakdown: s.Characters.Timing.CharacterBreakdown,
+			Budgets:            budgets,
+		}
+		combined.Phases = mergeWorkerPhases(s.Characters.Timing.Phases, mainTiming.Phases)
+		summary = cycleSummary(c.refreshed+charRefreshed, c.namesResolved, c.failed+charFailed, c.limited || charLimited, charParked, charDeferred)
 
-	app.recordWorkerTiming(combined)
-	// The analytics flush rides the cycle's end: the per-minute
-	// counters land about once a minute and this cycle's row with
-	// them (stats_recorder.go).
-	app.flushStats(ctx, combined)
-
-	mainSummary := cycleSummary(c.refreshed, c.namesResolved, c.failed, c.limited, 0, 0)
-	summary := cycleSummary(c.refreshed+charRefreshed, c.namesResolved, c.failed+charFailed, c.limited || charLimited, charParked, combined.Deferred)
-	app.updateWorkerStatus(func(s *workerStatus) {
+		s.Timing = combined
+		s.Recent = append(s.Recent, combined)
+		if len(s.Recent) > workerRecentCycles {
+			s.Recent = append([]workerTiming(nil), s.Recent[len(s.Recent)-workerRecentCycles:]...)
+		}
 		s.Main.Warming = false
 		s.Main.Summary = mainSummary
 		s.Main.Timing = mainTiming
@@ -889,9 +896,16 @@ func (app *Application) refreshMainCycle(ctx context.Context) {
 		s.NamesResolvedTotal += c.namesResolved
 		s.Warming = s.Characters.Warming || s.Main.Warming
 	})
+	if combined.Took > time.Minute {
+		logWorkerOverrun(combined)
+	}
+	// The analytics flush rides the cycle's end: the per-minute
+	// counters land about once a minute and this cycle's row with
+	// them (stats_recorder.go).
+	app.flushStats(ctx, combined)
 
 	if c.refreshed > 0 || c.failed > 0 || c.namesResolved > 0 {
-		logging.Infof("worker (main): cycle done: %s", summary)
+		logging.Infof("worker (main): cycle done: %s", mainSummary)
 	}
 }
 

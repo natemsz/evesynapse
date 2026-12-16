@@ -855,36 +855,79 @@ func TestWorkerMainCrossLoopFetchAccounting(t *testing.T) {
 	ctx := f.ctx
 	t1 := time.Now().UTC().Add(-30 * time.Second)
 
+	// 1. One Characters cycle with fetches, deferred, failure, parked, and ESI limit.
 	f.app.updateWorkerStatus(func(s *workerStatus) {
 		s.Characters.LastRunAt = t1
-		s.Characters.Timing = workerTiming{At: t1, Fetches: 37, Budget: 180, Lanes: 1}
-		s.charsCycleSeq = 1
+		s.Characters.Timing = workerTiming{At: t1, Fetches: 37, Deferred: 4, Budget: 180, Lanes: 1}
+		s.charsPendingFetches += 37
+		s.charsPendingRefreshed += 2
+		s.charsPendingFailed += 1
+		s.charsPendingDeferred += 4
+		s.charsPendingLimited = true
+		s.charsLastParked = 1
+		s.charsHasPending = true
 	})
 
 	f.app.refreshMainCycle(ctx)
-	firstFetches := f.app.snapshotWorkerStatus().Timing.Fetches
-	if firstFetches < 37 {
-		t.Fatalf("first Main cycle Fetches = %d, want >= 37", firstFetches)
+	snap1 := f.app.snapshotWorkerStatus()
+	if snap1.Timing.Fetches < 37 {
+		t.Fatalf("first Main cycle Fetches = %d, want >= 37", snap1.Timing.Fetches)
+	}
+	if snap1.Timing.Deferred != 4 {
+		t.Fatalf("first Main cycle Deferred = %d, want 4", snap1.Timing.Deferred)
+	}
+	if !strings.Contains(snap1.Summary, "1 failure(s)") || !strings.Contains(snap1.Summary, "ESI error limit, backing off") || !strings.Contains(snap1.Summary, "4 deferred") {
+		t.Fatalf("first Main cycle Summary = %q, want Characters failure, error limit, and deferred", snap1.Summary)
+	}
+	if strings.Contains(snap1.Main.Summary, "1 failure(s)") || strings.Contains(snap1.Main.Summary, "4 deferred") {
+		t.Fatalf("first Main cycle Main.Summary leaked Characters metrics: %q", snap1.Main.Summary)
 	}
 
+	// 2. Second Main cycle before next Characters cycle must not double-count Fetches or Deferred.
 	time.Sleep(10 * time.Millisecond)
 	f.app.refreshMainCycle(ctx)
-	secondFetches := f.app.snapshotWorkerStatus().Timing.Fetches
-	if secondFetches >= 37 {
-		t.Fatalf("second Main cycle double-counted Characters fetches: got %d, want < 37", secondFetches)
+	snap2 := f.app.snapshotWorkerStatus()
+	if snap2.Timing.Fetches >= 37 {
+		t.Fatalf("second Main cycle double-counted Characters fetches: got %d, want < 37", snap2.Timing.Fetches)
+	}
+	if snap2.Timing.Deferred != 0 {
+		t.Fatalf("second Main cycle double-counted Deferred: got %d, want 0", snap2.Timing.Deferred)
+	}
+	if strings.Contains(snap2.Summary, "1 failure(s)") || strings.Contains(snap2.Summary, "4 deferred") {
+		t.Fatalf("second Main cycle Summary double-counted Characters metrics: %q", snap2.Summary)
 	}
 
+	// 3. Two Characters cycles before one Main cycle must accumulate rather than overwrite cycle #1.
 	t2 := time.Now().UTC()
 	f.app.updateWorkerStatus(func(s *workerStatus) {
 		s.Characters.LastRunAt = t2
-		s.Characters.Timing = workerTiming{At: t2, Fetches: 15, Budget: 180, Lanes: 1}
-		s.charsCycleSeq = 2
+		s.Characters.Timing = workerTiming{At: t2, Fetches: 40, Deferred: 2, Budget: 180, Lanes: 1}
+		s.charsPendingFetches += 40
+		s.charsPendingRefreshed += 5
+		s.charsPendingFailed += 3
+		s.charsPendingDeferred += 2
+		s.charsPendingLimited = true
+		s.charsLastParked = 0
+		s.charsHasPending = true
+
+		// Cycle #2 completes before Main runs: 5 fetches, 0 failures, no error limit.
+		s.Characters.LastRunAt = t2.Add(time.Second)
+		s.Characters.Timing = workerTiming{At: t2.Add(time.Second), Fetches: 5, Deferred: 0, Budget: 180, Lanes: 1}
+		s.charsPendingFetches += 5
+		s.charsPendingRefreshed += 1
+		s.charsHasPending = true
 	})
 	time.Sleep(10 * time.Millisecond)
 	f.app.refreshMainCycle(ctx)
-	thirdFetches := f.app.snapshotWorkerStatus().Timing.Fetches
-	if thirdFetches < 15 {
-		t.Fatalf("third Main cycle Fetches = %d, want >= 15", thirdFetches)
+	snap3 := f.app.snapshotWorkerStatus()
+	if snap3.Timing.Fetches < 45 {
+		t.Fatalf("accumulated Main cycle Fetches = %d, want >= 45", snap3.Timing.Fetches)
+	}
+	if snap3.Timing.Deferred != 2 {
+		t.Fatalf("accumulated Main cycle Deferred = %d, want 2", snap3.Timing.Deferred)
+	}
+	if !strings.Contains(snap3.Summary, "3 failure(s)") || !strings.Contains(snap3.Summary, "ESI error limit, backing off") {
+		t.Fatalf("accumulated Main cycle Summary = %q, want 3 failure(s) and ESI error limit preserved", snap3.Summary)
 	}
 }
 

@@ -429,7 +429,16 @@ func mergeHistory(stored, answer []histDay) (merged, changed []histDay) {
 
 // mergeHistoryBy is mergeHistory with its own test of an unchanged day.
 func mergeHistoryBy(stored, answer []histDay, same func(a, b histDay) bool) (merged, changed []histDay) {
-	merged = make([]histDay, 0, len(stored)+len(answer))
+	// Stored history and an ESI answer overlap almost completely (about
+	// 400 days each, typically 1 new day after downtime). Pre-sizing to
+	// max(len)+2 avoids 2x over-allocation, and copying into an exact
+	// slice when cap > len releases any spare backing array before the
+	// result is retained in historyMem.series.
+	initCap := max(len(stored), len(answer))
+	if initCap > 0 {
+		initCap += 2
+	}
+	merged = make([]histDay, 0, initCap)
 	i, j := 0, 0
 	for i < len(stored) || j < len(answer) {
 		switch {
@@ -448,6 +457,11 @@ func mergeHistoryBy(stored, answer []histDay, same func(a, b histDay) bool) (mer
 			i++
 			j++
 		}
+	}
+	if cap(merged) > len(merged) {
+		tight := make([]histDay, len(merged))
+		copy(tight, merged)
+		merged = tight
 	}
 	return merged, changed
 }

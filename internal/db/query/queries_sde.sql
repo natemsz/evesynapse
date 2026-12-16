@@ -446,20 +446,17 @@ ORDER BY region_id;
 -- name: ListSearchIndexPilotRecords :many
 SELECT character_id, payload
 FROM pilot_records
-WHERE state = 'ready' AND payload != ''
-ORDER BY character_id;
+WHERE state = 'ready' AND payload != '';
 
 -- name: ListSearchIndexCorporationRecords :many
 SELECT corporation_id, payload
 FROM corporation_records
-WHERE state = 'ready' AND payload != ''
-ORDER BY corporation_id;
+WHERE state = 'ready' AND payload != '';
 
 -- name: ListSearchIndexAllianceRecords :many
 SELECT alliance_id, payload
 FROM alliance_records
-WHERE state = 'ready' AND payload != ''
-ORDER BY alliance_id;
+WHERE state = 'ready' AND payload != '';
 
 -- ---------------------------------------------------------------------
 -- The daily wallet-history sampler.

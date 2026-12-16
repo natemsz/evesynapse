@@ -2094,7 +2094,7 @@ SELECT DISTINCT region_id FROM market_region_stats ORDER BY region_id;
 -- of 7 days held for 7 days). Every mode needs 5
 -- or more sell orders and a sell side not flagged far (sell_far bit 1,
 -- schema 204): a thin or far book is no market move.
-WITH base AS (
+WITH base AS MATERIALIZED (
     SELECT s.type_id, s.isk_traded_7d, s.avg_orders_7d, s.avg_vol_7d, s.avg_vol_30d,
            s.mover_hold_days,
            s.ma_trend_pct AS ma_trend,
@@ -2118,7 +2118,7 @@ WITH base AS (
       AND COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark) > 0
 ),
 candidates AS (
-    SELECT s.type_id, s.isk_traded_7d, s.avg_orders_7d,
+    SELECT s.type_id, (s.isk_traded_7d > 0) AS has_isk,
            b.sort_by, b.mode, b.period, b.score
     FROM base s
     CROSS JOIN LATERAL (
@@ -2169,14 +2169,15 @@ candidates AS (
       AND b.score > 0
 ),
 ranked AS (
-    SELECT sort_by, mode, period, type_id, score, isk_traded_7d, avg_orders_7d,
+    SELECT sort_by, mode, period, type_id, score, has_isk,
            ROW_NUMBER() OVER (PARTITION BY sort_by, mode, period ORDER BY score DESC, type_id ASC)::integer AS rank
     FROM candidates
 ),
 fresh AS (
-    SELECT sort_by, mode, period, rank, type_id, score, isk_traded_7d, avg_orders_7d
-    FROM ranked
-    WHERE sort_by <> 'raw_pct' OR rank <= 100 OR isk_traded_7d > 0
+    SELECT r.sort_by, r.mode, r.period, r.rank, r.type_id, r.score, b.isk_traded_7d, b.avg_orders_7d
+    FROM ranked r
+    JOIN base b ON b.type_id = r.type_id
+    WHERE r.sort_by <> 'raw_pct' OR r.rank <= 100 OR r.has_isk
 ),
 -- The merge (schema 218): a rank whose row did not change is not
 -- touched at all, and only ranks that left the set are deleted, so

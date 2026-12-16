@@ -11,6 +11,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"evesynapse/internal/buildplan"
@@ -60,10 +61,11 @@ const tvMinePerCycle = 600
 // still seen. Contracts already handled are skipped by ID.
 const tvArrivalOverlap = 10 * time.Minute
 
-// tvPassState is the pass's memory between cycles. Only the
-// worker touches it (refreshCycle is serial), so it needs no
-// lock of its own.
+// tvPassState is the pass's memory between cycles. mu serializes
+// access when refreshTrueValues is called from the main worker
+// alongside any direct cycle invocation.
 type tvPassState struct {
+	mu            sync.Mutex
 	fingerprint   string // inputs the stored rows were last computed under
 	evidenceMoved bool   // contract evidence changed since the last pass
 	graph         *tvBlueprintGraph
@@ -271,6 +273,8 @@ func (app *Application) loadTVBlueprintGraph(ctx context.Context) (*tvBlueprintG
 // statement. The corpus is read again only for the types whose
 // evidence moved; that read was the pass's cost, not the math.
 func (app *Application) refreshTrueValues(ctx context.Context) {
+	app.trueValuePass.mu.Lock()
+	defer app.trueValuePass.mu.Unlock()
 	meta, ok := app.guideMeta(ctx)
 	if !ok {
 		return // no guide yet: nothing honest to price from

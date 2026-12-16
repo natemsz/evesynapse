@@ -34,6 +34,8 @@
 {{if .PhaseBar}}{{.PhaseBar}}{{end}}
 {{if or .PhaseSegs .CycleSummary}}<div class="an-legend">{{range .PhaseSegs}}<span><i class="{{.Class}}"></i>{{.Label}}</span>{{end}}{{if .CycleSummary}}<span class="an-mix">{{.CycleSummary}}</span>{{end}}</div>{{end}}
 {{end}}
+{{if .LanesSummary}}<p class="an-note prose">Characters lanes: {{.LanesSummary}}</p>{{end}}
+{{if .LanesChart}}{{.LanesChart}}{{end}}
 </section>
 
 <div class="an-grid2">

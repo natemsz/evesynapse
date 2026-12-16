@@ -104,6 +104,8 @@ type analyticsView struct {
 	PhaseBar     template.HTML // prebuilt SVG phase split; geometry, not a style attribute
 	CycleSummary string
 	CycleNote    string
+	LanesChart   template.HTML
+	LanesSummary string
 
 	HostLoadChart template.HTML
 	HostMemChart  template.HTML
@@ -326,21 +328,31 @@ func (b *analyticsBuild) cycleSummary() cycleSummaryData {
 }
 
 func (b *analyticsBuild) cycleSection(v *analyticsView, sum cycleSummaryData) {
+	v.LanesSummary = b.app.workerLanesSummary()
 	if sum.count == 0 {
 		v.CycleNote = "No worker cycles recorded in this window yet."
 		return
 	}
-	step := int64(600)
+	step := b.rng.Step
 	if b.rng.Key == "7d" {
 		step = 7200
 	}
-	var values []float64
+	var mainVals, charVals, marketVals, contractVals, laneVals, laneMaxVals []float64
 	var times []time.Time
+	var peakLanes int32
 	b.queries++
 	if b.rng.Hourly {
 		if rs, err := b.app.queries.StatsCycleSeriesHours(b.ctx, db.StatsCycleSeriesHoursParams{FromTs: b.from, ToTs: b.to}); err == nil {
 			for _, r := range rs {
-				values = append(values, r.AvgMs/1000)
+				mainVals = append(mainVals, r.AvgMs/1000)
+				charVals = append(charVals, r.CharsAvgMs/1000)
+				marketVals = append(marketVals, r.MarketAvgMs/1000)
+				contractVals = append(contractVals, r.ContractsAvgMs/1000)
+				laneVals = append(laneVals, r.CharLanesAvg)
+				laneMaxVals = append(laneMaxVals, float64(r.CharLanesMax))
+				if r.CharLanesMax > peakLanes {
+					peakLanes = r.CharLanesMax
+				}
 				times = append(times, r.Bucket)
 			}
 		} else {
@@ -349,35 +361,119 @@ func (b *analyticsBuild) cycleSection(v *analyticsView, sum cycleSummaryData) {
 	} else {
 		if rs, err := b.app.queries.StatsCycleSeries(b.ctx, db.StatsCycleSeriesParams{FromTs: b.from, ToTs: b.to, StepSeconds: float64(step)}); err == nil {
 			for _, r := range rs {
-				values = append(values, r.AvgMs/1000)
+				mainVals = append(mainVals, r.AvgMs/1000)
+				charVals = append(charVals, r.CharsAvgMs/1000)
+				marketVals = append(marketVals, r.MarketAvgMs/1000)
+				contractVals = append(contractVals, r.ContractsAvgMs/1000)
+				laneVals = append(laneVals, r.CharLanesAvg)
+				laneMaxVals = append(laneMaxVals, float64(r.CharLanesMax))
+				if r.CharLanesMax > peakLanes {
+					peakLanes = r.CharLanesMax
+				}
 				times = append(times, r.Bucket)
 			}
 		} else {
 			logging.Errorf("admin analytics: cycle series: %v", err)
 		}
 	}
-	if len(values) > 0 {
+
+	// Per-bucket phase breakdown for mouseover tooltips on the cycle chart.
+	phasesByBucket := map[int64][][3]string{}
+	b.queries++
+	addPhaseRow := func(bucket time.Time, phase string, avgMs float64) {
+		if avgMs < 10 {
+			return
+		}
+		k := bucket.UTC().Unix()
+		if len(phasesByBucket[k]) >= 5 {
+			return
+		}
+		d := time.Duration(avgMs) * time.Millisecond
+		phasesByBucket[k] = append(phasesByBucket[k], [3]string{"phase: " + phase, shortDuration(d), phaseTipSwatch(phase)})
+	}
+	if b.rng.Hourly {
+		if rs, err := b.app.queries.StatsCyclePhasesSeriesHours(b.ctx, db.StatsCyclePhasesSeriesHoursParams{FromTs: b.from, ToTs: b.to}); err == nil {
+			for _, r := range rs {
+				addPhaseRow(r.Bucket, r.Phase, r.AvgMs)
+			}
+		} else {
+			logging.Errorf("admin analytics: cycle phase series: %v", err)
+		}
+	} else {
+		if rs, err := b.app.queries.StatsCyclePhasesSeries(b.ctx, db.StatsCyclePhasesSeriesParams{FromTs: b.from, ToTs: b.to, StepSeconds: float64(step)}); err == nil {
+			for _, r := range rs {
+				addPhaseRow(r.Bucket, r.Phase, r.AvgMs)
+			}
+		} else {
+			logging.Errorf("admin analytics: cycle phase series: %v", err)
+		}
+	}
+
+	if len(mainVals) > 0 {
 		maxVal := 72.0 // seconds; leaves headroom over the cadence line
-		for _, val := range values {
-			if val*1.15 > maxVal {
-				maxVal = val * 1.15
+		for i := range mainVals {
+			for _, val := range []float64{mainVals[i], charVals[i], marketVals[i], contractVals[i]} {
+				if val*1.15 > maxVal {
+					maxVal = val * 1.15
+				}
 			}
 		}
 		dates := make([]string, len(times))
 		buckets := make([]string, len(times))
+		extraTips := make([][][3]string, len(times))
 		for i, ts := range times {
 			dates[i] = adminTipDate(ts)
 			buckets[i] = ts.UTC().Format(time.RFC3339)
+			extraTips[i] = phasesByBucket[ts.UTC().Unix()]
 		}
 		xTicks := adminTimeTicks(times[0], times[len(times)/2], times[len(times)-1], b.rng.Hourly)
 		ref := 60.0
 		secFmt := func(s float64) string { return fmt.Sprintf("%.1fs", s) }
-		v.CycleChart = multiAreaChartSVG(
-			[]adminChartSeries{{Label: "Cycle average", LineClass: "an-line-a", SwatchClass: "an-sw-a", Values: values, Format: secFmt, Fill: true}},
+		v.CycleChart = multiAreaChartSVGWithTips(
+			[]adminChartSeries{
+				{Label: "Main", LineClass: "an-line-a", SwatchClass: "an-sw-a", Values: mainVals, Format: secFmt, Fill: true},
+				{Label: "Characters", LineClass: "an-line-b", SwatchClass: "an-sw-b", Values: charVals, Format: secFmt},
+				{Label: "Market", LineClass: "an-line-c", SwatchClass: "an-sw-c", Values: marketVals, Format: secFmt},
+				{Label: "Contracts", LineClass: "an-line-d", SwatchClass: "an-sw-d", Values: contractVals, Format: secFmt},
+			},
 			maxVal, 1180, 185, &ref, "60s cadence",
 			func(s float64) string { return fmt.Sprintf("%.0fs", s) },
-			buckets, dates, xTicks, "worker cycle duration · "+b.rng.Word,
+			buckets, dates, xTicks, "worker cycle duration (hover for phase breakdown) · "+b.rng.Word,
+			extraTips,
 		)
+
+		// Characters lane history chart (avg and peak).
+		baseLanes := b.app.workerLanes()
+		laneMax := float64(baseLanes)
+		hasLaneData := peakLanes > 0
+		for i, lv := range laneVals {
+			if lv > 0 {
+				hasLaneData = true
+			}
+			if lv > laneMax {
+				laneMax = lv
+			}
+			if i < len(laneMaxVals) && laneMaxVals[i] > laneMax {
+				laneMax = laneMaxVals[i]
+			}
+		}
+		if hasLaneData {
+			if peakLanes > 0 {
+				v.LanesSummary += fmt.Sprintf(" · peak %d in %s", peakLanes, b.rng.Word)
+			}
+			refLanes := float64(baseLanes)
+			laneFmt := func(v float64) string { return fmt.Sprintf("%.1f lanes", v) }
+			peakFmt := func(v float64) string { return fmt.Sprintf("%.0f lanes", v) }
+			v.LanesChart = multiAreaChartSVG(
+				[]adminChartSeries{
+					{Label: "Characters lanes (avg)", LineClass: "an-line-b", SwatchClass: "an-sw-b", Values: laneVals, Format: laneFmt, Fill: true},
+					{Label: "Characters lanes (peak)", LineClass: "an-line-a", SwatchClass: "an-sw-a", Values: laneMaxVals, Format: peakFmt},
+				},
+				laneMax*1.1, 1180, 130, &refLanes, fmt.Sprintf("fixed %d", baseLanes),
+				func(v float64) string { return fmt.Sprintf("%.0f", v) },
+				buckets, dates, xTicks, v.LanesSummary,
+			)
+		}
 	}
 	b.phases(v)
 	summary := "avg " + shortDuration(time.Duration(sum.avgMs)*time.Millisecond)
@@ -385,6 +481,19 @@ func (b *analyticsBuild) cycleSection(v *analyticsView, sum cycleSummaryData) {
 		summary += " · p95 " + shortDuration(time.Duration(sum.p95Ms)*time.Millisecond)
 	}
 	v.CycleSummary = summary
+}
+
+// phaseTipSwatch maps a cycle phase name to a chart swatch class for
+// the cycle duration hover tooltip.
+func phaseTipSwatch(phase string) string {
+	switch phase {
+	case "ordering", "characters":
+		return "an-sw-b"
+	case "guide and indices", "true values", "market data", "abyssal scoring", "contract appraisal":
+		return "an-sw-c"
+	default:
+		return "an-sw-a"
+	}
 }
 
 var phaseOrder = []struct {

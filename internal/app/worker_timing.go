@@ -59,6 +59,12 @@ type workerTiming struct {
 	// CharacterBreakdown is the character pass by part, summed across
 	// its lanes (characterPassTimes.summary), for the overrun log.
 	CharacterBreakdown string
+	// Worker split telemetry: Characters duration, real off-cycle Market
+	// and Contracts lane durations, and fixed Characters lane count.
+	CharsTook     time.Duration
+	MarketTook    time.Duration
+	ContractsTook time.Duration
+	Lanes         int
 }
 
 // phaseClock times the parts of a cycle, one after another.
@@ -77,6 +83,9 @@ func (c *phaseClock) mark(name string, now time.Time) {
 
 // used reports how much of a fetch allowance of size was spent.
 func (b *fetchBudget) used(size int) int {
+	if b.shared != nil {
+		return b.shared.taken(b.role)
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return size - b.left

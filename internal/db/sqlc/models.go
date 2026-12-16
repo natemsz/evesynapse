@@ -3119,13 +3119,17 @@ type StatsBacklogsHourly struct {
 }
 
 type StatsCycle struct {
-	At         time.Time `json:"at"`
-	TookMs     int64     `json:"took_ms"`
-	Fetches    int64     `json:"fetches"`
-	Budget     int64     `json:"budget"`
-	Deferred   int64     `json:"deferred"`
-	Characters int64     `json:"characters"`
-	EsiState   string    `json:"esi_state"`
+	At              time.Time `json:"at"`
+	TookMs          int64     `json:"took_ms"`
+	Fetches         int64     `json:"fetches"`
+	Budget          int64     `json:"budget"`
+	Deferred        int64     `json:"deferred"`
+	Characters      int64     `json:"characters"`
+	EsiState        string    `json:"esi_state"`
+	CharsTookMs     int64     `json:"chars_took_ms"`
+	MarketTookMs    int64     `json:"market_took_ms"`
+	ContractsTookMs int64     `json:"contracts_took_ms"`
+	CharLanes       int32     `json:"char_lanes"`
 }
 
 type StatsCyclePhase struct {
@@ -3142,12 +3146,17 @@ type StatsCyclePhasesHourly struct {
 }
 
 type StatsCyclesHourly struct {
-	Hour        time.Time `json:"hour"`
-	Cycles      int64     `json:"cycles"`
-	TookSumMs   int64     `json:"took_sum_ms"`
-	TookMaxMs   int64     `json:"took_max_ms"`
-	FetchesSum  int64     `json:"fetches_sum"`
-	DeferredSum int64     `json:"deferred_sum"`
+	Hour               time.Time `json:"hour"`
+	Cycles             int64     `json:"cycles"`
+	TookSumMs          int64     `json:"took_sum_ms"`
+	TookMaxMs          int64     `json:"took_max_ms"`
+	FetchesSum         int64     `json:"fetches_sum"`
+	DeferredSum        int64     `json:"deferred_sum"`
+	CharsTookSumMs     int64     `json:"chars_took_sum_ms"`
+	MarketTookSumMs    int64     `json:"market_took_sum_ms"`
+	ContractsTookSumMs int64     `json:"contracts_took_sum_ms"`
+	CharLanesSum       int64     `json:"char_lanes_sum"`
+	CharLanesMax       int32     `json:"char_lanes_max"`
 }
 
 type StatsDurationsHourly struct {

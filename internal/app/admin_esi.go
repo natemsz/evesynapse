@@ -60,6 +60,8 @@ type esiDetailsView struct {
 	PhaseSegs    []analyticsPhaseSeg
 	CycleSummary string
 	CycleNote    string
+	LanesChart   template.HTML
+	LanesSummary string
 
 	Fresh     []analyticsFresh
 	FreshNote string
@@ -107,6 +109,8 @@ func (app *Application) buildESIDetails(ctx context.Context, rangeKey string) *e
 	v.PhaseSegs = tmp.PhaseSegs
 	v.CycleSummary = tmp.CycleSummary
 	v.CycleNote = tmp.CycleNote
+	v.LanesChart = tmp.LanesChart
+	v.LanesSummary = tmp.LanesSummary
 	v.Fresh = tmp.Fresh
 	v.FreshNote = tmp.FreshNote
 	v.SwarmPeers = tmp.SwarmPeers

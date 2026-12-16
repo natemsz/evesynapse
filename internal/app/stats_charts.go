@@ -101,6 +101,24 @@ func multiAreaChartSVG(
 	xTicks [3]string, // left, center, right bottom axis labels
 	legendNote string,
 ) template.HTML {
+	return multiAreaChartSVGWithTips(series, maxVal, width, height, ref, refLabel, yFmt, buckets, dates, xTicks, legendNote, nil)
+}
+
+// multiAreaChartSVGWithTips is multiAreaChartSVG with optional extra
+// tooltip rows per point (for example per-bucket worker phase breakdowns).
+func multiAreaChartSVGWithTips(
+	series []adminChartSeries,
+	maxVal float64,
+	width, height float64,
+	ref *float64,
+	refLabel string,
+	yFmt func(float64) string,
+	buckets []string, // sync key per point (e.g. RFC3339 or minute index)
+	dates []string, // tooltip heading per point
+	xTicks [3]string, // left, center, right bottom axis labels
+	legendNote string,
+	extraTipRows [][][3]string,
+) template.HTML {
 	if len(series) == 0 || maxVal <= 0 {
 		return ""
 	}
@@ -263,6 +281,9 @@ func multiAreaChartSVG(
 				val = s.Format(s.Values[i])
 			}
 			rows = append(rows, [3]string{s.Label, val, s.SwatchClass})
+		}
+		if i < len(extraTipRows) && len(extraTipRows[i]) > 0 {
+			rows = append(rows, extraTipRows[i]...)
 		}
 		fmt.Fprintf(&sb, `<rect class="cdot pf-hit" x="%s" y="%s" width="%s" height="%s" tabindex="0" data-date="%s" data-tip-rows="%s"`,
 			svgF(hx), svgF(topPad), svgF(hw), svgF(plotH),

@@ -119,7 +119,11 @@ func (app *Application) freshnessReadings(ctx context.Context, now time.Time, wi
 	// Character sync, from the live worker status: the stalest
 	// active pilot's overdue figure at the last cycle, plus the
 	// time since that cycle ran.
-	t := app.snapshotWorkerStatus().Timing
+	st := app.snapshotWorkerStatus()
+	t := st.Characters.Timing
+	if t.At.IsZero() {
+		t = st.Timing
+	}
 	sync := freshReading{name: "Character sync · stalest active pilot", cad: cadenceCharacterSync}
 	switch {
 	case t.At.IsZero():

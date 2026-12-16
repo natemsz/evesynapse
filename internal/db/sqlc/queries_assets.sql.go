@@ -144,6 +144,40 @@ func (q *Queries) DeleteAssetLocationValuesForCharacter(ctx context.Context, arg
 	return err
 }
 
+const deleteBlueprintBuildableByUser = `-- name: DeleteBlueprintBuildableByUser :exec
+DELETE FROM blueprint_buildable WHERE user_id = $1
+`
+
+// Drops all blueprint buildability verdicts for a user when no owned
+// blueprints remain.
+func (q *Queries) DeleteBlueprintBuildableByUser(ctx context.Context, userID int64) error {
+	_, err := q.db.Exec(ctx, deleteBlueprintBuildableByUser, userID)
+	return err
+}
+
+const deleteBlueprintBuildableExcept = `-- name: DeleteBlueprintBuildableExcept :exec
+DELETE FROM blueprint_buildable
+WHERE user_id = $1::bigint
+  AND (character_id, item_id) NOT IN (
+    SELECT unnest($2::bigint[]),
+           unnest($3::bigint[])
+  )
+`
+
+type DeleteBlueprintBuildableExceptParams struct {
+	UserID           int64   `json:"user_id"`
+	KeepCharacterIds []int64 `json:"keep_character_ids"`
+	KeepItemIds      []int64 `json:"keep_item_ids"`
+}
+
+// Drops the account's verdicts whose (character_id, item_id) are no
+// longer owned, while leaving unchanged rows untouched by the batch
+// upsert's IS DISTINCT FROM guard.
+func (q *Queries) DeleteBlueprintBuildableExcept(ctx context.Context, arg DeleteBlueprintBuildableExceptParams) error {
+	_, err := q.db.Exec(ctx, deleteBlueprintBuildableExcept, arg.UserID, arg.KeepCharacterIds, arg.KeepItemIds)
+	return err
+}
+
 const deleteBlueprintBuildableOlder = `-- name: DeleteBlueprintBuildableOlder :exec
 DELETE FROM blueprint_buildable
 WHERE user_id = $1 AND computed_at < $2
@@ -1290,6 +1324,92 @@ func (q *Queries) UpsertBlueprintBuildable(ctx context.Context, arg UpsertBluepr
 		arg.CharacterID,
 		arg.ItemID,
 		arg.BlueprintType,
+		arg.TotalMaterials,
+		arg.HasSkills,
+		arg.HasMaterials,
+		arg.MissingSkills,
+		arg.ShortMaterials,
+		arg.AnySkills,
+		arg.AnyMaterials,
+		arg.AnyMissingSkills,
+		arg.AnyShortMaterials,
+		arg.ComputedAt,
+	)
+	return err
+}
+
+const upsertBlueprintBuildableBatch = `-- name: UpsertBlueprintBuildableBatch :exec
+INSERT INTO blueprint_buildable (
+    user_id, character_id, item_id, blueprint_type, total_materials,
+    has_skills, has_materials, missing_skills, short_materials,
+    any_skills, any_materials, any_missing_skills, any_short_materials,
+    computed_at
+)
+SELECT
+    $1::bigint,
+    unnest($2::bigint[]),
+    unnest($3::bigint[]),
+    unnest($4::bigint[]),
+    unnest($5::bigint[]),
+    unnest($6::boolean[]),
+    unnest($7::boolean[]),
+    unnest($8::text[]),
+    unnest($9::bigint[]),
+    unnest($10::boolean[]),
+    unnest($11::boolean[]),
+    unnest($12::text[]),
+    unnest($13::bigint[]),
+    $14::timestamptz
+ON CONFLICT (character_id, item_id) DO UPDATE SET
+    user_id             = excluded.user_id,
+    blueprint_type      = excluded.blueprint_type,
+    total_materials     = excluded.total_materials,
+    has_skills          = excluded.has_skills,
+    has_materials       = excluded.has_materials,
+    missing_skills      = excluded.missing_skills,
+    short_materials     = excluded.short_materials,
+    any_skills          = excluded.any_skills,
+    any_materials       = excluded.any_materials,
+    any_missing_skills  = excluded.any_missing_skills,
+    any_short_materials = excluded.any_short_materials,
+    computed_at         = excluded.computed_at
+WHERE
+    blueprint_buildable.user_id             IS DISTINCT FROM excluded.user_id
+    OR blueprint_buildable.blueprint_type      IS DISTINCT FROM excluded.blueprint_type
+    OR blueprint_buildable.total_materials     IS DISTINCT FROM excluded.total_materials
+    OR blueprint_buildable.has_skills          IS DISTINCT FROM excluded.has_skills
+    OR blueprint_buildable.has_materials       IS DISTINCT FROM excluded.has_materials
+    OR blueprint_buildable.missing_skills      IS DISTINCT FROM excluded.missing_skills
+    OR blueprint_buildable.short_materials     IS DISTINCT FROM excluded.short_materials
+    OR blueprint_buildable.any_skills          IS DISTINCT FROM excluded.any_skills
+    OR blueprint_buildable.any_materials       IS DISTINCT FROM excluded.any_materials
+    OR blueprint_buildable.any_missing_skills  IS DISTINCT FROM excluded.any_missing_skills
+    OR blueprint_buildable.any_short_materials IS DISTINCT FROM excluded.any_short_materials
+`
+
+type UpsertBlueprintBuildableBatchParams struct {
+	UserID            int64     `json:"user_id"`
+	CharacterIds      []int64   `json:"character_ids"`
+	ItemIds           []int64   `json:"item_ids"`
+	BlueprintTypes    []int64   `json:"blueprint_types"`
+	TotalMaterials    []int64   `json:"total_materials"`
+	HasSkills         []bool    `json:"has_skills"`
+	HasMaterials      []bool    `json:"has_materials"`
+	MissingSkills     []string  `json:"missing_skills"`
+	ShortMaterials    []int64   `json:"short_materials"`
+	AnySkills         []bool    `json:"any_skills"`
+	AnyMaterials      []bool    `json:"any_materials"`
+	AnyMissingSkills  []string  `json:"any_missing_skills"`
+	AnyShortMaterials []int64   `json:"any_short_materials"`
+	ComputedAt        time.Time `json:"computed_at"`
+}
+
+func (q *Queries) UpsertBlueprintBuildableBatch(ctx context.Context, arg UpsertBlueprintBuildableBatchParams) error {
+	_, err := q.db.Exec(ctx, upsertBlueprintBuildableBatch,
+		arg.UserID,
+		arg.CharacterIds,
+		arg.ItemIds,
+		arg.BlueprintTypes,
 		arg.TotalMaterials,
 		arg.HasSkills,
 		arg.HasMaterials,

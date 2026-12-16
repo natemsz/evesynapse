@@ -60,7 +60,9 @@ func (app *Application) runContractLane(ctx context.Context) {
 	for {
 		if !app.esi.HardLimitActive(time.Now()) && !app.esi.ErrorBudgetLow() {
 			runGuarded("contract lane", func() {
-				app.refreshPublicContracts(ctx, &fetchBudget{left: pubContractFetchesPerCycle})
+				started := time.Now()
+				stored, limited := app.refreshPublicContracts(ctx, &fetchBudget{left: pubContractFetchesPerCycle})
+				app.recordContractLaneTiming(started, time.Since(started), stored, limited)
 			})
 		}
 		select {

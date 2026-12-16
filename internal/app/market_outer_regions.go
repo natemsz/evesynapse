@@ -136,7 +136,11 @@ func (app *Application) runMarketLaneStep(ctx context.Context) {
 			app.sweepOuterRegion(ctx)
 		}()
 	}
-	app.sweepRegionStats(ctx, &fetchBudget{left: marketLanePagesPerPass})
+	started := time.Now()
+	stored, limited := app.sweepRegionStats(ctx, &fetchBudget{left: marketLanePagesPerPass})
+	if stored > 0 || limited {
+		app.recordMarketSweepTiming(started, time.Since(started), stored, limited)
+	}
 	// The made-up regions rebuild from the held books at most once a
 	// hub gate, on their own goroutine.
 	if now := time.Now(); now.Unix()-app.aggregateAt.Load() >= int64(regionSweepGate/time.Second) && app.aggregateBusy.CompareAndSwap(false, true) {

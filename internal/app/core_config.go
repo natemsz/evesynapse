@@ -49,10 +49,15 @@ type Config struct {
 	// (WORKER_FETCHES_PER_CYCLE); 0 means the default.
 	workerFetches int
 
-	// workerLanes is how many characters the worker refreshes at once
+	// workerLanes is the baseline or fixed character lane count
 	// (EVESYNAPSE_WORKER_LANES or WORKER_LANES, worker_lanes.go). 0,
 	// which only a Config not read from the environment has, means one.
-	workerLanes int
+	// When workerLanesFixed is false and workerLanesMax > 0, the
+	// Characters worker adapts between workerLanes and workerLanesMax
+	// for multi-user backlogs while keeping total cycle fetches fixed.
+	workerLanes      int
+	workerLanesFixed bool
+	workerLanesMax   int
 	// battleLogReaders is how many game logs are read at once for
 	// battle reports (BATTLE_LOG_READERS); 0 picks three eighths of
 	// the cores, at least two.
@@ -400,11 +405,14 @@ func LoadConfig() (Config, error) {
 		logging.Warnf("evesynapse: ASSETS_PATH=%q is not an https address; using the built-in assets", os.Getenv("ASSETS_PATH"))
 	}
 	setAssetsBase(assets)
+	workerLanes, workerLanesFixed := parseWorkerLanesEnvConfig()
 	return Config{
 		notifyPoll:                 notifyPoll,
 		workerTiersOff:             strings.EqualFold(strings.TrimSpace(os.Getenv("WORKER_TIERS")), "off"),
 		workerFetches:              parseWorkerFetches(os.Getenv("WORKER_FETCHES_PER_CYCLE")),
-		workerLanes:                parseWorkerLanesEnv(),
+		workerLanes:                workerLanes,
+		workerLanesFixed:           workerLanesFixed,
+		workerLanesMax:             parseWorkerLanesMaxEnv(),
 		battleLogReaders:           intSetting("BATTLE_LOG_READERS", os.Getenv("BATTLE_LOG_READERS"), 1, 32, 0),
 		foresightOff:               strings.EqualFold(strings.TrimSpace(os.Getenv("FORESIGHT")), "off"),
 		anonMarketOff:              strings.EqualFold(strings.TrimSpace(os.Getenv("MARKET_ANON")), "off"),

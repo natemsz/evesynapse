@@ -523,7 +523,7 @@ func (app *Application) refreshCharactersCycle(ctx context.Context) {
 	totalBudget := app.fetchesPerCycle()
 	charsReserve, _, sharedPool := partitionCycleFetches(totalBudget)
 	charBudget := charsReserve + sharedPool
-	lanes := app.workerLanes()
+	lanes := app.selectWorkerLanes(clock.start, eligible, due)
 	timing := workerTiming{
 		At:         clock.start,
 		Characters: len(eligible),
@@ -827,7 +827,7 @@ func (app *Application) refreshMainCycle(ctx context.Context) {
 	mainHitCap := c.allowance.hitCap()
 	mainHitCapWithOtherUnused := c.allowance.hitCapWithOtherUnused()
 	budgets := app.esi.TakeRateBudgets()
-	fallbackLanes := app.workerLanes()
+	fallbackLanes := app.currentWorkerLanes()
 	mainSummary := cycleSummary(c.refreshed, c.namesResolved, c.failed, c.limited, 0, 0)
 
 	var combined workerTiming

@@ -19,17 +19,25 @@ import (
 // caches) was already safe to use from several goroutines, because
 // pages fetch alongside the worker.
 
-// Bounds on EVESYNAPSE_WORKER_LANES / WORKER_LANES, and what it is
-// when unset. ESI's rate limits are per character, so lanes do not
-// add up against one budget; what they share is the application's
-// error limit and the database pool.
+// Bounds on EVESYNAPSE_WORKER_LANES / WORKER_LANES and WORKER_LANES_MAX.
+// ESI's rate limits are per character, so lanes do not add up against
+// one budget; what they share is the application's error limit, the
+// fixed per-cycle fetch allowance, and the database pool.
 const (
-	defaultWorkerLanes = 4
-	mostWorkerLanes    = 16
+	defaultWorkerLanes    = 4
+	defaultWorkerLanesMax = 12
+	mostWorkerLanes       = 16
 	// maxLanesPerUser caps how many characters of the same user_id
 	// may run concurrently, so one heavy multi-alt account cannot
 	// starve other users' characters.
 	maxLanesPerUser = 2
+
+	adaptiveLaneStep          = 2
+	adaptiveScaleUpStreak     = 2
+	adaptiveScaleDownStreak   = 3
+	adaptivePoolMinReserve    = 6
+	adaptiveESIMinClampRemain = 50
+	adaptiveESICapRemain      = 75
 )
 
 // fetchesPerLane sizes the default fetch allowance: what one lane,
@@ -55,21 +63,329 @@ func workerLanesEnvRaw() (string, bool) {
 }
 
 func parseWorkerLanesEnv() int {
-	raw, set := workerLanesEnvRaw()
-	if !set {
-		return defaultWorkerLanes
-	}
-	return parseWorkerLanes(raw)
+	lanes, _ := parseWorkerLanesEnvConfig()
+	return lanes
 }
 
-// workerLanes is how many characters the worker refreshes at once. A
-// Config that was not loaded from the environment (the test fixtures)
-// has one lane: the cycle in its old order, one character at a time.
+// parseWorkerLanesEnvConfig returns the configured baseline/fixed lane
+// count and whether WORKER_LANES / EVESYNAPSE_WORKER_LANES was explicitly
+// set (which pins fixed lanes and disables adaptive scaling).
+func parseWorkerLanesEnvConfig() (lanes int, fixed bool) {
+	raw, set := workerLanesEnvRaw()
+	if !set {
+		return defaultWorkerLanes, false
+	}
+	return parseWorkerLanes(raw), true
+}
+
+// parseWorkerLanesMax reads WORKER_LANES_MAX: defaultWorkerLanesMax when
+// unset or unreadable, else kept between defaultWorkerLanes and
+// mostWorkerLanes.
+func parseWorkerLanesMax(raw string) int {
+	return intSetting("WORKER_LANES_MAX", raw, defaultWorkerLanes, mostWorkerLanes, defaultWorkerLanesMax)
+}
+
+func parseWorkerLanesMaxEnv() int {
+	return parseWorkerLanesMax(os.Getenv("WORKER_LANES_MAX"))
+}
+
+// workerLanes is the configured baseline or fixed lane count. A Config
+// that was not loaded from the environment (the test fixtures) has one
+// lane: the cycle in its old order, one character at a time.
+// fetchesPerCycle uses this baseline so adaptive scaling never multiplies
+// the total per-cycle ESI fetch budget.
 func (app *Application) workerLanes() int {
 	if app.cfg.workerLanes > 0 {
 		return app.cfg.workerLanes
 	}
 	return 1
+}
+
+// adaptiveLanesEnabled reports whether multi-user adaptive lane scaling
+// is active (WORKER_LANES unset and WORKER_LANES_MAX configured).
+func (app *Application) adaptiveLanesEnabled() bool {
+	return !app.cfg.workerLanesFixed && app.cfg.workerLanesMax > 0
+}
+
+// adaptiveLaneBounds returns the floor and ceiling for adaptive scaling.
+func (app *Application) adaptiveLaneBounds() (minLanes, maxLanes int) {
+	minLanes = app.workerLanes()
+	if minLanes < defaultWorkerLanes {
+		minLanes = defaultWorkerLanes
+	}
+	maxLanes = app.cfg.workerLanesMax
+	if maxLanes < minLanes {
+		maxLanes = minLanes
+	}
+	if maxLanes > mostWorkerLanes {
+		maxLanes = mostWorkerLanes
+	}
+	return minLanes, maxLanes
+}
+
+// currentWorkerLanes returns the active Characters lane count (the
+// adaptive controller's current value when adaptive mode is enabled,
+// otherwise the fixed/baseline workerLanes).
+func (app *Application) currentWorkerLanes() int {
+	if !app.adaptiveLanesEnabled() {
+		return app.workerLanes()
+	}
+	minLanes, _ := app.adaptiveLaneBounds()
+	return app.adaptiveLanes.currentLanes(minLanes)
+}
+
+// adaptiveLaneInput holds one cycle's backlog and safety-headroom
+// measurements for adaptiveLaneController.evaluate.
+type adaptiveLaneInput struct {
+	MinLanes       int
+	MaxLanes       int
+	DueChars       int
+	DueUsers       int
+	OverdueUsers   int
+	OverdueMax     time.Duration
+	PoolMaxConns   int
+	PoolInUse      int
+	ESIHardLimited bool
+	ESIErrorRemain int
+	ESIErrorKnown  bool
+}
+
+// adaptiveLaneController tracks stateful multi-user lane scaling with
+// hysteresis (2 backlogged cycles to step up by +2, 3 clear cycles to
+// step down by -2) and immediate safety clamps on DB pool or ESI error
+// budget pressure.
+type adaptiveLaneController struct {
+	mu         sync.Mutex
+	current    int
+	upStreak   int
+	downStreak int
+}
+
+func (c *adaptiveLaneController) currentLanes(minLanes int) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.current < minLanes {
+		return minLanes
+	}
+	return c.current
+}
+
+// evaluate computes and stores the lane count for the next Characters
+// cycle. Single-user backlogs (DueUsers < 2) never trigger scale-up;
+// DB pool and ESI error-budget ceilings clamp immediately without
+// waiting for cooldown.
+func (c *adaptiveLaneController) evaluate(in adaptiveLaneInput) int {
+	minLanes := in.MinLanes
+	if minLanes < 1 {
+		minLanes = defaultWorkerLanes
+	}
+	maxLanes := in.MaxLanes
+	if maxLanes < minLanes {
+		maxLanes = minLanes
+	}
+	if maxLanes > mostWorkerLanes {
+		maxLanes = mostWorkerLanes
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.current < minLanes {
+		c.current = minLanes
+	}
+	if c.current > maxLanes {
+		c.current = maxLanes
+	}
+
+	// Hard safety ceilings apply immediately (no hysteresis delay).
+	safetyCap := maxLanes
+	if in.PoolMaxConns > 0 {
+		reserve := in.PoolMaxConns / 3
+		if reserve < adaptivePoolMinReserve {
+			reserve = adaptivePoolMinReserve
+		}
+		available := in.PoolMaxConns - in.PoolInUse - reserve
+		if available < minLanes {
+			available = minLanes
+		}
+		if available < safetyCap {
+			safetyCap = available
+		}
+	}
+	if in.ESIHardLimited || (in.ESIErrorKnown && in.ESIErrorRemain <= adaptiveESIMinClampRemain) {
+		safetyCap = minLanes
+	} else if in.ESIErrorKnown && in.ESIErrorRemain < adaptiveESICapRemain {
+		esiCap := minLanes + adaptiveLaneStep
+		if esiCap > maxLanes {
+			esiCap = maxLanes
+		}
+		if esiCap < safetyCap {
+			safetyCap = esiCap
+		}
+	}
+	if safetyCap < minLanes {
+		safetyCap = minLanes
+	}
+
+	if safetyCap < c.current {
+		c.current = safetyCap
+		c.upStreak = 0
+		c.downStreak = 0
+		return c.current
+	}
+
+	// Multi-user backlog gating: a single heavy account (DueUsers < 2)
+	// must never trigger adaptive scale-up.
+	desired := minLanes
+	if in.DueUsers >= 2 && in.DueChars > minLanes {
+		target := in.DueUsers
+		if target < minLanes {
+			target = minLanes
+		}
+		if in.OverdueUsers >= 2 {
+			switch {
+			case in.OverdueMax >= 5*time.Minute:
+				target += 4
+			case in.OverdueMax >= 2*time.Minute:
+				target += 2
+			}
+		}
+		if target > in.DueChars {
+			target = in.DueChars
+		}
+		if target > desired {
+			desired = target
+		}
+	}
+	if desired > safetyCap {
+		desired = safetyCap
+	}
+	if desired < minLanes {
+		desired = minLanes
+	}
+
+	switch {
+	case desired > c.current:
+		c.upStreak++
+		c.downStreak = 0
+		if c.upStreak >= adaptiveScaleUpStreak {
+			next := c.current + adaptiveLaneStep
+			if next > desired {
+				next = desired
+			}
+			c.current = next
+			c.upStreak = 0
+		}
+	case desired < c.current:
+		c.downStreak++
+		c.upStreak = 0
+		if c.downStreak >= adaptiveScaleDownStreak {
+			next := c.current - adaptiveLaneStep
+			if next < desired {
+				next = desired
+			}
+			if next < minLanes {
+				next = minLanes
+			}
+			c.current = next
+			c.downStreak = 0
+		}
+	default:
+		c.upStreak = 0
+		c.downStreak = 0
+	}
+
+	return c.current
+}
+
+// minTierHold returns the shortest hold interval for tier so dormant and
+// asleep characters held back by design do not look overdue to adaptive
+// lane scaling.
+func minTierHold(tier warmTier) time.Duration {
+	switch tier {
+	case tierWatched:
+		return 2 * time.Minute
+	case tierRecent:
+		return 5 * time.Minute
+	case tierDormant:
+		return 30 * time.Minute
+	case tierAsleep:
+		return 2 * time.Hour
+	}
+	return 0
+}
+
+// selectWorkerLanes picks the lane count for the Characters cycle:
+// fixed override when WORKER_LANES is set or test fixtures run without
+// adaptive config, otherwise evaluated through adaptiveLanes.
+func (app *Application) selectWorkerLanes(now time.Time, eligible []db.Character, due map[int64]time.Time) int {
+	if !app.adaptiveLanesEnabled() {
+		return app.workerLanes()
+	}
+	minLanes, maxLanes := app.adaptiveLaneBounds()
+	dueUserSet := make(map[int64]struct{})
+	overdueUserSet := make(map[int64]struct{})
+	dueChars := 0
+	var overdueMax time.Duration
+
+	for _, ch := range eligible {
+		ukey := ch.UserID
+		if ukey == 0 {
+			ukey = -ch.CharacterID
+		}
+		if due == nil {
+			dueChars++
+			dueUserSet[ukey] = struct{}{}
+			continue
+		}
+		tier := app.tierOf(ch, now)
+		at, known := due[ch.CharacterID]
+		if !known || at.IsZero() {
+			dueChars++
+			dueUserSet[ukey] = struct{}{}
+			if tier == tierActive || tier == tierWatched || tier == tierRecent {
+				overdueUserSet[ukey] = struct{}{}
+				if overdueMax < 2*time.Minute {
+					overdueMax = 2 * time.Minute
+				}
+			}
+			continue
+		}
+		effectiveDue := at.Add(minTierHold(tier))
+		if !effectiveDue.After(now) {
+			dueChars++
+			dueUserSet[ukey] = struct{}{}
+			if age := now.Sub(effectiveDue); age >= 2*time.Minute {
+				overdueUserSet[ukey] = struct{}{}
+				if age > overdueMax {
+					overdueMax = age
+				}
+			}
+		}
+	}
+
+	in := adaptiveLaneInput{
+		MinLanes:     minLanes,
+		MaxLanes:     maxLanes,
+		DueChars:     dueChars,
+		DueUsers:     len(dueUserSet),
+		OverdueUsers: len(overdueUserSet),
+		OverdueMax:   overdueMax,
+	}
+	if app.pool != nil {
+		stat := app.pool.Stat()
+		in.PoolMaxConns = int(stat.MaxConns())
+		in.PoolInUse = int(stat.AcquiredConns())
+	}
+	if app.esi != nil {
+		in.ESIHardLimited = app.esi.HardLimitActive(now)
+		remain, resetUnix := app.esi.ErrorBudgetStatus()
+		if resetUnix > 0 && now.Unix() < resetUnix {
+			in.ESIErrorKnown = true
+			in.ESIErrorRemain = remain
+		}
+	}
+	return app.adaptiveLanes.evaluate(in)
 }
 
 type budgetRole string

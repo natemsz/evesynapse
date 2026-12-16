@@ -412,8 +412,8 @@ func errorBudgetWords(remain int, resetUnix int64) string {
 	return fmt.Sprintf("%d errors left, resets in %ds", remain, int(left.Round(time.Second).Seconds()))
 }
 
-// workerLanesSummary describes the Characters worker's fixed lane count
-// and per-user concurrency cap.
+// workerLanesSummary describes the Characters worker's lane count
+// (adaptive range or fixed override) and per-user concurrency cap.
 func (app *Application) workerLanesSummary() string {
 	status := app.snapshotWorkerStatus()
 	active := status.Characters.Timing.Lanes
@@ -421,7 +421,11 @@ func (app *Application) workerLanesSummary() string {
 		active = status.Timing.Lanes
 	}
 	if active <= 0 {
-		active = app.workerLanes()
+		active = app.currentWorkerLanes()
+	}
+	if app.adaptiveLanesEnabled() {
+		minL, maxL := app.adaptiveLaneBounds()
+		return fmt.Sprintf("%d / %d-%d lanes (adaptive), max %d/user", active, minL, maxL, maxLanesPerUser)
 	}
 	return fmt.Sprintf("%d lanes (fixed), max %d/user", active, maxLanesPerUser)
 }

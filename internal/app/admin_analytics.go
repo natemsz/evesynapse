@@ -462,6 +462,10 @@ func (b *analyticsBuild) cycleSection(v *analyticsView, sum cycleSummaryData) {
 				v.LanesSummary += fmt.Sprintf(" · peak %d in %s", peakLanes, b.rng.Word)
 			}
 			refLanes := float64(baseLanes)
+			refLabel := fmt.Sprintf("fixed %d", baseLanes)
+			if b.app.adaptiveLanesEnabled() {
+				refLabel = fmt.Sprintf("baseline %d", baseLanes)
+			}
 			laneFmt := func(v float64) string { return fmt.Sprintf("%.1f lanes", v) }
 			peakFmt := func(v float64) string { return fmt.Sprintf("%.0f lanes", v) }
 			v.LanesChart = multiAreaChartSVG(
@@ -469,7 +473,7 @@ func (b *analyticsBuild) cycleSection(v *analyticsView, sum cycleSummaryData) {
 					{Label: "Characters lanes (avg)", LineClass: "an-line-b", SwatchClass: "an-sw-b", Values: laneVals, Format: laneFmt, Fill: true},
 					{Label: "Characters lanes (peak)", LineClass: "an-line-a", SwatchClass: "an-sw-a", Values: laneMaxVals, Format: peakFmt},
 				},
-				laneMax*1.1, 1180, 130, &refLanes, fmt.Sprintf("fixed %d", baseLanes),
+				laneMax*1.1, 1180, 130, &refLanes, refLabel,
 				func(v float64) string { return fmt.Sprintf("%.0f", v) },
 				buckets, dates, xTicks, v.LanesSummary,
 			)

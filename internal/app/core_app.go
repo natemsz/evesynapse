@@ -207,6 +207,10 @@ type Application struct {
 	cycleBudgetMu sync.Mutex
 	cycleBudget   *sharedCycleBudget
 
+	// adaptiveLanes tracks multi-user adaptive lane scaling state with
+	// hysteresis and immediate safety clamps (worker_lanes.go).
+	adaptiveLanes adaptiveLaneController
+
 	// tokens seals and opens the EVE SSO tokens stored in the
 	// characters table (auth_tokencrypt.go). Its key comes from
 	// the configured provider (auth_tokenkey.go); with no key it

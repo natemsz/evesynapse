@@ -3941,7 +3941,6 @@ const listSearchIndexAllianceRecords = `-- name: ListSearchIndexAllianceRecords 
 SELECT alliance_id, payload
 FROM alliance_records
 WHERE state = 'ready' AND payload != ''
-ORDER BY alliance_id
 `
 
 type ListSearchIndexAllianceRecordsRow struct {
@@ -3973,7 +3972,6 @@ const listSearchIndexCorporationRecords = `-- name: ListSearchIndexCorporationRe
 SELECT corporation_id, payload
 FROM corporation_records
 WHERE state = 'ready' AND payload != ''
-ORDER BY corporation_id
 `
 
 type ListSearchIndexCorporationRecordsRow struct {
@@ -4005,7 +4003,6 @@ const listSearchIndexPilotRecords = `-- name: ListSearchIndexPilotRecords :many
 SELECT character_id, payload
 FROM pilot_records
 WHERE state = 'ready' AND payload != ''
-ORDER BY character_id
 `
 
 type ListSearchIndexPilotRecordsRow struct {

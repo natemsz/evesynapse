@@ -1300,6 +1300,9 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		// read stored rows in rank order with LIMIT only.
 		if extras {
 			moversAt = time.Now()
+			if _, err := tx.Exec(ctx, setLocalMoversSortMem); err != nil {
+				return res, fmt.Errorf("ranked movers work_mem: %w", err)
+			}
 			if err := refreshMarketMoversRankedTx(ctx, qtx, regionID, now); err != nil {
 				return res, fmt.Errorf("ranked movers: %w", err)
 			}
@@ -1615,6 +1618,8 @@ func storesHubExtras(regionID int64) bool {
 	return false
 }
 
+const setLocalMoversSortMem = "SET LOCAL work_mem = '64MB'"
+
 // refreshMarketMoversRankedTx replaces one region's pre-ranked mover rows
 // inside an existing transaction (region sweeps or history refreshes).
 func refreshMarketMoversRankedTx(ctx context.Context, qtx *db.Queries, regionID int64, now time.Time) error {
@@ -1647,6 +1652,9 @@ func (app *Application) refreshMarketMoversRanked(ctx context.Context, regionID 
 	// Its own ceiling, like the sweep's store: the ranking reads every
 	// stats row of the region.
 	if _, err := tx.Exec(ctx, "SET LOCAL statement_timeout = '120s'"); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, setLocalMoversSortMem); err != nil {
 		return err
 	}
 	start := time.Now()

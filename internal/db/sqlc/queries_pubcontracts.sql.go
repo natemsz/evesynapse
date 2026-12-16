@@ -1022,7 +1022,37 @@ func (q *Queries) InsertPublicContractItemsBatch(ctx context.Context, arg Insert
 }
 
 const listAbyssalCorpusByGroupNames = `-- name: ListAbyssalCorpusByGroupNames :many
-SELECT DISTINCT ON (a.item_id)
+WITH best_sighting AS (
+    SELECT DISTINCT ON (a.item_id)
+        a.item_id,
+        s.contract_id,
+        g.name AS group_name
+    FROM sde_groups g
+    JOIN sde_types t ON t.group_id = g.group_id
+    JOIN abyssal_items a ON a.type_id = t.type_id
+    JOIN abyssal_sightings s ON s.item_id = a.item_id
+    WHERE g.name = ANY($1::text[])
+      AND (
+          (s.contract_type = 'item_exchange' AND s.price > 0)
+          OR (s.contract_type = 'auction' AND s.depart_kind = 'expired'
+              AND COALESCE(s.top_bid, 0) > 0 AND COALESCE(s.bid_count, 0) > 0)
+      )
+    ORDER BY
+        a.item_id,
+        (s.sold_at IS NOT NULL OR (s.contract_type = 'auction' AND s.depart_kind = 'expired'
+            AND COALESCE(s.top_bid, 0) > 0 AND COALESCE(s.bid_count, 0) > 0)) DESC,
+        (s.depart_kind = 'vanished' AND COALESCE(s.sale_probe_status, 0) <> 200 AND NOT EXISTS (
+            SELECT 1 FROM abyssal_sightings s2
+            WHERE s2.item_id = s.item_id
+              AND s2.contract_id <> s.contract_id
+              AND s2.first_seen_at >= s.first_seen_at
+              AND s2.price > 0
+              AND s2.price < s.price
+        )) DESC,
+        s.first_seen_at DESC,
+        s.contract_id DESC
+)
+SELECT
     a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.score, a.est_value, a.primary_abs,
     a.ladder_value, a.attributes, a.scored_at, s.est_value_at_seen,
     (CASE WHEN s.contract_type = 'auction' THEN COALESCE(s.top_bid, 0) ELSE s.price END)::double precision AS price,
@@ -1031,7 +1061,7 @@ SELECT DISTINCT ON (a.item_id)
     s.sold_at,
     (s.contract_type = 'auction' AND s.depart_kind = 'expired' AND COALESCE(s.top_bid, 0) > 0 AND COALESCE(s.bid_count, 0) > 0)::bool AS auction_sold,
     s.first_seen_at, s.last_seen_at, s.date_expired,
-    g.name AS group_name,
+    b.group_name,
     s.issuer_id, s.abyssal_lines, s.wanted_lines, s.other_lines,
     s.other_unpriced, s.other_value,
     (s.contract_type = 'item_exchange' AND s.depart_kind = 'vanished' AND s.sold_at IS NULL AND EXISTS (
@@ -1042,29 +1072,9 @@ SELECT DISTINCT ON (a.item_id)
           AND r.price > 0
           AND r.price < s.price
     ))::bool AS relisted_cheaper
-FROM abyssal_items a
-JOIN abyssal_sightings s ON s.item_id = a.item_id
-JOIN sde_types t ON t.type_id = a.type_id
-JOIN sde_groups g ON g.group_id = t.group_id
-WHERE g.name = ANY($1::text[])
-  AND (
-      (s.contract_type = 'item_exchange' AND s.price > 0)
-      OR (s.contract_type = 'auction' AND s.depart_kind = 'expired'
-          AND COALESCE(s.top_bid, 0) > 0 AND COALESCE(s.bid_count, 0) > 0)
-  )
-ORDER BY
-    a.item_id,
-    (s.sold_at IS NOT NULL OR (s.contract_type = 'auction' AND s.depart_kind = 'expired'
-        AND COALESCE(s.top_bid, 0) > 0 AND COALESCE(s.bid_count, 0) > 0)) DESC,
-    (s.depart_kind = 'vanished' AND COALESCE(s.sale_probe_status, 0) <> 200 AND NOT EXISTS (
-        SELECT 1 FROM abyssal_sightings s2
-        WHERE s2.item_id = s.item_id
-          AND s2.contract_id <> s.contract_id
-          AND s2.first_seen_at >= s.first_seen_at
-          AND s2.price > 0
-          AND s2.price < s.price
-    )) DESC,
-    s.first_seen_at DESC
+FROM best_sighting b
+JOIN abyssal_items a ON a.item_id = b.item_id
+JOIN abyssal_sightings s ON s.item_id = b.item_id AND s.contract_id = b.contract_id
 `
 
 type ListAbyssalCorpusByGroupNamesRow struct {

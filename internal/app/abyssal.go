@@ -1596,6 +1596,10 @@ func (app *Application) scoreAbyssalItemsAtWithin(ctx context.Context, now time.
 	}
 	started := time.Now()
 	total := 0
+	// Cache each SDE group's calibration corpus across chunks in the
+	// same scoring pass so repeated chunks reuse it instead of
+	// re-running ListAbyssalCorpusByGroupNames on every batch.
+	corpusCache := map[string][]db.ListAbyssalCorpusByGroupNamesRow{}
 	for {
 		if ctx.Err() != nil {
 			break
@@ -1612,7 +1616,7 @@ func (app *Application) scoreAbyssalItemsAtWithin(ctx context.Context, now time.
 		if len(due) == 0 {
 			break
 		}
-		scored := app.scoreAbyssalRows(ctx, due, now)
+		scored := app.scoreAbyssalRowsWithCache(ctx, due, now, corpusCache)
 		total += scored
 		// Stop if no forward progress was made (avoids spinning on
 		// un-scorable rows), the queue drained, or the budget ran out.
@@ -1645,6 +1649,10 @@ func (app *Application) scoreAbyssalItemIDs(ctx context.Context, itemIDs []int64
 // scoreAbyssalRows scores one batch of stored items: their family's
 // model, score, estimate and recreation cost, written back.
 func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyssalItemsDueScoringRow, now time.Time) int {
+	return app.scoreAbyssalRowsWithCache(ctx, due, now, nil)
+}
+
+func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.ListAbyssalItemsDueScoringRow, now time.Time, corpusCache map[string][]db.ListAbyssalCorpusByGroupNamesRow) int {
 	q := app.queries
 	if len(due) == 0 {
 		return 0
@@ -1756,22 +1764,47 @@ func (app *Application) scoreAbyssalRows(ctx context.Context, due []db.ListAbyss
 				groupNames[name] = true
 			}
 		}
-		names := make([]string, 0, len(groupNames))
+		missing := make([]string, 0, len(groupNames))
 		for n := range groupNames {
-			names = append(names, n)
+			if corpusCache != nil {
+				if _, cached := corpusCache[n]; cached {
+					continue
+				}
+			}
+			missing = append(missing, n)
 		}
-		if len(names) > 0 {
-			rows, err := app.abyssalCorpus(ctx, names)
+		if len(missing) > 0 {
+			rows, err := app.abyssalCorpus(ctx, missing)
 			if err != nil {
 				logging.Errorf("worker: abyssal scoring: corpus: %v", err)
-			}
-			for _, r := range rows {
-				slug := abyssalSlug(r.GroupName)
-				fam := slug
-				if canon, ok := canonByKey[abyssalFamilyKey(slug)]; ok {
-					fam = canon
+			} else if corpusCache != nil {
+				for _, n := range missing {
+					corpusCache[n] = nil
 				}
-				corpusByFamily[fam] = append(corpusByFamily[fam], r)
+				for _, r := range rows {
+					corpusCache[r.GroupName] = append(corpusCache[r.GroupName], r)
+				}
+			} else {
+				for _, r := range rows {
+					slug := abyssalSlug(r.GroupName)
+					fam := slug
+					if canon, ok := canonByKey[abyssalFamilyKey(slug)]; ok {
+						fam = canon
+					}
+					corpusByFamily[fam] = append(corpusByFamily[fam], r)
+				}
+			}
+		}
+		if corpusCache != nil {
+			for n := range groupNames {
+				for _, r := range corpusCache[n] {
+					slug := abyssalSlug(r.GroupName)
+					fam := slug
+					if canon, ok := canonByKey[abyssalFamilyKey(slug)]; ok {
+						fam = canon
+					}
+					corpusByFamily[fam] = append(corpusByFamily[fam], r)
+				}
 			}
 		}
 	}

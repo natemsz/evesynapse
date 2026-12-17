@@ -121,6 +121,8 @@ type AbyssalSighting struct {
 	SaleProbedAt    sql.NullTime    `json:"sale_probed_at"`
 	SaleProbeStatus sql.NullInt64   `json:"sale_probe_status"`
 	EstValueAtSeen  sql.NullFloat64 `json:"est_value_at_seen"`
+	SoldProvenance  sql.NullString  `json:"sold_provenance"`
+	FinalPrice      sql.NullFloat64 `json:"final_price"`
 }
 
 type AbyssalWant struct {

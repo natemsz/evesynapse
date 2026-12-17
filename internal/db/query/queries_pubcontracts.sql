@@ -538,7 +538,25 @@ SET departed_at = sqlc.arg(departed_at)::timestamptz,
     bid_count = (SELECT COUNT(*) FROM pub_contract_bids b
                  WHERE b.contract_id = s.contract_id),
     top_bid = (SELECT MAX(b.amount) FROM pub_contract_bids b
-               WHERE b.contract_id = s.contract_id)
+               WHERE b.contract_id = s.contract_id),
+    sold_provenance = CASE
+        WHEN s.contract_type = 'auction'
+             AND sqlc.arg(depart_kind)::text = 'expired'
+             AND COALESCE((SELECT COUNT(*) FROM pub_contract_bids b WHERE b.contract_id = s.contract_id), 0) > 0
+             AND COALESCE((SELECT MAX(b.amount) FROM pub_contract_bids b WHERE b.contract_id = s.contract_id), 0) > 0
+             AND NOT (COALESCE(s.abyssal_lines, 1) > 1 OR COALESCE(s.other_lines, 0) > 0 OR COALESCE(s.wanted_lines, 0) > 0)
+        THEN 'auction_bid'
+        ELSE s.sold_provenance
+    END,
+    final_price = CASE
+        WHEN s.contract_type = 'auction'
+             AND sqlc.arg(depart_kind)::text = 'expired'
+             AND COALESCE((SELECT COUNT(*) FROM pub_contract_bids b WHERE b.contract_id = s.contract_id), 0) > 0
+             AND COALESCE((SELECT MAX(b.amount) FROM pub_contract_bids b WHERE b.contract_id = s.contract_id), 0) > 0
+             AND NOT (COALESCE(s.abyssal_lines, 1) > 1 OR COALESCE(s.other_lines, 0) > 0 OR COALESCE(s.wanted_lines, 0) > 0)
+        THEN COALESCE(s.final_price, (SELECT MAX(b.amount) FROM pub_contract_bids b WHERE b.contract_id = s.contract_id))
+        ELSE s.final_price
+    END
 WHERE s.contract_id = ANY(sqlc.arg(contract_ids)::bigint[])
   AND s.departed_at IS NULL;
 
@@ -1260,6 +1278,19 @@ WITH best_sighting AS (
           OR (s.contract_type = 'auction' AND s.depart_kind = 'expired'
               AND COALESCE(s.top_bid, 0) > 0 AND COALESCE(s.bid_count, 0) > 0)
       )
+      AND NOT (
+          (s.sold_at IS NOT NULL OR (s.contract_type = 'auction' AND s.depart_kind = 'expired'
+              AND COALESCE(s.top_bid, 0) > 0 AND COALESCE(s.bid_count, 0) > 0))
+          AND (
+              COALESCE(s.abyssal_lines, 1) > 1
+              OR COALESCE(s.other_lines, 0) > 0
+              OR COALESCE(s.wanted_lines, 0) > 0
+              OR EXISTS (
+                  SELECT 1 FROM abyssal_sightings dup
+                  WHERE dup.contract_id = s.contract_id AND dup.item_id <> s.item_id
+              )
+          )
+      )
     ORDER BY
         a.item_id,
         (s.sold_at IS NOT NULL OR (s.contract_type = 'auction' AND s.depart_kind = 'expired'
@@ -1278,10 +1309,12 @@ WITH best_sighting AS (
 SELECT
     a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.score, a.est_value, a.primary_abs,
     a.ladder_value, a.attributes, a.scored_at, s.est_value_at_seen,
-    (CASE WHEN s.contract_type = 'auction' THEN COALESCE(s.top_bid, 0) ELSE s.price END)::double precision AS price,
+    COALESCE(s.final_price, CASE WHEN s.contract_type = 'auction' THEN COALESCE(s.top_bid, 0) ELSE s.price END)::double precision AS price,
     s.departed_at,
     COALESCE(CASE WHEN s.depart_kind = 'vanished' AND s.sale_probe_status = 200 THEN '' ELSE s.depart_kind END, '')::text AS depart_kind,
     s.sold_at,
+    COALESCE(s.sold_provenance, '')::text AS sold_provenance,
+    s.sale_probe_status,
     (s.contract_type = 'auction' AND s.depart_kind = 'expired' AND COALESCE(s.top_bid, 0) > 0 AND COALESCE(s.bid_count, 0) > 0)::bool AS auction_sold,
     s.first_seen_at, s.last_seen_at, s.date_expired,
     b.group_name,
@@ -1564,11 +1597,81 @@ ORDER BY tm.mutated_type_id, tm.family, tm.attribute_id, ta.value;
 -- A finished contract seen on the public crawl: its abyssal
 -- sightings become confirmed sales (schema 070).
 -- name: MarkAbyssalSightingsSold :exec
-UPDATE abyssal_sightings SET sold_at = sqlc.arg(sold_at)::timestamptz,
-    sale_probed_at = COALESCE(sale_probed_at, sqlc.arg(sold_at)::timestamptz)
-WHERE contract_id = sqlc.arg(contract_id)::bigint
+UPDATE abyssal_sightings s SET sold_at = sqlc.arg(sold_at)::timestamptz,
+    final_price = CASE
+        WHEN NOT (COALESCE(s.abyssal_lines, 1) > 1 OR COALESCE(s.other_lines, 0) > 0 OR COALESCE(s.wanted_lines, 0) > 0)
+             AND (SELECT COUNT(*) FROM abyssal_sightings s2 WHERE s2.contract_id = s.contract_id) = 1
+        THEN COALESCE(s.final_price, s.price)
+        ELSE s.final_price
+    END,
+    sale_probed_at = COALESCE(s.sale_probed_at, sqlc.arg(probed_at)::timestamptz),
+    sale_probe_status = sqlc.arg(status)::bigint,
+    sold_provenance = sqlc.arg(provenance)::text
+WHERE s.contract_id = sqlc.arg(contract_id)::bigint
+  AND s.contract_type = 'item_exchange'
+  AND s.sold_at IS NULL
+  AND NOT (COALESCE(s.abyssal_lines, 1) > 1 OR COALESCE(s.other_lines, 0) > 0 OR COALESCE(s.wanted_lines, 0) > 0)
+  AND (SELECT COUNT(*) FROM abyssal_sightings s2 WHERE s2.contract_id = s.contract_id) = 1;
+
+-- Canary counts for 403 body parsing over a recent window so any CCP
+-- rewording of the accepted error body is noticed immediately.
+-- name: GetAbyssalSaleProbeCanary :one
+SELECT
+    COUNT(DISTINCT contract_id) FILTER (WHERE sale_probe_status = 403 AND sold_provenance = 'esi_403_accepted')::bigint AS accepted_403,
+    COUNT(DISTINCT contract_id) FILTER (WHERE sale_probe_status = 403)::bigint AS total_403,
+    COUNT(DISTINCT contract_id) FILTER (WHERE sold_provenance = 'esi_204')::bigint AS confirmed_204,
+    COUNT(DISTINCT contract_id) FILTER (WHERE sale_probe_status = 404)::bigint AS probed_404
+FROM abyssal_sightings
+WHERE sale_probed_at >= sqlc.arg(since)::timestamptz
   AND contract_type = 'item_exchange'
-  AND sold_at IS NULL;
+  AND NOT (COALESCE(abyssal_lines, 1) > 1 OR COALESCE(other_lines, 0) > 0 OR COALESCE(wanted_lines, 0) > 0);
+
+-- Single-module sighting label counts for before/after model reporting.
+-- name: GetAbyssalLabelCounts :one
+WITH single_mod AS (
+    SELECT s.item_id, s.contract_id, s.contract_type, s.depart_kind, s.sold_at,
+           s.sold_provenance, s.sale_probe_status, s.top_bid, s.bid_count,
+           s.price, s.first_seen_at,
+           (s.contract_type = 'item_exchange' AND s.depart_kind = 'vanished' AND s.sold_at IS NULL AND EXISTS (
+               SELECT 1 FROM abyssal_sightings r
+               WHERE r.item_id = s.item_id
+                 AND r.contract_id <> s.contract_id
+                 AND r.first_seen_at >= s.first_seen_at
+                 AND r.price > 0
+                 AND r.price < s.price
+           )) AS relisted_cheaper
+    FROM abyssal_sightings s
+    WHERE COALESCE(s.abyssal_lines, 1) = 1
+      AND COALESCE(s.other_lines, 0) = 0
+      AND COALESCE(s.wanted_lines, 0) = 0
+)
+SELECT
+    COUNT(*) FILTER (WHERE sold_at IS NOT NULL AND sold_provenance = 'esi_204')::bigint AS sold_esi_204,
+    COUNT(*) FILTER (WHERE sold_at IS NOT NULL AND sold_provenance = 'esi_403_accepted')::bigint AS sold_esi_403_accepted,
+    COUNT(*) FILTER (WHERE contract_type = 'auction' AND depart_kind = 'expired'
+        AND COALESCE(top_bid, 0) > 0 AND COALESCE(bid_count, 0) > 0)::bigint AS sold_auction_bid,
+    COUNT(*) FILTER (WHERE sold_at IS NULL AND contract_type = 'item_exchange' AND depart_kind = 'expired')::bigint AS expired,
+    COUNT(*) FILTER (WHERE sold_at IS NULL AND depart_kind = 'vanished' AND sale_probe_status = 404)::bigint AS deleted_404,
+    COUNT(*) FILTER (WHERE sold_at IS NULL AND depart_kind = 'vanished'
+        AND COALESCE(sale_probe_status, 0) NOT IN (200, 404) AND NOT relisted_cheaper)::bigint AS vanished_unknown,
+    COUNT(*) FILTER (WHERE relisted_cheaper)::bigint AS relisted_cheaper
+FROM single_mod;
+
+-- Historical departed single-module item exchange contracts that settled 403,
+-- newest departure first, for the one-time off-box backfill export.
+-- name: ListAbyssal403BackfillCandidates :many
+SELECT contract_id, MAX(departed_at)::timestamptz AS departed_at, MAX(price)::double precision AS price
+FROM abyssal_sightings
+WHERE depart_kind = 'vanished'
+  AND contract_type = 'item_exchange'
+  AND sale_probe_status = 403
+  AND sold_at IS NULL
+  AND COALESCE(abyssal_lines, 1) = 1
+  AND COALESCE(other_lines, 0) = 0
+  AND COALESCE(wanted_lines, 0) = 0
+GROUP BY contract_id
+HAVING COUNT(*) = 1
+ORDER BY MAX(departed_at) DESC;
 
 -- The exchange listings that left early and were never asked
 -- whether they sold, newest departure first, within the window
@@ -1580,7 +1683,9 @@ WHERE depart_kind = 'vanished'
   AND sale_probed_at IS NULL
   AND contract_type = 'item_exchange'
   AND departed_at > sqlc.arg(since)::timestamptz
+  AND NOT (COALESCE(abyssal_lines, 1) > 1 OR COALESCE(other_lines, 0) > 0 OR COALESCE(wanted_lines, 0) > 0)
 GROUP BY contract_id
+HAVING COUNT(*) = 1
 ORDER BY MAX(departed_at) DESC
 LIMIT sqlc.arg(max_rows)::bigint;
 

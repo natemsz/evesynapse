@@ -88,16 +88,18 @@ type similarListedItem struct {
 }
 
 type abyssalMarketInsp struct {
-	ItemID        int64
-	TypeID        int64
-	Name          string
-	ItemHref      string
-	Panel         *abyssalPanel
-	Listed        bool
-	ContractHref  string
-	AskText       string
-	SimilarHref   string
-	SimilarListed []similarListedItem
+	ItemID          int64
+	TypeID          int64
+	Name            string
+	ItemHref        string
+	Panel           *abyssalPanel
+	Listed          bool
+	ContractHref    string
+	AskText         string
+	BundleTotalText string
+	EstAgeNote      string
+	SimilarHref     string
+	SimilarListed   []similarListedItem
 }
 
 type abyssalMarketChip struct {
@@ -115,6 +117,7 @@ type abyssalMarketView struct {
 	EstMin         string
 	EstMax         string
 	ListedMode     string
+	ExcludeMulti   bool
 	Sort           string
 	Families       []familyOption
 	Sizes          []string
@@ -143,11 +146,11 @@ type abyssalMarketView struct {
 func (app *mod) handleAbyssalMarketplace(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PublicShell(ctx)}
-	data.AbyssalMarket = app.buildAbyssalMarketView(ctx, r.URL.Query(), time.Now().UTC())
+	data.AbyssalMarket = app.buildAbyssalMarketView(ctx, r, r.URL.Query(), time.Now().UTC())
 	app.deps.Render(ctx, w, http.StatusOK, "abyssal_marketplace.html", data)
 }
 
-func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now time.Time) *abyssalMarketView {
+func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q url.Values, now time.Time) *abyssalMarketView {
 	v := &abyssalMarketView{
 		Family:     strings.TrimSpace(q.Get("family")),
 		ModuleSize: strings.TrimSpace(q.Get("module_size")),
@@ -157,8 +160,8 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 		ScoreMin:   strings.TrimSpace(q.Get("score_min")),
 		EstMin:     strings.TrimSpace(q.Get("est_min")),
 		EstMax:     strings.TrimSpace(q.Get("est_max")),
-		ListedMode: "all",
-		Sort:       "score",
+		ListedMode: "listed",
+		Sort:       "newest",
 		Depth:      1,
 		ClearHref:  "/market/abyssal/",
 	}
@@ -171,8 +174,11 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 		}
 	}
 	switch q.Get("status") {
-	case "listed", "unlisted":
+	case "all", "listed", "unlisted":
 		v.ListedMode = q.Get("status")
+	}
+	if bm := q.Get("exclude_multi"); bm == "1" || bm == "true" || bm == "on" {
+		v.ExcludeMulti = true
 	}
 	switch q.Get("sort") {
 	case "score", "est_desc", "price_asc", "deal", "newest":
@@ -204,11 +210,11 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 	v.SlidersOpen = v.HasRollBands || (v.Family != "" && (len(v.Sizes) == 0 || v.ModuleSize != "" || v.SourceQ != ""))
 
 	sortChoices := []struct{ val, label string }{
+		{"newest", "Newest first"},
 		{"score", "Roll score"},
 		{"est_desc", "Highest estimate"},
 		{"price_asc", "Lowest ask price"},
 		{"deal", "Best deal vs estimate"},
-		{"newest", "Recently seen"},
 	}
 	for _, sc := range sortChoices {
 		v.Sorts = append(v.Sorts, abyssalMarketSortOpt{Value: sc.val, Label: sc.label, Selected: v.Sort == sc.val})
@@ -247,12 +253,12 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 	}
 
 	for _, st := range []struct{ val, label string }{
-		{"all", "All rolls"},
-		{"listed", "Listed now"},
-		{"unlisted", "Off market"},
+		{"listed", "Active"},
+		{"all", "All"},
+		{"unlisted", "Off-market"},
 	} {
 		val := st.val
-		if val == "all" {
+		if val == "listed" {
 			val = ""
 		}
 		v.StatusTabs = append(v.StatusTabs, abyssalMarketTab{
@@ -296,6 +302,12 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
 			Label:      "Base: " + v.SourceQ,
 			RemoveHref: buildHref(map[string]string{"source_q": "", "page": "", "pick": ""}),
+		})
+	}
+	if v.ExcludeMulti {
+		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
+			Label:      "Exclude multi-item",
+			RemoveHref: buildHref(map[string]string{"exclude_multi": "", "page": "", "pick": ""}),
 		})
 	}
 	if v.ScoreMin != "" {
@@ -425,6 +437,7 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 		EstMin:          estMin,
 		EstMax:          estMax,
 		ListedMode:      v.ListedMode,
+		ExcludeMulti:    v.ExcludeMulti,
 		NowAt:           now,
 		RollBands:       rollBands,
 	})
@@ -453,6 +466,7 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 		EstMin:          estMin,
 		EstMax:          estMax,
 		ListedMode:      v.ListedMode,
+		ExcludeMulti:    v.ExcludeMulti,
 		RollBands:       rollBands,
 		SortBy:          v.Sort,
 		PageLimit:       abyssalMarketPerPage,
@@ -520,7 +534,10 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 			row.ContractHref = fmt.Sprintf("/contracts/search/%d/", r.OpenContractID)
 			switch {
 			case r.OpenBundle:
-				row.AskKind = "In bundle"
+				// Leave AskText empty so the Market status column does not
+				// duplicate the Our estimate column or look like an ask price.
+				// The module's own TrueValue estimate is already shown in EstText.
+				row.AskKind = "Part of a bundle"
 			case r.OpenBarterUnpriced:
 				row.AskKind = "Barter"
 			default:
@@ -565,6 +582,7 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 
 	if pickID > 0 {
 		if ab, err := app.queries.GetAbyssalItem(ctx, pickID); err == nil {
+			app.deps.RequestAbyssalRescore(ctx, r, ab)
 			v.Depth = 2
 			name := app.deps.TypeNameOrID(ctx, ab.TypeID)
 			insp := &abyssalMarketInsp{
@@ -585,13 +603,24 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, q url.Values, now ti
 				}
 				insp.SimilarHref = "/contracts/search/?" + sq.Encode()
 			}
+			if ab.ScoredAt.Valid && now.Sub(ab.ScoredAt.Time) >= 3*time.Hour {
+				note := "Estimated " + app.deps.AgeText(ab.ScoredAt.Time)
+				if ab.RescoreRequestedAt.Valid {
+					note += " (refresh queued)"
+				}
+				insp.EstAgeNote = note
+			}
 			if listings, err := app.queries.ListAbyssalItemListings(ctx, ab.ItemID); err == nil {
 				for _, l := range listings {
 					if !l.DepartedAt.Valid && l.Stored {
 						insp.Listed = true
 						insp.ContractHref = fmt.Sprintf("/contracts/search/%d/", l.ContractID)
 						if l.Price > 0 {
-							insp.AskText = esi.FormatISK(l.Price) + " ISK"
+							if l.IsBundle {
+								insp.BundleTotalText = esi.FormatISK(l.Price) + " ISK"
+							} else {
+								insp.AskText = esi.FormatISK(l.Price) + " ISK"
+							}
 						}
 						break
 					}

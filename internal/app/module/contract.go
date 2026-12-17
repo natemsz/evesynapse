@@ -1372,6 +1372,10 @@ type Deps interface {
 	PickCharacter(ctx context.Context, r *http.Request, path string) ([]db.Character, db.Character, []CharLink, error)
 	Render(ctx context.Context, w http.ResponseWriter, status int, page string, data any)
 	AnonPages() func(http.Handler) http.Handler
+	// RequestAbyssalRescore queues a stale viewed abyssal item for
+	// high-priority rescoring without blocking page load, skipping
+	// crawlers and applying an isolated anonymous rate limit.
+	RequestAbyssalRescore(ctx context.Context, r *http.Request, ab db.AbyssalItem) bool
 	// AnonSim is the tighter per-address allowance for pages whose
 	// result can be large (the simulator, the build planner).
 	AnonSim() func(http.Handler) http.Handler

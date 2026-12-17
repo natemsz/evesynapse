@@ -44,6 +44,8 @@ type abyssalItemView struct {
 	LastAsk   *abyssalListing
 	// FirstSeen and LastSeen word the item's time in the corpus.
 	FirstSeen, LastSeen string
+	// EstAgeNote is shown when the stored estimate is older than 3 hours.
+	EstAgeNote string
 	// CreatedByID and CreatedByName name the pilot who mutated the item.
 	CreatedByID   int64
 	CreatedByName string
@@ -124,7 +126,7 @@ func (app *mod) handleAbyssalItem(w http.ResponseWriter, r *http.Request) {
 		app.deps.Render(ctx, w, http.StatusNotFound, "abyssal_item.html", data)
 		return
 	}
-	view, ok := app.buildAbyssalItemView(ctx, id, time.Now().UTC())
+	view, ok := app.buildAbyssalItemView(ctx, r, id, time.Now().UTC())
 	if ok {
 		if userID := app.deps.UserID(ctx); userID > 0 {
 			view.SignedIn = true
@@ -146,11 +148,20 @@ func (app *mod) handleAbyssalItem(w http.ResponseWriter, r *http.Request) {
 
 // buildAbyssalItemView reads one rolled item's stored rows: ok is false
 // when the corpus has no such item.
-func (app *mod) buildAbyssalItemView(ctx context.Context, itemID int64, now time.Time) (*abyssalItemView, bool) {
+func (app *mod) buildAbyssalItemView(ctx context.Context, r *http.Request, itemID int64, now time.Time) (*abyssalItemView, bool) {
 	view := &abyssalItemView{ItemID: itemID}
 	ab, err := app.queries.GetAbyssalItem(ctx, itemID)
 	if err != nil {
 		return view, false
+	}
+	queued := app.deps.RequestAbyssalRescore(ctx, r, ab)
+	if ab.ScoredAt.Valid && now.Sub(ab.ScoredAt.Time) >= 3*time.Hour {
+		age := app.deps.AgeText(ab.ScoredAt.Time)
+		if queued || ab.RescoreRequestedAt.Valid {
+			view.EstAgeNote = "Estimated " + age + " (refresh queued)"
+		} else {
+			view.EstAgeNote = "Estimated " + age
+		}
 	}
 	view.Found = true
 	view.TypeID = ab.TypeID

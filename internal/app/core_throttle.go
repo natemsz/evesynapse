@@ -28,11 +28,13 @@ import (
 // simulator, which runs the fitting engine on every edit: a burst of
 // 30, then one a second.
 const (
-	anonPagesPerMinute     = 120
-	anonPagesBurst         = 60
-	anonSimPerMinute       = 60
-	anonSimBurst           = 30
-	anonThrottleMaxClients = 16384
+	anonPagesPerMinute       = 120
+	anonPagesBurst           = 60
+	anonSimPerMinute         = 60
+	anonSimBurst             = 30
+	anonAbyssalViewPerMinute = 12
+	anonAbyssalViewBurst     = 6
+	anonThrottleMaxClients   = 16384
 )
 
 // anonThrottle is a token bucket per client address.
@@ -232,6 +234,15 @@ func (app *Application) anonThrottles() (pages, sim *anonThrottle) {
 	app.anonThrottleOnce.Do(func() {
 		app.anonPageThrottle = newAnonThrottle(anonPagesPerMinute, anonPagesBurst)
 		app.anonSimThrottle = newAnonThrottle(anonSimPerMinute, anonSimBurst)
+		app.anonAbyssalViewThrottle = newAnonThrottle(anonAbyssalViewPerMinute, anonAbyssalViewBurst)
 	})
 	return app.anonPageThrottle, app.anonSimThrottle
+}
+
+// abyssalViewThrottle returns the isolated per-IP token bucket for
+// anonymous abyssal view-triggered repricing. It never shares or
+// consumes appraisal, page, or simulator rate limits.
+func (app *Application) abyssalViewThrottle() *anonThrottle {
+	app.anonThrottles()
+	return app.anonAbyssalViewThrottle
 }

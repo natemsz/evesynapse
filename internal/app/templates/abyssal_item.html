@@ -33,6 +33,8 @@
     <span class="l-stat-label">Our estimate</span>
     {{if .HasEstimate}}<span class="cd-ask-fig">{{.Estimate}} <small>ISK</small></span>
     {{if .HasRange}}<span class="cd-figsub">Likely {{.EstLow}} to {{.EstHigh}} ISK</span>{{end}}
+    {{if and $v.EstAgeNote (not .ModelStats)}}<span class="cd-figsub">{{$v.EstAgeNote}}</span>{{end}}
+    {{template "abyssal-model-stats" .ModelStats}}
     {{else}}<span class="cd-figsub">{{if .NoEstimate}}{{.NoEstimate}}{{else}}Not estimated yet.{{end}}</span>{{end}}
   </div>
   {{end}}
@@ -121,7 +123,6 @@
     {{if .HasEstimate}}<p class="cd-abest">{{template "abyssal-howto" "Our estimate"}}: <strong>{{.Estimate}} ISK</strong>{{if .HasRange}}<span class="muted"> · likely {{.EstLow}} to {{.EstHigh}} ISK</span>{{end}}{{if .BasisLabel}}<span class="cd-abbasis">{{.BasisLabel}}</span>{{end}}</p>{{end}}
     {{if .CapNote}}<p class="cd-abcap">{{.CapNote}}</p>{{end}}
     {{if .Recreation}}<p class="muted">{{.Recreation}}</p>{{end}}
-    {{if .Accuracy}}<p class="muted">{{.Accuracy}}</p>{{end}}
     {{if .ContextPrice}}<p class="muted">The unmutated module prices at {{.ContextPrice}} ISK ({{.ContextTier}}), shown for context.</p>{{end}}
   </div>
 </section>

@@ -598,6 +598,21 @@ func (app *Application) buildAdminSystem(ctx context.Context, rangeKey string) *
 		v.DBBloatRows = dbh.TopBloat
 	}
 
+	b.queries++
+	if abAge, err := app.queries.GetAbyssalOffMarketAgeCounts(ctx, time.Now().UTC()); err == nil {
+		v.DBHealthRows = append(v.DBHealthRows, systemFactRow{
+			Label: "Off-market abyssals by estimate age",
+			Value: fmt.Sprintf("<24h: %s | 1-7d: %s | 7-30d: %s | >30d: %s",
+				esi.FormatInt(abAge.Under24h),
+				esi.FormatInt(abAge.Age1dTo7d),
+				esi.FormatInt(abAge.Age7dTo30d),
+				esi.FormatInt(abAge.Over30d)),
+			Detail: fmt.Sprintf("%s unscored, %s view-triggered in queue",
+				esi.FormatInt(abAge.Unscored),
+				esi.FormatInt(abAge.ViewQueued)),
+		})
+	}
+
 	v.Cost = fmt.Sprintf("System tab: %d queries, %d ms to build.", b.queries, time.Since(b.started).Milliseconds())
 	return v
 }

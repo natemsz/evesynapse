@@ -10,3 +10,21 @@
 <span class="ab-howto-step"><b>4. Cap it at making another.</b> Never more than the expected cost of rolling one at least this good on the cheapest reachable base module and mutaplasmid, after reselling the misses.</span>
 <span class="ab-howto-math">value = min(stat model or ladder × market factor, recreation cost)</span>
 </span></span>{{end}}
+
+{{/* Canonical model confidence, bias, median error, training data, and
+     holdout tooltip (hover, focus, or tap). Rendered identically in the
+     marketplace inspector and on the item page from one stored fit row. */}}
+{{define "abyssal-model-stats"}}{{with .}}
+<div class="ab-mstats">
+  <div class="ab-mstats-conf">
+    <span class="ab-mstats-lbl">Confidence</span>
+    <span class="ab-howto ab-conf-badge ab-conf-{{.ConfidenceTier}}" tabindex="0">{{.ConfidenceLine}}<span class="ab-howto-tip" role="tooltip"><strong>How we checked this model</strong><span class="ab-howto-step">{{.HoldoutTooltip}}</span></span></span>
+  </div>
+  <dl class="ab-mstats-kv">
+    <div><dt>Median error</dt><dd>{{.ErrorText}}</dd></div>
+    <div><dt>Bias</dt><dd>{{.BiasText}}</dd></div>
+    <div><dt>Training data</dt><dd>{{.TrainingText}}</dd></div>
+  </dl>
+  {{if or .TrainedText .ScoredText}}<div class="ab-mstats-times">{{if .TrainedText}}<span>{{.TrainedText}}</span>{{end}}{{if and .TrainedText .ScoredText}}<span aria-hidden="true"> · </span>{{end}}{{if .ScoredText}}<span>{{.ScoredText}}</span>{{end}}</div>{{end}}
+</div>
+{{end}}{{end}}

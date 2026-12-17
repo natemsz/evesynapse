@@ -20,7 +20,7 @@
 </div>
 
 <form method="get" action="/market/abyssal/" class="l-panel l-focus abm-form" data-ab-roll-form data-ab-unlock="family">
-  {{if ne .ListedMode "all"}}<input type="hidden" name="status" value="{{.ListedMode}}">{{end}}
+  {{if ne .ListedMode "listed"}}<input type="hidden" name="status" value="{{.ListedMode}}">{{end}}
   <div class="abm-filters">
     <label class="abm-f-wide"><small>Module category</small>
       <select name="family">
@@ -28,21 +28,21 @@
         {{$g := ""}}{{range .Families}}{{if ne .Group $g}}{{if $g}}</optgroup>{{end}}{{if .Group}}<optgroup label="{{.Group}}">{{end}}{{$g = .Group}}{{end}}<option value="{{.Slug}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}{{if $g}}</optgroup>{{end}}
       </select>
     </label>
-    <label data-ab-size-wrap{{if not .Sizes}} hidden{{end}}><small>Size</small>
+    <label class="abm-f-sm" data-ab-size-wrap{{if not .Sizes}} hidden{{end}}><small>Size</small>
       <select name="module_size">
         <option value="">Any size</option>
         {{range .Sizes}}<option value="{{.}}"{{if eq $v.ModuleSize .}} selected{{end}}>{{.}}</option>{{end}}
       </select>
     </label>
-    <label data-ab-meta-group-wrap{{if not .MetaGroups}} hidden{{end}}><small>Meta group</small>
+    <label class="abm-f-md" data-ab-meta-group-wrap{{if not .MetaGroups}} hidden{{end}}><small>Meta group</small>
       <select name="meta_group">
         <option value="">All meta groups</option>
         {{range .MetaGroups}}<option value="{{.Slug}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
       </select>
     </label>
-    <label data-ab-meta-level-wrap{{if not .MetaLevels}} hidden{{end}}><small>Meta level</small>
+    <label class="abm-f-sm" data-ab-meta-level-wrap{{if not .MetaLevels}} hidden{{end}}><small>Meta level</small>
       <select name="meta_level">
-        <option value="">Any meta level</option>
+        <option value="">Any level</option>
         {{range .MetaLevels}}<option value="{{.}}"{{if eq $v.MetaLevel .}} selected{{end}}>Meta {{.}}</option>{{end}}
       </select>
     </label>
@@ -52,23 +52,25 @@
         {{range .SourceMods}}<option value="{{.}}"{{if eq $v.SourceQ .}} selected{{end}}>{{.}}</option>{{end}}
       </select>
     </label>
-    <label><small>Min roll score</small>
+    <span class="abm-row-break" aria-hidden="true"></span>
+    <label class="abm-f-sm"><small>Min score</small>
       <select name="score_min">
         {{range .ScoreOpts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
       </select>
     </label>
-    <label><small>Est. min ISK</small>
+    <label class="abm-f-num"><small>Est. min ISK</small>
       <input type="text" name="est_min" value="{{.EstMin}}" inputmode="numeric" placeholder="e.g. 100m" data-isk>
     </label>
-    <label><small>Est. max ISK</small>
+    <label class="abm-f-num"><small>Est. max ISK</small>
       <input type="text" name="est_max" value="{{.EstMax}}" inputmode="numeric" placeholder="e.g. 2b" data-isk>
     </label>
-    <label><small>Sort by</small>
+    <label class="abm-f-md"><small>Sort by</small>
       <select name="sort" data-autosubmit>
         {{range .Sorts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
       </select>
     </label>
-    <button class="btn abm-submit" type="submit">Apply filters</button>
+    <label class="abm-f-check"><input type="checkbox" name="exclude_multi" value="1"{{if .ExcludeMulti}} checked{{end}} data-autosubmit><span>Exclude multi-item</span></label>
+    <button class="btn abm-submit" type="submit">Apply</button>
   </div>
 
   {{if .RollSliders}}
@@ -175,7 +177,7 @@
   </div>
   {{template "pager" .Pager}}
   {{else}}
-  <p class="prose abm-empty">No rolled abyssal items match these filters. Try widening the roll bands, roll score, or switching status to All rolls.</p>
+  <p class="prose abm-empty">No rolled abyssal items match these filters. Try widening the roll bands, roll score, or switching status to All.</p>
   {{end}}
 </section>
 
@@ -195,12 +197,13 @@
       <span class="l-stat-label">{{template "abyssal-howto" "Our estimate"}}</span>
       {{if .HasScore}}<span class="cs-gchip">Roll {{.ScoreText}}</span>{{end}}
     </div>
-    {{if .HasEstimate}}<span class="abm-estval">{{.Estimate}} ISK</span>{{if .HasRange}}<span class="muted">Likely {{.EstLow}} to {{.EstHigh}} ISK</span>{{end}}{{if .BasisLabel}}<span class="cd-abbasis">{{.BasisLabel}}</span>{{end}}{{else}}<span class="muted">Not estimated yet</span>{{end}}
+    {{if .HasEstimate}}<span class="abm-estval">{{.Estimate}} ISK</span>{{if .HasRange}}<span class="muted">Likely {{.EstLow}} to {{.EstHigh}} ISK</span>{{end}}{{if .BasisLabel}}<span class="cd-abbasis">{{.BasisLabel}}</span>{{end}}{{template "abyssal-model-stats" .ModelStats}}{{else}}<span class="muted">Not estimated yet</span>{{end}}
   </div>
   {{end}}
+  {{if and .EstAgeNote (or (not .Panel) (not .Panel.ModelStats))}}<p class="muted small">{{.EstAgeNote}}</p>{{end}}
   <div class="cd-actions abm-insp-act">
     {{if .Listed}}
-    <a class="btn" href="{{.ContractHref}}">Open contract{{if .AskText}} ({{.AskText}}){{end}}</a>
+    <a class="btn" href="{{.ContractHref}}">Open contract{{if .BundleTotalText}} (bundle total {{.BundleTotalText}}){{else if .AskText}} ({{.AskText}}){{end}}</a>
     <a class="btn btn-quiet" href="{{.ItemHref}}">Full item page</a>
     {{else}}
     <a class="btn" href="{{.ItemHref}}">Full item page</a>

@@ -95,6 +95,44 @@
 .an-sw-muted { background: var(--muted-2); fill: var(--muted-2); }
 .an-sw-free { background: transparent; box-shadow: inset 0 0 0 1px var(--muted); fill: transparent; }
 
+/* Worker cycle series: one hue per worker, rotated off the
+   scheme accent so the four stay apart in every scheme. The
+   generic series tokens cannot do this: under a scheme --gold
+   and --success are the same colour, which drew Characters and
+   Market identically, with Contracts' danger pink beside them.
+   Vision modes take the retuned status palette instead. */
+:root {
+  --an-w-main: var(--accent);
+  --an-w-characters: var(--kept);
+  --an-w-characters: oklch(from var(--accent) 0.78 0.14 calc(h + 110));
+  --an-w-market: var(--k-shield);
+  --an-w-market: oklch(from var(--accent) 0.78 0.14 calc(h + 200));
+  --an-w-contracts: var(--unverified);
+  --an-w-contracts: oklch(from var(--accent) 0.78 0.14 calc(h + 290));
+  --an-ph-1: oklch(from var(--accent) 0.78 0.14 calc(h + 60));
+  --an-ph-2: oklch(from var(--accent) 0.78 0.14 calc(h + 120));
+  --an-ph-3: oklch(from var(--accent) 0.78 0.14 calc(h + 180));
+  --an-ph-4: oklch(from var(--accent) 0.78 0.14 calc(h + 240));
+}
+html[data-vision] {
+  --an-w-main: var(--v-info); --an-w-characters: var(--v-good);
+  --an-w-market: var(--v-warn); --an-w-contracts: var(--v-bad);
+  --an-ph-1: var(--v-good); --an-ph-2: var(--v-warn);
+  --an-ph-3: var(--v-info); --an-ph-4: var(--v-bad);
+}
+.an-line-main { stroke: var(--an-w-main); stroke-width: 1.7; fill: none; }
+.an-line-main-fill { fill: var(--an-w-main); fill-opacity: .16; stroke: none; }
+.an-line-characters { stroke: var(--an-w-characters); stroke-width: 1.7; fill: none; }
+.an-line-characters-fill { fill: var(--an-w-characters); fill-opacity: .16; stroke: none; }
+.an-line-market { stroke: var(--an-w-market); stroke-width: 1.7; fill: none; }
+.an-line-market-fill { fill: var(--an-w-market); fill-opacity: .16; stroke: none; }
+.an-line-contracts { stroke: var(--an-w-contracts); stroke-width: 1.7; fill: none; }
+.an-line-contracts-fill { fill: var(--an-w-contracts); fill-opacity: .14; stroke: none; }
+.an-sw-main { background: var(--an-w-main); fill: var(--an-w-main); }
+.an-sw-characters { background: var(--an-w-characters); fill: var(--an-w-characters); }
+.an-sw-market { background: var(--an-w-market); fill: var(--an-w-market); }
+.an-sw-contracts { background: var(--an-w-contracts); fill: var(--an-w-contracts); }
+
 .an-key {
   display: inline-block;
   width: 0.6rem;
@@ -160,10 +198,10 @@ a.an-mini-main:hover { color: var(--accent); }
 /* Phase bar segments and their legend swatches: background
    tints the HTML swatch, fill tints the SVG segment rect. */
 .an-ph-public { background: var(--accent); fill: var(--accent); }
-.an-ph-warming { background: var(--success); fill: var(--success); }
-.an-ph-truevalues { background: var(--muted); fill: var(--muted); }
-.an-ph-intel { background: var(--gold); fill: var(--gold); }
-.an-ph-swarm { background: var(--note); fill: var(--note); }
+.an-ph-warming { background: var(--an-ph-1, var(--kept)); fill: var(--an-ph-1, var(--kept)); }
+.an-ph-truevalues { background: var(--an-ph-2, var(--unverified)); fill: var(--an-ph-2, var(--unverified)); }
+.an-ph-intel { background: var(--an-ph-3, var(--k-shield)); fill: var(--an-ph-3, var(--k-shield)); }
+.an-ph-swarm { background: var(--an-ph-4, var(--k-calibration)); fill: var(--an-ph-4, var(--k-calibration)); }
 .an-ph-other { background: var(--muted-2); fill: var(--muted-2); }
 
 /* Notices tab (notices.go): the publish form, its editor beside the

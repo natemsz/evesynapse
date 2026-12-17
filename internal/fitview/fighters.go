@@ -466,7 +466,7 @@ func fighterTubeStats(res *fit.Result, snap *fit.Snapshot, t fit.FighterTube) []
 		} else if on[fit.FighterAbilityEvasive] && eff[fit.AttrFighterEvasiveSigBonus] != 0 {
 			sigVal = FitFmt0(sig*(1+eff[fit.AttrFighterEvasiveSigBonus]/100)) + " m (evading)"
 		}
-		add("Sig", sigVal, FitTipClass(sig, base[fit.AttrSignatureRadius], false), "targeting")
+		add("Sig", sigVal, FitTipClass(sig, base[fit.AttrSignatureRadius], false), "signature")
 	}
 	if ehp := fighterShieldEHP(eff); ehp > 0 {
 		add("Shield EHP", FitFmt0(ehp)+"/ea", "", "shield")

@@ -20,6 +20,7 @@ const (
 	KindCapacitor     = "capacitor"
 	KindTargeting     = "targeting"
 	KindNavigation    = "navigation"
+	KindSignature     = "signature"
 	KindWeapon        = "weapon"
 	KindDrones        = "drones"
 	KindFitting       = "fitting"
@@ -43,7 +44,7 @@ const (
 // Kinds lists every kind, in the order base.html defines its glyphs.
 var Kinds = []string{
 	KindShield, KindArmor, KindStructure, KindBonus, KindShieldBoost, KindRepair,
-	KindCapacitor, KindTargeting, KindNavigation, KindWeapon, KindDrones, KindFitting,
+	KindCapacitor, KindTargeting, KindNavigation, KindSignature, KindWeapon, KindDrones, KindFitting,
 	KindCPU, KindPowergrid, KindCalibration, KindOptimal, KindFalloff, KindTracking,
 	KindTime, KindHeat, KindSkill, KindEwar, KindCharge, KindMeta, KindRestrict, KindMining,
 	KindMiscellaneous,
@@ -57,9 +58,9 @@ var labelKinds = map[string]string{
 	"Neuts": KindCapacitor, "Cap": KindCapacitor, "Capacitor": KindCapacitor, "Cap recharge": KindCapacitor,
 	"Armor HP": KindArmor, "Shield HP": KindShield, "Shield recharge": KindShield,
 	"Armor repair": KindRepair, "Shield boosting": KindShieldBoost,
-	"Boost": KindNavigation, "Strength": KindNavigation, "Signature": KindNavigation,
+	"Boost": KindNavigation, "Strength": KindNavigation, "Signature": KindSignature,
 	"Speed": KindNavigation, "Microwarpdrive": KindNavigation, "Afterburner": KindNavigation,
-	"Evasive": KindNavigation, "Jump": KindNavigation, "Signature on MWD": KindNavigation, "Signature evading": KindNavigation,
+	"Evasive": KindNavigation, "Jump": KindNavigation, "Signature on MWD": KindSignature, "Signature evading": KindSignature,
 	"CPU": KindCPU, "PG": KindPowergrid, "Powergrid": KindPowergrid, "Calibration": KindCalibration,
 	"High slots": KindFitting, "Mid slots": KindFitting, "Low slots": KindFitting,
 	"Turrets": KindFitting, "Launchers": KindFitting,
@@ -84,7 +85,7 @@ var attributeKinds = map[string]string{
 	"fallofMultiplier":        KindFalloff,
 	"trackingSpeedMultiplier": KindTracking,
 	"explosionDelay":          KindOptimal,
-	"aoeCloudSize":            KindNavigation,
+	"aoeCloudSize":            KindSignature,
 	"aoeVelocity":             KindNavigation,
 	// Repairs read as a wrench, shield boosts as a shield with a plus.
 	"armorDamageAmount":             KindRepair,
@@ -150,7 +151,8 @@ var attributeKinds = map[string]string{
 	"speedBoostFactor": KindNavigation, "massAddition": KindNavigation, "agilityBonus": KindNavigation,
 	"agilityMultiplier": KindNavigation, "velocityBonus": KindNavigation, "implantBonusVelocity": KindNavigation,
 	"maxVelocityModifier": KindNavigation, "WarpSBonus": KindNavigation, "shipRoleBonusWarpSpeed": KindNavigation,
-	"signatureRadiusAdd": KindNavigation, "aoeCloudSizeBonus": KindNavigation, "aoeVelocityBonus": KindNavigation,
+	"signatureRadius": KindSignature, "signatureRadiusBonus": KindSignature,
+	"signatureRadiusAdd": KindSignature, "aoeCloudSizeBonus": KindSignature, "aoeVelocityBonus": KindNavigation,
 	"jumpDriveRange": KindNavigation, "jumpDriveConsumptionType": KindNavigation,
 	"jumpDriveConsumptionAmount": KindNavigation, "jumpFatigueMultiplier": KindNavigation,
 	"unfitCapCost": KindCapacitor, "jumpDriveCapacitorNeed": KindCapacitor, "rechargeratebonus": KindCapacitor,
@@ -161,7 +163,7 @@ var attributeKinds = map[string]string{
 	"kineticDamageResistanceBonus": KindBonus, "explosiveDamageResistanceBonus": KindBonus,
 	"passiveThermicDamageResistanceBonus": KindBonus, "passiveKineticDamageResistanceBonus": KindBonus,
 	"refiningYieldMultiplier":     KindMining,
-	"signatureRadiusBonusPercent": KindNavigation, "consumptionQuantityBonusPercentage": KindCharge,
+	"signatureRadiusBonusPercent": KindSignature, "consumptionQuantityBonusPercentage": KindCharge,
 	// Probe scanning.
 	"baseScanRange": KindTargeting, "baseSensorStrength": KindTargeting,
 	"baseMaxScanDeviation": KindTargeting, "rangeFactor": KindTargeting,
@@ -170,7 +172,7 @@ var attributeKinds = map[string]string{
 	"boosterArmorRepairAmountPenalty": KindRepair, "boosterShieldCapacityPenalty": KindShield,
 	"boosterTurretOptimalRangePenalty": KindOptimal, "boosterTurretTrackingPenalty": KindTracking,
 	"boosterTurretFalloffPenalty": KindFalloff, "boosterAOEVelocityPenalty": KindNavigation,
-	"boosterMissileVelocityPenalty": KindOptimal, "boosterMissileAOECloudPenalty": KindNavigation,
+	"boosterMissileVelocityPenalty": KindOptimal, "boosterMissileAOECloudPenalty": KindSignature,
 	"boosterCapacitorCapacityPenalty": KindCapacitor, "boosterMaxVelocityPenalty": KindNavigation,
 }
 
@@ -178,7 +180,7 @@ var attributeKinds = map[string]string{
 // attributes take when they have none of their own: the categories the
 // sheet shows under Miscellaneous that still hold one kind of figure.
 var categoryKinds = map[int64]string{
-	21: KindNavigation, // signature radius and target painters
+	21: KindSignature,  // signature radius and target painters
 	22: KindCapacitor,  // energy neutralizers and transfers
 	25: KindEwar,       // ECM jammers
 	27: KindEwar,       // warp scramblers and disruptors

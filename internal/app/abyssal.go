@@ -1460,10 +1460,52 @@ func abyssalAttributedAsk(a abyssalAttribution) (ask, weight float64, ok bool) {
 	return a.Price - a.OtherValue, 1 - a.OtherValue/a.Price, true
 }
 
-// abyssalAgeHalfLife: a sighting's say halves every 30 days
-// since it was last on the market, so the corpus follows the
-// market's drift while a thin family keeps its history.
-const abyssalAgeHalfLife = 30 * 24 * time.Hour
+// abyssalAgeHalfLife: PR #905 gentle variant 60-day floor so
+// balance patches and meta shifts still decay while thin and
+// high-tier families retain enough training weight.
+const abyssalAgeHalfLife = 60 * 24 * time.Hour
+
+// abyssalLiveCensFracCap bounds partial right-censoring on stale
+// live listings (PR #905 gentle variant).
+const abyssalLiveCensFracCap = 0.35
+
+// abyssalLiveCensFrac returns the partial censoring fraction for a
+// still-live listing that has sat on the market for ageDays.
+func abyssalLiveCensFrac(ageDays float64) float64 {
+	if ageDays <= 7 {
+		return 0
+	}
+	return math.Min(abyssalLiveCensFracCap, (ageDays-7.0)/38.0)
+}
+
+// abyssalRowCensored reports whether a sighting is a confirmed non-sale
+// eligible for Tobit right-censoring: expired listings, relisted-cheaper
+// listings, and confirmed 404/deleted exits. Degraded generic 403s older
+// than the accepted-body window are never censored because many sold.
+func abyssalRowCensored(sold, departed bool, departKind string, saleProbeStatus sql.NullInt64, relistedCheaper bool) bool {
+	if sold {
+		return false
+	}
+	if departed && departKind == "expired" {
+		return true
+	}
+	if relistedCheaper {
+		return true
+	}
+	if departed && departKind == "vanished" && saleProbeStatus.Valid && saleProbeStatus.Int64 == 404 {
+		return true
+	}
+	return false
+}
+
+// abyssalIsMultiItemContract reports whether a stamped sighting comes
+// from a multi-item or swap contract rather than a single-module listing.
+func abyssalIsMultiItemContract(stamped bool, abyssalLines, otherLines, wantedLines int64) bool {
+	if !stamped {
+		return false
+	}
+	return abyssalLines > 1 || otherLines > 0 || wantedLines > 0
+}
 
 // abyssalAgeWeight is a sighting's recency and staleness: its
 // say decays with time since it was last seen (or left), never
@@ -2372,8 +2414,12 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 				continue // the contract cannot say what this item asked
 			}
 			sold := r.SoldAt.Valid || r.AuctionSold
+			// Exclude multi-item contracts from single-module final_price training.
+			if sold && abyssalIsMultiItemContract(r.AbyssalLines.Valid, r.AbyssalLines.Int64, r.OtherLines.Int64, r.WantedLines.Int64) {
+				continue
+			}
 			departKind := r.DepartKind
-			if r.RelistedCheaper && !sold {
+			if !sold && (r.RelistedCheaper || (r.SaleProbeStatus.Valid && r.SaleProbeStatus.Int64 == 404)) {
 				departKind = "expired"
 			}
 			departed := r.DepartedAt.Valid && departKind != ""
@@ -2404,12 +2450,10 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 					w /= math.Sqrt(float64(n))
 				}
 			}
-			censored := !sold && ((departed && departKind == "expired") || r.RelistedCheaper)
+			censored := abyssalRowCensored(sold, departed, departKind, r.SaleProbeStatus, r.RelistedCheaper)
 			censFrac := 0.0
 			if !departed && !sold {
-				if ageDays := now.Sub(r.FirstSeenAt).Hours() / 24.0; ageDays > 7 {
-					censFrac = math.Min(0.60, (ageDays-7.0)/38.0)
-				}
+				censFrac = abyssalLiveCensFrac(now.Sub(r.FirstSeenAt).Hours() / 24.0)
 			}
 			comps = append(comps, abyssalComp{
 				ItemID:         r.ItemID,

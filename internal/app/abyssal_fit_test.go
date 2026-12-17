@@ -104,10 +104,10 @@ func TestAbyssalAgeWeight(t *testing.T) {
 	gone := func(d time.Duration) sql.NullTime { return sql.NullTime{Time: now.Add(-d), Valid: true} }
 	day := 24 * time.Hour
 	fresh := abyssalAgeWeight(gone(0), now.Add(-2*day), now, now)
-	month := abyssalAgeWeight(gone(30*day), now.Add(-32*day), now.Add(-30*day), now)
+	half := abyssalAgeWeight(gone(60*day), now.Add(-62*day), now.Add(-60*day), now)
 	ancient := abyssalAgeWeight(gone(400*day), now.Add(-402*day), now.Add(-400*day), now)
-	if math.Abs(fresh-1) > 1e-9 || math.Abs(month-0.5) > 1e-6 || ancient != 0.1 {
-		t.Errorf("recency: fresh %v, a month %v, ancient %v; want 1, 0.5, 0.1", fresh, month, ancient)
+	if math.Abs(fresh-1) > 1e-9 || math.Abs(half-0.5) > 1e-6 || ancient != 0.1 {
+		t.Errorf("recency: fresh %v, 60d %v, ancient %v; want 1, 0.5, 0.1", fresh, half, ancient)
 	}
 	liveNew := abyssalAgeWeight(sql.NullTime{}, now.Add(-3*day), now, now)
 	liveStale := abyssalAgeWeight(sql.NullTime{}, now.Add(-45*day), now, now)

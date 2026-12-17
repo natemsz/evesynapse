@@ -450,15 +450,19 @@ func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float
 
 // abyssalFamilyFitRecord is a family's or type's backtest, as stored.
 type abyssalFamilyFitRecord struct {
-	Comps       int
-	SalesN      int
-	NEff        float64
-	HoldoutN    int
-	HasBacktest bool
-	MAELadder   float64 // median absolute log error, ladder x factor
-	MAEModel    float64 // median absolute log error, xgoboost model
-	BiasModel   float64 // median signed log error (ask over prediction)
-	UseModel    bool
+	Comps            int
+	SalesN           int
+	NEff             float64
+	HoldoutN         int
+	HoldoutSalesN    int
+	HasBacktest      bool
+	HasSalesBacktest bool
+	MAELadder        float64 // median absolute log error, ladder x factor
+	MAEModel         float64 // median absolute log error, xgoboost model
+	BiasModel        float64 // median signed log error (actual over prediction)
+	MAESales         float64 // median absolute log error on confirmed sales in holdout
+	BiasSales        float64 // median signed log error (actual over prediction) on confirmed sales in holdout
+	UseModel         bool
 }
 
 // abyssalLearned is one fitted cross-fitted bagged xgoboost ensemble
@@ -962,8 +966,11 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 	}
 	// Evaluate untouched forward backtest on uncensored test rows (or all test rows if all censored).
 	var errLadder, errModel, signed []weightedValue
+	var errSalesLadder, signedSalesLadder, errSalesModel, signedSalesModel []weightedValue
 	evalTest := func(includeCensored bool) {
 		errLadder, errModel, signed = errLadder[:0], errModel[:0], signed[:0]
+		errSalesLadder, signedSalesLadder = errSalesLadder[:0], signedSalesLadder[:0]
+		errSalesModel, signedSalesModel = errSalesModel[:0], signedSalesModel[:0]
 		for _, r := range test {
 			if r.Censored && !includeCensored {
 				continue
@@ -973,6 +980,12 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 			errLadder = append(errLadder, weightedValue{v: math.Abs(r.Y - predL), w: r.W})
 			errModel = append(errModel, weightedValue{v: math.Abs(r.Y - predM), w: r.W})
 			signed = append(signed, weightedValue{v: r.Y - predM, w: r.W})
+			if r.Sold {
+				errSalesLadder = append(errSalesLadder, weightedValue{v: math.Abs(r.Y - predL), w: r.W})
+				signedSalesLadder = append(signedSalesLadder, weightedValue{v: r.Y - predL, w: r.W})
+				errSalesModel = append(errSalesModel, weightedValue{v: math.Abs(r.Y - predM), w: r.W})
+				signedSalesModel = append(signedSalesModel, weightedValue{v: r.Y - predM, w: r.W})
+			}
 		}
 	}
 	evalTest(false)
@@ -989,7 +1002,20 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 	l.Fit.MAEModel = abyssalWeightedQuantile(errModel, 0.5)
 	l.Fit.BiasModel = abyssalWeightedQuantile(signed, 0.5)
 	l.Fit.UseModel = l.Fit.MAEModel < abyssalLearnMargin*l.Fit.MAELadder
-	if !l.Fit.UseModel {
+	if l.Fit.UseModel {
+		if len(errSalesModel) > 0 {
+			l.Fit.HoldoutSalesN = len(errSalesModel)
+			l.Fit.HasSalesBacktest = true
+			l.Fit.MAESales = abyssalWeightedQuantile(errSalesModel, 0.5)
+			l.Fit.BiasSales = abyssalWeightedQuantile(signedSalesModel, 0.5)
+		}
+	} else {
+		if len(errSalesLadder) > 0 {
+			l.Fit.HoldoutSalesN = len(errSalesLadder)
+			l.Fit.HasSalesBacktest = true
+			l.Fit.MAESales = abyssalWeightedQuantile(errSalesLadder, 0.5)
+			l.Fit.BiasSales = abyssalWeightedQuantile(signedSalesLadder, 0.5)
+		}
 		return l
 	}
 

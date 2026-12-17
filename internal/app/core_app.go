@@ -364,6 +364,7 @@ type Application struct {
 	// hourly refit window (abyssal.go).
 	abyssalModelsMu sync.Mutex
 	abyssalModels   map[string]abyssalCachedModel
+	abyssalFamilyFP map[string]string
 
 	// lpFullRefreshedMu guards lpFullRefreshed, tracking which hub
 	// regions have completed one full lp_offer_values sync since
@@ -536,9 +537,10 @@ type Application struct {
 
 	// Per-address throttles on the expensive anonymous routes
 	// (core_throttle.go), made on first use.
-	anonThrottleOnce sync.Once
-	anonPageThrottle *anonThrottle
-	anonSimThrottle  *anonThrottle
+	anonThrottleOnce        sync.Once
+	anonPageThrottle        *anonThrottle
+	anonSimThrottle         *anonThrottle
+	anonAbyssalViewThrottle *anonThrottle
 
 	// Abyssal roll lookups (market_api_abyssal.go): each requester's
 	// allowance of new ESI lookups, and the newest stored mutated

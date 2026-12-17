@@ -384,7 +384,8 @@ SELECT item_id, type_id, source_type_id, mutator_type_id, created_by,
     est_value, est_low, est_high, est_basis, est_scope, est_comps,
     premium_mult, cap_attribute_id, cap_kind,
     recreation_cost, recreation_attempts, primary_abs, scored_at,
-    ladder_value, ladder_lo_type_id, ladder_hi_type_id, market_calib, market_basis
+    ladder_value, ladder_lo_type_id, ladder_hi_type_id, market_calib, market_basis,
+    model_fingerprint, rescore_requested_at
 FROM abyssal_items
 WHERE item_id = $1;
 
@@ -642,7 +643,8 @@ SELECT item_id, type_id, source_type_id, mutator_type_id, created_by,
     est_value, est_low, est_high, est_basis, est_scope, est_comps,
     premium_mult, cap_attribute_id, cap_kind,
     recreation_cost, recreation_attempts, primary_abs, scored_at,
-    ladder_value, ladder_lo_type_id, ladder_hi_type_id, market_calib, market_basis
+    ladder_value, ladder_lo_type_id, ladder_hi_type_id, market_calib, market_basis,
+    model_fingerprint, rescore_requested_at
 FROM abyssal_items
 WHERE item_id = ANY(sqlc.arg(item_ids)::bigint[])
 ORDER BY item_id;
@@ -1212,9 +1214,21 @@ WITH unscored AS (
     ORDER BY item_id ASC
     LIMIT sqlc.arg(max_rows)::bigint
 ),
+view_due AS (
+    SELECT a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.attributes,
+           1 AS prio, a.family, a.rescore_requested_at AS scored_at
+    FROM abyssal_items a
+    LEFT JOIN abyssal_family_fit f ON f.family = a.family
+    WHERE a.rescore_requested_at IS NOT NULL
+      AND a.scored_at IS NOT NULL
+      AND a.scored_at < sqlc.arg(cutoff)::timestamptz
+      AND (f.model_fingerprint IS NULL OR f.model_fingerprint = '' OR a.model_fingerprint <> f.model_fingerprint)
+    ORDER BY a.rescore_requested_at ASC, a.item_id ASC
+    LIMIT sqlc.arg(max_rows)::bigint
+),
 live_due AS (
     SELECT a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.attributes,
-           1 AS prio, a.family, a.scored_at
+           2 AS prio, a.family, a.scored_at
     FROM (
         SELECT DISTINCT item_id
         FROM abyssal_sightings
@@ -1227,7 +1241,7 @@ live_due AS (
 ),
 inventory_due AS (
     SELECT a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.attributes,
-           2 AS prio, a.family, a.scored_at
+           3 AS prio, a.family, a.scored_at
     FROM (
         SELECT DISTINCT item_id
         FROM asset_item_values
@@ -1248,12 +1262,64 @@ SELECT item_id, type_id, source_type_id, mutator_type_id, attributes
 FROM (
     SELECT * FROM unscored
     UNION ALL
+    SELECT * FROM view_due
+    UNION ALL
     SELECT * FROM live_due
     UNION ALL
     SELECT * FROM inventory_due
 ) d
 ORDER BY prio ASC, family ASC, scored_at ASC NULLS FIRST, item_id ASC
 LIMIT sqlc.arg(max_rows)::bigint;
+
+-- Spare-budget rolling refresh for off-market items, oldest estimate first,
+-- backed by the partial index on scored_at. Runs regardless of model_fingerprint
+-- so moving ladder prices and market calibration inputs never go stale.
+-- name: ListAbyssalOffMarketDueScoring :many
+SELECT a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.attributes
+FROM abyssal_items a
+WHERE a.scored_at IS NOT NULL
+  AND a.scored_at < sqlc.arg(cutoff)::timestamptz
+  AND NOT EXISTS (
+      SELECT 1
+      FROM abyssal_sightings s
+      WHERE s.item_id = a.item_id
+        AND s.departed_at IS NULL
+  )
+ORDER BY a.scored_at ASC, a.item_id ASC
+LIMIT sqlc.arg(max_rows)::bigint;
+
+-- Queue a stale viewed item for high-priority rescoring without blocking page load.
+-- Nothing lazily reprices if it was scored within the last 3 hours (cutoff).
+-- name: QueueAbyssalViewRescore :execrows
+UPDATE abyssal_items
+SET rescore_requested_at = COALESCE(rescore_requested_at, sqlc.arg(requested_at)::timestamptz)
+WHERE item_id = sqlc.arg(item_id)::bigint
+  AND scored_at IS NOT NULL
+  AND scored_at < sqlc.arg(cutoff)::timestamptz
+  AND rescore_requested_at IS NULL;
+
+-- Admin counts of off-market abyssal items by estimate age.
+-- name: GetAbyssalOffMarketAgeCounts :one
+WITH offmarket AS (
+    SELECT a.scored_at, a.rescore_requested_at
+    FROM abyssal_items a
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM abyssal_sightings s
+        WHERE s.item_id = a.item_id
+          AND s.departed_at IS NULL
+    )
+)
+SELECT
+    COUNT(*) FILTER (WHERE scored_at IS NULL)::bigint AS unscored,
+    COUNT(*) FILTER (WHERE scored_at >= sqlc.arg(now_at)::timestamptz - interval '24 hours')::bigint AS under_24h,
+    COUNT(*) FILTER (WHERE scored_at < sqlc.arg(now_at)::timestamptz - interval '24 hours'
+                       AND scored_at >= sqlc.arg(now_at)::timestamptz - interval '7 days')::bigint AS age_1d_to_7d,
+    COUNT(*) FILTER (WHERE scored_at < sqlc.arg(now_at)::timestamptz - interval '7 days'
+                       AND scored_at >= sqlc.arg(now_at)::timestamptz - interval '30 days')::bigint AS age_7d_to_30d,
+    COUNT(*) FILTER (WHERE scored_at < sqlc.arg(now_at)::timestamptz - interval '30 days')::bigint AS over_30d,
+    COUNT(*) FILTER (WHERE rescore_requested_at IS NOT NULL)::bigint AS view_queued
+FROM offmarket;
 
 -- The calibration corpus of one or more families: every item in
 -- the family with its strongest exchange or completed-auction
@@ -1391,6 +1457,8 @@ UPDATE abyssal_items SET
     ladder_hi_type_id   = sqlc.arg(ladder_hi_type_id)::bigint,
     market_calib        = sqlc.arg(market_calib)::double precision,
     market_basis        = sqlc.arg(market_basis)::text,
+    model_fingerprint   = sqlc.arg(model_fingerprint)::text,
+    rescore_requested_at = NULL,
     scored_at           = sqlc.arg(scored_at)::timestamptz
 WHERE item_id = sqlc.arg(item_id)::bigint
 RETURNING item_id, est_value, est_low, est_high, scored_at
@@ -1421,7 +1489,13 @@ ORDER BY day;
 SELECT s.contract_id, s.contract_type, s.price, s.region_id, s.location_id,
     s.first_seen_at, s.last_seen_at, s.departed_at, s.depart_kind, s.sold_at,
     s.bid_count, s.top_bid,
-    (c.contract_id IS NOT NULL)::boolean AS stored
+    (c.contract_id IS NOT NULL)::boolean AS stored,
+    (
+        COALESCE(s.abyssal_lines, 1) > 1
+        OR COALESCE(s.other_lines, 0) > 0
+        OR COALESCE(s.wanted_lines, 0) > 0
+        OR COALESCE(c.total_lines, 1) > 1
+    )::boolean AS is_bundle
 FROM abyssal_sightings s
 LEFT JOIN pub_contracts c ON c.contract_id = s.contract_id
 WHERE s.item_id = sqlc.arg(item_id)::bigint
@@ -1708,21 +1782,29 @@ WHERE contract_id = sqlc.arg(contract_id)::bigint
 
 -- name: UpsertAbyssalFamilyFit :exec
 INSERT INTO abyssal_family_fit (family, comps, n_eff, holdout_n, sales_n,
-    mae_ladder, mae_model, bias_model, use_model, fitted_at)
+    mae_ladder, mae_model, bias_model, use_model, fitted_at, model_fingerprint,
+    holdout_sales_n, mae_sales, bias_sales)
 VALUES (sqlc.arg(family)::text, sqlc.arg(comps)::bigint, sqlc.arg(n_eff)::double precision,
     sqlc.arg(holdout_n)::bigint, sqlc.arg(sales_n)::bigint,
     sqlc.narg(mae_ladder)::double precision, sqlc.narg(mae_model)::double precision,
     sqlc.narg(bias_model)::double precision, sqlc.arg(use_model)::boolean,
-    sqlc.arg(fitted_at)::timestamptz)
+    sqlc.arg(fitted_at)::timestamptz, sqlc.arg(model_fingerprint)::text,
+    sqlc.arg(holdout_sales_n)::integer, sqlc.narg(mae_sales)::double precision,
+    sqlc.narg(bias_sales)::double precision)
 ON CONFLICT (family) DO UPDATE SET
     comps = EXCLUDED.comps, n_eff = EXCLUDED.n_eff, holdout_n = EXCLUDED.holdout_n,
     sales_n = EXCLUDED.sales_n, mae_ladder = EXCLUDED.mae_ladder,
     mae_model = EXCLUDED.mae_model, bias_model = EXCLUDED.bias_model,
-    use_model = EXCLUDED.use_model, fitted_at = EXCLUDED.fitted_at;
+    use_model = EXCLUDED.use_model, fitted_at = EXCLUDED.fitted_at,
+    model_fingerprint = CASE WHEN EXCLUDED.model_fingerprint <> '' THEN EXCLUDED.model_fingerprint ELSE abyssal_family_fit.model_fingerprint END,
+    holdout_sales_n = EXCLUDED.holdout_sales_n,
+    mae_sales = EXCLUDED.mae_sales,
+    bias_sales = EXCLUDED.bias_sales;
 
 -- name: GetAbyssalFamilyFit :one
 SELECT family, comps, n_eff, holdout_n, sales_n, mae_ladder, mae_model,
-    bias_model, use_model, fitted_at
+    bias_model, use_model, fitted_at, model_fingerprint,
+    holdout_sales_n, mae_sales, bias_sales
 FROM abyssal_family_fit
 WHERE family = $1;
 
@@ -1795,6 +1877,7 @@ WHERE (sqlc.arg(ab_family)::text = '' OR a.family = sqlc.arg(ab_family)::text)
   AND (sqlc.arg(listed_mode)::text = 'all'
        OR (sqlc.arg(listed_mode)::text = 'listed' AND oc.contract_id IS NOT NULL)
        OR (sqlc.arg(listed_mode)::text = 'unlisted' AND oc.contract_id IS NULL))
+  AND (NOT sqlc.arg(exclude_multi)::boolean OR NOT COALESCE(oc.is_bundle, false))
   AND (sqlc.arg(roll_bands)::jsonb = '{}'::jsonb OR NOT EXISTS (
         SELECT 1 FROM jsonb_each(sqlc.arg(roll_bands)::jsonb) AS rb(attr_key, band)
         WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
@@ -1820,6 +1903,21 @@ SELECT COUNT(*)::bigint AS total
 FROM abyssal_items a
 LEFT JOIN sde_types t ON t.type_id = a.type_id
 LEFT JOIN sde_types st ON st.type_id = a.source_type_id
+LEFT JOIN LATERAL (
+    SELECT c.contract_id,
+           (c.total_lines > 1 OR EXISTS (
+               SELECT 1 FROM pub_contract_items oi
+               WHERE oi.contract_id = c.contract_id AND oi.is_included AND oi.item_id IS DISTINCT FROM a.item_id
+           )) AS is_bundle
+    FROM pub_contract_items i
+    JOIN pub_contracts c ON c.contract_id = i.contract_id
+    WHERE i.item_id = a.item_id
+      AND i.is_included
+      AND c.departed_at IS NULL
+      AND c.date_expired > sqlc.arg(now_at)::timestamptz
+    ORDER BY (c.total_lines > 1) ASC, (c.price + COALESCE(c.want_value, 0)) ASC, c.contract_id ASC
+    LIMIT 1
+) oc ON TRUE
 WHERE (sqlc.arg(ab_family)::text = '' OR a.family = sqlc.arg(ab_family)::text)
   AND (coalesce(cardinality(sqlc.arg(ab_type_ids)::bigint[]), 0) = 0
        OR a.type_id = ANY(sqlc.arg(ab_type_ids)::bigint[]))
@@ -1833,16 +1931,9 @@ WHERE (sqlc.arg(ab_family)::text = '' OR a.family = sqlc.arg(ab_family)::text)
   AND (sqlc.arg(est_min)::double precision < 0 OR a.est_value >= sqlc.arg(est_min)::double precision)
   AND (sqlc.arg(est_max)::double precision < 0 OR a.est_value <= sqlc.arg(est_max)::double precision)
   AND (sqlc.arg(listed_mode)::text = 'all'
-       OR (sqlc.arg(listed_mode)::text = 'listed' AND EXISTS (
-             SELECT 1 FROM pub_contract_items i
-             JOIN pub_contracts c ON c.contract_id = i.contract_id
-             WHERE i.item_id = a.item_id AND i.is_included
-               AND c.departed_at IS NULL AND c.date_expired > sqlc.arg(now_at)::timestamptz))
-       OR (sqlc.arg(listed_mode)::text = 'unlisted' AND NOT EXISTS (
-             SELECT 1 FROM pub_contract_items i
-             JOIN pub_contracts c ON c.contract_id = i.contract_id
-             WHERE i.item_id = a.item_id AND i.is_included
-               AND c.departed_at IS NULL AND c.date_expired > sqlc.arg(now_at)::timestamptz)))
+       OR (sqlc.arg(listed_mode)::text = 'listed' AND oc.contract_id IS NOT NULL)
+       OR (sqlc.arg(listed_mode)::text = 'unlisted' AND oc.contract_id IS NULL))
+  AND (NOT sqlc.arg(exclude_multi)::boolean OR NOT COALESCE(oc.is_bundle, false))
   AND (sqlc.arg(roll_bands)::jsonb = '{}'::jsonb OR NOT EXISTS (
         SELECT 1 FROM jsonb_each(sqlc.arg(roll_bands)::jsonb) AS rb(attr_key, band)
         WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)

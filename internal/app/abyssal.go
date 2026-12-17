@@ -65,10 +65,13 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"fmt"
 	json "github.com/goccy/go-json"
 	"math"
+	"net/http"
 	"sort"
 	"strconv"
 	"strings"
@@ -1598,6 +1601,23 @@ func (app *Application) cachedAbyssalModel(family string, fp abyssalCorpusFP, no
 	return nil, false
 }
 
+// abyssalModelFeatureVersion tags the model and feature schema in the
+// per-family fingerprint so schema or model upgrades invalidate only
+// items scored under an older version.
+const abyssalModelFeatureVersion = "v1"
+
+// abyssalFamilyModelFingerprint hashes (family, model and feature version,
+// family corpus summary) into a compact deterministic string. Because it
+// is keyed per family, refitting one family never invalidates other families.
+func abyssalFamilyModelFingerprint(family string, fp abyssalCorpusFP) string {
+	raw := fmt.Sprintf("%s|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d",
+		family, abyssalModelFeatureVersion,
+		fp.comps, fp.stamped, fp.sold, fp.departed, fp.ladder,
+		fp.maxFirstSeen, fp.maxDeparted, fp.maxSold, fp.otherUnpriced)
+	sum := sha256.Sum256([]byte(raw))
+	return hex.EncodeToString(sum[:8])
+}
+
 func (app *Application) storeAbyssalModel(family string, fp abyssalCorpusFP, now time.Time, l *abyssalLearned) {
 	app.abyssalModelsMu.Lock()
 	defer app.abyssalModelsMu.Unlock()
@@ -1605,6 +1625,81 @@ func (app *Application) storeAbyssalModel(family string, fp abyssalCorpusFP, now
 		app.abyssalModels = make(map[string]abyssalCachedModel)
 	}
 	app.abyssalModels[family] = abyssalCachedModel{fp: fp, fittedAt: now, learned: l}
+}
+
+func (app *Application) setAbyssalFamilyFP(family, fp string) {
+	if family == "" || fp == "" {
+		return
+	}
+	app.abyssalModelsMu.Lock()
+	defer app.abyssalModelsMu.Unlock()
+	if app.abyssalFamilyFP == nil {
+		app.abyssalFamilyFP = make(map[string]string)
+	}
+	app.abyssalFamilyFP[family] = fp
+}
+
+func (app *Application) currentAbyssalFamilyFP(ctx context.Context, family string) string {
+	if family == "" {
+		return ""
+	}
+	// Always read the persisted family fit row (PK lookup on ~20 rows) so
+	// web handlers stay aligned with SQL and separate scoring workers.
+	if fit, err := app.queries.GetAbyssalFamilyFit(ctx, family); err == nil && fit.ModelFingerprint != "" {
+		app.setAbyssalFamilyFP(family, fit.ModelFingerprint)
+		return fit.ModelFingerprint
+	}
+	app.abyssalModelsMu.Lock()
+	fp := app.abyssalFamilyFP[family]
+	app.abyssalModelsMu.Unlock()
+	return fp
+}
+
+// RequestAbyssalRescore queues a viewed marketplace item for high-priority
+// rescoring when its estimate is older than 3 hours and its family model
+// fingerprint has changed since it was scored. Never blocks page load on
+// a model fit. Allowed crawlers short-circuit before touching any rate
+// limit bucket; anonymous users use an isolated per-IP bucket respecting
+// TRUST_CF_CONNECTING_IP; logged-in users are not rate limited.
+func (app *Application) RequestAbyssalRescore(ctx context.Context, r *http.Request, ab db.AbyssalItem) bool {
+	if r == nil || ab.ItemID <= 0 {
+		return false
+	}
+	// Short-circuit allowed crawlers through the existing bot-suppression
+	// path before touching the anonymous rate-limit bucket.
+	if isBotRequest(ctx) || isBotUserAgent(r.UserAgent()) {
+		return false
+	}
+	// Nothing lazily reprices if it was scored within the last 3 hours.
+	now := time.Now().UTC()
+	if !ab.ScoredAt.Valid || now.Sub(ab.ScoredAt.Time) < abyssalRescoreAge {
+		return false
+	}
+	if ab.RescoreRequestedAt.Valid {
+		return false
+	}
+	// Skip items already scored with the current per-family model fingerprint.
+	if curFP := app.currentAbyssalFamilyFP(ctx, ab.Family); curFP != "" && ab.ModelFingerprint == curFP {
+		return false
+	}
+	// Logged-in non-demo users are not rate limited; anonymous visitors
+	// spend from an isolated view-trigger bucket keyed by clientAddr(r).
+	loggedIn := app.sessions != nil && app.sessions.GetBool(ctx, sessionAuthenticated) && !app.sessionIsDemo(ctx)
+	if !loggedIn {
+		if ok, _ := app.abyssalViewThrottle().allow(clientAddr(r)); !ok {
+			return false
+		}
+	}
+	n, err := app.queries.QueueAbyssalViewRescore(ctx, db.QueueAbyssalViewRescoreParams{
+		ItemID:      ab.ItemID,
+		RequestedAt: now,
+		Cutoff:      now.Add(-abyssalRescoreAge),
+	})
+	if err != nil {
+		logging.Errorf("abyssal view trigger: queue %d: %v", ab.ItemID, err)
+		return false
+	}
+	return n > 0
 }
 
 func (app *Application) scoreAbyssalItems(ctx context.Context) int {
@@ -1663,6 +1758,30 @@ func (app *Application) scoreAbyssalItemsAtWithin(ctx context.Context, now time.
 		// Stop if no forward progress was made (avoids spinning on
 		// un-scorable rows), the queue drained, or the budget ran out.
 		if scored == 0 || len(due) < int(batchSize) || budget <= 0 || time.Since(started) >= budget {
+			break
+		}
+	}
+	// Spare-budget rolling off-market refresh: off-market items run last,
+	// oldest estimate first, strictly inside the remaining wall-clock budget.
+	for budget > 0 && ctx.Err() == nil && time.Since(started) < budget {
+		offDue, err := app.queries.ListAbyssalOffMarketDueScoring(ctx, db.ListAbyssalOffMarketDueScoringParams{
+			Cutoff:  now.Add(-abyssalInventoryRescoreAge),
+			MaxRows: batchSize,
+		})
+		if err != nil {
+			logging.Errorf("worker: abyssal scoring: off-market due list: %v", err)
+			break
+		}
+		if len(offDue) == 0 {
+			break
+		}
+		batch := make([]db.ListAbyssalItemsDueScoringRow, len(offDue))
+		for i, r := range offDue {
+			batch[i] = db.ListAbyssalItemsDueScoringRow(r)
+		}
+		scored := app.scoreAbyssalRowsWithCache(ctx, batch, now, corpusCache)
+		total += scored
+		if scored == 0 || len(offDue) < int(batchSize) || time.Since(started) >= budget {
 			break
 		}
 	}
@@ -2375,6 +2494,20 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 		}
 	}
 
+	// Per-family model corpus fingerprint: keyed on (family, model/feature
+	// version, family corpus hash) so refitting one family never invalidates others.
+	// Only commit to app.abyssalFamilyFP after UpsertAbyssalFamilyFit persists it.
+	familyFP := map[string]string{}
+	for fam, rows := range corpusByFamily {
+		familyFP[fam] = abyssalFamilyModelFingerprint(fam, abyssalCorpusFingerprint(rows))
+	}
+	persistedFamilyFP := map[string]string{}
+	for fam := range corpusByFamily {
+		if fit, err := q.GetAbyssalFamilyFit(ctx, fam); err == nil && fit.ModelFingerprint != "" {
+			persistedFamilyFP[fam] = fit.ModelFingerprint
+		}
+	}
+
 	// How many of each family's comps each seller lists (used by legacy factor).
 	sellerCount := map[string]map[int64]int{}
 	for fam, rows := range corpusByFamily {
@@ -2803,6 +2936,13 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 				params.LadderLoTypeID, params.LadderHiTypeID = est.LadderLo, est.LadderHi
 			}
 		}
+		if len(freshFitsByFamily[family]) > 0 {
+			params.ModelFingerprint = familyFP[family]
+		} else if pfp := persistedFamilyFP[family]; pfp != "" {
+			params.ModelFingerprint = pfp
+		} else if params.ModelFingerprint == "" {
+			params.ModelFingerprint = familyFP[family]
+		}
 		if err := q.UpdateAbyssalItemEstimate(ctx, params); err != nil {
 			if ctx.Err() != nil {
 				break // shutting down: one line per item would say nothing more
@@ -2819,11 +2959,13 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 	for fam, fits := range freshFitsByFamily {
 		var agg abyssalFamilyFitRecord
 		var wSum, wLad, wMod, wBias float64
+		var wSalesSum, wSalesMAE, wSalesBias float64
 		for _, f := range fits {
 			agg.Comps += f.Comps
 			agg.SalesN += f.SalesN
 			agg.NEff += f.NEff
 			agg.HoldoutN += f.HoldoutN
+			agg.HoldoutSalesN += f.HoldoutSalesN
 			if f.HasBacktest && f.HoldoutN > 0 {
 				agg.HasBacktest = true
 				w := float64(f.HoldoutN)
@@ -2835,20 +2977,35 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 					agg.UseModel = true
 				}
 			}
+			if f.HasSalesBacktest && f.HoldoutSalesN > 0 {
+				agg.HasSalesBacktest = true
+				ws := float64(f.HoldoutSalesN)
+				wSalesSum += ws
+				wSalesMAE += ws * f.MAESales
+				wSalesBias += ws * f.BiasSales
+			}
 		}
 		if wSum > 0 {
 			agg.MAELadder = wLad / wSum
 			agg.MAEModel = wMod / wSum
 			agg.BiasModel = wBias / wSum
 		}
+		if wSalesSum > 0 {
+			agg.MAESales = wSalesMAE / wSalesSum
+			agg.BiasSales = wSalesBias / wSalesSum
+		}
 		nf := func(v float64) sql.NullFloat64 { return sql.NullFloat64{Float64: v, Valid: agg.HasBacktest} }
+		nfs := func(v float64) sql.NullFloat64 { return sql.NullFloat64{Float64: v, Valid: agg.HasSalesBacktest} }
 		if err := q.UpsertAbyssalFamilyFit(ctx, db.UpsertAbyssalFamilyFitParams{
 			Family: fam, Comps: int64(agg.Comps), NEff: agg.NEff,
 			HoldoutN: int64(agg.HoldoutN), SalesN: int64(agg.SalesN),
 			MaeLadder: nf(agg.MAELadder), MaeModel: nf(agg.MAEModel), BiasModel: nf(agg.BiasModel),
-			UseModel: agg.UseModel, FittedAt: now,
+			UseModel: agg.UseModel, FittedAt: now, ModelFingerprint: familyFP[fam],
+			HoldoutSalesN: int32(agg.HoldoutSalesN), MaeSales: nfs(agg.MAESales), BiasSales: nfs(agg.BiasSales),
 		}); err != nil {
 			logging.Errorf("worker: abyssal scoring: store fit %s: %v", fam, err)
+		} else {
+			app.setAbyssalFamilyFP(fam, familyFP[fam])
 		}
 	}
 	if len(touched) > 0 {

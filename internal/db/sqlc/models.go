@@ -11,16 +11,20 @@ import (
 )
 
 type AbyssalFamilyFit struct {
-	Family    string          `json:"family"`
-	Comps     int64           `json:"comps"`
-	NEff      float64         `json:"n_eff"`
-	HoldoutN  int64           `json:"holdout_n"`
-	SalesN    int64           `json:"sales_n"`
-	MaeLadder sql.NullFloat64 `json:"mae_ladder"`
-	MaeModel  sql.NullFloat64 `json:"mae_model"`
-	BiasModel sql.NullFloat64 `json:"bias_model"`
-	UseModel  bool            `json:"use_model"`
-	FittedAt  time.Time       `json:"fitted_at"`
+	Family           string          `json:"family"`
+	Comps            int64           `json:"comps"`
+	NEff             float64         `json:"n_eff"`
+	HoldoutN         int64           `json:"holdout_n"`
+	SalesN           int64           `json:"sales_n"`
+	MaeLadder        sql.NullFloat64 `json:"mae_ladder"`
+	MaeModel         sql.NullFloat64 `json:"mae_model"`
+	BiasModel        sql.NullFloat64 `json:"bias_model"`
+	UseModel         bool            `json:"use_model"`
+	FittedAt         time.Time       `json:"fitted_at"`
+	ModelFingerprint string          `json:"model_fingerprint"`
+	HoldoutSalesN    int32           `json:"holdout_sales_n"`
+	MaeSales         sql.NullFloat64 `json:"mae_sales"`
+	BiasSales        sql.NullFloat64 `json:"bias_sales"`
 }
 
 type AbyssalFamilyWeight struct {
@@ -62,6 +66,8 @@ type AbyssalItem struct {
 	LadderHiTypeID     int64           `json:"ladder_hi_type_id"`
 	MarketCalib        float64         `json:"market_calib"`
 	MarketBasis        string          `json:"market_basis"`
+	ModelFingerprint   string          `json:"model_fingerprint"`
+	RescoreRequestedAt sql.NullTime    `json:"rescore_requested_at"`
 }
 
 type AbyssalItemValuesDaily struct {

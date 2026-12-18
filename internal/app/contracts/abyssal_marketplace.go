@@ -15,6 +15,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 )
@@ -549,22 +550,35 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 		}
 		if r.EstValue.Valid && r.EstValue.Float64 > 0 {
 			row.HasEst = true
-			row.EstText = esi.FormatISK(r.EstValue.Float64) + " ISK"
+			row.EstText = humanize.ISKCompact(r.EstValue.Float64) + " ISK"
 		}
 		if r.OpenContractID > 0 {
 			row.Listed = true
 			row.ContractHref = fmt.Sprintf("/contracts/search/%d/", r.OpenContractID)
 			switch {
 			case r.OpenBundle:
-				// Leave AskText empty so the Market status column does not
-				// duplicate the Our estimate column or look like an ask price.
-				// The module's own TrueValue estimate is already shown in EstText.
-				row.AskKind = "Part of a bundle"
+				// Market status leads with this line item's own price,
+				// with the bundle's total ask under it.
+				if r.EstValue.Valid && r.EstValue.Float64 > 0 {
+					row.AskText = humanize.ISKCompact(r.EstValue.Float64) + " ISK"
+				}
+				row.AskKind = "Bundle Total:"
+				if r.OpenPrice > 0 {
+					row.AskKind += " " + humanize.ISKCompact(r.OpenPrice) + " ISK"
+				}
+				if r.OpenBarterUnpriced {
+					row.AskKind += " · plus barter items"
+				} else if r.OpenBarter {
+					row.AskKind += " · incl. barter items"
+				}
+				if r.OpenType == "auction" {
+					row.AskKind += " · auction"
+				}
 			case r.OpenBarterUnpriced:
 				row.AskKind = "Barter"
 			default:
 				if r.OpenPrice > 0 {
-					row.AskText = esi.FormatISK(r.OpenPrice) + " ISK"
+					row.AskText = humanize.ISKCompact(r.OpenPrice) + " ISK"
 				}
 				if r.OpenType == "auction" {
 					row.AskKind = "Auction"

@@ -176,9 +176,9 @@ func TestAbyssalPoolSubtypeUnknownFailsClosed(t *testing.T) {
 	}
 }
 
-func TestAbyssalFingerprintV4AndCachedFittedAtPreserved(t *testing.T) {
-	if abyssalModelFeatureVersion != "v4" {
-		t.Fatalf("abyssalModelFeatureVersion = %q, want v4", abyssalModelFeatureVersion)
+func TestAbyssalFingerprintV5AndCachedFittedAtPreserved(t *testing.T) {
+	if abyssalModelFeatureVersion != "v5" {
+		t.Fatalf("abyssalModelFeatureVersion = %q, want v5", abyssalModelFeatureVersion)
 	}
 	app := &Application{}
 	fp := abyssalCorpusFP{comps: 50, sold: 20}

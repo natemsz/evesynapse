@@ -320,7 +320,7 @@ func TestCallGeminiAIRequestAndAnswer(t *testing.T) {
 		t.Fatalf("answer = %q, want the visible part without the thought part", got)
 	}
 	// The key travels in its header only: no query string at all.
-	if u := stub.last.URL.String(); u != "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent" {
+	if u := stub.last.URL.String(); u != "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent" {
 		t.Fatalf("URL = %q", u)
 	}
 	if h := stub.last.Header.Get("x-goog-api-key"); h != "AIza-test-key" {
@@ -330,7 +330,7 @@ func TestCallGeminiAIRequestAndAnswer(t *testing.T) {
 		t.Fatalf("Authorization = %q, want none", h)
 	}
 	if strings.Contains(string(stub.body), "thinkingBudget") {
-		t.Fatalf("request sends thinkingBudget, which Gemini 4 refuses: %s", stub.body)
+		t.Fatalf("request sends thinkingBudget, which current Gemini models refuse: %s", stub.body)
 	}
 	var sent geminiRequest
 	if err := json.Unmarshal(stub.body, &sent); err != nil {

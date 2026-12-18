@@ -66,7 +66,7 @@ func TestTradeIdeasAccentWrapsAfterSix(t *testing.T) {
 
 func TestModelLabel(t *testing.T) {
 	for model, want := range map[string]string{
-		GeminiModel:     "Gemini 4 Hydrogen",
+		GeminiModel:     "Gemini Helium",
 		"gemini-4-neon": "Gemini 4 Neon",
 		MuseModel:       "Muse Wonder",
 		GemmaModel:      "Gemma",

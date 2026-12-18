@@ -66,10 +66,10 @@ const (
 	abyssalLearnValShare   = 0.20 // middle 20% for early stopping
 	abyssalLearnFolds      = 5
 	abyssalLearnTrimMADs   = 4.5  // drop only extreme typos/mispastes
-	abyssalSellerShareCap  = 0.15 // max weight share any one seller may hold per type
+	abyssalSellerShareCap  = 0.10 // max weight share any one seller may hold per type
 	abyssalTobitIters      = 3    // 0: uncensored init, 1..2: Tobit EM with expired bounds
 	abyssalExpiredWeight   = 0.85 // relative weight of right-censored expired bounds (net 0.51 with 0.6 sighting weight)
-	abyssalWallBinWidth    = 0.05 // log-price bin width (~5%) for collapsing seller walls
+	abyssalWallBinWidth    = 0.03 // log-price bin width (~3%) for collapsing seller walls
 )
 
 // abyssalLearnRow is one training sighting for xgoboost: its feature
@@ -77,18 +77,19 @@ const (
 // W, seller ID (for GroupKFold and wall collapse), ladder anchor ZL =
 // log(L_type / M_type), censoring status, and timestamp.
 type abyssalLearnRow struct {
-	ItemID     int64
-	IssuerID   int64
-	X          []float64
-	Y          float64
-	W          float64
-	ZL         float64 // log(L_type(x) / M_type), 0 if unavailable
-	ZRec       float64 // log(recreation_cost / M_type), falls back to ZL
-	BaseMargin float64 // optional Tier-2 pooled family prior margin (when Spec.HasFamilyPrior)
-	Seen       time.Time
-	Sold       bool
-	Censored   bool    // true for expired listings (strict upper bound Y* <= Y)
-	CensFrac   float64 // 0..1 partial censoring fraction for stale live listings
+	ItemID      int64
+	IssuerID    int64
+	X           []float64
+	Y           float64
+	W           float64
+	ZL          float64 // log(L_type(x) / M_type), 0 if unavailable
+	ZRec        float64 // log(recreation_cost / M_type), falls back to ZL
+	BaseMargin  float64 // optional Tier-2 pooled family prior margin (when Spec.HasFamilyPrior)
+	Seen        time.Time
+	Sold        bool
+	Censored    bool    // true for expired listings (strict upper bound Y* <= Y)
+	CensFrac    float64 // 0..1 partial censoring fraction for stale live listings
+	RelistBound bool    // prior ask already collapsed into a relist chain bound
 }
 
 // abyssalFeatureSpec describes the ordered feature schema and per-feature
@@ -318,6 +319,20 @@ func abyssalSelectPriorOnInnerVal(standaloneIn, priorIn []abyssalLearnRow, stand
 		} else {
 			devP[i] = r
 		}
+	}
+	// Collapse relist chains inside dev only, so a terminal sighting in the
+	// outer holdout cannot change how its earlier asks train or validate.
+	devS = abyssalCollapseRelistChains(devS)
+	devP = abyssalCollapseRelistChains(devP)
+	if len(devS) < abyssalLearnMinComps || len(devP) < abyssalLearnMinComps {
+		return false
+	}
+	valN = int(math.Ceil(float64(len(devS)) * abyssalLearnValShare))
+	if valN < 8 {
+		valN = 8
+	}
+	if valN >= len(devS)/2 || valN >= len(devP)/2 {
+		return false
 	}
 	innerTrainS, innerValS := devS[:len(devS)-valN], devS[len(devS)-valN:]
 	innerTrainP, innerValP := devP[:len(devP)-valN], devP[len(devP)-valN:]
@@ -872,8 +887,97 @@ func (l *abyssalLearned) Predict(x []float64, zL, zRec, margin, mType float64) (
 	return val, lo, hi, true
 }
 
-// abyssalWeightRows applies seller wall collapse (same seller, same ~5%
-// price bin), per-seller 15% share cap, and effective-sample normalization
+// abyssalCollapseRelistChains deduplicates and down-weights repeated
+// sightings of the same physical ItemID so stubborn relist chains do not
+// vote multiple times at rejected asks. Callers apply it inside a training
+// slice (dev for backtests, the full eligible set for the production fit),
+// never across a holdout split. It is idempotent: a chain that already
+// carries a collapsed prior bound is returned unchanged.
+func abyssalCollapseRelistChains(rows []abyssalLearnRow) []abyssalLearnRow {
+	byItem := make(map[int64][]int, len(rows))
+	for i, r := range rows {
+		if r.ItemID > 0 {
+			byItem[r.ItemID] = append(byItem[r.ItemID], i)
+		}
+	}
+	keep := make([]abyssalLearnRow, 0, len(rows))
+	handled := make(map[int64]bool)
+	for _, r := range rows {
+		if r.ItemID <= 0 {
+			keep = append(keep, r)
+			continue
+		}
+		if handled[r.ItemID] {
+			continue
+		}
+		handled[r.ItemID] = true
+		idxs := byItem[r.ItemID]
+		if len(idxs) == 1 {
+			keep = append(keep, rows[idxs[0]])
+			continue
+		}
+		already := false
+		for _, idx := range idxs {
+			if rows[idx].RelistBound {
+				already = true
+				break
+			}
+		}
+		if already {
+			for _, idx := range idxs {
+				keep = append(keep, rows[idx])
+			}
+			continue
+		}
+		// Pick terminal row: latest Sold sighting if any, else latest Seen.
+		bestIdx := idxs[0]
+		for _, idx := range idxs[1:] {
+			cur, best := rows[idx], rows[bestIdx]
+			if cur.Sold && !best.Sold {
+				bestIdx = idx
+			} else if cur.Sold == best.Sold && cur.Seen.After(best.Seen) {
+				bestIdx = idx
+			}
+		}
+		terminal := rows[bestIdx]
+		keep = append(keep, terminal)
+
+		// Retain distinct higher prior asks only as right-censored bounds
+		// sharing a single reduced voice.
+		var priors []abyssalLearnRow
+		for _, idx := range idxs {
+			if idx == bestIdx {
+				continue
+			}
+			pr := rows[idx]
+			if pr.Sold {
+				// Sold-then-relisted: keep the earlier confirmed sale too.
+				keep = append(keep, pr)
+				continue
+			}
+			if math.Abs(pr.Y-terminal.Y) <= abyssalWallBinWidth {
+				continue // duplicate ask at the same price level
+			}
+			if pr.Y > terminal.Y {
+				pr.Censored = true
+				pr.CensFrac = 0
+				pr.RelistBound = true
+				priors = append(priors, pr)
+			}
+		}
+		if len(priors) > 0 {
+			scale := 1.0 / float64(len(priors)+1)
+			for _, pr := range priors {
+				pr.W *= scale
+				keep = append(keep, pr)
+			}
+		}
+	}
+	return keep
+}
+
+// abyssalWeightRows applies seller wall collapse (same seller, same ~3%
+// price bin), per-seller 10% share cap, and effective-sample normalization
 // (sum w = n_eff, single-row cap min(2.0, 0.10*n_eff)) so xgoboost
 // regularization is scale-consistent across thin and dense types.
 func abyssalWeightRows(in []abyssalLearnRow) []abyssalLearnRow {
@@ -906,7 +1010,7 @@ func abyssalWeightRows(in []abyssalLearnRow) []abyssalLearnRow {
 			}
 		}
 	}
-	// 2. Cap any single seller's total weight share at 15% of the type.
+	// 2. Cap any single seller's total weight share at 10% of the type.
 	sellerSum := map[int64]float64{}
 	totalW := 0.0
 	for _, r := range rows {
@@ -1163,6 +1267,10 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 		return l
 	}
 	dev, test := sorted[:n-holdN], sorted[n-holdN:]
+	// Collapse relist chains inside dev only. The untouched test slice keeps
+	// its own sightings, so a sale in the holdout cannot censor or drop the
+	// earlier asks the backtest trains on.
+	dev = abyssalCollapseRelistChains(dev)
 
 	var train []abyssalLearnRow
 	var valSet *xgoboost.ValidationSet
@@ -1320,6 +1428,10 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 			prodRounds = 150
 		}
 	}
+
+	// The production fit trains on every eligible sighting, with relist
+	// chains collapsed across the full set now that backtesting is done.
+	rows = abyssalCollapseRelistChains(rows)
 
 	// Maximum uncensored training z_L and z_rec (tree support ceiling) so
 	// tail extrapolation only activates strictly outside training support

@@ -1411,6 +1411,32 @@ func abyssalCurveCorrection(comps []abyssalComp) (float64, int) {
 // item's place on its family's ladder of ordinary modules, then
 // the score curve over the source module's price, then the
 // source price alone as a labeled prior. No anchor, no estimate.
+
+// abyssalApplySoftRecreationCap applies a strictly monotone soft ceiling
+// above recreation cost (up to 1.25x recreation) while preserving the
+// model's own lower-tail spread rather than resetting low to a flat 0.75x.
+func abyssalApplySoftRecreationCap(value, low, high, recreation float64) (float64, float64, float64) {
+	if recreation <= 0 || value <= 0 {
+		return value, low, high
+	}
+	origVal := value
+	origRatio := 0.75
+	if low > 0 && low < origVal {
+		origRatio = math.Min(math.Max(low/origVal, 0.45), 0.90)
+	}
+	if value > recreation {
+		const maxOver = 0.25
+		value = recreation * (1.0 + maxOver*math.Tanh(math.Log(value/recreation)))
+	}
+	if high > recreation {
+		high = math.Max(recreation, value)
+	}
+	if low >= value {
+		low = value * origRatio
+	}
+	return value, low, high
+}
+
 func estimateAbyssal(in abyssalEstimateInput) abyssalEstimate {
 	est := abyssalEstimate{PremiumMult: 1, Calib: 1, MarketBasis: "factor"}
 	usable := make([]abyssalComp, 0, len(in.Comps))
@@ -1430,15 +1456,7 @@ func estimateAbyssal(in abyssalEstimateInput) abyssalEstimate {
 			high = value * 1.35
 		}
 		if in.Recreation > 0 {
-			if value > in.Recreation {
-				value = in.Recreation
-			}
-			if high > in.Recreation {
-				high = math.Max(in.Recreation, value)
-			}
-			if low >= value {
-				low = value * 0.75
-			}
+			value, low, high = abyssalApplySoftRecreationCap(value, low, high, in.Recreation)
 		}
 		est.OK = true
 		est.Value, est.Low, est.High = value, low, high
@@ -1964,7 +1982,7 @@ func (app *Application) cachedAbyssalModelWithTime(family string, fp abyssalCorp
 // abyssalModelFeatureVersion tags the model and feature schema in the
 // per-family fingerprint so schema or model upgrades invalidate only
 // items scored under an older version.
-const abyssalModelFeatureVersion = "v3"
+const abyssalModelFeatureVersion = "v4"
 
 // abyssalFamilyModelFingerprint hashes (family, model and feature version,
 // family corpus summary) into a compact deterministic string. Because it

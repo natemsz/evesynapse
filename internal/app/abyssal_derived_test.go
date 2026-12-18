@@ -12,8 +12,8 @@ import (
 )
 
 func TestAbyssalModelFeatureVersionBumped(t *testing.T) {
-	if abyssalModelFeatureVersion != "v3" {
-		t.Fatalf("abyssalModelFeatureVersion = %q, want v3", abyssalModelFeatureVersion)
+	if abyssalModelFeatureVersion != "v4" {
+		t.Fatalf("abyssalModelFeatureVersion = %q, want v4", abyssalModelFeatureVersion)
 	}
 }
 

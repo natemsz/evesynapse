@@ -776,6 +776,7 @@ type abyssalLearned struct {
 	models      []*xgoboost.Model // cross-fitted seller-grouped bagged ensemble
 	familyPrior *abyssalLearned   // optional Tier-2 pooled family model for hierarchical stacking
 	priorWeight float64           // smooth blend weight in [0,1] between famPrior and zL
+	soldBias    float64           // shrunk sold-only OOF log-intercept calibration
 	spread      *xgoboost.Model
 	cLo         float64 // calibrated lower conformal multiplier (negative)
 	cHi         float64 // calibrated upper conformal multiplier (positive)
@@ -848,7 +849,7 @@ func (l *abyssalLearned) Predict(x []float64, zL, zRec, margin, mType float64) (
 	if !ok {
 		return 0, 0, 0, false
 	}
-	val = mType * math.Exp(logRel)
+	val = mType * math.Exp(logRel+l.soldBias)
 	if math.IsNaN(val) || math.IsInf(val, 0) || val <= 0 {
 		return 0, 0, 0, false
 	}
@@ -1361,6 +1362,68 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 		}
 		return p
 	}
+	// Compute sold-only bias strictly out-of-fold on dev using the same
+	// seller-grouped 5-fold split as production so backtest and serving judge
+	// the exact same out-of-fold estimator.
+	btSoldBias := 0.0
+	devSoldN := 0
+	for _, r := range dev {
+		if r.Sold && !r.Censored {
+			devSoldN++
+		}
+	}
+	if devSoldN >= 5 {
+		btRounds := 120
+		if bestIterN > 0 {
+			btRounds = int(math.Round(float64(bestIterSum) / float64(bestIterN) * 1.1))
+			if btRounds < 30 {
+				btRounds = 30
+			}
+			if btRounds > 150 {
+				btRounds = 150
+			}
+		}
+		devFoldOf := make([]int, len(dev))
+		for i, r := range dev {
+			key := r.IssuerID
+			if key <= 0 {
+				key = r.ItemID
+			}
+			devFoldOf[i] = int(uint64(key) % abyssalLearnFolds)
+		}
+		var btSoldDiffs []weightedValue
+		for k := 0; k < abyssalLearnFolds; k++ {
+			var rest []abyssalLearnRow
+			hasFoldSold := false
+			for i, r := range dev {
+				if devFoldOf[i] != k {
+					rest = append(rest, r)
+				} else if r.Sold && !r.Censored {
+					hasFoldSold = true
+				}
+			}
+			if !hasFoldSold || len(rest) < 15 {
+				continue
+			}
+			fm := fitAbyssalTobitXGOBoost(rest, spec.Monotone, spec.HasFamilyPrior, btRounds, uint64(42+k), nil)
+			if fm == nil {
+				continue
+			}
+			for i, r := range dev {
+				if devFoldOf[i] != k || !r.Sold || r.Censored {
+					continue
+				}
+				var p float64
+				if spec.HasFamilyPrior {
+					p = fm.PredictWithMargin(r.X, r.BaseMargin)
+				} else {
+					p = fm.Predict(r.X)
+				}
+				btSoldDiffs = append(btSoldDiffs, weightedValue{v: r.Y - p, w: r.W})
+			}
+		}
+		btSoldBias = abyssalSoldCalibrationBias(btSoldDiffs)
+	}
 	// Evaluate untouched forward backtest on uncensored test rows (or all test rows if all censored).
 	var errLadder, errModel, signed []weightedValue
 	var errSalesLadder, signedSalesLadder, errSalesModel, signedSalesModel []weightedValue
@@ -1372,7 +1435,7 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 			if r.Censored && !includeCensored {
 				continue
 			}
-			predM := predictBT(r)
+			predM := predictBT(r) + btSoldBias
 			predL := r.ZL + logF
 			errLadder = append(errLadder, weightedValue{v: math.Abs(r.Y - predL), w: r.W})
 			errModel = append(errModel, weightedValue{v: math.Abs(r.Y - predM), w: r.W})
@@ -1511,7 +1574,18 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 		return l
 	}
 
-	// Conformalized residual scale model: depth-2 Huber on log(|r_oof| + 0.05)
+	// Compute shrunk sold-only OOF intercept before spread calibration so the
+	// spread model and conformal quantiles are fit on shifted residuals.
+	var oofSoldDiffs []weightedValue
+	for i, r := range rows {
+		if r.Censored || !hasOOFIdx[i] || !r.Sold {
+			continue
+		}
+		oofSoldDiffs = append(oofSoldDiffs, weightedValue{v: r.Y - oofByIdx[i], w: r.W})
+	}
+	l.soldBias = abyssalSoldCalibrationBias(oofSoldDiffs)
+
+	// Conformalized residual scale model: depth-2 Huber on log(|r_oof_shifted| + 0.05)
 	// over uncensored rows, then calibrated weighted (0.25, 0.75) quantiles of r/s(x).
 	var sX [][]float64
 	var sY, sW []float64
@@ -1520,8 +1594,9 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 		if r.Censored || !hasOOFIdx[i] {
 			continue
 		}
+		shiftedPred := oofByIdx[i] + l.soldBias
 		sX = append(sX, r.X)
-		sY = append(sY, math.Log(math.Abs(r.Y-oofByIdx[i])+0.05))
+		sY = append(sY, math.Log(math.Abs(r.Y-shiftedPred)+0.05))
 		sW = append(sW, r.W)
 		resIdx = append(resIdx, i)
 	}
@@ -1551,7 +1626,7 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 		if l.spread != nil {
 			s = math.Min(math.Max(math.Exp(l.spread.Predict(r.X)), 0.12), 1.25)
 		}
-		stdRes = append(stdRes, weightedValue{v: (r.Y - oofByIdx[i]) / s, w: r.W})
+		stdRes = append(stdRes, weightedValue{v: (r.Y - (oofByIdx[i] + l.soldBias)) / s, w: r.W})
 	}
 	if len(stdRes) >= 10 {
 		l.cLo = math.Min(abyssalWeightedQuantile(stdRes, 0.25), -0.35)
@@ -1560,4 +1635,19 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 		l.cLo, l.cHi = -0.6745, 0.6745
 	}
 	return l
+}
+
+// abyssalSoldCalibrationBias computes a shrunk, bounded log-price intercept
+// shift from out-of-fold confirmed-sale residuals (actual - predicted). Thin
+// markets shrink smoothly toward 0 so noisy small samples never overcorrect.
+func abyssalSoldCalibrationBias(soldDiffs []weightedValue) float64 {
+	if len(soldDiffs) < 5 {
+		return 0
+	}
+	med := abyssalWeightedQuantile(soldDiffs, 0.5)
+	if math.IsNaN(med) || math.IsInf(med, 0) {
+		return 0
+	}
+	shrink := float64(len(soldDiffs)) / (float64(len(soldDiffs)) + 15.0)
+	return math.Max(-1.0, math.Min(1.0, shrink*med))
 }

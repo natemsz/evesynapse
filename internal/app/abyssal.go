@@ -1982,7 +1982,7 @@ func (app *Application) cachedAbyssalModelWithTime(family string, fp abyssalCorp
 // abyssalModelFeatureVersion tags the model and feature schema in the
 // per-family fingerprint so schema or model upgrades invalidate only
 // items scored under an older version.
-const abyssalModelFeatureVersion = "v4"
+const abyssalModelFeatureVersion = "v5"
 
 // abyssalFamilyModelFingerprint hashes (family, model and feature version,
 // family corpus summary) into a compact deterministic string. Because it
@@ -2712,9 +2712,8 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 		ref.residual = func(p abyssalRecreationPath) float64 {
 			return pathRes[pairKey{p.MutatorTypeID, p.SourceTypeID}]
 		}
-		if pr, ok := abyssalPerfectRung(ref.canonIn, ref.rawRungs, ref.paths, ref.residual); ok {
-			ref.rungs = append(ref.rungs, pr)
-		}
+		// Keep ref.rungs anchored strictly to real traded base modules (rawRungs);
+		// omitting the synthetic perfect-roll rung avoids inflating zL on high rolls.
 
 		// Provenance-free market basket M_type: geometric mean of priced
 		// applicable bases (falling back to priced rungs + mutators).

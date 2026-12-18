@@ -39,6 +39,77 @@ SELECT COUNT(*)::bigint AS total
 FROM abyssal_items a
 LEFT JOIN sde_types t ON t.type_id = a.type_id
 LEFT JOIN sde_types st ON st.type_id = a.source_type_id
+WHERE ($1::text = '' OR a.family = $1::text)
+  AND (coalesce(cardinality($2::bigint[]), 0) = 0
+       OR a.type_id = ANY($2::bigint[]))
+  AND (coalesce(cardinality($3::bigint[]), 0) = 0
+       OR a.source_type_id = ANY($3::bigint[]))
+  AND ($4::bigint <= 0 OR a.type_id = $4::bigint)
+  AND ($5::text = ''
+       OR COALESCE(st.name, '') ILIKE '%' || $5::text || '%'
+       OR COALESCE(t.name, '') ILIKE '%' || $5::text || '%')
+  AND ($6::double precision < 0 OR a.score >= $6::double precision)
+  AND ($7::double precision < 0 OR a.est_value >= $7::double precision)
+  AND ($8::double precision < 0 OR a.est_value <= $8::double precision)
+  AND ($9::text = 'all'
+       OR ($9::text = 'listed' AND EXISTS (
+             SELECT 1 FROM pub_contract_items i
+             JOIN pub_contracts c ON c.contract_id = i.contract_id
+             WHERE i.item_id = a.item_id AND i.is_included
+               AND c.departed_at IS NULL
+               AND c.date_expired > $10::timestamptz))
+       OR ($9::text = 'unlisted' AND NOT EXISTS (
+             SELECT 1 FROM pub_contract_items i
+             JOIN pub_contracts c ON c.contract_id = i.contract_id
+             WHERE i.item_id = a.item_id AND i.is_included
+               AND c.departed_at IS NULL
+               AND c.date_expired > $10::timestamptz)))
+  AND ($11::jsonb = '{}'::jsonb OR NOT EXISTS (
+        SELECT 1 FROM jsonb_each($11::jsonb) AS rb(attr_key, band)
+        WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                < (rb.band ->> 0)::double precision
+           OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                > (rb.band ->> 1)::double precision))
+`
+
+type CountAbyssalMarketplaceParams struct {
+	AbFamily        string          `json:"ab_family"`
+	AbTypeIds       []int64         `json:"ab_type_ids"`
+	AbSourceTypeIds []int64         `json:"ab_source_type_ids"`
+	ItemTypeID      int64           `json:"item_type_id"`
+	SourceQ         string          `json:"source_q"`
+	ScoreMin        float64         `json:"score_min"`
+	EstMin          float64         `json:"est_min"`
+	EstMax          float64         `json:"est_max"`
+	ListedMode      string          `json:"listed_mode"`
+	NowAt           time.Time       `json:"now_at"`
+	RollBands       json.RawMessage `json:"roll_bands"`
+}
+
+func (q *Queries) CountAbyssalMarketplace(ctx context.Context, arg CountAbyssalMarketplaceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAbyssalMarketplace,
+		arg.AbFamily,
+		arg.AbTypeIds,
+		arg.AbSourceTypeIds,
+		arg.ItemTypeID,
+		arg.SourceQ,
+		arg.ScoreMin,
+		arg.EstMin,
+		arg.EstMax,
+		arg.ListedMode,
+		arg.NowAt,
+		arg.RollBands,
+	)
+	var total int64
+	err := row.Scan(&total)
+	return total, err
+}
+
+const countAbyssalMarketplaceExcludeMulti = `-- name: CountAbyssalMarketplaceExcludeMulti :one
+SELECT COUNT(*)::bigint AS total
+FROM abyssal_items a
+LEFT JOIN sde_types t ON t.type_id = a.type_id
+LEFT JOIN sde_types st ON st.type_id = a.source_type_id
 LEFT JOIN LATERAL (
     SELECT c.contract_id,
            (c.total_lines > 1 OR EXISTS (
@@ -78,7 +149,7 @@ WHERE ($2::text = '' OR a.family = $2::text)
                 > (rb.band ->> 1)::double precision))
 `
 
-type CountAbyssalMarketplaceParams struct {
+type CountAbyssalMarketplaceExcludeMultiParams struct {
 	NowAt           time.Time       `json:"now_at"`
 	AbFamily        string          `json:"ab_family"`
 	AbTypeIds       []int64         `json:"ab_type_ids"`
@@ -93,8 +164,12 @@ type CountAbyssalMarketplaceParams struct {
 	RollBands       json.RawMessage `json:"roll_bands"`
 }
 
-func (q *Queries) CountAbyssalMarketplace(ctx context.Context, arg CountAbyssalMarketplaceParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countAbyssalMarketplace,
+// Count with the bundle check: the lateral picks each item's cheapest
+// open contract so bundled items can be excluded. Only the
+// exclude-multi filter needs it; the plain count above answers
+// listed/off-market with EXISTS and skips the lateral entirely.
+func (q *Queries) CountAbyssalMarketplaceExcludeMulti(ctx context.Context, arg CountAbyssalMarketplaceExcludeMultiParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAbyssalMarketplaceExcludeMulti,
 		arg.NowAt,
 		arg.AbFamily,
 		arg.AbTypeIds,

@@ -181,6 +181,13 @@
   {{end}}
 </section>
 
+{{template "abyssalinsp" $}}
+</div>
+</div>
+</div>
+{{end}}
+{{end}}
+{{define "abyssalinsp"}}{{with .AbyssalMarket}}{{$v := .}}
 {{with .Insp}}
 <aside class="l-pane l-pane--insp insp abm-insp" aria-label="Selected rolled item">
   <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="{{$v.CloseHref}}">Results</a><a class="l-close" href="{{$v.CloseHref}}" aria-label="Close item">&#10005;</a></div>
@@ -239,8 +246,4 @@
 </aside>
 <a class="l-scrim" href="{{$v.CloseHref}}" aria-label="Close item" tabindex="-1"></a>
 {{end}}
-</div>
-</div>
-</div>
-{{end}}
-{{end}}
+{{end}}{{end}}

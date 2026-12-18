@@ -126,6 +126,24 @@ func TestAbyssalMarketplaceBrowseAndSimilar(t *testing.T) {
 		t.Error("inspector still contains old holdout wording")
 	}
 
+	// The inspector fragment answers a pick with the pane alone:
+	// no results table, no filter form, close link back to the
+	// same filtered view. Unknown items 404.
+	code, frag := getAnon(t, app, "/market/abyssal/950001/panel?status=all&pick=950001")
+	if code != http.StatusOK {
+		t.Fatalf("GET inspector fragment = %d", code)
+	}
+	mustContain(t, "abyssal inspector fragment", frag,
+		`class="l-pane l-pane--insp insp abm-insp"`,
+		"Similar items listed now",
+		`href="/market/abyssal/?status=all"`)
+	if strings.Contains(frag, "abm-table") || strings.Contains(frag, "abm-filters") {
+		t.Error("inspector fragment carried the results list or filter form")
+	}
+	if code, _ := getAnon(t, app, "/market/abyssal/999999/panel"); code != http.StatusNotFound {
+		t.Errorf("GET unknown inspector fragment = %d, want 404", code)
+	}
+
 	// The rolled item page for 950001 shows the exact same model stats block and similar listed items.
 	_, itemBody := getAnon(t, app, "/items/abyssal/950001/")
 	mustContain(t, "item page model stats and similar listed", itemBody,

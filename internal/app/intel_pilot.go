@@ -261,7 +261,7 @@ func buildPilotView(id int64, payload string) (*pilotView, bool) {
 	}
 	if p.Profile.Description != "" {
 		view.HasDescription = true
-		view.Description = htmlsanitize.SanitizeLinked(htmlsanitize.DecodeEVEEscapes(p.Profile.Description), htmlsanitize.EVELinkPath)
+		view.Description = htmlsanitize.Sanitize(htmlsanitize.DecodeEVEEscapes(p.Profile.Description))
 	}
 	view.History = buildPilotHistoryViews(p)
 	return view, true

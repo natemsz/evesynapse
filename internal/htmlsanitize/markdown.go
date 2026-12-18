@@ -9,7 +9,7 @@ import (
 
 // Markdown renders the small Markdown subset an administrator's notice
 // post is written in, and returns display HTML that has also passed
-// through Sanitize.
+// through the sanitizer.
 //
 // The subset: # headings, paragraphs, - and 1. lists, > quotes,
 // ``` fenced blocks, --- rules, **bold**, *italic* or _italic_,
@@ -21,9 +21,10 @@ import (
 // as it is written, so a <script> or an onclick= in the source shows
 // as the text it is, and the only tags in the output are the ones
 // this renderer writes itself. Links keep only absolute http and
-// https addresses. The result then goes through Sanitize, the same
-// allow-list mail and bios pass through, as a second line: whatever
-// this renderer might get wrong, that one still holds.
+// https addresses. The result then goes through the same allow-list
+// mail and bios pass through, as a second line, with links kept:
+// the only <a> tags in it are the ones this renderer wrote, from an
+// administrator's notice, never from player-written text.
 func Markdown(src string) template.HTML {
 	src = strings.ReplaceAll(strings.ReplaceAll(src, "\r\n", "\n"), "\r", "\n")
 	lines := strings.Split(src, "\n")
@@ -115,7 +116,7 @@ func Markdown(src string) template.HTML {
 		}
 	}
 	flushPara()
-	return Sanitize(out.String())
+	return sanitize(out.String(), true)
 }
 
 // headingLevel is the number of leading #s when they make a heading.

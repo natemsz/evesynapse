@@ -5,17 +5,16 @@ import (
 	"fmt"
 	"html"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
-
-	"evesynapse/internal/htmlsanitize"
 )
 
-// EVE writes links into mail bodies in its own schemes. These turn
-// them into the EveSynapse pages that show the same thing, so a
-// system, pilot, corporation, alliance, item or kill in a mail is one
-// click from its page, and a fitting is one click from the fitting
-// tool.
+// EVE writes links into mail bodies in its own schemes. The links
+// themselves never render (htmlsanitize drops every <a> in
+// player-written text and shows only its text), but a fitting link
+// still carries a fit the reader may want to open, so the fittings
+// are collected here and offered under the mail instead.
 
 // mailFit is a fitting linked in a mail, ready for the fitting tool.
 type mailFit struct {
@@ -24,18 +23,31 @@ type mailFit struct {
 	EFT    string
 }
 
-// gameLinkPath maps one EVE link to an EveSynapse path
-// (htmlsanitize.EVELinkPath), and a fitting link to its hull's page.
-// fits collects the fittings it meets (fitting:<ship>:<type>;<count>:...).
-func (app *mod) gameLinkPath(ctx context.Context, href string, fits *[]mailFit) (string, bool) {
-	if strings.HasPrefix(href, "fitting:") {
-		if f, ok := app.fitFromDNA(ctx, strings.TrimPrefix(href, "fitting:")); ok {
-			*fits = append(*fits, f)
-			return fmt.Sprintf("/items/type/%d/", f.ShipID), true
+// maxMailFits bounds how many fittings one mail can offer.
+const maxMailFits = 20
+
+var reFittingHref = regexp.MustCompile(`(?i)href\s*=\s*["']fitting:([^"']*)["']`)
+
+// collectFits reads the fitting links out of a mail body
+// (fitting:<ship>:<type>;<count>:...) without rendering any of
+// them, deduplicated and bounded.
+func (app *mod) collectFits(ctx context.Context, body string) []mailFit {
+	var fits []mailFit
+	seen := map[string]bool{}
+	for _, m := range reFittingHref.FindAllStringSubmatch(body, -1) {
+		dna := html.UnescapeString(m[1])
+		if seen[dna] {
+			continue
 		}
-		return "", false
+		seen[dna] = true
+		if f, ok := app.fitFromDNA(ctx, dna); ok {
+			fits = append(fits, f)
+			if len(fits) >= maxMailFits {
+				break
+			}
+		}
 	}
-	return htmlsanitize.EVELinkPath(href)
+	return fits
 }
 
 // fitFromDNA turns EVE's fitting string (ship type, then

@@ -517,14 +517,14 @@ func TestMailCalendarContactsRender(t *testing.T) {
 	}
 	mustContain(t, "/mail/ body", body,
 		"Fixture secrets", "Member One",
-		"<b>capsuleer</b>", "https://example.com/fit", "good link",
+		"<b>capsuleer</b>", "bad link", "good link",
 		"Tom &amp; Jerry approved this.",
 	)
 	// (The page chrome legitimately carries <script> and portrait
 	// <img> tags, so the leak check targets the attack payloads
 	// themselves; the sanitizer's tag-level contract is pinned in
 	// TestSanitizeMailHTML.)
-	for _, hostile := range []string{"alert(", "onerror", "javascript:", "evil.example"} {
+	for _, hostile := range []string{"alert(", "onerror", "javascript:", "evil.example", "example.com/fit"} {
 		if strings.Contains(body, hostile) {
 			t.Errorf("mail body leaked hostile content %q", hostile)
 		}
@@ -583,9 +583,10 @@ func TestSanitizeMailHTML(t *testing.T) {
 			notWant: []string{"img", "onerror", "evil.example"},
 		},
 		{
-			name: "https link kept and fenced",
-			in:   `<a href="https://example.com/fit">fit</a>`,
-			want: `<a href="https://example.com/fit" rel="nofollow noopener noreferrer" target="_blank">fit</a>`,
+			name:    "https link drops to text",
+			in:      `<a href="https://example.com/fit">fit</a>`,
+			want:    `fit`,
+			notWant: []string{"example.com", "href"},
 		},
 		{
 			name:    "showinfo link drops to text",

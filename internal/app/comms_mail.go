@@ -23,7 +23,7 @@ import (
 // Mail body sanitizer. EVE mail bodies are HTML written by other
 // players: hostile input. The filter below keeps a small allowlist
 // of formatting tags, drops active-content tags together with
-// their contents, keeps only http(s) links, drops every other
+// their contents, drops every link to its text, drops every other
 // attribute, and escapes all text. Nothing from the source reaches
 // the page unescaped except the literal tags emitted here.
 // ---------------------------------------------------------------------------

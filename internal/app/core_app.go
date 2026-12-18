@@ -365,6 +365,7 @@ type Application struct {
 	abyssalModelsMu sync.Mutex
 	abyssalModels   map[string]abyssalCachedModel
 	abyssalFamilyFP map[string]string
+	abyssalTypeFP   map[int64]string
 
 	// lpFullRefreshedMu guards lpFullRefreshed, tracking which hub
 	// regions have completed one full lp_offer_values sync since

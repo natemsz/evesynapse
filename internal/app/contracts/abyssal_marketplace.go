@@ -2,6 +2,7 @@ package contracts
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
@@ -110,6 +111,12 @@ type abyssalMarketChip struct {
 	RemoveHref string
 }
 
+type abyssalMarketDerivedOpt struct {
+	Key      string
+	Label    string
+	Selected bool
+}
+
 type abyssalMarketView struct {
 	Family         string
 	ModuleSize     string
@@ -119,6 +126,10 @@ type abyssalMarketView struct {
 	ScoreMin       string
 	EstMin         string
 	EstMax         string
+	DerivedKey     string
+	DerivedMin     string
+	DerivedOpts    []abyssalMarketDerivedOpt
+	DerivedMapJSON string
 	ListedMode     string
 	ExcludeMulti   bool
 	Sort           string
@@ -183,8 +194,20 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 	if bm := q.Get("exclude_multi"); bm == "1" || bm == "true" || bm == "on" {
 		v.ExcludeMulti = true
 	}
+	v.DerivedKey = validAbyssalDerivedKey(strings.TrimSpace(q.Get("derived_key")))
+	v.DerivedMin = strings.TrimSpace(q.Get("derived_min"))
+	derivedMin := -1.0
+	if v.DerivedKey == "" {
+		v.DerivedMin = ""
+	} else if v.DerivedMin != "" {
+		if dv, err := strconv.ParseFloat(v.DerivedMin, 64); err == nil && dv >= 0 && !math.IsNaN(dv) && !math.IsInf(dv, 0) {
+			derivedMin = dv
+		} else {
+			v.DerivedMin = ""
+		}
+	}
 	switch q.Get("sort") {
-	case "score", "est_desc", "price_asc", "deal", "newest":
+	case "score", "est_desc", "price_asc", "deal", "derived_desc", "newest":
 		v.Sort = q.Get("sort")
 	}
 	page := 1
@@ -212,12 +235,45 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 	v.HasRollBands = len(rollMin) > 0 || len(rollMax) > 0
 	v.SlidersOpen = v.HasRollBands || (v.Family != "" && (len(v.Sizes) == 0 || v.ModuleSize != "" || v.SourceQ != ""))
 
+	derivedScope := rc.CategorySlug
+	if derivedScope == "" {
+		derivedScope = rc.FilterFamily
+	}
+	hasCategoryScope := derivedScope != "" || itemTypeID > 0
+	if !hasCategoryScope {
+		v.DerivedKey = ""
+		v.DerivedMin = ""
+		derivedMin = -1.0
+	} else {
+		opts := abyssalDerivedOptsForFamily(derivedScope)
+		keyAllowed := false
+		for _, opt := range opts {
+			if opt.key == v.DerivedKey {
+				keyAllowed = true
+			}
+			v.DerivedOpts = append(v.DerivedOpts, abyssalMarketDerivedOpt{
+				Key:      opt.key,
+				Label:    opt.label,
+				Selected: v.DerivedKey == opt.key,
+			})
+		}
+		if v.DerivedKey != "" && !keyAllowed {
+			v.DerivedKey = ""
+			v.DerivedMin = ""
+			derivedMin = -1.0
+		}
+	}
+	if v.Sort == "derived_desc" && v.DerivedKey == "" {
+		v.Sort = "newest"
+	}
+	v.DerivedMapJSON = abyssalDerivedMapJSON()
 	sortChoices := []struct{ val, label string }{
 		{"newest", "Newest first"},
 		{"score", "Roll score"},
 		{"est_desc", "Highest estimate"},
 		{"price_asc", "Lowest ask price"},
 		{"deal", "Best deal vs estimate"},
+		{"derived_desc", "Derived efficiency"},
 	}
 	for _, sc := range sortChoices {
 		v.Sorts = append(v.Sorts, abyssalMarketSortOpt{Value: sc.val, Label: sc.label, Selected: v.Sort == sc.val})
@@ -334,6 +390,16 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 			RemoveHref: buildHref(map[string]string{"est_min": "", "est_max": "", "page": "", "pick": ""}),
 		})
 	}
+	if v.DerivedKey != "" {
+		lbl := "Derived: " + abyssalDerivedKeyLabel(v.DerivedKey)
+		if v.DerivedMin != "" {
+			lbl += " >= " + v.DerivedMin
+		}
+		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
+			Label:      lbl,
+			RemoveHref: buildHref(map[string]string{"derived_key": "", "derived_min": "", "page": "", "pick": ""}),
+		})
+	}
 	if v.HasRollBands {
 		idSet := map[int64]bool{}
 		for id := range rollMin {
@@ -448,6 +514,8 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 			ExcludeMulti:    true,
 			NowAt:           now,
 			RollBands:       rollBands,
+			DerivedKey:      v.DerivedKey,
+			DerivedMin:      derivedMin,
 		})
 	} else {
 		total, err = app.queries.CountAbyssalMarketplace(ctx, db.CountAbyssalMarketplaceParams{
@@ -462,6 +530,8 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 			ListedMode:      v.ListedMode,
 			NowAt:           now,
 			RollBands:       rollBands,
+			DerivedKey:      v.DerivedKey,
+			DerivedMin:      derivedMin,
 		})
 	}
 	if err != nil {
@@ -491,6 +561,8 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 		ListedMode:      v.ListedMode,
 		ExcludeMulti:    v.ExcludeMulti,
 		RollBands:       rollBands,
+		DerivedKey:      v.DerivedKey,
+		DerivedMin:      derivedMin,
 		SortBy:          v.Sort,
 		PageLimit:       abyssalMarketPerPage,
 		PageOffset:      int32((page - 1) * abyssalMarketPerPage),
@@ -759,6 +831,111 @@ func (app *mod) loadSimilarListedAbyssal(ctx context.Context, ab db.AbyssalItem,
 			item.EstText = esi.FormatISK(r.EstValue.Float64) + " ISK"
 		}
 		out = append(out, item)
+	}
+	return out
+}
+
+type abyssalDerivedKeyOpt struct {
+	key, label string
+}
+
+var abyssalDerivedCatalog = []abyssalDerivedKeyOpt{
+	{"per_second", "Output per second"},
+	{"per_gj", "Output per GJ"},
+	{"per_gj_per_sec", "Output/s per GJ"},
+	{"output_per_pg", "Output per PG"},
+	{"output_per_cpu", "Output per CPU"},
+	{"eff_cap_vs_neut", "Effective cap vs neut"},
+	{"siege_rep_bonus_mult", "Siege rep bonus mult"},
+	{"neut_amt_x_range", "Neut/s x range"},
+	{"web_control_index", "Web control index"},
+	{"smartbomb_dmg_per_gj", "Smartbomb dmg per GJ"},
+	{"dps_mult", "DPS multiplier"},
+	{"speed_per_sig", "Speed bonus per sig"},
+}
+
+var abyssalFamilyDerivedKeys = map[string][]string{
+	"shield_booster":            {"per_second", "per_gj", "per_gj_per_sec", "output_per_pg"},
+	"ancillary_shield_booster":  {"per_second", "per_gj", "per_gj_per_sec", "output_per_pg"},
+	"armor_repairer":            {"per_second", "per_gj", "per_gj_per_sec", "output_per_pg"},
+	"armor_repair_unit":         {"per_second", "per_gj", "per_gj_per_sec", "output_per_pg"},
+	"ancillary_armor_repairer":  {"per_second", "per_gj", "per_gj_per_sec", "output_per_pg"},
+	"remote_armor_repairer":     {"per_second", "per_gj", "per_gj_per_sec", "output_per_pg"},
+	"cap_battery":               {"eff_cap_vs_neut", "output_per_pg", "output_per_cpu"},
+	"capacitor_battery":         {"eff_cap_vs_neut", "output_per_pg", "output_per_cpu"},
+	"armor_plates":              {"output_per_pg"},
+	"armor_plate":               {"output_per_pg"},
+	"damage_control":            {"output_per_cpu"},
+	"drone_damage_amplifier":    {"output_per_cpu"},
+	"drone_damage_modules":      {"output_per_cpu"},
+	"heat_sink":                 {"dps_mult", "output_per_cpu"},
+	"magnetic_field_stabilizer": {"dps_mult", "output_per_cpu"},
+	"gyrostabilizer":            {"dps_mult", "output_per_cpu"},
+	"ballistic_control_system":  {"dps_mult", "output_per_cpu"},
+	"entropic_radiation_sink":   {"dps_mult", "output_per_cpu"},
+	"vorton_tuning_system":      {"dps_mult", "output_per_cpu"},
+	"vorton_projector_upgrade":  {"dps_mult", "output_per_cpu"},
+	"energy_neutralizer":        {"neut_amt_x_range"},
+	"stasis_webifier":           {"web_control_index"},
+	"stasis_web":                {"web_control_index"},
+	"siege_module":              {"siege_rep_bonus_mult"},
+	"emp_smartbomb":             {"smartbomb_dmg_per_gj"},
+	"graviton_smartbomb":        {"smartbomb_dmg_per_gj"},
+	"plasma_smartbomb":          {"smartbomb_dmg_per_gj"},
+	"proton_smartbomb":          {"smartbomb_dmg_per_gj"},
+	"smart_bomb":                {"smartbomb_dmg_per_gj"},
+	"energy_nosferatu":          {"per_second"},
+	"microwarpdrive":            {"speed_per_sig"},
+	"afterburner":               {},
+	"propulsion_module":         {"speed_per_sig"},
+}
+
+func abyssalDerivedMapJSON() string {
+	type jsOpt struct {
+		Key   string `json:"key"`
+		Label string `json:"label"`
+	}
+	out := make(map[string][]jsOpt, len(abyssalFamilyDerivedKeys))
+	for fam, keys := range abyssalFamilyDerivedKeys {
+		opts := make([]jsOpt, 0, len(keys))
+		for _, k := range keys {
+			opts = append(opts, jsOpt{Key: k, Label: abyssalDerivedKeyLabel(k)})
+		}
+		out[fam] = opts
+	}
+	b, _ := json.Marshal(out)
+	return string(b)
+}
+
+func validAbyssalDerivedKey(k string) string {
+	for _, opt := range abyssalDerivedCatalog {
+		if opt.key == k {
+			return k
+		}
+	}
+	return ""
+}
+
+func abyssalDerivedKeyLabel(k string) string {
+	for _, opt := range abyssalDerivedCatalog {
+		if opt.key == k {
+			return opt.label
+		}
+	}
+	return k
+}
+
+func abyssalDerivedOptsForFamily(family string) []abyssalDerivedKeyOpt {
+	if family == "" {
+		return abyssalDerivedCatalog
+	}
+	keys, ok := abyssalFamilyDerivedKeys[family]
+	if !ok {
+		return nil
+	}
+	out := make([]abyssalDerivedKeyOpt, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, abyssalDerivedKeyOpt{key: k, label: abyssalDerivedKeyLabel(k)})
 	}
 	return out
 }

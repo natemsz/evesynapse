@@ -70,6 +70,13 @@ WHERE ($1::text = '' OR a.family = $1::text)
                 < (rb.band ->> 0)::double precision
            OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
                 > (rb.band ->> 1)::double precision))
+  AND ($12::text = '' OR EXISTS (
+        SELECT 1 FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(a.derived_stats) = 'array' THEN a.derived_stats ELSE '[]'::jsonb END
+        ) AS ds
+        WHERE ds ->> 'key' = $12::text
+          AND ($13::double precision < 0
+               OR (ds ->> 'value')::double precision >= $13::double precision)))
 `
 
 type CountAbyssalMarketplaceParams struct {
@@ -84,6 +91,8 @@ type CountAbyssalMarketplaceParams struct {
 	ListedMode      string          `json:"listed_mode"`
 	NowAt           time.Time       `json:"now_at"`
 	RollBands       json.RawMessage `json:"roll_bands"`
+	DerivedKey      string          `json:"derived_key"`
+	DerivedMin      float64         `json:"derived_min"`
 }
 
 func (q *Queries) CountAbyssalMarketplace(ctx context.Context, arg CountAbyssalMarketplaceParams) (int64, error) {
@@ -99,6 +108,8 @@ func (q *Queries) CountAbyssalMarketplace(ctx context.Context, arg CountAbyssalM
 		arg.ListedMode,
 		arg.NowAt,
 		arg.RollBands,
+		arg.DerivedKey,
+		arg.DerivedMin,
 	)
 	var total int64
 	err := row.Scan(&total)
@@ -147,6 +158,13 @@ WHERE ($2::text = '' OR a.family = $2::text)
                 < (rb.band ->> 0)::double precision
            OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
                 > (rb.band ->> 1)::double precision))
+  AND ($13::text = '' OR EXISTS (
+        SELECT 1 FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(a.derived_stats) = 'array' THEN a.derived_stats ELSE '[]'::jsonb END
+        ) AS ds
+        WHERE ds ->> 'key' = $13::text
+          AND ($14::double precision < 0
+               OR (ds ->> 'value')::double precision >= $14::double precision)))
 `
 
 type CountAbyssalMarketplaceExcludeMultiParams struct {
@@ -162,6 +180,8 @@ type CountAbyssalMarketplaceExcludeMultiParams struct {
 	ListedMode      string          `json:"listed_mode"`
 	ExcludeMulti    bool            `json:"exclude_multi"`
 	RollBands       json.RawMessage `json:"roll_bands"`
+	DerivedKey      string          `json:"derived_key"`
+	DerivedMin      float64         `json:"derived_min"`
 }
 
 // Count with the bundle check: the lateral picks each item's cheapest
@@ -182,6 +202,8 @@ func (q *Queries) CountAbyssalMarketplaceExcludeMulti(ctx context.Context, arg C
 		arg.ListedMode,
 		arg.ExcludeMulti,
 		arg.RollBands,
+		arg.DerivedKey,
+		arg.DerivedMin,
 	)
 	var total int64
 	err := row.Scan(&total)
@@ -513,6 +535,16 @@ func (q *Queries) CountPublicContractsSearch(ctx context.Context, arg CountPubli
 	return count, err
 }
 
+const deleteAbyssalTypeFit = `-- name: DeleteAbyssalTypeFit :exec
+DELETE FROM abyssal_type_fit
+WHERE type_id = $1::bigint
+`
+
+func (q *Queries) DeleteAbyssalTypeFit(ctx context.Context, typeID int64) error {
+	_, err := q.db.Exec(ctx, deleteAbyssalTypeFit, typeID)
+	return err
+}
+
 const deleteAbyssalWatchByID = `-- name: DeleteAbyssalWatchByID :exec
 DELETE FROM abyssal_watches WHERE id = $1 AND user_id = $2
 `
@@ -819,6 +851,37 @@ func (q *Queries) GetAbyssalSaleProbeCanary(ctx context.Context, since time.Time
 		&i.Total403,
 		&i.Confirmed204,
 		&i.Probed404,
+	)
+	return i, err
+}
+
+const getAbyssalTypeFit = `-- name: GetAbyssalTypeFit :one
+SELECT type_id, family, comps, n_eff, holdout_n, sales_n, mae_ladder, mae_model,
+    bias_model, use_model, fitted_at, model_fingerprint,
+    holdout_sales_n, mae_sales, bias_sales
+FROM abyssal_type_fit
+WHERE type_id = $1::bigint
+`
+
+func (q *Queries) GetAbyssalTypeFit(ctx context.Context, typeID int64) (AbyssalTypeFit, error) {
+	row := q.db.QueryRow(ctx, getAbyssalTypeFit, typeID)
+	var i AbyssalTypeFit
+	err := row.Scan(
+		&i.TypeID,
+		&i.Family,
+		&i.Comps,
+		&i.NEff,
+		&i.HoldoutN,
+		&i.SalesN,
+		&i.MaeLadder,
+		&i.MaeModel,
+		&i.BiasModel,
+		&i.UseModel,
+		&i.FittedAt,
+		&i.ModelFingerprint,
+		&i.HoldoutSalesN,
+		&i.MaeSales,
+		&i.BiasSales,
 	)
 	return i, err
 }
@@ -1473,6 +1536,49 @@ func (q *Queries) ListAbyssalFamilies(ctx context.Context) ([]string, error) {
 			return nil, err
 		}
 		items = append(items, family)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAbyssalFamilyFitsByNames = `-- name: ListAbyssalFamilyFitsByNames :many
+SELECT family, comps, n_eff, holdout_n, sales_n, mae_ladder, mae_model,
+    bias_model, use_model, fitted_at, model_fingerprint,
+    holdout_sales_n, mae_sales, bias_sales
+FROM abyssal_family_fit
+WHERE family = ANY($1::text[])
+`
+
+func (q *Queries) ListAbyssalFamilyFitsByNames(ctx context.Context, families []string) ([]AbyssalFamilyFit, error) {
+	rows, err := q.db.Query(ctx, listAbyssalFamilyFitsByNames, families)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AbyssalFamilyFit
+	for rows.Next() {
+		var i AbyssalFamilyFit
+		if err := rows.Scan(
+			&i.Family,
+			&i.Comps,
+			&i.NEff,
+			&i.HoldoutN,
+			&i.SalesN,
+			&i.MaeLadder,
+			&i.MaeModel,
+			&i.BiasModel,
+			&i.UseModel,
+			&i.FittedAt,
+			&i.ModelFingerprint,
+			&i.HoldoutSalesN,
+			&i.MaeSales,
+			&i.BiasSales,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -2925,6 +3031,50 @@ func (q *Queries) ListAbyssalSourcesForResult(ctx context.Context, arg ListAbyss
 	return items, nil
 }
 
+const listAbyssalTypeFitsByIDs = `-- name: ListAbyssalTypeFitsByIDs :many
+SELECT type_id, family, comps, n_eff, holdout_n, sales_n, mae_ladder, mae_model,
+    bias_model, use_model, fitted_at, model_fingerprint,
+    holdout_sales_n, mae_sales, bias_sales
+FROM abyssal_type_fit
+WHERE type_id = ANY($1::bigint[])
+`
+
+func (q *Queries) ListAbyssalTypeFitsByIDs(ctx context.Context, typeIds []int64) ([]AbyssalTypeFit, error) {
+	rows, err := q.db.Query(ctx, listAbyssalTypeFitsByIDs, typeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AbyssalTypeFit
+	for rows.Next() {
+		var i AbyssalTypeFit
+		if err := rows.Scan(
+			&i.TypeID,
+			&i.Family,
+			&i.Comps,
+			&i.NEff,
+			&i.HoldoutN,
+			&i.SalesN,
+			&i.MaeLadder,
+			&i.MaeModel,
+			&i.BiasModel,
+			&i.UseModel,
+			&i.FittedAt,
+			&i.ModelFingerprint,
+			&i.HoldoutSalesN,
+			&i.MaeSales,
+			&i.BiasSales,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAbyssalWatchesByUser = `-- name: ListAbyssalWatchesByUser :many
 SELECT id, user_id, item_id, type_id, family, label, roll_bands,
     tolerance_pct, created_at, last_alert_at, last_match_ids
@@ -3921,19 +4071,42 @@ WHERE ($2::text = '' OR a.family = $2::text)
                 < (rb.band ->> 0)::double precision
            OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
                 > (rb.band ->> 1)::double precision))
+  AND ($13::text = '' OR EXISTS (
+        SELECT 1 FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(a.derived_stats) = 'array' THEN a.derived_stats ELSE '[]'::jsonb END
+        ) AS ds
+        WHERE ds ->> 'key' = $13::text
+          AND ($14::double precision < 0
+               OR (ds ->> 'value')::double precision >= $14::double precision)))
 ORDER BY
-    CASE WHEN $13::text = 'score' THEN a.score END DESC NULLS LAST,
-    CASE WHEN $13::text = 'est_desc' THEN a.est_value END DESC NULLS LAST,
-    CASE WHEN $13::text = 'price_asc' THEN (CASE WHEN oc.contract_id IS NOT NULL AND NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 THEN 0 ELSE 1 END) END ASC,
-    CASE WHEN $13::text = 'price_asc' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 THEN oc.eff_price END) END ASC NULLS LAST,
-    CASE WHEN $13::text = 'deal' THEN (CASE WHEN oc.contract_id IS NOT NULL AND NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN 0 ELSE 1 END) END ASC,
-    CASE WHEN $13::text = 'deal' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN oc.eff_price / a.est_value END) END ASC NULLS LAST,
-    CASE WHEN $13::text = 'newest' THEN a.last_seen_at END DESC NULLS LAST,
+    CASE WHEN $15::text = 'score' THEN a.score END DESC NULLS LAST,
+    CASE WHEN $15::text = 'est_desc' THEN a.est_value END DESC NULLS LAST,
+    CASE WHEN $15::text = 'price_asc' THEN (CASE WHEN oc.contract_id IS NOT NULL AND NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN $15::text = 'price_asc' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 THEN oc.eff_price END) END ASC NULLS LAST,
+    CASE WHEN $15::text = 'deal' THEN (CASE WHEN oc.contract_id IS NOT NULL AND NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN $15::text = 'deal' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN oc.eff_price / a.est_value END) END ASC NULLS LAST,
+    CASE WHEN $15::text = 'derived_desc' AND $13::text <> '' THEN (
+        SELECT CASE WHEN (ds ->> 'pct')::double precision >= 0 THEN (ds ->> 'pct')::double precision END
+        FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(a.derived_stats) = 'array' THEN a.derived_stats ELSE '[]'::jsonb END
+        ) AS ds
+        WHERE ds ->> 'key' = $13::text
+        LIMIT 1
+    ) END DESC NULLS LAST,
+    CASE WHEN $15::text = 'derived_desc' AND $13::text <> '' THEN (
+        SELECT (ds ->> 'value')::double precision
+        FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(a.derived_stats) = 'array' THEN a.derived_stats ELSE '[]'::jsonb END
+        ) AS ds
+        WHERE ds ->> 'key' = $13::text
+        LIMIT 1
+    ) END DESC NULLS LAST,
+    CASE WHEN $15::text = 'newest' THEN a.last_seen_at END DESC NULLS LAST,
     a.score DESC NULLS LAST,
     a.est_value DESC NULLS LAST,
     a.item_id DESC
-LIMIT $15::integer
-OFFSET $14::integer
+LIMIT $17::integer
+OFFSET $16::integer
 `
 
 type SearchAbyssalMarketplaceParams struct {
@@ -3949,6 +4122,8 @@ type SearchAbyssalMarketplaceParams struct {
 	ListedMode      string          `json:"listed_mode"`
 	ExcludeMulti    bool            `json:"exclude_multi"`
 	RollBands       json.RawMessage `json:"roll_bands"`
+	DerivedKey      string          `json:"derived_key"`
+	DerivedMin      float64         `json:"derived_min"`
 	SortBy          string          `json:"sort_by"`
 	PageOffset      int32           `json:"page_offset"`
 	PageLimit       int32           `json:"page_limit"`
@@ -3997,6 +4172,8 @@ func (q *Queries) SearchAbyssalMarketplace(ctx context.Context, arg SearchAbyssa
 		arg.ListedMode,
 		arg.ExcludeMulti,
 		arg.RollBands,
+		arg.DerivedKey,
+		arg.DerivedMin,
 		arg.SortBy,
 		arg.PageOffset,
 		arg.PageLimit,
@@ -5020,6 +5197,73 @@ func (q *Queries) UpsertAbyssalSighting(ctx context.Context, arg UpsertAbyssalSi
 		arg.DateExpired,
 		arg.FirstSeenAt,
 		arg.LastSeenAt,
+	)
+	return err
+}
+
+const upsertAbyssalTypeFit = `-- name: UpsertAbyssalTypeFit :exec
+INSERT INTO abyssal_type_fit (type_id, family, comps, n_eff, holdout_n, sales_n,
+    mae_ladder, mae_model, bias_model, use_model, fitted_at,
+    model_fingerprint, holdout_sales_n, mae_sales, bias_sales)
+VALUES ($1::bigint, $2::text, $3::bigint,
+    $4::double precision, $5::bigint,
+    $6::bigint, $7::double precision,
+    $8::double precision, $9::double precision,
+    $10::boolean, $11::timestamptz,
+    $12::text, $13::integer,
+    $14::double precision, $15::double precision)
+ON CONFLICT (type_id) DO UPDATE SET
+    family = EXCLUDED.family,
+    comps = EXCLUDED.comps,
+    n_eff = EXCLUDED.n_eff,
+    holdout_n = EXCLUDED.holdout_n,
+    sales_n = EXCLUDED.sales_n,
+    mae_ladder = EXCLUDED.mae_ladder,
+    mae_model = EXCLUDED.mae_model,
+    bias_model = EXCLUDED.bias_model,
+    use_model = EXCLUDED.use_model,
+    fitted_at = EXCLUDED.fitted_at,
+    model_fingerprint = CASE WHEN EXCLUDED.model_fingerprint <> '' THEN EXCLUDED.model_fingerprint ELSE abyssal_type_fit.model_fingerprint END,
+    holdout_sales_n = EXCLUDED.holdout_sales_n,
+    mae_sales = EXCLUDED.mae_sales,
+    bias_sales = EXCLUDED.bias_sales
+`
+
+type UpsertAbyssalTypeFitParams struct {
+	TypeID           int64           `json:"type_id"`
+	Family           string          `json:"family"`
+	Comps            int64           `json:"comps"`
+	NEff             float64         `json:"n_eff"`
+	HoldoutN         int64           `json:"holdout_n"`
+	SalesN           int64           `json:"sales_n"`
+	MaeLadder        sql.NullFloat64 `json:"mae_ladder"`
+	MaeModel         sql.NullFloat64 `json:"mae_model"`
+	BiasModel        sql.NullFloat64 `json:"bias_model"`
+	UseModel         bool            `json:"use_model"`
+	FittedAt         time.Time       `json:"fitted_at"`
+	ModelFingerprint string          `json:"model_fingerprint"`
+	HoldoutSalesN    int32           `json:"holdout_sales_n"`
+	MaeSales         sql.NullFloat64 `json:"mae_sales"`
+	BiasSales        sql.NullFloat64 `json:"bias_sales"`
+}
+
+func (q *Queries) UpsertAbyssalTypeFit(ctx context.Context, arg UpsertAbyssalTypeFitParams) error {
+	_, err := q.db.Exec(ctx, upsertAbyssalTypeFit,
+		arg.TypeID,
+		arg.Family,
+		arg.Comps,
+		arg.NEff,
+		arg.HoldoutN,
+		arg.SalesN,
+		arg.MaeLadder,
+		arg.MaeModel,
+		arg.BiasModel,
+		arg.UseModel,
+		arg.FittedAt,
+		arg.ModelFingerprint,
+		arg.HoldoutSalesN,
+		arg.MaeSales,
+		arg.BiasSales,
 	)
 	return err
 }

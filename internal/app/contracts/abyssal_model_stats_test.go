@@ -72,7 +72,7 @@ func TestBuildAbyssalModelStatsExamples(t *testing.T) {
 		UseModel:      true,
 		MaeSales:      sql.NullFloat64{Float64: math.Log(1.33), Valid: true},
 		BiasSales:     sql.NullFloat64{Float64: math.Log(1.0 / 1.08), Valid: true},
-	}, 200_000_000, true, "2h ago", "4h ago", false)
+	}, 200_000_000, true, "2h ago", "4h ago", false, false)
 
 	if well.ConfidenceLine != "Medium, typically within 33%" {
 		t.Fatalf("well ConfidenceLine = %q", well.ConfidenceLine)
@@ -101,7 +101,7 @@ func TestBuildAbyssalModelStatsExamples(t *testing.T) {
 		UseModel:      true,
 		MaeModel:      sql.NullFloat64{Float64: math.Log(2.38), Valid: true},
 		BiasSales:     sql.NullFloat64{Float64: math.Log(1.12), Valid: true},
-	}, 100_000_000, true, "5h ago", "1h ago", true)
+	}, 100_000_000, true, "5h ago", "1h ago", true, false)
 
 	if thin.ConfidenceLine != "Low, typically within 138%" {
 		t.Fatalf("thin ConfidenceLine = %q", thin.ConfidenceLine)

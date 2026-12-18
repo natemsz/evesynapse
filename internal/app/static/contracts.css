@@ -1327,6 +1327,12 @@
 .ab-mstats-kv dt { color: var(--muted); white-space: nowrap; }
 .ab-mstats-kv dd { margin: 0; color: var(--text); }
 .ab-mstats-times { color: var(--muted); font-size: var(--fs-2xs); }
+.abm-derived-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--hairline); }
+.abm-derived-bar[hidden] { display: none; }
+.abm-derived-bar > label { display: flex; flex-direction: column; gap: 0.3rem; flex: 0 1 13rem; min-width: 0; }
+.abm-derived-bar > label.abm-f-num { flex: 0 1 8.5rem; }
+.abm-derived-bar > label small { color: var(--muted); font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); text-transform: uppercase; letter-spacing: 0.08em; }
+.abm-derived-bar > label :is(select, input) { width: 100%; min-height: var(--tap); box-sizing: border-box; }
 .abm-sliders { padding-top: var(--space-3); border-top: 1px solid var(--hairline); display: flex; flex-direction: column; gap: var(--space-2); }
 .abm-sliders[hidden] { display: none; }
 .abm-sliders-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.75rem; }

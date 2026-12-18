@@ -64,6 +64,14 @@ var labelKinds = map[string]string{
 	"CPU": KindCPU, "PG": KindPowergrid, "Powergrid": KindPowergrid, "Calibration": KindCalibration,
 	"High slots": KindFitting, "Mid slots": KindFitting, "Low slots": KindFitting,
 	"Turrets": KindFitting, "Launchers": KindFitting,
+	"Shield boost per GJ": KindShieldBoost, "Shield boost/s per GJ": KindShieldBoost, "Boost/s per PG": KindShieldBoost,
+	"Armor repair per GJ": KindRepair, "Armor repair/s per GJ": KindRepair, "Repair/s per PG": KindRepair,
+	"Effective cap vs neut": KindCapacitor, "Cap per PG": KindCapacitor, "Cap per CPU": KindCapacitor,
+	"Armor HP per PG": KindArmor, "Resist factor per CPU": KindArmor,
+	"Drone dmg per CPU": KindDrones, "DPS multiplier": KindWeapon, "DPS mult per CPU": KindWeapon, "DPS gain per CPU": KindWeapon, "Nosferatu drain/s": KindCapacitor,
+	"Neut/s x range": KindEwar, "Web control index": KindEwar,
+	"Siege rep bonus mult": KindRepair, "Smartbomb dmg per GJ": KindWeapon,
+	"Speed bonus per sig": KindNavigation,
 }
 
 // KindForLabel is the kind of a computed figure by its label, "" when

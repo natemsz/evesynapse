@@ -22,6 +22,7 @@ package contracts
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"evesynapse/internal/eveimg"
 	"evesynapse/internal/itemsheet"
@@ -37,6 +38,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -2870,6 +2872,44 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 			}
 		}
 	}
+	var abTypeFits map[int64]db.AbyssalTypeFit
+	var abFamFits map[string]db.AbyssalFamilyFit
+	if len(abyssal) > 0 {
+		typeIDSet := map[int64]bool{}
+		famSet := map[string]bool{}
+		var abTypeIDs []int64
+		var abFams []string
+		for _, ab := range abyssal {
+			if ab.TypeID > 0 && !typeIDSet[ab.TypeID] {
+				typeIDSet[ab.TypeID] = true
+				abTypeIDs = append(abTypeIDs, ab.TypeID)
+			}
+			if ab.Family != "" && !famSet[ab.Family] {
+				famSet[ab.Family] = true
+				abFams = append(abFams, ab.Family)
+			}
+		}
+		abTypeFits = map[int64]db.AbyssalTypeFit{}
+		if len(abTypeIDs) > 0 {
+			if rows, err := app.queries.ListAbyssalTypeFitsByIDs(ctx, abTypeIDs); err == nil {
+				for _, r := range rows {
+					abTypeFits[r.TypeID] = r
+				}
+			} else if ctx.Err() == nil {
+				logging.Errorf("contract detail: abyssal type fits %d: %v", contractID, err)
+			}
+		}
+		abFamFits = map[string]db.AbyssalFamilyFit{}
+		if len(abFams) > 0 {
+			if rows, err := app.queries.ListAbyssalFamilyFitsByNames(ctx, abFams); err == nil {
+				for _, r := range rows {
+					abFamFits[r.Family] = r
+				}
+			} else if ctx.Err() == nil {
+				logging.Errorf("contract detail: abyssal family fits %d: %v", contractID, err)
+			}
+		}
+	}
 	itemTypeIDs := make([]int64, 0, len(items))
 	seenType := map[int64]bool{}
 	for _, it := range items {
@@ -2912,7 +2952,7 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 	}
 	pricedWanted := 0
 	for _, it := range items {
-		line := app.detailLine(ctx, it, abyssal, bpPrices, groups)
+		line := app.detailLine(ctx, it, abyssal, abTypeFits, abFamFits, bpPrices, groups)
 		if it.IsIncluded {
 			v.Offered = append(v.Offered, line)
 		} else {
@@ -3081,7 +3121,7 @@ func blueprintKeyForContractItem(it db.PubContractItem) (pricing.BlueprintKey, b
 	return pricing.BlueprintKey{}, false
 }
 
-func (app *mod) detailLine(ctx context.Context, it db.PubContractItem, abyssal map[int64]db.AbyssalItem, bpPrices map[pricing.BlueprintKey]pricing.ItemPrice, groups map[int64]string) detailLine {
+func (app *mod) detailLine(ctx context.Context, it db.PubContractItem, abyssal map[int64]db.AbyssalItem, abTypeFits map[int64]db.AbyssalTypeFit, abFamFits map[string]db.AbyssalFamilyFit, bpPrices map[pricing.BlueprintKey]pricing.ItemPrice, groups map[int64]string) detailLine {
 	line := detailLine{
 		Name:   app.deps.TypeNameOrID(ctx, it.TypeID),
 		TypeID: it.TypeID,
@@ -3135,7 +3175,7 @@ func (app *mod) detailLine(ctx context.Context, it db.PubContractItem, abyssal m
 	}
 	if it.ItemID.Valid {
 		if ab, ok := abyssal[it.ItemID.Int64]; ok {
-			line.Abyssal = app.abyssalPanel(ctx, ab)
+			line.Abyssal = app.abyssalPanelWithFits(ctx, ab, abTypeFits, abFamFits)
 		}
 	}
 	if line.LineValue == "" && line.Abyssal == nil {
@@ -3154,7 +3194,27 @@ func (app *mod) detailLine(ctx context.Context, it db.PubContractItem, abyssal m
 // spread, basis and cap, all computed by core's scoring pass
 // and read here as they stand. The source module's own price
 // rides along as context only.
+// abyssalTypeFitFresh reports whether a stored per-type fit row is still fresh
+// relative to its family fit row (matching fingerprint when both are present,
+// and not trailing a newer family refit by more than 24h).
+func abyssalTypeFitFresh(tf db.AbyssalTypeFit, ff db.AbyssalFamilyFit, hasFF bool) bool {
+	if !hasFF {
+		return true
+	}
+	if ff.ModelFingerprint != "" && tf.ModelFingerprint != "" && tf.ModelFingerprint != ff.ModelFingerprint {
+		return false
+	}
+	if !ff.FittedAt.IsZero() && !tf.FittedAt.IsZero() && ff.FittedAt.Sub(tf.FittedAt) > 24*time.Hour {
+		return false
+	}
+	return true
+}
+
 func (app *mod) abyssalPanel(ctx context.Context, ab db.AbyssalItem) *abyssalPanel {
+	return app.abyssalPanelWithFits(ctx, ab, nil, nil)
+}
+
+func (app *mod) abyssalPanelWithFits(ctx context.Context, ab db.AbyssalItem, preTypeFits map[int64]db.AbyssalTypeFit, preFamFits map[string]db.AbyssalFamilyFit) *abyssalPanel {
 	panel := &abyssalPanel{
 		SourceName:    app.deps.TypeNameOrID(ctx, ab.SourceTypeID),
 		SourceTypeID:  ab.SourceTypeID,
@@ -3238,7 +3298,57 @@ func (app *mod) abyssalPanel(ctx context.Context, ab db.AbyssalItem) *abyssalPan
 			formatAttempts(ab.RecreationAttempts.Float64), esi.FormatISK(ab.RecreationCost.Float64))
 	}
 	if ab.EstValue.Valid && ab.Family != "" {
-		if fit, err := app.queries.GetAbyssalFamilyFit(ctx, ab.Family); err == nil {
+		var ff db.AbyssalFamilyFit
+		var hasFF bool
+		if preFamFits != nil {
+			ff, hasFF = preFamFits[ab.Family]
+		} else if row, err := app.queries.GetAbyssalFamilyFit(ctx, ab.Family); err == nil {
+			ff = row
+			hasFF = true
+		}
+		var fit db.AbyssalFamilyFit
+		var hasFit bool
+		var perType bool
+		if ab.TypeID > 0 {
+			var tf db.AbyssalTypeFit
+			var hasTF bool
+			if preTypeFits != nil {
+				tf, hasTF = preTypeFits[ab.TypeID]
+			} else {
+				row, err := app.queries.GetAbyssalTypeFit(ctx, ab.TypeID)
+				if err == nil {
+					tf = row
+					hasTF = true
+				} else if !errors.Is(err, pgx.ErrNoRows) && !errors.Is(err, sql.ErrNoRows) && ctx.Err() == nil {
+					logging.Errorf("contracts: abyssal type fit lookup %d: %v", ab.TypeID, err)
+				}
+			}
+			if hasTF && (tf.UseModel || (tf.Comps >= 40 && tf.HoldoutN > 0)) && abyssalTypeFitFresh(tf, ff, hasFF) {
+				fit = db.AbyssalFamilyFit{
+					Family:           tf.Family,
+					Comps:            tf.Comps,
+					NEff:             tf.NEff,
+					HoldoutN:         tf.HoldoutN,
+					SalesN:           tf.SalesN,
+					MaeLadder:        tf.MaeLadder,
+					MaeModel:         tf.MaeModel,
+					BiasModel:        tf.BiasModel,
+					UseModel:         tf.UseModel,
+					FittedAt:         tf.FittedAt,
+					ModelFingerprint: tf.ModelFingerprint,
+					HoldoutSalesN:    tf.HoldoutSalesN,
+					MaeSales:         tf.MaeSales,
+					BiasSales:        tf.BiasSales,
+				}
+				hasFit = true
+				perType = true
+			}
+		}
+		if !hasFit && hasFF {
+			fit = ff
+			hasFit = true
+		}
+		if hasFit {
 			trainedAge := ""
 			if !fit.FittedAt.IsZero() {
 				trainedAge = app.deps.AgeText(fit.FittedAt)
@@ -3254,6 +3364,7 @@ func (app *mod) abyssalPanel(ctx context.Context, ab db.AbyssalItem) *abyssalPan
 				trainedAge,
 				scoredAge,
 				ab.RescoreRequestedAt.Valid,
+				perType,
 			)
 		}
 	}

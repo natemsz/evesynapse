@@ -146,10 +146,11 @@ func TestCloudflareCallFailsClosed(t *testing.T) {
 }
 
 // TestTradeIdeasBackoff: a failing refresh waits 30 minutes, then
-// doubles, never past the 12-hour cadence; an answer holds for 12h.
+// doubles, capped at 2 hours so a transient outage cannot stale the
+// page for days; an answer holds for 12h.
 func TestTradeIdeasBackoff(t *testing.T) {
 	for failures, want := range map[int]time.Duration{
-		0: 0, 1: 30 * time.Minute, 2: time.Hour, 3: 2 * time.Hour, 5: 8 * time.Hour, 6: 12 * time.Hour, 40: 12 * time.Hour,
+		0: 0, 1: 30 * time.Minute, 2: time.Hour, 3: 2 * time.Hour, 5: 2 * time.Hour, 6: 2 * time.Hour, 40: 2 * time.Hour,
 	} {
 		if got := tradeIdeasBackoff(failures); got != want {
 			t.Errorf("backoff after %d failures = %v, want %v", failures, got, want)
@@ -169,6 +170,7 @@ func TestTradeIdeasBackoff(t *testing.T) {
 		{"failed 10 minutes ago", never, now.Add(-10 * time.Minute), 1, false},
 		{"failed 40 minutes ago", never, now.Add(-40 * time.Minute), 1, true},
 		{"third failure 90 minutes ago", never, now.Add(-90 * time.Minute), 3, false},
+		{"tenth failure 3 hours ago", never, now.Add(-3 * time.Hour), 10, true},
 	}
 	for _, tc := range cases {
 		if got := tradeIdeasDue(now, tc.answered, tc.attempted, tc.failures); got != tc.want {

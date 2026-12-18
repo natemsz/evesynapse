@@ -79,7 +79,12 @@ span.itm-name { color: var(--text-bright, var(--text)); }
   align-items: center; gap: 0 0.45rem; font-size: var(--fs-xs);
 }
 .attr-list--full .attr-row { font-size: var(--fs-sm); align-items: baseline; }
-.attr-list--full .attr-row .attr-g { align-self: center; }
+/* The glyph sits on the label's line, not the row's middle: a
+   changed value carries its base on a second line, and centering
+   the glyph in the two-line row dropped it below the label. */
+.attr-list--full .attr-row .attr-g, .attr-list--lined .attr-g, .attr-rolls .attr-g {
+  align-self: start; margin-top: 0.15rem; margin-top: calc((1lh - 0.95rem) / 2);
+}
 .attr-g {
   width: 0.95rem; height: 0.95rem; flex: none; vertical-align: -0.15em;
   fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round;
@@ -141,7 +146,6 @@ span.itm-name { color: var(--text-bright, var(--text)); }
    figure on a hairline, the figure in the number face. */
 .attr-list--lined { gap: 0; }
 .attr-list--lined .attr-row { padding: 0.3rem 0; border-bottom: 1px solid var(--hairline); font-size: var(--fs-sm); align-items: baseline; gap: 0 0.35rem; }
-.attr-list--lined .attr-g { align-self: center; }
 .attr-list--lined .attr-v { font-family: var(--font-num); overflow-wrap: anywhere; }
 
 /* Rolls (ui-rolls): a mutated item's rolls. Compact shows a single
@@ -151,7 +155,6 @@ span.itm-name { color: var(--text-bright, var(--text)); }
    subtractions grow left, green for good and red for bad), and
    min/max range endpoints with the roll percentile under the bar. */
 .attr-rolls .attr-row { align-items: baseline; }
-.attr-rolls .attr-g { align-self: center; }
 .attr-rolls .attr-v { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0.2rem 0.35rem; }
 .attr-from { color: var(--muted); font-size: var(--fs-2xs); font-weight: var(--fw-body); white-space: nowrap; }
 .attr-num { font-weight: var(--fw-num); white-space: nowrap; }

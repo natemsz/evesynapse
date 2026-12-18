@@ -1903,6 +1903,47 @@ SELECT COUNT(*)::bigint AS total
 FROM abyssal_items a
 LEFT JOIN sde_types t ON t.type_id = a.type_id
 LEFT JOIN sde_types st ON st.type_id = a.source_type_id
+WHERE (sqlc.arg(ab_family)::text = '' OR a.family = sqlc.arg(ab_family)::text)
+  AND (coalesce(cardinality(sqlc.arg(ab_type_ids)::bigint[]), 0) = 0
+       OR a.type_id = ANY(sqlc.arg(ab_type_ids)::bigint[]))
+  AND (coalesce(cardinality(sqlc.arg(ab_source_type_ids)::bigint[]), 0) = 0
+       OR a.source_type_id = ANY(sqlc.arg(ab_source_type_ids)::bigint[]))
+  AND (sqlc.arg(item_type_id)::bigint <= 0 OR a.type_id = sqlc.arg(item_type_id)::bigint)
+  AND (sqlc.arg(source_q)::text = ''
+       OR COALESCE(st.name, '') ILIKE '%' || sqlc.arg(source_q)::text || '%'
+       OR COALESCE(t.name, '') ILIKE '%' || sqlc.arg(source_q)::text || '%')
+  AND (sqlc.arg(score_min)::double precision < 0 OR a.score >= sqlc.arg(score_min)::double precision)
+  AND (sqlc.arg(est_min)::double precision < 0 OR a.est_value >= sqlc.arg(est_min)::double precision)
+  AND (sqlc.arg(est_max)::double precision < 0 OR a.est_value <= sqlc.arg(est_max)::double precision)
+  AND (sqlc.arg(listed_mode)::text = 'all'
+       OR (sqlc.arg(listed_mode)::text = 'listed' AND EXISTS (
+             SELECT 1 FROM pub_contract_items i
+             JOIN pub_contracts c ON c.contract_id = i.contract_id
+             WHERE i.item_id = a.item_id AND i.is_included
+               AND c.departed_at IS NULL
+               AND c.date_expired > sqlc.arg(now_at)::timestamptz))
+       OR (sqlc.arg(listed_mode)::text = 'unlisted' AND NOT EXISTS (
+             SELECT 1 FROM pub_contract_items i
+             JOIN pub_contracts c ON c.contract_id = i.contract_id
+             WHERE i.item_id = a.item_id AND i.is_included
+               AND c.departed_at IS NULL
+               AND c.date_expired > sqlc.arg(now_at)::timestamptz)))
+  AND (sqlc.arg(roll_bands)::jsonb = '{}'::jsonb OR NOT EXISTS (
+        SELECT 1 FROM jsonb_each(sqlc.arg(roll_bands)::jsonb) AS rb(attr_key, band)
+        WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                < (rb.band ->> 0)::double precision
+           OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
+                > (rb.band ->> 1)::double precision));
+
+-- name: CountAbyssalMarketplaceExcludeMulti :one
+-- Count with the bundle check: the lateral picks each item's cheapest
+-- open contract so bundled items can be excluded. Only the
+-- exclude-multi filter needs it; the plain count above answers
+-- listed/off-market with EXISTS and skips the lateral entirely.
+SELECT COUNT(*)::bigint AS total
+FROM abyssal_items a
+LEFT JOIN sde_types t ON t.type_id = a.type_id
+LEFT JOIN sde_types st ON st.type_id = a.source_type_id
 LEFT JOIN LATERAL (
     SELECT c.contract_id,
            (c.total_lines > 1 OR EXISTS (

@@ -79,6 +79,7 @@ var Module = module.Module{
 		anon.Get("/contracts/search/{contractID}/panel", h((*mod).handleContractPanel))
 		// Abyssal Marketplace: browse all stored rolled items (listed or off market).
 		anon.Get("/market/abyssal/", h((*mod).handleAbyssalMarketplace))
+		anon.Get("/market/abyssal/{itemID}/panel", h((*mod).handleAbyssalMarketInspector))
 		// A rolled (abyssal) item's own page: the exact roll, read
 		// from the same stored corpus as the contract pages.
 		anon.Get("/items/abyssal/{itemID}/", h((*mod).handleAbyssalItem))

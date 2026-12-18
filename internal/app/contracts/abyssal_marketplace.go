@@ -11,8 +11,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 )
@@ -427,20 +430,40 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 		abSourceTypeIDs = []int64{}
 	}
 
-	total, err := app.queries.CountAbyssalMarketplace(ctx, db.CountAbyssalMarketplaceParams{
-		AbFamily:        rc.FilterFamily,
-		AbTypeIds:       abTypeIDs,
-		AbSourceTypeIds: abSourceTypeIDs,
-		ItemTypeID:      itemTypeID,
-		SourceQ:         effectiveSource,
-		ScoreMin:        scoreMin,
-		EstMin:          estMin,
-		EstMax:          estMax,
-		ListedMode:      v.ListedMode,
-		ExcludeMulti:    v.ExcludeMulti,
-		NowAt:           now,
-		RollBands:       rollBands,
-	})
+	// The bundle lateral runs only when exclude-multi is on; the
+	// plain count answers listed/off-market with EXISTS.
+	var total int64
+	var err error
+	if v.ExcludeMulti {
+		total, err = app.queries.CountAbyssalMarketplaceExcludeMulti(ctx, db.CountAbyssalMarketplaceExcludeMultiParams{
+			AbFamily:        rc.FilterFamily,
+			AbTypeIds:       abTypeIDs,
+			AbSourceTypeIds: abSourceTypeIDs,
+			ItemTypeID:      itemTypeID,
+			SourceQ:         effectiveSource,
+			ScoreMin:        scoreMin,
+			EstMin:          estMin,
+			EstMax:          estMax,
+			ListedMode:      v.ListedMode,
+			ExcludeMulti:    true,
+			NowAt:           now,
+			RollBands:       rollBands,
+		})
+	} else {
+		total, err = app.queries.CountAbyssalMarketplace(ctx, db.CountAbyssalMarketplaceParams{
+			AbFamily:        rc.FilterFamily,
+			AbTypeIds:       abTypeIDs,
+			AbSourceTypeIds: abSourceTypeIDs,
+			ItemTypeID:      itemTypeID,
+			SourceQ:         effectiveSource,
+			ScoreMin:        scoreMin,
+			EstMin:          estMin,
+			EstMax:          estMax,
+			ListedMode:      v.ListedMode,
+			NowAt:           now,
+			RollBands:       rollBands,
+		})
+	}
 	if err != nil {
 		logging.Errorf("abyssal market count: %v", err)
 	}
@@ -527,22 +550,35 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 		}
 		if r.EstValue.Valid && r.EstValue.Float64 > 0 {
 			row.HasEst = true
-			row.EstText = esi.FormatISK(r.EstValue.Float64) + " ISK"
+			row.EstText = humanize.ISKCompact(r.EstValue.Float64) + " ISK"
 		}
 		if r.OpenContractID > 0 {
 			row.Listed = true
 			row.ContractHref = fmt.Sprintf("/contracts/search/%d/", r.OpenContractID)
 			switch {
 			case r.OpenBundle:
-				// Leave AskText empty so the Market status column does not
-				// duplicate the Our estimate column or look like an ask price.
-				// The module's own TrueValue estimate is already shown in EstText.
-				row.AskKind = "Part of a bundle"
+				// Market status leads with this line item's own price,
+				// with the bundle's total ask under it.
+				if r.EstValue.Valid && r.EstValue.Float64 > 0 {
+					row.AskText = humanize.ISKCompact(r.EstValue.Float64) + " ISK"
+				}
+				row.AskKind = "Bundle Total:"
+				if r.OpenPrice > 0 {
+					row.AskKind += " " + humanize.ISKCompact(r.OpenPrice) + " ISK"
+				}
+				if r.OpenBarterUnpriced {
+					row.AskKind += " · plus barter items"
+				} else if r.OpenBarter {
+					row.AskKind += " · incl. barter items"
+				}
+				if r.OpenType == "auction" {
+					row.AskKind += " · auction"
+				}
 			case r.OpenBarterUnpriced:
 				row.AskKind = "Barter"
 			default:
 				if r.OpenPrice > 0 {
-					row.AskText = esi.FormatISK(r.OpenPrice) + " ISK"
+					row.AskText = humanize.ISKCompact(r.OpenPrice) + " ISK"
 				}
 				if r.OpenType == "auction" {
 					row.AskKind = "Auction"
@@ -582,58 +618,103 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 
 	if pickID > 0 {
 		if ab, err := app.queries.GetAbyssalItem(ctx, pickID); err == nil {
-			app.deps.RequestAbyssalRescore(ctx, r, ab)
 			v.Depth = 2
-			name := app.deps.TypeNameOrID(ctx, ab.TypeID)
-			insp := &abyssalMarketInsp{
-				ItemID:      ab.ItemID,
-				TypeID:      ab.TypeID,
-				Name:        name,
-				ItemHref:    fmt.Sprintf("/items/abyssal/%d/", ab.ItemID),
-				Panel:       app.abyssalPanel(ctx, ab),
-				SimilarHref: "/contracts/search/?q_item=" + url.QueryEscape(name),
-			}
-			if ab.Family != "" || ab.TypeID > 0 {
-				sq := url.Values{}
-				if ab.TypeID > 0 {
-					sq.Set("item_type", strconv.FormatInt(ab.TypeID, 10))
-				}
-				if ab.Family != "" {
-					sq.Set("family", ab.Family)
-				}
-				insp.SimilarHref = "/contracts/search/?" + sq.Encode()
-			}
-			if ab.ScoredAt.Valid && now.Sub(ab.ScoredAt.Time) >= 3*time.Hour {
-				note := "Estimated " + app.deps.AgeText(ab.ScoredAt.Time)
-				if ab.RescoreRequestedAt.Valid {
-					note += " (refresh queued)"
-				}
-				insp.EstAgeNote = note
-			}
-			if listings, err := app.queries.ListAbyssalItemListings(ctx, ab.ItemID); err == nil {
-				for _, l := range listings {
-					if !l.DepartedAt.Valid && l.Stored {
-						insp.Listed = true
-						insp.ContractHref = fmt.Sprintf("/contracts/search/%d/", l.ContractID)
-						if l.Price > 0 {
-							if l.IsBundle {
-								insp.BundleTotalText = esi.FormatISK(l.Price) + " ISK"
-							} else {
-								insp.AskText = esi.FormatISK(l.Price) + " ISK"
-							}
-						}
-						break
-					}
-				}
-			}
-			if !insp.Listed {
-				insp.SimilarListed = app.loadSimilarListedAbyssal(ctx, ab, now)
-			}
-			v.Insp = insp
+			v.Insp = app.buildAbyssalMarketInsp(ctx, r, ab, now)
 		}
 	}
-
 	return v
+}
+
+// buildAbyssalMarketInsp builds the inspector pane for one item:
+// the valuation panel, its live listing or similar listed rolls.
+// Shared by the full page (?pick=) and the fragment endpoint, so a
+// pick never needs the list rebuilt around it.
+func (app *mod) buildAbyssalMarketInsp(ctx context.Context, r *http.Request, ab db.AbyssalItem, now time.Time) *abyssalMarketInsp {
+	app.deps.RequestAbyssalRescore(ctx, r, ab)
+	name := app.deps.TypeNameOrID(ctx, ab.TypeID)
+	insp := &abyssalMarketInsp{
+		ItemID:      ab.ItemID,
+		TypeID:      ab.TypeID,
+		Name:        name,
+		ItemHref:    fmt.Sprintf("/items/abyssal/%d/", ab.ItemID),
+		Panel:       app.abyssalPanel(ctx, ab),
+		SimilarHref: "/contracts/search/?q_item=" + url.QueryEscape(name),
+	}
+	if ab.Family != "" || ab.TypeID > 0 {
+		sq := url.Values{}
+		if ab.TypeID > 0 {
+			sq.Set("item_type", strconv.FormatInt(ab.TypeID, 10))
+		}
+		if ab.Family != "" {
+			sq.Set("family", ab.Family)
+		}
+		insp.SimilarHref = "/contracts/search/?" + sq.Encode()
+	}
+	if ab.ScoredAt.Valid && now.Sub(ab.ScoredAt.Time) >= 3*time.Hour {
+		note := "Estimated " + app.deps.AgeText(ab.ScoredAt.Time)
+		if ab.RescoreRequestedAt.Valid {
+			note += " (refresh queued)"
+		}
+		insp.EstAgeNote = note
+	}
+	if listings, err := app.queries.ListAbyssalItemListings(ctx, ab.ItemID); err == nil {
+		for _, l := range listings {
+			if !l.DepartedAt.Valid && l.Stored {
+				insp.Listed = true
+				insp.ContractHref = fmt.Sprintf("/contracts/search/%d/", l.ContractID)
+				if l.Price > 0 {
+					if l.IsBundle {
+						insp.BundleTotalText = esi.FormatISK(l.Price) + " ISK"
+					} else {
+						insp.AskText = esi.FormatISK(l.Price) + " ISK"
+					}
+				}
+				break
+			}
+		}
+	}
+	if !insp.Listed {
+		insp.SimilarListed = app.loadSimilarListedAbyssal(ctx, ab, now)
+	}
+	return insp
+}
+
+// handleAbyssalMarketInspector answers a row pick: the inspector
+// pane alone, rendered without the base layout or the results
+// list. The list page's query rides along so the pane's close
+// link returns to the same filtered view.
+func (app *mod) handleAbyssalMarketInspector(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, err := strconv.ParseInt(chi.URLParam(r, "itemID"), 10, 64)
+	if err != nil || id <= 0 {
+		http.NotFound(w, r)
+		return
+	}
+	ab, err := app.queries.GetAbyssalItem(ctx, id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	closeQ := url.Values{}
+	for k, vals := range r.URL.Query() {
+		if k == "pick" {
+			continue
+		}
+		for _, val := range vals {
+			closeQ.Add(k, val)
+		}
+	}
+	closeHref := "/market/abyssal/"
+	if enc := closeQ.Encode(); enc != "" {
+		closeHref += "?" + enc
+	}
+	data := &PageData{ShellData: app.deps.PublicShell(ctx)}
+	data.AbyssalMarket = &abyssalMarketView{
+		Depth:     2,
+		CloseHref: closeHref,
+		Insp:      app.buildAbyssalMarketInsp(ctx, r, ab, time.Now().UTC()),
+	}
+	app.deps.RenderFragmentStatus(w, http.StatusOK, "abyssal_marketplace.html", "abyssalinsp", data)
 }
 
 // loadSimilarListedAbyssal returns up to 5 currently-open public

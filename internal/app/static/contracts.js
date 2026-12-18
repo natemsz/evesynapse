@@ -67,6 +67,203 @@
     document.querySelectorAll("[data-ab-scope]").forEach(initAbPick);
   });
 
+  // ---- abyssal market inspector -------------------------------------
+  // A row pick fetches the inspector pane alone
+  // (/market/abyssal/{id}/panel) and swaps it into the console;
+  // the results list, its count, and its scroll place never
+  // rebuild for a pick. The name link still carries the full
+  // ?pick= page for no-JS and modified clicks. Capture phase:
+  // swap.js hears plain clicks first otherwise and would fetch
+  // the whole page, and its hover prefetch would pay for that
+  // whole page too, so picks and pick hovers stop here.
+  var abmFragCache = {};
+  var abmFragOrder = [];
+  var abmPickSeq = 0;
+  var abmInflight = null;
+  var abmListScroll = 0;
+  function abmConsole(el) {
+    return el && el.closest ? el.closest(".l-console.abm") : null;
+  }
+  function abmPickID(href) {
+    try {
+      var u = new URL(href, window.location.href);
+      if (u.pathname !== "/market/abyssal/") return "";
+      var id = u.searchParams.get("pick") || "";
+      return /^[0-9]+$/.test(id) ? id : "";
+    } catch (e) { return ""; }
+  }
+  function abmFetchFrag(id, ctrl) {
+    var key = id + window.location.search;
+    var entry = abmFragCache[key];
+    // An entry fetched under a controller that has since been
+    // aborted (a newer pick, or a close) is already doomed;
+    // evict it so re-picking the same row fetches afresh
+    // instead of inheriting the abort.
+    if (entry && entry.ctrl && entry.ctrl.signal.aborted) {
+      delete abmFragCache[key];
+      entry = null;
+    }
+    if (!entry) {
+      var opts = { headers: { "X-Requested-With": "fetch" } };
+      if (ctrl) opts.signal = ctrl.signal;
+      entry = { ctrl: ctrl || null, p: null };
+      entry.p = fetch("/market/abyssal/" + id + "/panel" + window.location.search, opts)
+        .then(function (resp) {
+          if (!resp.ok) throw new Error("panel failed");
+          return resp.text();
+        }).catch(function (err) {
+          if (abmFragCache[key] === entry) delete abmFragCache[key];
+          throw err;
+        });
+      abmFragCache[key] = entry;
+      abmFragOrder.push(key);
+      while (abmFragOrder.length > 24) delete abmFragCache[abmFragOrder.shift()];
+    }
+    return entry.p;
+  }
+  function abmAbortInflight() {
+    if (abmInflight) {
+      abmInflight.abort();
+      abmInflight = null;
+    }
+  }
+  function abmSetPane(con, html) {
+    var panes = con.querySelector(".l-panes");
+    if (!panes) return;
+    panes.querySelectorAll(".l-pane--insp, .l-scrim").forEach(function (n) { n.remove(); });
+    if (html) panes.insertAdjacentHTML("beforeend", html);
+  }
+  function abmMarkPicked(con, id) {
+    con.querySelectorAll("tr.abm-row").forEach(function (row) {
+      var link = row.querySelector("a.abm-name");
+      row.classList.toggle("yours", !!link && abmPickID(link.getAttribute("href")) === id);
+    });
+  }
+  function abmPush(url) {
+    try {
+      window.history.replaceState({ esSwap: 1, scroll: window.scrollY }, "", window.location.href);
+      window.history.pushState({ esSwap: 1, scroll: window.scrollY }, "", url);
+    } catch (e) { /* private mode: the pane still lands */ }
+  }
+  function abmOnePane(con) {
+    var panes = con.querySelector(".l-panes");
+    return panes && parseInt(window.getComputedStyle(panes).getPropertyValue("--l-mode"), 10) === 1;
+  }
+  function abmDrawerForm(con) {
+    var panes = con.querySelector(".l-panes");
+    return panes && parseInt(window.getComputedStyle(panes).getPropertyValue("--l-mode"), 10) !== 3;
+  }
+  function abmOpen(con, id, href) {
+    var seq = ++abmPickSeq;
+    // A newer pick cancels the pick still in flight; the
+    // sequence guard below also drops any response that
+    // lands anyway (a prefetched fragment carries no
+    // controller to abort).
+    abmAbortInflight();
+    abmInflight = window.AbortController ? new AbortController() : null;
+    var ctrl = abmInflight;
+    abmListScroll = window.scrollY;
+    abmMarkPicked(con, id);
+    con.setAttribute("data-depth", "2");
+    abmSetPane(con, '<aside class="l-pane l-pane--insp insp abm-insp" aria-label="Selected rolled item"><p class="muted cs-panel-loading">Loading\u2026</p></aside>');
+    if (abmOnePane(con)) con.scrollIntoView();
+    abmFetchFrag(id, ctrl).then(function (html) {
+      if (abmInflight === ctrl) abmInflight = null;
+      if (seq !== abmPickSeq || !document.contains(con)) return;
+      abmSetPane(con, html);
+      abmPush(href);
+    }).catch(function (err) {
+      if (abmInflight === ctrl) abmInflight = null;
+      if (seq !== abmPickSeq) return;
+      // An abort is our own doing (a newer pick or a
+      // close), never a reason to fall back to the full
+      // page.
+      if (err && err.name === "AbortError") return;
+      window.location.href = href;
+    });
+  }
+  function abmClose(con, href) {
+    abmPickSeq++;
+    abmAbortInflight();
+    abmSetPane(con, "");
+    con.setAttribute("data-depth", "1");
+    abmMarkPicked(con, "");
+    abmPush(href);
+    if (abmOnePane(con)) window.scrollTo(0, abmListScroll);
+  }
+  function abmPlainClick(e) {
+    return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+  }
+  document.addEventListener("click", function (e) {
+    if (!abmPlainClick(e) || !e.target.closest) return;
+    var close = e.target.closest(".abm .l-pane--insp .l-close, .abm .l-pane--insp .l-back, .abm .l-scrim");
+    if (close) {
+      var con = abmConsole(close);
+      if (!con) return;
+      e.preventDefault();
+      e.stopPropagation();
+      abmClose(con, close.getAttribute("href"));
+      return;
+    }
+    var link = e.target.closest("a.abm-name");
+    if (!link) return;
+    var con2 = abmConsole(link);
+    var id = abmPickID(link.getAttribute("href"));
+    if (!con2 || !id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    abmOpen(con2, id, link.getAttribute("href"));
+  }, true);
+  // Escape already closes an open inspector everywhere:
+  // app.js hears it and clicks the drawer's close link
+  // while that link shows, on contract pages and here
+  // alike, and the click handler above turns that click
+  // into a local close. The one state that path cannot
+  // reach is this fragment's loading pane, which has no
+  // close link yet, so Escape during a load used to do
+  // nothing and the pane landed anyway. This listener is
+  // registered once, here, never per content swap, and
+  // only covers that state: a loaded pane is left to
+  // app.js, and the wide side-by-side form (mode 3, close
+  // link hidden) keeps Escape a no-op exactly as before.
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    var t = e.target;
+    if (t && t.closest && t.closest("input, textarea, select, [contenteditable], dialog")) return;
+    if (document.querySelector("dialog[open], :popover-open")) return;
+    var con = document.querySelector('.l-console.abm[data-depth="2"]');
+    if (!con || !abmDrawerForm(con)) return;
+    var close = con.querySelector(".l-pane--insp .l-close");
+    if (close && close.checkVisibility()) return;
+    if (!con.querySelector(".l-pane--insp .cs-panel-loading")) return;
+    e.preventDefault();
+    var u = new URL(window.location.href);
+    u.searchParams.delete("pick");
+    abmClose(con, u.pathname + u.search);
+  });
+  // Hovering or focusing a row prefetches its pane fragment (a
+  // few stored reads), never the whole page. A short dwell keeps
+  // a pointer sweeping the list from fetching every row it
+  // crosses, and slow or metered connections skip prefetch.
+  var abmPrefetchTimer = null;
+  function abmPrefetch(e) {
+    if (!e.target.closest) return;
+    var row = e.target.closest("tr.abm-row");
+    if (!row || !abmConsole(row)) return;
+    if (e.target.closest("a.abm-name")) e.stopPropagation();
+    var conn = window.navigator && window.navigator.connection;
+    if (conn && (conn.saveData || conn.effectiveType === "slow-2g" || conn.effectiveType === "2g")) return;
+    var link = row.querySelector("a.abm-name");
+    var id = link && abmPickID(link.getAttribute("href"));
+    if (!id || abmFragCache[id + window.location.search]) return;
+    window.clearTimeout(abmPrefetchTimer);
+    abmPrefetchTimer = window.setTimeout(function () {
+      abmFetchFrag(id).catch(function () {});
+    }, 120);
+  }
+  document.addEventListener("mouseover", abmPrefetch, true);
+  document.addEventListener("focusin", abmPrefetch, true);
+
   var wiredForm = null;
   function init() {
   var form = document.getElementById("cs-form") || document.querySelector("[data-ab-roll-form]");

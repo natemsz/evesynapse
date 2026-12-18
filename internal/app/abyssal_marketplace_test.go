@@ -9,8 +9,10 @@ import (
 
 // TestAbyssalMarketplaceBrowseAndSimilar verifies /market/abyssal/ defaults to
 // Active (newest first) with tabs ordered Active, All, Off-market, supports
-// multi-item contract filtering, shows a bundled module's own TrueValue with
-// a bundle note, and suggests similar listed items for off-market rolls.
+// multi-item contract filtering, shows a bundled module's line item
+// price with the bundle total under it, in
+// compact form, and suggests similar listed items for
+// off-market rolls.
 func TestAbyssalMarketplaceBrowseAndSimilar(t *testing.T) {
 	tr := &openWindowTransport{}
 	app, conn, _ := buildCorpTestApp(t, tr)
@@ -70,13 +72,14 @@ func TestAbyssalMarketplaceBrowseAndSimilar(t *testing.T) {
 		`pick=950002`,
 		`pick=950003`,
 		`/contracts/search/98001/`,
-		"190,000,000.00 ISK",
-		"Part of a bundle")
+		"190.00\u00a0M ISK",
+		"Bundle Total: 999.00\u00a0M ISK",
+		"220.00\u00a0M ISK")
+	if strings.Contains(body, "999,000,000") || strings.Contains(body, "190,000,000") {
+		t.Error("marketplace table showed untruncated prices")
+	}
 	if strings.Contains(body, `pick=950001`) {
 		t.Error("default Active view included off-market item 950001")
-	}
-	if strings.Contains(body, "999,000,000") {
-		t.Error("bundled row leaked full bundle ask 999,000,000 instead of module TrueValue")
 	}
 	// Verify tab order left to right: Active, All, Off-market.
 	iActive := strings.Index(body, ">Active</a>")
@@ -124,6 +127,24 @@ func TestAbyssalMarketplaceBrowseAndSimilar(t *testing.T) {
 		"Item scored ")
 	if strings.Contains(inspBody, "priced without them") || strings.Contains(inspBody, "Tested on the ") {
 		t.Error("inspector still contains old holdout wording")
+	}
+
+	// The inspector fragment answers a pick with the pane alone:
+	// no results table, no filter form, close link back to the
+	// same filtered view. Unknown items 404.
+	code, frag := getAnon(t, app, "/market/abyssal/950001/panel?status=all&pick=950001")
+	if code != http.StatusOK {
+		t.Fatalf("GET inspector fragment = %d", code)
+	}
+	mustContain(t, "abyssal inspector fragment", frag,
+		`class="l-pane l-pane--insp insp abm-insp"`,
+		"Similar items listed now",
+		`href="/market/abyssal/?status=all"`)
+	if strings.Contains(frag, "abm-table") || strings.Contains(frag, "abm-filters") {
+		t.Error("inspector fragment carried the results list or filter form")
+	}
+	if code, _ := getAnon(t, app, "/market/abyssal/999999/panel"); code != http.StatusNotFound {
+		t.Errorf("GET unknown inspector fragment = %d, want 404", code)
 	}
 
 	// The rolled item page for 950001 shows the exact same model stats block and similar listed items.

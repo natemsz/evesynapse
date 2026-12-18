@@ -431,10 +431,10 @@ func (b *analyticsBuild) cycleSection(v *analyticsView, sum cycleSummaryData) {
 		secFmt := func(s float64) string { return fmt.Sprintf("%.1fs", s) }
 		v.CycleChart = multiAreaChartSVGWithTips(
 			[]adminChartSeries{
-				{Label: "Main", LineClass: "an-line-a", SwatchClass: "an-sw-a", Values: mainVals, Format: secFmt, Fill: true},
-				{Label: "Characters", LineClass: "an-line-b", SwatchClass: "an-sw-b", Values: charVals, Format: secFmt},
-				{Label: "Market", LineClass: "an-line-c", SwatchClass: "an-sw-c", Values: marketVals, Format: secFmt},
-				{Label: "Contracts", LineClass: "an-line-d", SwatchClass: "an-sw-d", Values: contractVals, Format: secFmt},
+				{Label: "Main", LineClass: "an-line-main", SwatchClass: "an-sw-main", Values: mainVals, Format: secFmt, Fill: true},
+				{Label: "Characters", LineClass: "an-line-characters", SwatchClass: "an-sw-characters", Values: charVals, Format: secFmt},
+				{Label: "Market", LineClass: "an-line-market", SwatchClass: "an-sw-market", Values: marketVals, Format: secFmt},
+				{Label: "Contracts", LineClass: "an-line-contracts", SwatchClass: "an-sw-contracts", Values: contractVals, Format: secFmt},
 			},
 			maxVal, 1180, 185, &ref, "60s cadence",
 			func(s float64) string { return fmt.Sprintf("%.0fs", s) },
@@ -466,8 +466,8 @@ func (b *analyticsBuild) cycleSection(v *analyticsView, sum cycleSummaryData) {
 			peakFmt := func(v float64) string { return fmt.Sprintf("%.0f lanes", v) }
 			v.LanesChart = multiAreaChartSVG(
 				[]adminChartSeries{
-					{Label: "Characters lanes (avg)", LineClass: "an-line-b", SwatchClass: "an-sw-b", Values: laneVals, Format: laneFmt, Fill: true},
-					{Label: "Characters lanes (peak)", LineClass: "an-line-a", SwatchClass: "an-sw-a", Values: laneMaxVals, Format: peakFmt},
+					{Label: "Characters lanes (avg)", LineClass: "an-line-characters", SwatchClass: "an-sw-characters", Values: laneVals, Format: laneFmt, Fill: true},
+					{Label: "Characters lanes (peak)", LineClass: "an-line-main", SwatchClass: "an-sw-main", Values: laneMaxVals, Format: peakFmt},
 				},
 				laneMax*1.1, 1180, 130, &refLanes, fmt.Sprintf("fixed %d", baseLanes),
 				func(v float64) string { return fmt.Sprintf("%.0f", v) },
@@ -488,11 +488,13 @@ func (b *analyticsBuild) cycleSection(v *analyticsView, sum cycleSummaryData) {
 func phaseTipSwatch(phase string) string {
 	switch phase {
 	case "ordering", "characters":
-		return "an-sw-b"
-	case "guide and indices", "true values", "market data", "abyssal scoring", "contract appraisal":
-		return "an-sw-c"
+		return "an-sw-characters"
+	case "contract appraisal":
+		return "an-sw-contracts"
+	case "guide and indices", "true values", "market data", "abyssal scoring":
+		return "an-sw-market"
 	default:
-		return "an-sw-a"
+		return "an-sw-main"
 	}
 }
 

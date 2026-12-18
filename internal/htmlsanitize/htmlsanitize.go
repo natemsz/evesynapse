@@ -12,10 +12,12 @@ import (
 	"strings"
 )
 
-// MailAllowedTags survive sanitizing (attributes stripped; <a>
-// keeps a validated href only, <font> a validated color only).
+// MailAllowedTags survive sanitizing (attributes stripped; <font>
+// keeps a validated color only). Links are not among them: an <a>
+// in player-written text is dropped and only its text renders, so
+// no player-written address is ever shown as a clickable link.
 var MailAllowedTags = map[string]bool{
-	"a": true, "b": true, "strong": true, "i": true, "em": true,
+	"b": true, "strong": true, "i": true, "em": true,
 	"u": true, "s": true, "strike": true, "sub": true, "sup": true,
 	"p": true, "br": true, "hr": true, "div": true, "span": true,
 	"font": true, "ul": true, "ol": true, "li": true,
@@ -51,26 +53,28 @@ const MailMaxDepth = 64
 // It also serves the other player- and CCP-written HTML the app
 // shows: pilot bios, corporation descriptions, item descriptions.
 //
+// Links never render: an <a> tag is dropped whatever its href
+// (web address, EVE game scheme or anything else) and only the
+// text inside it is shown. A player-written address can therefore
+// never be dressed up as trusted site text.
+//
 // The output is always well-formed on its own. Every tag written is
 // closed again, by its own close tag, by the close of an element
 // around it, or at the end, and a close tag with nothing open to
 // match is dropped. A hostile body therefore cannot close the
 // page's own containers and draw outside the box it is shown in.
-func Sanitize(raw string) template.HTML { return SanitizeLinked(raw, nil) }
+func Sanitize(raw string) template.HTML { return sanitize(raw, false) }
 
-// SanitizeLinked is Sanitize with in-app links: an <a> whose href is
-// not a usable web link (EVE's showinfo:, killReport:, fitting:) is
-// offered to inApp, which may answer with a same-site path (the
-// system, pilot, item or kill page the game link names). Only a path
-// that starts with one slash is written, so a mapping can never point
-// the reader off the site; anything else leaves the link text bare,
-// exactly as Sanitize does.
-func SanitizeLinked(raw string, inApp func(href string) (string, bool)) template.HTML {
+// sanitize is Sanitize with one exception: keepLinks lets an <a>
+// with a checked http(s) address render as a link. Only Markdown
+// uses it, on HTML the Markdown renderer wrote itself from an
+// administrator's notice; player-written text never takes this path.
+func sanitize(raw string, keepLinks bool) template.HTML {
 	var out strings.Builder
 
 	// open is the stack of elements currently open in the output.
-	// An entry that was not written (an <a> whose href was unusable,
-	// or anything nested past MailMaxDepth) still takes its place,
+	// An entry that was not written (anything nested past
+	// MailMaxDepth) still takes its place,
 	// so that its close tag is swallowed with it.
 	// An entry's name is the tag as the source writes it; element
 	// is the tag written in its place (EVE's <color> is written as
@@ -182,7 +186,7 @@ func SanitizeLinked(raw string, inApp func(href string) (string, bool)) template
 		i = end + 1
 
 		if closing {
-			if (MailAllowedTags[name] && !MailVoidTags[name]) || name == "color" {
+			if (MailAllowedTags[name] && !MailVoidTags[name]) || name == "color" || name == "a" {
 				closeTag(name)
 			}
 			continue
@@ -213,25 +217,24 @@ func SanitizeLinked(raw string, inApp func(href string) (string, bool)) template
 			i = closeIdx + gt + 1
 			continue
 		}
+		if name == "a" {
+			// A link renders only on the Markdown path, and only
+			// with a checked http(s) address. Everywhere else the
+			// tag is dropped and its text stands alone; the
+			// unwritten entry swallows its close tag too.
+			if href, ok := mailHref(attrs); keepLinks && ok {
+				openTagAs("a", `<a href="`+html.EscapeString(href)+`" rel="nofollow noopener noreferrer" target="_blank">`, true)
+			} else {
+				openTagAs("a", "", false)
+			}
+			continue
+		}
 		if !MailAllowedTags[name] {
 			continue // unknown tag: drop the tag, keep its text
 		}
 		switch {
 		case MailVoidTags[name]:
 			out.WriteString("<" + name + ">")
-		case name == "a":
-			// An unusable href leaves the link text bare; the
-			// unwritten entry swallows its close tag too.
-			if href, ok := MailHref(attrs); ok {
-				openTagAs("a", `<a href="`+html.EscapeString(href)+`" rel="nofollow noopener noreferrer" target="_blank">`, true)
-				break
-			}
-			path, ok := "", false
-			if inApp != nil {
-				path, ok = inApp(mailHrefValue(attrs))
-				ok = ok && strings.HasPrefix(path, "/") && !strings.HasPrefix(path, "//") && !strings.ContainsAny(path, "\\\n\r\t")
-			}
-			openTagAs("a", `<a class="mail-in" href="`+html.EscapeString(path)+`">`, ok)
 		case name == "font":
 			// EVE writes colour into bios and mail with <font>; a
 			// colour that parses keeps its colour, nothing else does.
@@ -265,9 +268,9 @@ func eveColorValue(attrs string) string {
 
 // Title reads a corporation title or character title as ESI returns
 // it: EVE escapes decoded, then sanitized like a bio, with EVE's
-// colour tags kept and game links pointed at their in-app pages.
+// colour tags kept and links reduced to their text.
 func Title(raw string) template.HTML {
-	return SanitizeLinked(DecodeEVEEscapes(strings.TrimSpace(raw)), EVELinkPath)
+	return Sanitize(DecodeEVEEscapes(strings.TrimSpace(raw)))
 }
 
 // WriteMailText appends a text run: entities decoded, then
@@ -356,28 +359,6 @@ func IndexMailCloseTag(s string, from int, name string) int {
 	return -1
 }
 
-// MailHref extracts and validates the href of an <a> tag's
-// attribute text: only absolute http(s) URLs with a host survive
-// (EVE's showinfo:/javascript:/relative links do not).
-func MailHref(attrs string) (string, bool) {
-	value := mailHrefValue(attrs)
-	if value == "" {
-		return "", false
-	}
-	u, err := url.Parse(value)
-	if err != nil || u.Host == "" {
-		return "", false
-	}
-	if scheme := strings.ToLower(u.Scheme); scheme != "http" && scheme != "https" {
-		return "", false
-	}
-	return value, true
-}
-
-// mailHrefValue is an <a> tag's href value, entities decoded and
-// trimmed, whatever its scheme; "" when the tag has none.
-func mailHrefValue(attrs string) string { return mailAttrValue(attrs, "href") }
-
 // mailAttrValue is one attribute's value from a tag's attribute
 // text, entities decoded and trimmed; "" when the tag has none.
 func mailAttrValue(attrs, attr string) string {
@@ -414,4 +395,21 @@ func mailAttrValue(attrs, attr string) string {
 		return html.UnescapeString(strings.TrimSpace(value))
 	}
 	return ""
+}
+
+// mailHref extracts and validates the href of an <a> tag's
+// attribute text: only absolute http(s) URLs with a host survive.
+func mailHref(attrs string) (string, bool) {
+	value := mailAttrValue(attrs, "href")
+	if value == "" {
+		return "", false
+	}
+	u, err := url.Parse(value)
+	if err != nil || u.Host == "" {
+		return "", false
+	}
+	if scheme := strings.ToLower(u.Scheme); scheme != "http" && scheme != "https" {
+		return "", false
+	}
+	return value, true
 }

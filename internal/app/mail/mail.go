@@ -200,9 +200,8 @@ func (app *mod) handleMail(w http.ResponseWriter, r *http.Request) {
 				FromID:  mail.From,
 				Date:    humanize.Finish(mail.Timestamp),
 			}
-			detail.Body = htmlsanitize.SanitizeLinked(mail.Body, func(href string) (string, bool) {
-				return app.gameLinkPath(ctx, href, &detail.Fits)
-			})
+			detail.Body = htmlsanitize.Sanitize(mail.Body)
+			detail.Fits = app.collectFits(ctx, mail.Body)
 			bq := r.URL.Query()
 			bq.Del("sent")
 			back := r.URL.Path + "?" + bq.Encode()

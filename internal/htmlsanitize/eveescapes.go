@@ -59,56 +59,6 @@ func escapeAt(s string, i int) (rune, int) {
 	return rune(v), 6
 }
 
-// EVELinkPath maps one of EVE's in-game link schemes to the
-// EveSynapse page that shows the same thing: showinfo: to the
-// system, pilot, corporation, alliance, station or item page, and
-// killReport: to the kill. It serves SanitizeLinked for mail, pilot
-// bios and corporation descriptions. Other schemes are not mapped.
-func EVELinkPath(href string) (string, bool) {
-	switch {
-	case strings.HasPrefix(href, "showinfo:"):
-		rest := strings.TrimPrefix(href, "showinfo:")
-		typePart, itemPart, hasItem := strings.Cut(rest, "//")
-		typeID, err := strconv.ParseInt(typePart, 10, 64)
-		if err != nil || typeID <= 0 {
-			return "", false
-		}
-		if !hasItem {
-			return "/items/type/" + strconv.FormatInt(typeID, 10) + "/", true
-		}
-		itemID, err := strconv.ParseInt(strings.TrimSpace(itemPart), 10, 64)
-		if err != nil || itemID <= 0 {
-			return "", false
-		}
-		id := strconv.FormatInt(itemID, 10)
-		switch {
-		case typeID == 5:
-			return "/system/?system=" + id, true
-		case isCharacterType(typeID):
-			return "/pilot/?character=" + id, true
-		case typeID == 2:
-			return "/corporation/?corporation=" + id, true
-		case typeID == 16159:
-			return "/alliance/?alliance=" + id, true
-		case itemID >= 60000000 && itemID < 64000000:
-			return "/station/?station=" + id, true
-		}
-		return "/items/type/" + strconv.FormatInt(typeID, 10) + "/", true
-	case strings.HasPrefix(href, "killReport:"):
-		idPart, _, _ := strings.Cut(strings.TrimPrefix(href, "killReport:"), ":")
-		if id, err := strconv.ParseInt(idPart, 10, 64); err == nil && id > 0 {
-			return "/intel/kill/" + strconv.FormatInt(id, 10) + "/", true
-		}
-	}
-	return "", false
-}
-
-// isCharacterType reports the character type IDs: the race-specific
-// character types and the later shared one.
-func isCharacterType(typeID int64) bool {
-	return (typeID >= 1373 && typeID <= 1386) || typeID == 34574
-}
-
 // FontColor reads a <font color> value as EVE writes it and returns
 // it as #rrggbb. EVE puts alpha first (#AARRGGBB); #RRGGBB and #RGB
 // are read too. A colour that is fully transparent or too dark to

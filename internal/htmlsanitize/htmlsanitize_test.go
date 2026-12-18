@@ -58,7 +58,7 @@ func TestSanitizeMailHTMLOutputIsBalanced(t *testing.T) {
 		{
 			name: "breaking out of the page's containers",
 			in:   `</div></div></main><div><h1>Session expired</h1><a href="https://evil.example/login">Sign in again</a>`,
-			want: `<div><h1>Session expired</h1><a href="https://evil.example/login" rel="nofollow noopener noreferrer" target="_blank">Sign in again</a></div>`,
+			want: `<div><h1>Session expired</h1>Sign in again</div>`,
 		},
 		{
 			name: "tags left open are closed at the end",
@@ -152,15 +152,15 @@ func TestSanitizeMailHTMLAlwaysBalanced(t *testing.T) {
 		out := string(Sanitize(in))
 		assertWellFormed(t, in, out)
 		// Every tag in the output is one of the exact forms the
-		// sanitizer writes: a bare allowed tag, or a link with a
-		// checked http(s) address and the fixed rel/target.
+		// sanitizer writes: a bare allowed tag, or a font with a
+		// checked colour. Links never render.
 		for _, m := range sanitizedTagPattern.FindAllStringSubmatch(out, -1) {
 			tag, name := m[0], m[2]
 			switch {
 			case !MailAllowedTags[name]:
 				t.Errorf("sanitizeMailHTML(%q) = %q: wrote <%s>, which is not allowed", in, out, name)
 			case tag == "<"+name+">" || tag == "</"+name+">":
-			case name == "a" && linkTagPattern.MatchString(tag):
+			case name == "font" && fontTagPattern.MatchString(tag):
 			default:
 				t.Errorf("sanitizeMailHTML(%q) = %q: wrote %q, which carries something it should not", in, out, tag)
 			}
@@ -176,7 +176,7 @@ func TestSanitizeMailHTMLAlwaysBalanced(t *testing.T) {
 	}
 }
 
-var linkTagPattern = regexp.MustCompile(`^<a href="https?://[^"<>]*" rel="nofollow noopener noreferrer" target="_blank">$`)
+var fontTagPattern = regexp.MustCompile(`^<font( color="#[0-9a-f]{6}")?>$`)
 
 func TestSanitizeUTF8AndCloseTagBoundary(t *testing.T) {
 	cases := []struct {
@@ -195,9 +195,9 @@ func TestSanitizeUTF8AndCloseTagBoundary(t *testing.T) {
 			want: `<div>kept</div>`,
 		},
 		{
-			name: "multi-byte UTF-8 before href attribute preserves href extraction",
+			name: "multi-byte UTF-8 before href attribute keeps the link text",
 			in:   `<a title="ȺȺȺKİ" href="https://example.com">link</a>`,
-			want: `<a href="https://example.com" rel="nofollow noopener noreferrer" target="_blank">link</a>`,
+			want: `link`,
 		},
 		{
 			name: "scriptx close tag does not prematurely close script",
@@ -216,21 +216,25 @@ func TestSanitizeUTF8AndCloseTagBoundary(t *testing.T) {
 	}
 }
 
-// A mapped in-app link is written only as a same-site path: a mapper
-// answering with another host, a scheme or a protocol-relative URL
-// leaves the text bare, so a game link can never send the reader off
-// the site.
-func TestSanitizeLinkedWritesOnlySameSitePaths(t *testing.T) {
-	mapTo := func(path string) func(string) (string, bool) {
-		return func(string) (string, bool) { return path, true }
+// Links in player-written text never render, whatever the href:
+// web addresses, EVE game schemes and script schemes all reduce to
+// the text inside the tag, formatting included. No player-written
+// address can be dressed up as trusted site text.
+func TestSanitizeLinksRenderAsTextOnly(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{`<a href="https://evil.example/login">Sign in again</a>`, `Sign in again`},
+		{`<a href="http://example.com">example</a>`, `example`},
+		{`<a href="showinfo:5//30000142">Jita</a>`, `Jita`},
+		{`<a href="killReport:123:hash">kill</a>`, `kill`},
+		{`<a href="fitting:587:2048;1">Rifter fit</a>`, `Rifter fit`},
+		{`<a href="javascript:alert(1)">x</a>`, `x`},
+		{`<a href="//evil.example/x">y</a>`, `y`},
+		{`<p>see <a href="https://example.com"><b>this</b> page</a> now</p>`, `<p>see <b>this</b> page now</p>`},
+		{`<a href="https://example.com">unclosed`, `unclosed`},
 	}
-	in := `<a href="showinfo:5//30000142">Jita</a>`
-	if got := string(SanitizeLinked(in, mapTo("/system/?system=30000142"))); !strings.Contains(got, `<a class="mail-in" href="/system/?system=30000142">Jita</a>`) {
-		t.Errorf("same-site path: got %q", got)
-	}
-	for _, bad := range []string{"//evil.example/x", "https://evil.example/", "javascript:alert(1)", "system"} {
-		if got := string(SanitizeLinked(in, mapTo(bad))); strings.Contains(got, "<a") {
-			t.Errorf("mapped %q: got a link %q", bad, got)
+	for _, c := range cases {
+		if got := string(Sanitize(c.in)); got != c.want {
+			t.Errorf("Sanitize(%q) = %q, want %q", c.in, got, c.want)
 		}
 	}
 }

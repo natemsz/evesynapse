@@ -310,7 +310,7 @@ func (app *Application) buildCorporationView(ctx context.Context, id int64, payl
 	}
 	if p.Corp.Description != "" {
 		view.HasDescription = true
-		view.Description = htmlsanitize.SanitizeLinked(htmlsanitize.DecodeEVEEscapes(p.Corp.Description), htmlsanitize.EVELinkPath)
+		view.Description = htmlsanitize.Sanitize(htmlsanitize.DecodeEVEEscapes(p.Corp.Description))
 	}
 	return view, true
 }

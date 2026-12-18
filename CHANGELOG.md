@@ -7,7 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v1.1.0.8] - 2026-12-18
+## [v1.1.0.9] - 2026-12-18
+
+Automated build of EveSynapse v1.1.0.9. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Remove synthetic perfect rung and calibrate abyssal estimates on confirmed sales by @miko in #922
+* Render links in player-written HTML as text only by @miko in #921
+* Use Gemini 4 Hydrogen for Trade Ideas by @miko in #920
+* Cap Trade Ideas refresh backoff at two hours by @miko in #919
+
+## [v1.1.0.8]
 
 Automated build of EveSynapse v1.1.0.8. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
 If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).

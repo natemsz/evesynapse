@@ -1808,6 +1808,58 @@ SELECT family, comps, n_eff, holdout_n, sales_n, mae_ladder, mae_model,
 FROM abyssal_family_fit
 WHERE family = $1;
 
+-- name: UpsertAbyssalTypeFit :exec
+INSERT INTO abyssal_type_fit (type_id, family, comps, n_eff, holdout_n, sales_n,
+    mae_ladder, mae_model, bias_model, use_model, fitted_at,
+    model_fingerprint, holdout_sales_n, mae_sales, bias_sales)
+VALUES (sqlc.arg(type_id)::bigint, sqlc.arg(family)::text, sqlc.arg(comps)::bigint,
+    sqlc.arg(n_eff)::double precision, sqlc.arg(holdout_n)::bigint,
+    sqlc.arg(sales_n)::bigint, sqlc.narg(mae_ladder)::double precision,
+    sqlc.narg(mae_model)::double precision, sqlc.narg(bias_model)::double precision,
+    sqlc.arg(use_model)::boolean, sqlc.arg(fitted_at)::timestamptz,
+    sqlc.arg(model_fingerprint)::text, sqlc.arg(holdout_sales_n)::integer,
+    sqlc.narg(mae_sales)::double precision, sqlc.narg(bias_sales)::double precision)
+ON CONFLICT (type_id) DO UPDATE SET
+    family = EXCLUDED.family,
+    comps = EXCLUDED.comps,
+    n_eff = EXCLUDED.n_eff,
+    holdout_n = EXCLUDED.holdout_n,
+    sales_n = EXCLUDED.sales_n,
+    mae_ladder = EXCLUDED.mae_ladder,
+    mae_model = EXCLUDED.mae_model,
+    bias_model = EXCLUDED.bias_model,
+    use_model = EXCLUDED.use_model,
+    fitted_at = EXCLUDED.fitted_at,
+    model_fingerprint = CASE WHEN EXCLUDED.model_fingerprint <> '' THEN EXCLUDED.model_fingerprint ELSE abyssal_type_fit.model_fingerprint END,
+    holdout_sales_n = EXCLUDED.holdout_sales_n,
+    mae_sales = EXCLUDED.mae_sales,
+    bias_sales = EXCLUDED.bias_sales;
+
+-- name: GetAbyssalTypeFit :one
+SELECT type_id, family, comps, n_eff, holdout_n, sales_n, mae_ladder, mae_model,
+    bias_model, use_model, fitted_at, model_fingerprint,
+    holdout_sales_n, mae_sales, bias_sales
+FROM abyssal_type_fit
+WHERE type_id = sqlc.arg(type_id)::bigint;
+
+-- name: DeleteAbyssalTypeFit :exec
+DELETE FROM abyssal_type_fit
+WHERE type_id = sqlc.arg(type_id)::bigint;
+
+-- name: ListAbyssalTypeFitsByIDs :many
+SELECT type_id, family, comps, n_eff, holdout_n, sales_n, mae_ladder, mae_model,
+    bias_model, use_model, fitted_at, model_fingerprint,
+    holdout_sales_n, mae_sales, bias_sales
+FROM abyssal_type_fit
+WHERE type_id = ANY(sqlc.arg(type_ids)::bigint[]);
+
+-- name: ListAbyssalFamilyFitsByNames :many
+SELECT family, comps, n_eff, holdout_n, sales_n, mae_ladder, mae_model,
+    bias_model, use_model, fitted_at, model_fingerprint,
+    holdout_sales_n, mae_sales, bias_sales
+FROM abyssal_family_fit
+WHERE family = ANY(sqlc.arg(families)::text[]);
+
 -- name: GetNewestPublicContractID :one
 -- The highest contract id the corpus holds: the contract search's
 -- live feed compares it between checks to learn that a sweep added
@@ -1884,6 +1936,13 @@ WHERE (sqlc.arg(ab_family)::text = '' OR a.family = sqlc.arg(ab_family)::text)
                 < (rb.band ->> 0)::double precision
            OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
                 > (rb.band ->> 1)::double precision))
+  AND (sqlc.arg(derived_key)::text = '' OR EXISTS (
+        SELECT 1 FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(a.derived_stats) = 'array' THEN a.derived_stats ELSE '[]'::jsonb END
+        ) AS ds
+        WHERE ds ->> 'key' = sqlc.arg(derived_key)::text
+          AND (sqlc.arg(derived_min)::double precision < 0
+               OR (ds ->> 'value')::double precision >= sqlc.arg(derived_min)::double precision)))
 ORDER BY
     CASE WHEN sqlc.arg(sort_by)::text = 'score' THEN a.score END DESC NULLS LAST,
     CASE WHEN sqlc.arg(sort_by)::text = 'est_desc' THEN a.est_value END DESC NULLS LAST,
@@ -1891,6 +1950,22 @@ ORDER BY
     CASE WHEN sqlc.arg(sort_by)::text = 'price_asc' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 THEN oc.eff_price END) END ASC NULLS LAST,
     CASE WHEN sqlc.arg(sort_by)::text = 'deal' THEN (CASE WHEN oc.contract_id IS NOT NULL AND NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN 0 ELSE 1 END) END ASC,
     CASE WHEN sqlc.arg(sort_by)::text = 'deal' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN oc.eff_price / a.est_value END) END ASC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'derived_desc' AND sqlc.arg(derived_key)::text <> '' THEN (
+        SELECT CASE WHEN (ds ->> 'pct')::double precision >= 0 THEN (ds ->> 'pct')::double precision END
+        FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(a.derived_stats) = 'array' THEN a.derived_stats ELSE '[]'::jsonb END
+        ) AS ds
+        WHERE ds ->> 'key' = sqlc.arg(derived_key)::text
+        LIMIT 1
+    ) END DESC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'derived_desc' AND sqlc.arg(derived_key)::text <> '' THEN (
+        SELECT (ds ->> 'value')::double precision
+        FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(a.derived_stats) = 'array' THEN a.derived_stats ELSE '[]'::jsonb END
+        ) AS ds
+        WHERE ds ->> 'key' = sqlc.arg(derived_key)::text
+        LIMIT 1
+    ) END DESC NULLS LAST,
     CASE WHEN sqlc.arg(sort_by)::text = 'newest' THEN a.last_seen_at END DESC NULLS LAST,
     a.score DESC NULLS LAST,
     a.est_value DESC NULLS LAST,
@@ -1933,7 +2008,14 @@ WHERE (sqlc.arg(ab_family)::text = '' OR a.family = sqlc.arg(ab_family)::text)
         WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
                 < (rb.band ->> 0)::double precision
            OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
-                > (rb.band ->> 1)::double precision));
+                > (rb.band ->> 1)::double precision))
+  AND (sqlc.arg(derived_key)::text = '' OR EXISTS (
+        SELECT 1 FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(a.derived_stats) = 'array' THEN a.derived_stats ELSE '[]'::jsonb END
+        ) AS ds
+        WHERE ds ->> 'key' = sqlc.arg(derived_key)::text
+          AND (sqlc.arg(derived_min)::double precision < 0
+               OR (ds ->> 'value')::double precision >= sqlc.arg(derived_min)::double precision)));
 
 -- name: CountAbyssalMarketplaceExcludeMulti :one
 -- Count with the bundle check: the lateral picks each item's cheapest
@@ -1980,7 +2062,14 @@ WHERE (sqlc.arg(ab_family)::text = '' OR a.family = sqlc.arg(ab_family)::text)
         WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
                 < (rb.band ->> 0)::double precision
            OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
-                > (rb.band ->> 1)::double precision));
+                > (rb.band ->> 1)::double precision))
+  AND (sqlc.arg(derived_key)::text = '' OR EXISTS (
+        SELECT 1 FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(a.derived_stats) = 'array' THEN a.derived_stats ELSE '[]'::jsonb END
+        ) AS ds
+        WHERE ds ->> 'key' = sqlc.arg(derived_key)::text
+          AND (sqlc.arg(derived_min)::double precision < 0
+               OR (ds ->> 'value')::double precision >= sqlc.arg(derived_min)::double precision)));
 
 -- name: ListSimilarListedAbyssalItems :many
 -- Currently-listed open contracts holding the same abyssal module type

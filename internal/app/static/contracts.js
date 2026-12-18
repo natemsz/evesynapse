@@ -519,6 +519,42 @@
   var sourceWrap = form.querySelector("[data-ab-source-wrap]");
   var valuationWrap = form.querySelector("[data-ab-valuation]");
   var slidersWrap = form.querySelector("[data-ab-sliders]");
+  var derivedBar = form.querySelector("[data-ab-derived-bar]");
+  var derivedKeySelect = derivedBar ? derivedBar.querySelector('select[name="derived_key"]') : null;
+  var derivedMinInput = derivedBar ? derivedBar.querySelector('input[name="derived_min"]') : null;
+  var derivedMap = {};
+  if (derivedBar && derivedBar.getAttribute("data-derived-map")) {
+    try { derivedMap = JSON.parse(derivedBar.getAttribute("data-derived-map")) || {}; } catch (_) { derivedMap = {}; }
+  }
+  function syncDerivedBar(fam) {
+    if (!derivedBar || !derivedKeySelect) return;
+    var opts = (fam && Array.isArray(derivedMap[fam])) ? derivedMap[fam] : [];
+    var prev = derivedKeySelect.value;
+    var keepPrev = false;
+    derivedKeySelect.innerHTML = "";
+    var anyOpt = document.createElement("option");
+    anyOpt.value = "";
+    anyOpt.textContent = "Any derived stat";
+    derivedKeySelect.appendChild(anyOpt);
+    opts.forEach(function (o) {
+      var el = document.createElement("option");
+      el.value = o.key;
+      el.textContent = o.label;
+      if (o.key === prev) {
+        el.selected = true;
+        keepPrev = true;
+      }
+      derivedKeySelect.appendChild(el);
+    });
+    if (!keepPrev) {
+      derivedKeySelect.value = "";
+      if (derivedMinInput) derivedMinInput.value = "";
+    }
+    var show = opts.length > 0;
+    derivedBar.hidden = !show;
+    derivedKeySelect.disabled = !show;
+    if (derivedMinInput) derivedMinInput.disabled = !show;
+  }
   var rollGrid = form.querySelector(".cs-rollgrid");
   var rollHint = form.querySelector("[data-roll-hint]");
   var metaGroupOrder = [
@@ -913,6 +949,7 @@
 
     if (valuationWrap) valuationWrap.hidden = !unlocked;
     if (slidersWrap) slidersWrap.hidden = !unlocked;
+    syncDerivedBar(fam);
 
     applyRollFamily();
   }

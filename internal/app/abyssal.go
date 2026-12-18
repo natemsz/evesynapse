@@ -288,9 +288,13 @@ func scoreAbyssal(in abyssalScoringInputs) abyssalScoring {
 	// ratio is what gets scored. Repair per second replaces
 	// the raw amount percentile in the weighted sum below.
 	derivedPctByAttr := map[int64]float64{}
-	if d, amountAttr, ok := abyssalDerivedStat(in); ok {
-		out.Derived = []abyssalDerived{d}
-		derivedPctByAttr[amountAttr] = d.Percentile
+	derivedHasPrimary := false
+	if ds, amountAttr := abyssalDerivedStatsList(in); len(ds) > 0 {
+		out.Derived = ds
+		if amountAttr > 0 {
+			derivedPctByAttr[amountAttr] = ds[0].Percentile
+			derivedHasPrimary = true
+		}
 	}
 
 	if len(in.Weights) == 0 {
@@ -395,7 +399,7 @@ func scoreAbyssal(in abyssalScoringInputs) abyssalScoring {
 		out.CapKind, out.CapAttributeID = capKind, capAttr
 	}
 	out.Score = clamp01Abyssal(score)
-	if len(out.Derived) > 0 {
+	if derivedHasPrimary && len(out.Derived) > 0 {
 		out.PrimaryAbs = out.Derived[0].Value
 	} else {
 		bestW := 0.0
@@ -516,6 +520,357 @@ func abyssalDerivedStat(in abyssalScoringInputs) (abyssalDerived, int64, bool) {
 		Value:      value,
 		Percentile: clamp01Abyssal((value - worst) / (best - worst)),
 	}, amountAttr, true
+}
+
+// abyssalDerivedStatsList computes all player-useful derived stats for
+// UI display, search, and sort. The primary repair/boost per-second
+// figure (when applicable) stays first so existing scoring behavior is
+// preserved; propulsion speed_per_sig is included here for display and
+// search only (never as a model feature).
+func abyssalDerivedStatsList(in abyssalScoringInputs) ([]abyssalDerived, int64) {
+	var out []abyssalDerived
+	var amountAttr int64
+	if d, aID, ok := abyssalDerivedStat(in); ok {
+		out = append(out, d)
+		amountAttr = aID
+	}
+	eff := func(id int64) (float64, bool) {
+		if v, ok := in.Rolls[id]; ok {
+			return v, true
+		}
+		if v, ok := in.Base[id]; ok {
+			return v, true
+		}
+		return 0, false
+	}
+	bounds := func(id int64, highIsGood bool) (worst, best float64, ok bool) {
+		b, okB := in.Base[id]
+		if !okB {
+			return 0, 0, false
+		}
+		r, okR := in.Ranges[id]
+		if !okR {
+			return b, b, true
+		}
+		lo, hi := b*r.MinMult, b*r.MaxMult
+		if lo > hi {
+			lo, hi = hi, lo
+		}
+		if highIsGood {
+			return lo, hi, true
+		}
+		return hi, lo, true
+	}
+	addRatio := func(key, label string, val, worst, best float64) {
+		if val <= 0 || math.IsNaN(val) || math.IsInf(val, 0) {
+			return
+		}
+		pct := -1.0
+		if best > worst {
+			pct = clamp01Abyssal((val - worst) / (best - worst))
+		}
+		out = append(out, abyssalDerived{
+			Key:        key,
+			Label:      label,
+			Value:      val,
+			Percentile: pct,
+		})
+	}
+	switch in.Family {
+	case "shield_booster", "ancillary_shield_booster":
+		amt, okA := eff(68)
+		dur, okD := eff(73)
+		capN, okC := eff(6)
+		pg, okP := eff(30)
+		wA, bA, okBA := bounds(68, true)
+		wD, bD, okBD := bounds(73, false)
+		wC, bC, okBC := bounds(6, false)
+		wP, bP, okBP := bounds(30, false)
+		if okA && okC && capN > 0 {
+			w, b := 0.0, 0.0
+			if okBA && okBC && wC > 0 && bC > 0 {
+				w, b = wA/wC, bA/bC
+			}
+			addRatio("per_gj", "Shield boost per GJ", amt/capN, w, b)
+		}
+		if okA && okC && okD && capN > 0 && dur > 0 {
+			val := (amt / capN) / (dur / 1000.0)
+			w, b := 0.0, 0.0
+			if okBA && okBC && okBD && wC > 0 && bC > 0 && wD > 0 && bD > 0 {
+				w = (wA / wC) / (wD / 1000.0)
+				b = (bA / bC) / (bD / 1000.0)
+			}
+			addRatio("per_gj_per_sec", "Shield boost/s per GJ", val, w, b)
+		}
+		if okA && okD && okP && dur > 0 && pg > 0 {
+			val := (amt / (dur / 1000.0)) / pg
+			w, b := 0.0, 0.0
+			if okBA && okBD && okBP && wD > 0 && bD > 0 && wP > 0 && bP > 0 {
+				w = (wA / (wD / 1000.0)) / wP
+				b = (bA / (bD / 1000.0)) / bP
+			}
+			addRatio("output_per_pg", "Boost/s per PG", val, w, b)
+		}
+	case "armor_repair_unit", "ancillary_armor_repairer", "remote_armor_repairer":
+		amt, okA := eff(84)
+		dur, okD := eff(73)
+		capN, okC := eff(6)
+		pg, okP := eff(30)
+		wA, bA, okBA := bounds(84, true)
+		wD, bD, okBD := bounds(73, false)
+		wC, bC, okBC := bounds(6, false)
+		wP, bP, okBP := bounds(30, false)
+		if okA && okC && capN > 0 {
+			w, b := 0.0, 0.0
+			if okBA && okBC && wC > 0 && bC > 0 {
+				w, b = wA/wC, bA/bC
+			}
+			addRatio("per_gj", "Armor repair per GJ", amt/capN, w, b)
+		}
+		if okA && okC && okD && capN > 0 && dur > 0 {
+			val := (amt / capN) / (dur / 1000.0)
+			w, b := 0.0, 0.0
+			if okBA && okBC && okBD && wC > 0 && bC > 0 && wD > 0 && bD > 0 {
+				w = (wA / wC) / (wD / 1000.0)
+				b = (bA / bC) / (bD / 1000.0)
+			}
+			addRatio("per_gj_per_sec", "Armor repair/s per GJ", val, w, b)
+		}
+		if okA && okD && okP && dur > 0 && pg > 0 {
+			val := (amt / (dur / 1000.0)) / pg
+			w, b := 0.0, 0.0
+			if okBA && okBD && okBP && wD > 0 && bD > 0 && wP > 0 && bP > 0 {
+				w = (wA / (wD / 1000.0)) / wP
+				b = (bA / (bD / 1000.0)) / bP
+			}
+			addRatio("output_per_pg", "Repair/s per PG", val, w, b)
+		}
+	case "capacitor_battery":
+		capBonus, okC := eff(67)
+		neutRes, _ := eff(2267)
+		pg, okP := eff(30)
+		cpu, okCPU := eff(50)
+		if okC && capBonus > 0 {
+			val := capBonus / math.Max(0.05, 1.0+neutRes/100.0)
+			wC, bC, okBC := bounds(67, true)
+			wN, bN, okBN := bounds(2267, false) // negative: more negative is better
+			w, b := 0.0, 0.0
+			if okBC && okBN {
+				w = wC / math.Max(0.05, 1.0+wN/100.0)
+				b = bC / math.Max(0.05, 1.0+bN/100.0)
+			}
+			addRatio("eff_cap_vs_neut", "Effective cap vs neut", val, w, b)
+			if okP && pg > 0 {
+				wP, bP, okBP := bounds(30, false)
+				wp, bp := 0.0, 0.0
+				if okBC && okBP && wP > 0 && bP > 0 {
+					wp, bp = wC/wP, bC/bP
+				}
+				addRatio("output_per_pg", "Cap per PG", capBonus/pg, wp, bp)
+			}
+			if okCPU && cpu > 0 {
+				wU, bU, okBU := bounds(50, false)
+				wu, bu := 0.0, 0.0
+				if okBC && okBU && wU > 0 && bU > 0 {
+					wu, bu = wC/wU, bC/bU
+				}
+				addRatio("output_per_cpu", "Cap per CPU", capBonus/cpu, wu, bu)
+			}
+		}
+	case "armor_plate":
+		hp, okH := eff(1159)
+		pg, okP := eff(30)
+		if okH && okP && hp > 0 && pg > 0 {
+			wH, bH, okBH := bounds(1159, true)
+			wP, bP, okBP := bounds(30, false)
+			w, b := 0.0, 0.0
+			if okBH && okBP && wP > 0 && bP > 0 {
+				w, b = wH/wP, bH/bP
+			}
+			addRatio("output_per_pg", "Armor HP per PG", hp/pg, w, b)
+		}
+	case "damage_control":
+		cpu, okU := eff(50)
+		invWith := func(fn func(int64) float64, a, b, c, d int64) float64 {
+			s := fn(a) + fn(b) + fn(c) + fn(d)
+			if s > 0.05 {
+				return 4.0 / s
+			}
+			return 0
+		}
+		effVal := func(id int64) float64 { v, _ := eff(id); return v }
+		worstVal := func(id int64) float64 {
+			w, _, ok := bounds(id, false)
+			if ok {
+				return w
+			}
+			return effVal(id)
+		}
+		bestVal := func(id int64) float64 {
+			_, b, ok := bounds(id, false)
+			if ok {
+				return b
+			}
+			return effVal(id)
+		}
+		tot := invWith(effVal, 974, 975, 976, 977) + invWith(effVal, 267, 268, 269, 270) + invWith(effVal, 271, 272, 273, 274)
+		if okU && cpu > 0 && tot > 0 {
+			wU, bU, okBU := bounds(50, false)
+			w, b := 0.0, 0.0
+			if okBU && wU > 0 && bU > 0 {
+				wTot := invWith(worstVal, 974, 975, 976, 977) + invWith(worstVal, 267, 268, 269, 270) + invWith(worstVal, 271, 272, 273, 274)
+				bTot := invWith(bestVal, 974, 975, 976, 977) + invWith(bestVal, 267, 268, 269, 270) + invWith(bestVal, 271, 272, 273, 274)
+				w, b = wTot/wU, bTot/bU
+			}
+			addRatio("output_per_cpu", "Resist factor per CPU", tot/cpu, w, b)
+		}
+	case "drone_damage_modules":
+		dmg, okD := eff(1255)
+		cpu, okU := eff(50)
+		if okD && okU && dmg > 0 && cpu > 0 {
+			wD, bD, okBD := bounds(1255, true)
+			wU, bU, okBU := bounds(50, false)
+			w, b := 0.0, 0.0
+			if okBD && okBU && wU > 0 && bU > 0 {
+				w, b = wD/wU, bD/bU
+			}
+			addRatio("output_per_cpu", "Drone dmg per CPU", dmg/cpu, w, b)
+		}
+	case "heat_sink", "magnetic_field_stabilizer", "gyrostabilizer", "entropic_radiation_sink", "vorton_projector_upgrade", "ballistic_control_system":
+		dmgAttr := int64(64)
+		if in.Family == "ballistic_control_system" {
+			dmgAttr = 213
+		}
+		dmg, okD := eff(dmgAttr)
+		rof, okR := eff(204)
+		cpu, okU := eff(50)
+		if okD && okR && dmg > 0 && rof > 0 {
+			mult := dmg / rof
+			wD, bD, okBD := bounds(dmgAttr, true)
+			wR, bR, okBR := bounds(204, false)
+			w, b := 0.0, 0.0
+			if okBD && okBR && wR > 0 && bR > 0 {
+				w, b = wD/wR, bD/bR
+			}
+			addRatio("dps_mult", "DPS multiplier", mult, w, b)
+			if okU && cpu > 0 {
+				wU, bU, okBU := bounds(50, false)
+				if in.Family == "heat_sink" || in.Family == "magnetic_field_stabilizer" {
+					gain := math.Max(0, mult-1.0)
+					wc, bc := 0.0, 0.0
+					if okBU && w > 0 && b > 0 && wU > 0 && bU > 0 {
+						wc, bc = math.Max(0, w-1.0)/wU, math.Max(0, b-1.0)/bU
+					}
+					addRatio("output_per_cpu", "DPS gain per CPU", gain/cpu, wc, bc)
+				} else {
+					wc, bc := 0.0, 0.0
+					if okBU && w > 0 && b > 0 && wU > 0 && bU > 0 {
+						wc, bc = w/wU, b/bU
+					}
+					addRatio("output_per_cpu", "DPS mult per CPU", mult/cpu, wc, bc)
+				}
+			}
+		}
+	case "energy_nosferatu":
+		amt, okA := eff(90)
+		dur, okD := eff(73)
+		if okA && okD && amt > 0 && dur > 0 {
+			wA, bA, okBA := bounds(90, true)
+			wD, bD, okBD := bounds(73, false)
+			w, b := 0.0, 0.0
+			if okBA && okBD && wD > 0 && bD > 0 {
+				w = wA / (wD / 1000.0)
+				b = bA / (bD / 1000.0)
+			}
+			addRatio("per_second", "Nosferatu drain/s", amt/(dur/1000.0), w, b)
+		}
+	case "energy_neutralizer":
+		amt, okA := eff(97)
+		dur, okD := eff(73)
+		rng, okR := eff(54)
+		if okA && okD && okR && amt > 0 && dur > 0 && rng > 0 {
+			perSec := amt / (dur / 1000.0)
+			wA, bA, okBA := bounds(97, true)
+			wD, bD, okBD := bounds(73, false)
+			wR, bR, okBR := bounds(54, true)
+			w, b := 0.0, 0.0
+			if okBA && okBD && okBR && wD > 0 && bD > 0 {
+				w = (wA / (wD / 1000.0)) * wR
+				b = (bA / (bD / 1000.0)) * bR
+			}
+			addRatio("neut_amt_x_range", "Neut/s x range", perSec*rng, w, b)
+		}
+	case "stasis_web":
+		wv, okW := eff(20)
+		rng, okR := eff(54)
+		if okW && okR && rng > 0 {
+			sr := 1.0 / math.Max(0.05, 1.0-math.Abs(wv)/100.0)
+			wS, bS, okBS := bounds(20, false) // negative speedFactor: more negative is better
+			wR, bR, okBR := bounds(54, true)
+			w, b := 0.0, 0.0
+			if okBS && okBR {
+				w = (1.0 / math.Max(0.05, 1.0-math.Abs(wS)/100.0)) * wR
+				b = (1.0 / math.Max(0.05, 1.0-math.Abs(bS)/100.0)) * bR
+			}
+			addRatio("web_control_index", "Web control index", sr*rng, w, b)
+		}
+	case "siege_module":
+		amtB, okA := eff(2347)
+		durB, okD := eff(2346)
+		if okA && okD {
+			val := (1.0 + amtB/100.0) / math.Max(0.05, 1.0+durB/100.0)
+			wA, bA, okBA := bounds(2347, true)
+			wD, bD, okBD := bounds(2346, false) // negative: more negative is better
+			w, b := 0.0, 0.0
+			if okBA && okBD {
+				w = (1.0 + wA/100.0) / math.Max(0.05, 1.0+wD/100.0)
+				b = (1.0 + bA/100.0) / math.Max(0.05, 1.0+bD/100.0)
+			}
+			addRatio("siege_rep_bonus_mult", "Siege rep bonus mult", val, w, b)
+		}
+	case "smart_bomb":
+		em, _ := eff(114)
+		ex, _ := eff(116)
+		ki, _ := eff(117)
+		th, _ := eff(118)
+		capN, okC := eff(6)
+		tot := math.Max(0, em) + math.Max(0, ex) + math.Max(0, ki) + math.Max(0, th)
+		if okC && tot > 0 && capN > 0 {
+			wC, bC, okBC := bounds(6, false)
+			w, b := 0.0, 0.0
+			if okBC && wC > 0 && bC > 0 {
+				var wTot, bTot float64
+				for _, id := range []int64{114, 116, 117, 118} {
+					if v, ok := eff(id); ok && v > 0 {
+						wd, bd, okBD := bounds(id, true)
+						if okBD {
+							wTot += math.Max(0, wd)
+							bTot += math.Max(0, bd)
+						} else {
+							wTot += v
+							bTot += v
+						}
+					}
+				}
+				w, b = wTot/wC, bTot/bC
+			}
+			addRatio("smartbomb_dmg_per_gj", "Smartbomb dmg per GJ", tot/capN, w, b)
+		}
+	case "propulsion_module":
+		// Display, search, and sort only (not a model feature).
+		spd, okS := eff(20)
+		sig, okSig := eff(554)
+		if okS && okSig && spd > 0 && sig > 0 {
+			wS, bS, okBS := bounds(20, true)
+			wSig, bSig, okBSig := bounds(554, false)
+			w, b := 0.0, 0.0
+			if okBS && okBSig && wSig > 0 && bSig > 0 {
+				w, b = wS/wSig, bS/bSig
+			}
+			addRatio("speed_per_sig", "Speed bonus per sig", spd/sig, w, b)
+		}
+	}
+	return out, amountAttr
 }
 
 // ---------------------------------------------------------------------
@@ -1589,22 +1944,27 @@ func abyssalCorpusFingerprint(rows []db.ListAbyssalCorpusByGroupNamesRow) abyssa
 }
 
 func (app *Application) cachedAbyssalModel(family string, fp abyssalCorpusFP, now time.Time) (*abyssalLearned, bool) {
+	l, _, ok := app.cachedAbyssalModelWithTime(family, fp, now)
+	return l, ok
+}
+
+func (app *Application) cachedAbyssalModelWithTime(family string, fp abyssalCorpusFP, now time.Time) (*abyssalLearned, time.Time, bool) {
 	app.abyssalModelsMu.Lock()
 	defer app.abyssalModelsMu.Unlock()
 	e, ok := app.abyssalModels[family]
 	if !ok || e.learned == nil {
-		return nil, false
+		return nil, time.Time{}, false
 	}
 	if e.fp == fp || now.Before(e.fittedAt.Add(abyssalModelCacheTTL)) {
-		return e.learned, true
+		return e.learned, e.fittedAt, true
 	}
-	return nil, false
+	return nil, time.Time{}, false
 }
 
 // abyssalModelFeatureVersion tags the model and feature schema in the
 // per-family fingerprint so schema or model upgrades invalidate only
 // items scored under an older version.
-const abyssalModelFeatureVersion = "v1"
+const abyssalModelFeatureVersion = "v3"
 
 // abyssalFamilyModelFingerprint hashes (family, model and feature version,
 // family corpus summary) into a compact deterministic string. Because it
@@ -1637,6 +1997,33 @@ func (app *Application) setAbyssalFamilyFP(family, fp string) {
 		app.abyssalFamilyFP = make(map[string]string)
 	}
 	app.abyssalFamilyFP[family] = fp
+}
+
+func (app *Application) setAbyssalTypeFP(typeID int64, fp string) {
+	if typeID <= 0 || fp == "" {
+		return
+	}
+	app.abyssalModelsMu.Lock()
+	defer app.abyssalModelsMu.Unlock()
+	if app.abyssalTypeFP == nil {
+		app.abyssalTypeFP = make(map[int64]string)
+	}
+	app.abyssalTypeFP[typeID] = fp
+}
+
+func (app *Application) persistedAbyssalTypeFP(typeID int64) string {
+	app.abyssalModelsMu.Lock()
+	defer app.abyssalModelsMu.Unlock()
+	return app.abyssalTypeFP[typeID]
+}
+
+func (app *Application) clearAbyssalTypeFP(typeID int64) {
+	if typeID <= 0 {
+		return
+	}
+	app.abyssalModelsMu.Lock()
+	defer app.abyssalModelsMu.Unlock()
+	delete(app.abyssalTypeFP, typeID)
 }
 
 func (app *Application) currentAbyssalFamilyFP(ctx context.Context, family string) string {
@@ -2614,7 +3001,16 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 	// Tier-1 per-type_id xgoboost models and Tier-2 pooled dimensionless
 	// family fallbacks, cached by (key, corpus fingerprint, TTL).
 	modelCache := map[string]*abyssalLearned{}
-	freshFitsByFamily := map[string][]abyssalFamilyFitRecord{}
+	freshTier1ByFamily := map[string][]abyssalFamilyFitRecord{}
+	freshTier2ByFamily := map[string]map[string]abyssalFamilyFitRecord{}
+	type abyssalTypeFitEntry struct {
+		family   string
+		fp       string
+		fittedAt time.Time
+		fit      abyssalFamilyFitRecord
+	}
+	freshFitsByType := map[int64]abyssalTypeFitEntry{}
+	staleTypeFits := map[int64]bool{}
 
 	corpusRowsForType := func(family string, typeID int64) []db.ListAbyssalCorpusByGroupNamesRow {
 		all := corpusByFamily[family]
@@ -2627,24 +3023,51 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 		return out
 	}
 
-	fitPooledFamily := func(family string, excludeTypeID int64) *abyssalLearned {
+	poolSubtypeOf := func(typeID int64, family string) string {
+		if family != "propulsion_module" {
+			return ""
+		}
+		ref := typeRefFor(typeID, family)
+		return abyssalPoolSubtype(family, ref.canonBase, ref.canonRange)
+	}
+
+	fitPooledFamily := func(family string, excludeTypeID int64, poolSubtype string) *abyssalLearned {
+		if poolSubtype == "unknown" {
+			// Unknown propulsion subtypes fail closed rather than pooling into AB or MWD.
+			if excludeTypeID > 0 {
+				return nil
+			}
+			return &abyssalLearned{}
+		}
 		key := "fam:" + family
+		if poolSubtype != "" {
+			key += ":" + poolSubtype
+		}
 		if excludeTypeID > 0 {
-			key = fmt.Sprintf("fam-prior:%s:excl:%d", family, excludeTypeID)
+			if poolSubtype != "" {
+				key = fmt.Sprintf("fam-prior:%s:%s:excl:%d", family, poolSubtype, excludeTypeID)
+			} else {
+				key = fmt.Sprintf("fam-prior:%s:excl:%d", family, excludeTypeID)
+			}
 		}
 		if l, ok := modelCache[key]; ok {
 			return l
 		}
 		famRows := corpusByFamily[family]
-		if excludeTypeID > 0 {
+		if excludeTypeID > 0 || poolSubtype != "" {
 			filtered := make([]db.ListAbyssalCorpusByGroupNamesRow, 0, len(famRows))
 			for _, r := range famRows {
-				if r.TypeID != excludeTypeID {
-					filtered = append(filtered, r)
+				if excludeTypeID > 0 && r.TypeID == excludeTypeID {
+					continue
 				}
+				if poolSubtype != "" && poolSubtypeOf(r.TypeID, family) != poolSubtype {
+					continue
+				}
+				filtered = append(filtered, r)
 			}
 			famRows = filtered
-			if len(famRows) < abyssalLearnMinComps {
+			if excludeTypeID > 0 && len(famRows) < abyssalLearnMinComps {
+				modelCache[key] = nil
 				return nil
 			}
 		}
@@ -2654,11 +3077,14 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 			return l
 		}
 		weights := weightsByFamily[family]
-		// Build a representative pooled feature spec across the family.
+		// Build a representative pooled feature spec across the family/subtype.
 		repBase := map[int64]float64{}
 		comps := compsFor(family, 0)
 		for _, c := range comps {
 			if excludeTypeID > 0 && c.TypeID == excludeTypeID {
+				continue
+			}
+			if poolSubtype != "" && poolSubtypeOf(c.TypeID, family) != poolSubtype {
 				continue
 			}
 			ref := typeRefFor(c.TypeID, family)
@@ -2668,11 +3094,19 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 				}
 			}
 		}
-		spec := buildAbyssalFeatureSpec(family, weights, highGood, repBase, true, false)
+		var spec abyssalFeatureSpec
+		if excludeTypeID > 0 {
+			spec = buildAbyssalPriorFeatureSpec(family, weights, highGood, repBase)
+		} else {
+			spec = buildAbyssalFeatureSpec(family, weights, highGood, repBase, true, false)
+		}
 		var rows []abyssalLearnRow
 		if len(weights) > 0 {
 			for _, c := range comps {
 				if c.Ask <= 0 || (excludeTypeID > 0 && c.TypeID == excludeTypeID) {
+					continue
+				}
+				if poolSubtype != "" && poolSubtypeOf(c.TypeID, family) != poolSubtype {
 					continue
 				}
 				ref := typeRefFor(c.TypeID, family)
@@ -2722,47 +3156,68 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 		l := abyssalLearnModel(rows, spec)
 		app.storeAbyssalModel(key, fp, now, l)
 		modelCache[key] = l
-		if excludeTypeID == 0 {
-			freshFitsByFamily[family] = append(freshFitsByFamily[family], l.Fit)
+		if excludeTypeID == 0 && (poolSubtype == "" || l.Fit.HasBacktest) {
+			if freshTier2ByFamily[family] == nil {
+				freshTier2ByFamily[family] = map[string]abyssalFamilyFitRecord{}
+			}
+			freshTier2ByFamily[family][poolSubtype] = l.Fit
 		}
 		return l
 	}
 
+	pooledFallbackFor := func(family, poolSub string) *abyssalLearned {
+		if poolSub == "unknown" {
+			return &abyssalLearned{}
+		}
+		pf := fitPooledFamily(family, 0, poolSub)
+		if poolSub != "" && (pf == nil || !pf.Fit.UseModel) {
+			if wf := fitPooledFamily(family, 0, ""); wf != nil && wf.Fit.UseModel {
+				return wf
+			}
+		}
+		return pf
+	}
+
 	modelForType := func(typeID int64, family string) *abyssalLearned {
+		poolSub := poolSubtypeOf(typeID, family)
 		key := fmt.Sprintf("type:%d", typeID)
 		if l, ok := modelCache[key]; ok {
 			if l.Fit.UseModel || l.Fit.Comps >= abyssalLearnMinComps {
 				return l
 			}
-			return fitPooledFamily(family, 0)
+			staleTypeFits[typeID] = true
+			return pooledFallbackFor(family, poolSub)
 		}
 		typeRows := corpusRowsForType(family, typeID)
 		if len(typeRows) < abyssalLearnMinComps {
-			return fitPooledFamily(family, 0)
+			staleTypeFits[typeID] = true
+			return pooledFallbackFor(family, poolSub)
 		}
 		fp := abyssalCorpusFingerprint(typeRows)
-		if l, ok := app.cachedAbyssalModel(key, fp, now); ok {
+		if l, fittedAt, ok := app.cachedAbyssalModelWithTime(key, fp, now); ok {
 			modelCache[key] = l
 			if l.Fit.UseModel || l.Fit.Comps >= abyssalLearnMinComps {
+				if app.persistedAbyssalTypeFP(typeID) != familyFP[family] {
+					freshFitsByType[typeID] = abyssalTypeFitEntry{family: family, fp: familyFP[family], fittedAt: fittedAt, fit: l.Fit}
+				}
 				return l
 			}
-			return fitPooledFamily(family, 0)
+			staleTypeFits[typeID] = true
+			return pooledFallbackFor(family, poolSub)
 		}
 		ref := typeRefFor(typeID, family)
 		weights := weightsByFamily[family]
-		// Hierarchical family prior: when sibling types in this family have
-		// enough comps, fit a leave-one-type-out pooled model so Tier-1
-		// borrows cross-size stat curvature with zero target leakage.
-		var famPrior *abyssalLearned
-		if len(corpusByFamily[family])-len(typeRows) >= abyssalLearnMinComps {
-			if pf := fitPooledFamily(family, typeID); pf != nil && pf.Fit.UseModel {
-				famPrior = pf
-			}
+		standaloneSpec := buildAbyssalFeatureSpec(family, weights, highGood, ref.canonBase, false, false)
+		type rowPriorInput struct {
+			rolls map[int64]float64
+			zL    float64
+			zRec  float64
 		}
-		spec := buildAbyssalFeatureSpec(family, weights, highGood, ref.canonBase, false, famPrior != nil)
 		var rows []abyssalLearnRow
+		var priorInputs []rowPriorInput
+		var logM float64
 		if len(weights) > 0 && ref.mType > 0 {
-			logM := math.Log(ref.mType)
+			logM = math.Log(ref.mType)
 			for _, c := range compsFor(family, 0) {
 				if c.TypeID != typeID || c.Ask <= 0 {
 					continue
@@ -2791,40 +3246,73 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 				if mAtSeen <= 0 {
 					continue
 				}
-				baseMargin := 0.0
-				if famPrior != nil {
-					px := abyssalExtractFeatures(famPrior.Spec, rolls, ref.canonBase, zL, zRec, 0, logM)
-					if lp, ok := famPrior.PredictRawMean(px, 0); ok {
-						baseMargin = lp
-					} else {
-						baseMargin = zL
-					}
-				}
+				priorInputs = append(priorInputs, rowPriorInput{rolls: rolls, zL: zL, zRec: zRec})
 				rows = append(rows, abyssalLearnRow{
-					ItemID:     c.ItemID,
-					IssuerID:   c.IssuerID,
-					X:          abyssalExtractFeatures(spec, rolls, ref.canonBase, zL, zRec, 0, logM),
-					Y:          math.Log(c.Ask / mAtSeen),
-					W:          c.RawWeight,
-					ZL:         zL,
-					ZRec:       zRec,
-					BaseMargin: baseMargin,
-					Seen:       c.FirstSeen,
-					Sold:       c.Sold,
-					Censored:   c.Censored,
-					CensFrac:   c.CensFrac,
+					ItemID:   c.ItemID,
+					IssuerID: c.IssuerID,
+					X:        abyssalExtractFeatures(standaloneSpec, rolls, ref.canonBase, zL, zRec, 0, logM),
+					Y:        math.Log(c.Ask / mAtSeen),
+					W:        c.RawWeight,
+					ZL:       zL,
+					ZRec:     zRec,
+					Seen:     c.FirstSeen,
+					Sold:     c.Sold,
+					Censored: c.Censored,
+					CensFrac: c.CensFrac,
 				})
 			}
 		}
-		l := abyssalLearnModel(rows, spec)
-		l.familyPrior = famPrior
+		// Smoothly taper famPrior BaseMargin weight from 1.0 (<=60 comps) to 0.0
+		// (>=160 comps), and select between standalone and famPrior strictly on an
+		// inner forward validation split inside the training prefix so the final
+		// 20% holdout is evaluated only once with zero selection bias.
+		var l *abyssalLearned
+		priorW := abyssalPriorBlendWeight(len(rows))
+		if len(rows) >= abyssalLearnMinComps && priorW > 0 && poolSub != "unknown" {
+			siblingRows := 0
+			for _, r := range corpusByFamily[family] {
+				if r.TypeID == typeID {
+					continue
+				}
+				if poolSub != "" && poolSubtypeOf(r.TypeID, family) != poolSub {
+					continue
+				}
+				siblingRows++
+			}
+			if siblingRows >= abyssalLearnMinComps {
+				if famPrior := fitPooledFamily(family, typeID, poolSub); famPrior != nil && famPrior.Fit.UseModel {
+					priorSpec := buildAbyssalFeatureSpec(family, weights, highGood, ref.canonBase, false, true)
+					priorRows := make([]abyssalLearnRow, len(rows))
+					copy(priorRows, rows)
+					for i, in := range priorInputs {
+						px := abyssalExtractFeatures(famPrior.Spec, in.rolls, ref.canonBase, in.zL, in.zRec, 0, logM)
+						bm := in.zL
+						if lp, ok := famPrior.PredictRawMean(px, 0); ok {
+							bm = priorW*lp + (1.0-priorW)*in.zL
+						}
+						priorRows[i].BaseMargin = bm
+					}
+					if abyssalSelectPriorOnInnerVal(rows, priorRows, standaloneSpec, priorSpec) {
+						withPrior := abyssalLearnModel(priorRows, priorSpec)
+						withPrior.familyPrior = famPrior
+						withPrior.priorWeight = priorW
+						l = withPrior
+					}
+				}
+			}
+		}
+		if l == nil {
+			l = abyssalLearnModel(rows, standaloneSpec)
+		}
 		app.storeAbyssalModel(key, fp, now, l)
 		modelCache[key] = l
-		freshFitsByFamily[family] = append(freshFitsByFamily[family], l.Fit)
 		if l.Fit.UseModel || l.Fit.Comps >= abyssalLearnMinComps {
+			freshTier1ByFamily[family] = append(freshTier1ByFamily[family], l.Fit)
+			freshFitsByType[typeID] = abyssalTypeFitEntry{family: family, fp: familyFP[family], fittedAt: now, fit: l.Fit}
 			return l
 		}
-		return fitPooledFamily(family, 0)
+		staleTypeFits[typeID] = true
+		return pooledFallbackFor(family, poolSub)
 	}
 
 	// Phase two: estimate and store.
@@ -2887,7 +3375,11 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 				if learned.Spec.HasFamilyPrior && learned.familyPrior != nil {
 					px := abyssalExtractFeatures(learned.familyPrior.Spec, rolls, ref.canonBase, zL, zRec, 0, logM)
 					if lp, ok := learned.familyPrior.PredictRawMean(px, 0); ok {
-						margin = lp
+						w := learned.priorWeight
+						if w <= 0 {
+							w = 1.0
+						}
+						margin = w*lp + (1.0-w)*zL
 					} else {
 						margin = zL
 					}
@@ -2936,7 +3428,7 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 				params.LadderLoTypeID, params.LadderHiTypeID = est.LadderLo, est.LadderHi
 			}
 		}
-		if len(freshFitsByFamily[family]) > 0 {
+		if len(freshTier1ByFamily[family]) > 0 || len(freshTier2ByFamily[family]) > 0 {
 			params.ModelFingerprint = familyFP[family]
 		} else if pfp := persistedFamilyFP[family]; pfp != "" {
 			params.ModelFingerprint = pfp
@@ -2952,6 +3444,29 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 		}
 		scored++
 		touched = append(touched, it.ItemID)
+	}
+
+	// Combine fresh Tier-1 and Tier-2 fits without double-counting:
+	// when Tier-1 type fits exist for a family, aggregate only Tier-1 fits;
+	// otherwise use Tier-2 fits (preferring whole-family "" if present over
+	// summing overlapping subtype pools).
+	freshFitsByFamily := map[string][]abyssalFamilyFitRecord{}
+	for fam, fits := range freshTier1ByFamily {
+		if len(fits) > 0 {
+			freshFitsByFamily[fam] = fits
+		}
+	}
+	for fam, subMap := range freshTier2ByFamily {
+		if len(freshFitsByFamily[fam]) > 0 {
+			continue
+		}
+		if whole, ok := subMap[""]; ok {
+			freshFitsByFamily[fam] = []abyssalFamilyFitRecord{whole}
+			continue
+		}
+		for _, rec := range subMap {
+			freshFitsByFamily[fam] = append(freshFitsByFamily[fam], rec)
+		}
 	}
 
 	// Persist aggregated backtest metrics for any family whose model(s)
@@ -3006,6 +3521,36 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 			logging.Errorf("worker: abyssal scoring: store fit %s: %v", fam, err)
 		} else {
 			app.setAbyssalFamilyFP(fam, familyFP[fam])
+		}
+	}
+	for typeID, entry := range freshFitsByType {
+		f := entry.fit
+		fittedAt := entry.fittedAt
+		if fittedAt.IsZero() {
+			fittedAt = now
+		}
+		nf := func(v float64) sql.NullFloat64 { return sql.NullFloat64{Float64: v, Valid: f.HasBacktest} }
+		nfs := func(v float64) sql.NullFloat64 { return sql.NullFloat64{Float64: v, Valid: f.HasSalesBacktest} }
+		if err := q.UpsertAbyssalTypeFit(ctx, db.UpsertAbyssalTypeFitParams{
+			TypeID: typeID, Family: entry.family, Comps: int64(f.Comps), NEff: f.NEff,
+			HoldoutN: int64(f.HoldoutN), SalesN: int64(f.SalesN),
+			MaeLadder: nf(f.MAELadder), MaeModel: nf(f.MAEModel), BiasModel: nf(f.BiasModel),
+			UseModel: f.UseModel, FittedAt: fittedAt, ModelFingerprint: entry.fp,
+			HoldoutSalesN: int32(f.HoldoutSalesN), MaeSales: nfs(f.MAESales), BiasSales: nfs(f.BiasSales),
+		}); err != nil {
+			logging.Errorf("worker: abyssal scoring: store type fit %d: %v", typeID, err)
+		} else {
+			app.setAbyssalTypeFP(typeID, entry.fp)
+		}
+	}
+	for typeID := range staleTypeFits {
+		if _, ok := freshFitsByType[typeID]; ok {
+			continue
+		}
+		if err := q.DeleteAbyssalTypeFit(ctx, typeID); err != nil {
+			logging.Errorf("worker: abyssal scoring: clear stale type fit %d: %v", typeID, err)
+		} else {
+			app.clearAbyssalTypeFP(typeID)
 		}
 	}
 	if len(touched) > 0 {

@@ -54,6 +54,8 @@ import (
 
 const (
 	abyssalLearnMinComps   = 40   // clean comps before a model is tried
+	abyssalPriorFullComps  = 60   // up to this many clean comps, famPrior gets full BaseMargin weight
+	abyssalPriorZeroComps  = 160  // at or above this many clean comps, famPrior weight tapers to 0 (standalone)
 	abyssalLearnMinHoldout = 10   // newer comps the backtest must score
 	abyssalLearnMinNEff    = 25.0 // effective comps after weighting
 	abyssalLearnPrior      = 40.0 // legacy constant kept for shared stats callers
@@ -98,6 +100,7 @@ type abyssalFeatureSpec struct {
 	CanonBase      map[int64]float64
 	Monotone       []int
 	Pooled         bool // true for Tier-2 dimensionless family fallback
+	HasLogM        bool // true when log(M_type) is appended (Tier-2 fallback only, never famPrior)
 	HasLadderZL    bool
 	HasRecZ        bool
 	HasFamilyPrior bool
@@ -185,33 +188,244 @@ func buildAbyssalFeatureSpec(family string, weights []db.AbyssalFamilyWeight, hi
 		CanonBase:      canonBase,
 		Monotone:       mono,
 		Pooled:         pooled,
+		HasLogM:        pooled,
 		HasLadderZL:    true,
 		HasRecZ:        true,
 		HasFamilyPrior: hasFamilyPrior && !pooled,
 	}
 }
 
+// buildAbyssalPriorFeatureSpec builds the dimensionless cross-size feature spec
+// for a leave-one-type-out family prior (famPrior). Unlike Tier-2 pooled
+// fallbacks, it omits log(M_type) so a held-out type_id cannot inherit a
+// neighboring size's price offset through BaseMargin.
+func buildAbyssalPriorFeatureSpec(family string, weights []db.AbyssalFamilyWeight, highGood map[int64]bool, canonBase map[int64]float64) abyssalFeatureSpec {
+	spec := buildAbyssalFeatureSpec(family, weights, highGood, canonBase, true, false)
+	if spec.HasLogM && len(spec.Monotone) > 0 {
+		spec.Monotone = spec.Monotone[:len(spec.Monotone)-1]
+	}
+	spec.HasLogM = false
+	return spec
+}
+
+// abyssalPoolSubtype splits incompatible module subtypes that share an SDE
+// family so pooled fallbacks and cross-size priors never mix them.
+// For propulsion_module, Microwarpdrives carry signature radius bonus (attr 554)
+// while Afterburners carry propulsion attributes (e.g. speed factor 20, cap 6,
+// cpu 50, pg 30) without attr 554. Missing/empty metadata returns "unknown" so
+// unidentified propulsion modules fail closed rather than pooling into AB/MWD.
+func abyssalPoolSubtype(family string, canonBase map[int64]float64, canonRange map[int64]abyssalRange) string {
+	if family != "propulsion_module" {
+		return ""
+	}
+	if v, ok := canonBase[554]; ok && v > 0 {
+		return "mwd"
+	}
+	if _, ok := canonRange[554]; ok {
+		return "mwd"
+	}
+	if len(canonBase) == 0 && len(canonRange) == 0 {
+		return "unknown"
+	}
+	for _, id := range []int64{20, 6, 50, 30, 73} {
+		if _, ok := canonBase[id]; ok {
+			return "ab"
+		}
+		if _, ok := canonRange[id]; ok {
+			return "ab"
+		}
+	}
+	return "unknown"
+}
+
+// abyssalPriorBlendWeight smoothly tapers the cross-size famPrior BaseMargin
+// weight from 1.0 (at <= abyssalPriorFullComps) linearly down to 0.0 (at >=
+// abyssalPriorZeroComps), eliminating any hard threshold cliff.
+func abyssalPriorBlendWeight(comps int) float64 {
+	if comps <= abyssalPriorFullComps {
+		return 1.0
+	}
+	if comps >= abyssalPriorZeroComps {
+		return 0.0
+	}
+	return float64(abyssalPriorZeroComps-comps) / float64(abyssalPriorZeroComps-abyssalPriorFullComps)
+}
+
+// abyssalPriorBeatsStandalone reports whether a famPrior-backed Tier-1 fit
+// strictly improves on a standalone Tier-1 fit without keeping a worse prior
+// when standalone has a measured backtest MAE.
+func abyssalPriorBeatsStandalone(standalone, withPrior *abyssalLearned) bool {
+	if withPrior == nil || !withPrior.Fit.UseModel || !withPrior.Fit.HasBacktest {
+		return false
+	}
+	if standalone == nil || !standalone.Fit.HasBacktest {
+		return true
+	}
+	return withPrior.Fit.MAEModel < standalone.Fit.MAEModel
+}
+
+// abyssalSelectPriorOnInnerVal selects between standalone and famPrior using
+// an inner forward validation split strictly inside the training prefix
+// (excluding the final 20% forward holdout). This prevents optimistic holdout
+// selection bias (min of two noisy holdout medians) and guarantees a worse
+// prior is never kept when standalone fails the ladder.
+func abyssalSelectPriorOnInnerVal(standaloneIn, priorIn []abyssalLearnRow, standaloneSpec, priorSpec abyssalFeatureSpec) bool {
+	if len(standaloneIn) != len(priorIn) || len(standaloneIn) < abyssalLearnMinComps {
+		return false
+	}
+	sRows := trimLearnOutliers(abyssalWeightRows(standaloneIn))
+	if len(sRows) < abyssalLearnMinComps || learnNEff(sRows) < abyssalLearnMinNEff {
+		return false
+	}
+	// Map prior rows by ItemID+Seen so both inner models see the exact same dev slice.
+	type rowKey struct {
+		id   int64
+		seen int64
+	}
+	priorByKey := make(map[rowKey]abyssalLearnRow, len(priorIn))
+	for _, r := range priorIn {
+		priorByKey[rowKey{id: r.ItemID, seen: r.Seen.UnixNano()}] = r
+	}
+	sorted := append([]abyssalLearnRow(nil), sRows...)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		if !sorted[i].Seen.Equal(sorted[j].Seen) {
+			return sorted[i].Seen.Before(sorted[j].Seen)
+		}
+		return sorted[i].ItemID < sorted[j].ItemID
+	})
+	n := len(sorted)
+	holdN := int(math.Ceil(float64(n) * abyssalLearnHoldout))
+	if holdN < abyssalLearnMinHoldout {
+		holdN = abyssalLearnMinHoldout
+	}
+	if holdN >= n/2 {
+		return false
+	}
+	// Strict training prefix: outer holdout [n-holdN:] is never touched here.
+	devS := sorted[:n-holdN]
+	valN := int(math.Ceil(float64(len(devS)) * abyssalLearnValShare))
+	if valN < 8 {
+		valN = 8
+	}
+	if valN >= len(devS)/2 {
+		return false
+	}
+	devP := make([]abyssalLearnRow, len(devS))
+	for i, r := range devS {
+		if pr, ok := priorByKey[rowKey{id: r.ItemID, seen: r.Seen.UnixNano()}]; ok {
+			pr.W = r.W
+			devP[i] = pr
+		} else {
+			devP[i] = r
+		}
+	}
+	innerTrainS, innerValS := devS[:len(devS)-valN], devS[len(devS)-valN:]
+	innerTrainP, innerValP := devP[:len(devP)-valN], devP[len(devP)-valN:]
+
+	// Fit ladder baseline on innerTrainS.
+	var baseLogs []weightedValue
+	for _, r := range innerTrainS {
+		if !r.Censored {
+			baseLogs = append(baseLogs, weightedValue{v: r.Y - r.ZL, w: r.W})
+		}
+	}
+	if len(baseLogs) == 0 {
+		for _, r := range innerTrainS {
+			baseLogs = append(baseLogs, weightedValue{v: r.Y - r.ZL, w: r.W})
+		}
+	}
+	logF, _ := abyssalShrunkLogFactor(baseLogs)
+
+	evalInner := func(train, val []abyssalLearnRow, spec abyssalFeatureSpec) (float64, bool) {
+		var models []*xgoboost.Model
+		for s := 0; s < 3; s++ {
+			if m := fitAbyssalTobitXGOBoost(train, spec.Monotone, spec.HasFamilyPrior, 150, uint64(42+s), nil); m != nil {
+				models = append(models, m)
+			}
+		}
+		if len(models) == 0 {
+			return 0, false
+		}
+		var errs []weightedValue
+		for _, r := range val {
+			if r.Censored {
+				continue
+			}
+			var sum float64
+			for _, m := range models {
+				pred := m.Predict(r.X)
+				if spec.HasFamilyPrior {
+					pred += r.BaseMargin
+				}
+				sum += pred
+			}
+			pred := sum / float64(len(models))
+			errs = append(errs, weightedValue{v: math.Abs(pred - r.Y), w: r.W})
+		}
+		if len(errs) < 4 {
+			return 0, false
+		}
+		return abyssalWeightedQuantile(errs, 0.5), true
+	}
+
+	var ladderErrs []weightedValue
+	for _, r := range innerValS {
+		if !r.Censored {
+			ladderErrs = append(ladderErrs, weightedValue{v: math.Abs((r.ZL + logF) - r.Y), w: r.W})
+		}
+	}
+	if len(ladderErrs) < 4 {
+		return false
+	}
+	ladderMAE := abyssalWeightedQuantile(ladderErrs, 0.5)
+
+	priorMAE, okP := evalInner(innerTrainP, innerValP, priorSpec)
+	if !okP || priorMAE > ladderMAE*abyssalLearnMargin {
+		return false
+	}
+	standaloneMAE, okS := evalInner(innerTrainS, innerValS, standaloneSpec)
+	if okS && priorMAE >= standaloneMAE {
+		return false
+	}
+	return true
+}
+
 func abyssalDerivedMonotone(family string) []int {
 	switch family {
-	case "armor_repair_unit", "ancillary_armor_repairer", "remote_armor_repairer",
-		"shield_booster", "ancillary_shield_booster", "energy_neutralizer", "energy_nosferatu":
+	case "armor_repair_unit", "shield_booster":
+		return []int{+1, +1, +1} // per_sec, per_gj, per_gj_per_sec
+	case "remote_armor_repairer", "ancillary_shield_booster":
+		return []int{+1, +1, +1} // per_sec, per_gj, output_per_pg
+	case "ancillary_armor_repairer", "energy_nosferatu":
 		return []int{+1, +1} // per_sec, per_gj
-	case "ballistic_control_system", "gyrostabilizer", "heat_sink",
-		"magnetic_field_stabilizer", "entropic_radiation_sink", "vorton_projector_upgrade":
+	case "energy_neutralizer":
+		return []int{+1, +1, +1} // per_sec, per_gj, neut_amt_x_range
+	case "heat_sink", "magnetic_field_stabilizer":
+		return []int{+1, +1} // dps_mult, output_per_cpu
+	case "ballistic_control_system", "gyrostabilizer", "entropic_radiation_sink", "vorton_projector_upgrade":
 		return []int{+1} // dps_mult
 	case "stasis_web":
-		return []int{+1} // speed_ratio = 1 / (1 - |web|/100)
+		return []int{+1, +1} // speed_ratio, web_control_index
+	case "capacitor_battery":
+		return []int{+1} // eff_cap_vs_neut
+	case "drone_damage_modules":
+		return []int{+1} // output_per_cpu
+	case "siege_module":
+		return []int{+1} // siege_rep_bonus_mult (raw, not pooled-normalized)
+	case "smart_bomb":
+		return []int{+1} // smartbomb_dmg_per_gj
 	case "combat_drone":
 		return []int{+1, +1, +1, +1, 0, 0, 0, 0} // total_dmg, drone_dps, total_ehp, eff_range, em/exp/kin/therm share
 	case "mining_laser", "strip_miner", "frequency_mining_laser", "gas_cloud_scoops", "gas_cloud_harvesters":
 		return []int{+1, +1} // eff_yield_per_sec, -expected_waste
 	case "armor_plate":
-		return []int{+1} // hp_per_mass
+		return []int{+1, +1} // hp_per_mass, output_per_pg
 	case "shield_extender":
 		return []int{+1} // hp_per_sig
 	case "damage_control":
-		return []int{+1, +1, +1} // mean_hull_res_inv, mean_armor_res_inv, mean_shield_res_inv
+		return []int{+1, +1, +1, +1} // mean_hull_res_inv, mean_armor_res_inv, mean_shield_res_inv, output_per_cpu
 	default:
+		// propulsion_module (speed_per_sig) stays display/search/sort only.
 		return nil
 	}
 }
@@ -275,9 +489,15 @@ func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float
 		}
 		return val / bVal
 	}
+	safeDiv := func(num, den float64) float64 {
+		if num <= 0 || den <= 0 {
+			return 0
+		}
+		return num / math.Max(0.05, den)
+	}
 	switch spec.Family {
 	case "armor_repair_unit", "ancillary_armor_repairer", "remote_armor_repairer":
-		amt, dur, capN := valOr0(84), valOr0(73), valOr0(6)
+		amt, dur, capN, pg := valOr0(84), valOr0(73), valOr0(6), valOr0(30)
 		perSec, perGJ := 0.0, 0.0
 		if amt > 0 && dur > 0 {
 			perSec = amt / (dur / 1000.0)
@@ -285,7 +505,7 @@ func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float
 		if amt > 0 && capN > 0 {
 			perGJ = amt / capN
 		}
-		bAmt, bDur, bCap := baseOr0(84), baseOr0(73), baseOr0(6)
+		bAmt, bDur, bCap, bPGVal := baseOr0(84), baseOr0(73), baseOr0(6), baseOr0(30)
 		bPS, bPG := 0.0, 0.0
 		if bAmt > 0 && bDur > 0 {
 			bPS = bAmt / (bDur / 1000.0)
@@ -294,8 +514,21 @@ func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float
 			bPG = bAmt / bCap
 		}
 		x = append(x, normPooled(perSec, bPS), normPooled(perGJ, bPG))
+		if spec.Family == "armor_repair_unit" {
+			perGJPerSec := 0.0
+			if perGJ > 0 && dur > 0 {
+				perGJPerSec = perGJ / (dur / 1000.0)
+			}
+			bPGPS := 0.0
+			if bPG > 0 && bDur > 0 {
+				bPGPS = bPG / (bDur / 1000.0)
+			}
+			x = append(x, normPooled(perGJPerSec, bPGPS))
+		} else if spec.Family == "remote_armor_repairer" {
+			x = append(x, normPooled(safeDiv(perSec, pg), safeDiv(bPS, bPGVal)))
+		}
 	case "shield_booster", "ancillary_shield_booster":
-		amt, dur, capN := valOr0(68), valOr0(73), valOr0(6)
+		amt, dur, capN, pg := valOr0(68), valOr0(73), valOr0(6), valOr0(30)
 		perSec, perGJ := 0.0, 0.0
 		if amt > 0 && dur > 0 {
 			perSec = amt / (dur / 1000.0)
@@ -303,7 +536,7 @@ func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float
 		if amt > 0 && capN > 0 {
 			perGJ = amt / capN
 		}
-		bAmt, bDur, bCap := baseOr0(68), baseOr0(73), baseOr0(6)
+		bAmt, bDur, bCap, bPGVal := baseOr0(68), baseOr0(73), baseOr0(6), baseOr0(30)
 		bPS, bPG := 0.0, 0.0
 		if bAmt > 0 && bDur > 0 {
 			bPS = bAmt / (bDur / 1000.0)
@@ -312,8 +545,21 @@ func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float
 			bPG = bAmt / bCap
 		}
 		x = append(x, normPooled(perSec, bPS), normPooled(perGJ, bPG))
+		if spec.Family == "shield_booster" {
+			perGJPerSec := 0.0
+			if perGJ > 0 && dur > 0 {
+				perGJPerSec = perGJ / (dur / 1000.0)
+			}
+			bPGPS := 0.0
+			if bPG > 0 && bDur > 0 {
+				bPGPS = bPG / (bDur / 1000.0)
+			}
+			x = append(x, normPooled(perGJPerSec, bPGPS))
+		} else {
+			x = append(x, normPooled(safeDiv(perSec, pg), safeDiv(bPS, bPGVal)))
+		}
 	case "energy_neutralizer":
-		amt, dur, capN := valOr0(97), valOr0(73), valOr0(6)
+		amt, dur, capN, rng := valOr0(97), valOr0(73), valOr0(6), math.Max(0, valOr0(54))
 		perSec, perGJ := 0.0, 0.0
 		if amt > 0 && dur > 0 {
 			perSec = amt / (dur / 1000.0)
@@ -321,7 +567,7 @@ func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float
 		if amt > 0 && capN > 0 {
 			perGJ = amt / capN
 		}
-		bAmt, bDur, bCap := baseOr0(97), baseOr0(73), baseOr0(6)
+		bAmt, bDur, bCap, bRng := baseOr0(97), baseOr0(73), baseOr0(6), math.Max(0, baseOr0(54))
 		bPS, bPG := 0.0, 0.0
 		if bAmt > 0 && bDur > 0 {
 			bPS = bAmt / (bDur / 1000.0)
@@ -329,7 +575,7 @@ func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float
 		if bAmt > 0 && bCap > 0 {
 			bPG = bAmt / bCap
 		}
-		x = append(x, normPooled(perSec, bPS), normPooled(perGJ, bPG))
+		x = append(x, normPooled(perSec, bPS), normPooled(perGJ, bPG), normPooled(perSec*rng, bPS*bRng))
 	case "energy_nosferatu":
 		amt, dur, capN := valOr0(90), valOr0(73), valOr0(6)
 		perSec, perGJ := 0.0, 0.0
@@ -368,13 +614,55 @@ func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float
 			mult /= rof
 		}
 		x = append(x, mult)
+		if spec.Family == "heat_sink" || spec.Family == "magnetic_field_stabilizer" {
+			bDmg, bRof, bCPU := baseOr0(64), baseOr0(204), baseOr0(50)
+			bMult := 1.0
+			if bDmg > 0 {
+				bMult = bDmg
+			}
+			if bRof > 0 {
+				bMult /= bRof
+			}
+			x = append(x, normPooled(safeDiv(math.Max(0, mult-1.0), valOr0(50)), safeDiv(math.Max(0, bMult-1.0), bCPU)))
+		}
 	case "stasis_web":
 		w := math.Abs(valOr0(20))
-		rem := 1.0 - w/100.0
-		if rem < 0.05 {
-			rem = 0.05
+		rem := math.Max(0.05, 1.0-w/100.0)
+		speedRatio := 1.0 / rem
+		rng := math.Max(0, valOr0(54))
+		bW := math.Abs(baseOr0(20))
+		bSpeedRatio := 1.0 / math.Max(0.05, 1.0-bW/100.0)
+		bRng := math.Max(0, baseOr0(54))
+		x = append(x, speedRatio, normPooled(speedRatio*rng, bSpeedRatio*bRng))
+	case "capacitor_battery":
+		// Attribute 2267 (energyWarfareResistanceBonus) is negative in SDE (-28 to -20):
+		// stronger neut resistance yields a smaller denominator and higher effective cap.
+		capBonus, neutRes := valOr0(67), valOr0(2267)
+		effCap := 0.0
+		if capBonus > 0 {
+			effCap = capBonus / math.Max(0.05, 1.0+neutRes/100.0)
 		}
-		x = append(x, 1.0/rem)
+		bCap, bNeutRes := baseOr0(67), baseOr0(2267)
+		bEffCap := 0.0
+		if bCap > 0 {
+			bEffCap = bCap / math.Max(0.05, 1.0+bNeutRes/100.0)
+		}
+		x = append(x, normPooled(effCap, bEffCap))
+	case "drone_damage_modules":
+		dmg, cpu := valOr0(1255), valOr0(50)
+		bDmg, bCPU := baseOr0(1255), baseOr0(50)
+		x = append(x, normPooled(safeDiv(dmg, cpu), safeDiv(bDmg, bCPU)))
+	case "siege_module":
+		// 2347 is positive rep amount bonus (+100..+120%); 2346 is negative rep duration
+		// bonus (-50%). Higher 2347 and more negative 2346 increase siege_rep_bonus_mult.
+		// Kept raw (not pooled-normalized).
+		amtBonus, durBonus := valOr0(2347), valOr0(2346)
+		mult := (1.0 + amtBonus/100.0) / math.Max(0.05, 1.0+durBonus/100.0)
+		x = append(x, mult)
+	case "smart_bomb":
+		totDmg := math.Max(0, valOr0(114)) + math.Max(0, valOr0(116)) + math.Max(0, valOr0(117)) + math.Max(0, valOr0(118))
+		bTotDmg := math.Max(0, baseOr0(114)) + math.Max(0, baseOr0(116)) + math.Max(0, baseOr0(117)) + math.Max(0, baseOr0(118))
+		x = append(x, normPooled(safeDiv(totDmg, valOr0(6)), safeDiv(bTotDmg, baseOr0(6))))
 	case "combat_drone":
 		em, ex, ki, th := math.Max(0, valOr0(114)), math.Max(0, valOr0(116)), math.Max(0, valOr0(117)), math.Max(0, valOr0(118))
 		totDmg := em + ex + ki + th
@@ -404,12 +692,12 @@ func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float
 		waste := math.Max(0, valOr0(3154)) * math.Max(0, valOr0(3153))
 		x = append(x, perSec, -waste)
 	case "armor_plate":
-		hp, mass := valOr0(1159), valOr0(796)
+		hp, mass, pg := valOr0(1159), valOr0(796), valOr0(30)
 		ratio := 0.0
 		if hp > 0 {
 			ratio = hp / math.Max(1, mass)
 		}
-		x = append(x, ratio)
+		x = append(x, ratio, normPooled(safeDiv(hp, pg), safeDiv(baseOr0(1159), baseOr0(30))))
 	case "shield_extender":
 		hp, sig := valOr0(72), valOr0(983)
 		ratio := 0.0
@@ -418,18 +706,18 @@ func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float
 		}
 		x = append(x, ratio)
 	case "damage_control":
-		invRes := func(a, b, c, d int64) float64 {
-			s := valOr0(a) + valOr0(b) + valOr0(c) + valOr0(d)
+		invRes := func(get func(int64) float64, a, b, c, d int64) float64 {
+			s := get(a) + get(b) + get(c) + get(d)
 			if s > 0.05 {
 				return 4.0 / s
 			}
 			return 0
 		}
-		x = append(x,
-			invRes(974, 975, 976, 977), // hull
-			invRes(267, 268, 269, 270), // armor
-			invRes(271, 272, 273, 274), // shield
-		)
+		hInv := invRes(valOr0, 974, 975, 976, 977)
+		aInv := invRes(valOr0, 267, 268, 269, 270)
+		sInv := invRes(valOr0, 271, 272, 273, 274)
+		bTot := invRes(baseOr0, 974, 975, 976, 977) + invRes(baseOr0, 267, 268, 269, 270) + invRes(baseOr0, 271, 272, 273, 274)
+		x = append(x, hInv, aInv, sInv, normPooled(safeDiv(hInv+aInv+sInv, valOr0(50)), safeDiv(bTot, baseOr0(50))))
 	}
 
 	if math.IsNaN(zL) || math.IsInf(zL, 0) {
@@ -442,7 +730,7 @@ func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float
 		}
 		x = append(x, zRec)
 	}
-	if spec.Pooled {
+	if spec.HasLogM {
 		x = append(x, logMType)
 	}
 	return x
@@ -472,6 +760,7 @@ type abyssalLearned struct {
 	Spec        abyssalFeatureSpec
 	models      []*xgoboost.Model // cross-fitted seller-grouped bagged ensemble
 	familyPrior *abyssalLearned   // optional Tier-2 pooled family model for hierarchical stacking
+	priorWeight float64           // smooth blend weight in [0,1] between famPrior and zL
 	spread      *xgoboost.Model
 	cLo         float64 // calibrated lower conformal multiplier (negative)
 	cHi         float64 // calibrated upper conformal multiplier (positive)

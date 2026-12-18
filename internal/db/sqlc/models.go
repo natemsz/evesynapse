@@ -131,6 +131,24 @@ type AbyssalSighting struct {
 	FinalPrice      sql.NullFloat64 `json:"final_price"`
 }
 
+type AbyssalTypeFit struct {
+	TypeID           int64           `json:"type_id"`
+	Family           string          `json:"family"`
+	Comps            int64           `json:"comps"`
+	NEff             float64         `json:"n_eff"`
+	HoldoutN         int64           `json:"holdout_n"`
+	SalesN           int64           `json:"sales_n"`
+	MaeLadder        sql.NullFloat64 `json:"mae_ladder"`
+	MaeModel         sql.NullFloat64 `json:"mae_model"`
+	BiasModel        sql.NullFloat64 `json:"bias_model"`
+	UseModel         bool            `json:"use_model"`
+	FittedAt         time.Time       `json:"fitted_at"`
+	ModelFingerprint string          `json:"model_fingerprint"`
+	HoldoutSalesN    int32           `json:"holdout_sales_n"`
+	MaeSales         sql.NullFloat64 `json:"mae_sales"`
+	BiasSales        sql.NullFloat64 `json:"bias_sales"`
+}
+
 type AbyssalWant struct {
 	ItemID      int64         `json:"item_id"`
 	TypeID      int64         `json:"type_id"`

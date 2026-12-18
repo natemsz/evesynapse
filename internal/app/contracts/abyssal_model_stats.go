@@ -86,7 +86,11 @@ func abyssalBiasLabel(biasLog float64, holdoutSales int, hasBias bool) string {
 // buildAbyssalModelStats formats the stored family fit record and item
 // metadata into the canonical model stats block. Nothing is modeled at
 // render time; all figures come directly from abyssal_family_fit.
-func buildAbyssalModelStats(fit db.AbyssalFamilyFit, estValue float64, hasEst bool, trainedAge, scoredAge string, refreshQueued bool) *abyssalModelStats {
+func buildAbyssalModelStats(fit db.AbyssalFamilyFit, estValue float64, hasEst bool, trainedAge, scoredAge string, refreshQueued, perType bool) *abyssalModelStats {
+	scope := "in this family"
+	if perType {
+		scope = "of this kind"
+	}
 	// Pick headline median absolute log error: prefer confirmed sales when
 	// holdout sales count supports it; otherwise fall back to the active
 	// method's mixed holdout error and label it honestly.
@@ -122,15 +126,16 @@ func buildAbyssalModelStats(fit db.AbyssalFamilyFit, estValue float64, hasEst bo
 
 	var tip string
 	if fit.HoldoutN > 0 && hasMAE {
-		tip = fmt.Sprintf("Checked on the newest %s listings in this family, which the model had not seen when it priced them. %s of those %s were confirmed sales. Estimates were typically within %d%% of the %s.",
+		tip = fmt.Sprintf("Checked on the newest %s listings %s, which the model had not seen when it priced them. %s of those %s were confirmed sales. Estimates were typically within %d%% of the %s.",
 			esi.FormatInt(fit.HoldoutN),
+			scope,
 			esi.FormatInt(int64(fit.HoldoutSalesN)),
 			esi.FormatInt(fit.HoldoutN),
 			errPct,
 			priceNoun,
 		)
 	} else {
-		tip = "Too few listings in this family to hold back a test set yet. The estimate rests on the ordinary module ladder until more clean listings and confirmed sales arrive."
+		tip = fmt.Sprintf("Too few listings %s to hold back a test set yet. The estimate rests on the ordinary module ladder until more clean listings and confirmed sales arrive.", scope)
 	}
 
 	errText := "Not yet measured"
@@ -145,11 +150,11 @@ func buildAbyssalModelStats(fit db.AbyssalFamilyFit, estValue float64, hasEst bo
 
 	var trainText string
 	if fit.SalesN > 0 {
-		trainText = fmt.Sprintf("%s clean listings in this family (%s confirmed sales)",
-			esi.FormatInt(fit.Comps), esi.FormatInt(fit.SalesN))
+		trainText = fmt.Sprintf("%s clean listings %s (%s confirmed sales)",
+			esi.FormatInt(fit.Comps), scope, esi.FormatInt(fit.SalesN))
 	} else {
-		trainText = fmt.Sprintf("%s clean listings in this family (no confirmed sales yet)",
-			esi.FormatInt(fit.Comps))
+		trainText = fmt.Sprintf("%s clean listings %s (no confirmed sales yet)",
+			esi.FormatInt(fit.Comps), scope)
 	}
 
 	scoredText := ""

@@ -73,6 +73,18 @@
     <button class="btn abm-submit" type="submit">Apply</button>
   </div>
 
+  <div class="abm-derived-bar" data-ab-derived-bar data-derived-map="{{.DerivedMapJSON}}"{{if eq (len .DerivedOpts) 0}} hidden{{end}}>
+    <label class="abm-f-md"><small>Derived stat</small>
+      <select name="derived_key"{{if eq (len .DerivedOpts) 0}} disabled{{end}}>
+        <option value="">Any derived stat</option>
+        {{range .DerivedOpts}}<option value="{{.Key}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    <label class="abm-f-num"><small>Min value</small>
+      <input type="text" name="derived_min" value="{{.DerivedMin}}" inputmode="decimal" placeholder="e.g. 1.5"{{if eq (len .DerivedOpts) 0}} disabled{{end}}>
+    </label>
+  </div>
+
   {{if .RollSliders}}
   <div class="abm-sliders" data-ab-sliders{{if not .SlidersOpen}} hidden{{end}}>
     <div class="abm-sliders-head">

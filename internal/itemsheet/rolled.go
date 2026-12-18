@@ -167,9 +167,16 @@ func ParseDerived(raw []byte) []AttrRow {
 	}
 	out := make([]AttrRow, 0, len(rows))
 	for _, d := range rows {
-		pct := int(d.Pct*100 + 0.5)
-		out = append(out, AttrRow{Label: d.Label, Value: Number(d.Value), Kind: KindForLabel(d.Label),
-			RollPct: pct, RollPos: pct, HasRoll: true, RollBarX: 0, RollBarW: pct, Changed: true, Good: true})
+		row := AttrRow{Label: d.Label, Value: Number(d.Value), Kind: KindForLabel(d.Label), Changed: true, Good: true}
+		if d.Pct >= 0 {
+			pct := int(d.Pct*100 + 0.5)
+			row.RollPct = pct
+			row.RollPos = pct
+			row.HasRoll = true
+			row.RollBarX = 0
+			row.RollBarW = pct
+		}
+		out = append(out, row)
 	}
 	return out
 }

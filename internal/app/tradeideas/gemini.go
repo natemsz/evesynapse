@@ -6,7 +6,7 @@ package tradeideas
 // its prefix: a Google AI Studio key (AQ. or the older AIza, free or
 // paid tier, the same endpoint for all) asks Gemini, any other key asks Meta's Muse
 // Wonder, and no key falls back to Gemma on Cloudflare Workers AI.
-// GEMINI_MODEL picks the Gemini model (gemini-helium when unset).
+// GEMINI_MODEL picks the Gemini model (gemini-4-hydrogen when unset).
 // Same contract as the other calls: the key travels in the
 // x-goog-api-key header only, never a URL query, never a log line, and
 // the answer is capped before it is stored.
@@ -29,10 +29,9 @@ const (
 	// geminiAIModel is the model asked when GEMINI_MODEL is unset.
 	geminiAIModel   = ideas.GeminiModel
 	geminiAIAPIBase = "https://generativelanguage.googleapis.com/v1beta"
-	// geminiThinkingLevel bounds Gemini's hidden thinking. Helium
-	// takes MINIMAL, LOW, MEDIUM, HIGH or XHIGH; the refresh runs at
-	// HIGH, Helium's default. thinkingBudget is never sent: current
-	// Gemini models answer it with HTTP 400.
+	// geminiThinkingLevel bounds Gemini 4's hidden thinking. Gemini 4
+	// takes LOW, MEDIUM, HIGH or XHIGH and answers HTTP 400 to
+	// thinkingBudget or MINIMAL, so neither is ever sent.
 	geminiThinkingLevel = "HIGH"
 	// geminiPageMaxTokens caps Gemini's combined hidden thinking and
 	// visible output tokens for a page refresh.

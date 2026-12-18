@@ -42,8 +42,14 @@ const tradeIdeasPagePrompt = "Find the best trade opportunities from this CSV of
 	"Format the answer as plain markdown only: each chosen strategy starts with its exact ### heading, then one *italic description* sentence under it, then one * bullet per idea on a single line in this exact shape: * **Item name** (#n) - reason. The item name must match the row it is about, and (#n) is that row's number in the first (#) column. Do NOT repeat any prices, spreads, volumes, or profits in your answer: the page renders the verified figures from the row on each card, so the reason carries only the trading judgment (the specific edge and main risk) in one concise sentence. No tables, no em dashes, and no other formatting."
 
 // tradeIdeasFirstBackoff is the wait after one failed ask; it doubles
-// with each failure in a row, up to tradeIdeasRefreshAge.
-const tradeIdeasFirstBackoff = 30 * time.Minute
+// with each failure in a row, up to tradeIdeasMaxBackoff. The cap stays
+// well under the refresh age so a transient model outage does not lock
+// the page to a stale answer for days: a failing refresh still retries
+// every couple of hours and recovers soon after the model does.
+const (
+	tradeIdeasFirstBackoff = 30 * time.Minute
+	tradeIdeasMaxBackoff   = 2 * time.Hour
+)
 
 // tradeIdeasBackoff is how long to wait after failures asks in a row
 // have failed.
@@ -52,11 +58,11 @@ func tradeIdeasBackoff(failures int) time.Duration {
 		return 0
 	}
 	d := tradeIdeasFirstBackoff
-	for i := 1; i < failures && d < tradeIdeasRefreshAge; i++ {
+	for i := 1; i < failures && d < tradeIdeasMaxBackoff; i++ {
 		d *= 2
 	}
-	if d > tradeIdeasRefreshAge {
-		d = tradeIdeasRefreshAge
+	if d > tradeIdeasMaxBackoff {
+		d = tradeIdeasMaxBackoff
 	}
 	return d
 }

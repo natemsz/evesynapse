@@ -735,7 +735,7 @@ func TestAdminSyncAndESIWorkerSplitObservability(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Main", "Characters", "Market", "Contracts",
-		"an-line-d",
+		"an-line-contracts",
 		"Characters lanes:",
 		"4 lanes (fixed), max 2/user",
 		"Characters lanes (avg)",

@@ -131,24 +131,46 @@
     last = now;
     draw(elapsed);
   }
+  // Load the sky texture. The primary source is the exact JPEG or
+  // JPEG XL image-set already selected, CDN host included, so the
+  // texture normally costs no second download. A cross-origin CDN
+  // copy needs a CORS header the texture load can use; when that
+  // load fails for any reason, fall back once to the same artwork
+  // served from this origin, which needs no CORS permission. The
+  // JPEG keeps its version token only when the primary was the
+  // JPEG, since a JPEG XL token does not version the JPEG.
+  function loadSky(asset) {
+    var fallback = location.origin + "/static/bg.jpg";
+    if (asset && /\.jpg\?/.test(asset.name)) {
+      fallback += new URL(asset.name).search;
+    }
+    function attempt(src, canFallBack) {
+      var image = new Image();
+      if (new URL(src).origin !== location.origin) image.crossOrigin = "anonymous";
+      image.onload = function () {
+        if (image.width !== 2000 || image.height !== 1600) {
+          if (canFallBack) attempt(fallback, false);
+          return;
+        }
+        draw = renderer(image);
+        sync();
+      };
+      image.onerror = function () {
+        if (canFallBack) attempt(fallback, false);
+      };
+      image.src = src;
+    }
+    if (asset) attempt(asset.name, asset.name !== fallback);
+    else attempt(fallback, false);
+  }
   function sync() {
     var active = visible && !document.hidden && motion.matches && !paused;
     if (active && !started && document.readyState === "complete") {
       started = true;
-      // Reuse the exact JPEG or JPEG XL already selected by image-set,
-      // including its version and CDN host. Never request a second tier.
       var asset = performance.getEntriesByType("resource").find(function (entry) {
         return /\/static\/bg\.(jpg|jxl)\?/.test(entry.name);
       });
-      if (!asset) return;
-      var image = new Image();
-      if (new URL(asset.name).origin !== location.origin) image.crossOrigin = "anonymous";
-      image.onload = function () {
-        if (image.width !== 2000 || image.height !== 1600) return;
-        draw = renderer(image);
-        sync();
-      };
-      image.src = asset.name;
+      loadSky(asset);
     }
     canvas.hidden = control.hidden = !draw || !motion.matches;
     if (active && draw && !timer) {

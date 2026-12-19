@@ -37,9 +37,21 @@ func TestLandingAnonymous(t *testing.T) {
 		"href=\"/auth/demo\"",         // the demo door
 		"href=\"/planner/\"",          // the public industry face is the Build Planner
 		"href=\"/contracts/search/\"", // the public contract search
-		"href=\"/market/appraise/\"",  // the public appraisal tool
-		"href=\"/map/\"",              // the public universe map
-		"href=\"/intel/kills/\"",      // the public killboard
+		"href=\"/market/abyssal/\"",
+		"href=\"/market/heatmap/\"",
+		"href=\"/industry/reactions/\"",
+		"href=\"/industry/reactions/plan/\"",
+		"href=\"/intel/sov/\"",
+		"href=\"/fleets/\"",
+		"href=\"/fleets/communities/\"",
+		"Abyssal Market",
+		"Sector HMAP",
+		"Reaction Screener",
+		"Reaction Planner",
+		"Sovereignty",
+		"href=\"/market/appraise/\"", // the public appraisal tool
+		"href=\"/map/\"",             // the public universe map
+		"href=\"/intel/kills/\"",     // the public killboard
 		"Appraisal",
 		"Contract Search",
 		"Fleet Overview",
@@ -47,7 +59,7 @@ func TestLandingAnonymous(t *testing.T) {
 		"Fleet Reports",
 		"Communities",
 		"Every tool you need, in one place.",
-		"Twenty-five modules and the core pages all work from the same shared data.",
+		"Twenty-seven modules and the core pages all work from the same shared data.",
 		"Developed in Seattle, WA by",
 		"BSD-3-Clause-Clear",
 		"© 2026 Synap6.io LLC, dba Synap6",

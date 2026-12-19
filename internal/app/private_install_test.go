@@ -72,6 +72,29 @@ func TestLoadEnforceAndPublicToolsPolicy(t *testing.T) {
 	if bad := loadPublicToolsPolicy(env(map[string]string{"PUBLIC_TOOLS_DISABLED": "not_a_tool"})); bad.err == nil {
 		t.Error("unknown PUBLIC_TOOLS_DISABLED token was accepted")
 	}
+	// Every anonymous tool path maps to a policy key, so
+	// PUBLIC_TOOLS=off closes it and PUBLIC_TOOLS_DISABLED can
+	// name it on its own.
+	for path, want := range map[string]string{
+		"/industry/reactions/":      pubToolReactions,
+		"/industry/reactions/plan/": pubToolReactions,
+		"/industry/structures/":     pubToolStructures,
+		"/market/abyssal/":          pubToolAbyssal,
+		"/items/abyssal/123/":       pubToolAbyssal,
+		"/market/heatmap/":          pubToolHeatmap,
+		"/intel/sov/":               pubToolSovereignty,
+		"/fleets/":                  pubToolFleets,
+		"/fleets/communities/":      pubToolFleets,
+	} {
+		if got := publicToolForPath(path); got != want {
+			t.Errorf("publicToolForPath(%q) = %q, want %q", path, got, want)
+		}
+	}
+	pt = loadPublicToolsPolicy(env(map[string]string{"PUBLIC_TOOLS_DISABLED": "reactions, abyssal, hmap, sov"}))
+	if pt.err != nil || !pt.Disabled(pubToolReactions) || !pt.Disabled(pubToolAbyssal) ||
+		!pt.Disabled(pubToolHeatmap) || !pt.Disabled(pubToolSovereignty) || pt.Disabled(pubToolMarket) {
+		t.Fatalf("PUBLIC_TOOLS_DISABLED new tools parse mismatch: err=%v", pt.err)
+	}
 }
 
 // Enforcement differentiates transient ESI errors from verified loss of

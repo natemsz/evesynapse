@@ -5,9 +5,6 @@ import (
 	"errors"
 	"fmt"
 	json "github.com/goccy/go-json"
-	"net/http"
-	"sort"
-	"strings"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
@@ -133,14 +130,6 @@ func (ix *assetIndex) inside(it esi.Asset, depth int) int {
 	return n
 }
 
-// ---------------------------------------------------------------------------
-// Suggestions for the search box: the items the account actually
-// owns, each with whose it is.
-// ---------------------------------------------------------------------------
-
-// assetSuggestLimit is how many suggestions the box shows.
-const assetSuggestLimit = 10
-
 // characterAssets reads one character's stored asset list. ok is
 // false when there is none yet or it cannot be read.
 func (app *Application) characterAssets(ctx context.Context, ch db.Character) (items []esi.Asset, ok bool) {
@@ -156,130 +145,4 @@ func (app *Application) characterAssets(ctx context.Context, ch db.Character) (i
 		return nil, false
 	}
 	return items, true
-}
-
-// suggestOwnedAssets lists owned item types whose name contains q:
-// names that start with it first, then the rest, alphabetical in each.
-// The label says whose it is, or how many characters have it.
-func (app *Application) suggestOwnedAssets(ctx context.Context, characters []db.Character, q string) []suggestItem {
-	out := []suggestItem{}
-	needle := strings.ToLower(strings.TrimSpace(q))
-	if len(needle) < 2 {
-		return out
-	}
-	owners := map[int64][]string{} // type id -> the characters holding it, in account order
-	var typeIDs []int64
-	// Singletons, for the names their owners gave them.
-	var singles []int64
-	singleType, singleOwner := map[int64]int64{}, map[int64]string{}
-	for _, ch := range characters {
-		items, ok := app.characterAssets(ctx, ch)
-		if !ok {
-			continue
-		}
-		has := map[int64]bool{}
-		for _, it := range items {
-			if it.IsSingleton {
-				singles = append(singles, it.ItemID)
-				singleType[it.ItemID], singleOwner[it.ItemID] = it.TypeID, ch.Name
-			}
-			if has[it.TypeID] {
-				continue
-			}
-			has[it.TypeID] = true
-			if _, known := owners[it.TypeID]; !known {
-				typeIDs = append(typeIDs, it.TypeID)
-			}
-			owners[it.TypeID] = append(owners[it.TypeID], ch.Name)
-		}
-	}
-	names := app.esi.CachedTypeNames(ctx, typeIDs)
-	type match struct {
-		id     int64
-		name   string
-		prefix bool
-	}
-	var matches []match
-	for _, id := range typeIDs {
-		name, ok := names[id]
-		if !ok {
-			continue
-		}
-		lower := strings.ToLower(name)
-		if strings.Contains(lower, needle) {
-			matches = append(matches, match{id: id, name: name, prefix: strings.HasPrefix(lower, needle)})
-		}
-	}
-	sort.Slice(matches, func(i, j int) bool {
-		if matches[i].prefix != matches[j].prefix {
-			return matches[i].prefix
-		}
-		return matches[i].name < matches[j].name
-	})
-	// A ship or container by the name its owner gave it leads the
-	// list: someone typing "zoom" means their Zoom Zoom.
-	if len(singles) > 0 {
-		if rows, err := app.queries.ListItemNamesByIDs(ctx, singles); err == nil {
-			sort.Slice(rows, func(i, j int) bool {
-				pi := strings.HasPrefix(strings.ToLower(rows[i].Name), needle)
-				pj := strings.HasPrefix(strings.ToLower(rows[j].Name), needle)
-				if pi != pj {
-					return pi
-				}
-				return rows[i].Name < rows[j].Name
-			})
-			for _, row := range rows {
-				if row.Name == "" || !strings.Contains(strings.ToLower(row.Name), needle) || len(out) >= assetSuggestLimit {
-					continue
-				}
-				typeID := singleType[row.ItemID]
-				label := singleOwner[row.ItemID]
-				if typeName, ok := names[typeID]; ok {
-					label = typeName + " · " + label
-				}
-				out = append(out, suggestItem{ID: typeID, Name: row.Name, Label: label})
-			}
-		}
-	}
-	if room := assetSuggestLimit - len(out); len(matches) > room {
-		matches = matches[:room]
-	}
-	for _, m := range matches {
-		label := owners[m.id][0]
-		if n := len(owners[m.id]); n > 1 {
-			label = fmt.Sprintf("%d characters", n)
-		}
-		out = append(out, suggestItem{ID: m.id, Name: m.name, Label: label})
-	}
-	return out
-}
-
-// handleAssetsSuggest serves GET /assets/suggest?q=&scope=&only=: the
-// search box's suggestions for the selected scope, using the same
-// scope rules and name sources as the Assets search filter.
-func (app *Application) handleAssetsSuggest(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	userID := app.userID(ctx)
-	characters, err := app.queries.ListCharactersByUser(ctx, userID)
-	if err != nil || userID == 0 || len(characters) == 0 {
-		writeSuggestJSON(w, nil)
-		return
-	}
-	active := characters[0]
-	if sid := sessionCharID(app.sessions, ctx); sid != 0 {
-		for _, ch := range characters {
-			if ch.CharacterID == sid {
-				active = ch
-				break
-			}
-		}
-	}
-	st := parseAssetPageState(r.URL.Query(), characters, active)
-	scopeChars := make([]db.Character, 0, len(characters))
-	for _, ch := range characters {
-		if st.inScope(ch.CharacterID) {
-			scopeChars = append(scopeChars, ch)
-		}
-	}
-	writeSuggestJSON(w, app.suggestOwnedAssets(ctx, scopeChars, r.URL.Query().Get("q")))
 }

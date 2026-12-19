@@ -779,7 +779,7 @@
       hoistModals(main);
       if (entry.title) document.title = entry.title;
       syncActiveNav(new URL(url, window.location.href).pathname, entry.nav);
-      if (push === "top") {
+      if (push === "top" || push === "instant") {
         window.scrollTo(0, 0);
       } else if (typeof push === "string" && push.indexOf("target:") === 0) {
         scrollToTarget(push.slice(7));
@@ -971,7 +971,9 @@
 
   // landingFor(pathname, from, to) decides where a same-page
   // state change lands: "keep" holds the reader's scroll, "top"
-  // starts the new view at the page top, and "region" starts it
+  // starts the new view at the page top with the draw-in motion,
+  // "instant" starts it at the page top with no motion (a live
+  // search swap while typing), and "region" starts it
   // at the top of the window the view renders into (the new
   // content's [data-land-top] element). from and to are the
   // current and target query strings as URLSearchParams.
@@ -991,7 +993,11 @@
         return (v === "0" || v === "all") ? "" : v;
       };
       if (placeOf(from) !== placeOf(to)) return "top";
-      if ((from.get("q") || "") !== (to.get("q") || "")) return "top";
+      // A search change lands at the top instantly: it is usually
+      // the live filter answering a keystroke pause, and replaying
+      // the navigation draw-in on every pause blanks the blocks
+      // mid-typing.
+      if ((from.get("q") || "") !== (to.get("q") || "")) return "instant";
       var pageOf = function (params) {
         var p = params.get("page") || "1";
         return p === "0" ? "1" : p;
@@ -1064,7 +1070,7 @@
         // console's top. Side by side, the page's own rule holds.
         else if (opts.step && consoleMode() === 1) landing = "region";
         landScroll = landing === "keep" ? window.scrollY : landing;
-        if (landing === "top") samePage = false;
+        if (landing === "top" || landing === "instant") samePage = false;
       }
     } catch (e) { /* an unparseable target navigates normally */ }
     var hit = cacheGet(url);

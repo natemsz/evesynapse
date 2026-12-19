@@ -1836,6 +1836,38 @@
     };
   }
 
+  // assetsLiveRestore(stash, fetched) decides what a live-search
+  // swap landing puts in the new box: the fetched query, or the
+  // text typed while the swap was in flight when there is any,
+  // with the caret clamped to it and a search owed for it. A
+  // stash for some other query restores nothing.
+  function assetsLiveRestore(stash, fetched) {
+    if (!stash || stash.q !== fetched) return null;
+    var value = typeof stash.typed === "string" ? stash.typed : fetched;
+    var caret = typeof stash.caret === "number" ? stash.caret : value.length;
+    if (caret < 0) caret = 0;
+    if (caret > value.length) caret = value.length;
+    return { value: value, caret: caret, search: value !== fetched };
+  }
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports.assetsLiveRestore = assetsLiveRestore;
+  }
+
+  // A pending live-search stash only survives the swap it was
+  // made for. Any other landing clears it, so a later visit to
+  // the page does not inherit focus or typed text from a search
+  // the reader navigated away from.
+  document.addEventListener("evesynapse:content-will-swap", function (ev) {
+    var stash = window.__assetsLiveSearch;
+    if (!stash) return;
+    try {
+      var url = new URL(ev.detail.url, window.location.href);
+      if (url.pathname.replace(/\/$/, "") === "/assets" &&
+          (url.searchParams.get("q") || "") === stash.q) return;
+    } catch (e) { /* an unparseable landing clears the stash */ }
+    window.__assetsLiveSearch = null;
+  });
+
   // Page search boxes re-attach over fresh swapped markup;
   // each attachSuggest binds the input in front of it, and the old
   // inputs leave with the old page. The banner search below lives
@@ -1939,59 +1971,37 @@
 
     })();
 
-    // Assets: suggestions come from what the characters in scope
-    // actually own (each says whose it is), and the search is live.
-    // Typing (debounced) and submitting both ride the shell's swap to
-    // the results URL so the page never reloads; only a typing swap
-    // asks for suggestions after the swap lands, never an explicit
-    // submit, suggestion pick, or Escape.
+    // Assets: the search is live. Typing (debounced) and
+    // submitting both ride the shell's swap to the results URL so
+    // the page never reloads, and a q change lands instantly with
+    // no draw-in (swap.js landingFor). There is no suggestion
+    // dropdown: the live results are the answer.
+    //
+    // Text typed while a search swap is in flight belongs to the
+    // box the swap is about to replace, so it is carried in the
+    // stash and restored into the new box, which then searches
+    // for it. No keystroke reverts.
     (function () {
       var form = root.querySelector("#assets-search");
       var input = root.querySelector("#assets-q");
-      var list = root.querySelector("#assets-suggest");
       if (!form || !input) return;
-      var suggest = attachSuggest(
-        input,
-        list,
-        function (q) {
-          var url = "/assets/suggest?q=" + encodeURIComponent(q);
-          var scopeEl = form.querySelector('input[name="scope"]');
-          if (scopeEl && scopeEl.value) {
-            url += "&scope=" + encodeURIComponent(scopeEl.value);
-          }
-          return url;
-        },
-        function (it, box) {
-          box.value = it.name;
-          if (box.form) {
-            if (box.form.requestSubmit) box.form.requestSubmit();
-            else box.form.submit();
-          }
-        });
       if (form.dataset.liveSearchBound) return;
       form.dataset.liveSearchBound = "1";
-      var stash = window.__assetsLiveSearch;
-      window.__assetsLiveSearch = null;
-      if (stash && stash.q === input.value) {
-        try {
-          input.focus({ preventScroll: true });
-          input.setSelectionRange(stash.caret, stash.caret);
-        } catch (e) { /* the box keeps the browser's default focus */ }
-        if (stash.suggest && suggest && input.value.trim().length >= 2) {
-          suggest.fetch(input.value.trim());
-        }
-      }
       var last = input.value;
       var timer = null;
-      var dismissed = false;
-      function go(wantSuggest) {
+      function schedule() {
+        if (timer) window.clearTimeout(timer);
+        timer = window.setTimeout(function () {
+          if (input.value !== last) go();
+        }, 250);
+      }
+      function go() {
+        if (!document.contains(input)) return;
         last = input.value;
-        if (suggest) suggest.close();
         var params = new URLSearchParams(new FormData(form));
         window.__assetsLiveSearch = {
           q: last,
-          caret: input.selectionStart == null ? last.length : input.selectionStart,
-          suggest: !!wantSuggest
+          caret: input.selectionStart == null ? last.length : input.selectionStart
         };
         var a = document.createElement("a");
         a.href = form.action + "?" + params.toString();
@@ -1999,21 +2009,29 @@
         a.click();
         a.remove();
       }
-      input.addEventListener("keydown", function (ev) {
-        if (ev.key === "Escape") dismissed = true;
-      });
+      var stash = window.__assetsLiveSearch;
+      window.__assetsLiveSearch = null;
+      var restore = assetsLiveRestore(stash, input.value);
+      if (restore) {
+        input.value = restore.value;
+        try {
+          input.focus({ preventScroll: true });
+          input.setSelectionRange(restore.caret, restore.caret);
+        } catch (e) { /* the box keeps the browser's default focus */ }
+        if (restore.search) schedule();
+      }
       input.addEventListener("input", function () {
-        dismissed = false;
-        if (timer) window.clearTimeout(timer);
-        timer = window.setTimeout(function () {
-          if (input.value !== last) go(!dismissed);
-        }, 250);
+        var pending = window.__assetsLiveSearch;
+        if (pending) {
+          pending.typed = input.value;
+          pending.caret = input.selectionStart == null ? input.value.length : input.selectionStart;
+        }
+        schedule();
       });
       form.addEventListener("submit", function (ev) {
         ev.preventDefault();
-        dismissed = true;
         if (timer) window.clearTimeout(timer);
-        go(false);
+        go();
       });
     })();
 

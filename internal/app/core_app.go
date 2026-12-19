@@ -1075,7 +1075,6 @@ func (app *Application) Handler(hooks ...RouteHook) http.Handler {
 	r.Route("/assets", func(r chi.Router) {
 		r.Use(app.requireAuth)
 		r.Get("/", app.handleAssets)
-		r.Get("/suggest", app.handleAssetsSuggest)
 		r.Post("/filters", app.handleAssetsFilterSave)
 		r.Post("/filters/delete", app.handleAssetsFilterDelete)
 	})

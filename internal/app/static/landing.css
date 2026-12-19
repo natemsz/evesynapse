@@ -219,7 +219,7 @@ body::after { content: ""; position: absolute; top: 0; left: 0; right: 0; height
 .ld-finalcta { text-align: center; padding: 26px 0 74px; }
 .ld-finalcta .ld-ctas { justify-content: center; }
 
-.ld-footer { border-top: 1px solid rgba(255, 255, 255, 0.07); padding: 22px 0 30px; color: var(--faint, #8a7a66); font-size: var(--fs-xs); font-family: "JetBrains Mono", monospace; }
+.ld-footer { border-top: 1px solid rgba(255, 255, 255, 0.07); padding: 22px 0 30px; color: var(--faint, #8a7a66); font-size: var(--fs-xs); font-family: var(--font-body); }
 .ld-footer a { color: var(--ld-dim); }
 .ld-legal { font-size: var(--fs-xs); margin-bottom: 10px; }
 .ld-version { margin-top: 8px; }

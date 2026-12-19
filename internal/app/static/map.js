@@ -5631,11 +5631,15 @@
       }
     }
     function topLayer(on) {
-      if (!el.showPopover) return;
       if (on) {
-        if (!el.classList.contains("map-full")) return;
+        if (!el.classList.contains("map-full") || !el.showPopover) return;
         el.setAttribute("popover", "manual");
-        try { el.showPopover(); } catch (e) { /* already showing */ }
+        try { el.showPopover(); } catch (e) {
+          // Never leave a closed popover wearing map-full: it paints
+          // as a blank frame. Without the attribute the fixed
+          // map-full box still covers the page.
+          el.removeAttribute("popover");
+        }
       } else if (el.hasAttribute("popover")) {
         try { el.hidePopover(); } catch (e) { /* already hidden */ }
         el.removeAttribute("popover");
@@ -5650,6 +5654,14 @@
         try {
           var pr = req.call(el);
           if (pr && pr.catch) pr.catch(function () { topLayer(true); });
+          else if (!pr) {
+            // The prefixed call returns nothing and can fail without
+            // a word (Samsung Internet); if full screen never lands,
+            // fall back to the popover.
+            setTimeout(function () {
+              if (el.classList.contains("map-full") && fullscreenElement() !== el) topLayer(true);
+            }, 600);
+          }
         } catch (e) { topLayer(true); }
       } else {
         topLayer(false);

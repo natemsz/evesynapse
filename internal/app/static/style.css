@@ -5626,9 +5626,6 @@ html[data-vision="blueyellow"] .pip-t2 { background: #6b5280; color: #f5ecff; }
 .chars-table form .btn { flex: none; white-space: nowrap; }
 #main-content table.cards-on.chars-table > tbody > tr > td:has(> form) { grid-column: 1 / -1; }
 
-/* Fullscreen fitting editor fallback when Popover API is absent. */
-#fit-editor.fit-full:not([popover]) { position: fixed; z-index: 120; }
-
 .asset-scope-wrap { display: flex; align-items: center; gap: 0.4rem; width: 100%; min-width: 0; }
 .asset-scope-wrap > .asset-scope { flex: 1 1 auto; min-width: 0; }
 .fee-info-wrap { position: relative; display: inline-flex; flex: none; }

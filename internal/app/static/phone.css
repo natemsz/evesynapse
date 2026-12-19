@@ -280,6 +280,23 @@
      as its frame; the page glass gives up its blur while one is up. */
   .page-body:has(.as-sheet.open) { -webkit-backdrop-filter: none; backdrop-filter: none; }
   [data-sheet-open][hidden] { display: none; }
+  #main-content form .filter-fields:not(.as-sheet) { display: contents; }
+  .btn.filter-toggle {
+    align-items: center; justify-content: center; gap: var(--space-2);
+    border-color: var(--glass-edge);
+  }
+  .btn.filter-toggle::before {
+    content: ""; display: inline-block; width: 1em; height: 1em;
+    background: var(--accent);
+    clip-path: polygon(0 9%, 100% 9%, 100% 21%, 60% 59%, 60% 85%, 40% 98%, 40% 59%, 0 21%);
+  }
+  .filter-fields.as-sheet > .sheet-head { border-bottom-color: var(--glass-edge); }
+  .filter-fields.as-sheet > .sheet-head::before {
+    content: ""; width: 0.2rem; height: 1.1rem; background: var(--accent);
+    margin-right: var(--space-2); border-radius: var(--r-sm);
+  }
+  .filter-fields.as-sheet > .sheet-head h2 { margin-right: auto; }
+  .filter-fields.as-sheet > .sheet-foot .btn { min-height: var(--tap); }
 
   /* A heading's trailing metadata (<h3>Name <small>· facts</small>)
      drops to its own line under the name, in running-text case,

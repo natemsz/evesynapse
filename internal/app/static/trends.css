@@ -5,13 +5,22 @@
    page's own: the filter row, the ranked column's highlight, the
    rank badges, confirmation/warning badges, and the inspector's figures. */
 
+/* Keep all four views reachable when their labels outgrow one row. */
+@container page (width < 25rem) {
+  .seg[aria-labelledby="tr-view-lbl"] { display: grid; grid-template-columns: repeat(2, 1fr); }
+  .seg[aria-labelledby="tr-view-lbl"] > a { justify-content: center; }
+  .seg[aria-labelledby="tr-view-lbl"] > a:nth-child(odd) { border-left: 0; }
+  .seg[aria-labelledby="tr-view-lbl"] > a:nth-child(n+3) { border-top: 1px solid var(--box-edge); }
+}
+
 .tr .l-panes { --l-insp: 21rem; }
 
 .tr-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); padding: var(--space-3); }
-.tr-filters > label { display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 10rem; min-width: 0; }
-.tr-filters > label :is(input, select) { width: 100%; min-height: var(--tap); }
+.tr-filters .filter-fields > label { display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 10rem; min-width: 0; }
+.tr-filters .filter-fields > label :is(input, select) { width: 100%; min-height: var(--tap); }
+.tr-filters:has(> .as-sheet) > .region-pick { flex-basis: 10rem; }
 .tr-filters > .btn { flex: 0 0 auto; min-height: var(--tap); margin-left: auto; }
-.tr-filters > .tr-checks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); flex: 0 1 auto; min-height: var(--tap); }
+.tr-filters .tr-checks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); flex: 0 1 auto; min-height: var(--tap); }
 .tr-checks label { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--tap); white-space: nowrap; font-size: var(--fs-sm); cursor: pointer; }
 
 /* Plain-English Signal & column key (collapsible, zero vertical bloat when closed). */

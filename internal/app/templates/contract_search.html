@@ -36,7 +36,7 @@
       <label class="cs-pill"><input type="checkbox" name="type" value="courier" class="cs-auto"{{if index $s.TypeSet "courier"}} checked{{end}}> Couriers</label>
     </div>
     <label class="box cs-deals"><input type="checkbox" name="deals" value="1" class="cs-auto"{{if $s.Filters.DealsOnly}} checked{{end}}> DEALS ONLY <span class="cs-switch" aria-hidden="true"></span></label>
-    <button type="button" class="btn btn-quiet cs-more-btn" data-sheet-open="cs-more" hidden>Filters{{with $s.Chips}} <span class="cs-count">{{len .}}</span>{{end}}</button>
+    <button type="button" class="btn btn-quiet cs-more-btn filter-toggle" data-sheet-open="cs-more" hidden>Filters{{with $s.Chips}} <span class="cs-count">{{len .}}</span>{{end}}</button>
   </div>
 
   <div class="cs-more" id="cs-more" data-sheet data-sheet-title="Filters">

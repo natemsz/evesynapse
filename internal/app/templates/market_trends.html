@@ -39,32 +39,36 @@
   {{if .Kind}}<input type="hidden" name="kind" value="{{.Kind}}">{{end}}
   <div class="region-pick"><span class="field-label">Region</span>{{template "regionselector" .Picker}}</div>
   <input type="hidden" name="region" value="{{.RegionID}}">
-  {{if ne .Mode "changes"}}
-  <label><small>Rank by</small>
-    <select name="sort">
-      {{range .Sorts}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
-    </select>
-  </label>
-  {{end}}
-  <label><small>At least ISK traded per day</small>
-    <select name="minisk">
-      {{range .MinISKChoices}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
-    </select>
-  </label>
-  <label><small>At least trades per day</small>
-    <input type="number" name="mintrades" min="0" step="1" value="{{.MinTrades}}">
-  </label>
-  {{if ne .Mode "changes"}}
-  <label><small>Signal</small>
-    <select name="signal">
-      {{range .Signals}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
-    </select>
-  </label>
-  <div class="tr-checks">
-    <label><input type="checkbox" name="hubs" value="multi"{{if .MultiHub}} checked{{end}}> Multi-hub only</label>
-    <label><input type="checkbox" name="flow" value="clean"{{if .HideBuyDump}} checked{{end}}> Hide buy-dump heavy</label>
+  <button class="btn btn-quiet filter-toggle" type="button" data-sheet-open="trends-filters" hidden>Filters</button>
+  <div class="filter-fields" id="trends-filters" data-sheet data-sheet-title="Trend filters">
+    {{if ne .Mode "changes"}}
+    <label><small>Rank by</small>
+      <select name="sort">
+        {{range .Sorts}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    {{end}}
+    <label><small>At least ISK traded per day</small>
+      <select name="minisk">
+        {{range .MinISKChoices}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    <label><small>At least trades per day</small>
+      <input type="number" name="mintrades" min="0" step="1" value="{{.MinTrades}}">
+    </label>
+    {{if ne .Mode "changes"}}
+    <label><small>Signal</small>
+      <select name="signal">
+        {{range .Signals}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    <div class="tr-checks">
+      <label><input type="checkbox" name="hubs" value="multi"{{if .MultiHub}} checked{{end}}> Multi-hub only</label>
+      <label><input type="checkbox" name="flow" value="clean"{{if .HideBuyDump}} checked{{end}}> Hide buy-dump heavy</label>
+    </div>
+    {{end}}
+    <div class="sheet-foot sheet-only"><button class="btn" type="submit">Show</button></div>
   </div>
-  {{end}}
   <button class="btn" type="submit">Show</button>
 </form>
 </search>

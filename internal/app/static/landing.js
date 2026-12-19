@@ -4,12 +4,7 @@
   var canvas = document.querySelector(".ld-sky");
   var control = document.querySelector(".ld-motion");
   if (!canvas || !control || !window.IntersectionObserver || !window.ResizeObserver ||
-      !window.matchMedia || !window.WebGL2RenderingContext ||
-      (navigator.connection && navigator.connection.saveData)) return;
-
-  var lowPower = navigator.hardwareConcurrency <= 2 || navigator.deviceMemory <= 2;
-  var motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
-  if (!motion.addEventListener) return;
+      !window.matchMedia || !window.WebGL2RenderingContext) return;
 
   // Project only the visible crop into the original image coordinates.
   var vertex = `#version 300 es
@@ -23,8 +18,7 @@
   var fragment = `#version 300 es
     precision highp float;
     uniform sampler2D sky;
-    uniform float phase;
-    uniform vec4 crop;
+    uniform float phase, skyPhase, globe, dawn;
     in vec2 pixel;
     out vec4 color;
     const vec2 size = vec2(2000., 1600.);
@@ -42,7 +36,7 @@
       float edge = 907. - length(delta);
       vec2 uv = pixel / size;
       vec3 light = textureLod(sky, uv, 0.).rgb;
-      if (edge > 25.) {
+      if (edge > 25. && globe < 1.) {
         // Orthographic projection. The visible patch supplies a band of
         // longitude with overlapping ends so the spin never reverses.
         float radius = sqrt(907. * 907. - delta.y * delta.y);
@@ -53,154 +47,348 @@
           detail = mix(terrain(1.02 + band, radius), detail, smoothstep(0., .12, band));
         }
         vec3 surface = textureLod(sky, uv, 4.).rgb + detail;
-        light = mix(light, surface, smoothstep(25., 85., edge) * smoothstep(645., 740., radius));
-      } else {
-        // Two periodic currents curl the gas along the limb. Protect
-        // the thin bright rim and the point where the sun breaks through.
-        float t = turn * phase;
-        float gas = smoothstep(12., 62., -edge) * (1. - smoothstep(240., 540., -edge));
-        gas *= smoothstep(10., 100., abs(pixel.y - 795.));
-        vec2 flow = vec2(sin(pixel.y * .023 + 3. * t), cos(pixel.x * .019 - 4. * t));
-        flow += .42 * vec2(cos(edge * .051 - 5. * t), sin(pixel.y * .044 + 6. * t));
-        light = textureLod(sky, uv + gas * flow * vec2(8., 13.) / size, 0.).rgb;
-        float glow = smoothstep(-140., 0., edge) * (1. - smoothstep(0., 25., edge));
-        light *= 1. + .065 * sin(5. * t + pixel.y * .013) * glow;
+        light = mix(light, surface, (1. - globe) * smoothstep(25., 85., edge) * smoothstep(645., 740., radius));
+      } else if (edge > -180. && edge <= 25.) {
+        float t = turn * skyPhase;
+        // Carry the warm upper plumes along the curve at idle speed.
+        // Feather to zero at the rim, the sun and the distant nebula.
+        if (edge < -8. && edge > -158. && pixel.y < 680.) {
+          float plume = smoothstep(8., 38., -edge) * (1. - smoothstep(80., 158., -edge));
+          plume *= (1. - smoothstep(490., 680., pixel.y)) * smoothstep(.04, .25, light.r - light.b);
+          vec2 inward = delta / (907. - edge);
+          vec2 along = vec2(inward.y, -inward.x);
+          float curl = 5. * t + pixel.y * .017 + edge * .022;
+          vec2 drift = along * (12. * sin(6. * t) + 4. * sin(curl)) + inward * (4. * cos(curl));
+          light = mix(light, textureLod(sky, uv - drift / size, 0.).rgb, plume);
+        }
+        float glow = smoothstep(-180., 0., edge) * (1. - smoothstep(0., 25., edge));
+        float current = .045 * sin(5. * t + pixel.y * .013)
+                      + .020 * cos(3. * t - pixel.y * .008 + edge * .016);
+        light *= 1. + (current + .16 * dawn) * glow;
       }
-      color = vec4(light, smoothstep(0., 75., pixel.x - crop.x));
+      color = vec4(light, 1.);
     }`;
 
-  function renderer(image) {
-    var gl = canvas.getContext("webgl2", {
-      antialias: false, depth: false, premultipliedAlpha: false,
-      powerPreference: "low-power", failIfMajorPerformanceCaveat: true
-    });
-    if (!gl) return;
-    var program = gl.createProgram();
+  var motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
+  var connection = navigator.connection;
+  var key = "landing-motion";
+  var paused = false;
+  try { paused = localStorage.getItem(key) === "off"; } catch (_) {}
+
+  var names = ["static", "clever", "medium", "high"];
+  var budgets = [0, 50, 1000 / 30, 1000 / 60];
+  var caps = [0, 520000, 1152000, 5760000];
+  var tier = 0, locked = false, cautious = false;
+  var visible = false, lost = false, failed = false, loading = false, painted = false;
+  var battery, gl, sky, orbit, preparing = false;
+  var frame = 0, start = 0, held = 0, last = 0, due = 0;
+  var samples = 0, duration = 0, warm = 0;
+  var crop = new Float32Array(4), density = 1, dirty = true;
+  var transition = 0, fromGlobe = 0, fromHigh = 0, globe = 0, high = 0;
+
+  function constrained() {
+    return (connection && (connection.saveData || connection.metered ||
+      /^(slow-2g|2g|3g)$/.test(connection.effectiveType) ||
+      (connection.downlink != null && connection.downlink < 2))) ||
+      (battery && battery.level <= (battery.charging ? .10 : .25));
+  }
+
+  function program(vs, fs, uniforms) {
+    var handle = gl.createProgram();
     function attach(type, source) {
       var shader = gl.createShader(type);
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
-      gl.attachShader(program, shader);
+      gl.attachShader(handle, shader);
       gl.deleteShader(shader);
     }
-    attach(gl.VERTEX_SHADER, vertex);
-    attach(gl.FRAGMENT_SHADER, fragment);
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      gl.deleteProgram(program);
-      return;
+    attach(gl.VERTEX_SHADER, vs);
+    attach(gl.FRAGMENT_SHADER, fs);
+    gl.linkProgram(handle);
+    if (!gl.getProgramParameter(handle, gl.LINK_STATUS)) {
+      gl.deleteProgram(handle);
+      throw new Error("Sky program unavailable");
     }
-    gl.useProgram(program);
+    var p = { handle: handle };
+    uniforms.forEach(function (name) { p[name] = gl.getUniformLocation(handle, name); });
+    return p;
+  }
+
+  function texture(image, unit) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.generateMipmap(gl.TEXTURE_2D);
-    if (gl.getError() !== gl.NO_ERROR) return;
-
-    var phase = gl.getUniformLocation(program, "phase");
-    var crop = gl.getUniformLocation(program, "crop");
-    function draw(time) {
-      gl.uniform1f(phase, time / 120000);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
-    // Match background-size: cover and the sunrise anchor. Bound the
-    // backing store even on high-DPI screens and ultrawide displays.
-    new ResizeObserver(function () {
-      var w = canvas.clientWidth, h = canvas.clientHeight;
-      if (!w || !h) return;
-      var full = document.body.clientWidth;
-      var scale = Math.max(full / image.width, h / image.height);
-      var density = Math.min(1, Math.sqrt((lowPower ? 280000 : 560000) / (w * h)));
-      canvas.width = Math.round(w * density);
-      canvas.height = Math.round(h * density);
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.uniform4f(crop, image.width * 2 / 3 + (full / 3 - w) / scale,
-        (image.height - h / scale) / 2, w / scale, h / scale);
-      draw(elapsed);
-    }).observe(canvas);
-    return draw;
+    if (gl.getError() !== gl.NO_ERROR) throw new Error("Sky texture unavailable");
   }
 
-  var visible = false, paused = false, started = false;
-  var draw, timer, last, elapsed = 0;
-  function tick() {
-    var now = performance.now();
-    elapsed = (elapsed + now - last) % 120000;
+  function resize() {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    var scale = Math.max(w / 2000, h / 1600);
+    var limit = tier === 1 && cautious ? 280000 : caps[tier];
+    density = Math.min(window.devicePixelRatio || 1, tier === 1 ? 1 : 2, Math.sqrt(limit / (w * h)));
+    canvas.width = Math.round(w * density);
+    canvas.height = Math.round(h * density);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    crop[0] = (2000 - w / scale) * 2 / 3;
+    crop[1] = (1600 - h / scale) / 2;
+    crop[2] = w / scale;
+    crop[3] = h / scale;
+    dirty = false;
+  }
+
+  function loopPhase(time) {
+    return ((time % 120000) + 120000) % 120000 / 120000;
+  }
+
+  function draw(time) {
+    if (dirty) resize();
+    // Integrate a linear speed boost analytically. The offset and its
+    // derivative reach zero at the first idle frame, six seconds in.
+    var entry = Math.max(0, 1 - time / 6000);
+    var idle = time - 6000;
+    var phase = loopPhase(idle - 17500 * entry * entry);
+    var dawn = 4 * entry * (1 - entry);
+    var fade = Math.max(0, Math.min(1, (time - transition) / 750));
+    fade *= fade * (3 - 2 * fade);
+    globe = fromGlobe * (1 - fade) + (tier >= 2 ? fade : 0);
+    high = fromHigh * (1 - fade) + (tier === 3 ? fade : 0);
+    gl.useProgram(sky.handle);
+    gl.uniform4fv(sky.crop, crop);
+    gl.uniform1f(sky.phase, phase);
+    gl.uniform1f(sky.skyPhase, loopPhase(idle));
+    gl.uniform1f(sky.globe, globe);
+    gl.uniform1f(sky.dawn, dawn);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (globe > 0) orbit(crop, phase, globe, high, dawn, density);
+  }
+
+  function status() {
+    canvas.dataset.tier = names[tier];
+    control.hidden = false;
+    control.disabled = !motion.matches || lost || loading;
+    control.setAttribute("aria-pressed", String(tier > 0));
+    control.title = !motion.matches ? "Reduced motion is on" :
+      lost ? "Graphics unavailable" : tier ? "Pause background motion" : "Resume background motion";
+    canvas.classList.toggle("is-live", tier > 0);
+  }
+
+  function resetSamples() {
+    duration = samples = 0;
+  }
+
+  function select(next, time) {
+    fromGlobe = globe;
+    fromHigh = high;
+    transition = time;
+    tier = next;
+    dirty = true;
+    due = 0;
+    warm = time + 350;
+    resetSamples();
+    status();
+  }
+
+  function demote(next, time) {
+    locked = true;
+    select(next, time);
+    if (!next) {
+      held = time;
+      globe = high = 0;
+    }
+  }
+
+  function eligible() {
+    return tier === 1 && !locked && !constrained() && visible && !document.hidden;
+  }
+
+  async function prepare() {
+    preparing = true;
+    var context = sky;
+    try {
+      var module = await import(canvas.dataset.scene);
+      if (!eligible() || context !== sky) return;
+      var image = new Image();
+      image.src = module.surface;
+      await image.decode();
+      var bitmap = window.createImageBitmap ? await createImageBitmap(image) : image;
+      try {
+        if (!eligible() || context !== sky) return;
+        texture(bitmap, 1);
+      } finally {
+        if (bitmap !== image) bitmap.close();
+      }
+      // Give the compositor a turn before linking the scene programs.
+      if (window.scheduler && scheduler.yield) await scheduler.yield();
+      if (!eligible() || context !== sky) return;
+      orbit = module.createOrbit(gl, program);
+      select(2, performance.now() - start);
+    } catch (_) {
+      if (context === sky) locked = true;
+    } finally {
+      preparing = false;
+    }
+  }
+
+  // Sample display callbacks, including the ones between capped draws.
+  // A long stall costs a tier immediately. The short window also catches
+  // steady pressure that never produces one conspicuously late frame.
+  function measure(dt, time) {
+    if (time < warm || dt <= 0) return;
+    var budget = budgets[tier];
+    if (dt > budget * 2.5) return demote(tier - 1, time);
+    duration += dt;
+    samples++;
+    if (duration < (cautious && tier === 1 ? 2600 : 950)) return;
+    var mean = duration / samples;
+    resetSamples();
+    if (mean > budget * 1.14) return demote(tier - 1, time);
+    if (locked || constrained() || preparing || tier === 3 || mean > budgets[tier + 1] * 1.06) return;
+    if (tier === 1 && !orbit) prepare();
+    else select(tier + 1, time);
+  }
+
+  function tick(now) {
+    frame = 0;
+    var time = Math.max(held, now - start);
+    if (last) measure(now - last, time);
+    if (!tier) return;
     last = now;
-    draw(elapsed);
-  }
-  // Load the sky texture. The primary source is the exact JPEG or
-  // JPEG XL image-set already selected, CDN host included, so the
-  // texture normally costs no second download. A cross-origin CDN
-  // copy needs a CORS header the texture load can use; when that
-  // load fails for any reason, fall back once to the same artwork
-  // served from this origin, which needs no CORS permission. The
-  // JPEG keeps its version token only when the primary was the
-  // JPEG, since a JPEG XL token does not version the JPEG.
-  function loadSky(asset) {
-    var fallback = location.origin + "/static/bg.jpg";
-    if (asset && /\.jpg\?/.test(asset.name)) {
-      fallback += new URL(asset.name).search;
+    if (time >= due - 1) {
+      draw(time);
+      due = !due || time - due >= budgets[tier] ? time + budgets[tier] : due + budgets[tier];
     }
-    function attempt(src, canFallBack) {
+    frame = requestAnimationFrame(tick);
+  }
+
+  function limit() {
+    if (tier > 1 && constrained()) demote(1, frame ? performance.now() - start : held);
+  }
+
+  function setup(image) {
+    gl = canvas.getContext("webgl2", {
+      antialias: false, depth: false, alpha: false, powerPreference: "low-power"
+    });
+    if (!gl || gl.isContextLost()) throw new Error("WebGL unavailable");
+    var debug = gl.getExtension("WEBGL_debug_renderer_info");
+    var renderer = debug && gl.getParameter(debug.UNMASKED_RENDERER_WEBGL);
+    cautious = navigator.hardwareConcurrency <= 2 || navigator.deviceMemory <= 2 ||
+      /swiftshader|llvmpipe|software/i.test(renderer);
+    texture(image, 0);
+    sky = program(vertex, fragment, ["phase", "skyPhase", "crop", "globe", "dawn"]);
+    canvas.hidden = false;
+  }
+
+  // Reuse the exact selected artwork. Only the JPEG's version token
+  // also identifies the same-origin JPEG.
+  function loadSky() {
+    loading = true;
+    var asset = performance.getEntriesByType("resource").find(function (entry) {
+      return /\/static\/bg\.(jpg|jxl)(\?|$)/.test(entry.name);
+    });
+    var fallback = location.origin + "/static/bg.jpg";
+    if (asset && /\.jpg\?/.test(asset.name)) fallback += new URL(asset.name).search;
+    function attempt(src) {
       var image = new Image();
       if (new URL(src).origin !== location.origin) image.crossOrigin = "anonymous";
-      image.onload = function () {
-        if (image.width !== 2000 || image.height !== 1600) {
-          if (canFallBack) attempt(fallback, false);
-          return;
-        }
-        draw = renderer(image);
+      image.onerror = function () {
+        if (src !== fallback && !lost) return attempt(fallback);
+        loading = false;
+        failed = true;
         sync();
       };
-      image.onerror = function () {
-        if (canFallBack) attempt(fallback, false);
+      image.onload = async function () {
+        if (image.width !== 2000 || image.height !== 1600) return image.onerror();
+        if (!lost && motion.matches && !paused) {
+          var bitmap;
+          try {
+            bitmap = window.createImageBitmap ? await createImageBitmap(image) : image;
+            if (!lost && motion.matches && !paused) setup(bitmap);
+          } catch (_) {
+            return image.onerror();
+          } finally {
+            if (bitmap && bitmap !== image) bitmap.close();
+          }
+        }
+        loading = false;
+        sync();
       };
       image.src = src;
     }
-    if (asset) attempt(asset.name, asset.name !== fallback);
-    else attempt(fallback, false);
+    attempt(asset ? asset.name : fallback);
   }
+
   function sync() {
-    var active = visible && !document.hidden && motion.matches && !paused;
-    if (active && !started && document.readyState === "complete") {
-      started = true;
-      var asset = performance.getEntriesByType("resource").find(function (entry) {
-        return /\/static\/bg\.(jpg|jxl)\?/.test(entry.name);
-      });
-      loadSky(asset);
+    var allowed = motion.matches && !paused && !lost && !failed;
+    var active = allowed && visible && !document.hidden;
+    if (!active && frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      held = performance.now() - start;
     }
-    canvas.hidden = control.hidden = !draw || !motion.matches;
-    if (active && draw && !timer) {
-      last = performance.now();
-      timer = setInterval(tick, lowPower ? 80 : 50);
-    } else if (!active && timer) {
-      clearInterval(timer);
-      timer = null;
+    if (!allowed && tier) {
+      select(0, held);
+      globe = high = 0;
     }
+    if (active && painted && !sky && !loading) loadSky();
+    if (active && sky && !frame && (tier || !locked)) {
+      if (!tier) select(1, held);
+      start = performance.now() - held;
+      last = due = 0;
+      frame = requestAnimationFrame(tick);
+    }
+    status();
   }
+
   control.addEventListener("click", function () {
-    paused = !paused;
-    control.setAttribute("aria-pressed", String(!paused));
-    control.title = paused ? "Resume background motion" : "Pause background motion";
+    paused = tier > 0;
+    try { localStorage.setItem(key, paused ? "off" : "on"); } catch (_) {}
+    if (!paused) {
+      failed = false;
+      if (sky) select(1, held);
+    }
     sync();
   });
-  canvas.addEventListener("webglcontextlost", function () {
-    clearInterval(timer);
-    canvas.hidden = control.hidden = true;
-    draw = null;
+  canvas.addEventListener("webglcontextlost", function (event) {
+    event.preventDefault();
+    lost = true;
+    sky = orbit = null;
+    globe = high = 0;
+    canvas.hidden = true;
+    sync();
   });
-  // Exclude the 56px fixed bar and the boundary pixel. The tools
-  // anchor leaves exactly that much of the hero behind the header.
+  canvas.addEventListener("webglcontextrestored", function () {
+    lost = false;
+    failed = false;
+    sync();
+  });
+  new ResizeObserver(function () { dirty = true; }).observe(canvas);
   new IntersectionObserver(function (entries) {
     visible = entries[entries.length - 1].isIntersecting;
     sync();
   }, { rootMargin: "-57px 0px 0px" }).observe(document.querySelector(".ld-hero"));
   document.addEventListener("visibilitychange", sync);
   motion.addEventListener("change", sync);
-  window.addEventListener("load", sync, { once: true });
+  // Give the document a paint before any synchronous context creation,
+  // including on warm navigations where the wallpaper is already decoded.
+  function afterLoad() {
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { painted = true; sync(); });
+    });
+  }
+  if (document.readyState === "complete") afterLoad();
+  else window.addEventListener("load", afterLoad, { once: true });
+  if (connection && connection.addEventListener) connection.addEventListener("change", limit);
+  if (navigator.getBattery) navigator.getBattery().then(function (value) {
+    battery = value;
+    battery.addEventListener("levelchange", limit);
+    battery.addEventListener("chargingchange", limit);
+    limit();
+  }).catch(function () {});
 })();
 
 // Public tools modal: open from any data-open-tools hook, close

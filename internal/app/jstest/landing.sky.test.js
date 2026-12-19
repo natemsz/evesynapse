@@ -21,7 +21,7 @@ function skySource() {
 }
 
 function fakeGL() {
-  const gl = { NO_ERROR: 0 };
+  const gl = { NO_ERROR: 0, isContextLost: () => false, getExtension: () => null };
   for (const name of [
     "VERTEX_SHADER", "FRAGMENT_SHADER", "LINK_STATUS", "TEXTURE_2D",
     "RGBA", "UNSIGNED_BYTE", "TEXTURE_WRAP_S", "TEXTURE_WRAP_T",
@@ -33,7 +33,7 @@ function fakeGL() {
     "attachShader", "deleteShader", "linkProgram", "deleteProgram",
     "useProgram", "bindTexture", "createTexture", "texImage2D",
     "texParameteri", "generateMipmap", "viewport", "uniform4f",
-    "uniform1f", "drawArrays",
+    "uniform1f", "drawArrays", "uniform4fv", "activeTexture",
   ]) gl[name] = () => ({});
   gl.getProgramParameter = () => true;
   gl.getError = () => gl.NO_ERROR;
@@ -42,22 +42,35 @@ function fakeGL() {
 }
 
 // Runs the sky section against stubbed browser surfaces. The
-// hero observer reports visible at once, so the texture load
-// starts during evaluation and the recorded Image instances
-// show exactly what the loader requested.
-function runSky(resourceNames) {
+// hero observer reports visible at once. Advance past first
+// paint and record each request through the Image constructor.
+function runSky(resourceNames, connection = {}, reduced = false) {
+  const events = {};
+  let now = 0, next;
+  function on(name, fn) { events[name] = fn; }
+  function step(dt = 16.67, count = 1) {
+    for (let i = 0; i < count; i++) {
+      now += dt;
+      const tick = next;
+      next = null;
+      if (tick) tick(now);
+    }
+  }
   const images = [];
   const canvas = {
     hidden: true, clientWidth: 800, clientHeight: 600,
-    addEventListener() {}, getContext: () => fakeGL(),
+    addEventListener: on, getContext: () => fakeGL(),
+    classList: { toggle() {} },
+    dataset: { scene: "data:text/javascript,export const surface='planet',createOrbit=()=>()=>{}" },
   };
   const control = {
     hidden: true, title: "",
-    addEventListener() {}, setAttribute() {},
+    addEventListener: on, setAttribute(_, value) { this.pressed = value; },
   };
-  const motion = { matches: true, addEventListener() {} };
+  const motion = { matches: !reduced, addEventListener: on };
   class FakeImage {
     constructor() { images.push(this); }
+    async decode() {}
   }
   class FakeIntersectionObserver {
     constructor(callback) { this.callback = callback; }
@@ -76,7 +89,7 @@ function runSky(resourceNames) {
         if (sel === ".ld-motion") return control;
         return {};
       },
-      addEventListener() {},
+      addEventListener: on,
     },
     window: {
       IntersectionObserver: FakeIntersectionObserver,
@@ -85,22 +98,25 @@ function runSky(resourceNames) {
       matchMedia: () => motion,
       addEventListener() {},
     },
-    navigator: { hardwareConcurrency: 8, deviceMemory: 8, connection: {} },
+    navigator: { hardwareConcurrency: 8, deviceMemory: 8, connection },
     performance: {
       getEntriesByType: () => resourceNames.map((name) => ({ name })),
-      now: () => 1000,
+      now: () => now,
     },
     location: { origin: "https://evesynapse.app" },
     Image: FakeImage,
     URL,
-    setInterval: () => 1,
-    clearInterval() {},
+    requestAnimationFrame(fn) { next = fn; return 1; },
+    cancelAnimationFrame() { next = null; },
   };
   sandbox.window.IntersectionObserver = FakeIntersectionObserver;
   sandbox.IntersectionObserver = FakeIntersectionObserver;
   sandbox.ResizeObserver = FakeResizeObserver;
-  vm.runInNewContext(skySource(), sandbox);
-  return { images, canvas, control };
+  vm.runInNewContext(skySource(), sandbox, {
+    importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
+  });
+  step(16.67, 2);
+  return { images, canvas, control, events, step, document: sandbox.document };
 }
 
 function load(image, width, height) {
@@ -151,4 +167,59 @@ test("wrong-size CDN art falls back, keeping the JPEG token", () => {
   assert.equal(images.length, 2);
   assert.equal(images[1].src,
     "https://evesynapse.app/static/bg.jpg?v=887a4b499319e152");
+});
+
+test("steady frame delivery promotes one step at a time and a stall locks out upgrades", async () => {
+  const { images, canvas, step } = runSky([]);
+  load(images[0], 2000, 1600);
+  assert.equal(canvas.dataset.tier, "clever");
+  step(16.67, 90);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(images[1].src, "planet");
+  assert.equal(canvas.dataset.tier, "medium");
+  step(16.67, 90);
+  assert.equal(canvas.dataset.tier, "high");
+  step(16.67, 30);
+  step(65);
+  assert.equal(canvas.dataset.tier, "medium");
+  step(16.67, 200);
+  assert.equal(canvas.dataset.tier, "medium");
+});
+
+test("slow links, metering and weak frame delivery keep the wallpaper budget", () => {
+  for (const connection of [{ effectiveType: "3g" }, { saveData: true }, { downlink: .8 }, {}]) {
+    const { images, canvas, step } = runSky([], connection);
+    load(images[0], 2000, 1600);
+    step(Object.keys(connection).length ? 16.67 : 45, 220);
+    assert.equal(canvas.dataset.tier, "clever");
+    assert.equal(images.length, 1);
+  }
+});
+
+test("context loss and exhausted texture retries leave the wallpaper and control visible", () => {
+  const { images, canvas, control, events } = runSky([]);
+  load(images[0], 2000, 1600);
+  events.webglcontextlost({ preventDefault() {} });
+  assert.equal(canvas.dataset.tier, "static");
+  assert.equal(control.hidden, false);
+  assert.equal(control.pressed, "false");
+  const retry = runSky(["https://cdn.evesynapse.app/static/bg.jpg?v=1"]);
+  retry.images[0].onerror();
+  retry.images[1].onerror();
+  assert.equal(retry.images.length, 2);
+  assert.equal(retry.control.hidden, false);
+  retry.events.click();
+  assert.equal(retry.images.length, 3);
+});
+
+test("motion off and reduced motion stop rendering", () => {
+  const reduced = runSky([], {}, true);
+  assert.equal(reduced.canvas.dataset.tier, "static");
+  assert.equal(reduced.images.length, 0);
+  const { canvas, images, events } = runSky([]);
+  load(images[0], 2000, 1600);
+  events.click();
+  assert.equal(canvas.dataset.tier, "static");
+  events.click();
+  assert.equal(canvas.dataset.tier, "clever");
 });

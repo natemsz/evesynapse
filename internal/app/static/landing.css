@@ -41,8 +41,12 @@ body::after {
 /* The canvas covers only the sunward part of the sky. Feather it into
    the unmodified wallpaper, under the same shadows and star tile. */
 .ld-sky {
-  left: auto; width: min(100%, 33.333% + 24rem); z-index: -3;
+  opacity: 0; left: auto; width: min(100%, 33.333% + 24rem); z-index: -3;
   mask-image: linear-gradient(#000 58%, transparent 99%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ld-sky { transition: opacity .55s ease; }
+  .ld-sky.is-live { opacity: 1; }
 }
 .ld-horizon {
   position: absolute; inset: auto 0 1.1rem; display: flex; align-items: center; justify-content: center;
@@ -76,14 +80,8 @@ body::after {
   .ld-motion { left: auto; right: 0; top: 64px; }
   .ld-main a.ld-explore { position: absolute; bottom: 1.1rem; left: 0; }
 }
-/* The starfield is one baked tile (stars-tile.webp, decoded
-   from ci-assets like the wallpaper tiers): warm pinpoint dots,
-   four-point sparkles and plus glints at the density the page
-   has always carried, drawn toroidally so the repeat never
-   shows a seam. The layer it paints used to be hundreds of
-   positioned nodes; as an image it costs one fetch and no
-   layout, which is what phones were struggling with. */
-.ld-stars { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: url("/static/stars-tile.webp?v=047d2bb63562f133") repeat; }
+/* One lossless tile of round stars sits above every sky tier. */
+.ld-stars { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: url("/static/stars-tile.webp?v=8917678f67be3f2d") repeat; }
 
 /* The design zeroes heading and paragraph margins and re-adds
    only the ones it wants; the site sheet and the UA sheet leave
@@ -229,6 +227,14 @@ body::after {
   .ld-sub { max-width: 26em; }
   .ld-hero .ld-ctas { gap: 8px; margin-top: 1.3rem; }
   .ld-hero .ld-btn { padding-inline: 12px; font-size: var(--fs-md); }
+}
+@container landing (max-width: 32rem) {
+  /* On cover screens the bright limb runs through the demo note. */
+  .ld-cta-note { position: relative; }
+  .ld-cta-note::before {
+    content: ""; position: absolute; inset: -8rem -22px -6rem; z-index: -1; pointer-events: none;
+    background: linear-gradient(transparent, #08040540 28%, #080405a8 56%, #0804054d 74%, transparent);
+  }
 }
 @container landing (max-width: 24rem) {
   .ld-hero .ld-btn { flex: 1; padding-inline: 6px; font-size: var(--fs-sm); }

@@ -10,52 +10,6 @@ const projection = `#version 300 es
   }
 `;
 
-const planetVertex = projection + `
-  layout(location=0) in vec3 sphere;
-  uniform vec2 spin, tilt;
-  out vec3 normal;
-  out float sphereDepth;
-  out vec2 material, pixel;
-  void main() {
-    sphereDepth = sphere.z;
-    normal = sphere;
-    normal.xz = mat2(spin.x, spin.y, -spin.y, spin.x) * sphere.xz;
-    normal.yz = mat2(tilt.x, tilt.y, -tilt.y, tilt.x) * normal.yz;
-    pixel = center + 907. * normal.xy;
-    material = (center + 907. * sphere.xy - vec2(1350., 0.)) / vec2(650., 1600.);
-    gl_Position = project(pixel);
-  }`;
-
-const planetFragment = `#version 300 es
-  precision highp float;
-  uniform sampler2D sky, terrain;
-  uniform vec3 sun;
-  uniform float opacity, dawn;
-  in vec3 normal;
-  in float sphereDepth;
-  in vec2 material, pixel;
-  out vec4 color;
-  void main() {
-    float altitude = dot(normal, sun);
-    float day = smoothstep(-.18, .13, altitude);
-    float night = 1. - smoothstep(-.24, .02, altitude);
-    // Separate fine emission from diffuse relief. The broad exposure
-    // belongs to the sun, so it stays in world space as the mesh turns.
-    vec3 albedo = texture(terrain, material).rgb;
-    vec3 local = textureLod(terrain, material, 5.).rgb;
-    vec3 detail = albedo - local;
-    float cities = smoothstep(.045, .21, detail.g) * smoothstep(.09, .27, albedo.r);
-    vec3 light = textureLod(sky, pixel / vec2(2000.,1600.), 4.).rgb;
-    vec3 diffuse = light * (.90 + .16 * day) + detail * (1. - cities);
-    diffuse += vec3(.19,.054,.014) * day * (1. + .35 * dawn);
-    vec3 emission = cities * night * (max(detail, vec3(0.)) + vec3(.18,.10,.038));
-    // Keep the photographed grazing rays where a single view contains
-    // no information about terrain just beyond the horizon.
-    float weight = smoothstep(.24, .43, normal.z) * smoothstep(.08, .22, sphereDepth);
-    weight *= smoothstep(0., .025, min(material.y, 1. - material.y));
-    color = vec4(diffuse + emission, opacity * weight);
-  }`;
-
 const limbVertex = projection + `
   layout(location=0) in vec3 arc;
   out vec2 radial;
@@ -143,8 +97,6 @@ const lightsFragment = `#version 300 es
     color = vec4(vec3(core) + blue, intensity);
   }`;
 
-// Build only the visible hemisphere sector and a narrow atmospheric
-// strip. Both strips use degenerate triangles to bridge adjacent rows.
 function strip(columns, rows, vertex) {
   const data = [];
   for (let y = 0; y < rows; y++) {
@@ -201,13 +153,6 @@ export function createOrbit(gl, program) {
     p.count = data.length / width;
     return p;
   }
-  const planet = mesh(planetVertex, planetFragment, ["sun", "spin", "tilt", "terrain", "dawn"],
-    strip(72, 112, (data, u, v) => {
-      const lat = (v - .5) * 2.34, lon = u * 1.5;
-      data.push(-Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
-    }), 3);
-  gl.useProgram(planet.handle);
-  gl.uniform1i(planet.terrain, 1);
   const limb = mesh(limbVertex, limbFragment, ["sun", "scaleHeight", "dawn"],
     strip(192, 1, (data, u, v) => {
       const lat = (u - .5) * 2.9;
@@ -225,18 +170,9 @@ export function createOrbit(gl, program) {
   }
   return function render(crop, phase, opacity, high, dawn, density) {
     const angle = 2 * Math.PI * phase;
-    const spin = -.11 * (1 + Math.sin(angle));
-    const tilt = .055 * Math.cos(angle);
     const elevation = .49 + .13 * Math.sin(2 * angle) + .045 * dawn;
     const x = -Math.sin(elevation), y = .13 * Math.cos(angle), z = -Math.cos(elevation);
     gl.enable(gl.BLEND);
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-    bind(planet, crop, opacity, dawn);
-    gl.uniform3f(planet.sun, x, y, z);
-    gl.uniform2f(planet.tilt, Math.cos(tilt), Math.sin(tilt));
-    gl.uniform2f(planet.spin, Math.cos(spin), Math.sin(spin));
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, planet.count);
-
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE);
     bind(limb, crop, opacity, dawn);
     gl.uniform3f(limb.sun, x, y, z);

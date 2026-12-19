@@ -30,11 +30,13 @@ body::before {
 }
 body::after {
   content: ""; z-index: -2;
-  /* Shade the limb under the demo note on narrow screens. */
-  background: linear-gradient(transparent calc(var(--ld-screen) - 9rem), #040202 var(--ld-screen)),
-              linear-gradient(#070404a8 80%, transparent) top / 100% clamp(0rem, 100rem - 115vw, 38rem) no-repeat,
-              linear-gradient(90deg, #060406ad, #09060987 33%, transparent 65%),
-              linear-gradient(#04020233, transparent 46%, #040202 100%);
+  /* Keep the copy side dark, but ease every shade out over its full
+     run with no flat plateau, so no straight edge shows where the
+     bright limb crosses it. Stops follow a smoothstep falloff. */
+  background: linear-gradient(transparent calc(var(--ld-screen) - 14rem), #04020240 calc(var(--ld-screen) - 9rem), #0402028c calc(var(--ld-screen) - 5rem), #040202d9 calc(var(--ld-screen) - 2rem), #040202 var(--ld-screen)),
+              linear-gradient(#0704049e, #0704048f 20%, #07040466 40%, #07040438 60%, #07040414 80%, #07040403 92%, transparent) top / 100% clamp(0rem, 100rem - 115vw, 38rem) no-repeat,
+              linear-gradient(90deg, #06040694, #06040685 20%, #0604065e 40%, #06040633 60%, #06040612 80%, #06040603 92%, transparent),
+              linear-gradient(#04020233, #0402021a 18%, transparent 42%, transparent 72%, #04020273 88%, #040202 100%);
 }
 /* The canvas covers only the sunward part of the sky. Feather it into
    the unmodified wallpaper, under the same shadows and star tile. */

@@ -226,6 +226,11 @@ func TestPGTempSpillFixesPlansAndBehavior(t *testing.T) {
 	if len(nameRows) != 2 || nameRows[0].CharacterID != 91001 || len(nameRows[0].Payload) == 0 {
 		t.Errorf("SearchPilotRecordsByName = %+v, want both pilots with payloads in id order", nameRows)
 	}
+	// The scoring-cache checks above rescore 8101 and 8102 and move
+	// their estimates; restore the seeded values the page order pins.
+	exec(`UPDATE abyssal_items SET family = 'dda', est_value = CASE item_id
+		WHEN 8101 THEN 1000000000 WHEN 8102 THEN 800000000 ELSE 900000000 END
+		WHERE item_id IN (8101, 8102, 8103)`)
 	page, err := q.SearchAbyssalMarketplace(ctx, db.SearchAbyssalMarketplaceParams{
 		SortBy: "est_desc", NowAt: t1, ListedMode: "all",
 		ScoreMin: -1, EstMin: -1, EstMax: -1, DerivedMin: -1,

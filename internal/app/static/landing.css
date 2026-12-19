@@ -26,24 +26,22 @@ body::before, body::after, .ld-sky {
 }
 body::before {
   z-index: -3; background-position: 66.67% 50%; filter: none;
-  mask-image: linear-gradient(#000 58%, transparent 99%);
 }
 body::after {
   content: ""; z-index: -2;
   /* Keep the copy side dark, but ease every shade out over its full
      run with no flat plateau, so no straight edge shows where the
-     bright limb crosses it. Stops follow a smoothstep falloff. */
+     bright limb crosses it. Apply the bottom fade once to the
+     composite so overlapping sky layers have the same exposure. */
   background: linear-gradient(transparent calc(var(--ld-screen) - 14rem), #04020240 calc(var(--ld-screen) - 9rem), #0402028c calc(var(--ld-screen) - 5rem), #040202d9 calc(var(--ld-screen) - 2rem), #040202 var(--ld-screen)),
               linear-gradient(#0704049e, #0704048f 20%, #07040466 40%, #07040438 60%, #07040414 80%, #07040403 92%, transparent) top / 100% clamp(0rem, 100rem - 115vw, 38rem) no-repeat,
-              linear-gradient(90deg, #06040694, #06040685 20%, #0604065e 40%, #06040633 60%, #06040612 80%, #06040603 92%, transparent),
-              linear-gradient(#04020233, #0402021a 18%, transparent 42%, transparent 72%, #04020273 88%, #040202 100%);
+              linear-gradient(90deg, #06040672, #0604066b 20%, #06040655 40%, #06040633 60%, #06040612 80%, #06040603 92%, transparent),
+              linear-gradient(#04020233, #0402021a 18%, transparent 42%, transparent 72%, #04020273 88%, #040202 100%),
+              linear-gradient(transparent 58%, #040202 99%);
 }
-/* The canvas covers only the sunward part of the sky. Feather it into
-   the unmodified wallpaper, under the same shadows and star tile. */
-.ld-sky {
-  opacity: 0; left: auto; width: min(100%, 33.333% + 24rem); z-index: -3;
-  mask-image: linear-gradient(#000 58%, transparent 99%);
-}
+/* Every animated tier replaces the whole wallpaper under one shade.
+   There is no interior edge between CSS and WebGL. */
+.ld-sky { opacity: 0; width: 100%; z-index: -3; }
 @media (prefers-reduced-motion: no-preference) {
   .ld-sky { transition: opacity .55s ease; }
   .ld-sky.is-live { opacity: 1; }

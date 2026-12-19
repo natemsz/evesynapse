@@ -19,7 +19,6 @@
     precision highp float;
     uniform sampler2D sky;
     uniform float phase, skyPhase, globe, dawn;
-    uniform vec4 crop;
     in vec2 pixel;
     out vec4 color;
     const vec2 size = vec2(2000., 1600.);
@@ -58,7 +57,7 @@
                       + .020 * cos(3. * t - pixel.y * .008 + edge * .016);
         light *= 1. + (current + .16 * dawn) * glow;
       }
-      color = vec4(light, smoothstep(0., 75., pixel.x - crop.x));
+      color = vec4(light, 1.);
     }`;
 
   var motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
@@ -69,7 +68,7 @@
 
   var names = ["static", "clever", "medium", "high"];
   var budgets = [0, 50, 1000 / 30, 1000 / 60];
-  var caps = [0, 520000, 1152000, 4200000];
+  var caps = [0, 520000, 1152000, 5760000];
   var tier = 0, locked = false, cautious = false;
   var visible = false, lost = false, failed = false, loading = false, painted = false;
   var battery, gl, sky, orbit, preparing = false;
@@ -120,14 +119,13 @@
   function resize() {
     var w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    var full = document.body.clientWidth;
-    var scale = Math.max(full / 2000, h / 1600);
+    var scale = Math.max(w / 2000, h / 1600);
     var limit = tier === 1 && cautious ? 280000 : caps[tier];
     density = Math.min(window.devicePixelRatio || 1, tier === 1 ? 1 : 2, Math.sqrt(limit / (w * h)));
     canvas.width = Math.round(w * density);
     canvas.height = Math.round(h * density);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    crop[0] = 2000 * 2 / 3 + (full / 3 - w) / scale;
+    crop[0] = (2000 - w / scale) * 2 / 3;
     crop[1] = (1600 - h / scale) / 2;
     crop[2] = w / scale;
     crop[3] = h / scale;
@@ -264,7 +262,7 @@
 
   function setup(image) {
     gl = canvas.getContext("webgl2", {
-      antialias: false, depth: false, premultipliedAlpha: false, powerPreference: "low-power"
+      antialias: false, depth: false, alpha: false, powerPreference: "low-power"
     });
     if (!gl || gl.isContextLost()) throw new Error("WebGL unavailable");
     var debug = gl.getExtension("WEBGL_debug_renderer_info");

@@ -103,18 +103,27 @@ const lightsVertex = projection + `
     } else {
       // Elliptical projected orbits. The far arc disappears behind
       // the disc. Integer winds close positions and tangents together.
-      float t = angle * point.z + point.x;
-      vec2 axis = vec2(-point.y, -point.w);
-      vec2 offset = axis * vec2(cos(t), sin(t));
-      p = center + offset;
-      heading = normalize(axis * vec2(-sin(t),cos(t))) * sign(point.z);
+      // Ships store signed turns. Satellites share a one-turn orbit
+      // and use this component for the inclination of their plane.
       bool ship = abs(point.z) > 1.;
-      if (ship) trail = high;
+      float t = angle * (ship ? point.z : 1.) + point.x;
+      vec2 axis = vec2(-point.y, -point.w);
+      // Spend longer on the visible arc, with a smooth periodic rate.
+      if (!ship) t -= .56 * sin(t);
+      vec2 offset = axis * vec2(cos(t), sin(t));
+      if (ship) {
+        heading = normalize(axis * vec2(-sin(t),cos(t))) * sign(point.z);
+        trail = high;
+      } else {
+        float c = cos(point.z), s = sin(point.z);
+        offset = mat2(c, s, -s, c) * offset;
+      }
+      p = center + offset;
       intensity = mix(1., smoothstep(905.,932.,length(offset)), smoothstep(-.1,.1,sin(t)));
-      intensity *= (.82 + .18 * dawn) * (ship ? 1. : .84);
-      size = 7. + 20. * trail;
+      intensity *= ship ? .82 + .18 * dawn : .91 + .09 * dawn;
+      size = ship ? 7. + 20. * trail : 8.5;
     }
-    intensity *= opacity * smoothstep(0., 95., p.x - crop.x);
+    intensity *= opacity;
     gl_PointSize = size * density;
     gl_Position = project(p);
   }`;
@@ -151,19 +160,31 @@ function strip(columns, rows, vertex) {
 
 function lights() {
   const data = [];
-  // Phase, orbit radius, turns per loop and projected minor axis.
-  for (let i = 0; i < 12; i++) {
-    const ship = i % 2;
-    data.push(i * 2.4 - .42, 942 + (i * 71) % 195,
-      ship ? (i % 3 ? 2 : -3) : 1, -(350 + (i * 139) % 530));
+  for (let i = 1; i < 12; i += 2) {
+    data.push(i * 2.4 - .42, 942 + (i * 71) % 195, i % 3 ? 2 : -3, -(350 + (i * 139) % 530));
   }
+
+  // Pairs and trios follow three inclined tracks. Small differences
+  // in spacing keep the groups legible without drawing orbit lines.
+  function satellites(inclination, radius, minor, phase, spacing) {
+    for (let group = 0; group < 4; group++) {
+      const lead = phase + group * Math.PI / 2;
+      for (const gap of spacing) {
+        data.push(lead + gap, radius, inclination, -minor);
+      }
+    }
+  }
+  satellites(.40, 1005, 350, -.15, [0, .096, .21]);
+  satellites(-.30, 1016, 355, -.45, [0, .125]);
+  satellites(-.075, 943, 438, -1.49, [0, .073, .156]);
+
   let seed = 49;
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   }
   for (let i = 0; i < 380; i++) {
-    data.push(620 + random() * 1380, random() * 1600, .24 + .63 * random(), i % 2 ? 1 : 3);
+    data.push(random() * 2000, random() * 1600, .24 + .63 * random(), i % 2 ? 1 : 3);
   }
   return new Float32Array(data);
 }

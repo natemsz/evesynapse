@@ -7,7 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v1.1.0.10] - 2026-12-19
+## [v1.1.0.11] - 2026-12-19
+
+Automated build of EveSynapse v1.1.0.11. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Cut remaining Postgres temp spill and show its 24-hour rate by @miko in #926
+* Ask for full screen before the popover fallback by @miko in #925
+* Drop the fitting stats panel border and draw damage sources as glyphs by @miko in #924
+
+## [v1.1.0.10]
 
 Automated build of EveSynapse v1.1.0.10. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
 If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).

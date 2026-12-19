@@ -301,9 +301,6 @@ body::after {
 .ld-tcard { padding: 18px; }
 .ld-tcard h3 { font-size: var(--fs-sm); margin-bottom: 5px; }
 .ld-tcard p { color: var(--ld-dim); font-size: var(--fs-lg); }
-.ld-tcard-wide { margin-top: 16px; display: flex; gap: 20px; align-items: baseline; flex-wrap: wrap; }
-.ld-tcard-wide h3 { margin: 0; white-space: nowrap; }
-.ld-tcard-wide p { margin: 0; flex: 1; min-width: min(260px, 100%); }
 
 .ld-heritage { text-align: center; padding: 70px 0 8px; }
 .ld-h-line { font-family: Rajdhani, sans-serif; font-size: clamp(var(--fs-3xl), 3vw, var(--fs-5xl)); font-weight: 500; letter-spacing: 0.02em; }
@@ -411,7 +408,8 @@ div.ld-gal-ambient > video, div.ld-gal-ambient > img { display: block; width: 10
   .ld-header .ld-btn { padding: 8px clamp(4px, 10cqi - 28px, 10px); font-size: var(--fs-sm); }
 }
 @media (max-width: 900px) {
-  .ld-trust, .ld-tools { grid-template-columns: 1fr; }
+  .ld-trust { grid-template-columns: 1fr 1fr; }
+  .ld-tools { grid-template-columns: 1fr; }
   .ld-styles { grid-template-columns: 1fr; }
   .ld-tm-grid { grid-template-columns: 1fr; }
   /* The planner card's three totals wrap as a left-aligned
@@ -423,6 +421,7 @@ div.ld-gal-ambient > video, div.ld-gal-ambient > img { display: block; width: 10
   /* At phone width the Tools menu is one column; this sits after
      the two-column rule above so it wins the cascade. */
   .ld-menu { grid-template-columns: 1fr; }
+  .ld-trust { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }

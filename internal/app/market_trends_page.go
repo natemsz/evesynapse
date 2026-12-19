@@ -345,6 +345,7 @@ type marketTrendChoice struct {
 }
 
 type marketTrendsView struct {
+	ActiveFilters []module.NavLink
 	RegionID      int64
 	RegionName    string
 	Picker        module.RegionPicker
@@ -505,6 +506,27 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		})
 	}
 
+	addFilter := func(key, label string) {
+		view.ActiveFilters = append(view.ActiveFilters, module.FilterResetLink("/market/trends/", q, key, label))
+	}
+	if view.MinISKParam != "auto" {
+		addFilter("minisk", "≥ "+view.MinISKLabel+"/day")
+	}
+	if view.MinTrades != defaultMoversMinTrades {
+		addFilter("mintrades", "Trades/day ≥ "+strconv.FormatInt(view.MinTrades, 10))
+	}
+	if view.Mode != "changes" {
+		if view.Signal != "" {
+			addFilter("signal", "Signal: "+view.Signal)
+		}
+		if view.MultiHub {
+			addFilter("hubs", "Multi-hub only")
+		}
+		if view.HideBuyDump {
+			addFilter("flow", "Buy-dump hidden")
+		}
+	}
+
 	href := func(mode string, period int) string {
 		s := "/market/trends/?region=" + strconv.FormatInt(view.RegionID, 10) +
 			"&mode=" + mode +
@@ -529,7 +551,7 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		{"volatile", "Most volatile"},
 		{"changes", "What changed"},
 	} {
-		view.Modes = append(view.Modes, marketTrendChoice{Label: m.label, Href: href(m.key, view.Period), Active: m.key == view.Mode})
+		view.Modes = append(view.Modes, marketTrendChoice{Value: m.key, Label: m.label, Href: href(m.key, view.Period), Active: m.key == view.Mode})
 		if m.key == view.Mode {
 			view.ModeLabel = m.label
 		}
@@ -556,7 +578,7 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		days  int
 		label string
 	}{{1, "1 day"}, {7, "7 days"}, {30, "30 days"}} {
-		view.Periods = append(view.Periods, marketTrendChoice{Label: p.label, Href: href(view.Mode, p.days), Active: p.days == view.Period})
+		view.Periods = append(view.Periods, marketTrendChoice{Value: strconv.Itoa(p.days), Label: p.label, Href: href(view.Mode, p.days), Active: p.days == view.Period})
 	}
 
 	if view.Mode == "changes" {
@@ -570,7 +592,7 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 			if k.key != "" {
 				h += "&kind=" + k.key
 			}
-			view.Kinds = append(view.Kinds, marketTrendChoice{Label: k.label, Href: h, Active: k.key == view.Kind})
+			view.Kinds = append(view.Kinds, marketTrendChoice{Value: k.key, Label: k.label, Href: h, Active: k.key == view.Kind})
 		}
 		view.HasData = true
 		page, _ := strconv.Atoi(get("page"))

@@ -9,7 +9,7 @@
 <div class="l-page">
 <div class="l-head l-root">
   <p class="l-head-sum">{{.RankSummary}}</p>
-  <div class="l-head-act">
+  <div class="l-head-act tr-switches">
     <div class="seg-row seg-row--end">
       <div class="seg-group">
         <span class="seg-label" id="tr-view-lbl">View</span>
@@ -34,14 +34,31 @@
 <div class="l-stack tr-controls l-root">
 <search>
 <form method="get" action="/market/trends/" class="l-panel l-focus tr-filters" aria-label="Market Trends filters" data-auto-submit>
-  <input type="hidden" name="mode" value="{{.Mode}}">
-  <input type="hidden" name="period" value="{{.Period}}">
-  {{if .Kind}}<input type="hidden" name="kind" value="{{.Kind}}">{{end}}
+  <div class="tr-pickers">
+    <label><span class="field-label">View</span>
+      <select name="mode">
+        {{range .Modes}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    {{if ne .Mode "volatile"}}
+    <label><span class="field-label">Window</span>
+      <select name="period">
+        {{range .Periods}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    {{else}}<input type="hidden" name="period" value="{{.Period}}">{{end}}
+  </div>
   <div class="region-pick"><span class="field-label">Region</span>{{template "regionselector" .Picker}}</div>
   <input type="hidden" name="region" value="{{.RegionID}}">
   <button class="btn btn-quiet filter-toggle" type="button" data-sheet-open="trends-filters" hidden>Filters</button>
   <div class="filter-fields" id="trends-filters" data-sheet data-sheet-title="Trend filters">
-    {{if ne .Mode "changes"}}
+    {{if eq .Mode "changes"}}
+    <label class="tr-kind"><small>Change</small>
+      <select name="kind">
+        {{range .Kinds}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    {{else}}
     <label><small>Rank by</small>
       <select name="sort">
         {{range .Sorts}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
@@ -70,6 +87,11 @@
     <div class="sheet-foot sheet-only"><button class="btn" type="submit">Show</button></div>
   </div>
   <button class="btn" type="submit">Show</button>
+  {{with .ActiveFilters}}
+  <nav class="fchips market-chips" aria-label="Active filters">
+    {{range .}}<a class="fchip" href="{{.Href}}" aria-label="Reset {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}
+  </nav>
+  {{end}}
 </form>
 </search>
 </div>
@@ -84,11 +106,8 @@
   <div class="l-pane-bar">
     <h2 class="l-pane-title">{{.RegionName}} <small>updated {{.Age}} · up to 100 items</small></h2>
     <span class="fchip tr-chip">{{.ModeLabel}}{{if ne .Mode "volatile"}}, {{.Period}} {{if eq .Period 1}}day{{else}}days{{end}}{{end}}</span>
-    <span class="fchip tr-chip">{{if eq .Sort "confirmed"}}Trend strength (<span class="tr-sym">σ</span>){{else}}{{.SortLabel}}{{end}}</span>
-    <span class="fchip tr-chip">ISK/day >= {{.MinISKLabel}} · Trades/day >= {{.MinTrades}}</span>
-    {{if .Signal}}<span class="fchip tr-chip">Signal: {{.Signal}}</span>{{end}}
-    {{if .MultiHub}}<span class="fchip tr-chip">Multi-hub only</span>{{end}}
-    {{if .HideBuyDump}}<span class="fchip tr-chip">Buy-dump hidden</span>{{end}}
+    {{if ne .Mode "volatile"}}<span class="fchip tr-chip">{{if eq .Sort "confirmed"}}Trend strength (<span class="tr-sym">σ</span>){{else}}{{.SortLabel}}{{end}}</span>{{end}}
+    {{if not .ActiveFilters}}<span class="fchip tr-chip">ISK/day >= {{.MinISKLabel}} · Trades/day >= {{.MinTrades}}</span>{{end}}
   </div>
   <details class="tr-key">
     <summary><span class="info-tip-dot" aria-hidden="true">i</span> How to read signals &amp; columns</summary>
@@ -122,7 +141,7 @@
   </details>
   {{if .Rows}}
   <div class="tw" tabindex="0" role="region" aria-label="Ranked market trends in {{.RegionName}}">
-  <table class="tr-table" data-rank="{{.RankCol}}">
+  <table class="tr-table market-cards" data-rank="{{.RankCol}}">
     <thead>
       <tr>
         <th class="mt-num tr-rankcell" title="Rank order">#</th>
@@ -271,7 +290,7 @@
   <div class="l-pane-bar">
     <h2 class="l-pane-title">{{.RegionName}} <small>{{.ChangesPerPage}} a page · changes are kept for 30 days</small></h2>
     <span class="fchip tr-chip">Last {{.Period}} {{if eq .Period 1}}day{{else}}days{{end}}</span>
-    <span class="fchip tr-chip">ISK traded/day >= {{.MinISKLabel}} · Trades/day >= {{.MinTrades}}</span>
+    {{if not .ActiveFilters}}<span class="fchip tr-chip">ISK traded/day >= {{.MinISKLabel}} · Trades/day >= {{.MinTrades}}</span>{{end}}
   </div>
 {{if .Changes}}
 <div class="tw" tabindex="0" role="region" aria-label="Market changes in {{.RegionName}}">

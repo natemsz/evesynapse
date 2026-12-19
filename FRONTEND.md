@@ -1174,6 +1174,18 @@ inside the group too. In a phone sheet, `data-auto-submit` waits
 for the submit button in `.sheet-foot.sheet-only`. Keep a submit
 outside for the primary fields and for use without JavaScript.
 
+For a removable filter chip, `module.FilterResetLink` builds a link
+from the page path, query, parameter name and visible label. It drops
+that filter, pagination, the selected row and export mode. Use the
+resolved filter values for the labels and keep default settings out
+of the chip list. Use `.fchips.market-chips` with `.fchip` links and
+an accessible reset label. See Spread Scanner and Trade Finder.
+
+A market ranking table opts into the shared card treatment with
+`.market-cards`. It applies when the table switches to `.cards-on`.
+Mark the item header with `.card-title`. The page sheet can give
+the key figure order -2 to place it just below the title.
+
 Labelled forms on phones (a `<label>` wrapping its caption and
 field) share rows two-up with the submit under them; the rule holds
 in a page's column layout too, where every field takes the full

@@ -7,10 +7,10 @@
 
 {{if .MarketScanner}}
 {{$s := .MarketScanner}}
-<div class="l-page">
+<div class="l-page mk-ranked">
 <div class="l-head l-root">
   {{with $s.Selector}}<div class="l-head-pick">{{template "charselectormulti" .}}</div>{{end}}
-  <p class="l-head-sum">Compare the highest buy and lowest sell orders at one station, after broker fees and sales tax.</p>
+  <p class="l-head-sum">Compare station spreads after broker fees and sales tax.</p>
   {{if $s.Rows}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">Export CSV</a></div>{{end}}
 </div>
 
@@ -41,6 +41,11 @@
     <div class="sheet-foot sheet-only"><button class="btn" type="submit">Scan</button></div>
   </div>
   <button class="btn" type="submit">Scan</button>
+  {{with $s.ActiveFilters}}
+  <nav class="fchips market-chips" aria-label="Active filters">
+    {{range .}}<a class="fchip" href="{{.Href}}" aria-label="Reset {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}
+  </nav>
+  {{end}}
 </form>
 
 {{if $s.HasData}}
@@ -53,7 +58,7 @@
   </div>
   {{if $s.Rows}}
   <div class="tw">
-  <table class="mk-table sc-table" data-rank="{{$s.RankCol}}">
+  <table class="mk-table sc-table market-cards" data-rank="{{$s.RankCol}}">
     <thead><tr>
       <th class="card-title">Item</th>
       {{if not $s.HubOnly}}<th>Station</th>{{end}}

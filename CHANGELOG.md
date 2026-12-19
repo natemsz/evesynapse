@@ -7,7 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v1.1.0.11] - 2026-12-19
+## [v1.1.1.0] - 2026-12-19
+
+Automated build of EveSynapse v1.1.1.0. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Price the whole ship in the assets search inspector by @miko in #931
+* Drop the Assets suggestion dropdown and land live search instantly by @miko in #930
+* Animate the landing page sunrise by @miko in #929
+* Close the public tools policy gaps and surface the missing tools on the landing page by @miko in #928
+* Use the site body font in the landing footer by @miko in #927
+
+## [v1.1.0.11]
 
 Automated build of EveSynapse v1.1.0.11. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
 If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).

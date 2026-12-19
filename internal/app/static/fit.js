@@ -3516,6 +3516,14 @@ if (typeof module !== "undefined" && module.exports) {
   // popovers of their own, so they still open over it. The button
   // lives in the re-rendered workbench, so its pressed state is
   // synced after every render.
+  // One mechanism at a time, API first: entering full screen hides
+  // every open popover that is not an ancestor of the full screen
+  // element, so showing the editor as a popover first and then
+  // asking for full screen leaves a closed popover wearing fit-full,
+  // which paints as a blank panel where the editor was (Samsung
+  // Internet, where the full screen request then fails or exits).
+  // The popover is only the fallback for a request that is missing,
+  // refused, or silently never lands.
   var fullViaAPI = false;
   function fullscreenElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
   function isFull() { return editor.classList.contains("fit-full"); }
@@ -3528,11 +3536,16 @@ if (typeof module !== "undefined" && module.exports) {
     });
   }
   function fullTopLayer(on) {
-    if (!editor.showPopover) return;
     if (on) {
-      if (!isFull()) return;
+      if (!isFull() || !editor.showPopover) return;
       editor.setAttribute("popover", "manual");
-      try { editor.showPopover(); } catch (e) { /* already showing */ }
+      try { editor.showPopover(); } catch (e) {
+        // Never leave a closed popover wearing fit-full: the author
+        // display overrides the closed popover's hiding, and the
+        // editor paints as a blank panel. Without the attribute the
+        // fixed fit-full box still covers the page.
+        editor.removeAttribute("popover");
+      }
     } else if (editor.hasAttribute("popover")) {
       try { editor.hidePopover(); } catch (e) { /* already hidden */ }
       editor.removeAttribute("popover");
@@ -3546,14 +3559,22 @@ if (typeof module !== "undefined" && module.exports) {
     syncFullButton();
     closeTip();
     if (on) {
-      fullTopLayer(true);
       var req = fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen;
-      if (!req) return;
+      if (!req) { fullTopLayer(true); return; }
       try {
         var pr = req.call(fsRoot);
-        if (pr && pr.then) pr.then(lockEscape, function () { /* top-layer popover stays active */ });
-        else lockEscape();
-      } catch (e) { /* top-layer popover stays active */ }
+        if (pr && pr.then) {
+          pr.then(lockEscape, function () { fullTopLayer(true); });
+        } else {
+          lockEscape();
+          // The prefixed call returns nothing and can fail without
+          // a word; if full screen never lands, fall back to the
+          // popover instead of leaving the fixed box in the page.
+          setTimeout(function () {
+            if (isFull() && fullscreenElement() !== fsRoot) fullTopLayer(true);
+          }, 600);
+        }
+      } catch (e) { fullTopLayer(true); }
     } else {
       fullTopLayer(false);
       unlockEscape();

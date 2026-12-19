@@ -1007,6 +1007,8 @@ select.flash { animation: fit-flash 0.7s ease-out; }
    it. Narrower, the editor scrolls as one page. */
 html.fit-full-open { overflow: hidden; }
 #fit-editor.fit-full {
+  /* The fixed box itself lives in style.css: framework page sheets
+     never position anything fixed (see ui_layout_test.go). */
   container: fiteditor / inline-size;
   display: flex;
   flex-direction: column;

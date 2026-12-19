@@ -676,6 +676,8 @@
    layer (map.js) places the frame; this sizes and dresses it. --- */
 html.map-full-open { overflow: hidden; }
 .map.map-full {
+  /* The fixed box itself lives in style.css: framework page sheets
+     never position anything fixed (see ui_layout_test.go). */
   inset: 0;
   width: auto;
   height: auto;

@@ -18,7 +18,7 @@
   var fragment = `#version 300 es
     precision highp float;
     uniform sampler2D sky;
-    uniform float phase, globe, dawn;
+    uniform float phase, skyPhase, globe, dawn;
     uniform vec4 crop;
     in vec2 pixel;
     out vec4 color;
@@ -49,17 +49,14 @@
         }
         vec3 surface = textureLod(sky, uv, 4.).rgb + detail;
         light = mix(light, surface, (1. - globe) * smoothstep(25., 85., edge) * smoothstep(645., 740., radius));
-      } else if (edge <= 25.) {
-        // Two periodic currents curl the gas along the limb. Protect
-        // the thin bright rim and the point where the sun breaks through.
-        float t = turn * phase;
-        float gas = smoothstep(12., 62., -edge) * (1. - smoothstep(240., 540., -edge));
-        gas *= smoothstep(10., 100., abs(pixel.y - 795.));
-        vec2 flow = vec2(sin(pixel.y * .023 + 3. * t), cos(pixel.x * .019 - 4. * t));
-        flow += .42 * vec2(cos(edge * .051 - 5. * t), sin(pixel.y * .044 + 6. * t));
-        light = textureLod(sky, uv + gas * flow * vec2(8., 13.) / size, 0.).rgb;
-        float glow = smoothstep(-140., 0., edge) * (1. - smoothstep(0., 25., edge));
-        light *= 1. + (.065 * sin(5. * t + pixel.y * .013) + .16 * dawn) * glow;
+      } else if (edge > -180. && edge <= 25.) {
+        // Move the light along the limb while clouds and stars stay
+        // registered to the wallpaper, even during the fast entry.
+        float t = turn * skyPhase;
+        float glow = smoothstep(-180., 0., edge) * (1. - smoothstep(0., 25., edge));
+        float current = .045 * sin(5. * t + pixel.y * .013)
+                      + .020 * cos(3. * t - pixel.y * .008 + edge * .016);
+        light *= 1. + (current + .16 * dawn) * glow;
       }
       color = vec4(light, smoothstep(0., 75., pixel.x - crop.x));
     }`;
@@ -137,13 +134,17 @@
     dirty = false;
   }
 
+  function loopPhase(time) {
+    return ((time % 120000) + 120000) % 120000 / 120000;
+  }
+
   function draw(time) {
     if (dirty) resize();
     // Integrate a linear speed boost analytically. The offset and its
     // derivative reach zero at the first idle frame, six seconds in.
     var entry = Math.max(0, 1 - time / 6000);
-    var clock = time - 6000 - 17500 * entry * entry;
-    var phase = ((clock % 120000) + 120000) % 120000 / 120000;
+    var idle = time - 6000;
+    var phase = loopPhase(idle - 17500 * entry * entry);
     var dawn = 4 * entry * (1 - entry);
     var fade = Math.max(0, Math.min(1, (time - transition) / 750));
     fade *= fade * (3 - 2 * fade);
@@ -152,6 +153,7 @@
     gl.useProgram(sky.handle);
     gl.uniform4fv(sky.crop, crop);
     gl.uniform1f(sky.phase, phase);
+    gl.uniform1f(sky.skyPhase, loopPhase(idle));
     gl.uniform1f(sky.globe, globe);
     gl.uniform1f(sky.dawn, dawn);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -270,7 +272,7 @@
     cautious = navigator.hardwareConcurrency <= 2 || navigator.deviceMemory <= 2 ||
       /swiftshader|llvmpipe|software/i.test(renderer);
     texture(image, 0);
-    sky = program(vertex, fragment, ["phase", "crop", "globe", "dawn"]);
+    sky = program(vertex, fragment, ["phase", "skyPhase", "crop", "globe", "dawn"]);
     canvas.hidden = false;
   }
 

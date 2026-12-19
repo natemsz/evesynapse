@@ -12,7 +12,8 @@
 :root {
   --k-shield: #5fc9e8; --k-armor: #e0a060; --k-structure: #b9b2a6; --k-bonus: #9fd8ff;
   --k-capacitor: #f2d04a; --k-targeting: #c79bff; --k-navigation: #7dc96f; --k-signature: var(--k-navigation); --k-weapon: #ff8a5c;
-  --k-drones: #8fd1c0; --k-fitting: #a9a39a; --k-miscellaneous: var(--muted);
+  --k-turret: var(--k-weapon); --k-drones: #8fd1c0; --k-fighter: #7ce4f0; --k-missile: var(--k-weapon);
+  --k-smartbomb: #ffb35c; --k-breacher: #a8e063; --k-bomb: #ff6b6b; --k-doomsday: #c792ea; --k-fitting: #a9a39a; --k-miscellaneous: var(--muted);
   --k-cpu: #6fb6e8; --k-powergrid: #f29a4a; --k-calibration: #d98ad0;
   --k-optimal: #c79bff; --k-falloff: #9c8ad8; --k-tracking: #b5e06f;
   --k-repair: var(--k-armor); --k-shieldboost: var(--k-shield);
@@ -24,7 +25,7 @@
 }
 .k-shield { --k: var(--k-shield); } .k-armor { --k: var(--k-armor); } .k-structure { --k: var(--k-structure); }
 .k-bonus { --k: var(--k-bonus); } .k-capacitor { --k: var(--k-capacitor); } .k-targeting { --k: var(--k-targeting); }
-.k-navigation { --k: var(--k-navigation); } .k-signature { --k: var(--k-signature); } .k-weapon { --k: var(--k-weapon); } .k-drones { --k: var(--k-drones); }
+.k-navigation { --k: var(--k-navigation); } .k-signature { --k: var(--k-signature); } .k-weapon { --k: var(--k-weapon); } .k-turret { --k: var(--k-turret); } .k-drones { --k: var(--k-drones); } .k-fighter { --k: var(--k-fighter); } .k-missile { --k: var(--k-missile); } .k-smartbomb { --k: var(--k-smartbomb); } .k-breacher { --k: var(--k-breacher); } .k-bomb { --k: var(--k-bomb); } .k-doomsday { --k: var(--k-doomsday); }
 .k-fitting { --k: var(--k-fitting); } .k-miscellaneous { --k: var(--k-miscellaneous); }
 .k-cpu { --k: var(--k-cpu); } .k-powergrid { --k: var(--k-powergrid); } .k-calibration { --k: var(--k-calibration); }
 .k-optimal { --k: var(--k-optimal); } .k-falloff { --k: var(--k-falloff); } .k-tracking { --k: var(--k-tracking); }

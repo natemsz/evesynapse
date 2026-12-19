@@ -37,12 +37,11 @@ the page sideways. */
 /* Below the three-column grid the bays take a full row of their own
    under the slots, as wide as them. */
 .fit-bays { flex: 1 1 100%; min-width: 0; }
+/* The stats column carries no panel of its own: the glance tiles
+   and the small panels inside it group themselves on the page. */
 .fit-stats {
   flex: 1 1 22rem;
   min-width: min(18rem, 100%);
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid color-mix(in srgb, var(--accent) 14%, transparent);
-  border-radius: var(--r-md);
   padding: 0.8rem 1rem;
 }
 .fit-stats > h4:first-child { margin-top: 0; color: var(--success); }
@@ -1343,8 +1342,6 @@ html.js .fit-win-drone:not(:popover-open) { visibility: visible; }
   .fw-anon > .l-cluster { flex: 0 0 auto; }
   .fw-anon > .fit-anonfits { flex: 1 1 100%; }
 }
-/* The stats column is a solid panel like the rest of the page. */
-.l-page .fit-stats { background: var(--surface-inset); border-color: var(--hairline); }
 
 /* --- My Loadouts --- */
 .lo { --l-gap: var(--space-3); }
@@ -2456,6 +2453,13 @@ span.fit-ftr-ab { cursor: default; }
 html:not(.js) .fit-panel-more { display: none; }
 .fit-gl-dmg { display: grid; gap: 0.3rem; margin: 0 0 0.6rem; }
 .fit-gl-dmg p { margin: 0; font-size: var(--fs-xs); color: var(--muted-2); }
+/* Where the damage comes from: one glyph per source with its
+   figures, numbers bright and units muted. */
+.fit-dmg-from { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.45rem; font-variant-numeric: tabular-nums; }
+.fit-dmg-src { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+.fit-dmg-src .fit-g { width: 0.95rem; height: 0.95rem; }
+.fit-dmg-src b { font-weight: var(--fw-num); color: var(--text-bright); }
+.fit-dmg-unit { color: var(--muted-2); }
 .fit-gl-dmg .fit-range-spark { margin-top: 0; }
 /* Damage by type under the chart, one line: glyph, share, DPS. */
 .fit-dmg-mix { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.4rem; font-variant-numeric: tabular-nums; }

@@ -243,7 +243,7 @@ var FitRange = (function () {
 
   function series() {
     var out = [{ label: "Total", reach: "", cls: "fr-total" }];
-    ax().groups.forEach(function (g, i) { out.push({ label: g.label, reach: g.reach, mix: g.mix, cls: "fr-s" + (i + 1) }); });
+    ax().groups.forEach(function (g, i) { out.push({ label: g.label, kind: g.kind, reach: g.reach, mix: g.mix, cls: "fr-s" + (i + 1) }); });
     return out;
   }
 
@@ -304,6 +304,11 @@ var FitRange = (function () {
         li.classList.toggle("is-off", isOff(i));
       }
       head.appendChild(lineKey(s.cls));
+      if (s.kind) {
+        var kg = svg("svg", { "class": "fit-g k-" + s.kind, viewBox: "0 0 16 16", "aria-hidden": "true" });
+        kg.appendChild(svg("use", { href: "#fg-" + s.kind }));
+        head.appendChild(kg);
+      }
       head.appendChild(el("span", "fit-range-name", i === 0 && !one ? "Total of the weapons on" : s.label));
       li.appendChild(head);
       if (s.reach) li.appendChild(el("small", null, s.reach));

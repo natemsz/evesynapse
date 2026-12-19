@@ -164,8 +164,12 @@ func TestFitSimulateStatsFragment(t *testing.T) {
 		"Fixture Frigate", "Fixture Blaster", "Fixture Charge S",
 		"Damage per second", "Powergrid", "Capacitor")
 	// Two blasters at 20 DPS each: the total must read 40.
-	// Only the sources that deal damage are listed under the tiles.
-	mustContain(t, "/fittings/simulate/", body, `<b data-fit-fig="dps">40</b>`, "turrets 40 DPS")
+	// Only the sources that deal damage are listed under the tiles,
+	// each as its glyph with the name in the title and for screen
+	// readers.
+	mustContain(t, "/fittings/simulate/", body, `<b data-fit-fig="dps">40</b>`,
+		`<span class="fit-dmg-src k-turret" title="Turrets">`,
+		`<span class="visually-hidden">Turrets </span><b>40</b> <span class="fit-dmg-unit">DPS</span>`)
 	// Within budget: no over-budget marker anywhere in the bars.
 	if strings.Contains(body, "fit-bar-row over") {
 		t.Errorf("in-budget fit is flagged over budget:\n%s", body)

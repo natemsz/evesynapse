@@ -1123,6 +1123,13 @@ func fitTipLinesInstance(res *fit.Result, snap *fit.Snapshot, typeID, itemID int
 			}
 			add("DPS", FitFmt1(dps), dpsClass)
 			add("Volley", FitFmt0(volley), volleyClass)
+			if snap != nil && snap.HasEffect(typeID, fit.EffectLauncherFitted) {
+				for i := range lines {
+					if lines[i].Label == "DPS" || lines[i].Label == "Volley" {
+						lines[i].Kind = itemsheet.KindMissile
+					}
+				}
+			}
 		}
 	}
 	if rng := eff[fit.AttrMaxRange]; rng > 0 {
@@ -1836,14 +1843,14 @@ type FitStatsView struct {
 	// editor can show what an edit moved and preview a candidate.
 	Figures string
 	// DamageFrom is where the damage comes from, only the sources
-	// that deal any ("missiles 33.1 DPS, 205 volley"); "" without
+	// that deal any, each drawn with its glyph; empty without
 	// damage. The EHP tile's second line is the layer that repairs
 	// the most per second, shield by default since every ship
 	// recharges it: TankRate is its rate ("49.1 HP/s"), TankGlyph its
 	// glyph name and TankName its name ("armor repair"), for the
 	// tooltip and screen readers. HullRepOn says the fit repairs its
 	// hull at all, so the row shows only then.
-	DamageFrom string
+	DamageFrom []FitDamageSource
 	// DamageMix is the damage by type, the four types in game order,
 	// only those the fit deals.
 	DamageMix []FitDamageShare
@@ -1851,6 +1858,17 @@ type FitStatsView struct {
 	TankGlyph string
 	TankName  string
 	HullRepOn bool
+}
+
+// FitDamageSource is one source of the fit's damage, drawn as its
+// glyph with the figures: Kind names the glyph and colour, Label is
+// its name for the tooltip and screen readers, DPS and Volley are
+// formatted figures, Volley "" when the source has none.
+type FitDamageSource struct {
+	Kind   string
+	Label  string
+	DPS    string
+	Volley string
 }
 
 // TankView is the Defense panel's layers in the shared full resist
@@ -3255,28 +3273,26 @@ func FitBuildStats(res *fit.Result) *FitStatsView {
 	st.MissileVolley = FitFmt1(res.MissileVolley)
 	st.DroneVolley = FitFmt1(res.DroneVolley)
 	st.TotalVolley = FitFmt1(res.Volley)
-	var from []string
 	for _, src := range []struct {
-		name        string
+		kind, name  string
 		dps, volley float64
 	}{
-		{"turrets", res.TurretDPS, res.TurretVolley},
-		{"missiles", res.MissileDPS, res.MissileVolley},
-		{"drones", res.DroneDPS, res.DroneVolley},
-		{"fighters", res.FighterDPS, res.FighterVolley},
-		{"smartbombs", res.SmartbombDPS, 0},
-		{"Breacher pods up to", res.BreacherDPS, 0},
+		{itemsheet.KindTurret, "Turrets", res.TurretDPS, res.TurretVolley},
+		{itemsheet.KindMissile, "Missiles", res.MissileDPS, res.MissileVolley},
+		{itemsheet.KindDrones, "Drones", res.DroneDPS, res.DroneVolley},
+		{itemsheet.KindFighter, "Fighters", res.FighterDPS, res.FighterVolley},
+		{itemsheet.KindSmartbomb, "Smartbombs", res.SmartbombDPS, 0},
+		{itemsheet.KindBreacher, "Breacher pods, up to", res.BreacherDPS, 0},
 	} {
 		if src.dps <= 0 {
 			continue
 		}
-		line := src.name + " " + FitFmt1(src.dps) + " DPS"
+		from := FitDamageSource{Kind: src.kind, Label: src.name, DPS: FitFmt1(src.dps)}
 		if src.volley > 0 {
-			line += ", " + FitFmt0(src.volley) + " volley"
+			from.Volley = FitFmt0(src.volley)
 		}
-		from = append(from, line)
+		st.DamageFrom = append(st.DamageFrom, from)
 	}
-	st.DamageFrom = strings.Join(from, " · ")
 	st.DamageMix = FitDamageShares(res.DPSByType)
 
 	if res.NeutDrainPerSec > 0 {

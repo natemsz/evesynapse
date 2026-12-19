@@ -3185,6 +3185,12 @@ type StatsCyclesHourly struct {
 	CharLanesMax       int32     `json:"char_lanes_max"`
 }
 
+type StatsDbMinute struct {
+	Minute    time.Time `json:"minute"`
+	TempBytes int64     `json:"temp_bytes"`
+	Deadlocks int64     `json:"deadlocks"`
+}
+
 type StatsDurationsHourly struct {
 	Hour       time.Time `json:"hour"`
 	RouteGroup string    `json:"route_group"`

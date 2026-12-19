@@ -145,6 +145,15 @@ func (q *Queries) DeleteStatsCyclesRolled(ctx context.Context, cutoff time.Time)
 	return err
 }
 
+const deleteStatsDBRolled = `-- name: DeleteStatsDBRolled :exec
+DELETE FROM stats_db_minute WHERE minute < $1::timestamptz
+`
+
+func (q *Queries) DeleteStatsDBRolled(ctx context.Context, cutoff time.Time) error {
+	_, err := q.db.Exec(ctx, deleteStatsDBRolled, cutoff)
+	return err
+}
+
 const deleteStatsDurationsRolled = `-- name: DeleteStatsDurationsRolled :exec
 DELETE FROM stats_durations_minute WHERE minute < $1::timestamptz
 `
@@ -206,6 +215,25 @@ DELETE FROM stats_usage_minute WHERE minute < $1::timestamptz
 func (q *Queries) DeleteStatsUsageRolled(ctx context.Context, cutoff time.Time) error {
 	_, err := q.db.Exec(ctx, deleteStatsUsageRolled, cutoff)
 	return err
+}
+
+const getStatsDBBaseline = `-- name: GetStatsDBBaseline :one
+SELECT minute, temp_bytes, deadlocks
+FROM stats_db_minute
+ORDER BY (minute <= $1::timestamptz) DESC,
+         CASE WHEN minute <= $1::timestamptz THEN minute END DESC,
+         minute ASC
+LIMIT 1
+`
+
+// The baseline sample for a delta window: the newest sample at or
+// before the cutoff, or the oldest sample held when the window is
+// younger than the cutoff.
+func (q *Queries) GetStatsDBBaseline(ctx context.Context, cutoff time.Time) (StatsDbMinute, error) {
+	row := q.db.QueryRow(ctx, getStatsDBBaseline, cutoff)
+	var i StatsDbMinute
+	err := row.Scan(&i.Minute, &i.TempBytes, &i.Deadlocks)
+	return i, err
 }
 
 const insertStatsBacklog = `-- name: InsertStatsBacklog :exec
@@ -2441,6 +2469,26 @@ func (q *Queries) StatsUsageTopRoutesMinutes(ctx context.Context, arg StatsUsage
 		return nil, err
 	}
 	return items, nil
+}
+
+const upsertStatsDB = `-- name: UpsertStatsDB :exec
+INSERT INTO stats_db_minute (minute, temp_bytes, deadlocks)
+VALUES ($1::timestamptz, $2, $3)
+ON CONFLICT (minute) DO UPDATE SET
+    temp_bytes = excluded.temp_bytes, deadlocks = excluded.deadlocks
+`
+
+type UpsertStatsDBParams struct {
+	Minute    time.Time `json:"minute"`
+	TempBytes int64     `json:"temp_bytes"`
+	Deadlocks int64     `json:"deadlocks"`
+}
+
+// The pg_stat_database cumulative counters, sampled each flush so
+// the admin System tab can show a 24-hour delta (schema 251).
+func (q *Queries) UpsertStatsDB(ctx context.Context, arg UpsertStatsDBParams) error {
+	_, err := q.db.Exec(ctx, upsertStatsDB, arg.Minute, arg.TempBytes, arg.Deadlocks)
+	return err
 }
 
 const upsertStatsDuration = `-- name: UpsertStatsDuration :exec

@@ -1080,6 +1080,14 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	if _, err := tx.Exec(ctx, "SET LOCAL statement_timeout = '120s'"); err != nil {
 		return res, err
 	}
+	// The trends and value-moves refreshes sort and hash the whole
+	// region on a full write; at the server work_mem the big regions
+	// spill tens of megabytes to temp files on every midnight and
+	// post-downtime sweep. The whole transaction gets the headroom,
+	// so every derived refresh in it stays in memory.
+	if _, err := tx.Exec(ctx, setLocalSweepSortMem); err != nil {
+		return res, fmt.Errorf("sweep work_mem: %w", err)
+	}
 	// The derived refreshes narrow to the written items with an
 	// optional type list (empty means all). A cached generic plan
 	// cannot see which, so it reads the whole region every sweep.
@@ -1300,9 +1308,6 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		// read stored rows in rank order with LIMIT only.
 		if extras {
 			moversAt = time.Now()
-			if _, err := tx.Exec(ctx, setLocalMoversSortMem); err != nil {
-				return res, fmt.Errorf("ranked movers work_mem: %w", err)
-			}
 			if err := refreshMarketMoversRankedTx(ctx, qtx, regionID, now); err != nil {
 				return res, fmt.Errorf("ranked movers: %w", err)
 			}
@@ -1619,6 +1624,11 @@ func storesHubExtras(regionID int64) bool {
 }
 
 const setLocalMoversSortMem = "SET LOCAL work_mem = '64MB'"
+
+// setLocalSweepSortMem is the region sweep transaction's sort and
+// hash headroom: the trends and value-moves refreshes spill 34 to
+// 46 MB temp files on the big regions at the server work_mem.
+const setLocalSweepSortMem = "SET LOCAL work_mem = '128MB'"
 
 // refreshMarketMoversRankedTx replaces one region's pre-ranked mover rows
 // inside an existing transaction (region sweeps or history refreshes).

@@ -730,6 +730,15 @@ func (app *Application) flushStats(ctx context.Context, t workerTiming) {
 	minute := now.Truncate(time.Minute)
 	host, hasHost := sampleHost()
 
+	// The pg_stat_database cumulative counters (schema 251): sampled
+	// each flush so the admin System tab can show a 24-hour delta.
+	// A failed sample skips the row rather than failing the flush.
+	var dbTempBytes, dbDeadlocks int64
+	dbSampled := app.pool.QueryRow(ctx, `
+		SELECT COALESCE(temp_bytes, 0), COALESCE(deadlocks, 0)
+		FROM pg_stat_database
+		WHERE datname = current_database()`).Scan(&dbTempBytes, &dbDeadlocks) == nil
+
 	// The cycle's backlog depths: the kinds a pass counts ride
 	// the recorder; the rest are counted here, once a cycle, from
 	// the tables that own them. A failed count skips its kind
@@ -825,6 +834,15 @@ func (app *Application) flushStats(ctx context.Context, t workerTiming) {
 			DiskReadBps: host.diskReadBps, DiskWriteBps: host.diskWriteBps,
 		}); err != nil {
 			logging.Errorf("stats: flush host: %v", err)
+			return
+		}
+	}
+
+	if dbSampled {
+		if err := q.UpsertStatsDB(ctx, db.UpsertStatsDBParams{
+			Minute: minute, TempBytes: dbTempBytes, Deadlocks: dbDeadlocks,
+		}); err != nil {
+			logging.Errorf("stats: flush db counters: %v", err)
 			return
 		}
 	}
@@ -948,7 +966,7 @@ func (app *Application) statsHousekeep(ctx context.Context, q *db.Queries, rec *
 	del := []func(context.Context, time.Time) error{
 		q.DeleteStatsRequestsRolled, q.DeleteStatsUsageRolled, q.DeleteStatsDurationsRolled, q.DeleteStatsESIRolled, q.DeleteStatsESIRoutesRolled,
 		q.DeleteStatsEventsRolled, q.DeleteStatsHostRolled, q.DeleteStatsCyclesRolled,
-		q.DeleteStatsCyclePhasesRolled, q.DeleteStatsBacklogsRolled,
+		q.DeleteStatsCyclePhasesRolled, q.DeleteStatsBacklogsRolled, q.DeleteStatsDBRolled,
 	}
 	for _, fn := range del {
 		if err := fn(ctx, rollCutoff); err != nil {

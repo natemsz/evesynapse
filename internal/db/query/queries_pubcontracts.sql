@@ -1870,25 +1870,23 @@ SELECT COALESCE(MAX(contract_id), 0)::bigint AS newest FROM pub_contracts;
 -- name: SearchAbyssalMarketplace :many
 -- Paginated browse over all stored rolled abyssal items (listed or off-market),
 -- joined with the cheapest currently-open public contract holding each item.
-SELECT
-    a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.family,
-    a.score, a.est_value, a.est_low, a.est_high, a.est_basis,
-    a.attributes, a.percentiles, a.derived_stats, a.last_seen_at,
-    COALESCE(t.name, '')::text AS item_name,
-    COALESCE(st.name, '')::text AS source_name,
-    COALESCE(mt.name, '')::text AS mutator_name,
-    COALESCE(oc.contract_id, 0)::bigint AS open_contract_id,
-    COALESCE(oc.eff_price, 0)::double precision AS open_price,
-    COALESCE(oc.contract_type, '')::text AS open_type,
-    COALESCE(oc.region_id, 0)::bigint AS open_region_id,
-    COALESCE(oc.is_bundle, false)::boolean AS open_bundle,
-    COALESCE(oc.is_barter, false)::boolean AS open_barter,
-    COALESCE(oc.barter_unpriced, false)::boolean AS open_barter_unpriced
-FROM abyssal_items a
-LEFT JOIN sde_types t ON t.type_id = a.type_id
-LEFT JOIN sde_types st ON st.type_id = a.source_type_id
-LEFT JOIN sde_types mt ON mt.type_id = a.mutator_type_id
-LEFT JOIN LATERAL (
+-- The page of item ids is picked first, in sort order, so the wide
+-- attributes, percentiles, and derived_stats JSONB never ride the
+-- sort into temp files; they join back for the page rows only.
+WITH picked AS MATERIALIZED (
+    SELECT
+        a.item_id,
+        COALESCE(oc.contract_id, 0)::bigint AS open_contract_id,
+        COALESCE(oc.eff_price, 0)::double precision AS open_price,
+        COALESCE(oc.contract_type, '')::text AS open_type,
+        COALESCE(oc.region_id, 0)::bigint AS open_region_id,
+        COALESCE(oc.is_bundle, false)::boolean AS open_bundle,
+        COALESCE(oc.is_barter, false)::boolean AS open_barter,
+        COALESCE(oc.barter_unpriced, false)::boolean AS open_barter_unpriced
+    FROM abyssal_items a
+    LEFT JOIN sde_types t ON t.type_id = a.type_id
+    LEFT JOIN sde_types st ON st.type_id = a.source_type_id
+    LEFT JOIN LATERAL (
     SELECT c.contract_id,
            (c.price + COALESCE(c.want_value, 0))::double precision AS eff_price,
            c.type AS contract_type,
@@ -1971,7 +1969,54 @@ ORDER BY
     a.est_value DESC NULLS LAST,
     a.item_id DESC
 LIMIT sqlc.arg(page_limit)::integer
-OFFSET sqlc.arg(page_offset)::integer;
+OFFSET sqlc.arg(page_offset)::integer
+)
+SELECT
+    a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.family,
+    a.score, a.est_value, a.est_low, a.est_high, a.est_basis,
+    a.attributes, a.percentiles, a.derived_stats, a.last_seen_at,
+    COALESCE(t.name, '')::text AS item_name,
+    COALESCE(st.name, '')::text AS source_name,
+    COALESCE(mt.name, '')::text AS mutator_name,
+    picked.open_contract_id,
+    picked.open_price,
+    picked.open_type,
+    picked.open_region_id,
+    picked.open_bundle,
+    picked.open_barter,
+    picked.open_barter_unpriced
+FROM picked
+JOIN abyssal_items a ON a.item_id = picked.item_id
+LEFT JOIN sde_types t ON t.type_id = a.type_id
+LEFT JOIN sde_types st ON st.type_id = a.source_type_id
+LEFT JOIN sde_types mt ON mt.type_id = a.mutator_type_id
+ORDER BY
+    CASE WHEN sqlc.arg(sort_by)::text = 'score' THEN a.score END DESC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'est_desc' THEN a.est_value END DESC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'price_asc' THEN (CASE WHEN picked.open_contract_id <> 0 AND NOT picked.open_bundle AND NOT picked.open_barter_unpriced AND picked.open_price > 0 THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN sqlc.arg(sort_by)::text = 'price_asc' THEN (CASE WHEN NOT picked.open_bundle AND NOT picked.open_barter_unpriced AND picked.open_price > 0 THEN picked.open_price END) END ASC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'deal' THEN (CASE WHEN picked.open_contract_id <> 0 AND NOT picked.open_bundle AND NOT picked.open_barter_unpriced AND picked.open_price > 0 AND a.est_value > 0 THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN sqlc.arg(sort_by)::text = 'deal' THEN (CASE WHEN NOT picked.open_bundle AND NOT picked.open_barter_unpriced AND picked.open_price > 0 AND a.est_value > 0 THEN picked.open_price / a.est_value END) END ASC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'derived_desc' AND sqlc.arg(derived_key)::text <> '' THEN (
+        SELECT CASE WHEN (ds ->> 'pct')::double precision >= 0 THEN (ds ->> 'pct')::double precision END
+        FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(a.derived_stats) = 'array' THEN a.derived_stats ELSE '[]'::jsonb END
+        ) AS ds
+        WHERE ds ->> 'key' = sqlc.arg(derived_key)::text
+        LIMIT 1
+    ) END DESC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'derived_desc' AND sqlc.arg(derived_key)::text <> '' THEN (
+        SELECT (ds ->> 'value')::double precision
+        FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(a.derived_stats) = 'array' THEN a.derived_stats ELSE '[]'::jsonb END
+        ) AS ds
+        WHERE ds ->> 'key' = sqlc.arg(derived_key)::text
+        LIMIT 1
+    ) END DESC NULLS LAST,
+    CASE WHEN sqlc.arg(sort_by)::text = 'newest' THEN a.last_seen_at END DESC NULLS LAST,
+    a.score DESC NULLS LAST,
+    a.est_value DESC NULLS LAST,
+    a.item_id DESC;
 
 -- name: CountAbyssalMarketplace :one
 SELECT COUNT(*)::bigint AS total

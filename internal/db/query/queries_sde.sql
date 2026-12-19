@@ -376,14 +376,21 @@ LIMIT @lim::bigint;
 -- match over the whole JSON fills the LIMIT window with rows
 -- that merely mention common keys and crowds out real name
 -- matches beyond it. The handler still re-checks the name
--- field for ranking before offering a row.
+-- field for ranking before offering a row. Ids are picked first
+-- so wide payloads never ride the sort into temp files.
 -- name: SearchPilotRecordsByName :many
-SELECT character_id, payload
-FROM pilot_records
-WHERE state = 'ready' AND payload != ''
-  AND strpos(lower(payload::jsonb -> 'profile' ->> 'name'), lower($1)) > 0
-ORDER BY character_id
-LIMIT 100;
+WITH picked AS MATERIALIZED (
+    SELECT character_id
+    FROM pilot_records
+    WHERE state = 'ready' AND payload != ''
+      AND strpos(lower(payload::jsonb -> 'profile' ->> 'name'), lower($1)) > 0
+    ORDER BY character_id
+    LIMIT 100
+)
+SELECT r.character_id, r.payload
+FROM picked
+JOIN pilot_records r ON r.character_id = picked.character_id
+ORDER BY r.character_id;
 
 -- Corporation-name search for the top banner and quick jump:
 -- same posture as the pilot search above, on the corporation's
@@ -391,21 +398,33 @@ LIMIT 100;
 -- wrapped record and a bare ESI corporation shared by a peer),
 -- so the name is read from whichever shape is present.
 -- name: SearchCorporationRecordsByName :many
-SELECT corporation_id, payload
-FROM corporation_records
-WHERE state = 'ready' AND payload != ''
-  AND strpos(lower(COALESCE(payload::jsonb -> 'corp' ->> 'name', payload::jsonb ->> 'name')), lower($1)) > 0
-ORDER BY corporation_id
-LIMIT 100;
+WITH picked AS MATERIALIZED (
+    SELECT corporation_id
+    FROM corporation_records
+    WHERE state = 'ready' AND payload != ''
+      AND strpos(lower(COALESCE(payload::jsonb -> 'corp' ->> 'name', payload::jsonb ->> 'name')), lower($1)) > 0
+    ORDER BY corporation_id
+    LIMIT 100
+)
+SELECT r.corporation_id, r.payload
+FROM picked
+JOIN corporation_records r ON r.corporation_id = picked.corporation_id
+ORDER BY r.corporation_id;
 
 -- Alliance-name search, same posture as the corporation one.
 -- name: SearchAllianceRecordsByName :many
-SELECT alliance_id, payload
-FROM alliance_records
-WHERE state = 'ready' AND payload != ''
-  AND strpos(lower(COALESCE(payload::jsonb -> 'alliance' ->> 'name', payload::jsonb ->> 'name')), lower($1)) > 0
-ORDER BY alliance_id
-LIMIT 100;
+WITH picked AS MATERIALIZED (
+    SELECT alliance_id
+    FROM alliance_records
+    WHERE state = 'ready' AND payload != ''
+      AND strpos(lower(COALESCE(payload::jsonb -> 'alliance' ->> 'name', payload::jsonb ->> 'name')), lower($1)) > 0
+    ORDER BY alliance_id
+    LIMIT 100
+)
+SELECT r.alliance_id, r.payload
+FROM picked
+JOIN alliance_records r ON r.alliance_id = picked.alliance_id
+ORDER BY r.alliance_id;
 
 -- ---------------------------------------------------------------------
 -- Search index extraction (search_index.go): whole-table reads a

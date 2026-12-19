@@ -17,8 +17,8 @@
     }`;
   var fragment = `#version 300 es
     precision highp float;
-    uniform sampler2D sky;
-    uniform float phase, skyPhase, globe, dawn;
+    uniform sampler2D sky, relief;
+    uniform float phase, skyPhase, detailMix, dawn;
     in vec2 pixel;
     out vec4 color;
     const vec2 size = vec2(2000., 1600.);
@@ -28,7 +28,14 @@
     // gradient. Only the detail travels with the surface.
     vec3 terrain(float longitude, float radius) {
       vec2 uv = vec2(2276. - radius * cos(longitude), pixel.y) / size;
-      return textureLod(sky, uv, 0.).rgb - textureLod(sky, uv, 4.).rgb;
+      vec3 detail = textureLod(sky, uv, 0.).rgb - textureLod(sky, uv, 4.).rgb;
+      // The native crop covers x = 1350..2000 in wallpaper pixels.
+      // Add only frequencies finer than the base image at this longitude.
+      if (detailMix > 0.) {
+        vec2 fine = vec2((uv.x * size.x - 1350.) / 650., uv.y);
+        detail += detailMix * (textureLod(relief, fine, 0.).rgb - textureLod(relief, fine, 1.68).rgb);
+      }
+      return detail;
     }
 
     void main() {
@@ -36,18 +43,21 @@
       float edge = 907. - length(delta);
       vec2 uv = pixel / size;
       vec3 light = textureLod(sky, uv, 0.).rgb;
-      if (edge > 25. && globe < 1.) {
+      if (edge > 25.) {
         // Orthographic projection. The visible patch supplies a band of
         // longitude with overlapping ends so the spin never reverses.
         float radius = sqrt(907. * 907. - delta.y * delta.y);
         float lon = acos(clamp(delta.x / radius, 0., 1.));
-        float band = mod(lon - .38 - phase * .64, .64);
-        vec3 detail = terrain(.38 + band, radius);
-        if (band < .12) {
-          detail = mix(terrain(1.02 + band, radius), detail, smoothstep(0., .12, band));
+        // At phase zero the main band maps back to the still image.
+        const float span = turn / 8.;
+        const float start = .28;
+        float band = mod(lon - start - phase * span, span);
+        vec3 detail = terrain(start + band, radius);
+        if (band < .08) {
+          detail = mix(terrain(start + span + band, radius), detail, smoothstep(0., .08, band));
         }
         vec3 surface = textureLod(sky, uv, 4.).rgb + detail;
-        light = mix(light, surface, (1. - globe) * smoothstep(25., 85., edge) * smoothstep(645., 740., radius));
+        light = mix(light, surface, smoothstep(25., 85., edge) * smoothstep(675., 750., radius));
       } else if (edge > -180. && edge <= 25.) {
         float t = turn * skyPhase;
         // Carry the warm upper plumes along the curve at idle speed.
@@ -84,7 +94,7 @@
   var frame = 0, start = 0, held = 0, last = 0, due = 0;
   var samples = 0, duration = 0, warm = 0;
   var crop = new Float32Array(4), density = 1, dirty = true;
-  var transition = 0, fromGlobe = 0, fromHigh = 0, globe = 0, high = 0;
+  var transition = 0, fromDetail = 0, fromHigh = 0, detailMix = 0, high = 0;
 
   function constrained() {
     return (connection && (connection.saveData || connection.metered ||
@@ -155,16 +165,16 @@
     var dawn = 4 * entry * (1 - entry);
     var fade = Math.max(0, Math.min(1, (time - transition) / 750));
     fade *= fade * (3 - 2 * fade);
-    globe = fromGlobe * (1 - fade) + (tier >= 2 ? fade : 0);
+    detailMix = fromDetail * (1 - fade) + (tier >= 2 ? fade : 0);
     high = fromHigh * (1 - fade) + (tier === 3 ? fade : 0);
     gl.useProgram(sky.handle);
     gl.uniform4fv(sky.crop, crop);
-    gl.uniform1f(sky.phase, phase);
+    gl.uniform1f(sky.phase, loopPhase(time));
     gl.uniform1f(sky.skyPhase, loopPhase(idle));
-    gl.uniform1f(sky.globe, globe);
+    gl.uniform1f(sky.detailMix, detailMix);
     gl.uniform1f(sky.dawn, dawn);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (globe > 0) orbit(crop, phase, globe, high, dawn, density);
+    if (detailMix > 0) orbit(crop, phase, detailMix, high, dawn, density);
   }
 
   function status() {
@@ -182,7 +192,7 @@
   }
 
   function select(next, time) {
-    fromGlobe = globe;
+    fromDetail = detailMix;
     fromHigh = high;
     transition = time;
     tier = next;
@@ -198,7 +208,7 @@
     select(next, time);
     if (!next) {
       held = time;
-      globe = high = 0;
+      detailMix = high = 0;
     }
   }
 
@@ -226,6 +236,8 @@
       if (window.scheduler && scheduler.yield) await scheduler.yield();
       if (!eligible() || context !== sky) return;
       orbit = module.createOrbit(gl, program);
+      gl.useProgram(sky.handle);
+      gl.uniform1i(sky.relief, 1);
       select(2, performance.now() - start);
     } catch (_) {
       if (context === sky) locked = true;
@@ -279,7 +291,7 @@
     cautious = navigator.hardwareConcurrency <= 2 || navigator.deviceMemory <= 2 ||
       /swiftshader|llvmpipe|software/i.test(renderer);
     texture(image, 0);
-    sky = program(vertex, fragment, ["phase", "skyPhase", "crop", "globe", "dawn"]);
+    sky = program(vertex, fragment, ["relief", "phase", "skyPhase", "crop", "detailMix", "dawn"]);
     canvas.hidden = false;
   }
 
@@ -332,7 +344,7 @@
     }
     if (!allowed && tier) {
       select(0, held);
-      globe = high = 0;
+      detailMix = high = 0;
     }
     if (active && painted && !sky && !loading) loadSky();
     if (active && sky && !frame && (tier || !locked)) {
@@ -357,7 +369,7 @@
     event.preventDefault();
     lost = true;
     sky = orbit = null;
-    globe = high = 0;
+    detailMix = high = 0;
     canvas.hidden = true;
     sync();
   });

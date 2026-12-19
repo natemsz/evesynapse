@@ -35,3 +35,43 @@ func TestDamageSourcesCarryGlyphKinds(t *testing.T) {
 		t.Errorf("no damage: DamageFrom = %+v, want empty", got)
 	}
 }
+
+// A launcher tooltip and its charge drawer figures wear the
+// missile glyph; the explosion radius keeps the signature glyph,
+// and the damage-at-range legend group for missiles carries the
+// missile kind.
+func TestMissileKindOnLauncherSurfaces(t *testing.T) {
+	const launcher, charge = 100, 200
+	key := fit.ChargeAttrKey(launcher, "", charge)
+	res := &fit.Result{
+		WeaponDPS:    map[string]float64{key: 633.3},
+		WeaponVolley: map[string]float64{key: 1070},
+		Weapons: []fit.WeaponReach{{
+			Kind: fit.ReachMissile, Count: 1,
+			TypeID: launcher,
+			DPS:    633.3, Range: 60000, ExplosionRadius: 140,
+		}},
+	}
+	snap := &fit.Snapshot{TypeEffects: map[int64][]int64{launcher: {fit.EffectLauncherFitted}}}
+	for _, line := range FitTipLinesCharge(res, snap, launcher, "", charge, map[int64]float64{}) {
+		if line.Label == "DPS" || line.Label == "Volley" {
+			if line.Kind != itemsheet.KindMissile {
+				t.Errorf("tooltip %s kind = %q, want %q", line.Label, line.Kind, itemsheet.KindMissile)
+			}
+		}
+	}
+	wantFigs := map[string]string{"DPS": itemsheet.KindMissile, "Flight range": itemsheet.KindMissile, "Explosion radius": itemsheet.KindSignature}
+	for _, fig := range FitChargeFigs(res, launcher, map[int64]bool{launcher: true}) {
+		if want, ok := wantFigs[fig.Label]; ok && fig.Kind != want {
+			t.Errorf("charge figure %s kind = %q, want %q", fig.Label, fig.Kind, want)
+		}
+		delete(wantFigs, fig.Label)
+	}
+	if len(wantFigs) != 0 {
+		t.Errorf("charge figures missing %v", wantFigs)
+	}
+	groups := fitRangeGroups(res.Weapons, func(int64) string { return "Heavy Missile Launcher" })
+	if len(groups) != 1 || groups[0].Kind != itemsheet.KindMissile {
+		t.Errorf("range groups = %+v, want one missile group", groups)
+	}
+}

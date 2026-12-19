@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"evesynapse/internal/fit"
+	"evesynapse/internal/itemsheet"
 )
 
 // fitRangeTarget is one of the damage-at-range chart's targets. A
@@ -57,6 +58,7 @@ type FitRangeData struct {
 // reaches.
 type FitRangeGroup struct {
 	Label string           `json:"label"`
+	Kind  string           `json:"kind,omitempty"` // the glyph and colour (itemsheet kinds)
 	Reach string           `json:"reach"`
 	Mix   []FitDamageShare `json:"mix,omitempty"`
 }
@@ -259,7 +261,7 @@ func fitRangeGroups(weapons []fit.WeaponReach, nameOf func(int64) string) []fitR
 		}
 		index[key] = len(groups)
 		counts[key] = w.Count
-		groups = append(groups, fitRangeGroup{Reach: fitReachNote(w), weapons: []fit.WeaponReach{w}})
+		groups = append(groups, fitRangeGroup{FitRangeGroup: FitRangeGroup{Kind: fitReachKind(w.Kind), Reach: fitReachNote(w)}, weapons: []fit.WeaponReach{w}})
 	}
 	for key, i := range index {
 		name := nameOf(groups[i].weapons[0].TypeID)
@@ -269,7 +271,7 @@ func fitRangeGroups(weapons []fit.WeaponReach, nameOf func(int64) string) []fitR
 		groups[i].Label = name
 	}
 	if len(groups) > fitRangeSeries {
-		other := fitRangeGroup{FitRangeGroup: FitRangeGroup{Label: "Other weapons", Reach: "Their lines summed"}}
+		other := fitRangeGroup{FitRangeGroup: FitRangeGroup{Label: "Other weapons", Kind: itemsheet.KindWeapon, Reach: "Their lines summed"}}
 		for _, g := range groups[fitRangeSeries-1:] {
 			other.weapons = append(other.weapons, g.weapons...)
 		}
@@ -283,6 +285,26 @@ func fitRangeGroups(weapons []fit.WeaponReach, nameOf func(int64) string) []fitR
 		groups[i].Mix = FitDamageShares(mix)
 	}
 	return groups
+}
+
+// fitReachKind is the unified glyph kind a weapon group wears in
+// the damage-at-range legend, the same kinds the damage-source
+// line uses.
+func fitReachKind(kind string) string {
+	switch kind {
+	case fit.ReachMissile:
+		return itemsheet.KindMissile
+	case fit.ReachDrone:
+		return itemsheet.KindDrones
+	case fit.ReachFighter:
+		return itemsheet.KindFighter
+	case fit.ReachSmartbomb:
+		return itemsheet.KindHeat
+	case fit.ReachBreacher:
+		return itemsheet.KindEwar
+	default:
+		return itemsheet.KindWeapon
+	}
 }
 
 // fitReachNote says in a few words how far a weapon group reaches.

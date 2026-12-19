@@ -323,7 +323,7 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
       {{if .Breacher}}<div><dt>Breacher pod</dt><dd>{{.Breacher}}</dd></div>{{end}}
       {{if .Bomb}}<div><dt>Bomb</dt><dd>{{.Bomb}}</dd></div>{{end}}
       {{if .Doomsday}}<div><dt>Doomsday</dt><dd>{{.Doomsday}}</dd></div>{{end}}
-      {{if .FighterSalvo}}<div><dt>Fighter missile salvo</dt><dd>{{.FighterSalvo}}</dd></div>{{end}}
+      {{if .FighterSalvo}}<div><dt class="k-missile">{{template "fit-g" "missile"}}Fighter missile salvo</dt><dd>{{.FighterSalvo}}</dd></div>{{end}}
       {{if .NeutDrain}}<div><dt>Neutralizer drain</dt><dd>{{.NeutDrain}}</dd></div>{{end}}
       {{if .NosDrain}}<div><dt>Nosferatu drain</dt><dd>{{.NosDrain}}</dd></div>{{end}}
     </dl>{{end}}

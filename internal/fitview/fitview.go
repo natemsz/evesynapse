@@ -1123,6 +1123,13 @@ func fitTipLinesInstance(res *fit.Result, snap *fit.Snapshot, typeID, itemID int
 			}
 			add("DPS", FitFmt1(dps), dpsClass)
 			add("Volley", FitFmt0(volley), volleyClass)
+			if snap != nil && snap.HasEffect(typeID, fit.EffectLauncherFitted) {
+				for i := range lines {
+					if lines[i].Label == "DPS" || lines[i].Label == "Volley" {
+						lines[i].Kind = itemsheet.KindMissile
+					}
+				}
+			}
 		}
 	}
 	if rng := eff[fit.AttrMaxRange]; rng > 0 {

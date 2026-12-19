@@ -20,3 +20,19 @@ func TestSignatureKindDiffersFromSpeed(t *testing.T) {
 		t.Errorf("category 21 kind = %q, want %q", got, KindSignature)
 	}
 }
+
+// Missile figures resolve to the missile kind through the shared
+// label and attribute tables, so every surface that renders a kind
+// draws the same glyph.
+func TestMissileKindFromLabelsAndAttributes(t *testing.T) {
+	for _, label := range []string{"Missiles", "Missile DPS", "Missile volley", "Missile range", "Missile Damage Bonus", "Siege Missile Damage"} {
+		if got := KindForLabel(label); got != KindMissile {
+			t.Errorf("KindForLabel(%s) = %q, want %q", label, got, KindMissile)
+		}
+	}
+	for _, name := range []string{"missileDamageMultiplier", "missileEMDmgBonus", "missileExplosiveDmgBonus", "missileKineticDmgBonus2", "missileThermalDmgBonus"} {
+		if got := KindForAttribute(name); got != KindMissile {
+			t.Errorf("KindForAttribute(%s) = %q, want %q", name, got, KindMissile)
+		}
+	}
+}

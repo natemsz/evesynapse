@@ -128,11 +128,18 @@ func FitChargeFigs(res *fit.Result, weaponID int64, weapons map[int64]bool) []Fi
 	fig := func(label, glyph, value string) FitChargeFig {
 		return FitChargeFig{Label: label, Value: value, Kind: itemsheet.KindForLabel(glyph)}
 	}
+	figKind := func(label, kind, value string) FitChargeFig {
+		return FitChargeFig{Label: label, Value: value, Kind: kind}
+	}
 	km := func(m float64) string { return FitVisualNum(m/1000) + " km" }
 	if w.Kind == fit.ReachBreacher {
 		dps = w.DPS // a cap per target, however many launchers
 	}
-	figs := []FitChargeFig{fig("DPS", "DPS", FitFmt1(dps))}
+	dpsGlyph := "DPS"
+	if w.Kind == fit.ReachMissile {
+		dpsGlyph = "Missiles"
+	}
+	figs := []FitChargeFig{fig("DPS", dpsGlyph, FitFmt1(dps))}
 	switch w.Kind {
 	case fit.ReachTurret:
 		figs = append(figs,
@@ -144,7 +151,7 @@ func FitChargeFigs(res *fit.Result, weaponID int64, weapons map[int64]bool) []Fi
 			fig("Explosion radius", "Signature", FitFmt0(w.ExplosionRadius)+" m"))
 	case fit.ReachMissile:
 		figs = append(figs,
-			fig("Flight range", "Optimal", km(w.Range)),
+			figKind("Flight range", itemsheet.KindMissile, km(w.Range)),
 			fig("Explosion radius", "Signature", FitFmt0(w.ExplosionRadius)+" m"))
 	case fit.ReachBreacher:
 		figs = append(figs, fig("Flight range", "Optimal", km(w.Range)))

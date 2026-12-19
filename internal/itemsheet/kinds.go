@@ -56,6 +56,8 @@ var Kinds = []string{
 // stat rows and tooltips) to its kind.
 var labelKinds = map[string]string{
 	"DPS": KindWeapon, "Volley": KindWeapon, "Rate of fire": KindWeapon, "Damage": KindWeapon,
+	"Missiles": KindMissile, "Missile DPS": KindMissile, "Missile volley": KindMissile,
+	"Missile range": KindMissile, "Missile Damage Bonus": KindMissile, "Siege Missile Damage": KindMissile,
 	"Optimal": KindOptimal, "Falloff": KindFalloff, "Tracking": KindTracking,
 	"Neuts": KindCapacitor, "Cap": KindCapacitor, "Capacitor": KindCapacitor, "Cap recharge": KindCapacitor,
 	"Armor HP": KindArmor, "Shield HP": KindShield, "Shield recharge": KindShield,
@@ -148,7 +150,10 @@ var attributeKinds = map[string]string{
 	"upgradeCapacity": KindCalibration,
 	// Bonuses that read as the figure they change.
 	"damageMultiplierBonus": KindWeapon, "speedMultiplier": KindWeapon, "rofBonus": KindWeapon,
-	"maxRangeBonus": KindOptimal, "rangeSkillBonus": KindOptimal, "empFieldRange": KindOptimal,
+	"missileDamageMultiplier": KindMissile, "missileEMDmgBonus": KindMissile,
+	"missileExplosiveDmgBonus": KindMissile, "missileKineticDmgBonus2": KindMissile,
+	"missileThermalDmgBonus": KindMissile,
+	"maxRangeBonus":          KindOptimal, "rangeSkillBonus": KindOptimal, "empFieldRange": KindOptimal,
 	"proximityRange": KindOptimal, "explosionDelayBonus": KindOptimal, "maxFlightTimeBonus": KindOptimal,
 	"missileVelocityBonus": KindOptimal,
 	"falloffBonus":         KindFalloff, "trackingSpeedBonus": KindTracking,

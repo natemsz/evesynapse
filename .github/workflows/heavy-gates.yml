@@ -125,6 +125,7 @@ jobs:
           internal/app/jstest/isk.test.js
           internal/app/jstest/chainmap.test.js
           internal/app/jstest/fullscreen.test.js
+          internal/app/jstest/landing.sky.test.js
       - name: Report the result to Forgejo
         if: always()
         continue-on-error: true

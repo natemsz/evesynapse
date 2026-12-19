@@ -12,16 +12,19 @@ import (
 // leaves the figure empty.
 func TestDamageSourcesCarryGlyphKinds(t *testing.T) {
 	st := FitBuildStats(&fit.Result{
+		TurretDPS: 412, TurretVolley: 1850,
 		MissileDPS: 633.3, MissileVolley: 1070,
 		DroneDPS: 60.1, DroneVolley: 240,
 		FighterDPS: 900, FighterVolley: 3000,
-		SmartbombDPS: 120,
+		SmartbombDPS: 120, BreacherDPS: 45,
 	})
 	want := []FitDamageSource{
+		{Kind: itemsheet.KindTurret, Label: "Turrets", DPS: "412", Volley: "1,850"},
 		{Kind: itemsheet.KindMissile, Label: "Missiles", DPS: "633.3", Volley: "1,070"},
 		{Kind: itemsheet.KindDrones, Label: "Drones", DPS: "60.1", Volley: "240"},
 		{Kind: itemsheet.KindFighter, Label: "Fighters", DPS: "900", Volley: "3,000"},
-		{Kind: itemsheet.KindHeat, Label: "Smartbombs", DPS: "120"},
+		{Kind: itemsheet.KindSmartbomb, Label: "Smartbombs", DPS: "120"},
+		{Kind: itemsheet.KindBreacher, Label: "Breacher pods, up to", DPS: "45"},
 	}
 	if len(st.DamageFrom) != len(want) {
 		t.Fatalf("DamageFrom = %+v, want %+v", st.DamageFrom, want)

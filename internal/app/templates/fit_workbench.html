@@ -320,9 +320,9 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
       {{with .DamageMix}}{{template "fit-dmg-mix" .}}{{end}}
     </div>{{end}}
     {{if or .NeutDrain .NosDrain .Breacher .Bomb .Doomsday .FighterSalvo}}<dl class="fit-kv fit-kv-drain">
-      {{if .Breacher}}<div><dt>Breacher pod</dt><dd>{{.Breacher}}</dd></div>{{end}}
-      {{if .Bomb}}<div><dt>Bomb</dt><dd>{{.Bomb}}</dd></div>{{end}}
-      {{if .Doomsday}}<div><dt>Doomsday</dt><dd>{{.Doomsday}}</dd></div>{{end}}
+      {{if .Breacher}}<div><dt class="k-breacher">{{template "fit-g" "breacher"}}Breacher pod</dt><dd>{{.Breacher}}</dd></div>{{end}}
+      {{if .Bomb}}<div><dt class="k-bomb">{{template "fit-g" "bomb"}}Bomb</dt><dd>{{.Bomb}}</dd></div>{{end}}
+      {{if .Doomsday}}<div><dt class="k-doomsday">{{template "fit-g" "doomsday"}}Doomsday</dt><dd>{{.Doomsday}}</dd></div>{{end}}
       {{if .FighterSalvo}}<div><dt class="k-missile">{{template "fit-g" "missile"}}Fighter missile salvo</dt><dd>{{.FighterSalvo}}</dd></div>{{end}}
       {{if .NeutDrain}}<div><dt>Neutralizer drain</dt><dd>{{.NeutDrain}}</dd></div>{{end}}
       {{if .NosDrain}}<div><dt>Nosferatu drain</dt><dd>{{.NosDrain}}</dd></div>{{end}}

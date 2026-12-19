@@ -22,9 +22,14 @@ const (
 	KindNavigation    = "navigation"
 	KindSignature     = "signature"
 	KindWeapon        = "weapon"
+	KindTurret        = "turret"
 	KindDrones        = "drones"
 	KindFighter       = "fighter"
 	KindMissile       = "missile"
+	KindSmartbomb     = "smartbomb"
+	KindBreacher      = "breacher"
+	KindBomb          = "bomb"
+	KindDoomsday      = "doomsday"
 	KindFitting       = "fitting"
 	KindCPU           = "cpu"
 	KindPowergrid     = "powergrid"
@@ -46,7 +51,7 @@ const (
 // Kinds lists every kind, in the order base.html defines its glyphs.
 var Kinds = []string{
 	KindShield, KindArmor, KindStructure, KindBonus, KindShieldBoost, KindRepair,
-	KindCapacitor, KindTargeting, KindNavigation, KindSignature, KindWeapon, KindDrones, KindFighter, KindMissile, KindFitting,
+	KindCapacitor, KindTargeting, KindNavigation, KindSignature, KindWeapon, KindTurret, KindDrones, KindFighter, KindMissile, KindSmartbomb, KindBreacher, KindBomb, KindDoomsday, KindFitting,
 	KindCPU, KindPowergrid, KindCalibration, KindOptimal, KindFalloff, KindTracking,
 	KindTime, KindHeat, KindSkill, KindEwar, KindCharge, KindMeta, KindRestrict, KindMining,
 	KindMiscellaneous,
@@ -58,6 +63,9 @@ var labelKinds = map[string]string{
 	"DPS": KindWeapon, "Volley": KindWeapon, "Rate of fire": KindWeapon, "Damage": KindWeapon,
 	"Missiles": KindMissile, "Missile DPS": KindMissile, "Missile volley": KindMissile,
 	"Missile range": KindMissile, "Missile Damage Bonus": KindMissile, "Siege Missile Damage": KindMissile,
+	"Turret DPS": KindTurret, "Turret volley": KindTurret,
+	"Smartbombs": KindSmartbomb, "Breacher pod": KindBreacher, "Breacher pods": KindBreacher,
+	"Bomb": KindBomb, "Doomsday": KindDoomsday,
 	"Optimal": KindOptimal, "Falloff": KindFalloff, "Tracking": KindTracking,
 	"Neuts": KindCapacitor, "Cap": KindCapacitor, "Capacitor": KindCapacitor, "Cap recharge": KindCapacitor,
 	"Armor HP": KindArmor, "Shield HP": KindShield, "Shield recharge": KindShield,
@@ -74,7 +82,7 @@ var labelKinds = map[string]string{
 	"Armor HP per PG": KindArmor, "Resist factor per CPU": KindArmor,
 	"Drone dmg per CPU": KindDrones, "DPS multiplier": KindWeapon, "DPS mult per CPU": KindWeapon, "DPS gain per CPU": KindWeapon, "Nosferatu drain/s": KindCapacitor,
 	"Neut/s x range": KindEwar, "Web control index": KindEwar,
-	"Siege rep bonus mult": KindRepair, "Smartbomb dmg per GJ": KindWeapon,
+	"Siege rep bonus mult": KindRepair, "Smartbomb dmg per GJ": KindSmartbomb,
 	"Speed bonus per sig": KindNavigation,
 }
 

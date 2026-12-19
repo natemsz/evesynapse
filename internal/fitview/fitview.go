@@ -3277,12 +3277,12 @@ func FitBuildStats(res *fit.Result) *FitStatsView {
 		kind, name  string
 		dps, volley float64
 	}{
-		{itemsheet.KindWeapon, "Turrets", res.TurretDPS, res.TurretVolley},
+		{itemsheet.KindTurret, "Turrets", res.TurretDPS, res.TurretVolley},
 		{itemsheet.KindMissile, "Missiles", res.MissileDPS, res.MissileVolley},
 		{itemsheet.KindDrones, "Drones", res.DroneDPS, res.DroneVolley},
 		{itemsheet.KindFighter, "Fighters", res.FighterDPS, res.FighterVolley},
-		{itemsheet.KindHeat, "Smartbombs", res.SmartbombDPS, 0},
-		{itemsheet.KindEwar, "Breacher pods, up to", res.BreacherDPS, 0},
+		{itemsheet.KindSmartbomb, "Smartbombs", res.SmartbombDPS, 0},
+		{itemsheet.KindBreacher, "Breacher pods, up to", res.BreacherDPS, 0},
 	} {
 		if src.dps <= 0 {
 			continue

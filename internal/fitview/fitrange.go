@@ -299,11 +299,13 @@ func fitReachKind(kind string) string {
 	case fit.ReachFighter:
 		return itemsheet.KindFighter
 	case fit.ReachSmartbomb:
-		return itemsheet.KindHeat
+		return itemsheet.KindSmartbomb
 	case fit.ReachBreacher:
-		return itemsheet.KindEwar
+		return itemsheet.KindBreacher
+	case fit.ReachSentry:
+		return itemsheet.KindDrones
 	default:
-		return itemsheet.KindWeapon
+		return itemsheet.KindTurret
 	}
 }
 

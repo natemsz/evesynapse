@@ -1002,3 +1002,32 @@ tbody tr[data-row-sel] { cursor: pointer; }
   .page-body:has(> .l-page > .l-console) { padding-left: 0; padding-right: 0; border-left: 0; border-right: 0; border-radius: 0; margin-left: 0; margin-right: 0; }
   .page-body:has(> .l-page > .l-console) .l-page > :not(.l-console) { margin-left: var(--space-4); margin-right: var(--space-4); }
 }
+
+/* Market rankings share a card frame. Each table promotes its own key figure. */
+#main-content .market-cards.cards-on > tbody > tr:not([hidden]) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: var(--space-3);
+  margin-bottom: var(--space-2);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--r-lg);
+  background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 6%, transparent), transparent 58%), var(--panel);
+}
+#main-content .market-cards.cards-on > tbody > tr > td.card-title {
+  order: -3;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--hairline);
+}
+.market-chips .fchip {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  min-height: var(--tap); max-width: 100%; overflow-wrap: anywhere;
+  background: var(--surface-inset); border-color: var(--glass-edge);
+}
+.market-chips .fchip span { color: var(--accent); font-size: var(--fs-lg); }
+.market-chips .fchip:is(:hover, :focus-visible),
+#main-content .market-cards.cards-on tr[data-row-sel]:is(:focus-within, .yours) {
+  border-color: var(--accent);
+}
+.market-chips .fchip:active { background: var(--row-hover); }
+@media (hover: hover) {
+  #main-content .market-cards.cards-on tr[data-row-sel]:hover { border-color: var(--accent); }
+}

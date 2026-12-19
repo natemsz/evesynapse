@@ -13,6 +13,8 @@
   .seg[aria-labelledby="tr-view-lbl"] > a:nth-child(n+3) { border-top: 1px solid var(--box-edge); }
 }
 
+.tr-pickers, .tr-filters .filter-fields > label.tr-kind { display: none; }
+
 .tr .l-panes { --l-insp: 21rem; }
 
 .tr-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); padding: var(--space-3); }
@@ -144,3 +146,16 @@
 /* Signal badge (.tr-sig) lives in market.css so market item KPIs and
    /market/trends/ share one definition. */
 .tr-sigcol { white-space: nowrap; }
+
+.tr-filters .market-chips { flex: 1 1 100%; }
+#main-content .tr-table.cards-on[data-rank="sigma"] td.tr-sigma,
+#main-content .tr-table.cards-on[data-rank="swing"] td.tr-swing,
+#main-content .tr-table.cards-on[data-rank="chg1"] td.tr-chg1,
+#main-content .tr-table.cards-on[data-rank="chg7"] td.tr-chg7,
+#main-content .tr-table.cards-on[data-rank="chg30"] td.tr-chg30,
+#main-content .tr-table.cards-on[data-rank="iskmove"] td.tr-iskmove {
+  order: -2; grid-column: 1 / -1;
+  display: flex; align-items: baseline; justify-content: space-between;
+  flex-wrap: wrap; gap: var(--space-1);
+  font-size: var(--fs-lg); font-weight: var(--fw-num);
+}

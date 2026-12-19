@@ -99,6 +99,7 @@ type scannerRow struct {
 
 // scannerView is the /market/scanner/ page body.
 type scannerView struct {
+	ActiveFilters []module.NavLink
 	RegionID      int64
 	RegionName    string
 	Picker        module.RegionPicker
@@ -246,6 +247,31 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 		view.HubStation = app.deps.StationRef(ctx, map[int64]module.PlaceRef{}, id).Name
 		view.HubOnly = module.QueryValue(q, "hub") != "0"
 	}
+	addFilter := func(key, label string) {
+		view.ActiveFilters = append(view.ActiveFilters, module.FilterResetLink("/market/scanner/", q, key, label))
+	}
+	if minSpread != defaultMinSpread {
+		addFilter("minspread", "Spread ≥ "+view.MinSpread+"%")
+	}
+	if minTrades != markethistory.DefaultMinTrades {
+		addFilter("mintrades", fmt.Sprintf("Trades/day ≥ %d", minTrades))
+	}
+	if view.hubStationID != 0 && !view.HubOnly {
+		addFilter("hub", "All stations")
+	}
+	if minVolume > 0 {
+		addFilter("minvol", fmt.Sprintf("Sold/day ≥ %d", minVolume))
+	}
+	for _, choice := range view.MinISKChoices {
+		if choice.Active && choice.Value != "auto" {
+			if choice.Value == "0" {
+				addFilter("minisk", "No ISK minimum")
+			} else {
+				addFilter("minisk", "≥ "+choice.Label+"/day")
+			}
+		}
+	}
+
 	// The pricer resolves the viewer once for the render: the
 	// scope control above the list, and the per-station rates
 	// below. Anonymous readers get perfect skills and relations.

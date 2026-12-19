@@ -169,6 +169,7 @@ type tradefinderPendingRow struct {
 
 // tradefinderView is the /market/tradefinder/ page body.
 type tradefinderView struct {
+	ActiveFilters []module.NavLink
 	OriginID      int64
 	OriginName    string
 	DestID        int64
@@ -368,6 +369,31 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 		FloorText:     humanize.ISKCompact(float64(markethistory.DefaultMinISK(destID))) + " ISK and " + strconv.FormatInt(markethistory.DefaultMinTrades, 10) + " trades",
 		Scope:         module.QueryValue(q, "scope"),
 	}
+	addFilter := func(key, label string) {
+		view.ActiveFilters = append(view.ActiveFilters, module.FilterResetLink("/market/tradefinder/", q, key, label))
+	}
+	if minMargin != defaultTradefinderMinMarginPct {
+		addFilter("minmargin", "Margin ≥ "+view.MinMargin+"%")
+	}
+	if instant {
+		addFilter("sale", "Instant sale")
+	}
+	if includeLowball {
+		addFilter("lowball", "Long shots")
+	}
+	if minVolume > 0 {
+		addFilter("minvol", fmt.Sprintf("Sold/day ≥ %d", minVolume))
+	}
+	for _, choice := range view.MinISKChoices {
+		if choice.Active && choice.Value != "auto" {
+			if choice.Value == "0" {
+				addFilter("minisk", "No ISK minimum")
+			} else {
+				addFilter("minisk", "≥ "+choice.Label+"/day")
+			}
+		}
+	}
+
 	// The pricer resolves the viewer once for the render: the
 	// scope control above the list, and the per-leg rates below.
 	// Anonymous readers get perfect skills and relations.

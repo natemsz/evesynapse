@@ -7,10 +7,10 @@
 
 {{if .MarketTradefinder}}
 {{$s := .MarketTradefinder}}
-<div class="l-page">
+<div class="l-page mk-ranked">
 <div class="l-head l-root">
   {{with $s.Selector}}<div class="l-head-pick">{{template "charselectormulti" .}}</div>{{end}}
-  <p class="l-head-sum">Buy at the lowest sell price in one region, then list or sell immediately in another.</p>
+  <p class="l-head-sum">Buy in one region, then list or sell immediately in another.</p>
   {{if and $s.HasData $s.Rows (not $s.SameRegion)}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">Export CSV</a></div>{{end}}
 </div>
 
@@ -46,6 +46,11 @@
     <div class="sheet-foot sheet-only"><button class="btn" type="submit">Find routes</button></div>
   </div>
   <button class="btn" type="submit">Find routes</button>
+  {{with $s.ActiveFilters}}
+  <nav class="fchips market-chips" aria-label="Active filters">
+    {{range .}}<a class="fchip" href="{{.Href}}" aria-label="Reset {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}
+  </nav>
+  {{end}}
 </form>
 
 {{if $s.HasData}}
@@ -56,7 +61,7 @@
   <div class="mk-bar"><h2 class="mk-title">{{$s.OriginName}} to {{$s.DestName}} <small>{{$s.OriginName}} {{$s.OriginAsOf}} · {{$s.DestName}} {{$s.DestAsOf}} · Figures older than 3 days are left out. Up to 100 routes, ranked by {{$s.SortLabel}}.</small></h2></div>
   {{if $s.Rows}}
   <div class="tw">
-  <table class="mk-table" data-rank="{{$s.RankCol}}">
+  <table class="mk-table market-cards" data-rank="{{$s.RankCol}}">
     <thead><tr>
       <th class="card-title">Item</th>
       <th class="mt-num">Buy in {{$s.OriginName}}</th>

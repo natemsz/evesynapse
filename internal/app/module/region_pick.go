@@ -32,3 +32,18 @@ func RegionQueryHref(path string, query url.Values, param string) func(regionID 
 		return path + "?" + v.Encode()
 	}
 }
+
+// FilterResetLink removes one applied filter and returns to the first
+// page of results. Row ranks belong to the old result set.
+func FilterResetLink(path string, query url.Values, param, label string) NavLink {
+	q := make(url.Values, len(query))
+	for k, values := range query {
+		if k != param && k != "pick" && k != "page" && k != "format" {
+			q[k] = values
+		}
+	}
+	if encoded := q.Encode(); encoded != "" {
+		path += "?" + encoded
+	}
+	return NavLink{Href: path, Label: label}
+}

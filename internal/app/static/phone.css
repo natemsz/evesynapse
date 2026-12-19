@@ -281,6 +281,20 @@
   .page-body:has(.as-sheet.open) { -webkit-backdrop-filter: none; backdrop-filter: none; }
   [data-sheet-open][hidden] { display: none; }
   #main-content form .filter-fields:not(.as-sheet) { display: contents; }
+  /* Trends keeps the two frequent choices together. The drawer
+     handles change type and the other secondary filters. */
+  .l-head .tr-switches { display: none; }
+  .tr-filters .tr-pickers {
+    display: flex; flex: 1 1 100%; gap: var(--space-3); min-width: 0;
+  }
+  .tr-pickers label {
+    display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; flex: 1;
+  }
+  .tr-pickers label:first-child { flex-grow: 1.35; }
+  .tr-pickers select { width: 100%; min-height: var(--tap); }
+  .tr-filters .filter-fields > label.tr-kind:has(select) { display: flex; }
+  .tr-filters:has(> .as-sheet) > button[type="submit"] { display: none; }
+
   .btn.filter-toggle {
     align-items: center; justify-content: center; gap: var(--space-2);
     border-color: var(--glass-edge);

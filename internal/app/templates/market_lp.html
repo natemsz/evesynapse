@@ -84,12 +84,12 @@
   <div class="l-pane-bar">
     <h2 class="l-pane-title">Offers worth your LP <small>{{len .Rows}} shown</small></h2>
   </div>
-  {{if .Chips}}<div class="fchips lp-chips" role="group" aria-label="Active filters">
-    {{range .Chips}}<a class="fchip lp-chip" href="{{.Href}}" title="Remove this filter">{{.Label}} <span aria-hidden="true">&#10005;</span></a>{{end}}
+  {{if .Chips}}<div class="fchips lp-chips market-chips" role="group" aria-label="Active filters">
+    {{range .Chips}}<a class="fchip lp-chip" href="{{.Href}}" aria-label="Reset {{.Label}}">{{.Label}} <span aria-hidden="true">&#10005;</span></a>{{end}}
   </div>{{end}}
   {{if .Rows}}
   <div class="tw">
-  <table class="lp-table">
+  <table class="lp-table market-cards">
     <thead><tr><th class="card-title">Item</th><th>Store</th><th class="mt-num">Qty</th><th class="mt-num">LP</th><th class="mt-num">ISK</th><th class="opt">Also needs</th><th class="mt-num">Worth</th><th class="mt-num">ISK per LP</th><th class="mt-num">Sold per day</th></tr></thead>
     <tbody>
     {{range .Rows}}

@@ -9,6 +9,8 @@
 {{$h := .}}
 <div class="l-page hm">
 <form method="get" action="/market/heatmap/" class="l-panel l-focus hm-controls l-root">
+  <button class="btn btn-quiet filter-toggle" type="button" data-sheet-open="heatmap-filters" hidden>Filters</button>
+  <div class="filter-fields" id="heatmap-filters" data-sheet data-sheet-title="Sector filters">
   <div class="region-pick"><span class="field-label">Region</span>{{template "regionselector" $h.Picker}}</div>
   <input type="hidden" name="region" value="{{$h.RegionID}}">
   {{if ne $h.Color "7d"}}<input type="hidden" name="color" value="{{$h.Color}}">{{end}}
@@ -22,6 +24,8 @@
   <div class="hm-group"><span class="field-label">Preset</span><nav class="hm-seg" aria-label="Preset">{{range $h.Presets}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav></div>
   <label class="hm-search"><span class="field-label">Filter</span><input type="search" name="q" value="{{$h.Query}}" placeholder="Item or sector, e.g. Isogen, Moon" data-hm-filter data-table-filter="hm-table" data-row-class="hm-row" autocomplete="off"></label>
   <button class="btn btn-quiet hm-go" type="submit">Filter</button>
+    <div class="sheet-foot sheet-only"><button class="btn" type="submit">Apply</button></div>
+  </div>
 </form>
 
 {{if $h.SettingsOpen}}<section class="l-panel hm-settings-inline" aria-labelledby="hm-settings-inline-title"><h2 id="hm-settings-inline-title">Map settings</h2>{{template "hm-settings-form" $h}}</section>{{end}}

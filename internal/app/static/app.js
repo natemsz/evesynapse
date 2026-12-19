@@ -4450,7 +4450,7 @@
   // would otherwise pull the category back.
   document.addEventListener("change", function (ev) {
     var control = ev.target && ev.target.closest ? ev.target.closest("[data-autosubmit]") : null;
-    if (!control || !control.form) return;
+    if (!control || !control.form || control.closest(".filter-fields.as-sheet")) return;
     if (control.name === "category" && control.form.elements.group) {
       control.form.elements.group.value = "";
     }

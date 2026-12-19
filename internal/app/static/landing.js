@@ -1,9 +1,185 @@
-// The landing page's script: the public-tools modal, the
-// Tools drop-down menu, and the back-to-top button. Every
-// section works with the script off: the modal's links are
-// plain anchors in the markup, and the menu's links are the
-// same anchors one hover or tap away, so the script only
-// moves state between shapes the page already holds.
+// The landing is a standalone document. The CSS wallpaper is always
+// present, including while this optional WebGL layer starts or stops.
+(function () {
+  var canvas = document.querySelector(".ld-sky");
+  var control = document.querySelector(".ld-motion");
+  if (!canvas || !control || !window.IntersectionObserver || !window.ResizeObserver ||
+      !window.matchMedia || !window.WebGL2RenderingContext ||
+      (navigator.connection && navigator.connection.saveData)) return;
+
+  var lowPower = navigator.hardwareConcurrency <= 2 || navigator.deviceMemory <= 2;
+  var motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
+  if (!motion.addEventListener) return;
+
+  // Project only the visible crop into the original image coordinates.
+  var vertex = `#version 300 es
+    uniform vec4 crop;
+    out vec2 pixel;
+    void main() {
+      vec2 v = vec2(gl_VertexID == 1 ? 2. : 0., gl_VertexID == 2 ? 2. : 0.);
+      pixel = crop.xy + vec2(v.x, 1. - v.y) * crop.zw;
+      gl_Position = vec4(2. * v - 1., 0., 1.);
+    }`;
+  var fragment = `#version 300 es
+    precision highp float;
+    uniform sampler2D sky;
+    uniform float phase;
+    uniform vec4 crop;
+    in vec2 pixel;
+    out vec4 color;
+    const vec2 size = vec2(2000., 1600.);
+    const float turn = 6.2831853;
+
+    // Sample terrain and city lights separately from the broad daylight
+    // gradient. Only the detail travels with the surface.
+    vec3 terrain(float longitude, float radius) {
+      vec2 uv = vec2(2276. - radius * cos(longitude), pixel.y) / size;
+      return textureLod(sky, uv, 0.).rgb - textureLod(sky, uv, 4.).rgb;
+    }
+
+    void main() {
+      vec2 delta = vec2(2276., 812.) - pixel;
+      float edge = 907. - length(delta);
+      vec2 uv = pixel / size;
+      vec3 light = textureLod(sky, uv, 0.).rgb;
+      if (edge > 25.) {
+        // Orthographic projection. The visible patch supplies a band of
+        // longitude with overlapping ends so the spin never reverses.
+        float radius = sqrt(907. * 907. - delta.y * delta.y);
+        float lon = acos(clamp(delta.x / radius, 0., 1.));
+        float band = mod(lon - .38 - phase * .64, .64);
+        vec3 detail = terrain(.38 + band, radius);
+        if (band < .12) {
+          detail = mix(terrain(1.02 + band, radius), detail, smoothstep(0., .12, band));
+        }
+        vec3 surface = textureLod(sky, uv, 4.).rgb + detail;
+        light = mix(light, surface, smoothstep(25., 85., edge) * smoothstep(645., 740., radius));
+      } else {
+        // Two periodic currents curl the gas along the limb. Protect
+        // the thin bright rim and the point where the sun breaks through.
+        float t = turn * phase;
+        float gas = smoothstep(12., 62., -edge) * (1. - smoothstep(240., 540., -edge));
+        gas *= smoothstep(10., 100., abs(pixel.y - 795.));
+        vec2 flow = vec2(sin(pixel.y * .023 + 3. * t), cos(pixel.x * .019 - 4. * t));
+        flow += .42 * vec2(cos(edge * .051 - 5. * t), sin(pixel.y * .044 + 6. * t));
+        light = textureLod(sky, uv + gas * flow * vec2(8., 13.) / size, 0.).rgb;
+        float glow = smoothstep(-140., 0., edge) * (1. - smoothstep(0., 25., edge));
+        light *= 1. + .065 * sin(5. * t + pixel.y * .013) * glow;
+      }
+      color = vec4(light, smoothstep(0., 75., pixel.x - crop.x));
+    }`;
+
+  function renderer(image) {
+    var gl = canvas.getContext("webgl2", {
+      antialias: false, depth: false, premultipliedAlpha: false,
+      powerPreference: "low-power", failIfMajorPerformanceCaveat: true
+    });
+    if (!gl) return;
+    var program = gl.createProgram();
+    function attach(type, source) {
+      var shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+      gl.deleteShader(shader);
+    }
+    attach(gl.VERTEX_SHADER, vertex);
+    attach(gl.FRAGMENT_SHADER, fragment);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      gl.deleteProgram(program);
+      return;
+    }
+    gl.useProgram(program);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    if (gl.getError() !== gl.NO_ERROR) return;
+
+    var phase = gl.getUniformLocation(program, "phase");
+    var crop = gl.getUniformLocation(program, "crop");
+    function draw(time) {
+      gl.uniform1f(phase, time / 120000);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    // Match background-size: cover and the sunrise anchor. Bound the
+    // backing store even on high-DPI screens and ultrawide displays.
+    new ResizeObserver(function () {
+      var w = canvas.clientWidth, h = canvas.clientHeight;
+      if (!w || !h) return;
+      var full = document.body.clientWidth;
+      var scale = Math.max(full / image.width, h / image.height);
+      var density = Math.min(1, Math.sqrt((lowPower ? 280000 : 560000) / (w * h)));
+      canvas.width = Math.round(w * density);
+      canvas.height = Math.round(h * density);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.uniform4f(crop, image.width * 2 / 3 + (full / 3 - w) / scale,
+        (image.height - h / scale) / 2, w / scale, h / scale);
+      draw(elapsed);
+    }).observe(canvas);
+    return draw;
+  }
+
+  var visible = false, paused = false, started = false;
+  var draw, timer, last, elapsed = 0;
+  function tick() {
+    var now = performance.now();
+    elapsed = (elapsed + now - last) % 120000;
+    last = now;
+    draw(elapsed);
+  }
+  function sync() {
+    var active = visible && !document.hidden && motion.matches && !paused;
+    if (active && !started && document.readyState === "complete") {
+      started = true;
+      // Reuse the exact JPEG or JPEG XL already selected by image-set,
+      // including its version and CDN host. Never request a second tier.
+      var asset = performance.getEntriesByType("resource").find(function (entry) {
+        return /\/static\/bg\.(jpg|jxl)\?/.test(entry.name);
+      });
+      if (!asset) return;
+      var image = new Image();
+      if (new URL(asset.name).origin !== location.origin) image.crossOrigin = "anonymous";
+      image.onload = function () {
+        if (image.width !== 2000 || image.height !== 1600) return;
+        draw = renderer(image);
+        sync();
+      };
+      image.src = asset.name;
+    }
+    canvas.hidden = control.hidden = !draw || !motion.matches;
+    if (active && draw && !timer) {
+      last = performance.now();
+      timer = setInterval(tick, lowPower ? 80 : 50);
+    } else if (!active && timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+  }
+  control.addEventListener("click", function () {
+    paused = !paused;
+    control.setAttribute("aria-pressed", String(!paused));
+    control.title = paused ? "Resume background motion" : "Pause background motion";
+    sync();
+  });
+  canvas.addEventListener("webglcontextlost", function () {
+    clearInterval(timer);
+    canvas.hidden = control.hidden = true;
+    draw = null;
+  });
+  // Exclude the 56px fixed bar and the boundary pixel. The tools
+  // anchor leaves exactly that much of the hero behind the header.
+  new IntersectionObserver(function (entries) {
+    visible = entries[entries.length - 1].isIntersecting;
+    sync();
+  }, { rootMargin: "-57px 0px 0px" }).observe(document.querySelector(".ld-hero"));
+  document.addEventListener("visibilitychange", sync);
+  motion.addEventListener("change", sync);
+  window.addEventListener("load", sync, { once: true });
+})();
 
 // Public tools modal: open from any data-open-tools hook, close
 // on the backdrop, the x, or Escape; the page behind stays put.
@@ -156,7 +332,7 @@
   window.addEventListener("scroll", sync, { passive: true });
   sync();
   btn.addEventListener("click", function () {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0 });
   });
 })();
 
@@ -186,6 +362,7 @@
       var cv = document.createElement("canvas");
       cv.width = w; cv.height = h;
       var ctx = cv.getContext("2d");
+      if (!ctx) return;
       var img = ctx.createImageData(w, h);
       var data = img.data;
       // Signed distance to the surface's border: negative inside.

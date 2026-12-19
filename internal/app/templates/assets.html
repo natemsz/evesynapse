@@ -19,16 +19,17 @@
 {{end}}
 
 {{/* The toolbar: the account search and the sort, both living
-     in the matrix pane. The suggest list and the only-this-seller
-     checkbox are shared with the search route. */}}
+     in the matrix pane, shared with the search route. The Clear
+     search slot is always rendered, hidden when there is nothing
+     to clear, so the box keeps its width as a search comes and
+     goes. */}}
 {{define "assets-tools"}}
 <form class="amx-tools" method="get" action="/assets/" id="assets-search" autocomplete="off">
   <div class="searchwrap">
-    <input type="search" id="assets-q" name="q" value="{{.FormQuery}}" placeholder="Search items, ships, containers..." autocomplete="off" role="combobox" aria-expanded="false" aria-controls="assets-suggest" aria-autocomplete="list" aria-label="Find an item on your characters">
-    <ul class="suggest" id="assets-suggest" role="listbox" hidden></ul>
+    <input type="search" id="assets-q" name="q" value="{{.FormQuery}}" placeholder="Search items, ships, containers..." autocomplete="off" aria-label="Find an item on your characters">
   </div>
   <button type="submit" class="btn">Search</button>
-  {{if .Search}}<a href="/assets/">Clear search</a>{{end}}
+  <a href="/assets/" class="amx-clear{{if not .Search}} is-off{{end}}"{{if not .Search}} aria-hidden="true" tabindex="-1"{{end}}>Clear search</a>
   <input type="hidden" name="tab" value="{{.FormTab}}">
   {{if ne .FormScope "all"}}<input type="hidden" name="scope" value="{{.FormScope}}">{{end}}
 </form>

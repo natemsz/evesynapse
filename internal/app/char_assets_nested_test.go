@@ -320,76 +320,6 @@ func TestAssetSearchCoversTheAccountAndSaysWhere(t *testing.T) {
 	mustContain(t, "search only, no hit", body, `No stacks matching "rifter" on this character.`)
 }
 
-func TestAssetSuggestionsAreWhatTheAccountOwns(t *testing.T) {
-	f := newAssetsFixture(t)
-	seedNestedAssets(t, f)
-	cookie := sessionCookie(t, f.app, f.userID, f.ch.CharacterID, f.ch.Name)
-	suggest := func(query string) []suggestItem {
-		t.Helper()
-		code, body := getPage(t, f.app, cookie, "/assets/suggest?"+query)
-		if code != http.StatusOK {
-			t.Fatalf("suggest %s = %d", query, code)
-		}
-		var rows []suggestItem
-		if err := json.Unmarshal([]byte(body), &rows); err != nil {
-			t.Fatalf("suggest %s: %v in %q", query, err, body)
-		}
-		return rows
-	}
-
-	// Owned by both characters: says so.
-	if rows := suggest("q=trit"); len(rows) != 1 || rows[0].Name != "Tritanium" || rows[0].Label != "2 characters" || rows[0].ID != typeTrit {
-		t.Fatalf("trit: %+v", rows)
-	}
-	// Owned by one: names them. Items inside a ship count as owned.
-	if rows := suggest("q=scourge"); len(rows) != 1 || rows[0].Label != "Fixture Ceo" {
-		t.Fatalf("scourge: %+v", rows)
-	}
-	if rows := suggest("q=rif"); len(rows) != 1 || rows[0].Label != "Fixture Alt" {
-		t.Fatalf("rif: %+v", rows)
-	}
-	// Narrowed to the acting character, the alt's Rifter is not offered.
-	if rows := suggest("q=rif&only=1"); len(rows) != 0 {
-		t.Fatalf("rif, only: %+v", rows)
-	}
-	if rows := suggest("q=trit&only=1"); len(rows) != 1 || rows[0].Label != "Fixture Ceo" {
-		t.Fatalf("trit, only: %+v", rows)
-	}
-	// Scoped via scope=: suggests only what that scope owns.
-	if rows := suggest(fmt.Sprintf("q=rif&scope=%d", fixtureCharA)); len(rows) != 0 {
-		t.Fatalf("rif, scope charA: %+v", rows)
-	}
-	if rows := suggest(fmt.Sprintf("q=rif&scope=%d", fixtureCharB)); len(rows) != 1 || rows[0].Label != "Fixture Alt" {
-		t.Fatalf("rif, scope charB: %+v", rows)
-	}
-	if rows := suggest(fmt.Sprintf("q=scourge&scope=%d", fixtureCharB)); len(rows) != 0 {
-		t.Fatalf("scourge, scope charB: %+v", rows)
-	}
-	if rows := suggest(fmt.Sprintf("q=trit&scope=%d", fixtureCharB)); len(rows) != 1 || rows[0].Label != "Fixture Alt" {
-		t.Fatalf("trit, scope charB: %+v", rows)
-	}
-	if rows := suggest(fmt.Sprintf("q=trit&scope=%d,%d", fixtureCharA, fixtureCharB)); len(rows) != 1 || rows[0].Label != "2 characters" {
-		t.Fatalf("trit, scope both: %+v", rows)
-	}
-	if rows := suggest("q=trit&scope=none"); len(rows) != 0 {
-		t.Fatalf("trit, scope none: %+v", rows)
-	}
-	// Names that start with the query come first; nothing the account
-	// does not own is ever offered; one letter is not a query.
-	if rows := suggest("q=s"); len(rows) != 0 {
-		t.Fatalf("one letter: %+v", rows)
-	}
-	if rows := suggest("q=sec"); len(rows) != 1 || rows[0].Name != "Small Secure Container" {
-		t.Fatalf("sec: %+v", rows)
-	}
-	if rows := suggest("q=veldspar"); len(rows) != 0 {
-		t.Fatalf("something not owned: %+v", rows)
-	}
-	if got := f.calls.calls.Load(); got != 0 {
-		t.Fatalf("%d outbound call(s) from the assets page", got)
-	}
-}
-
 // TestAssetNestingSurvivesBadData: a snapshot in which two assets
 // each claim to be inside the other, or one inside itself, must not
 // hang the page.
@@ -402,7 +332,7 @@ func TestAssetNestingSurvivesBadData(t *testing.T) {
 		{ItemID: 4, TypeID: typeTrit, Quantity: 9, LocationID: nestStation, LocationType: "station"},
 	})
 	cookie := sessionCookie(t, f.app, f.userID, f.ch.CharacterID, f.ch.Name)
-	for _, path := range []string{"/assets/?character=90000001", "/assets/?q=type", "/assets/suggest?q=type"} {
+	for _, path := range []string{"/assets/?character=90000001", "/assets/?q=type"} {
 		if code, _ := getPage(t, f.app, cookie, path); code != http.StatusOK {
 			t.Fatalf("GET %s = %d", path, code)
 		}
@@ -435,7 +365,7 @@ func (s *assetNamesESI) RoundTrip(req *http.Request) (*http.Response, error) {
 
 // TestShipsShowTheNamesTheirOwnersGaveThem: the worker asks ESI for
 // the names of ships and of anything with contents, once, and the
-// page, the search and the suggestions use them.
+// page and the search use them.
 func TestShipsShowTheNamesTheirOwnersGaveThem(t *testing.T) {
 	names := &assetNamesESI{status: http.StatusOK, answer: `[{"item_id":100,"name":"Zoom Zoom"},{"item_id":102,"name":"None"}]`}
 	app, _, q := buildCorpTestApp(t, names)
@@ -481,11 +411,6 @@ func TestShipsShowTheNamesTheirOwnersGaveThem(t *testing.T) {
 	_, body = getPage(t, app, cookie, "/assets/?q=trit&only=1")
 	mustContain(t, "search trit", body, "in Zoom Zoom › Small Secure Container")
 
-	_, body = getPage(t, app, cookie, "/assets/suggest?q=zoo")
-	var rows []suggestItem
-	if err := json.Unmarshal([]byte(body), &rows); err != nil || len(rows) != 1 || rows[0].Name != "Zoom Zoom" || rows[0].Label != "Loki · Fixture Ceo" {
-		t.Fatalf("suggest zoo: %+v (%v)", rows, err)
-	}
 	// Searching by type still finds it.
 	_, body = getPage(t, app, cookie, "/assets/?q=loki&only=1")
 	mustContain(t, "search loki", body, ">Zoom Zoom</a> <small>Loki</small>")

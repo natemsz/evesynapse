@@ -223,3 +223,24 @@ test("status modal: reopens cleanly after backdrop close via EveSynapseModal", f
   assert.equal(modal.hidden, false);
   assert.equal(popOpen, true);
 });
+
+test("assetsLiveRestore: text typed during the swap survives and owes a search", function () {
+  assert.deepEqual(
+    app.assetsLiveRestore({ q: "abssal", typed: "abyssal", caret: 7 }, "abssal"),
+    { value: "abyssal", caret: 7, search: true });
+  // Nothing typed past the fetched query: focus and caret only.
+  assert.deepEqual(
+    app.assetsLiveRestore({ q: "abyssal", caret: 3 }, "abyssal"),
+    { value: "abyssal", caret: 3, search: false });
+  // Typed back to the fetched query: no second search owed.
+  assert.deepEqual(
+    app.assetsLiveRestore({ q: "aby", typed: "aby", caret: 3 }, "aby"),
+    { value: "aby", caret: 3, search: false });
+  // The caret clamps to the restored text.
+  assert.deepEqual(
+    app.assetsLiveRestore({ q: "abyssal", typed: "ab", caret: 7 }, "abyssal"),
+    { value: "ab", caret: 2, search: true });
+  // A stash for another query, or none, restores nothing.
+  assert.equal(app.assetsLiveRestore({ q: "zoom", typed: "zoomx" }, "abyssal"), null);
+  assert.equal(app.assetsLiveRestore(null, "abyssal"), null);
+});

@@ -49,9 +49,18 @@
         vec3 surface = textureLod(sky, uv, 4.).rgb + detail;
         light = mix(light, surface, (1. - globe) * smoothstep(25., 85., edge) * smoothstep(645., 740., radius));
       } else if (edge > -180. && edge <= 25.) {
-        // Move the light along the limb while clouds and stars stay
-        // registered to the wallpaper, even during the fast entry.
         float t = turn * skyPhase;
+        // Carry the warm upper plumes along the curve at idle speed.
+        // Feather to zero at the rim, the sun and the distant nebula.
+        if (edge < -8. && edge > -158. && pixel.y < 680.) {
+          float plume = smoothstep(8., 38., -edge) * (1. - smoothstep(80., 158., -edge));
+          plume *= (1. - smoothstep(490., 680., pixel.y)) * smoothstep(.04, .25, light.r - light.b);
+          vec2 inward = delta / (907. - edge);
+          vec2 along = vec2(inward.y, -inward.x);
+          float curl = 5. * t + pixel.y * .017 + edge * .022;
+          vec2 drift = along * (12. * sin(6. * t) + 4. * sin(curl)) + inward * (4. * cos(curl));
+          light = mix(light, textureLod(sky, uv - drift / size, 0.).rgb, plume);
+        }
         float glow = smoothstep(-180., 0., edge) * (1. - smoothstep(0., 25., edge));
         float current = .045 * sin(5. * t + pixel.y * .013)
                       + .020 * cos(3. * t - pixel.y * .008 + edge * .016);

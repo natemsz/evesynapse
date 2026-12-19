@@ -44,6 +44,11 @@ const (
 	pubToolFleets      = "fleets"
 	pubToolPlaces      = "places"
 	pubToolSearch      = "search"
+	pubToolAbyssal     = "abyssal"
+	pubToolHeatmap     = "heatmap"
+	pubToolReactions   = "reactions"
+	pubToolSovereignty = "sovereignty"
+	pubToolStructures  = "structures"
 )
 
 var allPublicToolKeys = []string{
@@ -72,6 +77,11 @@ var allPublicToolKeys = []string{
 	pubToolFleets,
 	pubToolPlaces,
 	pubToolSearch,
+	pubToolAbyssal,
+	pubToolHeatmap,
+	pubToolReactions,
+	pubToolSovereignty,
+	pubToolStructures,
 }
 
 var publicToolCanonical = func() map[string][]string {
@@ -85,10 +95,12 @@ var publicToolCanonical = func() map[string][]string {
 	m["kills"] = []string{pubToolKillboard}
 	m["appraise"] = []string{pubToolAppraisal}
 	m["fitting"] = []string{pubToolFittings, pubToolPublicFits}
-	m["industry"] = []string{pubToolPlanner, pubToolPI}
+	m["industry"] = []string{pubToolPlanner, pubToolPI, pubToolReactions, pubToolStructures}
 	m["trading"] = []string{pubToolScanner, pubToolTradefinder, pubToolIdeas, pubToolLeaderboard}
-	m["intel"] = []string{pubToolScan, pubToolWars, pubToolIncursions, pubToolFW, pubToolKillboard}
-	m["market_all"] = []string{pubToolMarket, pubToolTrends, pubToolAppraisal, pubToolBaskets, pubToolLP, pubToolScanner, pubToolTradefinder, pubToolIdeas, pubToolLeaderboard}
+	m["intel"] = []string{pubToolScan, pubToolWars, pubToolIncursions, pubToolFW, pubToolKillboard, pubToolSovereignty}
+	m["market_all"] = []string{pubToolMarket, pubToolTrends, pubToolAppraisal, pubToolBaskets, pubToolLP, pubToolScanner, pubToolTradefinder, pubToolIdeas, pubToolLeaderboard, pubToolAbyssal, pubToolHeatmap}
+	m["hmap"] = []string{pubToolHeatmap}
+	m["sov"] = []string{pubToolSovereignty}
 	m["all"] = allPublicToolKeys
 	return m
 }()
@@ -178,8 +190,14 @@ func publicToolForPath(path string) string {
 		return pubToolPlanner
 	case strings.HasPrefix(path, "/industry/pi"):
 		return pubToolPI
+	case strings.HasPrefix(path, "/industry/reactions"):
+		return pubToolReactions
 	case strings.HasPrefix(path, "/industry/structures"):
-		return pubToolMarket
+		return pubToolStructures
+	case strings.HasPrefix(path, "/market/abyssal"), strings.HasPrefix(path, "/items/abyssal"):
+		return pubToolAbyssal
+	case strings.HasPrefix(path, "/market/heatmap"):
+		return pubToolHeatmap
 	case strings.HasPrefix(path, "/market/trends"):
 		return pubToolTrends
 	case strings.HasPrefix(path, "/market/appraise"), strings.HasPrefix(path, "/appraisal"):
@@ -208,8 +226,10 @@ func publicToolForPath(path string) string {
 		return pubToolIncursions
 	case strings.HasPrefix(path, "/intel/fw"):
 		return pubToolFW
+	case strings.HasPrefix(path, "/intel/sov"):
+		return pubToolSovereignty
 	case strings.HasPrefix(path, "/intel/kills"), strings.HasPrefix(path, "/intel/kill/"),
-		strings.HasPrefix(path, "/intel/sov"), strings.HasPrefix(path, "/intel/battle/s/"):
+		strings.HasPrefix(path, "/intel/battle/s/"):
 		return pubToolKillboard
 	case strings.HasPrefix(path, "/map"):
 		return pubToolMap
@@ -322,6 +342,12 @@ type landingPublicTools struct {
 	FW          bool
 	Killboard   bool
 	Items       bool
+	Abyssal     bool
+	Heatmap     bool
+	Reactions   bool
+	Sovereignty bool
+	Fleets      bool
+	Communities bool
 
 	HasFittingGroup bool
 	HasMarketGroup  bool
@@ -354,11 +380,17 @@ func buildLandingPublicTools(p publicToolsPolicy) landingPublicTools {
 		FW:          p.Enabled(pubToolFW),
 		Killboard:   p.Enabled(pubToolKillboard),
 		Items:       p.Enabled(pubToolItems),
+		Abyssal:     p.Enabled(pubToolAbyssal),
+		Heatmap:     p.Enabled(pubToolHeatmap),
+		Reactions:   p.Enabled(pubToolReactions),
+		Sovereignty: p.Enabled(pubToolSovereignty),
+		Fleets:      p.Enabled(pubToolFleets),
+		Communities: p.Enabled(pubToolFleets),
 	}
-	t.HasFittingGroup = t.Fittings || t.PublicFits || t.Planner || t.PI
-	t.HasMarketGroup = t.Market || t.Trends || t.Appraisal || t.Baskets || t.LP || t.Contracts
+	t.HasFittingGroup = t.Fittings || t.PublicFits || t.Planner || t.PI || t.Reactions
+	t.HasMarketGroup = t.Market || t.Trends || t.Appraisal || t.Baskets || t.LP || t.Contracts || t.Abyssal || t.Heatmap
 	t.HasTradingGroup = t.Scanner || t.Tradefinder || t.Ideas || t.Leaderboard
-	t.HasIntelGroup = t.Scan || t.Map || t.Wars || t.Incursions || t.FW || t.Killboard || t.Items
+	t.HasIntelGroup = t.Scan || t.Map || t.Wars || t.Incursions || t.FW || t.Killboard || t.Items || t.Sovereignty || t.Fleets || t.Communities
 	t.AnyTools = t.HasFittingGroup || t.HasMarketGroup || t.HasTradingGroup || t.HasIntelGroup
 	return t
 }

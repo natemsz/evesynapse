@@ -32,6 +32,8 @@
         {{if .PublicTools.PublicFits}}<a href="/fittings/public/"><strong>Public Fits</strong></a>{{end}}
         {{if .PublicTools.Planner}}<a href="/planner/"><strong>Build Planner</strong></a>{{end}}
         {{if .PublicTools.PI}}<a href="/industry/pi/"><strong>PI Planner</strong></a>{{end}}
+        {{if .PublicTools.Reactions}}<a href="/industry/reactions/"><strong>Reaction Screener</strong></a>{{end}}
+        {{if .PublicTools.Reactions}}<a href="/industry/reactions/plan/"><strong>Reaction Planner</strong></a>{{end}}
       </div>{{end}}
       {{if .PublicTools.HasMarketGroup}}<div class="ld-tm-group">
         <h4>Market</h4>
@@ -41,6 +43,8 @@
         {{if .PublicTools.Baskets}}<a href="/market/baskets/"><strong>Market Baskets</strong></a>{{end}}
         {{if .PublicTools.LP}}<a href="/market/lp/"><strong>LP Store</strong></a>{{end}}
         {{if .PublicTools.Contracts}}<a href="/contracts/search/"><strong>Contract Search</strong></a>{{end}}
+        {{if .PublicTools.Abyssal}}<a href="/market/abyssal/"><strong>Abyssal Market</strong></a>{{end}}
+        {{if .PublicTools.Heatmap}}<a href="/market/heatmap/"><strong>Sector HMAP</strong></a>{{end}}
       </div>{{end}}
       {{if .PublicTools.HasTradingGroup}}<div class="ld-tm-group">
         <h4>Trading</h4>
@@ -58,6 +62,9 @@
         {{if .PublicTools.FW}}<a href="/intel/fw/"><strong>Faction Warfare</strong></a>{{end}}
         {{if .PublicTools.Killboard}}<a href="/intel/kills/"><strong>Killboard</strong></a>{{end}}
         {{if .PublicTools.Items}}<a href="/items/"><strong>Item Database</strong></a>{{end}}
+        {{if .PublicTools.Sovereignty}}<a href="/intel/sov/"><strong>Sovereignty</strong></a>{{end}}
+        {{if .PublicTools.Fleets}}<a href="/fleets/"><strong>Fleets</strong></a>{{end}}
+        {{if .PublicTools.Communities}}<a href="/fleets/communities/"><strong>Communities</strong></a>{{end}}
       </div>{{end}}
     </div>
   </div></nav>{{end}}
@@ -84,7 +91,7 @@
 
   <section class="ld-blk" id="tools">
     <h2>Every tool you need, in one place.</h2>
-    <p class="ld-lede">Twenty-five modules and the core pages all work from the same shared data. The public tools are available without an account.</p>
+    <p class="ld-lede">Twenty-seven modules and the core pages all work from the same shared data. The public tools are available without an account.</p>
     <div class="ld-tools">
       <div class="ld-glass ld-tgroup"><h3>Your pilots</h3><ul>
         <li><b>Fleet Overview</b> with your daily briefing</li>
@@ -105,6 +112,8 @@
         <li><b>Build Planner</b>: optimizes each step against current buy prices, highlights bottlenecks, and tracks your inventory</li>
         <li><b>PI Planner</b> from extractor to finished goods</li>
         <li><b>Restock Planner</b> for market stock levels</li>
+        <li><b>Reaction Screener</b>: reaction chains ranked by margin</li>
+        <li><b>Reaction Planner</b>: plan a reaction chain from inputs to finished product</li>
         <li><b>Blueprints</b> and job tracking</li>
       </ul></div>
       <div class="ld-glass ld-tgroup"><h3>Market</h3><ul>
@@ -118,6 +127,8 @@
         <li><b>LP Store</b>: every loyalty point store priced in ISK per LP</li>
         <li><b>Baskets</b>: group items and track what the whole set is worth over time</li>
         <li><b>Market Trends</b>: price history and the biggest movers, by item and by region</li>
+        <li><b>Abyssal Market</b>: rolled modules priced by our model, with watch alerts for the rolls you want</li>
+        <li><b>Sector HMAP</b>: where the market is moving, sector by sector</li>
         <li><b>Market API</b>: prices, history, and appraisals you can call from your own tools, with a key from Settings</li>
       </ul></div>
       <div class="ld-glass ld-tgroup"><h3>Fleets and corporations</h3><ul>
@@ -141,6 +152,7 @@
         <li><b>Hostile Pilots Tracker</b> for the pilots your channels are watching</li>
         <li><b>Pilot Records</b>: any pilot's kills, losses, usual ships, and the systems they fight in</li>
         <li><b>Battle Reports</b> from your game logs, matched to the fight's killmails, with a damage timeline</li>
+        <li><b>Sovereignty</b>: who holds null-sec, live contests, and vulnerability windows</li>
         <li><b>Item Database</b> for all of New Eden</li>
       </ul></div>
     </div>
@@ -176,19 +188,19 @@
         <div class="ld-who">The Trader</div>
         <h3>Know what your ISK is doing.</h3>
         <p>Your orders across five hubs, watched as they age: an outbid gets flagged the moment it happens, and Trade Ideas identifies opportunities for all trading styles, the spread, margin and reasoning included.</p>
-        <div class="ld-chips"><span class="ld-chip">Spread Scanner</span><span class="ld-chip">Tradefinder</span><span class="ld-chip">Trade Ideas</span><span class="ld-chip">Outbid tracking</span></div>
+        <div class="ld-chips"><span class="ld-chip">Spread Scanner</span><span class="ld-chip">Tradefinder</span><span class="ld-chip">Trade Ideas</span><span class="ld-chip">Outbid tracking</span><span class="ld-chip">Abyssal Market</span><span class="ld-chip">Sector HMAP</span></div>
       </div>
       <div class="ld-glass ld-scard">
         <div class="ld-who">The Industrialist</div>
         <h3>Build with the margin already proven.</h3>
         <p>Pick a blueprint and the whole tree is priced before you commit. Hangars are checked first, and your build is optimized between buying and building components, PI chains run extractor to finished goods, and restock levels keep your market stock where you set it, simplifying your Jita runs.</p>
-        <div class="ld-chips"><span class="ld-chip">Build Planner</span><span class="ld-chip">PI Planner</span><span class="ld-chip">Restock Planner</span><span class="ld-chip">Hangar checks</span></div>
+        <div class="ld-chips"><span class="ld-chip">Build Planner</span><span class="ld-chip">PI Planner</span><span class="ld-chip">Restock Planner</span><span class="ld-chip">Hangar checks</span><span class="ld-chip">Reaction Screener</span><span class="ld-chip">Reaction Planner</span></div>
       </div>
       <div class="ld-glass ld-scard">
         <div class="ld-who">The Corp Leader</div>
         <h3>One stack for the whole corporation.</h3>
         <p>Directors publish the doctrines for ships and entire fleets, once; member fits and ship replacement check against them, Discord servers are provisioned with roles that follow the same groups you set, and fleets land on one shared calendar that syncs in-game in both directions.</p>
-        <div class="ld-chips"><span class="ld-chip">Doctrines</span><span class="ld-chip">Ship Replacement</span><span class="ld-chip">Discord</span><span class="ld-chip">Fleets</span></div>
+        <div class="ld-chips"><span class="ld-chip">Doctrines</span><span class="ld-chip">Ship Replacement</span><span class="ld-chip">Discord</span><span class="ld-chip">Fleets</span><span class="ld-chip">Communities</span><span class="ld-chip">Sovereignty</span></div>
       </div>
       <div class="ld-glass ld-scard">
         <div class="ld-who">The Multiboxer</div>
@@ -465,6 +477,8 @@
         {{if .PublicTools.PublicFits}}<a href="/fittings/public/"><strong>Public Fits</strong><span>Community fits, priced at the hub you pick</span></a>{{end}}
         {{if .PublicTools.Planner}}<a href="/planner/"><strong>Build Planner</strong><span>Whole build trees, costed, hangars checked first</span></a>{{end}}
         {{if .PublicTools.PI}}<a href="/industry/pi/"><strong>PI Planner</strong><span>Colonies planned from raw planet goods to the product</span></a>{{end}}
+        {{if .PublicTools.Reactions}}<a href="/industry/reactions/"><strong>Reaction Screener</strong><span>Reaction chains ranked by margin</span></a>{{end}}
+        {{if .PublicTools.Reactions}}<a href="/industry/reactions/plan/"><strong>Reaction Planner</strong><span>Plan a reaction chain end to end</span></a>{{end}}
       </div>{{end}}
       {{if .PublicTools.HasMarketGroup}}<div class="ld-tm-group">
         <h4>Market</h4>
@@ -474,12 +488,14 @@
         {{if .PublicTools.Baskets}}<a href="/market/baskets/"><strong>Market Baskets</strong><span>Item lists priced together, tracked daily</span></a>{{end}}
         {{if .PublicTools.LP}}<a href="/market/lp/"><strong>LP Store</strong><span>What each loyalty point turns into</span></a>{{end}}
         {{if .PublicTools.Contracts}}<a href="/contracts/search/"><strong>Contract Search</strong><span>Across public contracts</span></a>{{end}}
+        {{if .PublicTools.Abyssal}}<a href="/market/abyssal/"><strong>Abyssal Market</strong><span>Rolled modules priced by our model</span></a>{{end}}
+        {{if .PublicTools.Heatmap}}<a href="/market/heatmap/"><strong>Sector HMAP</strong><span>Where the market is moving, by sector</span></a>{{end}}
       </div>{{end}}
       {{if .PublicTools.HasTradingGroup}}<div class="ld-tm-group">
         <h4>Trading</h4>
         {{if .PublicTools.Scanner}}<a href="/market/scanner/"><strong>Spread Scanner</strong><span>Margins ranked across every hub</span></a>{{end}}
         {{if .PublicTools.Tradefinder}}<a href="/market/tradefinder/"><strong>Trade Finder</strong><span>Routes priced at both ends</span></a>{{end}}
-        {{if .PublicTools.Ideas}}<a href="/market/ideas/"><strong>Trade Ideas</strong><span>Suggestions drawn from the scanner's top results</span></a>{{end}}
+        {{if .PublicTools.Ideas}}<a href="/market/ideas/"><strong>Trade Ideas</strong><span>Your built-in market analyst, with the reasoning included</span></a>{{end}}
         {{if .PublicTools.Leaderboard}}<a href="/market/leaderboard/"><strong>Top Stations</strong><span>The station leaderboard</span></a>{{end}}
       </div>{{end}}
       {{if .PublicTools.HasIntelGroup}}<div class="ld-tm-group">
@@ -488,9 +504,12 @@
         {{if .PublicTools.Map}}<a href="/map/"><strong>Universe Map</strong><span>Threat, kill and sovereignty layers</span></a>{{end}}
         {{if .PublicTools.Wars}}<a href="/intel/wars/"><strong>Wars</strong><span>Declared wars as they unfold</span></a>{{end}}
         {{if .PublicTools.Incursions}}<a href="/intel/incursions/"><strong>Incursions</strong><span>Sansha incursions, tracked live</span></a>{{end}}
-        {{if .PublicTools.FW}}<a href="/intel/fw/"><strong>Faction Warfare</strong><span>87 systems in play this week</span></a>{{end}}
+        {{if .PublicTools.FW}}<a href="/intel/fw/"><strong>Faction Warfare</strong><span>Systems in play, tracked live</span></a>{{end}}
         {{if .PublicTools.Killboard}}<a href="/intel/kills/"><strong>Killboard</strong><span>Every public kill in the feed</span></a>{{end}}
         {{if .PublicTools.Items}}<a href="/items/"><strong>Item Database</strong><span>For all of New Eden</span></a>{{end}}
+        {{if .PublicTools.Sovereignty}}<a href="/intel/sov/"><strong>Sovereignty</strong><span>Who holds null-sec, and what is under attack</span></a>{{end}}
+        {{if .PublicTools.Fleets}}<a href="/fleets/"><strong>Fleets</strong><span>Public fleets, sign-ups, and share links</span></a>{{end}}
+        {{if .PublicTools.Communities}}<a href="/fleets/communities/"><strong>Communities</strong><span>Groups open to join without an account</span></a>{{end}}
       </div>{{end}}
     </div>
   </div>

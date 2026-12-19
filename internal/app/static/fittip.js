@@ -525,11 +525,14 @@ var FitTipUI = (function () {
   // diagonally out from one in between, the way the game places
   // it: never over the neighboring slots, never in the middle. It
   // may run past the workbench over the panels beside it, as in
-  // game; it is only kept inside the window's width. A list chip's
-  // opens at the pointer (at: the event's clientX and clientY), just
-  // below and right of it, or beside its row when no pointer opened
-  // it (the keyboard), inside the workbench. Positions are relative
-  // to the workbench, the offset parent (position: relative).
+  // game; it is only kept inside the window's width. A module list
+  // row's (.modrow) sits beside the whole list section, aligned
+  // with its row, so it never covers the rows below it. A list
+  // chip's opens at the pointer (at: the event's clientX and
+  // clientY), just below and right of it, or beside its row when
+  // no pointer opened it (the keyboard), inside the workbench.
+  // Positions are relative to the workbench, the offset parent
+  // (position: relative).
   function place(tipEl, slot, wb, at) {
     // Rows that arrive later (the sheet) re-place the tooltip.
     tipEl._replace = function () { if (tipEl.isConnected && slot.isConnected) place(tipEl, slot, wb, at); };
@@ -589,6 +592,42 @@ var FitTipUI = (function () {
     }
     tw = tipEl.offsetWidth || 190;
     th = tipEl.offsetHeight || 110;
+    if (slot.classList && slot.classList.contains("modrow")) {
+      // Beside the list, not at the pointer over the rows under
+      // it: outside the list section on the side with room (the
+      // side toward the window's middle when both fit), aligned
+      // with the hovered row and kept inside the window. Only a
+      // window too narrow for either side falls back to under
+      // (or over) the row.
+      var list = slot.closest ? (slot.closest(".slotsec") || slot) : slot;
+      var lr = list.getBoundingClientRect();
+      var docEl2 = document.documentElement;
+      var vw2 = (docEl2 && docEl2.clientWidth) || window.innerWidth || Infinity;
+      var vh2 = (docEl2 && docEl2.clientHeight) || window.innerHeight || Infinity;
+      var topEdge2 = edge;
+      var bars2 = document.querySelectorAll("body > header, nav.section-tabs");
+      for (var b2 = 0; b2 < bars2.length; b2++) {
+        var br2 = bars2[b2].getBoundingClientRect();
+        if (br2.top <= 1) topEdge2 = Math.max(topEdge2, br2.bottom + edge);
+      }
+      var listLeft = lr.left - gap - tw;
+      var listRight = lr.right + gap;
+      var fitsLeft = listLeft >= edge;
+      var fitsRight = listRight + tw <= vw2 - edge;
+      var left2, top2 = sr.top;
+      if (fitsLeft && fitsRight) left2 = lr.left + lr.width / 2 > vw2 / 2 ? listLeft : listRight;
+      else if (fitsLeft) left2 = listLeft;
+      else if (fitsRight) left2 = listRight;
+      else {
+        left2 = Math.max(edge, Math.min(sr.left, vw2 - tw - edge));
+        top2 = sr.bottom + gap;
+        if (top2 + th > vh2 - edge && sr.top - gap - th >= topEdge2) top2 = sr.top - gap - th;
+      }
+      if (th < vh2 - topEdge2 - edge) top2 = Math.max(topEdge2, Math.min(top2, vh2 - th - edge));
+      tipEl.style.left = Math.round(left2 - wr.left) + "px";
+      tipEl.style.top = Math.round(top2 - wr.top) + "px";
+      return;
+    }
     if (at && at.x >= 0) {
       // Clear of the pointer, so the row under it stays in view;
       // flipped to the pointer's left or above it near an edge.
@@ -629,11 +668,24 @@ var FitTipUI = (function () {
 // hover only, opened at the pointer: a tap still follows its link.
 // Its title stays the fallback without JS and is held back while
 // the tooltip shows, so the browser's own tip does not stack on it.
+//
+// A module list row (.modrow) waits for the pointer to rest on it
+// for 500ms first, the rack rows' delay in the fitting editor, so
+// scanning down the list does not pop a tooltip on every row it
+// crosses. FitTipUI.place puts that one beside the list.
 (function () {
   var tipEl = null;
   var hoverEl = null;
   var closeTimer = null;
+  var openTimer = null;
+  var pendingEl = null;
+  function cancelOpen() {
+    if (openTimer) clearTimeout(openTimer);
+    openTimer = null;
+    pendingEl = null;
+  }
   function closeTip() {
+    cancelOpen();
     if (tipEl && tipEl.parentNode) tipEl.parentNode.removeChild(tipEl);
     if (hoverEl && hoverEl.hasAttribute("data-tip-title")) {
       hoverEl.setAttribute("title", hoverEl.getAttribute("data-tip-title"));
@@ -686,7 +738,19 @@ var FitTipUI = (function () {
     var el = iconOf(ev);
     if (el) {
       if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
-      if (el !== hoverEl) showTip(el, el.hasAttribute("data-tip-hover") ? { x: ev.clientX, y: ev.clientY } : null);
+      if (el === hoverEl || el === pendingEl) return;
+      cancelOpen();
+      if (el.classList && el.classList.contains("modrow")) {
+        pendingEl = el;
+        openTimer = setTimeout(function () {
+          openTimer = null;
+          pendingEl = null;
+          if (el.isConnected === false) return;
+          showTip(el, { x: ev.clientX, y: ev.clientY });
+        }, 500);
+      } else {
+        showTip(el, el.hasAttribute("data-tip-hover") ? { x: ev.clientX, y: ev.clientY } : null);
+      }
       return;
     }
     if (tipEl && ev.target && ev.target.closest && ev.target.closest(".fit-tip")) {
@@ -695,6 +759,16 @@ var FitTipUI = (function () {
   });
   document.addEventListener("mouseout", function (ev) {
     var el = iconOf(ev);
+    if (el && el === pendingEl) {
+      var intoPending = ev.relatedTarget;
+      if (!(intoPending && el.contains && el.contains(intoPending))) {
+        cancelOpen();
+        // The previous row's tooltip stayed up while this one was
+        // pending; leaving the list entirely still closes it.
+        if (tipEl) scheduleClose();
+      }
+      return;
+    }
     if (el && el === hoverEl) { scheduleClose(); return; }
     if (tipEl && ev.target && ev.target.closest && ev.target.closest(".fit-tip")) {
       var to = ev.relatedTarget;

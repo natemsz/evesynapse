@@ -983,3 +983,62 @@ test("info drawer: clicking inside keeps it open, clicking off closes it", async
   env.dispatch(env.wb(), "click");
   assert.ok(!drawer.matches(":popover-open"), "clicking off the drawer closes it");
 });
+
+// ---------------------------------------------------------------------
+// Module list rows (.modrow, the assets inspector's list): the
+// tooltip waits 500ms for the pointer to rest, then sits beside
+// the list section aligned with its row, never at the pointer
+// over the rows below.
+test("list row tooltip waits 500ms and opens beside the list", async function () {
+  const env = { html: {}, sims: [] };
+  const body = new EEl("body", env);
+  body.rect = { left: 0, top: 0, width: 1280, height: 2000 };
+  const section = new EEl("div", env);
+  section.className = "slotsec";
+  section.rect = { left: 760, top: 100, width: 460, height: 600 };
+  body.appendChild(section);
+  const row = new EEl("div", env);
+  row.className = "modrow";
+  row.rect = { left: 760, top: 300, width: 460, height: 28 };
+  row.setAttribute("data-tip-hover", "");
+  row.setAttribute("data-tip-name", "Small F-S9 Regolith Compact Shield Extender");
+  row.setAttribute("data-tip-sub", "Shield Extender");
+  row.setAttribute("data-tip-lines", "Powergrid Usage|2 MW|;CPU usage|16 tf|");
+  section.appendChild(row);
+  const listeners = {};
+  global.document = {
+    body: body,
+    documentElement: { clientWidth: 1280, clientHeight: 900 },
+    addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+    getElementById() { return null; },
+    createElement(tag) { return new EEl(tag, env); },
+    createElementNS(ns, tag) { return new EEl(tag, env); },
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+  };
+  global.window = global;
+  loadFitScripts();
+  const fire = function (type, target) {
+    (listeners[type] || []).forEach(function (fn) {
+      fn(ev(target, { clientX: 900, clientY: 314 }));
+    });
+  };
+  // Crossing the row shows nothing; leaving cancels the wait.
+  fire("mouseover", row);
+  await delay(120);
+  assert.equal(findByClass(body, "fit-tip").length, 0, "no tooltip before the rest");
+  fire("mouseout", row);
+  await delay(PAST_ROW_OPEN);
+  assert.equal(findByClass(body, "fit-tip").length, 0, "leaving cancels the pending tooltip");
+  // Resting on it shows the tooltip beside the list: its right
+  // edge clear of the section's left edge (760), aligned with
+  // the row's top (300), not at the pointer (900, 314).
+  fire("mouseover", row);
+  await delay(PAST_ROW_OPEN);
+  const tips = findByClass(body, "fit-tip");
+  assert.equal(tips.length, 1, "one tooltip after resting 500ms");
+  const left = parseFloat(tips[0].style.left);
+  const top = parseFloat(tips[0].style.top);
+  assert.ok(left + 190 <= 760 - 8, "the tooltip sits left of the list, left=" + left);
+  assert.equal(top, 300, "aligned with its row");
+});

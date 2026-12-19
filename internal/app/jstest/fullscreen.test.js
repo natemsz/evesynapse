@@ -60,16 +60,16 @@ for (const [file, popoverCall] of [
   });
 }
 
-for (const [file, selector] of [
-  ["fitting.css", "#fit-editor.fit-full {"],
-  ["map.css", ".map.map-full {"],
-]) {
-  test(file + " full screen box is fixed in the author sheet", () => {
-    const src = readStatic(file);
+// The fixed box lives in style.css, not the framework page sheets
+// (fitting.css, map.css), which never position anything fixed.
+for (const selector of ["#fit-editor.fit-full", ".map.map-full"]) {
+  test(selector + " full screen box is fixed in style.css", () => {
+    const src = readStatic("style.css");
     const start = src.indexOf(selector);
-    assert.notEqual(start, -1, selector + " exists");
+    assert.notEqual(start, -1, selector + " exists in style.css");
     const block = src.slice(start, src.indexOf("}", start));
     assert.match(block, /position:\s*fixed;/);
     assert.match(block, /inset:\s*0;/);
+    assert.match(block, /z-index:\s*120;/);
   });
 }

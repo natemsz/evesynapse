@@ -676,11 +676,8 @@
    layer (map.js) places the frame; this sizes and dresses it. --- */
 html.map-full-open { overflow: hidden; }
 .map.map-full {
-  /* Fixed in the author sheet, never borrowed from the popover or
-     full screen UA styles: those vanish with the mechanism that
-     granted them, and the frame must hold its place either way. */
-  position: fixed;
-  z-index: 120;
+  /* The fixed box itself lives in style.css: framework page sheets
+     never position anything fixed (see ui_layout_test.go). */
   inset: 0;
   width: auto;
   height: auto;

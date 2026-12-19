@@ -5626,6 +5626,14 @@ html[data-vision="blueyellow"] .pip-t2 { background: #6b5280; color: #f5ecff; }
 .chars-table form .btn { flex: none; white-space: nowrap; }
 #main-content table.cards-on.chars-table > tbody > tr > td:has(> form) { grid-column: 1 / -1; }
 
+/* Full screen boxes for the fitting editor and the map. Fixed in
+   the author sheet, never borrowed from the popover or full screen
+   UA styles: those vanish with the mechanism that granted them,
+   and the box must hold its place either way. This lives here
+   because fitting.css and map.css are framework page sheets, which
+   never position anything fixed. */
+#fit-editor.fit-full, .map.map-full { position: fixed; inset: 0; z-index: 120; }
+
 .asset-scope-wrap { display: flex; align-items: center; gap: 0.4rem; width: 100%; min-width: 0; }
 .asset-scope-wrap > .asset-scope { flex: 1 1 auto; min-width: 0; }
 .fee-info-wrap { position: relative; display: inline-flex; flex: none; }

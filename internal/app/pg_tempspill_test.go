@@ -215,4 +215,50 @@ func TestPGTempSpillFixesPlansAndBehavior(t *testing.T) {
 	if rankedType != 92002 {
 		t.Errorf("rank 1 confirmed rising 7d = %d, want 92002", rankedType)
 	}
+
+	// 5. Name searches and the abyssal marketplace search pick ids
+	// first; behavior and page order hold with wide payloads and
+	// JSONB joining back only for the returned rows.
+	nameRows, err := q.SearchPilotRecordsByName(ctx, "pilot one")
+	if err != nil {
+		t.Fatalf("SearchPilotRecordsByName: %v", err)
+	}
+	if len(nameRows) != 2 || nameRows[0].CharacterID != 91001 || len(nameRows[0].Payload) == 0 {
+		t.Errorf("SearchPilotRecordsByName = %+v, want both pilots with payloads in id order", nameRows)
+	}
+	// The scoring-cache checks above rescore 8101 and 8102 and move
+	// their estimates; restore the seeded values the page order pins.
+	exec(`UPDATE abyssal_items SET family = 'dda', est_value = CASE item_id
+		WHEN 8101 THEN 1000000000 WHEN 8102 THEN 800000000 ELSE 900000000 END
+		WHERE item_id IN (8101, 8102, 8103)`)
+	page, err := q.SearchAbyssalMarketplace(ctx, db.SearchAbyssalMarketplaceParams{
+		SortBy: "est_desc", NowAt: t1, ListedMode: "all",
+		ScoreMin: -1, EstMin: -1, EstMax: -1, DerivedMin: -1,
+		RollBands: []byte("{}"), PageLimit: 2,
+	})
+	if err != nil {
+		t.Fatalf("SearchAbyssalMarketplace: %v", err)
+	}
+	if len(page) != 2 || page[0].ItemID != 8101 || page[1].ItemID != 8103 || len(page[0].Attributes) == 0 {
+		t.Errorf("SearchAbyssalMarketplace page = %+v, want 8101 then 8103 with attributes", page)
+	}
+
+	// 6. The db counter baseline picks the newest sample at or
+	// before the cutoff, else the oldest sample held.
+	for _, sample := range []db.UpsertStatsDBParams{
+		{Minute: t0, TempBytes: 1000, Deadlocks: 3},
+		{Minute: t1, TempBytes: 2500, Deadlocks: 5},
+	} {
+		if err := q.UpsertStatsDB(ctx, sample); err != nil {
+			t.Fatalf("UpsertStatsDB: %v", err)
+		}
+	}
+	base, err := q.GetStatsDBBaseline(ctx, t0.Add(12*time.Hour))
+	if err != nil || base.TempBytes != 1000 || base.Deadlocks != 3 {
+		t.Errorf("GetStatsDBBaseline at cutoff = %+v, %v; want the t0 sample", base, err)
+	}
+	base, err = q.GetStatsDBBaseline(ctx, t0.Add(-time.Hour))
+	if err != nil || base.TempBytes != 1000 {
+		t.Errorf("GetStatsDBBaseline before samples = %+v, %v; want the oldest sample", base, err)
+	}
 }

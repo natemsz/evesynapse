@@ -260,6 +260,28 @@ ON CONFLICT (hour) DO UPDATE SET
 -- name: DeleteStatsHostRolled :exec
 DELETE FROM stats_host_minute WHERE minute < sqlc.arg(cutoff)::timestamptz;
 
+-- The pg_stat_database cumulative counters, sampled each flush so
+-- the admin System tab can show a 24-hour delta (schema 251).
+-- name: UpsertStatsDB :exec
+INSERT INTO stats_db_minute (minute, temp_bytes, deadlocks)
+VALUES (sqlc.arg(minute)::timestamptz, sqlc.arg(temp_bytes), sqlc.arg(deadlocks))
+ON CONFLICT (minute) DO UPDATE SET
+    temp_bytes = excluded.temp_bytes, deadlocks = excluded.deadlocks;
+
+-- The baseline sample for a delta window: the newest sample at or
+-- before the cutoff, or the oldest sample held when the window is
+-- younger than the cutoff.
+-- name: GetStatsDBBaseline :one
+SELECT minute, temp_bytes, deadlocks
+FROM stats_db_minute
+ORDER BY (minute <= sqlc.arg(cutoff)::timestamptz) DESC,
+         CASE WHEN minute <= sqlc.arg(cutoff)::timestamptz THEN minute END DESC,
+         minute ASC
+LIMIT 1;
+
+-- name: DeleteStatsDBRolled :exec
+DELETE FROM stats_db_minute WHERE minute < sqlc.arg(cutoff)::timestamptz;
+
 -- name: RollupStatsCycles :exec
 INSERT INTO stats_cycles_hourly (hour, cycles, took_sum_ms, took_max_ms, fetches_sum, deferred_sum, chars_took_sum_ms, market_took_sum_ms, contracts_took_sum_ms, char_lanes_sum, char_lanes_max)
 SELECT date_trunc('hour', at), count(*), sum(took_ms), max(took_ms), sum(fetches), sum(deferred), sum(chars_took_ms), sum(market_took_ms), sum(contracts_took_ms), sum(char_lanes), max(char_lanes)

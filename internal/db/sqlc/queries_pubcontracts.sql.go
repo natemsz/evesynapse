@@ -4005,25 +4005,20 @@ func (q *Queries) ReplacePublicStructures(ctx context.Context, arg ReplacePublic
 }
 
 const searchAbyssalMarketplace = `-- name: SearchAbyssalMarketplace :many
-SELECT
-    a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.family,
-    a.score, a.est_value, a.est_low, a.est_high, a.est_basis,
-    a.attributes, a.percentiles, a.derived_stats, a.last_seen_at,
-    COALESCE(t.name, '')::text AS item_name,
-    COALESCE(st.name, '')::text AS source_name,
-    COALESCE(mt.name, '')::text AS mutator_name,
-    COALESCE(oc.contract_id, 0)::bigint AS open_contract_id,
-    COALESCE(oc.eff_price, 0)::double precision AS open_price,
-    COALESCE(oc.contract_type, '')::text AS open_type,
-    COALESCE(oc.region_id, 0)::bigint AS open_region_id,
-    COALESCE(oc.is_bundle, false)::boolean AS open_bundle,
-    COALESCE(oc.is_barter, false)::boolean AS open_barter,
-    COALESCE(oc.barter_unpriced, false)::boolean AS open_barter_unpriced
-FROM abyssal_items a
-LEFT JOIN sde_types t ON t.type_id = a.type_id
-LEFT JOIN sde_types st ON st.type_id = a.source_type_id
-LEFT JOIN sde_types mt ON mt.type_id = a.mutator_type_id
-LEFT JOIN LATERAL (
+WITH picked AS MATERIALIZED (
+    SELECT
+        a.item_id,
+        COALESCE(oc.contract_id, 0)::bigint AS open_contract_id,
+        COALESCE(oc.eff_price, 0)::double precision AS open_price,
+        COALESCE(oc.contract_type, '')::text AS open_type,
+        COALESCE(oc.region_id, 0)::bigint AS open_region_id,
+        COALESCE(oc.is_bundle, false)::boolean AS open_bundle,
+        COALESCE(oc.is_barter, false)::boolean AS open_barter,
+        COALESCE(oc.barter_unpriced, false)::boolean AS open_barter_unpriced
+    FROM abyssal_items a
+    LEFT JOIN sde_types t ON t.type_id = a.type_id
+    LEFT JOIN sde_types st ON st.type_id = a.source_type_id
+    LEFT JOIN LATERAL (
     SELECT c.contract_id,
            (c.price + COALESCE(c.want_value, 0))::double precision AS eff_price,
            c.type AS contract_type,
@@ -4045,71 +4040,120 @@ LEFT JOIN LATERAL (
     WHERE i.item_id = a.item_id
       AND i.is_included
       AND c.departed_at IS NULL
-      AND c.date_expired > $1::timestamptz
+      AND c.date_expired > $3::timestamptz
     ORDER BY (c.total_lines > 1) ASC, (c.price + COALESCE(c.want_value, 0)) ASC, c.contract_id ASC
     LIMIT 1
 ) oc ON TRUE
-WHERE ($2::text = '' OR a.family = $2::text)
-  AND (coalesce(cardinality($3::bigint[]), 0) = 0
-       OR a.type_id = ANY($3::bigint[]))
-  AND (coalesce(cardinality($4::bigint[]), 0) = 0
-       OR a.source_type_id = ANY($4::bigint[]))
-  AND ($5::bigint <= 0 OR a.type_id = $5::bigint)
-  AND ($6::text = ''
-       OR COALESCE(st.name, '') ILIKE '%' || $6::text || '%'
-       OR COALESCE(t.name, '') ILIKE '%' || $6::text || '%')
-  AND ($7::double precision < 0 OR a.score >= $7::double precision)
-  AND ($8::double precision < 0 OR a.est_value >= $8::double precision)
-  AND ($9::double precision < 0 OR a.est_value <= $9::double precision)
-  AND ($10::text = 'all'
-       OR ($10::text = 'listed' AND oc.contract_id IS NOT NULL)
-       OR ($10::text = 'unlisted' AND oc.contract_id IS NULL))
-  AND (NOT $11::boolean OR NOT COALESCE(oc.is_bundle, false))
-  AND ($12::jsonb = '{}'::jsonb OR NOT EXISTS (
-        SELECT 1 FROM jsonb_each($12::jsonb) AS rb(attr_key, band)
+WHERE ($4::text = '' OR a.family = $4::text)
+  AND (coalesce(cardinality($5::bigint[]), 0) = 0
+       OR a.type_id = ANY($5::bigint[]))
+  AND (coalesce(cardinality($6::bigint[]), 0) = 0
+       OR a.source_type_id = ANY($6::bigint[]))
+  AND ($7::bigint <= 0 OR a.type_id = $7::bigint)
+  AND ($8::text = ''
+       OR COALESCE(st.name, '') ILIKE '%' || $8::text || '%'
+       OR COALESCE(t.name, '') ILIKE '%' || $8::text || '%')
+  AND ($9::double precision < 0 OR a.score >= $9::double precision)
+  AND ($10::double precision < 0 OR a.est_value >= $10::double precision)
+  AND ($11::double precision < 0 OR a.est_value <= $11::double precision)
+  AND ($12::text = 'all'
+       OR ($12::text = 'listed' AND oc.contract_id IS NOT NULL)
+       OR ($12::text = 'unlisted' AND oc.contract_id IS NULL))
+  AND (NOT $13::boolean OR NOT COALESCE(oc.is_bundle, false))
+  AND ($14::jsonb = '{}'::jsonb OR NOT EXISTS (
+        SELECT 1 FROM jsonb_each($14::jsonb) AS rb(attr_key, band)
         WHERE COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
                 < (rb.band ->> 0)::double precision
            OR COALESCE((a.percentiles ->> rb.attr_key)::double precision, -1)
                 > (rb.band ->> 1)::double precision))
-  AND ($13::text = '' OR EXISTS (
+  AND ($2::text = '' OR EXISTS (
         SELECT 1 FROM jsonb_array_elements(
             CASE WHEN jsonb_typeof(a.derived_stats) = 'array' THEN a.derived_stats ELSE '[]'::jsonb END
         ) AS ds
-        WHERE ds ->> 'key' = $13::text
-          AND ($14::double precision < 0
-               OR (ds ->> 'value')::double precision >= $14::double precision)))
+        WHERE ds ->> 'key' = $2::text
+          AND ($15::double precision < 0
+               OR (ds ->> 'value')::double precision >= $15::double precision)))
 ORDER BY
-    CASE WHEN $15::text = 'score' THEN a.score END DESC NULLS LAST,
-    CASE WHEN $15::text = 'est_desc' THEN a.est_value END DESC NULLS LAST,
-    CASE WHEN $15::text = 'price_asc' THEN (CASE WHEN oc.contract_id IS NOT NULL AND NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 THEN 0 ELSE 1 END) END ASC,
-    CASE WHEN $15::text = 'price_asc' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 THEN oc.eff_price END) END ASC NULLS LAST,
-    CASE WHEN $15::text = 'deal' THEN (CASE WHEN oc.contract_id IS NOT NULL AND NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN 0 ELSE 1 END) END ASC,
-    CASE WHEN $15::text = 'deal' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN oc.eff_price / a.est_value END) END ASC NULLS LAST,
-    CASE WHEN $15::text = 'derived_desc' AND $13::text <> '' THEN (
+    CASE WHEN $1::text = 'score' THEN a.score END DESC NULLS LAST,
+    CASE WHEN $1::text = 'est_desc' THEN a.est_value END DESC NULLS LAST,
+    CASE WHEN $1::text = 'price_asc' THEN (CASE WHEN oc.contract_id IS NOT NULL AND NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN $1::text = 'price_asc' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 THEN oc.eff_price END) END ASC NULLS LAST,
+    CASE WHEN $1::text = 'deal' THEN (CASE WHEN oc.contract_id IS NOT NULL AND NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN $1::text = 'deal' THEN (CASE WHEN NOT oc.is_bundle AND NOT oc.barter_unpriced AND oc.eff_price > 0 AND a.est_value > 0 THEN oc.eff_price / a.est_value END) END ASC NULLS LAST,
+    CASE WHEN $1::text = 'derived_desc' AND $2::text <> '' THEN (
         SELECT CASE WHEN (ds ->> 'pct')::double precision >= 0 THEN (ds ->> 'pct')::double precision END
         FROM jsonb_array_elements(
             CASE WHEN jsonb_typeof(a.derived_stats) = 'array' THEN a.derived_stats ELSE '[]'::jsonb END
         ) AS ds
-        WHERE ds ->> 'key' = $13::text
+        WHERE ds ->> 'key' = $2::text
         LIMIT 1
     ) END DESC NULLS LAST,
-    CASE WHEN $15::text = 'derived_desc' AND $13::text <> '' THEN (
+    CASE WHEN $1::text = 'derived_desc' AND $2::text <> '' THEN (
         SELECT (ds ->> 'value')::double precision
         FROM jsonb_array_elements(
             CASE WHEN jsonb_typeof(a.derived_stats) = 'array' THEN a.derived_stats ELSE '[]'::jsonb END
         ) AS ds
-        WHERE ds ->> 'key' = $13::text
+        WHERE ds ->> 'key' = $2::text
         LIMIT 1
     ) END DESC NULLS LAST,
-    CASE WHEN $15::text = 'newest' THEN a.last_seen_at END DESC NULLS LAST,
+    CASE WHEN $1::text = 'newest' THEN a.last_seen_at END DESC NULLS LAST,
     a.score DESC NULLS LAST,
     a.est_value DESC NULLS LAST,
     a.item_id DESC
 LIMIT $17::integer
 OFFSET $16::integer
+)
+SELECT
+    a.item_id, a.type_id, a.source_type_id, a.mutator_type_id, a.family,
+    a.score, a.est_value, a.est_low, a.est_high, a.est_basis,
+    a.attributes, a.percentiles, a.derived_stats, a.last_seen_at,
+    COALESCE(t.name, '')::text AS item_name,
+    COALESCE(st.name, '')::text AS source_name,
+    COALESCE(mt.name, '')::text AS mutator_name,
+    picked.open_contract_id,
+    picked.open_price,
+    picked.open_type,
+    picked.open_region_id,
+    picked.open_bundle,
+    picked.open_barter,
+    picked.open_barter_unpriced
+FROM picked
+JOIN abyssal_items a ON a.item_id = picked.item_id
+LEFT JOIN sde_types t ON t.type_id = a.type_id
+LEFT JOIN sde_types st ON st.type_id = a.source_type_id
+LEFT JOIN sde_types mt ON mt.type_id = a.mutator_type_id
+ORDER BY
+    CASE WHEN $1::text = 'score' THEN a.score END DESC NULLS LAST,
+    CASE WHEN $1::text = 'est_desc' THEN a.est_value END DESC NULLS LAST,
+    CASE WHEN $1::text = 'price_asc' THEN (CASE WHEN picked.open_contract_id <> 0 AND NOT picked.open_bundle AND NOT picked.open_barter_unpriced AND picked.open_price > 0 THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN $1::text = 'price_asc' THEN (CASE WHEN NOT picked.open_bundle AND NOT picked.open_barter_unpriced AND picked.open_price > 0 THEN picked.open_price END) END ASC NULLS LAST,
+    CASE WHEN $1::text = 'deal' THEN (CASE WHEN picked.open_contract_id <> 0 AND NOT picked.open_bundle AND NOT picked.open_barter_unpriced AND picked.open_price > 0 AND a.est_value > 0 THEN 0 ELSE 1 END) END ASC,
+    CASE WHEN $1::text = 'deal' THEN (CASE WHEN NOT picked.open_bundle AND NOT picked.open_barter_unpriced AND picked.open_price > 0 AND a.est_value > 0 THEN picked.open_price / a.est_value END) END ASC NULLS LAST,
+    CASE WHEN $1::text = 'derived_desc' AND $2::text <> '' THEN (
+        SELECT CASE WHEN (ds ->> 'pct')::double precision >= 0 THEN (ds ->> 'pct')::double precision END
+        FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(a.derived_stats) = 'array' THEN a.derived_stats ELSE '[]'::jsonb END
+        ) AS ds
+        WHERE ds ->> 'key' = $2::text
+        LIMIT 1
+    ) END DESC NULLS LAST,
+    CASE WHEN $1::text = 'derived_desc' AND $2::text <> '' THEN (
+        SELECT (ds ->> 'value')::double precision
+        FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(a.derived_stats) = 'array' THEN a.derived_stats ELSE '[]'::jsonb END
+        ) AS ds
+        WHERE ds ->> 'key' = $2::text
+        LIMIT 1
+    ) END DESC NULLS LAST,
+    CASE WHEN $1::text = 'newest' THEN a.last_seen_at END DESC NULLS LAST,
+    a.score DESC NULLS LAST,
+    a.est_value DESC NULLS LAST,
+    a.item_id DESC
 `
 
 type SearchAbyssalMarketplaceParams struct {
+	SortBy          string          `json:"sort_by"`
+	DerivedKey      string          `json:"derived_key"`
 	NowAt           time.Time       `json:"now_at"`
 	AbFamily        string          `json:"ab_family"`
 	AbTypeIds       []int64         `json:"ab_type_ids"`
@@ -4122,9 +4166,7 @@ type SearchAbyssalMarketplaceParams struct {
 	ListedMode      string          `json:"listed_mode"`
 	ExcludeMulti    bool            `json:"exclude_multi"`
 	RollBands       json.RawMessage `json:"roll_bands"`
-	DerivedKey      string          `json:"derived_key"`
 	DerivedMin      float64         `json:"derived_min"`
-	SortBy          string          `json:"sort_by"`
 	PageOffset      int32           `json:"page_offset"`
 	PageLimit       int32           `json:"page_limit"`
 }
@@ -4158,8 +4200,13 @@ type SearchAbyssalMarketplaceRow struct {
 
 // Paginated browse over all stored rolled abyssal items (listed or off-market),
 // joined with the cheapest currently-open public contract holding each item.
+// The page of item ids is picked first, in sort order, so the wide
+// attributes, percentiles, and derived_stats JSONB never ride the
+// sort into temp files; they join back for the page rows only.
 func (q *Queries) SearchAbyssalMarketplace(ctx context.Context, arg SearchAbyssalMarketplaceParams) ([]SearchAbyssalMarketplaceRow, error) {
 	rows, err := q.db.Query(ctx, searchAbyssalMarketplace,
+		arg.SortBy,
+		arg.DerivedKey,
 		arg.NowAt,
 		arg.AbFamily,
 		arg.AbTypeIds,
@@ -4172,9 +4219,7 @@ func (q *Queries) SearchAbyssalMarketplace(ctx context.Context, arg SearchAbyssa
 		arg.ListedMode,
 		arg.ExcludeMulti,
 		arg.RollBands,
-		arg.DerivedKey,
 		arg.DerivedMin,
-		arg.SortBy,
 		arg.PageOffset,
 		arg.PageLimit,
 	)

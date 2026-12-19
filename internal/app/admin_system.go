@@ -47,7 +47,15 @@ type dbHealthSnapshot struct {
 	WaitingLocks  int64
 	Deadlocks     int64
 	TempBytes     int64
-	TopBloat      []dbBloatRow
+	// The 24-hour delta against the per-minute counter samples
+	// (schema 251). DeltaWindow is the actual span covered, shorter
+	// than a day until a day of samples exists. HasDelta is false
+	// when no baseline sample is held yet.
+	HasDelta       bool
+	DeltaWindow    time.Duration
+	TempBytesDelta int64
+	DeadlocksDelta int64
+	TopBloat       []dbBloatRow
 }
 
 func (app *Application) sampleDBHealth(ctx context.Context) dbHealthSnapshot {
@@ -67,6 +75,18 @@ func (app *Application) sampleDBHealth(ctx context.Context) dbHealthSnapshot {
 		out.CacheHitPct = float64(blksHit) * 100 / float64(blksHit+blksRead)
 	} else {
 		out.CacheHitPct = 100
+	}
+	// The counters never reset, so the rate comes from the stored
+	// per-minute samples: newest sample at or before 24 hours ago,
+	// or the oldest held while the samples are younger than a day.
+	// A counter that went backwards (stats reset) reads as no delta.
+	if base, berr := app.queries.GetStatsDBBaseline(ctx, time.Now().UTC().Add(-24*time.Hour)); berr == nil {
+		if base.TempBytes <= out.TempBytes && base.Deadlocks <= out.Deadlocks {
+			out.HasDelta = true
+			out.DeltaWindow = time.Since(base.Minute)
+			out.TempBytesDelta = out.TempBytes - base.TempBytes
+			out.DeadlocksDelta = out.Deadlocks - base.Deadlocks
+		}
 	}
 	_ = app.pool.QueryRow(ctx, `
 		SELECT
@@ -587,13 +607,23 @@ func (app *Application) buildAdminSystem(ctx context.Context, rangeKey string) *
 	v.InvNote = invTmp.InvNote
 
 	// Read-only Postgres catalog health (cache hit, active/waiting queries, dead tuples).
-	b.queries += 3
+	b.queries += 4
 	if dbh := app.sampleDBHealth(ctx); dbh.OK {
+		deadlockDetail := "cumulative counter, never reset"
+		spillDetail := "sort/hash temp files, cumulative counter, never reset"
+		if dbh.HasDelta {
+			window := "last 24h"
+			if dbh.DeltaWindow < 23*time.Hour {
+				window = "last " + dbh.DeltaWindow.Round(time.Minute).String()
+			}
+			deadlockDetail = fmt.Sprintf("%s in the %s, %s cumulative", esi.FormatInt(dbh.DeadlocksDelta), window, esi.FormatInt(dbh.Deadlocks))
+			spillDetail = fmt.Sprintf("%s in the %s, %s cumulative", humanBytes(dbh.TempBytesDelta), window, humanBytes(dbh.TempBytes))
+		}
 		v.DBHealthRows = []systemFactRow{
 			{"Buffer cache hit ratio", fmt.Sprintf("%.1f%%", dbh.CacheHitPct), "shared buffer hits vs disk reads (pg_stat_database)", ""},
 			{"Active queries", esi.FormatInt(dbh.ActiveQueries), fmt.Sprintf("%s idle in transaction · %s waiting on locks", esi.FormatInt(dbh.IdleInTx), esi.FormatInt(dbh.WaitingLocks)), ""},
-			{"Deadlocks (since stats reset)", esi.FormatInt(dbh.Deadlocks), "from pg_stat_database", ""},
-			{"Temp disk spill", humanBytes(dbh.TempBytes), "sort/hash temp files written since stats reset", ""},
+			{"Deadlocks", esi.FormatInt(dbh.Deadlocks), deadlockDetail, ""},
+			{"Temp disk spill", humanBytes(dbh.TempBytes), spillDetail, ""},
 		}
 		v.DBBloatRows = dbh.TopBloat
 	}

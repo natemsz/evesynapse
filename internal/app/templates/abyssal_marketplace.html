@@ -21,6 +21,8 @@
 
 <form method="get" action="/market/abyssal/" class="l-panel l-focus abm-form" data-ab-roll-form data-ab-unlock="family">
   {{if ne .ListedMode "listed"}}<input type="hidden" name="status" value="{{.ListedMode}}">{{end}}
+  <button class="btn btn-quiet filter-toggle" type="button" data-sheet-open="abyssal-filters" hidden>Filters</button>
+  <div class="filter-fields" id="abyssal-filters" data-sheet data-sheet-title="Abyssal filters">
   <div class="abm-filters">
     <label class="abm-f-wide"><small>Module category</small>
       <select name="family">
@@ -127,6 +129,8 @@
   </div>
   {{if .RollCatalogURL}}<template id="cs-roll-catalog" data-src="{{.RollCatalogURL}}"></template>{{end}}
   {{end}}
+    <div class="sheet-foot sheet-only"><button class="btn" type="submit">Apply</button></div>
+  </div>
 </form>
 
 {{if .ActiveChips}}

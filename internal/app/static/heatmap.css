@@ -11,7 +11,11 @@
   gap: 0.6rem 1.1rem;
 }
 .hm-group, .hm-search { display: flex; flex-direction: column; gap: 0.25rem; }
-.hm-search input { min-width: 14rem; }
+.hm-search { width: 14rem; max-width: 100%; min-width: 0; }
+.hm-search input { min-width: 0; width: 100%; }
+.hm-controls .as-sheet > :is(.hm-group, .hm-search) { margin-top: var(--space-3); }
+.hm-controls .as-sheet .hm-search { width: 100%; }
+.hm-controls .as-sheet .hm-seg a { flex: auto; text-align: center; padding-block: var(--space-3); }
 .hm-seg {
   display: inline-flex;
   flex-wrap: wrap;
@@ -37,7 +41,7 @@ html.js .hm-go { display: none; }
 
 .hm-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; }
 .hm-sum { margin: 0; font-size: var(--fs-sm); }
-.hm-bar-act { display: inline-flex; align-items: center; gap: 0.5rem; }
+.hm-bar-act { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 /* The map settings control: the settings cog, with how many groups
    the settings hide beside it. */
 .hm-cog { display: inline-flex; align-items: center; gap: 0.35rem; }

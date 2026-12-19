@@ -65,21 +65,28 @@
   <a class="ld-btn ld-btn-ghost" href="/auth/login">Sign in</a>
   <a class="ld-btn ld-btn-ember" href="/auth/link">Link your characters</a>
 </div></header>
+<canvas class="ld-sky" aria-hidden="true" hidden></canvas>
 
 <main class="ld-main">
 <div class="ld-wrap">
   {{with .Banners}}{{template "noticebanners" .}}{{end}}
   {{if .Error}}<p class="ld-error">{{.Error}}</p>{{end}}
   <div class="ld-hero">
-    <h1>Everything your fleet needs, in <span class="ld-amp">one connected system.</span></h1>
     <div class="ld-kicker">EVE Online Companion</div>
+    <h1>Everything your fleet needs, in <span class="ld-amp">one connected system.</span></h1>
     <p class="ld-sub">Track markets, fittings, industry, intel, and corp operations in one place, all using the same shared data.</p>
     <div class="ld-ctas">
       <a class="ld-btn ld-btn-ember" href="/auth/link">Sign up free</a>
       {{if .PublicTools.Demo}}<a class="ld-btn ld-btn-ghost" href="/auth/demo">Try the demo</a>{{end}}
-      {{if .PublicTools.AnyTools}}<a class="ld-btn ld-btn-ghost" href="#" data-open-tools>Public tools</a>{{end}}
+      {{if .PublicTools.AnyTools}}<a class="ld-btn ld-btn-ghost" href="#tools" data-open-tools>Public tools</a>{{end}}
     </div>
     {{if .PublicTools.Demo}}<div class="ld-cta-note">The demo uses a sample fleet and needs no sign-in.</div>{{end}}
+    <div class="ld-horizon">
+      <button type="button" class="ld-motion" hidden aria-label="Background motion" aria-pressed="true" title="Pause background motion">
+        <span>Motion</span>
+      </button>
+      <a class="ld-explore" href="#tools">Explore tools<svg width="16" height="10" viewBox="0 0 16 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m1 1 7 7 7-7"/></svg></a>
+    </div>
   </div>
 
   <section class="ld-blk" id="tools">

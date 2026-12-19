@@ -1112,6 +1112,11 @@
     if (ev.key === "Escape" && openSheet) closePhoneSheet(true);
   });
   document.addEventListener("evesynapse:content-will-swap", function () { closePhoneSheet(false); });
+  // Reveal a closed group before the browser focuses an invalid field.
+  document.addEventListener("invalid", function (ev) {
+    var sheet = ev.target.closest(".filter-fields.as-sheet:not(.open)");
+    if (sheet) openPhoneSheet(sheet, sheetTriggers(sheet)[0]);
+  }, true);
   onContentReady(layoutPhoneSheets);
   layoutPhoneSheets(document);
   // A widget that builds a sheet after the page painted (the
@@ -6813,7 +6818,8 @@
     if (!t || !t.matches) return;
     if (!t.matches("select, input[type='checkbox'], input[type='radio']")) return;
     var form = t.closest("form[data-auto-submit]");
-    if (!form) return;
+    // Phone sheets apply all changes together from their footer.
+    if (!form || t.closest(".filter-fields.as-sheet")) return;
     if (typeof form.requestSubmit === "function") form.requestSubmit();
     else form.submit();
   });

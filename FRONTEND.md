@@ -1167,6 +1167,13 @@ search's filters are the worked example. The character picker
 (`[data-checkselector]`) builds its own sheet, titled from its
 `data-title`: a picker needs no sheet markup.
 
+Add `.filter-toggle` to a filter button for the funnel icon.
+Use `.filter-fields` on a sheet that groups secondary fields in
+a flex form. It uses `display: contents` inline, so target labels
+inside the group too. In a phone sheet, `data-auto-submit` waits
+for the submit button in `.sheet-foot.sheet-only`. Keep a submit
+outside for the primary fields and for use without JavaScript.
+
 Labelled forms on phones (a `<label>` wrapping its caption and
 field) share rows two-up with the submit under them; the rule holds
 in a page's column layout too, where every field takes the full

@@ -5050,6 +5050,7 @@ input[type="url"]:hover, select:hover, textarea:hover {
    sheet-only parts and the backdrop exist only in the phone band
    (phone.css); everywhere else a data-sheet block is inline. */
 .sheet-head, .sheet-only, .sheet-backdrop { display: none; }
+.filter-fields:not(.as-sheet) { display: contents; }
 @media (max-width: 45rem) {
   .gn-banner { flex-wrap: wrap; row-gap: 0.3rem; padding-left: 0.65rem; }
   .gn-title { flex-basis: calc(100% - 3rem); order: 3; }

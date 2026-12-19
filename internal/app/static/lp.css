@@ -27,6 +27,7 @@
 .lp-field--wide, .lp-pair, .lp-form > .btn { flex: 1 1 100%; }
 .lp-field :is(input, select) { width: 100%; min-width: 0; min-height: var(--tap); }
 .lp-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); align-items: end; }
+.lp-form > .btn.filter-toggle { flex: 0 0 auto; width: auto; }
 .lp-form > .btn { width: 100%; min-height: var(--tap); }
 
 .lp-h { margin: var(--space-4) 0 var(--space-2); }

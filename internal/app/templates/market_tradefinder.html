@@ -10,7 +10,7 @@
 <div class="l-page">
 <div class="l-head l-root">
   {{with $s.Selector}}<div class="l-head-pick">{{template "charselectormulti" .}}</div>{{end}}
-  <p class="l-head-sum">Items that are cheap to buy in one region and sell for more in another. A route buys at the best sell in the first region and sells at the best sell or the best buy in the second, from the latest sweep of each region.</p>
+  <p class="l-head-sum">Buy at the lowest sell price in one region, then list or sell immediately in another.</p>
   {{if and $s.HasData $s.Rows (not $s.SameRegion)}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">Export CSV</a></div>{{end}}
 </div>
 
@@ -19,28 +19,32 @@
   <div class="region-pick"><span class="field-label">Sell in</span>{{template "regionselector" $s.DestPicker}}</div>
   <input type="hidden" name="origin" value="{{$s.OriginID}}">
   <input type="hidden" name="destination" value="{{$s.DestID}}">
-  <label><small>Rank by</small>
-    <select name="sort">
-      {{range $s.Sorts}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
-    </select>
-  </label>
-  <label><small>At least margin %</small>
-    <input type="number" name="minmargin" min="0" step="any" value="{{$s.MinMargin}}">
-  </label>
-  <label><small>At least ISK/day in {{$s.DestName}}</small>
-    <select name="minisk">
-      {{range $s.MinISKChoices}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
-    </select>
-  </label>
-  {{if gt $s.MinVolume 0}}<input type="hidden" name="minvol" value="{{$s.MinVolume}}">{{end}}
-  <label><small>Sell in {{$s.DestName}}</small>
-    <select name="sale">
-      <option value="list"{{if not $s.Instant}} selected{{end}}>List at the best sell</option>
-      <option value="instant"{{if $s.Instant}} selected{{end}}>Sell now to the best buy</option>
-    </select>
-  </label>
-  <label class="mk-check"><input type="checkbox" name="lowball" value="1"{{if $s.Lowball}} checked{{end}}> <small>Include &gt;10x price gaps (long-shot routes)</small></label>
-  {{if $s.Scope}}<input type="hidden" name="scope" value="{{$s.Scope}}">{{end}}
+  <button class="btn btn-quiet filter-toggle" type="button" data-sheet-open="tradefinder-filters" hidden>Filters</button>
+  <div class="filter-fields" id="tradefinder-filters" data-sheet data-sheet-title="Route filters">
+    <label><small>Rank by</small>
+      <select name="sort">
+        {{range $s.Sorts}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    <label><small>At least margin %</small>
+      <input type="number" name="minmargin" min="0" step="any" value="{{$s.MinMargin}}">
+    </label>
+    <label><small>At least ISK/day in {{$s.DestName}}</small>
+      <select name="minisk">
+        {{range $s.MinISKChoices}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    {{if gt $s.MinVolume 0}}<input type="hidden" name="minvol" value="{{$s.MinVolume}}">{{end}}
+    <label><small>Sell in {{$s.DestName}}</small>
+      <select name="sale">
+        <option value="list"{{if not $s.Instant}} selected{{end}}>List at the best sell</option>
+        <option value="instant"{{if $s.Instant}} selected{{end}}>Sell now to the best buy</option>
+      </select>
+    </label>
+    <label class="mk-check"><input type="checkbox" name="lowball" value="1"{{if $s.Lowball}} checked{{end}}> <small>Include &gt;10x price gaps (long-shot routes)</small></label>
+    {{if $s.Scope}}<input type="hidden" name="scope" value="{{$s.Scope}}">{{end}}
+    <div class="sheet-foot sheet-only"><button class="btn" type="submit">Find routes</button></div>
+  </div>
   <button class="btn" type="submit">Find routes</button>
 </form>
 

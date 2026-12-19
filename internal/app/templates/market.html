@@ -165,7 +165,7 @@
         <span class="badge kill" data-live-pill role="status" hidden>Live</span>
         <span class="mkt-explorer-meta">{{$item.RegionName}} · {{$item.SellOrders}} sell / {{$item.BuyOrders}} buy orders{{if $item.BookStoredAt}} · swept <time datetime="{{rfc3339 $item.BookSweptAt}}" data-live-ago data-book-swept>{{$item.BookStoredAt}}</time>{{end}}{{if $item.BookStoredTop}} · top {{$item.BookStoredTop}} per side{{end}}</span>
       </div>
-      <button class="btn btn-quiet small" type="button" data-sheet-open="mkt-book-filters" hidden>Filter orders</button>
+      <button class="btn btn-quiet small filter-toggle" type="button" data-sheet-open="mkt-book-filters" hidden>Filter orders</button>
       <div class="mkt-explorer-controls" id="mkt-book-filters" data-sheet data-sheet-title="Order book filters">
         <div class="l-seg" role="tablist" aria-label="Security filter">
           <button type="button" role="tab" aria-selected="true" data-sec-filter="all">All Sec</button>

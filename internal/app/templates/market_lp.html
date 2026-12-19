@@ -31,30 +31,34 @@
     </label>
     <div class="lp-field region-pick"><span class="field-label">Sell in</span>{{template "regionselector" .Picker}}</div>
     <input type="hidden" name="region" value="{{.RegionID}}">
-    <label class="lp-field"><span>Sell by</span>
-      <select name="side">
-        <option value="sell"{{if not .Instant}} selected{{end}}>Listing a sell order</option>
-        <option value="buy"{{if .Instant}} selected{{end}}>Selling to buy orders now</option>
-      </select>
-    </label>
-    <label class="lp-field"><span>At least sold per day</span>
-      <input type="number" name="minvol" min="0" step="1" value="{{.MinVolume}}">
-    </label>
-    <div class="lp-pair">
-      <label class="lp-field"><span>ISK per LP, at least</span>
-        <input type="number" name="minisklp" min="0" step="any" value="{{if .MinISKPerLP}}{{.MinISKPerLP}}{{end}}">
+    <button class="btn btn-quiet filter-toggle" type="button" data-sheet-open="lp-filters" hidden>Filters</button>
+    <div class="filter-fields" id="lp-filters" data-sheet data-sheet-title="Offer filters">
+      <label class="lp-field"><span>Sell by</span>
+        <select name="side">
+          <option value="sell"{{if not .Instant}} selected{{end}}>Listing a sell order</option>
+          <option value="buy"{{if .Instant}} selected{{end}}>Selling to buy orders now</option>
+        </select>
       </label>
-      <label class="lp-field"><span>at most</span>
-        <input type="number" name="maxisklp" min="0" step="any" value="{{if .MaxISKPerLP}}{{.MaxISKPerLP}}{{end}}">
+      <label class="lp-field"><span>At least sold per day</span>
+        <input type="number" name="minvol" min="0" step="1" value="{{.MinVolume}}">
       </label>
-    </div>
-    <div class="lp-pair">
-      <label class="lp-field"><span>LP cost, at least</span>
-        <input type="number" name="minlp" min="0" step="1" value="{{if .MinLP}}{{.MinLP}}{{end}}">
-      </label>
-      <label class="lp-field"><span>at most</span>
-        <input type="number" name="maxlp" min="0" step="1" value="{{if .MaxLP}}{{.MaxLP}}{{end}}">
-      </label>
+      <div class="lp-pair">
+        <label class="lp-field"><span>ISK per LP, at least</span>
+          <input type="number" name="minisklp" min="0" step="any" value="{{if .MinISKPerLP}}{{.MinISKPerLP}}{{end}}">
+        </label>
+        <label class="lp-field"><span>at most</span>
+          <input type="number" name="maxisklp" min="0" step="any" value="{{if .MaxISKPerLP}}{{.MaxISKPerLP}}{{end}}">
+        </label>
+      </div>
+      <div class="lp-pair">
+        <label class="lp-field"><span>LP cost, at least</span>
+          <input type="number" name="minlp" min="0" step="1" value="{{if .MinLP}}{{.MinLP}}{{end}}">
+        </label>
+        <label class="lp-field"><span>at most</span>
+          <input type="number" name="maxlp" min="0" step="1" value="{{if .MaxLP}}{{.MaxLP}}{{end}}">
+        </label>
+      </div>
+      <div class="sheet-foot sheet-only"><button class="btn" type="submit">Show offers</button></div>
     </div>
     <button class="btn" type="submit">Show offers</button>
   </form>

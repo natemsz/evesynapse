@@ -695,6 +695,14 @@ func TestAssetsInspectorShowsLinksAndBasicStats(t *testing.T) {
 			(448, 50, 36), (448, 30, 1), (448, 6, 6), (448, 54, 9000)`,
 		`INSERT INTO sde_type_effects (type_id, effect_id) VALUES (2281, 13), (448, 13)`,
 		`INSERT INTO abyssal_mappings (mutator_type_id, applicable_type_id, resulting_type_id) VALUES (47736, 448, 47732)`,
+		`INSERT INTO market_item_prices (
+			region_id, type_id, buy, sell, mark, raw_best_buy, raw_best_sell,
+			h_sell, h_buy, h_mid, flow_alpha, sell_trust, buy_trust,
+			sell_near_orders, buy_near_orders, daily_volume_14d, confidence, source, updated_at,
+			ask_best, bid_best, ask, bid
+		) VALUES
+			(10000002, 448, 12000000, 18000000, 15000000, 12000000, 18000000, 18000000, 12000000, 15000000, 0.5, 0.9, 0.9, 10, 10, 1000, 'high', 'region_microstructure', NOW(), 18000000, 12000000, 18000000, 12000000),
+			(10000002, 587, 8000000, 12000000, 10000000, 8000000, 12000000, 12000000, 8000000, 10000000, 0.5, 0.9, 0.9, 10, 10, 1000, 'high', 'region_microstructure', NOW(), 12000000, 8000000, 12000000, 8000000)`,
 	}
 	for _, stmt := range stmts {
 		if _, err := f.app.db.ExecContext(ctx, stmt); err != nil {
@@ -724,6 +732,7 @@ func TestAssetsInspectorShowsLinksAndBasicStats(t *testing.T) {
 		{ItemID: 902, TypeID: 47732, Quantity: 1, IsSingleton: true, LocationID: nestStation, LocationType: "station", LocationFlag: "Hangar"},
 		{ItemID: 903, TypeID: 587, Quantity: 1, IsSingleton: true, LocationID: nestStation, LocationType: "station", LocationFlag: "Hangar"},
 		{ItemID: 904, TypeID: 47732, Quantity: 1, IsSingleton: true, LocationID: 903, LocationType: "item", LocationFlag: "MedSlot0"},
+		{ItemID: 905, TypeID: 448, Quantity: 1, LocationID: 903, LocationType: "item", LocationFlag: "MedSlot1"},
 	})
 	cookie := sessionCookie(t, f.app, f.userID, f.ch.CharacterID, f.ch.Name)
 	code, body := getPage(t, f.app, cookie, "/assets/?scope=90000001&item=901")
@@ -799,6 +808,24 @@ func TestAssetsInspectorShowsLinksAndBasicStats(t *testing.T) {
 		`href="/items/abyssal/902/">Item Details</a>`,
 		`84 / 100`,
 	)
+
+	// Opening a fitted abyssal from search shows the whole ship in the
+	// inspector: the ordinary fitted module and the hull price too, and
+	// the total is the full subtree value (185M abyssal estimate plus
+	// 15M ordinary module plus 10M hull), not the search hits alone.
+	code, fittedBody := getPage(t, f.app, cookie, "/assets/?scope=90000001&q=abyssal&item=904")
+	if code != http.StatusOK {
+		t.Fatalf("GET assets search fitted abyssal inspector = %d", code)
+	}
+	mustContain(t, "assets search fitted inspector prices whole ship", fittedBody,
+		`matching "abyssal"`,
+		`Warp Scrambler II`,
+		assetISK(15000000),
+		assetISK(210000000),
+	)
+	if strings.Contains(fittedBody, "no price") {
+		t.Error("search ship inspector left fitted stacks unpriced")
+	}
 
 	// The type-level ETag'd sheet JSON stays clean of per-item overlays.
 	code, sheetJSON := getPage(t, f.app, cookie, "/items/sheet/448.json")

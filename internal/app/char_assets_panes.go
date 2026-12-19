@@ -1347,7 +1347,12 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 		shipCD, shipItem = itemCD, itemOuterShip
 	}
 	if shipCD != nil {
-		view.Inspector = app.buildAssetInspector(ctx, shipCD, shipItem, stPage, lk)
+		// The search lookups price only the hits and what they hold.
+		// The inspector shows the whole ship, so it prices the ship's
+		// whole subtree, the same bound the stored-rows inspector uses.
+		subItems := collectSubtreeAssets(shipCD.ix, shipItem)
+		shipLK := app.buildAssetLookupsForItems(ctx, subItems, st.buyBasis, 0)
+		view.Inspector = app.buildAssetInspector(ctx, shipCD, shipItem, stPage, shipLK)
 	} else if itemCD != nil {
 		var matched *assetMatrixRow
 		for i := range view.Rows {

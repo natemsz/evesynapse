@@ -23,6 +23,8 @@ const (
 	KindSignature     = "signature"
 	KindWeapon        = "weapon"
 	KindDrones        = "drones"
+	KindFighter       = "fighter"
+	KindMissile       = "missile"
 	KindFitting       = "fitting"
 	KindCPU           = "cpu"
 	KindPowergrid     = "powergrid"
@@ -44,7 +46,7 @@ const (
 // Kinds lists every kind, in the order base.html defines its glyphs.
 var Kinds = []string{
 	KindShield, KindArmor, KindStructure, KindBonus, KindShieldBoost, KindRepair,
-	KindCapacitor, KindTargeting, KindNavigation, KindSignature, KindWeapon, KindDrones, KindFitting,
+	KindCapacitor, KindTargeting, KindNavigation, KindSignature, KindWeapon, KindDrones, KindFighter, KindMissile, KindFitting,
 	KindCPU, KindPowergrid, KindCalibration, KindOptimal, KindFalloff, KindTracking,
 	KindTime, KindHeat, KindSkill, KindEwar, KindCharge, KindMeta, KindRestrict, KindMining,
 	KindMiscellaneous,

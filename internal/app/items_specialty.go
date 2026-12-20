@@ -106,6 +106,50 @@ func clampSectionPage(page, pageSize, total int) int {
 	return page
 }
 
+// loadItemSection probes for one extra row on the first page so short
+// sections need no count. Later pages need the count first to clamp the
+// offset. If the first count fails, the extra row still proves a next page.
+func loadItemSection[T any](ctx context.Context, section string, typeID int64, page, size int,
+	count func(context.Context, int64) (int64, error),
+	list func(limit, offset int64) ([]T, error),
+) ([]T, int, int) {
+	page = max(page, 1)
+	total := 0
+	limit := size
+	if page == 1 {
+		limit++
+	} else {
+		n, err := count(ctx, typeID)
+		if err != nil {
+			logging.Errorf("items: count %s for %d: %v", section, typeID, err)
+			return nil, 0, 0
+		}
+		if n == 0 {
+			return nil, 0, 0
+		}
+		total = int(n)
+		page = clampSectionPage(page, size, total)
+	}
+
+	rows, err := list(int64(limit), int64(page-1)*int64(size))
+	if err != nil {
+		logging.Errorf("items: %s page %d for %d: %v", section, page, typeID, err)
+		return nil, 0, 0
+	}
+	if limit > size {
+		total = len(rows)
+		if total > size {
+			rows = rows[:size]
+			if n, err := count(ctx, typeID); err == nil {
+				total = int(n)
+			} else {
+				logging.Errorf("items: count %s for %d: %v", section, typeID, err)
+			}
+		}
+	}
+	return rows, page, total
+}
+
 // itemSkillProfileView is the training profile and paginated unlock
 // list shown on a skill item page (category 16).
 type itemSkillProfileView struct {
@@ -301,49 +345,15 @@ func (app *Application) buildItemSkillProfile(ctx context.Context, t db.SdeType,
 }
 
 func (app *Application) buildItemSkillUnlocks(ctx context.Context, typeID int64, page int) *itemSkillUnlocksView {
-	if page < 1 {
-		page = 1
-	}
-	var (
-		rows  []db.ListSDETypesRequiringSkillRow
-		total int
-		err   error
-	)
-	if page == 1 {
-		rows, err = app.queries.ListSDETypesRequiringSkill(ctx, db.ListSDETypesRequiringSkillParams{
-			SkillTypeID: typeID, RowLimit: itemUnlocksPerPage + 1, RowOffset: 0,
+	rows, page, total := loadItemSection(ctx, "skill unlocks", typeID, page, itemUnlocksPerPage,
+		app.queries.CountSDETypesRequiringSkill,
+		func(limit, offset int64) ([]db.ListSDETypesRequiringSkillRow, error) {
+			return app.queries.ListSDETypesRequiringSkill(ctx, db.ListSDETypesRequiringSkillParams{
+				SkillTypeID: typeID, RowLimit: limit, RowOffset: offset,
+			})
 		})
-		if err != nil {
-			logging.Errorf("items: skill unlocks %d: %v", typeID, err)
-			return nil
-		}
-		if len(rows) == 0 {
-			return nil
-		}
-		total = len(rows)
-		if len(rows) > itemUnlocksPerPage {
-			rows = rows[:itemUnlocksPerPage]
-			if cnt, cerr := app.queries.CountSDETypesRequiringSkill(ctx, typeID); cerr == nil {
-				total = int(cnt)
-			}
-		}
-	} else {
-		cnt, cerr := app.queries.CountSDETypesRequiringSkill(ctx, typeID)
-		if cerr != nil || cnt == 0 {
-			if cerr != nil {
-				logging.Errorf("items: count skill unlocks %d: %v", typeID, cerr)
-			}
-			return nil
-		}
-		total = int(cnt)
-		page = clampSectionPage(page, itemUnlocksPerPage, total)
-		rows, err = app.queries.ListSDETypesRequiringSkill(ctx, db.ListSDETypesRequiringSkillParams{
-			SkillTypeID: typeID, RowLimit: itemUnlocksPerPage, RowOffset: int64((page - 1) * itemUnlocksPerPage),
-		})
-		if err != nil {
-			logging.Errorf("items: skill unlocks page %d for %d: %v", page, typeID, err)
-			return nil
-		}
+	if len(rows) == 0 && total == 0 {
+		return nil
 	}
 
 	v := &itemSkillUnlocksView{
@@ -431,46 +441,15 @@ func (app *Application) buildItemAbyssal(ctx context.Context, t db.SdeType, cate
 }
 
 func (app *Application) buildItemAbyssalCompat(ctx context.Context, typeID int64, page int) *itemAbyssalCompatView {
-	if page < 1 {
-		page = 1
-	}
-	var (
-		rows  []db.ListAbyssalMappingsByMutatorRow
-		total int
-		err   error
-	)
-	if page == 1 {
-		rows, err = app.queries.ListAbyssalMappingsByMutator(ctx, db.ListAbyssalMappingsByMutatorParams{
-			MutatorTypeID: typeID, RowLimit: itemAbyssalCompatPerPage + 1, RowOffset: 0,
+	rows, page, total := loadItemSection(ctx, "abyssal mappings", typeID, page, itemAbyssalCompatPerPage,
+		app.queries.CountAbyssalMappingsByMutator,
+		func(limit, offset int64) ([]db.ListAbyssalMappingsByMutatorRow, error) {
+			return app.queries.ListAbyssalMappingsByMutator(ctx, db.ListAbyssalMappingsByMutatorParams{
+				MutatorTypeID: typeID, RowLimit: limit, RowOffset: offset,
+			})
 		})
-		if err != nil {
-			logging.Errorf("items: abyssal mappings %d: %v", typeID, err)
-			return nil
-		}
-		if len(rows) == 0 {
-			return nil
-		}
-		total = len(rows)
-		if len(rows) > itemAbyssalCompatPerPage {
-			rows = rows[:itemAbyssalCompatPerPage]
-			if cnt, cerr := app.queries.CountAbyssalMappingsByMutator(ctx, typeID); cerr == nil {
-				total = int(cnt)
-			}
-		}
-	} else {
-		cnt, cerr := app.queries.CountAbyssalMappingsByMutator(ctx, typeID)
-		if cerr != nil || cnt == 0 {
-			return nil
-		}
-		total = int(cnt)
-		page = clampSectionPage(page, itemAbyssalCompatPerPage, total)
-		rows, err = app.queries.ListAbyssalMappingsByMutator(ctx, db.ListAbyssalMappingsByMutatorParams{
-			MutatorTypeID: typeID, RowLimit: itemAbyssalCompatPerPage, RowOffset: int64((page - 1) * itemAbyssalCompatPerPage),
-		})
-		if err != nil {
-			logging.Errorf("items: abyssal mappings page %d for %d: %v", page, typeID, err)
-			return nil
-		}
+	if len(rows) == 0 && total == 0 {
+		return nil
 	}
 
 	v := &itemAbyssalCompatView{
@@ -490,46 +469,15 @@ func (app *Application) buildItemAbyssalCompat(ctx context.Context, typeID int64
 }
 
 func (app *Application) buildItemAbyssalSources(ctx context.Context, typeID int64, page int) *itemAbyssalSourcesView {
-	if page < 1 {
-		page = 1
-	}
-	var (
-		rows  []db.ListAbyssalSourcesForResultRow
-		total int
-		err   error
-	)
-	if page == 1 {
-		rows, err = app.queries.ListAbyssalSourcesForResult(ctx, db.ListAbyssalSourcesForResultParams{
-			ResultingTypeID: typeID, RowLimit: itemAbyssalCompatPerPage + 1, RowOffset: 0,
+	rows, page, total := loadItemSection(ctx, "abyssal sources", typeID, page, itemAbyssalCompatPerPage,
+		app.queries.CountAbyssalSourcesForResult,
+		func(limit, offset int64) ([]db.ListAbyssalSourcesForResultRow, error) {
+			return app.queries.ListAbyssalSourcesForResult(ctx, db.ListAbyssalSourcesForResultParams{
+				ResultingTypeID: typeID, RowLimit: limit, RowOffset: offset,
+			})
 		})
-		if err != nil {
-			logging.Errorf("items: abyssal sources %d: %v", typeID, err)
-			return nil
-		}
-		if len(rows) == 0 {
-			return nil
-		}
-		total = len(rows)
-		if len(rows) > itemAbyssalCompatPerPage {
-			rows = rows[:itemAbyssalCompatPerPage]
-			if cnt, cerr := app.queries.CountAbyssalSourcesForResult(ctx, typeID); cerr == nil {
-				total = int(cnt)
-			}
-		}
-	} else {
-		cnt, cerr := app.queries.CountAbyssalSourcesForResult(ctx, typeID)
-		if cerr != nil || cnt == 0 {
-			return nil
-		}
-		total = int(cnt)
-		page = clampSectionPage(page, itemAbyssalCompatPerPage, total)
-		rows, err = app.queries.ListAbyssalSourcesForResult(ctx, db.ListAbyssalSourcesForResultParams{
-			ResultingTypeID: typeID, RowLimit: itemAbyssalCompatPerPage, RowOffset: int64((page - 1) * itemAbyssalCompatPerPage),
-		})
-		if err != nil {
-			logging.Errorf("items: abyssal sources page %d for %d: %v", page, typeID, err)
-			return nil
-		}
+	if len(rows) == 0 && total == 0 {
+		return nil
 	}
 
 	v := &itemAbyssalSourcesView{
@@ -589,46 +537,15 @@ func formatMultDelta(mult float64) string {
 // type (using lp_offers_type_idx) with batch-loaded required items and
 // stored per-region ISK/LP figures.
 func (app *Application) buildItemLPOffers(ctx context.Context, t db.SdeType, page int) *itemLPOffersView {
-	if page < 1 {
-		page = 1
-	}
-	var (
-		rows  []db.ListLPOffersForTypeRow
-		total int
-		err   error
-	)
-	if page == 1 {
-		rows, err = app.queries.ListLPOffersForType(ctx, db.ListLPOffersForTypeParams{
-			RegionID: defaultMarketRegion, TypeID: t.TypeID, RowLimit: itemLPOffersPerPage + 1, RowOffset: 0,
+	rows, page, total := loadItemSection(ctx, "lp offers", t.TypeID, page, itemLPOffersPerPage,
+		app.queries.CountLPOffersForType,
+		func(limit, offset int64) ([]db.ListLPOffersForTypeRow, error) {
+			return app.queries.ListLPOffersForType(ctx, db.ListLPOffersForTypeParams{
+				RegionID: defaultMarketRegion, TypeID: t.TypeID, RowLimit: limit, RowOffset: offset,
+			})
 		})
-		if err != nil {
-			logging.Errorf("items: lp offers %d: %v", t.TypeID, err)
-			return nil
-		}
-		if len(rows) == 0 {
-			return nil
-		}
-		total = len(rows)
-		if len(rows) > itemLPOffersPerPage {
-			rows = rows[:itemLPOffersPerPage]
-			if cnt, cerr := app.queries.CountLPOffersForType(ctx, t.TypeID); cerr == nil {
-				total = int(cnt)
-			}
-		}
-	} else {
-		cnt, cerr := app.queries.CountLPOffersForType(ctx, t.TypeID)
-		if cerr != nil || cnt == 0 {
-			return nil
-		}
-		total = int(cnt)
-		page = clampSectionPage(page, itemLPOffersPerPage, total)
-		rows, err = app.queries.ListLPOffersForType(ctx, db.ListLPOffersForTypeParams{
-			RegionID: defaultMarketRegion, TypeID: t.TypeID, RowLimit: itemLPOffersPerPage, RowOffset: int64((page - 1) * itemLPOffersPerPage),
-		})
-		if err != nil {
-			logging.Errorf("items: lp offers page %d for %d: %v", page, t.TypeID, err)
-			return nil
-		}
+	if len(rows) == 0 && total == 0 {
+		return nil
 	}
 
 	regionName, _ := app.marketRegionName(ctx, defaultMarketRegion)
@@ -737,46 +654,15 @@ func (app *Application) buildItemLPOffers(ctx context.Context, t db.SdeType, pag
 
 // buildItemUsedIn loads a paginated slice of products consuming typeID.
 func (app *Application) buildItemUsedIn(ctx context.Context, typeID int64, page int) *itemUsedInView {
-	if page < 1 {
-		page = 1
-	}
-	var (
-		rows  []db.ListSDEBlueprintsUsingMaterialPageRow
-		total int
-		err   error
-	)
-	if page == 1 {
-		rows, err = app.queries.ListSDEBlueprintsUsingMaterialPage(ctx, db.ListSDEBlueprintsUsingMaterialPageParams{
-			MaterialTypeID: typeID, RowLimit: itemUsedInPerPage + 1, RowOffset: 0,
+	rows, page, total := loadItemSection(ctx, "blueprints using material", typeID, page, itemUsedInPerPage,
+		app.queries.CountSDEBlueprintsUsingMaterial,
+		func(limit, offset int64) ([]db.ListSDEBlueprintsUsingMaterialPageRow, error) {
+			return app.queries.ListSDEBlueprintsUsingMaterialPage(ctx, db.ListSDEBlueprintsUsingMaterialPageParams{
+				MaterialTypeID: typeID, RowLimit: limit, RowOffset: offset,
+			})
 		})
-		if err != nil {
-			logging.Errorf("items: list blueprints using %d: %v", typeID, err)
-			return nil
-		}
-		if len(rows) == 0 {
-			return nil
-		}
-		total = len(rows)
-		if len(rows) > itemUsedInPerPage {
-			rows = rows[:itemUsedInPerPage]
-			if cnt, cerr := app.queries.CountSDEBlueprintsUsingMaterial(ctx, typeID); cerr == nil {
-				total = int(cnt)
-			}
-		}
-	} else {
-		cnt, cerr := app.queries.CountSDEBlueprintsUsingMaterial(ctx, typeID)
-		if cerr != nil || cnt == 0 {
-			return nil
-		}
-		total = int(cnt)
-		page = clampSectionPage(page, itemUsedInPerPage, total)
-		rows, err = app.queries.ListSDEBlueprintsUsingMaterialPage(ctx, db.ListSDEBlueprintsUsingMaterialPageParams{
-			MaterialTypeID: typeID, RowLimit: itemUsedInPerPage, RowOffset: int64((page - 1) * itemUsedInPerPage),
-		})
-		if err != nil {
-			logging.Errorf("items: list blueprints using %d page %d: %v", typeID, page, err)
-			return nil
-		}
+	if len(rows) == 0 && total == 0 {
+		return nil
 	}
 
 	v := &itemUsedInView{

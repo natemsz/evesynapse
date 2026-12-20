@@ -17,7 +17,7 @@ const vertex = `#version 300 es
       return;
     }
     gl_Position = vec4(star.xy,0.,1.);
-    float diameter = layer == 3 ? 44. : layer == 1 ? 23. : 5.;
+    float diameter = layer == 3 ? 35. : layer == 1 ? 17. : 5.;
     gl_PointSize = max(2.,diameter*density*star.z);
   }`;
 const fragment = `#version 300 es
@@ -26,6 +26,8 @@ const fragment = `#version 300 es
   uniform int layer;
   uniform float haze, reveal;
   uniform vec4 crop;
+  uniform vec2 focusPixel;
+  uniform float ignition;
   in vec2 screen;
   in float light;
   out vec4 color;
@@ -38,16 +40,23 @@ const fragment = `#version 300 es
       float limb = 1.-smoothstep(830.,1240.,radius);
       float delay = .32*limb;
       float opacity = 1.-smoothstep(delay,.75+.25*limb,reveal);
-      color = vec4(vec3(.018,.009,.006)*opacity,opacity);
+      // The focal star opens into the wallpaper's horizontal sunbeam.
+      // Fade the added light away as the underlying sun takes over.
+      vec2 d = (pixel-focusPixel)/max(1.,crop.z);
+      float radius2 = dot(d,d);
+      float bloom = .46*exp(-radius2*1300.)+.14*exp(-radius2*58.);
+      float beam = .43*exp(-abs(d.y)*670.-abs(d.x)*10.);
+      vec3 glow = vec3(1.,.46,.14)*(bloom+beam)*ignition;
+      color = vec4((vec3(.018,.009,.006)+glow)*opacity,opacity);
       return;
     }
     const vec3 amber = vec3(1.,.39,.115);
-    vec3 rgb = amber*.105;
+    vec3 rgb = amber*.125;
     if (layer != 0) {
       vec2 p = gl_PointCoord*2.-1.;
       float r = dot(p,p);
-      if (layer == 3) rgb = amber*.016*haze*exp(-5.*r);
-      else if (layer == 1) rgb = amber*.063*exp(-5.*r);
+      if (layer == 3) rgb = amber*.026*haze*exp(-5.*r);
+      else if (layer == 1) rgb = amber*.104*exp(-5.*r);
       else rgb = amber*.48*exp(-4.*r) + vec3(.78,.46,.22)*exp(-12.*r);
     }
     color = vec4(rgb*light,0.);
@@ -84,6 +93,8 @@ export function createMap(canvas,data) {
   gl.useProgram(program);
   const layer = gl.getUniformLocation(program,"layer");
   const reveal = gl.getUniformLocation(program,"reveal");
+  const focusPixel = gl.getUniformLocation(program,"focusPixel");
+  const ignition = gl.getUniformLocation(program,"ignition");
   const crop = gl.getUniformLocation(program,"crop");
   const haze = gl.getUniformLocation(program,"haze");
   const pixels = gl.getUniformLocation(program,"density");
@@ -96,7 +107,7 @@ export function createMap(canvas,data) {
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE,gl.ONE);
 
-  let width, height, scale, sunX, sunY;
+  let width, height, scale, sunX, sunY, cover, band;
   // The final projection also drives the one-time nearest-star assignment.
   function project(move) {
     const angle = -.35 + move*.69;
@@ -127,11 +138,14 @@ export function createMap(canvas,data) {
     canvas.height = Math.round(h*density);
     gl.viewport(0,0,canvas.width,canvas.height);
     scale = Math.min(w/129,h/84);
-    // Keep the dense core resolved when the entire map fits a phone.
-    gl.uniform1f(pixels,density*Math.min(1,Math.max(.45,scale/8)));
+    // Match the projected area per system at the 1280x720 reference
+    // size. Fixed-size stars leave a progressively darker map as it grows.
+    const reference = Math.min(1280/129,720/84);
+    const pointScale = scale < reference ? Math.max(.45,Math.min(1,scale/8)) : scale/reference;
+    gl.uniform1f(pixels,density*pointScale);
     // Match the wallpaper's cover sizing and 66.67% horizontal anchor.
-    const band = parseFloat(getComputedStyle(document.body,"::before").height) || h;
-    const cover = Math.max(w/2000,band/1600);
+    band = parseFloat(getComputedStyle(document.body,"::before").height) || h;
+    cover = Math.max(w/2000,band/1600);
     gl.uniform4f(crop,(2000-w/cover)*2/3,(1600-band/cover)/2,w/cover,h/cover);
     sunX = w*2/3;
     sunY = band*.5-10*cover;
@@ -176,7 +190,7 @@ export function createMap(canvas,data) {
         stars[k] = 2*(stars[k]*(1-blend)+target[2*i]*blend)/w-1;
         stars[k+1] = 1-2*(stars[k+1]*(1-blend)+target[2*i+1]*blend)/h;
         stars[k+2] *= 1+.48*move;
-        stars[k+3] = (.54+.075*degree[i])*(lock ? fade : 1-ease(3.55,5.95,t));
+        stars[k+3] = (.54+.075*degree[i])*(lock ? fade : 1-ease(3.98,6.12,t));
       }
       stars[4*focus+2] += 2.4*ease(3.8,5.85,t);
       stars[4*focus+3] = 1.18*(1-ease(5.08,6.44,t));
@@ -192,8 +206,12 @@ export function createMap(canvas,data) {
         const pulse = 1+.23*Math.sin(i*2.4+t*(.57+.08*(i%8)));
         stars[k+3]=(.11+.06*(i%5))*pulse*veil;
       }
+      const x=stars[4*focus], y=stars[4*focus+1];
+      gl.uniform2f(focusPixel, (2000-w/cover)*2/3+(1+x)*.5*w/cover,
+        (1600-band/cover)/2+(1-y)*.5*h/cover);
+      gl.uniform1f(ignition,ease(3.22,5.35,t)*(1-ease(5.35,6.45,t)));
       gl.uniform1f(reveal,progress);
-      gl.uniform1f(haze,1-ease(2.3,4.3,t));
+      gl.uniform1f(haze,1-ease(2.92,4.75,t));
       gl.bufferData(gl.ARRAY_BUFFER,stars,gl.DYNAMIC_DRAW);
       gl.disable(gl.BLEND);
       gl.uniform1i(layer,-1);

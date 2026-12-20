@@ -349,7 +349,9 @@
   // A long stall costs a tier immediately. The short window also catches
   // steady pressure that never produces one conspicuously late frame.
   function measure(dt, time) {
-    if (time < warm || dt <= 0) return;
+    // Intro compositing and texture upload are transient loads. Measure
+    // steady sky frames only, starting with a fresh window after arrival.
+    if (time < warm || dt <= 0 || preparing || (intro && intro.open)) return;
     var budget = budgets[tier];
     if (dt > budget * 2.5) return demote(tier - 1, time);
     duration += dt;
@@ -449,6 +451,7 @@
     if (active && sky && !frame && (tier || !locked)) {
       if (!tier) select(1, held);
       start = performance.now() - held;
+      if (intro && intro.open && eligible() && !cautious && !preparing && !orbit) prepare();
       last = due = 0;
       frame = requestAnimationFrame(tick);
     }
@@ -485,7 +488,13 @@
   document.addEventListener("visibilitychange", sync);
   motion.addEventListener("change", sync);
   if (intro && intro.addEventListener) {
-    intro.addEventListener("close", sync);
+    intro.addEventListener("close", function () {
+      // Let queued map draws drain before timing the sky alone.
+      if (frame) warm = performance.now() - start + 950;
+      last = 0;
+      resetSamples();
+      sync();
+    });
     intro.addEventListener("sunrise", sync);
     intro.addEventListener("departure", sync);
   }

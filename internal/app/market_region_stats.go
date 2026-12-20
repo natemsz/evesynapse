@@ -735,38 +735,8 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	// belong to the real regions.
 	aggregate := isMadeUpMarketRegion(regionID)
 
-	// Sold per day per type, the 7-day average the scanner and
-	// tradefinder read. History ingest keeps it current on the
-	// region's stats rows (RefreshMarketRegionStatAvgVolume), so the
-	// sweep reads those; only types the region's book has just
-	// gained are computed here, by key. Types with no recorded
-	// history store 0.
-	avgRows, err := app.queries.ListMarketRegionAvgVolumes(ctx, regionID)
-	if err != nil {
+	if err := app.loadRegionBookVolumes(ctx, regionID, nb); err != nil {
 		return res, err
-	}
-	nb.avgVolume = make(map[int64]float64, len(nb.types))
-	for _, row := range avgRows {
-		nb.avgVolume[row.TypeID] = row.AvgDailyVolume
-	}
-	var gained []int64
-	for typeID := range nb.types {
-		if _, ok := nb.avgVolume[typeID]; !ok {
-			gained = append(gained, typeID)
-		}
-	}
-	if len(gained) > 0 && app.historyMemOn() {
-		for typeID, v := range app.histMem.avgDailyVolumes(regionID, gained) {
-			nb.avgVolume[typeID] = v
-		}
-	} else if len(gained) > 0 {
-		newRows, err := app.queries.ListMarketAvgDailyVolumesForTypes(ctx, db.ListMarketAvgDailyVolumesForTypesParams{RegionID: regionID, TypeIds: gained})
-		if err != nil {
-			return res, err
-		}
-		for _, row := range newRows {
-			nb.avgVolume[row.TypeID] = row.AvgDailyVolume
-		}
 	}
 
 	pointSeed := app.regionSeedDue(ctx, pointTrendSeedKind, regionID)
@@ -774,10 +744,13 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	pricingSeed := app.regionSeedDue(ctx, pricingSeedKind, regionID)
 	anchorRewrite := app.anchorsSeeded(ctx) && app.regionSeedDue(ctx, pricingAnchorRewriteKind, regionID)
 	valueMovesSeed := app.valueDailyBackfilled(ctx) && app.regionSeedDue(ctx, valueMovesSeedKind, regionID)
-	anchorDirty := app.anchorStore.takeDirty(regionID)
-	anchorDirtySet := make(map[int64]bool, len(anchorDirty))
-	for _, t := range anchorDirty {
-		anchorDirtySet[t] = true
+	anchorDirtySet := app.anchorStore.takeDirty(regionID)
+	if len(anchorDirtySet) > 0 {
+		defer func() {
+			if res.sweptAt.IsZero() {
+				app.anchorStore.restoreDirty(regionID, anchorDirtySet)
+			}
+		}()
 	}
 	res.full = ob == nil || ob.day != day || pointSeed || trimSeed || pricingSeed || anchorRewrite || valueMovesSeed
 	if res.full {
@@ -813,256 +786,11 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	}
 	touched := append(append([]int64(nil), res.changed...), res.gone...)
 
-	// Load Layer 2 HistoryAnchors (O(1) RAM map in normal mode, single
-	// region-scoped SELECT in LOW_RAM_MODE=1).
-	regionAnchors, err := app.loadRegionAnchors(ctx, regionID)
+	prepared, err := app.prepareRegionBook(ctx, regionID, nb, ob, res)
 	if err != nil {
-		return res, fmt.Errorf("history anchors: %w", err)
+		return res, err
 	}
-	var forgeAnchors map[int64]pricing.HistoryAnchor
-	if regionID != defaultMarketRegion && regionID != globalMarketRegion {
-		if fa, ferr := app.loadRegionAnchors(ctx, defaultMarketRegion); ferr == nil {
-			forgeAnchors = fa
-		}
-	}
-
-	// The typicals' anchors, read before the write replaces the rows
-	// they come from.
-	anchors, err := app.typicalAnchors(ctx, regionID, res.changed, now)
-	if err != nil {
-		return res, fmt.Errorf("typical anchors: %w", err)
-	}
-	statsByType := make(map[int64]regionTypeStats, len(res.changed))
-	bookByType := make(map[int64][]bookRow, len(res.changed))
-	stations := make(map[stationKey]*stationAccum)
-	itemPrices := make([]pricing.ItemPrice, 0, len(res.changed))
-	priceByType := make(map[int64]pricing.ItemPrice, len(res.changed))
-	hub := app.buyWalkTarget(ctx, regionID)
-	for _, typeID := range res.changed {
-		tb := nb.types[typeID]
-		var anchorPtr, hubAnchorPtr *pricing.HistoryAnchor
-		if a, ok := regionAnchors[typeID]; ok {
-			cp := a
-			anchorPtr = &cp
-		}
-		if fa, ok := forgeAnchors[typeID]; ok {
-			cp := fa
-			hubAnchorPtr = &cp
-		}
-		var dailyVol float64
-		if anchorPtr != nil {
-			dailyVol = anchorPtr.DailyVolume14d
-		}
-		qBuyTarget := pricing.TargetFillDepth(dailyVol)
-		sellsAsc := bookOrdersToPricing(tb, false)
-		buysDesc := bookOrdersToPricing(tb, true)
-		if ip, ok := pricing.ComputeItemPrice(int32(regionID), int32(typeID), sellsAsc, buysDesc, anchorPtr, hubAnchorPtr, hub, now); ok {
-			itemPrices = append(itemPrices, ip)
-			priceByType[typeID] = ip
-		}
-		st, rows := typeFigures(tb, anchors[typeID], qBuyTarget)
-		statsByType[typeID] = st
-		if aggregate {
-			// A made-up region's book is held in memory only: the
-			// item page and appraisal read the held book at any age.
-			continue
-		}
-		bookByType[typeID] = rows
-		for loc, acc := range typeStations(tb, qBuyTarget) {
-			stations[stationKey{LocationID: loc, TypeID: typeID}] = acc
-		}
-	}
-	// History carry-forward for items traded within the history's life
-	// (MaxAnchorCarryDays) that currently have no live orders (a buyout, a
-	// rare item between listings): their own record of real trades keeps
-	// speaking, ahead of any outside aggregate (Nate 2026-12-03).
-	carryTypes := res.gone
-	if res.full {
-		carryTypes = make([]int64, 0)
-		for tID := range regionAnchors {
-			if nb.types[tID] == nil {
-				carryTypes = append(carryTypes, tID)
-			}
-		}
-	}
-	for _, tID := range carryTypes {
-		if nb.types[tID] != nil {
-			continue
-		}
-		a, ok := regionAnchors[tID]
-		if !ok || now.Sub(a.LastHistoryDate) > time.Duration(pricing.MaxAnchorCarryDays*24)*time.Hour {
-			continue
-		}
-		cp := a
-		if ip, ok := pricing.ComputeItemPrice(int32(regionID), int32(tID), nil, nil, &cp, nil, pricing.BuyTarget{}, now); ok {
-			itemPrices = append(itemPrices, ip)
-			priceByType[tID] = ip
-		}
-	}
-	res.itemPrices = itemPrices
-	stationKeys := make([]stationKey, 0, len(stations))
-	for k := range stations {
-		stationKeys = append(stationKeys, k)
-	}
-	sort.Slice(stationKeys, func(i, j int) bool {
-		if stationKeys[i].LocationID != stationKeys[j].LocationID {
-			return stationKeys[i].LocationID < stationKeys[j].LocationID
-		}
-		return stationKeys[i].TypeID < stationKeys[j].TypeID
-	})
-
-	// Station leaderboard figures (P5), from the whole book: one row
-	// per station with the player open-order count and open ISK value
-	// per side, so the leaderboard page never aggregates at render.
-	// NPC-seeded orders (duration > 90 days; EVE player orders cap at
-	// 90 days while NPC BPO and skillbook orders carry 365-day
-	// durations) are excluded so permanent NPC stock at empire school
-	// and shipyard stations cannot outrank real trading hubs. Only
-	// player orders priced inside each item's Low90..High90 band and
-	// within 5x of the median (plus the item's traded-history anchor,
-	// or The Forge's stored Mark on thin books with no history) count
-	// toward open value so outlier listings cannot distort
-	// rankings.
-	const maxPlayerOrderDuration = 90
-	type stationLeaderAccum struct {
-		sellOrders, buyOrders int64
-		sellValue, buyValue   float64
-		tradeWorth            float64
-	}
-	leaderAcc := make(map[int64]*stationLeaderAccum)
-	leaderTypes := nb.types
-	if aggregate {
-		leaderTypes = nil
-	}
-	// Items with no traded history here or in The Forge fall back to The
-	// Forge's stored Mark on thin sides (the item's own unanchored Mark is
-	// its best price, so a bait order would set its own band).
-	var forgeMarks map[int64]float64
-	if regionID != defaultMarketRegion && regionID != globalMarketRegion {
-		var unanchored []int64
-		for typeID := range leaderTypes {
-			if regionAnchors[typeID].HMid <= 0 && forgeAnchors[typeID].HMid <= 0 {
-				unanchored = append(unanchored, typeID)
-			}
-		}
-		forgeMarks = app.storedForgeMarks(ctx, unanchored)
-	}
-	for typeID, tb := range leaderTypes {
-		// Anchor band from unified Layer 2/3 (identical in normal and
-		// LOW_RAM_MODE). Only an anchored Mark counts.
-		var refMid float64
-		if ip, ok := priceByType[typeID]; ok && ip.Mark > 0 && ip.HMid > 0 {
-			refMid = ip.Mark
-		} else if a, ok := regionAnchors[typeID]; ok && a.HMid > 0 {
-			refMid = a.HMid
-		} else if fa, ok := forgeAnchors[typeID]; ok && fa.HMid > 0 {
-			refMid = fa.HMid
-		}
-		// Track per-station filtered depth weight for allocating regional
-		// DailyVolume14d * HMid trade worth across stations in this region.
-		var itemTradeWorth float64
-		if a, ok := regionAnchors[typeID]; ok && a.DailyVolume14d > 0 && a.HMid > 0 {
-			itemTradeWorth = a.DailyVolume14d * a.HMid
-		}
-		var stationDepthShare map[int64]float64
-		var totalDepthShare float64
-		if itemTradeWorth > 0 {
-			stationDepthShare = make(map[int64]float64)
-		}
-
-		for _, side := range [][]bookOrder{tb.sells, tb.buys} {
-			if len(side) == 0 {
-				continue
-			}
-			playerSide := filterPlayerOrders(side, maxPlayerOrderDuration)
-			if len(playerSide) == 0 {
-				continue
-			}
-			low90, high90 := bookSideBand90(playerSide)
-			if len(playerSide) >= 3 {
-				if med := medianBookPrice(playerSide); med > 0 {
-					if low90 < med/5 {
-						low90 = med / 5
-					}
-					if high90 > med*5 {
-						high90 = med * 5
-					}
-				}
-			}
-			ref := refMid
-			if ref <= 0 && len(playerSide) < 10 {
-				ref = forgeMarks[typeID]
-			}
-			if ref > 0 {
-				if low90 < ref/5 {
-					low90 = ref / 5
-				}
-				if high90 > ref*5 {
-					high90 = ref * 5
-				}
-			}
-			for _, o := range playerSide {
-				if o.LocationID <= 0 {
-					continue
-				}
-				acc := leaderAcc[o.LocationID]
-				if acc == nil {
-					acc = &stationLeaderAccum{}
-					leaderAcc[o.LocationID] = acc
-				}
-				inBand := o.Price >= low90 && o.Price <= high90
-				val := o.Price * float64(o.VolumeRemain)
-				if o.IsBuy {
-					acc.buyOrders++
-					if inBand {
-						acc.buyValue += val
-						if stationDepthShare != nil {
-							stationDepthShare[o.LocationID] += val
-							totalDepthShare += val
-						}
-					}
-				} else {
-					acc.sellOrders++
-					if inBand {
-						acc.sellValue += val
-						if stationDepthShare != nil {
-							stationDepthShare[o.LocationID] += val
-							totalDepthShare += val
-						}
-					}
-				}
-			}
-		}
-		if itemTradeWorth > 0 && totalDepthShare > 0 {
-			for loc, share := range stationDepthShare {
-				if acc := leaderAcc[loc]; acc != nil {
-					acc.tradeWorth += itemTradeWorth * (share / totalDepthShare)
-				}
-			}
-		}
-	}
-	leaderKeys := make([]int64, 0, len(leaderAcc))
-	for loc := range leaderAcc {
-		leaderKeys = append(leaderKeys, loc)
-	}
-	sort.Slice(leaderKeys, func(i, j int) bool { return leaderKeys[i] < leaderKeys[j] })
-
-	// Station heat (schema 120): the station bests this sweep
-	// replaces. From the previous book when one is held, otherwise
-	// from the stored rows.
-	oldBests := make(map[stationKey]stationAccum)
-	if ob != nil && !aggregate {
-		for _, typeID := range res.changed {
-			if tb := ob.types[typeID]; tb != nil {
-				// Only the bests are read: no anchors needed, and the
-				// same margin-scam rule as the new bests.
-				fill := pricing.TargetFillDepth(regionAnchors[typeID].DailyVolume14d)
-				for loc, acc := range typeStations(tb, fill) {
-					oldBests[stationKey{LocationID: loc, TypeID: typeID}] = *acc
-				}
-			}
-		}
-	}
+	res.itemPrices = prepared.itemPrices
 
 	// The region's stats rows are this transaction's alone: the history
 	// writer, which also updates them, waits for it (regionStatLock).
@@ -1112,7 +840,7 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 				oldRows.Close()
 				return res, err
 			}
-			oldBests[stationKey{LocationID: loc, TypeID: typ}] = acc
+			prepared.oldBests[stationKey{LocationID: loc, TypeID: typ}] = acc
 		}
 		oldRows.Close()
 		if err := oldRows.Err(); err != nil {
@@ -1139,9 +867,9 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		// Only the station rows of the touched items that left their
 		// station go; the rest are upserted below, where a row whose
 		// figures did not change is not written again (schema 218).
-		keepLocs := make([]int64, len(stationKeys))
-		keepTypes := make([]int64, len(stationKeys))
-		for i, k := range stationKeys {
+		keepLocs := make([]int64, len(prepared.stationKeys))
+		keepTypes := make([]int64, len(prepared.stationKeys))
+		for i, k := range prepared.stationKeys {
 			keepLocs[i], keepTypes[i] = k.LocationID, k.TypeID
 		}
 		if _, err := tx.Exec(ctx, `
@@ -1173,7 +901,7 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		buyExpLos := make([]float64, n)
 		buyExpHis := make([]float64, n)
 		for i, typeID := range chunk {
-			st := statsByType[typeID]
+			st := prepared.statsByType[typeID]
 			bestSells[i] = st.sell.Best
 			bestBuys[i] = st.buy.Best
 			sellOrds[i] = st.sell.Orders
@@ -1229,8 +957,8 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 
 	// Batch-upsert Layer 3 ItemPrice snapshots in the same sweep transaction
 	// so every consumer sees consistent prices beside region stats.
-	if len(itemPrices) > 0 {
-		if err := upsertItemPricesTx(ctx, qtx, regionID, itemPrices, now); err != nil {
+	if len(res.itemPrices) > 0 {
+		if err := upsertItemPricesTx(ctx, qtx, regionID, res.itemPrices, now); err != nil {
 			return res, fmt.Errorf("upsert item prices: %w", err)
 		}
 	}
@@ -1238,7 +966,7 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		// Drop microstructure rows for types that left both book and 30d history.
 		var drop []int64
 		for _, tID := range res.gone {
-			if _, carried := priceByType[tID]; !carried {
+			if _, carried := prepared.priceByType[tID]; !carried {
 				drop = append(drop, tID)
 			}
 		}
@@ -1253,8 +981,8 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		// still prices: any other own row is a type that left the book, and
 		// goes, as the resident store drops it. The region's verified stamp
 		// then vouches only for rows the sweep still stands behind.
-		kept := make([]int64, 0, len(priceByType))
-		for tID := range priceByType {
+		kept := make([]int64, 0, len(prepared.priceByType))
+		for tID := range prepared.priceByType {
 			kept = append(kept, tID)
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM market_item_prices WHERE region_id = $1 AND source = 'region_microstructure' AND type_id <> ALL($2::bigint[])`, regionID, kept); err != nil {
@@ -1371,9 +1099,9 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		}
 	}
 
-	for start := 0; start < len(stationKeys); start += sweepBatchSize {
-		end := min(start+sweepBatchSize, len(stationKeys))
-		chunk := stationKeys[start:end]
+	for start := 0; start < len(prepared.stationKeys); start += sweepBatchSize {
+		end := min(start+sweepBatchSize, len(prepared.stationKeys))
+		chunk := prepared.stationKeys[start:end]
 		n := len(chunk)
 		locIDs := make([]int64, n)
 		sTypeIDs := make([]int64, n)
@@ -1384,7 +1112,7 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		sellVols := make([]int64, n)
 		buyVols := make([]int64, n)
 		for i, k := range chunk {
-			sacc := stations[k]
+			sacc := prepared.stations[k]
 			locIDs[i] = k.LocationID
 			sTypeIDs[i] = k.TypeID
 			bestSells[i] = sacc.BestSell
@@ -1427,19 +1155,19 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 			return res, err
 		}
 	}
-	res.stationRows = len(stationKeys)
+	res.stationRows = len(prepared.stationKeys)
 	// Station heat (schema 120): a station's fresh best sell below
 	// the best it replaces, or its fresh best buy above it, is one
 	// beat against the book there. Log this pass's beats, restate
 	// the region's trailing 12 hour counts from the log, and prune
 	// log rows a day old, all inside the sweep transaction.
 	var beatLocs, beatTypes, beatBuys []int64
-	for _, k := range stationKeys {
-		old, ok := oldBests[k]
+	for _, k := range prepared.stationKeys {
+		old, ok := prepared.oldBests[k]
 		if !ok {
 			continue
 		}
-		acc := stations[k]
+		acc := prepared.stations[k]
 		if acc.BestSell > 0 && old.BestSell > 0 && acc.BestSell < old.BestSell {
 			beatLocs, beatTypes, beatBuys = append(beatLocs, k.LocationID), append(beatTypes, k.TypeID), append(beatBuys, 0)
 		}
@@ -1497,7 +1225,7 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	// The stored top orders of every written item, beside the stats
 	// distilled from the same book: only the rows that changed.
 	if !aggregate {
-		up, del, err := writeBookOrderDiff(ctx, tx, regionID, res.full, res.changed, res.gone, bookByType, now)
+		up, del, err := writeBookOrderDiff(ctx, tx, regionID, res.full, res.changed, res.gone, prepared.bookByType, now)
 		if err != nil {
 			return res, fmt.Errorf("book orders: %w", err)
 		}
@@ -1507,9 +1235,9 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	if err := qtx.DeleteMarketStationLeaderboardByRegion(ctx, regionID); err != nil {
 		return res, err
 	}
-	for start := 0; start < len(leaderKeys); start += sweepBatchSize {
-		end := min(start+sweepBatchSize, len(leaderKeys))
-		chunk := leaderKeys[start:end]
+	for start := 0; start < len(prepared.leaderKeys); start += sweepBatchSize {
+		end := min(start+sweepBatchSize, len(prepared.leaderKeys))
+		chunk := prepared.leaderKeys[start:end]
 		n := len(chunk)
 		locIDs := make([]int64, n)
 		sellOrds := make([]int64, n)
@@ -1520,7 +1248,7 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 		openVals := make([]float64, n)
 		tradeWorths := make([]float64, n)
 		for i, loc := range chunk {
-			acc := leaderAcc[loc]
+			acc := prepared.leaderAcc[loc]
 			locIDs[i] = loc
 			sellOrds[i] = acc.sellOrders
 			buyOrds[i] = acc.buyOrders

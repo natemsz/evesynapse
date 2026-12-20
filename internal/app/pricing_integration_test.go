@@ -112,6 +112,53 @@ func TestPricingIncrementalLayer2Scoping(t *testing.T) {
 	}
 }
 
+func TestRegionSweepRetriesAnchorAfterRollback(t *testing.T) {
+	app, conn, _ := buildCorpTestApp(t, &countingTransport{})
+	app.anchorStore = newAnchorStore()
+	ctx := context.Background()
+	const region = 10000002
+	book := func() *hubBook {
+		return newHubBook([][]esi.MarketOrder{{
+			{OrderID: 1, TypeID: 34, Price: 5, VolumeRemain: 100, LocationID: 60003760, Duration: 90},
+		}})
+	}
+	old := book()
+	if _, err := app.storeRegionBook(ctx, region, old, nil); err != nil {
+		t.Fatal(err)
+	}
+	stamp := func() time.Time {
+		t.Helper()
+		var at time.Time
+		if err := conn.QueryRow("SELECT updated_at FROM market_region_stats WHERE region_id = $1 AND type_id = 34", region).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	before := stamp()
+	app.anchorStore.put(pricing.HistoryAnchor{RegionID: region, TypeID: 34, HMid: 5}, true)
+
+	// Fail the final sweep stamp after the stats and prices have been written.
+	if _, err := conn.Exec("ALTER TABLE market_region_sweeps ADD CONSTRAINT fail_stamp CHECK (region_id <> 10000002) NOT VALID"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.storeRegionBook(ctx, region, book(), old); err == nil {
+		t.Fatal("expected the sweep stamp to fail")
+	}
+	if !stamp().Equal(before) {
+		t.Fatal("failed sweep committed new stats")
+	}
+	if _, err := conn.Exec("ALTER TABLE market_region_sweeps DROP CONSTRAINT fail_stamp"); err != nil {
+		t.Fatal(err)
+	}
+	res, err := app.storeRegionBook(ctx, region, book(), old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.written != 1 || !stamp().After(before) {
+		t.Fatalf("unchanged book retried %d items, want the item with a changed anchor", res.written)
+	}
+}
+
 // TestPricingDailySnapshotImmutability verifies that snapshotting
 // market_item_prices into market_item_price_daily uses ON CONFLICT DO NOTHING
 // so historical Killmail valuations never mutate after being recorded.

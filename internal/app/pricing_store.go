@@ -94,22 +94,26 @@ func (s *anchorStore) putBatch(anchors []pricing.HistoryAnchor, markDirty bool) 
 	s.mu.Unlock()
 }
 
-func (s *anchorStore) takeDirty(regionID int64) []int64 {
+// takeDirty detaches this sweep's changes. History can mark newer
+// changes in a separate set while the sweep is in progress.
+func (s *anchorStore) takeDirty(regionID int64) map[int64]bool {
 	if s == nil {
 		return nil
 	}
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	set := s.dirty[regionID]
 	delete(s.dirty, regionID)
-	s.mu.Unlock()
-	if len(set) == 0 {
-		return nil
+	return set
+}
+
+func (s *anchorStore) restoreDirty(regionID int64, pending map[int64]bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for typeID := range s.dirty[regionID] {
+		pending[typeID] = true
 	}
-	out := make([]int64, 0, len(set))
-	for t := range set {
-		out = append(out, t)
-	}
-	return out
+	s.dirty[regionID] = pending
 }
 
 func (s *anchorStore) regionMap(regionID int64) map[int64]pricing.HistoryAnchor {

@@ -62,7 +62,9 @@ jobs:
           exit 1
       # The CDN mirror upload can land after the Forgejo
       # release is published, so wait for all seven files
-      # to answer there before giving up.
+      # to answer there before giving up. The mirror's bot
+      # protection answers a plain curl user agent with 403,
+      # so the download sends a browser user agent.
       - name: Download the signed files from the CDN
         run: |
           TAG="${{ steps.forgejo.outputs.tag }}"

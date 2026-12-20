@@ -7,7 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v1.1.1.4] - 2026-12-20
+## [v1.1.1.5] - 2026-12-20
+
+Automated build of EveSynapse v1.1.1.5. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Share item pagination and market fragment rendering by @natemsz in #946
+* Refine shared controls and table sorting, fix heatmap refreshes and index market sweep times by @natemsz in #944
+
+### 🐛 Bug Fixes
+* Share live feed capacity tracking and release disconnected streams by @natemsz in #945
+* Fix dim landing intro stars and blurry animated skies by @natemsz in #943
+
+## [v1.1.1.4]
 
 Automated build of EveSynapse v1.1.1.4. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
 If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).

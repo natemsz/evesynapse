@@ -5,7 +5,6 @@
 package heatmap
 
 import (
-	"context"
 	"net/http"
 	"strings"
 
@@ -57,12 +56,6 @@ type page struct {
 }
 
 func newPage(deps module.Deps) *page { return &page{deps: deps, queries: deps.DB()} }
-
-// BuildView builds the page body from the stored tiles, exported so the
-// contract tests can build and inspect exactly what the page renders.
-func BuildView(ctx context.Context, deps module.Deps, q map[string][]string) *View {
-	return newPage(deps).buildView(ctx, q)
-}
 
 func (p *page) handleHeatmap(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()

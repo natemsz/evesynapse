@@ -2654,12 +2654,6 @@ func subsystemCount(chips []FitSlotChip) int {
 	return n
 }
 
-// FitBuildGroups shapes the slot grid from the engine result and
-// the document's own lines.
-func FitBuildGroups(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf map[int64]string, nameOf func(int64) string, supportsSubsystems bool) []FitSlotGroup {
-	return fitBuildGroupsWithAbyssal(res, doc, snap, familyOf, nameOf, supportsSubsystems, nil)
-}
-
 func fitBuildGroupsWithAbyssal(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf map[int64]string, nameOf func(int64) string, supportsSubsystems bool, abyssal map[int64]AbyssalFitItem) []FitSlotGroup {
 	chips := map[string][]FitSlotChip{}
 	slotTotals := map[string]int{}

@@ -206,51 +206,73 @@ func (app *Application) handleAllianceFragment(w http.ResponseWriter, r *http.Re
 	app.renderFragment(w, "alliance.html", "alliance-body", app.loadAllianceView(ctx, id))
 }
 
+func (app *Application) orgFreshness(ctx context.Context, kind pageWantKind, id int64, fetched sql.NullTime) string {
+	if !fetched.Valid {
+		return ""
+	}
+	now := time.Now().UTC()
+	reason := app.fetchReason(ctx, foresightOrgView(string(kind), id), string(kind), id, 0, fetched.Time)
+	app.noteServedAge(now.Sub(fetched.Time))
+	return freshnessLine(now, fetched.Time, reason)
+}
+
+// A ready record reaches this fallback only if its payload failed to decode.
+// Missing records stay settled. A pending record or a failed read renews the want.
+func (app *Application) orgFallbackState(ctx context.Context, kind pageWantKind, id int64, state string, readErr error) string {
+	if readErr == nil {
+		switch state {
+		case orgStateMissing:
+			return "missing"
+		case orgStateReady:
+			app.requeueUnreadableOrg(ctx, kind, id)
+			return "loading"
+		}
+	}
+	var err error
+	switch kind {
+	case pageWantCorporation:
+		err = app.wantCorporation(ctx, id, viewedPriority(ctx))
+	case pageWantAlliance:
+		err = app.wantAlliance(ctx, id, viewedPriority(ctx))
+	}
+	if err != nil {
+		logging.Errorf("%s: note want for %d: %v", kind, id, err)
+	}
+	return "loading"
+}
+
+func (app *Application) requeueUnreadableOrg(ctx context.Context, kind pageWantKind, id int64) {
+	logging.Warnf("%s: unreadable payload for %d, requeueing", kind, id)
+	var err error
+	switch kind {
+	case pageWantCorporation:
+		err = app.setCorporationRecord(ctx, db.SetCorporationRecordParams{CorporationID: id, State: orgStatePending})
+	case pageWantAlliance:
+		err = app.setAllianceRecord(ctx, db.SetAllianceRecordParams{AllianceID: id, State: orgStatePending})
+	}
+	if err != nil {
+		logging.Errorf("%s: requeue %d: %v", kind, id, err)
+	}
+}
+
 // loadCorporationView builds the render model for a corporation's
 // record from the corporation_records queue, noting (and bumping)
 // the want when no settled record exists. Cache-only; shared by
 // the page and its live-region fragment.
 func (app *Application) loadCorporationView(ctx context.Context, id int64) *corporationPageView {
-	view := &corporationPageView{
+	rec, err := app.queries.GetCorporationRecord(ctx, id)
+	if err == nil && rec.State == orgStateReady {
+		if view, ok := app.buildCorporationView(ctx, id, rec.Payload); ok {
+			view.Freshness = app.orgFreshness(ctx, pageWantCorporation, id, rec.FetchedAt)
+			return view
+		}
+	}
+	return &corporationPageView{
 		CorporationID: id,
-		State:         "loading",
+		State:         app.orgFallbackState(ctx, pageWantCorporation, id, rec.State, err),
 		LogoURL:       fmt.Sprintf("https://images.evetech.net/corporations/%d/logo?size=128", id),
 		ViewerChars:   app.viewerCharSet(ctx),
 	}
-
-	rec, err := app.queries.GetCorporationRecord(ctx, id)
-	switch {
-	case err == nil && rec.State == orgStateReady && rec.Payload != "":
-		if built, ok := app.buildCorporationView(ctx, id, rec.Payload); ok {
-			view = built
-			if rec.FetchedAt.Valid {
-				now := time.Now().UTC()
-				view.Freshness = freshnessLine(now, rec.FetchedAt.Time,
-					app.fetchReason(ctx, foresightOrgView(targetCorporation, id),
-						string(pageWantCorporation), id, 0, rec.FetchedAt.Time))
-				app.noteServedAge(now.Sub(rec.FetchedAt.Time))
-			}
-		} else {
-			// Corrupt payload: requeue rather than strand the
-			// page on the loading state forever.
-			logging.Warnf("corporation: unreadable payload for %d; requeueing", id)
-			if serr := app.setCorporationRecord(ctx, db.SetCorporationRecordParams{
-				CorporationID: id, Payload: "", State: orgStatePending, FetchedAt: sql.NullTime{},
-			}); serr != nil {
-				logging.Errorf("corporation: requeue %d: %v", id, serr)
-			}
-		}
-	case err == nil && rec.State == orgStateMissing:
-		view.State = "missing"
-	default:
-		// No record yet, a pending one, or a read error: (re)note
-		// the want so the worker fills it on a coming cycle.
-		if qerr := app.wantCorporation(ctx, id, viewedPriority(ctx)); qerr != nil {
-			logging.Errorf("corporation: note want for %d: %v", id, qerr)
-		}
-	}
-
-	return view
 }
 
 // buildCorporationView turns a stored payload into the render
@@ -320,42 +342,19 @@ func (app *Application) buildCorporationView(ctx context.Context, id int64, payl
 // the want when no settled record exists. Cache-only; shared by
 // the page and its live-region fragment.
 func (app *Application) loadAllianceView(ctx context.Context, id int64) *alliancePageView {
-	view := &alliancePageView{
+	rec, err := app.queries.GetAllianceRecord(ctx, id)
+	if err == nil && rec.State == orgStateReady {
+		if view, ok := app.buildAllianceView(ctx, id, rec.Payload); ok {
+			view.Freshness = app.orgFreshness(ctx, pageWantAlliance, id, rec.FetchedAt)
+			return view
+		}
+	}
+	return &alliancePageView{
 		AllianceID:  id,
-		State:       "loading",
+		State:       app.orgFallbackState(ctx, pageWantAlliance, id, rec.State, err),
 		LogoURL:     fmt.Sprintf("https://images.evetech.net/alliances/%d/logo?size=128", id),
 		ViewerChars: app.viewerCharSet(ctx),
 	}
-
-	rec, err := app.queries.GetAllianceRecord(ctx, id)
-	switch {
-	case err == nil && rec.State == orgStateReady && rec.Payload != "":
-		if built, ok := app.buildAllianceView(ctx, id, rec.Payload); ok {
-			view = built
-			if rec.FetchedAt.Valid {
-				now := time.Now().UTC()
-				view.Freshness = freshnessLine(now, rec.FetchedAt.Time,
-					app.fetchReason(ctx, foresightOrgView(targetAlliance, id),
-						string(pageWantAlliance), id, 0, rec.FetchedAt.Time))
-				app.noteServedAge(now.Sub(rec.FetchedAt.Time))
-			}
-		} else {
-			logging.Warnf("alliance: unreadable payload for %d; requeueing", id)
-			if serr := app.setAllianceRecord(ctx, db.SetAllianceRecordParams{
-				AllianceID: id, Payload: "", State: orgStatePending, FetchedAt: sql.NullTime{},
-			}); serr != nil {
-				logging.Errorf("alliance: requeue %d: %v", id, serr)
-			}
-		}
-	case err == nil && rec.State == orgStateMissing:
-		view.State = "missing"
-	default:
-		if qerr := app.wantAlliance(ctx, id, viewedPriority(ctx)); qerr != nil {
-			logging.Errorf("alliance: note want for %d: %v", id, qerr)
-		}
-	}
-
-	return view
 }
 
 // buildAllianceView turns a stored payload into the render model.
@@ -445,11 +444,7 @@ func (app *Application) resolvedCorpName(ctx context.Context, corpID int64) (str
 		}
 		// Ready but unreadable: the drain would leave it a week, so it
 		// goes back in the queue now, at the priority it had.
-		if err := app.setCorporationRecord(ctx, db.SetCorporationRecordParams{
-			CorporationID: corpID, Payload: "", State: orgStatePending, FetchedAt: sql.NullTime{},
-		}); err != nil {
-			logging.Errorf("corporation: requeue unreadable record %d: %v", corpID, err)
-		}
+		app.requeueUnreadableOrg(ctx, pageWantCorporation, corpID)
 	}
 	if rec.State == orgStateMissing {
 		return "", true
@@ -492,11 +487,7 @@ func (app *Application) resolvedAllianceName(ctx context.Context, allianceID int
 			app.esi.StoreAllianceName(allianceID, payload.Alliance.Name)
 			return payload.Alliance.Name, true
 		}
-		if err := app.setAllianceRecord(ctx, db.SetAllianceRecordParams{
-			AllianceID: allianceID, Payload: "", State: orgStatePending, FetchedAt: sql.NullTime{},
-		}); err != nil {
-			logging.Errorf("alliance: requeue unreadable record %d: %v", allianceID, err)
-		}
+		app.requeueUnreadableOrg(ctx, pageWantAlliance, allianceID)
 	}
 	if rec.State == orgStateMissing {
 		return "", true

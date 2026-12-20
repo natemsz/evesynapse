@@ -201,10 +201,11 @@ html:not(.js) .subnav a { flex: none; }
   white-space: nowrap;
 }
 .subnav .section-subtabs > a:hover { color: var(--text); background: var(--row-hover); }
-.subnav .section-subtabs > a.active {
+.subnav .section-subtabs > a.active,
+.subnav .section-subtabs .tabs-more.has-active .tabs-more-btn {
+  background: var(--sel-bg);
   color: var(--text-bright);
   box-shadow: inset 0 -2px 0 var(--accent);
-  border-radius: 0;
 }
 .subnav .subtab-note { margin-left: auto; }
 .l-subtab-note-fallback { display: none; }
@@ -222,7 +223,7 @@ html:not(.js) .subnav a { flex: none; }
 }
 .subnav .tabs-more-btn:hover { color: var(--text); background: var(--row-hover); }
 .subnav .section-tabs .tabs-more.has-active .tabs-more-btn { background: var(--surface-float); border-color: var(--glass-edge); box-shadow: inset 0 -3px 0 var(--accent); color: var(--text-bright); }
-.subnav .section-subtabs .tabs-more.has-active .tabs-more-btn { box-shadow: inset 0 -2px 0 var(--accent); color: var(--text-bright); }
+.subnav :is(a, .tabs-more-btn):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .subnav .tabs-more-panel {
   position: absolute;
   top: calc(100% + 0.35rem);
@@ -251,8 +252,8 @@ html:not(.js) .subnav a { flex: none; }
 }
 .subnav .tabs-more-panel a:hover { background: var(--row-hover); }
 .subnav .tabs-more-panel a.active { background: var(--sel-bg); color: var(--text-bright); }
-/* Schemes paint the active tab's text in their highlight. */
-html[data-scheme] .subnav a.active { color: var(--sch-hi); }
+/* Use the navigation highlight even when the raw accent is dark. */
+html[data-scheme] .subnav a.active { color: var(--nav-head); }
 /* The page body is one connected column instead of a floating
    card: it runs down to the footer on every page, and at the top
    it hangs from whichever bar the page has, the sub-nav where

@@ -329,6 +329,8 @@
   --success: #ffd27a;
   --danger: #ef5350;
   --gold: #ffd27a;
+  --quiet-fill: color-mix(in srgb, var(--panel) 65%, transparent);
+  --focus-ring: color-mix(in srgb, var(--accent) 55%, var(--text-bright));
   --nav-head: var(--gold);
   --muted: #bfa585;
   --muted-2: #cdb99c;
@@ -620,8 +622,8 @@ header a.navlink.utility { font-size: var(--fs-xs); color: var(--muted); }
 }
 .branch > summary::-webkit-details-marker { display: none; }
 .branch > summary:focus-visible {
-  outline: none;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 .branch > summary::after {
   content: "▾";
@@ -655,7 +657,7 @@ header a.navlink.utility { font-size: var(--fs-xs); color: var(--muted); }
   border-radius: var(--r-sm);
   white-space: nowrap;
 }
-.branch .menu a:hover, .switcher-menu a:hover { color: var(--text-bright); background: #1b1b1b; text-decoration: none; }
+.branch .menu a:hover, .switcher-menu a:hover { color: var(--text-bright); background: var(--row-hover); text-decoration: none; }
 .branch .menu a.active, .switcher-menu a.active { color: var(--gold); background: color-mix(in srgb, var(--accent) 18%, transparent); }
 /* A subcategory heading inside a nav menu: painted in the scheme's
    nav header tone, a step up in size from a muted micro-label, with
@@ -1061,8 +1063,8 @@ h3 + .tw > table, h3 + table {
   padding: 0.1rem 0.5rem;
   font-size: var(--fs-2xs);
 }
-.btn:hover,
-:where(button:not([class]), input[type="submit"]:not([class]), input[type="button"]:not([class])):hover:not(:disabled) {
+.btn:hover:where(:not(:disabled, [aria-disabled="true"])),
+:where(button:not([class]), input[type="submit"]:not([class]), input[type="button"]:not([class])):hover:not(:disabled, [aria-disabled="true"]) {
   background: linear-gradient(180deg,
     color-mix(in srgb, var(--gold) 28%, transparent),
     color-mix(in srgb, var(--accent) 24%, transparent));
@@ -1070,16 +1072,16 @@ h3 + .tw > table, h3 + table {
   color: var(--text-bright);
   text-decoration: none;
 }
-.btn:active,
-:where(button:not([class]), input[type="submit"]:not([class]), input[type="button"]:not([class])):active:not(:disabled) {
+.btn:active:where(:not(:disabled, [aria-disabled="true"])),
+:where(button:not([class]), input[type="submit"]:not([class]), input[type="button"]:not([class])):active:not(:disabled, [aria-disabled="true"]) {
   background: linear-gradient(180deg,
     color-mix(in srgb, var(--gold) 14%, transparent),
     color-mix(in srgb, var(--accent) 22%, transparent));
 }
 .btn:focus-visible, a:focus-visible,
 :where(button:not([class]), input[type="submit"]:not([class]), input[type="button"]:not([class])):focus-visible {
-  outline: none;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 /* Destructive actions: the same flat glass in the theme's red. */
 .btn.btn-danger {
@@ -1089,7 +1091,7 @@ h3 + .tw > table, h3 + table {
     color-mix(in srgb, var(--danger) 18%, transparent));
   border-color: color-mix(in srgb, var(--danger) 55%, transparent);
 }
-.btn.btn-danger:hover:not(:disabled) {
+.btn.btn-danger:hover:not(:disabled, [aria-disabled="true"]) {
   background: linear-gradient(180deg,
     color-mix(in srgb, var(--danger) 36%, transparent),
     color-mix(in srgb, var(--danger) 26%, transparent));
@@ -1101,6 +1103,13 @@ h3 + .tw > table, h3 + table {
   opacity: 0.4;
   filter: saturate(0.5);
   cursor: not-allowed;
+}
+
+/* Native controls and text selections follow live scheme changes. */
+:root { accent-color: var(--accent); }
+::selection {
+  color: var(--text-bright);
+  background: color-mix(in srgb, var(--accent) 32%, var(--panel));
 }
 
 /* --- tables --- */
@@ -1151,10 +1160,9 @@ td, .isk, dd, .kpi-v, .kpi-sub, .fleet-foot, .flow-figs { font-variant-numeric: 
 #main-content table > thead th[aria-sort="descending"]::after { content: " ▼"; font-size: var(--fs-rel-glyph); }
 /* Tables sit directly on the glass: no zebra striping (the
    alternating paints fight the translucency), one hairline
-   ember border between rows, and the glow mockup's hover wash
-   (rgba(255, 106, 0, 0.045)) across the whole row. */
+   border between rows, and the scheme wash across the whole row. */
 tbody tr { background: transparent; }
-tbody tr:hover td, tbody tr:hover th { background: var(--row-hover, color-mix(in srgb, var(--accent) 4.5%, transparent)); }
+tbody tr:is(:hover, :focus-within) > :is(td, th) { background: var(--row-hover); }
 
 /* Inside a .tw scroll container the first column stays pinned.
    Backgrounds are restated per cell: a pinned cell cannot rely on
@@ -1173,10 +1181,10 @@ tbody tr:hover td, tbody tr:hover th { background: var(--row-hover, color-mix(in
   position: sticky;
   left: 0;
   z-index: 1;
-  background: color-mix(in srgb, var(--panel) 25%, transparent);
+  background: var(--panel);
 }
-.tw tbody tr:hover td:first-child {
-  background: color-mix(in srgb, var(--panel) 25%, var(--row-hover, color-mix(in srgb, var(--accent) 4.5%, transparent)));
+.tw tbody tr:is(:hover, :focus-within) > :is(td, th):first-child {
+  background: linear-gradient(var(--row-hover), var(--row-hover)), var(--panel);
 }
 .tw thead th:first-child { z-index: 2; }
 
@@ -1188,7 +1196,7 @@ tbody tr:hover td, tbody tr:hover th { background: var(--row-hover, color-mix(in
   background: transparent;
 }
 .home-grid .tw thead th { background: transparent; }
-.home-grid .tw tbody tr:hover td:first-child { background: color-mix(in srgb, var(--accent) 4.5%, transparent); }
+.home-grid .tw tbody tr:is(:hover, :focus-within) > :is(td, th):first-child { background: var(--row-hover); }
 
 /* A category header cell spans the whole table, so it has no room to
    travel and the pinned-column rule cannot hold its label in view.
@@ -1233,7 +1241,7 @@ tbody tr:hover td, tbody tr:hover th { background: var(--row-hover, color-mix(in
   box-shadow: rgba(0, 0, 0, 0.425) 0 1px 0, rgba(255, 255, 255, 0.08) 0 1px 0 inset;
 }
 /* The notice takes the quiet buttons' treatment (.btn-quiet):
-   their dark glass paint under the amber tint,
+   their dark glass paint under the success tint,
    and their backdrop blur at the same level. The paint layer is
    the half that shows everywhere, where the panel glass is
    stripped (home) the bar rides the raw sky, and a backdrop
@@ -1242,12 +1250,10 @@ tbody tr:hover td, tbody tr:hover th { background: var(--row-hover, color-mix(in
    stay readable there on their paint. */
 .ok,
 .notice {
-  background:
-    linear-gradient(rgba(255, 184, 77, 0.14), rgba(255, 184, 77, 0.14)),
-    rgba(23, 17, 13, 0.55);
+  background: color-mix(in srgb, var(--success) 14%, var(--quiet-fill));
   border: 1px solid var(--success);
   border-radius: var(--r-sm);
-  color: #f7ecd8;
+  color: var(--text-bright);
   padding: 0.6rem 0.85rem;
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
   backdrop-filter: blur(10px) saturate(1.2);
@@ -1314,9 +1320,9 @@ select option, select optgroup {
   color: var(--text);
 }
 input:not([type]):focus, input[type="text"]:focus, input[type="search"]:focus, input[type="number"]:focus, select:focus, textarea:focus {
-  border-color: var(--accent);
-  outline: none;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
+  border-color: var(--focus-ring);
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 24%, transparent);
 }
 .searchwrap {
   position: relative;
@@ -1811,7 +1817,7 @@ h4, h5, .box-title, .km-h, .bt-h, .cs-dhead-t, .jb-h, .rx-h, .sov-h3, .wl-h, .lp
   letter-spacing: 0.06em;
   color: var(--muted-2);
 }
-.chip { border: 1px solid #444; background: var(--row); color: var(--text); border-radius: var(--r-sm); padding: 0.15rem 0.7rem; cursor: pointer; }
+.chip { border: 1px solid var(--glass-edge); background: var(--quiet-fill); color: var(--text); border-radius: var(--r-sm); padding: 0.15rem 0.7rem; cursor: pointer; }
 .chip.on { border-color: var(--accent); color: var(--accent); }
 .relink { color: var(--danger); }
 .attention { list-style: none; margin: 0; padding: 0; }
@@ -2853,7 +2859,7 @@ tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid color-mix(i
   .home-bar .home-settings > summary > span { display: none; }
 }
 .btn.btn-quiet { background: transparent; color: var(--text); border: 1px solid var(--box-edge); box-shadow: none; }
-.btn.btn-quiet:hover { border-color: var(--accent); color: var(--text-bright); }
+.btn.btn-quiet:hover:where(:not(:disabled, [aria-disabled="true"])) { border-color: var(--accent); color: var(--text-bright); }
 .menu-pop { position: relative; }
 .menu-pop > summary { list-style: none; display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; }
 .menu-pop > summary::-webkit-details-marker { display: none; }
@@ -3247,16 +3253,16 @@ html[data-nav="rail"] #nav-collapse .nav-control-svg { transform: scaleX(-1); }
 .sidenav a.navlink:hover,
 .sidebar .branch > summary:hover {
   color: var(--text-bright);
-  background: #1b1b1b;
+  background: var(--row-hover);
   text-decoration: none;
 }
 .sidenav a.navlink.active,
 .sidebar .branch.active > summary {
   color: var(--text-bright);
-  background: #1b1b1b;
+  background: var(--sel-bg);
   box-shadow: inset 3px 0 0 var(--accent);
 }
-.sidebar .branch[open] > summary { background: #1b1b1b; }
+.sidebar .branch[open]:where(:not(.active)) > summary { background: var(--row-hover); }
 .nav-icon {
   flex: 0 0 1.35rem;
   width: 1.35rem;
@@ -4896,10 +4902,6 @@ thead th {
   background: var(--panel);
 }
 
-/* Pill buttons (chips): warm dark translucent fill. */
-.chip {
-  background: rgba(23, 17, 13, 0.55);
-}
 /* Hover states in the site's own vocabulary (accent edge, bright
    text) for the interactive surfaces that had none: chips, filter
    and search inputs, selects. */
@@ -4907,8 +4909,7 @@ thead th {
   border-color: var(--accent);
   color: var(--text-bright);
 }
-input[type="text"]:hover, input[type="search"]:hover, input[type="number"]:hover,
-input[type="url"]:hover, select:hover, textarea:hover {
+:is(input:not([type]), input[type="text"], input[type="search"], input[type="number"], input[type="url"], select, textarea):hover:where(:not(:focus, :disabled)) {
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 

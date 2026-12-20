@@ -73,7 +73,6 @@ import (
 	"math"
 	"net/http"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -2452,22 +2451,6 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 		}
 	}
 
-	// Provenance-free canonical reference per mutated type_id:
-	// median applicable base, union mutaplasmid range, market basket
-	// M_type, SDE recreation paths, and size-pure ordinary ladder.
-	type abyssalTypeRef struct {
-		typeID     int64
-		family     string
-		canonBase  map[int64]float64
-		canonRange map[int64]abyssalRange
-		canonIn    abyssalScoringInputs
-		mType      float64
-		mTypeIDs   []int64
-		paths      []abyssalRecreationPath
-		residual   func(abyssalRecreationPath) float64
-		rungs      []abyssalRung // includes perfect rung when applicable
-		rawRungs   []abyssalRung // ordinary rungs only (for residual pricing)
-	}
 	typeRefs := map[int64]*abyssalTypeRef{}
 	typeRefFor := func(typeID int64, family string) *abyssalTypeRef {
 		if ref, ok := typeRefs[typeID]; ok {
@@ -2783,14 +2766,7 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 	// Phase one: score every due item in memory, so the
 	// corpus an item is priced against already carries this
 	// batch's fresh scores rather than last cycle's.
-	type scoredItem struct {
-		it     db.ListAbyssalItemsDueScoringRow
-		family string
-		rolls  map[int64]float64
-		in     abyssalScoringInputs
-		sc     abyssalScoring
-	}
-	entries := make([]scoredItem, 0, len(due))
+	entries := make([]abyssalScoredItem, 0, len(due))
 	batchScores := map[int64]float64{}
 	for _, it := range due {
 		family := families.byType[it.TypeID]
@@ -2812,142 +2788,19 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 			Weights:  abyssalRolledWeights(weightsByFamily[family], ranges),
 		}
 		sc := scoreAbyssal(in)
-		entries = append(entries, scoredItem{it: it, family: family, rolls: rolls, in: in, sc: sc})
+		entries = append(entries, abyssalScoredItem{it: it, family: family, rolls: rolls, sc: sc})
 		if sc.HasScore {
 			batchScores[it.ItemID] = sc.Score
 		}
 	}
 
-	// Per-family model corpus fingerprint: keyed on (family, model/feature
-	// version, family corpus hash) so refitting one family never invalidates others.
-	// Only commit to app.abyssalFamilyFP after UpsertAbyssalFamilyFit persists it.
-	familyFP := map[string]string{}
-	for fam, rows := range corpusByFamily {
-		familyFP[fam] = abyssalFamilyModelFingerprint(fam, abyssalCorpusFingerprint(rows))
-	}
-	persistedFamilyFP := map[string]string{}
-	for fam := range corpusByFamily {
-		if fit, err := q.GetAbyssalFamilyFit(ctx, fam); err == nil && fit.ModelFingerprint != "" {
-			persistedFamilyFP[fam] = fit.ModelFingerprint
-		}
-	}
+	fits := app.newAbyssalBatchFits(ctx, corpusByFamily)
 
-	// How many of each family's comps each seller lists (used by legacy factor).
-	sellerCount := map[string]map[int64]int{}
-	for fam, rows := range corpusByFamily {
-		m := map[int64]int{}
-		for _, r := range rows {
-			if r.IssuerID.Valid {
-				m[r.IssuerID.Int64]++
-			}
-		}
-		sellerCount[fam] = m
-	}
-
-	compsFor := func(family string, selfID int64) []abyssalComp {
-		rows := corpusByFamily[family]
-		comps := make([]abyssalComp, 0, len(rows))
-		for _, r := range rows {
-			if r.ItemID == selfID {
-				continue // an item's own ask never prices the item
-			}
-			score, ok := batchScores[r.ItemID]
-			if !ok {
-				if !r.Score.Valid {
-					continue
-				}
-				score = r.Score.Float64
-			}
-			ask, attrW, ok := abyssalAttributedAsk(abyssalAttribution{
-				Price:         r.Price,
-				Stamped:       r.AbyssalLines.Valid,
-				AbyssalLines:  r.AbyssalLines.Int64,
-				WantedLines:   r.WantedLines.Int64,
-				OtherLines:    r.OtherLines.Int64,
-				OtherUnpriced: r.OtherUnpriced.Int64,
-				OtherValue:    r.OtherValue.Float64,
-			})
-			if !ok {
-				continue // the contract cannot say what this item asked
-			}
-			sold := r.SoldAt.Valid || r.AuctionSold
-			// Exclude multi-item contracts from single-module final_price training.
-			if sold && abyssalIsMultiItemContract(r.AbyssalLines.Valid, r.AbyssalLines.Int64, r.OtherLines.Int64, r.WantedLines.Int64) {
-				continue
-			}
-			departKind := r.DepartKind
-			if !sold && (r.RelistedCheaper || (r.SaleProbeStatus.Valid && r.SaleProbeStatus.Int64 == 404)) {
-				departKind = "expired"
-			}
-			departed := r.DepartedAt.Valid && departKind != ""
-			rawW := abyssalSightingWeight(departed, departKind, sold) * attrW
-			rawW *= abyssalAgeWeight(r.DepartedAt, r.FirstSeenAt, r.LastSeenAt, now)
-			// Only damp a listing hugging an estimate that already existed
-			// BEFORE the listing first appeared. Prefer the sighting's
-			// creation-time snapshot so later rescores never erase it, and
-			// fall back to abyssal_items.est_value when scored_at predates
-			// first_seen_at.
-			echoEst := 0.0
-			if r.EstValueAtSeen.Valid && r.EstValueAtSeen.Float64 > 0 {
-				echoEst = r.EstValueAtSeen.Float64
-			} else if r.EstValue.Valid && r.EstValue.Float64 > 0 &&
-				r.ScoredAt.Valid && r.ScoredAt.Time.Before(r.FirstSeenAt) {
-				echoEst = r.EstValue.Float64
-			}
-			if echoEst > 0 {
-				if d := math.Abs(ask-echoEst) / echoEst; d < 0.01 {
-					rawW *= 0.5
-				}
-			}
-			w := rawW
-			// One seller's listings share one voice that grows
-			// only with the square root of how many they list (legacy factor).
-			if r.IssuerID.Valid {
-				if n := sellerCount[family][r.IssuerID.Int64]; n > 1 {
-					w /= math.Sqrt(float64(n))
-				}
-			}
-			censored := abyssalRowCensored(sold, departed, departKind, r.SaleProbeStatus, r.RelistedCheaper)
-			censFrac := 0.0
-			if !departed && !sold {
-				censFrac = abyssalLiveCensFrac(now.Sub(r.FirstSeenAt).Hours() / 24.0)
-			}
-			comps = append(comps, abyssalComp{
-				ItemID:         r.ItemID,
-				TypeID:         r.TypeID,
-				SourceTypeID:   r.SourceTypeID,
-				IssuerID:       r.IssuerID.Int64,
-				Score:          score,
-				Ask:            ask,
-				SourceTypical:  priceByType[r.SourceTypeID],
-				LadderValue:    abyssalSaneLadder(r.LadderValue),
-				DynamicsWeight: w,
-				RawWeight:      rawW,
-				PrimaryAbs:     r.PrimaryAbs.Float64,
-				Rolls:          r.Attributes,
-				MutatorTypeID:  r.MutatorTypeID,
-				FirstSeen:      r.FirstSeenAt,
-				Sold:           sold,
-				Censored:       censored,
-				CensFrac:       censFrac,
-			})
-		}
-		return comps
-	}
+	calibration := newAbyssalCalibration(now, corpusByFamily, batchScores, priceByType)
 
 	// Tier-1 per-type_id xgoboost models and Tier-2 pooled dimensionless
 	// family fallbacks, cached by (key, corpus fingerprint, TTL).
 	modelCache := map[string]*abyssalLearned{}
-	freshTier1ByFamily := map[string][]abyssalFamilyFitRecord{}
-	freshTier2ByFamily := map[string]map[string]abyssalFamilyFitRecord{}
-	type abyssalTypeFitEntry struct {
-		family   string
-		fp       string
-		fittedAt time.Time
-		fit      abyssalFamilyFitRecord
-	}
-	freshFitsByType := map[int64]abyssalTypeFitEntry{}
-	staleTypeFits := map[int64]bool{}
 
 	corpusRowsForType := func(family string, typeID int64) []db.ListAbyssalCorpusByGroupNamesRow {
 		all := corpusByFamily[family]
@@ -3016,7 +2869,7 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 		weights := weightsByFamily[family]
 		// Build a representative pooled feature spec across the family/subtype.
 		repBase := map[int64]float64{}
-		comps := compsFor(family, 0)
+		comps := calibration.compsFor(family, 0)
 		for _, c := range comps {
 			if excludeTypeID > 0 && c.TypeID == excludeTypeID {
 				continue
@@ -3094,10 +2947,10 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 		app.storeAbyssalModel(key, fp, now, l)
 		modelCache[key] = l
 		if excludeTypeID == 0 && (poolSubtype == "" || l.Fit.HasBacktest) {
-			if freshTier2ByFamily[family] == nil {
-				freshTier2ByFamily[family] = map[string]abyssalFamilyFitRecord{}
+			if fits.tier2[family] == nil {
+				fits.tier2[family] = map[string]abyssalFamilyFitRecord{}
 			}
-			freshTier2ByFamily[family][poolSubtype] = l.Fit
+			fits.tier2[family][poolSubtype] = l.Fit
 		}
 		return l
 	}
@@ -3122,24 +2975,24 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 			if l.Fit.UseModel || l.Fit.Comps >= abyssalLearnMinComps {
 				return l
 			}
-			staleTypeFits[typeID] = true
+			fits.stale[typeID] = true
 			return pooledFallbackFor(family, poolSub)
 		}
 		typeRows := corpusRowsForType(family, typeID)
 		if len(typeRows) < abyssalLearnMinComps {
-			staleTypeFits[typeID] = true
+			fits.stale[typeID] = true
 			return pooledFallbackFor(family, poolSub)
 		}
 		fp := abyssalCorpusFingerprint(typeRows)
 		if l, fittedAt, ok := app.cachedAbyssalModelWithTime(key, fp, now); ok {
 			modelCache[key] = l
 			if l.Fit.UseModel || l.Fit.Comps >= abyssalLearnMinComps {
-				if app.persistedAbyssalTypeFP(typeID) != familyFP[family] {
-					freshFitsByType[typeID] = abyssalTypeFitEntry{family: family, fp: familyFP[family], fittedAt: fittedAt, fit: l.Fit}
+				if app.persistedAbyssalTypeFP(typeID) != fits.current[family] {
+					fits.byType[typeID] = abyssalTypeFitEntry{family: family, fp: fits.current[family], fittedAt: fittedAt, fit: l.Fit}
 				}
 				return l
 			}
-			staleTypeFits[typeID] = true
+			fits.stale[typeID] = true
 			return pooledFallbackFor(family, poolSub)
 		}
 		ref := typeRefFor(typeID, family)
@@ -3155,7 +3008,7 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 		var logM float64
 		if len(weights) > 0 && ref.mType > 0 {
 			logM = math.Log(ref.mType)
-			for _, c := range compsFor(family, 0) {
+			for _, c := range calibration.compsFor(family, 0) {
 				if c.TypeID != typeID || c.Ask <= 0 {
 					continue
 				}
@@ -3244,96 +3097,31 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 		app.storeAbyssalModel(key, fp, now, l)
 		modelCache[key] = l
 		if l.Fit.UseModel || l.Fit.Comps >= abyssalLearnMinComps {
-			freshTier1ByFamily[family] = append(freshTier1ByFamily[family], l.Fit)
-			freshFitsByType[typeID] = abyssalTypeFitEntry{family: family, fp: familyFP[family], fittedAt: now, fit: l.Fit}
+			fits.tier1[family] = append(fits.tier1[family], l.Fit)
+			fits.byType[typeID] = abyssalTypeFitEntry{family: family, fp: fits.current[family], fittedAt: now, fit: l.Fit}
 			return l
 		}
-		staleTypeFits[typeID] = true
+		fits.stale[typeID] = true
 		return pooledFallbackFor(family, poolSub)
 	}
 
-	// Phase two: estimate and store.
-	scored := 0
+	// Fit models on demand and store each estimate before processing the next item.
 	touched := make([]int64, 0, len(entries))
-	for _, e := range entries {
-		it, family, rolls, _, sc := e.it, e.family, e.rolls, e.in, e.sc
-		params := db.UpdateAbyssalItemEstimateParams{
-			ItemID:         it.ItemID,
-			Family:         family,
-			PremiumMult:    1,
-			CapAttributeID: sc.CapAttributeID,
-			CapKind:        sc.CapKind,
-			PrimaryAbs:     sql.NullFloat64{Float64: sc.PrimaryAbs, Valid: sc.HasScore && sc.PrimaryAbs > 0},
-			MarketCalib:    1,
-			MarketBasis:    "factor",
-			ScoredAt:       now,
-		}
-		pcts := make(map[string]float64, len(sc.Percentiles))
-		for id, p := range sc.Percentiles {
-			pcts[strconv.FormatInt(id, 10)] = math.Round(p*10000) / 10000
-		}
-		params.Percentiles, _ = json.Marshal(pcts)
-		if sc.Derived != nil {
-			params.DerivedStats, _ = json.Marshal(sc.Derived)
-		} else {
-			params.DerivedStats = []byte("[]")
-		}
-		if params.Percentiles == nil {
-			params.Percentiles = []byte("{}")
-		}
+	for i := range entries {
+		e := &entries[i]
+		it, family, rolls, sc := e.it, e.family, e.rolls, e.sc
+		var est abyssalEstimate
+		var recreation, attempts float64
+		var hasCost bool
 		if sc.HasScore {
-			params.Score = sql.NullFloat64{Float64: sc.Score, Valid: true}
 			ref := typeRefFor(it.TypeID, family)
 			ladderISK, index, hasIndex := ladderForType(ref, rolls)
-
-			// Provenance-free recreation cap over SDE paths for this type_id.
-			recreation := 0.0
-			if cost, attempts, ok := recreationForType(ref, rolls); ok {
-				recreation = cost
-				params.RecreationCost = sql.NullFloat64{Float64: cost, Valid: true}
-				params.RecreationAttempts = sql.NullFloat64{Float64: attempts, Valid: true}
+			if cost, tries, ok := recreationForType(ref, rolls); ok {
+				recreation, attempts, hasCost = cost, tries, true
 			}
-
-			// Direct xgoboost estimate (Tier-1 per-type_id or Tier-2 pooled
-			// family), falling back cleanly to the provenance-free ladder.
 			learned := modelForType(it.TypeID, family)
-			var directEst, directLo, directHi float64
-			if learned != nil && learned.Fit.UseModel && ref.mType > 0 {
-				logM := math.Log(ref.mType)
-				zL := 0.0
-				if ladderISK > 0 {
-					zL = math.Log(ladderISK / ref.mType)
-				}
-				zRec := zL
-				if recreation > 0 {
-					zRec = math.Log(recreation / ref.mType)
-				}
-				margin := 0.0
-				if learned.Spec.HasFamilyPrior && learned.familyPrior != nil {
-					px := abyssalExtractFeatures(learned.familyPrior.Spec, rolls, ref.canonBase, zL, zRec, 0, logM)
-					if lp, ok := learned.familyPrior.PredictRawMean(px, 0); ok {
-						w := learned.priorWeight
-						if w <= 0 {
-							w = 1.0
-						}
-						margin = w*lp + (1.0-w)*zL
-					} else {
-						margin = zL
-					}
-				}
-				x := abyssalExtractFeatures(learned.Spec, rolls, ref.canonBase, zL, zRec, 0, logM)
-				if v, lo, hi, ok := learned.Predict(x, zL, zRec, margin, ref.mType); ok {
-					directEst, directLo, directHi = v, lo, hi
-				}
-			}
-			errFloor := 0.0
-			if learned != nil && learned.Fit.HasBacktest {
-				errFloor = learned.Fit.MAELadder
-				if directEst > 0 {
-					errFloor = learned.Fit.MAEModel
-				}
-			}
-			est := estimateAbyssal(abyssalEstimateInput{
+			directEst, directLo, directHi, errFloor := ref.predict(learned, rolls, ladderISK, recreation)
+			est = estimateAbyssal(abyssalEstimateInput{
 				DirectEst:     directEst,
 				DirectLow:     directLo,
 				DirectHigh:    directHi,
@@ -3346,32 +3134,10 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 				HasIndex:      hasIndex,
 				Rungs:         ref.rungs,
 				Recreation:    recreation,
-				Comps:         compsFor(family, it.ItemID),
+				Comps:         calibration.compsFor(family, it.ItemID),
 			})
-			params.MarketCalib = 1
-			if est.OK {
-				params.EstValue = sql.NullFloat64{Float64: est.Value, Valid: true}
-				params.EstLow = sql.NullFloat64{Float64: est.Low, Valid: true}
-				params.EstHigh = sql.NullFloat64{Float64: est.High, Valid: true}
-				params.EstBasis = est.Basis
-				params.EstScope = est.Scope
-				params.EstComps = int64(est.Comps)
-				params.PremiumMult = est.PremiumMult
-				params.MarketCalib = est.Calib
-				params.MarketBasis = est.MarketBasis
-				if est.LadderValue > 0 {
-					params.LadderValue = sql.NullFloat64{Float64: est.LadderValue, Valid: true}
-				}
-				params.LadderLoTypeID, params.LadderHiTypeID = est.LadderLo, est.LadderHi
-			}
 		}
-		if len(freshTier1ByFamily[family]) > 0 || len(freshTier2ByFamily[family]) > 0 {
-			params.ModelFingerprint = familyFP[family]
-		} else if pfp := persistedFamilyFP[family]; pfp != "" {
-			params.ModelFingerprint = pfp
-		} else if params.ModelFingerprint == "" {
-			params.ModelFingerprint = familyFP[family]
-		}
+		params := e.estimateParams(now, fits.fingerprint(family), est, recreation, attempts, hasCost)
 		if err := q.UpdateAbyssalItemEstimate(ctx, params); err != nil {
 			if ctx.Err() != nil {
 				break // shutting down: one line per item would say nothing more
@@ -3379,123 +3145,16 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 			logging.Errorf("worker: abyssal scoring: store %d: %v", it.ItemID, err)
 			continue
 		}
-		scored++
 		touched = append(touched, it.ItemID)
 	}
 
-	// Combine fresh Tier-1 and Tier-2 fits without double-counting:
-	// when Tier-1 type fits exist for a family, aggregate only Tier-1 fits;
-	// otherwise use Tier-2 fits (preferring whole-family "" if present over
-	// summing overlapping subtype pools).
-	freshFitsByFamily := map[string][]abyssalFamilyFitRecord{}
-	for fam, fits := range freshTier1ByFamily {
-		if len(fits) > 0 {
-			freshFitsByFamily[fam] = fits
-		}
-	}
-	for fam, subMap := range freshTier2ByFamily {
-		if len(freshFitsByFamily[fam]) > 0 {
-			continue
-		}
-		if whole, ok := subMap[""]; ok {
-			freshFitsByFamily[fam] = []abyssalFamilyFitRecord{whole}
-			continue
-		}
-		for _, rec := range subMap {
-			freshFitsByFamily[fam] = append(freshFitsByFamily[fam], rec)
-		}
-	}
-
-	// Persist aggregated backtest metrics for any family whose model(s)
-	// were freshly fitted during this pass.
-	for fam, fits := range freshFitsByFamily {
-		var agg abyssalFamilyFitRecord
-		var wSum, wLad, wMod, wBias float64
-		var wSalesSum, wSalesMAE, wSalesBias float64
-		for _, f := range fits {
-			agg.Comps += f.Comps
-			agg.SalesN += f.SalesN
-			agg.NEff += f.NEff
-			agg.HoldoutN += f.HoldoutN
-			agg.HoldoutSalesN += f.HoldoutSalesN
-			if f.HasBacktest && f.HoldoutN > 0 {
-				agg.HasBacktest = true
-				w := float64(f.HoldoutN)
-				wSum += w
-				wLad += w * f.MAELadder
-				wMod += w * f.MAEModel
-				wBias += w * f.BiasModel
-				if f.UseModel {
-					agg.UseModel = true
-				}
-			}
-			if f.HasSalesBacktest && f.HoldoutSalesN > 0 {
-				agg.HasSalesBacktest = true
-				ws := float64(f.HoldoutSalesN)
-				wSalesSum += ws
-				wSalesMAE += ws * f.MAESales
-				wSalesBias += ws * f.BiasSales
-			}
-		}
-		if wSum > 0 {
-			agg.MAELadder = wLad / wSum
-			agg.MAEModel = wMod / wSum
-			agg.BiasModel = wBias / wSum
-		}
-		if wSalesSum > 0 {
-			agg.MAESales = wSalesMAE / wSalesSum
-			agg.BiasSales = wSalesBias / wSalesSum
-		}
-		nf := func(v float64) sql.NullFloat64 { return sql.NullFloat64{Float64: v, Valid: agg.HasBacktest} }
-		nfs := func(v float64) sql.NullFloat64 { return sql.NullFloat64{Float64: v, Valid: agg.HasSalesBacktest} }
-		if err := q.UpsertAbyssalFamilyFit(ctx, db.UpsertAbyssalFamilyFitParams{
-			Family: fam, Comps: int64(agg.Comps), NEff: agg.NEff,
-			HoldoutN: int64(agg.HoldoutN), SalesN: int64(agg.SalesN),
-			MaeLadder: nf(agg.MAELadder), MaeModel: nf(agg.MAEModel), BiasModel: nf(agg.BiasModel),
-			UseModel: agg.UseModel, FittedAt: now, ModelFingerprint: familyFP[fam],
-			HoldoutSalesN: int32(agg.HoldoutSalesN), MaeSales: nfs(agg.MAESales), BiasSales: nfs(agg.BiasSales),
-		}); err != nil {
-			logging.Errorf("worker: abyssal scoring: store fit %s: %v", fam, err)
-		} else {
-			app.setAbyssalFamilyFP(fam, familyFP[fam])
-		}
-	}
-	for typeID, entry := range freshFitsByType {
-		f := entry.fit
-		fittedAt := entry.fittedAt
-		if fittedAt.IsZero() {
-			fittedAt = now
-		}
-		nf := func(v float64) sql.NullFloat64 { return sql.NullFloat64{Float64: v, Valid: f.HasBacktest} }
-		nfs := func(v float64) sql.NullFloat64 { return sql.NullFloat64{Float64: v, Valid: f.HasSalesBacktest} }
-		if err := q.UpsertAbyssalTypeFit(ctx, db.UpsertAbyssalTypeFitParams{
-			TypeID: typeID, Family: entry.family, Comps: int64(f.Comps), NEff: f.NEff,
-			HoldoutN: int64(f.HoldoutN), SalesN: int64(f.SalesN),
-			MaeLadder: nf(f.MAELadder), MaeModel: nf(f.MAEModel), BiasModel: nf(f.BiasModel),
-			UseModel: f.UseModel, FittedAt: fittedAt, ModelFingerprint: entry.fp,
-			HoldoutSalesN: int32(f.HoldoutSalesN), MaeSales: nfs(f.MAESales), BiasSales: nfs(f.BiasSales),
-		}); err != nil {
-			logging.Errorf("worker: abyssal scoring: store type fit %d: %v", typeID, err)
-		} else {
-			app.setAbyssalTypeFP(typeID, entry.fp)
-		}
-	}
-	for typeID := range staleTypeFits {
-		if _, ok := freshFitsByType[typeID]; ok {
-			continue
-		}
-		if err := q.DeleteAbyssalTypeFit(ctx, typeID); err != nil {
-			logging.Errorf("worker: abyssal scoring: clear stale type fit %d: %v", typeID, err)
-		} else {
-			app.clearAbyssalTypeFP(typeID)
-		}
-	}
+	app.storeAbyssalFits(ctx, fits, now)
 	if len(touched) > 0 {
 		if err := q.TouchPublicContractsForItemIDs(ctx, touched); err != nil {
 			logging.Errorf("worker: abyssal scoring: touch contracts: %v", err)
 		}
 	}
-	return scored
+	return len(touched)
 }
 
 // abyssalCorpus reads the calibration corpora of some families (by

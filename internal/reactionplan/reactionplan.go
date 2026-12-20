@@ -311,12 +311,6 @@ func EIV(f *Formula, runs int64, adjusted map[int64]float64) (eiv float64, ok bo
 	return eiv, ok
 }
 
-// JobFee is the job cost for runs of a formula in a facility.
-func JobFee(f *Formula, runs int64, fac Facility, adjusted map[int64]float64) (float64, bool) {
-	eiv, ok := EIV(f, runs, adjusted)
-	return eiv * fac.FeeRate(), ok
-}
-
 // HullName names a refinery hull.
 func HullName(id int64) string {
 	switch id {
@@ -343,16 +337,6 @@ var Presets = []Preset{
 	{"tatara-low", TataraTypeID, RigT2, Low},
 	{"athanor-low", AthanorTypeID, RigT1, Low},
 	{"tatara-wh", TataraTypeID, RigT2, WH},
-}
-
-// PresetByKey finds a preset; ok is false for an unknown key.
-func PresetByKey(key string) (Preset, bool) {
-	for _, p := range Presets {
-		if p.Key == key {
-			return p, true
-		}
-	}
-	return Preset{}, false
 }
 
 // Facility is the preset as a facility, without its cost index.

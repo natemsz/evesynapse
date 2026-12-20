@@ -465,7 +465,7 @@ const (
 	AppraisalTierCopyMedian = "copy_median"
 	// AppraisalTierCopyRunsEstimate: a copy whose run count has
 	// no stored median, priced from the type's nearest stored run
-	// counts (CopyRunsEstimate).
+	// counts.
 	AppraisalTierCopyRunsEstimate = "copy_runs_estimate"
 	// AppraisalTierResearchMedian: the stored median of
 	// single-blueprint contracts for a researched original's type

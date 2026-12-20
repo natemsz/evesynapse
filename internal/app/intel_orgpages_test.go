@@ -177,6 +177,14 @@ func TestCorporationPageStatesAndDrain(t *testing.T) {
 	if err != nil || rec.State != orgStatePending {
 		t.Fatalf("corporation want: %+v err=%v, want pending", rec, err)
 	}
+	// A ready row with no payload must become eligible for the next drain.
+	if err := app.setCorporationRecord(ctx, db.SetCorporationRecordParams{CorporationID: 98000001, State: orgStateReady}); err != nil {
+		t.Fatal(err)
+	}
+	getPage(t, app, cookie, "/corporation/?corporation=98000001")
+	if retry, err := q.GetCorporationRecord(ctx, 98000001); err != nil || retry.State != orgStatePending {
+		t.Errorf("empty corporation record: state=%q err=%v, want pending", retry.State, err)
+	}
 
 	for _, path := range []string{"/corporation/", "/corporation/?corporation=-5", "/corporation/?corporation=abc"} {
 		res := newAuthedRequest(t, app, cookie, path)
@@ -311,6 +319,14 @@ func TestAlliancePageStatesAndDrain(t *testing.T) {
 	rec, err := q.GetAllianceRecord(ctx, 99000001)
 	if err != nil || rec.State != orgStatePending {
 		t.Fatalf("alliance want: %+v err=%v, want pending", rec, err)
+	}
+	// A ready row with no payload must become eligible for the next drain.
+	if err := app.setAllianceRecord(ctx, db.SetAllianceRecordParams{AllianceID: 99000001, State: orgStateReady}); err != nil {
+		t.Fatal(err)
+	}
+	getPage(t, app, cookie, "/alliance/?alliance=99000001")
+	if retry, err := q.GetAllianceRecord(ctx, 99000001); err != nil || retry.State != orgStatePending {
+		t.Errorf("empty alliance record: state=%q err=%v, want pending", retry.State, err)
 	}
 	if got := transport.calls.Load(); got != 0 {
 		t.Fatalf("alliance renders made %d outbound calls, want 0", got)

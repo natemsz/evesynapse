@@ -429,15 +429,6 @@ func IsSellTrap(p ItemPrice) bool {
 	return p.SellNearOrders < 2 && p.SellTrust < 0.25
 }
 
-// IsBuyTrap reports whether the live buy book diverges sharply from clamped
-// Buy or has dangerously low diversity/trust.
-func IsBuyTrap(p ItemPrice) bool {
-	if p.RawBestBuy > 0 && p.BuyRef > 0 && math.Abs(p.RawBestBuy-p.BuyRef)/p.BuyRef > trapDivergenceFraction {
-		return true
-	}
-	return p.BuyNearOrders < 2 && p.BuyTrust < 0.25
-}
-
 // IsBuyDumpHeavy reports whether latest flow indicates heavy selling into buy
 // orders (FlowAlpha < 0.25).
 func IsBuyDumpHeavy(p ItemPrice) bool {

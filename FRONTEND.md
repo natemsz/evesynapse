@@ -1615,13 +1615,19 @@ Reusable UI is a shared template with a documented data shape,
 rendered by the server, `templates/fit_workbench.html` is the
 model (the simulator and the read-only public copies render the
 same markup). The shared set lives in `pageSharedTemplates`
-(core_pages.go), currently 29 files: base, wordmark, notifybell,
+(core_pages.go), currently 30 files: base, wordmark, notifybell,
 balancechart, walletflow, charselector, fitbrowser, fit_workbench,
 locked, sectiontabs, historysection, abyssalhowto, contractcards,
 contractlist, reportcard, mapview, themepicker, noticebanners,
 yourorders, reqicons, itemsheet, item_components, sharecard,
 fleetboard, fleetparts, pager, sectorheat, reactions_parts,
-chain_map.
+chain_map, market_controls.
+
+In market_controls, call `{{template "basket-editor" .}}` once inside
+the editable basket view. The editor is a static template cloned by
+baskets.js. Pass the RollSliders slice to `{{template "roll-sliders" .RollSliders}}`
+inside the roll grid. The page supplies the catalog URL and filter form.
+
 Before building a new pattern, check whether a partial already
 does it; before changing a partial, check every page that
 renders it.

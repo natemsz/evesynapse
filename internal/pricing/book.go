@@ -2,7 +2,6 @@ package pricing
 
 import (
 	"math"
-	"sort"
 	"strconv"
 )
 
@@ -15,28 +14,6 @@ const (
 	// realized daily volume rather than listed book volume.
 	TargetDepthFraction = 0.25
 )
-
-// SortSellsAscending sorts sell orders strictly ascending by price (tie-break
-// by larger volume remain).
-func SortSellsAscending(orders []Order) {
-	sort.Slice(orders, func(i, j int) bool {
-		if orders[i].Price != orders[j].Price {
-			return orders[i].Price < orders[j].Price
-		}
-		return orders[i].VolumeRemain > orders[j].VolumeRemain
-	})
-}
-
-// SortBuysDescending sorts buy orders strictly descending by price (tie-break
-// by larger volume remain).
-func SortBuysDescending(orders []Order) {
-	sort.Slice(orders, func(i, j int) bool {
-		if orders[i].Price != orders[j].Price {
-			return orders[i].Price > orders[j].Price
-		}
-		return orders[i].VolumeRemain > orders[j].VolumeRemain
-	})
-}
 
 // TargetFillDepth returns Q_target = max(1, ceil(0.25 * dailyVolume14d)).
 func TargetFillDepth(dailyVolume14d float64) int64 {
@@ -66,36 +43,6 @@ func IsValidBuyOrder(o Order, qBuyTarget int64) bool {
 		effMin = o.VolumeRemain
 	}
 	return effMin <= qBuyTarget
-}
-
-// FilterBuyOrders returns the subset of buys passing margin-scam hygiene for
-// qBuyTarget, preserving input order.
-func FilterBuyOrders(buys []Order, qBuyTarget int64) []Order {
-	if len(buys) == 0 {
-		return nil
-	}
-	out := make([]Order, 0, len(buys))
-	for _, o := range buys {
-		if IsValidBuyOrder(o, qBuyTarget) {
-			out = append(out, o)
-		}
-	}
-	return out
-}
-
-// FilterPlayerOrders excludes NPC-seeded orders (duration > 90 days) for hub
-// and station leaderboard metrics.
-func FilterPlayerOrders(orders []Order) []Order {
-	if len(orders) == 0 {
-		return nil
-	}
-	out := make([]Order, 0, len(orders))
-	for _, o := range orders {
-		if o.Duration <= MaxPlayerOrderDuration && o.Price > 0 && o.VolumeRemain > 0 {
-			out = append(out, o)
-		}
-	}
-	return out
 }
 
 // DepthMedian computes Layer 1's volume-weighted median over the first

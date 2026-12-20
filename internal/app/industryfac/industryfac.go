@@ -228,12 +228,6 @@ func lookupSystem(ctx context.Context, deps module.Deps, systemID int64, activit
 	return e
 }
 
-// System fills a facility's band and reaction cost index from its
-// system; override (a percent) stands in for the index.
-func System(ctx context.Context, deps module.Deps, systemID int64, f reactionplan.Facility, override sql.NullFloat64) Option {
-	return SystemForActivity(ctx, deps, systemID, "reaction", f, override)
-}
-
 // SystemForActivity fills a facility's band and cost index for
 // activity ("reaction" or "manufacturing") from its system; override
 // (a percent) stands in for the index.

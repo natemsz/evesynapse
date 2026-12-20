@@ -88,7 +88,11 @@
   if (link && link.addEventListener) link.addEventListener("change", update);
   document.addEventListener("DOMContentLoaded", () => {
     replay = document.querySelector(".ld-replay");
-    replay.addEventListener("click", play);
+    replay.addEventListener("click", () => {
+      // The map and wallpaper share the document's top-left origin.
+      window.scrollTo({ top: 0, behavior: "instant" });
+      play();
+    });
     update();
   });
   if (location.hash || document.hidden || !allowed()) return;

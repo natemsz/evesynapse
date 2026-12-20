@@ -169,25 +169,34 @@ test("wrong-size CDN art falls back, keeping the JPEG token", () => {
     "https://evesynapse.app/static/bg.jpg?v=887a4b499319e152");
 });
 
-test("steady frame delivery promotes one step at a time and a stall locks out upgrades", async () => {
-  const { images, canvas, step } = runSky([]);
+test("frame delivery sets quality despite a low bandwidth estimate and recovers after overload", async () => {
+  const { images, canvas, step } = runSky([], { downlink: 1.7, effectiveType: "4g" });
+  canvas.clientWidth = 1920;
+  canvas.clientHeight = 1088;
   load(images[0], 2000, 1600);
   assert.equal(canvas.dataset.tier, "clever");
   step(16.67, 90);
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(images[1].src, "planet");
   assert.equal(canvas.dataset.tier, "medium");
+  assert.equal(canvas.width, 1920);
+  assert.equal(canvas.height, 1088);
   step(16.67, 90);
   assert.equal(canvas.dataset.tier, "high");
   step(16.67, 30);
   step(65);
+  step(16.67, 60);
+  assert.equal(canvas.dataset.tier, "high");
+  step(33.33, 45);
   assert.equal(canvas.dataset.tier, "medium");
   step(16.67, 200);
   assert.equal(canvas.dataset.tier, "medium");
+  step(16.67, 480);
+  assert.equal(canvas.dataset.tier, "high");
 });
 
 test("slow links, metering and weak frame delivery keep the wallpaper budget", () => {
-  for (const connection of [{ effectiveType: "3g" }, { saveData: true }, { downlink: .8 }, {}]) {
+  for (const connection of [{ effectiveType: "3g" }, { saveData: true }, { metered: true }, {}]) {
     const { images, canvas, step } = runSky([], connection);
     load(images[0], 2000, 1600);
     step(Object.keys(connection).length ? 16.67 : 45, 220);

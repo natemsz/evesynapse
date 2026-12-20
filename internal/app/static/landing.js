@@ -173,8 +173,9 @@
 
   var names = ["static", "clever", "medium", "high"];
   var budgets = [0, 50, 1000 / 30, 1000 / 60];
-  var caps = [0, 720000, 1620000, 6480000];
-  var tier = 0, locked = false, cautious = false;
+  // Preserve the wallpaper resolution when reducing effects or frame rate.
+  var caps = [0, 3200000, 6480000, 6480000];
+  var tier = 0, retryAt = 0, cautious = false;
   var visible = false, lost = false, failed = false, loading = false, painted = false;
 
   var battery, gl, sky, orbit, preparing = false;
@@ -185,8 +186,7 @@
 
   function constrained() {
     return (connection && (connection.saveData || connection.metered ||
-      /^(slow-2g|2g|3g)$/.test(connection.effectiveType) ||
-      (connection.downlink != null && connection.downlink < 2))) ||
+      /^(slow-2g|2g|3g)$/.test(connection.effectiveType))) ||
       (battery && battery.level <= (battery.charging ? .10 : .25));
   }
 
@@ -234,9 +234,10 @@
     if (!w || !h) return;
     var scale = Math.max(w / 2000, h / 1600);
     var limit = tier === 1 && cautious ? 360000 : caps[tier];
-    density = Math.min(window.devicePixelRatio || 1, tier === 1 ? 1 : 2, Math.sqrt(limit / (w * h)));
-    canvas.width = Math.round(w * density);
-    canvas.height = Math.round(h * density);
+    density = Math.min(window.devicePixelRatio || 1, Math.sqrt(limit / (w * h)));
+    var width = Math.round(w * density), height = Math.round(h * density);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
     gl.viewport(0, 0, canvas.width, canvas.height);
     crop[0] = (2000 - w / scale) * 2 / 3;
     crop[1] = (1600 - h / scale) / 2;
@@ -303,16 +304,18 @@
   }
 
   function demote(next, time) {
-    locked = true;
+    retryAt = time + 10000;
     select(next, time);
     if (!next) {
+      // Stop until an explicit resume. The animation clock stops too.
+      failed = true;
       held = time;
       detailMix = high = 0;
     }
   }
 
   function eligible() {
-    return tier === 1 && !locked && !constrained() && visible && !document.hidden;
+    return tier === 1 && !constrained() && visible && !document.hidden;
   }
 
   async function prepare() {
@@ -339,28 +342,26 @@
       gl.uniform1i(sky.relief, 1);
       select(2, performance.now() - start);
     } catch (_) {
-      if (context === sky) locked = true;
+      if (context === sky) retryAt = Infinity;
     } finally {
       preparing = false;
     }
   }
 
   // Sample display callbacks, including the ones between capped draws.
-  // A long stall costs a tier immediately. The short window also catches
-  // steady pressure that never produces one conspicuously late frame.
+  // Bound the weight of a single hitch while counting sustained overload.
   function measure(dt, time) {
     // Intro compositing and texture upload are transient loads. Measure
     // steady sky frames only, starting with a fresh window after arrival.
     if (time < warm || dt <= 0 || preparing || (intro && intro.open)) return;
     var budget = budgets[tier];
-    if (dt > budget * 2.5) return demote(tier - 1, time);
-    duration += dt;
+    duration += Math.min(dt, budget * 3);
     samples++;
     if (duration < (cautious && tier === 1 ? 2600 : 950)) return;
     var mean = duration / samples;
     resetSamples();
     if (mean > budget * 1.14) return demote(tier - 1, time);
-    if (locked || constrained() || preparing || tier === 3 || mean > budgets[tier + 1] * 1.06) return;
+    if (time < retryAt || constrained() || tier === 3 || mean > budgets[tier + 1] * 1.06) return;
     if (tier === 1 && !orbit) prepare();
     else select(tier + 1, time);
   }
@@ -448,10 +449,10 @@
       detailMix = high = 0;
     }
     if (active && painted && !sky && !loading) loadSky();
-    if (active && sky && !frame && (tier || !locked)) {
+    if (active && sky && !frame) {
       if (!tier) select(1, held);
       start = performance.now() - held;
-      if (intro && intro.open && eligible() && !cautious && !preparing && !orbit) prepare();
+      if (intro && intro.open && held >= retryAt && eligible() && !cautious && !preparing && !orbit) prepare();
       last = due = 0;
       frame = requestAnimationFrame(tick);
     }
@@ -463,6 +464,7 @@
     try { localStorage.setItem(key, paused ? "off" : "on"); } catch (_) {}
     if (!paused) {
       failed = false;
+      retryAt = 0;
       if (sky) select(1, held);
     }
     sync();
@@ -476,6 +478,7 @@
     sync();
   });
   canvas.addEventListener("webglcontextrestored", function () {
+    retryAt = 0;
     lost = false;
     failed = false;
     sync();

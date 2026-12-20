@@ -271,7 +271,7 @@ func TestPublicContractsSweepDeathAndItems(t *testing.T) {
 	// ---- Pass 1: the corpus is born.
 	runPubPass(t, app)
 
-	if n, err := q.CountPublicContracts(ctx); err != nil || n != 4 {
+	if n, err := q.CountLivePublicContracts(ctx); err != nil || n != 4 {
 		t.Fatalf("contracts after pass 1 = %d, %v; want 4 (the expired one already retired)", n, err)
 	}
 	got1, err := q.GetPublicContract(ctx, 101)
@@ -360,7 +360,7 @@ func TestPublicContractsSweepDeathAndItems(t *testing.T) {
 	if _, err := q.GetPublicContract(ctx, 101); err == nil {
 		t.Fatal("contract 101 survived its expiry")
 	}
-	if n, _ := q.CountPublicContracts(ctx); n != 2 {
+	if n, _ := q.CountLivePublicContracts(ctx); n != 2 {
 		t.Fatalf("contracts after retirements = %d, want 2 (auction + courier)", n)
 	}
 	if n, _ := q.CountPublicContractItems(ctx); n != 0 {

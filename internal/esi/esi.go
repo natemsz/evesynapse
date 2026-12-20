@@ -1956,7 +1956,13 @@ func parseRetryAfter(value string) (time.Duration, bool) {
 	if value == "" {
 		return 0, false
 	}
-	if secs, err := strconv.Atoi(strings.TrimSpace(value)); err == nil && secs >= 0 {
+	if secs, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64); err == nil && secs >= 0 {
+		// Saturate before converting seconds to nanoseconds. Each caller
+		// applies its own shorter limit to the result.
+		const longest = time.Duration(1<<63 - 1)
+		if secs > int64(longest/time.Second) {
+			return longest, true
+		}
 		return time.Duration(secs) * time.Second, true
 	}
 	if when, err := http.ParseTime(value); err == nil {
@@ -4115,49 +4121,46 @@ func FormatISK(balance float64) string {
 	if neg {
 		balance = -balance
 	}
+	// Above the signed integer range a float has no fractional cents.
+	if balance >= 1<<63 {
+		if neg {
+			balance = -balance
+		}
+		return groupThousands(strconv.FormatFloat(balance, 'f', 0, 64)) + ".00"
+	}
 	whole := int64(balance)
 	cents := int64((balance-float64(whole))*100 + 0.5)
 	if cents == 100 {
 		whole++
 		cents = 0
 	}
-	s := groupThousands(strconv.FormatInt(whole, 10))
-	if neg {
-		s = "-" + s
+	sign := ""
+	if neg && (whole != 0 || cents != 0) {
+		sign = "-"
 	}
-	return fmt.Sprintf("%s.%02d", s, cents)
+	return fmt.Sprintf("%s%s.%02d", sign, FormatInt(whole), cents)
 }
 
 // FormatInt renders an integer with thousands separators.
 func FormatInt(n int64) string {
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	s := groupThousands(strconv.FormatInt(n, 10))
-	if neg {
-		return "-" + s
-	}
-	return s
+	return groupThousands(strconv.FormatInt(n, 10))
 }
 
 func groupThousands(digits string) string {
-	n := len(digits)
-	if n <= 3 {
+	unsigned := strings.TrimPrefix(digits, "-")
+	if len(unsigned) <= 3 {
 		return digits
 	}
-	var b []byte
-	lead := n % 3
-	if lead > 0 {
-		b = append(b, digits[:lead]...)
+	var b strings.Builder
+	commas := (len(unsigned) - 1) / 3
+	b.Grow(len(digits) + commas)
+	first := len(digits) - commas*3
+	b.WriteString(digits[:first])
+	for i := first; i < len(digits); i += 3 {
+		b.WriteByte(',')
+		b.WriteString(digits[i : i+3])
 	}
-	for i := lead; i < n; i += 3 {
-		if len(b) > 0 {
-			b = append(b, ',')
-		}
-		b = append(b, digits[i:i+3]...)
-	}
-	return string(b)
+	return b.String()
 }
 
 // RomanLevel renders a skill level the EVE way (I..V).

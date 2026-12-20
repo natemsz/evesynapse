@@ -2224,38 +2224,13 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 		return 0
 	}
 
-	// Family weights, keyed canonically and by loose key.
-	weightRows, err := q.ListAllAbyssalFamilyWeights(ctx)
+	families, err := app.loadAbyssalBatchFamilies(ctx, due, corpusCache)
 	if err != nil {
 		logging.Errorf("worker: abyssal scoring: weights: %v", err)
 		return 0
 	}
-	weightsByFamily := map[string][]db.AbyssalFamilyWeight{}
-	canonByKey := map[string]string{}
-	for _, w := range weightRows {
-		weightsByFamily[w.Family] = append(weightsByFamily[w.Family], w)
-		canonByKey[abyssalFamilyKey(w.Family)] = w.Family
-	}
-
-	// Each due item's family: its mutated type's SDE group,
-	// slugged, canonicalized against the seeded families.
-	typeIDs := make([]int64, 0, len(due))
-	for _, it := range due {
-		typeIDs = append(typeIDs, it.TypeID)
-	}
-	groupByType := map[int64]string{}
-	if rows, err := q.ListTypeGroupNames(ctx, typeIDs); err == nil {
-		for _, r := range rows {
-			groupByType[r.TypeID] = r.Name
-		}
-	}
-	familyOf := func(typeID int64) string {
-		slug := abyssalSlug(groupByType[typeID])
-		if canon, ok := canonByKey[abyssalFamilyKey(slug)]; ok {
-			return canon
-		}
-		return slug
-	}
+	weightsByFamily := families.weights
+	corpusByFamily := families.corpus
 
 	// Ranges per mutator, base attributes per source type,
 	// attribute directions: cached across the batch.
@@ -2318,63 +2293,6 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 		return s
 	}
 
-	// The calibration corpora of the batch's families,
-	// selected by SDE group name (the family's identity)
-	// rather than the stored family column, which this very
-	// pass is responsible for filling.
-	corpusByFamily := map[string][]db.ListAbyssalCorpusByGroupNamesRow{}
-	{
-		groupNames := map[string]bool{}
-		for _, name := range groupByType {
-			if name != "" {
-				groupNames[name] = true
-			}
-		}
-		missing := make([]string, 0, len(groupNames))
-		for n := range groupNames {
-			if corpusCache != nil {
-				if _, cached := corpusCache[n]; cached {
-					continue
-				}
-			}
-			missing = append(missing, n)
-		}
-		if len(missing) > 0 {
-			rows, err := app.abyssalCorpus(ctx, missing)
-			if err != nil {
-				logging.Errorf("worker: abyssal scoring: corpus: %v", err)
-			} else if corpusCache != nil {
-				for _, n := range missing {
-					corpusCache[n] = nil
-				}
-				for _, r := range rows {
-					corpusCache[r.GroupName] = append(corpusCache[r.GroupName], r)
-				}
-			} else {
-				for _, r := range rows {
-					slug := abyssalSlug(r.GroupName)
-					fam := slug
-					if canon, ok := canonByKey[abyssalFamilyKey(slug)]; ok {
-						fam = canon
-					}
-					corpusByFamily[fam] = append(corpusByFamily[fam], r)
-				}
-			}
-		}
-		if corpusCache != nil {
-			for n := range groupNames {
-				for _, r := range corpusCache[n] {
-					slug := abyssalSlug(r.GroupName)
-					fam := slug
-					if canon, ok := canonByKey[abyssalFamilyKey(slug)]; ok {
-						fam = canon
-					}
-					corpusByFamily[fam] = append(corpusByFamily[fam], r)
-				}
-			}
-		}
-	}
-
 	// SDE mappings for every mutated type_id touched by the batch or its
 	// family corpora: exact (mutator_type_id, applicable_type_id) pairs
 	// that guarantee size-pure ladders and provenance-free type anchors.
@@ -2410,8 +2328,10 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 
 	// Attribute directions across everything the batch can touch.
 	attrIDs := map[int64]bool{}
-	for _, w := range weightRows {
-		attrIDs[w.AttributeID] = true
+	for _, weights := range weightsByFamily {
+		for _, w := range weights {
+			attrIDs[w.AttributeID] = true
+		}
 	}
 	for _, it := range due {
 		for attr := range rangesFor(it.MutatorTypeID) {
@@ -2873,7 +2793,7 @@ func (app *Application) scoreAbyssalRowsWithCache(ctx context.Context, due []db.
 	entries := make([]scoredItem, 0, len(due))
 	batchScores := map[int64]float64{}
 	for _, it := range due {
-		family := familyOf(it.TypeID)
+		family := families.byType[it.TypeID]
 		var rollList []abyssalRollKV
 		if err := json.Unmarshal(it.Attributes, &rollList); err != nil {
 			continue

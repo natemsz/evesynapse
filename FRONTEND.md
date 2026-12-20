@@ -1672,8 +1672,7 @@ to it:
   will-swap for anything global, and a node test in
   `internal/app/jstest/` if it carries logic worth pinning,
   the pipeline's JS step names its files explicitly, so add new
-  test files to `.github/workflows/heavy-gates.yml` and
-  `.gitlab-ci.yml` too.
+  test files to `.github/workflows/heavy-gates.yml` too.
 - **A home widget:** follow "Defining a home widget" (under Home
   widgets above): one declaration, one template file, and its own
   rules in home.css when it needs any.

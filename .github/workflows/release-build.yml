@@ -373,12 +373,13 @@ jobs:
   # static mirror (a Cloudflare R2 bucket served from
   # cdn.synap6.io), which the updater reads when an install
   # names the mirror provider, and as the default chain's last
-  # resort. The R2 secrets are not set on GitHub, so this job
-  # steps aside for now; the Forgejo mirror job covers it when
-  # releases run there again.
+  # resort. The job runs only on the run that publishes the
+  # release: a later run rebuilds the binaries without the
+  # signed manifests, and mirroring that rebuild would replace
+  # the signed files with files no manifest names.
   # Files land under evesynapse/ in the releases bucket.
   mirror:
-    if: github.server_url == 'https://github.com' && needs.release.outputs.released == 'true'
+    if: github.server_url == 'https://github.com' && needs.release.outputs.publish == 'true'
     runs-on: ubuntu-latest
     needs: release
     continue-on-error: true
@@ -479,14 +480,13 @@ jobs:
   # the signed tag the push mirrors already carried there,
   # with the same release notes and the same files, so the
   # updater finds the same release whichever forge it asks.
-  # The GL_TOKEN secret is not set on GitHub, so this job
-  # steps aside for now; the Forgejo forges job covers it when
-  # releases run there again. The GitHub release itself is not
-  # made here: GitHub publishes its own from
+  # The job runs only on the run that publishes the release,
+  # for the same reason the mirror job does. The GitHub
+  # release itself is not made here: GitHub publishes its own from
   # .github/workflows/release.yml, with its built-in token, so
   # no GitHub credential is stored on any other forge.
   forges:
-    if: github.server_url == 'https://github.com' && needs.release.outputs.released == 'true'
+    if: github.server_url == 'https://github.com' && needs.release.outputs.publish == 'true'
     runs-on: ubuntu-latest
     needs: release
     continue-on-error: true

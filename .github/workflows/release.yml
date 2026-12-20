@@ -4,7 +4,9 @@
 # published are the identical signed files the Forgejo
 # release made (Forgejo stays the one builder and signer):
 # this job waits for that release, downloads its seven
-# files, checks each binary's SHA256 against the signed
+# files from the public CDN mirror (cdn.synap6.io, where
+# every release's files land under evesynapse/<tag>/),
+# checks each binary's SHA256 against the signed
 # latest.json, and only then creates the GitHub release under the
 # same tag, title and notes, so the updater finds the same
 # signed release whichever forge it asks.
@@ -40,6 +42,7 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       FORGEJO_API: https://forge.natems.dev/api/v1/repos/EveSynapse/evesynapse
+      CDN_BASE: https://cdn.synap6.io/evesynapse
     steps:
       - name: Resolve the tag and wait for the Forgejo release
         id: forgejo
@@ -57,12 +60,28 @@ jobs:
           done
           echo "The Forgejo release $TAG never appeared; nothing to publish."
           exit 1
-      - name: Download the signed files
+      # The CDN mirror upload can land after the Forgejo
+      # release is published, so wait for all seven files
+      # to answer there before giving up.
+      - name: Download the signed files from the CDN
         run: |
+          TAG="${{ steps.forgejo.outputs.tag }}"
           mkdir -p dist
-          jq -r '.assets[].browser_download_url' release.json |
-            while read -r url; do curl -sfL "$url" -o "dist/$(basename "$url")"; done
-          ls -la dist
+          for i in $(seq 1 45); do
+            ok=1
+            for name in $(jq -r '.assets[].name' release.json); do
+              curl -sfL "$CDN_BASE/$TAG/$name" -o "dist/$name" || ok=0
+            done
+            if [ "$ok" = "1" ]; then
+              echo "All seven files downloaded from $CDN_BASE/$TAG/."
+              ls -la dist
+              exit 0
+            fi
+            echo "Waiting for the CDN mirror of $TAG (try $i of 45)."
+            sleep 20
+          done
+          echo "The CDN mirror of $TAG never completed; nothing to publish."
+          exit 1
       - name: Check the binaries against the signed latest.json
         run: |
           for p in amd64 arm64 windows-amd64 windows-arm64 darwin-amd64 darwin-arm64; do

@@ -27,6 +27,12 @@ import (
 // publicFitPagesPerCycle bounds the worker's page builds per cycle.
 const publicFitPagesPerCycle = 25
 
+// publicFitBodyFormat stamps every stored page body. Bump it when
+// the stored JSON shape changes so a body written by older code
+// cannot be read as the new shape: pages stamped with any other
+// format are rebuilt and never served.
+const publicFitBodyFormat int32 = 1
+
 // publicFitStored is what a stored page holds.
 type publicFitStored struct {
 	Sections []fitview.FittingGroup
@@ -77,6 +83,7 @@ func (app *Application) storePublicFitPage(ctx context.Context, fitID int64, ite
 	}
 	return app.queries.UpsertPublicFitPage(ctx, db.UpsertPublicFitPageParams{
 		FitID: fitID, FitUpdatedAt: updatedAt, SdeStamp: sdeStamp, Complete: complete, Body: body,
+		BodyFormat: publicFitBodyFormat,
 	})
 }
 
@@ -101,7 +108,7 @@ func (app *Application) storePublicFitPageNow(ctx context.Context, fitID int64) 
 func (app *Application) refreshPublicFitPages(ctx context.Context) int {
 	stamp := app.publicFitSDEStamp(ctx)
 	rows, err := app.queries.ListPublicFitsNeedingPages(ctx, db.ListPublicFitsNeedingPagesParams{
-		SdeStamp: stamp, Rlimit: publicFitPagesPerCycle,
+		SdeStamp: stamp, BodyFormat: publicFitBodyFormat, Rlimit: publicFitPagesPerCycle,
 	})
 	if err != nil {
 		if ctx.Err() == nil {
@@ -127,7 +134,10 @@ func (app *Application) refreshPublicFitPages(ctx context.Context) int {
 }
 
 // loadPublicFitStored reads a fit's stored page when it was built
-// from this version of the fit; ok is false otherwise.
+// from this version of the fit in the current body format; ok is
+// false otherwise. A page in another format, or one whose body no
+// longer unmarshals, is deleted so the worker builds it again
+// instead of the page reading as preparing on every view.
 func (app *Application) loadPublicFitStored(ctx context.Context, fitID int64, updatedAt time.Time) (publicFitStored, bool) {
 	var stored publicFitStored
 	page, err := app.queries.GetPublicFitPage(ctx, fitID)
@@ -140,11 +150,28 @@ func (app *Application) loadPublicFitStored(ctx context.Context, fitID int64, up
 	if !page.FitUpdatedAt.Equal(updatedAt) {
 		return stored, false
 	}
+	if page.BodyFormat != publicFitBodyFormat {
+		app.invalidatePublicFitPage(ctx, page)
+		return stored, false
+	}
 	if err := json.Unmarshal(page.Body, &stored); err != nil {
 		logging.Errorf("public fit %d: stored page: %v", fitID, err)
+		app.invalidatePublicFitPage(ctx, page)
 		return stored, false
 	}
 	return stored, true
+}
+
+// invalidatePublicFitPage deletes one stored page the caller just
+// read, so the worker rebuilds it as a missing page. The delete is
+// guarded on the page's built_at: a page rebuilt since the read is
+// a different row version and stays.
+func (app *Application) invalidatePublicFitPage(ctx context.Context, page db.PublicFitPage) {
+	if err := app.queries.DeletePublicFitPage(ctx, db.DeletePublicFitPageParams{
+		FitID: page.FitID, BuiltAt: page.BuiltAt,
+	}); err != nil && ctx.Err() == nil {
+		logging.Errorf("public fit %d: invalidate stored page: %v", page.FitID, err)
+	}
 }
 
 // fitViewCounter holds the views counted since the last flush.

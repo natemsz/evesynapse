@@ -2619,6 +2619,7 @@ type PublicFitPage struct {
 	Complete     bool            `json:"complete"`
 	BuiltAt      time.Time       `json:"built_at"`
 	Body         json.RawMessage `json:"body"`
+	BodyFormat   int32           `json:"body_format"`
 }
 
 type PublicStructure struct {

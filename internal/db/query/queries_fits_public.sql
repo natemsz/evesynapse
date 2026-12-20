@@ -129,15 +129,22 @@ WHERE id = $1;
 UPDATE local_fittings SET view_count = view_count + $1 WHERE id = $2;
 
 -- name: GetPublicFitPage :one
-SELECT fit_id, fit_updated_at, sde_stamp, complete, built_at, body
+SELECT fit_id, fit_updated_at, sde_stamp, complete, built_at, body, body_format
 FROM public_fit_pages WHERE fit_id = $1;
 
 -- name: UpsertPublicFitPage :exec
-INSERT INTO public_fit_pages (fit_id, fit_updated_at, sde_stamp, complete, built_at, body)
-VALUES ($1, $2, $3, $4, now(), $5)
+INSERT INTO public_fit_pages (fit_id, fit_updated_at, sde_stamp, complete, built_at, body, body_format)
+VALUES ($1, $2, $3, $4, now(), $5, $6)
 ON CONFLICT (fit_id) DO UPDATE SET
   fit_updated_at = EXCLUDED.fit_updated_at, sde_stamp = EXCLUDED.sde_stamp,
-  complete = EXCLUDED.complete, built_at = now(), body = EXCLUDED.body;
+  complete = EXCLUDED.complete, built_at = now(), body = EXCLUDED.body,
+  body_format = EXCLUDED.body_format;
+
+-- DeletePublicFitPage removes one stored page so the worker builds
+-- it again. The built_at guard keeps a page rebuilt since the
+-- caller read the stale one.
+-- name: DeletePublicFitPage :exec
+DELETE FROM public_fit_pages WHERE fit_id = $1 AND built_at = $2;
 
 -- GetFittingPageSource reads what a public or link-shared fit's page
 -- is built from.
@@ -147,8 +154,9 @@ WHERE id = $1 AND (is_public OR share_token <> '') AND NOT is_draft;
 
 -- ListPublicFitsNeedingPages lists public and link-shared fits whose
 -- stored page is missing, built from an older version of the fit or
--- of the static data, or built incomplete more than ten minutes ago.
--- Missing pages come first, then the most recently updated fits.
+-- of the static data, stored in another body format, or built
+-- incomplete more than ten minutes ago. Missing pages come first,
+-- then the most recently updated fits.
 -- name: ListPublicFitsNeedingPages :many
 SELECT lf.id, lf.items_json, lf.updated_at
 FROM local_fittings lf
@@ -157,6 +165,7 @@ WHERE (lf.is_public OR lf.share_token <> '') AND NOT lf.is_draft
   AND (p.fit_id IS NULL
     OR p.fit_updated_at <> lf.updated_at
     OR p.sde_stamp <> sqlc.arg(sde_stamp)::text
+    OR p.body_format <> sqlc.arg(body_format)::integer
     OR (NOT p.complete AND p.built_at < now() - interval '10 minutes'))
 ORDER BY (p.fit_id IS NULL) DESC, lf.updated_at DESC, lf.id DESC
 LIMIT sqlc.arg(rlimit)::bigint;

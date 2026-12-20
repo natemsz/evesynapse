@@ -282,7 +282,7 @@ type ideaCandidate struct {
 func BuildCSVRows(ctx context.Context, deps module.Deps, limit int) ([]ideas.Row, bool) {
 	q := deps.DB()
 	stamp, err := q.GetMarketStationStatsStamp(ctx, forgeRegionID)
-	if err != nil || stamp.RowCount == 0 {
+	if err != nil || stamp.IsZero() {
 		if err != nil {
 			logging.Errorf("trade ideas: station stats stamp for region %d: %v", forgeRegionID, err)
 		}

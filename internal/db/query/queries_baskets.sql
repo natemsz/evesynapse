@@ -166,14 +166,6 @@ WHERE m.region_id = sqlc.arg(region_id)
 ORDER BY m.score DESC, m.type_id
 LIMIT 10;
 
--- name: ResolveTypeNamesExact :many
--- Exact, case-insensitive type names to ids (published market types
--- first) for a pasted basket list.
-SELECT DISTINCT ON (lower(name)) type_id, name
-FROM sde_types
-WHERE lower(name) = ANY(sqlc.arg(names)::text[])
-ORDER BY lower(name), (market_group_id > 0) DESC, published DESC, type_id;
-
 -- name: ListMarketBasketsWithoutHistory :many
 -- Baskets in a region with no stored value yet (a fresh preset, or
 -- one created before its region's first sweep): their history is

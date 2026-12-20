@@ -416,10 +416,10 @@ body:has(main .suggest:not([hidden])) main {
    but .btn-quiet rested on a transparent fill with no backdrop
    filter, so the home bar's Link another character and Overview
    buttons showed the raw nebula while every other pill frosted
-   it. Same recipe as the tabs: warm translucent fill, ember
+   it. Same recipe as the tabs: translucent panel fill, accent
    border, light blur. */
 .btn.btn-quiet {
-  background: rgba(23, 17, 13, 0.55);
+  background: var(--quiet-fill);
   border-color: color-mix(in srgb, var(--accent) 22%, transparent);
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
   backdrop-filter: blur(10px) saturate(1.2);
@@ -443,10 +443,9 @@ body:has(main .suggest:not([hidden])) main {
   backdrop-filter: none;
 }
 
-/* Quiet-button hover takes the same ember edge the section tabs
-   use, so the pill family shares one hover vocabulary. */
-.btn.btn-quiet:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+.btn.btn-quiet:hover:where(:not(:disabled, [aria-disabled="true"])) {
+  background: linear-gradient(var(--row-hover), var(--row-hover)), var(--quiet-fill);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 /* The home header row: the page title and its action bar (Link
@@ -842,8 +841,6 @@ html[data-scheme] .quickjump-results li.sel,
 html[data-scheme] .sidebar .branch .menu a.active { background-color: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
 html[data-scheme] .suggest li:not(.sug-kind):not(.sug-empty):hover,
 html[data-scheme] .suggest li.sel { background: color-mix(in srgb, var(--accent) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 18%, transparent); }
-html[data-scheme] tbody tr:hover td,
-html[data-scheme] tbody tr:hover th { background: color-mix(in srgb, var(--accent) 4.5%, transparent); }
 /* Card title links (fit names, ship names) sit one shade
    lighter than the secondary tone every link now uses;
    the rule itself lives with the card styles in style.css. */
@@ -946,7 +943,7 @@ html[data-scheme="minmatar"] .wordmark-svg .p-s4 { fill: #ff6a1a; }
 html[data-scheme="minmatar"] .wordmark-svg .p-s5 { fill: #f35d18; }
 html[data-scheme="minmatar"] .wordmark-svg .p-s6 { fill: #e85017; }
 html[data-scheme="minmatar"] .wordmark-svg .p-s7 { fill: #dc4315; }
-html[data-scheme] .section-tabs a.active { color: var(--sch-hi); }
+html[data-scheme] .section-tabs a.active { color: var(--nav-head); }
 /* The top bar's search magnifier takes the scheme highlight;
    the baked data-uri magnifiers are restated per scheme in
    style.css, beside the originals. */
@@ -979,7 +976,7 @@ html[data-scheme] .nav-state-btn:focus-visible,
 html[data-scheme] .nav-reopen:focus-visible,
 html[data-scheme] .nav-drawer-close:focus-visible,
 html[data-scheme] .nav-expand-btn:focus-visible,
-html[data-scheme] .sidebar .branch > summary:focus-visible { outline-color: var(--sch-hi); }
+html[data-scheme] .sidebar .branch > summary:focus-visible { outline-color: var(--focus-ring); }
 /* Chart series ride the scheme the way the KPI bars do: the
    primary series from the core, the stacked total from the
    highlight, the secondary series (assets, volume) from the

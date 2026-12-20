@@ -174,7 +174,7 @@ func (app *Application) saveBasketItems(ctx context.Context, basketID int64, lin
 	for _, l := range lines {
 		names = append(names, strings.ToLower(l.Name))
 	}
-	resolved, err := app.queries.ResolveTypeNamesExact(ctx, names)
+	resolved, err := app.queries.ListSDETypesByLowerNames(ctx, names)
 	if err != nil {
 		return nil, err
 	}

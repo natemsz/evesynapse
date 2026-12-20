@@ -311,14 +311,10 @@ func (app *Application) refreshTrueValues(ctx context.Context) {
 	// the contract evidence. Otherwise the cycle idles.
 	profile := app.resolveTrueValueProfile(ctx)
 	sdeStamp, _ := app.sdeMeta(ctx, "imported_at")
-	stamp, err := app.queries.GetMarketRegionStatsStamp(ctx, defaultMarketRegion)
+	statsStamp, err := app.queries.GetMarketRegionStatsStamp(ctx, defaultMarketRegion)
 	if err != nil {
 		logging.Errorf("true values: forge stats stamp: %v", err)
 		return
-	}
-	var statsStamp time.Time
-	if t, ok := stamp.Stamp.(time.Time); ok {
-		statsStamp = t
 	}
 	fingerprint := fmt.Sprintf("%d|%s|%d|%s|%v", trueValueProfileVersion,
 		meta.FetchedAt.UTC().Format(time.RFC3339Nano), statsStamp.UnixNano(), sdeStamp, profile)

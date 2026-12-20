@@ -903,40 +903,6 @@ func (q *Queries) RefreshMarketBasketValuesForRegion(ctx context.Context, arg Re
 	return result.RowsAffected(), nil
 }
 
-const resolveTypeNamesExact = `-- name: ResolveTypeNamesExact :many
-SELECT DISTINCT ON (lower(name)) type_id, name
-FROM sde_types
-WHERE lower(name) = ANY($1::text[])
-ORDER BY lower(name), (market_group_id > 0) DESC, published DESC, type_id
-`
-
-type ResolveTypeNamesExactRow struct {
-	TypeID int64  `json:"type_id"`
-	Name   string `json:"name"`
-}
-
-// Exact, case-insensitive type names to ids (published market types
-// first) for a pasted basket list.
-func (q *Queries) ResolveTypeNamesExact(ctx context.Context, names []string) ([]ResolveTypeNamesExactRow, error) {
-	rows, err := q.db.Query(ctx, resolveTypeNamesExact, names)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ResolveTypeNamesExactRow
-	for rows.Next() {
-		var i ResolveTypeNamesExactRow
-		if err := rows.Scan(&i.TypeID, &i.Name); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const updateMarketBasket = `-- name: UpdateMarketBasket :exec
 UPDATE market_baskets SET name = $3, region_id = $4, updated_at = now()
 WHERE id = $1 AND user_id = $2

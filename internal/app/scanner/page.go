@@ -286,19 +286,17 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 	// The freshest station-stat write stamps the page: how
 	// current the prices a reader is judging are. No rows at
 	// all means the sweep hasn't covered this region yet.
-	stampRow, err := app.queries.GetMarketStationStatsStamp(ctx, regionID)
+	latest, err := app.queries.GetMarketStationStatsStamp(ctx, regionID)
 	if err != nil {
 		logging.Errorf("scanner: station stats stamp for region %d: %v", regionID, err)
 		return view
 	}
-	if stampRow.RowCount == 0 {
-		return view // no sweep yet: still-gathering state
+	if latest.IsZero() {
+		return view // no sweep yet
 	}
 	view.HasData = true
-	if latest, ok := stampRow.Stamp.(time.Time); ok {
-		view.Age = app.deps.AgeText(latest)
-		view.AsOf = "Prices as of " + latest.UTC().Format("Jan 2, 3:04 PM")
-	}
+	view.Age = app.deps.AgeText(latest)
+	view.AsOf = "Prices as of " + latest.UTC().Format("Jan 2, 3:04 PM")
 
 	typeNames := make(map[int64]string)
 	itemNameFor := func(typeID int64) string {

@@ -1111,12 +1111,12 @@ LIMIT sqlc.arg(row_cap)::bigint;
 -- name: GetMarketStationStatsStamp :one
 -- The freshest station-stat write for a region: the scanner
 -- page's "prices as of" stamp without pulling the rows.
-SELECT MAX(updated_at) AS stamp, COUNT(*) AS row_count
+SELECT COALESCE(MAX(updated_at), '0001-01-01 00:00:00+00'::timestamptz)::timestamptz AS stamp
 FROM market_station_stats WHERE region_id = $1;
 -- name: GetMarketRegionStatsStamp :one
 -- The freshest region-stat write for a region: the tradefinder
 -- page's "figures last gathered" stamp without pulling rows.
-SELECT MAX(updated_at) AS stamp, COUNT(*) AS row_count
+SELECT COALESCE(MAX(updated_at), '0001-01-01 00:00:00+00'::timestamptz)::timestamptz AS stamp
 FROM market_region_stats WHERE region_id = $1;
 -- name: ListTradefinderRoutes :many
 -- The tradefinder's routes, computed and ranked in SQL: one

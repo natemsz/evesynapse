@@ -258,19 +258,6 @@ func (q *Queries) CountPublicContractItems(ctx context.Context) (int64, error) {
 	return count, err
 }
 
-const countPublicContracts = `-- name: CountPublicContracts :one
-SELECT COUNT(*) FROM pub_contracts WHERE departed_at IS NULL
-`
-
-// Every reader below that means open contracts leaves out the
-// departed rows (schema 096): they are a record, never a listing.
-func (q *Queries) CountPublicContracts(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, countPublicContracts)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countPublicContractsSearch = `-- name: CountPublicContractsSearch :one
 SELECT COUNT(*) FROM pub_contracts c
 WHERE c.departed_at IS NULL
@@ -989,6 +976,8 @@ FROM pub_contracts
 WHERE contract_id = $1 AND departed_at IS NULL
 `
 
+// Every reader below that means open contracts leaves out the
+// departed rows (schema 096): they are a record, never a listing.
 func (q *Queries) GetPublicContract(ctx context.Context, contractID int64) (PubContract, error) {
 	row := q.db.QueryRow(ctx, getPublicContract, contractID)
 	var i PubContract

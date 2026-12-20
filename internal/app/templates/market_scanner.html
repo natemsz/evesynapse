@@ -74,11 +74,11 @@
     <tbody>
     {{range $s.Rows}}
       <tr class="sc-row{{if .Picked}} yours{{end}}" data-row-sel data-sel="{{.PickHref}}">
-        <td><span class="mk-item"><a class="mk-rank-in" href="{{.PickHref}}" data-l-step="in" aria-label="Open opportunity {{.Rank}}">{{.Rank}}</a>{{template "ui-item" ((itemRef .TypeID .ItemName).Link (printf "/market/?type=%d&region=%d" .TypeID $s.RegionID))}}{{if .FlowBadge}} <span class="mk-warn" title="Recent trading volume skewed heavily into buy orders">{{.FlowBadge}}</span>{{end}}</span></td>
-        {{if not $s.HubOnly}}<td><span class="sc-station">{{if .SecKnown}}<span class="sec sec-{{.SecTier}} dir-sec">{{.SecText}}</span>{{end}}{{placeLink .Station}}</span></td>{{end}}
+        <td data-sort="{{.ItemName}}"><span class="mk-item"><a class="mk-rank-in" href="{{.PickHref}}" data-l-step="in" aria-label="Open opportunity {{.Rank}}">{{.Rank}}</a>{{template "ui-item" ((itemRef .TypeID .ItemName).Link (printf "/market/?type=%d&region=%d" .TypeID $s.RegionID))}}{{if .FlowBadge}} <span class="mk-warn" title="Recent trading volume skewed heavily into buy orders">{{.FlowBadge}}</span>{{end}}</span></td>
+        {{if not $s.HubOnly}}<td data-sort="{{.Station.Name}}"><span class="sc-station">{{if .SecKnown}}<span class="sec sec-{{.SecTier}} dir-sec">{{.SecText}}</span>{{end}}{{placeLink .Station}}</span></td>{{end}}
         <td class="mt-num">{{.BestBuy}}</td>
         <td class="mt-num">{{.BestSell}}</td>
-        <td class="mt-num mk-col-spread"><span class="sc-val">{{.SpreadPct}}</span>{{if .SpreadEst}} <small title="Broker fee estimated: this station's fee is not on file">est.</small>{{end}}</td>
+        <td class="mt-num mk-col-spread" data-sort="{{.SpreadPct}}"><span class="sc-val">{{.SpreadPct}}</span>{{if .SpreadEst}} <small title="Broker fee estimated: this station's fee is not on file">est.</small>{{end}}</td>
         {{if eq $s.Sort "calm"}}<td class="mt-num mk-col-calm">{{.CalmRatio}}</td>{{end}}
         <td class="mt-num">{{if .Volatility}}{{.Volatility}}{{else}}-{{end}}</td>
         <td class="mt-num"><span class="sc-comp sc-comp-{{.CompTier}}" title="{{.Competition12h}} order updates in the last 12 hours">{{.Competition12h}}</span></td>

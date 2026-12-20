@@ -180,11 +180,13 @@ func TestParseRetryAfter(t *testing.T) {
 // TestRetryWaitCapsRetryAfter: ESI asking for a long wait is cut to
 // maxRetryAfter, so two retries cannot stall one dataset for minutes.
 func TestRetryWaitCapsRetryAfter(t *testing.T) {
-	header := http.Header{"Retry-After": []string{"3600"}}
 	err := &StatusError{Code: http.StatusServiceUnavailable}
-	wait, ok := retryWait(err, header, time.Second)
-	if !ok || wait != maxRetryAfter {
-		t.Fatalf("retryWait with Retry-After 3600 = %v, %v; want %v, true", wait, ok, maxRetryAfter)
+	for _, seconds := range []string{"3600", "10000000000"} {
+		header := http.Header{"Retry-After": []string{seconds}}
+		wait, ok := retryWait(err, header, time.Second)
+		if !ok || wait != maxRetryAfter {
+			t.Errorf("Retry-After %s gave %v, %v; want %v, true", seconds, wait, ok, maxRetryAfter)
+		}
 	}
 }
 

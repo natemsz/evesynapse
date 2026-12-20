@@ -158,9 +158,6 @@ WHERE contract_id = ANY(sqlc.arg(contract_ids)::bigint[]);
 
 -- Every reader below that means open contracts leaves out the
 -- departed rows (schema 096): they are a record, never a listing.
--- name: CountPublicContracts :one
-SELECT COUNT(*) FROM pub_contracts WHERE departed_at IS NULL;
-
 -- name: GetPublicContract :one
 SELECT contract_id, region_id, type, issuer_id, issuer_corporation_id,
     for_corporation, title, price, buyout, reward, collateral, volume,

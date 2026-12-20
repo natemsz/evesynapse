@@ -17,46 +17,126 @@
     }`;
   var fragment = `#version 300 es
     precision highp float;
-    uniform sampler2D sky, relief;
+    uniform highp sampler2D sky, relief;
+    uniform vec3 sun;
     uniform float phase, skyPhase, detailMix, dawn;
     in vec2 pixel;
     out vec4 color;
     const vec2 size = vec2(2000., 1600.);
+    const vec2 rSize = vec2(650., 1600.);
     const float turn = 6.2831853;
 
-    // Sample terrain and city lights separately from the broad daylight
-    // gradient. Only the detail travels with the surface.
-    vec3 terrain(float longitude, float radius) {
+    // The sRGB texture decodes before interpolation. Integrate radiance
+    // over a rotated grid in the projected pixel before display encoding.
+    vec3 displayRGB(vec3 c) {
+      return mix(12.92*c, 1.055*pow(max(c,vec3(1e-7)), vec3(1./2.4))-.055, step(.0031308,c));
+    }
+    vec3 footprint(highp sampler2D image, vec2 uv, vec2 x, vec2 y) {
+      vec2 a = .375*x + .125*y, b = .375*y - .125*x;
+      vec2 dx = .74*x, dy = .74*y;
+      return displayRGB(.25 * (textureGrad(image,uv+a,dx,dy).rgb +
+                               textureGrad(image,uv-a,dx,dy).rgb +
+                               textureGrad(image,uv+b,dx,dy).rgb +
+                               textureGrad(image,uv-b,dx,dy).rgb));
+    }
+
+    // Sample surface albedo and fine detail separately from the broad
+    // daylight gradient. Analytical gradients keep mipmap LOD accurate
+    // across the longitude wrap seam and blend branch.
+    void terrain(float longitude, float radius, float lon, float dyOverR, vec2 dpx, vec2 dpy,
+                 out vec3 detail, out float halo) {
       vec2 uv = vec2(2276. - radius * cos(longitude), pixel.y) / size;
-      vec3 detail = textureLod(sky, uv, 0.).rgb - textureLod(sky, uv, 4.).rgb;
-      // The native crop covers x = 1350..2000 in wallpaper pixels.
-      // Add only frequencies finer than the base image at this longitude.
+      float invSin = 1. / max(sin(lon), .05);
+      vec2 dx = vec2(sin(longitude) * invSin, 0.) * dpx.x;
+      vec2 dy = vec2(dyOverR * sin(longitude - lon) * invSin, 1.) * dpy.y;
+      vec3 albedo = footprint(sky, uv, dx / size, dy / size);
+      float pool = textureGrad(sky, uv, 2.6*dx/size, 2.6*dy/size).g;
+      vec3 local = displayRGB(textureLod(sky, uv, 4.).rgb);
+      // The native crop covers x = 1350..2000 in wallpaper pixels (3.2x scale, log2 = 1.68).
       if (detailMix > 0.) {
         vec2 fine = vec2((uv.x * size.x - 1350.) / 650., uv.y);
-        detail += detailMix * (textureLod(relief, fine, 0.).rgb - textureLod(relief, fine, 1.68).rgb);
+        vec3 fineAlbedo = footprint(relief, fine, dx / rSize, dy / rSize);
+        pool = mix(pool, textureGrad(relief, fine, 2.6*dx/rSize, 2.6*dy/rSize).g, detailMix);
+        vec3 fineLocal = displayRGB(textureLod(relief, fine, 5.68).rgb);
+        albedo = mix(albedo, fineAlbedo, detailMix);
+        local = mix(local, fineLocal, detailMix);
       }
-      return detail;
+      halo = max(0.,displayRGB(vec3(pool)).g - local.g);
+      // Lift local cloud contrast independently of the wider glow.
+      detail = (albedo - local) * 1.12;
+    }
+
+    // Use the wallpaper itself as a density field. Sample toward the
+    // sunrise at increasing depths so nearby dust casts broad shadows.
+    vec3 atmosphere(vec3 light, vec2 uv, float t) {
+      vec2 ray = vec2(1333.,790.)-pixel;
+      vec2 side = vec2(-ray.y,ray.x);
+      float drift = .018*sin(3.*t) + .011*cos(5.*t);
+      vec2 stepUV = (.12*ray + side*drift)/size;
+      vec3 nearby = displayRGB(textureLod(sky,uv,3.).rgb);
+      float dust = smoothstep(.025,.38,nearby.r)*(1.-smoothstep(.46,.96,nearby.g));
+      float depth = textureLod(sky,uv+stepUV,4.).r
+                  + textureLod(sky,uv+stepUV*1.9,4.5).r*.65
+                  + textureLod(sky,uv+stepUV*2.7,5.).r*.4;
+      float transmission = exp(-3.*depth);
+      float rays = sin(.019*ray.y + .008*ray.x + 3.*t)
+                 + .6*cos(.012*ray.x - .007*ray.y - 4.*t);
+      vec3 scatter = vec3(1.,.57,.29)*dust*transmission*(.043+.021*rays);
+
+      // Only pinpoints brighter than their neighbourhood breathe. The
+      // spatial phases keep neighbouring pixels on the same star in sync.
+      float core = smoothstep(.085,.29,light.g-nearby.g);
+      float pulse = sin(13.*t+.061*pixel.x+.029*pixel.y)
+                  + .53*cos(19.*t-.023*pixel.x+.052*pixel.y);
+      return light*(1.+core*.16*pulse)+scatter;
     }
 
     void main() {
+      vec2 dpx = dFdx(pixel);
+      vec2 dpy = dFdy(pixel);
       vec2 delta = vec2(2276., 812.) - pixel;
       float edge = 907. - length(delta);
       vec2 uv = pixel / size;
-      vec3 light = textureLod(sky, uv, 0.).rgb;
+      vec3 light = displayRGB(textureLod(sky, uv, 0.).rgb);
       if (edge > 25.) {
         // Orthographic projection. The visible patch supplies a band of
         // longitude with overlapping ends so the spin never reverses.
         float radius = sqrt(907. * 907. - delta.y * delta.y);
         float lon = acos(clamp(delta.x / radius, 0., 1.));
+        float dyOverR = delta.y / radius;
         // At phase zero the main band maps back to the still image.
         const float span = turn / 8.;
         const float start = .28;
         float band = mod(lon - start - phase * span, span);
-        vec3 detail = terrain(start + band, radius);
+        vec3 detail;
+        float halo;
+        terrain(start + band, radius, lon, dyOverR, dpx, dpy, detail, halo);
         if (band < .08) {
-          detail = mix(terrain(start + span + band, radius), detail, smoothstep(0., .08, band));
+          vec3 detail2;
+          float halo2;
+          terrain(start + span + band, radius, lon, dyOverR, dpx, dpy, detail2, halo2);
+          float w = smoothstep(0., .08, band);
+          halo = mix(halo2, halo, w);
+          detail = mix(detail2, detail, w);
         }
-        vec3 surface = textureLod(sky, uv, 4.).rgb + detail;
+        vec3 base = displayRGB(textureLod(sky, uv, 4.).rgb);
+        // A continuous shoulder keeps tiny emitters bright as their
+        // footprint straddles pixels. No per-frame on/off threshold.
+        float cities = halo / (.14 + halo);
+        vec3 glow = cities * vec3(.27,.164,.060);
+        vec3 surface = base + detail + .55*glow;
+        if (detailMix > 0.) {
+          vec2 nxy = -delta / 907.;
+          vec3 normal = vec3(nxy, sqrt(max(0., 1. - dot(nxy, nxy))));
+          float altitude = dot(normal, sun);
+          float day = smoothstep(-.18, .13, altitude);
+          float night = 1. - smoothstep(-.24, .02, altitude);
+
+          vec3 diffuse = base * (.90 + .16 * day) + detail * (1. - cities);
+          diffuse += vec3(.19, .054, .014) * day * (1. + .35 * dawn);
+          vec3 emission = night * (cities * max(detail, vec3(0.)) + glow);
+          surface = mix(surface, diffuse + emission, detailMix);
+        }
         light = mix(light, surface, smoothstep(25., 85., edge) * smoothstep(675., 750., radius));
       } else if (edge > -180. && edge <= 25.) {
         float t = turn * skyPhase;
@@ -69,27 +149,34 @@
           vec2 along = vec2(inward.y, -inward.x);
           float curl = 5. * t + pixel.y * .017 + edge * .022;
           vec2 drift = along * (12. * sin(6. * t) + 4. * sin(curl)) + inward * (4. * cos(curl));
-          light = mix(light, textureLod(sky, uv - drift / size, 0.).rgb, plume);
+          light = mix(light, footprint(sky, uv - drift / size, dpx / size, dpy / size), plume);
         }
         float glow = smoothstep(-180., 0., edge) * (1. - smoothstep(0., 25., edge));
         float current = .045 * sin(5. * t + pixel.y * .013)
                       + .020 * cos(3. * t - pixel.y * .008 + edge * .016);
         light *= 1. + (current + .16 * dawn) * glow;
       }
+      // Keep the whole effect outside the limb, including during dawn.
+      if (edge < -12.) {
+        vec3 space = atmosphere(light,uv,turn*skyPhase);
+        light = mix(light,space,smoothstep(12.,80.,-edge));
+      }
       color = vec4(light, 1.);
     }`;
 
   var motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
   var connection = navigator.connection;
+  var intro = document.querySelector(".ld-intro");
   var key = "landing-motion";
   var paused = false;
   try { paused = localStorage.getItem(key) === "off"; } catch (_) {}
 
   var names = ["static", "clever", "medium", "high"];
   var budgets = [0, 50, 1000 / 30, 1000 / 60];
-  var caps = [0, 520000, 1152000, 5760000];
+  var caps = [0, 720000, 1620000, 6480000];
   var tier = 0, locked = false, cautious = false;
   var visible = false, lost = false, failed = false, loading = false, painted = false;
+
   var battery, gl, sky, orbit, preparing = false;
   var frame = 0, start = 0, held = 0, last = 0, due = 0;
   var samples = 0, duration = 0, warm = 0;
@@ -125,13 +212,20 @@
   }
 
   function texture(image, unit) {
+    var tex = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    var aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+    if (aniso) {
+      gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT,
+        Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1));
+    }
     gl.generateMipmap(gl.TEXTURE_2D);
+
     if (gl.getError() !== gl.NO_ERROR) throw new Error("Sky texture unavailable");
   }
 
@@ -139,7 +233,7 @@
     var w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     var scale = Math.max(w / 2000, h / 1600);
-    var limit = tier === 1 && cautious ? 280000 : caps[tier];
+    var limit = tier === 1 && cautious ? 360000 : caps[tier];
     density = Math.min(window.devicePixelRatio || 1, tier === 1 ? 1 : 2, Math.sqrt(limit / (w * h)));
     canvas.width = Math.round(w * density);
     canvas.height = Math.round(h * density);
@@ -167,14 +261,19 @@
     fade *= fade * (3 - 2 * fade);
     detailMix = fromDetail * (1 - fade) + (tier >= 2 ? fade : 0);
     high = fromHigh * (1 - fade) + (tier === 3 ? fade : 0);
+    var angle = 2 * Math.PI * phase;
+    var elevation = .49 + .13 * Math.sin(2 * angle) + .045 * dawn;
     gl.useProgram(sky.handle);
     gl.uniform4fv(sky.crop, crop);
+    gl.uniform3f(sky.sun, -Math.sin(elevation), .13 * Math.cos(angle), -Math.cos(elevation));
     gl.uniform1f(sky.phase, loopPhase(time));
     gl.uniform1f(sky.skyPhase, loopPhase(idle));
     gl.uniform1f(sky.detailMix, detailMix);
     gl.uniform1f(sky.dawn, dawn);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (detailMix > 0) orbit(crop, phase, detailMix, high, dawn, density);
+    // Keep the wallpaper visible until WebGL has produced a frame.
+    canvas.classList.toggle("is-live", true);
   }
 
   function status() {
@@ -184,7 +283,7 @@
     control.setAttribute("aria-pressed", String(tier > 0));
     control.title = !motion.matches ? "Reduced motion is on" :
       lost ? "Graphics unavailable" : tier ? "Pause background motion" : "Resume background motion";
-    canvas.classList.toggle("is-live", tier > 0);
+    if (!tier) canvas.classList.toggle("is-live", false);
   }
 
   function resetSamples() {
@@ -250,7 +349,9 @@
   // A long stall costs a tier immediately. The short window also catches
   // steady pressure that never produces one conspicuously late frame.
   function measure(dt, time) {
-    if (time < warm || dt <= 0) return;
+    // Intro compositing and texture upload are transient loads. Measure
+    // steady sky frames only, starting with a fresh window after arrival.
+    if (time < warm || dt <= 0 || preparing || (intro && intro.open)) return;
     var budget = budgets[tier];
     if (dt > budget * 2.5) return demote(tier - 1, time);
     duration += dt;
@@ -291,7 +392,7 @@
     cautious = navigator.hardwareConcurrency <= 2 || navigator.deviceMemory <= 2 ||
       /swiftshader|llvmpipe|software/i.test(renderer);
     texture(image, 0);
-    sky = program(vertex, fragment, ["relief", "phase", "skyPhase", "crop", "detailMix", "dawn"]);
+    sky = program(vertex, fragment, ["relief", "sun", "phase", "skyPhase", "crop", "detailMix", "dawn"]);
     canvas.hidden = false;
   }
 
@@ -336,7 +437,7 @@
 
   function sync() {
     var allowed = motion.matches && !paused && !lost && !failed;
-    var active = allowed && visible && !document.hidden;
+    var active = allowed && visible && !document.hidden && !(intro && intro.open && !intro.classList.contains("arriving"));
     if (!active && frame) {
       cancelAnimationFrame(frame);
       frame = 0;
@@ -350,6 +451,7 @@
     if (active && sky && !frame && (tier || !locked)) {
       if (!tier) select(1, held);
       start = performance.now() - held;
+      if (intro && intro.open && eligible() && !cautious && !preparing && !orbit) prepare();
       last = due = 0;
       frame = requestAnimationFrame(tick);
     }
@@ -385,6 +487,17 @@
   }, { rootMargin: "-57px 0px 0px" }).observe(document.querySelector(".ld-hero"));
   document.addEventListener("visibilitychange", sync);
   motion.addEventListener("change", sync);
+  if (intro && intro.addEventListener) {
+    intro.addEventListener("close", function () {
+      // Let queued map draws drain before timing the sky alone.
+      if (frame) warm = performance.now() - start + 950;
+      last = 0;
+      resetSamples();
+      sync();
+    });
+    intro.addEventListener("sunrise", sync);
+    intro.addEventListener("departure", sync);
+  }
   // Give the document a paint before any synchronous context creation,
   // including on warm navigations where the wallpaper is already decoded.
   function afterLoad() {

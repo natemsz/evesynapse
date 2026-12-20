@@ -78,8 +78,69 @@ body::after {
   .ld-motion { left: auto; right: 0; top: 64px; }
   .ld-main a.ld-explore { position: absolute; bottom: 1.1rem; left: 0; }
 }
+/* Dissolve directly onto the live wallpaper and its original star tile. */
+.ld-intro {
+  position: absolute; inset: 0; border: 0; margin: 0; padding: 0;
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  background: transparent; color: #ffefd9; overflow: hidden;
+}
+.ld-intro::backdrop { background: transparent; }
+.ld-intro.loading { background: #050202; }
+.ld-intro canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+.ld-departure :is(.ld-float,.ld-header,.ld-hero) { opacity: 0; }
+.ld-skip {
+  position: absolute; z-index: 2; bottom: max(6%, env(safe-area-inset-bottom));
+  font: var(--fw-display) var(--fs-sm) var(--font-display);
+  letter-spacing: .16em; text-transform: uppercase; text-shadow: 0 1px 6px black;
+}
+.ld-intro.arriving .ld-skip { opacity: 0; transition: opacity .72s; }
+.ld-skip, .ld-replay {
+  display: inline-flex; align-items: center; gap: .75rem; min-height: 44px;
+  border: 0; background: none; color: #eed6bc; cursor: pointer;
+}
+.ld-skip { right: 5%; padding: 0 .75rem; border-radius: var(--r-lg); }
+.ld-skip:focus:not(:focus-visible) { outline: none; }
+.ld-skip svg, .ld-skip:hover, .ld-replay:hover { color: var(--gold); }
+.ld-skip:focus-visible { outline: 1px solid #efb16a88; outline-offset: 3px; }
+.ld-replay {
+  position: absolute; left: 7rem; font: var(--fw-display) var(--fs-xs) var(--font-display);
+  letter-spacing: .1em; text-transform: uppercase;
+}
+.ld-replay[hidden] { display: none; }
+@container landing (max-width: 35rem) {
+  .ld-replay { left: auto; right: 0; top: 106px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ld-arrival .ld-float, .ld-arrival .ld-header, .ld-arrival .ld-hero > * { animation: ld-rise .88s .1s backwards; }
+  .ld-arrival .ld-hero h1 { animation-delay: .18s; }
+  .ld-arrival .ld-hero .ld-sub { animation-delay: .26s; }
+  .ld-arrival .ld-hero :is(.ld-ctas, .ld-cta-note, .ld-horizon) { animation-delay: .34s; }
+  @container landing (max-width: 35rem) {
+    .ld-arrival .ld-horizon > * { animation: ld-rise .88s .34s backwards; }
+  }
+}
+@keyframes ld-rise { from { opacity: 0; transform: translateY(16px); } }
+
 /* One lossless tile of round stars sits above every sky tier. */
 .ld-stars { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: url("/static/stars-tile.webp?v=8917678f67be3f2d") repeat; }
+/* Below the sunrise, lift scattered patches of the same star tile.
+   The offset keeps the highlights registered when the viewport changes. */
+@media (prefers-reduced-motion: no-preference) {
+  body:has(.ld-sky.is-live) .ld-stars::after {
+    content: ""; position: absolute; inset: var(--ld-screen) 0 0;
+    background: inherit; background-position: 0 calc(-1 * var(--ld-screen));
+    mask-image: radial-gradient(ellipse, black, transparent 68%);
+    mask-size: 373px 259px;
+    animation: ld-starlight 12s ease-in-out infinite;
+  }
+}
+@keyframes ld-starlight {
+  0%, 100% { opacity: .04; }
+  36% { opacity: .46; }
+  64% { opacity: .12; }
+  82% { opacity: .31; }
+}
+
 
 /* The design zeroes heading and paragraph margins and re-adds
    only the ones it wants; the site sheet and the UA sheet leave

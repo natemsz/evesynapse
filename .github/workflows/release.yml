@@ -70,7 +70,11 @@ jobs:
           for i in $(seq 1 45); do
             ok=1
             for name in $(jq -r '.assets[].name' release.json); do
-              curl -sfL "$CDN_BASE/$TAG/$name" -o "dist/$name" || ok=0
+              code=$(curl -sL -w '%{http_code}' -o "dist/$name" "$CDN_BASE/$TAG/$name") || code=000
+              if [ "$code" != "200" ]; then
+                echo "$name: HTTP $code from $CDN_BASE/$TAG/$name"
+                ok=0
+              fi
             done
             if [ "$ok" = "1" ]; then
               echo "All seven files downloaded from $CDN_BASE/$TAG/."

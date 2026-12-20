@@ -62,29 +62,7 @@ func executeFragment(page, define string, data any) (*bytes.Buffer, error) {
 // handleMarketHistoryFragment re-renders just the price-history
 // section of the market item view from stored rows.
 func (app *Application) handleMarketHistoryFragment(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	q := r.URL.Query()
-	typeID, terr := strconv.ParseInt(q.Get("type"), 10, 64)
-	regionID, rerr := strconv.ParseInt(q.Get("region"), 10, 64)
-	if terr != nil || typeID <= 0 || rerr != nil {
-		http.Error(w, "bad history fragment request", http.StatusBadRequest)
-		return
-	}
-	if _, ok := app.marketRegionName(ctx, regionID); !ok {
-		regionID = defaultMarketRegion
-	}
-	regionName, _ := app.marketRegionName(ctx, regionID)
-	item := &marketItem{TypeID: typeID, RegionID: regionID, RegionName: regionName, Anonymous: app.userID(ctx) == 0}
-	if q.Get("page") == "item" {
-		item.HistoryPage = "item"
-	}
-	app.vizSetup(ctx, item, q.Get("range"))
-	// The poll URL carries the page's scope, so the re-rendered
-	// section quotes the same viewer as the page.
-	viewer, feeSel, _ := app.tradeFeeViewerForRequest(ctx, q)
-	item.ScopeParam = feeSel.param()
-	app.attachHistory(ctx, item, typeID, regionID, app.userID(ctx), viewer)
-	app.renderFragment(w, "market.html", "history-section", item)
+	app.renderMarketSection(w, r, "history")
 }
 
 // handleMarketTraderFragment re-renders just the trading
@@ -94,29 +72,35 @@ func (app *Application) handleMarketHistoryFragment(w http.ResponseWriter, r *ht
 // market_station_stats inside attachHistory, never from the
 // query string.
 func (app *Application) handleMarketTraderFragment(w http.ResponseWriter, r *http.Request) {
+	app.renderMarketSection(w, r, "trader")
+}
+
+func (app *Application) renderMarketSection(w http.ResponseWriter, r *http.Request, section string) {
 	ctx := r.Context()
 	q := r.URL.Query()
 	typeID, terr := strconv.ParseInt(q.Get("type"), 10, 64)
 	regionID, rerr := strconv.ParseInt(q.Get("region"), 10, 64)
 	if terr != nil || typeID <= 0 || rerr != nil {
-		http.Error(w, "bad trader fragment request", http.StatusBadRequest)
+		http.Error(w, "bad "+section+" fragment request", http.StatusBadRequest)
 		return
 	}
-	if _, ok := app.marketRegionName(ctx, regionID); !ok {
+	regionName, ok := app.marketRegionName(ctx, regionID)
+	if !ok {
 		regionID = defaultMarketRegion
+		regionName, _ = app.marketRegionName(ctx, regionID)
 	}
-	regionName, _ := app.marketRegionName(ctx, regionID)
-	item := &marketItem{TypeID: typeID, RegionID: regionID, RegionName: regionName, Anonymous: app.userID(ctx) == 0}
+	userID := app.userID(ctx)
+	item := &marketItem{TypeID: typeID, RegionID: regionID, RegionName: regionName, Anonymous: userID == 0}
 	if q.Get("page") == "item" {
 		item.HistoryPage = "item"
 	}
 	app.vizSetup(ctx, item, q.Get("range"))
 	// The poll URL carries the page's scope, so the re-rendered
-	// margin quotes the same viewer as the page.
+	// section quotes the same viewer as the page.
 	viewer, feeSel, _ := app.tradeFeeViewerForRequest(ctx, q)
 	item.ScopeParam = feeSel.param()
-	app.attachHistory(ctx, item, typeID, regionID, app.userID(ctx), viewer)
-	app.renderFragment(w, "market.html", "trader-section", item)
+	app.attachHistory(ctx, item, typeID, regionID, userID, viewer)
+	app.renderFragment(w, "market.html", section+"-section", item)
 }
 
 // handlePilotFragment re-renders just the pilot record, head and

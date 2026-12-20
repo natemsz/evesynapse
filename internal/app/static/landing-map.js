@@ -5,6 +5,7 @@ const focus = 141; // Jita, 30000142
 const vertex = `#version 300 es
   layout(location=0) in vec4 star;
   uniform float density;
+  uniform vec2 viewport;
   out vec2 screen;
   uniform int layer;
   out float light;
@@ -17,8 +18,13 @@ const vertex = `#version 300 es
       return;
     }
     gl_Position = vec4(star.xy,0.,1.);
-    float diameter = layer == 3 ? 35. : layer == 1 ? 17. : 5.;
-    gl_PointSize = max(2.,diameter*density*star.z);
+    if (layer > 0) {
+      // Expand each star into two triangles. Keep the glow independent
+      // of the driver's point size limits and point coordinates.
+      screen = vec2(gl_VertexID & 1, gl_VertexID >> 1)*2.-1.;
+      float diameter = layer == 3 ? 35. : layer == 1 ? 17. : 5.;
+      gl_Position.xy += screen*max(2.,diameter*density*star.z)/viewport;
+    }
   }`;
 const fragment = `#version 300 es
   precision highp float;
@@ -53,13 +59,15 @@ const fragment = `#version 300 es
     const vec3 amber = vec3(1.,.39,.115);
     vec3 rgb = amber*.125;
     if (layer != 0) {
-      vec2 p = gl_PointCoord*2.-1.;
-      float r = dot(p,p);
+      float r = dot(screen,screen);
       if (layer == 3) rgb = amber*.026*haze*exp(-5.*r);
       else if (layer == 1) rgb = amber*.104*exp(-5.*r);
       else rgb = amber*.48*exp(-4.*r) + vec3(.78,.46,.22)*exp(-12.*r);
     }
-    color = vec4(rgb*light,0.);
+    // Add coverage with the light. The canvas is premultiplied, so
+    // even over a fully revealed sky no channel can exceed alpha.
+    vec3 emission = rgb*light;
+    color = vec4(emission,emission.r);
   }`;
 
 function ease(a,b,x) {
@@ -98,6 +106,7 @@ export function createMap(canvas,data) {
   const crop = gl.getUniformLocation(program,"crop");
   const haze = gl.getUniformLocation(program,"haze");
   const pixels = gl.getUniformLocation(program,"density");
+  const viewport = gl.getUniformLocation(program,"viewport");
   const dots = gl.createBuffer(), routes = gl.createBuffer();
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,routes);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,gates,gl.STATIC_DRAW);
@@ -134,10 +143,11 @@ export function createMap(canvas,data) {
   function resize(w,h) {
     width=w;
     height=h;
-    const density = Math.min(devicePixelRatio,1.5,Math.sqrt(3600000/(w*h)));
+    const density = Math.min(devicePixelRatio,Math.sqrt(6480000/(w*h)));
     canvas.width = Math.round(w*density);
     canvas.height = Math.round(h*density);
     gl.viewport(0,0,canvas.width,canvas.height);
+    gl.uniform2f(viewport,canvas.width,canvas.height);
     scale = Math.min(w/129,h/84);
     // Match the projected area per system at the 1280x720 reference
     // size. Fixed-size stars leave a progressively darker map as it grows.
@@ -182,7 +192,7 @@ export function createMap(canvas,data) {
       const move = .32*ease(-1.2,4.9,t)+.68*ease(2.2,6.7,t);
       const settle = ease(4.55,6.36,t);
       const progress = Math.min(1,Math.max(0,(t-3.55)/3.25));
-      const fade = 1-ease(5.45,7.15,t);
+      const fade = 1-ease(5.45,6.8,t);
       project(move);
       for (let i=0;i<count;i++) {
         const k=i*4;
@@ -225,10 +235,12 @@ export function createMap(canvas,data) {
         gl.drawElements(gl.LINES,gates.length,gl.UNSIGNED_SHORT,0);
         gl.blendFunc(gl.ONE,gl.ONE);
       }
+      gl.vertexAttribDivisor(0,1);
       for (let i=1;i<=(t<4.3 ? 3 : 2);i++) {
         gl.uniform1i(layer,i);
-        gl.drawArrays(gl.POINTS,0,i===2 ? count+distant : count);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,i===2 ? count+distant : count);
       }
+      gl.vertexAttribDivisor(0,0);
     },
     dispose() {
       gl.deleteBuffer(dots);

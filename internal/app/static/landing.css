@@ -25,7 +25,10 @@ body::before, body::after, .ld-sky {
   position: absolute; inset: 0 0 auto; height: var(--ld-sky-height); pointer-events: none;
 }
 body::before {
-  z-index: -3; background-position: 66.67% 50%; filter: none;
+  /* Explicitly below the WebGL canvas (-3) and shade (-2): sharing a
+     z-index with the canvas left paint order to tree order, and the
+     still wallpaper's city lights could sit over the moving planet. */
+  z-index: -4; background-position: 66.67% 50%; filter: none;
 }
 body::after {
   content: ""; z-index: -2;

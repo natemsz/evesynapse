@@ -32,7 +32,7 @@ function fakeGL() {
     "createProgram", "createShader", "shaderSource", "compileShader",
     "attachShader", "deleteShader", "linkProgram", "deleteProgram",
     "useProgram", "bindTexture", "createTexture", "texImage2D",
-    "texParameteri", "generateMipmap", "viewport", "uniform4f",
+    "texParameteri", "generateMipmap", "viewport", "uniform3f", "uniform4f",
     "uniform1f", "uniform1i", "drawArrays", "uniform4fv", "activeTexture",
   ]) gl[name] = () => ({});
   gl.getProgramParameter = () => true;

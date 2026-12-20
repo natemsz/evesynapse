@@ -18,27 +18,63 @@
   var fragment = `#version 300 es
     precision highp float;
     uniform sampler2D sky, relief;
+    uniform vec3 sun;
     uniform float phase, skyPhase, detailMix, dawn;
     in vec2 pixel;
     out vec4 color;
     const vec2 size = vec2(2000., 1600.);
+    const vec2 rSize = vec2(650., 1600.);
     const float turn = 6.2831853;
 
-    // Sample terrain and city lights separately from the broad daylight
-    // gradient. Only the detail travels with the surface.
-    vec3 terrain(float longitude, float radius) {
+    vec3 toLinear(vec3 c) {
+      return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c));
+    }
+    vec3 toSRGB(vec3 c) {
+      return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-6)), vec3(1. / 2.4)) - .055, step(.0031308, c));
+    }
+
+    // 7-tap 1D Gaussian along the horizontal spin axis in linear light.
+    // Because the surface only moves horizontally, band-limiting along X
+    // eliminates subpixel city-light pulsing without blurring vertically.
+    vec3 sampleBandX(sampler2D tex, vec2 uv, vec2 dx, vec2 dy) {
+      const float stepX = .70;
+      const float w0 = .3116, w1 = .2295, w2 = .0936, w3 = .0211;
+      vec2 gdx = dx * stepX;
+      vec3 acc = toLinear(textureGrad(tex, uv, gdx, dy).rgb) * w0;
+      acc += (toLinear(textureGrad(tex, uv + dx * stepX, gdx, dy).rgb)
+            + toLinear(textureGrad(tex, uv - dx * stepX, gdx, dy).rgb)) * w1;
+      acc += (toLinear(textureGrad(tex, uv + dx * (2. * stepX), gdx, dy).rgb)
+            + toLinear(textureGrad(tex, uv - dx * (2. * stepX), gdx, dy).rgb)) * w2;
+      acc += (toLinear(textureGrad(tex, uv + dx * (3. * stepX), gdx, dy).rgb)
+            + toLinear(textureGrad(tex, uv - dx * (3. * stepX), gdx, dy).rgb)) * w3;
+      return toSRGB(acc);
+    }
+
+    // Sample surface albedo and fine detail separately from the broad
+    // daylight gradient. Analytical gradients keep mipmap LOD accurate
+    // across the longitude wrap seam and blend branch.
+    void terrain(float longitude, float radius, float lon, float dyOverR, vec2 dpx, vec2 dpy,
+                 out vec3 albedo, out vec3 detail) {
       vec2 uv = vec2(2276. - radius * cos(longitude), pixel.y) / size;
-      vec3 detail = textureLod(sky, uv, 0.).rgb - textureLod(sky, uv, 4.).rgb;
-      // The native crop covers x = 1350..2000 in wallpaper pixels.
-      // Add only frequencies finer than the base image at this longitude.
+      float invSin = 1. / max(sin(lon), .05);
+      vec2 dx = vec2(sin(longitude) * invSin, 0.) * dpx.x;
+      vec2 dy = vec2(dyOverR * sin(longitude - lon) * invSin, 1.) * dpy.y;
+      albedo = sampleBandX(sky, uv, dx / size, dy / size);
+      vec3 local = textureLod(sky, uv, 4.).rgb;
+      // The native crop covers x = 1350..2000 in wallpaper pixels (3.2x scale, log2 = 1.68).
       if (detailMix > 0.) {
         vec2 fine = vec2((uv.x * size.x - 1350.) / 650., uv.y);
-        detail += detailMix * (textureLod(relief, fine, 0.).rgb - textureLod(relief, fine, 1.68).rgb);
+        vec3 fineAlbedo = sampleBandX(relief, fine, dx / rSize, dy / rSize);
+        vec3 fineLocal = textureLod(relief, fine, 5.68).rgb;
+        albedo = mix(albedo, fineAlbedo, detailMix);
+        local = mix(local, fineLocal, detailMix);
       }
-      return detail;
+      detail = albedo - local;
     }
 
     void main() {
+      vec2 dpx = dFdx(pixel);
+      vec2 dpy = dFdy(pixel);
       vec2 delta = vec2(2276., 812.) - pixel;
       float edge = 907. - length(delta);
       vec2 uv = pixel / size;
@@ -48,15 +84,34 @@
         // longitude with overlapping ends so the spin never reverses.
         float radius = sqrt(907. * 907. - delta.y * delta.y);
         float lon = acos(clamp(delta.x / radius, 0., 1.));
+        float dyOverR = delta.y / radius;
         // At phase zero the main band maps back to the still image.
         const float span = turn / 8.;
         const float start = .28;
         float band = mod(lon - start - phase * span, span);
-        vec3 detail = terrain(start + band, radius);
+        vec3 albedo, detail;
+        terrain(start + band, radius, lon, dyOverR, dpx, dpy, albedo, detail);
         if (band < .08) {
-          detail = mix(terrain(start + span + band, radius), detail, smoothstep(0., .08, band));
+          vec3 albedo2, detail2;
+          terrain(start + span + band, radius, lon, dyOverR, dpx, dpy, albedo2, detail2);
+          float w = smoothstep(0., .08, band);
+          albedo = mix(albedo2, albedo, w);
+          detail = mix(detail2, detail, w);
         }
-        vec3 surface = textureLod(sky, uv, 4.).rgb + detail;
+        vec3 base = textureLod(sky, uv, 4.).rgb;
+        vec3 surface = base + detail * 1.18;
+        if (detailMix > 0.) {
+          vec2 nxy = -delta / 907.;
+          vec3 normal = vec3(nxy, sqrt(max(0., 1. - dot(nxy, nxy))));
+          float altitude = dot(normal, sun);
+          float day = smoothstep(-.18, .13, altitude);
+          float night = 1. - smoothstep(-.24, .02, altitude);
+          float cities = smoothstep(.03, .22, detail.g) * smoothstep(.06, .24, albedo.r);
+          vec3 diffuse = base * (.90 + .16 * day) + detail * 1.18 * (1. - cities);
+          diffuse += vec3(.19, .054, .014) * day * (1. + .35 * dawn);
+          vec3 emission = cities * night * (max(detail, vec3(0.)) * 1.25 + vec3(.18, .10, .038));
+          surface = mix(surface, diffuse + emission, detailMix);
+        }
         light = mix(light, surface, smoothstep(25., 85., edge) * smoothstep(675., 750., radius));
       } else if (edge > -180. && edge <= 25.) {
         float t = turn * skyPhase;
@@ -90,7 +145,32 @@
   var caps = [0, 520000, 1152000, 5760000];
   var tier = 0, locked = false, cautious = false;
   var visible = false, lost = false, failed = false, loading = false, painted = false;
-  var battery, gl, sky, orbit, preparing = false;
+  var mipVertex = `#version 300 es
+    void main() {
+      vec2 v = vec2(gl_VertexID == 1 ? 2. : 0., gl_VertexID == 2 ? 2. : 0.);
+      gl_Position = vec4(2. * v - 1., 0., 1.);
+    }`;
+  var mipFragment = `#version 300 es
+    precision highp float;
+    uniform sampler2D src;
+    out vec4 color;
+    vec3 toLinear(vec3 c) {
+      return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c));
+    }
+    vec3 toSRGB(vec3 c) {
+      return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-6)), vec3(1. / 2.4)) - .055, step(.0031308, c));
+    }
+    void main() {
+      ivec2 p = ivec2(gl_FragCoord.xy) * 2;
+      ivec2 lim = textureSize(src, 0) - 1;
+      vec3 sum = toLinear(texelFetch(src, min(p, lim), 0).rgb)
+               + toLinear(texelFetch(src, min(p + ivec2(1, 0), lim), 0).rgb)
+               + toLinear(texelFetch(src, min(p + ivec2(0, 1), lim), 0).rgb)
+               + toLinear(texelFetch(src, min(p + ivec2(1, 1), lim), 0).rgb);
+      color = vec4(toSRGB(sum * .25), 1.);
+    }`;
+
+  var battery, gl, sky, orbit, mip, preparing = false;
   var frame = 0, start = 0, held = 0, last = 0, due = 0;
   var samples = 0, duration = 0, warm = 0;
   var crop = new Float32Array(4), density = 1, dirty = true;
@@ -124,14 +204,61 @@
     return p;
   }
 
-  function texture(image, unit) {
+  // Rebuild mip levels in linear light via a separate scratch texture so
+  // tex is never both sampled and attached to the active FBO (no ANGLE
+  // feedback loop) while preserving city-light energy during minification.
+  function linearMipmap(tex, unit, width, height) {
+    if (!gl.createFramebuffer || !gl.copyTexSubImage2D || !width || !height) return;
+    if (!mip) mip = program(mipVertex, mipFragment, ["src"]);
+    var sw = Math.max(1, width >> 1), sh = Math.max(1, height >> 1);
+    var scratch = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + 2);
+    gl.bindTexture(gl.TEXTURE_2D, scratch);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, sw, sh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    var fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, scratch, 0);
     gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) {
+      gl.useProgram(mip.handle);
+      gl.uniform1i(mip.src, unit);
+      var w = width, h = height;
+      for (var level = 1; w > 1 || h > 1; level++) {
+        w = Math.max(1, w >> 1);
+        h = Math.max(1, h >> 1);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, level - 1);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, level - 1);
+        gl.viewport(0, 0, w, h);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.copyTexSubImage2D(gl.TEXTURE_2D, level, 0, 0, 0, 0, w, h);
+      }
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, 0);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 1000);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fb);
+    gl.deleteTexture(scratch);
+    dirty = true;
+  }
+
+  function texture(image, unit) {
+    var tex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    var aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+    if (aniso) {
+      gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT,
+        Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1));
+    }
     gl.generateMipmap(gl.TEXTURE_2D);
+    linearMipmap(tex, unit, image.width, image.height);
     if (gl.getError() !== gl.NO_ERROR) throw new Error("Sky texture unavailable");
   }
 
@@ -167,8 +294,11 @@
     fade *= fade * (3 - 2 * fade);
     detailMix = fromDetail * (1 - fade) + (tier >= 2 ? fade : 0);
     high = fromHigh * (1 - fade) + (tier === 3 ? fade : 0);
+    var angle = 2 * Math.PI * phase;
+    var elevation = .49 + .13 * Math.sin(2 * angle) + .045 * dawn;
     gl.useProgram(sky.handle);
     gl.uniform4fv(sky.crop, crop);
+    gl.uniform3f(sky.sun, -Math.sin(elevation), .13 * Math.cos(angle), -Math.cos(elevation));
     gl.uniform1f(sky.phase, loopPhase(time));
     gl.uniform1f(sky.skyPhase, loopPhase(idle));
     gl.uniform1f(sky.detailMix, detailMix);
@@ -291,7 +421,7 @@
     cautious = navigator.hardwareConcurrency <= 2 || navigator.deviceMemory <= 2 ||
       /swiftshader|llvmpipe|software/i.test(renderer);
     texture(image, 0);
-    sky = program(vertex, fragment, ["relief", "phase", "skyPhase", "crop", "detailMix", "dawn"]);
+    sky = program(vertex, fragment, ["relief", "sun", "phase", "skyPhase", "crop", "detailMix", "dawn"]);
     canvas.hidden = false;
   }
 
@@ -368,7 +498,7 @@
   canvas.addEventListener("webglcontextlost", function (event) {
     event.preventDefault();
     lost = true;
-    sky = orbit = null;
+    sky = orbit = mip = null;
     detailMix = high = 0;
     canvas.hidden = true;
     sync();

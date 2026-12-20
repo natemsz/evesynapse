@@ -245,6 +245,22 @@ function renderHeader(t) {
   setText("plan-elapsed-sub", "critical path · " + P.slots + " slots");
 }
 
+function drawPlanWires(cols) {
+  window.EveSynapseChainMap.draw(cols, {
+    stageSel: ".plan-stage",
+    nodeSel: ".plan-node[data-path]",
+    idAttr: "data-path",
+    parentAttr: "data-parent",
+    scrollSel: ".plan-stage-cards",
+    isHi: function (pid, cid, pEl, cEl) {
+      if (selected === "0") return false;
+      var pOn = pEl.classList.contains("plan-onpath") || pEl.classList.contains("plan-sel");
+      var cOn = cEl.classList.contains("plan-onpath") || cEl.classList.contains("plan-sel");
+      return pOn && cOn;
+    },
+  });
+}
+
 // --- tabs and presets ---
 function showTab(name) {
   ["tree", "time", "buy", "cost"].forEach(function (n) {
@@ -261,19 +277,7 @@ function showTab(name) {
     var cols = document.querySelector("#plan-map .plan-map-cols");
     if (cols) {
       requestAnimationFrame(function () {
-        window.EveSynapseChainMap.draw(cols, {
-          stageSel: ".plan-stage",
-          nodeSel: ".plan-node[data-path]",
-          idAttr: "data-path",
-          parentAttr: "data-parent",
-          scrollSel: ".plan-stage-cards",
-          isHi: function (pid, cid, pEl, cEl) {
-            if (selected === "0") return false;
-            var pOn = pEl.classList.contains("plan-onpath") || pEl.classList.contains("plan-sel");
-            var cOn = cEl.classList.contains("plan-onpath") || cEl.classList.contains("plan-sel");
-            return pOn && cOn;
-          },
-        });
+        drawPlanWires(cols);
       });
     }
   }
@@ -545,22 +549,9 @@ function renderMap(t) {
   finishRender(host, saved);
   var cols = host.querySelector(".plan-map-cols");
   if (cols && window.EveSynapseChainMap) {
-    var drawPlanWires = function () {
-      window.EveSynapseChainMap.draw(cols, {
-        stageSel: ".plan-stage",
-        nodeSel: ".plan-node[data-path]",
-        idAttr: "data-path",
-        parentAttr: "data-parent",
-        scrollSel: ".plan-stage-cards",
-        isHi: function (pid, cid, pEl, cEl) {
-          if (selected === "0") return false;
-          var pOn = pEl.classList.contains("plan-onpath") || pEl.classList.contains("plan-sel");
-          var cOn = cEl.classList.contains("plan-onpath") || cEl.classList.contains("plan-sel");
-          return pOn && cOn;
-        },
-      });
-    };
-    window.EveSynapseChainMap.bindAutoRedraw(cols, drawPlanWires, ".plan-stage-cards");
+    window.EveSynapseChainMap.bindAutoRedraw(cols, function () {
+      drawPlanWires(cols);
+    }, ".plan-stage-cards");
   }
 }
 

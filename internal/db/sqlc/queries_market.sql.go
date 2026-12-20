@@ -661,15 +661,15 @@ func (q *Queries) GetMarketRegionStat(ctx context.Context, arg GetMarketRegionSt
 }
 
 const getMarketRegionStatsStamp = `-- name: GetMarketRegionStatsStamp :one
-SELECT MAX(updated_at) AS stamp
+SELECT COALESCE(MAX(updated_at), '0001-01-01 00:00:00+00'::timestamptz)::timestamptz AS stamp
 FROM market_region_stats WHERE region_id = $1
 `
 
 // The freshest region-stat write for a region: the tradefinder
 // page's "figures last gathered" stamp without pulling rows.
-func (q *Queries) GetMarketRegionStatsStamp(ctx context.Context, regionID int64) (interface{}, error) {
+func (q *Queries) GetMarketRegionStatsStamp(ctx context.Context, regionID int64) (time.Time, error) {
 	row := q.db.QueryRow(ctx, getMarketRegionStatsStamp, regionID)
-	var stamp interface{}
+	var stamp time.Time
 	err := row.Scan(&stamp)
 	return stamp, err
 }
@@ -746,15 +746,15 @@ func (q *Queries) GetMarketStationStat(ctx context.Context, arg GetMarketStation
 }
 
 const getMarketStationStatsStamp = `-- name: GetMarketStationStatsStamp :one
-SELECT MAX(updated_at) AS stamp
+SELECT COALESCE(MAX(updated_at), '0001-01-01 00:00:00+00'::timestamptz)::timestamptz AS stamp
 FROM market_station_stats WHERE region_id = $1
 `
 
 // The freshest station-stat write for a region: the scanner
 // page's "prices as of" stamp without pulling the rows.
-func (q *Queries) GetMarketStationStatsStamp(ctx context.Context, regionID int64) (interface{}, error) {
+func (q *Queries) GetMarketStationStatsStamp(ctx context.Context, regionID int64) (time.Time, error) {
 	row := q.db.QueryRow(ctx, getMarketStationStatsStamp, regionID)
-	var stamp interface{}
+	var stamp time.Time
 	err := row.Scan(&stamp)
 	return stamp, err
 }

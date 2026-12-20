@@ -356,3 +356,90 @@ func TestPublicFitCostBuildTier(t *testing.T) {
 	}
 	mustContain(t, "fitting tool stats", tool, `data-fit-cost="5500"`, hullLine, note)
 }
+
+// TestPublicFitPageRebuildsStaleBodyFormat: a stored page stamped
+// with another body format is rebuilt by the worker, and a stored
+// body that no longer unmarshals is dropped on read so the worker
+// builds it again. Neither reads as preparing forever.
+func TestPublicFitPageRebuildsStaleBodyFormat(t *testing.T) {
+	transport := &countingTransport{}
+	app, conn, q := buildCorpTestApp(t, transport)
+	ctx := context.Background()
+	user, err := q.CreateUser(ctx)
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	seedFitUniverse(t, func(stmt string) error {
+		_, err := conn.ExecContext(ctx, stmt)
+		return err
+	})
+	now := time.Now().UTC()
+	row, err := q.CreateLocalFitting(ctx, db.CreateLocalFittingParams{
+		UserID: user.ID, Name: "Stale Format Fixture", ShipTypeID: 1001, IsPublic: true,
+		CreatedAt: now, UpdatedAt: now,
+		ItemsJson: `{"name":"Stale Format Fixture","shipTypeId":1001,"items":[{"typeId":3001,"qty":1}]}`,
+	})
+	if err != nil {
+		t.Fatalf("create fitting: %v", err)
+	}
+	if n := app.refreshPublicFitPages(ctx); n != 1 {
+		t.Fatalf("built %d public fit pages, want 1", n)
+	}
+	page, err := q.GetPublicFitPage(ctx, row.ID)
+	if err != nil {
+		t.Fatalf("stored page: %v", err)
+	}
+	if page.BodyFormat != publicFitBodyFormat {
+		t.Fatalf("stored body format = %d, want %d", page.BodyFormat, publicFitBodyFormat)
+	}
+
+	// Another format stamp: the worker rebuilds the page even
+	// though the fit and the static data are unchanged.
+	if _, err := conn.ExecContext(ctx,
+		`UPDATE public_fit_pages SET body_format = 0 WHERE fit_id = $1`, row.ID); err != nil {
+		t.Fatalf("stamp stale format: %v", err)
+	}
+	if n := app.refreshPublicFitPages(ctx); n != 1 {
+		t.Fatalf("rebuilt %d public fit pages after a format change, want 1", n)
+	}
+	if _, ok := app.loadPublicFitStored(ctx, row.ID, page.FitUpdatedAt); !ok {
+		t.Fatal("the rebuilt page does not load")
+	}
+
+	// A page in another format is never served, and reading it
+	// drops it for the worker.
+	if _, err := conn.ExecContext(ctx,
+		`UPDATE public_fit_pages SET body_format = 0 WHERE fit_id = $1`, row.ID); err != nil {
+		t.Fatalf("stamp stale format again: %v", err)
+	}
+	if _, ok := app.loadPublicFitStored(ctx, row.ID, page.FitUpdatedAt); ok {
+		t.Error("a page in another body format was served")
+	}
+	if _, err := q.GetPublicFitPage(ctx, row.ID); err == nil {
+		t.Error("the stale-format stored page was kept, want it dropped for rebuild")
+	}
+	if n := app.refreshPublicFitPages(ctx); n != 1 {
+		t.Fatalf("rebuilt %d public fit pages after dropping a stale format, want 1", n)
+	}
+
+	// A body in the current format stamp that no longer
+	// unmarshals into the stored shape is dropped on read and
+	// rebuilt as a missing page.
+	if _, err := conn.ExecContext(ctx,
+		`UPDATE public_fit_pages SET body = '{"Sections":[],"Sim":{"Stats":{"DamageFrom":"old"}},"EFT":""}'::jsonb WHERE fit_id = $1`,
+		row.ID); err != nil {
+		t.Fatalf("store unreadable body: %v", err)
+	}
+	if _, ok := app.loadPublicFitStored(ctx, row.ID, page.FitUpdatedAt); ok {
+		t.Error("an unreadable stored body was served")
+	}
+	if _, err := q.GetPublicFitPage(ctx, row.ID); err == nil {
+		t.Error("the unreadable stored page was kept, want it dropped for rebuild")
+	}
+	if n := app.refreshPublicFitPages(ctx); n != 1 {
+		t.Fatalf("rebuilt %d public fit pages after dropping an unreadable body, want 1", n)
+	}
+	if _, ok := app.loadPublicFitStored(ctx, row.ID, page.FitUpdatedAt); !ok {
+		t.Fatal("the page rebuilt after an unreadable body does not load")
+	}
+}

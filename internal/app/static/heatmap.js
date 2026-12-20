@@ -72,22 +72,24 @@
     if (!sort || !table) return;
     var th = table.tHead && table.tHead.rows[0] ? table.tHead.rows[0].cells[sort.col] : null;
     if (!th) return;
-    Array.prototype.forEach.call(th.parentNode.cells, function (c) { c.removeAttribute("aria-sort"); });
-    for (var n = 0; n < 2 && th.getAttribute("aria-sort") !== sort.dir; n++) th.click();
+    window.EveSynapseContent.sortTable(th, sort.dir);
   }
 
-  var busy = false, again = false;
+  var pending = null, again = false;
   function refresh() {
     if (!window.fetch || !window.DOMParser) return;
-    if (busy) { again = true; return; }
-    busy = true;
+    if (pending) { again = true; return; }
+    var request = new AbortController();
+    pending = request;
     window.fetch(window.location.pathname + window.location.search, {
+      signal: request.signal,
       credentials: "same-origin",
       headers: { "X-Requested-With": "fetch" }
     }).then(function (resp) {
       if (!resp.ok) throw new Error("status " + resp.status);
       return resp.text();
     }).then(function (html) {
+      if (pending !== request) return;
       var doc = new window.DOMParser().parseFromString(html, "text/html");
       var before = values();
       var focused = document.activeElement && document.activeElement.closest ? document.activeElement.closest("#hm-body [data-type-id]") : null;
@@ -114,13 +116,18 @@
     }).catch(function () {
       // A failed refresh is not news: the next sweep tries again.
     }).then(function () {
-      busy = false;
+      if (pending !== request) return;
+      pending = null;
       if (again) { again = false; refresh(); }
     });
   }
 
   var source = null, sourceURL = "";
   function closeLive() {
+    // A previous region's response must never replace the current map.
+    if (pending) pending.abort();
+    pending = null;
+    again = false;
     if (source) source.close();
     source = null;
     sourceURL = "";

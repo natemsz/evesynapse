@@ -4142,9 +4142,12 @@
   // table out; empty headers do nothing.
   function sortKey(cell) {
     // A price hover card's hidden text is not part of the figure.
-    var pop = cell && cell.querySelector(".spark-pop");
-    var text = cell ? (pop ? cell.textContent.replace(pop.textContent, "") : cell.textContent) : "";
-    var raw = (cell ? (cell.getAttribute("data-sort") || text) : "").trim();
+    var raw = cell && cell.getAttribute("data-sort");
+    if (!raw && cell) {
+      var pop = cell.querySelector(".spark-pop");
+      raw = pop ? cell.textContent.replace(pop.textContent, "") : cell.textContent;
+    }
+    raw = (raw || "").trim();
     var m = raw.replace(/ISK|m³|,|\s|%|\+|×/g, "").replace(/^[−–]/, "-").match(/^(-?\d+(?:\.\d+)?(?:e[-+]?\d+)?)([KMBT]?)$/i);
     if (m) {
       var mult = { "": 1, k: 1e3, m: 1e6, b: 1e9, t: 1e12 }[m[2].toLowerCase()];
@@ -4155,12 +4158,25 @@
   document.addEventListener("click", function (ev) {
     var th = ev.target && ev.target.closest ? ev.target.closest("#main-content table > thead th") : null;
     if (!th || ev.target.closest("a, button, input, select")) return;
+    sortTable(th, th.getAttribute("aria-sort") === "ascending" ? "descending" : "ascending");
+  });
+
+  // Keep the original order with the rows. Replacing a live table's
+  // body gives the new results a fresh order without retaining old rows.
+  var listedRows = new WeakMap();
+  function sortTable(th, direction) {
     var table = th.closest("table");
-    if (!table || table.hasAttribute("data-nosort") || th.hasAttribute("data-nosort") || !th.textContent.trim()) return;
+    if (!table || table.hasAttribute("data-nosort")) return;
+    if (direction && (th.hasAttribute("data-nosort") || !th.textContent.trim())) return;
     var body = table.tBodies[0];
     if (!body || body.rows.length < 2) return;
     var col = th.cellIndex;
-    var dir = th.getAttribute("aria-sort") === "ascending" ? -1 : 1;
+    var dir = direction === "descending" ? -1 : 1;
+    var listed = listedRows.get(body);
+    if (!listed) {
+      listed = { positions: new WeakMap(), next: 0 };
+      listedRows.set(body, listed);
+    }
     // Rows sort within the segments that barrier rows split the
     // body into (data-sort-barrier: a group header, like the
     // profit item table's covered/uncovered split). A barrier
@@ -4182,7 +4198,11 @@
     var heads = [];
     segments.forEach(function (seg) {
       var groups = seg.groups;
-      var keys = groups.map(function (g) { return sortKey(g[0].cells[col]); });
+      var keys = groups.map(function (g) {
+        var row = g[0];
+        if (!listed.positions.has(row)) listed.positions.set(row, listed.next++);
+        return direction ? sortKey(row.cells[col]) : { num: listed.positions.get(row) };
+      });
       var numeric = keys.every(function (k) { return k.num !== null || k.text === "" || k.text === "—" || k.text === "-" || k.text === "no price"; });
       var order = groups.map(function (g, i) { return i; });
       order.sort(function (a, b) {
@@ -4208,8 +4228,13 @@
       });
     }
     Array.prototype.forEach.call(th.parentNode.cells, function (c) { c.removeAttribute("aria-sort"); });
-    th.setAttribute("aria-sort", dir === 1 ? "ascending" : "descending");
-  });
+    if (direction) th.setAttribute("aria-sort", direction);
+    var picker = table.previousElementSibling;
+    if (picker && picker.classList.contains("cards-sort")) {
+      picker.querySelector("select").value = direction ? col + ":" + direction : "";
+    }
+  }
+  window.EveSynapseContent.sortTable = sortTable;
 
   // --- Local time ----------------------------------------------
   // EVE time is the server's render; an element carrying
@@ -4246,8 +4271,7 @@
   // book, a calendar: grids whose point is comparing columns).
   // Sortable tables keep their sort: the hidden header row is
   // driven from a compact Sort picker above the cards, which
-  // clicks the header the desktop reader would (the one sort
-  // implementation, above). A header cell marked .opt (the
+  // uses the same sort as a header click. A header cell marked .opt (the
   // site's low-priority column mark, as in the home modules)
   // keeps its column off the cards. The fit is re-measured
   // whenever a table's box changes width (the window, the
@@ -4310,19 +4334,19 @@
           // A cell with nothing in it (a row without the column's
           // control) is no figure: it stays off the card entirely.
           cell.classList.toggle("card-blank", !ctl && !cell.textContent.trim() && !cell.querySelector("img, svg, input, select, button"));
-          if (labels[idx] && cell.colSpan === 1 && !ctl) cell.setAttribute("data-label", labels[idx]);
+          var label = cell.colSpan === 1 && !ctl && !titled[idx] && !figured[idx] ? labels[idx] : "";
+          if (label && cell.getAttribute("data-label") !== label) cell.setAttribute("data-label", label);
+          if (!label && (titled[idx] || figured[idx] || ctl)) cell.removeAttribute("data-label");
           // A column the header marks .opt (the site's "first to
           // go when narrow" mark) stays off the card.
           if (optional[idx] && cell.colSpan === 1) cell.classList.add("opt");
           // A column the header marks .card-title heads the card in
           // place of the first cell, with no label of its own.
           cell.classList.toggle("card-title", !!titled[idx] && cell.colSpan === 1);
-          if (titled[idx]) cell.removeAttribute("data-label");
           // A column the header marks .card-figure is the card's
           // headline figure: on the title's line, at its right edge,
           // with no label of its own.
           cell.classList.toggle("card-figure", !!figured[idx] && cell.colSpan === 1 && !ctl);
-          if (figured[idx] && !ctl) cell.removeAttribute("data-label");
           idx += cell.colSpan;
         }
       }
@@ -4360,27 +4384,33 @@
       });
     }
     sel.addEventListener("change", function () {
-      if (!sel.value) return;
-      var parts = sel.value.split(":"), th = head.cells[+parts[0]];
-      for (var n = 0; n < 2 && th.getAttribute("aria-sort") !== parts[1]; n++) th.click();
+      if (!sel.value) {
+        sortTable(head.cells[0], null);
+        return;
+      }
+      var parts = sel.value.split(":");
+      sortTable(head.cells[+parts[0]], parts[1]);
     });
+    var active = head.querySelector("th[aria-sort]");
+    if (active) sel.value = active.cellIndex + ":" + active.getAttribute("aria-sort");
     label.appendChild(cap);
     label.appendChild(sel);
     table.parentNode.insertBefore(label, table);
     return label;
   }
 
-  function layoutTableCards(root) {
-    var tables = (root || document).querySelectorAll("#main-content table, table");
+  function layoutTableCards(root, changedBoxes) {
+    var tables = (root || document).querySelectorAll("table");
     var i;
     var prevX = window.scrollX || 0;
     var prevY = window.scrollY || 0;
     var measure = [];
     for (i = 0; i < tables.length; i++) {
       var t = tables[i], mode = t.getAttribute("data-cards");
+      if (changedBoxes && !changedBoxes.has(t.parentNode)) continue;
       if (!t.closest("#main-content") || !t.tHead || mode === "off") continue;
-      watchTableBox(t);
       if (mode === "on") { measure.push([t, true]); continue; }
+      watchTableBox(t);
       t.classList.remove("cards-on");
       measure.push([t, null]);
     }
@@ -4423,17 +4453,25 @@
     cardsObserver.observe(box);
   }
   if (typeof ResizeObserver === "function" && cardsWidths) {
+    var changedBoxes = new Set();
     cardsObserver = new ResizeObserver(function (entries) {
-      var changed = false;
-      for (var e = 0; e < entries.length; e++) {
-        var w = Math.round(entries[e].contentRect.width);
-        if (cardsWidths.get(entries[e].target) !== w) { cardsWidths.set(entries[e].target, w); changed = true; }
-      }
-      if (!changed || cardsFrame) return;
-      cardsFrame = window.requestAnimationFrame(function () { cardsFrame = 0; layoutTableCards(document); });
+      // Use the same width as the fit check, including wrapper padding.
+      entries.forEach(function (entry) {
+        var box = entry.target;
+        if (cardsWidths.get(box) !== box.clientWidth) changedBoxes.add(box);
+      });
+      if (!changedBoxes.size || cardsFrame) return;
+      cardsFrame = window.requestAnimationFrame(function () {
+        cardsFrame = 0;
+        layoutTableCards(document, changedBoxes);
+        changedBoxes.clear();
+      });
     });
     document.addEventListener("evesynapse:content-will-swap", function () {
       cardsObserver.disconnect();
+      changedBoxes.clear();
+      if (cardsFrame) window.cancelAnimationFrame(cardsFrame);
+      cardsFrame = 0;
       cardsWidths = new WeakMap();
     });
   }

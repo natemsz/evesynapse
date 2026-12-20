@@ -942,7 +942,12 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
 }
 .cards-sort[hidden] { display: none; }
 .cards-sort > small { color: var(--muted); }
-.cards-sort > select { flex: 1 1 auto; min-width: 0; }
+.cards-sort > select { flex: 1 1 auto; min-width: 0; min-height: var(--tap); }
+.cards-sort > select:has(option:checked:not([value=""])) {
+  background-color: var(--sel-bg);
+  color: var(--text-bright);
+}
+.cards-sort > select:has(option:checked:not([value=""])):not(:focus) { border-color: var(--sel-edge); }
 
 /* Row edges: a row marks itself (yours, ready to build, a loss)
    by setting --row-edge (a colour) and --row-edge-w (a width). In

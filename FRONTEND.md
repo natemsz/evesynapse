@@ -1103,7 +1103,10 @@ scroll sideways reads as cards. Each row becomes a card, its first
 cell the title and every other cell a figure under its column's
 label. The labels are copied from the header row (`data-label`), so
 no template carries them twice, and a sortable table keeps a Sort
-picker that drives the header-click sort. A table's wrapper never
+picker. Both use `EveSynapseContent.sortTable(th, direction)`. A live
+refresh can call it with `ascending` or `descending` after replacing
+the body. The picker's As listed option restores the original row
+order within each group and clears the active header. A table's wrapper never
 grows past its container, so the measure is always honest. Levers
 on the markup:
 

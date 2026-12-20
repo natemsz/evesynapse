@@ -34,7 +34,7 @@
     <tbody>
     {{range $s.Rows}}
       <tr>
-        <td><span class="mk-station"><span class="mk-rank-in" aria-hidden="true">{{.Rank}}</span>{{placeLink .Station}}</span><svg class="l-meter mk-meter" viewBox="0 0 100 4" preserveAspectRatio="none" role="img" aria-label="{{.SharePct}}% of top station"><title>{{.SharePct}}% of top station</title><rect x="0" y="0" width="{{.SharePct}}" height="4"/></svg></td>
+        <td data-sort="{{.Station.Name}}"><span class="mk-station"><span class="mk-rank-in" aria-hidden="true">{{.Rank}}</span>{{placeLink .Station}}</span><svg class="l-meter mk-meter" viewBox="0 0 100 4" preserveAspectRatio="none" role="img" aria-label="{{.SharePct}}% of top station"><title>{{.SharePct}}% of top station</title><rect x="0" y="0" width="{{.SharePct}}" height="4"/></svg></td>
         <td>{{.RegionName}}</td>
         <td class="mt-num">{{.Orders}}</td>
         <td class="mt-num">{{.OpenValue}}</td>

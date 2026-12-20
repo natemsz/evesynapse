@@ -414,12 +414,12 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 		logging.Errorf("tradefinder: region stats stamp for destination %d: %v", destID, err)
 		return view
 	}
-	view.OriginHasData = originStats.RowCount > 0
-	view.DestHasData = destStats.RowCount > 0
-	if at, ok := originStats.Stamp.(time.Time); ok {
+	view.OriginHasData = originStats != nil
+	view.DestHasData = destStats != nil
+	if at, ok := originStats.(time.Time); ok {
 		view.OriginAsOf = "figures last gathered " + at.UTC().Format("Jan 2, 3:04 PM")
 	}
-	if at, ok := destStats.Stamp.(time.Time); ok {
+	if at, ok := destStats.(time.Time); ok {
 		view.DestAsOf = "figures last gathered " + at.UTC().Format("Jan 2, 3:04 PM")
 	}
 	if !view.HasData() || view.SameRegion {

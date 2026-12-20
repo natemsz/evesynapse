@@ -103,7 +103,7 @@ func (app *page) buildRestockView(ctx context.Context, r *http.Request) *restock
 		Picker:     module.RegionPicker{Picks: app.deps.RegionPicks(ctx, app.deps.MarketAllRegions(ctx), regionID, module.RegionHref(r, "region"))},
 	}
 	if stamp, err := app.queries.GetMarketRegionStatsStamp(ctx, regionID); err == nil {
-		if at, ok := stamp.Stamp.(time.Time); ok && !at.IsZero() {
+		if at, ok := stamp.(time.Time); ok && !at.IsZero() {
 			view.AsOf = "prices as of " + at.UTC().Format("Jan 2, 3:04 PM")
 		}
 	}

@@ -316,10 +316,7 @@ func (app *Application) refreshTrueValues(ctx context.Context) {
 		logging.Errorf("true values: forge stats stamp: %v", err)
 		return
 	}
-	var statsStamp time.Time
-	if t, ok := stamp.Stamp.(time.Time); ok {
-		statsStamp = t
-	}
+	statsStamp, _ := stamp.(time.Time)
 	fingerprint := fmt.Sprintf("%d|%s|%d|%s|%v", trueValueProfileVersion,
 		meta.FetchedAt.UTC().Format(time.RFC3339Nano), statsStamp.UnixNano(), sdeStamp, profile)
 	if fingerprint == st.fingerprint && !st.evidenceMoved {

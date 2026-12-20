@@ -102,6 +102,7 @@ export function createMap(canvas,data) {
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,routes);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,gates,gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER,dots);
+  gl.bufferData(gl.ARRAY_BUFFER,stars.byteLength,gl.DYNAMIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);
   gl.enable(gl.BLEND);
@@ -212,7 +213,7 @@ export function createMap(canvas,data) {
       gl.uniform1f(ignition,ease(3.22,5.35,t)*(1-ease(5.35,6.45,t)));
       gl.uniform1f(reveal,progress);
       gl.uniform1f(haze,1-ease(2.92,4.75,t));
-      gl.bufferData(gl.ARRAY_BUFFER,stars,gl.DYNAMIC_DRAW);
+      gl.bufferSubData(gl.ARRAY_BUFFER,0,stars);
       gl.disable(gl.BLEND);
       gl.uniform1i(layer,-1);
       gl.drawArrays(gl.TRIANGLES,0,3);

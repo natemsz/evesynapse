@@ -19,6 +19,14 @@
 {{with assetsBase}}<meta name="es-assets" content="{{.}}">{{end}}{{if assetsBase}}<link rel="stylesheet" href="/static/wallpapers-cdn.css?v={{.AssetVersion}}"><link rel="stylesheet" href="/static/landing-cdn.css?v={{.AssetVersion}}"><script src="/static/assets-probe.js?v={{.AssetVersion}}"></script>{{end}}
 </head>
 <body>
+{{if and (eq (len .Fleet) 4) (not .Error) (not .Banners)}}
+<dialog class="ld-intro" aria-label="Fleet flyby" data-renderer="/static/landing-fleet.js?v={{.AssetVersion}}" data-meshes="/static/fitholo.js?v={{.AssetVersion}}">
+  <canvas aria-hidden="true" data-hel="{{.Fleet.hel}}" data-loki="{{.Fleet.loki}}" data-hurricane="{{.Fleet.hurricane}}" data-tempest="{{.Fleet.tempest}}"></canvas>
+  <div class="ld-location" aria-hidden="true"><span>New Eden</span><span>Hel <small>Minmatar supercarrier</small></span></div>
+  <button type="button" class="ld-skip">Skip intro <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M1 2v10l8-5zM11 2h2v10h-2z"/></svg></button>
+</dialog>
+<script src="/static/landing-intro.js?v={{.AssetVersion}}"></script>
+{{end}}
 <svg class="ld-filter-defs" width="0" height="0" aria-hidden="true"><defs><filter id="ld-liquid" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage id="ld-liquid-map" x="0" y="0" preserveAspectRatio="none" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="18" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>
 <div class="ld-stars" aria-hidden="true"></div>
 <header class="ld-header"><div class="ld-hbar">
@@ -92,6 +100,7 @@
       <button type="button" class="ld-motion" hidden aria-label="Background motion" aria-pressed="true" title="Pause background motion">
         <span>Motion</span>
       </button>
+      <button type="button" class="ld-replay" hidden>Replay intro</button>
       <a class="ld-explore" href="#tools">Explore tools<svg width="16" height="10" viewBox="0 0 16 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m1 1 7 7 7-7"/></svg></a>
     </div>
   </div>

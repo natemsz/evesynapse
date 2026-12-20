@@ -78,6 +78,66 @@ body::after {
   .ld-motion { left: auto; right: 0; top: 64px; }
   .ld-main a.ld-explore { position: absolute; bottom: 1.1rem; left: 0; }
 }
+/* The flyby has its own viewport and depth buffer. Keep the landing
+   laid out underneath, ready for the dissolve or an immediate skip. */
+.ld-intro {
+  position: fixed; inset: 0; border: 0; margin: 0; padding: 0;
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  background: #030508; color: #ffefd9; overflow: hidden;
+}
+.ld-intro::backdrop { background: transparent; }
+.ld-intro::before, .ld-intro::after, .ld-intro canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+}
+.ld-intro::before {
+  content: ""; background: url("/static/bg-nebula.jpg?v=8a5cd39b8f01efef") center / cover;
+  opacity: .18; transition: opacity 1.8s ease;
+}
+.ld-intro.in-flight::before { opacity: 1; animation: ld-drift 23s linear forwards; }
+.ld-intro::after {
+  content: ""; background: url("/static/stars-tile.webp?v=8917678f67be3f2d");
+  opacity: .66; animation: ld-parallax 27s linear forwards;
+}
+.ld-intro canvas { z-index: 1; }
+@keyframes ld-drift { from { transform: scale(1.2) translateX(6%); } to { transform: scale(1.06) translateX(-2%); } }
+@keyframes ld-parallax { to { background-position: -90px 18px; } }
+.ld-location, .ld-skip {
+  position: absolute; z-index: 2; bottom: max(6%, env(safe-area-inset-bottom));
+  font: var(--fw-display) var(--fs-sm) var(--font-display);
+  letter-spacing: .16em; text-transform: uppercase; text-shadow: 0 1px 6px black;
+}
+.ld-location { left: 5%; font-size: clamp(1.15rem, 2vw, 1.75rem); }
+.ld-location span { display: block; transition: opacity .8s; }
+.ld-location small { display: block; font-size: var(--fs-xs); letter-spacing: .15em; color: #edba83; }
+.ld-location span:first-child { position: absolute; bottom: 0; white-space: nowrap; }
+.ld-location span + span { opacity: 0; }
+.in-flight .ld-location span:first-child { opacity: 0; }
+.in-flight .ld-location span + span { animation: ld-credit 7s 1.2s both; }
+@keyframes ld-credit { 0%,100% { opacity: 0; } 20%,78% { opacity: 1; } }
+.ld-skip, .ld-replay {
+  display: inline-flex; align-items: center; gap: .75rem; min-height: 44px;
+  border: 0; background: none; color: #eed6bc; cursor: pointer;
+}
+.ld-skip { right: 5%; }
+.ld-skip svg, .ld-skip:hover, .ld-replay:hover { color: var(--gold); }
+.ld-skip:focus-visible { outline: 1px solid #efb16a88; outline-offset: 3px; }
+.ld-replay {
+  position: absolute; left: 7rem; font: var(--fw-display) var(--fs-xs) var(--font-display);
+  letter-spacing: .1em; text-transform: uppercase;
+}
+.ld-replay[hidden] { display: none; }
+@container landing (max-width: 35rem) {
+  .ld-replay { left: auto; right: 0; top: 106px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ld-intro.arriving { opacity: 0; transition: opacity 1.7s ease-in-out; }
+  .ld-arrival .ld-float, .ld-arrival .ld-header, .ld-arrival .ld-hero > * { animation: ld-rise 1.15s .85s backwards; }
+  .ld-arrival .ld-hero h1 { animation-delay: 1s; }
+  .ld-arrival .ld-hero .ld-sub { animation-delay: 1.2s; }
+  .ld-arrival .ld-hero :is(.ld-ctas, .ld-cta-note, .ld-horizon) { animation-delay: 1.45s; }
+}
+@keyframes ld-rise { from { opacity: 0; transform: translateY(16px); } }
+
 /* One lossless tile of round stars sits above every sky tier. */
 .ld-stars { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: url("/static/stars-tile.webp?v=8917678f67be3f2d") repeat; }
 

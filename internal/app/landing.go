@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"evesynapse/internal/app/module"
+	"evesynapse/internal/holo"
 	"evesynapse/internal/logging"
 )
 
@@ -18,6 +19,7 @@ import (
 
 type landingData struct {
 	module.ShellData
+	Fleet         map[string]string
 	Error         string
 	SSOConfigured bool
 	PublicTools   landingPublicTools
@@ -30,6 +32,14 @@ func (app *Application) buildLanding() landingData {
 		PublicTools:   buildLandingPublicTools(app.cfg.publicTools),
 	}
 	d.PublicTools.Demo = app.demoOpen()
+	// Share the fitting viewer's content-addressed hulls. A missing bake
+	// should never prevent someone from reaching the landing page.
+	d.Fleet = make(map[string]string)
+	for name, id := range map[string]int64{"hel": 22852, "loki": 29990, "tempest": 639, "hurricane": 24702} {
+		if v := holo.For(id, nil); v != nil && len(v.Parts) == 1 {
+			d.Fleet[name] = v.Parts[0].Mesh
+		}
+	}
 	return d
 }
 

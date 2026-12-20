@@ -999,5 +999,5 @@ var FitHolo = (function () {
     return canvas;
   }
 
-  return { refresh: refresh, mount: mount, unmount: unmount };
+  return { refresh: refresh, mount: mount, unmount: unmount, loadMesh: loadMesh };
 })();

@@ -167,54 +167,34 @@ func (app *Application) buildIndustryStructuresView(ctx context.Context, userID 
 			}
 		}
 		if len(charIDs) > 0 {
-			for _, co := range industryfac.CorpComplexes(ctx, app, charIDs) {
-				if !savedByStruct[co.StructureID] {
-					row := formatIndustryStructRow(co, co.Name, false)
-					row.Badge, row.BadgeKey = "Corp", "corp"
-					if !co.RigsKnown {
-						row.Rigs = "Rigs not on file"
+			addCorp := func(entries []industryfac.Option, target *[]industryStructRow) {
+				for _, entry := range entries {
+					if !savedByStruct[entry.StructureID] {
+						row := formatIndustryStructRow(entry, entry.Name, false)
+						row.Badge, row.BadgeKey = "Corp", "corp"
+						if !entry.RigsKnown {
+							row.Rigs = "Rigs not on file"
+						}
+						row.EditHref = industryStructuresPath + "?corp=" + strconv.FormatInt(entry.StructureID, 10) + "#st-form"
+						*target = append(*target, row)
 					}
-					row.EditHref = industryStructuresPath + "?corp=" + strconv.FormatInt(co.StructureID, 10) + "#st-form"
-					v.ComplexRows = append(v.ComplexRows, row)
-				}
-				if co.StructureID == fromCorp && editID == 0 {
-					formHull = co.Fac.Hull
-					if co.RigsKnown {
-						formME, formTE = co.Fac.MERig, co.Fac.TERig
-					}
-					v.Form = industryStructForm{
-						StructureID: co.StructureID,
-						Name:        co.Name,
-						System:      co.System,
-						Tax:         "0",
-						Title:       "Save " + co.Name + " with its rigs and tax",
-					}
-				}
-			}
-			for _, ro := range industryfac.CorpRefineries(ctx, app, charIDs) {
-				if !savedByStruct[ro.StructureID] {
-					row := formatIndustryStructRow(ro, ro.Name, false)
-					row.Badge, row.BadgeKey = "Corp", "corp"
-					if !ro.RigsKnown {
-						row.Rigs = "Rigs not on file"
-					}
-					row.EditHref = industryStructuresPath + "?corp=" + strconv.FormatInt(ro.StructureID, 10) + "#st-form"
-					v.RefineryRows = append(v.RefineryRows, row)
-				}
-				if ro.StructureID == fromCorp && editID == 0 {
-					formHull = ro.Fac.Hull
-					if ro.RigsKnown {
-						formME, formTE = ro.Fac.MERig, ro.Fac.TERig
-					}
-					v.Form = industryStructForm{
-						StructureID: ro.StructureID,
-						Name:        ro.Name,
-						System:      ro.System,
-						Tax:         "0",
-						Title:       "Save " + ro.Name + " with its rigs and tax",
+					if entry.StructureID == fromCorp && editID == 0 {
+						formHull = entry.Fac.Hull
+						if entry.RigsKnown {
+							formME, formTE = entry.Fac.MERig, entry.Fac.TERig
+						}
+						v.Form = industryStructForm{
+							StructureID: entry.StructureID,
+							Name:        entry.Name,
+							System:      entry.System,
+							Tax:         "0",
+							Title:       "Save " + entry.Name + " with its rigs and tax",
+						}
 					}
 				}
 			}
+			addCorp(industryfac.CorpComplexes(ctx, app, charIDs), &v.ComplexRows)
+			addCorp(industryfac.CorpRefineries(ctx, app, charIDs), &v.RefineryRows)
 		}
 
 		// Prefill when linked from Profit Analysis (?structure_id=...).

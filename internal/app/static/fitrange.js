@@ -388,10 +388,6 @@ var FitRange = (function () {
       var pts = A.km.map(function (km, i) { return X(km).toFixed(1) + "," + Y(c[s][i]).toFixed(1); }).join(" ");
       root.appendChild(svg("polyline", { points: pts, "class": "fit-range-line " + rows[s].cls }));
     }
-    var cross = svg("line", { y1: T, y2: H - B, "class": "fit-range-cross" });
-    root.appendChild(cross);
-    var hit = svg("rect", { x: L, y: T, width: W - L - R, height: H - T - B, "class": "fit-range-hit" });
-    root.appendChild(hit);
     function place(i) {
       at = i;
       var x = X(A.km[i]);
@@ -404,16 +400,11 @@ var FitRange = (function () {
       }
       reading();
     }
-    hit.addEventListener("pointermove", function (ev) {
-      var box = root.getBoundingClientRect();
-      var k = (ev.clientX - box.left) / box.width * W;
-      place(nearest((k - L) / (W - L - R) * A.end));
-    });
-    root.addEventListener("keydown", function (ev) {
-      if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
-        ev.preventDefault();
-        place(Math.max(0, Math.min(A.km.length - 1, at + (ev.key === "ArrowRight" ? 1 : -1))));
-      }
+    var cross = C.bindScrubber(root, {
+      W: W, L: L, R: R, T: T, B: B, H: H, end: A.end, count: A.km.length,
+      getAt: function () { return at; },
+      onMove: place,
+      indexFor: nearest
     });
     plot.appendChild(root);
     place(at);

@@ -106,13 +106,7 @@ var FitRamp = (function () {
       ty.textContent = fmt(v);
       root.appendChild(ty);
     }
-    var xStep = timeStep(data.end);
-    for (var s = 0; s <= data.end + 1e-9; s += xStep) {
-      var last = s + xStep > data.end + 1e-9;
-      var tx = svg("text", { x: X(s), y: H - 10, "class": "fit-range-tick", "text-anchor": s === 0 ? "start" : (last ? "end" : "middle") });
-      tx.textContent = s === 0 ? "0 s" : secs(s);
-      root.appendChild(tx);
-    }
+    C.drawTimeAxis(root, data.end, X, H);
     var full = svg("line", { x1: X(c.fullAt), x2: X(c.fullAt), y1: T, y2: H - B, "class": "fit-ramp-full" });
     root.appendChild(full);
     for (var li = LINES.length - 1; li >= 0; li--) {
@@ -120,10 +114,6 @@ var FitRamp = (function () {
       var pts = data.t.map(function (t, i) { return X(t).toFixed(1) + "," + Y(ys[i]).toFixed(1); }).join(" ");
       root.appendChild(svg("polyline", { points: pts, "class": "fit-range-line " + LINES[li].cls }));
     }
-    var cross = svg("line", { y1: T, y2: H - B, "class": "fit-range-cross" });
-    root.appendChild(cross);
-    var hit = svg("rect", { x: L, y: T, width: W - L - R, height: H - T - B, "class": "fit-range-hit" });
-    root.appendChild(hit);
     function place(i) {
       var x = X(data.t[i]);
       cross.setAttribute("x1", x);
@@ -139,16 +129,11 @@ var FitRamp = (function () {
       });
     }
     function move(i) { at = i; if (body.__place) body.__place(i); else place(i); }
-    hit.addEventListener("pointermove", function (ev) {
-      var box = root.getBoundingClientRect();
-      var px = (ev.clientX - box.left) / box.width * W;
-      move(nearest((px - L) / (W - L - R) * data.end));
-    });
-    root.addEventListener("keydown", function (ev) {
-      if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
-        ev.preventDefault();
-        move(Math.max(0, Math.min(data.t.length - 1, at + (ev.key === "ArrowRight" ? 1 : -1))));
-      }
+    var cross = C.bindScrubber(root, {
+      W: W, L: L, R: R, T: T, B: B, H: H, end: data.end, count: data.t.length,
+      getAt: function () { return at; },
+      onMove: move,
+      indexFor: nearest
     });
     plot.appendChild(root);
     return place;

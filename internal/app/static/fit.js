@@ -922,26 +922,23 @@ if (typeof module !== "undefined" && module.exports) {
     markDirty();
     simulate();
   }
-  function stepDroneActive(typeID, delta, abyssalID) {
-    var i = findItem(typeID, false, abyssalID);
-    if (i < 0) return;
+  function currentDroneActive(i, typeID, abyssalID) {
     var wb = workbench();
     var sel = abyssalID ? ('.fit-chip[data-fit-abyssal="' + abyssalID + '"][data-fit-drone-active]') : ('.fit-chip[data-fit-rowtype="' + typeID + '"][data-fit-drone-active]');
     var chip = wb ? wb.querySelector(sel) : null;
-    var cur = typeof state.items[i].active === "number"
+    return typeof state.items[i].active === "number"
       ? state.items[i].active
       : (chip ? (parseInt(chip.getAttribute("data-fit-drone-active"), 10) || 0) : 0);
-    setDroneActive(typeID, cur + delta, abyssalID);
+  }
+  function stepDroneActive(typeID, delta, abyssalID) {
+    var i = findItem(typeID, false, abyssalID);
+    if (i < 0) return;
+    setDroneActive(typeID, currentDroneActive(i, typeID, abyssalID) + delta, abyssalID);
   }
   function toggleDroneActive(typeID, abyssalID) {
     var i = findItem(typeID, false, abyssalID);
     if (i < 0) return;
-    var wb = workbench();
-    var sel = abyssalID ? ('.fit-chip[data-fit-abyssal="' + abyssalID + '"][data-fit-drone-active]') : ('.fit-chip[data-fit-rowtype="' + typeID + '"][data-fit-drone-active]');
-    var chip = wb ? wb.querySelector(sel) : null;
-    var cur = typeof state.items[i].active === "number"
-      ? state.items[i].active
-      : (chip ? (parseInt(chip.getAttribute("data-fit-drone-active"), 10) || 0) : 0);
+    var cur = currentDroneActive(i, typeID, abyssalID);
     setDroneActive(typeID, cur > 0 ? 0 : (state.items[i].qty || 1), abyssalID);
   }
 

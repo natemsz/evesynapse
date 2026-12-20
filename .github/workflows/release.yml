@@ -70,7 +70,7 @@ jobs:
           for i in $(seq 1 45); do
             ok=1
             for name in $(jq -r '.assets[].name' release.json); do
-              code=$(curl -sL -w '%{http_code}' -o "dist/$name" "$CDN_BASE/$TAG/$name") || code=000
+              code=$(curl -sL -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" -w '%{http_code}' -o "dist/$name" "$CDN_BASE/$TAG/$name") || code=000
               if [ "$code" != "200" ]; then
                 echo "$name: HTTP $code from $CDN_BASE/$TAG/$name"
                 ok=0

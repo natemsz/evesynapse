@@ -71,7 +71,6 @@
 
   var motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
   var connection = navigator.connection;
-  var intro = document.querySelector(".ld-intro");
   var key = "landing-motion";
   var paused = false;
   try { paused = localStorage.getItem(key) === "off"; } catch (_) {}
@@ -325,7 +324,7 @@
 
   function sync() {
     var allowed = motion.matches && !paused && !lost && !failed;
-    var active = allowed && visible && !document.hidden && !(intro && intro.open);
+    var active = allowed && visible && !document.hidden;
     if (!active && frame) {
       cancelAnimationFrame(frame);
       frame = 0;
@@ -374,10 +373,6 @@
   }, { rootMargin: "-57px 0px 0px" }).observe(document.querySelector(".ld-hero"));
   document.addEventListener("visibilitychange", sync);
   motion.addEventListener("change", sync);
-  if (intro && intro.addEventListener) {
-    intro.addEventListener("close", sync);
-    intro.addEventListener("flyby", sync);
-  }
   // Give the document a paint before any synchronous context creation,
   // including on warm navigations where the wallpaper is already decoded.
   function afterLoad() {

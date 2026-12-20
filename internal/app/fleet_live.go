@@ -544,9 +544,9 @@ type fleetLiveSub struct {
 }
 
 type fleetLiveHub struct {
-	mu   sync.Mutex
-	subs map[*fleetLiveSub]struct{}
-	byIP map[string]int
+	mu    sync.Mutex
+	subs  map[*fleetLiveSub]struct{}
+	slots liveSlots
 	// last is the revision each fleet's streams were last told of.
 	last map[int64]int64
 }
@@ -554,10 +554,7 @@ type fleetLiveHub struct {
 func (h *fleetLiveHub) subscribeFrom(ip string, opID int64) (*fleetLiveSub, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if len(h.subs) >= fleetLiveMaxSubs {
-		return nil, false
-	}
-	if ip != "" && h.byIP[ip] >= maxLiveFeedPerIP {
+	if !h.slots.acquire(ip, fleetLiveMaxSubs) {
 		return nil, false
 	}
 	if h.subs == nil {
@@ -565,12 +562,6 @@ func (h *fleetLiveHub) subscribeFrom(ip string, opID int64) (*fleetLiveSub, bool
 	}
 	sub := &fleetLiveSub{ch: make(chan []byte, liveFeedChanCap), ip: ip, opID: opID}
 	h.subs[sub] = struct{}{}
-	if ip != "" {
-		if h.byIP == nil {
-			h.byIP = make(map[string]int)
-		}
-		h.byIP[ip]++
-	}
 	return sub, true
 }
 
@@ -581,13 +572,7 @@ func (h *fleetLiveHub) unsubscribe(sub *fleetLiveSub) {
 		return
 	}
 	delete(h.subs, sub)
-	if sub.ip != "" {
-		if n := h.byIP[sub.ip] - 1; n <= 0 {
-			delete(h.byIP, sub.ip)
-		} else {
-			h.byIP[sub.ip] = n
-		}
-	}
+	h.slots.release(sub.ip)
 }
 
 // publish tells a fleet's open pages about a stored read: a "fleet"

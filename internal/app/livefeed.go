@@ -48,6 +48,38 @@ const liveFeedRetry = 5 * time.Second
 // per hub so one host cannot exhaust all global subscriber slots.
 const maxLiveFeedPerIP = 20
 
+// Each hub owns its slots and holds its existing mutex while changing
+// both the subscriber set and these counts. Only release a registered sub.
+type liveSlots struct {
+	total int
+	byIP  map[string]int
+}
+
+func (s *liveSlots) acquire(ip string, limit int) bool {
+	if s.total >= limit || (ip != "" && s.byIP[ip] >= maxLiveFeedPerIP) {
+		return false
+	}
+	s.total++
+	if ip != "" {
+		if s.byIP == nil {
+			s.byIP = make(map[string]int)
+		}
+		s.byIP[ip]++
+	}
+	return true
+}
+
+func (s *liveSlots) release(ip string) {
+	s.total--
+	if ip == "" {
+		return
+	}
+	s.byIP[ip]--
+	if s.byIP[ip] == 0 {
+		delete(s.byIP, ip)
+	}
+}
+
 // maxMarketBookWorkers bounds concurrent publishMarketBook goroutines.
 const maxMarketBookWorkers = 8
 
@@ -70,9 +102,9 @@ type killLiveSub struct {
 // killLiveHub is the kill feed's fan-out: one publish per new kill,
 // fanned out to the subscribers whose scope matches, never blocking.
 type killLiveHub struct {
-	mu   sync.Mutex
-	subs map[*killLiveSub]struct{}
-	byIP map[string]int
+	mu    sync.Mutex
+	subs  map[*killLiveSub]struct{}
+	slots liveSlots
 	// statsDirty holds the entity boards with an open stream whose
 	// stored stats a kill fold changed since the last stats event;
 	// lastStats is the last global stats frame sent, so an unchanged
@@ -94,10 +126,7 @@ func (h *killLiveHub) subscribe(kind string, id int64, big, solo bool, filter *k
 func (h *killLiveHub) subscribeFrom(ip, kind string, id int64, big, solo bool, filter *killStreamFilter) (*killLiveSub, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if len(h.subs) >= maxLiveFeedSubscribers {
-		return nil, false
-	}
-	if ip != "" && h.byIP[ip] >= maxLiveFeedPerIP {
+	if !h.slots.acquire(ip, maxLiveFeedSubscribers) {
 		return nil, false
 	}
 	if h.subs == nil {
@@ -108,12 +137,6 @@ func (h *killLiveHub) subscribeFrom(ip, kind string, id int64, big, solo bool, f
 		sub.minValue = filter.f.minValue()
 	}
 	h.subs[sub] = struct{}{}
-	if ip != "" {
-		if h.byIP == nil {
-			h.byIP = make(map[string]int)
-		}
-		h.byIP[ip]++
-	}
 	return sub, true
 }
 
@@ -124,13 +147,7 @@ func (h *killLiveHub) unsubscribe(sub *killLiveSub) {
 		return
 	}
 	delete(h.subs, sub)
-	if sub.ip != "" {
-		if n := h.byIP[sub.ip] - 1; n <= 0 {
-			delete(h.byIP, sub.ip)
-		} else {
-			h.byIP[sub.ip] = n
-		}
-	}
+	h.slots.release(sub.ip)
 }
 
 // killMatchesScope reports whether kill k belongs on a stream scoped
@@ -483,7 +500,7 @@ type marketLiveSub struct {
 type marketLiveHub struct {
 	mu           sync.Mutex
 	byKey        map[marketLiveKey]map[*marketLiveSub]struct{}
-	byIP         map[string]int
+	slots        liveSlots
 	bookPending  map[marketLiveKey]bool
 	bookInFlight map[marketLiveKey]bool
 	bookWorkers  int
@@ -492,10 +509,7 @@ type marketLiveHub struct {
 func (h *marketLiveHub) subscribeFrom(ip string, regionID, typeID int64) (*marketLiveSub, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.countLocked() >= maxLiveFeedSubscribers {
-		return nil, false
-	}
-	if ip != "" && h.byIP[ip] >= maxLiveFeedPerIP {
+	if !h.slots.acquire(ip, maxLiveFeedSubscribers) {
 		return nil, false
 	}
 	if h.byKey == nil {
@@ -507,21 +521,7 @@ func (h *marketLiveHub) subscribeFrom(ip string, regionID, typeID int64) (*marke
 		h.byKey[key] = make(map[*marketLiveSub]struct{})
 	}
 	h.byKey[key][sub] = struct{}{}
-	if ip != "" {
-		if h.byIP == nil {
-			h.byIP = make(map[string]int)
-		}
-		h.byIP[ip]++
-	}
 	return sub, true
-}
-
-func (h *marketLiveHub) countLocked() int {
-	n := 0
-	for _, subs := range h.byKey {
-		n += len(subs)
-	}
-	return n
 }
 
 func (h *marketLiveHub) unsubscribe(sub *marketLiveSub) {
@@ -538,13 +538,7 @@ func (h *marketLiveHub) unsubscribe(sub *marketLiveSub) {
 	if len(subs) == 0 {
 		delete(h.byKey, sub.key)
 	}
-	if sub.ip != "" {
-		if n := h.byIP[sub.ip] - 1; n <= 0 {
-			delete(h.byIP, sub.ip)
-		} else {
-			h.byIP[sub.ip] = n
-		}
-	}
+	h.slots.release(sub.ip)
 }
 
 // hasSubscriber reports whether any stream is watching this
@@ -598,8 +592,7 @@ func serveSSE(w http.ResponseWriter, r *http.Request, ch <-chan []byte) {
 	if refuseStreamNavigation(w, r) {
 		return
 	}
-	flusher, ok := w.(http.Flusher)
-	if !ok {
+	if _, ok := w.(http.Flusher); !ok {
 		http.Error(w, "Streaming is not supported here.", http.StatusInternalServerError)
 		return
 	}
@@ -609,17 +602,20 @@ func serveSSE(w http.ResponseWriter, r *http.Request, ch <-chan []byte) {
 	h.Set("Connection", "keep-alive")
 	h.Set("X-Accel-Buffering", "no")
 	h.Set("No-Gzip-Compression", "true")
-	w.WriteHeader(http.StatusOK)
-	fmt.Fprintf(w, "retry: %d\n\n", liveFeedRetry.Milliseconds())
-	flusher.Flush()
-
-	// The server's WriteTimeout bounds a whole response, which would
-	// cut every stream at that mark. Each write instead gets its own
-	// deadline, two heartbeats out, so a live stream stays open and a
-	// browser that stops reading is still dropped.
+	// Bound each write independently so long-lived streams can outlast
+	// the server's response timeout. A failed flush ends the subscription.
 	rc := http.NewResponseController(w)
-	extend := func() { _ = rc.SetWriteDeadline(time.Now().Add(2 * liveFeedHeartbeat)) }
-	extend()
+	send := func(frame []byte) error {
+		_ = rc.SetWriteDeadline(time.Now().Add(2 * liveFeedHeartbeat))
+		if _, err := w.Write(frame); err != nil {
+			return err
+		}
+		return rc.Flush()
+	}
+	w.WriteHeader(http.StatusOK)
+	if err := send(fmt.Appendf(nil, "retry: %d\n\n", liveFeedRetry.Milliseconds())); err != nil {
+		return
+	}
 
 	ctx := r.Context()
 	beat := time.NewTicker(liveFeedHeartbeat)
@@ -629,20 +625,13 @@ func serveSSE(w http.ResponseWriter, r *http.Request, ch <-chan []byte) {
 		case <-ctx.Done():
 			return
 		case <-beat.C:
-			extend()
-			if _, err := w.Write([]byte(": ping\n\n")); err != nil {
+			if err := send([]byte(": ping\n\n")); err != nil {
 				return
 			}
-			flusher.Flush()
 		case frame, ok := <-ch:
-			if !ok {
+			if !ok || send(frame) != nil {
 				return
 			}
-			extend()
-			if _, err := w.Write(frame); err != nil {
-				return
-			}
-			flusher.Flush()
 		}
 	}
 }
@@ -726,18 +715,15 @@ type heatLiveSub struct {
 // region and the sweep time: the page fetches its own render again,
 // so the tiles have one render path.
 type heatLiveHub struct {
-	mu   sync.Mutex
-	subs map[*heatLiveSub]struct{}
-	byIP map[string]int
+	mu    sync.Mutex
+	subs  map[*heatLiveSub]struct{}
+	slots liveSlots
 }
 
 func (h *heatLiveHub) subscribeFrom(ip string, regionID int64) (*heatLiveSub, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if len(h.subs) >= maxLiveFeedSubscribers {
-		return nil, false
-	}
-	if ip != "" && h.byIP[ip] >= maxLiveFeedPerIP {
+	if !h.slots.acquire(ip, maxLiveFeedSubscribers) {
 		return nil, false
 	}
 	if h.subs == nil {
@@ -745,12 +731,6 @@ func (h *heatLiveHub) subscribeFrom(ip string, regionID int64) (*heatLiveSub, bo
 	}
 	sub := &heatLiveSub{ch: make(chan []byte, liveFeedChanCap), ip: ip, regionID: regionID}
 	h.subs[sub] = struct{}{}
-	if ip != "" {
-		if h.byIP == nil {
-			h.byIP = make(map[string]int)
-		}
-		h.byIP[ip]++
-	}
 	return sub, true
 }
 
@@ -761,13 +741,7 @@ func (h *heatLiveHub) unsubscribe(sub *heatLiveSub) {
 		return
 	}
 	delete(h.subs, sub)
-	if sub.ip != "" {
-		if n := h.byIP[sub.ip] - 1; n <= 0 {
-			delete(h.byIP, sub.ip)
-		} else {
-			h.byIP[sub.ip] = n
-		}
-	}
+	h.slots.release(sub.ip)
 }
 
 // publish sends one sweep event to the streams on regionID. A full

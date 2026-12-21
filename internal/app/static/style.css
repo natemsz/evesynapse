@@ -4690,8 +4690,8 @@ table.notify-settings.cards-on td:has(> .checkselector) { grid-column: 1 / -1; }
 }
 .as-sheet.open .checkselector-search { display: block; width: 100%; margin: 0 0 0.5rem; }
 .as-sheet.open .checkselector-search[hidden] { display: none; }
-.as-sheet .charselector-dropdown,
-.as-sheet .charselector-dropdown[hidden] {
+.checkselector-sheet.as-sheet .charselector-dropdown,
+.checkselector-sheet.as-sheet .charselector-dropdown[hidden] {
   display: block;
   position: static;
   max-height: none;
@@ -4701,17 +4701,16 @@ table.notify-settings.cards-on td:has(> .checkselector) { grid-column: 1 / -1; }
   border-radius: 0;
   box-shadow: none;
 }
-.as-sheet .checkselector .charselector-option,
-.as-sheet .charselector-option {
+.checkselector-sheet.as-sheet .charselector-option {
   min-height: 3rem;
   padding: 0.6rem 0.15rem;
   gap: 0.75rem;
   font-size: var(--fs-md);
   border-bottom: 1px solid var(--box-edge);
 }
-.as-sheet .charselector-option .charselector-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.as-sheet .charselector-option input[type="checkbox"] { order: 2; width: 1.3rem; height: 1.3rem; }
-.as-sheet .checkselector-locked .charselector-tags { flex-basis: 100%; }
+.checkselector-sheet.as-sheet .charselector-option .charselector-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.checkselector-sheet.as-sheet .charselector-option input[type="checkbox"] { order: 2; width: 1.3rem; height: 1.3rem; }
+.checkselector-sheet.as-sheet .checkselector-locked .charselector-tags { flex-basis: 100%; }
 /* --- settings pages: fields, cards and rows (ops, Discord servers, groups) --- */
 .hint { color: var(--muted); font-size: var(--fs-xs); margin: 0.3rem 0 0.75rem; }
 /* Open prose: a block of text whose job is to explain (a page's

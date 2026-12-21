@@ -351,11 +351,14 @@
     clip-path: polygon(0 9%, 100% 9%, 100% 21%, 60% 59%, 60% 85%, 40% 98%, 40% 59%, 0 21%);
   }
   .filter-fields.as-sheet > .sheet-head { border-bottom-color: var(--glass-edge); }
-  .filter-fields.as-sheet > .sheet-head::before {
-    content: ""; width: 0.2rem; height: 1.1rem; background: var(--accent);
-    margin-right: var(--space-2); border-radius: var(--r-sm);
+  .filter-fields.as-sheet > .sheet-head h2 {
+    display: inline-flex; align-items: center; gap: var(--space-2);
+    margin-right: auto;
   }
-  .filter-fields.as-sheet > .sheet-head h2 { margin-right: auto; }
+  .filter-fields.as-sheet > .sheet-head h2::before {
+    content: ""; width: 0.2rem; height: 1.1rem; background: var(--accent);
+    border-radius: var(--r-sm); flex: none;
+  }
   .filter-fields.as-sheet > .sheet-foot .btn { min-height: var(--tap); }
 
   /* A heading's trailing metadata (<h3>Name <small>· facts</small>)

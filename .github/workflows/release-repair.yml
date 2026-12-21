@@ -1,0 +1,119 @@
+# Repair one leg of a published EveSynapse release by hand.
+#
+# Dispatch this with the release tag when the release-build
+# verify job names a missing or mismatched leg (GitHub, GitLab
+# or the R2 mirror). The job fetches the seven signed files from
+# a leg that already has them, checks the latest.json signature
+# against the trusted keys in this repository and every binary
+# against the signed hashes, and only then publishes the legs
+# named in the dispatch. A leg that already holds the same files
+# is left as it is, and a leg holding different files under the
+# same version stops the run instead of being overwritten.
+# Nothing is rebuilt and nothing is re-signed: this workflow
+# holds no signing key, and the GitHub leg uses the built-in
+# token on the signed tag the mirror already carried.
+#
+# Forgejo stays the source of the release notes and the commit
+# the tag peels to, and the result is reported back to Forgejo
+# as the same release/verify status the release-build workflow
+# posts. Dispatch it from main after the release-build run for
+# the version has finished.
+
+name: release-repair
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to repair, for example v1.1.1.5"
+        required: true
+        type: string
+      legs:
+        description: "Legs to publish: github, gitlab and/or r2, comma separated"
+        required: true
+        default: "github,gitlab,r2"
+        type: string
+      source:
+        description: "Where the signed files come from"
+        required: true
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - r2
+          - github
+          - gitlab
+          - forgejo
+
+concurrency:
+  group: release-repair-${{ inputs.tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  repair:
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+      LEGS: ${{ inputs.legs }}
+      SOURCE: ${{ inputs.source }}
+      FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITLAB_TOKEN: ${{ secrets.GL_TOKEN }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      AWS_DEFAULT_REGION: auto
+      AWS_REGION: auto
+    steps:
+      - name: Check out the publish script and trusted keys
+        uses: actions/checkout@v4
+      - name: Install the AWS CLI
+        run: bash .github/scripts/install-aws-cli.sh
+      - name: Fetch and verify the signed files
+        run: |
+          VERSION="${TAG#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          python3 .github/scripts/release_publish.py fetch \
+            --dist dist --version "$VERSION" \
+            --notes-out release-notes.md --commit-out release-commit.txt \
+            --source "$SOURCE" \
+            --trusted-keys internal/releasesig/trusted_keys.pem
+          echo "RELEASE_COMMIT=$(cat release-commit.txt)" >> "$GITHUB_ENV"
+      - name: Publish the GitHub leg
+        id: github
+        if: contains(inputs.legs, 'github')
+        continue-on-error: true
+        run: >-
+          python3 .github/scripts/release_publish.py github
+          --dist dist --version "$VERSION"
+          --notes release-notes.md --commit "$RELEASE_COMMIT"
+      - name: Publish the GitLab leg
+        id: gitlab
+        if: contains(inputs.legs, 'gitlab')
+        continue-on-error: true
+        run: >-
+          python3 .github/scripts/release_publish.py gitlab
+          --dist dist --version "$VERSION"
+          --notes release-notes.md --commit "$RELEASE_COMMIT"
+      - name: Publish the R2 leg
+        id: r2
+        if: contains(inputs.legs, 'r2')
+        continue-on-error: true
+        run: >-
+          python3 .github/scripts/release_publish.py r2
+          --dist dist --version "$VERSION"
+      - name: Verify the repaired legs and report to Forgejo
+        if: always() && env.RELEASE_COMMIT != ''
+        run: >-
+          python3 .github/scripts/release_publish.py verify
+          --dist dist --version "$VERSION" --commit "$RELEASE_COMMIT"
+          --legs "$LEGS" --post-status
+          --leg-results "github=${{ steps.github.outcome }},gitlab=${{ steps.gitlab.outcome }},r2=${{ steps.r2.outcome }}"

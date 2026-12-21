@@ -40,7 +40,7 @@
 <p><small>Still syncing.{{if .IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</small></p>
 {{else if .Orders.OpenRows}}
 <div class="tw">
-<table class="fo-table fo-open">
+<table class="fo-table fo-open l-cards">
   <thead><tr><th class="card-title">Item</th><th>Side</th><th class="mt-num">Price</th><th class="opt">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th></tr></thead>
   <tbody>
   {{range .Orders.OpenRows}}
@@ -70,7 +70,7 @@
   {{if .Orders.Beaten}}
   <p class="prose">Orders of yours, on every character, that another player beats at the same station. Copy the suggested price and paste it when you change the order in game.</p>
   <div class="tw">
-<table class="fo-table">
+<table class="fo-table l-cards">
   <thead><tr><th class="card-title">Item</th><th>Side</th><th>Station</th><th class="mt-num">Your price</th><th class="mt-num">Beaten by</th><th class="mt-num">Gap</th><th class="mt-num">Left</th><th>Beaten</th><th class="mt-num">Suggested</th><th class="mt-num">Margin there</th></tr></thead>
   <tbody>
   {{range .Orders.Beaten}}
@@ -104,7 +104,7 @@
 <p><small>Still syncing.{{if .IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</small></p>
 {{else if .Orders.HistoryRows}}
 <div class="tw">
-<table class="fo-table">
+<table class="fo-table l-cards">
   <thead><tr><th class="card-title">Item</th><th>Side</th><th class="mt-num">Price</th><th class="opt">Trend, 30 days</th><th class="mt-num">Left</th><th>Location</th><th>State</th><th>Issued</th></tr></thead>
   <tbody>
   {{range .Orders.HistoryRows}}
@@ -132,7 +132,7 @@
   <h3 class="l-tab-h fo-h">Your order history</h3>
   {{if .Orders.LifecycleRows}}
 <div class="tw">
-<table class="fo-table">
+<table class="fo-table l-cards">
   <thead><tr><th class="card-title">Item</th><th>Location</th><th class="mt-num">Price</th><th>Filled</th><th>Time open</th><th>Outcome</th></tr></thead>
   <tbody>
   {{range .Orders.LifecycleRows}}

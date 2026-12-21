@@ -28,13 +28,13 @@
 <div class="l-grid wl-top l-root">
 <div class="s7 l-stack wl-charts">
 {{if .Graph}}
-<section class="foldable">
+<section class="l-panel foldable">
 <h3>Balance history</h3>
 {{template "wallet-graph" .Graph}}
 </section>
 {{end}}
 {{with .Flow}}{{if and .Any .HasChart}}
-<section class="foldable">
+<section class="l-panel foldable">
 <h3>Net flow</h3>
 {{template "wallet-flow-chart" .}}
 </section>
@@ -42,7 +42,7 @@
 </div>
 {{with .Flow}}{{if .Any}}
 <div class="s5 wl-flow">
-<section class="foldable">
+<section class="l-panel foldable">
 <h3>Wallet flow</h3>
 {{template "wallet-flow-figures" .}}
 {{with $.Wallet}}
@@ -71,7 +71,7 @@
   <button type="button" role="tab" id="wl-journal-tab" aria-controls="wl-journal" aria-selected="true">Recent journal</button>
   <button type="button" role="tab" id="wl-txns-tab" aria-controls="wl-txns" aria-selected="false">Recent transactions</button>
 </div>
-<section class="foldable wl-journal" role="tabpanel" id="wl-journal" aria-labelledby="wl-journal-tab">
+<section class="l-panel foldable wl-journal" role="tabpanel" id="wl-journal" aria-labelledby="wl-journal-tab">
 <h3 class="l-tab-h">Recent journal</h3>
 {{if .Journal.Note}}
 <p><small>{{.Journal.Note}}</small></p>
@@ -90,7 +90,7 @@
 <p class="tbl-filter-none" data-filter-none hidden><small class="mt-reqs">No journal entries match.</small></p>
 </div>
 <div class="tw">
-<table>
+<table class="l-cards">
   <thead><tr><th>Date</th><th>Type</th><th>Amount</th><th class="opt">Balance</th><th>Parties</th><th>Description</th></tr></thead>
   <tbody>
   {{range .JournalRows}}
@@ -106,7 +106,7 @@
 {{end}}
 </section>
 
-<section class="foldable" role="tabpanel" id="wl-txns" aria-labelledby="wl-txns-tab">
+<section class="l-panel foldable" role="tabpanel" id="wl-txns" aria-labelledby="wl-txns-tab">
 <h3 class="l-tab-h">Recent transactions</h3>
 {{if .Txns.Note}}
 <p><small>{{.Txns.Note}}</small></p>
@@ -123,7 +123,7 @@
 <p class="tbl-filter-none" data-filter-none hidden><small class="mt-reqs">No transactions match.</small></p>
 </div>
 <div class="tw">
-<table>
+<table class="l-cards">
   <thead><tr><th>Date</th><th class="card-title">Item</th><th>Qty</th><th>Unit price</th><th>Total</th><th>Side</th><th class="opt">Location</th><th>Counterparty</th></tr></thead>
   <tbody>
   {{range .TxnRows}}

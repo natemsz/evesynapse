@@ -40,7 +40,7 @@
   <div class="fchips bp-kinds" role="group" aria-label="Kind">{{range .BPKinds}}<a class="fchip{{if .On}} on{{end}}" href="{{.Href}}">{{.Label}} {{.Count}}</a>{{end}}</div>
   {{if .BlueprintRows}}
   <div class="tw">
-  <table id="bp-table">
+  <table id="bp-table" class="l-cards">
     <thead><tr><th>Pin</th><th class="bp-build-h">Build</th><th class="card-title">Blueprint</th><th>Produces</th><th>Category</th><th>Kind</th><th>ME</th><th>TE</th><th>Runs</th><th>Location</th></tr></thead>
     <tbody>
     {{$lastCat := ""}}

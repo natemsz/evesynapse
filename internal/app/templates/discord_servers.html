@@ -29,7 +29,7 @@
 
 {{range .Servers}}
 {{$guild := .GuildID}}
-<section class="foldable discord-server">
+<section class="l-panel foldable discord-server">
 <h2 class="co-h2">{{.Name}}</h2>
 {{if .Unreachable}}
 <p class="err">Discord would not list this server's roles and channels. If the bot was removed from the server, add it again above, or remove the server here.</p>

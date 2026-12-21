@@ -18,7 +18,7 @@
 {{end}}</div>
 
 <div class="an-grid2">
-<section class="card">
+<section class="l-panel">
 <div class="an-card-head">
   <h2>Usage</h2>
   <div class="an-card-links"><a class="btn small" href="/admin/usage/?range={{.Range}}">Open Usage</a></div>
@@ -32,7 +32,7 @@
 {{else if .UsageNote}}<p class="an-note prose">{{.UsageNote}}</p>{{end}}
 </section>
 
-<section class="card">
+<section class="l-panel">
 <div class="an-card-head">
   <h2>System</h2>
   <div class="an-card-links"><a class="btn small" href="/admin/system/?range={{.Range}}">Open System</a></div>
@@ -49,7 +49,7 @@
 {{if .SystemNote}}<p class="an-note prose">{{.SystemNote}}</p>{{end}}
 </section>
 
-<section class="card">
+<section class="l-panel">
 <div class="an-card-head">
   <h2>ESI &amp; Worker</h2>
   <div class="an-card-links"><a class="btn small" href="/admin/esi/?range={{.Range}}">Open ESI &amp; Worker</a><a class="btn small" href="/admin/sync/">Open Sync</a></div>
@@ -62,7 +62,7 @@
 {{end}}
 </section>
 
-<section class="card">
+<section class="l-panel">
 <div class="an-card-head">
   <h2>Accounts &amp; Access</h2>
   <div class="an-card-links"><a class="btn small" href="/admin/accounts/">Open Accounts</a></div>
@@ -74,7 +74,7 @@
 <p class="an-note prose">{{if .GrowthNote}}{{.GrowthNote}}{{else}}Look up characters, remove accounts, and toggle anonymous market access on <a href="/admin/accounts/">Accounts</a>.{{end}}</p>
 </section>
 
-<section class="card">
+<section class="l-panel">
 <div class="an-card-head">
   <h2>Notices</h2>
   <div class="an-card-links"><a class="btn small" href="/admin/notices/">Manage Notices</a></div>
@@ -96,7 +96,7 @@
 {{end}}
 </section>
 
-<section class="card">
+<section class="l-panel">
 <div class="an-card-head">
   <h2>Health &amp; Shield</h2>
   <div class="an-card-links"><a class="btn small" href="/admin/system/">System</a><a class="btn small" href="/admin/sync/">Sync</a></div>

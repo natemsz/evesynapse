@@ -8,7 +8,7 @@
 {{with .ESIDetails}}
 <p class="an-note prose">This instance's ESI traffic, worker cycle history, data freshness, backlogs, and shared-cache swarm. Live worker cycle details and character sync controls are on <a href="/admin/sync/">Sync</a>.</p>
 
-<section class="card spanall">
+<section class="l-panel spanall">
 <h2>ESI right now</h2>
 <div class="an-kpis">
 <div class="an-kpi"><div class="k-l">Successful ESI calls · last 5 minutes</div><div class="k-v">{{.NowOK}}</div><div class="k-s">{{.NowOKDelta}} on the previous 5 minutes</div></div>
@@ -18,7 +18,7 @@
 {{else}}<p class="an-note prose">{{.NowNote}}</p>{{end}}
 </section>
 
-<section class="card spanall">
+<section class="l-panel spanall">
 <h2>Worker backlogs</h2>
 {{if .Backlogs}}<div class="an-kpis">
 {{range .Backlogs}}<div class="an-kpi"><div class="k-l">{{.Name}}</div><div class="k-v">{{.Depth}}</div><div class="k-s">{{.Delta}}</div>{{if .Spark}}{{.Spark}}{{end}}</div>
@@ -27,7 +27,7 @@
 {{else}}<p class="an-note prose">{{.BacklogNote}}</p>{{end}}
 </section>
 
-<section class="card spanall">
+<section class="l-panel spanall">
 <h2>Worker cycles · {{.Word}}</h2>
 {{if .CycleNote}}<p class="an-note prose">{{.CycleNote}}</p>{{else}}
 {{if .CycleChart}}{{.CycleChart}}{{end}}
@@ -39,19 +39,19 @@
 </section>
 
 <div class="an-grid2">
-<section class="card">
+<section class="l-panel">
 <h2>Data freshness</h2>
 <div class="an-fresh">{{range .Fresh}}<div class="an-feed"><span class="f-n">{{.Name}}</span><span class="f-a {{.Class}}">{{.Age}}</span></div>{{end}}</div>
 <p class="an-note prose">{{.FreshNote}}</p>
 </section>
-<section class="card">
+<section class="l-panel">
 <h2>Swarm</h2>
 {{range .SwarmPeers}}<div class="an-bar-row"><span class="an-bar-name">{{.Name}}</span>{{.Bar}}<span class="an-bar-val">{{.Value}}</span></div>
 {{end}}<p class="an-note prose">{{.SwarmNote}}</p>
 </section>
 </div>
 
-<section class="card spanall">
+<section class="l-panel spanall">
 <h2>ESI calls · {{.Word}}</h2>
 {{if .ESIBars}}<div class="an-kpis an-families">
 {{range .ESIBars}}<div class="an-kpi"><div class="k-l">{{.Name}}</div><div class="k-s an-mono">{{.Value}}</div>{{.Bar}}</div>
@@ -59,7 +59,7 @@
 {{end}}<p class="an-note prose">{{.ESINote}}</p>
 </section>
 
-<section class="card spanall">
+<section class="l-panel spanall">
 <h2>ESI calls by route · {{.Word}}</h2>
 {{if .Routes}}<div class="tw">
 <table>

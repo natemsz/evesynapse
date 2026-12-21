@@ -8,7 +8,7 @@
 {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
 
 {{with .NoticeAdmin}}
-<section class="card spanall" id="notice-form">
+<section class="l-panel spanall" id="notice-form">
 <h2>{{if .Form.ID}}Edit notice {{.Form.ID}}{{else}}Publish a notice{{end}}</h2>
 <p><small>{{.LiveCount}} of {{.LiveMax}} live. Publishing is limited to a few notices an hour.</small></p>
 <form method="post" action="/admin/notices/save" class="gn-form" data-gn-editor>
@@ -54,7 +54,7 @@
 </form>
 </section>
 
-<section class="card spanall" id="notice-list">
+<section class="l-panel spanall" id="notice-list">
 <h2>Notices</h2>
 {{if .Rows}}
 <div class="tw">
@@ -75,7 +75,7 @@
 {{else}}<p class="gn-muted">No notices yet.</p>{{end}}
 </section>
 
-<section class="card spanall" id="notice-audit">
+<section class="l-panel spanall" id="notice-audit">
 <h2>Audit trail</h2>
 {{if .Audit}}
 <div class="tw">

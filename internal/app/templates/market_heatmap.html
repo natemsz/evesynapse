@@ -8,8 +8,8 @@
 {{with .Heatmap}}
 {{$h := .}}
 <div class="l-page hm">
-<form method="get" action="/market/heatmap/" class="l-panel l-focus hm-controls l-root">
-  <button class="btn btn-quiet filter-toggle" type="button" data-sheet-open="heatmap-filters" hidden>Filters</button>
+<form method="get" action="/market/heatmap/" class="l-panel l-focus l-filterbar hm-controls l-root">
+  {{template "filter-toggle" "heatmap-filters"}}
   <div class="filter-fields" id="heatmap-filters" data-sheet data-sheet-title="Sector filters">
   <div class="region-pick"><span class="field-label">Region</span>{{template "regionselector" $h.Picker}}</div>
   <input type="hidden" name="region" value="{{$h.RegionID}}">
@@ -24,7 +24,7 @@
   <div class="hm-group"><span class="field-label">Preset</span><nav class="hm-seg" aria-label="Preset">{{range $h.Presets}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav></div>
   <label class="hm-search"><span class="field-label">Filter</span><input type="search" name="q" value="{{$h.Query}}" placeholder="Item or sector, e.g. Isogen, Moon" data-hm-filter data-table-filter="hm-table" data-row-class="hm-row" autocomplete="off"></label>
   <button class="btn btn-quiet hm-go" type="submit">Filter</button>
-    <div class="sheet-foot sheet-only"><button class="btn" type="submit">Apply</button></div>
+    {{template "sheet-apply" "Apply"}}
   </div>
 </form>
 
@@ -50,7 +50,7 @@
   {{template "sectorheat-map" $h.Map}}
   {{end}}
   <div class="tw hm-table-wrap{{if eq $h.ViewMode "map"}} hm-off{{end}}">
-  <table class="mk-table hm-table" id="hm-table">
+  <table class="mk-table hm-table l-cards" id="hm-table">
     <thead><tr><th class="card-title">Item</th><th>Sector</th><th class="mt-num">Estimated value</th><th class="mt-num">1D</th><th class="mt-num">7D</th><th class="mt-num">30D</th><th class="mt-num">vs VWAP (30d)</th><th class="mt-num">Volatility (30d)</th><th class="mt-num">Sigma (1d)</th><th class="mt-num">ISK traded (7d)</th></tr></thead>
     <tbody>
     {{range $h.Rows}}

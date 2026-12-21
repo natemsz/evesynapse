@@ -6,7 +6,9 @@
 <div class="l-page rx">
 {{template "rx-head" $c}}
 
-<form method="get" action="/industry/reactions/" class="l-panel rx-bar l-root">
+<form method="get" action="/industry/reactions/" class="l-panel l-focus l-filterbar rx-bar l-root">
+  {{template "filter-toggle" "rx-filters"}}
+  <div class="filter-fields" id="rx-filters" data-sheet data-sheet-title="Reaction filters">
   {{template "rx-fields" $c}}
   <label class="rx-f"><small>Daily ISK Traded (7d)</small>
     <select name="minisk" data-autosubmit>
@@ -18,6 +20,8 @@
       {{range $s.Sorts}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}
     </select>
   </label>
+  {{template "sheet-apply" "Apply"}}
+  </div>
   {{range $s.Cats}}{{if and .On .Key}}<input type="hidden" name="cat" value="{{.Key}}">{{end}}{{end}}
   {{if $s.UsesName}}<input type="hidden" name="uses" value="{{$s.Uses}}">{{end}}
   <button class="btn" type="submit">Apply</button>
@@ -25,7 +29,7 @@
 
 <section class="l-panel rx-screen" aria-label="Reaction formulas">
   <div class="rx-screen-head">
-    <nav class="rx-pills" aria-label="Formula families">
+    <nav class="rx-pills l-swipe-row" aria-label="Formula families">
       {{range $s.Cats}}<a class="chip{{if .Key}} rx-cat-chip rx-cat-{{.Key}}{{end}}{{if .On}} on{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
     </nav>
     {{template "rx-facsum" $c}}
@@ -33,7 +37,7 @@
   {{if $s.UsesName}}<p class="notice"><small>Formulas that use {{$s.UsesName}}. <a href="{{$s.UsesClear}}">Show every formula</a></small></p>{{end}}
   {{if $s.Rows}}
   <div class="tw">
-  <table class="rx-table">
+  <table class="rx-table l-cards">
     <thead><tr>
       <th class="card-title">Reaction output</th>
       <th class="opt">Category</th>

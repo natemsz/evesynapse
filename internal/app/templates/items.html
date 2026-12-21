@@ -697,12 +697,14 @@
 {{end}}{{end}}
 
 {{define "items-search-form"}}
-<form class="ib-search" method="get" action="/items/" role="search">
+<form class="l-filterbar ib-search" method="get" action="/items/" role="search">
   <span class="searchwrap">
     <input type="search" name="q" id="items-q" value="{{.SearchQuery}}" placeholder="Search every item by name" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="items-suggest" aria-autocomplete="list" aria-label="Search every item by name">
     <ul class="suggest" id="items-suggest" role="listbox" hidden></ul>
   </span>
   {{if eq .Mode "search"}}
+  {{template "filter-toggle" "items-filters"}}
+  <div class="filter-fields" id="items-filters" data-sheet data-sheet-title="Item filters">
   <label class="ib-sel"><span>Category</span>
     <select name="category" data-autosubmit>
       <option value="">All categories</option>
@@ -713,8 +715,12 @@
       <option value="">All groups</option>
       {{range .Groups}}<option value="{{.ID}}"{{if and $.GroupID (eq .ID $.GroupID)}} selected{{end}}>{{.Name}}</option>{{end}}
     </select></label>{{end}}
+  <label class="ib-check"><input type="checkbox" name="published" value="1" data-autosubmit{{if .PublishedOnly}} checked{{end}}> Published items only</label>
+  {{template "sheet-apply" "Search"}}
+  </div>
+  {{else}}
+  <label class="ib-check"><input type="checkbox" name="published" value="1" data-published-toggle{{if .PublishedOnly}} checked{{end}}> Published items only</label>
   {{end}}
-  <label class="ib-check"><input type="checkbox" name="published" value="1" {{if eq .Mode "search"}}data-autosubmit{{else}}data-published-toggle{{end}}{{if .PublishedOnly}} checked{{end}}> Published items only</label>
   <button class="btn" type="submit">Search</button>
 </form>
 {{end}}

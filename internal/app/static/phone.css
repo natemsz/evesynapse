@@ -134,9 +134,11 @@
 
   /* Swipe rows: a row of chips or pills that would wrap into a
      ragged block scrolls sideways as one line instead, edge to
-     edge with the page glass, its right edge fading. A new chip
-     row joins this list. */
-  .browse-sorts {
+     edge with the page glass, its right edge fading. */
+  .l-swipe-row,
+  .browse-sorts,
+  .fchips.l-chips,
+  .fchips.market-chips {
     display: flex;
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -147,9 +149,15 @@
     padding: 0.1rem 1.5rem 0.2rem 0.7rem;
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
     mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+    align-items: center; gap: 0.4rem; white-space: nowrap;
   }
-  .browse-sorts::-webkit-scrollbar { display: none; }
-  .browse-sorts { align-items: center; gap: 0.4rem; white-space: nowrap; }
+  .l-swipe-row::-webkit-scrollbar,
+  .browse-sorts::-webkit-scrollbar,
+  .fchips.l-chips::-webkit-scrollbar,
+  .fchips.market-chips::-webkit-scrollbar { display: none; }
+  .l-swipe-row > *,
+  .fchips.l-chips > *,
+  .fchips.market-chips > * { flex: none; scroll-snap-align: start; }
 
   /* Table filter boxes span the column on a phone. */
   input[data-table-filter] { width: 100%; max-width: none; }
@@ -212,17 +220,11 @@
      volume, and the station wrapping under its own column). */
   .tw table[data-cards="off"]:not(.cal) { width: 100%; }
   .tw table[data-cards="off"]:not(.cal) td { white-space: normal; overflow-wrap: anywhere; }
-  /* Phone sheets (app.js "Phone sheets"): a data-sheet block
-     leaves the page flow and rises from the bottom edge when its
-     trigger is tapped, the sections sheet's glass, head and
-     reach. It scrolls inside itself; the page behind holds still. */
-  /* A closed sheet is out of the page whatever else styles the
-     block (the labelled-form rule lays a sheet of fields out as a
-     flex row): the closed state always wins. */
-  .as-sheet:not(.open) { display: none !important; }
-  .as-sheet > :is(.sheet-head, .sheet-foot) { flex: 1 1 100%; }
-  .as-sheet.open {
-    display: block;
+  /* Phone sheets (app.js "Phone sheets"): a data-sheet block leaves
+     the page flow and rises from the bottom edge in the top layer,
+     animating cleanly both in (@starting-style) and out (allow-discrete
+     + overlay, with data-closing fallback for non-overlay engines). */
+  .as-sheet {
     position: fixed; inset: auto 0 0 0; z-index: 99;
     width: auto; height: auto;
     max-width: none;
@@ -238,17 +240,49 @@
     border-top: 1px solid var(--glass-edge);
     border-radius: var(--r-lg) var(--r-lg) 0 0;
     box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.6);
-    animation: sheet-rise 180ms ease-out;
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 240ms;
+    transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+    transition-behavior: allow-discrete;
   }
-  .as-sheet.open > .sheet-head {
-    display: flex; align-items: center; justify-content: space-between;
+  #main-content .as-sheet:not([popover]):not(.open),
+  #main-content [popover].as-sheet:not(:popover-open) { display: none; }
+  .as-sheet.sheet-dragging { transition: none; }
+  .as-sheet > :is(.sheet-head, .sheet-foot) { flex: 1 1 100%; }
+  :is(.as-sheet.open, [popover].as-sheet:popover-open):where(:not([data-closing])) {
+    display: block;
+    opacity: 1;
+    @starting-style { opacity: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .as-sheet { transform: translateY(100%); }
+    :is(.as-sheet.open, [popover].as-sheet:popover-open):where(:not([data-closing])) {
+      transform: translateY(var(--sheet-drag, 0px));
+      @starting-style { transform: translateY(100%); }
+    }
+  }
+  :is(.as-sheet.open, [popover].as-sheet:popover-open) > .sheet-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
     position: sticky; top: 0; z-index: 2;
     margin: 0 -0.85rem 0.6rem;
-    padding: 0.75rem 0.85rem 0.55rem;
+    padding: 0.45rem 0.85rem 0.55rem;
     background: inherit;
     border-bottom: 1px solid var(--box-edge);
+    touch-action: none;
   }
-  .as-sheet.open > .sheet-head h2 { margin: 0; font-size: var(--fs-lg); }
+  .sheet-grab {
+    flex: 1 1 100%;
+    display: flex; justify-content: center;
+    padding: 0.1rem 0 0.45rem;
+  }
+  .sheet-grab::before {
+    content: "";
+    width: 2.25rem; height: 0.24rem;
+    border-radius: 999px;
+    background: var(--glass-edge);
+  }
+  :is(.as-sheet.open, [popover].as-sheet:popover-open) > .sheet-head h2 { margin: 0; font-size: var(--fs-lg); }
   .sheet-close {
     min-width: 2.5rem; min-height: 2.5rem;
     color: var(--gold);
@@ -257,10 +291,10 @@
     font-size: var(--fs-4xl); line-height: 1;
     cursor: pointer;
   }
-  .as-sheet.open .sheet-only { display: revert; }
+  :is(.as-sheet.open, [popover].as-sheet:popover-open) .sheet-only { display: revert; }
   /* A sheet's own actions ride its bottom edge while its body
      scrolls; the in-flow copies of them stand down. */
-  .as-sheet.open > .sheet-foot {
+  :is(.as-sheet.open, [popover].as-sheet:popover-open) > .sheet-foot {
     display: flex; align-items: center; justify-content: flex-end; gap: 1rem;
     position: sticky; bottom: calc(-0.9rem - env(safe-area-inset-bottom, 0px)); z-index: 2;
     margin: 0.8rem -0.85rem calc(-0.9rem - env(safe-area-inset-bottom, 0px));
@@ -268,8 +302,18 @@
     background: inherit;
     border-top: 1px solid var(--box-edge);
   }
-  .as-sheet.open > .sheet-foot .btn { flex: 1 1 auto; }
-  .as-sheet::backdrop { background: rgba(0, 0, 0, 0.66); }
+  :is(.as-sheet.open, [popover].as-sheet:popover-open) > .sheet-foot .btn { flex: 1 1 auto; }
+  .as-sheet::backdrop {
+    background-color: rgba(0, 0, 0, 0);
+    transition-property: background-color, display, overlay;
+    transition-duration: 240ms;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+  [popover].as-sheet:popover-open:not([data-closing])::backdrop {
+    background-color: rgba(0, 0, 0, 0.66);
+    @starting-style { background-color: rgba(0, 0, 0, 0); }
+  }
   .sheet-backdrop:not([hidden]) {
     display: block;
     position: fixed; inset: 0; z-index: 98;
@@ -281,19 +325,21 @@
   .page-body:has(.as-sheet.open) { -webkit-backdrop-filter: none; backdrop-filter: none; }
   [data-sheet-open][hidden] { display: none; }
   #main-content form .filter-fields:not(.as-sheet) { display: contents; }
-  /* Trends keeps the two frequent choices together. The drawer
-     handles change type and the other secondary filters. */
-  .l-head .tr-switches { display: none; }
-  .tr-filters .tr-pickers {
+  /* Archetype filter-bar collapse on phones: desktop-only shortcut
+     switches step aside for the drawer's controls, primary pickers
+     share a row, and the inline submit yields to the drawer footer. */
+  .l-head .l-filterbar-inline-only { display: none; }
+  .l-filterbar .l-filterbar-pickers {
     display: flex; flex: 1 1 100%; gap: var(--space-3); min-width: 0;
   }
-  .tr-pickers label {
+  .l-filterbar-pickers label {
     display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; flex: 1;
   }
-  .tr-pickers label:first-child { flex-grow: 1.35; }
-  .tr-pickers select { width: 100%; min-height: var(--tap); }
-  .tr-filters .filter-fields > label.tr-kind:has(select) { display: flex; }
-  .tr-filters:has(> .as-sheet) > button[type="submit"] { display: none; }
+  .l-filterbar-pickers label:first-child { flex-grow: 1.35; }
+  .l-filterbar-pickers select { width: 100%; min-height: var(--tap); }
+  .l-filterbar .filter-fields > label.tr-kind:has(select) { display: flex; }
+  .l-filterbar:has(> .as-sheet) > button[type="submit"] { display: none; }
+  .l-filterbar-actions { margin-left: 0; }
 
   .btn.filter-toggle {
     align-items: center; justify-content: center; gap: var(--space-2);
@@ -342,8 +388,9 @@
   body > .notify-prompt.flyout { z-index: 95; }
 }
 
-@keyframes sheet-rise { from { transform: translateY(1.5rem); opacity: 0.4; } }
-@media (prefers-reduced-motion: reduce) { .as-sheet.open { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .as-sheet, .as-sheet::backdrop { transition-duration: 100ms; }
+}
 
 /* --- short (phones on their side) ----------------------------------- */
 @media (max-height: 30rem) and (orientation: landscape) and (pointer: coarse) {

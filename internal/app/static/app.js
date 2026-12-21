@@ -1009,37 +1009,145 @@
   var sheetBackdrop = null, openSheet = null, sheetOpener = null;
   var sheetPopovers = typeof HTMLElement !== "undefined" &&
     Object.prototype.hasOwnProperty.call(HTMLElement.prototype, "popover");
+  var sheetDisplayTransition;
+
+  function canTransitionDisplay() {
+    if (sheetDisplayTransition !== undefined) return sheetDisplayTransition;
+    if (!window.CSS || !CSS.supports || !CSS.supports("transition-behavior", "allow-discrete") || !document.body) {
+      return false;
+    }
+    var probe = document.createElement("div");
+    probe.style.cssText = "transition: display 1s allow-discrete !important; display: block;";
+    document.body.appendChild(probe);
+    getComputedStyle(probe).display;
+    probe.style.display = "none";
+    sheetDisplayTransition = getComputedStyle(probe).display === "block";
+    probe.remove();
+    return sheetDisplayTransition;
+  }
+
+  function supportsTopLayerExit() {
+    return !!(window.CSS && CSS.supports && CSS.supports("overlay", "auto") && canTransitionDisplay());
+  }
 
   function sheetTriggers(sheet) {
     return sheet.id ? document.querySelectorAll('[data-sheet-open="' + sheet.id + '"]') : [];
   }
 
-  function closePhoneSheet(refocus) {
-    if (!openSheet) return;
-    var sheet = openSheet;
-    openSheet = null;
-    sheet.classList.remove("open");
+  function syncSheetBadge(sheet) {
+    var triggers = sheetTriggers(sheet);
+    if (!triggers.length) return;
+    var explicit = sheet.getAttribute("data-sheet-count");
+    var count = explicit !== null ? parseInt(explicit, 10) || 0 : -1;
+    if (count < 0) {
+      var scope = sheet.closest("form") || sheet.parentElement;
+      if (scope) {
+        var chips = scope.querySelectorAll(".fchips .fchip");
+        if (chips.length > 0) count = chips.length;
+      }
+    }
+    for (var i = 0; i < triggers.length; i++) {
+      var btn = triggers[i];
+      if (!btn.classList.contains("filter-toggle")) continue;
+      var existing = btn.querySelector(".filter-count, .cs-count");
+      if (count < 0) continue;
+      if (count === 0) {
+        if (existing && existing.hasAttribute("data-auto-count")) existing.remove();
+        continue;
+      }
+      if (!existing) {
+        existing = document.createElement("span");
+        existing.className = "filter-count";
+        existing.setAttribute("data-auto-count", "");
+        btn.appendChild(document.createTextNode(" "));
+        btn.appendChild(existing);
+      }
+      if (existing.hasAttribute("data-auto-count")) existing.textContent = String(count);
+    }
+  }
+
+  function finishSheetClose(sheet, opener, refocus) {
+    sheet.removeAttribute("data-closing");
+    sheet.classList.remove("open", "sheet-dragging");
+    sheet.style.removeProperty("--sheet-drag");
     if (sheetPopovers && sheet.matches(":popover-open")) sheet.hidePopover();
     if (sheetBackdrop) sheetBackdrop.hidden = true;
     document.documentElement.classList.remove("sheet-lock");
     var t = sheetTriggers(sheet);
     for (var i = 0; i < t.length; i++) t[i].setAttribute("aria-expanded", "false");
-    if (refocus && sheetOpener && sheetOpener.focus) sheetOpener.focus({ preventScroll: true });
+    if (refocus && opener && opener.focus) opener.focus({ preventScroll: true });
+  }
+
+  function closePhoneSheet(refocus, instant) {
+    if (!openSheet) return;
+    var sheet = openSheet;
+    var opener = sheetOpener;
+    openSheet = null;
     sheetOpener = null;
+    if (!instant && sheetPopovers && sheet.matches(":popover-open") && !supportsTopLayerExit()) {
+      sheet.setAttribute("data-closing", "");
+      var anims = sheet.getAnimations ? sheet.getAnimations({ subtree: true }) : [];
+      if (anims.length > 0) {
+        Promise.race([
+          Promise.allSettled(anims.map(function (a) { return a.finished; })),
+          new Promise(function (r) { setTimeout(r, 320); })
+        ]).then(function () {
+          if (sheet.hasAttribute("data-closing")) finishSheetClose(sheet, opener, refocus);
+        });
+        return;
+      }
+    }
+    finishSheetClose(sheet, opener, refocus);
+  }
+
+  function bindSheetSwipe(sheet, head) {
+    if (head._sheetSwipe) return;
+    head._sheetSwipe = true;
+    var startY = 0, lastY = 0, startAt = 0, dragging = false;
+    head.addEventListener("touchstart", function (ev) {
+      if (!sheet.classList.contains("open") || ev.touches.length !== 1) return;
+      if (ev.target && ev.target.closest && ev.target.closest("button")) return;
+      startY = lastY = ev.touches[0].clientY;
+      startAt = Date.now();
+      dragging = true;
+      sheet.classList.add("sheet-dragging");
+    }, { passive: true });
+    head.addEventListener("touchmove", function (ev) {
+      if (!dragging || ev.touches.length !== 1) return;
+      lastY = ev.touches[0].clientY;
+      var dy = Math.max(0, lastY - startY);
+      sheet.style.setProperty("--sheet-drag", dy + "px");
+    }, { passive: true });
+    function endDrag() {
+      if (!dragging) return;
+      dragging = false;
+      sheet.classList.remove("sheet-dragging");
+      var dy = Math.max(0, lastY - startY);
+      var dt = Math.max(1, Date.now() - startAt);
+      if (dy > 64 || (dy > 24 && dy / dt > 0.45)) {
+        closePhoneSheet(true, false);
+      } else {
+        sheet.style.removeProperty("--sheet-drag");
+      }
+    }
+    head.addEventListener("touchend", endDrag, { passive: true });
+    head.addEventListener("touchcancel", endDrag, { passive: true });
   }
 
   function openPhoneSheet(sheet, opener) {
     if (!sheet.classList.contains("as-sheet")) return;
-    closePhoneSheet(false);
+    closePhoneSheet(false, true);
     if (!sheetPopovers && !sheetBackdrop) {
       sheetBackdrop = document.createElement("div");
       sheetBackdrop.className = "sheet-backdrop";
       sheetBackdrop.hidden = true;
-      sheetBackdrop.addEventListener("click", function () { closePhoneSheet(true); });
+      sheetBackdrop.addEventListener("click", function () { closePhoneSheet(true, false); });
       document.body.appendChild(sheetBackdrop);
     }
     openSheet = sheet;
     sheetOpener = opener || null;
+    sheet.removeAttribute("data-closing");
+    sheet.style.removeProperty("--sheet-drag");
     sheet.classList.add("open");
     if (sheetPopovers) sheet.showPopover();
     else sheetBackdrop.hidden = false;
@@ -1055,9 +1163,14 @@
     var sheets = (root || document).querySelectorAll("[data-sheet]"), i, j;
     for (i = 0; i < sheets.length; i++) {
       var sheet = sheets[i];
-      if (!sheet.querySelector(":scope > .sheet-head")) {
-        var head = document.createElement("div");
+      var head = sheet.querySelector(":scope > .sheet-head");
+      if (!head) {
+        head = document.createElement("div");
         head.className = "sheet-head";
+        var grab = document.createElement("span");
+        grab.className = "sheet-grab";
+        grab.setAttribute("aria-hidden", "true");
+        head.appendChild(grab);
         var h = document.createElement("h2");
         h.textContent = sheet.getAttribute("data-sheet-title") || "";
         var x = document.createElement("button");
@@ -1070,6 +1183,7 @@
         head.appendChild(x);
         sheet.insertBefore(head, sheet.firstChild);
       }
+      bindSheetSwipe(sheet, head);
       sheet.classList.toggle("as-sheet", on);
       if (sheetPopovers) {
         if (on) sheet.setAttribute("popover", "auto");
@@ -1079,7 +1193,7 @@
           // popover on its own; bring the rest of the state along.
           sheet._sheetToggle = true;
           sheet.addEventListener("toggle", function (ev) {
-            if (ev.newState === "closed" && openSheet === ev.target) closePhoneSheet(false);
+            if (ev.newState === "closed" && openSheet === ev.target) closePhoneSheet(false, true);
           });
         }
       }
@@ -1090,7 +1204,7 @@
       } else {
         sheet.removeAttribute("role");
         sheet.removeAttribute("aria-modal");
-        if (openSheet === sheet) closePhoneSheet(false);
+        if (openSheet === sheet) closePhoneSheet(false, true);
       }
       var t = sheetTriggers(sheet);
       for (j = 0; j < t.length; j++) {
@@ -1098,20 +1212,21 @@
         t[j].setAttribute("aria-controls", sheet.id);
         t[j].setAttribute("aria-expanded", openSheet === sheet ? "true" : "false");
       }
+      syncSheetBadge(sheet);
     }
   }
 
   document.addEventListener("click", function (ev) {
     var el = ev.target && ev.target.closest ? ev.target.closest("[data-sheet-open], [data-sheet-close]") : null;
     if (!el) return;
-    if (el.hasAttribute("data-sheet-close")) { closePhoneSheet(true); return; }
+    if (el.hasAttribute("data-sheet-close")) { closePhoneSheet(true, false); return; }
     var sheet = document.getElementById(el.getAttribute("data-sheet-open"));
     if (sheet) openPhoneSheet(sheet, el);
   });
   document.addEventListener("keydown", function (ev) {
-    if (ev.key === "Escape" && openSheet) closePhoneSheet(true);
+    if (ev.key === "Escape" && openSheet) closePhoneSheet(true, false);
   });
-  document.addEventListener("evesynapse:content-will-swap", function () { closePhoneSheet(false); });
+  document.addEventListener("evesynapse:content-will-swap", function () { closePhoneSheet(false, true); });
   // Reveal a closed group before the browser focuses an invalid field.
   document.addEventListener("invalid", function (ev) {
     var sheet = ev.target.closest(".filter-fields.as-sheet:not(.open)");

@@ -20,7 +20,7 @@
     <input type="search" name="q" id="fit-browse-q" value="{{.Filters.Q}}" placeholder="Search fits, ships and authors…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="fit-browse-suggest" aria-autocomplete="list" aria-label="Search fits" data-suggest="{{.SuggestURL}}">
     <ul class="suggest" id="fit-browse-suggest" role="listbox" hidden></ul>
   </span>
-  <button type="button" class="btn btn-quiet filter-toggle" data-sheet-open="fit-filters" hidden>Filters</button>
+  {{template "filter-toggle" "fit-filters"}}
   <div class="lookup-more pb-fields" id="fit-filters" data-sheet data-sheet-title="Filters">
   <label><small>Role</small> <select name="role">
     <option value="">Any role</option>
@@ -59,7 +59,7 @@
 {{if .Tags}}
 <div class="facets">
   <div class="facet"><span class="facet-title">Tag</span>
-    <div class="facet-chips">{{range .Tags}}<a class="chip{{if .On}} on{{end}}" href="{{.URL}}">{{.Label}} <small>{{.Count}}</small></a>{{end}}</div>
+    <div class="facet-chips l-swipe-row">{{range .Tags}}<a class="chip{{if .On}} on{{end}}" href="{{.URL}}">{{.Label}} <small>{{.Count}}</small></a>{{end}}</div>
   </div>
 </div>
 {{end}}

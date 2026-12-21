@@ -16,7 +16,9 @@
 {{else}}
   <div class="l-head">
     <p class="l-head-sum">Who holds null-sec, what is under attack and what is open. Updated {{.Updated}}.</p>
-    <form class="l-head-act sov-filters" method="get" action="/intel/sov/">
+    <form class="l-head-act l-filterbar sov-filters" method="get" action="/intel/sov/">
+      {{template "filter-toggle" "sov-filters"}}
+      <div class="filter-fields" id="sov-filters" data-sheet data-sheet-title="Sovereignty filters">
       <div class="sov-pick"><span class="sov-pick-l">Region</span>{{template "regionselector" .RegionPicker}}</div>
       <label class="sov-pick"><span class="sov-pick-l">Alliance</span>
         <select name="alliance" data-autosubmit>
@@ -24,6 +26,8 @@
           {{range .AllianceOpts}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
         </select>
       </label>
+      {{template "sheet-apply" "Show"}}
+      </div>
       <noscript><button type="submit" class="btn small">Show</button></noscript>
     </form>
   </div>
@@ -49,7 +53,7 @@
       </div>
       {{if .Contests}}
       <div class="tw sov-tw" tabindex="0" role="region" aria-labelledby="sov-contests-h">
-      <table id="sov-contests-t" class="sov-t">
+      <table id="sov-contests-t" class="sov-t l-cards">
         <thead><tr><th>System</th><th>Defender</th><th>ADM</th><th class="card-figure">Defender vs attackers</th><th class="card-figure">Fight</th><th class="card-figure">Timer</th></tr></thead>
         <tbody>{{range .Contests}}{{template "sov-contest" .}}{{end}}</tbody>
         {{if .ContestsMore}}<tbody id="sov-contests-more" data-wmore>{{range .ContestsMore}}{{template "sov-contest" .}}{{end}}</tbody>{{end}}

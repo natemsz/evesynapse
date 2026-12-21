@@ -3,24 +3,30 @@
 {{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
 {{define "content"}}
 <div class="l-page">
-<p class="prose">Every change an admin made from these pages: account removals, the anonymous market switch and the other switches, notices, sync warming and SDE updates. Times are UTC.</p>
+<div class="l-head">
+  <p class="l-head-sum">Every change an admin made from these pages: account removals, the anonymous market switch and the other switches, notices, sync warming and SDE updates. Times are UTC.</p>
+</div>
 
 {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
 
 {{with .AdminAudit}}
-<section class="card spanall" id="audit">
-<form class="au-filters" method="get" action="/admin/audit/">
+<section class="l-panel" id="audit">
+<form class="l-filterbar au-filters" method="get" action="/admin/audit/">
+  {{template "filter-toggle" "audit-filters"}}
+  <div class="filter-fields" id="audit-filters" data-sheet data-sheet-title="Audit filters">
   <label>Action <select name="action" data-autosubmit>{{range .Actions}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
   <label>Admin <select name="admin" data-autosubmit>{{range .Admins}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
   <label>From <input type="date" name="from" value="{{.From}}"></label>
   <label>To <input type="date" name="to" value="{{.To}}"></label>
+  <div class="sheet-foot sheet-only">{{if .Filtered}}<a class="btn btn-quiet" href="/admin/audit/">Clear</a>{{end}}<button class="btn" type="submit">Filter</button></div>
+  </div>
   <button class="btn" type="submit">Filter</button>
   {{if .Filtered}}<a class="btn btn-quiet" href="/admin/audit/">Clear</a>{{end}}
 </form>
 {{if .Rows}}
 <div class="tw">
-<table class="stat-table">
-  <thead><tr><th>When</th><th>Action</th><th>Target</th><th>Detail</th><th>Admin</th></tr></thead>
+<table class="stat-table l-cards">
+  <thead><tr><th>When</th><th class="card-title">Action</th><th>Target</th><th>Detail</th><th>Admin</th></tr></thead>
   <tbody>
   {{range .Rows}}<tr><td>{{.At}}</td><td>{{.Action}}</td><td>{{.Target}}</td><td>{{.Detail}}</td><td>{{if .Character}}{{.Character}}, {{end}}<a href="/admin/accounts/?account={{.Account}}">account {{.Account}}</a></td></tr>
   {{end}}</tbody>

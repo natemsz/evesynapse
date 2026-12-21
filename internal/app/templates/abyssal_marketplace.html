@@ -19,10 +19,10 @@
   </div>
 </div>
 
-<form method="get" action="/market/abyssal/" class="l-panel l-focus abm-form" data-ab-roll-form data-ab-unlock="family">
+<form method="get" action="/market/abyssal/" class="l-panel l-focus l-filterbar abm-form" data-ab-roll-form data-ab-unlock="family">
   {{if ne .ListedMode "listed"}}<input type="hidden" name="status" value="{{.ListedMode}}">{{end}}
-  <button class="btn btn-quiet filter-toggle" type="button" data-sheet-open="abyssal-filters" hidden>Filters</button>
-  <div class="filter-fields" id="abyssal-filters" data-sheet data-sheet-title="Abyssal filters">
+  {{template "filter-toggle" "abyssal-filters"}}
+  <div class="filter-fields" id="abyssal-filters" data-sheet data-sheet-title="Abyssal filters" data-sheet-count="{{len .ActiveChips}}">
   <div class="abm-filters">
     <label class="abm-f-wide"><small>Module category</small>
       <select name="family">
@@ -99,14 +99,14 @@
   </div>
   {{if .RollCatalogURL}}<template id="cs-roll-catalog" data-src="{{.RollCatalogURL}}"></template>{{end}}
   {{end}}
-    <div class="sheet-foot sheet-only"><button class="btn" type="submit">Apply</button></div>
+    {{template "sheet-apply" "Apply"}}
   </div>
 </form>
 
 {{if .ActiveChips}}
-<div class="abm-chips" aria-label="Active filters">
+<nav class="fchips l-chips l-swipe-row abm-chips" aria-label="Active filters">
   {{range .ActiveChips}}<a class="fchip" href="{{.RemoveHref}}">{{.Label}} <span aria-hidden="true">&#215;</span></a>{{end}}
-</div>
+</nav>
 {{end}}
 
 <div class="l-console abm" data-depth="{{.Depth}}" data-insp="over" data-land-top>
@@ -118,7 +118,7 @@
   </div>
   {{if .Rows}}
   <div class="tw">
-  <table class="abm-table">
+  <table class="abm-table l-cards">
     <thead>
       <tr>
         <th scope="col" class="card-title">Item</th>

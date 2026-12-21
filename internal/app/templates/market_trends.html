@@ -9,7 +9,7 @@
 <div class="l-page">
 <div class="l-head l-root">
   <p class="l-head-sum">{{.RankSummary}}</p>
-  <div class="l-head-act tr-switches">
+  <div class="l-head-act l-filterbar-inline-only tr-switches">
     <div class="seg-row seg-row--end">
       <div class="seg-group">
         <span class="seg-label" id="tr-view-lbl">View</span>
@@ -33,8 +33,8 @@
 
 <div class="l-stack tr-controls l-root">
 <search>
-<form method="get" action="/market/trends/" class="l-panel l-focus tr-filters" aria-label="Market Trends filters" data-auto-submit>
-  <div class="tr-pickers">
+<form method="get" action="/market/trends/" class="l-panel l-focus l-filterbar tr-filters" aria-label="Market Trends filters" data-auto-submit>
+  <div class="l-filterbar-pickers tr-pickers">
     <label><span class="field-label">View</span>
       <select name="mode">
         {{range .Modes}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
@@ -50,8 +50,8 @@
   </div>
   <div class="region-pick"><span class="field-label">Region</span>{{template "regionselector" .Picker}}</div>
   <input type="hidden" name="region" value="{{.RegionID}}">
-  <button class="btn btn-quiet filter-toggle" type="button" data-sheet-open="trends-filters" hidden>Filters</button>
-  <div class="filter-fields" id="trends-filters" data-sheet data-sheet-title="Trend filters">
+  {{template "filter-toggle" "trends-filters"}}
+  <div class="filter-fields" id="trends-filters" data-sheet data-sheet-title="Trend filters" data-sheet-count="{{len .ActiveFilters}}">
     {{if eq .Mode "changes"}}
     <label class="tr-kind"><small>Change</small>
       <select name="kind">
@@ -84,14 +84,10 @@
       <label><input type="checkbox" name="flow" value="clean"{{if .HideBuyDump}} checked{{end}}> Hide buy-dump heavy</label>
     </div>
     {{end}}
-    <div class="sheet-foot sheet-only"><button class="btn" type="submit">Show</button></div>
+    {{template "sheet-apply" "Show"}}
   </div>
   <button class="btn" type="submit">Show</button>
-  {{with .ActiveFilters}}
-  <nav class="fchips market-chips" aria-label="Active filters">
-    {{range .}}<a class="fchip" href="{{.Href}}" aria-label="Reset {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}
-  </nav>
-  {{end}}
+  {{with .ActiveFilters}}{{template "filter-chips" .}}{{end}}
 </form>
 </search>
 </div>

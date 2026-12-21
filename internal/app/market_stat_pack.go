@@ -88,7 +88,7 @@ func (app *Application) statPackSnapshot() *statPackSnapshot {
 // (LOW_RAM_MODE=1) it never starts a build.
 func (app *Application) kickStatPackBuild() {
 	if ctx, ok := app.snapshotBuildContext(); ok {
-		app.statPackIdx.kick(ctx, "stat pack", app.buildStatPack)
+		app.statPackIdx.kick(ctx, app.startBackground, "stat pack", app.buildStatPack)
 	}
 }
 
@@ -189,18 +189,8 @@ func (app *Application) refreshStatPackRegion(ctx context.Context, regionID int6
 	idx := &app.statPackIdx
 	idx.mu.Lock()
 	if idx.snap == nil {
-		if !idx.building && app.workerCtx != nil {
-			idx.building = true
-			go func() {
-				defer func() {
-					idx.mu.Lock()
-					idx.building = false
-					idx.mu.Unlock()
-				}()
-				_ = app.buildStatPack(app.workerCtx)
-			}()
-		}
 		idx.mu.Unlock()
+		app.kickStatPackBuild()
 		return
 	}
 

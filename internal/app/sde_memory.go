@@ -49,7 +49,7 @@ func (app *Application) sdeTopologySnapshot() *sdeTopologySnapshot {
 
 func (app *Application) kickSDETopologyBuild() {
 	if ctx, ok := app.snapshotBuildContext(); ok {
-		app.sdeTopology.kick(ctx, "sde topology", app.buildSDETopology)
+		app.sdeTopology.kick(ctx, app.startBackground, "sde topology", app.buildSDETopology)
 	}
 }
 

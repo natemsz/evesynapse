@@ -107,7 +107,7 @@ func (app *Application) startSDEImport(reason string) bool {
 	if !app.sdeOpBegin("downloading") {
 		return false
 	}
-	go func() {
+	if !app.startBackground(func() {
 		defer app.sdeOpEnd()
 		defer app.recoverSDEPanic("import")
 		logging.Infof("sde: import starting (%s) from %s", reason, app.cfg.SDEAPIURL())
@@ -117,7 +117,10 @@ func (app *Application) startSDEImport(reason string) bool {
 			return
 		}
 		app.updateSDEStatus(func(s *sdeStatus) { s.LastError = "" })
-	}()
+	}) {
+		app.sdeOpEnd()
+		return false
+	}
 	return true
 }
 
@@ -130,7 +133,7 @@ func (app *Application) startSDECheck(reason string) bool {
 	if !app.sdeOpBegin("checking") {
 		return false
 	}
-	go func() {
+	if !app.startBackground(func() {
 		defer app.sdeOpEnd()
 		defer app.recoverSDEPanic("update check")
 		ctx := app.workerCtx
@@ -171,7 +174,10 @@ func (app *Application) startSDECheck(reason string) bool {
 			logging.Infof("sde: SDE API changed after upload %q; upload retired", ov.label)
 		}
 		app.updateSDEStatus(func(s *sdeStatus) { s.LastError = "" })
-	}()
+	}) {
+		app.sdeOpEnd()
+		return false
+	}
 	return true
 }
 

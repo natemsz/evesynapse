@@ -84,6 +84,26 @@ func (app *Application) seedAllianceUniverse(ctx context.Context, allowance *fet
 // drainCorporationPass fills up to limit due corporation records.
 // Callers hold the organization lock (the cycle wrappers above,
 // the urgent drain).
+func drainOrgPass(ctx context.Context, kind string, ids []int64, err error, drainOne func(int64) (bool, bool)) (drained int, limited bool) {
+	if err != nil {
+		logging.Errorf("worker: %s records: list drains: %v", kind, err)
+		return 0, false
+	}
+	for _, id := range ids {
+		if ctx.Err() != nil {
+			break
+		}
+		settled, ltd := drainOne(id)
+		if ltd {
+			return drained, true
+		}
+		if settled {
+			drained++
+		}
+	}
+	return drained, false
+}
+
 func (app *Application) drainCorporationPass(ctx context.Context, allowance *fetchBudget, limit int, now time.Time) (drained int, limited bool) {
 	ids, err := app.queries.ListCorporationDrains(ctx, db.ListCorporationDrainsParams{
 		TypingPriority: wantTyping,
@@ -94,23 +114,9 @@ func (app *Application) drainCorporationPass(ctx context.Context, allowance *fet
 		TypingLimit:    int64(app.typingSlice()),
 		DrainLimit:     int64(limit),
 	})
-	if err != nil {
-		logging.Errorf("worker: corporation records: list drains: %v", err)
-		return 0, false
-	}
-	for _, id := range ids {
-		if ctx.Err() != nil {
-			break
-		}
-		settled, ltd := app.drainCorporationRecord(ctx, id, allowance, now)
-		if ltd {
-			return drained, true
-		}
-		if settled {
-			drained++
-		}
-	}
-	return drained, false
+	return drainOrgPass(ctx, "corporation", ids, err, func(id int64) (bool, bool) {
+		return app.drainCorporationRecord(ctx, id, allowance, now)
+	})
 }
 
 // drainAlliancePass is drainCorporationPass for alliances.
@@ -124,23 +130,9 @@ func (app *Application) drainAlliancePass(ctx context.Context, allowance *fetchB
 		TypingLimit:    int64(app.typingSlice()),
 		DrainLimit:     int64(limit),
 	})
-	if err != nil {
-		logging.Errorf("worker: alliance records: list drains: %v", err)
-		return 0, false
-	}
-	for _, id := range ids {
-		if ctx.Err() != nil {
-			break
-		}
-		settled, ltd := app.drainAllianceRecord(ctx, id, allowance, now)
-		if ltd {
-			return drained, true
-		}
-		if settled {
-			drained++
-		}
-	}
-	return drained, false
+	return drainOrgPass(ctx, "alliance", ids, err, func(id int64) (bool, bool) {
+		return app.drainAllianceRecord(ctx, id, allowance, now)
+	})
 }
 
 // drainCorporationRecord assembles and stores one corporation's

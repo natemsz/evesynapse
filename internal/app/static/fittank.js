@@ -363,13 +363,7 @@ var FitTank = (function () {
         root.appendChild(tc);
       }
     }
-    var xStep = timeStep(end);
-    for (var s = 0; s <= end + 1e-9; s += xStep) {
-      var last = s + xStep > end + 1e-9;
-      var tx = svg("text", { x: X(s), y: H - 10, "class": "fit-range-tick", "text-anchor": s === 0 ? "start" : (last ? "end" : "middle") });
-      tx.textContent = s === 0 ? "0 s" : secs(s);
-      root.appendChild(tx);
-    }
+    C.drawTimeAxis(root, end, X, H);
     // Stacked areas: each layer's band runs from the layers under it
     // to its own top.
     var under = new Array(n).fill(0);
@@ -392,10 +386,6 @@ var FitTank = (function () {
     if (data.capDryAt > 0 && data.capDryAt <= end) {
       root.appendChild(svg("line", { x1: X(data.capDryAt), x2: X(data.capDryAt), y1: T, y2: H - B, "class": "fit-ramp-full fit-cap-dry" }));
     }
-    var cross = svg("line", { y1: T, y2: H - B, "class": "fit-range-cross" });
-    root.appendChild(cross);
-    var hit = svg("rect", { x: L, y: T, width: W - L - R, height: H - T - B, "class": "fit-range-hit" });
-    root.appendChild(hit);
     function place(i) {
       var x = X(data.t[i]);
       cross.setAttribute("x1", x);
@@ -419,17 +409,11 @@ var FitTank = (function () {
       }
     }
     function move(i) { at = i; place(i); }
-    hit.addEventListener("pointermove", function (ev) {
-      var box = root.getBoundingClientRect();
-      var px = (ev.clientX - box.left) / box.width * W;
-      var t = (px - L) / (W - L - R) * end;
-      move(Math.max(0, Math.min(n - 1, Math.round(t / end * (n - 1)))));
-    });
-    root.addEventListener("keydown", function (ev) {
-      if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
-        ev.preventDefault();
-        move(Math.max(0, Math.min(n - 1, at + (ev.key === "ArrowRight" ? 1 : -1))));
-      }
+    var cross = C.bindScrubber(root, {
+      W: W, L: L, R: R, T: T, B: B, H: H, end: end, count: n,
+      getAt: function () { return at; },
+      onMove: move,
+      indexFor: function (t) { return Math.max(0, Math.min(n - 1, Math.round(t / end * (n - 1)))); }
     });
     plot.appendChild(root);
     place(Math.min(at, n - 1));

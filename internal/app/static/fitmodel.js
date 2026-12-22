@@ -134,6 +134,42 @@ var FitChart = (function () {
     });
   }
 
+  // drawTimeAxis appends evenly spaced time ticks along the bottom of
+  // an SVG plot using timeStep and secs.
+  function drawTimeAxis(root, end, X, H) {
+    var xStep = timeStep(end);
+    for (var s = 0; s <= end + 1e-9; s += xStep) {
+      var last = s + xStep > end + 1e-9;
+      var tx = svg("text", { x: X(s), y: H - 10, "class": "fit-range-tick", "text-anchor": s === 0 ? "start" : (last ? "end" : "middle") });
+      tx.textContent = s === 0 ? "0 s" : secs(s);
+      root.appendChild(tx);
+    }
+  }
+
+  // bindScrubber appends the vertical crosshair and pointer hit rect
+  // to an SVG plot and wires pointer scrubbing plus Left/Right arrow
+  // navigation. Returns the crosshair line element.
+  function bindScrubber(root, opts) {
+    var cross = svg("line", { y1: opts.T, y2: opts.H - opts.B, "class": "fit-range-cross" });
+    root.appendChild(cross);
+    var hit = svg("rect", { x: opts.L, y: opts.T, width: opts.W - opts.L - opts.R, height: opts.H - opts.T - opts.B, "class": "fit-range-hit" });
+    root.appendChild(hit);
+    hit.addEventListener("pointermove", function (ev) {
+      var box = root.getBoundingClientRect();
+      var px = (ev.clientX - box.left) / box.width * opts.W;
+      var xVal = (px - opts.L) / (opts.W - opts.L - opts.R) * opts.end;
+      opts.onMove(opts.indexFor(xVal));
+    });
+    root.addEventListener("keydown", function (ev) {
+      if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
+        ev.preventDefault();
+        var delta = ev.key === "ArrowRight" ? 1 : -1;
+        opts.onMove(Math.max(0, Math.min(opts.count - 1, opts.getAt() + delta)));
+      }
+    });
+    return cross;
+  }
+
   return {
     SVGNS: SVGNS,
     el: el,
@@ -145,7 +181,9 @@ var FitChart = (function () {
     outside: outside,
     readData: readData,
     createPopover: createPopover,
-    bindTriggers: bindTriggers
+    bindTriggers: bindTriggers,
+    drawTimeAxis: drawTimeAxis,
+    bindScrubber: bindScrubber
   };
 })();
 if (typeof window !== "undefined") window.FitChart = FitChart;

@@ -28,29 +28,14 @@
   </div>
 </section>
 
-{{if .Activity}}
-<div class="l-tiles pl-tiles">
-  <div class="l-stat"><span class="l-stat-label">Jumps (24h)</span><span class="l-stat-value">{{.Activity.Jumps24h}}</span><span class="l-stat-sub">{{.Activity.Jumps1h}} last hour · {{.Activity.JumpsDay}}/day</span></div>
-  <div class="l-stat"><span class="l-stat-label">Ship kills (24h)</span><span class="l-stat-value">{{.Activity.ShipKills24h}}</span><span class="l-stat-sub">{{.Activity.ShipKills1h}} last hour · {{.Activity.ShipKillsDay}}/day</span></div>
-  <div class="l-stat"><span class="l-stat-label">Pod kills (24h)</span><span class="l-stat-value">{{.Activity.PodKills24h}}</span><span class="l-stat-sub">{{.Activity.PodKills1h}} last hour · {{.Activity.PodKillsDay}}/day</span></div>
-  <div class="l-stat"><span class="l-stat-label">NPC kills (24h)</span><span class="l-stat-value">{{.Activity.NPCKills24h}}</span><span class="l-stat-sub">{{.Activity.NPCKills1h}} last hour · {{.Activity.NPCKillsDay}}/day</span></div>
-</div>
-{{end}}
+{{with .Activity}}{{template "place-activity-tiles" .}}{{end}}
 
 <div class="l-grid">
   <section class="l-panel{{if .Sov}} s7{{else}} s12{{end}}">
     <h3>Activity</h3>
     {{with .Activity}}
     <div class="tw" role="region" aria-label="Region activity" tabindex="0">
-      <table class="pl-activity">
-        <thead><tr><th></th><th>Last hour</th><th>Last 24 hours</th><th>{{.AvgLabel}}</th></tr></thead>
-        <tbody>
-          <tr><th>Ship kills</th><td>{{.ShipKills1h}}</td><td>{{.ShipKills24h}}</td><td>{{.ShipKillsDay}}</td></tr>
-          <tr><th>Pod kills</th><td>{{.PodKills1h}}</td><td>{{.PodKills24h}}</td><td>{{.PodKillsDay}}</td></tr>
-          <tr><th>NPC kills</th><td>{{.NPCKills1h}}</td><td>{{.NPCKills24h}}</td><td>{{.NPCKillsDay}}</td></tr>
-          <tr><th>Jumps</th><td>{{.Jumps1h}}</td><td>{{.Jumps24h}}</td><td>{{.JumpsDay}}</td></tr>
-        </tbody>
-      </table>
+      {{template "place-activity-table" .}}
     </div>
     {{else}}
     <p class="pl-empty">No activity data collected yet.</p>

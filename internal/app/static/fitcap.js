@@ -105,13 +105,7 @@ var FitCap = (function () {
       ty.textContent = v + "%";
       root.appendChild(ty);
     }
-    var xStep = timeStep(data.end);
-    for (var s = 0; s <= data.end + 1e-9; s += xStep) {
-      var last = s + xStep > data.end + 1e-9;
-      var tx = svg("text", { x: X(s), y: H - 10, "class": "fit-range-tick", "text-anchor": s === 0 ? "start" : (last ? "end" : "middle") });
-      tx.textContent = s === 0 ? "0 s" : secs(s);
-      root.appendChild(tx);
-    }
+    C.drawTimeAxis(root, data.end, X, H);
     // The band: each slice's highest level left to right, then its
     // lowest back, so the swing of cycling modules reads as a width.
     var top = [], bottom = [];
@@ -124,10 +118,6 @@ var FitCap = (function () {
     if (!r.stable && r.dryAt > 0) {
       root.appendChild(svg("line", { x1: X(r.dryAt), x2: X(r.dryAt), y1: T, y2: H - B, "class": "fit-ramp-full fit-cap-dry" }));
     }
-    var cross = svg("line", { y1: T, y2: H - B, "class": "fit-range-cross" });
-    root.appendChild(cross);
-    var hit = svg("rect", { x: L, y: T, width: W - L - R, height: H - T - B, "class": "fit-range-hit" });
-    root.appendChild(hit);
     function place(i) {
       var x = X(data.t[i]);
       cross.setAttribute("x1", x);
@@ -140,17 +130,11 @@ var FitCap = (function () {
       readout.appendChild(item);
     }
     function move(i) { at = i; place(i); }
-    hit.addEventListener("pointermove", function (ev) {
-      var box = root.getBoundingClientRect();
-      var px = (ev.clientX - box.left) / box.width * W;
-      var t = (px - L) / (W - L - R) * data.end;
-      move(Math.max(0, Math.min(n - 1, Math.round(t / data.end * n) - 1)));
-    });
-    root.addEventListener("keydown", function (ev) {
-      if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
-        ev.preventDefault();
-        move(Math.max(0, Math.min(n - 1, at + (ev.key === "ArrowRight" ? 1 : -1))));
-      }
+    var cross = C.bindScrubber(root, {
+      W: W, L: L, R: R, T: T, B: B, H: H, end: data.end, count: n,
+      getAt: function () { return at; },
+      onMove: move,
+      indexFor: function (t) { return Math.max(0, Math.min(n - 1, Math.round(t / data.end * n) - 1)); }
     });
     plot.appendChild(root);
     place(Math.min(at, n - 1));

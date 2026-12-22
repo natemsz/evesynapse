@@ -388,69 +388,8 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 	}
 
 	global := false
-	var sel *assetDirEntry
-	switch {
-	case canCD != nil:
-		sel = entries[canPlace]
-	case shipCD != nil && st.loc == "":
-		sel = entries[shipPlace]
-	case itemCD != nil && st.loc == "":
-		sel = entries[itemPlace]
-	case st.loc == "all":
-		global = true
-	case st.loc != "":
-		if id, err := strconv.ParseInt(st.loc, 10, 64); err == nil {
-			sel = entries[id]
-		}
-		if sel == nil {
-			global = true // an unknown place falls back to the global view
-		}
-	default:
-		for i := range directory {
-			if !directory[i].All {
-				sel = &directory[i]
-				break
-			}
-		}
-		if sel == nil {
-			global = true
-		}
-	}
-	for i := range directory {
-		directory[i].Selected = (global && directory[i].All) || (sel != nil && directory[i].LocationID == sel.LocationID && !directory[i].All)
-	}
-
-	m := &assetMatrix{
-		Global:    global,
-		Sort:      st.sort,
-		SortDir:   st.dir,
-		SortHrefs: buildAssetSortHrefs(st),
-	}
-
-	m.ListHref = st.href(map[string]string{"loc": "", "can": "", "ship": "", "item": "", "q": ""})
-
-	locFilter := int64(0)
-	if sel != nil {
-		locFilter = sel.LocationID
-		m.Title = sel.Title
-		m.CrumbLoc = sel.Title
-		m.Loc = sel.Loc
-		m.SecKnown, m.SecText, m.SecTier, m.Region = sel.SecKnown, sel.SecText, sel.SecTier, sel.Region
-		m.Stacks, m.Unpriced = sel.Stacks, sel.Unpriced
-		m.VolumeText = assetVolume(sel.volume)
-		if sel.HasValue {
-			m.ValueText = assetISK(sel.Value)
-		}
-	} else if globalEntry != nil {
-		m.Title = "All Locations"
-		m.CrumbLoc = "All Locations"
-		m.Loc = globalEntry.Loc
-		m.Stacks, m.Unpriced = globalEntry.Stacks, globalEntry.Unpriced
-		m.VolumeText = assetVolume(globalEntry.volume)
-		if globalEntry.HasValue {
-			m.ValueText = assetISK(globalEntry.Value)
-		}
-	}
+	m, sel, locFilter := initAssetMatrixSelection(st, directory, entries, globalEntry, canCD != nil, canPlace, shipCD != nil, shipPlace, itemCD != nil, itemPlace)
+	global = m.Global
 
 	showOwner := len(datas) > 1
 	var cands []assetRowCand
@@ -1409,6 +1348,72 @@ func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetChar
 // LIMIT, without unmarshaling snapshots or pricing items on render.
 // Only opening a ship inspector loads that one ship owner's snapshot
 // and prices the items inside that ship.
+func initAssetMatrixSelection(st assetPageState, directory []assetDirEntry, entries map[int64]*assetDirEntry, globalEntry *assetDirEntry, hasCan bool, canPlace int64, hasShip bool, shipPlace int64, hasItem bool, itemPlace int64) (*assetMatrix, *assetDirEntry, int64) {
+	global := false
+	var sel *assetDirEntry
+	switch {
+	case hasCan:
+		sel = entries[canPlace]
+	case hasShip && st.loc == "":
+		sel = entries[shipPlace]
+	case hasItem && st.loc == "":
+		sel = entries[itemPlace]
+	case st.loc == "all":
+		global = true
+	case st.loc != "":
+		if id, err := strconv.ParseInt(st.loc, 10, 64); err == nil {
+			sel = entries[id]
+		}
+		if sel == nil {
+			global = true // an unknown place falls back to the global view
+		}
+	default:
+		for i := range directory {
+			if !directory[i].All {
+				sel = &directory[i]
+				break
+			}
+		}
+		if sel == nil {
+			global = true
+		}
+	}
+	for i := range directory {
+		directory[i].Selected = (global && directory[i].All) || (sel != nil && directory[i].LocationID == sel.LocationID && !directory[i].All)
+	}
+
+	m := &assetMatrix{
+		Global:    global,
+		Sort:      st.sort,
+		SortDir:   st.dir,
+		SortHrefs: buildAssetSortHrefs(st),
+		ListHref:  st.href(map[string]string{"loc": "", "can": "", "ship": "", "item": "", "q": ""}),
+	}
+	locFilter := int64(0)
+	if sel != nil {
+		locFilter = sel.LocationID
+		m.Title = sel.Title
+		m.CrumbLoc = sel.Title
+		m.Loc = sel.Loc
+		m.SecKnown, m.SecText, m.SecTier, m.Region = sel.SecKnown, sel.SecText, sel.SecTier, sel.Region
+		m.Stacks, m.Unpriced = sel.Stacks, sel.Unpriced
+		m.VolumeText = assetVolume(sel.volume)
+		if sel.HasValue {
+			m.ValueText = assetISK(sel.Value)
+		}
+	} else if globalEntry != nil {
+		m.Title = "All Locations"
+		m.CrumbLoc = "All Locations"
+		m.Loc = globalEntry.Loc
+		m.Stacks, m.Unpriced = globalEntry.Stacks, globalEntry.Unpriced
+		m.VolumeText = assetVolume(globalEntry.volume)
+		if globalEntry.HasValue {
+			m.ValueText = assetISK(globalEntry.Value)
+		}
+	}
+	return m, sel, locFilter
+}
+
 func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID int64, chars []db.Character, st assetPageState, directory []assetDirEntry) *assetMatrix {
 	charIDs := make([]int64, 0, len(chars))
 	charByID := make(map[int64]db.Character, len(chars))
@@ -1459,69 +1464,8 @@ func (app *Application) buildAssetMatrixFromStore(ctx context.Context, userID in
 		}
 	}
 
-	global := false
-	var sel *assetDirEntry
-	switch {
-	case canRow != nil:
-		sel = entries[canPlace]
-	case shipRow != nil && st.loc == "":
-		sel = entries[shipPlace]
-	case itemRow != nil && st.loc == "":
-		sel = entries[itemPlace]
-	case st.loc == "all":
-		global = true
-	case st.loc != "":
-		if id, err := strconv.ParseInt(st.loc, 10, 64); err == nil {
-			sel = entries[id]
-		}
-		if sel == nil {
-			global = true
-		}
-	default:
-		for i := range directory {
-			if !directory[i].All {
-				sel = &directory[i]
-				break
-			}
-		}
-		if sel == nil {
-			global = true
-		}
-	}
-	for i := range directory {
-		directory[i].Selected = (global && directory[i].All) || (sel != nil && directory[i].LocationID == sel.LocationID && !directory[i].All)
-	}
-
-	m := &assetMatrix{
-		Global:    global,
-		Sort:      st.sort,
-		SortDir:   st.dir,
-		SortHrefs: buildAssetSortHrefs(st),
-		ListHref:  st.href(map[string]string{"loc": "", "can": "", "ship": "", "item": "", "q": ""}),
-	}
-
-	locFilter := int64(0)
-	if sel != nil {
-		locFilter = sel.LocationID
-		m.Title = sel.Title
-		m.CrumbLoc = sel.Title
-		m.Loc = sel.Loc
-		m.SecKnown, m.SecText, m.SecTier, m.Region = sel.SecKnown, sel.SecText, sel.SecTier, sel.Region
-		m.Stacks, m.Unpriced = sel.Stacks, sel.Unpriced
-		m.VolumeText = assetVolume(sel.volume)
-		if sel.HasValue {
-			m.ValueText = assetISK(sel.Value)
-		}
-	} else if globalEntry != nil {
-		m.Title = "All Locations"
-		m.CrumbLoc = "All Locations"
-		m.Loc = globalEntry.Loc
-		m.Stacks, m.Unpriced = globalEntry.Stacks, globalEntry.Unpriced
-		m.VolumeText = assetVolume(globalEntry.volume)
-		if globalEntry.HasValue {
-			m.ValueText = assetISK(globalEntry.Value)
-		}
-	}
+	m, sel, locFilter := initAssetMatrixSelection(st, directory, entries, globalEntry, canRow != nil, canPlace, shipRow != nil, shipPlace, itemRow != nil, itemPlace)
+	global := m.Global
 
 	canID := int64(0)
 	if canRow != nil {

@@ -1034,9 +1034,12 @@ tbody tr[data-row-sel] { cursor: pointer; }
 }
 
 /* Ranked and data tables share one card frame on narrow widths. Each
-   table promotes its own key figure via .card-figure or order. */
+   table promotes its own key figure via .card-figure or order, and
+   secondary stat cells sit in clean recessed two-column tiles so
+   every figure aligns uniformly instead of floating in open space. */
 #main-content :is(.l-cards, .market-cards).cards-on > tbody > tr:not([hidden]) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
   padding: var(--space-3);
   margin-bottom: var(--space-2);
   border: 1px solid var(--glass-edge);
@@ -1048,8 +1051,17 @@ tbody tr[data-row-sel] { cursor: pointer; }
   padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--hairline);
 }
+#main-content :is(.l-cards, .market-cards).cards-on > tbody > tr > td:not(.card-title):not(.card-figure):not(.card-ctl):not(:first-child) {
+  text-align: left;
+  align-content: start;
+  padding: var(--space-2) 0.55rem;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--row-alt) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--hairline) 75%, transparent);
+}
 #main-content :is(.l-cards, .market-cards).cards-on > tbody > tr > td.num:not(.card-figure):not(:first-child) {
   grid-column: auto;
+  text-align: left;
 }
 :is(.l-chips, .market-chips) .fchip {
   display: inline-flex; align-items: center; gap: var(--space-2);

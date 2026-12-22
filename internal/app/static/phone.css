@@ -241,31 +241,37 @@
     border-radius: var(--r-lg) var(--r-lg) 0 0;
     box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
     opacity: 0;
-    transition-property: opacity, transform, display, overlay;
-    transition-duration: 210ms;
-    transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+    transition-property: transform, opacity, display, overlay;
+    transition-duration: 240ms;
+    transition-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1);
     transition-behavior: allow-discrete;
   }
   #main-content .as-sheet:not([popover]):not(.open),
   #main-content [popover].as-sheet:not(:popover-open) { display: none; }
-  .as-sheet.open, .as-sheet.sheet-dragging { will-change: transform, opacity; }
+  .as-sheet.open, .as-sheet.sheet-dragging { will-change: transform; }
   .as-sheet.sheet-dragging { transition: none; }
-  .as-sheet[data-closing] { pointer-events: none; }
   .as-sheet > :is(.sheet-head, .sheet-foot) { flex: 1 1 100%; }
-  :is(.as-sheet.open, [popover].as-sheet:popover-open):where(:not([data-closing])) {
+  :is(.as-sheet.open, [popover].as-sheet:popover-open) {
     display: block;
     opacity: 1;
     @starting-style { opacity: 0; }
   }
   @media (prefers-reduced-motion: no-preference) {
     .as-sheet { transform: translate3d(0, 100%, 0); }
-    :is(.as-sheet.open, [popover].as-sheet:popover-open):where(:not([data-closing])) {
+    :is(.as-sheet.open, [popover].as-sheet:popover-open):not([data-closing]) {
       transform: translate3d(0, 0, 0);
       @starting-style { transform: translate3d(0, 100%, 0); }
     }
-    .as-sheet[data-closing] {
-      opacity: 0;
+    :is(.as-sheet.open, [popover].as-sheet:popover-open)[data-closing] {
+      pointer-events: none;
+      opacity: 1;
       transform: translate3d(0, 100%, 0);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :is(.as-sheet.open, [popover].as-sheet:popover-open)[data-closing] {
+      pointer-events: none;
+      opacity: 0;
     }
   }
   :is(.as-sheet.open, [popover].as-sheet:popover-open) > .sheet-head {
@@ -322,6 +328,7 @@
   }
   [popover].as-sheet[data-closing]::backdrop {
     background-color: rgba(0, 0, 0, 0);
+    pointer-events: none;
   }
   .sheet-backdrop:not([hidden]) {
     display: block;
@@ -350,6 +357,28 @@
   .l-filterbar .filter-fields > label.tr-kind:has(select) { display: flex; }
   .l-filterbar:has(> .as-sheet) > button[type="submit"] { display: none; }
   .l-filterbar-actions { margin-left: 0; }
+  /* When every control in a filter bar moved into its phone sheet,
+     drop the empty hero panel box so the Filters button stands on
+     its own as a clean full-width action bar instead of floating
+     inside an empty framed container. */
+  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > .cs-primary, > label)) {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .l-filterbar.l-focus:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > .cs-primary, > label))::before {
+    display: none;
+  }
+  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > .cs-primary, > label)) > .l-filterbar-actions,
+  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > .cs-primary, > label)) > .filter-toggle {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > .cs-primary, > label)) > .l-filterbar-actions > .filter-toggle {
+    flex: 1 1 100%;
+    min-height: var(--tap);
+  }
 
   .btn.filter-toggle {
     align-items: center; justify-content: center; gap: var(--space-2);

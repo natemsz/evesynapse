@@ -629,9 +629,9 @@ td.mt-reqs { max-width: 12rem; }
     background: var(--surface-inset);
     border: 1px solid var(--box-edge);
     border-radius: var(--r-md);
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-2) 0.55rem;
     min-height: 3.5rem;
-    gap: var(--space-2);
+    gap: 0.35rem;
     transition: border-color 140ms ease, background-color 140ms ease;
   }
   .mb-tree > ul > .mb-node.mb-cat:is(.open, .chosen) > .mb-row {
@@ -641,7 +641,12 @@ td.mt-reqs { max-width: 12rem; }
   .mb-tree > ul > .mb-node.mb-cat > .mb-row > a {
     padding: 0;
     gap: var(--space-2);
-    line-height: 1.25;
+    font-size: var(--fs-xs);
+    line-height: 1.2;
+  }
+  .mb-tree > ul > .mb-node.mb-cat > .mb-row .market-group-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .mb-tree > ul > .mb-node.mb-cat > .mb-row > a:hover { background: none; }
   .mb-tree > ul > .mb-node.mb-cat > .mb-row .market-group-icon {
@@ -686,6 +691,11 @@ td.mt-reqs { max-width: 12rem; }
 /* The row above the browser: the search form takes whatever
    width is left; the trades filter rides at its right end. */
 .mb-toprow { display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; }
+@container page (width < 45rem) {
+  /* Hide the daily-volume filter on narrow phone widths while browsing
+     categories so the top of Market stays a clean Search + Region bar. */
+  .mb-toprow .mb-filters { display: none; }
+}
 .mb-searchform { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 18rem; min-width: 0; }
 .mb-searchform .searchwrap { flex: 1 1 auto; min-width: 0; }
 .mb-searchform .searchwrap > input { width: 100%; }

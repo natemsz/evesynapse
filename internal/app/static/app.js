@@ -1104,40 +1104,43 @@
       done();
     };
     sheet.addEventListener("transitionend", sheet._closeEnd);
-    sheet._closeTimer = setTimeout(done, 240);
+    sheet._closeTimer = setTimeout(done, 270);
   }
 
   function bindSheetSwipe(sheet, head) {
     if (head._sheetSwipe) return;
     head._sheetSwipe = true;
-    var startY = 0, lastY = 0, startAt = 0, dragging = false, rafId = 0, pendingDy = 0;
+    var startY = null, lastY = 0, startAt = 0, rafId = 0, pendingDy = 0;
     function applyDrag() {
       rafId = 0;
-      if (!dragging) return;
+      if (startY === null) return;
       sheet.style.transform = "translate3d(0, " + pendingDy + "px, 0)";
     }
-    head.addEventListener("touchstart", function (ev) {
-      if (!sheet.classList.contains("open") || sheet.hasAttribute("data-closing") || ev.touches.length !== 1) return;
+    head.addEventListener("pointerdown", function (ev) {
+      if (ev.pointerType === "mouse" || !sheet.classList.contains("open") || sheet.hasAttribute("data-closing")) return;
       if (ev.target && ev.target.closest && ev.target.closest("button")) return;
-      startY = lastY = ev.touches[0].clientY;
+      startY = lastY = ev.clientY;
       startAt = Date.now();
       pendingDy = 0;
-      dragging = true;
       sheet.classList.add("sheet-dragging");
-    }, { passive: true });
-    head.addEventListener("touchmove", function (ev) {
-      if (!dragging || ev.touches.length !== 1) return;
-      lastY = ev.touches[0].clientY;
+      if (head.setPointerCapture) {
+        try { head.setPointerCapture(ev.pointerId); } catch (_) {}
+      }
+    });
+    head.addEventListener("pointermove", function (ev) {
+      if (startY === null) return;
+      lastY = ev.clientY;
       pendingDy = Math.max(0, lastY - startY);
       if (!rafId) rafId = window.requestAnimationFrame(applyDrag);
-    }, { passive: true });
+    });
     function endDrag() {
-      if (!dragging) return;
-      dragging = false;
-      if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
+      if (startY === null) return;
       var dy = Math.max(0, lastY - startY);
       var dt = Math.max(1, Date.now() - startAt);
-      if (dy > 64 || (dy > 24 && dy / dt > 0.45)) {
+      startY = null;
+      if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
+      var fast = dy > 40 && dt < 250;
+      if (fast || dy > Math.min(sheet.offsetHeight / 3, 110)) {
         sheet.style.transform = "translate3d(0, " + dy + "px, 0)";
         closePhoneSheet(true, false);
       } else {
@@ -1145,8 +1148,8 @@
         sheet.style.transform = "";
       }
     }
-    head.addEventListener("touchend", endDrag, { passive: true });
-    head.addEventListener("touchcancel", endDrag, { passive: true });
+    head.addEventListener("pointerup", endDrag);
+    head.addEventListener("pointercancel", endDrag);
   }
 
   function openPhoneSheet(sheet, opener) {
@@ -1210,18 +1213,8 @@
       bindSheetSwipe(sheet, head);
       sheet.classList.toggle("as-sheet", on);
       if (sheetPopovers) {
-        if (on) sheet.setAttribute("popover", "auto");
+        if (on) sheet.setAttribute("popover", "manual");
         else sheet.removeAttribute("popover");
-        if (!sheet._sheetToggle) {
-          // A light dismiss (tap outside, Escape) closes the
-          // popover on its own; bring the rest of the state along.
-          sheet._sheetToggle = true;
-          sheet.addEventListener("toggle", function (ev) {
-            if (ev.newState === "closed" && !ev.target.matches(":popover-open") && openSheet === ev.target) {
-              closePhoneSheet(false, true);
-            }
-          });
-        }
       }
       if (on) {
         sheet.setAttribute("role", "dialog");
@@ -1242,6 +1235,11 @@
     }
   }
 
+  document.addEventListener("pointerdown", function (ev) {
+    if (!openSheet || openSheet.contains(ev.target)) return;
+    if (ev.target && ev.target.closest && ev.target.closest("[data-sheet-open]")) return;
+    closePhoneSheet(false, false);
+  });
   document.addEventListener("click", function (ev) {
     var el = ev.target && ev.target.closest ? ev.target.closest("[data-sheet-open], [data-sheet-close]") : null;
     if (!el) return;

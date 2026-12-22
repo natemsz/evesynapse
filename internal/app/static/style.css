@@ -5054,7 +5054,7 @@ thead th {
 /* With JS active (boot.js marks html.js before first paint), expandable
    detail rows start collapsed immediately so pages like Home's Fleet
    Overview do not flash 200+ px of open rows before app.js binds them. */
-html.js [data-wmore]:not([data-wmore-ready]) { display: none; }
+html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none; }
 @media (max-width: 45rem) {
   .gn-banner { flex-wrap: wrap; row-gap: 0.3rem; padding-left: 0.65rem; }
   .gn-title { flex-basis: calc(100% - 3rem); order: 3; }

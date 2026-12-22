@@ -111,6 +111,7 @@ func jobOccupiesSlot(state string) bool {
 }
 
 type jobFilter struct {
+	Key   string // its value in the address, "" for all
 	Label string
 	Count int
 	Href  string
@@ -134,6 +135,7 @@ type jobFacility struct {
 	Jobs     int
 	Running  int
 	Ready    int
+	Closed   int // delivered or cancelled
 	CostText string
 	Href     string
 	On       bool
@@ -160,6 +162,11 @@ type jobListRow struct {
 	StateText string
 	Href      string
 	On        bool
+	// The new style's list names a job by what it makes.
+	Name, Icon, EndRaw string
+	Quantity           string // the runs installed
+	Succeeded          string // "3 of 10 succeeded", once delivered
+	Invents            bool   // the blueprint it works from is not the one it makes
 }
 
 type jobInspector struct {
@@ -212,7 +219,11 @@ type jobsQuery struct {
 	state    string
 	facility int64
 	job      int64
-	span     string // the new style's board, jobSpans
+	// The new style's board (industry_jobs_board.go).
+	span   string // jobSpans
+	view   string // "" the timeline, "list" the table
+	text   string // the search
+	pilots string // the pilots unfolded: ids, "all", "none", "" for the page's own choice
 }
 
 func (q jobsQuery) href(mut map[string]string) string {
@@ -231,6 +242,9 @@ func (q jobsQuery) href(mut map[string]string) string {
 		v.Set("job", strconv.FormatInt(q.job, 10))
 	}
 	v.Set("span", q.span)
+	v.Set("view", q.view)
+	v.Set("q", q.text)
+	v.Set("pilots", q.pilots)
 	for k, val := range mut {
 		v.Set(k, val)
 	}
@@ -244,8 +258,8 @@ type scopedJob struct {
 }
 
 // buildJobsView reads the jobs and skills of every character in
-// scope (one stored snapshot each) and shapes the page. boarded lays
-// the open jobs out for the new style instead of the inspector.
+// scope (one stored snapshot each) and shapes the page. boarded shapes
+// it for the new style (industry_jobs_board.go) instead.
 func (app *Application) buildJobsView(ctx context.Context, r *http.Request, characters []db.Character, boarded bool) *jobsView {
 	q := r.URL.Query()
 	jq := jobsQuery{scope: parseCharScope(q.Get("scope"), characters)}
@@ -253,7 +267,9 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 	jq.state = q.Get("state")
 	jq.facility, _ = strconv.ParseInt(q.Get("facility"), 10, 64)
 	jq.job, _ = strconv.ParseInt(q.Get("job"), 10, 64)
-	jq.span = jobSpanKey(q.Get("span"))
+	if boarded {
+		jq.readBoard(q)
+	}
 
 	view := &jobsView{}
 	view.Selector = buildScopeSelector(characters, jq.scope, func(scope string) string {
@@ -367,6 +383,9 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 		case "ready":
 			f.Ready++
 		}
+		if !jobOccupiesSlot(j.state) {
+			f.Closed++
+		}
 	}
 	facCost := map[int64]float64{}
 	for _, j := range all {
@@ -454,10 +473,11 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 		}
 		return ""
 	}
+	matches := app.jobMatcher(ctx, jq.text)
 	actCount, stateCount := map[string]int{}, map[string]int{}
 	facTotal := 0
 	for _, j := range all {
-		if !inFacility(j) {
+		if !inFacility(j) || !matches(j) {
 			continue
 		}
 		facTotal++
@@ -469,21 +489,21 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 		if actCount[t.key] == 0 && jq.activity != t.key {
 			continue
 		}
-		view.Activities = append(view.Activities, jobFilter{Label: t.label, Count: actCount[t.key], Href: jq.href(map[string]string{"activity": t.key, "job": ""}), On: jq.activity == t.key})
+		view.Activities = append(view.Activities, jobFilter{Key: t.key, Label: t.label, Count: actCount[t.key], Href: jq.href(map[string]string{"activity": t.key, "job": ""}), On: jq.activity == t.key})
 	}
 	view.States = append(view.States, jobFilter{Label: "All states", Count: facTotal, Href: jq.href(map[string]string{"state": "", "job": ""}), On: jq.state == ""})
 	for _, t := range jobStateTabs {
 		if stateCount[t.key] == 0 && jq.state != t.key {
 			continue
 		}
-		view.States = append(view.States, jobFilter{Label: t.label, Count: stateCount[t.key], Href: jq.href(map[string]string{"state": t.key, "job": ""}), On: jq.state == t.key})
+		view.States = append(view.States, jobFilter{Key: t.key, Label: t.label, Count: stateCount[t.key], Href: jq.href(map[string]string{"state": t.key, "job": ""}), On: jq.state == t.key})
 	}
 
 	// The list: filtered, running and ready first by end, then the
 	// rest most recently ended first.
 	var picked []scopedJob
 	for _, j := range all {
-		if !inFacility(j) || (jq.activity != "" && activityOf(j.ActivityID) != jq.activity) || (jq.state != "" && j.state != jq.state) {
+		if !inFacility(j) || !matches(j) || (jq.activity != "" && activityOf(j.ActivityID) != jq.activity) || (jq.state != "" && j.state != jq.state) {
 			continue
 		}
 		picked = append(picked, j)
@@ -500,38 +520,50 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 		}
 		return ea.After(eb)
 	})
-	if len(picked) > maxIndustryRows {
-		view.Cut = len(picked) - maxIndustryRows
-		picked = picked[:maxIndustryRows]
-	}
 	stateText := map[string]string{}
 	for _, t := range jobStateTabs {
 		stateText[t.key] = t.label
 	}
 	stateText["active"] = "Running"
 	stateText["ready"] = "Ready"
+	if boarded {
+		view.Board = app.buildJobBoard(ctx, jq, all, picked, scoped, slotMax, slotKnown, stateText, now)
+		if jq.view != jobViewList {
+			return view
+		}
+		if view.Board.Open != nil {
+			jq.job = view.Board.Open.Row.JobID
+		}
+	}
+	if len(picked) > maxIndustryRows {
+		view.Cut = len(picked) - maxIndustryRows
+		picked = picked[:maxIndustryRows]
+	}
 	for _, j := range picked {
 		row := jobListRow{industryJobRow: app.jobRow(ctx, j.IndustryJob), JobID: j.JobID, State: j.state, StateText: stateText[j.state]}
 		row.Href = jq.href(map[string]string{"job": strconv.FormatInt(j.JobID, 10)})
 		row.On = j.JobID == jq.job
+		if boarded {
+			row.Name, row.Icon, row.EndRaw = row.Product, jobIcon(j.IndustryJob, 64), j.EndDate
+			if row.Name == "" {
+				row.Name = row.Blueprint
+			}
+			row.Quantity = esi.FormatInt(j.Runs)
+			row.Invents = j.ActivityID == 7 || j.ActivityID == 8
+			if j.SuccessfulRuns > 0 || j.Status == "delivered" {
+				row.Succeeded = esi.FormatInt(j.SuccessfulRuns) + " of " + row.Quantity + " succeeded"
+			}
+		}
 		view.Rows = append(view.Rows, row)
+	}
+	if boarded {
+		return view
 	}
 
 	// The list's title names the facility and filters in play.
 	view.ListTitle = "Jobs"
 	if f := byFac[jq.facility]; f != nil && jq.facility != 0 {
 		view.ListTitle = "Jobs at " + f.Title
-	}
-
-	if boarded {
-		at := make([]scopedJob, 0, len(all))
-		for _, j := range all {
-			if inFacility(j) {
-				at = append(at, j)
-			}
-		}
-		view.Board = app.buildJobBoard(ctx, jq, at, scoped, slotMax, slotKnown, stateText, now)
-		return view
 	}
 
 	// The inspector.

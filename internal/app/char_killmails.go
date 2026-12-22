@@ -171,7 +171,7 @@ func (app *Application) handleKillmails(w http.ResponseWriter, r *http.Request) 
 	}
 
 	viewer := killmailViewer{characterID: active.CharacterID}
-	view.Rows, view.olderCursor = app.killmailUnionRows(ctx, viewer, refs, beforeTime, beforeID)
+	view.Rows, view.olderCursor = app.killmailUnionRows(ctx, viewer, refs, maxKillmailsShown, beforeTime, beforeID)
 	ids := make([]int64, 0, len(view.Rows))
 	for _, row := range view.Rows {
 		ids = append(ids, row.KillmailID)
@@ -432,7 +432,7 @@ func parseKillmailCursor(q url.Values) (beforeTime time.Time, beforeID int64, cu
 // killmailUnionRows builds the killmail pages' row list: the
 // ESI recent list's rows, in the list's own order, unioned with
 // the killboard's public kills for the same entity, newest
-// first, capped at the page's size. A kill both sources know
+// first, capped at limit. A kill both sources know
 // appears once, as the ESI ref's row: the recent list's entry
 // keeps its place and its stored detail. Board-only kills are
 // kills the recent list cannot show: participations without the
@@ -445,7 +445,7 @@ func parseKillmailCursor(q url.Values) (beforeTime time.Time, beforeID int64, cu
 // skipping or repeating a board row. Callers pass no refs on a
 // cursored request: the recent list is a newest-window snapshot,
 // so later pages are board rows only.
-func (app *Application) killmailUnionRows(ctx context.Context, viewer killmailViewer, refs []esi.KillmailRef, beforeTime time.Time, beforeID int64) ([]killmailRow, string) {
+func (app *Application) killmailUnionRows(ctx context.Context, viewer killmailViewer, refs []esi.KillmailRef, limit int, beforeTime time.Time, beforeID int64) ([]killmailRow, string) {
 	var board []db.Kill
 	var err error
 	// The board's kills for the entity inside the cursor's
@@ -453,11 +453,11 @@ func (app *Application) killmailUnionRows(ctx context.Context, viewer killmailVi
 	switch {
 	case viewer.characterID > 0:
 		board, err = app.queries.ListKillsByEntityFeed(ctx, db.ListKillsByEntityFeedParams{
-			Kind: "character", EntityID: viewer.characterID, BeforeTime: beforeTime, BeforeID: beforeID, MaxRows: maxKillmailsShown,
+			Kind: "character", EntityID: viewer.characterID, BeforeTime: beforeTime, BeforeID: beforeID, MaxRows: int64(limit),
 		})
 	case viewer.corporationID > 0:
 		board, err = app.queries.ListKillsByEntityFeed(ctx, db.ListKillsByEntityFeedParams{
-			Kind: "corporation", EntityID: viewer.corporationID, BeforeTime: beforeTime, BeforeID: beforeID, MaxRows: maxKillmailsShown,
+			Kind: "corporation", EntityID: viewer.corporationID, BeforeTime: beforeTime, BeforeID: beforeID, MaxRows: int64(limit),
 		})
 	}
 	if err != nil {
@@ -517,14 +517,14 @@ func (app *Application) killmailUnionRows(ctx context.Context, viewer killmailVi
 		copy(eff[pos+1:], eff[pos:])
 		eff[pos] = at
 	}
-	if len(rows) > maxKillmailsShown {
-		rows = rows[:maxKillmailsShown]
+	if len(rows) > limit {
+		rows = rows[:limit]
 	}
 	// The next page's cursor: the oldest board kill this page
 	// shows. It exists only while the board filled its side; a
 	// short board page is the end of the entity's history.
 	next := ""
-	if len(board) >= maxKillmailsShown {
+	if len(board) >= limit {
 		onPage := make(map[int64]bool, len(rows))
 		for _, row := range rows {
 			onPage[row.KillmailID] = true

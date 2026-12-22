@@ -625,6 +625,19 @@ body:has(main .suggest:not([hidden])) main {
 .fit-charge-opt.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .fit-charge-unload { color: var(--muted); display: block; justify-self: start; }
 
+/* The offer to try the new style (ui_style.go, style_parts.html):
+   one line at the top of a page, shown once per account. */
+.style-offer {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1.5rem;
+  margin: 0 0 var(--space-3); padding: 0.7rem var(--space-4);
+  border: 1px solid var(--box-edge); border-left: 3px solid var(--accent); border-radius: var(--r-md); background: var(--surface-inset);
+}
+.style-offer p { flex: 1 1 24rem; margin: 0; font-size: var(--fs-sm); }
+.style-offer strong { color: var(--text-bright); }
+.style-offer form { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; }
+.style-offer .btn { margin: 0; }
+.style-row { margin: 0; }
+
 /* --- The first-run notification prompt --------------------------------
    A small card that drops down from the bell (base.html renders it
    right after the bell, positioned against the sticky header: top
@@ -1019,7 +1032,12 @@ html[data-scheme] .pchart .chart-volbar { fill: var(--sch-end); }
 .current-badge { font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-xs); letter-spacing: .12em; text-transform: uppercase; padding: .18rem .5rem; border-radius: var(--r-xs); border: 1px solid var(--sch-accent, var(--accent)); color: var(--sch-hi, #ffd27a); visibility: hidden; }
 .current .current-badge { visibility: visible; }
 .tier-seg { display: inline-flex; border: 1px solid rgba(255,255,255,.16); border-radius: var(--r-sm); overflow: hidden; flex: 0 0 auto; }
-.tier-seg button { appearance: none; border: 0; background: rgba(255,255,255,.04); color: inherit; font: inherit; font-size: var(--fs-xs); padding: .42rem .8rem; cursor: pointer; min-height: 0; text-transform: uppercase; letter-spacing: .06em; }
+/* Whole on its own: settings.js leaves class="" on a button that was
+   picked before, and the site's rules for class-less buttons (hover
+   included) stop applying to it. */
+.tier-seg button { appearance: none; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 0; background: rgba(255,255,255,.04); color: inherit; font: inherit; font-size: var(--fs-xs); line-height: 1.2; padding: .42rem .8rem; cursor: pointer; min-height: 0; text-transform: uppercase; letter-spacing: .06em; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.tier-seg button:not(.on, :disabled):hover { background: color-mix(in srgb, var(--sch-accent, var(--accent)) 24%, transparent); color: var(--text-bright); }
+.tier-seg button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .tier-seg button + button { border-left: 1px solid rgba(255,255,255,.12); }
 .tier-seg button.on { background: var(--sch-accent, var(--accent)); color: #fff; }
 .tier-seg button:disabled { opacity: .38; cursor: not-allowed; }

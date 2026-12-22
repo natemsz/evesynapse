@@ -209,6 +209,12 @@ html:not(.js) .subnav a { flex: none; }
 }
 .subnav .subtab-note { margin-left: auto; }
 .l-subtab-note-fallback { display: none; }
+/* Below this width the note crowds the tabs into each other, so it
+   steps into the page as it does on a phone. */
+@media (max-width: 1279px) {
+  .subnav .subtab-note { display: none; }
+  .l-subtab-note-fallback { display: block; }
+}
 /* More: tabs that stop fitting fold into this disclosure (app.js);
    its button speaks the row's tab language and takes the active
    treatment when the current page is folded inside it. */

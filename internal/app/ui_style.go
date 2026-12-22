@@ -52,6 +52,7 @@ var styledPages = map[string]string{
 	"orders.html":          "next/orders.html",
 	"industry_jobs.html":   "next/industry_jobs.html",
 	"intel_fw.html":        "next/intel_fw.html",
+	"corporations.html":    "next/corporations.html",
 }
 
 func parseStylePrefs(blob string) stylePrefs {

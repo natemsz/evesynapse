@@ -10,7 +10,7 @@
 <div class="l-page mk-ranked">
 <div class="l-head l-root">
   {{with $s.Selector}}<div class="l-head-pick">{{template "charselectormulti" .}}</div>{{end}}
-  <p class="l-head-sum">Buy in one region, then list or sell immediately in another.</p>
+  {{if not $.StyleNew}}<p class="l-head-sum">Buy in one region, then list or sell immediately in another.</p>{{end}}
   {{if and $s.HasData $s.Rows (not $s.SameRegion)}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">Export CSV</a></div>{{end}}
 </div>
 

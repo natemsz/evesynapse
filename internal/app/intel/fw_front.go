@@ -2,6 +2,7 @@ package intel
 
 import (
 	"sort"
+	"strings"
 
 	"evesynapse/internal/esi"
 )
@@ -50,6 +51,16 @@ func fwClass(id int64) string {
 		return "gal"
 	}
 	return ""
+}
+
+// AttackerShort and OwnerShort are the first word of a militia's name,
+// "Minmatar", for a phone's narrow columns.
+func (r fwSystemRow) AttackerShort() string { return firstWord(r.Attacker) }
+func (r fwSystemRow) OwnerShort() string    { return firstWord(r.Owner) }
+
+func firstWord(s string) string {
+	word, _, _ := strings.Cut(s, " ")
+	return word
 }
 
 // fwFront is one war: the two militias side by side.

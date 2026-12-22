@@ -416,7 +416,7 @@ func TestDemoPilotsNeverSync(t *testing.T) {
 }
 
 func TestDemoSignInAndPagesRender(t *testing.T) {
-	app, _, _ := demoTestApp(t)
+	app, conn, _ := demoTestApp(t)
 
 	// The landing page offers the button, signed out.
 	landing := get(app, nil, "/")
@@ -486,6 +486,38 @@ func TestDemoSignInAndPagesRender(t *testing.T) {
 		// %26 and %3d, and the server reads one garbled parameter.
 		if m := escapedQueryLink.FindString(rec.Body.String()); m != "" {
 			t.Errorf("demo GET %s: link carries an escaped query string: %s", page.path, m)
+		}
+	}
+
+	// The new style's own templates (ui_style.go) are drawn for nobody
+	// else, so a field one of them gets wrong fails here or for a
+	// reader. The search needs a priced contract to draw its figures.
+	if _, err := conn.Exec(`INSERT INTO pub_contracts (contract_id, region_id, type, issuer_id, issuer_corporation_id,
+		title, price, volume, start_location_id, date_issued, date_expired, items_state, last_cycle, first_seen, last_seen,
+		offered_value, offered_cost, priced_lines, total_lines, priced_at)
+		SELECT 7001, 10000002, 'item_exchange', 9001, 9801, 'Priced', 850, 1, 60003760, now(), now() + interval '7 days',
+		'stored', 1, now(), now(), 1200, 1000, 1, 1, now()`); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := postForm(t, app, cookie, "/settings/style", url.Values{"style": {"new"}}); code != http.StatusSeeOther {
+		t.Fatalf("POST /settings/style = %d, want 303", code)
+	}
+	styled := map[string][]string{
+		"contract_search.html": {"/contracts/search/"},
+		"orders.html":          {"/orders/"},
+		"industry_jobs.html":   {"/industry/jobs/", "/industry/jobs/?view=list", "/industry/jobs/?pilots=none"},
+		"intel_fw.html":        {"/intel/fw/"},
+		"corporations.html":    {"/corporations/"},
+	}
+	for page := range styledPages {
+		if len(styled[page]) == 0 {
+			t.Errorf("%s has a new style and no address here", page)
+		}
+		for _, path := range styled[page] {
+			rec := get(app, cookie, path)
+			if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `data-style="new"`) {
+				t.Errorf("%s in the new style = %d at %q, want 200 with data-style", page, rec.Code, path)
+			}
 		}
 	}
 }

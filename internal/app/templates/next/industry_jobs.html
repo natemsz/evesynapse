@@ -2,9 +2,10 @@
 {{define "pagetitle"}}<h1><span class="gt">My Jobs</span></h1>{{end}}
 {{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
 {{/* My Jobs in the new style (ui_style.go, industry_jobs_board.go): the
-     open jobs by pilot and queue against the clock with one job open
-     beside them, then the figures and the full list. Everything is a
-     link, so it works the same with scripts off. */}}
+     figures, then one panel that shows the open jobs by pilot and queue
+     against the clock, or every job in a list, with one job open beside
+     it. The search and filters apply to both. Everything is a link or a
+     form field, so it works the same with scripts off. */}}
 {{define "content"}}
 
 {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
@@ -19,39 +20,89 @@
 {{if .Warming}}<p><small>Still syncing jobs for {{range $i, $n := .Warming}}{{if $i}}, {{end}}{{$n}}{{end}}.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</small></p>{{end}}
 
 {{if .Any}}{{$p := .}}
+<div class="l-tiles nx-strip l-focus">
+  {{range .Tiles}}{{if .Href}}<a class="l-stat{{if .On}} on{{end}}{{if .Tone}} {{.Tone}}{{end}}" href="{{.Href}}">{{else}}<div class="l-stat{{if .Tone}} {{.Tone}}{{end}}">{{end}}
+    <span class="l-stat-label">{{.Label}}</span>
+    <span class="l-stat-value">{{.Value}}</span>
+    <span class="l-stat-sub">{{.Sub}}{{if .Until}}, <span class="countdown" data-finish="{{.Until}}"></span>{{end}}</span>
+  {{if .Href}}</a>{{else}}</div>{{end}}{{end}}
+</div>
+
 {{with .Board}}
 <div class="nx-jobs{{if .Asked}} asked{{end}}">
-<section class="l-panel l-focus nx-board" aria-labelledby="nx-board-h">
-  <div class="nx-h"><h2 id="nx-board-h">Open jobs <span class="nx-dim">{{.Count}}</span></h2>
-    <nav class="l-seg nx-span" aria-label="Time shown">{{range .Spans}}<a href="{{.Href}}"{{if .On}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav></div>
-  {{if gt (len $p.Facilities) 1}}<nav class="nx-facs" aria-label="Facilities">
-    <a class="nx-fac{{if $p.AllOn}} on{{end}}" href="{{$p.AllHref}}"><b>All facilities</b></a>
-    {{range $p.Facilities}}<a class="nx-fac{{if .On}} on{{end}}" href="{{.Href}}"><b>{{.Title}}</b> <span class="nx-sub">{{.Jobs}} {{if eq .Jobs 1}}job{{else}}jobs{{end}}{{if .Running}}, {{.Running}} running{{end}}{{if .Ready}}, {{.Ready}} ready{{end}}, {{.CostText}} ISK</span></a>{{end}}
-  </nav>{{end}}
+<section class="l-panel nx-board" aria-labelledby="nx-board-h">
+  <div class="nx-h"><h2 id="nx-board-h">Jobs</h2>
+    <nav class="seg nx-views" aria-label="View">{{range .Views}}<a href="{{.Href}}"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}} <span class="nx-n">{{.Count}}</span></a>{{end}}</nav>
+    {{if not .List}}<nav class="seg nx-span" aria-label="Time shown">{{range .Spans}}<a href="{{.Href}}"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}</div>
+  <form class="nx-find" method="get" action="/industry/jobs/" role="search" aria-label="Jobs" data-auto-submit>
+    <input type="hidden" name="scope" value="{{.Scope}}">{{if .View}}<input type="hidden" name="view" value="{{.View}}">{{end}}{{if .Span}}<input type="hidden" name="span" value="{{.Span}}">{{end}}
+    <input class="nx-find-q" type="search" name="q" value="{{.Text}}" maxlength="100" placeholder="Item, pilot or facility" aria-label="Search jobs" autocomplete="off">
+    {{template "filter-toggle" "jobs-filters"}}
+    <div class="filter-fields" id="jobs-filters" data-sheet data-sheet-title="Filters" data-sheet-count="{{.Filters}}">
+      <label><span class="sheet-only">Facility</span><select name="facility" aria-label="Facility"><option value="">All facilities ({{len $p.Facilities}})</option>{{range $p.Facilities}}<option value="{{.ID}}"{{if .On}} selected{{end}}>{{.Title}}: {{if .Running}}{{.Running}} running, {{end}}{{if .Ready}}{{.Ready}} ready, {{end}}{{if .Closed}}{{.Closed}} closed, {{end}}{{.CostText}} ISK</option>{{end}}</select></label>
+      <label><span class="sheet-only">Activity</span><select name="activity" aria-label="Activity">{{range $p.Activities}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}} ({{.Count}})</option>{{end}}</select></label>
+      <label><span class="sheet-only">State</span><select name="state" aria-label="State">{{range $p.States}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}} ({{.Count}})</option>{{end}}</select></label>
+      <div class="sheet-foot sheet-only"><button class="btn nx-main" type="submit">Show jobs</button></div>
+    </div>
+    <button class="btn nx-find-go" type="submit">Search</button>
+    {{if .ClearHref}}<a class="nx-clear" href="{{.ClearHref}}">Clear</a>{{end}}
+  </form>
+  {{if .List}}
+  {{if $p.Rows}}
+  <div class="tw">
+  <table class="nx-jt">
+    <thead><tr><th>Job</th><th>Pilot</th><th>Facility</th><th>Ends</th><th class="mt-num">Cost</th></tr></thead>
+    <tbody>
+    {{range $p.Rows}}
+      <tr id="job-{{.JobID}}" class="{{.State}}{{if .On}} yours{{end}}" data-row-sel data-sel="{{.Href}}">
+        <td class="nx-jt-job" data-sort="{{.Name}}"><img src="{{.Icon}}" alt="" width="32" height="32" loading="lazy" data-fallback-src="/static/img/item.svg"><a class="nx-jt-n" data-l-step="in" href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Name}}</a> <span class="nx-c">×{{.Quantity}}</span><span class="nx-sub">{{.Activity}}{{if .Invents}} from {{itemLink .BlueprintTypeID .Blueprint}}{{end}}{{with .Succeeded}}, {{.}}{{end}}</span></td>
+        <td class="nx-jt-pilot">{{charLink $.ViewerChars .InstallerID .Installer}}</td>
+        <td class="nx-jt-place">{{placeLink .Facility}}</td>
+        <td class="nx-jt-end" data-sort="{{.EndRaw}}"><b>{{if eq .State "active"}}<span class="countdown" data-finish="{{.EndRaw}}">Running</span>{{else}}{{.StateText}}{{end}}</b><span class="nx-sub">{{.Ends}}</span></td>
+        <td class="mt-num nx-jt-cost">{{.Cost}} ISK</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{if $p.Cut}}<p class="nx-note">The first 100 are shown. Search or filter to reach the other {{$p.Cut}}.</p>{{end}}
+  {{else}}<p class="nx-nojobs">No jobs match. <a href="{{.ClearHref}}">Show all jobs</a></p>{{end}}
+  {{else if not .Pilots}}
+  <p class="nx-nojobs">No open jobs match.{{if .Closed}} <a href="{{(index .Views 1).Href}}">Show {{.Closed}} finished {{if eq .Closed 1}}job{{else}}jobs{{end}} in the list</a>{{else if .ClearHref}} <a href="{{.ClearHref}}">Show all jobs</a>{{end}}</p>
+  {{else}}
   <div class="nx-grid">
-    <div class="nx-axis" aria-hidden="true"><span class="now">Now</span>{{range .Ticks}}<span class="{{geo "l" .Left}}{{if .Day}} day{{end}}">{{.Label}}</span>{{end}}</div>
-    {{range .Pilots}}{{if .Idle}}
-    <section class="nx-pilot idle"><h3 class="nx-asis"><img src="{{.Portrait}}" alt="" width="32" height="32" loading="lazy">{{charLink $.ViewerChars .ID .Name}}</h3>
-      <p class="nx-sub">Nothing running.{{range .Lanes}}{{if .Free}} <span>{{.Free}} {{.Label}} {{if eq .Free 1}}slot{{else}}slots{{end}} free.</span>{{end}}{{end}} <a href="/planner/">Plan a build</a></p></section>
-    {{else}}
-    <section class="nx-pilot"><h3 class="nx-asis"><img src="{{.Portrait}}" alt="" width="32" height="32" loading="lazy">{{charLink $.ViewerChars .ID .Name}}</h3>
-      {{range .Lanes}}<div class="nx-lane {{.Class}}">
+    {{range .Pilots}}
+    <section id="pilot-{{.ID}}" class="nx-pilot{{if .Unfolded}} open{{end}}{{if .Idle}} idle{{end}}">
+      <div class="nx-ph">
+        {{if .Href}}<a class="nx-tog" href="{{.Href}}" aria-expanded="{{.Unfolded}}" aria-label="Jobs of {{.Name}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></a>{{else if gt (len $p.Board.Pilots) 1}}<span class="nx-tog"></span>{{end}}
+        <img src="{{.Portrait}}" alt="" width="32" height="32" loading="lazy"><h3 class="nx-asis">{{charLink $.ViewerChars .ID .Name}}</h3>
+      </div>
+      {{if .Unfolded}}<div class="nx-axis" aria-hidden="true"><span class="now">Now</span>{{range $p.Board.Ticks}}<span class="{{geo "l" .Left}}{{if .Day}} day{{end}}">{{.Label}}</span>{{end}}</div>
+      {{range .Lanes}}{{if not .Hidden}}<div class="nx-lane {{.Class}}">
         <div class="nx-ln"><span class="nx-l">{{.Label}}</span><span class="nx-c">{{.Used}}{{if .MaxKnown}} / {{.Max}}{{end}}</span>
           {{if .Pips}}<span class="nx-pips" aria-hidden="true">{{range .Pips}}<i{{if .}} class="u"{{end}}></i>{{end}}</span>{{end}}
           {{if .MaxKnown}}{{if .Free}}<a class="nx-free" href="/planner/">{{.Free}} free</a>{{else}}<span class="nx-free">full</span>{{end}}{{end}}</div>
         <div class="nx-track">{{range $p.Board.Ticks}}<i class="nx-tick {{geo "l" .Left}}{{if .Day}} day{{end}}" aria-hidden="true"></i>{{end}}{{range .Bars}}
-          <a class="nx-job {{.State}}{{if .On}} on{{end}}{{if .Past}} past{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}} title="{{.Name}} {{.Runs}}, {{.EndText}}">
+          <a id="job-{{.JobID}}" data-l-step="in" class="nx-job {{.State}}{{if .On}} on{{end}}{{if .Past}} past{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}} title="{{.Name}} {{.Runs}}, {{.EndText}}">
             <span class="nx-bar1 {{geo "w" .Width}}" aria-hidden="true"><i class="{{geo "w" .Done}}"></i></span>
-            <img src="{{.Icon}}" alt="" width="32" height="32" loading="lazy" data-fallback-src="/static/img/item.svg"><span class="nx-jn">{{.Name}}</span> <span class="nx-jr">{{.Runs}}</span> <span class="nx-jt">{{if eq .State "ready"}}Ready to deliver{{else if eq .State "paused"}}Paused{{else}}<span class="countdown" data-finish="{{.End}}">{{.EndText}}</span>{{end}}</span></a>{{else}}<span class="nx-none1">Nothing running</span>{{end}}</div>
-      </div>{{end}}
-    </section>{{end}}{{end}}
+            <img src="{{.Icon}}" alt="" width="32" height="32" loading="lazy" data-fallback-src="/static/img/item.svg"><span class="nx-jn">{{.Name}}</span> <span class="nx-jr">{{.Runs}}</span> <span class="nx-jt1">{{if eq .State "ready"}}Ready to deliver{{else if eq .State "paused"}}Paused{{else}}<span class="countdown" data-finish="{{.End}}">{{.EndText}}</span>{{end}}</span></a>{{else}}<span class="nx-none1">Nothing running</span>{{end}}</div>
+      </div>{{end}}{{end}}
+      {{else}}<dl class="nx-sum">
+        {{range .Lanes}}<div><dt class="nx-l">{{.Label}}</dt><dd class="nx-c">{{.Used}}{{if .MaxKnown}} / {{.Max}}{{end}}</dd></div>{{end}}
+        <div class="nx-sum-r"><dt class="nx-l">Ready</dt><dd class="nx-c{{if .Ready}} hot{{else}} none{{end}}">{{.Ready}}</dd></div>
+        <div class="nx-sum-n"><dt class="nx-l">Next to finish</dt><dd>{{with .Next}}<a data-l-step="in" href="{{.Href}}">{{.Name}}</a> <span class="nx-c countdown" data-finish="{{.End}}">{{.EndText}}</span>{{else}}{{if .Idle}}<a href="/planner/">Plan a build</a>{{else}}None running{{end}}{{end}}</dd></div>
+      </dl>{{end}}
+    </section>
+    {{end}}
   </div>
-  <p class="nx-note">Times are EVE time. Slots come from each pilot's stored skills: one of each, plus a slot per level of Mass Production, Laboratory Operation and Mass Reactions and their advanced skills.</p>
+  <div class="nx-foot"><p class="nx-note">Times are EVE time. Slots come from each pilot's stored skills: one of each, plus a slot per level of Mass Production, Laboratory Operation and Mass Reactions and their advanced skills.</p>
+    {{if or .OpenAllHref .FoldAllHref}}<p class="nx-folds">{{with .OpenAllHref}}<a href="{{.}}">Unfold all pilots</a>{{end}}{{with .FoldAllHref}}<a href="{{.}}">Fold all pilots</a>{{end}}</p>{{end}}</div>
+  {{end}}
 </section>
 
 {{with .Open}}
-<aside class="nx-insp {{.Class}} {{.Row.State}}" aria-label="Job">
-  <div class="nx-ib"><a class="nx-back" href="{{.CloseHref}}">‹ All jobs</a>{{if .At}}<span class="nx-l">Job {{.At}} of {{.Of}}</span>{{else}}<span class="nx-l">Finished job</span>{{end}}
+<aside class="nx-insp {{.Class}} {{.Row.State}}" aria-label="Job" data-land-top>
+  <div class="nx-ib"><a class="nx-back" href="{{.CloseHref}}#{{.Back}}" data-land-target="{{.Back}}">‹ All jobs</a><span class="nx-l">Job{{if .At}} {{.At}} of {{.Of}}{{end}}</span>
     {{if .PrevHref}}<a class="nx-step" href="{{.PrevHref}}" aria-label="Previous job" title="Previous job">‹</a>{{else}}<span class="nx-step" aria-hidden="true">‹</span>{{end}}
     {{if .NextHref}}<a class="nx-step" href="{{.NextHref}}" aria-label="Next job" title="Next job">›</a>{{else}}<span class="nx-step" aria-hidden="true">›</span>{{end}}</div>
   <div class="nx-ih">
@@ -80,45 +131,13 @@
     {{if and .OutputAt.Name (ne .OutputAt.Name .Row.Facility.Name)}}<div><dt>Output goes to</dt><dd>{{placeLink .OutputAt}}</dd></div>{{end}}
   </dl>
   <p class="nx-ia">{{if .ReplanHref}}<a class="btn" href="{{.ReplanHref}}">Plan this batch again</a>{{else if .Row.ProductTypeID}}<a class="btn" href="/planner/?product={{.Row.ProductTypeID}}">Plan this build</a>{{end}}</p>
-  {{if .OnLine}}<section><h4>Also in this queue</h4><ul>{{range .OnLine}}<li><a class="nx-jl" href="{{.Href}}"><img src="{{.Icon}}" alt="" width="24" height="24" loading="lazy" data-fallback-src="/static/img/item.svg"><span>{{.Name}} <small>{{.Runs}}</small></span><b>{{if eq .State "active"}}<span class="countdown" data-finish="{{.End}}">{{.EndText}}</span>{{else if eq .State "ready"}}Ready{{else}}Paused{{end}}</b></a></li>{{end}}</ul></section>{{end}}
-  {{if .SameItem}}<section><h4>Other jobs for this item</h4><ul>{{range .SameItem}}<li><a class="nx-jl" href="{{.Href}}"><img src="{{.Icon}}" alt="" width="24" height="24" loading="lazy" data-fallback-src="/static/img/item.svg"><span>{{.Name}} <small>{{.Runs}}</small></span><b>{{.EndText}}</b></a></li>{{end}}</ul></section>{{end}}
+  {{if .OnLine}}<section><h4>Also in this queue</h4><ul>{{range .OnLine}}<li><a class="nx-jl" data-l-step="in" href="{{.Href}}"><img src="{{.Icon}}" alt="" width="24" height="24" loading="lazy" data-fallback-src="/static/img/item.svg"><span>{{.Name}} <small>{{.Runs}}</small></span><b>{{if eq .State "active"}}<span class="countdown" data-finish="{{.End}}">{{.EndText}}</span>{{else if eq .State "ready"}}Ready{{else}}Paused{{end}}</b></a></li>{{end}}</ul></section>{{end}}
+  {{if .SameItem}}<section><h4>Other jobs for this item</h4><ul>{{range .SameItem}}<li><a class="nx-jl" data-l-step="in" href="{{.Href}}"><img src="{{.Icon}}" alt="" width="24" height="24" loading="lazy" data-fallback-src="/static/img/item.svg"><span>{{.Name}} <small>{{.Runs}}</small></span><b>{{.EndText}}</b></a></li>{{end}}</ul></section>{{end}}
 </aside>
 {{end}}
 </div>
 {{end}}
 
-<div class="l-tiles nx-strip">
-  {{range .Tiles}}{{if .Href}}<a class="l-stat{{if .On}} on{{end}}{{if .Tone}} {{.Tone}}{{end}}" href="{{.Href}}">{{else}}<div class="l-stat{{if .Tone}} {{.Tone}}{{end}}">{{end}}
-    <span class="l-stat-label">{{.Label}}</span>
-    <span class="l-stat-value">{{.Value}}</span>
-    <span class="l-stat-sub">{{.Sub}}{{if .Until}}, <span class="countdown" data-finish="{{.Until}}"></span>{{end}}</span>
-  {{if .Href}}</a>{{else}}</div>{{end}}{{end}}
-</div>
-
-<section class="l-panel nx-joblist" aria-label="Jobs">
-  <div class="nx-h"><h2>{{.ListTitle}}</h2></div>
-  <div class="pilltabs jb-acts" role="group" aria-label="Activity">
-    {{range .Activities}}<a class="pilltab{{if .On}} on{{end}}" href="{{.Href}}">{{.Label}} <span class="cnt">{{.Count}}</span></a>{{end}}
-  </div>
-  <div class="fchips jb-states" role="group" aria-label="State">
-    {{range .States}}<a class="fchip{{if .On}} on{{end}}" href="{{.Href}}">{{.Label}} {{.Count}}</a>{{end}}
-  </div>
-  {{if .Rows}}
-  <div class="tw">
-  <table class="jb-table l-cards">
-    <thead><tr><th>Activity</th><th class="card-title">Blueprint</th><th>Product</th><th class="opt">Installer</th><th>Facility</th><th>Runs</th><th>State</th><th>Ends</th><th>Cost</th></tr></thead>
-    <tbody>
-    {{range .Rows}}
-      <tr class="jb-{{.State}}{{if .On}} yours{{end}}" data-row-sel data-sel="{{.Href}}"><td>{{.Activity}}</td><td><a href="{{.Href}}">{{.Blueprint}}</a></td><td>{{if .Product}}{{itemLink .ProductTypeID .Product}}{{end}}</td><td>{{charLink $.ViewerChars .InstallerID .Installer}}</td><td>{{placeLink .Facility}}</td><td>{{.Runs}}</td><td><span class="jb-state">{{.StateText}}</span></td><td>{{.Ends}}</td><td>{{.Cost}} ISK</td></tr>
-    {{end}}
-    </tbody>
-  </table>
-  </div>
-  {{if .Cut}}<p><small>+ {{.Cut}} more jobs match; the first 100 are shown.</small></p>{{end}}
-  {{else}}
-  <p><small>No jobs match these filters.</small></p>
-  {{end}}
-</section>
 {{else if not .Warming}}
 <p><small>No industry jobs in the latest snapshots.</small></p>
 {{end}}

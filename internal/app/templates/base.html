@@ -297,9 +297,9 @@
 </header>
 <div class="page-shell">
 <div class="subnav">{{template "pagetabs" .}}</div>
-<main id="main-content">{{if .StyleOffer}}{{template "style-offer" .}}{{end}}
+<main id="main-content">
 {{template "pagetitle" .}}
-  <div class="page-body">
+  <div class="page-body">{{if .StyleOffer}}{{template "style-offer" .}}{{end}}
 {{with .Banners}}{{template "noticebanners" .}}{{end}}
 {{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
 {{template "content" .}}

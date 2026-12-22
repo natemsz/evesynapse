@@ -16,7 +16,7 @@
 
 {{if .Orders}}
 <section class="l-panel l-focus nx-desk" id="fo-beaten" aria-labelledby="nx-desk-h">
-  <div class="nx-h"><h2 id="nx-desk-h">Beaten at their station{{if .Orders.Beaten}} <span class="fo-cnt bad">{{len .Orders.Beaten}}</span>{{end}}</h2>{{if .Orders.Beaten}}<p class="nx-dim">Every pilot's orders. Copy the new price and paste it in game.</p>{{end}}</div>
+  <div class="nx-h"><h2 id="nx-desk-h">Beaten at their station{{if .Orders.Beaten}} <span class="fo-cnt bad">{{len .Orders.Beaten}}</span>{{end}}</h2>{{if .Orders.Beaten}}<p class="nx-dim">All your pilots</p>{{end}}</div>
   {{if .Orders.Beaten}}
   <ol class="nx-beat">
   {{range .Orders.Beaten}}
@@ -29,7 +29,7 @@
       </div>
       <dl class="nx-ladder">
         <div><dt class="nx-l">Your price</dt><dd><span class="nx-fig">{{.MyPrice}}</span></dd></div>
-        <div class="bad"><dt class="nx-l">Beaten by</dt><dd><span class="nx-fig">{{.Beating}}</span><span class="nx-sub">{{.BeatingQty}} there{{if .BeatenAgo}}, {{.BeatenAgo}}{{end}}{{if gt .Times 1}}, {{.Times}} times{{end}}</span></dd></div>
+        <div class="bad"><dt class="nx-l">Beaten by</dt><dd><span class="nx-fig">{{.Beating}}</span><span class="nx-sub">{{.BeatingQty}} {{if eq .BeatingQty "1"}}unit{{else}}units{{end}}{{if .BeatenAgo}}, {{.BeatenAgo}}{{end}}{{if gt .Times 1}}, beaten {{.Times}} times{{end}}</span></dd></div>
         <div><dt class="nx-l">Gap</dt><dd><span class="nx-fig">{{.Gap}}</span><span class="nx-sub">{{.GapPct}}</span></dd></div>
         <div><dt class="nx-l">Margin there</dt><dd>{{if .Margin}}<span class="nx-fig mt-chg {{.MarginDir}}">{{.Margin}}</span>{{else}}<span class="nx-fig nx-dim">—</span>{{end}}<span class="nx-sub">{{.MarginBasis}}</span></dd></div>
       </dl>
@@ -61,7 +61,7 @@
     <button type="button" role="tab" id="fo-recent-tab" aria-controls="fo-recent" aria-selected="false">Recent <span class="fo-long">history</span> <span class="fo-cnt">{{len .Orders.HistoryRows}}</span></button>
     <button type="button" role="tab" id="fo-life-tab" aria-controls="fo-life" aria-selected="false"><span class="fo-long">Your order</span> history <span class="fo-cnt">{{len .Orders.LifecycleRows}}</span></button>
   </div>
-  {{if and (not .Orders.Open.Note) (not .Orders.Open.Warming) .Orders.OpenRows .Orders.HasBeaten}}<p class="fo-key"><label><input type="checkbox" data-beaten-filter="fo-open"> <small>Show beaten orders only</small></label><span class="beaten-key"><span class="beaten-swatch" aria-hidden="true"></span> <small>Beaten at its station</small></span></p>{{end}}
+  {{if and (not .Orders.Open.Note) (not .Orders.Open.Warming) .Orders.OpenRows .Orders.HasBeaten}}<p class="fo-key"><label><input type="checkbox" data-beaten-filter="fo-open"> <small>Show beaten orders only</small></label></p>{{end}}
   </div>
 
   <section role="tabpanel" id="fo-open" aria-labelledby="fo-open-tab">
@@ -91,7 +91,6 @@
   </tbody>
 </table>
 </div>
-<p class="prose">Prices in ISK. Left is what the order still has to sell or buy, out of what it listed.</p>
 {{else}}
 <p><small>No open orders in the latest snapshot.</small></p>
 {{end}}

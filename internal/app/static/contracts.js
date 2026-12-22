@@ -317,13 +317,46 @@
   });
   // A button that opens the phone's filter sheet at one drawer.
   document.querySelectorAll("[data-drawer-go]").forEach(function (b) {
-    b.addEventListener("click", function () { openDrawer(b.getAttribute("data-drawer-go")); });
+    b.addEventListener("click", function () {
+      var name = b.getAttribute("data-drawer-go");
+      openDrawer(name);
+      // With the module picked, the rolls are what is being adjusted.
+      var family = form.querySelector('select[name="family"]');
+      var rolls = form.querySelector("[data-ab-sliders]:not([hidden])");
+      var at = name === "abyssal" && rolls && family && family.value ? rolls : panels[name];
+      if (at) requestAnimationFrame(function () { requestAnimationFrame(function () { at.scrollIntoView({ block: "start" }); }); });
+    });
   });
   // Seed the spec field from the server-rendered open drawer.
   (function () {
     var open = tabs.filter(function (t) { return t.classList.contains("on"); })[0];
     if (open && specField) specField.value = open.getAttribute("data-drawer-tab");
   })();
+
+  // A search made with a panel open comes back to that panel, with the
+  // results right under it, so one more change needs no scrolling. On a
+  // phone the panel is in the sheet, so it comes back to the row of
+  // buttons that opens it.
+  if (document.getElementById("cs-specs")) {
+    form.addEventListener("submit", function () {
+      form.action = "/contracts/search/" + (!specField || !specField.value ? "" : form.querySelector(".nx-more.as-sheet") ? "#cs-go" : "#cs-specs");
+    });
+  }
+
+  // Where the filter groups sit above the results, not beside them, the
+  // ones not in use start folded, so the results stay on the screen.
+  var rail = form.querySelector(".nx-rail");
+  if (rail && rail.offsetWidth > 480) {
+    rail.querySelectorAll("details.nx-g[open]").forEach(function (group) {
+      var used = Array.prototype.some.call(group.querySelectorAll("input[name], select[name]"), function (el) {
+        if (el.type === "hidden") return false;
+        if (el.type === "checkbox") return el.checked;
+        if (el.type === "range") return el.value !== el.min;
+        return el.value !== "";
+      });
+      if (!used) group.open = false;
+    });
+  }
 
   // Per-drawer resets clear only their own set.
   document.querySelectorAll("[data-reset-drawer]").forEach(function (btn) {

@@ -2,6 +2,7 @@ package contracts
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"math"
 	"sort"
@@ -86,6 +87,7 @@ func (app *mod) leadFor(ctx context.Context, memo map[int64]module.PlaceRef, row
 			wanted = append(wanted, it)
 		}
 	}
+	offered, wanted = mergeStacks(offered), mergeStacks(wanted)
 	sort.SliceStable(offered, func(i, j int) bool { return offered[i].LineValue.Float64 > offered[j].LineValue.Float64 })
 	if len(offered) == 0 {
 		offered, wanted, out.Wanted = wanted, nil, true
@@ -107,6 +109,35 @@ func (app *mod) leadFor(ctx context.Context, memo map[int64]module.PlaceRef, row
 
 	out.Rest, out.More = lineList(offered[1:], names, leadRestLines)
 	out.Asks, out.AsksMore = lineList(wanted, names, leadAskLines)
+	return out
+}
+
+// mergeStacks adds up the lines that are the same thing, so three
+// loose rigs read "×3" and not as three lines. A blueprint matches on
+// its runs and research too, and abyssal modules never match: each has
+// a roll of its own.
+func mergeStacks(items []db.PubContractItem) []db.PubContractItem {
+	type stack struct {
+		typeID       int64
+		copied       bool
+		runs, me, te sql.NullInt64
+	}
+	at := make(map[stack]int, len(items))
+	out := make([]db.PubContractItem, 0, len(items))
+	for _, it := range items {
+		k := stack{it.TypeID, it.IsBlueprintCopy, it.Runs, it.MaterialEfficiency, it.TimeEfficiency}
+		i, seen := at[k]
+		if !seen || it.PriceTier == module.AppraisalTierAbyssal {
+			at[k] = len(out)
+			out = append(out, it)
+			continue
+		}
+		out[i].Quantity += it.Quantity
+		if it.LineValue.Valid {
+			out[i].LineValue.Float64 += it.LineValue.Float64
+			out[i].LineValue.Valid = true
+		}
+	}
 	return out
 }
 

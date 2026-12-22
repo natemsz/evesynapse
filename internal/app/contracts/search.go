@@ -1292,13 +1292,13 @@ func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Va
 		add(fmt.Sprintf("Location: %q", f.PlaceQ), false, map[string]string{"place": ""})
 	}
 	if f.PriceMin >= 0 {
-		add("Price ≥ "+view.Echo["price_min"], false, map[string]string{"price_min": ""})
+		add("Price ≥ "+formatShortISK(f.PriceMin), false, map[string]string{"price_min": ""})
 	}
 	if f.PriceMax >= 0 {
-		add("Price ≤ "+view.Echo["price_max"], false, map[string]string{"price_max": ""})
+		add("Price ≤ "+formatShortISK(f.PriceMax), false, map[string]string{"price_max": ""})
 	}
 	if f.BuyoutMax >= 0 {
-		add("Buyout ≤ "+view.Echo["buyout_max"], false, map[string]string{"buyout_max": ""})
+		add("Buyout ≤ "+formatShortISK(f.BuyoutMax), false, map[string]string{"buyout_max": ""})
 	}
 	if f.IssuedHrs >= 0 {
 		add(fmt.Sprintf("Issued within %dh", f.IssuedHrs), false, map[string]string{"issued_hrs": ""})
@@ -1372,11 +1372,11 @@ func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Va
 		view.AbCount++
 	}
 	if f.AbEstMin >= 0 {
-		add("Estimate ≥ "+view.Echo["est_min"], false, map[string]string{"est_min": ""})
+		add("Estimate ≥ "+formatShortISK(f.AbEstMin), false, map[string]string{"est_min": ""})
 		view.AbCount++
 	}
 	if f.AbEstMax >= 0 {
-		add("Estimate ≤ "+view.Echo["est_max"], false, map[string]string{"est_max": ""})
+		add("Estimate ≤ "+formatShortISK(f.AbEstMax), false, map[string]string{"est_max": ""})
 		view.AbCount++
 	}
 	if raw := view.Echo["pos_min"]; raw != "" {
@@ -1435,15 +1435,15 @@ func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Va
 		view.CourierCount++
 	}
 	if f.RewardMin >= 0 {
-		add("Reward ≥ "+view.Echo["reward_min"], false, map[string]string{"reward_min": ""})
+		add("Reward ≥ "+formatShortISK(f.RewardMin), false, map[string]string{"reward_min": ""})
 		view.CourierCount++
 	}
 	if f.RewardMax >= 0 {
-		add("Reward ≤ "+view.Echo["reward_max"], false, map[string]string{"reward_max": ""})
+		add("Reward ≤ "+formatShortISK(f.RewardMax), false, map[string]string{"reward_max": ""})
 		view.CourierCount++
 	}
 	if f.CollatMax >= 0 {
-		add("Collateral ≤ "+view.Echo["collateral_max"], false, map[string]string{"collateral_max": ""})
+		add("Collateral ≤ "+formatShortISK(f.CollatMax), false, map[string]string{"collateral_max": ""})
 		view.CourierCount++
 	}
 	if f.VolumeMin >= 0 {

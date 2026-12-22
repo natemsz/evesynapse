@@ -8,7 +8,7 @@
 {{if .CharactersPage}}
 {{with .CharactersPage}}
 <div class="l-head">
-  <p class="l-head-sum">Every character linked to your account. Their data stays up to date in the background. Tags are your own labels for telling alts apart; EVE doesn't say which characters share a game account.</p>
+  <p class="l-head-sum">{{if not $.StyleNew}}Every character linked to your account. Their data stays up to date in the background. {{end}}Tags are your own labels for telling alts apart; EVE doesn't say which characters share a game account.</p>
   <div class="l-head-act">
     <a class="btn" href="/auth/link">Link another character</a>
   </div>

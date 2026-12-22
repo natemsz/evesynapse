@@ -1,0 +1,163 @@
+{{define "title"}}Corporation{{end}}
+{{define "pagetitle"}}<h1><span class="gt">Corporation</span></h1>{{end}}
+{{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
+{{define "content"}}
+{{/* Corporation Overview in the new style (ui_style.go, corp_board.go):
+     who the corporation is, what needs a decision, then the short form
+     of its other pages. A part shows only to a pilot whose in-game roles
+     let them read it; the last panel names the ones that do not show. */}}
+
+{{if .Error}}<p class="err">{{.Error}}</p>{{end}}
+
+<div class="l-page">
+{{range .Corps}}
+{{if gt (len $.CorpOptions) 1}}
+<div class="l-head">
+  <div class="l-head-pick">{{template "corpselector" $.CorpOptions}}</div>
+</div>
+{{end}}
+{{if .Pending}}<p class="co-note"><small>This corporation's details are still syncing. They fill in within a minute or so; reload to see them.</small></p>{{end}}
+
+<section class="l-panel nx-id" aria-label="Corporation">
+  <img class="nx-logo" src="{{.LogoURL}}" alt="Logo of {{.Name}}" width="112" height="112">
+  <div class="nx-idm">
+    <h2 class="nx-asis">{{corpLink .ID .Name}}{{if .Ticker}} <span class="nx-tick">[{{.Ticker}}]</span>{{end}}</h2>
+    <p class="nx-ally">{{if .AllianceID}}{{allianceLink .AllianceID .Alliance}}{{else if .Alliance}}{{.Alliance}}{{else}}Not in an alliance{{end}}</p>
+    {{if .Description}}{{if lt (len .Description) 220}}<p class="corp-desc">{{.Description}}</p>{{else}}<details class="nx-about"><summary>About</summary><p class="corp-desc">{{.Description}}</p></details>{{end}}{{end}}
+  </div>
+  <dl class="nx-kvs nx-idf">
+    <div class="nx-ceo"><dt class="nx-l">CEO</dt><dd>{{if .CEOName}}<img src="{{.CEOPortraitURL}}" alt="" width="28" height="28">{{charLink $.ViewerChars .CEOID .CEOName}}{{else}}Not known yet{{end}}</dd></div>
+    <div><dt class="nx-l">Members</dt><dd>{{if .MemberCount}}{{.MemberCount}}{{else}}—{{end}}</dd></div>
+    <div><dt class="nx-l">Tax rate</dt><dd>{{if .TaxRate}}{{.TaxRate}}{{else}}—{{end}}</dd></div>
+    <div><dt class="nx-l">Founded</dt><dd>{{if .Founded}}{{.Founded}}{{else}}—{{end}}</dd></div>
+    <div><dt class="nx-l">Home station</dt><dd>{{if .HomeStation}}{{.HomeStation}}{{else}}—{{end}}</dd></div>
+    <div><dt class="nx-l">Your pilots</dt><dd>{{range $i, $c := .Characters}}{{if $i}}, {{end}}{{charLink $.ViewerChars $c.ID $c.Name}}{{end}}</dd></div>
+  </dl>
+</section>
+
+{{with .Board}}
+<div class="nx-corp">
+<div class="nx-col">
+  {{if .Todo}}
+  <section class="l-panel l-focus nx-todo" aria-labelledby="nx-todo-h">
+    <div class="nx-h"><h2 id="nx-todo-h">Needs a decision</h2></div>
+    <ol>
+      {{range .Todo}}
+      <li{{if .Tone}} class="{{.Tone}}"{{end}}>
+        <span class="nx-art"><img src="{{if .Image}}{{.Image}}{{else}}/static/img/item.svg{{end}}" alt="" width="44" height="44" loading="lazy" data-fallback-src="/static/img/item.svg"></span>
+        <div><b>{{.Title}}</b><span class="nx-sub">{{.Text}}</span></div>
+        <span class="nx-due">{{.Due}}</span>
+        <a class="btn" href="{{.Href}}">{{.Act}}</a>
+      </li>
+      {{end}}
+    </ol>
+  </section>
+  {{end}}
+
+  {{if .StructuresHref}}
+  <section class="l-panel nx-structs" aria-labelledby="nx-st-h">
+    <div class="nx-h"><h2 id="nx-st-h">Structures</h2><a href="{{.StructuresHref}}">All structures</a></div>
+    {{if .Structures}}
+    <ol>
+      {{range .Structures}}
+      <li>
+        <span class="nx-art"><img src="{{if .TypeID}}{{typeRender .TypeID 128}}{{else}}/static/img/item.svg{{end}}" alt="" width="56" height="56" loading="lazy" data-fallback-src="/static/img/item.svg"></span>
+        <div class="nx-stm">
+          <b>{{structureLink .ID .Name}}</b>
+          <span class="nx-sub">{{if .TypeID}}{{itemLink .TypeID .Type}}, {{end}}{{.System}}{{if .Reinforce}}, reinforce time {{.Reinforce}}{{end}}</span>
+          {{if .State}}<span class="nx-state {{.StateTone}}">{{.State}}</span>{{end}}
+          {{if .Services}}<ul class="nx-svc" aria-label="Services">{{range .Services}}<li{{if ne .State "online"}} class="off"{{end}}>{{.Name}}{{if ne .State "online"}} {{.State}}{{end}}</li>{{end}}</ul>{{end}}
+        </div>
+        <div class="nx-fuel{{if .FuelTone}} {{.FuelTone}}{{end}}">
+          {{if .Fuel}}<span class="nx-l">Fuel left</span><b title="Lasts until {{.FuelOn}}">{{.Fuel}}</b><i class="nx-bar" aria-hidden="true"><i class="{{geo "w" .FuelPct}}"></i></i>{{else}}<span class="nx-sub">No fuel reported</span>{{end}}
+        </div>
+      </li>
+      {{end}}
+    </ol>
+    <p class="nx-note">A full bar is 30 days of fuel.{{if .StructuresMore}} <a href="{{.StructuresHref}}">{{.StructuresMore}} more structures</a>{{end}}</p>
+    {{else}}<p class="nx-none">The corporation owns no Upwell structures.</p>{{end}}
+  </section>
+  {{end}}
+
+  {{with .Kills}}
+  <section class="l-panel nx-killsp" aria-labelledby="nx-ki-h">
+    <div class="nx-h"><h2 id="nx-ki-h">{{if .Rows}}Last {{len .Rows}} killmails{{else}}Killmails{{end}}</h2><a href="/corporations/killmails/">All killmails</a></div>
+    {{if .Rows}}
+    <dl class="nx-kvs"><div><dt class="nx-l">Kills</dt><dd>{{.Kills}}</dd></div><div><dt class="nx-l">Losses</dt><dd>{{.Losses}}</dd></div><div><dt class="nx-l">ISK destroyed</dt><dd>{{.Destroyed}}</dd></div><div><dt class="nx-l">ISK lost</dt><dd>{{.Lost}}</dd></div>{{if .Efficiency}}<div><dt class="nx-l">Efficiency</dt><dd>{{.Efficiency}}</dd></div>{{end}}</dl>
+    <ol class="nx-kills">
+      {{range .Rows}}
+      <li{{if .Loss}} class="l"{{end}}><a href="/intel/kill/{{.KillmailID}}/" aria-label="{{if .Loss}}Loss{{else}}Kill{{end}}: {{.Victim}}, {{.Ship}}{{if .Value}}, {{.Value}} ISK{{end}}">
+        <img src="{{typeRender .ShipTypeID 128}}" alt="" width="128" height="85" loading="lazy" data-fallback-src="/static/img/item.svg">
+        <b>{{.Ship}}</b><span class="nx-sub">{{.Victim}}</span><small>{{if .Loss}}Loss{{else}}Kill{{end}}{{if .Value}} {{.Value}}{{end}}</small></a></li>
+      {{end}}
+    </ol>
+    {{else}}<p class="nx-none">No kills or losses on record yet.</p>{{end}}
+  </section>
+  {{end}}
+
+</div>
+<div class="nx-col">
+  {{with .Wallets}}
+  <section class="l-panel" aria-labelledby="nx-wa-h">
+    <div class="nx-h"><h2 id="nx-wa-h">Wallets</h2><a href="{{.Href}}">All wallets</a></div>
+    <p class="nx-big">{{.Total}} <small>ISK in all divisions</small></p>
+    {{with .Graph}}{{template "balance-chart" .}}<p class="nx-ax nx-sub"><span>{{.From}}</span><span>{{.To}}</span></p>{{end}}
+    <dl class="nx-pairs">
+      {{range .Divisions}}<div><dt>{{.Label}}</dt><dd>{{.Balance}}</dd></div>{{end}}
+      {{if .Span}}<div><dt>{{.Label}} in, {{.Span}}</dt><dd class="pos">{{.In}}</dd></div><div><dt>{{.Label}} out, {{.Span}}</dt><dd class="neg">{{.Out}}</dd></div>{{end}}
+    </dl>
+  </section>
+  {{end}}
+
+  {{with .Members}}
+  <section class="l-panel" aria-labelledby="nx-me-h">
+    <div class="nx-h"><h2 id="nx-me-h">Members</h2><a href="{{.Href}}">All members</a></div>
+    <p class="nx-sub">{{.Active}}</p>
+    <ol class="nx-mem">
+      {{range .Rows}}<li><img src="{{portrait .ID 64}}" alt="" width="34" height="34" loading="lazy"><div><b>{{charLink $.ViewerChars .ID .Name}}</b><span class="nx-sub">{{.Ship}}{{if and .Ship .Location}}, {{end}}{{.Location}}</span></div><span class="nx-sub">{{if .Seen}}{{.Seen}}{{else}}never{{end}}</span></li>{{end}}
+    </ol>
+  </section>
+  {{end}}
+
+  {{with .Market}}
+  <section class="l-panel" aria-labelledby="nx-ma-h">
+    <div class="nx-h"><h2 id="nx-ma-h">Market and contracts</h2></div>
+    <dl class="nx-pairs">
+      {{if .HasOrders}}
+      <div><dt><a href="{{.OrdersHref}}">Sell orders</a><span class="nx-sub">{{.Listed}} ISK listed</span></dt><dd>{{.Sells}}</dd></div>
+      <div><dt><a href="{{.OrdersHref}}">Buy orders</a><span class="nx-sub">{{.Escrow}} ISK in escrow</span></dt><dd>{{.Buys}}</dd></div>
+      {{end}}
+      {{if .HasContracts}}
+      <div><dt><a href="{{.ContractsHref}}">Open contracts</a>{{if .NextExpiry}}<span class="nx-sub">{{.NextExpiry}}</span>{{end}}</dt><dd>{{.Open}}</dd></div>
+      <div><dt><a href="{{.ContractsHref}}">Couriers on the way</a>{{if .NextDelivery}}<span class="nx-sub">{{.NextDelivery}}</span>{{end}}</dt><dd>{{.Couriers}}</dd></div>
+      {{end}}
+    </dl>
+  </section>
+  {{end}}
+
+  {{if .Doctrines}}
+  <section class="l-panel" aria-labelledby="nx-do-h">
+    <div class="nx-h"><h2 id="nx-do-h">Doctrines</h2><a href="{{.DoctrinesHref}}">All doctrines</a></div>
+    <ol class="nx-doc">
+      {{range .Doctrines}}<li><div><b><a href="{{.Href}}">{{.Name}}</a></b><span class="nx-sub">{{.ShipNames}}</span></div><span class="nx-ships">{{range .Ships}}<img src="{{typeRender .ShipTypeID 64}}" alt="" title="{{.Ship}}" width="40" height="40" loading="lazy" data-fallback-src="/static/img/item.svg">{{end}}</span></li>{{end}}
+    </ol>
+  </section>
+  {{end}}
+
+  {{if .Missing}}
+  <section class="l-panel" aria-labelledby="nx-mi-h">
+    <div class="nx-h"><h2 id="nx-mi-h">Not shown</h2></div>
+    <dl class="nx-pairs nx-miss">
+      {{range .Missing}}<div><dt>{{.Part}}</dt><dd>{{if .AddScopes}}<a href="{{.AddScopes}}">Add the permission</a>{{else if .Syncing}}Still syncing{{else if .Role}}Needs {{.Role}}{{else}}Refused by EVE{{end}}</dd></div>{{end}}
+    </dl>
+    <p class="nx-note">Roles are given in game. A part shows here once one of your pilots holds the role.</p>
+  </section>
+  {{end}}
+</div>
+</div>
+{{end}}
+{{else}}
+  <p>No corporations to show yet. Link a character first.</p>
+{{end}}
+</div>
+{{end}}

@@ -476,6 +476,8 @@
   z-index: 4;
 }
 .cs-rollslider.is-front { z-index: 5; }
+/* In the phone's sheet the handles stay under its head and foot. */
+.as-sheet .cs-drawer { isolation: isolate; }
 .cs-rollslider:focus { outline: none; }
 .cs-rollslider::-webkit-slider-runnable-track {
   height: 0.375rem;

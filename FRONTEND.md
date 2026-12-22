@@ -64,7 +64,8 @@ bearing ones.
   core; it is at the practical size ceiling,
   so a feature with substantial styles gets its own file, linked
   in base.html after `plan.css`, see `plan.css`,
-  `tradeideas.css`), `bg.css` (wallpaper). There is one theme, the
+  `tradeideas.css`), `bg.css` (wallpaper), `next.css` (the optional
+  new style; see "The new style" below). There is one theme, the
   dark one; the faction colour schemes (`html[data-scheme]`) and the
   colour-blind modes (`html[data-vision]`) re-tone its tokens.
 - Every asset URL carries `?v={{.AssetVersion}}`. Cache-busting
@@ -1617,6 +1618,54 @@ panels or tables painting outside their box. Then walk it on a
 phone width as a reader would: the first screen answers the page's
 question, every pick opens a screen that starts at its top, back
 returns, and search is where the thumb expects it.
+
+## The new style
+
+An optional second look, off until an account turns it on under
+Settings, Interface (`ui_style.go`). It is two things:
+
+- `static/next.css`, linked by `base.html` after every page sheet and
+  only for readers who have it on. Nobody else requests it, and it is
+  not preloaded.
+- A second template for the pages named in `styledPages`, kept in
+  `templates/next/` under the same file name. It defines the same
+  blocks (`title`, `pagetitle`, `pagetabs`, `content`) and reads the
+  same view as the standard template. A page that is not in the map
+  keeps its own template and takes the new colors.
+
+`<html>` carries `data-style="new"` while it is on. Every rule in
+`next.css` sits under `:root[data-style="new"]`, so none of it can
+reach the standard look. The choice is one `widget_configs` row
+(`style`), read with the rows the shell already loads; a demo visitor's
+choice lives in the session.
+
+**Tokens.** The default look sets a neutral dark set at the top of
+`next.css`; the other schemes keep their own `--panel` and take the rest
+from it. The style adds `--nx-raise` and `--nx-well` (a step above and
+below a panel), `--nx-track`, `--nx-data` (a figure's bar), `--nx-good`,
+`--nx-bad` and `--nx-warn` (through the `--v-*` colorblind tokens),
+`--nx-hot` (the accent as text, lighter in the schemes whose accent is
+too deep to read) and `--nx-on-accent` (text on a filled accent). Its
+shared parts are the `.nx-*` classes. Names are gold, labels and
+headings are plain, and the accent marks only the action and the
+selection.
+
+**The offer.** `applyStyle` shows the "New style" strip
+(`style_parts.html`) once per account, on the first page that has a new
+version. A prefetch does not count as shown, and it waits while the
+notification card is open.
+
+**Intro lines.** In the new style a sentence at the top of a page stays
+only if it says how a figure is worked out or what to do next. A shared
+template drops the rest with `{{if not $.StyleNew}}`.
+
+**Adding a page.** Copy its template to `templates/next/`, add it to
+`styledPages`, add its address to the list at the end of
+`TestDemoSignInAndPagesRender`, and give it a block in `next.css`. A
+page that needs more data in this style asks `app.styleNew(ctx)` before
+loading it, so the standard page does no extra work. A live feed that
+sends rendered rows needs a feed per style, as the contract search has
+(`contracts/live.go`).
 
 ## Components are Go partials
 

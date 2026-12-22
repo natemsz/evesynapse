@@ -82,7 +82,7 @@
   <div class="jb-progress">
     <div class="jb-progress-top"><span class="jb-state">{{.Row.StateText}}</span>{{if .Progress}}<span>{{.Progress}}</span>{{end}}</div>
     {{if .ProgressPct}}<svg class="l-meter jb-bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.ProgressPct}}" height="4"/></svg>{{end}}
-    {{if eq .Row.State "active"}}<p class="jb-left">Finishes in <span class="countdown" data-finish="{{.EndRaw}}"></span></p>{{end}}
+    {{if eq .Row.State "active"}}<p class="jb-left">Finishes <span class="countdown" data-finish="{{.EndRaw}}">{{.End}}</span></p>{{end}}
   </div>
   <dl class="insp-facts">
     <div><dt>Installer</dt><dd>{{charLink $.ViewerChars .Row.InstallerID .Row.Installer}}</dd></div>

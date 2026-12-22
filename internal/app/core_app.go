@@ -622,8 +622,11 @@ type Application struct {
 	tradeIdeasHTTP *http.Client
 	metaAIAPIBase  string
 	geminiAPIBase  string
-	// moduleWG counts module goroutines started through Background;
-	// Close waits on it.
+	// bgMu guards bgClosed so startBackground never calls moduleWG.Add
+	// after Close begins waiting. Close waits on moduleWG after the
+	// worker stops and before closing the DB.
+	bgMu     sync.Mutex
+	bgClosed bool
 	moduleWG sync.WaitGroup
 
 	// names writes learned character, corporation and alliance
@@ -798,7 +801,7 @@ func New(cfg Config) (*Application, error) {
 	// One-shot reachability probe so phone (Termux) logs immediately
 	// show whether CCP is reachable, DNS trouble there otherwise only
 	// surfaces midway through a login attempt.
-	app.moduleWG.Go(func() {
+	app.startBackground(func() {
 		ctx, cancel := context.WithTimeout(workerCtx, 8*time.Second)
 		defer cancel()
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, eveDiscoveryURL, nil)
@@ -830,6 +833,9 @@ func (app *Application) Close() {
 	if app.workerDone != nil {
 		<-app.workerDone
 	}
+	app.bgMu.Lock()
+	app.bgClosed = true
+	app.bgMu.Unlock()
 	app.moduleWG.Wait()
 	app.namesWG.Wait()
 	if app.names != nil {
@@ -1181,12 +1187,26 @@ func (app *Application) ModelConfig() module.ModelConfig {
 	}
 }
 
-func (app *Application) Background(fn func()) {
+// startBackground runs fn on moduleWG unless Close has already started
+// draining background work. Callers holding a single-flight flag clear
+// it when startBackground returns false.
+func (app *Application) startBackground(fn func()) bool {
+	app.bgMu.Lock()
+	if app.bgClosed {
+		app.bgMu.Unlock()
+		return false
+	}
 	app.moduleWG.Add(1)
+	app.bgMu.Unlock()
 	go func() {
 		defer app.moduleWG.Done()
 		fn()
 	}()
+	return true
+}
+
+func (app *Application) Background(fn func()) {
+	app.startBackground(fn)
 }
 
 func (app *Application) TypeName(ctx context.Context, typeID int64) string {

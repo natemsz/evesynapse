@@ -226,42 +226,60 @@ type SwarmOrgPayload struct {
 	Payload string `json:"payload"`
 }
 
-func (app *Mod) ServeSwarmCorporation(ctx context.Context, key string) (string, time.Time, bool) {
+func (app *Mod) serveSwarmOrg(ctx context.Context, kind, key string, load func(context.Context, int64) (string, string, sql.NullTime, error)) (string, time.Time, bool) {
 	id, ok := ParseSwarmID(key)
 	if !ok {
 		return "", time.Time{}, false
 	}
-	rec, err := app.Queries.GetCorporationRecord(ctx, id)
-	if err != nil || rec.State != module.OrgStateReady || rec.Payload == "" || !rec.FetchedAt.Valid {
+	state, payload, fetchedAt, err := load(ctx, id)
+	if err != nil || state != module.OrgStateReady || payload == "" || !fetchedAt.Valid {
 		return "", time.Time{}, false
 	}
-	if app.SwarmSupplied(ctx, SwarmKindCorporation, key, rec.FetchedAt) {
+	if app.SwarmSupplied(ctx, kind, key, fetchedAt) {
 		return "", time.Time{}, false
 	}
-	raw, err := json.Marshal(SwarmOrgPayload{ID: id, Payload: rec.Payload})
+	raw, err := json.Marshal(SwarmOrgPayload{ID: id, Payload: payload})
 	if err != nil {
 		return "", time.Time{}, false
 	}
-	return string(raw), rec.FetchedAt.Time, true
+	return string(raw), fetchedAt.Time, true
+}
+
+func (app *Mod) ServeSwarmCorporation(ctx context.Context, key string) (string, time.Time, bool) {
+	return app.serveSwarmOrg(ctx, SwarmKindCorporation, key, func(ctx context.Context, id int64) (string, string, sql.NullTime, error) {
+		rec, err := app.Queries.GetCorporationRecord(ctx, id)
+		return rec.State, rec.Payload, rec.FetchedAt, err
+	})
 }
 
 func (app *Mod) ServeSwarmAlliance(ctx context.Context, key string) (string, time.Time, bool) {
-	id, ok := ParseSwarmID(key)
+	return app.serveSwarmOrg(ctx, SwarmKindAlliance, key, func(ctx context.Context, id int64) (string, string, sql.NullTime, error) {
+		rec, err := app.Queries.GetAllianceRecord(ctx, id)
+		return rec.State, rec.Payload, rec.FetchedAt, err
+	})
+}
+
+func (app *Mod) applySwarmOrg(ctx context.Context, dec *json.Decoder, kind, key string, stamp time.Time, label string, decode func(string) (any, bool), save func(int64, string) error) error {
+	var body SwarmOrgPayload
+	if err := dec.Decode(&body); err != nil {
+		return err
+	}
+	// Stored in this app's shape whatever shape the peer sent; a
+	// payload that names no organization is not stored at all.
+	normalized, ok := decode(body.Payload)
 	if !ok {
-		return "", time.Time{}, false
+		return fmt.Errorf("swarm: apply %s %s: unreadable %s record", kind, key, label)
 	}
-	rec, err := app.Queries.GetAllianceRecord(ctx, id)
-	if err != nil || rec.State != module.OrgStateReady || rec.Payload == "" || !rec.FetchedAt.Valid {
-		return "", time.Time{}, false
-	}
-	if app.SwarmSupplied(ctx, SwarmKindAlliance, key, rec.FetchedAt) {
-		return "", time.Time{}, false
-	}
-	raw, err := json.Marshal(SwarmOrgPayload{ID: id, Payload: rec.Payload})
+	encoded, err := json.Marshal(normalized)
 	if err != nil {
-		return "", time.Time{}, false
+		return fmt.Errorf("swarm: apply %s %s: %w", kind, key, err)
 	}
-	return string(raw), rec.FetchedAt.Time, true
+	if err := save(body.ID, string(encoded)); err != nil {
+		return fmt.Errorf("swarm: apply %s %s: %w", kind, key, err)
+	}
+	app.Deps.NoteSearchRecord(label, body.ID, module.OrgStateReady, string(encoded))
+	app.AddSwarmCounter(ctx, SwarmCounterAppliedRecords, 1)
+	return nil
 }
 
 // SwarmSupplied reports whether the live row for a key is still
@@ -774,47 +792,25 @@ func (app *Mod) ApplySwarmEntry(ctx context.Context, kind, key, payload string, 
 		applied.RowStamp = sql.NullTime{}
 		app.AddSwarmCounter(ctx, SwarmCounterAppliedNames, 1)
 	case SwarmKindCorporation:
-		var body SwarmOrgPayload
-		if err := dec.Decode(&body); err != nil {
+		if err := app.applySwarmOrg(ctx, dec, kind, key, stamp, "corporation",
+			func(raw string) (any, bool) { return module.DecodeCorpPayload(raw) },
+			func(id int64, encoded string) error {
+				return app.Queries.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
+					CorporationID: id, Payload: encoded, State: module.OrgStateReady, FetchedAt: module.TimeSet(stamp),
+				})
+			}); err != nil {
 			return err
 		}
-		// Stored in this app's shape whatever shape the peer sent; a
-		// payload that names no corporation is not stored at all.
-		normalized, ok := module.DecodeCorpPayload(body.Payload)
-		if !ok {
-			return fmt.Errorf("swarm: apply %s %s: unreadable corporation record", kind, key)
-		}
-		encoded, err := json.Marshal(normalized)
-		if err != nil {
-			return fmt.Errorf("swarm: apply %s %s: %w", kind, key, err)
-		}
-		if err := app.Queries.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
-			CorporationID: body.ID, Payload: string(encoded), State: module.OrgStateReady, FetchedAt: module.TimeSet(stamp),
-		}); err != nil {
-			return fmt.Errorf("swarm: apply %s %s: %w", kind, key, err)
-		}
-		app.Deps.NoteSearchRecord("corporation", body.ID, module.OrgStateReady, string(encoded))
-		app.AddSwarmCounter(ctx, SwarmCounterAppliedRecords, 1)
 	case SwarmKindAlliance:
-		var body SwarmOrgPayload
-		if err := dec.Decode(&body); err != nil {
+		if err := app.applySwarmOrg(ctx, dec, kind, key, stamp, "alliance",
+			func(raw string) (any, bool) { return module.DecodeAlliancePayload(raw) },
+			func(id int64, encoded string) error {
+				return app.Queries.SetAllianceRecord(ctx, db.SetAllianceRecordParams{
+					AllianceID: id, Payload: encoded, State: module.OrgStateReady, FetchedAt: module.TimeSet(stamp),
+				})
+			}); err != nil {
 			return err
 		}
-		normalized, ok := module.DecodeAlliancePayload(body.Payload)
-		if !ok {
-			return fmt.Errorf("swarm: apply %s %s: unreadable alliance record", kind, key)
-		}
-		encoded, err := json.Marshal(normalized)
-		if err != nil {
-			return fmt.Errorf("swarm: apply %s %s: %w", kind, key, err)
-		}
-		if err := app.Queries.SetAllianceRecord(ctx, db.SetAllianceRecordParams{
-			AllianceID: body.ID, Payload: string(encoded), State: module.OrgStateReady, FetchedAt: module.TimeSet(stamp),
-		}); err != nil {
-			return fmt.Errorf("swarm: apply %s %s: %w", kind, key, err)
-		}
-		app.Deps.NoteSearchRecord("alliance", body.ID, module.OrgStateReady, string(encoded))
-		app.AddSwarmCounter(ctx, SwarmCounterAppliedRecords, 1)
 	case SwarmKindStructure:
 		var body SwarmStructurePayload
 		if err := dec.Decode(&body); err != nil {

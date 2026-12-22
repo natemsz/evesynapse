@@ -130,11 +130,13 @@ func (app *Application) regionSweepCurrent(ctx context.Context, regionID int64, 
 // runs as before.
 func (app *Application) runMarketLaneStep(ctx context.Context) {
 	if app.outerSweepBusy.CompareAndSwap(false, true) {
-		go func() {
+		if !app.startBackground(func() {
 			defer app.outerSweepBusy.Store(false)
 			defer recoverWorkerPanic("outer region sweep")
 			app.sweepOuterRegion(ctx)
-		}()
+		}) {
+			app.outerSweepBusy.Store(false)
+		}
 	}
 	started := time.Now()
 	stored, limited := app.sweepRegionStats(ctx, &fetchBudget{left: marketLanePagesPerPass})
@@ -145,11 +147,13 @@ func (app *Application) runMarketLaneStep(ctx context.Context) {
 	// hub gate, on their own goroutine.
 	if now := time.Now(); now.Unix()-app.aggregateAt.Load() >= int64(regionSweepGate/time.Second) && app.aggregateBusy.CompareAndSwap(false, true) {
 		app.aggregateAt.Store(now.Unix())
-		go func() {
+		if !app.startBackground(func() {
 			defer app.aggregateBusy.Store(false)
 			defer recoverWorkerPanic("market aggregate")
 			app.refreshMarketAggregates(ctx)
-		}()
+		}) {
+			app.aggregateBusy.Store(false)
+		}
 	}
 }
 

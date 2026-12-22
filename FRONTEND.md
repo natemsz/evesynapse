@@ -1630,7 +1630,7 @@ locked, sectiontabs, historysection, abyssalhowto, contractcards,
 contractlist, reportcard, mapview, themepicker, noticebanners,
 yourorders, reqicons, itemsheet, item_components, sharecard,
 fleetboard, fleetparts, pager, sectorheat, reactions_parts,
-chain_map, market_controls, framework_parts.
+chain_map, market_controls, place_parts, framework_parts.
 
 In framework_parts, call `{{template "filter-toggle" "sheet-id"}}` for
 the phone drawer trigger (app.js syncs the `.filter-count` badge from
@@ -1642,6 +1642,11 @@ In market_controls, call `{{template "basket-editor" .}}` once inside
 the editable basket view. The editor is a static template cloned by
 baskets.js. Pass the RollSliders slice to `{{template "roll-sliders" .RollSliders}}`
 inside the roll grid. The page supplies the catalog URL and filter form.
+
+In place_parts, call `{{template "place-market-tiles" .}}` with a
+place market summary, `{{template "place-activity-tiles" .}}` with a
+system or region activity summary, and `{{template "place-activity-table" .}}`
+inside a `.tw` wrapper for the activity breakdown table.
 
 Before building a new pattern, check whether a partial already
 does it; before changing a partial, check every page that
@@ -1693,8 +1698,7 @@ to it:
   will-swap for anything global, and a node test in
   `internal/app/jstest/` if it carries logic worth pinning,
   the pipeline's JS step names its files explicitly, so add new
-  test files to `.github/workflows/heavy-gates.yml` and
-  `.gitlab-ci.yml` too.
+  test files to `.github/workflows/heavy-gates.yml` too.
 - **A home widget:** follow "Defining a home widget" (under Home
   widgets above): one declaration, one template file, and its own
   rules in home.css when it needs any.

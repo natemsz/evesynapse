@@ -31,10 +31,10 @@ func (m *memSnapshot[S]) current(maxAge time.Duration) (*S, bool) {
 	return m.snap, due
 }
 
-// kick starts build in the background unless one is already running.
-// A failed build is logged under what and leaves the old snapshot in
-// place.
-func (m *memSnapshot[S]) kick(ctx context.Context, what string, build func(context.Context) error) {
+// kick starts build in the background through launch unless one is
+// already running or shutdown has begun. A failed build is logged under
+// what (except shutdown cancellation) and leaves the old snapshot in place.
+func (m *memSnapshot[S]) kick(ctx context.Context, launch func(func()) bool, what string, build func(context.Context) error) {
 	m.mu.Lock()
 	if m.building {
 		m.mu.Unlock()
@@ -42,16 +42,21 @@ func (m *memSnapshot[S]) kick(ctx context.Context, what string, build func(conte
 	}
 	m.building = true
 	m.mu.Unlock()
-	go func() {
+	started := launch(func() {
 		defer func() {
 			m.mu.Lock()
 			m.building = false
 			m.mu.Unlock()
 		}()
-		if err := build(ctx); err != nil {
+		if err := build(ctx); err != nil && ctx.Err() == nil {
 			logging.Warnf("%s: build: %v", what, err)
 		}
-	}()
+	})
+	if !started {
+		m.mu.Lock()
+		m.building = false
+		m.mu.Unlock()
+	}
 }
 
 // swapLocked installs a freshly built snapshot and clears the stale
@@ -81,7 +86,7 @@ func (m *memSnapshot[S]) markStale() {
 // (LOW_RAM_MODE=1), which never builds a snapshot, and when there is
 // no worker context, so no background lifecycle: the SQL paths serve.
 func (app *Application) snapshotBuildContext() (context.Context, bool) {
-	if app.cfg.lowRAMMode || app.workerCtx == nil {
+	if app.cfg.lowRAMMode || app.workerCtx == nil || app.workerCtx.Err() != nil {
 		return nil, false
 	}
 	return app.workerCtx, true

@@ -164,7 +164,19 @@ func (app *mod) handleAbyssalMarketplace(w http.ResponseWriter, r *http.Request)
 	app.deps.Render(ctx, w, http.StatusOK, "abyssal_marketplace.html", data)
 }
 
-func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q url.Values, now time.Time) *abyssalMarketView {
+type abyssalMarketQuery struct {
+	page       int
+	itemTypeID int64
+	scoreMin   float64
+	estMin     float64
+	estMax     float64
+	derivedMin float64
+	rollMin    map[int64]float64
+	rollMax    map[int64]float64
+	pickID     int64
+}
+
+func parseAbyssalMarketQuery(q url.Values) (*abyssalMarketView, abyssalMarketQuery) {
 	v := &abyssalMarketView{
 		Family:     strings.TrimSpace(q.Get("family")),
 		ModuleSize: strings.TrimSpace(q.Get("module_size")),
@@ -214,15 +226,46 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 	if p, err := strconv.Atoi(q.Get("page")); err == nil && p > 1 {
 		page = min(p, abyssalMarketMaxPage)
 	}
-	itemTypeID := intOr(q, "item_type", 0)
 	scoreMin := -1.0
 	if sc := intOr(q, "score_min", -1); sc >= 0 && sc <= 100 {
 		scoreMin = float64(sc) / 100
 	}
-	estMin := iskBand(q, "est_min")
-	estMax := iskBand(q, "est_max")
 	rollMin, rollMax := parseRollBands(q)
-	rc := app.buildAbyssalRollControls(ctx, v.Family, v.ModuleSize, v.MetaGroup, v.MetaLevel, rollMin, rollMax)
+	return v, abyssalMarketQuery{
+		page:       page,
+		itemTypeID: intOr(q, "item_type", 0),
+		scoreMin:   scoreMin,
+		estMin:     iskBand(q, "est_min"),
+		estMax:     iskBand(q, "est_max"),
+		derivedMin: derivedMin,
+		rollMin:    rollMin,
+		rollMax:    rollMax,
+		pickID:     intOr(q, "pick", 0),
+	}
+}
+
+func buildAbyssalMarketHref(q url.Values, overrides map[string]string) string {
+	cp := url.Values{}
+	for k, vals := range q {
+		for _, val := range vals {
+			cp.Add(k, val)
+		}
+	}
+	for k, val := range overrides {
+		if val == "" {
+			cp.Del(k)
+		} else {
+			cp.Set(k, val)
+		}
+	}
+	enc := cp.Encode()
+	if enc == "" {
+		return "/market/abyssal/"
+	}
+	return "/market/abyssal/?" + enc
+}
+
+func applyAbyssalMarketOptions(v *abyssalMarketView, rc abyssalRollControls, pq *abyssalMarketQuery) {
 	v.Family = rc.CategorySlug
 	v.Families = rc.Families
 	v.Sizes = rc.Sizes
@@ -231,19 +274,18 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 	v.SourceMods = rc.SourceMods
 	v.RollSliders = rc.RollSliders
 	v.RollCatalogURL = rc.RollCatalogURL
-	rollBands := (searchFilters{AbRollMin: rollMin, AbRollMax: rollMax}).rollBandsJSON()
-	v.HasRollBands = len(rollMin) > 0 || len(rollMax) > 0
+	v.HasRollBands = len(pq.rollMin) > 0 || len(pq.rollMax) > 0
 	v.SlidersOpen = v.HasRollBands || (v.Family != "" && (len(v.Sizes) == 0 || v.ModuleSize != "" || v.SourceQ != ""))
 
 	derivedScope := rc.CategorySlug
 	if derivedScope == "" {
 		derivedScope = rc.FilterFamily
 	}
-	hasCategoryScope := derivedScope != "" || itemTypeID > 0
+	hasCategoryScope := derivedScope != "" || pq.itemTypeID > 0
 	if !hasCategoryScope {
 		v.DerivedKey = ""
 		v.DerivedMin = ""
-		derivedMin = -1.0
+		pq.derivedMin = -1.0
 	} else {
 		opts := abyssalDerivedOptsForFamily(derivedScope)
 		keyAllowed := false
@@ -260,57 +302,36 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 		if v.DerivedKey != "" && !keyAllowed {
 			v.DerivedKey = ""
 			v.DerivedMin = ""
-			derivedMin = -1.0
+			pq.derivedMin = -1.0
 		}
 	}
 	if v.Sort == "derived_desc" && v.DerivedKey == "" {
 		v.Sort = "newest"
 	}
 	v.DerivedMapJSON = abyssalDerivedMapJSON()
-	sortChoices := []struct{ val, label string }{
+	for _, sc := range []struct{ val, label string }{
 		{"newest", "Newest first"},
 		{"score", "Roll score"},
 		{"est_desc", "Highest estimate"},
 		{"price_asc", "Lowest ask price"},
 		{"deal", "Best deal vs estimate"},
 		{"derived_desc", "Derived efficiency"},
-	}
-	for _, sc := range sortChoices {
+	} {
 		v.Sorts = append(v.Sorts, abyssalMarketSortOpt{Value: sc.val, Label: sc.label, Selected: v.Sort == sc.val})
 	}
-	scoreChoices := []struct{ val, label string }{
+	for _, sc := range []struct{ val, label string }{
 		{"", "Any score"},
 		{"50", "50+ / 100"},
 		{"60", "60+ / 100"},
 		{"70", "70+ / 100"},
 		{"80", "80+ / 100"},
 		{"90", "90+ / 100"},
-	}
-	for _, sc := range scoreChoices {
+	} {
 		v.ScoreOpts = append(v.ScoreOpts, abyssalMarketScoreOpt{Value: sc.val, Label: sc.label, Selected: v.ScoreMin == sc.val})
 	}
+}
 
-	buildHref := func(overrides map[string]string) string {
-		cp := url.Values{}
-		for k, vals := range q {
-			for _, val := range vals {
-				cp.Add(k, val)
-			}
-		}
-		for k, val := range overrides {
-			if val == "" {
-				cp.Del(k)
-			} else {
-				cp.Set(k, val)
-			}
-		}
-		enc := cp.Encode()
-		if enc == "" {
-			return "/market/abyssal/"
-		}
-		return "/market/abyssal/?" + enc
-	}
-
+func populateAbyssalMarketNav(v *abyssalMarketView, rc abyssalRollControls, q url.Values, pq abyssalMarketQuery) {
 	for _, st := range []struct{ val, label string }{
 		{"listed", "Active"},
 		{"all", "All"},
@@ -323,7 +344,7 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 		v.StatusTabs = append(v.StatusTabs, abyssalMarketTab{
 			Value:  st.val,
 			Label:  st.label,
-			Href:   buildHref(map[string]string{"status": val, "page": "", "pick": ""}),
+			Href:   buildAbyssalMarketHref(q, map[string]string{"status": val, "page": "", "pick": ""}),
 			Active: v.ListedMode == st.val,
 		})
 	}
@@ -336,43 +357,43 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 		}
 		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
 			Label:      "Category: " + famLbl,
-			RemoveHref: buildHref(map[string]string{"family": "", "module_size": "", "source_q": "", "page": "", "pick": ""}),
+			RemoveHref: buildAbyssalMarketHref(q, map[string]string{"family": "", "module_size": "", "source_q": "", "page": "", "pick": ""}),
 		})
 	}
 	if v.ModuleSize != "" {
 		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
 			Label:      "Size: " + v.ModuleSize,
-			RemoveHref: buildHref(map[string]string{"module_size": "", "page": "", "pick": ""}),
+			RemoveHref: buildAbyssalMarketHref(q, map[string]string{"module_size": "", "page": "", "pick": ""}),
 		})
 	}
 	if v.MetaGroup != "" {
 		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
 			Label:      "Meta: " + abyssalMetaGroupLabel(v.MetaGroup),
-			RemoveHref: buildHref(map[string]string{"meta_group": "", "source_q": "", "page": "", "pick": ""}),
+			RemoveHref: buildAbyssalMarketHref(q, map[string]string{"meta_group": "", "source_q": "", "page": "", "pick": ""}),
 		})
 	}
 	if v.MetaLevel >= 0 {
 		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
 			Label:      fmt.Sprintf("Meta level: %d", v.MetaLevel),
-			RemoveHref: buildHref(map[string]string{"meta_level": "", "source_q": "", "page": "", "pick": ""}),
+			RemoveHref: buildAbyssalMarketHref(q, map[string]string{"meta_level": "", "source_q": "", "page": "", "pick": ""}),
 		})
 	}
 	if v.SourceQ != "" {
 		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
 			Label:      "Base: " + v.SourceQ,
-			RemoveHref: buildHref(map[string]string{"source_q": "", "page": "", "pick": ""}),
+			RemoveHref: buildAbyssalMarketHref(q, map[string]string{"source_q": "", "page": "", "pick": ""}),
 		})
 	}
 	if v.ExcludeMulti {
 		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
 			Label:      "Exclude multi-item",
-			RemoveHref: buildHref(map[string]string{"exclude_multi": "", "page": "", "pick": ""}),
+			RemoveHref: buildAbyssalMarketHref(q, map[string]string{"exclude_multi": "", "page": "", "pick": ""}),
 		})
 	}
 	if v.ScoreMin != "" {
 		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
 			Label:      "Score: " + v.ScoreMin + "+",
-			RemoveHref: buildHref(map[string]string{"score_min": "", "page": "", "pick": ""}),
+			RemoveHref: buildAbyssalMarketHref(q, map[string]string{"score_min": "", "page": "", "pick": ""}),
 		})
 	}
 	if v.EstMin != "" || v.EstMax != "" {
@@ -387,7 +408,7 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 		}
 		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
 			Label:      lbl,
-			RemoveHref: buildHref(map[string]string{"est_min": "", "est_max": "", "page": "", "pick": ""}),
+			RemoveHref: buildAbyssalMarketHref(q, map[string]string{"est_min": "", "est_max": "", "page": "", "pick": ""}),
 		})
 	}
 	if v.DerivedKey != "" {
@@ -397,15 +418,15 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 		}
 		v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
 			Label:      lbl,
-			RemoveHref: buildHref(map[string]string{"derived_key": "", "derived_min": "", "page": "", "pick": ""}),
+			RemoveHref: buildAbyssalMarketHref(q, map[string]string{"derived_key": "", "derived_min": "", "page": "", "pick": ""}),
 		})
 	}
 	if v.HasRollBands {
 		idSet := map[int64]bool{}
-		for id := range rollMin {
+		for id := range pq.rollMin {
 			idSet[id] = true
 		}
-		for id := range rollMax {
+		for id := range pq.rollMax {
 			idSet[id] = true
 		}
 		ids := make([]int64, 0, len(idSet))
@@ -418,8 +439,8 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 			if name == "" {
 				name = fmt.Sprintf("Attr #%d", id)
 			}
-			mn, hasMin := rollMin[id]
-			mx, hasMax := rollMax[id]
+			mn, hasMin := pq.rollMin[id]
+			mx, hasMax := pq.rollMax[id]
 			band := ""
 			switch {
 			case hasMin && hasMax:
@@ -431,7 +452,7 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 			}
 			v.ActiveChips = append(v.ActiveChips, abyssalMarketChip{
 				Label: fmt.Sprintf("Roll: %s %s", name, band),
-				RemoveHref: buildHref(map[string]string{
+				RemoveHref: buildAbyssalMarketHref(q, map[string]string{
 					fmt.Sprintf("rollmin_%d", id): "",
 					fmt.Sprintf("rollmax_%d", id): "",
 					"page":                        "",
@@ -455,8 +476,8 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 	if v.MetaLevel >= 0 {
 		csq.Set("meta_level", strconv.Itoa(v.MetaLevel))
 	}
-	if itemTypeID > 0 {
-		csq.Set("item_type", strconv.FormatInt(itemTypeID, 10))
+	if pq.itemTypeID > 0 {
+		csq.Set("item_type", strconv.FormatInt(pq.itemTypeID, 10))
 	}
 	if v.SourceQ != "" {
 		csq.Set("source_q", v.SourceQ)
@@ -479,7 +500,10 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 	if enc := csq.Encode(); enc != "" {
 		v.ContractsHref += "?" + enc
 	}
+}
 
+func (app *mod) queryAbyssalMarketplace(ctx context.Context, v *abyssalMarketView, rc abyssalRollControls, pq abyssalMarketQuery, now time.Time) ([]db.SearchAbyssalMarketplaceRow, int, int) {
+	rollBands := (searchFilters{AbRollMin: pq.rollMin, AbRollMax: pq.rollMax}).rollBandsJSON()
 	effectiveSource := searchFilters{
 		AbFamily:       v.Family,
 		AbSize:         v.ModuleSize,
@@ -505,33 +529,33 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 			AbFamily:        rc.FilterFamily,
 			AbTypeIds:       abTypeIDs,
 			AbSourceTypeIds: abSourceTypeIDs,
-			ItemTypeID:      itemTypeID,
+			ItemTypeID:      pq.itemTypeID,
 			SourceQ:         effectiveSource,
-			ScoreMin:        scoreMin,
-			EstMin:          estMin,
-			EstMax:          estMax,
+			ScoreMin:        pq.scoreMin,
+			EstMin:          pq.estMin,
+			EstMax:          pq.estMax,
 			ListedMode:      v.ListedMode,
 			ExcludeMulti:    true,
 			NowAt:           now,
 			RollBands:       rollBands,
 			DerivedKey:      v.DerivedKey,
-			DerivedMin:      derivedMin,
+			DerivedMin:      pq.derivedMin,
 		})
 	} else {
 		total, err = app.queries.CountAbyssalMarketplace(ctx, db.CountAbyssalMarketplaceParams{
 			AbFamily:        rc.FilterFamily,
 			AbTypeIds:       abTypeIDs,
 			AbSourceTypeIds: abSourceTypeIDs,
-			ItemTypeID:      itemTypeID,
+			ItemTypeID:      pq.itemTypeID,
 			SourceQ:         effectiveSource,
-			ScoreMin:        scoreMin,
-			EstMin:          estMin,
-			EstMax:          estMax,
+			ScoreMin:        pq.scoreMin,
+			EstMin:          pq.estMin,
+			EstMax:          pq.estMax,
 			ListedMode:      v.ListedMode,
 			NowAt:           now,
 			RollBands:       rollBands,
 			DerivedKey:      v.DerivedKey,
-			DerivedMin:      derivedMin,
+			DerivedMin:      pq.derivedMin,
 		})
 	}
 	if err != nil {
@@ -544,6 +568,7 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 	if pages > abyssalMarketMaxPage {
 		pages = abyssalMarketMaxPage
 	}
+	page := pq.page
 	if pages > 0 && page > pages {
 		page = pages
 	}
@@ -553,16 +578,16 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 		AbFamily:        rc.FilterFamily,
 		AbTypeIds:       abTypeIDs,
 		AbSourceTypeIds: abSourceTypeIDs,
-		ItemTypeID:      itemTypeID,
+		ItemTypeID:      pq.itemTypeID,
 		SourceQ:         effectiveSource,
-		ScoreMin:        scoreMin,
-		EstMin:          estMin,
-		EstMax:          estMax,
+		ScoreMin:        pq.scoreMin,
+		EstMin:          pq.estMin,
+		EstMax:          pq.estMax,
 		ListedMode:      v.ListedMode,
 		ExcludeMulti:    v.ExcludeMulti,
 		RollBands:       rollBands,
 		DerivedKey:      v.DerivedKey,
-		DerivedMin:      derivedMin,
+		DerivedMin:      pq.derivedMin,
 		SortBy:          v.Sort,
 		PageLimit:       abyssalMarketPerPage,
 		PageOffset:      int32((page - 1) * abyssalMarketPerPage),
@@ -570,10 +595,10 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 	if err != nil {
 		logging.Errorf("abyssal market search: %v", err)
 	}
+	return rows, page, pages
+}
 
-	pickID := intOr(q, "pick", 0)
-	v.CloseHref = buildHref(map[string]string{"pick": ""})
-
+func (app *mod) shapeAbyssalMarketRows(ctx context.Context, rows []db.SearchAbyssalMarketplaceRow, q url.Values, pickID int64) []abyssalMarketRow {
 	abItems := make([]db.AbyssalItem, 0, len(rows))
 	for _, r := range rows {
 		abItems = append(abItems, db.AbyssalItem{
@@ -590,6 +615,7 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 	}
 	rolledByID := itemsheet.LoadRolled(ctx, app.queries, abItems, nil)
 
+	out := make([]abyssalMarketRow, 0, len(rows))
 	for _, r := range rows {
 		name := r.ItemName
 		if name == "" {
@@ -603,7 +629,7 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 			MutatorName: r.MutatorName,
 			FamilyLabel: abyssalFamilyLabel(r.Family),
 			ItemHref:    fmt.Sprintf("/items/abyssal/%d/", r.ItemID),
-			PickHref:    buildHref(map[string]string{"pick": strconv.FormatInt(r.ItemID, 10)}),
+			PickHref:    buildAbyssalMarketHref(q, map[string]string{"pick": strconv.FormatInt(r.ItemID, 10)}),
 			Picked:      pickID > 0 && r.ItemID == pickID,
 			LastSeen:    app.deps.AgeText(r.LastSeenAt),
 		}
@@ -668,28 +694,44 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 		if rolled := rolledByID[r.ItemID]; rolled != nil {
 			row.Rolls = rolled.Compact()
 		}
-		v.Rows = append(v.Rows, row)
+		out = append(out, row)
 	}
+	return out
+}
 
-	if pages > 1 {
-		pg := &abyssalMarketPager{Page: page, Pages: pages, LandTarget: ".abm"}
-		if page > 1 {
-			pg.FirstHref = buildHref(map[string]string{"page": "", "pick": ""})
-			prev := ""
-			if page > 2 {
-				prev = strconv.Itoa(page - 1)
-			}
-			pg.PrevHref = buildHref(map[string]string{"page": prev, "pick": ""})
-		}
-		if page < pages {
-			pg.NextHref = buildHref(map[string]string{"page": strconv.Itoa(page + 1), "pick": ""})
-			pg.LastHref = buildHref(map[string]string{"page": strconv.Itoa(pages), "pick": ""})
-		}
-		v.Pager = pg
+func buildAbyssalMarketPager(q url.Values, page, pages int) *abyssalMarketPager {
+	if pages <= 1 {
+		return nil
 	}
+	pg := &abyssalMarketPager{Page: page, Pages: pages, LandTarget: ".abm"}
+	if page > 1 {
+		pg.FirstHref = buildAbyssalMarketHref(q, map[string]string{"page": "", "pick": ""})
+		prev := ""
+		if page > 2 {
+			prev = strconv.Itoa(page - 1)
+		}
+		pg.PrevHref = buildAbyssalMarketHref(q, map[string]string{"page": prev, "pick": ""})
+	}
+	if page < pages {
+		pg.NextHref = buildAbyssalMarketHref(q, map[string]string{"page": strconv.Itoa(page + 1), "pick": ""})
+		pg.LastHref = buildAbyssalMarketHref(q, map[string]string{"page": strconv.Itoa(pages), "pick": ""})
+	}
+	return pg
+}
 
-	if pickID > 0 {
-		if ab, err := app.queries.GetAbyssalItem(ctx, pickID); err == nil {
+func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q url.Values, now time.Time) *abyssalMarketView {
+	v, pq := parseAbyssalMarketQuery(q)
+	rc := app.buildAbyssalRollControls(ctx, v.Family, v.ModuleSize, v.MetaGroup, v.MetaLevel, pq.rollMin, pq.rollMax)
+	applyAbyssalMarketOptions(v, rc, &pq)
+	populateAbyssalMarketNav(v, rc, q, pq)
+
+	rows, page, pages := app.queryAbyssalMarketplace(ctx, v, rc, pq, now)
+	v.CloseHref = buildAbyssalMarketHref(q, map[string]string{"pick": ""})
+	v.Rows = app.shapeAbyssalMarketRows(ctx, rows, q, pq.pickID)
+	v.Pager = buildAbyssalMarketPager(q, page, pages)
+
+	if pq.pickID > 0 {
+		if ab, err := app.queries.GetAbyssalItem(ctx, pq.pickID); err == nil {
 			v.Depth = 2
 			v.Insp = app.buildAbyssalMarketInsp(ctx, r, ab, now)
 		}

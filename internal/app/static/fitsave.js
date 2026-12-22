@@ -62,6 +62,20 @@
   // saveFit saves the fit as the Save button does and resolves with
   // the saved row (null when it failed); shareLink also gives it a
   // link-only page.
+  function buildFitSnapshot() {
+    var fit = {
+      name: B.state.name,
+      shipTypeId: B.state.shipTypeId,
+      items: B.state.items,
+      charges: B.state.charges,
+      implants: B.state.implants || {},
+      boosts: B.state.boosts || [],
+      projected: B.state.projected || [],
+      env: B.state.env || 0
+    };
+    if (Array.isArray(B.state.fighterTubes)) fit.fighterTubes = B.state.fighterTubes.slice();
+    return fit;
+  }
   function saveFit(shareLink) {
     B.state.name = B.nameInput ? B.nameInput.value : B.state.name;
     var pubChk = document.getElementById("fit-public");
@@ -73,18 +87,8 @@
       isPublic: !!(pubChk && pubChk.checked),
       promote: true,
       shareLink: !!shareLink,
-      fit: {
-        name: B.state.name,
-        shipTypeId: B.state.shipTypeId,
-        items: B.state.items,
-        charges: B.state.charges,
-        implants: B.state.implants || {},
-        boosts: B.state.boosts || [],
-        projected: B.state.projected || [],
-        env: B.state.env || 0
-      }
+      fit: buildFitSnapshot()
     };
-    if (Array.isArray(B.state.fighterTubes)) payload.fit.fighterTubes = B.state.fighterTubes.slice();
     return fetch("/fittings/save/", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -152,18 +156,8 @@
         name: B.state.name,
         description: B.descInput ? B.descInput.value : "",
         tags: B.tagsInput ? B.tagsInput.value : "",
-        fit: {
-          name: B.state.name,
-          shipTypeId: B.state.shipTypeId,
-          items: B.state.items,
-          charges: B.state.charges,
-          implants: B.state.implants || {},
-          boosts: B.state.boosts || [],
-          projected: B.state.projected || [],
-          env: B.state.env || 0
-        }
+        fit: buildFitSnapshot()
       };
-      if (Array.isArray(B.state.fighterTubes)) anonPayload.fit.fighterTubes = B.state.fighterTubes.slice();
       fetch("/fittings/save-anonymous/", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },

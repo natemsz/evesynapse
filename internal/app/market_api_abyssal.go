@@ -347,12 +347,18 @@ func (app *Application) ReadAbyssalItems(ctx context.Context, wants []module.Aby
 	// its deadline. An item scored after that is still read (false):
 	// its line fills in live once the score lands.
 	done := make(chan struct{})
-	go func() {
+	baseCtx := app.workerCtx
+	if baseCtx == nil {
+		baseCtx = context.WithoutCancel(ctx)
+	}
+	if !app.startBackground(func() {
 		defer close(done)
-		sctx, scancel := context.WithTimeout(context.WithoutCancel(ctx), abyssalScoreWait)
+		sctx, scancel := context.WithTimeout(baseCtx, abyssalScoreWait)
 		defer scancel()
 		app.scoreAbyssalItemIDs(sctx, fetched, now)
-	}()
+	}) {
+		close(done)
+	}
 	scored := false
 	select {
 	case <-done:

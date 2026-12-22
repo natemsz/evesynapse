@@ -33,14 +33,7 @@
   </div>
 </section>
 
-{{with .Market}}
-<div class="l-tiles pl-tiles">
-  <div class="l-stat"><span class="l-stat-label">Open orders</span><span class="l-stat-value">{{.OpenOrders}}</span><span class="l-stat-sub">{{.SellOrders}} sell · {{.BuyOrders}} buy</span></div>
-  <div class="l-stat"><span class="l-stat-label">Sell order book</span><span class="l-stat-value">{{.SellValue}}</span><span class="l-stat-sub">ISK listed for sale</span></div>
-  <div class="l-stat"><span class="l-stat-label">Buy order book</span><span class="l-stat-value">{{.BuyValue}}</span><span class="l-stat-sub">ISK in buy orders</span></div>
-  {{if .TradeWorth}}<div class="l-stat"><span class="l-stat-label">Trade worth</span><span class="l-stat-value">{{.TradeWorth}}</span><span class="l-stat-sub">ISK total book value{{if .UpdatedAge}} · {{.UpdatedAge}}{{end}}</span></div>{{else}}<div class="l-stat"><span class="l-stat-label">Total book</span><span class="l-stat-value">{{.OpenValue}}</span><span class="l-stat-sub">ISK combined{{if .UpdatedAge}} · {{.UpdatedAge}}{{end}}</span></div>{{end}}
-</div>
-{{end}}
+{{with .Market}}{{template "place-market-tiles" .}}{{end}}
 
 <div class="l-grid">
   <section class="l-panel{{if .CostIndices}} s5{{else}} s12{{end}}">
@@ -77,15 +70,7 @@
 <section class="l-panel">
   <h3>System activity{{if $.Station.System}} <small>{{$.Station.System}}</small>{{end}}</h3>
   <div class="tw" role="region" aria-label="Host system activity" tabindex="0">
-    <table class="pl-activity">
-      <thead><tr><th></th><th>Last hour</th><th>Last 24 hours</th><th>{{.AvgLabel}}</th></tr></thead>
-      <tbody>
-        <tr><th>Ship kills</th><td>{{.ShipKills1h}}</td><td>{{.ShipKills24h}}</td><td>{{.ShipKillsDay}}</td></tr>
-        <tr><th>Pod kills</th><td>{{.PodKills1h}}</td><td>{{.PodKills24h}}</td><td>{{.PodKillsDay}}</td></tr>
-        <tr><th>NPC kills</th><td>{{.NPCKills1h}}</td><td>{{.NPCKills24h}}</td><td>{{.NPCKillsDay}}</td></tr>
-        <tr><th>Jumps</th><td>{{.Jumps1h}}</td><td>{{.Jumps24h}}</td><td>{{.JumpsDay}}</td></tr>
-      </tbody>
-    </table>
+    {{template "place-activity-table" .}}
   </div>
 </section>
 {{end}}

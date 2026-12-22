@@ -1,28 +1,23 @@
-# EveSynapse releases on Forgejo Actions: the Forgejo port of
-# the GitLab release and mirror jobs (.gitlab-ci.yml). A dispatch
-# from the GitHub gates, or a manual one, builds both architectures, signs
-# the manifests and the release tag, and publishes the release here; a follow-on
-# job then creates the same release on GitHub and GitLab, and the mirror
-# job copies the same signed files to the R2 mirror the
-# updater reads as its last resort.
+# EveSynapse releases on Forgejo Actions, kept for now as a
+# fallback only. The one build that publishes releases is
+# .github/workflows/release-build.yml on GitHub runners: it
+# builds and signs once, publishes on Forgejo first, and copies
+# the identical files to GitHub, GitLab and the R2 mirror. This
+# duplicate is not dispatched by the gates and is deleted after
+# one clean release on that path, so fixes belong in the GitHub
+# workflow, not here. Dispatching this by hand builds a second,
+# different set of binaries for the same version, which the copy
+# legs refuse to publish over the signed set.
 #
-# Publishing rules, the same as the GitLab pipeline's: a
-# version publishes once (an existing published release is
-# left as it is; an existing draft is resumed); plain versions
+# Publishing rules, kept from the pipeline this file ported: a
+# version publishes once (an existing published release is left
+# as it is; an existing draft is resumed); plain versions
 # publish from main only, a suffixed version (0.4.1.4-dev)
 # publishes from the dev branch and is reached with
-# `evesynapse -update -dev`; nothing publishes unsigned.
-# The release object is the commit point the
-# updater reads: it is created as a draft, the eight assets are
+# `evesynapse -update -dev`; nothing publishes unsigned. The
+# release object is created as a draft, the seven assets are
 # uploaded to it, and only then is it published, so no reader
 # ever sees a release whose files are not all there.
-#
-# The check gates (test, race, core-only, analysis) run on
-# GitHub's runners, and the heavy-gates workflow there
-# dispatches this workflow once its blocking gates pass on a
-# release branch, so a release never ships on a tree those
-# gates have not passed; analysis stays advisory, as it was
-# when it ran here. This workflow only builds and publishes.
 
 name: release
 
@@ -453,8 +448,8 @@ jobs:
   # updater finds the same release whichever
   # forge it asks. The GitLab leg uploads the files to the
   # project's Generic Package Registry first and creates the
-  # Release last, the shape .gitlab-ci.yml's release job
-  # uses, with the asset links named for the files they serve
+  # Release last, with the asset links named for the files
+  # they serve
   # because the updater matches them by name. An existing
   # release is left as it is, the rule the Forgejo publish
   # follows. The leg is gated on its token secret (GL_TOKEN),
@@ -463,9 +458,9 @@ jobs:
   # aside. A leg that fails logs it and fails only its own
   # step, the Forgejo release is already published by then,
   # and trouble copying it must not fail its pipeline.
-  # The GitHub release is not made here: GitHub publishes its
-  # own from .github/workflows/release.yml, with its built-in
-  # token, so no GitHub credential is stored on this forge.
+  # The GitHub release is not made here: the GitHub
+  # release-build workflow publishes it with its built-in token,
+  # so no GitHub credential is stored on this forge.
   forges:
     runs-on: ubuntu-latest
     needs: release

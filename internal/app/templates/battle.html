@@ -142,7 +142,7 @@
       <div class="bt-lane bt-lane-{{.Key}}">
         <span class="bt-lane-label">{{.Label}}</span>
         <div class="bt-lane-track">
-          {{range .Marks}}<a class="bt-ev bt-ev-{{.Kind}} spark-hover{{if .Current}} on{{end}} {{geo "l" .Left}} {{geo "w" .Width}}" href="{{.Href}}" data-moment="{{.Fragment}}" data-band-x="{{.BandX}}" data-band-w="{{.BandW}}"{{if .Current}} aria-current="true"{{end}}><span class="bt-sr">{{.When}}: {{.Title}}</span>{{template "bt-moment-card" .}}</a>{{end}}
+          {{range .Marks}}<a class="bt-ev bt-ev-{{.Kind}} spark-hover{{if .Current}} on{{end}} {{geo "l" .Left}} {{geo "w" .Width}}" href="{{.Href}}" data-moment="{{.Fragment}}" data-peek="Open this moment" data-band-x="{{.BandX}}" data-band-w="{{.BandW}}"{{if .Current}} aria-current="true"{{end}}><span class="bt-sr">{{.When}}: {{.Title}}</span>{{template "bt-moment-card" .}}</a>{{end}}
         </div>
       </div>
       {{end}}
@@ -270,7 +270,7 @@
   </span>
   {{with .Brief.TopIn}}<span class="btc-sub">Hitting you hardest</span><span class="btc-w">{{if .HullTypeID}}<img src="https://images.evetech.net/types/{{.HullTypeID}}/icon?size=32" alt="" width="22" height="22">{{else}}<span class="btc-noicon"></span>{{end}}<span class="btc-wn">{{.Name}}{{if and .Hull (ne .Name .Hull)}} <span class="btc-s">{{.Hull}}</span>{{end}}</span><b>{{battleNum .Amount}}</b></span>{{end}}
   {{with .Brief.TopOut}}<span class="btc-sub">Your main target</span><span class="btc-w">{{if .HullTypeID}}<img src="https://images.evetech.net/types/{{.HullTypeID}}/icon?size=32" alt="" width="22" height="22">{{else}}<span class="btc-noicon"></span>{{end}}<span class="btc-wn">{{.Name}}{{if and .Hull (ne .Name .Hull)}} <span class="btc-s">{{.Hull}}</span>{{end}}</span><b>{{battleNum .Amount}}</b></span>{{end}}
-  <span class="btc-foot">Select to open this moment</span>
+  <span class="btc-foot spark-mouse">Select to open this moment</span>
 </span>{{end}}
 
 {{define "bt-grid-tackle"}}<li><span class="bt-tk">{{.Kind}}</span> {{.From}} <span class="bt-dim">on</span> {{.To}} <span class="bt-dim">from {{.At}}, {{.Attempts}} {{if eq .Attempts "1"}}attempt{{else}}attempts{{end}}</span></li>{{end}}

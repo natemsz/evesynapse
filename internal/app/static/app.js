@@ -6539,8 +6539,12 @@
 // the pattern survives in-app navigation untouched. A pop that names
 // a data-layer class dresses the layer in it (a wider card, its own
 // styles: the battle report's cards are the worked example).
+//
+// A finger cannot hover, so a link marked data-peek="Open this moment"
+// shows its card on the first tap, with a button of that name; the
+// button follows the link, and so does a second tap on the same link.
 (function () {
-  var layer = null, owner = null;
+  var layer = null, owner = null, touching = false, openBefore = null;
   // One layer for the page: a chart card (battle.js) may have made it.
   function ensure() {
     if (!layer || !layer.isConnected) {
@@ -6568,6 +6572,7 @@
     var l = ensure();
     l.innerHTML = pop.innerHTML;
     l.className = pop.getAttribute("data-layer") || "";
+    if (touching && fig.hasAttribute("data-peek")) addOpen(l, fig);
     l.hidden = false;
     var r = fig.getBoundingClientRect();
     var lw = l.offsetWidth, lh = l.offsetHeight;
@@ -6580,6 +6585,18 @@
     l.style.top = y + "px";
     owner = fig;
   }
+  function addOpen(l, fig) {
+    var open = document.createElement("button");
+    open.type = "button";
+    open.className = "btn small spark-open";
+    open.textContent = fig.getAttribute("data-peek");
+    // A press must not take focus from the link, which would close the card.
+    open.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    open.addEventListener("click", function () { hide(); fig.click(); });
+    l.classList.add("is-peek");
+    l.appendChild(open);
+  }
+  function inLayer(e) { return !!(layer && e.target && layer.contains(e.target)); }
   // A figure marked data-spark-fallback has its line in a column
   // of its own; the hover only stands in for that column where the
   // table has dropped it (a table read as cards).
@@ -6588,7 +6605,25 @@
     if (fig && fig.hasAttribute("data-spark-fallback") && !fig.closest("table.cards-on")) return null;
     return fig;
   }
+  document.addEventListener("pointerdown", function (e) {
+    touching = e.pointerType === "touch";
+    if (inLayer(e)) return;
+    var fig = figOf(e);
+    openBefore = layer && !layer.hidden ? owner : null;
+    if (touching && owner && fig !== owner) hide();
+  }, true);
+  // Before the page's own click handlers: the first tap only shows. A
+  // click from a key or a script has no detail and goes straight on.
+  document.addEventListener("click", function (e) {
+    var fig = touching && e.detail > 0 ? figOf(e) : null;
+    if (!fig || !fig.hasAttribute("data-peek")) return;
+    if (fig === openBefore) { hide(); return; }
+    e.preventDefault();
+    e.stopPropagation();
+    show(fig);
+  }, true);
   document.addEventListener("mouseover", function (e) {
+    if (inLayer(e)) return;
     var fig = figOf(e);
     if (fig) { if (fig !== owner) show(fig); }
     else if (owner) hide();
@@ -6597,7 +6632,8 @@
     var fig = figOf(e);
     if (fig) show(fig);
   });
-  document.addEventListener("focusout", hide);
+  // Only a card of ours: a chart's own (battle.js) has no figure to leave.
+  document.addEventListener("focusout", function () { if (owner) hide(); });
   // Escape puts the card away without moving the pointer or focus.
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
   window.addEventListener("scroll", hide, true);

@@ -613,7 +613,11 @@ endpoint or a setting on an element uses its own name for it
 A figure wrapped in `.spark-hover` with a server-rendered hidden
 `.spark-pop` (sparkline.go) shows the pop in one fixed layer on
 hover or focus, so a scrolling table never clips it; a pop naming
-`data-layer` dresses the layer in that class. Use it for a price
+`data-layer` dresses the layer in that class. When the figure is a link,
+add `data-peek="Open this moment"` (what following it does): on a touch
+screen the first tap shows the card with a button of that name, and the
+button or a second tap follows the link. Wrap card text meant only for a
+mouse in `.spark-mouse`. The battle timelines use it. Use a hover for a price
 that has history; see the price hover ruling in the dev notes for
 when it replaces an inline sparkline column.
 

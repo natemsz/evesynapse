@@ -256,8 +256,8 @@
     },
     fleet: {
       clock: " EVE", sub: "a second, 10-second average",
-      rows: [["The fleet dealt", "o", "btc-out", ""], ["The fleet took", "i", "btc-in", ""], ["Repaired", "r", "btc-rep", ""], ["Drained from the fleet", "c", "btc-cap", " GJ"]],
-      ti: "Hitting the fleet hardest", to: "The fleet's main target", tr: "Repairing the most"
+      rows: [["Damage dealt", "o", "btc-out", ""], ["Damage taken", "i", "btc-in", ""], ["Repaired", "r", "btc-rep", ""], ["Energy drained", "c", "btc-cap", " GJ"]],
+      ti: "Top attacker", to: "Top target", tr: "Top repairer"
     },
     isk: {
       clock: " EVE", sub: "so far",
@@ -324,8 +324,9 @@
         last = idx;
       }
       l.hidden = false;
-      var lw = l.offsetWidth, lh = l.offsetHeight;
       var touch = ev.pointerType === "touch" || ev.pointerType === "pen";
+      if (touch) actions(l, frac, zb - za);
+      var lw = l.offsetWidth, lh = l.offsetHeight;
       var px = ev.clientX + 16;
       if (px + lw > window.innerWidth - 8) px = ev.clientX - lw - 16;
       px = Math.min(Math.max(8, px), window.innerWidth - lw - 8);
@@ -334,6 +335,33 @@
       py = Math.min(py, window.innerHeight - lh - 8);
       l.style.left = px + "px";
       l.style.top = py + "px";
+    }
+    // A finger cannot drag out a window or hover a mark, so on a touch
+    // screen the card carries both: zoom in around this second, and open
+    // the moment under it or the nearest one close by.
+    function actions(l, frac, view) {
+      if (l.querySelector(".spark-open")) return;
+      var strip = svg.closest(".bt-strip"), best = null, gap = view * 4;
+      if (!strip) return;
+      if (strip.hasAttribute("data-fleet-zoom") && view > 0.02) {
+        button(l, "Zoom in here", function () {
+          strip.dispatchEvent(new CustomEvent("evesynapse:zoom-at", { detail: frac }));
+        });
+      }
+      var marks = strip.querySelectorAll("a[data-moment][data-at]");
+      for (var i = 0; i < marks.length; i++) {
+        var from = parseFloat(marks[i].getAttribute("data-at"));
+        var to = from + (parseFloat(marks[i].getAttribute("data-span")) || 0);
+        var d = Math.max(from - frac * 100, frac * 100 - to, 0);
+        if (d < gap) { gap = d; best = marks[i]; }
+      }
+      if (best) button(l, "Open this moment", function () { best.click(); });
+    }
+    function button(l, text, press) {
+      var b = node("button", "btn small spark-open", text);
+      b.type = "button";
+      b.addEventListener("click", function () { off(); press(); });
+      l.appendChild(b);
     }
     function off() {
       cursor.setAttribute("hidden", "");
@@ -346,7 +374,10 @@
     // A mouse leaving the chart closes the card; a lifted finger
     // leaves it up to be read, until a tap anywhere else or a scroll.
     svg.addEventListener("pointerleave", function (ev) { if (ev.pointerType === "mouse") off(); });
-    function away(ev) { if (!svg.contains(ev.target)) off(); }
+    function away(ev) {
+      var l = document.getElementById("spark-layer");
+      if (!svg.contains(ev.target) && !(l && l.contains(ev.target))) off();
+    }
     function scrolled() { off(); }
     document.addEventListener("pointerdown", away);
     window.addEventListener("scroll", scrolled, true);
@@ -474,6 +505,12 @@
           }
           break;
       }
+    });
+    // The chart's card asks for this on a touch screen (bindCrosshair).
+    strip.addEventListener("evesynapse:zoom-at", function (ev) {
+      var mid = ev.detail * d.length, half = (win[1] - win[0]) / 4;
+      mid = Math.min(Math.max(mid, half), d.length - half);
+      zoomTo(mid - half, mid + half);
     });
     strip.addEventListener("keydown", function (ev) {
       if (ev.target.matches && ev.target.matches("input, textarea, select")) return;

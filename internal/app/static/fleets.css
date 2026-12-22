@@ -392,6 +392,11 @@
 .fl-x-strip .bt-chart { overflow: hidden; cursor: crosshair; touch-action: pan-y; }
 .fl-x-pbar { overflow: hidden; }
 .fl-x-zoomhint { margin: var(--space-2) 0 0; }
+.fl-hint-touch { display: none; }
+@media (hover: none) {
+  .fl-hint-mouse { display: none; }
+  .fl-hint-touch { display: inline; }
+}
 
 /* The kill rail: each death's ship over the moment it died. A pin sits
    centred on its second, so one at either end of the battle shows whole

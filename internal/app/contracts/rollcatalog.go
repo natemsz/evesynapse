@@ -397,409 +397,344 @@ type abyssalRollControls struct {
 // rollMax, computes the per-category/size/meta variant metadata and cached JSON
 // catalog, resolves the clean SQL filters for the chosen category/size/meta,
 // and builds the ordered roll sliders for contracts.js.
-func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size, rawMetaGroup string, metaLevel int, rollMin, rollMax map[int64]float64) abyssalRollControls {
-	var out abyssalRollControls
-	family := normalizeAbyssalCategorySlug(rawFamily)
-	metaGroup := validAbyssalMetaGroup(rawMetaGroup)
-	out.CategorySlug = family
+type rollCatRecord struct {
+	Slug        string
+	Label       string
+	Group       string
+	Mapped      bool
+	TypeIDs     map[int64]bool
+	SizeTypeIDs map[string]map[int64]bool
+}
 
-	rollIDs, err := app.queries.ListAbyssalRollAttributeIDs(ctx)
-	if err != nil {
-		rollIDs = nil
+type rollSourceMetaRec struct {
+	typeID    int64
+	name      string
+	size      string
+	metaGroup string
+	metaLevel int
+}
+
+type rollVarEntry struct {
+	name string
+	val  float64
+	size string
+}
+
+type rollAttrAccum struct {
+	unitID   int64
+	highGood bool
+	minMult  float64
+	maxMult  float64
+	sdeName  string
+	seenSrc  map[string]bool
+	variants []rollVarEntry
+}
+
+func recordRollAttrAccum(target map[int64]*rollAttrAccum, r db.ListAbyssalFamilyMetaVariantsRow, sz string) {
+	a := target[r.AttributeID]
+	if a == nil {
+		a = &rollAttrAccum{
+			unitID:   r.UnitID,
+			highGood: r.HighIsGood != 0,
+			minMult:  r.MinMult,
+			maxMult:  r.MaxMult,
+			sdeName:  r.AttrSdeName,
+			seenSrc:  map[string]bool{},
+		}
+		target[r.AttributeID] = a
 	}
-	rollable := make(map[int64]bool, len(rollIDs))
-	for _, id := range rollIDs {
-		rollable[id] = true
+	if r.MinMult < a.minMult {
+		a.minMult = r.MinMult
 	}
-	for id := range rollMin {
-		if !rollable[id] {
-			delete(rollMin, id)
+	if r.MaxMult > a.maxMult {
+		a.maxMult = r.MaxMult
+	}
+	if !a.seenSrc[r.SourceName] {
+		a.seenSrc[r.SourceName] = true
+		a.variants = append(a.variants, rollVarEntry{name: r.SourceName, val: r.BaseValue, size: sz})
+	}
+}
+
+func buildRollAttrMeta(attrID int64, a *rollAttrAccum, names map[int64]string) *rollAttrMeta {
+	if a == nil || len(a.variants) == 0 {
+		return nil
+	}
+	unit := attrUnitSymbol(attrID, a.unitID, a.sdeName)
+	attrName := names[attrID]
+	if attrName == "" {
+		attrName = attrDisplayName(attrID, a.sdeName)
+	}
+
+	minBase := a.variants[0].val
+	maxBase := a.variants[0].val
+	for _, v := range a.variants {
+		if v.val < minBase {
+			minBase = v.val
+		}
+		if v.val > maxBase {
+			maxBase = v.val
 		}
 	}
-	for id := range rollMax {
-		if !rollable[id] {
-			delete(rollMax, id)
+
+	var worst, best float64
+	if a.highGood {
+		if maxBase <= 0 {
+			worst = maxBase * a.minMult
+			best = minBase * a.maxMult
+		} else {
+			worst = minBase * a.minMult
+			best = maxBase * a.maxMult
 		}
+	} else {
+		worst = maxBase * a.maxMult
+		best = minBase * a.minMult
 	}
-	names := map[int64]string{}
-	if len(rollIDs) > 0 {
-		if rows, err := app.queries.ListSDEAttributeTypesByIDs(ctx, rollIDs); err == nil {
-			for _, row := range rows {
-				names[row.AttributeID] = attrDisplayName(row.AttributeID, row.Name)
+
+	minVal := math.Min(worst, best)
+	maxVal := math.Max(worst, best)
+	rangeText := fmt.Sprintf("%s – %s", formatRollVal(minVal, unit), formatRollVal(maxVal, unit))
+
+	markMap := map[int]*rollMetaMark{}
+	var markPcts []int
+	span := best - worst
+	for _, v := range a.variants {
+		var pct int
+		if span != 0 {
+			pct = min(max(int(math.Round((v.val-worst)/span*100)), 0), 100)
+		} else {
+			pct = 50
+		}
+		lbl := variantShortLabel(v.name)
+		if existing, ok := markMap[pct]; ok {
+			if !strings.Contains(existing.Label, lbl) {
+				existing.Label += " / " + lbl
+			}
+		} else {
+			markPcts = append(markPcts, pct)
+			markMap[pct] = &rollMetaMark{
+				Label:      lbl,
+				Percentile: pct,
+				Value:      v.val,
+				Formatted:  formatRollVal(v.val, unit),
 			}
 		}
 	}
-	out.RollAttrNames = names
-
-	type catRecord struct {
-		Slug        string
-		Label       string
-		Group       string
-		Mapped      bool
-		TypeIDs     map[int64]bool
-		SizeTypeIDs map[string]map[int64]bool
+	sort.Ints(markPcts)
+	var marks []rollMetaMark
+	for _, pct := range markPcts {
+		marks = append(marks, *markMap[pct])
 	}
-	cats := map[string]*catRecord{}
-	ensureCat := func(info abyssalCategoryInfo) *catRecord {
-		rec := cats[info.Slug]
-		if rec == nil {
-			rec = &catRecord{
-				Slug:        info.Slug,
-				Label:       info.Label,
-				Group:       info.Group,
-				Mapped:      info.Mapped,
-				TypeIDs:     map[int64]bool{},
-				SizeTypeIDs: map[string]map[int64]bool{},
-			}
-			cats[info.Slug] = rec
-		} else if info.Mapped && !rec.Mapped {
-			rec.Label = info.Label
-			rec.Group = info.Group
-			rec.Mapped = true
+
+	return &rollAttrMeta{
+		ID:        attrID,
+		Name:      attrName,
+		Unit:      unit,
+		MinVal:    minVal,
+		MaxVal:    maxVal,
+		Worst:     worst,
+		Best:      best,
+		HighGood:  a.highGood,
+		RangeText: rangeText,
+		Marks:     marks,
+		Ticks:     buildRollTicks(worst, best, unit),
+	}
+}
+
+type rollCatalogSummary struct {
+	cats               map[string]*rollCatRecord
+	familyMeta         map[string]map[int64]*rollAttrMeta
+	familyMetaBySize   map[string]map[string]map[int64]*rollAttrMeta
+	familySizes        map[string][]string
+	familyModules      map[string]map[string][]string
+	familyModuleMeta   map[string]map[string][]rollModuleMeta
+	catSources         map[string]map[int64]rollSourceMetaRec
+	activeFilteredMeta map[int64]*rollAttrMeta
+}
+
+func (s *rollCatalogSummary) ensureCat(info abyssalCategoryInfo) *rollCatRecord {
+	rec := s.cats[info.Slug]
+	if rec == nil {
+		rec = &rollCatRecord{
+			Slug:        info.Slug,
+			Label:       info.Label,
+			Group:       info.Group,
+			Mapped:      info.Mapped,
+			TypeIDs:     map[int64]bool{},
+			SizeTypeIDs: map[string]map[int64]bool{},
 		}
-		return rec
+		s.cats[info.Slug] = rec
+	} else if info.Mapped && !rec.Mapped {
+		rec.Label = info.Label
+		rec.Group = info.Group
+		rec.Mapped = true
 	}
+	return rec
+}
 
-	familyMeta := map[string]map[int64]*rollAttrMeta{}
-	familyMetaBySize := map[string]map[string]map[int64]*rollAttrMeta{}
-	familySizes := map[string][]string{}
-	familyModules := map[string]map[string][]string{}
-	familyModuleMeta := map[string]map[string][]rollModuleMeta{}
-	// Per-category/size/source tracking for meta group/level filters.
-	type sourceMetaRec struct {
-		typeID    int64
-		name      string
-		size      string
-		metaGroup string
-		metaLevel int
+func (app *mod) summarizeRollCatalogVariants(ctx context.Context, family, size, metaGroup string, metaLevel int, names map[int64]string) *rollCatalogSummary {
+	sum := &rollCatalogSummary{
+		cats:               map[string]*rollCatRecord{},
+		familyMeta:         map[string]map[int64]*rollAttrMeta{},
+		familyMetaBySize:   map[string]map[string]map[int64]*rollAttrMeta{},
+		familySizes:        map[string][]string{},
+		familyModules:      map[string]map[string][]string{},
+		familyModuleMeta:   map[string]map[string][]rollModuleMeta{},
+		catSources:         map[string]map[int64]rollSourceMetaRec{},
+		activeFilteredMeta: map[int64]*rollAttrMeta{},
 	}
-	catSources := map[string]map[int64]sourceMetaRec{}
-	activeFilteredMeta := map[int64]*rollAttrMeta{}
-
 	rows, seenTypes, metaErr := app.familyMetaVariants(ctx)
-	if metaErr == nil {
-		for _, st := range seenTypes {
-			info := abyssalCategoryForMutated(st.MutatedName, st.Family)
-			rec := ensureCat(info)
-			if st.MutatedTypeID > 0 {
-				rec.TypeIDs[st.MutatedTypeID] = true
-				if info.Size != "" {
-					if rec.SizeTypeIDs[info.Size] == nil {
-						rec.SizeTypeIDs[info.Size] = map[int64]bool{}
-					}
-					rec.SizeTypeIDs[info.Size][st.MutatedTypeID] = true
+	if metaErr != nil {
+		return sum
+	}
+	for _, st := range seenTypes {
+		info := abyssalCategoryForMutated(st.MutatedName, st.Family)
+		rec := sum.ensureCat(info)
+		if st.MutatedTypeID > 0 {
+			rec.TypeIDs[st.MutatedTypeID] = true
+			if info.Size != "" {
+				if rec.SizeTypeIDs[info.Size] == nil {
+					rec.SizeTypeIDs[info.Size] = map[int64]bool{}
 				}
-			}
-		}
-
-		type varEntry struct {
-			name string
-			val  float64
-			size string
-		}
-		type attrAccum struct {
-			unitID   int64
-			highGood bool
-			minMult  float64
-			maxMult  float64
-			sdeName  string
-			seenSrc  map[string]bool
-			variants []varEntry
-		}
-		accum := map[string]map[int64]*attrAccum{}
-		accumBySize := map[string]map[string]map[int64]*attrAccum{}
-		accumActiveFiltered := map[int64]*attrAccum{}
-		familySizesSet := map[string]map[string]bool{}
-		familyModulesSet := map[string]map[string]map[string]sourceMetaRec{}
-		wantMetaFilter := metaGroup != "" || metaLevel >= 0
-
-		for _, r := range rows {
-			info := abyssalCategoryForMutated(r.MutatedName, r.Family)
-			catSlug := info.Slug
-			rec := ensureCat(info)
-			if r.MutatedTypeID > 0 {
-				rec.TypeIDs[r.MutatedTypeID] = true
-			}
-			sz := info.Size
-			if sz == "" && !info.Mapped {
-				sz = detectModuleSize(r.SourceName)
-			}
-			if sz != "" && info.Mapped && r.MutatedTypeID > 0 {
-				if rec.SizeTypeIDs[sz] == nil {
-					rec.SizeTypeIDs[sz] = map[int64]bool{}
-				}
-				rec.SizeTypeIDs[sz][r.MutatedTypeID] = true
-			}
-			mgSlug := abyssalMetaGroupSlug(r.MetaGroupID)
-			ml := int(r.MetaLevel)
-			if catSources[catSlug] == nil {
-				catSources[catSlug] = map[int64]sourceMetaRec{}
-			}
-			catSources[catSlug][r.SourceTypeID] = sourceMetaRec{
-				typeID:    r.SourceTypeID,
-				name:      r.SourceName,
-				size:      sz,
-				metaGroup: mgSlug,
-				metaLevel: ml,
-			}
-
-			fMap := accum[catSlug]
-			if fMap == nil {
-				fMap = map[int64]*attrAccum{}
-				accum[catSlug] = fMap
-			}
-			a := fMap[r.AttributeID]
-			if a == nil {
-				a = &attrAccum{
-					unitID:   r.UnitID,
-					highGood: r.HighIsGood != 0,
-					minMult:  r.MinMult,
-					maxMult:  r.MaxMult,
-					sdeName:  r.AttrSdeName,
-					seenSrc:  map[string]bool{},
-				}
-				fMap[r.AttributeID] = a
-			}
-			if r.MinMult < a.minMult {
-				a.minMult = r.MinMult
-			}
-			if r.MaxMult > a.maxMult {
-				a.maxMult = r.MaxMult
-			}
-			if !a.seenSrc[r.SourceName] {
-				a.seenSrc[r.SourceName] = true
-				a.variants = append(a.variants, varEntry{name: r.SourceName, val: r.BaseValue, size: sz})
-			}
-
-			if sz != "" {
-				if familySizesSet[catSlug] == nil {
-					familySizesSet[catSlug] = map[string]bool{}
-				}
-				familySizesSet[catSlug][sz] = true
-
-				if accumBySize[catSlug] == nil {
-					accumBySize[catSlug] = map[string]map[int64]*attrAccum{}
-				}
-				if accumBySize[catSlug][sz] == nil {
-					accumBySize[catSlug][sz] = map[int64]*attrAccum{}
-				}
-				sAttr := accumBySize[catSlug][sz][r.AttributeID]
-				if sAttr == nil {
-					sAttr = &attrAccum{
-						unitID:   r.UnitID,
-						highGood: r.HighIsGood != 0,
-						minMult:  r.MinMult,
-						maxMult:  r.MaxMult,
-						sdeName:  r.AttrSdeName,
-						seenSrc:  map[string]bool{},
-					}
-					accumBySize[catSlug][sz][r.AttributeID] = sAttr
-				}
-				if r.MinMult < sAttr.minMult {
-					sAttr.minMult = r.MinMult
-				}
-				if r.MaxMult > sAttr.maxMult {
-					sAttr.maxMult = r.MaxMult
-				}
-				if !sAttr.seenSrc[r.SourceName] {
-					sAttr.seenSrc[r.SourceName] = true
-					sAttr.variants = append(sAttr.variants, varEntry{name: r.SourceName, val: r.BaseValue, size: sz})
-				}
-			}
-
-			if wantMetaFilter && catSlug == family && (size == "" || sz == size) &&
-				(metaGroup == "" || mgSlug == metaGroup) && (metaLevel < 0 || ml == metaLevel) {
-				fa := accumActiveFiltered[r.AttributeID]
-				if fa == nil {
-					fa = &attrAccum{
-						unitID:   r.UnitID,
-						highGood: r.HighIsGood != 0,
-						minMult:  r.MinMult,
-						maxMult:  r.MaxMult,
-						sdeName:  r.AttrSdeName,
-						seenSrc:  map[string]bool{},
-					}
-					accumActiveFiltered[r.AttributeID] = fa
-				}
-				if r.MinMult < fa.minMult {
-					fa.minMult = r.MinMult
-				}
-				if r.MaxMult > fa.maxMult {
-					fa.maxMult = r.MaxMult
-				}
-				if !fa.seenSrc[r.SourceName] {
-					fa.seenSrc[r.SourceName] = true
-					fa.variants = append(fa.variants, varEntry{name: r.SourceName, val: r.BaseValue, size: sz})
-				}
-			}
-
-			if familyModulesSet[catSlug] == nil {
-				familyModulesSet[catSlug] = map[string]map[string]sourceMetaRec{}
-			}
-			if familyModulesSet[catSlug][sz] == nil {
-				familyModulesSet[catSlug][sz] = map[string]sourceMetaRec{}
-			}
-			familyModulesSet[catSlug][sz][r.SourceName] = sourceMetaRec{
-				typeID:    r.SourceTypeID,
-				name:      r.SourceName,
-				size:      sz,
-				metaGroup: mgSlug,
-				metaLevel: ml,
-			}
-		}
-
-		buildMetaFromAccum := func(attrID int64, a *attrAccum) *rollAttrMeta {
-			if a == nil || len(a.variants) == 0 {
-				return nil
-			}
-			unit := attrUnitSymbol(attrID, a.unitID, a.sdeName)
-			attrName := names[attrID]
-			if attrName == "" {
-				attrName = attrDisplayName(attrID, a.sdeName)
-			}
-
-			minBase := a.variants[0].val
-			maxBase := a.variants[0].val
-			for _, v := range a.variants {
-				if v.val < minBase {
-					minBase = v.val
-				}
-				if v.val > maxBase {
-					maxBase = v.val
-				}
-			}
-
-			var worst, best float64
-			if a.highGood {
-				if maxBase <= 0 {
-					worst = maxBase * a.minMult
-					best = minBase * a.maxMult
-				} else {
-					worst = minBase * a.minMult
-					best = maxBase * a.maxMult
-				}
-			} else {
-				worst = maxBase * a.maxMult
-				best = minBase * a.minMult
-			}
-
-			minVal := math.Min(worst, best)
-			maxVal := math.Max(worst, best)
-			rangeText := fmt.Sprintf("%s – %s", formatRollVal(minVal, unit), formatRollVal(maxVal, unit))
-
-			markMap := map[int]*rollMetaMark{}
-			var markPcts []int
-			span := best - worst
-			for _, v := range a.variants {
-				var pct int
-				if span != 0 {
-					pct = min(max(int(math.Round((v.val-worst)/span*100)), 0), 100)
-				} else {
-					pct = 50
-				}
-				lbl := variantShortLabel(v.name)
-				if existing, ok := markMap[pct]; ok {
-					if !strings.Contains(existing.Label, lbl) {
-						existing.Label += " / " + lbl
-					}
-				} else {
-					markPcts = append(markPcts, pct)
-					markMap[pct] = &rollMetaMark{
-						Label:      lbl,
-						Percentile: pct,
-						Value:      v.val,
-						Formatted:  formatRollVal(v.val, unit),
-					}
-				}
-			}
-			sort.Ints(markPcts)
-			var marks []rollMetaMark
-			for _, pct := range markPcts {
-				marks = append(marks, *markMap[pct])
-			}
-
-			return &rollAttrMeta{
-				ID:        attrID,
-				Name:      attrName,
-				Unit:      unit,
-				MinVal:    minVal,
-				MaxVal:    maxVal,
-				Worst:     worst,
-				Best:      best,
-				HighGood:  a.highGood,
-				RangeText: rangeText,
-				Marks:     marks,
-				Ticks:     buildRollTicks(worst, best, unit),
-			}
-		}
-
-		for fam, aMap := range accum {
-			familyMeta[fam] = map[int64]*rollAttrMeta{}
-			for attrID, a := range aMap {
-				if meta := buildMetaFromAccum(attrID, a); meta != nil {
-					familyMeta[fam][attrID] = meta
-				}
-			}
-
-			if sMap, ok := accumBySize[fam]; ok {
-				familyMetaBySize[fam] = map[string]map[int64]*rollAttrMeta{}
-				for sz, szAttrMap := range sMap {
-					familyMetaBySize[fam][sz] = map[int64]*rollAttrMeta{}
-					for attrID, a := range szAttrMap {
-						if meta := buildMetaFromAccum(attrID, a); meta != nil {
-							familyMetaBySize[fam][sz][attrID] = meta
-						}
-					}
-				}
-			}
-
-			if szSet, ok := familySizesSet[fam]; ok && len(szSet) > 0 {
-				var sizes []string
-				for sz := range szSet {
-					sizes = append(sizes, sz)
-				}
-				sort.Slice(sizes, func(i, j int) bool {
-					ri, rj := abyssalSizeOrder[sizes[i]], abyssalSizeOrder[sizes[j]]
-					if ri != rj {
-						return ri < rj
-					}
-					return sizes[i] < sizes[j]
-				})
-				familySizes[fam] = sizes
-			}
-
-			if modMap, ok := familyModulesSet[fam]; ok {
-				familyModules[fam] = map[string][]string{}
-				familyModuleMeta[fam] = map[string][]rollModuleMeta{}
-				for sz, namesMap := range modMap {
-					var list []string
-					var metaList []rollModuleMeta
-					for name, sm := range namesMap {
-						list = append(list, name)
-						metaList = append(metaList, rollModuleMeta{
-							Name:      name,
-							MetaGroup: sm.metaGroup,
-							MetaLevel: sm.metaLevel,
-						})
-					}
-					sort.Strings(list)
-					sort.Slice(metaList, func(i, j int) bool { return metaList[i].Name < metaList[j].Name })
-					familyModules[fam][sz] = list
-					familyModuleMeta[fam][sz] = metaList
-				}
-			}
-		}
-		for attrID, fa := range accumActiveFiltered {
-			if meta := buildMetaFromAccum(attrID, fa); meta != nil {
-				activeFilteredMeta[attrID] = meta
+				rec.SizeTypeIDs[info.Size][st.MutatedTypeID] = true
 			}
 		}
 	}
 
-	// Build sorted family dropdown options from seen categories (grouped by
-	// category heading when real EVE modules are present).
-	catList := make([]*catRecord, 0, len(cats))
-	for _, rec := range cats {
+	accum := map[string]map[int64]*rollAttrAccum{}
+	accumBySize := map[string]map[string]map[int64]*rollAttrAccum{}
+	accumActiveFiltered := map[int64]*rollAttrAccum{}
+	familySizesSet := map[string]map[string]bool{}
+	familyModulesSet := map[string]map[string]map[string]rollSourceMetaRec{}
+	wantMetaFilter := metaGroup != "" || metaLevel >= 0
+
+	for _, r := range rows {
+		info := abyssalCategoryForMutated(r.MutatedName, r.Family)
+		catSlug := info.Slug
+		rec := sum.ensureCat(info)
+		if r.MutatedTypeID > 0 {
+			rec.TypeIDs[r.MutatedTypeID] = true
+		}
+		sz := info.Size
+		if sz == "" && !info.Mapped {
+			sz = detectModuleSize(r.SourceName)
+		}
+		if sz != "" && info.Mapped && r.MutatedTypeID > 0 {
+			if rec.SizeTypeIDs[sz] == nil {
+				rec.SizeTypeIDs[sz] = map[int64]bool{}
+			}
+			rec.SizeTypeIDs[sz][r.MutatedTypeID] = true
+		}
+		mgSlug := abyssalMetaGroupSlug(r.MetaGroupID)
+		ml := int(r.MetaLevel)
+		srcRec := rollSourceMetaRec{
+			typeID:    r.SourceTypeID,
+			name:      r.SourceName,
+			size:      sz,
+			metaGroup: mgSlug,
+			metaLevel: ml,
+		}
+		if sum.catSources[catSlug] == nil {
+			sum.catSources[catSlug] = map[int64]rollSourceMetaRec{}
+		}
+		sum.catSources[catSlug][r.SourceTypeID] = srcRec
+
+		if accum[catSlug] == nil {
+			accum[catSlug] = map[int64]*rollAttrAccum{}
+		}
+		recordRollAttrAccum(accum[catSlug], r, sz)
+
+		if sz != "" {
+			if familySizesSet[catSlug] == nil {
+				familySizesSet[catSlug] = map[string]bool{}
+			}
+			familySizesSet[catSlug][sz] = true
+			if accumBySize[catSlug] == nil {
+				accumBySize[catSlug] = map[string]map[int64]*rollAttrAccum{}
+			}
+			if accumBySize[catSlug][sz] == nil {
+				accumBySize[catSlug][sz] = map[int64]*rollAttrAccum{}
+			}
+			recordRollAttrAccum(accumBySize[catSlug][sz], r, sz)
+		}
+
+		if wantMetaFilter && catSlug == family && (size == "" || sz == size) &&
+			(metaGroup == "" || mgSlug == metaGroup) && (metaLevel < 0 || ml == metaLevel) {
+			recordRollAttrAccum(accumActiveFiltered, r, sz)
+		}
+
+		if familyModulesSet[catSlug] == nil {
+			familyModulesSet[catSlug] = map[string]map[string]rollSourceMetaRec{}
+		}
+		if familyModulesSet[catSlug][sz] == nil {
+			familyModulesSet[catSlug][sz] = map[string]rollSourceMetaRec{}
+		}
+		familyModulesSet[catSlug][sz][r.SourceName] = srcRec
+	}
+
+	for fam, aMap := range accum {
+		sum.familyMeta[fam] = map[int64]*rollAttrMeta{}
+		for attrID, a := range aMap {
+			if meta := buildRollAttrMeta(attrID, a, names); meta != nil {
+				sum.familyMeta[fam][attrID] = meta
+			}
+		}
+		if sMap, ok := accumBySize[fam]; ok {
+			sum.familyMetaBySize[fam] = map[string]map[int64]*rollAttrMeta{}
+			for sz, szAttrMap := range sMap {
+				sum.familyMetaBySize[fam][sz] = map[int64]*rollAttrMeta{}
+				for attrID, a := range szAttrMap {
+					if meta := buildRollAttrMeta(attrID, a, names); meta != nil {
+						sum.familyMetaBySize[fam][sz][attrID] = meta
+					}
+				}
+			}
+		}
+		if szSet, ok := familySizesSet[fam]; ok && len(szSet) > 0 {
+			var sizes []string
+			for sz := range szSet {
+				sizes = append(sizes, sz)
+			}
+			sort.Slice(sizes, func(i, j int) bool {
+				ri, rj := abyssalSizeOrder[sizes[i]], abyssalSizeOrder[sizes[j]]
+				if ri != rj {
+					return ri < rj
+				}
+				return sizes[i] < sizes[j]
+			})
+			sum.familySizes[fam] = sizes
+		}
+		if modMap, ok := familyModulesSet[fam]; ok {
+			sum.familyModules[fam] = map[string][]string{}
+			sum.familyModuleMeta[fam] = map[string][]rollModuleMeta{}
+			for sz, namesMap := range modMap {
+				var list []string
+				var metaList []rollModuleMeta
+				for name, sm := range namesMap {
+					list = append(list, name)
+					metaList = append(metaList, rollModuleMeta{
+						Name:      name,
+						MetaGroup: sm.metaGroup,
+						MetaLevel: sm.metaLevel,
+					})
+				}
+				sort.Strings(list)
+				sort.Slice(metaList, func(i, j int) bool { return metaList[i].Name < metaList[j].Name })
+				sum.familyModules[fam][sz] = list
+				sum.familyModuleMeta[fam][sz] = metaList
+			}
+		}
+	}
+	for attrID, fa := range accumActiveFiltered {
+		if meta := buildRollAttrMeta(attrID, fa, names); meta != nil {
+			sum.activeFilteredMeta[attrID] = meta
+		}
+	}
+	return sum
+}
+
+func (s *rollCatalogSummary) applyCategories(out *abyssalRollControls, rawFamily, family, size string) {
+	catList := make([]*rollCatRecord, 0, len(s.cats))
+	for _, rec := range s.cats {
 		catList = append(catList, rec)
 	}
 	sort.Slice(catList, func(i, j int) bool {
@@ -828,15 +763,12 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size, r
 		})
 	}
 
-	// Resolve category label and SQL filter for the chosen category + size.
-	if rec := cats[family]; rec != nil {
+	if rec := s.cats[family]; rec != nil {
 		out.CategoryLabel = rec.Label
 		if rec.Mapped {
-			var srcMap map[int64]bool
+			srcMap := rec.TypeIDs
 			if size != "" && len(rec.SizeTypeIDs[size]) > 0 {
 				srcMap = rec.SizeTypeIDs[size]
-			} else {
-				srcMap = rec.TypeIDs
 			}
 			for tid := range srcMap {
 				out.FilterTypeIDs = append(out.FilterTypeIDs, tid)
@@ -852,9 +784,9 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size, r
 		out.FilterFamily = rawFamily
 		out.UseSizeAsSrc = size != ""
 	}
+}
 
-	// Group rollable attributes per clean category, keeping heaviest scoring
-	// weight first.
+func (app *mod) loadRollAttrsByFamily(ctx context.Context) map[string][]int64 {
 	type attrWeight struct {
 		id     int64
 		weight float64
@@ -889,92 +821,60 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size, r
 		}
 		byFamily[slug] = ids
 	}
+	return byFamily
+}
 
-	// Resolve available meta groups, meta levels, and matching source_type_ids
-	// for the active category/size.
-	if family != "" && len(catSources[family]) > 0 {
-		mgPresent := map[string]bool{}
-		mlPresent := map[int]bool{}
-		var matchedSrcIDs []int64
-		var matchedNames []string
-		for _, sm := range catSources[family] {
-			if size != "" && sm.size != size {
-				continue
-			}
-			if sm.metaGroup != "" {
-				mgPresent[sm.metaGroup] = true
-			}
-			if metaGroup == "" || sm.metaGroup == metaGroup {
-				if sm.metaLevel >= 0 {
-					mlPresent[sm.metaLevel] = true
-				}
-			}
-			if (metaGroup == "" || sm.metaGroup == metaGroup) && (metaLevel < 0 || sm.metaLevel == metaLevel) {
-				matchedSrcIDs = append(matchedSrcIDs, sm.typeID)
-				matchedNames = append(matchedNames, sm.name)
-			}
-		}
-		for _, spec := range abyssalMetaGroupSpecs {
-			if mgPresent[spec.Slug] {
-				out.MetaGroups = append(out.MetaGroups, metaGroupOption{
-					Slug:     spec.Slug,
-					Label:    spec.Label,
-					Selected: spec.Slug == metaGroup,
-				})
-			}
-		}
-		for ml := range mlPresent {
-			out.MetaLevels = append(out.MetaLevels, ml)
-		}
-		sort.Ints(out.MetaLevels)
-		if metaGroup != "" || metaLevel >= 0 {
-			if len(matchedSrcIDs) == 0 {
-				out.FilterSourceTypeIDs = []int64{-1}
-			} else {
-				slices.Sort(matchedSrcIDs)
-				out.FilterSourceTypeIDs = matchedSrcIDs
-			}
-		}
-		sort.Strings(matchedNames)
-		out.SourceMods = matchedNames
+func (s *rollCatalogSummary) applyMetaFilters(out *abyssalRollControls, family, size, metaGroup string, metaLevel int) {
+	if family == "" || len(s.catSources[family]) == 0 {
+		return
 	}
-
-	sliderFor := func(id int64) rollSlider {
-		name := names[id]
-		if name == "" {
-			name = fmt.Sprintf("Attribute #%d", id)
+	mgPresent := map[string]bool{}
+	mlPresent := map[int]bool{}
+	var matchedSrcIDs []int64
+	var matchedNames []string
+	for _, sm := range s.catSources[family] {
+		if size != "" && sm.size != size {
+			continue
 		}
-		s := rollSlider{ID: id, Name: name}
-		if v, ok := rollMin[id]; ok {
-			s.Min, s.MinSet = int(math.Round(v*100)), true
+		if sm.metaGroup != "" {
+			mgPresent[sm.metaGroup] = true
 		}
-		if v, ok := rollMax[id]; ok {
-			s.Max, s.MaxSet = int(math.Round(v*100)), true
+		if metaGroup == "" || sm.metaGroup == metaGroup {
+			if sm.metaLevel >= 0 {
+				mlPresent[sm.metaLevel] = true
+			}
 		}
-		var meta *rollAttrMeta
-		if len(activeFilteredMeta) > 0 {
-			meta = activeFilteredMeta[id]
+		if (metaGroup == "" || sm.metaGroup == metaGroup) && (metaLevel < 0 || sm.metaLevel == metaLevel) {
+			matchedSrcIDs = append(matchedSrcIDs, sm.typeID)
+			matchedNames = append(matchedNames, sm.name)
 		}
-		if meta == nil && size != "" && familyMetaBySize[family] != nil && familyMetaBySize[family][size] != nil {
-			meta = familyMetaBySize[family][size][id]
-		}
-		if meta == nil && familyMeta[family] != nil {
-			meta = familyMeta[family][id]
-		}
-		if meta != nil {
-			s.Unit = meta.Unit
-			s.MinVal = meta.MinVal
-			s.MaxVal = meta.MaxVal
-			s.Worst = meta.Worst
-			s.Best = meta.Best
-			s.HighGood = meta.HighGood
-			s.RangeText = meta.RangeText
-			s.Marks = meta.Marks
-			s.Ticks = meta.Ticks
-		}
-		return s
 	}
+	for _, spec := range abyssalMetaGroupSpecs {
+		if mgPresent[spec.Slug] {
+			out.MetaGroups = append(out.MetaGroups, metaGroupOption{
+				Slug:     spec.Slug,
+				Label:    spec.Label,
+				Selected: spec.Slug == metaGroup,
+			})
+		}
+	}
+	for ml := range mlPresent {
+		out.MetaLevels = append(out.MetaLevels, ml)
+	}
+	sort.Ints(out.MetaLevels)
+	if metaGroup != "" || metaLevel >= 0 {
+		if len(matchedSrcIDs) == 0 {
+			out.FilterSourceTypeIDs = []int64{-1}
+		} else {
+			slices.Sort(matchedSrcIDs)
+			out.FilterSourceTypeIDs = matchedSrcIDs
+		}
+	}
+	sort.Strings(matchedNames)
+	out.SourceMods = matchedNames
+}
 
+func (s *rollCatalogSummary) buildCatalogGroups(byFamily map[string][]int64) []rollFamilyGroup {
 	famSlugs := make([]string, 0, len(byFamily))
 	for slug := range byFamily {
 		famSlugs = append(famSlugs, slug)
@@ -983,7 +883,7 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size, r
 	catalog := make([]rollFamilyGroup, 0, len(famSlugs))
 	for _, slug := range famSlugs {
 		var metas []rollAttrMeta
-		if fm, ok := familyMeta[slug]; ok {
+		if fm, ok := s.familyMeta[slug]; ok {
 			for _, attrID := range byFamily[slug] {
 				if m, okM := fm[attrID]; okM {
 					metas = append(metas, *m)
@@ -991,7 +891,7 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size, r
 			}
 		}
 		metaBySize := map[string][]rollAttrMeta{}
-		if fmb, ok := familyMetaBySize[slug]; ok {
+		if fmb, ok := s.familyMetaBySize[slug]; ok {
 			for sz, szMetaMap := range fmb {
 				var szMetas []rollAttrMeta
 				for _, attrID := range byFamily[slug] {
@@ -1006,26 +906,104 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size, r
 			Family:     slug,
 			Attrs:      byFamily[slug],
 			Meta:       metas,
-			Sizes:      familySizes[slug],
-			Modules:    familyModules[slug],
-			ModuleMeta: familyModuleMeta[slug],
+			Sizes:      s.familySizes[slug],
+			Modules:    s.familyModules[slug],
+			ModuleMeta: s.familyModuleMeta[slug],
 			MetaBySize: metaBySize,
 		})
 	}
-	out.Sizes = familySizes[family]
+	return catalog
+}
+
+func (s *rollCatalogSummary) sliderFor(id int64, family, size string, names map[int64]string, rollMin, rollMax map[int64]float64) rollSlider {
+	name := names[id]
+	if name == "" {
+		name = fmt.Sprintf("Attribute #%d", id)
+	}
+	sl := rollSlider{ID: id, Name: name}
+	if v, ok := rollMin[id]; ok {
+		sl.Min, sl.MinSet = int(math.Round(v*100)), true
+	}
+	if v, ok := rollMax[id]; ok {
+		sl.Max, sl.MaxSet = int(math.Round(v*100)), true
+	}
+	var meta *rollAttrMeta
+	if len(s.activeFilteredMeta) > 0 {
+		meta = s.activeFilteredMeta[id]
+	}
+	if meta == nil && size != "" && s.familyMetaBySize[family] != nil && s.familyMetaBySize[family][size] != nil {
+		meta = s.familyMetaBySize[family][size][id]
+	}
+	if meta == nil && s.familyMeta[family] != nil {
+		meta = s.familyMeta[family][id]
+	}
+	if meta != nil {
+		sl.Unit = meta.Unit
+		sl.MinVal = meta.MinVal
+		sl.MaxVal = meta.MaxVal
+		sl.Worst = meta.Worst
+		sl.Best = meta.Best
+		sl.HighGood = meta.HighGood
+		sl.RangeText = meta.RangeText
+		sl.Marks = meta.Marks
+		sl.Ticks = meta.Ticks
+	}
+	return sl
+}
+
+func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size, rawMetaGroup string, metaLevel int, rollMin, rollMax map[int64]float64) abyssalRollControls {
+	var out abyssalRollControls
+	family := normalizeAbyssalCategorySlug(rawFamily)
+	metaGroup := validAbyssalMetaGroup(rawMetaGroup)
+	out.CategorySlug = family
+
+	rollIDs, err := app.queries.ListAbyssalRollAttributeIDs(ctx)
+	if err != nil {
+		rollIDs = nil
+	}
+	rollable := make(map[int64]bool, len(rollIDs))
+	for _, id := range rollIDs {
+		rollable[id] = true
+	}
+	for id := range rollMin {
+		if !rollable[id] {
+			delete(rollMin, id)
+		}
+	}
+	for id := range rollMax {
+		if !rollable[id] {
+			delete(rollMax, id)
+		}
+	}
+	names := map[int64]string{}
+	if len(rollIDs) > 0 {
+		if rows, err := app.queries.ListSDEAttributeTypesByIDs(ctx, rollIDs); err == nil {
+			for _, row := range rows {
+				names[row.AttributeID] = attrDisplayName(row.AttributeID, row.Name)
+			}
+		}
+	}
+	out.RollAttrNames = names
+
+	sum := app.summarizeRollCatalogVariants(ctx, family, size, metaGroup, metaLevel, names)
+	sum.applyCategories(&out, rawFamily, family, size)
+	byFamily := app.loadRollAttrsByFamily(ctx)
+	sum.applyMetaFilters(&out, family, size, metaGroup, metaLevel)
+
+	out.Sizes = sum.familySizes[family]
 	if family != "" && out.SourceMods == nil {
-		if size != "" && familyModules[family] != nil {
-			out.SourceMods = familyModules[family][size]
-		} else if familyModules[family] != nil {
+		if size != "" && sum.familyModules[family] != nil {
+			out.SourceMods = sum.familyModules[family][size]
+		} else if sum.familyModules[family] != nil {
 			var allMods []string
-			for _, list := range familyModules[family] {
+			for _, list := range sum.familyModules[family] {
 				allMods = append(allMods, list...)
 			}
 			sort.Strings(allMods)
 			out.SourceMods = allMods
 		}
 	}
-	if payload, err := json.Marshal(catalog); err == nil {
+	if payload, err := json.Marshal(sum.buildCatalogGroups(byFamily)); err == nil {
 		out.RollCatalogURL = "/contracts/search/rolls.json?v=" + app.storeRollCatalog(payload)
 	}
 
@@ -1064,13 +1042,13 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size, r
 		add(id)
 	}
 	for _, id := range ordered {
-		s := sliderFor(id)
-		s.Visible = true
-		out.RollSliders = append(out.RollSliders, s)
+		sl := sum.sliderFor(id, family, size, names, rollMin, rollMax)
+		sl.Visible = true
+		out.RollSliders = append(out.RollSliders, sl)
 	}
 	for _, id := range rollIDs {
 		if !visible[id] {
-			out.RollSliders = append(out.RollSliders, sliderFor(id))
+			out.RollSliders = append(out.RollSliders, sum.sliderFor(id, family, size, names, rollMin, rollMax))
 		}
 	}
 	return out

@@ -7,7 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v1.1.1.6] - 2026-12-22
+## [v1.1.1.7] - 2026-12-22
+
+Automated build of EveSynapse v1.1.1.7. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Bump version to 1.1.1.7 by @natemsz in #957
+* Disable WebGL map landing intro while keeping hero arrival transition by @natemsz in #956
+
+### 🐛 Bug Fixes
+* Filter GitLab package registry queries by package_version by @natemsz in #958
+
+## [v1.1.1.6]
 
 Automated build of EveSynapse v1.1.1.6. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
 If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).

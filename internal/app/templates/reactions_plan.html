@@ -137,7 +137,7 @@
       </div>{{end}}
     </div>
     {{if $v.Shop}}
-    <div class="tw"><table class="rx-table">
+    <div class="tw"><table class="rx-table l-cards">
       <thead><tr><th class="card-title">Material</th><th class="num">Need</th><th class="num">In stock</th><th class="num">To buy</th><th class="num card-figure">Cost</th></tr></thead>
       <tbody>{{range $v.Shop}}<tr><td>{{template "ui-item" (((itemRef .TypeID .Name).ItemPage).Sized "sm")}}</td><td class="num">{{.Need}}</td><td class="num">{{.Stock}}</td><td class="num">{{.ToBuy}}</td><td class="num">{{.Cost}}</td></tr>{{end}}</tbody>
     </table></div>
@@ -146,7 +146,7 @@
     {{if $v.HangarNote}}<p class="field-hint">{{$v.HangarNote}}</p>{{end}}
     {{if $v.Excess}}
     <h3 class="rx-h">Excess intermediates</h3>
-    <div class="tw"><table class="rx-table">
+    <div class="tw"><table class="rx-table l-cards">
       <thead><tr><th class="card-title">Product</th><th class="num">Units</th><th class="num card-figure">Value</th></tr></thead>
       <tbody>{{range $v.Excess}}<tr><td>{{template "ui-item" (((itemRef .TypeID .Name).ItemPage).Sized "sm")}}</td><td class="num">{{.Units}}</td><td class="num">{{.Value}}</td></tr>{{end}}</tbody>
     </table></div>
@@ -157,7 +157,7 @@
   <div class="rx-pane rx-installed" role="tabpanel" data-rx-pane="jobs"{{if ne $v.Tab "jobs"}} hidden{{end}}>
     <div class="rx-panel-head"><h2 id="rx-inst-h">Installed reaction jobs <small>{{len $v.Installed}}</small></h2>{{if $v.SignedIn}}<a class="btn btn-quiet small" href="/industry/jobs/">My Jobs</a>{{end}}</div>
     {{if $v.Installed}}
-    <div class="tw"><table class="rx-table">
+    <div class="tw"><table class="rx-table l-cards">
       <thead><tr><th class="card-title">Product</th><th>Pilot</th><th class="num">Runs</th><th class="num">Output</th><th class="num card-figure">Ends in</th></tr></thead>
       <tbody>{{range $v.Installed}}<tr>
         <td>{{template "ui-item" ((((itemRef .TypeID .Name).ItemPage).Sized "sm").WithSub .Category)}}{{if .InChain}} <span class="badge rx-tone-info">In this chain</span>{{end}}</td>

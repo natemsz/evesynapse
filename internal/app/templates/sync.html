@@ -8,7 +8,7 @@
 {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
 
 {{if .Sync}}
-<section class="card spanall" id="sync-worker">
+<section class="l-panel spanall" id="sync-worker">
 <h2>Worker</h2>
 <p>{{.Sync.WorkerLine}}{{if .Sync.Warming}}. A cycle is running now…{{end}}</p>
 <p><small>ESI error budget: {{.Sync.ErrorBudget}} · Character lanes: {{.Sync.LanesSummary}}</small></p>
@@ -50,7 +50,7 @@
 </section>
 
 {{with .Sync.Foresight}}
-<section class="card spanall" id="sync-warmed">
+<section class="l-panel spanall" id="sync-warmed">
 <h2>Warmed ahead</h2>
 {{if .Off}}
 <p><small>Switched off (FORESIGHT=off).</small></p>
@@ -70,7 +70,7 @@
 {{end}}
 
 {{with .Sync.Serving}}
-<section class="card spanall" id="sync-serving">
+<section class="l-panel spanall" id="sync-serving">
 <h2>Serving pages</h2>
 <p class="an-note prose">Whether pages render complete, how old what they show is, and what viewing costs in ESI calls.</p>
 <table class="stat-table">
@@ -97,7 +97,7 @@
 
 {{range .Sync.Sections}}{{.HTML}}{{end}}
 
-<section class="card spanall" id="sync-characters">
+<section class="l-panel spanall" id="sync-characters">
 <h2>Character data</h2>
 <p class="an-note prose">One character's stored data and how fresh it is. Type a name or a character id; any character on the site can be looked up.</p>
 <form method="get" action="/admin/sync/" class="lookup-form">
@@ -145,7 +145,7 @@
 </section>
 
 {{if .Sync.Global}}
-<section class="card spanall" id="sync-public">
+<section class="l-panel spanall" id="sync-public">
 <h2>Public data (no login needed)</h2>
 <p class="an-note prose">Wars, incursions, faction warfare and server status are public ESI data; they're fetched once and shared by everyone (Intel pages, Home status line).</p>
 <div class="tw">
@@ -163,7 +163,7 @@
 {{end}}
 
 {{if .Sync.SDE}}
-<section class="card spanall" id="sync-sde">
+<section class="l-panel spanall" id="sync-sde">
 <h2>EVE static data (SDE)</h2>
 <p><small>Item, skill, station and system names come from a local copy of CCP's static data, read from CCP's SDE API and checked for a new release every 30 minutes after daily downtime, until a new release is imported or six hours pass. An import downloads only the tables that changed. ESI is only used for names the static data lacks.</small></p>
 <p>State: <strong>{{.Sync.SDE.State}}</strong>

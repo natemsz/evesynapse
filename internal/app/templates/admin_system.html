@@ -18,18 +18,18 @@
 {{end}}</div>
 
 {{if .HostEmptyMsg}}
-<section class="card spanall">
+<section class="l-panel spanall">
 <h2>Host telemetry</h2>
 <p class="an-note prose">{{.HostEmptyMsg}}</p>
 </section>
 {{else}}
 <div class="an-grid2">
-<section class="card">
+<section class="l-panel">
 <h2>CPU: Host vs EveSynapse · {{.Word}}</h2>
 {{if .CPUChart}}{{.CPUChart}}{{end}}
 <p class="an-note prose">{{.CPUNote}}</p>
 </section>
-<section class="card">
+<section class="l-panel">
 <h2>Load average · {{.Word}}</h2>
 {{if .LoadChart}}{{.LoadChart}}{{end}}
 <p class="an-note prose">{{.LoadNote}}</p>
@@ -37,12 +37,12 @@
 </div>
 
 <div class="an-grid2">
-<section class="card">
+<section class="l-panel">
 <h2>Memory: Host RAM vs EveSynapse · {{.Word}}</h2>
 {{if .MemChart}}{{.MemChart}}{{end}}
 <p class="an-note prose">{{.MemNote}}</p>
 </section>
-<section class="card">
+<section class="l-panel">
 <h2>App memory: RSS vs Go heap · {{.Word}}</h2>
 {{if .AppMemChart}}{{.AppMemChart}}{{end}}
 <p class="an-note prose">{{.AppMemNote}}</p>
@@ -50,12 +50,12 @@
 </div>
 
 <div class="an-grid2">
-<section class="card">
+<section class="l-panel">
 <h2>Network throughput · {{.Word}}</h2>
 {{if .NetChart}}{{.NetChart}}{{end}}
 <p class="an-note prose">{{.NetNote}}</p>
 </section>
-<section class="card">
+<section class="l-panel">
 <h2>Disk I/O · {{.Word}}</h2>
 {{if .DiskIOChart}}{{.DiskIOChart}}{{end}}
 <p class="an-note prose">{{.DiskIONote}}</p>
@@ -63,7 +63,7 @@
 </div>
 {{end}}
 
-<section class="card spanall">
+<section class="l-panel spanall">
 <h2>Memory reconciliation</h2>
 <p class="an-note prose">Host RAM is the whole server (including Postgres and OS page cache). Process RSS is what Linux keeps resident for EveSynapse. Go Heap in use is managed Go memory against GOMEMLIMIT.</p>
 <div class="an-grid2">
@@ -110,12 +110,12 @@
 </section>
 
 <div class="an-grid2">
-<section class="card">
+<section class="l-panel">
 <h2>Data inventory</h2>
 {{range .InvBars}}<div class="an-bar-row"><span class="an-bar-name{{if .Mono}} an-mono{{end}}">{{.Name}}</span>{{.Bar}}<span class="an-bar-val">{{.Value}}</span></div>
 {{end}}<p class="an-note prose">{{.InvNote}}</p>
 </section>
-<section class="card">
+<section class="l-panel">
 <h2>Runtime and database pool</h2>
 <div class="tw">
 <table>
@@ -130,7 +130,7 @@
 </div>
 
 {{if .DBHealthRows}}
-<section class="card spanall">
+<section class="l-panel spanall">
 <h2>Postgres health</h2>
 <div class="an-grid2">
 <div>

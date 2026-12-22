@@ -8,7 +8,7 @@
 {{with .Admin}}
 <p class="prose" id="accounts">Accounts, linked characters, and anonymous market access controls. What the background worker is doing, and how fresh anyone's data is, are on <a href="/admin/sync/">Sync</a>.</p>
 
-<section class="card spanall">
+<section class="l-panel spanall">
 <h2>Overview</h2>
 <div class="stat-grid">
   <div>
@@ -33,7 +33,7 @@
 </div>
 </section>
 
-<section class="card spanall" id="access">
+<section class="l-panel spanall" id="access">
 <h2>Anonymous market access</h2>
 <p class="prose">Anonymous visitors {{if .AnonMarketOff}}currently get <strong>no order book</strong> on the Market page (the live book loads for signed-in visitors only) and their market views queue no wants{{else}}currently get the Market page's <strong>stored order book</strong> from the latest region sweep, and their market views may queue <strong>market wants only</strong> (price history){{end}}. Signed-in visitors are never affected.</p>
 <p class="an-note prose">{{if .AnonMarketStored}}This state is the saved setting, flipped from this page.{{else}}This state is the MARKET_ANON boot default; flipping it here saves the setting, which then wins over the environment.{{end}} Flipping takes effect immediately, with no restart: turn it off here if anonymous market traffic is loading the server.</p>
@@ -42,7 +42,7 @@
 </form>
 </section>
 
-<section class="card spanall" id="switches">
+<section class="l-panel spanall" id="switches">
 <h2>Switches</h2>
 <p class="an-note prose">Each switch takes effect on the next request, needs no restart, stays as set after a restart, and is written to the <a href="/admin/audit/">audit log</a>.</p>
 <div class="tw">
@@ -55,7 +55,7 @@
 </div>
 </section>
 
-<section class="card spanall">
+<section class="l-panel spanall">
 <h2>Find an account</h2>
 <p class="an-note prose">Type a character's name or id to see the account it belongs to.</p>
 <form method="get" action="/admin/accounts/" class="lookup-form">
@@ -114,7 +114,7 @@
 {{end}}
 </section>
 
-{{if .Empty}}<section class="card spanall">
+{{if .Empty}}<section class="l-panel spanall">
 <h2>Accounts with no characters</h2>
 <p class="an-note prose">Left behind when every character was unlinked, by a merge into another account, or by an older build. Open one to remove it. Merged accounts are removed on their own on the date shown.</p>
 <div class="tw">
@@ -131,7 +131,7 @@
 </section>
 {{end}}
 
-<section class="card spanall">
+<section class="l-panel spanall">
 <h2>Newest accounts</h2>
 <div class="tw">
 <table>

@@ -3148,6 +3148,7 @@ html[data-nav="hidden"] .sidebar {
    saved state has been laid out, so a page load into a saved rail or
    hidden state does not animate. */
 @media (min-width: 861px) {
+  html { scrollbar-gutter: stable; }
   html.nav-motion-ready body {
     transition: grid-template-columns 180ms ease-out;
   }
@@ -3691,12 +3692,11 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--danger) 10%, tra
     transform: translateX(-105%);
     visibility: hidden;
     box-shadow: 18px 0 42px rgba(0, 0, 0, 0.55);
-    transition: transform 0.22s ease, visibility 0s linear 0.22s;
   }
   .nav-drawer-checkbox:checked ~ .sidebar {
     transform: translateX(0);
     visibility: visible;
-    transition-delay: 0s;
+    transition: transform 0.22s ease, visibility 0s linear 0s;
   }
   .sidebar-inner { padding-top: 3.7rem; }
   /* In drawer mode the navigation is always the full labeled list, and
@@ -4690,8 +4690,8 @@ table.notify-settings.cards-on td:has(> .checkselector) { grid-column: 1 / -1; }
 }
 .as-sheet.open .checkselector-search { display: block; width: 100%; margin: 0 0 0.5rem; }
 .as-sheet.open .checkselector-search[hidden] { display: none; }
-.as-sheet .charselector-dropdown,
-.as-sheet .charselector-dropdown[hidden] {
+.checkselector-sheet.as-sheet .charselector-dropdown,
+.checkselector-sheet.as-sheet .charselector-dropdown[hidden] {
   display: block;
   position: static;
   max-height: none;
@@ -4701,17 +4701,16 @@ table.notify-settings.cards-on td:has(> .checkselector) { grid-column: 1 / -1; }
   border-radius: 0;
   box-shadow: none;
 }
-.as-sheet .checkselector .charselector-option,
-.as-sheet .charselector-option {
+.checkselector-sheet.as-sheet .charselector-option {
   min-height: 3rem;
   padding: 0.6rem 0.15rem;
   gap: 0.75rem;
   font-size: var(--fs-md);
   border-bottom: 1px solid var(--box-edge);
 }
-.as-sheet .charselector-option .charselector-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.as-sheet .charselector-option input[type="checkbox"] { order: 2; width: 1.3rem; height: 1.3rem; }
-.as-sheet .checkselector-locked .charselector-tags { flex-basis: 100%; }
+.checkselector-sheet.as-sheet .charselector-option .charselector-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.checkselector-sheet.as-sheet .charselector-option input[type="checkbox"] { order: 2; width: 1.3rem; height: 1.3rem; }
+.checkselector-sheet.as-sheet .checkselector-locked .charselector-tags { flex-basis: 100%; }
 /* --- settings pages: fields, cards and rows (ops, Discord servers, groups) --- */
 .hint { color: var(--muted); font-size: var(--fs-xs); margin: 0.3rem 0 0.75rem; }
 /* Open prose: a block of text whose job is to explain (a page's
@@ -5052,6 +5051,10 @@ thead th {
    (phone.css); everywhere else a data-sheet block is inline. */
 .sheet-head, .sheet-only, .sheet-backdrop { display: none; }
 .filter-fields:not(.as-sheet) { display: contents; }
+/* With JS active (boot.js marks html.js before first paint), expandable
+   detail rows start collapsed immediately so pages like Home's Fleet
+   Overview do not flash 200+ px of open rows before app.js binds them. */
+html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none; }
 @media (max-width: 45rem) {
   .gn-banner { flex-wrap: wrap; row-gap: 0.3rem; padding-left: 0.65rem; }
   .gn-title { flex-basis: calc(100% - 3rem); order: 3; }
@@ -5136,7 +5139,13 @@ thead th {
     display: block;
     position: fixed; inset: 0; z-index: 98;
     background: rgba(0, 0, 0, 0.6);
+    opacity: 1;
     animation: phone-fade 0.2s ease-out;
+    transition: opacity 0.22s ease-out;
+  }
+  .phone-sheet-backdrop[data-closing] {
+    opacity: 0;
+    pointer-events: none;
   }
   /* The menu: a sheet of stacked screens over the bar's glass. Its
      height is locked at the root screen's on open (app.js), capped
@@ -5155,11 +5164,16 @@ thead th {
     border-top: 1px solid var(--glass-edge);
     border-radius: var(--r-lg) var(--r-lg) 0 0;
     box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.55);
-    animation: phone-sheet-rise 0.26s cubic-bezier(0.2, 0.9, 0.25, 1);
-    transition: transform 0.2s ease-out;
+    will-change: transform;
+    transform: translate3d(0, 0, 0);
+    transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.25, 1);
+    @starting-style { transform: translate3d(0, 100%, 0); }
+  }
+  .phone-sheet:not([hidden])[data-closing] {
+    pointer-events: none;
+    transform: translate3d(0, 100%, 0);
   }
   .phone-sheet.dragging { transition: none; }
-  @keyframes phone-sheet-rise { from { transform: translateY(100%); } }
   @keyframes phone-fade { from { opacity: 0; } }
   .phone-sheet-head {
     flex: none;

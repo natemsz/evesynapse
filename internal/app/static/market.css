@@ -610,16 +610,93 @@ td.mt-reqs { max-width: 12rem; }
 .mb-node.mb-all { display: none; }
 @container console (width < 46rem) {
   .mb-node.mb-all { display: list-item; }
-  .mb-node.mb-all > .mb-row > a { color: var(--accent); }
-  .mb-row > a { padding-block: 0.55rem; }
-  .mb-toggle { width: 2rem; height: 2rem; }
-  .mb-toggle::before { inset: 0.75rem; }
+  .mb-node.mb-all > .mb-row > a { color: var(--accent); font-weight: var(--fw-display); }
+  .mb-tree .mb-guides { display: none; }
+  .mb-tree > ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .mb-tree > ul > .mb-node.mb-cat {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .mb-tree > ul > .mb-node.mb-cat.open {
+    grid-column: 1 / -1;
+  }
+  .mb-tree > ul > .mb-node.mb-cat > .mb-row {
+    background: var(--surface-inset);
+    border: 1px solid var(--box-edge);
+    border-radius: var(--r-md);
+    padding: var(--space-2) 0.45rem;
+    min-height: 3.4rem;
+    gap: 0.25rem;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+  .mb-tree > ul > .mb-node.mb-cat:is(.open, .chosen) > .mb-row {
+    border-color: var(--accent);
+    background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 65%), var(--surface-inset);
+  }
+  .mb-tree > ul > .mb-node.mb-cat > .mb-row > a {
+    padding: 0;
+    gap: 0.4rem;
+    font-size: var(--fs-2xs);
+    letter-spacing: 0.03em;
+    line-height: 1.2;
+  }
+  .mb-tree > ul > .mb-node.mb-cat > .mb-row .market-group-name {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .mb-tree > ul > .mb-node.mb-cat > .mb-row > a:hover { background: none; }
+  .mb-tree > ul > .mb-node.mb-cat > .mb-row .market-group-icon {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.65rem;
+    height: 1.65rem;
+    border-radius: var(--r-sm);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--accent);
+  }
+  .mb-tree > ul > .mb-node.mb-cat > .mb-row .market-group-icon svg {
+    width: 1.05rem;
+    height: 1.05rem;
+  }
+  .mb-tree > ul > .mb-node.mb-cat > .mb-row .mb-toggle {
+    order: 2;
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+  .mb-tree > ul > .mb-node.mb-cat > .mb-row .mb-toggle::before {
+    inset: 0.34rem;
+  }
+  .mb-tree > ul > .mb-node.mb-cat > ul.mb-children {
+    margin-top: var(--space-2);
+    padding: var(--space-2);
+    background: var(--row-alt);
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-md);
+  }
+  .mb-children .mb-row > a {
+    min-height: var(--tap);
+    padding: var(--space-1) var(--space-2);
+  }
+  .mb-children .mb-toggle { width: 2rem; height: 2rem; }
+  .mb-children .mb-toggle::before { inset: 0.75rem; }
 }
 .mb-items { transition: opacity 0.15s; }
 [data-browse-items][aria-busy="true"] { opacity: 0.6; }
 /* The row above the browser: the search form takes whatever
    width is left; the trades filter rides at its right end. */
 .mb-toprow { display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; }
+@container page (width < 45rem) {
+  /* Hide the daily-volume filter on narrow phone widths while browsing
+     categories so the top of Market stays a clean Search + Region bar. */
+  #main-content .mb-toprow form.mb-filters { display: none !important; }
+}
 .mb-searchform { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 18rem; min-width: 0; }
 .mb-searchform .searchwrap { flex: 1 1 auto; min-width: 0; }
 .mb-searchform .searchwrap > input { width: 100%; }

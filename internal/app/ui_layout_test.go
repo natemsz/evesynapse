@@ -92,3 +92,63 @@ func TestNoHasInsideHas(t *testing.T) {
 		}
 	}
 }
+
+// TestPhoneSheetAndFilterbarPrimitives pins the shared archetype
+// primitives across layout.css, phone.css, and framework_parts.html:
+// filter bars, swipe rows, data cards, native top-layer bottom sheet
+// transitions, and the reusable template partials available to both
+// full pages and live-region fragments.
+func TestPhoneSheetAndFilterbarPrimitives(t *testing.T) {
+	layoutCSS := readStatic(t, "layout.css")
+	for _, want := range []string{
+		".l-filterbar",
+		".l-filterbar-pickers",
+		".l-filterbar-actions",
+		".btn.filter-toggle .filter-count",
+		".l-cards",
+		".l-chips",
+	} {
+		if !strings.Contains(layoutCSS, want) {
+			t.Errorf("layout.css: missing archetype primitive %q", want)
+		}
+	}
+
+	phoneCSS := readStatic(t, "phone.css")
+	for _, want := range []string{
+		"@starting-style",
+		"transition-behavior: allow-discrete",
+		".sheet-grab",
+		".l-swipe-row",
+		".l-filterbar-inline-only",
+		".l-filterbar-pickers",
+	} {
+		if !strings.Contains(phoneCSS, want) {
+			t.Errorf("phone.css: missing phone sheet/filterbar rule %q", want)
+		}
+	}
+
+	buf, err := executeFragment("framework_parts.html", "filter-toggle", "demo-filters")
+	if err != nil {
+		t.Fatalf("execute filter-toggle: %v", err)
+	}
+	if !strings.Contains(buf.String(), `data-sheet-open="demo-filters"`) {
+		t.Errorf("filter-toggle output missing data-sheet-open: %s", buf.String())
+	}
+
+	chips := []struct{ Label, Href string }{{Label: "Jita", Href: "/demo/"}}
+	buf, err = executeFragment("framework_parts.html", "filter-chips", chips)
+	if err != nil {
+		t.Fatalf("execute filter-chips: %v", err)
+	}
+	if !strings.Contains(buf.String(), "fchips l-chips l-swipe-row") || !strings.Contains(buf.String(), "Jita") {
+		t.Errorf("filter-chips output unexpected: %s", buf.String())
+	}
+
+	buf, err = executeFragment("framework_parts.html", "sheet-apply", "Apply filters")
+	if err != nil {
+		t.Fatalf("execute sheet-apply: %v", err)
+	}
+	if !strings.Contains(buf.String(), "sheet-foot sheet-only") || !strings.Contains(buf.String(), "Apply filters") {
+		t.Errorf("sheet-apply output unexpected: %s", buf.String())
+	}
+}

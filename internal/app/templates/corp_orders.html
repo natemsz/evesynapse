@@ -45,7 +45,7 @@
     <section role="tabpanel" id="co-sell" aria-labelledby="co-sell-tab" class="fo-panel">
       <h3 class="fo-h">Sell orders</h3>
       {{if .Sells}}<div class="tw">
-<table class="fo-table co-otable">
+<table class="fo-table co-otable l-cards">
   <thead><tr><th class="card-title">Item</th><th class="mt-num">Price</th><th class="opt">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
   <tbody>
   {{range .SellRows}}
@@ -68,7 +68,7 @@
     <section role="tabpanel" id="co-buy" aria-labelledby="co-buy-tab" class="fo-panel">
       <h3 class="fo-h">Buy orders</h3>
       {{if .Buys}}<div class="tw">
-<table class="fo-table co-otable">
+<table class="fo-table co-otable l-cards">
   <thead><tr><th class="card-title">Item</th><th class="mt-num">Price</th><th class="opt">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
   <tbody>
   {{range .BuyRows}}

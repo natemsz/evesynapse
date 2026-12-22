@@ -8,7 +8,7 @@
 
 <div data-tabpanel="notifications">
 {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
-<section class="card page-card">
+<section class="l-panel page-card">
 
 {{with .NotifySettings}}
 <p class="prose">Choose what EveSynapse tells you about, and for which of your characters. Notifications show in the top bar and briefing cards show on the home page; the two switches are separate, so a kind can be a notification, a card, both, or neither. What you switch off is not shown, and switching it back on starts from then, not from what you missed.</p>
@@ -84,7 +84,7 @@
 </section>
 </div>
 
-<section class="card page-card" data-tabpanel="interface" hidden>
+<section class="l-panel page-card" data-tabpanel="interface" hidden>
   <h2>Theme</h2>
   <p><small>Preferences are saved to your account automatically.</small></p>
 
@@ -101,7 +101,7 @@
   </form>
 </section>
 
-<section class="card page-card" data-tabpanel="security" hidden>
+<section class="l-panel page-card" data-tabpanel="security" hidden>
 {{with .Security}}
   <h2>Two-factor sign-in</h2>
   {{if .Enabled}}
@@ -179,7 +179,7 @@
 {{end}}
 </section>
 
-<section class="card page-card" data-tabpanel="api" hidden>
+<section class="l-panel page-card" data-tabpanel="api" hidden>
 {{with .APIKeys}}
   <h2>Market API</h2>
   <p class="prose">Read EveSynapse's market prices from your own tools: prices, book statistics, trends, the change feed, and appraisals that handle abyssal modules, blueprint copies and researched blueprints. Keys only read market data; they can't see or change anything on your account.</p>

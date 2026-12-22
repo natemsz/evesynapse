@@ -27,7 +27,7 @@
 {{if gt (len .Contacts.Kinds) 2}}<div class="fchips ct-kinds" role="group" aria-label="Kind">{{range .Contacts.Kinds}}<a class="fchip{{if .On}} on{{end}}" href="{{.Href}}">{{.Label}} {{.Count}}</a>{{end}}</div>{{end}}
 {{if .Contacts.Rows}}
 <div class="tw">
-<table class="ct-table">
+<table class="ct-table l-cards">
   <thead><tr><th class="card-title">Contact</th><th>Kind</th><th>Standing</th><th></th></tr></thead>
   <tbody>
   {{range .Contacts.Rows}}

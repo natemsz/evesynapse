@@ -14,11 +14,11 @@
   {{if $s.Rows}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">Export CSV</a></div>{{end}}
 </div>
 
-<form method="get" action="/market/scanner/" class="l-panel l-focus mk-filters l-root" data-auto-submit>
+<form method="get" action="/market/scanner/" class="l-panel l-focus l-filterbar mk-filters l-root" data-auto-submit>
   <div class="region-pick"><span class="field-label">Region</span>{{template "regionselector" $s.Picker}}</div>
   <input type="hidden" name="region" value="{{$s.RegionID}}">
-  <button class="btn btn-quiet filter-toggle" type="button" data-sheet-open="scanner-filters" hidden>Filters</button>
-  <div class="filter-fields" id="scanner-filters" data-sheet data-sheet-title="Spread filters">
+  {{template "filter-toggle" "scanner-filters"}}
+  <div class="filter-fields" id="scanner-filters" data-sheet data-sheet-title="Spread filters" data-sheet-count="{{len $s.ActiveFilters}}">
     <label><small>Rank by</small>
       <select name="sort">
         {{range $s.Sorts}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
@@ -38,14 +38,10 @@
     </label>
     {{if $s.HubStation}}<label class="mk-check"><input type="checkbox" name="hub" value="1"{{if $s.HubOnly}} checked{{end}}><input type="hidden" name="hub" value="0"> <small>Hub station only: sells at {{$s.HubStation}} and buys whose range reaches it</small></label>{{end}}
     {{if $s.Scope}}<input type="hidden" name="scope" value="{{$s.Scope}}">{{end}}
-    <div class="sheet-foot sheet-only"><button class="btn" type="submit">Scan</button></div>
+    {{template "sheet-apply" "Scan"}}
   </div>
   <button class="btn" type="submit">Scan</button>
-  {{with $s.ActiveFilters}}
-  <nav class="fchips market-chips" aria-label="Active filters">
-    {{range .}}<a class="fchip" href="{{.Href}}" aria-label="Reset {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}
-  </nav>
-  {{end}}
+  {{with $s.ActiveFilters}}{{template "filter-chips" .}}{{end}}
 </form>
 
 {{if $s.HasData}}
@@ -58,7 +54,7 @@
   </div>
   {{if $s.Rows}}
   <div class="tw">
-  <table class="mk-table sc-table market-cards" data-rank="{{$s.RankCol}}">
+  <table class="mk-table sc-table l-cards market-cards" data-rank="{{$s.RankCol}}">
     <thead><tr>
       <th class="card-title">Item</th>
       {{if not $s.HubOnly}}<th>Station</th>{{end}}

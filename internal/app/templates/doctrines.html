@@ -20,14 +20,20 @@
 <p class="prose">A doctrine is a set of fits for a kind of fleet. A fleet can name one, and every fit opens in the <a href="/fittings/">fitting tool</a>.</p>
 
 {{if $corp.Total}}
-<form method="get" action="/doctrines/" class="l-panel co-search">
+<form method="get" action="/doctrines/" class="l-panel l-filterbar co-search">
   <input type="hidden" name="owner" value="{{$corp.Key}}">
   <span class="searchwrap">
     <input type="search" name="q" id="doctrine-q" value="{{.Q}}" placeholder="Search doctrines, fits and ships…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="doctrine-suggest" aria-autocomplete="list" aria-label="Search doctrines" data-suggest="/doctrines/suggest?owner={{$corp.Key}}">
     <ul class="suggest" id="doctrine-suggest" role="listbox" hidden></ul>
   </span>
+  {{if or .Categories .Tags}}
+  {{template "filter-toggle" "doctrine-filters"}}
+  <div class="filter-fields" id="doctrine-filters" data-sheet data-sheet-title="Doctrine filters">
   {{if .Categories}}<select name="category" aria-label="Category"><option value="">Any category</option>{{range .Categories}}<option value="{{.}}"{{if eq . $.Doctrines.Category}} selected{{end}}>{{.}}</option>{{end}}</select>{{end}}
   {{if .Tags}}<select name="tag" aria-label="Tag"><option value="">Any tag</option>{{range .Tags}}<option value="{{.}}"{{if eq . $.Doctrines.Tag}} selected{{end}}>{{.}}</option>{{end}}</select>{{end}}
+  <div class="sheet-foot sheet-only">{{if .Filtered}}<a class="btn btn-quiet" href="/doctrines/?owner={{$corp.Key}}">Clear</a>{{end}}<button class="btn" type="submit">Search</button></div>
+  </div>
+  {{end}}
   <button type="submit">Search</button>
   {{if .Filtered}}<a href="/doctrines/?owner={{$corp.Key}}">Clear</a>{{end}}
 </form>

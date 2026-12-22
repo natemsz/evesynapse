@@ -6,19 +6,23 @@
   <h1 class="l-head-title"><span class="gt">Search</span></h1>
 </div>
 {{with .Search}}{{$v := .}}
-<section class="l-panel">
-  <form class="sr-form" method="get" action="/search/" role="search">
+<section class="l-panel l-focus">
+  <form class="l-filterbar sr-form" method="get" action="/search/" role="search">
     <span class="searchwrap">
       <input type="search" name="q" value="{{$v.Query}}" placeholder="Items, pilots, corporations, systems..." autocomplete="off" aria-label="Search">
     </span>
     {{if ne $v.Kind "all"}}<input type="hidden" name="type" value="{{$v.Kind}}">{{end}}
     {{if or (eq $v.Kind "all") (eq $v.Kind "systems")}}{{if $v.Regions}}
+    {{template "filter-toggle" "search-filters"}}
+    <div class="filter-fields" id="search-filters" data-sheet data-sheet-title="Search filters">
     <label class="sr-field"><span>Security</span>
       <select name="sec" data-autosubmit>
         <option value="">Any security</option>
         {{range $v.SecBands}}<option value="{{index . 0}}"{{if eq (index . 0) $v.Sec}} selected{{end}}>{{index . 1}}</option>{{end}}
       </select></label>
     {{if gt (len $v.Regions) 1}}<div class="region-pick"><span class="field-label">Region</span>{{template "regionselector" $v.RegionPicker}}</div>{{end}}
+    {{template "sheet-apply" "Search"}}
+    </div>
     {{end}}{{end}}
     <button class="btn" type="submit">Search</button>
   </form>

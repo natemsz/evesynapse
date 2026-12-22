@@ -27,7 +27,7 @@
   </ol>
   {{range .Rows}}{{if and .Yours (gt .Place 3)}}<p class="fl-you-rank">Your place: {{.Place}}, {{.Name}} with {{.Points}} points.</p>{{end}}{{end}}
   <div class="tw" tabindex="0" role="region" aria-labelledby="fl-board-title">
-  <table>
+  <table class="l-cards">
     <thead><tr><th class="card-title">{{if .GroupBoard}}Group{{else}}Pilot{{end}}</th><th class="num">Fleets</th><th class="num">Kills</th><th class="num">Deaths</th><th class="num">ISK destroyed</th><th class="num card-figure">Points</th></tr></thead>
     <tbody>
     {{range .Rows}}

@@ -1184,10 +1184,19 @@ resolved filter values for the labels and keep default settings out
 of the chip list. Use `.fchips.market-chips` with `.fchip` links and
 an accessible reset label. See Spread Scanner and Trade Finder.
 
-A market ranking table opts into the shared card treatment with
-`.market-cards`. It applies when the table switches to `.cards-on`.
-Mark the item header with `.card-title`. The page sheet can give
-the key figure order -2 to place it just below the title.
+A data or market ranking table opts into the shared card treatment
+with `.l-cards` (`.market-cards` is an alias). It applies when the
+table switches to `.cards-on`. Mark the item header with `.card-title`.
+The page sheet can give the key figure order -2 to place it just below
+the title.
+
+Use `.l-filterbar` on a page's filter form so header, primary pickers
+(`.l-filterbar-pickers`), drawer trigger (`{{template "filter-toggle" "sheet-id"}}`),
+secondary `.filter-fields` sheet, active chips (`{{template "filter-chips" .ActiveFilters}}`),
+and results share one spacing rhythm across desktop and phone. Mark
+desktop-only header shortcut switches `.l-filterbar-inline-only` so
+they yield cleanly to the drawer on phones. Use `.l-swipe-row` for
+horizontal swipeable chip or sort rows on phones.
 
 Labelled forms on phones (a `<label>` wrapping its caption and
 field) share rows two-up with the submit under them; the rule holds
@@ -1621,7 +1630,13 @@ locked, sectiontabs, historysection, abyssalhowto, contractcards,
 contractlist, reportcard, mapview, themepicker, noticebanners,
 yourorders, reqicons, itemsheet, item_components, sharecard,
 fleetboard, fleetparts, pager, sectorheat, reactions_parts,
-chain_map, market_controls, place_parts.
+chain_map, market_controls, place_parts, framework_parts.
+
+In framework_parts, call `{{template "filter-toggle" "sheet-id"}}` for
+the phone drawer trigger (app.js syncs the `.filter-count` badge from
+active chips or `data-sheet-count`), `{{template "filter-chips" .ActiveFilters}}`
+for a swipeable removable filter chip strip, and `{{template "sheet-apply" "Apply"}}`
+for a phone sheet submit footer.
 
 In market_controls, call `{{template "basket-editor" .}}` once inside
 the editable basket view. The editor is a static template cloned by

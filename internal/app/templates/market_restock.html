@@ -42,7 +42,7 @@
 <section class="l-panel mk-results">
   <div class="mk-bar"><h2 class="mk-title">Targets <small>largest shortfall first · {{$s.RegionName}}{{if $s.AsOf}} · {{$s.AsOf}}{{end}}</small></h2></div>
   <div class="tw">
-  <table class="mk-table" data-rank="4">
+  <table class="mk-table l-cards" data-rank="4">
     <thead><tr><th class="card-title">Item</th><th class="mt-num">Target</th><th class="mt-num">Listed</th><th class="mt-num">Shortfall</th><th class="mt-num">Unit price</th><th class="mt-num">Est. cost</th><th>As of</th><th class="opt"><span class="visually-hidden">Remove</span></th></tr></thead>
     <tbody>
     {{range $s.Rows}}

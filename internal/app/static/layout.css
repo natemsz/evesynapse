@@ -1009,31 +1009,71 @@ tbody tr[data-row-sel] { cursor: pointer; }
   .page-body:has(> .l-page > .l-console) .l-page > :not(.l-console) { margin-left: var(--space-4); margin-right: var(--space-4); }
 }
 
-/* Market rankings share a card frame. Each table promotes its own key figure. */
-#main-content .market-cards.cards-on > tbody > tr:not([hidden]) {
+/* ---- Shared archetype primitives (filter bar, chips, data cards) ----
+   Owned centrally so spacing, drawer triggers, chip rows, and phone
+   cards stay consistent across every Filter + Results and List page. */
+.l-filterbar {
+  display: flex; flex-wrap: wrap; align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+}
+.l-filterbar > label,
+.l-filterbar > .filter-fields > label {
+  display: flex; flex-direction: column; gap: var(--space-1); min-width: 0;
+}
+.l-filterbar-pickers { display: contents; }
+.l-filterbar-actions { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
+.l-filterbar > .fchips { flex: 1 1 100%; margin-top: var(--space-1); }
+
+.btn.filter-toggle .filter-count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 1.25rem; height: 1.25rem; padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--accent); color: var(--bg);
+  font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display);
+  line-height: 1;
+}
+
+/* Ranked and data tables share one card frame on narrow widths. Each
+   table promotes its own key figure via .card-figure or order, and
+   secondary stat cells sit in clean recessed two-column tiles so
+   every figure aligns uniformly instead of floating in open space. */
+#main-content :is(.l-cards, .market-cards).cards-on > tbody > tr:not([hidden]) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
   padding: var(--space-3);
   margin-bottom: var(--space-2);
   border: 1px solid var(--glass-edge);
   border-radius: var(--r-lg);
   background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 6%, transparent), transparent 58%), var(--panel);
 }
-#main-content .market-cards.cards-on > tbody > tr > td.card-title {
+#main-content :is(.l-cards, .market-cards).cards-on > tbody > tr > td.card-title {
   order: -3;
   padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--hairline);
 }
-.market-chips .fchip {
+#main-content :is(.l-cards, .market-cards).cards-on > tbody > tr > td:not(.card-title):not(.card-figure):not(.card-ctl):not(:first-child) {
+  text-align: left;
+  align-content: start;
+  padding: var(--space-2) 0.55rem;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--row-alt) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--hairline) 75%, transparent);
+}
+#main-content :is(.l-cards, .market-cards).cards-on > tbody > tr > td.num:not(.card-figure):not(:first-child) {
+  grid-column: auto;
+  text-align: left;
+}
+:is(.l-chips, .market-chips) .fchip {
   display: inline-flex; align-items: center; gap: var(--space-2);
   min-height: var(--tap); max-width: 100%; overflow-wrap: anywhere;
   background: var(--surface-inset); border-color: var(--glass-edge);
 }
-.market-chips .fchip span { color: var(--accent); font-size: var(--fs-lg); }
-.market-chips .fchip:is(:hover, :focus-visible),
-#main-content .market-cards.cards-on tr[data-row-sel]:is(:focus-within, .yours) {
+:is(.l-chips, .market-chips) .fchip span { color: var(--accent); font-size: var(--fs-lg); }
+:is(.l-chips, .market-chips) .fchip:is(:hover, :focus-visible),
+#main-content :is(.l-cards, .market-cards).cards-on tr[data-row-sel]:is(:focus-within, .yours) {
   border-color: var(--accent);
 }
-.market-chips .fchip:active { background: var(--row-hover); }
+:is(.l-chips, .market-chips) .fchip:active { background: var(--row-hover); }
 @media (hover: hover) {
-  #main-content .market-cards.cards-on tr[data-row-sel]:hover { border-color: var(--accent); }
+  #main-content :is(.l-cards, .market-cards).cards-on tr[data-row-sel]:hover { border-color: var(--accent); }
 }

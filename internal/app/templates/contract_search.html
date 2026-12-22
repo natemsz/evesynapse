@@ -39,7 +39,7 @@
     <button type="button" class="btn btn-quiet cs-more-btn filter-toggle" data-sheet-open="cs-more" hidden>Filters{{with $s.Chips}} <span class="cs-count">{{len .}}</span>{{end}}</button>
   </div>
 
-  <div class="cs-more" id="cs-more" data-sheet data-sheet-title="Filters">
+  <div class="cs-more" id="cs-more" data-sheet data-sheet-title="Filters" data-sheet-count="{{len $s.Chips}}">
   <div class="cs-filters">
     <div class="box cs-fbox">
       <div class="box-head"><h3 class="box-title">Regions</h3>
@@ -225,7 +225,7 @@
 </div>
 
 <section class="box cs-results">
-{{if $s.Chips}}<div class="cs-active">{{range $s.Chips}}<a class="cs-fchip{{if .Highlight}} hot{{end}}" href="{{.URL}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}</div>{{end}}
+{{if $s.Chips}}<div class="cs-active l-swipe-row">{{range $s.Chips}}<a class="cs-fchip{{if .Highlight}} hot{{end}}" href="{{.URL}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}</div>{{end}}
 
 {{if $s.Rows}}
 <table class="cs-table" data-nosort data-cards="off">

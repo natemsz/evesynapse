@@ -805,27 +805,79 @@
     return true;
   }
 
-  function setPhoneSheetOpen(open, refocus) {
+  var phoneSheetGen = 0, phoneSheetTimer = 0, phoneSheetEnd = null;
+
+  function clearPhoneSheetClose() {
+    if (phoneSheetTimer) {
+      clearTimeout(phoneSheetTimer);
+      phoneSheetTimer = 0;
+    }
+    if (phoneSheetEnd && phoneBar) {
+      phoneBar.sheet.removeEventListener("transitionend", phoneSheetEnd);
+      phoneSheetEnd = null;
+    }
+  }
+
+  function finishPhoneSheetClose(refocus, gen) {
+    if (!phoneBar || gen !== phoneSheetGen) return;
+    clearPhoneSheetClose();
+    var sheet = phoneBar.sheet;
+    sheet.removeAttribute("data-closing");
+    phoneBar.backdrop.removeAttribute("data-closing");
+    sheet.classList.remove("dragging");
+    sheet.hidden = true;
+    phoneBar.backdrop.hidden = true;
+    sheet.style.height = "";
+    sheet.style.transform = "";
+    document.documentElement.classList.remove("sheet-lock");
+    phoneBar.btn.setAttribute("aria-expanded", "false");
+    if (refocus && phoneBar.btn.focus) phoneBar.btn.focus({ preventScroll: true });
+  }
+
+  function setPhoneSheetOpen(open, refocus, instant) {
     if (!phoneBar) return;
     var sheet = phoneBar.sheet;
+    phoneSheetGen++;
+    var gen = phoneSheetGen;
+    clearPhoneSheetClose();
     if (open) {
-      showPhonePane("root", "");
-      sheet.style.height = "";
+      var wasClosing = sheet.hasAttribute("data-closing");
+      sheet.removeAttribute("data-closing");
+      phoneBar.backdrop.removeAttribute("data-closing");
+      sheet.classList.remove("dragging");
+      if (!wasClosing) {
+        showPhonePane("root", "");
+        sheet.style.height = "";
+      }
       sheet.style.transform = "";
-    }
-    sheet.hidden = !open;
-    phoneBar.backdrop.hidden = !open;
-    document.documentElement.classList.toggle("sheet-lock", open);
-    phoneBar.btn.setAttribute("aria-expanded", open ? "true" : "false");
-    if (open) {
-      sheet.style.height = sheet.offsetHeight + "px";
+      sheet.hidden = false;
+      phoneBar.backdrop.hidden = false;
+      document.documentElement.classList.add("sheet-lock");
+      phoneBar.btn.setAttribute("aria-expanded", "true");
+      if (!wasClosing) sheet.style.height = sheet.offsetHeight + "px";
       if (phoneBar.closeBtn && phoneBar.closeBtn.focus) {
         phoneBar.closeBtn.focus({ preventScroll: true });
       }
-    } else {
-      sheet.style.height = "";
-      if (refocus && phoneBar.btn.focus) phoneBar.btn.focus({ preventScroll: true });
+      return;
     }
+    document.documentElement.classList.remove("sheet-lock");
+    phoneBar.btn.setAttribute("aria-expanded", "false");
+    if (instant || !phoneMotion || sheet.hidden) {
+      finishPhoneSheetClose(refocus, gen);
+      return;
+    }
+    sheet.classList.remove("dragging");
+    if (sheet.style.transform) void sheet.offsetWidth;
+    sheet.setAttribute("data-closing", "");
+    phoneBar.backdrop.setAttribute("data-closing", "");
+    sheet.style.transform = "";
+    var done = function () { finishPhoneSheetClose(refocus, gen); };
+    phoneSheetEnd = function (ev) {
+      if (ev.target !== sheet || ev.propertyName !== "transform") return;
+      done();
+    };
+    sheet.addEventListener("transitionend", phoneSheetEnd);
+    phoneSheetTimer = setTimeout(done, 260);
   }
 
   function phoneBarSections(sel) {
@@ -897,26 +949,38 @@
   // the sheet (or a quick flick), closes the menu; short of that it
   // springs back.
   function bindPhoneSheetDrag(sheet, head) {
-    var startY = null, startT = 0, dy = 0;
+    var startY = null, startT = 0, dy = 0, rafId = 0;
+    function applyDrag() {
+      rafId = 0;
+      if (startY === null) return;
+      sheet.style.transform = "translate3d(0, " + dy + "px, 0)";
+    }
     head.addEventListener("pointerdown", function (ev) {
-      if (ev.pointerType === "mouse" || (ev.target.closest && ev.target.closest("button"))) return;
+      if (ev.pointerType === "mouse" || sheet.hasAttribute("data-closing") || (ev.target.closest && ev.target.closest("button"))) return;
       startY = ev.clientY; startT = Date.now(); dy = 0;
       sheet.classList.add("dragging");
-      if (head.setPointerCapture) head.setPointerCapture(ev.pointerId);
+      if (head.setPointerCapture) {
+        try { head.setPointerCapture(ev.pointerId); } catch (_) {}
+      }
     });
     head.addEventListener("pointermove", function (ev) {
       if (startY === null) return;
       dy = Math.max(0, ev.clientY - startY);
-      sheet.style.transform = "translateY(" + dy + "px)";
+      if (!rafId) rafId = window.requestAnimationFrame(applyDrag);
     });
-    function end() {
+    function end(ev) {
       if (startY === null) return;
       startY = null;
-      sheet.classList.remove("dragging");
+      if (ev && head.releasePointerCapture && head.hasPointerCapture && head.hasPointerCapture(ev.pointerId)) {
+        try { head.releasePointerCapture(ev.pointerId); } catch (_) {}
+      }
+      if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
       var fast = dy > 40 && Date.now() - startT < 250;
-      if (fast || dy > sheet.offsetHeight / 3) {
-        setPhoneSheetOpen(false, true);
+      if (fast || dy > Math.min(sheet.offsetHeight / 3, 110)) {
+        sheet.style.transform = "translate3d(0, " + dy + "px, 0)";
+        setPhoneSheetOpen(false, true, false);
       } else {
+        sheet.classList.remove("dragging");
         sheet.style.transform = "";
       }
     }
@@ -937,11 +1001,11 @@
       head: document.getElementById("phone-sheet-head")
     };
     btn.addEventListener("click", function () {
-      setPhoneSheetOpen(sheet.hidden, false);
+      setPhoneSheetOpen(sheet.hidden || sheet.hasAttribute("data-closing"), false, false);
     });
     if (phoneBar.closeBtn) {
       phoneBar.closeBtn.addEventListener("click", function () {
-        setPhoneSheetOpen(false, true);
+        setPhoneSheetOpen(false, true, false);
       });
     }
     if (phoneBar.back) {
@@ -982,7 +1046,7 @@
     // A swap that starts while the menu is open (Back, a shortcut)
     // never leaves it over the incoming page.
     document.addEventListener("evesynapse:content-will-swap", function () {
-      if (phoneBar && !phoneBar.sheet.hidden) setPhoneSheetOpen(false, false);
+      if (phoneBar && !phoneBar.sheet.hidden) setPhoneSheetOpen(false, false, true);
     });
     onContentReady(syncPhoneBar);
     syncPhoneBar();
@@ -1006,6 +1070,7 @@
   // any [data-sheet-close] close it; a swap closes whatever is
   // open. Without JS the block renders inline, as off the band.
   var sheetQuery = window.matchMedia ? window.matchMedia("(max-width: 45rem)") : null;
+  var sheetReducedMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
   var sheetBackdrop = null, openSheet = null, sheetOpener = null;
   var sheetPopovers = typeof HTMLElement !== "undefined" &&
     Object.prototype.hasOwnProperty.call(HTMLElement.prototype, "popover");
@@ -1014,35 +1079,172 @@
     return sheet.id ? document.querySelectorAll('[data-sheet-open="' + sheet.id + '"]') : [];
   }
 
-  function closePhoneSheet(refocus) {
-    if (!openSheet) return;
-    var sheet = openSheet;
-    openSheet = null;
-    sheet.classList.remove("open");
-    if (sheetPopovers && sheet.matches(":popover-open")) sheet.hidePopover();
+  function syncSheetBadge(sheet) {
+    var triggers = sheetTriggers(sheet);
+    if (!triggers.length) return;
+    var explicit = sheet.getAttribute("data-sheet-count");
+    var count = explicit !== null ? parseInt(explicit, 10) || 0 : -1;
+    if (count < 0) {
+      var scope = sheet.closest("form") || sheet.parentElement;
+      if (scope) {
+        var chips = scope.querySelectorAll(".fchips .fchip");
+        if (chips.length > 0) count = chips.length;
+      }
+    }
+    for (var i = 0; i < triggers.length; i++) {
+      var btn = triggers[i];
+      if (!btn.classList.contains("filter-toggle")) continue;
+      var existing = btn.querySelector(".filter-count, .cs-count");
+      if (count < 0) continue;
+      if (count === 0) {
+        if (existing && existing.hasAttribute("data-auto-count")) existing.remove();
+        continue;
+      }
+      if (!existing) {
+        existing = document.createElement("span");
+        existing.className = "filter-count";
+        existing.setAttribute("data-auto-count", "");
+        btn.appendChild(document.createTextNode(" "));
+        btn.appendChild(existing);
+      }
+      if (existing.hasAttribute("data-auto-count")) existing.textContent = String(count);
+    }
+  }
+
+  function clearSheetCloseTimer(sheet) {
+    if (sheet._closeTimer) {
+      clearTimeout(sheet._closeTimer);
+      sheet._closeTimer = 0;
+    }
+    if (sheet._closeEnd) {
+      sheet.removeEventListener("transitionend", sheet._closeEnd);
+      sheet._closeEnd = null;
+    }
+  }
+
+  function finishSheetClose(sheet, opener, refocus, gen) {
+    if (gen !== undefined && sheet._gen !== gen) return;
+    clearSheetCloseTimer(sheet);
+    sheet.removeAttribute("data-closing");
+    sheet.classList.remove("open", "sheet-dragging");
+    sheet.style.transform = "";
+    if (sheetPopovers && sheet.matches(":popover-open")) {
+      try { sheet.hidePopover(); } catch (_) {}
+    }
     if (sheetBackdrop) sheetBackdrop.hidden = true;
+    document.documentElement.classList.remove("sheet-lock", "sheet-fallback");
+    var t = sheetTriggers(sheet);
+    for (var i = 0; i < t.length; i++) t[i].setAttribute("aria-expanded", "false");
+    if (refocus && opener && opener.focus) opener.focus({ preventScroll: true });
+  }
+
+  function closePhoneSheet(refocus, instant) {
+    var sheet = openSheet;
+    if (!sheet) return;
+    var opener = sheetOpener;
+    openSheet = null;
+    sheetOpener = null;
+    sheet._gen = (sheet._gen || 0) + 1;
+    var gen = sheet._gen;
+    clearSheetCloseTimer(sheet);
+    // Unlock page scrolling and trigger ARIA immediately so the page
+    // can never get stuck unresponsive during a close animation.
     document.documentElement.classList.remove("sheet-lock");
     var t = sheetTriggers(sheet);
     for (var i = 0; i < t.length; i++) t[i].setAttribute("aria-expanded", "false");
-    if (refocus && sheetOpener && sheetOpener.focus) sheetOpener.focus({ preventScroll: true });
-    sheetOpener = null;
+    var reduced = !!(sheetReducedMotion && sheetReducedMotion.matches);
+    var visible = sheetPopovers ? sheet.matches(":popover-open") : sheet.classList.contains("open");
+    if (instant || reduced || !visible) {
+      finishSheetClose(sheet, opener, refocus, gen);
+      return;
+    }
+    sheet.classList.remove("sheet-dragging");
+    if (sheet.style.transform) void sheet.offsetWidth;
+    sheet.setAttribute("data-closing", "");
+    sheet.style.transform = "";
+    var done = function () { finishSheetClose(sheet, opener, refocus, gen); };
+    sheet._closeEnd = function (ev) {
+      if (ev.target !== sheet || (ev.propertyName !== "transform" && ev.propertyName !== "opacity")) return;
+      done();
+    };
+    sheet.addEventListener("transitionend", sheet._closeEnd);
+    sheet._closeTimer = setTimeout(done, 270);
+  }
+
+  function bindSheetSwipe(sheet, head) {
+    if (head._sheetSwipe) return;
+    head._sheetSwipe = true;
+    var startY = null, lastY = 0, startAt = 0, rafId = 0, pendingDy = 0;
+    function applyDrag() {
+      rafId = 0;
+      if (startY === null) return;
+      sheet.style.transform = "translate3d(0, " + pendingDy + "px, 0)";
+    }
+    head.addEventListener("pointerdown", function (ev) {
+      if (ev.pointerType === "mouse" || !sheet.classList.contains("open") || sheet.hasAttribute("data-closing")) return;
+      if (ev.target && ev.target.closest && ev.target.closest("button")) return;
+      startY = lastY = ev.clientY;
+      startAt = Date.now();
+      pendingDy = 0;
+      sheet.classList.add("sheet-dragging");
+      if (head.setPointerCapture) {
+        try { head.setPointerCapture(ev.pointerId); } catch (_) {}
+      }
+    });
+    head.addEventListener("pointermove", function (ev) {
+      if (startY === null) return;
+      lastY = ev.clientY;
+      pendingDy = Math.max(0, lastY - startY);
+      if (!rafId) rafId = window.requestAnimationFrame(applyDrag);
+    });
+    function endDrag(ev) {
+      if (startY === null) return;
+      var dy = Math.max(0, lastY - startY);
+      var dt = Math.max(1, Date.now() - startAt);
+      startY = null;
+      if (ev && head.releasePointerCapture && head.hasPointerCapture && head.hasPointerCapture(ev.pointerId)) {
+        try { head.releasePointerCapture(ev.pointerId); } catch (_) {}
+      }
+      if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
+      var fast = dy > 40 && dt < 250;
+      if (fast || dy > Math.min(sheet.offsetHeight / 3, 110)) {
+        sheet.style.transform = "translate3d(0, " + dy + "px, 0)";
+        closePhoneSheet(true, false);
+      } else {
+        sheet.classList.remove("sheet-dragging");
+        sheet.style.transform = "";
+      }
+    }
+    head.addEventListener("pointerup", endDrag);
+    head.addEventListener("pointercancel", endDrag);
   }
 
   function openPhoneSheet(sheet, opener) {
     if (!sheet.classList.contains("as-sheet")) return;
-    closePhoneSheet(false);
+    if (openSheet && openSheet !== sheet) closePhoneSheet(false, true);
+    sheet._gen = (sheet._gen || 0) + 1;
+    clearSheetCloseTimer(sheet);
     if (!sheetPopovers && !sheetBackdrop) {
       sheetBackdrop = document.createElement("div");
       sheetBackdrop.className = "sheet-backdrop";
       sheetBackdrop.hidden = true;
-      sheetBackdrop.addEventListener("click", function () { closePhoneSheet(true); });
+      sheetBackdrop.addEventListener("click", function () { closePhoneSheet(true, false); });
       document.body.appendChild(sheetBackdrop);
     }
     openSheet = sheet;
     sheetOpener = opener || null;
+    sheet.removeAttribute("data-closing");
+    sheet.classList.remove("sheet-dragging");
+    sheet.style.transform = "";
     sheet.classList.add("open");
-    if (sheetPopovers) sheet.showPopover();
-    else sheetBackdrop.hidden = false;
+    if (sheetPopovers) {
+      if (!sheet.matches(":popover-open")) {
+        try { sheet.showPopover(); } catch (_) {}
+      }
+    } else {
+      sheetBackdrop.hidden = false;
+      document.documentElement.classList.add("sheet-fallback");
+    }
     document.documentElement.classList.add("sheet-lock");
     var t = sheetTriggers(sheet);
     for (var i = 0; i < t.length; i++) t[i].setAttribute("aria-expanded", "true");
@@ -1055,9 +1257,14 @@
     var sheets = (root || document).querySelectorAll("[data-sheet]"), i, j;
     for (i = 0; i < sheets.length; i++) {
       var sheet = sheets[i];
-      if (!sheet.querySelector(":scope > .sheet-head")) {
-        var head = document.createElement("div");
+      var head = sheet.querySelector(":scope > .sheet-head");
+      if (!head) {
+        head = document.createElement("div");
         head.className = "sheet-head";
+        var grab = document.createElement("span");
+        grab.className = "sheet-grab";
+        grab.setAttribute("aria-hidden", "true");
+        head.appendChild(grab);
         var h = document.createElement("h2");
         h.textContent = sheet.getAttribute("data-sheet-title") || "";
         var x = document.createElement("button");
@@ -1070,18 +1277,11 @@
         head.appendChild(x);
         sheet.insertBefore(head, sheet.firstChild);
       }
+      bindSheetSwipe(sheet, head);
       sheet.classList.toggle("as-sheet", on);
       if (sheetPopovers) {
-        if (on) sheet.setAttribute("popover", "auto");
+        if (on) sheet.setAttribute("popover", "manual");
         else sheet.removeAttribute("popover");
-        if (!sheet._sheetToggle) {
-          // A light dismiss (tap outside, Escape) closes the
-          // popover on its own; bring the rest of the state along.
-          sheet._sheetToggle = true;
-          sheet.addEventListener("toggle", function (ev) {
-            if (ev.newState === "closed" && openSheet === ev.target) closePhoneSheet(false);
-          });
-        }
       }
       if (on) {
         sheet.setAttribute("role", "dialog");
@@ -1090,7 +1290,7 @@
       } else {
         sheet.removeAttribute("role");
         sheet.removeAttribute("aria-modal");
-        if (openSheet === sheet) closePhoneSheet(false);
+        if (openSheet === sheet) closePhoneSheet(false, true);
       }
       var t = sheetTriggers(sheet);
       for (j = 0; j < t.length; j++) {
@@ -1098,20 +1298,26 @@
         t[j].setAttribute("aria-controls", sheet.id);
         t[j].setAttribute("aria-expanded", openSheet === sheet ? "true" : "false");
       }
+      syncSheetBadge(sheet);
     }
   }
 
+  document.addEventListener("pointerdown", function (ev) {
+    if (!openSheet || openSheet.contains(ev.target)) return;
+    if (ev.target && ev.target.closest && ev.target.closest("[data-sheet-open]")) return;
+    closePhoneSheet(false, false);
+  });
   document.addEventListener("click", function (ev) {
     var el = ev.target && ev.target.closest ? ev.target.closest("[data-sheet-open], [data-sheet-close]") : null;
     if (!el) return;
-    if (el.hasAttribute("data-sheet-close")) { closePhoneSheet(true); return; }
+    if (el.hasAttribute("data-sheet-close")) { closePhoneSheet(true, false); return; }
     var sheet = document.getElementById(el.getAttribute("data-sheet-open"));
     if (sheet) openPhoneSheet(sheet, el);
   });
   document.addEventListener("keydown", function (ev) {
-    if (ev.key === "Escape" && openSheet) closePhoneSheet(true);
+    if (ev.key === "Escape" && openSheet) closePhoneSheet(true, false);
   });
-  document.addEventListener("evesynapse:content-will-swap", function () { closePhoneSheet(false); });
+  document.addEventListener("evesynapse:content-will-swap", function () { closePhoneSheet(false, true); });
   // Reveal a closed group before the browser focuses an invalid field.
   document.addEventListener("invalid", function (ev) {
     var sheet = ev.target.closest(".filter-fields.as-sheet:not(.open)");
@@ -1338,7 +1544,10 @@
   // largest form instead.
   var expandSeq = 0;
   function setExpanded(ctrl, panels, open) {
-    for (var p = 0; p < panels.length; p++) panels[p].hidden = !open;
+    for (var p = 0; p < panels.length; p++) {
+      panels[p].hidden = !open;
+      panels[p].setAttribute("data-wmore-ready", "");
+    }
     ctrl.setAttribute("aria-expanded", open ? "true" : "false");
     var owner = ctrl.getAttribute("data-expand-owner");
     var ownerEl = owner ? document.getElementById(owner) : null;

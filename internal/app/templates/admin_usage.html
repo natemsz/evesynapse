@@ -15,26 +15,26 @@
 {{range .KPIs}}<div class="an-kpi"><div class="k-l">{{.Label}}</div><div class="k-v">{{.Value}}</div><div class="k-s">{{.Sub}}</div></div>
 {{end}}</div>
 
-<section class="card spanall">
+<section class="l-panel spanall">
 <h2>Human traffic · {{.Word}}</h2>
 {{if .TrafficChart}}{{.TrafficChart}}
 {{else}}<p class="an-note prose">{{.TrafficNote}}</p>{{end}}
 </section>
 
 <div class="an-grid2">
-<section class="card">
+<section class="l-panel">
 <h2>Peak hours (UTC / EVE time) · {{.Word}}</h2>
 {{if .HourChart}}{{.HourChart}}{{end}}
 <p class="an-note prose">{{.HourNote}}</p>
 </section>
-<section class="card">
+<section class="l-panel">
 <h2>Sign-in entry pages · {{.Word}}</h2>
 {{range .SignInBars}}<div class="an-bar-row"><span class="an-bar-name">{{.Name}}</span>{{.Bar}}<span class="an-bar-val">{{.Value}}</span></div>
 {{end}}<p class="an-note prose">{{.SignInNote}}</p>
 </section>
 </div>
 
-<section class="card spanall">
+<section class="l-panel spanall">
 <h2>Top pages and features · {{.Word}}</h2>
 {{if .TopRoutes}}<div class="tw">
 <table>
@@ -49,7 +49,7 @@
 </section>
 
 <div class="an-grid2">
-<section class="card">
+<section class="l-panel">
 <h2>Slowest pages · {{.Word}}</h2>
 {{if .SlowRoutes}}<div class="tw">
 <table>
@@ -61,7 +61,7 @@
 </div>{{end}}
 <p class="an-note prose">{{.SlowNote}}</p>
 </section>
-<section class="card">
+<section class="l-panel">
 <h2>Real user errors · {{.Word}}</h2>
 {{if .ErrorRoutes}}<div class="tw">
 <table>
@@ -76,19 +76,19 @@
 </div>
 
 <div class="an-grid2">
-<section class="card">
+<section class="l-panel">
 <h2>Account growth</h2>
 {{if .GrowthChart}}{{.GrowthChart}}{{end}}
 <p class="an-note prose">{{.GrowthNote}}</p>
 </section>
-<section class="card">
+<section class="l-panel">
 <h2>Feature activity · {{.Word}}</h2>
 {{range .ActivityBars}}<div class="an-bar-row"><span class="an-bar-name">{{.Name}}</span>{{.Bar}}<span class="an-bar-val">{{.Value}}</span></div>
 {{end}}<p class="an-note prose">Completed actions recorded in the database during this window (fittings, plans, appraisals, battles, killmails, and mail).</p>
 </section>
 </div>
 
-<section class="card spanall">
+<section class="l-panel spanall">
 <h2>All HTTP traffic by status · {{.Word}}</h2>
 {{if .RawTraffic}}{{.RawTraffic}}{{end}}
 <p class="an-note prose">{{.RawTrafficNote}}</p>

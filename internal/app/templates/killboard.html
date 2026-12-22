@@ -22,19 +22,19 @@
       <button class="btn" type="submit">Search</button>
     </form>
     {{if .ScopeKind}}<p class="kb-scope"><span class="kb-scope-k">{{.ScopeLabel}}</span> {{if .ScopeProfileHref}}<a href="{{.ScopeProfileHref}}"><strong>{{.ScopeName}}</strong></a>{{else}}<strong>{{.ScopeName}}</strong>{{end}} <a class="kb-scope-x" href="{{.ClearHref}}" aria-label="Show every kill">×</a></p>{{end}}
-    <nav class="kb-chips" aria-label="Show">
+    <nav class="kb-chips l-swipe-row" aria-label="Show">
       {{range .Chips}}<a href="{{.Href}}"{{if .Active}} class="active" aria-current="true"{{end}}>{{.Label}}</a>{{end}}
     </nav>
     <span class="badge kill kb-live-pill" data-live-pill role="status" hidden>Live</span>
   </div>
   {{with .Filter}}{{if .Bands}}
   {{/* The filters (killboard_filter.go): each picker reloads the
-       page on change; the scope and any hull or system it is
-       narrowed by ride along as hidden fields. */}}
-  <details class="kb-fbox"{{if .Open}} open{{end}}>
-  <summary class="kb-fsum">Filters{{if .Count}} <span class="kb-fcount">{{.Count}} on</span>{{end}}</summary>
-  <form method="get" action="/intel/kills/" class="kb-filters" aria-label="Filter kills">
+       page on change on desktop and applies together from the phone
+       sheet footer; the scope rides along as hidden fields. */}}
+  <form method="get" action="/intel/kills/" class="l-panel l-focus l-filterbar kb-filters" aria-label="Filter kills">
     {{range .Hidden}}<input type="hidden" name="{{.Value}}" value="{{.Label}}">{{end}}
+    {{template "filter-toggle" "kb-filters"}}
+    <div class="filter-fields" id="kb-filters" data-sheet data-sheet-title="Killboard filters" data-sheet-count="{{.Count}}">
     {{if .ShowRegion}}<div class="kb-f"><span class="kb-f-l">Region</span>{{template "regionselector" .RegionPicker}}</div>{{end}}
     <label class="kb-f"><span class="kb-f-l">Security</span>
       <select name="sec" data-autosubmit><option value="">Any</option>{{range .Bands}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
@@ -54,11 +54,16 @@
     <label class="kb-f"><span class="kb-f-l">Up to</span>
       <input type="date" name="date" value="{{.Date}}" min="2003-05-06" max="{{.Today}}" data-autosubmit>
     </label>
+    <div class="sheet-foot sheet-only">{{if .Active}}<a class="btn btn-quiet" href="{{.ClearHref}}">Clear</a>{{end}}<button class="btn" type="submit">Apply</button></div>
+    </div>
     <noscript><button class="btn small" type="submit">Apply</button></noscript>
-    {{range .Pills}}<a class="kb-pill" href="{{.Href}}" aria-label="Remove {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}
-    {{if .Active}}<a class="kb-f-clear" href="{{.ClearHref}}">Clear filters</a>{{end}}
+    {{if .Pills}}
+    <nav class="fchips l-chips l-swipe-row" aria-label="Active filters">
+      {{range .Pills}}<a class="fchip kb-pill" href="{{.Href}}" aria-label="Remove {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}
+      {{if .Active}}<a class="fchip kb-f-clear" href="{{.ClearHref}}">Clear filters</a>{{end}}
+    </nav>
+    {{end}}
   </form>
-  </details>
   {{end}}{{end}}
   {{if .SearchQ}}<p class="kb-search-note" role="status">No pilot, corporation, alliance, system, region or ship matches “{{.SearchQ}}”.</p>{{end}}
 

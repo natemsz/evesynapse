@@ -57,6 +57,9 @@ class El {
     if (k === "id") return this.id;
     return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null;
   }
+  hasAttribute(k) {
+    return this.getAttribute(k) !== null;
+  }
   removeAttribute(k) { delete this.attrs[k]; }
   appendChild(c) {
     if (c.parentNode) c.parentNode.removeChild(c);
@@ -73,7 +76,12 @@ class El {
   addEventListener(type, fn) {
     (this._listeners[type] = this._listeners[type] || []).push(fn);
   }
-  removeEventListener() {}
+  removeEventListener(type, fn) {
+    const list = this._listeners[type];
+    if (!list) return;
+    const at = list.indexOf(fn);
+    if (at >= 0) list.splice(at, 1);
+  }
   focus() { this.focused = true; }
   contains(x) {
     for (let n = x; n; n = n.parentNode) if (n === this) return true;
@@ -223,7 +231,12 @@ function makeEnv(opts) {
   const doc = {
     _listeners: docListeners,
     addEventListener(type, fn) { (docListeners[type] = docListeners[type] || []).push(fn); },
-    removeEventListener() {},
+    removeEventListener(type, fn) {
+      const list = docListeners[type];
+      if (!list) return;
+      const at = list.indexOf(fn);
+      if (at >= 0) list.splice(at, 1);
+    },
     getElementById(id) { return byId[id] || null; },
     querySelector(sel) {
       if (sel.indexOf("a.navlink.active") >= 0) return navlinkActive;
@@ -319,6 +332,12 @@ test("phoneSectionState: a section in neither marks nothing", function () {
     { bar: "", sectionsButton: false });
 });
 
+function finishClose(env) {
+  assert.equal(env.sheet.hasAttribute("data-closing"), true);
+  assert.equal(env.backdrop.hasAttribute("data-closing"), true);
+  fireEl(env.sheet, "transitionend", { propertyName: "transform" });
+}
+
 test("the Menu button opens the menu; backdrop, close and Escape close it", function () {
   const env = makeEnv({ branch: "market", menu: "/market/" });
   loadAppJS(env);
@@ -331,18 +350,27 @@ test("the Menu button opens the menu; backdrop, close and Escape close it", func
   assert.equal(env.closeBtn.focused, true);
 
   fireEl(env.backdrop, "click");
+  assert.equal(env.sectionsBtn.getAttribute("aria-expanded"), "false");
+  finishClose(env);
   assert.equal(env.sheet.hidden, true);
   assert.equal(env.backdrop.hidden, true);
-  assert.equal(env.sectionsBtn.getAttribute("aria-expanded"), "false");
 
   fireEl(env.sectionsBtn, "click");
   assert.equal(env.sheet.hidden, false);
   env.fireDoc("keydown", { key: "Escape" });
+  finishClose(env);
   assert.equal(env.sheet.hidden, true);
 
   fireEl(env.sectionsBtn, "click");
   assert.equal(env.sheet.hidden, false);
   fireEl(env.closeBtn, "click");
+  // Reopening mid-close cancels the exit immediately.
+  assert.equal(env.sheet.hasAttribute("data-closing"), true);
+  fireEl(env.sectionsBtn, "click");
+  assert.equal(env.sheet.hidden, false);
+  assert.equal(env.sheet.hasAttribute("data-closing"), false);
+  fireEl(env.closeBtn, "click");
+  finishClose(env);
   assert.equal(env.sheet.hidden, true);
 });
 
@@ -352,6 +380,7 @@ test("choosing a link in the sheet closes it", function () {
   fireEl(env.sectionsBtn, "click");
   assert.equal(env.sheet.hidden, false);
   fireEl(env.sheet, "click", { target: env.sheetLink });
+  finishClose(env);
   assert.equal(env.sheet.hidden, true);
   assert.equal(env.backdrop.hidden, true);
 });
@@ -383,6 +412,7 @@ test("a section row drills into its screen; back returns to the root", function 
   assert.equal(env.sheet.hidden, false);
   assert.equal(env.rootPane.hidden, false);
   env.fireDoc("keydown", { key: "Escape" });
+  finishClose(env);
   assert.equal(env.sheet.hidden, true);
 });
 

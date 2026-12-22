@@ -440,10 +440,11 @@ def gitlab_tag_commit(version):
 
 def gitlab_package_files(version):
     """Map of file name to SHA-256 in the generic package registry."""
+    tag = urllib.parse.quote("v" + version, safe="")
     status, packages, _ = http_json(
         "GET", "%s/projects/%s/packages?package_type=generic"
-        "&package_name=evesynapse&per_page=100"
-        % (GITLAB_API, GITLAB_PROJECT), gitlab_headers())
+        "&package_name=evesynapse&package_version=%s&per_page=100"
+        % (GITLAB_API, GITLAB_PROJECT, tag), gitlab_headers())
     if status != 200 or packages is None:
         raise Fail("the GitLab packages API answered %d" % status)
     package_id = None

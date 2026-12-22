@@ -943,8 +943,8 @@ its own heading, with classes named for it (`training-*`, `fl-*`).
 - Read the card, never the window: `@container widget (...)`. The
   card is the container, so its own width or height decides, at any
   window size and in any column. No media queries.
-- Table columns a narrow card has no room for carry `opt` (hidden
-  under 34rem) or `opt2` (under 24rem).
+- Table columns a narrow card has no room for carry `data-col="extra"`
+  (hidden under 34rem) or `opt2` (under 24rem).
 - A column that should fold into its neighbour on a narrow card,
   rather than vanish, is drawn twice: once as its own cell and once
   inside the neighbour, and the widget's rules show one of the two
@@ -1117,8 +1117,22 @@ A data table with a header row fits its box at every width with
 nothing extra. app.js measures each one, and re-measures whenever
 its box changes width (the window, the sidebar, a pane beside it):
 a table whose columns fit stays a table, and a table that would
-scroll sideways reads as cards. Each row becomes a card, its first
-cell the title and every other cell a figure under its column's
+scroll sideways takes its narrow form. `data-narrow` on the table
+picks that form, always in the same place:
+
+| `data-narrow` | On a phone, or in any box too narrow |
+|---|---|
+| `list` (the default) | a title with its facts under it, each with its label |
+| `cards` | a framed card with its facts in boxes, two across |
+| `rows` | two or three short lines without labels, for a long list people scan |
+| `strip` | a title with up to four short figures in one line under it |
+| `scroll` | it stays a table and scrolls sideways in its own box, only for comparing columns: order books, price history, the calendar |
+
+While a table is in that form it carries `.is-narrow`; style that, never
+a window width. `/dev/kit/table` on the dev server shows every form at
+three widths, with markup to copy.
+
+The first cell is the title and every other cell a fact under its column's
 label. The labels are copied from the header row (`data-label`), so
 no template carries them twice, and a sortable table keeps a Sort
 picker. Both use `EveSynapseContent.sortTable(th, direction)`. A live
@@ -1128,36 +1142,22 @@ order within each group and clears the active header. A table's wrapper never
 grows past its container, so the measure is always honest. Levers
 on the markup:
 
-- `class="opt"` on a header cell keeps that column off the
-  cards (the same low-priority mark the home modules use).
-- `class="card-title"` on a header cell makes that column the
-  card's title in place of the first cell (Killmails titles each
-  card with the victim's ship, not the time). A cell with nothing
-  in it stays off its card.
-- `class="card-figure"` on a header cell makes that column the
-  card's headline figure: unlabelled, on the title's line at the
-  right edge (a basket item's worth).
-- `class="cards-strip"` on the table runs a card's few short
-  figures as one even strip under the title line instead of two-up
-  (basket items: qty, share, change, effect).
-- `class="cards-rows"` on the table makes each card three short
-  lines with no labels, for a long list people scan (Fleet Reports
-  is the worked example). It reads the same marks: `.card-title` and up to two
-  `.card-figure` columns at the right edge, then up to two text
-  columns at the left and two `.num` columns at the right. Mark every
-  other column `.opt`, and leave `.l-cards` off the table.
-- `class="card-only"` on text inside a cell shows it only on cards:
-  the unit an unlabeled figure needs ("3 kills"), or a rank whose
-  column is hidden there (Market Trends).
-- Action-only cells (a Pin, move arrows) gather on the card's
-  bottom row, the last at the right edge. A table's shrink-to-fit
+- `data-col="title"` on a header cell makes that column the title in
+  place of the first cell (Killmails titles each row with the victim's
+  ship, not the time). A cell with nothing in it is left out.
+- `data-col="figure"` on a header cell makes that column the headline
+  figure: unlabelled, on the title's line at the right edge (a basket
+  item's worth).
+- `data-col="extra"` on a header cell leaves that column out when there
+  is no room.
+- `.narrow-only` on text in a cell shows it only in the narrow form,
+  such as a unit the header gave.
+- Action-only cells (a Pin, move arrows) gather on the
+  bottom row, the last at the right edge. app.js marks them itself. A table's shrink-to-fit
   cell (`width: 1%`) is reset on cards, so it never collapses.
 - The Sort picker sits inside the table's wrapper, so a table laid
   out in a grid keeps its place.
-- `data-cards="on"` forces cards; `data-cards="off"` keeps a
-  table that scrolls sideways inside its own wrapper (on phones its
-  text columns wrap). Use "off" only for grids whose point is
-  comparing columns: order books, price history, the calendar.
+- With `data-narrow="scroll"` the text columns wrap on phones.
 - Key/value tables (`th` + `td` rows, no header row) wrap their
   values on phones on their own.
 - A highlighted row (`tr.yours`) takes the theme's selection
@@ -1183,7 +1183,7 @@ half cell left alone on its row takes the whole row.
 ### Phone sheets
 
 A block of secondary controls (filters, options) that should
-step aside on a phone carries `data-sheet` (with an `id` and a
+step aside on a phone carries `data-narrow="sheet"` (with an `id` and a
 `data-sheet-title`), and its trigger is a button with
 `data-sheet-open="<id>"` rendered `hidden`. Off the phone band
 the block renders inline and the trigger stays hidden. In the
@@ -1211,19 +1211,18 @@ resolved filter values for the labels and keep default settings out
 of the chip list. Use `.fchips.market-chips` with `.fchip` links and
 an accessible reset label. See Spread Scanner and Trade Finder.
 
-A data or market ranking table opts into the shared card treatment
-with `.l-cards` (`.market-cards` is an alias). It applies when the
-table switches to `.cards-on`. Mark the item header with `.card-title`.
-The page sheet can give the key figure order -2 to place it just below
-the title.
+A data or market ranking table uses `data-narrow="cards"`, with
+`data-col="title"` on the item header and `data-col="figure"` on the key
+figure's.
 
 Use `.l-filterbar` on a page's filter form so header, primary pickers
 (`.l-filterbar-pickers`), drawer trigger (`{{template "filter-toggle" "sheet-id"}}`),
 secondary `.filter-fields` sheet, active chips (`{{template "filter-chips" .ActiveFilters}}`),
 and results share one spacing rhythm across desktop and phone. Mark
 desktop-only header shortcut switches `.l-filterbar-inline-only` so
-they yield cleanly to the drawer on phones. Use `.l-swipe-row` for
-horizontal swipeable chip or sort rows on phones.
+they yield cleanly to the drawer on phones. A row of chips (`.l-chips`)
+stays on one line that people swipe on phones; `data-narrow="wrap"` lets
+it wrap instead.
 
 Labelled forms on phones (a `<label>` wrapping its caption and
 field) share rows two-up with the submit under them; the rule holds

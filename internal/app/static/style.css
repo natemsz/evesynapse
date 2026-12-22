@@ -5010,7 +5010,7 @@ thead th {
 .phone-bar, .phone-sheet, .phone-sheet-backdrop { display: none; }
 /* Phone sheets (app.js "Phone sheets"): the injected head, the
    sheet-only parts and the backdrop exist only in the phone band
-   (phone.css); everywhere else a data-sheet block is inline. */
+   (phone.css); everywhere else a data-narrow="sheet" block is inline. */
 .sheet-head, .sheet-only, .sheet-backdrop { display: none; }
 .filter-fields:not(.as-sheet) { display: contents; }
 /* With JS active (boot.js marks html.js before first paint), expandable

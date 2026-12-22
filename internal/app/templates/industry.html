@@ -80,7 +80,7 @@
   <h4 class="bp-h">Materials per run</h4>
   <div class="tw">
   <table class="bp-mats">
-    <thead><tr><th class="card-title">Material</th><th>At ME {{.Row.MEValue}}</th><th class="opt">Base</th></tr></thead>
+    <thead><tr><th class="card-title">Material</th><th class="num">At ME {{.Row.MEValue}}</th><th class="num opt">Base</th></tr></thead>
     <tbody>{{range .Materials}}<tr><td>{{itemLink .TypeID .Name}}</td><td class="num">{{.PerRun}}</td><td class="num">{{.Base}}</td></tr>{{end}}</tbody>
   </table>
   </div>

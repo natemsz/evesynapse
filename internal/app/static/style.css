@@ -1202,6 +1202,7 @@ tbody tr:is(:hover, :focus-within) > :is(td, th) { background: var(--row-hover);
    travel and the pinned-column rule cannot hold its label in view.
    The label pins inside the cell instead and rides the scroll. */
 .bp-cat-header td strong { position: sticky; left: 0.6rem; display: inline-block; }
+.cards-on .bp-cat-header td strong { position: static; }
 
 /* Live table filter (app.js): a search box over a table, with a
    suggestion list drawn from the table's own values. */
@@ -5625,7 +5626,7 @@ html[data-vision="blueyellow"] .pip-t2 { background: #6b5280; color: #f5ecff; }
    lines and the snapshot reference at the pane's foot. */
 .insp-facts { margin: 0.9rem 0 0; }
 .insp-facts > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0; border-bottom: 1px solid var(--box-edge); font-size: var(--fs-sm); }
-.insp-facts dt { color: var(--muted); }
+.insp-facts dt { flex: none; max-width: 50%; color: var(--muted); }
 .insp-facts dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
 .insp-links { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.75rem 0 0; }
 .insp-links .btn { flex: 1 1 auto; justify-content: center; }

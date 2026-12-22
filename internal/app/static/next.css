@@ -90,7 +90,7 @@
   /* A row as a card is a plain block: a name, then label and figure
      pairs, with a line between rows and no box around each fact. */
   & #main-content :is(.l-cards, .market-cards).cards-on > tbody > tr:not([hidden]) {
-    gap: .45rem 1rem; padding: .8rem .1rem; margin: 0; border: 0; border-bottom: 1px solid var(--hairline);
+    gap: .45rem 1rem; padding: .8rem .7rem; margin: 0; border: 0; border-bottom: 1px solid var(--hairline);
     border-radius: 0; background: none;
   }
   & #main-content :is(.l-cards, .market-cards).cards-on > tbody > tr > td.card-title { padding-bottom: 0; border-bottom: 0; }

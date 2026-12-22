@@ -117,16 +117,26 @@
   /* A running time is a figure like any other. */
   & .l-page .countdown { color: inherit; }
 
-  /* Buttons are plain; .nx-main is the one a page is for. A quiet one
-     stays flat, so it reads as the lesser of a pair. */
-  & .l-page .btn {
-    background: linear-gradient(180deg, color-mix(in srgb, #fff 8%, var(--nx-raise)), var(--nx-raise));
-    border-color: color-mix(in srgb, var(--text) 18%, transparent);
+  /* Four weights: .nx-main is the one a page is for, .btn has the
+     accent's edge, .btn-quiet is flat, and .btn-danger keeps its red.
+     The hover card (#spark-layer) sits outside the page. */
+  & .l-page .btn:where(:not(.btn-danger)),
+  & #spark-layer .btn {
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--accent) 16%, color-mix(in srgb, #fff 8%, var(--nx-raise))),
+      color-mix(in srgb, var(--accent) 9%, var(--nx-raise)));
+    border-color: color-mix(in srgb, var(--accent) 48%, transparent);
     color: var(--text-bright);
     box-shadow: var(--nx-lit), 0 1px 2px rgba(0, 0, 0, .45);
   }
-  & .l-page .btn.btn-quiet { background: none; box-shadow: none; }
-  & .l-page .btn:hover { border-color: var(--accent); }
+  & .l-page .btn.btn-quiet,
+  & #spark-layer .btn.btn-quiet { background: none; box-shadow: none; border-color: color-mix(in srgb, var(--text) 18%, transparent); }
+  & .l-page .btn:where(:not(.btn-danger)):hover { border-color: var(--accent); }
+  /* One on every row of a list: the edge would shout. */
+  & :is(.nx-act, .nx-todo) .btn:not(.nx-main) {
+    background: linear-gradient(180deg, color-mix(in srgb, #fff 8%, var(--nx-raise)), var(--nx-raise));
+    border-color: color-mix(in srgb, var(--text) 18%, transparent);
+  }
   & .l-page .btn.nx-main {
     background: var(--accent);
     border-color: transparent;

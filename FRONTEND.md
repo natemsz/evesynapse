@@ -1650,7 +1650,9 @@ Depth comes from layers: `--surface-inset` is solid (a panel), `--row-alt`
 is see-through, so a box on a panel is a step lighter and a box inside that
 one a step lighter again. Never give the two the same solid color.
 `--nx-lit` is the lit top edge and `--nx-lift` adds the shadow; panels and
-buttons have them, and a `.btn-quiet` stays flat. Its
+buttons have them. Buttons have four weights: `.nx-main` is filled with
+the accent (the one a page is for), `.btn` has the accent's edge,
+`.btn-quiet` is flat and `.btn-danger` keeps its red. Its
 shared parts are the `.nx-*` classes. Names are gold, labels and
 headings are plain, and the accent marks only the action and the
 selection.

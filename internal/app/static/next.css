@@ -82,6 +82,8 @@
   & .l-page :is(h2, h3, h4) { color: var(--text-bright); }
   & .l-panel { border-color: var(--hairline); }
   & :is(.l-panel:not(.l-focus), .l-panes) { box-shadow: var(--nx-lift); }
+  /* A console's list is a well beside the page it opens. */
+  & .l-console > .l-panes > .l-pane--dir { background: var(--nx-well); }
   & .l-page > * { margin-block: 0; }
   & .l-page .prose { font-family: var(--font-body); font-weight: 400; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); }
 

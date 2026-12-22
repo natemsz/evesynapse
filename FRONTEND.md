@@ -421,7 +421,8 @@ off.
   (the in-app item page), `Stepped "in"` (the link is a console level
   step, `data-l-step`), `Trunc` (one
   line with an ellipsis in a table cell or drawer), `Plain` (no icon),
-  `Render` (the 3D render), `Count n` ("x5" after the name),
+  `Render` (the 3D render), `Blueprint` and `BlueprintCopy` (their own
+  pictures), `Count n` ("x5" after the name),
   `CountFirst n` ("5 x" before it), `WithSub`, `Tier key` (the pip:
   `itemsheet.MetaTier(group).Key`: t2, t3, storyline, faction,
   officer, deadspace, abyssal, or bpc). Classes: `.itm`,

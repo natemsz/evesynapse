@@ -25,3 +25,8 @@ func TypeIcon(typeID int64, size int) string {
 func TypeBlueprint(typeID int64, size int) string {
 	return base + strconv.FormatInt(typeID, 10) + "/bp?size=" + strconv.Itoa(size)
 }
+
+// TypeBlueprintCopy is a blueprint copy's icon.
+func TypeBlueprintCopy(typeID int64, size int) string {
+	return base + strconv.FormatInt(typeID, 10) + "/bpc?size=" + strconv.Itoa(size)
+}

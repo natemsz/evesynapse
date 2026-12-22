@@ -116,6 +116,7 @@ type jobFilter struct {
 	Count int
 	Href  string
 	On    bool
+	Icon  int64 // an item whose picture stands for it, 0 for none
 }
 
 type jobTile struct {

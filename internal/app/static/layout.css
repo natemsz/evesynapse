@@ -794,7 +794,7 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
 /* Directory entries share the console's row language: a full
    width target at touch size, the selection in the theme's
    accent. */
-.l-console .diritem { min-height: var(--tap); }
+.l-console .diritem:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; min-height: var(--tap); }
 .l-console .diritem.on { background: var(--sel-bg); border-color: var(--sel-edge); }
 
 @media (prefers-reduced-motion: no-preference) {

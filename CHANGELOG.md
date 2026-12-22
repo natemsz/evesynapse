@@ -7,7 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v1.1.1.5] - 2026-12-20
+## [v1.1.1.6] - 2026-12-22
+
+Automated build of EveSynapse v1.1.1.6. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Unify frontend archetype primitives and native phone filter sheets by @natemsz in #954
+* Share place partials, fitting chart helpers, and repeated Go helpers by @natemsz in #952
+* Decompose roll catalog controls, PI optimizer, and abyssal marketplace view by @natemsz in #951
+* Extract abyssal type reference building and model training from scorer by @natemsz in #950
+* Build and sign releases once and copy them to every leg by @miko in #949
+* Consolidate market and abyssal logic, group routes and share entity state handling by @natemsz in #948
+
+### 🐛 Bug Fixes
+* Update phonebar JS tests for animated phone sheet close by @natemsz in #955
+* Track background snapshot, SDE, name, and sweep goroutines through Close by @natemsz in #953
+
+## [v1.1.1.5]
 
 Automated build of EveSynapse v1.1.1.5. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
 If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).

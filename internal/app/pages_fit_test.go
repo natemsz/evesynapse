@@ -1,3 +1,5 @@
+//go:build !core_only
+
 package app_test
 
 import (

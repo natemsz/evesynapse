@@ -19,7 +19,7 @@ import (
 func TestEveryPieceFitsAtEveryWidth(t *testing.T) {
 	rig := apptest.Build(t, &apptest.CountingTransport{})
 	got := uikittest.Run(t, func(report http.HandlerFunc) http.Handler {
-		return rig.Handler(func(r chi.Router, _ *app.Application) {
+		return rig.HandlerWith(func(r chi.Router, _ *app.Application) {
 			RegisterGallery(r)
 			r.Post(uikittest.ReportPath, report)
 		})

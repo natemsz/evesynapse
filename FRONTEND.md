@@ -1707,8 +1707,12 @@ example), and these fail when something would break it:
 - `go test ./internal/app -run TestEveryPageFitsAtEveryWidth`: a page in
   the menu that does.
 
-The last two draw in a headless Chromium and are skipped without one, as
-in CI, so run them after a layout change. `/dev/kit/check` on the dev
+- `go test ./internal/app -run TestTemplatesUseOnlyFieldsThatExist`: a
+  template that reads a field its page's Go type does not have, in any
+  branch. It names the file, the line and the field.
+
+The two width tests draw in a headless Chromium and are skipped without
+one, as in CI, so run them after a layout change. `/dev/kit/check` on the dev
 server runs the same check by hand.
 
 ## Components are Go partials

@@ -965,17 +965,17 @@ func (app *Application) fleetExplorerFor(ctx context.Context, view *fleetReportV
 	x.Enemies = fleetTable("fl-x-enemies-more", enemyRows)
 
 	// Weapons and tackle.
-	toRows := func(list []fleetDetailWeapon, id string, who string) battleWeaponList {
+	toRows := func(list []fleetDetailWeapon, id, one, many string) battleWeaponList {
 		var rows []battleWeaponRow
 		for _, w := range list {
 			wp := db.BattleFightWeapon{Weapon: w.Weapon, WeaponTypeID: w.TypeID, Shots: w.Shots, Damage: w.Damage,
 				QMiss: w.Quality[0], QGraze: w.Quality[1], QGlance: w.Quality[2], QHit: w.Quality[3], QPenetrate: w.Quality[4], QSmash: w.Quality[5], QWreck: w.Quality[6]}
-			rows = append(rows, weaponRow(wp, fmt.Sprintf("%d %s", w.Users, who)))
+			rows = append(rows, weaponRow(wp, pluralCount(int64(w.Users), one, many)))
 		}
 		return splitWeapons(id, rows)
 	}
-	x.WeaponsOut = toRows(d.WeaponsOut, "fl-x-wout-more", "of our pilots")
-	x.WeaponsIn = toRows(d.WeaponsIn, "fl-x-win-more", "enemy pilots")
+	x.WeaponsOut = toRows(d.WeaponsOut, "fl-x-wout-more", "of our pilots", "of our pilots")
+	x.WeaponsIn = toRows(d.WeaponsIn, "fl-x-win-more", "enemy pilot", "enemy pilots")
 	for _, t := range d.Tackles {
 		x.Tackles = append(x.Tackles, fleetTackleFor(t, icons, clock))
 	}

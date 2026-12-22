@@ -2227,6 +2227,8 @@ table.cards-on .spark-hover[data-spark-fallback] { border-bottom: 1px dotted var
    the words meant for a mouse step aside. */
 .spark-open { display: flex; justify-content: center; width: 100%; min-height: var(--tap); margin-top: var(--space-2); pointer-events: auto; }
 .is-peek .spark-mouse { display: none; }
+.spark-also { margin: var(--space-2) 0 0; }
+.spark-also ~ .spark-open { margin-top: 0.3rem; }
 .spark-cap { display: block; font-size: var(--fs-xs); color: var(--muted); margin-bottom: 0.3rem; }
 .spark-svg { display: block; width: 100%; height: 30px; }
 .spark-svg .kpi-spark-line { vector-effect: non-scaling-stroke; }

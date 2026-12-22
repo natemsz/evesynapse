@@ -427,6 +427,27 @@
     width: auto;
     z-index: 95;
   }
+
+  /* A touch card (app.js, data-peek) docks to the screen's edge, so what
+     was tapped stays in view. Its parts sit side by side to stay short. */
+  #spark-layer.is-docked {
+    right: 0.4rem;
+    bottom: calc(var(--phone-bar-h, 0px) + env(safe-area-inset-bottom, 0px) + 0.4rem);
+    left: 0.4rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-3);
+    width: auto;
+    max-width: none;
+    max-height: 55dvh;
+    overflow-y: auto;
+    padding: var(--space-3);
+  }
+  #spark-layer.is-docked[hidden] { display: none; }
+  #spark-layer.is-docked.at-top { top: calc(var(--l-top) + 0.4rem); bottom: auto; }
+  :where(#spark-layer.is-docked) > * { grid-column: 1 / -1; }
+  #spark-layer.is-docked > .spark-open { grid-column: auto; margin-top: var(--space-2); }
+  #spark-layer.is-docked > .spark-open:only-of-type { grid-column: 1 / -1; }
   body > .notify-prompt.flyout { z-index: 95; }
 }
 

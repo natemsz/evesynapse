@@ -325,7 +325,10 @@
       }
       l.hidden = false;
       var touch = ev.pointerType === "touch" || ev.pointerType === "pen";
-      if (touch) actions(l, frac, zb - za);
+      if (touch) {
+        actions(l, frac, zb - za);
+        if (window.EveSynapseDockCard && window.EveSynapseDockCard(l, svg)) return;
+      }
       var lw = l.offsetWidth, lh = l.offsetHeight;
       var px = ev.clientX + 16;
       if (px + lw > window.innerWidth - 8) px = ev.clientX - lw - 16;

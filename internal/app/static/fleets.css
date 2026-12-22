@@ -406,6 +406,9 @@
 .fl-x-pin { position: absolute; top: 0.25rem; translate: -50% 0; display: block; width: 1.5rem; height: 1.5rem; border-radius: var(--r-xs); outline: 2px solid var(--bt-kill); background: var(--row-alt); }
 .fl-x-pin.is-loss { outline-color: var(--bt-loss); }
 .fl-x-pin img { display: block; width: 100%; height: 100%; border-radius: inherit; }
+@media (hover: none), (pointer: coarse) {
+  .fl-x-pin::after { content: ""; position: absolute; inset: -0.6rem; }
+}
 .fl-x-pin:hover, .fl-x-pin:focus-visible { z-index: 1; outline-width: 3px; }
 .fl-x-pin[hidden] { display: none; }
 

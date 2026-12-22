@@ -616,7 +616,11 @@ hover or focus, so a scrolling table never clips it; a pop naming
 `data-layer` dresses the layer in that class. When the figure is a link,
 add `data-peek="Open this moment"` (what following it does): on a touch
 screen the first tap shows the card with a button of that name, and the
-button or a second tap follows the link. Wrap card text meant only for a
+button or a second tap follows the link. Links under the same finger
+(the same parent, less than 24px apart) are listed on the card as "Also
+here". On a phone the card docks to the edge of the screen away from what
+was tapped; a script with a card of its own calls
+`EveSynapseDockCard(card, element)` for the same. Wrap card text meant only for a
 mouse in `.spark-mouse`. The battle timelines use it. Use a hover for a price
 that has history; see the price hover ruling in the dev notes for
 when it replaces an inline sparkline column.

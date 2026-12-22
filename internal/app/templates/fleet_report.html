@@ -389,7 +389,7 @@
   {{if .Targets.Total}}<section class="bt-m-out"><h3 class="bt-h">Damage dealt, by target</h3>{{template "fl-mtable" .Targets}}</section>{{end}}
   {{if .Attack.Total}}<section class="bt-m-in"><h3 class="bt-h">Damage taken, by attacker</h3>{{template "fl-mtable" .Attack}}</section>{{end}}
   {{if .Hurt.Total}}<section class="bt-m-in"><h3 class="bt-h">Damage taken, by pilot</h3>{{template "fl-mtable" .Hurt}}</section>{{end}}
-  {{if .Support.Total}}<section class="bt-m-rep"><h3 class="bt-h">Repairs, by pilot</h3>{{template "fl-mtable" .Support}}</section>{{end}}
+  {{if .Support.Total}}<section class="bt-m-rep"><h3 class="bt-h">Repairs done, by pilot</h3>{{template "fl-mtable" .Support}}</section>{{end}}
   {{if .Neuts.Total}}<section class="bt-m-cap"><h3 class="bt-h">{{with .NeutIcon}}<img class="fl-x-h-icon" src="{{typeIcon . 32}}" alt="" width="18" height="18" loading="lazy">{{end}}Energy drained, by attacker</h3>{{template "fl-mtable" .Neuts}}</section>{{end}}
 </div>
 {{if .Tackles}}

@@ -174,7 +174,7 @@ func TestEconomyPagesRenderFromSnapshots(t *testing.T) {
 	}
 	mustContain(t, "/industry/jobs/", body,
 		"Manufacturing", "Fixture Blueprint", "Rifter", "active", "12,345.67",
-		`data-row-sel data-sel="/industry/jobs/?`)
+		`data-l-step="in" class="jb-job active`)
 	if strings.Contains(body, "bp-table") || strings.Contains(body, "mining-table") {
 		t.Error("/industry/jobs/ renders another page's block")
 	}

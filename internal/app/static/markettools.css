@@ -37,12 +37,12 @@
 .mk-table[data-rank="spread"] .mk-col-spread,
 .mk-table[data-rank="calm"] .mk-col-calm,
 .mk-table[data-rank="isk_m3"] .mk-col-iskm3,
-.mk-table[data-rank="margin"] .mk-col-margin { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.mk-table[data-rank="margin"] .mk-col-margin { background: var(--surface-raise); }
 .mk-table[data-rank="profit"] td.mk-col-profit,
 .mk-table[data-rank="spread"] td.mk-col-spread,
 .mk-table[data-rank="calm"] td.mk-col-calm,
 .mk-table[data-rank="isk_m3"] td.mk-col-iskm3,
-.mk-table[data-rank="margin"] td.mk-col-margin { color: var(--gold); font-weight: 600; }
+.mk-table[data-rank="margin"] td.mk-col-margin { color: var(--text-bright); font-weight: var(--fw-num-strong); }
 
 .mk-warn {
   display: inline-flex;
@@ -133,7 +133,6 @@
   flex-wrap: wrap;
   gap: var(--space-1);
   font-size: var(--fs-lg);
-  color: var(--gold);
 }
 .mk-table.cards-on .sc-meter { max-width: none; margin: 0; }
 

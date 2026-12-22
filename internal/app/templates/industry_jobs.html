@@ -75,7 +75,7 @@
     <section id="pilot-{{.ID}}" class="jb-pilot{{if .Unfolded}} open{{end}}{{if .Idle}} idle{{end}}">
       <div class="jb-pilot-head">
         {{if .Href}}<a class="jb-fold" href="{{.Href}}" aria-expanded="{{.Unfolded}}" aria-label="Jobs of {{.Name}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></a>{{else if gt (len $p.Board.Pilots) 1}}<span class="jb-fold"></span>{{end}}
-        <img src="{{.Portrait}}" alt="" width="32" height="32" loading="lazy"><h3 class="l-name">{{charLink $.ViewerChars .ID .Name}}</h3>
+        <img src="{{.Portrait}}" alt="" width="32" height="32" loading="lazy"><h3 class="l-keepcase">{{charLink $.ViewerChars .ID .Name}}</h3>
       </div>
       {{if .Unfolded}}<div class="jb-axis" aria-hidden="true"><span class="now">Now</span>{{range $p.Board.Ticks}}<span class="{{geo "l" .Left}}{{if .Day}} day{{end}}">{{.Label}}</span>{{end}}</div>
       {{range .Lanes}}{{if not .Hidden}}<div class="jb-lane {{.Class}}">
@@ -107,7 +107,7 @@
     {{if .NextHref}}<a class="jb-step" href="{{.NextHref}}" aria-label="Next job" title="Next job">›</a>{{else}}<span class="jb-step" aria-hidden="true">›</span>{{end}}</div>
   <div class="jb-insp-head">
     <span class="l-pic"><img src="{{.Icon}}" alt="" width="84" height="84" data-fallback-src="/static/img/item.svg"></span>
-    <div><p class="l-label">{{.Row.Activity}}</p><h3 class="l-name">{{if .Row.Product}}{{itemLink .Row.ProductTypeID .Row.Product}}{{else}}{{itemLink .Row.BlueprintTypeID .Row.Blueprint}}{{end}}</h3><p class="l-sub">{{.Queue}}</p></div>
+    <div><p class="l-label">{{.Row.Activity}}</p><h3 class="l-keepcase">{{if .Row.Product}}{{itemLink .Row.ProductTypeID .Row.Product}}{{else}}{{itemLink .Row.BlueprintTypeID .Row.Blueprint}}{{end}}</h3><p class="l-sub">{{.Queue}}</p></div>
   </div>
   <div class="jb-insp-when">
     {{if eq .Row.State "active"}}<p><span class="l-sub">Finishes</span> <b class="countdown" data-finish="{{.EndRaw}}">{{.End}}</b></p>{{else}}<p><b>{{.Row.StateText}}</b></p>{{end}}

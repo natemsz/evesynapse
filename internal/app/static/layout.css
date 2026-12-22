@@ -396,13 +396,13 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 /* On a narrow page the head reads like a phone screen's: the picker
    and the page's action share the first row, the summary runs under
    them, and with no picker the action follows the summary from the
-   start edge instead of floating alone at the far one. */
+   start edge instead of floating alone at the far one. Actions too
+   wide to leave the picker its 11rem take the row under it. */
 @container page (width < 34rem) {
-  .l-head:has(> .l-head-pick > *):has(> .l-head-act) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-  .l-head:has(> .l-head-pick > *) > * { grid-column: 1 / -1; }
-  .l-head:has(> .l-head-pick > *) > .l-head-pick { grid-column: 1; grid-row: 1; }
-  .l-head:has(> .l-head-pick > *) > .l-head-act { grid-column: 2; grid-row: 1; margin-left: 0; flex-wrap: nowrap; }
-  .l-head:not(:has(> .l-head-pick > *)) > .l-head-act { margin-left: 0; }
+  .l-head:has(> .l-head-pick > *) > * { flex: 1 0 100%; order: 2; }
+  .l-head:has(> .l-head-pick > *) > .l-head-pick { flex: 1 1 11rem; order: 0; }
+  .l-head:has(> .l-head-pick > *) > .l-head-act { flex: 0 1 auto; order: 1; }
+  .l-head > .l-head-act { margin-left: 0; }
 }
 
 /* Tiles: a row of stat tiles that steps 4 → 2 (3 → 1 + 2, 6 → 3 →
@@ -1103,7 +1103,7 @@ tbody tr[data-row-sel] { cursor: pointer; }
 .l-panel-head :is(h2, h3, p) { margin: 0; }
 .l-panel-head p { font-size: var(--fs-sm); }
 /* A name in a heading is written as the game writes it. */
-.l-name { text-transform: none; letter-spacing: 0; }
+.l-keepcase { text-transform: none; letter-spacing: 0; }
 .l-label {
   font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-2xs);
   letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-2); white-space: nowrap;

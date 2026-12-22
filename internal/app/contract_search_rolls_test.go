@@ -132,18 +132,18 @@ func TestContractSearchRollSlidersOffered(t *testing.T) {
 	// them client-side when a family is chosen.
 	_, body = getAnon(t, app, "/contracts/search/")
 	mustContain(t, "no-family guidance", body,
-		`data-roll-hint>Pick a module family to band any of its rolls.`,
+		`data-roll-hint>Pick a module category to filter by any of its rolls.`,
 		`data-roll-field="64" hidden`,
 		`name="rollmin_64" min="0" max="100" value="" placeholder="0" disabled`)
 	// A band alone makes its own slider visible and enabled
-	// (and opens the abyssal drawer), so an active band is
+	// and is counted on the abyssal tab, so an active band is
 	// never invisible; the unbanded attributes stay
 	// disabled.
 	_, body = getAnon(t, app, "/contracts/search/?rollmax_64=50")
 	mustContain(t, "banded slider", body,
 		`data-roll-field="64">`,
 		`name="rollmax_64" min="0" max="100" value="50" placeholder="100">`,
-		`<section class="cs-drawer" data-drawer-panel="abyssal">`,
+		`Abyssal Mutaplasmids <span class="cs-count">1</span>`,
 		`name="rollmin_6" min="0" max="100" value="" placeholder="0" disabled`)
 }
 

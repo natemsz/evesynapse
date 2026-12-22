@@ -639,25 +639,6 @@ func expiryText(until time.Time, now time.Time) string {
 	}
 }
 
-// blueprintSuffix words a line's blueprint facts the way
-// the results table appends them to the item name --
-// "Original • ME 10 / TE 20", "Copy • 50 Runs • ME 10 /
-// TE 20" -- "" for a plain item line.
-func blueprintSuffix(it db.PubContractItem) string {
-	if !it.MaterialEfficiency.Valid {
-		return ""
-	}
-	kind := "Original"
-	if it.IsBlueprintCopy {
-		kind = "Copy"
-	}
-	s := kind + " • "
-	if it.IsBlueprintCopy && it.Runs.Valid && it.Runs.Int64 > 0 {
-		s += fmt.Sprintf("%d Runs • ", it.Runs.Int64)
-	}
-	return s + fmt.Sprintf("ME %d / TE %d", it.MaterialEfficiency.Int64, it.TimeEfficiency.Int64)
-}
-
 // BlueprintCategoryID is the SDE category blueprint types
 // live in; reaction formulas are in it too.
 const BlueprintCategoryID = 9
@@ -734,19 +715,6 @@ func blueprintNote(it db.PubContractItem) string {
 
 // --- search page -----------------------------------------------------------
 
-// searchLine is one contents line on a result row: every
-// line the contract carries, in stored order.
-type searchLine struct {
-	Name string
-	Qty  string
-	// BPSuffix is the blueprint facts appended to the name
-	// ("Original • ME 10 / TE 20"), "" for a plain line.
-	BPSuffix string
-	// RollTag is an abyssal line's score tag appended to
-	// the name ("Roll 94/100"), "" for a plain line.
-	RollTag string
-}
-
 // searchRow is one result, display-ready.
 type searchRow struct {
 	ContractID int64
@@ -754,23 +722,8 @@ type searchRow struct {
 	TypeLabel  string
 	Title      string
 	Courier    bool
-	Offered    []searchLine
-	Wanted     []searchLine
-	// The contents cell shows at most five lines,
-	// offered first, then wanted. ShownOffered and
-	// ShownWanted are the visible head; the cell never
-	// renders the remainder -- the "And N more items"
-	// line under the head is a control that toggles
-	// the row's drawer, where the full contents list.
-	// ExtraCount is the number of lines past the cap.
-	ShownOffered []searchLine
-	ShownWanted  []searchLine
-	ExtraCount   int
-	// The contents pill: at most one per row -- the abyssal
-	// pill when a mutated line carries a score, else the
-	// first blueprint line's pill, else the courier pill.
-	BPPillKind  string // "BPO" | "BPC", "" when no blueprint line
-	BPPillSpecs string // "ME 10% / TE 20%"
+	// Lead is the contents as the row shows them.
+	Lead *rowLead
 	// Price block: exchanges show the ask, auctions the
 	// standing bid (or starting price), couriers the reward.
 	PriceLabel          string
@@ -782,7 +735,6 @@ type searchRow struct {
 	PricedText          string // "priced N of M lines", appraised rows
 	IsDeal              bool
 	IsEstimatedDeal     bool
-	DealPct             int    // discount percent against our value, when IsDeal or IsEstimatedDeal
 	DealEvidenceNote    string // plain-English reason when IsEstimatedDeal
 	Spread              string // "+N" ISK the value beats the ask by, "-N" when it falls short, "" when none
 	SpreadTitle         string // full-precision ISK tooltip for compact Spread
@@ -794,11 +746,8 @@ type searchRow struct {
 	Location            module.PlaceRef
 	LocationIsStructure bool
 	LocationNotPublic   bool
-	Abyssal             *rowAbyssal
-	Reward              string
-	Collateral          string
-	VolumeText          string // courier pill: "58,500 m³"
-	IskPerM3            string // courier pill: reward per m3, no separators
+	Abyssal             *rowAbyssal // the lead item's roll
+	VolumeText          string      // a courier's cargo, "58,500 m³"
 	IssuerName          string
 	IssuerID            int64
 	IssuerCorp          bool
@@ -809,8 +758,6 @@ type searchRow struct {
 	ExpiresText         string
 	IssuedAgo           string
 	CopyText            string // the EVE Notepad contract link
-	// Lead is the contents as the row shows them.
-	Lead *rowLead
 }
 
 type regionOption struct {
@@ -1514,7 +1461,7 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 		Location:    app.deps.LinkPlaceMemo(ctx, memo, row.StartLocationID, app.deps.EconLocationTitle(ctx, row.StartLocationID)),
 		ExpiresText: expiryText(row.DateExpired, now),
 		IssuedAgo:   app.deps.AgeText(row.DateIssued),
-		Lead:        app.leadFor(ctx, memo, row, items, names),
+		Lead:        app.leadFor(ctx, memo, row, items, names, abData),
 	}
 	// The security pill reads the location's system: the
 	// place ref carries it directly for system locations;
@@ -1559,64 +1506,22 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 		}
 	}
 
-	offered, wanted, pricedWanted := 0, 0, 0
+	wanted, pricedWanted := 0, 0
 	for _, it := range items {
-		line := searchLine{Name: names[it.TypeID], Qty: esi.FormatInt(it.Quantity),
-			BPSuffix: blueprintSuffix(it)}
-		// A mutated line carries its roll score in its name,
-		// the way the appraisal drawer shows it.
-		if abData != nil && it.ItemID.Valid {
-			if ab, ok := abData.items[it.ItemID.Int64]; ok && ab.Score.Valid {
-				line.RollTag = fmt.Sprintf("Roll %d/100", int(ab.Score.Float64*100+0.5))
-			}
-		}
 		if it.IsIncluded {
-			offered++
-			if it.MaterialEfficiency.Valid && out.BPPillKind == "" {
-				out.BPPillKind = "BPO"
-				if it.IsBlueprintCopy {
-					out.BPPillKind = "BPC"
-				}
-				out.BPPillSpecs = fmt.Sprintf("ME %d%% / TE %d%%",
-					it.MaterialEfficiency.Int64, it.TimeEfficiency.Int64)
-			}
-			out.Offered = append(out.Offered, line)
-		} else {
-			wanted++
-			if it.PriceTier != "" && it.PriceTier != module.AppraisalTierUnpriced {
-				pricedWanted++
-			}
-			out.Wanted = append(out.Wanted, line)
+			continue
+		}
+		wanted++
+		if it.PriceTier != "" && it.PriceTier != module.AppraisalTierUnpriced {
+			pricedWanted++
 		}
 	}
 
-	// Split the contents at the cell cap: five lines
-	// visible, offered before wanted; the rest of the
-	// lines only count toward the more-line -- the
-	// drawer carries the full list, not the cell.
-	const maxCellLines = 5
-	headLines := func(lines []searchLine, budget int) []searchLine {
-		if len(lines) <= budget {
-			return lines
-		}
-		return lines[:budget]
-	}
-	out.ShownOffered = headLines(out.Offered, maxCellLines)
-	out.ShownWanted = headLines(out.Wanted, maxCellLines-len(out.ShownOffered))
-	out.ExtraCount = len(out.Offered) + len(out.Wanted) -
-		len(out.ShownOffered) - len(out.ShownWanted)
-
-	// The row's mutated-line summary: the first offered
-	// singleton the corpus knows, if any.
-	if abData != nil {
-		for _, it := range items {
-			if !it.IsIncluded || !it.ItemID.Valid {
-				continue
-			}
-			if ab, ok := abData.items[it.ItemID.Int64]; ok && ab.Family != "" {
-				out.Abyssal = app.rowAbyssalFor(ctx, ab, abData)
-				break
-			}
+	// The roll under the lead is the lead's own; another mutated
+	// module in the contract has its score beside its name.
+	if abData != nil && out.Lead.itemID != 0 {
+		if ab, ok := abData.items[out.Lead.itemID]; ok && ab.Family != "" {
+			out.Abyssal = app.rowAbyssalFor(ctx, ab, abData)
 		}
 	}
 
@@ -1628,12 +1533,7 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 	case "courier":
 		out.PriceLabel = "Reward"
 		out.Price, out.PriceTitle = formatShortISK(row.Reward), formatFullISK(row.Reward)
-		out.Reward = formatShortISK(row.Reward)
-		out.Collateral = formatShortISK(row.Collateral)
 		out.VolumeText = fmt.Sprintf("%s m³", esi.FormatInt(int64(row.Volume)))
-		if row.Volume > 0 {
-			out.IskPerM3 = strconv.FormatInt(int64(row.Reward/row.Volume+0.5), 10)
-		}
 		effPrice = row.Reward
 	case "auction":
 		if row.BidCount > 0 {
@@ -1677,14 +1577,11 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 		out.PricedLine, out.TotalLine = row.PricedLines, row.TotalLines
 		out.PricedText = fmt.Sprintf("priced %d of %d lines", row.PricedLines, row.TotalLines)
 		if row.PricedLines == row.TotalLines && row.DealRatio.Valid {
-			pct := int(row.DealRatio.Float64*100 + 0.5)
 			if row.DealRatio.Float64 <= DealMaxRatio {
 				if pricing.IsStrongDealEvidence(row.DealEvidence) {
 					out.IsDeal = true
-					out.DealPct = 100 - pct
 				} else if note := dealEvidenceNote(row.DealEvidence); note != "" {
 					out.IsEstimatedDeal = true
-					out.DealPct = 100 - pct
 					out.DealEvidenceNote = note
 				}
 			}

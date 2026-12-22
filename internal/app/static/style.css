@@ -990,7 +990,7 @@ h3 + .tw > table, h3 + table {
 
 /* --- buttons --- Raised a step off the page and lit from above, in
    five weights: .btn-main is filled with the accent, for the one thing
-   a page is for; .btn has the accent's edge; .btn-plain has a plain
+   a page is for; .btn has the accent's edge; .btn-neutral has a plain
    edge, for one on every row of a list; .btn-quiet is flat; .btn-danger
    is red. All of it comes from --accent and --surface-raise, so a
    scheme repaints every button with its own hues. A plain <button> or
@@ -1043,11 +1043,11 @@ h3 + .tw > table, h3 + table {
   font-weight: var(--fw-display-strong);
 }
 .btn.btn-main:hover:where(:not(:disabled, [aria-disabled="true"])) { background: var(--sch-hi, var(--gold)); color: var(--on-accent); }
-.btn.btn-plain {
+.btn.btn-neutral {
   background: linear-gradient(180deg, color-mix(in srgb, #fff 8%, var(--surface-raise)), var(--surface-raise));
   border-color: color-mix(in srgb, var(--text) 18%, transparent);
 }
-.btn.btn-plain:hover { border-color: var(--accent); }
+.btn.btn-neutral:hover { border-color: var(--accent); }
 .btn:focus-visible, a:focus-visible,
 :where(button:not([class]), input[type="submit"]:not([class]), input[type="button"]:not([class])):focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -4851,10 +4851,10 @@ a.chip:hover { border-color: var(--accent); }
 .loadout-preview-group { flex: 0 1 15rem; min-width: 11rem; }
 .loadout-preview-group h5 { margin-top: 0; }
 
-/* Header cells paint the panel solid across the full row;
-   body cells take the row's own surface, first column included. */
+/* Header cells paint the color of the block the table is in, so
+   what scrolls under a stuck header stays hidden. */
 thead th {
-  background: var(--panel);
+  background: var(--ground);
 }
 
 /* Hover states in the site's own vocabulary (accent edge, bright

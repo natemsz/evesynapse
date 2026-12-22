@@ -22,9 +22,13 @@ type rowLead struct {
 	Qty  string // "" for a single one
 	Note string // a blueprint's facts, "BPC, 10 runs, ME 10% / TE 20%"
 	Icon string
+	// Unread: the contract's items are not stored yet.
+	Unread bool
+	// itemID is the lead's own item, 0 when it has none.
+	itemID int64
 	// Wanted: nothing is offered, so the lead is what the issuer wants.
 	Wanted bool
-	Rest   string // the next lines, "Ward Console, Arkonor ×40"
+	Rest   string // the next lines, "Ward Console (Roll 45/100), Arkonor ×40"
 	More   int    // lines in neither the lead nor Rest
 	Asks   string // what the issuer wants besides the price, "PLEX ×1,100"
 	// AsksMore counts the wanted lines past the ones Asks names.
@@ -66,9 +70,8 @@ const (
 	leadAskLines  = 2
 )
 
-// leadFor shapes a row's contents. lines are the row's items with their
-// display lines, in the order searchRow walked them.
-func (app *mod) leadFor(ctx context.Context, memo map[int64]module.PlaceRef, row db.SearchPublicContractsRow, items []db.PubContractItem, names map[int64]string) *rowLead {
+// leadFor shapes a row's contents.
+func (app *mod) leadFor(ctx context.Context, memo map[int64]module.PlaceRef, row db.SearchPublicContractsRow, items []db.PubContractItem, names map[int64]string, abData *pageAbyssalData) *rowLead {
 	out := &rowLead{}
 	if row.Type == "courier" {
 		if row.Volume > 0 {
@@ -87,16 +90,17 @@ func (app *mod) leadFor(ctx context.Context, memo map[int64]module.PlaceRef, row
 			wanted = append(wanted, it)
 		}
 	}
-	offered, wanted = mergeStacks(offered), mergeStacks(wanted)
+	offered, wanted = mergeStacks(offered, abData), mergeStacks(wanted, abData)
 	sort.SliceStable(offered, func(i, j int) bool { return offered[i].LineValue.Float64 > offered[j].LineValue.Float64 })
 	if len(offered) == 0 {
 		offered, wanted, out.Wanted = wanted, nil, true
 	}
 	if len(offered) == 0 {
+		out.Unread = true
 		return out
 	}
 	lead := offered[0]
-	out.Name = names[lead.TypeID]
+	out.Name, out.itemID = names[lead.TypeID], lead.ItemID.Int64
 	if lead.Quantity > 1 {
 		out.Qty = esi.FormatInt(lead.Quantity)
 	}
@@ -107,8 +111,12 @@ func (app *mod) leadFor(ctx context.Context, memo map[int64]module.PlaceRef, row
 	out.Note = leadBlueprint(lead, true)
 	out.Icon = TypeCategoryIconURL(lead.TypeID, category, 64)
 
-	out.Rest, out.More = lineList(offered[1:], names, leadRestLines)
-	out.Asks, out.AsksMore = lineList(wanted, names, leadAskLines)
+	// A rolled module comes before the rest, so a search for rolls
+	// never finds a row that hides one behind "and N more".
+	rest := offered[1:]
+	sort.SliceStable(rest, func(i, j int) bool { return abData.rollTag(rest[i]) != "" && abData.rollTag(rest[j]) == "" })
+	out.Rest, out.More = lineList(rest, names, abData, leadRestLines)
+	out.Asks, out.AsksMore = lineList(wanted, names, abData, leadAskLines)
 	return out
 }
 
@@ -116,7 +124,7 @@ func (app *mod) leadFor(ctx context.Context, memo map[int64]module.PlaceRef, row
 // loose rigs read "×3" and not as three lines. A blueprint matches on
 // its runs and research too, and abyssal modules never match: each has
 // a roll of its own.
-func mergeStacks(items []db.PubContractItem) []db.PubContractItem {
+func mergeStacks(items []db.PubContractItem, abData *pageAbyssalData) []db.PubContractItem {
 	type stack struct {
 		typeID       int64
 		copied       bool
@@ -127,7 +135,7 @@ func mergeStacks(items []db.PubContractItem) []db.PubContractItem {
 	for _, it := range items {
 		k := stack{it.TypeID, it.IsBlueprintCopy, it.Runs, it.MaterialEfficiency, it.TimeEfficiency}
 		i, seen := at[k]
-		if !seen || it.PriceTier == module.AppraisalTierAbyssal {
+		if !seen || it.PriceTier == module.AppraisalTierAbyssal || abData.rollTag(it) != "" {
 			at[k] = len(out)
 			out = append(out, it)
 			continue
@@ -141,8 +149,21 @@ func mergeStacks(items []db.PubContractItem) []db.PubContractItem {
 	return out
 }
 
+// rollTag is a mutated module's score, "Roll 45/100", and "" for any
+// other item.
+func (d *pageAbyssalData) rollTag(it db.PubContractItem) string {
+	if d == nil || !it.ItemID.Valid {
+		return ""
+	}
+	ab, ok := d.items[it.ItemID.Int64]
+	if !ok || !ab.Score.Valid {
+		return ""
+	}
+	return fmt.Sprintf("Roll %d/100", int(ab.Score.Float64*100+0.5))
+}
+
 // lineList names the first limit lines and counts the rest.
-func lineList(items []db.PubContractItem, names map[int64]string, limit int) (string, int) {
+func lineList(items []db.PubContractItem, names map[int64]string, abData *pageAbyssalData, limit int) (string, int) {
 	parts := make([]string, 0, limit)
 	for _, it := range items {
 		if len(parts) == limit {
@@ -154,6 +175,8 @@ func lineList(items []db.PubContractItem, names map[int64]string, limit int) (st
 		}
 		if note := leadBlueprint(it, false); note != "" {
 			part += " (" + note + ")"
+		} else if roll := abData.rollTag(it); roll != "" {
+			part += " (" + roll + ")"
 		}
 		parts = append(parts, part)
 	}

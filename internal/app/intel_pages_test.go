@@ -175,18 +175,23 @@ func TestIntelPagesRenderFromStore(t *testing.T) {
 	mustContain(t, "/intel/fw/", body,
 		"Caldari State", "Minmatar Republic", "20", "1,200", "42",
 		"Jita", "50%", "10%",
-		`<th class="opt">Region</th>`, "The Forge", "Domain")
+		`<th class="fw-reg">Region</th>`, "The Forge", "Domain")
 
-	// The systems table's default order is region-major (system
-	// name within a region): Domain's Urlen leads, then The
-	// Forge's Jita before Perimeter, even though Perimeter is
-	// the most contested of the three.
-	fwTable := body[strings.Index(body, "Contested systems"):]
-	iUrlen := strings.Index(fwTable, "Urlen")
-	iJita := strings.Index(fwTable, "Jita")
-	iPerimeter := strings.Index(fwTable, "Perimeter")
-	if iUrlen < 0 || iJita < 0 || iPerimeter < 0 || !(iUrlen < iJita && iJita < iPerimeter) {
-		t.Errorf("fw systems order: Urlen %d, Jita %d, Perimeter %d; want region-major (Urlen, Jita, Perimeter)", iUrlen, iJita, iPerimeter)
+	// The systems table opens with the most contested, and
+	// ?order=region sorts it by region, then by name.
+	_, byRegion := getPage(t, app, cookie, "/intel/fw/?order=region")
+	for _, tc := range []struct {
+		page string
+		want [3]string
+	}{
+		{body, [3]string{"Perimeter", "Jita", "Urlen"}},
+		{byRegion, [3]string{"Urlen", "Jita", "Perimeter"}},
+	} {
+		table := tc.page[strings.Index(tc.page, "Contested systems"):]
+		a, b, c := strings.Index(table, tc.want[0]), strings.Index(table, tc.want[1]), strings.Index(table, tc.want[2])
+		if a < 0 || a > b || b > c {
+			t.Errorf("fw systems order: %v at %d, %d, %d", tc.want, a, b, c)
+		}
 	}
 
 	// Home signed in: the Overview bar's ESI pill. The seeded
@@ -525,8 +530,8 @@ func TestIntelSecPills(t *testing.T) {
 		t.Fatalf("fw page: status %d", code)
 	}
 	mustContain(t, "/intel/fw/", body,
-		"Nourvukaiken</a><span class=\"sec-pill sec-3\">0.3</span>",
-		"Jita</a><span class=\"sec-pill sec-9\">0.9</span>",
+		"Nourvukaiken</a> <span class=\"sec-pill sec-3\">0.3</span>",
+		"Jita</a> <span class=\"sec-pill sec-9\">0.9</span>",
 		"System #30002003")
 	if n := strings.Count(body, "sec-pill sec-"); n != 2 {
 		t.Errorf("fw page: %d security pills, want 2 (known-security rows only)", n)

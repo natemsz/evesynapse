@@ -557,7 +557,7 @@ func TestSignupThemeChooserStep(t *testing.T) {
 	for _, want := range []string{
 		"Pick your theme",
 		"Dominion v3",
-		"Muted ember glass, the standard look",
+		"Dark gray with orange, the standard look",
 		"Minmatar",
 		"Ember, the classic look",
 		`data-su-scheme=""`,

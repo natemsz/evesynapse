@@ -21,7 +21,7 @@
 <section class="l-panel co-id" aria-label="Corporation">
   <img class="co-logo" src="{{.LogoURL}}" alt="Logo of {{.Name}}" width="112" height="112">
   <div class="co-id-main">
-    <h2 class="l-name">{{corpLink .ID .Name}}{{if .Ticker}} <span class="co-ticker">[{{.Ticker}}]</span>{{end}}</h2>
+    <h2 class="l-keepcase">{{corpLink .ID .Name}}{{if .Ticker}} <span class="co-ticker">[{{.Ticker}}]</span>{{end}}</h2>
     <p class="co-ally">{{if .AllianceID}}{{allianceLink .AllianceID .Alliance}}{{else if .Alliance}}{{.Alliance}}{{else}}Not in an alliance{{end}}</p>
     {{if .Description}}{{if lt (len .Description) 220}}<p class="corp-desc">{{.Description}}</p>{{else}}<details class="co-about"><summary>About</summary><p class="corp-desc">{{.Description}}</p></details>{{end}}{{end}}
   </div>
@@ -47,7 +47,7 @@
         <span class="l-pic"><img src="{{if .Image}}{{.Image}}{{else}}/static/img/item.svg{{end}}" alt="" width="44" height="44" loading="lazy" data-fallback-src="/static/img/item.svg"></span>
         <div><b>{{.Title}}</b><span class="l-sub">{{.Text}}</span></div>
         <span class="co-due">{{.Due}}</span>
-        <a class="btn btn-plain" href="{{.Href}}">{{.Act}}</a>
+        <a class="btn btn-neutral" href="{{.Href}}">{{.Act}}</a>
       </li>
       {{end}}
     </ol>

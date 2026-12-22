@@ -18,8 +18,8 @@
     {{range .Fronts}}
     <article class="l-panel fw-front {{.Left.Class}}-{{.Right.Class}}" aria-label="{{.Left.Name}} against {{.Right.Name}}">
       <div class="fw-vs">
-        <div class="fw-side {{.Left.Class}}"><img src="https://images.evetech.net/corporations/{{.Left.ID}}/logo?size=128" alt="" width="64" height="64"><div><h2 class="l-name">{{.Left.Name}}</h2><p><b>{{.Left.Systems}}</b> systems held</p><p class="l-sub">{{printf "%.0f" .LeftShare}}% of this front, {{.Left.SystemsShare}}% of all</p></div></div>
-        <div class="fw-side right {{.Right.Class}}"><img src="https://images.evetech.net/corporations/{{.Right.ID}}/logo?size=128" alt="" width="64" height="64"><div><h2 class="l-name">{{.Right.Name}}</h2><p><b>{{.Right.Systems}}</b> systems held</p><p class="l-sub">{{printf "%.0f" .RightShare}}% of this front, {{.Right.SystemsShare}}% of all</p></div></div>
+        <div class="fw-side {{.Left.Class}}"><img src="https://images.evetech.net/corporations/{{.Left.ID}}/logo?size=128" alt="" width="64" height="64"><div><h2 class="l-keepcase">{{.Left.Name}}</h2><p><b>{{.Left.Systems}}</b> systems held</p><p class="l-sub">{{printf "%.0f" .LeftShare}}% of this front, {{.Left.SystemsShare}}% of all</p></div></div>
+        <div class="fw-side right {{.Right.Class}}"><img src="https://images.evetech.net/corporations/{{.Right.ID}}/logo?size=128" alt="" width="64" height="64"><div><h2 class="l-keepcase">{{.Right.Name}}</h2><p><b>{{.Right.Systems}}</b> systems held</p><p class="l-sub">{{printf "%.0f" .RightShare}}% of this front, {{.Right.SystemsShare}}% of all</p></div></div>
         <div class="fw-split" aria-hidden="true"><i class="{{.Left.Class}} {{geo "w" .LeftShare}}"></i><i class="{{.Right.Class}} {{geo "w" .RightShare}}"></i></div>
       </div>
       {{$l := .Left}}{{$r := .Right}}
@@ -40,7 +40,7 @@
   {{if .Others}}
   <section class="l-panel fw-others" aria-label="Other factions">
     {{range .Others}}
-    <article><h3 class="l-name"><img src="https://images.evetech.net/corporations/{{.ID}}/logo?size=64" alt="" width="36" height="36" loading="lazy">{{.Name}}</h3>
+    <article><h3 class="l-keepcase"><img src="https://images.evetech.net/corporations/{{.ID}}/logo?size=64" alt="" width="36" height="36" loading="lazy">{{.Name}}</h3>
       <dl><div><dt class="l-label">Systems held</dt><dd>{{.Systems}} <small>{{.SystemsShare}}% of all</small></dd></div><div><dt class="l-label">Pilots</dt><dd>{{.Pilots}}</dd></div><div><dt class="l-label">Kills yesterday</dt><dd>{{.KillsYesterday}} <small>{{.KillsLastWeek}} in 7 days</small></dd></div><div><dt class="l-label">Victory points yesterday</dt><dd>{{.VictoryYesterday}} <small>{{.VictoryLastWeek}} in 7 days</small></dd></div></dl></article>
     {{end}}
   </section>

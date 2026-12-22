@@ -185,12 +185,12 @@ func TestContractSearchPages(t *testing.T) {
 
 	// Blueprint filters.
 	_, body = getAnon(t, app, "/contracts/search/?bp=bpo&me_min=10")
-	mustContain(t, "bpo search", body, "Original For Sale", "▦ BPO")
+	mustContain(t, "bpo search", body, "Original For Sale", `<p class="cs-spec bp">BPO`)
 	if strings.Contains(body, "Copy For Sale") {
 		t.Error("BPO filter matched a copy")
 	}
 	_, body = getAnon(t, app, "/contracts/search/?bp=bpc&runs_min=3")
-	mustContain(t, "bpc search", body, "Copy For Sale", "▦ BPC")
+	mustContain(t, "bpc search", body, "Copy For Sale", `<p class="cs-spec bp">BPC`)
 	if strings.Contains(body, "Original For Sale") {
 		t.Error("BPC filter matched an original")
 	}
@@ -407,8 +407,8 @@ func TestContractSearchRowSpreadCountsWants(t *testing.T) {
 	}
 	// (The template escapes the spread's leading + as &#43;.)
 	mustContain(t, "wants spread", body,
-		"Wants Counted", "Wants Wash", "Wants Unpriced", "&#43;400 ISK spread")
-	if strings.Contains(body, "&#43;900.00 ISK spread") {
+		"Wants Counted", "Wants Wash", "Wants Unpriced", "&#43;400 ISK</span>")
+	if strings.Contains(body, "&#43;900") {
 		t.Error("a wanted side was left out of a row's cost: price-only +900 spread still shows")
 	}
 }
@@ -579,9 +579,9 @@ func TestContractDealEvidenceGating(t *testing.T) {
 	// Unfiltered search shows Deal for strong evidence and Estimated deal for weak evidence.
 	_, allBody := getAnon(t, app, "/contracts/search/")
 	mustContain(t, "search badges", allBody,
-		`<span class="cs-deal">↗ Deal -30%</span>`,
-		`<span class="cs-deal-est" title="Valued from contract asks">Estimated deal -30%</span>`,
-		`<span class="cs-deal-est" title="Valued from estimates">Estimated deal -30%</span>`)
+		"30% below cost", `<span class="cs-deal">Deal</span>`,
+		`<span class="cs-deal est" title="Valued from contract asks">Est. deal</span>`,
+		`<span class="cs-deal est" title="Valued from estimates">Est. deal</span>`)
 
 	// Contract detail pages distinguish strong deals from estimated deals.
 	_, strongDetail := getAnon(t, app, "/contracts/search/9101/")

@@ -259,6 +259,17 @@
 {{end}}
 {{end}}
 
+{{/* The panel a row opens (/contracts/search/{id}/panel). */}}
+{{define "contractpanel"}}
+{{with .ContractPanel}}
+<div class="cs-panel">
+  <div class="cs-pgrid">
+{{template "contract-cards" .}}
+  </div>
+</div>
+{{end}}
+{{end}}
+
 {{/* One contract in the results: its row and the drawer row under it.
      The page renders it per result; the live feed for the unfiltered
      listing (contracts/live.go) renders the same define for contracts
@@ -273,7 +284,7 @@
           {{if $l.Note}}<p class="cs-spec bp">{{$l.Note}}</p>{{end}}
           {{with .Abyssal}}{{if or .HasScore .HasPosition}}<p class="cs-spec ab">{{if .HasScore}}Roll {{.Score}}/100{{end}}{{if .HasPosition}}{{if .HasScore}}, {{end}}{{.Position}}{{end}}</p>{{end}}{{end}}
           {{if or $l.Rest $l.More}}<p class="cs-rest"><span class="cs-rest-text">{{$l.Rest}}</span>{{if $l.More}} <button type="button" class="cs-morelines" data-more-toggle aria-expanded="false">and {{$l.More}} more</button>{{end}}</p>{{end}}
-          {{if and (not .Offered) (not .Wanted) (not .Courier)}}<p class="cs-spec l-dim">Contents not fetched yet</p>{{end}}
+          {{if $l.Unread}}<p class="cs-spec l-dim">Contents not fetched yet</p>{{end}}
           <p class="cs-meta">{{if .Title}}<q>{{.Title}}</q> {{end}}<span>{{if eq .TypeLabel "Auction"}}Auction by{{else}}by{{end}} {{if .IssuerCorp}}{{corpLink .IssuerID .IssuerName}}{{else}}{{charLink nil .IssuerID .IssuerName}}{{end}}, {{.IssuedAgo}}</span></p>
         </div>
       </div></td>

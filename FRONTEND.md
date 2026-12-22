@@ -293,7 +293,7 @@ recipe under "Adding things".
   | --- | --- | --- |
   | `.btn.btn-main` | filled with the accent | the one thing the page is for, once per page or per row of work |
   | `.btn` | raised, accent edge | an ordinary action |
-  | `.btn.btn-plain` | raised, plain edge | the same action on every row of a list |
+  | `.btn.btn-neutral` | raised, plain edge | the same action on every row of a list |
   | `.btn.btn-quiet` | flat, plain edge | a way elsewhere, an option |
   | `.btn.btn-danger` | red | deletes or ends something |
 
@@ -1500,7 +1500,8 @@ properties as knobs and no media queries:
 - `.l-head`: the page head under the title. `.l-head-pick` holds
   the page's character or scope picker, `.l-head-sum` is the
   one-line summary, `.l-head-act` holds the scope control and the
-  primary action at the far end.
+  primary action at the far end. On a phone the picker and the action
+  share the first row; actions too wide for that take their own row.
 - `.l-tiles`: a row of stat tiles that steps 4, 2, 1 (or 3, 1, or
   6, 3, 1). It counts its own tiles, so conditional tiles need
   nothing extra, and a row never splits 3 and 1.
@@ -1545,7 +1546,7 @@ properties as knobs and no media queries:
   | `.l-fig` | a figure on its own; `.pos` and `.neg` color it |
   | `.l-sub` | the small line under a name or a figure |
   | `.l-dim` | quieter text in a line |
-  | `.l-name` | an item, pilot or place name in a heading, in the case the game writes it |
+  | `.l-keepcase` | an item, pilot or place name in a heading, in the case the game writes it |
   | `.l-note` | a sentence at a block's foot: how a figure is worked out |
   | `.l-pic` | an item's or a pilot's picture on its own ground |
   | `.l-bar` | a thin bar in a line of text: `<i class="l-bar"><i class="{{geo "w" .Pct}}"></i></i>`; `--f` colors the fill |

@@ -295,6 +295,46 @@ class ReleasePublishTest(unittest.TestCase):
         self.assertEqual(
             [link["name"] for link in created["assets"]["links"]], rp.FILES)
 
+    def test_gitlab_package_files_filters_by_version(self):
+        queries = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def reply(self, code, payload):
+                body = json.dumps(payload).encode()
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):
+                if "/packages?" in self.path:
+                    queries.append(self.path)
+                    if "package_version=v" + VERSION in self.path:
+                        self.reply(200, [{"id": 42, "version": "v" + VERSION}])
+                    else:
+                        self.reply(200, [{"id": 1, "version": "v0.0.0.1"}])
+                elif "/packages/42/package_files" in self.path:
+                    self.reply(200, [{"file_name": "latest.json",
+                                      "file_sha256": "deadbeef"}])
+                else:
+                    self.reply(404, {})
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.shutdown)
+        with mock.patch.object(
+                rp, "GITLAB_API",
+                "http://127.0.0.1:%d/api/v4" % server.server_port):
+            files = rp.gitlab_package_files(VERSION)
+        self.assertEqual(len(queries), 1)
+        self.assertIn("package_version=v" + VERSION, queries[0])
+        self.assertEqual(files, {"latest.json": "deadbeef"})
+
     def test_verify_reports_missing_leg_once(self):
         posted = []
         with mock.patch.object(rp, "verify_forgejo", lambda *a: None), \

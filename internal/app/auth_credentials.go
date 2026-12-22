@@ -188,7 +188,9 @@ func (app *Application) credStore() *credentialStore {
 // each credential takes effect through the Config accessors the
 // moment its fetch lands. ctx is the worker's: Close cancels it.
 func (app *Application) startCredentialResolution(ctx context.Context) {
-	go runTokenKeyUnlockLoop(ctx, app.tryResolveCredentials)
+	app.startBackground(func() {
+		runTokenKeyUnlockLoop(ctx, app.tryResolveCredentials)
+	})
 }
 
 // tryResolveCredentials makes one resolution pass and reports

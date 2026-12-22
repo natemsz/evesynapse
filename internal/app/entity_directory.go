@@ -44,7 +44,7 @@ func (app *Application) entityDirectorySnapshot() *entityDirectorySnapshot {
 
 func (app *Application) kickEntityDirectoryBuild() {
 	if ctx, ok := app.snapshotBuildContext(); ok {
-		app.entityDir.kick(ctx, "entity directory", app.buildEntityDirectory)
+		app.entityDir.kick(ctx, app.startBackground, "entity directory", app.buildEntityDirectory)
 	}
 }
 
@@ -69,22 +69,26 @@ func (app *Application) kickSearchAndDirectoryBuild() {
 	app.entityDir.mu.Lock()
 	if app.entityDir.building {
 		app.entityDir.mu.Unlock()
-		go func() {
+		if !app.startBackground(func() {
 			defer func() {
 				app.searchIdx.mu.Lock()
 				app.searchIdx.building = false
 				app.searchIdx.mu.Unlock()
 			}()
-			if err := app.buildSearchIndex(ctx); err != nil {
+			if err := app.buildSearchIndex(ctx); err != nil && ctx.Err() == nil {
 				logging.Warnf("search index: build: %v", err)
 			}
-		}()
+		}) {
+			app.searchIdx.mu.Lock()
+			app.searchIdx.building = false
+			app.searchIdx.mu.Unlock()
+		}
 		return
 	}
 	app.entityDir.building = true
 	app.entityDir.mu.Unlock()
 
-	go func() {
+	if !app.startBackground(func() {
 		defer func() {
 			app.searchIdx.mu.Lock()
 			app.searchIdx.building = false
@@ -93,10 +97,17 @@ func (app *Application) kickSearchAndDirectoryBuild() {
 			app.entityDir.building = false
 			app.entityDir.mu.Unlock()
 		}()
-		if err := app.buildSearchAndEntityDirectory(ctx); err != nil {
+		if err := app.buildSearchAndEntityDirectory(ctx); err != nil && ctx.Err() == nil {
 			logging.Warnf("search index and entity directory: build: %v", err)
 		}
-	}()
+	}) {
+		app.searchIdx.mu.Lock()
+		app.searchIdx.building = false
+		app.searchIdx.mu.Unlock()
+		app.entityDir.mu.Lock()
+		app.entityDir.building = false
+		app.entityDir.mu.Unlock()
+	}
 }
 
 // buildSearchAndEntityDirectory reads the SDE search tables, entity

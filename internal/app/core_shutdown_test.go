@@ -81,3 +81,62 @@ func TestCloseWaitsForWorkerBeforeClosingDB(t *testing.T) {
 		t.Fatalf("shutdown logged a closed-database error:\n%s", logs.String())
 	}
 }
+
+func TestCloseWaitsForTrackedSnapshotBuildsBeforeClosingDB(t *testing.T) {
+	application, err := New(Config{
+		databaseURL: pgtest.FreshDSN(t),
+		noWorker:    true,
+	})
+	if err != nil {
+		t.Fatalf("new: %v", err)
+	}
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var snap memSnapshot[int]
+	snap.kick(application.workerCtx, application.startBackground, "test snapshot", func(ctx context.Context) error {
+		close(started)
+		<-release
+		// The database handles must still be open until this build returns.
+		if err := application.db.PingContext(context.Background()); err != nil {
+			t.Errorf("db closed while tracked snapshot build was still running: %v", err)
+		}
+		return nil
+	})
+	<-started
+
+	closed := make(chan struct{})
+	go func() {
+		application.Close()
+		close(closed)
+	}()
+
+	select {
+	case <-closed:
+		t.Fatal("Close returned while tracked snapshot build was still running")
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	close(release)
+	select {
+	case <-closed:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Close did not return after tracked snapshot build finished")
+	}
+
+	// Post-close kicks must refuse cleanly without panicking or leaving building set.
+	ranAfterClose := false
+	snap.kick(context.Background(), application.startBackground, "post close", func(ctx context.Context) error {
+		ranAfterClose = true
+		return nil
+	})
+	if ranAfterClose {
+		t.Fatal("snapshot build ran after Close")
+	}
+	snap.mu.RLock()
+	stillBuilding := snap.building
+	snap.mu.RUnlock()
+	if stillBuilding {
+		t.Fatal("snapshot building flag remained set after refused post-close kick")
+	}
+}

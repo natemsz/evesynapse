@@ -1103,12 +1103,16 @@ func (app *Application) kickNameResolve() {
 	}
 	app.nameResolveRunning = true
 	app.nameResolveMu.Unlock()
-	go func() {
+	if !app.startBackground(func() {
 		defer func() {
 			app.nameResolveMu.Lock()
 			app.nameResolveRunning = false
 			app.nameResolveMu.Unlock()
 		}()
 		app.resolveNotedNames(app.workerCtx)
-	}()
+	}) {
+		app.nameResolveMu.Lock()
+		app.nameResolveRunning = false
+		app.nameResolveMu.Unlock()
+	}
 }

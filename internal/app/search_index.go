@@ -201,7 +201,7 @@ func (app *Application) searchSnapshot() *searchSnapshot {
 // (LOW_RAM_MODE=1) it never starts a build.
 func (app *Application) kickSearchIndexBuild() {
 	if ctx, ok := app.snapshotBuildContext(); ok {
-		app.searchIdx.kick(ctx, "search index", app.buildSearchIndex)
+		app.searchIdx.kick(ctx, app.startBackground, "search index", app.buildSearchIndex)
 	}
 }
 

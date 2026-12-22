@@ -1544,7 +1544,10 @@
   // largest form instead.
   var expandSeq = 0;
   function setExpanded(ctrl, panels, open) {
-    for (var p = 0; p < panels.length; p++) panels[p].hidden = !open;
+    for (var p = 0; p < panels.length; p++) {
+      panels[p].hidden = !open;
+      panels[p].setAttribute("data-wmore-ready", "");
+    }
     ctrl.setAttribute("aria-expanded", open ? "true" : "false");
     var owner = ctrl.getAttribute("data-expand-owner");
     var ownerEl = owner ? document.getElementById(owner) : null;

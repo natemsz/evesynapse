@@ -104,6 +104,12 @@
   .grid.home-grid > .gh3 { grid-row: span 3; }
   .grid.home-grid > .gh4 { grid-row: span 4; }
 }
+@container page (36rem <= width < 60rem) {
+  /* Pre-JS gap fill for a solo 1-column card sandwiched between
+     full-width cards so it renders full-width on first paint instead
+     of flashing half-width until home.js runs homeFillGaps. */
+  .grid.home-grid:not(.home-custom) > :is(.gw2, .gw3) + .gw1:has(+ :is(.gw2, .gw3)) { grid-column: span 2; }
+}
 @container page (width >= 60rem) {
   .grid.home-grid { --home-cols: 3; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .grid.home-grid > .gw3 { grid-column: span 3; }

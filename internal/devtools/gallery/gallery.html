@@ -1,0 +1,111 @@
+{{define "top"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>{{.Title}} · Interface kit</title>
+{{.Head}}
+<link rel="stylesheet" href="/dev/kit/files/gallery/gallery.css">
+{{end}}
+
+{{define "gallery-top"}}{{template "top" .}}<script src="/dev/kit/files/gallery/gallery.js" defer></script>
+</head>
+<body class="kit">
+<main id="main-content">
+<div class="page-body">
+<div class="l-page">
+{{end}}
+
+{{define "gallery-end"}}</div>
+</div>
+</main>
+</body>
+</html>
+{{end}}
+
+{{define "index"}}{{template "gallery-top" .}}
+<div class="l-head">
+  <h1 class="l-head-title">Interface kit</h1>
+  <p class="l-head-sum">Every shared piece, with markup to copy. Each one says what it becomes when it runs out of room.</p>
+  <div class="l-head-act"><a class="btn" href="/dev/kit/check">Check every width</a></div>
+</div>
+{{range .Groups}}
+<section class="l-panel">
+  <h2>{{.Name}}</h2>
+  <div class="tw">
+    <table data-nosort data-narrow="rows">
+      <thead><tr><th data-col="title">Piece</th><th>What it is</th></tr></thead>
+      <tbody>{{range .Pieces}}<tr><td><a href="/dev/kit/{{.ID}}">{{.Name}}</a></td><td class="kit-says">{{.Says}}</td></tr>{{end}}</tbody>
+    </table>
+  </div>
+</section>
+{{end}}
+{{template "gallery-end" .}}{{end}}
+
+{{define "piece"}}{{template "gallery-top" .}}
+{{$form := .Form}}{{$piece := .Piece}}
+<div class="l-head">
+  <h1 class="l-head-title">{{.Piece.Name}}</h1>
+  <p class="l-head-sum">{{.Piece.Says}}</p>
+  <div class="l-head-act"><a class="btn btn-quiet" href="/dev/kit/">All pieces</a></div>
+</div>
+<section class="l-panel">
+  <h2>Without room</h2>
+  {{if gt (len .Piece.Narrow) 1}}
+  <nav class="fchips l-chips" data-narrow="swipe" aria-label="Narrow form">
+    {{range .Piece.Narrow}}<a class="fchip{{if eq .Name $form.Name}} on{{end}}" href="/dev/kit/{{$piece.ID}}?narrow={{.Name}}"{{if eq .Name $form.Name}} aria-current="page"{{end}}>{{or .Name "wrap"}}</a>{{end}}
+  </nav>
+  {{end}}
+  <p>{{.Form.Says}}</p>
+</section>
+<div class="kit-frames">
+  {{range .Sizes}}<figure class="kit-frame"><figcaption>{{.Name}}, {{.Width}} pixels</figcaption>
+  <div class="kit-hold"><iframe src="{{$.FrameHref}}" data-kit-width="{{.Width}}"{{with .Press}} data-kit-press="{{.}}"{{end}} title="{{$piece.Name}}: {{.Name}}"></iframe></div></figure>
+  {{end}}
+</div>
+<section class="l-panel">
+  <div class="l-cluster"><h2>Markup</h2><button type="button" class="btn btn-quiet small l-push" data-copy data-copy-from="kit-source">Copy markup</button></div>
+  <pre class="kit-source" id="kit-source">{{.Source}}</pre>
+</section>
+{{with .Piece.Changes}}
+<section class="l-panel">
+  <h2>What you can change</h2>
+  <dl class="kit-marks">{{range .}}<dt><code>{{.Name}}</code></dt><dd>{{.Says}}</dd>{{end}}</dl>
+</section>
+{{end}}
+{{template "gallery-end" .}}{{end}}
+
+{{define "check"}}{{template "gallery-top" .}}
+<div class="l-head">
+  <h1 class="l-head-title">Check every width</h1>
+  <p class="l-head-sum">Draws each piece from 320 to 1600 pixels and lists anything that runs out of its box.</p>
+  <div class="l-head-act"><a class="btn btn-quiet" href="/dev/kit/">All pieces</a></div>
+</div>
+<form class="l-panel l-filterbar" id="kit-page" aria-label="Check a page">
+  <label><span class="field-label">Page of this site</span><input name="page" value="/market/trends/" autocomplete="off"></label>
+  <button class="btn" type="submit">Check this page</button>
+  <button class="btn btn-quiet" type="button" id="kit-every">Check every page in the menu</button>
+</form>
+<section class="l-panel">
+  <h2 id="kit-status" aria-live="polite">Checking</h2>
+  <ol id="kit-results" class="kit-results">
+    {{range .Frames}}<li data-kit-frame="{{.Href}}"{{with .Press}} data-kit-press="{{.}}"{{end}}><b>{{.Label}}</b> <span>Waiting</span></li>
+    {{end}}
+  </ol>
+</section>
+<div class="kit-lab" id="kit-lab" aria-hidden="true"></div>
+{{template "gallery-end" .}}{{end}}
+
+{{define "frame"}}{{template "top" .}}</head>
+<body class="kit-stage">
+<main id="main-content">
+<div class="page-body">
+{{if .Bare}}{{.Body}}{{else}}<div class="l-page">
+{{.Body}}
+</div>{{end}}
+</div>
+</main>
+</body>
+</html>
+{{end}}

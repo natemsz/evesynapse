@@ -134,11 +134,11 @@
 
   /* Swipe rows: a row of chips or pills that would wrap into a
      ragged block scrolls sideways as one line instead, edge to
-     edge with the page glass, its right edge fading. */
+     edge with the page glass, its right edge fading. Chips do this
+     by themselves; data-narrow="wrap" keeps them wrapping. */
   [data-narrow="swipe"],
   .browse-sorts,
-  .fchips.l-chips,
-  .fchips.market-chips {
+  .fchips:is(.l-chips, .market-chips):not([data-narrow="wrap"]) {
     display: flex;
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -153,11 +153,9 @@
   }
   [data-narrow="swipe"]::-webkit-scrollbar,
   .browse-sorts::-webkit-scrollbar,
-  .fchips.l-chips::-webkit-scrollbar,
-  .fchips.market-chips::-webkit-scrollbar { display: none; }
+  .fchips:is(.l-chips, .market-chips)::-webkit-scrollbar { display: none; }
   [data-narrow="swipe"] > *,
-  .fchips.l-chips > *,
-  .fchips.market-chips > * { flex: none; scroll-snap-align: start; }
+  .fchips:is(.l-chips, .market-chips):not([data-narrow="wrap"]) > * { flex: none; scroll-snap-align: start; }
 
   /* Table filter boxes span the column on a phone. */
   input[data-table-filter] { width: 100%; max-width: none; }

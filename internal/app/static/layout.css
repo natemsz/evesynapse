@@ -846,6 +846,9 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
    that really do not fit still push past it (a table never shrinks
    below its content), so the fit still sees them. */
 .tw > table { max-width: 100%; }
+/* Figures: .num on a header cell and on the cells under it. .mt-num
+   is its older name. */
+:is(th, td):is(.num, .mt-num) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Key/value tables (th + td rows, no header row) inside a pane wrap
    their values in the column, the way they do on phones: a fact
    list never scrolls sideways. */
@@ -1119,6 +1122,8 @@ tbody tr[data-row-sel] { cursor: pointer; }
 :is(.l-chips, .market-chips) .fchip span { color: var(--accent); font-size: var(--fs-lg); }
 :is(.l-chips, .market-chips) .fchip:is(:hover, :focus-visible) { border-color: var(--accent); }
 #main-content [data-narrow="cards"].is-narrow tr[data-row-sel]:is(:focus-within, .yours) { background: var(--row-hover); }
+/* The one in force. */
+:is(.l-chips, .market-chips) .fchip.on { border-color: var(--sel-edge); background: var(--sel-bg); color: var(--text-bright); }
 :is(.l-chips, .market-chips) .fchip:active { background: var(--row-hover); }
 @media (hover: hover) {
   #main-content [data-narrow="cards"].is-narrow tr[data-row-sel]:hover { background: var(--row-hover); }

@@ -64,7 +64,7 @@ func NewTestRig(dsn string, transport http.RoundTripper) (*TestRig, error) {
 
 // Handler returns the application's HTTP handler (the real
 // chi router, sessions included).
-func (r *TestRig) Handler() http.Handler { return r.app.Handler() }
+func (r *TestRig) Handler(hooks ...RouteHook) http.Handler { return r.app.Handler(hooks...) }
 
 // Queries returns the fixture database's query handle.
 func (r *TestRig) Queries() *db.Queries { return r.app.queries }

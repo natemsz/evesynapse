@@ -447,7 +447,7 @@
   #spark-layer.is-docked.at-top { top: calc(var(--l-top) + 0.4rem); bottom: auto; }
   :where(#spark-layer.is-docked) > * { grid-column: 1 / -1; }
   #spark-layer.is-docked > .spark-open { grid-column: auto; margin-top: var(--space-2); }
-  #spark-layer.is-docked > .spark-open:only-of-type { grid-column: 1 / -1; }
+  #spark-layer.is-docked > .spark-open:is(:only-of-type, :has(+ .spark-also), .spark-also ~ *) { grid-column: 1 / -1; }
   body > .notify-prompt.flyout { z-index: 95; }
 }
 

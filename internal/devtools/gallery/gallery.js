@@ -87,6 +87,11 @@
         frame.style.width = WIDTHS[i] + "px";
         await drawn(window);
         var what = runsOut(frame.contentDocument, WIDTHS[i]);
+        // A script may still be rearranging the page: look again once it settled.
+        if (what) {
+          await new Promise(function (done) { setTimeout(done, 400); });
+          what = runsOut(frame.contentDocument, WIDTHS[i]);
+        }
         if (what) bad.push([WIDTHS[i], what]);
       }
       return bad;
@@ -146,14 +151,16 @@
     await Promise.all(Array.from({ length: 8 }, lane));
     var bad = list.querySelectorAll("li.bad").length;
     status.textContent = bad ? bad + " of " + total + " have a problem" : "All " + total + " fit at every width";
-    if (location.hash === "#report") report();
+    if (/^#report/.test(location.hash)) report();
   }
 
-  // The width test (gallery_test.go) opens this page with #report and
-  // waits for the outcome.
+  // The width tests (package uikittest) open this page with #report for
+  // the pieces or #report-menu-<part>-<parts> for a share of the pages,
+  // and wait for the outcome.
   function report() {
     fetch("/dev/kit/report", {
       method: "POST",
+      credentials: "omit", // the demo turns away a signed-in write
       body: JSON.stringify(Array.prototype.map.call(list.children, function (row) {
         return { Name: row.querySelector("b").textContent, Says: row.querySelector("span").textContent, Good: row.className === "good" };
       }))
@@ -184,10 +191,12 @@
       if (!/^\/(auth|logout)/.test(path)) paths.add(path);
     });
     list.replaceChildren();
-    checkAll(Array.from(paths).map(pageRow));
+    var share = /^#report-menu-(\d+)-(\d+)$/.exec(location.hash);
+    checkAll(Array.from(paths).filter(function (_, i) { return !share || i % share[2] === +share[1]; }).map(pageRow));
   });
 
-  checkAll(Array.prototype.map.call(list.querySelectorAll("li[data-kit-frame]"), function (row) {
+  if (/^#report-menu/.test(location.hash)) document.getElementById("kit-every").click();
+  else checkAll(Array.prototype.map.call(list.querySelectorAll("li[data-kit-frame]"), function (row) {
     return [row, loadPiece(row.getAttribute("data-kit-frame"), row.getAttribute("data-kit-press"))];
   }));
 })();

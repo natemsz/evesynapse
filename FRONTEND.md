@@ -1693,6 +1693,24 @@ phone width as a reader would: the first screen answers the page's
 question, every pick opens a screen that starts at its top, back
 returns, and search is where the thumb expects it.
 
+**What the tests stop.** Each shared piece is declared in
+`internal/uikit` (what it is, its phone version, its classes, an
+example), and these fail when something would break it:
+
+- `go test ./internal/uikit`: a piece with no phone version or an example
+  that does not draw, a class in layout.css that belongs to no piece, a
+  `data-narrow` or `data-col` value no piece offers, and a page sheet that
+  restyles more shared pieces than its limit. Setting a piece's knobs
+  (`--l-gap` and the like) is always fine.
+- `go test ./internal/devtools`: a piece that runs out of its box anywhere
+  from 320 to 1600 pixels.
+- `go test ./internal/app -run TestEveryPageFitsAtEveryWidth`: a page in
+  the menu that does.
+
+The last two draw in a headless Chromium and are skipped without one, as
+in CI, so run them after a layout change. `/dev/kit/check` on the dev
+server runs the same check by hand.
+
 ## Components are Go partials
 
 Reusable UI is a shared template with a documented data shape,

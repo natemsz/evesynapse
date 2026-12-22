@@ -53,7 +53,7 @@ func Prepare(a *app.Application) {
 // !!! /dev-login hands a signed-in session to anyone who asks.
 // NEVER enable it on a deployment anyone else can reach. !!!
 func Register(r chi.Router, a *app.Application) {
-	registerGallery(r)
+	RegisterGallery(r)
 	if dir := strings.TrimSpace(os.Getenv("DEV_ASSETS_DIR")); dir != "" {
 		staticRoot := filepath.Join(dir, "static")
 		dirFS := os.DirFS(staticRoot)

@@ -72,7 +72,8 @@ func frameHref(id, form string) string {
 // FrameHref is the address of the piece on show, by itself.
 func (p galleryPage) FrameHref() string { return frameHref(p.Piece.ID, p.Form.Name) }
 
-func registerGallery(r chi.Router) {
+// RegisterGallery mounts the gallery under /dev/kit/.
+func RegisterGallery(r chi.Router) {
 	files := http.StripPrefix(galleryPath+"files/", http.FileServerFS(galleryFS))
 	r.Get(galleryPath+"files/*", files.ServeHTTP)
 	r.Get(galleryPath, func(w http.ResponseWriter, _ *http.Request) {

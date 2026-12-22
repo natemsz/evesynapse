@@ -463,6 +463,7 @@ func TestDemoSignInAndPagesRender(t *testing.T) {
 		{"/industry/", []string{"Rifter", "Damage Control II"}},
 		{"/contracts/", []string{"Fitted Rifter, ready to undock"}},
 		{"/corporations/", []string{"Test Pilot Collective"}},
+		{"/fleets/reports/?owner=corporation:2900001001", []string{demoCampFleet, "Tama roam", "Kedama roam"}},
 		{"/corporations/members/", []string{"Sera Voss", "Juno Park"}},
 		{"/planets/", []string{"Jita IV"}},
 		{"/killmails/", []string{"Thrasher"}},
@@ -626,6 +627,12 @@ func TestDemoResetRestoresSeedState(t *testing.T) {
 		t.Fatal("reset ran before its day was up")
 	}
 
+	// An install seeded long ago holds the demo's kills at their old times.
+	if _, err := conn.ExecContext(ctx,
+		`UPDATE kills SET killmail_time = killmail_time - interval '60 days' WHERE killmail_id = ANY($1)`, demoMailIDs); err != nil {
+		t.Fatal(err)
+	}
+
 	// A day later the worker's pass restores the seed state.
 	if err := queries.StampDemoReset(ctx, time.Now().Add(-25*time.Hour)); err != nil {
 		t.Fatal(err)
@@ -645,6 +652,14 @@ func TestDemoResetRestoresSeedState(t *testing.T) {
 	}
 	if len(fits) != 3 {
 		t.Errorf("fits after reset = %d, want the seeded 3", len(fits))
+	}
+	var reports int
+	if err := conn.QueryRowContext(ctx,
+		`SELECT COUNT(DISTINCT b.op_id) FROM fleet_battles b JOIN ops o ON o.id = b.op_id WHERE o.owner_kind = 'corporation'`).Scan(&reports); err != nil {
+		t.Fatal(err)
+	}
+	if reports != 3 {
+		t.Errorf("the corporation's fleets with a report after reset = %d, want all 3", reports)
 	}
 }
 

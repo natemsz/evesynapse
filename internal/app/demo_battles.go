@@ -31,10 +31,7 @@ import (
 
 // The killmails the demo's battle reports are built from: the
 // two writePilotOneKillmails has always planted, and the gang
-// fight's three. The wipe clears these IDs from the shared
-// kill tables (see queries_demo.sql) because a stored kill
-// keeps its first copy while the seed replants its details
-// with fresh times.
+// fight's three.
 const (
 	demoBattleLossMail = int64(2900007001)
 	demoBattleKillMail = int64(2900007002)
@@ -46,6 +43,12 @@ var demoBattleMailIDs = []int64{
 	demoBattleLossMail, demoBattleKillMail,
 	2900007011, 2900007012, 2900007013,
 }
+
+// demoMailIDs is every killmail writePilotOneKillmails plants. The
+// wipe clears them from the shared kill tables (see queries_demo.sql)
+// because a stored kill keeps its first copy while the seed replants
+// its details with fresh times.
+var demoMailIDs = append([]int64{2900007003, 2900007004, 2900007005, 2900007006, 2900007007}, demoBattleMailIDs...)
 
 // demoLogWeapons is the module a game log line names for a
 // hull: what that hull shoots with in the demo's stories.

@@ -10,7 +10,7 @@
      report's chart draws. */}}
 <div class="l-page bt">
   <div class="l-head">
-    <p class="prose">Fights read from your game logs, sent by Axon or added here, matched to their killmails.</p>
+    <p class="prose">Fights read from your game logs, sent by Axon or added here, matched to their killmails. A whole fleet's battles are in <a href="/fleets/reports/">Fleet Reports</a>.</p>
   </div>
   {{with .Queue}}{{if or .Waiting .Results}}
   {{/* The account's game logs in the queue (battle_queue.go) and
@@ -33,7 +33,7 @@
     <div class="tw">
     <table class="bt-index l-cards">
       <thead><tr>
-        <th>When (EVE)</th><th class="card-title">System</th><th>Pilot</th><th>Length</th><th>Result</th><th class="num">Destroyed</th><th class="num">Lost</th><th class="opt bt-trend-h">Activity</th>
+        <th>When (EVE)</th><th class="card-title">System</th><th>Pilot</th><th>Length</th><th>Result</th>{{if .InFleets}}<th>Fleet report</th>{{end}}<th class="num">Destroyed</th><th class="num">Lost</th><th class="opt bt-trend-h">Activity</th>
       </tr></thead>
       <tbody>
       {{range .Rows}}
@@ -43,6 +43,7 @@
         <td>{{charLink $.Battles.Viewer .CharacterID .Listener}}</td>
         <td class="num">{{.Length}}</td>
         <td><a class="bt-result bt-result-{{.Outcome}}" href="{{.Href}}">{{.OutcomeText}}</a>{{if or .Kills .Losses}} <span class="bt-dim">{{.Kills}} / {{.Losses}}</span>{{end}}</td>
+        {{if $.Battles.InFleets}}<td>{{with .Fleet}}<a href="{{.Href}}">{{.Title}}</a>{{end}}</td>{{end}}
         <td class="num">{{if .Destroyed}}<span class="bt-pos">{{.Destroyed}}</span>{{end}}</td>
         <td class="num">{{if .Lost}}<span class="bt-neg">{{.Lost}}</span>{{end}}</td>
         <td class="opt bt-trend">{{if .SparkOut}}<svg class="bt-spark" viewBox="0 0 80 20" preserveAspectRatio="none" role="img" aria-label="Damage out and in over the fight"><polyline class="bt-ln-in" points="{{.SparkIn}}"/><polyline class="bt-ln-out" points="{{.SparkOut}}"/></svg>{{end}}</td>

@@ -123,6 +123,10 @@ type demoSeed struct {
 	// corpKillmails is every seeded fight a corp member was in,
 	// for the corporation killboard (writeCorpSnapshots).
 	corpKillmails []esi.KillmailRef
+
+	// corpOps is the corporation's fleets by title (writeOrgRows), for
+	// writeDemoCorpReports to give the past ones their reports.
+	corpOps map[string]int64
 }
 
 type demoSkillType struct {
@@ -376,11 +380,11 @@ func (s *demoSeed) wipe(ctx context.Context) error {
 		// first copy, so both go for the battles step to file
 		// the fresh ones.
 		func() error { return q.DeleteDemoBattleFights(ctx, s.userID) },
-		func() error { return q.DeleteDemoBattleKills(ctx, demoBattleMailIDs) },
-		func() error { _, err := q.PruneKillAttackers(ctx, demoBattleMailIDs); return err },
-		func() error { return q.DeleteDemoBattleKillInvolvement(ctx, demoBattleMailIDs) },
-		func() error { _, err := q.PruneKillDetails(ctx, demoBattleMailIDs); return err },
-		func() error { _, err := q.PruneKillLinePrices(ctx, demoBattleMailIDs); return err },
+		func() error { return q.DeleteDemoBattleKills(ctx, demoMailIDs) },
+		func() error { _, err := q.PruneKillAttackers(ctx, demoMailIDs); return err },
+		func() error { return q.DeleteDemoBattleKillInvolvement(ctx, demoMailIDs) },
+		func() error { _, err := q.PruneKillDetails(ctx, demoMailIDs); return err },
+		func() error { _, err := q.PruneKillLinePrices(ctx, demoMailIDs); return err },
 		// The demo's fleet group (demo_fleets.go). Its fleets take
 		// their reports, attendance and claims with them.
 		func() error { return q.DeleteDemoCommunityOps(ctx, demoCommunityID) },
@@ -2717,12 +2721,14 @@ func (s *demoSeed) writeOrgRows(ctx context.Context) error {
 		minutes                              int64
 		fc                                   int64
 	}{
-		{"Kedama roam", "Frigate roam through Kedama and Sujarento. Bring a spare Rifter.", "Tama Frigates", "Jita 4-4 undock", -9*day - 2*hour, 90, demoCharSera},
+		{"Kedama roam", "Frigate roam through Kedama and Sujarento. Bring a spare Rifter.", "Tama Frigates", "Jita 4-4 undock", -9*day - 1*hour, 90, demoCharSera},
+		{demoCampFleet, "The Kedama Watch is sitting on the Tama gate. Drake and Vexor up front, tackle right behind.", "", "Jita 4-4 undock", -3*day - 40*time.Minute, 75, demoCharSera},
 		{"Tama roam", "The usual Tama loop. Form up on time, we undock at :15.", "Tama Frigates", "Jita 4-4 undock", -2*day - 1*hour, 90, demoCharacterID},
 		{"Saturday Tama roam", "Saturday roam. SRP covers T1 frigates and destroyers in the doctrine.", "Tama Frigates", "Jita 4-4 undock", 5 * day, 90, demoCharacterID},
 		{"Home defense drill", "Practice undocking the Home Defense fleet together. Twenty minutes, then we go shoot red crosses.", "Home Defense", "Jita 4-4", 9*day + 3*hour, 45, demoCharSera},
 	}
 	opIDs := map[string]int64{}
+	s.corpOps = opIDs
 	for _, o := range ops {
 		opID, err := q.CreateOp(ctx, db.CreateOpParams{
 			CorporationID: demoCorpID, Title: o.title, Description: o.description,

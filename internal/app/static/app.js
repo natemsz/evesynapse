@@ -3600,6 +3600,7 @@
     { name: "Groups", url: "/groups/" },
     { name: "Corporation Settings", url: "/corporations/settings/" },
     { name: "Fleets", url: "/fleets/" },
+    { name: "Fleet Reports", url: "/fleets/reports/" },
     { name: "Fleet History", url: "/fleets/history/" },
     { name: "Fleet Leaderboards", url: "/fleets/leaderboard/" },
     { name: "Communities", url: "/fleets/communities/" },

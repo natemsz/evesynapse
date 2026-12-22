@@ -1122,6 +1122,15 @@ on the markup:
 - `class="cards-strip"` on the table runs a card's few short
   figures as one even strip under the title line instead of two-up
   (basket items: qty, share, change, effect).
+- `class="cards-rows"` on the table makes each card three short
+  lines with no labels, for a long list people scan (Fleet Reports
+  is the worked example). It reads the same marks: `.card-title` and up to two
+  `.card-figure` columns at the right edge, then up to two text
+  columns at the left and two `.num` columns at the right. Mark every
+  other column `.opt`, and leave `.l-cards` off the table.
+- `class="card-only"` on text inside a cell shows it only on cards:
+  the unit an unlabeled figure needs ("3 kills"), or a rank whose
+  column is hidden there (Market Trends).
 - Action-only cells (a Pin, move arrows) gather on the card's
   bottom row, the last at the right edge. A table's shrink-to-fit
   cell (`width: 1%`) is reset on cards, so it never collapses.

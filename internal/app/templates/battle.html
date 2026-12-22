@@ -98,7 +98,7 @@
      figure was stored when the fight was read and matched. */}}
 <div class="l-page bt bt-report" data-battle>
   <div class="l-head">
-    <p class="l-head-sum"><a class="bt-result bt-result-{{.Outcome}}" href="#bt-mails">{{.OutcomeText}}</a> {{charLink .Viewer .CharacterID .Listener}}{{if .Hull}} in a {{itemLink .HullTypeID .Hull}}{{end}}{{if .SystemName}}, {{systemLink .SystemID .SystemName}}{{end}}. <time datetime="{{rfc3339 .At}}">{{.When}}</time> EVE, {{.Length}} long.{{if .SystemNote}} <span class="bt-dim">System {{.SystemNote}}.</span>{{end}}</p>
+    <p class="l-head-sum"><a class="bt-result bt-result-{{.Outcome}}" href="#bt-mails">{{.OutcomeText}}</a> {{charLink .Viewer .CharacterID .Listener}}{{if .Hull}} in a {{itemLink .HullTypeID .Hull}}{{end}}{{if .SystemName}}, {{systemLink .SystemID .SystemName}}{{end}}. <time datetime="{{rfc3339 .At}}">{{.When}}</time> EVE, {{.Length}} long.{{if .SystemNote}} <span class="bt-dim">System {{.SystemNote}}.</span>{{end}}{{with .Fleet}} Part of a fleet battle: <a href="{{.Href}}">{{.Title}}, fleet report</a>.{{end}}</p>
     {{if .Owner}}
     <div class="l-head-act bt-share-act">
       {{if .Shared}}

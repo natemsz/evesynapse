@@ -50,13 +50,8 @@ func (app *Application) fleetReportTab(ctx context.Context, op db.Op, v fleetVie
 	if op.CancelledAt.Valid || op.StartsAt.After(now) {
 		return false
 	}
-	member, attended := app.fleetStake(ctx, op, v)
-	if member || attended {
-		return true
-	}
-	facts := app.fleetFactsFor(ctx, v, []db.Op{op})[op.ID]
-	facts.ViaToken = false
-	return v.access(op, facts).Manage
+	_, attended := app.fleetStake(ctx, op, v)
+	return v.opensReport(op, app.fleetFactsFor(ctx, v, []db.Op{op})[op.ID], attended)
 }
 
 type fleetReportChip struct {
@@ -132,6 +127,10 @@ type fleetReportView struct {
 	UploadAction string
 	LogMB        int
 	ViewerChars  map[int64]bool
+	// Own are the viewer's own battle reports that went into the shown
+	// battle; UserID is the account they belong to.
+	Own    []fleetFightLink
+	UserID int64
 	// Linked: the shown battle's mails that have a killboard page.
 	Linked map[int64]bool
 	// X is the shown battle's explorer, nil for a battle built before
@@ -161,7 +160,7 @@ func (app *Application) handleFleetReport(w http.ResponseWriter, r *http.Request
 		ID: op.ID, Title: op.Title, Owner: app.ownerName(ctx, opOwner(op)), Path: fleetReportPath(op.ID),
 		Closed: opEnd(op).Add(opCaptureTail).Before(now), UploadHref: "/intel/battles/", Demo: isDemoFleet(op),
 		UploadAction: "/intel/battles/upload?fleet=" + strconv.FormatInt(op.ID, 10), LogMB: gamelog.MaxText >> 20,
-		ViewerChars: make(map[int64]bool, len(v.Characters)),
+		ViewerChars: make(map[int64]bool, len(v.Characters)), UserID: v.UserID,
 	}
 	for _, c := range v.Characters {
 		view.ViewerChars[c.CharacterID] = true
@@ -300,6 +299,15 @@ func (app *Application) fillFleetBattle(ctx context.Context, view *fleetReportVi
 		logging.Errorf("fleets: curve of battle %d: %v", shown.ID, err)
 	}
 	view.Battle = bv
+	if view.UserID != 0 {
+		own, err := app.queries.ListOwnFightsOfFleetBattle(ctx, db.ListOwnFightsOfFleetBattleParams{FleetBattleID: shown.ID, UserID: view.UserID})
+		if err != nil {
+			logging.Errorf("fleets: own fights of battle %d: %v", shown.ID, err)
+		}
+		for _, f := range own {
+			view.Own = append(view.Own, fleetFightLink{Href: fmt.Sprintf("/intel/battle/%d/", f.ID), Title: f.Listener})
+		}
+	}
 
 	pilots, err := app.queries.ListFleetBattlePilots(ctx, shown.ID)
 	if err != nil {

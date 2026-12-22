@@ -1006,29 +1006,10 @@
   // any [data-sheet-close] close it; a swap closes whatever is
   // open. Without JS the block renders inline, as off the band.
   var sheetQuery = window.matchMedia ? window.matchMedia("(max-width: 45rem)") : null;
+  var sheetReducedMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
   var sheetBackdrop = null, openSheet = null, sheetOpener = null;
   var sheetPopovers = typeof HTMLElement !== "undefined" &&
     Object.prototype.hasOwnProperty.call(HTMLElement.prototype, "popover");
-  var sheetDisplayTransition;
-
-  function canTransitionDisplay() {
-    if (sheetDisplayTransition !== undefined) return sheetDisplayTransition;
-    if (!window.CSS || !CSS.supports || !CSS.supports("transition-behavior", "allow-discrete") || !document.body) {
-      return false;
-    }
-    var probe = document.createElement("div");
-    probe.style.cssText = "transition: display 1s allow-discrete !important; display: block;";
-    document.body.appendChild(probe);
-    getComputedStyle(probe).display;
-    probe.style.display = "none";
-    sheetDisplayTransition = getComputedStyle(probe).display === "block";
-    probe.remove();
-    return sheetDisplayTransition;
-  }
-
-  function supportsTopLayerExit() {
-    return !!(window.CSS && CSS.supports && CSS.supports("overlay", "auto") && canTransitionDisplay());
-  }
 
   function sheetTriggers(sheet) {
     return sheet.id ? document.querySelectorAll('[data-sheet-open="' + sheet.id + '"]') : [];
@@ -1066,68 +1047,102 @@
     }
   }
 
-  function finishSheetClose(sheet, opener, refocus) {
+  function clearSheetCloseTimer(sheet) {
+    if (sheet._closeTimer) {
+      clearTimeout(sheet._closeTimer);
+      sheet._closeTimer = 0;
+    }
+    if (sheet._closeEnd) {
+      sheet.removeEventListener("transitionend", sheet._closeEnd);
+      sheet._closeEnd = null;
+    }
+  }
+
+  function finishSheetClose(sheet, opener, refocus, gen) {
+    if (gen !== undefined && sheet._gen !== gen) return;
+    clearSheetCloseTimer(sheet);
     sheet.removeAttribute("data-closing");
     sheet.classList.remove("open", "sheet-dragging");
-    sheet.style.removeProperty("--sheet-drag");
-    if (sheetPopovers && sheet.matches(":popover-open")) sheet.hidePopover();
+    sheet.style.transform = "";
+    if (sheetPopovers && sheet.matches(":popover-open")) {
+      try { sheet.hidePopover(); } catch (_) {}
+    }
     if (sheetBackdrop) sheetBackdrop.hidden = true;
-    document.documentElement.classList.remove("sheet-lock");
+    document.documentElement.classList.remove("sheet-lock", "sheet-fallback");
     var t = sheetTriggers(sheet);
     for (var i = 0; i < t.length; i++) t[i].setAttribute("aria-expanded", "false");
     if (refocus && opener && opener.focus) opener.focus({ preventScroll: true });
   }
 
   function closePhoneSheet(refocus, instant) {
-    if (!openSheet) return;
     var sheet = openSheet;
+    if (!sheet) return;
     var opener = sheetOpener;
     openSheet = null;
     sheetOpener = null;
-    if (!instant && sheetPopovers && sheet.matches(":popover-open") && !supportsTopLayerExit()) {
-      sheet.setAttribute("data-closing", "");
-      var anims = sheet.getAnimations ? sheet.getAnimations({ subtree: true }) : [];
-      if (anims.length > 0) {
-        Promise.race([
-          Promise.allSettled(anims.map(function (a) { return a.finished; })),
-          new Promise(function (r) { setTimeout(r, 320); })
-        ]).then(function () {
-          if (sheet.hasAttribute("data-closing")) finishSheetClose(sheet, opener, refocus);
-        });
-        return;
-      }
+    sheet._gen = (sheet._gen || 0) + 1;
+    var gen = sheet._gen;
+    clearSheetCloseTimer(sheet);
+    // Unlock page scrolling and trigger ARIA immediately so the page
+    // can never get stuck unresponsive during a close animation.
+    document.documentElement.classList.remove("sheet-lock");
+    var t = sheetTriggers(sheet);
+    for (var i = 0; i < t.length; i++) t[i].setAttribute("aria-expanded", "false");
+    var reduced = !!(sheetReducedMotion && sheetReducedMotion.matches);
+    var visible = sheetPopovers ? sheet.matches(":popover-open") : sheet.classList.contains("open");
+    if (instant || reduced || !visible) {
+      finishSheetClose(sheet, opener, refocus, gen);
+      return;
     }
-    finishSheetClose(sheet, opener, refocus);
+    sheet.classList.remove("sheet-dragging");
+    if (sheet.style.transform) void sheet.offsetWidth;
+    sheet.setAttribute("data-closing", "");
+    sheet.style.transform = "";
+    var done = function () { finishSheetClose(sheet, opener, refocus, gen); };
+    sheet._closeEnd = function (ev) {
+      if (ev.target !== sheet || (ev.propertyName !== "transform" && ev.propertyName !== "opacity")) return;
+      done();
+    };
+    sheet.addEventListener("transitionend", sheet._closeEnd);
+    sheet._closeTimer = setTimeout(done, 240);
   }
 
   function bindSheetSwipe(sheet, head) {
     if (head._sheetSwipe) return;
     head._sheetSwipe = true;
-    var startY = 0, lastY = 0, startAt = 0, dragging = false;
+    var startY = 0, lastY = 0, startAt = 0, dragging = false, rafId = 0, pendingDy = 0;
+    function applyDrag() {
+      rafId = 0;
+      if (!dragging) return;
+      sheet.style.transform = "translate3d(0, " + pendingDy + "px, 0)";
+    }
     head.addEventListener("touchstart", function (ev) {
-      if (!sheet.classList.contains("open") || ev.touches.length !== 1) return;
+      if (!sheet.classList.contains("open") || sheet.hasAttribute("data-closing") || ev.touches.length !== 1) return;
       if (ev.target && ev.target.closest && ev.target.closest("button")) return;
       startY = lastY = ev.touches[0].clientY;
       startAt = Date.now();
+      pendingDy = 0;
       dragging = true;
       sheet.classList.add("sheet-dragging");
     }, { passive: true });
     head.addEventListener("touchmove", function (ev) {
       if (!dragging || ev.touches.length !== 1) return;
       lastY = ev.touches[0].clientY;
-      var dy = Math.max(0, lastY - startY);
-      sheet.style.setProperty("--sheet-drag", dy + "px");
+      pendingDy = Math.max(0, lastY - startY);
+      if (!rafId) rafId = window.requestAnimationFrame(applyDrag);
     }, { passive: true });
     function endDrag() {
       if (!dragging) return;
       dragging = false;
-      sheet.classList.remove("sheet-dragging");
+      if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
       var dy = Math.max(0, lastY - startY);
       var dt = Math.max(1, Date.now() - startAt);
       if (dy > 64 || (dy > 24 && dy / dt > 0.45)) {
+        sheet.style.transform = "translate3d(0, " + dy + "px, 0)";
         closePhoneSheet(true, false);
       } else {
-        sheet.style.removeProperty("--sheet-drag");
+        sheet.classList.remove("sheet-dragging");
+        sheet.style.transform = "";
       }
     }
     head.addEventListener("touchend", endDrag, { passive: true });
@@ -1136,7 +1151,9 @@
 
   function openPhoneSheet(sheet, opener) {
     if (!sheet.classList.contains("as-sheet")) return;
-    closePhoneSheet(false, true);
+    if (openSheet && openSheet !== sheet) closePhoneSheet(false, true);
+    sheet._gen = (sheet._gen || 0) + 1;
+    clearSheetCloseTimer(sheet);
     if (!sheetPopovers && !sheetBackdrop) {
       sheetBackdrop = document.createElement("div");
       sheetBackdrop.className = "sheet-backdrop";
@@ -1147,10 +1164,17 @@
     openSheet = sheet;
     sheetOpener = opener || null;
     sheet.removeAttribute("data-closing");
-    sheet.style.removeProperty("--sheet-drag");
+    sheet.classList.remove("sheet-dragging");
+    sheet.style.transform = "";
     sheet.classList.add("open");
-    if (sheetPopovers) sheet.showPopover();
-    else sheetBackdrop.hidden = false;
+    if (sheetPopovers) {
+      if (!sheet.matches(":popover-open")) {
+        try { sheet.showPopover(); } catch (_) {}
+      }
+    } else {
+      sheetBackdrop.hidden = false;
+      document.documentElement.classList.add("sheet-fallback");
+    }
     document.documentElement.classList.add("sheet-lock");
     var t = sheetTriggers(sheet);
     for (var i = 0; i < t.length; i++) t[i].setAttribute("aria-expanded", "true");
@@ -1193,7 +1217,9 @@
           // popover on its own; bring the rest of the state along.
           sheet._sheetToggle = true;
           sheet.addEventListener("toggle", function (ev) {
-            if (ev.newState === "closed" && openSheet === ev.target) closePhoneSheet(false, true);
+            if (ev.newState === "closed" && !ev.target.matches(":popover-open") && openSheet === ev.target) {
+              closePhoneSheet(false, true);
+            }
           });
         }
       }

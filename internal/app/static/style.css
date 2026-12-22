@@ -3148,6 +3148,7 @@ html[data-nav="hidden"] .sidebar {
    saved state has been laid out, so a page load into a saved rail or
    hidden state does not animate. */
 @media (min-width: 861px) {
+  html { scrollbar-gutter: stable; }
   html.nav-motion-ready body {
     transition: grid-template-columns 180ms ease-out;
   }
@@ -3691,12 +3692,11 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--danger) 10%, tra
     transform: translateX(-105%);
     visibility: hidden;
     box-shadow: 18px 0 42px rgba(0, 0, 0, 0.55);
-    transition: transform 0.22s ease, visibility 0s linear 0.22s;
   }
   .nav-drawer-checkbox:checked ~ .sidebar {
     transform: translateX(0);
     visibility: visible;
-    transition-delay: 0s;
+    transition: transform 0.22s ease, visibility 0s linear 0s;
   }
   .sidebar-inner { padding-top: 3.7rem; }
   /* In drawer mode the navigation is always the full labeled list, and

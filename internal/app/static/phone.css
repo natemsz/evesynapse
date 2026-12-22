@@ -222,8 +222,8 @@
   .tw table[data-cards="off"]:not(.cal) td { white-space: normal; overflow-wrap: anywhere; }
   /* Phone sheets (app.js "Phone sheets"): a data-sheet block leaves
      the page flow and rises from the bottom edge in the top layer,
-     animating cleanly both in (@starting-style) and out (allow-discrete
-     + overlay, with data-closing fallback for non-overlay engines). */
+     animating cleanly both in (@starting-style) and out (deterministic
+     data-closing slide + allow-discrete). */
   .as-sheet {
     position: fixed; inset: auto 0 0 0; z-index: 99;
     width: auto; height: auto;
@@ -239,16 +239,18 @@
     background: linear-gradient(rgba(21, 21, 21, 0.96), rgba(17, 17, 17, 0.98)) padding-box;
     border-top: 1px solid var(--glass-edge);
     border-radius: var(--r-lg) var(--r-lg) 0 0;
-    box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
     opacity: 0;
     transition-property: opacity, transform, display, overlay;
-    transition-duration: 240ms;
+    transition-duration: 210ms;
     transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
     transition-behavior: allow-discrete;
   }
   #main-content .as-sheet:not([popover]):not(.open),
   #main-content [popover].as-sheet:not(:popover-open) { display: none; }
+  .as-sheet.open, .as-sheet.sheet-dragging { will-change: transform, opacity; }
   .as-sheet.sheet-dragging { transition: none; }
+  .as-sheet[data-closing] { pointer-events: none; }
   .as-sheet > :is(.sheet-head, .sheet-foot) { flex: 1 1 100%; }
   :is(.as-sheet.open, [popover].as-sheet:popover-open):where(:not([data-closing])) {
     display: block;
@@ -256,10 +258,14 @@
     @starting-style { opacity: 0; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .as-sheet { transform: translateY(100%); }
+    .as-sheet { transform: translate3d(0, 100%, 0); }
     :is(.as-sheet.open, [popover].as-sheet:popover-open):where(:not([data-closing])) {
-      transform: translateY(var(--sheet-drag, 0px));
-      @starting-style { transform: translateY(100%); }
+      transform: translate3d(0, 0, 0);
+      @starting-style { transform: translate3d(0, 100%, 0); }
+    }
+    .as-sheet[data-closing] {
+      opacity: 0;
+      transform: translate3d(0, 100%, 0);
     }
   }
   :is(.as-sheet.open, [popover].as-sheet:popover-open) > .sheet-head {
@@ -306,7 +312,7 @@
   .as-sheet::backdrop {
     background-color: rgba(0, 0, 0, 0);
     transition-property: background-color, display, overlay;
-    transition-duration: 240ms;
+    transition-duration: 210ms;
     transition-timing-function: ease-out;
     transition-behavior: allow-discrete;
   }
@@ -314,15 +320,19 @@
     background-color: rgba(0, 0, 0, 0.66);
     @starting-style { background-color: rgba(0, 0, 0, 0); }
   }
+  [popover].as-sheet[data-closing]::backdrop {
+    background-color: rgba(0, 0, 0, 0);
+  }
   .sheet-backdrop:not([hidden]) {
     display: block;
     position: fixed; inset: 0; z-index: 98;
     background: rgba(0, 0, 0, 0.66);
   }
   html.sheet-lock, html.sheet-lock body { overflow: hidden; }
-  /* A fixed sheet inside a blurred surface would take that surface
-     as its frame; the page glass gives up its blur while one is up. */
-  .page-body:has(.as-sheet.open) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* Non-popover fallback only: a fixed sheet inside a blurred surface
+     would take that surface as its frame. Top-layer popovers are
+     unaffected and avoid re-compositing the page body on every open. */
+  html.sheet-fallback .page-body:has(.as-sheet.open) { -webkit-backdrop-filter: none; backdrop-filter: none; }
   [data-sheet-open][hidden] { display: none; }
   #main-content form .filter-fields:not(.as-sheet) { display: contents; }
   /* Archetype filter-bar collapse on phones: desktop-only shortcut

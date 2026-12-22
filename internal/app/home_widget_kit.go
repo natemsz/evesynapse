@@ -754,6 +754,7 @@ type homeWidget struct {
 	SizeNames            string              // data-size-names: JSON, size -> {"form", "says"} for the size picker
 	SizeClass            string              // gw1-3 gh1-4: the grid classes the CSS applies
 	Grow                 string              // data-grow: the sizes whose form takes its content's height
+	Grows                bool                // true when the drawn form takes its content's height (emits .w-grows pre-JS)
 	GrowRows             int                 // data-grow-rows: the drawn form's list cap when it grows
 	Cap                  int                 // rows or items the server renders before "N more", by height
 	Customize            bool                // rendering under /?customize=1 (form return targets)
@@ -793,7 +794,7 @@ func (app *Application) buildHomeWidget(ctx context.Context, ts *template.Templa
 	w := homeWidget{
 		ID: def.ID, Key: item.LayoutKey(), Title: def.Title, Href: href, HrefName: navLabelFor(href),
 		Size: size, Form: form.Name, Sizes: def.sizesText, SizeNames: def.sizeNamesText,
-		Grow: def.growText, GrowRows: form.GrowRows,
+		Grow: def.growText, Grows: form.Grow, GrowRows: form.GrowRows,
 		SizeClass:   fmt.Sprintf("gw%d gh%d", size.W, size.H),
 		Cap:         homeCap(size.H),
 		Customize:   customize,

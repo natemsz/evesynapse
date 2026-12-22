@@ -1048,6 +1048,9 @@ tbody tr[data-row-sel] { cursor: pointer; }
   padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--hairline);
 }
+#main-content :is(.l-cards, .market-cards).cards-on > tbody > tr > td.num:not(.card-figure):not(:first-child) {
+  grid-column: auto;
+}
 :is(.l-chips, .market-chips) .fchip {
   display: inline-flex; align-items: center; gap: var(--space-2);
   min-height: var(--tap); max-width: 100%; overflow-wrap: anywhere;

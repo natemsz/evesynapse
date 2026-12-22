@@ -116,7 +116,7 @@
 @container page (width >= 36rem) {
   .grid.home-grid {
     --w-row: clamp(10rem, 8.35rem + 3.6cqi, 13.5rem);
-    grid-auto-rows: var(--w-row);
+    grid-auto-rows: minmax(var(--w-row), auto);
     gap: 1rem;
   }
   .grid.home-grid > .card { container: widget / size; min-height: 0; }

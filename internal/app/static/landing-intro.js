@@ -2,9 +2,27 @@
 // deep links and repeat visits, or when motion or data is limited.
 (function () {
   "use strict";
+  // Flip to true to re-enable the WebGL map zoom-in intro and its Replay control.
+  const mapIntroEnabled = false;
+  if (!window.matchMedia) return;
+  const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+
+  function arrive() {
+    document.body.classList.remove("ld-departure");
+    if (motion.matches && !document.hidden) document.body.classList.add("ld-arrival");
+  }
+
+  if (!mapIntroEnabled) {
+    if (location.hash || document.hidden || !motion.matches) return;
+    try {
+      if (localStorage.getItem("landing-motion") === "off") return;
+    } catch (_) {}
+    arrive();
+    return;
+  }
+
   const dialog = document.querySelector(".ld-intro");
   if (!dialog || !dialog.showModal || !window.WebGL2RenderingContext) return;
-  const motion = matchMedia("(prefers-reduced-motion: no-preference)");
   const link = navigator.connection;
   const canvas = dialog.querySelector("canvas");
   let frame, timeout, replay, scene, generation = 0;
@@ -20,11 +38,6 @@
     const response = await fetch(url);
     if (!response.ok) throw new Error("Map unavailable");
     return response.arrayBuffer();
-  }
-
-  function arrive() {
-    document.body.classList.remove("ld-departure");
-    if (motion.matches && !document.hidden) document.body.classList.add("ld-arrival");
   }
 
   function stop() {

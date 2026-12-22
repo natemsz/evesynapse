@@ -6,7 +6,9 @@
 # (/intel/), public entity pages (/pilot/, /corporation/, /alliance/,
 # /system/, /region/, /station/, /structure/), and info pages (/about/,
 # /license/, /changelog/, /report/). Everything else requires EVE SSO
-# and redirects to login regardless.
+# and redirects to login regardless. The killboard (/intel/kills/,
+# /intel/kill/) is for search engines only; link previews may read a
+# kill someone shares.
 
 User-agent: Googlebot
 Allow: /
@@ -57,7 +59,42 @@ Disallow: /
 User-agent: anthropic-ai
 Disallow: /
 
+# Opts out of Google and Apple training AI on these pages. Neither name
+# crawls, and search is unaffected.
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+
+# Search engines may read the killboard. These bots also follow the last
+# group below.
+User-agent: DuckDuckBot
+User-agent: Applebot
+Allow: /intel/kill
+Disallow: /intel/kill*?
+
+# A shared kill still gets its preview card. These bots also follow the
+# last group below.
+User-agent: Discordbot
+User-agent: Slackbot
+User-agent: Twitterbot
+User-agent: facebookexternalhit
+User-agent: TelegramBot
+User-agent: LinkedInBot
+User-agent: WhatsApp
+Allow: /intel/kill/
+
 # Everything else: public content only.
+User-agent: DuckDuckBot
+User-agent: Applebot
+User-agent: Discordbot
+User-agent: Slackbot
+User-agent: Twitterbot
+User-agent: facebookexternalhit
+User-agent: TelegramBot
+User-agent: LinkedInBot
+User-agent: WhatsApp
 User-agent: *
 Allow: /$
 Allow: /fittings/$
@@ -85,6 +122,7 @@ Allow: /static/
 Allow: /favicon.ico
 Allow: /sitemap.xml
 Disallow: /market/stream
+Disallow: /intel/kill
 Disallow: /intel/kills/stream
 Disallow: /intel/*?*
 Disallow: /pilot/*?*

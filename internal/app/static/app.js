@@ -805,27 +805,79 @@
     return true;
   }
 
-  function setPhoneSheetOpen(open, refocus) {
+  var phoneSheetGen = 0, phoneSheetTimer = 0, phoneSheetEnd = null;
+
+  function clearPhoneSheetClose() {
+    if (phoneSheetTimer) {
+      clearTimeout(phoneSheetTimer);
+      phoneSheetTimer = 0;
+    }
+    if (phoneSheetEnd && phoneBar) {
+      phoneBar.sheet.removeEventListener("transitionend", phoneSheetEnd);
+      phoneSheetEnd = null;
+    }
+  }
+
+  function finishPhoneSheetClose(refocus, gen) {
+    if (!phoneBar || gen !== phoneSheetGen) return;
+    clearPhoneSheetClose();
+    var sheet = phoneBar.sheet;
+    sheet.removeAttribute("data-closing");
+    phoneBar.backdrop.removeAttribute("data-closing");
+    sheet.classList.remove("dragging");
+    sheet.hidden = true;
+    phoneBar.backdrop.hidden = true;
+    sheet.style.height = "";
+    sheet.style.transform = "";
+    document.documentElement.classList.remove("sheet-lock");
+    phoneBar.btn.setAttribute("aria-expanded", "false");
+    if (refocus && phoneBar.btn.focus) phoneBar.btn.focus({ preventScroll: true });
+  }
+
+  function setPhoneSheetOpen(open, refocus, instant) {
     if (!phoneBar) return;
     var sheet = phoneBar.sheet;
+    phoneSheetGen++;
+    var gen = phoneSheetGen;
+    clearPhoneSheetClose();
     if (open) {
-      showPhonePane("root", "");
-      sheet.style.height = "";
+      var wasClosing = sheet.hasAttribute("data-closing");
+      sheet.removeAttribute("data-closing");
+      phoneBar.backdrop.removeAttribute("data-closing");
+      sheet.classList.remove("dragging");
+      if (!wasClosing) {
+        showPhonePane("root", "");
+        sheet.style.height = "";
+      }
       sheet.style.transform = "";
-    }
-    sheet.hidden = !open;
-    phoneBar.backdrop.hidden = !open;
-    document.documentElement.classList.toggle("sheet-lock", open);
-    phoneBar.btn.setAttribute("aria-expanded", open ? "true" : "false");
-    if (open) {
-      sheet.style.height = sheet.offsetHeight + "px";
+      sheet.hidden = false;
+      phoneBar.backdrop.hidden = false;
+      document.documentElement.classList.add("sheet-lock");
+      phoneBar.btn.setAttribute("aria-expanded", "true");
+      if (!wasClosing) sheet.style.height = sheet.offsetHeight + "px";
       if (phoneBar.closeBtn && phoneBar.closeBtn.focus) {
         phoneBar.closeBtn.focus({ preventScroll: true });
       }
-    } else {
-      sheet.style.height = "";
-      if (refocus && phoneBar.btn.focus) phoneBar.btn.focus({ preventScroll: true });
+      return;
     }
+    document.documentElement.classList.remove("sheet-lock");
+    phoneBar.btn.setAttribute("aria-expanded", "false");
+    if (instant || !phoneMotion || sheet.hidden) {
+      finishPhoneSheetClose(refocus, gen);
+      return;
+    }
+    sheet.classList.remove("dragging");
+    if (sheet.style.transform) void sheet.offsetWidth;
+    sheet.setAttribute("data-closing", "");
+    phoneBar.backdrop.setAttribute("data-closing", "");
+    sheet.style.transform = "";
+    var done = function () { finishPhoneSheetClose(refocus, gen); };
+    phoneSheetEnd = function (ev) {
+      if (ev.target !== sheet || ev.propertyName !== "transform") return;
+      done();
+    };
+    sheet.addEventListener("transitionend", phoneSheetEnd);
+    phoneSheetTimer = setTimeout(done, 260);
   }
 
   function phoneBarSections(sel) {
@@ -897,26 +949,38 @@
   // the sheet (or a quick flick), closes the menu; short of that it
   // springs back.
   function bindPhoneSheetDrag(sheet, head) {
-    var startY = null, startT = 0, dy = 0;
+    var startY = null, startT = 0, dy = 0, rafId = 0;
+    function applyDrag() {
+      rafId = 0;
+      if (startY === null) return;
+      sheet.style.transform = "translate3d(0, " + dy + "px, 0)";
+    }
     head.addEventListener("pointerdown", function (ev) {
-      if (ev.pointerType === "mouse" || (ev.target.closest && ev.target.closest("button"))) return;
+      if (ev.pointerType === "mouse" || sheet.hasAttribute("data-closing") || (ev.target.closest && ev.target.closest("button"))) return;
       startY = ev.clientY; startT = Date.now(); dy = 0;
       sheet.classList.add("dragging");
-      if (head.setPointerCapture) head.setPointerCapture(ev.pointerId);
+      if (head.setPointerCapture) {
+        try { head.setPointerCapture(ev.pointerId); } catch (_) {}
+      }
     });
     head.addEventListener("pointermove", function (ev) {
       if (startY === null) return;
       dy = Math.max(0, ev.clientY - startY);
-      sheet.style.transform = "translateY(" + dy + "px)";
+      if (!rafId) rafId = window.requestAnimationFrame(applyDrag);
     });
-    function end() {
+    function end(ev) {
       if (startY === null) return;
       startY = null;
-      sheet.classList.remove("dragging");
+      if (ev && head.releasePointerCapture && head.hasPointerCapture && head.hasPointerCapture(ev.pointerId)) {
+        try { head.releasePointerCapture(ev.pointerId); } catch (_) {}
+      }
+      if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
       var fast = dy > 40 && Date.now() - startT < 250;
-      if (fast || dy > sheet.offsetHeight / 3) {
-        setPhoneSheetOpen(false, true);
+      if (fast || dy > Math.min(sheet.offsetHeight / 3, 110)) {
+        sheet.style.transform = "translate3d(0, " + dy + "px, 0)";
+        setPhoneSheetOpen(false, true, false);
       } else {
+        sheet.classList.remove("dragging");
         sheet.style.transform = "";
       }
     }
@@ -937,11 +1001,11 @@
       head: document.getElementById("phone-sheet-head")
     };
     btn.addEventListener("click", function () {
-      setPhoneSheetOpen(sheet.hidden, false);
+      setPhoneSheetOpen(sheet.hidden || sheet.hasAttribute("data-closing"), false, false);
     });
     if (phoneBar.closeBtn) {
       phoneBar.closeBtn.addEventListener("click", function () {
-        setPhoneSheetOpen(false, true);
+        setPhoneSheetOpen(false, true, false);
       });
     }
     if (phoneBar.back) {
@@ -982,7 +1046,7 @@
     // A swap that starts while the menu is open (Back, a shortcut)
     // never leaves it over the incoming page.
     document.addEventListener("evesynapse:content-will-swap", function () {
-      if (phoneBar && !phoneBar.sheet.hidden) setPhoneSheetOpen(false, false);
+      if (phoneBar && !phoneBar.sheet.hidden) setPhoneSheetOpen(false, false, true);
     });
     onContentReady(syncPhoneBar);
     syncPhoneBar();
@@ -1133,11 +1197,14 @@
       pendingDy = Math.max(0, lastY - startY);
       if (!rafId) rafId = window.requestAnimationFrame(applyDrag);
     });
-    function endDrag() {
+    function endDrag(ev) {
       if (startY === null) return;
       var dy = Math.max(0, lastY - startY);
       var dt = Math.max(1, Date.now() - startAt);
       startY = null;
+      if (ev && head.releasePointerCapture && head.hasPointerCapture && head.hasPointerCapture(ev.pointerId)) {
+        try { head.releasePointerCapture(ev.pointerId); } catch (_) {}
+      }
       if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
       var fast = dy > 40 && dt < 250;
       if (fast || dy > Math.min(sheet.offsetHeight / 3, 110)) {

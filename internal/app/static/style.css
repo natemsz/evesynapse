@@ -5135,7 +5135,13 @@ thead th {
     display: block;
     position: fixed; inset: 0; z-index: 98;
     background: rgba(0, 0, 0, 0.6);
+    opacity: 1;
     animation: phone-fade 0.2s ease-out;
+    transition: opacity 0.22s ease-out;
+  }
+  .phone-sheet-backdrop[data-closing] {
+    opacity: 0;
+    pointer-events: none;
   }
   /* The menu: a sheet of stacked screens over the bar's glass. Its
      height is locked at the root screen's on open (app.js), capped
@@ -5154,11 +5160,16 @@ thead th {
     border-top: 1px solid var(--glass-edge);
     border-radius: var(--r-lg) var(--r-lg) 0 0;
     box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.55);
-    animation: phone-sheet-rise 0.26s cubic-bezier(0.2, 0.9, 0.25, 1);
-    transition: transform 0.2s ease-out;
+    will-change: transform;
+    transform: translate3d(0, 0, 0);
+    transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.25, 1);
+    @starting-style { transform: translate3d(0, 100%, 0); }
+  }
+  .phone-sheet:not([hidden])[data-closing] {
+    pointer-events: none;
+    transform: translate3d(0, 100%, 0);
   }
   .phone-sheet.dragging { transition: none; }
-  @keyframes phone-sheet-rise { from { transform: translateY(100%); } }
   @keyframes phone-fade { from { opacity: 0; } }
   .phone-sheet-head {
     flex: none;

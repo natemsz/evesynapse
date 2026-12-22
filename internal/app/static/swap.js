@@ -583,6 +583,11 @@
           autorefresh: !!(body && body.getAttribute("data-autorefresh"))
         });
         if (reason) return { reason: reason };
+        // The style was switched in another tab: the page and this
+        // shell are drawn for different sheets, so load it whole.
+        if (doc.documentElement.getAttribute("data-style") !== document.documentElement.getAttribute("data-style")) {
+          return { reason: "style changed" };
+        }
         var titleEl = doc.querySelector("title");
         return {
           main: next.innerHTML,

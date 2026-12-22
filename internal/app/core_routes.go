@@ -201,6 +201,7 @@ func (app *Application) mountAccountRoutes(r chi.Router) {
 	r.With(app.requireAuth).Get("/settings", app.handleSettings)
 	r.With(app.requireAuth).Get("/status/freshness", app.handleStatusFreshness)
 	r.With(app.requireAuth).Post("/settings/theme", app.handleSettingsThemeSave)
+	r.With(app.requireAuth).Post("/settings/style", app.handleSettingsStyleSave)
 	r.With(app.requireAuth).Post("/settings/visualizations", app.handleSettingsVisualizationsSave)
 	r.With(app.requireAuth).Post("/settings/fitting", app.handleSettingsFittingSave)
 	r.With(app.requireAuth).Post("/settings/api-keys", app.handleAPIKeyCreate)

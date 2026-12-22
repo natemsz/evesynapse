@@ -307,11 +307,17 @@
     }
   }
   tabs.forEach(function (t) {
-    t.addEventListener("click", function () {
+    t.addEventListener("click", function (e) {
+      // The new style's tabs submit when scripts are off.
+      e.preventDefault();
       var name = t.getAttribute("data-drawer-tab");
       var isOpen = panels[name] && !panels[name].hidden;
       openDrawer(isOpen ? "" : name);
     });
+  });
+  // A button that opens the phone's filter sheet at one drawer.
+  document.querySelectorAll("[data-drawer-go]").forEach(function (b) {
+    b.addEventListener("click", function () { openDrawer(b.getAttribute("data-drawer-go")); });
   });
   // Seed the spec field from the server-rendered open drawer.
   (function () {
@@ -1224,7 +1230,8 @@
     }
     markUnseen(body);
     if (liveSource) return;
-    liveSource = window.esLive.stream("/contracts/search/stream", document.querySelector("[data-live-pill]"), {
+    // The new style's rows come from a stream of their own.
+    liveSource = window.esLive.stream(body.getAttribute("data-cs-live-rows") || "/contracts/search/stream", document.querySelector("[data-live-pill]"), {
       contracts: applyLiveRows
     });
   }

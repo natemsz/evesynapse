@@ -268,7 +268,7 @@ var (
 // pageSharedTemplates are the files every full page is parsed with:
 // the layout and the partials any page may use. One list, so that
 // nothing else parsing a page into the same cache can leave one out.
-var pageSharedTemplates = []string{"templates/base.html", "templates/wordmark.html", "templates/notifybell.html", "templates/balancechart.html", "templates/walletflow.html", "templates/charselector.html", "templates/fitbrowser.html", "templates/fit_workbench.html", "templates/locked.html", "templates/sectiontabs.html", "templates/historysection.html", "templates/abyssalhowto.html", "templates/contractcards.html", "templates/contractlist.html", "templates/reportcard.html", "templates/mapview.html", "templates/themepicker.html", "templates/noticebanners.html", "templates/yourorders.html", "templates/reqicons.html", "templates/itemsheet.html", "templates/item_components.html", "templates/sharecard.html", "templates/fleetboard.html", "templates/fleetparts.html", "templates/pager.html", "templates/sectorheat.html", "templates/reactions_parts.html", "templates/chain_map.html", "templates/market_controls.html", "templates/place_parts.html", "templates/framework_parts.html"}
+var pageSharedTemplates = []string{"templates/base.html", "templates/wordmark.html", "templates/notifybell.html", "templates/balancechart.html", "templates/walletflow.html", "templates/charselector.html", "templates/fitbrowser.html", "templates/fit_workbench.html", "templates/locked.html", "templates/sectiontabs.html", "templates/historysection.html", "templates/abyssalhowto.html", "templates/contractcards.html", "templates/contractlist.html", "templates/reportcard.html", "templates/mapview.html", "templates/themepicker.html", "templates/noticebanners.html", "templates/yourorders.html", "templates/reqicons.html", "templates/itemsheet.html", "templates/item_components.html", "templates/sharecard.html", "templates/fleetboard.html", "templates/fleetparts.html", "templates/pager.html", "templates/sectorheat.html", "templates/reactions_parts.html", "templates/chain_map.html", "templates/market_controls.html", "templates/place_parts.html", "templates/framework_parts.html", "templates/style_parts.html"}
 
 // parsedTemplate returns the cached set for page, parsing it (with
 // the shared files first) the first time it is asked for.
@@ -419,6 +419,8 @@ func (app *Application) fillShell(ctx context.Context, shell *module.ShellData, 
 			shell.NotifyPrompt = app.notifyPromptFor(ctx, userID)
 		}
 	}
+	// After the notification card, which goes first when both are due.
+	app.applyStyle(ctx, shell, page, shellConfigs)
 	if shell.LoggedIn {
 		shell.NotifyPoll = app.cfg.notifyPoll
 	}
@@ -477,17 +479,21 @@ func (app *Application) applyAccountTheme(ctx context.Context, shell *module.She
 }
 
 func (app *Application) render(ctx context.Context, w http.ResponseWriter, status int, page string, data any) {
+	file := page
 	switch d := data.(type) {
 	case pageData:
 		app.fillShell(ctx, &d.ShellData, page)
+		file = styledTemplate(page, d.StyleNew)
 		data = d
 	case *pageData:
 		app.fillShell(ctx, &d.ShellData, page)
+		file = styledTemplate(page, d.StyleNew)
 	case shellProvider:
 		app.fillShell(ctx, d.Shell(), page)
+		file = styledTemplate(page, d.Shell().StyleNew)
 	}
 
-	ts, err := parsedTemplate(&pageTemplates, "base", page, pageTemplateFiles(page)...)
+	ts, err := parsedTemplate(&pageTemplates, "base", file, pageTemplateFiles(page)...)
 	if err != nil {
 		logging.Errorf("parse template %s: %v", page, err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)

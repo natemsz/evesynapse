@@ -1,0 +1,18 @@
+{{/* The new style's two controls (ui_style.go): the offer at the top of
+     a page, shown once per account, and the row in Settings, Interface.
+     Both post to /settings/style and come back in the chosen style. */}}
+{{define "style-offer"}}<aside class="style-offer" aria-label="New style">
+  <p><strong>There is a new style to try.</strong> Five pages have a new layout and the rest get new colors. You can switch back at any time in Settings, under Interface.</p>
+  <form method="post" action="/settings/style">
+    <button type="submit" class="btn" name="style" value="new">Try the new style</button>
+    <button type="submit" class="btn btn-quiet" name="style" value="">Not now</button>
+  </form>
+</aside>{{end}}
+
+{{define "style-setting"}}<p class="scheme-group-label">Style</p>
+  <form method="post" action="/settings/style" class="scheme-row style-row">
+    <div class="scheme-meta"><div class="scheme-name">New style</div><div class="scheme-sub">A new layout for Public contracts, My Jobs, My Orders, Faction Warfare and Corporation Overview, and new colors on every page. It is still being worked on.</div></div>
+    <div class="tier-seg" role="group" aria-label="New style">
+      <button type="submit" name="style" value=""{{if not .StyleNew}} class="on"{{end}} aria-pressed="{{if .StyleNew}}false{{else}}true{{end}}">Off</button><button type="submit" name="style" value="new"{{if .StyleNew}} class="on"{{end}} aria-pressed="{{if .StyleNew}}true{{else}}false{{end}}">On</button>
+    </div>
+  </form>{{end}}

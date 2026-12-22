@@ -201,6 +201,9 @@ type jobsView struct {
 	Depth      int
 	Insp       *jobInspector
 	Any        bool // any jobs at all in scope, before the filters
+	// Board is the new style's view of the open jobs; nil in the
+	// standard style.
+	Board *jobBoard
 }
 
 type jobsQuery struct {
@@ -209,6 +212,7 @@ type jobsQuery struct {
 	state    string
 	facility int64
 	job      int64
+	span     string // the new style's board, jobSpans
 }
 
 func (q jobsQuery) href(mut map[string]string) string {
@@ -226,6 +230,7 @@ func (q jobsQuery) href(mut map[string]string) string {
 	if q.job != 0 {
 		v.Set("job", strconv.FormatInt(q.job, 10))
 	}
+	v.Set("span", q.span)
 	for k, val := range mut {
 		v.Set(k, val)
 	}
@@ -239,14 +244,16 @@ type scopedJob struct {
 }
 
 // buildJobsView reads the jobs and skills of every character in
-// scope (one stored snapshot each) and shapes the page.
-func (app *Application) buildJobsView(ctx context.Context, r *http.Request, characters []db.Character) *jobsView {
+// scope (one stored snapshot each) and shapes the page. boarded lays
+// the open jobs out for the new style instead of the inspector.
+func (app *Application) buildJobsView(ctx context.Context, r *http.Request, characters []db.Character, boarded bool) *jobsView {
 	q := r.URL.Query()
 	jq := jobsQuery{scope: parseCharScope(q.Get("scope"), characters)}
 	jq.activity = q.Get("activity")
 	jq.state = q.Get("state")
 	jq.facility, _ = strconv.ParseInt(q.Get("facility"), 10, 64)
 	jq.job, _ = strconv.ParseInt(q.Get("job"), 10, 64)
+	jq.span = jobSpanKey(q.Get("span"))
 
 	view := &jobsView{}
 	view.Selector = buildScopeSelector(characters, jq.scope, func(scope string) string {
@@ -514,6 +521,17 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 	view.ListTitle = "Jobs"
 	if f := byFac[jq.facility]; f != nil && jq.facility != 0 {
 		view.ListTitle = "Jobs at " + f.Title
+	}
+
+	if boarded {
+		at := make([]scopedJob, 0, len(all))
+		for _, j := range all {
+			if inFacility(j) {
+				at = append(at, j)
+			}
+		}
+		view.Board = app.buildJobBoard(ctx, jq, at, scoped, slotMax, slotKnown, stateText, now)
+		return view
 	}
 
 	// The inspector.

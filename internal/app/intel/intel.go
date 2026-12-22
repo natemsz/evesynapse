@@ -399,6 +399,8 @@ const maxFWSystemsShown = 50
 // fwFactionCard is one faction's summary card on the FW page, joined
 // from /fw/stats/ and the factions snapshot names.
 type fwFactionCard struct {
+	ID               int64
+	Class            string // its color class (fw_front.go)
 	Name             string
 	Systems          string // systems controlled
 	SystemsShare     int    // share of every militia-held system, 0..100 (the card's meter)
@@ -424,6 +426,9 @@ type fwSystemRow struct {
 	SecKnown bool
 	SecText  string
 	SecTier  int
+	// Who holds it, and the militia fighting for it (fw_front.go).
+	OccupierID, OwnerID, AttackerID int64
+	Attacker, AttackerClass         string
 }
 
 // fwView is the Faction Warfare page body.
@@ -436,6 +441,12 @@ type fwView struct {
 	// Close counts the shown systems at 75% contested or more;
 	// Vulnerable those at or past the flip threshold.
 	Close, Vulnerable int
+	// The new style's shape of the same figures (fw_front.go), and
+	// which way its table is ordered (order=region).
+	Fronts    []fwFront
+	Others    []fwFactionCard
+	ByContest []fwSystemRow
+	ByRegion  bool
 }
 
 // handleFW renders the Faction Warfare page: faction summary cards from
@@ -478,6 +489,8 @@ func handleFW(deps module.Deps) http.HandlerFunc {
 					share = int((int64(s.SystemsControlled)*100 + held/2) / held)
 				}
 				view.Factions = append(view.Factions, fwFactionCard{
+					ID:               s.FactionID,
+					Class:            fwClass(s.FactionID),
 					Name:             factionDisplay(factions, s.FactionID),
 					Systems:          esi.FormatInt(s.SystemsControlled),
 					SystemsShare:     share,
@@ -495,11 +508,13 @@ func handleFW(deps module.Deps) http.HandlerFunc {
 			rows := make([]fwSystemRow, 0, len(systems))
 			for _, sys := range systems {
 				rows = append(rows, fwSystemRow{
-					System:   deps.SystemRef(ctx, sys.SolarSystemID),
-					Occupier: factionDisplay(factions, sys.OccupierFactionID),
-					Owner:    factionDisplay(factions, sys.OwnerFactionID),
-					State:    humanizeState(deps, sys.Contested),
-					Percent:  contestedPercent(sys),
+					System:     deps.SystemRef(ctx, sys.SolarSystemID),
+					Occupier:   factionDisplay(factions, sys.OccupierFactionID),
+					OccupierID: sys.OccupierFactionID,
+					Owner:      factionDisplay(factions, sys.OwnerFactionID),
+					OwnerID:    sys.OwnerFactionID,
+					State:      humanizeState(deps, sys.Contested),
+					Percent:    contestedPercent(sys),
 				})
 			}
 			// Highest contested first; the state-only rows (no live
@@ -542,6 +557,8 @@ func handleFW(deps module.Deps) http.HandlerFunc {
 			})
 			view.Systems = rows
 		}
+		view.ByRegion = r.URL.Query().Get("order") == "region"
+		view.shapeFronts(stats, factions)
 
 		deps.Render(ctx, w, http.StatusOK, "intel_fw.html", &data)
 	}

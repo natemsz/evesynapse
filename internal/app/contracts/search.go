@@ -809,6 +809,8 @@ type searchRow struct {
 	ExpiresText         string
 	IssuedAgo           string
 	CopyText            string // the EVE Notepad contract link
+	// Lead is the contents as the new style's row shows them.
+	Lead *rowLead
 }
 
 type regionOption struct {
@@ -980,6 +982,9 @@ type searchView struct {
 	AbCount      int
 	CourierCount int
 	OpenDrawer   string // "", "blueprints", "abyssal", "couriers"
+	// SpecAsked: the address names the drawer, so the reader had it
+	// open; false when it only opened for the filters it holds.
+	SpecAsked bool
 	// Sortable column headers: each header links at the
 	// current search (page reset) under its own next sort
 	// key, and carries the chevron its state shows -- the
@@ -1468,7 +1473,7 @@ func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Va
 	// active filters.
 	switch q.Get("spec") {
 	case "blueprints", "abyssal", "couriers":
-		view.OpenDrawer = q.Get("spec")
+		view.OpenDrawer, view.SpecAsked = q.Get("spec"), true
 	default:
 		switch {
 		case view.BPCount > 0:
@@ -1509,6 +1514,7 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 		Location:    app.deps.LinkPlaceMemo(ctx, memo, row.StartLocationID, app.deps.EconLocationTitle(ctx, row.StartLocationID)),
 		ExpiresText: expiryText(row.DateExpired, now),
 		IssuedAgo:   app.deps.AgeText(row.DateIssued),
+		Lead:        app.leadFor(ctx, memo, row, items, names),
 	}
 	// The security pill reads the location's system: the
 	// place ref carries it directly for system locations;
@@ -1696,6 +1702,9 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 			} else {
 				cost += wantValue
 			}
+		}
+		if !out.Courier && costKnown && row.PricedLines > 0 {
+			out.Lead.noteSpread(cost, offered, row.Type == "item_exchange" && wanted > 0)
 		}
 		if !out.Courier && costKnown && offered > cost {
 			out.Spread = "+" + formatShortISK(offered-cost)

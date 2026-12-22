@@ -1,0 +1,79 @@
+{{define "title"}}Faction Warfare{{end}}
+{{define "pagetitle"}}<h1><span class="gt">Faction Warfare</span></h1>{{end}}
+{{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
+{{define "fw-logo"}}<img class="fw-logo" src="https://images.evetech.net/corporations/{{.}}/logo?size=64" alt="" width="20" height="20" loading="lazy">{{end}}
+{{define "content"}}
+{{/* Faction Warfare in the new style (ui_style.go, intel/fw_front.go):
+     the two fronts, militia against militia, with the systems closest
+     to flipping; then the whole front, by contest or by region. */}}
+<div class="l-page iw">
+{{if .Error}}<p class="err">{{.Error}}</p>{{end}}
+
+{{with .IntelFW}}
+  {{if .Warming}}
+  <div class="l-panel"><p class="iw-note">Not loaded yet. The public faction-warfare data is fetched on a regular cycle{{if $.IsAdmin}}; progress is on the <a href="/admin/sync/">Sync page</a>{{end}}.</p></div>
+  {{else}}
+  {{if .Fronts}}
+  <div class="fw-fronts">
+    {{range .Fronts}}
+    <article class="l-panel fw-front {{.Left.Class}}-{{.Right.Class}}" aria-label="{{.Left.Name}} against {{.Right.Name}}">
+      <div class="fw-vs">
+        <div class="fw-side {{.Left.Class}}"><img src="https://images.evetech.net/corporations/{{.Left.ID}}/logo?size=128" alt="" width="64" height="64"><div><h2 class="nx-asis">{{.Left.Name}}</h2><p><b>{{.Left.Systems}}</b> systems held</p><p class="nx-sub">{{.Left.SystemsShare}}% of the front</p></div></div>
+        <div class="fw-side right {{.Right.Class}}"><img src="https://images.evetech.net/corporations/{{.Right.ID}}/logo?size=128" alt="" width="64" height="64"><div><h2 class="nx-asis">{{.Right.Name}}</h2><p><b>{{.Right.Systems}}</b> systems held</p><p class="nx-sub">{{.Right.SystemsShare}}% of the front</p></div></div>
+        <div class="fw-split" aria-hidden="true"><i class="{{.Left.Class}} {{geo "w" .LeftShare}}"></i><i class="{{.Right.Class}} {{geo "w" .RightShare}}"></i></div>
+      </div>
+      {{$l := .Left}}{{$r := .Right}}
+      <table class="fw-figs" data-nosort data-cards="off"><thead class="fw-sr"><tr><th>{{$l.Name}}</th><th>Figure</th><th>{{$r.Name}}</th></tr></thead><tbody>
+        {{range .Figures}}<tr><td class="{{$l.Class}}"><span>{{.Left}}</span><i class="fw-bar"><i class="{{geo "w" .LPct}}"></i></i></td><th scope="row">{{.Label}}</th><td class="right {{$r.Class}}"><i class="fw-bar"><i class="{{geo "w" .RPct}}"></i></i><span>{{.Right}}</span></td></tr>{{end}}
+      </tbody></table>
+      {{if .Hot}}<h3>Closest to flipping</h3>
+      <ul class="fw-hot">{{range .Hot}}<li class="{{.AttackerClass}}">
+        <span class="fw-sys">{{placeLink .System}}{{if .SecKnown}} <span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span>{{end}} <span class="nx-sub">{{.Region}}</span></span>
+        <span class="fw-by">{{template "fw-logo" .AttackerID}}<span class="nx-sub">{{.Attacker}} attacking</span></span>
+        <span class="fw-pct"><b>{{.Percent}}%</b><i class="fw-bar"><i class="{{geo "w" .Percent}}"></i></i></span>
+      </li>{{end}}</ul>{{end}}
+    </article>
+    {{end}}
+  </div>
+  {{end}}
+
+  {{if .Others}}
+  <section class="l-panel fw-others" aria-label="Other factions">
+    {{range .Others}}
+    <article><h3 class="nx-asis"><img src="https://images.evetech.net/corporations/{{.ID}}/logo?size=64" alt="" width="36" height="36" loading="lazy">{{.Name}}</h3>
+      <dl><div><dt class="nx-l">Systems held</dt><dd>{{.Systems}} <small>{{.SystemsShare}}% of the front</small></dd></div><div><dt class="nx-l">Pilots</dt><dd>{{.Pilots}}</dd></div><div><dt class="nx-l">Kills yesterday</dt><dd>{{.KillsYesterday}} <small>{{.KillsLastWeek}} in 7 days</small></dd></div><div><dt class="nx-l">Victory points yesterday</dt><dd>{{.VictoryYesterday}} <small>{{.VictoryLastWeek}} in 7 days</small></dd></div></dl></article>
+    {{end}}
+  </section>
+  {{end}}
+
+  {{if .Systems}}{{$rows := .ByContest}}{{if .ByRegion}}{{$rows = .Systems}}{{end}}
+  <section class="l-panel iw-front fw-all">
+    <div class="iw-bar">
+      <h2>Contested systems</h2>
+      <nav class="l-seg" aria-label="Order"><a href="/intel/fw/"{{if not .ByRegion}} class="on" aria-current="true"{{end}}>By contest</a><a href="/intel/fw/?order=region"{{if .ByRegion}} class="on" aria-current="true"{{end}}>By region</a></nav>
+      <span class="iw-dim">{{if .Vulnerable}}<b class="iw-hot">{{.Vulnerable}}</b> vulnerable, {{end}}{{if .Close}}<b class="iw-warm">{{.Close}}</b> at 75% or more, {{end}}{{len .Systems}} shown</span>
+      <input class="iw-filter" type="search" placeholder="Filter by system, region or faction" aria-label="Filter contested systems" data-table-filter="iw-front-t" data-row-class="iw-row">
+    </div>
+    <table id="iw-front-t" data-cards="off">
+      <thead><tr><th>System</th><th class="fw-reg">Region</th><th class="fw-occ">Occupier</th><th class="fw-own">Owner</th><th>Contested</th></tr></thead>
+      <tbody>
+      {{range $rows}}
+        <tr class="iw-row{{if .Tone}} iw-{{.Tone}}{{end}} {{.AttackerClass}}" data-search="{{.System.Name}} {{.Region}} {{.Occupier}} {{.Owner}} {{.State}}">
+          <td>{{placeLink .System}}{{if .SecKnown}} <span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span>{{end}}<span class="nx-sub fw-narrow">{{.Region}}</span></td>
+          <td class="fw-reg">{{if .Region}}{{.Region}}{{else}}—{{end}}</td>
+          <td class="fw-occ">{{template "fw-logo" .OccupierID}}{{.Occupier}}{{if ne .OwnerID .OccupierID}}<span class="nx-sub fw-narrow">owned by {{.Owner}}</span>{{end}}</td>
+          <td class="fw-own{{if eq .OwnerID .OccupierID}} same{{end}}">{{template "fw-logo" .OwnerID}}{{.Owner}}</td>
+          <td class="iw-contest" data-sort="{{.Percent}}">{{if ge .Percent 0}}<span class="iw-contest-v">{{.Percent}}%</span><i class="fw-bar"><i class="{{geo "w" .Percent}}"></i></i>{{else}}<span class="iw-dim">{{.State}}</span>{{end}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    <p class="nx-note">Contested is victory points against the flip threshold, the same figure the game shows. The bar is in the attacker's color. A system at 100% is vulnerable and flips when the militia takes its infrastructure hub.{{if gt .Total (len .Systems)}} Showing the {{len .Systems}} most contested of {{.Total}} front-line systems.{{end}}</p>
+  </section>
+  {{end}}
+  {{end}}
+{{else}}
+  <div class="l-panel"><p class="iw-note">No intel to show yet.</p></div>
+{{end}}
+</div>
+{{end}}

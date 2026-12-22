@@ -159,11 +159,11 @@ tbody tr.order-beaten { --row-edge: var(--danger); --row-edge-w: 3px; }
   & .fo-heat.very-hot::before { background: var(--bad); }
   & .fo-trend polyline { stroke: var(--data); }
   & .fo-open tbody tr.order-beaten { --row-edge: var(--bad); --row-edge-w: 3px; }
-  & .tw .fo-open:not(.cards-on) tbody tr.order-beaten > td:nth-child(n) { background: color-mix(in srgb, var(--bad) 9%, var(--surface-inset)); }
+  & .tw .fo-open:not(.is-narrow) tbody tr.order-beaten > td:nth-child(n) { background: color-mix(in srgb, var(--bad) 9%, var(--surface-inset)); }
   & .fo-open :is(.fo-when, .fo-sub) { white-space: nowrap; }
-  & .tw .fo-table.cards-on tbody tr.order-beaten > td:nth-child(n) { background: none; box-shadow: none; }
+  & .tw .fo-table.is-narrow tbody tr.order-beaten > td:nth-child(n) { background: none; box-shadow: none; }
 }
-#main-content .fo-lists .l-cards.cards-on > tbody > tr.order-beaten {
+#main-content .fo-lists [data-narrow="cards"].is-narrow > tbody > tr.order-beaten {
   box-shadow: inset 3px 0 var(--bad); padding-left: .8rem;
 }
 @container page (max-width: 72rem) {

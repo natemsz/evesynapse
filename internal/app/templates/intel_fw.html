@@ -23,7 +23,7 @@
         <div class="fw-split" aria-hidden="true"><i class="{{.Left.Class}} {{geo "w" .LeftShare}}"></i><i class="{{.Right.Class}} {{geo "w" .RightShare}}"></i></div>
       </div>
       {{$l := .Left}}{{$r := .Right}}
-      <table class="fw-figs" data-nosort data-cards="off"><thead class="fw-sr"><tr><th>{{$l.Name}}</th><th>Figure</th><th>{{$r.Name}}</th></tr></thead><tbody>
+      <table class="fw-figs" data-nosort data-narrow="scroll"><thead class="fw-sr"><tr><th>{{$l.Name}}</th><th>Figure</th><th>{{$r.Name}}</th></tr></thead><tbody>
         {{range .Figures}}<tr><td class="{{$l.Class}}"><span>{{.Left}}</span><i class="l-bar"><i class="{{geo "w" .LPct}}"></i></i></td><th scope="row">{{.Label}}</th><td class="right {{$r.Class}}"><i class="l-bar"><i class="{{geo "w" .RPct}}"></i></i><span>{{.Right}}</span></td></tr>{{end}}
       </tbody></table>
       {{if .Hot}}<h3>Closest to flipping</h3>
@@ -54,7 +54,7 @@
       <span class="iw-dim">{{if .Vulnerable}}<b class="iw-hot">{{.Vulnerable}}</b> vulnerable, {{end}}{{if .Close}}<b class="iw-warm">{{.Close}}</b> at 75% or more, {{end}}{{len .Systems}} shown</span>
       <input class="iw-filter" type="search" placeholder="Filter by system, region or faction" aria-label="Filter contested systems" data-table-filter="iw-front-t" data-row-class="iw-row">
     </div>
-    <table id="iw-front-t" data-cards="off">
+    <table id="iw-front-t" data-narrow="scroll">
       <thead><tr><th>System</th><th class="fw-reg">Region</th><th class="fw-occ">Occupier</th><th class="fw-own">Owner</th><th class="fw-own">Attacker</th><th>Contested</th></tr></thead>
       <tbody>
       {{range $rows}}

@@ -1175,7 +1175,7 @@ tbody tr:is(:hover, :focus-within) > :is(td, th) { background: var(--row-hover);
    travel and the pinned-column rule cannot hold its label in view.
    The label pins inside the cell instead and rides the scroll. */
 .bp-cat-header td strong { position: sticky; left: 0.6rem; display: inline-block; }
-.cards-on .bp-cat-header td strong { position: static; }
+.is-narrow .bp-cat-header td strong { position: static; }
 
 /* Live table filter (app.js): a search box over a table, with a
    suggestion list drawn from the table's own values. */
@@ -2048,9 +2048,9 @@ body.resize-active { user-select: none; -webkit-user-select: none; cursor: nwse-
 @media (prefers-reduced-motion: reduce) {
   .grid.home-grid > .drag-placeholder::after { animation: none; opacity: 0.6; }
 }
-/* Columns a narrow module has no room for (marked .opt, .opt2):
+/* Columns a narrow module has no room for (marked [data-col="extra"], .opt2):
    widening the module brings them back. */
-@container (max-width: 34rem) { .card .opt { display: none; } }
+@container (max-width: 34rem) { .card [data-col="extra"] { display: none; } }
 @container (max-width: 24rem) { .card .opt2 { display: none; } }
 /* A finish time: the date with its countdown in brackets; a narrow
    module shows the countdown alone (the date on hover), so the column
@@ -2177,7 +2177,7 @@ td.pos, .pos { color: var(--v-good, #28c76f); }
    row shows the line in a column of its own, and a hover only once
    the table reads as cards and drops that column (app.js agrees). */
 .spark-hover[data-spark-fallback] { border-bottom: 0; cursor: inherit; }
-table.cards-on .spark-hover[data-spark-fallback] { border-bottom: 1px dotted var(--muted); cursor: help; }
+table.is-narrow .spark-hover[data-spark-fallback] { border-bottom: 1px dotted var(--muted); cursor: help; }
 .spark-pop { display: none; }
 /* A noted price (priceNoted, sparkline.go): the engine's note on why the
    price is what it is, one small glyph after the figure, the words in the
@@ -4601,10 +4601,10 @@ table.stat-table td { vertical-align: top; }
 html:not(.js) .tw.notify-settings-wrap { overflow-x: auto; }
 .tw table.notify-settings { width: 100%; }
 table.notify-settings td { vertical-align: middle; white-space: normal; }
-table.notify-settings.cards-on .notify-minutes,
-table.notify-settings.cards-on .notify-extra { display: block; margin-top: 0.35rem; white-space: normal; }
-table.notify-settings.cards-on .notify-extra small { display: block; margin-top: 0.3rem; }
-table.notify-settings.cards-on .checkselector { max-width: none; min-width: 0; }
+table.notify-settings.is-narrow .notify-minutes,
+table.notify-settings.is-narrow .notify-extra { display: block; margin-top: 0.35rem; white-space: normal; }
+table.notify-settings.is-narrow .notify-extra small { display: block; margin-top: 0.3rem; }
+table.notify-settings.is-narrow .checkselector { max-width: none; min-width: 0; }
 /* The settings form saves everything above it, so its Save closes the
    form from the right end of its row. */
 .notify-save { justify-content: flex-end; }
@@ -4627,9 +4627,9 @@ html:not(.js) .checkselector .charselector-dropdown[hidden] {
    bottom sheet: the cell spans the card, the text field gives way to
    a full-width row that opens the sheet, and the sheet lists one tall
    row per character with its tick box at the right edge. */
-table.notify-settings.cards-on td:has(> .checkselector) { grid-column: 1 / -1; }
+table.notify-settings.is-narrow td:has(> .checkselector) { grid-column: 1 / -1; }
 /* "Show as a card" and "No card" name their column already. */
-#main-content table.notify-settings.cards-on > tbody > tr > td.notify-card[data-label]::before { display: none; }
+#main-content table.notify-settings.is-narrow > tbody > tr > td.notify-card[data-label]::before { display: none; }
 .checkselector:has(> .checkselector-sheet.as-sheet) > .charselector-input { display: none; }
 .checkselector:has(> .checkselector-sheet.as-sheet)::after { display: none; }
 .checkselector-open {
@@ -5602,7 +5602,7 @@ html[data-vision="blueyellow"] .pip-t2 { background: #6b5280; color: #f5ecff; }
 .chars-table form { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
 .chars-table form input[name="tags"] { flex: 1 1 8rem; min-width: 0; width: auto; }
 .chars-table form .btn { flex: none; white-space: nowrap; }
-#main-content table.cards-on.chars-table > tbody > tr > td:has(> form) { grid-column: 1 / -1; }
+#main-content table.is-narrow.chars-table > tbody > tr > td:has(> form) { grid-column: 1 / -1; }
 
 /* Full screen boxes for the fitting editor and the map. Fixed in
    the author sheet, never borrowed from the popover or full screen

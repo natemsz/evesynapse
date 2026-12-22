@@ -13,7 +13,7 @@
 <section class="l-panel" id="audit">
 <form class="l-filterbar au-filters" method="get" action="/admin/audit/">
   {{template "filter-toggle" "audit-filters"}}
-  <div class="filter-fields" id="audit-filters" data-sheet data-sheet-title="Audit filters">
+  <div class="filter-fields" id="audit-filters" data-narrow="sheet" data-sheet-title="Audit filters">
   <label>Action <select name="action" data-autosubmit>{{range .Actions}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
   <label>Admin <select name="admin" data-autosubmit>{{range .Admins}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
   <label>From <input type="date" name="from" value="{{.From}}"></label>
@@ -25,8 +25,8 @@
 </form>
 {{if .Rows}}
 <div class="tw">
-<table class="stat-table l-cards">
-  <thead><tr><th>When</th><th class="card-title">Action</th><th>Target</th><th>Detail</th><th>Admin</th></tr></thead>
+<table class="stat-table" data-narrow="cards">
+  <thead><tr><th>When</th><th data-col="title">Action</th><th>Target</th><th>Detail</th><th>Admin</th></tr></thead>
   <tbody>
   {{range .Rows}}<tr><td>{{.At}}</td><td>{{.Action}}</td><td>{{.Target}}</td><td>{{.Detail}}</td><td>{{if .Character}}{{.Character}}, {{end}}<a href="/admin/accounts/?account={{.Account}}">account {{.Account}}</a></td></tr>
   {{end}}</tbody>

@@ -32,7 +32,7 @@
     <div class="lp-field region-pick"><span class="field-label">Sell in</span>{{template "regionselector" .Picker}}</div>
     <input type="hidden" name="region" value="{{.RegionID}}">
     {{template "filter-toggle" "lp-filters"}}
-    <div class="filter-fields" id="lp-filters" data-sheet data-sheet-title="Offer filters" data-sheet-count="{{len .Chips}}">
+    <div class="filter-fields" id="lp-filters" data-narrow="sheet" data-sheet-title="Offer filters" data-sheet-count="{{len .Chips}}">
       <label class="lp-field"><span>Sell by</span>
         <select name="side">
           <option value="sell"{{if not .Instant}} selected{{end}}>Listing a sell order</option>
@@ -84,13 +84,13 @@
   <div class="l-pane-bar">
     <h2 class="l-pane-title">Offers worth your LP <small>{{len .Rows}} shown</small></h2>
   </div>
-  {{if .Chips}}<div class="fchips l-chips l-swipe-row lp-chips market-chips" role="group" aria-label="Active filters">
+  {{if .Chips}}<div class="fchips l-chips lp-chips market-chips" data-narrow="swipe" role="group" aria-label="Active filters">
     {{range .Chips}}<a class="fchip lp-chip" href="{{.Href}}" aria-label="Reset {{.Label}}">{{.Label}} <span aria-hidden="true">&#10005;</span></a>{{end}}
   </div>{{end}}
   {{if .Rows}}
   <div class="tw">
-  <table class="lp-table l-cards market-cards">
-    <thead><tr><th class="card-title">Item</th><th>Store</th><th class="mt-num">Qty</th><th class="mt-num">LP</th><th class="mt-num">ISK</th><th class="opt">Also needs</th><th class="mt-num">Worth</th><th class="mt-num">ISK per LP</th><th class="mt-num">Sold per day</th></tr></thead>
+  <table class="lp-table" data-narrow="cards">
+    <thead><tr><th data-col="title">Item</th><th>Store</th><th class="mt-num">Qty</th><th class="mt-num">LP</th><th class="mt-num">ISK</th><th data-col="extra">Also needs</th><th class="mt-num">Worth</th><th class="mt-num">ISK per LP</th><th class="mt-num">Sold per day</th></tr></thead>
     <tbody>
     {{range .Rows}}
       <tr{{if .On}} class="yours"{{end}} data-row-sel data-sel="{{.Href}}">

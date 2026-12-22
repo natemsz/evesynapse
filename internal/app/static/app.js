@@ -1054,7 +1054,7 @@
   initPhoneBar();
 
   // --- Phone sheets ---------------------------------------------
-  // A block marked data-sheet renders inline everywhere except the
+  // A block marked data-narrow="sheet" renders inline everywhere except the
   // phone band, where it becomes a bottom sheet: hidden in the page
   // flow, raised over a backdrop by any button carrying
   // data-sheet-open="<its id>" (rendered hidden; shown here only in
@@ -1254,7 +1254,7 @@
 
   function layoutPhoneSheets(root) {
     var on = !!(sheetQuery && sheetQuery.matches);
-    var sheets = (root || document).querySelectorAll("[data-sheet]"), i, j;
+    var sheets = (root || document).querySelectorAll('[data-narrow="sheet"]'), i, j;
     for (i = 0; i < sheets.length; i++) {
       var sheet = sheets[i];
       var head = sheet.querySelector(":scope > .sheet-head");
@@ -4476,14 +4476,14 @@
   // own header row (copied onto the cells as data-label), so no
   // template carries a second copy of them. The switch is
   // measured, like the tab strips: a table whose columns fit the
-  // screen stays a table. data-cards="on" on a table forces
-  // cards, data-cards="off" keeps the sideways scroll (an order
-  // book, a calendar: grids whose point is comparing columns).
+  // screen stays a table. data-narrow on the table picks what it
+  // becomes once they do not: "list" (the default), "cards", "rows",
+  // "strip", or "scroll" to stay a table that scrolls sideways (an
+  // order book, a calendar: grids whose point is comparing columns).
+  // While it is in that form the table carries .is-narrow.
   // Sortable tables keep their sort: the hidden header row is
   // driven from a compact Sort picker above the cards, which
-  // uses the same sort as a header click. A header cell marked .opt (the
-  // site's low-priority column mark, as in the home modules)
-  // keeps its column off the cards. The fit is re-measured
+  // uses the same sort as a header click. The fit is re-measured
   // whenever a table's box changes width (the window, the
   // sidebar opening or closing, a pane appearing beside it), so a
   // table is a table exactly while its columns fit. Without JS
@@ -4521,15 +4521,13 @@
   function labelCardCells(table) {
     var head = table.tHead && table.tHead.rows.length ? table.tHead.rows[table.tHead.rows.length - 1] : null;
     if (!head) return false;
-    var texts = [], spans = [], opts = [], titles = [], figures = [], i, r, c;
+    var texts = [], spans = [], jobs = [], i, r, c;
     for (i = 0; i < head.cells.length; i++) {
       texts.push(head.cells[i].textContent.trim());
       spans.push(head.cells[i].colSpan);
-      opts.push(head.cells[i].classList.contains("opt") ? "1" : "");
-      titles.push(head.cells[i].classList.contains("card-title") ? "1" : "");
-      figures.push(head.cells[i].classList.contains("card-figure") ? "1" : "");
+      jobs.push(head.cells[i].getAttribute("data-col") || "");
     }
-    var labels = cardLabels(texts, spans), optional = cardLabels(opts, spans), titled = cardLabels(titles, spans), figured = cardLabels(figures, spans);
+    var labels = cardLabels(texts, spans), cols = cardLabels(jobs, spans);
     // A footer (a Total row) becomes a card like the body rows.
     var groups = Array.prototype.slice.call(table.tBodies);
     if (table.tFoot) groups.push(table.tFoot);
@@ -4540,23 +4538,21 @@
         for (c = 0; c < rows[i].cells.length; c++) {
           var cell = rows[i].cells[c];
           var ctl = cell.colSpan === 1 && isControlCell(cell);
-          cell.classList.toggle("card-ctl", ctl);
+          // The column's job, from its header's data-col: "title" heads
+          // the row, "figure" is its headline number at the right edge,
+          // "extra" stays off the narrow form. Otherwise a cell of nothing but
+          // controls is an action.
+          var col = cell.colSpan === 1 ? cols[idx] || "" : "";
+          if (ctl && col !== "title" && col !== "extra") col = "controls";
+          if (col) cell.setAttribute("data-col", col);
+          else if (cell.getAttribute("data-col") === "controls") cell.removeAttribute("data-col");
           // A cell with nothing in it (a row without the column's
           // control) is no figure: it stays off the card entirely.
-          cell.classList.toggle("card-blank", !ctl && !cell.textContent.trim() && !cell.querySelector("img, svg, input, select, button"));
-          var label = cell.colSpan === 1 && !ctl && !titled[idx] && !figured[idx] ? labels[idx] : "";
+          cell.toggleAttribute("data-blank", !ctl && !cell.textContent.trim() && !cell.querySelector("img, svg, input, select, button"));
+          var named = ctl || col === "title" || col === "figure";
+          var label = cell.colSpan === 1 && !named ? labels[idx] : "";
           if (label && cell.getAttribute("data-label") !== label) cell.setAttribute("data-label", label);
-          if (!label && (titled[idx] || figured[idx] || ctl)) cell.removeAttribute("data-label");
-          // A column the header marks .opt (the site's "first to
-          // go when narrow" mark) stays off the card.
-          if (optional[idx] && cell.colSpan === 1) cell.classList.add("opt");
-          // A column the header marks .card-title heads the card in
-          // place of the first cell, with no label of its own.
-          cell.classList.toggle("card-title", !!titled[idx] && cell.colSpan === 1);
-          // A column the header marks .card-figure is the card's
-          // headline figure: on the title's line, at its right edge,
-          // with no label of its own.
-          cell.classList.toggle("card-figure", !!figured[idx] && cell.colSpan === 1 && !ctl);
+          if (named) cell.removeAttribute("data-label");
           idx += cell.colSpan;
         }
       }
@@ -4616,22 +4612,19 @@
     var prevY = window.scrollY || 0;
     var measure = [];
     for (i = 0; i < tables.length; i++) {
-      var t = tables[i], mode = t.getAttribute("data-cards");
+      var t = tables[i];
       if (changedBoxes && !changedBoxes.has(t.parentNode)) continue;
-      if (!t.closest("#main-content") || !t.tHead || mode === "off") continue;
-      if (mode === "on") { measure.push([t, true]); continue; }
+      if (!t.closest("#main-content") || !t.tHead || t.getAttribute("data-narrow") === "scroll") continue;
       watchTableBox(t);
-      t.classList.remove("cards-on");
-      measure.push([t, null]);
+      t.classList.remove("is-narrow");
+      measure.push([t, false]);
     }
     // Read every width first, then write: one layout pass.
     for (i = 0; i < measure.length; i++) {
-      if (measure[i][1] === null) {
-        var box = measure[i][0].parentNode;
-        var w = box.clientWidth;
-        if (cardsWidths && box) cardsWidths.set(box, Math.round(w));
-        measure[i][1] = measure[i][0].scrollWidth > w + 1;
-      }
+      var box = measure[i][0].parentNode;
+      var w = box.clientWidth;
+      if (cardsWidths && box) cardsWidths.set(box, Math.round(w));
+      measure[i][1] = measure[i][0].scrollWidth > w + 1;
     }
     for (i = 0; i < measure.length; i++) {
       var table = measure[i][0];
@@ -4640,13 +4633,13 @@
         if (picker && picker.classList.contains("cards-sort")) picker.hidden = true;
         continue;
       }
-      table.classList.add("cards-on");
+      table.classList.add("is-narrow");
       var p = cardSortPicker(table);
       if (p) p.hidden = false;
     }
-    // Removing .cards-on above temporarily shortens the document during
+    // Removing .is-narrow above temporarily shortens the document during
     // measurement, which causes browsers to clamp window.scrollY upward;
-    // restore the reader's scroll position once .cards-on is back.
+    // restore the reader's scroll position once .is-narrow is back.
     if (prevY > 0 && typeof window.scrollTo === "function" && window.scrollY !== prevY) {
       window.scrollTo(prevX, prevY);
     }
@@ -5239,7 +5232,7 @@
 // box per character). The field shows the count and filters the list
 // as you type; the list stays open while boxes are ticked and closes
 // on a click elsewhere or Escape. On a phone the list is a bottom
-// sheet instead (the shared data-sheet mechanism, built by
+// sheet instead (the shared data-narrow="sheet" mechanism, built by
 // buildSheet for every picker): a full-width row carries the count
 // and opens it, and a long list gets a search field inside the
 // sheet. The boxes are ordinary form fields, so saving works the
@@ -5252,7 +5245,7 @@
 
   // The phone sheet parts, built once per picker so every picker
   // gets them: a row that carries the summary and opens the list,
-  // and the sheet itself (a data-sheet, titled from the picker's
+  // and the sheet itself (data-narrow="sheet", titled from the picker's
   // data-title) holding a search field, the list and Done. Off the
   // phone band the sheet is a plain wrapper and the row stays
   // hidden, so the picker looks and works as before.
@@ -5268,7 +5261,7 @@
     var sheet = document.createElement("div");
     sheet.className = "checkselector-sheet";
     sheet.id = id;
-    sheet.setAttribute("data-sheet", "");
+    sheet.setAttribute("data-narrow", "sheet");
     sheet.setAttribute("data-sheet-title", root.getAttribute("data-title") || "Characters");
     var find = document.createElement("input");
     find.type = "search";
@@ -6650,7 +6643,7 @@
   // table has dropped it (a table read as cards).
   function figOf(e) {
     var fig = e.target && e.target.closest ? e.target.closest(".spark-hover") : null;
-    if (fig && fig.hasAttribute("data-spark-fallback") && !fig.closest("table.cards-on")) return null;
+    if (fig && fig.hasAttribute("data-spark-fallback") && !fig.closest("table.is-narrow")) return null;
     return fig;
   }
   document.addEventListener("pointerdown", function (e) {

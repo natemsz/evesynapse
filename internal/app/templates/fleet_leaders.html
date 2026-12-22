@@ -27,8 +27,8 @@
   </ol>
   {{range .Rows}}{{if and .Yours (gt .Place 3)}}<p class="fl-you-rank">Your place: {{.Place}}, {{.Name}} with {{.Points}} points.</p>{{end}}{{end}}
   <div class="tw" tabindex="0" role="region" aria-labelledby="fl-board-title">
-  <table class="l-cards">
-    <thead><tr><th class="card-title">{{if .GroupBoard}}Group{{else}}Pilot{{end}}</th><th class="num">Fleets</th><th class="num">Kills</th><th class="num">Deaths</th><th class="num">ISK destroyed</th><th class="num card-figure">Points</th></tr></thead>
+  <table data-narrow="cards">
+    <thead><tr><th data-col="title">{{if .GroupBoard}}Group{{else}}Pilot{{end}}</th><th class="num">Fleets</th><th class="num">Kills</th><th class="num">Deaths</th><th class="num">ISK destroyed</th><th class="num" data-col="figure">Points</th></tr></thead>
     <tbody>
     {{range .Rows}}
     <tr{{if .Yours}} class="yours"{{end}}><td><span class="fl-place">{{.Place}}</span>{{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{charLink $v.ViewerChars .ID .Name}}{{end}}</td><td class="num">{{.Fleets}}</td><td class="num{{if not .Kills}} fl-zero{{end}}">{{.Kills}}</td><td class="num{{if not .Deaths}} fl-zero{{end}}">{{.Deaths}}</td><td class="num{{if .NoISK}} fl-zero{{end}}">{{.ISK}}</td><td class="num"><span class="fl-points"><svg class="fl-pts" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect width="{{printf "%.1f" .Share}}" height="4"/></svg>{{.Points}}</span></td></tr>

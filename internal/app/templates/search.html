@@ -14,7 +14,7 @@
     {{if ne $v.Kind "all"}}<input type="hidden" name="type" value="{{$v.Kind}}">{{end}}
     {{if or (eq $v.Kind "all") (eq $v.Kind "systems")}}{{if $v.Regions}}
     {{template "filter-toggle" "search-filters"}}
-    <div class="filter-fields" id="search-filters" data-sheet data-sheet-title="Search filters">
+    <div class="filter-fields" id="search-filters" data-narrow="sheet" data-sheet-title="Search filters">
     <label class="sr-field"><span>Security</span>
       <select name="sec" data-autosubmit>
         <option value="">Any security</option>

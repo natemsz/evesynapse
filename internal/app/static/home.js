@@ -868,7 +868,7 @@
   }
   // homeCut hides a row the card has no room for, or shows it again.
   // The row takes the hidden attribute as well as .w-cut: a table drawn
-  // as cards (cards-on) styles its rows by id and spares only hidden
+  // as cards (.is-narrow) styles its rows by id and spares only hidden
   // ones.
   function homeCut(row, on) {
     if (on) {

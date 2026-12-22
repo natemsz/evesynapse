@@ -19,7 +19,7 @@
   <input type="hidden" name="origin" value="{{$s.OriginID}}">
   <input type="hidden" name="destination" value="{{$s.DestID}}">
   {{template "filter-toggle" "tradefinder-filters"}}
-  <div class="filter-fields" id="tradefinder-filters" data-sheet data-sheet-title="Route filters" data-sheet-count="{{len $s.ActiveFilters}}">
+  <div class="filter-fields" id="tradefinder-filters" data-narrow="sheet" data-sheet-title="Route filters" data-sheet-count="{{len $s.ActiveFilters}}">
     <label><small>Rank by</small>
       <select name="sort">
         {{range $s.Sorts}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
@@ -56,9 +56,9 @@
   <div class="mk-bar"><h2 class="mk-title">{{$s.OriginName}} to {{$s.DestName}} <small>{{$s.OriginName}} {{$s.OriginAsOf}} · {{$s.DestName}} {{$s.DestAsOf}} · Figures older than 3 days are left out. Up to 100 routes, ranked by {{$s.SortLabel}}.</small></h2></div>
   {{if $s.Rows}}
   <div class="tw">
-  <table class="mk-table l-cards market-cards" data-rank="{{$s.RankCol}}">
+  <table class="mk-table" data-narrow="cards" data-rank="{{$s.RankCol}}">
     <thead><tr>
-      <th class="card-title">Item</th>
+      <th data-col="title">Item</th>
       <th class="mt-num">Buy in {{$s.OriginName}}</th>
       <th class="mt-num">Sell in {{$s.DestName}}</th>
       <th class="mt-num">Profit/item</th>
@@ -96,7 +96,7 @@
   <p class="prose">These routes clear the price rules, but {{$s.DestName}} has no recorded sales for them yet, so there is no sold-per-day figure to rank them by. Their sales history is being fetched; each one moves into the table above once it arrives.</p>
   <div class="tw">
   <table class="mk-table">
-    <thead><tr><th class="card-title">Item</th><th class="mt-num">Buy in {{$s.OriginName}}</th><th class="mt-num">Sell in {{$s.DestName}}</th><th class="mt-num">Profit per item</th><th class="mt-num">Margin</th></tr></thead>
+    <thead><tr><th data-col="title">Item</th><th class="mt-num">Buy in {{$s.OriginName}}</th><th class="mt-num">Sell in {{$s.DestName}}</th><th class="mt-num">Profit per item</th><th class="mt-num">Margin</th></tr></thead>
     <tbody>
     {{range $s.Pending}}
       <tr>

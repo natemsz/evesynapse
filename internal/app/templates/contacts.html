@@ -27,8 +27,8 @@
 {{if gt (len .Contacts.Kinds) 2}}<div class="fchips ct-kinds" role="group" aria-label="Kind">{{range .Contacts.Kinds}}<a class="fchip{{if .On}} on{{end}}" href="{{.Href}}">{{.Label}} {{.Count}}</a>{{end}}</div>{{end}}
 {{if .Contacts.Rows}}
 <div class="tw">
-<table class="ct-table l-cards">
-  <thead><tr><th class="card-title">Contact</th><th>Kind</th><th>Standing</th><th></th></tr></thead>
+<table class="ct-table" data-narrow="cards">
+  <thead><tr><th data-col="title">Contact</th><th>Kind</th><th>Standing</th><th></th></tr></thead>
   <tbody>
   {{range .Contacts.Rows}}
     <tr><td>{{if .IsChar}}{{if .NamePending}}<span data-live-region data-poll-url="{{.PollURL}}" data-poll-state="pending"><span class="loading-pulse" aria-hidden="true"></span> Loading name for {{.Name}}…</span>{{else}}{{charLink $.ViewerChars .ID .Name}}{{end}}{{else if eq .Kind "corporation"}}{{corpLink .ID .Name}}{{else if eq .Kind "alliance"}}{{allianceLink .ID .Name}}{{else}}{{.Name}}{{end}}</td><td>{{.Type}}</td><td><span class="ct-standing ct-{{.Tier}}" title="{{.TierLabel}}">{{.Standing}}</span></td><td>{{if .Blocked}}<span class="ct-flag ct-blocked">Blocked</span>{{else if .Watched}}<span class="ct-flag ct-watched"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8Z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>Watched</span>{{end}}</td></tr>

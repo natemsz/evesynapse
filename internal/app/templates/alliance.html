@@ -13,7 +13,7 @@
   <p class="prof-sov-sum"><b>{{.Held}}</b> systems held{{if or .Gained .Lost}} · 7 days: {{if .Gained}}<span class="sov-up">+{{.Gained}}</span>{{end}}{{if .Lost}} <span class="sov-down">−{{.Lost}}</span>{{end}}{{end}} · average ADM {{.ADM}}</p>
   <div class="tw sov-tw" tabindex="0" role="region" aria-labelledby="prof-sov-h">
   <table class="sov-t">
-    <thead><tr><th>System</th><th>ADM</th><th class="card-figure">Window</th></tr></thead>
+    <thead><tr><th>System</th><th>ADM</th><th data-col="figure">Window</th></tr></thead>
     <tbody>{{range .Systems}}<tr{{if .Open}} class="sov-edge"{{end}}>
       <th scope="row">{{template "prof-sov-system" .System}}{{if .Capital}} <span class="badge sov-cap">Capital</span>{{end}}</th>
       <td data-sort="{{.ADM}}"><span class="sov-adm sov-adm-{{.ADMTier}}">{{.ADM}}</span><svg class="l-meter sov-adm-m sov-adm-{{.ADMTier}}" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.ADMPct}}" height="4"/></svg></td>

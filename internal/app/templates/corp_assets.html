@@ -53,8 +53,8 @@
         <input type="search" class="co-filter" data-table-filter="ca-table" data-row-class="ca-row" placeholder="Filter items here" aria-label="Filter the items at this location">
       </div>
       <div class="tw">
-      <table id="ca-table" class="l-cards">
-        <thead><tr><th class="card-title">Item</th><th class="mt-num">Quantity</th><th>Note</th></tr></thead>
+      <table id="ca-table" data-narrow="cards">
+        <thead><tr><th data-col="title">Item</th><th class="mt-num">Quantity</th><th>Note</th></tr></thead>
         <tbody>
         {{range .Items}}
           <tr class="ca-row" data-search="{{.Name}} {{.TypeName}}"><td><span class="co-item"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="32" height="32" loading="lazy" data-fallback-src="/static/img/item.svg"> {{itemLink .TypeID .Name}}</span></td><td class="mt-num">{{.Quantity}}</td><td>{{.Note}}</td></tr>

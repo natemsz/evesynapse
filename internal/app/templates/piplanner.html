@@ -117,7 +117,7 @@
     <h3>Materials</h3>
     <div class="tw">
     <table>
-      <thead><tr><th>Material</th><th>Tier</th><th>Needed (batch)</th><th class="opt">Per hour</th><th>Factories</th><th>Facility</th><th class="opt">Volume</th><th>Unit price</th><th>Line value</th></tr></thead>
+      <thead><tr><th>Material</th><th>Tier</th><th>Needed (batch)</th><th data-col="extra">Per hour</th><th>Factories</th><th>Facility</th><th data-col="extra">Volume</th><th>Unit price</th><th>Line value</th></tr></thead>
       <tbody>
       {{range .Lines}}
         <tr{{if .Target}} class="yours"{{end}}><td>{{if .TypeID}}{{itemLink .TypeID .Name}}{{else}}{{.Name}}{{end}}</td><td><span class="pi-tier pi-t-{{.TierKey}}">{{.Tier}}</span></td><td>{{.Needed}}</td><td>{{.PerHour}}</td><td><span class="pi-fact">{{if .FactPct}}<svg class="l-meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.FactPct}}" height="4"/></svg>{{end}}<span>{{.Factories}}</span></span></td><td>{{.Facility}}</td><td>{{.Volume}}</td><td>{{sparkFig .Price .Spark}}</td><td>{{.Value}}</td></tr>
@@ -132,7 +132,7 @@
 </div>
 
 <div class="s4 l-stack">
-  <form method="get" action="/industry/pi/" id="pi-form" class="l-panel pi-settings" data-sheet data-sheet-title="Chain settings">
+  <form method="get" action="/industry/pi/" id="pi-form" class="l-panel pi-settings" data-narrow="sheet" data-sheet-title="Chain settings">
     <h3 class="pi-settings-h">Chain settings</h3>
     <label class="pi-field"><span>Product</span>
       <select name="product" id="pi-product">
@@ -167,7 +167,7 @@
     <h3>Profitable chains right now</h3>
     <p class="pi-sub"><small>Per 10 units at Forge prices, after POCO taxes</small></p>
     <div class="tw">
-    <table data-cards="off">
+    <table data-narrow="scroll">
       <thead><tr><th>Product</th><th>Margin</th><th>Profit</th></tr></thead>
       <tbody>{{range .Profitable}}<tr{{if .On}} class="yours"{{end}}><td><a href="{{.URL}}">{{.Name}}</a></td><td><span class="pi-margin">{{if .BarPct}}<svg class="l-meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.BarPct}}" height="4"/></svg>{{end}}<span class="{{.Class}}">{{.Margin}}</span></span></td><td class="{{.Class}}">{{.Profit}}</td></tr>{{end}}</tbody>
     </table>

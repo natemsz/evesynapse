@@ -47,7 +47,7 @@
 
 {{/* In, out and net over 7 and 30 days, short, with the whole
      figures as titles. */}}
-{{define "w-walletflow-table"}}<table class="wf-figs" data-cards="off">
+{{define "w-walletflow-table"}}<table class="wf-figs" data-narrow="scroll">
   <thead><tr><th></th><th>7 days</th><th>30 days</th></tr></thead>
   <tbody>{{range .Figs}}
     <tr><th scope="row">{{.Name}}</th><td class="{{signClass .Week}}" title="{{.WeekFull}}">{{.Week}}</td><td class="{{signClass .Month}}" title="{{.MonthFull}}">{{.Month}}</td></tr>{{end}}

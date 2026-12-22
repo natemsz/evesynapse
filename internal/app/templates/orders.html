@@ -71,15 +71,15 @@
 <p><small>Still syncing.{{if .IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</small></p>
 {{else if .Orders.OpenRows}}
 <div class="tw">
-<table class="fo-table fo-open l-cards">
-  <thead><tr><th class="card-title">Item</th><th>Side</th><th class="mt-num">Price</th><th class="opt">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th></tr></thead>
+<table class="fo-table fo-open" data-narrow="cards">
+  <thead><tr><th data-col="title">Item</th><th>Side</th><th class="mt-num">Price</th><th data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th></tr></thead>
   <tbody>
   {{range .Orders.OpenRows}}
     <tr{{if .Beaten}} class="order-beaten" data-beaten="1"{{end}}>
       <td><span class="fo-item"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg">{{itemLink .TypeID .Item}}{{if .Corp}} <span class="fo-tag">Corp</span>{{end}}</span></td>
       <td><span class="fo-side {{.Side}}">{{.Side}}</span>{{if .Range}}<small class="fo-sub">range {{.Range}}</small>{{end}}</td>
       <td class="mt-num">{{sparkFigFallback .Price .Spark}}</td>
-      <td class="fo-trend opt">{{.Line}}</td>
+      <td class="fo-trend" data-col="extra">{{.Line}}</td>
       <td>{{if .Status}}<span class="fo-pill {{.Tone}}">{{.Status}}</span>{{end}}</td>
       <td>{{if .Heat}}<span class="fo-heat {{.HeatTone}}" title="{{.HeatNote}}">{{.Heat}}</span>{{end}}</td>
       <td class="mt-num"><span class="fo-vol">{{.Volume}}</span><svg class="l-meter fo-meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.LeftPct}}" height="4"/></svg></td>
@@ -103,15 +103,15 @@
 <p><small>Still syncing.{{if .IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</small></p>
 {{else if .Orders.HistoryRows}}
 <div class="tw">
-<table class="fo-table l-cards">
-  <thead><tr><th class="card-title">Item</th><th>Side</th><th class="mt-num">Price</th><th class="opt">Trend, 30 days</th><th class="mt-num">Left</th><th>Location</th><th>State</th><th>Issued</th></tr></thead>
+<table class="fo-table" data-narrow="cards">
+  <thead><tr><th data-col="title">Item</th><th>Side</th><th class="mt-num">Price</th><th data-col="extra">Trend, 30 days</th><th class="mt-num">Left</th><th>Location</th><th>State</th><th>Issued</th></tr></thead>
   <tbody>
   {{range .Orders.HistoryRows}}
     <tr>
       <td><span class="fo-item"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg">{{itemLink .TypeID .Item}}{{if .Corp}} <span class="fo-tag">Corp</span>{{end}}</span></td>
       <td><span class="fo-side {{.Side}}">{{.Side}}</span></td>
       <td class="mt-num">{{sparkFigFallback .Price .Spark}}</td>
-      <td class="fo-trend opt">{{.Line}}</td>
+      <td class="fo-trend" data-col="extra">{{.Line}}</td>
       <td class="mt-num">{{.Volume}}</td>
       <td>{{placeLink .Loc}}</td>
       <td><span class="fo-pill fo-state {{.StateTone}}">{{.State}}</span></td>
@@ -131,8 +131,8 @@
   <h3 class="l-tab-h fo-h">Your order history</h3>
   {{if .Orders.LifecycleRows}}
 <div class="tw">
-<table class="fo-table l-cards">
-  <thead><tr><th class="card-title">Item</th><th>Location</th><th class="mt-num">Price</th><th>Filled</th><th>Time open</th><th>Outcome</th></tr></thead>
+<table class="fo-table" data-narrow="cards">
+  <thead><tr><th data-col="title">Item</th><th>Location</th><th class="mt-num">Price</th><th>Filled</th><th>Time open</th><th>Outcome</th></tr></thead>
   <tbody>
   {{range .Orders.LifecycleRows}}
     <tr>

@@ -22,7 +22,7 @@
 <form method="get" action="/market/abyssal/" class="l-panel l-focus l-filterbar abm-form" data-ab-roll-form data-ab-unlock="family">
   {{if ne .ListedMode "listed"}}<input type="hidden" name="status" value="{{.ListedMode}}">{{end}}
   {{template "filter-toggle" "abyssal-filters"}}
-  <div class="filter-fields" id="abyssal-filters" data-sheet data-sheet-title="Abyssal filters" data-sheet-count="{{len .ActiveChips}}">
+  <div class="filter-fields" id="abyssal-filters" data-narrow="sheet" data-sheet-title="Abyssal filters" data-sheet-count="{{len .ActiveChips}}">
   <div class="abm-filters">
     <label class="abm-f-wide"><small>Module category</small>
       <select name="family">
@@ -104,7 +104,7 @@
 </form>
 
 {{if .ActiveChips}}
-<nav class="fchips l-chips l-swipe-row abm-chips" aria-label="Active filters">
+<nav class="fchips l-chips abm-chips" data-narrow="swipe" aria-label="Active filters">
   {{range .ActiveChips}}<a class="fchip" href="{{.RemoveHref}}">{{.Label}} <span aria-hidden="true">&#215;</span></a>{{end}}
 </nav>
 {{end}}
@@ -118,10 +118,10 @@
   </div>
   {{if .Rows}}
   <div class="tw">
-  <table class="abm-table l-cards">
+  <table class="abm-table" data-narrow="cards">
     <thead>
       <tr>
-        <th scope="col" class="card-title">Item</th>
+        <th scope="col" data-col="title">Item</th>
         <th scope="col" class="mt-num">Roll score</th>
         <th scope="col" class="mt-num">Our estimate</th>
         <th scope="col" class="mt-num">Market status</th>

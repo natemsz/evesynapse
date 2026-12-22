@@ -54,8 +54,8 @@
     {{end}}
   </div>
   <div class="tw">
-  <table id="cm-table" class="l-cards">
-    <thead><tr><th class="card-title">Member</th>{{if .CanGroup}}<th>Groups</th>{{end}}<th>Joined</th><th>Last login</th><th>Current ship</th><th>Location</th></tr></thead>
+  <table id="cm-table" data-narrow="cards">
+    <thead><tr><th data-col="title">Member</th>{{if .CanGroup}}<th>Groups</th>{{end}}<th>Joined</th><th>Last login</th><th>Current ship</th><th>Location</th></tr></thead>
     <tbody>
     {{range .Rows}}
       <tr class="cm-row" data-search="{{.Name}} {{.Ship}} {{.Location}} {{.Groups}}">

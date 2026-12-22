@@ -44,7 +44,7 @@
     <button class="btn btn-main cs-searchbar-go" type="submit">Search</button>
   </div>
 
-  <div class="cs-fields" id="cs-more" data-sheet data-sheet-title="Filters" data-sheet-count="{{len $s.Chips}}">
+  <div class="cs-fields" id="cs-more" data-narrow="sheet" data-sheet-title="Filters" data-sheet-count="{{len $s.Chips}}">
   <div class="cs-specbox" id="cs-specs">
     <div class="cs-spectabs" role="group" aria-label="Filters for one kind of contract">
       <span class="l-label">Filters for</span>
@@ -236,7 +236,7 @@
   {{if $s.Chips}}<div class="cs-tags" role="group" aria-label="Filters in use">{{range $s.Chips}}<a class="cs-fchip{{if .Highlight}} hot{{end}}" href="{{.URL}}" aria-label="Remove {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}<a class="cs-clear" href="/contracts/search/">Clear all</a></div>{{end}}
 
 {{if $s.Rows}}
-<table class="cs-table" data-nosort data-cards="off">
+<table class="cs-table" data-nosort data-narrow="scroll">
   <thead><tr><th>Contents</th><th class="n"><a class="cs-sorthead{{if $s.PriceSorted}} on{{end}}" href="{{$s.PriceSortURL}}" aria-label="Sort by price or reward">Price / Reward <span class="cs-sortchev" aria-hidden="true">{{$s.PriceChev}}</span></a></th><th class="n">Cost to buy</th><th class="n"><a class="cs-sorthead{{if $s.ValueSorted}} on{{end}}" href="{{$s.ValueSortURL}}" aria-label="Sort by spread">Spread <span class="cs-sortchev" aria-hidden="true">{{$s.ValueChev}}</span></a></th><th>Location</th></tr></thead>
   <tbody{{if $s.Live}} data-cs-live-rows{{end}}>
 {{range $s.Rows}}{{template "cs-result-row" .}}{{end}}

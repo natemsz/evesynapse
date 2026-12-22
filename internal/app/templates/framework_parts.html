@@ -1,7 +1,7 @@
 {{define "filter-toggle"}}<button class="btn btn-quiet filter-toggle" type="button" data-sheet-open="{{.}}" hidden>Filters</button>{{end}}
 
 {{define "filter-chips"}}
-<nav class="fchips l-chips l-swipe-row" aria-label="Active filters">
+<nav class="fchips l-chips" data-narrow="swipe" aria-label="Active filters">
   {{range .}}<a class="fchip" href="{{.Href}}" aria-label="Reset {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}
 </nav>
 {{end}}

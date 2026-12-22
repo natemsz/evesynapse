@@ -53,7 +53,7 @@
 
 {{/* w-twin (wTable): the table every chart carries for readers who
      cannot see it. */}}
-{{define "w-twin"}}<div class="visually-hidden"><table data-cards="off" data-nosort><caption>{{.Caption}}</caption><thead><tr>{{range .Head}}<th scope="col">{{.}}</th>{{end}}</tr></thead><tbody>{{range .Rows}}<tr>{{range $i, $c := .}}{{if eq $i 0}}<th scope="row">{{$c}}</th>{{else}}<td>{{$c}}</td>{{end}}{{end}}</tr>{{end}}</tbody></table></div>{{end}}
+{{define "w-twin"}}<div class="visually-hidden"><table data-narrow="scroll" data-nosort><caption>{{.Caption}}</caption><thead><tr>{{range .Head}}<th scope="col">{{.}}</th>{{end}}</tr></thead><tbody>{{range .Rows}}<tr>{{range $i, $c := .}}{{if eq $i 0}}<th scope="row">{{$c}}</th>{{else}}<td>{{$c}}</td>{{end}}{{end}}</tr>{{end}}</tbody></table></div>{{end}}
 
 {{/* w-segbar (*wSegbar): one whole split into its parts, a thin bar
      with each part's name and figure under it. */}}

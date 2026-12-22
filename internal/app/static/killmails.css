@@ -75,9 +75,6 @@
 .km-row.km-loss { --row-edge: var(--kb-dest); --row-edge-w: 2px; }
 .km-row.km-kill { --row-edge: color-mix(in srgb, var(--kb-drop) 60%, transparent); --row-edge-w: 2px; }
 .km-row.on > td { background: var(--sel-row); }
-.km-table[data-cards="on"] .km-row > td:first-child { box-shadow: none; }
-.km-table[data-cards="on"] .km-row.km-loss { box-shadow: inset 2px 0 0 var(--kb-dest); }
-.km-table[data-cards="on"] .km-row.km-kill { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--kb-drop) 60%, transparent); }
 .km-blow { color: var(--gold); }
 
 /* One kill in the inspector. */

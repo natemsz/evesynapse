@@ -399,7 +399,7 @@
   {{if .Materials}}
   <div class="tw" tabindex="0" role="region" aria-label="Input materials">
   <table class="ib-mat-table">
-    <thead><tr><th scope="col" class="card-title">Input material</th><th scope="col" class="num">Qty / run</th><th scope="col" class="num">Unit</th><th scope="col" class="num">Total (Forge)</th></tr></thead>
+    <thead><tr><th scope="col" data-col="title">Input material</th><th scope="col" class="num">Qty / run</th><th scope="col" class="num">Unit</th><th scope="col" class="num">Total (Forge)</th></tr></thead>
     <tbody>
     {{range .Materials}}<tr>
       <td>{{template "ui-item" (((itemRef .TypeID .Name).Sized "sm").ItemPage)}}</td>
@@ -429,7 +429,7 @@
   </div>
   <div class="tw" tabindex="0" role="region" aria-label="Reprocessing yield">
   <table class="ib-mat-table">
-    <thead><tr><th scope="col" class="card-title">Output material</th><th scope="col" class="num">100% base</th><th scope="col" class="num">Unit</th><th scope="col" class="num">Base value</th></tr></thead>
+    <thead><tr><th scope="col" data-col="title">Output material</th><th scope="col" class="num">100% base</th><th scope="col" class="num">Unit</th><th scope="col" class="num">Base value</th></tr></thead>
     <tbody>
     {{range .Outputs}}<tr>
       <td>{{template "ui-item" (((itemRef .TypeID .Name).Sized "sm").ItemPage)}}</td>
@@ -462,7 +462,7 @@
   {{if .Inputs}}
   <div class="tw" tabindex="0" role="region" aria-label="PI schematic inputs">
   <table class="ib-mat-table">
-    <thead><tr><th scope="col" class="card-title">Schematic input</th><th scope="col" class="num">Qty / cycle</th><th scope="col" class="num">Unit</th><th scope="col" class="num">Total (Forge)</th></tr></thead>
+    <thead><tr><th scope="col" data-col="title">Schematic input</th><th scope="col" class="num">Qty / cycle</th><th scope="col" class="num">Unit</th><th scope="col" class="num">Total (Forge)</th></tr></thead>
     <tbody>
     {{range .Inputs}}<tr>
       <td>{{if .TypeID}}{{template "ui-item" (((itemRef .TypeID .Name).Sized "sm").ItemPage)}}{{else}}{{.Name}}{{end}}</td>
@@ -704,7 +704,7 @@
   </span>
   {{if eq .Mode "search"}}
   {{template "filter-toggle" "items-filters"}}
-  <div class="filter-fields" id="items-filters" data-sheet data-sheet-title="Item filters">
+  <div class="filter-fields" id="items-filters" data-narrow="sheet" data-sheet-title="Item filters">
   <label class="ib-sel"><span>Category</span>
     <select name="category" data-autosubmit>
       <option value="">All categories</option>

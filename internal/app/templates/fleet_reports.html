@@ -27,9 +27,9 @@
   </form>
   {{if .Rows}}
   <div class="tw">
-  <table class="fl-reports cards-rows"{{if or .Older .Newest}} data-nosort{{end}}>
+  <table class="fl-reports" data-narrow="rows"{{if or .Older .Newest}} data-nosort{{end}}>
     <thead><tr>
-      <th>Started (EVE)</th><th class="card-title">Fleet</th><th>System</th><th class="num opt">Battles</th><th class="num opt">Pilots</th><th class="num opt">Logs added</th><th class="num">Kills</th><th class="num">Losses</th><th class="num card-figure">Destroyed</th><th class="num card-figure">Lost</th>
+      <th>Started (EVE)</th><th data-col="title">Fleet</th><th>System</th><th class="num" data-col="extra">Battles</th><th class="num" data-col="extra">Pilots</th><th class="num" data-col="extra">Logs added</th><th class="num">Kills</th><th class="num">Losses</th><th class="num" data-col="figure">Destroyed</th><th class="num" data-col="figure">Lost</th>
     </tr></thead>
     <tbody>
     {{range .Rows}}
@@ -40,10 +40,10 @@
       <td class="num">{{.Battles}}</td>
       <td class="num">{{.Pilots}}</td>
       <td class="num{{if not .Logs}} fl-zero{{end}}">{{.Logs}}</td>
-      <td class="num{{if .Kills}} pos{{else}} fl-zero{{end}}">{{.Kills}}<span class="card-only"> {{if eq .Kills 1}}kill{{else}}kills{{end}}</span></td>
-      <td class="num{{if .Losses}} neg{{else}} fl-zero{{end}}">{{.Losses}}<span class="card-only"> {{if eq .Losses 1}}loss{{else}}losses{{end}}</span></td>
-      <td class="num" data-sort="{{.DestroyedN}}">{{with .Destroyed}}<span class="pos">{{.}}<span class="card-only"> destroyed</span></span>{{end}}</td>
-      <td class="num" data-sort="{{.LostN}}">{{with .Lost}}<span class="neg">{{.}}<span class="card-only"> lost</span></span>{{end}}</td>
+      <td class="num{{if .Kills}} pos{{else}} fl-zero{{end}}">{{.Kills}}<span class="narrow-only"> {{if eq .Kills 1}}kill{{else}}kills{{end}}</span></td>
+      <td class="num{{if .Losses}} neg{{else}} fl-zero{{end}}">{{.Losses}}<span class="narrow-only"> {{if eq .Losses 1}}loss{{else}}losses{{end}}</span></td>
+      <td class="num" data-sort="{{.DestroyedN}}">{{with .Destroyed}}<span class="pos">{{.}}<span class="narrow-only"> destroyed</span></span>{{end}}</td>
+      <td class="num" data-sort="{{.LostN}}">{{with .Lost}}<span class="neg">{{.}}<span class="narrow-only"> lost</span></span>{{end}}</td>
     </tr>
     {{end}}
     </tbody>

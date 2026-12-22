@@ -17,7 +17,7 @@
   {{if .Contracts.Rows}}
   <div class="tw">
   <table id="contracts-table" class="ct-table">
-    <thead><tr><th class="card-title">Contract</th><th>Status</th><th>Parties</th><th class="mt-num">Value</th><th>When</th></tr></thead>
+    <thead><tr><th data-col="title">Contract</th><th>Status</th><th>Parties</th><th class="mt-num">Value</th><th>When</th></tr></thead>
     <tbody>
     {{range .Contracts.Rows}}
       <tr class="ct-row{{if .On}} yours{{end}}" data-search="{{.Title}} {{.Type}} {{.Status}} {{.Issuer}} {{.Assignee}} {{.Acceptor}}{{range .Items}} {{.Name}}{{end}}">

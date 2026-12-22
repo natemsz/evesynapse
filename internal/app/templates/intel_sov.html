@@ -18,7 +18,7 @@
     <p class="l-head-sum">Updated {{.Updated}}.</p>
     <form class="l-head-act l-filterbar sov-filters" method="get" action="/intel/sov/">
       {{template "filter-toggle" "sov-filters"}}
-      <div class="filter-fields" id="sov-filters" data-sheet data-sheet-title="Sovereignty filters">
+      <div class="filter-fields" id="sov-filters" data-narrow="sheet" data-sheet-title="Sovereignty filters">
       <div class="sov-pick"><span class="sov-pick-l">Region</span>{{template "regionselector" .RegionPicker}}</div>
       <label class="sov-pick"><span class="sov-pick-l">Alliance</span>
         <select name="alliance" data-autosubmit>
@@ -53,8 +53,8 @@
       </div>
       {{if .Contests}}
       <div class="tw sov-tw" tabindex="0" role="region" aria-labelledby="sov-contests-h">
-      <table id="sov-contests-t" class="sov-t l-cards">
-        <thead><tr><th>System</th><th>Defender</th><th>ADM</th><th class="card-figure">Defender vs attackers</th><th class="card-figure">Fight</th><th class="card-figure">Timer</th></tr></thead>
+      <table id="sov-contests-t" class="sov-t" data-narrow="cards">
+        <thead><tr><th>System</th><th>Defender</th><th>ADM</th><th data-col="figure">Defender vs attackers</th><th data-col="figure">Fight</th><th data-col="figure">Timer</th></tr></thead>
         <tbody>{{range .Contests}}{{template "sov-contest" .}}{{end}}</tbody>
         {{if .ContestsMore}}<tbody id="sov-contests-more" data-wmore>{{range .ContestsMore}}{{template "sov-contest" .}}{{end}}</tbody>{{end}}
       </table>
@@ -75,7 +75,7 @@
       {{if .Vuln}}
       <div class="tw sov-tw" tabindex="0" role="region" aria-labelledby="sov-vuln-h">
       <table id="sov-vuln-t" class="sov-t">
-        <thead><tr><th>System</th><th>Holder</th><th>ADM</th><th class="card-figure">Window</th></tr></thead>
+        <thead><tr><th>System</th><th>Holder</th><th>ADM</th><th data-col="figure">Window</th></tr></thead>
         <tbody>{{range .Vuln}}{{template "sov-vuln" .}}{{end}}</tbody>
         {{if .VulnMore}}<tbody id="sov-vuln-more" data-wmore>{{range .VulnMore}}{{template "sov-vuln" .}}{{end}}</tbody>{{end}}
       </table>
@@ -95,7 +95,7 @@
       {{if .Fights}}
       <div class="tw sov-tw" tabindex="0" role="region" aria-labelledby="sov-fights-h">
       <table id="sov-fights-t" class="sov-t">
-        <thead><tr><th>System</th><th>Defender</th><th>Held by now</th><th class="card-figure">Fight</th><th class="card-figure">Ended</th></tr></thead>
+        <thead><tr><th>System</th><th>Defender</th><th>Held by now</th><th data-col="figure">Fight</th><th data-col="figure">Ended</th></tr></thead>
         <tbody>{{range .Fights}}{{template "sov-ended" .}}{{end}}</tbody>
         {{if .FightsMore}}<tbody id="sov-fights-more" data-wmore>{{range .FightsMore}}{{template "sov-ended" .}}{{end}}</tbody>{{end}}
       </table>
@@ -114,7 +114,7 @@
       {{if .Claims}}
       <div class="tw sov-tw" tabindex="0" role="region" aria-labelledby="sov-changes-h">
       <table id="sov-claims-t" class="sov-t">
-        <thead><tr><th>System</th><th>Now held by</th>{{if .HasPrev}}<th>Taken from</th>{{end}}<th class="card-figure">When</th></tr></thead>
+        <thead><tr><th>System</th><th>Now held by</th>{{if .HasPrev}}<th>Taken from</th>{{end}}<th data-col="figure">When</th></tr></thead>
         <tbody>{{range .Claims}}{{template "sov-claim" .}}{{end}}</tbody>
         {{if .ClaimsMore}}<tbody id="sov-claims-more" data-wmore>{{range .ClaimsMore}}{{template "sov-claim" .}}{{end}}</tbody>{{end}}
       </table>
@@ -127,7 +127,7 @@
       <h3 class="sov-h3">Claims lost</h3>
       <div class="tw sov-tw" tabindex="0" role="region" aria-label="Claims lost in the last 7 days">
       <table class="sov-t">
-        <thead><tr><th>System</th><th>Lost by</th><th>Now</th><th class="card-figure">When</th></tr></thead>
+        <thead><tr><th>System</th><th>Lost by</th><th>Now</th><th data-col="figure">When</th></tr></thead>
         <tbody>{{range .Losses}}{{template "sov-loss" .}}{{end}}</tbody>
         {{if .LossesMore}}<tbody id="sov-losses-more" data-wmore>{{range .LossesMore}}{{template "sov-loss" .}}{{end}}</tbody>{{end}}
       </table>

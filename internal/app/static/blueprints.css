@@ -19,4 +19,4 @@
 .bp-build .bp-cannot { font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; }
 tr.bp-ready { --row-edge: var(--kept); --row-edge-w: 2px; }
 /* Whether it can be built sits on the card's bottom row, by its Pin. */
-#main-content table.cards-on > tbody > tr > td.bp-build { order: 98; }
+#main-content table.is-narrow > tbody > tr > td.bp-build { order: 98; }

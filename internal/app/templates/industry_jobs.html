@@ -38,7 +38,7 @@
     <input type="hidden" name="scope" value="{{.Scope}}">{{if .View}}<input type="hidden" name="view" value="{{.View}}">{{end}}{{if .Span}}<input type="hidden" name="span" value="{{.Span}}">{{end}}
     <input class="jb-find-q" type="search" name="q" value="{{.Text}}" maxlength="100" placeholder="Item, pilot or facility" aria-label="Search jobs" autocomplete="off">
     {{template "filter-toggle" "jobs-filters"}}
-    <div class="filter-fields" id="jobs-filters" data-sheet data-sheet-title="Filters" data-sheet-count="{{.Filters}}">
+    <div class="filter-fields" id="jobs-filters" data-narrow="sheet" data-sheet-title="Filters" data-sheet-count="{{.Filters}}">
       <label><span class="sheet-only">Facility</span><select name="facility" aria-label="Facility"><option value="">All facilities ({{len $p.Facilities}})</option>{{range $p.Facilities}}<option value="{{.ID}}"{{if .On}} selected{{end}}>{{.Title}}: {{if .Running}}{{.Running}} running, {{end}}{{if .Ready}}{{.Ready}} ready, {{end}}{{if .Closed}}{{.Closed}} closed, {{end}}{{.CostText}} ISK</option>{{end}}</select></label>
       <label><span class="sheet-only">Activity</span><select name="activity" aria-label="Activity">{{range $p.Activities}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}} ({{.Count}})</option>{{end}}</select></label>
       <label><span class="sheet-only">State</span><select name="state" aria-label="State">{{range $p.States}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}} ({{.Count}})</option>{{end}}</select></label>

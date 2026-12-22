@@ -60,7 +60,7 @@ search.l-head-act { display: block; flex: 0 1 22rem; min-width: 0; }
 .cm-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .cm-actions form { margin: 0; }
 .cm-table td > .cm-actions { flex-wrap: nowrap; }
-.cm-table.cards-on td > .cm-actions { flex-wrap: wrap; }
+.cm-table.is-narrow td > .cm-actions { flex-wrap: wrap; }
 .cm-manage > summary { cursor: pointer; color: var(--gold); }
 .cm-manage[open] > summary { margin-bottom: var(--space-2); }
 

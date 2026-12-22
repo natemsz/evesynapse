@@ -40,8 +40,8 @@
   <div class="fchips bp-kinds" role="group" aria-label="Kind">{{range .BPKinds}}<a class="fchip{{if .On}} on{{end}}" href="{{.Href}}">{{.Label}} {{.Count}}</a>{{end}}</div>
   {{if .BlueprintRows}}
   <div class="tw">
-  <table id="bp-table" class="l-cards">
-    <thead><tr><th>Pin</th><th class="bp-build-h">Build</th><th class="card-title">Blueprint</th><th>Produces</th><th>Kind</th><th>ME</th><th>TE</th><th>Runs</th><th>Location</th></tr></thead>
+  <table id="bp-table" data-narrow="cards">
+    <thead><tr><th>Pin</th><th class="bp-build-h">Build</th><th data-col="title">Blueprint</th><th>Produces</th><th>Kind</th><th>ME</th><th>TE</th><th>Runs</th><th>Location</th></tr></thead>
     <tbody>
     {{$lastCat := ""}}
     {{range .BlueprintRows}}
@@ -80,7 +80,7 @@
   <h4 class="bp-h">Materials per run</h4>
   <div class="tw">
   <table class="bp-mats">
-    <thead><tr><th class="card-title">Material</th><th class="num">At ME {{.Row.MEValue}}</th><th class="num opt">Base</th></tr></thead>
+    <thead><tr><th data-col="title">Material</th><th class="num">At ME {{.Row.MEValue}}</th><th class="num" data-col="extra">Base</th></tr></thead>
     <tbody>{{range .Materials}}<tr><td>{{itemLink .TypeID .Name}}</td><td class="num">{{.PerRun}}</td><td class="num">{{.Base}}</td></tr>{{end}}</tbody>
   </table>
   </div>

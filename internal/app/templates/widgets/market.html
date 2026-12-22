@@ -45,9 +45,9 @@
 {{/* A row per character; the card's view. */}}
 {{define "w-market-rows"}}{{with .Data}}<div class="tw">
 <table>
-  <thead><tr><th>Character</th><th>Orders</th><th class="opt">Soonest expiry</th></tr></thead>
+  <thead><tr><th>Character</th><th>Orders</th><th data-col="extra">Soonest expiry</th></tr></thead>
   <tbody data-w-fit>
-  {{range .Rows}}<tr><td>{{charLink $.ViewerChars .CharID .Char}}</td><td>{{if .NoOrders}}No open orders{{else}}{{.Sell}}{{if and .Sell .Buy}}<br>{{end}}{{.Buy}}{{end}}</td><td class="opt">{{.Soonest}}</td></tr>{{end}}
+  {{range .Rows}}<tr><td>{{charLink $.ViewerChars .CharID .Char}}</td><td>{{if .NoOrders}}No open orders{{else}}{{.Sell}}{{if and .Sell .Buy}}<br>{{end}}{{.Buy}}{{end}}</td><td data-col="extra">{{.Soonest}}</td></tr>{{end}}
   </tbody>
 </table>
 </div>{{end}}{{end}}

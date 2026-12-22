@@ -55,12 +55,12 @@
 {{template "fleet-filter" .}}
 <div class="tw fleet-scroll" data-w-scroll>
 <table class="fleet-table">
-  <thead><tr><th>Character</th><th class="opt2">Location</th><th class="opt">Ship</th><th>Training</th><th class="num">Wallet</th><th><span class="visually-hidden">Details</span></th></tr></thead>
+  <thead><tr><th>Character</th><th class="opt2">Location</th><th data-col="extra">Ship</th><th>Training</th><th class="num">Wallet</th><th><span class="visually-hidden">Details</span></th></tr></thead>
   <tbody>
   {{range .Rows}}
   <tr class="fleet-row" data-w-row data-search="{{.Search}}"{{if and .QueueKnown .NotTraining}} data-idle="1"{{end}}>
     {{template "fleet-cell-pilot" .}}
-    <td class="opt">{{itemLink .ShipTypeID .ShipTypeName}}{{if .ShipName}}<br><small>&ldquo;{{.ShipName}}&rdquo;</small>{{end}}</td>
+    <td data-col="extra">{{itemLink .ShipTypeID .ShipTypeName}}{{if .ShipName}}<br><small>&ldquo;{{.ShipName}}&rdquo;</small>{{end}}</td>
     <td>{{template "fleet-training" .}}</td>
     {{template "fleet-cell-wallet" .}}
     <td><button type="button" class="rowexpand" data-expand="{{$.Uid (printf "d-%d" .ID)}}" aria-label="Details for {{.Name}}"></button></td>

@@ -18,7 +18,7 @@
   <div class="region-pick"><span class="field-label">Region</span>{{template "regionselector" $s.Picker}}</div>
   <input type="hidden" name="region" value="{{$s.RegionID}}">
   {{template "filter-toggle" "scanner-filters"}}
-  <div class="filter-fields" id="scanner-filters" data-sheet data-sheet-title="Spread filters" data-sheet-count="{{len $s.ActiveFilters}}">
+  <div class="filter-fields" id="scanner-filters" data-narrow="sheet" data-sheet-title="Spread filters" data-sheet-count="{{len $s.ActiveFilters}}">
     <label><small>Rank by</small>
       <select name="sort">
         {{range $s.Sorts}}<option value="{{.Value}}"{{if .Active}} selected{{end}}>{{.Label}}</option>{{end}}
@@ -54,9 +54,9 @@
   </div>
   {{if $s.Rows}}
   <div class="tw">
-  <table class="mk-table sc-table l-cards market-cards" data-rank="{{$s.RankCol}}">
+  <table class="mk-table sc-table" data-narrow="cards" data-rank="{{$s.RankCol}}">
     <thead><tr>
-      <th class="card-title">Item</th>
+      <th data-col="title">Item</th>
       {{if not $s.HubOnly}}<th>Station</th>{{end}}
       <th class="mt-num">Best buy</th>
       <th class="mt-num">Best sell</th>

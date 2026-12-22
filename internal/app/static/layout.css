@@ -394,15 +394,17 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-head-pick .charselector { width: 100%; margin: 0; max-width: none; }
 .l-head-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }
 /* On a narrow page the head reads like a phone screen's: the picker
-   and the page's action share the first row, the summary runs under
-   them, and with no picker the action follows the summary from the
-   start edge instead of floating alone at the far one. Actions too
-   wide to leave the picker its 11rem take the row under it. */
+   and the page's action share the first row and the summary runs under
+   them. Actions too wide to leave the picker its 11rem take the row
+   under it. With no picker the summary and the action share the row,
+   and an action too wide for that follows from the start edge instead
+   of floating alone at the far one. */
 @container page (width < 34rem) {
   .l-head:has(> .l-head-pick > *) > * { flex: 1 0 100%; order: 2; }
   .l-head:has(> .l-head-pick > *) > .l-head-pick { flex: 1 1 11rem; order: 0; }
   .l-head:has(> .l-head-pick > *) > .l-head-act { flex: 0 1 auto; order: 1; }
   .l-head > .l-head-act { margin-left: 0; }
+  .l-head:where(:not(:has(> .l-head-pick > *))) > .l-head-sum { flex-basis: 13rem; }
 }
 
 /* Tiles: a row of stat tiles that steps 4 → 2 (3 → 1 + 2, 6 → 3 →

@@ -7,6 +7,66 @@ looking for the framework, this document is it, the conventions
 below are the framework, and the test suite enforces the load-
 bearing ones.
 
+## Build a page
+
+A page is made of shared pieces, and every piece already knows what it
+becomes on a phone. You say what goes on the page; the pieces decide when
+to stack, wrap or turn a table into cards. A new page needs no CSS and no
+JavaScript to work from 320 to 1600 pixels.
+
+**1. Copy a page.** Save this as `internal/app/templates/notes.html`:
+
+```html
+{{define "title"}}Notes{{end}}
+{{define "pagetitle"}}<h1><span class="gt">Notes</span></h1>{{end}}
+{{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
+{{define "content"}}
+<div class="l-page">
+  <div class="l-head">
+    <p class="l-head-sum"><b>{{len .Notes}}</b> notes</p>
+    <div class="l-head-act"><a class="btn" href="/notes/new">New note</a></div>
+  </div>
+  <section class="l-panel">
+    <h2>Your notes</h2>
+    <div class="tw">
+      <table data-narrow="cards">
+        <thead><tr><th>Note</th><th>Place</th><th>Written</th><th class="num" data-col="figure">Jumps</th></tr></thead>
+        <tbody>
+          {{range .Notes}}<tr><td>{{.Title}}</td><td>{{.Place}}</td><td>{{.Written}}</td><td class="num">{{.Jumps}}</td></tr>
+          {{else}}<tr><td colspan="4">You have no notes yet.</td></tr>{{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{{end}}
+```
+
+**2. Pick pieces.** `/dev/kit/` on the dev server shows every one at phone,
+tablet and desktop width, with its markup to copy. "The kit" below is the
+same list in writing. What a piece becomes without room is always the same
+attribute in the same place, `data-narrow`:
+
+| Write | On | On a phone it is |
+|---|---|---|
+| `data-narrow="list"` | a table | a title with its facts under it (the default) |
+| `data-narrow="cards"` | a table | a framed card per row |
+| `data-narrow="rows"` | a table | two or three short lines per row |
+| `data-narrow="strip"` | a table | a title and one line of figures per row |
+| `data-narrow="scroll"` | a table | still a table, in a box that scrolls sideways |
+| `data-narrow="swipe"` | chips | one line that people swipe (the default) |
+| `data-narrow="wrap"` | chips | as many lines as they need |
+| `data-narrow="sheet"` | filter fields | a sheet that a Filters button opens |
+
+**3. Serve it.** See "A page of your own, as a module" under "Adding things".
+
+**4. Check it.** Open `/dev/kit/check`, type the page's address and press
+Check this page. Then run the tests under "Checking a page".
+
+When a page needs something no piece does, add it to the piece, as a
+form or a mark in `internal/uikit`, so every page gets it. A page's own
+sheet styles only what is special to its content.
+
 ## The model
 
 - **Server-rendered, always.** Go templates produce complete
@@ -1494,64 +1554,55 @@ takes a role by joining that rule's selector list. A page sheet
 gives a member its shape, spacing and tone, never its face, size,
 weight, case or letter spacing.
 
-### Arrangement patterns
-
-Each arranges its children from the space it has, with custom
-properties as knobs and no media queries:
-
-- `.l-stack`: a column with one gap (`--l-gap`).
-- `.l-cluster`: a wrapping row of controls or chips; `.l-push`
-  sends one to the far end.
-- `.l-switcher`: side by side while each child gets `--l-min`,
-  all stacked once one would not. Never a ragged split.
-- `.l-sidebar`: a side of `--l-side` beside a main that wraps under
-  when it would drop below `--l-main-min`. `.l-sidebar--end` puts
-  the side on the right.
-
 ### Page parts
 
-- `.l-page`: the page's container. Everything below measures it. Its
-  gap is the only space between the page's blocks: a block's own top and
-  bottom margins are zeroed, so a page sheet never spaces them.
-- `.l-head`: the page head under the title. `.l-head-pick` holds
-  the page's character or scope picker, `.l-head-sum` is the
-  one-line summary, `.l-head-act` holds the scope control and the
-  primary action at the far end. On a phone the picker and the action
-  share the first row; actions too wide for that take their own row.
-- `.l-tiles`: a row of stat tiles that steps 4, 2, 1 (or 3, 1, or
-  6, 3, 1). It counts its own tiles, so conditional tiles need
-  nothing extra, and a row never splits 3 and 1.
-  `.l-tiles--cards` is the same row for detail cards (a heading
-  over rows of keys and values): one to a row until the page is
-  34rem wide, because a pair of them on a phone breaks figures.
-  `.l-tiles--strip` joins the tiles into one strip a third of the
-  height, two across on a narrow page: for a summary above the work.
-- `.l-grid`: the 12-track grid (Home's widget grid, generalized).
-  Cells take `.s3` to `.s9` (full width otherwise); under 52rem it
-  is 6 tracks with every cell at least half, under 34rem one
-  column.
-- `.l-panel`: the standard solid block on the page. A block that
-  stands on its own in the page body is raised: hairline edge, a
-  top highlight and the lift. That holds for the older `.card`,
-  `.foldable`, `.panel` and `.searchpanel` too (style.css, "A block
-  standing on its own"). A block inside another one flattens to a
-  cell, with no shadow and no highlight, because the outer block
-  carries the depth. Nest a block only when it really sits in
-  another; a lone section is never drawn as an inner cell.
-- `.l-focus`: the page's focus, the block at the top that holds what
-  the page is about (the item page's name and picture, the market
-  item's head, the fitting tool's ship bar). Once per page, never
-  lower down: it adds the accent top edge and, in a faction scheme, the
-  corner wash. Add it beside the block's own classes; the wash
-  is a pseudo-element, so the block's own background stays. The
-  block is its own layer, so while something in it has focus or a
-  search list is open it comes forward (z-index 20, zero
-  specificity), and its lists draw over the blocks below.
-- `.l-root`: page content that belongs to the top level (summary
-  cards, overview tables, banners). On a narrow page it steps
-  aside once the reader goes below the console's top level (the
-  directory, or the list when the console has no directory), so
-  the deeper screen starts under the page head.
+"The kit" lists every part with what it does and what can be changed on
+it. These are the rules that go with them:
+
+- **The page** (`.l-page`) spaces its blocks: its gap is the only space
+  between them. A block's own top and bottom margins are zeroed, so a page
+  sheet never spaces them.
+- **The page head** (`.l-head`) puts the picker and the action on one row on
+  a phone. Actions too wide for that take their own row.
+- **Tiles** (`.l-tiles`) count themselves, so a tile that is only
+  sometimes there needs nothing extra, and a row never splits 3 and 1.
+  `.l-tiles--strip` joins them into one strip a third of the height, for a
+  summary above the work.
+- **A panel** (`.l-panel`) that stands on its own in the page body is
+  raised: hairline edge, a top highlight and the lift. That holds for the
+  older `.card`, `.foldable`, `.panel` and `.searchpanel` too (style.css,
+  "A block standing on its own"). A block inside another one flattens to
+  a cell, because the outer block carries the depth. Nest a block only
+  when it really sits in another.
+- **The focus block** (`.l-focus`) goes beside the block's own classes,
+  once per page, at the top. Its wash is a pseudo-element, so the block's
+  own background stays. While something in it has focus or a search list
+  is open it comes forward (z-index 20, zero specificity), so its lists
+  draw over the blocks below.
+- **`.l-root`** marks what belongs to the page's top level (summary cards,
+  overview tables, banners). On a narrow page it steps aside once the
+  reader goes below the console's top level.
+
+### Colors and themes
+
+Every color, size and gap a page uses is a token, so a theme changes the
+whole site without touching a page. To change one thing everywhere,
+change its token: the color, type and radius tokens are in style.css's
+`:root` block, the spacing and surface tokens in layout.css's.
+
+A theme is a set of values for `html[data-scheme="<id>"]`. To add one:
+
+1. In bg.css, copy an existing theme's lines and change the values: the
+   one that starts with `--sch-hi`, the one with `--recycled`, and its
+   `.sw-<id>` swatch. `--sch-core` is the accent, and most of the site
+   follows from it.
+2. Add the id to `themeSchemes` (ui_theme.go) and a line to
+   `signupThemeSchemes` (link_page.go).
+3. Add the id to the check of the saved theme in boot.js and in app.js.
+4. Copy a row in `templates/themepicker.html`.
+
+`TestEveryThemeIsComplete` names the place you missed. Then look at the
+theme with both color vision modes on (Settings, Interface).
 
 - Small parts, for the words and figures inside a block:
 
@@ -1706,7 +1757,6 @@ example), and these fail when something would break it:
   from 320 to 1600 pixels.
 - `go test ./internal/app -run TestEveryPageFitsAtEveryWidth`: a page in
   the menu that does.
-
 - `go test ./internal/app -run TestTemplatesUseOnlyFieldsThatExist`: a
   template that reads a field its page's Go type does not have, in any
   branch. It names the file, the line and the field.
@@ -1714,6 +1764,181 @@ example), and these fail when something would break it:
 The two width tests draw in a headless Chromium and are skipped without
 one, as in CI, so run them after a layout change. `/dev/kit/check` on the dev
 server runs the same check by hand.
+
+## The kit
+
+Every shared piece, from its declaration in `internal/uikit`. To change
+this list, change the piece and run the command below; a test fails while
+the two differ.
+
+<!-- kit:start. Written from internal/uikit by: go test ./internal/uikit -run TestGuideListsTheKit -update -->
+
+### Kit: Page
+
+**Page** (`/dev/kit/page`). The box every page body goes in. Everything inside it sizes itself from this box, never from the window.
+With less room: its parts stack in one column, in the order they are written.
+
+- `.l-root`: on a part: it steps aside on a phone once the reader opens something in a console, so the next screen starts at its top
+
+**Page head** (`/dev/kit/page-head`). The first lines of a page: the pilot or scope picker, one line that sums the page up, and the main action.
+With less room: the picker and the action share the first row, and the summary runs under them. Without a picker, the summary and the action share the row.
+
+- `.l-head-title`: a page about one named thing says its name here
+- `.l-head-pick`: holds the picker; it hides itself while it is empty
+- `.l-head-sum`: the one-line summary
+- `.l-head-act`: holds the main action and sits at the far end
+- `.l-subtab-note-fallback`: repeats a tab's note in the page on a phone, where the tab row has no room for it
+
+**Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them.
+With less room: it takes the full width.
+
+**Focus** (`/dev/kit/focus`). The block at the top that holds what the page is about, such as an item's name and picture. Use it once per page.
+With less room: it takes the full width and stays at the top.
+
+**Console** (`/dev/kit/console`). A list, what you picked from it, and the detail of one row, side by side. Use it for any page where people pick from a list.
+With less room: it shows one pane at a time, like the screens of a phone app, with a back link at the top.
+
+- `data-depth="0"`: on the console: how deep the reader is. 0 is the list, 1 is what they picked, 2 is one row's detail
+- `data-insp="ambient"`: on the console: the detail pane shows on a wide page before anything is picked
+- `data-insp="over"`: on the console: the detail opens over the list instead of beside it
+- `data-l-step="in"`: on a link that goes one level deeper ("out" for one that goes back), so a phone lands at the top of the new screen
+- `.diritem`: an entry in the list, inside a .dirlist; .on marks the one that is open
+- `.l-pane-bar`: the bar that stays at a pane's top: put the search or filters here
+- `--l-dir`: on .l-panes: the list's width
+- `--l-insp`: on .l-panes: the detail pane's width
+
+### Kit: Layout
+
+**Stack** (`/dev/kit/stack`). One thing under another, with the same gap between them.
+With less room: it stays a column.
+
+- `--l-gap`: the gap
+
+**Cluster** (`/dev/kit/cluster`). A row of small things, such as buttons or labels.
+With less room: the row wraps onto more lines.
+
+- `.l-push`: on one of them: it moves to the far end
+- `--l-gap`: the gap
+
+**Switcher** (`/dev/kit/switcher`). Equal columns that are all side by side or all stacked, never a mix.
+With less room: every column stacks at once.
+
+- `--l-min`: the narrowest a column may be before they all stack
+- `--l-gap`: the gap
+
+**Sidebar** (`/dev/kit/sidebar`). A narrow side next to a main part that takes the rest.
+With less room: the second part moves under the first.
+
+- `.l-sidebar--end`: puts the narrow side on the right
+- `--l-side`: the side's width
+- `--l-main-min`: the narrowest the main part may be before it moves under
+- `--l-gap`: the gap
+
+**Grid** (`/dev/kit/grid`). Blocks of different widths in rows of 12 columns.
+With less room: on a tablet each block takes at least half a row, and on a phone the whole row.
+
+- `.s3`: on a block: how many of the 12 columns it takes, from .s3 to .s9. A block without one takes the whole row
+
+### Kit: Data
+
+**Stats** (`/dev/kit/stats`). A row of headline figures, each with a label and a short line under it.
+With less room: two to a row. With an odd number, the first one takes the whole row.
+
+- `.l-tiles--cards`: on the row: for taller cards that hold several lines, which stay one to a row until a pair fits
+- `.warn`: on a stat: the figure in the warning color (.hot for bad, .ok for good)
+- `.on`: on a stat that is a link: this filter is in force
+- `.l-stat-value.text`: the figure is words, so it may wrap
+
+**Table** (`/dev/kit/table`). Rows of data under a header row. It stays a table for as long as its columns fit, and people can sort it by any header.
+
+- `data-narrow="list"`: without room: each row becomes a title with its facts under it, each with its label. A figure gets a line of its own. This is the default.
+- `data-narrow="cards"`: without room: each row becomes a framed card with its facts in boxes, two across.
+- `data-narrow="rows"`: without room: each row becomes two or three short lines without labels. Use it for a long list people scan.
+- `data-narrow="strip"`: without room: each row becomes a title with its facts in one line under it. Use it for up to four short figures.
+- `data-narrow="scroll"`: without room: it stays a table and scrolls sideways in its own box. Use it only when people compare across columns, such as an order book.
+- `data-col="title"`: on a header cell: this column names the row. Without it, the first column does
+- `data-col="figure"`: on a header cell: this column is the headline figure, on the title's line at the right edge
+- `data-col="extra"`: on a header cell: this column is left out when there is no room
+- `.num`: on a header cell and its cells: figures, aligned right
+- `.pos, .neg`: on a cell: good news in green, bad news in red, in the reader's own colors
+- `.narrow-only`: on text in a cell: it shows only when the table is not a table, such as a unit the header gave
+- `.yours`: on a row: it is highlighted
+- `data-row-sel`: on a row, with data-sel naming the address of a link in it: the whole row can be clicked
+- `data-sort`: on a cell: the plain value to sort by
+- `data-nosort`: on the table: people cannot sort it
+- `--row-edge`: on a row, with --row-edge-w: a colored edge
+
+**Facts** (`/dev/kit/facts`). Names and values, one pair to a line: a table with a th and a td in each row and no header row.
+With less room: long values wrap in their own column.
+
+**Meter** (`/dev/kit/meter`). A thin bar that shows how much of something is used.
+With less room: it takes the width it is given. It hides in a table's strip form.
+
+- `.full`: the bar in the warning color
+- `width`: on the rect: the share filled, from 0 to 100
+
+**Pager** (`/dev/kit/pager`). First, previous, next and last page. Build it with module.BuildPageNav. It draws nothing when there is only one page.
+With less room: it stays on one line.
+
+**Local time** (`/dev/kit/local-time`). The reader's own time next to an EVE time. The browser fills it in, and it stays hidden without JavaScript.
+With less room: it wraps with the text around it.
+
+- `data-local-time`: the moment, as 2026-12-22T19:00:00Z
+
+### Kit: Controls
+
+**Filters** (`/dev/kit/filters`). The form above a list: the main choice, the fields people need less often, and a button to apply them.
+
+- `data-narrow="sheet"`: without room: the less used fields move into a sheet that rises from the bottom when the reader presses Filters.
+- `.filter-fields`: the group of fields that moves into the sheet. Give it an id and a data-sheet-title
+- `{{template "filter-toggle" "id"}}`: the Filters button that opens the sheet with that id. It shows only on a phone
+- `{{template "sheet-apply" "Apply"}}`: the button at the sheet's bottom edge
+- `data-sheet-count`: on the group: how many filters are in force, shown on the Filters button
+- `.l-filterbar-pickers`: holds the main choices, which stay on the page
+- `.l-filterbar-inline-only`: on a control: it is left out on a phone, because the sheet has it
+- `.l-filterbar-actions`: holds buttons at the bar's far end
+- `data-auto-submit`: on the form: a change applies at once, except in the sheet, which waits for its button
+
+**Chips** (`/dev/kit/chips`). A row of small links, such as the filters in force or the ways to sort.
+
+- `data-narrow="swipe"`: without room: the chips stay on one line that people swipe sideways. This is the default.
+- `data-narrow="wrap"`: without room: the chips wrap onto more lines.
+- `{{template "filter-chips" .}}`: draws the filters in force, each with a cross that removes it
+- `.on`: on a chip: it is the one in force
+
+**Switch** (`/dev/kit/switch`). Two to five choices where one is always on, such as a time window. Each is a link, so it works without JavaScript.
+With less room: it stays on one line, and moves under its label when the two do not fit side by side.
+
+- `.on`: on the choice in force, with aria-current="page"
+- `.seg-row--end`: on the row: it sits at the right edge
+
+**Tabs** (`/dev/kit/tabs`). Several views of one thing in the same place, one shown at a time. Without JavaScript they all show, each under its own heading.
+With less room: the tabs wrap onto more lines.
+
+- `data-tabs`: on the list of tabs, with hidden: JavaScript shows it
+- `aria-controls`: on a tab: the id of the panel it shows. The tab's own id is that id with -tab at the end
+- `.l-tab-h`: a panel's heading, left out while the tabs show
+
+**Buttons** (`/dev/kit/buttons`). One plain button for the main action, quiet ones for the rest, and a red one for anything that deletes.
+With less room: they keep their size and are tall enough to press with a thumb.
+
+- `.btn-quiet`: a button that is not the main action
+- `.btn-danger`: a button that deletes something
+- `.small`: a smaller button, for inside a row
+- `data-href`: on a button: it goes to this address on this site
+- `data-confirm`: on a form: the question asked before it is sent
+- `data-copy-text`: on a button, with data-copy: the text it copies
+
+**Fields** (`/dev/kit/fields`). A form's fields. Each is a label around its caption and its control. A plain select gets the site's own list by itself.
+With less room: two fields to a row, with the button across the whole width under them.
+
+**Dialog** (`/dev/kit/dialog`). A window over the page, for one short task. Escape, a press outside it or its close button closes it.
+With less room: it takes the width of the phone and scrolls inside itself.
+
+- `data-open-modal`: on a button: the id of the dialog it opens
+- `data-close-modal`: on a button in the dialog: it closes it
+
+<!-- kit:end -->
 
 ## Components are Go partials
 
@@ -1778,6 +2003,74 @@ to it:
   the tests change in the same commit.
 
 ## Adding things
+
+### A page of your own, as a module
+
+A feature is a folder under `internal/app/` that can be left out of a
+build. It reaches the site only through `internal/app/module`, and never
+imports the app or another module. `internal/app/calendar/module.go` is a
+complete one. For the page in "Build a page":
+
+```go
+// Package notes is the Notes module.
+package notes
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+
+	"evesynapse/internal/app/module"
+)
+
+// Module is the Notes module's registration.
+var Module = module.Module{
+	ID:            "notes",
+	Title:         "Notes",
+	Requires:      []string{}, // empty lists are written out
+	Scopes:        []module.Scope{},
+	EnhanceScopes: []module.Scope{},
+	Activities:    []string{"pilots"},
+	Nav: []module.NavSection{{
+		Section: "pilot",
+		Entries: []module.NavEntry{{Href: "/notes/", Label: "Notes", Pages: []string{"notes.html"}}},
+	}},
+	Pages: []module.Page{{Template: "notes.html", Section: "pilot"}},
+	Routes: func(r chi.Router, deps module.Deps) {
+		r.With(deps.RequireAuth()).Get("/notes/", func(w http.ResponseWriter, req *http.Request) {
+			data := &PageData{ShellData: deps.PageShell(req.Context())}
+			deps.Render(req.Context(), w, http.StatusOK, "notes.html", data)
+		})
+	},
+}
+
+// PageData is what notes.html is drawn from.
+type PageData struct {
+	module.ShellData
+	Notes []Note
+}
+
+// Shell returns the part every page has.
+func (p *PageData) Shell() *module.ShellData { return &p.ShellData }
+
+// Note is one row.
+type Note struct {
+	Title, Place, Written string
+	Jumps                 int
+}
+```
+
+Then:
+
+1. Add the module to `internal/app/modulecatalog/catalog.go` and run
+   `go run ./cmd/modbuild -all -write`, which puts it in the build.
+2. Add the page to a group in `sectionGroups` (nav.go). A page in no
+   group turns the whole section's menu into a flat list.
+3. Add its line to `quickJumpPages` (app.js), with the same label.
+4. Add its address to the lists in `TestModuleNavKeepsItsPlace` and
+   `TestNavGroupsMirror`, which pin the menu's order.
+
+### Everything else
 
 - **A nav item:** add the entry to `sectionNav` (nav.go) and the
   matching line to `quickJumpPages` (app.js), same label, Title

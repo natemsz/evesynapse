@@ -136,7 +136,6 @@
 }
 .mk-table.is-narrow .sc-meter { max-width: none; margin: 0; }
 
-.mk-ranked .l-head:not(:has(.l-head-pick)) .l-head-sum { flex-basis: 12rem; }
 .mk-filters .market-chips {
   flex: 1 1 100%; min-width: 0;
   padding-top: var(--space-2); border-top: 1px solid var(--hairline);

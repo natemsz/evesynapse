@@ -18,7 +18,7 @@ var pagePieces = []Piece{
 		Says: "The first lines of a page: the pilot or scope picker, one line that sums the page up, and the main action.",
 		Owns: []string{"l-head", "l-head-title", "l-head-pick", "l-head-sum", "l-head-act", "l-subtab-note-fallback"},
 		Narrow: []Form{
-			{"", "The picker and the action share the first row, and the summary runs under them."},
+			{"", "The picker and the action share the first row, and the summary runs under them. Without a picker, the summary and the action share the row."},
 		},
 		Marks: []Mark{
 			{".l-head-title", "a page about one named thing says its name here"},

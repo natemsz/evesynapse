@@ -32,7 +32,6 @@ var restyles = map[string]int{
 	"killmails.css":   2,
 	"lp.css":          3,
 	"market.css":      9,
-	"markettools.css": 1,
 	"mining.css":      1,
 	"pi.css":          6,
 	"pilot.css":       1,

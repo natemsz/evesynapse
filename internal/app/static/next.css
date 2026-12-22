@@ -10,7 +10,9 @@
 /* ---- Tokens ---- */
 :root[data-style="new"] {
   --nx-raise: color-mix(in srgb, var(--text) 9%, var(--surface-inset));
-  --nx-well: color-mix(in srgb, #000 45%, var(--surface-inset));
+  /* a step under a panel and a step over it: neither is ever near black */
+  --nx-well: color-mix(in srgb, #000 20%, var(--surface-inset));
+  --input-bg: color-mix(in srgb, #fff 5%, var(--surface-inset));
   --nx-track: color-mix(in srgb, var(--text) 12%, transparent);
   --nx-data: #6fa3d8;
   --nx-good: var(--v-good, #35c08a);
@@ -43,13 +45,11 @@
   /* see-through, so a box inside a box is a step lighter than it */
   --row-alt: rgba(255, 255, 255, .038);
   --nx-raise: #24262a;
-  --nx-well: #08090a;
   --hairline: rgba(255, 255, 255, .085);
   --box-edge: rgba(255, 255, 255, .085);
   --glass-edge: rgba(255, 255, 255, .1);
   --row: rgba(14, 15, 17, .55);
   --row-hover: rgba(255, 255, 255, .045);
-  --input-bg: #0b0c0e;
   --text: #e6e7e9;
   --text-bright: #fff;
   --muted: #9ea3aa;
@@ -70,7 +70,6 @@
   --surface-inset: #241d19;
   --row-alt: rgba(255, 226, 196, .042);
   --nx-raise: #30271f;
-  --nx-well: #0c0a09;
   --hairline: rgba(255, 214, 170, .11);
   --box-edge: rgba(255, 214, 170, .11);
   --row-hover: rgba(255, 190, 120, .06);
@@ -105,6 +104,7 @@
     padding: 0; border: 0; border-radius: 0; background: none;
   }
   & #main-content :is(.l-cards, .market-cards).cards-on tr[data-row-sel]:is(:hover, :focus-within, .yours) { border-color: var(--hairline); background: var(--row-hover); }
+  & ::placeholder { color: color-mix(in srgb, var(--muted) 88%, transparent); opacity: 1; }
   & .l-meter { background: var(--nx-track); }
   & .l-meter rect { fill: var(--nx-data); }
 

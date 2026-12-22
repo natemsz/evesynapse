@@ -1645,7 +1645,12 @@ from it. The style adds `--nx-raise` and `--nx-well` (a step above and
 below a panel), `--nx-track`, `--nx-data` (a figure's bar), `--nx-good`,
 `--nx-bad` and `--nx-warn` (through the `--v-*` colorblind tokens),
 `--nx-hot` (the accent as text, lighter in the schemes whose accent is
-too deep to read) and `--nx-on-accent` (text on a filled accent). Its
+too deep to read) and `--nx-on-accent` (text on a filled accent).
+Depth comes from layers: `--surface-inset` is solid (a panel), `--row-alt`
+is see-through, so a box on a panel is a step lighter and a box inside that
+one a step lighter again. Never give the two the same solid color.
+`--nx-lit` is the lit top edge and `--nx-lift` adds the shadow; panels and
+buttons have them, and a `.btn-quiet` stays flat. Its
 shared parts are the `.nx-*` classes. Names are gold, labels and
 headings are plain, and the accent marks only the action and the
 selection.

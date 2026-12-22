@@ -21,6 +21,9 @@
   --nx-r: #43b39a;
   /* solid, so a pinned column hides what scrolls under it */
   --surface-inset: color-mix(in srgb, #fff 3%, var(--panel));
+  /* light from above: a lit top edge, and a shadow under what is raised */
+  --nx-lit: inset 0 1px 0 rgba(255, 255, 255, .06);
+  --nx-lift: var(--nx-lit), 0 1px 2px rgba(0, 0, 0, .45), 0 10px 22px -14px rgba(0, 0, 0, .9);
   /* the accent as text, and text on a filled accent */
   --nx-hot: var(--accent);
   --nx-on-accent: #150800;
@@ -37,7 +40,8 @@
   --surface-page: color-mix(in srgb, #101113 97%, transparent);
   --surface-pane: #101113;
   --surface-inset: #191a1d;
-  --row-alt: #191a1d;
+  /* see-through, so a box inside a box is a step lighter than it */
+  --row-alt: rgba(255, 255, 255, .038);
   --nx-raise: #24262a;
   --nx-well: #08090a;
   --hairline: rgba(255, 255, 255, .085);
@@ -64,7 +68,7 @@
   --panel: #191411;
   --surface-page: color-mix(in srgb, #191411 97%, transparent);
   --surface-inset: #241d19;
-  --row-alt: #241d19;
+  --row-alt: rgba(255, 226, 196, .042);
   --nx-raise: #30271f;
   --nx-well: #0c0a09;
   --hairline: rgba(255, 214, 170, .11);
@@ -77,6 +81,7 @@
   /* Names stay gold; labels and section headings are plain. */
   & .l-page :is(h2, h3, h4) { color: var(--text-bright); }
   & .l-panel { border-color: var(--hairline); }
+  & :is(.l-panel:not(.l-focus), .l-panes) { box-shadow: var(--nx-lift); }
   & .l-page > * { margin-block: 0; }
   & .l-page .prose { font-family: var(--font-body); font-weight: 400; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); }
 
@@ -112,13 +117,15 @@
   /* A running time is a figure like any other. */
   & .l-page .countdown { color: inherit; }
 
-  /* Buttons are plain; .nx-main is the one a page is for. */
+  /* Buttons are plain; .nx-main is the one a page is for. A quiet one
+     stays flat, so it reads as the lesser of a pair. */
   & .l-page .btn {
-    background: var(--nx-raise);
-    border-color: color-mix(in srgb, var(--text) 16%, transparent);
+    background: linear-gradient(180deg, color-mix(in srgb, #fff 8%, var(--nx-raise)), var(--nx-raise));
+    border-color: color-mix(in srgb, var(--text) 18%, transparent);
     color: var(--text-bright);
-    box-shadow: none;
+    box-shadow: var(--nx-lit), 0 1px 2px rgba(0, 0, 0, .45);
   }
+  & .l-page .btn.btn-quiet { background: none; box-shadow: none; }
   & .l-page .btn:hover { border-color: var(--accent); }
   & .l-page .btn.nx-main {
     background: var(--accent);

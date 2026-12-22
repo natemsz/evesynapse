@@ -2,6 +2,10 @@
 {{define "pagetitle"}}<h1><span class="gt">Corporation</span></h1>{{end}}
 {{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
 {{define "content"}}
+{{/* Corporation Overview (corp_overview.go, corp_board.go):
+     who the corporation is, what needs a decision, then the short form
+     of its other pages. A part shows only to a pilot whose in-game roles
+     let them read it; the last panel names the ones that do not show. */}}
 
 {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
 
@@ -14,46 +18,143 @@
 {{end}}
 {{if .Pending}}<p class="co-note"><small>This corporation's details are still syncing. They fill in within a minute or so; reload to see them.</small></p>{{end}}
 
-<div class="l-tiles l-tiles--cards ov-cards">
-  <div class="ov-card">
-    <div class="ov-idrow">
-      <span class="ov-portrait"><img src="{{.LogoURL}}" alt="Logo of {{.Name}}" width="64" height="64"></span>
-      <div class="ov-idmain">
-        <div class="ov-nm">{{corpLink .ID .Name}}</div>
-        {{if .Ticker}}<div class="ov-corp">[{{.Ticker}}]</div>{{end}}
-        <div class="ov-meta">{{if .AllianceID}}{{allianceLink .AllianceID .Alliance}}{{else if .Alliance}}{{.Alliance}}{{else}}Not in an alliance{{end}}</div>
-      </div>
-    </div>
+<section class="l-panel co-id" aria-label="Corporation">
+  <img class="co-logo" src="{{.LogoURL}}" alt="Logo of {{.Name}}" width="112" height="112">
+  <div class="co-id-main">
+    <h2 class="l-name">{{corpLink .ID .Name}}{{if .Ticker}} <span class="co-ticker">[{{.Ticker}}]</span>{{end}}</h2>
+    <p class="co-ally">{{if .AllianceID}}{{allianceLink .AllianceID .Alliance}}{{else if .Alliance}}{{.Alliance}}{{else}}Not in an alliance{{end}}</p>
+    {{if .Description}}{{if lt (len .Description) 220}}<p class="corp-desc">{{.Description}}</p>{{else}}<details class="co-about"><summary>About</summary><p class="corp-desc">{{.Description}}</p></details>{{end}}{{end}}
   </div>
-
-  <div class="ov-card">
-    <div class="ov-chead"><span>Leadership</span></div>
-    {{if .CEOName}}<div class="co-ceo"><img src="{{.CEOPortraitURL}}" alt="" width="40" height="40"><span><small class="co-dim">CEO</small><br>{{charLink $.ViewerChars .CEOID .CEOName}}</span></div>{{else}}<p class="co-dim">CEO not known yet</p>{{end}}
-  </div>
-
-  <div class="ov-card">
-    <div class="ov-chead"><span>Corporation</span></div>
-    <div class="ov-trows">
-      <div class="tr"><span class="k">Members</span><span>{{if .MemberCount}}{{.MemberCount}}{{else}}—{{end}}</span></div>
-      <div class="tr"><span class="k">Tax rate</span><span>{{if .TaxRate}}{{.TaxRate}}{{else}}—{{end}}</span></div>
-      <div class="tr"><span class="k">Founded</span><span>{{if .Founded}}{{.Founded}}{{else}}—{{end}}</span></div>
-    </div>
-  </div>
-
-  <div class="ov-card">
-    <div class="ov-chead"><span>Home and your pilots</span></div>
-    <div class="ov-trows">
-      <div class="tr"><span class="k">Home station</span><span>{{if .HomeStation}}{{.HomeStation}}{{else}}—{{end}}</span></div>
-    </div>
-    <p class="co-chars">{{range $i, $c := .Characters}}{{if $i}}, {{end}}{{charLink $.ViewerChars $c.ID $c.Name}}{{end}}</p>
-  </div>
-</div>
-
-{{if .Description}}
-<section class="l-panel co-about">
-  <h2>About</h2>
-  <p class="corp-desc">{{.Description}}</p>
+  <dl class="co-kv co-id-facts">
+    <div class="co-ceo"><dt class="l-label">CEO</dt><dd>{{if .CEOName}}<img src="{{.CEOPortraitURL}}" alt="" width="28" height="28">{{charLink $.ViewerChars .CEOID .CEOName}}{{else}}Not known yet{{end}}</dd></div>
+    <div><dt class="l-label">Members</dt><dd>{{if .MemberCount}}{{.MemberCount}}{{else}}—{{end}}</dd></div>
+    <div><dt class="l-label">Tax rate</dt><dd>{{if .TaxRate}}{{.TaxRate}}{{else}}—{{end}}</dd></div>
+    <div><dt class="l-label">Founded</dt><dd>{{if .Founded}}{{.Founded}}{{else}}—{{end}}</dd></div>
+    <div><dt class="l-label">Home station</dt><dd>{{if .HomeStation}}{{.HomeStation}}{{else}}—{{end}}</dd></div>
+    <div><dt class="l-label">Your pilots</dt><dd>{{range $i, $c := .Characters}}{{if $i}}, {{end}}{{charLink $.ViewerChars $c.ID $c.Name}}{{end}}</dd></div>
+  </dl>
 </section>
+
+{{with .Board}}
+<div class="co-board">
+<div class="co-col">
+  {{if .Todo}}
+  <section class="l-panel l-focus co-todo" aria-labelledby="co-todo-h">
+    <div class="l-panel-head"><h2 id="co-todo-h">Needs a decision</h2></div>
+    <ol>
+      {{range .Todo}}
+      <li{{if .Tone}} class="{{.Tone}}"{{end}}>
+        <span class="l-pic"><img src="{{if .Image}}{{.Image}}{{else}}/static/img/item.svg{{end}}" alt="" width="44" height="44" loading="lazy" data-fallback-src="/static/img/item.svg"></span>
+        <div><b>{{.Title}}</b><span class="l-sub">{{.Text}}</span></div>
+        <span class="co-due">{{.Due}}</span>
+        <a class="btn btn-plain" href="{{.Href}}">{{.Act}}</a>
+      </li>
+      {{end}}
+    </ol>
+  </section>
+  {{end}}
+
+  {{if .StructuresHref}}
+  <section class="l-panel co-structs" aria-labelledby="co-structures-h">
+    <div class="l-panel-head"><h2 id="co-structures-h">Structures</h2><a href="{{.StructuresHref}}">All structures</a></div>
+    {{if .Structures}}
+    <ol>
+      {{range .Structures}}
+      <li>
+        <span class="l-pic"><img src="{{if .TypeID}}{{typeRender .TypeID 128}}{{else}}/static/img/item.svg{{end}}" alt="" width="56" height="56" loading="lazy" data-fallback-src="/static/img/item.svg"></span>
+        <div class="co-structure">
+          <b>{{structureLink .ID .Name}}</b>
+          <span class="l-sub">{{if .TypeID}}{{itemLink .TypeID .Type}}, {{end}}{{.System}}{{if .Reinforce}}, reinforce time {{.Reinforce}}{{end}}</span>
+          {{if .State}}<span class="co-status {{.StateTone}}">{{.State}}</span>{{end}}
+          {{if .Services}}<ul class="co-services" aria-label="Services">{{range .Services}}<li{{if ne .State "online"}} class="off"{{end}}>{{.Name}}{{if ne .State "online"}} {{.State}}{{end}}</li>{{end}}</ul>{{end}}
+        </div>
+        <div class="co-tank{{if .FuelTone}} {{.FuelTone}}{{end}}">
+          {{if .Fuel}}<span class="l-label">Fuel left</span><b title="Lasts until {{.FuelOn}}">{{.Fuel}}</b><i class="l-bar" aria-hidden="true"><i class="{{geo "w" .FuelPct}}"></i></i>{{else}}<span class="l-sub">No fuel reported</span>{{end}}
+        </div>
+      </li>
+      {{end}}
+    </ol>
+    <p class="l-note">A full bar is 30 days of fuel.{{if .StructuresMore}} <a href="{{.StructuresHref}}">{{.StructuresMore}} more structures</a>{{end}}</p>
+    {{else}}<p class="co-none">The corporation owns no Upwell structures.</p>{{end}}
+  </section>
+  {{end}}
+
+  {{with .Kills}}
+  <section class="l-panel co-kills-panel" aria-labelledby="co-kills-h">
+    <div class="l-panel-head"><h2 id="co-kills-h">{{if .Rows}}Last {{len .Rows}} killmails{{else}}Killmails{{end}}</h2><a href="/corporations/killmails/">All killmails</a></div>
+    {{if .Rows}}
+    <dl class="co-kv"><div><dt class="l-label">Kills</dt><dd>{{.Kills}}</dd></div><div><dt class="l-label">Losses</dt><dd>{{.Losses}}</dd></div><div><dt class="l-label">ISK destroyed</dt><dd>{{.Destroyed}}</dd></div><div><dt class="l-label">ISK lost</dt><dd>{{.Lost}}</dd></div>{{if .Efficiency}}<div><dt class="l-label">Efficiency</dt><dd>{{.Efficiency}}</dd></div>{{end}}</dl>
+    <ol class="co-kills">
+      {{range .Rows}}
+      <li{{if .Loss}} class="l"{{end}}><a href="/intel/kill/{{.KillmailID}}/" aria-label="{{if .Loss}}Loss{{else}}Kill{{end}}: {{.Victim}}, {{.Ship}}{{if .Value}}, {{.Value}} ISK{{end}}">
+        <img src="{{typeRender .ShipTypeID 128}}" alt="" width="128" height="85" loading="lazy" data-fallback-src="/static/img/item.svg">
+        <b>{{.Ship}}</b><span class="l-sub">{{.Victim}}</span><small>{{if .Loss}}Loss{{else}}Kill{{end}}{{if .Value}} {{.Value}}{{end}}</small></a></li>
+      {{end}}
+    </ol>
+    {{else}}<p class="co-none">No kills or losses on record yet.</p>{{end}}
+  </section>
+  {{end}}
+
+</div>
+<div class="co-col">
+  {{with .Wallets}}
+  <section class="l-panel" aria-labelledby="co-wallets-h">
+    <div class="l-panel-head"><h2 id="co-wallets-h">Wallets</h2><a href="{{.Href}}">All wallets</a></div>
+    <p class="co-big">{{.Total}} <small>ISK in all divisions</small></p>
+    {{with .Graph}}{{template "balance-chart" .}}<p class="co-axis l-sub"><span>{{.From}}</span><span>{{.To}}</span></p>{{end}}
+    <dl class="co-pairs">
+      {{range .Divisions}}<div><dt>{{.Label}}</dt><dd>{{.Balance}}</dd></div>{{end}}
+      {{if .Span}}<div><dt>{{.Label}} in, {{.Span}}</dt><dd class="pos">{{.In}}</dd></div><div><dt>{{.Label}} out, {{.Span}}</dt><dd class="neg">{{.Out}}</dd></div>{{end}}
+    </dl>
+  </section>
+  {{end}}
+
+  {{with .Members}}
+  <section class="l-panel" aria-labelledby="co-members-h">
+    <div class="l-panel-head"><h2 id="co-members-h">Members</h2><a href="{{.Href}}">All members</a></div>
+    <p class="l-sub">{{.Active}}</p>
+    <ol class="co-members">
+      {{range .Rows}}<li><img src="{{portrait .ID 64}}" alt="" width="34" height="34" loading="lazy"><div><b>{{charLink $.ViewerChars .ID .Name}}</b><span class="l-sub">{{.Ship}}{{if and .Ship .Location}}, {{end}}{{.Location}}</span></div><span class="l-sub">{{if .Seen}}{{.Seen}}{{else}}never{{end}}</span></li>{{end}}
+    </ol>
+  </section>
+  {{end}}
+
+  {{with .Market}}
+  <section class="l-panel" aria-labelledby="co-market-h">
+    <div class="l-panel-head"><h2 id="co-market-h">Market and contracts</h2></div>
+    <dl class="co-pairs">
+      {{if .HasOrders}}
+      <div><dt><a href="{{.OrdersHref}}">Sell orders</a><span class="l-sub">{{.Listed}} ISK listed</span></dt><dd>{{.Sells}}</dd></div>
+      <div><dt><a href="{{.OrdersHref}}">Buy orders</a><span class="l-sub">{{.Escrow}} ISK in escrow</span></dt><dd>{{.Buys}}</dd></div>
+      {{end}}
+      {{if .HasContracts}}
+      <div><dt><a href="{{.ContractsHref}}">Open contracts</a>{{if .NextExpiry}}<span class="l-sub">{{.NextExpiry}}</span>{{end}}</dt><dd>{{.Open}}</dd></div>
+      <div><dt><a href="{{.ContractsHref}}">Couriers on the way</a>{{if .NextDelivery}}<span class="l-sub">{{.NextDelivery}}</span>{{end}}</dt><dd>{{.Couriers}}</dd></div>
+      {{end}}
+    </dl>
+  </section>
+  {{end}}
+
+  {{if .Doctrines}}
+  <section class="l-panel" aria-labelledby="co-doctrines-h">
+    <div class="l-panel-head"><h2 id="co-doctrines-h">Doctrines</h2><a href="{{.DoctrinesHref}}">All doctrines</a></div>
+    <ol class="co-doctrines">
+      {{range .Doctrines}}<li><div><b><a href="{{.Href}}">{{.Name}}</a></b><span class="l-sub">{{.ShipNames}}</span></div><span class="co-ships">{{range .Ships}}<img src="{{typeRender .ShipTypeID 64}}" alt="" title="{{.Ship}}" width="40" height="40" loading="lazy" data-fallback-src="/static/img/item.svg">{{end}}</span></li>{{end}}
+    </ol>
+  </section>
+  {{end}}
+
+  {{if .Missing}}
+  <section class="l-panel" aria-labelledby="co-missing-h">
+    <div class="l-panel-head"><h2 id="co-missing-h">Not shown</h2></div>
+    <dl class="co-pairs co-missing">
+      {{range .Missing}}<div><dt>{{.Part}}</dt><dd>{{if .AddScopes}}<a href="{{.AddScopes}}">Add the permission</a>{{else if .Syncing}}Still syncing{{else if .Role}}Needs {{.Role}}{{else}}Refused by EVE{{end}}</dd></div>{{end}}
+    </dl>
+    <p class="l-note">Roles are given in game. A part shows here once one of your pilots holds the role.</p>
+  </section>
+  {{end}}
+</div>
+</div>
 {{end}}
 {{else}}
   <p>No corporations to show yet. Link a character first.</p>

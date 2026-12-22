@@ -81,7 +81,7 @@ func snippet(src string, i int) string {
 func templateFiles(t *testing.T) []string {
 	t.Helper()
 	var out []string
-	for _, pattern := range []string{"templates/*.html", "templates/widgets/*.html", "templates/next/*.html"} {
+	for _, pattern := range []string{"templates/*.html", "templates/widgets/*.html"} {
 		matches, err := fs.Glob(templatesFS, pattern)
 		if err != nil {
 			t.Fatalf("glob %s: %v", pattern, err)

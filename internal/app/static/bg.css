@@ -424,24 +424,17 @@ body:has(main .suggest:not([hidden])) main {
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
   backdrop-filter: blur(10px) saturate(1.2);
 }
-/* Inside glass that already blurs, the page panel, the
-   notify menu, the quiet pill keeps its paint and drops the
-   second blur: blur belongs only over unblurred content.
-   Over the sky (the home bar) the blur above is its frost. */
+/* On a page panel or in the notify menu it is flat: an edge, no fill
+   and no blur. Over the sky (the home bar) the fill above is its
+   frost. */
 .page-body:not(:has(.home-grid)) .btn.btn-quiet,
 .notify-menu .btn.btn-quiet {
+  background: none;
+  border-color: color-mix(in srgb, var(--text) 18%, transparent);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-
-/* Flat glass buttons follow the same switch: inside the page
-   panel the pane's blur already did the work, so the button
-   keeps its tint and hairline and drops its own filter. */
-.page-body:not(:has(.home-grid)) .btn,
-.notify-menu .btn {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
+.page-body:not(:has(.home-grid)) .btn.btn-quiet:hover { border-color: var(--accent); }
 
 .btn.btn-quiet:hover:where(:not(:disabled, [aria-disabled="true"])) {
   background: linear-gradient(var(--row-hover), var(--row-hover)), var(--quiet-fill);
@@ -625,19 +618,6 @@ body:has(main .suggest:not([hidden])) main {
 .fit-charge-opt.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .fit-charge-unload { color: var(--muted); display: block; justify-self: start; }
 
-/* The offer to try the new style (ui_style.go, style_parts.html):
-   one line at the top of a page, shown once per account. */
-.style-offer {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1.5rem;
-  margin: 0 0 var(--space-3); padding: 0.7rem var(--space-4);
-  border: 1px solid var(--box-edge); border-left: 3px solid var(--accent); border-radius: var(--r-md); background: var(--surface-inset);
-}
-.style-offer p { flex: 1 1 24rem; margin: 0; font-size: var(--fs-sm); }
-.style-offer strong { color: var(--text-bright); }
-.style-offer form { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; }
-.style-offer .btn { margin: 0; }
-.style-row { margin: 0; }
-
 /* --- The first-run notification prompt --------------------------------
    A small card that drops down from the bell (base.html renders it
    right after the bell, positioned against the sticky header: top
@@ -737,14 +717,14 @@ html.js .notify-prompt.is-open { opacity: 1; transform: none; }
    the glass on the default tint. Under a scheme the glass is
    darker than the default mix and the panel tint is heavily
    desaturated, a ghost of the hue rather than a coloured wash. */
-html[data-scheme="jove"] { --sch-hi: #f472b6; --sch-core: #8b5cf6; --sch-end: #3730a3; --sch-accent: #8b5cf6; --panel: #1a1620; --panel-head: rgba(18, 16, 23, .55); --input-bg: rgba(26, 22, 32, .5); --row-hover: rgba(139, 92, 246, .09); --text: #f3effa; --text-bright: #faf7ff; --muted: #a59bb8; --muted-2: #b3abc4; --note: #c4a7e7; --sch-ground: #0d0716; --sch-ground-2: #170b2c; --sch-glow-1: rgba(139, 92, 246, .42); --sch-glow-2: rgba(55, 48, 163, .20); --sch-glow-3: rgba(244, 114, 182, .12); --map-glow-1: rgba(139, 92, 246, .11); --map-glow-2: rgba(192, 132, 252, .06); }
-html[data-scheme="caldari"] { --sch-hi: #7dd3fc; --sch-core: #60a5fa; --sch-end: #263242; --sch-accent: #60a5fa; --panel: #11161f; --panel-head: rgba(13, 17, 23, .55); --input-bg: rgba(17, 22, 31, .5); --row-hover: rgba(96, 165, 250, .09); --text: #eaf1f8; --text-bright: #f5f9fe; --muted: #93a6bc; --muted-2: #a3b4c8; --note: #8bb8e8; --sch-ground: #0a0d12; --sch-ground-2: #0f141c; --sch-glow-1: rgba(96, 165, 250, .44); --sch-glow-2: rgba(33, 94, 205, .27); --sch-glow-3: rgba(125, 211, 252, .10); --map-glow-1: rgba(83, 161, 255, .08); --map-glow-2: rgba(124, 212, 255, .05); }
-html[data-scheme="gallente"] { --sch-hi: #4ade80; --sch-core: #2dd4bf; --sch-end: #155e75; --sch-accent: #2dd4bf; --panel: #101917; --panel-head: rgba(11, 16, 15, .55); --input-bg: rgba(16, 25, 23, .5); --row-hover: rgba(45, 212, 191, .09); --text: #e9f5f1; --text-bright: #f4fbf8; --muted: #8ca89f; --muted-2: #9db7af; --note: #7cc4b2; --sch-ground: #04120e; --sch-ground-2: #07231c; --sch-glow-1: rgba(45, 212, 191, .39); --sch-glow-2: rgba(14, 104, 128, .22); --sch-glow-3: rgba(248, 100, 124, .15); --map-glow-1: rgba(7, 184, 165, .08); --map-glow-2: rgba(120, 226, 152, .05); }
-html[data-scheme="amarr"] { --sch-hi: #facc15; --sch-core: #f0b93f; --sch-end: #9a3412; --sch-accent: #f0b93f; --panel: #16120d; --panel-head: rgba(15, 12, 9, .55); --input-bg: rgba(22, 18, 13, .5); --row-hover: rgba(240, 185, 63, .09); --text: #faf3e4; --text-bright: #fff9ed; --muted: #b5a17e; --muted-2: #c2b090; --note: #d4af6a; --sch-ground: #120c03; --sch-ground-2: #241a06; --sch-glow-1: rgba(240, 185, 63, .43); --sch-glow-2: rgba(152, 102, 20, .20); --sch-glow-3: rgba(147, 165, 245, .12); --map-glow-1: rgba(240, 185, 63, .09); --map-glow-2: rgba(250, 204, 21, .05); }
-html[data-scheme="triglavian"] { --sch-hi: #d41236; --sch-core: #ac160a; --sch-end: #570a04; --sch-accent: #d41236; --panel: #191112; --panel-head: rgba(17, 12, 12, .55); --input-bg: rgba(25, 17, 18, .5); --row-hover: rgba(212, 18, 54, .09); --text: #f7ecee; --text-bright: #fff5f6; --muted: #b3989c; --muted-2: #bfa6aa; --note: #d18d96; --sch-ground: #120405; --sch-ground-2: #260709; --sch-glow-1: rgba(172, 22, 10, .42); --sch-glow-2: rgba(128, 18, 10, .24); --sch-glow-3: rgba(212, 18, 54, .12); --map-glow-1: rgba(212, 18, 54, .10); --map-glow-2: rgba(172, 22, 10, .06); }
-html[data-scheme="edencom"] { --sch-hi: #eab308; --sch-core: #e9cf8f; --sch-end: #334155; --sch-accent: #e9cf8f; --panel: #191b1e; --panel-head: rgba(16, 18, 20, .55); --input-bg: rgba(25, 27, 30, .5); --row-hover: rgba(233, 207, 143, .09); --text: #eef1f6; --text-bright: #f8fafd; --muted: #9aa4b4; --muted-2: #aab3c2; --note: #cbb882; --sch-ground: #0b0f14; --sch-ground-2: #18202b; --sch-glow-1: rgba(233, 207, 143, .38); --sch-glow-2: rgba(51, 65, 85, .20); --sch-glow-3: rgba(183, 166, 250, .12); --map-glow-1: rgba(100, 130, 175, .09); --map-glow-2: rgba(233, 207, 143, .06); }
-html[data-scheme="soe"] { --sch-hi: #a1dde0; --sch-core: #e55252; --sch-end: #922020; --sch-accent: #e55252; --panel: #101a20; --panel-head: rgba(9, 15, 19, .55); --input-bg: rgba(16, 26, 32, .5); --row-hover: rgba(229, 82, 82, .09); --text: #eaf3f6; --text-bright: #f4fafc; --muted: #90a8b2; --muted-2: #a0b6bf; --note: #8dc5c9; --sch-ground: #070d11; --sch-ground-2: #0c171d; --sch-glow-1: rgba(229, 82, 82, .42); --sch-glow-2: rgba(146, 32, 32, .24); --sch-glow-3: rgba(161, 221, 224, .12); --map-glow-1: rgba(110, 210, 220, .09); --map-glow-2: rgba(229, 82, 82, .04); }
-html[data-scheme="minmatar"] { --sch-hi: #ffd27a; --sch-core: #ff6a1a; --sch-end: #7a3a12; --sch-accent: #ff6a1a; --panel: #1a120b; --panel-head: rgba(10, 7, 4, .55); --input-bg: rgba(18, 12, 8, .45); --row-hover: rgba(255, 140, 50, .09); --text: #faf3e6; --text-bright: #fff6e6; --muted: #b39a7d; --muted-2: #b8a58c; --note: #c9a06a; --sch-ground: #0b0806; --sch-ground-2: #17100b; --sch-glow-1: rgba(255, 106, 26, .42); --sch-glow-2: rgba(122, 58, 18, .20); --sch-glow-3: rgba(255, 150, 60, .12); --map-glow-1: rgba(255, 106, 26, .08); --map-glow-2: rgba(255, 150, 60, .05); --glass-edge: color-mix(in srgb, var(--accent) 24%, transparent); --box-edge: color-mix(in srgb, var(--accent) 14%, transparent); }
+html[data-scheme="jove"] { --sch-hi: #f472b6; --sch-core: #8b5cf6; --sch-end: #3730a3; --sch-accent: #8b5cf6; --panel: #1a1620; --panel-head: rgba(18, 16, 23, .55); --row-hover: rgba(139, 92, 246, .09); --text: #f3effa; --text-bright: #faf7ff; --muted: #a59bb8; --muted-2: #b3abc4; --note: #c4a7e7; --sch-ground: #0d0716; --sch-ground-2: #170b2c; --sch-glow-1: rgba(139, 92, 246, .42); --sch-glow-2: rgba(55, 48, 163, .20); --sch-glow-3: rgba(244, 114, 182, .12); --map-glow-1: rgba(139, 92, 246, .11); --map-glow-2: rgba(192, 132, 252, .06); }
+html[data-scheme="caldari"] { --sch-hi: #7dd3fc; --sch-core: #60a5fa; --sch-end: #263242; --sch-accent: #60a5fa; --panel: #11161f; --panel-head: rgba(13, 17, 23, .55); --row-hover: rgba(96, 165, 250, .09); --text: #eaf1f8; --text-bright: #f5f9fe; --muted: #93a6bc; --muted-2: #a3b4c8; --note: #8bb8e8; --sch-ground: #0a0d12; --sch-ground-2: #0f141c; --sch-glow-1: rgba(96, 165, 250, .44); --sch-glow-2: rgba(33, 94, 205, .27); --sch-glow-3: rgba(125, 211, 252, .10); --map-glow-1: rgba(83, 161, 255, .08); --map-glow-2: rgba(124, 212, 255, .05); }
+html[data-scheme="gallente"] { --sch-hi: #4ade80; --sch-core: #2dd4bf; --sch-end: #155e75; --sch-accent: #2dd4bf; --panel: #101917; --panel-head: rgba(11, 16, 15, .55); --row-hover: rgba(45, 212, 191, .09); --text: #e9f5f1; --text-bright: #f4fbf8; --muted: #8ca89f; --muted-2: #9db7af; --note: #7cc4b2; --sch-ground: #04120e; --sch-ground-2: #07231c; --sch-glow-1: rgba(45, 212, 191, .39); --sch-glow-2: rgba(14, 104, 128, .22); --sch-glow-3: rgba(248, 100, 124, .15); --map-glow-1: rgba(7, 184, 165, .08); --map-glow-2: rgba(120, 226, 152, .05); }
+html[data-scheme="amarr"] { --sch-hi: #facc15; --sch-core: #f0b93f; --sch-end: #9a3412; --sch-accent: #f0b93f; --panel: #16120d; --panel-head: rgba(15, 12, 9, .55); --row-hover: rgba(240, 185, 63, .09); --text: #faf3e4; --text-bright: #fff9ed; --muted: #b5a17e; --muted-2: #c2b090; --note: #d4af6a; --sch-ground: #120c03; --sch-ground-2: #241a06; --sch-glow-1: rgba(240, 185, 63, .43); --sch-glow-2: rgba(152, 102, 20, .20); --sch-glow-3: rgba(147, 165, 245, .12); --map-glow-1: rgba(240, 185, 63, .09); --map-glow-2: rgba(250, 204, 21, .05); }
+html[data-scheme="triglavian"] { --sch-hi: #d41236; --sch-core: #ac160a; --sch-end: #570a04; --sch-accent: #d41236; --panel: #191112; --panel-head: rgba(17, 12, 12, .55); --row-hover: rgba(212, 18, 54, .09); --text: #f7ecee; --text-bright: #fff5f6; --muted: #b3989c; --muted-2: #bfa6aa; --note: #d18d96; --sch-ground: #120405; --sch-ground-2: #260709; --sch-glow-1: rgba(172, 22, 10, .42); --sch-glow-2: rgba(128, 18, 10, .24); --sch-glow-3: rgba(212, 18, 54, .12); --map-glow-1: rgba(212, 18, 54, .10); --map-glow-2: rgba(172, 22, 10, .06); }
+html[data-scheme="edencom"] { --sch-hi: #eab308; --sch-core: #e9cf8f; --sch-end: #334155; --sch-accent: #e9cf8f; --panel: #191b1e; --panel-head: rgba(16, 18, 20, .55); --row-hover: rgba(233, 207, 143, .09); --text: #eef1f6; --text-bright: #f8fafd; --muted: #9aa4b4; --muted-2: #aab3c2; --note: #cbb882; --sch-ground: #0b0f14; --sch-ground-2: #18202b; --sch-glow-1: rgba(233, 207, 143, .38); --sch-glow-2: rgba(51, 65, 85, .20); --sch-glow-3: rgba(183, 166, 250, .12); --map-glow-1: rgba(100, 130, 175, .09); --map-glow-2: rgba(233, 207, 143, .06); }
+html[data-scheme="soe"] { --sch-hi: #a1dde0; --sch-core: #e55252; --sch-end: #922020; --sch-accent: #e55252; --panel: #101a20; --panel-head: rgba(9, 15, 19, .55); --row-hover: rgba(229, 82, 82, .09); --text: #eaf3f6; --text-bright: #f4fafc; --muted: #90a8b2; --muted-2: #a0b6bf; --note: #8dc5c9; --sch-ground: #070d11; --sch-ground-2: #0c171d; --sch-glow-1: rgba(229, 82, 82, .42); --sch-glow-2: rgba(146, 32, 32, .24); --sch-glow-3: rgba(161, 221, 224, .12); --map-glow-1: rgba(110, 210, 220, .09); --map-glow-2: rgba(229, 82, 82, .04); }
+html[data-scheme="minmatar"] { --sch-hi: #ffd27a; --sch-core: #ff6a1a; --sch-end: #7a3a12; --sch-accent: #ff6a1a; --panel: #191411; --panel-head: rgba(10, 7, 4, .55); --row-hover: rgba(255, 190, 120, .06); --text: #faf3e6; --text-bright: #fff6e6; --muted: #b39a7d; --muted-2: #b8a58c; --note: #c9a06a; --sch-ground: #0b0806; --sch-ground-2: #17100b; --sch-glow-1: rgba(255, 106, 26, .42); --sch-glow-2: rgba(122, 58, 18, .20); --sch-glow-3: rgba(255, 150, 60, .12); --map-glow-1: rgba(255, 106, 26, .08); --map-glow-2: rgba(255, 150, 60, .05); --glass-edge: color-mix(in srgb, var(--accent) 24%, transparent); --box-edge: rgba(255, 214, 170, .11); --row-alt: rgba(255, 226, 196, .042); }
 /* Classic Minmatar preserves the original default look: dark rust
    and ember borders over the warm black panel. */
 html[data-scheme="minmatar"] .panel {
@@ -754,7 +734,7 @@ html[data-scheme="minmatar"] .panel {
 html[data-scheme="minmatar"] .panel > h1:first-child {
   border-image: linear-gradient(90deg, #7a3a12, #4a2408 50%, #2a1404) 1;
 }
-html[data-scheme="minmatar-v3"] { --sch-hi: #ff983d; --sch-core: #f26619; --sch-end: #8f2d0c; --sch-accent: #f26619; --panel: #151312; --panel-head: rgba(21, 18, 16, .58); --input-bg: rgba(20, 17, 15, .5); --row-hover: rgba(242, 102, 25, .07); --text: #faf4e8; --text-bright: #fffbf2; --muted: #bfa585; --muted-2: #cdb99c; --note: #d6ad62; --sch-ground: #0f0d0c; --sch-ground-2: #191513; --sch-glow-1: rgba(242, 102, 25, .28); --sch-glow-2: rgba(143, 45, 12, .15); --sch-glow-3: rgba(255, 152, 61, .08); --map-glow-1: rgba(242, 102, 25, .06); --map-glow-2: rgba(255, 152, 61, .04); --glass-edge: color-mix(in srgb, var(--accent) 20%, transparent); --box-edge: color-mix(in srgb, var(--accent) 11%, transparent); }
+html[data-scheme="minmatar-v3"] { --sch-hi: #ff983d; --sch-core: #f26619; --sch-end: #8f2d0c; --sch-accent: #f26619; --sch-ground: #0f0d0c; --sch-ground-2: #191513; --sch-glow-1: rgba(242, 102, 25, .28); --sch-glow-2: rgba(143, 45, 12, .15); --sch-glow-3: rgba(255, 152, 61, .08); --map-glow-1: rgba(242, 102, 25, .06); --map-glow-2: rgba(255, 152, 61, .04); }
 /* v3 Minmatar balances the dark industrial slate panel with a
    warm ember hairline and a subtle copper gradient ramp along the
    panel edge, keeping borders refined rather than overly bright. */
@@ -779,15 +759,27 @@ html[data-scheme="triglavian"] { --recycled: #8d8284; --kept: #2fbf9a; --lost: #
 html[data-scheme="edencom"] { --recycled: #64748b; --kept: #2fd39a; --lost: #f26d6d; --unverified: #f59e0b; }
 html[data-scheme="soe"] { --recycled: #71828c; --kept: #2fd39a; --lost: #ff7a59; --unverified: #f0b93f; --sch-nav-head: #57d7e7; }
 html[data-scheme="minmatar"] { --recycled: #66707e; --kept: #2fbf9a; --lost: #e0483e; --unverified: #e8a13a; --sch-gold: #ffd27a; }
-html[data-scheme="minmatar-v3"] { --recycled: #857a6b; --kept: #2fbf9a; --lost: #ef5350; --unverified: #fb923c; --sch-gold: #ffd27a; }
+html[data-scheme="minmatar-v3"] { --sch-gold: #ffd27a; }
 html[data-scheme] {
   --accent: var(--sch-core);
   --gold: var(--sch-gold, var(--sch-hi));
   --nav-head: var(--sch-nav-head, var(--sch-hi));
   --success: var(--sch-gold, var(--sch-hi));
-  --prose: color-mix(in srgb, var(--text) 55%, var(--muted));
   --glass: color-mix(in srgb, var(--panel) 90%, transparent);
 }
+/* The default look is a neutral dark: its lines and washes are white,
+   not the accent, so orange marks the action and the selection and
+   nothing else. Its tones are the :root values in style.css. */
+html:is(:not([data-scheme]), [data-scheme="minmatar-v3"]) {
+  --row-alt: rgba(255, 255, 255, .038);
+  --box-edge: rgba(255, 255, 255, .085);
+  --glass-edge: rgba(255, 255, 255, .1);
+  --prose: #c3c6cb;
+  --focus-wash: none;
+}
+/* Three schemes have an accent too deep to read as text. */
+html:is([data-scheme="jove"], [data-scheme="soe"], [data-scheme="triglavian"]) { --accent-text: color-mix(in srgb, var(--accent) 70%, #fff); }
+html[data-scheme="triglavian"] { --accent-text: color-mix(in srgb, var(--accent) 55%, #fff); --on-accent: #fff; }
 /* The fitting ring's colours. The default look is ember; under a
    scheme the ring takes the scheme's second colour (the highlight)
    with the core colour as its dark end, so it stands apart from the
@@ -857,11 +849,7 @@ html[data-scheme] .suggest li.sel { background: color-mix(in srgb, var(--accent)
 /* Card title links (fit names, ship names) sit one shade
    lighter than the secondary tone every link now uses;
    the rule itself lives with the card styles in style.css. */
-/* Heading text is solid in every scheme: the gradient's light
-   end, the scheme highlight. It outranks a page sheet's title
-   ink, so every panel, card and section title opens in the
-   scheme's color. */
-html[data-scheme] h2, html[data-scheme] h3,
+/* The page title keeps the scheme's highlight. */
 html[data-scheme] .panel > h1:first-child > .gt {
   color: var(--sch-hi);
 }

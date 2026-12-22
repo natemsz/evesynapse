@@ -21,13 +21,8 @@ import (
 	"evesynapse/internal/logging"
 )
 
-// liveFeeds are the contract search's broadcast feeds, one per style of
-// the page (ui_style.go): each sends rows rendered by its own template,
-// and only while someone is reading it.
-var liveFeeds = []struct{ style, name, template string }{
-	{"", "contracts-search", "contract_search.html"},
-	{"new", "contracts-search-new", "next/contract_search.html"},
-}
+// liveFeedName names the contract search's broadcast feed.
+const liveFeedName = "contracts-search"
 
 // liveCheckEvery is how often the watcher looks for new contracts
 // while a stream is open. Sweeps land region by region on ESI's own
@@ -70,49 +65,35 @@ func unfilteredSearch(q url.Values) bool {
 // handleSearchStream is GET /contracts/search/stream: the live feed
 // of the unfiltered listing.
 func (app *mod) handleSearchStream(w http.ResponseWriter, r *http.Request) {
-	name := liveFeeds[0].name
-	for _, f := range liveFeeds {
-		if f.style == r.URL.Query().Get("style") {
-			name = f.name
-		}
-	}
-	app.deps.LiveFeed(name).Serve(w, r, func() { startLiveWatch(app.deps) })
-}
-
-// liveSubscribers counts the open streams of every feed.
-func liveSubscribers(deps module.Deps) int {
-	n := 0
-	for _, f := range liveFeeds {
-		n += deps.LiveFeed(f.name).Subscribers()
-	}
-	return n
+	feed := app.deps.LiveFeed(liveFeedName)
+	feed.Serve(w, r, func() { startLiveWatch(app.deps, feed) })
 }
 
 // startLiveWatch starts the shared watcher unless it already runs.
-func startLiveWatch(deps module.Deps) {
+func startLiveWatch(deps module.Deps, feed module.LiveFeed) {
 	liveWatch.mu.Lock()
 	defer liveWatch.mu.Unlock()
 	if liveWatch.running {
 		return
 	}
 	liveWatch.running = true
-	go runLiveWatch(deps)
+	go runLiveWatch(deps, feed)
 }
 
 // runLiveWatch checks for new contracts until no stream is open. The
 // first read only sets the baseline: the page a viewer just loaded
 // already shows the newest contracts.
-func runLiveWatch(deps module.Deps) {
+func runLiveWatch(deps module.Deps, feed module.LiveFeed) {
 	tick := time.NewTicker(liveCheckEvery)
 	defer tick.Stop()
 	var newest int64
 	first := true
 	for {
-		if liveSubscribers(deps) == 0 {
+		if feed.Subscribers() == 0 {
 			liveWatch.mu.Lock()
 			// A stream may have opened since the count: it found
 			// the watcher still running and did not start one.
-			if liveSubscribers(deps) == 0 {
+			if feed.Subscribers() == 0 {
 				liveWatch.running = false
 				liveWatch.mu.Unlock()
 				return
@@ -127,7 +108,7 @@ func runLiveWatch(deps module.Deps) {
 			newest, first = n, false
 		} else if n != newest {
 			newest = n
-			publishLiveRows(ctx, deps)
+			publishLiveRows(ctx, deps, feed)
 		}
 		cancel()
 		<-tick.C
@@ -136,31 +117,25 @@ func runLiveWatch(deps module.Deps) {
 
 // publishLiveRows runs the unfiltered listing and sends its first
 // page, newest first, as one "contracts" event.
-func publishLiveRows(ctx context.Context, deps module.Deps) {
+func publishLiveRows(ctx context.Context, deps module.Deps, feed module.LiveFeed) {
 	view := newMod(deps).buildSearchView(ctx, url.Values{})
 	if view == nil || len(view.Rows) == 0 {
 		return
 	}
-	for _, f := range liveFeeds {
-		feed := deps.LiveFeed(f.name)
-		if feed.Subscribers() == 0 {
-			continue
-		}
-		rows := make([]liveRow, 0, len(view.Rows))
-		for _, row := range view.Rows {
-			html, err := deps.ExecuteFragment(f.template, "cs-result-row", row)
-			if err != nil {
-				logging.Errorf("contract search live: %v", err)
-				return
-			}
-			rows = append(rows, liveRow{ID: row.ContractID, HTML: html})
-		}
-		payload, err := json.Marshal(struct {
-			Rows []liveRow `json:"rows"`
-		}{rows})
+	rows := make([]liveRow, 0, len(view.Rows))
+	for _, row := range view.Rows {
+		html, err := deps.ExecuteFragment("contract_search.html", "cs-result-row", row)
 		if err != nil {
+			logging.Errorf("contract search live: %v", err)
 			return
 		}
-		feed.Publish("contracts", payload)
+		rows = append(rows, liveRow{ID: row.ContractID, HTML: html})
 	}
+	payload, err := json.Marshal(struct {
+		Rows []liveRow `json:"rows"`
+	}{rows})
+	if err != nil {
+		return
+	}
+	feed.Publish("contracts", payload)
 }

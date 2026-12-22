@@ -192,7 +192,7 @@ func (app *Application) handleIndustryJobs(w http.ResponseWriter, r *http.Reques
 	}
 	data.IndustryChars = links
 
-	data.JobsPage = app.buildJobsView(ctx, r, characters, app.styleNew(ctx))
+	data.JobsPage = app.buildJobsView(ctx, r, characters)
 
 	app.render(ctx, w, http.StatusOK, "industry_jobs.html", data)
 }

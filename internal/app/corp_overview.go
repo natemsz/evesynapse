@@ -34,7 +34,8 @@ type corpView struct {
 	HomeStation    string
 	Description    string // plain text, template escapes it
 	Characters     []corpCharacterRef
-	// Board is the new style's page (corp_board.go), nil on the standard one.
+	// Board is what the page shows below that (corp_board.go), nil when
+	// no character's snapshots are held yet.
 	Board *corpBoard
 	// Pending: nothing is stored about the corporation yet. Its
 	// record has been asked for, and the block shows what there is.
@@ -180,11 +181,9 @@ func (app *Application) handleCorporations(w http.ResponseWriter, r *http.Reques
 		chars := byCorp[corpID]
 		sort.Slice(chars, func(i, j int) bool { return chars[i].Name < chars[j].Name })
 		view.Characters = chars
-		if app.styleNew(ctx) {
-			for _, ref := range app.pulseCorps(ctx, characters) {
-				if ref.CorpID == corpID {
-					view.Board = app.corporationBoard(ctx, userID, ref)
-				}
+		for _, ref := range app.pulseCorps(ctx, characters) {
+			if ref.CorpID == corpID {
+				view.Board = app.corporationBoard(ctx, userID, ref)
 			}
 		}
 		// The section tabs open the corporation subpages for one of

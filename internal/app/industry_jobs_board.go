@@ -13,7 +13,7 @@ import (
 	"evesynapse/internal/esi"
 )
 
-// The My Jobs page in the new style (ui_style.go): the jobs in one panel,
+// The board of the My Jobs page: the jobs in one panel,
 // either the open ones by pilot and queue against the clock or all of them
 // in a list, with one job always open beside it. The search and the filters
 // apply to both. It is built from the jobs buildJobsView already holds,

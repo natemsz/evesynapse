@@ -13,10 +13,10 @@ import (
 	"evesynapse/internal/esi"
 )
 
-// rowLead is a contract's contents the way the new style's results row
-// reads them: the one item the contract is about, with its picture, and
-// the rest on a line. The item is the offered line worth the most at the
-// stored appraisal, or the first wanted line when nothing is offered.
+// rowLead is a contract's contents the way a results row reads them: the
+// one item the contract is about, with its picture, and the rest on a
+// line. The item is the offered line worth the most at the stored
+// appraisal, or the first wanted line when nothing is offered.
 type rowLead struct {
 	Name string
 	Qty  string // "" for a single one

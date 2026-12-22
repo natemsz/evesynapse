@@ -90,8 +90,6 @@
 
   {{template "theme-picker" .}}
 
-  {{if .LoggedIn}}{{template "style-setting" .}}{{end}}
-
   {{$holo := and .NotifySettings .NotifySettings.FitHologram}}
   <p class="scheme-group-label">Ship Workbench</p>
   <form method="post" action="/settings/fitting" class="scheme-row holo-row" data-holo-row>

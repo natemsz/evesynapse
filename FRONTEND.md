@@ -64,8 +64,8 @@ bearing ones.
   core; it is at the practical size ceiling,
   so a feature with substantial styles gets its own file, linked
   in base.html after `plan.css`, see `plan.css`,
-  `tradeideas.css`), `bg.css` (wallpaper), `next.css` (the optional
-  new style; see "The new style" below). There is one theme, the
+  `tradeideas.css`), `bg.css` (wallpaper and the color
+  schemes). There is one theme, the
   dark one; the faction colour schemes (`html[data-scheme]`) and the
   colour-blind modes (`html[data-vision]`) re-tone its tokens.
 - Every asset URL carries `?v={{.AssetVersion}}`. Cache-busting
@@ -287,9 +287,17 @@ recipe under "Adding things".
 
 ### Buttons and forms
 
-- `.btn` is the button; `.btn-quiet` is the low-key variant,
-  `.btn-danger` the destructive one. Disabled is the native
-  attribute / `aria-disabled`.
+- `.btn` is the button, and its weight says how much it matters:
+
+  | Class | Look | Use |
+  | --- | --- | --- |
+  | `.btn.btn-main` | filled with the accent | the one thing the page is for, once per page or per row of work |
+  | `.btn` | raised, accent edge | an ordinary action |
+  | `.btn.btn-plain` | raised, plain edge | the same action on every row of a list |
+  | `.btn.btn-quiet` | flat, plain edge | a way elsewhere, an option |
+  | `.btn.btn-danger` | red | deletes or ends something |
+
+  Disabled is the native attribute / `aria-disabled`.
 - A button that navigates carries `data-href="/path"` (same-
   site paths only), CSP allows no inline handlers, so there is
   no `onclick`, ever.
@@ -1333,12 +1341,33 @@ holds it for every page on the framework.
 - Spacing: `--space-1` to `--space-6` and `--gutter`, each fluid
   between a floor and a ceiling. Use them for gaps and padding
   instead of fixed rem values that jump at breakpoints.
-- Surfaces: `--surface-page` (the body), `--surface-pane` (a
-  console), `--surface-float` (drawers, bars, anything over
-  content), `--surface-inset` (a box inside a pane), `--hairline`.
+- Surfaces, each a small step from the scheme's `--panel`, so none is
+  ever near black:
+
+  | Token | For |
+  | --- | --- |
+  | `--surface-page` | the page body |
+  | `--surface-well` | set into a panel: a console's list, a picture's ground |
+  | `--surface-inset` | a panel, a console, a tile |
+  | `--input-bg` | a form field, a step over the panel it is in |
+  | `--surface-raise` | what stands off a panel: a button |
+  | `--row-alt` | a box on a panel; see-through, so a box inside that one is a step lighter again |
+  | `--surface-pane`, `--surface-float` | drawers, bars, anything over content |
+
+  `--hairline` is the line between them. `--ground` is the color of the
+  block something sits in: `.l-panel`, `.l-panes` and `.l-pane--dir` set
+  it, and whatever pins itself over scrolling content (a table's first
+  column, a pane's bar) paints with it. A block with its own background
+  sets `--ground` too.
 - Selection: `--sel-bg`, `--sel-edge` and `--sel-row`, all from the
   theme's accent, so every scheme highlights in its own colour. Never a fixed colour for "selected".
-- Accent: anything in the theme's colour names `var(--accent)`,
+- Figures and bars: `--track` is a bar's groove, `--data` its fill.
+  `--good`, `--bad` and `--warn` are a figure's states and follow the
+  colorblind modes.
+- Accent: it marks the action and the selection, nothing else. As text
+  it is `--accent-text` (three schemes have an accent too deep to read),
+  and text on a filled accent is `--on-accent`.
+  Anything in the theme's colour names `var(--accent)`,
   and a wash, edge or glow mixes it to strength with
   `color-mix(in srgb, var(--accent) N%, transparent)`. Never a
   literal ember (`#ff6a1a`, `rgba(255, 106, 26, …)`): a scheme
@@ -1351,12 +1380,15 @@ holds it for every page on the framework.
   canvas and again when `<html>` changes scheme, so a scheme
   re-tones the hologram by setting these three.
 - `--tap`: the smallest touch target (2.75rem).
-- Depth: `--lift` and `--focus-wash` (layout.css). `--lift` is a
-  light drop shadow for the tinted inset boxes (`.l-panel`,
-  `.l-stat`, `.kpi`), lighter than a card's because the boxes already
-  contrast with the page; a new tile class adds `box-shadow:
-  var(--lift)`. `--focus-wash` is the killboard hero's corner light,
-  used only by `.l-focus` (Page parts).
+- Depth: light comes from above. `--lit` is a lit top edge; `--lift`
+  adds the shadow under a block (`.l-panel`, `.l-panes`, `.l-stat`,
+  `.kpi`). A new tile class adds `box-shadow: var(--lift)`; a box
+  inside a block has neither. `--focus-wash` is the corner light on
+  `.l-focus` (Page parts); the default look has none.
+- The default look is the `:root` values in style.css and layout.css: a
+  neutral dark whose lines and washes are white. A scheme (bg.css) names
+  its own `--panel` and inks, and the steps follow from them, so a new
+  scheme never lists surfaces.
 
 ### Type roles
 
@@ -1379,15 +1411,16 @@ reader learns it once and reads every page by it:
   something. `--text` is plain data, `--text-bright` the name of a
   row that does not link. `--muted` is secondary (sub-lines, units,
   timestamps). Status colors (`--v-*`, `--kept`, `--danger`) carry
-  a state and nothing else. Section titles take the heading gold.
+  a state and nothing else. Titles and figures are plain, so gold
+  always means a link and the accent always means an action.
 
 | Role | Face | Size | Weight | Color |
 | --- | --- | --- | --- | --- |
-| Page title (h1) | display caps | `--fs-4xl` | `--fw-display-strong` | `--text` |
-| Panel title (h2) | display caps | `--fs-xl` | `--fw-display` | heading gold |
-| Card or pane title (h3, `.l-pane-title`) | display caps | `--fs-md` | `--fw-display` | heading gold |
-| Kicker (a sub-section inside a panel) | display caps | `--fs-xs` | `--fw-display` | `--sch-hi`, `--muted` without a scheme |
-| Label (field label, filter group, legend) | display caps | `--fs-2xs` | `--fw-display` | `--muted-2` |
+| Page title (h1) | display caps | `--fs-4xl` | `--fw-display-strong` | `--text-bright` |
+| Panel title (h2) | display caps | `--fs-xl` | `--fw-display` | `--text-bright` |
+| Card or pane title (h3, `.l-pane-title`) | display caps | `--fs-md` | `--fw-display` | `--text-bright` |
+| Kicker (a sub-section inside a panel) | display caps | `--fs-xs` | `--fw-display` | `--text-bright` |
+| Label (field label, filter group, legend; `.l-label`) | display caps | `--fs-2xs` | `--fw-display` | `--muted-2` |
 | Column header (`thead th`) | display caps | `--fs-2xs` | `--fw-display` | `--text-bright` |
 | Stat label (over a tile figure) | display caps | `--fs-xs` | `--fw-display` | `--muted-2` |
 | Button, tab | display caps | `--fs-xs` | `--fw-display` | as its rule |
@@ -1395,8 +1428,9 @@ reader learns it once and reads every page by it:
 | Badge (a status word) | display caps | `--fs-2xs` | `--fw-display` | its tone |
 | Security status | figure face in a pill | `--fs-2xs` | `--fw-num` | `.sec-N` |
 | Data (cells, list rows, row headers) | body | `--fs-sm` | 400 | gold if it links, else `--text` |
-| Sub-line (under a name) | body | `--fs-xs` | 400 | `--muted` |
-| Figure (tile value, total) | figure face | by its tile | `--fw-num` | `--text` |
+| Sub-line (under a name; `.l-sub`) | body | `--fs-xs` | 400 | `--muted` |
+| Figure (tile value, total; `.l-fig`) | figure face | by its tile | `--fw-num` | `--text-bright` |
+| Prose (an explanation; `.prose`, `.l-note`) | body | `--fs-xs` | 400 | `--muted` |
 | Hint (under a control) | body | `--fs-xs` | 400 | `--muted` |
 
 #### Weights per platform
@@ -1460,7 +1494,9 @@ properties as knobs and no media queries:
 
 ### Page parts
 
-- `.l-page`: the page's container. Everything below measures it.
+- `.l-page`: the page's container. Everything below measures it. Its
+  gap is the only space between the page's blocks: a block's own top and
+  bottom margins are zeroed, so a page sheet never spaces them.
 - `.l-head`: the page head under the title. `.l-head-pick` holds
   the page's character or scope picker, `.l-head-sum` is the
   one-line summary, `.l-head-act` holds the scope control and the
@@ -1471,6 +1507,8 @@ properties as knobs and no media queries:
   `.l-tiles--cards` is the same row for detail cards (a heading
   over rows of keys and values): one to a row until the page is
   34rem wide, because a pair of them on a phone breaks figures.
+  `.l-tiles--strip` joins the tiles into one strip a third of the
+  height, two across on a narrow page: for a summary above the work.
 - `.l-grid`: the 12-track grid (Home's widget grid, generalized).
   Cells take `.s3` to `.s9` (full width otherwise); under 52rem it
   is 6 tracks with every cell at least half, under 34rem one
@@ -1486,8 +1524,8 @@ properties as knobs and no media queries:
 - `.l-focus`: the page's focus, the block at the top that holds what
   the page is about (the item page's name and picture, the market
   item's head, the fitting tool's ship bar). Once per page, never
-  lower down: it adds the accent corner wash, an accent top edge and
-  the card shadow. Add it beside the block's own classes; the wash
+  lower down: it adds the accent top edge and, in a faction scheme, the
+  corner wash. Add it beside the block's own classes; the wash
   is a pseudo-element, so the block's own background stays. The
   block is its own layer, so while something in it has focus or a
   search list is open it comes forward (z-index 20, zero
@@ -1497,6 +1535,24 @@ properties as knobs and no media queries:
   aside once the reader goes below the console's top level (the
   directory, or the list when the console has no directory), so
   the deeper screen starts under the page head.
+
+- Small parts, for the words and figures inside a block:
+
+  | Class | What it is |
+  | --- | --- |
+  | `.l-panel-head` | a block's heading row: the heading, then its link, note or tabs |
+  | `.l-label` | names a figure or a group |
+  | `.l-fig` | a figure on its own; `.pos` and `.neg` color it |
+  | `.l-sub` | the small line under a name or a figure |
+  | `.l-dim` | quieter text in a line |
+  | `.l-name` | an item, pilot or place name in a heading, in the case the game writes it |
+  | `.l-note` | a sentence at a block's foot: how a figure is worked out |
+  | `.l-pic` | an item's or a pilot's picture on its own ground |
+  | `.l-bar` | a thin bar in a line of text: `<i class="l-bar"><i class="{{geo "w" .Pct}}"></i></i>`; `--f` colors the fill |
+
+**No intro lines.** A sentence at the top of a page stays only if it
+says how a figure is worked out or what to do next. A page whose tables
+speak for themselves opens with them.
 
 ### The home grid
 
@@ -1619,61 +1675,6 @@ panels or tables painting outside their box. Then walk it on a
 phone width as a reader would: the first screen answers the page's
 question, every pick opens a screen that starts at its top, back
 returns, and search is where the thumb expects it.
-
-## The new style
-
-An optional second look, off until an account turns it on under
-Settings, Interface (`ui_style.go`). It is two things:
-
-- `static/next.css`, linked by `base.html` after every page sheet and
-  only for readers who have it on. Nobody else requests it, and it is
-  not preloaded.
-- A second template for the pages named in `styledPages`, kept in
-  `templates/next/` under the same file name. It defines the same
-  blocks (`title`, `pagetitle`, `pagetabs`, `content`) and reads the
-  same view as the standard template. A page that is not in the map
-  keeps its own template and takes the new colors.
-
-`<html>` carries `data-style="new"` while it is on. Every rule in
-`next.css` sits under `:root[data-style="new"]`, so none of it can
-reach the standard look. The choice is one `widget_configs` row
-(`style`), read with the rows the shell already loads; a demo visitor's
-choice lives in the session.
-
-**Tokens.** The default look sets a neutral dark set at the top of
-`next.css`; the other schemes keep their own `--panel` and take the rest
-from it. The style adds `--nx-raise` and `--nx-well` (a step above and
-below a panel), `--nx-track`, `--nx-data` (a figure's bar), `--nx-good`,
-`--nx-bad` and `--nx-warn` (through the `--v-*` colorblind tokens),
-`--nx-hot` (the accent as text, lighter in the schemes whose accent is
-too deep to read) and `--nx-on-accent` (text on a filled accent).
-Depth comes from layers: `--surface-inset` is solid (a panel), `--row-alt`
-is see-through, so a box on a panel is a step lighter and a box inside that
-one a step lighter again. Never give the two the same solid color.
-`--nx-lit` is the lit top edge and `--nx-lift` adds the shadow; panels and
-buttons have them. Buttons have four weights: `.nx-main` is filled with
-the accent (the one a page is for), `.btn` has the accent's edge,
-`.btn-quiet` is flat and `.btn-danger` keeps its red. Its
-shared parts are the `.nx-*` classes. Names are gold, labels and
-headings are plain, and the accent marks only the action and the
-selection.
-
-**The offer.** `applyStyle` shows the "New style" strip
-(`style_parts.html`) once per account, on the first page that has a new
-version. A prefetch does not count as shown, and it waits while the
-notification card is open.
-
-**Intro lines.** In the new style a sentence at the top of a page stays
-only if it says how a figure is worked out or what to do next. A shared
-template drops the rest with `{{if not $.StyleNew}}`.
-
-**Adding a page.** Copy its template to `templates/next/`, add it to
-`styledPages`, add its address to the list at the end of
-`TestDemoSignInAndPagesRender`, and give it a block in `next.css`. A
-page that needs more data in this style asks `app.styleNew(ctx)` before
-loading it, so the standard page does no extra work. A live feed that
-sends rendered rows needs a feed per style, as the contract search has
-(`contracts/live.go`).
 
 ## Components are Go partials
 

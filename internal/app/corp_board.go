@@ -21,7 +21,7 @@ import (
 	"evesynapse/internal/standing"
 )
 
-// Corporation Overview in the new style: what needs a decision, then the
+// Corporation Overview: what needs a decision, then the
 // corporation's structures, kills, wallets, members, market and
 // doctrines, each the short form of its own page. Every part reads the
 // snapshot of a character that holds the role for it, and a part no

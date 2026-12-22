@@ -9,7 +9,6 @@
 {{$s := .MarketLeaderboard}}
 <div class="l-page">
 <div class="l-head">
-  {{if not $.StyleNew}}<p class="prose">The busiest stations and structures in every region: how many orders are open at each, and how much ISK is sitting on them. The figures update after each region sweep.</p>{{end}}
   {{if $s.HasData}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">Export CSV</a></div>{{end}}
 </div>
 

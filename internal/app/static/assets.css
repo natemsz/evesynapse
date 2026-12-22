@@ -14,7 +14,7 @@
 .assets-count { margin: 0; color: var(--muted); }
 .assets-net { text-align: right; margin-left: auto; }
 .assets-net .assets-count { margin-top: 0.2rem; }
-.assets-net-v { display: block; color: var(--gold); font-size: var(--fs-3xl); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.assets-net-v { display: block; color: var(--text-bright); font-size: var(--fs-3xl); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
 
 
 
@@ -137,7 +137,7 @@
 .asmbadge { padding: 0.05rem 0.32rem; border: 1px solid color-mix(in srgb, var(--v-good, #22c55e) 45%, transparent); border-radius: var(--r-xs); color: var(--v-good-ink, #7fe0a3); vertical-align: 0.14em; white-space: nowrap; }
 .amx-c-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .amx-c-val { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.amx-c-val .amx-isk { color: var(--gold); font-weight: 700; }
+.amx-c-val .amx-isk { color: var(--text-bright); font-weight: 700; }
 .amx-c-val small { margin-left: 0.25rem; color: var(--muted); font-size: var(--fs-2xs); letter-spacing: 0.07em; }
 .amx-val-note { display: block; color: var(--muted); font-size: var(--fs-2xs); font-weight: 400; letter-spacing: 0; white-space: normal; }
 

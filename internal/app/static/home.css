@@ -253,7 +253,7 @@
   font-weight: var(--fw-display);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--text-bright);
 }
 
 /* w-lead: the hero figure. Proportional digits at display size; the

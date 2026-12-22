@@ -1,34 +1,212 @@
-/* EveSynapse: the My Jobs page. Where the panes go is the layout
-   framework's console (layout.css): the facilities and the pilots'
-   slots are its directory, the jobs its main pane, one job its
-   inspector. This sheet holds what is the page's own: the slot
-   rows, the job states and the inspector's progress block. */
+/* EveSynapse: My Jobs (industry_jobs.html). One panel holds the open
+   jobs by pilot and queue against the clock, or every job in a list,
+   with one job open beside it. Page parts, buttons and labels come
+   from layout.css; width decisions measure the page. */
 
-.jb .l-panes { --l-dir: 19rem; --l-insp: 22rem; }
+.jb {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-items: start;
+  --lab: 12.5rem;
+  /* the three kinds of job */
+  --make: #d9953f;
+  --science: #5b9bd5;
+  --react: #43b39a;
+  --l-mode: 1; /* one pane at a time; swap.js reads it to land a job at its top */
 
-/* Slots by pilot: three queues each, used against the maximum. */
-.jb-h { margin: var(--space-4) 0 var(--space-2); }
-.jb-pilots { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.jb-pilots > li { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem 0.6rem; }
-.jb-pilot { grid-column: 1 / -1; }
-.jb-slot { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 0.3rem; align-items: baseline; min-width: 0; font-size: var(--fs-xs); }
-.jb-slot-l { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.jb-slot-v { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
-.jb-slot.full .jb-slot-v { color: var(--gold); }
-.jb-slot .l-meter { grid-column: 1 / -1; }
+  & .m { --c: var(--make); }
+  & .s { --c: var(--science); }
+  & .r { --c: var(--react); }
+  /* The heading, the two views, and the time shown at the far end. */
+  & .jb-board > .l-panel-head { align-items: center; justify-content: flex-start; }
+  & .jb-span { margin-left: auto; }
+  & .seg > .on { background: var(--sel-bg); color: var(--text-bright); box-shadow: inset 0 0 0 1px var(--sel-edge); }
+  & .jb-n { margin-left: .4em; font-family: var(--font-num); opacity: .75; }
+  & .jb-find { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: var(--space-2); }
+  & .jb-find > * { margin: 0; }
+  & .jb-find-q { flex: 2 1 12rem; min-width: 0; }
+  & .jb-find :not(.as-sheet) > label { flex: 1 1 8.5rem; min-width: 0; }
+  & .jb-find select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+  & .jb-clear { font-size: var(--fs-sm); }
+  & .jb-none { margin: var(--space-4) 0; }
 
-/* Filters above the list. */
-.jb-acts, .jb-states { margin: 0 0 var(--space-2); }
-.jb-states { margin-bottom: var(--space-3); }
+  /* A pilot: one line with the slots in use, or that line's place taken
+     by the hours and the queues under it. */
+  & .jb-pilot { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr); align-items: center; padding: .4rem 0; }
+  & .jb-pilot + .jb-pilot { border-top: 1px solid var(--hairline); }
+  & .jb-pilot > .jb-lane { grid-column: 1 / -1; }
+  & .jb-pilot-head { display: flex; align-items: center; gap: .5rem; min-width: 0; padding-right: .6rem; }
+  & .jb-pilot-head h3 { min-width: 0; margin: 0; font-size: var(--fs-md); line-height: 1.2; overflow-wrap: anywhere; }
+  & .jb-pilot-head h3 a { color: var(--gold); }
+  & .jb-pilot-head img { flex: none; border-radius: var(--r-sm); }
+  & .jb-fold { flex: none; display: grid; place-items: center; width: 1.75rem; height: 2rem; margin-left: -.4rem; border-radius: var(--r-sm); color: var(--muted-2); }
+  & .jb-fold:hover { background: var(--surface-raise); color: var(--text-bright); }
+  & .jb-fold svg { width: .8rem; height: .8rem; fill: none; stroke: currentColor; stroke-width: 2; }
+  & .jb-pilot.open .jb-fold svg { transform: rotate(90deg); }
+  & .jb-axis { position: relative; height: 1.5rem; align-self: end; font-family: var(--font-num); font-size: var(--fs-xs); color: var(--muted); }
+  & .jb-axis span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+  & .jb-axis .now { left: 0; transform: none; color: var(--accent-text); }
+  & .jb-axis .day { color: var(--text-bright); }
+  & .jb-sum { display: grid; grid-template-columns: 6.5rem 4.75rem 5.25rem 3.5rem minmax(0, 1fr); gap: .1rem .6rem; margin: 0; }
+  & .jb-sum dd { margin: 0; font-size: var(--fs-sm); line-height: 1.35; }
+  & .jb-sum .hot { color: var(--accent-text); }
+  & .jb-sum .none { color: var(--muted); }
+  & .jb-pilot.idle .jb-count { color: var(--muted); }
+  & .jb-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem 1.5rem; border-top: 1px solid var(--hairline); padding-top: .5rem; }
+  & .jb-foot .l-note { flex: 1 1 24rem; margin: 0; }
+  & .jb-folds { display: flex; gap: 1rem; margin: 0; font-size: var(--fs-sm); }
 
-/* Job states: ready reads in the highlight, ended jobs quieter. */
-.jb-state { white-space: nowrap; }
-.jb-ready .jb-state, .jb-progress .jb-state { color: var(--gold); }
-.jb-active .jb-state { color: var(--kept); }
-.jb-delivered td, .jb-ended td { color: var(--muted); }
+  & .jb-lane { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr); padding: .2rem 0; }
+  & .jb-lane-head { display: grid; grid-template-columns: 1fr auto; gap: .15rem .5rem; align-content: start; align-items: center; padding: .3rem 1.1rem 0 0; }
+  & .jb-count { font-family: var(--font-num); font-size: var(--fs-sm); line-height: 1; font-variant-numeric: tabular-nums; color: var(--text); }
+  & .jb-pips { display: flex; flex-wrap: wrap; gap: 3px; }
+  & .jb-pips i { width: .5rem; height: .5rem; border-radius: 1px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 32%, transparent); }
+  & .jb-pips .u { background: var(--c); box-shadow: none; }
+  & .jb-free { grid-column: 2; font-size: var(--fs-xs); line-height: 1.2; white-space: nowrap; text-align: right; }
+  & span.jb-free { color: var(--muted); }
 
-/* The inspector's progress block. */
-.jb-progress { margin: var(--space-3) 0; padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface-inset); }
-.jb-progress-top { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 0.4rem; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
-.jb-bar { height: 0.5rem; }
-.jb-left { margin: 0.45rem 0 0; color: var(--muted); font-size: var(--fs-xs); }
+  & .jb-track { position: relative; display: flex; flex-direction: column; gap: 3px; min-width: 0; min-height: 1.75rem; border-left: 1px solid var(--accent); }
+  & .jb-tick { position: absolute; top: -.2rem; bottom: -.2rem; width: 1px; background: var(--hairline); }
+  & .jb-tick.day { background: color-mix(in srgb, var(--text) 26%, transparent); }
+  & .jb-idle { position: relative; align-self: flex-start; margin: auto 0; padding-left: .75rem; font-size: var(--fs-xs); color: var(--muted); }
+  /* A job: its bar runs from now to when it ends, darker where it is
+     already done; the words sit on top and may run past the bar. */
+  & .jb-job {
+    position: relative; display: flex; align-items: center; gap: .55rem; height: 1.75rem; padding-right: .6rem;
+    color: var(--text-bright); font-size: var(--fs-sm); text-decoration: none; white-space: nowrap; overflow: hidden;
+  }
+  & .jb-job > :not(.jb-bar) { position: relative; flex: none; }
+  & .jb-job .jb-name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+  & .jb-job img { width: 1.75rem; height: 1.75rem; background: var(--surface-well); }
+  & .jb-bar { position: absolute; inset: 0 auto 0 0; min-width: 2rem; border-radius: 0 3px 3px 0; background: color-mix(in srgb, var(--c) 30%, var(--surface-inset)); overflow: hidden; }
+  & .jb-bar i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--c); }
+  & .jb-job:hover .jb-bar { background: color-mix(in srgb, var(--c) 44%, var(--surface-inset)); }
+  & .jb-job.on { outline: 2px solid var(--text-bright); outline-offset: -1px; border-radius: 3px; }
+  & .jb-runs { color: color-mix(in srgb, var(--text) 80%, var(--c)); font-size: var(--fs-xs); }
+  & .jb-left { font-family: var(--font-num); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+  & .jb-job.past::after { content: "ends later"; position: relative; margin-left: auto; font-size: var(--fs-xs); color: var(--muted-2); }
+  & .jb-job.ready { align-self: flex-start; background: var(--accent); color: var(--on-accent); border-radius: 0 3px 3px 0; }
+  & .jb-job.ready .jb-bar { display: none; }
+  & .jb-job.ready .jb-runs { color: inherit; }
+  & .jb-job.paused { opacity: .75; }
+
+  /* The job panel */
+  & :is(.jb-insp, .jb-pilot, .jb-job, tr) { scroll-margin-top: calc(var(--sticky-top) + var(--space-2)); }
+  & .jb-insp { min-width: 0; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); overflow: hidden; }
+  & .jb-insp-bar { display: flex; align-items: center; gap: .2rem; min-height: 2.6rem; padding: 0 .4rem 0 var(--space-4); border-bottom: 1px solid var(--hairline); }
+  & .jb-insp-bar > .l-label { margin-right: auto; }
+  & .jb-back { display: none; }
+  & .jb-step { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: var(--r-sm); color: var(--text); font-size: var(--fs-2xl); line-height: 1; text-decoration: none; }
+  & a.jb-step:hover { background: var(--surface-raise); }
+  & span.jb-step { opacity: .3; }
+  & .jb-insp-head { display: flex; align-items: center; gap: .9rem; padding: var(--space-4); background: linear-gradient(100deg, color-mix(in srgb, var(--c) 22%, var(--surface-well)), var(--surface-well) 75%); }
+  & .jb-insp-head .l-pic { width: 4.75rem; height: 4.75rem; }
+  & .jb-insp-head > div { min-width: 0; }
+  & .jb-insp-head p { margin: 0; }
+  & .jb-insp-head h3 { margin: .1rem 0; font-size: var(--fs-2xl); line-height: 1.15; overflow-wrap: anywhere; }
+  & .jb-insp-head h3 a { color: var(--gold); }
+  & .jb-insp-when { padding: var(--space-3) var(--space-4) .6rem; border-bottom: 1px solid var(--hairline); }
+  & .jb-insp-when p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; margin: 0; }
+  & .jb-insp-when b { font-family: var(--font-num); font-weight: var(--fw-num); font-size: var(--fs-3xl); line-height: 1.1; color: var(--text-bright); }
+  & .jb-insp.ready .jb-insp-when b { color: var(--accent-text); }
+  & .jb-insp-meter { display: block; width: 100%; height: .4rem; margin: .5rem 0 .3rem; }
+  & .jb-insp-meter rect { fill: var(--c); }
+  & .jb-ends { justify-content: space-between !important; }
+  & .jb-insp-facts { margin: 0; padding: .45rem var(--space-4); }
+  & .jb-insp-facts > div { display: flex; justify-content: space-between; gap: 1rem; padding: .25rem 0; font-size: var(--fs-sm); }
+  & .jb-insp-facts dt { color: var(--muted); white-space: nowrap; }
+  & .jb-insp-facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  & .jb-insp-facts small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+  & .jb-insp-facts strong { color: var(--text-bright); font-weight: var(--fw-num); }
+  & .jb-insp-act { margin: 0; padding: .3rem var(--space-4) var(--space-4); }
+  & .jb-insp-act:empty { display: none; }
+  & .jb-insp-act .btn { width: 100%; justify-content: center; }
+  & .jb-insp section { padding: .6rem var(--space-4); border-top: 1px solid var(--hairline); }
+  & .jb-insp h4 { margin: 0 0 .25rem; font-size: var(--fs-sm); }
+  & .jb-insp ul { list-style: none; margin: 0; padding: 0; }
+  & .jb-line { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; gap: .6rem; align-items: center; padding: .25rem 0; color: var(--text); font-size: var(--fs-sm); text-decoration: none; }
+  & .jb-line img { border-radius: 3px; }
+  & .jb-line:hover span { text-decoration: underline; }
+  & .jb-line b { font-family: var(--font-num); font-weight: 400; font-size: var(--fs-xs); color: var(--muted-2); }
+  & .jb-line small { color: var(--muted); }
+}
+/* The list: two lines a job, whatever it is. */
+.jb-list {
+  width: 100%;
+  & td { padding-block: .35rem; vertical-align: top; font-size: var(--fs-sm); }
+  & .jb-list-job { padding-left: 2.85rem; position: relative; }
+  & .jb-list-job img { position: absolute; left: .35rem; top: .45rem; width: 2rem; height: 2rem; border-radius: 3px; background: var(--surface-well); }
+  & .jb-list-name { font-size: var(--fs-md); }
+  & .l-sub a { color: inherit; }
+  & .jb-list-end b { font-weight: 400; font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-bright); }
+  & .ready .jb-list-end b { color: var(--accent-text); }
+  & .jb-list-end .l-sub, & .jb-list-cost, & .jb-list-pilot { white-space: nowrap; }
+  & :is(.delivered, .ended) :is(td, .jb-list-end b) { color: var(--muted); }
+}
+@container page (min-width: 62rem) {
+  .jb {
+    --l-mode: 2;
+    grid-template-columns: minmax(0, 1fr) 21rem;
+    /* The job stays beside the reader however far down the board goes. */
+    & .jb-insp {
+      position: sticky; top: calc(var(--l-top) + var(--space-2));
+      max-height: calc(100dvh - var(--l-top) - 2 * var(--space-2)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+    }
+  }
+}
+/* Too narrow for both: the board stands alone until a job is picked,
+   then the job takes its place with a way back. */
+@container page (max-width: 61.99rem) {
+  .jb {
+    &:not(.asked) .jb-insp, &.asked .jb-board { display: none; }
+    /* No job stands beside the board, so none is marked in it. */
+    & .jb-job.on { outline: 0; }
+    & .jb-list tbody tr.yours, & .jb-list tbody tr.yours > td, & .jb-list tbody tr.yours > td:first-child { background: none; box-shadow: none; }
+    & .jb-back { display: flex; align-items: center; min-height: var(--tap, 2.75rem); margin: 0 .8rem 0 calc(-1 * var(--space-4)); padding: 0 .9rem; color: var(--text-bright); text-decoration: none; }
+    & .jb-step { width: var(--tap, 2.75rem); height: var(--tap, 2.75rem); }
+    & .jb-line { min-height: var(--tap, 2.75rem); }
+  }
+  .l-page:has(> .jb.asked) > .l-tiles--strip { display: none; }
+}
+@container page (max-width: 44rem) {
+  .jb {
+    & .jb-views { flex: 1 1 auto; }
+    & .jb-span { flex: 1 1 100%; }
+    & .seg > a { flex: 1 1 0; justify-content: center; min-height: var(--tap, 2.75rem); }
+    & .jb-find-q { flex: 1 1 7rem; }
+    & .jb-find:has(> .as-sheet) .jb-find-go { display: none; }
+    & .jb-clear { display: flex; align-items: center; flex: none; min-height: var(--tap, 2.75rem); padding: 0 .3rem; }
+    & :is(.jb-pilot-head h3 a, .jb-sum-next a, .jb-none a) { display: inline-block; padding-block: .8rem; margin-block: -.8rem; }
+    & .jb-pilot { grid-template-columns: minmax(0, 1fr); padding: .3rem 0; }
+    & .jb-fold { width: var(--tap, 2.75rem); height: var(--tap, 2.75rem); margin: 0 -.35rem 0 -.8rem; }
+    & .jb-lane { grid-template-columns: minmax(0, 1fr); padding: .35rem 0; }
+    & .jb-lane-head { display: flex; align-items: center; padding: 0 0 .3rem; gap: .6rem; }
+    & .jb-free { margin-left: auto; min-height: 1.6rem; display: flex; align-items: center; }
+    & a.jb-free { padding: .6rem 0 .6rem 1.5rem; margin-block: -.6rem; }
+    & .jb-job { height: var(--tap, 2.75rem); }
+    & .jb-job img { width: 2.5rem; height: 2.5rem; }
+    & .jb-axis { margin-top: .2rem; }
+    & .jb-axis span:nth-child(even):not(.now) { display: none; }
+    /* Folded: the pilot and what finishes next share the first line. */
+    & .jb-pilot:not(.open) { grid-template-columns: 1.35fr 1fr 1fr .7fr; gap: .1rem .6rem; padding-bottom: .5rem; }
+    & .jb-pilot:not(.open) .jb-pilot-head { grid-column: 1 / 3; }
+    & .jb-sum { display: contents; }
+    & .jb-sum-next { grid-row: 1; grid-column: 3 / -1; text-align: right; }
+    & .jb-sum-next dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    & .jb-sum-next a { overflow-wrap: anywhere; }
+    & .jb-sum-next .jb-count { display: block; }
+    & .jb-folds a { display: flex; align-items: center; min-height: var(--tap, 2.75rem); }
+  }
+  /* A job in the list: what and when on top, who and where under it. */
+  .jb-list {
+    & thead { display: none; }
+    &, & tbody { display: block; }
+    & tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr; gap: .1rem .8rem; padding: .55rem 0; border-top: 1px solid var(--hairline); }
+    & tbody tr > td { display: block; padding: 0; border: 0; min-width: 0; box-shadow: none; }
+    & tbody tr > .jb-list-job { grid-row: 1; position: relative; padding-left: 2.6rem; background: none; }
+    & .jb-list-job img { left: 0; top: .1rem; }
+    & .jb-list-end { grid-row: 1; grid-column: 2; text-align: right; }
+    & .jb-list-end .l-sub { font-size: var(--fs-2xs); }
+    & tbody tr > .jb-list-place { grid-row: 2 / span 2; grid-column: 1; padding-left: 2.6rem; font-size: var(--fs-xs); }
+    & .jb-list-pilot { grid-row: 2; grid-column: 2; text-align: right; font-size: var(--fs-xs); }
+    & .jb-list-cost { grid-row: 3; grid-column: 2; text-align: right; font-size: var(--fs-xs); }
+  }
+}

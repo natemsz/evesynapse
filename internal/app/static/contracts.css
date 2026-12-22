@@ -13,16 +13,9 @@
 .cs-form input[type="range"] { accent-color: var(--accent); }
 
 /* ---- intro + quick hunts ---- */
-/* The intro is one flex row: the subtitle on the left,
-   the quick hunts right-aligned beside it, wrapping under
-   the subtitle only when the width forces it. The hunt
-   links are the shared .chip in everything but name: same
-   chip paint, same Rajdhani capitals the site gives its
-   controls, each with its small glyph. */
-.cs-intro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.6rem 1.5rem; margin-bottom: 1rem; }
-.cs-intro > p { margin: 0; max-width: 32rem; }
-.cs-hunts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; flex: 0 1 auto; min-width: 0; padding-top: 0.1rem; }
-.cs-hunts-label { color: var(--gold); }
+/* The hunt links are the shared .chip in everything but name: same
+   chip paint, same Rajdhani capitals the site gives its controls,
+   each with its small glyph. */
 .cs-hunt {
   display: inline-flex; align-items: center; gap: 0.4rem;
   border: 1px solid var(--box-edge); border-radius: var(--r-sm);
@@ -51,7 +44,6 @@
 .cs-drawer[data-drawer-panel="couriers"] .cs-drawer-head svg { color: var(--deal); }
 
 /* ---- tier 1: the control band ---- */
-.cs-tier1 { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: stretch; margin-bottom: 0.7rem; }
 .cs-searchbox {
   display: flex; flex: 1 1 26rem; min-width: 0;
   border: 1px solid var(--box-edge); border-radius: var(--r-xs);
@@ -118,19 +110,10 @@
 .cs-deals input:checked + .cs-switch::after { left: 1.01rem; }
 .cs-deals:has(> input:focus-visible) { outline: 2px solid var(--deal); outline-offset: 1px; }
 
-/* ---- tier 2: the four filter boxes ---- */
-/* Four equal .box groups in one row. Inside a box the
-   fields stack as .cs-field cells: label on one line at a
-   uniform height, control pinned to the cell's bottom, so
-   a row of fields shares one baseline. */
-.cs-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.7rem; }
-.cs-fbox { display: flex; flex-direction: column; gap: 0.55rem; min-width: 0; }
-.cs-fbox > .box-title { margin-bottom: 0; }
-.cs-fbox .cs-field { flex: 1; }
-/* The station field keeps natural flow under its label
-   at the top of its box instead of riding the stretched
-   cell's bottom pin. */
-.cs-fbox .cs-field.cs-field-flow { flex: none; }
+/* ---- tier 2: the filter fields ---- */
+/* The fields stack as .cs-field cells: the label on one line at a
+   uniform height, the control pinned to the cell's bottom, so a row
+   of fields shares one baseline. */
 .cs-field {
   display: flex; flex-direction: column; justify-content: flex-end;
   gap: 0.25rem; min-width: 0;
@@ -251,11 +234,7 @@
   margin: 1rem -1.25rem 0;
   padding: 0.7rem 1.25rem 0.85rem;
 }
-.cs-drawer-bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem;
-}
 
-.cs-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .cs-tab {
   border: 1px solid var(--box-edge); background: transparent;
   color: var(--muted-2); border-radius: var(--r-xs); padding: 0.3rem 0.7rem;
@@ -276,7 +255,6 @@
   font-family: var(--font-num); font-size: var(--fs-xs); font-weight: var(--fw-num-strong);
   padding: 0 0.42rem; line-height: 1.35;
 }
-.cs-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 0.9rem; }
 .cs-clear { color: var(--muted); }
 .cs-clear:hover { color: var(--neg); }
 .cs-drawer {
@@ -286,7 +264,7 @@
 .cs-drawer-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 .cs-drawer-head h4 {
   margin: 0; font-size: var(--fs-xs); letter-spacing: 0.08em;
-  text-transform: uppercase; color: var(--gold);
+  text-transform: uppercase;
   display: inline-flex; align-items: center; gap: 0.5rem;
 }
 .cs-drawer-head h4 svg { width: 1.15rem; height: 1.15rem; flex: none; }
@@ -590,31 +568,13 @@
 .cs-roll-tick.is-bad { color: var(--neg); }
 .cs-roll-tick.is-good { color: var(--deal); }
 
-/* ---- results: the count bar over one continuous table ---- */
-/* The count bar sits above the results panel: the match
-   count and page on the left, the inspection hint on the
-   right. The panel itself is one table -- hairline row
-   dividers, a hover tint, and the accent left bar on the
-   expanded row only. */
-.cs-countbar {
-  display: flex; justify-content: space-between; align-items: center;
-  gap: 1rem; flex-wrap: wrap; margin: 1rem 0.15rem 0.6rem;
-}
+/* ---- results ---- */
 .cs-count { margin: 0; font-size: var(--fs-xs); }
 /* The count itself prints black on its orange pill; the
    rest of the count line keeps the pill's own color. */
 .cs-count strong { color: #000; }
-/* In the count bar the count rides at roomier padding and
-   lighter weight, matching the shared small radius. */
-.cs-countbar .cs-count { padding: 0.25rem 0.52rem; font-weight: var(--fw-num); border-radius: var(--r-xs); }
-.cs-counthint { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
 /* The live pill sits beside the count; the hint keeps the far end. */
 .cs-live-pill { margin-right: auto; margin-left: -0.5rem; }
-/* The results table runs edge to edge: clip it to the box's rounded
-   corners, or the header's square fill notches them. */
-.cs-results { padding: 0 0 0.4rem; overflow: clip; }
-.cs-none { margin: 0; padding: 0.7rem 0.85rem 0.6rem; }
-.cs-active { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0.7rem 0.85rem 0; }
 .cs-fchip {
   border: 1px solid var(--glass-edge); border-radius: var(--r-sm);
   padding: 0.12rem 0.6rem; color: var(--text); text-decoration: none;
@@ -624,19 +584,6 @@
 .cs-fchip.hot { border-color: var(--deal); color: var(--deal); background: color-mix(in srgb, var(--deal) 10%, transparent); }
 .cs-fchip.hot:hover { border-color: var(--neg); color: var(--neg); }
 
-.cs-table { width: 100%; border-collapse: collapse; text-align: left; }
-.cs-table col.cs-c1 { width: 24%; }
-.cs-table col.cs-c2 { width: 32%; }
-.cs-table col.cs-c3 { width: 15%; }
-.cs-table col.cs-c4 { width: 15%; }
-.cs-table col.cs-c5 { width: 14%; }
-.cs-table thead tr { background: color-mix(in srgb, var(--panel) 55%, transparent); }
-.cs-table th {
-  padding: 0.75rem; color: var(--muted); font-weight: var(--fw-display); text-shadow: none;
-  border-bottom: 1px solid color-mix(in srgb, var(--glass-edge) 40%, transparent);
-}
-.cs-table th:first-child { padding-left: 1rem; }
-.cs-table th:last-child { padding-right: 1rem; }
 /* The two sortable headers are links in the header's
    own voice; the chevron carries the state -- muted
    double arrow at rest, accent arrow on the live sort. */
@@ -648,21 +595,6 @@
 .cs-sorthead .cs-sortchev { color: var(--muted-2); font-size: var(--fs-rel-glyph); }
 .cs-sorthead.on { color: var(--text-bright); }
 .cs-sorthead.on .cs-sortchev { color: var(--accent); }
-.cs-table td { vertical-align: top; padding: 0.875rem 0.75rem; }
-.cs-table td.cs-c1 { padding-left: 1rem; }
-.cs-table td.cs-c5 { padding-right: 1rem; }
-.cs-table tbody tr.cs-row {
-  border-top: 1px solid color-mix(in srgb, var(--glass-edge) 40%, transparent);
-  cursor: pointer;
-}
-.cs-table tbody tr.cs-row:first-child { border-top: 0; }
-.cs-table tbody tr.cs-row:hover { background: var(--row-hover); }
-.cs-table tbody tr.cs-row:hover > td { background: transparent; }
-.cs-table tbody tr.cs-row.open {
-  background: var(--sel-row);
-  box-shadow: inset 2px 0 0 var(--accent);
-}
-.cs-table tbody tr.cs-row.open > td { background: transparent; }
 /* The type label sits in a fixed-width slot so the deal
    badge starts at the same x on every row, however long
    the type text runs. */
@@ -672,43 +604,11 @@
 .cs-type.t-exchange { color: var(--accent); }
 .cs-type.t-auction { color: var(--v-warn, #fbbf24); }
 .cs-type.t-courier { color: var(--v-good, #34d399); }
-.cs-deal {
-  display: inline-flex; align-items: center; gap: 0.2rem; vertical-align: middle;
-  padding: 0.1rem 0.4rem; font-size: var(--fs-2xs); font-weight: var(--fw-display-strong);
-  font-family: var(--font-display);
-  text-transform: uppercase; letter-spacing: 0.04em;
-  color: var(--v-good-ink, #6ee7a8); background: var(--v-good-bg, rgba(6, 40, 24, 0.55));
-  border: 1px solid color-mix(in srgb, var(--v-good, #34d399) 50%, transparent); border-radius: var(--r-xs);
-}
-.cs-deal-est {
-  display: inline-flex; align-items: center; gap: 0.2rem; vertical-align: middle;
-  padding: 0.1rem 0.4rem; white-space: nowrap;
-  color: var(--muted-2); background: var(--row-alt);
-  border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent); border-radius: var(--r-xs);
-}
-.cs-row-title {
-  color: var(--text-bright); font-size: var(--fs-sm);
-  margin-top: 0.25rem; white-space: nowrap; overflow: hidden;
-  text-overflow: ellipsis; max-width: 16.25rem;
-}
-.cs-row-meta {
-  display: flex; flex-wrap: wrap; gap: 0 0.4rem; align-items: center; margin-top: 0.25rem;
-  font-size: var(--fs-xs); color: var(--muted);
-}
-.cs-row-meta > span { white-space: nowrap; }
-/* The issuer line renders only in the phone card form
-   (see the 45rem block below); the desktop row's head
-   cell has no room for it and stays as it was. */
-.cs-row-issuer { display: none; }
-.cs-itemline { display: flex; align-items: baseline; gap: 0.5rem; font-size: var(--fs-sm); margin-bottom: 0.25rem; }
-.cs-itemline:last-child { margin-bottom: 0; }
-.cs-line-name { color: var(--text-bright); min-width: 0; }
 /* A row's words (title, issuer line, item names, "priced 86 of 86
    lines", expiry) keep the body face's digits; prices, values and
    quantities stay in the numeral face their cells give them. */
-.cs-row :is(.cs-row-title, .cs-row-meta, .cs-row-issuer, .cs-line-name, .cs-morelines, .cs-priced, .cs-expires, .cs-place, .cs-struct) { font-family: var(--font-body); }
+.cs-row :is(.cs-morelines, .cs-place) { font-family: var(--font-body); }
 .cs-qty { color: #ff9848; flex: none; white-space: nowrap; }
-.cs-wants { color: var(--muted); }
 /* The contents cap's overflow line: a quiet text button
    under the fifth line; clicking it toggles the row's
    drawer, where the full contents list. */
@@ -728,35 +628,18 @@
 .cs-pill.bp { background: color-mix(in srgb, var(--v-warn, #f59e0b) 14%, var(--panel)); border: 1px solid color-mix(in srgb, var(--v-warn, #f59e0b) 35%, transparent); color: var(--v-warn, #fcd34d); }
 .cs-pill.co { background: var(--v-good-bg, rgba(6, 40, 24, 0.5)); border: 1px solid color-mix(in srgb, var(--v-good, #34d399) 35%, transparent); color: var(--v-good-ink, #a7f3d0); }
 
-.cs-cell-value {
-  font-family: var(--font-num); font-weight: var(--fw-num-strong);
-  font-size: var(--fs-md); font-variant-numeric: tabular-nums;
-  color: var(--text-bright); white-space: nowrap; margin-top: 0.15rem;
-}
-.cs-psub { font-size: var(--fs-xs); margin-top: 0.15rem; }
-.cs-psub.amber { color: var(--v-warn, #fbbf24); }
-.cs-psub.gray { color: var(--muted); }
-.cs-priced { font-size: var(--fs-xs); color: var(--muted); margin-top: 0.15rem; }
-.cs-spread { font-size: var(--fs-xs); color: var(--v-good, #34d399); margin-top: 0.15rem; }
-.cs-spread.neg { color: var(--neg); }
-.cs-c5 .sec-pill { margin-left: 0; }
 .cs-place {
   display: inline-block; max-width: calc(100% - 62px); vertical-align: bottom;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   font-size: var(--fs-sm);
 }
-.cs-struct { font-size: var(--fs-xs); color: var(--v-warn, #fbbf24); margin-top: 0.2rem; }
-.cs-struct.priv { color: var(--neg); }
-.cs-expires { font-size: var(--fs-xs); color: var(--muted); margin-top: 0.25rem; }
 .cs-copy {
   background: var(--row-alt); border: 1px solid var(--glass-edge);
   color: var(--muted); border-radius: var(--r-xs);
   cursor: pointer; line-height: 1; padding: 0.35rem; font-size: var(--fs-2xs);
 }
-.cs-rowcopy { float: right; }
 .cs-copy:hover { color: var(--accent); border-color: var(--accent); }
 .cs-copy.copied { color: var(--deal); border-color: var(--deal); }
-.cs-pager { display: flex; gap: 1.2rem; margin-top: 0.9rem; padding: 0 0.85rem; }
 
 /* ---- expansion drawer ---- */
 /* The drawer is the table row under the open contract:
@@ -992,36 +875,27 @@
    read the page's own width (the sidebar can take or give back
    room without the window changing). */
 @container page (width < 72rem) {
-  .cs-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cs-drawer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cs-drawer-grid > .cs-field { grid-column: span 1; }
   .cs-rollgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cs-rollgrid > .cs-field { grid-column: span 1; }
   [data-drawer-panel="abyssal"] .cs-drawer-grid > :nth-child(2),
   [data-drawer-panel="couriers"] .cs-drawer-grid > :nth-child(1) { grid-column: span 2; }
-  /* The results table keeps its five columns and scrolls
-     sideways inside its panel rather than crushing them. */
-  .cs-results { overflow-x: auto; }
-  .cs-table { min-width: 46rem; }
   .cs-pgrid { grid-template-columns: minmax(0, 1fr); }
 }
 @container page (width < 42rem) {
-  /* The band stacks: search full width, then the type
-     segments and the deals box as full-width rows of their
-     own; the filter boxes and spec fields go one column. */
-  .cs-filters { grid-template-columns: minmax(0, 1fr); }
+  /* The search takes the full width, then the type segments and the
+     deals box as full-width rows of their own. */
   .cs-searchbox { flex-basis: 100%; }
   .cs-types { width: 100%; }
   .cs-types > * { flex: 1; justify-content: center; }
   .cs-deals { width: 100%; justify-content: space-between; }
-  .cs-intro { flex-direction: column; }
   .cs-drawer-grid { grid-template-columns: minmax(0, 1fr); }
   .cs-rollgrid { grid-template-columns: minmax(0, 1fr); }
   .cs-drawer-grid > .cs-field,
   [data-drawer-panel="abyssal"] .cs-drawer-grid > :nth-child(2),
   [data-drawer-panel="couriers"] .cs-drawer-grid > :nth-child(1) { grid-column: span 1; }
   .cs-region-pop { position: static; width: auto; grid-template-columns: 1fr; margin-top: 0.4rem; }
-  .cs-actions { margin-left: 0; }
 }
 
 /* ---- abyssal lines: picker, item ID, full page ----
@@ -1138,80 +1012,16 @@
    the sealed wrap, no spread), so its card reads in those
    terms with no second shape to build. */
 @container page (width < 50rem) {
-  .cs-results { overflow-x: visible; }
-  .cs-table { display: block; min-width: 0; }
-  .cs-table colgroup { display: none; }
-  .cs-table thead { display: block; }
-  .cs-table thead tr { display: flex; gap: 1.2rem; background: none; }
-  .cs-table th { display: none; border-bottom: 0; padding: 0.2rem 0 0.55rem; }
-  .cs-table th:nth-child(3), .cs-table th:nth-child(4) { display: block; }
-  .cs-table tbody { display: block; padding: 0.15rem 0.85rem 0; }
-  .cs-table tbody tr.cs-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: "head head" "contents contents" "price value" "foot foot";
-    gap: 0.3rem 0.9rem;
-    margin-bottom: 0.6rem; padding: 0.65rem 0.75rem;
-    border: 1px solid var(--box-edge); border-radius: var(--r-sm);
-    background: var(--row-alt);
-  }
-  .cs-table tbody tr.cs-row:hover {
-    background: color-mix(in srgb, var(--accent) 6%, var(--row-alt));
-    border-color: color-mix(in srgb, var(--accent) 35%, var(--box-edge));
-  }
-  .cs-table tbody tr.cs-row:first-child { border-top: 1px solid var(--box-edge); }
-  .cs-table tbody tr.cs-row.open { border-color: var(--accent); }
-  .cs-table tbody tr.cs-row.is-live {
-    background: color-mix(in srgb, var(--accent) 12%, var(--row-alt));
-    box-shadow: inset 3px 0 0 var(--accent);
-  }
-  .cs-table tbody tr.cs-row.is-live > :first-child { box-shadow: none; }
-  .cs-table tbody tr.cs-row > td { min-width: 0; background: none; }
-  .cs-table td.cs-c1 { grid-area: head; padding: 0; }
-  .cs-table td.cs-c2 { grid-area: contents; padding: 0; }
-  .cs-table td.cs-c3 { grid-area: price; padding: 0; }
-  .cs-table td.cs-c4 { grid-area: value; padding: 0; }
-  .cs-table td.cs-c5 {
-    grid-area: foot; padding: 0.45rem 0 0; margin-top: 0.2rem;
-    border-top: 1px solid color-mix(in srgb, var(--glass-edge) 40%, transparent);
-  }
-  /* The value cell's column title rides on the cell at
-     card widths, the appraisal table's data-th pattern:
-     "Our value", or "Collateral" on a courier. */
-  .cs-table td.cs-c4::before {
-    content: attr(data-th); display: block;
-    font-size: var(--fs-2xs); color: var(--muted);
-  }
-  .cs-row-issuer {
-    display: block; margin-top: 0.15rem;
-    font-size: var(--fs-xs); color: var(--muted);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .cs-row-title { white-space: normal; max-width: none; }
   .cs-place { max-width: calc(100% - 3rem); }
-  /* The drawer stays a band under its card; while its
-     panel is closed the row takes no space at all. */
-  .cs-table tbody tr.cs-drow { display: block; margin: -0.25rem 0 0.6rem; }
-  .cs-table tbody tr.cs-drow:has(.cs-panel-slot[hidden]) { display: none; }
+  /* The drawer stays a band under its card. */
   .cs-drow > td { display: block; }
 }
 /* Phone-sheet mode: app.js adds .as-sheet to #cs-more only in the
    shell's phone band, so keying off it keeps desktop narrow layouts
-   (with the sidebar open) from tripping the swipeable hunt strip or
-   sheet-row controls. */
-.l-page:has(#cs-more.as-sheet) .cs-intro { min-width: 0; }
-.l-page:has(#cs-more.as-sheet) .cs-hunts {
-  max-width: 100%; min-width: 0;
-  flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-  overscroll-behavior-x: contain;
-}
-.l-page:has(#cs-more.as-sheet) .cs-hunts::-webkit-scrollbar { display: none; }
-.l-page:has(#cs-more.as-sheet) .cs-hunts > * { flex: none; }
+   (with the sidebar open) from tripping the sheet-row controls. */
 .l-page:has(#cs-more.as-sheet) .cs-deals { width: auto; flex: 1 1 auto; }
 .l-page:has(#cs-more.as-sheet) .cs-more-btn { flex: none; align-self: stretch; }
 .l-page:has(#cs-more.as-sheet) .cs-more-btn .cs-count { margin-left: 0.35rem; }
-.as-sheet.open .cs-actions { display: none; }
-.as-sheet.open .cs-filters { margin-bottom: 0.4rem; }
 
 @container page (max-width: 45rem) {
   /* Narrow page band: keep the abyssal pricing explainer inside the
@@ -1240,18 +1050,14 @@
    Fine pointers keep the compact metrics untouched. */
 @media (hover: none), (pointer: coarse) {
   .cs-hunt, .cs-tab, .cs-fchip, .cs-deals, .cs-region-quick button,
-  .cs-cap-chips button, .cs-pager a { min-height: 2.5rem; }
-  .cs-fchip, .cs-pager a { display: inline-flex; align-items: center; }
+  .cs-cap-chips button { min-height: 2.5rem; }
+  .cs-fchip { display: inline-flex; align-items: center; }
   .cs-copy { min-width: 2.5rem; min-height: 2.5rem; }
 }
 
 /* The Filters trigger renders hidden; nothing above may show it
    until the phone band does. */
 .cs-more-btn[hidden] { display: none; }
-
-/* The sweep note lives in the sub-nav; in the phone band, where the
-   sub-nav drops it, it shows over the results instead. */
-.cs-sweepnote { margin: 0.2rem 0 0; color: var(--muted); font-size: var(--fs-xs); }
 
 /* --- The rolled item page (abyssal_item.html) ---
    It shares the contract page's side column (cd-layout, cd-hero,
@@ -1381,3 +1187,207 @@
 .abm-simrow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .abm-simrow a { font-weight: 600; color: var(--text-bright); }
 .abm-simmeta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ---- Contract search (contract_search.html) ---- */
+.cs-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3) var(--space-4);
+  align-items: start;
+
+  & > *, & .cs-parts > * { min-width: 0; margin: 0; }
+  & .cs-parts { display: contents; }
+  & .cs-fields:not(.as-sheet) { display: contents; }
+
+  & .cs-hunts { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+  & .cs-hunts .l-label { margin-right: .3rem; }
+
+  & .cs-searchbar { display: flex; gap: .5rem; align-items: stretch; }
+  & .cs-searchbar .cs-searchbox { flex: 1 1 auto; min-height: 2.6rem; }
+  & .cs-searchbar-go { min-width: 7rem; justify-content: center; }
+  & .cs-panel-foot { display: flex; margin-top: .6rem; }
+  & :is(.cs-specbox, .cs-deals) { scroll-margin-top: calc(var(--sticky-top) + var(--space-2)); }
+  & .cs-panel-foot .btn { min-width: 9rem; justify-content: center; }
+
+  & .cs-spectabs { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+  & .cs-spectabs .l-label { margin-right: .3rem; }
+  & .cs-drawer {
+    margin: .5rem 0 0; padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset);
+  }
+  & .cs-drawer-sub { max-width: none; }
+  /* The abyssal panel stays short enough to see the results under it:
+     what module on one row, how good on the next, rolls three across. */
+  & .cs-abyssal-primary > .cs-field { flex: 1 1 8rem; }
+  & .cs-abyssal-primary > :is(.cs-field-family, .cs-field-source) { flex: 1.5 1 12rem; }
+  & .cs-abyssal-valuation, & .cs-abyssal-valuation[hidden] { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  & .cs-abyssal-valuation > .cs-field:nth-child(n) { grid-column: auto; }
+  & :is(.cs-abyssal-valuation, .cs-abyssal-sliders-wrap) { border-top: 0; padding-top: 0; }
+  & .cs-abyssal-valuation .cs-field { justify-content: flex-start; }
+  & .cs-abyssal-valuation .cs-field > :is(input, select) { margin-top: 0; }
+  & .cs-abyssal-valuation .cs-isk-hint:empty { display: none; }
+  /* The open tab names the panel, so its own title is for readers only. */
+  & .cs-drawer-head { float: right; margin-left: 1rem; }
+  & .cs-drawer-head h4 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  & .cs-drawer-sub { margin-top: 0; font-size: var(--fs-sm); }
+  & .cs-rollgrid { grid-template-columns: repeat(auto-fit, minmax(14.5rem, 1fr)); gap: .5rem 1rem; }
+  /* The phone's sheet: one button sends it, always in reach. */
+  & .as-sheet { background: var(--panel) padding-box; }
+  & .as-sheet :is(.cs-panel-foot, .cs-rail-foot) { display: none; }
+  & .as-sheet :is(.cs-drawer, .cs-abyssal-sliders-wrap) { scroll-margin-top: 5rem; }
+
+  /* The rail: groups that fold, in one column beside the results. */
+  & .cs-rail { border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); }
+  & .cs-rail-head { display: flex; align-items: baseline; justify-content: space-between; padding: .7rem var(--space-4) .55rem; }
+  & .cs-rail-head h2 { margin: 0; font-size: var(--fs-xl); }
+  & .cs-rail-foot { padding: var(--space-3) var(--space-4) var(--space-4); border-top: 1px solid var(--hairline); }
+  & .cs-rail-foot .btn { width: 100%; justify-content: center; }
+  & .cs-group { border-top: 1px solid var(--hairline); }
+  & .cs-group > summary {
+    display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+    min-height: 2.5rem; padding: 0 var(--space-4); cursor: pointer; list-style: none;
+  }
+  & .cs-group > summary::-webkit-details-marker { display: none; }
+  & .cs-group > summary::after { content: ""; width: .45rem; height: .45rem; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translate(-2px, -2px); }
+  & .cs-group[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
+  & .cs-group > summary:hover { background: var(--row-hover); }
+  & .cs-group h3 { margin: 0; font-size: var(--fs-md); }
+  & .cs-group-body { display: flex; flex-direction: column; gap: .6rem; padding: .1rem var(--space-4) var(--space-4); }
+  & .cs-group-body > *, & .cs-group-body .cs-field { margin: 0; min-height: 0; }
+  & .cs-group-body .cs-isk-hint:empty { display: none; }
+  & .cs-group-body .cs-duo { align-items: start; }
+  /* The region list opens in place here, not over the next group. */
+  & .cs-region-pop { position: static; width: auto; max-height: 16rem; margin-top: .4rem; box-shadow: none; background: var(--input-bg); grid-template-columns: minmax(0, 1fr); }
+
+  /* Results */
+  & .cs-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1rem; margin-bottom: .5rem; }
+  & .cs-total p { margin: 0; }
+  & .cs-total strong { font-family: var(--font-num); font-size: var(--fs-2xl); font-weight: var(--fw-num); color: var(--text-bright); }
+  & .cs-total .l-dim { font-size: var(--fs-sm); }
+  & .cs-total strong ~ .l-dim { margin-left: .6rem; }
+  & .cs-sort { display: none; }
+  & .cs-tags { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-bottom: .6rem; }
+  & .cs-none { padding: var(--space-5) var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); }
+  & .cs-pager { display: flex; align-items: center; gap: 1rem; margin-top: var(--space-3); }
+
+  & .cs-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+  & .cs-table th { padding: .5rem .75rem; text-align: left; background: none; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
+  & .cs-table td { padding: .7rem .75rem; vertical-align: top; background: none; }
+  & .cs-table :is(th, td):first-child { padding-left: .5rem; }
+  & .cs-table :is(th, td).n { text-align: right; }
+  & .cs-table td.cs-col-what { width: 40%; }
+  & .cs-table td.cs-col-place { position: relative; width: 28%; padding-right: 2.6rem; }
+  & .cs-result { cursor: pointer; border-top: 1px solid var(--hairline); }
+  & .cs-result:hover { background: var(--row-hover); }
+  & .cs-result.open { background: var(--row-hover); box-shadow: inset 3px 0 var(--accent); }
+  & .cs-drow > td { padding: 0; border: 0; }
+  & .cs-lead-row { display: flex; gap: .75rem; align-items: flex-start; }
+  & .cs-what { min-width: 0; flex: 1; }
+  & .cs-what p { margin: 0; }
+  & .cs-lead { font-size: var(--fs-md); line-height: 1.3; }
+  & .cs-lead a { color: var(--gold); text-decoration: none; }
+  & .cs-lead a:hover { text-decoration: underline; }
+  & .cs-lead .cs-qty { font-family: var(--font-num); font-variant-numeric: tabular-nums; color: var(--text); }
+  & .cs-spec { font-size: var(--fs-sm); color: var(--text); }
+  & .cs-spec.ab { color: var(--icon-abyss); }
+  & .cs-rest { font-size: var(--fs-sm); color: var(--text); line-height: 1.4; }
+  & .cs-morelines { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  & .cs-meta { font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
+  & .cs-meta q { color: var(--note); }
+  & .cs-meta a { color: inherit; }
+  & .l-fig { font-size: var(--fs-lg); line-height: 1.25; }
+  & .cs-asks { max-width: 15rem; margin-left: auto; }
+  & .cs-spec-go { display: none; }
+  & .as-sheet .cs-rail-head { display: none; }
+  & .cs-deal { display: inline-block; margin-top: .2rem; padding: .05rem .45rem; border-radius: 3px; font-size: var(--fs-xs); color: var(--good); background: color-mix(in srgb, var(--good) 16%, transparent); }
+  & .cs-deal.est { color: var(--muted-2); background: var(--track); }
+  & .cs-at { display: block; }
+  & .cs-expires { text-transform: lowercase; }
+  & .cs-col-cost .l-sub { white-space: nowrap; }
+  & .cs-col-place .sec-pill { margin-left: 0; }
+  & .cs-place { display: inline; max-width: none; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  & .cs-copylink {
+    position: absolute; top: .55rem; right: .35rem; display: grid; place-items: center;
+    width: 1.9rem; height: 1.9rem; min-height: 0; padding: 0; border: 0; border-radius: var(--r-sm);
+    background: none; color: var(--muted); cursor: pointer; box-shadow: none;
+  }
+  & .cs-copylink svg { width: 1.05rem; height: 1.05rem; }
+  & .cs-copylink:hover { background: var(--surface-raise); color: var(--text-bright); }
+}
+/* A middling page has no room for a rail: the groups sit side by side. */
+@container page (min-width: 40rem) and (max-width: 65.99rem) {
+  .cs-page .cs-fields:not(.as-sheet) .cs-rail {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    & :is(.cs-rail-head, .cs-rail-foot) { grid-column: 1 / -1; }
+    & .cs-group:nth-of-type(even) { border-left: 1px solid var(--hairline); }
+    /* With nothing in it open, it is only the four headings. */
+    &:not(:has(> .cs-group[open])) :is(.cs-rail-head, .cs-rail-foot) { display: none; }
+    &:not(:has(> .cs-group[open])) .cs-group:nth-of-type(-n + 2) { border-top: 0; }
+  }
+  /* Above the panels, so a search lands on the panel and its results. */
+  .cs-page {
+    & > :is(.cs-hunts), & .cs-searchbar { order: -2; }
+    & .cs-fields:not(.as-sheet) > .cs-rail { order: -1; }
+  }
+}
+@container page (min-width: 66rem) {
+  .cs-page {
+    grid-template-columns: 16.5rem minmax(0, 1fr);
+    /* The results row takes what the rail is taller by. */
+    grid-template-rows: auto auto auto 1fr;
+    & > *, & .cs-parts > *, & .cs-fields:not(.as-sheet) > * { grid-column: 1 / -1; }
+    /* The rail runs beside the panel and the results alike. */
+    & .cs-fields:not(.as-sheet) > .cs-specbox, & > .cs-results { grid-column: 2; }
+    & .cs-fields:not(.as-sheet) > .cs-rail {
+      grid-column: 1; grid-row: 3 / span 2; position: sticky; top: calc(var(--l-top) + var(--space-2));
+      max-height: calc(100dvh - var(--l-top) - 2 * var(--space-2)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+    }
+  }
+}
+/* A card per contract: item and figures on top, place below. */
+@container page (max-width: 44rem) {
+  .cs-page {
+    & .cs-table, & .cs-table tbody { display: block; }
+    & .cs-table thead { display: none; }
+    & .cs-sort { display: flex; align-items: baseline; gap: .9rem; margin-left: auto; font-size: var(--fs-sm); }
+    & .cs-result {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .9rem;
+      grid-template-areas: "what price" "what spread" "what cost" "place place";
+      grid-template-rows: auto auto 1fr auto;
+      padding: .8rem 0 .7rem;
+    }
+    & .cs-table .cs-result > td:is(.cs-col-what, .n, .cs-col-place) { display: block; width: auto; padding: 0; border: 0; }
+    /* outside the row: its text starts at the edge here */
+    & .cs-result:is(.is-live, .open) { box-shadow: -3px 0 0 var(--accent); }
+    & .cs-result.is-live > :first-child { box-shadow: none; }
+    & .cs-result > .cs-col-what { grid-area: what; }
+    & .cs-result > .cs-col-price { grid-area: price; }
+    & .cs-result > .cs-col-spread { grid-area: spread; }
+    & .cs-result > .cs-col-cost { grid-area: cost; }
+    & .cs-table .cs-result > td.cs-col-place { grid-area: place; padding: .35rem 3rem 0 0; min-height: var(--tap, 2.75rem); }
+    & .cs-col-cost .l-fig { font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
+    & .cs-col-cost:not(.co) .l-fig::before { content: "cost "; font-family: var(--font-body); }
+    & .cs-asks { max-width: 9.5rem; }
+    & .cs-copylink { top: 0; right: 0; width: var(--tap, 2.75rem); height: var(--tap, 2.75rem); }
+    & .cs-drow, & .cs-drow > td { display: block; }
+    & .cs-abyssal-primary > .cs-field:nth-child(n) { flex: 1 1 9rem; }
+    & .cs-searchbar { flex-wrap: wrap; }
+    & .cs-searchbar .cs-searchbox { flex: 1 1 100%; }
+    & .cs-searchbar > :not(.cs-searchbox) { flex: 1 1 auto; justify-content: center; }
+    & .cs-searchbar .cs-types { flex-basis: 100%; }
+    & .cs-searchbar-go { display: none; }
+    & .cs-spec-go:not([hidden]) { display: inline-flex; }
+    & .cs-col-spread .cs-deal { margin-top: 0; }
+    & .cs-hunts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--space-3)); padding-inline: var(--space-3); }
+    & .cs-hunts > * { flex: none; }
+    & .cs-col-place .l-sub { display: inline; margin-right: .6rem; }
+    & .cs-result > .cs-col-spread { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0 .4rem; }
+    & .cs-col-spread .l-fig { flex-basis: 100%; }
+    & .cs-rest-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+    & .cs-lead-row { gap: .6rem; }
+    & .cs-abyssal-valuation, & .cs-abyssal-valuation[hidden] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+}
+@container page (max-width: 46rem) {
+  .cs-page :is(.cs-sorthead, .cs-morelines, .cs-clear) { min-height: var(--tap); display: inline-flex; align-items: center; gap: .35em; }
+}

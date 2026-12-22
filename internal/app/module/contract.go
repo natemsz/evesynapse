@@ -1269,11 +1269,6 @@ type ShellData struct {
 	ThemeStarsOnly bool
 	ThemeAccount   bool
 	ThemeStored    bool
-	// StyleNew: the reader has the new style on (ui_style.go), so the
-	// page links its stylesheet and may render its own template.
-	// StyleOffer: this view shows the one-time card offering it.
-	StyleNew   bool
-	StyleOffer bool
 	// Banners is the administrators' global notices this render
 	// shows above the page body (notices.go); nil when none.
 	Banners any

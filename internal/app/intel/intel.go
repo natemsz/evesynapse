@@ -441,8 +441,8 @@ type fwView struct {
 	// Close counts the shown systems at 75% contested or more;
 	// Vulnerable those at or past the flip threshold.
 	Close, Vulnerable int
-	// The new style's shape of the same figures (fw_front.go), and
-	// which way its table is ordered (order=region).
+	// The same figures front by front (fw_front.go), and which way
+	// the table is ordered (order=region).
 	Fronts    []fwFront
 	Others    []fwFactionCard
 	ByContest []fwSystemRow

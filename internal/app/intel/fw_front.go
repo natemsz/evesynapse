@@ -7,7 +7,7 @@ import (
 	"evesynapse/internal/esi"
 )
 
-// Faction Warfare in the new style: the two fronts, each militia against
+// Faction Warfare's shape: the two fronts, each militia against
 // the one it fights, with the systems closest to changing hands. Shaped
 // from the rows handleFW already holds; nothing more is read.
 

@@ -1,6 +1,8 @@
 {{define "title"}}Orders{{end}}
 {{define "pagetitle"}}<h1><span class="gt">Orders</span></h1>{{end}}
 {{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
+{{/* The orders somebody beat come first, each with the price to paste, then the figures and the
+     three lists. */}}
 {{define "content"}}
 
 {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
@@ -8,28 +10,57 @@
 <div class="l-page">
 <div class="l-head">
   <div class="l-head-pick">{{template "charselector" .OrdersChars}}</div>
-  {{if .Orders}}<p class="l-head-sum">{{.Orders.CharacterName}}'s market orders, and every pilot's orders beaten at their station.{{with .Orders.Open.SnapshotAge}} <span class="fo-age">{{.}}</span>{{end}}</p>{{end}}
+  {{if .Orders}}{{with .Orders.Open.SnapshotAge}}<p class="l-head-sum"><span class="fo-age">{{.}}</span></p>{{end}}{{end}}
 </div>
 
 {{if .Orders}}
-<div class="l-tiles fo-tiles">
+<section class="l-panel l-focus fo-desk" id="fo-beaten" aria-labelledby="fo-desk-h">
+  <div class="l-panel-head"><h2 id="fo-desk-h">Beaten at their station{{if .Orders.Beaten}} <span class="fo-cnt bad">{{len .Orders.Beaten}}</span>{{end}}</h2>{{if .Orders.Beaten}}<p class="l-dim">All your pilots</p>{{end}}</div>
+  {{if .Orders.Beaten}}
+  <ol class="fo-beat">
+  {{range .Orders.Beaten}}
+    <li>
+      <span class="l-pic"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=64" alt="" width="44" height="44" loading="lazy" data-fallback-src="/static/img/item.svg"></span>
+      <div class="fo-who">
+        <p class="fo-lead">{{itemLink .TypeID .Item}}</p>
+        <p class="l-sub"><span class="fo-side {{.Side}}">{{.Side}}</span> {{.Remaining}} left, {{charLink $.ViewerChars .CharacterID .Character}}</p>
+        <p class="l-sub">{{placeLink .Loc}}</p>
+      </div>
+      <dl class="fo-ladder">
+        <div><dt class="l-label">Your price</dt><dd><span class="l-fig">{{.MyPrice}}</span></dd></div>
+        <div class="bad"><dt class="l-label">Beaten by</dt><dd><span class="l-fig">{{.Beating}}</span><span class="l-sub">{{.BeatingQty}} {{if eq .BeatingQty "1"}}unit{{else}}units{{end}}{{if .BeatenAgo}}, {{.BeatenAgo}}{{end}}{{if gt .Times 1}}, beaten {{.Times}} times{{end}}</span></dd></div>
+        <div><dt class="l-label">Gap</dt><dd><span class="l-fig">{{.Gap}}</span><span class="l-sub">{{.GapPct}}</span></dd></div>
+        <div><dt class="l-label">Margin there</dt><dd>{{if .Margin}}<span class="l-fig mt-chg {{.MarginDir}}">{{.Margin}}</span>{{else}}<span class="l-fig l-dim">—</span>{{end}}<span class="l-sub">{{.MarginBasis}}</span></dd></div>
+      </dl>
+      <div class="fo-act">
+        {{if .Suggested}}<p><span class="l-label">New price</span><strong class="l-fig">{{.Suggested}}</strong></p>
+        <button type="button" class="btn btn-main" data-copy data-copy-text="{{.SuggestedRaw}}" aria-label="Copy {{.SuggestedRaw}}">Copy price</button>
+        {{else}}<p class="l-sub">No price to suggest</p>{{end}}
+      </div>
+    </li>
+  {{end}}
+  </ol>
+  <p class="l-note">Prices in ISK. The new price is the next one the game allows past the competition: one step under for a sell, one step over for a bid. Margins on sells use what the stock cost you; on bids, what it resells for at the best sell in that station (or the region when the station has none), net of broker fee and sales tax at your skills and station standings. Changing an order also costs a relist fee.</p>
+  {{else}}<p class="l-dim">None of your orders is beaten at its station right now.</p>{{end}}
+</section>
+
+<div class="l-tiles fo-tiles l-tiles--strip">
   <a class="l-stat" href="#fo-open"><span class="l-stat-label">Open orders</span><span class="l-stat-value">{{len .Orders.OpenRows}}</span><span class="l-stat-sub">{{.Orders.CharacterName}}, latest snapshot</span></a>
-  <a class="l-stat{{if .Orders.Beaten}} warn{{else}} ok{{end}}" href="#fo-beaten"><span class="l-stat-label">Beaten</span><span class="l-stat-value">{{len .Orders.Beaten}}</span><span class="l-stat-sub">{{if .Orders.Beaten}}Another player is ahead at the station{{else}}Nothing beaten right now{{end}}</span></a>
+  <a class="l-stat{{if .Orders.Beaten}} warn{{end}}" href="#fo-beaten"><span class="l-stat-label">Beaten</span><span class="l-stat-value">{{len .Orders.Beaten}}</span><span class="l-stat-sub">{{if .Orders.Beaten}}Another player is ahead at the station{{else}}Nothing beaten right now{{end}}</span></a>
   {{with .Orders.LifecycleSummary}}
-  <a class="l-stat" href="#fo-life"><span class="l-stat-label">Filled completely</span><span class="l-stat-value text">{{.FillShare}}</span><span class="l-stat-sub">Of {{.Tracked}} orders tracked</span></a>
-  <a class="l-stat" href="#fo-life"><span class="l-stat-label">Median time to fill</span><span class="l-stat-value text">{{.TypicalFill}}</span><span class="l-stat-sub">Beaten at your station {{.OutbidEvents}} times</span></a>
+  <a class="l-stat" href="#fo-life"><span class="l-stat-label">Filled completely</span><span class="l-stat-value">{{.FillShare}}</span><span class="l-stat-sub">Of {{.Tracked}} orders tracked</span></a>
+  <a class="l-stat" href="#fo-life"><span class="l-stat-label">Median time to fill</span><span class="l-stat-value">{{.TypicalFill}}</span><span class="l-stat-sub">Beaten at your station {{.OutbidEvents}} times</span></a>
   {{end}}
 </div>
 
-<div class="l-panel fo-tabs">
+<div class="l-panel fo-tabs fo-lists">
   <div class="fo-bar">
   <div class="l-seg fo-seg" role="tablist" aria-label="Orders" data-tabs hidden>
     <button type="button" role="tab" id="fo-open-tab" aria-controls="fo-open" aria-selected="true">Open <span class="fo-cnt">{{len .Orders.OpenRows}}</span></button>
-    <button type="button" role="tab" id="fo-beaten-tab" aria-controls="fo-beaten" aria-selected="false">Beaten <span class="fo-cnt{{if .Orders.Beaten}} bad{{end}}">{{len .Orders.Beaten}}</span></button>
     <button type="button" role="tab" id="fo-recent-tab" aria-controls="fo-recent" aria-selected="false">Recent <span class="fo-long">history</span> <span class="fo-cnt">{{len .Orders.HistoryRows}}</span></button>
     <button type="button" role="tab" id="fo-life-tab" aria-controls="fo-life" aria-selected="false"><span class="fo-long">Your order</span> history <span class="fo-cnt">{{len .Orders.LifecycleRows}}</span></button>
   </div>
-  {{if and (not .Orders.Open.Note) (not .Orders.Open.Warming) .Orders.OpenRows .Orders.HasBeaten}}<p class="fo-key"><label><input type="checkbox" data-beaten-filter="fo-open"> <small>Show beaten orders only</small></label><span class="beaten-key"><span class="beaten-swatch" aria-hidden="true"></span> <small>Beaten at its station</small></span></p>{{end}}
+  {{if and (not .Orders.Open.Note) (not .Orders.Open.Warming) .Orders.OpenRows .Orders.HasBeaten}}<p class="fo-key"><label><input type="checkbox" data-beaten-filter="fo-open"> <small>Show beaten orders only</small></label></p>{{end}}
   </div>
 
   <section role="tabpanel" id="fo-open" aria-labelledby="fo-open-tab">
@@ -59,41 +90,9 @@
   </tbody>
 </table>
 </div>
-<p class="prose">Prices in ISK. Left is what the order still has to sell or buy, out of what it listed.</p>
 {{else}}
 <p><small>No open orders in the latest snapshot.</small></p>
 {{end}}
-  </section>
-
-  <section role="tabpanel" id="fo-beaten" aria-labelledby="fo-beaten-tab">
-  <h3 class="l-tab-h fo-h">Beaten at their station</h3>
-  {{if .Orders.Beaten}}
-  <p class="prose">Orders of yours, on every character, that another player beats at the same station. Copy the suggested price and paste it when you change the order in game.</p>
-  <div class="tw">
-<table class="fo-table l-cards">
-  <thead><tr><th class="card-title">Item</th><th>Side</th><th>Station</th><th class="mt-num">Your price</th><th class="mt-num">Beaten by</th><th class="mt-num">Gap</th><th class="mt-num">Left</th><th>Beaten</th><th class="mt-num">Suggested</th><th class="mt-num">Margin there</th></tr></thead>
-  <tbody>
-  {{range .Orders.Beaten}}
-    <tr class="order-beaten">
-      <td><span class="fo-item"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg"><span>{{itemLink .TypeID .Item}}<small class="fo-sub">{{charLink $.ViewerChars .CharacterID .Character}}</small></span></span></td>
-      <td><span class="fo-side {{.Side}}">{{.Side}}</span></td>
-      <td>{{placeLink .Loc}}</td>
-      <td class="mt-num">{{.MyPrice}}</td>
-      <td class="mt-num"><span class="fo-beat">{{.Beating}}</span><small class="fo-sub">{{.BeatingQty}} there</small></td>
-      <td class="mt-num"><span class="fo-gap">{{.Gap}}</span><small class="fo-sub">{{.GapPct}}</small></td>
-      <td class="mt-num">{{.Remaining}}</td>
-      <td>{{if .BeatenAgo}}{{.BeatenAgo}}{{else}}—{{end}}{{if gt .Times 1}}<small class="fo-sub">{{.Times}} times</small>{{end}}</td>
-      <td class="mt-num">{{if .Suggested}}<span class="fo-suggest"><strong>{{.Suggested}}</strong> <button type="button" class="btn btn-quiet" data-copy data-copy-text="{{.SuggestedRaw}}" aria-label="Copy {{.SuggestedRaw}}">Copy</button></span>{{else}}—{{end}}</td>
-      <td class="mt-num">{{if .Margin}}<span class="mt-chg {{.MarginDir}}">{{.Margin}}</span>{{end}}<small class="fo-sub">{{.MarginBasis}}</small></td>
-    </tr>
-  {{end}}
-  </tbody>
-</table>
-</div>
-<p class="prose">Prices in ISK. Suggested is the next price the game allows past the competition: one step under for a sell, one step over for a bid. Margins on sells use what the stock cost you; on bids, what it resells for at the best sell in that station (or the region when the station has none), net of broker fee and sales tax at your skills and station standings (modifying an existing order incurs an additional relist fee).</p>
-  {{else}}
-  <p><small>None of your orders is beaten at its station right now.</small></p>
-  {{end}}
   </section>
 
   <section role="tabpanel" id="fo-recent" aria-labelledby="fo-recent-tab">

@@ -809,7 +809,7 @@ type searchRow struct {
 	ExpiresText         string
 	IssuedAgo           string
 	CopyText            string // the EVE Notepad contract link
-	// Lead is the contents as the new style's row shows them.
+	// Lead is the contents as the row shows them.
 	Lead *rowLead
 }
 

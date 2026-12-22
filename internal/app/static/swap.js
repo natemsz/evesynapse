@@ -583,11 +583,6 @@
           autorefresh: !!(body && body.getAttribute("data-autorefresh"))
         });
         if (reason) return { reason: reason };
-        // The style was switched in another tab: the page and this
-        // shell are drawn for different sheets, so load it whole.
-        if (doc.documentElement.getAttribute("data-style") !== document.documentElement.getAttribute("data-style")) {
-          return { reason: "style changed" };
-        }
         var titleEl = doc.querySelector("title");
         return {
           main: next.innerHTML,
@@ -1044,9 +1039,9 @@
 
   // consoleMode reports how many panes the page's console shows
   // right now (layout.css sets --l-mode per width), 0 without one.
-  // The new style's job board (next.css) is a console of its own.
+  // The job board (jobs.css) is a console of its own.
   function consoleMode() {
-    var panes = main && main.querySelector(".l-console .l-panes, .nx-jobs");
+    var panes = main && main.querySelector(".l-console .l-panes, .jb");
     if (!panes) return 0;
     return parseInt(window.getComputedStyle(panes).getPropertyValue("--l-mode"), 10) || 1;
   }

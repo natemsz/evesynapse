@@ -38,7 +38,7 @@ import (
 	"evesynapse/internal/webpush"
 )
 
-//go:embed templates/*.html templates/widgets/*.html templates/next/*.html
+//go:embed templates/*.html templates/widgets/*.html
 var templatesFS embed.FS
 
 //go:embed static

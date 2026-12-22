@@ -5,7 +5,6 @@
    where their width rules read the page's own width (@container
    page). This sheet holds the page-level spacing only. */
 
-.l-page > * + * { margin-top: var(--space-4); }
 .pf-chiprows { align-items: flex-start; }
 .pf-chiprows .mt-modes { justify-content: flex-start; }
 .pf-tiles .kpi-spark { margin-top: auto; }

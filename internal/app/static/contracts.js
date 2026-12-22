@@ -308,7 +308,7 @@
   }
   tabs.forEach(function (t) {
     t.addEventListener("click", function (e) {
-      // The new style's tabs submit when scripts are off.
+      // The tabs submit the form when scripts are off.
       e.preventDefault();
       var name = t.getAttribute("data-drawer-tab");
       var isOpen = panels[name] && !panels[name].hidden;
@@ -339,15 +339,15 @@
   // buttons that opens it.
   if (document.getElementById("cs-specs")) {
     form.addEventListener("submit", function () {
-      form.action = "/contracts/search/" + (!specField || !specField.value ? "" : form.querySelector(".nx-more.as-sheet") ? "#cs-go" : "#cs-specs");
+      form.action = "/contracts/search/" + (!specField || !specField.value ? "" : form.querySelector(".cs-fields.as-sheet") ? "#cs-go" : "#cs-specs");
     });
   }
 
   // Where the filter groups sit above the results, not beside them, the
   // ones not in use start folded, so the results stay on the screen.
-  var rail = form.querySelector(".nx-rail");
+  var rail = form.querySelector(".cs-rail");
   if (rail && rail.offsetWidth > 480) {
-    rail.querySelectorAll("details.nx-g[open]").forEach(function (group) {
+    rail.querySelectorAll("details.cs-group[open]").forEach(function (group) {
       var used = Array.prototype.some.call(group.querySelectorAll("input[name], select[name]"), function (el) {
         if (el.type === "hidden") return false;
         if (el.type === "checkbox") return el.checked;
@@ -1263,8 +1263,7 @@
     }
     markUnseen(body);
     if (liveSource) return;
-    // The new style's rows come from a stream of their own.
-    liveSource = window.esLive.stream(body.getAttribute("data-cs-live-rows") || "/contracts/search/stream", document.querySelector("[data-live-pill]"), {
+    liveSource = window.esLive.stream("/contracts/search/stream", document.querySelector("[data-live-pill]"), {
       contracts: applyLiveRows
     });
   }

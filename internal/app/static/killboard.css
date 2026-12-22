@@ -165,7 +165,6 @@
    away with the org names on wide pages. */
 .kb-role { display: none; }
 .kb-kill.big { box-shadow: inset 3px 0 0 var(--kb-big); }
-.kb-kill.big .kb-kill-value { color: var(--kb-big); }
 .kb-kill-ship { grid-area: ship; border-radius: var(--r-sm); background: var(--row-alt); }
 .kb-kill-main { grid-area: main; display: flex; flex-direction: column; min-width: 0; }
 .kb-kill-main .kb-party { margin-top: 0.15rem; }

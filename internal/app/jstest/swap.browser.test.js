@@ -220,7 +220,6 @@ function makeEnv(opts) {
         }
         return null;
       },
-      documentElement: { getAttribute: function () { return null; } },
       body: { getAttribute: function () { return null; } }
     };
   };

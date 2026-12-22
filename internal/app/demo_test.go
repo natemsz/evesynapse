@@ -489,9 +489,8 @@ func TestDemoSignInAndPagesRender(t *testing.T) {
 		}
 	}
 
-	// The new style's own templates (ui_style.go) are drawn for nobody
-	// else, so a field one of them gets wrong fails here or for a
-	// reader. The search needs a priced contract to draw its figures.
+	// The views the addresses above do not draw. The search needs a
+	// priced contract to draw its figures.
 	if _, err := conn.Exec(`INSERT INTO pub_contracts (contract_id, region_id, type, issuer_id, issuer_corporation_id,
 		title, price, volume, start_location_id, date_issued, date_expired, items_state, last_cycle, first_seen, last_seen,
 		offered_value, offered_cost, priced_lines, total_lines, priced_at)
@@ -499,25 +498,9 @@ func TestDemoSignInAndPagesRender(t *testing.T) {
 		'stored', 1, now(), now(), 1200, 1000, 1, 1, now()`); err != nil {
 		t.Fatal(err)
 	}
-	if code, _ := postForm(t, app, cookie, "/settings/style", url.Values{"style": {"new"}}); code != http.StatusSeeOther {
-		t.Fatalf("POST /settings/style = %d, want 303", code)
-	}
-	styled := map[string][]string{
-		"contract_search.html": {"/contracts/search/"},
-		"orders.html":          {"/orders/"},
-		"industry_jobs.html":   {"/industry/jobs/", "/industry/jobs/?view=list", "/industry/jobs/?pilots=none"},
-		"intel_fw.html":        {"/intel/fw/"},
-		"corporations.html":    {"/corporations/"},
-	}
-	for page := range styledPages {
-		if len(styled[page]) == 0 {
-			t.Errorf("%s has a new style and no address here", page)
-		}
-		for _, path := range styled[page] {
-			rec := get(app, cookie, path)
-			if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `data-style="new"`) {
-				t.Errorf("%s in the new style = %d at %q, want 200 with data-style", page, rec.Code, path)
-			}
+	for _, path := range []string{"/contracts/search/", "/industry/jobs/?view=list", "/industry/jobs/?pilots=none"} {
+		if rec := get(app, cookie, path); rec.Code != http.StatusOK {
+			t.Errorf("demo GET %s = %d, want 200", path, rec.Code)
 		}
 	}
 }

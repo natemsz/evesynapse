@@ -44,7 +44,7 @@ the page sideways. */
   min-width: min(18rem, 100%);
   padding: 0.8rem 1rem;
 }
-.fit-stats > h4:first-child { margin-top: 0; color: var(--success); }
+.fit-stats > h4:first-child { margin-top: 0; }
 /* Stats come in small panels (fitting, capacitor, defense,
    navigation, drones), stacked in the stats column. */
 .fit-panel { border: 1px solid color-mix(in srgb, var(--accent) 14%, transparent); border-radius: var(--r-md); background: rgba(255, 255, 255, 0.02); padding: 0.55rem 0.75rem 0.6rem; margin: 0 0 0.6rem; }
@@ -84,7 +84,7 @@ the page sideways. */
 .fit-group { margin-bottom: 0.7rem; padding: 0.5rem 0.6rem 0.6rem; border: 1px solid #242424; border-radius: var(--r-md); background: rgba(0, 0, 0, 0.18); }
 /* Slot group titles take the stat cards' title ink, so both sides
    of the workbench open their sections in one color. */
-.fit-group > h4 { display: flex; align-items: baseline; gap: 0.5rem; margin: 0 0 0.45rem; color: var(--sch-hi, var(--gold)); }
+.fit-group > h4 { display: flex; align-items: baseline; gap: 0.5rem; margin: 0 0 0.45rem; }
 .fit-group > h4 .fit-count { margin-left: auto; letter-spacing: 0; color: var(--muted); }
 .fit-group > h4 .fit-count.fit-over { color: var(--danger); }
 .fit-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
@@ -2484,7 +2484,7 @@ html:not(.js) .fit-panel-more { display: none; }
     color-mix(in srgb, var(--accent) 6%, transparent) 55%,
     transparent);
   font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-xs);
-  letter-spacing: 0.1em; color: var(--sch-hi, var(--gold));
+  letter-spacing: 0.1em; color: var(--text-bright);
 }
 .fit-panel-title { display: inline-flex; align-items: center; gap: 0.38rem; min-width: 0; }
 .fit-panel-title > .fit-g { width: 0.9rem; height: 0.9rem; color: currentColor; opacity: 0.92; }

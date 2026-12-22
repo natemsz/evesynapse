@@ -62,7 +62,7 @@
 .km-spots .km-pname { display: block; }
 .km-pval { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 0.2rem; font-family: var(--font-num); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .km-spots .km-pval { flex-direction: row; gap: var(--space-2); }
-.km-k { color: var(--kb-drop); }
+.km-k { color: var(--text-bright); }
 .km-l { color: var(--kb-dest); }
 .km-eff { display: block; width: 3.5rem; height: 0.25rem; border-radius: 0.2rem; background: color-mix(in srgb, var(--kb-dest) 55%, transparent); overflow: hidden; }
 .km-eff-fill { display: block; height: 100%; background: var(--kb-drop); }

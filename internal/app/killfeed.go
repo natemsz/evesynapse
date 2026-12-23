@@ -440,6 +440,11 @@ func (app *Application) ingestKill(ctx context.Context, raw json.RawMessage, has
 		}); err != nil {
 			return false, fmt.Errorf("queue kill %d for stats: %w", km.KillmailID, err)
 		}
+		if !p.Npc {
+			if err := queueBattle(ctx, q, km.SolarSystemID, km.KillmailTime.UTC(), time.Now().UTC()); err != nil {
+				return false, fmt.Errorf("queue kill %d for battles: %w", km.KillmailID, err)
+			}
+		}
 	}
 	if inserted {
 		// The permanent involvement record lands on every first
@@ -660,6 +665,7 @@ func (app *Application) killboardMaintenance(ctx context.Context) {
 		logging.Infof("killboard: priced %d kills", n)
 	}
 	app.publishKillboardStats(ctx)
+	app.refreshBattles(ctx, time.Now().UTC())
 	// The retention prune, once a day by its stored clock, so a
 	// restart does not make it due (killPruneDue).
 	if app.killPruneDue(ctx, time.Now()) {

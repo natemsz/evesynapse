@@ -7,11 +7,12 @@ formation and assignment of any Necessary Claims) (collectively, "Grantor").
 
 1. Purpose and Scope
 
-   EveSynapse is authored, copyrighted, and operated personally by Nate
-   Sanchez (natemsz, https://natems.dev). The EveSynapse source code is
-   licensed separately under the Agentic Clear BSD 3-Clause License in the
-   file LICENSE, which grants copyright permissions only and grants no patent
-   rights.
+   EveSynapse is primarily authored and maintained by Nate Sanchez (natemsz,
+   https://natems.dev), with contributions from its contributors; the public
+   instance at evesynapse.app is operated personally by Nate Sanchez. The
+   EveSynapse source code is licensed separately under the Agentic Clear BSD
+   3-Clause License in the file LICENSE, which grants copyright permissions
+   only and grants no patent rights.
 
    EveSynapse practices the Covered Architecture under the same grant set out
    in this document for all Non-Commercial EVE Online fan sites and tools.
@@ -57,7 +58,7 @@ formation and assignment of any Necessary Claims) (collectively, "Grantor").
    queues, typeahead prefetching, or rate limiting standing alone, nor
    restricts any technique in the public domain or prior art.
 
-   "EveSynapse" means the EveSynapse software project and codebase authored
+   "EveSynapse" means the EveSynapse software project and codebase maintained
    and published by Nate Sanchez at
    https://forge.natems.dev/EveSynapse/evesynapse and its official mirrors,
    including its official releases.
@@ -135,8 +136,8 @@ formation and assignment of any Necessary Claims) (collectively, "Grantor").
    Ranvia and xgoboost) are governed by their own licenses and are not
    covered by this document.
 
-   To inquire about a commercial or non-EVE patent license, contact
-   admin@synap6.io.
+   To inquire about a commercial or non-EVE patent license, or any other
+   legal inquiry, contact legal@synap6.io.
 
 5. Duration, Cure, and Defensive Termination
 
@@ -165,15 +166,9 @@ formation and assignment of any Necessary Claims) (collectively, "Grantor").
         accepted into EveSynapse, constitutes direct or contributory patent
         infringement.
 
-   5.4  Sections 4, 6, 7, and 8 survive any termination.
+   5.4  Sections 4, 6, and 7 survive any termination.
 
-6. Prior GPL Releases
-
-   Versions of EveSynapse released before October 10, 2026 were distributed
-   under the GNU General Public License v3.0. Nothing in this document limits
-   any right a person holds under that license for those versions.
-
-7. Disclaimer and Limitation of Liability
+6. Disclaimer and Limitation of Liability
 
    THE NECESSARY CLAIMS ARE LICENSED "AS IS". GRANTOR MAKES NO REPRESENTATION
    OR WARRANTY THAT ANY PATENT WILL ISSUE, THAT ANY PATENT CLAIM IS VALID OR
@@ -182,7 +177,7 @@ formation and assignment of any Necessary Claims) (collectively, "Grantor").
    LIABLE FOR ANY DAMAGES ARISING FROM THIS DOCUMENT OR FROM THE USE OF THE
    COVERED ARCHITECTURE.
 
-8. General
+7. General
 
    This document is governed by the laws of the State of Washington (except
    to the extent U.S. federal patent law applies), without regard to its

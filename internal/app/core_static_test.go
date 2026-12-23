@@ -388,7 +388,7 @@ func TestStaticFileHashVersionTokens(t *testing.T) {
 // wallpaperRef matches a wallpaper reference in a stylesheet or
 // template, with its ?v= token when one is present. The landing's
 // star tile rides the same token discipline.
-var wallpaperRef = regexp.MustCompile(`/static/(bg-[^"')?\s]+|bg\.(?:jpg|jxl)|stars-tile\.webp)(?:\?v=([0-9a-f]+))?`)
+var wallpaperRef = regexp.MustCompile(`/static/(bg-[^"')?\s]+|bg\.(?:jpg|jxl)|stars-[^"')?\s]+)(?:\?v=([0-9a-f]+))?`)
 
 // TestStaticWallpaperVersionTokens pins the tokens the
 // stylesheets and the base template put on the wallpaper files
@@ -399,7 +399,7 @@ var wallpaperRef = regexp.MustCompile(`/static/(bg-[^"')?\s]+|bg\.(?:jpg|jxl)|st
 func TestStaticWallpaperVersionTokens(t *testing.T) {
 	idx := loadStaticIndex()
 	sources := map[string]string{}
-	for _, name := range []string{"static/bg.css", "static/landing.css", "static/style.css"} {
+	for _, name := range []string{"static/bg.css", "static/landing.css"} {
 		b, err := fs.ReadFile(staticFS, name)
 		if err != nil {
 			t.Fatalf("read %s: %v", name, err)

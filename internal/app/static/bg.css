@@ -28,23 +28,32 @@
    keeps the landing page (landing.css restores these tiers
    there). The bg-calm-* tiers mirror the dramatic ones tier
    for tier, thumb underlay included. */
+:root {
+  --in-oklab: ;
+}
+@supports (background: radial-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
+  }
+}
+
 body::before {
   background-repeat: no-repeat;
   background-size: cover;
   background-position: center;
 }
-html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) body:where(:has(.page-body))::before {
+html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) body:where(:has([data-home-page]))::before {
   background-image: url("/static/bg-calm-muted.jpg?v=d056adc1ec88a9fa"), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
   background-image: image-set(url("/static/bg-calm-muted.jxl?v=202f6aca4038a6bf") type("image/jxl"), url("/static/bg-calm-muted.jpg?v=d056adc1ec88a9fa") type("image/jpeg")), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
 }
 @media (min-width: 1501px), (min-width: 751px) and (min-resolution: 2dppx), (min-width: 751px) and (-webkit-min-device-pixel-ratio: 2) {
-  html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) body:where(:has(.page-body))::before {
+  html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) body:where(:has([data-home-page]))::before {
     background-image: url("/static/bg-calm-muted-4k.jpg?v=fe12d353c8673a99"), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
     background-image: image-set(url("/static/bg-calm-muted-4k.jxl?v=73ff76cacb449b10") type("image/jxl"), url("/static/bg-calm-muted-4k.jpg?v=fe12d353c8673a99") type("image/jpeg")), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
   }
 }
 @media (min-width: 3201px), (min-width: 1601px) and (min-resolution: 2dppx), (min-width: 1601px) and (-webkit-min-device-pixel-ratio: 2) {
-  html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) body:where(:has(.page-body))::before {
+  html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) body:where(:has([data-home-page]))::before {
     background-image: url("/static/bg-calm-muted-uhd.jpg?v=2ea6f95c86526cc1"), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
     background-image: image-set(url("/static/bg-calm-muted-uhd.jxl?v=b7e4118004978f2e") type("image/jxl"), url("/static/bg-calm-muted-uhd.jpg?v=2ea6f95c86526cc1") type("image/jpeg")), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
   }
@@ -53,114 +62,91 @@ html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([dat
 /* Backdrop choice: the Settings page's Interface tab picks it
    (Full, Muted, Minimalistic) and boot.js applies the saved
    value as html[data-backdrop] before first paint. The default
-   look is Muted. The full state restores the dramatic art and
-   clear glass. The muted state uses the muted art twins: the grade
-   (brightness 0.42, saturate 0.30, contrast 1.03) is baked
-   into those files, so no filter runs over the backdrop layer
-   at paint time. The scheme muted tier below rides the same
-   twins. The glow state swaps the art for the signature top
-   horizon glow over the warm black ground. */
+   look is Muted. Full and Muted control the home page wallpaper;
+   other interior pages wear the lightweight tiled starfield over
+   a per-scheme CSS radial nebula wash below. The glow state swaps
+   the art for the signature top horizon glow over the warm black
+   ground. */
 html[data-backdrop="full"] {
   --glass: color-mix(in srgb, var(--panel) 78%, transparent);
 }
-html:not([data-stars-only])[data-backdrop="full"] body::before,
-html:not([data-stars-only])[data-scheme="minmatar"][data-tier="full"] body::before,
-html:not([data-stars-only])[data-scheme="minmatar-v3"][data-tier="full"] body::before {
+html:not([data-stars-only])[data-backdrop="full"] body:where(:has([data-home-page]))::before,
+html:not([data-stars-only])[data-scheme="minmatar"][data-tier="full"] body:where(:has([data-home-page]))::before,
+html:not([data-stars-only])[data-scheme="minmatar-v3"][data-tier="full"] body:where(:has([data-home-page]))::before {
   background-image: url("/static/bg-calm.jpg?v=cbb09d21ebe7445e"), url("/static/bg-calm-thumb.jpg?v=80a5dfea56eeb668");
   background-image: image-set(url("/static/bg-calm.jxl?v=9169d69db20dcc2a") type("image/jxl"), url("/static/bg-calm.jpg?v=cbb09d21ebe7445e") type("image/jpeg")), url("/static/bg-calm-thumb.jpg?v=80a5dfea56eeb668");
 }
 @media (min-width: 1501px), (min-width: 751px) and (min-resolution: 2dppx), (min-width: 751px) and (-webkit-min-device-pixel-ratio: 2) {
-  html:not([data-stars-only])[data-backdrop="full"] body::before,
-  html:not([data-stars-only])[data-scheme="minmatar"][data-tier="full"] body::before,
-  html:not([data-stars-only])[data-scheme="minmatar-v3"][data-tier="full"] body::before {
+  html:not([data-stars-only])[data-backdrop="full"] body:where(:has([data-home-page]))::before,
+  html:not([data-stars-only])[data-scheme="minmatar"][data-tier="full"] body:where(:has([data-home-page]))::before,
+  html:not([data-stars-only])[data-scheme="minmatar-v3"][data-tier="full"] body:where(:has([data-home-page]))::before {
     background-image: url("/static/bg-calm-4k.jpg?v=0abedfc879b4aacf"), url("/static/bg-calm-thumb.jpg?v=80a5dfea56eeb668");
     background-image: image-set(url("/static/bg-calm-4k.jxl?v=e6653b67c49cd641") type("image/jxl"), url("/static/bg-calm-4k.jpg?v=0abedfc879b4aacf") type("image/jpeg")), url("/static/bg-calm-thumb.jpg?v=80a5dfea56eeb668");
   }
 }
 @media (min-width: 3201px), (min-width: 1601px) and (min-resolution: 2dppx), (min-width: 1601px) and (-webkit-min-device-pixel-ratio: 2) {
-  html:not([data-stars-only])[data-backdrop="full"] body::before,
-  html:not([data-stars-only])[data-scheme="minmatar"][data-tier="full"] body::before,
-  html:not([data-stars-only])[data-scheme="minmatar-v3"][data-tier="full"] body::before {
+  html:not([data-stars-only])[data-backdrop="full"] body:where(:has([data-home-page]))::before,
+  html:not([data-stars-only])[data-scheme="minmatar"][data-tier="full"] body:where(:has([data-home-page]))::before,
+  html:not([data-stars-only])[data-scheme="minmatar-v3"][data-tier="full"] body:where(:has([data-home-page]))::before {
     background-image: url("/static/bg-calm-uhd.jpg?v=93ca5b3df15d4dd6"), url("/static/bg-calm-thumb.jpg?v=80a5dfea56eeb668");
     background-image: image-set(url("/static/bg-calm-uhd.jxl?v=afdbe38df4d5f595") type("image/jxl"), url("/static/bg-calm-uhd.jpg?v=93ca5b3df15d4dd6") type("image/jpeg")), url("/static/bg-calm-thumb.jpg?v=80a5dfea56eeb668");
   }
 }
-html:not([data-stars-only])[data-backdrop="muted"] body::before,
-html:not([data-stars-only])[data-scheme][data-tier="muted"] body::before {
+html:not([data-stars-only])[data-backdrop="muted"] body:where(:has([data-home-page]))::before,
+html:not([data-stars-only])[data-scheme][data-tier="muted"] body:where(:has([data-home-page]))::before {
   background-image: url("/static/bg-calm-muted.jpg?v=d056adc1ec88a9fa"), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
   background-image: image-set(url("/static/bg-calm-muted.jxl?v=202f6aca4038a6bf") type("image/jxl"), url("/static/bg-calm-muted.jpg?v=d056adc1ec88a9fa") type("image/jpeg")), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
 }
 @media (min-width: 1501px), (min-width: 751px) and (min-resolution: 2dppx), (min-width: 751px) and (-webkit-min-device-pixel-ratio: 2) {
-  html:not([data-stars-only])[data-backdrop="muted"] body::before,
-  html:not([data-stars-only])[data-scheme][data-tier="muted"] body::before {
+  html:not([data-stars-only])[data-backdrop="muted"] body:where(:has([data-home-page]))::before,
+  html:not([data-stars-only])[data-scheme][data-tier="muted"] body:where(:has([data-home-page]))::before {
     background-image: url("/static/bg-calm-muted-4k.jpg?v=fe12d353c8673a99"), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
     background-image: image-set(url("/static/bg-calm-muted-4k.jxl?v=73ff76cacb449b10") type("image/jxl"), url("/static/bg-calm-muted-4k.jpg?v=fe12d353c8673a99") type("image/jpeg")), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
   }
 }
 @media (min-width: 3201px), (min-width: 1601px) and (min-resolution: 2dppx), (min-width: 1601px) and (-webkit-min-device-pixel-ratio: 2) {
-  html:not([data-stars-only])[data-backdrop="muted"] body::before,
-  html:not([data-stars-only])[data-scheme][data-tier="muted"] body::before {
+  html:not([data-stars-only])[data-backdrop="muted"] body:where(:has([data-home-page]))::before,
+  html:not([data-stars-only])[data-scheme][data-tier="muted"] body:where(:has([data-home-page]))::before {
     background-image: url("/static/bg-calm-muted-uhd.jpg?v=2ea6f95c86526cc1"), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
     background-image: image-set(url("/static/bg-calm-muted-uhd.jxl?v=b7e4118004978f2e") type("image/jxl"), url("/static/bg-calm-muted-uhd.jpg?v=2ea6f95c86526cc1") type("image/jpeg")), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
   }
 }
-/* Non-home interior pages wear the nebula sky (bg-nebula*,
-   10-bit AVIF with JPEG fallback and native portrait mobile, 2K,
-   4K and 5K UHD tiers). The home page keeps the planet art above,
-   and landing.html has no .page-body so it keeps its sunrise art. */
-html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) body:where(:has(.page-body):not(:has([data-home-page])))::before,
-html:not([data-stars-only])[data-backdrop="muted"] body:where(:has(.page-body):not(:has([data-home-page])))::before,
-html:not([data-stars-only])[data-scheme][data-tier="muted"] body:where(:has(.page-body):not(:has([data-home-page])))::before {
-  background-image: url("/static/bg-nebula-muted.jpg?v=374572839815ab77"), url("/static/bg-nebula-muted-thumb.jpg?v=cc9237798a26fa18");
-  background-image: image-set(url("/static/bg-nebula-muted.avif?v=bc10ad558bbece6a") type("image/avif"), url("/static/bg-nebula-muted.jpg?v=374572839815ab77") type("image/jpeg")), url("/static/bg-nebula-muted-thumb.jpg?v=cc9237798a26fa18");
+/* Non-home interior pages wear the shared transparent starfield tile
+   (stars-minimal, 768px) over a subtle per-scheme CSS radial nebula
+   wash. Full/Muted controls the home page wallpaper; Starfield-only
+   replaces every interior backdrop with pure black + stars-minimal
+   below. */
+:root {
+  --int-g1: 22%;
+  --int-g2: 48%;
+  --int-g3: 48%;
 }
-html:not([data-stars-only])[data-backdrop="full"] body:where(:has(.page-body):not(:has([data-home-page])))::before,
-html:not([data-stars-only])[data-scheme="minmatar"][data-tier="full"] body:where(:has(.page-body):not(:has([data-home-page])))::before,
-html:not([data-stars-only])[data-scheme="minmatar-v3"][data-tier="full"] body:where(:has(.page-body):not(:has([data-home-page])))::before {
-  background-image: url("/static/bg-nebula.jpg?v=8a5cd39b8f01efef"), url("/static/bg-nebula-thumb.jpg?v=efdf93ec8f7c3212");
-  background-image: image-set(url("/static/bg-nebula.avif?v=10247fc41c7b74dc") type("image/avif"), url("/static/bg-nebula.jpg?v=8a5cd39b8f01efef") type("image/jpeg")), url("/static/bg-nebula-thumb.jpg?v=efdf93ec8f7c3212");
+html:is(:not([data-scheme]), [data-scheme="minmatar-v3"]) {
+  --int-g1: 36%;
+  --int-g2: 68%;
+  --int-g3: 68%;
 }
-@media (min-width: 2001px), (min-width: 1001px) and (min-resolution: 2dppx), (min-width: 1001px) and (-webkit-min-device-pixel-ratio: 2) {
-  html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) body:where(:has(.page-body):not(:has([data-home-page])))::before,
-  html:not([data-stars-only])[data-backdrop="muted"] body:where(:has(.page-body):not(:has([data-home-page])))::before,
-  html:not([data-stars-only])[data-scheme][data-tier="muted"] body:where(:has(.page-body):not(:has([data-home-page])))::before {
-    background-image: url("/static/bg-nebula-muted-4k.jpg?v=71ce92c7e5c55b34"), url("/static/bg-nebula-muted-thumb.jpg?v=cc9237798a26fa18");
-    background-image: image-set(url("/static/bg-nebula-muted-4k.avif?v=c6b7ff75eebcc64f") type("image/avif"), url("/static/bg-nebula-muted-4k.jpg?v=71ce92c7e5c55b34") type("image/jpeg")), url("/static/bg-nebula-muted-thumb.jpg?v=cc9237798a26fa18");
-  }
-  html:not([data-stars-only])[data-backdrop="full"] body:where(:has(.page-body):not(:has([data-home-page])))::before,
-  html:not([data-stars-only])[data-scheme="minmatar"][data-tier="full"] body:where(:has(.page-body):not(:has([data-home-page])))::before,
-  html:not([data-stars-only])[data-scheme="minmatar-v3"][data-tier="full"] body:where(:has(.page-body):not(:has([data-home-page])))::before {
-    background-image: url("/static/bg-nebula-4k.jpg?v=bef533fbba0c88dc"), url("/static/bg-nebula-thumb.jpg?v=efdf93ec8f7c3212");
-    background-image: image-set(url("/static/bg-nebula-4k.avif?v=aab68de77eef9fc1") type("image/avif"), url("/static/bg-nebula-4k.jpg?v=bef533fbba0c88dc") type("image/jpeg")), url("/static/bg-nebula-thumb.jpg?v=efdf93ec8f7c3212");
-  }
-}
-@media (min-width: 3201px), (min-width: 1601px) and (min-resolution: 2dppx), (min-width: 1601px) and (-webkit-min-device-pixel-ratio: 2) {
-  html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) body:where(:has(.page-body):not(:has([data-home-page])))::before,
-  html:not([data-stars-only])[data-backdrop="muted"] body:where(:has(.page-body):not(:has([data-home-page])))::before,
-  html:not([data-stars-only])[data-scheme][data-tier="muted"] body:where(:has(.page-body):not(:has([data-home-page])))::before {
-    background-image: url("/static/bg-nebula-muted-uhd.jpg?v=7cae9f21fc69e360"), url("/static/bg-nebula-muted-thumb.jpg?v=cc9237798a26fa18");
-    background-image: image-set(url("/static/bg-nebula-muted-uhd.avif?v=0996e8fdd0729f96") type("image/avif"), url("/static/bg-nebula-muted-uhd.jpg?v=7cae9f21fc69e360") type("image/jpeg")), url("/static/bg-nebula-muted-thumb.jpg?v=cc9237798a26fa18");
-  }
-  html:not([data-stars-only])[data-backdrop="full"] body:where(:has(.page-body):not(:has([data-home-page])))::before,
-  html:not([data-stars-only])[data-scheme="minmatar"][data-tier="full"] body:where(:has(.page-body):not(:has([data-home-page])))::before,
-  html:not([data-stars-only])[data-scheme="minmatar-v3"][data-tier="full"] body:where(:has(.page-body):not(:has([data-home-page])))::before {
-    background-image: url("/static/bg-nebula-uhd.jpg?v=8dd4bc1b73187f8a"), url("/static/bg-nebula-thumb.jpg?v=efdf93ec8f7c3212");
-    background-image: image-set(url("/static/bg-nebula-uhd.avif?v=8f0339359f8a204a") type("image/avif"), url("/static/bg-nebula-uhd.jpg?v=8dd4bc1b73187f8a") type("image/jpeg")), url("/static/bg-nebula-thumb.jpg?v=efdf93ec8f7c3212");
-  }
-}
-@media (orientation: portrait) and (max-width: 900px) {
-  html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) body:where(:has(.page-body):not(:has([data-home-page])))::before,
-  html:not([data-stars-only])[data-backdrop="muted"] body:where(:has(.page-body):not(:has([data-home-page])))::before,
-  html:not([data-stars-only])[data-scheme][data-tier="muted"] body:where(:has(.page-body):not(:has([data-home-page])))::before {
-    background-image: url("/static/bg-nebula-muted-mobile.jpg?v=413059d9fe80483a"), url("/static/bg-nebula-muted-thumb.jpg?v=cc9237798a26fa18");
-    background-image: image-set(url("/static/bg-nebula-muted-mobile.avif?v=4c17c96cddf57e27") type("image/avif"), url("/static/bg-nebula-muted-mobile.jpg?v=413059d9fe80483a") type("image/jpeg")), url("/static/bg-nebula-muted-thumb.jpg?v=cc9237798a26fa18");
-  }
-  html:not([data-stars-only])[data-backdrop="full"] body:where(:has(.page-body):not(:has([data-home-page])))::before,
-  html:not([data-stars-only])[data-scheme="minmatar"][data-tier="full"] body:where(:has(.page-body):not(:has([data-home-page])))::before,
-  html:not([data-stars-only])[data-scheme="minmatar-v3"][data-tier="full"] body:where(:has(.page-body):not(:has([data-home-page])))::before {
-    background-image: url("/static/bg-nebula-mobile.jpg?v=e94a3ed18a3b6c06"), url("/static/bg-nebula-thumb.jpg?v=efdf93ec8f7c3212");
-    background-image: image-set(url("/static/bg-nebula-mobile.avif?v=dc9ea763dfb4016c") type("image/avif"), url("/static/bg-nebula-mobile.jpg?v=e94a3ed18a3b6c06") type("image/jpeg")), url("/static/bg-nebula-thumb.jpg?v=efdf93ec8f7c3212");
-  }
+html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) body:where(:has(.page-body):not(:has([data-home-page])))::before {
+  background-color: var(--sch-ground, #0f0d0c);
+  background-color: color-mix(in oklab, var(--sch-ground, #0f0d0c) 68%, #020203);
+  background-image:
+    url("/static/stars-minimal.webp?v=abe974ddcae1b29e"),
+    radial-gradient(ellipse 68% 54% at 14% 14% var(--in-oklab), color-mix(in oklab, var(--sch-glow-1, rgba(242, 102, 25, .28)) var(--int-g1), transparent), transparent 72%),
+    radial-gradient(ellipse 66% 52% at 88% 82% var(--in-oklab), color-mix(in oklab, var(--sch-glow-2, rgba(143, 45, 12, .15)) var(--int-g2), transparent), transparent 70%),
+    radial-gradient(ellipse 56% 46% at 84% 14% var(--in-oklab), color-mix(in oklab, var(--sch-glow-3, rgba(255, 152, 61, .08)) var(--int-g3), transparent), transparent 68%);
+  background-image:
+    image-set(
+      url("/static/stars-minimal.avif?v=963518d4ac13c96a") type("image/avif") 1x,
+      url("/static/stars-minimal-2x.avif?v=0b8475f664569d43") type("image/avif") 2x,
+      url("/static/stars-minimal.webp?v=abe974ddcae1b29e") type("image/webp") 1x,
+      url("/static/stars-minimal-2x.webp?v=cb3159ba31115bd8") type("image/webp") 2x
+    ),
+    radial-gradient(ellipse 68% 54% at 14% 14% var(--in-oklab), color-mix(in oklab, var(--sch-glow-1, rgba(242, 102, 25, .28)) var(--int-g1), transparent), transparent 72%),
+    radial-gradient(ellipse 66% 52% at 88% 82% var(--in-oklab), color-mix(in oklab, var(--sch-glow-2, rgba(143, 45, 12, .15)) var(--int-g2), transparent), transparent 70%),
+    radial-gradient(ellipse 56% 46% at 84% 14% var(--in-oklab), color-mix(in oklab, var(--sch-glow-3, rgba(255, 152, 61, .08)) var(--int-g3), transparent), transparent 68%);
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+  background-size: 768px 768px, 100% 100%, 100% 100%, 100% 100%;
+  background-position: 0 0, center, center, center;
 }
 /* Stars only: the pure black tiled starfield replaces every
    interior backdrop. Landing has no .page-body and Minimalistic

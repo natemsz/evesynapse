@@ -418,7 +418,9 @@ body::before {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: url("/static/bg.jpg?v=887a4b499319e152") no-repeat center;
+  background-color: var(--sch-ground, #0f0d0c);
+  background-repeat: no-repeat;
+  background-position: center;
   background-size: cover;
   transform: translateZ(0);
 }

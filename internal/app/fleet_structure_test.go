@@ -21,7 +21,7 @@ func TestFleetStructureMarksThePilotsWhoAreElsewhere(t *testing.T) {
 			member(5, 11, "squad_member", "Tengu", 29984, "Tama"),
 			member(6, 12, "squad_member", "Buzzard", 11192, "Nourvukaiken"),
 		},
-		Wings: []fleetWing{{ID: 1, Name: "Main body", Pilots: 6, Units: []fleetSquad{{ID: 11, Name: "DPS"}, {ID: 12, Name: "Scout"}}}},
+		Wings: []fleetWing{{ID: 1, Name: "Main Fleet", Pilots: 6, Units: []fleetSquad{{ID: 11, Name: "DPS"}, {ID: 12, Name: "Scout"}}}},
 	}
 
 	wing := fleetStructure(comp, fleetSight{All: true}, false)[0]

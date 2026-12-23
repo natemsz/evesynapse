@@ -191,7 +191,7 @@ var demoLiveSeats = []demoFleetSeat{
 // demoLiveUnits names the live fleet's wings and squads, as its boss
 // would in game.
 var demoLiveUnits = fleetUnitNames{
-	Wings:  map[int64]string{1: "Main body", 2: "Support"},
+	Wings:  map[int64]string{1: "Main Fleet", 2: "Support"},
 	Squads: map[int64]string{11: "DPS", 21: "Logistics", 22: "Tackle and scouts"},
 }
 

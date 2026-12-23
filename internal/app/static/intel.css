@@ -162,7 +162,7 @@
     & .fw-figs th { width: auto; font-size: var(--fs-xs); }
     & .fw-front h3, & .fw-hot { margin-inline: .75rem; }
     & .fw-hot { padding-inline: 0; }
-    & .fw-hot li { grid-template-columns: minmax(0, 1fr) 7rem; gap: .1rem .8rem; padding: .45rem 0; border-top: 1px solid var(--hairline); }
+    & .fw-hot li { grid-template-columns: minmax(0, 1fr) 7.5rem; gap: .1rem .8rem; padding: .45rem 0; border-top: 1px solid var(--hairline); }
     & .fw-hot .fw-pct { grid-column: 2; grid-row: 1 / span 2; }
     & .fw-all :is(td, th) { padding-inline: .3rem; }
     & .fw-all .iw-contest { width: 30%; }

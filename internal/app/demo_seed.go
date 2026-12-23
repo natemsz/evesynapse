@@ -1821,14 +1821,14 @@ func (s *demoSeed) writePilotOneComms(ctx context.Context) error {
 	day := 24 * hour
 
 	if err := s.writeColony(ctx, id, demoColony{
-		PlanetID: 40009076, PlanetName: "Jita IV", Type: "temperate", SystemID: s.jitaSystemID,
+		PlanetID: 40009080, PlanetName: "Jita III", Type: "temperate", SystemID: s.jitaSystemID,
 		Upgrade:   5,
 		Extractor: "Microorganisms", Product: "Bacteria",
 	}); err != nil {
 		return err
 	}
 	if err := s.writeColony(ctx, id, demoColony{
-		PlanetID: 40009079, PlanetName: "Jita VII", Type: "barren", SystemID: s.jitaSystemID,
+		PlanetID: 40009123, PlanetName: "Jita VIII", Type: "barren", SystemID: s.jitaSystemID,
 		Upgrade:   4,
 		Extractor: "Base Metals", Product: "Reactive Metals",
 	}); err != nil {
@@ -1837,7 +1837,7 @@ func (s *demoSeed) writePilotOneComms(ctx context.Context) error {
 	// The neglected one: its extractor program ended a day
 	// ago, which is the PI card's expired state.
 	if err := s.writeColony(ctx, id, demoColony{
-		PlanetID: 40009081, PlanetName: "Jita VI", Type: "plasma", SystemID: s.jitaSystemID,
+		PlanetID: 40009116, PlanetName: "Jita VI", Type: "lava", SystemID: s.jitaSystemID,
 		Upgrade:   3,
 		Extractor: "Suspended Plasma", Product: "Plasmoids",
 		Expiry: -24 * hour,
@@ -2275,14 +2275,14 @@ func (s *demoSeed) writePilotTwo(ctx context.Context) error {
 	}
 
 	if err := s.writeColony(ctx, id, demoColony{
-		PlanetID: 40026205, PlanetName: "Amarr V", Type: "gas", SystemID: s.amarrSystemID,
+		PlanetID: 40139394, PlanetName: "Amarr VI (Zorast)", Type: "gas", SystemID: s.amarrSystemID,
 		Upgrade:   4,
 		Extractor: "Noble Gas", Product: "Oxygen",
 	}); err != nil {
 		return err
 	}
 	if err := s.writeColony(ctx, id, demoColony{
-		PlanetID: 40026208, PlanetName: "Amarr VIII", Type: "lava", SystemID: s.amarrSystemID,
+		PlanetID: 40139384, PlanetName: "Amarr I (Mikew)", Type: "plasma", SystemID: s.amarrSystemID,
 		Upgrade:   3,
 		Extractor: "Suspended Plasma", Product: "Plasmoids",
 	}); err != nil {

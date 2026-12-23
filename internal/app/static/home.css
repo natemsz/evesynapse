@@ -313,7 +313,7 @@
 .w-sw { flex: none; width: 0.7rem; height: 0.7rem; border-radius: 2px; background: var(--w-c); }
 /* Value labels stand in a gutter left of the plot, each centred on
    its gridline; dates run under the plot, lined up with it. */
-.w-chart { --w-gutter: 2.6rem; }
+.w-chart { --w-gutter: 3rem; }
 .w-plot { position: relative; flex: 1 1 0; min-height: 0; }
 .w-plot > svg { position: absolute; top: 0.45rem; bottom: 0.45rem; left: var(--w-gutter); width: calc(100% - var(--w-gutter)); height: calc(100% - 0.9rem); overflow: visible; display: block; }
 .w-plot > .w-yticks { position: absolute; top: 0.45rem; bottom: 0.45rem; left: 0; width: calc(var(--w-gutter) - 0.4rem); }

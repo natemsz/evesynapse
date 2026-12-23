@@ -1723,7 +1723,12 @@
         if (!live || cardResizing(live)) return;
         if (!fresh) { removeCard(live); return; }
         if (live.getAttribute("data-gw") !== fresh.getAttribute("data-gw") ||
-            live.getAttribute("data-gh") !== fresh.getAttribute("data-gh")) return;
+            live.getAttribute("data-gh") !== fresh.getAttribute("data-gh")) {
+          // The demo account keeps no layout, so its render is at the old
+          // size: the card stays as it stands, no longer dimmed.
+          live.classList.remove("w-stale");
+          return;
+        }
         var control = focusedControl(live);
         flip(function () { live.replaceWith(fresh); }, fresh);
         placeCard(fresh);

@@ -3,6 +3,8 @@ package piplanner_test
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -214,4 +216,43 @@ func TestPIPlannerPricesInTheHouseOrder(t *testing.T) {
 	if strings.Contains(body, "9,999") {
 		t.Error("PI planner priced Coolant at the guide's average with a Forge price on file")
 	}
+}
+
+// TestPIPlannerTypedHome: a system typed in full, without a pick from
+// the list, is the home the plan's planets are found near.
+func TestPIPlannerTypedHome(t *testing.T) {
+	rig := apptest.Build(t, &apptest.CountingTransport{})
+	conn, q := rig.DB(), rig.Queries()
+	ctx := context.Background()
+	user, err := q.CreateUser(ctx)
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	apptest.SeedCharacter(t, q, user.ID, apptest.FixtureCharA, "Fixture Ceo")
+	for _, stmt := range []string{
+		`INSERT INTO sde_systems (system_id, name, security) VALUES (30009001, 'Hrokkur', 0.4)`,
+		`INSERT INTO sde_celestials (item_id, system_id, name, type_id, radius) VALUES
+			(40990001, 30009001, 'Hrokkur I', 2016, 4000000), (40990002, 30009001, 'Hrokkur II', 13, 60000000)`,
+	} {
+		if _, err := conn.ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("seed SDE: %v", err)
+		}
+	}
+	cookie := apptest.SessionCookie(t, rig, user.ID, apptest.FixtureCharA, "Fixture Ceo")
+	solve := func(home string) string {
+		form := url.Values{"product": {"Bacteria"}, "home": {home}, "source": {"pilots"}, "buy": {"1"}, "surplus": {"1"}}
+		req := httptest.NewRequest(http.MethodPost, "/industry/pi/solve", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.AddCookie(cookie)
+		rec := httptest.NewRecorder()
+		rig.Handler().ServeHTTP(rec, req)
+		if rec.Code != http.StatusSeeOther {
+			t.Fatalf("solve near %q: status %d", home, rec.Code)
+		}
+		path, _, _ := strings.Cut(rec.Header().Get("Location"), "#")
+		_, body := apptest.GetPage(t, rig, cookie, path)
+		return body
+	}
+	apptest.MustContain(t, "plan near a typed system", solve("hrokkur"), `value="Hrokkur"`, "Hrokkur I")
+	apptest.MustContain(t, "plan near no such system", solve("Nowhere"), "no system is called")
 }

@@ -3,6 +3,7 @@ package piplanner
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -223,7 +224,18 @@ func solveAndStore(ctx context.Context, deps module.Deps, r *http.Request, f pla
 		}
 	}
 
-	// Planets: in reach of home, plus the colonies the pilots run.
+	// Planets: in reach of home, plus the colonies the pilots run. A
+	// system typed in full counts without a pick from the list.
+	if f.HomeID == 0 && f.HomeName != "" {
+		home, err := deps.DB().GetSDESystemByName(ctx, f.HomeName)
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", fmt.Errorf("no system is called %q", f.HomeName)
+		}
+		if err != nil {
+			return "", fmt.Errorf("read the home system: %w", err)
+		}
+		f.HomeID, f.HomeName = home.SystemID, home.Name
+	}
 	if f.HomeID != 0 {
 		rows, err := deps.DB().ListPIPlanetsNear(ctx, db.ListPIPlanetsNearParams{HomeID: f.HomeID, MaxJumps: int32(f.Jumps), RowLimit: 400})
 		if err != nil {

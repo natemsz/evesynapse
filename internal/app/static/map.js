@@ -1048,7 +1048,6 @@
           posted: rgbOf(tok("--map-d-posted", "#e6dccb"))
         },
         camp: tok("--map-camp", "#ff3b3b"),
-        battle: tok("--map-battle", "#f0a03c"),
         inc: tok("--map-inc", "#c64bd6"),
         incStage: tok("--map-inc-staging", "#ff4fd8"),
         faction: {
@@ -1440,7 +1439,6 @@
       });
       drawJumpRange(k, ox, oy, r);
       drawFeed(k, ox, oy, r);
-      drawBattles(k, ox, oy, r);
       drawIntel(k, ox, oy, r);
       drawMarks(k, ox, oy, r);
       drawPings(k, ox, oy, r);
@@ -1711,10 +1709,11 @@
       c = heatOrder[name] = { vals: vals, order: order, pct: heatRanks(vals, order) };
       return c;
     }
-    // heatBar: the legend's colour scale, every step of the ramp.
-    function heatBar(g) {
-      var stops = [];
-      for (var s = 0; s <= 6; s++) stops.push(heatColor(s / 6, 1));
+    // heatBar: the legend's colour scale, every step of the ramp
+    // (from is where a layer's quietest mark starts on it).
+    function heatBar(g, from) {
+      var stops = [], lo = from || 0;
+      for (var s = 0; s <= 6; s++) stops.push(heatColor(lo + (1 - lo) * s / 6, 1));
       g.style.background = "linear-gradient(to right," + stops.join(",") + ")";
     }
     // heatNote: what the brightest colours stand for, in the layer's
@@ -2896,39 +2895,15 @@
       killCard.style.transform = "translate(" + Math.max(6, x) + "px," + Math.max(6, y) + "px)";
     }
 
-    // Battles: a disc on each system with a report from the last days,
-    // as big as what its costliest battle destroyed, fainter with age.
-    var BATTLE_KEEP = 3 * 86400;
-    function drawBattles(k, ox, oy, r) {
-      if (layer !== "battles" || !LY) return;
-      var now = Date.now() / 1000;
-      ctx.save();
-      ctx.lineWidth = 1.5;
-      ctx.fillStyle = ctx.strokeStyle = colors.battle;
-      LY.battles.forEach(function (b) {
-        b.rad = 0;
-        if (mode !== "universe" && S.r[b.s] !== region) return;
-        var x = wx(b.s) * k + ox, y = wy(b.s) * k + oy, rad = r + 3 + 20 * b.size;
-        if (!(x > -rad && y > -rad && x < cw + rad && y < ch + rad)) return;
-        b.x = x; b.y = y; b.rad = rad;
-        var fade = 1 - 0.6 * Math.min(1, Math.max(0, now - b.at) / BATTLE_KEEP);
-        ctx.beginPath();
-        ctx.arc(x, y, rad, 0, Math.PI * 2);
-        ctx.globalAlpha = 0.3 * fade;
-        ctx.fill();
-        ctx.globalAlpha = fade;
-        ctx.stroke();
-      });
-      ctx.restore();
-    }
-    // The battle whose disc is under the pointer, the smallest when
-    // they overlap; -1 for none.
-    function pickBattle(px, py) {
-      var best = -1, rad = Infinity;
-      if (layer === "battles" && LY) LY.battles.forEach(function (b) {
-        if (b.rad && b.rad < rad && Math.hypot(b.x - px, b.y - py) <= b.rad + 2) { rad = b.rad; best = b.s; }
-      });
-      return best;
+    // Battles as heat: a system with a report from the last days is lit
+    // by what its costliest battle destroyed. The colour carries the
+    // ISK and the glow keeps one small size, so a big battle never
+    // covers the systems around it. Even the smallest starts well up
+    // the ramp, clear of the quiet systems.
+    var HEAT_BATTLES = { from: 0, top: HEAT_GLOW_TOP, base: 3, size: 3, a0: 0.14, a1: 0.24 }, BATTLE_FLOOR = 0.4;
+    function battleHeat(i) {
+      var at = LY.battleOf[i];
+      return at < 0 ? 0 : BATTLE_FLOOR + (1 - BATTLE_FLOOR) * LY.battles[at].size;
     }
 
     function drawLayer(k, ox, oy, r, list, n, pad) {
@@ -2948,9 +2923,14 @@
         ctx.fillStyle = color;
         ctx.fill();
       }
-      // Live kills and battles: the systems stay quiet under the marks.
-      if (layer === "feed" || layer === "battles") {
+      // Live kills: the systems stay quiet under the marks.
+      if (layer === "feed") {
         batch(colors.dim, r * 0.8, function () { return true; });
+        return;
+      }
+      if (layer === "battles") {
+        batch(colors.dim, r * 0.8, function (i) { return LY.battleOf[i] < 0; });
+        drawHeat(k, ox, oy, r, list, LY.battles.map(function (b) { return b.s; }).reverse(), battleHeat, null, pad, HEAT_BATTLES);
         return;
       }
       if (HEAT[layer]) {
@@ -3343,9 +3323,9 @@
         });
       } else if (layer === "battles") {
         inPlaceFirst(LY.battles, function (b) { return "B" + b.s; }, function (b) {
-          if (!b.rad) return;
-          label((mode === "universe" && b.s !== sel ? S.n[b.s] + " · " : "") + plural(b.pilots.toLocaleString(), "pilot"), b.x, b.y + b.rad + 11,
-            12, colors.battle, "700", false, "B" + b.s);
+          if (mode !== "universe" && S.r[b.s] !== region) return;
+          label((mode === "universe" && b.s !== sel ? S.n[b.s] + " · " : "") + plural(b.pilots.toLocaleString(), "pilot"), wx(b.s) * k + ox, wy(b.s) * k + oy + radius() + 14,
+            12, colors.label, "600", false, "B" + b.s);
         });
       } else if (layer === "inc") {
         LY.incs.forEach(function (x) {
@@ -3562,10 +3542,17 @@
       } else if (layer === "battles") {
         if (!LY.battles.length) row("", colors.dim, "No battle reports yet");
         else {
-          var bnote = root.createElement("p");
-          bnote.className = "map-layer-row muted";
-          bnote.textContent = "A bigger disc cost more ISK, a fainter one is older.";
-          box.appendChild(bnote);
+          // Brighter is more ISK destroyed, from the smallest to the top.
+          if (LY.battles.length > 1) {
+            var bscale = root.createElement("p"), bbar = root.createElement("span");
+            bscale.className = "map-heat";
+            bbar.className = "map-heat-bar";
+            heatBar(bbar, BATTLE_FLOOR);
+            bscale.appendChild(root.createTextNode(LY.battles[LY.battles.length - 1].isk + " "));
+            bscale.appendChild(bbar);
+            bscale.appendChild(root.createTextNode(" " + LY.battles[0].isk));
+            box.appendChild(bscale);
+          }
           var bl = root.createElement("ol");
           bl.className = "map-feed-latest";
           bl.setAttribute("aria-label", "Largest battles");
@@ -3871,6 +3858,7 @@
         if (layer === "threat" && LY.campOf[i] >= 0) return 1;
         if (LY[layer][i] > 0) w = Math.max(w, 0.2 + 0.8 * heatT(LY[layer][i], heatMax(layer)));
       }
+      if (!dk && LY && layer === "battles") w = Math.max(w, battleHeat(i));
       return w;
     }
     // The system under the pointer. Zoomed out, systems crowd
@@ -3879,8 +3867,6 @@
     // finds what the reader is most likely after. One right under the
     // pointer still wins.
     function pick(px, py) {
-      var onDisc = pickBattle(px, py);
-      if (onDisc >= 0) return onDisc;
       var k = cam.k, ox = cw / 2 - cam.x * k, oy = ch / 2 - cam.y * k;
       // Around a jump route in 3D the faint backdrop is not a target.
       var F = focus3(), best = -1, bs = Infinity, list = F ? F.list : visible(), n = list ? list.length : G.n;

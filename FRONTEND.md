@@ -1951,6 +1951,7 @@ With less room: it wraps with the text around it.
 - `{{template "filter-toggle" "id"}}`: the Filters button that opens the sheet with that id. It shows only on a phone
 - `{{template "sheet-apply" "Apply"}}`: the button at the sheet's bottom edge
 - `data-sheet-count`: on the group: how many filters are in force, shown on the Filters button
+- `.l-filterbar--stack`: on the form: its parts go under each other, each as wide as the form, for fields that need more than one row
 - `.l-filterbar-pickers`: holds the main choices, which stay on the page
 - `.l-filterbar-inline-only`: on a control: it is left out on a phone, because the sheet has it
 - `.l-filterbar-actions`: holds buttons at the bar's far end

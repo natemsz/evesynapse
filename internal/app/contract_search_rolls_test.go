@@ -132,7 +132,7 @@ func TestContractSearchRollSlidersOffered(t *testing.T) {
 	// them client-side when a family is chosen.
 	_, body = getAnon(t, app, "/contracts/search/")
 	mustContain(t, "no-family guidance", body,
-		`data-roll-hint>Pick a module category to filter by any of its rolls.`,
+		`data-roll-hint="family">Pick a module category to filter by its rolls.`,
 		`data-roll-field="64" hidden`,
 		`name="rollmin_64" min="0" max="100" value="" placeholder="0" disabled`)
 	// A band alone makes its own slider visible and enabled
@@ -363,7 +363,9 @@ func TestContractSearchAbyssalSizeAndModuleProgression(t *testing.T) {
 		`data-ab-size-wrap hidden`,
 		`data-ab-source-wrap hidden`,
 		`data-ab-valuation hidden`,
-		`data-ab-sliders hidden`)
+		`data-ab-sliders hidden`,
+		`data-roll-hint="family">`,
+		`data-roll-hint="size" hidden>`)
 
 	// 2. Family with sizes (shield_booster) without size selected: size and source dropdown visible, sliders still hidden.
 	_, body = getAnon(t, app, "/contracts/search/?family=shield_booster")
@@ -371,7 +373,9 @@ func TestContractSearchAbyssalSizeAndModuleProgression(t *testing.T) {
 		`data-ab-size-wrap`,
 		`<option value="Medium"`,
 		`data-ab-valuation hidden`,
-		`data-ab-sliders hidden`)
+		`data-ab-sliders hidden`,
+		`data-roll-hint="family" hidden>`,
+		`data-roll-hint="size">`)
 
 	// 3. Family with sizes with size picked (shield_booster & module_size=Medium):
 	// size is selected, original modules offer Medium variant, sliders unlocked with Medium bounds.
@@ -392,7 +396,8 @@ func TestContractSearchAbyssalSizeAndModuleProgression(t *testing.T) {
 		`data-ab-size-wrap hidden`,
 		`data-ab-source-wrap`,
 		`data-ab-valuation>`,
-		`data-ab-sliders>`)
+		`data-ab-sliders>`,
+		`data-roll-hint="size" hidden>`)
 
 	// 5. When a module is selected, sliders unlock; and if it has a size, that size is auto-selected.
 	_, body = getAnon(t, app, "/contracts/search/?family=shield_booster&source_q=Medium+Test+Shield+Booster+II")

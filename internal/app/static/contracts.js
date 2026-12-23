@@ -595,7 +595,6 @@
     if (derivedMinInput) derivedMinInput.disabled = !show;
   }
   var rollGrid = form.querySelector(".cs-rollgrid");
-  var rollHint = form.querySelector("[data-roll-hint]");
   var metaGroupOrder = [
     { slug: "t1", label: "Tech I" },
     { slug: "t2", label: "Tech II" },
@@ -781,7 +780,6 @@
       field.querySelectorAll("input").forEach(function (i) { i.disabled = true; });
       rollGrid.appendChild(field);
     });
-    if (rollHint) rollHint.hidden = fam !== "";
 
     // Refresh range badges, marks, and track readouts for the active family and size.
     rollGrid.querySelectorAll("[data-roll-field]").forEach(function (field) {
@@ -988,6 +986,10 @@
 
     if (valuationWrap) valuationWrap.hidden = !unlocked;
     if (slidersWrap) slidersWrap.hidden = !unlocked;
+    // The line that names the next step toward the sliders.
+    form.querySelectorAll("[data-roll-hint]").forEach(function (p) {
+      p.hidden = unlocked || (p.getAttribute("data-roll-hint") === "family") === Boolean(fam);
+    });
     syncDerivedBar(fam);
 
     applyRollFamily();

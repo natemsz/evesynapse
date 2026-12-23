@@ -1,6 +1,7 @@
 package app
 
 import (
+	"io/fs"
 	"strings"
 	"testing"
 )
@@ -73,5 +74,48 @@ func TestSkillLevelTrainingPulsesOwnLevel(t *testing.T) {
 	want := []string{"on", "on", "on", "training", ""}
 	if !eqClasses(got, want) {
 		t.Fatalf("training row: got %v want %v", got, want)
+	}
+}
+
+// mapJump renders the shared mini-map icon link for a solar system,
+// escapes the system name in attributes, and returns empty when the
+// system ID is missing.
+func TestMapJumpRendersCanonicalIconAndEscapesName(t *testing.T) {
+	if got := mapJump(0, "Jita"); got != "" {
+		t.Fatalf("mapJump(0, Jita) = %q, want empty", got)
+	}
+	if got := mapJump(-1, "Jita"); got != "" {
+		t.Fatalf("mapJump(-1, Jita) = %q, want empty", got)
+	}
+	got := string(mapJump(30000142, `Jita <"4">`))
+	want := `<a class="map-jump" href="/map/?system=30000142" title="Open Jita &lt;&#34;4&#34;&gt; on the map" aria-label="Open Jita &lt;&#34;4&#34;&gt; on the map"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg></a>`
+	if got != want {
+		t.Fatalf("mapJump = %q, want %q", got, want)
+	}
+	unnamed := string(mapJump(30000142, ""))
+	if !strings.Contains(unnamed, `title="Open on the map"`) || !strings.Contains(unnamed, `aria-label="Open on the map"`) {
+		t.Fatalf("mapJump with empty name = %q, want generic accessible label", unnamed)
+	}
+}
+
+// Inline map-jump links in templates must go through the shared
+// mapJump helper so every page wears the same #ico-map-mini icon
+// and accessible label without drifting.
+func TestTemplatesUseSharedMapJumpHelper(t *testing.T) {
+	err := fs.WalkDir(templatesFS, "templates", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".html") {
+			return err
+		}
+		raw, err := fs.ReadFile(templatesFS, path)
+		if err != nil {
+			return err
+		}
+		if strings.Contains(string(raw), `class="map-jump"`) {
+			t.Errorf("%s hand-codes class=\"map-jump\"; use the shared {{mapJump id name}} helper instead", path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk templates: %v", err)
 	}
 }

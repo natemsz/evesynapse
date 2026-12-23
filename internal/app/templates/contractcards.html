@@ -30,7 +30,7 @@
     {{range .Telemetry}}
     <div class="cs-dcard cs-tel" id="cs-tel-{{$p.ContractID}}-{{.ItemID}}" data-ab-tel="{{.ItemID}}">
       <div class="cs-dhead">
-        <span class="cs-dhead-t cy">Mutaplasmid Attributes</span>
+        <span class="cs-dhead-t">Mutaplasmid Attributes</span>
         {{if .EstRange}}<span class="cs-dhead-id">Est Range: {{.EstRange}}</span>{{end}}
       </div>
       {{if gt (len $p.Telemetry) 1}}<p class="cs-tel-name">{{.Name}}{{if .RollTag}} · {{.RollTag}}{{end}}</p>{{end}}
@@ -56,7 +56,7 @@
     {{end}}
     {{else if not .Full}}
     <div class="cs-dcard">
-      <div class="cs-dhead"><span class="cs-dhead-t dim">Deal Execution Summary</span></div>
+      <div class="cs-dhead"><span class="cs-dhead-t">Deal Execution Summary</span></div>
       <div class="cs-srow"><span class="cs-sk">Asking Price:</span><span class="cs-sv"{{if .SumAskingTitle}} title="{{.SumAskingTitle}}"{{end}}>{{.SumAsking}}</span></div>
       {{if .SumValue}}<div class="cs-srow"><span class="cs-sk">Cost to buy:</span><span class="cs-sv"{{if .SumValueTitle}} title="{{.SumValueTitle}}"{{end}}>{{.SumValue}}</span></div>{{end}}
       {{if .SumEstValue}}<div class="cs-srow"><span class="cs-sk">Estimated value:</span><span class="cs-sv"{{if .SumEstValueTitle}} title="{{.SumEstValueTitle}}"{{end}}>{{.SumEstValue}}</span></div>{{end}}

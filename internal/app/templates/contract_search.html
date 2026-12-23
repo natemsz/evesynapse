@@ -228,7 +228,7 @@
 
 <section class="cs-results" aria-label="Results">
   <div class="cs-total">
-    <p><strong>{{$s.TotalText}}</strong> contracts match{{if gt $s.Pages 1}}<span class="l-dim">page {{$s.Page}} of {{$s.Pages}}</span>{{end}}</p>
+    <p><strong>{{$s.TotalText}}</strong> {{if eq $s.TotalText "1"}}contract matches{{else}}contracts match{{end}}{{if gt $s.Pages 1}}<span class="l-dim">page {{$s.Page}} of {{$s.Pages}}</span>{{end}}</p>
     {{if $s.Live}}<span class="badge kill cs-live-pill" data-live-pill role="status" hidden>Live</span>{{end}}
     {{with $.SubTabNote}}<p class="l-dim l-subtab-note-fallback">{{.}}</p>{{end}}
     <p class="cs-sort"><span class="l-label">Sort by</span><a class="cs-sorthead{{if $s.PriceSorted}} on{{end}}" href="{{$s.PriceSortURL}}">Price <span aria-hidden="true">{{$s.PriceChev}}</span></a><a class="cs-sorthead{{if $s.ValueSorted}} on{{end}}" href="{{$s.ValueSortURL}}">Spread <span aria-hidden="true">{{$s.ValueChev}}</span></a></p>

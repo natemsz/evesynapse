@@ -659,8 +659,8 @@
 }
 .cs-pgrid.cd-cards-single { grid-template-columns: minmax(0, 1fr); }
 .cs-dcard {
-  background: rgba(255, 242, 226, 0.055);
-  border: 1px solid rgba(255, 190, 130, 0.22);
+  background: var(--surface-inset);
+  border: 1px solid var(--hairline);
   border-radius: var(--r-md); padding: 0.75rem;
   display: flex; flex-direction: column;
 }
@@ -669,16 +669,13 @@
   margin-bottom: 0.5rem; padding-bottom: 0.4rem;
   border-bottom: 1px solid color-mix(in srgb, var(--glass-edge) 40%, transparent);
 }
-.cs-dhead-t { color: #ff882e;
-}
-.cs-dhead-t.cy { color: #22d3ee; }
-.cs-dhead-t.dim { color: var(--muted); }
+.cs-dhead-t { color: var(--text-bright); }
 .cs-dhead-id { font-size: var(--fs-xs); color: var(--muted-2); }
 .cs-dnote { margin: 0 0 0.4rem; color: var(--muted); font-size: var(--fs-xs); }
 .cs-aline {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   padding: 0.35rem 0; font-size: var(--fs-sm);
-  border-bottom: 1px solid rgba(255, 180, 120, 0.05);
+  border-bottom: 1px solid var(--hairline);
 }
 .cs-aline:last-child { border-bottom: 0; }
 /* The line the reader's item search matched leads the
@@ -692,9 +689,9 @@
 .cs-aline-l { min-width: 0; }
 .cs-gchip {
   padding: 0.1rem 0.4rem; border-radius: var(--r-xs);
-  background: rgba(255, 240, 220, 0.09); color: #d8c6b2;
+  background: var(--surface-raise); color: var(--text);
 }
-.cs-aq { color: #ff882e; }
+.cs-aq { color: var(--muted); }
 .cs-tp { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--v-good, #34d399); text-align: right; flex: none; }
 .cs-tp.un { color: var(--v-warn, #fbbf24); }
 .cs-tnote { display: block; color: var(--muted); font-size: var(--fs-xs); }
@@ -1013,8 +1010,9 @@
    terms with no second shape to build. */
 @container page (width < 50rem) {
   .cs-place { max-width: calc(100% - 3rem); }
-  /* The drawer stays a band under its card. */
+  /* The drawer stays a band under its card, as wide as the card. */
   .cs-drow > td { display: block; }
+  .cs-panel { padding: var(--space-2) 0 var(--space-4); }
 }
 /* Phone-sheet mode: app.js adds .as-sheet to #cs-more only in the
    shell's phone band, so keying off it keeps desktop narrow layouts
@@ -1280,7 +1278,7 @@
   & .cs-result { cursor: pointer; border-top: 1px solid var(--hairline); }
   & .cs-result:hover { background: var(--row-hover); }
   & .cs-result.open { background: var(--row-hover); box-shadow: inset 3px 0 var(--accent); }
-  & .cs-drow > td { padding: 0; border: 0; }
+  & .cs-table .cs-drow > td:first-child { padding: 0; border: 0; }
   & .cs-lead-row { display: flex; gap: .75rem; align-items: flex-start; }
   & .cs-what { min-width: 0; flex: 1; }
   & .cs-what p { margin: 0; }

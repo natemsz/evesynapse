@@ -1,4 +1,4 @@
-// EveSynapse: the battle report's timeline (battle.html), and the
+// EveSynapse: the fight analysis's timeline (battle.html), and the
 // game log form on the list (battles.html).
 //
 // Every moment on the timeline, and the panel's previous and next
@@ -86,7 +86,7 @@
     var tries = 0;
     function ask() {
       if (!document.body.contains(panel) || ++tries > 200) return;
-      fetch("/intel/battles/queue", { credentials: "same-origin", cache: "no-store" })
+      fetch("/intel/fights/queue", { credentials: "same-origin", cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (q) {
           if (q && q.waiting === 0) { window.location.reload(); return; }

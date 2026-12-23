@@ -1,0 +1,31 @@
+{{define "title"}}{{with .BattleList}}{{.Title}}{{end}}{{end}}
+{{define "pagetitle"}}<h1><span class="gt">{{with .BattleList}}{{.Title}}{{end}}</span></h1>{{end}}
+{{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
+{{define "content"}}
+{{with .BattleList}}
+{{/* Every battle put together from the public killmails, newest first
+     (public_battle_pages.go). A row opens its report. */}}
+<div class="l-page">
+<div class="l-head">
+  <p class="l-head-sum">A battle gets its report about half an hour after its last kill.</p>
+  <div class="l-head-act">
+    {{if not .Scope}}<a class="btn btn-quiet" href="/map/?layer=battles">On the map</a>{{end}}
+    {{if .Scope}}<a class="btn btn-quiet" href="{{.Clear}}">All battles</a>{{end}}
+    {{if .Sizes}}<nav class="seg" aria-label="Pilots at least">{{range .Sizes}}<a href="{{.Href}}"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
+  </div>
+</div>
+{{if .Top}}
+<section class="l-panel" aria-labelledby="br-top-h">
+  <div class="l-panel-head"><h2 id="br-top-h">Largest this week</h2><p class="l-dim">By ISK destroyed</p></div>
+  {{template "battle-table" .Top}}
+</section>
+{{end}}
+<section class="l-panel" aria-labelledby="br-new-h">
+  <div class="l-panel-head"><h2 id="br-new-h">{{if .Newest}}Newest{{else}}Earlier{{end}}</h2></div>
+  {{if .Rows}}{{template "battle-table" .Rows}}
+  {{else}}<p class="l-dim">No battle yet.</p>{{end}}
+  {{if or .Older (not .Newest)}}<nav class="l-cluster br-more" aria-label="More battles">{{if not .Newest}}<a class="btn btn-quiet" href="{{.Clear}}" data-land-target="br-new-h">Newest</a>{{end}}{{with .Older}}<a class="btn btn-quiet" href="{{.}}" data-land-target="br-new-h">Earlier battles</a>{{end}}</nav>{{end}}
+</section>
+</div>
+{{end}}
+{{end}}

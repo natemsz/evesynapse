@@ -1,7 +1,7 @@
 package app
 
 // ---------------------------------------------------------------------------
-// Battle reports, moments: the fight's timeline.
+// Fight analysis, moments: the fight's timeline.
 //
 // A moment is a stretch of the fight worth stopping on: a kill or a
 // loss, a tackle on the pilot, a burst of energy warfare, a peak of

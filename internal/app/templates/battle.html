@@ -90,7 +90,7 @@
 
 {{define "content"}}
 {{with .Battle}}
-{{/* One battle report (battle_pages.go). Its centre is the strip: the
+{{/* One fight analysis (battle_pages.go). Its centre is the strip: the
      damage chart and the timeline under it share one time axis, and
      picking a moment on the timeline lights its window on the chart
      and opens it in the panel below (battle.js loads the panel in
@@ -98,7 +98,7 @@
      figure was stored when the fight was read and matched. */}}
 <div class="l-page bt bt-report" data-battle>
   <div class="l-head">
-    <p class="l-head-sum"><a class="bt-result bt-result-{{.Outcome}}" href="#bt-mails">{{.OutcomeText}}</a> {{charLink .Viewer .CharacterID .Listener}}{{if .Hull}} in a {{itemLink .HullTypeID .Hull}}{{end}}{{if .SystemName}}, {{systemLink .SystemID .SystemName}}{{end}}. <time datetime="{{rfc3339 .At}}">{{.When}}</time> EVE, {{.Length}} long.{{if .SystemNote}} <span class="bt-dim">System {{.SystemNote}}.</span>{{end}}{{with .Fleet}} Part of a fleet battle: <a href="{{.Href}}">{{.Title}}, fleet report</a>.{{end}}</p>
+    <p class="l-head-sum"><a class="bt-result bt-result-{{.Outcome}}" href="#bt-mails">{{.OutcomeText}}</a> {{charLink .Viewer .CharacterID .Listener}}{{if .Hull}} in a {{itemLink .HullTypeID .Hull}}{{end}}{{if .SystemName}}, {{systemLink .SystemID .SystemName}}{{end}}. <time datetime="{{rfc3339 .At}}">{{.When}}</time> EVE, {{.Length}} long.{{if .SystemNote}} <span class="bt-dim">System {{.SystemNote}}.</span>{{end}}{{with .Fleet}} Part of a fleet battle: <a href="{{.Href}}">{{.Title}}, fleet report</a>.{{end}}{{with .Report}} <a href="{{.}}">Battle report</a> from public killmails.{{end}}</p>
     {{if .Owner}}
     <div class="l-head-act bt-share-act">
       {{if .Shared}}

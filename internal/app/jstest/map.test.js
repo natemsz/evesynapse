@@ -197,7 +197,12 @@ test("live layers join onto the map's systems", () => {
     alliances: [{ id: 99003581, name: "Fraternity." }],
     fw: { at: 1, id: [101], occ: [500001], own: [500004], state: ["vulnerable"], pct: [100] },
     inc: { at: 1, list: [{ cons: 1, staging: 103, sys: [102, 103], state: "established", inf: 0.5, boss: false, f: 500019 }] },
-    factions: [{ id: 500001, name: "Caldari State" }]
+    factions: [{ id: 500001, name: "Caldari State" }],
+    battles: { at: 1, list: [
+      { id: 9, sys: 103, who: "A vs B", pilots: 400, value: 4e11, isk: "400 B", at: 5 },
+      { id: 8, sys: 102, who: "C vs D", pilots: 30, value: 1e11, isk: "100 B", at: 6 },
+      { id: 7, sys: 103, who: "A vs D", pilots: 20, value: 1e9, isk: "1 B", at: 7 },
+      { id: 6, sys: 999, who: "E vs F", pilots: 20, value: 1e9, isk: "1 B", at: 7 }] }
   };
   const J = map.joinLayers(P, L);
   assert.deepStrictEqual(Array.from(J.kills), [0, 4, 0], "ship + pod, unknown systems dropped");
@@ -209,6 +214,9 @@ test("live layers join onto the map's systems", () => {
   assert.strictEqual(J.fwState[0], 3, "vulnerable");
   assert.deepStrictEqual(Array.from(J.inc), [0, 1, 2], "infested, and staging wins");
   assert.strictEqual(J.factions[500001], "Caldari State");
+  assert.deepStrictEqual(J.battles.map((b) => [b.s, b.id, b.n, b.size]), [[2, 9, 2, 1], [1, 8, 1, 0.5]],
+    "one battle a system, its costliest, sized by ISK against the top one");
+  assert.deepStrictEqual(Array.from(J.battleOf), [-1, 1, 0]);
   assert.strictEqual(map.heatT(0, 10), 0);
   assert.strictEqual(map.heatT(10, 10), 1);
   assert.ok(map.heatT(1, 1000) > 0 && map.heatT(1, 1000) < 0.2, "log scale keeps a lone kill visible but faint");

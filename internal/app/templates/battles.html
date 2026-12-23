@@ -1,5 +1,5 @@
-{{define "title"}}Battle Reports{{end}}
-{{define "pagetitle"}}<h1><span class="gt">Battle Reports</span></h1>{{end}}
+{{define "title"}}Fight Analysis{{end}}
+{{define "pagetitle"}}<h1><span class="gt">Fight Analysis</span></h1>{{end}}
 {{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
 {{define "content"}}
 {{with .Battles}}
@@ -20,7 +20,7 @@
     <h2 class="bt-h">Game logs</h2>
     <ul class="bt-qlist">
       {{range .Waiting}}<li class="bt-q bt-q-wait"><span class="bt-q-name">{{.Name}}</span> <span class="bt-q-state">{{if .Reading}}Reading{{else if .Ahead}}Waiting, {{.Ahead}} ahead{{else}}Next to be read{{end}}</span></li>{{end}}
-      {{range .Results}}<li class="bt-q{{if .Failed}} bt-q-fail{{end}}"><span class="bt-q-name">{{if eq (len .IDs) 1}}<a href="/intel/battle/{{index .IDs 0}}/">{{.Name}}</a>{{else}}{{.Name}}{{end}}</span> <span class="bt-q-state">{{.Text}}</span> <time class="bt-dim" datetime="{{rfc3339 .At}}">{{.At.UTC.Format "15:04"}}</time></li>{{end}}
+      {{range .Results}}<li class="bt-q{{if .Failed}} bt-q-fail{{end}}"><span class="bt-q-name">{{if eq (len .IDs) 1}}<a href="/intel/fight/{{index .IDs 0}}/">{{.Name}}</a>{{else}}{{.Name}}{{end}}</span> <span class="bt-q-state">{{.Text}}</span> <time class="bt-dim" datetime="{{rfc3339 .At}}">{{.At.UTC.Format "15:04"}}</time></li>{{end}}
     </ul>
   </section>
   {{end}}{{end}}
@@ -72,7 +72,7 @@
 {{define "battles-add"}}
 <details class="l-panel bt-add"{{if not .Rows}} open{{end}}>
   <summary class="bt-add-sum">Add a fight from a game log</summary>
-  <form class="bt-add-form" method="post" action="/intel/battles/upload" enctype="multipart/form-data" data-bt-upload>
+  <form class="bt-add-form" method="post" action="/intel/fights/upload" enctype="multipart/form-data" data-bt-upload>
     <div class="bt-pick">
       <label class="bt-drop" for="bt-log">
         <span class="bt-drop-title">Choose a game log</span>

@@ -64,7 +64,8 @@ type killmailRow struct {
 	YourShipID int64 // the viewer's hull: the victim ship on a loss, the attacking ship on a kill
 	Wing       []int64
 	Href       string // opens this kill in the inspector
-	BattleHref string // the viewer's battle report this mail belongs to, if any
+	BattleHref string // the viewer's fight analysis this mail belongs to, if any
+	ReportHref string // the public report of the battle this mail is in, if any
 	On         bool
 }
 
@@ -177,14 +178,27 @@ func (app *Application) handleKillmails(w http.ResponseWriter, r *http.Request) 
 		ids = append(ids, row.KillmailID)
 	}
 	// Mails that fall inside one of the account's recorded fights
-	// open its battle report (battle_pages.go).
+	// open its fight analysis (battle_pages.go).
 	battles := app.battleLinks(ctx, app.userID(ctx), ids)
 	for i := range view.Rows {
 		view.Rows[i].BattleHref = battles[view.Rows[i].KillmailID]
 	}
+	app.linkBattleReports(ctx, view.Rows)
 	app.shapeKillmails(ctx, r, view, viewer)
 
 	app.render(ctx, w, http.StatusOK, "killmails.html", data)
+}
+
+// linkBattleReports gives each mail the public report of its battle.
+func (app *Application) linkBattleReports(ctx context.Context, rows []killmailRow) {
+	ids := make([]int64, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.KillmailID)
+	}
+	reports := app.publicBattleLinks(ctx, ids)
+	for i := range rows {
+		rows[i].ReportHref = reports[rows[i].KillmailID]
+	}
 }
 
 // killBoardValues reads the killboard's stored value for each

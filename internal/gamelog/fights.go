@@ -1,7 +1,7 @@
 package gamelog
 
 // Fights: a game log's combat events, cut into fights and aggregated
-// into what a battle report stores: its frame (listener, window,
+// into what a fight analysis stores: its frame (listener, window,
 // session file), a per-second series and one tally per other party.
 //
 // A fight is a run of combat events with no quiet gap longer than
@@ -27,7 +27,7 @@ const MaxFightLength = 2 * time.Hour
 // SliceSeconds is the width of the per-party slices a fight carries.
 const SliceSeconds = 10
 
-// Fight is one fight as a battle report stores it.
+// Fight is one fight as a fight analysis stores it.
 type Fight struct {
 	Listener    string    `json:"listener"`
 	CharacterID int64     `json:"character_id,omitempty"`

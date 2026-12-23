@@ -865,8 +865,8 @@ html.map-full-open { overflow: hidden; }
 .map-card-scans li { padding: 0.1rem 0; }
 /* The data behind the kills and threat layers: a camp, then the
    latest kills, each a link to the killboard. */
-.map-card-camp, .map-card-kills { margin: 0.55rem 0 0; font-size: var(--fs-xs); }
-.map-card-camp[hidden], .map-card-kills[hidden] { display: none; }
+.map-card-camp, .map-card-battles, .map-card-kills { margin: 0.55rem 0 0; font-size: var(--fs-xs); }
+.map-card-camp[hidden], .map-card-battles[hidden], .map-card-kills[hidden] { display: none; }
 .map-card-camp { padding: 0.45rem 0.55rem; border: 1px solid var(--danger); border-radius: var(--r-sm); background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .map-card-camp p { margin: 0 0 0.2rem; }
 .map-card-camp-ships:empty { display: none; }

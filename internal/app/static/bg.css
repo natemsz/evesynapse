@@ -1095,6 +1095,7 @@ html[data-vision="redgreen"] {
   --v-ma7: #c99aff; --v-orders: #7cc6f4;
   --v-zone-2: #9ed4ff; --v-zone-5: rgba(168, 96, 158, 0.55);
   --v-inc: #c99aff; --v-inc-staging: #f5b8ff;
+  --side-1: #4b66e2; --side-2: #e46f97; --side-3: #6c7d1c;
   --k-navigation: #5aaeff; --k-tracking: #9ed4ff; --k-weapon: #ff9a40; --k-capacitor: #fff08a;
   --v-res-em: #5aaeff; --v-res-em-bar: #2f7fd6;
   --v-res-th: #ff8c3a; --v-res-th-bar: #d96b1f;
@@ -1116,6 +1117,7 @@ html[data-vision="blueyellow"] {
   --v-ma7: #ff6fa8; --v-orders: #7ce4f0;
   --v-zone-2: #7ce4f0; --v-zone-5: rgba(224, 64, 90, 0.55);
   --v-inc: #ff8aa8; --v-inc-staging: #ffc2d4;
+  --side-1: #4b66e2; --side-2: #cf3a1e; --side-3: #63b420;
   --k-navigation: #33d6b4; --k-tracking: #7ce4f0; --k-weapon: #ff4f8f; --k-capacitor: #e8e0f0;
   --v-res-em: #4ad9c8; --v-res-em-bar: #1f9e90;
   --v-res-th: #ff5c8a; --v-res-th-bar: #c9305e;

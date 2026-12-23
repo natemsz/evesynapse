@@ -75,12 +75,30 @@ func TestBattleFightOwnCharactersOnly(t *testing.T) {
 	if err != nil || len(fights) != 1 {
 		t.Fatalf("stored fights: %d, %v", len(fights), err)
 	}
-	path := "/intel/battle/" + strconv.FormatInt(fights[0].ID, 10) + "/"
+	path := "/intel/fight/" + strconv.FormatInt(fights[0].ID, 10) + "/"
 	if code, body := getPage(t, app, cookie, path); code != http.StatusOK || !strings.Contains(body, "Bad Guy") {
 		t.Errorf("the owner's report: %d", code)
 	}
 	if code, _ := getPage(t, app, otherCookie, path); code != http.StatusNotFound {
 		t.Errorf("another account opening the report: %d, want 404", code)
+	}
+}
+
+// TestOldFightLinksStillOpen: links shared while a fight analysis was a
+// battle report lead to its new address.
+func TestOldFightLinksStillOpen(t *testing.T) {
+	app, _, _ := buildCorpTestApp(t, nil)
+	for from, to := range map[string]string{
+		"/intel/battle/12/?m=3":        "/intel/fight/12/?m=3",
+		"/intel/battle/s/abc/":         "/intel/fight/s/abc/",
+		"/intel/battle/s/abc/card.png": "/intel/fight/s/abc/card.png",
+		"/intel/battle/12/moment/4/":   "/intel/fight/12/moment/4/",
+	} {
+		rec := httptest.NewRecorder()
+		app.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, from, nil))
+		if rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != to {
+			t.Errorf("%s: %d to %q, want %q", from, rec.Code, rec.Header().Get("Location"), to)
+		}
 	}
 }
 

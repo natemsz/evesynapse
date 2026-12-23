@@ -170,6 +170,8 @@ type killRow struct {
 	NPC               bool      `json:"npc"`
 	Awox              bool      `json:"awox"`
 	VictimIsStructure bool      `json:"structure"`
+	// Battle is the report of the battle this kill is in, "" for none.
+	Battle string `json:"battle,omitempty"`
 }
 
 func (n *killNames) row(k db.Kill) killRow {
@@ -204,7 +206,8 @@ func (n *killNames) row(k db.Kill) killRow {
 // killboardView is the /intel/kills/ page.
 type killboardView struct {
 	Kills     []killRow
-	ScopeKind string // "", "system", "region", "ship", "character", "corporation", "alliance"
+	Battles   *battleStripView // the scope's battles, over the list
+	ScopeKind string           // "", "system", "region", "ship", "character", "corporation", "alliance"
 	ScopeID   int64
 	ScopeName string
 	Big, Solo bool
@@ -368,8 +371,18 @@ func (app *Application) handleKillboard(w http.ResponseWriter, r *http.Request) 
 		logging.Errorf("killboard: list: %v", err)
 	}
 	names := app.newKillNames(ctx)
+	ids := make([]int64, 0, len(kills))
 	for _, k := range kills {
 		v.Kills = append(v.Kills, names.row(k))
+		ids = append(ids, k.KillmailID)
+	}
+	battles := app.publicBattleLinks(ctx, ids)
+	for i := range v.Kills {
+		v.Kills[i].Battle = battles[v.Kills[i].ID]
+	}
+	// The battles head the scope's own first page, not a narrowed one.
+	if !paged && !v.Filtered && !v.Big && !v.Solo {
+		v.Battles = app.battleStrip(ctx, names, v.ScopeKind, v.ScopeID)
 	}
 	// BaseQuery is the scope with its filters: the chips, the older
 	// page and the clear links all keep it.
@@ -731,6 +744,7 @@ func (app *Application) handleKillPage(w http.ResponseWriter, r *http.Request) {
 // killmail is held. The kill page and the Killmails inspector share it.
 func (app *Application) killPageFor(ctx context.Context, names *killNames, k db.Kill) *killPageView {
 	v := &killPageView{Row: names.row(k), Points: k.Points}
+	v.Row.Battle = app.publicBattleLinks(ctx, []int64{k.KillmailID})[k.KillmailID]
 	v.Damage = esi.FormatInt(k.DamageTaken)
 	if k.ValueOurs.Valid {
 		v.Priced = true

@@ -250,6 +250,13 @@ Fit / Browse tabs wear the same class. The item page
 (`itemTypeDetail.layoutTabs`, items_tabs.go) is the worked example:
 its Overview leads with what that kind of item is looked up for.
 
+When the views are heavy, the server renders only the one asked for.
+The bar is then a plain `<nav class="l-tabbar">` of links to
+`?tab=<key>`, with `aria-current="page"` on the shown one and
+`data-land-target` naming the bar, so a switch lands back on it. A
+battle report (battle_report.html) is the worked example. It has no tab
+roles: those are for panels that are all on the page.
+
 ### Segmented filter & mode selectors (`.seg`) and in-page tablists (`.l-seg`)
 
 - **Filter, view, window, and status switches (`.seg`, style.css):**
@@ -1210,11 +1217,13 @@ on the markup:
   item's worth).
 - `data-narrow="rows"` shows the title, up to two figures, two text
   columns and two `.num` columns. Give every other column
-  `data-col="extra"`. Fleet Reports is the worked example.
+  `data-col="extra"`. `TestRowsHaveAPlaceForEveryColumn` fails a table
+  with more. Fleet Reports is the worked example.
 - `data-col="extra"` on a header cell leaves that column out when there
   is no room.
 - `.narrow-only` on text in a cell shows it only in the narrow form,
-  such as a unit the header gave.
+  such as a unit the header gave. `.wide-only` shows it only while the
+  table is a table, such as a second line a phone can do without.
 - Action-only cells (a Pin, move arrows) gather on the
   bottom row, the last at the right edge. app.js marks them itself. A table's shrink-to-fit
   cell (`width: 1%`) is reset on cards, so it never collapses.
@@ -1447,6 +1456,13 @@ holds it for every page on the framework.
 - Figures and bars: `--track` is a bar's groove, `--data` its fill.
   `--good`, `--bad` and `--warn` are a figure's states and follow the
   colorblind modes.
+- Sides: `--side-1`, `--side-2` and `--side-3` tell up to three parties
+  apart on one page, such as the sides of a battle. A party keeps its
+  color in every bar, key and chart of the page, always with its name
+  beside it: text never wears a side's color. The three are apart for
+  every kind of color vision, and each colorblind mode has its own set
+  (bg.css), clear of that mode's `--good` and `--bad`. The share cards
+  draw them from `card.Sides`.
 - Accent: it marks the action and the selection, nothing else. As text
   it is `--accent-text` (three schemes have an accent too deep to read),
   and text on a filled accent is `--on-accent`.
@@ -1873,7 +1889,7 @@ With less room: two to a row. With an odd number, the first one takes the whole 
 
 - `data-narrow="list"`: without room: each row becomes a title with its facts under it, each with its label. A figure gets a line of its own. This is the default.
 - `data-narrow="cards"`: without room: each row becomes a framed card with its facts in boxes, two across.
-- `data-narrow="rows"`: without room: each row becomes two or three short lines without labels. Use it for a long list people scan.
+- `data-narrow="rows"`: without room: each row becomes two or three short lines without labels. Use it for a long list people scan. It has places for a title, two figures, two text columns and two .num columns; mark the rest data-col="extra".
 - `data-narrow="strip"`: without room: each row becomes a title with its facts in one line under it. Use it for up to four short figures.
 - `data-narrow="scroll"`: without room: it stays a table and scrolls sideways in its own box. Use it only when people compare across columns, such as an order book.
 - `data-col="title"`: on a header cell: this column names the row. Without it, the first column does
@@ -1882,6 +1898,7 @@ With less room: two to a row. With an odd number, the first one takes the whole 
 - `.num`: on a header cell and its cells: figures, aligned right
 - `.pos, .neg`: on a cell: good news in green, bad news in red, in the reader's own colors
 - `.narrow-only`: on text in a cell: it shows only when the table is not a table, such as a unit the header gave
+- `.wide-only`: on text in a cell: it shows only while the table is a table, such as a second line a phone can do without
 - `.yours`: on a row: it is highlighted
 - `data-row-sel`: on a row, with data-sel naming the address of a link in it: the whole row can be clicked
 - `data-sort`: on a cell: the plain value to sort by

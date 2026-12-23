@@ -77,6 +77,7 @@
       <button type="button" role="radio" aria-checked="false" data-map-layer="threat" disabled>Threat</button>
       <button type="button" role="radio" aria-checked="false" data-map-layer="kills" disabled>Kills</button>
       <button type="button" role="radio" aria-checked="false" data-map-layer="feed" disabled>Live kills</button>
+      <button type="button" role="radio" aria-checked="false" data-map-layer="battles" disabled>Battles</button>
       <button type="button" role="radio" aria-checked="false" data-map-layer="npc" disabled>NPC kills</button>
       <button type="button" role="radio" aria-checked="false" data-map-layer="jumps" disabled>Jumps</button>
       <button type="button" role="radio" aria-checked="false" data-map-layer="sov" disabled>Sovereignty</button>
@@ -186,12 +187,17 @@
       <p class="map-card-where"><span class="map-card-sec sec"></span> <span class="map-card-path"></span></p>
       <dl class="map-card-live" hidden></dl>
       {{/* The data behind the kills and threat layers
-           (/map/system.json), filled by map.js: a camp on now, then
-           the latest kills, each opening on the killboard. */}}
+           (/map/system.json), filled by map.js: a camp on now, the
+           newest battle reports, then the latest kills, each opening
+           on the killboard. */}}
       <div class="map-card-camp" hidden>
         <p class="map-card-scans-h">Gate camp now</p>
         <p class="map-card-camp-who" data-map-camp-who></p>
         <p class="map-card-camp-ships muted" data-map-camp-ships></p>
+        <ul class="map-card-kill-list"></ul>
+      </div>
+      <div class="map-card-battles" hidden>
+        <p class="map-card-scans-h">Battles here</p>
         <ul class="map-card-kill-list"></ul>
       </div>
       <div class="map-card-kills" hidden>

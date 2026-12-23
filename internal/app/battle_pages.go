@@ -1,14 +1,14 @@
 package app
 
 // ---------------------------------------------------------------------------
-// Battle reports, pages (Intel section):
+// Fight analysis, pages (Intel section):
 //
-//	GET  /intel/battles/                         the account's fights
-//	GET  /intel/battle/{id}/?m=<seq>             one report, for its owner
-//	GET  /intel/battle/{id}/moment/{seq}/        one moment's panel (fragment)
-//	POST /intel/battle/{id}/share                the share link on or off
-//	GET  /intel/battle/s/{token}/?m=<seq>        a shared report, for anyone
-//	GET  /intel/battle/s/{token}/moment/{seq}/   its moment panels
+//	GET  /intel/fights/                         the account's fights
+//	GET  /intel/fight/{id}/?m=<seq>             one report, for its owner
+//	GET  /intel/fight/{id}/moment/{seq}/        one moment's panel (fragment)
+//	POST /intel/fight/{id}/share                the share link on or off
+//	GET  /intel/fight/s/{token}/?m=<seq>        a shared report, for anyone
+//	GET  /intel/fight/s/{token}/moment/{seq}/   its moment panels
 //
 // Everything shown was stored at ingest and correlation
 // (battle_ingest.go, battle_correlate.go, battle_moments.go); these
@@ -137,6 +137,7 @@ type battleView struct {
 	Unparsed int32
 	Viewer   map[int64]bool
 	Fleet    *fleetFightLink // the owner's link to the fleet report this fight went into
+	Report   string          // the public report of the battle this fight was part of, "" for none
 
 	// Hover is the chart crosshair's columns as JSON for battle.js.
 	Hover template.JS
@@ -380,7 +381,7 @@ func (app *Application) viewerCharacters(ctx context.Context, userID int64) map[
 	return out
 }
 
-// handleBattles is GET /intel/battles/.
+// handleBattles is GET /intel/fights/.
 func (app *Application) handleBattles(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := app.page(ctx)
@@ -394,11 +395,11 @@ func (app *Application) handleBattles(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data.Battles = v
-	data.HeadMeta = app.HeadMeta(module.PageMeta{Title: "Battle Reports", CanonicalPath: "/intel/battles/"})
+	data.HeadMeta = app.HeadMeta(module.PageMeta{Title: "Fight Analysis", CanonicalPath: "/intel/fights/"})
 	fights, err := app.queries.ListBattleFightsByUser(ctx, userID)
 	if err != nil {
-		logging.Errorf("battle reports: list for user %d: %v", userID, err)
-		data.Error = "Could not load battle reports; check the server log."
+		logging.Errorf("fight analyses: list for user %d: %v", userID, err)
+		data.Error = "Could not load your fights; check the server log."
 		app.render(ctx, w, http.StatusOK, "battles.html", data)
 		return
 	}
@@ -420,7 +421,7 @@ func (app *Application) handleBattles(w http.ResponseWriter, r *http.Request) {
 			names[f.SystemID] = app.battleSystemName(ctx, f.SystemID)
 		}
 		row := battleIndexRow{
-			Href: fmt.Sprintf("/intel/battle/%d/", f.ID), When: f.StartedAt.UTC().Format("2006-01-02 15:04"), At: f.StartedAt,
+			Href: fmt.Sprintf("/intel/fight/%d/", f.ID), When: f.StartedAt.UTC().Format("2006-01-02 15:04"), At: f.StartedAt,
 			SystemID: f.SystemID, SystemName: names[f.SystemID], Listener: f.Listener, CharacterID: f.CharacterID,
 			Length: battleLength(f), Outcome: f.Outcome, OutcomeText: battleOutcomeText(f.Outcome),
 			Kills: f.Kills, Losses: f.Losses, SparkOut: f.SparkOut, SparkIn: f.SparkIn, Pilots: f.Pilots,
@@ -445,7 +446,7 @@ func (app *Application) handleBattles(w http.ResponseWriter, r *http.Request) {
 	app.render(ctx, w, http.StatusOK, "battles.html", data)
 }
 
-// handleBattleQueue is GET /intel/battles/queue: how many of the
+// handleBattleQueue is GET /intel/fights/queue: how many of the
 // account's logs wait or are being read, for the page to reload
 // once none are.
 func (app *Application) handleBattleQueue(w http.ResponseWriter, r *http.Request) {
@@ -472,7 +473,7 @@ func (app *Application) ownedFight(w http.ResponseWriter, r *http.Request) (db.B
 	f, err := app.queries.GetBattleFight(ctx, id)
 	if err != nil || f.UserID != app.userID(ctx) {
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			logging.Errorf("battle reports: fight %d: %v", id, err)
+			logging.Errorf("fight analyses: fight %d: %v", id, err)
 		}
 		http.NotFound(w, r)
 		return f, false
@@ -490,42 +491,42 @@ func (app *Application) sharedFight(w http.ResponseWriter, r *http.Request) (db.
 	return f, true
 }
 
-// handleBattle is GET /intel/battle/{id}/: the owner's view.
+// handleBattle is GET /intel/fight/{id}/: the owner's view.
 func (app *Application) handleBattle(w http.ResponseWriter, r *http.Request) {
 	if f, ok := app.ownedFight(w, r); ok {
-		app.renderBattle(w, r, app.page(r.Context()), f, true, fmt.Sprintf("/intel/battle/%d/", f.ID))
+		app.renderBattle(w, r, app.page(r.Context()), f, true, fmt.Sprintf("/intel/fight/%d/", f.ID))
 	}
 }
 
-// handleBattleShared is GET /intel/battle/s/{token}/.
+// handleBattleShared is GET /intel/fight/s/{token}/.
 func (app *Application) handleBattleShared(w http.ResponseWriter, r *http.Request) {
 	if f, ok := app.sharedFight(w, r); ok {
-		app.renderBattle(w, r, app.publicPage(r.Context()), f, f.UserID == app.userID(r.Context()), fmt.Sprintf("/intel/battle/s/%s/", f.ShareToken))
+		app.renderBattle(w, r, app.publicPage(r.Context()), f, f.UserID == app.userID(r.Context()), fmt.Sprintf("/intel/fight/s/%s/", f.ShareToken))
 	}
 }
 
-// handleBattleMoment is GET /intel/battle/{id}/moment/{seq}/.
+// handleBattleMoment is GET /intel/fight/{id}/moment/{seq}/.
 func (app *Application) handleBattleMoment(w http.ResponseWriter, r *http.Request) {
 	if f, ok := app.ownedFight(w, r); ok {
-		app.renderMoment(w, r, f, true, fmt.Sprintf("/intel/battle/%d/", f.ID))
+		app.renderMoment(w, r, f, true, fmt.Sprintf("/intel/fight/%d/", f.ID))
 	}
 }
 
-// handleBattleSharedMoment is GET /intel/battle/s/{token}/moment/{seq}/.
+// handleBattleSharedMoment is GET /intel/fight/s/{token}/moment/{seq}/.
 func (app *Application) handleBattleSharedMoment(w http.ResponseWriter, r *http.Request) {
 	if f, ok := app.sharedFight(w, r); ok {
-		app.renderMoment(w, r, f, false, fmt.Sprintf("/intel/battle/s/%s/", f.ShareToken))
+		app.renderMoment(w, r, f, false, fmt.Sprintf("/intel/fight/s/%s/", f.ShareToken))
 	}
 }
 
-// handleBattleShare is POST /intel/battle/{id}/share.
+// handleBattleShare is POST /intel/fight/{id}/share.
 func (app *Application) handleBattleShare(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
-	back := app.flashBack(w, r, fmt.Sprintf("/intel/battle/%d/", id))
+	back := app.flashBack(w, r, fmt.Sprintf("/intel/fight/%d/", id))
 	on := r.FormValue("shared") == "on"
 	if err := app.queries.SetBattleFightShared(ctx, db.SetBattleFightSharedParams{Shared: on, ID: id, UserID: app.userID(ctx)}); err != nil {
-		logging.Errorf("battle reports: share fight %d: %v", id, err)
+		logging.Errorf("fight analyses: share fight %d: %v", id, err)
 		back("Could not change sharing; try again.")
 		return
 	}
@@ -548,7 +549,7 @@ func (app *Application) renderBattle(w http.ResponseWriter, r *http.Request, dat
 	meta := module.PageMeta{Title: v.Title, Description: desc, CanonicalPath: base}
 	// Only the shared link has a card: the owner's own address is
 	// signed-in only, so no preview fetcher ever reads it.
-	if f.Shared && base == fmt.Sprintf("/intel/battle/s/%s/", f.ShareToken) {
+	if f.Shared && base == fmt.Sprintf("/intel/fight/s/%s/", f.ShareToken) {
 		meta.ImagePath = base + "card.png"
 	}
 	data.HeadMeta = app.HeadMeta(meta)
@@ -579,7 +580,7 @@ func (app *Application) renderMoment(w http.ResponseWriter, r *http.Request, f d
 func (app *Application) battleViewFor(ctx context.Context, f db.BattleFight, owner bool, base string, seq int32) *battleView {
 	v := &battleView{
 		ID: f.ID, Base: base, Owner: owner, Shared: f.Shared,
-		ShareAction: fmt.Sprintf("/intel/battle/%d/share", f.ID),
+		ShareAction: fmt.Sprintf("/intel/fight/%d/share", f.ID),
 		When:        f.StartedAt.UTC().Format("2006-01-02 15:04"), At: f.StartedAt,
 		Length: battleLength(f), SystemID: f.SystemID, SystemName: app.battleSystemName(ctx, f.SystemID),
 		Listener: f.Listener, CharacterID: f.CharacterID,
@@ -591,14 +592,14 @@ func (app *Application) battleViewFor(ctx context.Context, f db.BattleFight, own
 		v.Fleet = app.fleetReportsOfFights(ctx, []int64{f.ID}, v.Viewer)[f.ID]
 	}
 	if f.Shared {
-		path := fmt.Sprintf("/intel/battle/s/%s/", f.ShareToken)
+		path := fmt.Sprintf("/intel/fight/s/%s/", f.ShareToken)
 		if v.ShareURL = app.publicPageURL(path); v.ShareURL == "" {
 			v.ShareURL = path
 		}
 	}
-	v.Title = "Battle report"
+	v.Title = "Fight analysis"
 	if v.SystemName != "" {
-		v.Title = "Battle in " + v.SystemName
+		v.Title = "Fight in " + v.SystemName
 	}
 	switch f.SystemFrom {
 	case "location":
@@ -685,8 +686,13 @@ func (app *Application) battleViewFor(ctx context.Context, f db.BattleFight, own
 		}
 	}
 	if rows, err := app.queries.ListBattleFightKills(ctx, f.ID); err == nil {
+		var mails []int64
 		for _, k := range rows {
 			v.Kills = append(v.Kills, app.battleKillRow(ctx, k))
+			mails = append(mails, k.KillmailID)
+		}
+		if id := app.publicBattleOf(ctx, mails); id > 0 {
+			v.Report = battlePath(id)
 		}
 	}
 
@@ -961,7 +967,7 @@ func (app *Application) momentViewFor(ctx context.Context, f db.BattleFight, ms 
 }
 
 // battleLinks maps the given mails to the viewer's own fights that
-// matched them, for the Killmails page's Battle report links.
+// matched them, for the Killmails page's Fight analysis links.
 func (app *Application) battleLinks(ctx context.Context, userID int64, ids []int64) map[int64]string {
 	out := map[int64]string{}
 	if userID <= 0 || len(ids) == 0 {
@@ -973,7 +979,7 @@ func (app *Application) battleLinks(ctx context.Context, userID int64, ids []int
 		return out
 	}
 	for _, r := range rows {
-		out[r.KillmailID] = fmt.Sprintf("/intel/battle/%d/", r.FightID)
+		out[r.KillmailID] = fmt.Sprintf("/intel/fight/%d/", r.FightID)
 	}
 	return out
 }

@@ -31,7 +31,7 @@ var dataPieces = []Piece{
 		Narrow: []Form{
 			{"list", "Each row becomes a title with its facts under it, each with its label. A figure gets a line of its own."},
 			{"cards", "Each row becomes a framed card with its facts in boxes, two across."},
-			{"rows", "Each row becomes two or three short lines without labels. Use it for a long list people scan."},
+			{"rows", "Each row becomes two or three short lines without labels. Use it for a long list people scan. It has places for a title, two figures, two text columns and two .num columns; mark the rest data-col=\"extra\"."},
 			{"strip", "Each row becomes a title with its facts in one line under it. Use it for up to four short figures."},
 			{"scroll", "It stays a table and scrolls sideways in its own box. Use it only when people compare across columns, such as an order book."},
 		},
@@ -42,6 +42,7 @@ var dataPieces = []Piece{
 			{".num", "on a header cell and its cells: figures, aligned right"},
 			{".pos, .neg", "on a cell: good news in green, bad news in red, in the reader's own colors"},
 			{".narrow-only", "on text in a cell: it shows only when the table is not a table, such as a unit the header gave"},
+			{".wide-only", "on text in a cell: it shows only while the table is a table, such as a second line a phone can do without"},
 			{".yours", "on a row: it is highlighted"},
 			{"data-row-sel", "on a row, with data-sel naming the address of a link in it: the whole row can be clicked"},
 			{"data-sort", "on a cell: the plain value to sort by"},

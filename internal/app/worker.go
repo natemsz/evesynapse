@@ -330,7 +330,7 @@ func (app *Application) runWorker(ctx context.Context) {
 	})
 
 	// The game log readers (battle_queue.go) read the logs the
-	// upload form and Axon queue for battle reports.
+	// upload form and Axon queue for fight analyses.
 	children.Go(func() {
 		n := battleLogReaders(app.cfg.battleLogReaders)
 		runGuarded("battle log readers", func() { app.battleQueue().run(ctx, n, app.readBattleJob) })
@@ -767,11 +767,11 @@ func (app *Application) refreshMainCycle(ctx context.Context) {
 	c.warmNames(ctx, characters)
 	clock.mark("names", time.Now())
 
-	// Battle reports (battle_correlate.go): recent fights matched
+	// Fight analysis (battle_correlate.go): recent fights matched
 	// again, so a mail that landed after its fight joins it. Local
 	// reads only; no ESI call.
 	app.correlateRecentFights(ctx)
-	clock.mark("battle reports", time.Now())
+	clock.mark("fight analyses", time.Now())
 
 	// Fleet reports (fleet_reports.go): closed fleets' battles, points
 	// and leaderboards, from stored logs and mails. No ESI call.
@@ -2290,7 +2290,7 @@ func mergeWorkerPhases(charPhases, mainPhases []phaseTiming) []phaseTiming {
 		"swarm",
 		"foresight",
 		"names",
-		"battle reports",
+		"fight analyses",
 		"fleet reports",
 		"corp pulse",
 		"notifications",

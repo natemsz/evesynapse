@@ -179,7 +179,7 @@ func buildKillsWidget(ctx context.Context, app *Application, in *widgetInput) an
 				When:  humanDuration(now.Sub(f.StartedAt)) + " ago", Outcome: f.Outcome, Kills: f.Kills, Losses: f.Losses,
 			}
 			if hasIntel {
-				b.Href = fmt.Sprintf("/intel/battle/%d/", f.ID)
+				b.Href = fmt.Sprintf("/intel/fight/%d/", f.ID)
 			}
 			v.Battles = append(v.Battles, b)
 		}

@@ -92,13 +92,13 @@ DELETE FROM ops WHERE corporation_id = $1;
 DELETE FROM org_groups WHERE owner_kind = 'corporation' AND owner_id = $1;
 
 -- name: DeleteDemoBattleFights :exec
--- The demo account's battle reports; their series, parties,
+-- The demo account's fight analyses; their series, parties,
 -- weapons, tackles, kills, moments and findings go with them
 -- (ON DELETE CASCADE). The seed's fight times move with every
 -- seed, so without this the reports would stack up.
 DELETE FROM battle_fights WHERE user_id = $1;
 
--- The kills the demo seed's battle reports join to, in the
+-- The kills the demo seed's fight analyses join to, in the
 -- shared kill tables. A stored kill keeps its first copy's time
 -- and attackers, and the seed replants its killmail details with
 -- fresh times on every seed, so the wipe clears the battles'

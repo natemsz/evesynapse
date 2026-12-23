@@ -3607,6 +3607,7 @@
     { name: "Killboard", url: "/intel/kills/" },
     { name: "Leaderboards", url: "/intel/kills/top/" },
     { name: "Battle Reports", url: "/intel/battles/" },
+    { name: "Fight Analysis", url: "/intel/fights/" },
     { name: "D-Scan Parser", url: "/intel/scan/" },
     { name: "Intel Channels", url: "/intel/channels/" },
     { name: "Intel Workbench", url: "/intel/workbench/" },
@@ -6531,7 +6532,7 @@
 // scrollable table can never clip the card. Delegated listeners, so
 // the pattern survives in-app navigation untouched. A pop that names
 // a data-layer class dresses the layer in it (a wider card, its own
-// styles: the battle report's cards are the worked example).
+// styles: the fight analysis's cards are the worked example).
 //
 // A finger cannot hover, so a link marked data-peek="Open this moment"
 // shows its card on the first tap, with a button of that name; the

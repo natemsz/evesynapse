@@ -1,7 +1,7 @@
 package app
 
 // ---------------------------------------------------------------------------
-// Battle reports, findings: a deterministic rule engine over a fight's
+// Fight analysis, findings: a deterministic rule engine over a fight's
 // computed facts. Every finding is one plain sentence with its numbers
 // in it, made by a named rule with its thresholds below. No rule says
 // anything the numbers do not show, and none runs on a guess: a rule

@@ -27,8 +27,9 @@ import (
 )
 
 const (
-	mapSystemKills = 6
-	mapSystemTTL   = 30 * time.Second
+	mapSystemKills   = 6
+	mapSystemBattles = 3
+	mapSystemTTL     = 30 * time.Second
 )
 
 type mapSystemKill struct {
@@ -67,10 +68,19 @@ type mapSystemCamp struct {
 	Crew      []string `json:"crew,omitempty"`
 }
 
+// mapSystemBattle is one of the system's battle reports.
+type mapSystemBattle struct {
+	Href  string `json:"href"`
+	Text  string `json:"text"`
+	Value string `json:"value"`
+	At    int64  `json:"at"`
+}
+
 type mapSystemData struct {
-	Kills []mapSystemKill `json:"kills"`
-	More  string          `json:"more"`
-	Camp  *mapSystemCamp  `json:"camp,omitempty"`
+	Kills   []mapSystemKill   `json:"kills"`
+	More    string            `json:"more"`
+	Camp    *mapSystemCamp    `json:"camp,omitempty"`
+	Battles []mapSystemBattle `json:"battles,omitempty"`
 }
 
 var mapSystemCache = newViewCache[[]byte](mapSystemTTL, 512)
@@ -99,6 +109,9 @@ func (app *Application) handleMapSystem(w http.ResponseWriter, r *http.Request) 
 			}
 		}
 		out.Camp = app.mapSystemCamp(ctx, names, sys, now, rows)
+		for _, b := range app.battlesOf(ctx, names, "system", sys, mapSystemBattles) {
+			out.Battles = append(out.Battles, mapSystemBattle{Href: b.Href, Text: b.versus(), Value: b.Value, At: b.At.Unix()})
+		}
 		body, err := json.Marshal(out)
 		if err != nil {
 			return nil, false

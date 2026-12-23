@@ -1,7 +1,7 @@
 package app
 
 // ---------------------------------------------------------------------------
-// Battle reports, the game log queue.
+// Fight analysis, the game log queue.
 //
 // A game log is the largest thing the site takes in, so both ways in
 // (the upload form and Axon's posts) go through one queue:

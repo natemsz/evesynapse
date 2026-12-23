@@ -50,6 +50,8 @@ type mapLayersPayload struct {
 	// Threat is built from the killboard (map_threat.go), not from
 	// a snapshot.
 	Threat mapLayerThreat `json:"threat"`
+	// Battles are the last days' battle reports (public_battles.go).
+	Battles mapLayerBattles `json:"battles"`
 }
 
 // Every layer carries At: when its data was fetched (unix seconds,
@@ -117,6 +119,21 @@ type mapIncursion struct {
 	Faction   int64   `json:"f"`
 }
 
+type mapLayerBattles struct {
+	At   int64       `json:"at"`
+	List []mapBattle `json:"list"` // the most ISK destroyed first
+}
+
+type mapBattle struct {
+	ID     int64   `json:"id"`
+	Sys    int64   `json:"sys"`
+	Who    string  `json:"who"`
+	Pilots int64   `json:"pilots"`
+	Value  float64 `json:"value"`
+	ISK    string  `json:"isk"`
+	At     int64   `json:"at"`
+}
+
 type mapNamed struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
@@ -172,6 +189,7 @@ func (app *Application) refreshMapLayers(ctx context.Context) {
 	}
 	payload, _ := app.buildMapLayers(ctx, snaps)
 	payload.Threat = threat
+	payload.Battles = app.mapBattles(ctx, now)
 	gz, etag, err := packMapJSON(payload)
 	if err != nil {
 		logging.Errorf("map: layers: %v", err)
@@ -182,6 +200,29 @@ func (app *Application) refreshMapLayers(ctx context.Context) {
 	}); err != nil {
 		logging.Errorf("map: layers: store: %v", err)
 	}
+}
+
+// The battles the map shows: how far back, and how many at most.
+const (
+	mapBattleDays = 3
+	mapBattleRows = 60
+)
+
+// mapBattles is the last days' costliest battles. It needs no part in the
+// fingerprint: the threat's five-minute step already brings new ones in.
+func (app *Application) mapBattles(ctx context.Context, now time.Time) mapLayerBattles {
+	out := mapLayerBattles{At: now.Unix(), List: []mapBattle{}}
+	rows, err := app.queries.ListTopBattles(ctx, db.ListTopBattlesParams{Since: now.AddDate(0, 0, -mapBattleDays), MaxRows: mapBattleRows})
+	if err != nil {
+		logging.Errorf("map: layers: battles: %v", err)
+		return out
+	}
+	n := battleNames{app.newKillNames(ctx)}
+	for _, r := range rows {
+		l := n.line(r.ID, r.SystemID, r.RegionID, r.StartedAt, r.EndedAt, r.Kills, r.Pilots, r.Value, r.Settled, r.Sides)
+		out.List = append(out.List, mapBattle{ID: r.ID, Sys: r.SystemID, Who: l.who(), Pilots: l.Pilots, Value: r.Value, ISK: l.Value, At: r.EndedAt.Unix()})
+	}
+	return out
 }
 
 // buildMapLayers folds the stored snapshots into the payload, and

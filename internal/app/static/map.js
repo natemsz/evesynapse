@@ -533,6 +533,8 @@
    * @property {{at:number,id:number[],occ:number[],own:number[],state:string[],pct:number[]}} fw
    * @property {{at:number,list:{cons:number,staging:number,sys:number[],state:string,inf:number,boss:boolean,f:number}[]}} inc
    * @property {{id:number,name:string}[]} factions
+   * @property {{at:number,list:{id:number,sys:number,who:string,pilots:number,value:number,isk:string,at:number}[]}} battles
+   *   the last days' battle reports, most ISK destroyed first
    */
 
   var FW_STATE = { uncontested: 1, contested: 2, vulnerable: 3, captured: 4 };
@@ -612,6 +614,18 @@
       J.campOf[s] = J.camps.length;
       J.camps.push({ sys: s, n: c.n, kind: c.kind, gid: c.gid, group: c.group, since: c.since, cel: c.cel || "", spread: !!c.spread });
     });
+    // Battles: each system's costliest report, most ISK first; n
+    // counts the system's reports and size is its share of the top one.
+    J.battles = []; J.battleOf = new Int16Array(n).fill(-1);
+    J.at.battles = (L.battles || {}).at || 0;
+    ((L.battles || {}).list || []).forEach(function (b) {
+      var s = G.byID[b.sys];
+      if (s === undefined) return;
+      if (J.battleOf[s] >= 0) { J.battles[J.battleOf[s]].n++; return; }
+      J.battleOf[s] = J.battles.length;
+      J.battles.push({ s: s, id: b.id, who: b.who, pilots: b.pilots, value: b.value, isk: b.isk, at: b.at, n: 1 });
+    });
+    J.battles.forEach(function (b) { b.size = J.battles[0].value > 0 ? Math.sqrt(b.value / J.battles[0].value) : 0; });
     J.spill = new Float32Array(n);
     for (i = 0; i < n; i++) {
       var nb = G.adj[i], m2 = 0;
@@ -1695,10 +1709,11 @@
       c = heatOrder[name] = { vals: vals, order: order, pct: heatRanks(vals, order) };
       return c;
     }
-    // heatBar: the legend's colour scale, every step of the ramp.
-    function heatBar(g) {
-      var stops = [];
-      for (var s = 0; s <= 6; s++) stops.push(heatColor(s / 6, 1));
+    // heatBar: the legend's colour scale, every step of the ramp
+    // (from is where a layer's quietest mark starts on it).
+    function heatBar(g, from) {
+      var stops = [], lo = from || 0;
+      for (var s = 0; s <= 6; s++) stops.push(heatColor(lo + (1 - lo) * s / 6, 1));
       g.style.background = "linear-gradient(to right," + stops.join(",") + ")";
     }
     // heatNote: what the brightest colours stand for, in the layer's
@@ -2880,6 +2895,17 @@
       killCard.style.transform = "translate(" + Math.max(6, x) + "px," + Math.max(6, y) + "px)";
     }
 
+    // Battles as heat: a system with a report from the last days is lit
+    // by what its costliest battle destroyed. The colour carries the
+    // ISK and the glow keeps one small size, so a big battle never
+    // covers the systems around it. Even the smallest starts well up
+    // the ramp, clear of the quiet systems.
+    var HEAT_BATTLES = { from: 0, top: HEAT_GLOW_TOP, base: 3, size: 3, a0: 0.14, a1: 0.24 }, BATTLE_FLOOR = 0.4;
+    function battleHeat(i) {
+      var at = LY.battleOf[i];
+      return at < 0 ? 0 : BATTLE_FLOOR + (1 - BATTLE_FLOOR) * LY.battles[at].size;
+    }
+
     function drawLayer(k, ox, oy, r, list, n, pad) {
       var i, m, sx, sy;
       function on(i) {
@@ -2897,9 +2923,14 @@
         ctx.fillStyle = color;
         ctx.fill();
       }
-      // Live kills: the systems stay quiet under the blips.
+      // Live kills: the systems stay quiet under the marks.
       if (layer === "feed") {
         batch(colors.dim, r * 0.8, function () { return true; });
+        return;
+      }
+      if (layer === "battles") {
+        batch(colors.dim, r * 0.8, function (i) { return LY.battleOf[i] < 0; });
+        drawHeat(k, ox, oy, r, list, LY.battles.map(function (b) { return b.s; }).reverse(), battleHeat, null, pad, HEAT_BATTLES);
         return;
       }
       if (HEAT[layer]) {
@@ -3290,6 +3321,12 @@
           label("Camp · " + c.group + " · " + c.n + " kills", wx(c.sys) * k + ox, wy(c.sys) * k + oy + radius() + 12,
             12, colors.camp, "700", false, "C" + c.sys);
         });
+      } else if (layer === "battles") {
+        inPlaceFirst(LY.battles, function (b) { return "B" + b.s; }, function (b) {
+          if (mode !== "universe" && S.r[b.s] !== region) return;
+          label((mode === "universe" && b.s !== sel ? S.n[b.s] + " · " : "") + plural(b.pilots.toLocaleString(), "pilot"), wx(b.s) * k + ox, wy(b.s) * k + oy + radius() + 14,
+            12, colors.label, "600", false, "B" + b.s);
+        });
       } else if (layer === "inc") {
         LY.incs.forEach(function (x) {
           var s = G.byID[x.staging];
@@ -3333,7 +3370,7 @@
       return ("0" + d.getUTCHours()).slice(-2) + ":" + ("0" + d.getUTCMinutes()).slice(-2) + " EVE";
     }
     var LAYER_TITLES = { kills: "Ship and pod kills, last hour", npc: "NPC kills, last hour", jumps: "Jumps, last hour",
-      sov: "Sovereignty", zones: "Ansiblex zones", feed: "Live kills", fw: "Faction Warfare", inc: "Incursions", threat: "Threat now" };
+      sov: "Sovereignty", zones: "Ansiblex zones", feed: "Live kills", fw: "Faction Warfare", inc: "Incursions", threat: "Threat now", battles: "Battles, last 3 days" };
 
     // The legend for the layer showing: the security swatches for
     // Security, otherwise a scale or key built here.
@@ -3502,6 +3539,43 @@
         row("", colors.inc, "Infested");
         row("", colors.incStage, "Staging");
         if (!LY.incs.length) row("", colors.dim, "No incursions right now");
+      } else if (layer === "battles") {
+        if (!LY.battles.length) row("", colors.dim, "No battle reports yet");
+        else {
+          // Brighter is more ISK destroyed, from the smallest to the top.
+          if (LY.battles.length > 1) {
+            var bscale = root.createElement("p"), bbar = root.createElement("span");
+            bscale.className = "map-heat";
+            bbar.className = "map-heat-bar";
+            heatBar(bbar, BATTLE_FLOOR);
+            bscale.appendChild(root.createTextNode(LY.battles[LY.battles.length - 1].isk + " "));
+            bscale.appendChild(bbar);
+            bscale.appendChild(root.createTextNode(" " + LY.battles[0].isk));
+            box.appendChild(bscale);
+          }
+          var bl = root.createElement("ol");
+          bl.className = "map-feed-latest";
+          bl.setAttribute("aria-label", "Largest battles");
+          LY.battles.slice(0, el.clientWidth < 600 ? 3 : 5).forEach(function (b) {
+            var li = root.createElement("li"), btn = root.createElement("button"), nm = root.createElement("span"), vv = root.createElement("span");
+            btn.type = "button";
+            btn.setAttribute("data-map-battle", String(b.s));
+            nm.textContent = S.n[b.s] + " · " + plural(b.pilots.toLocaleString(), "pilot");
+            vv.className = "map-feed-value";
+            vv.textContent = b.isk;
+            btn.appendChild(nm);
+            btn.appendChild(vv);
+            li.appendChild(btn);
+            bl.appendChild(li);
+          });
+          box.appendChild(bl);
+        }
+        var ball = root.createElement("p"), balla = root.createElement("a");
+        ball.className = "map-layer-row";
+        balla.href = "/intel/battles/";
+        balla.textContent = "All battle reports";
+        ball.appendChild(balla);
+        box.appendChild(ball);
       } else if (layer === "feed") {
         row("", colors.feed, "Ship or pod kill");
         row("", colors.feedBig, "Worth 1B ISK or more");
@@ -3669,6 +3743,16 @@
             rows.push(["Faction Warfare", "Not a warzone system"]);
           }
           break;
+        case "battles":
+          if (LY.battleOf[i] >= 0) {
+            var bt = LY.battles[LY.battleOf[i]];
+            rows.push(["Battle", bt.who]);
+            rows.push(["", plural(bt.pilots.toLocaleString(), "pilot") + " · " + bt.isk + " ISK destroyed · " + agoShort(bt.at)]);
+            if (bt.n > 1) rows.push(["Reports", bt.n + " in 3 days"]);
+          } else if (!brief) {
+            rows.push(["Battle", "None in the last 3 days"]);
+          }
+          break;
         case "inc":
           if (LY.incOf[i] >= 0) {
             var x = LY.incs[LY.incOf[i]];
@@ -3774,6 +3858,7 @@
         if (layer === "threat" && LY.campOf[i] >= 0) return 1;
         if (LY[layer][i] > 0) w = Math.max(w, 0.2 + 0.8 * heatT(LY[layer][i], heatMax(layer)));
       }
+      if (!dk && LY && layer === "battles") w = Math.max(w, battleHeat(i));
       return w;
     }
     // The system under the pointer. Zoomed out, systems crowd
@@ -4013,15 +4098,16 @@
     function killsHref(i) { return "/intel/kills/?system=" + S.id[i]; }
 
     // The data behind the kills and threat layers for the card's
-    // system (/map/system.json): its latest kills, each opening on the
-    // killboard, and the camp report when one is on. Shown with those
+    // system (/map/system.json): its newest battle reports, its latest
+    // kills, each opening on the killboard, and the camp report when
+    // one is on. Shown with those
     // layers, or wherever there is a camp or a kill in the last hour.
     var systemFor = {};
     function cardKills(i) {
-      var kbox = card.querySelector(".map-card-kills"), cbox = card.querySelector(".map-card-camp");
-      var hot = LY && (LY.campOf[i] >= 0 || LY.threatHour[i] > 0);
+      var kbox = card.querySelector(".map-card-kills"), cbox = card.querySelector(".map-card-camp"), bbox = card.querySelector(".map-card-battles");
+      var hot = LY && (LY.campOf[i] >= 0 || LY.threatHour[i] > 0 || LY.battleOf[i] >= 0);
       if (!(hot || layer === "kills" || layer === "threat")) {
-        kbox.hidden = cbox.hidden = true;
+        kbox.hidden = cbox.hidden = bbox.hidden = true;
         return;
       }
       function killItem(k) {
@@ -4044,6 +4130,19 @@
         var more = kbox.querySelector("[data-map-kills-more]");
         more.href = d.more;
         more.textContent = "All kills in " + S.n[i] + " on the killboard";
+        var bl = bbox.querySelector("ul"), battles = d.battles || [];
+        bl.textContent = "";
+        battles.forEach(function (b) {
+          var li = root.createElement("li"), a = root.createElement("a"), m = root.createElement("small");
+          a.href = b.href;
+          a.textContent = b.text;
+          m.className = "muted";
+          m.textContent = " " + b.value + " ISK · " + agoShort(b.at);
+          li.appendChild(a);
+          li.appendChild(m);
+          bl.appendChild(li);
+        });
+        bbox.hidden = !battles.length;
         cbox.hidden = !d.camp;
         if (!d.camp) return;
         var c = d.camp, who = cbox.querySelector("[data-map-camp-who]");
@@ -4063,7 +4162,7 @@
       }
       var id = S.id[i], cached = systemFor[id];
       if (cached && Date.now() - cached.at < 60000) { show(cached.d); return; }
-      kbox.hidden = cbox.hidden = true;
+      kbox.hidden = cbox.hidden = bbox.hidden = true;
       fetch("/map/system.json?system=" + id, { credentials: "same-origin" }).then(function (r) {
         return r.ok ? r.json() : null;
       }).then(function (d) {
@@ -4121,6 +4220,17 @@
     // arriving) leave the view where it is.
     var fitNext = false;
     function routeKey() { return routePath ? routePath.join(",") : ""; }
+    // freeStage: the part of the canvas the side column leaves free,
+    // left of it, or above it where it is a sheet rising from the
+    // bottom (phones). panel is the part of the column that is showing.
+    function freeStage(panel) {
+      var f = { w: cw, h: ch }, side = el.querySelector(".map-side");
+      if (!side || panel.hidden) return f;
+      var cr = canvas.getBoundingClientRect(), sr = side.getBoundingClientRect();
+      if (sr.top > cr.top + ch * 0.3) f.h = Math.max(ch * 0.4, sr.top - cr.top);
+      else f.w = Math.max(cw * 0.4, sr.left - cr.left);
+      return f;
+    }
     function fitRoute() {
       if (!routePath || routePath.length < 2 || !cw) return;
       if (mode !== "universe" && routePath.some(function (i) { return S.r[i] !== region; })) leaveRegion();
@@ -4135,18 +4245,10 @@
         x0 = Math.min(x0, wx(routeFrom) - rb); x1 = Math.max(x1, wx(routeFrom) + rb);
         y0 = Math.min(y0, wy(routeFrom) - rb); y1 = Math.max(y1, wy(routeFrom) + rb);
       }
-      // The free part of the canvas: left of the side column, or
-      // above it where it is a sheet rising from the bottom (phones).
-      var fx0 = 0, fy0 = 0, fx1 = cw, fy1 = ch, side = el.querySelector(".map-side");
-      if (side && !routeEl.hidden) {
-        var cr = canvas.getBoundingClientRect(), sr = side.getBoundingClientRect();
-        if (sr.top > cr.top + ch * 0.3) fy1 = Math.max(ch * 0.4, sr.top - cr.top);
-        else fx1 = Math.max(cw * 0.4, sr.left - cr.left);
-      }
-      var pad = 48;
-      var k = routeFitScale(x1 - x0, y1 - y0, fx1 - fx0, fy1 - fy0, pad);
+      var free = freeStage(routeEl), pad = 48;
+      var k = routeFitScale(x1 - x0, y1 - y0, free.w, free.h, pad);
       k = clampK(Math.min(k, fitK() * (mode === "universe" ? 12 : 3)));
-      flyTo((x0 + x1) / 2 - ((fx0 + fx1) / 2 - cw / 2) / k, (y0 + y1) / 2 - ((fy0 + fy1) / 2 - ch / 2) / k, k, 420);
+      flyTo((x0 + x1) / 2 - (free.w - cw) / 2 / k, (y0 + y1) / 2 - (free.h - ch) / 2 / k, k, 420);
     }
     function setRouteEnd(which, i) {
       if (i < 0) return;
@@ -5946,6 +6048,17 @@
           if (mode !== "universe" && S.r[kb.s] !== region) leaveRegion();
           flyTo(wx(kb.s), wy(kb.s), Math.max(cam.k, fitK() * 4), 380);
           openKill(kb);
+        }
+        return;
+      }
+      var bb = t.closest("[data-map-battle]");
+      if (bb) {
+        var bs = +bb.getAttribute("data-map-battle");
+        if (mode !== "universe" && S.r[bs] !== region) leaveRegion();
+        select(bs);
+        if (!v3.on) {
+          var bk = Math.max(cam.k, fitK() * 4), bf = freeStage(card);
+          flyTo(wx(bs) - (bf.w - cw) / 2 / bk, wy(bs) - (bf.h - ch) / 2 / bk, bk, 380);
         }
         return;
       }

@@ -2,6 +2,7 @@ package app
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -439,17 +440,27 @@ func (app *Application) mountIntelRoutes(r chi.Router, anonPages func(http.Handl
 		r.With(anonPages).Get(publicFitsPath+"fit/{fitID}/card.png", app.handleFitCard)
 		r.With(anonPages).Get("/fittings/share/{token}/card.png", app.handleSharedFitCard)
 	}
-	// Battle reports (battle_pages.go): the account's own, and a
+	// Battle reports (public_battle_pages.go): built from public
+	// killmails, public to everyone.
+	r.With(anonPages).Get("/intel/battles/", app.handlePublicBattles)
+	r.With(anonPages).Get("/intel/battles/{id}/", app.handlePublicBattle)
+	r.Get("/intel/battles/{id}/card.png", app.handlePublicBattleCard)
+	// Fight analysis (battle_pages.go): the account's own, and a
 	// shared one at its unlisted link.
-	r.With(app.requireAuth).Get("/intel/battles/", app.handleBattles)
-	r.With(app.requireAuth).Post("/intel/battles/upload", app.handleBattleUpload)
-	r.With(app.requireAuth).Get("/intel/battles/queue", app.handleBattleQueue)
-	r.With(app.requireAuth).Get("/intel/battle/{id}/", app.handleBattle)
-	r.With(app.requireAuth).Get("/intel/battle/{id}/moment/{seq}/", app.handleBattleMoment)
-	r.With(app.requireAuth).Post("/intel/battle/{id}/share", app.handleBattleShare)
-	r.With(anonPages).Get("/intel/battle/s/{token}/", app.handleBattleShared)
-	r.With(anonPages).Get("/intel/battle/s/{token}/card.png", app.handleBattleCard)
-	r.With(anonPages).Get("/intel/battle/s/{token}/moment/{seq}/", app.handleBattleSharedMoment)
+	r.With(app.requireAuth).Get("/intel/fights/", app.handleBattles)
+	r.With(app.requireAuth).Post("/intel/fights/upload", app.handleBattleUpload)
+	r.With(app.requireAuth).Get("/intel/fights/queue", app.handleBattleQueue)
+	r.With(app.requireAuth).Get("/intel/fight/{id}/", app.handleBattle)
+	r.With(app.requireAuth).Get("/intel/fight/{id}/moment/{seq}/", app.handleBattleMoment)
+	r.With(app.requireAuth).Post("/intel/fight/{id}/share", app.handleBattleShare)
+	r.With(anonPages).Get("/intel/fight/s/{token}/", app.handleBattleShared)
+	r.With(anonPages).Get("/intel/fight/s/{token}/card.png", app.handleBattleCard)
+	r.With(anonPages).Get("/intel/fight/s/{token}/moment/{seq}/", app.handleBattleSharedMoment)
+	// Links shared while this was called a battle report.
+	r.With(anonPages).Get("/intel/battle/*", func(w http.ResponseWriter, r *http.Request) {
+		to := url.URL{Path: "/intel/fight/" + chi.URLParam(r, "*"), RawQuery: r.URL.RawQuery}
+		http.Redirect(w, r, to.String(), http.StatusMovedPermanently)
+	})
 	// Scans (scans.go): the paste box, and each reading at its
 	// unlisted link. Anyone may paste, throttled like the pages.
 	r.With(anonPages).Get("/intel/scan/", app.handleScanForm)
@@ -503,7 +514,7 @@ func (app *Application) mountIntelAPIRoutes(r chi.Router, anonPages func(http.Ha
 			r.Get("/feed", app.handleAPIFeed)
 			r.Get("/reports/{reportID}", app.handleAPIReport)
 		})
-		// Battle reports (battle_ingest.go): the game log text
+		// Fight analysis (battle_ingest.go): the game log text
 		// Axon read, gzipped, checked by the game log queue
 		// (battle_queue.go) before its body is read.
 		r.With(app.intelTokenAuthGate(battleWireMax, app.battleAPIGate)).Post("/gamelog", app.handleAPIGameLog)

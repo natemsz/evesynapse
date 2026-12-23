@@ -128,9 +128,13 @@ type pageData struct {
 	Sov      *sovPageView
 	KillPage *killPageView
 
-	// Battle reports (/intel/battles/, /intel/battle/{id}/).
+	// Fight analysis (/intel/fights/, /intel/fight/{id}/).
 	Battles *battlesView
 	Battle  *battleView
+
+	// Battle reports (/intel/battles/, /intel/battles/{id}/).
+	BattleList   *battleListView
+	BattleReport *battleReportView
 
 	// Scans (/intel/scan/, /intel/scan/{id}/).
 	Scan *scanPageView
@@ -245,7 +249,7 @@ func sectionForPage(page string) string {
 		return "map"
 	// The public pilot, corporation and alliance profiles are the
 	// killboard's entity pages.
-	case "killboard.html", "killboard_top.html", "kill.html", "pilot.html", "corporation.html", "alliance.html", "intel_sov.html", "battles.html", "battle.html", "scans.html", "scan.html", "scan_compare.html", "channels.html", "channel.html", "feed.html", "intel_workbench.html":
+	case "killboard.html", "killboard_top.html", "kill.html", "pilot.html", "corporation.html", "alliance.html", "intel_sov.html", "battles.html", "battle.html", "battle_reports.html", "battle_report.html", "scans.html", "scan.html", "scan_compare.html", "channels.html", "channel.html", "feed.html", "intel_workbench.html":
 		return "intel"
 	case "sync.html":
 		// The Sync page is a tab of the Admin page now; it
@@ -269,7 +273,7 @@ var (
 // pageSharedTemplates are the files every full page is parsed with:
 // the layout and the partials any page may use. One list, so that
 // nothing else parsing a page into the same cache can leave one out.
-var pageSharedTemplates = []string{"templates/base.html", "templates/wordmark.html", "templates/notifybell.html", "templates/balancechart.html", "templates/walletflow.html", "templates/charselector.html", "templates/fitbrowser.html", "templates/fit_workbench.html", "templates/locked.html", "templates/sectiontabs.html", "templates/historysection.html", "templates/abyssalhowto.html", "templates/contractcards.html", "templates/contractlist.html", "templates/reportcard.html", "templates/mapview.html", "templates/themepicker.html", "templates/noticebanners.html", "templates/yourorders.html", "templates/reqicons.html", "templates/itemsheet.html", "templates/item_components.html", "templates/sharecard.html", "templates/fleetboard.html", "templates/fleetparts.html", "templates/pager.html", "templates/sectorheat.html", "templates/reactions_parts.html", "templates/chain_map.html", "templates/market_controls.html", "templates/place_parts.html", "templates/framework_parts.html"}
+var pageSharedTemplates = []string{"templates/base.html", "templates/wordmark.html", "templates/notifybell.html", "templates/balancechart.html", "templates/walletflow.html", "templates/charselector.html", "templates/fitbrowser.html", "templates/fit_workbench.html", "templates/locked.html", "templates/sectiontabs.html", "templates/historysection.html", "templates/abyssalhowto.html", "templates/contractcards.html", "templates/contractlist.html", "templates/reportcard.html", "templates/mapview.html", "templates/themepicker.html", "templates/noticebanners.html", "templates/yourorders.html", "templates/reqicons.html", "templates/itemsheet.html", "templates/item_components.html", "templates/sharecard.html", "templates/fleetboard.html", "templates/fleetparts.html", "templates/pager.html", "templates/battletable.html", "templates/sectorheat.html", "templates/reactions_parts.html", "templates/chain_map.html", "templates/market_controls.html", "templates/place_parts.html", "templates/framework_parts.html"}
 
 // parsedTemplate returns the cached set for page, parsing it (with
 // the shared files first) the first time it is asked for.

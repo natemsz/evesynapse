@@ -8,7 +8,8 @@
 <div class="l-page fl-page fl-report{{if .X}} bt fl-x{{end}}"{{if .X}} data-battle{{end}}>
 <div class="l-head">
   <h2 class="l-head-title">{{.Title}}</h2>
-  <p class="l-head-sum">Fleet report for {{.Owner}}. Kills and losses come from killmails; damage and repairs come from the game logs pilots add.{{with .Own}} Your own log of this battle: {{range $i, $f := .}}{{if $i}}, {{end}}<a href="{{$f.Href}}">{{$f.Title}}'s battle report</a>{{end}}.{{end}}</p>
+  <p class="l-head-sum">Fleet report for {{.Owner}}. Kills and losses come from killmails; damage and repairs come from the game logs pilots add.{{with .Own}} Your own log of this battle: {{range $i, $f := .}}{{if $i}}, {{end}}<a href="{{$f.Href}}">{{$f.Title}}'s fight analysis</a>{{end}}.{{end}}</p>
+  {{with .Public}}<div class="l-head-act"><a class="btn btn-quiet" href="{{.Link}}">Public battle report</a><a class="btn" href="{{.Image}}" data-share-card="{{.ID}}" aria-haspopup="dialog">Share public report</a></div>{{template "sharecard" .}}{{end}}
 </div>
 {{if not .Battle}}{{template "fleet-logs" .}}{{end}}
 
@@ -132,7 +133,7 @@
   <form method="post" action="{{.Path}}/logs" class="fl-ticks fl-logs-count" aria-label="Whose logs count in this report">
     <p class="field-label">Logs that count in this report</p>
     {{range .Consent}}<label><input type="checkbox" name="logs" value="{{.CharacterID}}"{{if .On}} checked{{end}}> {{.Name}}</label>{{end}}
-    <p class="fl-hint">A log already uploaded under <a href="{{.UploadHref}}">Battle Reports</a> counts once its pilot is ticked. Untick a pilot to take their logs back out.</p>
+    <p class="fl-hint">A log already uploaded under <a href="{{.UploadHref}}">Fight Analysis</a> counts once its pilot is ticked. Untick a pilot to take their logs back out.</p>
     <p><button type="submit" class="btn btn-quiet">Save</button></p>
   </form>
 </details>

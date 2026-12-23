@@ -89,6 +89,8 @@
   {{end}}
 </div>
 
+{{with .Battles}}<section class="l-panel">{{template "battle-strip" .}}</section>{{end}}
+
 {{if or .Kills .Camp}}
 <section class="l-panel">
   <div class="l-panel-head">

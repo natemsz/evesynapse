@@ -1,4 +1,4 @@
--- Battle reports (schema 124, battle_ingest.go, battle_correlate.go,
+-- Fight analysis (schema 124, battle_ingest.go, battle_correlate.go,
 -- battle_pages.go).
 
 -- name: UpsertBattleFight :one
@@ -269,7 +269,7 @@ WHERE id = sqlc.arg(id);
 
 -- name: ListBattleFightIDsForKills :many
 -- The viewer's own fights that matched any of these mails, for the
--- killmails page's Battle report links.
+-- killmails page's Fight analysis links.
 SELECT bk.killmail_id, MIN(bk.fight_id)::bigint AS fight_id
 FROM battle_fight_kills bk
 JOIN battle_fights f ON f.id = bk.fight_id

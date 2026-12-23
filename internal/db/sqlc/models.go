@@ -305,6 +305,21 @@ type AssetLocationValue struct {
 	ValueBuy     float64   `json:"value_buy"`
 }
 
+type Battle struct {
+	ID        int64           `json:"id"`
+	SystemID  int64           `json:"system_id"`
+	RegionID  int64           `json:"region_id"`
+	StartedAt time.Time       `json:"started_at"`
+	EndedAt   time.Time       `json:"ended_at"`
+	Kills     int32           `json:"kills"`
+	Pilots    int32           `json:"pilots"`
+	Value     float64         `json:"value"`
+	Settled   bool            `json:"settled"`
+	BuiltAt   time.Time       `json:"built_at"`
+	Sides     json.RawMessage `json:"sides"`
+	Body      []byte          `json:"body"`
+}
+
 type BattleFight struct {
 	ID            int64         `json:"id"`
 	UserID        int64         `json:"user_id"`
@@ -429,6 +444,23 @@ type BattleFightWeapon struct {
 	QPenetrate   int64  `json:"q_penetrate"`
 	QSmash       int64  `json:"q_smash"`
 	QWreck       int64  `json:"q_wreck"`
+}
+
+type BattleKill struct {
+	KillmailID int64 `json:"killmail_id"`
+	BattleID   int64 `json:"battle_id"`
+}
+
+type BattleMove struct {
+	OldID    int64 `json:"old_id"`
+	BattleID int64 `json:"battle_id"`
+}
+
+type BattleQueue struct {
+	SystemID int64     `json:"system_id"`
+	FromTime time.Time `json:"from_time"`
+	ToTime   time.Time `json:"to_time"`
+	DueAt    time.Time `json:"due_at"`
 }
 
 type BlueprintBuildable struct {

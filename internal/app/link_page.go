@@ -93,8 +93,8 @@ type signupThemeScheme struct {
 }
 
 var signupThemeTypes = []signupThemeType{
-	{ID: "full", Title: "Full", Blurb: "Wallpaper with glass effects. Takes more system resources."},
-	{ID: "muted", Title: "Muted", Blurb: "Less distracting, darker wallpaper."},
+	{ID: "full", Title: "Full", Blurb: "Full home wallpaper with glass effects. Takes more system resources."},
+	{ID: "muted", Title: "Muted", Blurb: "Less distracting, darker home wallpaper."},
 	{ID: "minimalistic", Title: "Minimalistic", Blurb: "Light on system resources, best for multiboxing."},
 }
 

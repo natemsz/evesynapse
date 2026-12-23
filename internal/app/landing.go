@@ -48,6 +48,7 @@ func (app *Application) renderLanding(ctx context.Context, w http.ResponseWriter
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", contentSecurityPolicy(galleryHost))
 	w.WriteHeader(http.StatusOK)
 	_, _ = buf.WriteTo(w)
 }

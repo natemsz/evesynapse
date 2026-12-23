@@ -2,11 +2,12 @@ package app
 
 // ---------------------------------------------------------------------------
 // The external asset CDN. ASSETS_PATH names a host that mirrors the
-// /static tree. When it is set, wallpapers and landing media load
-// from it, with the embedded default wallpapers and landing stills
-// behind them if it can't be reached (static/assets-probe.js). When
-// it is unset, the Full wallpaper option is off and every scheme's
-// Muted tier shows the default muted art.
+// /static tree. When it is set, wallpapers load from it, with the
+// embedded default wallpapers behind them if it can't be reached
+// (static/assets-probe.js). When it is unset, the Full wallpaper
+// option is off and every scheme's Muted tier shows the default muted
+// art. The landing page's gallery is apart from it: every install
+// loads that from galleryHost.
 // ---------------------------------------------------------------------------
 
 import (
@@ -44,6 +45,20 @@ func setAssetsBase(base string) { assetsBaseValue.Store(base) }
 // (internal/devtools). Production entrypoints never call it.
 func SetDevAssetsBase(base string) {
 	setAssetsBase(strings.TrimRight(strings.TrimSpace(base), "/"))
+}
+
+// The landing gallery's pictures and videos live only on this host,
+// under /static/gallery, never in the binary. Raise galleryVersion
+// when a file there is replaced under the same name, so browsers
+// fetch it again.
+const (
+	galleryHost    = "https://cdn.evesynapse.app"
+	galleryVersion = "1"
+)
+
+// galleryURL is the address of one gallery file: {{gallery "x.webp"}}.
+func galleryURL(file string) string {
+	return galleryHost + "/static/gallery/" + file + "?v=" + galleryVersion
 }
 
 // fullWallpapers reports whether the Full wallpaper option is offered.

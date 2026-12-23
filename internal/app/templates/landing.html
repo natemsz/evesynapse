@@ -234,216 +234,292 @@
         <button type="button" class="ld-gal-arrow ld-gal-prev" data-gal-prev aria-label="Previous image"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg></button>
         <div class="ld-gal-track" data-gal-track>
           <figure class="ld-gal-slide is-active" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/home-schemes.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/home-schemes-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="586" muted loop playsinline preload="metadata" aria-label="The EveSynapse home page cycling through ten color schemes" data-full-poster="{{assetsBase}}/static/showcase/home-schemes-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/home-schemes-poster.jpg?v={{.AssetVersion}}" width="1036" height="586" alt="The EveSynapse home page cycling through ten color schemes" loading="lazy" decoding="async" data-gal-img>{{end}}
+            <video src="{{gallery "home-schemes.mp4"}}" poster="{{gallery "home-schemes-poster-thumb.jpg"}}" width="1680" height="1050" muted loop playsinline preload="metadata" aria-label="The EveSynapse home page cycling through its nine color schemes" data-full-poster="{{gallery "home-schemes-poster.jpg"}}" data-gal-vid></video>
             <figcaption hidden>The home page, cycling through its color schemes.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/home-customize.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/home-customize-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="586" muted loop playsinline preload="metadata" aria-label="Moving and resizing the modules on the EveSynapse home page" data-full-poster="{{assetsBase}}/static/showcase/home-customize-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/home-customize-poster.jpg?v={{.AssetVersion}}" width="1036" height="586" alt="Moving and resizing the modules on the EveSynapse home page" loading="lazy" decoding="async" data-gal-img>{{end}}
+            <video src="{{gallery "home-customize.mp4"}}" poster="{{gallery "home-customize-poster-thumb.jpg"}}" width="1680" height="1050" muted loop playsinline preload="none" aria-label="Moving and resizing the modules on the EveSynapse home page" data-full-poster="{{gallery "home-customize-poster.jpg"}}" data-gal-vid></video>
             <figcaption hidden>Moving and resizing the modules on the home page.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/t3-sim.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/t3-sim-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="932" muted loop playsinline preload="metadata" aria-label="The fitting workbench with a Loki strategic cruiser, a module's details open and its live damage, fitting and tank stats" data-full-poster="{{assetsBase}}/static/showcase/t3-sim-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/t3-sim-poster.jpg?v={{.AssetVersion}}" width="1036" height="932" alt="The fitting workbench with a Loki strategic cruiser, a module's details open and its live damage, fitting and tank stats" loading="lazy" decoding="async" data-gal-img>{{end}}
-            <figcaption hidden>T3 cruiser fully simulated</figcaption>
+            <video src="{{gallery "t3-sim.mp4"}}" poster="{{gallery "t3-sim-poster-thumb.jpg"}}" width="1680" height="1050" muted loop playsinline preload="none" aria-label="The fitting workbench with a Loki strategic cruiser: its hologram, a module's details and its live damage, fitting and tank stats" data-full-poster="{{gallery "t3-sim-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>A strategic cruiser, fully simulated.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/threat-map.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/threat-map-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="578" muted loop playsinline preload="metadata" aria-label="The universe map threat layer with a live gate camp" data-full-poster="{{assetsBase}}/static/showcase/threat-map-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/threat-map-poster.jpg?v={{.AssetVersion}}" width="1036" height="578" alt="The universe map threat layer with a live gate camp" loading="lazy" decoding="async" data-gal-img>{{end}}
-            <figcaption hidden>threat map in action</figcaption>
+            <video src="{{gallery "threat-map.mp4"}}" poster="{{gallery "threat-map-poster-thumb.jpg"}}" width="1680" height="1050" muted loop playsinline preload="none" aria-label="The universe map's threat layer: a live gate camp open, then the systems around another hot spot" data-full-poster="{{gallery "threat-map-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>The threat map, with a live gate camp open.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/sov-tracker.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/sov-tracker-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="576" muted loop playsinline preload="metadata" aria-label="The sovereignty tracker: live contests, vulnerability windows, and alliances ranked by systems held" data-full-poster="{{assetsBase}}/static/showcase/sov-tracker-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/sov-tracker-poster.jpg?v={{.AssetVersion}}" width="1036" height="576" alt="The sovereignty tracker: live contests, vulnerability windows, and alliances ranked by systems held" loading="lazy" decoding="async" data-gal-img>{{end}}
-            <figcaption hidden>sov tracker: who holds null-sec, and what is under attack</figcaption>
+            <video src="{{gallery "map-layers.mp4"}}" poster="{{gallery "map-layers-poster-thumb.jpg"}}" width="1680" height="1050" muted loop playsinline preload="none" aria-label="The universe map in 3D stepping through its layers: security, threat, kills, battles, jumps, sovereignty, zones, faction warfare, incursions and live kills" data-full-poster="{{gallery "map-layers-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>One map, every layer.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/smart-routing.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/smart-routing-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="582" muted loop playsinline preload="metadata" aria-label="Smart routing comparing the shortest route with safer routes around gate camps" data-full-poster="{{assetsBase}}/static/showcase/smart-routing-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/smart-routing-poster.jpg?v={{.AssetVersion}}" width="1036" height="582" alt="Smart routing comparing the shortest route with safer routes around gate camps" loading="lazy" decoding="async" data-gal-img>{{end}}
-            <figcaption hidden>smart routing based on actual recent threat levels</figcaption>
+            <video src="{{gallery "live-kills-3d.mp4"}}" poster="{{gallery "live-kills-3d-poster-thumb.jpg"}}" width="1036" height="932" muted loop playsinline preload="none" aria-label="The universe map in 3D with the live kills layer, rotating while new kills land" data-full-poster="{{gallery "live-kills-3d-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>The map in 3D, live kills still landing.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/live-kills.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/live-kills-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="932" muted loop playsinline preload="metadata" aria-label="The universe map live kills layer, kills lighting up across New Eden as they happen" data-full-poster="{{assetsBase}}/static/showcase/live-kills-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/live-kills-poster.jpg?v={{.AssetVersion}}" width="1036" height="932" alt="The universe map live kills layer, kills lighting up across New Eden as they happen" loading="lazy" decoding="async" data-gal-img>{{end}}
-            <figcaption hidden>live kills across New Eden, as they happen</figcaption>
+            <video src="{{gallery "smart-routing.mp4"}}" poster="{{gallery "smart-routing-poster-thumb.jpg"}}" width="1680" height="1050" muted loop playsinline preload="none" aria-label="A route on the map switching between shortest, safer and avoiding danger, then the same trip by jump drive with its range in 3D" data-full-poster="{{gallery "smart-routing-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>Routes that go around recent danger, by gate or jump drive.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/live-kills-3d.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/live-kills-3d-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="932" muted loop playsinline preload="metadata" aria-label="The universe map in 3D with the live kills layer, rotating while new kills land" data-full-poster="{{assetsBase}}/static/showcase/live-kills-3d-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/live-kills-3d-poster.jpg?v={{.AssetVersion}}" width="1036" height="932" alt="The universe map in 3D with the live kills layer, rotating while new kills land" loading="lazy" decoding="async" data-gal-img>{{end}}
-            <figcaption hidden>the map in 3d, live kills still ticking</figcaption>
+            <video src="{{gallery "trip-planner.mp4"}}" poster="{{gallery "trip-planner-poster-thumb.jpg"}}" width="1680" height="1050" muted loop playsinline preload="none" aria-label="Planning a trade hub run from the map's right-click menu: three stops, the best stop order, and a detour around Ahbazon" data-full-poster="{{gallery "trip-planner-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>A trip with several stops, put in the best order.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/jump-planner-3d.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/jump-planner-3d-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="932" muted loop playsinline preload="metadata" aria-label="The 3D jump planner: an Anshar route from Aurcel to 0IF-26, range spheres with reachable systems lit and the route chained through them" data-full-poster="{{assetsBase}}/static/showcase/jump-planner-3d-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/jump-planner-3d-poster.jpg?v={{.AssetVersion}}" width="1036" height="932" alt="The 3D jump planner: an Anshar route from Aurcel to 0IF-26, range spheres with reachable systems lit and the route chained through them" loading="lazy" decoding="async" data-gal-img>{{end}}
-            <figcaption hidden>jump planning in 3d: range spheres and the route through them</figcaption>
+            <video src="{{gallery "battle-report.mp4"}}" poster="{{gallery "battle-report-poster-thumb.jpg"}}" width="1680" height="1050" muted loop playsinline preload="none" aria-label="A battle report between The Initiative and Fraternity: the pilots, summary, timeline, damage and ships" data-full-poster="{{gallery "battle-report-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>A battle report: pilots, timeline, damage and ships.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/kill-carousel.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/kill-carousel-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="1152" muted loop playsinline preload="metadata" aria-label="The map in kill carousel mode, flying to each new kill as it lands and opening its summary card" data-full-poster="{{assetsBase}}/static/showcase/kill-carousel-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/kill-carousel-poster.jpg?v={{.AssetVersion}}" width="1036" height="1152" alt="The map in kill carousel mode, flying to each new kill as it lands and opening its summary card" loading="lazy" decoding="async" data-gal-img>{{end}}
-            <figcaption hidden>kill carousel: the map flies to each new kill as it lands</figcaption>
+            <video src="{{gallery "live-kills.mp4"}}" poster="{{gallery "live-kills-poster-thumb.jpg"}}" width="1036" height="932" muted loop playsinline preload="none" aria-label="The universe map live kills layer, kills lighting up across New Eden as they happen" data-full-poster="{{gallery "live-kills-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>Live kills across New Eden, as they happen.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/map-layers.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/map-layers-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="916" muted loop playsinline preload="metadata" aria-label="The universe map switching between its layers: sovereignty, jumps and live kills" data-full-poster="{{assetsBase}}/static/showcase/map-layers-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/map-layers-poster.jpg?v={{.AssetVersion}}" width="1036" height="916" alt="The universe map switching between its layers: sovereignty, jumps and live kills" loading="lazy" decoding="async" data-gal-img>{{end}}
-            <figcaption hidden>one map, every layer: sovereignty, jumps and live kills</figcaption>
+            <video src="{{gallery "kill-carousel.mp4"}}" poster="{{gallery "kill-carousel-poster-thumb.jpg"}}" width="1036" height="1152" muted loop playsinline preload="none" aria-label="The map in kill carousel mode, flying to each new kill as it lands and opening its summary card" data-full-poster="{{gallery "kill-carousel-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>Kill carousel: the map flies to each new kill as it lands.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/axon-overlay.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/axon-overlay-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="652" muted loop playsinline preload="metadata" aria-label="The Axon overlay inside the EVE client posting intel to EveSynapse channels" data-full-poster="{{assetsBase}}/static/showcase/axon-overlay-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/axon-overlay-poster.jpg?v={{.AssetVersion}}" width="1036" height="652" alt="The Axon overlay inside the EVE client posting intel to EveSynapse channels" loading="lazy" decoding="async" data-gal-img>{{end}}
-            <figcaption hidden>showing in-game intel tool</figcaption>
+            <video src="{{gallery "jump-planner-3d.mp4"}}" poster="{{gallery "jump-planner-3d-poster-thumb.jpg"}}" width="1036" height="932" muted loop playsinline preload="none" aria-label="The 3D jump planner: an Anshar route from Aurcel to 0IF-26, range spheres with reachable systems lit and the route chained through them" data-full-poster="{{gallery "jump-planner-3d-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>Jump planning in 3D: range spheres and the route through them.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/contracts.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/contracts-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="596" muted loop playsinline preload="metadata" aria-label="The public contracts search with a fitted Nyx contract and its appraised value" data-full-poster="{{assetsBase}}/static/showcase/contracts-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/contracts-poster.jpg?v={{.AssetVersion}}" width="1036" height="596" alt="The public contracts search with a fitted Nyx contract and its appraised value" loading="lazy" decoding="async" data-gal-img>{{end}}
-            <figcaption hidden>showing the deals search</figcaption>
+            <video src="{{gallery "sov-tracker.mp4"}}" poster="{{gallery "sov-tracker-poster-thumb.jpg"}}" width="1680" height="1050" muted loop playsinline preload="none" aria-label="The sovereignty tracker: vulnerable systems, a contest with its kills open, and systems that changed hands" data-full-poster="{{gallery "sov-tracker-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>Who holds null-sec, and what is under attack.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/trade-ideas.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/trade-ideas-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="562" muted loop playsinline preload="metadata" aria-label="Trade Ideas, market trades ranked by daily profit, each with its reasoning" data-full-poster="{{assetsBase}}/static/showcase/trade-ideas-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/trade-ideas-poster.jpg?v={{.AssetVersion}}" width="1036" height="562" alt="Trade Ideas, market trades ranked by daily profit, each with its reasoning" loading="lazy" decoding="async" data-gal-img>{{end}}
-            <figcaption hidden>trade ideas</figcaption>
+            <video src="{{gallery "axon-overlay.mp4"}}" poster="{{gallery "axon-overlay-poster-thumb.jpg"}}" width="1036" height="652" muted loop playsinline preload="none" aria-label="The Axon overlay inside the EVE client posting intel to EveSynapse channels" data-full-poster="{{gallery "axon-overlay-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>Sending intel from inside the game with Axon.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/build-planner.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/build-planner-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="604" muted loop playsinline preload="metadata" aria-label="The industry build planner working out materials, shopping and profit for a blueprint" data-full-poster="{{assetsBase}}/static/showcase/build-planner-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/build-planner-poster.jpg?v={{.AssetVersion}}" width="1036" height="604" alt="The industry build planner working out materials, shopping and profit for a blueprint" loading="lazy" decoding="async" data-gal-img>{{end}}
-            <figcaption hidden>build planner</figcaption>
+            <img src="{{gallery "axon-windows-thumb.webp"}}" width="1920" height="1201" alt="Axon's windows over the game: an intel list, a full report, the map, the intel feed and the send box" srcset="{{gallery "axon-windows-thumb.webp"}} 800w, {{gallery "axon-windows.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "axon-windows.webp"}}" data-gal-img>
+            <figcaption hidden>Axon's intel, report, map and feed windows, with sample intel.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/pi-planner.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/pi-planner-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="874" muted loop playsinline preload="metadata" aria-label="The PI planner: a colony plan across 18 planets, with chain costs and profit per day" data-full-poster="{{assetsBase}}/static/showcase/pi-planner-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/pi-planner-poster.jpg?v={{.AssetVersion}}" width="1036" height="874" alt="The PI planner: a colony plan across 18 planets, with chain costs and profit per day" loading="lazy" decoding="async" data-gal-img>{{end}}
-            <figcaption hidden>PI planner</figcaption>
+            <img src="{{gallery "axon-map-thumb.webp"}}" width="1920" height="1201" alt="Axon's map window on the threat layer with intel marked on it, beside the intel list and feed" srcset="{{gallery "axon-map-thumb.webp"}} 800w, {{gallery "axon-map.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "axon-map.webp"}}" data-gal-img>
+            <figcaption hidden>Axon's map window, with sample intel marked on it.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/market.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/market-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="576" muted loop playsinline preload="metadata" aria-label="The market page for PLEX: best sell and buy prices, the spread, and the live global order book" data-full-poster="{{assetsBase}}/static/showcase/market-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/market-poster.jpg?v={{.AssetVersion}}" width="1036" height="576" alt="The market page for PLEX: best sell and buy prices, the spread, and the live global order book" loading="lazy" decoding="async" data-gal-img>{{end}}
-            <figcaption hidden>the market page, live order book</figcaption>
+            <video src="{{gallery "contracts.mp4"}}" poster="{{gallery "contracts-poster-thumb.jpg"}}" width="1680" height="1050" muted loop playsinline preload="none" aria-label="Searching public contracts for deals, filtering them and opening one" data-full-poster="{{gallery "contracts-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>Finding deals in public contracts.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/assets-thumb.webp?v={{.AssetVersion}}" width="1036" height="589" alt="The Assets page: stations, containers and ships with their estimated values" srcset="{{assetsBase}}/static/showcase/assets-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/assets.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/assets.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>your assets, priced at every location</figcaption>
+            <video src="{{gallery "trade-ideas.mp4"}}" poster="{{gallery "trade-ideas-poster-thumb.jpg"}}" width="1680" height="1050" muted loop playsinline preload="none" aria-label="Trade ideas by kind: station trading, margin flips, supply gaps, pullbacks and arbitrage" data-full-poster="{{gallery "trade-ideas-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>Trade ideas, sorted by kind.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/blueprints-thumb.webp?v={{.AssetVersion}}" width="1036" height="596" alt="The blueprint library, grouped by what each blueprint produces" srcset="{{assetsBase}}/static/showcase/blueprints-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/blueprints.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/blueprints.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>the blueprint library</figcaption>
+            <video src="{{gallery "build-planner.mp4"}}" poster="{{gallery "build-planner-poster-thumb.jpg"}}" width="1680" height="1050" muted loop playsinline preload="none" aria-label="The build planner with an Avatar: its build tree, timeline, buy list and cost flow" data-full-poster="{{gallery "build-planner-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>The build planner, with an Avatar.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/market-browse-thumb.webp?v={{.AssetVersion}}" width="1036" height="608" alt="The market browser open on Combat Drones" srcset="{{assetsBase}}/static/showcase/market-browse-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/market-browse.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/market-browse.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>browsing the market by category</figcaption>
+            <video src="{{gallery "pi-planner.mp4"}}" poster="{{gallery "pi-planner-poster-thumb.jpg"}}" width="1680" height="1050" muted loop playsinline preload="none" aria-label="The PI planner: six planned colonies, their layouts, the chain and its costs, and the production map" data-full-poster="{{gallery "pi-planner-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>The PI planner, from planets to profit.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/lp-store-thumb.webp?v={{.AssetVersion}}" width="1036" height="648" alt="The LP store browser, offers ranked by ISK per LP" srcset="{{assetsBase}}/static/showcase/lp-store-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/lp-store.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/lp-store.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>LP offers ranked by ISK per LP</figcaption>
+            <video src="{{gallery "market.mp4"}}" poster="{{gallery "market-poster-thumb.jpg"}}" width="1680" height="1050" muted loop playsinline preload="none" aria-label="The market page for a Large Skill Injector: prices, the live order book and its history" data-full-poster="{{gallery "market-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>The market page, with its live order book.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            {{if assetsBase}}<video src="{{assetsBase}}/static/showcase/market-trends.mp4?v={{.AssetVersion}}" poster="{{assetsBase}}/static/showcase/market-trends-poster-thumb.jpg?v={{.AssetVersion}}" width="1036" height="580" muted loop playsinline preload="metadata" aria-label="Market Trends for The Forge: what changed, with spreads widening and prices moving across the region" data-full-poster="{{assetsBase}}/static/showcase/market-trends-poster.jpg?v={{.AssetVersion}}" data-gal-vid></video>{{else}}<img src="{{assetsBase}}/static/showcase/market-trends-poster.jpg?v={{.AssetVersion}}" width="1036" height="580" alt="Market Trends for The Forge: what changed, with spreads widening and prices moving across the region" loading="lazy" decoding="async" data-gal-img>{{end}}
-            <figcaption hidden>market trends: what changed in The Forge</figcaption>
+            <video src="{{gallery "market-trends.mp4"}}" poster="{{gallery "market-trends-poster-thumb.jpg"}}" width="1680" height="1050" muted loop playsinline preload="none" aria-label="Market trends in The Forge: rising, falling and most volatile items" data-full-poster="{{gallery "market-trends-poster.jpg"}}" data-gal-vid></video>
+            <figcaption hidden>What changed in The Forge.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/baskets-thumb.jpg?v={{.AssetVersion}}" width="1036" height="627" alt="Market Baskets, each basket's current worth and 30-day trend" srcset="{{assetsBase}}/static/showcase/baskets-thumb.jpg?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/baskets.jpg?v={{.AssetVersion}} 1554w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/baskets.jpg?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>market baskets and what each set is worth</figcaption>
+            <img src="{{gallery "phone-home-thumb.webp"}}" width="1920" height="1080" alt="Four EveSynapse pages on phones: the home page, industry jobs, the threat map and a battle report" srcset="{{gallery "phone-home-thumb.webp"}} 800w, {{gallery "phone-home.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "phone-home.webp"}}" data-gal-img>
+            <figcaption hidden>EveSynapse on a phone: home, jobs, map and a battle report.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/spread-scanner-thumb.jpg?v={{.AssetVersion}}" width="1036" height="641" alt="The Spread Scanner for The Forge, ranked by estimated daily profit" srcset="{{assetsBase}}/static/showcase/spread-scanner-thumb.jpg?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/spread-scanner.jpg?v={{.AssetVersion}} 1554w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/spread-scanner.jpg?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>the spread scanner</figcaption>
+            <img src="{{gallery "phone-market-thumb.webp"}}" width="1920" height="1080" alt="Four EveSynapse pages on phones: the market, contract search, the killboard and a character" srcset="{{gallery "phone-market-thumb.webp"}} 800w, {{gallery "phone-market.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "phone-market.webp"}}" data-gal-img>
+            <figcaption hidden>EveSynapse on a phone: market, contracts, killboard and character.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/trade-finder-thumb.jpg?v={{.AssetVersion}}" width="1036" height="639" alt="The Trade Finder, routes from The Forge to Domain priced at both ends" srcset="{{assetsBase}}/static/showcase/trade-finder-thumb.jpg?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/trade-finder.jpg?v={{.AssetVersion}} 1554w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/trade-finder.jpg?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>trade routes priced at both ends</figcaption>
+            <img src="{{gallery "dashboard-thumb.webp"}}" width="1920" height="1200" alt="The home page: net worth, wallets, characters, upcoming events and wallet flow" srcset="{{gallery "dashboard-thumb.webp"}} 800w, {{gallery "dashboard.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "dashboard.webp"}}" data-gal-img>
+            <figcaption hidden>Net worth, wallets and characters on one page.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/top-stations-thumb.jpg?v={{.AssetVersion}}" width="1036" height="638" alt="Top Stations, ranked by ISK on orders" srcset="{{assetsBase}}/static/showcase/top-stations-thumb.jpg?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/top-stations.jpg?v={{.AssetVersion}} 1554w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/top-stations.jpg?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>the busiest stations</figcaption>
+            <img src="{{gallery "assets-thumb.webp"}}" width="1920" height="1200" alt="Assets by station with their containers and estimated value" srcset="{{gallery "assets-thumb.webp"}} 800w, {{gallery "assets.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "assets.webp"}}" data-gal-img>
+            <figcaption hidden>Your assets, priced at every location.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/profit-analysis-thumb.webp?v={{.AssetVersion}}" width="1036" height="589" alt="The wallet page: balance history, wallet flow, and where the ISK came from and went" srcset="{{assetsBase}}/static/showcase/profit-analysis-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/profit-analysis.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/profit-analysis.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>profit analysis across your characters</figcaption>
+            <img src="{{gallery "wallet-thumb.webp"}}" width="1920" height="1200" alt="Wallet balance history, income and spending by kind" srcset="{{gallery "wallet-thumb.webp"}} 800w, {{gallery "wallet.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "wallet.webp"}}" data-gal-img>
+            <figcaption hidden>Where your ISK comes from, and where it goes.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/killboard-thumb.webp?v={{.AssetVersion}}" width="1036" height="611" alt="The public killboard with the live kill feed" srcset="{{assetsBase}}/static/showcase/killboard-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/killboard.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/killboard.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>the killboard, live</figcaption>
+            <img src="{{gallery "orders-thumb.webp"}}" width="1920" height="1200" alt="Open market orders, with the ones another trader has beaten listed first" srcset="{{gallery "orders-thumb.webp"}} 800w, {{gallery "orders.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "orders.webp"}}" data-gal-img>
+            <figcaption hidden>Your market orders, beaten ones first.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/battle-report-thumb.webp?v={{.AssetVersion}}" width="1036" height="621" alt="A fight analysis: damage chart, the tackle moment, and what the numbers say" srcset="{{assetsBase}}/static/showcase/battle-report-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/battle-report.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/battle-report.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>a fight analysis from a real fight</figcaption>
+            <img src="{{gallery "profit-analysis-thumb.webp"}}" width="1920" height="1200" alt="Profit analysis across characters: earned against net worth, and where the ISK went" srcset="{{gallery "profit-analysis-thumb.webp"}} 800w, {{gallery "profit-analysis.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "profit-analysis.webp"}}" data-gal-img>
+            <figcaption hidden>Profit analysis across your characters.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/appraisal-thumb.webp?v={{.AssetVersion}}" width="1036" height="623" alt="An appraisal with its value at each trade hub" srcset="{{assetsBase}}/static/showcase/appraisal-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/appraisal.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/appraisal.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>an appraisal priced at every hub</figcaption>
+            <img src="{{gallery "market-browse-thumb.webp"}}" width="1920" height="1200" alt="The market browser open on combat drones, with prices, weekly change and volume" srcset="{{gallery "market-browse-thumb.webp"}} 800w, {{gallery "market-browse.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "market-browse.webp"}}" data-gal-img>
+            <figcaption hidden>Browsing the market by category.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/char-overview-thumb.webp?v={{.AssetVersion}}" width="1036" height="591" alt="The character overview: pilot details, skill directory, and total skill points" srcset="{{assetsBase}}/static/showcase/char-overview-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/char-overview.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/char-overview.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>your character, skills and SP at a glance</figcaption>
+            <img src="{{gallery "market-order-book-thumb.webp"}}" width="1920" height="1200" alt="Sell and buy orders for an item side by side, with their stations" srcset="{{gallery "market-order-book-thumb.webp"}} 800w, {{gallery "market-order-book.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "market-order-book.webp"}}" data-gal-img>
+            <figcaption hidden>The order book, best sell and buy.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/dashboard-thumb.webp?v={{.AssetVersion}}" width="1036" height="590" alt="The overview dashboard: fleet net worth, liquid wallets, and wallet flow" srcset="{{assetsBase}}/static/showcase/dashboard-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/dashboard.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/dashboard.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>the overview: net worth, wallets, and fleet</figcaption>
+            <img src="{{gallery "market-price-history-thumb.webp"}}" width="1920" height="1200" alt="Price history with volume, beside prices across the hub regions" srcset="{{gallery "market-price-history-thumb.webp"}} 800w, {{gallery "market-price-history.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "market-price-history.webp"}}" data-gal-img>
+            <figcaption hidden>Price history, and prices across the hubs.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/mail-thumb.webp?v={{.AssetVersion}}" width="1036" height="569" alt="Mail: the inbox with corporation and contract messages" srcset="{{assetsBase}}/static/showcase/mail-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/mail.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/mail.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>mail, inbox and corp</figcaption>
+            <img src="{{gallery "sector-heatmap-thumb.webp"}}" width="1920" height="1200" alt="The Forge as a heatmap: items sized by ISK traded and colored by price change" srcset="{{gallery "sector-heatmap-thumb.webp"}} 800w, {{gallery "sector-heatmap.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "sector-heatmap.webp"}}" data-gal-img>
+            <figcaption hidden>The market as a heatmap.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/calendar-thumb.webp?v={{.AssetVersion}}" width="1036" height="592" alt="The calendar: corporation ops and roams, with sign-ups" srcset="{{assetsBase}}/static/showcase/calendar-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/calendar.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/calendar.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>the corp calendar, ops and roams</figcaption>
+            <img src="{{gallery "baskets-thumb.webp"}}" width="1920" height="1200" alt="A market basket: its value over time and which items moved it" srcset="{{gallery "baskets-thumb.webp"}} 800w, {{gallery "baskets.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "baskets.webp"}}" data-gal-img>
+            <figcaption hidden>A market basket, and what moved it.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/corp-admin-thumb.webp?v={{.AssetVersion}}" width="1036" height="516" alt="Corporation settings: ship replacement, doctrines, intel channels, and Discord groups" srcset="{{assetsBase}}/static/showcase/corp-admin-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/corp-admin.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/corp-admin.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>corp settings, who can do what</figcaption>
+            <img src="{{gallery "spread-scanner-thumb.webp"}}" width="1920" height="1200" alt="The spread scanner ranking items by estimated daily profit" srcset="{{gallery "spread-scanner-thumb.webp"}} 800w, {{gallery "spread-scanner.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "spread-scanner.webp"}}" data-gal-img>
+            <figcaption hidden>The spread scanner.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/doctrines-thumb.webp?v={{.AssetVersion}}" width="1036" height="612" alt="Doctrines: the fit sets for each kind of fleet, with a form to add a new one" srcset="{{assetsBase}}/static/showcase/doctrines-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/doctrines.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/doctrines.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>doctrines, the fits for each kind of fleet</figcaption>
+            <img src="{{gallery "trade-finder-thumb.webp"}}" width="1920" height="1200" alt="The trade finder: goods to buy in The Forge and sell in Domain, with profit after fees" srcset="{{gallery "trade-finder-thumb.webp"}} 800w, {{gallery "trade-finder.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "trade-finder.webp"}}" data-gal-img>
+            <figcaption hidden>Trade routes, priced at both ends.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/ship-replacement-thumb.webp?v={{.AssetVersion}}" width="1036" height="620" alt="Ship replacement: open requests, estimates, and payouts" srcset="{{assetsBase}}/static/showcase/ship-replacement-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/ship-replacement.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/ship-replacement.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>ship replacement, claims and payouts</figcaption>
+            <img src="{{gallery "top-stations-thumb.webp"}}" width="1920" height="1200" alt="The busiest stations ranked by ISK on orders" srcset="{{gallery "top-stations-thumb.webp"}} 800w, {{gallery "top-stations.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "top-stations.webp"}}" data-gal-img>
+            <figcaption hidden>The busiest stations.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/structures-thumb.webp?v={{.AssetVersion}}" width="1036" height="529" alt="Structures: corporation structures with fuel, reinforcement, and service status" srcset="{{assetsBase}}/static/showcase/structures-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/structures.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/structures.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>your structures, fuel and services</figcaption>
+            <img src="{{gallery "lp-store-thumb.webp"}}" width="1920" height="1200" alt="Loyalty point offers ranked by ISK per LP" srcset="{{gallery "lp-store-thumb.webp"}} 800w, {{gallery "lp-store.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "lp-store.webp"}}" data-gal-img>
+            <figcaption hidden>LP offers, ranked by ISK per LP.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/my-killmails-thumb.webp?v={{.AssetVersion}}" width="1036" height="589" alt="Your killmails: kills, losses, ISK destroyed, and where you fought" srcset="{{assetsBase}}/static/showcase/my-killmails-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/my-killmails.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/my-killmails.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>your killmails, kills and losses</figcaption>
+            <img src="{{gallery "contract-search-thumb.webp"}}" width="1920" height="1200" alt="Contract search with filters, prices and the spread to cost" srcset="{{gallery "contract-search-thumb.webp"}} 800w, {{gallery "contract-search.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "contract-search.webp"}}" data-gal-img>
+            <figcaption hidden>Contract search, filtered and priced.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/fitting-thumb.webp?v={{.AssetVersion}}" width="1036" height="648" alt="The fitting workbench: a Thrasher fit with live damage, tank, and capacitor stats" srcset="{{assetsBase}}/static/showcase/fitting-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/fitting.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/fitting.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>the fitting workbench, live stats</figcaption>
+            <img src="{{gallery "abyssals-thumb.webp"}}" width="1920" height="1200" alt="Rolled abyssal modules on contract, each with its roll score and an estimate" srcset="{{gallery "abyssals-thumb.webp"}} 800w, {{gallery "abyssals.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "abyssals.webp"}}" data-gal-img>
+            <figcaption hidden>Abyssal modules, rolled and valued.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/public-fits-thumb.webp?v={{.AssetVersion}}" width="1036" height="499" alt="The public loadouts browser: community fits with ratings and prices" srcset="{{assetsBase}}/static/showcase/public-fits-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/public-fits.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/public-fits.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>public fits, shared by pilots</figcaption>
+            <img src="{{gallery "appraisal-thumb.webp"}}" width="1920" height="1200" alt="A pasted loot haul appraised line by line at several hubs" srcset="{{gallery "appraisal-thumb.webp"}} 800w, {{gallery "appraisal.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "appraisal.webp"}}" data-gal-img>
+            <figcaption hidden>An appraisal, priced at every hub.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/contract-search-thumb.webp?v={{.AssetVersion}}" width="1036" height="594" alt="The contract search with region, price, and issuer filters" srcset="{{assetsBase}}/static/showcase/contract-search-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/contract-search.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/contract-search.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>contract search, filtered and priced</figcaption>
+            <img src="{{gallery "blueprints-thumb.webp"}}" width="1920" height="1200" alt="The blueprint library grouped by product, with material and time research" srcset="{{gallery "blueprints-thumb.webp"}} 800w, {{gallery "blueprints.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "blueprints.webp"}}" data-gal-img>
+            <figcaption hidden>The blueprint library.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/market-order-book-thumb.webp?v={{.AssetVersion}}" width="1036" height="611" alt="The market order book: best sell and buy, the spread, and live orders" srcset="{{assetsBase}}/static/showcase/market-order-book-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/market-order-book.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/market-order-book.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>the order book, best sell and buy</figcaption>
+            <img src="{{gallery "my-jobs-thumb.webp"}}" width="1920" height="1134" alt="Industry jobs on a timeline for two pilots, with one job's details open" srcset="{{gallery "my-jobs-thumb.webp"}} 800w, {{gallery "my-jobs.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "my-jobs.webp"}}" data-gal-img>
+            <figcaption hidden>Your industry jobs, running and ready.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/market-price-history-thumb.webp?v={{.AssetVersion}}" width="1036" height="610" alt="Market price history: the chart, prices across the hub regions, and the trading snapshot" srcset="{{assetsBase}}/static/showcase/market-price-history-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/market-price-history.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/market-price-history.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>price history across the hubs</figcaption>
+            <img src="{{gallery "reactions-thumb.webp"}}" width="1920" height="1200" alt="The reaction planner for Sylramic Fibers: the chain, what to buy and the profit" srcset="{{gallery "reactions-thumb.webp"}} 800w, {{gallery "reactions.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "reactions.webp"}}" data-gal-img>
+            <figcaption hidden>The reaction planner.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/abyssals-thumb.webp?v={{.AssetVersion}}" width="1036" height="592" alt="The abyssal mutaplasmid contract search, rolls scored against their theoretical ceiling" srcset="{{assetsBase}}/static/showcase/abyssals-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/abyssals.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/abyssals.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>abyssal contracts, rolled and valued</figcaption>
+            <img src="{{gallery "reaction-screener-thumb.webp"}}" width="1920" height="1200" alt="Reactions ranked by profit for a free slot" srcset="{{gallery "reaction-screener-thumb.webp"}} 800w, {{gallery "reaction-screener.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "reaction-screener.webp"}}" data-gal-img>
+            <figcaption hidden>Reactions, ranked by profit.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/pi-planner-still-thumb.webp?v={{.AssetVersion}}" width="1036" height="611" alt="The PI planner: a colony plan with profit per day and the colony layout" srcset="{{assetsBase}}/static/showcase/pi-planner-still-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/pi-planner-still.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/pi-planner-still.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>PI planner, colony plan and profit</figcaption>
+            <img src="{{gallery "pi-planner-still-thumb.webp"}}" width="1920" height="1200" alt="A PI plan: six colonies with their extraction, factories and one planet's layout" srcset="{{gallery "pi-planner-still-thumb.webp"}} 800w, {{gallery "pi-planner-still.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "pi-planner-still.webp"}}" data-gal-img>
+            <figcaption hidden>A PI plan, colony by colony.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/colonies-thumb.webp?v={{.AssetVersion}}" width="1036" height="522" alt="My colonies: planets with extractors, factories, and program timers" srcset="{{assetsBase}}/static/showcase/colonies-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/colonies.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/colonies.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>your colonies, extractors and factories</figcaption>
+            <img src="{{gallery "colonies-thumb.webp"}}" width="1920" height="960" alt="Planetary colonies with their extractors, factories and program end times" srcset="{{gallery "colonies-thumb.webp"}} 800w, {{gallery "colonies.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "colonies.webp"}}" data-gal-img>
+            <figcaption hidden>Your colonies, extractors and factories.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/my-jobs-thumb.webp?v={{.AssetVersion}}" width="1036" height="613" alt="My jobs: running and ready-to-deliver industry jobs with facilities and costs" srcset="{{assetsBase}}/static/showcase/my-jobs-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/my-jobs.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/my-jobs.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>your industry jobs, running and ready</figcaption>
+            <img src="{{gallery "killboard-thumb.webp"}}" width="1920" height="1200" alt="The killboard: the largest battles today, the newest kills and the top killers" srcset="{{gallery "killboard-thumb.webp"}} 800w, {{gallery "killboard.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "killboard.webp"}}" data-gal-img>
+            <figcaption hidden>The killboard, live.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/territory-thumb.webp?v={{.AssetVersion}}" width="1036" height="621" alt="Territory: faction warfare systems held, pilots, kills, and contested systems" srcset="{{assetsBase}}/static/showcase/territory-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/territory.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/territory.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>territory and faction warfare, who holds what</figcaption>
+            <img src="{{gallery "kill-thumb.webp"}}" width="1920" height="1200" alt="A Rhea killmail: its fitting and cargo, value and attackers" srcset="{{gallery "kill-thumb.webp"}} 800w, {{gallery "kill.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "kill.webp"}}" data-gal-img>
+            <figcaption hidden>A killmail, priced item by item.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/sovereignty-thumb.webp?v={{.AssetVersion}}" width="1036" height="620" alt="Sovereignty: systems held, live contests, and alliances ranked by systems held" srcset="{{assetsBase}}/static/showcase/sovereignty-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/sovereignty.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/sovereignty.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>sovereignty, live contests and holders</figcaption>
+            <img src="{{gallery "leaderboards-thumb.webp"}}" width="1920" height="979" alt="Killboard leaderboards for alliances, corporations, pilots, ships, systems and regions" srcset="{{gallery "leaderboards-thumb.webp"}} 800w, {{gallery "leaderboards.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "leaderboards.webp"}}" data-gal-img>
+            <figcaption hidden>The leaderboards.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/map-live-kills-thumb.webp?v={{.AssetVersion}}" width="1036" height="648" alt="The universe map with the live kills layer, a kill detail open" srcset="{{assetsBase}}/static/showcase/map-live-kills-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/map-live-kills.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/map-live-kills.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>live kills on the map, a kill open</figcaption>
+            <img src="{{gallery "battle-reports-thumb.webp"}}" width="1920" height="1200" alt="The largest battles this week and the newest ones, with ISK lost by each side" srcset="{{gallery "battle-reports-thumb.webp"}} 800w, {{gallery "battle-reports.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "battle-reports.webp"}}" data-gal-img>
+            <figcaption hidden>Battle reports from across New Eden.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/map-threat-thumb.webp?v={{.AssetVersion}}" width="1036" height="648" alt="The universe map with the threat layer, a system threat open" srcset="{{assetsBase}}/static/showcase/map-threat-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/map-threat.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/map-threat.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>the map, threat layer</figcaption>
+            <img src="{{gallery "fight-analysis-thumb.webp"}}" width="1920" height="1200" alt="A fight analysis from a pilot's own combat log: damage over time, tackle and key moments" srcset="{{gallery "fight-analysis-thumb.webp"}} 800w, {{gallery "fight-analysis.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "fight-analysis.webp"}}" data-gal-img>
+            <figcaption hidden>A fight analysis from your own combat log.</figcaption>
           </figure>
           <figure class="ld-gal-slide" data-gal-slide>
-            <img src="{{assetsBase}}/static/showcase/map-zones-thumb.webp?v={{.AssetVersion}}" width="1036" height="648" alt="The universe map with ansiblex jump bridge zones shaded by cost" srcset="{{assetsBase}}/static/showcase/map-zones-thumb.webp?v={{.AssetVersion}} 800w, {{assetsBase}}/static/showcase/map-zones.webp?v={{.AssetVersion}} 1036w" sizes="(max-width: 560px) 78vw, 800px" data-full="{{assetsBase}}/static/showcase/map-zones.webp?v={{.AssetVersion}}" data-gal-img>
-            <figcaption hidden>the map, jump bridge zones</figcaption>
+            <img src="{{gallery "my-killmails-thumb.webp"}}" width="1920" height="1200" alt="A pilot's kills and losses, where they fight and who they fly with" srcset="{{gallery "my-killmails-thumb.webp"}} 800w, {{gallery "my-killmails.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "my-killmails.webp"}}" data-gal-img>
+            <figcaption hidden>Your killmails, kills and losses.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "territory-thumb.webp"}}" width="1920" height="1200" alt="Faction warfare: both fronts, and the systems closest to flipping" srcset="{{gallery "territory-thumb.webp"}} 800w, {{gallery "territory.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "territory.webp"}}" data-gal-img>
+            <figcaption hidden>Faction warfare, and who holds what.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "sovereignty-thumb.webp"}}" width="1920" height="1200" alt="A finished sovereignty contest with every ship lost in it" srcset="{{gallery "sovereignty-thumb.webp"}} 800w, {{gallery "sovereignty.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "sovereignty.webp"}}" data-gal-img>
+            <figcaption hidden>A sovereignty contest, kill by kill.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "map-threat-thumb.webp"}}" width="1920" height="1200" alt="The universe map's threat layer with a gate camp's details open" srcset="{{gallery "map-threat-thumb.webp"}} 800w, {{gallery "map-threat.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "map-threat.webp"}}" data-gal-img>
+            <figcaption hidden>The threat layer, a gate camp open.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "map-live-kills-thumb.webp"}}" width="1920" height="1200" alt="The universe map's live kills layer with one kill's summary open" srcset="{{gallery "map-live-kills-thumb.webp"}} 800w, {{gallery "map-live-kills.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "map-live-kills.webp"}}" data-gal-img>
+            <figcaption hidden>Live kills on the map, a kill open.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "map-battles-thumb.webp"}}" width="1920" height="1200" alt="The universe map's battles layer: the last three days of battles by pilots and ISK lost" srcset="{{gallery "map-battles-thumb.webp"}} 800w, {{gallery "map-battles.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "map-battles.webp"}}" data-gal-img>
+            <figcaption hidden>Recent battles on the map.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "map-sov-thumb.webp"}}" width="1920" height="1200" alt="The universe map with sovereignty drawn as each alliance's territory" srcset="{{gallery "map-sov-thumb.webp"}} 800w, {{gallery "map-sov.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "map-sov.webp"}}" data-gal-img>
+            <figcaption hidden>Sovereignty, drawn as territory.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "map-zones-thumb.webp"}}" width="1920" height="1200" alt="The universe map with Ansiblex jump bridge zones shaded by cost" srcset="{{gallery "map-zones-thumb.webp"}} 800w, {{gallery "map-zones.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "map-zones.webp"}}" data-gal-img>
+            <figcaption hidden>Jump bridge zones on the map.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "fitting-thumb.webp"}}" width="1920" height="1200" alt="The fitting workbench with a Loki's hologram, modules and live stats" srcset="{{gallery "fitting-thumb.webp"}} 800w, {{gallery "fitting.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "fitting.webp"}}" data-gal-img>
+            <figcaption hidden>The fitting workbench.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "public-fits-thumb.webp"}}" width="1920" height="1200" alt="Public fits with their prices, and filters for ship, role and module" srcset="{{gallery "public-fits-thumb.webp"}} 800w, {{gallery "public-fits.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "public-fits.webp"}}" data-gal-img>
+            <figcaption hidden>Public fits, shared by pilots.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "char-overview-thumb.webp"}}" width="1920" height="1200" alt="A character's location, jump timers, skills and skill points" srcset="{{gallery "char-overview-thumb.webp"}} 800w, {{gallery "char-overview.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "char-overview.webp"}}" data-gal-img>
+            <figcaption hidden>Your character, skills and SP.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "mail-thumb.webp"}}" width="1920" height="1028" alt="EVE mail with a message open and a quick reply" srcset="{{gallery "mail-thumb.webp"}} 800w, {{gallery "mail.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "mail.webp"}}" data-gal-img>
+            <figcaption hidden>Your EVE mail.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "calendar-thumb.webp"}}" width="1920" height="979" alt="The calendar with fleets and in-game events" srcset="{{gallery "calendar-thumb.webp"}} 800w, {{gallery "calendar.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "calendar.webp"}}" data-gal-img>
+            <figcaption hidden>The calendar, fleets and events.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "corp-overview-thumb.webp"}}" width="1920" height="1200" alt="A corporation's overview: what needs a decision, structures, wallets and members" srcset="{{gallery "corp-overview-thumb.webp"}} 800w, {{gallery "corp-overview.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "corp-overview.webp"}}" data-gal-img>
+            <figcaption hidden>Your corporation, and what needs a decision.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "structures-thumb.webp"}}" width="1920" height="960" alt="A corporation's structures with their fuel, services and reinforcement windows" srcset="{{gallery "structures-thumb.webp"}} 800w, {{gallery "structures.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "structures.webp"}}" data-gal-img>
+            <figcaption hidden>Your structures, fuel and services.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "doctrines-thumb.webp"}}" width="1920" height="960" alt="Corporation doctrines, each with its fits" srcset="{{gallery "doctrines-thumb.webp"}} 800w, {{gallery "doctrines.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "doctrines.webp"}}" data-gal-img>
+            <figcaption hidden>Doctrines, the fits for each kind of fleet.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "ship-replacement-thumb.webp"}}" width="1920" height="1074" alt="A ship replacement request with its evidence and payout" srcset="{{gallery "ship-replacement-thumb.webp"}} 800w, {{gallery "ship-replacement.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "ship-replacement.webp"}}" data-gal-img>
+            <figcaption hidden>Ship replacement, claims and payouts.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "corp-admin-thumb.webp"}}" width="1920" height="960" alt="Corporation settings for who handles what" srcset="{{gallery "corp-admin-thumb.webp"}} 800w, {{gallery "corp-admin.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "corp-admin.webp"}}" data-gal-img>
+            <figcaption hidden>Corporation settings, who can do what.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "fleet-thumb.webp"}}" width="1920" height="1200" alt="A fleet in progress: who is in it, its composition and its wings" srcset="{{gallery "fleet-thumb.webp"}} 800w, {{gallery "fleet.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "fleet.webp"}}" data-gal-img>
+            <figcaption hidden>A fleet in progress.</figcaption>
+          </figure>
+          <figure class="ld-gal-slide" data-gal-slide>
+            <img src="{{gallery "fleet-report-thumb.webp"}}" width="1920" height="1200" alt="A fleet report: the battle timeline, kills, losses, damage and repairs" srcset="{{gallery "fleet-report-thumb.webp"}} 800w, {{gallery "fleet-report.webp"}} 1920w" sizes="(max-width: 560px) 78vw, 800px" loading="lazy" decoding="async" data-full="{{gallery "fleet-report.webp"}}" data-gal-img>
+            <figcaption hidden>A fleet report, moment by moment.</figcaption>
           </figure>
         </div>
         <button type="button" class="ld-gal-arrow ld-gal-next" data-gal-next aria-label="Next image"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button>

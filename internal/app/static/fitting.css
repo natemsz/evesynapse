@@ -1005,7 +1005,6 @@ select.flash { animation: fit-flash 0.7s ease-out; }
    others down. The ring is sized from the screen's height so the
    bays keep room under it, and its slots and captions grow with
    it. Narrower, the editor scrolls as one page. */
-html.fit-full-open { overflow: hidden; }
 #fit-editor.fit-full {
   /* The fixed box itself lives in style.css: framework page sheets
      never position anything fixed (see ui_layout_test.go). */

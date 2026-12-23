@@ -8,6 +8,8 @@ package app
 
 import (
 	"net/http"
+	"slices"
+	"strings"
 
 	"github.com/alexedwards/scs/v2"
 
@@ -69,10 +71,17 @@ func warnIfServedInTheClear(cfg Config) {
 // through a per-response nonce; I removed those
 // exceptions, so the policy names no third-party host and carries
 // no nonce.
-func contentSecurityPolicy() string {
+//
+// Pictures and video may also come from the asset CDN and from any
+// mediaHosts a page names; the landing page names its gallery's.
+func contentSecurityPolicy(mediaHosts ...string) string {
+	if origin := assetsOrigin(); origin != "" && !slices.Contains(mediaHosts, origin) {
+		mediaHosts = append([]string{origin}, mediaHosts...)
+	}
 	imgs, media := "", ""
-	if origin := assetsOrigin(); origin != "" {
-		imgs, media = " "+origin, "media-src 'self' "+origin+"; "
+	if len(mediaHosts) > 0 {
+		imgs = " " + strings.Join(mediaHosts, " ")
+		media = "media-src 'self'" + imgs + "; "
 	}
 	return "default-src 'self'; " +
 		"script-src 'self'; " +

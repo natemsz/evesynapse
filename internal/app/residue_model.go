@@ -2,14 +2,15 @@ package app
 
 // ---------------------------------------------------------------------------
 // The residue step: a settled reading's leftover text, read once
-// more by a small reader that runs locally on this box.
+// more in-process by the embedded pure-Go classifier
+// (internal/inteltag).
 //
 // The deterministic analysis (internal/intelanalyze) records the
 // spans of a report it did not consume (Analysis.Residue). As a
 // report settles, its ID is offered here, and one bounded worker
 // walks the queue: for each report it hands the spans, beside
-// the entities the reading itself resolved, to the local reader
-// (residue_llama.go), and stores what comes back as notes on the
+// the entities the reading itself resolved, to the embedded
+// neural classifier and stores what comes back as notes on the
 // reading (schema 091). A slow sweep inside the worker offers
 // the same pass to settled reports that predate the step (or
 // settled while it was off), newest first, so the backlog drains
@@ -26,16 +27,14 @@ package app
 // real gates is written into the stored analysis, marked as
 // model-read, so the bilateral surfaces use it. Every
 // completed pass is logged whole (spans in, raw reply out) as
-// a residue call, the raw material the label corpus is later
-// built from. A reply that does not parse in the strict shape
-// is discarded whole, never partially applied.
+// a residue call, the raw material future offline retraining
+// rounds are built from. A reply that does not parse in the
+// strict shape is discarded whole, never partially applied.
 //
 // Bounds, in the family pattern: a fixed-size queue with
-// drop-and-log, one worker, one report at a time, a per-report
-// deadline. The step is skipped entirely for a reading that left
-// no residue, and it is a no-op until a model file is configured
-// (RESIDUE_MODEL_PATH) and not switched off (RESIDUE_MODEL=off):
-// a box without the reader installed runs exactly as before.
+// drop-and-log, one worker, one report at a time. The step is
+// skipped entirely for a reading that left no residue, and
+// RESIDUE_MODEL=off (or INTEL_TAGGER=off) switches it off.
 // ---------------------------------------------------------------------------
 
 import (
@@ -51,6 +50,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/intelanalyze"
+	"evesynapse/internal/inteltag"
 	"evesynapse/internal/logging"
 	"github.com/jackc/pgx/v5"
 )
@@ -114,8 +114,7 @@ type residueInput struct {
 	Suspect []string
 }
 
-// residueClaim is one reading of one span, in the strict shape
-// the reply must take (residueReplySchema in residue_llama.go).
+// residueClaim is one reading of one span in the strict reply shape.
 type residueClaim struct {
 	Span string `json:"span"`
 	Kind string `json:"kind"`
@@ -139,12 +138,58 @@ type residueNote struct {
 	Unconfirmed bool
 }
 
-// residueEngine is the step's reader: one bounded pass over a
-// prompt, returning the raw reply text. The llama.cpp reader
-// (residue_llama.go) is the engine today; the on-box tagger the
-// plan ends with takes this same seat.
+// errResidueAbsent marks a skipped pass when no classifier is loaded.
+var errResidueAbsent = errors.New("residue: classifier not loaded")
+
+// residueEngine reads one report's leftover spans and returns the
+// strict JSON reply text. The embedded pure-Go neural classifier
+// (classifierResidueEngine) fills this seat in production.
 type residueEngine interface {
-	Complete(ctx context.Context, prompt string) (string, error)
+	Read(ctx context.Context, in residueInput) (string, error)
+}
+
+type classifierResidueEngine struct {
+	model *inteltag.Model
+}
+
+func (e *classifierResidueEngine) Read(_ context.Context, in residueInput) (string, error) {
+	if e == nil || e.model == nil {
+		return "", errResidueAbsent
+	}
+	toEnts := func(src []residueEntity) []inteltag.Entity {
+		if len(src) == 0 {
+			return nil
+		}
+		out := make([]inteltag.Entity, len(src))
+		for i, x := range src {
+			out[i] = inteltag.Entity{ID: x.ID, Name: x.Name}
+		}
+		return out
+	}
+	claims := e.model.PredictCard(inteltag.CardInput{
+		ReportID:   in.ReportID,
+		SystemID:   in.SystemID,
+		Pilots:     toEnts(in.Pilots),
+		Ships:      toEnts(in.Ships),
+		Systems:    toEnts(in.Systems),
+		Neighbours: toEnts(in.Neighbours),
+		Spans:      in.Spans,
+	})
+	rep := residueReply{Claims: make([]residueClaim, 0, len(claims))}
+	for _, c := range claims {
+		rep.Claims = append(rep.Claims, residueClaim{
+			Span: c.Span,
+			Kind: c.Kind,
+			ID:   c.ID,
+			Name: c.Name,
+			N:    c.N,
+		})
+	}
+	raw, err := json.Marshal(rep)
+	if err != nil {
+		return "", err
+	}
+	return string(raw), nil
 }
 
 // residueQueueChan returns the offer queue, making it on first
@@ -185,7 +230,7 @@ func (app *Application) noteResidueReport(id int64) {
 // settled reports no pass has covered.
 func (app *Application) runResidueWorker(ctx context.Context) {
 	if !app.cfg.ResidueModelEnabled() {
-		logging.Infof("residue: step idle (RESIDUE_MODEL=off or no model file configured)")
+		logging.Infof("residue: step idle (RESIDUE_MODEL=off or INTEL_TAGGER=off)")
 		return
 	}
 	ch := app.residueQueueChan()
@@ -231,15 +276,12 @@ func (app *Application) sweepResidueBacklog(ctx context.Context) {
 	}
 }
 
-// residueEngine returns the local reader, made on first use
-// and held for the process's life. The worker's context goes
-// with it: the reader's server lives and dies with the
-// worker, never with a single pass.
-func (app *Application) residueEngine(ctx context.Context) residueEngine {
+// residueEngine returns the in-process neural classifier reader.
+func (app *Application) residueEngine(_ context.Context) residueEngine {
 	app.residueMu.Lock()
 	defer app.residueMu.Unlock()
 	if app.residueEng == nil {
-		app.residueEng = newLlamaEngine(app.cfg, ctx)
+		app.residueEng = &classifierResidueEngine{model: app.intelTagger()}
 	}
 	return app.residueEng
 }
@@ -365,7 +407,7 @@ func (app *Application) processResidue(ctx context.Context, eng residueEngine, r
 			}
 		}
 	}
-	raw, err := eng.Complete(ctx, residuePrompt(in))
+	raw, err := eng.Read(ctx, in)
 	if err != nil {
 		if !errors.Is(err, errResidueAbsent) {
 			logging.Warnf("residue: report %d: %v", reportID, err)
@@ -608,49 +650,6 @@ func (app *Application) storeResiduePass(ctx context.Context, in residueInput, r
 	if err := tx.Commit(ctx); err != nil {
 		logging.Warnf("residue: store pass for report %d: %v", in.ReportID, err)
 	}
-}
-
-// residuePrompt is the whole ask, in one message: the entities
-// the reading resolved, the spans it left, and the reply shape.
-func residuePrompt(in residueInput) string {
-	var b strings.Builder
-	b.WriteString("You read the leftover fragments of an EVE Online intel report. The report's own reading already resolved the entities listed below; the fragments are the parts it could not place.\n\n")
-	writeEntities := func(label string, list []residueEntity) {
-		if len(list) == 0 {
-			return
-		}
-		parts := make([]string, len(list))
-		for i, e := range list {
-			parts[i] = strconv.FormatInt(e.ID, 10) + " " + e.Name
-		}
-		b.WriteString(label)
-		b.WriteString(": ")
-		b.WriteString(strings.Join(parts, "; "))
-		b.WriteString("\n")
-	}
-	writeEntities("Pilots", in.Pilots)
-	writeEntities("Ships", in.Ships)
-	writeEntities("Systems", in.Systems)
-	writeEntities("Neighbouring systems", in.Neighbours)
-	b.WriteString("\nFragments:\n")
-	for _, s := range in.Spans {
-		b.WriteString("- ")
-		b.WriteString(s)
-		b.WriteString("\n")
-	}
-	if len(in.Suspect) > 0 {
-		b.WriteString("\nThe reading took these fragments for the pilot of the same name, but each is also an everyday word: ")
-		b.WriteString(strings.Join(in.Suspect, "; "))
-		b.WriteString(". For each, claim it as that pilot only when the report plainly names a pilot there; when it is the word (a count, an action, a direction), claim that instead.\n")
-	}
-	b.WriteString(`
-Answer with JSON in exactly this shape and nothing else: {"claims":[{"span":"...","kind":"...","id":0,"name":"...","n":0}]}
-A claim reads one fragment. "span" is the fragment exactly as given. "kind" is one of: pilot, ship, system, count, direction, action, structure.
-For pilot, ship and system claims: "id" is the id of a listed entity the fragment names or plainly refers to, and "name" is that entity's name as listed. When the fragment names a pilot, ship or system the lists do not hold, set "id" to 0 and "name" to the name the fragment itself gives. Never invent an id; an id must come from the lists.
-For a count claim, "n" is the number the fragment states. For direction, action and structure claims, "name" is the reading in a word or two (for example "inbound", "landing", "anchored").
-A fragment may name the gate to a neighbouring system, exactly or in a shortened or misspelled form of that system's name: claim it as a system claim naming that neighbouring system.
-Leave out any fragment you cannot place.`)
-	return b.String()
 }
 
 // parseResidueReply reads a reply in the strict shape: unknown

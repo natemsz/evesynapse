@@ -495,12 +495,12 @@ type Application struct {
 
 	// The residue step (residue_model.go): settled reports
 	// offered for a pass over what their readings left unparsed.
-	// The channel is made on first use; the engine is the local
-	// reader, started on first use and held for the process.
+	// The channel is made on first use; the engine is the
+	// embedded pure-Go classifier (internal/inteltag).
 	residueMu     sync.Mutex
 	residueCh     chan int64
 	residueQueued map[int64]bool
-	residueEng    *llamaEngine
+	residueEng    residueEngine
 
 	// The stargate graph (intel_gangs.go): system adjacency
 	// for jump distances, loaded once from the SDE jumps and

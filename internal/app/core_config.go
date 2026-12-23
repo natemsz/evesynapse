@@ -120,9 +120,6 @@ type Config struct {
 	residueOff               bool           // RESIDUE_MODEL=off: no residue step (residue_model.go)
 	intelTaggerOff           bool           // INTEL_TAGGER=off: read intel without the classifier (intel_tagger.go)
 	intelTaggerPath          string         // INTEL_TAGGER_WEIGHTS: a model file to read with instead of the embedded one
-	residueModelPath         string         // RESIDUE_MODEL_PATH: the local reader's model file ("" = not installed, the step idles)
-	residueModelBin          string         // RESIDUE_MODEL_BIN: the local reader's runtime binary
-	residueModelAddr         string         // RESIDUE_MODEL_ADDR: where the local reader listens (loopback only)
 	adminCharIDs             map[int64]bool // EVE_ADMIN_CHARACTER_IDS (comma-separated)
 	tokenKey                 string         // TOKEN_ENCRYPTION_KEY: encrypts stored EVE tokens ("" = stored as they are)
 	tokenKeyProvider         string         // TOKEN_KEY_PROVIDER: where the token key comes from, env, http, oci or none ("" = derive: a set TOKEN_ENCRYPTION_KEY means env, none set means none)
@@ -364,10 +361,9 @@ func (c Config) ZKillAPIBaseURL() string {
 func (c Config) PilotBackfillEnabled() bool { return !c.pilotBackfillOff && c.zkillAPIBaseURL != "" }
 
 // ResidueModelEnabled reports whether the residue step runs
-// (residue_model.go): RESIDUE_MODEL=off turns it off, and with
-// no model file configured there is nothing to run, so a Config
-// not built by LoadConfig (the tests') never starts it either.
-func (c Config) ResidueModelEnabled() bool { return !c.residueOff && c.residueModelPath != "" }
+// (residue_model.go): RESIDUE_MODEL=off or INTEL_TAGGER=off turns
+// it off; otherwise it runs in-process on the embedded classifier.
+func (c Config) ResidueModelEnabled() bool { return !c.residueOff && !c.intelTaggerOff }
 
 // SDEAPIURL returns the SDE API base URL the importer reads
 // releases from, always with a trailing slash.
@@ -441,9 +437,6 @@ func LoadConfig() (Config, error) {
 		residueOff:                 strings.EqualFold(strings.TrimSpace(os.Getenv("RESIDUE_MODEL")), "off"),
 		intelTaggerOff:             strings.EqualFold(strings.TrimSpace(os.Getenv("INTEL_TAGGER")), "off"),
 		intelTaggerPath:            strings.TrimSpace(os.Getenv("INTEL_TAGGER_WEIGHTS")),
-		residueModelPath:           os.Getenv("RESIDUE_MODEL_PATH"),
-		residueModelBin:            getenvDefault("RESIDUE_MODEL_BIN", "llama-server"),
-		residueModelAddr:           getenvDefault("RESIDUE_MODEL_ADDR", "127.0.0.1:18099"),
 		adminCharIDs:               parseAdminCharIDs(os.Getenv("EVE_ADMIN_CHARACTER_IDS")),
 		tokenKey:                   os.Getenv("TOKEN_ENCRYPTION_KEY"),
 		tokenKeyProvider:           os.Getenv("TOKEN_KEY_PROVIDER"),

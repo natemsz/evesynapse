@@ -4,10 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -18,13 +14,13 @@ import (
 
 // fakeResidueEngine counts its calls and answers a canned
 // reply: the residue step's engine seat (residue_model.go),
-// filled by a fixture so the tests never touch a real runtime.
+// filled by a fixture so the tests never depend on model output.
 type fakeResidueEngine struct {
 	calls int
 	reply string
 }
 
-func (f *fakeResidueEngine) Complete(context.Context, string) (string, error) {
+func (f *fakeResidueEngine) Read(context.Context, residueInput) (string, error) {
 	f.calls++
 	return f.reply, nil
 }
@@ -193,7 +189,6 @@ func TestResidueBacklogSweep(t *testing.T) {
 	app, _, q := buildCorpTestApp(t, nil)
 	ctx := context.Background()
 	cid, userID := residueTestChannel(t, q)
-	app.cfg.residueModelPath = "fixture.gguf" // the step stands enabled
 
 	withResidue := intelanalyze.Analysis{Kind: intelanalyze.KindSighting,
 		Pilots:  []intelanalyze.Pilot{{ID: 91000301, Name: "Hostile One"}},
@@ -249,16 +244,16 @@ func TestResidueBacklogSweep(t *testing.T) {
 	}
 }
 
-// TestResidueSweepInertWhenDisabled: with no local reader
-// configured the step stays exactly as inert as the settle path
-// leaves it: offers queue nothing and the worker idles out at
-// once instead of sweeping.
+// TestResidueSweepInertWhenDisabled: with RESIDUE_MODEL=off the
+// step stays inert: offers queue nothing and the worker idles out
+// at once instead of sweeping.
 func TestResidueSweepInertWhenDisabled(t *testing.T) {
 	app, _, q := buildCorpTestApp(t, nil)
+	app.cfg.residueOff = true
 	ctx := context.Background()
 	cid, userID := residueTestChannel(t, q)
 	if app.cfg.ResidueModelEnabled() {
-		t.Fatal("the fixture app stands enabled; the disabled case is not under test")
+		t.Fatal("RESIDUE_MODEL=off still enabled the step")
 	}
 	id := seedResidueReport(t, q, cid, userID, intelanalyze.Analysis{Kind: intelanalyze.KindSighting,
 		Residue: []string{"leftover words the reading could not place"}})
@@ -279,141 +274,39 @@ func TestResidueSweepInertWhenDisabled(t *testing.T) {
 	}
 }
 
-// The stub reader the lifetime test runs: a python script
-// answering the health check and one canned completion, close
-// enough to the real runtime's shape for the engine to hold
-// it to the same contract.
-const stubReaderPy = `
-import sys, json
-from http.server import BaseHTTPRequestHandler, HTTPServer
-
-port = 18099
-args = sys.argv[1:]
-if "--port" in args:
-    port = int(args[args.index("--port") + 1])
-
-class H(BaseHTTPRequestHandler):
-    def do_GET(self):
-        if self.path == "/health":
-            body, code = b'{"status":"ok"}', 200
-        else:
-            body, code = b'{}', 404
-        self.send_response(code)
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-
-    def do_POST(self):
-        n = int(self.headers.get("Content-Length") or 0)
-        if n:
-            self.rfile.read(n)
-        body = json.dumps({"choices": [{"message": {"content": "{\"claims\":[]}"}}]}).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-
-    def log_message(self, *a):
-        pass
-
-HTTPServer(("127.0.0.1", port), H).serve_forever()
-`
-
-// The reader's server is bound to the worker's life, never to
-// a pass: a pass's context ending leaves it up and a later
-// pass still completes against it, a server killed out from
-// under the engine is replaced by the next pass, and the
-// worker's context ending takes the server down with it.
-func TestResidueServerOutlivesPassContext(t *testing.T) {
-	if _, err := exec.LookPath("python3"); err != nil {
-		t.Skip("python3 not available for the stub reader")
+// TestStudentResidueEngineResolvesTypoGate verifies the embedded
+// pure-Go distilled student fills residueEngine in-process and
+// resolves a misspelled neighbour gate into a valid JSON reply.
+func TestStudentResidueEngineResolvesTypoGate(t *testing.T) {
+	app := &Application{}
+	eng := app.residueEngine(context.Background())
+	in := residueInput{
+		ReportID:   1,
+		SystemID:   30002537,
+		Systems:    []residueEntity{{ID: 30002537, Name: "Auga"}},
+		Neighbours: []residueEntity{{ID: 30002538, Name: "Amamake"}, {ID: 30002539, Name: "Dal"}},
+		Spans:      []string{"amamke gate"},
 	}
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "stub_reader.py"), []byte(stubReaderPy), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	stub := filepath.Join(dir, "stub_reader.sh")
-	script := "#!/bin/sh\nexec python3 \"$(dirname \"$0\")/stub_reader.py\" \"$@\"\n"
-	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	model := filepath.Join(dir, "model.gguf")
-	if err := os.WriteFile(model, []byte("stub"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	raw, err := eng.Read(context.Background(), in)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("studentResidueEngine.Read: %v", err)
 	}
-	addr := ln.Addr().String()
-	ln.Close()
-
-	serveCtx, stopServe := context.WithCancel(context.Background())
-	defer stopServe()
-	eng := newLlamaEngine(Config{
-		residueModelBin: stub, residueModelPath: model, residueModelAddr: addr,
-	}, serveCtx)
-
-	// The first pass runs under its own deadline context, and
-	// that context ends with the pass.
-	pass1, cancel1 := context.WithTimeout(context.Background(), 30*time.Second)
-	if _, err := eng.Complete(pass1, "prompt"); err != nil {
-		cancel1()
-		t.Fatalf("first pass: %v", err)
-	}
-	cancel1()
-
-	// The server is still up: a later pass completes.
-	pass2, cancel2 := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel2()
-	if _, err := eng.Complete(pass2, "prompt"); err != nil {
-		t.Fatalf("pass after the first pass's context ended: %v", err)
-	}
-
-	// Kill the server out from under the engine: the next
-	// pass finds it dead and completes against a fresh one.
-	eng.mu.Lock()
-	proc := eng.cmd.Process
-	eng.mu.Unlock()
-	if err := proc.Kill(); err != nil {
-		t.Fatalf("kill the stub server: %v", err)
-	}
-	deadline := time.Now().Add(20 * time.Second)
-	for {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		_, err := eng.Complete(ctx, "prompt")
-		cancel()
-		if err == nil {
-			break
+	notes := validateResidueReply(in, raw)
+	found := false
+	for _, n := range notes {
+		if n.Kind == "system" && !n.Unconfirmed && n.EntityID == 30002538 && n.EntityName == "Amamake" {
+			found = true
 		}
-		if time.Now().After(deadline) {
-			t.Fatalf("the engine did not recover after its server was killed: %v", err)
-		}
-		time.Sleep(100 * time.Millisecond)
 	}
-
-	// The worker's context ending takes the server down:
-	// nothing is left listening on its port.
-	stopServe()
-	deadline = time.Now().Add(10 * time.Second)
-	for {
-		conn, err := net.DialTimeout("tcp", addr, 200*time.Millisecond)
-		if err != nil {
-			break
-		}
-		conn.Close()
-		if time.Now().After(deadline) {
-			t.Fatal("the server is still up after the worker's context ended")
-		}
-		time.Sleep(100 * time.Millisecond)
+	if !found {
+		t.Fatalf("expected validated Amamake gate note, got notes=%+v raw=%s", notes, raw)
 	}
 }
 
 // failResidueEngine always fails its pass.
 type failResidueEngine struct{ calls int }
 
-func (f *failResidueEngine) Complete(context.Context, string) (string, error) {
+func (f *failResidueEngine) Read(context.Context, residueInput) (string, error) {
 	f.calls++
 	return "", errors.New("reader timed out")
 }
@@ -507,26 +400,6 @@ func TestResidueIdenticalTextNotReRead(t *testing.T) {
 	row := residueAttemptRow(t, q, second)
 	if !strings.Contains(row.DeadReason, "identical report text") {
 		t.Fatalf("duplicate dead reason: %q, want the identical-text reason", row.DeadReason)
-	}
-}
-
-// TestBoundedStderrKeepsTail: the child's stderr capture is
-// bounded and keeps the most recent bytes.
-func TestBoundedStderrKeepsTail(t *testing.T) {
-	b := &boundedStderr{}
-	for i := 0; i < residueStderrCap; i += 1024 {
-		if _, err := b.Write(make([]byte, 1024)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := b.Write([]byte("final words")); err != nil {
-		t.Fatal(err)
-	}
-	if got := len([]byte(b.String())); got > residueStderrCap {
-		t.Fatalf("captured stderr is %d bytes, cap is %d", got, residueStderrCap)
-	}
-	if !strings.HasSuffix(b.String(), "final words") {
-		t.Fatalf("captured stderr lost its tail")
 	}
 }
 

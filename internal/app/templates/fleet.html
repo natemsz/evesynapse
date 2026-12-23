@@ -46,7 +46,7 @@
 {{with .LiveView}}
 {{if .Summary}}
 <section class="l-panel" aria-labelledby="fl-structure-title">
-  <div class="fl-panel-head">
+  <div class="l-panel-head">
     <h2 id="fl-structure-title">The fleet by ship class</h2>
     <a class="btn btn-quiet" href="/fleets/{{.ID}}/composition">See all {{.Comp.Pilots}} pilots</a>
   </div>
@@ -63,7 +63,7 @@
 
 {{if .Totals}}
 <section class="l-panel" aria-labelledby="fl-totals-title">
-  <div class="fl-panel-head">
+  <div class="l-panel-head">
     <h2 id="fl-totals-title">Fleet totals</h2>
     {{if .ReportURL}}<a class="btn btn-quiet" href="{{.ReportURL}}">Open the battle report</a>{{end}}
   </div>
@@ -159,7 +159,7 @@
   {{with .Title}}<h3>{{.}}</h3>{{end}}
   <div class="tw">
   <table>
-    <thead><tr><th>Pilot</th><th>Ship</th><th>Role</th><th>Note</th>{{if $op.ShowWhere}}<th>Now</th>{{end}}{{if $op.CanPlan}}<th class="opt">Co-FC</th>{{end}}</tr></thead>
+    <thead><tr><th>Pilot</th><th>Ship</th><th>Role</th><th>Note</th>{{if $op.ShowWhere}}<th>Now</th>{{end}}{{if $op.CanPlan}}<th data-col="extra">Co-FC</th>{{end}}</tr></thead>
     <tbody>
     {{range .Rows}}
       <tr><td>{{charLink $.ViewerChars .CharacterID .Name}}</td><td>{{.Ship}}</td><td>{{.Role}}</td><td>{{.Note}}</td>{{if $op.ShowWhere}}<td>{{if or .NowSystem .NowShip}}<span class="fl-where">{{if .NowShipID}}<img src="{{typeRender .NowShipID 64}}" width="20" height="20" alt="" loading="lazy">{{end}}<span>{{.NowShip}}{{if and .NowShip .NowSystem}} in {{end}}{{.NowSystem}}{{with .NowAge}} <small>{{.}}</small>{{end}}</span></span>{{else}}<span class="fl-zero">Not read yet</span>{{end}}</td>{{end}}{{if $op.CanPlan}}<td>{{if .CanCommand}}<form method="post" action="/fleets/{{$op.ID}}/commanders" class="fl-inline"><input type="hidden" name="character" value="{{.CharacterID}}"><input type="hidden" name="do" value="add"><button type="submit" class="btn btn-quiet">Make co-FC</button></form>{{end}}</td>{{end}}</tr>

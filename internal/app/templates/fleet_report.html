@@ -281,7 +281,7 @@
   {{if .Kills}}
   <div class="tw">
   <table>
-    <thead><tr><th class="num">At</th><th class="card-title">Ship</th><th>Pilot</th><th>Result</th><th class="num">Value</th><th>Top damage</th><th class="num opt">On the mail</th><th><span class="visually-hidden">Open</span></th></tr></thead>
+    <thead><tr><th class="num">At</th><th data-col="title">Ship</th><th>Pilot</th><th>Result</th><th class="num">Value</th><th>Top damage</th><th class="num" data-col="extra">On the mail</th><th><span class="visually-hidden">Open</span></th></tr></thead>
     <tbody>
     {{range .Kills}}<tr class="{{if .Loss}}yours fl-mail-loss{{else}}fl-mail-kill{{end}}">
       <td class="num">{{.At}}</td>
@@ -290,7 +290,7 @@
       <td>{{if .Loss}}<span class="badge loss">Loss</span>{{else}}<span class="badge kill">Kill</span>{{end}}</td>
       <td class="num">{{.Value}}</td>
       <td>{{.Top}}</td>
-      <td class="num opt">{{.Hands}}</td>
+      <td class="num" data-col="extra">{{.Hands}}</td>
       <td class="fl-x-actions"><a href="{{.Moment}}" data-moment="{{.Fragment}}">Open</a>{{with .Href}} <a href="{{.}}">Killboard</a>{{end}}</td>
     </tr>{{end}}
     </tbody>
@@ -463,7 +463,7 @@
 {{define "fl-weapons"}}
 <div class="tw">
 <table class="bt-wtable">
-  <thead><tr><th class="card-title">Weapon</th><th>Used by</th><th class="num">Shots</th><th class="num">Damage</th><th class="bt-q-h">Hit quality</th><th class="num">Solid hits</th></tr></thead>
+  <thead><tr><th data-col="title">Weapon</th><th>Used by</th><th class="num">Shots</th><th class="num">Damage</th><th class="bt-q-h">Hit quality</th><th class="num">Solid hits</th></tr></thead>
   <tbody>{{range .Top}}{{template "fl-weapon-row" .}}{{end}}</tbody>
   {{if .More}}<tbody id="{{.ID}}" data-wmore>{{range .More}}{{template "fl-weapon-row" .}}{{end}}</tbody>{{end}}
 </table>
@@ -504,7 +504,7 @@
 {{define "fl-mweapons"}}
 <div class="tw">
 <table class="bt-wtable">
-  <thead><tr><th class="card-title">Weapon</th><th>Used by</th><th class="num">Damage on killmails</th></tr></thead>
+  <thead><tr><th data-col="title">Weapon</th><th>Used by</th><th class="num">Damage on killmails</th></tr></thead>
   <tbody>{{range .Top}}{{template "fl-mweapon-row" .}}{{end}}</tbody>
   {{if .More}}<tbody id="{{.ID}}" data-wmore>{{range .More}}{{template "fl-mweapon-row" .}}{{end}}</tbody>{{end}}
 </table>

@@ -45,17 +45,17 @@
     <section role="tabpanel" id="co-sell" aria-labelledby="co-sell-tab" class="fo-panel">
       <h3 class="fo-h">Sell orders</h3>
       {{if .Sells}}<div class="tw">
-<table class="fo-table co-otable l-cards">
-  <thead><tr><th class="card-title">Item</th><th class="mt-num">Price</th><th class="opt">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
+<table class="fo-table co-otable" data-narrow="cards">
+  <thead><tr><th data-col="title">Item</th><th class="mt-num">Price</th><th data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
   <tbody>
   {{range .SellRows}}
     <tr class="co-orow{{if .Bad}} order-beaten{{end}}" data-search="{{.Item}} {{.Location.Name}} {{.Region}} {{.IssuedBy}}">
       <td><span class="fo-item"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg">{{itemLink .TypeID .Item}}</span></td>
       <td class="mt-num">{{sparkFigFallback .Price .Spark}}</td>
-      <td class="fo-trend opt">{{.Line}}</td>
+      <td class="fo-trend" data-col="extra">{{.Line}}</td>
       <td>{{if .Status}}<span class="fo-pill {{.Tone}}">{{.Status}}</span>{{end}}</td>
       <td>{{if .Heat}}<span class="fo-heat {{.HeatTone}}" title="{{.HeatNote}}">{{.Heat}}</span>{{end}}</td>
-      <td class="mt-num"><span class="fo-vol">{{.Volume}}</span><svg class="l-meter fo-meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.LeftPct}}" height="4"/></svg></td>
+      <td class="mt-num"><span class="fo-vol">{{.Volume}}</span>{{template "meter" .LeftPct}}</td>
       <td>{{placeLink .Location}}<small class="fo-sub">{{.Region}}</small></td>
       <td><span class="fo-when" title="{{.Expires}}">{{if .Left}}{{.Left}}{{else}}{{.Expires}}{{end}}</span>{{if .ExpiresOn}}<small class="fo-sub">{{.ExpiresOn}}</small>{{end}}</td>
       <td>{{charLink $.ViewerChars .IssuedByID .IssuedBy}}</td>
@@ -68,17 +68,17 @@
     <section role="tabpanel" id="co-buy" aria-labelledby="co-buy-tab" class="fo-panel">
       <h3 class="fo-h">Buy orders</h3>
       {{if .Buys}}<div class="tw">
-<table class="fo-table co-otable l-cards">
-  <thead><tr><th class="card-title">Item</th><th class="mt-num">Price</th><th class="opt">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
+<table class="fo-table co-otable" data-narrow="cards">
+  <thead><tr><th data-col="title">Item</th><th class="mt-num">Price</th><th data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
   <tbody>
   {{range .BuyRows}}
     <tr class="co-orow{{if .Bad}} order-beaten{{end}}" data-search="{{.Item}} {{.Location.Name}} {{.Region}} {{.IssuedBy}}">
       <td><span class="fo-item"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg">{{itemLink .TypeID .Item}}</span></td>
       <td class="mt-num">{{sparkFigFallback .Price .Spark}}</td>
-      <td class="fo-trend opt">{{.Line}}</td>
+      <td class="fo-trend" data-col="extra">{{.Line}}</td>
       <td>{{if .Status}}<span class="fo-pill {{.Tone}}">{{.Status}}</span>{{end}}</td>
       <td>{{if .Heat}}<span class="fo-heat {{.HeatTone}}" title="{{.HeatNote}}">{{.Heat}}</span>{{end}}</td>
-      <td class="mt-num"><span class="fo-vol">{{.Volume}}</span><svg class="l-meter fo-meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.LeftPct}}" height="4"/></svg></td>
+      <td class="mt-num"><span class="fo-vol">{{.Volume}}</span>{{template "meter" .LeftPct}}</td>
       <td>{{placeLink .Location}}<small class="fo-sub">{{.Region}}</small></td>
       <td><span class="fo-when" title="{{.Expires}}">{{if .Left}}{{.Left}}{{else}}{{.Expires}}{{end}}</span>{{if .ExpiresOn}}<small class="fo-sub">{{.ExpiresOn}}</small>{{end}}</td>
       <td>{{charLink $.ViewerChars .IssuedByID .IssuedBy}}</td>

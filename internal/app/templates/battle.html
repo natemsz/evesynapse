@@ -171,7 +171,7 @@
     {{if .Kills}}
     <div class="tw">
     <table>
-      <thead><tr><th>At</th><th class="card-title">Ship</th><th>Pilot</th><th>Result</th><th class="num">Value</th><th class="num">Your damage</th><th class="num opt">Your share</th><th class="num opt">Time to kill</th></tr></thead>
+      <thead><tr><th>At</th><th data-col="title">Ship</th><th>Pilot</th><th>Result</th><th class="num">Value</th><th class="num">Your damage</th><th class="num" data-col="extra">Your share</th><th class="num" data-col="extra">Time to kill</th></tr></thead>
       <tbody>
       {{range .Kills}}<tr{{if .Loss}} class="yours"{{end}}>
         <td class="num">{{.At}}</td>
@@ -280,7 +280,7 @@
 {{define "bt-weapons"}}
 <div class="tw">
 <table class="bt-wtable">
-  <thead><tr><th class="card-title">Weapon</th><th>Used on</th><th class="num">Shots</th><th class="num">Damage</th><th class="bt-q-h">Hit quality</th><th class="num">Solid hits</th></tr></thead>
+  <thead><tr><th data-col="title">Weapon</th><th>Used on</th><th class="num">Shots</th><th class="num">Damage</th><th class="bt-q-h">Hit quality</th><th class="num">Solid hits</th></tr></thead>
   <tbody>{{range .Top}}{{template "bt-weapon-row" .}}{{end}}</tbody>
   {{if .More}}<tbody id="{{.ID}}" data-wmore>{{range .More}}{{template "bt-weapon-row" .}}{{end}}</tbody>{{end}}
 </table>

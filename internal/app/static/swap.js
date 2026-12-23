@@ -858,7 +858,7 @@
     ]);
   }
 
-  // Captures a clicked table row's viewport offset and cards-on state
+  // Captures a clicked table row's viewport offset and is-narrow state
   // before a same-page swap so that if opening an inspector squeezes
   // the table between horizontal and card layout, the selected row
   // stays at the same spot on screen.
@@ -871,7 +871,7 @@
     return {
       href: a.getAttribute("href") || "",
       top: row.getBoundingClientRect().top,
-      cardsOn: tbl.classList.contains("cards-on")
+      narrow: tbl.classList.contains("is-narrow")
     };
   }
 
@@ -899,7 +899,7 @@
   }
 
   // Re-applies numeric scroll restoration after content-ready runs
-  // (e.g. after layoutTableCards restores .cards-on document height).
+  // (e.g. after layoutTableCards restores .is-narrow document height).
   function restoreAfterReady(push, anchor) {
     if (typeof push === "string" && push.indexOf("target:") === 0) {
       scrollToTarget(push.slice(7));
@@ -917,7 +917,7 @@
       }
       var row = match && typeof match.closest === "function" ? match.closest("tr") : null;
       var tbl = match && typeof match.closest === "function" ? match.closest("table") : null;
-      if (row && tbl && tbl.classList && tbl.classList.contains("cards-on") !== anchor.cardsOn &&
+      if (row && tbl && tbl.classList && tbl.classList.contains("is-narrow") !== anchor.narrow &&
           typeof row.getBoundingClientRect === "function") {
         var delta = row.getBoundingClientRect().top - anchor.top;
         window.scrollTo(0, Math.max(0, (window.scrollY || 0) + delta));

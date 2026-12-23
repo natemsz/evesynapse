@@ -132,7 +132,7 @@
   <div class="cd-card-head"><h3 id="ai-listings-h">Listings</h3>{{if .Listings}}<span class="cd-card-id">{{len .Listings}} {{if eq (len .Listings) 1}}contract{{else}}contracts{{end}}</span>{{end}}</div>
   {{if .Listings}}
   <table class="ai-ltable">
-    <thead><tr><th>Listed</th><th class="card-figure">Price</th><th>Status</th><th>Region</th><th class="opt">Type</th><th class="opt">Contract</th></tr></thead>
+    <thead><tr><th>Listed</th><th data-col="figure">Price</th><th>Status</th><th>Region</th><th data-col="extra">Type</th><th data-col="extra">Contract</th></tr></thead>
     <tbody>
     {{range .Listings}}<tr{{if .Open}} class="yours"{{end}}>
       <td>{{.Listed}}</td>

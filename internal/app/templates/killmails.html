@@ -70,8 +70,8 @@
     <div class="fchips km-chips" role="group" aria-label="Show">{{range .Filters}}<a class="fchip{{if .On}} on{{end}}" href="{{.Href}}">{{.Label}} {{.Count}}</a>{{end}}{{if .Filtered}}<a class="fchip km-clear" href="{{.ClearHref}}">Clear filters</a>{{end}}</div>
     {{if .Rows}}
     <div class="tw">
-    <table class="km-table l-cards" id="km-table">
-      <thead><tr><th>Time</th><th>System</th><th>Result</th><th>Victim</th><th class="card-title">Ship</th><th>Final blow</th><th>Involved</th><th>Est. value</th><th class="opt"></th></tr></thead>
+    <table class="km-table" data-narrow="cards" id="km-table">
+      <thead><tr><th>Time</th><th>System</th><th>Result</th><th>Victim</th><th data-col="title">Ship</th><th>Final blow</th><th>Involved</th><th>Est. value</th><th data-col="extra"></th></tr></thead>
       <tbody>
       {{range .Rows}}
         <tr class="km-row{{if .Loss}} km-loss{{else if not .Warming}} km-kill{{end}}{{if .On}} on{{end}}" data-search="{{.Victim}} {{.Ship}} {{.System.Name}} {{.FinalBlow}}">

@@ -3,12 +3,8 @@
    chart fills included, so the page follows the account's
    color scheme like the rest of the site. */
 
-/* Real spacing between the page's containers; cards never sit
-   flush against each other. */
-.page-body > :is(.card, .l-panel) { margin-bottom: 1rem; }
-.an-grid2 { margin-bottom: 1rem; }
-
 .an-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: .7rem; margin-bottom: 1rem; }
+.admin-live > .an-kpis { margin-bottom: 0; }
 /* The ESI tab's per-family tiles: a family's tile is wide
    enough for its tallies on one line, and its meter sits
    under them at the tile's full width. */

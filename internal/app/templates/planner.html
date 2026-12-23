@@ -173,7 +173,7 @@
     </div>
   </div>
   <div id="plan-tab-tree" role="tabpanel">
-    <div class="plan-treecols"><div id="plan-map">{{if .ChainMap}}{{template "chain-map" .ChainMap}}{{else}}<p><small>Loading the decision map…</small></p>{{end}}</div><aside class="plan-insp" id="plan-insp-sheet" data-sheet data-sheet-title="Node inspector"><div id="plan-inspector" aria-live="polite"></div></aside></div>
+    <div class="plan-treecols"><div id="plan-map">{{if .ChainMap}}{{template "chain-map" .ChainMap}}{{else}}<p><small>Loading the decision map…</small></p>{{end}}</div><aside class="plan-insp" id="plan-insp-sheet" data-narrow="sheet" data-sheet-title="Node inspector"><div id="plan-inspector" aria-live="polite"></div></aside></div>
     <p class="field-hint plan-nodehint">Double-click to expand/collapse a node</p>
   </div>
   <div id="plan-tab-time" role="tabpanel" hidden><div id="plan-gantt"><p><small>Loading the schedule…</small></p></div></div>

@@ -3,7 +3,6 @@
    A fleet is read by its start, so the EVE-time clock leads every row. */
 
 .fl-page { --l-side: 22rem; display: flex; flex-direction: column; gap: var(--space-4); }
-.fl-page .l-panel { margin: 0; }
 .fl-page .l-panel > h2 { margin: 0 0 var(--space-3); }
 .fl-page .l-panel > h3 { margin: var(--space-4) 0 var(--space-2); }
 .fl-page .l-panel > h2 small { display: inline; margin-inline-start: 0.35em; }
@@ -79,7 +78,6 @@
 .fl-now-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 .fl-page .fl-now-head h2 { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0; }
 .fl-now-head .btn { margin-inline-start: auto; }
-.fl-now .l-tiles { margin: 0; }
 .fl-now .fl-legend { margin-top: 0; }
 .fl-you { margin: 0; color: var(--text); }
 .fl-gaps { margin: 0; overflow-wrap: anywhere; }
@@ -92,8 +90,6 @@
 .fl-facts-wide { grid-column: 1 / -1; }
 .fl-fits { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0; padding: 0; list-style: none; }
 .fl-fits small { color: var(--muted); font-size: var(--fs-xs); }
-.fl-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
-.fl-page .fl-panel-head h2 { margin: 0; }
 .fl-logs-who { margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--fs-xs); }
 
 /* A fleet's fights, each a way into its report */
@@ -153,11 +149,10 @@
    heading, the chips, and the list as cards that fill the width, a
    heading per group. A fleet of two hundred in one squad reads as a few
    columns of cards, not one long column. */
-.fl-pilotpanel .fl-panel-head .l-seg { margin: 0; }
 .fl-chipbar { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
 .fl-chiprow { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); }
 .fl-chiprow > .field-label { flex: none; min-width: 5.5rem; margin: 0; }
-.fl-chiprow .l-cluster { gap: var(--space-1); }
+.fl-chiprow .l-cluster { --l-gap: var(--space-1); }
 .fl-chiprow .chip { text-decoration: none; white-space: nowrap; }
 .fl-chiprow .chip small { color: var(--muted); }
 .fl-shipchip { display: inline-flex; align-items: center; gap: 0.35em; }
@@ -198,7 +193,6 @@
 .fl-owner .field { flex: 1 1 16rem; min-width: 0; }
 .fl-form { display: flex; flex-direction: column; gap: var(--space-4); }
 .fl-form fieldset { min-width: 0; }
-.fl-form fieldset.l-panel { border: 1px solid var(--hairline); }
 .fl-form fieldset.l-panel > legend { float: inline-start; width: 100%; padding: 0; margin: 0 0 var(--space-3); }
 .fl-form fieldset.l-panel > legend h2 { margin: 0; }
 .fl-form fieldset.l-panel > legend + * { clear: both; }
@@ -308,10 +302,10 @@
 
 /* The fleet report */
 .fl-report { --fl-out: var(--gold); --fl-in: var(--danger); --fl-rep: var(--kept); }
-.fl-tone-kill .l-stat-value { color: var(--kept); }
-.fl-tone-loss .l-stat-value { color: var(--danger); }
-.fl-tone-out .l-stat-value { color: var(--fl-out); }
-.fl-tone-in .l-stat-value { color: var(--fl-in); }
+.fl-tone-kill { --l-stat-color: var(--kept); }
+.fl-tone-loss { --l-stat-color: var(--danger); }
+.fl-tone-out { --l-stat-color: var(--fl-out); }
+.fl-tone-in { --l-stat-color: var(--fl-in); }
 .fl-report tr.fl-mail-kill > :first-child { box-shadow: inset 3px 0 0 var(--kept); }
 .fl-report tr.fl-mail-loss > :first-child { box-shadow: inset 3px 0 0 var(--danger); }
 .fl-cover h2 small { color: var(--muted); }

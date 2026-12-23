@@ -642,7 +642,7 @@ test("a same-page keep swap restores scroll after content-ready runs", async fun
   };
   env.win.scrollY = 1400;
   // Simulate a browser clamping scrollY to 0 while the newly swapped
-  // table lacks .cards-on, then expanding height during content-ready.
+  // table lacks .is-narrow, then expanding height during content-ready.
   let expanded = false;
   env.win.scrollTo = function (x, y) {
     env.scrolls.push([x, y]);

@@ -1,0 +1,111 @@
+package uikit
+
+import "evesynapse/internal/app/module"
+
+// dataPieces show facts and figures.
+var dataPieces = []Piece{
+	{
+		ID: "stats", Name: "Stats", Group: Data,
+		Says: "A row of headline figures, each with a label and a short line under it.",
+		Owns: []string{"l-tiles", "l-tiles--cards", "l-tiles--strip", "l-tiles--fit", "l-stat", "l-stat-value", "l-stat-sub"},
+		Narrow: []Form{
+			{"", "Two to a row. With an odd number, the first one takes the whole row."},
+			{"figures", "Two to a row, and only the figures: the lines under them go, so the work below starts higher."},
+		},
+		Marks: []Mark{
+			{".l-tiles--cards", "on the row: for taller cards that hold several lines, which stay one to a row until a pair fits"},
+			{".l-tiles--strip", "on the row: joins the stats into one low strip, for a summary above the work"},
+			{".l-tiles--fit", "on the row: as many to a row as the row itself has room for. Use it inside a panel or a side pane. --l-tile is the narrowest one may be"},
+			{".warn", "on a stat: the figure in the warning color (.hot for bad, .ok for good)"},
+			{".pos, .neg", "on a figure or its line: good news in green, bad news in red, in the reader's own colors"},
+			{".keep", "on a line under a figure: it stays when the others go"},
+			{".on", "on a stat that is a link: this filter is in force"},
+			{".l-stat-value.text", "the figure is words, so it may wrap"},
+			{"--l-stat-color", "on a stat: a color that means something on that page, such as a side in a battle"},
+			{"--fs-stat", "on the row or a stat: the largest step of the type scale a figure may reach. --l-stat-fit is how fast it grows with its tile, 9cqw unless you set it"},
+		},
+	},
+	{
+		ID: "table", Name: "Table", Group: Data,
+		Says: "Rows of data under a header row. It stays a table for as long as its columns fit, and people can sort it by any header.",
+		Narrow: []Form{
+			{"list", "Each row becomes a title with its facts under it, each with its label. A figure gets a line of its own."},
+			{"cards", "Each row becomes a framed card with its facts in boxes, two across."},
+			{"rows", "Each row becomes two or three short lines without labels. Use it for a long list people scan."},
+			{"strip", "Each row becomes a title with its facts in one line under it. Use it for up to four short figures."},
+			{"scroll", "It stays a table and scrolls sideways in its own box. Use it only when people compare across columns, such as an order book."},
+		},
+		Marks: []Mark{
+			{`data-col="title"`, "on a header cell: this column names the row. Without it, the first column does"},
+			{`data-col="figure"`, "on a header cell: this column is the headline figure, on the title's line at the right edge"},
+			{`data-col="extra"`, "on a header cell: this column is left out when there is no room"},
+			{".num", "on a header cell and its cells: figures, aligned right"},
+			{".pos, .neg", "on a cell: good news in green, bad news in red, in the reader's own colors"},
+			{".narrow-only", "on text in a cell: it shows only when the table is not a table, such as a unit the header gave"},
+			{".yours", "on a row: it is highlighted"},
+			{"data-row-sel", "on a row, with data-sel naming the address of a link in it: the whole row can be clicked"},
+			{"data-sort", "on a cell: the plain value to sort by"},
+			{"data-nosort", "on the table: people cannot sort it"},
+			{"--row-edge", "on a row, with --row-edge-w: a colored edge"},
+		},
+	},
+	{
+		ID: "words", Name: "Words and figures", Group: Data,
+		Says: "The small parts a block is written with: a picture, a label, a figure and the line under it.",
+		Owns: []string{"l-pic", "l-label", "l-fig", "l-sub", "l-dim"},
+		Narrow: []Form{
+			{"", "Labels and figures stay on one line, and the line under them wraps."},
+		},
+		Marks: []Mark{
+			{".l-pic", "an item's or a pilot's picture on its own ground. --l-pic, on it or around it, is its size"},
+			{".l-label", "names a figure or a group"},
+			{".l-fig", "a figure on its own. .pos and .neg color it, --l-fig-color gives it another color, and --fs-fig around it is its step of the type scale"},
+			{".l-sub", "the small line under a name or a figure"},
+			{".l-dim", "quieter text in a line"},
+		},
+	},
+	{
+		ID: "facts", Name: "Facts", Group: Data,
+		Says: "Names and values, one pair to a line: a table with a th and a td in each row and no header row.",
+		Narrow: []Form{
+			{"", "Long values wrap in their own column."},
+		},
+	},
+	{
+		ID: "meter", Name: "Meter", Group: Data,
+		Says: "A thin bar that shows how much of something is used. It goes with the figure it draws, which is what a screen reader reads.",
+		Owns: []string{"l-meter", "l-metered", "l-metered--end"},
+		Narrow: []Form{
+			{"", "The bar moves under its figure when there is no room beside it. It hides in a table's strip form."},
+		},
+		Marks: []Mark{
+			{`{{template "meter" .Pct}}`, "draws the bar, filled from 0 to 100 percent"},
+			{".l-metered", "around a figure and its bar: puts them on one line"},
+			{".l-metered--end", "on the same: the figure sits at the right edge"},
+			{".full", "on the bar: at its limit, in the warning color"},
+			{"--l-meter", "on the bar or anything around it: the bar's width. --l-meter-h is its height, --l-meter-gap the space above it"},
+			{"--l-meter-fill", "the same way: the bar's color"},
+			{"--l-meter-figure", "around a list of them: one width for every figure, so the bars line up"},
+		},
+	},
+	{
+		ID: "pager", Name: "Pager", Group: Data,
+		Says: "First, previous, next and last page. Build it with module.BuildPageNav. It draws nothing when there is only one page.",
+		Owns: []string{"l-pager", "l-pager-btn", "l-pager-pos"},
+		Narrow: []Form{
+			{"", "It stays on one line."},
+		},
+		Data: &module.PageNav{Page: 3, Pages: 12, Total: 590, FirstHref: "#1", PrevHref: "#2", NextHref: "#4", LastHref: "#12"},
+	},
+	{
+		ID: "local-time", Name: "Local time", Group: Data,
+		Says: "The reader's own time next to an EVE time. The browser fills it in, and it stays hidden without JavaScript.",
+		Owns: []string{"l-local"},
+		Narrow: []Form{
+			{"", "It wraps with the text around it."},
+		},
+		Marks: []Mark{
+			{"data-local-time", "the moment, as 2026-12-22T19:00:00Z"},
+		},
+	},
+}

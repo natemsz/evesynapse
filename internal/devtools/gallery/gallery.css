@@ -1,0 +1,26 @@
+/* The gallery's own few rules. Everything else on it is the kit. */
+/* No sidebar and no top bar here, so main takes the whole page. */
+body:is(.kit, .kit-stage) > main { grid-column: 1 / -1; width: 100%; box-sizing: border-box; }
+body:is(.kit, .kit-stage) { padding-top: 0; }
+.kit-stage #main-content { --l-top: 0px; padding-block: var(--space-2); }
+.kit #main-content { box-sizing: border-box; width: 100%; max-width: 90rem; margin-inline: auto; padding: var(--space-4); }
+.kit-says { white-space: normal; color: var(--muted); }
+.kit-frames { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-4); }
+.kit-frame { min-width: 0; max-width: 100%; margin: 0; }
+.kit-frame figcaption { margin-bottom: var(--space-1); color: var(--muted); font-size: var(--fs-sm); }
+.kit-hold { overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-md); }
+.kit-hold iframe { display: block; border: 0; transform-origin: 0 0; }
+.kit-source { margin: 0; overflow-x: auto; font-size: var(--fs-sm); white-space: pre; }
+.kit-marks { display: grid; gap: var(--space-1) var(--space-4); margin: 0; }
+.kit-marks dd { margin: 0 0 var(--space-2); color: var(--muted); }
+.kit-marks code { white-space: normal; overflow-wrap: anywhere; }
+.kit-results { margin: 0; padding-left: 1.5rem; }
+.kit-results li { padding-block: var(--space-1); }
+.kit-results li.bad { color: var(--v-bad, #e5533d); }
+.kit-results li.good > span { color: var(--kept); }
+/* The frames being measured: laid out for real, out of sight. */
+.kit-lab { height: 0; overflow: hidden; }
+.kit-lab iframe { display: block; height: 800px; border: 0; }
+@container page (min-width: 46rem) {
+  .kit-marks { grid-template-columns: minmax(12rem, auto) minmax(0, 1fr); }
+}

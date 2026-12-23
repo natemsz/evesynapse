@@ -200,7 +200,7 @@ func TestContractSearchStructure(t *testing.T) {
 	// sort links.
 	_, plain := getAnon(t, app, "/contracts/search/")
 	mustContain(t, "results table", plain,
-		`<table class="cs-table" data-nosort data-cards="off">`,
+		`<table class="cs-table" data-nosort data-narrow="scroll">`,
 		`<th>Contents</th>`,
 		`<th class="n"><a class="cs-sorthead" href="/contracts/search/?sort=price_desc" aria-label="Sort by price or reward">Price / Reward <span class="cs-sortchev" aria-hidden="true">↕</span></a></th>`,
 		`<th class="n">Cost to buy</th>`,

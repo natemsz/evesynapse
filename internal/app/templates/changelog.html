@@ -8,7 +8,7 @@
   <search>
     <form id="cl-explorer" class="l-filterbar cl-explorer" method="get" action="/changelog/" aria-labelledby="cl-explorer-title">
       {{template "filter-toggle" "cl-filters"}}
-      <div class="filter-fields cl-fields" id="cl-filters" data-sheet data-sheet-title="Version filters">
+      <div class="filter-fields cl-fields" id="cl-filters" data-narrow="sheet" data-sheet-title="Version filters">
         <div class="cl-field">
           <label for="cl-release">Release</label>
           <select id="cl-release" name="release">
@@ -52,7 +52,7 @@
     </form>
   </search>
   {{if gt (len .Changelog.MinorLinks) 1}}
-  <nav class="cl-pills l-swipe-row" aria-label="Minor versions in this major series">
+  <nav class="cl-pills" data-narrow="swipe" aria-label="Minor versions in this major series">
     {{range .Changelog.MinorLinks}}
     <a class="cl-pill{{if .Active}} is-active{{end}}" href="{{.URL}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>
     {{end}}

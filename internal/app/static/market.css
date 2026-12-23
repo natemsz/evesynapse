@@ -268,12 +268,6 @@
 .mkt-explorer-head [data-sheet-open][hidden] {
   display: none;
 }
-.mkt-explorer-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
 .mkt-explorer-controls.as-sheet {
   flex-direction: column;
   align-items: stretch;
@@ -282,9 +276,6 @@
 .mkt-explorer-controls.as-sheet .mkt-book-search {
   width: 100%;
   min-width: 0;
-}
-.mkt-explorer-controls > .l-seg {
-  margin: 0;
 }
 .mkt-book-search {
   min-width: 13rem;
@@ -427,20 +418,9 @@
   overflow-wrap: anywhere;
 }
 
-/* Watchlist right-hand inspector overlay on the item page */
-.mkt-console > .l-panes {
-  --l-insp: 36rem;
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
-.mkt-console > .l-panes > .mkt-main {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: 0;
-  border: 0;
-}
+/* The item page's watchlist opens over the page from the right. */
+.mkt-console > .l-panes { --l-insp: 36rem; }
+.mkt-main { --l-gap: var(--space-4); }
 .mkt-watch-find {
   display: flex;
   align-items: center;
@@ -454,28 +434,6 @@
 .mkt-watch-find > .searchwrap > input {
   width: 100%;
 }
-@container console (width >= 70rem) {
-  .mkt-console:not([data-depth="2"]) .l-pane--insp { display: none; }
-  .mkt-console[data-depth="2"] .l-panes:not(:has(> .l-pane--dir)) { grid-template-columns: minmax(0, 1fr); }
-  .mkt-console .l-panes:not(:has(> .l-pane--dir)) > :is(.l-pane--insp, .l-scrim) { grid-column: 1; grid-row: 1; }
-  .mkt-console .l-pane--insp {
-    justify-self: end;
-    z-index: 6;
-    width: min(var(--l-insp), 92%);
-    min-height: calc(100dvh - var(--l-top));
-    background: var(--surface-float);
-    border-left: 1px solid var(--glass-edge);
-    box-shadow: -18px 0 40px rgba(0, 0, 0, 0.45);
-  }
-  .mkt-console .l-pane--insp .l-close { display: inline-flex; }
-  .mkt-console[data-depth="2"] .l-scrim {
-    display: block;
-    align-self: stretch;
-    z-index: 5;
-    background: rgba(0, 0, 0, 0.45);
-  }
-}
-
 @container page (width < 45rem) {
   .mkt-hero-head {
     flex-direction: column;
@@ -1286,7 +1244,6 @@ html[data-scheme] .pchart .chart-volbar, html[data-scheme] .legend-volume { fill
 .mb-heat { container: mb-heat / inline-size; }
 .mb-heat > :last-child { margin-bottom: 1rem; }
 .mb-heat-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.mb-heat-head .l-pane-title { margin-top: 0; }
 @container mb-heat (max-width: 40rem) {
   .mb-heat > * { display: none; }
 }

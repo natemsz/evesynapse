@@ -486,9 +486,9 @@ func tooManyBotRequests(w http.ResponseWriter) {
 }
 
 // DisableBotGuard turns off Ranvia, the scraper block and the
-// behavioral watches. Only the dev entrypoint calls it
-// (internal/devtools), so browser automation such as Playwright can
-// drive a local server. It has to run before Handler builds the routes.
+// behavioral watches. Only the dev entrypoint (internal/devtools) and
+// the browser tests call it, so browser automation such as Playwright
+// can drive a local server. It has to run before Handler builds the routes.
 func DisableBotGuard(app *Application) {
 	app.botGuardOff = true
 }

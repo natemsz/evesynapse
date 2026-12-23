@@ -2,7 +2,6 @@
    from the framework; this sheet styles the content inside it. */
 
 .cm-page { --l-side: 19rem; display: flex; flex-direction: column; gap: var(--space-4); }
-.cm-page .l-panel { margin: 0; }
 .cm-page .l-panel > h2 { margin: 0 0 var(--space-3); }
 .cm-split { align-items: flex-start; }
 .cm-split > * { box-sizing: border-box; }
@@ -18,7 +17,6 @@
 .cm-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-2); }
 .cm-search .field-label { grid-column: 1 / -1; }
 .cm-search input[type="search"] { width: 100%; min-width: 0; box-sizing: border-box; }
-search.l-head-act { display: block; flex: 0 1 22rem; min-width: 0; }
 
 .cm-mine { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: var(--space-2); }
 .cm-mine li { padding: var(--space-2) var(--space-3); background: var(--surface-inset); border: 1px solid var(--hairline); border-radius: var(--r-md); min-width: 0; overflow-wrap: anywhere; }
@@ -60,7 +58,7 @@ search.l-head-act { display: block; flex: 0 1 22rem; min-width: 0; }
 .cm-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .cm-actions form { margin: 0; }
 .cm-table td > .cm-actions { flex-wrap: nowrap; }
-.cm-table.cards-on td > .cm-actions { flex-wrap: wrap; }
+.cm-table.is-narrow td > .cm-actions { flex-wrap: wrap; }
 .cm-manage > summary { cursor: pointer; color: var(--gold); }
 .cm-manage[open] > summary { margin-bottom: var(--space-2); }
 
@@ -69,7 +67,6 @@ search.l-head-act { display: block; flex: 0 1 22rem; min-width: 0; }
 
 /* The directory: listed communities as cards, the head holding the
    search and the way to start one. */
-.cm-page .l-head-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .cm-page .l-head-act search { flex: 0 1 18rem; min-width: 11rem; }
 .cm-page .l-head-act > .btn { flex: none; }
 .cm-note { margin: 0; color: var(--muted); }

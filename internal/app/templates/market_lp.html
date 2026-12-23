@@ -16,7 +16,7 @@
 <div class="l-console lp" data-depth="{{.Depth}}" data-land-top>
 <div class="l-panes">
 
-<nav class="l-pane l-pane--dir lp-dir" aria-label="Filters and your LP">
+<nav class="l-pane l-pane--dir lp-dir" data-narrow="above" aria-label="Filters and your LP">
   <details class="lp-fold" open>
   <summary class="lp-fold-head"><h2 class="l-pane-title">Filters</h2><span class="lp-fold-hint" aria-hidden="true"></span></summary>
   <form method="get" action="/market/lp/" class="lp-form">
@@ -32,7 +32,7 @@
     <div class="lp-field region-pick"><span class="field-label">Sell in</span>{{template "regionselector" .Picker}}</div>
     <input type="hidden" name="region" value="{{.RegionID}}">
     {{template "filter-toggle" "lp-filters"}}
-    <div class="filter-fields" id="lp-filters" data-sheet data-sheet-title="Offer filters" data-sheet-count="{{len .Chips}}">
+    <div class="filter-fields" id="lp-filters" data-narrow="sheet" data-sheet-title="Offer filters" data-sheet-count="{{len .Chips}}">
       <label class="lp-field"><span>Sell by</span>
         <select name="side">
           <option value="sell"{{if not .Instant}} selected{{end}}>Listing a sell order</option>
@@ -70,7 +70,7 @@
     {{range .Balances}}<a class="diritem{{if .On}} on{{end}}" href="{{.Href}}" title="{{if .On}}Show every store{{else}}Show only {{.Store}}{{end}}">
       <span class="dir-top"><span class="dir-name">{{.Store}}</span><span class="dir-val">{{.Points}} LP</span></span>
       {{if gt (len .Pilots) 1}}<span class="dir-sub">{{range $i, $p := .Pilots}}{{if $i}} · {{end}}{{$p.Name}} {{$p.Points}}{{end}}</span>{{else}}{{range .Pilots}}<span class="dir-sub">{{.Name}}</span>{{end}}{{end}}
-      <svg class="l-meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.MeterPct}}" height="4"/></svg>
+      {{template "meter" .MeterPct}}
     </a>{{end}}
   </div>
   {{else if .SignedIn}}
@@ -84,13 +84,13 @@
   <div class="l-pane-bar">
     <h2 class="l-pane-title">Offers worth your LP <small>{{len .Rows}} shown</small></h2>
   </div>
-  {{if .Chips}}<div class="fchips l-chips l-swipe-row lp-chips market-chips" role="group" aria-label="Active filters">
+  {{if .Chips}}<div class="fchips l-chips lp-chips market-chips" data-narrow="swipe" role="group" aria-label="Active filters">
     {{range .Chips}}<a class="fchip lp-chip" href="{{.Href}}" aria-label="Reset {{.Label}}">{{.Label}} <span aria-hidden="true">&#10005;</span></a>{{end}}
   </div>{{end}}
   {{if .Rows}}
   <div class="tw">
-  <table class="lp-table l-cards market-cards">
-    <thead><tr><th class="card-title">Item</th><th>Store</th><th class="mt-num">Qty</th><th class="mt-num">LP</th><th class="mt-num">ISK</th><th class="opt">Also needs</th><th class="mt-num">Worth</th><th class="mt-num">ISK per LP</th><th class="mt-num">Sold per day</th></tr></thead>
+  <table class="lp-table" data-narrow="cards">
+    <thead><tr><th data-col="title">Item</th><th>Store</th><th class="mt-num">Qty</th><th class="mt-num">LP</th><th class="mt-num">ISK</th><th data-col="extra">Also needs</th><th class="mt-num">Worth</th><th class="mt-num">ISK per LP</th><th class="mt-num">Sold per day</th></tr></thead>
     <tbody>
     {{range .Rows}}
       <tr{{if .On}} class="yours"{{end}} data-row-sel data-sel="{{.Href}}">
@@ -101,7 +101,7 @@
         <td class="mt-num" title="{{.ISKCost}} ISK">{{.ISKCostShort}}</td>
         <td class="mt-reqs">{{template "reqicons" .Requirements}}</td>
         <td class="mt-num lp-worth" title="{{.Value}} ISK" data-sort="{{.Value}}">{{sparkFig .ValueShort .Spark}}</td>
-        <td class="mt-num lp-per" data-sort="{{.ISKPerLP}}">{{if .ISKPerLPDir}}<span class="mt-chg {{.ISKPerLPDir}}"><strong>{{.ISKPerLP}}</strong></span>{{else}}<strong>{{.ISKPerLP}}</strong>{{end}}<svg class="l-meter lp-meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.MeterPct}}" height="4"/></svg></td>
+        <td class="mt-num lp-per" data-sort="{{.ISKPerLP}}">{{if .ISKPerLPDir}}<span class="mt-chg {{.ISKPerLPDir}}"><strong>{{.ISKPerLP}}</strong></span>{{else}}<strong>{{.ISKPerLP}}</strong>{{end}}<span class="l-meter lp-meter" aria-hidden="true"><i class="{{geo "w" .MeterPct}}"></i></span></td>
         <td class="mt-num">{{.TradedDay}}{{if .VolumeWarn}}<br><small class="lp-vol-warn" title="{{.VolumeNote}}">{{.VolumeWarn}}</small>{{end}}</td>
       </tr>
     {{end}}
@@ -121,7 +121,7 @@
     <img src="{{.IconURL}}" alt="" width="48" height="48" loading="lazy" data-fallback-src="/static/img/item.svg">
     <div class="insp-titles"><h3>{{itemLink .TypeID .Name}}</h3><p class="lp-msub">{{.Store}} · Qty {{.Quantity}}</p></div>
   </div>
-  <div class="lp-kpis">
+  <div class="l-tiles l-tiles--fit lp-kpis">
     <div class="l-stat{{if eq .ISKPerLPDir "up"}} ok{{end}}"><span class="l-stat-label">ISK per LP</span><span class="l-stat-value">{{.ISKPerLP}}</span></div>
     <div class="l-stat"><span class="l-stat-label">Worth</span><span class="l-stat-value" title="{{.Value}} ISK">{{.ValueShort}}</span></div>
   </div>

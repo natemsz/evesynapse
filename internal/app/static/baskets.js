@@ -362,7 +362,8 @@
                 // The trend line arrives with the basket's first stored
                 // values; until then its column cell is empty.
                 var trendTd = document.createElement("td");
-                trendTd.className = "bk-trend opt";
+                trendTd.className = "bk-trend";
+                trendTd.setAttribute("data-col", "extra");
                 var chg1Td = document.createElement("td");
                 chg1Td.className = "mt-num";
                 chg1Td.textContent = "—";

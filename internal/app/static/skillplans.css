@@ -107,13 +107,13 @@
 /* The plan picker: saved plans as rows, narrowed by the search above. */
 .plan-find { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.4rem 0 0.7rem; }
 .plan-find .searchwrap { flex: 1 1 14rem; max-width: 24rem; }
-.plan-list { list-style: none; margin: 0 0 0.9rem; padding: 0; border: 1px solid #060606; background: var(--row); }
+.plan-list { list-style: none; margin: 0 0 0.9rem; padding: 0; border: 1px solid var(--hairline); background: var(--row); }
 .plan-item {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   padding: 0.3rem 0.5rem 0.3rem 0.7rem;
-  border-top: 1px solid #222222;
+  border-top: 1px solid var(--hairline);
 }
 .plan-item:first-child { border-top: 0; }
 .plan-item:nth-child(even) { background: var(--row-alt); }

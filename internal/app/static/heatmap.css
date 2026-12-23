@@ -19,7 +19,7 @@
 .hm-seg {
   display: inline-flex;
   flex-wrap: wrap;
-  border: 1px solid var(--border, #333);
+  border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
   overflow: hidden;
 }
@@ -34,7 +34,7 @@
   text-decoration: none;
   white-space: nowrap;
 }
-.hm-seg a + a { border-left: 1px solid var(--border, #333); }
+.hm-seg a + a { border-left: 1px solid var(--glass-edge); }
 .hm-seg a:hover { color: var(--text-bright); }
 .hm-seg a.on { color: var(--text-bright); background: color-mix(in oklab, var(--gold) 18%, transparent); }
 html.js .hm-go { display: none; }

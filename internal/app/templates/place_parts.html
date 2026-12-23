@@ -1,5 +1,5 @@
 {{define "place-market-tiles"}}
-<div class="l-tiles pl-tiles">
+<div class="l-tiles l-tiles--fit pl-tiles">
   <div class="l-stat"><span class="l-stat-label">Open orders</span><span class="l-stat-value">{{.OpenOrders}}</span><span class="l-stat-sub">{{.SellOrders}} sell · {{.BuyOrders}} buy</span></div>
   <div class="l-stat"><span class="l-stat-label">Sell order book</span><span class="l-stat-value">{{.SellValue}}</span><span class="l-stat-sub">ISK listed for sale</span></div>
   <div class="l-stat"><span class="l-stat-label">Buy order book</span><span class="l-stat-value">{{.BuyValue}}</span><span class="l-stat-sub">ISK in buy orders</span></div>
@@ -8,7 +8,7 @@
 {{end}}
 
 {{define "place-activity-tiles"}}
-<div class="l-tiles pl-tiles">
+<div class="l-tiles l-tiles--fit pl-tiles">
   <div class="l-stat"><span class="l-stat-label">Jumps (24h)</span><span class="l-stat-value">{{.Jumps24h}}</span><span class="l-stat-sub">{{.Jumps1h}} last hour · {{.JumpsDay}}/day</span></div>
   <div class="l-stat"><span class="l-stat-label">Ship kills (24h)</span><span class="l-stat-value">{{.ShipKills24h}}</span><span class="l-stat-sub">{{.ShipKills1h}} last hour · {{.ShipKillsDay}}/day</span></div>
   <div class="l-stat"><span class="l-stat-label">Pod kills (24h)</span><span class="l-stat-value">{{.PodKills24h}}</span><span class="l-stat-sub">{{.PodKills1h}} last hour · {{.PodKillsDay}}/day</span></div>

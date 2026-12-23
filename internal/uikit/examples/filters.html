@@ -1,0 +1,15 @@
+<form class="l-panel l-filterbar" method="get" action="#" aria-label="Filters" data-auto-submit>
+  <div class="l-filterbar-pickers">
+    <label><span class="field-label">Show</span>
+      <select name="show"><option>Gainers</option><option>Losers</option></select>
+    </label>
+  </div>
+  {{template "filter-toggle" "example-filters"}}
+  <div class="filter-fields" id="example-filters" data-narrow="{{.Narrow}}" data-sheet-title="Filters" data-sheet-count="2">
+    <label><span class="field-label">Lowest price</span><input name="min" inputmode="numeric" value="10m"></label>
+    <label><span class="field-label">Lowest volume</span><input name="volume" inputmode="numeric"></label>
+    {{template "sheet-apply" "Apply"}}
+  </div>
+  <button class="btn" type="submit">Show items</button>
+  {{template "filter-chips" .Data}}
+</form>

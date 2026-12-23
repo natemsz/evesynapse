@@ -117,8 +117,8 @@
 /* Beside an open inspector it stays a table: tighter columns, and the
    unit is left to the total above. */
 @container console (width < 80rem) {
-  .amx-table:not(.cards-on) :is(th, td) { padding-inline: 0.35rem; }
-  .amx-table:not(.cards-on) .amx-c-val small { display: none; }
+  .amx-table:not(.is-narrow) :is(th, td) { padding-inline: 0.35rem; }
+  .amx-table:not(.is-narrow) .amx-c-val small { display: none; }
 }
 .amx-table .lchips { flex-wrap: wrap; }
 .amx-table td { overflow: hidden; }

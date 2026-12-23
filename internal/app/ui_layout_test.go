@@ -105,7 +105,7 @@ func TestPhoneSheetAndFilterbarPrimitives(t *testing.T) {
 		".l-filterbar-pickers",
 		".l-filterbar-actions",
 		".btn.filter-toggle .filter-count",
-		".l-cards",
+		`[data-narrow="cards"]`,
 		".l-chips",
 	} {
 		if !strings.Contains(layoutCSS, want) {
@@ -118,7 +118,7 @@ func TestPhoneSheetAndFilterbarPrimitives(t *testing.T) {
 		"@starting-style",
 		"transition-behavior: allow-discrete",
 		".sheet-grab",
-		".l-swipe-row",
+		`[data-narrow="swipe"]`,
 		".l-filterbar-inline-only",
 		".l-filterbar-pickers",
 	} {
@@ -140,7 +140,7 @@ func TestPhoneSheetAndFilterbarPrimitives(t *testing.T) {
 	if err != nil {
 		t.Fatalf("execute filter-chips: %v", err)
 	}
-	if !strings.Contains(buf.String(), "fchips l-chips l-swipe-row") || !strings.Contains(buf.String(), "Jita") {
+	if !strings.Contains(buf.String(), `class="fchips l-chips" data-narrow="swipe"`) || !strings.Contains(buf.String(), "Jita") {
 		t.Errorf("filter-chips output unexpected: %s", buf.String())
 	}
 

@@ -8,7 +8,7 @@
 
 <form method="get" action="/industry/reactions/" class="l-panel l-focus l-filterbar rx-bar l-root">
   {{template "filter-toggle" "rx-filters"}}
-  <div class="filter-fields" id="rx-filters" data-sheet data-sheet-title="Reaction filters">
+  <div class="filter-fields" id="rx-filters" data-narrow="sheet" data-sheet-title="Reaction filters">
   {{template "rx-fields" $c}}
   <label class="rx-f"><small>Daily ISK Traded (7d)</small>
     <select name="minisk" data-autosubmit>
@@ -29,7 +29,7 @@
 
 <section class="l-panel rx-screen" aria-label="Reaction formulas">
   <div class="rx-screen-head">
-    <nav class="rx-pills l-swipe-row" aria-label="Formula families">
+    <nav class="rx-pills" data-narrow="swipe" aria-label="Formula families">
       {{range $s.Cats}}<a class="chip{{if .Key}} rx-cat-chip rx-cat-{{.Key}}{{end}}{{if .On}} on{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
     </nav>
     {{template "rx-facsum" $c}}
@@ -37,19 +37,19 @@
   {{if $s.UsesName}}<p class="notice"><small>Formulas that use {{$s.UsesName}}. <a href="{{$s.UsesClear}}">Show every formula</a></small></p>{{end}}
   {{if $s.Rows}}
   <div class="tw">
-  <table class="rx-table l-cards">
+  <table class="rx-table" data-narrow="cards">
     <thead><tr>
-      <th class="card-title">Reaction output</th>
-      <th class="opt">Category</th>
-      <th class="num opt">Input / run</th>
-      <th class="num opt">Job + tax / run</th>
-      <th class="num opt">Output / run</th>
+      <th data-col="title">Reaction output</th>
+      <th data-col="extra">Category</th>
+      <th class="num" data-col="extra">Input / run</th>
+      <th class="num" data-col="extra">Job + tax / run</th>
+      <th class="num" data-col="extra">Output / run</th>
       <th class="num">Net Margin %</th>
-      <th class="num card-figure">ISK / slot / day</th>
-      <th class="num opt" title="Full chain made in-house from raw inputs, counting extra reaction slots">Chain ISK / slot / day</th>
+      <th class="num" data-col="figure">ISK / slot / day</th>
+      <th class="num" data-col="extra" title="Full chain made in-house from raw inputs, counting extra reaction slots">Chain ISK / slot / day</th>
       <th class="num">Daily ISK Traded (7d)</th>
       <th>Signal</th>
-      <th class="opt"><span class="visually-hidden">Plan</span></th>
+      <th data-col="extra"><span class="visually-hidden">Plan</span></th>
     </tr></thead>
     <tbody>
     {{range $s.Rows}}

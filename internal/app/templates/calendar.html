@@ -22,7 +22,7 @@
   <a class="btn" href="/calendar/?character={{$.Calendar.CharacterID}}&amp;month={{.Next}}{{if $.Calendar.View}}&amp;view=1{{end}}" aria-label="Next month">›</a>
 </div>
 <div class="cal-wrap">
-<table class="cal" data-cards="off">
+<table class="cal" data-narrow="scroll">
   <thead><tr>{{range .Weekdays}}<th>{{.}}</th>{{end}}</tr></thead>
   <tbody>
   {{$wd := .Weekdays}}{{range .Weeks}}<tr>
@@ -51,7 +51,7 @@
 {{else if .Calendar.Rows}}
 <div class="tw">
 <table class="cal-list">
-  <thead><tr><th>Date</th><th class="card-title">Event</th><th>Starts in</th><th>Your response</th><th></th></tr></thead>
+  <thead><tr><th>Date</th><th data-col="title">Event</th><th>Starts in</th><th>Your response</th><th></th></tr></thead>
   <tbody>
   {{range .Calendar.Rows}}
     <tr{{if $.Calendar.Detail}}{{if eq .ID $.Calendar.Detail.EventID}} class="yours"{{end}}{{end}}><td>{{.Date}} <span class="l-local" data-local-time="{{.DateRaw}}"></span></td><td><a href="/calendar/?character={{$.Calendar.CharacterID}}&amp;event={{.ID}}{{if $.Calendar.View}}&amp;view=1{{end}}" data-l-step="in">{{.Title}}</a></td><td><span class="countdown" data-finish="{{.DateRaw}}"></span></td><td><span class="cal-resp cal-resp-{{.RespKey}}">{{.Response}}</span></td><td>{{if .Important}}<strong>Important</strong>{{end}}</td></tr>

@@ -118,13 +118,13 @@
   .sc-node { white-space: normal; }
 }
 
-#main-content .mk-table.cards-on[data-rank] > tbody > tr > td:is(.mk-col-profit, .mk-col-margin, .mk-col-spread) {
+#main-content .mk-table.is-narrow[data-rank] > tbody > tr > td:is(.mk-col-profit, .mk-col-margin, .mk-col-spread) {
   padding-block: var(--space-1);
   font-size: var(--fs-md);
   font-weight: var(--fw-num);
   color: var(--text-bright);
 }
-#main-content .mk-table.cards-on[data-rank] > tbody > tr > td.mk-col-profit {
+#main-content .mk-table.is-narrow[data-rank] > tbody > tr > td.mk-col-profit {
   order: -2;
   grid-column: 1 / -1;
   display: flex;
@@ -134,9 +134,8 @@
   gap: var(--space-1);
   font-size: var(--fs-lg);
 }
-.mk-table.cards-on .sc-meter { max-width: none; margin: 0; }
+.mk-table.is-narrow .sc-meter { max-width: none; margin: 0; }
 
-.mk-ranked .l-head:not(:has(.l-head-pick)) .l-head-sum { flex-basis: 12rem; }
 .mk-filters .market-chips {
   flex: 1 1 100%; min-width: 0;
   padding-top: var(--space-2); border-top: 1px solid var(--hairline);

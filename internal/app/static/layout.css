@@ -330,13 +330,20 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
    Each one arranges its children from the space it has. Knobs are
    custom properties on the element; none needs a media query. */
 
+/* The gap belongs to the piece it is set on: a stack or a row inside
+   that piece keeps its own. */
+@property --l-gap { syntax: "*"; inherits: false; }
+
 /* Stack: children in a column with one gap. */
 .l-stack { display: flex; flex-direction: column; gap: var(--l-gap, var(--space-3)); }
 .l-stack > * { margin-block: 0; min-width: 0; }
+/* The last one takes the height that is left, so two stacks side by
+   side end on one line. */
+.l-stack--fill > :last-child { flex: 1 1 auto; }
 
 /* Cluster: a wrapping row of controls or chips. */
 .l-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--l-gap, var(--space-2)); }
-.l-cluster > * { min-width: 0; }
+.l-cluster > * { margin-block: 0; min-width: 0; }
 .l-cluster > .l-push { margin-left: auto; }
 
 /* Switcher: children side by side while each gets at least
@@ -394,15 +401,17 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-head-pick .charselector { width: 100%; margin: 0; max-width: none; }
 .l-head-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }
 /* On a narrow page the head reads like a phone screen's: the picker
-   and the page's action share the first row, the summary runs under
-   them, and with no picker the action follows the summary from the
-   start edge instead of floating alone at the far one. Actions too
-   wide to leave the picker its 11rem take the row under it. */
+   and the page's action share the first row and the summary runs under
+   them. Actions too wide to leave the picker its 11rem take the row
+   under it. With no picker the summary and the action share the row,
+   and an action too wide for that follows from the start edge instead
+   of floating alone at the far one. */
 @container page (width < 34rem) {
   .l-head:has(> .l-head-pick > *) > * { flex: 1 0 100%; order: 2; }
   .l-head:has(> .l-head-pick > *) > .l-head-pick { flex: 1 1 11rem; order: 0; }
   .l-head:has(> .l-head-pick > *) > .l-head-act { flex: 0 1 auto; order: 1; }
   .l-head > .l-head-act { margin-left: 0; }
+  .l-head:where(:not(:has(> .l-head-pick > *))) > .l-head-sum { flex-basis: 13rem; }
 }
 
 /* Tiles: a row of stat tiles that steps 4 → 2 (3 → 1 + 2, 6 → 3 →
@@ -417,8 +426,8 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-tiles { --l-n: 1; display: grid; gap: var(--space-3); grid-template-columns: repeat(var(--l-cols, 1), minmax(0, 1fr)); }
 @container page (min-width: 19rem) {
   .l-tiles:not(.l-tiles--cards):not(:has(> :only-child)) { --l-cols: 2; }
-  .l-tiles:has(> :nth-child(3):last-child) > :first-child,
-  .l-tiles:has(> :nth-child(5):last-child) > :first-child { grid-column: 1 / -1; }
+  .l-tiles:not(.l-tiles--fit):has(> :nth-child(3):last-child) > :first-child,
+  .l-tiles:not(.l-tiles--fit):has(> :nth-child(5):last-child) > :first-child { grid-column: 1 / -1; }
 }
 .l-tiles > * { min-width: 0; }
 .l-tiles:has(> :nth-child(2):last-child) { --l-n: 2; }
@@ -434,7 +443,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 }
 @container page (min-width: 44rem) {
   .l-tiles:has(> :nth-child(3):last-child) { --l-cols: 3; }
-  .l-tiles:has(> :nth-child(3):last-child) > :first-child { grid-column: auto; }
+  .l-tiles:not(.l-tiles--fit):has(> :nth-child(3):last-child) > :first-child { grid-column: auto; }
 }
 @container page (min-width: 58rem) {
   .l-tiles:has(> :nth-child(2):last-child),
@@ -442,7 +451,17 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
   .l-tiles:has(> :nth-child(4):last-child),
   .l-tiles:has(> :nth-child(5):last-child),
   .l-tiles:has(> :nth-child(6):last-child) { --l-cols: var(--l-n); }
-  .l-tiles:has(> :nth-child(5):last-child) > :first-child { grid-column: auto; }
+  .l-tiles:not(.l-tiles--fit):has(> :nth-child(5):last-child) > :first-child { grid-column: auto; }
+}
+/* .l-tiles--fit puts as many on a row as the row itself has room for,
+   where the forms above count from the page: a row inside a panel, a
+   side pane or a drawer. --l-tile is the narrowest a tile may be. */
+.l-tiles--fit { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--l-tile, 8rem)), 1fr)); }
+.l-tiles--fit > .l-stat { padding-inline: var(--space-3); }
+/* data-narrow="figures": on a narrow page only the figures stay, so the
+   work under the row starts higher. .keep on a line keeps it. */
+@container page (width < 34rem) {
+  .l-tiles[data-narrow="figures"] .l-stat-sub:not(.keep) { display: none; }
 }
 
 /* Grid: the 12-track content grid, generalized from Home's widget
@@ -505,6 +524,9 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-seg > :is([role="tab"], a):hover { color: var(--text); background: var(--row-hover); }
 .l-seg > :is([role="tab"][aria-selected="true"], a[aria-current]) { background: var(--sel-bg); color: var(--text-bright); box-shadow: inset 0 0 0 1px var(--sel-edge); }
 .l-seg > :is([role="tab"], a):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* What already spaces its parts needs no margin from it. */
+:is(.l-stack, .l-cluster, .l-panel-head) > .l-seg { margin: 0; }
+.l-stack > .l-seg { align-self: flex-start; }
 .tabs-on > [role="tabpanel"] > .l-tab-h, .tabs-on ~ [role="tabpanel"] > .l-tab-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tabs-on > [role="tabpanel"][hidden], .tabs-on ~ [role="tabpanel"][hidden] { display: none; }
 
@@ -517,19 +539,33 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
 
 /* Amounts size relative to their tile (cqw against the .l-stat
    container above), capped at the display step: a bigger figure
-   shrinks to stay on one line instead of wrapping. */
-.l-stat-value { font-family: var(--font-num); font-size: var(--fs-4xl); font-size: clamp(var(--fs-sm), 9cqw, var(--fs-4xl)); font-weight: var(--fw-num-strong); line-height: 1.1; color: var(--text-bright); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.l-stat-value.text { font-family: var(--font-body); font-size: var(--fs-2xl); white-space: normal; }
-.l-stat-sub { color: var(--muted); font-size: var(--fs-xs); }
-.l-stat.warn .l-stat-value { color: var(--gold); }
-.l-stat.hot .l-stat-value { color: var(--v-bad, #e5533d); }
-.l-stat.ok .l-stat-value { color: var(--kept); }
+   shrinks to stay on one line instead of wrapping. A page sets the
+   largest step with --fs-stat, how fast a figure grows with its tile
+   with --l-stat-fit, and a color that means something on that page
+   with --l-stat-color. */
+.l-stat-value { font-family: var(--font-num); font-size: var(--fs-stat, var(--fs-4xl)); font-size: clamp(var(--fs-sm), var(--l-stat-fit, 9cqw), var(--fs-stat, var(--fs-4xl))); font-weight: var(--fw-num-strong); line-height: 1.1; color: var(--l-stat-color, var(--text-bright)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.l-stat-value.text { font-family: var(--font-body); font-size: min(var(--fs-2xl), var(--fs-stat, var(--fs-2xl))); white-space: normal; }
+.l-stat-sub { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+:is(.l-stat-value, .l-stat-sub).pos { color: var(--good); }
+:is(.l-stat-value, .l-stat-sub).neg { color: var(--bad); }
+.l-stat.warn { --l-stat-color: var(--gold); }
+.l-stat.hot { --l-stat-color: var(--v-bad, #e5533d); }
+.l-stat.ok { --l-stat-color: var(--kept); }
 
-/* Meter: a used-of-max bar, its fill as SVG geometry (a 100-unit
-   viewBox, the CSP allows no inline widths). */
-.l-meter { display: block; width: 100%; height: 0.4rem; border-radius: 999px; background: var(--track); overflow: hidden; }
-.l-meter rect { fill: var(--data); }
-.l-meter.full rect { fill: var(--gold); }
+/* Meter: how much of something is used. {{template "meter" .Pct}} draws
+   it. A page sets its width, height, color and the gap above it with
+   --l-meter, --l-meter-h, --l-meter-fill and --l-meter-gap. */
+.l-meter { display: block; width: var(--l-meter, 100%); height: var(--l-meter-h, 0.35rem); margin-top: var(--l-meter-gap, 0); border-radius: 1px; background: var(--track); overflow: hidden; }
+.l-meter > * { display: block; height: 100%; background: var(--l-meter-fill, var(--data)); }
+.l-meter.full { --l-meter-fill: var(--gold); }
+/* A figure and its meter on one line. Without room beside the figure
+   the meter moves under it. --l-meter-figure gives the figures one
+   width, so the meters of a list line up. */
+.l-metered { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; min-width: 0; }
+.l-metered > * { flex: none; min-width: var(--l-meter-figure, 0); }
+.l-metered > .l-meter { flex: 1 1 var(--l-meter, 4rem); min-width: 0; max-width: var(--l-meter, none); margin-top: 0; }
+.l-metered--end { flex-direction: row-reverse; text-align: right; }
+:is(.num, .mt-num) > .l-metered { justify-content: flex-end; }
 
 /* Reusable pagination controls (templates/pager.html). */
 .l-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.3rem; }
@@ -542,8 +578,9 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
 .l-local { color: var(--muted); font-size: var(--fs-xs); }
 .l-local:not(.on) { display: none; }
 
-/* Panel: the standard solid block on the page. */
-.l-panel { min-width: 0; padding: var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lift); }
+/* Panel: the standard solid block on the page. What holds it spaces
+   it, so it brings no margin of its own. */
+.l-panel { min-width: 0; margin: 0; padding: var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lift); }
 .l-panel, .l-panes, .panel, .foldable, .card, .ov-colonies { --ground: var(--surface-inset); }
 /* The page's focus: the one block at the top that holds what the
    page is about (an item's name and picture, the ship being fitted,
@@ -687,7 +724,15 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
   .l-console[data-depth="1"] .l-pane:not(.l-pane--main),
   .l-console[data-depth="2"] .l-pane:not(.l-pane--insp) { display: none; }
   .l-console:not([data-depth="0"]) .l-back { display: inline-flex; }
+  /* data-narrow="above" on the list pane: it stays above what it lists
+     instead of being a screen of its own, for a pane of filters. */
+  .l-console[data-depth="1"] .l-pane--dir[data-narrow="above"] { display: block; border-bottom: 1px solid var(--hairline); }
 }
+
+/* .l-panes--bare: no frame and no ground, for a main pane made of
+   panels that bring their own. */
+.l-panes--bare { border: 0; border-radius: 0; background: none; }
+.l-panes--bare > .l-pane--main { padding: 0; border: 0; }
 
 /* Medium: directory and main side by side; an open inspector is a
    drawer pinned over the main pane's right edge, with a scrim over
@@ -727,6 +772,7 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
   .l-pane--dir { grid-column: 1; grid-row: 1; }
   .l-pane--main { grid-column: 2; grid-row: 1; border-left: 1px solid var(--hairline); }
   .l-pane--insp { grid-column: 3; grid-row: 1; border-left: 1px solid var(--hairline); }
+  .l-console:not([data-depth="2"], [data-insp="ambient"]) .l-pane--insp { display: none; }
   /* An inspector bar holding nothing but its back and close links
      stays out of the pane up here: both links hide at this width,
      so the bar would hang a blank sticky strip across the pane's
@@ -833,7 +879,7 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
    A data table fits its box at every width: it stays a table while
    its columns fit and reads as cards once they do not, decided by
    measuring (app.js), never by a breakpoint. A table opts into
-   sideways scroll only with data-cards="off", and then scrolls
+   sideways scroll only with data-narrow="scroll", and then scrolls
    inside its own wrapper. */
 /* A table's wrapper never grows past the box it sits in, whatever
    kind of box that is: as a flex or grid item its automatic
@@ -846,6 +892,9 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
    that really do not fit still push past it (a table never shrinks
    below its content), so the fit still sees them. */
 .tw > table { max-width: 100%; }
+/* Figures: .num on a header cell and on the cells under it. .mt-num
+   is its older name. */
+:is(th, td):is(.num, .mt-num) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Key/value tables (th + td rows, no header row) inside a pane wrap
    their values in the column, the way they do on phones: a fact
    list never scrolls sideways. */
@@ -857,10 +906,10 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
    rest sit two-up under their column labels, a one-cell row
    (a detail drawer, a group heading) spans the card. Hidden
    rows stay hidden; the pinned first column unpins. */
-#main-content table.cards-on { width: 100%; min-width: 0; margin-bottom: 0.6rem; }
-#main-content table.cards-on > thead { display: none; }
-#main-content table.cards-on > :is(tbody, tfoot) { display: block; }
-#main-content table.cards-on > :is(tbody, tfoot) > tr:not([hidden]) {
+#main-content table.is-narrow { width: 100%; min-width: 0; margin-bottom: 0.6rem; }
+#main-content table.is-narrow > thead { display: none; }
+#main-content table.is-narrow > :is(tbody, tfoot) { display: block; }
+#main-content table.is-narrow > :is(tbody, tfoot) > tr:not([hidden]) {
   display: grid;
   /* Two figures across on a phone, as many as fit on a wider card. */
   grid-template-columns: repeat(auto-fill, minmax(min(50% - 0.5rem, 11rem), 1fr));
@@ -871,7 +920,7 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
   box-shadow: inset var(--row-edge-w, 0px) 0 0 var(--row-edge, transparent);
   border-bottom: 1px solid var(--box-edge);
 }
-#main-content table.cards-on > :is(tbody, tfoot) > tr > :is(td, th) {
+#main-content table.is-narrow > :is(tbody, tfoot) > tr > :is(td, th) {
   display: block;
   position: static;
   /* A table's shrink-to-fit cell (width: 1%) would be a sliver here. */
@@ -884,25 +933,25 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
   white-space: normal;
   overflow-wrap: anywhere;
 }
-#main-content table.cards-on > :is(tbody, tfoot) > tr > :is(td, th) :is(button, .btn) {
+#main-content table.is-narrow > :is(tbody, tfoot) > tr > :is(td, th) :is(button, .btn) {
   overflow-wrap: normal;
 }
-#main-content table.cards-on > :is(tbody, tfoot) > tr > :is(td, th):first-child,
-#main-content table.cards-on > :is(tbody, tfoot) > tr > :is(td, th)[colspan] {
+#main-content table.is-narrow > :is(tbody, tfoot) > tr > :is(td, th):first-child,
+#main-content table.is-narrow > :is(tbody, tfoot) > tr > :is(td, th)[colspan] {
   grid-column: 1 / -1;
 }
-#main-content table.cards-on > :is(tbody, tfoot) > tr > :is(td, th):first-child {
+#main-content table.is-narrow > :is(tbody, tfoot) > tr > :is(td, th):first-child {
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-bright);
 }
 /* A numeric cell is a figure, not a two-up fact: it takes the
    card's full width and never wraps its unit onto a second line. */
-#main-content table.cards-on > :is(tbody, tfoot) > tr > td.num {
+#main-content table.is-narrow > :is(tbody, tfoot) > tr > td.num {
   grid-column: 1 / -1;
   white-space: nowrap;
 }
-#main-content table.cards-on > :is(tbody, tfoot) > tr > td[data-label]:not(:first-child)::before {
+#main-content table.is-narrow > :is(tbody, tfoot) > tr > td[data-label]:not(:first-child)::before {
   content: attr(data-label);
   display: block;
   margin-bottom: 0.1rem;
@@ -912,87 +961,87 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-#main-content table.cards-on > :is(tbody, tfoot) > tr > td:is(:empty, .opt, .card-blank) { display: none; }
-/* A column the header marks .card-title heads the card; the first
+#main-content table.is-narrow > :is(tbody, tfoot) > tr > td:is(:empty, [data-col="extra"], [data-blank]) { display: none; }
+/* A column the header marks [data-col="title"] heads the card; the first
    cell then reads as an ordinary figure. */
-#main-content table.cards-on > :is(tbody, tfoot) > tr > td.card-title {
+#main-content table.is-narrow > :is(tbody, tfoot) > tr > td[data-col="title"] {
   order: -1;
   grid-column: 1 / -1;
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-bright);
 }
-#main-content table.cards-on > :is(tbody, tfoot) > tr:has(> td.card-title) > :is(td, th):first-child:not(.card-title, .card-ctl) {
+#main-content table.is-narrow > :is(tbody, tfoot) > tr:has(> td[data-col="title"]) > :is(td, th):first-child:not([data-col="title"], [data-col="controls"]) {
   grid-column: auto;
   font-size: inherit;
   font-weight: inherit;
   color: inherit;
 }
-/* Action-only cells (app.js marks them .card-ctl) gather on the
+/* Action-only cells (app.js marks them [data-col="controls"]) gather on the
    card's bottom row, the last one at the right edge; when the
    row leads with one (move arrows), the next cell titles the
    card instead. */
-#main-content table.cards-on > :is(tbody, tfoot) > tr > td.card-ctl {
+#main-content table.is-narrow > :is(tbody, tfoot) > tr > td[data-col="controls"] {
   order: 99; width: auto;
   grid-column: auto; justify-self: start;
   font-size: inherit; font-weight: inherit;
 }
-#main-content table.cards-on > :is(tbody, tfoot) > tr > td.card-ctl:nth-last-child(1 of .card-ctl) { grid-column: auto / -1; justify-self: end; }
-#main-content table.cards-on > :is(tbody, tfoot) > tr:not(:has(> td.card-title)) > td:is(.card-ctl, .card-blank):first-child + td {
+#main-content table.is-narrow > :is(tbody, tfoot) > tr > td[data-col="controls"]:nth-last-child(1 of [data-col="controls"]) { grid-column: auto / -1; justify-self: end; }
+#main-content table.is-narrow > :is(tbody, tfoot) > tr:not(:has(> td[data-col="title"])) > td:is([data-col="controls"], [data-blank]):first-child + td {
   grid-column: 1 / -1;
   font-size: var(--fs-sm); font-weight: 600; color: var(--text-bright);
 }
-#main-content table.cards-on > :is(tbody, tfoot) > tr:not(:has(> td.card-title)) > td:is(.card-ctl, .card-blank):first-child + td::before { display: none; }
-/* A column the header marks .card-figure (app.js) is the card's
+#main-content table.is-narrow > :is(tbody, tfoot) > tr:not(:has(> td[data-col="title"])) > td:is([data-col="controls"], [data-blank]):first-child + td::before { display: none; }
+/* A column the header marks [data-col="figure"] (app.js) is the card's
    headline figure, a worth or a total: it shares the title's line
    at the right edge, unlabelled, and the title gives it room. */
-#main-content table.cards-on > :is(tbody, tfoot) > tr > td.card-figure {
+#main-content table.is-narrow > :is(tbody, tfoot) > tr > td[data-col="figure"] {
   order: -1;
   grid-column: -2 / -1;
   justify-self: end;
   text-align: right;
   font-weight: 600;
 }
-#main-content table.cards-on > :is(tbody, tfoot) > tr:has(> td.card-figure) > td.card-title,
-#main-content table.cards-on > :is(tbody, tfoot) > tr:has(> td.card-figure):not(:has(> td.card-title)) > td:first-child {
+#main-content table.is-narrow > :is(tbody, tfoot) > tr:has(> td[data-col="figure"]) > td[data-col="title"],
+#main-content table.is-narrow > :is(tbody, tfoot) > tr:has(> td[data-col="figure"]):not(:has(> td[data-col="title"])) > td:first-child {
   grid-column: 1 / -2;
 }
-/* A table marked .cards-strip has a few short facts: as cards they
-   run in one even strip under the title line instead of two-up. */
-#main-content table.cards-strip.cards-on > :is(tbody, tfoot) > tr:not([hidden]) {
+/* data-narrow="strip", for a few short facts: they run in one even
+   strip under the title line instead of two-up. */
+#main-content table[data-narrow="strip"].is-narrow > :is(tbody, tfoot) > tr:not([hidden]) {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.75rem;
 }
-#main-content table.cards-strip.cards-on > :is(tbody, tfoot) > tr::after { content: ""; order: -1; flex-basis: 100%; }
-#main-content table.cards-strip.cards-on > :is(tbody, tfoot) > tr > td { flex: 1 1 0; }
-#main-content table.cards-strip.cards-on > :is(tbody, tfoot) > tr > :is(td.card-title, td:first-child:not(.card-ctl)) { order: -1; flex: 1 1 auto; }
-#main-content table.cards-strip.cards-on > :is(tbody, tfoot) > tr:has(> td.card-title) > td:first-child:not(.card-title) { order: 0; flex: 1 1 0; }
-#main-content table.cards-strip.cards-on > :is(tbody, tfoot) > tr > td.card-figure { flex: none; }
-#main-content table.cards-strip.cards-on > :is(tbody, tfoot) > tr > td.card-ctl { flex: none; }
-#main-content table.cards-strip.cards-on .l-meter { display: none; }
-/* A table marked .cards-rows is a long list of short rows: each
-   card is three lines, with no labels. The title (.card-title) and
-   up to two figures (.card-figure) at the right edge, then up to two
-   text cells at the left and two .num cells at the right. */
-#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) {
+#main-content table[data-narrow="strip"].is-narrow > :is(tbody, tfoot) > tr::after { content: ""; order: -1; flex-basis: 100%; }
+#main-content table[data-narrow="strip"].is-narrow > :is(tbody, tfoot) > tr > td { flex: 1 1 0; }
+#main-content table[data-narrow="strip"].is-narrow > :is(tbody, tfoot) > tr > :is(td[data-col="title"], td:first-child:not([data-col="controls"])) { order: -1; flex: 1 1 auto; }
+#main-content table[data-narrow="strip"].is-narrow > :is(tbody, tfoot) > tr:has(> td[data-col="title"]) > td:first-child:not([data-col="title"]) { order: 0; flex: 1 1 0; }
+#main-content table[data-narrow="strip"].is-narrow > :is(tbody, tfoot) > tr > td[data-col="figure"] { flex: none; }
+#main-content table[data-narrow="strip"].is-narrow > :is(tbody, tfoot) > tr > td[data-col="controls"] { flex: none; }
+#main-content table[data-narrow="strip"].is-narrow .l-meter { display: none; }
+/* data-narrow="rows", for a long list people scan: three short lines
+   a row, with no labels. The title and up to two figures at the right
+   edge, then up to two text cells at the left and two .num cells at
+   the right. */
+#main-content table[data-narrow="rows"].is-narrow > tbody > tr:not([hidden]) {
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: baseline;
   gap: 0 var(--space-3);
   padding-block: var(--space-2);
 }
-#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td { grid-row: 3; font-size: var(--fs-xs); white-space: nowrap; }
-#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td[data-label]::before { display: none; }
-#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td.card-title { grid-area: 1 / 1 / 3 / 3; font-size: var(--fs-md); white-space: normal; }
-#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td.card-figure { grid-column: 3 / 5; justify-self: end; font-weight: inherit; }
-#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td:nth-child(1 of .card-figure) { grid-row: 1; }
-#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td:nth-child(2 of .card-figure) { grid-row: 2; }
-#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td:nth-child(1 of :not(.num, .opt, .card-title, .card-figure)) { grid-column: 1; font-size: var(--fs-xs); font-weight: inherit; color: var(--muted); }
-#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td:nth-child(2 of :not(.num, .opt, .card-title, .card-figure)) { grid-column: 2; overflow: hidden; text-overflow: ellipsis; }
-#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td.num:nth-child(1 of .num:not(.opt, .card-figure)) { grid-column: 3; justify-self: end; }
-#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td.num:nth-child(2 of .num:not(.opt, .card-figure)) { grid-column: 4; justify-self: end; }
-/* Words only a card needs: a figure's unit, a rank its hidden
+#main-content table[data-narrow="rows"].is-narrow > tbody > tr:not([hidden]) > td { grid-row: 3; font-size: var(--fs-xs); white-space: nowrap; }
+#main-content table[data-narrow="rows"].is-narrow > tbody > tr:not([hidden]) > td[data-label]::before { display: none; }
+#main-content table[data-narrow="rows"].is-narrow > tbody > tr:not([hidden]) > td[data-col="title"] { grid-area: 1 / 1 / 3 / 3; font-size: var(--fs-md); white-space: normal; }
+#main-content table[data-narrow="rows"].is-narrow > tbody > tr:not([hidden]) > td[data-col="figure"] { grid-column: 3 / 5; justify-self: end; font-weight: inherit; }
+#main-content table[data-narrow="rows"].is-narrow > tbody > tr:not([hidden]) > td:nth-child(1 of [data-col="figure"]) { grid-row: 1; }
+#main-content table[data-narrow="rows"].is-narrow > tbody > tr:not([hidden]) > td:nth-child(2 of [data-col="figure"]) { grid-row: 2; }
+#main-content table[data-narrow="rows"].is-narrow > tbody > tr:not([hidden]) > td:nth-child(1 of :not(.num, [data-col])) { grid-column: 1; font-size: var(--fs-xs); font-weight: inherit; color: var(--muted); }
+#main-content table[data-narrow="rows"].is-narrow > tbody > tr:not([hidden]) > td:nth-child(2 of :not(.num, [data-col])) { grid-column: 2; overflow: hidden; text-overflow: ellipsis; }
+#main-content table[data-narrow="rows"].is-narrow > tbody > tr:not([hidden]) > td.num:nth-child(1 of .num:not([data-col])) { grid-column: 3; justify-self: end; }
+#main-content table[data-narrow="rows"].is-narrow > tbody > tr:not([hidden]) > td.num:nth-child(2 of .num:not([data-col])) { grid-column: 4; justify-self: end; }
+/* Text only a narrow form needs: a figure's unit, a rank its hidden
    column held. */
-.card-only { display: none; }
-table.cards-on .card-only { display: inline; }
+.narrow-only { display: none; }
+table.is-narrow .narrow-only { display: inline; }
 .cards-sort {
   display: flex; align-items: center; gap: 0.5rem;
   margin: 0 0 0.3rem;
@@ -1013,7 +1062,7 @@ table.cards-on .card-only { display: inline; }
 tbody > tr > td:first-child { box-shadow: inset var(--row-edge-w, 0px) 0 0 var(--row-edge, transparent); }
 /* The marks inherit, so a table nested in a marked row starts clean. */
 td table { --row-edge: transparent; --row-edge-w: 0px; }
-#main-content table.cards-on > :is(tbody, tfoot) > tr > td:first-child { box-shadow: none; }
+#main-content table.is-narrow > :is(tbody, tfoot) > tr > td:first-child { box-shadow: none; }
 
 /* Highlighted rows (the active character, your own war): one
    selection paint from the theme's accent, laid over the solid
@@ -1027,9 +1076,9 @@ tbody tr.yours:hover > td,
 .tw tbody tr.yours:hover > td:first-child { background: linear-gradient(var(--row-hover), var(--row-hover)), var(--sel-row); }
 tbody tr.yours { --row-edge: var(--sel-edge); --row-edge-w: 3px; }
 /* As a card, the highlight is the card's own. */
-#main-content table.cards-on > :is(tbody, tfoot) > tr.yours { padding-left: 0.6rem; padding-right: 0.6rem; background: var(--sel-row); border-radius: var(--r-sm); }
+#main-content table.is-narrow > :is(tbody, tfoot) > tr.yours { padding-left: 0.6rem; padding-right: 0.6rem; background: var(--sel-row); border-radius: var(--r-sm); }
 tbody tr[data-row-sel] { cursor: pointer; }
-#main-content table.cards-on > :is(tbody, tfoot) > tr[data-row-sel]:not(.yours):hover { background: var(--row-hover); border-radius: var(--r-sm); }
+#main-content table.is-narrow > :is(tbody, tfoot) > tr[data-row-sel]:not(.yours):hover { background: var(--row-hover); border-radius: var(--r-sm); }
 
 /* ---- Phone frame ----
    On a phone the sub-nav keeps one row and scrolls sideways
@@ -1092,22 +1141,22 @@ tbody tr[data-row-sel] { cursor: pointer; }
 
 /* Ranked and data tables share one form on narrow widths: a plain
    block with a line between rows, a name, then label and figure pairs
-   two across. Each table promotes its own key figure via .card-figure
-   or order. */
-#main-content :is(.l-cards, .market-cards).cards-on > tbody > tr:not([hidden]) {
+   two across. Each table promotes its own key figure via
+   [data-col="figure"] or order. */
+#main-content [data-narrow="cards"].is-narrow > tbody > tr:not([hidden]) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.45rem 1rem;
   padding: 0.8rem 0.7rem;
   border-bottom: 1px solid var(--hairline);
 }
-#main-content :is(.l-cards, .market-cards).cards-on > tbody > tr > td.card-title {
+#main-content [data-narrow="cards"].is-narrow > tbody > tr > td[data-col="title"] {
   order: -3;
 }
-#main-content :is(.l-cards, .market-cards).cards-on > tbody > tr > td:not(.card-title):not(.card-figure):not(.card-ctl):not(:first-child) {
+#main-content [data-narrow="cards"].is-narrow > tbody > tr > td:not([data-col="title"]):not([data-col="figure"]):not([data-col="controls"]):not(:first-child) {
   text-align: left;
   align-content: start;
 }
-#main-content :is(.l-cards, .market-cards).cards-on > tbody > tr > td.num:not(.card-figure):not(:first-child) {
+#main-content [data-narrow="cards"].is-narrow > tbody > tr > td.num:not([data-col="figure"]):not(:first-child) {
   grid-column: auto;
   text-align: left;
 }
@@ -1118,27 +1167,37 @@ tbody tr[data-row-sel] { cursor: pointer; }
 }
 :is(.l-chips, .market-chips) .fchip span { color: var(--accent); font-size: var(--fs-lg); }
 :is(.l-chips, .market-chips) .fchip:is(:hover, :focus-visible) { border-color: var(--accent); }
-#main-content :is(.l-cards, .market-cards).cards-on tr[data-row-sel]:is(:focus-within, .yours) { background: var(--row-hover); }
+#main-content [data-narrow="cards"].is-narrow tr[data-row-sel]:is(:focus-within, .yours) { background: var(--row-hover); }
+/* The one in force. */
+:is(.l-chips, .market-chips) .fchip.on { border-color: var(--sel-edge); background: var(--sel-bg); color: var(--text-bright); }
 :is(.l-chips, .market-chips) .fchip:active { background: var(--row-hover); }
 @media (hover: hover) {
-  #main-content :is(.l-cards, .market-cards).cards-on tr[data-row-sel]:hover { background: var(--row-hover); }
+  #main-content [data-narrow="cards"].is-narrow tr[data-row-sel]:hover { background: var(--row-hover); }
 }
 
 /* ---- Words, figures and pictures ----
    The small parts every page writes with. Gold is a name that opens
    something; a label, a heading or a figure that opens nothing is plain;
    the accent marks the action and the selection. */
-/* A block's heading row: the heading, then its link or note. */
+/* A block's heading row: the heading, then its link or note. With a
+   button, tabs or pages in it, the row lines up on their middle. */
 .l-panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2rem 1rem; margin-bottom: var(--space-3); }
+.l-panel-head:has(> :is(.btn, .seg, .l-seg, .l-pager, .l-cluster)) { align-items: center; gap: var(--space-2) var(--space-3); }
+.l-panel-head > .l-cluster:first-child { flex: 1 1 auto; }
 .l-panel-head :is(h2, h3, p) { margin: 0; }
 .l-panel-head p { font-size: var(--fs-sm); }
+/* A block's last row: a note, then its pages or links at the far end. */
+.l-panel-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-top: var(--space-3); }
+.l-panel-foot > * { margin-block: 0; }
+.l-panel-foot > .l-note { flex: 1 1 20rem; }
+.l-panel-foot > .l-pager { align-self: center; margin-left: auto; }
 /* A name in a heading is written as the game writes it. */
 .l-keepcase { text-transform: none; letter-spacing: 0; }
 .l-label {
   font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-2xs);
   letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-2); white-space: nowrap;
 }
-.l-fig { display: block; font-family: var(--font-num); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; color: var(--text-bright); white-space: nowrap; }
+.l-fig { display: block; font-size: var(--fs-fig, inherit); line-height: 1.25; font-family: var(--font-num); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; color: var(--l-fig-color, var(--text-bright)); white-space: nowrap; }
 .l-fig.pos { color: var(--good); }
 .l-fig.neg { color: var(--bad); }
 /* The small line under a name or a figure. */
@@ -1146,18 +1205,14 @@ tbody tr[data-row-sel] { cursor: pointer; }
 .l-dim { color: var(--muted); }
 /* A sentence at a block's foot: how a figure is worked out. */
 .l-note { margin: var(--space-3) 0 0; max-width: 78rem; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); text-wrap: pretty; }
-/* An item's or a pilot's picture on its own ground. */
+/* An item's or a pilot's picture on its own ground, --l-pic across. */
 .l-pic {
-  display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem;
+  display: grid; place-items: center; flex: none; width: var(--l-pic, 2.75rem); height: var(--l-pic, 2.75rem);
   border-radius: var(--r-sm); background: var(--surface-well); box-shadow: inset 0 0 0 1px var(--hairline);
   overflow: hidden; color: var(--muted);
 }
 .l-pic :is(img, svg) { width: 100%; height: 100%; object-fit: cover; }
 .l-pic svg { padding: 0.6rem; }
-/* A thin bar in a line of text: <i class="l-bar"><i class="{{geo "w" .Pct}}"></i></i>.
-   --f colors its fill. */
-.l-bar { position: relative; display: block; height: 5px; border-radius: 1px; background: var(--track); overflow: hidden; }
-.l-bar > i { position: absolute; inset: 0 auto 0 0; background: var(--f, var(--data)); }
 
 /* Tiles as one strip: the same labels, figures and notes in a third of
    the height. */

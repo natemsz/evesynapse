@@ -23,14 +23,14 @@
         <div class="fw-split" aria-hidden="true"><i class="{{.Left.Class}} {{geo "w" .LeftShare}}"></i><i class="{{.Right.Class}} {{geo "w" .RightShare}}"></i></div>
       </div>
       {{$l := .Left}}{{$r := .Right}}
-      <table class="fw-figs" data-nosort data-cards="off"><thead class="fw-sr"><tr><th>{{$l.Name}}</th><th>Figure</th><th>{{$r.Name}}</th></tr></thead><tbody>
-        {{range .Figures}}<tr><td class="{{$l.Class}}"><span>{{.Left}}</span><i class="l-bar"><i class="{{geo "w" .LPct}}"></i></i></td><th scope="row">{{.Label}}</th><td class="right {{$r.Class}}"><i class="l-bar"><i class="{{geo "w" .RPct}}"></i></i><span>{{.Right}}</span></td></tr>{{end}}
+      <table class="fw-figs" data-nosort data-narrow="scroll"><thead class="fw-sr"><tr><th>{{$l.Name}}</th><th>Figure</th><th>{{$r.Name}}</th></tr></thead><tbody>
+        {{range .Figures}}<tr><td class="{{$l.Class}}"><span class="l-metered"><span>{{.Left}}</span>{{template "meter" .LPct}}</span></td><th scope="row">{{.Label}}</th><td class="right {{$r.Class}}"><span class="l-metered l-metered--end"><span>{{.Right}}</span>{{template "meter" .RPct}}</span></td></tr>{{end}}
       </tbody></table>
       {{if .Hot}}<h3>Closest to flipping</h3>
       <ul class="fw-hot">{{range .Hot}}<li class="{{.AttackerClass}}">
-        <span class="fw-sys">{{placeLink .System}}{{if .SecKnown}} <span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span>{{end}} <span class="l-sub">{{.Region}}</span></span>
-        <span class="fw-by">{{template "fw-logo" .AttackerID}}<span class="l-sub">{{.Attacker}} attacking</span></span>
-        <span class="fw-pct"><b>{{.Percent}}%</b><i class="l-bar"><i class="{{geo "w" .Percent}}"></i></i></span>
+        <span class="fw-sys">{{placeLink .System}}{{if .SecKnown}} <span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span>{{end}} <small>{{.Region}}</small></span>
+        <span class="fw-by">{{template "fw-logo" .AttackerID}}<small>{{.Attacker}} attacking</small></span>
+        <span class="fw-pct l-metered"><b>{{.Percent}}%</b>{{template "meter" .Percent}}</span>
       </li>{{end}}</ul>{{end}}
     </article>
     {{end}}
@@ -48,13 +48,13 @@
 
   {{if .Systems}}{{$rows := .ByContest}}{{if .ByRegion}}{{$rows = .Systems}}{{end}}
   <section class="l-panel iw-front fw-all">
-    <div class="iw-bar">
+    <div class="l-cluster iw-bar">
       <h2>Contested systems</h2>
       <nav class="l-seg" aria-label="Order"><a href="/intel/fw/"{{if not .ByRegion}} class="on" aria-current="true"{{end}}>By contest</a><a href="/intel/fw/?order=region"{{if .ByRegion}} class="on" aria-current="true"{{end}}>By region</a></nav>
       <span class="iw-dim">{{if .Vulnerable}}<b class="iw-hot">{{.Vulnerable}}</b> vulnerable, {{end}}{{if .Close}}<b class="iw-warm">{{.Close}}</b> at 75% or more, {{end}}{{len .Systems}} shown</span>
       <input class="iw-filter" type="search" placeholder="Filter by system, region or faction" aria-label="Filter contested systems" data-table-filter="iw-front-t" data-row-class="iw-row">
     </div>
-    <table id="iw-front-t" data-cards="off">
+    <table id="iw-front-t" data-narrow="scroll">
       <thead><tr><th>System</th><th class="fw-reg">Region</th><th class="fw-occ">Occupier</th><th class="fw-own">Owner</th><th class="fw-own">Attacker</th><th>Contested</th></tr></thead>
       <tbody>
       {{range $rows}}
@@ -64,7 +64,7 @@
           <td class="fw-occ">{{template "fw-logo" .OccupierID}}{{.Occupier}}{{if ne .OwnerID .OccupierID}}<span class="l-sub fw-narrow">owner {{.OwnerShort}}</span>{{end}}</td>
           <td class="fw-own{{if eq .OwnerID .OccupierID}} same{{end}}">{{template "fw-logo" .OwnerID}}{{.Owner}}</td>
           <td class="fw-own">{{if .Attacker}}{{template "fw-logo" .AttackerID}}{{.Attacker}}{{end}}</td>
-          <td class="iw-contest" data-sort="{{.Percent}}">{{if ge .Percent 0}}<span class="iw-contest-v">{{.Percent}}%</span><i class="l-bar"><i class="{{geo "w" .Percent}}"></i></i>{{else}}<span class="iw-dim">{{.State}}</span>{{end}}{{if .Attacker}}<span class="l-sub fw-narrow">{{.AttackerShort}} attacking</span>{{end}}</td>
+          <td class="iw-contest" data-sort="{{.Percent}}">{{if ge .Percent 0}}<span class="l-metered"><span class="iw-contest-v">{{.Percent}}%</span>{{template "meter" .Percent}}</span>{{else}}<span class="iw-dim">{{.State}}</span>{{end}}{{if .Attacker}}<span class="l-sub fw-narrow">{{.AttackerShort}} attacking</span>{{end}}</td>
         </tr>
       {{end}}
       </tbody>

@@ -166,7 +166,7 @@ func TestIntelPagesRenderFromStore(t *testing.T) {
 	}
 	mustContain(t, "/intel/incursions/", body,
 		"Kimotoro", "Jita", "Perimeter", "Established", "Sansha&#39;s Nation",
-		"73%", `width="73"`, "final-encounter boss")
+		"73%", `"gw gw-t7 gw-u3"`, "final-encounter boss")
 
 	code, body = getPage(t, app, cookie, "/intel/fw/")
 	if code != http.StatusOK {

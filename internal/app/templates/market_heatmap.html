@@ -10,7 +10,7 @@
 <div class="l-page hm">
 <form method="get" action="/market/heatmap/" class="l-panel l-focus l-filterbar hm-controls l-root">
   {{template "filter-toggle" "heatmap-filters"}}
-  <div class="filter-fields" id="heatmap-filters" data-sheet data-sheet-title="Sector filters">
+  <div class="filter-fields" id="heatmap-filters" data-narrow="sheet" data-sheet-title="Sector filters">
   <div class="region-pick"><span class="field-label">Region</span>{{template "regionselector" $h.Picker}}</div>
   <input type="hidden" name="region" value="{{$h.RegionID}}">
   {{if ne $h.Color "7d"}}<input type="hidden" name="color" value="{{$h.Color}}">{{end}}
@@ -50,8 +50,8 @@
   {{template "sectorheat-map" $h.Map}}
   {{end}}
   <div class="tw hm-table-wrap{{if eq $h.ViewMode "map"}} hm-off{{end}}">
-  <table class="mk-table hm-table l-cards" id="hm-table">
-    <thead><tr><th class="card-title">Item</th><th>Sector</th><th class="mt-num">Estimated value</th><th class="mt-num">1D</th><th class="mt-num">7D</th><th class="mt-num">30D</th><th class="mt-num">vs VWAP (30d)</th><th class="mt-num">Volatility (30d)</th><th class="mt-num">Sigma (1d)</th><th class="mt-num">ISK traded (7d)</th></tr></thead>
+  <table class="mk-table hm-table" data-narrow="cards" id="hm-table">
+    <thead><tr><th data-col="title">Item</th><th>Sector</th><th class="mt-num">Estimated value</th><th class="mt-num">1D</th><th class="mt-num">7D</th><th class="mt-num">30D</th><th class="mt-num">vs VWAP (30d)</th><th class="mt-num">Volatility (30d)</th><th class="mt-num">Sigma (1d)</th><th class="mt-num">ISK traded (7d)</th></tr></thead>
     <tbody>
     {{range $h.Rows}}
       <tr class="hm-row{{if .Picked}} yours{{end}}" data-type-id="{{.TypeID}}" data-v="{{printf "%.2f" .SortMark}}" data-search="{{.Name}} {{.Sector}}" data-row-sel data-sel="{{.Href}}">

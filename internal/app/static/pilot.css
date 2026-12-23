@@ -29,13 +29,9 @@
 .pi-title { margin: 0; }
 
 /* The activity figures: two tiles a row in the rail and on a
- * phone, three on a wide stacked page. A fixed value size, not the
- * framework's tile-relative one: a rail tile is too narrow for it. */
-.pi-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-.pi-stats .l-stat-value { font-size: var(--fs-2xl); white-space: normal; overflow-wrap: anywhere; }
-@container page (min-width: 46rem) {
-  .pilot-layout:not(.pilot-layout-rail) .pi-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
+ * phone, more on a wide stacked page. A rail tile is narrow, so its
+ * figures grow faster than the framework's do. */
+.pi-stats { --l-tile: 9rem; --fs-stat: var(--fs-2xl); --l-stat-fit: 17cqw; }
 .pilot-record h2, .pilot-employment h2 { margin: var(--space-4) 0 var(--space-2); }
 .pilot-employment h2 { margin-top: 0; }
 

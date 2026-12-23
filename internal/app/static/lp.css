@@ -3,15 +3,9 @@
    are its directory, the offers its main pane, one offer its
    inspector. This sheet holds what is the page's own: the filter
    form, the balance list, the ISK per LP meters and the inspector's
-   figures. The one layout call it makes is the phone form of the
-   mock: on a narrow console the filters ride above the offers
-   instead of standing as a level of their own. */
+   figures. */
 
 .lp .l-panes { --l-dir: 17rem; --l-insp: 21rem; }
-
-@container console (width < 46rem) {
-  .l-console.lp[data-depth="1"] > .l-panes > .l-pane--dir { display: block; border-bottom: 1px solid var(--hairline); }
-}
 
 /* The filter block folds: open by default, a tap hides it. */
 .lp-fold-head { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap); margin: calc(-1 * var(--space-2)) 0 var(--space-2); list-style: none; cursor: pointer; }
@@ -31,7 +25,7 @@
 .lp-form > .btn { width: 100%; min-height: var(--tap); }
 
 .lp-h { margin: var(--space-4) 0 var(--space-2); }
-.lp-bal .l-meter { margin-top: 0.4rem; }
+.lp-bal { --l-meter-gap: 0.4rem; }
 
 /* The offers. */
 .lp-chips { margin: 0 0 var(--space-3); }
@@ -41,14 +35,13 @@
 .lp-item img { flex: none; border-radius: var(--r-xs); }
 .lp-worth { color: var(--gold); font-weight: 600; }
 .lp-per .lp-meter { width: 4.5rem; margin: 0.3rem 0 0 auto; }
-#main-content .lp-table.cards-on .lp-per .lp-meter { margin: 0.3rem 0 0; }
+#main-content .lp-table.is-narrow .lp-per .lp-meter { margin: 0.3rem 0 0; }
 .lp-vol-warn { color: var(--v-warn, #e8b04a); font-size: var(--fs-xs); white-space: nowrap; }
 .lp-note { margin: var(--space-3) 0 0; color: var(--muted); }
 
 /* The inspector. */
 .lp-msub { margin: 0.15rem 0 0; color: var(--muted); font-size: var(--fs-md); }
-.lp-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: var(--space-3) 0 0; }
-.lp-kpis .l-stat-value { font-size: var(--fs-3xl); font-size: clamp(var(--fs-sm), 9cqw, var(--fs-3xl)); }
+.lp-kpis { margin: var(--space-3) 0 0; }
 .lp-insp .insp-facts dt a { color: inherit; }
 .lp-links { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-4) 0 0; }
 .lp-links .btn { flex: 1 1 auto; justify-content: center; }
@@ -63,10 +56,10 @@
   .l-console.lp[data-depth="2"] .lp-table :is(th, td):is(:nth-child(2), :nth-child(6), :nth-child(9)) { display: none; }
 }
 
-#main-content .lp-table.cards-on > tbody > tr > td.lp-per {
+#main-content .lp-table.is-narrow > tbody > tr > td.lp-per {
   order: -2; grid-column: 1 / -1;
   display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap;
   font-size: var(--fs-lg);
 }
-#main-content .lp-table.cards-on .lp-per::before { margin-right: auto; }
-#main-content .lp-table.cards-on .lp-per .lp-meter { width: 100%; height: 0.2rem; margin: 0; }
+#main-content .lp-table.is-narrow .lp-per::before { margin-right: auto; }
+#main-content .lp-table.is-narrow .lp-per .lp-meter { width: 100%; height: 0.2rem; margin: 0; }

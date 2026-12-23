@@ -9,7 +9,7 @@
 {{with .Appraise}}
 <div class="l-head ap-head">
   <p class="ap-intro prose">Paste a list of items (a fit, a cargo scan, an asset window, a loot haul) and every line is priced from our swept market order books, contract-history and xgoboost models (for blueprints, abyssal modules, and rarely traded hulls), and stored estimates, never the in-game guide average. Each price says where it came from and when it was current. Lines that cannot be priced say so; nothing is filled in with a guess. Up to 1,000 lines at a time.</p>
-  <div class="ap-samples l-swipe-row">
+  <div class="ap-samples" data-narrow="swipe">
     <span class="ap-samples-lbl">Load a sample paste:</span>
     <button type="button" class="ap-samplebtn" data-ap-sample="haul">Faction &amp; T2 Loot Haul</button>
     <button type="button" class="ap-samplebtn" data-ap-sample="eft">[EFT Fit] Ishtar</button>
@@ -27,7 +27,7 @@
 <div class="ap-bench{{if and (not .Result) (not .Reprocess)}} solo{{end}}"{{if .Result}} data-ap-view="result"{{end}}>
 <section class="l-panel l-focus ap-form">
   <form method="post" action="/market/appraise/">
-    <div class="ap-chips l-swipe-row" aria-hidden="true">
+    <div class="ap-chips" data-narrow="swipe" aria-hidden="true">
       <span class="ap-chip">Cargo / Assets</span>
       <span class="ap-chip cy">[EFT Fittings]</span>
       <span class="ap-chip cy">BPC [ME/TE/Runs]</span>
@@ -73,7 +73,7 @@ Pyerite 250000</pre>
         </div>
       </div>
     </details>
-    <div class="ap-params" id="ap-options" data-sheet data-sheet-title="Appraisal options">
+    <div class="ap-params" id="ap-options" data-narrow="sheet" data-sheet-title="Appraisal options">
       <div class="ap-pgrid">
         <div class="ap-pfield">
           <span class="ap-label">Valuation hub</span>
@@ -111,8 +111,8 @@ Pyerite 250000</pre>
     <label class="ap-hidefailed"><input type="checkbox" data-ap-hidefailed> Hide 0.00 ISK failed pastes</label>
   </div>
   <div class="tw">
-  <table class="l-cards">
-    <thead><tr><th class="card-title">Priced at</th><th>Hub &amp; basis</th><th class="ap-r card-figure">Total value</th><th>Coverage</th><th></th></tr></thead>
+  <table data-narrow="cards">
+    <thead><tr><th data-col="title">Priced at</th><th>Hub &amp; basis</th><th class="ap-r" data-col="figure">Total value</th><th>Coverage</th><th></th></tr></thead>
     <tbody>
     {{range .Saved}}
       <tr{{if .Failed}} data-ap-failed="1"{{end}}>
@@ -127,10 +127,10 @@ Pyerite 250000</pre>
   </table>
   </div>
   {{if or .SavedNewerURL .SavedOlderURL}}
-  <nav class="l-pager" aria-label="Saved appraisals pages">
+  <div class="l-panel-foot"><nav class="l-pager" aria-label="Saved appraisals pages">
     {{if .SavedNewerURL}}<a class="btn btn-quiet sm l-pager-btn" href="{{.SavedNewerURL}}#ap-saved" data-land-target="ap-saved">Newer</a>{{else}}<span class="btn btn-quiet sm l-pager-btn is-disabled" aria-disabled="true">Newer</span>{{end}}
     {{if .SavedOlderURL}}<a class="btn btn-quiet sm l-pager-btn" href="{{.SavedOlderURL}}#ap-saved" data-land-target="ap-saved">Older</a>{{else}}<span class="btn btn-quiet sm l-pager-btn is-disabled" aria-disabled="true">Older</span>{{end}}
-  </nav>
+  </nav></div>
   {{end}}
   {{if not .SignedIn}}<p><small>Appraisals you make while signed out are kept for 180 days after they were last viewed, then deleted.</small></p>{{end}}
 </section>

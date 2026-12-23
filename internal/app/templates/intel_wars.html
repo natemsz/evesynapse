@@ -17,7 +17,7 @@
     <p class="l-head-sum">The <b>{{.Shown}}</b> newest of <b>{{.Total}}</b> wars on record. Wars that involve one of your characters' corporations are marked.</p>
   </div>
 
-  <nav class="l-tiles iw-tiles" aria-label="Show">
+  <nav class="l-tiles" data-narrow="figures" aria-label="Show">
     <a class="l-stat{{if eq .Show "active"}} on{{end}}" href="/intel/wars/{{if ne .Show "active"}}?show=active{{end}}"{{if eq .Show "active"}} aria-current="true"{{end}}><span class="l-stat-label">Active</span><span class="l-stat-value">{{.Active}}</span><span class="l-stat-sub">Running or about to start</span></a>
     <a class="l-stat{{if eq .Show "yours"}} on{{end}}{{if .Yours}} warn{{end}}" href="/intel/wars/{{if ne .Show "yours"}}?show=yours{{end}}"{{if eq .Show "yours"}} aria-current="true"{{end}}><span class="l-stat-label">Your wars</span><span class="l-stat-value">{{.Yours}}</span><span class="l-stat-sub">Your corporations are in them</span></a>
     <a class="l-stat{{if eq .Show "allies"}} on{{end}}" href="/intel/wars/{{if ne .Show "allies"}}?show=allies{{end}}"{{if eq .Show "allies"}} aria-current="true"{{end}}><span class="l-stat-label">Open for allies</span><span class="l-stat-value">{{.OpenAllies}}</span><span class="l-stat-sub">The defender takes help</span></a>

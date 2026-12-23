@@ -1574,7 +1574,12 @@ it. These are the rules that go with them:
 - **Tiles** (`.l-tiles`) count themselves, so a tile that is only
   sometimes there needs nothing extra, and a row never splits 3 and 1.
   `.l-tiles--strip` joins them into one strip a third of the height, for a
-  summary above the work.
+  summary above the work. They count from the page's width, so a row inside
+  a panel or a side pane takes `.l-tiles--fit`, which counts from its own.
+- **What holds a block spaces it.** A panel has no margin of its own, and
+  tabs, headings and buttons drop theirs inside a stack, a row or a heading
+  row. If two blocks touch, put them in an `.l-stack`; never give one a
+  margin.
 - **A panel** (`.l-panel`) that stands on its own in the page body is
   raised: hairline edge, a top highlight and the lift. That holds for the
   older `.card`, `.foldable`, `.panel` and `.searchpanel` too (style.css,
@@ -1722,6 +1727,12 @@ Assets and the Character overview are the worked examples.
 - **Escape closes an open drawer** (app.js), the same as its close
   link, while the drawer shows and the reader is not typing or in a
   dialog.
+- **A list pane that holds only filters** takes `data-narrow="above"`:
+  on a phone it stays above the main pane instead of being a screen of
+  its own (the LP Store).
+- **A main pane made of panels** goes in `.l-panes.l-panes--bare`, which
+  draws no frame around them (the market's item page, whose watchlist is
+  an inspector over the page).
 - Column widths are the page's: set `--l-dir` and `--l-insp` on
   its `.l-panes`.
 - Without JS every level is a plain link and the server renders
@@ -1744,8 +1755,9 @@ example), and these fail when something would break it:
 - `go test ./internal/uikit`: a piece with no phone version or an example
   that does not draw, a class in layout.css that belongs to no piece, a
   `data-narrow` or `data-col` value no piece offers, and a page sheet that
-  restyles more shared pieces than its limit. Setting a piece's knobs
-  (`--l-gap` and the like) is always fine.
+  restyles a shared piece. When a page needs a piece to look different,
+  set one of its knobs (`--l-gap`, `--l-stat-color` and the like) or give
+  the piece a new form that every page can use.
 - `go test ./internal/devtools`: a piece that runs out of its box anywhere
   from 320 to 1600 pixels.
 - `go test ./internal/app -run TestEveryPageFitsAtEveryWidth`: a page in
@@ -1782,10 +1794,11 @@ With less room: the picker and the action share the first row, and the summary r
 - `.l-head-act`: holds the main action and sits at the far end
 - `.l-subtab-note-fallback`: repeats a tab's note in the page on a phone, where the tab row has no room for it
 
-**Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them.
+**Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them. It has no margin of its own: put it in the page, a stack or a grid, which space it.
 With less room: it takes the full width. The heading row's link or tabs move under the heading when both do not fit.
 
-- `.l-panel-head`: the heading row: the heading, then its link, note or tabs at the far end
+- `.l-panel-head`: the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it
+- `.l-panel-foot`: the last row: a note, then its pages or links at the far end
 - `.l-keepcase`: on a heading that is an item, pilot or place name: it keeps the case the game writes it in
 - `.l-note`: a sentence at the foot: how a figure is worked out
 
@@ -1795,12 +1808,14 @@ With less room: it takes the full width and stays at the top.
 **Console** (`/dev/kit/console`). A list, what you picked from it, and the detail of one row, side by side. Use it for any page where people pick from a list.
 With less room: it shows one pane at a time, like the screens of a phone app, with a back link at the top.
 
+- `data-narrow="above"`: without room: on the list pane: it stays above the main pane instead of being a screen of its own. Use it when that pane holds only filters.
 - `data-depth="0"`: on the console: how deep the reader is. 0 is the list, 1 is what they picked, 2 is one row's detail
 - `data-insp="ambient"`: on the console: the detail pane shows on a wide page before anything is picked
 - `data-insp="over"`: on the console: the detail opens over the list instead of beside it
 - `data-l-step="in"`: on a link that goes one level deeper ("out" for one that goes back), so a phone lands at the top of the new screen
 - `.diritem`: an entry in the list, inside a .dirlist; .on marks the one that is open
 - `.l-pane-bar`: the bar that stays at a pane's top: put the search or filters here
+- `.l-panes--bare`: on .l-panes: no frame around the panes, for a main pane made of panels
 - `--l-dir`: on .l-panes: the list's width
 - `--l-insp`: on .l-panes: the detail pane's width
 
@@ -1809,7 +1824,8 @@ With less room: it shows one pane at a time, like the screens of a phone app, wi
 **Stack** (`/dev/kit/stack`). One thing under another, with the same gap between them.
 With less room: it stays a column.
 
-- `--l-gap`: the gap
+- `.l-stack--fill`: the last thing takes the height that is left, so two stacks side by side end on one line
+- `--l-gap`: the gap. It counts for the piece it is set on, not for pieces inside it
 
 **Cluster** (`/dev/kit/cluster`). A row of small things, such as buttons or labels.
 With less room: the row wraps onto more lines.
@@ -1841,11 +1857,17 @@ With less room: on a tablet each block takes at least half a row, and on a phone
 **Stats** (`/dev/kit/stats`). A row of headline figures, each with a label and a short line under it.
 With less room: two to a row. With an odd number, the first one takes the whole row.
 
+- `data-narrow="figures"`: without room: two to a row, and only the figures: the lines under them go, so the work below starts higher.
 - `.l-tiles--cards`: on the row: for taller cards that hold several lines, which stay one to a row until a pair fits
 - `.l-tiles--strip`: on the row: joins the stats into one low strip, for a summary above the work
+- `.l-tiles--fit`: on the row: as many to a row as the row itself has room for. Use it inside a panel or a side pane. --l-tile is the narrowest one may be
 - `.warn`: on a stat: the figure in the warning color (.hot for bad, .ok for good)
+- `.pos, .neg`: on a figure or its line: good news in green, bad news in red, in the reader's own colors
+- `.keep`: on a line under a figure: it stays when the others go
 - `.on`: on a stat that is a link: this filter is in force
 - `.l-stat-value.text`: the figure is words, so it may wrap
+- `--l-stat-color`: on a stat: a color that means something on that page, such as a side in a battle
+- `--fs-stat`: on the row or a stat: the largest step of the type scale a figure may reach. --l-stat-fit is how fast it grows with its tile, 9cqw unless you set it
 
 **Table** (`/dev/kit/table`). Rows of data under a header row. It stays a table for as long as its columns fit, and people can sort it by any header.
 
@@ -1871,7 +1893,7 @@ With less room: labels and figures stay on one line, and the line under them wra
 
 - `.l-pic`: an item's or a pilot's picture on its own ground. --l-pic, on it or around it, is its size
 - `.l-label`: names a figure or a group
-- `.l-fig`: a figure on its own. .pos and .neg color it, and --fs-fig around it is its step of the type scale
+- `.l-fig`: a figure on its own. .pos and .neg color it, --l-fig-color gives it another color, and --fs-fig around it is its step of the type scale
 - `.l-sub`: the small line under a name or a figure
 - `.l-dim`: quieter text in a line
 

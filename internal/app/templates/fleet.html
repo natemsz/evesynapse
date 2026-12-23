@@ -46,7 +46,7 @@
 {{with .LiveView}}
 {{if .Summary}}
 <section class="l-panel" aria-labelledby="fl-structure-title">
-  <div class="fl-panel-head">
+  <div class="l-panel-head">
     <h2 id="fl-structure-title">The fleet by ship class</h2>
     <a class="btn btn-quiet" href="/fleets/{{.ID}}/composition">See all {{.Comp.Pilots}} pilots</a>
   </div>
@@ -63,7 +63,7 @@
 
 {{if .Totals}}
 <section class="l-panel" aria-labelledby="fl-totals-title">
-  <div class="fl-panel-head">
+  <div class="l-panel-head">
     <h2 id="fl-totals-title">Fleet totals</h2>
     {{if .ReportURL}}<a class="btn btn-quiet" href="{{.ReportURL}}">Open the battle report</a>{{end}}
   </div>

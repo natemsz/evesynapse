@@ -107,9 +107,9 @@
   </div>
   {{if $item.Coverage}}<p class="l-root"><small>{{$item.Coverage}}</small></p>{{end}}
 
-  <div class="l-console mkt-console" data-depth="{{if and .Market.Watchlist .Market.Watchlist.Query}}2{{else}}1{{end}}" data-market-live data-type-id="{{$item.TypeID}}" data-region-id="{{$item.RegionID}}">
-  <div class="l-panes">
-  <div class="l-pane l-pane--main mkt-main">
+  <div class="l-console mkt-console" data-insp="over" data-depth="{{if and .Market.Watchlist .Market.Watchlist.Query}}2{{else}}1{{end}}" data-market-live data-type-id="{{$item.TypeID}}" data-region-id="{{$item.RegionID}}">
+  <div class="l-panes l-panes--bare">
+  <div class="l-pane l-pane--main l-stack mkt-main">
   {{if $item.BookPending}}
   {{if $item.Anonymous}}
   <p class="notice"><small>The live order book loads for signed-in visitors. The hub prices below come from the latest region sweep.{{if $.SSOConfigured}} <a href="/auth/eve">Sign in with EVE</a> for the full book, price alerts and your own orders.{{end}}</small></p>
@@ -166,7 +166,7 @@
         <span class="mkt-explorer-meta">{{$item.RegionName}} · {{$item.SellOrders}} sell / {{$item.BuyOrders}} buy orders{{if $item.BookStoredAt}} · swept <time datetime="{{rfc3339 $item.BookSweptAt}}" data-live-ago data-book-swept>{{$item.BookStoredAt}}</time>{{end}}{{if $item.BookStoredTop}} · top {{$item.BookStoredTop}} per side{{end}}</span>
       </div>
       <button class="btn btn-quiet small filter-toggle" type="button" data-sheet-open="mkt-book-filters" hidden>Filter orders</button>
-      <div class="mkt-explorer-controls" id="mkt-book-filters" data-narrow="sheet" data-sheet-title="Order book filters">
+      <div class="l-cluster mkt-explorer-controls" id="mkt-book-filters" data-narrow="sheet" data-sheet-title="Order book filters">
         <div class="l-seg" role="tablist" aria-label="Security filter">
           <button type="button" role="tab" aria-selected="true" data-sec-filter="all">All Sec</button>
           <button type="button" role="tab" aria-selected="false" data-sec-filter="highsec">Highsec</button>

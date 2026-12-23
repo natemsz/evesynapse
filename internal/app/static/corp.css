@@ -37,8 +37,10 @@
 
 /* Wallets. In reads in the success token and out in the danger one. */
 .co-wallets .l-panes { --l-dir: 19rem; }
-.co-in .l-stat-value, td.co-in { color: var(--success); }
-.co-out .l-stat-value, td.co-out { color: var(--danger); }
+.co-in { --l-stat-color: var(--success); }
+.co-out { --l-stat-color: var(--danger); }
+td.co-in { color: var(--success); }
+td.co-out { color: var(--danger); }
 .co-ledgers { margin-top: var(--space-4); }
 .co-ledgers .co-filter { display: block; width: 100%; margin: 0 0 var(--space-3); }
 .co-side { padding: 0.05rem 0.4rem; border: 1px solid currentColor; border-radius: var(--r-xs); font-size: var(--fs-xs); text-transform: uppercase; }
@@ -129,8 +131,6 @@ form.co-card > label { flex: none !important; }
 /* Ship replacement: tabs for the handler's queue, the pilot's claims
    and the policies; an open request is a wide card, evidence on the
    left and the payout on the right, stacking on a narrow page. */
-.srp-work { display: flex; flex-direction: column; gap: var(--space-3); }
-.srp-work > .l-seg { align-self: flex-start; margin: 0; }
 .srp-panel { display: flex; flex-direction: column; gap: var(--space-3); }
 .srp-panel > .prose { margin: 0; }
 .srp-claim { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--space-3); align-items: start; }
@@ -171,8 +171,6 @@ form.co-card > label { flex: none !important; }
 .doctrine-new-modal { width: min(44rem, 100%); }
 .doctrine-roles { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0 0 var(--space-3); padding: 0; list-style: none; color: var(--muted); font-size: var(--fs-sm); }
 .doctrine-roles b { color: var(--text); font-weight: 600; }
-.doctrine-work { display: flex; flex-direction: column; gap: var(--space-3); }
-.doctrine-work > .l-seg { align-self: flex-start; margin: 0; }
 .doctrine-work > [role="tabpanel"] { display: flex; flex-direction: column; gap: var(--space-3); }
 .doctrine-remove { margin-inline-start: auto; }
 /* Manage: every fit with its Remove, so the fit cards keep two buttons. */
@@ -282,13 +280,12 @@ form.co-card > label { flex: none !important; }
     & .co-structs > ol > li { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
     & .co-tank { grid-column: 1 / -1; }
     & .co-kills { grid-template-columns: minmax(0, 1fr); gap: 0; }
-    & .co-kills a { display: grid; grid-template-columns: 4rem minmax(0, 1fr) auto; column-gap: .7rem; align-items: center; padding: .35rem .6rem .35rem 0; border-radius: 0; background: none; border-top: 1px solid var(--hairline); }
+    & .co-kills a { display: grid; grid-template-columns: 4rem minmax(0, 1fr) auto; column-gap: .7rem; align-items: start; padding: .35rem .6rem .35rem 0; border-radius: 0; background: none; border-top: 1px solid var(--hairline); }
     & .co-kills a, & .co-kills .l a { box-shadow: none; }
     & .co-kills a > :not(img) { padding: 0; }
-    & .co-kills img { grid-row: 1 / span 2; border-radius: var(--r-sm); }
+    & .co-kills img { grid-row: 1 / span 2; align-self: center; border-radius: var(--r-sm); }
     & .co-kills b { align-self: end; }
-    & .co-kills .l-sub { grid-row: 2; grid-column: 2; align-self: start; }
-    & .co-kills small { grid-row: 1 / span 2; grid-column: 3; font-size: var(--fs-sm); }
+    & .co-kills small { grid-row: 1 / span 2; grid-column: 3; align-self: center; font-size: var(--fs-sm); }
   }
 }
 @container page (max-width: 46rem) {

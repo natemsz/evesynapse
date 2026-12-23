@@ -228,7 +228,7 @@
 
 <section class="cs-results" aria-label="Results">
   <div class="cs-total">
-    <p><strong>{{$s.TotalText}}</strong> {{if eq $s.TotalText "1"}}contract matches{{else}}contracts match{{end}}{{if gt $s.Pages 1}}<span class="l-dim">page {{$s.Page}} of {{$s.Pages}}</span>{{end}}</p>
+    <p><strong>{{$s.TotalText}}</strong> {{if eq $s.TotalText "1"}}contract matches{{else}}contracts match{{end}}</p>{{if gt $s.Pages 1}}<p class="l-dim">page {{$s.Page}} of {{$s.Pages}}</p>{{end}}
     {{if $s.Live}}<span class="badge kill cs-live-pill" data-live-pill role="status" hidden>Live</span>{{end}}
     {{with $.SubTabNote}}<p class="l-dim l-subtab-note-fallback">{{.}}</p>{{end}}
     <p class="cs-sort"><span class="l-label">Sort by</span><a class="cs-sorthead{{if $s.PriceSorted}} on{{end}}" href="{{$s.PriceSortURL}}">Price <span aria-hidden="true">{{$s.PriceChev}}</span></a><a class="cs-sorthead{{if $s.ValueSorted}} on{{end}}" href="{{$s.ValueSortURL}}">Spread <span aria-hidden="true">{{$s.ValueChev}}</span></a></p>
@@ -304,13 +304,11 @@
       <td class="cs-col-spread n">
         {{if .Courier}}{{if $l.PerM3}}<span class="l-fig">{{$l.PerM3}} ISK/m³</span>{{end}}<span class="l-sub">{{.VolumeText}}</span>
         {{else}}{{if .Spread}}<span class="l-fig{{if .SpreadNeg}} neg{{else}} pos{{end}}"{{if .SpreadTitle}} title="{{.SpreadTitle}}"{{end}}>{{.Spread}}</span>{{end}}
-        {{if $l.Gap}}<span class="l-sub">{{$l.Gap}}</span>{{end}}
-        {{if .IsDeal}}<span class="cs-deal">Deal</span>{{else if .IsEstimatedDeal}}<span class="cs-deal est" title="{{.DealEvidenceNote}}">Est. deal</span>{{end}}{{end}}
+        {{if or $l.Gap .IsDeal .IsEstimatedDeal}}<span class="l-sub">{{$l.Gap}}{{if .IsDeal}} <span class="cs-deal">Deal</span>{{else if .IsEstimatedDeal}} <span class="cs-deal est" title="{{.DealEvidenceNote}}">Est. deal</span>{{end}}</span>{{end}}{{end}}
       </td>
       <td class="cs-col-place">
         <span class="cs-at">{{if .SecKnown}}<span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span> {{end}}<span class="cs-place">{{placeLink .Location}}</span></span>
-        <span class="l-sub">{{.RegionName}}, <span class="cs-expires">{{.ExpiresText}}</span></span>
-        {{if .LocationIsStructure}}<span class="l-sub{{if .LocationNotPublic}} cs-partial{{end}}" title="{{if .LocationNotPublic}}Player structure, not public. {{else}}Player structure. {{end}}Docking is controlled by the structure's corporation, so check you can dock before you accept.">Player structure{{if .LocationNotPublic}}, not public{{end}}</span>{{end}}
+        <span class="l-sub">{{.RegionName}}, <span class="cs-expires">{{.ExpiresText}}</span>{{if .LocationIsStructure}}, <span{{if .LocationNotPublic}} class="cs-partial"{{end}} title="{{if .LocationNotPublic}}Player structure, not public. {{else}}Player structure. {{end}}Docking is controlled by the structure's corporation, so check you can dock before you accept.">player structure{{if .LocationNotPublic}}, not public{{end}}</span>{{end}}</span>
         <button type="button" class="cs-copylink" data-copied-label="✓" data-copy data-copy-text="{{.CopyText}}" aria-label="Copy contract link" title="Copy contract link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5v-4h-11v11h4"/></svg></button>
       </td>
     </tr>

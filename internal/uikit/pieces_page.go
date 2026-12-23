@@ -30,13 +30,14 @@ var pagePieces = []Piece{
 	},
 	{
 		ID: "panel", Name: "Panel", Group: Page,
-		Says: "The standard solid block. Put one section of the page in each, and do not nest them.",
-		Owns: []string{"l-panel", "l-panel-head", "l-keepcase", "l-note"},
+		Says: "The standard solid block. Put one section of the page in each, and do not nest them. It has no margin of its own: put it in the page, a stack or a grid, which space it.",
+		Owns: []string{"l-panel", "l-panel-head", "l-panel-foot", "l-keepcase", "l-note"},
 		Narrow: []Form{
 			{"", "It takes the full width. The heading row's link or tabs move under the heading when both do not fit."},
 		},
 		Marks: []Mark{
-			{".l-panel-head", "the heading row: the heading, then its link, note or tabs at the far end"},
+			{".l-panel-head", "the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it"},
+			{".l-panel-foot", "the last row: a note, then its pages or links at the far end"},
 			{".l-keepcase", "on a heading that is an item, pilot or place name: it keeps the case the game writes it in"},
 			{".l-note", "a sentence at the foot: how a figure is worked out"},
 		},
@@ -52,9 +53,10 @@ var pagePieces = []Piece{
 	{
 		ID: "console", Name: "Console", Group: Page,
 		Says: "A list, what you picked from it, and the detail of one row, side by side. Use it for any page where people pick from a list.",
-		Owns: []string{"l-console", "l-panes", "l-pane", "l-pane--dir", "l-pane--main", "l-pane--insp", "l-pane-bar", "l-pane-title", "l-back", "l-close", "l-scrim"},
+		Owns: []string{"l-console", "l-panes", "l-panes--bare", "l-pane", "l-pane--dir", "l-pane--main", "l-pane--insp", "l-pane-bar", "l-pane-title", "l-back", "l-close", "l-scrim"},
 		Narrow: []Form{
 			{"", "It shows one pane at a time, like the screens of a phone app, with a back link at the top."},
+			{"above", "On the list pane: it stays above the main pane instead of being a screen of its own. Use it when that pane holds only filters."},
 		},
 		Marks: []Mark{
 			{`data-depth="0"`, "on the console: how deep the reader is. 0 is the list, 1 is what they picked, 2 is one row's detail"},
@@ -63,6 +65,7 @@ var pagePieces = []Piece{
 			{`data-l-step="in"`, "on a link that goes one level deeper (\"out\" for one that goes back), so a phone lands at the top of the new screen"},
 			{".diritem", "an entry in the list, inside a .dirlist; .on marks the one that is open"},
 			{".l-pane-bar", "the bar that stays at a pane's top: put the search or filters here"},
+			{".l-panes--bare", "on .l-panes: no frame around the panes, for a main pane made of panels"},
 			{"--l-dir", "on .l-panes: the list's width"},
 			{"--l-insp", "on .l-panes: the detail pane's width"},
 		},

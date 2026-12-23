@@ -9,7 +9,7 @@
 {{define "item-sheet"}}{{template "item-sheet-head" .}}{{template "item-sheet-attrs" .}}{{end}}
 
 {{define "item-sheet-head"}}{{with .}}
-{{if .Slots}}<div class="l-tiles is-slots" aria-label="Slots">
+{{if .Slots}}<div class="l-tiles l-tiles--fit is-slots" aria-label="Slots">
   {{with .ShipPic}}<div class="l-stat is-ship-pic" aria-hidden="true"><img src="{{.Render}}" alt="" width="128" height="128" loading="lazy">{{with .Still}}<svg class="is-ship-still" viewBox="{{.ViewBox}}">{{range .Parts}}<use href="{{.Still}}" transform="{{.Translate}}"/>{{end}}</svg>{{end}}</div>{{end}}
   {{range .Slots}}<div class="l-stat"><span class="l-stat-label" title="{{.Label}}">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span></div>{{end}}
 </div>{{end}}
@@ -24,7 +24,7 @@
       <ul>{{range .Lines}}<li><b class="is-fig">{{.Figure}}</b><span>{{.Text}}</span></li>{{end}}</ul>
     </div>{{end}}
   </section>{{end}}
-  {{if $skillsBesideBonuses}}<div class="is-side-stack">
+  {{if $skillsBesideBonuses}}<div class="l-stack l-stack--fill is-side-stack">
     <section class="l-panel is-defense">
       <h3>Defense</h3>
       {{template "ui-resists" .ResistsView}}

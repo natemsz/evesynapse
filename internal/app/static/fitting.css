@@ -1341,7 +1341,6 @@ html.js .fit-win-drone:not(:popover-open) { visibility: visible; }
   .fit-problems .fit-solve:has(> .fit-solve-out:not([hidden])) { flex-basis: 100%; }
   .fw-anon { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: var(--space-4); }
   .fw-anon > .prose { flex: 1 1 24rem; }
-  .fw-anon > .l-cluster { flex: 0 0 auto; }
   .fw-anon > .fit-anonfits { flex: 1 1 100%; }
 }
 
@@ -1633,7 +1632,6 @@ dialog.lo-delete-modal::backdrop {
 }
 .fit-info-link:hover, .fit-info-link:focus-visible { border-color: var(--accent); color: var(--text); }
 .fit-info-body { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-5); }
-.fit-info-body > .l-panel, .fit-info-body .is-pair > .l-panel { margin: 0; }
 /* About: the physical facts, then the item's own description in the
    body face, as the item page shows it. */
 .fit-info-body .is-desc { font-family: var(--font-body); font-size: var(--fs-sm); line-height: 1.55; color: var(--text); overflow-wrap: anywhere; }

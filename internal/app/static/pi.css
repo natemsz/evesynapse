@@ -74,7 +74,7 @@
 .pi-strip [data-sheet-open][hidden] { display: none; }
 
 /* Summary figures stay on one line (shared relative sizing). */
-.pi .l-stat-value { font-size: var(--fs-3xl); font-size: clamp(var(--fs-sm), 9cqw, var(--fs-3xl)); }
+.pi { --fs-stat: var(--fs-3xl); }
 
 /* Profitable chains stay a three-column table in the side column:
    long names wrap, the bar is short. */

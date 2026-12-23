@@ -14,7 +14,7 @@
 
 {{if .RoleCounts}}<ul class="doctrine-roles" role="list" aria-label="Fits by part">{{range .RoleCounts}}<li><span class="fl-swatch {{roleClass .Role}}" aria-hidden="true"></span>{{.Role}} <b>{{.Count}}</b></li>{{end}}</ul>{{end}}
 {{if .Keeps}}
-<div class="doctrine-work">
+<div class="l-stack doctrine-work">
 <div class="l-seg" role="tablist" aria-label="Doctrine" data-tabs hidden>
   <button type="button" role="tab" id="doctrine-fits-tab" aria-controls="doctrine-fits" aria-selected="true">Fits <span class="co-cnt">{{len .Fits}}</span></button>
   <button type="button" role="tab" id="doctrine-manage-tab" aria-controls="doctrine-manage" aria-selected="false">Manage</button>

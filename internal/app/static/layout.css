@@ -330,13 +330,20 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
    Each one arranges its children from the space it has. Knobs are
    custom properties on the element; none needs a media query. */
 
+/* The gap belongs to the piece it is set on: a stack or a row inside
+   that piece keeps its own. */
+@property --l-gap { syntax: "*"; inherits: false; }
+
 /* Stack: children in a column with one gap. */
 .l-stack { display: flex; flex-direction: column; gap: var(--l-gap, var(--space-3)); }
 .l-stack > * { margin-block: 0; min-width: 0; }
+/* The last one takes the height that is left, so two stacks side by
+   side end on one line. */
+.l-stack--fill > :last-child { flex: 1 1 auto; }
 
 /* Cluster: a wrapping row of controls or chips. */
 .l-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--l-gap, var(--space-2)); }
-.l-cluster > * { min-width: 0; }
+.l-cluster > * { margin-block: 0; min-width: 0; }
 .l-cluster > .l-push { margin-left: auto; }
 
 /* Switcher: children side by side while each gets at least
@@ -419,8 +426,8 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-tiles { --l-n: 1; display: grid; gap: var(--space-3); grid-template-columns: repeat(var(--l-cols, 1), minmax(0, 1fr)); }
 @container page (min-width: 19rem) {
   .l-tiles:not(.l-tiles--cards):not(:has(> :only-child)) { --l-cols: 2; }
-  .l-tiles:has(> :nth-child(3):last-child) > :first-child,
-  .l-tiles:has(> :nth-child(5):last-child) > :first-child { grid-column: 1 / -1; }
+  .l-tiles:not(.l-tiles--fit):has(> :nth-child(3):last-child) > :first-child,
+  .l-tiles:not(.l-tiles--fit):has(> :nth-child(5):last-child) > :first-child { grid-column: 1 / -1; }
 }
 .l-tiles > * { min-width: 0; }
 .l-tiles:has(> :nth-child(2):last-child) { --l-n: 2; }
@@ -436,7 +443,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 }
 @container page (min-width: 44rem) {
   .l-tiles:has(> :nth-child(3):last-child) { --l-cols: 3; }
-  .l-tiles:has(> :nth-child(3):last-child) > :first-child { grid-column: auto; }
+  .l-tiles:not(.l-tiles--fit):has(> :nth-child(3):last-child) > :first-child { grid-column: auto; }
 }
 @container page (min-width: 58rem) {
   .l-tiles:has(> :nth-child(2):last-child),
@@ -444,7 +451,17 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
   .l-tiles:has(> :nth-child(4):last-child),
   .l-tiles:has(> :nth-child(5):last-child),
   .l-tiles:has(> :nth-child(6):last-child) { --l-cols: var(--l-n); }
-  .l-tiles:has(> :nth-child(5):last-child) > :first-child { grid-column: auto; }
+  .l-tiles:not(.l-tiles--fit):has(> :nth-child(5):last-child) > :first-child { grid-column: auto; }
+}
+/* .l-tiles--fit puts as many on a row as the row itself has room for,
+   where the forms above count from the page: a row inside a panel, a
+   side pane or a drawer. --l-tile is the narrowest a tile may be. */
+.l-tiles--fit { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--l-tile, 8rem)), 1fr)); }
+.l-tiles--fit > .l-stat { padding-inline: var(--space-3); }
+/* data-narrow="figures": on a narrow page only the figures stay, so the
+   work under the row starts higher. .keep on a line keeps it. */
+@container page (width < 34rem) {
+  .l-tiles[data-narrow="figures"] .l-stat-sub:not(.keep) { display: none; }
 }
 
 /* Grid: the 12-track content grid, generalized from Home's widget
@@ -507,6 +524,9 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-seg > :is([role="tab"], a):hover { color: var(--text); background: var(--row-hover); }
 .l-seg > :is([role="tab"][aria-selected="true"], a[aria-current]) { background: var(--sel-bg); color: var(--text-bright); box-shadow: inset 0 0 0 1px var(--sel-edge); }
 .l-seg > :is([role="tab"], a):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* What already spaces its parts needs no margin from it. */
+:is(.l-stack, .l-cluster, .l-panel-head) > .l-seg { margin: 0; }
+.l-stack > .l-seg { align-self: flex-start; }
 .tabs-on > [role="tabpanel"] > .l-tab-h, .tabs-on ~ [role="tabpanel"] > .l-tab-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tabs-on > [role="tabpanel"][hidden], .tabs-on ~ [role="tabpanel"][hidden] { display: none; }
 
@@ -519,13 +539,18 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
 
 /* Amounts size relative to their tile (cqw against the .l-stat
    container above), capped at the display step: a bigger figure
-   shrinks to stay on one line instead of wrapping. */
-.l-stat-value { font-family: var(--font-num); font-size: var(--fs-4xl); font-size: clamp(var(--fs-sm), 9cqw, var(--fs-4xl)); font-weight: var(--fw-num-strong); line-height: 1.1; color: var(--text-bright); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.l-stat-value.text { font-family: var(--font-body); font-size: var(--fs-2xl); white-space: normal; }
+   shrinks to stay on one line instead of wrapping. A page sets the
+   largest step with --fs-stat, how fast a figure grows with its tile
+   with --l-stat-fit, and a color that means something on that page
+   with --l-stat-color. */
+.l-stat-value { font-family: var(--font-num); font-size: var(--fs-stat, var(--fs-4xl)); font-size: clamp(var(--fs-sm), var(--l-stat-fit, 9cqw), var(--fs-stat, var(--fs-4xl))); font-weight: var(--fw-num-strong); line-height: 1.1; color: var(--l-stat-color, var(--text-bright)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.l-stat-value.text { font-family: var(--font-body); font-size: min(var(--fs-2xl), var(--fs-stat, var(--fs-2xl))); white-space: normal; }
 .l-stat-sub { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
-.l-stat.warn .l-stat-value { color: var(--gold); }
-.l-stat.hot .l-stat-value { color: var(--v-bad, #e5533d); }
-.l-stat.ok .l-stat-value { color: var(--kept); }
+:is(.l-stat-value, .l-stat-sub).pos { color: var(--good); }
+:is(.l-stat-value, .l-stat-sub).neg { color: var(--bad); }
+.l-stat.warn { --l-stat-color: var(--gold); }
+.l-stat.hot { --l-stat-color: var(--v-bad, #e5533d); }
+.l-stat.ok { --l-stat-color: var(--kept); }
 
 /* Meter: how much of something is used. {{template "meter" .Pct}} draws
    it. A page sets its width, height, color and the gap above it with
@@ -553,8 +578,9 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
 .l-local { color: var(--muted); font-size: var(--fs-xs); }
 .l-local:not(.on) { display: none; }
 
-/* Panel: the standard solid block on the page. */
-.l-panel { min-width: 0; padding: var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lift); }
+/* Panel: the standard solid block on the page. What holds it spaces
+   it, so it brings no margin of its own. */
+.l-panel { min-width: 0; margin: 0; padding: var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lift); }
 .l-panel, .l-panes, .panel, .foldable, .card, .ov-colonies { --ground: var(--surface-inset); }
 /* The page's focus: the one block at the top that holds what the
    page is about (an item's name and picture, the ship being fitted,
@@ -698,7 +724,15 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
   .l-console[data-depth="1"] .l-pane:not(.l-pane--main),
   .l-console[data-depth="2"] .l-pane:not(.l-pane--insp) { display: none; }
   .l-console:not([data-depth="0"]) .l-back { display: inline-flex; }
+  /* data-narrow="above" on the list pane: it stays above what it lists
+     instead of being a screen of its own, for a pane of filters. */
+  .l-console[data-depth="1"] .l-pane--dir[data-narrow="above"] { display: block; border-bottom: 1px solid var(--hairline); }
 }
+
+/* .l-panes--bare: no frame and no ground, for a main pane made of
+   panels that bring their own. */
+.l-panes--bare { border: 0; border-radius: 0; background: none; }
+.l-panes--bare > .l-pane--main { padding: 0; border: 0; }
 
 /* Medium: directory and main side by side; an open inspector is a
    drawer pinned over the main pane's right edge, with a scrim over
@@ -738,6 +772,7 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
   .l-pane--dir { grid-column: 1; grid-row: 1; }
   .l-pane--main { grid-column: 2; grid-row: 1; border-left: 1px solid var(--hairline); }
   .l-pane--insp { grid-column: 3; grid-row: 1; border-left: 1px solid var(--hairline); }
+  .l-console:not([data-depth="2"], [data-insp="ambient"]) .l-pane--insp { display: none; }
   /* An inspector bar holding nothing but its back and close links
      stays out of the pane up here: both links hide at this width,
      so the bar would hang a blank sticky strip across the pane's
@@ -1144,17 +1179,25 @@ tbody tr[data-row-sel] { cursor: pointer; }
    The small parts every page writes with. Gold is a name that opens
    something; a label, a heading or a figure that opens nothing is plain;
    the accent marks the action and the selection. */
-/* A block's heading row: the heading, then its link or note. */
+/* A block's heading row: the heading, then its link or note. With a
+   button, tabs or pages in it, the row lines up on their middle. */
 .l-panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2rem 1rem; margin-bottom: var(--space-3); }
+.l-panel-head:has(> :is(.btn, .seg, .l-seg, .l-pager, .l-cluster)) { align-items: center; gap: var(--space-2) var(--space-3); }
+.l-panel-head > .l-cluster:first-child { flex: 1 1 auto; }
 .l-panel-head :is(h2, h3, p) { margin: 0; }
 .l-panel-head p { font-size: var(--fs-sm); }
+/* A block's last row: a note, then its pages or links at the far end. */
+.l-panel-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-top: var(--space-3); }
+.l-panel-foot > * { margin-block: 0; }
+.l-panel-foot > .l-note { flex: 1 1 20rem; }
+.l-panel-foot > .l-pager { align-self: center; margin-left: auto; }
 /* A name in a heading is written as the game writes it. */
 .l-keepcase { text-transform: none; letter-spacing: 0; }
 .l-label {
   font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-2xs);
   letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-2); white-space: nowrap;
 }
-.l-fig { display: block; font-size: var(--fs-fig, inherit); line-height: 1.25; font-family: var(--font-num); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; color: var(--text-bright); white-space: nowrap; }
+.l-fig { display: block; font-size: var(--fs-fig, inherit); line-height: 1.25; font-family: var(--font-num); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; color: var(--l-fig-color, var(--text-bright)); white-space: nowrap; }
 .l-fig.pos { color: var(--good); }
 .l-fig.neg { color: var(--bad); }
 /* The small line under a name or a figure. */

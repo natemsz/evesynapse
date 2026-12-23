@@ -5,11 +5,14 @@ var layoutPieces = []Piece{
 	{
 		ID: "stack", Name: "Stack", Group: Layout,
 		Says: "One thing under another, with the same gap between them.",
-		Owns: []string{"l-stack"},
+		Owns: []string{"l-stack", "l-stack--fill"},
 		Narrow: []Form{
 			{"", "It stays a column."},
 		},
-		Marks: []Mark{{"--l-gap", "the gap"}},
+		Marks: []Mark{
+			{".l-stack--fill", "the last thing takes the height that is left, so two stacks side by side end on one line"},
+			{"--l-gap", "the gap. It counts for the piece it is set on, not for pieces inside it"},
+		},
 	},
 	{
 		ID: "cluster", Name: "Cluster", Group: Layout,

@@ -13,7 +13,7 @@
   {{if .Warming}}
   <div class="l-panel"><p class="iw-note">Not loaded yet. The public incursion list is fetched on a regular cycle{{if $.IsAdmin}}; progress is on the <a href="/admin/sync/">Sync page</a>{{end}}.</p></div>
   {{else if .Rows}}
-  <div class="l-tiles iw-tiles">
+  <div class="l-tiles" data-narrow="figures">
     <div class="l-stat"><span class="l-stat-label">Incursions</span><span class="l-stat-value">{{len .Rows}}</span><span class="l-stat-sub">Active across New Eden</span></div>
     <div class="l-stat{{if .Bosses}} warn{{end}}"><span class="l-stat-label">Boss up</span><span class="l-stat-value">{{.Bosses}}</span><span class="l-stat-sub">The final encounter has spawned</span></div>
     <div class="l-stat"><span class="l-stat-label">Mobilizing</span><span class="l-stat-value">{{.Mobilizing}}</span><span class="l-stat-sub">Influence near its peak</span></div>
@@ -22,7 +22,7 @@
 
   <div class="iw-cards">
   {{range .Rows}}
-  <article class="l-panel iw-inc{{if .Boss}} boss{{end}}">
+  <article class="l-panel l-stack iw-inc{{if .Boss}} boss{{end}}">
     <div class="iw-inc-head">
       <h2>{{.Constellation}}</h2>
       <span class="iw-state iw-{{.StateKey}}">{{.State}}</span>

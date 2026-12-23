@@ -197,7 +197,7 @@
 {{/* The pilots panel: its view links, then the view. */}}
 {{define "fleet-pilots"}}{{$v := .}}
 <section class="l-panel fl-pilotpanel" aria-labelledby="fl-pilots-title">
-  <div class="fl-panel-head">
+  <div class="l-panel-head">
     <h2 id="fl-pilots-title">Pilots <small>{{$v.Comp.Pilots}}</small></h2>
     <nav class="l-seg fl-views" aria-label="How to show the pilots">{{range $v.Modes}}<a href="{{.Href}}"{{if .On}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
   </div>

@@ -49,12 +49,12 @@
 .bt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* --- Tiles: each figure wears its line's colour --- */
-.bt-stat-out .l-stat-value { color: var(--bt-out); }
-.bt-stat-in .l-stat-value,
-.bt-stat-neg .l-stat-value { color: var(--bt-in); }
-.bt-stat-rep .l-stat-value { color: var(--bt-rep); }
-.bt-stat-cap .l-stat-value { color: var(--bt-cap); }
-.bt-stat-pos .l-stat-value { color: var(--bt-kill); }
+.bt-stat-out { --l-stat-color: var(--bt-out); }
+.bt-stat-in,
+.bt-stat-neg { --l-stat-color: var(--bt-in); }
+.bt-stat-rep { --l-stat-color: var(--bt-rep); }
+.bt-stat-cap { --l-stat-color: var(--bt-cap); }
+.bt-stat-pos { --l-stat-color: var(--bt-kill); }
 
 /* --- Result pill (index rows, report head) --- */
 .bt-result {

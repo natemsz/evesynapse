@@ -118,7 +118,7 @@
      them in place; the live stats event (publishKillboardStats in
      livefeed.go) renders them again for open streams. */}}
 {{define "kb-stats"}}
-<div class="l-tiles kb-stats" aria-label="{{.Stats.AriaLabel}}">
+<div class="l-tiles kb-stats" data-narrow="figures" aria-label="{{.Stats.AriaLabel}}">
   {{if .Stats.Scoped}}
   <div class="l-stat"><span class="l-stat-label">Kills</span><span class="l-stat-value">{{.Stats.Kills}}</span><span class="l-stat-sub">{{if .Stats.HasSolo}}{{.Stats.Solo}} solo · {{end}}{{.Stats.ScopeNote}}</span></div>
   <div class="l-stat"><span class="l-stat-label">Losses</span><span class="l-stat-value">{{.Stats.Losses}}</span><span class="l-stat-sub">{{.Stats.ScopeNote}}</span></div>
@@ -131,7 +131,7 @@
   {{with .Stats.Biggest}}<a class="l-stat kb-big" href="/intel/kill/{{.ID}}/">
     <span class="l-stat-label">Biggest kill</span>
     <span class="kb-big-row"><img src="https://images.evetech.net/types/{{.ShipTypeID}}/icon?size=64" alt="" width="36" height="36" loading="lazy"><span class="l-stat-value">{{.Value}}</span></span>
-    <span class="l-stat-sub">{{.ShipName}}</span>
+    <span class="l-stat-sub keep">{{.ShipName}}</span>
   </a>{{end}}
 </div>
 {{end}}

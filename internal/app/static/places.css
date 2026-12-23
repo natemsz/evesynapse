@@ -31,15 +31,9 @@
 .pl-tag-accent { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 40%, transparent); }
 
 /* KPI tile strip: auto-fit so 3 to 4 tiles fill full container width. */
-.pl-tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
-.pl-tiles > .l-stat:first-child { grid-column: auto; }
+.pl-tiles { --l-tile: 12rem; }
 
-/* Panel headers and notes. */
-.pl-panel-head {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3);
-}
-.pl-panel-head > h2, .pl-panel-head > h3 { margin: 0; }
+/* Panel notes. */
 .pl-note { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--fs-sm); }
 .pl-empty { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 

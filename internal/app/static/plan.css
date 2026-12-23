@@ -5,7 +5,7 @@
    are fixed hues (build green, buy blue, covered teal, risk red,
    fee amber) so the coding survives every scheme; surfaces reuse
    theme variables. */
-#plan { --plan-build: #3fce7a; --plan-buy: #5eb8ff; --plan-have: #2dd4bf; --plan-risk: #ff5a4e; --plan-fee: #ffd27a; }
+#plan { --plan-build: #3fce7a; --plan-buy: #5eb8ff; --plan-have: #2dd4bf; --plan-risk: #ff5a4e; --plan-fee: #ffd27a; --good: var(--plan-build); --bad: var(--plan-risk); }
 /* The planner page sits on the layout framework (layout.css): the
    search in the page head, the plan's figures on stat tiles. Width
    decisions here measure the page (@container page), never the
@@ -37,8 +37,6 @@
 
 /* Floating KPI tiles directly on the page stack (mirrors .rx-tiles). */
 .bpl-tiles { margin: 0; }
-#plan .l-stat-value.pos, #plan .l-stat-sub.pos { color: var(--plan-build); }
-#plan .l-stat-value.neg, #plan .l-stat-sub.neg { color: var(--plan-risk); }
 #plan .pos { color: var(--plan-build); }
 #plan .neg { color: var(--plan-risk); }
 

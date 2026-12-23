@@ -16,7 +16,7 @@
 <div class="l-console lp" data-depth="{{.Depth}}" data-land-top>
 <div class="l-panes">
 
-<nav class="l-pane l-pane--dir lp-dir" aria-label="Filters and your LP">
+<nav class="l-pane l-pane--dir lp-dir" data-narrow="above" aria-label="Filters and your LP">
   <details class="lp-fold" open>
   <summary class="lp-fold-head"><h2 class="l-pane-title">Filters</h2><span class="lp-fold-hint" aria-hidden="true"></span></summary>
   <form method="get" action="/market/lp/" class="lp-form">
@@ -121,7 +121,7 @@
     <img src="{{.IconURL}}" alt="" width="48" height="48" loading="lazy" data-fallback-src="/static/img/item.svg">
     <div class="insp-titles"><h3>{{itemLink .TypeID .Name}}</h3><p class="lp-msub">{{.Store}} · Qty {{.Quantity}}</p></div>
   </div>
-  <div class="lp-kpis">
+  <div class="l-tiles l-tiles--fit lp-kpis">
     <div class="l-stat{{if eq .ISKPerLPDir "up"}} ok{{end}}"><span class="l-stat-label">ISK per LP</span><span class="l-stat-value">{{.ISKPerLP}}</span></div>
     <div class="l-stat"><span class="l-stat-label">Worth</span><span class="l-stat-value" title="{{.Value}} ISK">{{.ValueShort}}</span></div>
   </div>

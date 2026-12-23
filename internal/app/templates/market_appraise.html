@@ -127,10 +127,10 @@ Pyerite 250000</pre>
   </table>
   </div>
   {{if or .SavedNewerURL .SavedOlderURL}}
-  <nav class="l-pager" aria-label="Saved appraisals pages">
+  <div class="l-panel-foot"><nav class="l-pager" aria-label="Saved appraisals pages">
     {{if .SavedNewerURL}}<a class="btn btn-quiet sm l-pager-btn" href="{{.SavedNewerURL}}#ap-saved" data-land-target="ap-saved">Newer</a>{{else}}<span class="btn btn-quiet sm l-pager-btn is-disabled" aria-disabled="true">Newer</span>{{end}}
     {{if .SavedOlderURL}}<a class="btn btn-quiet sm l-pager-btn" href="{{.SavedOlderURL}}#ap-saved" data-land-target="ap-saved">Older</a>{{else}}<span class="btn btn-quiet sm l-pager-btn is-disabled" aria-disabled="true">Older</span>{{end}}
-  </nav>
+  </nav></div>
   {{end}}
   {{if not .SignedIn}}<p><small>Appraisals you make while signed out are kept for 180 days after they were last viewed, then deleted.</small></p>{{end}}
 </section>

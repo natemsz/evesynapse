@@ -10,15 +10,10 @@
 /* --- Headline tiles. The biggest kill's tile carries the hull. On a
    narrow page the tiles sit two to a row without sub-lines, so the
    feed starts on the first screen. --- */
-.kb-big { border-color: color-mix(in srgb, var(--kb-big) 45%, transparent); }
-.kb-big .l-stat-value { color: var(--kb-big); }
-.kb-big .l-stat-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kb-big { --l-stat-color: var(--kb-big); border-color: color-mix(in srgb, var(--kb-big) 45%, transparent); }
 .kb-big-row { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .kb-big-row img { flex: none; border-radius: var(--r-sm); }
 @container page (width < 34rem) {
-  .kb-stats { --l-cols: 2; }
-  .kb-stats .l-stat-sub { display: none; }
-  .kb-stats .kb-big .l-stat-sub { display: block; }
   .kb-big-row img { width: 1.6rem; height: 1.6rem; }
 }
 

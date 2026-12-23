@@ -28,8 +28,8 @@
       </tbody></table>
       {{if .Hot}}<h3>Closest to flipping</h3>
       <ul class="fw-hot">{{range .Hot}}<li class="{{.AttackerClass}}">
-        <span class="fw-sys">{{placeLink .System}}{{if .SecKnown}} <span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span>{{end}} <span class="l-sub">{{.Region}}</span></span>
-        <span class="fw-by">{{template "fw-logo" .AttackerID}}<span class="l-sub">{{.Attacker}} attacking</span></span>
+        <span class="fw-sys">{{placeLink .System}}{{if .SecKnown}} <span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span>{{end}} <small>{{.Region}}</small></span>
+        <span class="fw-by">{{template "fw-logo" .AttackerID}}<small>{{.Attacker}} attacking</small></span>
         <span class="fw-pct l-metered"><b>{{.Percent}}%</b>{{template "meter" .Percent}}</span>
       </li>{{end}}</ul>{{end}}
     </article>
@@ -48,7 +48,7 @@
 
   {{if .Systems}}{{$rows := .ByContest}}{{if .ByRegion}}{{$rows = .Systems}}{{end}}
   <section class="l-panel iw-front fw-all">
-    <div class="iw-bar">
+    <div class="l-cluster iw-bar">
       <h2>Contested systems</h2>
       <nav class="l-seg" aria-label="Order"><a href="/intel/fw/"{{if not .ByRegion}} class="on" aria-current="true"{{end}}>By contest</a><a href="/intel/fw/?order=region"{{if .ByRegion}} class="on" aria-current="true"{{end}}>By region</a></nav>
       <span class="iw-dim">{{if .Vulnerable}}<b class="iw-hot">{{.Vulnerable}}</b> vulnerable, {{end}}{{if .Close}}<b class="iw-warm">{{.Close}}</b> at 75% or more, {{end}}{{len .Systems}} shown</span>

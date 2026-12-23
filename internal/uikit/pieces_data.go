@@ -7,16 +7,22 @@ var dataPieces = []Piece{
 	{
 		ID: "stats", Name: "Stats", Group: Data,
 		Says: "A row of headline figures, each with a label and a short line under it.",
-		Owns: []string{"l-tiles", "l-tiles--cards", "l-tiles--strip", "l-stat", "l-stat-value", "l-stat-sub"},
+		Owns: []string{"l-tiles", "l-tiles--cards", "l-tiles--strip", "l-tiles--fit", "l-stat", "l-stat-value", "l-stat-sub"},
 		Narrow: []Form{
 			{"", "Two to a row. With an odd number, the first one takes the whole row."},
+			{"figures", "Two to a row, and only the figures: the lines under them go, so the work below starts higher."},
 		},
 		Marks: []Mark{
 			{".l-tiles--cards", "on the row: for taller cards that hold several lines, which stay one to a row until a pair fits"},
 			{".l-tiles--strip", "on the row: joins the stats into one low strip, for a summary above the work"},
+			{".l-tiles--fit", "on the row: as many to a row as the row itself has room for. Use it inside a panel or a side pane. --l-tile is the narrowest one may be"},
 			{".warn", "on a stat: the figure in the warning color (.hot for bad, .ok for good)"},
+			{".pos, .neg", "on a figure or its line: good news in green, bad news in red, in the reader's own colors"},
+			{".keep", "on a line under a figure: it stays when the others go"},
 			{".on", "on a stat that is a link: this filter is in force"},
 			{".l-stat-value.text", "the figure is words, so it may wrap"},
+			{"--l-stat-color", "on a stat: a color that means something on that page, such as a side in a battle"},
+			{"--fs-stat", "on the row or a stat: the largest step of the type scale a figure may reach. --l-stat-fit is how fast it grows with its tile, 9cqw unless you set it"},
 		},
 	},
 	{
@@ -53,7 +59,7 @@ var dataPieces = []Piece{
 		Marks: []Mark{
 			{".l-pic", "an item's or a pilot's picture on its own ground. --l-pic, on it or around it, is its size"},
 			{".l-label", "names a figure or a group"},
-			{".l-fig", "a figure on its own. .pos and .neg color it, and --fs-fig around it is its step of the type scale"},
+			{".l-fig", "a figure on its own. .pos and .neg color it, --l-fig-color gives it another color, and --fs-fig around it is its step of the type scale"},
 			{".l-sub", "the small line under a name or a figure"},
 			{".l-dim", "quieter text in a line"},
 		},

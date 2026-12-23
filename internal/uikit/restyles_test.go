@@ -1,7 +1,6 @@
 package uikit
 
 import (
-	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -9,47 +8,21 @@ import (
 	"testing"
 )
 
-// restyles is how many rules in each page sheet still restyle a shared
-// piece. The numbers only go down: a change a page needs becomes a form
-// or a mark of the piece (pieces_*.go), where every page can use it.
-// Lower a sheet's number when you remove one.
-var restyles = map[string]int{
-	"admin.css":       1,
-	"appraisal.css":   1,
-	"battles.css":     7,
-	"communities.css": 3,
-	"contracts.css":   5,
-	"corp.css":        5,
-	"fitting.css":     2,
-	"fleets.css":      9,
-	"home.css":        2,
-	"intel.css":       4,
-	"items.css":       5,
-	"itemsheet.css":   4,
-	"jobs.css":        6,
-	"killboard.css":   4,
-	"killmails.css":   2,
-	"lp.css":          2,
-	"market.css":      9,
-	"pi.css":          1,
-	"pilot.css":       1,
-	"places.css":      1,
-	"plan.css":        2,
-	"profit.css":      1,
-	"trends.css":      2,
-	"wallet.css":      2,
-}
-
 var (
 	cssRule  = regexp.MustCompile(`([^{}]+)\{([^{}]*)\}`)
 	cssClass = regexp.MustCompile(`\.([a-zA-Z][\w-]*)`)
 )
 
-// TestPageSheetsDoNotRestyleMorePieces counts a rule when what it styles
-// is a piece itself and it sets a property. Setting the piece's knobs
-// (custom properties such as --l-gap) is how a page is meant to adjust
-// one, so those do not count, and nor does styling what is inside.
-func TestPageSheetsDoNotRestyleMorePieces(t *testing.T) {
+// TestPageSheetsDoNotRestylePieces fails a page sheet that changes how a
+// shared piece looks: the next change to the piece would miss that page.
+// What a page needs becomes a form or a mark of the piece (pieces_*.go),
+// where every page can use it.
+//
+// A rule counts when what it styles is a piece itself and it sets a
+// property. Setting the piece's knobs (custom properties such as
+// --l-gap) is how a page is meant to adjust one, so those do not count,
+// and nor does styling what is inside.
+func TestPageSheetsDoNotRestylePieces(t *testing.T) {
 	shared := map[string]bool{"is-narrow": true}
 	for _, p := range Pieces() {
 		for _, c := range p.Owns {
@@ -81,14 +54,9 @@ func TestPageSheetsDoNotRestyleMorePieces(t *testing.T) {
 				}
 			}
 		}
-		if len(found) > restyles[name] {
-			t.Errorf("%s restyles shared pieces in %d rules, and %d is its limit. Add what the page needs to the piece instead. They are:\n\t%s",
-				name, len(found), restyles[name], strings.Join(found, "\n\t"))
-		}
-	}
-	for name := range maps.Keys(restyles) {
-		if !slices.Contains(sheets, filepath.Join("..", "app", "static", name)) {
-			t.Errorf("%s has a limit and is not a sheet", name)
+		if len(found) > 0 {
+			t.Errorf("%s restyles shared pieces in %d rules. Add what the page needs to the piece instead. They are:\n\t%s",
+				name, len(found), strings.Join(found, "\n\t"))
 		}
 	}
 }

@@ -19,14 +19,6 @@
 .iw-pending, .iw-mobilizing { color: var(--gold); }
 .iw-ended, .iw-withdrawing { color: var(--muted); }
 
-/* Tiles on a narrow page: two to a row, without their sub-lines, so
-   the list starts on the first screen. Wider pages keep the
-   framework's steps. */
-@container page (width < 34rem) {
-  .iw-tiles { --l-cols: 2; }
-  .iw-tiles .l-stat-sub { display: none; }
-}
-
 /* ---- Wars ----
    A war is a card in three columns: the aggressor, the state between
    them, the defender. On a narrow page the sides stack with the state
@@ -56,7 +48,6 @@
    Each card takes at least 19rem; the row fills from the space it
    has. */
 .iw-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--space-3); }
-.iw-cards > .l-panel { display: flex; flex-direction: column; gap: var(--space-3); }
 .iw-cards h2 { margin: 0; font-size: var(--fs-xl); overflow-wrap: anywhere; }
 
 /* Incursions. A card with the final boss up wears a gold edge. */
@@ -75,8 +66,7 @@
 
 /* ---- The front: contested systems ---- */
 .iw-front > * + * { margin-top: var(--space-3); }
-.iw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.iw-bar h2 { margin: 0; }
+.iw-bar { --l-gap: var(--space-2) var(--space-4); }
 .iw-filter { flex: 1 1 14rem; min-width: 0; max-width: 24rem; min-height: var(--tap); margin-left: auto; }
 .iw-hot { color: var(--danger); }
 .iw-warm { color: var(--gold); }
@@ -121,7 +111,6 @@
   & .fw-figs td:not(.right) .l-meter > i { margin-left: auto; }
   & .fw-hot { list-style: none; margin: 0; padding: 0 var(--space-4) var(--space-3); }
   & .fw-hot li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, .8fr); gap: .8rem; align-items: center; padding: .28rem 0; font-size: var(--fs-sm); }
-  & .fw-hot .l-sub { display: inline; }
   & .fw-by { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   & .fw-pct { --l-meter-figure: 2.8rem; }
   & .fw-pct b { text-align: right; font-family: var(--font-num); font-weight: var(--fw-num); color: var(--text-bright); }
@@ -133,8 +122,6 @@
   & .fw-others dd { margin: 0; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
   & .fw-others small { display: block; font-family: var(--font-body); font-size: var(--fs-xs); color: var(--muted); }
 
-  & .fw-all .iw-bar { gap: .5rem 1rem; }
-  & .fw-all .l-seg { margin: 0; }
   & .fw-all .iw-dim { font-size: var(--fs-sm); }
   & .fw-all table { width: 100%; font-size: var(--fs-sm); }
   & .fw-all :is(td, th) { padding: .42rem .6rem; background: none; }

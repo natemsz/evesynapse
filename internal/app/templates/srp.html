@@ -26,7 +26,7 @@
 {{end}}
 
 {{$tabs := or $corp.Handles $corp.Keeps $corp.Ledger}}
-<div class="srp-work">
+<div class="l-stack srp-work">
 {{if $tabs}}
 <div class="l-seg" role="tablist" aria-label="Ship replacement" data-tabs hidden>
   {{if and $corp.Handles $corp.Open}}<button type="button" role="tab" id="srp-handle-tab" aria-controls="srp-handle" aria-selected="true">Requests to handle <span class="co-cnt">{{$corp.OpenCount}}</span></button>{{end}}

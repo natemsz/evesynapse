@@ -960,6 +960,14 @@ h3 + .tw > table, h3 + table {
 .info-tip:hover .info-tip-pop, .info-tip:focus-visible .info-tip-pop, .info-tip:focus-within .info-tip-pop {
   opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto;
 }
+/* On a narrow page the card spans the line its sign is on, since the
+   sign itself may sit near the edge. */
+@container page (width < 40rem) {
+  :is(h2, h3, h4, th, figcaption, .l-stat, .l-stat-label):has(> .info-tip) { position: relative; }
+  .info-tip { position: static; }
+  .info-tip .info-tip-pop,
+  .info-tip:is(:hover, :focus-visible, :focus-within) .info-tip-pop { left: 0; right: 0; width: auto; max-width: none; transform: none; }
+}
 
 .panel.has-fold > h1:first-child { padding-right: 3rem; position: relative; }
 .panel.folded > *:not(h1),

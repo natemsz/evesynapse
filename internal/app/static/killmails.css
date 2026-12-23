@@ -9,8 +9,8 @@
 .km-chips { margin: 0 0 var(--space-3); }
 .km-range { justify-content: flex-end; }
 
-.km-stat-ok .l-stat-value { color: var(--kb-drop, var(--success)); }
-.km-stat-warn .l-stat-value { color: var(--kb-dest, var(--danger)); }
+.km-stat-ok { --l-stat-color: var(--kb-drop, var(--success)); }
+.km-stat-warn { --l-stat-color: var(--kb-dest, var(--danger)); }
 
 /* Four panels: halves on a medium page, quarters only once there is
    room for a chart in each. */

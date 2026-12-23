@@ -735,7 +735,6 @@
 .cd-page { display: flex; flex-direction: column; gap: var(--space-3); max-width: 100rem; }
 .cd-back { margin: 0; font-size: var(--fs-xs); }
 .cd-layout { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-.cd-layout .l-panel { margin: 0; }
 .cd-side { display: contents; }
 .cd-hero { order: 0; }
 .cd-main { order: 1; display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
@@ -1259,7 +1258,6 @@
   & .cs-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1rem; margin-bottom: .5rem; font-size: var(--fs-sm); }
   & .cs-total p { margin: 0; }
   & .cs-total strong { font-family: var(--font-num); font-size: var(--fs-2xl); font-weight: var(--fw-num); color: var(--text-bright); }
-  & .cs-total strong ~ .l-dim { margin-left: .6rem; }
   & .cs-sort { display: none; }
   & .cs-tags { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-bottom: .6rem; }
   & .cs-none { padding: var(--space-5) var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); }
@@ -1360,7 +1358,7 @@
     & .cs-result > .cs-col-spread { grid-area: spread; }
     & .cs-result > .cs-col-cost { grid-area: cost; }
     & .cs-table .cs-result > td.cs-col-place { grid-area: place; padding: .35rem 3rem 0 0; min-height: var(--tap, 2.75rem); }
-    & .cs-col-cost .l-fig { font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
+    & .cs-col-cost { --fs-fig: var(--fs-xs); --l-fig-color: var(--muted); }
     & .cs-col-cost:not(.co) .l-fig::before { content: "cost "; font-family: var(--font-body); }
     & .cs-asks { max-width: 9.5rem; }
     & .cs-copylink { top: 0; right: 0; width: var(--tap, 2.75rem); height: var(--tap, 2.75rem); }
@@ -1372,12 +1370,8 @@
     & .cs-searchbar .cs-types { flex-basis: 100%; }
     & .cs-searchbar-go { display: none; }
     & .cs-spec-go:not([hidden]) { display: inline-flex; }
-    & .cs-col-spread .cs-deal { margin-top: 0; }
     & .cs-hunts { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--space-3)); padding-inline: var(--space-3); }
     & .cs-hunts > * { flex: none; }
-    & .cs-col-place .l-sub { display: inline; margin-right: .6rem; }
-    & .cs-result > .cs-col-spread { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0 .4rem; }
-    & .cs-col-spread .l-fig { flex-basis: 100%; }
     & .cs-rest-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
     & .cs-lead-row { gap: .6rem; }
     & .cs-abyssal-valuation, & .cs-abyssal-valuation[hidden] { grid-template-columns: repeat(2, minmax(0, 1fr)); }

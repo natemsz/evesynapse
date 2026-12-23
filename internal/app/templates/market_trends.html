@@ -232,7 +232,7 @@
     <img src="{{.IconURL}}" alt="" width="48" height="48" loading="lazy" data-fallback-src="/static/img/item.svg">
     <div class="insp-titles"><h3>{{itemLink .TypeID .Name}}</h3><p class="tr-msub">{{$.MarketTrends.RegionName}} · #{{.Rank}} {{$.MarketTrends.ModeLabel}}</p></div>
   </div>
-  <div class="tr-kpis">
+  <div class="l-tiles l-tiles--fit tr-kpis">
     <div class="l-stat"><span class="l-stat-label">Estimated value</span><span class="l-stat-value">{{.ValueShort}}</span><span class="l-stat-sub">{{.Value}} ISK{{if .UnconstrainedVal}} (unconstrained {{.UnconstrainedVal}}){{end}}</span></div>
     <div class="l-stat"><span class="l-stat-label">Best sell</span><span class="l-stat-value">{{if .SellShort}}{{.SellShort}}{{else}}none{{end}}</span>{{if .BestSell}}<span class="l-stat-sub">{{.BestSell}} ISK</span>{{end}}</div>
     <div class="l-stat"><span class="l-stat-label">Best buy</span><span class="l-stat-value">{{if .BuyShort}}{{.BuyShort}}{{else}}none{{end}}</span>{{if .BestBuy}}<span class="l-stat-sub">{{.BestBuy}} ISK</span>{{end}}</div>

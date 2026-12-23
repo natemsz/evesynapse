@@ -166,6 +166,8 @@ type systemPageView struct {
 	// camp is running in the system.
 	Kills []killRow
 	Camp  *systemCampView
+	// Battles are the system's newest battle reports.
+	Battles *battleStripView
 	// Reports is the intel reported about this system in the
 	// channels the page's reader can access, grouped by channel,
 	// newest first. Empty for signed-out readers.
@@ -312,6 +314,8 @@ type regionPageView struct {
 	// TopHubs are the region's busiest trading stations/structures,
 	// bounded to 5 rows from market_station_leaderboard.
 	TopHubs []regionHubLine
+	// Battles are the region's newest battle reports.
+	Battles *battleStripView
 }
 
 // handleRegionPage renders one region's SDE record: its systems.
@@ -348,6 +352,7 @@ func (app *Application) loadRegionView(ctx context.Context, id int64) *regionPag
 	}
 	view.State = "ready"
 	view.Name = region.Name
+	view.Battles = app.battleStrip(ctx, app.newKillNames(ctx), "region", id)
 	systems, err := app.queries.ListRegionSystemsWithActivity(ctx, id)
 	if err != nil {
 		logging.Errorf("region page: list systems for region %d: %v", id, err)
@@ -572,6 +577,7 @@ func (app *Application) loadSystemView(ctx context.Context, id int64) *systemPag
 			view.Camp = systemCampViewOf(camp, now)
 		}
 	}
+	view.Battles = app.battleStrip(ctx, names, "system", id)
 	view.Reports = app.systemIntelReports(ctx, names, id)
 	return view
 }

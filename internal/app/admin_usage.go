@@ -167,6 +167,8 @@ func usageAreaLabel(route string) string {
 		return "Universe Map"
 	case strings.HasPrefix(route, "/intel/kills"), strings.HasPrefix(route, "/kill"):
 		return "Killboard"
+	case strings.HasPrefix(route, "/intel/battles"):
+		return "Battle Reports"
 	case strings.HasPrefix(route, "/intel/fights"):
 		return "Fight Analysis"
 	case strings.HasPrefix(route, "/intel/sov"):

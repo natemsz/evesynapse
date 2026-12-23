@@ -425,6 +425,38 @@ func (q *Queries) ListKillsForBattles(ctx context.Context, arg ListKillsForBattl
 	return items, nil
 }
 
+const listNamesHolding = `-- name: ListNamesHolding :many
+SELECT id FROM entity_names
+WHERE id = ANY($1::bigint[]) AND strpos(lower(name), lower($2::text)) > 0
+`
+
+type ListNamesHoldingParams struct {
+	Ids  []int64 `json:"ids"`
+	Part string  `json:"part"`
+}
+
+// Which of these pilots, corporations and alliances have a text in
+// their name.
+func (q *Queries) ListNamesHolding(ctx context.Context, arg ListNamesHoldingParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listNamesHolding, arg.Ids, arg.Part)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRecentBattles = `-- name: ListRecentBattles :many
 SELECT id, system_id, region_id, started_at, ended_at, kills, pilots, value, settled, sides FROM battles
 WHERE ($1::bigint = 0 OR system_id = $1::bigint)

@@ -30,6 +30,8 @@
 
 {{with .Activity}}{{template "place-activity-tiles" .}}{{end}}
 
+{{with .Battles}}<section class="l-panel">{{template "battle-strip" .}}</section>{{end}}
+
 <div class="l-grid">
   <section class="l-panel{{if .Sov}} s7{{else}} s12{{end}}">
     <h3>Activity</h3>

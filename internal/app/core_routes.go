@@ -440,6 +440,11 @@ func (app *Application) mountIntelRoutes(r chi.Router, anonPages func(http.Handl
 		r.With(anonPages).Get(publicFitsPath+"fit/{fitID}/card.png", app.handleFitCard)
 		r.With(anonPages).Get("/fittings/share/{token}/card.png", app.handleSharedFitCard)
 	}
+	// Battle reports (public_battle_pages.go): built from public
+	// killmails, public to everyone.
+	r.With(anonPages).Get("/intel/battles/", app.handlePublicBattles)
+	r.With(anonPages).Get("/intel/battles/{id}/", app.handlePublicBattle)
+	r.Get("/intel/battles/{id}/card.png", app.handlePublicBattleCard)
 	// Fight analysis (battle_pages.go): the account's own, and a
 	// shared one at its unlisted link.
 	r.With(app.requireAuth).Get("/intel/fights/", app.handleBattles)

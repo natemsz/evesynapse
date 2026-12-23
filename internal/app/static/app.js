@@ -3606,6 +3606,7 @@
     { name: "Communities", url: "/fleets/communities/" },
     { name: "Killboard", url: "/intel/kills/" },
     { name: "Leaderboards", url: "/intel/kills/top/" },
+    { name: "Battle Reports", url: "/intel/battles/" },
     { name: "Fight Analysis", url: "/intel/fights/" },
     { name: "D-Scan Parser", url: "/intel/scan/" },
     { name: "Intel Channels", url: "/intel/channels/" },

@@ -25,6 +25,7 @@ type Side struct {
 	Value     float64     `json:"v"` // what the side lost
 	Destroyed float64     `json:"d"` // what it killed
 	Damage    int64       `json:"dmg"`
+	Both      bool        `json:"b,omitempty"` // it fought both of the others
 }
 
 // GroupLine is one group's part in a side.
@@ -117,6 +118,18 @@ func Build(kills []Kill, rank func(ship int64) int) (r *Report, ok bool) {
 		e.Hulls = append(e.Hulls, Hull{Ship: ship, First: at, Last: at})
 		return &e.Hulls[len(e.Hulls)-1]
 	}
+	// fired is the ship a pod's damage came from. Drones and missiles
+	// land after their ship is gone, and the mail then names the pod.
+	fired := func(e *Entry, ship int64) *Hull {
+		if IsCapsule(ship) {
+			for i := len(e.Hulls) - 1; i >= 0; i-- {
+				if !IsCapsule(e.Hulls[i].Ship) {
+					return &e.Hulls[i]
+				}
+			}
+		}
+		return nil
+	}
 	for _, k := range kills {
 		at := int(k.At.Sub(start) / time.Second)
 		dealt := map[int]int64{}
@@ -132,7 +145,10 @@ func Build(kills []Kill, rank func(ship int64) int) (r *Report, ok bool) {
 				e.FinalBlows++
 			}
 			if a.Ship > 0 {
-				h := hull(e, a.Ship, at)
+				h := fired(e, a.Ship)
+				if h == nil {
+					h = hull(e, a.Ship, at)
+				}
 				h.Damage += a.Damage
 				h.Kills++
 			}
@@ -168,7 +184,7 @@ func Build(kills []Kill, rank func(ship int64) int) (r *Report, ok bool) {
 func (r *Report) total() {
 	third := slices.ContainsFunc(r.Pilots, func(e Entry) bool { return e.Side == thirdParty })
 	if third {
-		r.Sides = append(r.Sides, Side{})
+		r.Sides = append(r.Sides, Side{Both: true})
 	}
 	lines := make([]map[Group]*GroupLine, len(r.Sides))
 	for i := range lines {
@@ -246,15 +262,18 @@ func (r *Report) isBattle() bool {
 // pilots in the order a reader looks for them: the biggest ships, then
 // the dearest losses, then the most damage.
 func (r *Report) arrange(rank func(ship int64) int) {
-	if r.Sides[1].Destroyed > r.Sides[0].Destroyed {
-		r.Sides[0], r.Sides[1] = r.Sides[1], r.Sides[0]
-		swap := [3]int{1, 0, 2}
-		for i := range r.Pilots {
-			r.Pilots[i].Side = swap[r.Pilots[i].Side]
-		}
-		for i := range r.Losses {
-			r.Losses[i].By = swap[r.Losses[i].By]
-		}
+	was := []int{0, 1, 2}[:len(r.Sides)]
+	slices.SortStableFunc(was, func(a, b int) int { return cmp.Compare(r.Sides[b].Destroyed, r.Sides[a].Destroyed) })
+	sides, now := make([]Side, len(was)), make([]int, len(was))
+	for n, i := range was {
+		sides[n], now[i] = r.Sides[i], n
+	}
+	r.Sides = sides
+	for i := range r.Pilots {
+		r.Pilots[i].Side = now[r.Pilots[i].Side]
+	}
+	for i := range r.Losses {
+		r.Losses[i].By = now[r.Losses[i].By]
 	}
 	best := make([]int, len(r.Pilots))
 	order := make([]int, len(r.Pilots))

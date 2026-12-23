@@ -229,6 +229,7 @@ func publicToolForPath(path string) string {
 	case strings.HasPrefix(path, "/intel/sov"):
 		return pubToolSovereignty
 	case strings.HasPrefix(path, "/intel/kills"), strings.HasPrefix(path, "/intel/kill/"),
+		strings.HasPrefix(path, "/intel/battles"),
 		strings.HasPrefix(path, "/intel/fight/s/"):
 		return pubToolKillboard
 	case strings.HasPrefix(path, "/map"):

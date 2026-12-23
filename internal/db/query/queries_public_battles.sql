@@ -135,3 +135,9 @@ WHERE b.id IN (
 )
 ORDER BY b.started_at DESC, b.id DESC
 LIMIT sqlc.arg(max_rows)::bigint;
+
+-- Which of these pilots, corporations and alliances have a text in
+-- their name.
+-- name: ListNamesHolding :many
+SELECT id FROM entity_names
+WHERE id = ANY(sqlc.arg(ids)::bigint[]) AND strpos(lower(name), lower(sqlc.arg(part)::text)) > 0;

@@ -4013,15 +4013,16 @@
     function killsHref(i) { return "/intel/kills/?system=" + S.id[i]; }
 
     // The data behind the kills and threat layers for the card's
-    // system (/map/system.json): its latest kills, each opening on the
-    // killboard, and the camp report when one is on. Shown with those
+    // system (/map/system.json): its newest battle reports, its latest
+    // kills, each opening on the killboard, and the camp report when
+    // one is on. Shown with those
     // layers, or wherever there is a camp or a kill in the last hour.
     var systemFor = {};
     function cardKills(i) {
-      var kbox = card.querySelector(".map-card-kills"), cbox = card.querySelector(".map-card-camp");
+      var kbox = card.querySelector(".map-card-kills"), cbox = card.querySelector(".map-card-camp"), bbox = card.querySelector(".map-card-battles");
       var hot = LY && (LY.campOf[i] >= 0 || LY.threatHour[i] > 0);
       if (!(hot || layer === "kills" || layer === "threat")) {
-        kbox.hidden = cbox.hidden = true;
+        kbox.hidden = cbox.hidden = bbox.hidden = true;
         return;
       }
       function killItem(k) {
@@ -4044,6 +4045,19 @@
         var more = kbox.querySelector("[data-map-kills-more]");
         more.href = d.more;
         more.textContent = "All kills in " + S.n[i] + " on the killboard";
+        var bl = bbox.querySelector("ul"), battles = d.battles || [];
+        bl.textContent = "";
+        battles.forEach(function (b) {
+          var li = root.createElement("li"), a = root.createElement("a"), m = root.createElement("small");
+          a.href = b.href;
+          a.textContent = b.text;
+          m.className = "muted";
+          m.textContent = " " + b.value + " ISK · " + agoShort(b.at);
+          li.appendChild(a);
+          li.appendChild(m);
+          bl.appendChild(li);
+        });
+        bbox.hidden = !battles.length;
         cbox.hidden = !d.camp;
         if (!d.camp) return;
         var c = d.camp, who = cbox.querySelector("[data-map-camp-who]");
@@ -4063,7 +4077,7 @@
       }
       var id = S.id[i], cached = systemFor[id];
       if (cached && Date.now() - cached.at < 60000) { show(cached.d); return; }
-      kbox.hidden = cbox.hidden = true;
+      kbox.hidden = cbox.hidden = bbox.hidden = true;
       fetch("/map/system.json?system=" + id, { credentials: "same-origin" }).then(function (r) {
         return r.ok ? r.json() : null;
       }).then(function (d) {

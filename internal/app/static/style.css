@@ -1827,7 +1827,7 @@ html.js [data-tabs]:not([data-tabs-param]):not([data-tabs-ready]) + [role="tabpa
   font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.08em;
 }
 .l-tabbar > :hover { color: var(--text); }
-.l-tabbar > .on, .l-tabbar > [aria-selected="true"] { color: var(--text-bright); border-bottom-color: var(--accent); }
+.l-tabbar > :is(.on, [aria-selected="true"], [aria-current]) { color: var(--text-bright); border-bottom-color: var(--accent); }
 .l-tabbar > :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @container page (max-width: 30rem) { .l-tabbar > a, .l-tabbar > button { padding-inline: 0.6rem; } }
 .cust-row { border: 1px solid var(--glass-edge); background: var(--row); padding: 0.6rem 0.8rem; margin: 0.5rem 0; border-radius: var(--r-sm); }

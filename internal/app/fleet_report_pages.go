@@ -133,6 +133,9 @@ type fleetReportView struct {
 	UserID int64
 	// Linked: the shown battle's mails that have a killboard page.
 	Linked map[int64]bool
+	// Public is the shown battle's public report: its share dialog,
+	// nil while there is none. Sharing it shares nothing of the fleet's.
+	Public *module.ShareCard
 	// X is the shown battle's explorer, nil for a battle built before
 	// explorers were (the page then shows its plain report).
 	X *fleetExplorerView
@@ -330,7 +333,11 @@ func (app *Application) fillFleetBattle(ctx context.Context, view *fleetReportVi
 	}
 	view.MailsCut = int32(len(kills)) < shown.Kills+shown.Losses
 	view.Linked = make(map[int64]bool, len(kills))
+	var public []int64
 	for _, k := range kills {
+		if k.Public && !view.Demo {
+			public = append(public, k.KillmailID)
+		}
 		view.Linked[k.KillmailID] = !view.Demo && k.Public
 		row := fleetReportMail{
 			KillmailID: k.KillmailID, VictimID: k.VictimCharacterID, ShipTypeID: k.ShipTypeID,
@@ -341,6 +348,9 @@ func (app *Application) fillFleetBattle(ctx context.Context, view *fleetReportVi
 			row.Value = iskCompact(k.ValueIsk.Float64)
 		}
 		view.Mails = append(view.Mails, row)
+	}
+	if id := app.publicBattleOf(ctx, public); id > 0 {
+		view.Public = battleShareCard(id, bv.System, "This shares the public battle report, made of public killmails only. Your fleet report stays private.")
 	}
 	if c := bv.Curve; c != nil && c.Seconds > 0 {
 		start := c.Start

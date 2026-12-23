@@ -67,6 +67,8 @@
   {{end}}{{end}}
   {{if .SearchQ}}<p class="kb-search-note" role="status">No pilot, corporation, alliance, system, region or ship matches “{{.SearchQ}}”.</p>{{end}}
 
+  {{with .Battles}}{{template "battle-strip" .}}{{end}}
+
   <div class="kb-layout">
     <ol class="kb-list" aria-label="Kills, newest first">
       {{if .Kills}}<li class="kb-head" aria-hidden="true"><span class="kb-h-detail">Details</span><span class="kb-h-ship">Ship</span><span class="kb-h-main">Victim</span><span class="kb-h-atk">Final blow</span><span class="kb-h-where">System</span><span class="kb-h-value">Est. value</span></li>{{end}}
@@ -99,7 +101,7 @@
         </div>
         <div class="kb-kill-where"><span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span> <a href="/intel/kills/?system={{.SystemID}}">{{.SystemName}}</a><a class="map-jump" href="/map/?system={{.SystemID}}" title="Open {{.SystemName}} on the map" aria-label="Open {{.SystemName}} on the map"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg></a> <a class="kb-kill-region" href="/intel/kills/?region={{.RegionID}}">{{.RegionName}}</a></div>
         <div class="kb-kill-value">{{if .Value}}{{.Value}}{{else}}<span class="muted">pricing…</span>{{end}}</div>
-        <div class="kb-kill-meta"><time datetime="{{rfc3339 .Time}}" title="{{.When}} EVE">{{.Ago}}</time><span class="kb-att"> · {{.Attackers}} {{if eq .Attackers 1}}attacker{{else}}attackers{{end}}</span>{{if .Solo}} <span class="kb-tag">solo</span>{{end}}{{if .Awox}} <span class="kb-tag warn">awox</span>{{end}}{{if .NPC}} <span class="kb-tag dim">NPC</span>{{end}}</div>
+        <div class="kb-kill-meta"><time datetime="{{rfc3339 .Time}}" title="{{.When}} EVE">{{.Ago}}</time><span class="kb-att"> · {{.Attackers}} {{if eq .Attackers 1}}attacker{{else}}attackers{{end}}</span>{{if .Solo}} <span class="kb-tag">solo</span>{{end}}{{if .Awox}} <span class="kb-tag warn">awox</span>{{end}}{{if .NPC}} <span class="kb-tag dim">NPC</span>{{end}}{{with .Battle}} <a class="kb-tag kb-battle" href="{{.}}">battle</a>{{end}}</div>
       </li>
       {{else}}
       <li class="prose">{{if .ScanNote}}{{else if .Filtered}}No kills match these filters.{{else if .ScopeKind}}No public kills here yet.{{else}}No kills yet. The killboard fills from zKillboard's live stream within a minute of starting.{{end}}</li>

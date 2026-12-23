@@ -39,16 +39,16 @@ var shipRank = func() map[int64]int {
 const (
 	shipCategory      = 6
 	structureCategory = 65
-	starbaseCategory  = 23
+	controlTower      = 365 // a group, of the starbase category
 )
 
 // Rank orders a ship by its group and category: structures first, then
-// ships from titans to shuttles, then drones, depots and the rest.
+// ships from titans to shuttles, then drones, guns and the rest.
 func Rank(group, category int64) int {
-	switch category {
-	case structureCategory, starbaseCategory:
+	switch {
+	case category == structureCategory, group == controlTower:
 		return 0
-	case shipCategory:
+	case category == shipCategory:
 		if r, ok := shipRank[group]; ok {
 			return r
 		}

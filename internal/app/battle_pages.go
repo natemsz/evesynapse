@@ -137,6 +137,7 @@ type battleView struct {
 	Unparsed int32
 	Viewer   map[int64]bool
 	Fleet    *fleetFightLink // the owner's link to the fleet report this fight went into
+	Report   string          // the public report of the battle this fight was part of, "" for none
 
 	// Hover is the chart crosshair's columns as JSON for battle.js.
 	Hover template.JS
@@ -685,8 +686,13 @@ func (app *Application) battleViewFor(ctx context.Context, f db.BattleFight, own
 		}
 	}
 	if rows, err := app.queries.ListBattleFightKills(ctx, f.ID); err == nil {
+		var mails []int64
 		for _, k := range rows {
 			v.Kills = append(v.Kills, app.battleKillRow(ctx, k))
+			mails = append(mails, k.KillmailID)
+		}
+		if id := app.publicBattleOf(ctx, mails); id > 0 {
+			v.Report = battlePath(id)
 		}
 	}
 

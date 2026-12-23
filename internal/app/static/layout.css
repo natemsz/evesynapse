@@ -68,6 +68,11 @@
      (the colorblind modes set the --v-* ones). */
   --track: color-mix(in srgb, var(--text) 12%, transparent);
   --data: #6fa3d8;
+  /* Two sides of a fight, and whoever is on neither: told apart by eye
+     and by every colorblind reader, on every scheme's panel. */
+  --side-1: #338ced;
+  --side-2: #e76624;
+  --side-3: #00a888;
   --good: var(--v-good, #35c08a);
   --bad: var(--v-bad, #ff6b75);
   --warn: var(--v-warn, #f0b429);

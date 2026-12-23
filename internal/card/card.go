@@ -77,6 +77,10 @@ var (
 	KindTargeting  = hex(0xc79bff)
 )
 
+// Sides are the colours of a battle's sides, the last for whoever was on
+// neither: the pages' --side-1 to --side-3 (layout.css).
+var Sides = [3]color.NRGBA{hex(0x338ced), hex(0xe76624), hex(0x00a888)}
+
 // Badge is one large figure centred in the panel with a caption
 // under it (a system's security status).
 type Badge struct {
@@ -430,7 +434,7 @@ func drawBars(img *image.RGBA, bars []Bar, x0, x1, cy float64, pal Palette) {
 	y := cy - block/2
 	for _, b := range bars {
 		base := y + countCap
-		label.draw(img, x0, base, b.Label, pal.Muted2)
+		label.draw(img, x0, base, label.fit(b.Label, x1-x0-count.width(b.Count)-14), pal.Muted2)
 		count.draw(img, x1-count.width(b.Count), base, b.Count, pal.TextBright)
 		by := base + barGap
 		fill(img, roundRect(x0, by, x1, by+barH, barH/2), solid(alpha(pal.Text, .08)))

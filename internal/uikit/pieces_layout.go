@@ -63,4 +63,16 @@ var layoutPieces = []Piece{
 			{".s3", "on a block: how many of the 12 columns it takes, from .s3 to .s9. A block without one takes the whole row"},
 		},
 	},
+	{
+		ID: "scroll", Name: "Scroll box", Group: Layout,
+		Says: "A box that scrolls on its own. While there is more below, its foot fades.",
+		Owns: []string{"l-scroll"},
+		Narrow: []Form{
+			{"", "It stays as it is, up to its height."},
+		},
+		Marks: []Mark{
+			{"--l-height", "the most height it takes, 16rem unless you set it"},
+			{"--l-ground", "the color the foot fades to, when the box does not sit on a panel"},
+		},
+	},
 }

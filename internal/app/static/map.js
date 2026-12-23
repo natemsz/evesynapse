@@ -731,6 +731,16 @@
   // gates (jump legs, gates plus jump bridges); cost is asked of each
   // step as cost(to, from).
   function planRoute(G, a, b, cost, next) {
+    var R = searchRoutes(G, a, b, cost, next);
+    if (R.dist[b] === Infinity) return null;
+    var path = [];
+    for (var at = b; at !== -1; at = R.prev[at]) path.push(at);
+    return path.reverse();
+  }
+  // searchRoutes is the search behind it: the price of reaching every
+  // system from a, and the one before each on the way. It stops once b
+  // is settled; with b -1 it prices them all.
+  function searchRoutes(G, a, b, cost, next) {
     var n = G.n, dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1);
     var heap = [], i;
     function push(d, v) {
@@ -767,20 +777,146 @@
         if (d < dist[v]) { dist[v] = d; prev[v] = u; push(d, v); }
       }
     }
-    if (dist[b] === Infinity) return null;
-    var path = [];
-    for (var at = b; at !== -1; at = prev[at]) path.push(at);
-    return path.reverse();
+    return { dist: dist, prev: prev };
   }
+
+  // A trip is a route through chosen stops, in their order: points is
+  // the start, the stops and the destination.
+  var ROUTE_STOPS_MAX = 20;
+  // planTrip joins the best route of each leg. path is null when a leg
+  // has none, and gap is then that leg's end in points.
+  function planTrip(G, points, cost, next) {
+    var path = [points[0]];
+    for (var k = 1; k < points.length; k++) {
+      var leg = planRoute(G, points[k - 1], points[k], cost, next);
+      if (!leg) return { path: null, gap: k };
+      for (var m = 1; m < leg.length; m++) path.push(leg[m]);
+    }
+    return { path: path, gap: 0 };
+  }
+  // pointsAt: where along path each of points is reached, in order;
+  // null when the path does not hold them all.
+  function pointsAt(path, points) {
+    var at = [], from = 0;
+    for (var k = 0; k < points.length; k++) {
+      var i = path.indexOf(points[k], from);
+      if (i < 0) return null;
+      at.push(i);
+      from = i + 1;
+    }
+    return at;
+  }
+  // tripCosts: the price of going from each point to each other one.
+  function tripCosts(G, points, cost, next) {
+    return points.map(function (p) {
+      var d = searchRoutes(G, p, -1, cost, next).dist;
+      return points.map(function (q) { return d[q]; });
+    });
+  }
+  // bestOrder: the cheapest order for the stops between a fixed start
+  // and destination, as indices into d (tripCosts: the start first, the
+  // destination last). Up to ORDER_EXACT stops it is the best there is;
+  // past that, each stop goes where it adds least, then stops move and
+  // stretches turn around for as long as that helps.
+  var ORDER_EXACT = 10;
+  function bestOrder(d) {
+    var m = d.length - 2, end = m + 1, now = [], k;
+    for (k = 1; k <= m; k++) now.push(k);
+    function price(o) {
+      var sum = 0, at = 0;
+      for (var x = 0; x < o.length; x++) { sum += d[at][o[x]]; at = o[x]; }
+      return sum + d[at][end];
+    }
+    // Every set of stops, and the cheapest way through it that ends
+    // at each of its stops.
+    function exact() {
+      var full = 1 << m, cost = new Float64Array(full * m).fill(Infinity), prev = new Int8Array(full * m).fill(-1), s, a, b;
+      for (a = 0; a < m; a++) cost[(1 << a) * m + a] = d[0][a + 1];
+      for (s = 1; s < full; s++) for (a = 0; a < m; a++) {
+        var c = cost[s * m + a];
+        if (c === Infinity) continue;
+        for (b = 0; b < m; b++) {
+          if (s & (1 << b)) continue;
+          var to = (s | (1 << b)) * m + b, cb = c + d[a + 1][b + 1];
+          if (cb < cost[to]) { cost[to] = cb; prev[to] = a; }
+        }
+      }
+      var last = -1, best = Infinity, out = [];
+      for (a = 0; a < m; a++) {
+        var tot = cost[(full - 1) * m + a] + d[a + 1][end];
+        if (tot < best) { best = tot; last = a; }
+      }
+      if (last < 0) return now;
+      for (s = full - 1; last >= 0;) {
+        out.push(last + 1);
+        var was = prev[s * m + last];
+        s &= ~(1 << last);
+        last = was;
+      }
+      return out.reverse();
+    }
+    function near() {
+      var o = [], left = now.slice(), x, y, z, t, c, best, bc;
+      while (left.length) {
+        best = null; bc = Infinity;
+        for (x = 0; x < left.length; x++) for (y = 0; y <= o.length; y++) {
+          t = o.slice(0, y).concat(left[x], o.slice(y));
+          c = price(t);
+          if (!best || c < bc) { best = t; bc = c; z = x; }
+        }
+        o = best;
+        left.splice(z, 1);
+      }
+      for (var better = true; better;) {
+        better = false;
+        bc = price(o);
+        for (x = 0; x < m && !better; x++) for (y = 0; y < m && !better; y++) {
+          if (x === y) continue;
+          t = o.slice();
+          t.splice(y, 0, t.splice(x, 1)[0]);
+          if (price(t) < bc - 1e-9) { o = t; better = true; break; }
+          if (y < x) continue;
+          t = o.slice(0, x).concat(o.slice(x, y + 1).reverse(), o.slice(y + 1));
+          if (price(t) < bc - 1e-9) { o = t; better = true; }
+        }
+      }
+      return o;
+    }
+    if (m < 2) return now;
+    var found = m <= ORDER_EXACT ? exact() : near();
+    return price(found) < price(now) - 1e-9 ? found : now;
+  }
+  // Places to avoid are system, constellation and region IDs (their
+  // ranges never meet). Entering an avoided system costs more than any
+  // detour, so a route crosses one only where there is no other way,
+  // and then as few as it can.
+  var AVOID_PRICE = 1e6;
+  // avoidMask marks every system the places cover; null when none do.
+  function avoidMask(P, G, ids) {
+    var on = {}, out = new Uint8Array(G.n), any = false;
+    ids.forEach(function (id) { on[id] = 1; });
+    for (var i = 0; i < G.n; i++) {
+      var c = P.sys.c[i];
+      if (on[P.sys.id[i]] || on[P.regions[P.sys.r[i]].id] || (c >= 0 && on[P.cons[c].id])) { out[i] = 1; any = true; }
+    }
+    return any ? out : null;
+  }
+  // avoidCost is a route's cost with the avoided systems priced out.
+  function avoidCost(cost, mask) {
+    return mask ? function (v, u) { return cost(v, u) + (mask[v] ? AVOID_PRICE : 0); } : cost;
+  }
+
   // routeSummary: the jumps by security band, the camps on the way,
   // and the systems hot enough to warn of (Medium threat and up),
-  // hottest first.
+  // hottest first. A trip can pass a system twice: its jumps count
+  // both times, its warnings once.
   function routeSummary(G, LY, path, intel) {
     var s = { jumps: path.length - 1, high: 0, low: 0, nul: 0, camps: [], hot: [], top: 0, reported: [] };
     path.forEach(function (i, at) {
       if (at === 0) return; // where you start is not part of the trip
       var t = G.tier[i];
       if (t >= 5) s.high++; else if (t > 0) s.low++; else s.nul++;
+      if (path.indexOf(i, 1) < at) return;
       if (intel && intel[i] > 0) s.reported.push(i);
       if (!LY) return;
       if (LY.campOf[i] >= 0) s.camps.push(i);
@@ -919,6 +1055,7 @@
       I.hostile++;
       I.prices[i] = INTEL_PRICE * intelFresh(last.at, now) * (last.n > 5 ? 1.5 : 1);
     });
+    I.systems.sort(function (a, b) { return I.bySys[b][0].at - I.bySys[a][0].at; });
     return I;
   }
 
@@ -1442,6 +1579,7 @@
       drawIntel(k, ox, oy, r);
       drawMarks(k, ox, oy, r);
       drawPings(k, ox, oy, r);
+      drawAvoided(k, ox, oy, r);
       drawRouteEnds(k, ox, oy, r);
 
       drawLabels(k, ox, oy, r);
@@ -1564,7 +1702,7 @@
 
       // The selected and hovered systems, and the route's ends, are
       // always named first.
-      [sel, hover, routeFrom, routeTo].forEach(function (s, at, all) {
+      [sel, hover, routeFrom, routeTo].concat(routeStops).forEach(function (s, at, all) {
         if (s < 0 || all.indexOf(s) !== at || (mode !== "universe" && S.r[s] !== region)) return;
         label(S.n[s], wx(s) * k + ox, wy(s) * k + oy + r + 4, 13, colors.label, "700", true);
       });
@@ -3353,7 +3491,7 @@
         // chip in view without moving the page.
         if (on && b.parentNode.scrollWidth > b.parentNode.clientWidth) {
           var row = b.parentNode;
-          row.scrollLeft = Math.max(0, b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2);
+          row.scrollLeft = Math.max(0, b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2);
         }
       });
       el.classList.toggle("map-live", name !== "security");
@@ -4010,6 +4148,8 @@
       if (routeFrom >= 0) q.push("from=" + S.id[routeFrom]);
       if (routeTo >= 0) q.push("to=" + S.id[routeTo]);
       if ((routeFrom >= 0 || routeTo >= 0) && routeMode !== "short") q.push("route=" + routeMode);
+      if (routeStops.length) q.push("stops=" + routeStops.map(function (i) { return S.id[i]; }).join(","));
+      if ((routeFrom >= 0 || routeTo >= 0) && avoid.length) q.push("avoid=" + avoid.join(","));
       if (routeLock && travel === "jump") q.push("via=" + routeLock.slice(1, -1).map(function (i) { return S.id[i]; }).join(","));
       var dk = Object.keys(dataOn).filter(function (k) { return dataOn[k]; });
       if (dk.length) q.push("data=" + dk.join(","));
@@ -4026,6 +4166,7 @@
 
     function select(i, follow) {
       sel = i;
+      cardWaits = false;
       if (i >= 0 && follow && mode !== "universe" && S.r[i] !== region) {
         enterRegion(S.r[i], i);
       }
@@ -4035,10 +4176,12 @@
       updateCard();
       syncURL();
       schedule();
+      el.dispatchEvent(new CustomEvent("evesynapse:map-select", { detail: { system: i >= 0 ? S.id[i] : 0 } }));
     }
 
+    var cardWaits = false;
     function updateCard() {
-      if (sel < 0) { card.hidden = true; return; }
+      if (sel < 0 || cardWaits) { card.hidden = true; return; }
       var i = sel, rg = P.regions[S.r[i]];
       card.hidden = false;
       card.querySelector(".map-card-name").textContent = S.n[i];
@@ -4089,6 +4232,10 @@
       });
       card.querySelector('[data-route-set="from"]').hidden = i === routeFrom;
       card.querySelector('[data-route-set="to"]').hidden = i === routeTo;
+      var isStop = routeStops.indexOf(i) >= 0, stopBtn = card.querySelector("[data-route-stop]"), avoidBtn = card.querySelector("[data-map-avoid]");
+      stopBtn.hidden = !isStop && !canStop(i);
+      stopBtn.textContent = isStop ? "Remove this stop" : "Add as a stop";
+      avoidBtn.textContent = avoidOn && avoidOn[i] ? "Avoided…" : "Avoid…";
       card.querySelector("[data-map-scan]").href = "/intel/scan/?system=" + S.id[i];
       cardScans(i);
       cardKills(i);
@@ -4209,6 +4356,44 @@
     // from where the reader's character last was, when we know.
     var routeEl = el.querySelector(".map-route");
     var routeFrom = -1, routeTo = -1, routeMode = "short", routePath = null, routeSum = null;
+    // The stops between the two ends, in the order they are visited,
+    // and where the last plan broke off (planTrip's gap).
+    var routeStops = [], routeGap = 0;
+    // The places routes go round: IDs, remembered in this browser. A
+    // shared link's avoid= holds for the visit and leaves the reader's
+    // own list as it was.
+    var AVOID_KEY = "evesynapse-map-avoid", avoid = [], avoidOn = null, avoidOwn = true;
+    (function () {
+      function read(text) {
+        return (text || "").split(",").map(Number).filter(function (id, at, all) { return placeOf(id) && all.indexOf(id) === at; });
+      }
+      try { avoid = read(localStorage.getItem(AVOID_KEY)); } catch (e) { /* private mode */ }
+      if (startQuery.has("avoid")) {
+        var link = read(startQuery.get("avoid"));
+        avoidOwn = link.join() === avoid.join();
+        avoid = link;
+      }
+      avoidOn = avoidMask(P, G, avoid);
+    })();
+    // placeOf names what an avoided ID stands for; null when it is
+    // nothing on this map.
+    function placeOf(id) {
+      if (G.byID[id] !== undefined) return { name: S.n[G.byID[id]], kind: "", sys: G.byID[id] };
+      if (G.regionByID[id] !== undefined) return { name: P.regions[G.regionByID[id]].name, kind: "region", sys: -1 };
+      for (var c = 0; c < P.cons.length; c++) if (P.cons[c].id === id) return { name: P.cons[c].name, kind: "constellation", sys: -1 };
+      return null;
+    }
+    function setAvoid(id, on) {
+      avoid = avoid.filter(function (a) { return a !== id; });
+      if (on) avoid.push(id);
+      avoidOn = avoidMask(P, G, avoid);
+      if (avoidOwn) { try { localStorage.setItem(AVOID_KEY, avoid.join(",")); } catch (e) { /* private mode */ } }
+      var at = placeOf(id), name = at.name + (at.kind ? " " + at.kind : "");
+      routeLock = null;
+      routeNote("");
+      hint(on ? "Routes now go around " + name + "." : "Routes may pass through " + name + " again.");
+      if (routeFrom >= 0 || routeTo >= 0) replan(); else { updateCard(); schedule(); }
+    }
     var here = G.byID[+el.getAttribute("data-route-here")];
     if (here === undefined) here = -1;
     var canSend = el.hasAttribute("data-route-can-send"), signedIn = el.hasAttribute("data-route-signed-in");
@@ -4254,20 +4439,52 @@
       if (i < 0) return;
       fitNext = true;
       routeLock = null;
+      routeStops = routeStops.filter(function (s) { return s !== i; });
       if (which === "to") {
         routeTo = i;
         if (routeFrom < 0 && here >= 0) routeFrom = here;
-        if (routeFrom === i) routeFrom = -1;
-      } else {
-        routeFrom = i;
-        if (routeTo === i) routeTo = -1;
-      }
+      } else routeFrom = i;
+      // With stops on the way a route may end where it starts.
+      if (routeFrom === routeTo && !routeStops.length) { if (which === "to") routeFrom = -1; else routeTo = -1; }
       routeNote("");
       replan();
+    }
+    // The route's points in order: the start, the stops, the end.
+    function routePoints() { return [routeFrom].concat(routeStops, [routeTo]); }
+    // canStop: whether i can be added as a stop.
+    function canStop(i) {
+      return i >= 0 && routeFrom >= 0 && routeTo >= 0 && i !== routeFrom && i !== routeTo && routeStops.indexOf(i) < 0 && routeStops.length < ROUTE_STOPS_MAX;
+    }
+    function setStops(stops) {
+      routeStops = stops;
+      if (!stops.length && routeFrom === routeTo) routeTo = -1;
+      routeLock = null;
+      routeNote("");
+      replan();
+    }
+    function addStop(i) {
+      if (!canStop(i)) return;
+      fitNext = true;
+      setStops(routeStops.concat(i));
+    }
+    function dropStop(i) { setStops(routeStops.filter(function (s) { return s !== i; })); }
+    // Best order: the stops in the order that costs least by the
+    // route's own preference; the two ends stay where they are.
+    function orderStops() {
+      var how = routeCosts();
+      if (!how || routeStops.length < 2) return;
+      var pts = routePoints(), was = routeSum ? routeSum.jumps : 0;
+      var order = bestOrder(tripCosts(G, pts, how.cost, how.next)).map(function (k) { return pts[k]; });
+      if (order.join() === routeStops.join()) { routeNote("These stops are already in the best order."); return; }
+      fitNext = true;
+      setStops(order);
+      var saved = routeSum ? was - routeSum.jumps : 0;
+      routeNote(saved > 0 ? "The best order saves " + plural(saved, "jump") + "." : "The stops are now in the best order.");
     }
     function clearRoute() {
       fitNext = false;
       routeFrom = routeTo = -1;
+      routeStops = [];
       routePath = routeSum = routeLock = routeSwaps = null;
       routeNote("");
       renderRoute();
@@ -4354,13 +4571,36 @@
       return bridgeZone(lyBetween(JUMP, cap, v));
     }
     // lockFits: whether a chosen path still runs between the route's
-    // ends with every leg in range R and every stop able to take a cyno.
+    // ends by way of its stops, with every leg in range R and every
+    // system on it able to take a cyno.
     function lockFits(path, R) {
-      if (path[0] !== routeFrom || path[path.length - 1] !== routeTo) return false;
+      if (path[0] !== routeFrom || path[path.length - 1] !== routeTo || !pointsAt(path, routePoints())) return false;
       for (var k = 1; k < path.length; k++) {
         if (!JUMP.dest[path[k]] || !(lyBetween(JUMP, path[k - 1], path[k]) <= R)) return false;
       }
       return true;
+    }
+    // routeCosts is how the route is planned as things are set now: the
+    // price of each step, and what a system leads to when that is more
+    // than its gates. Null while a jump route has no data or no range.
+    function routeCosts() {
+      if (travel !== "jump") {
+        var BR = bridgesOn ? bridgeEdges() : null;
+        return { cost: avoidCost(routeCost(G, LY, routeMode), avoidOn), bridges: !!BR,
+          next: BR ? function (u) { return BR[u] ? G.adj[u].concat(BR[u]) : G.adj[u]; } : null };
+      }
+      var R = jumpRangeNow();
+      if (!JUMP || !(R > 0)) return null;
+      var danger = routeCost(G, LY, "calm");
+      return { R: R, danger: danger, next: function (u) { return jumpNeighbours(JUMP, u, R); },
+        cost: avoidCost(routeMode === "safe" ? function (v, u) { return lyBetween(JUMP, u, v) + 0.01; }
+          : routeMode === "calm" ? function (v) { return danger(v); }
+          : function () { return 1; }, avoidOn) };
+    }
+    // noLanding: the first stop or end a jump cannot land in, or -1.
+    function noLanding() {
+      var bad = routePoints().slice(1).filter(function (i) { return !JUMP.dest[i]; });
+      return bad.length ? bad[0] : -1;
     }
     function replan() {
       if (signedIn && !MINE) fetchMine();
@@ -4371,32 +4611,33 @@
       routePath = null;
       routeSwaps = null;
       if (routeFrom >= 0 && routeTo >= 0) {
-        if (travel === "jump") {
-          if (!JUMP) loadJump();
-          var R = jumpRangeNow();
-          if (JUMP && R > 0 && JUMP.dest[routeTo]) {
-            var danger = routeCost(G, LY, "calm");
-            var cost = routeMode === "safe" ? function (v, u) { return lyBetween(JUMP, u, v) + 0.01; }
-              : routeMode === "calm" ? function (v) { return danger(v); }
-              : function () { return 1; };
-            var near = function (u) { return jumpNeighbours(JUMP, u, R); };
-            if (routeLock && !lockFits(routeLock, R)) {
+        if (travel === "jump" && !JUMP) loadJump();
+        var how = routeCosts(), pts = routePoints(), trip = null;
+        routeGap = 0;
+        if (how && travel === "jump") {
+          if (noLanding() < 0) {
+            if (routeLock && !lockFits(routeLock, how.R)) {
               routeLock = null;
-              routeNote("Your chosen stops are out of this ship's range: this is the planned route.");
+              routeNote("Your chosen cynos are out of this ship's range: this is the planned route.");
             }
-            routePath = routeLock ? routeLock.slice() : planRoute(G, routeFrom, routeTo, cost, near);
-            if (routePath) {
-              routeLegs = [];
-              for (var m = 1; m < routePath.length; m++) routeLegs.push(lyBetween(JUMP, routePath[m - 1], routePath[m]));
-              routeSwaps = bestSwaps(routePath, swapStops(routePath, near), routeMode,
-                function (p, c, n) { return lyBetween(JUMP, p, c) + lyBetween(JUMP, c, n); }, danger);
-            }
+            trip = routeLock ? { path: routeLock.slice(), gap: 0 } : planTrip(G, pts, how.cost, how.next);
+            routePath = trip.path;
           }
-        } else {
-          var BR = bridgesOn ? bridgeEdges() : null;
-          routePath = planRoute(G, routeFrom, routeTo, routeCost(G, LY, routeMode),
-            BR ? function (u) { return BR[u] ? G.adj[u].concat(BR[u]) : G.adj[u]; } : null);
-          if (routePath && BR) {
+          if (routePath) {
+            routeLegs = [];
+            for (var m = 1; m < routePath.length; m++) routeLegs.push(lyBetween(JUMP, routePath[m - 1], routePath[m]));
+            // Stand-ins only for the systems the planner chose: a stop
+            // is the pilot's own, and a place to avoid is no offer.
+            var fixed = pointsAt(routePath, pts);
+            routeSwaps = bestSwaps(routePath, swapStops(routePath, function (u) {
+              return avoidOn ? how.next(u).filter(function (v) { return !avoidOn[v]; }) : how.next(u);
+            }), routeMode, function (p, c, n) { return lyBetween(JUMP, p, c) + lyBetween(JUMP, c, n); }, how.danger)
+              .map(function (alts, k) { return fixed.indexOf(k + 1) >= 0 ? [] : alts; });
+          }
+        } else if (how) {
+          trip = planTrip(G, pts, how.cost, how.next);
+          routePath = trip.path;
+          if (routePath && how.bridges) {
             for (var b = 1; b < routePath.length; b++) {
               if (G.adj[routePath[b - 1]].indexOf(routePath[b]) >= 0) continue;
               bridgeLegs++;
@@ -4404,6 +4645,7 @@
             }
           }
         }
+        if (trip) routeGap = trip.gap;
       }
       routeSum = routePath ? routeSummary(G, LY, routePath, prices) : null;
       renderRoute();
@@ -4467,6 +4709,86 @@
       return (travel === "jump" ? { short: "Fewest jumps", safe: "Least fatigue", calm: "Avoid danger" }
         : { short: "Shortest", safe: "Safer", calm: "Avoid danger" })[mk];
     }
+    // The stops between From and To, each with its place in the order.
+    // The list is rebuilt whenever the route is planned again, so the
+    // button in use keeps the focus (stopFocus after a move).
+    var stopFocus = null;
+    function renderStops() {
+      var ol = routeEl.querySelector(".map-route-stops"), on = root.activeElement;
+      if (!stopFocus && on && ol.contains(on) && on.hasAttribute("data-stop")) stopFocus = [on.getAttribute("data-stop"), +on.getAttribute("data-stop-at")];
+      ol.textContent = "";
+      ol.hidden = !routeStops.length;
+      var at = routePath ? pointsAt(routePath, routePoints()) : null;
+      routeStops.forEach(function (i, k) {
+        var li = root.createElement("li"), who = root.createElement("span"), leg = root.createElement("span"), btns = root.createElement("span");
+        who.className = "map-route-end";
+        who.appendChild(sysButton(i));
+        leg.className = "map-route-leg";
+        if (at) {
+          leg.textContent = String(at[k + 1] - at[k]);
+          leg.title = plural(at[k + 1] - at[k], "jump") + " from " + S.n[k ? routeStops[k - 1] : routeFrom];
+        }
+        btns.className = "map-route-stop-btns";
+        [["up", "↑", "Move " + S.n[i] + " up", k === 0], ["down", "↓", "Move " + S.n[i] + " down", k === routeStops.length - 1], ["drop", "×", "Remove " + S.n[i], false]].forEach(function (b) {
+          var btn = root.createElement("button");
+          btn.type = "button";
+          btn.setAttribute("data-stop", b[0]);
+          btn.setAttribute("data-stop-at", String(k));
+          btn.setAttribute("aria-label", b[2]);
+          btn.title = b[2];
+          btn.textContent = b[1];
+          btn.disabled = b[3];
+          btns.appendChild(btn);
+        });
+        li.appendChild(who);
+        li.appendChild(leg);
+        li.appendChild(btns);
+        ol.appendChild(li);
+      });
+      routeEl.querySelector('[data-route-find="stop"]').hidden = routeFrom < 0 || routeTo < 0 || routeStops.length >= ROUTE_STOPS_MAX;
+      routeEl.querySelector("[data-route-order]").hidden = routeStops.length < 2;
+      if (stopFocus && routeStops.length) {
+        var row = ol.children[Math.min(stopFocus[1], routeStops.length - 1)];
+        var to = row.querySelector('[data-stop="' + stopFocus[0] + '"]:not(:disabled)') || row.querySelector('[data-stop="drop"]');
+        to.focus({ preventScroll: true });
+      }
+      stopFocus = null;
+    }
+    function moveStop(how, k) {
+      if (how === "drop") { stopFocus = ["drop", k]; dropStop(routeStops[k]); return; }
+      var to = k + (how === "up" ? -1 : 1), stops = routeStops.slice();
+      if (to < 0 || to >= stops.length) return;
+      stops.splice(to, 0, stops.splice(k, 1)[0]);
+      stopFocus = [how, to];
+      setStops(stops);
+    }
+    // The places routes go round, each with its way out of the list.
+    function renderAvoid() {
+      var box = routeEl.querySelector(".map-route-avoid"), ul = box.querySelector("ul");
+      box.hidden = !avoid.length;
+      ul.textContent = "";
+      avoid.forEach(function (id) {
+        var at = placeOf(id), li = root.createElement("li"), b = root.createElement("button"), x = root.createElement("span");
+        b.type = "button";
+        b.setAttribute("data-avoid-drop", String(id));
+        b.title = "Stop avoiding " + at.name;
+        b.setAttribute("aria-label", "Stop avoiding " + at.name + (at.kind ? " " + at.kind : ""));
+        b.appendChild(root.createTextNode(at.name));
+        if (at.kind) { var sm = root.createElement("small"); sm.textContent = at.kind; b.appendChild(sm); }
+        x.setAttribute("aria-hidden", "true");
+        x.textContent = "×";
+        b.appendChild(x);
+        li.appendChild(b);
+        ul.appendChild(li);
+      });
+    }
+    // routeCrossed: the avoided systems the route goes through all the
+    // same, its own points aside.
+    function routeCrossed() {
+      if (!avoidOn || !routePath) return [];
+      var pts = routePoints();
+      return routePath.filter(function (i, at, all) { return avoidOn[i] && pts.indexOf(i) < 0 && all.indexOf(i) === at; });
+    }
     function renderRoute() {
       routeEl.hidden = routeFrom < 0 && routeTo < 0;
       el.classList.toggle("map-routing", !routeEl.hidden);
@@ -4475,13 +4797,16 @@
         var at = w === "from" ? routeFrom : routeTo, box = routeEl.querySelector('[data-route-end="' + w + '"]');
         box.textContent = "";
         if (at >= 0) box.appendChild(sysButton(at));
-        else {
-          var m = root.createElement("span");
-          m.className = "muted";
-          m.textContent = w === "from" ? "Pick a start" : "Pick a destination";
-          box.appendChild(m);
-        }
+        var m = root.createElement("button"), end = w === "from" ? "start" : "destination";
+        m.type = "button";
+        m.className = "map-route-alt";
+        m.setAttribute("data-route-find", w);
+        m.textContent = at >= 0 ? "Change" : "Pick a " + end;
+        if (at >= 0) m.setAttribute("aria-label", "Change the " + end);
+        box.appendChild(m);
       });
+      renderStops();
+      renderAvoid();
       routeEl.querySelectorAll("[data-route-mode]").forEach(function (b) {
         var mk = b.getAttribute("data-route-mode");
         b.setAttribute("aria-checked", mk === routeMode && !routeLock ? "true" : "false");
@@ -4514,10 +4839,14 @@
       if (routeFrom < 0 || routeTo < 0) {
         sum.textContent = "Select a system, then “Route " + (routeFrom < 0 ? "from" : "to") + " here”.";
       } else if (!routePath) {
-        sum.textContent = travel !== "jump" ? "No stargates join these systems."
+        // With stops, the leg that cannot be made is named.
+        var gapTo = S.n[routePoints()[routeGap || 1]], gapFrom = S.n[routePoints()[(routeGap || 1) - 1]];
+        var shut = travel === "jump" && JUMP ? noLanding() : -1;
+        sum.textContent = travel !== "jump" ? (routeStops.length ? "No stargates join " + gapFrom + " and " + gapTo + "." : "No stargates join these systems.")
           : !JUMP ? "Loading jump data…"
-          : !JUMP.dest[routeTo] ? "A jump can't land in high-sec, Pochven or Zarzakh: pick a destination in low-sec or null."
-          : "No chain of cynos within " + jumpRangeNow().toFixed(2) + " LY reaches there: try another ship, or more Jump Drive Calibration.";
+          : shut === routeTo ? "A jump can't land in high-sec, Pochven or Zarzakh: pick a destination in low-sec or null."
+          : shut >= 0 ? "A jump can't land in " + S.n[shut] + ": remove that stop, or travel by gates."
+          : "No chain of cynos within " + jumpRangeNow().toFixed(2) + " LY reaches " + (routeStops.length ? gapTo : "there") + ": try another ship, or more Jump Drive Calibration.";
       } else {
         var s = routeSum;
         var j = root.createElement("strong");
@@ -4569,7 +4898,7 @@
         if (routeLock) {
           var own = root.createElement("li");
           own.className = "map-route-chosen";
-          own.appendChild(root.createTextNode("You picked the stops on this route. "));
+          own.appendChild(root.createTextNode("You picked the cynos on this route. "));
           var back = root.createElement("button");
           back.type = "button";
           back.className = "map-route-alt";
@@ -4577,6 +4906,19 @@
           back.textContent = "Use the planned route";
           own.appendChild(back);
           warn.appendChild(own);
+        }
+        var crossed = routeCrossed();
+        if (crossed.length) {
+          var cl = root.createElement("li");
+          cl.className = "map-route-crossed";
+          cl.appendChild(root.createTextNode("Goes through "));
+          if (crossed.length > 3) cl.appendChild(root.createTextNode(crossed.length + " systems"));
+          else crossed.forEach(function (i, n) {
+            if (n) cl.appendChild(root.createTextNode(n === crossed.length - 1 ? " and " : ", "));
+            cl.appendChild(sysButton(i));
+          });
+          cl.appendChild(root.createTextNode(routeLock ? " you avoid." : " you avoid: there is no other way."));
+          warn.appendChild(cl);
         }
         s.camps.forEach(function (i) {
           var c = LY.camps[LY.campOf[i]], li = root.createElement("li");
@@ -4601,9 +4943,16 @@
           li.appendChild(sysButton(i));
           warn.appendChild(li);
         });
+        var own = pointsAt(routePath, routePoints()) || [];
         routePath.forEach(function (i, at) {
-          var li = root.createElement("li");
+          var li = root.createElement("li"), stopN = own.indexOf(at);
           li.appendChild(sysButton(i));
+          if (stopN > 0 && stopN < own.length - 1) {
+            var sn = root.createElement("span");
+            sn.className = "map-route-leg";
+            sn.textContent = " stop " + stopN;
+            li.appendChild(sn);
+          }
           if (routeLegs && at > 0) {
             var legLY = root.createElement("span");
             legLY.className = "map-route-leg";
@@ -4653,16 +5002,27 @@
       });
       var note = routeEl.querySelector(".map-route-note");
       if (!note.textContent) {
-        note.textContent = !signedIn ? "Sign in to send routes to your game client."
+        // Outside the site there is no signing in from here.
+        note.textContent = el.hasAttribute("data-map-home") ? "" : !signedIn ? "Sign in to send routes to your game client."
           : !canSend ? "To send routes to your game client, sign in again and allow EveSynapse to set autopilot waypoints." : "";
       }
     }
+    // The game takes a route of up to SEND_MAX systems, one waypoint a
+    // jump; a longer trip sends its stops and lets the game fill in.
+    var SEND_MAX = 100;
     function sendRoute(kind) {
       if (sending || routeTo < 0) return;
-      var systems = kind === "dest" ? [S.id[routeTo]] : (routePath || []).slice(1).map(function (i) { return S.id[i]; });
-      if (!systems.length) return;
+      var go = kind === "dest" ? [routeTo] : (routePath || []).slice(1);
+      if (go.length > SEND_MAX) { kind = "stops"; go = routeStops.concat(routeTo); }
+      sendSystems(kind, go, routeNote);
+    }
+    // sendSystems hands systems to the game's autopilot; say shows how
+    // it went.
+    function sendSystems(kind, go, say) {
+      var systems = go.map(function (i) { return S.id[i]; });
+      if (sending || !systems.length) return;
       sending = true;
-      routeNote(kind === "dest" ? "Setting your destination…" : "Sending " + systems.length + " waypoints…");
+      say(kind === "dest" ? "Setting your destination…" : "Sending " + systems.length + " waypoints…");
       renderRoute();
       fetch("/map/route", {
         method: "POST",
@@ -4672,9 +5032,9 @@
       }).then(function (r) {
         return r.json().catch(function () { return { ok: false, message: "The server did not answer. Try again." }; });
       }).then(function (res) {
-        routeNote(res.message || (res.ok ? "Sent." : "That did not go through."));
+        say(res.message || (res.ok ? "Sent." : "That did not go through."));
       }).catch(function () {
-        routeNote("The server could not be reached. Try again.");
+        say("The server could not be reached. Try again.");
       }).then(function () {
         sending = false;
         if (el.isConnected) renderRoute();
@@ -4721,6 +5081,169 @@
         ctx.strokeStyle = colors.route;
         ctx.stroke();
       });
+      if (!routeStops.length) return;
+      // Each stop wears its number, up and left of its dot.
+      ctx.save();
+      ctx.font = "700 11px " + font;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      routeStops.forEach(function (s, n) {
+        if (mode !== "universe" && S.r[s] !== region) return;
+        var x = wx(s) * k + ox, y = wy(s) * k + oy, bx = x - r - 7, by = y - r - 7;
+        ctx.beginPath();
+        ctx.arc(x, y, r + 4, 0, Math.PI * 2);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = colors.route;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(bx, by, 8, 0, Math.PI * 2);
+        ctx.fillStyle = colors.route;
+        ctx.fill();
+        ctx.fillStyle = "#140a04";
+        ctx.fillText(String(n + 1), bx, by + 0.5);
+      });
+      ctx.restore();
+    }
+    // With a route open, the systems it goes around are crossed out:
+    // one avoided by itself clearly, a whole constellation's or
+    // region's faintly and only once the view is close enough to tell
+    // them apart.
+    function drawAvoided(k, ox, oy, r) {
+      if (!avoidOn || (routeFrom < 0 && routeTo < 0)) return;
+      var close = mode !== "universe" || cam.k / fitK() >= 2.5, one = new Path2D(), area = new Path2D();
+      for (var i = 0; i < G.n; i++) {
+        if (!avoidOn[i] || (mode !== "universe" && S.r[i] !== region)) continue;
+        var own = avoid.indexOf(S.id[i]) >= 0, path = own ? one : area, d = own ? r + 2 : r;
+        if (!own && !close) continue;
+        var x = wx(i) * k + ox, y = wy(i) * k + oy;
+        if (x < -9 || y < -9 || x > cw + 9 || y > ch + 9) continue;
+        path.moveTo(x - d, y - d); path.lineTo(x + d, y + d);
+        path.moveTo(x + d, y - d); path.lineTo(x - d, y + d);
+      }
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.strokeStyle = colors.camp;
+      ctx.lineWidth = 1.75;
+      ctx.stroke(one);
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.55;
+      ctx.stroke(area);
+      ctx.restore();
+    }
+
+    // --- The menu on a system or a region name ---
+    // Right-click, a long press, or M for the selected system; the
+    // system card opens its avoid part. menuEl is a plain ARIA menu in
+    // the stage: arrows move, Enter picks, Esc or a press elsewhere
+    // closes, and the focus goes back to where it was.
+    var menuEl = el.querySelector(".map-menu"), menuBack = null;
+    // x, y are stage pixels; from is the button that opened it, if one
+    // did. only "avoid" shows that part alone.
+    function openMenu(at, x, y, from, only, byKey) {
+      if (!menuEl) return;
+      closeMenu();
+      var i = at.s === undefined ? -1 : at.s, c = i >= 0 ? S.c[i] : -1, ri = i >= 0 ? S.r[i] : at.r;
+      var name = i >= 0 ? S.n[i] : P.regions[ri].name, group = null;
+      menuEl.textContent = "";
+      menuEl.setAttribute("aria-label", name);
+      var head = root.createElement("p");
+      head.className = "map-menu-head";
+      if (i >= 0) { head.appendChild(secBadge(i)); head.appendChild(root.createTextNode(" ")); }
+      head.appendChild(root.createTextNode(name));
+      menuEl.appendChild(head);
+      function part() {
+        group = root.createElement("div");
+        group.setAttribute("role", "group");
+        menuEl.appendChild(group);
+      }
+      function item(text, fn, href) {
+        var b = root.createElement(href ? "a" : "button");
+        if (href) b.href = href; else b.type = "button";
+        b.setAttribute("role", "menuitem");
+        b.tabIndex = -1;
+        b.textContent = text;
+        b.addEventListener("click", function (e) {
+          e.stopPropagation();
+          closeMenu(true);
+          if (fn) fn();
+        });
+        group.appendChild(b);
+      }
+      function avoidItem(id, what) {
+        var on = avoid.indexOf(id) >= 0;
+        item((on ? "Stop avoiding " : "Avoid ") + what, function () { setAvoid(id, !on); });
+      }
+      if (i >= 0 && only !== "avoid") {
+        part();
+        if (i !== routeFrom) item("Route from here", function () { setRouteEnd("from", i); });
+        if (i !== routeTo) item("Route to here", function () { setRouteEnd("to", i); });
+        if (canStop(i)) item("Add as a stop", function () { addStop(i); });
+        if (routeStops.indexOf(i) >= 0) item("Remove this stop", function () { dropStop(i); });
+        if (canSend) item("Set autopilot destination", function () { sendSystems("dest", [i], hint); });
+      }
+      part();
+      if (i >= 0) avoidItem(S.id[i], name);
+      if (c >= 0) avoidItem(P.cons[c].id, P.cons[c].name + " constellation");
+      avoidItem(P.regions[ri].id, P.regions[ri].name + " region");
+      if (only !== "avoid") {
+        part();
+        if (mode === "universe" || S.r[i] !== region) item("Tactical view", function () { if (i >= 0) { sel = i; cardWaits = false; } enterRegion(ri, i); });
+        if (i >= 0) item("System page", null, "/system/?system=" + S.id[i]);
+      }
+      menuBack = from || root.activeElement;
+      menuEl.hidden = false;
+      // Beside the point, turned back in where it would leave the stage
+      // or the part of it on screen; over its button when that is low.
+      var box = stage.getBoundingClientRect(), bar = root.querySelector(".phone-bar");
+      var barTop = bar && bar.offsetHeight ? bar.getBoundingClientRect().top : window.innerHeight;
+      var low = Math.min(ch, barTop - box.top) - 6;
+      menuEl.style.maxHeight = Math.max(160, low - 6) + "px";
+      var w = menuEl.offsetWidth, h = menuEl.offsetHeight;
+      if (x + w > cw - 6) x = Math.max(6, from ? cw - 6 - w : x - w);
+      if (y + h > low) y = Math.max(6, from ? y - h - from.offsetHeight - 8 : low - h);
+      menuEl.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px)";
+      showTip(-1);
+      (byKey && menuEl.querySelector('[role="menuitem"]') || menuEl).focus({ preventScroll: true });
+    }
+    function closeMenu(refocus) {
+      if (!menuEl || menuEl.hidden) return false;
+      menuEl.hidden = true;
+      if (refocus && menuBack && menuBack.isConnected) menuBack.focus({ preventScroll: true });
+      menuBack = null;
+      return true;
+    }
+    function onMenuKey(e) {
+      var all = [].slice.call(menuEl.querySelectorAll('[role="menuitem"]')), at = all.indexOf(root.activeElement), to = -1;
+      if (e.key === "ArrowDown") to = (at + 1) % all.length;
+      else if (e.key === "ArrowUp") to = (at < 0 ? all.length : at + all.length) - 1;
+      else if (e.key === "Home") to = 0;
+      else if (e.key === "End") to = all.length - 1;
+      else if (e.key === "Escape") closeMenu(true);
+      else if (e.key === "Tab") { closeMenu(true); return; }
+      else { e.stopPropagation(); return; }
+      if (to >= 0) all[to % all.length].focus({ preventScroll: true });
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    // What a menu at these canvas pixels would be for: a system, one of
+    // a tactical view's neighbours, or a region by its name.
+    function menuTarget(px, py) {
+      var s = pick(px, py);
+      if (s < 0) s = pickGhost(px, py);
+      if (s >= 0) return { s: s };
+      var r = mode === "universe" ? pickRegionLabel(px, py) : -1;
+      return r >= 0 ? { r: r } : null;
+    }
+    function menuAtPoint(px, py) {
+      var at = compact ? null : menuTarget(px, py);
+      if (at) openMenu(at, px + 2, py + 2);
+      return !!at;
+    }
+    function menuAtSelected() {
+      if (compact || sel < 0) return false;
+      var x = (wx(sel) - cam.x) * cam.k + cw / 2, y = (wy(sel) - cam.y) * cam.k + ch / 2;
+      openMenu({ s: sel }, Math.min(Math.max(6, x + 10), cw - 6), Math.min(Math.max(6, y + 10), ch - 6), null, "", true);
+      return true;
     }
 
     // --- Intel channels ---
@@ -4747,6 +5270,12 @@
         intelSync();
       }).catch(function () { /* the map stands without intel */ });
     }
+    // A page that has the reports itself (Axon's map window) hands
+    // them over, in /map/intel.json's shape: evesynapse:map-intel.
+    el.addEventListener("evesynapse:map-intel", function (e) {
+      IN = joinIntel(G, e.detail || {}, intelNow());
+      intelSync();
+    });
     function intelSync() {
       if (intelBtn) {
         intelBtn.hidden = !IN || !IN.channels.length;
@@ -4762,10 +5291,10 @@
       var now = intelNow();
       return IN.bySys[i].filter(function (r) { return intelFresh(r.at, now) > 0; });
     }
+    function intelSaid(r) { return r.said ? r.said : r.clear ? "Clear" : r.calm ? "Friendly" : r.n ? plural(r.n, "hostile") : "Hostiles"; }
     function intelRows(i, max) {
       return intelList(i).slice(0, max).map(function (r) {
-        var what = r.clear ? "Clear" : r.calm ? "Friendly" : r.n ? r.n + (r.n === 1 ? " hostile" : " hostiles") : "Hostiles";
-        return [IN.names[r.ch] || "Intel", what + (r.text ? " · " + r.text : "") + " · " + agoShort(r.at - intelSkew), "/intel/channels/" + r.ch + "/"];
+        return [IN.names[r.ch] || "Intel", intelSaid(r) + (r.text ? " · " + r.text : "") + " · " + agoShort(r.at - intelSkew), r.href || "/intel/channels/" + r.ch + "/"];
       });
     }
     function intelRGBA(c, a) { return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a.toFixed(3) + ")"; }
@@ -4801,7 +5330,9 @@
     // while the report is recent (pingRing). It goes quiet when the
     // report is viewed or stops being recent. The dashboard sends
     // evesynapse:map-ping {system, id, at, recent, fresh} and
-    // evesynapse:map-viewed {id} to this element.
+    // evesynapse:map-viewed {id} to this element. The other way, the
+    // map says evesynapse:map-select {system} when the reader picks a
+    // system on it (0 when they let go of it).
     var pings = [], pingTimer = 0;
     var reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     function drawPings(k, ox, oy, r) {
@@ -4849,6 +5380,8 @@
     // The dashboard's open thread: its system, with its region
     // around it. A focus that arrives before the map's first fit
     // waits for it: the fit would put the camera back on New Eden.
+    // With card false the map moves there and the card waits until the
+    // reader picks a system.
     var pendingFocus = -1;
     function focusOn(i) {
       sel = i;
@@ -4859,6 +5392,7 @@
     el.addEventListener("evesynapse:map-focus", function (e) {
       var i = G.byID[+((e.detail || {}).system)];
       if (i === undefined) return;
+      cardWaits = (e.detail || {}).card === false;
       if (!fitted) { pendingFocus = i; return; }
       focusOn(i);
     });
@@ -4897,8 +5431,8 @@
         var last = IN.bySys[i][0], f = intelFresh(last.at, now);
         if (f <= 0) return;
         var m = Math.max(1, Math.round((now - last.at) / 60)) + "m";
-        var text = last.clear ? "clear · " + m : last.calm ? "friendly · " + m : (last.n ? last.n + " · " : "") + m;
-        label(text, wx(i) * k + ox, wy(i) * k + oy - r - 24, 11, intelRGBA(last.clear || last.calm ? colors.intelClear : colors.intel, 1), "700", false, "N" + i);
+        var text = last.clear ? "clear · " + m : last.calm ? "friendly · " + m : last.said ? last.said + " · " + m : (last.n ? last.n + " · " : "") + m;
+        label(text, wx(i) * k + ox, wy(i) * k + oy - r - 25, 13, intelRGBA(last.clear || last.calm ? colors.intelClear : colors.intel, 1), "700", false, "N" + i);
       });
     }
     // The card's quick report: the channels the reader may post to,
@@ -5433,12 +5967,30 @@
 
     // --- Search ---
     var hits = [], hitAt = -1;
+    // The route panel's "Pick a start", "Pick a destination", "Add a
+    // stop" and "Avoid a place" borrow the find box: the next place
+    // found goes into the route (findFor). Stops and places to avoid
+    // keep coming until the box is left.
+    var findFor = "", findText = findInput ? findInput.placeholder : "";
+    function findForRoute(what) {
+      findFor = what;
+      if (!findInput) return;
+      findInput.placeholder = { from: "Find a start", to: "Find a destination", stop: "Find a stop to add", avoid: "Find a region or system to avoid" }[what] || findText;
+      if (what) { findInput.value = ""; hits = []; renderHits(); findInput.focus(); }
+    }
+    function onFindLeave(e) {
+      if (findFor && e.relatedTarget && !e.relatedTarget.closest(".map-find")) findForRoute("");
+    }
+    function onPressElsewhere(e) {
+      if (menuEl && !menuEl.contains(e.target)) closeMenu();
+      if (findFor && !e.target.closest(".map-find")) findForRoute("");
+    }
     function search(q) {
       q = q.trim().toLowerCase();
       hits = [];
       if (q.length < 2) return renderHits();
       var i, pre = [], mid = [];
-      for (i = 0; i < P.regions.length; i++) {
+      for (i = 0; (!findFor || findFor === "avoid") && i < P.regions.length; i++) {
         var rl = G.regionLower[i], p = rl.indexOf(q);
         if (p === 0) pre.push({ r: i }); else if (p > 0) mid.push({ r: i });
       }
@@ -5485,10 +6037,20 @@
       hits = [];
       renderHits();
       findInput.value = "";
+      if (findFor) {
+        var into = findFor;
+        if (into === "avoid") { setAvoid(h.r !== undefined ? P.regions[h.r].id : S.id[h.s], true); return; }
+        if (into !== "stop") findForRoute("");
+        if (into !== "stop") setRouteEnd(into, h.s);
+        else if (canStop(h.s)) addStop(h.s);
+        else routeNote(S.n[h.s] + " is already on this route.");
+        return;
+      }
       if (h.r !== undefined) { sel = -1; enterRegion(h.r, -1); return; }
       // In 3D a found system is brought to the middle, still in 3D.
       if (v3.on && V3) { select(h.s); return; }
       sel = h.s;
+      cardWaits = false;
       enterRegion(S.r[h.s], h.s);
     }
 
@@ -5496,6 +6058,13 @@
     var pointers = {}, gesture = null, lastTap = null;
     function pt(e) { var b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }
 
+    // A press held still on a system opens its menu (holdMenu); the
+    // lift that ends it is then no tap.
+    var HOLD_MS = 500, holdTimer = 0;
+    function holdMenu() {
+      var g = gesture;
+      if (g && !g.moved && !g.pinch && !g.held) g.held = menuAtPoint(g.start[0], g.start[1]);
+    }
     function onPointerDown(e) {
       showTip(-1);
       stopMotion();
@@ -5505,7 +6074,11 @@
       pointers[e.pointerId] = p;
       var ids = Object.keys(pointers);
       // In 3D a drag turns the view; Shift or the right button pans.
-      if (ids.length === 1) gesture = { start: p, last: p, t: Date.now(), moved: false, pan: e.shiftKey || e.button === 2 };
+      clearTimeout(holdTimer);
+      if (ids.length === 1) {
+        gesture = { start: p, last: p, t: Date.now(), moved: false, pan: e.shiftKey || e.button === 2, menu: e.button === 2 || (e.button === 0 && e.ctrlKey) };
+        if (e.pointerType !== "mouse") holdTimer = setTimeout(holdMenu, HOLD_MS);
+      }
       else if (ids.length === 2) {
         var a = pointers[ids[0]], b = pointers[ids[1]];
         gesture = { pinch: true, d: Math.hypot(a[0] - b[0], a[1] - b[1]), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], moved: true };
@@ -5543,7 +6116,7 @@
         schedule();
         return;
       }
-      if (!gesture) return;
+      if (!gesture || gesture.held) return;
       var dx = p[0] - gesture.last[0], dy = p[1] - gesture.last[1];
       if (!gesture.moved && Math.hypot(p[0] - gesture.start[0], p[1] - gesture.start[1]) > 6) gesture.moved = true;
       if (gesture.moved && v3.on && !v3.anim && !gesture.pan) {
@@ -5567,8 +6140,10 @@
       canvas.classList.remove("dragging");
       if (Object.keys(pointers).length) return;
       gesture = null;
+      clearTimeout(holdTimer);
       if (g && g.orbit) { v3.hold = null; syncURL(); }
-      if (!g || g.moved || g.pinch) return;
+      if (!g || g.moved || g.pinch || g.held) return;
+      if (g.menu) { menuAtPoint(p[0], p[1]); return; }
       // A tap: double-tap zooms, a single tap picks.
       var now = Date.now();
       if (lastTap && now - lastTap.t < 320 && Math.hypot(p[0] - lastTap.p[0], p[1] - lastTap.p[1]) < 24) {
@@ -5579,7 +6154,14 @@
       lastTap = { t: now, p: p };
       tap(p[0], p[1]);
     }
+    // The browser's own menu stays shut where the map has one, and in
+    // 3D, where the right button pans.
+    function onContextMenu(e) {
+      var p = pt(e);
+      if (v3.on || (menuEl && !menuEl.hidden) || e.pointerType === "touch" || (!compact && menuTarget(p[0], p[1]))) e.preventDefault();
+    }
     function onPointerCancel(e) {
+      clearTimeout(holdTimer);
       delete pointers[e.pointerId];
       if (!Object.keys(pointers).length) { if (gesture && gesture.orbit) v3.hold = null; gesture = null; }
       canvas.classList.remove("dragging");
@@ -5608,6 +6190,7 @@
     // around instead of zooming, so there is no guess any more.
     function onWheel(e) {
       e.preventDefault();
+      closeMenu();
       tourHold();
       var p = pt(e);
       var dy = e.deltaY;
@@ -5696,11 +6279,19 @@
         case "R":
           if (sel >= 0) setRouteEnd("from", sel); else return;
           break;
+        case "m": case "ContextMenu":
+          if (!menuAtSelected()) return;
+          break;
+        case "F10":
+          if (!e.shiftKey || !menuAtSelected()) return;
+          break;
         case "Escape":
           if (!keysPanel.hidden) toggleKeys(false);
           else if (KF.open) closeKill();
-          else if (routeFrom >= 0 || routeTo >= 0) clearRoute();
+          // The card lies over the route, so it goes first. A route with
+          // stops took work: only its own button clears it.
           else if (sel >= 0) select(-1);
+          else if ((routeFrom >= 0 || routeTo >= 0) && !routeStops.length) clearRoute();
           else if (mode !== "universe" || !el.classList.contains("map-full")) leaveRegion();
           else toggleFull(false);
           break;
@@ -5885,7 +6476,7 @@
     // own view of it while anyone else sees the public map.
     function shareMap() {
       syncURL();
-      copyText(location.href, "Map link copied.", "Copy this map link:");
+      copyText(mapLink(), "Map link copied.", "Copy this map link:");
     }
     // copyText puts text on the clipboard and says so in the hint;
     // where the clipboard is shut it offers the text to copy by hand.
@@ -5907,12 +6498,18 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
       else fallback();
     }
+    // mapLink is the address of this view. Where the map runs in a
+    // page of its own (Axon's window), data-map-home is the site's.
+    function mapLink() {
+      var home = el.getAttribute("data-map-home");
+      return home ? home + location.search : location.href;
+    }
     // The route's copy button: the route as text for chat (routeText),
     // with the stand-ins for each jump stop and the link to this map.
     // Channel intel stays out: the text is for pasting anywhere.
     function copyRoute() {
       if (!routePath || !routeSum || routeSum.jumps < 1) return;
-      var s = routeSum, sub = [routeLock ? "Stops picked by hand" : modeLabel(routeMode), plural(s.jumps, "jump")];
+      var s = routeSum, sub = [routeLock ? "Cynos picked by hand" : modeLabel(routeMode), plural(s.jumps, "jump")], own = pointsAt(routePath, routePoints()) || [];
       if (routeLegs) {
         var ship = jumpShip(), pi = jumpPilotInfo();
         sub.push(routeLegs.reduce(function (a, b) { return a + b; }, 0).toFixed(1) + " LY");
@@ -5929,6 +6526,8 @@
         if (routeLegs && at > 0) leg = routeLegs[at - 1].toFixed(2) + " LY";
         else if (at > 0 && G.adj[routePath[at - 1]].indexOf(i) < 0) leg = "bridge";
         var mark = LY && LY.campOf[i] >= 0 ? "gate camp" : LY && threatLevel(LY.threat[i]) >= 2 ? THREAT_LEVELS[threatLevel(LY.threat[i])].name.toLowerCase() + " threat" : "";
+        var stopN = own.indexOf(at);
+        if (stopN > 0 && stopN < own.length - 1) mark = "stop " + stopN + (mark ? ", " + mark : "");
         var alts = routeSwaps && at > 0 && at < routePath.length - 1 ? routeSwaps[at - 1] : [];
         return { name: S.n[i], sec: secText(S.s[i]), region: P.regions[S.r[i]].name, leg: leg, mark: mark,
           alts: alts.map(function (c) { return S.n[c] + " " + secText(S.s[c]); }) };
@@ -5938,7 +6537,8 @@
         return "Gate camp in " + S.n[i] + ": " + plural(c.n, "kill") + (c.group ? " by " + c.group : "");
       });
       var url = "";
-      if (!compact) { syncURL(); url = location.href; }
+      if (!compact) { syncURL(); url = mapLink(); }
+      if (avoid.length) notes.push("Avoiding " + (avoid.length > 5 ? plural(avoid.length, "place") : avoid.map(function (id) { return placeOf(id).name; }).join(", ")));
       var text = routeText({ head: (routeLegs ? "Jump route: " : "Route: ") + S.n[routeFrom] + " to " + S.n[routeTo],
         sub: sub.join(" · "), stops: stops, notes: notes, url: url });
       copyText(text, "Route copied. Paste it in chat.", "Copy this route:");
@@ -5947,8 +6547,14 @@
     function onClick(e) {
       var t = e.target;
       var b = t.closest("[data-map-sys]");
-      if (b && el.contains(b)) { select(+b.getAttribute("data-map-sys"), true); return; }
-      if (t.closest("[data-map-close]")) { select(-1); return; }
+      if (b && el.contains(b)) {
+        select(+b.getAttribute("data-map-sys"), true);
+        // Picked in a route that folds away for the card: the map
+        // takes the keyboard.
+        if (!b.offsetHeight) canvas.focus({ preventScroll: true });
+        return;
+      }
+      if (t.closest("[data-map-close]") || t.closest("[data-route-show]")) { select(-1); return; }
       if (t.closest("[data-map-enter]")) { if (sel >= 0) enterRegion(S.r[sel], sel); return; }
       if (t.closest("[data-map-universe]")) { leaveRegion(); return; }
       var z = t.closest("[data-map-zoom]");
@@ -5961,9 +6567,24 @@
       if (t.closest(".map-route-steps > summary")) stepsTouched = true;
       var rs = t.closest("[data-route-set]");
       if (rs) { if (sel >= 0) setRouteEnd(rs.getAttribute("data-route-set"), sel); return; }
+      if (t.closest("[data-route-stop]")) { if (sel >= 0) { if (routeStops.indexOf(sel) >= 0) dropStop(sel); else addStop(sel); } return; }
+      var av = t.closest("[data-map-avoid]");
+      if (av) {
+        var ab = av.getBoundingClientRect(), sb = stage.getBoundingClientRect();
+        if (sel >= 0) openMenu({ s: sel }, ab.left - sb.left, ab.bottom - sb.top + 4, av, "avoid");
+        return;
+      }
+      var mv = t.closest("[data-stop]");
+      if (mv) { moveStop(mv.getAttribute("data-stop"), +mv.getAttribute("data-stop-at")); return; }
+      var ad = t.closest("[data-avoid-drop]");
+      if (ad) { setAvoid(+ad.getAttribute("data-avoid-drop"), false); return; }
+      var ff = t.closest("[data-route-find]");
+      if (ff) { findForRoute(ff.getAttribute("data-route-find")); return; }
+      if (t.closest("[data-route-order]")) { orderStops(); return; }
       if (t.closest("[data-route-close]")) { clearRoute(); return; }
       if (t.closest("[data-route-swap]")) {
         var tmp = routeFrom; routeFrom = routeTo; routeTo = tmp;
+        routeStops.reverse();
         routeLock = null;
         routeNote("");
         fitNext = true;
@@ -6097,9 +6718,14 @@
         renderHits();
         e.preventDefault();
       } else if (e.key === "Enter") {
-        if (hitAt >= 0) { choose(hits[hitAt]); e.preventDefault(); }
+        // The map takes the keyboard with the place found, so its
+        // own keys work on it at once; adding stops keeps the box.
+        if (hitAt >= 0) { choose(hits[hitAt]); e.preventDefault(); if (!findFor) canvas.focus({ preventScroll: true }); }
       } else if (e.key === "Escape") {
         hits = []; renderHits();
+        findForRoute("");
+        canvas.focus({ preventScroll: true });
+        e.stopPropagation();
       }
     }
 
@@ -6139,11 +6765,15 @@
       // ignored, and the region or system opens as it would without.
       var vw = parseView(qs.get("view"));
       if (vw && viewFits(vw, viewBounds())) { stopMotion(); cam.x = vw.x; cam.y = vw.y; cam.k = clampK(fitK() * vw.f); }
-      // A shared route: its ends and preference.
+      // A shared route: its ends, stops and preference.
       var rf = G.byID[+qs.get("from")], rt = G.byID[+qs.get("to")];
       if (ROUTE_MODES[qs.get("route")]) routeMode = qs.get("route");
       if (rf !== undefined) routeFrom = rf;
-      if (rt !== undefined && rt !== rf) routeTo = rt;
+      (qs.get("stops") || "").split(",").forEach(function (v) {
+        var s = G.byID[+v];
+        if (s !== undefined && s !== rf && s !== rt && routeStops.indexOf(s) < 0 && routeStops.length < ROUTE_STOPS_MAX) routeStops.push(s);
+      });
+      if (rt !== undefined && (rt !== rf || routeStops.length)) routeTo = rt;
       // A shared route with no system asked for opens showing all of it.
       fitNext = sys === undefined && ri === undefined;
       if (routeFrom >= 0 || routeTo >= 0) replan();
@@ -6229,8 +6859,7 @@
     el.addEventListener("keydown", spinWake);
     canvas.addEventListener("pointerup", onPointerUp);
     canvas.addEventListener("pointercancel", onPointerCancel);
-    // The right button pans in 3D, so its menu stays shut there.
-    canvas.addEventListener("contextmenu", function (e) { if (v3.on) e.preventDefault(); });
+    canvas.addEventListener("contextmenu", onContextMenu);
     canvas.addEventListener("pointerleave", function () { showTip(-1); if (hover >= 0) { hover = -1; schedule(); } });
     canvas.addEventListener("wheel", onWheel, { passive: false });
     canvas.addEventListener("gesturestart", onGestureStart);
@@ -6239,6 +6868,9 @@
     el.addEventListener("click", onClick);
     findInput.addEventListener("input", function () { search(findInput.value); });
     findInput.addEventListener("keydown", onFindKey);
+    findInput.addEventListener("focusout", onFindLeave);
+    if (menuEl) menuEl.addEventListener("keydown", onMenuKey);
+    root.addEventListener("pointerdown", onPressElsewhere);
     if (index) index.addEventListener("click", onIndexClick);
 
     var ro = new ResizeObserver(resize);
@@ -6325,6 +6957,8 @@
       clearInterval(intelTimer);
       clearInterval(mineTimer);
       root.removeEventListener("click", onDataOutside);
+      root.removeEventListener("pointerdown", onPressElsewhere);
+      clearTimeout(holdTimer);
       root.removeEventListener("visibilitychange", onIntelVisible);
       if (raf) cancelAnimationFrame(raf);
       clearTimeout(hintTimer);
@@ -6396,7 +7030,7 @@
     module.exports = { bridgeZone: bridgeZone, orbit3: orbit3, swapStops: swapStops, secRounded: secRounded, secTier: secTier, secText: secText, gateClass: gateClass, gateBatch: gateBatch, prepare: prepare, regionLabelAlpha: regionLabelAlpha, labelTier: labelTier, midTierLabels: midTierLabels, boxesOverlap: boxesOverlap, LABEL_MID_CAP: LABEL_MID_CAP, zoomEntryAllowed: zoomEntryAllowed, wheelZoomFactor: wheelZoomFactor, pickReach: pickReach, pickScore: pickScore, routeFitScale: routeFitScale, formatView: formatView, parseView: parseView, viewFits: viewFits, sovPalette: sovPalette, territoryField: territoryField, territoryLoops: territoryLoops,
       frameX: frameX, frameY: frameY, sovFieldKey: sovFieldKey, resolveProj: resolveProj, PROJ_PREF_KEY: PROJ_PREF_KEY,
       joinLayers: joinLayers, heatT: heatT, allianceHue: allianceHue, threatLevel: threatLevel,
-      routeCost: routeCost, planRoute: planRoute, routeSummary: routeSummary, joinIntel: joinIntel,
+      routeCost: routeCost, planRoute: planRoute, planTrip: planTrip, pointsAt: pointsAt, tripCosts: tripCosts, bestOrder: bestOrder, avoidMask: avoidMask, avoidCost: avoidCost, routeSummary: routeSummary, joinIntel: joinIntel,
       jumpRange: jumpRange, joinJump: joinJump, jumpNeighbours: jumpNeighbours, jumpFatigue: jumpFatigue,
       pingRing: pingRing, PING_SETTLE_MS: PING_SETTLE_MS };
   }

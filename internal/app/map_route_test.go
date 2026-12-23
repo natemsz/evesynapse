@@ -25,6 +25,11 @@ func TestWaypointPaths(t *testing.T) {
 		t.Errorf("route clear flags = %v", paths)
 	}
 
+	paths, err = waypointPaths(mapRouteRequest{Mode: "stops", Systems: []int64{30000142, 30002187}})
+	if err != nil || len(paths) != 2 || !strings.Contains(paths[1], "destination_id=30002187") {
+		t.Errorf("stops = %v, %v", paths, err)
+	}
+
 	for name, req := range map[string]mapRouteRequest{
 		"empty dest":  {Mode: "dest"},
 		"empty route": {Mode: "route"},

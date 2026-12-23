@@ -190,6 +190,9 @@
   width: 100%;
   height: 100%;
   touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
   cursor: grab;
   outline: none;
 }
@@ -397,6 +400,7 @@
   border: 0;
   background: none;
   color: var(--muted);
+  font-family: var(--font-display);
   font-size: var(--fs-3xl);
   cursor: pointer;
 }
@@ -450,10 +454,18 @@
   pointer-events: auto;
   flex: 0 1 auto;
   min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+  --l-height: 100%;
 }
-.map-side > .map-route { flex-shrink: 0; max-height: 60%; }
+.map-side > .map-route { flex-shrink: 0; --l-height: 60%; }
+/* With a system's card open and no height for both, the route folds
+   to its total, and Show route closes the card and brings it back. */
+.map-route [data-route-show] { display: none; }
+@container stage (max-height: 56rem) {
+  .map-side:has(> .map-card:not([hidden])) > .map-route { flex-shrink: 0; --l-height: 100%; }
+  .map-side:has(> .map-card:not([hidden])) > .map-route > :not(.map-route-head, .map-route-sum, .map-route-strip) { display: none; }
+  .map-side:has(> .map-card:not([hidden])) > .map-route :is(.map-route-copy, [data-route-close]) { display: none; }
+  .map-side:has(> .map-card:not([hidden])) > .map-route [data-route-show] { display: inline-flex; }
+}
 
 /* --- The route planner --- */
 .map-route {
@@ -528,7 +540,81 @@
   cursor: pointer;
 }
 .map-route-sys:hover { color: var(--accent); }
+/* The stops between From and To: number, system, jumps from the one
+   before, and the buttons that move or remove it. */
+.map-route-stops {
+  display: grid;
+  gap: 0.1rem;
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: stop;
+}
+.map-route-stops[hidden] { display: none; }
+.map-route-stops:not([hidden]) ~ .map-route-end { grid-column: 2 / -1; }
+.map-route-ends:has(.map-route-stops:not([hidden])) .map-route-swap { grid-row: 1; }
+.map-route-stops li {
+  display: grid;
+  grid-template-columns: 1.15rem minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0 0.45rem;
+  counter-increment: stop;
+}
+.map-route-stops li::before {
+  content: counter(stop);
+  height: 1.15rem;
+  border-radius: 50%;
+  background: var(--map-route);
+  color: #140a04;
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  line-height: 1.15rem;
+  text-align: center;
+}
+.map-route-stop-btns { display: flex; }
+.map-route-stop-btns button {
+  width: 1.7rem;
+  height: 1.7rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.map-route-stop-btns [data-stop="drop"] { font-family: var(--font-display); font-size: var(--fs-3xl); line-height: 1; }
+.map-route-stop-btns button:hover:not(:disabled) { color: var(--text-bright); background: var(--row-alt); }
+.map-route-stop-btns button:disabled { opacity: 0.3; cursor: default; }
+.map-route-more { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; margin: 0 0 0.6rem; }
+.map-route-more .btn { justify-content: center; }
+.map-route-more [data-route-order], .map-route-more [hidden] + .btn { grid-column: 1 / -1; }
+/* The places routes go around, each a button that lets it go. */
+.map-route-avoid { display: flex; align-items: baseline; gap: 0.2rem 0.6rem; margin: 0 0 0.5rem; }
+.map-route-avoid[hidden] { display: none; }
+.map-route-avoid ul { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+.map-route-avoid button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--box-edge);
+  border-radius: var(--r-xs);
+  background: var(--row-alt);
+  color: var(--text);
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+.map-route-avoid button:hover { border-color: var(--map-camp); color: var(--text-bright); }
+.map-route-avoid small { color: var(--muted-2); font-size: inherit; }
 .map-route-end .map-route-sys { font-weight: 600; color: var(--text-bright); }
+.map-route-end .map-route-sys + .map-route-alt { margin-left: 0.6rem; font-size: var(--fs-xs); }
+/* One focus ring on everything in the frame. */
+:is(.map-crumb, .map-data-btn, .map-share, .map-shot, .map-card-close, .map-card-link, .map-route-copy, .map-route-swap, .map-route-sys, .map-route-alt, .map-route-stop-btns button, .map-route-avoid button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 /* The preference: one segmented control. */
 .map-route-modes, .map-route-travel {
   display: grid;
@@ -565,13 +651,13 @@
 /* The route at a glance: a segment a jump, in its security color. */
 .map-route-strip { display: flex; gap: 1px; height: 0.45rem; margin: 0 0 0.5rem; border-radius: 0.25rem; overflow: hidden; }
 .map-route-strip[hidden] { display: none; }
-.map-route-strip span { flex: 1; min-width: 1px; background: currentColor; opacity: 0.85; }
+.map-route-strip span { flex: 1; min-width: 1px; padding: 0; border: 0; border-radius: 0; background: currentColor; opacity: 0.85; }
 .map-route-strip span.hot { box-shadow: inset 0 -2px 0 var(--map-threat-hi); opacity: 1; }
 .map-route-strip span.camp { background: var(--map-camp); opacity: 1; }
 .map-route-warn { margin: 0 0 0.4rem; padding: 0; list-style: none; }
 .map-route-warn li { display: flex; flex-wrap: wrap; gap: 0 0.3rem; padding: 0.2rem 0 0.2rem 0.55rem; border-left: 2px solid var(--map-threat-lo); color: var(--muted-2); }
 .map-route-warn li + li { margin-top: 0.2rem; }
-.map-route-warn li.map-route-camp { border-left-color: var(--map-camp); color: var(--text); }
+.map-route-warn li:is(.map-route-camp, .map-route-crossed) { border-left-color: var(--map-camp); color: var(--text); }
 .map-route-steps[hidden] { display: none; }
 .map-route-steps summary { cursor: pointer; color: var(--muted-2); font-weight: 600; font-size: var(--fs-xs); }
 .map-route-steps summary:hover { color: var(--text); }
@@ -606,6 +692,50 @@
 .map-route-actions .btn { justify-content: center; text-align: center; }
 .map-route-note { margin: 0.45rem 0 0; font-size: var(--fs-xs); }
 .map-route-note:empty { display: none; }
+
+/* --- The menu on a system or a region name --- */
+.map-menu {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 7;
+  min-width: 12rem;
+  max-width: calc(100% - 0.75rem);
+  max-height: calc(100% - 0.75rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.3rem;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--r-lg);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+  font-size: var(--fs-xs);
+}
+.map-menu[hidden] { display: none; }
+.map-menu:focus { outline: none; }
+.map-menu-head { margin: 0; padding: 0.3rem 0.55rem 0.4rem; color: var(--text-bright); font-weight: 600; }
+.map-menu [role="group"] + [role="group"] { margin-top: 0.25rem; padding-top: 0.25rem; border-top: 1px solid var(--box-edge); }
+.map-menu [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 1.85rem;
+  padding: 0.2rem 0.55rem;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  letter-spacing: normal;
+  text-align: left;
+  text-decoration: none;
+  text-transform: none;
+  cursor: pointer;
+}
+.map-menu [role="menuitem"]:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--text-bright); outline: none; }
 
 /* --- The region index --- */
 .map-index { margin-top: 0.85rem; }
@@ -642,7 +772,7 @@
   .map-layers { order: 4; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent); }
   .map-layers button { padding: 0.4rem 0.75rem; }
   /* The side column is one sheet rising from the bottom, the
-     route over the card, scrolling as a whole. */
+     route over the card. */
   .map-side {
     top: auto;
     left: 0.4rem;
@@ -650,13 +780,13 @@
     bottom: 0.4rem;
     width: auto;
     max-height: 58%;
-    overflow: auto;
-    overscroll-behavior: contain;
-    pointer-events: auto;
-    border-radius: var(--r-lg) var(--r-lg) var(--r-md) var(--r-md);
   }
-  .map-side:not(:has(> :not([hidden]))) { pointer-events: none; }
-  .map-side > *, .map-side > .map-route { flex: none; max-height: none; overflow: visible; }
+  /* The trip's total leads, so it shows before any scrolling. */
+  .map-route:not([hidden]) { display: flex; flex-direction: column; }
+  .map-route > * { flex-shrink: 0; }
+  .map-route > .map-route-head { order: -2; }
+  .map-route > :is(.map-route-sum, .map-route-strip) { order: -1; }
+  .map-side > .map-route { flex-shrink: 1; --l-height: 100%; }
   .map-route-list { columns: 1; }
   .map-side:has(> :not([hidden])) ~ .map-legend,
   .map-side:has(> :not([hidden])) ~ .map-layer-legend { display: none; }

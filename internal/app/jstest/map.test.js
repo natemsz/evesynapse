@@ -247,6 +247,20 @@ test("threat joins with levels, camps and spillover along the gates", () => {
   assert.deepStrictEqual([0, 0.4, 0.5, 2, 5, 10, 40].map(map.threatLevel), [0, 0, 1, 2, 3, 4, 4]);
 });
 
+test("best order finds the shortest way through the stops", () => {
+  // Systems on a line, the stops given out of order: the start at 0,
+  // the destination past the last stop.
+  const line = (at) => at.map((a) => at.map((b) => Math.abs(a - b)));
+  assert.deepStrictEqual(map.bestOrder(line([0, 3, 1, 2, 4])), [2, 3, 1]);
+  assert.deepStrictEqual(map.bestOrder(line([0, 1, 2, 3])), [1, 2], "already best stays as it is");
+  // Past the exact limit the search must still sort a line of 18.
+  const far = [0, 11, 3, 17, 8, 1, 14, 6, 18, 10, 2, 16, 5, 13, 7, 12, 4, 15, 9, 19];
+  assert.deepStrictEqual(map.bestOrder(line(far)).map((k) => far[k]), Array.from({ length: 18 }, (_, k) => k + 1));
+  // A stop nothing reaches leaves the order alone.
+  const cut = line([0, 2, 1, 3]).map((r) => r.map((v, k) => (k === 1 ? Infinity : v)));
+  assert.deepStrictEqual(map.bestOrder(cut), [1, 2]);
+});
+
 test("routes plan shortest first and bend around danger when asked", () => {
   // A - B - C is the short way; A - D - E - C detours. B is camped.
   const P = {
@@ -272,9 +286,25 @@ test("routes plan shortest first and bend around danger when asked", () => {
   assert.strictEqual(map.planRoute(G, 0, 2, map.routeCost(G, null, "short")).length, 3,
     "no layer loaded still plans");
 
+  // A trip visits its stops in order; a place to avoid is gone round,
+  // and crossed only when there is no other way.
+  const flat = map.routeCost(G, LY, "short");
+  assert.deepStrictEqual(map.planTrip(G, [0, 4, 2], flat).path, [0, 3, 4, 2], "by way of E");
+  assert.deepStrictEqual(map.planTrip(G, [0, 1, 0], flat).path, [0, 1, 0], "there and back");
+  assert.deepStrictEqual(map.pointsAt([0, 1, 0, 3], [0, 0, 3]), [0, 2, 3]);
+  assert.strictEqual(map.pointsAt([0, 1, 2], [0, 4, 2]), null, "a path that misses a stop");
+  const round = map.avoidCost(flat, map.avoidMask(P, G, [102]));
+  assert.deepStrictEqual(map.planRoute(G, 0, 2, round), [0, 3, 4, 2], "round B");
+  const shut = map.avoidCost(flat, map.avoidMask(P, G, [102, 104]));
+  assert.deepStrictEqual(map.planRoute(G, 0, 2, shut), [0, 1, 2], "both ways are avoided: the shorter one");
+  assert.deepStrictEqual(Array.from(map.avoidMask(P, G, [10])), [1, 1, 1, 1, 1], "a region covers its systems");
+  assert.strictEqual(map.avoidMask(P, G, [999]), null);
+
   const sum = map.routeSummary(G, LY, [0, 1, 2]);
   assert.strictEqual(sum.jumps, 2);
   assert.deepStrictEqual(sum.camps, [1], "the camp on the way is named");
+  const twice = map.routeSummary(G, LY, [0, 1, 0, 1, 2]);
+  assert.deepStrictEqual([twice.jumps, twice.camps], [4, [1]], "a camp passed twice is named once");
   const calm = map.routeSummary(G, LY, [0, 3, 4, 2]);
   assert.strictEqual(calm.jumps, 3);
   assert.deepStrictEqual(calm.camps, []);
@@ -296,6 +326,7 @@ test("routes plan shortest first and bend around danger when asked", () => {
   assert.strictEqual(I.clear, 1, "a newer clear clears a system");
   assert.ok(I.prices[1] > 150 && I.prices[3] === 0 && I.prices[4] === 0, "only fresh hostiles cost");
   assert.deepStrictEqual(I.bySys[3].map((r) => r.id), [3, 2], "a system's reports newest first");
+  assert.deepStrictEqual(I.systems, [1, 3], "the newest report's system leads, so its words are placed first");
   assert.strictEqual(I.bySys[4], undefined, "a report past its half hour is gone");
   // A report is not danger: no route steers around it, but a route
   // through it names it.

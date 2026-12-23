@@ -122,6 +122,7 @@
         <div><dt>Shift F</dt><dd>Full screen</dd></div>
         <div><dt>/</dt><dd>Find</dd></div>
         <div><dt>L · Shift L</dt><dd>Next · previous layer</dd></div>
+        <div><dt>Right-click · long press · M</dt><dd>Menu for a system</dd></div>
         <div><dt>R · Shift R</dt><dd>Route to · from the selected system</dd></div>
         <div><dt>?</dt><dd>These controls</dd></div>
       </dl>
@@ -135,10 +136,11 @@
          end. Routes are planned in the browser from the gates and
          the live threat layer; the buttons hand one to the game's
          autopilot (POST /map/route, map_route.go). */}}
-    <section class="map-route" aria-label="Route" hidden>
+    <section class="map-route l-scroll" aria-label="Route" hidden>
       <div class="map-route-head">
         <h2 class="map-route-title">Route</h2>
         <span class="map-route-tools">
+          <button type="button" class="btn small" data-route-show>Show route</button>
           <button type="button" class="map-route-copy" data-route-copy aria-label="Copy the route as text for chat" title="Copy route as text" disabled><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
           <button type="button" class="map-card-close" data-route-close aria-label="Clear the route">×</button>
         </span>
@@ -146,7 +148,15 @@
       <div class="map-route-ends">
         <span class="map-route-lbl">From</span><span class="map-route-end" data-route-end="from"></span>
         <button type="button" class="map-route-swap" data-route-swap aria-label="Swap start and destination" title="Swap">⇅</button>
+        {{/* The stops on the way, up to 20, in the order they are
+             visited; map.js fills the list. */}}
+        <ol class="map-route-stops" aria-label="Stops" hidden></ol>
         <span class="map-route-lbl">To</span><span class="map-route-end" data-route-end="to"></span>
+      </div>
+      <div class="map-route-more">
+        <button type="button" class="btn small btn-neutral" data-route-find="stop" hidden>Add a stop</button>
+        <button type="button" class="btn small btn-neutral" data-route-find="avoid">Avoid a place</button>
+        <button type="button" class="btn small btn-neutral" data-route-order title="Put the stops in the order with the fewest jumps" hidden>Best stop order</button>
       </div>
       {{/* How to travel: through stargates (and the corporation's
            Ansiblex bridges, when known), or by jump drive, cyno to
@@ -168,6 +178,7 @@
         <button type="button" role="radio" aria-checked="false" data-route-mode="safe" title="High-sec wherever it can, and around trouble">Safer</button>
         <button type="button" role="radio" aria-checked="false" data-route-mode="calm" title="Few jumps, skirting active threat and gate camps">Avoid danger</button>
       </div>
+      <div class="map-route-avoid" hidden><span class="map-route-lbl">Avoiding</span><ul aria-label="Places to avoid"></ul></div>
       <p class="map-route-sum" aria-live="polite"></p>
       <p class="map-route-strip" aria-hidden="true" hidden></p>
       <ul class="map-route-warn"></ul>
@@ -181,7 +192,7 @@
       </div>
       <p class="map-route-note muted" aria-live="polite"></p>
     </section>
-    <aside class="map-card" aria-live="polite" hidden>
+    <aside class="map-card l-scroll" aria-live="polite" hidden>
       <button type="button" class="map-card-close" data-map-close aria-label="Close system details">×</button>
       <h2 class="map-card-name"></h2>
       <p class="map-card-where"><span class="map-card-sec sec"></span> <span class="map-card-path"></span></p>
@@ -238,12 +249,17 @@
       <div class="map-card-route" role="group" aria-label="Route">
         <button type="button" class="btn small" data-route-set="from">Route from here</button>
         <button type="button" class="btn small" data-route-set="to">Route to here</button>
+        <button type="button" class="btn small" data-route-stop hidden>Add as a stop</button>
+        <button type="button" class="btn small" data-map-avoid aria-haspopup="menu">Avoid…</button>
       </div>
     </aside>
     </div>
     <ol class="map-legend" aria-label="Security status colors">
       {{range $t := mapSecTiers}}<li><span class="map-swatch sec sec-{{$t}}" data-tier="{{$t}}"></span><span class="map-legend-v">{{if eq $t 10}}1.0{{else if eq $t 5}}0.5{{else if eq $t 0}}0.0{{end}}</span></li>{{end}}
     </ol>
+    {{/* The menu on a system or a region name (right-click, long
+         press, M), filled by map.js. */}}
+    <div class="map-menu" role="menu" tabindex="-1" hidden></div>
     {{/* The live layers' legend, filled by map.js for whichever
          layer is showing; the security legend above stands in for
          the Security layer. */}}

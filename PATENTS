@@ -7,12 +7,11 @@ formation and assignment of any Necessary Claims) (collectively, "Grantor").
 
 1. Purpose and Scope
 
-   EveSynapse is primarily authored and maintained by Nate Sanchez (natemsz,
-   https://natems.dev), with contributions from its contributors; the public
-   instance at evesynapse.app is operated personally by Nate Sanchez. The
-   EveSynapse source code is licensed separately under the Agentic Clear BSD
-   3-Clause License in the file LICENSE, which grants copyright permissions
-   only and grants no patent rights.
+   EveSynapse is authored, copyrighted, and operated personally by Nate
+   Sanchez (natemsz, https://natems.dev). The EveSynapse source code is
+   licensed separately under the Agentic Clear BSD 3-Clause License in the
+   file LICENSE, which grants copyright permissions only and grants no patent
+   rights.
 
    EveSynapse practices the Covered Architecture under the same grant set out
    in this document for all Non-Commercial EVE Online fan sites and tools.
@@ -58,7 +57,7 @@ formation and assignment of any Necessary Claims) (collectively, "Grantor").
    queues, typeahead prefetching, or rate limiting standing alone, nor
    restricts any technique in the public domain or prior art.
 
-   "EveSynapse" means the EveSynapse software project and codebase maintained
+   "EveSynapse" means the EveSynapse software project and codebase authored
    and published by Nate Sanchez at
    https://forge.natems.dev/EveSynapse/evesynapse and its official mirrors,
    including its official releases.

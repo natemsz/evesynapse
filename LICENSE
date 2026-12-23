@@ -1,5 +1,5 @@
 EveSynapse
-Copyright (c) 2026 Nate Sanchez (natemsz, https://natems.dev) and contributors
+Copyright (c) 2026 Nate Sanchez (natemsz, https://natems.dev)
 All rights reserved.
 
 SPDX-License-Identifier: LicenseRef-Agentic-BSD-3-Clause-Clear-1.0
@@ -12,7 +12,7 @@ Canonical text: https://github.com/natemsz/agentic-bsd-3-clause-clear/blob/v1.0/
 Agentic Clear BSD 3-Clause License
 Version 1.0
 
-Copyright (c) 2026 Nate Sanchez (natemsz, https://natems.dev) and contributors
+Copyright (c) 2026 Nate Sanchez (natemsz, https://natems.dev)
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -83,14 +83,13 @@ PART B. NOTICE ON OWNERSHIP, PATENT RIGHTS, AND TRADEMARKS
 (not part of the Agentic Clear BSD 3-Clause License text)
 -------------------------------------------------------------------------------
 
-"EveSynapse" means the EveSynapse software project and codebase maintained
-and published by Nate Sanchez (natemsz, https://natems.dev) at
+"EveSynapse" means the EveSynapse software project and codebase authored and
+published by Nate Sanchez (natemsz, https://natems.dev) at
 https://forge.natems.dev/EveSynapse/evesynapse and its official mirrors,
 including its official releases.
 
-EveSynapse is primarily authored and maintained by Nate Sanchez (natemsz,
-https://natems.dev), with contributions from its contributors; the public
-instance at evesynapse.app is operated personally by Nate Sanchez.
+EveSynapse is authored, copyrighted, and operated personally by Nate Sanchez
+(natemsz, https://natems.dev).
 
 The Agentic Clear BSD 3-Clause License in Part A grants copyright permissions
 only and grants no express or implied patent rights. To the extent any patent

@@ -127,7 +127,6 @@
 
 /* A hull's public fits: the shared fit cards, without a picture
    (every card is this hull). */
-.ib-fit { grid-template-columns: minmax(0, 1fr); }
 
 /* --- Specialty item sections (skills, mutaplasmids/abyssals, LP) -- */
 .ib-note--lead { margin: 0 0 var(--space-3); }

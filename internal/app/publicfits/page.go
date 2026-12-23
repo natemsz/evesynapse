@@ -13,6 +13,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
 	"github.com/jackc/pgx/v5"
 )
@@ -185,137 +186,123 @@ func (f publicFitFilters) listParams(limit int64) db.ListPublicFitsParams {
 	}
 }
 
-// publicFitsView is the browser page: the filter bar's current
-// state, facet chips, sort links, one bounded page of cards.
+// publicFitsView is the browser page.
 type publicFitsView struct {
-	Filters     publicFitFilters
-	Cards       []module.PublicFitCard
-	Total       int64
-	Page        int
-	Pages       int
-	HasPrev     bool
-	HasNext     bool
-	PrevURL     string
-	NextURL     string
-	FirstURL    string
-	Roles       []string
-	Sorts       []facetChip
-	Hulls       []facetChip
-	Tags        []facetChip
-	Ages        []int // the Updated filter's choices, in days
-	DefaultSort string
-	SuggestURL  string
-	Empty       string
-	// For is the doctrine a keeper is choosing fits for, when
-	// the page was opened from one (?for=, keepers only).
-	For  *module.NamedChoice
-	Self string
+	Browser *module.FitBrowserView
 }
 
 // browser describes the public browser's address, so its links come from
 // one address builder. Defaults (newest first, any faction, page one) are
 // left out of the address.
-func (f publicFitFilters) browser(keepPage bool) *browserAddr {
+func (f publicFitFilters) browser() *module.FitBrowser {
 	num := func(v float64) string {
 		if v <= 0 {
 			return ""
 		}
 		return strconv.FormatFloat(v, 'f', -1, 64)
 	}
-	alpha := ""
+	alpha, updated, faction := "", "", f.Faction
 	if f.Alpha {
 		alpha = "1"
 	}
-	updated := ""
 	if f.SinceDays > 0 {
 		updated = strconv.Itoa(f.SinceDays)
 	}
-	page := ""
-	if keepPage && f.Page > 1 {
-		page = strconv.Itoa(f.Page)
-	}
-	faction := f.Faction
 	if faction == "any" {
 		faction = ""
 	}
-	filter := func(key, value string) addrFilter { return addrFilter{Key: key, Value: value} }
-	return &browserAddr{
-		Path: module.PublicFitsPath, Q: f.Q, Include: f.IncludeName, Exclude: f.ExcludeName,
-		Sort: f.Sort, DefaultSort: publicFitSorts[0].Key,
-		Filters: []addrFilter{
-			filter("role", f.Role), filter("hull", f.Hull), filter("hullq", f.HullQ),
-			filter("faction", faction), filter("tag", f.Tag), filter("updated", updated),
-			filter("stars", num(f.MinStars)), filter("maxprice", num(f.MaxPrice)),
-			filter("alpha", alpha), filter("page", page), filter("for", f.For),
+	as := func(label string) func(string) string { return func(string) string { return label } }
+	b := &module.FitBrowser{
+		Path: module.PublicFitsPath, Q: f.Q, Include: f.IncludeName, Exclude: f.ExcludeName, Sort: f.Sort, Page: f.Page, Per: publicFitsPerPage,
+		Filters: []module.FitFilter{
+			{Key: "role", Title: "Part", Value: f.Role},
+			{Key: "hull", Title: "Ship class", Value: f.Hull},
+			{Key: "stars", Title: "Rating", Value: num(f.MinStars), Label: func(v string) string { return v + " or more" }},
+			{Key: "updated", Title: "Updated", Value: updated, Label: updatedLabel},
+			{Key: "tag", Title: "Tag", Value: f.Tag},
+			{Key: "hullq", Title: "Hull", Value: f.HullQ},
+			{Key: "maxprice", Title: "Max price", Value: num(f.MaxPrice), Label: func(string) string { return esi.FormatISK(f.MaxPrice) + " ISK" }},
+			{Key: "alpha", Title: "Only", Value: alpha, Label: as(publicFitAlpha)},
+			{Key: "faction", Title: "Only", Value: faction, Label: as(publicFitNoFaction)},
 		},
 	}
-}
-
-// browserAddr is the public browser's address: where it lives and the
-// choices every link keeps.
-type browserAddr struct {
-	Path        string
-	Q           string
-	Include     string
-	Exclude     string
-	Sort        string
-	DefaultSort string
-	Filters     []addrFilter
-}
-
-type addrFilter struct{ Key, Value string }
-
-// address is the browser's address with some choices changed; an empty
-// value takes a choice off.
-func (b *browserAddr) address(changes map[string]string) string {
-	query := url.Values{}
-	set := func(key, value string) {
-		if changed, ok := changes[key]; ok {
-			value = changed
-		}
-		if value != "" {
-			query.Set(key, value)
-		}
+	for _, s := range publicFitSorts {
+		b.Sorts = append(b.Sorts, module.FitSort{Key: s.Key, Label: s.Label})
 	}
-	set("q", b.Q)
-	set("include", b.Include)
-	set("exclude", b.Exclude)
-	if b.Sort != b.DefaultSort {
-		set("sort", b.Sort)
+	if f.For != "" {
+		b.Fixed = url.Values{"for": {f.For}}
+	}
+	return b
+}
+
+// The browser's two yes or no filters.
+const (
+	publicFitAlpha     = "Alpha-friendly"
+	publicFitNoFaction = "No faction modules"
+)
+
+// updatedLabel words an Updated choice.
+func updatedLabel(days string) string { return "Last " + days + " days" }
+
+// filters are the ones the browser offers: pick lists, and the tags as
+// chips. Ship classes and tags are those public fits have, with how many
+// have them.
+func (app *page) filters(ctx context.Context, f publicFitFilters) (selects, chips []module.FilterRow) {
+	choice := func(value, label, chosen string) module.FilterChoice {
+		return module.FilterChoice{Value: value, Label: label, On: strings.EqualFold(value, chosen)}
+	}
+	parts := module.FilterRow{Key: "role", Title: "Part", Any: "Any"}
+	for _, role := range app.deps.FleetRoles() {
+		parts.Choices = append(parts.Choices, choice(role, role, f.Role))
+	}
+	classes := module.FilterRow{Key: "hull", Title: "Ship class", Any: "Any"}
+	if hulls, err := app.queries.PublicFitHullFacets(ctx); err != nil {
+		logging.Errorf("public fits: hull facets: %v", err)
 	} else {
-		set("sort", "")
-	}
-	for _, f := range b.Filters {
-		set(f.Key, f.Value)
-	}
-	if len(query) == 0 {
-		return b.Path
-	}
-	return b.Path + "?" + query.Encode()
-}
-
-// facetChip is one link in the browser: a filter value with its count,
-// a sort order, or a chosen filter to take off again.
-type facetChip struct {
-	Label string
-	Count int
-	URL   string
-	On    bool
-}
-
-// publicFitURL is the browser address with some choices changed;
-// empty values take a choice off, page resets unless kept. A change
-// to a default value takes the choice off too.
-func (f publicFitFilters) publicFitURL(changes map[string]string, keepPage bool) string {
-	norm := make(map[string]string, len(changes))
-	for k, v := range changes {
-		if (k == "sort" && v == publicFitDefaultSort) || (k == "faction" && v == "any") {
-			v = ""
+		for _, h := range hulls {
+			c := choice(h.Hull, h.Hull, f.Hull)
+			c.Count, c.Tally = int(h.Fits), true
+			classes.Choices = append(classes.Choices, c)
 		}
-		norm[k] = v
 	}
-	return f.browser(keepPage).address(norm)
+	rating := module.FilterRow{Key: "stars", Title: "Rating", Any: "Any"}
+	stars := strconv.FormatFloat(f.MinStars, 'f', -1, 64)
+	for _, least := range []string{"4.5", "4", "3"} {
+		rating.Choices = append(rating.Choices, choice(least, least+"+ ★", stars))
+	}
+	updated := module.FilterRow{Key: "updated", Title: "Updated", Any: "Any time"}
+	for _, days := range publicFitAges {
+		v := strconv.Itoa(days)
+		updated.Choices = append(updated.Choices, choice(v, updatedLabel(v), strconv.Itoa(f.SinceDays)))
+	}
+	only := module.FilterRow{Key: "only", Title: "Only", Choices: []module.FilterChoice{
+		{Key: "alpha", Value: "1", Label: publicFitAlpha, On: f.Alpha},
+		{Key: "faction", Value: "none", Label: publicFitNoFaction, On: f.Faction == "none"},
+	}}
+	tags := module.FilterRow{Key: "tag", Title: "Tag", Any: "Any"}
+	if facets, err := app.queries.PublicFitTagFacets(ctx); err != nil {
+		logging.Errorf("public fits: tag facets: %v", err)
+	} else {
+		for _, tg := range facets {
+			c := choice(tg.Tag, tg.Tag, f.Tag)
+			c.Count, c.Tally = int(tg.Fits), true
+			tags.Choices = append(tags.Choices, c)
+		}
+	}
+	for _, row := range []module.FilterRow{parts, classes, rating, updated, only} {
+		if len(row.Choices) > 0 {
+			selects = append(selects, row)
+		}
+	}
+	if len(tags.Choices) > 0 {
+		tags.Fold(publicFitTagChips)
+		chips = append(chips, tags)
+	}
+	return selects, chips
 }
+
+// publicFitTagChips is how many tags show before the "more" button.
+const publicFitTagChips = 12
 
 // handlePublicFits renders the anonymous fit browser: one bounded
 // SQL page of stored rows, facet chips from bounded aggregate
@@ -376,69 +363,35 @@ func (app *page) handlePublicFits(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	page := filters.Page
-	cards := make([]module.PublicFitCard, 0, len(rows))
+	browser := filters.browser()
+	view := browser.View()
 	for _, row := range rows {
-		cards = append(cards, module.PublicFitCardOf(row, userID))
+		view.Cards = append(view.Cards, module.PublicFitCardOf(row, userID))
 	}
+	browser.LinkTags(view.Cards)
+	module.ListFitContents(ctx, app.deps.FitBuilder(), view.Cards)
 	// doctrineChosenFor returns nil unless the account keeps the
-	// doctrine, so a non-nil For is the keeper flag itself.
+	// doctrine, so a non-nil choice is the keeper flag itself.
 	chosen := app.deps.DoctrineChosenFor(ctx, userID, filters.For)
 	if chosen != nil {
 		// Choosing fits is doctrine work: the page sits under Doctrines.
 		data.NavAs = "doctrine.html"
+		view.AddTo(chosen, app.deps.FleetRoles())
 	}
-	view := &publicFitsView{
-		Filters: filters, Cards: cards, Total: total, Page: page, Pages: pages,
-		Roles: app.deps.FleetRoles(),
-		Ages:  publicFitAges, DefaultSort: publicFitDefaultSort,
-		SuggestURL: module.PublicFitsPath + "suggest",
-		Empty:      `Nobody has made a fit public yet. To share one of yours, tick "Make public" on it in the fitting tool.`,
-		For:        chosen,
+	view.Found = int(total)
+	view.Pager = module.BuildPageNav(filters.Page, pages, int(total), "fit-list", func(p int) string {
+		return browser.Address(map[string]string{"page": module.PageParam(p)})
+	})
+	view.Side = true
+	view.Selects, view.Rows = app.filters(ctx, filters)
+	view.Fields = []module.FilterField{
+		{Name: "hullq", Label: "Hull", Value: filters.HullQ, Placeholder: "Ship name"},
+		{Name: "maxprice", Label: "Max price", Value: browser.Value("maxprice"), Placeholder: "ISK", Numeric: true},
 	}
-	view.Self = filters.publicFitURL(map[string]string{}, true)
-	if page > 1 {
-		view.HasPrev = true
-		view.PrevURL = filters.publicFitURL(map[string]string{"page": strconv.Itoa(page - 1)}, true)
-	}
-	if int64(page*publicFitsPerPage) < total {
-		view.HasNext = true
-		view.NextURL = filters.publicFitURL(map[string]string{"page": strconv.Itoa(page + 1)}, true)
-	}
-	view.FirstURL = filters.publicFitURL(map[string]string{}, false)
-	for _, s := range publicFitSorts {
-		view.Sorts = append(view.Sorts, facetChip{
-			Label: s.Label, On: s.Key == filters.Sort,
-			URL: filters.publicFitURL(map[string]string{"sort": s.Key}, false),
-		})
-	}
-	if hulls, err := app.queries.PublicFitHullFacets(ctx); err == nil {
-		for _, h := range hulls {
-			chip := facetChip{Label: h.Hull, Count: int(h.Fits), On: h.Hull == filters.Hull}
-			if chip.On {
-				chip.URL = filters.publicFitURL(map[string]string{"hull": ""}, false)
-			} else {
-				chip.URL = filters.publicFitURL(map[string]string{"hull": h.Hull}, false)
-			}
-			view.Hulls = append(view.Hulls, chip)
-		}
-	} else {
-		logging.Errorf("public fits: hull facets: %v", err)
-	}
-	if tags, err := app.queries.PublicFitTagFacets(ctx); err == nil {
-		for _, tg := range tags {
-			chip := facetChip{Label: tg.Tag, Count: int(tg.Fits), On: strings.EqualFold(tg.Tag, filters.Tag)}
-			if chip.On {
-				chip.URL = filters.publicFitURL(map[string]string{"tag": ""}, false)
-			} else {
-				chip.URL = filters.publicFitURL(map[string]string{"tag": tg.Tag}, false)
-			}
-			view.Tags = append(view.Tags, chip)
-		}
-	} else {
-		logging.Errorf("public fits: tag facets: %v", err)
-	}
-	data.PublicFits = view
+	view.Note, view.ModuleHint = filters.Note, "Exact module name"
+	view.SuggestURL, view.Placeholder = module.PublicFitsPath+"suggest", "Fit, ship or author…"
+	view.Empty = `Nobody has made a fit public yet. To share one of yours, tick "Make public" on it in the fitting tool.`
+	data.PublicFits = &publicFitsView{Browser: view}
 	app.deps.Render(ctx, w, http.StatusOK, "fittings_public.html", data)
 }
 

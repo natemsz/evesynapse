@@ -361,7 +361,7 @@ func TestPublicFitsBrowser(t *testing.T) {
 	if got := strings.Count(body, "<article"); got != 6 {
 		t.Errorf("overshoot page holds %d cards, want the last page's 6", got)
 	}
-	apptest.MustContain(t, "page=99", body, "of 30 fits", "page 2 of 2")
+	apptest.MustContain(t, "page=99", body, "<strong>30</strong> fits", "Page 2 of 2")
 	if transport.Calls.Load() != 0 {
 		t.Errorf("browser made %d outbound calls", transport.Calls.Load())
 	}

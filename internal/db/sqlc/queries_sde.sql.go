@@ -3480,6 +3480,37 @@ func (q *Queries) ListSDETypeAttributesByIDs(ctx context.Context, typeIds []int6
 	return items, nil
 }
 
+const listSDETypeAttributesIn = `-- name: ListSDETypeAttributesIn :many
+SELECT type_id, attribute_id, value FROM sde_type_attributes
+WHERE type_id = ANY($1::bigint[]) AND attribute_id = ANY($2::bigint[])
+`
+
+type ListSDETypeAttributesInParams struct {
+	TypeIds      []int64 `json:"type_ids"`
+	AttributeIds []int64 `json:"attribute_ids"`
+}
+
+// Some attributes of some types, in one read.
+func (q *Queries) ListSDETypeAttributesIn(ctx context.Context, arg ListSDETypeAttributesInParams) ([]SdeTypeAttribute, error) {
+	rows, err := q.db.Query(ctx, listSDETypeAttributesIn, arg.TypeIds, arg.AttributeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SdeTypeAttribute
+	for rows.Next() {
+		var i SdeTypeAttribute
+		if err := rows.Scan(&i.TypeID, &i.AttributeID, &i.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSDETypeCategories = `-- name: ListSDETypeCategories :many
 SELECT t.type_id, g.category_id FROM sde_types t
 JOIN sde_groups g ON g.group_id = t.group_id
@@ -3560,6 +3591,43 @@ func (q *Queries) ListSDETypeEffectsByIDs(ctx context.Context, typeIds []int64) 
 	for rows.Next() {
 		var i SdeTypeEffect
 		if err := rows.Scan(&i.TypeID, &i.EffectID, &i.IsDefault); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSDETypeEffectsIn = `-- name: ListSDETypeEffectsIn :many
+SELECT type_id, effect_id FROM sde_type_effects
+WHERE type_id = ANY($1::bigint[]) AND effect_id = ANY($2::bigint[])
+`
+
+type ListSDETypeEffectsInParams struct {
+	TypeIds   []int64 `json:"type_ids"`
+	EffectIds []int64 `json:"effect_ids"`
+}
+
+type ListSDETypeEffectsInRow struct {
+	TypeID   int64 `json:"type_id"`
+	EffectID int64 `json:"effect_id"`
+}
+
+// Which of some effects some types carry: a fit list reads the slot
+// each module goes in from it.
+func (q *Queries) ListSDETypeEffectsIn(ctx context.Context, arg ListSDETypeEffectsInParams) ([]ListSDETypeEffectsInRow, error) {
+	rows, err := q.db.Query(ctx, listSDETypeEffectsIn, arg.TypeIds, arg.EffectIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSDETypeEffectsInRow
+	for rows.Next() {
+		var i ListSDETypeEffectsInRow
+		if err := rows.Scan(&i.TypeID, &i.EffectID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

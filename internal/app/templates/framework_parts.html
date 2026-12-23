@@ -9,3 +9,40 @@
 {{define "meter"}}<span class="l-meter" aria-hidden="true"><i class="{{geo "w" .}}"></i></span>{{end}}
 
 {{define "sheet-apply"}}<div class="sheet-foot sheet-only"><button class="btn" type="submit">{{.}}</button></div>{{end}}
+
+{{/* Rows of choices in a filter form, from []module.FilterRow: one choice
+     to a row, or separate yes and no choices when the row has no Any. */}}
+{{define "filter-rows"}}
+<div class="l-filter-rows">
+  {{range .}}{{$row := .}}{{$type := "checkbox"}}{{if .Any}}{{$type = "radio"}}{{end}}
+  <div class="l-filter-row" role="{{if .Any}}radiogroup{{else}}group{{end}}" aria-labelledby="filter-row-{{.Key}}">
+    <span class="field-label" id="filter-row-{{.Key}}">{{.Title}}</span>
+    <div class="l-filter-choices">
+      {{if .Any}}<label class="chip"><input type="radio" name="{{.Key}}" value=""{{if not .Picked}} checked{{end}}>{{.Any}}</label>{{end}}
+      {{range .Choices}}<label class="chip"><input type="{{$type}}" name="{{$row.Name .}}" value="{{.Value}}"{{if .On}} checked{{end}}>{{.Label}}{{if .Tally}} <small>{{.Count}}</small>{{end}}</label>
+      {{end}}
+      {{if .More}}<details class="l-filter-more"><summary class="chip">{{len .More}} more</summary>
+        {{range .More}}<label class="chip"><input type="{{$type}}" name="{{$row.Name .}}" value="{{.Value}}"{{if .On}} checked{{end}}>{{.Label}}{{if .Tally}} <small>{{.Count}}</small>{{end}}</label>
+        {{end}}
+      </details>{{end}}
+    </div>
+  </div>
+  {{end}}
+</div>
+{{end}}
+
+{{/* The same rows as pick lists, for a narrow column or many values. A
+     row with no Any stays separate yes and no choices. */}}
+{{define "filter-selects"}}
+{{range .}}{{$row := .}}{{if .Any}}
+<label><span class="field-label">{{.Title}}</span><select name="{{.Key}}">
+  <option value="">{{.Any}}</option>
+  {{range .Choices}}<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Label}}{{if .Tally}} ({{.Count}}){{end}}</option>{{end}}
+  {{range .More}}<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Label}}{{if .Tally}} ({{.Count}}){{end}}</option>{{end}}
+</select></label>
+{{else}}
+<div class="l-filter-checks" role="group" aria-label="{{.Title}}">
+  {{range .Choices}}<label><input type="checkbox" name="{{$row.Name .}}" value="{{.Value}}"{{if .On}} checked{{end}}> {{.Label}}</label>{{end}}
+</div>
+{{end}}{{end}}
+{{end}}

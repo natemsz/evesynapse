@@ -1688,7 +1688,7 @@ footer .hash-pop {
    outstanding, mastered, solo, preset). Its tone comes from its own
    rule. */
 .badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .ib-tag,
-.prodline-chip, .lo-src, .asmbadge, .ov-tag, .ov-tag-ok,
+.prodline-chip, .fit-saved, .asmbadge, .ov-tag, .ov-tag-ok,
 .iw-state, .co-state, .cs-type, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .ov-tag-warn, .ct-flag, .ov-live, .pc-type {
   font-family: var(--font-display);
   font-size: var(--fs-2xs);
@@ -1705,7 +1705,7 @@ footer .hash-pop {
    Browsers without text-box keep each badge's own padding. */
 @supports (text-box: trim-both cap alphabetic) {
   :is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .ib-tag:not(.ib-tag-phys),
-      .prodline-chip, .lo-src, .asmbadge, .ov-tag, .ov-tag-ok, .ov-tag-warn,
+      .prodline-chip, .fit-saved, .asmbadge, .ov-tag, .ov-tag-ok, .ov-tag-warn,
       .iw-state, .co-state, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .pc-type) {
     text-box: trim-both cap alphabetic;
     padding-top: 0.42em !important;
@@ -1730,7 +1730,7 @@ footer .hash-pop {
 label > small:first-child, .lp-field > span, .mb-minvol > span, .fchips-label, .ap-label, .sov-pick-l, .kb-f-l, .pi-field > span, .co-pick > span,
 .sc-sys > span, .pi-watch label > span, .fit-boost-fields label > span,
 .map-route-jump label > span,
-.fleet-tags-label, .facet-title, .pie-head, .co-fuel-l, .w-hole, .rx-cat-l {
+.fleet-tags-label, .pie-head, .co-fuel-l, .w-hole, .rx-cat-l {
   font-family: var(--font-display);
   font-size: var(--fs-2xs);
   font-weight: var(--fw-display);
@@ -4805,70 +4805,19 @@ td .check-row, .op-form td label.check-row { margin: 0; }
 .tag-row { margin: 0.4rem 0 0; font-size: var(--fs-xs); }
 .tag-row a { margin-right: 0.35rem; white-space: nowrap; }
 .doctrine-clip { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.doctrine-eft { margin-top: 0.75rem; }
-.doctrine-eft summary { cursor: pointer; color: var(--muted); }
-.doctrine-eft pre { margin: 0.5rem 0 0; padding: 0.6rem; max-height: 22rem; overflow: auto; white-space: pre-wrap; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--hairline); border-radius: var(--r-sm); font-size: var(--fs-xs); }
 a.badge { text-decoration: none; }
 .lookup-form input[name="tag"] { width: 9rem; }
 .field .searchwrap { display: block; width: 100%; }
-.facets { display: grid; gap: 0.45rem; margin: 0 0 1rem; padding: 0.75rem 0.9rem; border: 1px solid var(--hairline); border-radius: var(--r-md); background: rgba(255, 255, 255, 0.02); }
-.facet { display: flex; align-items: baseline; gap: 0.75rem; min-width: 0; }
-.facet-title { flex: 0 0 6.5rem; }
 .facet-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; min-width: 0; }
 a.chip { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text); text-decoration: none; white-space: nowrap; }
 a.chip.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 a.chip small { color: var(--muted); }
 a.chip:hover { border-color: var(--accent); }
-.browse-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.75rem; color: var(--muted); }
-.browse-head strong { color: var(--text-bright); }
-.browse-sorts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
-.browse-for { margin: 0 0 0.9rem; padding: 0.6rem 0.9rem; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.fit-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr)); gap: 0.75rem; }
-.fit-card { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 0.85rem; align-items: start; padding: 0.85rem; border: 1px solid var(--glass-edge); border-radius: var(--r-md); background: rgba(255, 255, 255, 0.02); }
-.fit-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
-.fit-card-ship { width: 64px; height: 64px; border-radius: var(--r-md); border: 1px solid var(--hairline); background: #0e0e0e; }
-.fit-card-body { min-width: 0; }
-.fit-card h4 { margin: 0 0 0.2rem; font-size: var(--fs-md); text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
-/* The card's title link already used the secondary tone
-   before every link did, so it keeps its lead: one shade
-   lighter than it. The ship line under it carries the
-   sublink class and stays at the plain tone. */
-.fit-card h4 a { color: color-mix(in srgb, var(--gold) 80%, #ffffff); }
-.fit-card-line { margin: 0 0 0.2rem; color: var(--muted); overflow-wrap: anywhere; }
-.fit-card-line small { margin-left: 0.25rem; }
-.fit-card .tag-row { margin-top: 0.3rem; }
-.fit-card-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.5rem; padding-top: 0.6rem; border-top: 1px solid var(--glass-edge); }
-.fit-card-actions .inline-form { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 @media (max-width: 45rem) {
-  .facet { flex-direction: column; gap: 0.25rem; }
-  .facet-title { flex: none; }
   .facet-chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding-bottom: 0.2rem; }
-  .fit-cards { grid-template-columns: 1fr; }
 }
 .doctrine-fits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); column-gap: 1.5rem; }
 .doctrine-fits li, .doctrine-fits li:last-child { border-bottom: 1px solid var(--hairline); }
-.fit-card .doctrine-eft { grid-column: 1 / -1; margin-top: 0; }
-.fit-esi-controls .searchwrap { flex: 1 1 14rem; max-width: 28rem; width: auto; }
-.fit-card-actions { align-items: center; }
-.fit-card h5 { margin: 0.6rem 0 0.2rem; font-size: var(--fs-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.fit-card-items { list-style: none; margin: 0; padding: 0; }
-.fit-card-items li { padding: 0.1rem 0; overflow-wrap: anywhere; }
-/* My Loadouts: the Modules and cargo lists open as a floating
-   preview over the page instead of expanding the card in place.
-   The wrapper is the positioning anchor; the panel is taken out
-   of flow, so the card and the page keep their height. Groups
-   lay out side by side and wrap, using the horizontal space. */
-.loadout-preview { position: relative; grid-column: 1 / -1; }
-.loadout-preview-btn { background: none; border: 0; padding: 0; font: inherit; font-family: var(--font-display); font-synthesis-weight: none; font-weight: var(--fw-display); font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); cursor: pointer; }
-.loadout-preview-btn::before { content: "▸"; display: inline-block; margin-right: 0.35rem; transition: transform 0.12s ease; }
-.loadout-preview-btn[aria-expanded="true"]::before { transform: rotate(90deg); }
-.loadout-preview-btn:hover { color: var(--text); }
-.loadout-preview-panel { position: absolute; top: calc(100% + 0.4rem); left: 0; z-index: 60; width: max-content; max-width: min(60rem, calc(100vw - 2rem)); max-height: min(70vh, 34rem); overflow: auto; padding: 0.7rem 0.9rem; background: var(--panel); border: 1px solid var(--glass-edge); border-radius: var(--r-md); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55); }
-.loadout-preview-panel.flip-up { top: auto; bottom: calc(100% + 0.4rem); }
-.loadout-preview-panel.align-right { left: auto; right: 0; }
-.loadout-preview-cols { display: flex; flex-wrap: wrap; gap: 0.25rem 1.75rem; }
-.loadout-preview-group { flex: 0 1 15rem; min-width: 11rem; }
-.loadout-preview-group h5 { margin-top: 0; }
 
 /* Header cells paint the color of the block the table is in, so
    what scrolls under a stuck header stays hidden. */

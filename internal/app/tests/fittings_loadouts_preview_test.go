@@ -1,16 +1,11 @@
 package tests
 
-// My Loadouts preview popover: the saved-fittings cards render
-// their Modules and cargo lists in a hidden popover panel (a
-// trigger button plus the grouped lists) instead of a <details>
-// block that expands the card in place. The fitting JS opens the
-// panel as a floating preview; these tests pin the markup it
-// drives. Doctrine pages keep their in-place <details> block,
-// that side is pinned in the doctrines test in internal/app.
+// A fit card's "Modules and cargo" preview: a button and the popover it
+// opens, holding the fit's items by slot and its text. The browser runs
+// it, so it works without JavaScript.
 
 import (
 	"context"
-	"strings"
 	"testing"
 
 	"evesynapse/internal/apptest"
@@ -50,16 +45,10 @@ func TestSavedFittingsPreviewPopoverMarkup(t *testing.T) {
 		t.Fatalf("saved-fits status = %d", code)
 	}
 	apptest.MustContain(t, "/fittings/saved/", body,
-		// The popover structure: trigger + labelled hidden panel
-		// carrying the same grouped lists the details block had.
-		`<div class="loadout-preview">`,
-		`<button type="button" class="loadout-preview-btn" aria-expanded="false">Modules and cargo</button>`,
-		`<div class="loadout-preview-panel" role="group" aria-label="Modules and cargo for Alpha Rifter" hidden>`,
-		`<div class="loadout-preview-group">`,
+		`popovertarget="fit-peek-eve-42" data-sheet-open="fit-peek-eve-42">Modules and cargo</button>`,
+		`id="fit-peek-eve-42" popover role="dialog" aria-label="Modules and cargo of Alpha Rifter"`,
+		`data-copy-from="fit-text-eve-42"`, `<pre id="fit-text-eve-42">[Rifter, Alpha Rifter]`,
 		"Medium slots", "Medium Shield Extender I",
 		"Cargo hold", "Tritanium",
 	)
-	if strings.Contains(body, "doctrine-eft") {
-		t.Errorf("saved-fits page still uses the shared doctrine-eft details block")
-	}
 }

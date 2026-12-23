@@ -72,14 +72,14 @@ func TestMyLoadoutsSourcesAndOwnerEdit(t *testing.T) {
 	_, body := apptest.GetPage(t, rig, cookie, "/fittings/saved/")
 	apptest.MustContain(t, "/fittings/saved/", body,
 		"Harbor Public Rifter", "Harbor Private Rifter", "Alpha Rifter",
-		`<span class="l-stat-label">Public</span><span class="l-stat-value">1</span>`, `<span class="l-stat-label">EveSynapse</span><span class="l-stat-value">2</span>`, `<span class="l-stat-label">EVE account</span><span class="l-stat-value">1</span>`,
+		`name="source" value="public">Public <small>1</small>`, `name="source" value="evesynapse">EveSynapse <small>2</small>`, `name="source" value="eve">EVE account <small>1</small>`,
 		fmt.Sprintf(`/fittings/?local=%d"`, publicFit.ID),
 		fmt.Sprintf("/fittings/public/fit/%d/", publicFit.ID),
 		// The training-plan glyph rides on both fit sources.
 		fmt.Sprintf("/skills/plans/fit?character=90000001&amp;local=%d", publicFit.ID),
 		"/skills/plans/fit?character=90000001&amp;fitting=42",
-		// The source tiles keep the character as its own parameter.
-		`href="/fittings/saved/?source=eve&character=90000001"`,
+		// The filters keep the character.
+		`<input type="hidden" name="character" value="90000001">`,
 	)
 	if strings.Contains(body, "Harbor Draft Rifter") {
 		t.Errorf("saved page lists the autosave draft")
@@ -237,6 +237,6 @@ func TestMyLoadoutsDeleteSavedFit(t *testing.T) {
 	}
 	apptest.MustContain(t, "/fittings/saved/ after delete", afterBody,
 		"Harbor Public Rifter",
-		`<span class="l-stat-label">EveSynapse</span><span class="l-stat-value">1</span>`,
+		`name="source" value="evesynapse" checked>EveSynapse <small>1</small>`,
 	)
 }

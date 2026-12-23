@@ -151,73 +151,26 @@ type PublicFitBody struct {
 	Preparing bool
 }
 
-// PublicFitCard is one fit on the browser, a ship's item page or the fit page
-// header: stored aggregates only, never a per-render computation.
+// PublicFitCard is the head of a public fit's own page: stored figures
+// only, never a per-render computation. Lists draw a FitCard.
 type PublicFitCard struct {
-	ID          int64
-	Name        string
-	Ship        string
-	ShipTypeID  int64
-	Hull        string
-	Author      string
-	AuthorID    int64 // the author's character, 0 where the page doesn't show it
-	Mine        bool
-	Stars       float64
-	StarCount   int64
-	Views       int64
-	Price       float64
-	PriceKnown  bool
-	PriceLine   string
-	Tags        []string
-	Updated     time.Time
-	UpdatedLine string
-	FitURL      string
-	// OpenToolURL opens the fit in the simulator (own fits via
-	// ?local=, others via ?public=): the doctrine keepers' flow.
-	OpenToolURL string
-	// AddField names this card’s hidden input on the keeper’s
-	// add-to-doctrine form: fit (a saved fit) for own fits, public
-	// otherwise.
-	AddField string
-}
-
-// PublicFitCardOf renders one list row; tags decode from the stored
-// document.
-func PublicFitCardOf(row db.ListPublicFitsRow, userID int64) PublicFitCard {
-	id := strconv.FormatInt(row.ID, 10)
-	card := PublicFitCard{
-		ID: row.ID, Name: row.Name, Ship: row.ShipName, ShipTypeID: row.ShipTypeID,
-		Hull: row.Hull, Author: row.AuthorName, Mine: userID > 0 && row.UserID == userID,
-		Views: row.ViewCount, Price: row.TotalPrice, PriceKnown: row.TotalPrice > 0,
-		Updated: row.UpdatedAt, UpdatedLine: row.UpdatedAt.UTC().Format(time.RFC3339),
-		FitURL: PublicFitsPath + "fit/" + id + "/",
-	}
-	if card.Mine {
-		// A public fit is a saved fit made public: the author's own
-		// adds to a doctrine as one of their saved fits.
-		card.OpenToolURL = "/fittings/?local=" + id
-		card.AddField = "fit"
-	} else {
-		card.OpenToolURL = "/fittings/?public=" + id
-		card.AddField = "public"
-	}
-	if card.PriceKnown {
-		card.PriceLine = esi.FormatISK(row.TotalPrice) + " ISK"
-	}
-	if card.Ship == "" {
-		card.Ship = "Type #" + strconv.FormatInt(row.ShipTypeID, 10)
-	}
-	if row.RatingCount > 0 {
-		card.Stars = float64(row.RatingSum) / float64(row.RatingCount)
-		card.StarCount = row.RatingCount
-	}
-	var doc struct {
-		Tags []string `json:"tags,omitempty"`
-	}
-	if json.Unmarshal([]byte(row.ItemsJson), &doc) == nil {
-		card.Tags = doc.Tags
-	}
-	return card
+	ID         int64
+	Name       string
+	Ship       string
+	ShipTypeID int64
+	Hull       string
+	Author     string
+	AuthorID   int64 // the author's character, 0 where the page doesn't show it
+	Mine       bool
+	Stars      float64
+	StarCount  int64
+	Views      int64
+	Price      float64
+	PriceKnown bool
+	PriceLine  string
+	Tags       []string
+	Updated    time.Time
+	FitURL     string
 }
 
 // WalletDivisionCount is how many wallet divisions a corporation has.
@@ -335,7 +288,6 @@ type DoctrineFitView struct {
 	ShipTypeID int64
 	Role       string
 	Note       string
-	EFT        string // the fit as text the game imports; the doctrine's own page only
 }
 
 // DoctrineURL is a doctrine's page.

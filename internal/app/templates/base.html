@@ -75,6 +75,7 @@
 {{if eq .NavPage "skillplans.html"}}<link rel="stylesheet" href="/static/skillplans.css?v={{.AssetVersion}}">{{end}}
 {{if eq .NavPage "fittings.html"}}<link rel="stylesheet" href="/static/fit.css?v={{.AssetVersion}}">{{end}}
 {{if or (eq .NavPage "fittings.html") (eq .NavPage "fittings_saved.html") (eq .NavPage "fittings_public.html") (eq .NavPage "fit_public.html") (eq .NavPage "fit_shopping.html") (eq .NavPage "assets.html")}}<link rel="stylesheet" href="/static/fitting.css?v={{.AssetVersion}}">{{end}}
+{{if or (eq .NavPage "fittings_saved.html") (eq .NavPage "fittings_public.html") (eq .NavPage "corp_fits.html") (eq .NavPage "doctrine.html") (eq .NavPage "items.html")}}<link rel="stylesheet" href="/static/fitlist.css?v={{.AssetVersion}}">{{end}}
 {{if or (eq .NavPage "map.html") (eq .NavPage "intel_workbench.html")}}<link rel="stylesheet" href="/static/map.css?v={{.AssetVersion}}">{{end}}{{if eq .NavPage "intel_workbench.html"}}<link rel="stylesheet" href="/static/dashboard.css?v={{.AssetVersion}}">{{end}}
 {{if or (eq .NavPage "killboard.html") (eq .NavPage "killboard_top.html") (eq .NavPage "kill.html") (eq .NavPage "killmails.html")}}<link rel="stylesheet" href="/static/killboard.css?v={{.AssetVersion}}">{{end}}
 {{if or (eq .NavPage "battle_reports.html") (eq .NavPage "battle_report.html") (eq .NavPage "killboard.html") (eq .NavPage "system.html") (eq .NavPage "region.html")}}<link rel="stylesheet" href="/static/battle_reports.css?v={{.AssetVersion}}">{{end}}
@@ -361,6 +362,7 @@
 <script src="/static/app.js?v={{.AssetVersion}}" defer></script>
 <script src="/static/swap.js?v={{.AssetVersion}}" defer></script>
 {{if eq .NavPage "home.html"}}<script src="/static/home.js?v={{.AssetVersion}}" defer></script>{{end}}
+{{if or (eq .NavPage "fittings_saved.html") (eq .NavPage "fittings_public.html") (eq .NavPage "corp_fits.html") (eq .NavPage "doctrine.html") (eq .NavPage "items.html")}}<script src="/static/fitlist.js?v={{.AssetVersion}}" defer></script>{{end}}
 {{if eq .Section "fitting"}}<script src="/static/fittip.js?v={{.AssetVersion}}" defer></script><script src="/static/fitmodel.js?v={{.AssetVersion}}" defer></script><script src="/static/fitrange.js?v={{.AssetVersion}}" defer></script><script src="/static/fitramp.js?v={{.AssetVersion}}" defer></script><script src="/static/fitcap.js?v={{.AssetVersion}}" defer></script><script src="/static/fittank.js?v={{.AssetVersion}}" defer></script><script src="/static/fitlock.js?v={{.AssetVersion}}" defer></script><script src="/static/fitholo.js?v={{.AssetVersion}}" defer></script><script src="/static/fit.js?v={{.AssetVersion}}" defer></script><script src="/static/fitdrag.js?v={{.AssetVersion}}" defer></script><script src="/static/fitsave.js?v={{.AssetVersion}}" defer></script>{{end}}
 {{if or (eq .NavPage "planner.html") (eq .NavPage "reactions_plan.html")}}<script src="/static/chainmap.js?v={{.AssetVersion}}" defer></script>{{end}}
 {{if eq .NavPage "planner.html"}}<script src="/static/plan.js?v={{.AssetVersion}}" defer></script>{{end}}

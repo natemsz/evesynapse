@@ -55,72 +55,110 @@
 </fieldset>
 {{end}}
 
+{{/* A list of fits (FRONTEND.md, "Fit lists"). "fitbrowser" draws a
+     module.FitBrowserView: the search, the filters and the cards.
+     "fitcards" draws the cards alone and "fitcard" one module.FitCard. */}}
 {{define "fitbrowser"}}
-{{if .For}}<p class="browse-for"><strong>Adding fits to <a href="/doctrines/{{.For.ID}}">{{.For.Name}}</a>.</strong> Each fit you add is copied into the doctrine. <a href="/doctrines/{{.For.ID}}">Back to the doctrine</a></p>{{end}}
+{{with .For}}<p class="browse-for"><strong>Adding fits to <a href="/doctrines/{{.ID}}">{{.Name}}</a>.</strong> Each fit you add is copied into the doctrine, so later edits to the fit do not change it. <a href="/doctrines/{{.ID}}">Back to the doctrine</a></p>{{end}}
+{{if .Bare}}<p class="l-panel fit-none">{{.Empty}}</p>
+{{else if .Side}}<div class="l-sidebar fit-beside">
+{{template "fitfilters" .}}
+<div class="l-stack">{{template "fitresults" .}}</div>
+</div>
+{{else}}{{template "fitfilters" .}}
+{{template "fitresults" .}}
+{{end}}
+{{end}}
 
-{{if .Total}}
-<form method="get" action="{{.Path}}" class="lookup-form searchpanel">
+{{define "fitfilters"}}
+<form method="get" action="{{.Path}}" class="l-filterbar{{if .Side}} l-filterbar--side{{end}} fit-filters" role="search" aria-label="Find a fit" data-auto-submit>
   {{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
   <span class="searchwrap">
-    <input type="search" name="q" id="fit-browse-q" value="{{.Q}}" placeholder="{{.Placeholder}}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="fit-browse-suggest" aria-autocomplete="list" aria-label="Search fits" data-suggest="{{.SuggestURL}}">
+    {{if .SuggestURL}}<input type="search" name="q" id="fit-browse-q" value="{{.Q}}" placeholder="{{.Placeholder}}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="fit-browse-suggest" aria-autocomplete="list" aria-label="Search fits" data-suggest="{{.SuggestURL}}">
     <ul class="suggest" id="fit-browse-suggest" role="listbox" hidden></ul>
+    {{else}}<input type="search" name="q" id="fit-browse-q" value="{{.Q}}" placeholder="{{.Placeholder}}" autocomplete="off" aria-label="Search fits">{{end}}
   </span>
-  <label><small>With module</small> <input type="search" name="include" value="{{.Include}}" placeholder="Module name" autocomplete="off"></label>
-  <label><small>Without module</small> <input type="search" name="exclude" value="{{.Exclude}}" placeholder="Module name" autocomplete="off"></label>
   <button type="submit">Search</button>
-  {{if or .Q .Active}}<a href="{{.ClearURL}}">Clear all</a>{{end}}
+  {{template "filter-toggle" "fit-filter-fields"}}
+  <div class="filter-fields" id="fit-filter-fields" data-narrow="sheet" data-sheet-title="Filters" data-sheet-count="{{len .Active}}">
+    {{with .Selects}}{{template "filter-selects" .}}{{end}}
+    {{range .Fields}}<label><span class="field-label">{{.Label}}</span><input type="{{if .Numeric}}text{{else}}search{{end}}" name="{{.Name}}" value="{{.Value}}" placeholder="{{.Placeholder}}" autocomplete="off"{{if .Numeric}} inputmode="decimal"{{end}}></label>{{end}}
+    <label><span class="field-label">With module</span><input type="search" name="include" value="{{.Include}}" placeholder="{{.ModuleHint}}" autocomplete="off"></label>
+    <label><span class="field-label">Without module</span><input type="search" name="exclude" value="{{.Exclude}}" placeholder="{{.ModuleHint}}" autocomplete="off"></label>
+    <button type="submit" class="btn fit-filters-go">Search</button>
+    {{with .Rows}}{{template "filter-rows" .}}{{end}}
+    <div class="sheet-foot sheet-only">{{if .Narrowed}}<a class="btn btn-quiet" href="{{.ClearURL}}">Clear all</a>{{end}}<button class="btn" type="submit">Show fits</button></div>
+  </div>
 </form>
+{{end}}
 
-{{if or .Facets .Active}}
-<div class="facets">
-  {{if .Active}}
-  <div class="facet"><span class="facet-title">Showing</span>
-    <div class="facet-chips">{{range .Active}}<a class="chip on" href="{{.URL}}" title="Take this filter off">{{.Label}} <span aria-hidden="true">✕</span></a>{{end}}</div>
-  </div>
-  {{end}}
-  {{range .Facets}}
-  <div class="facet"><span class="facet-title">{{.Title}}</span>
-    <div class="facet-chips">{{range .Chips}}<a class="chip{{if .On}} on{{end}}" href="{{.URL}}">{{.Label}} <small>{{.Count}}</small></a>{{end}}</div>
-  </div>
-  {{end}}
+{{define "fitresults"}}
+{{with .Note}}<p class="hint">{{.}}</p>{{end}}
+<div class="browse-head" id="fit-list">
+  <span><strong>{{.Found}}</strong>{{if gt .Total .Found}} of {{.Total}}{{end}} fit{{if or (gt .Total 1) (ne .Found 1)}}s{{end}}{{if .Narrowed}} <a href="{{.ClearURL}}">Clear all</a>{{end}}</span>
+  {{if .Sorts}}<span class="browse-sorts"><span class="fchips-label">Sort by</span> {{range .Sorts}}<a class="chip{{if .On}} on{{end}}" href="{{.URL}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</span>{{end}}
+</div>
+{{with .Active}}{{template "filter-chips" .}}{{end}}
+{{if .Cards}}
+{{template "fitcards" .Cards}}
+{{template "pager" .Pager}}
+{{else}}
+<p class="l-panel fit-none">{{if .NoMatch}}{{.NoMatch}}{{else}}No fit matches. <a href="{{.ClearURL}}">Clear the search and filters</a>.{{end}}</p>
+{{end}}
+{{end}}
+
+{{define "fitcards"}}
+<div class="fit-cards">
+{{range .}}{{template "fitcard" .}}
+{{end}}
 </div>
 {{end}}
 
-<div class="browse-head">
-  <span><strong>{{len .Cards}}</strong> of {{.Total}} fit{{if ne .Total 1}}s{{end}}</span>
-  {{if .Sorts}}<span class="browse-sorts"><span class="fchips-label">Sort by</span> {{range .Sorts}}<a class="chip{{if .On}} on{{end}}" href="{{.URL}}">{{.Label}}</a>{{end}}</span>{{end}}
-</div>
-
-{{if .Cards}}
-<div class="fit-cards">
-{{range .Cards}}
+{{define "fitcard"}}
+{{$key := .Key}}
 <article class="fit-card">
   {{if .ShipTypeID}}<img class="fit-card-ship" src="{{typeRender .ShipTypeID 64}}" width="64" height="64" alt="" loading="lazy">{{end}}
   <div class="fit-card-body">
-    <h4><a href="{{.OpenURL}}">{{.Name}}</a></h4>
-    <p class="fit-card-line">{{itemSublink .ShipTypeID .Ship}}{{if .Hull}} <small>{{.Hull}}</small>{{end}}</p>
-    <p class="fit-card-line">{{if .Role}}<span class="doctrine-role"><span class="fl-swatch {{roleClass .Role}}" aria-hidden="true"></span>{{.Role}}</span> {{end}}{{if .Doctrine}}<a href="{{.DoctrineURL}}">{{.Doctrine}}</a>{{if .Category}} <small>{{.Category}}</small>{{end}}{{end}}{{if .Mine}}<small>Yours</small>{{else if .By}}<small>by {{.By}}</small>{{end}}</p>
-    {{if .Tags}}<p class="tag-row">{{range .Tags}}<a href="{{.URL}}">#{{.Label}}</a> {{end}}</p>{{end}}
+    <h3><a href="{{.URL}}">{{.Name}}</a></h3>
+    {{if .Ship}}<p class="fit-card-line">{{itemSublink .ShipTypeID .Ship}}{{with .Hull}} <small>{{.}}</small>{{end}}</p>{{end}}
+    {{if or .Role .Doctrine .Saved .Mine .By}}<p class="fit-card-line">{{if .Role}}<span class="doctrine-role"><span class="fl-swatch {{roleClass .Role}}" aria-hidden="true"></span>{{.Role}}</span> {{end}}{{if .Doctrine}}<a href="{{.DoctrineURL}}">{{.Doctrine}}</a>{{with .Category}} <small>{{.}}</small>{{end}}{{end}}{{with .Saved}}<span class="fit-saved" data-in="{{.}}">{{.}}</span>{{end}}{{if .Mine}}Yours{{else if .By}}by {{.By}}{{end}}</p>{{end}}
+    {{with .Figures}}<p class="fit-card-line fit-card-figs"><span>{{if .Rated}}<b class="fit-stars">{{printf "%.1f" .Stars}} ★</b> <small>({{.Rated}})</small>{{else}}Not rated{{end}}</span> <span><b>{{.Views}}</b> view{{if ne .Views 1}}s{{end}}</span>{{with .Price}} <span><b>{{.}}</b></span>{{end}}</p>{{end}}
+    {{with .Note}}<p class="fit-card-line">{{.}}</p>{{end}}
+    {{if .TagLinks}}<p class="tag-row">{{range .TagLinks}}<a href="{{.URL}}">#{{.Label}}</a> {{end}}</p>{{end}}
   </div>
+  {{if or .Contents.Groups .Contents.Text .ShopURL}}
+  <div class="fit-card-has">
+    {{if or .Contents.Groups .Contents.Text}}<button type="button" class="fit-peek-btn" popovertarget="fit-peek-{{$key}}" data-sheet-open="fit-peek-{{$key}}">Modules and cargo</button>{{end}}
+    {{if .Contents.Text}}<button type="button" class="fit-copy" data-copy data-copy-from="fit-text-{{$key}}">Copy fit text</button>{{end}}
+    {{with .ShopURL}}<a href="{{.}}">Shopping list</a>{{end}}
+    <div class="fit-peek" id="fit-peek-{{$key}}" popover role="dialog" aria-label="Modules and cargo of {{.Name}}" data-narrow="sheet" data-sheet-title="{{.Name}}">
+      <div class="fit-peek-groups">
+        {{range .Contents.Groups}}<section><h4>{{.Label}}</h4><ul role="list">{{range .Items}}<li>{{itemLink .TypeID .Name}}{{if and .Quantity (ne .Quantity "1")}} <small>×{{.Quantity}}</small>{{end}}</li>{{end}}</ul></section>
+        {{end}}
+      </div>
+      {{with .Contents.Text}}<details class="fit-peek-text"><summary>Fit as text, to import in game</summary><pre id="fit-text-{{$key}}">{{.}}</pre></details>{{end}}
+    </div>
+  </div>
+  {{end}}
   <div class="fit-card-actions">
-    {{if $.For}}
-    <form method="post" action="/doctrines/{{$.For.ID}}/fits/add" class="inline-form">
-      <input type="hidden" name="{{.AddField}}" value="{{.ID}}"><input type="hidden" name="next" value="{{$.Self}}">
-      <select name="fleet_role" aria-label="Part in the fleet"><option value="">Part…</option>{{range $.Roles}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+    {{with .Add}}
+    <form method="post" action="{{.Action}}" class="inline-form">
+      <input type="hidden" name="{{.Field}}" value="{{$.ID}}"><input type="hidden" name="next" value="{{.Next}}">
+      <select name="fleet_role" aria-label="Part in the fleet"><option value="">Part…</option>{{range .Roles}}<option value="{{.}}">{{.}}</option>{{end}}</select>
       <button type="submit">Add</button>
     </form>
-    {{else}}
-    <a class="btn" href="{{.OpenURL}}">Open in fitting tool</a>
+    {{else}}<a class="btn" href="{{.OpenURL}}">Open in fitting tool</a>{{end}}
+    {{with .PageURL}}<a href="{{.}}">{{if $.Saved}}Public page{{else}}Fit page{{end}}</a>{{end}}
+    {{if and .PlanURL (moduleOn "skillplans")}}<a class="fit-plan-icon" href="{{.PlanURL}}" title="Training plan for this fit" aria-label="Training plan for this fit">{{template "fitplanicon"}}</a>{{end}}
+    {{with .Delete}}
+    <form method="post" action="/fittings/delete/" class="inline-form lo-delete-form" data-fit-delete="{{$.Name}}"{{if .Public}} data-fit-public="1"{{end}}>
+      <input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="next" value="{{.Next}}">
+      <button type="submit" class="fit-delete-icon" title="Delete this fit" aria-label="Delete {{$.Name}}">{{template "fitdeleteicon"}}</button>
+    </form>
     {{end}}
   </div>
 </article>
 {{end}}
-</div>
-{{if .More}}<p class="hint">More fits match than the 100 shown. Narrow the search or pick a filter to see the rest.</p>{{end}}
-{{else}}
-<p class="hint">No fit matches. <a href="{{.ClearURL}}">Clear the search and filters</a>.</p>
-{{end}}
-{{else}}
-<p class="hint">{{.Empty}}</p>
-{{end}}
-{{end}}
+
+{{define "fitplanicon"}}<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.4 5.2 8.2 4.6 5.5 4.6v12.2c2.7 0 4.9.6 6.5 1.9 1.6-1.3 3.8-1.9 6.5-1.9V4.6c-2.7 0-4.9.6-6.5 1.9z"/><path d="M12 6.5v12.2"/></g></svg>{{end}}
+{{define "fitdeleteicon"}}<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9.5 4h5"/><path d="M6.5 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h6a1.5 1.5 0 0 0 1.5-1.5L17.5 7"/><path d="M10 11.5v5.5"/><path d="M14 11.5v5.5"/></g></svg>{{end}}

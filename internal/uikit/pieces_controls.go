@@ -1,11 +1,13 @@
 package uikit
 
+import "evesynapse/internal/app/module"
+
 // controlPieces are what people press, pick and type in.
 var controlPieces = []Piece{
 	{
 		ID: "filters", Name: "Filters", Group: Controls,
 		Says: "The form above a list: the main choice, the fields people need less often, and a button to apply them.",
-		Owns: []string{"l-filterbar", "l-filterbar--stack", "l-filterbar-pickers", "l-filterbar-actions"},
+		Owns: []string{"l-filterbar", "l-filterbar--stack", "l-filterbar--side", "l-filterbar-pickers", "l-filterbar-actions"},
 		Narrow: []Form{
 			{"sheet", "The less used fields move into a sheet that rises from the bottom when the reader presses Filters."},
 		},
@@ -15,6 +17,7 @@ var controlPieces = []Piece{
 			{`{{template "sheet-apply" "Apply"}}`, "the button at the sheet's bottom edge"},
 			{"data-sheet-count", "on the group: how many filters are in force, shown on the Filters button"},
 			{".l-filterbar--stack", "on the form: its parts go under each other, each as wide as the form, for fields that need more than one row"},
+			{".l-filterbar--side", "on the form: it stands in a sidebar's narrow column, so each field takes the column's width"},
 			{".l-filterbar-pickers", "holds the main choices, which stay on the page"},
 			{".l-filterbar-inline-only", "on a control: it is left out on a phone, because the sheet has it"},
 			{".l-filterbar-actions", "holds buttons at the bar's far end"},
@@ -22,6 +25,30 @@ var controlPieces = []Piece{
 		},
 		Data:  []chip{{"#", "The Forge"}, {"#", "Over 10m ISK"}},
 		Opens: ".filter-toggle",
+	},
+	{
+		ID: "filter-rows", Name: "Filter rows", Group: Controls,
+		Says: "Things to narrow a list by, one to a row, with every value in sight as a chip and how many it would leave. They go in a Filters form.",
+		Owns: []string{"l-filter-rows", "l-filter-row", "l-filter-choices", "l-filter-more", "l-filter-checks"},
+		Narrow: []Form{
+			{"", "Each row's name goes over its chips. On a phone the rows are in the Filters sheet."},
+		},
+		Marks: []Mark{
+			{`{{template "filter-rows" .}}`, "draws a list of module.FilterRow as chips"},
+			{`{{template "filter-selects" .}}`, "draws the same list as pick lists, for a narrow column"},
+			{"Any", "on a row: the choice that takes the filter off. Without it each choice is its own yes or no"},
+			{"Fold(12)", "on a row: values past the first 12 go behind a more button"},
+		},
+		Data: []module.FilterRow{
+			{Key: "hull", Title: "Ship class", Any: "Any", Choices: []module.FilterChoice{
+				{Value: "Frigate", Label: "Frigate", Count: 14, Tally: true, On: true}, {Value: "Destroyer", Label: "Destroyer", Count: 6, Tally: true}, {Value: "Cruiser", Label: "Cruiser", Count: 9, Tally: true},
+			}, More: []module.FilterChoice{
+				{Value: "Battleship", Label: "Battleship", Count: 2, Tally: true}, {Value: "Logistics", Label: "Logistics", Count: 1, Tally: true},
+			}},
+			{Key: "only", Title: "Only", Choices: []module.FilterChoice{
+				{Key: "alpha", Value: "1", Label: "Alpha-friendly"}, {Key: "faction", Value: "none", Label: "No faction modules", On: true},
+			}},
+		},
 	},
 	{
 		ID: "chips", Name: "Chips", Group: Controls,

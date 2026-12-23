@@ -722,6 +722,15 @@ ORDER BY effect_id;
 SELECT type_id, effect_id, is_default FROM sde_type_effects
 WHERE type_id = ANY(sqlc.arg(type_ids)::bigint[])
 ORDER BY type_id, effect_id;
+-- name: ListSDETypeEffectsIn :many
+-- Which of some effects some types carry: a fit list reads the slot
+-- each module goes in from it.
+SELECT type_id, effect_id FROM sde_type_effects
+WHERE type_id = ANY(sqlc.arg(type_ids)::bigint[]) AND effect_id = ANY(sqlc.arg(effect_ids)::bigint[]);
+-- name: ListSDETypeAttributesIn :many
+-- Some attributes of some types, in one read.
+SELECT type_id, attribute_id, value FROM sde_type_attributes
+WHERE type_id = ANY(sqlc.arg(type_ids)::bigint[]) AND attribute_id = ANY(sqlc.arg(attribute_ids)::bigint[]);
 -- name: ListSDEEffectsByIDs :many
 SELECT effect_id, name, category FROM sde_effects
 WHERE effect_id = ANY(sqlc.arg(effect_ids)::bigint[])

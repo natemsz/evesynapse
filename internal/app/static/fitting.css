@@ -765,14 +765,6 @@ select.flash { animation: fit-flash 0.7s ease-out; }
   flex: 0 0 auto;
 }
 .fit-picker-list li { align-items: center; }
-/* ESI fittings list controls. */
-.fit-esi-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0.6rem 0;
-}
-.fit-esi-controls input[type="text"] { flex: 1 1 14rem; }
 .fit-eftmodal textarea {
   width: 100%;
   border-radius: var(--r-sm);
@@ -814,7 +806,7 @@ select.flash { animation: fit-flash 0.7s ease-out; }
 
 
 /* Fitting category on the layout framework: the Ship Workbench
-   page (.fw), My Loadouts (.lo), the public browser (.pb), a
+   page (.fw), My Loadouts (.lo), a
    public fit's page (.fp) and a fit's shopping list (.sl). Every
    width decision measures the page (.l-page), never the window.
    The workbench's phone views (tab bar, ship header, module search
@@ -831,7 +823,7 @@ select.flash { animation: fit-flash 0.7s ease-out; }
   margin: 0 0 var(--space-3);
 }
 /* A fit's numbers (rating, views, price) as small labelled
-   figures: cards on the browser and the fit page's head. */
+   figures, at the head of its page. */
 .pb-nums { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-2) 0 0; }
 .pb-nums > div { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
 .pb-nums dt {
@@ -844,14 +836,6 @@ select.flash { animation: fit-flash 0.7s ease-out; }
 }
 .pb-nums dd small { color: var(--muted); font-family: var(--font-body); }
 .pb-stars { color: var(--gold); font-weight: 700; }
-
-/* Fit cards on the framework pages: one column per 19rem of
-   room, solid panels, the actions on a hairline. */
-.l-page .fit-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--space-3); }
-.l-page .fit-card { background: var(--surface-inset); border-color: var(--hairline); border-radius: var(--r-md); }
-.l-page .fit-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
-.l-page .fit-card-actions { border-top-color: var(--hairline); }
-.l-page .fit-card h4 { font-family: var(--font-body); font-weight: 600; }
 
 /* --- Ship Workbench --- */
 .fw-editor { --l-gap: var(--space-3); }
@@ -1345,38 +1329,7 @@ html.js .fit-win-drone:not(:popover-open) { visibility: visible; }
 
 /* --- My Loadouts --- */
 .lo { --l-gap: var(--space-3); }
-.lo-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0; }
-.lo-filter .searchwrap { flex: 2 1 16rem; max-width: none; }
-.lo-filter label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; color: var(--muted); }
-.lo-filter label input { flex: 1 1 9rem; min-width: 0; }
-.lo-src {
-  display: inline-block; padding: 0.05rem 0.45rem; border: 1px solid var(--hairline);
-  border-radius: var(--r-sm); color: var(--muted);
-}
-.lo-src-public { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 40%, transparent); }
-.lo-src-eve { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
-.lo-card .fit-card-line + .fit-card-line { margin-top: var(--space-1); }
-.lo-none { margin: 0; color: var(--muted); }
 .lo-empty > p { margin: 0; }
-.lo-delete-form { margin-left: auto; align-items: center; }
-.fit-delete-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.25rem;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
-.fit-delete-icon svg { width: 20px; height: 20px; }
-.fit-delete-icon:hover,
-.fit-delete-icon:focus-visible { color: var(--danger); }
-.fit-delete-icon:focus-visible {
-  outline: none;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--danger) 55%, transparent);
-}
 dialog.lo-delete-modal {
   inset: 0;
   margin: auto;
@@ -1404,24 +1357,6 @@ dialog.lo-delete-modal::backdrop {
   gap: var(--space-2);
   margin: 0;
 }
-
-/* --- Public Loadouts Browser ---
-   The filters are a side panel beside the results, wrapping above
-   them when the page is narrow; on a phone they step into a sheet
-   (data-narrow="sheet") and the panel keeps only the search box. */
-.pb-layout { --l-side: 17rem; --l-main-min: 60%; align-items: flex-start; }
-.pb-filters { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; }
-.pb-filters .searchwrap { display: block; width: 100%; max-width: none; }
-.pb-filters .searchwrap input { width: 100%; }
-.pb-fields { display: flex; flex-direction: column; gap: var(--space-2); }
-.pb-fields > label { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; color: var(--muted); font-size: var(--fs-sm); }
-.pb-fields > label :is(select, input[type="search"], input[type="text"]) { width: 100%; min-width: 0; }
-.pb-fields > label.pb-check { flex-direction: row; align-items: center; gap: var(--space-2); }
-.pb-go { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: 0; }
-.pb-main { --l-gap: var(--space-3); min-width: 0; }
-.pb-main > * { margin: 0; }
-.pb-main .facets { background: var(--surface-inset); border-color: var(--hairline); }
-.pb-none { margin: 0; }
 
 /* --- a public fit's page --- */
 .fp { --l-gap: var(--space-3); }
@@ -1464,10 +1399,6 @@ dialog.lo-delete-modal::backdrop {
 .sl-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sl-table tfoot th { text-align: left; }
 .sl-list .tw { margin: 0 0 var(--space-3); }
-/* The sheet trigger shows only once app.js makes the filters a
-   sheet; .btn's display must not bring it back before that. */
-.pb-filters [data-sheet-open][hidden] { display: none; }
-.lo-card .fit-card-actions { gap: var(--space-2) var(--space-4); }
 /* Bar rows (powergrid, CPU, calibration): the label and the figures
    share the top line, the bar runs the full width beneath, so every
    bar is the same length whatever its figures say. */

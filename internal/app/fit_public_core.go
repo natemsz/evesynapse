@@ -30,7 +30,7 @@ func (app *Application) publicPage(ctx context.Context) pageData {
 // module's card, read by the item page of a ship.
 const publicFitsPath = module.PublicFitsPath
 
-type publicFitCard = module.PublicFitCard
+type publicFitCard = module.FitCard
 
 var publicFitCardOf = module.PublicFitCardOf
 

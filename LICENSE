@@ -1,16 +1,18 @@
 EveSynapse
-Copyright (c) 2026 Synap6.io LLC, doing business as Synap6
+Copyright (c) 2026 Nate (natemsz)
 All rights reserved.
 
-SPDX-License-Identifier: BSD-3-Clause-Clear
+SPDX-License-Identifier: LicenseRef-Agentic-BSD-3-Clause-Clear-1.0
 
 -------------------------------------------------------------------------------
-PART A. SOURCE CODE LICENSE (The Clear BSD License)
+PART A. SOURCE CODE LICENSE (Agentic Clear BSD 3-Clause License, Version 1.0)
+Canonical text: https://github.com/natemsz/agentic-bsd-3-clause-clear/blob/v1.0/LICENSE
 -------------------------------------------------------------------------------
 
-The Clear BSD License
+Agentic Clear BSD 3-Clause License
+Version 1.0
 
-Copyright (c) 2026 Synap6.io LLC
+Copyright (c) 2026 Nate (natemsz)
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -24,9 +26,44 @@ below) provided that the following conditions are met:
      notice, this list of conditions and the following disclaimer in the
      documentation and/or other materials provided with the distribution.
 
-     * Neither the name of Synap6.io LLC nor the names of its contributors may
-     be used to endorse or promote products derived from this software without
-     specific prior written permission.
+     * Neither the name of Nate (natemsz), EveSynapse, nor the names of its
+     contributors may be used to endorse or promote products derived from this
+     software without specific prior written permission.
+
+     * AI Scraping, Model Training, and Agentic Assistance:
+
+       (a) No AI Scraping or Training. You may not scrape, harvest, crawl,
+           ingest, or otherwise use this software (in source or binary form)
+           to train, fine-tune, distill, evaluate, or construct artificial
+           intelligence or machine learning models, weights, or datasets, nor
+           authorize any third party to do so. The copyright holder expressly
+           reserves all rights against text and data mining (TDM), including
+           under Article 4(3) of EU Directive 2019/790 and equivalent laws
+           worldwide.
+
+       (b) Non-Commercial Agentic Assistance. Notwithstanding subsection (a),
+           a developer acting strictly for non-commercial purposes may provide
+           this software to an AI coding agent or assistant solely to read,
+           understand, debug, extend, modify, enhance, or contribute to this
+           software, their local or hosted installations, or derivative works,
+           provided that:
+
+           (i)  the developer does not authorize the AI provider to retain or
+                train on this software, and keeps model training and training
+                data retention disabled wherever the tool offers that control;
+                and
+
+           (ii) as an express condition of this clause, any public
+                distribution, contribution, derivative work, or hosted
+                installation gives clear, prominent credit to the copyright
+                holder and the original project (in the README or
+                documentation, and in a user-visible location such as the
+                footer or About page for hosted installations).
+
+       (c) Commercial Agentic Use. Use of AI coding agents or assistants with
+           this software for commercial purposes is not permitted under
+           subsection (b) and requires separate written permission from the
+           copyright holder.
 
 NO EXPRESS OR IMPLIED LICENSES TO ANY PARTY'S PATENT RIGHTS ARE GRANTED BY
 THIS LICENSE. THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND
@@ -42,18 +79,26 @@ IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY
 OF SUCH DAMAGE.
 
 -------------------------------------------------------------------------------
-PART B. NOTICE ON PATENT RIGHTS (not part of the Clear BSD License text)
+PART B. NOTICE ON PATENT RIGHTS AND TRADEMARKS
+(not part of the Agentic Clear BSD 3-Clause License text)
 -------------------------------------------------------------------------------
 
-The Clear BSD License above grants no patent rights. Any rights under patents
-or patent applications owned or licensable by Synap6.io LLC that cover the
-data synchronization and prioritization methods used in this software are
-granted only by the separate file named PATENTS, the "EveSynapse Additional
-Patent Grant". That grant is limited to software directly related to EVE
-Online, has no set end date, and may be revoked by Synap6.io LLC as described
-in it. Read PATENTS before using these methods in any other software.
+EveSynapse is copyrighted and operated personally by Nate (natemsz), not by
+Synap6.io LLC. Hardware and hosting for the public instance at evesynapse.app
+are donated by Synap6.io LLC, doing business as Synap6.
+
+The Agentic Clear BSD 3-Clause License above grants no patent rights.
+EveSynapse uses patent-pending data synchronization and prioritization
+technology owned by Synap6.io LLC under the same perpetual, irrevocable grant
+available to any non-commercial EVE Online fan site. Any rights under patents
+or patent applications owned or licensable by Synap6.io LLC covering those
+methods are granted only by the separate file named PATENTS, the "EveSynapse
+Additional Patent Grant". That grant applies only to non-commercial EVE Online
+fan sites and tools, and grants no rights for non-EVE sites or commercial use.
+Read PATENTS before using those methods in any other software.
 
 Third-party components included with this software keep their own licenses.
 
-EVE Online and all associated material are the intellectual property of CCP
-Games hf. EveSynapse is not affiliated with or endorsed by CCP Games.
+EVE Online and all associated material are the intellectual property of Fenris
+Creations and are used with permission. EveSynapse is not affiliated with or
+endorsed by Fenris Creations.

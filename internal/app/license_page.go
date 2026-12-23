@@ -6,7 +6,7 @@ import (
 )
 
 // The license page serves the project's legal texts in the app's
-// own shell: the BSD-3-Clause-Clear license and the additional
+// own shell: the Agentic Clear BSD 3-Clause License and the additional
 // patent grant. The embedded files are byte copies of the LICENSE
 // and PATENTS files at the repository root; a test pins them equal
 // so the page can never drift from the canonical texts.

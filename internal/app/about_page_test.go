@@ -46,7 +46,7 @@ func TestLicensePagePublic(t *testing.T) {
 		t.Fatalf("GET /license/ = %d, want 200: %s", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	mustContain(t, "/license/", body, "BSD-3-Clause-Clear", "Patent Grant")
+	mustContain(t, "/license/", body, "Agentic Clear BSD 3-Clause License", "Synap6 Patent Grant")
 
 	rootLicense, err := os.ReadFile("../../LICENSE")
 	if err != nil {

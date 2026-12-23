@@ -1,105 +1,171 @@
 EveSynapse Additional Patent Grant
-Version 2.0, effective December 22, 2026
+Version 3.0, effective December 23, 2026
 
-Grantor: Synap6.io LLC, a Washington limited liability company doing business
-as Synap6 ("Synap6").
+Grantor: Nate Sanchez (natemsz, https://natems.dev), on behalf of himself and
+his heirs, successors, and assigns (including any Synap6 legal entity upon
+formation and assignment of any Necessary Claims) (collectively, "Grantor").
 
-1. Purpose and Ownership
+1. Purpose and Scope
 
-   EveSynapse is copyrighted and operated personally by Nate (natemsz), not by
-   Synap6. Hardware and hosting for the public instance at evesynapse.app are
-   donated by Synap6. The EveSynapse source code is licensed separately under
-   the Agentic Clear BSD 3-Clause License in the file LICENSE, which grants no
-   patent rights.
+   EveSynapse is authored, copyrighted, and operated personally by Nate
+   Sanchez (natemsz, https://natems.dev). The EveSynapse source code is
+   licensed separately under the Agentic Clear BSD 3-Clause License in the
+   file LICENSE, which grants copyright permissions only and grants no patent
+   rights.
 
-   EveSynapse uses the Licensed Methods under the same grant set out in this
-   document for all Non-Commercial EVE Online fan sites and tools. Certain
-   Licensed Methods are patent pending.
+   EveSynapse practices the Covered Architecture under the same grant set out
+   in this document for all Non-Commercial EVE Online fan sites and tools.
 
-   This document is the only grant of rights under Synap6's Patent Rights. It
-   is separate from, and does not change, the source code license.
+   This document does not represent that any patent has been granted or is
+   currently pending. It sets out the sole terms on which Grantor licenses
+   any Necessary Claims that exist now or may arise in the future. It is
+   separate from, and does not modify, the source code license in LICENSE.
 
 2. Definitions
 
-   "Licensed Methods" means the data synchronization and prioritization
-   methods used in EveSynapse, including:
+   "Affiliate" means an entity that directly or indirectly controls, is
+   controlled by, or is under common control with a party, where "control"
+   means ownership of more than fifty percent (50%) of the voting equity or
+   equivalent power to direct management.
 
-     (a) building pages and page sections only from locally stored data,
-         while separate background processes retrieve data from
-         rate-limited external services;
+   "Covered Architecture" means the data synchronization and
+   demand-prioritization architecture implemented in EveSynapse, specifically:
 
-     (b) recording data that a page could not show when it was built, and
-         ordering its retrieval ahead of other work because a user is
-         viewing that page;
+     (a) local-store-only page rendering coupled with render-time miss
+         recording that enqueues unresolved data into demand-ranked
+         background refresh queues;
 
-     (c) ordering retrieval by how close data is to a user, including data
-         the user is viewing, data indicated by the user's search input
-         while the user is typing, data referenced by the user's own
-         records, and data one or more relationships removed from those
-         records, ranked by distance and recency; and
+     (b) four-ring user-proximity prioritization that orders background
+         retrieval across active page views, keystroke-superseding
+         search-intent queues bounded to a capped per-cycle fetch slice and
+         ordered by Bayesian-smoothed empirical hit rate, entities referenced
+         directly by a user's stored records, and one-hop related entities
+         (such as affiliated corporations and alliances) queued at a lower
+         priority ring ordered by recency;
 
-     (d) spending all such retrieval from a shared, bounded budget that
-         slows or stops when the external service signals a rate or error
-         limit.
+     (c) event-driven predictive prefetching scored by learned open
+         probability, data staleness, and upstream fetch cost, operating
+         alongside viewer-activity cadence tiering and hover-prefetch
+         priority downgrading and feedback isolation; and
 
-   "Patent Rights" means all patents and patent applications (pending or
-   future), in any country, that Synap6 owns or has the right to license now
-   or in the future, to the extent they claim any Licensed Method.
+     (d) reserve-backed, anti-starvation multi-lane shared-budget allocation
+         coordinated with learned route-to-group preemptive upstream rate-
+         and error-budget self-throttling and peer-swarm warm deferral.
 
-   "Non-Commercial" means operated and made available without charging user
-   fees, subscriptions, paywalls, paid tiers, advertising revenue,
-   sponsorships, or commercial resale. Accepting voluntary donations solely to
-   offset actual hosting and operating costs does not make a site commercial.
+   For clarity, nothing in this document claims patent rights over generic
+   caching, stale-while-revalidate rendering, background polling, priority
+   queues, typeahead prefetching, or rate limiting standing alone, nor
+   restricts any technique in the public domain or prior art.
+
+   "EveSynapse" means the EveSynapse software project and codebase authored
+   and published by Nate Sanchez at
+   https://forge.natems.dev/EveSynapse/evesynapse and its official mirrors,
+   including its official releases.
 
    "Field" means Non-Commercial software whose primary purpose is to serve
-   players, corporations, or alliances of the video game EVE Online, or to
-   process data from EVE Online or its official interfaces (an EVE Online fan
-   site or tool), including EveSynapse, forks or deployed instances of
-   EveSynapse, and independent Non-Commercial EVE Online fan sites.
+   players, corporations, alliances, or communities of the video game EVE
+   Online, or to process data from EVE Online or its official interfaces (an
+   EVE Online fan site or tool), including EveSynapse, forks or derivative
+   works of EveSynapse that keep that primary purpose, and independent
+   Non-Commercial EVE Online fan sites or tools.
 
-   "You" means the person or legal entity exercising rights under this
-   document, and that entity's employees and contractors acting for it.
+   "Necessary Claims" means any claim of any patent or patent application
+   (whether now existing or later filed, issued, or acquired, in any
+   jurisdiction) that Grantor owns or has the right to license without
+   payment of royalties or other consideration to an unaffiliated third
+   party, to the extent that claim would be infringed (absent this license)
+   by making, using, running, or distributing EveSynapse (or any portion of
+   it), or by practicing the Covered Architecture in whole or in part.
+   Necessary Claims do not include claims covering separate, excluded
+   components identified in Section 4.
 
-3. Grant
+   "Non-Commercial" means operated and made available without charging user
+   fees, subscriptions, paywalls, paid feature tiers, advertising revenue,
+   paid sponsorships, or commercial resale, and not operated as part of a
+   for-profit business or commercial product. The following do not make a
+   site or tool commercial:
 
-   Subject to the terms of this document, Synap6 grants You a perpetual,
-   irrevocable, worldwide, royalty-free, non-exclusive license under the
-   Patent Rights to make, have made, use, run, copy, modify, distribute,
-   offer, and import software that practices the Licensed Methods, solely
-   within the Field.
+     (a) accepting reasonable voluntary donations or tips (for example via
+         Ko-fi, GitHub Sponsors, or non-paywalled Patreon) without paywalled
+         features or commercial operation, including holding modest operating
+         reserves for hosting, domain, and upkeep costs;
+
+     (b) accepting donated or in-kind hosting or infrastructure with simple
+         attribution text or a small non-promotional logo and link, provided
+         there are no paywalls, paid feature tiers, ad placements, or
+         commercial resale; and
+
+     (c) accepting voluntary in-game EVE Online currency (ISK) or items, to
+         the extent permitted by Fenris Creations' EVE Online policies.
+
+   "You" means the individual or legal entity exercising rights under this
+   document, together with its employees, contractors, and volunteers acting
+   on its behalf.
+
+3. Patent Grant and Binding Effect
+
+   Subject to the terms of this document, Grantor grants You a perpetual,
+   irrevocable (subject only to Section 5.3), worldwide, royalty-free,
+   non-exclusive license under the Necessary Claims to make, have made, use,
+   run, copy, modify, offer, distribute, and import EveSynapse (including
+   forks and derivative works) or any other software practicing the Covered
+   Architecture, in whole or in part, solely within the Field.
 
    This license is personal to You and may not be sold, assigned, or
-   sublicensed. Each person who operates or receives software within the Field
-   receives this grant directly from Synap6.
+   sublicensed. Each person or entity that operates, modifies, or receives
+   software within the Field receives this grant directly from Grantor.
 
-4. No Other Rights
+   Binding on Assignees. This grant is a binding encumbrance running with the
+   Necessary Claims. Any assignment, transfer, or exclusive license of any
+   Necessary Claims (whether to a Synap6 entity or to any third party) shall
+   be made expressly subject to this document, both as to existing licensees
+   and as to the continuing irrevocable grant to future licensees practicing
+   within the Field. Grantor will not transfer any Necessary Claims without
+   binding the transferee in writing to honor this document.
 
-   No license is granted, by implication, estoppel, or otherwise, for any use
-   of the Licensed Methods outside the Field. This includes any use in
-   software or websites unrelated to EVE Online (whether written from scratch
-   or derived from EveSynapse) and any commercial use. All rights not
-   expressly granted are reserved by Synap6.
+4. No Other Rights and Excluded Components
 
-   To request a commercial or non-EVE license, contact Synap6 at
+   No license is granted, by implication, estoppel, or otherwise, for any
+   practice of any Necessary Claims outside the Field. This includes any use
+   in software or websites unrelated to EVE Online (whether written from
+   scratch or derived from EveSynapse) and any commercial use. All rights not
+   expressly granted are reserved by Grantor.
+
+   Separate libraries and external services used with EveSynapse (including
+   Ranvia and xgoboost) are governed by their own licenses and are not
+   covered by this document.
+
+   To inquire about a commercial or non-EVE patent license, contact
    admin@synap6.io.
 
-5. Duration and Termination
+5. Duration, Cure, and Defensive Termination
 
-   5.1  This license is perpetual and irrevocable, and remains in effect
-        unless it terminates automatically under Section 5.2.
+   5.1  This license is perpetual and irrevocable for compliant use within
+        the Field, and remains in effect unless terminated under Section 5.3.
 
-   5.2  Your license terminates automatically, without notice, if:
+   5.2  Out-of-Field Use and Good-Faith Cure. Any practice of Necessary
+        Claims outside the Field is outside the scope of this grant and
+        unlicensed, and Grantor reserves all rights and remedies for such
+        unlicensed use; however, out-of-field use does not terminate Your
+        license for separate compliant use within the Field. In addition, if
+        an otherwise compliant EVE Online fan site or tool inadvertently
+        ceases to qualify as Non-Commercial (for example, voluntary donations
+        exceeding reasonable operating reserves) and You cure that
+        non-compliance within thirty (30) days after You become aware of it
+        or receive written notice from Grantor, Grantor waives any claim of
+        patent infringement for that inadvertent period and Your license
+        continues uninterrupted.
 
-        (a) You practice the Licensed Methods outside the Field (including in
-            any non-EVE software or for commercial use); or
+   5.3  Defensive Patent Retaliation. Your license under this document
+        terminates automatically, without notice, as of the date You or any
+        of Your Affiliates initiate patent litigation (including a
+        cross-claim or counterclaim in a lawsuit, other than in defense
+        against a patent infringement claim initiated by Grantor against You
+        or Your Affiliates) alleging that EveSynapse, or any contribution
+        accepted into EveSynapse, constitutes direct or contributory patent
+        infringement.
 
-        (b) You, or any entity that controls, is controlled by, or is under
-            common control with You, start or join any legal action claiming
-            that EveSynapse, or any software within the Field, infringes a
-            patent, or challenging the validity or enforceability of any of
-            the Patent Rights.
-
-   5.3  Sections 4, 6, 7, and 8 survive termination.
+   5.4  Sections 4, 6, 7, and 8 survive any termination.
 
 6. Prior GPL Releases
 
@@ -109,18 +175,19 @@ as Synap6 ("Synap6").
 
 7. Disclaimer and Limitation of Liability
 
-   THE PATENT RIGHTS ARE LICENSED "AS IS". SYNAP6 MAKES NO REPRESENTATION OR
-   WARRANTY THAT ANY PATENT WILL BE GRANTED, THAT ANY PATENT RIGHT IS VALID OR
-   ENFORCEABLE, OR THAT PRACTICING THE LICENSED METHODS DOES NOT INFRINGE THE
-   RIGHTS OF OTHERS. TO THE EXTENT PERMITTED BY LAW, SYNAP6 IS NOT LIABLE FOR
-   ANY DAMAGES ARISING FROM THIS DOCUMENT OR FROM THE USE OF THE LICENSED
-   METHODS.
+   THE NECESSARY CLAIMS ARE LICENSED "AS IS". GRANTOR MAKES NO REPRESENTATION
+   OR WARRANTY THAT ANY PATENT WILL ISSUE, THAT ANY PATENT CLAIM IS VALID OR
+   ENFORCEABLE, OR THAT PRACTICING THE COVERED ARCHITECTURE DOES NOT INFRINGE
+   THE RIGHTS OF OTHERS. TO THE EXTENT PERMITTED BY LAW, GRANTOR IS NOT
+   LIABLE FOR ANY DAMAGES ARISING FROM THIS DOCUMENT OR FROM THE USE OF THE
+   COVERED ARCHITECTURE.
 
 8. General
 
-   This document is governed by the laws of the State of Washington, without
-   regard to its conflict of laws rules. If any provision is held
-   unenforceable, the rest remains in effect. Synap6 may publish revised
+   This document is governed by the laws of the State of Washington (except
+   to the extent U.S. federal patent law applies), without regard to its
+   conflict of laws rules. If any provision is held unenforceable, the
+   remaining provisions stay in full effect. Grantor may publish revised
    versions of this document for future use, but no revision revokes or
    narrows perpetual, irrevocable rights already granted under this version
    for compliant use within the Field.

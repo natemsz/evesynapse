@@ -1,5 +1,5 @@
 EveSynapse
-Copyright (c) 2026 Nate (natemsz)
+Copyright (c) 2026 Nate Sanchez (natemsz, https://natems.dev)
 All rights reserved.
 
 SPDX-License-Identifier: LicenseRef-Agentic-BSD-3-Clause-Clear-1.0
@@ -12,7 +12,7 @@ Canonical text: https://github.com/natemsz/agentic-bsd-3-clause-clear/blob/v1.0/
 Agentic Clear BSD 3-Clause License
 Version 1.0
 
-Copyright (c) 2026 Nate (natemsz)
+Copyright (c) 2026 Nate Sanchez (natemsz, https://natems.dev)
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -26,9 +26,9 @@ below) provided that the following conditions are met:
      notice, this list of conditions and the following disclaimer in the
      documentation and/or other materials provided with the distribution.
 
-     * Neither the name of Nate (natemsz), EveSynapse, nor the names of its
-     contributors may be used to endorse or promote products derived from this
-     software without specific prior written permission.
+     * Neither the name of Nate Sanchez (natemsz), EveSynapse, nor the names
+     of its contributors may be used to endorse or promote products derived
+     from this software without specific prior written permission.
 
      * AI Scraping, Model Training, and Agentic Assistance:
 
@@ -79,25 +79,33 @@ IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY
 OF SUCH DAMAGE.
 
 -------------------------------------------------------------------------------
-PART B. NOTICE ON PATENT RIGHTS AND TRADEMARKS
+PART B. NOTICE ON OWNERSHIP, PATENT RIGHTS, AND TRADEMARKS
 (not part of the Agentic Clear BSD 3-Clause License text)
 -------------------------------------------------------------------------------
 
-EveSynapse is copyrighted and operated personally by Nate (natemsz), not by
-Synap6.io LLC. Hardware and hosting for the public instance at evesynapse.app
-are donated by Synap6.io LLC, doing business as Synap6.
+"EveSynapse" means the EveSynapse software project and codebase authored and
+published by Nate Sanchez (natemsz, https://natems.dev) at
+https://forge.natems.dev/EveSynapse/evesynapse and its official mirrors,
+including its official releases.
 
-The Agentic Clear BSD 3-Clause License above grants no patent rights.
-EveSynapse uses patent-pending data synchronization and prioritization
-technology owned by Synap6.io LLC under the same perpetual, irrevocable grant
-available to any non-commercial EVE Online fan site. Any rights under patents
-or patent applications owned or licensable by Synap6.io LLC covering those
-methods are granted only by the separate file named PATENTS, the "EveSynapse
-Additional Patent Grant". That grant applies only to non-commercial EVE Online
-fan sites and tools, and grants no rights for non-EVE sites or commercial use.
-Read PATENTS before using those methods in any other software.
+EveSynapse is authored, copyrighted, and operated personally by Nate Sanchez
+(natemsz, https://natems.dev).
 
-Third-party components included with this software keep their own licenses.
+The Agentic Clear BSD 3-Clause License in Part A grants copyright permissions
+only and grants no express or implied patent rights. To the extent any patent
+rights exist or later arise covering the data synchronization and
+prioritization architecture implemented in EveSynapse (synchronization
+technology authored by Nate Sanchez for Synap6), any license under those
+patent rights is granted solely by the separate file named PATENTS
+("EveSynapse Additional Patent Grant"). EveSynapse uses that architecture
+under the same perpetual, irrevocable grant available to any non-commercial
+EVE Online fan site or tool. That patent grant applies solely to
+non-commercial EVE Online fan sites and tools and grants no patent rights for
+non-EVE software or commercial use. Read PATENTS before practicing that
+architecture in other software.
+
+Separate libraries and external services used with EveSynapse (including
+Ranvia and xgoboost) remain subject to their own licenses.
 
 EVE Online and all associated material are the intellectual property of Fenris
 Creations and are used with permission. EveSynapse is not affiliated with or

@@ -10,7 +10,7 @@ package app
 // report settles, its ID is offered here, and one bounded worker
 // walks the queue: for each report it hands the spans, beside
 // the entities the reading itself resolved, to the embedded
-// student classifier and stores what comes back as notes on the
+// neural classifier and stores what comes back as notes on the
 // reading (schema 091). A slow sweep inside the worker offers
 // the same pass to settled reports that predate the step (or
 // settled while it was off), newest first, so the backlog drains
@@ -142,17 +142,17 @@ type residueNote struct {
 var errResidueAbsent = errors.New("residue: classifier not loaded")
 
 // residueEngine reads one report's leftover spans and returns the
-// strict JSON reply text. The embedded pure-Go classifier
-// (studentResidueEngine) fills this seat in production.
+// strict JSON reply text. The embedded pure-Go neural classifier
+// (classifierResidueEngine) fills this seat in production.
 type residueEngine interface {
 	Read(ctx context.Context, in residueInput) (string, error)
 }
 
-type studentResidueEngine struct {
+type classifierResidueEngine struct {
 	model *inteltag.Model
 }
 
-func (e *studentResidueEngine) Read(_ context.Context, in residueInput) (string, error) {
+func (e *classifierResidueEngine) Read(_ context.Context, in residueInput) (string, error) {
 	if e == nil || e.model == nil {
 		return "", errResidueAbsent
 	}
@@ -276,12 +276,12 @@ func (app *Application) sweepResidueBacklog(ctx context.Context) {
 	}
 }
 
-// residueEngine returns the in-process distilled classifier reader.
+// residueEngine returns the in-process neural classifier reader.
 func (app *Application) residueEngine(_ context.Context) residueEngine {
 	app.residueMu.Lock()
 	defer app.residueMu.Unlock()
 	if app.residueEng == nil {
-		app.residueEng = &studentResidueEngine{model: app.intelTagger()}
+		app.residueEng = &classifierResidueEngine{model: app.intelTagger()}
 	}
 	return app.residueEng
 }

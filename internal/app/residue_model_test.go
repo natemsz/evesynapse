@@ -274,10 +274,10 @@ func TestResidueSweepInertWhenDisabled(t *testing.T) {
 	}
 }
 
-// TestStudentResidueEngineResolvesTypoGate verifies the embedded
-// pure-Go distilled student fills residueEngine in-process and
+// TestClassifierResidueEngineResolvesTypoGate verifies the embedded
+// pure-Go neural classifier fills residueEngine in-process and
 // resolves a misspelled neighbour gate into a valid JSON reply.
-func TestStudentResidueEngineResolvesTypoGate(t *testing.T) {
+func TestClassifierResidueEngineResolvesTypoGate(t *testing.T) {
 	app := &Application{}
 	eng := app.residueEngine(context.Background())
 	in := residueInput{
@@ -289,7 +289,7 @@ func TestStudentResidueEngineResolvesTypoGate(t *testing.T) {
 	}
 	raw, err := eng.Read(context.Background(), in)
 	if err != nil {
-		t.Fatalf("studentResidueEngine.Read: %v", err)
+		t.Fatalf("classifierResidueEngine.Read: %v", err)
 	}
 	notes := validateResidueReply(in, raw)
 	found := false

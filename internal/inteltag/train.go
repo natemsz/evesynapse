@@ -35,7 +35,7 @@ type EvalMetrics struct {
 	FN           int
 }
 
-// TrainConfig controls offline student training.
+// TrainConfig controls offline classifier training.
 type TrainConfig struct {
 	Epochs    int
 	BatchSize int

@@ -1,8 +1,7 @@
-// Package inteltag is the pure-Go distilled neural intel classifier
-// used by EveSynapse and Axon. It runs in-process at sub-millisecond
-// CPU latency with zero GPU or external runtime dependencies, and
-// serves both report token tagging (TagWith) and residue span reading
-// (PredictCard).
+// Package inteltag is the pure-Go neural intel classifier used on the
+// EveSynapse server. It runs in-process at sub-millisecond CPU latency
+// with zero GPU or external runtime dependencies, and serves both
+// report token tagging (TagWith) and residue span reading (PredictCard).
 package inteltag
 
 import (

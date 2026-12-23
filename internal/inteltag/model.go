@@ -133,7 +133,7 @@ func (l *linearLayer) backward(x, dy, dx, gW, gB []float32) {
 	}
 }
 
-// Model is the compact pure-Go distilled neural intel classifier.
+// Model is the compact pure-Go neural intel classifier.
 // Safe for concurrent read-only inference across goroutines.
 type Model struct {
 	Emb        []float32
@@ -377,7 +377,7 @@ func Load(r io.Reader) (*Model, error) {
 	}, nil
 }
 
-// Embedded distilled neural classifier weights (155 KB int8 gzipped).
+// Embedded neural classifier weights (158 KB int8 gzipped).
 // INTEL_TAGGER_WEIGHTS overrides this file at runtime.
 //
 //go:embed tagger.gob.gz

@@ -63,7 +63,7 @@ type mapLex map[string][]string
 
 func (l mapLex) Kinds(lower string) []string { return l[lower] }
 
-// The embedded distilled student loads, resolves misspelled neighbour gates,
+// The embedded neural classifier loads, resolves misspelled neighbour gates,
 // splits multi-word pilots cleanly with a lexicon, and abstains on non-ship objects.
 func TestDefaultModel(t *testing.T) {
 	m, err := Default()

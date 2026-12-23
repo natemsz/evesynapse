@@ -1,5 +1,5 @@
 // Command intel-train trains, evaluates, and gates the pure-Go
-// distilled intel classifier (internal/inteltag) offline on CPU.
+// neural intel classifier (internal/inteltag) offline on CPU.
 //
 // Modes:
 //   - train:          train a model from -train (+ optional -verified),

@@ -187,7 +187,9 @@
   background: color-mix(in srgb, var(--accent) 6%, var(--row));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
 }
-.plan-node-top { display: flex; justify-content: space-between; gap: 0.45rem; align-items: baseline; min-width: 0; }
+/* A card is as wide as its column. Its chips move under the name when
+   the two do not fit on one line. */
+.plan-node-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) 0.45rem; align-items: baseline; min-width: 0; }
 .plan-node-top strong { color: var(--text-bright); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plan-node-top span { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
 .plan-fold { margin-left: 0.25rem; padding: 0 0.35rem; font-size: var(--fs-2xs); }
@@ -231,6 +233,7 @@
 }
 .plan-stage-cards {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(0.35rem, 0.8dvh, 0.5rem);
   overflow-y: auto;
   max-height: clamp(12rem, calc(100dvh - 20rem), 120rem);

@@ -31,7 +31,7 @@
 /* The activity figures: two tiles a row in the rail and on a
  * phone, more on a wide stacked page. A rail tile is narrow, so its
  * figures grow faster than the framework's do. */
-.pi-stats { --fs-stat: var(--fs-2xl); --l-stat-fit: 17cqw; }
+.pi-stats { --l-tile: 9rem; --fs-stat: var(--fs-2xl); --l-stat-fit: 17cqw; }
 .pilot-record h2, .pilot-employment h2 { margin: var(--space-4) 0 var(--space-2); }
 .pilot-employment h2 { margin-top: 0; }
 

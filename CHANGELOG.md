@@ -7,7 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v1.1.1.7] - 2026-12-22
+## [v1.2.0.0] - 2026-12-23
+
+Automated build of EveSynapse v1.2.0.0. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Bump version to 1.2.0.0 by @miko in #970
+* Show the current design in the landing gallery, loaded from the CDN by @natemsz in #969
+* Plans trips on the map with stops, places to avoid and a menu on every system by @natemsz in #966
+* Adds public Battle Reports made from public killmails by @natemsz in #965
+* Makes the fleet structure easier to read at a glance by @natemsz in #964
+* Make the shared interface pieces one kit by @natemsz in #963
+* Add a Fleet Reports page and open its timeline by touch by @natemsz in #961
+* Give the site one neutral dark style by @natemsz in #960
+* Limits the killboard to search engines and opts out of AI training in robots.txt by @natemsz in #959
+
+### 🐛 Bug Fixes
+* Shows reaction slots without picking a pilot, and fixes squeezed lists and chart labels by @natemsz in #967
+
+### 🧰 Maintenance & Dependencies
+* Adopt Agentic Clear BSD 3-Clause License and update patent grant and footers by @natemsz in #962
+
+## [v1.1.1.7]
 
 Automated build of EveSynapse v1.1.1.7. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
 If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).

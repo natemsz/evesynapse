@@ -310,7 +310,7 @@ func TestContractPanelFragment(t *testing.T) {
 	_, body = getAnon(t, app, "/contracts/search/7003/panel")
 	mustContain(t, "panel 7003", body,
 		"Contract Line Appraisal (Route Hauling Rate)",
-		"Asking Price:", "5.00\u00a0M ISK", "Cost to buy:", "100.00\u00a0K ISK")
+		"Reward:", "5.00\u00a0M ISK", "Collateral:", "100.00\u00a0K ISK")
 	if strings.Contains(body, "Spread vs cost to buy:") {
 		t.Error("the courier drawer renders a spread figure")
 	}
@@ -433,7 +433,7 @@ func TestContractSearchNegativeSpread(t *testing.T) {
 
 	_, body = getAnon(t, app, "/contracts/search/7022/panel")
 	mustContain(t, "panel 7022", body,
-		"Asking Price:", "5.00\u00a0K ISK", "Cost to buy:", "1.00\u00a0K ISK")
+		"Reward:", "5.00\u00a0K ISK", "Collateral:", "1.00\u00a0K ISK")
 	if strings.Contains(body, "Spread vs cost to buy:") {
 		t.Error("the courier summary renders a spread")
 	}

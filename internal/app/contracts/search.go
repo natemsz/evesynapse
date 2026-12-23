@@ -2296,7 +2296,9 @@ type panelView struct {
 	SingleCol bool
 	// The execution summary (the right card when there is
 	// no telemetry): the effective ask, our value, and the
-	// spread between them where both are honestly known.
+	// spread between them where both are honestly known. A
+	// courier's are its reward and its collateral.
+	Courier          bool
 	SumAsking        string
 	SumAskingTitle   string
 	SumValue         string // cost to buy the offered items on the market (the estimated value before that is stored)
@@ -2503,7 +2505,7 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 	effAsk := row.Price
 	switch row.Type {
 	case "courier":
-		effAsk = row.Reward
+		effAsk, out.Courier = row.Reward, true
 		out.SumValue, out.SumValueTitle = formatShortISK(row.Collateral), formatFullISK(row.Collateral)
 	case "auction":
 		if dv.HasTopBid {

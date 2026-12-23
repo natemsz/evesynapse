@@ -62,9 +62,9 @@ td.co-out { color: var(--danger); }
 .co-struct { display: flex; flex-direction: column; gap: var(--space-3); border-left-width: 3px; }
 .co-struct.co-warn { border-left-color: var(--gold); }
 .co-struct.co-bad { border-left-color: var(--danger); }
-.co-struct-head { display: flex; align-items: flex-start; gap: var(--space-3); }
+.co-struct-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3); }
 .co-struct-head img { flex: none; border-radius: var(--r-sm); }
-.co-struct-id { flex: 1 1 auto; min-width: 0; }
+.co-struct-id { flex: 1 1 10rem; min-width: 0; }
 .co-struct-id h3 { margin: 0; overflow-wrap: anywhere; }
 .co-struct-id p { margin: 0.15rem 0 0; font-size: var(--fs-xs); }
 .co-state { flex: none; padding: 0.1rem 0.5rem; border: 1px solid var(--hairline); border-radius: var(--r-xs); color: var(--kept); }

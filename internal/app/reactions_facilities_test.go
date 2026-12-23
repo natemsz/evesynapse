@@ -104,7 +104,8 @@ func TestReactionFacilitiesResolve(t *testing.T) {
 	_, body = getPage(t, app, cookie, "/industry/reactions/plan/")
 	mustContain(t, "reaction planner, signed in", html.UnescapeString(body),
 		"Tatara (Wormhole) · Mat -2.64% · Time -55.8% · SCI 3.10% + Tax 0.50% + 4% SCC",
-		"SCI: entered by you")
+		"SCI: entered by you",
+		"reaction slots (")
 
 	// My Structures: split into Engineering complexes (manufacturing
 	// SCI and real Mat/Time) and Refineries, plus detected corp complex.

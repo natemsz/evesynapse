@@ -54,7 +54,7 @@
   <thead><tr><th>Date</th><th data-col="title">Event</th><th>Starts in</th><th>Your response</th><th></th></tr></thead>
   <tbody>
   {{range .Calendar.Rows}}
-    <tr{{if $.Calendar.Detail}}{{if eq .ID $.Calendar.Detail.EventID}} class="yours"{{end}}{{end}}><td>{{.Date}} <span class="l-local" data-local-time="{{.DateRaw}}"></span></td><td><a href="/calendar/?character={{$.Calendar.CharacterID}}&amp;event={{.ID}}{{if $.Calendar.View}}&amp;view=1{{end}}" data-l-step="in">{{.Title}}</a></td><td><span class="countdown" data-finish="{{.DateRaw}}"></span></td><td><span class="cal-resp cal-resp-{{.RespKey}}">{{.Response}}</span></td><td>{{if .Important}}<strong>Important</strong>{{end}}</td></tr>
+    <tr{{if $.Calendar.Detail}}{{if eq .ID $.Calendar.Detail.EventID}} class="yours"{{end}}{{end}}><td><span class="cal-when">{{.Date}}</span> <span class="l-local" data-local-time="{{.DateRaw}}"></span></td><td><a href="/calendar/?character={{$.Calendar.CharacterID}}&amp;event={{.ID}}{{if $.Calendar.View}}&amp;view=1{{end}}" data-l-step="in">{{.Title}}</a></td><td><span class="countdown" data-finish="{{.DateRaw}}"></span></td><td><span class="cal-resp cal-resp-{{.RespKey}}">{{.Response}}</span></td><td>{{if .Important}}<strong>Important</strong>{{end}}</td></tr>
   {{end}}
   </tbody>
 </table>
@@ -76,7 +76,7 @@
 <div class="tw">
 <table>
   <tbody>
-    <tr><th>Starts</th><td>{{.Date}} <span class="l-local" data-local-time="{{.DateRaw}}"></span>{{if .DateRaw}} · <span class="countdown" data-finish="{{.DateRaw}}"></span>{{end}}</td></tr>
+    <tr><th>Starts</th><td><span class="cal-when">{{.Date}}</span> <span class="l-local" data-local-time="{{.DateRaw}}"></span>{{if .DateRaw}} · <span class="countdown" data-finish="{{.DateRaw}}"></span>{{end}}</td></tr>
     {{if .Duration}}<tr><th>Duration</th><td>{{.Duration}}</td></tr>{{end}}
     {{if .Owner}}<tr><th>Owner</th><td>{{if .OwnerIsChar}}{{charLink $.ViewerChars .OwnerID .Owner}}{{else}}{{.Owner}}{{end}}</td></tr>{{end}}
   </tbody>

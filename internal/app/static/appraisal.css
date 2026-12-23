@@ -92,8 +92,8 @@
 }
 .ap-drawer-body { padding: 0 0.8rem 0.8rem; }
 .ap-params {
-  margin-top: 0.9rem; background: var(--row);
-  border: 1px solid var(--box-edge); border-radius: var(--r-sm);
+  margin-top: 0.9rem; background: var(--ground);
+  border: 1px solid var(--hairline); border-radius: var(--r-sm);
   padding: 0.8rem;
 }
 .ap-pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }

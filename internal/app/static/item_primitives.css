@@ -134,7 +134,7 @@ span.itm-name { color: var(--text-bright, var(--text)); }
 .attr-res-layer { min-width: 0; line-height: 1.2; }
 .attr-res-layer small { display: block; color: var(--muted); font-size: var(--fs-xs); }
 .attr-resists--full .attr-rc {
-  display: block; height: 1.5rem; border: 1px solid #2a2a2a; border-radius: var(--r-sm); background: #0b0b0b; line-height: normal;
+  display: block; height: 1.5rem; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: #0b0b0b; line-height: normal;
 }
 .attr-resists--full .attr-rbar { opacity: 0.35; }
 .attr-resists--full .res-em .attr-rbar rect { fill: var(--v-res-em-bar, #2f7fd6); }

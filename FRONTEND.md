@@ -1208,6 +1208,9 @@ on the markup:
 - `data-col="figure"` on a header cell makes that column the headline
   figure: unlabelled, on the title's line at the right edge (a basket
   item's worth).
+- `data-narrow="rows"` shows the title, up to two figures, two text
+  columns and two `.num` columns. Give every other column
+  `data-col="extra"`. Fleet Reports is the worked example.
 - `data-col="extra"` on a header cell leaves that column out when there
   is no room.
 - `.narrow-only` on text in a cell shows it only in the narrow form,
@@ -1430,7 +1433,11 @@ holds it for every page on the framework.
   | `--row-alt` | a box on a panel; see-through, so a box inside that one is a step lighter again |
   | `--surface-pane`, `--surface-float` | drawers, bars, anything over content |
 
-  `--hairline` is the line between them. `--ground` is the color of the
+- Lines: `--hairline` goes around a block and between rows,
+  `--glass-edge` around what people press or type in (a button, a field,
+  a menu). Both follow the theme. `TestLinesUseSharedColors` fails a
+  border in a fixed gray.
+- Ground: `--ground` is the color of the
   block something sits in: `.l-panel`, `.l-panes` and `.l-pane--dir` set
   it, and whatever pins itself over scrolling content (a table's first
   column, a pane's bar) paints with it. A block with its own background

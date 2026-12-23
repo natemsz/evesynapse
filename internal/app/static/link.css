@@ -17,7 +17,7 @@
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.6rem 0.8rem 0.7rem 1rem;
-  border: 1px solid #262626;
+  border: 1px solid var(--hairline);
   border-left: 3px solid var(--ti-accent, var(--accent));
   border-radius: var(--r-md);
   background: color-mix(in srgb, var(--row) 85%, transparent);
@@ -55,7 +55,7 @@
 .lk-count strong { color: var(--text-bright); font-size: var(--fs-xl); }
 .lk-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 0.5rem; margin: 0.4rem 0 0.8rem; }
 .lk-row {
-  border: 1px solid #262626;
+  border: 1px solid var(--hairline);
   border-left: 3px solid var(--ti-accent, var(--accent));
   border-radius: var(--r-sm);
   background: color-mix(in srgb, var(--row) 85%, transparent);
@@ -79,7 +79,7 @@
    of the chosen type (the scheme rows themselves are the Settings
    picker's, in bg.css). */
 .su-tiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 0.6rem; margin: 0.7rem 0; }
-.su-tier { position: relative; display: flex; flex-direction: column; gap: 0.25rem; padding: 0.6rem 0.8rem 0.7rem 1rem; border: 1px solid #262626; border-radius: var(--r-sm); background: color-mix(in srgb, var(--row) 85%, transparent); cursor: pointer; }
+.su-tier { position: relative; display: flex; flex-direction: column; gap: 0.25rem; padding: 0.6rem 0.8rem 0.7rem 1rem; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: color-mix(in srgb, var(--row) 85%, transparent); cursor: pointer; }
 .su-tier input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .su-tier:has(input:checked) { border-color: var(--sch-accent, var(--accent)); box-shadow: 0 0 0 1px var(--sch-accent, var(--accent)) inset; }
 .su-tier:has(input:focus-visible) { box-shadow: 0 0 8px color-mix(in srgb, var(--sch-accent, var(--accent)) 60%, transparent); }
@@ -109,7 +109,7 @@
   align-items: flex-start;
   gap: 0.4rem;
   padding: 0.7rem 0.9rem 0.8rem;
-  border: 1px solid #262626;
+  border: 1px solid var(--hairline);
   border-radius: var(--r-sm);
   background: color-mix(in srgb, var(--row) 85%, transparent);
 }

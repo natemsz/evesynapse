@@ -244,8 +244,8 @@ html[data-vision="blueyellow"] .ti-a6 { --ti-accent: #e8e0f0; }
 .ti-tabs[hidden], .ti-panel[hidden] { display: none; }
 html.js .ti-tabs[data-tabs]:not([data-tabs-ready]) { display: flex; }
 html.js :has(> [data-tabs]:not([data-tabs-ready])) .ti-h { display: none; }
-.ti-tabs button { flex: none; display: inline-flex; align-items: baseline; gap: 0.4rem; padding: 0.3rem 0.7rem; border: 1px solid var(--border, #333); border-radius: var(--r-sm); background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-xs); white-space: nowrap; cursor: pointer; }
-.ti-tabs button:hover { color: var(--text-bright); border-color: #555; }
+.ti-tabs button { flex: none; display: inline-flex; align-items: baseline; gap: 0.4rem; padding: 0.3rem 0.7rem; border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-xs); white-space: nowrap; cursor: pointer; }
+.ti-tabs button:hover { color: var(--text-bright); border-color: var(--accent); }
 .ti-tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--text-bright); background: var(--row-hover); }
 .ti-tabs button small { color: var(--accent); font-size: var(--fs-xs); }
 .ti-h { margin: 0.6rem 0 0.25rem; }

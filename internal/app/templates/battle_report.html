@@ -10,7 +10,7 @@
 <div class="l-page br">
 <section class="l-panel br-head" aria-label="The battle">
   <div class="br-where">
-    <p class="br-place"><span>Battle in</span> {{systemLink .System.ID .System.Name}} <a class="map-jump" href="/map/?system={{.System.ID}}" title="Open {{.System.Name}} on the map" aria-label="Open {{.System.Name}} on the map">{{template "br-pin"}}</a></p>
+    <p class="br-place"><span>Battle in</span> {{systemLink .System.ID .System.Name}}{{mapJump .System.ID .System.Name}}</p>
     <p class="br-when br-sys"><span class="sec sec-{{.System.SecTier}}">{{.System.SecText}}</span> {{regionLink .System.RegID .System.Region}}</p>
     <p class="br-when"><time datetime="{{rfc3339 .At}}">{{.Day}}, {{.From}}</time> to {{.To}} EVE <span class="l-dim br-length">({{.Length}})</span></p>
     {{if not .Settled}}<p class="br-open">Kills are still arriving. Last updated {{.BuiltAt}} EVE.</p>{{end}}
@@ -67,8 +67,6 @@
 </div>
 {{end}}
 {{end}}
-
-{{define "br-pin"}}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>{{end}}
 
 {{/* The sides, one at a time where there is no room for two. */}}
 {{define "br-pick"}}<nav class="br-pick" aria-label="Side">{{range .Sides}}<a class="br-s{{.N}}" href="{{.Pick}}" data-land-target="br-sides"{{if .On}} aria-current="page"{{end}}><span class="br-named"><i class="br-key" aria-hidden="true"></i><span class="br-clip">{{.Name}}</span></span><small>{{battleNum .Pilots}} {{if eq .Pilots 1}}pilot{{else}}pilots{{end}}</small></a>{{end}}</nav>{{end}}

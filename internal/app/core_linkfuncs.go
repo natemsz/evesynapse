@@ -162,6 +162,20 @@ func systemLink(systemID int64, name string) template.HTML {
 	return template.HTML(fmt.Sprintf(`<a href="/system/?system=%d">%s</a>`, systemID, html.EscapeString(name)))
 }
 
+// mapJump renders the inline mini-map icon link beside a system
+// name, pointing to that system on the universe map. Empty when
+// the system ID is missing.
+func mapJump(systemID int64, name string) template.HTML {
+	if systemID <= 0 {
+		return ""
+	}
+	label := "Open on the map"
+	if name != "" {
+		label = "Open " + html.EscapeString(name) + " on the map"
+	}
+	return template.HTML(fmt.Sprintf(`<a class="map-jump" href="/map/?system=%d" title="%s" aria-label="%s"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg></a>`, systemID, label, label))
+}
+
 // regionLink renders a region name as a link to the region page.
 // Plain text when either side is missing.
 func regionLink(regionID int64, name string) template.HTML {
@@ -337,6 +351,7 @@ func linkFuncMap() template.FuncMap {
 		"corpLink":          corpLink,
 		"allianceLink":      allianceLink,
 		"systemLink":        systemLink,
+		"mapJump":           mapJump,
 		"regionLink":        regionLink,
 		"secStatus":         secStatus,
 		"mapSecTiers":       mapSecTiers,

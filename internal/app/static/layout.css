@@ -48,13 +48,13 @@
   --surface-float: var(--panel);
   /* The steps, each mixed from the scheme's own --panel: a panel or
      console on the page, a well a step under it (a console's list, a
-     picture's ground), what is raised a step over it (a button), and a
-     form field between the two. Solid, so a pinned column or bar hides
-     what scrolls under it. */
+     picture's ground, a form field), what is raised a step over it (a
+     button). Solid, so a pinned column or bar hides what scrolls under
+     it. */
   --surface-inset: color-mix(in srgb, #fff 3.8%, var(--panel));
   --surface-well: color-mix(in srgb, #000 20%, var(--surface-inset));
   --surface-raise: color-mix(in srgb, var(--text) 5.5%, var(--surface-inset));
-  --input-bg: color-mix(in srgb, #fff 5%, var(--surface-inset));
+  --input-bg: var(--surface-well);
   /* The color of the block something sits in: whatever pins itself over
      scrolling content paints with it. */
   --ground: var(--surface-page);
@@ -627,7 +627,13 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
   background: var(--surface-inset);
   box-shadow: var(--lift);
 }
-.l-pane--dir { --ground: var(--surface-well); background: var(--ground); }
+/* A field in a well goes one step further down, so it still reads as
+   set in. */
+.l-pane--dir {
+  --ground: var(--surface-well);
+  --input-bg: color-mix(in srgb, #000 20%, var(--surface-well));
+  background: var(--ground);
+}
 .l-pane { min-width: 0; padding: var(--space-3) var(--space-4) var(--space-4); }
 .l-pane:has(> .l-pane-bar > :not(.l-back)) { padding-top: 0; }
 .l-pane-bar {

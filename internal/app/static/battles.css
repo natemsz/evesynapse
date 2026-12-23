@@ -134,7 +134,7 @@
   padding: 0.4rem 0.55rem;
   border: 1px solid var(--hairline);
   border-radius: var(--r-xs);
-  background: var(--row-alt);
+  background: var(--input-bg);
   color: var(--text);
   font: inherit;
   font-size: var(--fs-sm);

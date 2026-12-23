@@ -70,7 +70,7 @@
   padding: 0.38rem 0.5rem;
   border: 1px solid var(--box-edge);
   border-radius: var(--r-xs);
-  background: var(--row-alt);
+  background: var(--input-bg);
   color: var(--text);
   font: inherit;
   font-size: var(--fs-sm);

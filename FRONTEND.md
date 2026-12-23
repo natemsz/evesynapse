@@ -1349,7 +1349,7 @@ holds it for every page on the framework.
   | `--surface-page` | the page body |
   | `--surface-well` | set into a panel: a console's list, a picture's ground |
   | `--surface-inset` | a panel, a console, a tile |
-  | `--input-bg` | a form field, a step over the panel it is in |
+  | `--input-bg` | a form field, a step under the panel or the list it is in |
   | `--surface-raise` | what stands off a panel: a button |
   | `--row-alt` | a box on a panel; see-through, so a box inside that one is a step lighter again |
   | `--surface-pane`, `--surface-float` | drawers, bars, anything over content |

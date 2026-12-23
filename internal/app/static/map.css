@@ -827,7 +827,7 @@ html.map-full-open { overflow: hidden; }
   padding: 0.25rem 0.4rem;
   border: 1px solid var(--box-edge);
   border-radius: var(--r-xs);
-  background: var(--row-alt);
+  background: var(--input-bg);
   color: var(--text);
   font: inherit;
   font-family: var(--font-body);
@@ -905,7 +905,7 @@ html.map-full-open { overflow: hidden; }
   padding: 0.35rem 0.5rem;
   border: 1px solid var(--box-edge);
   border-radius: var(--r-xs);
-  background: var(--row-alt);
+  background: var(--input-bg);
   color: var(--text);
   font: inherit;
   font-size: var(--fs-xs);
@@ -988,7 +988,7 @@ html.map-full-open { overflow: hidden; }
   padding: 0.3rem 0.4rem;
   border: 1px solid var(--box-edge);
   border-radius: var(--r-xs);
-  background: var(--row-alt);
+  background: var(--input-bg);
   color: var(--text);
   font: inherit;
   font-size: var(--fs-xs);

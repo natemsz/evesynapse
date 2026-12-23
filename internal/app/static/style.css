@@ -1263,9 +1263,9 @@ img.portrait {
 /* Fields share one look and one height (--control-h) with the buttons
    beside them. One control family: text fields, selects and
    textareas all wear the same surface, the --input-bg paint and the
-   accent-tinted --glass-edge border every panel and card uses, so a
-   field reads as a tint of the page glass, not a neutral slab pasted
-   onto it. What a field holds is data: it reads in the body face at
+   --glass-edge border every panel and card uses, so a field reads as
+   set into its panel and a button as standing off it. What a field
+   holds is data: it reads in the body face at
    the regular weight, whatever face its label wears. An input with
    no type attribute is a text field. */
 input:not([type]), input[type="text"], input[type="search"], input[type="number"], select, textarea {
@@ -1592,7 +1592,7 @@ footer .hash-pop {
 
 /* --- Home overview widgets --- */
 .fleet-tools { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
-.fleet-tools input[type="search"] { background: var(--row); color: var(--text); border: 1px solid #333; padding: 0.4rem 0.6rem; border-radius: var(--r-sm); }
+.fleet-tools input[type="search"] { background: var(--input-bg); color: var(--text); border: 1px solid #333; padding: 0.4rem 0.6rem; border-radius: var(--r-sm); }
 /* Fleet header tags: the tag filters ride in the widget's header
    band, right-aligned beside the title, the concept's TAGS line.
    They position against the card, so the markup stays inside the

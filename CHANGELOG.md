@@ -7,7 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v1.2.0.1] - 2026-12-23
+## [v1.2.0.2] - 2026-12-23
+
+Automated build of EveSynapse v1.2.0.2. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Adds shared mapJump helper and unifies Battle Reports map icon by @natemsz in #973
+* Replaces interior nebula photos with tiled per-theme starfield and renames Main Fleet by @natemsz in #972
+* Replaces intel classifier and live llama reader with a pure-Go neural classifier by @natemsz in #968
+
+### 🧰 Maintenance & Dependencies
+* Tightens LICENSE, PATENTS, legal pages, and footers by @natemsz in #974
+
+## [v1.2.0.1]
 
 Automated build of EveSynapse v1.2.0.1. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
 If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).

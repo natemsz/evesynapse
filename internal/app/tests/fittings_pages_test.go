@@ -56,7 +56,7 @@ func TestFittingsPagesSplit(t *testing.T) {
 		t.Fatalf("simulator status = %d", code)
 	}
 	apptest.MustContain(t, "/fittings/", body, "Build a fitting", "/fittings/saved/")
-	if strings.Contains(body, `id="fit-esi-list"`) {
+	if strings.Contains(body, `id="fit-list"`) {
 		t.Errorf("simulator page still embeds the saved-fits list")
 	}
 	if strings.Contains(body, "Alpha Rifter") {
@@ -70,7 +70,7 @@ func TestFittingsPagesSplit(t *testing.T) {
 		t.Fatalf("saved-fits status = %d", code)
 	}
 	apptest.MustContain(t, "/fittings/saved/", body,
-		`id="fit-esi-list"`, "Alpha Rifter", "Rifter",
+		`id="fit-list"`, "Alpha Rifter", "Rifter",
 		"Medium Shield Extender I", "Medium slots",
 		`esi=42"`, "Training plan for this fit",
 	)

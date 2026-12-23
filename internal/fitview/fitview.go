@@ -94,6 +94,9 @@ type FitDocItem struct {
 	// electronic warfare on, movement off). Empty on anything else.
 	AbilitiesOn  []string `json:"abilitiesOn,omitempty"`
 	AbilitiesOff []string `json:"abilitiesOff,omitempty"`
+	// slot is the family of the slot an EVE fitting had the item in,
+	// for a type the static data does not know yet.
+	slot string
 	// Blueprint carries copy or research facts parsed from an
 	// EFT cargo line annotation (e.g. [BPC, ME 2, TE 4, 4 runs]).
 	Blueprint *FitBlueprintFacts `json:"blueprint,omitempty"`
@@ -124,7 +127,10 @@ func (it FitDocItem) FamilyIn(familyOf map[int64]string) string {
 	if it.Cargo {
 		return FitFamilyCargo
 	}
-	return familyOf[it.TypeID]
+	if f := familyOf[it.TypeID]; f != "" && f != FitFamilyCargo || it.slot == "" {
+		return f
+	}
+	return it.slot
 }
 
 // fitDocLineKey is what makes two lines the same line: the type and
@@ -3920,18 +3926,18 @@ func (app *Builder) ParseEFT(ctx context.Context, text string) (*FitDoc, []strin
 // on its weapon's line ("Module, Charge"), the shape fitting
 // tools read back.
 func (app *Builder) FormatEFT(ctx context.Context, doc *FitDoc) string {
+	typeIDs := FitDocTypeIDs(doc)
+	return fitText(doc, app.SlotFamilies(ctx, typeIDs), app.typeNamer(ctx, typeIDs))
+}
+
+// fitText is FormatEFT given each type's slot and name. A type of no
+// known slot keeps its place at the end, with its quantity.
+func fitText(doc *FitDoc, familyOf map[int64]string, nameOf func(int64) string) string {
 	docCopy := *doc
 	SanitizeFitDoc(&docCopy)
 	doc = &docCopy
 	if doc.ShipTypeID <= 0 {
 		return ""
-	}
-	names := app.env.CachedTypeNames(ctx, FitDocTypeIDs(doc))
-	nameOf := func(id int64) string {
-		if n, ok := names[id]; ok && n != "" {
-			return n
-		}
-		return fmt.Sprintf("Type #%d", id)
 	}
 	fitName := doc.Name
 	if fitName == "" {
@@ -3941,14 +3947,6 @@ func (app *Builder) FormatEFT(ctx context.Context, doc *FitDoc) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "[%s, %s]\n", nameOf(doc.ShipTypeID), fitName)
 
-	// Classification needs the dogma snapshot; without it, keep
-	// the document order in one block rather than failing.
-	familyOf := map[int64]string{}
-	if snap, err := fit.LoadSnapshot(ctx, app.queries, FitDocTypeIDs(doc)); err == nil {
-		for _, it := range doc.Items {
-			familyOf[it.TypeID] = FitSlotFamilyOf(snap, it.TypeID)
-		}
-	}
 	weaponCharge := func(it *FitDocItem, i int) string {
 		if charge := doc.ChargeAt(it, i); charge > 0 {
 			return ", " + nameOf(charge)
@@ -4016,67 +4014,12 @@ type FittingGroup struct {
 	Items []FittingItemRow
 }
 
-// PublicFitSections groups a stored document's items the way the
-// saved-fits list does, resolving every name from the local
-// caches. Classification needs the dogma snapshot; without it
-// every line lands in Other rather than vanishing.
+// PublicFitSections groups a stored document's items by slot,
+// resolving every name from the local caches. Without the static
+// data every line lands in Other rather than vanishing.
 func (app *Builder) PublicFitSections(ctx context.Context, doc *FitDoc) []FittingGroup {
-	typeIDs := []int64{doc.ShipTypeID}
-	for _, it := range doc.Items {
-		typeIDs = append(typeIDs, it.TypeID)
-	}
-	names := app.env.CachedTypeNames(ctx, typeIDs)
-	nameOf := func(typeID int64) string {
-		if n, ok := names[typeID]; ok && n != "" {
-			return n
-		}
-		return "Type #" + idString(typeID)
-	}
-	familyOf := map[int64]string{}
-	if snap, err := fit.LoadSnapshot(ctx, app.queries, typeIDs); err == nil && snap != nil {
-		for _, id := range typeIDs {
-			familyOf[id] = FitSlotFamilyOf(snap, id)
-		}
-	}
-	familyLabel := map[string]string{
-		FitFamilyHigh: "High slots", FitFamilyMedium: "Medium slots",
-		FitFamilyLow: "Low slots", FitFamilyRig: "Rig slots",
-		FitFamilySubsystem: "Subsystem slots", FitFamilyDrone: "Drone bay", FitFamilyFighter: "Fighter bay",
-		FitFamilyCargo: "Cargo hold",
-	}
-	byFamily := map[string][]FittingItemRow{}
-	order := []string{}
-	for _, it := range doc.Items {
-		family := it.FamilyIn(familyOf)
-		if _, ok := familyLabel[family]; !ok {
-			family = "other"
-		}
-		if _, ok := byFamily[family]; !ok {
-			order = append(order, family)
-		}
-		byFamily[family] = append(byFamily[family], FittingItemRow{
-			Name: nameOf(it.TypeID), TypeID: it.TypeID,
-			Quantity: esi.FormatInt(int64(it.Qty)),
-		})
-	}
-	ordered := []string{FitFamilyHigh, FitFamilyMedium, FitFamilyLow, FitFamilyRig, FitFamilySubsystem, FitFamilyDrone, FitFamilyFighter, FitFamilyCargo}
-	seen := map[string]bool{}
-	var sections []FittingGroup
-	for _, family := range ordered {
-		items, ok := byFamily[family]
-		if !ok {
-			continue
-		}
-		seen[family] = true
-		sections = append(sections, FittingGroup{Label: familyLabel[family], Items: items})
-	}
-	for _, family := range order {
-		if seen[family] {
-			continue
-		}
-		sections = append(sections, FittingGroup{Label: "Other", Items: byFamily[family]})
-	}
-	return sections
+	typeIDs := FitDocTypeIDs(doc)
+	return fitGroups(doc, app.SlotFamilies(ctx, typeIDs), app.typeNamer(ctx, typeIDs))
 }
 
 // FitCostView is what a fit costs, as every page shows it: the

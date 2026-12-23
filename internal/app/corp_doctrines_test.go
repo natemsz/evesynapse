@@ -384,14 +384,10 @@ func TestFitToolOpensLibraryFits(t *testing.T) {
 	_, body := getPage(t, app, cookie, doctrineURL(made[0].ID))
 	mustContain(t, "doctrine page", body, "[Fixture Frigate, Pasted Boat]", "Fixture Blaster", "Keep this doctrine")
 
-	// The doctrine page keeps its in-place EFT details block: the
-	// My Loadouts preview popover does not reach this page.
+	// Its fits list what they hold, and carry their text to copy.
+	key := strconv.FormatInt(fits[0].ID, 10)
 	mustContain(t, "doctrine page", body,
-		`<details class="doctrine-eft">`,
-		`<summary>Fit as text, to import in game</summary>`)
-	if strings.Contains(body, "loadout-preview") {
-		t.Errorf("doctrine page grew the loadouts preview popover")
-	}
+		`popovertarget="fit-peek-`+key+`"`, `data-copy-from="fit-text-`+key+`"`, `<pre id="fit-text-`+key+`">`)
 
 	// An in-game fit of one of the account's characters is found and added too.
 	seedSnapshot(t, q, fixtureCharA, esi.SnapFittings, esi.Fittings{{

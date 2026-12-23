@@ -783,8 +783,12 @@ func (app *Application) handleItemType(w http.ResponseWriter, r *http.Request) {
 		}
 		userID := app.userID(ctx)
 		for _, row := range rows {
-			detail.ShipFits = append(detail.ShipFits, publicFitCardOf(db.ListPublicFitsRow(row), userID))
+			card := publicFitCardOf(db.ListPublicFitsRow(row), userID)
+			card.Ship, card.ShipTypeID, card.Hull = "", 0, "" // the page is about the ship
+			detail.ShipFits = append(detail.ShipFits, card)
 		}
+		module.LinkPublicTags(detail.ShipFits)
+		module.ListFitContents(ctx, app.fitBuilder(), detail.ShipFits)
 	}
 
 	detail.layoutTabs(r.URL.Query())

@@ -1,0 +1,212 @@
+package module
+
+import (
+	"context"
+	json "github.com/goccy/go-json"
+	"strconv"
+	"time"
+
+	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/esi"
+	"evesynapse/internal/fitview"
+	"evesynapse/internal/logging"
+)
+
+// FitCard is one fit on any page that lists fits. The "fitcard" partial
+// draws it and FitBrowser narrows and sorts a list of them (FRONTEND.md,
+// "Fit lists"). A page fills in what it knows; the card leaves out the
+// rest.
+type FitCard struct {
+	ID         int64
+	Name       string
+	URL        string // where the name leads
+	Ship       string
+	ShipTypeID int64
+	Hull       string // the ship's class: Frigate, Logistics, …
+	Updated    time.Time
+
+	// The line under the ship: whichever of these a page has.
+	Role        string // its part in the fleet
+	DoctrineID  int64
+	Doctrine    string
+	DoctrineURL string
+	Category    string
+	By          string // a public fit's author
+	Mine        bool
+	Saved       string // where the reader's own fit is saved, one of FitSaved…
+	Note        string
+
+	Figures *FitFigures // a public fit's rating, views and price
+
+	// Tags are the fit's tags; Browser turns them into TagLinks.
+	Tags     []string
+	TagLinks []FilterChoice
+
+	// Contents lists what the fit holds. ListFitContents fills it for
+	// the cards a page shows, from Doc or else from the stored Items.
+	Contents fitview.FitContents
+	Doc      *fitview.FitDoc
+	Items    string
+	// Modules is its lower-case module and charge names, one per line,
+	// for the with and without module filters.
+	Modules string
+
+	// What can be done with it. A blank address leaves the link out.
+	OpenURL string // opens it in the fitting tool
+	PageURL string // its public page
+	ShopURL string // its shopping list
+	PlanURL string // a training plan for it
+	Delete  *FitDelete
+	Add     *FitAdd // in place of OpenURL while picking fits for a doctrine
+
+	addField string
+}
+
+// Where a fit of the reader's own is saved, as My Loadouts words it.
+const (
+	FitSavedHere   = "EveSynapse"
+	FitSavedPublic = "Public"
+	FitSavedEVE    = "EVE account"
+)
+
+// Key tells a page's cards apart: a saved fit and an in-game one can
+// carry the same number.
+func (c FitCard) Key() string {
+	if c.Saved == FitSavedEVE {
+		return "eve-" + strconv.FormatInt(c.ID, 10)
+	}
+	return strconv.FormatInt(c.ID, 10)
+}
+
+// FitFigures are the figures of a public fit.
+type FitFigures struct {
+	Stars  float64
+	Rated  int64 // how many rated it
+	Views  int64
+	Price  string // "" while unknown
+	Amount float64
+}
+
+// FitDelete is a card's delete button: the saved fit and where to land.
+type FitDelete struct {
+	ID     int64
+	Next   string
+	Public bool
+}
+
+// FitAdd is a card's form that copies the fit into a doctrine.
+type FitAdd struct {
+	Action string // where it posts
+	Field  string // how the fit is named: fit, public or copy
+	Next   string // the page to come back to
+	Roles  []string
+}
+
+// AddsAs names the field a doctrine's add form takes this fit in: copy
+// for another doctrine's fit, fit for the reader's own, public for
+// somebody else's.
+func (c *FitCard) AddsAs(field string) { c.addField = field }
+
+// ListFitContents fills in what each card's fit holds, in one pass.
+func ListFitContents(ctx context.Context, b *fitview.Builder, cards []FitCard) {
+	docs := make([]*fitview.FitDoc, len(cards))
+	for i := range cards {
+		docs[i] = cards[i].Doc
+		if docs[i] == nil && cards[i].Items != "" {
+			docs[i] = ReadFitDoc(cards[i].Items, cards[i].Name)
+		}
+	}
+	for i, contents := range b.FitContents(ctx, docs) {
+		cards[i].Contents = contents
+	}
+}
+
+// NameFitShips names each card's ship and its class, given the lookup of
+// type names, in one read of each.
+func NameFitShips(ctx context.Context, typeNames func(context.Context, []int64) map[int64]string, q *db.Queries, cards []FitCard) {
+	ids := make([]int64, len(cards))
+	for i, c := range cards {
+		ids[i] = c.ShipTypeID
+	}
+	names := typeNames(ctx, ids)
+	for i := range cards {
+		if cards[i].Ship = names[ids[i]]; cards[i].Ship == "" {
+			cards[i].Ship = "Type #" + IDString(ids[i])
+		}
+	}
+	NameFitHulls(ctx, q, cards)
+}
+
+// NameFitHulls names the class of each card's ship: its group in the
+// game's data.
+func NameFitHulls(ctx context.Context, q *db.Queries, cards []FitCard) {
+	seen := map[int64]bool{}
+	var ids []int64
+	for _, c := range cards {
+		if c.ShipTypeID != 0 && !seen[c.ShipTypeID] {
+			seen[c.ShipTypeID] = true
+			ids = append(ids, c.ShipTypeID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	rows, err := q.ListTypeGroupNames(ctx, ids)
+	if err != nil {
+		logging.Errorf("fit list: ship classes: %v", err)
+		return
+	}
+	class := map[int64]string{}
+	for _, row := range rows {
+		class[row.TypeID] = row.Name
+	}
+	for i := range cards {
+		cards[i].Hull = class[cards[i].ShipTypeID]
+	}
+}
+
+// ReadFitDoc decodes a stored fit; nil when it cannot be read.
+func ReadFitDoc(itemsJSON, name string) *fitview.FitDoc {
+	var doc fitview.FitDoc
+	if json.Unmarshal([]byte(itemsJSON), &doc) != nil {
+		return nil
+	}
+	doc.Name = name
+	return &doc
+}
+
+// PublicFitCardOf is one public fit as a card.
+func PublicFitCardOf(row db.ListPublicFitsRow, userID int64) FitCard {
+	id := strconv.FormatInt(row.ID, 10)
+	card := FitCard{
+		ID: row.ID, Name: row.Name, Ship: row.ShipName, ShipTypeID: row.ShipTypeID, Hull: row.Hull,
+		By: row.AuthorName, Mine: userID > 0 && row.UserID == userID, Updated: row.UpdatedAt,
+		URL: PublicFitsPath + "fit/" + id + "/", Doc: ReadFitDoc(row.ItemsJson, row.Name),
+		Figures: &FitFigures{Views: row.ViewCount, Amount: row.TotalPrice},
+	}
+	card.PageURL = card.URL
+	if card.Mine {
+		// A public fit is a saved fit made public: the author's own
+		// opens, and adds to a doctrine, as one of their saved fits.
+		card.OpenURL = "/fittings/?local=" + id
+		card.AddsAs("fit")
+	} else {
+		card.OpenURL = "/fittings/?public=" + id
+		card.AddsAs("public")
+	}
+	if row.TotalPrice > 0 {
+		card.Figures.Price = esi.FormatISK(row.TotalPrice) + " ISK"
+	}
+	if row.RatingCount > 0 {
+		card.Figures.Stars = float64(row.RatingSum) / float64(row.RatingCount)
+		card.Figures.Rated = row.RatingCount
+	}
+	if card.Ship == "" {
+		card.Ship = "Type #" + strconv.FormatInt(row.ShipTypeID, 10)
+	}
+	if card.Doc != nil {
+		card.Doc.ShipTypeID = row.ShipTypeID
+		card.Tags = card.Doc.Tags
+	}
+	return card
+}

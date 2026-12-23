@@ -751,6 +751,37 @@ account so it follows the person, and two cards that would show on
 the same view queue one behind the other: the second renders hidden
 and drops when the first closes.
 
+### Fit lists
+
+Every page that lists ship fits draws the same card, and the pages with
+a search draw the same browser over them: Corporate Loadouts, My
+Loadouts, the Public Loadouts Browser, a doctrine's page and a ship's
+Fits tab. Don't write a fit card by hand.
+
+- `{{template "fitcards" .Cards}}` draws a list of `module.FitCard`, and
+  `"fitcard"` draws one. Fill in what the page knows; the card leaves
+  out what is blank. Its one button opens the fit, and every other link
+  stays quiet.
+- `module.ListFitContents` fills in what each fit holds, for the
+  "Modules and cargo" preview and "Copy fit text". Call it once, on the
+  cards the page shows. `module.NameFitHulls` names the ship classes.
+- `{{template "fitbrowser" .Browser}}` draws the search, the filters, the
+  sort chips, the cards and the pager from a `*module.FitBrowserView`.
+- `module.FitBrowser` says where the page lives and what it filters and
+  sorts by. `Run(cards)` does the work for a list held in memory. A page
+  that filters in SQL takes `View()` and fills in the rest, as the public
+  browser does.
+- To add a filter, add a `module.FitFilter`: its address key, its title
+  and the values a fit has. Its row, counts, active chip and links follow.
+- `Side: true` on the view puts the filters in a column beside the fits,
+  for a page with too many of them to go over the cards. Rows in `Rows`
+  are chips and rows in `Selects` are pick lists.
+- `AddTo(doctrine, roles)` swaps each card's button for the form that
+  copies the fit into a doctrine.
+
+A page that draws either one needs `fitlist.css` and `fitlist.js`: add its
+template to their two lines in `base.html`.
+
 ### Home widgets
 
 A widget is one declaration and one template file:
@@ -1300,6 +1331,12 @@ Labelled forms on phones (a `<label>` wrapping its caption and
 field) share rows two-up with the submit under them; the rule holds
 in a page's column layout too, where every field takes the full
 width. Don't override it per form.
+
+A block that already carries `popover` is a popover on a wide page and a
+sheet on a phone, opened by one button: give the button both
+`popovertarget="<id>"` and `data-sheet-open="<id>"`, and leave out
+`hidden`. Without JavaScript the browser opens the popover at every
+width. A fit card's "Modules and cargo" is the worked example.
 
 ### Phone and touch styles
 
@@ -1952,10 +1989,19 @@ With less room: it wraps with the text around it.
 - `{{template "sheet-apply" "Apply"}}`: the button at the sheet's bottom edge
 - `data-sheet-count`: on the group: how many filters are in force, shown on the Filters button
 - `.l-filterbar--stack`: on the form: its parts go under each other, each as wide as the form, for fields that need more than one row
+- `.l-filterbar--side`: on the form: it stands in a sidebar's narrow column, so each field takes the column's width
 - `.l-filterbar-pickers`: holds the main choices, which stay on the page
 - `.l-filterbar-inline-only`: on a control: it is left out on a phone, because the sheet has it
 - `.l-filterbar-actions`: holds buttons at the bar's far end
 - `data-auto-submit`: on the form: a change applies at once, except in the sheet, which waits for its button
+
+**Filter rows** (`/dev/kit/filter-rows`). Things to narrow a list by, one to a row, with every value in sight as a chip and how many it would leave. They go in a Filters form.
+With less room: each row's name goes over its chips. On a phone the rows are in the Filters sheet.
+
+- `{{template "filter-rows" .}}`: draws a list of module.FilterRow as chips
+- `{{template "filter-selects" .}}`: draws the same list as pick lists, for a narrow column
+- `Any`: on a row: the choice that takes the filter off. Without it each choice is its own yes or no
+- `Fold(12)`: on a row: values past the first 12 go behind a more button
 
 **Chips** (`/dev/kit/chips`). A row of small links, such as the filters in force or the ways to sort.
 

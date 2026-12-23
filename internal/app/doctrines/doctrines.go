@@ -58,6 +58,7 @@ const (
 	doctrineFitsMost    = 40
 	doctrineEFTMax      = 16 << 10
 	doctrineListMost    = 100 // doctrines one list page shows
+	doctrineSuggestMost = 12  // rows a search box offers
 )
 
 // doctrineTags reads a tags field into the stored form: the tags as
@@ -215,7 +216,7 @@ func (app *mod) handleDoctrineSuggest(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, mine := range app.accountEVEFits(ctx, userID) {
 			ship := app.deps.TypeNameOrID(ctx, mine.fit.ShipTypeID)
-			if len(out) < suggestBrowseMost && strings.Contains(strings.ToLower(mine.fit.Name+"\n"+ship), needle) {
+			if len(out) < doctrineSuggestMost && strings.Contains(strings.ToLower(mine.fit.Name+"\n"+ship), needle) {
 				out = append(out, module.SuggestItem{
 					ID: mine.fit.FittingID, Name: mine.fit.Name, Label: ship + " · in game on " + mine.character.Name,
 					Value: "eve:" + module.IDString(mine.character.CharacterID) + ":" + module.IDString(mine.fit.FittingID),
@@ -233,7 +234,7 @@ func (app *mod) handleDoctrineSuggest(w http.ResponseWriter, r *http.Request) {
 	}
 	if query.Get("scope") == "fits" {
 		browser, cards := app.corpFitBrowser(ctx, owner, app.deps.DoctrineChosenFor(ctx, userID, query.Get("for")), url.Values{})
-		app.deps.WriteSuggest(w, browser.suggestFits(cards, q))
+		app.deps.WriteSuggest(w, browser.Suggest(cards, q))
 		return
 	}
 
@@ -244,7 +245,7 @@ func (app *mod) handleDoctrineSuggest(w http.ResponseWriter, r *http.Request) {
 	seen := map[string]bool{}
 	add := func(name, label, address string) {
 		key := label + "\n" + strings.ToLower(name)
-		if name != "" && !seen[key] && len(out) < suggestBrowseMost && strings.Contains(strings.ToLower(name), needle) {
+		if name != "" && !seen[key] && len(out) < doctrineSuggestMost && strings.Contains(strings.ToLower(name), needle) {
 			seen[key] = true
 			out = append(out, module.SuggestItem{Name: name, Label: label, URL: address})
 		}
@@ -403,6 +404,7 @@ func (app *mod) doctrineAccess(r *http.Request) (d db.Doctrine, reads, keeps boo
 // doctrineView is one doctrine's own page.
 type doctrineView struct {
 	doctrineCard
+	Fits     []module.FitCard // the full cards, in place of the list page's short form
 	TagsText string
 	Owner    string
 	OwnerKey string
@@ -460,17 +462,10 @@ func (app *mod) handleDoctrine(w http.ResponseWriter, r *http.Request) {
 		logging.Errorf("doctrines: fits of %d: %v", d.ID, err)
 	}
 	for _, fit := range fits {
-		fv := module.DoctrineFitView{
-			ID: fit.ID, Name: fit.Name, Ship: app.deps.TypeNameOrID(ctx, fit.ShipTypeID), ShipTypeID: fit.ShipTypeID,
-			Role: fit.FleetRole, Note: fit.Note,
-		}
-		var doc fitview.FitDoc
-		if json.Unmarshal([]byte(fit.ItemsJson), &doc) == nil {
-			doc.Name = fit.Name
-			fv.EFT = app.deps.FitBuilder().FormatEFT(ctx, &doc)
-		}
-		view.Fits = append(view.Fits, fv)
+		view.Fits = append(view.Fits, doctrineFitCard(fit))
 	}
+	module.NameFitShips(ctx, app.deps.CachedTypeNames, app.queries, view.Fits)
+	module.ListFitContents(ctx, app.deps.FitBuilder(), view.Fits)
 	view.Full = len(view.Fits) >= doctrineFitsMost
 	counts := map[string]int{}
 	for _, fit := range view.Fits {
@@ -839,12 +834,12 @@ type corpFitsView struct {
 	OwnerOptions []module.OwnerOption
 	OwnerKey     string // empty when the account belongs to no owner
 	OwnerName    string
-	Browser      *fitBrowserView
+	Browser      *module.FitBrowserView
 }
 
 // corpFitBrowser sets up the browser for one owner's fits, as an
 // address filters it, and loads the fits.
-func (app *mod) corpFitBrowser(ctx context.Context, owner standing.Owner, chosen *module.NamedChoice, query url.Values) (*fitBrowser, []fitCard) {
+func (app *mod) corpFitBrowser(ctx context.Context, owner standing.Owner, chosen *module.NamedChoice, query url.Values) (*module.FitBrowser, []module.FitCard) {
 	doctrines, err := app.queries.ListDoctrinesForOwner(ctx, db.ListDoctrinesForOwnerParams{OwnerKind: owner.Kind, OwnerID: owner.ID})
 	if err != nil {
 		logging.Errorf("loadouts: doctrines of %s: %v", owner.Key(), err)
@@ -857,7 +852,7 @@ func (app *mod) corpFitBrowser(ctx context.Context, owner standing.Owner, chosen
 		names[module.IDString(d.ID)] = d.Name
 		ids = append(ids, d.ID)
 	}
-	var cards []fitCard
+	var cards []module.FitCard
 	if len(ids) > 0 {
 		fits, err := app.queries.ListDoctrineFits(ctx, ids)
 		if err != nil {
@@ -887,43 +882,53 @@ func (app *mod) corpFitBrowser(ctx context.Context, owner standing.Owner, chosen
 			if doc, ok := pending[i]; ok {
 				search, fitTags = fitSearchFields(doc, namesByID)
 			}
-			tags := doctrineTagList(d.Tags)
+			card := doctrineFitCard(fit)
+			card.DoctrineID, card.Doctrine, card.DoctrineURL, card.Category = d.ID, d.Name, module.DoctrineURL(d.ID), d.Category
+			card.Tags, card.Modules = doctrineTagList(d.Tags), search
 			for _, tag := range splitLines(fitTags) {
-				if !hasTag(tags, tag) {
-					tags = append(tags, tag)
+				if !hasTag(card.Tags, tag) {
+					card.Tags = append(card.Tags, tag)
 				}
 			}
-			cards = append(cards, fitCard{
-				ID: fit.ID, Name: fit.Name, Ship: app.deps.TypeNameOrID(ctx, fit.ShipTypeID), ShipTypeID: fit.ShipTypeID,
-				Role: fit.FleetRole, DoctrineID: d.ID, Doctrine: d.Name, DoctrineURL: module.DoctrineURL(d.ID), Category: d.Category,
-				OpenURL: "/fittings/?doctrine=" + module.IDString(fit.ID), AddField: "copy", Updated: fit.AddedAt, tags: tags,
-				moduleHay: search,
-			})
+			cards = append(cards, card)
 		}
-		app.hullClasses(ctx, cards)
+		module.NameFitShips(ctx, app.deps.CachedTypeNames, app.queries, cards)
 	}
 
 	fixed := url.Values{"owner": {owner.Key()}}
 	if chosen != nil {
 		fixed.Set("for", module.IDString(chosen.ID))
 	}
-	return &fitBrowser{
-		Path: doctrineFitsPath, Fixed: fixed, Q: strings.TrimSpace(query.Get("q")), Sort: query.Get("sort"),
+	page, _ := strconv.Atoi(query.Get("page"))
+	return &module.FitBrowser{
+		Path: doctrineFitsPath, Fixed: fixed, Q: strings.TrimSpace(query.Get("q")), Sort: query.Get("sort"), Page: page,
 		Include: strings.TrimSpace(query.Get("include")), Exclude: strings.TrimSpace(query.Get("exclude")),
-		Sorts: []browseSort{
-			{"doctrine", "Doctrine", byFold(func(c *fitCard) string { return c.Doctrine })},
-			sortFitName, sortFitShip,
-			{"part", "Part", byFold(func(c *fitCard) string { return c.Role })},
+		Sorts: []module.FitSort{
+			{Key: "doctrine", Label: "Doctrine", Less: module.ByFold(func(c *module.FitCard) string { return c.Doctrine })},
+			module.SortFitName, module.SortFitShip,
+			{Key: "part", Label: "Part", Less: module.ByFold(func(c *module.FitCard) string { return c.Role })},
 		},
-		Filters: []fitFilter{
-			{Key: "part", Title: "Part", Value: query.Get("part"), Of: func(c *fitCard) []string { return []string{c.Role} }},
-			{Key: "doctrine", Title: "Doctrine", Value: query.Get("doctrine"), Most: 16,
-				Of: func(c *fitCard) []string { return []string{module.IDString(c.DoctrineID)} }, Label: func(id string) string { return names[id] }},
-			{Key: "category", Title: "Category", Value: strings.TrimSpace(query.Get("category")), Most: 12, Of: func(c *fitCard) []string { return []string{c.Category} }},
-			filterHull(strings.TrimSpace(query.Get("hull"))),
-			filterTag(strings.TrimSpace(query.Get("tag"))),
+		Filters: []module.FitFilter{
+			{Key: "part", Title: "Part", Value: query.Get("part"), Of: func(c *module.FitCard) []string { return []string{c.Role} }},
+			{Key: "doctrine", Title: "Doctrine", Value: query.Get("doctrine"), Most: 12,
+				Of: func(c *module.FitCard) []string { return []string{module.IDString(c.DoctrineID)} }, Label: func(id string) string { return names[id] }},
+			{Key: "category", Title: "Category", Value: strings.TrimSpace(query.Get("category")), Most: 12, Of: func(c *module.FitCard) []string { return []string{c.Category} }},
+			module.FilterFitHull(query.Get("hull")),
+			module.FilterFitTag(query.Get("tag")),
 		},
 	}, cards
+}
+
+// doctrineFitCard is one fit of a doctrine as a card. NameFitShips names
+// its ship.
+func doctrineFitCard(fit db.DoctrineFit) module.FitCard {
+	open := "/fittings/?doctrine=" + module.IDString(fit.ID)
+	card := module.FitCard{
+		ID: fit.ID, Name: fit.Name, URL: open, OpenURL: open, Updated: fit.AddedAt,
+		ShipTypeID: fit.ShipTypeID, Role: fit.FleetRole, Note: fit.Note, Items: fit.ItemsJson,
+	}
+	card.AddsAs("copy")
+	return card
 }
 
 func (app *mod) handleCorpFits(w http.ResponseWriter, r *http.Request) {
@@ -943,9 +948,10 @@ func (app *mod) handleCorpFits(w http.ResponseWriter, r *http.Request) {
 	view.OwnerOptions, view.OwnerKey, view.OwnerName = options, owner.Key(), app.deps.OwnerName(ctx, owner)
 	chosen := app.deps.DoctrineChosenFor(ctx, userID, r.URL.Query().Get("for"))
 	browser, cards := app.corpFitBrowser(ctx, owner, chosen, r.URL.Query())
-	view.Browser = browser.run(cards)
-	view.Browser.For = chosen
-	view.Browser.Placeholder = "Search fits, ships and doctrines…"
+	view.Browser = browser.Run(cards)
+	view.Browser.AddTo(chosen, app.deps.FleetRoles())
+	module.ListFitContents(ctx, app.deps.FitBuilder(), view.Browser.Cards)
+	view.Browser.Placeholder = "Fit, ship, module or doctrine…"
 	view.Browser.SuggestURL = "/doctrines/suggest?scope=fits&" + browser.Fixed.Encode()
 	view.Browser.Empty = "No fits yet. A fit shows here once it is in one of " + view.OwnerName + "'s doctrines."
 	app.deps.Render(ctx, w, http.StatusOK, "corp_fits.html", data)

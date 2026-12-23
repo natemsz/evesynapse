@@ -40,9 +40,9 @@ func TestDoctrineFitBrowserSearchesItemNames(t *testing.T) {
 	f.post(director, doctrineURL(made[0].ID)+"/fits/add", url.Values{"fit": {strconv.FormatInt(fit.ID, 10)}})
 
 	_, body := getPage(t, f.app, director, doctrineFitsPath+"?q=test+module")
-	mustContain(t, "corporate fits by module name", body, "Named Fit")
+	mustContain(t, "corporate fits by module name", body, `">Named Fit</a>`)
 	_, body = getPage(t, f.app, director, doctrineFitsPath+"?q=zzz-no-match")
-	if strings.Contains(body, "Named Fit") {
+	if strings.Contains(body, `">Named Fit</a>`) {
 		t.Fatal("a fit matched a search none of its names contain")
 	}
 }

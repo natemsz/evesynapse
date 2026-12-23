@@ -26,29 +26,8 @@
 <div class="co-sec"><h2 id="doctrine-fits-title">Fits</h2></div>
 {{end}}
 {{if .Fits}}
-<div class="co-cards">
-{{range .Fits}}
-<article class="l-panel co-card co-fit">
-  {{if .ShipTypeID}}<img class="fit-card-ship" src="{{typeRender .ShipTypeID 64}}" width="64" height="64" alt="" loading="lazy">{{end}}
-  <div class="co-fit-body">
-    <h3><a href="/fittings/?doctrine={{.ID}}">{{.Name}}</a></h3>
-    <p class="fit-card-line">{{itemSublink .ShipTypeID .Ship}}</p>
-    {{if or .Role .Note}}<p class="fit-card-line">{{if .Role}}<span class="doctrine-role"><span class="fl-swatch {{roleClass .Role}}" aria-hidden="true"></span>{{.Role}}</span> {{end}}{{.Note}}</p>{{end}}
-  </div>
-  {{if .EFT}}
-  <details class="doctrine-eft">
-    <summary>Fit as text, to import in game</summary>
-    <pre id="doctrine-eft-{{.ID}}">{{.EFT}}</pre>
-  </details>
-  {{end}}
-  <div class="co-card-foot form-actions">
-    <a class="btn" href="/fittings/?doctrine={{.ID}}">Open in fitting tool</a>
-    {{if .EFT}}<button type="button" class="btn btn-quiet" data-copy data-copy-from="doctrine-eft-{{.ID}}">Copy fit text</button>{{end}}
-  </div>
-</article>
-{{end}}
-</div>
-<p class="prose">The fitting tool shows a fit's numbers with your own skills and what you still have to train. In game, copy a fit's text and use "Import from clipboard" in the fitting window.</p>
+{{template "fitcards" .Fits}}
+<p class="prose">The fitting tool shows a fit's numbers with your own skills and what you still have to train. To import a fit in game, copy its text and use "Import from clipboard" in the fitting window.</p>
 {{else}}
 <p class="co-note">No fits in this doctrine yet.{{if .Keeps}} Add some under Manage.{{end}}</p>
 {{end}}

@@ -1279,8 +1279,12 @@
       }
       bindSheetSwipe(sheet, head);
       sheet.classList.toggle("as-sheet", on);
+      // A block that is a popover of its own stays one off the phone
+      // band, opened by the same button.
+      if (sheet._ownPopover === undefined) sheet._ownPopover = sheet.hasAttribute("popover");
       if (sheetPopovers) {
         if (on) sheet.setAttribute("popover", "manual");
+        else if (sheet._ownPopover) sheet.setAttribute("popover", "auto");
         else sheet.removeAttribute("popover");
       }
       if (on) {
@@ -1288,13 +1292,13 @@
         sheet.setAttribute("aria-modal", "true");
         if (sheet.getAttribute("data-sheet-title")) sheet.setAttribute("aria-label", sheet.getAttribute("data-sheet-title"));
       } else {
-        sheet.removeAttribute("role");
+        if (!sheet._ownPopover) sheet.removeAttribute("role");
         sheet.removeAttribute("aria-modal");
         if (openSheet === sheet) closePhoneSheet(false, true);
       }
       var t = sheetTriggers(sheet);
       for (j = 0; j < t.length; j++) {
-        t[j].hidden = !on;
+        t[j].hidden = !on && !sheet._ownPopover;
         t[j].setAttribute("aria-controls", sheet.id);
         t[j].setAttribute("aria-expanded", openSheet === sheet ? "true" : "false");
       }
@@ -1312,7 +1316,10 @@
     if (!el) return;
     if (el.hasAttribute("data-sheet-close")) { closePhoneSheet(true, false); return; }
     var sheet = document.getElementById(el.getAttribute("data-sheet-open"));
-    if (sheet) openPhoneSheet(sheet, el);
+    if (!sheet) return;
+    // The browser would toggle a popover's own button as well.
+    if (sheet.classList.contains("as-sheet")) ev.preventDefault();
+    openPhoneSheet(sheet, el);
   });
   document.addEventListener("keydown", function (ev) {
     if (ev.key === "Escape" && openSheet) closePhoneSheet(true, false);
@@ -7146,9 +7153,20 @@
     var form = t.closest("form[data-auto-submit]");
     // Phone sheets apply all changes together from their footer.
     if (!form || t.closest(".filter-fields.as-sheet")) return;
+    // Arrow keys move through a radio group one choice at a time; the
+    // reader stops on one with Enter or Space.
+    if (t.type === "radio" && arrowed === t.name) return;
     if (typeof form.requestSubmit === "function") form.requestSubmit();
     else form.submit();
   });
+  var arrowed = "";
+  document.addEventListener("keydown", function (e) {
+    var t = e.target;
+    if (!t || t.type !== "radio" || !t.closest("form[data-auto-submit]")) return;
+    arrowed = /^Arrow/.test(e.key) ? t.name : "";
+    if ((e.key === " " || e.key === "Enter") && t.checked) { e.preventDefault(); t.form.requestSubmit(); }
+  });
+  document.addEventListener("pointerdown", function () { arrowed = ""; }, true);
 
   window.esLive = { mark: mark, settle: settle, drop: drop, reset: reset, flash: flash, pill: pill, stream: stream, seen: seen, retime: retime };
 })();

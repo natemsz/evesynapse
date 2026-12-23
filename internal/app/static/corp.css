@@ -113,14 +113,6 @@ form.co-card > label { flex: none !important; }
 /* Ship replacement: the evidence badges on a request. */
 .co-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: var(--fs-md); }
 
-/* A fit on the doctrine page. */
-.co-fit { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3); }
-.co-fit > img { flex: none; border-radius: var(--r-sm); }
-.co-fit .co-fit-body { flex: 1 1 10rem; min-width: 0; }
-.co-fit .co-fit-body > * { margin: 0 0 0.25rem; }
-.co-fit details, .co-fit .co-card-foot { flex: 1 1 100%; }
-.co-fit pre { max-width: 100%; overflow-x: auto; font-size: var(--fs-sm); }
-
 /* On a narrow page the bar's controls take the full row. */
 @container page (max-width: 34rem) {
   .co-filter { max-width: none; flex-basis: 100%; }

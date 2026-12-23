@@ -1,0 +1,98 @@
+/* EveSynapse: lists of fits. The cards and the filters over them, the
+   same on Corporate Loadouts, My Loadouts, the Public Loadouts Browser,
+   a doctrine's page and a ship's Fits tab. Markup: fitbrowser.html;
+   how to use it: FRONTEND.md, "Fit lists". */
+
+/* --- the filters --- */
+.fit-filters { align-items: end; margin: 0; }
+.fit-filters > .searchwrap { flex: 1 1 10rem; width: auto; max-width: 32rem; }
+.fit-filters > .searchwrap input { width: 100%; }
+.l-page > .fit-filters > .filter-fields > label { flex: 0 1 11rem; }
+.fit-filters > .filter-fields > label :is(input, select) { width: 100%; }
+/* The button after the last box sends them all. On a phone the boxes are
+   in a sheet with a button of its own, and the one by the search stays. */
+.filter-fields.as-sheet > .fit-filters-go { display: none; }
+@media (min-width: 45.01rem) { .fit-filters > button[type="submit"] { display: none; } }
+.fit-beside .fit-filters-go { flex: 1 1 100%; }
+.fit-beside { --l-side: 17rem; --l-main-min: 60%; align-items: flex-start; }
+.fit-beside > .fit-filters > .searchwrap { flex-basis: 9rem; }
+.browse-for { margin: 0; padding: 0.6rem 0.9rem; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.browse-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); color: var(--muted); }
+.browse-head strong { color: var(--text-bright); }
+.browse-sorts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.fit-none { margin: 0; color: var(--muted); }
+
+/* --- the cards --- */
+.fit-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--space-3); }
+/* The picture and the words, then what is in the fit, then what can be
+   done with it. The words take the spare height, so the last two rows
+   line up across a row of cards. */
+.fit-card {
+  display: grid; grid-template: "pic words" 1fr "has has" auto "do do" auto / auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3); padding: var(--space-3); min-width: 0;
+  background: var(--surface-inset); border: 1px solid var(--hairline); border-radius: var(--r-md);
+}
+.fit-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.fit-card-ship { grid-area: pic; width: 64px; height: 64px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-pane); }
+.fit-card-body { grid-area: words; min-width: 0; }
+.fit-card:not(:has(> .fit-card-ship)) > .fit-card-body { grid-column: 1 / -1; }
+.fit-card h3 { margin: 0 0 0.2rem; font-family: var(--font-body); font-size: var(--fs-md); font-weight: 600; letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; }
+/* The name leads its card: a shade lighter than the links under it. */
+.fit-card h3 a { color: color-mix(in srgb, var(--gold) 80%, #ffffff); }
+.fit-card-line { margin: 0 0 0.2rem; color: var(--muted); overflow-wrap: anywhere; }
+.fit-card-line small { margin-left: 0.25rem; }
+.fit-card-line b { color: var(--text); font-family: var(--font-num); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; }
+.fit-card-line .fit-stars { color: var(--gold); }
+.fit-card-line .doctrine-role { display: inline; margin-right: 0.35rem; font-size: inherit; }
+.fit-card-figs { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
+.fit-card .tag-row { margin: 0.3rem 0 0; }
+.fit-saved { display: inline-block; padding: 0.05rem 0.45rem; border: 1px solid var(--hairline); border-radius: var(--r-sm); color: var(--muted); }
+.fit-saved[data-in="Public"] { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 40%, transparent); }
+.fit-saved[data-in="EVE account"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+
+.fit-card-actions { grid-area: do; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--hairline); }
+.fit-card-actions .inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.fit-card-actions .lo-delete-form { margin-left: auto; }
+.fit-plan-icon { display: inline-flex; align-items: center; color: var(--accent); }
+.fit-delete-icon { display: inline-flex; align-items: center; justify-content: center; padding: 0.25rem; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); cursor: pointer; }
+.fit-plan-icon svg, .fit-delete-icon svg { width: 20px; height: 20px; }
+.fit-delete-icon:is(:hover, :focus-visible) { color: var(--danger); }
+.fit-delete-icon:focus-visible { outline: none; box-shadow: 0 0 8px color-mix(in srgb, var(--danger) 55%, transparent); }
+
+/* --- what is in a fit --- */
+.fit-card-has { grid-area: has; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); }
+.fit-card-has > :is(button, a) {
+  display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0; border: 0; background: none; box-shadow: none;
+  color: var(--muted); text-decoration: none; cursor: pointer;
+  font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); font-synthesis-weight: none;
+  letter-spacing: 0.06em; text-transform: uppercase;
+}
+.fit-card-has > :is(button, a):is(:hover, :focus-visible) { color: var(--text-bright); }
+html:not(.js) .fit-copy { display: none; }
+.fit-card-has > .copied { color: var(--kept); }
+.fit-peek-btn::before { content: "▸"; display: inline-block; margin-right: 0.35rem; }
+.fit-card:has(.fit-peek:popover-open) .fit-peek-btn::before { rotate: 90deg; }
+/* A popover, so it lies over the page and nothing cuts it off.
+   fitlist.js puts it beside its button; without JavaScript the browser
+   centers it. */
+.fit-peek {
+  width: max-content; max-width: min(44rem, calc(100vw - 2rem)); max-height: min(70vh, 34rem); overflow: auto; overscroll-behavior: contain;
+  padding: var(--space-3); color: var(--text); background: var(--panel);
+  border: 1px solid var(--glass-edge); border-radius: var(--r-md); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+.fit-peek-groups { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); }
+.fit-peek-groups > section { flex: 0 1 12.5rem; }
+.fit-peek.as-sheet .fit-peek-groups > section { flex: 1 1 100%; }
+.fit-peek h4 { margin: 0 0 0.2rem; color: var(--muted); font-size: var(--fs-xs); letter-spacing: 0.08em; text-transform: uppercase; }
+.fit-peek ul { margin: 0; padding: 0; list-style: none; }
+.fit-peek li { padding: 0.1rem 0; overflow-wrap: anywhere; }
+.fit-peek-text { margin-top: var(--space-3); }
+.fit-peek-text summary { color: var(--muted); cursor: pointer; }
+.fit-peek-text pre { max-height: 22rem; margin: var(--space-2) 0 0; padding: var(--space-2); overflow: auto; white-space: pre-wrap; font-size: var(--fs-xs); background: var(--surface-pane); border: 1px solid var(--hairline); border-radius: var(--r-sm); }
+
+@media (pointer: coarse) {
+  .fit-card-has > :is(button, a) { min-height: var(--tap); }
+  .fit-card-actions > :is(a:not(.btn), .fit-plan-icon), .fit-delete-icon { display: inline-flex; align-items: center; justify-content: center; min-width: var(--tap); min-height: var(--tap); }
+  /* The icon's own margin hangs past the card's edge, so it lines up. */
+  .fit-card-actions .lo-delete-form { margin-right: calc((20px - var(--tap)) / 2); }
+}

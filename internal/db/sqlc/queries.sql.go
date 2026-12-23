@@ -1466,7 +1466,7 @@ const listLocalFittings = `-- name: ListLocalFittings :many
 SELECT id, user_id, name, ship_type_id, items_json, is_public, is_draft, created_at, updated_at FROM local_fittings
 WHERE user_id = $1
 ORDER BY updated_at DESC, id DESC
-LIMIT 100
+LIMIT 500
 `
 
 type ListLocalFittingsRow struct {

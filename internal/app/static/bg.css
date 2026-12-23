@@ -375,19 +375,6 @@ html.js body > .switcher-menu.flyout.is-open {
   html.js body > .switcher-menu.flyout { transition: none; }
 }
 
-/* My Loadouts: the training-plan action is a skill-book glyph,
-   not a text link, so a card's actions row stays one line for
-   both fit sources. */
-.fit-plan-icon {
-  display: inline-flex;
-  align-items: center;
-  color: var(--accent);
-}
-.fit-plan-icon svg {
-  width: 20px;
-  height: 20px;
-}
-
 /* An open suggestion list lifts main over later siblings so the
    list clears the footer, but the lift in style.css (z-index 70)
    also carried main over the sticky top bar (z-index 10): typing

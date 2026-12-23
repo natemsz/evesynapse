@@ -16,7 +16,7 @@
     <thead><tr><th>System</th><th>ADM</th><th data-col="figure">Window</th></tr></thead>
     <tbody>{{range .Systems}}<tr{{if .Open}} class="sov-edge"{{end}}>
       <th scope="row">{{template "prof-sov-system" .System}}{{if .Capital}} <span class="badge sov-cap">Capital</span>{{end}}</th>
-      <td data-sort="{{.ADM}}"><span class="sov-adm sov-adm-{{.ADMTier}}">{{.ADM}}</span><svg class="l-meter sov-adm-m sov-adm-{{.ADMTier}}" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.ADMPct}}" height="4"/></svg></td>
+      <td data-sort="{{.ADM}}"><span class="sov-adm sov-adm-{{.ADMTier}}">{{.ADM}}</span>{{template "meter" .ADMPct}}</td>
       <td class="sov-nw">{{if .EdgeText}}{{if .Open}}<span class="sov-live">Open</span> <span class="sov-dim">closes</span> {{else}}<span class="sov-dim">opens</span> {{end}}<time datetime="{{.Edge.Format "2006-01-02T15:04:05Z07:00"}}" data-finish="{{.Edge.Format "2006-01-02T15:04:05Z07:00"}}">{{.EdgeText}}</time>{{else}}<span class="sov-dim">—</span>{{end}}</td>
     </tr>{{end}}</tbody>
   </table>

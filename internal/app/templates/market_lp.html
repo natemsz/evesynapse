@@ -70,7 +70,7 @@
     {{range .Balances}}<a class="diritem{{if .On}} on{{end}}" href="{{.Href}}" title="{{if .On}}Show every store{{else}}Show only {{.Store}}{{end}}">
       <span class="dir-top"><span class="dir-name">{{.Store}}</span><span class="dir-val">{{.Points}} LP</span></span>
       {{if gt (len .Pilots) 1}}<span class="dir-sub">{{range $i, $p := .Pilots}}{{if $i}} · {{end}}{{$p.Name}} {{$p.Points}}{{end}}</span>{{else}}{{range .Pilots}}<span class="dir-sub">{{.Name}}</span>{{end}}{{end}}
-      <svg class="l-meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.MeterPct}}" height="4"/></svg>
+      {{template "meter" .MeterPct}}
     </a>{{end}}
   </div>
   {{else if .SignedIn}}
@@ -101,7 +101,7 @@
         <td class="mt-num" title="{{.ISKCost}} ISK">{{.ISKCostShort}}</td>
         <td class="mt-reqs">{{template "reqicons" .Requirements}}</td>
         <td class="mt-num lp-worth" title="{{.Value}} ISK" data-sort="{{.Value}}">{{sparkFig .ValueShort .Spark}}</td>
-        <td class="mt-num lp-per" data-sort="{{.ISKPerLP}}">{{if .ISKPerLPDir}}<span class="mt-chg {{.ISKPerLPDir}}"><strong>{{.ISKPerLP}}</strong></span>{{else}}<strong>{{.ISKPerLP}}</strong>{{end}}<svg class="l-meter lp-meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.MeterPct}}" height="4"/></svg></td>
+        <td class="mt-num lp-per" data-sort="{{.ISKPerLP}}">{{if .ISKPerLPDir}}<span class="mt-chg {{.ISKPerLPDir}}"><strong>{{.ISKPerLP}}</strong></span>{{else}}<strong>{{.ISKPerLP}}</strong>{{end}}<span class="l-meter lp-meter" aria-hidden="true"><i class="{{geo "w" .MeterPct}}"></i></span></td>
         <td class="mt-num">{{.TradedDay}}{{if .VolumeWarn}}<br><small class="lp-vol-warn" title="{{.VolumeNote}}">{{.VolumeWarn}}</small>{{end}}</td>
       </tr>
     {{end}}

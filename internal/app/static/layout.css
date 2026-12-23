@@ -522,16 +522,25 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
    shrinks to stay on one line instead of wrapping. */
 .l-stat-value { font-family: var(--font-num); font-size: var(--fs-4xl); font-size: clamp(var(--fs-sm), 9cqw, var(--fs-4xl)); font-weight: var(--fw-num-strong); line-height: 1.1; color: var(--text-bright); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .l-stat-value.text { font-family: var(--font-body); font-size: var(--fs-2xl); white-space: normal; }
-.l-stat-sub { color: var(--muted); font-size: var(--fs-xs); }
+.l-stat-sub { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .l-stat.warn .l-stat-value { color: var(--gold); }
 .l-stat.hot .l-stat-value { color: var(--v-bad, #e5533d); }
 .l-stat.ok .l-stat-value { color: var(--kept); }
 
-/* Meter: a used-of-max bar, its fill as SVG geometry (a 100-unit
-   viewBox, the CSP allows no inline widths). */
-.l-meter { display: block; width: 100%; height: 0.4rem; border-radius: 999px; background: var(--track); overflow: hidden; }
-.l-meter rect { fill: var(--data); }
-.l-meter.full rect { fill: var(--gold); }
+/* Meter: how much of something is used. {{template "meter" .Pct}} draws
+   it. A page sets its width, height, color and the gap above it with
+   --l-meter, --l-meter-h, --l-meter-fill and --l-meter-gap. */
+.l-meter { display: block; width: var(--l-meter, 100%); height: var(--l-meter-h, 0.35rem); margin-top: var(--l-meter-gap, 0); border-radius: 1px; background: var(--track); overflow: hidden; }
+.l-meter > * { display: block; height: 100%; background: var(--l-meter-fill, var(--data)); }
+.l-meter.full { --l-meter-fill: var(--gold); }
+/* A figure and its meter on one line. Without room beside the figure
+   the meter moves under it. --l-meter-figure gives the figures one
+   width, so the meters of a list line up. */
+.l-metered { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; min-width: 0; }
+.l-metered > * { flex: none; min-width: var(--l-meter-figure, 0); }
+.l-metered > .l-meter { flex: 1 1 var(--l-meter, 4rem); min-width: 0; max-width: var(--l-meter, none); margin-top: 0; }
+.l-metered--end { flex-direction: row-reverse; text-align: right; }
+:is(.num, .mt-num) > .l-metered { justify-content: flex-end; }
 
 /* Reusable pagination controls (templates/pager.html). */
 .l-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.3rem; }
@@ -1145,7 +1154,7 @@ tbody tr[data-row-sel] { cursor: pointer; }
   font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-2xs);
   letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-2); white-space: nowrap;
 }
-.l-fig { display: block; font-family: var(--font-num); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; color: var(--text-bright); white-space: nowrap; }
+.l-fig { display: block; font-size: var(--l-fig-size, inherit); line-height: 1.25; font-family: var(--font-num); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; color: var(--text-bright); white-space: nowrap; }
 .l-fig.pos { color: var(--good); }
 .l-fig.neg { color: var(--bad); }
 /* The small line under a name or a figure. */
@@ -1153,18 +1162,14 @@ tbody tr[data-row-sel] { cursor: pointer; }
 .l-dim { color: var(--muted); }
 /* A sentence at a block's foot: how a figure is worked out. */
 .l-note { margin: var(--space-3) 0 0; max-width: 78rem; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); text-wrap: pretty; }
-/* An item's or a pilot's picture on its own ground. */
+/* An item's or a pilot's picture on its own ground, --l-pic across. */
 .l-pic {
-  display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem;
+  display: grid; place-items: center; flex: none; width: var(--l-pic, 2.75rem); height: var(--l-pic, 2.75rem);
   border-radius: var(--r-sm); background: var(--surface-well); box-shadow: inset 0 0 0 1px var(--hairline);
   overflow: hidden; color: var(--muted);
 }
 .l-pic :is(img, svg) { width: 100%; height: 100%; object-fit: cover; }
 .l-pic svg { padding: 0.6rem; }
-/* A thin bar in a line of text: <i class="l-bar"><i class="{{geo "w" .Pct}}"></i></i>.
-   --f colors its fill. */
-.l-bar { position: relative; display: block; height: 5px; border-radius: 1px; background: var(--track); overflow: hidden; }
-.l-bar > i { position: absolute; inset: 0 auto 0 0; background: var(--f, var(--data)); }
 
 /* Tiles as one strip: the same labels, figures and notes in a third of
    the height. */

@@ -111,7 +111,7 @@
   </div>
   <div class="jb-insp-when">
     {{if eq .Row.State "active"}}<p><span class="l-sub">Finishes</span> <b class="countdown" data-finish="{{.EndRaw}}">{{.End}}</b></p>{{else}}<p><b>{{.Row.StateText}}</b></p>{{end}}
-    {{if .ProgressPct}}<svg class="l-meter jb-insp-meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.ProgressPct}}" height="4"/></svg>
+    {{if .ProgressPct}}{{template "meter" .ProgressPct}}
     <p class="l-sub jb-ends"><span>{{.Start}}</span><span>{{.Progress}}</span></p>{{end}}
   </div>
   <dl class="jb-insp-facts">

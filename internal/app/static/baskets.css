@@ -44,8 +44,7 @@ tr.bk-own { --row-edge: var(--accent); --row-edge-w: 2px; }
 .bk-mv li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; padding: 0.45rem 0; border-bottom: 1px solid var(--hairline); }
 .bk-mv-name { flex: 1 1 10rem; min-width: 0; }
 .bk-mv-name small { color: var(--muted); }
-.bk-share { display: inline-flex; align-items: center; gap: 0.5rem; }
-.bk-share .l-meter { width: 3.5rem; }
+.bk-share { --l-meter: 3.5rem; }
 
 .bk-edit-cols { --l-side: 17rem; --l-main-min: 60%; align-items: start; }
 .bk-rename { flex-direction: column; align-items: stretch; }

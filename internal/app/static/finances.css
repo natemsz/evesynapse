@@ -68,9 +68,9 @@
 .fo-heat.very-hot { color: var(--danger); }
 
 /* Left: the figure over a meter of what is still listed. */
-.fo-vol { display: block; }
+.fo-vol { display: block; min-width: 4rem; }
+.fo-vol + .l-meter { --l-meter-gap: 0.3rem; }
 .fo-when { white-space: nowrap; }
-.fo-meter { width: 100%; min-width: 4rem; margin-top: 0.3rem; }
 
 /* Trend: the stored 30-day typical sell, drawn small. */
 .fo-trend { width: 6rem; }
@@ -144,8 +144,7 @@ tbody tr.order-beaten { --row-edge: var(--danger); --row-edge-w: 3px; }
   & .fo-lead { font-size: var(--fs-md); line-height: 1.3; }
   & .fo-ladder { display: grid; grid-template-columns: 1fr 1.1fr .8fr 1.5fr; gap: .5rem .9rem; margin: 0; }
   & .fo-ladder dd { margin: .1rem 0 0; }
-  & .fo-ladder .l-fig { font-size: var(--fs-md); }
-  & .fo-ladder .bad .l-fig { color: var(--bad); }
+  & .fo-ladder { --l-fig-size: var(--fs-md); }
   & .fo-act { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-4); min-width: 17rem; }
   & .fo-act p { text-align: right; }
   & .fo-act strong { font-size: var(--fs-xl); }

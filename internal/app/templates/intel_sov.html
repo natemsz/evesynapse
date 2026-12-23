@@ -150,7 +150,7 @@
             <span class="sov-st-n">{{.Org.Name}}</span>
             <span class="sov-st-d">{{if .Gained}}<span class="sov-up">+{{.Gained}}</span>{{end}}{{if .Lost}} <span class="sov-down">−{{.Lost}}</span>{{end}}</span>
             <b class="sov-st-v">{{.Held}}</b>
-            <svg class="l-meter sov-st-m" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.Share}}" height="4"/></svg>
+            <span class="l-meter sov-st-m" aria-hidden="true"><i class="{{geo "w" .Share}}"></i></span>
           </a>
         </li>{{end}}
       </ol>
@@ -195,7 +195,7 @@
   <td data-sort="{{.At.Unix}}" class="sov-nw"><time datetime="{{.At.Format "2006-01-02T15:04:05Z07:00"}}">{{.Ago}}</time></td>
 </tr>{{end}}
 
-{{define "sov-adm"}}<span class="sov-adm sov-adm-{{.ADMTier}}">{{.ADM}}</span><svg class="l-meter sov-adm-m sov-adm-{{.ADMTier}}" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.ADMPct}}" height="4"/></svg>{{end}}
+{{define "sov-adm"}}<span class="sov-adm sov-adm-{{.ADMTier}}">{{.ADM}}</span>{{template "meter" .ADMPct}}{{end}}
 
 {{define "sov-system"}}<span class="sov-sys">{{placeLink .Place}}<span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span>{{if .Place.SystemID}}<a class="map-jump" href="/map/?system={{.Place.SystemID}}" title="Open {{.Place.Name}} on the map" aria-label="Open {{.Place.Name}} on the map"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg></a>{{end}}{{if .Region}}<span class="sov-region-n">{{.Region}}</span>{{end}}</span>{{end}}
 

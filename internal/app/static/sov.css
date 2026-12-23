@@ -84,13 +84,13 @@
 
 /* --- ADM: the figure over a meter of its 1 to 6 range --- */
 .sov-adm { font-family: var(--font-num); font-weight: var(--fw-num-strong); }
-.sov-adm-m { display: block; inline-size: 3.5rem; margin-block-start: 0.2rem; }
+.sov-adm + .l-meter { --l-meter: 3.5rem; --l-meter-gap: 0.2rem; }
 .sov-adm-low { color: var(--sov-bad); }
 .sov-adm-mid { color: var(--sov-warn); }
 .sov-adm-high { color: var(--sov-good); }
-.sov-adm-m.sov-adm-low rect { fill: var(--sov-bad); }
-.sov-adm-m.sov-adm-mid rect { fill: var(--sov-warn); }
-.sov-adm-m.sov-adm-high rect { fill: var(--sov-good); }
+.sov-adm-low + .l-meter { --l-meter-fill: var(--sov-bad); }
+.sov-adm-mid + .l-meter { --l-meter-fill: var(--sov-warn); }
+.sov-adm-high + .l-meter { --l-meter-fill: var(--sov-good); }
 
 /* --- Alliance standings --- */
 .sov-standings { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
@@ -103,9 +103,9 @@
 .sov-st-n { grid-area: name; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sov-st-d { grid-area: delta; text-align: end; white-space: nowrap; }
 .sov-st-v { grid-area: value; font-family: var(--font-num); text-align: end; }
-.sov-st-m { grid-area: meter; inline-size: 100%; }
-.sov-st-m rect { fill: color-mix(in srgb, var(--accent) 55%, transparent); }
-.sov-standings li.on .sov-st-m rect { fill: var(--accent); }
+.sov-st-m { grid-area: meter; }
+.sov-standings li { --l-meter-fill: color-mix(in srgb, var(--accent) 55%, transparent); }
+.sov-standings li.on { --l-meter-fill: var(--accent); }
 
 @media (prefers-reduced-motion: reduce) {
   .sov-bar::-webkit-progress-value { transition: none; }

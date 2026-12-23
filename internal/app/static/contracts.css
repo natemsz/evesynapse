@@ -1198,7 +1198,6 @@
   & .cs-fields:not(.as-sheet) { display: contents; }
 
   & .cs-hunts { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
-  & .cs-hunts .l-label { margin-right: .3rem; }
 
   & .cs-searchbar { display: flex; gap: .5rem; align-items: stretch; }
   & .cs-searchbar .cs-searchbox { flex: 1 1 auto; min-height: 2.6rem; }
@@ -1208,7 +1207,6 @@
   & .cs-panel-foot .btn { min-width: 9rem; justify-content: center; }
 
   & .cs-spectabs { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
-  & .cs-spectabs .l-label { margin-right: .3rem; }
   & .cs-drawer {
     margin: .5rem 0 0; padding: var(--space-3) var(--space-4);
     border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset);
@@ -1258,10 +1256,9 @@
   & .cs-region-pop { position: static; width: auto; max-height: 16rem; margin-top: .4rem; box-shadow: none; background: var(--input-bg); grid-template-columns: minmax(0, 1fr); }
 
   /* Results */
-  & .cs-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1rem; margin-bottom: .5rem; }
+  & .cs-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1rem; margin-bottom: .5rem; font-size: var(--fs-sm); }
   & .cs-total p { margin: 0; }
   & .cs-total strong { font-family: var(--font-num); font-size: var(--fs-2xl); font-weight: var(--fw-num); color: var(--text-bright); }
-  & .cs-total .l-dim { font-size: var(--fs-sm); }
   & .cs-total strong ~ .l-dim { margin-left: .6rem; }
   & .cs-sort { display: none; }
   & .cs-tags { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-bottom: .6rem; }
@@ -1293,7 +1290,7 @@
   & .cs-meta { font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
   & .cs-meta q { color: var(--note); }
   & .cs-meta a { color: inherit; }
-  & .l-fig { font-size: var(--fs-lg); line-height: 1.25; }
+  & .cs-table { --l-fig-size: var(--fs-lg); }
   & .cs-asks { max-width: 15rem; margin-left: auto; }
   & .cs-spec-go { display: none; }
   & .as-sheet .cs-rail-head { display: none; }
@@ -1301,7 +1298,7 @@
   & .cs-deal.est { color: var(--muted-2); background: var(--track); }
   & .cs-at { display: block; }
   & .cs-expires { text-transform: lowercase; }
-  & .cs-col-cost .l-sub { white-space: nowrap; }
+  & .cs-col-cost { white-space: nowrap; }
   & .cs-col-place .sec-pill { margin-left: 0; }
   & .cs-place { display: inline; max-width: none; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
   & .cs-copylink {

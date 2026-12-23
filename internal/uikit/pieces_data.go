@@ -7,12 +7,13 @@ var dataPieces = []Piece{
 	{
 		ID: "stats", Name: "Stats", Group: Data,
 		Says: "A row of headline figures, each with a label and a short line under it.",
-		Owns: []string{"l-tiles", "l-tiles--cards", "l-stat", "l-stat-value", "l-stat-sub"},
+		Owns: []string{"l-tiles", "l-tiles--cards", "l-tiles--strip", "l-stat", "l-stat-value", "l-stat-sub"},
 		Narrow: []Form{
 			{"", "Two to a row. With an odd number, the first one takes the whole row."},
 		},
 		Marks: []Mark{
 			{".l-tiles--cards", "on the row: for taller cards that hold several lines, which stay one to a row until a pair fits"},
+			{".l-tiles--strip", "on the row: joins the stats into one low strip, for a summary above the work"},
 			{".warn", "on a stat: the figure in the warning color (.hot for bad, .ok for good)"},
 			{".on", "on a stat that is a link: this filter is in force"},
 			{".l-stat-value.text", "the figure is words, so it may wrap"},
@@ -43,6 +44,21 @@ var dataPieces = []Piece{
 		},
 	},
 	{
+		ID: "words", Name: "Words and figures", Group: Data,
+		Says: "The small parts a block is written with: a picture, a label, a figure and the line under it.",
+		Owns: []string{"l-pic", "l-label", "l-fig", "l-sub", "l-dim"},
+		Narrow: []Form{
+			{"", "Labels and figures stay on one line, and the line under them wraps."},
+		},
+		Marks: []Mark{
+			{".l-pic", "an item's or a pilot's picture on its own ground. --l-pic, on it or around it, is its size"},
+			{".l-label", "names a figure or a group"},
+			{".l-fig", "a figure on its own. .pos and .neg color it, and --l-fig-size around it is its size"},
+			{".l-sub", "the small line under a name or a figure"},
+			{".l-dim", "quieter text in a line"},
+		},
+	},
+	{
 		ID: "facts", Name: "Facts", Group: Data,
 		Says: "Names and values, one pair to a line: a table with a th and a td in each row and no header row.",
 		Narrow: []Form{
@@ -51,14 +67,19 @@ var dataPieces = []Piece{
 	},
 	{
 		ID: "meter", Name: "Meter", Group: Data,
-		Says: "A thin bar that shows how much of something is used.",
-		Owns: []string{"l-meter"},
+		Says: "A thin bar that shows how much of something is used. It goes with the figure it draws, which is what a screen reader reads.",
+		Owns: []string{"l-meter", "l-metered", "l-metered--end"},
 		Narrow: []Form{
-			{"", "It takes the width it is given. It hides in a table's strip form."},
+			{"", "The bar moves under its figure when there is no room beside it. It hides in a table's strip form."},
 		},
 		Marks: []Mark{
-			{".full", "the bar in the warning color"},
-			{"width", "on the rect: the share filled, from 0 to 100"},
+			{`{{template "meter" .Pct}}`, "draws the bar, filled from 0 to 100 percent"},
+			{".l-metered", "around a figure and its bar: puts them on one line"},
+			{".l-metered--end", "on the same: the figure sits at the right edge"},
+			{".full", "on the bar: at its limit, in the warning color"},
+			{"--l-meter", "on the bar or anything around it: the bar's width. --l-meter-h is its height, --l-meter-gap the space above it"},
+			{"--l-meter-fill", "the same way: the bar's color"},
+			{"--l-meter-figure", "around a list of them: one width for every figure, so the bars line up"},
 		},
 	},
 	{

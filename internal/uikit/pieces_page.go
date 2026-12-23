@@ -31,9 +31,14 @@ var pagePieces = []Piece{
 	{
 		ID: "panel", Name: "Panel", Group: Page,
 		Says: "The standard solid block. Put one section of the page in each, and do not nest them.",
-		Owns: []string{"l-panel"},
+		Owns: []string{"l-panel", "l-panel-head", "l-keepcase", "l-note"},
 		Narrow: []Form{
-			{"", "It takes the full width."},
+			{"", "It takes the full width. The heading row's link or tabs move under the heading when both do not fit."},
+		},
+		Marks: []Mark{
+			{".l-panel-head", "the heading row: the heading, then its link, note or tabs at the far end"},
+			{".l-keepcase", "on a heading that is an item, pilot or place name: it keeps the case the game writes it in"},
+			{".l-note", "a sentence at the foot: how a figure is worked out"},
 		},
 	},
 	{

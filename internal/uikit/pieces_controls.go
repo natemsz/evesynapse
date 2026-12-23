@@ -67,6 +67,7 @@ var controlPieces = []Piece{
 		},
 		Marks: []Mark{
 			{".btn-quiet", "a button that is not the main action"},
+			{".btn-neutral", "the same action on every row of a list"},
 			{".btn-danger", "a button that deletes something"},
 			{".small", "a smaller button, for inside a row"},
 			{"data-href", "on a button: it goes to this address on this site"},

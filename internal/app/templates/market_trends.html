@@ -247,7 +247,7 @@
     {{if .MoveSigma}}<div><dt>Move (<span class="tr-sym">σ</span>)</dt><dd>{{.MoveSigma}}</dd></div>{{end}}
     <div><dt>Volatility (30d)</dt><dd>{{if .Volatility}}{{.Volatility}}{{else}}not enough days yet{{end}}</dd></div>
   </dl>
-  {{if .Volatility}}<svg class="l-meter tr-meter" viewBox="0 0 100 4" preserveAspectRatio="none" role="img" aria-label="Volatility (30d) against the widest in this ranking"><rect x="0" y="0" width="{{.SwingPct}}" height="4"/></svg>{{end}}
+  {{if .Volatility}}<span class="l-meter tr-meter" role="img" aria-label="Volatility (30d) against the widest in this ranking"><i class="{{geo "w" .SwingPct}}"></i></span>{{end}}
   <h4 class="tr-h">VWAP</h4>
   <dl class="insp-facts">
     <div><dt>VWAP (7d)</dt><dd>{{if .MA7}}{{.MA7}} ISK{{else}}no trades yet{{end}}</dd></div>

@@ -31,7 +31,7 @@
 .lp-form > .btn { width: 100%; min-height: var(--tap); }
 
 .lp-h { margin: var(--space-4) 0 var(--space-2); }
-.lp-bal .l-meter { margin-top: 0.4rem; }
+.lp-bal { --l-meter-gap: 0.4rem; }
 
 /* The offers. */
 .lp-chips { margin: 0 0 var(--space-3); }

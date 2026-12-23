@@ -26,12 +26,14 @@ func TestEveryThemeIsComplete(t *testing.T) {
 	}
 	bg := readStatic(t, "bg.css")
 	places := []struct {
-		name   string
-		has    map[string]bool
-		picker bool
+		name string
+		has  map[string]bool
+		// offeredOnly is a place that needs no line for a theme that is
+		// not offered.
+		offeredOnly bool
 	}{
 		{"bg.css, the line that starts with --sch-hi", ids(bg, `html\[data-scheme="([a-z0-9-]+)"\] \{ --sch-hi:`), false},
-		{"bg.css, the line that starts with --recycled", ids(bg, `html\[data-scheme="([a-z0-9-]+)"\] \{ --recycled:`), false},
+		{"bg.css, the line that starts with --recycled", ids(bg, `html\[data-scheme="([a-z0-9-]+)"\] \{ --recycled:`), true},
 		{"bg.css, its .sw- swatch", ids(bg, `\.sw-([a-z0-9-]+) \{`), false},
 		{"boot.js, the check of the saved theme", ids(readStatic(t, "boot.js"), `savedScheme === "([a-z0-9-]+)"`), false},
 		{"app.js, the check of the saved theme", ids(readStatic(t, "app.js"), `savedScheme === "([a-z0-9-]+)"`), false},
@@ -39,11 +41,11 @@ func TestEveryThemeIsComplete(t *testing.T) {
 		{"signupThemeSchemes in link_page.go", signup, true},
 	}
 	// Works where it is saved, and is not offered: its colors are the
-	// standard look's.
+	// standard look's, the status colors included.
 	notOffered := map[string]bool{"minmatar-v3": true}
 	for _, place := range places {
 		for id := range themeSchemes {
-			if !place.has[id] && !(place.picker && notOffered[id]) {
+			if !place.has[id] && !(place.offeredOnly && notOffered[id]) {
 				t.Errorf("the theme %q is missing from %s", id, place.name)
 			}
 		}

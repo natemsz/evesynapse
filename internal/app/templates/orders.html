@@ -28,7 +28,7 @@
       </div>
       <dl class="fo-ladder">
         <div><dt class="l-label">Your price</dt><dd><span class="l-fig">{{.MyPrice}}</span></dd></div>
-        <div class="bad"><dt class="l-label">Beaten by</dt><dd><span class="l-fig">{{.Beating}}</span><span class="l-sub">{{.BeatingQty}} {{if eq .BeatingQty "1"}}unit{{else}}units{{end}}{{if .BeatenAgo}}, {{.BeatenAgo}}{{end}}{{if gt .Times 1}}, beaten {{.Times}} times{{end}}</span></dd></div>
+        <div><dt class="l-label">Beaten by</dt><dd><span class="l-fig neg">{{.Beating}}</span><span class="l-sub">{{.BeatingQty}} {{if eq .BeatingQty "1"}}unit{{else}}units{{end}}{{if .BeatenAgo}}, {{.BeatenAgo}}{{end}}{{if gt .Times 1}}, beaten {{.Times}} times{{end}}</span></dd></div>
         <div><dt class="l-label">Gap</dt><dd><span class="l-fig">{{.Gap}}</span><span class="l-sub">{{.GapPct}}</span></dd></div>
         <div><dt class="l-label">Margin there</dt><dd>{{if .Margin}}<span class="l-fig mt-chg {{.MarginDir}}">{{.Margin}}</span>{{else}}<span class="l-fig l-dim">—</span>{{end}}<span class="l-sub">{{.MarginBasis}}</span></dd></div>
       </dl>
@@ -82,7 +82,7 @@
       <td class="fo-trend" data-col="extra">{{.Line}}</td>
       <td>{{if .Status}}<span class="fo-pill {{.Tone}}">{{.Status}}</span>{{end}}</td>
       <td>{{if .Heat}}<span class="fo-heat {{.HeatTone}}" title="{{.HeatNote}}">{{.Heat}}</span>{{end}}</td>
-      <td class="mt-num"><span class="fo-vol">{{.Volume}}</span><svg class="l-meter fo-meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.LeftPct}}" height="4"/></svg></td>
+      <td class="mt-num"><span class="fo-vol">{{.Volume}}</span>{{template "meter" .LeftPct}}</td>
       <td>{{placeLink .Loc}}{{if .Region}}<small class="fo-sub">{{.Region}}</small>{{end}}</td>
       <td><span class="fo-when" title="{{.Expires}}">{{if .Left}}{{.Left}}{{else}}{{.Expires}}{{end}}</span>{{if .ExpiresOn}}<small class="fo-sub">{{.ExpiresOn}}</small>{{end}}<small class="fo-sub">issued {{.IssuedOn}}</small></td>
     </tr>
@@ -139,7 +139,7 @@
       <td><span class="fo-item"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg">{{itemLink .TypeID .Item}}</span></td>
       <td>{{placeLink .Loc}}</td>
       <td class="mt-num">{{.Price}}</td>
-      <td><span class="fo-vol">{{.Filled}}</span><svg class="l-meter fo-meter{{if .FilledOK}} full{{end}}" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.FilledPct}}" height="4"/></svg></td>
+      <td><span class="fo-vol">{{.Filled}}</span><span class="l-meter{{if .FilledOK}} full{{end}}" aria-hidden="true"><i class="{{geo "w" .FilledPct}}"></i></span></td>
       <td>{{.OpenDuration}}</td>
       <td><span class="fo-pill fo-state{{if .FilledOK}} good{{end}}">{{.Outcome}}</span></td>
     </tr>

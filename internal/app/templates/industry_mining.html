@@ -28,7 +28,7 @@
     {{range .Pilots}}<a class="diritem{{if .On}} on{{end}}" href="{{.Href}}" data-l-step="in">
       <span class="dir-top"><img class="mn-portrait" src="{{.Image}}" alt="" width="24" height="24" loading="lazy"><span class="dir-name">{{.Name}}</span><span class="dir-val">{{.Volume}}</span></span>
       <span class="dir-sub">{{.Value}} ISK · {{.Systems}} {{if eq .Systems 1}}system{{else}}systems{{end}}</span>
-      <svg class="l-meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.SharePct}}" height="4"/></svg>
+      {{template "meter" .SharePct}}
     </a>{{end}}
   </div>
   <p class="dir-foot">{{.PriceNote}}</p>

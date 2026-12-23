@@ -1583,6 +1583,10 @@ it. These are the rules that go with them:
   overview tables, banners). On a narrow page it steps aside once the
   reader goes below the console's top level.
 
+**No intro lines.** A sentence at the top of a page stays only if it
+says how a figure is worked out or what to do next. A page whose tables
+speak for themselves opens with them.
+
 ### Colors and themes
 
 Every color, size and gap a page uses is a token, so a theme changes the
@@ -1603,24 +1607,6 @@ A theme is a set of values for `html[data-scheme="<id>"]`. To add one:
 
 `TestEveryThemeIsComplete` names the place you missed. Then look at the
 theme with both color vision modes on (Settings, Interface).
-
-- Small parts, for the words and figures inside a block:
-
-  | Class | What it is |
-  | --- | --- |
-  | `.l-panel-head` | a block's heading row: the heading, then its link, note or tabs |
-  | `.l-label` | names a figure or a group |
-  | `.l-fig` | a figure on its own; `.pos` and `.neg` color it |
-  | `.l-sub` | the small line under a name or a figure |
-  | `.l-dim` | quieter text in a line |
-  | `.l-keepcase` | an item, pilot or place name in a heading, in the case the game writes it |
-  | `.l-note` | a sentence at a block's foot: how a figure is worked out |
-  | `.l-pic` | an item's or a pilot's picture on its own ground |
-  | `.l-bar` | a thin bar in a line of text: `<i class="l-bar"><i class="{{geo "w" .Pct}}"></i></i>`; `--f` colors the fill |
-
-**No intro lines.** A sentence at the top of a page stays only if it
-says how a figure is worked out or what to do next. A page whose tables
-speak for themselves opens with them.
 
 ### The home grid
 
@@ -1790,7 +1776,11 @@ With less room: the picker and the action share the first row, and the summary r
 - `.l-subtab-note-fallback`: repeats a tab's note in the page on a phone, where the tab row has no room for it
 
 **Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them.
-With less room: it takes the full width.
+With less room: it takes the full width. The heading row's link or tabs move under the heading when both do not fit.
+
+- `.l-panel-head`: the heading row: the heading, then its link, note or tabs at the far end
+- `.l-keepcase`: on a heading that is an item, pilot or place name: it keeps the case the game writes it in
+- `.l-note`: a sentence at the foot: how a figure is worked out
 
 **Focus** (`/dev/kit/focus`). The block at the top that holds what the page is about, such as an item's name and picture. Use it once per page.
 With less room: it takes the full width and stays at the top.
@@ -1845,6 +1835,7 @@ With less room: on a tablet each block takes at least half a row, and on a phone
 With less room: two to a row. With an odd number, the first one takes the whole row.
 
 - `.l-tiles--cards`: on the row: for taller cards that hold several lines, which stay one to a row until a pair fits
+- `.l-tiles--strip`: on the row: joins the stats into one low strip, for a summary above the work
 - `.warn`: on a stat: the figure in the warning color (.hot for bad, .ok for good)
 - `.on`: on a stat that is a link: this filter is in force
 - `.l-stat-value.text`: the figure is words, so it may wrap
@@ -1868,14 +1859,28 @@ With less room: two to a row. With an odd number, the first one takes the whole 
 - `data-nosort`: on the table: people cannot sort it
 - `--row-edge`: on a row, with --row-edge-w: a colored edge
 
+**Words and figures** (`/dev/kit/words`). The small parts a block is written with: a picture, a label, a figure and the line under it.
+With less room: labels and figures stay on one line, and the line under them wraps.
+
+- `.l-pic`: an item's or a pilot's picture on its own ground. --l-pic, on it or around it, is its size
+- `.l-label`: names a figure or a group
+- `.l-fig`: a figure on its own. .pos and .neg color it, and --l-fig-size around it is its size
+- `.l-sub`: the small line under a name or a figure
+- `.l-dim`: quieter text in a line
+
 **Facts** (`/dev/kit/facts`). Names and values, one pair to a line: a table with a th and a td in each row and no header row.
 With less room: long values wrap in their own column.
 
-**Meter** (`/dev/kit/meter`). A thin bar that shows how much of something is used.
-With less room: it takes the width it is given. It hides in a table's strip form.
+**Meter** (`/dev/kit/meter`). A thin bar that shows how much of something is used. It goes with the figure it draws, which is what a screen reader reads.
+With less room: the bar moves under its figure when there is no room beside it. It hides in a table's strip form.
 
-- `.full`: the bar in the warning color
-- `width`: on the rect: the share filled, from 0 to 100
+- `{{template "meter" .Pct}}`: draws the bar, filled from 0 to 100 percent
+- `.l-metered`: around a figure and its bar: puts them on one line
+- `.l-metered--end`: on the same: the figure sits at the right edge
+- `.full`: on the bar: at its limit, in the warning color
+- `--l-meter`: on the bar or anything around it: the bar's width. --l-meter-h is its height, --l-meter-gap the space above it
+- `--l-meter-fill`: the same way: the bar's color
+- `--l-meter-figure`: around a list of them: one width for every figure, so the bars line up
 
 **Pager** (`/dev/kit/pager`). First, previous, next and last page. Build it with module.BuildPageNav. It draws nothing when there is only one page.
 With less room: it stays on one line.
@@ -1923,6 +1928,7 @@ With less room: the tabs wrap onto more lines.
 With less room: they keep their size and are tall enough to press with a thumb.
 
 - `.btn-quiet`: a button that is not the main action
+- `.btn-neutral`: the same action on every row of a list
 - `.btn-danger`: a button that deletes something
 - `.small`: a smaller button, for inside a row
 - `data-href`: on a button: it goes to this address on this site

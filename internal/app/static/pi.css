@@ -31,8 +31,8 @@
 /* Materials: factories carry a meter against the plan's largest. */
 .pi-mats h3, .pi-chains h3, .pi-cols h3, .pi-settings-h { margin-top: 0; }
 .pi-fact, .pi-margin { display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.5rem; min-width: 0; }
-.pi-fact .l-meter, .pi-margin .l-meter { width: 3.5rem; flex: none; }
-.pi-margin .l-meter rect { fill: var(--kept); }
+.pi-fact, .pi-margin { --l-meter: 3.5rem; }
+.pi-margin { --l-meter-fill: var(--kept); }
 
 /* Settings: labelled fields on a two-up grid that folds to one. */
 .pi-field { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
@@ -68,7 +68,6 @@
   .pi-col { flex: 0 0 calc(50% - 0.25rem); min-width: 0; scroll-snap-align: start; }
 }
 
-.pi .l-stat.bad .l-stat-value { color: var(--danger); }
 
 /* The Settings trigger is the phone sheet's; off the phone band the
    settings sit inline and the trigger stays hidden. */
@@ -76,12 +75,11 @@
 
 /* Summary figures stay on one line (shared relative sizing). */
 .pi .l-stat-value { font-size: var(--fs-3xl); font-size: clamp(var(--fs-sm), 9cqw, var(--fs-3xl)); }
-.pi .l-stat-sub { overflow-wrap: anywhere; }
 
 /* Profitable chains stay a three-column table in the side column:
    long names wrap, the bar is short. */
 .pi-chains td:first-child { overflow-wrap: anywhere; }
-.pi-chains .pi-margin .l-meter { width: 2.5rem; }
+.pi-chains .pi-margin { --l-meter: 2.5rem; }
 .pi-chains :is(th, td) { padding-left: 0.4rem; padding-right: 0.4rem; }
 /* In the side column the bar stacks under its figure, so the three
    columns fit the column at every width without scrolling. */
@@ -152,8 +150,6 @@ html[data-vision="blueyellow"] .pi { --pi-k-ecu: #33d6b4; --pi-k-basic: #7ce4f0;
 .pi-card-role .lchip { text-transform: none; }
 .pi-card-sum { font-size: var(--fs-sm); }
 .pi-card-fit { display: grid; grid-template-columns: auto minmax(3rem, 1fr) auto; align-items: center; gap: 0.15rem 0.5rem; }
-.pi-card-fit .l-meter { width: 100%; }
-.pi-card-fit .l-meter.hot rect { fill: var(--gold); }
 .pi-meter-label { color: var(--muted); font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); text-transform: uppercase; }
 .pi-meter-fig { color: var(--muted); font-family: var(--font-num); font-size: var(--fs-xs); white-space: nowrap; }
 .pi-card-rates, .pi-view-rates { display: flex; flex-wrap: wrap; gap: 0.3rem; }

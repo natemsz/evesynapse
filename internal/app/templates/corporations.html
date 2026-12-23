@@ -69,7 +69,7 @@
           {{if .Services}}<ul class="co-services" aria-label="Services">{{range .Services}}<li{{if ne .State "online"}} class="off"{{end}}>{{.Name}}{{if ne .State "online"}} {{.State}}{{end}}</li>{{end}}</ul>{{end}}
         </div>
         <div class="co-tank{{if .FuelTone}} {{.FuelTone}}{{end}}">
-          {{if .Fuel}}<span class="l-label">Fuel left</span><b title="Lasts until {{.FuelOn}}">{{.Fuel}}</b><i class="l-bar" aria-hidden="true"><i class="{{geo "w" .FuelPct}}"></i></i>{{else}}<span class="l-sub">No fuel reported</span>{{end}}
+          {{if .Fuel}}<span class="l-label">Fuel left</span><b title="Lasts until {{.FuelOn}}">{{.Fuel}}</b>{{template "meter" .FuelPct}}{{else}}<span class="l-sub">No fuel reported</span>{{end}}
         </div>
       </li>
       {{end}}

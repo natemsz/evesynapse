@@ -6,7 +6,7 @@
 
 .mn .l-panes { --l-dir: 18rem; --l-insp: 20rem; }
 .mn-portrait { flex: none; border-radius: 50%; }
-.mn-dir .diritem .l-meter { margin-top: 0.4rem; }
+.mn-dir { --l-meter-gap: 0.4rem; }
 .mn-filter { flex: 1 1 12rem; min-width: 0; }
 .mn-ore { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .mn-ore img { flex: none; border-radius: var(--r-xs); background: rgba(127, 127, 127, 0.12); }

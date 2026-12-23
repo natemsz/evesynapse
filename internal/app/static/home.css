@@ -575,9 +575,6 @@
 }
 .w-expand-box > .w-card .w-body > [data-w-scroll] { flex: 1 1 0; overflow: auto; }
 
-/* Bars drawn as a span sized by data-w inside an .l-meter track. */
-.card[data-widget="training"] .w-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
-.card[data-widget="training"] .w-meters > li.warn .w-meter > span { background: var(--gold); }
 .card[data-widget="training"] .w-meters > li.bad .w-meter-val { color: var(--v-bad-ink, #ffab8f); }
 
 /* At a Glance: each figure is a tile; the forms set them in one row
@@ -662,9 +659,9 @@
 /* A meter's fill (w-meters, and the bars these widgets draw): the
    accent, gold once a queue is over its slots, red once a run has
    stopped. */
-.w-card .w-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
-.w-card .warn > .w-meter > span, .w-card .w-meter.warn > span { background: var(--v-warn, var(--gold)); }
-.w-card .w-meter.bad > span { background: var(--v-bad, var(--danger)); }
+.w-card .w-meter { --l-meter-fill: var(--accent); }
+.w-card :is(.warn > .w-meter, .w-meter.warn) { --l-meter-fill: var(--v-warn, var(--gold)); }
+.w-card .w-meter.bad { --l-meter-fill: var(--v-bad, var(--danger)); }
 
 /* Industry: the next delivery, the slot meters beside the lead, the
    job list, and each character's slots. */
@@ -873,9 +870,7 @@ html.js .w-ti-tabs .ti-h { display: none; }
 
 /* Upkeep: a meter's fill, and the soonest deadlines' meters side by
    side. */
-.w-upkeep .w-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .w-meters-row > .w-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-2) var(--space-4); }
-.w-upkeep .w-meters > li.warn .w-meter > span { background: var(--v-warn, #fbbf24); }
 .w-upkeep .w-meters > li.bad .w-meter-val { color: var(--v-bad-ink, #ffab8f); }
 
 /* ---------------------------------------------------------------------

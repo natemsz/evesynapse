@@ -30,7 +30,7 @@
     <p class="iw-staging"><span class="iw-role">Staging</span> <span class="iw-staging-sys">{{placeLink .Staging}}{{if .StagingSecKnown}}<span class="sec-pill sec-{{.StagingSecTier}}">{{.StagingSecText}}</span>{{end}}</span></p>
     <div class="iw-infl">
       <span class="iw-role">Influence</span><span class="iw-infl-v">{{.InfluencePct}}%</span>
-      <svg class="l-meter{{if ge .InfluencePct 100}} full{{end}}" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.InfluencePct}}" height="4"/></svg>
+      <span class="l-meter{{if ge .InfluencePct 100}} full{{end}}" aria-hidden="true"><i class="{{geo "w" .InfluencePct}}"></i></span>
     </div>
     <p class="iw-dim">{{.FactionName}}{{if .Boss}} · <b class="iw-boss">final-encounter boss is up</b>{{end}}</p>
     {{if .Systems}}<div>

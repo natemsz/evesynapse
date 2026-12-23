@@ -1766,9 +1766,9 @@ example), and these fail when something would break it:
   template that reads a field its page's Go type does not have, in any
   branch. It names the file, the line and the field.
 
-The two width tests draw in a headless Chromium and are skipped without
-one, as in CI, so run them after a layout change. `/dev/kit/check` on the dev
-server runs the same check by hand.
+The two width tests draw in a headless Chromium or Chrome and are skipped
+without one, and under the race detector. Run them after a layout change.
+`/dev/kit/check` on the dev server runs the same check by hand.
 
 ## The kit
 

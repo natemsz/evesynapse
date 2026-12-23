@@ -26,11 +26,23 @@ type Result struct {
 	Good       bool
 }
 
+// raceDetector says the test was built with -race.
+var raceDetector bool
+
+// patience is how long the checks may take. The site's pages need two to
+// three minutes on a machine with other work.
+const patience = 5 * time.Minute
+
 // Run serves what build returns, opens each path in a browser of its own
-// and gives back what the checks report. It needs a Chromium on the
-// machine and skips the test without one, as in CI.
+// and gives back what the checks report. It needs a Chromium or Chrome on
+// the machine and skips the test without one. It also skips under the race
+// detector, which slows every page several times over and learns nothing
+// from how wide it is drawn.
 func Run(t *testing.T, build func(report http.HandlerFunc) http.Handler, paths ...string) []Result {
 	t.Helper()
+	if raceDetector {
+		t.Skip("page widths are checked without the race detector")
+	}
 	browser := ""
 	for _, name := range []string{"chromium", "chromium-browser", "google-chrome"} {
 		if found, err := exec.LookPath(name); err == nil {
@@ -55,13 +67,13 @@ func Run(t *testing.T, build func(report http.HandlerFunc) http.Handler, paths .
 		defer open(t, browser, srv.URL+path)()
 	}
 	var all []Result
-	late := time.After(2 * time.Minute)
+	late := time.After(patience)
 	for range paths {
 		select {
 		case got := <-reported:
 			all = append(all, got...)
 		case <-late:
-			t.Fatal("the check did not finish in two minutes")
+			t.Fatalf("the check did not finish in %s", patience)
 		}
 	}
 	for _, r := range all {

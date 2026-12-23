@@ -16,8 +16,8 @@ import (
 
 // TestEveryPageFitsAtEveryWidth draws every page of the demo's menu from
 // 320 to 1600 pixels in a headless browser and fails one that scrolls
-// sideways. It needs a Chromium on the machine and is skipped without
-// one, as in CI, so run it after changing a page's layout.
+// sideways. It is skipped without a Chromium or Chrome on the machine,
+// so have one and run it after changing a page's layout.
 func TestEveryPageFitsAtEveryWidth(t *testing.T) {
 	site := app.DemoTestApp(t)
 	got := uikittest.Run(t, func(report http.HandlerFunc) http.Handler {

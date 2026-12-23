@@ -14,8 +14,8 @@ import (
 
 // TestEveryPieceFitsAtEveryWidth opens the gallery's own check in a
 // headless browser: every piece of the kit, in every narrow form, from
-// 320 to 1600 pixels. It needs a Chromium on the machine and is skipped
-// without one, as in CI, so run it after changing a shared piece.
+// 320 to 1600 pixels. It is skipped without a Chromium or Chrome on the
+// machine, so have one and run it after changing a shared piece.
 func TestEveryPieceFitsAtEveryWidth(t *testing.T) {
 	rig := apptest.Build(t, &apptest.CountingTransport{})
 	got := uikittest.Run(t, func(report http.HandlerFunc) http.Handler {

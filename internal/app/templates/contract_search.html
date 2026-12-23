@@ -121,8 +121,9 @@
       </div>
 
       {{if $s.RollSliders}}
+      <p class="cs-drawer-sub" data-roll-hint="family"{{if $s.Filters.AbFamily}} hidden{{end}}>Pick a module category to filter by its rolls.</p>
+      <p class="cs-drawer-sub" data-roll-hint="size"{{if or $s.SlidersOpen (not $s.Filters.AbFamily)}} hidden{{end}}>Pick a size or an original module to filter by its rolls.</p>
       <div class="cs-abyssal-sliders-wrap" data-ab-sliders{{if not $s.SlidersOpen}} hidden{{end}}>
-        <p class="cs-drawer-sub" data-roll-hint{{if $s.Filters.AbFamily}} hidden{{end}}>Pick a module category to filter by any of its rolls.</p>
         <div class="cs-rollgrid">
           {{template "roll-sliders" $s.RollSliders}}
         </div>

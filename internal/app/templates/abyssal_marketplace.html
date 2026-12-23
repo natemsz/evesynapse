@@ -19,7 +19,7 @@
   </div>
 </div>
 
-<form method="get" action="/market/abyssal/" class="l-panel l-focus l-filterbar abm-form" data-ab-roll-form data-ab-unlock="family">
+<form method="get" action="/market/abyssal/" class="l-panel l-focus l-filterbar l-filterbar--stack abm-form" data-ab-roll-form data-ab-unlock="family">
   {{if ne .ListedMode "listed"}}<input type="hidden" name="status" value="{{.ListedMode}}">{{end}}
   {{template "filter-toggle" "abyssal-filters"}}
   <div class="filter-fields" id="abyssal-filters" data-narrow="sheet" data-sheet-title="Abyssal filters" data-sheet-count="{{len .ActiveChips}}">
@@ -74,6 +74,8 @@
     <label class="abm-f-check"><input type="checkbox" name="exclude_multi" value="1"{{if .ExcludeMulti}} checked{{end}} data-autosubmit><span>Exclude multi-item</span></label>
     <button class="btn abm-submit" type="submit">Apply</button>
   </div>
+  <p class="l-note" data-roll-hint="family"{{if .Family}} hidden{{end}}>Pick a module category to filter by its rolls, meta group and original module.</p>
+  <p class="l-note" data-roll-hint="size"{{if or .SlidersOpen (not .Family)}} hidden{{end}}>Pick a size or an original module to filter by its rolls.</p>
 
   <div class="abm-derived-bar" data-ab-derived-bar data-derived-map="{{.DerivedMapJSON}}"{{if eq (len .DerivedOpts) 0}} hidden{{end}}>
     <label class="abm-f-md"><small>Derived stat</small>

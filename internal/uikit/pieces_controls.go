@@ -5,7 +5,7 @@ var controlPieces = []Piece{
 	{
 		ID: "filters", Name: "Filters", Group: Controls,
 		Says: "The form above a list: the main choice, the fields people need less often, and a button to apply them.",
-		Owns: []string{"l-filterbar", "l-filterbar-pickers", "l-filterbar-actions"},
+		Owns: []string{"l-filterbar", "l-filterbar--stack", "l-filterbar-pickers", "l-filterbar-actions"},
 		Narrow: []Form{
 			{"sheet", "The less used fields move into a sheet that rises from the bottom when the reader presses Filters."},
 		},
@@ -14,6 +14,7 @@ var controlPieces = []Piece{
 			{`{{template "filter-toggle" "id"}}`, "the Filters button that opens the sheet with that id. It shows only on a phone"},
 			{`{{template "sheet-apply" "Apply"}}`, "the button at the sheet's bottom edge"},
 			{"data-sheet-count", "on the group: how many filters are in force, shown on the Filters button"},
+			{".l-filterbar--stack", "on the form: its parts go under each other, each as wide as the form, for fields that need more than one row"},
 			{".l-filterbar-pickers", "holds the main choices, which stay on the page"},
 			{".l-filterbar-inline-only", "on a control: it is left out on a phone, because the sheet has it"},
 			{".l-filterbar-actions", "holds buttons at the bar's far end"},

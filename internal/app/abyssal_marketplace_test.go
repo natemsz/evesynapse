@@ -69,6 +69,7 @@ func TestAbyssalMarketplaceBrowseAndSimilar(t *testing.T) {
 	}
 	mustContain(t, "abyssal market default active", body,
 		"2 rolled items",
+		`data-roll-hint="family">Pick a module category`,
 		`pick=950002`,
 		`pick=950003`,
 		`/contracts/search/98001/`,

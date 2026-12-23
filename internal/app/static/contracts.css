@@ -1092,7 +1092,6 @@
 .ai-status.is-sold { color: var(--gold); }
 
 /* --- Abyssal Marketplace (/market/abyssal/) --- */
-.abm-form { display: flex; flex-direction: column; gap: var(--space-3); }
 .abm-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
 .abm-filters > label { position: relative; display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 9.5rem; min-width: 0; }
 .abm-filters > label[hidden] { display: none; }
@@ -1225,6 +1224,7 @@
   & .cs-drawer-head { float: right; margin-left: 1rem; }
   & .cs-drawer-head h4 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   & .cs-drawer-sub { margin-top: 0; font-size: var(--fs-sm); }
+  & .cs-drawer-sub[data-roll-hint] { margin-top: var(--space-2); }
   & .cs-rollgrid { grid-template-columns: repeat(auto-fit, minmax(14.5rem, 1fr)); gap: .5rem 1rem; }
   /* The phone's sheet: one button sends it, always in reach. */
   & .as-sheet { background: var(--panel) padding-box; }

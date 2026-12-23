@@ -1706,15 +1706,6 @@
         if (s < 0 || all.indexOf(s) !== at || (mode !== "universe" && S.r[s] !== region)) return;
         label(S.n[s], wx(s) * k + ox, wy(s) * k + oy + r + 4, 13, colors.label, "700", true);
       });
-      // Fresh intel in words beside its ring: what was seen, and how
-      // long ago. The newest claim their place first.
-      if (IN && intelOn) inPlaceFirst(IN.systems, function (s) { return "I" + s; }, function (s) {
-        var last = IN.bySys[s][0];
-        if (intelFresh(last.at, intelNow()) <= 0 || (mode !== "universe" && S.r[s] !== region)) return;
-        var mins = Math.max(0, Math.round((intelNow() - last.at) / 60));
-        label((mode === "universe" && s !== sel ? S.n[s] + " · " : "") + intelSaid(last) + " · " + (mins < 1 ? "now" : mins + "m"),
-          wx(s) * k + ox, wy(s) * k + oy + r + 18, 12, intelRGBA(last.clear || last.calm ? colors.intelClear : colors.intel, 1), "700", false, "I" + s);
-      });
 
       if (mode === "universe") {
         labelBoxes = [];
@@ -3500,7 +3491,7 @@
         // chip in view without moving the page.
         if (on && b.parentNode.scrollWidth > b.parentNode.clientWidth) {
           var row = b.parentNode;
-          row.scrollLeft = Math.max(0, b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2);
+          row.scrollLeft = Math.max(0, b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2);
         }
       });
       el.classList.toggle("map-live", name !== "security");
@@ -4175,6 +4166,7 @@
 
     function select(i, follow) {
       sel = i;
+      cardWaits = false;
       if (i >= 0 && follow && mode !== "universe" && S.r[i] !== region) {
         enterRegion(S.r[i], i);
       }
@@ -4187,8 +4179,9 @@
       el.dispatchEvent(new CustomEvent("evesynapse:map-select", { detail: { system: i >= 0 ? S.id[i] : 0 } }));
     }
 
+    var cardWaits = false;
     function updateCard() {
-      if (sel < 0) { card.hidden = true; return; }
+      if (sel < 0 || cardWaits) { card.hidden = true; return; }
       var i = sel, rg = P.regions[S.r[i]];
       card.hidden = false;
       card.querySelector(".map-card-name").textContent = S.n[i];
@@ -5009,7 +5002,8 @@
       });
       var note = routeEl.querySelector(".map-route-note");
       if (!note.textContent) {
-        note.textContent = !signedIn ? "Sign in to send routes to your game client."
+        // Outside the site there is no signing in from here.
+        note.textContent = el.hasAttribute("data-map-home") ? "" : !signedIn ? "Sign in to send routes to your game client."
           : !canSend ? "To send routes to your game client, sign in again and allow EveSynapse to set autopilot waypoints." : "";
       }
     }
@@ -5193,7 +5187,7 @@
       avoidItem(P.regions[ri].id, P.regions[ri].name + " region");
       if (only !== "avoid") {
         part();
-        if (mode === "universe" || S.r[i] !== region) item("Tactical view", function () { if (i >= 0) sel = i; enterRegion(ri, i); });
+        if (mode === "universe" || S.r[i] !== region) item("Tactical view", function () { if (i >= 0) { sel = i; cardWaits = false; } enterRegion(ri, i); });
         if (i >= 0) item("System page", null, "/system/?system=" + S.id[i]);
       }
       menuBack = from || root.activeElement;
@@ -5276,6 +5270,12 @@
         intelSync();
       }).catch(function () { /* the map stands without intel */ });
     }
+    // A page that has the reports itself (Axon's map window) hands
+    // them over, in /map/intel.json's shape: evesynapse:map-intel.
+    el.addEventListener("evesynapse:map-intel", function (e) {
+      IN = joinIntel(G, e.detail || {}, intelNow());
+      intelSync();
+    });
     function intelSync() {
       if (intelBtn) {
         intelBtn.hidden = !IN || !IN.channels.length;
@@ -5291,10 +5291,10 @@
       var now = intelNow();
       return IN.bySys[i].filter(function (r) { return intelFresh(r.at, now) > 0; });
     }
-    function intelSaid(r) { return r.clear ? "Clear" : r.calm ? "Friendly" : r.n ? plural(r.n, "hostile") : "Hostiles"; }
+    function intelSaid(r) { return r.said ? r.said : r.clear ? "Clear" : r.calm ? "Friendly" : r.n ? plural(r.n, "hostile") : "Hostiles"; }
     function intelRows(i, max) {
       return intelList(i).slice(0, max).map(function (r) {
-        return [IN.names[r.ch] || "Intel", intelSaid(r) + (r.text ? " · " + r.text : "") + " · " + agoShort(r.at - intelSkew), "/intel/channels/" + r.ch + "/"];
+        return [IN.names[r.ch] || "Intel", intelSaid(r) + (r.text ? " · " + r.text : "") + " · " + agoShort(r.at - intelSkew), r.href || "/intel/channels/" + r.ch + "/"];
       });
     }
     function intelRGBA(c, a) { return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a.toFixed(3) + ")"; }
@@ -5380,6 +5380,8 @@
     // The dashboard's open thread: its system, with its region
     // around it. A focus that arrives before the map's first fit
     // waits for it: the fit would put the camera back on New Eden.
+    // With card false the map moves there and the card waits until the
+    // reader picks a system.
     var pendingFocus = -1;
     function focusOn(i) {
       sel = i;
@@ -5390,6 +5392,7 @@
     el.addEventListener("evesynapse:map-focus", function (e) {
       var i = G.byID[+((e.detail || {}).system)];
       if (i === undefined) return;
+      cardWaits = (e.detail || {}).card === false;
       if (!fitted) { pendingFocus = i; return; }
       focusOn(i);
     });
@@ -5428,8 +5431,8 @@
         var last = IN.bySys[i][0], f = intelFresh(last.at, now);
         if (f <= 0) return;
         var m = Math.max(1, Math.round((now - last.at) / 60)) + "m";
-        var text = last.clear ? "clear · " + m : last.calm ? "friendly · " + m : (last.n ? last.n + " · " : "") + m;
-        label(text, wx(i) * k + ox, wy(i) * k + oy - r - 24, 11, intelRGBA(last.clear || last.calm ? colors.intelClear : colors.intel, 1), "700", false, "N" + i);
+        var text = last.clear ? "clear · " + m : last.calm ? "friendly · " + m : last.said ? last.said + " · " + m : (last.n ? last.n + " · " : "") + m;
+        label(text, wx(i) * k + ox, wy(i) * k + oy - r - 25, 13, intelRGBA(last.clear || last.calm ? colors.intelClear : colors.intel, 1), "700", false, "N" + i);
       });
     }
     // The card's quick report: the channels the reader may post to,
@@ -6047,6 +6050,7 @@
       // In 3D a found system is brought to the middle, still in 3D.
       if (v3.on && V3) { select(h.s); return; }
       sel = h.s;
+      cardWaits = false;
       enterRegion(S.r[h.s], h.s);
     }
 
@@ -6284,9 +6288,10 @@
         case "Escape":
           if (!keysPanel.hidden) toggleKeys(false);
           else if (KF.open) closeKill();
-          // A route with stops took work: only its own button clears it.
-          else if ((routeFrom >= 0 || routeTo >= 0) && !routeStops.length) clearRoute();
+          // The card lies over the route, so it goes first. A route with
+          // stops took work: only its own button clears it.
           else if (sel >= 0) select(-1);
+          else if ((routeFrom >= 0 || routeTo >= 0) && !routeStops.length) clearRoute();
           else if (mode !== "universe" || !el.classList.contains("map-full")) leaveRegion();
           else toggleFull(false);
           break;

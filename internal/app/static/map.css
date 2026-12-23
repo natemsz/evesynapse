@@ -783,6 +783,7 @@
   }
   /* The trip's total leads, so it shows before any scrolling. */
   .map-route:not([hidden]) { display: flex; flex-direction: column; }
+  .map-route > * { flex-shrink: 0; }
   .map-route > .map-route-head { order: -2; }
   .map-route > :is(.map-route-sum, .map-route-strip) { order: -1; }
   .map-side > .map-route { flex-shrink: 1; --l-height: 100%; }

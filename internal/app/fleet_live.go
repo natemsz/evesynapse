@@ -112,8 +112,8 @@ type fleetMemberRow struct {
 	// system. Set on the copy made for a page, never stored.
 	Hidden bool `json:"-"`
 	// Mine: one of the viewer's own characters. ShowSystem: the
-	// structure names this pilot's system because the unit is spread
-	// over several. Both are set on a page's copy only.
+	// structure names this pilot's system because it is not the one
+	// their unit is in. Both are set on a page's copy only.
 	Mine       bool `json:"-"`
 	ShowSystem bool `json:"-"`
 	// OffDoctrine: the fleet flies a doctrine and this pilot's hull is
@@ -178,22 +178,29 @@ type fleetComposition struct {
 
 // recount refreshes the figures that depend on who holds which role.
 func (c *fleetComposition) recount() {
-	counts := map[string]int{}
-	for _, m := range c.Members {
-		counts[m.Role()]++
-	}
-	c.Roles = make([]fleetRoleCount, 0, len(opFleetRoles))
-	for _, role := range opFleetRoles {
-		if n := counts[role]; n > 0 {
-			c.Roles = append(c.Roles, fleetRoleCount{Role: role, Count: n})
-		}
-	}
+	c.Roles = countFleetRoles(c.Members)
 	c.MissingRoles = nil
 	for _, role := range c.DoctrineRoles {
-		if counts[role] == 0 {
+		if !slices.ContainsFunc(c.Roles, func(r fleetRoleCount) bool { return r.Role == role }) {
 			c.MissingRoles = append(c.MissingRoles, role)
 		}
 	}
+}
+
+// countFleetRoles counts the pilots in each role, in the roles' own
+// order.
+func countFleetRoles(members []fleetMemberRow) []fleetRoleCount {
+	counts := map[string]int{}
+	for _, m := range members {
+		counts[m.Role()]++
+	}
+	out := make([]fleetRoleCount, 0, len(opFleetRoles))
+	for _, role := range opFleetRoles {
+		if n := counts[role]; n > 0 {
+			out = append(out, fleetRoleCount{Role: role, Count: n})
+		}
+	}
+	return out
 }
 
 // assign lays commanders' roles and tags over the members.
@@ -722,9 +729,22 @@ type fleetUnitView struct {
 	Members   []fleetMemberRow // everyone under the commander
 	Hulls     []fleetHull      // the ships the viewer can see, most flown first
 	Unseen    int              // pilots whose ship this viewer's rank does not show
-	System    string           // the one system all of them are in, when the viewer sees them all
-	Squads    []fleetUnitView
-	Command   bool // fleet command, above the wings
+	// System is where the unit is, when the viewer sees all of it: the
+	// system more than half of its pilots are in, and Here is how many.
+	// A squad where its wing is leaves both empty.
+	System  string
+	Here    int
+	Squads  []fleetUnitView
+	Command bool // fleet command, above the wings
+	// RoleBar is a wing's pilots by role, when the viewer sees them all.
+	RoleBar     []fleetRoleSegment
+	RoleSummary string
+}
+
+// SumsHulls says the hull counts tell more than the pilots' own lines:
+// on average each hull the viewer sees is flown at least twice.
+func (u fleetUnitView) SumsHulls() bool {
+	return len(u.Hulls) > 0 && u.Pilots-u.Unseen >= 2*len(u.Hulls)
 }
 
 // fleetStructure lays the members out by wing and squad. Every member
@@ -760,6 +780,7 @@ func fleetStructure(comp fleetComposition, sight fleetSight, edit bool) []fleetU
 		}
 		wing := fleetUnit(w.Name, wingCommand[w.ID], "wing_commander")
 		wing.Pilots = w.Pilots
+		all := slices.Clone(wingCommand[w.ID])
 		seen := map[int64]bool{}
 		for _, sq := range w.Units {
 			seen[sq.ID] = true
@@ -775,16 +796,30 @@ func fleetStructure(comp fleetComposition, sight fleetSight, edit bool) []fleetU
 				rest = append(rest, m.SquadID)
 			}
 		}
+		for id := range seen {
+			all = append(all, bySquad[id]...)
+		}
 		slices.Sort(rest)
 		for _, id := range rest {
 			wing.Squads = append(wing.Squads, fleetUnit("Squad "+strconv.Itoa(len(wing.Squads)+1), bySquad[id], "squad_commander"))
 		}
 		// The wing's own figures cover its squads too.
-		for _, sq := range wing.Squads {
+		wing.System, wing.Here = fleetUnitSystem(all)
+		if c := wing.Commander; c != nil {
+			c.ShowSystem = !c.Hidden && c.System != "" && c.System != wing.System
+		}
+		for i := range wing.Squads {
+			sq := &wing.Squads[i]
 			wing.Unseen += sq.Unseen
 			wing.Hulls = mergeFleetHulls(wing.Hulls, sq.Hulls)
+			if sq.System == wing.System {
+				sq.System, sq.Here = "", 0
+			}
 		}
-		wing.System = ""
+		if wing.Unseen == 0 {
+			roles := countFleetRoles(all)
+			wing.RoleBar, wing.RoleSummary = fleetRoleBar(roles, len(all)), fleetRoleSummary(roles)
+		}
 		out = append(out, wing)
 	}
 	return out
@@ -825,18 +860,36 @@ func fleetRunningText(d time.Duration) string {
 	return fmt.Sprintf("%dh %02dm", int(d/time.Hour), int(d%time.Hour/time.Minute))
 }
 
+// fleetUnitSystem is the system more than half of these pilots are in
+// and how many that is. Empty when they are spread out, or when the
+// viewer does not see them all.
+func fleetUnitSystem(rows []fleetMemberRow) (string, int) {
+	counts := map[string]int{}
+	for _, r := range rows {
+		if r.Hidden {
+			return "", 0
+		}
+		counts[r.System]++
+	}
+	for name, n := range counts {
+		if name != "" && n*2 > len(rows) {
+			return name, n
+		}
+	}
+	return "", 0
+}
+
 // fleetUnit is one unit's view: its commander apart, the hulls the
-// viewer can see counted, and its system when every pilot shows one.
+// viewer can see counted, where it is, and its pilots with the same
+// hulls together, the most flown first.
 func fleetUnit(name string, rows []fleetMemberRow, commander string) fleetUnitView {
 	u := fleetUnitView{Name: name, Pilots: len(rows)}
 	counts := map[int64]*fleetHull{}
-	systems := map[string]bool{}
 	for _, r := range rows {
 		if r.Hidden {
 			u.Unseen++
 			continue
 		}
-		systems[r.System] = true
 		if r.ShipTypeID == 0 {
 			continue
 		}
@@ -847,17 +900,19 @@ func fleetUnit(name string, rows []fleetMemberRow, commander string) fleetUnitVi
 		}
 		h.Count++
 	}
-	if u.Unseen == 0 && len(systems) == 1 {
-		for s := range systems {
-			u.System = s
-		}
-	}
+	u.System, u.Here = fleetUnitSystem(rows)
 	for _, h := range counts {
 		u.Hulls = append(u.Hulls, *h)
 	}
 	sortFleetHulls(u.Hulls)
+	place := map[int64]int{}
+	for i, h := range u.Hulls {
+		place[h.TypeID] = i - len(u.Hulls)
+	}
+	rows = slices.Clone(rows)
+	slices.SortStableFunc(rows, func(a, b fleetMemberRow) int { return place[a.ShipTypeID] - place[b.ShipTypeID] })
 	for _, r := range rows {
-		r.ShowSystem = u.System == "" && !r.Hidden && r.System != ""
+		r.ShowSystem = !r.Hidden && r.System != "" && r.System != u.System
 		if r.Position == commander && u.Commander == nil {
 			lead := r
 			u.Commander = &lead
@@ -1136,6 +1191,15 @@ func fleetRoleBar(roles []fleetRoleCount, pilots int) []fleetRoleSegment {
 	return out
 }
 
+// fleetRoleSummary is the role bar in words.
+func fleetRoleSummary(roles []fleetRoleCount) string {
+	parts := make([]string, 0, len(roles))
+	for _, role := range roles {
+		parts = append(parts, strconv.Itoa(role.Count)+" "+role.Role)
+	}
+	return "Pilots by role: " + strings.Join(parts, ", ")
+}
+
 // fleetLiveFor builds the view from the stored read. It copies only what
 // the viewer's rank shows, so the template cannot show more by mistake.
 func (app *Application) fleetLiveFor(ctx context.Context, op db.Op, v fleetViewer, a fleetAccess, live fleetLiveRead, q fleetListQuery, now time.Time) *fleetLiveView {
@@ -1183,11 +1247,7 @@ func (app *Application) fleetLiveFor(ctx context.Context, op db.Op, v fleetViewe
 	if live.sight.All {
 		view.Comp = &comp
 		view.RoleBar = fleetRoleBar(comp.Roles, comp.Pilots)
-		parts := make([]string, 0, len(comp.Roles))
-		for _, role := range comp.Roles {
-			parts = append(parts, strconv.Itoa(role.Count)+" "+role.Role)
-		}
-		view.RoleSummary = "Pilots by role: " + strings.Join(parts, ", ")
+		view.RoleSummary = fleetRoleSummary(comp.Roles)
 		view.Gaps = fleetGapText(comp.MissingRoles, comp.MissingHulls)
 	} else {
 		view.Comp = &fleetComposition{Pilots: comp.Pilots, Wings: comp.Wings}

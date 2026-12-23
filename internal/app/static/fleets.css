@@ -113,11 +113,24 @@
 .fl-fold > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* The fleet's structure, laid out like EVE's fleet window: wings side
-   by side while there is room, squads on a rail under their wing,
-   one row per pilot with their ship. Fleet command spans the top. */
+   by side while there is room, squads on a rail under their wing, and
+   each pilot in a shaded cell with their ship. Fleet command spans the
+   top. */
 .fl-tree { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--space-4) var(--space-5); align-items: start; }
+/* Three wings or more in two columns: each goes under the shorter
+   column, so a long wing leaves no hole beside it. */
+.fl-treebox { container: fl-tree / inline-size; }
+@container fl-tree (width < 63.5rem) {
+  .fl-tree:has(> .fl-wing:not(.is-command) ~ .fl-wing ~ .fl-wing) { display: block; columns: 2 20rem; column-gap: var(--space-5); margin-bottom: calc(-1 * var(--space-4)); }
+  .fl-tree:has(> .fl-wing:not(.is-command) ~ .fl-wing ~ .fl-wing) > .fl-wing { break-inside: avoid; margin-bottom: var(--space-4); }
+  .fl-tree > .is-command { column-span: all; }
+}
 .fl-wing { min-width: 0; }
 .fl-wing.is-command { grid-column: 1 / -1; }
+.fl-wing.is-command .fl-seats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 0.2rem var(--space-5); }
+.fl-mix { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
+.fl-mix .fl-rolebar { height: 0.4rem; }
+.fl-mix .fl-legend { margin: 0; font-size: var(--fs-xs); }
 .fl-unit-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem var(--space-3); margin-bottom: var(--space-2); }
 .fl-page .fl-unit-head :is(h3, h4) { margin: 0; }
 .fl-unit-meta { color: var(--muted); font-size: var(--fs-xs); }
@@ -126,21 +139,25 @@
 .fl-hullmix-item img { border-radius: 2px; background: var(--row-alt); }
 .fl-hullmix-item b { color: var(--text); font-weight: 600; }
 .fl-squad { margin-top: var(--space-3); margin-inline-start: 0.45rem; padding-inline-start: var(--space-3); border-inline-start: 2px solid var(--hairline); }
-.fl-seats { display: flex; flex-direction: column; gap: 0.15rem; margin: 0; padding: 0; list-style: none; }
+.fl-seats { display: flex; flex-direction: column; gap: 0.2rem; margin: 0; padding: 0; list-style: none; }
 .fl-seat {
   display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto;
   grid-template-areas: "ship who role" "ship tags tags";
   align-items: center; gap: 0 var(--space-2);
-  padding: 0.3rem var(--space-2); border-radius: var(--r-xs);
+  padding: 0.3rem var(--space-2); border-radius: var(--r-sm); background: var(--row-alt);
 }
-.fl-seat.is-lead { background: var(--surface-inset); }
-.fl-seat-ship { grid-area: ship; display: block; width: 2rem; height: 2rem; border-radius: var(--r-xs); background: var(--row-alt); }
+.fl-seat.is-lead { background: color-mix(in srgb, var(--text) 9%, transparent); }
+.fl-seat-ship, .fl-seat-ship img { display: block; width: 2rem; height: 2rem; border-radius: var(--r-xs); }
+.fl-seat-ship { grid-area: ship; background: var(--row-alt); }
 .fl-seat-who { grid-area: who; display: flex; flex-direction: column; min-width: 0; }
 .fl-seat-name { overflow-wrap: anywhere; }
+.fl-seat-name small { margin-inline-start: 0.35em; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
 .fl-seat-ship-name { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
-.fl-seat.is-unseen .fl-seat-ship-name { font-style: italic; }
-.fl-off { color: var(--gold); }
-.fl-rank { margin-inline-start: var(--space-1); vertical-align: 0.1em; }
+/* A ship this viewer does not see: the cell is the name alone. */
+.fl-seat.is-unseen { grid-template: "who" auto "tags" auto / minmax(0, 1fr); }
+.fl-off, .fl-away { margin-inline-start: 0.5em; }
+.fl-off { color: var(--warn); }
+.fl-away { color: var(--text-bright); }
 .fl-seat-role { grid-area: role; display: inline-flex; align-items: center; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
 .fl-seat-tags { grid-area: tags; display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.2rem; }
 .fl-tag { padding: 0.05rem 0.4rem; border: 1px solid var(--hairline); border-radius: var(--r-xs); color: var(--text); }
@@ -159,7 +176,7 @@
 .fl-shipchip img { border-radius: 2px; }
 .fl-lgroup + .fl-lgroup { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--hairline); }
 .fl-sidebits { --l-min: 36rem; align-items: start; }
-.fl-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 0.15rem var(--space-3); }
+.fl-seats.fl-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 0.15rem var(--space-3); }
 /* The Overview's line per ship class for a big flat fleet. */
 .fl-classlist { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .fl-classlist li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--hairline); }

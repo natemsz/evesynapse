@@ -3,13 +3,11 @@
      fleet's Overview and its Composition tab (fleet_live.go builds
      .Structure with ships and systems as the viewer's rank allows). */}}
 {{define "fleet-structure"}}
-<div class="fl-tree">
+<div class="fl-treebox"><div class="fl-tree">
 {{range .Structure}}
 <section class="fl-wing{{if .Command}} is-command{{end}}" aria-label="{{.Name}}">
-  <div class="fl-unit-head">
-    <h3 class="fl-unit-name">{{.Name}}</h3>
-    <span class="fl-unit-meta">{{.Pilots}} {{if eq .Pilots 1}}pilot{{else}}pilots{{end}}{{with .System}} in {{.}}{{end}}</span>
-  </div>
+  <div class="fl-unit-head"><h3>{{.Name}}</h3>{{template "fleet-unit-size" .}}</div>
+  {{if not .Command}}{{if or .RoleBar .SumsHulls}}<div class="fl-mix">{{if .RoleBar}}{{template "fleet-roles" .}}{{end}}{{if .SumsHulls}}{{template "fleet-hulls" .}}{{end}}</div>{{end}}{{end}}
   {{if or .Commander (and .Members (not .Squads))}}
   <ul class="fl-seats" role="list">
     {{with .Commander}}{{template "fleet-seat" .}}{{end}}
@@ -18,11 +16,7 @@
   {{end}}
   {{range .Squads}}
   <div class="fl-squad">
-    <div class="fl-unit-head">
-      <h4 class="fl-unit-name">{{.Name}}</h4>
-      <span class="fl-unit-meta">{{.Pilots}} {{if eq .Pilots 1}}pilot{{else}}pilots{{end}}{{with .System}} in {{.}}{{end}}</span>
-      {{template "fleet-hulls" .}}
-    </div>
+    <div class="fl-unit-head"><h4>{{.Name}}</h4>{{template "fleet-unit-size" .}}</div>
     <ul class="fl-seats" role="list">
       {{with .Commander}}{{template "fleet-seat" .}}{{end}}
       {{range .Members}}{{template "fleet-seat" .}}{{end}}
@@ -31,17 +25,27 @@
   {{end}}
 </section>
 {{end}}
-</div>
+</div></div>
+{{end}}
+
+{{/* How many pilots a unit has, and where most of them are. */}}
+{{define "fleet-unit-size"}}<span class="fl-unit-meta">{{.Pilots}} {{if eq .Pilots 1}}pilot{{else}}pilots{{end}}{{with .System}}{{if eq $.Here $.Pilots}} in {{.}}{{else}}, {{$.Here}} in {{.}}{{end}}{{end}}</span>{{end}}
+
+{{/* Pilots by role: the bar, then its key. Takes anything with RoleBar
+     and RoleSummary: a live fleet or one wing. */}}
+{{define "fleet-roles"}}
+<svg class="fl-rolebar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="{{.RoleSummary}}">{{range .RoleBar}}<rect class="{{.Class}}" x="{{printf "%.3f" .X}}" y="0" width="{{printf "%.3f" .W}}" height="10"><title>{{.Role}}: {{.Count}}</title></rect>{{end}}</svg>
+<ul class="fl-legend">{{range .RoleBar}}<li><span class="fl-swatch {{.Class}}" aria-hidden="true"></span>{{.Role}} <b>{{.Count}}</b></li>{{end}}</ul>
 {{end}}
 
 {{define "fleet-hulls"}}{{if or .Hulls .Unseen}}<span class="fl-hullmix">{{range .Hulls}}<span class="fl-hullmix-item"><img src="{{typeRender .TypeID 64}}" width="20" height="20" alt="" loading="lazy">{{itemLink .TypeID .Name}} <b>{{.Count}}</b></span>{{end}}{{with .Unseen}}<span class="fl-hullmix-item is-unseen">{{.}} not shown</span>{{end}}</span>{{end}}{{end}}
 
 {{define "fleet-seat"}}
 <li class="fl-seat{{if .Commands}} is-lead{{end}}{{if .Hidden}} is-unseen{{end}}" data-pilot="{{.ID}}">
-  {{if .ShipTypeID}}<img class="fl-seat-ship" src="{{typeRender .ShipTypeID 64}}" width="32" height="32" alt="" loading="lazy">{{else}}<span class="fl-seat-ship" aria-hidden="true"></span>{{end}}
+  {{if not .Hidden}}<span class="fl-seat-ship">{{if .ShipTypeID}}<img src="{{typeRender .ShipTypeID 64}}" width="32" height="32" alt="" loading="lazy">{{end}}</span>{{end}}
   <span class="fl-seat-who">
-    <span class="fl-seat-name">{{if .Plain}}{{.Name}}{{else if .Mine}}<a href="/character/?character={{.ID}}">{{.Name}}</a>{{else}}{{charLink nil .ID .Name}}{{end}}{{if .Commands}} <span class="badge fl-rank">{{.PositionText}}</span>{{end}}</span>
-    <span class="fl-seat-ship-name">{{if .Hidden}}Ship not shown{{else}}{{if .ShipTypeID}}{{itemLink .ShipTypeID .Ship}}{{end}}{{if .ShowSystem}}, {{.System}}{{end}}{{if .OffDoctrine}} <span class="fl-off">not in doctrine</span>{{end}}{{end}}</span>
+    <span class="fl-seat-name">{{if .Plain}}{{.Name}}{{else if .Mine}}<a href="/character/?character={{.ID}}">{{.Name}}</a>{{else}}{{charLink nil .ID .Name}}{{end}}{{if .Commands}} <small>{{.PositionText}}</small>{{end}}</span>
+    {{if .Hidden}}<span class="visually-hidden">Ship not shown</span>{{else}}<span class="fl-seat-ship-name">{{if .ShipTypeID}}{{itemLink .ShipTypeID .Ship}}{{end}}{{if .OffDoctrine}} <span class="fl-off">not in doctrine</span>{{end}}{{if .ShowSystem}} <span class="fl-away">in {{.System}}</span>{{end}}</span>{{end}}
   </span>
   {{if not .Hidden}}{{with .Role}}<span class="fl-seat-role"><span class="fl-swatch {{$.RoleClass}}" aria-hidden="true"></span>{{.}}</span>{{end}}{{end}}
   {{if .Tags}}<span class="fl-seat-tags">{{range .Tags}}<span class="fl-tag">{{.}}</span>{{end}}</span>{{end}}
@@ -66,9 +70,6 @@
     {{end}}
   </div>
   {{end}}
-  {{if .RoleBar}}
-  <svg class="fl-rolebar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="{{.RoleSummary}}">{{range .RoleBar}}<rect class="{{.Class}}" x="{{printf "%.3f" .X}}" y="0" width="{{printf "%.3f" .W}}" height="10"><title>{{.Role}}: {{.Count}}</title></rect>{{end}}</svg>
-  <ul class="fl-legend">{{range .RoleBar}}<li><span class="fl-swatch {{.Class}}" aria-hidden="true"></span>{{.Role}} <b>{{.Count}}</b></li>{{end}}</ul>
-  {{end}}
+  {{if .RoleBar}}{{template "fleet-roles" .}}{{end}}
   {{with .Gaps}}<p class="fl-gaps"><span class="field-label">Doctrine gaps</span> {{.}}</p>{{end}}
 {{end}}

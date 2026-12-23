@@ -4436,6 +4436,9 @@ td.cal-day:hover .cal-add, .cal-add:focus-visible { opacity: 1; }
 /* The month beside the event list while the month keeps room for its
    full grid; under it otherwise. */
 .cal-split { --l-side: 26rem; --l-main-min: 46rem; align-items: flex-start; }
+/* A date and its countdown stay whole, so a narrow event list takes
+   the list form instead of squeezing five columns. */
+.cal-list :is(.cal-when, .countdown) { white-space: nowrap; }
 .cal-month { container: calmonth / inline-size; }
 @container calmonth (width < 46rem) {
   /* The month grid reads as an agenda once its panel is too narrow

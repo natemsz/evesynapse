@@ -465,7 +465,7 @@ func TestDemoSignInAndPagesRender(t *testing.T) {
 		{"/corporations/", []string{"Test Pilot Collective"}},
 		{"/fleets/reports/?owner=corporation:2900001001", []string{demoCampFleet, "Tama roam", "Kedama roam"}},
 		{"/corporations/members/", []string{"Sera Voss", "Juno Park"}},
-		{"/planets/", []string{"Jita IV"}},
+		{"/planets/", []string{"Jita III"}},
 		{"/killmails/", []string{"Thrasher"}},
 		{"/fittings/saved/", []string{"Tama Rifter", "Mission Drake"}},
 		// A seeded stranger's public record: the stored

@@ -193,20 +193,6 @@ func wPt(x, y float64) string {
 	return strconv.FormatFloat(x, 'f', 1, 64) + "," + strconv.FormatFloat(y, 'f', 1, 64)
 }
 
-// wAxisISK writes an axis value short: 0, 950K, 12.5B, 15B.
-func wAxisISK(v float64) string {
-	if v == 0 {
-		return "0"
-	}
-	s := iskCompact(v)
-	for _, unit := range []string{"K", "M", "B", "T"} {
-		if num, ok := strings.CutSuffix(s, unit); ok && strings.Contains(num, ".") {
-			return strings.TrimSuffix(strings.TrimRight(num, "0"), ".") + unit
-		}
-	}
-	return s
-}
-
 // wDateLabel writes a day for an axis: "Nov 24", or "Nov 2026" on a
 // chart longer than half a year.
 func wDateLabel(t time.Time, long bool) string {
@@ -262,7 +248,7 @@ func wStackedChart(label, totalName string, layers []wLayer, days []wDay) (*wCha
 	}
 	for _, v := range sc.ticks {
 		c.Grid = append(c.Grid, sc.y(v))
-		c.YTicks = append(c.YTicks, wTick{Label: wAxisISK(v), Pos: sc.y(v) / wChartH * 100})
+		c.YTicks = append(c.YTicks, wTick{Label: pfShortISK(v), Pos: sc.y(v) / wChartH * 100})
 	}
 	long := days[n-1].At.Sub(days[0].At) > 183*24*time.Hour
 	c.XTicks = wDateTicks(days, long)
@@ -318,7 +304,7 @@ func wLineChart(label, name string, slot int, days []wDay) (*wChart, bool) {
 	c.Series = []wSeries{{Name: name, Slot: slot, Line: strings.Join(line, " "), Area: strings.Join(area, " ")}}
 	for _, v := range sc.ticks {
 		c.Grid = append(c.Grid, sc.y(v))
-		c.YTicks = append(c.YTicks, wTick{Label: wAxisISK(v), Pos: sc.y(v) / wChartH * 100})
+		c.YTicks = append(c.YTicks, wTick{Label: pfShortISK(v), Pos: sc.y(v) / wChartH * 100})
 	}
 	c.XTicks = wDateTicks(days, days[n-1].At.Sub(days[0].At) > 183*24*time.Hour)
 	half := wChartW / float64(n-1) / 2
@@ -504,7 +490,7 @@ func wBarChart(label, name string, days []wDay) (*wBars, bool) {
 	}
 	for _, v := range sc.ticks {
 		b.Grid = append(b.Grid, sc.y(v))
-		b.YTicks = append(b.YTicks, wTick{Label: wAxisISK(v), Pos: sc.y(v) / wChartH * 100})
+		b.YTicks = append(b.YTicks, wTick{Label: pfShortISK(v), Pos: sc.y(v) / wChartH * 100})
 	}
 	b.XTicks = wDateTicks(days, days[n-1].At.Sub(days[0].At) > 183*24*time.Hour)
 	return b, true

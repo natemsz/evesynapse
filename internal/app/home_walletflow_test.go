@@ -44,6 +44,7 @@ func TestWalletFlowRenders(t *testing.T) {
 		"-2,000.00", // 30-day spend
 		"3,100.00",  // 30-day net
 		`aria-label="Running net, income less spend, over 30 days"`,
+		">5K</span>", // axis labels are short, to fit their gutter
 		// All income is bounties, all spend escrow.
 		"Top sources", "Bounty prizes", "Top sinks", "Market escrow",
 		"Fixture Alpha", // the net by character

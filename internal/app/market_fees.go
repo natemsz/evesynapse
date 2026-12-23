@@ -284,7 +284,7 @@ func tradeFeeInfoForPath(path string) string {
 		return "Used for net station-trading margins (Broker Relations, Accounting, and unmodified corp + faction standings with each station's NPC owner). Best skills & standing picks the single lowest-fee character per station."
 	case strings.HasPrefix(path, "/market/tradefinder"):
 		return "Used for net hauling margins (destination sell broker fee on sell orders and sales tax using the destination station's owning NPC corp + faction standings). Best skills & standing picks the lowest-fee character per station."
-	case strings.HasPrefix(path, "/reactions"):
+	case strings.HasPrefix(path, "/industry/reactions"):
 		return "Used for reaction slots, running jobs, and market fees (Broker Relations, Accounting, and hub standings). Multi-character mode evaluates each character's own skills and standings rather than combining across characters."
 	default:
 		return "Used for broker fees and sales tax on spreads and book history at the hub station (Broker Relations, Accounting, and unmodified corp + faction standings). Global PLEX uses skills only."
@@ -382,7 +382,7 @@ func (p *tradePricer) ScopeControl() *module.ScopeSelector {
 // readers get perfect skills and relations.
 func (app *Application) TradePricer(ctx context.Context, q map[string][]string, path string) module.TradePricer {
 	info := tradeFeeInfoForPath(path)
-	if strings.HasPrefix(path, "/reactions") {
+	if strings.HasPrefix(path, "/industry/reactions") {
 		// Reactions aggregates slots and jobs across multiple characters,
 		// so it keeps the multi-character checklist while still evaluating
 		// each real character's own skills and standings for fees.

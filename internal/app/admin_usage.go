@@ -183,10 +183,10 @@ func usageAreaLabel(route string) string {
 		return "Build Planner"
 	case strings.HasPrefix(route, "/industry/pi"), strings.HasPrefix(route, "/planets"):
 		return "Planetary Industry"
+	case strings.HasPrefix(route, "/industry/reactions"):
+		return "Reactions"
 	case strings.HasPrefix(route, "/industry"):
 		return "Industry"
-	case strings.HasPrefix(route, "/reactions"):
-		return "Reactions"
 	case strings.HasPrefix(route, "/profit"):
 		return "Profit Ledger"
 	case strings.HasPrefix(route, "/corporations"):

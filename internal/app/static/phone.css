@@ -50,6 +50,13 @@
   .map-jump { position: relative; }
   .map-jump::after { content: ""; position: absolute; inset: -1rem -1rem -1rem -0.2rem; }
   .l-pager-btn { min-width: var(--tap); }
+  /* The map's system menu and its route's stops. */
+  .map-menu [role="menuitem"] { min-height: var(--tap); }
+  .map-route-stop-btns button { width: var(--tap); height: var(--tap); }
+  .map-route-more button, .map-route-avoid button { min-height: var(--control-h); }
+  .map-route-head :is(.map-route-copy, .map-card-close), .map-route-swap { width: var(--control-h); height: var(--control-h); }
+  .map-route-end .map-route-sys, .map-route-end .map-route-alt { min-height: var(--control-h); }
+  .map-route-list .map-route-sys { min-height: 2rem; }
   .l-tabbar > a, .l-tabbar > button { display: inline-flex; align-items: center; min-height: var(--tap); }
 
   /* No double-tap-zoom wait on controls; a tap is a tap. */

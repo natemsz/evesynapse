@@ -122,6 +122,7 @@
         <div><dt>Shift F</dt><dd>Full screen</dd></div>
         <div><dt>/</dt><dd>Find</dd></div>
         <div><dt>L · Shift L</dt><dd>Next · previous layer</dd></div>
+        <div><dt>Right-click · long press · M</dt><dd>Menu for a system</dd></div>
         <div><dt>R · Shift R</dt><dd>Route to · from the selected system</dd></div>
         <div><dt>?</dt><dd>These controls</dd></div>
       </dl>
@@ -146,7 +147,14 @@
       <div class="map-route-ends">
         <span class="map-route-lbl">From</span><span class="map-route-end" data-route-end="from"></span>
         <button type="button" class="map-route-swap" data-route-swap aria-label="Swap start and destination" title="Swap">⇅</button>
+        {{/* The stops on the way, up to 20, in the order they are
+             visited; map.js fills the list. */}}
+        <ol class="map-route-stops" aria-label="Stops" hidden></ol>
         <span class="map-route-lbl">To</span><span class="map-route-end" data-route-end="to"></span>
+      </div>
+      <div class="map-route-more">
+        <button type="button" class="map-route-alt" data-route-find="stop" hidden>Add a stop</button>
+        <button type="button" class="map-route-alt" data-route-order title="Put the stops in the shortest order" hidden>Best order</button>
       </div>
       {{/* How to travel: through stargates (and the corporation's
            Ansiblex bridges, when known), or by jump drive, cyno to
@@ -168,6 +176,7 @@
         <button type="button" role="radio" aria-checked="false" data-route-mode="safe" title="High-sec wherever it can, and around trouble">Safer</button>
         <button type="button" role="radio" aria-checked="false" data-route-mode="calm" title="Few jumps, skirting active threat and gate camps">Avoid danger</button>
       </div>
+      <div class="map-route-avoid" hidden><span class="map-route-lbl">Avoiding</span><ul aria-label="Places to avoid"></ul></div>
       <p class="map-route-sum" aria-live="polite"></p>
       <p class="map-route-strip" aria-hidden="true" hidden></p>
       <ul class="map-route-warn"></ul>
@@ -238,12 +247,17 @@
       <div class="map-card-route" role="group" aria-label="Route">
         <button type="button" class="btn small" data-route-set="from">Route from here</button>
         <button type="button" class="btn small" data-route-set="to">Route to here</button>
+        <button type="button" class="btn small" data-route-stop hidden>Add as a stop</button>
+        <button type="button" class="btn small" data-map-avoid aria-haspopup="menu">Avoid…</button>
       </div>
     </aside>
     </div>
     <ol class="map-legend" aria-label="Security status colors">
       {{range $t := mapSecTiers}}<li><span class="map-swatch sec sec-{{$t}}" data-tier="{{$t}}"></span><span class="map-legend-v">{{if eq $t 10}}1.0{{else if eq $t 5}}0.5{{else if eq $t 0}}0.0{{end}}</span></li>{{end}}
     </ol>
+    {{/* The menu on a system or a region name (right-click, long
+         press, M), filled by map.js. */}}
+    <div class="map-menu" role="menu" tabindex="-1" hidden></div>
     {{/* The live layers' legend, filled by map.js for whichever
          layer is showing; the security legend above stands in for
          the Security layer. */}}

@@ -28,6 +28,8 @@ const maxWaypoints = 100
 // mapRouteRequest is the map's POST /map/route body. Mode "dest"
 // sets Systems[0] as the autopilot destination; mode "route" sets
 // every system in order as a waypoint, replacing the old route.
+// Mode "stops" does the same with only a trip's stops, for one
+// longer than maxWaypoints: the game picks the way between them.
 type mapRouteRequest struct {
 	Mode    string  `json:"mode"`
 	Systems []int64 `json:"systems"`
@@ -55,7 +57,7 @@ func waypointPaths(req mapRouteRequest) ([]string, error) {
 			return nil, errors.New("no destination")
 		}
 		systems = systems[:1]
-	case "route":
+	case "route", "stops":
 		if len(systems) == 0 {
 			return nil, errors.New("an empty route")
 		}
@@ -153,8 +155,11 @@ func (app *Application) handleMapRoute(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	msg := "Destination set in " + ch.Name + "'s autopilot."
-	if req.Mode == "route" {
+	switch req.Mode {
+	case "route":
 		msg = fmt.Sprintf("Route of %d jumps sent to %s's autopilot.", len(paths), ch.Name)
+	case "stops":
+		msg = fmt.Sprintf("Your stops were sent to %s's autopilot. The game picks the way between them.", ch.Name)
 	}
 	writeRouteJSON(w, http.StatusOK, mapRouteResponse{OK: true, Sent: len(paths), Message: msg})
 }

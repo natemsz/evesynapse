@@ -11,7 +11,7 @@
      narrow one. */}}
 <div class="l-page ch">
   <div class="l-head">
-    <p class="l-head-sum">{{if eq .Channels 0}}Reports from every intel channel you are in gather here, newest first.{{else}}The newest reports from {{if eq .Channels 1}}your intel channel{{else}}all <b>{{.Channels}}</b> of your intel channels{{end}}, newest first. To report, open the channel it belongs to.{{end}}</p>
+    <p class="l-head-sum">{{if eq .Channels 0}}Reports from every intel channel you are in gather here, newest first.{{else}}{{if gt .Channels 1}}<b>{{.Channels}}</b> channels. {{end}}To report, open the channel it belongs to.{{end}}</p>
     <div class="l-head-act"><a class="btn btn-quiet" href="/intel/channels/">Your channels</a></div>
   </div>
 

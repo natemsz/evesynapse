@@ -5,8 +5,6 @@
    sheet holds what the tools share: the filter row, the results
    bar, the ranked column's highlight and the item cells. */
 
-.l-page:not(.mk-ranked) > * + * { margin-top: var(--space-4); }
-
 .mk-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); padding: var(--space-3); }
 :is(.mk-filters, .mk-filters > .filter-fields) > label { display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 10rem; min-width: 0; }
 :is(.mk-filters, .mk-filters > .filter-fields) > label :is(input:not([type="checkbox"]), select) { width: 100%; min-height: var(--tap); }
@@ -20,10 +18,10 @@
 .mk-filters .searchwrap { position: relative; display: block; width: 100%; max-width: none; }
 
 .mk-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); margin: 0 0 var(--space-3); }
-.mk-title { margin: 0; color: var(--gold); }
+.mk-title { margin: 0; }
 .mk-title small { color: var(--muted); font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 500; letter-spacing: 0; text-transform: none; }
 .mk-note { margin: var(--space-3) 0 0; color: var(--muted); }
-.mk-gold { color: var(--gold); font-weight: 600; }
+.mk-gold { color: var(--text-bright); font-weight: 600; }
 
 .mk-table td:first-child { white-space: normal; min-width: 11rem; }
 .mk-item { display: inline-flex; align-items: center; gap: 0.55rem; min-width: 0; }
@@ -39,12 +37,12 @@
 .mk-table[data-rank="spread"] .mk-col-spread,
 .mk-table[data-rank="calm"] .mk-col-calm,
 .mk-table[data-rank="isk_m3"] .mk-col-iskm3,
-.mk-table[data-rank="margin"] .mk-col-margin { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.mk-table[data-rank="margin"] .mk-col-margin { background: var(--surface-raise); }
 .mk-table[data-rank="profit"] td.mk-col-profit,
 .mk-table[data-rank="spread"] td.mk-col-spread,
 .mk-table[data-rank="calm"] td.mk-col-calm,
 .mk-table[data-rank="isk_m3"] td.mk-col-iskm3,
-.mk-table[data-rank="margin"] td.mk-col-margin { color: var(--gold); font-weight: 600; }
+.mk-table[data-rank="margin"] td.mk-col-margin { color: var(--text-bright); font-weight: var(--fw-num-strong); }
 
 .mk-warn {
   display: inline-flex;
@@ -135,7 +133,6 @@
   flex-wrap: wrap;
   gap: var(--space-1);
   font-size: var(--fs-lg);
-  color: var(--gold);
 }
 .mk-table.cards-on .sc-meter { max-width: none; margin: 0; }
 

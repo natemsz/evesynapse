@@ -43,19 +43,39 @@
   --gutter: var(--space-4);
   /* The smallest comfortable touch target. */
   --tap: 2.75rem;
-  --surface-page: color-mix(in srgb, var(--panel) 96%, transparent);
-  --surface-pane: color-mix(in srgb, var(--panel) 97%, transparent);
+  --surface-page: color-mix(in srgb, var(--panel) 97%, transparent);
+  --surface-pane: var(--panel);
   --surface-float: var(--panel);
-  --surface-inset: var(--row-alt);
+  /* The steps, each mixed from the scheme's own --panel: a panel or
+     console on the page, a well a step under it (a console's list, a
+     picture's ground, a form field), what is raised a step over it (a
+     button). Solid, so a pinned column or bar hides what scrolls under
+     it. */
+  --surface-inset: color-mix(in srgb, #fff 3.8%, var(--panel));
+  --surface-well: color-mix(in srgb, #000 20%, var(--surface-inset));
+  --surface-raise: color-mix(in srgb, var(--text) 5.5%, var(--surface-inset));
+  --input-bg: var(--surface-well);
+  /* The color of the block something sits in: whatever pins itself over
+     scrolling content paints with it. */
+  --ground: var(--surface-page);
   --hairline: var(--box-edge);
   --sel-bg: color-mix(in srgb, var(--accent) 13%, transparent);
   --sel-edge: var(--accent);
-  /* Depth (FRONTEND.md Tokens, "Depth"). --lift raises a light
-     inset box off the page: the cards' drop shadow at a fraction of
-     its weight, since the tinted boxes already contrast.
-     --focus-wash is the killboard hero's corner light, for the one
+  /* The accent as text, and text on a filled accent. */
+  --accent-text: var(--accent);
+  --on-accent: #150800;
+  /* A bar's groove and its fill, and the three states of a figure
+     (the colorblind modes set the --v-* ones). */
+  --track: color-mix(in srgb, var(--text) 12%, transparent);
+  --data: #6fa3d8;
+  --good: var(--v-good, #35c08a);
+  --bad: var(--v-bad, #ff6b75);
+  --warn: var(--v-warn, #f0b429);
+  /* Depth (FRONTEND.md Tokens, "Depth"): light from above. --lit is a
+     lit top edge, --lift adds the shadow under a block. --focus-wash is the killboard hero's corner light, for the one
      .l-focus block at the top of a page. */
-  --lift: 0 1px 1px rgba(0, 0, 0, 0.18), 0 6px 14px -8px rgba(0, 0, 0, 0.55);
+  --lit: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --lift: var(--lit), 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 22px -14px rgba(0, 0, 0, 0.9);
   --focus-wash: radial-gradient(90% 130% at 0% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 62%);
   /* The sub-nav's height, and the line in-page sticky bars park
      on: under the top bar and the sub-nav together. */
@@ -70,9 +90,8 @@
 
 /* ---- The frame: glass dosage ----
    The page body is a solid surface: the sky shows around it, not
-   through it. --surface-page sits at 96% panel, and consoles
-   and panels lay the same light --surface-inset tint over it, so a
-   console reads as part of the page instead of a darker slab on it. No blur: a backdrop filter
+   through it. --surface-page sits at 97% panel; panels and
+   consoles are a step lighter (--surface-inset) and lifted off it. No blur: a backdrop filter
    would make the body the containing block for fixed children,
    which the sheets used to work around page by page, and repaint
    under every scroll. Home keeps its open field of widget cards. */
@@ -209,6 +228,12 @@ html:not(.js) .subnav a { flex: none; }
 }
 .subnav .subtab-note { margin-left: auto; }
 .l-subtab-note-fallback { display: none; }
+/* Below this width the note crowds the tabs into each other, so it
+   steps into the page as it does on a phone. */
+@media (max-width: 1279px) {
+  .subnav .subtab-note { display: none; }
+  .l-subtab-note-fallback { display: block; }
+}
 /* More: tabs that stop fitting fold into this disclosure (app.js);
    its button speaks the row's tab language and takes the active
    treatment when the current page is folded inside it. */
@@ -361,6 +386,8 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 /* The page's character or scope picker, leading the head. */
 .l-head-pick { width: min(100%, 26rem); min-width: 0; }
 .l-head > .l-head-pick { flex: 0 1 26rem; width: auto; }
+/* The gap above is the only space between a page's blocks. */
+.page-body > .l-page > * { margin-block: 0; }
 .l-page > .l-head-pick { flex: 0 0 auto; width: min(100%, 26rem); }
 /* A picker with one choice renders nothing: its slot steps aside. */
 .l-head-pick:not(:has(*)) { display: none; }
@@ -369,13 +396,13 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 /* On a narrow page the head reads like a phone screen's: the picker
    and the page's action share the first row, the summary runs under
    them, and with no picker the action follows the summary from the
-   start edge instead of floating alone at the far one. */
+   start edge instead of floating alone at the far one. Actions too
+   wide to leave the picker its 11rem take the row under it. */
 @container page (width < 34rem) {
-  .l-head:has(> .l-head-pick > *):has(> .l-head-act) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-  .l-head:has(> .l-head-pick > *) > * { grid-column: 1 / -1; }
-  .l-head:has(> .l-head-pick > *) > .l-head-pick { grid-column: 1; grid-row: 1; }
-  .l-head:has(> .l-head-pick > *) > .l-head-act { grid-column: 2; grid-row: 1; margin-left: 0; flex-wrap: nowrap; }
-  .l-head:not(:has(> .l-head-pick > *)) > .l-head-act { margin-left: 0; }
+  .l-head:has(> .l-head-pick > *) > * { flex: 1 0 100%; order: 2; }
+  .l-head:has(> .l-head-pick > *) > .l-head-pick { flex: 1 1 11rem; order: 0; }
+  .l-head:has(> .l-head-pick > *) > .l-head-act { flex: 0 1 auto; order: 1; }
+  .l-head > .l-head-act { margin-left: 0; }
 }
 
 /* Tiles: a row of stat tiles that steps 4 → 2 (3 → 1 + 2, 6 → 3 →
@@ -500,8 +527,8 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
 
 /* Meter: a used-of-max bar, its fill as SVG geometry (a 100-unit
    viewBox, the CSP allows no inline widths). */
-.l-meter { display: block; width: 100%; height: 0.4rem; border-radius: 999px; background: var(--hairline); overflow: hidden; }
-.l-meter rect { fill: var(--accent); }
+.l-meter { display: block; width: 100%; height: 0.4rem; border-radius: 999px; background: var(--track); overflow: hidden; }
+.l-meter rect { fill: var(--data); }
 .l-meter.full rect { fill: var(--gold); }
 
 /* Reusable pagination controls (templates/pager.html). */
@@ -516,7 +543,8 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
 .l-local:not(.on) { display: none; }
 
 /* Panel: the standard solid block on the page. */
-.l-panel { min-width: 0; padding: var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), var(--lift); }
+.l-panel { min-width: 0; padding: var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lift); }
+.l-panel, .l-panes, .panel, .foldable, .card, .ov-colonies { --ground: var(--surface-inset); }
 /* The page's focus: the one block at the top that holds what the
    page is about (an item's name and picture, the ship being fitted,
    the market item). Once per page. The wash is its own layer, so a
@@ -529,8 +557,7 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
 :where(.l-focus:focus-within, .l-focus:has(.suggest:not([hidden]))) { z-index: 20; }
 .l-focus {
   isolation: isolate;
-  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent) 22%, transparent), 0 4px 18px rgba(0, 0, 0, 0.5);
+  box-shadow: inset 0 2px 0 var(--accent);
 }
 .l-focus::before {
   content: "";
@@ -595,9 +622,17 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
   min-width: 0;
   border: 1px solid var(--hairline);
   border-radius: var(--r-md);
-  /* A console is an in-page container like any .l-panel: the same
-     light glass tint over the page body, never a darker slab. */
+  /* A console is a block like any .l-panel; its list is a well beside
+     the page it opens. */
   background: var(--surface-inset);
+  box-shadow: var(--lift);
+}
+/* A field in a well goes one step further down, so it still reads as
+   set in. */
+.l-pane--dir {
+  --ground: var(--surface-well);
+  --input-bg: color-mix(in srgb, #000 20%, var(--surface-well));
+  background: var(--ground);
 }
 .l-pane { min-width: 0; padding: var(--space-3) var(--space-4) var(--space-4); }
 .l-pane:has(> .l-pane-bar > :not(.l-back)) { padding-top: 0; }
@@ -611,12 +646,10 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
   gap: var(--space-2);
   margin: 0 calc(-1 * var(--space-4)) var(--space-3);
   padding: var(--space-3) var(--space-4) var(--space-2);
-  /* Opaque, so rows scrolling under the stuck bar stay hidden, and
-     toned like the pane: the panel with the inset tint laid over. */
-  background: linear-gradient(var(--surface-inset), var(--surface-inset)), var(--surface-float);
+  /* Opaque, so rows scrolling under the stuck bar stay hidden. */
+  background: var(--ground);
   border-bottom: 1px solid transparent;
 }
-.jb-main > .l-pane-bar,
 .bp-main > .l-pane-bar {
   position: static;
 }
@@ -788,7 +821,7 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
 /* Directory entries share the console's row language: a full
    width target at touch size, the selection in the theme's
    accent. */
-.l-console .diritem { min-height: var(--tap); }
+.l-console .diritem:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; min-height: var(--tap); }
 .l-console .diritem.on { background: var(--sel-bg); border-color: var(--sel-edge); }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1033,31 +1066,22 @@ tbody tr[data-row-sel] { cursor: pointer; }
   line-height: 1;
 }
 
-/* Ranked and data tables share one card frame on narrow widths. Each
-   table promotes its own key figure via .card-figure or order, and
-   secondary stat cells sit in clean recessed two-column tiles so
-   every figure aligns uniformly instead of floating in open space. */
+/* Ranked and data tables share one form on narrow widths: a plain
+   block with a line between rows, a name, then label and figure pairs
+   two across. Each table promotes its own key figure via .card-figure
+   or order. */
 #main-content :is(.l-cards, .market-cards).cards-on > tbody > tr:not([hidden]) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  padding: var(--space-3);
-  margin-bottom: var(--space-2);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-lg);
-  background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 6%, transparent), transparent 58%), var(--panel);
+  gap: 0.45rem 1rem;
+  padding: 0.8rem 0.7rem;
+  border-bottom: 1px solid var(--hairline);
 }
 #main-content :is(.l-cards, .market-cards).cards-on > tbody > tr > td.card-title {
   order: -3;
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--hairline);
 }
 #main-content :is(.l-cards, .market-cards).cards-on > tbody > tr > td:not(.card-title):not(.card-figure):not(.card-ctl):not(:first-child) {
   text-align: left;
   align-content: start;
-  padding: var(--space-2) 0.55rem;
-  border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--row-alt) 82%, transparent);
-  border: 1px solid color-mix(in srgb, var(--hairline) 75%, transparent);
 }
 #main-content :is(.l-cards, .market-cards).cards-on > tbody > tr > td.num:not(.card-figure):not(:first-child) {
   grid-column: auto;
@@ -1069,11 +1093,70 @@ tbody tr[data-row-sel] { cursor: pointer; }
   background: var(--surface-inset); border-color: var(--glass-edge);
 }
 :is(.l-chips, .market-chips) .fchip span { color: var(--accent); font-size: var(--fs-lg); }
-:is(.l-chips, .market-chips) .fchip:is(:hover, :focus-visible),
-#main-content :is(.l-cards, .market-cards).cards-on tr[data-row-sel]:is(:focus-within, .yours) {
-  border-color: var(--accent);
-}
+:is(.l-chips, .market-chips) .fchip:is(:hover, :focus-visible) { border-color: var(--accent); }
+#main-content :is(.l-cards, .market-cards).cards-on tr[data-row-sel]:is(:focus-within, .yours) { background: var(--row-hover); }
 :is(.l-chips, .market-chips) .fchip:active { background: var(--row-hover); }
 @media (hover: hover) {
-  #main-content :is(.l-cards, .market-cards).cards-on tr[data-row-sel]:hover { border-color: var(--accent); }
+  #main-content :is(.l-cards, .market-cards).cards-on tr[data-row-sel]:hover { background: var(--row-hover); }
+}
+
+/* ---- Words, figures and pictures ----
+   The small parts every page writes with. Gold is a name that opens
+   something; a label, a heading or a figure that opens nothing is plain;
+   the accent marks the action and the selection. */
+/* A block's heading row: the heading, then its link or note. */
+.l-panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2rem 1rem; margin-bottom: var(--space-3); }
+.l-panel-head :is(h2, h3, p) { margin: 0; }
+.l-panel-head p { font-size: var(--fs-sm); }
+/* A name in a heading is written as the game writes it. */
+.l-keepcase { text-transform: none; letter-spacing: 0; }
+.l-label {
+  font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-2xs);
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-2); white-space: nowrap;
+}
+.l-fig { display: block; font-family: var(--font-num); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; color: var(--text-bright); white-space: nowrap; }
+.l-fig.pos { color: var(--good); }
+.l-fig.neg { color: var(--bad); }
+/* The small line under a name or a figure. */
+.l-sub { display: block; font-size: var(--fs-xs); color: var(--muted); line-height: 1.35; }
+.l-dim { color: var(--muted); }
+/* A sentence at a block's foot: how a figure is worked out. */
+.l-note { margin: var(--space-3) 0 0; max-width: 78rem; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); text-wrap: pretty; }
+/* An item's or a pilot's picture on its own ground. */
+.l-pic {
+  display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem;
+  border-radius: var(--r-sm); background: var(--surface-well); box-shadow: inset 0 0 0 1px var(--hairline);
+  overflow: hidden; color: var(--muted);
+}
+.l-pic :is(img, svg) { width: 100%; height: 100%; object-fit: cover; }
+.l-pic svg { padding: 0.6rem; }
+/* A thin bar in a line of text: <i class="l-bar"><i class="{{geo "w" .Pct}}"></i></i>.
+   --f colors its fill. */
+.l-bar { position: relative; display: block; height: 5px; border-radius: 1px; background: var(--track); overflow: hidden; }
+.l-bar > i { position: absolute; inset: 0 auto 0 0; background: var(--f, var(--data)); }
+
+/* Tiles as one strip: the same labels, figures and notes in a third of
+   the height. */
+.l-tiles--strip { gap: 0; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); overflow: hidden; }
+.l-tiles--strip .l-stat { border: 0; border-radius: 0; background: none; box-shadow: none; padding: 0.6rem var(--space-4); }
+.l-tiles--strip .l-stat + .l-stat { border-left: 1px solid var(--hairline); }
+.l-tiles--strip .l-stat-value { font-size: var(--fs-2xl); font-family: var(--font-num); }
+.l-tiles--strip a.l-stat:hover { background: var(--row-hover); }
+.l-tiles--strip .l-stat.on { box-shadow: inset 0 -2px 0 var(--accent); }
+.l-tiles--strip .l-stat.warn .l-stat-value { color: var(--accent-text); }
+@container page (max-width: 60rem) {
+  .l-page .l-tiles--strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .l-tiles--strip .l-stat { padding: 0.5rem 0.75rem; }
+  .l-tiles--strip .l-stat:nth-child(odd) { border-left: 0; }
+  .l-tiles--strip .l-stat:nth-child(n+3) { border-top: 1px solid var(--hairline); }
+}
+
+/* On a phone's width everything that can be tapped is at least a thumb
+   tall. A link in a heading grows its area without moving the line. */
+@container page (max-width: 46rem) {
+  .l-page :is(.l-seg a, .l-seg button, .asset-scope-btn, .fchip, .pilltab) { min-height: var(--tap); display: inline-flex; align-items: center; gap: 0.35em; }
+  .l-page :is(.btn, input[type="search"], input[type="text"], input[type="number"], select) { min-height: var(--tap); }
+  .l-page .l-panel-head .l-seg { flex: 1 1 100%; flex-wrap: nowrap; }
+  .l-page .l-panel-head .l-seg > a { flex: 1 1 0; justify-content: center; padding-inline: 0.3rem; white-space: nowrap; }
+  .l-panel-head > a { display: inline-block; padding: 0.75rem 0 0.75rem 1rem; margin: -0.75rem 0; }
 }

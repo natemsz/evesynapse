@@ -14,7 +14,7 @@
 .assets-count { margin: 0; color: var(--muted); }
 .assets-net { text-align: right; margin-left: auto; }
 .assets-net .assets-count { margin-top: 0.2rem; }
-.assets-net-v { display: block; color: var(--gold); font-size: var(--fs-3xl); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.assets-net-v { display: block; color: var(--text-bright); font-size: var(--fs-3xl); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
 
 
 
@@ -53,6 +53,8 @@
 .amx-tools .searchwrap { flex: 1 1 13rem; }
 .amx-tools .amx-clear { flex: none; white-space: nowrap; }
 .amx-tools .amx-clear.is-off { visibility: hidden; }
+/* No room to keep its place beside an open inspector. */
+@container console (width < 80rem) { .amx-tools .amx-clear.is-off { display: none; } }
 .amx-table thead th a { color: inherit; text-decoration: none; }
 .amx-table thead th a:hover { color: var(--gold); }
 .amx-table thead th a.srt-on,
@@ -105,17 +107,19 @@
 .can-go { flex: none; color: var(--muted); font-size: var(--fs-xl); }
 
 /* The matrix table. */
-.amx-table { margin: 0.9rem 0 0; table-layout: fixed; background: var(--row-alt); border: 1px solid var(--box-edge); }
-/* Every column takes a share of the table: fixed widths add up
-   to more than the middle pane whenever the inspector column is
-   open at ordinary widths, and the fixed layout takes the
-   difference out of the item column, crushing the names. The
-   loadout chips wrap inside their share. */
-.amx-table th:nth-child(1) { width: 31%; }
-.amx-table th:nth-child(2) { width: 30%; }
-.amx-table th:nth-child(3) { width: 9%; }
-.amx-table th:nth-child(4) { width: 14%; }
-.amx-table th:nth-child(5) { width: 16%; }
+.amx-table { margin: 0.9rem 0 0; background: var(--row-alt); border: 1px solid var(--box-edge); }
+/* The figures take the width they need and no more, so none is cut
+   when the inspector column is open; the item and its loadout share
+   the rest, and the loadout chips wrap inside theirs. */
+.amx-table th:nth-child(1) { width: 50%; }
+.amx-table th:nth-child(2) { width: 50%; }
+.amx-table th:nth-child(n + 3) { width: 1%; white-space: nowrap; }
+/* Beside an open inspector it stays a table: tighter columns, and the
+   unit is left to the total above. */
+@container console (width < 80rem) {
+  .amx-table:not(.cards-on) :is(th, td) { padding-inline: 0.35rem; }
+  .amx-table:not(.cards-on) .amx-c-val small { display: none; }
+}
 .amx-table .lchips { flex-wrap: wrap; }
 .amx-table td { overflow: hidden; }
 .amx-table th.amx-r, .amx-table td.amx-c-num, .amx-table td.amx-c-val { text-align: right; }
@@ -133,7 +137,7 @@
 .asmbadge { padding: 0.05rem 0.32rem; border: 1px solid color-mix(in srgb, var(--v-good, #22c55e) 45%, transparent); border-radius: var(--r-xs); color: var(--v-good-ink, #7fe0a3); vertical-align: 0.14em; white-space: nowrap; }
 .amx-c-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .amx-c-val { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.amx-c-val .amx-isk { color: var(--gold); font-weight: 700; }
+.amx-c-val .amx-isk { color: var(--text-bright); font-weight: 700; }
 .amx-c-val small { margin-left: 0.25rem; color: var(--muted); font-size: var(--fs-2xs); letter-spacing: 0.07em; }
 .amx-val-note { display: block; color: var(--muted); font-size: var(--fs-2xs); font-weight: 400; letter-spacing: 0; white-space: normal; }
 

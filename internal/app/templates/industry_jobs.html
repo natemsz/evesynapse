@@ -1,6 +1,11 @@
 {{define "title"}}My Jobs{{end}}
 {{define "pagetitle"}}<h1><span class="gt">My Jobs</span></h1>{{end}}
 {{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
+{{/* My Jobs (industry_jobs_page.go, industry_jobs_board.go): the
+     figures, then one panel that shows the open jobs by pilot and queue
+     against the clock, or every job in a list, with one job open beside
+     it. The search and filters apply to both. Everything is a link or a
+     form field, so it works the same with scripts off. */}}
 {{define "content"}}
 
 {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
@@ -14,97 +19,125 @@
 {{range .Notes}}<p class="notice"><small>{{.}}</small></p>{{end}}
 {{if .Warming}}<p><small>Still syncing jobs for {{range $i, $n := .Warming}}{{if $i}}, {{end}}{{$n}}{{end}}.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</small></p>{{end}}
 
-{{if .Any}}
-<div class="l-tiles jb-tiles l-root">
-  {{range .Tiles}}{{if .Href}}<a class="l-stat{{if .On}} on{{end}}{{if .Tone}} {{.Tone}}{{end}}" href="{{.Href}}" data-l-step="in">{{else}}<div class="l-stat{{if .Tone}} {{.Tone}}{{end}}">{{end}}
+{{if .Any}}{{$p := .}}
+<div class="l-tiles l-tiles--strip l-focus">
+  {{range .Tiles}}{{if .Href}}<a class="l-stat{{if .On}} on{{end}}{{if .Tone}} {{.Tone}}{{end}}" href="{{.Href}}">{{else}}<div class="l-stat{{if .Tone}} {{.Tone}}{{end}}">{{end}}
     <span class="l-stat-label">{{.Label}}</span>
-    <span class="l-stat-value{{if .Until}} text{{end}}">{{.Value}}</span>
-    <span class="l-stat-sub">{{.Sub}}{{if .Until}} · <span class="countdown" data-finish="{{.Until}}"></span>{{end}}</span>
+    <span class="l-stat-value">{{.Value}}</span>
+    <span class="l-stat-sub">{{.Sub}}{{if .Until}}, <span class="countdown" data-finish="{{.Until}}"></span>{{end}}</span>
   {{if .Href}}</a>{{else}}</div>{{end}}{{end}}
 </div>
 
-<div class="l-console jb" data-depth="{{.Depth}}" data-land-top>
-<div class="l-panes">
-
-<nav class="l-pane l-pane--dir jb-dir" aria-label="Facilities">
-  <div class="l-pane-bar"><h2 class="l-pane-title">Facilities <small>{{len .Facilities}}</small></h2></div>
-  <div class="dirlist">
-    <a class="diritem{{if .AllOn}} on{{end}}" href="{{.AllHref}}" data-l-step="in"><span class="dir-top"><span class="dir-name">All facilities</span></span></a>
-    {{range .Facilities}}<a class="diritem{{if .On}} on{{end}}" href="{{.Href}}" data-l-step="in">
-      <span class="dir-top"><span class="dir-name">{{.Title}}</span><span class="dir-val">{{.CostText}}</span></span>
-      <span class="dir-sub">{{.Jobs}} {{if eq .Jobs 1}}job{{else}}jobs{{end}}{{if .Running}} · {{.Running}} running{{end}}{{if .Ready}} · {{.Ready}} ready{{end}}</span>
-    </a>{{end}}
-  </div>
-  <h3 class="jb-h">Slots by pilot</h3>
-  <ul class="jb-pilots">
-    {{range .Pilots}}<li>
-      <span class="jb-pilot">{{.Name}}</span>
-      {{range .Slots}}<span class="jb-slot{{if .Full}} full{{end}}"><span class="jb-slot-l">{{.Label}}</span><span class="jb-slot-v">{{.Used}}{{if .MaxKnown}} / {{.Max}}{{end}}</span>{{if .MaxKnown}}<svg class="l-meter{{if .Full}} full{{end}}" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.Pct}}" height="4"/></svg>{{end}}</span>{{end}}
-    </li>{{end}}
-  </ul>
-  <p class="prose">Slots come from each pilot's stored skills: one of each, plus a slot per level of Mass Production, Laboratory Operation and Mass Reactions and their advanced skills.</p>
-</nav>
-
-<section class="l-pane l-pane--main jb-main" aria-label="Jobs">
-  <div class="l-pane-bar">
-    <a class="l-back" data-l-step="out" href="{{.DirHref}}">Facilities</a>
-    <h2 class="l-pane-title">{{.ListTitle}}</h2>
-  </div>
-  <div class="pilltabs jb-acts" role="group" aria-label="Activity">
-    {{range .Activities}}<a class="pilltab{{if .On}} on{{end}}" href="{{.Href}}">{{.Label}} <span class="cnt">{{.Count}}</span></a>{{end}}
-  </div>
-  <div class="fchips jb-states" role="group" aria-label="State">
-    {{range .States}}<a class="fchip{{if .On}} on{{end}}" href="{{.Href}}">{{.Label}} {{.Count}}</a>{{end}}
-  </div>
-  {{if .Rows}}
+{{with .Board}}
+<div class="jb{{if .Asked}} asked{{end}}">
+<section class="l-panel jb-board" aria-labelledby="jb-board-h">
+  <div class="l-panel-head"><h2 id="jb-board-h">Jobs</h2>
+    <nav class="seg jb-views" aria-label="View">{{range .Views}}<a href="{{.Href}}"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}} <span class="jb-n">{{.Count}}</span></a>{{end}}</nav>
+    {{if not .List}}<nav class="seg jb-span" aria-label="Time shown">{{range .Spans}}<a href="{{.Href}}"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}</div>
+  <form class="jb-find" method="get" action="/industry/jobs/" role="search" aria-label="Jobs" data-auto-submit>
+    <input type="hidden" name="scope" value="{{.Scope}}">{{if .View}}<input type="hidden" name="view" value="{{.View}}">{{end}}{{if .Span}}<input type="hidden" name="span" value="{{.Span}}">{{end}}
+    <input class="jb-find-q" type="search" name="q" value="{{.Text}}" maxlength="100" placeholder="Item, pilot or facility" aria-label="Search jobs" autocomplete="off">
+    {{template "filter-toggle" "jobs-filters"}}
+    <div class="filter-fields" id="jobs-filters" data-sheet data-sheet-title="Filters" data-sheet-count="{{.Filters}}">
+      <label><span class="sheet-only">Facility</span><select name="facility" aria-label="Facility"><option value="">All facilities ({{len $p.Facilities}})</option>{{range $p.Facilities}}<option value="{{.ID}}"{{if .On}} selected{{end}}>{{.Title}}: {{if .Running}}{{.Running}} running, {{end}}{{if .Ready}}{{.Ready}} ready, {{end}}{{if .Closed}}{{.Closed}} closed, {{end}}{{.CostText}} ISK</option>{{end}}</select></label>
+      <label><span class="sheet-only">Activity</span><select name="activity" aria-label="Activity">{{range $p.Activities}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}} ({{.Count}})</option>{{end}}</select></label>
+      <label><span class="sheet-only">State</span><select name="state" aria-label="State">{{range $p.States}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}} ({{.Count}})</option>{{end}}</select></label>
+      <div class="sheet-foot sheet-only"><button class="btn btn-main" type="submit">Show jobs</button></div>
+    </div>
+    <button class="btn jb-find-go" type="submit">Search</button>
+    {{if .ClearHref}}<a class="jb-clear" href="{{.ClearHref}}">Clear</a>{{end}}
+  </form>
+  {{if .List}}
+  {{if $p.Rows}}
   <div class="tw">
-  <table class="jb-table l-cards">
-    <thead><tr><th>Activity</th><th class="card-title">Blueprint</th><th>Product</th><th class="opt">Installer</th><th>Facility</th><th>Runs</th><th>State</th><th>Ends</th><th>Cost</th></tr></thead>
+  <table class="jb-list">
+    <thead><tr><th>Job</th><th>Pilot</th><th>Facility</th><th>Ends</th><th class="mt-num">Cost</th></tr></thead>
     <tbody>
-    {{range .Rows}}
-      <tr class="jb-{{.State}}{{if .On}} yours{{end}}" data-row-sel data-sel="{{.Href}}"><td>{{.Activity}}</td><td><a href="{{.Href}}" data-l-step="in">{{.Blueprint}}</a></td><td>{{if .Product}}{{itemLink .ProductTypeID .Product}}{{end}}</td><td>{{charLink $.ViewerChars .InstallerID .Installer}}</td><td>{{placeLink .Facility}}</td><td>{{.Runs}}</td><td><span class="jb-state">{{.StateText}}</span></td><td>{{.Ends}}</td><td>{{.Cost}} ISK</td></tr>
+    {{range $p.Rows}}
+      <tr id="job-{{.JobID}}" class="{{.State}}{{if .On}} yours{{end}}" data-row-sel data-sel="{{.Href}}">
+        <td class="jb-list-job" data-sort="{{.Name}}"><img src="{{.Icon}}" alt="" width="32" height="32" loading="lazy" data-fallback-src="/static/img/item.svg"><a class="jb-list-name" data-l-step="in" href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Name}}</a> <span class="jb-count">×{{.Quantity}}</span><span class="l-sub">{{.Activity}}{{if .Invents}} from {{itemLink .BlueprintTypeID .Blueprint}}{{end}}{{with .Succeeded}}, {{.}}{{end}}</span></td>
+        <td class="jb-list-pilot">{{charLink $.ViewerChars .InstallerID .Installer}}</td>
+        <td class="jb-list-place">{{placeLink .Facility}}</td>
+        <td class="jb-list-end" data-sort="{{.EndRaw}}"><b>{{if eq .State "active"}}<span class="countdown" data-finish="{{.EndRaw}}">Running</span>{{else}}{{.StateText}}{{end}}</b><span class="l-sub">{{.Ends}}</span></td>
+        <td class="mt-num jb-list-cost">{{.Cost}} ISK</td>
+      </tr>
     {{end}}
     </tbody>
   </table>
   </div>
-  {{if .Cut}}<p><small>+ {{.Cut}} more jobs match; the first 100 are shown.</small></p>{{end}}
+  {{if $p.Cut}}<p class="l-note">The first 100 are shown. Search or filter to reach the other {{$p.Cut}}.</p>{{end}}
+  {{else}}<p class="jb-none">No jobs match. <a href="{{.ClearHref}}">Show all jobs</a></p>{{end}}
+  {{else if not .Pilots}}
+  <p class="jb-none">No open jobs match.{{if .Closed}} <a href="{{(index .Views 1).Href}}">Show {{.Closed}} finished {{if eq .Closed 1}}job{{else}}jobs{{end}} in the list</a>{{else if .ClearHref}} <a href="{{.ClearHref}}">Show all jobs</a>{{end}}</p>
   {{else}}
-  <p><small>No jobs match these filters.</small></p>
+  <div class="jb-grid">
+    {{range .Pilots}}
+    <section id="pilot-{{.ID}}" class="jb-pilot{{if .Unfolded}} open{{end}}{{if .Idle}} idle{{end}}">
+      <div class="jb-pilot-head">
+        {{if .Href}}<a class="jb-fold" href="{{.Href}}" aria-expanded="{{.Unfolded}}" aria-label="Jobs of {{.Name}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></a>{{else if gt (len $p.Board.Pilots) 1}}<span class="jb-fold"></span>{{end}}
+        <img src="{{.Portrait}}" alt="" width="32" height="32" loading="lazy"><h3 class="l-keepcase">{{charLink $.ViewerChars .ID .Name}}</h3>
+      </div>
+      {{if .Unfolded}}<div class="jb-axis" aria-hidden="true"><span class="now">Now</span>{{range $p.Board.Ticks}}<span class="{{geo "l" .Left}}{{if .Day}} day{{end}}">{{.Label}}</span>{{end}}</div>
+      {{range .Lanes}}{{if not .Hidden}}<div class="jb-lane {{.Class}}">
+        <div class="jb-lane-head"><span class="l-label">{{.Label}}</span><span class="jb-count">{{.Used}}{{if .MaxKnown}} / {{.Max}}{{end}}</span>
+          {{if .Pips}}<span class="jb-pips" aria-hidden="true">{{range .Pips}}<i{{if .}} class="u"{{end}}></i>{{end}}</span>{{end}}
+          {{if .MaxKnown}}{{if .Free}}<a class="jb-free" href="/planner/">{{.Free}} free</a>{{else}}<span class="jb-free">full</span>{{end}}{{end}}</div>
+        <div class="jb-track">{{range $p.Board.Ticks}}<i class="jb-tick {{geo "l" .Left}}{{if .Day}} day{{end}}" aria-hidden="true"></i>{{end}}{{range .Bars}}
+          <a id="job-{{.JobID}}" data-l-step="in" class="jb-job {{.State}}{{if .On}} on{{end}}{{if .Past}} past{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}} title="{{.Name}} {{.Runs}}, {{.EndText}}">
+            <span class="jb-bar {{geo "w" .Width}}" aria-hidden="true"><i class="{{geo "w" .Done}}"></i></span>
+            <img src="{{.Icon}}" alt="" width="32" height="32" loading="lazy" data-fallback-src="/static/img/item.svg"><span class="jb-name">{{.Name}}</span> <span class="jb-runs">{{.Runs}}</span> <span class="jb-left">{{if eq .State "ready"}}Ready to deliver{{else if eq .State "paused"}}Paused{{else}}<span class="countdown" data-finish="{{.End}}">{{.EndText}}</span>{{end}}</span></a>{{else}}<span class="jb-idle">Nothing running</span>{{end}}</div>
+      </div>{{end}}{{end}}
+      {{else}}<dl class="jb-sum">
+        {{range .Lanes}}<div><dt class="l-label">{{.Label}}</dt><dd class="jb-count">{{.Used}}{{if .MaxKnown}} / {{.Max}}{{end}}</dd></div>{{end}}
+        <div class="jb-sum-ready"><dt class="l-label">Ready</dt><dd class="jb-count{{if .Ready}} hot{{else}} none{{end}}">{{.Ready}}</dd></div>
+        <div class="jb-sum-next"><dt class="l-label">Next to finish</dt><dd>{{with .Next}}<a data-l-step="in" href="{{.Href}}">{{.Name}}</a> <span class="jb-count countdown" data-finish="{{.End}}">{{.EndText}}</span>{{else}}{{if .Idle}}<a href="/planner/">Plan a build</a>{{else}}None running{{end}}{{end}}</dd></div>
+      </dl>{{end}}
+    </section>
+    {{end}}
+  </div>
+  <div class="jb-foot"><p class="l-note">Times are EVE time. Slots come from each pilot's stored skills: one of each, plus a slot per level of Mass Production, Laboratory Operation and Mass Reactions and their advanced skills.</p>
+    {{if or .OpenAllHref .FoldAllHref}}<p class="jb-folds">{{with .OpenAllHref}}<a href="{{.}}">Unfold all pilots</a>{{end}}{{with .FoldAllHref}}<a href="{{.}}">Fold all pilots</a>{{end}}</p>{{end}}</div>
   {{end}}
 </section>
 
-{{with .Insp}}
-<aside class="l-pane l-pane--insp insp jb-insp" aria-label="Job">
-  <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="{{.CloseHref}}">Jobs</a><a class="l-close" href="{{.CloseHref}}" aria-label="Close the job">&#10005;</a></div>
-  <div class="insp-head">
-    <div class="insp-titles"><h3>{{itemLink .Row.BlueprintTypeID .Row.Blueprint}}</h3><p class="amx-msub">{{.Row.Activity}}{{if .Row.Product}} · {{itemLink .Row.ProductTypeID .Row.Product}}{{end}}</p></div>
+{{with .Open}}
+<aside class="jb-insp {{.Class}} {{.Row.State}}" aria-label="Job" data-land-top>
+  <div class="jb-insp-bar"><a class="jb-back" href="{{.CloseHref}}#{{.Back}}" data-land-target="{{.Back}}">‹ All jobs</a><span class="l-label">Job{{if .At}} {{.At}} of {{.Of}}{{end}}</span>
+    {{if .PrevHref}}<a class="jb-step" href="{{.PrevHref}}" aria-label="Previous job" title="Previous job">‹</a>{{else}}<span class="jb-step" aria-hidden="true">‹</span>{{end}}
+    {{if .NextHref}}<a class="jb-step" href="{{.NextHref}}" aria-label="Next job" title="Next job">›</a>{{else}}<span class="jb-step" aria-hidden="true">›</span>{{end}}</div>
+  <div class="jb-insp-head">
+    <span class="l-pic"><img src="{{.Icon}}" alt="" width="84" height="84" data-fallback-src="/static/img/item.svg"></span>
+    <div><p class="l-label">{{.Row.Activity}}</p><h3 class="l-keepcase">{{if .Row.Product}}{{itemLink .Row.ProductTypeID .Row.Product}}{{else}}{{itemLink .Row.BlueprintTypeID .Row.Blueprint}}{{end}}</h3><p class="l-sub">{{.Queue}}</p></div>
   </div>
-  <div class="jb-progress">
-    <div class="jb-progress-top"><span class="jb-state">{{.Row.StateText}}</span>{{if .Progress}}<span>{{.Progress}}</span>{{end}}</div>
-    {{if .ProgressPct}}<svg class="l-meter jb-bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.ProgressPct}}" height="4"/></svg>{{end}}
-    {{if eq .Row.State "active"}}<p class="jb-left">Finishes in <span class="countdown" data-finish="{{.EndRaw}}"></span></p>{{end}}
+  <div class="jb-insp-when">
+    {{if eq .Row.State "active"}}<p><span class="l-sub">Finishes</span> <b class="countdown" data-finish="{{.EndRaw}}">{{.End}}</b></p>{{else}}<p><b>{{.Row.StateText}}</b></p>{{end}}
+    {{if .ProgressPct}}<svg class="l-meter jb-insp-meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="0" width="{{.ProgressPct}}" height="4"/></svg>
+    <p class="l-sub jb-ends"><span>{{.Start}}</span><span>{{.Progress}}</span></p>{{end}}
   </div>
-  <dl class="insp-facts">
-    <div><dt>Installer</dt><dd>{{charLink $.ViewerChars .Row.InstallerID .Row.Installer}}</dd></div>
-    {{if .Row.Facility.Name}}<div><dt>Facility</dt><dd>{{placeLink .Row.Facility}}</dd></div>{{end}}
+  <dl class="jb-insp-facts">
+    <div><dt>Ends</dt><dd>{{.End}}</dd></div>
+    <div><dt>Duration</dt><dd>{{.Duration}}</dd></div>
     <div><dt>Runs</dt><dd>{{.Row.Runs}}</dd></div>
     {{if .Licensed}}<div><dt>Licensed runs</dt><dd>{{.Licensed}}</dd></div>{{end}}
     {{if .Successful}}<div><dt>Successful runs</dt><dd>{{.Successful}}</dd></div>{{end}}
     {{if .Probability}}<div><dt>Success chance</dt><dd>{{.Probability}}</dd></div>{{end}}
-    <div><dt>Started</dt><dd>{{.Start}}</dd></div>
-    <div><dt>Ends</dt><dd>{{.End}}</dd></div>
-    <div><dt>Duration</dt><dd>{{.Duration}}</dd></div>
+    {{if .Units}}<div><dt>Output</dt><dd>{{.Units}} units</dd></div>{{end}}
+    {{if .Worth}}<div><dt>At Jita Best Sell</dt><dd><strong>{{.Worth}} ISK</strong><small>{{.Each}} each</small></dd></div>{{end}}
     <div><dt>Install cost</dt><dd>{{.Row.Cost}} ISK</dd></div>
-    {{if .BlueprintAt.Name}}<div><dt>Blueprint kept at</dt><dd>{{placeLink .BlueprintAt}}</dd></div>{{end}}
-    {{if .OutputAt.Name}}<div><dt>Output goes to</dt><dd>{{placeLink .OutputAt}}</dd></div>{{end}}
+    {{if .Row.Product}}<div><dt>Blueprint</dt><dd>{{itemLink .Row.BlueprintTypeID .Row.Blueprint}}</dd></div>{{end}}
+    <div><dt>Installer</dt><dd>{{charLink $.ViewerChars .Row.InstallerID .Row.Installer}}</dd></div>
+    {{if .Row.Facility.Name}}<div><dt>Facility</dt><dd>{{placeLink .Row.Facility}}</dd></div>{{end}}
+    {{if and .BlueprintAt.Name (ne .BlueprintAt.Name .Row.Facility.Name)}}<div><dt>Blueprint kept at</dt><dd>{{placeLink .BlueprintAt}}</dd></div>{{end}}
+    {{if and .OutputAt.Name (ne .OutputAt.Name .Row.Facility.Name)}}<div><dt>Output goes to</dt><dd>{{placeLink .OutputAt}}</dd></div>{{end}}
   </dl>
-  {{if .ReplanHref}}<p class="insp-note"><a href="{{.ReplanHref}}">Re-plan this batch in the Reaction Planner</a></p>{{else if .Row.ProductTypeID}}<p class="insp-note"><a href="/planner/?product={{.Row.ProductTypeID}}">Plan this build</a></p>{{end}}
+  <p class="jb-insp-act">{{if .ReplanHref}}<a class="btn" href="{{.ReplanHref}}">Plan this batch again</a>{{else if .Row.ProductTypeID}}<a class="btn" href="/planner/?product={{.Row.ProductTypeID}}">Plan this build</a>{{end}}</p>
+  {{if .OnLine}}<section><h4>Also in this queue</h4><ul>{{range .OnLine}}<li><a class="jb-line" data-l-step="in" href="{{.Href}}"><img src="{{.Icon}}" alt="" width="24" height="24" loading="lazy" data-fallback-src="/static/img/item.svg"><span>{{.Name}} <small>{{.Runs}}</small></span><b>{{if eq .State "active"}}<span class="countdown" data-finish="{{.End}}">{{.EndText}}</span>{{else if eq .State "ready"}}Ready{{else}}Paused{{end}}</b></a></li>{{end}}</ul></section>{{end}}
+  {{if .SameItem}}<section><h4>Other jobs for this item</h4><ul>{{range .SameItem}}<li><a class="jb-line" data-l-step="in" href="{{.Href}}"><img src="{{.Icon}}" alt="" width="24" height="24" loading="lazy" data-fallback-src="/static/img/item.svg"><span>{{.Name}} <small>{{.Runs}}</small></span><b>{{.EndText}}</b></a></li>{{end}}</ul></section>{{end}}
 </aside>
-<a class="l-scrim" href="{{.CloseHref}}" aria-label="Close the job" tabindex="-1"></a>
+{{end}}
+</div>
 {{end}}
 
-</div>
-</div>
 {{else if not .Warming}}
 <p><small>No industry jobs in the latest snapshots.</small></p>
 {{end}}

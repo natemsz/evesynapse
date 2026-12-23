@@ -102,11 +102,12 @@ func TestContractSearchChipsAndDrawerState(t *testing.T) {
 	if !strings.Contains(body, `href="/contracts/search/?spec=blueprints"`) {
 		t.Error("the ME chip should link to the search without me_min")
 	}
-	// The active drawer is derivable without the spec param.
+	// Without the spec param the drawer stays closed, so the
+	// results are what the reader sees; its tab counts the filter.
 	_, body = getAnon(t, app, "/contracts/search/?me_min=10")
-	if !strings.Contains(body, `<section class="cs-drawer" data-drawer-panel="blueprints">`) {
-		t.Error("an active blueprint filter should open the blueprints drawer")
-	}
+	mustContain(t, "closed drawer", body,
+		`<section class="cs-drawer" data-drawer-panel="blueprints" hidden>`,
+		`Blueprints <span class="cs-count">1</span>`)
 }
 
 func TestContractSearchRollPositionAndQuality(t *testing.T) {
@@ -131,9 +132,28 @@ func TestContractSearchRollPositionAndQuality(t *testing.T) {
 	}
 	_, body = getAnon(t, app, "/contracts/search/?quality=40")
 	mustContain(t, "unknown quality ignored", body, "Bricked But Pretty")
-	// The row pill carries the score and position figures.
+	// The row carries the score and position figures.
 	_, body = getAnon(t, app, "/contracts/search/")
-	mustContain(t, "row abyssal pill", body, "Roll Score: 45/100", "<span>Top 20%</span>")
+	mustContain(t, "row roll", body, "Roll 45/100, Top 20%")
+
+	// Of two modules the row leads with the dearer one and shows
+	// that one's roll; the other's stays beside its own name.
+	ctx, now := context.Background(), time.Now().UTC()
+	for _, q := range []string{
+		`INSERT INTO pub_contract_items (record_id, contract_id, type_id, item_id, quantity, is_included,
+			unit_price, line_value, price_tier, price_asof)
+			VALUES (2, 8501, 60001, 900002, 1, true, 400000000, 400000000, 'abyssal', $1)`,
+		`INSERT INTO abyssal_items (item_id, type_id, source_type_id, mutator_type_id, created_by,
+			attributes, fetched_at, first_seen_at, last_seen_at, family, score, percentiles, derived_stats, est_value, scored_at)
+			SELECT 900002, type_id, source_type_id, mutator_type_id, created_by, attributes, $1, $1, $1,
+			family, 0.9, percentiles, derived_stats, 400000000, $1 FROM abyssal_items WHERE item_id = 900001`,
+	} {
+		if _, err := conn.ExecContext(ctx, q, now); err != nil {
+			t.Fatalf("seed the second module: %v", err)
+		}
+	}
+	_, body = getAnon(t, app, "/contracts/search/")
+	mustContain(t, "two rolls", body, `<p class="cs-spec ab">Roll 90/100`, "(Roll 45/100)")
 }
 
 func TestContractSearchStructure(t *testing.T) {
@@ -141,20 +161,16 @@ func TestContractSearchStructure(t *testing.T) {
 	app, conn, _ := buildCorpTestApp(t, tr)
 	seedContractCorpus(t, app, conn)
 
-	// The structured zones: the control band's segmented
-	// type selector and deals box, the specs band, and the
-	// results in their own section.
+	// The zones: the search bar's type selector and deals
+	// switch, the specs panel, and the results in their own
+	// section.
 	_, body := getAnon(t, app, "/contracts/search/?deals=1&spec=couriers")
 	mustContain(t, "search structure", body,
 		`<div class="seg cs-types"`,
-		`<label class="box cs-deals">`,
-		`<div class="band cs-specs">`,
-		`<section class="box cs-results">`,
+		`<label class="box cs-deals"`,
+		`<div class="cs-specbox"`,
+		`<section class="cs-results"`,
 		`class="cs-region-search"`)
-	// Four equal filter boxes, one per territory.
-	if n := strings.Count(body, `<div class="box cs-fbox">`); n != 4 {
-		t.Errorf("filter boxes: got %d, want 4", n)
-	}
 	// Every filter field survives the restructure.
 	for _, name := range []string{
 		"q_item", "item_dir", "type", "deals", "region", "place",
@@ -169,10 +185,10 @@ func TestContractSearchStructure(t *testing.T) {
 	// renders, not bare text in the page head.
 	mustContain(t, "styled page title", body,
 		`<h1><span class="gt">Public contracts</span></h1>`)
-	// The quick hunts sit in the intro row, each chip
-	// carrying its glyph (the flame shown here).
-	mustContain(t, "intro hunts", body,
-		`<div class="cs-intro">`,
+	// The quick hunts, each chip carrying its glyph (the
+	// flame shown here).
+	mustContain(t, "quick hunts", body,
+		`<nav class="cs-hunts"`,
 		`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c1 4-3 5-3 8`)
 	// The open spec tab carries its icon, and the result
 	// rows render inside the results section.
@@ -180,32 +196,28 @@ func TestContractSearchStructure(t *testing.T) {
 		t.Error("the open courier tab should carry its icon")
 	}
 	// The results render as one table inside the results
-	// section, its five columns headed per the redesign,
-	// and the content lines carry no item icons.
+	// section, its price and spread columns headed by their
+	// sort links.
 	_, plain := getAnon(t, app, "/contracts/search/")
 	mustContain(t, "results table", plain,
 		`<table class="cs-table" data-nosort data-cards="off">`,
-		`<th>Contract</th>`, `<th>Contents &amp; Specs</th>`,
-		`<th><a class="cs-sorthead" href="/contracts/search/?sort=price_desc" aria-label="Sort by price or reward">Price / Reward <span class="cs-sortchev" aria-hidden="true">↕</span></a></th>`,
-		`<th><a class="cs-sorthead" href="/contracts/search/?sort=margin_desc" aria-label="Sort by cost to buy and spread">Cost to buy &amp; Spread <span class="cs-sortchev" aria-hidden="true">↕</span></a></th>`, `<th>Location</th>`)
-	if strings.Contains(plain, "images.evetech.net/types/") {
-		t.Error("result rows still render item icons")
-	}
-	i, j := strings.Index(body, `class="box cs-results"`), strings.Index(body, `class="cs-table"`)
+		`<th>Contents</th>`,
+		`<th class="n"><a class="cs-sorthead" href="/contracts/search/?sort=price_desc" aria-label="Sort by price or reward">Price / Reward <span class="cs-sortchev" aria-hidden="true">↕</span></a></th>`,
+		`<th class="n">Cost to buy</th>`,
+		`<th class="n"><a class="cs-sorthead" href="/contracts/search/?sort=margin_desc" aria-label="Sort by spread">Spread <span class="cs-sortchev" aria-hidden="true">↕</span></a></th>`, `<th>Location</th>`)
+	i, j := strings.Index(body, `class="cs-results"`), strings.Index(body, `class="cs-table"`)
 	if i < 0 || j < 0 || i > j {
 		t.Error("the results table should render inside the results section")
 	}
 }
 
-// TestContractSearchCardRows pins the fields the phone
-// card form (contracts.css, 45rem) is built from: each row
-// of the one result set carries its card face in the row
-// markup itself -- an exchange shows issuer, deal badge,
-// its cost to buy under its "Cost to buy" label, the priced
-// coverage and the spread; a courier shows reward,
-// collateral under its own label, the sealed wrap and its
-// volume, and no appraised value, coverage or spread at
-// all (its cargo is private and never appraised).
+// TestContractSearchCardRows pins what a results row says, on a
+// phone's card and in the table alike: an exchange shows its
+// issuer, the deal, the cost to buy and the spread in ISK and as a
+// share; a courier shows its reward, its collateral by name, the
+// volume and the rate per cubic meter, and no appraised value,
+// coverage or spread at all (its cargo is private and never
+// appraised).
 func TestContractSearchCardRows(t *testing.T) {
 	tr := &openWindowTransport{}
 	app, conn, _ := buildCorpTestApp(t, tr)
@@ -230,26 +242,18 @@ func TestContractSearchCardRows(t *testing.T) {
 	exchange := row("7001")
 	mustContain(t, "exchange card face", exchange,
 		"Cheap Tritanium",
-		`<div class="cs-row-issuer">Issuer One</div>`,
-		"↗ Deal -15%",
-		`data-th="Cost to buy"`,
-		"1.00\u00a0K ISK", "priced 1 of 1 lines", "&#43;150 ISK spread",
+		"Issuer One",
+		`<span class="cs-deal">Deal</span>`, "15% below cost",
+		"1.00\u00a0K ISK", "&#43;150 ISK</span>",
 		"Jita IV - Moon 4")
 
 	courier := row("7003")
 	mustContain(t, "courier card face", courier,
 		"Move My Stuff",
-		`<div class="cs-row-issuer">Issuer One</div>`,
-		`data-th="Collateral"`,
-		"Reward", "5.00\u00a0M ISK", "Collat: 100.00\u00a0K ISK",
-		"Sealed Plastic Wrap (1,000 m³)",
-		"🚚 1,000 m³ <span>•</span> <span>5000 ISK/m³</span>",
-		"collateral")
-	// The spread element renders only with a spread figure,
-	// and the coverage only as a text node ("priced N of M
-	// lines"); the cs-priced class itself is expected here --
-	// it carries the collateral note.
-	for _, banned := range []string{`class="cs-spread`, ">priced ", `data-th="Cost to buy"`} {
+		"Issuer One",
+		"Reward", "5.00\u00a0M ISK", "100.00\u00a0K ISK</span>",
+		"collateral", "5,000 ISK/m³", "1,000 m³")
+	for _, banned := range []string{`l-fig pos`, `l-fig neg`, ">priced ", "below cost", "above cost"} {
 		if strings.Contains(courier, banned) {
 			t.Errorf("courier card face carries %q; couriers have no appraised value, coverage or spread", banned)
 		}
@@ -306,7 +310,7 @@ func TestContractPanelFragment(t *testing.T) {
 	_, body = getAnon(t, app, "/contracts/search/7003/panel")
 	mustContain(t, "panel 7003", body,
 		"Contract Line Appraisal (Route Hauling Rate)",
-		"Asking Price:", "5.00\u00a0M ISK", "Cost to buy:", "100.00\u00a0K ISK")
+		"Reward:", "5.00\u00a0M ISK", "Collateral:", "100.00\u00a0K ISK")
 	if strings.Contains(body, "Spread vs cost to buy:") {
 		t.Error("the courier drawer renders a spread figure")
 	}
@@ -418,9 +422,8 @@ func TestContractSearchNegativeSpread(t *testing.T) {
 
 	_, body := getAnon(t, app, "/contracts/search/")
 	mustContain(t, "negative spread row", body,
-		"judged against what they cost to buy now",
-		"-1.00\u00a0K ISK spread")
-	if n := strings.Count(body, `class="cs-spread neg"`); n != 1 {
+		"-1.00\u00a0K ISK</span>", "100% above cost")
+	if n := strings.Count(body, `class="l-fig neg"`); n != 1 {
 		t.Errorf("negative spread rows: got %d, want 1 (the underwater exchange only)", n)
 	}
 
@@ -430,7 +433,7 @@ func TestContractSearchNegativeSpread(t *testing.T) {
 
 	_, body = getAnon(t, app, "/contracts/search/7022/panel")
 	mustContain(t, "panel 7022", body,
-		"Asking Price:", "5.00\u00a0K ISK", "Cost to buy:", "1.00\u00a0K ISK")
+		"Reward:", "5.00\u00a0K ISK", "Collateral:", "1.00\u00a0K ISK")
 	if strings.Contains(body, "Spread vs cost to buy:") {
 		t.Error("the courier summary renders a spread")
 	}
@@ -472,8 +475,8 @@ func TestContractSearchBarterSpread(t *testing.T) {
 		tier_mix='typical:2', priced_at=$1 WHERE contract_id=7031`, now)
 
 	_, body := getAnon(t, app, "/contracts/search/")
-	mustContain(t, "barter spread row", body, "-5.01\u00a0K ISK spread")
-	if n := strings.Count(body, `class="cs-spread neg"`); n != 1 {
+	mustContain(t, "barter spread row", body, "-5.01\u00a0K ISK</span>", "7.01\u00a0K ISK</span>")
+	if n := strings.Count(body, `class="l-fig neg"`); n != 1 {
 		t.Errorf("negative spread rows: got %d, want 1 (the barter exchange only)", n)
 	}
 
@@ -484,12 +487,10 @@ func TestContractSearchBarterSpread(t *testing.T) {
 		"Spread vs cost to buy:", "-5.01\u00a0K ISK (-250.5%)", `cs-srow sp neg`)
 }
 
-// TestContractSearchContentsCap pins the contents cell's
-// five-line cap: offered lines first, then wanted, counted
-// together; the lines past the cap never render in the
-// cell at all -- the "And N more items" line under the
-// head is a drawer toggle (the drawer lists the full
-// contents), not an in-cell reveal.
+// TestContractSearchContentsCap pins how much of a contract its
+// row shows: the lead item and three more, and two of the items
+// it wants. The rest never render in the row; "and N more" is a
+// drawer toggle, and the drawer lists the full contents.
 func TestContractSearchContentsCap(t *testing.T) {
 	tr := &openWindowTransport{}
 	app, conn, _ := buildCorpTestApp(t, tr)
@@ -517,32 +518,26 @@ func TestContractSearchContentsCap(t *testing.T) {
 			VALUES ($1, $2, $3, $4, $5)`, rec, contractID, typeID, qty, included)
 	}
 
-	// Eight offered lines: five show, three ride hidden.
+	// Eight different items offered: four show, four do not.
 	contract(7010, "Bulk Haul")
 	for i := int64(0); i < 8; i++ {
-		item(100+i, 7010, 34+i%2, 11+i, true)
+		item(100+i, 7010, 34+i, 11+i, true)
 	}
-	// Three offered and four wanted share the one budget
-	// of five: three offered and two wanted show, two hide.
+	// Three stacks of one item read as one line; of the four
+	// items wanted, two are named.
 	contract(7011, "Mixed Swap")
 	for i := int64(0); i < 3; i++ {
 		item(120+i, 7011, 34, 21+i, true)
 	}
 	for i := int64(0); i < 4; i++ {
-		item(130+i, 7011, 35, 31+i, false)
+		item(130+i, 7011, 35+i, 31+i, false)
 	}
 
 	_, body := getAnon(t, app, "/contracts/search/")
 	mustContain(t, "contents cap", body,
-		"And 3 more items", "And 2 more items")
-	// The overflow control is a drawer toggle, one per over-cap
-	// row.
-	if n := strings.Count(body, `<button type="button" class="cs-morelines" data-more-toggle aria-expanded="false">`); n != 2 {
-		t.Errorf("more-toggles: got %d, want 2 (one per over-cap row)", n)
-	}
+		`<button type="button" class="cs-morelines" data-more-toggle aria-expanded="false">and 4 more</button>`)
 
-	// Row-scoped checks: the cell renders the five-line
-	// head only. rowChunk slices one result row (plus its
+	// Row-scoped checks. rowChunk slices one result row (plus its
 	// empty drawer row) out of the results table.
 	rowChunk := func(id string) string {
 		t.Helper()
@@ -559,25 +554,19 @@ func TestContractSearchContentsCap(t *testing.T) {
 		}
 		return rest
 	}
-	// Eight offered lines: quantities x11..x18, the head
-	// stops at x15 and the remainder stays out of the cell
-	// entirely (the drawer panel carries it instead).
+	// Quantities x11..x18: the row stops at x14 and the drawer
+	// panel carries the remainder.
 	bulk := rowChunk("7010")
-	if !strings.Contains(bulk, "×15") || !strings.Contains(bulk, "And 3 more items") {
-		t.Error("the bulk row lost its visible head or its more-line")
-	}
-	for _, hiddenQty := range []string{"×16", "×17", "×18"} {
+	mustContain(t, "bulk row", bulk, "×11", "×14", "and 4 more")
+	for _, hiddenQty := range []string{"×15", "×16", "×17", "×18"} {
 		if strings.Contains(bulk, hiddenQty) {
 			t.Errorf("the bulk row's cell renders the capped line %s", hiddenQty)
 		}
 	}
-	// The mixed row shares the one budget: three offered
-	// and two wanted show, the last two wanted lines
-	// (x33, x34) stay out of the cell.
+	// The stacks x21, x22 and x23 add up; the last two wanted
+	// lines (x33, x34) are only counted.
 	mixed := rowChunk("7011")
-	if !strings.Contains(mixed, "And 2 more items") {
-		t.Error("the mixed row lost its more-line")
-	}
+	mustContain(t, "mixed row", mixed, "×66", "×31", "×32", "and 2 more")
 	for _, hiddenQty := range []string{"×33", "×34"} {
 		if strings.Contains(mixed, hiddenQty) {
 			t.Errorf("the mixed row's cell renders the capped line %s", hiddenQty)

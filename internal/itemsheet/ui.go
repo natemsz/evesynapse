@@ -23,6 +23,7 @@ type ItemRef struct {
 	Truncate  bool // one line, ellipsis past the cell's width
 	UseRender bool // the 3D render (ships, drones) instead of the icon
 	UseBP     bool // the blueprint image (/bp) for category 9 types
+	UseBPC    bool // the blueprint copy's image (/bpc)
 	Qty       int64
 	QtyPrefix bool   // "5 x Name" instead of "Name x5"
 	Sub       string // a second line under the name
@@ -65,6 +66,9 @@ func (r ItemRef) Src() string {
 	size := 32
 	if r.Px() > 16 {
 		size = 64
+	}
+	if r.UseBPC {
+		return eveimg.TypeBlueprintCopy(r.TypeID, size)
 	}
 	if r.UseBP {
 		return eveimg.TypeBlueprint(r.TypeID, size)
@@ -132,6 +136,9 @@ func (r ItemRef) Render() ItemRef { r.UseRender = true; return r }
 
 // Blueprint uses the type's blueprint image (/bp) instead of /icon.
 func (r ItemRef) Blueprint() ItemRef { r.UseBP = true; return r }
+
+// BlueprintCopy uses the image of the blueprint's copy (/bpc).
+func (r ItemRef) BlueprintCopy() ItemRef { r.UseBPC = true; return r }
 
 // Count sets the quantity, shown "x5" after the name.
 func (r ItemRef) Count(qty int64) ItemRef { r.Qty = qty; return r }

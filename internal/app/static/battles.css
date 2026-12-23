@@ -44,13 +44,9 @@
 .bt-sub .bt-dim { margin-left: 0.4rem; font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 400; letter-spacing: 0; text-transform: none; }
 .bt-dim { color: var(--muted); }
 .bt-note { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--fs-xs); }
-.bt-pos { color: var(--bt-kill); }
+.bt-pos { color: var(--text-bright); }
 .bt-neg { color: var(--bt-loss); }
 .bt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.bt .l-panel,
-.bt .l-tiles,
-.bt-pair,
-.bt-whole { margin-bottom: var(--space-4); }
 
 /* --- Tiles: each figure wears its line's colour --- */
 .bt-stat-out .l-stat-value { color: var(--bt-out); }
@@ -138,7 +134,7 @@
   padding: 0.4rem 0.55rem;
   border: 1px solid var(--hairline);
   border-radius: var(--r-xs);
-  background: var(--row-alt);
+  background: var(--input-bg);
   color: var(--text);
   font: inherit;
   font-size: var(--fs-sm);
@@ -315,7 +311,6 @@
 .bt-bar-fill { display: block; height: 100%; border-radius: inherit; background: var(--bt-c, var(--accent)); }
 .bt-share-n { color: var(--muted-2); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .bt-whole { --l-min: 30rem; }
-.bt-whole > .l-panel { margin-bottom: 0; }
 
 /* Each table's bars take the colour of what it counts. */
 [aria-labelledby="bt-in-h"] { --bt-c: var(--bt-in); }

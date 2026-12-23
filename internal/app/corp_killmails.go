@@ -83,7 +83,7 @@ func (app *Application) handleCorpKillmails(w http.ResponseWriter, r *http.Reque
 	}
 
 	viewer := killmailViewer{corporationID: sel.Base.CorpID}
-	view.Rows, view.olderCursor = app.killmailUnionRows(ctx, viewer, refs, beforeTime, beforeID)
+	view.Rows, view.olderCursor = app.killmailUnionRows(ctx, viewer, refs, maxKillmailsShown, beforeTime, beforeID)
 	app.shapeKillmails(ctx, r, view, viewer)
 
 	app.render(ctx, w, http.StatusOK, "killmails.html", data)

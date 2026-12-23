@@ -65,14 +65,13 @@ func TestAbyssalSearchAndDetailPages(t *testing.T) {
 	app, conn, _ := buildCorpTestApp(t, tr)
 	seedAbyssalPage(t, conn)
 
-	// The row carries the roll pill and the appraised
-	// value alone; the provenance, estimate basis and cap
+	// The row carries the roll and the appraised value
+	// alone; the provenance, estimate basis and cap
 	// render in the expansion drawer and on the contract
 	// page, not in the row's flow.
 	_, body := getAnon(t, app, "/contracts/search/?family=test_damage_thing")
 	mustContain(t, "family search", body,
-		"Bricked But Pretty", "Roll Score: 45/100", "<span>Top 20%</span>",
-		"[Roll 45/100]", "205.00\u00a0M ISK", "priced 1 of 1 lines")
+		"Bricked But Pretty", "Roll 45/100, Top 20%", "205.00\u00a0M ISK")
 
 	// A family the item is not in excludes it.
 	_, body = getAnon(t, app, "/contracts/search/?family=warp_scrambler")

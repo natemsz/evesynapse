@@ -15,7 +15,7 @@
   <div class="l-panel"><p class="prose">Sovereignty data is not loaded yet. It is fetched from EVE on a regular cycle and shows here within a few minutes.</p></div>
 {{else}}
   <div class="l-head">
-    <p class="l-head-sum">Who holds null-sec, what is under attack and what is open. Updated {{.Updated}}.</p>
+    <p class="l-head-sum">Updated {{.Updated}}.</p>
     <form class="l-head-act l-filterbar sov-filters" method="get" action="/intel/sov/">
       {{template "filter-toggle" "sov-filters"}}
       <div class="filter-fields" id="sov-filters" data-sheet data-sheet-title="Sovereignty filters">

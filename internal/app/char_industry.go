@@ -383,6 +383,7 @@ func (app *Application) shapeBlueprints(ctx context.Context, r *http.Request, sc
 	}
 	originals, copies, researched := 0, 0, 0
 	catCount := map[string]int{}
+	catIcon := map[string]int64{} // the first product with a picture stands for its group
 	var catOrder []string
 	for _, row := range rows {
 		if row.Original {
@@ -398,6 +399,9 @@ func (app *Application) shapeBlueprints(ctx context.Context, r *http.Request, sc
 			catOrder = append(catOrder, key)
 		}
 		catCount[key]++
+		if catIcon[key] == 0 {
+			catIcon[key] = row.ProductTypeID
+		}
 	}
 	view.BPTotal = len(rows)
 	view.BPTiles = []jobTile{
@@ -418,7 +422,7 @@ func (app *Application) shapeBlueprints(ctx context.Context, r *http.Request, sc
 		if key == "" {
 			key = "-"
 		}
-		view.BPCats = append(view.BPCats, jobFilter{Label: label, Count: catCount[c], Href: href(key, kind, 0, true), On: cat == key})
+		view.BPCats = append(view.BPCats, jobFilter{Label: label, Count: catCount[c], Href: href(key, kind, 0, true), On: cat == key, Icon: catIcon[c]})
 	}
 	view.BPKinds = []jobFilter{
 		{Label: "All", Count: len(rows), Href: href(cat, "", 0, true), On: kind == ""},

@@ -1073,9 +1073,9 @@ func (s *demoSeed) writePilotOneMarkets(ctx context.Context) error {
 		station, region float64
 	}{
 		{orders[0], "best", 6.12, 6.10},
-		{orders[1], "undercut_station", 768750, 768750},
+		{orders[1], "undercut_station", 768700, 768700},
 		{orders[2], "best", 5902777, 5902777},
-		{orders[3], "undercut_station", 1184400, 1184400},
+		{orders[3], "undercut_station", 1184000, 1184000},
 		{orders[4], "best", 509900, 509800},
 		{orders[5], "best", 1201, 1203},
 	}
@@ -1108,8 +1108,8 @@ func (s *demoSeed) writePilotOneMarkets(ctx context.Context) error {
 		unitCost, margin    float64
 		beatenAgo           time.Duration
 	}{
-		{orders[1], 768750, 768700, 6, 3, 612400, 23.9, 3 * hour},
-		{orders[3], 1184400, 1184300, 4, 1, 948000, 21.4, 50 * time.Minute},
+		{orders[1], 768700, 768600, 6, 3, 612400, 23.9, 3 * hour},
+		{orders[3], 1184000, 1183000, 4, 1, 948000, 21.3, 50 * time.Minute},
 	} {
 		if err := q.UpdateOrderLifecycleBook(ctx, db.UpdateOrderLifecycleBookParams{
 			Beaten: 1, CheckedAt: now.Add(-b.beatenAgo), OutbidEvents: b.outbids,

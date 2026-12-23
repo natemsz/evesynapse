@@ -323,8 +323,8 @@
   --fw-num-strong: 700;
   color-scheme: dark;
   /* The text tones are variables so a scheme can re-tone them. */
-  --text: #faf4e8;
-  --text-bright: #fffbf2;
+  --text: #e6e7e9;
+  --text-bright: #fff;
   --accent: #f26619;
   --success: #ffd27a;
   --danger: #ef5350;
@@ -332,9 +332,9 @@
   --quiet-fill: color-mix(in srgb, var(--panel) 65%, transparent);
   --focus-ring: color-mix(in srgb, var(--accent) 55%, var(--text-bright));
   --nav-head: var(--gold);
-  --muted: #bfa585;
-  --muted-2: #cdb99c;
-  --note: #d6ad62;
+  --muted: #9ea3aa;
+  --muted-2: #b4b8be;
+  --note: #c3c6cb;
   /* Prose ink: explanatory text reads in a tone between the body
      text and muted, derived here so each theme mixes its own from
      its own text and muted values. */
@@ -344,12 +344,12 @@
      whose cost is unverified. Every scheme (bg.css) and the light
      theme retune all four so kept and lost stay distinct at a
      glance in each; chart rules name only these tokens. */
-  --recycled: #857a6b;
+  --recycled: #7d828a;
   --kept: #2fbf9a;
   --lost: #ef5350;
   --unverified: #fb923c;
-  --panel: #151312;
-  --panel-head: rgba(21, 18, 16, 0.58);
+  --panel: #101113;
+  --panel-head: rgba(16, 17, 19, 0.62);
   /* Glass: the shared card/panel surface: the panel color at 55%
      strength (muted by default), an accent-tinted edge, and the blur that
      turns the backdrop art behind a card into atmosphere. Every
@@ -363,10 +363,9 @@
      fill. One token pair restyles every inset box. */
   --box-edge: color-mix(in srgb, var(--accent) 11%, transparent);
   --glass-blur: 24px;
-  --row: rgba(16, 13, 10, 0.55);
+  --row: rgba(14, 15, 17, 0.55);
   --row-alt: rgba(255, 255, 255, 0.03);
-  --row-hover: rgba(242, 102, 25, 0.07);
-  --input-bg: rgba(20, 17, 15, 0.5);
+  --row-hover: rgba(255, 255, 255, 0.045);
   /* Where sticky in-page bars park: the top bar's bottom edge.
      Every sticky element offsets from this one token, so a layout
      that changes the bar (phone.css: the short-screen band lets it
@@ -394,7 +393,7 @@ body {
   margin: 0;
   /* The wallpaper is painted by the fixed layer below, so the browser
      composites one background surface. */
-  background: #0d0503;
+  background: #08090a;
   color: var(--text);
   font-family: var(--font-body);
   font-weight: 400;
@@ -506,26 +505,17 @@ h1, h2, h3, h4 {
   text-transform: uppercase;
   letter-spacing: 0.08em;
   line-height: 1.2;
-  color: var(--text);
+  /* Plain in every scheme: gold is a link, the accent an action. */
+  color: var(--text-bright);
 }
 h1 { font-size: var(--fs-4xl); font-weight: var(--fw-display-strong); letter-spacing: 0.1em; }
-h2, h3 {
-  color: #ffd27a;
-  text-shadow: none;
-  display: inline-block;
-}
+h2, h3 { display: inline-block; }
 /* Panel title (h2) and card or pane title (h3); h4 is a kicker
    (Type roles, below). */
 h2 { font-size: var(--fs-xl); }
 h3 { font-size: var(--fs-md); margin: 1.4rem 0 0.15rem; }
-/* Heading text is solid (the old gradient's light end). The
-   forced-colors rule below keeps headings readable where the
-   platform overrides page colors. */
-@supports not (background-clip: text) {
-  h2, h3 { background: none; color: #ffd27a; -webkit-text-fill-color: currentColor; }
-}
 @media (forced-colors: active) {
-  h2, h3 { background: none; color: CanvasText; text-shadow: none; -webkit-text-fill-color: currentColor; }
+  h2, h3 { color: CanvasText; }
   .wordmark { color: CanvasText; }
   .wordmark-svg path { fill: CanvasText; }
 }
@@ -798,15 +788,6 @@ main {
   border-radius: var(--r-xs);
   padding: 0.7rem 0.85rem;
 }
-/* A box's head row: its title left, its actions right. */
-.box-head {
-  display: flex; align-items: baseline; justify-content: space-between;
-  gap: 0.75rem; margin-bottom: 0.5rem;
-}
-/* The small-caps label a box or field group carries. */
-.box-title {
-  margin: 0;
-}
 /* A segmented control: joined options inside one small box.
    Items are labels, buttons or links; the current one takes
    .on, [aria-current], or [aria-selected="true"] (or the consumer's
@@ -878,10 +859,6 @@ main {
 .card > h2:first-child, .card > h3:first-child,
 .foldable > h2:first-child, .foldable > h3:first-child {
   background: none;
-  -webkit-background-clip: border-box;
-  background-clip: border-box;
-  color: var(--success);
-  -webkit-text-fill-color: currentColor;
 }
 .panel > h2::before, .panel > h3::before,
 .card > h2:first-child::before, .card > h3:first-child::before,
@@ -896,18 +873,6 @@ main {
 .panel > h2, .panel > h3 { margin: 1.1rem 0 0.15rem; padding: 0.45rem 0.65rem; border-radius: var(--r-sm); }
 .card > h2:first-child, .card > h3:first-child { margin: -0.85rem -1rem 0.75rem; padding: 0.55rem 1rem; border-radius: var(--r-lg) var(--r-lg) 0 0; }
 .foldable > h2:first-child, .foldable > h3:first-child { margin: 0 0 0.15rem; padding: 0.45rem 0.65rem; border-radius: var(--r-sm); }
-/* Module, card and foldable titles are solid gold, not gradient text:
-   on at least one phone Chrome build the text clip does not paint
-   inside these positioned headings. Page titles keep the gradient. */
-.panel > h2, .panel > h3,
-.card > h2:first-child, .card > h3:first-child,
-.foldable > h2:first-child, .foldable > h3:first-child {
-  background: none;
-  -webkit-background-clip: border-box;
-  background-clip: border-box;
-  color: var(--success);
-  -webkit-text-fill-color: currentColor;
-}
 .card table { margin-bottom: 0.5rem; }
 /* Section headers carry the bottom border; a table directly
    beneath one drops its top border to avoid a double line. */
@@ -1023,13 +988,12 @@ h3 + .tw > table, h3 + table {
    button would sit: the wallet Balance head carries one to the
    Profit Analysis page. */
 
-/* --- buttons --- Flat frosted glass: a translucent tint of the
-   active accent under a quiet two-stop gradient, a hairline edge,
-   no bevel, gloss or shadow. The tint rides --accent and --gold, so
-   a scheme repaints every button with its own hues. The blur below
-   is the frost over unblurred content; inside the page glass the
-   pane already blurred, and bg.css drops the button's own filter
-   there (the same switch the quiet pills use). A plain <button> or
+/* --- buttons --- Raised a step off the page and lit from above, in
+   five weights: .btn-main is filled with the accent, for the one thing
+   a page is for; .btn has the accent's edge; .btn-neutral has a plain
+   edge, for one on every row of a list; .btn-quiet is flat; .btn-danger
+   is red. All of it comes from --accent and --surface-raise, so a
+   scheme repaints every button with its own hues. A plain <button> or
    submit/button <input> with no class gets this look through
    :where(), which adds no specificity, so a button with a class of
    its own keeps that class's styling. */
@@ -1045,14 +1009,13 @@ h3 + .tw > table, h3 + table {
   line-height: 1.2;
   color: var(--text-bright);
   background: linear-gradient(180deg,
-    color-mix(in srgb, var(--gold) 20%, transparent),
-    color-mix(in srgb, var(--accent) 16%, transparent));
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    color-mix(in srgb, var(--accent) 16%, color-mix(in srgb, #fff 8%, var(--surface-raise))),
+    color-mix(in srgb, var(--accent) 9%, var(--surface-raise)));
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
   border-radius: var(--r-sm);
   cursor: pointer;
-  -webkit-backdrop-filter: blur(10px) saturate(1.2);
-  backdrop-filter: blur(10px) saturate(1.2);
 }
+.btn { box-shadow: var(--lit), 0 1px 2px rgba(0, 0, 0, 0.45); }
 /* The rule above sets display, which beats the hidden attribute:
    a hidden button stays hidden. */
 .btn[hidden],
@@ -1065,19 +1028,26 @@ h3 + .tw > table, h3 + table {
 }
 .btn:hover:where(:not(:disabled, [aria-disabled="true"])),
 :where(button:not([class]), input[type="submit"]:not([class]), input[type="button"]:not([class])):hover:not(:disabled, [aria-disabled="true"]) {
-  background: linear-gradient(180deg,
-    color-mix(in srgb, var(--gold) 28%, transparent),
-    color-mix(in srgb, var(--accent) 24%, transparent));
-  border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+  border-color: var(--accent);
   color: var(--text-bright);
   text-decoration: none;
 }
 .btn:active:where(:not(:disabled, [aria-disabled="true"])),
 :where(button:not([class]), input[type="submit"]:not([class]), input[type="button"]:not([class])):active:not(:disabled, [aria-disabled="true"]) {
-  background: linear-gradient(180deg,
-    color-mix(in srgb, var(--gold) 14%, transparent),
-    color-mix(in srgb, var(--accent) 22%, transparent));
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface-raise));
 }
+.btn.btn-main {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
+  font-weight: var(--fw-display-strong);
+}
+.btn.btn-main:hover:where(:not(:disabled, [aria-disabled="true"])) { background: var(--sch-hi, var(--gold)); color: var(--on-accent); }
+.btn.btn-neutral {
+  background: linear-gradient(180deg, color-mix(in srgb, #fff 8%, var(--surface-raise)), var(--surface-raise));
+  border-color: color-mix(in srgb, var(--text) 18%, transparent);
+}
+.btn.btn-neutral:hover { border-color: var(--accent); }
 .btn:focus-visible, a:focus-visible,
 :where(button:not([class]), input[type="submit"]:not([class]), input[type="button"]:not([class])):focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -1107,6 +1077,7 @@ h3 + .tw > table, h3 + table {
 
 /* Native controls and text selections follow live scheme changes. */
 :root { accent-color: var(--accent); }
+::placeholder { color: color-mix(in srgb, var(--muted) 88%, transparent); opacity: 1; }
 ::selection {
   color: var(--text-bright);
   background: color-mix(in srgb, var(--accent) 32%, var(--panel));
@@ -1164,29 +1135,31 @@ td, .isk, dd, .kpi-v, .kpi-sub, .fleet-foot, .flow-figs { font-variant-numeric: 
 tbody tr { background: transparent; }
 tbody tr:is(:hover, :focus-within) > :is(td, th) { background: var(--row-hover); }
 
+/* No band under the headings: a table sits straight on its page. */
+.tw thead th { background: none; border-bottom: 1px solid var(--hairline); }
 /* Inside a .tw scroll container the first column stays pinned.
    Backgrounds are restated per cell: a pinned cell cannot rely on
    the row's, and the rows are transparent by design, so without a
    paint of its own the pinned cell lets the columns scrolling
-   under it show through and the two texts overlap. The solid
-   panel color stands in for the glass the table sits on, with
-   the hover wash mixed in on hover like the rest of the row. */
+   under it show through and the two texts overlap. It paints with
+   --ground, the color of the block the table is in (layout.css), and
+   the hover wash like the rest of the row. */
 .tw th:first-child {
   position: sticky;
   left: 0;
   z-index: 2;
-  background: var(--panel);
+  background: var(--ground);
 }
 .tw td:first-child {
   position: sticky;
   left: 0;
   z-index: 1;
-  background: var(--panel);
+  background: var(--ground);
 }
 .tw tbody tr:is(:hover, :focus-within) > :is(td, th):first-child {
-  background: linear-gradient(var(--row-hover), var(--row-hover)), var(--panel);
+  background: linear-gradient(var(--row-hover), var(--row-hover)), var(--ground);
 }
-.tw thead th:first-child { z-index: 2; }
+.tw thead th:first-child { z-index: 2; background: var(--ground); }
 
 /* Home widgets do not take the shared scroll-table treatment:
    their tables are not pinned, and neither the first column nor
@@ -1202,6 +1175,7 @@ tbody tr:is(:hover, :focus-within) > :is(td, th) { background: var(--row-hover);
    travel and the pinned-column rule cannot hold its label in view.
    The label pins inside the cell instead and rides the scroll. */
 .bp-cat-header td strong { position: sticky; left: 0.6rem; display: inline-block; }
+.cards-on .bp-cat-header td strong { position: static; }
 
 /* Live table filter (app.js): a search box over a table, with a
    suggestion list drawn from the table's own values. */
@@ -1289,9 +1263,9 @@ img.portrait {
 /* Fields share one look and one height (--control-h) with the buttons
    beside them. One control family: text fields, selects and
    textareas all wear the same surface, the --input-bg paint and the
-   accent-tinted --glass-edge border every panel and card uses, so a
-   field reads as a tint of the page glass, not a neutral slab pasted
-   onto it. What a field holds is data: it reads in the body face at
+   --glass-edge border every panel and card uses, so a field reads as
+   set into its panel and a button as standing off it. What a field
+   holds is data: it reads in the body face at
    the regular weight, whatever face its label wears. An input with
    no type attribute is a text field. */
 input:not([type]), input[type="text"], input[type="search"], input[type="number"], select, textarea {
@@ -1410,7 +1384,8 @@ body:has(main .suggest:not([hidden])) main { position: relative; z-index: 70; }
 @supports (text-box: trim-both cap alphabetic) {
   .sec, .sec-pill { padding: 0.3em 0.4em; line-height: 1; text-box: trim-both cap alphabetic; }
 }
-.sec-pill { margin-left: 0.35em; }
+/* On the line of the name it follows. */
+.sec-pill { margin-left: 0.35em; vertical-align: 0.08em; }
 .sec-10 { color: var(--v-sec-10, #2c74e0); }
 .sec-9 { color: var(--v-sec-9, #3a9aeb); }
 .sec-8 { color: var(--v-sec-8, #4ecef8); }
@@ -1474,7 +1449,7 @@ input[type="search"]:not(.topsearch input),
 .badge.loss { color: var(--v-bad-ink, #ffab8f); border-color: var(--danger); background: var(--v-bad-bg, rgba(120, 26, 6, 0.38)); }
 .badge.wait { color: var(--muted); border-color: currentColor; }
 .badge.demo { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.countdown { font-variant-numeric: tabular-nums; color: var(--accent); }
+.countdown { font-variant-numeric: tabular-nums; }
 /* The live pill: a badge with a pulsing dot that says a page's feed
    is streaming. Hidden until its script connects; data-state="retry"
    or "down" stills the dot and mutes the badge. */
@@ -1617,7 +1592,7 @@ footer .hash-pop {
 
 /* --- Home overview widgets --- */
 .fleet-tools { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
-.fleet-tools input[type="search"] { background: var(--row); color: var(--text); border: 1px solid #333; padding: 0.4rem 0.6rem; border-radius: var(--r-sm); }
+.fleet-tools input[type="search"] { background: var(--input-bg); color: var(--text); border: 1px solid #333; padding: 0.4rem 0.6rem; border-radius: var(--r-sm); }
 /* Fleet header tags: the tag filters ride in the widget's header
    band, right-aligned beside the title, the concept's TAGS line.
    They position against the card, so the markup stays inside the
@@ -1704,8 +1679,7 @@ footer .hash-pop {
    rule. */
 .badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .ib-tag,
 .prodline-chip, .lo-src, .asmbadge, .ov-tag, .ov-tag-ok,
-.iw-state, .co-state, .cs-type, .cs-wants, .cs-deal-est, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .ov-tag-warn,
-.jb-state, .ct-flag, .ov-live, .pc-type {
+.iw-state, .co-state, .cs-type, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .ov-tag-warn, .ct-flag, .ov-live, .pc-type {
   font-family: var(--font-display);
   font-size: var(--fs-2xs);
   font-weight: var(--fw-display);
@@ -1742,9 +1716,8 @@ footer .hash-pop {
 /* Label: names a field, a filter group, a legend or a chart. Column
    headers (thead th) are labels too, in their own brighter ink on
    the header band. */
-.field-label, .cs-field, .cs-drawer-label, .cs-cell-label, .cd-kv dt,
-label > small:first-child, .lp-field > span, .mb-minvol > span, .fchips-label,
-.cs-hunts-label, .ap-label, .sov-pick-l, .kb-f-l, .pi-field > span, .co-pick > span,
+.field-label, .cs-field, .cd-kv dt,
+label > small:first-child, .lp-field > span, .mb-minvol > span, .fchips-label, .ap-label, .sov-pick-l, .kb-f-l, .pi-field > span, .co-pick > span,
 .sc-sys > span, .pi-watch label > span, .fit-boost-fields label > span,
 .map-route-jump label > span,
 .fleet-tags-label, .facet-title, .pie-head, .co-fuel-l, .w-hole, .rx-cat-l {
@@ -1775,7 +1748,7 @@ label > small:first-child, .lp-field > span, .mb-minvol > span, .fchips-label,
   font-synthesis-weight: none;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--sch-hi, #ffd27a);
+  color: var(--text-bright);
 }
 /* A row header in a table body names its row the way a first
    cell does: data, at the regular weight. */
@@ -1793,7 +1766,7 @@ tbody th { font-weight: 400; }
 .chip small { font-size: inherit; }
 /* Kicker: a sub-section inside a panel, under the panel's title.
    Every h4 is one; a smaller heading of another level joins here. */
-h4, h5, .box-title, .km-h, .bt-h, .cs-dhead-t, .jb-h, .rx-h, .sov-h3, .wl-h, .lp-h, .ib-sub, .bt-sub,
+h4, h5, .km-h, .bt-h, .cs-dhead-t, .rx-h, .sov-h3, .wl-h, .lp-h, .ib-sub, .bt-sub,
 .kp-fit h3, .pi h3, .fit-vkeys h2, .slotsec h4, .pi-col h4,
 .wb-rail-head h3, .wb-box h3, .kb-top h2, .fit-group > h4,
 :is(.is-bonuses, .is-fits, .is-attrs, .is-skills) h4 {
@@ -1803,9 +1776,7 @@ h4, h5, .box-title, .km-h, .bt-h, .cs-dhead-t, .jb-h, .rx-h, .sov-h3, .wl-h, .lp
   font-synthesis-weight: none;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  /* A section title: the scheme's highlight when a scheme is on,
-     the muted ink without one. */
-  color: var(--sch-hi, var(--muted));
+  color: var(--text-bright);
 }
 /* Stat label: names the figure in a tile or KPI. */
 .l-stat-label, .kpi-k, .ov-total-l, .ov-ranktile .rl, .assets-net-l {
@@ -2085,8 +2056,6 @@ body.resize-active { user-select: none; -webkit-user-select: none; cursor: nwse-
    module shows the countdown alone (the date on hover), so the column
    stays one line. */
 .when { white-space: nowrap; }
-@container (max-width: 34rem) {
-}
 
 /* --- home modules: KPI tiles, briefing cards, fleet table ---
    The v2.4 mockup's layout in the site's own ember style: figures
@@ -3007,7 +2976,6 @@ body:has(dialog.share-modal[open]) :is(.ov-pips i.train, [data-live-pill]::befor
   border: 1px solid var(--box-edge); border-radius: var(--r-md);
   background: var(--surface-inset, #151312);
 }
-.share-modal .btn { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .share-wait { position: absolute; inset: auto 0 1rem; text-align: center; font-size: var(--fs-sm); color: var(--muted-2); }
 .share-wait:empty { display: none; }
 .share-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
@@ -3646,18 +3614,7 @@ html[data-nav="rail"] { --nav-axis: calc(2.5rem - 0.5px); }
    column in .tw shows it too. The key swatch above the table uses
    the same tint. */
 tbody tr.order-beaten td { background: color-mix(in srgb, var(--danger) 10%, transparent); }
-.beaten-swatch {
-  display: inline-block; width: 0.75rem; height: 0.75rem;
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
-  vertical-align: -0.08rem;
-}
-/* The key sits apart from the Beaten only filter beside it, so the
-   two do not read as one legend entry. */
-.beaten-key { margin-left: 1.5rem; }
 @supports not ((-webkit-background-clip: text) or (background-clip: text)) {
-  h2,
-  h3,
   .wordmark,
   .panel > h1:first-child > .gt {
     background: none;
@@ -4338,7 +4295,6 @@ form.inline-form { display: inline; }
 
 /* --- assets: what is inside a ship or container --- Contents open
    beneath the container's row, indented. */
-#assets-search { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 0.35rem; }
 tr.asset-inside > td { padding: 0 0 0 1.25rem; border-top: 0; }
 tr.asset-inside details { margin: 0; }
 tr.asset-inside summary { cursor: pointer; padding: 0.3rem 0.6rem; color: var(--muted); }
@@ -4721,11 +4677,11 @@ table.notify-settings.cards-on td:has(> .checkselector) { grid-column: 1 / -1; }
    for captions and labels, not for reading. Mark each prose
    block: class="prose". */
 .prose {
-  font-family: var(--font-display);
-  font-weight: var(--fw-display);
-  font-size: var(--fs-sm);
-  line-height: 1.55;
-  color: var(--prose);
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--muted);
   /* No one-word last line in a paragraph of explanation. */
   text-wrap: pretty;
 }
@@ -4895,10 +4851,10 @@ a.chip:hover { border-color: var(--accent); }
 .loadout-preview-group { flex: 0 1 15rem; min-width: 11rem; }
 .loadout-preview-group h5 { margin-top: 0; }
 
-/* Header cells paint the panel solid across the full row;
-   body cells take the row's own surface, first column included. */
+/* Header cells paint the color of the block the table is in, so
+   what scrolls under a stuck header stays hidden. */
 thead th {
-  background: var(--panel);
+  background: var(--ground);
 }
 
 /* Hover states in the site's own vocabulary (accent edge, bright
@@ -4965,7 +4921,7 @@ thead th {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   border-color: var(--hairline);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), var(--lift);
+  box-shadow: var(--lift);
 }
 .page-body:not(:has(.home-grid)) :is(.l-panel, .card, .foldable, .panel, .searchpanel) :is(.card, .foldable, .panel, .searchpanel) {
   background: rgba(255, 255, 255, 0.03);
@@ -5530,7 +5486,7 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
 .dir-sec { flex: none; }
 .dir-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dir-name a { color: inherit; text-decoration: none; }
-.dir-val { flex: none; color: var(--gold); font-variant-numeric: tabular-nums; }
+.dir-val { flex: none; color: var(--text-bright); font-variant-numeric: tabular-nums; }
 .dir-sub { display: block; margin-top: 0.15rem; color: var(--muted); font-size: var(--fs-xs); }
 .dir-note { display: block; margin-top: 0.2rem; color: var(--unverified); font-size: var(--fs-xs); }
 .sharebar { display: block; height: 3px; margin-top: 0.4rem; border-radius: 2px; background: var(--box-edge); overflow: hidden; }
@@ -5578,7 +5534,7 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
 .modrow { display: flex; justify-content: space-between; gap: 1rem; padding: 0.28rem 0; border-bottom: 1px solid var(--box-edge); font-size: var(--fs-sm); }
 .modrow:last-child { border-bottom: 0; }
 .modrow-name small { color: var(--muted); }
-.modrow-val { color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.modrow-val { color: var(--text-bright); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .insp-total { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1rem; padding-top: 0.7rem; border-top: 1px solid var(--box-edge); font-weight: 700; }
 
 /* Tech pips: the small corner badge on an item's icon box naming
@@ -5614,7 +5570,7 @@ html[data-vision="blueyellow"] .pip-t2 { background: #6b5280; color: #f5ecff; }
 .estbar form { margin: 0; }
 .estbar-l { display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; }
 .estbar-lab { font-family: var(--font-display); font-synthesis-weight: none; color: var(--muted-2); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.08em; text-transform: uppercase; }
-.estbar-v { color: var(--gold); font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.estbar-v { color: var(--text-bright); font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Loadout chip accents: the slot letter reads in the accent,
    and the subsystem pill reads violet. */
@@ -5625,7 +5581,7 @@ html[data-vision="blueyellow"] .pip-t2 { background: #6b5280; color: #f5ecff; }
    lines and the snapshot reference at the pane's foot. */
 .insp-facts { margin: 0.9rem 0 0; }
 .insp-facts > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0; border-bottom: 1px solid var(--box-edge); font-size: var(--fs-sm); }
-.insp-facts dt { color: var(--muted); }
+.insp-facts dt { flex: none; max-width: 50%; color: var(--muted); }
 .insp-facts dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
 .insp-links { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.75rem 0 0; }
 .insp-links .btn { flex: 1 1 auto; justify-content: center; }

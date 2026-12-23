@@ -1039,8 +1039,9 @@
 
   // consoleMode reports how many panes the page's console shows
   // right now (layout.css sets --l-mode per width), 0 without one.
+  // The job board (jobs.css) is a console of its own.
   function consoleMode() {
-    var panes = main && main.querySelector(".l-console .l-panes");
+    var panes = main && main.querySelector(".l-console .l-panes, .jb");
     if (!panes) return 0;
     return parseInt(window.getComputedStyle(panes).getPropertyValue("--l-mode"), 10) || 1;
   }

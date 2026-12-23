@@ -34,6 +34,9 @@ type corpView struct {
 	HomeStation    string
 	Description    string // plain text, template escapes it
 	Characters     []corpCharacterRef
+	// Board is what the page shows below that (corp_board.go), nil when
+	// no character's snapshots are held yet.
+	Board *corpBoard
 	// Pending: nothing is stored about the corporation yet. Its
 	// record has been asked for, and the block shows what there is.
 	Pending bool
@@ -178,6 +181,11 @@ func (app *Application) handleCorporations(w http.ResponseWriter, r *http.Reques
 		chars := byCorp[corpID]
 		sort.Slice(chars, func(i, j int) bool { return chars[i].Name < chars[j].Name })
 		view.Characters = chars
+		for _, ref := range app.pulseCorps(ctx, characters) {
+			if ref.CorpID == corpID {
+				view.Board = app.corporationBoard(ctx, userID, ref)
+			}
+		}
 		// The section tabs open the corporation subpages for one of
 		// the user's characters in it: those pages follow the
 		// selected character's corporation.

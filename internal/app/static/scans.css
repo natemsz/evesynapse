@@ -32,7 +32,7 @@
   padding: 0.6rem 0.7rem;
   border: 1px solid var(--hairline);
   border-radius: var(--r-md);
-  background: var(--row-alt);
+  background: var(--input-bg);
   color: var(--text);
   font: var(--fs-md)/1.4 var(--font-body);
   resize: vertical;
@@ -48,7 +48,7 @@
   padding: 0.4rem 0.55rem;
   border: 1px solid var(--hairline);
   border-radius: var(--r-xs);
-  background: var(--row-alt);
+  background: var(--input-bg);
   color: var(--text);
   font: inherit;
   font-size: var(--fs-sm);
@@ -106,7 +106,7 @@
   padding: 0.35rem 0.5rem;
   border: 1px solid var(--hairline);
   border-radius: var(--r-xs);
-  background: var(--row-alt);
+  background: var(--input-bg);
   color: var(--muted);
   font: var(--fs-sm) var(--font-body);
 }
@@ -259,7 +259,7 @@ details > .sc-pilots { margin-left: 2.2rem; }
   padding: 0.35rem 0.5rem;
   border: 1px solid var(--hairline);
   border-radius: var(--r-xs);
-  background: var(--row-alt);
+  background: var(--input-bg);
   color: var(--text);
   font: inherit;
   font-size: var(--fs-xs);
@@ -290,7 +290,7 @@ details > .sc-pilots { margin-left: 2.2rem; }
   padding: 0.6rem 0.7rem;
   border: 1px solid var(--hairline);
   border-radius: var(--r-md);
-  background: var(--row-alt);
+  background: var(--input-bg);
   color: var(--text);
   font: var(--fs-md)/1.4 var(--font-body);
   resize: vertical;

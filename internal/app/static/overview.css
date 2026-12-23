@@ -225,7 +225,7 @@
 /* ---- Inspector ---- */
 .ov-ranktile { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 3.2rem; height: 3.2rem; border: 1px solid var(--gold); border-radius: var(--r-sm); }
 
-.ov-ranktile .rv { font-family: var(--font-display); font-weight: var(--fw-display-strong); font-size: var(--fs-xl); color: var(--gold); }
+.ov-ranktile .rv { font-family: var(--font-display); font-weight: var(--fw-display-strong); font-size: var(--fs-xl); color: var(--text-bright); }
 .ov-itype { margin: 0.2rem 0 0; color: var(--muted); font-size: var(--fs-xs); }
 .ov-eft { padding: 0.35rem 0.6rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); font-weight: 600; white-space: nowrap; }
 .ov-idesc { color: var(--muted); font-size: var(--fs-sm); line-height: 1.55; }

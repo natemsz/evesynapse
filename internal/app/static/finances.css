@@ -6,8 +6,6 @@
    (item, side, tone pills, the left meter, the trend line) and the
    contract rows and inspector. */
 
-.l-page > * + * { margin-top: var(--space-4); }
-
 /* Snapshot age beside the head's summary. */
 .fo-age { margin-left: var(--space-2); color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
 
@@ -31,7 +29,7 @@
 @container page (max-width: 34rem) { .fo-long { display: none; } }
 .fo-cnt { display: inline-block; min-width: 1.4em; margin-left: 0.35rem; padding: 0 0.35em; border-radius: var(--r-xs); background: var(--hairline); color: var(--text); font-family: var(--font-num); font-size: var(--fs-2xs); text-align: center; }
 .fo-cnt.bad { background: color-mix(in srgb, var(--danger) 30%, transparent); color: var(--text-bright); }
-.fo-h { margin: 0 0 var(--space-3); color: var(--gold); }
+.fo-h { margin: 0 0 var(--space-3); }
 .fo-tabs > [role="tabpanel"] + [role="tabpanel"] { margin-top: var(--space-5); }
 .fo-bar.tabs-on ~ [role="tabpanel"] + [role="tabpanel"] { margin-top: 0; }
 .fo-note { margin: var(--space-3) 0 0; color: var(--muted); }
@@ -50,7 +48,7 @@
 /* Side: a sell reads in the accent, a bid in the slate tone, so the
    two never share a colour with a status. */
 .fo-side { display: inline-block; padding: 0.05rem 0.45rem; border: 1px solid currentColor; border-radius: var(--r-xs); font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; }
-.fo-side.Sell { color: var(--accent); }
+.fo-side.Sell { color: var(--accent-text); }
 .fo-side.Buy { color: var(--fo-bid); }
 :root { --fo-bid: #8fb0d8; }
 
@@ -82,9 +80,6 @@
 /* Beaten: the gap and the competing price in the danger tone, the
    suggested price beside its copy button. */
 tbody tr.order-beaten { --row-edge: var(--danger); --row-edge-w: 3px; }
-.fo-beat, .fo-gap { color: var(--danger); }
-.fo-suggest { display: inline-flex; align-items: center; gap: var(--space-2); }
-.fo-suggest strong { color: var(--gold); }
 
 /* My Contracts. The contract column takes the row's width: its
    title, then what it holds, as an icon strip and one line of names,
@@ -106,7 +101,7 @@ tbody tr.order-beaten { --row-edge: var(--danger); --row-edge-w: 3px; }
 .ct-strip-txt a { color: var(--text); }
 .ct-qty { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .ct-parties { min-width: 9rem; }
-.ct-val { color: var(--gold); font-weight: 600; }
+.ct-val { color: var(--text-bright); font-weight: 600; }
 .ct-late { color: var(--danger); }
 .ct-note { margin: var(--space-3) 0 0; color: var(--muted); }
 .ct-table .fo-pill, .ct-table td:is(:nth-child(2), :nth-child(5)) .fo-sub { white-space: nowrap; }
@@ -137,3 +132,52 @@ tbody tr.order-beaten { --row-edge: var(--danger); --row-edge-w: 3px; }
 
 /* Info tone: a courier on its way. */
 .fo-pill.info { border-color: color-mix(in srgb, var(--fo-bid) 55%, transparent); background: color-mix(in srgb, var(--fo-bid) 12%, transparent); color: var(--text-bright); }
+
+/* ---- My Orders: the beaten orders first, then the lists ---- */
+.fo-beat {
+  list-style: none; margin: 0; padding: 0;
+  & > li {
+    display: grid; grid-template-columns: 2.75rem minmax(11rem, 1fr) minmax(26rem, 2.1fr) auto;
+    gap: .5rem var(--space-4); align-items: start; padding: var(--space-3) 0; border-top: 1px solid var(--hairline);
+  }
+  & .fo-who, & .fo-who p, & .fo-act p { margin: 0; min-width: 0; }
+  & .fo-lead { font-size: var(--fs-md); line-height: 1.3; }
+  & .fo-ladder { display: grid; grid-template-columns: 1fr 1.1fr .8fr 1.5fr; gap: .5rem .9rem; margin: 0; }
+  & .fo-ladder dd { margin: .1rem 0 0; }
+  & .fo-ladder .l-fig { font-size: var(--fs-md); }
+  & .fo-ladder .bad .l-fig { color: var(--bad); }
+  & .fo-act { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-4); min-width: 17rem; }
+  & .fo-act p { text-align: right; }
+  & .fo-act strong { font-size: var(--fs-xl); }
+  & .fo-act .btn { min-width: 7.5rem; min-height: 2.5rem; justify-content: center; }
+}
+.fo-lists {
+  & .fo-table :is(td, th) { padding-block: .5rem; }
+  & .fo-heat { color: var(--text); }
+  & .fo-heat.warm::before { background: var(--gold); }
+  & .fo-heat.hot::before { background: var(--accent-text); }
+  & .fo-heat.very-hot::before { background: var(--bad); }
+  & .fo-trend polyline { stroke: var(--data); }
+  & .fo-open tbody tr.order-beaten { --row-edge: var(--bad); --row-edge-w: 3px; }
+  & .tw .fo-open:not(.cards-on) tbody tr.order-beaten > td:nth-child(n) { background: color-mix(in srgb, var(--bad) 9%, var(--surface-inset)); }
+  & .fo-open :is(.fo-when, .fo-sub) { white-space: nowrap; }
+  & .tw .fo-table.cards-on tbody tr.order-beaten > td:nth-child(n) { background: none; box-shadow: none; }
+}
+#main-content .fo-lists .l-cards.cards-on > tbody > tr.order-beaten {
+  box-shadow: inset 3px 0 var(--bad); padding-left: .8rem;
+}
+@container page (max-width: 72rem) {
+  .fo-beat {
+    & > li { grid-template-columns: 2.75rem minmax(0, 1fr) auto; }
+    & .fo-ladder { grid-column: 1 / -1; grid-row: 2; }
+  }
+}
+@container page (max-width: 44rem) {
+  .fo-beat {
+    & > li { grid-template-columns: 2.75rem minmax(0, 1fr); gap: .6rem .75rem; }
+    & .fo-ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    & .fo-act { grid-column: 1 / -1; min-width: 0; justify-content: space-between; }
+    & .fo-act p { text-align: left; }
+    & .fo-act .btn { min-height: var(--tap, 2.75rem); flex: 1 1 auto; max-width: 14rem; }
+  }
+}

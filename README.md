@@ -117,18 +117,19 @@ flowchart TD
   worker --> notify
   STORE --> pages
   pages -->|finished HTML| browser
-  cdn -.->|wallpapers and landing media| browser
+  cdn -.->|wallpapers| browser
 ```
 
 ## Asset CDN
 
 `ASSETS_PATH` is optional. Set it to a host that mirrors the
 `/static` tree, for example `ASSETS_PATH=cdn.example.com`. Wallpapers
-and landing media then load from that host. The default wallpapers
-stay in the binary and take over if the host cannot be reached.
+then load from that host. The default wallpapers stay in the binary
+and take over if the host cannot be reached.
 
-Without it, the Full wallpaper option is off, every scheme uses the
-default muted wallpaper, and the landing page shows still images. See
+Without it, the Full wallpaper option is off and every scheme uses the
+default muted wallpaper. The landing page's gallery loads from
+`cdn.evesynapse.app` on every install. See
 [Configuration](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Configuration).
 
 ## Layout

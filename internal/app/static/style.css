@@ -5622,6 +5622,9 @@ html[data-vision="blueyellow"] .pip-t2 { background: #6b5280; color: #f5ecff; }
    because fitting.css and map.css are framework page sheets, which
    never position anything fixed. */
 #fit-editor.fit-full, .map.map-full { position: fixed; inset: 0; z-index: 120; }
+/* The page behind stops scrolling and gives back the scrollbar's
+   space, so the box reaches the right edge of the screen. */
+html:is(.fit-full-open, .map-full-open) { overflow: hidden; scrollbar-gutter: auto; }
 
 .asset-scope-wrap { display: flex; align-items: center; gap: 0.4rem; width: 100%; min-width: 0; }
 .asset-scope-wrap > .asset-scope { flex: 1 1 auto; min-width: 0; }

@@ -325,6 +325,7 @@ func linkFuncMap() template.FuncMap {
 		// build, for the core links that lead to its pages.
 		"moduleOn":          moduleCompiledIn,
 		"assetsBase":        assetsBase,
+		"gallery":           galleryURL,
 		"fullWallpapers":    fullWallpapers,
 		"itemLink":          itemLink,
 		"publicItemLink":    publicItemLink,

@@ -901,8 +901,18 @@
     var s = slides[cur];
     return stage.clientWidth / 2 - s.offsetLeft - s.offsetWidth / 2;
   }
+  // Off-screen slides load nothing until the reel comes near them:
+  // the two either side of the focused one load ahead of time.
+  function warm() {
+    for (var d = -2; d <= 2; d++) {
+      var s = slides[(cur + d + slides.length) % slides.length], v = vidOf(s), im = s.querySelector("[data-gal-img]");
+      if (im && im.loading === "lazy") im.loading = "eager";
+      if (v && v.preload === "none") v.preload = "metadata";
+    }
+  }
   function focus(i) {
     cur = ((i % slides.length) + slides.length) % slides.length;
+    warm();
     slides.forEach(function (s, j) { s.classList.toggle("is-active", j === cur); });
     track.style.transform = "translateX(" + centerX() + "px)";
     if (cap) cap.textContent = captionOf(cur);

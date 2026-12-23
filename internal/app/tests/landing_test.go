@@ -2,6 +2,9 @@ package tests
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -152,6 +155,27 @@ func TestLandingAnonymous(t *testing.T) {
 	// The signed-in chrome never leaks onto the landing.
 	if strings.Contains(body, "sidebar") {
 		t.Error("landing rendered the signed-in sidebar chrome")
+	}
+}
+
+// TestLandingGalleryLoadsAnywhere: an install with no CDN of its own
+// still shows the gallery, so the page's own policy has to let the
+// gallery's host serve pictures and video.
+func TestLandingGalleryLoadsAnywhere(t *testing.T) {
+	rec := httptest.NewRecorder()
+	apptest.Build(t, nil).Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	body := rec.Body.String()
+	files := regexp.MustCompile(`(?:src|poster|data-full|data-full-poster)="(https://[^/"]+)/static/gallery/[a-z0-9-]+\.(?:webp|jpg|mp4)\?v=\w+"`).FindAllStringSubmatch(body, -1)
+	if slides := strings.Count(body, "data-gal-slide"); slides == 0 || len(files) < slides {
+		t.Fatalf("%d gallery files for %d slides", len(files), slides)
+	}
+	csp := rec.Header().Get("Content-Security-Policy")
+	for _, directive := range []string{"img-src", "media-src"} {
+		_, rest, _ := strings.Cut(csp, directive+" ")
+		allowed, _, _ := strings.Cut(rest, ";")
+		if !strings.Contains(" "+allowed+" ", " "+files[0][1]+" ") {
+			t.Errorf("%s %q does not allow the gallery's host %s", directive, allowed, files[0][1])
+		}
 	}
 }
 

@@ -804,7 +804,6 @@
 /* --- Full screen: the frame over everything, the stage filling it.
    The browser's full screen or, without it, a popover in the top
    layer (map.js) places the frame; this sizes and dresses it. --- */
-html.map-full-open { overflow: hidden; }
 .map.map-full {
   /* The fixed box itself lives in style.css: framework page sheets
      never position anything fixed (see ui_layout_test.go). */
@@ -825,10 +824,11 @@ html.map-full-open { overflow: hidden; }
 
 /* The brand watermark: only on the full-screen map, faint, out of the
    way in the bottom-right corner, never taking the pointer. ".APP"
-   sits after the wordmark in Eve Sans Neue capitals at 0.7 of its size. */
+   sits after the wordmark in Eve Sans Neue capitals at 0.7 of its size.
+   It stands clear of the share and screenshot buttons beside it. */
 .map-mark {
   position: absolute;
-  right: 3.4rem;
+  right: 5.6rem;
   bottom: 0.85rem;
   display: none;
   align-items: center;

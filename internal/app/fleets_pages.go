@@ -46,6 +46,7 @@ type fleetBoardRow struct {
 	Live      bool
 	Cancelled bool
 	Answer    string
+	Report    string // the fleet's report, on a past fleet that has one
 }
 
 // fleetsView is the /fleets/ page.
@@ -371,8 +372,13 @@ func (app *Application) fillFleetHistory(ctx context.Context, v fleetViewer, vie
 			continue
 		}
 		start := op.StartsAt.UTC()
+		report := ""
+		if outcomes[op.ID].Battles > 0 && !op.CancelledAt.Valid && v.opensReport(op, facts[op.ID], false) {
+			report = fleetReportPath(op.ID)
+		}
 		view.Past = append(view.Past, fleetBoardRow{
-			Href: opURL(op.ID), Title: op.Title, Sub: fleetRowSub(op, ""),
+			Report: report,
+			Href:   opURL(op.ID), Title: op.Title, Sub: fleetRowSub(op, ""),
 			Day: start.Format("Mon Jan 2"), Clock: start.Format("15:04"), WhenRaw: start.Format(time.RFC3339),
 			Count: pastFleetCount(op, outcomes[op.ID]), Cancelled: op.CancelledAt.Valid,
 		})

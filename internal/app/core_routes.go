@@ -238,6 +238,7 @@ func (app *Application) mountFleetRoutes(r chi.Router, anonPages func(http.Handl
 	fleets.Get(planPath, app.handleOpNew)
 	fleets.Get("/fleets/example/", app.handleFleetExample)
 	fleets.Post("/fleets/save", app.handleOpSave)
+	fleets.Get(fleetReportsPath, app.handleFleetReports)
 	fleets.Get("/fleets/history/", app.handleFleetHistory)
 	fleets.Get(module.FleetLeadersPath, app.handleFleetLeaders)
 	fleets.Get(fleetPermissionsPath, app.handleFleetPermissions)

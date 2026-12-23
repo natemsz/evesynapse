@@ -49,6 +49,10 @@ const (
 	demoNanoDoctrine = "Nano Shield T3s"
 	// demoLiveFleetAge is how long ago the live fleet always started.
 	demoLiveFleetAge = 38 * time.Minute
+
+	// demoCampFleet is the corporation's fleet around the Tama gang
+	// fight its killmails and Sable's game log tell (demo_battles.go).
+	demoCampFleet = "Tama camp breakup"
 )
 
 // The group's own pilots and the rivals they fight.
@@ -286,7 +290,7 @@ func demoPastFleets() []demoPastFleet {
 		},
 		{
 			Title: "Home defense: Hollow Tide probe", Description: "Hollow Tide rolled into our static. Everyone in doctrine, form on the citadel.",
-			Ago: 3*day + 2*time.Hour, Minutes: 150, FC: demoCharSera, Pilots: 22, Logs: 15,
+			Ago: 3*day + 5*time.Hour, Minutes: 150, FC: demoCharSera, Pilots: 22, Logs: 15,
 			Battles: []demoFleetBattle{
 				{System: 0, Offset: 31 * minute, Length: 9 * minute, Mails: []demoFleetMail{
 					demoKill("Sabre", demoRivalXan, 60*second), demoKill("Guardian", demoRivalYara, 150*second),
@@ -534,8 +538,69 @@ func (s *demoSeed) writeDemoFleets(ctx context.Context) error {
 	if err := s.writeDemoPlannedFleet(ctx, doctrineID, policyID); err != nil {
 		return fmt.Errorf("demo seed: planned fleet: %w", err)
 	}
+	if err := s.writeDemoCorpReports(ctx); err != nil {
+		return fmt.Errorf("demo seed: corporation fleet reports: %w", err)
+	}
 	if err := s.app.refreshFleetLeaders(ctx, s.now); err != nil {
 		return fmt.Errorf("demo seed: fleet leaderboards: %w", err)
+	}
+	return nil
+}
+
+// writeDemoCorpReports gives the corporation's past fleets their rosters
+// and builds their reports the way the worker does, from the killmails
+// and game logs the seed filed for its pilots. Nothing here is made up
+// beyond the rosters, so a later rebuild by the worker finds the same.
+func (s *demoSeed) writeDemoCorpReports(ctx context.Context) error {
+	q := s.app.queries
+	seat := func(id int64, ship string) demoFleetSeat {
+		return demoFleetSeat{ID: id, Ship: ship, Wing: 1, Squad: 11, Position: "squad_member"}
+	}
+	for _, f := range []struct {
+		title  string
+		system int64
+		seats  []demoFleetSeat // the fleet commander first
+		logs   bool            // Sable added her game log
+	}{
+		{"Kedama roam", s.sujaSystemID, []demoFleetSeat{
+			seat(demoCharSera, "Thrasher"), seat(demoCharacterID, "Rifter"), seat(demoCharDario, "Merlin"), seat(demoCharacter2ID, "Rifter"),
+		}, false},
+		{demoCampFleet, s.tamaSystemID, []demoFleetSeat{
+			seat(demoCharSera, "Drake"), seat(demoCharacterID, "Thrasher"), seat(demoCharDario, "Merlin"), seat(demoCharMina, "Vexor"), seat(demoCharacter2ID, "Rifter"),
+		}, true},
+		{"Tama roam", s.tamaSystemID, []demoFleetSeat{
+			seat(demoCharacterID, "Thrasher"), seat(demoCharDario, "Merlin"), seat(demoCharSera, "Thrasher"),
+		}, true},
+	} {
+		op, err := q.GetOp(ctx, s.corpOps[f.title])
+		if err != nil {
+			return fmt.Errorf("%q: %w", f.title, err)
+		}
+		f.seats[0].Wing, f.seats[0].Squad, f.seats[0].Position = -1, -1, "fleet_commander"
+		start, end := op.StartsAt.UTC(), opEnd(op).UTC()
+		for _, seenAt := range []time.Time{start.Add(3 * time.Minute), end.Add(-4 * time.Minute)} {
+			if _, err := q.UpsertFleetAttendance(ctx, s.demoSeatsParams(op.ID, f.seats, []int64{f.system}, seenAt)); err != nil {
+				return err
+			}
+		}
+		if f.logs {
+			if err := q.SetFleetBattleConsent(ctx, db.SetFleetBattleConsentParams{
+				OpID: op.ID, CharacterID: demoCharacterID, UserID: s.userID, ConsentedAt: end,
+			}); err != nil {
+				return err
+			}
+		}
+		if err := q.MarkFleetReportDirty(ctx, op.ID); err != nil {
+			return err
+		}
+		state, err := q.GetFleetReportState(ctx, op.ID)
+		if err != nil {
+			return err
+		}
+		// A build that has to wait for a name stays queued for the worker.
+		if _, err := s.app.buildFleetReport(ctx, op.ID, state.DirtySeq.Int64, s.now); err != nil {
+			return fmt.Errorf("%q: %w", f.title, err)
+		}
 	}
 	return nil
 }

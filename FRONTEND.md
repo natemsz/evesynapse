@@ -623,7 +623,15 @@ endpoint or a setting on an element uses its own name for it
 A figure wrapped in `.spark-hover` with a server-rendered hidden
 `.spark-pop` (sparkline.go) shows the pop in one fixed layer on
 hover or focus, so a scrolling table never clips it; a pop naming
-`data-layer` dresses the layer in that class. Use it for a price
+`data-layer` dresses the layer in that class. When the figure is a link,
+add `data-peek="Open this moment"` (what following it does): on a touch
+screen the first tap shows the card with a button of that name, and the
+button or a second tap follows the link. Links under the same finger
+(the same parent, less than 24px apart) are listed on the card as "Also
+here". On a phone the card docks to the edge of the screen away from what
+was tapped; a script with a card of its own calls
+`EveSynapseDockCard(card, element)` for the same. Wrap card text meant only for a
+mouse in `.spark-mouse`. The battle timelines use it. Use a hover for a price
 that has history; see the price hover ruling in the dev notes for
 when it replaces an inline sparkline column.
 
@@ -1132,6 +1140,15 @@ on the markup:
 - `class="cards-strip"` on the table runs a card's few short
   figures as one even strip under the title line instead of two-up
   (basket items: qty, share, change, effect).
+- `class="cards-rows"` on the table makes each card three short
+  lines with no labels, for a long list people scan (Fleet Reports
+  is the worked example). It reads the same marks: `.card-title` and up to two
+  `.card-figure` columns at the right edge, then up to two text
+  columns at the left and two `.num` columns at the right. Mark every
+  other column `.opt`, and leave `.l-cards` off the table.
+- `class="card-only"` on text inside a cell shows it only on cards:
+  the unit an unlabeled figure needs ("3 kills"), or a rank whose
+  column is hidden there (Market Trends).
 - Action-only cells (a Pin, move arrows) gather on the card's
   bottom row, the last at the right edge. A table's shrink-to-fit
   cell (`width: 1%`) is reset on cards, so it never collapses.

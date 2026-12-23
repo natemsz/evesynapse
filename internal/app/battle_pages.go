@@ -41,9 +41,11 @@ import (
 // --- The list ---
 
 type battlesView struct {
-	Rows   []battleIndexRow
-	Tiles  []battleTile
-	Viewer map[int64]bool
+	Rows []battleIndexRow
+	// InFleets: at least one of the rows went into a fleet report.
+	InFleets bool
+	Tiles    []battleTile
+	Viewer   map[int64]bool
 	// Pilots fill the upload form's picker for a pasted log with no
 	// header; the session's character comes first.
 	Pilots []battlePilot
@@ -78,6 +80,7 @@ type battleIndexRow struct {
 	SparkOut    string
 	SparkIn     string
 	Pilots      int32
+	Fleet       *fleetFightLink // the fleet report this fight went into, if any
 }
 
 type battleTile struct {
@@ -133,6 +136,7 @@ type battleView struct {
 	Lines    int32
 	Unparsed int32
 	Viewer   map[int64]bool
+	Fleet    *fleetFightLink // the owner's link to the fleet report this fight went into
 
 	// Hover is the chart crosshair's columns as JSON for battle.js.
 	Hover template.JS
@@ -401,6 +405,12 @@ func (app *Application) handleBattles(w http.ResponseWriter, r *http.Request) {
 	var kills, losses int32
 	var destroyed, lost float64
 	names := map[int64]string{}
+	ids := make([]int64, 0, len(fights))
+	for _, f := range fights {
+		ids = append(ids, f.ID)
+	}
+	fleets := app.fleetReportsOfFights(ctx, ids, v.Viewer)
+	v.InFleets = len(fleets) > 0
 	for _, f := range fights {
 		kills += f.Kills
 		losses += f.Losses
@@ -414,6 +424,7 @@ func (app *Application) handleBattles(w http.ResponseWriter, r *http.Request) {
 			SystemID: f.SystemID, SystemName: names[f.SystemID], Listener: f.Listener, CharacterID: f.CharacterID,
 			Length: battleLength(f), Outcome: f.Outcome, OutcomeText: battleOutcomeText(f.Outcome),
 			Kills: f.Kills, Losses: f.Losses, SparkOut: f.SparkOut, SparkIn: f.SparkIn, Pilots: f.Pilots,
+			Fleet: fleets[f.ID],
 		}
 		if f.IskDestroyed > 0 {
 			row.Destroyed = iskCompact(f.IskDestroyed)
@@ -577,6 +588,7 @@ func (app *Application) battleViewFor(ctx context.Context, f db.BattleFight, own
 	}
 	if owner {
 		v.Viewer = app.viewerCharacters(ctx, f.UserID)
+		v.Fleet = app.fleetReportsOfFights(ctx, []int64{f.ID}, v.Viewer)[f.ID]
 	}
 	if f.Shared {
 		path := fmt.Sprintf("/intel/battle/s/%s/", f.ShareToken)

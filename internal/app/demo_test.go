@@ -463,6 +463,7 @@ func TestDemoSignInAndPagesRender(t *testing.T) {
 		{"/industry/", []string{"Rifter", "Damage Control II"}},
 		{"/contracts/", []string{"Fitted Rifter, ready to undock"}},
 		{"/corporations/", []string{"Test Pilot Collective"}},
+		{"/fleets/reports/?owner=corporation:2900001001", []string{demoCampFleet, "Tama roam", "Kedama roam"}},
 		{"/corporations/members/", []string{"Sera Voss", "Juno Park"}},
 		{"/planets/", []string{"Jita IV"}},
 		{"/killmails/", []string{"Thrasher"}},
@@ -641,6 +642,12 @@ func TestDemoResetRestoresSeedState(t *testing.T) {
 		t.Fatal("reset ran before its day was up")
 	}
 
+	// An install seeded long ago holds the demo's kills at their old times.
+	if _, err := conn.ExecContext(ctx,
+		`UPDATE kills SET killmail_time = killmail_time - interval '60 days' WHERE killmail_id = ANY($1)`, demoMailIDs); err != nil {
+		t.Fatal(err)
+	}
+
 	// A day later the worker's pass restores the seed state.
 	if err := queries.StampDemoReset(ctx, time.Now().Add(-25*time.Hour)); err != nil {
 		t.Fatal(err)
@@ -660,6 +667,14 @@ func TestDemoResetRestoresSeedState(t *testing.T) {
 	}
 	if len(fits) != 3 {
 		t.Errorf("fits after reset = %d, want the seeded 3", len(fits))
+	}
+	var reports int
+	if err := conn.QueryRowContext(ctx,
+		`SELECT COUNT(DISTINCT b.op_id) FROM fleet_battles b JOIN ops o ON o.id = b.op_id WHERE o.owner_kind = 'corporation'`).Scan(&reports); err != nil {
+		t.Fatal(err)
+	}
+	if reports != 3 {
+		t.Errorf("the corporation's fleets with a report after reset = %d, want all 3", reports)
 	}
 }
 
@@ -1024,7 +1039,7 @@ func TestDemoFleetReportOpensAsAnExplorer(t *testing.T) {
 	}
 	body := rec.Body.String()
 	mustContain(t, "explorer", body, `data-fleet-zoom`, `id="fl-zoom-data"`, `id="bt-hover-data" data-side="fleet"`,
-		`class="bt-ev bt-ev-`, `id="bt-moment-h"`, "Kills and losses", "Weapons and how they landed",
+		`class="bt-ev bt-ev-`, `id="bt-moment-h"`, "Kills and losses", "Weapons and hit quality",
 		`class="bt-who spark-hover bt-tipped"`, `class="fl-x-pin spark-hover gl`, `class="bt-mspark`, `class="bt-find-k"`)
 	if strings.Contains(body, "/intel/kill/") {
 		t.Error("the demo's invented killmails link to killboard pages")
@@ -1089,7 +1104,7 @@ func TestDemoShowsAKillmailOnlyBattleAndKeepsItsExplorersCurrent(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET the killmail-only report = %d", rec.Code)
 	}
-	mustContain(t, "killmail-only report", rec.Body.String(), `class="fl-x-source"`, "The battle, kill by kill", "Damage on kills", "A killmail is missing?", `data-isk`)
+	mustContain(t, "killmail-only report", rec.Body.String(), `class="fl-x-source"`, "Battle timeline", "Damage on kills", "A killmail is missing?", `data-isk`)
 
 	if _, err := conn.Exec(`UPDATE fleet_battle_detail SET payload = jsonb_set(payload::jsonb, '{v}', '1')::text
 		WHERE fleet_battle_id = (SELECT MIN(fleet_battle_id) FROM fleet_battle_detail)`); err != nil {

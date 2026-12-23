@@ -45,6 +45,18 @@
   .fl-row > a { grid-template-columns: 4.75rem minmax(0, 1fr); }
   .fl-state { grid-column: 2; justify-content: flex-start; }
 }
+/* A past fleet with a report: the row still opens the fleet, and the
+   link at its end opens the report. */
+.fl-row.has-report { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.fl-row > a.fl-row-report {
+  display: flex; align-items: center; min-height: var(--control-h); padding: 0 var(--space-3);
+  color: var(--gold); font-size: var(--fs-sm);
+}
+.fl-row > a.fl-row-report:hover { text-decoration: underline; }
+
+/* Fleet Reports: one row per fleet, its group under its name */
+.fl-reports .fl-sub { display: block; }
+.fl-more { color: var(--muted); }
 
 /* One fleet: when and where first */
 .fl-muster { display: grid; grid-template-columns: minmax(10rem, auto) minmax(0, 1fr); gap: var(--space-3) var(--space-5); align-items: start; }
@@ -380,6 +392,11 @@
 .fl-x-strip .bt-chart { overflow: hidden; cursor: crosshair; touch-action: pan-y; }
 .fl-x-pbar { overflow: hidden; }
 .fl-x-zoomhint { margin: var(--space-2) 0 0; }
+.fl-hint-touch { display: none; }
+@media (hover: none) {
+  .fl-hint-mouse { display: none; }
+  .fl-hint-touch { display: inline; }
+}
 
 /* The kill rail: each death's ship over the moment it died. A pin sits
    centred on its second, so one at either end of the battle shows whole
@@ -389,6 +406,9 @@
 .fl-x-pin { position: absolute; top: 0.25rem; translate: -50% 0; display: block; width: 1.5rem; height: 1.5rem; border-radius: var(--r-xs); outline: 2px solid var(--bt-kill); background: var(--row-alt); }
 .fl-x-pin.is-loss { outline-color: var(--bt-loss); }
 .fl-x-pin img { display: block; width: 100%; height: 100%; border-radius: inherit; }
+@media (hover: none), (pointer: coarse) {
+  .fl-x-pin::after { content: ""; position: absolute; inset: -0.6rem; }
+}
 .fl-x-pin:hover, .fl-x-pin:focus-visible { z-index: 1; outline-width: 3px; }
 .fl-x-pin[hidden] { display: none; }
 

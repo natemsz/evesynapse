@@ -969,6 +969,30 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
 #main-content table.cards-strip.cards-on > :is(tbody, tfoot) > tr > td.card-figure { flex: none; }
 #main-content table.cards-strip.cards-on > :is(tbody, tfoot) > tr > td.card-ctl { flex: none; }
 #main-content table.cards-strip.cards-on .l-meter { display: none; }
+/* A table marked .cards-rows is a long list of short rows: each
+   card is three lines, with no labels. The title (.card-title) and
+   up to two figures (.card-figure) at the right edge, then up to two
+   text cells at the left and two .num cells at the right. */
+#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  padding-block: var(--space-2);
+}
+#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td { grid-row: 3; font-size: var(--fs-xs); white-space: nowrap; }
+#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td[data-label]::before { display: none; }
+#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td.card-title { grid-area: 1 / 1 / 3 / 3; font-size: var(--fs-md); white-space: normal; }
+#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td.card-figure { grid-column: 3 / 5; justify-self: end; font-weight: inherit; }
+#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td:nth-child(1 of .card-figure) { grid-row: 1; }
+#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td:nth-child(2 of .card-figure) { grid-row: 2; }
+#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td:nth-child(1 of :not(.num, .opt, .card-title, .card-figure)) { grid-column: 1; font-size: var(--fs-xs); font-weight: inherit; color: var(--muted); }
+#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td:nth-child(2 of :not(.num, .opt, .card-title, .card-figure)) { grid-column: 2; overflow: hidden; text-overflow: ellipsis; }
+#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td.num:nth-child(1 of .num:not(.opt, .card-figure)) { grid-column: 3; justify-self: end; }
+#main-content table.cards-rows.cards-on > tbody > tr:not([hidden]) > td.num:nth-child(2 of .num:not(.opt, .card-figure)) { grid-column: 4; justify-self: end; }
+/* Words only a card needs: a figure's unit, a rank its hidden
+   column held. */
+.card-only { display: none; }
+table.cards-on .card-only { display: inline; }
 .cards-sort {
   display: flex; align-items: center; gap: 0.5rem;
   margin: 0 0 0.3rem;

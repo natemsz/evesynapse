@@ -721,6 +721,57 @@ func (q *Queries) ListFleetBattles(ctx context.Context, opID int64) ([]FleetBatt
 	return items, nil
 }
 
+const listFleetBattlesOfFights = `-- name: ListFleetBattlesOfFights :many
+SELECT l.fight_id, b.op_id, b.seq, o.title
+FROM fleet_battle_fights l
+JOIN fleet_battles b ON b.id = l.fleet_battle_id
+JOIN ops o ON o.id = b.op_id AND o.cancelled_at IS NULL
+WHERE l.fight_id = ANY($1::bigint[])
+  AND EXISTS (SELECT 1 FROM op_attendance a WHERE a.op_id = b.op_id AND a.character_id = ANY($2::bigint[]))
+ORDER BY l.fight_id, o.starts_at DESC, b.seq
+LIMIT 200
+`
+
+type ListFleetBattlesOfFightsParams struct {
+	FightIds     []int64 `json:"fight_ids"`
+	CharacterIds []int64 `json:"character_ids"`
+}
+
+type ListFleetBattlesOfFightsRow struct {
+	FightID int64  `json:"fight_id"`
+	OpID    int64  `json:"op_id"`
+	Seq     int32  `json:"seq"`
+	Title   string `json:"title"`
+}
+
+// The fleet battle each of an account's fights went into, for the links
+// from Battle Reports. Only fleets one of the account's characters flew,
+// whose reports it can open.
+func (q *Queries) ListFleetBattlesOfFights(ctx context.Context, arg ListFleetBattlesOfFightsParams) ([]ListFleetBattlesOfFightsRow, error) {
+	rows, err := q.db.Query(ctx, listFleetBattlesOfFights, arg.FightIds, arg.CharacterIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFleetBattlesOfFightsRow
+	for rows.Next() {
+		var i ListFleetBattlesOfFightsRow
+		if err := rows.Scan(
+			&i.FightID,
+			&i.OpID,
+			&i.Seq,
+			&i.Title,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFleetLeaders = `-- name: ListFleetLeaders :many
 SELECT l.entity_kind, l.entity_id, l.place, l.fleets, l.kills, l.deaths, l.isk, l.points
 FROM fleet_leaders l
@@ -1045,6 +1096,7 @@ func (q *Queries) ListFleetMails(ctx context.Context, arg ListFleetMailsParams) 
 const listFleetOutcomes = `-- name: ListFleetOutcomes :many
 SELECT o.id AS op_id,
        (SELECT COUNT(*) FROM op_attendance a WHERE a.op_id = o.id)::int AS flew,
+       (SELECT COUNT(*) FROM fleet_battles b WHERE b.op_id = o.id)::int AS battles,
        COALESCE((SELECT SUM(b.kills) FROM fleet_battles b WHERE b.op_id = o.id), 0)::int AS kills,
        COALESCE((SELECT SUM(b.losses) FROM fleet_battles b WHERE b.op_id = o.id), 0)::int AS losses
 FROM ops o
@@ -1052,14 +1104,15 @@ WHERE o.id = ANY($1::bigint[])
 `
 
 type ListFleetOutcomesRow struct {
-	OpID   int64 `json:"op_id"`
-	Flew   int32 `json:"flew"`
-	Kills  int32 `json:"kills"`
-	Losses int32 `json:"losses"`
+	OpID    int64 `json:"op_id"`
+	Flew    int32 `json:"flew"`
+	Battles int32 `json:"battles"`
+	Kills   int32 `json:"kills"`
+	Losses  int32 `json:"losses"`
 }
 
 // How each of a page of past fleets went, for its history row: how many
-// pilots are on its attendance and its report's kills and losses.
+// pilots are on its attendance and its report's battles, kills and losses.
 func (q *Queries) ListFleetOutcomes(ctx context.Context, opIds []int64) ([]ListFleetOutcomesRow, error) {
 	rows, err := q.db.Query(ctx, listFleetOutcomes, opIds)
 	if err != nil {
@@ -1072,8 +1125,154 @@ func (q *Queries) ListFleetOutcomes(ctx context.Context, opIds []int64) ([]ListF
 		if err := rows.Scan(
 			&i.OpID,
 			&i.Flew,
+			&i.Battles,
 			&i.Kills,
 			&i.Losses,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFleetReports = `-- name: ListFleetReports :many
+WITH page AS (
+    (SELECT o.id FROM ops o
+     WHERE (o.owner_kind, o.owner_id) IN (SELECT unnest($3::text[]), unnest($4::bigint[]))
+       AND o.cancelled_at IS NULL
+       AND (o.starts_at, o.id) < ($5::timestamptz, $6::bigint)
+       AND EXISTS (SELECT 1 FROM fleet_battles b WHERE b.op_id = o.id)
+       AND ($7::text = '' OR position(lower($7::text) IN lower(o.title)) > 0
+            OR EXISTS (SELECT 1 FROM fleet_battles b JOIN sde_systems y ON y.system_id = b.system_id
+                       WHERE b.op_id = o.id AND position(lower($7::text) IN lower(y.name)) > 0))
+     ORDER BY o.starts_at DESC, o.id DESC
+     LIMIT $2)
+    UNION
+    (SELECT o.id FROM ops o
+     WHERE $8::boolean
+       AND o.id IN (SELECT a.op_id FROM op_attendance a WHERE a.character_id = ANY($1::bigint[]))
+       AND o.cancelled_at IS NULL
+       AND (o.starts_at, o.id) < ($5::timestamptz, $6::bigint)
+       AND EXISTS (SELECT 1 FROM fleet_battles b WHERE b.op_id = o.id)
+       AND ($7::text = '' OR position(lower($7::text) IN lower(o.title)) > 0
+            OR EXISTS (SELECT 1 FROM fleet_battles b JOIN sde_systems y ON y.system_id = b.system_id
+                       WHERE b.op_id = o.id AND position(lower($7::text) IN lower(y.name)) > 0))
+     ORDER BY o.starts_at DESC, o.id DESC
+     LIMIT $2)
+)
+SELECT o.id, o.corporation_id, o.title, o.description, o.starts_at, o.duration_minutes, o.doctrine, o.form_up, o.fc_character_id, o.created_by_character, o.created_at, o.cancelled_at, o.capture_status, o.capture_checked_at, o.discord_announced_at, o.doctrine_id, o.owner_kind, o.owner_id, o.fleet_type, o.visibility, o.join_gate, o.share_token, o.roster_public, o.coming_count, o.maybe_count, o.doctrine_mode, o.doctrine_snapshot, o.doctrine_snapshot_ships, o.doctrine_snapshot_at, o.capture_boss_id, o.capture_detail, o.srp_policy_id, o.sign_in, t.battles, t.kills, t.losses, t.isk_destroyed, t.isk_lost, t.logs, t.system_ids,
+       (SELECT COUNT(*) FROM op_attendance a WHERE a.op_id = o.id)::int AS pilots,
+       EXISTS (SELECT 1 FROM op_attendance a WHERE a.op_id = o.id AND a.character_id = ANY($1::bigint[]))::boolean AS flew
+FROM page p
+JOIN ops o ON o.id = p.id
+CROSS JOIN LATERAL (
+    SELECT COUNT(*)::int AS battles,
+           COALESCE(SUM(b.kills), 0)::int AS kills,
+           COALESCE(SUM(b.losses), 0)::int AS losses,
+           COALESCE(SUM(b.isk_destroyed), 0)::double precision AS isk_destroyed,
+           COALESCE(SUM(b.isk_lost), 0)::double precision AS isk_lost,
+           COALESCE(MAX(b.pilots_with_logs), 0)::int AS logs,
+           COALESCE(array_agg(b.system_id ORDER BY b.seq), '{}')::bigint[] AS system_ids
+    FROM fleet_battles b WHERE b.op_id = o.id
+) t
+ORDER BY o.starts_at DESC, o.id DESC
+LIMIT $2
+`
+
+type ListFleetReportsParams struct {
+	CharacterIds []int64   `json:"character_ids"`
+	RowLimit     int32     `json:"row_limit"`
+	OwnerKinds   []string  `json:"owner_kinds"`
+	OwnerIds     []int64   `json:"owner_ids"`
+	BeforeAt     time.Time `json:"before_at"`
+	BeforeID     int64     `json:"before_id"`
+	Needle       string    `json:"needle"`
+	IncludeFlown bool      `json:"include_flown"`
+}
+
+type ListFleetReportsRow struct {
+	Op           Op      `json:"op"`
+	Battles      int32   `json:"battles"`
+	Kills        int32   `json:"kills"`
+	Losses       int32   `json:"losses"`
+	IskDestroyed float64 `json:"isk_destroyed"`
+	IskLost      float64 `json:"isk_lost"`
+	Logs         int32   `json:"logs"`
+	SystemIds    []int64 `json:"system_ids"`
+	Pilots       int32   `json:"pilots"`
+	Flew         bool    `json:"flew"`
+}
+
+// One page of the Fleet Reports list, newest first: fleets with a stored
+// battle that belong to the owners given or, with include_flown, that one
+// of the viewer's characters flew. needle searches the fleet's title and
+// its battles' systems. The caller still decides which of them
+// the viewer may open; flew says one of their characters was on it.
+func (q *Queries) ListFleetReports(ctx context.Context, arg ListFleetReportsParams) ([]ListFleetReportsRow, error) {
+	rows, err := q.db.Query(ctx, listFleetReports,
+		arg.CharacterIds,
+		arg.RowLimit,
+		arg.OwnerKinds,
+		arg.OwnerIds,
+		arg.BeforeAt,
+		arg.BeforeID,
+		arg.Needle,
+		arg.IncludeFlown,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFleetReportsRow
+	for rows.Next() {
+		var i ListFleetReportsRow
+		if err := rows.Scan(
+			&i.Op.ID,
+			&i.Op.CorporationID,
+			&i.Op.Title,
+			&i.Op.Description,
+			&i.Op.StartsAt,
+			&i.Op.DurationMinutes,
+			&i.Op.Doctrine,
+			&i.Op.FormUp,
+			&i.Op.FcCharacterID,
+			&i.Op.CreatedByCharacter,
+			&i.Op.CreatedAt,
+			&i.Op.CancelledAt,
+			&i.Op.CaptureStatus,
+			&i.Op.CaptureCheckedAt,
+			&i.Op.DiscordAnnouncedAt,
+			&i.Op.DoctrineID,
+			&i.Op.OwnerKind,
+			&i.Op.OwnerID,
+			&i.Op.FleetType,
+			&i.Op.Visibility,
+			&i.Op.JoinGate,
+			&i.Op.ShareToken,
+			&i.Op.RosterPublic,
+			&i.Op.ComingCount,
+			&i.Op.MaybeCount,
+			&i.Op.DoctrineMode,
+			&i.Op.DoctrineSnapshot,
+			&i.Op.DoctrineSnapshotShips,
+			&i.Op.DoctrineSnapshotAt,
+			&i.Op.CaptureBossID,
+			&i.Op.CaptureDetail,
+			&i.Op.SrpPolicyID,
+			&i.Op.SignIn,
+			&i.Battles,
+			&i.Kills,
+			&i.Losses,
+			&i.IskDestroyed,
+			&i.IskLost,
+			&i.Logs,
+			&i.SystemIds,
+			&i.Pilots,
+			&i.Flew,
 		); err != nil {
 			return nil, err
 		}
@@ -1150,6 +1349,47 @@ func (q *Queries) ListOpAttendanceOf(ctx context.Context, arg ListOpAttendanceOf
 			return nil, err
 		}
 		items = append(items, character_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOwnFightsOfFleetBattle = `-- name: ListOwnFightsOfFleetBattle :many
+SELECT f.id, f.character_id, f.listener
+FROM fleet_battle_fights l
+JOIN battle_fights f ON f.id = l.fight_id
+WHERE l.fleet_battle_id = $1 AND f.user_id = $2
+ORDER BY f.started_at, f.id
+LIMIT 10
+`
+
+type ListOwnFightsOfFleetBattleParams struct {
+	FleetBattleID int64 `json:"fleet_battle_id"`
+	UserID        int64 `json:"user_id"`
+}
+
+type ListOwnFightsOfFleetBattleRow struct {
+	ID          int64  `json:"id"`
+	CharacterID int64  `json:"character_id"`
+	Listener    string `json:"listener"`
+}
+
+// The account's own battle reports that went into one fleet battle.
+func (q *Queries) ListOwnFightsOfFleetBattle(ctx context.Context, arg ListOwnFightsOfFleetBattleParams) ([]ListOwnFightsOfFleetBattleRow, error) {
+	rows, err := q.db.Query(ctx, listOwnFightsOfFleetBattle, arg.FleetBattleID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOwnFightsOfFleetBattleRow
+	for rows.Next() {
+		var i ListOwnFightsOfFleetBattleRow
+		if err := rows.Scan(&i.ID, &i.CharacterID, &i.Listener); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

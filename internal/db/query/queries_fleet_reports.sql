@@ -292,13 +292,84 @@ FROM fleet_battles WHERE op_id = $1;
 
 -- name: ListFleetOutcomes :many
 -- How each of a page of past fleets went, for its history row: how many
--- pilots are on its attendance and its report's kills and losses.
+-- pilots are on its attendance and its report's battles, kills and losses.
 SELECT o.id AS op_id,
        (SELECT COUNT(*) FROM op_attendance a WHERE a.op_id = o.id)::int AS flew,
+       (SELECT COUNT(*) FROM fleet_battles b WHERE b.op_id = o.id)::int AS battles,
        COALESCE((SELECT SUM(b.kills) FROM fleet_battles b WHERE b.op_id = o.id), 0)::int AS kills,
        COALESCE((SELECT SUM(b.losses) FROM fleet_battles b WHERE b.op_id = o.id), 0)::int AS losses
 FROM ops o
 WHERE o.id = ANY(sqlc.arg(op_ids)::bigint[]);
+
+-- One page of the Fleet Reports list, newest first: fleets with a stored
+-- battle that belong to the owners given or, with include_flown, that one
+-- of the viewer's characters flew. needle searches the fleet's title and
+-- its battles' systems. The caller still decides which of them
+-- the viewer may open; flew says one of their characters was on it.
+-- name: ListFleetReports :many
+WITH page AS (
+    (SELECT o.id FROM ops o
+     WHERE (o.owner_kind, o.owner_id) IN (SELECT unnest(sqlc.arg(owner_kinds)::text[]), unnest(sqlc.arg(owner_ids)::bigint[]))
+       AND o.cancelled_at IS NULL
+       AND (o.starts_at, o.id) < (sqlc.arg(before_at)::timestamptz, sqlc.arg(before_id)::bigint)
+       AND EXISTS (SELECT 1 FROM fleet_battles b WHERE b.op_id = o.id)
+       AND (sqlc.arg(needle)::text = '' OR position(lower(sqlc.arg(needle)::text) IN lower(o.title)) > 0
+            OR EXISTS (SELECT 1 FROM fleet_battles b JOIN sde_systems y ON y.system_id = b.system_id
+                       WHERE b.op_id = o.id AND position(lower(sqlc.arg(needle)::text) IN lower(y.name)) > 0))
+     ORDER BY o.starts_at DESC, o.id DESC
+     LIMIT sqlc.arg(row_limit))
+    UNION
+    (SELECT o.id FROM ops o
+     WHERE sqlc.arg(include_flown)::boolean
+       AND o.id IN (SELECT a.op_id FROM op_attendance a WHERE a.character_id = ANY(sqlc.arg(character_ids)::bigint[]))
+       AND o.cancelled_at IS NULL
+       AND (o.starts_at, o.id) < (sqlc.arg(before_at)::timestamptz, sqlc.arg(before_id)::bigint)
+       AND EXISTS (SELECT 1 FROM fleet_battles b WHERE b.op_id = o.id)
+       AND (sqlc.arg(needle)::text = '' OR position(lower(sqlc.arg(needle)::text) IN lower(o.title)) > 0
+            OR EXISTS (SELECT 1 FROM fleet_battles b JOIN sde_systems y ON y.system_id = b.system_id
+                       WHERE b.op_id = o.id AND position(lower(sqlc.arg(needle)::text) IN lower(y.name)) > 0))
+     ORDER BY o.starts_at DESC, o.id DESC
+     LIMIT sqlc.arg(row_limit))
+)
+SELECT sqlc.embed(o), t.battles, t.kills, t.losses, t.isk_destroyed, t.isk_lost, t.logs, t.system_ids,
+       (SELECT COUNT(*) FROM op_attendance a WHERE a.op_id = o.id)::int AS pilots,
+       EXISTS (SELECT 1 FROM op_attendance a WHERE a.op_id = o.id AND a.character_id = ANY(sqlc.arg(character_ids)::bigint[]))::boolean AS flew
+FROM page p
+JOIN ops o ON o.id = p.id
+CROSS JOIN LATERAL (
+    SELECT COUNT(*)::int AS battles,
+           COALESCE(SUM(b.kills), 0)::int AS kills,
+           COALESCE(SUM(b.losses), 0)::int AS losses,
+           COALESCE(SUM(b.isk_destroyed), 0)::double precision AS isk_destroyed,
+           COALESCE(SUM(b.isk_lost), 0)::double precision AS isk_lost,
+           COALESCE(MAX(b.pilots_with_logs), 0)::int AS logs,
+           COALESCE(array_agg(b.system_id ORDER BY b.seq), '{}')::bigint[] AS system_ids
+    FROM fleet_battles b WHERE b.op_id = o.id
+) t
+ORDER BY o.starts_at DESC, o.id DESC
+LIMIT sqlc.arg(row_limit);
+
+-- The fleet battle each of an account's fights went into, for the links
+-- from Battle Reports. Only fleets one of the account's characters flew,
+-- whose reports it can open.
+-- name: ListFleetBattlesOfFights :many
+SELECT l.fight_id, b.op_id, b.seq, o.title
+FROM fleet_battle_fights l
+JOIN fleet_battles b ON b.id = l.fleet_battle_id
+JOIN ops o ON o.id = b.op_id AND o.cancelled_at IS NULL
+WHERE l.fight_id = ANY(sqlc.arg(fight_ids)::bigint[])
+  AND EXISTS (SELECT 1 FROM op_attendance a WHERE a.op_id = b.op_id AND a.character_id = ANY(sqlc.arg(character_ids)::bigint[]))
+ORDER BY l.fight_id, o.starts_at DESC, b.seq
+LIMIT 200;
+
+-- The account's own battle reports that went into one fleet battle.
+-- name: ListOwnFightsOfFleetBattle :many
+SELECT f.id, f.character_id, f.listener
+FROM fleet_battle_fights l
+JOIN battle_fights f ON f.id = l.fight_id
+WHERE l.fleet_battle_id = $1 AND f.user_id = $2
+ORDER BY f.started_at, f.id
+LIMIT 10;
 
 -- name: ListFleetBattlePilots :many
 SELECT * FROM fleet_battle_pilots

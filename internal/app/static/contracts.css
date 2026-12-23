@@ -1290,7 +1290,7 @@
   & .cs-meta { font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
   & .cs-meta q { color: var(--note); }
   & .cs-meta a { color: inherit; }
-  & .cs-table { --l-fig-size: var(--fs-lg); }
+  & .cs-table { --fs-fig: var(--fs-lg); }
   & .cs-asks { max-width: 15rem; margin-left: auto; }
   & .cs-spec-go { display: none; }
   & .as-sheet .cs-rail-head { display: none; }

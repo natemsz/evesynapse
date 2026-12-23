@@ -1154,7 +1154,7 @@ tbody tr[data-row-sel] { cursor: pointer; }
   font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-2xs);
   letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-2); white-space: nowrap;
 }
-.l-fig { display: block; font-size: var(--l-fig-size, inherit); line-height: 1.25; font-family: var(--font-num); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; color: var(--text-bright); white-space: nowrap; }
+.l-fig { display: block; font-size: var(--fs-fig, inherit); line-height: 1.25; font-family: var(--font-num); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; color: var(--text-bright); white-space: nowrap; }
 .l-fig.pos { color: var(--good); }
 .l-fig.neg { color: var(--bad); }
 /* The small line under a name or a figure. */

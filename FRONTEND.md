@@ -1871,7 +1871,7 @@ With less room: labels and figures stay on one line, and the line under them wra
 
 - `.l-pic`: an item's or a pilot's picture on its own ground. --l-pic, on it or around it, is its size
 - `.l-label`: names a figure or a group
-- `.l-fig`: a figure on its own. .pos and .neg color it, and --l-fig-size around it is its size
+- `.l-fig`: a figure on its own. .pos and .neg color it, and --fs-fig around it is its step of the type scale
 - `.l-sub`: the small line under a name or a figure
 - `.l-dim`: quieter text in a line
 

@@ -136,10 +136,11 @@
          end. Routes are planned in the browser from the gates and
          the live threat layer; the buttons hand one to the game's
          autopilot (POST /map/route, map_route.go). */}}
-    <section class="map-route" aria-label="Route" hidden>
+    <section class="map-route l-scroll" aria-label="Route" hidden>
       <div class="map-route-head">
         <h2 class="map-route-title">Route</h2>
         <span class="map-route-tools">
+          <button type="button" class="btn small" data-route-show>Show route</button>
           <button type="button" class="map-route-copy" data-route-copy aria-label="Copy the route as text for chat" title="Copy route as text" disabled><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
           <button type="button" class="map-card-close" data-route-close aria-label="Clear the route">×</button>
         </span>
@@ -153,8 +154,9 @@
         <span class="map-route-lbl">To</span><span class="map-route-end" data-route-end="to"></span>
       </div>
       <div class="map-route-more">
-        <button type="button" class="map-route-alt" data-route-find="stop" hidden>Add a stop</button>
-        <button type="button" class="map-route-alt" data-route-order title="Put the stops in the shortest order" hidden>Best order</button>
+        <button type="button" class="btn small btn-neutral" data-route-find="stop" hidden>Add a stop</button>
+        <button type="button" class="btn small btn-neutral" data-route-find="avoid">Avoid a place</button>
+        <button type="button" class="btn small btn-neutral" data-route-order title="Put the stops in the order with the fewest jumps" hidden>Best stop order</button>
       </div>
       {{/* How to travel: through stargates (and the corporation's
            Ansiblex bridges, when known), or by jump drive, cyno to
@@ -190,7 +192,7 @@
       </div>
       <p class="map-route-note muted" aria-live="polite"></p>
     </section>
-    <aside class="map-card" aria-live="polite" hidden>
+    <aside class="map-card l-scroll" aria-live="polite" hidden>
       <button type="button" class="map-card-close" data-map-close aria-label="Close system details">×</button>
       <h2 class="map-card-name"></h2>
       <p class="map-card-where"><span class="map-card-sec sec"></span> <span class="map-card-path"></span></p>

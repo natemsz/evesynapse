@@ -1868,6 +1868,12 @@ With less room: on a tablet each block takes at least half a row, and on a phone
 
 - `.s3`: on a block: how many of the 12 columns it takes, from .s3 to .s9. A block without one takes the whole row
 
+**Scroll box** (`/dev/kit/scroll`). A box that scrolls on its own. While there is more below, its foot fades.
+With less room: it stays as it is, up to its height.
+
+- `--l-height`: the most height it takes, 16rem unless you set it
+- `--l-ground`: the color the foot fades to, when the box does not sit on a panel
+
 ### Kit: Data
 
 **Stats** (`/dev/kit/stats`). A row of headline figures, each with a label and a short line under it.

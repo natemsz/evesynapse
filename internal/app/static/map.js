@@ -1055,6 +1055,7 @@
       I.hostile++;
       I.prices[i] = INTEL_PRICE * intelFresh(last.at, now) * (last.n > 5 ? 1.5 : 1);
     });
+    I.systems.sort(function (a, b) { return I.bySys[b][0].at - I.bySys[a][0].at; });
     return I;
   }
 
@@ -1704,6 +1705,15 @@
       [sel, hover, routeFrom, routeTo].concat(routeStops).forEach(function (s, at, all) {
         if (s < 0 || all.indexOf(s) !== at || (mode !== "universe" && S.r[s] !== region)) return;
         label(S.n[s], wx(s) * k + ox, wy(s) * k + oy + r + 4, 13, colors.label, "700", true);
+      });
+      // Fresh intel in words beside its ring: what was seen, and how
+      // long ago. The newest claim their place first.
+      if (IN && intelOn) inPlaceFirst(IN.systems, function (s) { return "I" + s; }, function (s) {
+        var last = IN.bySys[s][0];
+        if (intelFresh(last.at, intelNow()) <= 0 || (mode !== "universe" && S.r[s] !== region)) return;
+        var mins = Math.max(0, Math.round((intelNow() - last.at) / 60));
+        label((mode === "universe" && s !== sel ? S.n[s] + " · " : "") + intelSaid(last) + " · " + (mins < 1 ? "now" : mins + "m"),
+          wx(s) * k + ox, wy(s) * k + oy + r + 18, 12, intelRGBA(last.clear || last.calm ? colors.intelClear : colors.intel, 1), "700", false, "I" + s);
       });
 
       if (mode === "universe") {
@@ -4174,6 +4184,7 @@
       updateCard();
       syncURL();
       schedule();
+      el.dispatchEvent(new CustomEvent("evesynapse:map-select", { detail: { system: i >= 0 ? S.id[i] : 0 } }));
     }
 
     function updateCard() {
@@ -4793,14 +4804,13 @@
         var at = w === "from" ? routeFrom : routeTo, box = routeEl.querySelector('[data-route-end="' + w + '"]');
         box.textContent = "";
         if (at >= 0) box.appendChild(sysButton(at));
-        else {
-          var m = root.createElement("button");
-          m.type = "button";
-          m.className = "map-route-alt";
-          m.setAttribute("data-route-find", w);
-          m.textContent = w === "from" ? "Pick a start" : "Pick a destination";
-          box.appendChild(m);
-        }
+        var m = root.createElement("button"), end = w === "from" ? "start" : "destination";
+        m.type = "button";
+        m.className = "map-route-alt";
+        m.setAttribute("data-route-find", w);
+        m.textContent = at >= 0 ? "Change" : "Pick a " + end;
+        if (at >= 0) m.setAttribute("aria-label", "Change the " + end);
+        box.appendChild(m);
       });
       renderStops();
       renderAvoid();
@@ -5135,7 +5145,7 @@
     var menuEl = el.querySelector(".map-menu"), menuBack = null;
     // x, y are stage pixels; from is the button that opened it, if one
     // did. only "avoid" shows that part alone.
-    function openMenu(at, x, y, from, only) {
+    function openMenu(at, x, y, from, only, byKey) {
       if (!menuEl) return;
       closeMenu();
       var i = at.s === undefined ? -1 : at.s, c = i >= 0 ? S.c[i] : -1, ri = i >= 0 ? S.r[i] : at.r;
@@ -5199,7 +5209,7 @@
       if (y + h > low) y = Math.max(6, from ? y - h - from.offsetHeight - 8 : low - h);
       menuEl.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px)";
       showTip(-1);
-      menuEl.focus({ preventScroll: true });
+      (byKey && menuEl.querySelector('[role="menuitem"]') || menuEl).focus({ preventScroll: true });
     }
     function closeMenu(refocus) {
       if (!menuEl || menuEl.hidden) return false;
@@ -5238,7 +5248,7 @@
     function menuAtSelected() {
       if (compact || sel < 0) return false;
       var x = (wx(sel) - cam.x) * cam.k + cw / 2, y = (wy(sel) - cam.y) * cam.k + ch / 2;
-      openMenu({ s: sel }, Math.min(Math.max(6, x + 10), cw - 6), Math.min(Math.max(6, y + 10), ch - 6));
+      openMenu({ s: sel }, Math.min(Math.max(6, x + 10), cw - 6), Math.min(Math.max(6, y + 10), ch - 6), null, "", true);
       return true;
     }
 
@@ -5281,10 +5291,10 @@
       var now = intelNow();
       return IN.bySys[i].filter(function (r) { return intelFresh(r.at, now) > 0; });
     }
+    function intelSaid(r) { return r.clear ? "Clear" : r.calm ? "Friendly" : r.n ? plural(r.n, "hostile") : "Hostiles"; }
     function intelRows(i, max) {
       return intelList(i).slice(0, max).map(function (r) {
-        var what = r.clear ? "Clear" : r.calm ? "Friendly" : r.n ? r.n + (r.n === 1 ? " hostile" : " hostiles") : "Hostiles";
-        return [IN.names[r.ch] || "Intel", what + (r.text ? " · " + r.text : "") + " · " + agoShort(r.at - intelSkew), "/intel/channels/" + r.ch + "/"];
+        return [IN.names[r.ch] || "Intel", intelSaid(r) + (r.text ? " · " + r.text : "") + " · " + agoShort(r.at - intelSkew), "/intel/channels/" + r.ch + "/"];
       });
     }
     function intelRGBA(c, a) { return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a.toFixed(3) + ")"; }
@@ -5320,7 +5330,9 @@
     // while the report is recent (pingRing). It goes quiet when the
     // report is viewed or stops being recent. The dashboard sends
     // evesynapse:map-ping {system, id, at, recent, fresh} and
-    // evesynapse:map-viewed {id} to this element.
+    // evesynapse:map-viewed {id} to this element. The other way, the
+    // map says evesynapse:map-select {system} when the reader picks a
+    // system on it (0 when they let go of it).
     var pings = [], pingTimer = 0;
     var reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     function drawPings(k, ox, oy, r) {
@@ -5952,14 +5964,15 @@
 
     // --- Search ---
     var hits = [], hitAt = -1;
-    // The route panel's "Pick a start", "Pick a destination" and "Add a
-    // stop" borrow the find box: the next system found goes into the
-    // route (findFor). Stops keep coming until the box is left.
+    // The route panel's "Pick a start", "Pick a destination", "Add a
+    // stop" and "Avoid a place" borrow the find box: the next place
+    // found goes into the route (findFor). Stops and places to avoid
+    // keep coming until the box is left.
     var findFor = "", findText = findInput ? findInput.placeholder : "";
     function findForRoute(what) {
       findFor = what;
       if (!findInput) return;
-      findInput.placeholder = { from: "Find a start", to: "Find a destination", stop: "Find a stop to add" }[what] || findText;
+      findInput.placeholder = { from: "Find a start", to: "Find a destination", stop: "Find a stop to add", avoid: "Find a region or system to avoid" }[what] || findText;
       if (what) { findInput.value = ""; hits = []; renderHits(); findInput.focus(); }
     }
     function onFindLeave(e) {
@@ -5974,7 +5987,7 @@
       hits = [];
       if (q.length < 2) return renderHits();
       var i, pre = [], mid = [];
-      for (i = 0; !findFor && i < P.regions.length; i++) {
+      for (i = 0; (!findFor || findFor === "avoid") && i < P.regions.length; i++) {
         var rl = G.regionLower[i], p = rl.indexOf(q);
         if (p === 0) pre.push({ r: i }); else if (p > 0) mid.push({ r: i });
       }
@@ -6023,6 +6036,7 @@
       findInput.value = "";
       if (findFor) {
         var into = findFor;
+        if (into === "avoid") { setAvoid(h.r !== undefined ? P.regions[h.r].id : S.id[h.s], true); return; }
         if (into !== "stop") findForRoute("");
         if (into !== "stop") setRouteEnd(into, h.s);
         else if (canStop(h.s)) addStop(h.s);
@@ -6457,7 +6471,7 @@
     // own view of it while anyone else sees the public map.
     function shareMap() {
       syncURL();
-      copyText(location.href, "Map link copied.", "Copy this map link:");
+      copyText(mapLink(), "Map link copied.", "Copy this map link:");
     }
     // copyText puts text on the clipboard and says so in the hint;
     // where the clipboard is shut it offers the text to copy by hand.
@@ -6478,6 +6492,12 @@
       }
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
       else fallback();
+    }
+    // mapLink is the address of this view. Where the map runs in a
+    // page of its own (Axon's window), data-map-home is the site's.
+    function mapLink() {
+      var home = el.getAttribute("data-map-home");
+      return home ? home + location.search : location.href;
     }
     // The route's copy button: the route as text for chat (routeText),
     // with the stand-ins for each jump stop and the link to this map.
@@ -6512,7 +6532,7 @@
         return "Gate camp in " + S.n[i] + ": " + plural(c.n, "kill") + (c.group ? " by " + c.group : "");
       });
       var url = "";
-      if (!compact) { syncURL(); url = location.href; }
+      if (!compact) { syncURL(); url = mapLink(); }
       if (avoid.length) notes.push("Avoiding " + (avoid.length > 5 ? plural(avoid.length, "place") : avoid.map(function (id) { return placeOf(id).name; }).join(", ")));
       var text = routeText({ head: (routeLegs ? "Jump route: " : "Route: ") + S.n[routeFrom] + " to " + S.n[routeTo],
         sub: sub.join(" · "), stops: stops, notes: notes, url: url });
@@ -6522,8 +6542,14 @@
     function onClick(e) {
       var t = e.target;
       var b = t.closest("[data-map-sys]");
-      if (b && el.contains(b)) { select(+b.getAttribute("data-map-sys"), true); return; }
-      if (t.closest("[data-map-close]")) { select(-1); return; }
+      if (b && el.contains(b)) {
+        select(+b.getAttribute("data-map-sys"), true);
+        // Picked in a route that folds away for the card: the map
+        // takes the keyboard.
+        if (!b.offsetHeight) canvas.focus({ preventScroll: true });
+        return;
+      }
+      if (t.closest("[data-map-close]") || t.closest("[data-route-show]")) { select(-1); return; }
       if (t.closest("[data-map-enter]")) { if (sel >= 0) enterRegion(S.r[sel], sel); return; }
       if (t.closest("[data-map-universe]")) { leaveRegion(); return; }
       var z = t.closest("[data-map-zoom]");
@@ -6687,10 +6713,14 @@
         renderHits();
         e.preventDefault();
       } else if (e.key === "Enter") {
-        if (hitAt >= 0) { choose(hits[hitAt]); e.preventDefault(); }
+        // The map takes the keyboard with the place found, so its
+        // own keys work on it at once; adding stops keeps the box.
+        if (hitAt >= 0) { choose(hits[hitAt]); e.preventDefault(); if (!findFor) canvas.focus({ preventScroll: true }); }
       } else if (e.key === "Escape") {
         hits = []; renderHits();
-        if (findFor) { findForRoute(""); findInput.blur(); }
+        findForRoute("");
+        canvas.focus({ preventScroll: true });
+        e.stopPropagation();
       }
     }
 

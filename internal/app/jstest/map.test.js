@@ -326,6 +326,7 @@ test("routes plan shortest first and bend around danger when asked", () => {
   assert.strictEqual(I.clear, 1, "a newer clear clears a system");
   assert.ok(I.prices[1] > 150 && I.prices[3] === 0 && I.prices[4] === 0, "only fresh hostiles cost");
   assert.deepStrictEqual(I.bySys[3].map((r) => r.id), [3, 2], "a system's reports newest first");
+  assert.deepStrictEqual(I.systems, [1, 3], "the newest report's system leads, so its words are placed first");
   assert.strictEqual(I.bySys[4], undefined, "a report past its half hour is gone");
   // A report is not danger: no route steers around it, but a route
   // through it names it.

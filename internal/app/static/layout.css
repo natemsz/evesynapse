@@ -346,6 +346,29 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
    side end on one line. */
 .l-stack--fill > :last-child { flex: 1 1 auto; }
 
+/* --- Scroll box: its foot fades while there is more below ---
+   The fade is the box's own last child, held at the foot of what
+   shows, and its own scrolling takes it away at the end. A box that
+   fits has nothing to scroll, so no fade. */
+.l-scroll { max-height: var(--l-height, 16rem); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.l-scroll::after {
+  content: "";
+  display: block;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  height: 2.5rem;
+  margin-top: -2.5rem;
+  flex: none;
+  opacity: 0;
+  background: linear-gradient(transparent, var(--l-ground, var(--panel)));
+  pointer-events: none;
+  animation: l-scroll-more linear both reverse;
+  animation-timeline: scroll();
+  animation-range: calc(100% - 2.5rem) 100%;
+}
+@keyframes l-scroll-more { to { opacity: 1; } }
+
 /* Cluster: a wrapping row of controls or chips. */
 .l-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--l-gap, var(--space-2)); }
 .l-cluster > * { margin-block: 0; min-width: 0; }

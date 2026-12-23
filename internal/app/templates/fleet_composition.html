@@ -32,8 +32,7 @@
 {{if $v.Full}}
 <section class="l-panel" aria-labelledby="fl-roles-title">
   <h2 id="fl-roles-title">Roles</h2>
-  <svg class="fl-rolebar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="{{$v.RoleSummary}}">{{range $v.RoleBar}}<rect class="{{.Class}}" x="{{printf "%.3f" .X}}" y="0" width="{{printf "%.3f" .W}}" height="10"><title>{{.Role}}: {{.Count}}</title></rect>{{end}}</svg>
-  <ul class="fl-legend">{{range $v.RoleBar}}<li><span class="fl-swatch {{.Class}}" aria-hidden="true"></span>{{.Role}} <b>{{.Count}}</b></li>{{end}}</ul>
+  {{template "fleet-roles" $v}}
 </section>
 
 <div class="l-sidebar l-sidebar--end fl-split">
@@ -150,7 +149,7 @@
 {{range .List}}
 <section class="fl-lgroup" aria-label="{{.Name}}">
   <div class="fl-unit-head">
-    <h3 class="fl-unit-name">{{.Name}}</h3>
+    <h3>{{.Name}}</h3>
     <span class="fl-unit-meta">{{.Pilots}} {{if eq .Pilots 1}}pilot{{else}}pilots{{end}}</span>
     {{if le (len .Hulls) 6}}{{template "fleet-hulls" .}}{{end}}
   </div>
@@ -173,7 +172,7 @@
   {{range $v.Members}}
   {{$m := .}}
   <tr data-pilot="{{.ID}}">
-    <td data-label="Pilot">{{charLink $v.ViewerChars .ID .Name}}{{if .Commands}} <span class="badge fl-rank">{{.PositionText}}</span>{{end}}</td>
+    <td data-label="Pilot">{{charLink $v.ViewerChars .ID .Name}}{{if .Commands}}<span class="l-sub">{{.PositionText}}</span>{{end}}</td>
     <td data-label="Ship">{{if .Hidden}}<span aria-hidden="true">-</span><span class="visually-hidden">Not shown</span>{{else}}{{template "fleet-shipcell" .}}{{if and $v.Comp.HasDoctrine (not .OnDoctrine)}} <span class="fl-off">not in doctrine</span>{{end}}{{end}}</td>
     <td data-label="System">{{if .Hidden}}<span aria-hidden="true">-</span><span class="visually-hidden">Not shown</span>{{else}}{{.System}}{{end}}</td>
     <td data-label="Role">{{with .Role}}<span class="fl-seat-role"><span class="fl-swatch {{$m.RoleClass}}" aria-hidden="true"></span>{{.}}</span>{{if not $m.Assigned}} <small>suggested</small>{{end}}{{end}}</td>

@@ -1045,8 +1045,12 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
 #main-content table[data-narrow="rows"].is-narrow > tbody > tr:not([hidden]) > td.num:nth-child(2 of .num:not([data-col])) { grid-column: 4; justify-self: end; }
 /* Text only a narrow form needs: a figure's unit, a rank its hidden
    column held. */
-.narrow-only { display: none; }
-table.is-narrow .narrow-only { display: inline; }
+/* Written to win over whatever else the text is, an .l-sub or a key. */
+:root .narrow-only:not(table.is-narrow .narrow-only) { display: none; }
+/* And the other way round: text a narrow form can do without. */
+:root table.is-narrow .wide-only { display: none; }
+/* The line under a name stays light where the name turns bold. */
+table.is-narrow .l-sub { font-weight: 400; }
 .cards-sort {
   display: flex; align-items: center; gap: 0.5rem;
   margin: 0 0 0.3rem;

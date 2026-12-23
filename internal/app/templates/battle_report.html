@@ -12,7 +12,7 @@
   <div class="br-where">
     <p class="br-place"><span>Battle in</span> {{systemLink .System.ID .System.Name}} <a class="map-jump" href="/map/?system={{.System.ID}}" title="Open {{.System.Name}} on the map" aria-label="Open {{.System.Name}} on the map">{{template "br-pin"}}</a></p>
     <p class="br-when br-sys"><span class="sec sec-{{.System.SecTier}}">{{.System.SecText}}</span> {{regionLink .System.RegID .System.Region}}</p>
-    <p class="br-when"><time datetime="{{rfc3339 .At}}">{{.Day}}, {{.From}}</time> to {{.To}} EVE <span class="l-dim">({{.Length}})</span></p>
+    <p class="br-when"><time datetime="{{rfc3339 .At}}">{{.Day}}, {{.From}}</time> to {{.To}} EVE <span class="l-dim br-length">({{.Length}})</span></p>
     {{if not .Settled}}<p class="br-open">Kills are still arriving. Last updated {{.BuiltAt}} EVE.</p>{{end}}
   </div>
   <dl class="br-figs">
@@ -20,12 +20,23 @@
     <div><dt>Ships lost</dt><dd>{{battleNum .Lost}}</dd></div>
     <div><dt>ISK destroyed</dt><dd>{{.Value}}</dd></div>
   </dl>
-  <div class="br-cost">
-    <span class="l-label">ISK lost by each side</span>
-    <span class="br-split" aria-hidden="true">{{range .Sides}}<i class="br-s{{.N}} {{geo "w" .Share}}"></i>{{end}}</span>
-    <ul class="br-legend">{{range .Sides}}<li class="br-s{{.N}}"><i class="br-key" aria-hidden="true"></i><span class="br-clip">{{.Name}}</span> <b>{{.Value}}</b></li>{{end}}</ul>
+  <a class="btn br-share" href="{{.Share.Image}}" data-share-card="{{.Share.ID}}" aria-haspopup="dialog">Share</a>
+  <div class="tw br-verdict-w">
+  <table class="br-verdict" data-narrow="rows" data-nosort>
+    <thead><tr><th data-col="title">Side</th><th class="num" data-col="extra">Pilots</th><th class="num" data-col="extra">Ships lost</th><th class="num">ISK destroyed</th><th class="num">ISK lost</th><th class="br-wide" data-col="extra"><span class="visually-hidden">Share of the ISK lost</span></th><th class="num" data-col="figure" title="ISK destroyed out of ISK destroyed and lost">ISK efficiency</th></tr></thead>
+    <tbody>{{range .Sides}}
+    <tr class="br-s{{.N}}">
+      <td><i class="br-key" aria-hidden="true"></i> {{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}{{if .More}} <span class="l-dim wide-only">and {{battleNum .Others}} {{if eq .More 1}}other{{else}}others{{end}}</span>{{end}}<span class="narrow-only l-sub">{{battleNum .Pilots}} {{if eq .Pilots 1}}pilot{{else}}pilots{{end}}, {{battleNum .Lost}} {{if eq .Lost 1}}ship{{else}}ships{{end}} lost</span>{{if .Third}}<span class="l-sub wide-only">Shot at both other sides, or flew with neither</span>{{end}}</td>
+      <td class="num">{{battleNum .Pilots}}</td>
+      <td class="num">{{battleNum .Lost}}</td>
+      <td class="num pos">{{.Destroyed}}<span class="narrow-only"> destroyed</span></td>
+      <td class="num neg">{{.Value}}<span class="narrow-only"> lost</span></td>
+      <td class="br-wide"><span class="br-parts" aria-hidden="true"><i class="{{geo "w" .Share}}"></i></span></td>
+      <td class="num"><b>{{.Efficiency}}%</b><span class="narrow-only"> efficiency</span></td>
+    </tr>{{end}}
+    </tbody>
+  </table>
   </div>
-  <button type="button" class="btn br-share" data-share-card="{{.Share.ID}}" aria-haspopup="dialog">Share</button>
 </section>
 {{template "sharecard" .Share}}
 
@@ -43,7 +54,16 @@
 {{else if eq .Tab "damage"}}{{template "br-damage" .}}
 {{else if eq .Tab "ships"}}{{template "br-ships" .}}
 {{else}}{{template "br-pilots" .}}{{end}}
-<p class="l-note">From public killmails only. A pilot who is on no killmail is not here, and neither is a kill nobody posted.</p>
+<details class="br-how">
+  <summary>How this report is made</summary>
+  <ul>
+    <li>It uses public killmails only. A pilot who is on no killmail is not here, and neither is a kill nobody posted.</li>
+    <li>Kills in one system are one battle while the same pilots and groups keep fighting, with pauses of up to 15 minutes.</li>
+    <li>Sides come from who shot whom. An alliance, or a corporation without one, is on a side as a whole: the side it shot with the most.</li>
+    <li>A group that shot at both sides, or flew with neither, is on a third side.</li>
+    <li>ISK efficiency is ISK destroyed out of ISK destroyed and lost.</li>
+  </ul>
+</details>
 </div>
 {{end}}
 {{end}}
@@ -59,18 +79,11 @@
     <h2 class="l-keepcase">{{if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}{{if .More}} <small>and {{.More}} {{if eq .More 1}}other{{else}}others{{end}}</small>{{end}}</h2>
     <span class="br-count"><b>{{battleNum .Pilots}}</b> {{if eq .Pilots 1}}pilot{{else}}pilots{{end}}</span>
   </div>
-  {{if .Third}}<p class="l-dim">Fought both of the other sides.</p>{{end}}
-  <dl class="br-figs">
-    <div><dt>ISK destroyed</dt><dd class="pos">{{.Destroyed}}</dd></div>
-    <div><dt>ISK lost</dt><dd class="neg">{{.Value}}</dd></div>
-    <div><dt>Ships lost</dt><dd>{{battleNum .Lost}}</dd></div>
-    <div><dt>Efficiency</dt><dd>{{.Efficiency}}%</dd></div>
-  </dl>
 {{end}}
 
 {{define "br-loss-card"}}<a class="br-loss br-s{{.By}}" href="/intel/kill/{{.ID}}/">
   <img src="{{typeRender .Ship 64}}" alt="" width="52" height="52" loading="lazy">
-  <span class="br-loss-what"><b class="br-clip">{{.ShipName}}</b><span class="l-sub br-clip">{{.Pilot.Name}}</span></span>
+  <span class="br-loss-what"><b class="br-clip">{{.ShipName}}</b>{{if .Group}}<span class="l-sub br-clip">{{.Pilot.Name}}</span>{{else}}<span class="l-sub br-named br-s{{.Side}}"><i class="br-key" aria-hidden="true"></i><span class="br-clip">{{.Pilot.Name}}</span></span>{{end}}{{if .Group}}<span class="l-sub br-named br-s{{.Side}}"><i class="br-key" aria-hidden="true"></i><span class="br-clip">{{.Group}}</span></span>{{end}}</span>
   <span class="br-loss-isk">{{.Value}}<time class="l-sub">{{slice .At 0 5}}</time></span>
 </a>{{end}}
 
@@ -81,7 +94,7 @@
   <div class="br-best" data-narrow="swipe">{{range .Best}}{{template "br-loss-card" .}}{{end}}</div>
 </section>
 {{end}}
-<div class="br-sides" id="br-sides">
+<div class="br-sides{{if gt (len .Sides) 2}} is-three{{end}}" id="br-sides">
 {{template "br-pick" .}}
 {{range .Sides}}
 <section class="l-panel br-side br-s{{.N}}{{if .On}} is-on{{end}}" id="br-side-{{.N}}" aria-label="{{.Name}}">
@@ -101,9 +114,9 @@
     {{range .Rows}}
     <tr class="{{if .Kill}}br-lost{{end}}{{if .Mine}} yours{{end}}">
       <td><span class="br-who"><img src="{{typeRender .Ship 64}}" alt="" width="36" height="36" loading="lazy"><span><span class="br-clip">{{if .Pilot.Name}}<a href="{{.Pilot.Href}}">{{.Pilot.Name}}</a>{{else}}{{publicItemLink .Ship .ShipName}}{{end}}</span><span class="l-sub br-clip">{{if .Pilot.Name}}{{.ShipName}}{{else}}Structure{{end}}{{with .More}} +{{.}}{{end}}{{if .Pod}}, <span class="neg">pod</span>{{end}}</span></span></span></td>
-      <td><span class="br-clip">{{if .Corp.Name}}<a class="sublink" href="{{.Corp.Href}}">{{.Corp.Name}}</a>{{end}}</span>{{if .Ally.Name}}<span class="l-sub br-clip">{{.Ally.Name}}</span>{{end}}</td>
+      <td><span class="br-clip">{{if .Corp.Name}}<a class="sublink" href="{{.Corp.Href}}">{{.Corp.Name}}</a>{{end}}</span>{{if .Ally.Name}}<span class="l-sub br-clip wide-only">{{.Ally.Name}}</span>{{end}}</td>
       <td class="num">{{if .Value}}<a class="neg" href="/intel/kill/{{.Kill}}/">{{.Value}}<span class="narrow-only"> ISK</span></a>{{end}}</td>
-      <td class="num">{{if .Damage}}{{.Damage}}<span class="narrow-only"> damage</span><span class="l-sub">{{.Pct}}</span>{{end}}</td>
+      <td class="num">{{if .Damage}}{{.Damage}}<span class="narrow-only"> damage</span><span class="l-sub wide-only">{{.Pct}}</span>{{end}}</td>
       <td class="num">{{if .Kills}}{{.Kills}}<span class="narrow-only"> {{if eq .Kills 1}}kill{{else}}kills{{end}}</span>{{with .FinalBlows}}<span class="l-sub br-final" title="{{.}} with the final blow">★{{.}}</span>{{end}}{{end}}</td>
     </tr>
     {{end}}
@@ -129,23 +142,31 @@
 </ol>{{end}}
 
 {{define "br-summary"}}
-<div class="br-sides" id="br-sides">
+<div class="br-sides{{if gt (len .Sides) 2}} is-three{{end}}" id="br-sides">
 {{template "br-pick" .}}
 {{range .Sides}}
 <section class="l-panel br-side br-s{{.N}}{{if .On}} is-on{{end}}" aria-label="{{.Name}}">
   {{template "br-side-head" .}}
   <h3>Most valuable kills</h3>
   {{if .TopKills}}<div class="br-stack">{{range .TopKills}}{{template "br-loss-card" .}}{{end}}</div>{{else}}<p class="l-dim">None.</p>{{end}}
-  <h3>Ships that cost it the most</h3>
+  <h3>Most ISK lost in</h3>
   {{if .TopShips}}{{template "br-rank" .TopShips}}{{else}}<p class="l-dim">It lost nothing.</p>{{end}}
-  <h3>Most damage</h3>
+  <h3>Most damage <small>{{.Damage}} in all</small></h3>
   {{if .TopDealers}}{{template "br-rank" .TopDealers}}{{else}}<p class="l-dim">None on record.</p>{{end}}
+  <h3>Staying in the fight</h3>
+  <dl class="br-figs">{{range .Stay}}<div><dt>{{.Label}}</dt><dd>{{.Value}}{{with .Sub}} <small>{{.}}</small>{{end}}</dd></div>{{end}}</dl>
 </section>
 {{end}}
 </div>
 {{end}}
 
 {{define "br-timeline"}}
+{{if .Turns}}
+<section class="l-panel" aria-labelledby="br-turns-h">
+  <div class="l-panel-head"><h2 id="br-turns-h">Turning points</h2></div>
+  <ol class="br-turns">{{range .Turns}}<li class="br-s{{.Side}}"><time>{{.At}}</time><b>{{.What}}</b><span class="br-named">{{if .Side}}<i class="br-key" aria-hidden="true"></i>{{end}}<span>{{if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}</span></span></li>{{end}}</ol>
+</section>
+{{end}}
 <section class="l-panel" aria-labelledby="br-chart-h">
   <div class="l-panel-head"><h2 id="br-chart-h">Ships lost per {{.Chart.Step}}</h2>
     <ul class="br-legend">{{range .Sides}}<li class="br-s{{.N}}"><i class="br-key" aria-hidden="true"></i>{{.Name}}</li>{{end}}</ul></div>
@@ -178,7 +199,7 @@
       <td><span class="br-who"><img src="{{typeRender .Ship 64}}" alt="" width="36" height="36" loading="lazy"><span><a class="br-clip" href="/intel/kill/{{.ID}}/">{{.ShipName}}</a><span class="l-sub br-clip">{{.Pilot.Name}}</span></span></span></td>
       <td><span class="br-named"><i class="br-key" aria-hidden="true"></i><span class="br-clip">{{or .Group .Pilot.Name}}</span></span></td>
       <td><span class="br-named br-s{{.By}}"><i class="br-key" aria-hidden="true"></i><span class="br-clip">{{.ByName}}</span></span></td>
-      <td class="num">{{.Attackers}}<span class="narrow-only"> {{if eq .Attackers 1}}attacker{{else}}attackers{{end}}</span></td>
+      <td class="num"><span class="narrow-only br-s{{.By}}" title="Most damage by {{.ByName}}"><i class="br-key" aria-hidden="true"></i> </span>{{.Attackers}}<span class="narrow-only"> {{if eq .Attackers 1}}attacker{{else}}attackers{{end}}</span></td>
       <td class="num">{{.Value}}<span class="narrow-only"> ISK</span></td>
     </tr>{{end}}
     </tbody>
@@ -188,18 +209,17 @@
 </section>
 {{end}}
 
-{{define "br-damage"}}
+{{define "br-damage"}}{{$ship := eq .Damage.What "Ship"}}
 <div class="l-tiles l-tiles--strip">
-  <div class="l-stat"><small>Damage dealt</small><span class="l-stat-value">{{.Damage.Total}}</span><span class="l-stat-sub">on the ships that were lost</span></div>
+  <div class="l-stat"><small>Damage dealt</small><span class="l-stat-value">{{.Damage.Total}}</span><span class="l-stat-sub">on ships that died</span></div>
   <div class="l-stat"><small>Pilots</small><span class="l-stat-value">{{.Damage.Pilots}}</span><span class="l-stat-sub">did damage</span></div>
   <div class="l-stat"><small>Kinds of ship</small><span class="l-stat-value">{{.Damage.Ships}}</span><span class="l-stat-sub">flown in the battle</span></div>
-  <div class="l-stat"><small>Came back</small><span class="l-stat-value">{{.Damage.Again}}</span><span class="l-stat-sub">more ships flown by the same pilots</span></div>
 </div>
 <section class="l-panel" id="br-damage" aria-labelledby="br-damage-h">
   <div class="l-panel-head"><h2 id="br-damage-h">Damage dealt</h2>
     <nav class="seg" aria-label="Count by">{{range .By}}<a href="{{.Href}}" data-land-target="br-damage"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav></div>
-  <nav class="fchips l-chips" aria-label="Side">{{range .Only}}<a class="fchip{{if .On}} on{{end}}" href="{{.Href}}" data-land-target="br-damage"{{if .On}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
-  {{$ship := eq .Damage.What "Ship"}}
+  <p class="l-note br-limits">Killmails hold no damage that was repaired, or done to a ship that got away.{{if not $ship}} A bar has a part for each ship it came from.{{end}}</p>
+  <nav class="fchips l-chips" aria-label="Side">{{range $i, $o := .Only}}<a class="fchip{{if .On}} on{{end}}{{if $i}} br-s{{$i}}{{end}}" href="{{.Href}}" data-land-target="br-damage"{{if .On}} aria-current="page"{{end}}>{{if $i}}<i class="br-key" aria-hidden="true"></i> {{end}}{{.Label}}</a>{{end}}</nav>
   <div class="tw">
   <table class="br-dealt" data-narrow="rows" data-nosort>
     <thead><tr><th class="num" data-col="extra">#</th><th data-col="title">{{.Damage.What}}</th>{{if not $ship}}<th>Ships</th>{{end}}<th class="br-wide" data-col="extra">{{if $ship}}Damage{{else}}By ship{{end}}</th><th class="num" data-col="figure">Total</th><th class="num">Share</th><th class="num">Kills</th></tr></thead>
@@ -207,8 +227,8 @@
     <tr class="br-s{{.Side}}">
       <td class="num l-dim">{{.Rank}}</td>
       <td><span class="br-who"><i class="br-key" aria-hidden="true"></i>{{if .Ship}}<img src="{{typeRender .Ship 64}}" alt="" width="32" height="32" loading="lazy">{{else if .Img}}<img src="{{.Img}}" alt="" width="32" height="32" loading="lazy">{{end}}<span><span class="br-clip">{{if .Ship}}{{publicItemLink .Ship .Name}}{{else if .Href}}<a href="{{.Href}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</span>{{with .Sub}}<span class="l-sub br-clip">{{.}}</span>{{end}}</span></span></td>
-      {{if not $ship}}<td><span class="br-flown">{{range .Ships}}<span{{if .Lost}} class="is-lost"{{end}} title="{{.Name}}: {{.Damage}} damage{{if .Lost}}, {{.Lost}} lost{{end}}"><img src="{{typeIcon .Ship 32}}" alt="{{.Name}}" width="24" height="24" loading="lazy"></span>{{end}}{{with .Rest}}<span class="l-dim">+{{.}}</span>{{end}}</span></td>{{end}}
-      <td class="br-wide"><span class="br-parts" aria-hidden="true">{{if $ship}}<i class="{{geo "w" .Pct}}"></i>{{else}}{{range .Ships}}<i class="{{geo "w" .Pct}}" title="{{.Name}}: {{.Damage}}"></i>{{end}}{{if .Rest}}<i class="{{geo "w" .RestPct}}"></i>{{end}}{{end}}</span></td>
+      {{if not $ship}}<td><span class="br-flown">{{range .Ships}}<span class="br-hull{{if .Lost}} is-lost{{end}}" title="{{.Name}}: {{.Damage}} damage{{if .Lost}}, {{.Lost}} lost{{end}}"><img src="{{typeIcon .Ship 32}}" alt="{{.Name}}" width="24" height="24" loading="lazy"></span>{{end}}{{with .Rest}}<span class="l-dim">+{{.}}</span>{{end}}</span></td>{{end}}
+      <td class="br-wide"><span class="br-parts" aria-hidden="true">{{if $ship}}<i class="{{geo "w" .Pct}}"></i>{{else}}{{range .Ships}}<i class="{{geo "w" .Pct}}" title="{{.Name}}: {{.Damage}}"></i>{{end}}{{if .Rest}}<i class="{{geo "w" .RestPct}}"></i>{{end}}{{end}}</span>{{with .ByShip}}<span class="l-sub br-clip">{{range $i, $s := .}}{{if $i}}, {{end}}{{$s}}{{end}}</span>{{end}}</td>
       <td class="num">{{.Value}}</td>
       <td class="num">{{.Share}}</td>
       <td class="num">{{.Kills}}<span class="narrow-only"> {{if eq .Kills 1}}kill{{else}}kills{{end}}</span></td>
@@ -220,21 +240,28 @@
 </section>
 {{end}}
 
-{{define "br-ships"}}
-<section class="l-panel" id="br-ships" aria-labelledby="br-ships-h">
-  <div class="l-panel-head"><h2 id="br-ships-h">Ships in the battle</h2><p class="l-dim">A ship counts once each time it was flown</p></div>
-  <div class="tw">
+{{/* Counts side by side: hand it "Rows", "Sides", and "What" the rows are. */}}
+{{define "br-comp"}}<div class="tw">
   <table class="br-comp" data-narrow="rows" data-nosort>
-    <thead><tr><th data-col="title">Ship</th><th class="num" data-col="figure">Total</th>{{range .Sides}}<th class="br-s{{.N}}"><span class="br-named"><i class="br-key" aria-hidden="true"></i><span class="br-clip">{{.Name}}</span></span></th>{{end}}</tr></thead>
-    <tbody>{{range .Ships}}
+    <thead><tr><th data-col="title">{{.What}}</th><th class="num" data-col="figure">Total</th>{{range $i, $s := .Sides}}<th class="br-s{{.N}}"><span class="br-named"><i class="br-key" aria-hidden="true"></i><span class="br-clip">{{.Name}}</span>{{with $.Total}}<span class="l-dim">{{battleNum (index . $i)}}</span>{{end}}</span></th>{{end}}</tr></thead>
+    <tbody>{{range .Rows}}
     <tr>
-      <td><span class="br-who"><img src="{{typeRender .Ship 64}}" alt="" width="32" height="32" loading="lazy"><span class="br-clip">{{publicItemLink .Ship .Name}}</span></span></td>
-      <td class="num">{{.Total}}</td>
-      {{range .Sides}}<td class="br-s{{.Side}}">{{if .Count}}<span class="br-tally"><i class="br-key narrow-only" aria-hidden="true"></i><b class="num">{{.Count}}</b>{{template "meter" .Pct}}<span class="neg num">{{if .Lost}}{{.Lost}} lost{{end}}</span></span>{{end}}</td>{{end}}
+      <td>{{if .Ship}}<span class="br-who"><img src="{{typeRender .Ship 64}}" alt="" width="32" height="32" loading="lazy"><span class="br-clip">{{publicItemLink .Ship .Name}}</span></span>{{else}}{{.Name}}{{end}}</td>
+      <td class="num">{{battleNum .Total}}</td>
+      {{range .Sides}}<td class="br-s{{.Side}}">{{if .Count}}<span class="br-tally"><i class="br-key narrow-only" aria-hidden="true"></i><b class="num">{{battleNum .Count}}</b><span class="wide-only">{{template "meter" .Pct}}</span><span class="neg num">{{if .Lost}}{{battleNum .Lost}} lost{{end}}</span></span>{{end}}</td>{{end}}
     </tr>{{end}}
     </tbody>
   </table>
-  </div>
+  </div>{{end}}
+
+{{define "br-ships"}}
+<section class="l-panel" aria-labelledby="br-class-h">
+  <div class="l-panel-head"><h2 id="br-class-h">What each side brought</h2><p class="l-dim">A ship counts once each time it was flown</p></div>
+  {{template "br-comp" .ClassTable}}
+</section>
+<section class="l-panel" id="br-ships" aria-labelledby="br-ships-h">
+  <div class="l-panel-head"><h2 id="br-ships-h">Every ship</h2></div>
+  {{template "br-comp" .ShipTable}}
   {{template "pager" .Nav}}
 </section>
 {{end}}

@@ -5,11 +5,13 @@
 .br-s1 { --side: var(--side-1); }
 .br-s2 { --side: var(--side-2); }
 .br-s3 { --side: var(--side-3); }
-.br-key { flex: none; display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 2px; background: var(--side); }
+.br-key { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 2px; background: var(--side); }
 .br-clip { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .br-named { display: inline-flex; align-items: center; gap: 0.4rem; max-width: 100%; min-width: 0; }
 .br-open { color: var(--warn); }
 .br-more { margin-top: var(--space-3); justify-content: center; }
+
+.br-key:not(.narrow-only), .is-narrow .br-key { display: inline-block; }
 
 /* One bar in parts, a part to a side */
 .br-split { display: flex; gap: 2px; height: 0.5rem; border-radius: 2px; overflow: hidden; background: var(--track); }
@@ -21,8 +23,8 @@
 .br-sys { display: inline-flex; align-items: center; gap: 0.4rem; }
 .br-list .br-against > span { display: inline-flex; align-items: center; gap: 0.3rem; margin-inline-end: 0.75rem; }
 .br-list.is-narrow .br-against { display: block; margin-top: 0.15rem; color: var(--text); font-size: var(--fs-xs); font-weight: 400; line-height: 1.5; }
-.br-list.is-narrow .l-sub { display: inline; margin-inline-start: 0.4em; font-weight: 400; }
-.br-list.is-narrow td:first-child .l-sub { display: none; }
+.br-region { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.br-list.is-narrow .br-region { display: inline; margin-inline-start: 0.4em; font-weight: 400; }
 .br-sides-in { display: flex; flex-direction: column; gap: 0.2rem; margin: 0; padding: 0; list-style: none; }
 .br-sides-in > li { display: flex; align-items: center; gap: 0.4rem; min-width: 0; max-width: 18rem; }
 .br-sides-in > li > img { flex: none; border-radius: 2px; }
@@ -42,27 +44,37 @@
 .br-card-who { display: grid; gap: 0.15rem; min-width: 0; }
 
 /* The head: where and when, what it cost, and who paid */
-.br-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(14rem, 0.8fr) auto; align-items: center; gap: var(--space-3) var(--space-6); }
+.br-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3) var(--space-6); }
 .br-head p { margin: 0; }
 .br-where { display: grid; gap: var(--space-1); min-width: 0; }
 .br-place { font-size: var(--fs-3xl); color: var(--text-bright); }
 .br-when { font-size: var(--fs-sm); }
-.br-when .l-dim { white-space: nowrap; }
+.br-length { white-space: nowrap; }
 .br-figs { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0; }
 .br-figs > div { min-width: 0; }
 .br-figs dt { color: var(--muted); font-size: var(--fs-xs); }
 .br-figs dd { margin: 0; font-family: var(--font-num); font-size: var(--fs-2xl); font-weight: var(--fw-num-strong); font-variant-numeric: tabular-nums; }
 .br-figs dd:not(.pos, .neg) { color: var(--text-bright); }
 .br-head .br-figs dd { font-size: var(--fs-4xl); line-height: 1.1; }
-.br-cost { display: grid; gap: var(--space-1); min-width: 0; }
 .br-legend { display: flex; flex-wrap: wrap; gap: 0.2rem var(--space-3); margin: 0; padding: 0; list-style: none; font-size: var(--fs-xs); }
 .br-legend > li { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; max-width: 100%; }
-.br-legend b { font-variant-numeric: tabular-nums; }
+
+/* Who came out how, a line to a side */
+.br-verdict-w { grid-column: 1 / -1; margin: 0; }
+.br-verdict { margin: 0; }
+.br-verdict .br-wide { width: 22%; }
+.br-verdict .br-key { margin-inline-end: 0.2rem; }
+.br-verdict td:last-child > b { color: var(--text-bright); }
+
+.br-how { color: var(--muted); font-size: var(--fs-sm); }
+.br-how > summary { display: inline-flex; align-items: center; min-height: var(--control-h); cursor: pointer; }
+.br-how > summary:hover { color: var(--text); }
+.br-how > ul { display: grid; gap: var(--space-1); margin: 0; padding-inline-start: 1.2rem; }
 
 /* The views */
-.br-nav { display: flex; align-items: flex-end; gap: var(--space-4); scroll-margin-top: var(--l-top); }
-.br-nav > .l-tabbar { flex: 1 1 auto; }
-.br-find { flex: 0 1 26rem; display: flex; gap: var(--space-2); margin: 0; }
+.br-nav { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-4); scroll-margin-top: var(--l-top); }
+.br-nav > .l-tabbar { flex: 1 0 max-content; max-width: 100%; }
+.br-find { flex: 0 1 26rem; min-width: min(100%, 20rem); display: flex; gap: var(--space-2); margin: 0; }
 .br-find > .searchwrap { flex: 1 1 auto; min-width: 0; }
 
 /* A ship lost, as a card: the edge is the side that did the most damage */
@@ -79,35 +91,39 @@
 .br-loss > img { flex: none; border-radius: var(--r-sm); background: var(--surface-well); }
 .br-loss-what { flex: 1 1 auto; display: grid; min-width: 0; line-height: 1.3; }
 .br-loss-what > b { color: var(--text-bright); }
+.br-loss-what > .br-named { display: flex; font-size: var(--fs-xs); }
+.br-loss-what .br-key { width: 0.5rem; height: 0.5rem; }
 .br-loss-isk { flex: none; color: var(--good); text-align: end; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .br-loss-isk > time { display: block; }
 .br-stack .br-loss > img { width: 40px; height: 40px; }
 
-/* The sides, two across; whoever is on neither runs under both */
+/* The sides beside each other. Three leave each a narrow column, where
+   its table turns into rows. */
 .br-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; scroll-margin-top: var(--l-top); }
 .br-side { min-width: 0; border-top: 3px solid var(--side); scroll-margin-top: var(--l-top); }
-.br-side.br-s3 { grid-column: 1 / -1; }
+.br-sides.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
 .br-side > * + * { margin-top: var(--space-3); }
 .br-side h3 { margin-bottom: 0; }
 .br-side > h3 { margin-top: var(--space-4); }
 .br-side > h3 + * { margin-top: var(--space-2); }
-/* One side at a time: the picked one carries its color */
+/* One side at a time: the picked one is filled with its color, so it is
+   not taken for a second row of views */
 .br-pick { display: none; gap: var(--space-1); border-bottom: 1px solid var(--hairline); }
 .br-pick > a {
   flex: 1 1 0; min-width: 0; display: grid; justify-items: center; align-content: center;
-  min-height: var(--tap); padding: 0.35rem var(--space-2); border-bottom: 3px solid transparent;
+  min-height: var(--tap); padding: 0.35rem var(--space-2); border-radius: var(--r-sm) var(--r-sm) 0 0;
   color: var(--muted); font-size: var(--fs-sm); text-decoration: none;
 }
 .br-pick small { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
-.br-pick > a[aria-current] { border-bottom-color: var(--side); background: var(--row-alt); color: var(--text-bright); }
+.br-pick > a[aria-current] { background: color-mix(in oklab, var(--side) 24%, var(--ground)); color: var(--text-bright); }
 .br-pick > a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.br-side-head { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
-.br-side-head > .l-pic { flex: none; width: 2.75rem; height: 2.75rem; }
+.br-side-head { --l-pic: 2.75rem; display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .br-side-head > h2 { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.br-side > h3 > small { color: var(--muted); font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 400; letter-spacing: normal; text-transform: none; }
 .br-side-head small { color: var(--muted); font-family: var(--font-body); font-size: var(--fs-sm); font-weight: 400; }
 .br-count { flex: none; color: var(--muted); font-size: var(--fs-sm); }
 .br-count > b { color: var(--text-bright); }
-.br-side > .br-figs { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; }
+.br-side > .br-figs small { color: var(--muted); font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 400; }
 
 .br-groups { border-block: 1px solid var(--hairline); }
 .br-groups > summary { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); color: var(--muted); font-size: var(--fs-sm); cursor: pointer; }
@@ -129,14 +145,11 @@
 .br-roster th:nth-child(3) { width: 5.75rem; }
 .br-roster th:nth-child(4) { width: 4.75rem; }
 .br-roster th:nth-child(5) { width: 3.5rem; }
-.br-roster .l-sub { line-height: 1.25; }
 /* A phone's row is three lines: who and what it cost, the ship and its
    damage, the corporation and its kills. */
-.br-roster.is-narrow :is(td:nth-child(2), td:nth-child(4)) .l-sub { display: none; }
 .br-roster.is-narrow .br-final { display: inline; margin-inline-start: 0.3em; }
 /* A picture beside the name must not push the figures down to its foot. */
 .is-narrow td:has(> .br-who) { align-self: start; }
-.is-narrow .br-who .l-sub { font-weight: 400; }
 .br-lost { --row-edge: var(--bad); --row-edge-w: 2px; }
 .br-lost:not(.yours) > td { background: color-mix(in srgb, var(--bad) 7%, transparent); }
 .br-final { color: var(--gold); }
@@ -154,6 +167,14 @@
 .br-rank-who { min-width: 0; line-height: 1.25; }
 .br-rank .num { text-align: end; font-variant-numeric: tabular-nums; }
 .br-rank .l-meter, .br-tally .l-meter { --l-meter-fill: var(--side); }
+
+/* What the battle turned on */
+.br-turns { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.br-turns > li { display: grid; grid-template-columns: 3.5rem minmax(0, 20rem) minmax(0, 1fr); align-items: baseline; gap: var(--space-1) var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--hairline); }
+.br-turns > li:first-child { border-top: 0; }
+.br-turns time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.br-turns b { color: var(--text-bright); font-weight: 400; }
+.br-turns .br-key { align-self: center; }
 
 /* Ships lost over time */
 .br-chart { position: relative; }
@@ -175,28 +196,31 @@
 .br-dot.is-4 { --d: 1.15rem; }
 
 /* Damage and ships */
+.br-limits { margin: 0 0 var(--space-3); }
 .br-wide { width: 34%; }
 .br-parts { display: flex; gap: 2px; height: 0.55rem; background: var(--track); border-radius: 2px; overflow: hidden; }
 .br-parts > i { background: var(--side); }
 .br-parts > i:nth-child(even) { opacity: 0.65; }
 .is-narrow .br-flown { padding-top: 0.35rem; }
 .br-flown { display: inline-flex; align-items: center; gap: 0.25rem; }
-.br-flown > span:not(.l-dim) { position: relative; line-height: 0; }
+.br-flown > .br-hull { position: relative; line-height: 0; }
 .br-flown img { border-radius: 2px; }
 .br-flown .is-lost img { outline: 1px solid var(--bad); outline-offset: 0; }
 .br-comp.is-narrow .br-tally { display: inline-flex; gap: 0.4rem; }
-.br-comp.is-narrow .br-tally > .l-meter { display: none; }
-.br-comp.is-narrow .br-tally > .br-key { display: inline-block; }
 .br-tally { display: grid; grid-template-columns: 2.5rem minmax(3rem, 1fr) 4.5rem; align-items: center; gap: var(--space-2); }
 .br-tally .num { font-variant-numeric: tabular-nums; }
 .br-tally > .neg { font-size: var(--fs-xs); }
 
 @container page (max-width: 68rem) {
-  .br-head { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .br-cost { grid-column: 1 / -1; }
-  .br-share { grid-area: 1 / 3; }
   .br-best { display: flex; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
   .br-best > * { flex: 0 0 15rem; scroll-snap-align: start; }
+}
+/* No room for three sides */
+@container page (max-width: 66rem) {
+  .br-verdict .br-wide { width: 12%; }
+  .br-sides.is-three { grid-template-columns: minmax(0, 1fr); }
+  .br-sides.is-three > .br-pick { display: flex; }
+  .br-sides.is-three > .br-side:not(.is-on) { display: none; }
 }
 /* No room for two sides: one at a time, picked by name */
 @container page (max-width: 56rem) {
@@ -205,11 +229,12 @@
   .br-side:not(.is-on) { display: none; }
 }
 @container page (max-width: 40rem) {
-  .br-nav { flex-wrap: wrap; }
   .br-nav > *, .br-find { flex: 1 1 100%; min-width: 0; }
   .br-head { grid-template-columns: minmax(0, 1fr) auto; }
   .br-share { grid-area: 1 / 2; align-self: start; }
   .br-head .br-figs { grid-column: 1 / -1; justify-content: space-between; }
   .br-head .br-figs dd { font-size: var(--fs-2xl); }
-  .br-side > .br-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .br-side > .br-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .br-turns > li { grid-template-columns: 3.5rem minmax(0, 1fr); }
+  .br-turns > li > :last-child { grid-column: 2; }
 }

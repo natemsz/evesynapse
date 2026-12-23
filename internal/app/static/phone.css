@@ -45,6 +45,12 @@
     font-size: inherit;
   }
 
+  /* A pin the size of a letter takes taps from the space around it,
+     but not from the name before it. */
+  .map-jump { position: relative; }
+  .map-jump::after { content: ""; position: absolute; inset: -1rem -1rem -1rem -0.2rem; }
+  .l-pager-btn { min-width: var(--tap); }
+
   /* No double-tap-zoom wait on controls; a tap is a tap. */
   a, button, summary, label, select, input, .btn { touch-action: manipulation; }
 
@@ -147,6 +153,8 @@
     scrollbar-width: none;
     margin-left: -0.7rem; margin-right: -0.7rem;
     padding: 0.1rem 1.5rem 0.2rem 0.7rem;
+    /* or snapping scrolls the first piece to the screen's edge */
+    scroll-padding-left: 0.7rem;
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
     mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
     align-items: center; gap: 0.4rem; white-space: nowrap;

@@ -241,6 +241,12 @@ func (app *Application) battleShipRank(ship int64) int {
 	return battle.Rank(t.GroupID, g.CategoryID)
 }
 
+func (app *Application) battleShipClass(ship int64) (name string, order int) {
+	t, _ := app.sdeType(ship)
+	g, _ := app.sdeGroup(t.GroupID)
+	return battle.Class(t.GroupID, g.CategoryID)
+}
+
 // builtBattle is a battle about to be stored.
 type builtBattle struct {
 	report  *battle.Report

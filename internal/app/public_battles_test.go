@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -167,5 +170,49 @@ func TestBattlesLeaveOutPrivateKills(t *testing.T) {
 	b, err := q.GetBattle(ctx, battleOf(t, q, 1))
 	if err != nil || b.Kills != 7 || battleOf(t, q, 9) != 0 {
 		t.Errorf("the report has %d kills, the private one in report %d, %v", b.Kills, battleOf(t, q, 9), err)
+	}
+}
+
+// TestBattlePagesOpenSignedOut: every view of a report, the lists, and
+// the pages that lead to one render for anyone, and the address of a
+// report that joined another leads to the one that stayed.
+func TestBattlePagesOpenSignedOut(t *testing.T) {
+	app, conn, q := buildCorpTestApp(t, nil)
+	ctx := context.Background()
+	for _, stmt := range []string{
+		`INSERT INTO sde_regions (region_id, name) VALUES (10000002, 'The Forge')`,
+		`INSERT INTO sde_systems (system_id, name, region_id, security) VALUES (30000142, 'Jita', 10000002, 0.946)`,
+	} {
+		if _, err := conn.Exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	aFight(t, app, 1, 1, time.Now().UTC().Add(-3*time.Hour).Truncate(time.Second))
+	app.refreshBattles(ctx, time.Now().UTC().Add(10*time.Minute))
+	id := battleOf(t, q, 1)
+	if err := q.MoveBattle(ctx, db.MoveBattleParams{OldID: id + 1000, BattleID: id}); err != nil {
+		t.Fatal(err)
+	}
+	get := func(path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		app.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		return rec
+	}
+	report := battlePath(id)
+	for _, view := range []string{"", "?tab=summary", "?tab=timeline", "?tab=damage", "?tab=damage&by=ship", "?tab=damage&by=alliance&side=2", "?tab=ships", "?q=nobody"} {
+		if rec := get(report + view); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Battle in Jita") {
+			t.Errorf("%s: %d", report+view, rec.Code)
+		}
+	}
+	for _, page := range []string{
+		"/intel/battles/", "/intel/battles/?system=30000142", "/intel/battles/?region=10000002", "/intel/battles/?alliance=99000001",
+		"/intel/kills/", "/intel/kills/?corporation=98000001", "/intel/kill/1/", "/system/?system=30000142", "/region/?region=10000002", "/map/system.json?system=30000142",
+	} {
+		if rec := get(page); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), report) {
+			t.Errorf("%s: %d, and it leads to the report: %v", page, rec.Code, strings.Contains(rec.Body.String(), report))
+		}
+	}
+	if rec := get(battlePath(id+1000) + "?tab=ships"); rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != report+"?tab=ships" {
+		t.Errorf("a joined report's address: %d to %q, want %s", rec.Code, rec.Header().Get("Location"), report+"?tab=ships")
 	}
 }

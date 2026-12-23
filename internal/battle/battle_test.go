@@ -1,6 +1,7 @@
 package battle
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -222,5 +223,40 @@ func TestRankPutsCapitalsBeforeFrigates(t *testing.T) {
 	titan, frigate, structure, depot := Rank(30, 6), Rank(25, 6), Rank(1657, 65), Rank(1246, 22)
 	if !(structure < titan && titan < frigate && frigate < depot) {
 		t.Errorf("order: structure %d, titan %d, frigate %d, depot %d", structure, titan, frigate, depot)
+	}
+}
+
+func TestMomentsTellHowTheFightWent(t *testing.T) {
+	// Side 0 takes the lead on its second kill, the 30 minute mark opens
+	// the dearest ten minutes, and side 0 stops dying at minute 12.
+	r := &Report{Sides: make([]Side, 2), Pilots: []Entry{{Character: 1, Side: 0}, {Character: 2, Side: 1}}}
+	for _, l := range []struct {
+		minute, pilot int
+		value         float64
+	}{{0, 0, 5}, {2, 1, 4}, {4, 1, 4}, {12, 0, 1}, {30, 1, 50}, {38, 1, 60}, {41, 1, 1}} {
+		r.Losses = append(r.Losses, Loss{At: l.minute * 60, Pilot: l.pilot, Ship: 600, Value: l.value, By: 1 - l.pilot})
+	}
+	want := []Moment{
+		{Kind: FirstCapital, At: 0, Side: 0, Value: 5},
+		{Kind: TookLead, At: 4 * 60, Side: 0, Value: 119},
+		{Kind: Pause, At: 12 * 60, Long: 18 * 60},
+		{Kind: LastLoss, At: 12 * 60, Side: 0},
+		{Kind: Heaviest, At: 30 * 60, Ships: 2, Value: 110},
+	}
+	if got := r.Moments(func(int64) int { return 1 }); !slices.Equal(got, want) {
+		t.Errorf("moments are\n%+v, want\n%+v", got, want)
+	}
+}
+
+func TestStayingCountsWhoCameBack(t *testing.T) {
+	// One pilot loses two ships and is seen again after 3 and 5 minutes,
+	// one swaps ships without a loss, one never returns.
+	r := &Report{Sides: make([]Side, 2), Pilots: []Entry{
+		{Character: 1, Hulls: []Hull{{Ship: 600, Last: 60, Loss: 1}, {Ship: capsule, First: 61, Last: 61, Loss: 2}, {Ship: 601, First: 240, Last: 300, Loss: 3}, {Ship: 602, First: 600, Last: 700}}},
+		{Character: 2, Hulls: []Hull{{Ship: 600, Last: 100}, {Ship: 601, First: 200, Last: 300}}},
+		{Character: 3, Hulls: []Hull{{Ship: 600, Last: 400, Loss: 4}}},
+	}, Losses: []Loss{{At: 60}, {At: 400, Pilot: 2}}}
+	if got, want := r.Staying(0), (Staying{Ships: 6, Reshipped: 1, Back: 300, LastLoss: 400}); got != want {
+		t.Errorf("staying is %+v, want %+v", got, want)
 	}
 }

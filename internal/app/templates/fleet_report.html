@@ -9,7 +9,7 @@
 <div class="l-head">
   <h2 class="l-head-title">{{.Title}}</h2>
   <p class="l-head-sum">Fleet report for {{.Owner}}. Kills and losses come from killmails; damage and repairs come from the game logs pilots add.{{with .Own}} Your own log of this battle: {{range $i, $f := .}}{{if $i}}, {{end}}<a href="{{$f.Href}}">{{$f.Title}}'s fight analysis</a>{{end}}.{{end}}</p>
-  {{with .Public}}<div class="l-head-act"><a class="btn btn-quiet" href="{{.Link}}">Public battle report</a><button type="button" class="btn" data-share-card="{{.ID}}" aria-haspopup="dialog">Share public report</button></div>{{template "sharecard" .}}{{end}}
+  {{with .Public}}<div class="l-head-act"><a class="btn btn-quiet" href="{{.Link}}">Public battle report</a><a class="btn" href="{{.Image}}" data-share-card="{{.ID}}" aria-haspopup="dialog">Share public report</a></div>{{template "sharecard" .}}{{end}}
 </div>
 {{if not .Battle}}{{template "fleet-logs" .}}{{end}}
 

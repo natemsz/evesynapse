@@ -66,6 +66,7 @@ type brSide struct {
 	Logo   string
 	Third  bool   // it fought both of the others
 	More   int    // groups besides the one that names it
+	Others int64  // More, for a figure
 	On     bool   // the side to show where there is room for one
 	Pick   string // the address that shows it there
 	Pilots int64
@@ -90,6 +91,19 @@ type brSide struct {
 	TopKills   []brLoss
 	TopShips   []brBar
 	TopDealers []brBar
+	Stay       []brFact
+}
+
+// brFact is a figure with its name.
+type brFact struct{ Label, Value, Sub string }
+
+// brTurn is one moment the battle turned on.
+type brTurn struct {
+	At   string
+	Side int
+	What string
+	Text string
+	Href string // the killmail it is about
 }
 
 type brGroup struct {
@@ -200,13 +214,23 @@ type brTick struct {
 type brShipRow struct {
 	Ship  int64
 	Name  string
-	Total int
+	Total int64
 	Sides []brShipSide
+	order int // of its kind among the others
+}
+
+// brShipTable counts ships, or kinds of ship, side by side.
+type brShipTable struct {
+	What  string
+	Sides []*brSide
+	Total []int64 // of each side, over the whole list; nil when the rows are a page of it
+	Rows  []brShipRow
 }
 
 type brShipSide struct {
-	Side, Count, Lost int
-	Pct               float64
+	Side        int
+	Count, Lost int64
+	Pct         float64
 }
 
 // battleReportView is one battle's page.
@@ -240,6 +264,7 @@ type battleReportView struct {
 	Q    string
 	Best []brLoss // the kills that cost the most
 
+	Turns  []brTurn
 	Chart  *brChart
 	Order  []brTab
 	Losses []brLoss
@@ -248,18 +273,20 @@ type battleReportView struct {
 	By     []brTab
 	Only   []brTab
 	Damage struct {
-		Total, Pilots, Ships, Again string
-		What                        string
-		Rows                        []brDamage
+		Total, Pilots, Ships string
+		What                 string
+		Rows                 []brDamage
 	}
 
-	Ships []brShipRow
+	ClassTable brShipTable
+	ShipTable  brShipTable
 }
 
 type brDamage struct {
 	Rank int
 	brBar
 	Ships   []brCount // the four that did the most, and the bar's parts
+	ByShip  []string  // the first three of them with their damage, when there is more than one
 	Rest    int
 	RestPct float64
 	Share   string
@@ -361,14 +388,12 @@ func publicBattleCard(v *battleReportView, built time.Time) cardJob {
 		{Label: "SHIPS LOST", Value: card.Figure(esi.FormatInt(v.Lost))},
 		{Label: "ISK DESTROYED", Value: card.Figure(v.Value)},
 	}
-	most := v.Sides[0]
+	sides := make([]string, len(v.Sides))
 	for i, s := range v.Sides {
-		c.Bars = append(c.Bars, card.Bar{Label: s.Name, Count: s.Value, Frac: s.Share / 100, Color: card.Sides[i]})
-		if s.Share > most.Share {
-			most = s
-		}
+		c.Bars = append(c.Bars, card.Bar{Label: s.Name, Count: s.Value + " lost", Frac: s.Share / 100, Color: card.Sides[i]})
+		sides[i] = fmt.Sprintf("%s %d%%", s.Name, s.Efficiency)
 	}
-	c.Detail = &card.Detail{Label: "LOST THE MOST", Text: most.Name + ", " + most.Value + " ISK"}
+	c.Detail = &card.Detail{Label: "ISK EFFICIENCY", Text: strings.Join(sides, ", ")}
 	return cardJob{key: "public-battle:" + strconv.FormatInt(v.ID, 10), version: cardVersion(built.UTC().Format(time.RFC3339), "", c), card: c, maxAge: time.Hour}
 }
 
@@ -406,10 +431,10 @@ func newBattleView(n battleNames, b db.Battle, r *battle.Report) *battleReportVi
 	v.System.RegID, v.System.Region = b.RegionID, n.region(b.RegionID)
 	for i, s := range r.Sides {
 		side := &brSide{N: i + 1, Pilots: int64(s.Pilots), Lost: int64(s.Lost), Value: iskCompact(s.Value), Destroyed: iskCompact(s.Destroyed),
-			Damage: esi.FormatInt(s.Damage), Share: percent(s.Value, b.Value), Efficiency: int(math.Round(percent(s.Destroyed, s.Destroyed+s.Value)))}
+			Damage: battleDamage(s.Damage), Share: percent(s.Value, b.Value), Efficiency: int(math.Round(percent(s.Destroyed, s.Destroyed+s.Value)))}
 		lead := n.group(s.Groups[0].Group, 64)
 		side.Name, side.Href, side.Logo, side.More = lead.Name, lead.Href, lead.Img, len(s.Groups)-1
-		side.Third = s.Both
+		side.Third, side.Others = s.Both, int64(side.More)
 		v.Sides = append(v.Sides, side)
 	}
 	return v
@@ -754,12 +779,68 @@ func (x *battlePage) summary() {
 			s.TopDealers = append(s.TopDealers, brBar{brParty: x.who(p), Ship: ship.Ship, Side: s.N, Sub: x.names.typeName(ship.Ship),
 				Value: battleDamage(p.Damage), Pct: percent(float64(p.Damage), float64(dealers[0].Damage))})
 		}
+		s.Stay = x.staying(i)
 	}
+}
+
+// staying is how one side kept itself in the fight.
+func (x *battlePage) staying(side int) []brFact {
+	st, pilots := x.report.Staying(side), float64(max(x.view.Sides[side].Pilots, 1))
+	died := 0
+	for _, p := range x.report.Pilots {
+		if p.Side == side && p.Character > 0 && slices.ContainsFunc(p.Hulls, func(h battle.Hull) bool { return h.Loss > 0 }) {
+			died++
+		}
+	}
+	out := []brFact{
+		{"Pilots who lost a ship", esi.FormatInt(int64(died)), fmt.Sprintf("%.0f%% of the side", percent(float64(died), pilots))},
+		{"Pilots who reshipped", esi.FormatInt(int64(st.Reshipped)), fmt.Sprintf("%.0f%% of the side", percent(float64(st.Reshipped), pilots))},
+		{"Ships per pilot", fmt.Sprintf("%.1f", float64(st.Ships)/pilots), ""},
+	}
+	if st.Reshipped > 0 {
+		out = append(out, brFact{"Back on a killmail after", battleTook(time.Duration(st.Back) * time.Second), "half were faster"})
+	}
+	if st.LastLoss >= 0 {
+		out = append(out, brFact{"Last ship lost", x.clock(st.LastLoss), "EVE"})
+	}
+	return out
+}
+
+// clock is the EVE time a number of seconds into the battle.
+func (x *battlePage) clock(at int) string {
+	return x.report.Start.Add(time.Duration(at) * time.Second).UTC().Format("15:04")
+}
+
+// turns writes out the moments the battle turned on.
+func (x *battlePage) turns() []brTurn {
+	moments := x.report.Moments(x.app.battleShipRank)
+	out := make([]brTurn, 0, len(moments))
+	for _, m := range moments {
+		t := brTurn{At: x.clock(m.At), Side: m.Side + 1}
+		switch m.Kind {
+		case battle.TookLead:
+			t.What, t.Text = "Took the lead in ISK destroyed and kept it", x.view.Sides[m.Side].Name
+			if m.At == x.report.Losses[0].At {
+				t.What = "Led in ISK destroyed from the first kill"
+			}
+		case battle.FirstCapital:
+			l := x.loss(x.report.Losses[m.Loss])
+			t.What, t.Text, t.Href = "First capital lost", fmt.Sprintf("%s, %s, %s ISK", l.ShipName, l.Pilot.Name, l.Value), fmt.Sprintf("/intel/kill/%d/", l.ID)
+		case battle.Heaviest:
+			t.Side, t.What, t.Text = 0, "The ten heaviest minutes start", fmt.Sprintf("%s ISK in %s ships", iskCompact(m.Value), battleNum(int64(m.Ships)))
+		case battle.Pause:
+			t.Side, t.What, t.Text = 0, "The longest pause starts", battleTook(time.Duration(m.Long)*time.Second)+" without a loss"
+		case battle.LastLoss:
+			t.What, t.Text = "Lost its last ship", x.view.Sides[m.Side].Name
+		}
+		out = append(out, t)
+	}
+	return out
 }
 
 func (x *battlePage) timeline() {
 	v, r := x.view, x.report
-	v.Chart = x.chart()
+	v.Turns, v.Chart = x.turns(), x.chart()
 	heavy := x.query.Get("order") != "time"
 	v.Order = []brTab{{Label: "Heaviest first", Href: x.href("order", ""), On: heavy}, {Label: "As they fell", Href: x.href("order", "time"), On: !heavy}}
 	list := r.Losses
@@ -889,18 +970,14 @@ func (x *battlePage) damage() {
 	}
 	index := map[[2]int64]*line{}
 	var lines []*line
-	total, all := int64(0), int64(0)
-	dealt, again := 0, 0
+	total, all, dealt := int64(0), int64(0), 0
 	kinds := map[int64]bool{}
 	for _, p := range r.Pilots {
-		flown := 0
 		for _, h := range p.Hulls {
 			if !battle.IsCapsule(h.Ship) {
 				kinds[h.Ship] = true
-				flown++
 			}
 		}
-		again += max(flown-1, 0)
 		all += p.Damage
 		if p.Damage > 0 {
 			dealt++
@@ -950,7 +1027,7 @@ func (x *battlePage) damage() {
 		}
 	}
 	v.Damage.Total, v.Damage.Pilots, v.Damage.What = battleDamage(all), esi.FormatInt(int64(dealt)), what
-	v.Damage.Ships, v.Damage.Again = strconv.Itoa(len(kinds)), esi.FormatInt(int64(again))
+	v.Damage.Ships = strconv.Itoa(len(kinds))
 	slices.SortStableFunc(lines, func(a, b *line) int { return cmp.Compare(b.damage, a.damage) })
 	lo, hi, nav := x.window("page", "br-damage", len(lines))
 	v.Nav = nav
@@ -977,6 +1054,11 @@ func (x *battlePage) damage() {
 			d.Ships = append(d.Ships, *s)
 		}
 		slices.SortFunc(d.Ships, func(a, b brCount) int { return cmp.Or(cmp.Compare(b.damage, a.damage), cmp.Compare(a.Ship, b.Ship)) })
+		if len(d.Ships) > 1 && by != "ship" {
+			for _, s := range d.Ships[:min(len(d.Ships), 3)] {
+				d.ByShip = append(d.ByShip, s.Name+" "+s.Damage)
+			}
+		}
 		if len(d.Ships) > 4 {
 			rest := 0.0
 			for _, s := range d.Ships[4:] {
@@ -1006,21 +1088,72 @@ func (x *battlePage) ships() {
 		}
 	}
 	x.biggestFirst(all)
-	most := 0
-	for _, cs := range sides {
-		for _, c := range cs {
-			most = max(most, c.Count)
+	kinds := x.classes(all, sides)
+	total := make([]int64, len(x.view.Sides))
+	for _, r := range kinds {
+		for i, s := range r.Sides {
+			total[i] += s.Count
 		}
 	}
+	x.view.ClassTable = brShipTable{"Kind", x.view.Sides, total, kinds}
 	lo, hi, nav := x.window("page", "br-ships", len(all))
 	x.view.Nav = nav
-	for _, c := range all[lo:hi] {
-		row := brShipRow{Ship: c.Ship, Name: c.Name, Total: c.Count}
-		for i, s := range sides[c.Ship] {
-			row.Sides = append(row.Sides, brShipSide{Side: i + 1, Count: s.Count, Lost: s.Lost, Pct: percent(float64(s.Count), float64(most))})
-		}
-		x.view.Ships = append(x.view.Ships, row)
+	rows := make([]brShipRow, len(all))
+	for i, c := range all {
+		rows[i] = shipRow(c, sides[c.Ship])
 	}
+	scaleRows(rows)
+	x.view.ShipTable = brShipTable{What: "Ship", Sides: x.view.Sides, Rows: rows[lo:hi]}
+}
+
+func shipRow(c brCount, sides []brCount) brShipRow {
+	row := brShipRow{Ship: c.Ship, Name: c.Name, Total: int64(c.Count)}
+	for i, s := range sides {
+		row.Sides = append(row.Sides, brShipSide{Side: i + 1, Count: int64(s.Count), Lost: int64(s.Lost)})
+	}
+	return row
+}
+
+// scaleRows gives each count its bar, the longest one full.
+func scaleRows(rows []brShipRow) {
+	most := int64(0)
+	for _, r := range rows {
+		for _, s := range r.Sides {
+			most = max(most, s.Count)
+		}
+	}
+	for _, r := range rows {
+		for i := range r.Sides {
+			r.Sides[i].Pct = percent(float64(r.Sides[i].Count), float64(most))
+		}
+	}
+}
+
+// classes adds the ships up by kind, the biggest first. Pods are left out: they are not something a side brought.
+func (x *battlePage) classes(ships []brCount, sides map[int64][]brCount) []brShipRow {
+	at := map[string]int{}
+	var rows []brShipRow
+	for _, c := range ships {
+		if battle.IsCapsule(c.Ship) {
+			continue
+		}
+		class, order := x.app.battleShipClass(c.Ship)
+		i, ok := at[class]
+		if !ok {
+			i = len(rows)
+			at[class] = i
+			rows = append(rows, shipRow(brCount{Name: class}, make([]brCount, len(x.report.Sides))))
+			rows[i].order = order
+		}
+		rows[i].Total += int64(c.Count)
+		for j, s := range sides[c.Ship] {
+			rows[i].Sides[j].Count += int64(s.Count)
+			rows[i].Sides[j].Lost += int64(s.Lost)
+		}
+	}
+	slices.SortFunc(rows, func(a, b brShipRow) int { return a.order - b.order })
+	scaleRows(rows)
+	return rows
 }
 
 // --- lists of battles ---
@@ -1126,6 +1259,7 @@ func (app *Application) battlesOf(ctx context.Context, names *killNames, kind st
 // (battletable.html, battle-strip).
 type battleStripView struct {
 	Title string
+	Here  bool   // every battle is in the page's own system
 	All   string // the full list, "" when there is nothing more to see
 	Rows  []battleLine
 }
@@ -1148,6 +1282,7 @@ func (app *Application) battleStrip(ctx context.Context, names *killNames, kind 
 			v.Rows = append(v.Rows, n.line(r.ID, r.SystemID, r.RegionID, r.StartedAt, r.EndedAt, r.Kills, r.Pilots, r.Value, r.Settled, r.Sides))
 		}
 	case "system", "region", "character", "corporation", "alliance":
+		v.Here = kind == "system"
 		v.Rows = app.battlesOf(ctx, names, kind, id, battleStripCards)
 		v.All += "?" + kind + "=" + strconv.FormatInt(id, 10)
 		if len(v.Rows) < battleStripCards {

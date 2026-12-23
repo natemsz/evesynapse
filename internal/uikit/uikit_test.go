@@ -127,6 +127,61 @@ func TestTemplatesUseOnlyKnownForms(t *testing.T) {
 	}
 }
 
+var (
+	rowsHead = regexp.MustCompile(`(?s)<table[^>]*data-narrow="rows"[^>]*>.*?<thead><tr[^>]*>(.*?)</tr>`)
+	headCell = regexp.MustCompile(`<th([^>]*)>`)
+	numClass = regexp.MustCompile(`class="[^"]*\bnum\b`)
+)
+
+// TestRowsHaveAPlaceForEveryColumn fails a data-narrow="rows" table with
+// more columns than the form has places for: on a phone the ones left
+// over print on top of each other.
+func TestRowsHaveAPlaceForEveryColumn(t *testing.T) {
+	checked := 0
+	err := filepath.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Ext(path) != ".html" {
+			return err
+		}
+		body, err := os.ReadFile(path) // #nosec G304 -- walks this repository's own templates
+		if err != nil {
+			return err
+		}
+		for _, table := range rowsHead.FindAllStringSubmatch(string(body), -1) {
+			checked++
+			n := map[string]int{}
+			for _, th := range headCell.FindAllStringSubmatch(table[1], -1) {
+				switch col := narrowWord.FindStringSubmatch(th[1]); {
+				case col != nil:
+					n[col[2]]++
+				case numClass.MatchString(th[1]):
+					n["num"]++
+				default:
+					n["text"]++
+				}
+			}
+			for _, place := range []struct {
+				kind string
+				most int
+				says string
+			}{{"title", 1, "one title"}, {"figure", 2, "two figures"}, {"text", 2, "two text columns"}, {"num", 2, "two .num columns"}} {
+				if n[place.kind] > place.most {
+					t.Errorf("%s: a data-narrow=\"rows\" table has %d %s columns and the form has room for %s. Mark the ones a phone can do without data-col=\"extra\"", path, n[place.kind], place.kind, place.says)
+				}
+			}
+			if n["title"] == 0 {
+				t.Errorf("%s: a data-narrow=\"rows\" table marks no column data-col=\"title\"", path)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if checked < 5 {
+		t.Fatalf("only %d tables were found", checked)
+	}
+}
+
 func readSheet(t *testing.T, path string) string {
 	t.Helper()
 	body, err := os.ReadFile(path) // #nosec G304 -- a fixed file of this repository

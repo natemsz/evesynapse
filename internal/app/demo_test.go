@@ -865,7 +865,7 @@ func TestDemoProfitCoherence(t *testing.T) {
 	}
 }
 
-// The demo's battle reports: the seed files fabricated game
+// The demo's fight analyses: the seed files fabricated game
 // logs through the real parser and ingest, so the demo account
 // holds three reports whose matched kills are the killmails
 // the seed planted, and reseeding neither drops nor
@@ -945,7 +945,7 @@ func TestDemoSeedBattleReports(t *testing.T) {
 			t.Fatalf("%s: list battle fights: %v", stage, err)
 		}
 		if len(fights) != 3 {
-			t.Fatalf("%s: %d battle reports, want 3", stage, len(fights))
+			t.Fatalf("%s: %d fight analyses, want 3", stage, len(fights))
 		}
 		matched := map[int64]string{}
 		var parties, weapons, tackles int
@@ -981,7 +981,7 @@ func TestDemoSeedBattleReports(t *testing.T) {
 		}
 		for _, id := range demoBattleMailIDs {
 			if _, ok := matched[id]; !ok {
-				t.Errorf("%s: killmail %d is matched to no battle report", stage, id)
+				t.Errorf("%s: killmail %d is matched to no fight analysis", stage, id)
 			}
 		}
 		if got := matched[demoBattleLossMail]; got != "loss" {

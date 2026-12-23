@@ -65,7 +65,7 @@
 <section class="l-panel" aria-labelledby="fl-totals-title">
   <div class="l-panel-head">
     <h2 id="fl-totals-title">Fleet totals</h2>
-    {{if .ReportURL}}<a class="btn btn-quiet" href="{{.ReportURL}}">Open the battle report</a>{{end}}
+    {{if .ReportURL}}<a class="btn btn-quiet" href="{{.ReportURL}}">Open the fleet report</a>{{end}}
   </div>
   {{with .Totals}}
   <div class="l-tiles">
@@ -224,7 +224,7 @@
   {{if and .ReportURL (or .Live .Over) .LogPilots}}
   <section class="l-panel fl-next fl-logs-cta" aria-labelledby="fl-logcta-title">
     <h2 id="fl-logcta-title">Battle logs</h2>
-    <p>{{if .Over}}Flew in this fleet? Add{{else}}After the fight, add{{end}} your game log so your damage and repairs count in the battle report. Axon sends logs by itself. Without Axon, upload the log file on the Report tab.</p>
+    <p>{{if .Over}}Flew in this fleet? Add{{else}}After the fight, add{{end}} your game log so your damage and repairs count in the fleet report. Axon sends logs by itself. Without Axon, upload the log file on the Report tab.</p>
     <ul class="fl-logs-who">{{range .LogPilots}}<li>{{.Name}}: {{if .On}}logs count in the report{{else}}no logs added{{end}}</li>{{end}}</ul>
     <a class="btn" href="{{.ReportURL}}#fl-logs-title">Add a battle log</a>
   </section>

@@ -1,6 +1,6 @@
 package app
 
-// Battle reports for the demo account (demo_seed.go has the
+// Fight analysis for the demo account (demo_seed.go has the
 // seed itself). The seed plants Sable Iversen's killmails as
 // data; this step gives three of those fights their other half:
 // a game log each, fabricated from the mails themselves, read
@@ -29,7 +29,7 @@ import (
 	"evesynapse/internal/gamelog"
 )
 
-// The killmails the demo's battle reports are built from: the
+// The killmails the demo's fight analyses are built from: the
 // two writePilotOneKillmails has always planted, and the gang
 // fight's three.
 const (
@@ -68,7 +68,7 @@ var demoLogWeapons = map[string]string{
 // best saved for a killing shot.
 var demoQualities = []string{"Hits", "Penetrates", "Hits", "Smashes", "Hits", "Grazes", "Glances off", "Hits"}
 
-// writePilotOneBattles files the demo's battle reports. It
+// writePilotOneBattles files the demo's fight analyses. It
 // runs after writePilotOneKillmails, whose details it reads
 // back: the story a log tells is the mails' own, never a
 // second telling that could drift from them.
@@ -76,7 +76,7 @@ func (s *demoSeed) writePilotOneBattles(ctx context.Context) error {
 	q := s.app.queries
 	rows, err := q.ListKillmailDetailsByCharacter(ctx, demoCharacterID)
 	if err != nil {
-		return fmt.Errorf("demo seed: list killmail details for the battle reports: %w", err)
+		return fmt.Errorf("demo seed: list killmail details for the fight analyses: %w", err)
 	}
 	// Correlation joins a fight to the shared kills table. A
 	// real pilot's details reach it through the worker's
@@ -85,11 +85,11 @@ func (s *demoSeed) writePilotOneBattles(ctx context.Context) error {
 	mails := map[int64]esi.Killmail{}
 	for _, r := range rows {
 		if _, err := s.app.ingestKill(ctx, json.RawMessage(r.Payload), r.Hash, nil, "esi", false, false); err != nil {
-			return fmt.Errorf("demo seed: merge killmail %d for the battle reports: %w", r.KillmailID, err)
+			return fmt.Errorf("demo seed: merge killmail %d for the fight analyses: %w", r.KillmailID, err)
 		}
 		var km esi.Killmail
 		if err := json.Unmarshal([]byte(r.Payload), &km); err != nil {
-			return fmt.Errorf("demo seed: decode killmail %d for the battle reports: %w", r.KillmailID, err)
+			return fmt.Errorf("demo seed: decode killmail %d for the fight analyses: %w", r.KillmailID, err)
 		}
 		mails[km.KillmailID] = km
 	}

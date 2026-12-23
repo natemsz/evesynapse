@@ -127,7 +127,7 @@ type fleetReportView struct {
 	UploadAction string
 	LogMB        int
 	ViewerChars  map[int64]bool
-	// Own are the viewer's own battle reports that went into the shown
+	// Own are the viewer's own fight analyses that went into the shown
 	// battle; UserID is the account they belong to.
 	Own    []fleetFightLink
 	UserID int64
@@ -158,8 +158,8 @@ func (app *Application) handleFleetReport(w http.ResponseWriter, r *http.Request
 	w.Header().Set("X-Robots-Tag", "noindex")
 	view := &fleetReportView{
 		ID: op.ID, Title: op.Title, Owner: app.ownerName(ctx, opOwner(op)), Path: fleetReportPath(op.ID),
-		Closed: opEnd(op).Add(opCaptureTail).Before(now), UploadHref: "/intel/battles/", Demo: isDemoFleet(op),
-		UploadAction: "/intel/battles/upload?fleet=" + strconv.FormatInt(op.ID, 10), LogMB: gamelog.MaxText >> 20,
+		Closed: opEnd(op).Add(opCaptureTail).Before(now), UploadHref: "/intel/fights/", Demo: isDemoFleet(op),
+		UploadAction: "/intel/fights/upload?fleet=" + strconv.FormatInt(op.ID, 10), LogMB: gamelog.MaxText >> 20,
 		ViewerChars: make(map[int64]bool, len(v.Characters)), UserID: v.UserID,
 	}
 	for _, c := range v.Characters {
@@ -305,7 +305,7 @@ func (app *Application) fillFleetBattle(ctx context.Context, view *fleetReportVi
 			logging.Errorf("fleets: own fights of battle %d: %v", shown.ID, err)
 		}
 		for _, f := range own {
-			view.Own = append(view.Own, fleetFightLink{Href: fmt.Sprintf("/intel/battle/%d/", f.ID), Title: f.Listener})
+			view.Own = append(view.Own, fleetFightLink{Href: fmt.Sprintf("/intel/fight/%d/", f.ID), Title: f.Listener})
 		}
 	}
 

@@ -745,7 +745,7 @@ type ListFleetBattlesOfFightsRow struct {
 }
 
 // The fleet battle each of an account's fights went into, for the links
-// from Battle Reports. Only fleets one of the account's characters flew,
+// from Fight Analysis. Only fleets one of the account's characters flew,
 // whose reports it can open.
 func (q *Queries) ListFleetBattlesOfFights(ctx context.Context, arg ListFleetBattlesOfFightsParams) ([]ListFleetBattlesOfFightsRow, error) {
 	rows, err := q.db.Query(ctx, listFleetBattlesOfFights, arg.FightIds, arg.CharacterIds)
@@ -1376,7 +1376,7 @@ type ListOwnFightsOfFleetBattleRow struct {
 	Listener    string `json:"listener"`
 }
 
-// The account's own battle reports that went into one fleet battle.
+// The account's own fight analyses that went into one fleet battle.
 func (q *Queries) ListOwnFightsOfFleetBattle(ctx context.Context, arg ListOwnFightsOfFleetBattleParams) ([]ListOwnFightsOfFleetBattleRow, error) {
 	rows, err := q.db.Query(ctx, listOwnFightsOfFleetBattle, arg.FleetBattleID, arg.UserID)
 	if err != nil {

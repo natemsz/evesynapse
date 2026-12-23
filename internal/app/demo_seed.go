@@ -374,7 +374,7 @@ func (s *demoSeed) wipe(ctx context.Context) error {
 		func() error { return q.DeleteDemoDoctrines(ctx, demoCorpID) },
 		func() error { return q.DeleteDemoOps(ctx, demoCorpID) },
 		func() error { return q.DeleteDemoOrgGroups(ctx, demoCorpID) },
-		// The battle reports and the shared kill rows their
+		// The fight analyses and the shared kill rows their
 		// fights join to (demo_battles.go): the reports' times
 		// move with every seed, and a stored kill keeps its
 		// first copy, so both go for the battles step to file
@@ -1648,7 +1648,7 @@ func (s *demoSeed) writePilotOneKillmails(ctx context.Context) error {
 			}},
 		// One Tama gang fight three days back, the corp against
 		// the Kedama Watch: three kills inside six minutes. The
-		// battle reports step (demo_battles.go) writes the game
+		// fight analyses step (demo_battles.go) writes the game
 		// log these mails are the other half of.
 		{2900007011, "", 3*day - 100*time.Second, s.tamaSystemID,
 			esi.KillmailVictim{CharacterID: demoCharRhen, CorporationID: demoCorpWatchID, ShipTypeID: t("Merlin"), DamageTaken: 5310, Items: []esi.KillmailVictimItem{

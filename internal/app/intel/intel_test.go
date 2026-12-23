@@ -57,7 +57,7 @@ func TestFactionDisplay(t *testing.T) {
 
 // TestModuleDeclaration: the module declares all five things (empty
 // lists written out), needs no scope, and registers its three pages;
-// its menu also leads with the core killboard and battle reports, then
+// its menu also leads with the core killboard and fight analyses, then
 // scans and channels, then the workbench, the territory pages and
 // the core sovereignty tracker (ten entries).
 func TestModuleDeclaration(t *testing.T) {
@@ -71,7 +71,7 @@ func TestModuleDeclaration(t *testing.T) {
 	if len(m.Pages) != 3 || len(m.Sitemap) != 7 || len(m.Nav) != 1 || len(m.Nav[0].Entries) != 11 {
 		t.Errorf("pages %d, sitemap %d, nav %+v; want 3 pages, 7 sitemap lines, one section of 11 entries", len(m.Pages), len(m.Sitemap), m.Nav)
 	}
-	if m.Nav[0].Entries[0].Href != "/intel/kills/" || m.Nav[0].Entries[1].Href != "/intel/kills/top/" || m.Nav[0].Entries[2].Href != "/intel/battles/" {
-		t.Errorf("the killboard leads the section, its leaderboards and battle reports next: %+v", m.Nav[0].Entries[:3])
+	if m.Nav[0].Entries[0].Href != "/intel/kills/" || m.Nav[0].Entries[1].Href != "/intel/kills/top/" || m.Nav[0].Entries[2].Href != "/intel/fights/" {
+		t.Errorf("the killboard leads the section, its leaderboards and fight analyses next: %+v", m.Nav[0].Entries[:3])
 	}
 }

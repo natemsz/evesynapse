@@ -54,7 +54,7 @@ type Config struct {
 	// which only a Config not read from the environment has, means one.
 	workerLanes int
 	// battleLogReaders is how many game logs are read at once for
-	// battle reports (BATTLE_LOG_READERS); 0 picks three eighths of
+	// fight analyses (BATTLE_LOG_READERS); 0 picks three eighths of
 	// the cores, at least two.
 	battleLogReaders int
 

@@ -386,7 +386,7 @@ func (v fleetViewer) withFleetScopes(signers []accountCharacter) (keep, grant []
 }
 
 // fleetPilotScopes are what a fleet asking for its permissions needs of
-// a pilot: its kills and losses (ship replacement, the battle report),
+// a pilot: its kills and losses (ship replacement, the fight analysis),
 // and where it is and what it flies (shown to those running the fleet).
 // Each belongs to a sign-in feature already (killmails, location), so a
 // pilot tracking a character here often holds them.

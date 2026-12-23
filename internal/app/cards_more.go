@@ -2,7 +2,7 @@ package app
 
 // Summary cards for the rest of the shareable pages (cards.go has the
 // generator): a public fit or one shared by link, an item, an item's
-// market, a corporation, an alliance, a shared battle report and the
+// market, a corporation, an alliance, a shared fight analysis and the
 // sovereignty tracker.
 // Each card shows figures its page shows, read from the same stored
 // rows. Intel channels and their reports never get a card: what a
@@ -434,17 +434,17 @@ func (app *Application) handleAllianceCard(w http.ResponseWriter, r *http.Reques
 	app.serveCard(w, r, job)
 }
 
-// --- shared battle report ------------------------------------------------------
+// --- shared fight analysis ------------------------------------------------------
 
-// battleCardJob reads a shared battle report's card from its stored
+// battleCardJob reads a shared fight analysis's card from its stored
 // fight: the hull render, where and when, the kills, losses and ISK
 // both ways, and the pilot the log is from, as the shared page shows.
 func (app *Application) battleCardJob(ctx context.Context, f db.BattleFight) cardJob {
-	title := "Battle report"
+	title := "Fight analysis"
 	if name := app.battleSystemName(ctx, f.SystemID); name != "" {
-		title = "Battle in " + name
+		title = "Fight in " + name
 	}
-	c := card.Card{Kind: "BATTLE REPORT", Title: title,
+	c := card.Card{Kind: "FIGHT ANALYSIS", Title: title,
 		Subtitle: f.StartedAt.UTC().Format("2006-01-02 15:04") + " EVE · " + battleLength(f) + " long"}
 	c.Stats = []card.Stat{
 		{Label: "KILLS", Value: card.Figure(esi.FormatInt(int64(f.Kills)))},
@@ -472,7 +472,7 @@ func (app *Application) battleCardJob(ctx context.Context, f db.BattleFight) car
 	return cardJob{key: "battle:" + f.ShareToken, version: cardVersion("", pic, c), picture: pic, card: c, maxAge: 24 * time.Hour}
 }
 
-// handleBattleCard serves /intel/battle/s/{token}/card.png while the
+// handleBattleCard serves /intel/fight/s/{token}/card.png while the
 // report's share link is on.
 func (app *Application) handleBattleCard(w http.ResponseWriter, r *http.Request) {
 	f, err := app.queries.GetBattleFightByToken(r.Context(), chi.URLParam(r, "token"))

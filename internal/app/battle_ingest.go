@@ -1,9 +1,9 @@
 package app
 
 // ---------------------------------------------------------------------------
-// Battle reports, ingest: game logs in, fights out.
+// Fight analysis, ingest: game logs in, fights out.
 //
-//	POST /intel/battles/upload     a game log file, or part of one pasted
+//	POST /intel/fights/upload     a game log file, or part of one pasted
 //	POST /api/intel/v1/gamelog     the game log lines Axon tails and sends
 //
 // The site reads the log (internal/gamelog): its combat lines, cut
@@ -71,7 +71,7 @@ type battleSeries struct {
 	CapIn     []int64 `json:"cap_in"`
 }
 
-// battleIngest is what one game log added to the battle reports.
+// battleIngest is what one game log added to the fight analyses.
 type battleIngest struct {
 	Stored, Updated int
 	IDs             []int64  // the fights stored or updated, in log order
@@ -102,7 +102,7 @@ func (app *Application) ingestGameLog(ctx context.Context, userID, charID int64,
 			return out, err
 		}
 		if err := app.correlateFight(ctx, id); err != nil {
-			logging.Errorf("battle reports: correlate fight %d: %v", id, err)
+			logging.Errorf("fight analyses: correlate fight %d: %v", id, err)
 		}
 		out.IDs = append(out.IDs, id)
 		if inserted {
@@ -164,7 +164,7 @@ func fitFight(f *gamelog.Fight, now time.Time) string {
 	return ""
 }
 
-// handleBattleUpload is POST /intel/battles/upload: one game log
+// handleBattleUpload is POST /intel/fights/upload: one game log
 // file (the page gzips it first), or a part of one pasted with the
 // character it belongs to. It passes the queue's checks before its
 // body is read (battle_queue.go), checks whose log it is, and sets
@@ -172,7 +172,7 @@ func fitFight(f *gamelog.Fight, now time.Time) string {
 func (app *Application) handleBattleUpload(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := app.userID(ctx)
-	back := app.flashBack(w, r, "/intel/battles/")
+	back := app.flashBack(w, r, "/intel/fights/")
 	fleet := app.uploadFleetFor(ctx, r)
 	if fleet != nil {
 		back = app.flashBack(w, r, fleetReportPath(fleet.op.ID))
@@ -280,7 +280,7 @@ func (app *Application) countUploadInFleet(ctx context.Context, f *uploadFleet, 
 		msg += " Its damage and repairs count in this report, which updates a few minutes after the log is read."
 	}
 	if len(outside) > 0 {
-		msg += " " + strings.Join(outside, " and ") + " is not recorded on this fleet, so that log shows under Battle Reports and not here."
+		msg += " " + strings.Join(outside, " and ") + " is not recorded on this fleet, so that log shows under Fight Analysis and not here."
 	}
 	return msg
 }
@@ -357,7 +357,7 @@ func (app *Application) readBattleJob(ctx context.Context, j *battleJob) battleR
 	}
 	got, err := app.ingestGameLog(ctx, j.userID, j.charID, j.listener, l)
 	if err != nil {
-		logging.Errorf("battle reports: read %s for user %d: %v", j.name, j.userID, err)
+		logging.Errorf("fight analyses: read %s for user %d: %v", j.name, j.userID, err)
 		res.Failed, res.Text = true, "Could not store the fights; send the log again."
 		return res
 	}

@@ -35,7 +35,7 @@ const deleteDemoBattleFights = `-- name: DeleteDemoBattleFights :exec
 DELETE FROM battle_fights WHERE user_id = $1
 `
 
-// The demo account's battle reports; their series, parties,
+// The demo account's fight analyses; their series, parties,
 // weapons, tackles, kills, moments and findings go with them
 // (ON DELETE CASCADE). The seed's fight times move with every
 // seed, so without this the reports would stack up.
@@ -57,7 +57,7 @@ const deleteDemoBattleKills = `-- name: DeleteDemoBattleKills :exec
 DELETE FROM kills WHERE killmail_id = ANY($1::bigint[])
 `
 
-// The kills the demo seed's battle reports join to, in the
+// The kills the demo seed's fight analyses join to, in the
 // shared kill tables. A stored kill keeps its first copy's time
 // and attackers, and the seed replants its killmail details with
 // fresh times on every seed, so the wipe clears the battles'

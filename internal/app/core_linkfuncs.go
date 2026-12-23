@@ -368,7 +368,7 @@ func linkFuncMap() template.FuncMap {
 		// Not a link: how a stored time is written out (core_timestamps.go).
 		"rfc3339": rfc3339,
 		// Not a link: a whole number with thousands separators (the
-		// battle report's cards).
+		// fight analysis's cards).
 		"battleNum": battleNum,
 		// Not a link: the colour class of a part in a fleet (DPS,
 		// Logistics...), shared by fleets and doctrines.

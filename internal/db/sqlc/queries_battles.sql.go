@@ -483,7 +483,7 @@ type ListBattleFightIDsForKillsRow struct {
 }
 
 // The viewer's own fights that matched any of these mails, for the
-// killmails page's Battle report links.
+// killmails page's Fight analysis links.
 func (q *Queries) ListBattleFightIDsForKills(ctx context.Context, arg ListBattleFightIDsForKillsParams) ([]ListBattleFightIDsForKillsRow, error) {
 	rows, err := q.db.Query(ctx, listBattleFightIDsForKills, arg.UserID, arg.KillmailIds)
 	if err != nil {
@@ -1329,7 +1329,7 @@ type UpsertBattleFightRow struct {
 	Inserted bool  `json:"inserted"`
 }
 
-// Battle reports (schema 124, battle_ingest.go, battle_correlate.go,
+// Fight analysis (schema 124, battle_ingest.go, battle_correlate.go,
 // battle_pages.go).
 // A fight posted again (Axon restarted, a retry) replaces its frame
 // and totals; its share link and sharing choice stay.

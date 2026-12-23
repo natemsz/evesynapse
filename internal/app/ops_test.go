@@ -812,7 +812,7 @@ func TestFleetLogUploadCountsOnlyRecordedPilots(t *testing.T) {
 		stamp := now.Add(-150 * time.Minute).Format("2006.01.02 15:04:05")
 		_ = mw.WriteField("paste", "  Gamelog\r\n  Listener: "+listener+"\r\n[ "+stamp+" ] (combat) <b>100</b> to <b>Bad Guy</b>[EVIL](Vexor) - Heavy Pulse Laser II - Hits\r\n")
 		_ = mw.Close()
-		req := httptest.NewRequest(http.MethodPost, "/intel/battles/upload?fleet="+fmt.Sprint(id), &body)
+		req := httptest.NewRequest(http.MethodPost, "/intel/fights/upload?fleet="+fmt.Sprint(id), &body)
 		req.Header.Set("Content-Type", mw.FormDataContentType())
 		req.AddCookie(cookie)
 		rec := httptest.NewRecorder()

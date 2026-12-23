@@ -350,7 +350,7 @@ ORDER BY o.starts_at DESC, o.id DESC
 LIMIT sqlc.arg(row_limit);
 
 -- The fleet battle each of an account's fights went into, for the links
--- from Battle Reports. Only fleets one of the account's characters flew,
+-- from Fight Analysis. Only fleets one of the account's characters flew,
 -- whose reports it can open.
 -- name: ListFleetBattlesOfFights :many
 SELECT l.fight_id, b.op_id, b.seq, o.title
@@ -362,7 +362,7 @@ WHERE l.fight_id = ANY(sqlc.arg(fight_ids)::bigint[])
 ORDER BY l.fight_id, o.starts_at DESC, b.seq
 LIMIT 200;
 
--- The account's own battle reports that went into one fleet battle.
+-- The account's own fight analyses that went into one fleet battle.
 -- name: ListOwnFightsOfFleetBattle :many
 SELECT f.id, f.character_id, f.listener
 FROM fleet_battle_fights l

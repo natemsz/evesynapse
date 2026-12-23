@@ -1,7 +1,7 @@
 package app
 
 // ---------------------------------------------------------------------------
-// Battle reports, correlation: a fight joined to its killmails.
+// Fight analysis, correlation: a fight joined to its killmails.
 //
 // A mail belongs to a fight when the fight's character is on it, as
 // victim or attacker, its time falls inside the fight's window with
@@ -405,7 +405,7 @@ func (app *Application) correlateRecentFights(ctx context.Context) {
 		Since: time.Now().UTC().Add(-battleLateMails), RowLimit: battleCorrelateBatch,
 	})
 	if err != nil {
-		logging.Errorf("worker: battle reports: list fights: %v", err)
+		logging.Errorf("worker: fight analyses: list fights: %v", err)
 		return
 	}
 	for _, f := range fights {
@@ -413,7 +413,7 @@ func (app *Application) correlateRecentFights(ctx context.Context) {
 			return
 		}
 		if err := app.correlateFight(ctx, f.ID); err != nil {
-			logging.Errorf("worker: battle reports: correlate fight %d: %v", f.ID, err)
+			logging.Errorf("worker: fight analyses: correlate fight %d: %v", f.ID, err)
 		}
 	}
 }

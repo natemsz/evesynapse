@@ -239,7 +239,7 @@ var sectionGroups = map[string][]navGroup{
 		{Label: "My Finances", Hrefs: []string{"/orders/", "/contracts/", "/profit/"}},
 	},
 	"intel": {
-		{Label: "Killboard", Hrefs: []string{"/intel/kills/", "/intel/kills/top/", "/intel/battles/"}},
+		{Label: "Killboard", Hrefs: []string{"/intel/kills/", "/intel/kills/top/", "/intel/fights/"}},
 		{Label: "Live intel", Hrefs: []string{"/intel/feed/", "/intel/channels/", "/intel/workbench/", "/intel/scan/"}},
 		{Label: "Territory", Hrefs: []string{"/intel/sov/", "/intel/fw/", "/intel/wars/", "/intel/incursions/"}},
 	},

@@ -128,7 +128,7 @@ type pageData struct {
 	Sov      *sovPageView
 	KillPage *killPageView
 
-	// Battle reports (/intel/battles/, /intel/battle/{id}/).
+	// Fight analysis (/intel/fights/, /intel/fight/{id}/).
 	Battles *battlesView
 	Battle  *battleView
 

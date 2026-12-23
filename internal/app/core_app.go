@@ -488,7 +488,7 @@ type Application struct {
 	// the last scan is not walked again (intel_pilot_worker.go).
 	pilotOrbitSeen map[int64]time.Time
 
-	// The game log queue for battle reports (battle_queue.go),
+	// The game log queue for fight analyses (battle_queue.go),
 	// made on first use.
 	battleQueueOnce sync.Once
 	battleLogs      *battleQueue

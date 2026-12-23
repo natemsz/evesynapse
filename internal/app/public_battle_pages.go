@@ -388,12 +388,10 @@ func publicBattleCard(v *battleReportView, built time.Time) cardJob {
 		{Label: "SHIPS LOST", Value: card.Figure(esi.FormatInt(v.Lost))},
 		{Label: "ISK DESTROYED", Value: card.Figure(v.Value)},
 	}
-	sides := make([]string, len(v.Sides))
+	c.BarsLabel = "ISK EFFICIENCY"
 	for i, s := range v.Sides {
-		c.Bars = append(c.Bars, card.Bar{Label: s.Name, Count: s.Value + " lost", Frac: s.Share / 100, Color: card.Sides[i]})
-		sides[i] = fmt.Sprintf("%s %d%%", s.Name, s.Efficiency)
+		c.Bars = append(c.Bars, card.Bar{Label: s.Name, Count: fmt.Sprintf("%d%%", s.Efficiency), Frac: float64(s.Efficiency) / 100, Color: card.Sides[i]})
 	}
-	c.Detail = &card.Detail{Label: "ISK EFFICIENCY", Text: strings.Join(sides, ", ")}
 	return cardJob{key: "public-battle:" + strconv.FormatInt(v.ID, 10), version: cardVersion(built.UTC().Format(time.RFC3339), "", c), card: c, maxAge: time.Hour}
 }
 
@@ -1129,7 +1127,8 @@ func scaleRows(rows []brShipRow) {
 	}
 }
 
-// classes adds the ships up by kind, the biggest first. Pods are left out: they are not something a side brought.
+// classes adds the ships up by kind, the biggest first. Pods are left
+// out: they are not something a side brought.
 func (x *battlePage) classes(ships []brCount, sides map[int64][]brCount) []brShipRow {
 	at := map[string]int{}
 	var rows []brShipRow
@@ -1214,13 +1213,18 @@ func (n battleNames) line(id, system, region int64, start, end time.Time, kills,
 	return l
 }
 
-// versus is who fought, as one line.
-func (l battleLine) versus() string {
+// who is who fought, as one line.
+func (l battleLine) who() string {
 	who := make([]string, 0, len(l.Sides))
 	for _, s := range l.Sides {
 		who = append(who, s.Lead.Name)
 	}
-	return fmt.Sprintf("%s, %s pilots", strings.Join(who, " vs "), battleNum(l.Pilots))
+	return strings.Join(who, " vs ")
+}
+
+// versus is who fought and how many they were, as one line.
+func (l battleLine) versus() string {
+	return fmt.Sprintf("%s, %s pilots", l.who(), battleNum(l.Pilots))
 }
 
 // battlesOf lists the newest battles of a killboard scope, or of New Eden

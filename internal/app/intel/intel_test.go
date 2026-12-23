@@ -68,8 +68,8 @@ func TestModuleDeclaration(t *testing.T) {
 	if len(m.Scopes) != 0 || len(m.EnhanceScopes) != 0 {
 		t.Errorf("intel is public data and asks for no scope: %+v %+v", m.Scopes, m.EnhanceScopes)
 	}
-	if len(m.Pages) != 3 || len(m.Sitemap) != 7 || len(m.Nav) != 1 || len(m.Nav[0].Entries) != 11 {
-		t.Errorf("pages %d, sitemap %d, nav %+v; want 3 pages, 7 sitemap lines, one section of 11 entries", len(m.Pages), len(m.Sitemap), m.Nav)
+	if len(m.Pages) != 3 || len(m.Sitemap) != 8 || len(m.Nav) != 1 || len(m.Nav[0].Entries) != 12 {
+		t.Errorf("pages %d, sitemap %d, nav %+v; want 3 pages, 8 sitemap lines, one section of 12 entries", len(m.Pages), len(m.Sitemap), m.Nav)
 	}
 	if m.Nav[0].Entries[0].Href != "/intel/kills/" || m.Nav[0].Entries[1].Href != "/intel/kills/top/" || m.Nav[0].Entries[2].Href != "/intel/battles/" || m.Nav[0].Entries[3].Href != "/intel/fights/" {
 		t.Errorf("the killboard leads the section, its leaderboards, battle reports and fight analysis next: %+v", m.Nav[0].Entries[:4])

@@ -9,6 +9,7 @@
 <div class="l-head">
   <p class="l-head-sum">A battle gets its report about half an hour after its last kill.</p>
   <div class="l-head-act">
+    {{if not .Scope}}<a class="btn btn-quiet" href="/map/?layer=battles">On the map</a>{{end}}
     {{if .Scope}}<a class="btn btn-quiet" href="{{.Clear}}">All battles</a>{{end}}
     {{if .Sizes}}<nav class="seg" aria-label="Pilots at least">{{range .Sizes}}<a href="{{.Href}}"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
   </div>

@@ -33,7 +33,9 @@ type Card struct {
 	Picture image.Image
 	Badge   *Badge
 	Bars    []Bar
-	Mark    bool
+	// BarsLabel says what the bars measure, over them.
+	BarsLabel string
+	Mark      bool
 	// Title is the name line; Subtitle the secondary line under it.
 	Title    string
 	Subtitle string
@@ -367,7 +369,7 @@ func drawPanel(img *image.RGBA, c Card, pal Palette) {
 		case c.Badge != nil:
 			drawBadge(img, *c.Badge, cx, cy, pal)
 		case len(c.Bars) > 0:
-			drawBars(img, c.Bars, ix0+36, ix1-36, cy, pal)
+			drawBars(img, c.BarsLabel, c.Bars, ix0+36, ix1-36, cy, pal)
 		case c.Mark:
 			drawMark(img, cx-75, cy-75, 150, pal)
 		}
@@ -425,13 +427,17 @@ func drawBadge(img *image.RGBA, b Badge, cx, cy float64, pal Palette) {
 
 // drawBars draws a proportion chart between x0 and x1, centred on
 // cy: per row a label with its count at the right, over a track
-// filled to the row's fraction.
-func drawBars(img *image.RGBA, bars []Bar, x0, x1, cy float64, pal Palette) {
+// filled to the row's fraction. title, when there is one, heads them.
+func drawBars(img *image.RGBA, title string, bars []Bar, x0, x1, cy float64, pal Palette) {
 	const rowH, countCap, barGap, barH = 76.0, 22.0, 12.0, 10.0
 	label := newText(display, labelCap, 3)
 	count := newText(display, countCap, 0)
 	block := float64(len(bars))*rowH - (rowH - countCap - barGap - barH)
 	y := cy - block/2
+	if title != "" {
+		y += 22
+		label.draw(img, x0, y-30, title, pal.Muted2)
+	}
 	for _, b := range bars {
 		base := y + countCap
 		label.draw(img, x0, base, label.fit(b.Label, x1-x0-count.width(b.Count)-14), pal.Muted2)

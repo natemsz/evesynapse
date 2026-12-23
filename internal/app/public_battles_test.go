@@ -212,6 +212,14 @@ func TestBattlePagesOpenSignedOut(t *testing.T) {
 			t.Errorf("%s: %d, and it leads to the report: %v", page, rec.Code, strings.Contains(rec.Body.String(), report))
 		}
 	}
+	app.refreshMapLayers(ctx)
+	var layers mapLayersPayload
+	if err := json.Unmarshal(get("/map/layers.json").Body.Bytes(), &layers); err != nil {
+		t.Fatal(err)
+	}
+	if on := layers.Battles.List; len(on) != 1 || on[0].ID != id || on[0].Sys != 30000142 || on[0].Pilots != 15 {
+		t.Errorf("the map's battles: %+v, want report %d in Jita", on, id)
+	}
 	if rec := get(battlePath(id+1000) + "?tab=ships"); rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != report+"?tab=ships" {
 		t.Errorf("a joined report's address: %d to %q, want %s", rec.Code, rec.Header().Get("Location"), report+"?tab=ships")
 	}

@@ -50,6 +50,7 @@
   .map-jump { position: relative; }
   .map-jump::after { content: ""; position: absolute; inset: -1rem -1rem -1rem -0.2rem; }
   .l-pager-btn { min-width: var(--tap); }
+  .l-tabbar > a, .l-tabbar > button { display: inline-flex; align-items: center; min-height: var(--tap); }
 
   /* No double-tap-zoom wait on controls; a tap is a tap. */
   a, button, summary, label, select, input, .btn { touch-action: manipulation; }

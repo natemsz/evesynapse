@@ -111,38 +111,42 @@ html:not([data-stars-only])[data-scheme][data-tier="muted"] body:where(:has([dat
     background-image: image-set(url("/static/bg-calm-muted-uhd.jxl?v=b7e4118004978f2e") type("image/jxl"), url("/static/bg-calm-muted-uhd.jpg?v=2ea6f95c86526cc1") type("image/jpeg")), url("/static/bg-calm-muted-thumb.jpg?v=247f99893af7b2ad");
   }
 }
-/* Non-home interior pages wear two tiny coprime alpha star tiles
-   (512px and 733px, 375,296px combined repeat period) over a
-   dynamically sized per-scheme CSS radial nebula wash. Full/Muted
-   controls the home page wallpaper; Starfield-only replaces every
-   interior backdrop with pure black + stars-minimal below. */
+/* Non-home interior pages wear the shared transparent starfield tile
+   (stars-minimal, 768px) over a subtle per-scheme CSS radial nebula
+   wash. Full/Muted controls the home page wallpaper; Starfield-only
+   replaces every interior backdrop with pure black + stars-minimal
+   below. */
+:root {
+  --int-g1: 22%;
+  --int-g2: 48%;
+  --int-g3: 48%;
+}
+html:is(:not([data-scheme]), [data-scheme="minmatar-v3"]) {
+  --int-g1: 36%;
+  --int-g2: 68%;
+  --int-g3: 68%;
+}
 html:where(:not([data-backdrop="glow"]):not([data-tier="minimalistic"]):not([data-stars-only])) body:where(:has(.page-body):not(:has([data-home-page])))::before {
   background-color: var(--sch-ground, #0f0d0c);
+  background-color: color-mix(in oklab, var(--sch-ground, #0f0d0c) 68%, #020203);
   background-image:
-    url("/static/stars-a.webp?v=41f51350751d5937"),
-    url("/static/stars-b.webp?v=401b2a4f1551b2bf"),
-    radial-gradient(ellipse 72% 58% at 14% 12% var(--in-oklab), color-mix(in oklab, var(--sch-glow-1, rgba(242, 102, 25, .28)) 55%, transparent), transparent 72%),
-    radial-gradient(ellipse 68% 54% at 88% 82% var(--in-oklab), color-mix(in oklab, var(--sch-glow-2, rgba(143, 45, 12, .15)) 65%, transparent), transparent 70%),
-    radial-gradient(ellipse 52% 44% at 78% 14% var(--in-oklab), color-mix(in oklab, var(--sch-glow-3, rgba(255, 152, 61, .08)) 65%, transparent), transparent 68%);
+    url("/static/stars-minimal.webp?v=abe974ddcae1b29e"),
+    radial-gradient(ellipse 68% 54% at 14% 14% var(--in-oklab), color-mix(in oklab, var(--sch-glow-1, rgba(242, 102, 25, .28)) var(--int-g1), transparent), transparent 72%),
+    radial-gradient(ellipse 66% 52% at 88% 82% var(--in-oklab), color-mix(in oklab, var(--sch-glow-2, rgba(143, 45, 12, .15)) var(--int-g2), transparent), transparent 70%),
+    radial-gradient(ellipse 56% 46% at 84% 14% var(--in-oklab), color-mix(in oklab, var(--sch-glow-3, rgba(255, 152, 61, .08)) var(--int-g3), transparent), transparent 68%);
   background-image:
     image-set(
-      url("/static/stars-a.avif?v=96a35cb1793c7a20") type("image/avif") 1x,
-      url("/static/stars-a-2x.avif?v=f9b599f895c517f7") type("image/avif") 2x,
-      url("/static/stars-a.webp?v=41f51350751d5937") type("image/webp") 1x,
-      url("/static/stars-a-2x.webp?v=768949ad3c8526dd") type("image/webp") 2x
+      url("/static/stars-minimal.avif?v=963518d4ac13c96a") type("image/avif") 1x,
+      url("/static/stars-minimal-2x.avif?v=0b8475f664569d43") type("image/avif") 2x,
+      url("/static/stars-minimal.webp?v=abe974ddcae1b29e") type("image/webp") 1x,
+      url("/static/stars-minimal-2x.webp?v=cb3159ba31115bd8") type("image/webp") 2x
     ),
-    image-set(
-      url("/static/stars-b.avif?v=0454f9c90d3f81aa") type("image/avif") 1x,
-      url("/static/stars-b-2x.avif?v=ae6aa58c839727a6") type("image/avif") 2x,
-      url("/static/stars-b.webp?v=401b2a4f1551b2bf") type("image/webp") 1x,
-      url("/static/stars-b-2x.webp?v=e20a4d9e86a18f4d") type("image/webp") 2x
-    ),
-    radial-gradient(ellipse 72% 58% at 14% 12% var(--in-oklab), color-mix(in oklab, var(--sch-glow-1, rgba(242, 102, 25, .28)) 55%, transparent), transparent 72%),
-    radial-gradient(ellipse 68% 54% at 88% 82% var(--in-oklab), color-mix(in oklab, var(--sch-glow-2, rgba(143, 45, 12, .15)) 65%, transparent), transparent 70%),
-    radial-gradient(ellipse 52% 44% at 78% 14% var(--in-oklab), color-mix(in oklab, var(--sch-glow-3, rgba(255, 152, 61, .08)) 65%, transparent), transparent 68%);
-  background-repeat: repeat, repeat, no-repeat, no-repeat, no-repeat;
-  background-size: 512px 512px, 733px 733px, 100% 100%, 100% 100%, 100% 100%;
-  background-position: 0 0, 173px 97px, center, center, center;
+    radial-gradient(ellipse 68% 54% at 14% 14% var(--in-oklab), color-mix(in oklab, var(--sch-glow-1, rgba(242, 102, 25, .28)) var(--int-g1), transparent), transparent 72%),
+    radial-gradient(ellipse 66% 52% at 88% 82% var(--in-oklab), color-mix(in oklab, var(--sch-glow-2, rgba(143, 45, 12, .15)) var(--int-g2), transparent), transparent 70%),
+    radial-gradient(ellipse 56% 46% at 84% 14% var(--in-oklab), color-mix(in oklab, var(--sch-glow-3, rgba(255, 152, 61, .08)) var(--int-g3), transparent), transparent 68%);
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+  background-size: 768px 768px, 100% 100%, 100% 100%, 100% 100%;
+  background-position: 0 0, center, center, center;
 }
 /* Stars only: the pure black tiled starfield replaces every
    interior backdrop. Landing has no .page-body and Minimalistic

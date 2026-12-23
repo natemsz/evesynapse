@@ -50,14 +50,6 @@ assets: ## Decode the fonts/wallpaper from ci-assets/ into the embedded asset di
 	ls ci-assets/stars-minimal-2x.avif.b64.part-* | sort -V | xargs cat | base64 -d > internal/app/static/stars-minimal-2x.avif
 	ls ci-assets/stars-minimal.webp.b64.part-* | sort -V | xargs cat | base64 -d > internal/app/static/stars-minimal.webp
 	ls ci-assets/stars-minimal-2x.webp.b64.part-* | sort -V | xargs cat | base64 -d > internal/app/static/stars-minimal-2x.webp
-	ls ci-assets/stars-a.avif.b64.part-* | sort -V | xargs cat | base64 -d > internal/app/static/stars-a.avif
-	ls ci-assets/stars-a-2x.avif.b64.part-* | sort -V | xargs cat | base64 -d > internal/app/static/stars-a-2x.avif
-	ls ci-assets/stars-a.webp.b64.part-* | sort -V | xargs cat | base64 -d > internal/app/static/stars-a.webp
-	ls ci-assets/stars-a-2x.webp.b64.part-* | sort -V | xargs cat | base64 -d > internal/app/static/stars-a-2x.webp
-	ls ci-assets/stars-b.avif.b64.part-* | sort -V | xargs cat | base64 -d > internal/app/static/stars-b.avif
-	ls ci-assets/stars-b-2x.avif.b64.part-* | sort -V | xargs cat | base64 -d > internal/app/static/stars-b-2x.avif
-	ls ci-assets/stars-b.webp.b64.part-* | sort -V | xargs cat | base64 -d > internal/app/static/stars-b.webp
-	ls ci-assets/stars-b-2x.webp.b64.part-* | sort -V | xargs cat | base64 -d > internal/app/static/stars-b-2x.webp
 
 build-dev: ## Compile the dev server (includes /dev-login) into ./bin/evesynapse-dev
 	go build -o bin/evesynapse-dev ./cmd/evesynapse-dev

@@ -12,7 +12,7 @@ func TestStructureTakesOnlyItsOwnBonuses(t *testing.T) {
 	)
 	snap := &Snapshot{
 		Attrs: map[int64]map[int64]float64{
-			structure: {AttrShieldCapacity: 1000, AttrServiceSlots: 3, AttrFullPowerHP: 1, AttrShieldDamageCap: 50},
+			structure: {AttrShieldCapacity: 1000, AttrServiceSlots: 3, AttrFullPowerHP: 1, damageCapAttrs[0]: 50},
 			ship:      {AttrShieldCapacity: 1000, AttrFullPowerHP: 1},
 			service:   {AttrFullPowerHP: 4, AttrServiceFuel: 10},
 			shipSkill: {shieldBonus: 25},
@@ -36,9 +36,9 @@ func TestStructureTakesOnlyItsOwnBonuses(t *testing.T) {
 	items := []ItemInput{{TypeID: service, Quantity: 1}}
 
 	r := Compute(snap, structure, items, levels, nil, nil)
-	if r.ShieldHP != 4000 || !r.FullPower || r.ServiceSlotsUsed != 1 || r.FuelPerHour != 10 || r.ShieldDamageCap != 50 {
+	if r.ShieldHP != 4000 || !r.FullPower || r.ServiceSlotsUsed != 1 || r.FuelPerHour != 10 || r.DamageCap[0] != 50 {
 		t.Errorf("structure with a service online: shield %v, full power %v, services %d, fuel %v, cap %v; want 4000, true, 1, 10, 50",
-			r.ShieldHP, r.FullPower, r.ServiceSlotsUsed, r.FuelPerHour, r.ShieldDamageCap)
+			r.ShieldHP, r.FullPower, r.ServiceSlotsUsed, r.FuelPerHour, r.DamageCap[0])
 	}
 	if r := Compute(snap, structure, nil, levels, nil, nil); r.ShieldHP != 1000 || r.FullPower {
 		t.Errorf("structure with no service: shield %v, full power %v; want 1000, false", r.ShieldHP, r.FullPower)

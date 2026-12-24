@@ -599,7 +599,7 @@ pick:
 			// Browse tree's types), never blueprints, skills or ore.
 			out = append(out, app.cargoRows(ctx, tree("cargo"), query, meta, 25)...)
 		default:
-			if _, isSlot := fitview.FitSlotEffectByFamily[family]; isSlot {
+			if fitview.IsSlotFamily(family) {
 				out = append(out, querySlotFamily(family, family, 25)...)
 				break
 			}
@@ -793,9 +793,7 @@ func (app *tool) handleFitBrowseJSON(w http.ResponseWriter, r *http.Request) {
 func browseKinds(raw, prefix string) []string {
 	var out []string
 	for _, k := range strings.Split(raw, ",") {
-		switch k {
-		case fitview.FitFamilyHigh, fitview.FitFamilyMedium, fitview.FitFamilyLow, fitview.FitFamilyRig,
-			fitview.FitFamilySubsystem, fitview.FitFamilyService, fitview.FitFamilyDrone, fitview.FitFamilyFighter:
+		if fitview.IsSlotFamily(k) || k == fitview.FitFamilyDrone || k == fitview.FitFamilyFighter {
 			out = append(out, prefix+k)
 		}
 	}
@@ -1039,15 +1037,16 @@ func fitESIFittingBody(name string, doc *fitview.FitDoc, familyOf map[int64]stri
 	type placed struct{ id, ownCharge int64 }
 	byFamily := map[string][]placed{}
 	for _, it := range doc.Items {
-		switch it.FamilyIn(familyOf) {
-		case fitview.FitFamilyHigh, fitview.FitFamilyMedium, fitview.FitFamilyLow, fitview.FitFamilyRig, fitview.FitFamilySubsystem, fitview.FitFamilyService:
-			for i := 0; i < it.Qty; i++ {
-				p := placed{id: it.TypeID}
-				if i < len(it.Charges) {
-					p.ownCharge = it.Charges[i]
-				}
-				byFamily[it.FamilyIn(familyOf)] = append(byFamily[it.FamilyIn(familyOf)], p)
+		family := it.FamilyIn(familyOf)
+		if !fitview.IsSlotFamily(family) {
+			continue
+		}
+		for i := range it.Qty {
+			p := placed{id: it.TypeID}
+			if i < len(it.Charges) {
+				p.ownCharge = it.Charges[i]
 			}
+			byFamily[family] = append(byFamily[family], p)
 		}
 	}
 	// Weapon slots first: charges need the flag of their weapon.

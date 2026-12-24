@@ -145,14 +145,18 @@ func FitTank(res *fit.Result, mix fit.DamageMix, dps float64) *FitTankData {
 	}
 
 	horizon := fitTankHorizon
-	if res.ServiceSlots > 0 {
+	if res.Structure {
 		data.Structure, data.OwnDPS = true, fitTankDefaultDPS(res)
-		horizon = math.Min(math.Max(horizon, 1.05*fitTankFalls(res, k, full, data.DPS)), fitTankLongest)
+		falls := 0.0 // each layer in turn, with nothing repaired
+		for i, rate := range fitTankRates(res, k, data.DPS) {
+			falls += full[i] / rate
+		}
+		horizon = math.Min(math.Max(horizon, 1.05*falls), fitTankLongest)
 	}
 	run := fitTankSim(res, k, full, data.DPS, horizon, false)
 	for i := range full {
 		data.Layers[i].BrokeAt = round1(run.brokeAt[i])
-		data.Layers[i].Limit = fitTankLimits(res)[i]
+		data.Layers[i].Limit = res.DamageCap[i]
 	}
 	data.BreakAt, data.CapDryAt = round1(run.breakAt), round1(run.dryAt)
 
@@ -254,13 +258,13 @@ func fitTankSim(res *fit.Result, k, full [3]float64, dps, end float64, sustained
 		dt = math.Min(dt, c.Cycle/20)
 		capRepair = capRepair || (c.Repair > 0 && c.Need > 0)
 	}
-	if res.ServiceSlots > 0 {
+	if res.Structure {
 		// Nothing repairs a structure under fire, so no cycle matters.
 		cycles, capRepair, dt = nil, false, end/fitTankSteps
 	}
 	run := fitTankRun{dt: math.Max(dt, 0.02)}
 	dt = run.dt
-	limits := fitTankLimits(res)
+	rates := fitTankRates(res, k, dps)
 	decay := 1.0
 	if hasCap {
 		decay = math.Exp(-5 * dt / tau)
@@ -374,15 +378,11 @@ func fitTankSim(res *fit.Result, k, full [3]float64, dps, end float64, sustained
 			if left[i] <= 0 {
 				continue
 			}
-			rate := dps * k[i]
-			if limits[i] > 0 {
-				rate = math.Min(rate, limits[i]) // past the damage cap, the rest is lost
-			}
-			if rate*rest < left[i] {
-				left[i] -= rate * rest
+			if loss := rates[i] * rest; loss < left[i] {
+				left[i] -= loss
 				break
 			}
-			rest -= left[i] / rate
+			rest -= left[i] / rates[i]
 			left[i] = 0
 			if run.brokeAt[i] == 0 {
 				run.brokeAt[i] = math.Max(t, dt)
@@ -403,43 +403,29 @@ func fitTankSim(res *fit.Result, k, full [3]float64, dps, end float64, sustained
 	return run
 }
 
-// fitTankLimits is the most hit points each layer loses a second, 0 for
-// a layer without a damage cap. Some hulls state one above what the layer
-// has, which caps nothing.
-func fitTankLimits(res *fit.Result) [3]float64 {
-	limits := [3]float64{res.ShieldDamageCap, res.ArmorDamageCap, res.HullDamageCap}
-	for i, hp := range [3]float64{res.ShieldHP, res.ArmorHP, res.HullHP} {
-		if limits[i] >= hp {
-			limits[i] = 0
+// fitTankRates is the hit points each layer loses a second under dps raw
+// damage: its share, up to its damage cap. Past the cap, the rest is lost.
+func fitTankRates(res *fit.Result, k [3]float64, dps float64) [3]float64 {
+	var rates [3]float64
+	for i, limit := range res.DamageCap {
+		rates[i] = dps * k[i]
+		if limit > 0 {
+			rates[i] = math.Min(rates[i], limit)
 		}
 	}
-	return limits
-}
-
-// fitTankFalls is how long full lasts under dps raw damage a second with
-// no repair, in seconds: each layer loses its share up to its cap.
-func fitTankFalls(res *fit.Result, k, full [3]float64, dps float64) float64 {
-	secs, limits := 0.0, fitTankLimits(res)
-	for i := range full {
-		rate := dps * k[i]
-		if limits[i] > 0 {
-			rate = math.Min(rate, limits[i])
-		}
-		if rate > 0 {
-			secs += full[i] / rate
-		}
-	}
-	return secs
+	return rates
 }
 
 // fitTankDefaultDPS is the incoming damage the chart starts from: the
 // fit's own damage per second, as if it met itself, or 500. A
 // structure's is the least that reaches its armor's damage cap.
 func fitTankDefaultDPS(res *fit.Result) float64 {
-	if res != nil && res.ServiceSlots > 0 && fitTankLimits(res)[1] > 0 {
-		return math.Ceil(res.ArmorDamageCap * res.ArmorEHP.Omni / res.ArmorHP)
-	}
-	if res != nil && res.DPS >= 1 {
+	switch {
+	case res == nil:
+		return 500
+	case res.DamageCap[1] > 0:
+		return math.Ceil(res.DamageCap[1] * res.ArmorEHP.Omni / res.ArmorHP)
+	case res.DPS >= 1:
 		return math.Round(res.DPS)
 	}
 	return 500

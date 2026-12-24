@@ -231,6 +231,15 @@ var FitTank = (function () {
     return out;
   }
 
+  // dpsLabel names the damage field and, while it is empty, where the
+  // figure standing in it comes from.
+  function dpsLabel() {
+    var from = "your fit's own";
+    if (pick.source === "fit") from = "the fit's own";
+    else if (base && base.structure) from = base.layers[1].limit > 0 ? "reaches its damage cap" : "";
+    return "Damage per second" + (from && !(pick.dps > 0) ? " (" + from + ")" : "");
+  }
+
   function render() {
     picks.textContent = "";
     choices().forEach(function (c) {
@@ -255,7 +264,7 @@ var FitTank = (function () {
     form.querySelector(".fit-tank-mix").hidden = pick.source !== "custom";
     var dps = fields.dps.querySelector("input");
     dps.placeholder = num(pick.source === "fit" && data && data.source === "fit" ? data.dps : (base ? base.dps : 0));
-    fields.dps.querySelector("span").textContent = pick.dps > 0 ? "Damage per second" : (pick.source === "fit" ? "Damage per second (the fit's own)" : (base && base.structure ? (base.layers[1].limit > 0 ? "Damage per second (reaches its damage cap)" : "Damage per second") : "Damage per second (your fit's own)"));
+    fields.dps.querySelector("span").textContent = dpsLabel();
     summary();
     layerRows();
     draw();

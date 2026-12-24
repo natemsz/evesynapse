@@ -42,7 +42,7 @@ func ComputeEnv(snap *Snapshot, shipTypeID int64, items []ItemInput, levels map[
 // fit (fleet effects, friendly and hostile; see projected.go).
 func ComputeProjected(snap *Snapshot, shipTypeID int64, items []ItemInput, levels map[int64]int, charges map[int64]int64, implants []int64, fleet []BuffValue, env int64, projected []ProjectedInput) *Result {
 	f := newFitting(snap, shipTypeID, levels)
-	if snap.IsStructure(shipTypeID) {
+	if f.res.Structure {
 		fleet, projected = nil, nil // other ships' boosts and modules act on ships
 	}
 
@@ -53,7 +53,7 @@ func ComputeProjected(snap *Snapshot, shipTypeID int64, items []ItemInput, level
 	f.addSkills()
 	f.addImplants(implants)
 	f.addProjected(projected)
-	if snap.IsStructure(shipTypeID) {
+	if f.res.Structure {
 		f.setSpace(env)
 	} else if weather := EnvBuffs(snap, env); len(weather) > 0 {
 		fleet = append(append([]BuffValue{}, fleet...), weather...)
@@ -168,6 +168,7 @@ func newFitting(snap *Snapshot, shipTypeID int64, levels map[int64]int) *fitting
 		levels:     levels,
 		res: &Result{
 			ShipTypeID:        shipTypeID,
+			Structure:         snap.IsStructure(shipTypeID),
 			ItemAttrs:         make(map[int64]map[int64]float64),
 			ItemInstanceAttrs: make(map[int64]map[int64]float64),
 			StateAttrs:        make(map[string]map[int64]float64),
@@ -403,8 +404,7 @@ func (f *fitting) addCharges(charges map[int64]int64) {
 			continue
 		}
 		kind := entCharge
-		if f.snap.HasEffect(k.weapon, EffectLauncherFitted) ||
-			(f.snap.IsStructure(f.shipTypeID) && f.snap.HasEffect(k.weapon, effectUseMissiles)) {
+		if f.snap.HasEffect(k.weapon, EffectLauncherFitted) || (f.res.Structure && f.snap.HasEffect(k.weapon, effectUseMissiles)) {
 			kind = entMissile // a structure's guided bombs take its missile bonuses
 		}
 		ent := &entity{
@@ -793,7 +793,7 @@ func (f *fitting) bind(atShip []*entity, source *entity, effectID int64, eff *Ef
 	}
 	snap := f.snap
 	switch {
-	case snap.IsStructure(f.shipTypeID):
+	case f.res.Structure:
 		// A gunner brings the structure skills and nothing else: other
 		// skills and implants work on ships. A skill still scales its
 		// own bonus (itemID).
@@ -1484,10 +1484,13 @@ func (f *fitting) tank() {
 	res.ShieldHP = f.shipAttr(AttrShieldCapacity)
 	res.ArmorHP = f.shipAttr(AttrArmorHP)
 	res.HullHP = f.shipAttr(AttrHP)
-	res.ShieldDamageCap = f.shipAttr(AttrShieldDamageCap)
-	res.ArmorDamageCap = f.shipAttr(AttrArmorDamageCap)
-	res.HullDamageCap = f.shipAttr(AttrHullDamageCap)
-	res.FullPower = snap.IsStructure(f.shipTypeID) && f.shipAttr(AttrFullPowerHP) > 1
+	for i, hp := range [3]float64{res.ShieldHP, res.ArmorHP, res.HullHP} {
+		// Some hulls state a cap above what the layer has, which caps nothing.
+		if limit := f.shipAttr(damageCapAttrs[i]); limit < hp {
+			res.DamageCap[i] = limit
+		}
+	}
+	res.FullPower = res.Structure && f.shipAttr(AttrFullPowerHP) > 1
 	res.ShieldEHP = layerEHP(res.ShieldHP,
 		f.shipAttr(AttrShieldEM), f.shipAttr(AttrShieldThermal), f.shipAttr(AttrShieldKinetic), f.shipAttr(AttrShieldExplosive))
 	res.ArmorEHP = layerEHP(res.ArmorHP,
@@ -1583,7 +1586,7 @@ func (f *fitting) mobilityAndTargeting() {
 	// The ship and the pilot each cap how many targets lock; the
 	// lower one holds. A structure locks as many as it can.
 	res.MaxLockedTargets = f.shipAttr(AttrMaxLockedTargets)
-	if pilot := f.char.get(snap, AttrMaxLockedTargets); pilot > 0 && pilot < res.MaxLockedTargets && !snap.IsStructure(f.shipTypeID) {
+	if pilot := f.char.get(snap, AttrMaxLockedTargets); pilot > 0 && pilot < res.MaxLockedTargets && !res.Structure {
 		res.MaxLockedTargets = pilot
 	}
 	res.CargoCapacity = f.shipAttr(AttrCapacity)

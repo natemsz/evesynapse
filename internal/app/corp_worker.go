@@ -357,8 +357,7 @@ func (app *Application) storeCorpMapping(ctx context.Context, characterID, corpI
 	}
 	kinds := append(corpSnapshotKinds(), corpAssetNamesKind)
 	app.deleteSnapshots(ctx, characterID, kinds)
-	if err := app.queries.ReplaceCorpStructureFits(ctx, db.ReplaceCorpStructureFitsParams{CharacterID: characterID,
-		StructureIds: []int64{}, TypeIds: []int64{}, SystemIds: []int64{}, Names: []string{}, Items: []string{}}); err != nil {
+	if err := app.queries.DeleteCorpStructureFits(ctx, characterID); err != nil {
 		logging.Errorf("worker: forget the old corporation's structure fits of character %d: %v", characterID, err)
 	}
 	if err := app.queries.DeleteSnapshotFetchStates(ctx, db.DeleteSnapshotFetchStatesParams{CharacterID: characterID, Kinds: kinds}); err != nil {

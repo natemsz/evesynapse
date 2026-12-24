@@ -541,6 +541,9 @@ type Application struct {
 	anonPageThrottle        *anonThrottle
 	anonSimThrottle         *anonThrottle
 	anonAbyssalViewThrottle *anonThrottle
+	// anonThrottleOff is set only by the dev entrypoint
+	// (DisableAnonThrottle), before Handler builds the routes.
+	anonThrottleOff bool
 
 	// Abyssal roll lookups (market_api_abyssal.go): each requester's
 	// allowance of new ESI lookups, and the newest stored mutated

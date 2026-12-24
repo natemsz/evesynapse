@@ -209,6 +209,9 @@ func clientAddr(r *http.Request) string {
 // session spend from their address's bucket and get 429 Too Many
 // Requests, with Retry-After, once it is empty.
 func (app *Application) throttleAnon(t *anonThrottle) func(http.Handler) http.Handler {
+	if app.anonThrottleOff {
+		return func(next http.Handler) http.Handler { return next }
+	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// The shared demo account is open to anyone, so its
@@ -226,6 +229,14 @@ func (app *Application) throttleAnon(t *anonThrottle) func(http.Handler) http.Ha
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// DisableAnonThrottle lifts the anonymous throttles. Only the dev
+// entrypoint (internal/devtools) calls it, so a local server answers its
+// developer as often as they ask. It has to run before Handler builds the
+// routes.
+func DisableAnonThrottle(app *Application) {
+	app.anonThrottleOff = true
 }
 
 // anonThrottles returns the page and simulator throttles, made on

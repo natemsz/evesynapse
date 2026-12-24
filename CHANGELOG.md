@@ -7,7 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v1.2.1.1] - 2026-12-24
+## [v1.2.1.2] - 2026-12-24
+
+Automated build of EveSynapse v1.2.1.2. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Keep tables readable, store the demo portraits in the app, tidy the footer by @natemsz in #1001
+
+### 🐛 Bug Fixes
+* Show mode changes on the ship and stat changes beside their numbers by @natemsz in #1002
+
+### 🧰 Maintenance & Dependencies
+* Skip the repeat test run on main when the merged files already passed by @natemsz in #1000
+
+## [v1.2.1.1]
 
 Automated build of EveSynapse v1.2.1.1. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
 If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).

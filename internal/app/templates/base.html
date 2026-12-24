@@ -162,8 +162,10 @@
         <summary data-tip="Fleets"><span class="nav-icon" aria-hidden="true"><svg width="17" height="17" class="nav-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-fleets"/></svg></span><span class="nav-label">Fleets</span></summary>
         <div class="menu">
           <div class="nav-flyout-head">Fleets</div>
-          {{range index .NavLinks "fleets"}}<a href="{{.Href}}"{{if .Active}} class="active"{{end}}>{{.Label}}</a>
-          {{end}}
+          {{with index .NavGroups "fleets"}}{{range .}}<p class="nav-group-label">{{if .Icon}}{{.Icon}}{{end}}{{.Label}}</p>
+          {{range .Links}}<a href="{{.Href}}"{{if .Active}} class="active"{{end}}>{{.Label}}</a>
+          {{end}}{{end}}{{else}}{{range index .NavLinks "fleets"}}<a href="{{.Href}}"{{if .Active}} class="active"{{end}}>{{.Label}}</a>
+          {{end}}{{end}}
         </div>
       </details>
       {{end}}

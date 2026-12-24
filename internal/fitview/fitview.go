@@ -2409,9 +2409,6 @@ func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID in
 		if doc.Env == fit.EnvHighSec {
 			view.Notes = append(view.Notes, fitSecurityNotes(snap, engineItems, nameOf)...)
 		}
-		if !res.FullPower && res.DPS > 0 {
-			view.Notes = append(view.Notes, "The damage figures assume weapons and fighters still work in low power.")
-		}
 	}
 	return view
 }

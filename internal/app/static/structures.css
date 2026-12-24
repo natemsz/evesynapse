@@ -8,8 +8,9 @@
 .st-sub { display: block; color: var(--muted); }
 .st-table td.num, .st-table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .st-table .badge { white-space: nowrap; }
-.st-act { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
-.st-act form { margin: 0; }
+/* A cell stays a cell, so the line under its row runs straight across. */
+.st-act { text-align: right; white-space: nowrap; }
+.st-act form { display: inline-block; margin: 0 0 0 var(--space-2); }
 .badge.st-badge-corp { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
 .badge.st-badge-saved, .badge.st-badge-default { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 .st-band { color: var(--muted); }

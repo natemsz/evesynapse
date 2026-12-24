@@ -606,6 +606,10 @@ and Browse rows, the charge rows, the item sheet and the inspectors.
   draws one in a line (glyph, bold share, DPS in brackets, a slash
   between types); the range chart's legend draws the same line in JS
   (`mixLine` in fitrange.js) from each weapon group's `mix`.
+- **Ship modes:** `#fg-mode-defense`, `#fg-mode-sharpshooter`,
+  `#fg-mode-propulsion` and `#fg-mode-1` to `#fg-mode-3` are glyphs
+  too, drawn after the game's own mode icons. The workbench's mode
+  picker (`.seg.fit-modes`, over the hardpoint tiles) wears them.
 - **Where a kind comes from:** the server, never a template's own
   pick, and always the one registry in `internal/itemsheet/kinds.go`.
   A fitted figure's is `itemsheet.KindForLabel(label)` (the tooltip

@@ -194,7 +194,7 @@ func TestDoctrines(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	fit.ResetBurstData()
+	fit.ResetSDECaches()
 	booster := f.savedFit(f.userID, "Fleet Claymore", 22468, false, ``)
 	if _, err := f.app.db.ExecContext(f.ctx, `UPDATE local_fittings SET items_json = '{"name":"Fleet Claymore","shipTypeId":22468,"items":[{"typeId":42526,"qty":1}],"charges":{"42526":42832}}' WHERE id = $1`, booster); err != nil {
 		t.Fatal(err)

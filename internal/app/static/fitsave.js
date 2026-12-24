@@ -71,7 +71,8 @@
       implants: B.state.implants || {},
       boosts: B.state.boosts || [],
       projected: B.state.projected || [],
-      env: B.state.env || 0
+      env: B.state.env || 0,
+      mode: B.state.mode || 0
     };
     if (Array.isArray(B.state.fighterTubes)) fit.fighterTubes = B.state.fighterTubes.slice();
     return fit;

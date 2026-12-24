@@ -177,6 +177,9 @@ type FitDoc struct {
 	// 0 for none. On a structure it is the space it stands in
 	// (fitStructureSpaces).
 	Env int64 `json:"env,omitempty"`
+	// Mode is the mode the ship is in, for one that switches between
+	// modes (fit.ShipModes); 0 is the one it starts in.
+	Mode int64 `json:"mode,omitempty"`
 }
 
 // FitImplantSlots is how many implant slots a clone has.
@@ -2077,6 +2080,9 @@ type FitSimView struct {
 	Env        int64
 	EnvName    string
 	EnvEffects []FitImplantEffect
+	// Modes is what the ship switches between, with the one it is in
+	// marked; empty for a ship without modes.
+	Modes []FitModeOption
 	// CloneID is the selected clone (0 = active clone); Clones
 	// feeds the Clone dropdown; Implants is the ten slots (clone
 	// plus the fit's overrides); ImplantNote covers warming /
@@ -2311,6 +2317,7 @@ func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID in
 		base := fit.ComputeProjected(snap, doc.ShipTypeID, engineItems, levels, doc.Charges, nil, fleet, doc.Env, run.Projected)
 		view.ImplantEffects = FitImplantEffects(base, res)
 	}
+	view.Modes = fitModeOptions(run.Modes, doc.Mode)
 	view.Env = doc.Env
 	if snap.IsStructure(doc.ShipTypeID) {
 		view.EnvGroups = []FitEnvGroup{{Name: "Space", Options: fitStructureSpaces}}
@@ -2402,9 +2409,6 @@ func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID in
 		if doc.Env == fit.EnvHighSec {
 			view.Notes = append(view.Notes, fitSecurityNotes(snap, engineItems, nameOf)...)
 		}
-		if !res.FullPower && res.DPS > 0 {
-			view.Notes = append(view.Notes, "The damage figures assume weapons and fighters still work in low power.")
-		}
 	}
 	return view
 }
@@ -2452,6 +2456,7 @@ type FitRun struct {
 	BoostRows   []FitBoostRow
 	Projected   []fit.ProjectedInput // the fleet effects acting on the fit
 	Abyssal     map[int64]AbyssalFitItem
+	Modes       []fit.ShipMode // what the ship switches between
 }
 
 // AbyssalFitItem holds the resolved SDE base type and rolled dogma
@@ -2551,6 +2556,14 @@ func (app *Builder) LoadFitRun(ctx context.Context, doc *FitDoc, pilotID, cloneI
 			typeIDs = append(typeIDs, id)
 		}
 	}
+	modes, err := fit.ShipModes(ctx, app.queries, doc.ShipTypeID)
+	if err != nil {
+		logging.Errorf("fittings sim: load ship modes: %v", err)
+	}
+	run.Modes, doc.Mode = modes, fit.ShipModeIn(modes, doc.Mode)
+	if doc.Mode > 0 {
+		typeIDs = append(typeIDs, doc.Mode)
+	}
 	bursts, err := fit.Bursts(ctx, app.queries)
 	if err != nil {
 		logging.Errorf("fittings sim: load burst data: %v", err)
@@ -2608,6 +2621,9 @@ func (app *Builder) LoadFitRun(ctx context.Context, doc *FitDoc, pilotID, cloneI
 		run.Items = append(run.Items, fitLineEngineItemsAbyssal(snap, it, doc.Charges, run.Abyssal)...)
 	}
 	ApplyFighterTubes(run.Items, snap, doc.FighterTubes)
+	if doc.Mode > 0 {
+		run.Items = append(run.Items, fit.ItemInput{TypeID: doc.Mode, Quantity: 1})
+	}
 	if snap.IsStructure(doc.ShipTypeID) && doc.Env == fit.EnvHighSec {
 		for i := range run.Items {
 			if fitBarredInHighSec(snap, run.Items[i].TypeID) {

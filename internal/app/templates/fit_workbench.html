@@ -131,9 +131,11 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
     {{range .BayGroups}}{{if and (eq .Key "drone") .Short}}{{$isFtr := and (gt $.FighterTubesNum 0) (le $.DroneBWNum 0.0)}}<button type="button" class="fit-vcorner fit-vc-br{{if .Over}} fit-over{{end}}" popovertarget="fit-win-drone" aria-haspopup="dialog" title="{{if $isFtr}}Fighters{{else}}Drones{{end}}: {{.Short}}" data-tip-hover data-tip-name="{{if $isFtr}}Fighters{{else}}Drones{{end}}" data-tip-sub="{{if $isFtr}}Fighter launch tubes and hangar{{else}}{{.Note}}{{end}}" data-tip-lines="In use|{{.Short}}{{if .Over}}|bad{{end}}"><span class="fit-vc-head">{{if $isFtr}}{{template "fit-g" "fighter"}}{{else}}{{template "fit-g" "drones"}}{{end}}<span class="fit-vc-k">{{if $isFtr}}Fighters{{else}}Drones{{end}}</span></span><b>{{.Short}}</b>{{if .Fill}}<span class="fit-vc-gauge"><span class="{{geo "w" .Fill}}"></span></span>{{end}}</button>{{end}}{{end}}
   </div>
 </div>
-{{/* Under the ring: the hardpoint and calibration tiles, then the
+{{/* Under the ring: the mode of a ship that has modes (a tactical
+     destroyer, the Anhinga), the hardpoint and calibration tiles, then the
      Fitting card, a rack card of powergrid and CPU bars with the
      slots in use beside its heading. */}}
+{{if .Modes}}<div class="seg fit-modes" role="group" aria-label="Mode"><span class="fit-modes-k" aria-hidden="true">Mode</span>{{range .Modes}}{{if $.ReadOnly}}<span class="fit-mode{{if .On}} on{{end}}"{{if .On}} aria-current="true"{{end}} data-tip-hover data-tip-name="{{.Name}} mode" data-tip-lines="{{.TipLines}}">{{template "fit-g" .Glyph}}{{.Name}}</span>{{else}}<button type="button" class="fit-mode{{if .On}} on{{end}}" aria-pressed="{{.On}}" data-fit-mode="{{.TypeID}}" data-tip-hover data-tip-name="{{.Name}} mode" data-tip-lines="{{.TipLines}}">{{template "fit-g" .Glyph}}{{.Name}}</button>{{end}}{{end}}</div>{{end}}
 {{with .Stats}}<div class="fit-tiles">{{range .Tiles}}<div class="fit-tile{{if .Over}} over{{end}}"><span>{{.Label}}</span><strong>{{.Value}}</strong></div>{{end}}</div>{{end}}
 {{with .Stats}}<section class="fit-group fit-fitting-group" aria-label="Fitting">
   <h4><span>Fitting</span> <small class="fit-count prose-figs{{if .SlotsOver}} fit-over{{end}}">{{.SlotLine}}</small></h4>

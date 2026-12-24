@@ -230,6 +230,8 @@ func (f *fitting) addItems(items []ItemInput) {
 			kind = entRig
 		case snap.HasEffect(it.TypeID, EffectSubsystemSlot):
 			kind = entSubsystem
+		case snap.Groups[it.TypeID] == groupShipMode:
+			kind = entMode
 		case snap.Attrs[it.TypeID][AttrFighterSquadronMaxSize] > 0:
 			kind = entFighter
 		case snap.Attrs[it.TypeID][AttrDroneBandwidthUsed] > 0:
@@ -1569,9 +1571,12 @@ func (f *fitting) mobilityAndTargeting() {
 	}
 	res.SignatureRadius = f.shipAttr(AttrSignatureRadius)
 	res.MaxTargetRange = f.shipAttr(AttrMaxTargetRange)
-	if limit := f.shipAttr(AttrMaxRangeCap); limit > 0 {
-		res.MaxTargetRange = math.Min(res.MaxTargetRange, limit)
+	// A hull that states no cap has the attribute's default.
+	limit := f.shipAttr(AttrMaxRangeCap)
+	if limit <= 0 {
+		limit = maxRangeCapDefault
 	}
+	res.MaxTargetRange = math.Min(res.MaxTargetRange, limit)
 	res.ScanResolution = f.shipAttr(AttrScanResolution)
 	res.SensorStrength = math.Max(math.Max(f.shipAttr(AttrScanRadar), f.shipAttr(AttrScanLadar)),
 		math.Max(f.shipAttr(AttrScanMagnetometric), f.shipAttr(AttrScanGravimetric)))

@@ -150,6 +150,19 @@ func TestFitEngineOperationSemantics(t *testing.T) {
 		near(t, "stacked multiplier", res.ShipAttrs[64], want, 1e-6)
 	})
 
+	t.Run("a ship's mode stays out of the modules' stacking penalty", func(t *testing.T) {
+		fx := newFitFixture()
+		fx.attrs(ship, map[int64]float64{64: 2.0})
+		fx.meta(64, false, 1)
+		fx.attrs(2002, map[int64]float64{64: 1.1})
+		fx.effect(2002, 9001, 4, fitMod("shipID", "ItemModifier", 64, 64, 4))
+		// The sharpshooter mode: damage divided by 0.75.
+		fx.group(34321, groupShipMode).attrs(34321, map[int64]float64{2000: 0.75})
+		fx.effect(34321, 6000, 0, fitMod("shipID", "ItemModifier", 64, 2000, 5))
+		res := Compute(fx.snap, ship, []ItemInput{{TypeID: 2002}, {TypeID: 34321}}, nil, nil, nil)
+		near(t, "module and mode", res.ShipAttrs[64], 2.0*1.1/0.75, 1e-9)
+	})
+
 	t.Run("bonuses and penalties penalize in separate chains", func(t *testing.T) {
 		fx := newFitFixture()
 		fx.attrs(ship, map[int64]float64{64: 2.0})

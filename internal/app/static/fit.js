@@ -152,6 +152,7 @@ if (typeof module !== "undefined" && module.exports) {
       boosts: state.boosts || [],
       projected: state.projected || [],
       env: state.env || 0,
+      mode: state.mode || 0,
       pilot: pilotID(),
       clone: cloneID()
     };
@@ -206,7 +207,12 @@ if (typeof module !== "undefined" && module.exports) {
       });
       var prevRacks = current.querySelector(".fit-racks");
       var racksScroll = prevRacks ? prevRacks.scrollTop : 0;
+      var modeFocus = document.activeElement && current.contains(document.activeElement) ? document.activeElement.getAttribute("data-fit-mode") : null;
       current.replaceWith(fresh);
+      if (modeFocus) {
+        var modeNow = fresh.querySelector('[data-fit-mode="' + modeFocus + '"]');
+        if (modeNow) modeNow.focus({ preventScroll: true });
+      }
       // The live hologram moves in first, before anything reads layout.
       if (window.FitHolo) window.FitHolo.refresh(fresh);
       if (racksScroll) {
@@ -580,6 +586,7 @@ if (typeof module !== "undefined" && module.exports) {
       boosts: JSON.parse(JSON.stringify(state.boosts || [])),
       projected: JSON.parse(JSON.stringify(state.projected || [])),
       env: state.env || 0,
+      mode: state.mode || 0,
       fighterTubes: Array.isArray(state.fighterTubes) ? state.fighterTubes.slice() : null
     };
   }
@@ -596,6 +603,7 @@ if (typeof module !== "undefined" && module.exports) {
     state.boosts = JSON.parse(JSON.stringify(s.boosts || []));
     state.projected = JSON.parse(JSON.stringify(s.projected || []));
     state.env = s.env || 0;
+    state.mode = s.mode || 0;
     if (Array.isArray(s.fighterTubes)) state.fighterTubes = s.fighterTubes.slice();
     else delete state.fighterTubes;
     syncShipURL(state.shipTypeId, s.localId);
@@ -1226,6 +1234,7 @@ if (typeof module !== "undefined" && module.exports) {
     setLocalID("0");
     state.items = [];
     state.charges = {};
+    state.mode = 0;
     delete state.fighterTubes;
     syncShipURL(it.id, "0");
     markDirty();
@@ -1248,6 +1257,8 @@ if (typeof module !== "undefined" && module.exports) {
       // it neither toggles the row's tooltip nor picks anything.
       if (t.closest("[data-fit-info]")) { closeTip(); return; }
       if (t.closest("[data-fit-undo]")) { undo(); return; }
+      var modeBtn = t.closest("[data-fit-mode]");
+      if (modeBtn) { setMode(parseInt(modeBtn.getAttribute("data-fit-mode"), 10) || 0); return; }
       var boostAdd = t.closest("[data-fit-boost-add]");
       if (boostAdd) { addBoost(parseInt(boostAdd.getAttribute("data-fit-boost-add"), 10) || 0); return; }
       var boostRemove = t.closest("[data-fit-boost-remove]");
@@ -2096,6 +2107,18 @@ if (typeof module !== "undefined" && module.exports) {
     markDirty();
     simulate();
   }
+  // The mode the ship is in: a tactical destroyer's defense,
+  // sharpshooter or propulsion mode. The button pressed already is one.
+  function setMode(id) {
+    var on = workbench().querySelector("[data-fit-mode].on");
+    // 0 is the mode the ship starts in, which only the page names. A
+    // chosen one counts at once, before the new figures arrive.
+    if ((state.mode || (on && parseInt(on.getAttribute("data-fit-mode"), 10))) === id) return;
+    pushHistory();
+    state.mode = id;
+    markDirty();
+    simulate();
+  }
   // A doctrine's boosts: the boosts its fits give, added as fleet
   // boost rows the pilot can still adjust. The list comes from the
   // doctrines module, for the account's corporations.
@@ -2456,6 +2479,7 @@ if (typeof module !== "undefined" && module.exports) {
       boosts: state.boosts || [],
       projected: state.projected || [],
       env: state.env || 0,
+      mode: state.mode || 0,
       pilot: pilotID(),
       clone: cloneID()
     };

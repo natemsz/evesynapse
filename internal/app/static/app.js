@@ -2122,6 +2122,25 @@
         });
     })();
 
+    // Battle Reports: a pick narrows the list to that place or that
+    // name, in the order and size it already has.
+    (function () {
+      var box = root.querySelector("#br-q");
+      attachSuggest(
+        box,
+        root.querySelector("#br-suggest"),
+        suggestURL("/intel/battles/suggest", null),
+        function (it) {
+          var to = new URLSearchParams();
+          to.set(it.kind, it.id);
+          ["pilots", "sort"].forEach(function (name) {
+            var field = box.form.elements[name];
+            if (field && field.value && field.value !== "new") to.set(name, field.value);
+          });
+          window.location.href = "/intel/battles/?" + to;
+        });
+    })();
+
     // A console directory's filter box (Assets' station list, or any
     // box marked data-dir-filter) narrows its directory rows by name,
     // in place.

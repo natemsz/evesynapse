@@ -318,6 +318,7 @@ type Battle struct {
 	BuiltAt   time.Time       `json:"built_at"`
 	Sides     json.RawMessage `json:"sides"`
 	Body      []byte          `json:"body"`
+	Who       []int64         `json:"who"`
 }
 
 type BattleFight struct {

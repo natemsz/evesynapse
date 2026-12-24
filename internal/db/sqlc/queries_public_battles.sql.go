@@ -12,6 +12,40 @@ import (
 	"time"
 )
 
+const countBattlesOf = `-- name: CountBattlesOf :many
+SELECT i.id::bigint AS id, (
+    SELECT count(*) FROM battles b WHERE b.system_id = i.id OR b.region_id = i.id OR b.who @> ARRAY[i.id]
+)::bigint AS battles
+FROM unnest($1::bigint[]) AS i(id)
+`
+
+type CountBattlesOfRow struct {
+	ID      int64 `json:"id"`
+	Battles int64 `json:"battles"`
+}
+
+// How many battles each of these systems, regions, pilots, corporations
+// and alliances has.
+func (q *Queries) CountBattlesOf(ctx context.Context, ids []int64) ([]CountBattlesOfRow, error) {
+	rows, err := q.db.Query(ctx, countBattlesOf, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountBattlesOfRow
+	for rows.Next() {
+		var i CountBattlesOfRow
+		if err := rows.Scan(&i.ID, &i.Battles); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countPublicKillsByDay = `-- name: CountPublicKillsByDay :many
 SELECT date_trunc('day', killmail_time, 'UTC')::timestamptz AS day, count(*)::bigint AS kills FROM kills
 WHERE killmail_time >= $1::timestamptz AND killmail_time < $2::timestamptz AND public
@@ -77,9 +111,24 @@ const getBattle = `-- name: GetBattle :one
 SELECT id, system_id, region_id, started_at, ended_at, kills, pilots, value, settled, built_at, sides, body FROM battles WHERE id = $1::bigint
 `
 
-func (q *Queries) GetBattle(ctx context.Context, id int64) (Battle, error) {
+type GetBattleRow struct {
+	ID        int64           `json:"id"`
+	SystemID  int64           `json:"system_id"`
+	RegionID  int64           `json:"region_id"`
+	StartedAt time.Time       `json:"started_at"`
+	EndedAt   time.Time       `json:"ended_at"`
+	Kills     int32           `json:"kills"`
+	Pilots    int32           `json:"pilots"`
+	Value     float64         `json:"value"`
+	Settled   bool            `json:"settled"`
+	BuiltAt   time.Time       `json:"built_at"`
+	Sides     json.RawMessage `json:"sides"`
+	Body      []byte          `json:"body"`
+}
+
+func (q *Queries) GetBattle(ctx context.Context, id int64) (GetBattleRow, error) {
 	row := q.db.QueryRow(ctx, getBattle, id)
-	var i Battle
+	var i GetBattleRow
 	err := row.Scan(
 		&i.ID,
 		&i.SystemID,
@@ -109,9 +158,9 @@ func (q *Queries) GetBattleMove(ctx context.Context, oldID int64) (int64, error)
 }
 
 const insertBattle = `-- name: InsertBattle :one
-INSERT INTO battles (system_id, region_id, started_at, ended_at, kills, pilots, value, settled, built_at, sides, body)
+INSERT INTO battles (system_id, region_id, started_at, ended_at, kills, pilots, value, settled, built_at, sides, who, body)
 VALUES ($1, $2, $3, $4, $5, $6,
-    $7, $8, $9, $10, $11)
+    $7, $8, $9, $10, $11::bigint[], $12)
 RETURNING id
 `
 
@@ -126,6 +175,7 @@ type InsertBattleParams struct {
 	Settled   bool            `json:"settled"`
 	BuiltAt   time.Time       `json:"built_at"`
 	Sides     json.RawMessage `json:"sides"`
+	Who       []int64         `json:"who"`
 	Body      []byte          `json:"body"`
 }
 
@@ -141,6 +191,7 @@ func (q *Queries) InsertBattle(ctx context.Context, arg InsertBattleParams) (int
 		arg.Settled,
 		arg.BuiltAt,
 		arg.Sides,
+		arg.Who,
 		arg.Body,
 	)
 	var id int64
@@ -264,6 +315,105 @@ func (q *Queries) ListBattleSystemsOfDay(ctx context.Context, arg ListBattleSyst
 	return items, nil
 }
 
+const listBattles = `-- name: ListBattles :many
+SELECT id, system_id, region_id, started_at, ended_at, kills, pilots, value, settled, sides FROM battles
+WHERE ($1::bigint = 0 OR system_id = $1::bigint)
+  AND ($2::bigint = 0 OR region_id = $2::bigint)
+  AND ($3::bigint = 0 OR who @> ARRAY[$3::bigint])
+  AND ($4::bigint = 0 OR pilots >= $4::bigint)
+  AND ($5::bigint = 0 OR CASE $6::text
+    WHEN 'old' THEN (started_at, id) > (to_timestamp($7::double precision), $5::bigint)
+    WHEN 'isk' THEN (value, id) < ($7::double precision, $5::bigint)
+    WHEN 'isklow' THEN (value, id) > ($7::double precision, $5::bigint)
+    WHEN 'pilots' THEN (pilots, id) < ($7::double precision::bigint, $5::bigint)
+    WHEN 'pilotslow' THEN (pilots, id) > ($7::double precision::bigint, $5::bigint)
+    WHEN 'losses' THEN (kills, id) < ($7::double precision::bigint, $5::bigint)
+    WHEN 'losseslow' THEN (kills, id) > ($7::double precision::bigint, $5::bigint)
+    ELSE (started_at, id) < (to_timestamp($7::double precision), $5::bigint)
+  END)
+ORDER BY
+  CASE WHEN $6::text = 'new' THEN started_at END DESC,
+  CASE WHEN $6::text = 'old' THEN started_at END ASC,
+  CASE WHEN $6::text = 'isk' THEN value END DESC,
+  CASE WHEN $6::text = 'isklow' THEN value END ASC,
+  CASE WHEN $6::text = 'pilots' THEN pilots END DESC,
+  CASE WHEN $6::text = 'pilotslow' THEN pilots END ASC,
+  CASE WHEN $6::text = 'losses' THEN kills END DESC,
+  CASE WHEN $6::text = 'losseslow' THEN kills END ASC,
+  CASE WHEN $6::text IN ('old', 'isklow', 'pilotslow', 'losseslow') THEN id END ASC,
+  CASE WHEN $6::text NOT IN ('old', 'isklow', 'pilotslow', 'losseslow') THEN id END DESC
+LIMIT $8::bigint
+`
+
+type ListBattlesParams struct {
+	SystemID  int64   `json:"system_id"`
+	RegionID  int64   `json:"region_id"`
+	Who       int64   `json:"who"`
+	MinPilots int64   `json:"min_pilots"`
+	BeforeID  int64   `json:"before_id"`
+	Sort      string  `json:"sort"`
+	BeforeKey float64 `json:"before_key"`
+	MaxRows   int64   `json:"max_rows"`
+}
+
+type ListBattlesRow struct {
+	ID        int64           `json:"id"`
+	SystemID  int64           `json:"system_id"`
+	RegionID  int64           `json:"region_id"`
+	StartedAt time.Time       `json:"started_at"`
+	EndedAt   time.Time       `json:"ended_at"`
+	Kills     int32           `json:"kills"`
+	Pilots    int32           `json:"pilots"`
+	Value     float64         `json:"value"`
+	Settled   bool            `json:"settled"`
+	Sides     json.RawMessage `json:"sides"`
+}
+
+// A page of battles: of one system or region, of everyone or of one
+// pilot, corporation or alliance, in the order asked for. before_id is
+// the last battle of the page before, 0 for the first page, and
+// before_key what that battle was sorted by. Each order and its page
+// mark match one index, so a page reads only its own rows.
+func (q *Queries) ListBattles(ctx context.Context, arg ListBattlesParams) ([]ListBattlesRow, error) {
+	rows, err := q.db.Query(ctx, listBattles,
+		arg.SystemID,
+		arg.RegionID,
+		arg.Who,
+		arg.MinPilots,
+		arg.BeforeID,
+		arg.Sort,
+		arg.BeforeKey,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListBattlesRow
+	for rows.Next() {
+		var i ListBattlesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SystemID,
+			&i.RegionID,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.Kills,
+			&i.Pilots,
+			&i.Value,
+			&i.Settled,
+			&i.Sides,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBattlesHoldingKills = `-- name: ListBattlesHoldingKills :many
 SELECT battle_id, count(*)::bigint AS kills FROM battle_kills
 WHERE killmail_id = ANY($1::bigint[])
@@ -286,78 +436,6 @@ func (q *Queries) ListBattlesHoldingKills(ctx context.Context, killmailIds []int
 	for rows.Next() {
 		var i ListBattlesHoldingKillsRow
 		if err := rows.Scan(&i.BattleID, &i.Kills); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listEntityBattles = `-- name: ListEntityBattles :many
-SELECT b.id, b.system_id, b.region_id, b.started_at, b.ended_at, b.kills, b.pilots, b.value, b.settled, b.sides
-FROM battles b
-WHERE b.id IN (
-    SELECT bk.battle_id FROM (
-        SELECT f.killmail_id FROM kill_entity_feed f
-        WHERE f.kind = $1::text AND f.entity_id = $2::bigint
-        ORDER BY f.killmail_time DESC, f.killmail_id DESC LIMIT $3::bigint
-    ) newest JOIN battle_kills bk ON bk.killmail_id = newest.killmail_id
-)
-ORDER BY b.started_at DESC, b.id DESC
-LIMIT $4::bigint
-`
-
-type ListEntityBattlesParams struct {
-	Kind     string `json:"kind"`
-	EntityID int64  `json:"entity_id"`
-	MaxKills int64  `json:"max_kills"`
-	MaxRows  int64  `json:"max_rows"`
-}
-
-type ListEntityBattlesRow struct {
-	ID        int64           `json:"id"`
-	SystemID  int64           `json:"system_id"`
-	RegionID  int64           `json:"region_id"`
-	StartedAt time.Time       `json:"started_at"`
-	EndedAt   time.Time       `json:"ended_at"`
-	Kills     int32           `json:"kills"`
-	Pilots    int32           `json:"pilots"`
-	Value     float64         `json:"value"`
-	Settled   bool            `json:"settled"`
-	Sides     json.RawMessage `json:"sides"`
-}
-
-// The newest battles a pilot, corporation or alliance has a kill or a
-// loss in, read off its newest kills.
-func (q *Queries) ListEntityBattles(ctx context.Context, arg ListEntityBattlesParams) ([]ListEntityBattlesRow, error) {
-	rows, err := q.db.Query(ctx, listEntityBattles,
-		arg.Kind,
-		arg.EntityID,
-		arg.MaxKills,
-		arg.MaxRows,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListEntityBattlesRow
-	for rows.Next() {
-		var i ListEntityBattlesRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.SystemID,
-			&i.RegionID,
-			&i.StartedAt,
-			&i.EndedAt,
-			&i.Kills,
-			&i.Pilots,
-			&i.Value,
-			&i.Settled,
-			&i.Sides,
-		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -450,77 +528,6 @@ func (q *Queries) ListNamesHolding(ctx context.Context, arg ListNamesHoldingPara
 			return nil, err
 		}
 		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listRecentBattles = `-- name: ListRecentBattles :many
-SELECT id, system_id, region_id, started_at, ended_at, kills, pilots, value, settled, sides FROM battles
-WHERE ($1::bigint = 0 OR system_id = $1::bigint)
-  AND ($2::bigint = 0 OR region_id = $2::bigint)
-  AND pilots >= $3::bigint
-  AND (started_at, id) < ($4::timestamptz, $5::bigint)
-ORDER BY started_at DESC, id DESC
-LIMIT $6::bigint
-`
-
-type ListRecentBattlesParams struct {
-	SystemID   int64     `json:"system_id"`
-	RegionID   int64     `json:"region_id"`
-	MinPilots  int64     `json:"min_pilots"`
-	BeforeTime time.Time `json:"before_time"`
-	BeforeID   int64     `json:"before_id"`
-	MaxRows    int64     `json:"max_rows"`
-}
-
-type ListRecentBattlesRow struct {
-	ID        int64           `json:"id"`
-	SystemID  int64           `json:"system_id"`
-	RegionID  int64           `json:"region_id"`
-	StartedAt time.Time       `json:"started_at"`
-	EndedAt   time.Time       `json:"ended_at"`
-	Kills     int32           `json:"kills"`
-	Pilots    int32           `json:"pilots"`
-	Value     float64         `json:"value"`
-	Settled   bool            `json:"settled"`
-	Sides     json.RawMessage `json:"sides"`
-}
-
-// The newest battles, of one system or region or of all.
-func (q *Queries) ListRecentBattles(ctx context.Context, arg ListRecentBattlesParams) ([]ListRecentBattlesRow, error) {
-	rows, err := q.db.Query(ctx, listRecentBattles,
-		arg.SystemID,
-		arg.RegionID,
-		arg.MinPilots,
-		arg.BeforeTime,
-		arg.BeforeID,
-		arg.MaxRows,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListRecentBattlesRow
-	for rows.Next() {
-		var i ListRecentBattlesRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.SystemID,
-			&i.RegionID,
-			&i.StartedAt,
-			&i.EndedAt,
-			&i.Kills,
-			&i.Pilots,
-			&i.Value,
-			&i.Settled,
-			&i.Sides,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -731,8 +738,8 @@ func (q *Queries) TakeDueBattleSystems(ctx context.Context, arg TakeDueBattleSys
 
 const updateBattle = `-- name: UpdateBattle :exec
 UPDATE battles SET started_at = $1, ended_at = $2, kills = $3, pilots = $4,
-    value = $5, settled = $6, built_at = $7, sides = $8, body = $9
-WHERE id = $10
+    value = $5, settled = $6, built_at = $7, sides = $8, who = $9::bigint[], body = $10
+WHERE id = $11
 `
 
 type UpdateBattleParams struct {
@@ -744,6 +751,7 @@ type UpdateBattleParams struct {
 	Settled   bool            `json:"settled"`
 	BuiltAt   time.Time       `json:"built_at"`
 	Sides     json.RawMessage `json:"sides"`
+	Who       []int64         `json:"who"`
 	Body      []byte          `json:"body"`
 	ID        int64           `json:"id"`
 }
@@ -758,6 +766,7 @@ func (q *Queries) UpdateBattle(ctx context.Context, arg UpdateBattleParams) erro
 		arg.Settled,
 		arg.BuiltAt,
 		arg.Sides,
+		arg.Who,
 		arg.Body,
 		arg.ID,
 	)

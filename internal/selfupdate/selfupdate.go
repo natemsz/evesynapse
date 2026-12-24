@@ -1219,13 +1219,17 @@ func runReleaseUpdate(current, target, arch string, stdout, stderr io.Writer, de
 	if code := installUpdate(target, source, m.SHA256, arch, stdout, stderr, display); code != 0 {
 		return code
 	}
-	if got, ok := installedVersion(target); ok {
+	if got, ok := readInstalledVersion(target); ok {
 		fmt.Fprintf(stdout, "EveSynapse is now on %s.\n", got)
 	} else {
 		fmt.Fprintf(stdout, "EveSynapse is now on %s.\n", latest)
 	}
 	return 0
 }
+
+// readInstalledVersion is installedVersion; a var so a test that
+// installs another system's program does not run it.
+var readInstalledVersion = installedVersion
 
 // installedVersion runs the freshly installed binary's -version
 // mode and returns what it reports, so an update reads its own

@@ -1177,11 +1177,8 @@ func (app *tool) handleFitSaveToEVE(w http.ResponseWriter, r *http.Request) {
 		fail("Could not reach EVE for "+charName+". Sign in again if it keeps failing.", true)
 		return
 	}
-	var created struct {
-		FittingID int64 `json:"fitting_id"`
-	}
 	path := fmt.Sprintf("/characters/%d/fittings/", req.CharacterID)
-	if err := app.deps.PostESI(ctx, token, path, esiBody, &created); err != nil {
+	if err := app.deps.PostESI(ctx, token, path, esiBody, nil); err != nil {
 		var se *esi.StatusError
 		if errors.As(err, &se) && se.Code == http.StatusForbidden {
 			fail(charName+" was linked before EveSynapse asked for fitting write access. Sign in again to grant it, then save once more.", true)
@@ -1197,9 +1194,7 @@ func (app *tool) handleFitSaveToEVE(w http.ResponseWriter, r *http.Request) {
 	if ferr := app.deps.RefreshSnapshot(ctx, ch, esi.SnapFittings); ferr != nil {
 		logging.Errorf("fittings save-to-eve: refetch fittings for character %d: %v", req.CharacterID, ferr)
 	}
-	writeFitJSON(w, map[string]any{
-		"ok": true, "fittingId": created.FittingID, "name": name, "characterId": req.CharacterID,
-	})
+	writeFitJSON(w, map[string]any{"ok": true, "name": name})
 }
 
 // safeFitNext reports whether n is an on-site path under /fittings/

@@ -16,9 +16,8 @@
 .st-band-null, .st-band-wh { color: var(--v-bad, #e5533d); }
 .st-band-low { color: var(--gold); }
 .st-band-high { color: var(--kept, var(--pos)); }
-.st-fits { margin-bottom: var(--space-3); }
+.st-fits { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
 .st-fits > p { margin: 0; }
-.st-fits > .l-chips { margin-top: var(--space-2); }
 .st-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-3); }
 .st-f { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
 .st-f > input, .st-f > select { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }

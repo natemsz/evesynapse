@@ -2,15 +2,15 @@ EveSynapse
 Copyright (c) 2026 Nate Sanchez (natemsz, https://natems.dev)
 All rights reserved.
 
-SPDX-License-Identifier: LicenseRef-Agentic-BSD-3-Clause-Clear-1.1
+SPDX-License-Identifier: LicenseRef-Agentic-BSD-3-Clause-Clear-1.2
 
 -------------------------------------------------------------------------------
-PART A. SOURCE CODE LICENSE (Agentic Clear BSD 3-Clause License, Version 1.1)
-Canonical text: https://github.com/natemsz/agentic-bsd-3-clause-clear/blob/v1.1/LICENSE
+PART A. SOURCE CODE LICENSE (Agentic Clear BSD 3-Clause License, Version 1.2)
+Canonical text: https://github.com/natemsz/agentic-bsd-3-clause-clear/blob/v1.2/LICENSE
 -------------------------------------------------------------------------------
 
 Agentic Clear BSD 3-Clause License
-Version 1.1
+Version 1.2
 
 Copyright (c) 2026 Nate Sanchez (natemsz, https://natems.dev)
 All rights reserved.
@@ -32,9 +32,14 @@ below) provided that the following conditions are met:
 
      * AI Scraping, Model Training, and Agentic Assistance:
 
-       In this condition, "Covered Material" means this software in source or
-       binary form, and the documentation, data files, prompts, configuration,
-       tests, and images distributed with it.
+       In this condition:
+         - "Covered Material" means this software in source or binary form,
+           and the documentation, data files, prompts, configuration, tests,
+           and images distributed with it.
+         - "Non-Commercial Purpose" means use that is not primarily intended
+           for or directed toward commercial advantage or monetary
+           compensation. Voluntary donations or sponsorships for a freely
+           available project do not by themselves make a use commercial.
 
        (a) No AI Scraping or Training. You may not scrape, harvest, crawl,
            ingest, or otherwise use the Covered Material to develop or improve
@@ -48,52 +53,53 @@ below) provided that the following conditions are met:
            equivalent laws worldwide.
 
        (b) Non-Commercial Agentic Assistance. Notwithstanding subsection (a),
-           a developer acting strictly for non-commercial purposes may provide
-           this software to an AI coding agent or assistant solely to read,
-           understand, debug, extend, modify, enhance, or contribute to this
-           software, their local or hosted installations, or derivative works,
-           provided that:
+           a developer acting strictly for a Non-Commercial Purpose may
+           provide this software to an AI coding agent or assistant solely to
+           read, understand, debug, extend, modify, enhance, or contribute to
+           this software, their local or hosted installations, or derivative
+           works, provided that:
 
-           (i)  the developer does not authorize the AI provider to retain or
-                train on this software, and keeps model training and training
-                data retention disabled wherever the tool offers that control;
-                and
+           (i)  the developer uses only a tool or service tier whose terms do
+                not permit training on the Covered Material or retaining it
+                beyond subsection (d), and keeps model training and training
+                data retention disabled; and
 
            (ii) as an express condition of this clause, any public
-                distribution, contribution, derivative work, or hosted
-                installation gives clear, prominent credit to the copyright
-                holder and the original project (in the README or
-                documentation, and in a user-visible location such as the
-                footer or About page for hosted installations).
+                distribution, derivative work, or hosted installation gives
+                clear, prominent credit to the copyright holder and the
+                original project (in the README or documentation, and in a
+                user-visible location such as the footer or About page for
+                hosted installations).
 
        (c) Commercial Agentic Use. Use of AI coding agents or assistants with
-           this software for commercial purposes is not permitted under
-           subsection (b) and requires separate written permission from the
-           copyright holder.
+           this software for any purpose other than a Non-Commercial Purpose
+           is not permitted under subsection (b) and requires separate written
+           permission from the copyright holder. Passive indexing of
+           unmodified Covered Material solely as an external dependency (such
+           as reading public interfaces, type definitions, or documentation)
+           by an AI-enabled editor or IDE is permitted, provided the AI
+           provider complies with subsection (d) and no Covered Material is
+           modified, extended, or forked using the AI tool.
 
        (d) No Rights for AI Providers. A developer's use of an AI tool with
            the Covered Material, whether under subsection (b) or with
            permission under subsection (c), gives the provider of that tool no
            license or right to use the Covered Material for anything in
-           subsection (a), or to keep it longer than needed to answer that
-           developer's requests.
+           subsection (a), or to retain it beyond transient caching and
+           short-term abuse-monitoring or legal-compliance logs (not to exceed
+           30 days) that are strictly isolated from model training and
+           evaluation.
 
-       (e) Excluded Parties. No permission of any kind is granted to a company
-           that develops general-purpose AI models for release or sale, to its
-           affiliates, or to anyone acting on its behalf. Developers outside
-           such a company may still use its tools as subsections (b) and (c)
-           allow.
-
-       (f) Carried Forward. Every copy, modified version, and derivative work
+       (e) Carried Forward. Every copy, modified version, and derivative work
            stays subject to this condition. So does any dataset or model
            weights made from the Covered Material; this does not permit making
            them.
 
-       (g) Hosting. Publishing or hosting this software where others can reach
+       (f) Hosting. Publishing or hosting this software where others can reach
            it, such as in a public repository, is not by itself a breach, even
            if a third party scrapes it from there.
 
-       (h) Scope, Termination, and Severability. This condition limits the
+       (g) Scope, Termination, and Severability. This condition limits the
            scope of the permission granted by this license. Use outside it is
            not licensed. A breach of this condition ends the permission of the
            party in breach, and of no one else who complies. If the breach was

@@ -2,15 +2,15 @@ EveSynapse
 Copyright (c) 2026 Nate Sanchez (natemsz, https://natems.dev)
 All rights reserved.
 
-SPDX-License-Identifier: LicenseRef-Agentic-BSD-3-Clause-Clear-1.0
+SPDX-License-Identifier: LicenseRef-Agentic-BSD-3-Clause-Clear-1.1
 
 -------------------------------------------------------------------------------
-PART A. SOURCE CODE LICENSE (Agentic Clear BSD 3-Clause License, Version 1.0)
-Canonical text: https://github.com/natemsz/agentic-bsd-3-clause-clear/blob/v1.0/LICENSE
+PART A. SOURCE CODE LICENSE (Agentic Clear BSD 3-Clause License, Version 1.1)
+Canonical text: https://github.com/natemsz/agentic-bsd-3-clause-clear/blob/v1.1/LICENSE
 -------------------------------------------------------------------------------
 
 Agentic Clear BSD 3-Clause License
-Version 1.0
+Version 1.1
 
 Copyright (c) 2026 Nate Sanchez (natemsz, https://natems.dev)
 All rights reserved.
@@ -32,14 +32,20 @@ below) provided that the following conditions are met:
 
      * AI Scraping, Model Training, and Agentic Assistance:
 
+       In this condition, "Covered Material" means this software in source or
+       binary form, and the documentation, data files, prompts, configuration,
+       tests, and images distributed with it.
+
        (a) No AI Scraping or Training. You may not scrape, harvest, crawl,
-           ingest, or otherwise use this software (in source or binary form)
-           to train, fine-tune, distill, evaluate, or construct artificial
-           intelligence or machine learning models, weights, or datasets, nor
-           authorize any third party to do so. The copyright holder expressly
-           reserves all rights against text and data mining (TDM), including
-           under Article 4(3) of EU Directive 2019/790 and equivalent laws
-           worldwide.
+           ingest, or otherwise use the Covered Material to develop or improve
+           an artificial intelligence or machine learning model. This includes
+           pretraining, training, post-training, fine-tuning, reinforcement,
+           distillation, evaluation, benchmarking, generating synthetic
+           training data, and building weights or datasets. You may not
+           authorize or knowingly help any third party to do so. The copyright
+           holder expressly reserves all rights against text and data mining
+           (TDM), including under Article 4(3) of EU Directive 2019/790 and
+           equivalent laws worldwide.
 
        (b) Non-Commercial Agentic Assistance. Notwithstanding subsection (a),
            a developer acting strictly for non-commercial purposes may provide
@@ -64,6 +70,37 @@ below) provided that the following conditions are met:
            this software for commercial purposes is not permitted under
            subsection (b) and requires separate written permission from the
            copyright holder.
+
+       (d) No Rights for AI Providers. A developer's use of an AI tool with
+           the Covered Material, whether under subsection (b) or with
+           permission under subsection (c), gives the provider of that tool no
+           license or right to use the Covered Material for anything in
+           subsection (a), or to keep it longer than needed to answer that
+           developer's requests.
+
+       (e) Excluded Parties. No permission of any kind is granted to a company
+           that develops general-purpose AI models for release or sale, to its
+           affiliates, or to anyone acting on its behalf. Developers outside
+           such a company may still use its tools as subsections (b) and (c)
+           allow.
+
+       (f) Carried Forward. Every copy, modified version, and derivative work
+           stays subject to this condition. So does any dataset or model
+           weights made from the Covered Material; this does not permit making
+           them.
+
+       (g) Hosting. Publishing or hosting this software where others can reach
+           it, such as in a public repository, is not by itself a breach, even
+           if a third party scrapes it from there.
+
+       (h) Scope, Termination, and Severability. This condition limits the
+           scope of the permission granted by this license. Use outside it is
+           not licensed. A breach of this condition ends the permission of the
+           party in breach, and of no one else who complies. If the breach was
+           unintentional and is cured within 30 days of written notice, the
+           permission is restored. If any part of this condition cannot be
+           enforced, the rest stays in force, and no permission is granted for
+           the uses in subsection (a).
 
 NO EXPRESS OR IMPLIED LICENSES TO ANY PARTY'S PATENT RIGHTS ARE GRANTED BY
 THIS LICENSE. THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND

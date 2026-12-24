@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"html/template"
 	"net/http"
 	"strconv"
 	"strings"
@@ -504,5 +505,17 @@ func TestNavGroupsMirror(t *testing.T) {
 	}
 	if !(peopleAt < groupsAt && groupsAt < assetsAt) {
 		t.Error("the Groups page does not render inside the sidebar's People group")
+	}
+
+	// Every grouped section's menu draws its headings: the map
+	// alone changes nothing in a menu whose markup ignores it.
+	for section, groups := range sectionGroups {
+		_, menu, _ := strings.Cut(body, `data-nav-category="`+section+`"`)
+		menu, _, _ = strings.Cut(menu, "</details>")
+		for _, g := range groups {
+			if !strings.Contains(menu, template.HTMLEscapeString(g.Label)+`</p>`) {
+				t.Errorf("the sidebar's %s menu misses the %s heading", section, g.Label)
+			}
+		}
 	}
 }

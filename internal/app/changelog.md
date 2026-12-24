@@ -7,7 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v1.2.1.0] - 2026-12-24
+## [v1.2.1.1] - 2026-12-24
+
+Automated build of EveSynapse v1.2.1.1. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🐛 Bug Fixes
+* Keep the module list in place and make removing a module easier by @natemsz in #998
+
+### 🧰 Maintenance & Dependencies
+* Bump version to 1.2.1.1 by @natemsz in #999
+
+## [v1.2.1.0]
 
 Automated build of EveSynapse v1.2.1.0. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
 If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).

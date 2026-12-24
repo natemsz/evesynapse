@@ -24,14 +24,21 @@ const (
 
 	effectBombLaunching = 2971
 
+	// A structure's point defense and Vorton projector, and the charge
+	// group of its guided bombs.
+	effectPointDefense    = 6443
+	effectLightningWeapon = 6447
+	groupGuidedBomb       = 1548
+
 	effectEmergencyHullEnergizer = 6484
 	effectIndustrialInvulnerable = 6719
 	effectWarpDisruptSphere      = 3380
 )
 
 // doomsdayEffects are the titans' and dreadnoughts' superweapons:
-// one target, a lance or reaper sweeping an area, or a cone.
-var doomsdayEffects = []int64{4489, 4490, 4491, 4492, 6201, 6472, 6473}
+// one target, a lance or reaper sweeping an area, or a cone. A
+// structure's Vorton projector arcs from target to target.
+var doomsdayEffects = []int64{4489, 4490, 4491, 4492, 6201, 6472, 6473, effectLightningWeapon}
 
 const (
 	attrMiningAmount          = 77
@@ -44,6 +51,7 @@ const (
 	attrDoomsdayDamageRadius  = 2263
 	attrDoomsdayDamageSeconds = 2264
 	attrDoomsdayDamageCycle   = 2265
+	attrVortonTargets         = 2104
 	attrMassBonusPercentage   = 1131
 	attrMaxVelocityMultiplier = 1470
 
@@ -189,7 +197,8 @@ func (f *fitting) mine(ent *entity, n, cycle float64) {
 // strike: area or one-off damage on long cycles, so not in DPS.
 func (f *fitting) bombsAndDoomsdays(ent *entity, cycle float64) {
 	snap, res := f.snap, f.res
-	if charge := ent.charge; charge != nil && snap.HasEffect(charge.typeID, effectBombLaunching) {
+	if charge := ent.charge; charge != nil &&
+		(snap.HasEffect(charge.typeID, effectBombLaunching) || snap.Groups[charge.typeID] == groupGuidedBomb) {
 		dmg := 0.0
 		for _, a := range damageAttrs {
 			dmg += charge.get(snap, a)
@@ -211,6 +220,7 @@ func (f *fitting) bombsAndDoomsdays(ent *entity, cycle float64) {
 		}
 		res.DoomsdayDamage = dmg
 		res.DoomsdaySeconds = cycle
+		res.DoomsdayTargets = int(ent.get(snap, attrVortonTargets))
 		// A lance or reaper deals its damage every tick for a while,
 		// over an area.
 		if tick := ent.get(snap, attrDoomsdayDamageCycle); tick > 0 {

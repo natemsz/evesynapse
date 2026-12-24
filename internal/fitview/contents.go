@@ -60,7 +60,7 @@ func (app *Builder) SlotFamilies(ctx context.Context, typeIDs []int64) map[int64
 	out := map[int64]string{}
 	effects, err := app.queries.ListSDETypeEffectsIn(ctx, db.ListSDETypeEffectsInParams{
 		TypeIds:   typeIDs,
-		EffectIds: []int64{fit.EffectRigSlot, fit.EffectSubsystemSlot, fit.EffectHiPower, fit.EffectMedPower, fit.EffectLoPower},
+		EffectIds: []int64{fit.EffectRigSlot, fit.EffectSubsystemSlot, fit.EffectServiceSlot, fit.EffectHiPower, fit.EffectMedPower, fit.EffectLoPower},
 	})
 	if err != nil {
 		return out
@@ -128,7 +128,7 @@ func ESIFitDoc(f esi.Fitting, familyOf map[int64]string) *FitDoc {
 func esiSlotFamily(flag string) string {
 	for _, s := range []struct{ prefix, family string }{
 		{"HiSlot", FitFamilyHigh}, {"MedSlot", FitFamilyMedium}, {"LoSlot", FitFamilyLow}, {"RigSlot", FitFamilyRig},
-		{"SubSystemSlot", FitFamilySubsystem}, {"DroneBay", FitFamilyDrone}, {"FighterBay", FitFamilyFighter},
+		{"SubSystemSlot", FitFamilySubsystem}, {"ServiceSlot", FitFamilyService}, {"DroneBay", FitFamilyDrone}, {"FighterBay", FitFamilyFighter},
 	} {
 		if strings.HasPrefix(flag, s.prefix) {
 			return s.family
@@ -151,7 +151,7 @@ func (app *Builder) typeNamer(ctx context.Context, typeIDs []int64) func(int64) 
 // fitSlotLabels names the slots in the order a fit lists them.
 var fitSlotLabels = []struct{ Family, Label string }{
 	{FitFamilyHigh, "High slots"}, {FitFamilyMedium, "Medium slots"}, {FitFamilyLow, "Low slots"},
-	{FitFamilyRig, "Rig slots"}, {FitFamilySubsystem, "Subsystem slots"}, {FitFamilyDrone, "Drone bay"},
+	{FitFamilyRig, "Rig slots"}, {FitFamilySubsystem, "Subsystem slots"}, {FitFamilyService, "Service slots"}, {FitFamilyDrone, "Drone bay"},
 	{FitFamilyFighter, "Fighter bay"}, {FitFamilyCargo, "Cargo hold"},
 }
 

@@ -68,7 +68,7 @@ var FitTank = (function () {
       className: "fit-range fit-tank",
       titleId: "fit-tank-title",
       title: "Tank under fire",
-      subtitle: "From full, under a steady stream of damage, repairs running on the capacitor"
+      subtitle: "From full, under a steady stream of damage, with any repairs running on the capacitor"
     });
     dlg = pop.dlg;
     body = pop.body;
@@ -255,7 +255,7 @@ var FitTank = (function () {
     form.querySelector(".fit-tank-mix").hidden = pick.source !== "custom";
     var dps = fields.dps.querySelector("input");
     dps.placeholder = num(pick.source === "fit" && data && data.source === "fit" ? data.dps : (base ? base.dps : 0));
-    fields.dps.querySelector("span").textContent = pick.dps > 0 ? "Damage per second" : (pick.source === "fit" ? "Damage per second (the fit's own)" : "Damage per second (your fit's own)");
+    fields.dps.querySelector("span").textContent = pick.dps > 0 ? "Damage per second" : (pick.source === "fit" ? "Damage per second (the fit's own)" : (base && base.structure ? "Damage per second (reaches its damage cap)" : "Damage per second (your fit's own)"));
     summary();
     layerRows();
     draw();
@@ -273,6 +273,9 @@ var FitTank = (function () {
       line.textContent = "Holds under " + what + ": it dips to " + one(data.settle) + "% of its effective hit points.";
     }
     sum.appendChild(line);
+    if (data.structure) {
+      sum.appendChild(el("p", "fit-ramp-sum", "Time under fire only: the reinforcement timers between the layers are not counted."));
+    }
     if (data.capDryAt > 0) {
       var cap = el("p", "fit-ramp-sum fit-over", "The capacitor runs too low for a repairer after " + secs(data.capDryAt) + "; from then the repairs only run as the capacitor allows.");
       sum.appendChild(cap);
@@ -291,7 +294,8 @@ var FitTank = (function () {
     rows.textContent = "";
     if (!data) return;
     var head = el("tr");
-    ["Layer", "Effective HP", "Repair at best", "Repair on capacitor", "Broke"].forEach(function (h, i) {
+    // A structure repairs nothing under fire; its damage cap is what counts.
+    (data.structure ? ["Layer", "Effective HP", "Damage cap", "Broke"] : ["Layer", "Effective HP", "Repair at best", "Repair on capacitor", "Broke"]).forEach(function (h, i) {
       var th = el("th", null, h);
       th.scope = "col";
       if (i) th.className = "num";
@@ -307,21 +311,20 @@ var FitTank = (function () {
       th.scope = "row";
       tr.appendChild(th);
       tr.appendChild(el("td", "num", num(l.ehp)));
-      tr.appendChild(el("td", "num", l.tank > 0 ? one(l.tank) + " EHP/s" : "-"));
-      var held = el("td", "num", l.tank > 0 ? one(l.held) + " EHP/s" : "-");
-      if (l.tank > 0 && l.held < l.tank * 0.995) held.classList.add("fit-over");
-      tr.appendChild(held);
+      if (data.structure) {
+        tr.appendChild(el("td", "num", l.limit > 0 ? num(l.limit) + " HP/s" : "None"));
+      } else {
+        tr.appendChild(el("td", "num", l.tank > 0 ? one(l.tank) + " EHP/s" : "-"));
+        var held = el("td", "num", l.tank > 0 ? one(l.held) + " EHP/s" : "-");
+        if (l.tank > 0 && l.held < l.tank * 0.995) held.classList.add("fit-over");
+        tr.appendChild(held);
+      }
       tr.appendChild(el("td", "num", l.brokeAt > 0 ? secs(l.brokeAt) : "Held"));
       tb.appendChild(tr);
     });
     rows.appendChild(tb);
   }
 
-  var TIME_STEPS = [5, 10, 15, 30, 60, 120, 300, 600];
-  function timeStep(span) {
-    for (var i = 0; i < TIME_STEPS.length; i++) if (span / 4 <= TIME_STEPS[i]) return TIME_STEPS[i];
-    return 600;
-  }
   function niceStep(span) {
     var raw = span / 4, mag = Math.pow(10, Math.floor(Math.log10(raw || 1)));
     var f = raw / mag;
@@ -347,7 +350,7 @@ var FitTank = (function () {
     var yStep = niceStep(total), yMax = Math.ceil(total / yStep) * yStep;
     function X(t) { return L + (W - L - R) * t / end; }
     function Y(v) { return T + (H - T - B) * (1 - v / yMax); }
-    function C(v) { return T + (H - T - B) * (1 - v / 100); }
+    function capY(v) { return T + (H - T - B) * (1 - v / 100); }
     var root = svg("svg", { viewBox: "0 0 " + W + " " + H, width: W, height: H, "class": "fit-range-svg", role: "img", tabindex: "0",
       "aria-label": "Effective hit points left in shield, armor and hull, 0 to " + secs(end) + (cap ? ", with the capacitor percent" : "") + ". Arrow keys move the reading." });
     for (var v = 0; v <= yMax + 1e-9; v += yStep) {
@@ -358,7 +361,7 @@ var FitTank = (function () {
     }
     if (cap) {
       for (var c = 0; c <= 100; c += 50) {
-        var tc = svg("text", { x: W - R + 6, y: C(c) + 4, "class": "fit-range-tick fit-tank-captick" });
+        var tc = svg("text", { x: W - R + 6, y: capY(c) + 4, "class": "fit-range-tick fit-tank-captick" });
         tc.textContent = c + "%";
         root.appendChild(tc);
       }
@@ -381,7 +384,7 @@ var FitTank = (function () {
       for (var j = 0; j < n; j++) under[j] += left[j];
     });
     if (cap) {
-      root.appendChild(svg("polyline", { points: data.t.map(function (t, i) { return X(t).toFixed(1) + "," + C(cap[i]).toFixed(1); }).join(" "), "class": "fit-tank-cap" }));
+      root.appendChild(svg("polyline", { points: data.t.map(function (t, i) { return X(t).toFixed(1) + "," + capY(cap[i]).toFixed(1); }).join(" "), "class": "fit-tank-cap" }));
     }
     if (data.capDryAt > 0 && data.capDryAt <= end) {
       root.appendChild(svg("line", { x1: X(data.capDryAt), x2: X(data.capDryAt), y1: T, y2: H - B, "class": "fit-ramp-full fit-cap-dry" }));

@@ -1,6 +1,10 @@
 package fitview
 
-import "fmt"
+import (
+	"fmt"
+
+	"evesynapse/internal/fit"
+)
 
 // A fit's system environment (FitDoc.Env): a wormhole or incursion
 // effect beacon, or an abyssal weather. One at a time: a ship is in
@@ -51,6 +55,24 @@ var fitIncursionBeacons = []FitEnvOption{
 	{3069, "Incursion, vanguard system"},
 	{3493, "Incursion, assault system"},
 	{3494, "Incursion, headquarters system"},
+}
+
+// fitStructureSpaces are the environments a structure has: the space it
+// stands in, which sets how strong its rigs are.
+var fitStructureSpaces = []FitEnvOption{
+	{0, "Null security or wormhole"},
+	{fit.EnvLowSec, "Low security"},
+	{fit.EnvHighSec, "High security"},
+}
+
+// fitStructureSpace is one of those, the first for an unknown value.
+func fitStructureSpace(env int64) FitEnvOption {
+	for _, o := range fitStructureSpaces {
+		if o.TypeID == env {
+			return o
+		}
+	}
+	return fitStructureSpaces[0]
 }
 
 // FitEnvGroups is the picker's environments, by family.

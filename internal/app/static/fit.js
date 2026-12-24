@@ -234,7 +234,7 @@ if (typeof module !== "undefined" && module.exports) {
       syncChargeButtons();
       syncSplitRows();
       syncFilterUI();
-      syncSubsystemUI();
+      syncHullUI();
       syncUndoButtons();
       syncFullButton();
       if (beforeShip !== shipOf(fresh)) {
@@ -404,7 +404,7 @@ if (typeof module !== "undefined" && module.exports) {
   var previewTimer = null;
   var previewAbort = null;
   var previewOK = !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
-  var previewKinds = { high: 1, medium: 1, low: 1, rig: 1, subsystem: 1, drone: 1, fighter: 1 };
+  var previewKinds = { high: 1, medium: 1, low: 1, rig: 1, subsystem: 1, service: 1, drone: 1, fighter: 1 };
   // Answers are kept per fit state, so sweeping back over a row costs
   // no second call; a throttled answer (429) pauses previews for a
   // minute so they never use up the edits' share.
@@ -776,7 +776,7 @@ if (typeof module !== "undefined" && module.exports) {
 
   // Slot families with a fixed maximum: adding past it is a
   // plain-language refusal, never a silent no-op.
-  var fitFamLabels = { high: "high", medium: "mid", low: "low", rig: "rig", subsystem: "subsystem" };
+  var fitFamLabels = { high: "high", medium: "mid", low: "low", rig: "rig", subsystem: "subsystem", service: "service" };
   // A hull takes one subsystem of each kind: the fitted subsystem of
   // the same kind as typeID, or null.
   function subsystemTaken(typeID) {
@@ -1457,7 +1457,6 @@ if (typeof module !== "undefined" && module.exports) {
     }).catch(function () {});
   });
   syncFilterUI();
-  syncSubsystemUI();
   syncChargeButtons();
   syncSplitRows();
   // Populate the clone dropdown for the initially-selected pilot
@@ -1470,12 +1469,12 @@ if (typeof module !== "undefined" && module.exports) {
   // What the explorer and the search list (the filter chips): a
   // fresh bench starts on hulls and fits.
   var modFamily = state.shipTypeId ? "module" : "ship";
-  var moduleFams = { module: 1, high: 1, medium: 1, low: 1, rig: 1, subsystem: 1 };
-  var kindOrder = ["fit", "public", "ship", "high", "medium", "low", "rig", "subsystem", "drone", "fighter", "charge", "implant", "cargo"];
+  var moduleFams = { module: 1, high: 1, medium: 1, low: 1, rig: 1, subsystem: 1, service: 1 };
+  var kindOrder = ["fit", "public", "ship", "high", "medium", "low", "rig", "subsystem", "service", "drone", "fighter", "charge", "implant", "cargo"];
   var kindLabels = {
     fit: "Your fits", public: "Public fits", ship: "Hulls",
     high: "High slots", medium: "Mid slots", low: "Low slots",
-    rig: "Rigs", subsystem: "Subsystems", drone: "Drones", fighter: "Fighters", charge: "Charges",
+    rig: "Rigs", subsystem: "Subsystems", service: "Services", drone: "Drones", fighter: "Fighters", charge: "Charges",
     implant: "Implants", cargo: "Cargo"
   };
 
@@ -1532,7 +1531,7 @@ if (typeof module !== "undefined" && module.exports) {
   // right now, in words, or "" when it will (or no hull is loaded).
   // Over-budget modules can still be added, as in game; the stats
   // panel then shows what is over.
-  var rackKinds = { high: 1, medium: 1, low: 1, rig: 1, subsystem: 1 };
+  var rackKinds = { high: 1, medium: 1, low: 1, rig: 1, subsystem: 1, service: 1 };
   function rowReason(it) {
     var wb = workbench();
     if (!wb || !it || it.kind === "ship" || it.kind === "charge") return "";
@@ -1923,7 +1922,7 @@ if (typeof module !== "undefined" && module.exports) {
     var kind = it.kind || "";
     if (kind === "charge") { pickCharge(it); return; }
     if (kind === "high" || kind === "medium" || kind === "low" ||
-        kind === "rig" || kind === "subsystem" || kind === "drone" || kind === "fighter") {
+        kind === "rig" || kind === "subsystem" || kind === "service" || kind === "drone" || kind === "fighter") {
       if (checkRestricted(it.id, it.name, kind)) return;
       addItem(it.id, 1, kind);
       return;
@@ -2088,12 +2087,12 @@ if (typeof module !== "undefined" && module.exports) {
     simulate();
   }
   // The system the fit flies in: a wormhole, incursion or abyssal
-  // weather type, 0 for normal space.
+  // weather type, 0 for normal space; the kind of space for a structure.
   function setEnv(id) {
     if ((state.env || 0) === id) return;
     pushHistory();
     state.env = id;
-    pendingFlash = { type: "group", family: "boosts" };
+    pendingFlash = hullIsStructure ? null : { type: "group", family: "boosts" };
     markDirty();
     simulate();
   }
@@ -2631,13 +2630,15 @@ if (typeof module !== "undefined" && module.exports) {
   var browseCache = {};
   var browseOpen = {};
   var browseScroll = 0;
-  var browseRackFams = { module: 1, high: 1, medium: 1, low: 1, rig: 1, subsystem: 1, drone: 1, fighter: 1 };
+  var browseRackFams = { module: 1, high: 1, medium: 1, low: 1, rig: 1, subsystem: 1, service: 1, drone: 1, fighter: 1 };
   var famNames = {
     ship: searchFits ? "hulls and fits" : "hulls", module: "modules", high: "high slot modules",
-    medium: "mid slot modules", low: "low slot modules", rig: "rigs", subsystem: "subsystems",
+    medium: "mid slot modules", low: "low slot modules", rig: "rigs", subsystem: "subsystems", service: "services",
     drone: "drones and fighters", fighter: "fighters", charge: "ammunition and charges", implant: "implants",
     any: "cargo: ammo, drones, refits, fuel"
   };
+  var structureFamNames = { drone: "fighters", any: "the hold: ammo, fuel blocks, fighters" };
+  function famName(fam) { return (hullIsStructure && structureFamNames[fam]) || famNames[fam]; }
   // With no hull on the bench the explorer is all there is.
   function browseShown() {
     if (!state.shipTypeId) return true;
@@ -2677,7 +2678,7 @@ if (typeof module !== "undefined" && module.exports) {
   function syncSearchPlaceholder() {
     if (!modInput) return;
     if (!modInput.hasAttribute("data-fit-ph")) modInput.setAttribute("data-fit-ph", modInput.placeholder);
-    modInput.placeholder = browseShown() ? "Search " + famNames[modFamily] : modInput.getAttribute("data-fit-ph");
+    modInput.placeholder = browseShown() ? "Search " + famName(modFamily) : modInput.getAttribute("data-fit-ph");
   }
   function searchHandover() {
     syncSearchPlaceholder();
@@ -3814,16 +3815,28 @@ if (typeof module !== "undefined" && module.exports) {
     }
   });
 
-  // --- subsystem UI gating ----------------------------------------
-  // The subsystem ring/group/search-family only appear when the
-  // hull supports subsystems (data-fit-subsystems on .fit-wb).
-  function syncSubsystemUI() {
+  // --- filters by hull ---------------------------------------------
+  // The filters a hull has: subsystems on a strategic cruiser
+  // (data-fit-subsystems on .fit-wb); services, and no drones or
+  // implants, on a structure (data-fit-structure), whose modules have
+  // trees of their own, so the open branches close.
+  var hullIsStructure = false;
+  function syncHullUI() {
     var wb = workbench();
-    var ok = wb && wb.getAttribute("data-fit-subsystems") === "1";
-    var chip = document.querySelector('#fit-slotchips button[data-fam="subsystem"]');
-    if (chip) chip.hidden = !ok;
-    if (!ok && modFamily === "subsystem") setFamChip("module");
+    var on = function (attr) { return !!wb && wb.getAttribute(attr) === "1"; };
+    var structure = on("data-fit-structure");
+    var show = { subsystem: on("data-fit-subsystems"), service: structure, implant: !structure };
+    Object.keys(show).forEach(function (fam) {
+      var chip = editor.querySelector('.fit-famchips button[data-fam="' + fam + '"]');
+      if (chip) chip.hidden = !show[fam];
+    });
+    var bay = editor.querySelector('#fit-famchips button[data-fam="drone"]');
+    if (bay) bay.textContent = structure ? "Fighters" : "Drones";
+    if (structure !== hullIsStructure) browseOpen = {};
+    hullIsStructure = structure;
+    if (show[modFamily] === false) setFamChip("module");
   }
+  syncHullUI();
 
   function fitNotice(msg, isErr, relink) {
     var old = editor.querySelector(".fit-notice");

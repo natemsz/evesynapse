@@ -402,11 +402,21 @@ func (app *tool) handleFitPickerJSON(w http.ResponseWriter, r *http.Request) {
 		{fitview.FitFamilyLow, fit.EffectLoPower, "low", 8},
 		{fitview.FitFamilyRig, fit.EffectRigSlot, "rig", 6},
 		{fitview.FitFamilySubsystem, fit.EffectSubsystemSlot, "subsystem", 6},
+		{fitview.FitFamilyService, fit.EffectServiceSlot, "service", 8},
+	}
+	// A structure takes structure modules, standup fighters and their
+	// charges; a ship none of those.
+	structure := app.structureHull(r)
+	tree := func(family string) string {
+		if structure {
+			return fitview.StructureFamilyPrefix + family
+		}
+		return family
 	}
 	querySlotFamily := func(family, kind string, lim int64) []module.SuggestItem {
 		effectID := fitview.FitSlotEffectByFamily[family]
 		rows, err := app.queries.ListFitSlotTypes(ctx, db.ListFitSlotTypesParams{
-			EffectID: effectID, Q: query, Lim: lim, Meta: meta,
+			EffectID: effectID, Q: query, Lim: lim, Meta: meta, Structure: structure,
 		})
 		if err != nil {
 			logging.Errorf("fittings picker: family %s: %v", family, err)
@@ -460,7 +470,7 @@ pick:
 			} else {
 				logging.Errorf("fittings picker: drones: %v", err)
 			}
-			if rows, err := app.queries.ListFitFighterTypes(ctx, db.ListFitFighterTypesParams{Q: query, Lim: 6, Meta: meta}); err == nil {
+			if rows, err := app.queries.ListFitFighterTypes(ctx, db.ListFitFighterTypesParams{Q: query, Lim: 6, Meta: meta, Structure: structure}); err == nil {
 				for _, row := range rows {
 					out = append(out, module.SuggestItem{ID: row.TypeID, Name: row.Name, Label: row.GroupName, Kind: "fighter"})
 				}
@@ -474,7 +484,7 @@ pick:
 			for _, it := range out {
 				seen[it.ID] = true
 			}
-			for _, it := range app.cargoRows(ctx, query, 0, 8) {
+			for _, it := range app.cargoRows(ctx, tree("cargo"), query, 0, 8) {
 				if !seen[it.ID] {
 					out = append(out, it)
 				}
@@ -503,7 +513,7 @@ pick:
 				out = append(out, module.SuggestItem{ID: row.TypeID, Name: row.Name, Label: row.GroupName, Kind: "drone"})
 			}
 			// The Drones filter holds fighters too.
-			if rows, err := app.queries.ListFitFighterTypes(ctx, db.ListFitFighterTypesParams{Q: query, Lim: 10, Meta: meta}); err == nil {
+			if rows, err := app.queries.ListFitFighterTypes(ctx, db.ListFitFighterTypesParams{Q: query, Lim: 10, Meta: meta, Structure: structure}); err == nil {
 				for _, row := range rows {
 					out = append(out, module.SuggestItem{ID: row.TypeID, Name: row.Name, Label: row.GroupName, Kind: "fighter"})
 				}
@@ -511,7 +521,7 @@ pick:
 				logging.Errorf("fittings picker: fighters: %v", err)
 			}
 		case family == fitview.FitFamilyFighter:
-			rows, err := app.queries.ListFitFighterTypes(ctx, db.ListFitFighterTypesParams{Q: query, Lim: 25, Meta: meta})
+			rows, err := app.queries.ListFitFighterTypes(ctx, db.ListFitFighterTypesParams{Q: query, Lim: 25, Meta: meta, Structure: structure})
 			if err != nil {
 				logging.Errorf("fittings picker: fighters: %v", err)
 				break
@@ -574,7 +584,7 @@ pick:
 			if strings.TrimSpace(query) == "" {
 				break
 			}
-			rows, err := app.queries.SearchFitBrowseTypes(ctx, db.SearchFitBrowseTypesParams{Family: "charge", Q: query, Meta: meta, Lim: 40})
+			rows, err := app.queries.SearchFitBrowseTypes(ctx, db.SearchFitBrowseTypesParams{Family: tree("charge"), Q: query, Meta: meta, Lim: 40})
 			if err != nil {
 				logging.Errorf("fittings picker: charges: %v", err)
 				break
@@ -585,7 +595,7 @@ pick:
 		case family == "any":
 			// The Cargo filter: what a combat pilot carries (the cargo
 			// Browse tree's types), never blueprints, skills or ore.
-			out = append(out, app.cargoRows(ctx, query, meta, 25)...)
+			out = append(out, app.cargoRows(ctx, tree("cargo"), query, meta, 25)...)
 		default:
 			if _, isSlot := fitview.FitSlotEffectByFamily[family]; isSlot {
 				out = append(out, querySlotFamily(family, family, 25)...)
@@ -602,10 +612,11 @@ pick:
 	app.writePickRows(w, r, usableByPilot(out))
 }
 
-// cargoRows searches the cargo Browse tree's types by name: the cargo
-// hold's search, in the Cargo filter and in the unified search.
-func (app *tool) cargoRows(ctx context.Context, query string, meta, lim int64) []module.SuggestItem {
-	rows, err := app.queries.SearchFitBrowseTypes(ctx, db.SearchFitBrowseTypesParams{Family: "cargo", Q: query, Meta: meta, Lim: lim})
+// cargoRows searches the cargo Browse tree's types by name, a ship's or
+// a structure's: the hold's search, in the Cargo filter and in the
+// unified search.
+func (app *tool) cargoRows(ctx context.Context, family, query string, meta, lim int64) []module.SuggestItem {
+	rows, err := app.queries.SearchFitBrowseTypes(ctx, db.SearchFitBrowseTypesParams{Family: family, Q: query, Meta: meta, Lim: lim})
 	if err != nil {
 		logging.Errorf("fittings picker: cargo: %v", err)
 		return nil
@@ -655,6 +666,17 @@ func (app *tool) pickRows(r *http.Request, rows []module.SuggestItem) []pickRow 
 	return out
 }
 
+// structureHull reports whether the request's hull (ship) is a
+// structure, whose pickers list structure modules.
+func (app *tool) structureHull(r *http.Request) bool {
+	id, _ := strconv.ParseInt(r.URL.Query().Get("ship"), 10, 64)
+	if id <= 0 {
+		return false
+	}
+	cats, err := app.queries.ListSDETypeCategories(r.Context(), []int64{id})
+	return err == nil && len(cats) == 1 && cats[0].CategoryID == itemsheet.CategoryStructure
+}
+
 // browseGroup is one market group row of the Browse tree.
 type browseGroup struct {
 	ID    int64  `json:"id"`
@@ -676,6 +698,16 @@ func (app *tool) handleFitBrowseJSON(w http.ResponseWriter, r *http.Request) {
 	if family == "any" {
 		family = "cargo" // the Cargo filter reads the cargo tree
 	}
+	// With a structure on the bench every filter but the hulls lists what
+	// a structure fits, which has trees of its own.
+	prefix := ""
+	if family != "ship" && app.structureHull(r) {
+		prefix = fitview.StructureFamilyPrefix
+		if family == fitview.FitFamilyDrone {
+			family = fitview.FitFamilyFighter // no drones, only standup fighters
+		}
+		family = prefix + family
+	}
 	group, _ := strconv.ParseInt(q.Get("group"), 10, 64)
 	meta, _ := strconv.ParseInt(q.Get("meta"), 10, 64)
 	out := struct {
@@ -685,7 +717,7 @@ func (app *tool) handleFitBrowseJSON(w http.ResponseWriter, r *http.Request) {
 	// kinds (Fittable only) names the slot families with a free slot:
 	// the groups then count only those and drop out when they hold none.
 	if raw := q.Get("kinds"); raw != "" {
-		groups, err := app.queries.ListFitBrowseGroupsFor(ctx, db.ListFitBrowseGroupsForParams{Families: browseKinds(raw), Family: family, ParentGroupID: group})
+		groups, err := app.queries.ListFitBrowseGroupsFor(ctx, db.ListFitBrowseGroupsForParams{Families: browseKinds(raw, prefix), Family: family, ParentGroupID: group})
 		if err != nil {
 			logging.Errorf("fittings browse: fittable groups: %v", err)
 		}
@@ -708,7 +740,7 @@ func (app *tool) handleFitBrowseJSON(w http.ResponseWriter, r *http.Request) {
 		}
 		items := make([]module.SuggestItem, 0, len(rows))
 		for _, row := range rows {
-			items = append(items, module.SuggestItem{ID: row.TypeID, Name: row.Name, Label: row.GroupName, Kind: row.Family})
+			items = append(items, module.SuggestItem{ID: row.TypeID, Name: row.Name, Label: row.GroupName, Kind: strings.TrimPrefix(row.Family, prefix)})
 		}
 		out.Types = app.pickRows(r, app.newPickFilter(r).filter(items))
 	}
@@ -718,15 +750,15 @@ func (app *tool) handleFitBrowseJSON(w http.ResponseWriter, r *http.Request) {
 }
 
 // browseKinds reads the Browse tree's kinds parameter: the slot
-// families, comma separated, that Fittable only keeps. Unknown names
-// are dropped.
-func browseKinds(raw string) []string {
+// families, comma separated, that Fittable only keeps, as the tree
+// stores them (prefix is a structure's). Unknown names are dropped.
+func browseKinds(raw, prefix string) []string {
 	var out []string
 	for _, k := range strings.Split(raw, ",") {
 		switch k {
 		case fitview.FitFamilyHigh, fitview.FitFamilyMedium, fitview.FitFamilyLow, fitview.FitFamilyRig,
-			fitview.FitFamilySubsystem, fitview.FitFamilyDrone, fitview.FitFamilyFighter:
-			out = append(out, k)
+			fitview.FitFamilySubsystem, fitview.FitFamilyService, fitview.FitFamilyDrone, fitview.FitFamilyFighter:
+			out = append(out, prefix+k)
 		}
 	}
 	return out
@@ -951,6 +983,7 @@ var fitESIFlagFamilies = []struct {
 	{fitview.FitFamilyLow, "LoSlot", 8, "low-slot"},
 	{fitview.FitFamilyRig, "RigSlot", 3, "rig"},
 	{fitview.FitFamilySubsystem, "SubSystemSlot", 4, "subsystem"},
+	{fitview.FitFamilyService, "ServiceSlot", 8, "service-slot"},
 }
 
 // fitESIFittingBody maps the editor document to the ESI fitting
@@ -969,7 +1002,7 @@ func fitESIFittingBody(name string, doc *fitview.FitDoc, familyOf map[int64]stri
 	byFamily := map[string][]placed{}
 	for _, it := range doc.Items {
 		switch it.FamilyIn(familyOf) {
-		case fitview.FitFamilyHigh, fitview.FitFamilyMedium, fitview.FitFamilyLow, fitview.FitFamilyRig, fitview.FitFamilySubsystem:
+		case fitview.FitFamilyHigh, fitview.FitFamilyMedium, fitview.FitFamilyLow, fitview.FitFamilyRig, fitview.FitFamilySubsystem, fitview.FitFamilyService:
 			for i := 0; i < it.Qty; i++ {
 				p := placed{id: it.TypeID}
 				if i < len(it.Charges) {
@@ -1435,7 +1468,7 @@ func (app *tool) attachFitEditor(ctx context.Context, r *http.Request, data *Pag
 		}
 	case shipID > 0:
 		// An empty fit of one hull, from its item page.
-		if cats, err := app.queries.ListSDETypeCategories(ctx, []int64{shipID}); err == nil && len(cats) == 1 && cats[0].CategoryID == itemsheet.CategoryShip {
+		if cats, err := app.queries.ListSDETypeCategories(ctx, []int64{shipID}); err == nil && len(cats) == 1 && itemsheet.IsHull(cats[0].CategoryID) {
 			doc.ShipTypeID = shipID
 		}
 	default:

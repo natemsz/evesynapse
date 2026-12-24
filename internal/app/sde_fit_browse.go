@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/fit"
@@ -49,7 +50,15 @@ var fitBrowseFamilies = []string{
 	fitview.FitFamilyRig, fitview.FitFamilySubsystem,
 	fitview.FitFamilyDrone, fitview.FitFamilyFighter, "charge",
 	fitBrowseShip, fitBrowseImplant,
+	structureFamily(fitview.FitFamilyHigh), structureFamily(fitview.FitFamilyMedium), structureFamily(fitview.FitFamilyLow),
+	structureFamily(fitview.FitFamilyRig), structureFamily(fitview.FitFamilyService),
+	structureFamily(fitview.FitFamilyFighter), structureFamily("charge"),
 }
+
+// structureFamily is a slot family, or a tree, as a structure has it:
+// its modules, rigs, services, standup fighters and charges fit no
+// ship, so they are families of their own.
+func structureFamily(fam string) string { return fitview.StructureFamilyPrefix + fam }
 
 // The trees that join families: all is every slot, drone and charge
 // family's groups laid out as one tree, module the five slot
@@ -101,9 +110,26 @@ var (
 	}
 )
 
+// fitStructureHold reports whether a structure's hold carries a type:
+// its fuel blocks, the ammunition and fighters it uses, and modules and
+// cores for it.
+func fitStructureHold(category, group int64, standup bool) bool {
+	const fuelBlocks = 1136
+	return standup || group == fuelBlocks || category == sdeCategoryStructureModule
+}
+
 // fitBrowseTrees names the trees a family's types list under: its
 // own, and the joined trees it belongs to.
 func fitBrowseTrees(fam string) []string {
+	if own, ok := strings.CutPrefix(fam, fitview.StructureFamilyPrefix); ok {
+		switch own {
+		case fitBrowseCargo:
+			return []string{fam}
+		case fitview.FitFamilyFighter, "charge":
+			return []string{fam, structureFamily(fitBrowseAll)}
+		}
+		return []string{fam, structureFamily(fitBrowseModule), structureFamily(fitBrowseAll)}
+	}
 	switch fam {
 	case fitBrowseShip, fitBrowseImplant:
 		return []string{fam}
@@ -120,12 +146,14 @@ func fitBrowseTrees(fam string) []string {
 // fitBrowseVersion marks the tree builder below. When it moves on,
 // ensureFitBrowse rebuilds the stored tree from the stored static
 // data, so a change here needs no new import.
-const fitBrowseVersion = "4"
+const fitBrowseVersion = "5"
 
-// The dump's categories of ammunition and other charges, implants
-// and boosters, and structure modules and rigs (not for ships, so
-// not in the tree); hulls are sdeCategoryShip.
+// The dump's categories of structures, ammunition and other charges,
+// implants and boosters, and structure modules and rigs (for
+// structures only, so in families of their own); ships are
+// sdeCategoryShip.
 const (
+	sdeCategoryStructure       = 65
 	sdeCategoryCharge          = 8
 	sdeCategoryImplant         = 20
 	sdeCategoryStructureModule = 66
@@ -146,6 +174,7 @@ func buildFitBrowse(parsed *parsedSDE) ([]fitBrowseGroup, []fitBrowseType) {
 		fit.EffectHiPower:       fitview.FitFamilyHigh,
 		fit.EffectMedPower:      fitview.FitFamilyMedium,
 		fit.EffectLoPower:       fitview.FitFamilyLow,
+		fit.EffectServiceSlot:   fitview.FitFamilyService,
 	}
 	effectFam := map[int64]map[string]bool{}
 	for _, te := range parsed.typeEffects {
@@ -160,8 +189,13 @@ func buildFitBrowse(parsed *parsedSDE) ([]fitBrowseGroup, []fitBrowseType) {
 	structureFighter := map[int64]bool{}
 	droneBW := map[int64]bool{}
 	implantSlot := map[int64]bool{}
+	loads := map[int64][]int64{} // type -> the charge groups it loads
 	for _, a := range parsed.typeAttrs {
 		if a.value <= 0 {
+			continue
+		}
+		if slices.Contains(fitview.FitChargeGroupAttrs, a.attributeID) {
+			loads[a.typeID] = append(loads[a.typeID], int64(a.value))
 			continue
 		}
 		switch a.attributeID {
@@ -179,11 +213,30 @@ func buildFitBrowse(parsed *parsedSDE) ([]fitBrowseGroup, []fitBrowseType) {
 	for _, g := range parsed.groups {
 		groupCat[g.groupID] = g.categoryID
 	}
+	// The charge groups only structure weapons load.
+	shipCharge, structureCharge := map[int64]bool{}, map[int64]bool{}
+	for _, t := range parsed.types {
+		for _, g := range loads[t.typeID] {
+			if groupCat[t.groupID] == sdeCategoryStructureModule {
+				structureCharge[g] = true
+			} else {
+				shipCharge[g] = true
+			}
+		}
+	}
+	for g := range shipCharge {
+		delete(structureCharge, g)
+	}
 	familyOf := func(t sdeTypeRow) string {
 		switch groupCat[t.groupID] {
 		case sdeCategoryStructureModule:
+			for _, fam := range []string{fitview.FitFamilyRig, fitview.FitFamilyService, fitview.FitFamilyHigh, fitview.FitFamilyMedium, fitview.FitFamilyLow} {
+				if effectFam[t.typeID][fam] {
+					return structureFamily(fam)
+				}
+			}
 			return ""
-		case sdeCategoryShip:
+		case sdeCategoryShip, sdeCategoryStructure:
 			return fitBrowseShip
 		case sdeCategoryImplant:
 			// Implants only; boosters go in the cargo hold.
@@ -200,7 +253,7 @@ func buildFitBrowse(parsed *parsedSDE) ([]fitBrowseGroup, []fitBrowseType) {
 			return fitview.FitFamilySubsystem
 		case squadron[t.typeID]:
 			if structureFighter[t.typeID] {
-				return ""
+				return structureFamily(fitview.FitFamilyFighter)
 			}
 			return fitview.FitFamilyFighter
 		case droneBW[t.typeID]:
@@ -211,6 +264,8 @@ func buildFitBrowse(parsed *parsedSDE) ([]fitBrowseGroup, []fitBrowseType) {
 			return fitview.FitFamilyMedium
 		case fams[fitview.FitFamilyLow]:
 			return fitview.FitFamilyLow
+		case structureCharge[t.groupID]:
+			return structureFamily("charge")
 		case groupCat[t.groupID] == sdeCategoryCharge:
 			return "charge"
 		}
@@ -240,6 +295,9 @@ func buildFitBrowse(parsed *parsedSDE) ([]fitBrowseGroup, []fitBrowseType) {
 		if cat := groupCat[t.groupID]; fitCargoTypes[t.typeID] || fitCargoGroups[t.groupID] || fitCargoCategories[cat] && !fitCargoSkipGroups[t.groupID] {
 			fams = append(fams, fitBrowseCargo)
 		}
+		if fitStructureHold(groupCat[t.groupID], t.groupID, structureCharge[t.groupID] || structureFighter[t.typeID]) {
+			fams = append(fams, structureFamily(fitBrowseCargo))
+		}
 		for _, fam := range fams {
 			types = append(types, fitBrowseType{family: fam, typeID: t.typeID, marketGroupID: t.marketGroupID, name: t.name})
 			// Walk to the top; the guard stops a malformed parent loop.
@@ -265,7 +323,8 @@ func buildFitBrowse(parsed *parsedSDE) ([]fitBrowseGroup, []fitBrowseType) {
 	}
 
 	var groups []fitBrowseGroup
-	trees := append(append([]string{}, fitBrowseFamilies...), fitBrowseModule, fitBrowseAll, fitBrowseCargo)
+	trees := append(append([]string{}, fitBrowseFamilies...), fitBrowseModule, fitBrowseAll, fitBrowseCargo,
+		structureFamily(fitBrowseModule), structureFamily(fitBrowseAll), structureFamily(fitBrowseCargo))
 	for _, fam := range trees {
 		c := counts[fam]
 		if len(c) == 0 {
@@ -293,7 +352,7 @@ func buildFitBrowse(parsed *parsedSDE) ([]fitBrowseGroup, []fitBrowseType) {
 		// families apart.
 		var tops []int64
 		for _, id := range children[0] {
-			if fam == fitBrowseAll || direct[id] || len(children[id]) == 0 {
+			if fam == fitBrowseAll || fam == structureFamily(fitBrowseAll) || direct[id] || len(children[id]) == 0 {
 				tops = append(tops, id)
 				continue
 			}
@@ -419,7 +478,7 @@ func (app *Application) loadFitBrowseSource(ctx context.Context) (*parsedSDE, er
 		p.marketGroups = append(p.marketGroups, sdeMarketGroupRow{marketGroupID: r.MarketGroupID, parentGroupID: r.ParentGroupID, name: r.Name})
 	}
 	erows, err := app.queries.ListFitBrowseSourceEffects(ctx, []int64{
-		fit.EffectRigSlot, fit.EffectSubsystemSlot, fit.EffectHiPower, fit.EffectMedPower, fit.EffectLoPower,
+		fit.EffectRigSlot, fit.EffectSubsystemSlot, fit.EffectHiPower, fit.EffectMedPower, fit.EffectLoPower, fit.EffectServiceSlot,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("effects: %w", err)
@@ -427,9 +486,9 @@ func (app *Application) loadFitBrowseSource(ctx context.Context) (*parsedSDE, er
 	for _, r := range erows {
 		p.typeEffects = append(p.typeEffects, sdeTypeEffectRow{typeID: r.TypeID, effectID: r.EffectID})
 	}
-	arows, err := app.queries.ListFitBrowseSourceAttributes(ctx, []int64{
+	arows, err := app.queries.ListFitBrowseSourceAttributes(ctx, append([]int64{
 		fit.AttrFighterSquadronMaxSize, 2740, 2741, 2742, fit.AttrDroneBandwidthUsed, fitview.FitAttrImplantness,
-	})
+	}, fitview.FitChargeGroupAttrs...))
 	if err != nil {
 		return nil, fmt.Errorf("attributes: %w", err)
 	}

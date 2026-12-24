@@ -21,9 +21,9 @@
   var DRAG_PX = 12;
   var LONG_PRESS_MS = 450;
   var eatNextClick = false; // the synthetic click after a drag-source pointerup
-  var rackFams = { high: 1, medium: 1, low: 1, rig: 1, subsystem: 1 };
+  var rackFams = { high: 1, medium: 1, low: 1, rig: 1, subsystem: 1, service: 1 };
   var bayFams = { drone: 1, fighter: 1 };
-  var famWords = { high: "high slots", medium: "mid slots", low: "low slots", rig: "rig slots", subsystem: "subsystem slots", drone: "the drone bay", fighter: "the fighter bay", cargo: "the cargo hold" };
+  var famWords = { high: "high slots", medium: "mid slots", low: "low slots", rig: "rig slots", subsystem: "subsystem slots", service: "service slots", drone: "the drone bay", fighter: "the fighter bay", cargo: "the cargo hold" };
   function dragSourceAt(ev) {
     var t = ev.target;
     if (!t || !t.closest) return null;

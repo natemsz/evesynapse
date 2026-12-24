@@ -69,6 +69,7 @@ var labelKinds = map[string]string{
 	"Optimal": KindOptimal, "Falloff": KindFalloff, "Tracking": KindTracking,
 	"Neuts": KindCapacitor, "Cap": KindCapacitor, "Capacitor": KindCapacitor, "Cap recharge": KindCapacitor,
 	"Armor HP": KindArmor, "Shield HP": KindShield, "Shield recharge": KindShield,
+	"Lock range": KindTargeting, "Scan resolution": KindEwar, "Fuel": KindTime,
 	"Armor repair": KindRepair, "Shield boosting": KindShieldBoost,
 	"Boost": KindNavigation, "Strength": KindNavigation, "Signature": KindSignature,
 	"Speed": KindNavigation, "Microwarpdrive": KindNavigation, "Afterburner": KindNavigation,

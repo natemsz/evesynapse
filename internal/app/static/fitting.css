@@ -506,14 +506,16 @@ select.flash { animation: fit-flash 0.7s ease-out; }
 .fit-delta.bad { --tone: var(--danger); }
 .fit-gl > b > .fit-delta { margin-top: 0.3rem; }
 .attr-res-layer .fit-delta { margin-top: -0.1rem; }
-/* Where a line is short of room the chip does take some, inside the
-   line: a resist slides over to share its cell with it, a tile's second
-   small figure moves along, and a word before a figure is cut short. */
+/* A resist's cell has no room beside its figure: the chip rides the
+   cell's top edge. */
+.attr-rc > .fit-delta { top: 0; left: 50%; margin: 0; translate: -50% -72%; }
+/* Where a tile's line is short of room the chip does take some, inside
+   the line: a second small figure moves along, and a word before a
+   figure is cut short. */
 .fit-gl > small:has(> .fit-gl-word + * > .fit-delta) { display: flex; gap: 0.5ch; white-space: nowrap; }
 .fit-gl-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.attr-rc > b:has(> .fit-delta) { display: flex; align-items: center; justify-content: center; }
 .fit-gl-locksub:has(.fit-delta) { flex-wrap: nowrap; }
-:is(.attr-rc, .fit-gl-stat, .fit-gl-word + *) .fit-delta { position: static; flex: none; overflow: hidden; margin-left: 0.25em; padding: 0 0.2em; }
+:is(.fit-gl-stat, .fit-gl-word + *) .fit-delta { position: static; flex: none; overflow: hidden; margin-left: 0.25em; padding: 0 0.2em; }
 /* A layer's effective hit points step aside for its hit points' chip. */
 span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 @keyframes fit-aside { 6%, 85% { opacity: 0; } }
@@ -540,7 +542,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 .fit-gl > .fit-pulse { top: -2px; }
 .attr-rc > .fit-pulse { --glow: currentColor; }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.attr-rc, .fit-gl-stat, .fit-gl-word + *) .fit-delta { animation: fit-delta 3.2s ease-out forwards, fit-share 3.2s ease-out forwards; }
+  :is(.fit-gl-stat, .fit-gl-word + *) .fit-delta { animation: fit-delta 3.2s ease-out forwards, fit-share 3.2s ease-out forwards; }
   .fit-pulse { animation: fit-pulse 1.8s ease-out forwards; }
   :is(.fit-gl, .attr-rc) > .fit-pulse::after {
     content: ""; position: absolute; inset: -1px; border-radius: inherit;
@@ -751,7 +753,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
   align-items: center;
   justify-content: center;
   min-height: var(--control-h);
-  background: #141414;
+  background: var(--surface-raise);
   border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
   color: var(--muted);
@@ -770,9 +772,9 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 }
 .fit-famchips button[hidden] { display: none; }
 .fit-famchips button.on {
-  border-color: var(--accent);
+  border-color: var(--sel-edge);
   color: var(--text);
-  background: #1d1710;
+  background: var(--sel-bg);
 }
 .fit-check {
   display: inline-flex;

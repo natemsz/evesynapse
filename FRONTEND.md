@@ -662,9 +662,10 @@ When an edit in the fitting workbench moves a figure, fit.js shows it
 where the figure stands: a chip with the change (`.fit-delta`, `good` or
 `bad`), a glow on the box that holds it (`.fit-pulse`, in the box's
 `--k` or a resist cell's damage colour), and its bar running from the
-old level to the new. The chip always stands right beside its number.
-The cues never widen or move a box (a resist makes room for its chip
-inside its own cell); reduced motion keeps the chip and a still glow.
+old level to the new. The chip stands right beside its number, except a
+resist's, which rides its cell's top edge for want of room. The cues
+never widen or move a box; reduced motion keeps the chip and a still
+glow.
 
 A figure joins by carrying `data-fit-fig="<key>"` on its element, with
 the same key in the `figures` list `FitBuildVisual` writes to

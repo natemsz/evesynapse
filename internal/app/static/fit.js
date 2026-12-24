@@ -429,7 +429,7 @@ if (typeof module !== "undefined" && module.exports) {
         var chip = deltaChip(x, deltaText(x) + (gauge ? " free" : ""));
         // Figures set against the right edge get theirs in front.
         if (gauge || at.matches(".fit-count")) at.prepend(chip);
-        else (at.matches(".attr-rc") ? at.querySelector("b") : at).appendChild(chip);
+        else at.appendChild(chip);
         cues.push(chip);
         var box = at.closest(".fit-gl, .attr-rc, .attr-res-layer, .fit-bar-row, .fit-kv > div");
         if (box && !box.querySelector(":scope > .fit-pulse")) {

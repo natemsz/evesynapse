@@ -14,8 +14,10 @@ import (
 const (
 	fitTankHorizon = 1800.0
 	fitTankSamples = 240
-	// A structure's fight lasts hours, in this many steps.
-	fitTankSteps = 18000
+	// A structure's fight lasts hours, in this many steps, and is given up
+	// on after this many seconds (some 30,000 years).
+	fitTankSteps   = 18000
+	fitTankLongest = 1e12
 )
 
 // FitTankLayer is one layer of the ship under fire: its hit points,
@@ -145,14 +147,12 @@ func FitTank(res *fit.Result, mix fit.DamageMix, dps float64) *FitTankData {
 	horizon := fitTankHorizon
 	if res.ServiceSlots > 0 {
 		data.Structure, data.OwnDPS = true, fitTankDefaultDPS(res)
-		horizon = math.Max(horizon, 1.05*fitTankFalls(res, k, full, data.DPS))
+		horizon = math.Min(math.Max(horizon, 1.05*fitTankFalls(res, k, full, data.DPS)), fitTankLongest)
 	}
 	run := fitTankSim(res, k, full, data.DPS, horizon, false)
 	for i := range full {
 		data.Layers[i].BrokeAt = round1(run.brokeAt[i])
-		if limit := fitTankLimits(res)[i]; limit < full[i] {
-			data.Layers[i].Limit = limit
-		}
+		data.Layers[i].Limit = fitTankLimits(res)[i]
 	}
 	data.BreakAt, data.CapDryAt = round1(run.breakAt), round1(run.dryAt)
 
@@ -404,9 +404,16 @@ func fitTankSim(res *fit.Result, k, full [3]float64, dps, end float64, sustained
 }
 
 // fitTankLimits is the most hit points each layer loses a second, 0 for
-// a layer without a damage cap.
+// a layer without a damage cap. Some hulls state one above what the layer
+// has, which caps nothing.
 func fitTankLimits(res *fit.Result) [3]float64 {
-	return [3]float64{res.ShieldDamageCap, res.ArmorDamageCap, res.HullDamageCap}
+	limits := [3]float64{res.ShieldDamageCap, res.ArmorDamageCap, res.HullDamageCap}
+	for i, hp := range [3]float64{res.ShieldHP, res.ArmorHP, res.HullHP} {
+		if limits[i] >= hp {
+			limits[i] = 0
+		}
+	}
+	return limits
 }
 
 // fitTankFalls is how long full lasts under dps raw damage a second with
@@ -429,7 +436,7 @@ func fitTankFalls(res *fit.Result, k, full [3]float64, dps float64) float64 {
 // fit's own damage per second, as if it met itself, or 500. A
 // structure's is the least that reaches its armor's damage cap.
 func fitTankDefaultDPS(res *fit.Result) float64 {
-	if res != nil && res.ServiceSlots > 0 && res.ArmorDamageCap > 0 && res.ArmorHP > 0 {
+	if res != nil && res.ServiceSlots > 0 && fitTankLimits(res)[1] > 0 {
 		return math.Ceil(res.ArmorDamageCap * res.ArmorEHP.Omni / res.ArmorHP)
 	}
 	if res != nil && res.DPS >= 1 {

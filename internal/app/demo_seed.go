@@ -2529,11 +2529,6 @@ func (s *demoSeed) writeCorpSnapshots(ctx context.Context, viewerID int64) error
 	if err := s.snap(ctx, viewerID, esi.SnapCorpStructures, corpStructures); err != nil {
 		return err
 	}
-	// The viewer's own fetches of both lists worked, which is what opens a
-	// structure with its modules.
-	for _, kind := range []string{esi.SnapCorpStructures, esi.SnapCorpAssets} {
-		s.app.recordCorpFetchState(ctx, viewerID, kind, fetchStateOK, "")
-	}
 	s.app.storeCorpStructureFits(ctx, db.Character{CharacterID: viewerID})
 	for _, rig := range []db.UpsertCorpStructureRigParams{
 		{StructureID: 1035000000102, CorpID: demoCorpID, MeRig: "t1", TeRig: "t2", RigsKnown: true},

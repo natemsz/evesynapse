@@ -41,7 +41,8 @@ const (
 	pilotReportsWindow = 7 * 24 * time.Hour
 	watchSeenWindow    = 48 * time.Hour
 	maxWatchPerChannel = 500
-	// "Flies with" counts a pilot's newest kills only.
+	// "Flies with" counts a pilot's newest kills only, and pilot.html
+	// says how many.
 	pilotCompanionKills = 200
 )
 

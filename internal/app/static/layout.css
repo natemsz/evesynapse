@@ -920,6 +920,8 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
    that really do not fit still push past it (a table never shrinks
    below its content), so the fit still sees them. */
 .tw > table { max-width: 100%; }
+/* On for the moment app.js reads how wide each column wants to be. */
+#main-content table.is-natural { width: max-content; min-width: 0; max-width: none; }
 /* Figures: .num on a header cell and on the cells under it. .mt-num
    is its older name. */
 :is(th, td):is(.num, .mt-num) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -4632,6 +4632,18 @@
     return label;
   }
 
+  // The browser fits a table by wrapping its text, down to a word a
+  // line, so one that fits can still be unreadable. A column has room
+  // at "enough" pixels, or at half the width its longest text asks
+  // for (about two lines).
+  function columnsSqueezed(widths, natural, enough) {
+    return widths.some(function (w, i) { return w < Math.min(natural[i] / 2, enough) - 1; });
+  }
+
+  function columnWidths(table) {
+    return Array.prototype.map.call(table.tHead.rows[table.tHead.rows.length - 1].cells, function (th) { return th.offsetWidth; });
+  }
+
   function layoutTableCards(root, changedBoxes) {
     var tables = (root || document).querySelectorAll("table");
     var i;
@@ -4644,19 +4656,25 @@
       if (!t.closest("#main-content") || !t.tHead || t.getAttribute("data-narrow") === "scroll") continue;
       watchTableBox(t);
       t.classList.remove("is-narrow");
-      measure.push([t, false]);
+      measure.push({ table: t });
     }
-    // Read every width first, then write: one layout pass.
+    // Every read, then every write: one layout pass for the widths the
+    // columns have in the box, and one for the widths they ask for.
+    measure.forEach(function (m) {
+      var box = m.table.parentNode, w = box.clientWidth;
+      if (cardsWidths) cardsWidths.set(box, Math.round(w));
+      m.narrow = m.table.scrollWidth > w + 1;
+      m.widths = columnWidths(m.table);
+    });
+    measure.forEach(function (m) { m.table.classList.add("is-natural"); });
+    measure.forEach(function (m) { m.natural = columnWidths(m.table); });
+    var enough = 10 * parseFloat(getComputedStyle(document.documentElement).fontSize);
     for (i = 0; i < measure.length; i++) {
-      var box = measure[i][0].parentNode;
-      var w = box.clientWidth;
-      if (cardsWidths && box) cardsWidths.set(box, Math.round(w));
-      measure[i][1] = measure[i][0].scrollWidth > w + 1;
-    }
-    for (i = 0; i < measure.length; i++) {
-      var table = measure[i][0];
+      var table = measure[i].table;
+      table.classList.remove("is-natural");
+      var narrow = measure[i].narrow || columnsSqueezed(measure[i].widths, measure[i].natural, enough);
       var picker = table.previousElementSibling;
-      if (!measure[i][1] || !labelCardCells(table)) {
+      if (!narrow || !labelCardCells(table)) {
         if (picker && picker.classList.contains("cards-sort")) picker.hidden = true;
         continue;
       }

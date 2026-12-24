@@ -30,9 +30,9 @@ import (
 // structures need Station Manager. A 403 is therefore an expected
 // state, not a failure: it is recorded in snapshot_fetch_state
 // (state "role_missing" plus the role label), the kind backs off
-// for roleMissingBackoff instead of retrying every minute, the
-// snapshot cache is left untouched, and the pages render a plain
-// "needs the role" state from the record. A refusal that names
+// for roleMissingBackoff instead of retrying every minute, what an
+// earlier fetch stored is deleted (refuseCorpKind), and the pages
+// render a plain "needs the role" state from the record. A refusal that names
 // the login instead (a 401, or a 403 naming the scope) settles
 // under the shared refusal policy (fetch_refusal.go). Other
 // errors are recorded as "error" and the pass moves on; only
@@ -108,7 +108,7 @@ func (app *Application) refreshCorpSnapshotsFor(ctx context.Context, ch db.Chara
 		// is refused this pass, record the 14 division kinds as
 		// refused too instead of spending a 403 on each.
 		if walletsRefused && (strings.HasPrefix(kind, esi.SnapCorpJournalPrefix) || strings.HasPrefix(kind, esi.SnapCorpTxnsPrefix)) {
-			app.recordCorpFetchState(ctx, ch.CharacterID, kind, fetchStateRoleMissing, corpKindRole(kind))
+			app.refuseCorpKind(ctx, ch.CharacterID, kind)
 			continue
 		}
 		outcome := app.fetchCorpKind(ctx, ch, corpID, kind)
@@ -215,7 +215,7 @@ func (app *Application) fetchCorpKind(ctx context.Context, ch db.Character, corp
 
 	permitted, rolesKnown := app.corpKindRolePermitted(ctx, ch.CharacterID, corpID, kind)
 	if !permitted {
-		app.recordCorpFetchState(ctx, ch.CharacterID, kind, fetchStateRoleMissing, corpKindRole(kind))
+		app.refuseCorpKind(ctx, ch.CharacterID, kind)
 		return corpFetchRoleMissing
 	}
 
@@ -255,7 +255,7 @@ func (app *Application) fetchCorpKind(ctx context.Context, ch db.Character, corp
 			if role == "" {
 				role = "corporation membership"
 			}
-			app.recordCorpFetchState(ctx, ch.CharacterID, kind, fetchStateRoleMissing, corpKindRole(kind))
+			app.refuseCorpKind(ctx, ch.CharacterID, kind)
 			logging.Infof("worker: %s for character %d refused by ESI (403); recorded as needing the %s role in-game", kind, ch.CharacterID, role)
 			return corpFetchRoleMissing
 		default:
@@ -310,6 +310,49 @@ func (app *Application) copySiblingCorpSnapshot(ctx context.Context, ch db.Chara
 	return true
 }
 
+// refuseCorpKind records that a character may not read a corporation
+// kind and deletes what it stored while it could, so nothing that reads
+// the stored lists (these pages, the home page, the map) goes on showing
+// them to someone who lost the role.
+func (app *Application) refuseCorpKind(ctx context.Context, characterID int64, kind string) {
+	app.recordCorpFetchState(ctx, characterID, kind, fetchStateRoleMissing, corpKindRole(kind))
+	app.deleteSnapshots(ctx, characterID, []string{kind})
+}
+
+// deleteSnapshots deletes what a character stored under kinds.
+func (app *Application) deleteSnapshots(ctx context.Context, characterID int64, kinds []string) {
+	gone, err := app.queries.DeleteSnapshots(ctx, db.DeleteSnapshotsParams{CharacterID: characterID, Kinds: kinds})
+	if err != nil {
+		logging.Errorf("worker: delete stored corporation data of character %d: %v", characterID, err)
+		return
+	}
+	if gone > 0 {
+		app.esi.NoteCharacterChanged(characterID)
+	}
+}
+
+// storeCorpMapping records which corporation a character is in. One that
+// moved leaves behind what it stored about the corporation it left, and
+// the refusals recorded there, so the next pass reads the new one afresh.
+func (app *Application) storeCorpMapping(ctx context.Context, characterID, corpID int64) {
+	known, err := app.queries.GetCharacterCorporation(ctx, characterID)
+	moved := err == nil && known.CorporationID != corpID
+	if err := app.queries.UpsertCharacterCorporation(ctx, db.UpsertCharacterCorporationParams{
+		CharacterID: characterID, CorporationID: corpID, UpdatedAt: time.Now().UTC(),
+	}); err != nil {
+		logging.Errorf("worker: store corporation mapping for character %d: %v", characterID, err)
+		return
+	}
+	if !moved {
+		return
+	}
+	kinds := append(corpSnapshotKinds(), corpAssetNamesKind)
+	app.deleteSnapshots(ctx, characterID, kinds)
+	if err := app.queries.DeleteSnapshotFetchStates(ctx, db.DeleteSnapshotFetchStatesParams{CharacterID: characterID, Kinds: kinds}); err != nil {
+		logging.Errorf("worker: forget the old corporation's fetch states of character %d: %v", characterID, err)
+	}
+}
+
 // recordCorpFetchState upserts one fetch-outcome row (best-effort:
 // a logging failure must not break the pass).
 func (app *Application) recordCorpFetchState(ctx context.Context, characterID int64, kind, state, detail string) {
@@ -335,7 +378,7 @@ func (app *Application) corpIDForCharacter(ctx context.Context, ch db.Character)
 		if time.Since(row.UpdatedAt) < corpMappingMaxAge {
 			return row.CorporationID, true
 		}
-		if newID, ok := app.corpMappingFromProfile(ctx, ch); ok {
+		if newID, ok := app.corpMappingFromProfile(ctx, ch, row); ok {
 			return newID, true
 		}
 		if newID, ok := app.refreshCorpMapping(ctx, ch); ok {
@@ -352,8 +395,10 @@ func (app *Application) corpIDForCharacter(ctx context.Context, ch db.Character)
 // corpMappingFromProfile renews the mapping from the character's
 // stored profile snapshot while it is inside its ESI cache window:
 // the core pass already fetched the same /characters/{id}/ sheet,
-// so the mapping needs no call of its own.
-func (app *Application) corpMappingFromProfile(ctx context.Context, ch db.Character) (int64, bool) {
+// so the mapping needs no call of its own. A sheet read before the
+// mapping was does not move the character back to the corporation it
+// left.
+func (app *Application) corpMappingFromProfile(ctx context.Context, ch db.Character, known db.CharacterCorporation) (int64, bool) {
 	snap, err := app.queries.GetSnapshot(ctx, db.GetSnapshotParams{CharacterID: ch.CharacterID, Kind: esi.SnapProfile})
 	if err != nil || !esi.SnapshotFresh(snap) {
 		return 0, false
@@ -362,11 +407,10 @@ func (app *Application) corpMappingFromProfile(ctx context.Context, ch db.Charac
 	if json.Unmarshal([]byte(snap.Payload), &profile) != nil || profile.CorporationID <= 0 {
 		return 0, false
 	}
-	if err := app.queries.UpsertCharacterCorporation(ctx, db.UpsertCharacterCorporationParams{
-		CharacterID: ch.CharacterID, CorporationID: profile.CorporationID, UpdatedAt: time.Now().UTC(),
-	}); err != nil {
-		logging.Errorf("worker: store corporation mapping for character %d: %v", ch.CharacterID, err)
+	if profile.CorporationID != known.CorporationID && snap.FetchedAt.Before(known.UpdatedAt) {
+		return 0, false
 	}
+	app.storeCorpMapping(ctx, ch.CharacterID, profile.CorporationID)
 	return profile.CorporationID, true
 }
 
@@ -384,13 +428,7 @@ func (app *Application) refreshCorpMapping(ctx context.Context, ch db.Character)
 	if pub.CorporationID <= 0 {
 		return 0, false
 	}
-	if err := app.queries.UpsertCharacterCorporation(ctx, db.UpsertCharacterCorporationParams{
-		CharacterID:   ch.CharacterID,
-		CorporationID: pub.CorporationID,
-		UpdatedAt:     time.Now().UTC(),
-	}); err != nil {
-		logging.Errorf("worker: store corporation mapping for character %d: %v", ch.CharacterID, err)
-	}
+	app.storeCorpMapping(ctx, ch.CharacterID, pub.CorporationID)
 	return pub.CorporationID, true
 }
 

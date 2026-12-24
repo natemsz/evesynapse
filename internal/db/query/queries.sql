@@ -69,6 +69,10 @@ ON CONFLICT (character_id, kind) DO UPDATE SET
     fetched_at   = excluded.fetched_at,
     cached_until = excluded.cached_until,
     etag         = excluded.etag;
+-- name: DeleteSnapshots :execrows
+-- What a character stored about a corporation it may no longer read.
+DELETE FROM character_snapshots
+WHERE character_id = sqlc.arg(character_id) AND kind = ANY(sqlc.arg(kinds)::text[]);
 -- name: GetFreshSiblingCorpSnapshot :one
 -- A corporation dataset another member of the same corporation
 -- holds inside its ESI cache window: the corp pass copies it
@@ -220,6 +224,9 @@ ON CONFLICT (character_id, kind) DO UPDATE SET
     state        = excluded.state,
     detail       = excluded.detail,
     attempted_at = excluded.attempted_at;
+-- name: DeleteSnapshotFetchStates :exec
+DELETE FROM snapshot_fetch_state
+WHERE character_id = sqlc.arg(character_id) AND kind = ANY(sqlc.arg(kinds)::text[]);
 -- name: DeleteSnapshotFetchStatesForCharacter :exec
 DELETE FROM snapshot_fetch_state
 WHERE character_id = $1;

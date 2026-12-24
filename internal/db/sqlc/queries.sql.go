@@ -288,6 +288,21 @@ func (q *Queries) DeleteSkillPlanItem(ctx context.Context, arg DeleteSkillPlanIt
 	return err
 }
 
+const deleteSnapshotFetchStates = `-- name: DeleteSnapshotFetchStates :exec
+DELETE FROM snapshot_fetch_state
+WHERE character_id = $1 AND kind = ANY($2::text[])
+`
+
+type DeleteSnapshotFetchStatesParams struct {
+	CharacterID int64    `json:"character_id"`
+	Kinds       []string `json:"kinds"`
+}
+
+func (q *Queries) DeleteSnapshotFetchStates(ctx context.Context, arg DeleteSnapshotFetchStatesParams) error {
+	_, err := q.db.Exec(ctx, deleteSnapshotFetchStates, arg.CharacterID, arg.Kinds)
+	return err
+}
+
 const deleteSnapshotFetchStatesForCharacter = `-- name: DeleteSnapshotFetchStatesForCharacter :exec
 DELETE FROM snapshot_fetch_state
 WHERE character_id = $1
@@ -296,6 +311,25 @@ WHERE character_id = $1
 func (q *Queries) DeleteSnapshotFetchStatesForCharacter(ctx context.Context, characterID int64) error {
 	_, err := q.db.Exec(ctx, deleteSnapshotFetchStatesForCharacter, characterID)
 	return err
+}
+
+const deleteSnapshots = `-- name: DeleteSnapshots :execrows
+DELETE FROM character_snapshots
+WHERE character_id = $1 AND kind = ANY($2::text[])
+`
+
+type DeleteSnapshotsParams struct {
+	CharacterID int64    `json:"character_id"`
+	Kinds       []string `json:"kinds"`
+}
+
+// What a character stored about a corporation it may no longer read.
+func (q *Queries) DeleteSnapshots(ctx context.Context, arg DeleteSnapshotsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSnapshots, arg.CharacterID, arg.Kinds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteUser = `-- name: DeleteUser :execrows

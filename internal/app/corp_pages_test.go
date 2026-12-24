@@ -556,9 +556,10 @@ func (s *corpStubTransport) RoundTrip(req *http.Request) (*http.Response, error)
 }
 
 // TestRefreshCorpSnapshotsRoleMissing proves the worker contract:
-// a 403 becomes recorded role-missing state (no snapshot written),
-// everything else is stored, and a second pass with fresh
-// snapshots makes no calls at all.
+// a 403 becomes recorded role-missing state and takes away what the
+// character stored while it held the role, everything else is stored, a
+// second pass with fresh snapshots makes no calls at all, and a character
+// that changes corporation keeps nothing of the one it left.
 func TestRefreshCorpSnapshotsRoleMissing(t *testing.T) {
 	transport := &corpStubTransport{}
 	app, _, q := buildCorpTestApp(t, transport)
@@ -569,6 +570,11 @@ func TestRefreshCorpSnapshotsRoleMissing(t *testing.T) {
 		t.Fatalf("create user: %v", err)
 	}
 	ch := seedCharacter(t, q, user.ID, fixtureCharA, "Fixture Ceo")
+	// Member tracking from when the character was a director, now due.
+	seedSnapshot(t, q, fixtureCharA, esi.SnapCorpMemberTracking, "[]")
+	if _, err := app.db.ExecContext(ctx, `UPDATE character_snapshots SET cached_until = now() - interval '1 minute'`); err != nil {
+		t.Fatal(err)
+	}
 
 	if got := app.refreshCorpSnapshots(ctx, ch); got == 0 {
 		t.Fatal("first pass: no snapshots stored")
@@ -584,7 +590,7 @@ func TestRefreshCorpSnapshotsRoleMissing(t *testing.T) {
 	}
 
 	// Member tracking: role-missing recorded, and crucially no
-	// snapshot row, a 403 must not poison the cache.
+	// snapshot row left for anything to go on showing.
 	state, err := q.GetSnapshotFetchState(ctx, db.GetSnapshotFetchStateParams{CharacterID: fixtureCharA, Kind: esi.SnapCorpMemberTracking})
 	if err != nil {
 		t.Fatalf("membertracking fetch state: %v", err)
@@ -593,7 +599,13 @@ func TestRefreshCorpSnapshotsRoleMissing(t *testing.T) {
 		t.Fatalf("membertracking fetch state: got %q/%q, want role_missing/Director", state.State, state.Detail)
 	}
 	if _, err := q.GetSnapshot(ctx, db.GetSnapshotParams{CharacterID: fixtureCharA, Kind: esi.SnapCorpMemberTracking}); err == nil {
-		t.Fatal("membertracking snapshot exists after a 403; the cache was poisoned")
+		t.Fatal("membertracking snapshot exists after a 403")
+	}
+	// Even a stored copy does not outrank the refusal.
+	seedSnapshot(t, q, fixtureCharA, esi.SnapCorpMemberTracking, "[]")
+	var tracking []esi.CorpMemberTracking
+	if st := app.corpSection(ctx, fixtureCharA, esi.SnapCorpMemberTracking, &tracking); st.Loaded || !st.Forbidden || st.RoleMissing != "Director" {
+		t.Fatalf("membertracking section after a 403: %+v, want refused for want of Director", st)
 	}
 
 	// Everything else stored and marked ok.
@@ -612,6 +624,17 @@ func TestRefreshCorpSnapshotsRoleMissing(t *testing.T) {
 	app.refreshCorpSnapshots(ctx, ch)
 	if got := transport.calls.Load(); got != before {
 		t.Fatalf("second pass made %d calls, want 0 (fresh/backoff)", got-before)
+	}
+
+	// Another corporation: the old one's lists and refusals go with it.
+	app.storeCorpMapping(ctx, fixtureCharA, fixtureCorpA+1)
+	for _, kind := range corpSnapshotKinds() {
+		if _, err := q.GetSnapshot(ctx, db.GetSnapshotParams{CharacterID: fixtureCharA, Kind: kind}); err == nil {
+			t.Errorf("%s of the corporation it left is still stored", kind)
+		}
+		if _, _, found := app.corpKindState(ctx, fixtureCharA, kind); found {
+			t.Errorf("the fetch state of %s outlived the move", kind)
+		}
 	}
 }
 

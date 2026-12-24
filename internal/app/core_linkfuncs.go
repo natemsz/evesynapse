@@ -355,8 +355,7 @@ func linkFuncMap() template.FuncMap {
 		// An item for the ui-item partial (item_components.html), with
 		// chainable options: (itemRef .TypeID .Name).Sized "sm".ItemPage
 		"itemRef": templateItemRef,
-		// Not a link: a character's portrait on the image server (a
-		// demo character wears its stand-in's, demo_portraits.go).
+		// Not a link: a character's portrait (portraitURL).
 		"portrait": portraitOfAny,
 		// Not links: a formatted ISK amount in the house money
 		// format (see core_iskfig.go).

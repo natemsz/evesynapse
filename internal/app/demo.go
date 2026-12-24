@@ -22,9 +22,9 @@ package app
 //     daily, so visitor drift and stale dates never accumulate.
 //
 // The pilot and everyone she interacts with are invented; the IDs
-// sit in a band EVE has not issued, so names and portraits resolve
-// through the ordinary stored machinery (seeded rows) and the
-// image server's generic portrait.
+// sit in a band EVE has not issued, so names resolve through the
+// ordinary stored machinery (seeded rows) and portraits come from
+// static/img/demo.
 
 import (
 	"context"

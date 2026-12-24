@@ -49,9 +49,29 @@ type managedCharacter struct {
 	Active       bool   // the session's acting character
 }
 
-// portraitURL is the CCP image-server portrait for a character.
+// portraitURL is the CCP image-server portrait for a character. EVE has
+// none for the demo's invented characters, so theirs are in the app, at
+// one size, each named by its demo ID.
 func portraitURL(characterID int64, size int) string {
-	return fmt.Sprintf("https://images.evetech.net/characters/%d/portrait?size=%d", portraitOf(characterID), size)
+	if characterID >= demoCharacterID && characterID < demoCorpID {
+		return fmt.Sprintf("/static/img/demo/%d.jpg", characterID)
+	}
+	return fmt.Sprintf("https://images.evetech.net/characters/%d/portrait?size=%d", characterID, size)
+}
+
+// portraitOfAny is portraitURL for templates, whose IDs come in every
+// integer width.
+func portraitOfAny(id any, size int) string {
+	var n int64
+	switch v := id.(type) {
+	case int64:
+		n = v
+	case int32:
+		n = int64(v)
+	case int:
+		n = int64(v)
+	}
+	return portraitURL(n, size)
 }
 
 // switcherEntries builds the header switcher model for the

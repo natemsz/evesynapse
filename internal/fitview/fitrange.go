@@ -121,7 +121,7 @@ func FitRange(res *fit.Result, nameOf func(int64) string) (data *FitRangeData, j
 		return nil, "", ""
 	}
 	data.Targets = fitRangeTargets
-	if res.ServiceSlots > 0 {
+	if res.Structure {
 		data.Targets = append(slices.Clone(fitRangeTargets), fitRangeCapital)
 	}
 	for _, tg := range data.Targets {
@@ -194,7 +194,7 @@ func fitRangeBase(res *fit.Result, nameOf func(int64) string, atKm float64) (*Fi
 	reachKm := math.Max(end*1.02, 5000) / 1000
 	step := fitNiceStep(reachKm / 4)
 	limit := 300.0
-	if res.ServiceSlots > 0 {
+	if res.Structure {
 		// A structure locks past the ships' limit.
 		limit = math.Max(limit, math.Ceil(res.MaxTargetRange/1000/step)*step)
 	}

@@ -69,6 +69,13 @@ var FitSlotEffectByFamily = map[string]int64{
 	FitFamilyService:   fit.EffectServiceSlot,
 }
 
+// IsSlotFamily reports whether a family is fitted in slots: not a bay's or
+// the hold's.
+func IsSlotFamily(family string) bool {
+	_, ok := FitSlotEffectByFamily[family]
+	return ok
+}
+
 // Dogma attributes the charge picker reads off a weapon: the five
 // charge-group slots and the charge size (dgmAttributeTypes,
 // verified against the live dump).
@@ -315,18 +322,8 @@ func SanitizeFitDoc(doc *FitDoc, snap ...*fit.Snapshot) {
 		fittedTotal := 0
 		kept := merged[:0]
 		for _, it := range merged {
-			fam := FitSlotFamilyOf(snap[0], it.TypeID)
-			if it.Cargo {
-				fam = FitFamilyCargo
-			}
-			switch fam {
-			case FitFamilyHigh, FitFamilyMedium, FitFamilyLow, FitFamilyRig, FitFamilySubsystem, FitFamilyService:
-				if it.Qty > maxFittedPerLine {
-					it.Qty = maxFittedPerLine
-				}
-				if fittedTotal+it.Qty > maxFittedPerShip {
-					it.Qty = maxFittedPerShip - fittedTotal
-				}
+			if !it.Cargo && IsSlotFamily(FitSlotFamilyOf(snap[0], it.TypeID)) {
+				it.Qty = min(it.Qty, maxFittedPerLine, maxFittedPerShip-fittedTotal)
 				if it.Qty <= 0 {
 					continue // past the ship total: dropped
 				}
@@ -1404,7 +1401,7 @@ func fitBuildVisualWithAbyssal(res *fit.Result, doc *FitDoc, snap *fit.Snapshot,
 		FitFamilyRig:    res.RigSlots,
 	}
 	arcs := FitVisualArcs
-	if res.ServiceSlots > 0 {
+	if res.Structure {
 		arcs = FitStructureArcs
 		maxOf[FitFamilyService] = res.ServiceSlots
 	}
@@ -2320,7 +2317,7 @@ func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID in
 	}
 	view.Modes = fitModeOptions(run.Modes, doc.Mode)
 	view.Env = doc.Env
-	if snap.IsStructure(doc.ShipTypeID) {
+	if view.Structure {
 		view.EnvGroups = []FitEnvGroup{{Name: "Space", Options: fitStructureSpaces}}
 		view.EnvName = fitStructureSpace(doc.Env).Name
 	} else {
@@ -2406,10 +2403,8 @@ func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID in
 		view.Notes = append(view.Notes,
 			fmt.Sprintf("Only %d %s can be fitted; %d are fitted.", t.Allowed, nameOf(t.TypeID), t.Fitted))
 	}
-	if snap.IsStructure(doc.ShipTypeID) {
-		if doc.Env == fit.EnvHighSec {
-			view.Notes = append(view.Notes, fitSecurityNotes(snap, engineItems, nameOf)...)
-		}
+	if doc.Env == fit.EnvHighSec { // a structure's: LoadFitRun leaves a ship none
+		view.Notes = append(view.Notes, fitSecurityNotes(snap, engineItems, nameOf)...)
 	}
 	return view
 }
@@ -2625,7 +2620,7 @@ func (app *Builder) LoadFitRun(ctx context.Context, doc *FitDoc, pilotID, cloneI
 	if doc.Mode > 0 {
 		run.Items = append(run.Items, fit.ItemInput{TypeID: doc.Mode, Quantity: 1})
 	}
-	if snap.IsStructure(doc.ShipTypeID) && doc.Env == fit.EnvHighSec {
+	if doc.Env == fit.EnvHighSec {
 		for i := range run.Items {
 			if fitBarredInHighSec(snap, run.Items[i].TypeID) {
 				run.Items[i].State = fit.StateOffline
@@ -2644,20 +2639,18 @@ func (app *Builder) LoadFitRun(ctx context.Context, doc *FitDoc, pilotID, cloneI
 // counts the rest.
 const fitRestrictionNames = 4
 
-// fitRigSizes names the rig sizes, a ship's and a structure's largest
-// apart.
-var fitRigSizes = map[int]string{1: "small", 2: "medium", 3: "large", 4: "capital"}
+// fitRigSizes names the rig sizes of each kind of hull.
+var fitRigSizes = map[string]map[int]string{
+	fit.NeedShip:      {1: "small", 2: "medium", 3: "large", 4: "capital"},
+	fit.NeedStructure: {2: "medium", 3: "large", 4: "extra-large"},
+}
 
 // FitRestrictionLabel renders a fit.Restriction's requirement in
 // plain language: "Dreadnoughts", "the Rorqual", or "X or Y".
 func (app *Builder) FitRestrictionLabel(ctx context.Context, r fit.Restriction) string {
 	switch {
-	case r.NeedRigSize == 4 && r.NeedKind == fit.NeedStructure:
-		return "structures that take extra-large rigs"
-	case r.NeedRigSize > 0 && r.NeedKind == fit.NeedStructure:
-		return "structures that take " + fitRigSizes[r.NeedRigSize] + " rigs"
 	case r.NeedRigSize > 0:
-		return "ships that take " + fitRigSizes[r.NeedRigSize] + " rigs"
+		return r.NeedKind + "s that take " + fitRigSizes[r.NeedKind][r.NeedRigSize] + " rigs"
 	case r.NeedKind == fit.NeedStructure:
 		return "Upwell structures"
 	case r.NeedKind == fit.NeedShip:
@@ -2851,7 +2844,7 @@ func fitBuildGroupsWithAbyssal(res *fit.Result, doc *FitDoc, snap *fit.Snapshot,
 		// a bounded total per family, whatever the document
 		// claims; bay and cargo lines keep their real counts.
 		qty := it.Qty
-		if _, isSlot := FitSlotEffectByFamily[fam]; isSlot {
+		if IsSlotFamily(fam) {
 			if qty > 8 {
 				qty = 8
 			}
@@ -2898,7 +2891,7 @@ func fitBuildGroupsWithAbyssal(res *fit.Result, doc *FitDoc, snap *fit.Snapshot,
 		// The states a fitted line may take, for the phone racks'
 		// tap-to-cycle; bay and cargo lines are not fitted, so
 		// they carry none.
-		if _, isSlot := FitSlotEffectByFamily[fam]; isSlot && snap != nil {
+		if IsSlotFamily(fam) && snap != nil {
 			if vs := fit.ModuleValidStates(snap, dogmaTypeID); len(vs) > 0 {
 				chip.StatesCSV = strings.Join(vs, ",")
 			}
@@ -2985,7 +2978,7 @@ func fitBuildGroupsWithAbyssal(res *fit.Result, doc *FitDoc, snap *fit.Snapshot,
 		// kinds (core, defensive, offensive, propulsion).
 		groups = append(groups, mk(FitFamilySubsystem, "Subsystems", subsystemCount(chips[FitFamilySubsystem]), FitSubsystemSlots, true))
 	}
-	if res.ServiceSlots > 0 || len(chips[FitFamilyService]) > 0 {
+	if res.Structure || len(chips[FitFamilyService]) > 0 {
 		groups = append(groups, mk(FitFamilyService, "Services", res.ServiceSlotsUsed, res.ServiceSlots, true))
 	}
 	drones := mk(FitFamilyDrone, "Drones", droneUsed, 0, false)
@@ -3024,17 +3017,14 @@ func fitBuildGroupsWithAbyssal(res *fit.Result, doc *FitDoc, snap *fit.Snapshot,
 	}
 	cargo := mk(FitFamilyCargo, "Cargo", cargoCount, 0, false)
 	cargo.Note = FitFmt1(cargoUsed) + " / " + FitFmt1(res.CargoCapacity) + " m³"
+	cargo.Short = fitShortVol(cargoUsed) + "/" + fitShortVol(res.CargoCapacity) + " m³"
 	cargo.Over = cargoUsed > res.CargoCapacity
-	if res.ServiceSlots > 0 {
-		// A structure's fuel bay and ammunition hold have no size.
-		cargo.Note, cargo.Over = FitFmt1(cargoUsed)+" m³", false
-	}
 	if res.CargoCapacity > 0 {
 		cargo.Fill = math.Min(100, cargoUsed/res.CargoCapacity*100)
 	}
-	cargo.Short = fitShortVol(cargoUsed) + "/" + fitShortVol(res.CargoCapacity) + " m³"
-	if res.ServiceSlots > 0 {
-		cargo.Short = fitShortVol(cargoUsed) + " m³"
+	if res.Structure {
+		// A structure's fuel bay and ammunition hold have no size.
+		cargo.Note, cargo.Short, cargo.Over = FitFmt1(cargoUsed)+" m³", fitShortVol(cargoUsed)+" m³", false
 	}
 	cargo.NoteFig = "cargo"
 	groups = append(groups, cargo)
@@ -3626,7 +3616,7 @@ func FitBuildStats(res *fit.Result) *FitStatsView {
 			st.Tank[i].Resists = append(st.Tank[i].Resists, FitResistCellOf(kind, layers[i][k]))
 		}
 	}
-	if res.ServiceSlots > 0 {
+	if res.Structure {
 		fitStructureStats(st, res)
 	}
 	st.Problems = FitProblems(res)
@@ -3653,18 +3643,14 @@ func fitStructureStats(st *FitStatsView, res *fit.Result) {
 		{"Calibration", st.Calibration, st.CalibOver},
 		{"Services", fmt.Sprintf("%d / %d", res.ServiceSlotsUsed, res.ServiceSlots), res.ServiceSlotsUsed > res.ServiceSlots},
 	}
-	// The cap a layer can be held to: one past its hit points caps nothing.
 	var parts []string
-	for _, l := range []struct {
-		name    string
-		cap, hp float64
-	}{{"shield", res.ShieldDamageCap, res.ShieldHP}, {"armor", res.ArmorDamageCap, res.ArmorHP}, {"hull", res.HullDamageCap, res.HullHP}} {
-		if l.cap > 0 && l.cap < l.hp {
-			parts = append(parts, FitFmt0(l.cap)+" HP/s on "+l.name)
+	for i, layer := range []string{"shield", "armor", "hull"} {
+		if limit := res.DamageCap[i]; limit > 0 {
+			parts = append(parts, FitFmt0(limit)+" HP/s on "+layer)
 		}
 	}
-	if len(parts) == 2 && res.ArmorDamageCap == res.HullDamageCap {
-		parts = []string{FitFmt0(res.ArmorDamageCap) + " HP/s on armor and hull"}
+	if limit := res.DamageCap[1]; len(parts) == 2 && limit == res.DamageCap[2] {
+		parts = []string{FitFmt0(limit) + " HP/s on armor and hull"}
 	}
 	st.DamageCap = strings.Join(parts, ", ")
 }
@@ -4146,8 +4132,7 @@ func (app *Builder) ParseEFT(ctx context.Context, text string) (*FitDoc, []strin
 				if !counted[i] {
 					continue
 				}
-				switch FitSlotFamilyOf(snap, doc.Items[i].TypeID) {
-				case FitFamilyHigh, FitFamilyMedium, FitFamilyLow, FitFamilyRig, FitFamilySubsystem, FitFamilyService:
+				if IsSlotFamily(FitSlotFamilyOf(snap, doc.Items[i].TypeID)) {
 					doc.Items[i].Cargo = true
 				}
 			}
@@ -4448,10 +4433,10 @@ func fitCostPart(family string, cargo bool) string {
 	switch {
 	case cargo:
 		return "cargo"
-	case family == FitFamilyHigh || family == FitFamilyMedium || family == FitFamilyLow || family == FitFamilySubsystem || family == FitFamilyService:
-		return "module"
 	case family == FitFamilyRig:
 		return "rig"
+	case IsSlotFamily(family):
+		return "module"
 	case family == FitFamilyDrone || family == FitFamilyFighter:
 		return "drone"
 	case family == FitFamilyCargo:

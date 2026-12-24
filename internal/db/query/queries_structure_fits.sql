@@ -17,6 +17,9 @@ ON CONFLICT (character_id, structure_id) DO UPDATE SET
     items_json = EXCLUDED.items_json
 WHERE (f.type_id, f.system_id, f.name, f.items_json) IS DISTINCT FROM (EXCLUDED.type_id, EXCLUDED.system_id, EXCLUDED.name, EXCLUDED.items_json);
 
+-- name: DeleteCorpStructureFits :exec
+-- What a character stored of the corporation it left.
+DELETE FROM corp_structure_fits WHERE character_id = $1;
 -- name: GetCorpStructureFit :one
 -- One structure as the account's own characters may read it, the one that
 -- reads its modules first. A character's row counts while it holds the

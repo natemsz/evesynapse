@@ -267,16 +267,12 @@ const (
 )
 
 // Structures: the service slots only their hulls have, what an online
-// service burns an hour and takes to start, the damage a layer takes a
-// second at most, and the hit point multiplier an online service sets
-// (full power).
+// service burns an hour and takes to start, and the hit point multiplier
+// an online service sets (full power).
 const (
 	AttrServiceSlots     = 2056
 	AttrServiceFuel      = 2109
 	AttrServiceStartFuel = 2110
-	AttrShieldDamageCap  = 2034
-	AttrArmorDamageCap   = 2035
-	AttrHullDamageCap    = 2036
 	AttrFullPowerHP      = 2743
 	AttrNoHighSec        = 1970
 	// A structure rig's strength in each kind of space, and the one the
@@ -286,6 +282,10 @@ const (
 	AttrNullSecModifier  = 2357
 	AttrSecurityModifier = 2358
 )
+
+// damageCapAttrs are the most damage a structure's shield, armor and hull
+// take a second.
+var damageCapAttrs = [3]int64{2034, 2035, 2036}
 
 // The space a structure stands in, given as its environment: null
 // security space (wormholes too) unless said otherwise.
@@ -1156,10 +1156,11 @@ type Result struct {
 	RigSlotsUsed    int
 	RigSlots        int
 
-	// A structure's services: the slots, the fuel blocks its online
-	// ones burn an hour, and what starting them took. FullPower is a
-	// structure with a service online: more shield and armor, and its
-	// armor plating works. All zero on a ship.
+	// Structure is an Upwell structure. Its services: the slots, the fuel
+	// blocks its online ones burn an hour, and what starting them took.
+	// FullPower is a structure with a service online: more shield and
+	// armor, and its armor plating works. All zero on a ship.
+	Structure        bool
 	ServiceSlotsUsed int
 	ServiceSlots     int
 	FuelPerHour      float64
@@ -1312,11 +1313,9 @@ type Result struct {
 	ArmorHP  float64
 	HullHP   float64
 
-	// The most damage a layer takes a second, however much is dealt;
-	// 0 for no cap. Only structures have them.
-	ShieldDamageCap float64
-	ArmorDamageCap  float64
-	HullDamageCap   float64
+	// DamageCap is the most damage the shield, armor and hull each take a
+	// second, however much is dealt; 0 for no cap. Only structures have them.
+	DamageCap [3]float64
 
 	ShieldEHP EHPProfile
 	ArmorEHP  EHPProfile
@@ -1422,8 +1421,8 @@ type Restriction struct {
 	TypeID    int64
 	NeedGroup []int64
 	NeedType  []int64
-	// NeedKind is the kind of hull a module that names none is for,
-	// NeedStructure or NeedShip; NeedRigSize the rig size a rig takes.
+	// NeedKind is the kind of hull the module is for, NeedStructure or
+	// NeedShip, when it names none; NeedRigSize the size a rig is made for.
 	NeedKind    string
 	NeedRigSize int
 }
@@ -1719,19 +1718,23 @@ func restrictionFor(snap *Snapshot, shipTypeID, shipGroup, moduleTypeID int64) *
 	if named && !slices.Contains(r.NeedType, shipTypeID) && !slices.Contains(r.NeedGroup, shipGroup) {
 		return r
 	}
-	switch structure := snap.IsStructure(shipTypeID); {
-	case structure && snap.Categories[moduleTypeID] == categoryModule:
+	hull := NeedShip
+	if snap.IsStructure(shipTypeID) {
+		hull = NeedStructure
+	}
+	switch snap.Categories[moduleTypeID] {
+	case categoryModule:
 		r.NeedKind = NeedShip
-		return r
-	case !structure && snap.Categories[moduleTypeID] == categoryStructureModule:
+	case categoryStructureModule:
 		r.NeedKind = NeedStructure
+	default:
+		return nil
+	}
+	if r.NeedKind != hull {
 		return r
 	}
-	if size, hull := attrs[AttrRigSize], snap.Attrs[shipTypeID][AttrRigSize]; size > 0 && hull > 0 && size != hull && snap.HasEffect(moduleTypeID, EffectRigSlot) {
+	if size, takes := attrs[AttrRigSize], snap.Attrs[shipTypeID][AttrRigSize]; size > 0 && takes > 0 && size != takes && snap.HasEffect(moduleTypeID, EffectRigSlot) {
 		r.NeedRigSize = int(size)
-		if snap.Categories[moduleTypeID] == categoryStructureModule {
-			r.NeedKind = NeedStructure
-		}
 		return r
 	}
 	return nil

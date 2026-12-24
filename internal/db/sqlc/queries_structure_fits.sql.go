@@ -9,6 +9,16 @@ import (
 	"context"
 )
 
+const deleteCorpStructureFits = `-- name: DeleteCorpStructureFits :exec
+DELETE FROM corp_structure_fits WHERE character_id = $1
+`
+
+// What a character stored of the corporation it left.
+func (q *Queries) DeleteCorpStructureFits(ctx context.Context, characterID int64) error {
+	_, err := q.db.Exec(ctx, deleteCorpStructureFits, characterID)
+	return err
+}
+
 const getCorpStructureFit = `-- name: GetCorpStructureFit :one
 SELECT f.type_id, f.system_id, f.name,
        (CASE WHEN assets.character_id IS NOT NULL THEN f.items_json ELSE '' END)::text AS items_json

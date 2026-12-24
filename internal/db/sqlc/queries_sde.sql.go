@@ -4318,14 +4318,15 @@ func (q *Queries) ListTypeDetailWants(ctx context.Context, arg ListTypeDetailWan
 }
 
 const listTypeGroupNames = `-- name: ListTypeGroupNames :many
-SELECT t.type_id, g.name FROM sde_types t
+SELECT t.type_id, g.name, g.category_id FROM sde_types t
 JOIN sde_groups g ON g.group_id = t.group_id
 WHERE t.type_id = ANY($1::bigint[])
 `
 
 type ListTypeGroupNamesRow struct {
-	TypeID int64  `json:"type_id"`
-	Name   string `json:"name"`
+	TypeID     int64  `json:"type_id"`
+	Name       string `json:"name"`
+	CategoryID int64  `json:"category_id"`
 }
 
 // The group each of some types is in, by name: a ship's class.
@@ -4338,7 +4339,7 @@ func (q *Queries) ListTypeGroupNames(ctx context.Context, typeIds []int64) ([]Li
 	var items []ListTypeGroupNamesRow
 	for rows.Next() {
 		var i ListTypeGroupNamesRow
-		if err := rows.Scan(&i.TypeID, &i.Name); err != nil {
+		if err := rows.Scan(&i.TypeID, &i.Name, &i.CategoryID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

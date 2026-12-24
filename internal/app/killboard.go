@@ -699,8 +699,15 @@ func killSlot(flag int64) (string, int) {
 		return "Implants", 10
 	case flag == 90 || flag == 155 || (flag >= 133 && flag <= 154) || flag == 176 || flag == 177:
 		return "Holds and hangars", 9
+	// A structure's own bays.
+	case flag == 180:
+		return "Core", 11
+	case flag == 172:
+		return "Fuel", 12
+	case flag == 186:
+		return "Moon materials", 13
 	}
-	return "Other", 11
+	return "Other", 14
 }
 
 // handleKillPage renders one public kill.
@@ -778,8 +785,9 @@ func (app *Application) killPageFor(ctx context.Context, names *killNames, k db.
 
 // killFitEFT writes the lost fitting as EFT text, the format the
 // fitting tool and the game's own import read: low, mid and high
-// slots, rigs and subsystems, then drones and cargo with counts. A
-// slot's module comes first and its loaded charge after a comma.
+// slots, rigs, subsystems and service slots, then drones and cargo
+// with counts. A slot's module comes first and its loaded charge after
+// a comma.
 func killFitEFT(names *killNames, ship string, items []killItem) string {
 	type line struct {
 		id  int64
@@ -791,7 +799,7 @@ func killFitEFT(names *killNames, ship string, items []killItem) string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "[%s, Lost %s]\n", ship, ship)
-	racks := [][2]int64{{11, 18}, {19, 26}, {27, 34}, {92, 99}, {125, 132}}
+	racks := [][2]int64{{11, 18}, {19, 26}, {27, 34}, {92, 99}, {125, 132}, {164, 171}}
 	for i, rack := range racks {
 		if i > 0 {
 			b.WriteString("\n")
@@ -834,24 +842,24 @@ func killFitEFT(names *killNames, ship string, items []killItem) string {
 	return b.String()
 }
 
-// killFitEFTFor is a public kill's lost fitting as EFT text, for the
-// workbench's ?kill= link; false when the kill is not public or its
-// full killmail is no longer kept.
-func (app *Application) killFitEFTFor(ctx context.Context, killID int64) (string, bool) {
+// killFitEFTFor is a public kill's lost fitting as EFT text and the
+// system it was lost in, for the workbench's ?kill= link; false when the
+// kill is not public or its full killmail is no longer kept.
+func (app *Application) killFitEFTFor(ctx context.Context, killID int64) (eft string, systemID int64, ok bool) {
 	k, err := app.queries.GetPublicKill(ctx, killID)
 	if err != nil {
-		return "", false
+		return "", 0, false
 	}
 	payload, err := app.queries.GetKillDetail(ctx, k.KillmailID)
 	if err != nil {
-		return "", false
+		return "", 0, false
 	}
 	km, ok := decodeKillDetail(payload)
 	if !ok {
-		return "", false
+		return "", 0, false
 	}
 	names := app.newKillNames(ctx)
-	return killFitEFT(names, names.typeName(k.ShipTypeID), km.Victim.Items), true
+	return killFitEFT(names, names.typeName(k.ShipTypeID), km.Victim.Items), k.SystemID, true
 }
 
 func decodeKillDetail(payload []byte) (killmailFull, bool) {

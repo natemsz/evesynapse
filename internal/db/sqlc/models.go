@@ -607,6 +607,15 @@ type CorpPermission struct {
 	UpdatedAt     time.Time `json:"updated_at"`
 }
 
+type CorpStructureFit struct {
+	CharacterID int64  `json:"character_id"`
+	StructureID int64  `json:"structure_id"`
+	TypeID      int64  `json:"type_id"`
+	SystemID    int64  `json:"system_id"`
+	Name        string `json:"name"`
+	ItemsJson   string `json:"items_json"`
+}
+
 type CorpStructureRig struct {
 	StructureID int64     `json:"structure_id"`
 	CorpID      int64     `json:"corp_id"`

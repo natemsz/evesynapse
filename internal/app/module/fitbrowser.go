@@ -422,9 +422,34 @@ func (s FitSort) Reversed(key, label string) FitSort {
 	return FitSort{key, label, func(a, b *FitCard) bool { return s.Less(b, a) }}
 }
 
-// FilterFitHull narrows by the ship's class.
+// FitKindTitle and FitKindLabel word the kind filter: Ships or
+// Structures.
+const FitKindTitle = "Kind"
+
+func FitKindLabel(kind string) string {
+	if kind == FitKindStructure {
+		return "Structures"
+	}
+	return "Ships"
+}
+
+// FitKind is the kind an address asks for, "" for any.
+func FitKind(value string) string {
+	switch value = strings.TrimSpace(value); value {
+	case FitKindShip, FitKindStructure:
+		return value
+	}
+	return ""
+}
+
+// FilterFitKind narrows to ship fits or structure fits.
+func FilterFitKind(value string) FitFilter {
+	return FitFilter{Key: "kind", Title: FitKindTitle, Any: "All", Value: FitKind(value), Label: FitKindLabel, Of: func(c *FitCard) []string { return []string{c.Kind} }}
+}
+
+// FilterFitHull narrows by the hull's class.
 func FilterFitHull(value string) FitFilter {
-	return FitFilter{Key: "hull", Title: "Ship class", Value: strings.TrimSpace(value), Most: 12, Of: func(c *FitCard) []string { return []string{c.Hull} }}
+	return FitFilter{Key: "hull", Title: "Hull class", Value: strings.TrimSpace(value), Most: 12, Of: func(c *FitCard) []string { return []string{c.Hull} }}
 }
 
 // FilterFitTag narrows by one of the fit's tags.

@@ -40,6 +40,7 @@ WHERE lf.is_public AND NOT lf.is_draft
         SELECT 1 FROM jsonb_array_elements_text(
             CASE WHEN jsonb_typeof(lf.items_json::jsonb -> 'tags') = 'array' THEN lf.items_json::jsonb -> 'tags' ELSE '[]'::jsonb END) AS t(tag)
         WHERE lower(t.tag) = lower(sqlc.arg(role)::text)))
+  AND (sqlc.arg(kind)::text = '' OR (sg.category_id = 65) = (sqlc.arg(kind)::text = 'structures'))
   AND (sqlc.arg(hull)::text = '' OR sg.name = sqlc.arg(hull)::text)
   AND (sqlc.arg(hullq)::text = '' OR COALESCE(NULLIF(st.name, ''), tn.name, '') ILIKE '%' || sqlc.arg(hullq)::text || '%')
   AND (sqlc.arg(minstars)::float8 <= 0 OR (lf.rating_count > 0 AND lf.rating_sum::float8 / lf.rating_count >= sqlc.arg(minstars)::float8))
@@ -79,14 +80,14 @@ ORDER BY
 LIMIT sqlc.arg(rlimit)::bigint OFFSET sqlc.arg(roffset)::bigint;
 
 -- name: PublicFitHullFacets :many
-SELECT sg.name::text AS hull, COUNT(*)::bigint AS fits
+SELECT sg.name::text AS hull, (sg.category_id = 65)::boolean AS structure, COUNT(*)::bigint AS fits
 FROM local_fittings lf
 JOIN sde_types st ON st.type_id = lf.ship_type_id
 JOIN sde_groups sg ON sg.group_id = st.group_id
 WHERE lf.is_public AND NOT lf.is_draft
-GROUP BY sg.name
+GROUP BY sg.name, sg.category_id
 ORDER BY COUNT(*) DESC, sg.name
-LIMIT 50;
+LIMIT 80;
 
 -- name: PublicFitTagFacets :many
 SELECT MIN(t.tag)::text AS tag, COUNT(DISTINCT lf.id)::bigint AS fits

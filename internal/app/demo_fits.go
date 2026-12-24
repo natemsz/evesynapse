@@ -9,7 +9,7 @@ import (
 
 // demoFitLine is one line of a demo fit: a type by name, how many,
 // where it sits (an ESI flag family: HiSlot, MedSlot, LoSlot,
-// RigSlot, DroneBay or Cargo) and the charge a weapon or repairer
+// RigSlot, ServiceSlot, DroneBay or Cargo) and the charge a weapon or repairer
 // loads ("" for none).
 type demoFitLine struct {
 	name   string
@@ -105,6 +105,17 @@ var demoAccountFits = []demoFitDef{
 		{"Warrior II", 5, "DroneBay", ""},
 		{"Void M", 2000, "Cargo", ""},
 		{"Antimatter Charge M", 2000, "Cargo", ""},
+	}},
+	{"Reaction Tatara", "Tatara", []demoFitLine{
+		{"Standup Multirole Missile Launcher I", 2, "HiSlot", "Standup Cruise Missile"},
+		{"Standup Point Defense Battery I", 1, "HiSlot", "Standup Flak Round I"},
+		{"Standup Stasis Webifier I", 1, "MedSlot", ""},
+		{"Standup Ballistic Control System I", 1, "LoSlot", ""},
+		{"Standup L-Set Reactor Efficiency II", 1, "RigSlot", ""},
+		{"Standup Composite Reactor I", 1, "ServiceSlot", ""},
+		{"Standup Biochemical Reactor I", 1, "ServiceSlot", ""},
+		{"Standup Moon Drill I", 1, "ServiceSlot", ""},
+		{"Standup Cruise Missile", 400, "Cargo", ""},
 	}},
 }
 

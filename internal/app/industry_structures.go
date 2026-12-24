@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"evesynapse/internal/app/industryfac"
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/reactionplan"
@@ -39,10 +40,18 @@ type industryStructuresView struct {
 	RefineryRows []industryStructRow
 	HasRows      bool
 	Form         industryStructForm
+	Fits         []industryStructFit // the account's saved fits of these hulls
 	Hulls        []industryStructChoice
 	MERigs       []industryStructChoice
 	TERigs       []industryStructChoice
 	Full         bool
+}
+
+// industryStructFit is a saved fit the form can take its hull and rigs
+// from.
+type industryStructFit struct {
+	Name, Hull, Href string
+	On               bool
 }
 
 type industryStructChoice struct {
@@ -66,6 +75,7 @@ type industryStructRow struct {
 	Mat      string
 	Time     string
 	EditHref string
+	FitHref  string // opens it in the fitting tool
 	Saved    bool
 	Warn     string
 }
@@ -99,6 +109,7 @@ func (app *Application) buildIndustryStructuresView(ctx context.Context, userID 
 	editID, _ := strconv.ParseInt(q.Get("edit"), 10, 64)
 	fromCorp, _ := strconv.ParseInt(q.Get("corp"), 10, 64)
 	fromStructID, _ := strconv.ParseInt(q.Get("structure_id"), 10, 64)
+	fromFit, _ := strconv.ParseInt(q.Get("fit"), 10, 64)
 
 	savedCount := 0
 	savedByStruct := map[int64]bool{}
@@ -127,6 +138,7 @@ func (app *Application) buildIndustryStructuresView(ctx context.Context, userID 
 				Tax:   r.FacilityTaxPct / 100,
 			}
 			io := industryfac.SystemForActivity(ctx, app, r.SystemID, activity, f, r.SciOverridePct)
+			io.StructureID = r.StructureID.Int64
 			row := formatIndustryStructRow(io, r.Name, true)
 			row.ID = r.ID
 			row.Badge, row.BadgeKey = "Saved", "saved"
@@ -226,6 +238,14 @@ func (app *Application) buildIndustryStructuresView(ctx context.Context, userID 
 		}
 	}
 
+	if userID != 0 {
+		if name, hull, rigs, ok := app.industryStructFromFit(ctx, userID, fromFit); ok {
+			v.Form.Name, v.Form.Title = name, "Save "+name
+			formHull, formME, formTE = hull, rigs.ME, rigs.TE
+		}
+		v.Fits = app.industryStructFits(ctx, userID, fromFit)
+	}
+
 	v.HasRows = len(v.ComplexRows) > 0 || len(v.RefineryRows) > 0
 	v.Full = savedCount >= maxSavedStructures && v.Form.ID == 0
 	for _, h := range industryHullChoices {
@@ -247,6 +267,51 @@ func (app *Application) buildIndustryStructuresView(ctx context.Context, userID 
 	return v
 }
 
+// industryStructFits lists the account's saved fits of the hulls the form
+// takes; chosen is the one it is filled from.
+func (app *Application) industryStructFits(ctx context.Context, userID, chosen int64) []industryStructFit {
+	hulls := make([]int64, len(industryHullChoices))
+	for i, h := range industryHullChoices {
+		hulls[i] = h.id
+	}
+	rows, err := app.queries.ListLocalFittingsForHulls(ctx, db.ListLocalFittingsForHullsParams{UserID: userID, Hulls: hulls})
+	if err != nil {
+		logging.Errorf("industry structures: fits of user %d: %v", userID, err)
+		return nil
+	}
+	var fits []industryStructFit
+	for _, row := range rows {
+		fits = append(fits, industryStructFit{Name: row.Name, Hull: industryfac.HullName(row.ShipTypeID), On: row.ID == chosen,
+			Href: industryStructuresPath + "?fit=" + strconv.FormatInt(row.ID, 10) + "#st-form"})
+	}
+	return fits
+}
+
+// industryStructFromFit reads the name, hull and rigs of one of the
+// account's saved fits, false when it is not a fit of these hulls.
+func (app *Application) industryStructFromFit(ctx context.Context, userID, fitID int64) (name string, hull int64, rigs industryRigs, ok bool) {
+	rigs = noIndustryRigs
+	if fitID <= 0 {
+		return "", 0, rigs, false
+	}
+	row, err := app.queries.GetLocalFitting(ctx, db.GetLocalFittingParams{ID: fitID, UserID: userID})
+	if err != nil || !(industryfac.IsComplex(row.ShipTypeID) || industryfac.IsRefinery(row.ShipTypeID)) {
+		return "", 0, rigs, false
+	}
+	if doc := module.ReadFitDoc(row.ItemsJson, row.Name); doc != nil {
+		var fitted []int64
+		for _, it := range doc.Items {
+			if !it.Cargo {
+				fitted = append(fitted, it.TypeID)
+			}
+		}
+		for _, rig := range app.industryRigTiers(ctx, fitted) {
+			rigs = rigs.with(rig)
+		}
+	}
+	return row.Name, row.ShipTypeID, rigs, true
+}
+
 func formatIndustryStructRow(o industryfac.Option, name string, saved bool) industryStructRow {
 	f := o.Fac
 	row := industryStructRow{
@@ -262,6 +327,11 @@ func formatIndustryStructRow(o industryfac.Option, name string, saved bool) indu
 		Time:    "-",
 		Saved:   saved,
 		Warn:    o.Warn,
+	}
+	// The hull and system stand in for a structure nobody here can read.
+	row.FitHref = "/fittings/?ship=" + strconv.FormatInt(f.Hull, 10) + "&system=" + strconv.FormatInt(o.SystemID, 10)
+	if o.StructureID > 0 {
+		row.FitHref += "&structure=" + strconv.FormatInt(o.StructureID, 10)
 	}
 	if o.SCIKnown {
 		row.SCI = fmtStructPct(f.SCI*100, 2)

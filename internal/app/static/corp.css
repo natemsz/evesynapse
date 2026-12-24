@@ -89,6 +89,7 @@ td.co-out { color: var(--danger); }
 .co-svc { padding: 0.15rem 0.55rem; border: 1px solid var(--hairline); border-radius: var(--r-xs); font-size: var(--fs-sm); }
 .co-svc small { color: var(--kept); }
 .co-svc.off small { color: var(--danger); }
+.co-struct-act { margin: auto 0 0; }
 
 /* The admin pages: a section heading over a card grid, and the cards. */
 .co-sec { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin: var(--space-5) 0 var(--space-3); }

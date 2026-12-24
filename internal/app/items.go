@@ -313,7 +313,7 @@ func (app *Application) itemsHeadMeta(view *itemsView) template.HTML {
 		if d := view.TypeDetail; d != nil {
 			title = d.Name
 			desc = "Market orders, price history and trade data for " + d.Name + ", refreshed from ESI. Part of EveSynapse's EVE Online market tools."
-			if d.IsShip {
+			if d.Sheet.isHull() {
 				desc = d.Name + " stats, bonuses, market prices and community fittings in EveSynapse's EVE Online fitting and market tools."
 			}
 			path = "/items/type/" + idString(d.ID) + "/"
@@ -828,7 +828,7 @@ func (app *Application) handleItemType(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if detail.IsShip && moduleCompiledIn("publicfits") {
+	if detail.Sheet.isHull() && moduleCompiledIn("publicfits") {
 		detail.ShipFitsURL = publicFitsPath + "?hullq=" + url.QueryEscape(detail.Name)
 		rows, err := app.queries.ListPublicFitsForShip(ctx, db.ListPublicFitsForShipParams{ShipTypeID: typeID, Limit: 12})
 		if err != nil {
@@ -837,7 +837,7 @@ func (app *Application) handleItemType(w http.ResponseWriter, r *http.Request) {
 		userID := app.userID(ctx)
 		for _, row := range rows {
 			card := publicFitCardOf(db.ListPublicFitsRow(row), userID)
-			card.Ship, card.ShipTypeID, card.Hull = "", 0, "" // the page is about the ship
+			card.Ship, card.ShipTypeID, card.Hull = "", 0, "" // the page is about the hull
 			detail.ShipFits = append(detail.ShipFits, card)
 		}
 		module.LinkPublicTags(detail.ShipFits)
@@ -971,7 +971,7 @@ func (app *Application) buildItemTypeDetail(ctx context.Context, t db.SdeType, p
 	detail.Value, detail.ValueNote = app.houseValue(ctx, typeID, 0, 0)
 
 	detail.IsShip = isShip
-	if isShip {
+	if itemsheet.IsHull(artCategory) {
 		if h := holo.For(typeID, nil); h != nil {
 			detail.Holo = h
 			detail.HoloScript = "/static/fitholo.js?v=" + staticAssetVersion()

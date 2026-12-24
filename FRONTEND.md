@@ -753,10 +753,10 @@ and drops when the first closes.
 
 ### Fit lists
 
-Every page that lists ship fits draws the same card, and the pages with
-a search draw the same browser over them: Corporate Loadouts, My
-Loadouts, the Public Loadouts Browser, a doctrine's page and a ship's
-Fits tab. Don't write a fit card by hand.
+Every page that lists fits, of ships or structures, draws the same card,
+and the pages with a search draw the same browser over them: Corporate
+Loadouts, My Loadouts, the Public Loadouts Browser, a doctrine's page and
+a hull's Fits tab. Don't write a fit card by hand.
 
 - `{{template "fitcards" .Cards}}` draws a list of `module.FitCard`, and
   `"fitcard"` draws one. Fill in what the page knows; the card leaves
@@ -764,7 +764,8 @@ Fits tab. Don't write a fit card by hand.
   stays quiet.
 - `module.ListFitContents` fills in what each fit holds, for the
   "Modules and cargo" preview and "Copy fit text". Call it once, on the
-  cards the page shows. `module.NameFitHulls` names the ship classes.
+  cards the page shows. `module.NameFitHulls` names the hull classes and
+  sets each card's `Kind`, `FitKindShip` or `FitKindStructure`.
 - `{{template "fitbrowser" .Browser}}` draws the search, the filters, the
   sort chips, the cards and the pager from a `*module.FitBrowserView`.
 - `module.FitBrowser` says where the page lives and what it filters and
@@ -773,6 +774,8 @@ Fits tab. Don't write a fit card by hand.
   browser does.
 - To add a filter, add a `module.FitFilter`: its address key, its title
   and the values a fit has. Its row, counts, active chip and links follow.
+  `module.FilterFitKind` is the ships or structures filter: it shows
+  itself once a list holds both.
 - `Side: true` on the view puts the filters in a column beside the fits,
   for a page with too many of them to go over the cards. Rows in `Rows`
   are chips and rows in `Selects` are pick lists.

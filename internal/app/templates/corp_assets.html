@@ -50,6 +50,7 @@
       <div class="l-pane-bar">
         <a class="l-back" data-l-step="out" href="/corporations/assets/?character={{$ca.CharacterID}}">Locations</a>
         <h2 class="l-pane-title">{{placeLink .Loc}} <small>{{.Stacks}} {{if eq .Stacks 1}}stack{{else}}stacks{{end}}</small></h2>
+        {{if index $ca.Structures .ID}}<a class="btn btn-quiet small" href="/fittings/?structure={{.ID}}">Open in workbench</a>{{end}}
         <input type="search" class="co-filter" data-table-filter="ca-table" data-row-class="ca-row" placeholder="Filter items here" aria-label="Filter the items at this location">
       </div>
       <div class="tw">

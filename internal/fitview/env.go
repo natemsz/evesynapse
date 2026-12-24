@@ -75,6 +75,19 @@ func fitStructureSpace(env int64) FitEnvOption {
 	return fitStructureSpaces[0]
 }
 
+// StructureSpace is the environment of a structure in a system, given
+// the system's security in tenths as the game rounds it (0 for null
+// security and wormholes).
+func StructureSpace(tenths int) int64 {
+	switch {
+	case tenths >= 5:
+		return fit.EnvHighSec
+	case tenths >= 1:
+		return fit.EnvLowSec
+	}
+	return 0
+}
+
 // FitEnvGroups is the picker's environments, by family.
 func FitEnvGroups() []FitEnvGroup {
 	var groups []FitEnvGroup

@@ -367,24 +367,25 @@ func fitTankSim(res *fit.Result, k, full [3]float64, dps, end float64, sustained
 			x := left[0] / full[0]
 			left[0] = math.Min(full[0], left[0]+4*res.ShieldRegenPeak*(math.Sqrt(x)-x)*dt)
 		}
-		raw := dps * dt
-		for i := 0; i < 3 && raw > 0; i++ {
-			loss, capped := raw*k[i], false
-			if limits[i] > 0 && loss > limits[i]*dt {
-				loss, capped = limits[i]*dt, true // past the damage cap, the rest is lost
+		// The step's time goes to the layers in turn: one that breaks
+		// leaves the rest of the step to the next.
+		rest := dt
+		for i := 0; i < 3 && rest > 0; i++ {
+			if left[i] <= 0 {
+				continue
 			}
-			if loss < left[i] {
-				left[i] -= loss
-				raw = 0
-			} else {
-				raw -= left[i] / k[i]
-				if capped {
-					raw = 0
-				}
-				left[i] = 0
-				if run.brokeAt[i] == 0 && full[i] > 0 {
-					run.brokeAt[i] = math.Max(t, dt)
-				}
+			rate := dps * k[i]
+			if limits[i] > 0 {
+				rate = math.Min(rate, limits[i]) // past the damage cap, the rest is lost
+			}
+			if rate*rest < left[i] {
+				left[i] -= rate * rest
+				break
+			}
+			rest -= left[i] / rate
+			left[i] = 0
+			if run.brokeAt[i] == 0 {
+				run.brokeAt[i] = math.Max(t, dt)
 			}
 		}
 		run.hp = append(run.hp, left)

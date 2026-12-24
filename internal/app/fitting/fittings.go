@@ -189,6 +189,7 @@ func savedFitBrowser(query url.Values, characterID int64) *module.FitBrowser {
 					}
 					return []string{savedHere}
 				}},
+			module.FilterFitKind(query.Get("kind")),
 			module.FilterFitHull(query.Get("hull")),
 			module.FilterFitTag(query.Get("tag")),
 		},

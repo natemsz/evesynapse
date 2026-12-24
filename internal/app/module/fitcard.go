@@ -1,6 +1,7 @@
 package module
 
 import (
+	"cmp"
 	"context"
 	json "github.com/goccy/go-json"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
+	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 )
 
@@ -22,7 +24,8 @@ type FitCard struct {
 	URL        string // where the name leads
 	Ship       string
 	ShipTypeID int64
-	Hull       string // the ship's class: Frigate, Logistics, …
+	Hull       string // the hull's class: Frigate, Logistics, Citadel, …
+	Kind       string // FitKindShip or FitKindStructure
 	Updated    time.Time
 
 	// The line under the ship: whichever of these a page has.
@@ -137,8 +140,14 @@ func NameFitShips(ctx context.Context, typeNames func(context.Context, []int64) 
 	NameFitHulls(ctx, q, cards)
 }
 
-// NameFitHulls names the class of each card's ship: its group in the
-// game's data.
+// The two kinds of hull a fit can have, as an address names them.
+const (
+	FitKindShip      = "ships"
+	FitKindStructure = "structures"
+)
+
+// NameFitHulls names the class of each card's hull, its group in the
+// game's data, and whether it is a ship or a structure.
 func NameFitHulls(ctx context.Context, q *db.Queries, cards []FitCard) {
 	seen := map[int64]bool{}
 	var ids []int64
@@ -156,12 +165,16 @@ func NameFitHulls(ctx context.Context, q *db.Queries, cards []FitCard) {
 		logging.Errorf("fit list: ship classes: %v", err)
 		return
 	}
-	class := map[int64]string{}
+	class, kind := map[int64]string{}, map[int64]string{}
 	for _, row := range rows {
-		class[row.TypeID] = row.Name
+		class[row.TypeID], kind[row.TypeID] = row.Name, FitKindShip
+		if row.CategoryID == itemsheet.CategoryStructure {
+			kind[row.TypeID] = FitKindStructure
+		}
 	}
 	for i := range cards {
-		cards[i].Hull = class[cards[i].ShipTypeID]
+		// A hull the game's data does not know counts as a ship.
+		cards[i].Hull, cards[i].Kind = class[cards[i].ShipTypeID], cmp.Or(kind[cards[i].ShipTypeID], FitKindShip)
 	}
 }
 

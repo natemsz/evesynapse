@@ -135,18 +135,18 @@ func (app *Application) corpKindState(ctx context.Context, characterID int64, ki
 type corpSectionState = module.CorpSectionState
 
 // corpSection resolves the display state for one snapshot kind:
-// a decoded snapshot wins; otherwise the recorded fetch state
-// decides between the role note and the warming note. A character
+// a recorded role refusal wins, whatever is still stored; then a
+// decoded snapshot; otherwise the section is warming. A character
 // who granted none of the scopes of the module that reads the kind
 // is not warming: nobody feeds this section, and the state carries
 // the targeted add-scopes link that would change that.
 func (app *Application) corpSection(ctx context.Context, characterID int64, kind string, out any) corpSectionState {
-	if at, ok := app.loadSnapshotAt(ctx, characterID, kind, out); ok {
-		return corpSectionState{Loaded: true, FetchedAt: at}
-	}
 	state, detail, found := app.corpKindState(ctx, characterID, kind)
 	if found && state == fetchStateRoleMissing {
 		return corpSectionState{Forbidden: true, RoleMissing: detail}
+	}
+	if at, ok := app.loadSnapshotAt(ctx, characterID, kind, out); ok {
+		return corpSectionState{Loaded: true, FetchedAt: at}
 	}
 	if m, ok := snapshotModule(kind); ok {
 		if ch, err := app.queries.GetCharacter(ctx, characterID); err == nil && kindLockedOut(scopeSet(ch.Scopes), kind) {

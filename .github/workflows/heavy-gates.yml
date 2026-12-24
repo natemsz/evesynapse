@@ -31,8 +31,35 @@ on:
   pull_request:
 
 jobs:
+  # A merge that changes nothing its branch did not already pass
+  # with is not tested twice: the three blocking gates skip and
+  # main goes straight to the release gate. It names the branch
+  # commit that passed; when it cannot tell, it names none and
+  # the gates run.
+  tested:
+    if: github.server_url == 'https://github.com' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    continue-on-error: true
+    outputs:
+      commit: ${{ steps.find.outputs.commit }}
+    steps:
+      - name: Check out the merge and its parents
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Look for the same files on a branch that passed
+        id: find
+        run: |
+          commit="$(git rev-parse --verify --quiet HEAD^2)" || exit 0
+          git diff --quiet "$commit" HEAD || exit 0
+          curl -fsS "https://forge.natems.dev/api/v1/repos/EveSynapse/evesynapse/commits/$commit/status" \
+            | jq -e '[.statuses[] | select(.status == "success").context] | contains(["github/test", "github/race", "github/core-only"])' || exit 0
+          echo "These files passed as $commit; not testing them again."
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
   test:
-    if: github.server_url == 'https://github.com'
+    needs: tested
+    if: ${{ !cancelled() && github.server_url == 'https://github.com' && !needs.tested.outputs.commit }}
     runs-on: ubuntu-26.04
     steps:
       - name: Check out the source
@@ -144,7 +171,8 @@ jobs:
             "https://forge.natems.dev/api/v1/repos/EveSynapse/evesynapse/statuses/${{ github.sha }}"
 
   race:
-    if: github.server_url == 'https://github.com'
+    needs: tested
+    if: ${{ !cancelled() && github.server_url == 'https://github.com' && !needs.tested.outputs.commit }}
     runs-on: ubuntu-26.04
     steps:
       - name: Check out the source
@@ -185,7 +213,8 @@ jobs:
             "https://forge.natems.dev/api/v1/repos/EveSynapse/evesynapse/statuses/${{ github.sha }}"
 
   core-only:
-    if: github.server_url == 'https://github.com'
+    needs: tested
+    if: ${{ !cancelled() && github.server_url == 'https://github.com' && !needs.tested.outputs.commit }}
     runs-on: ubuntu-26.04
     steps:
       - name: Check out the source
@@ -287,7 +316,8 @@ jobs:
             -d "{\"state\":\"$state\",\"context\":\"github/analysis\",\"description\":\"Analysis gate on GitHub runners\",\"target_url\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" \
             "https://forge.natems.dev/api/v1/repos/EveSynapse/evesynapse/statuses/${{ github.sha }}"
   # The gate for the release itself: once the three blocking
-  # gates pass on a release branch, hand the release to the
+  # gates pass on a release branch, or skip because the same
+  # files already passed, hand the release to the
   # GitHub release-build workflow, but only when the version in
   # the tree has no published Forgejo release yet. A push that
   # changes no version dispatches nothing, and the release-build
@@ -296,7 +326,7 @@ jobs:
   # nothing. A failed dispatch fails this job, so a release that
   # was never handed over never reads as green.
   release-gate:
-    if: github.server_url == 'https://github.com' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/evesynapse-dev')
+    if: ${{ !failure() && !cancelled() && github.server_url == 'https://github.com' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/evesynapse-dev') }}
     runs-on: ubuntu-26.04
     needs: [test, race, core-only]
     permissions:

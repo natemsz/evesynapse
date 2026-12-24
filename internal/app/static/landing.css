@@ -111,15 +111,20 @@ body::after {
   .ld-replay { left: auto; right: 0; top: 106px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .ld-arrival .ld-float, .ld-arrival .ld-header, .ld-arrival .ld-hero > * { animation: ld-rise .88s .1s backwards; }
+  /* Everything fades in place: text sliding through fractions of a
+     pixel settles letter by letter. The bar's glass is there from
+     the first frame and only its contents fade, because the sharp
+     sky shows through a glass that is itself fading. */
+  .ld-arrival .ld-float, .ld-arrival .ld-hbar > *, .ld-arrival .ld-hero > *, .ld-arrival .ld-hero > .ld-ctas > * { animation: ld-fade .7s .1s ease-out backwards; }
+  .ld-arrival .ld-hero > .ld-ctas { animation: none; }
   .ld-arrival .ld-hero h1 { animation-delay: .18s; }
   .ld-arrival .ld-hero .ld-sub { animation-delay: .26s; }
-  .ld-arrival .ld-hero :is(.ld-ctas, .ld-cta-note, .ld-horizon) { animation-delay: .34s; }
+  .ld-arrival .ld-hero :is(.ld-ctas > *, .ld-cta-note, .ld-horizon) { animation-delay: .34s; }
   @container landing (max-width: 35rem) {
-    .ld-arrival .ld-horizon > * { animation: ld-rise .88s .34s backwards; }
+    .ld-arrival .ld-horizon > * { animation: ld-fade .7s .34s ease-out backwards; }
   }
 }
-@keyframes ld-rise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes ld-fade { from { opacity: 0; } }
 
 /* One lossless tile of round stars sits above every sky tier. */
 .ld-stars { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: url("/static/stars-tile.webp?v=8917678f67be3f2d") repeat; }

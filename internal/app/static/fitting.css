@@ -482,29 +482,83 @@ select.flash { animation: fit-flash 0.7s ease-out; }
 @keyframes fit-row-in { from { translate: -0.8rem 0; opacity: 0; } }
 .fit-vslot.landed { animation: fit-land 0.35s ease-out, fit-flash 0.7s ease-out; }
 .fit-chip.landed { animation: fit-row-in 0.3s ease-out; }
-/* What an edit moved, beside the figure: good or bad by direction.
-   Preview chips (a resting search row) are outlined, not filled. */
+/* What an edit moved, beside the figure: good or bad by direction. The
+   chip is out of the flow, so showing it never widens a box. */
 .fit-delta {
-  display: inline-block;
+  --tone: var(--success);
+  position: absolute; z-index: 3;
   margin-left: 0.4em;
   padding: 0 0.35em;
+  border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent);
   border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--tone) 18%, var(--surface-pane));
+  color: var(--tone);
   font-family: var(--font-num);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-2xs);
   font-weight: var(--fw-num);
-  line-height: 1.5;
+  line-height: 1.25;
   letter-spacing: 0;
-  vertical-align: middle;
+  text-transform: none;
   white-space: nowrap;
+  pointer-events: none;
   animation: fit-delta 3.2s ease-out forwards;
 }
-.fit-delta.good { color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); }
-.fit-delta.bad { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
-.fit-delta.preview { animation: none; background: none; outline: 1px dashed currentColor; outline-offset: -1px; }
+.fit-delta.bad { --tone: var(--danger); }
+.fit-gl > b > .fit-delta { margin-top: 0.3rem; }
+.attr-res-layer .fit-delta { margin-top: -0.1rem; }
+/* A resist's cell has no room beside its figure: the chip rides the
+   cell's top edge. */
+.attr-rc > .fit-delta { top: 0; left: 50%; margin: 0; translate: -50% -72%; }
+/* Where a tile's line is short of room the chip does take some, inside
+   the line: a second small figure moves along, and a word before a
+   figure is cut short. */
+.fit-gl > small:has(> .fit-gl-word + * > .fit-delta) { display: flex; gap: 0.5ch; white-space: nowrap; }
+.fit-gl-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fit-gl-locksub:has(.fit-delta) { flex-wrap: nowrap; }
+:is(.fit-gl-stat, .fit-gl-word + *) .fit-delta { position: static; flex: none; overflow: hidden; margin-left: 0.25em; padding: 0 0.2em; }
+/* A layer's effective hit points step aside for its hit points' chip. */
+span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
+@keyframes fit-aside { 6%, 85% { opacity: 0; } }
+/* In front of a figure set against the right edge. */
+:is(.fit-bar-nums, .fit-count) > .fit-delta { margin: 0 0 0 -0.4em; translate: -100% 0; }
+/* The box that holds a changed figure glows once in its own colour: it
+   blooms as a ring opens around it, holds, and fades. */
+:is(.fit-kv > div, .fit-bar-row, .attr-res-layer, .attr-rc):has(> .fit-pulse) { position: relative; isolation: isolate; }
+.fit-pulse {
+  --glow: var(--k, var(--accent));
+  position: absolute; inset: -0.15rem -0.35rem; z-index: -1;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--glow) 12%, transparent);
+  box-shadow: 0 0 0.7rem color-mix(in srgb, var(--glow) 32%, transparent);
+  pointer-events: none;
+  animation: fit-delta-still 2.8s step-end forwards;
+}
+:is(.fit-gl, .attr-rc) > .fit-pulse {
+  inset: -1px; border-radius: inherit;
+  border: 1px solid color-mix(in srgb, var(--glow) 85%, white);
+  background: radial-gradient(130% 130% at 50% 0%, color-mix(in srgb, var(--glow) 38%, transparent), transparent 80%);
+  box-shadow: 0 0 1.1rem color-mix(in srgb, var(--glow) 65%, transparent), inset 0 0 0.9rem color-mix(in srgb, var(--glow) 45%, transparent);
+}
+.fit-gl > .fit-pulse { top: -2px; }
+.attr-rc > .fit-pulse { --glow: currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.fit-gl-stat, .fit-gl-word + *) .fit-delta { animation: fit-delta 3.2s ease-out forwards, fit-share 3.2s ease-out forwards; }
+  .fit-pulse { animation: fit-pulse 2.8s ease-out forwards; }
+  :is(.fit-gl, .attr-rc) > .fit-pulse::after {
+    content: ""; position: absolute; inset: -1px; border-radius: inherit;
+    border: 1px solid var(--glow);
+    animation: fit-pulse-ring 0.9s ease-out forwards;
+  }
+}
+@keyframes fit-share { from, to { max-width: 0; margin-left: 0; padding: 0; } 8%, 90% { max-width: 4.5em; margin-left: 0.25em; padding: 0 0.2em; } }
+@keyframes fit-pulse { from { opacity: 0; } 10%, 35% { opacity: 1; } to { opacity: 0; } }
+@keyframes fit-pulse-ring { from { opacity: 0.9; } to { opacity: 0; scale: 1.08 1.2; } }
+/* Preview chips (a resting search row) are outlined, not filled. */
+.fit-delta.preview { position: static; animation: none; border-style: dashed; border-color: currentColor; background: none; font-size: var(--fs-xs); }
 /* The resting search row's preview: one wrapped line of chips. */
 .sug-preview { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.2rem; font-size: var(--fs-xs); color: var(--muted); }
-.sug-preview .fit-delta { margin-left: 0; }
-@keyframes fit-delta { from { opacity: 0; translate: 0 0.3em; } 8% { opacity: 1; translate: 0 0; } 80% { opacity: 1; } to { opacity: 0; } }
+.sug-preview .fit-delta { margin: 0; }
+@keyframes fit-delta { from { opacity: 0; transform: translateY(0.3em); } 8% { opacity: 1; transform: none; } 80% { opacity: 1; } to { opacity: 0; } }
 /* Notes under a rack heading: the Undo offer and refused adds. */
 .fit-racknote {
   margin: -0.2rem 0 0.45rem;
@@ -699,7 +753,7 @@ select.flash { animation: fit-flash 0.7s ease-out; }
   align-items: center;
   justify-content: center;
   min-height: var(--control-h);
-  background: #141414;
+  background: var(--surface-raise);
   border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
   color: var(--muted);
@@ -718,9 +772,9 @@ select.flash { animation: fit-flash 0.7s ease-out; }
 }
 .fit-famchips button[hidden] { display: none; }
 .fit-famchips button.on {
-  border-color: var(--accent);
+  border-color: var(--sel-edge);
   color: var(--text);
-  background: #1d1710;
+  background: var(--sel-bg);
 }
 .fit-check {
   display: inline-flex;
@@ -2224,7 +2278,7 @@ span.fit-ftr-ab { cursor: default; }
   margin: 0.5rem 0 0.6rem;
 }
 .fit-gl {
-  position: relative; overflow: hidden; isolation: isolate;
+  position: relative; isolation: isolate;
   min-width: 0; display: flex; flex-direction: column; gap: 0.1rem;
   padding: 0.45rem 0.5rem 0.48rem;
   border: 1px solid var(--hairline);
@@ -2241,21 +2295,21 @@ span.fit-ftr-ab { cursor: default; }
 .fit-gl::before {
   content: "";
   position: absolute;
-  top: -18px; left: -14px;
-  width: 112px; height: 112px;
-  z-index: 0;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
   pointer-events: none;
   background-image:
     radial-gradient(circle, rgba(255, 255, 255, 0.22) 1px, transparent 1.2px),
     linear-gradient(to right, rgba(255, 255, 255, 0.07) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
   background-size: 10px 10px, 10px 10px, 10px 10px;
-  -webkit-mask-image: radial-gradient(circle at 38% 38%, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.35) 45%, transparent 72%);
-  mask-image: radial-gradient(circle at 38% 38%, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.35) 45%, transparent 72%);
+  background-position: -14px -18px;
+  -webkit-mask-image: radial-gradient(circle 98px at 29px 25px, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.35) 45%, transparent 72%);
+  mask-image: radial-gradient(circle 98px at 29px 25px, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.35) 45%, transparent 72%);
   opacity: 0.55;
 }
 .fit-gl-k {
-  position: relative; z-index: 1;
   display: flex; align-items: center; gap: 0.3rem; min-width: 0;
   font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-2xs);
   letter-spacing: 0.06em; text-transform: uppercase; color: var(--text);
@@ -2264,12 +2318,11 @@ span.fit-ftr-ab { cursor: default; }
 .fit-gl-k abbr { text-decoration: none; }
 .fit-gl-k .fit-g { flex: none; }
 .fit-gl > b {
-  position: relative; z-index: 1;
   font-size: var(--fs-xl); font-weight: var(--fw-num); line-height: 1.15;
   color: var(--text-bright); font-variant-numeric: tabular-nums;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.fit-gl > small { position: relative; z-index: 1; font-size: var(--fs-xs); color: var(--muted-2); overflow-wrap: anywhere; }
+.fit-gl > small { font-size: var(--fs-xs); color: var(--muted-2); overflow-wrap: anywhere; }
 .fit-gl > small > .fit-g { margin-right: 0.3rem; }
 .fit-gl-locksub {
   display: flex; align-items: center; gap: 0.1rem 0.55rem; flex-wrap: wrap;

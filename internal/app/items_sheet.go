@@ -570,7 +570,7 @@ func (app *Application) handleItemSheetJSON(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if v.isHull() {
-		v.ShipPic = &itemShipPic{Render: eveimg.TypeRender(typeID, 256), Still: holo.For(typeID, nil)}
+		v.ShipPic = &itemShipPic{Render: eveimg.TypeRender(typeID, 256), Still: holo.For(typeID)}
 	}
 	out := itemSheetJSON{ID: sh.TypeID, Name: sh.Name, Group: sh.GroupName, URL: "/items/type/" + strconv.FormatInt(sh.TypeID, 10) + "/", Top: sheetTopRows(v)}
 	html, err := app.Fragment("itemsheet.html", "item-sheet", v)

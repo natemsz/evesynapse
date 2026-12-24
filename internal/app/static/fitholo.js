@@ -14,14 +14,18 @@
 //
 // fit.js calls FitHolo.refresh(fresh) after each re-simulate: when the
 // parts are the same the live canvas moves into the fresh markup as it
-// is, turned where it was; when they differ (a subsystem swapped) the
-// same context loads the new parts.
+// is, turned where it was; when only the pose differs (a tactical
+// destroyer's mode) the hull plays the game's own transition into it;
+// when the parts differ (a subsystem swapped) the same context loads the
+// new ones.
 /**
  * The canvas's data-holo, from holo.View.Data.
  * @typedef {Object} HoloData
  * @property {{m: string, o: number[]}[]} p parts: mesh URL and where it sits, metres
  * @property {number[]} b bounds of all parts: min x y z, max x y z, metres
  * @property {number[]} r rest pose: yaw and pitch, radians
+ * @property {string} [g] rig URL, for a ship that changes shape with its mode
+ * @property {number} [a] the pose its mode has; b is that pose's bounds
  */
 var FitHolo = (function () {
   "use strict";
@@ -37,8 +41,10 @@ var FitHolo = (function () {
   var INSPECT_PITCH_MIN = -1.35, INSPECT_PITCH_MAX = 1.35;
   var ZOOM_MIN = 0.55, ZOOM_MAX = 3.8;
   var RING_PITCH = 0.36;
+  var PARTS = 64; // moving parts the shaders have room for (the baker's maxParts)
+  var HURRY = 4; // how much faster a mode change runs with another waiting
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-  var meshes = new Map(); // URL -> Promise of a decoded mesh
+  var files = new Map(); // URL -> Promise of a decoded mesh or rig
   var holos = new Set();
 
   // --- ESH2 (the format is described in internal/holo/holo.go) ------
@@ -126,18 +132,55 @@ var FitHolo = (function () {
     return { pos: pos, idx: idx };
   }
 
-  function loadMesh(url) {
-    var m = meshes.get(url);
+  // --- ESR1: how a hull's parts move between its poses (same place) --
+
+  // decodeRig returns the part each vertex belongs to and the clips,
+  // clips[from][to]. A clip is its frames in a row, each a shape: every
+  // part's turn (a quaternion), then every part's move, four numbers
+  // each, then the ship's bounds.
+  function decodeRig(buf) {
+    var b = new Uint8Array(buf), dv = new DataView(buf);
+    if (b[0] !== 69 || b[1] !== 83 || b[2] !== 82 || b[3] !== 49) throw new Error("not ESR1");
+    var parts = b[4], poses = b[5], frames = b[6];
+    var seconds = dv.getFloat32(7, true), reach = dv.getFloat32(11, true);
+    var tracks = parts * 7 + 6, size = parts * 8 + 6;
+    var p = b.length - poses * (poses - 1) * tracks * frames * 2;
+    var rig = { parts: parts, frames: frames, seconds: seconds, size: size, partOf: b.subarray(15, p), clips: [] };
+    for (var from = 0; from < poses; from++) {
+      rig.clips.push([]);
+      for (var to = 0; to < poses; to++) {
+        if (from === to) continue;
+        var clip = rig.clips[from][to] = new Float32Array(frames * size);
+        for (var t = 0; t < tracks; t++) {
+          var part = (t / 7) | 0, k = t % 7, turn = part < parts && k < 4;
+          var at = part === parts ? parts * 8 + k : part * 4 + (turn ? k : parts * 4 + k - 4);
+          var unit = (turn ? 1 : reach) / 32767, v = 0, step = 0;
+          for (var f = 0; f < frames; f++) {
+            var z = b[p + f] | b[p + frames + f] << 8;
+            step = (step + ((z >>> 1) ^ -(z & 1))) << 16 >> 16;
+            v = (v + step) << 16 >> 16;
+            clip[f * size + at] = v * unit;
+          }
+          p += frames * 2;
+        }
+      }
+    }
+    return rig;
+  }
+
+  function loadFile(url, decoder) {
+    var m = files.get(url);
     if (!m) {
       m = fetch(url).then(function (r) {
         if (!r.ok) throw new Error(url + ": " + r.status);
         return r.arrayBuffer();
-      }).then(decode);
-      m.catch(function () { meshes.delete(url); });
-      meshes.set(url, m);
+      }).then(decoder);
+      m.catch(function () { files.delete(url); });
+      files.set(url, m);
     }
     return m;
   }
+  function loadMesh(url) { return loadFile(url, decode); }
 
   // --- geometry: the parts placed, crease-aware normals, lines ------
 
@@ -145,8 +188,9 @@ var FitHolo = (function () {
   // position and normal (normals smoothed only across shallow edges, so
   // a crease splits its vertices and nothing else does), the triangles
   // over them, and the line segments the hologram draws: creases and
-  // open borders, as the stills do.
-  function buildPart(o, m) {
+  // open borders, as the stills do. partOf is the moving part each
+  // vertex belongs to, null for a hull that keeps its shape.
+  function buildPart(o, m, partOf) {
     var nv = m.pos.length / 3, n = m.idx.length / 3;
     var pos = new Float32Array(m.pos.length);
     for (var i = 0; i < nv; i++) {
@@ -174,6 +218,7 @@ var FitHolo = (function () {
     // Each corner's normal; corners of one vertex with the same normal
     // share an output vertex (first[v] chains them through next).
     var outPos = new Float32Array(n * 9), outNrm = new Float32Array(n * 9), idx = new Uint32Array(n * 3);
+    var outPart = new Uint8Array(n * 3), lineParts = [];
     var first = new Int32Array(nv).fill(-1), chain = new Int32Array(n * 3), count = 0;
     for (var tt = 0; tt < n; tt++) {
       var fx = fu[tt * 3], fy = fu[tt * 3 + 1], fz = fu[tt * 3 + 2];
@@ -193,6 +238,7 @@ var FitHolo = (function () {
           at = count++;
           outPos[at * 3] = pos[v * 3]; outPos[at * 3 + 1] = pos[v * 3 + 1]; outPos[at * 3 + 2] = pos[v * 3 + 2];
           outNrm[at * 3] = sx; outNrm[at * 3 + 1] = sy; outNrm[at * 3 + 2] = sz;
+          if (partOf) outPart[at] = partOf[v];
           chain[at] = first[v];
           first[v] = at;
         }
@@ -220,34 +266,37 @@ var FitHolo = (function () {
       if (draw) {
         var he = order[gi], e0 = m.idx[he], e1 = m.idx[he - (he % 3) + ((he % 3) + 1) % 3];
         lines.push(pos[e0 * 3], pos[e0 * 3 + 1], pos[e0 * 3 + 2], pos[e1 * 3], pos[e1 * 3 + 1], pos[e1 * 3 + 2]);
+        lineParts.push(partOf ? partOf[e0] : 0, partOf ? partOf[e1] : 0);
       }
       gi = gj;
     }
-    return { pos: outPos.subarray(0, count * 3), nrm: outNrm.subarray(0, count * 3), idx: idx, lines: lines };
+    return { pos: outPos.subarray(0, count * 3), nrm: outNrm.subarray(0, count * 3), part: outPart.subarray(0, count), idx: idx, lines: lines, lineParts: lineParts };
   }
 
   // build places the parts one task each, so a T3's four parts never
-  // hold up a frame together, and joins them into one indexed mesh.
-  function build(parts, decoded) {
+  // hold up a frame together, and joins them into one indexed mesh. A
+  // rig belongs to a hull that is a single part.
+  function build(parts, decoded, rig) {
     var built = [];
     return decoded.reduce(function (p, m, pi) {
       return p.then(function () {
-        built.push(buildPart(parts[pi].o, m));
+        built.push(buildPart(parts[pi].o, m, rig && rig.partOf));
         return new Promise(function (done) { setTimeout(done, 0); });
       });
     }, Promise.resolve()).then(function () {
       var nv = 0, ni = 0, nl = 0;
       built.forEach(function (b) { nv += b.pos.length; ni += b.idx.length; nl += b.lines.length; });
       var pos = new Float32Array(nv), nrm = new Float32Array(nv), idx = new Uint32Array(ni), lines = new Float32Array(nl);
+      var part = new Uint8Array(nv / 3), lineParts = new Uint8Array(nl / 3);
       var vp = 0, ip = 0, lp = 0;
       built.forEach(function (b) {
         var base = vp / 3;
-        pos.set(b.pos, vp); nrm.set(b.nrm, vp);
+        pos.set(b.pos, vp); nrm.set(b.nrm, vp); part.set(b.part, base);
         for (var i = 0; i < b.idx.length; i++) idx[ip + i] = b.idx[i] + base;
-        lines.set(b.lines, lp);
+        lines.set(b.lines, lp); lineParts.set(b.lineParts, lp / 3);
         vp += b.pos.length; ip += b.idx.length; lp += b.lines.length;
       });
-      return { pos: pos, normals: nrm, idx: idx, lines: lines };
+      return { pos: pos, normals: nrm, part: part, idx: idx, lines: lines, lineParts: lineParts };
     });
   }
 
@@ -258,10 +307,20 @@ var FitHolo = (function () {
     "vec4 place(vec3 p, out vec3 r) { r = uRot * (p - uCenter); return vec4(r.xy * uScaleXY + uOffset, -r.z * uScaleZ, 1.0); }"
   ].join("\n");
 
-  var SURF_VS = "#version 300 es\n" + PLACE + [
+  // A vertex goes where its moving part is before the ship is turned. A
+  // hull that keeps its shape is one part that never moves.
+  var PART = [
+    "",
+    "in float aPart; uniform vec4 uTurn[" + PARTS + "]; uniform vec4 uMove[" + PARTS + "];",
+    "vec3 turned(vec3 v) { vec4 q = normalize(uTurn[int(aPart)]); return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }",
+    "vec3 moved(vec3 p) { return turned(p) + uMove[int(aPart)].xyz; }",
+    ""
+  ].join("\n");
+
+  var SURF_VS = "#version 300 es\n" + PLACE + PART + [
     "in vec3 aPos; in vec3 aNrm;",
     "out vec3 vN; out vec3 vP;",
-    "void main() { vec3 r; gl_Position = place(aPos, r); vN = uRot * aNrm; vP = aPos; }"
+    "void main() { vec3 r; vP = moved(aPos); gl_Position = place(vP, r); vN = uRot * turned(aNrm); }"
   ].join("\n");
 
   // Shared by the surface and the lines: the assembly front, the scan
@@ -271,9 +330,10 @@ var FitHolo = (function () {
     "uniform float uTime; uniform float uReveal; uniform float uScan;",
     "uniform vec3 uMin; uniform vec3 uMax;",
     "float revealEdge(vec3 p) {",
+    "  if (uReveal >= 1.0) return 0.0;",
     "  float y = (p.y - uMin.y) / max(uMax.y - uMin.y, 1e-3);",
     "  if (y > uReveal) discard;",
-    "  return uReveal >= 1.0 ? 0.0 : smoothstep(0.08, 0.0, uReveal - y);",
+    "  return smoothstep(0.08, 0.0, uReveal - y);",
     "}",
     "float scanBand(vec3 p) {",
     "  float z = (uMax.z - p.z) / max(uMax.z - uMin.z, 1e-3);",
@@ -298,9 +358,9 @@ var FitHolo = (function () {
     "}"
   ].join("\n");
 
-  var LINE_VS = "#version 300 es\n" + PLACE + [
+  var LINE_VS = "#version 300 es\n" + PLACE + PART + [
     "in vec3 aPos; out vec3 vP; out float vNear;",
-    "void main() { vec3 r; gl_Position = place(aPos, r); vP = aPos; vNear = clamp(0.5 + r.z * uScaleZ * 0.625, 0.0, 1.0); }"
+    "void main() { vec3 r; vP = moved(aPos); gl_Position = place(vP, r); vNear = clamp(0.5 + r.z * uScaleZ * 0.625, 0.0, 1.0); }"
   ].join("\n");
 
   var LINE_FS = "#version 300 es\nprecision highp float;\n" + COMMON_FS + [
@@ -357,7 +417,7 @@ var FitHolo = (function () {
       var name = gl.getActiveUniform(p, i).name;
       u[name] = gl.getUniformLocation(p, name);
     }
-    return { p: p, u: u, pos: gl.getAttribLocation(p, "aPos"), nrm: gl.getAttribLocation(p, "aNrm"), xz: gl.getAttribLocation(p, "aXZ") };
+    return { p: p, u: u, pos: gl.getAttribLocation(p, "aPos"), nrm: gl.getAttribLocation(p, "aNrm"), part: gl.getAttribLocation(p, "aPart"), xz: gl.getAttribLocation(p, "aXZ") };
   }
 
   // --- colours from the theme ---------------------------------------
@@ -382,6 +442,8 @@ var FitHolo = (function () {
     this.button = this.inspect ? this.box : canvas.closest(".fit-vship-info");
     this.data = canvas.getAttribute("data-holo");
     this.cfg = JSON.parse(this.data);
+    this.rig = null;
+    this.stand();
     this.yaw = this.tyaw = this.cfg.r[0];
     this.pitch = this.tpitch = this.cfg.r[1];
     this.pitchMin = this.inspect ? INSPECT_PITCH_MIN : PITCH_MIN;
@@ -419,6 +481,8 @@ var FitHolo = (function () {
     this.bufNrm = gl.createBuffer();
     this.bufIdx = gl.createBuffer();
     this.bufLine = gl.createBuffer();
+    this.bufPart = gl.createBuffer();
+    this.bufLinePart = gl.createBuffer();
     this.bufGrid = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bufGrid);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -428,12 +492,16 @@ var FitHolo = (function () {
   Holo.prototype.load = function (cfg) {
     var self = this, want = JSON.stringify(cfg);
     this.want = want;
-    Promise.all(cfg.p.map(function (p) { return loadMesh(p.m); })).then(function (decoded) {
-      return self.want === want && !self.dead ? build(cfg.p, decoded) : null;
+    var rig = null;
+    Promise.all([cfg.g ? loadFile(cfg.g, decodeRig) : null].concat(cfg.p.map(function (p) { return loadMesh(p.m); }))).then(function (decoded) {
+      rig = decoded.shift();
+      return self.want === want && !self.dead ? build(cfg.p, decoded, rig) : null;
     }).then(function (geom) {
       if (!geom || self.want !== want || self.dead) return;
       self.cfg = cfg;
       self.geom = geom;
+      self.rig = rig;
+      self.stand();
       self.upload(self.geom);
       self.readColours();
       self.resize();
@@ -450,6 +518,42 @@ var FitHolo = (function () {
     });
   };
 
+  // stand puts the hull in its pose at once.
+  Holo.prototype.stand = function () {
+    var r = this.rig, pose = this.pose = this.cfg.a || 0;
+    this.change = null;
+    this.shape = r ? r.clips[pose][(pose + 1) % r.clips.length].slice(0, r.size) : new Float32Array([0, 0, 0, 1, 0, 0, 0, 0].concat(this.cfg.b));
+  };
+
+  // changeTo turns the hull into cfg, the same one in another mode, by
+  // the game's own transition. One still playing runs out first, since
+  // the game has no way on from the middle of it.
+  Holo.prototype.changeTo = function (cfg) {
+    this.cfg = cfg;
+    this.want = null;
+    if (reduced.matches) this.stand();
+    else if (!this.change) this.play();
+    this.kick();
+  };
+
+  // play starts the transition from the pose the hull stands in to the
+  // one it should have.
+  Holo.prototype.play = function () {
+    var to = this.cfg.a || 0;
+    if (to === this.pose) this.stand();
+    else this.change = { to: to, clip: this.rig.clips[this.pose][to], at: 0 };
+  };
+
+  // step moves the parts, and the bounds the view frames, on along the
+  // transition.
+  Holo.prototype.step = function (dt) {
+    var c = this.change, r = this.rig, n = r.size;
+    c.at += c.to === (this.cfg.a || 0) ? dt : dt * HURRY;
+    if (c.at >= r.seconds) { this.pose = c.to; this.play(); return; }
+    var x = c.at / r.seconds * (r.frames - 1), f = Math.floor(x), a = f * n;
+    for (var i = 0; i < n; i++) this.shape[i] = c.clip[a + i] + (c.clip[a + n + i] - c.clip[a + i]) * (x - f);
+  };
+
   Holo.prototype.upload = function (g) {
     var gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bufTri);
@@ -460,11 +564,17 @@ var FitHolo = (function () {
     gl.bufferData(gl.ARRAY_BUFFER, g.normals, gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bufLine);
     gl.bufferData(gl.ARRAY_BUFFER, g.lines, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bufPart);
+    gl.bufferData(gl.ARRAY_BUFFER, g.part, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bufLinePart);
+    gl.bufferData(gl.ARRAY_BUFFER, g.lineParts, gl.STATIC_DRAW);
     this.nIdx = g.idx.length;
     this.nLine = g.lines.length / 3;
     var b = this.cfg.b;
     var cx = (b[0] + b[3]) / 2, cy = (b[1] + b[4]) / 2, cz = (b[2] + b[5]) / 2;
-    var r2 = 0, pos = g.pos;
+    // How far the hull reaches; one that changes shape is measured by its
+    // bounds, since its mesh is stored in one pose only.
+    var r2 = 0, pos = this.rig ? [] : g.pos;
     for (var i = 0; i < pos.length; i += 3) {
       var dx = pos[i] - cx, dy = pos[i + 1] - cy, dz = pos[i + 2] - cz;
       var d2 = dx * dx + dy * dy + dz * dz;
@@ -709,6 +819,7 @@ var FitHolo = (function () {
     var moving = this.animating(now);
     if (moving) {
       this.clock += dt;
+      if (this.change) this.step(dt);
       if (this.reveal < 1) this.reveal = Math.min(1, this.reveal + dt / REVEAL_S);
       if (!this.drag) {
         // Let go, the hull keeps the turn it was given and slows into
@@ -735,7 +846,8 @@ var FitHolo = (function () {
   };
 
   Holo.prototype.draw = function () {
-    var gl = this.gl, g = this.geom, c = this.colours, b = this.cfg.b;
+    var gl = this.gl, g = this.geom, c = this.colours, shape = this.shape;
+    var turns = (shape.length - 6) / 2, b = shape.subarray(turns * 2);
     if (!g || gl.isContextLost()) return;
     var cx = (b[0] + b[3]) / 2, cy = (b[1] + b[4]) / 2, cz = (b[2] + b[5]) / 2;
     var diag = Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) || 1;
@@ -805,17 +917,25 @@ var FitHolo = (function () {
       if (u.uScan) gl.uniform1f(u.uScan, scan);
       if (u.uMin) gl.uniform3f(u.uMin, b[0], b[1], b[2]);
       if (u.uMax) gl.uniform3f(u.uMax, b[3], b[4], b[5]);
+      if (u["uTurn[0]"]) {
+        gl.uniform4fv(u["uTurn[0]"], shape.subarray(0, turns));
+        gl.uniform4fv(u["uMove[0]"], shape.subarray(turns, turns * 2));
+      }
     }
-    function attrib(loc, buf, size) {
+    function attrib(loc, buf, size, type) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.enableVertexAttribArray(loc);
-      gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribPointer(loc, size, type || gl.FLOAT, false, 0, 0);
+    }
+    function hullAttribs() {
+      attrib(self.surf.pos, self.bufTri, 3);
+      attrib(self.surf.nrm, self.bufNrm, 3);
+      attrib(self.surf.part, self.bufPart, 1, gl.UNSIGNED_BYTE);
     }
 
     // 1. The hull's depth alone, pushed back a hair so its lines win.
     common(this.surf);
-    attrib(this.surf.pos, this.bufTri, 3);
-    attrib(this.surf.nrm, this.bufNrm, 3);
+    hullAttribs();
     gl.uniform1f(this.surf.u.uBand, Math.max(b[4] - b[1], 1) / 22);
     gl.colorMask(false, false, false, false);
     gl.depthMask(true);
@@ -845,8 +965,7 @@ var FitHolo = (function () {
 
     // 3. The nearest surface, lit at its rim.
     common(this.surf);
-    attrib(this.surf.pos, this.bufTri, 3);
-    attrib(this.surf.nrm, this.bufNrm, 3);
+    hullAttribs();
     gl.depthFunc(gl.LEQUAL);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bufIdx);
     gl.drawElements(gl.TRIANGLES, this.nIdx, gl.UNSIGNED_INT, 0);
@@ -855,6 +974,7 @@ var FitHolo = (function () {
     // 4. Creases in front, then 5. the ones behind as ghosts.
     common(this.line);
     attrib(this.line.pos, this.bufLine, 3);
+    attrib(this.line.part, this.bufLinePart, 1, gl.UNSIGNED_BYTE);
     gl.uniform3fv(this.line.u.uColor, c.hi);
     gl.uniform1f(this.line.u.uAlpha, 0.85);
     gl.drawArrays(gl.LINES, 0, this.nLine);
@@ -894,12 +1014,20 @@ var FitHolo = (function () {
     // class would fade the rest-pose still back in for a moment.
     if (this.geom && this.box) this.box.classList.add("holo-live");
     this.resize();
+    this.show(data);
+  };
+
+  // show draws the ship of a data-holo value, the same one set up
+  // differently or another.
+  Holo.prototype.show = function (data) {
     if (data !== this.data) {
       this.data = data;
       this.canvas.setAttribute("data-holo", data);
-      // A changed config (a subsystem swapped) keeps the turn and
-      // assembles the new parts.
-      this.load(JSON.parse(data));
+      var cfg = JSON.parse(data);
+      // The same hull in another mode changes shape. Other parts (a
+      // subsystem swapped) keep the turn and assemble.
+      if (this.geom && cfg.g && cfg.g === this.cfg.g) this.changeTo(cfg);
+      else this.load(cfg);
       return;
     }
     this.kick();
@@ -941,7 +1069,7 @@ var FitHolo = (function () {
       holos.forEach(function (h) { if (document.hidden) h.stop(); else h.kick(); });
     });
     var onMotion = function () {
-      holos.forEach(function (h) { if (reduced.matches) h.reveal = 1; h.kick(); });
+      holos.forEach(function (h) { if (reduced.matches) { h.reveal = 1; h.stand(); } h.kick(); });
     };
     if (reduced.addEventListener) reduced.addEventListener("change", onMotion);
     new MutationObserver(themeChanged).observe(document.documentElement, { attributes: true });

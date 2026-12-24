@@ -330,6 +330,7 @@
         <span data-sim-status>Loading 3D simulation…</span>
       </div>
       <canvas class="fit-holo ib-sim-canvas" data-holo-mode="inspect" aria-label="Interactive 3D model"></canvas>
+      {{with $d.HoloModes}}<div class="seg ib-sim-modes" role="group" aria-label="Mode">{{range .}}<button type="button"{{if .On}} class="on"{{end}} aria-pressed="{{.On}}" data-sim-mode data-holo="{{.Holo.Data}}"><svg class="attr-g" viewBox="0 0 16 16" aria-hidden="true"><use href="#fg-{{.Glyph}}"/></svg>{{.Name}}</button>{{end}}</div>{{end}}
       <div class="ib-sim-hud">
         <span class="ib-sim-hint">Drag to orbit · Scroll, pinch, or + / − to zoom</span>
         <div class="ib-sim-ctrls" role="group" aria-label="Simulation zoom controls">

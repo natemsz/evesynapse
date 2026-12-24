@@ -15,6 +15,8 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/fit"
+	"evesynapse/internal/fitview"
 	"evesynapse/internal/holo"
 	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
@@ -198,9 +200,11 @@ type itemTypeDetail struct {
 
 	// Holo is the ship's base-hull 3D hologram (base T3 hull only, no
 	// subsystems), used lazily when the viewer opens the 3D Simulation
-	// modal on a ship item page.
+	// modal on a ship item page. HoloModes are the modes it can show a
+	// tactical destroyer in.
 	Holo       *holo.View
 	HoloScript string
+	HoloModes  []itemHoloMode
 
 	// CCP's published prices, shown for ships only, under
 	// Insurance: the rates insurance is paid against. Never a
@@ -712,6 +716,31 @@ func (app *Application) descriptionState(ctx context.Context, typeID int64) (sta
 	return "pending", false
 }
 
+// itemHoloMode is one mode the 3D window can put a ship in, with the
+// ship drawn in it.
+type itemHoloMode struct {
+	fitview.FitModeOption
+	Holo *holo.View
+}
+
+// itemHoloModes lists the modes of a ship that changes shape with them.
+// It is empty for every other ship.
+func (app *Application) itemHoloModes(ctx context.Context, typeID int64, h *holo.View) []itemHoloMode {
+	if h.Rig == "" {
+		return nil
+	}
+	modes, err := fit.ShipModes(ctx, app.queries, typeID)
+	if err != nil {
+		logging.Errorf("item page: load ship modes: %v", err)
+		return nil
+	}
+	out := make([]itemHoloMode, 0, len(modes))
+	for _, m := range fitview.FitModeOptions(modes, fit.ShipModeIn(modes, 0)) {
+		out = append(out, itemHoloMode{FitModeOption: m, Holo: holo.For(typeID, m.TypeID)})
+	}
+	return out
+}
+
 // itemDescription resolves one type's description state: the
 // local SDE dump first (bulk-cached for every type by the weekly
 // import), then the type_details queue, "ready" with sanitized
@@ -972,9 +1001,10 @@ func (app *Application) buildItemTypeDetail(ctx context.Context, t db.SdeType, p
 
 	detail.IsShip = isShip
 	if itemsheet.IsHull(artCategory) {
-		if h := holo.For(typeID, nil); h != nil {
+		if h := holo.For(typeID); h != nil {
 			detail.Holo = h
 			detail.HoloScript = "/static/fitholo.js?v=" + staticAssetVersion()
+			detail.HoloModes = app.itemHoloModes(ctx, typeID, h)
 		}
 	}
 	detail.Sheet = app.buildItemSheetView(ctx, typeID)

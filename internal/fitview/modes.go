@@ -22,9 +22,9 @@ var fitModeGlyphs = map[string]string{
 	"Primary": "mode-1", "Secondary": "mode-2", "Tertiary": "mode-3",
 }
 
-// fitModeOptions lists a ship's modes for the picker, the one it is in
+// FitModeOptions lists a ship's modes for the picker, the one it is in
 // marked.
-func fitModeOptions(modes []fit.ShipMode, in int64) []FitModeOption {
+func FitModeOptions(modes []fit.ShipMode, in int64) []FitModeOption {
 	out := make([]FitModeOption, 0, len(modes))
 	for _, m := range modes {
 		glyph := fitModeGlyphs[m.Name]

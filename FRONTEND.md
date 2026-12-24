@@ -75,10 +75,12 @@ sheet styles only what is special to its content.
   unfolded. Every script is progressive enhancement, never a
   requirement.
 - **No framework, no bundler, no TypeScript, no npm.** This is
-  deliberate and settled (my ruling): the deploy artifact is
-  one Go binary with the assets embedded, and nothing in the
-  deploy path may depend on a Node toolchain or a package
-  registry. CI runs Node only to execute the JS tests.
+  deliberate and settled (my ruling). The deploy artifact is
+  one Go binary with its core assets embedded (scheme wallpapers
+  can come from the asset CDN, and the landing gallery loads from
+  `cdn.evesynapse.app`), and nothing in the deploy path may depend
+  on a Node toolchain or a package registry. CI runs Node only to
+  execute the JS tests.
 - **Precompute at ingest, never at render** applies to the front
   end too: pages read stored results and ship them as HTML or as
   a JSON payload. Client code formats and interacts; it does not
@@ -104,10 +106,13 @@ sheet styles only what is special to its content.
   added there, and a jstest checks every name they read is
   published), `fitholo.js`
   (the hull hologram in the fitting ring: WebGL 2 over the server's
-  line still, meshes and stills baked offline (format in
-  `internal/holo`) and served
+  line still, meshes, stills and mode animations baked offline
+  (formats in `internal/holo`) and served
   from the binary at `/holo/`; fit.js calls `FitHolo.refresh` after
-  a re-simulate), `plan.js`
+  a re-simulate, and a tactical destroyer plays the game's own
+  animation from one mode to the other; the item page's 3D window
+  mounts the same viewer with `FitHolo.mount`, and its mode buttons
+  (`data-sim-mode`) hand it the ship in each mode), `plan.js`
   (build planner), `pi.js` (PI planner), `push.js` (notification
   settings), `home.js` (the home grid: placement, list fitting,
   Customize, the fleet filter, the Briefing pager), `map.js` (the universe map: a canvas drawn from the
@@ -515,7 +520,8 @@ off.
   four cells filled to their figures in the vision scheme's damage
   colours. Full is the headed grid the item page's Defense and the
   fitting workbench's Defense panel show (`FitStatsView.TankView`); a
-  row's `Fig` puts the workbench's `data-fit-fig` hook on its layer.
+  row's or cell's `Fig` puts the workbench's `data-fit-fig` hook on
+  its layer or cell.
   The full grid takes its host's text size. Classes: `.attr-resists` (`--full`), `.attr-res`,
   `.attr-rc.res-<em|th|kin|exp>`, `.attr-rbar` (an SVG bar sized in its viewBox).
 - **`{{template "ui-rolls" .}}`** takes an `itemsheet.RollsView`: a
@@ -652,6 +658,22 @@ and Browse rows, the charge rows, the item sheet and the inspectors.
   radius. fit.js asks once
   per weapon and fit state (`chargeStats`) and filters as you type.
 
+### Change cues (`data-fit-fig`, `.fit-delta`, `.fit-pulse`)
+
+When an edit in the fitting workbench moves a figure, fit.js shows it
+where the figure stands: a chip with the change (`.fit-delta`, `good` or
+`bad`), a glow on the box that holds it (`.fit-pulse`, in the box's
+`--k` or a resist cell's damage colour), and its bar running from the
+old level to the new. The chip stands right beside its number, except a
+resist's, which rides its cell's top edge for want of room. The cues
+never widen or move a box; reduced motion keeps the chip and a still
+glow.
+
+A figure joins by carrying `data-fit-fig="<key>"` on its element, with
+the same key in the `figures` list `FitBuildVisual` writes to
+`data-fit-figures`. A figure with a unit also shows in the search row
+previews; one without shows in the stat panel only.
+
 ### Copy buttons
 
 Any button with `data-copy` copies text, through one delegated
@@ -703,8 +725,7 @@ here". On a phone the card docks to the edge of the screen away from what
 was tapped; a script with a card of its own calls
 `EveSynapseDockCard(card, element)` for the same. Wrap card text meant only for a
 mouse in `.spark-mouse`. The battle timelines use it. Use a hover for a price
-that has history; see the price hover ruling in the dev notes for
-when it replaces an inline sparkline column.
+that has history.
 
 A price note (why the price is what it is: no real market and what
 the value rests on, an NPC seeded price, a book walk, the hub's stray
@@ -2061,12 +2082,12 @@ Reusable UI is a shared template with a documented data shape,
 rendered by the server, `templates/fit_workbench.html` is the
 model (the simulator and the read-only public copies render the
 same markup). The shared set lives in `pageSharedTemplates`
-(core_pages.go), currently 30 files: base, wordmark, notifybell,
+(core_pages.go): base, wordmark, notifybell,
 balancechart, walletflow, charselector, fitbrowser, fit_workbench,
 locked, sectiontabs, historysection, abyssalhowto, contractcards,
 contractlist, reportcard, mapview, themepicker, noticebanners,
 yourorders, reqicons, itemsheet, item_components, sharecard,
-fleetboard, fleetparts, pager, sectorheat, reactions_parts,
+fleetboard, fleetparts, battletable, pager, sectorheat, reactions_parts,
 chain_map, market_controls, place_parts, framework_parts.
 
 In framework_parts, call `{{template "filter-toggle" "sheet-id"}}` for
@@ -2193,9 +2214,8 @@ Then:
 - **A page:** template in `templates/`, route + section wiring,
   and if it needs its own JS, a per-surface file gated in
   base.html on the section or NavPage. No executable inline
-  scripts in templates, CSP serves scripts from 'self' plus a
-  per-request nonce, and no template uses one; the single
-  inline pattern is a `<script type="application/json">` data
+  scripts in templates: CSP serves scripts from 'self' only. The
+  single inline pattern is a `<script type="application/json">` data
   block (the planner's `plan-data`), which is data, not code.
 - **A JS widget:** a banner section in the surface's file (the
   `// --- Name ---` banners are the table of contents), an
@@ -2224,9 +2244,10 @@ package only; run the full gate once, on the final tree.
 - No new global namespace. The existing surface is
   `window.EveSynapseContent`, `window.EveSynapseModal`,
   `window.esLive`, `window.FitHolo`, `window.FitTipUI`,
-  `window.EveSynapseSheets`, `window.EveSynapseHitLabel`, and
-  `window.EveSynapseChainMap` (plus `window.FitBench` for the
-  fitting editor); extend those patterns rather than minting
+  `window.EveSynapseSheets`, `window.EveSynapseHitLabel`,
+  `window.EveSynapseDockCard`, and `window.EveSynapseChainMap`
+  (plus `window.FitBench` and `window.FitChart` for the fitting
+  editor); extend those patterns rather than minting
   another.
 - No document-level listener or timer without a will-swap
   teardown or a bind-once guard.

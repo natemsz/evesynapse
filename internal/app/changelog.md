@@ -7,7 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [v1.2.0.4] - 2026-12-24
+## [v1.2.1.0] - 2026-12-24
+
+Automated build of EveSynapse v1.2.1.0. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
+If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).
+
+## What's Changed
+
+### 🚀 Features
+* Rename the Ship Workbench to the Loadout Workbench by @natemsz in #994
+* Add ship modes to the workbench by @natemsz in #990
+* Open structures in the workbench from the rest of the site by @natemsz in #988
+* Simulate structures in the Ship Workbench by @natemsz in #987
+* Speed up the Abyssal Market and pilot pages by @natemsz in #986
+* Search and sort the battle list by @natemsz in #985
+* Give the item browser pictures at every level by @natemsz in #984
+* Draws the Fleets icon as three ships in formation by @natemsz in #981
+
+### 🐛 Bug Fixes
+* Lift the visitor rate limits on the dev server by @natemsz in #996
+* Fix structure access, the tank chart and small page faults by @natemsz in #993
+* Hide corporation lists nobody can check any more by @natemsz in #992
+* Remove stored corporation lists when a character loses its role by @natemsz in #989
+* Settles the landing page smoothly on load by @natemsz in #982
+* Keeps the updater tests from running another system's program by @natemsz in #980
+
+### 🧰 Maintenance & Dependencies
+* Simplify how the simulator handles structures by @natemsz in #997
+* Bump version to 1.2.1.0 by @natemsz in #995
+* Move the license to v1.2 by @natemsz in #991
+* Updates the README's AI use disclosure and policy by @natemsz in #983
+* Moves the license to v1.1 and drops the hosting line from the footers by @natemsz in #979
+
+## [v1.2.0.4]
 
 Automated build of EveSynapse v1.2.0.4. Update with: evesynapse -update -arm64 (or -x86, -amd64, -x64 on Intel/AMD computers).
 If this is your first install, use the [EveSynapse Installer](https://forge.natems.dev/EveSynapse/evesynapse-installer/releases/latest) (recommended) and see the [Installation guide](https://forge.natems.dev/EveSynapse/evesynapse/wiki/Installation).

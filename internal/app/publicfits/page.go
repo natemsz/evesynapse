@@ -278,10 +278,13 @@ func (app *page) filters(ctx context.Context, f publicFitFilters) (selects, chip
 			classes.Choices = append(classes.Choices, c)
 		}
 	}
-	for _, kind := range []string{module.FitKindShip, module.FitKindStructure} {
-		c := choice(kind, module.FitKindLabel(kind), f.Kind)
-		c.Count, c.Tally = fits[kind], true
-		kinds.Choices = append(kinds.Choices, c)
+	// Offered once there are fits of both kinds, or while it narrows.
+	if len(fits) > 1 || f.Kind != "" {
+		for _, kind := range []string{module.FitKindShip, module.FitKindStructure} {
+			c := choice(kind, module.FitKindLabel(kind), f.Kind)
+			c.Count, c.Tally = fits[kind], true
+			kinds.Choices = append(kinds.Choices, c)
+		}
 	}
 	rating := module.FilterRow{Key: "stars", Title: "Rating", Any: "Any"}
 	stars := strconv.FormatFloat(f.MinStars, 'f', -1, 64)

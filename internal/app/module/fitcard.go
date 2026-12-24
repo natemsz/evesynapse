@@ -1,6 +1,7 @@
 package module
 
 import (
+	"cmp"
 	"context"
 	json "github.com/goccy/go-json"
 	"strconv"
@@ -172,7 +173,8 @@ func NameFitHulls(ctx context.Context, q *db.Queries, cards []FitCard) {
 		}
 	}
 	for i := range cards {
-		cards[i].Hull, cards[i].Kind = class[cards[i].ShipTypeID], kind[cards[i].ShipTypeID]
+		// A hull the game's data does not know counts as a ship.
+		cards[i].Hull, cards[i].Kind = class[cards[i].ShipTypeID], cmp.Or(kind[cards[i].ShipTypeID], FitKindShip)
 	}
 }
 

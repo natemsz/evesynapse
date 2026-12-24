@@ -10,11 +10,16 @@ import (
 )
 
 const getCorpStructureFit = `-- name: GetCorpStructureFit :one
-SELECT f.type_id, f.system_id, f.name, f.items_json
+SELECT f.type_id, f.system_id, f.name,
+       (CASE WHEN assets.character_id IS NOT NULL THEN f.items_json ELSE '' END)::text AS items_json
 FROM corp_structure_fits f
 JOIN characters c ON c.character_id = f.character_id
+JOIN snapshot_fetch_state st ON st.character_id = f.character_id AND st.kind = 'corp_structures'
+ AND st.state = 'ok' AND st.attempted_at > now() - interval '2 days'
+LEFT JOIN snapshot_fetch_state assets ON assets.character_id = f.character_id AND assets.kind = 'corp_assets'
+ AND assets.state = 'ok' AND assets.attempted_at > now() - interval '2 days'
 WHERE f.structure_id = $1 AND c.user_id = $2
-ORDER BY (f.items_json <> '') DESC, f.updated_at DESC
+ORDER BY (assets.character_id IS NOT NULL AND f.items_json <> '') DESC, st.attempted_at DESC
 LIMIT 1
 `
 
@@ -31,7 +36,10 @@ type GetCorpStructureFitRow struct {
 }
 
 // One structure as the account's own characters may read it, the one that
-// reads its modules first.
+// reads its modules first. A character's row counts while its last own
+// fetch of the corporation's structures worked, and its modules while its
+// last own fetch of the assets did: a role lost in game, a refused login or
+// a character no longer synced takes them away, whatever is still stored.
 func (q *Queries) GetCorpStructureFit(ctx context.Context, arg GetCorpStructureFitParams) (GetCorpStructureFitRow, error) {
 	row := q.db.QueryRow(ctx, getCorpStructureFit, arg.StructureID, arg.UserID)
 	var i GetCorpStructureFitRow
@@ -89,15 +97,14 @@ WITH gone AS (
     WHERE character_id = $1
       AND NOT (structure_id = ANY($2::bigint[]))
 )
-INSERT INTO corp_structure_fits AS f (character_id, structure_id, type_id, system_id, name, items_json, updated_at)
+INSERT INTO corp_structure_fits AS f (character_id, structure_id, type_id, system_id, name, items_json)
 SELECT $1, unnest($2::bigint[]), unnest($3::bigint[]),
-       unnest($4::bigint[]), unnest($5::text[]), unnest($6::text[]), now()
+       unnest($4::bigint[]), unnest($5::text[]), unnest($6::text[])
 ON CONFLICT (character_id, structure_id) DO UPDATE SET
     type_id    = EXCLUDED.type_id,
     system_id  = EXCLUDED.system_id,
     name       = EXCLUDED.name,
-    items_json = EXCLUDED.items_json,
-    updated_at = EXCLUDED.updated_at
+    items_json = EXCLUDED.items_json
 WHERE (f.type_id, f.system_id, f.name, f.items_json) IS DISTINCT FROM (EXCLUDED.type_id, EXCLUDED.system_id, EXCLUDED.name, EXCLUDED.items_json)
 `
 

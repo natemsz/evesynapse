@@ -660,7 +660,8 @@ func (app *Application) industryRigTiers(ctx context.Context, rigs []int64) map[
 // structures has fitted when its structures or assets sync, so opening
 // one in the fitting tool reads one row instead of the whole asset list.
 // The rows belong to the character whose lists they came from: only
-// their account opens them.
+// their account opens them, and only while ESI still lets that character
+// read the lists (GetCorpStructureFit).
 func (app *Application) storeCorpStructureFits(ctx context.Context, ch db.Character) {
 	var structures esi.CorpStructures
 	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structures) {

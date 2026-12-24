@@ -817,7 +817,7 @@ select.flash { animation: fit-flash 0.7s ease-out; }
 #fit-undo:disabled, #fit-redo:disabled { opacity: 0.35; cursor: default; }
 
 
-/* Fitting category on the layout framework: the Ship Workbench
+/* Fitting category on the layout framework: the Loadout Workbench
    page (.fw), My Loadouts (.lo), a
    public fit's page (.fp) and a fit's shopping list (.sl). Every
    width decision measures the page (.l-page), never the window.
@@ -849,7 +849,7 @@ select.flash { animation: fit-flash 0.7s ease-out; }
 .pb-nums dd small { color: var(--muted); font-family: var(--font-body); }
 .pb-stars { color: var(--gold); font-weight: 700; }
 
-/* --- Ship Workbench --- */
+/* --- Loadout Workbench --- */
 .fw-editor { --l-gap: var(--space-3); }
 /* The fit bar: the fit's name, who flies it, its tags and
    description, then the saves, wrapping to a second row where they

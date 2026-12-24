@@ -1,4 +1,4 @@
-// fitsave.js -- the ship workbench's save, share and EFT buttons,
+// fitsave.js -- the Loadout Workbench's save, share and EFT buttons,
 // moved out of fit.js. It runs after fit.js and reads the editor's
 // shared state and helpers through window.FitBench (see fit.js).
 (function () {

@@ -156,7 +156,7 @@ func usageAreaLabel(route string) string {
 	case strings.HasPrefix(route, "/fittings/public"):
 		return "Public Fittings"
 	case strings.HasPrefix(route, "/fittings"):
-		return "Fitting Workbench"
+		return "Loadout Workbench"
 	case strings.HasPrefix(route, "/doctrines"):
 		return "Doctrines"
 	case strings.HasPrefix(route, "/fleets"):

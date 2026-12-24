@@ -43,7 +43,7 @@ type fittingsView struct {
 func (app *tool) handleFittings(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := &PageData{ShellData: app.deps.PublicShell(ctx)}
-	data.HeadMeta = app.deps.HeadMeta(module.PageMeta{Title: "Ship Workbench", Description: "Fit EVE Online ships in the browser workbench: simulated stats, saved fittings and a priced shopping list for the whole fit.", CanonicalPath: "/fittings/"})
+	data.HeadMeta = app.deps.HeadMeta(module.PageMeta{Title: "Loadout Workbench", Description: "Fit EVE Online ships and structures in the browser workbench: simulated stats, saved fittings and a priced shopping list for the whole fit.", CanonicalPath: "/fittings/"})
 
 	characters, active, links, err := app.deps.PickCharacter(ctx, r, "/fittings/")
 	if err != nil {

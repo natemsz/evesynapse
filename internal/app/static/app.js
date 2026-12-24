@@ -3576,7 +3576,7 @@
     { name: "Overview", url: "/character/" },
     { name: "Characters", url: "/characters/" },
     { name: "Skill Plans", url: "/skills/plans" },
-    { name: "Ship Workbench", url: "/fittings/" },
+    { name: "Loadout Workbench", url: "/fittings/" },
     { name: "My Loadouts", url: "/fittings/saved/" },
     { name: "Public Loadouts Browser", url: "/fittings/public/" },
     { name: "Killmails", url: "/killmails/" },

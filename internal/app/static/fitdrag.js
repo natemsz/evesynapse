@@ -1,4 +1,4 @@
-// fitdrag.js -- the ship workbench's pointer drag and drop, moved out
+// fitdrag.js -- the Loadout Workbench's pointer drag and drop, moved out
 // of fit.js. It runs after fit.js and reads the editor's shared state
 // and helpers through window.FitBench, which fit.js publishes only
 // when the page has an editor.

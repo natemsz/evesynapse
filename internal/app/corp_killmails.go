@@ -54,6 +54,8 @@ func (app *Application) handleCorpKillmails(w http.ResponseWriter, r *http.Reque
 	switch {
 	case state.Loaded:
 		view.Loaded = true
+	case state.Lapsed != "":
+		view.Lapsed, view.SignInURL = state.Lapsed, state.SignInURL
 	case state.Forbidden:
 		view.RoleMissing = state.RoleMissing
 	default:

@@ -9,3 +9,6 @@
 </div>
 {{end}}
 {{end}}
+
+{{/* corp-lapsed says why a corporation page is empty when the login behind it no longer works, and links the sign-in that mends it. Its data has Lapsed and SignInURL (module.CorpSectionState). */}}
+{{define "corp-lapsed"}}<div class="l-panel co-gate"><p class="prose">{{.Lapsed}}, so EveSynapse can't check whether to show this corporation's data.{{if .SignInURL}} <a href="{{.SignInURL}}">Sign in again</a> with that character and it comes back within a few minutes.{{end}}</p></div>{{end}}

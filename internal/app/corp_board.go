@@ -127,6 +127,7 @@ type corpBoardDoctrine struct {
 
 type corpBoardMissing struct {
 	Part, Role, AddScopes string
+	Lapsed, SignIn        string // module.CorpSectionState
 	Syncing               bool
 }
 
@@ -192,8 +193,9 @@ func (b *corpBoardBuild) read(part, kind string, roles []string, out any) (reade
 		return reader, true
 	}
 	if part != "" {
-		m := corpBoardMissing{Part: part, Role: st.RoleMissing}
+		m := corpBoardMissing{Part: part, Role: st.RoleMissing, Lapsed: st.Lapsed, SignIn: st.SignInURL}
 		switch {
+		case st.Lapsed != "":
 		case st.NoFeeder:
 			m.AddScopes = st.AddScopesURL
 		case st.Forbidden:

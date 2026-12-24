@@ -153,7 +153,7 @@
   <p><small>No recent killmails for {{.Subject}}.</small></p>
   {{end}}
   {{else}}
-  {{if .RoleMissing}}
+  {{if .Lapsed}}{{template "corp-lapsed" .}}{{else if .RoleMissing}}
   <p class="prose">Needs the <b>{{.RoleMissing}}</b> role in game. {{.CharacterName}} doesn't hold it, so ESI won't share {{.Subject}}'s recent killmails. The list appears here once they do.</p>
   {{else if .Warming}}
   <p>Still syncing.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</p>

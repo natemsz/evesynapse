@@ -332,6 +332,35 @@ func (q *Queries) DeleteSnapshots(ctx context.Context, arg DeleteSnapshotsParams
 	return result.RowsAffected(), nil
 }
 
+const deleteUncheckedCorpSnapshots = `-- name: DeleteUncheckedCorpSnapshots :execrows
+DELETE FROM character_snapshots s
+USING characters c
+WHERE c.character_id = s.character_id
+  AND s.kind = ANY($1::text[])
+  AND s.fetched_at < $2::timestamptz
+  AND c.user_id <> $3::bigint
+  AND (c.link_state NOT IN ('', 'ok') OR s.fetched_at > to_timestamp(0))
+`
+
+type DeleteUncheckedCorpSnapshotsParams struct {
+	Kinds    []string  `json:"kinds"`
+	Before   time.Time `json:"before"`
+	DemoUser int64     `json:"demo_user"`
+}
+
+// Corporation lists nobody could check for a while: the login that read
+// them lapsed or gave up the permission, so nobody knows whether their
+// reader may still see them. The demo account is never checked. A healthy
+// login's list that a -refresh marked for downloading again (epoch) stays
+// until the new copy lands.
+func (q *Queries) DeleteUncheckedCorpSnapshots(ctx context.Context, arg DeleteUncheckedCorpSnapshotsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUncheckedCorpSnapshots, arg.Kinds, arg.Before, arg.DemoUser)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteUser = `-- name: DeleteUser :execrows
 DELETE FROM users WHERE id = $1
 `

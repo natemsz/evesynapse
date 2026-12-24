@@ -75,10 +75,12 @@ sheet styles only what is special to its content.
   unfolded. Every script is progressive enhancement, never a
   requirement.
 - **No framework, no bundler, no TypeScript, no npm.** This is
-  deliberate and settled (my ruling): the deploy artifact is
-  one Go binary with the assets embedded, and nothing in the
-  deploy path may depend on a Node toolchain or a package
-  registry. CI runs Node only to execute the JS tests.
+  deliberate and settled (my ruling). The deploy artifact is
+  one Go binary with its core assets embedded (scheme wallpapers
+  can come from the asset CDN, and the landing gallery loads from
+  `cdn.evesynapse.app`), and nothing in the deploy path may depend
+  on a Node toolchain or a package registry. CI runs Node only to
+  execute the JS tests.
 - **Precompute at ingest, never at render** applies to the front
   end too: pages read stored results and ship them as HTML or as
   a JSON payload. Client code formats and interacts; it does not
@@ -723,8 +725,7 @@ here". On a phone the card docks to the edge of the screen away from what
 was tapped; a script with a card of its own calls
 `EveSynapseDockCard(card, element)` for the same. Wrap card text meant only for a
 mouse in `.spark-mouse`. The battle timelines use it. Use a hover for a price
-that has history; see the price hover ruling in the dev notes for
-when it replaces an inline sparkline column.
+that has history.
 
 A price note (why the price is what it is: no real market and what
 the value rests on, an NPC seeded price, a book walk, the hub's stray
@@ -2078,12 +2079,12 @@ Reusable UI is a shared template with a documented data shape,
 rendered by the server, `templates/fit_workbench.html` is the
 model (the simulator and the read-only public copies render the
 same markup). The shared set lives in `pageSharedTemplates`
-(core_pages.go), currently 30 files: base, wordmark, notifybell,
+(core_pages.go): base, wordmark, notifybell,
 balancechart, walletflow, charselector, fitbrowser, fit_workbench,
 locked, sectiontabs, historysection, abyssalhowto, contractcards,
 contractlist, reportcard, mapview, themepicker, noticebanners,
 yourorders, reqicons, itemsheet, item_components, sharecard,
-fleetboard, fleetparts, pager, sectorheat, reactions_parts,
+fleetboard, fleetparts, battletable, pager, sectorheat, reactions_parts,
 chain_map, market_controls, place_parts, framework_parts.
 
 In framework_parts, call `{{template "filter-toggle" "sheet-id"}}` for
@@ -2210,9 +2211,8 @@ Then:
 - **A page:** template in `templates/`, route + section wiring,
   and if it needs its own JS, a per-surface file gated in
   base.html on the section or NavPage. No executable inline
-  scripts in templates, CSP serves scripts from 'self' plus a
-  per-request nonce, and no template uses one; the single
-  inline pattern is a `<script type="application/json">` data
+  scripts in templates: CSP serves scripts from 'self' only. The
+  single inline pattern is a `<script type="application/json">` data
   block (the planner's `plan-data`), which is data, not code.
 - **A JS widget:** a banner section in the surface's file (the
   `// --- Name ---` banners are the table of contents), an
@@ -2241,9 +2241,10 @@ package only; run the full gate once, on the final tree.
 - No new global namespace. The existing surface is
   `window.EveSynapseContent`, `window.EveSynapseModal`,
   `window.esLive`, `window.FitHolo`, `window.FitTipUI`,
-  `window.EveSynapseSheets`, `window.EveSynapseHitLabel`, and
-  `window.EveSynapseChainMap` (plus `window.FitBench` for the
-  fitting editor); extend those patterns rather than minting
+  `window.EveSynapseSheets`, `window.EveSynapseHitLabel`,
+  `window.EveSynapseDockCard`, and `window.EveSynapseChainMap`
+  (plus `window.FitBench` and `window.FitChart` for the fitting
+  editor); extend those patterns rather than minting
   another.
 - No document-level listener or timer without a will-swap
   teardown or a bind-once guard.

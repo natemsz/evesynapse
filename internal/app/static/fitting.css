@@ -1439,14 +1439,15 @@ dialog.lo-delete-modal::backdrop {
 }
 .suggest .sug-text > .sug-why, .sug-why { color: var(--note); font-size: var(--fs-xs); }
 .sug-wontfit > .sug-icon, .sug-wontfit > .sug-text > span:first-child, .sug-wontfit .sug-fact { opacity: 0.6; }
-.sug-info, .fit-tip-info {
+.sug-info, .fit-tip-acts > button {
   flex: none; padding: 0.15rem 0.45rem; cursor: pointer;
   border: 1px solid var(--hairline); border-radius: var(--r-sm); background: transparent; color: var(--muted);
   font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-2xs);
   letter-spacing: 0.08em; text-transform: uppercase;
 }
-.sug-info:hover, .sug-info:focus-visible, .fit-tip-info:hover, .fit-tip-info:focus-visible { border-color: var(--accent); color: var(--text); }
-.fit-tip-info { display: inline-block; margin-top: 0.4rem; }
+.sug-info:hover, .sug-info:focus-visible, .fit-tip-acts > button:hover, .fit-tip-acts > button:focus-visible { border-color: var(--accent); color: var(--text); }
+.fit-tip-acts { display: flex; gap: 0.35rem; margin-top: 0.4rem; }
+.fit-tip-acts > .fit-tip-remove:hover, .fit-tip-acts > .fit-tip-remove:focus-visible { border-color: var(--danger); color: var(--danger); }
 
 /* The hull picture in the ring opens the hull's sheet. */
 .fit-vship-info {

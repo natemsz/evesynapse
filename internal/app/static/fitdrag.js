@@ -164,9 +164,8 @@
       return { why: "" };
     }
     if (t.off) {
-      if (d.origin === "fit" || d.origin === "hold") return { act: function () { B.decItem(id); }, why: "Release to remove" };
-      if (d.origin === "cargo") return { act: function () { B.decItem(id, true); }, why: "Release to remove" };
-      return { why: "" };
+      if (d.origin === "new") return { why: "" };
+      return { act: function () { B.removeModule(d.el); }, why: "Release to remove" };
     }
     if (t.none) return { why: "" };
     // A hull, a fit or an implant from the explorer is not fitted to
@@ -471,8 +470,7 @@
     return !el.hasAttribute("data-fit-vslot") && !el.classList.contains("fbt-row");
   }
   B.editor.addEventListener("pointerdown", function (ev) {
-    if (ev.button !== undefined && ev.button > 0) return;
-    if (B.dragState) return;
+    if (ev.button > 0 || ev.altKey || B.dragState) return; // Alt click removes (fit.js)
     var t = dragSourceAt(ev);
     if (!t) return;
     var d = {
@@ -570,7 +568,7 @@
   // (queueStateClick) so it never also switches the module.
   B.editor.addEventListener("dblclick", function (ev) {
     var t = ev.target;
-    if (!t || !t.closest) return;
+    if (!t || !t.closest || ev.altKey) return;
     if (t.closest(".fit-tip, button:not(.fit-vslot), input, select, textarea, a, [data-fit-info]")) return;
     var mod = t.closest(".fit-vslot.filled, .fit-chip[data-fit-rowtype]");
     if (!mod || B.phoneOn()) return;
@@ -580,20 +578,6 @@
     var id = abID ? ("abyssal:" + abID) : (mod.getAttribute("data-fit-vslot") || mod.getAttribute("data-fit-rowtype"));
     if (id && window.FitSheet) window.FitSheet.open(id, mod);
   });
-  // Delete or Backspace on a focused fitted slot or rack row
-  // removes one, like its minus button.
-  B.editor.addEventListener("keydown", function (ev) {
-    if (ev.key !== "Delete" && ev.key !== "Backspace") return;
-    var t = ev.target;
-    if (!t || !t.closest || t.closest("input, select, textarea")) return;
-    var el = t.closest(".fit-vslot.filled, .fit-chip[data-fit-rowtype]");
-    if (!el) return;
-    ev.preventDefault();
-    var id = parseInt(el.getAttribute("data-fit-vslot") || el.getAttribute("data-fit-rowtype") || "0", 10) || 0;
-    var abID = parseInt(el.getAttribute("data-fit-abyssal") || "0", 10) || 0;
-    if (id) B.decItem(id, B.inCargo(el), abID);
-  });
-
   // moveItemTo relocates one instance of typeID within its slot
   // family to doc-order position idx (counting only that
   // family's items). Dropping on an occupied slot swaps the two

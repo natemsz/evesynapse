@@ -207,12 +207,8 @@ if (typeof module !== "undefined" && module.exports) {
       });
       var prevRacks = current.querySelector(".fit-racks");
       var racksScroll = prevRacks ? prevRacks.scrollTop : 0;
-      var modeFocus = document.activeElement && current.contains(document.activeElement) ? document.activeElement.getAttribute("data-fit-mode") : null;
+      var focused = current.contains(document.activeElement) ? document.activeElement : null;
       current.replaceWith(fresh);
-      if (modeFocus) {
-        var modeNow = fresh.querySelector('[data-fit-mode="' + modeFocus + '"]');
-        if (modeNow) modeNow.focus({ preventScroll: true });
-      }
       // The live hologram moves in first, before anything reads layout.
       if (window.FitHolo) window.FitHolo.refresh(fresh);
       if (racksScroll) {
@@ -249,13 +245,11 @@ if (typeof module !== "undefined" && module.exports) {
         if (browseTree) browseTree.innerHTML = "";
       }
       applyFitView();
+      refocus(fresh, focused);
       refreshBrowseRows();
       // Fittable only: a rack that filled or freed changes which
       // groups the tree keeps, so the tree reloads.
-      if (browseTree && browseKindsQuery() !== lastBrowseKinds && browseShown() && browseQuery().length < 2) {
-        browseTree.innerHTML = "";
-        renderBrowse();
-      }
+      if (browseTree && browseKindsQuery() !== lastBrowseKinds && browseShown() && browseQuery().length < 2) renderBrowse();
       runPendingFlash();
       // Same hull: show what the edit moved. A new hull is a new
       // fit, so nothing is compared.
@@ -266,7 +260,22 @@ if (typeof module !== "undefined" && module.exports) {
     }).catch(function () { simDone(); /* the static copy stays honest */ });
   }
 
-  // Fires the armed add/remove flash on the re-rendered target.
+  // refocus gives the focus back after a render: to the same Browse
+  // row, or to the new workbench's button in the old one's place.
+  function refocus(wb, el) {
+    if (!el) return;
+    if (!el.isConnected) {
+      var mode = el.getAttribute("data-fit-mode"), at = el.getAttribute("data-v-index");
+      el = mode ? wb.querySelector('[data-fit-mode="' + mode + '"]')
+        : at ? wb.querySelector('.fit-vslot[data-v-family="' + el.getAttribute("data-v-family") + '"][data-v-index="' + at + '"]')
+        : null;
+    }
+    if (el) el.focus({ preventScroll: true });
+  }
+
+  // Fires the armed add/remove flash on the re-rendered target. With
+  // the Browse list up the page stays put, so the next pick is still
+  // under the pointer.
   function runPendingFlash() {
     var f = pendingFlash;
     pendingFlash = null;
@@ -286,7 +295,7 @@ if (typeof module !== "undefined" && module.exports) {
     el.classList.add("flash");
     var inOpenWin = false;
     try { inOpenWin = !!(el.closest && el.closest(".fit-win:popover-open")); } catch (e) { inOpenWin = false; }
-    if (!f.noScroll && !inOpenWin && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+    if (!f.noScroll && !inOpenWin && !browseShown() && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
     window.setTimeout(function () { el.classList.remove("flash"); }, 750);
     if (f.landed) {
       // The new module lands in its slot and its rack row slides in.
@@ -846,18 +855,30 @@ if (typeof module !== "undefined" && module.exports) {
     markDirty();
     simulate();
   }
-  function decItem(typeID, cargo, abyssalID) {
-    var i = findItem(typeID, cargo, abyssalID);
+  // moduleAt is the fitted module, or bay or hold row, a node is in.
+  function moduleAt(node) {
+    return node && node.closest ? node.closest(".fit-vslot.filled, .fit-chip[data-fit-rowtype]") : null;
+  }
+  // removeModule takes off the one module an element stands for: a ring
+  // slot's own, or the last of a row's.
+  function removeModule(el) {
+    var typeID = parseInt(el.getAttribute("data-fit-vslot") || el.getAttribute("data-fit-rowtype"), 10) || 0;
+    var cargo = inCargo(el);
+    var i = findItem(typeID, cargo, abyssalIdOf(el));
     if (i < 0) return;
+    closeTip();
     pushHistory();
     var fam = cargo ? "cargo" : (familyOfType(typeID) || "");
     if (fam === "fighter" && !cargo) {
       state.fighterTubes = currentTubeState();
     }
     var name = typeNameOf(typeID);
-    state.items[i].qty -= 1;
-    state.items[i].states.pop();
-    var removedLine = state.items[i].qty <= 0;
+    var it = state.items[i];
+    var at = parseInt(el.getAttribute("data-v-ordinal") || it.qty - 1, 10);
+    it.states.splice(at, 1);
+    if (it.charges) it.charges.splice(at, 1);
+    it.qty -= 1;
+    var removedLine = it.qty <= 0;
     if (removedLine) state.items.splice(i, 1);
     markDirty();
     var isBay = fam === "drone" || fam === "fighter" || fam === "cargo";
@@ -1253,6 +1274,10 @@ if (typeof module !== "undefined" && module.exports) {
     if (viewBtn) { setFitView(viewBtn.getAttribute("data-fit-view")); return; }
     var wb = workbench();
     if (wb && wb.contains(t)) {
+      // Alt click takes a module off, whatever part of it is under the
+      // pointer.
+      var gone = ev.altKey && moduleAt(t);
+      if (gone) { ev.stopPropagation(); removeModule(gone); return; }
       // A module's name opens its details (fittip.js's drawer);
       // it neither toggles the row's tooltip nor picks anything.
       if (t.closest("[data-fit-info]")) { closeTip(); return; }
@@ -1341,7 +1366,7 @@ if (typeof module !== "undefined" && module.exports) {
         return;
       }
       var decEl = t.closest("[data-fit-dec]");
-      if (decEl) { decItem(parseInt(decEl.getAttribute("data-fit-dec"), 10) || 0, inCargo(decEl), abyssalIdOf(decEl)); return; }
+      if (decEl) { removeModule(moduleAt(decEl)); return; }
       var incEl = t.closest("[data-fit-inc]");
       if (incEl) {
         var incID = parseInt(incEl.getAttribute("data-fit-inc"), 10) || 0;
@@ -1366,8 +1391,9 @@ if (typeof module !== "undefined" && module.exports) {
       }
       // A click anywhere else on a fitted module's row toggles
       // its tooltip, the same one hover shows; it never removes.
-      // Removal is the stepper's minus button (handled above) or
-      // dragging the ring slot off the display. Form fields
+      // Removal is the stepper's minus button and Alt click (handled
+      // above), the tooltip's Remove, the Delete key, or dragging the
+      // ring slot off the display. Form fields
       // inside a row (the drone count) keep their own behavior.
       var chipEl = t.closest(".fit-chip[data-tip-name]");
       if (chipEl && !t.closest("input, select, textarea")) { toggleTip(chipEl, ev.detail ? { x: ev.clientX, y: ev.clientY } : null); return; }
@@ -2674,10 +2700,7 @@ if (typeof module !== "undefined" && module.exports) {
     var slot = wb.querySelector("[data-fit-browse-slot]");
     var racks = wb.querySelector(".fit-racks");
     var shown = browseShown();
-    if (slot && browse.parentNode !== slot) {
-      slot.appendChild(browse);
-      if (browseTree) browseTree.scrollTop = browseScroll;
-    }
+    if (slot && browse.parentNode !== slot) slot.appendChild(browse);
     browse.hidden = false;
     if (slot) slot.hidden = !shown;
     if (racks) racks.hidden = shown;
@@ -2687,7 +2710,11 @@ if (typeof module !== "undefined" && module.exports) {
       tabs[i].classList.toggle("on", on);
       tabs[i].setAttribute("aria-selected", on ? "true" : "false");
     }
-    if (shown && browseTree && !browseTree.firstChild) renderBrowse();
+    if (!shown || !browseTree) return;
+    // Moved or hidden, the list lost its place; it takes it back once
+    // it shows.
+    browseTree.scrollTop = browseScroll;
+    if (!browseTree.firstChild) renderBrowse();
   }
   // Switching panes hands the search over: Browse lists it in
   // place, Fit answers it with the dropdown again.
@@ -2820,7 +2847,10 @@ if (typeof module !== "undefined" && module.exports) {
   function browseFittable(rows) {
     return browseRackFams[modFamily] ? applyFittable(rows) : rows;
   }
+  // fillLevel lists one level and resolves once the branches left
+  // open under it have loaded.
   function fillLevel(ul, data) {
+    var loads = [];
     ul.innerHTML = "";
     var open = browseOpen[modFamily] || (browseOpen[modFamily] = {});
     (data.groups || []).forEach(function (g) {
@@ -2851,11 +2881,12 @@ if (typeof module !== "undefined" && module.exports) {
       sub.hidden = true;
       li.appendChild(sub);
       ul.appendChild(li);
-      if (open[g.id]) toggleBrowseNode(li, true);
+      if (open[g.id]) loads.push(toggleBrowseNode(li, true));
     });
     var rows = browseFittable(data.types || []);
     rows.forEach(function (it) { ul.appendChild(browseRow(it)); });
     if (!ul.firstChild) browseEmpty(ul, "Nothing here with these filters.");
+    return Promise.all(loads);
   }
   function toggleBrowseNode(li, want) {
     var btn = li.querySelector(".fbt-toggle");
@@ -2873,10 +2904,11 @@ if (typeof module !== "undefined" && module.exports) {
       var level = id === "fits"
         ? loadRecentFits().then(function (rows) { return { groups: [], types: rows }; })
         : fetchBrowse(id);
-      level.then(function (data) {
+      return level.then(function (data) {
         if (fam !== modFamily) return;
-        fillLevel(sub, data);
+        var filled = fillLevel(sub, data);
         if (want === undefined) revealBranch(li);
+        return filled;
       }).catch(function () {});
     } else if (on && want === undefined) {
       revealBranch(li);
@@ -2931,13 +2963,21 @@ if (typeof module !== "undefined" && module.exports) {
       return;
     }
     browseTree.setAttribute("role", "tree");
-    lastBrowseKinds = browseKindsQuery();
+    var kinds = lastBrowseKinds = browseKindsQuery();
+    function stale() { return fam !== modFamily || kinds !== lastBrowseKinds || browseQuery().length >= 2; }
     fetchBrowse(0).then(function (data) {
-      if (fam !== modFamily || browseQuery().length >= 2) return;
+      if (stale()) return;
       // Signed in, your recent fits head the hulls.
       if (fam === "ship" && searchFits) data = { groups: [{ id: "fits", name: "Your fits" }].concat(data.groups || []), types: data.types };
-      fillLevel(browseTree, data);
-      browseTree.scrollTop = browseScroll;
+      // Built out of sight and swapped in whole, so a reload keeps the
+      // list's place.
+      var list = document.createElement("ul");
+      return fillLevel(list, data).then(function () {
+        if (stale()) return;
+        browseTree.innerHTML = "";
+        while (list.firstChild) browseTree.appendChild(list.firstChild);
+        browseTree.scrollTop = browseScroll;
+      });
     }).catch(function () {});
   }
   // pickRow adds what a Browse row (or a module search row) is: a
@@ -3029,7 +3069,7 @@ if (typeof module !== "undefined" && module.exports) {
     closeTip();
     var wb = workbench();
     if (!wb) return;
-    tipEl = FitTipUI.build(slot, { onState: setModuleState, onClose: closeTip });
+    tipEl = FitTipUI.build(slot, { onState: setModuleState, onRemove: moduleAt(slot) ? removeModule : null, onClose: closeTip });
     if (!tipEl) return;
     tipAnchor = slot;
     tipEl.style.visibility = "hidden";
@@ -3802,8 +3842,10 @@ if (typeof module !== "undefined" && module.exports) {
   });
   // Keys on the page while the bench is up, never while typing in a
   // field or with a dialog or the details drawer open: Ctrl Z (Cmd Z
-  // on a Mac) undoes, Ctrl Shift Z or Ctrl Y redoes, and any other
-  // printable key starts a module search with that key typed in.
+  // on a Mac) undoes, Ctrl Shift Z or Ctrl Y redoes, Delete or
+  // Backspace removes the module under the pointer, else the focused
+  // one, and any other printable key starts a module search with that
+  // key typed in.
   // Registered after Shift F, which claims its key first.
   document.addEventListener("keydown", function (ev) {
     if (ev.defaultPrevented || ev.altKey || !document.body.contains(editor) || !workbench()) return;
@@ -3817,6 +3859,13 @@ if (typeof module !== "undefined" && module.exports) {
       if ((lk !== "z" && lk !== "y") || !editor.querySelector("[data-fit-undo]")) return;
       ev.preventDefault();
       if (lk === "y" || ev.shiftKey) redo(); else undo();
+      return;
+    }
+    if (k === "Delete" || k === "Backspace") {
+      var mod = editor.querySelector(".fit-vslot.filled:hover, .fit-chip[data-fit-rowtype]:hover") || moduleAt(t);
+      if (!mod) return;
+      ev.preventDefault();
+      removeModule(mod);
       return;
     }
     if (k.length !== 1 || k === " " || !modInput) return;
@@ -3924,7 +3973,6 @@ if (typeof module !== "undefined" && module.exports) {
     checkRestricted: checkRestricted,
     clearFighterTube: clearFighterTube,
     closeTip: closeTip,
-    decItem: decItem,
     endPreview: endPreview,
     inCargo: inCargo,
     jumpToCharge: jumpToCharge,
@@ -3936,6 +3984,7 @@ if (typeof module !== "undefined" && module.exports) {
     pickCharge: pickCharge,
     pickRow: pickRow,
     queueStateClick: queueStateClick,
+    removeModule: removeModule,
     restrictionFor: restrictionFor,
     roomIn: roomIn,
     setCharge: setCharge,

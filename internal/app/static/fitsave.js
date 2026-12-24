@@ -43,11 +43,9 @@
       }).then(function (row) {
         saveEveBtn.disabled = false;
         if (row && row.ok) {
-          B.clearDirty();
-          B.fitNotice("Saved \u201c" + row.name + "\u201d to EVE. Loading your in-game fitting…", false, false);
-          window.setTimeout(function () {
-            window.location.href = "/fittings/?character=" + row.characterId + "&esi=" + row.fittingId;
-          }, 1200);
+          // Still unsaved here: EVE keeps no implants or boosts, and the
+          // copy in My Loadouts has not changed.
+          B.fitNotice("Saved \u201c" + row.name + "\u201d to EVE.", false, false);
         } else if (row) {
           B.fitNotice(row.error || "EVE refused the fitting.", true, !!row.relink);
         } else {

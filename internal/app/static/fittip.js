@@ -496,6 +496,8 @@ var FitTipUI = (function () {
       });
       tipEl.appendChild(row);
     }
+    var acts = document.createElement("div");
+    acts.className = "fit-tip-acts";
     if (typeID) {
       var info = document.createElement("button");
       info.type = "button";
@@ -509,8 +511,22 @@ var FitTipUI = (function () {
         var abID = slot && slot.getAttribute ? slot.getAttribute("data-fit-abyssal") : "";
         FitSheet.open(abID ? ("abyssal:" + abID) : typeID, slot);
       });
-      tipEl.appendChild(info);
+      acts.appendChild(info);
     }
+    if (opts.onRemove) {
+      var rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "fit-tip-remove";
+      rm.textContent = "Remove";
+      rm.title = "Remove (Alt click)";
+      rm.setAttribute("aria-label", "Remove " + name);
+      rm.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        opts.onRemove(slot);
+      });
+      acts.appendChild(rm);
+    }
+    if (acts.firstChild) tipEl.appendChild(acts);
     var x = document.createElement("button");
     x.className = "fit-tip-x";
     x.setAttribute("aria-label", "Close");

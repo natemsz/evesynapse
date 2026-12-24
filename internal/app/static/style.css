@@ -1857,7 +1857,7 @@ html.js [data-tabs]:not([data-tabs-param]):not([data-tabs-ready]) + [role="tabpa
   margin: 0;
   color: var(--gold);
   background: #0e0e0e;
-  border: 1px solid #6b3410;
+  border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
   cursor: pointer;
   transition: color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
@@ -2198,7 +2198,7 @@ table.is-narrow .spark-hover[data-spark-fallback] { border-bottom: 1px dotted va
 .spark-note:not(:first-child) { margin-top: 0.35rem; padding-top: 0.3rem; border-top: 1px solid var(--box-edge); }
 #spark-layer {
   position: fixed; z-index: 60; width: 10.5rem; padding: 0.45rem 0.55rem 0.5rem;
-  background: var(--panel); border: 1px solid #4a2408; border-radius: var(--r-sm);
+  background: var(--panel); border: 1px solid var(--glass-edge); border-radius: var(--r-sm);
   box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }
@@ -2663,7 +2663,7 @@ tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid color-mix(i
   z-index: 6;
   pointer-events: none;
   background: var(--panel);
-  border: 1px solid #4a2408;
+  border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
   padding: 0.35rem 0.55rem;
   font-size: var(--fs-md);
@@ -2859,7 +2859,7 @@ tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid color-mix(i
   display: grid;
   padding: 0.3rem;
   background: var(--panel);
-  border: 1px solid #4a2408;
+  border: 1px solid var(--glass-edge);
   border-radius: var(--r-md);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
 }
@@ -2887,7 +2887,7 @@ tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid color-mix(i
   font-size: var(--fs-xs);
   padding: 0 0.35rem;
   color: var(--gold);
-  border: 1px solid #4a2408;
+  border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
 }
 .menu-pop-body a:has(> kbd) { display: flex; align-items: center; gap: 1rem; }
@@ -3011,8 +3011,8 @@ body:has(dialog.share-modal[open]) :is(.ov-pips i.train, [data-live-pill]::befor
   line-height: 1;
   font-family: inherit;
   color: var(--gold);
-  background: #0e0e0e;
-  border: 1px solid #4a2408;
+  background: var(--surface-raise);
+  border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
   cursor: pointer;
 }

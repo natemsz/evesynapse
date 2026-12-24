@@ -1243,8 +1243,11 @@ A data table with a header row fits its box at every width with
 nothing extra. app.js measures each one, and re-measures whenever
 its box changes width (the window, the sidebar, a pane beside it):
 a table whose columns fit stays a table, and a table that would
-scroll sideways takes its narrow form. `data-narrow` on the table
-picks that form, always in the same place:
+scroll sideways, or squeeze a column past reading, takes its narrow
+form. A column has room at 10rem, or at half the width its longest
+text asks for (about two lines), so names need no minimum width of
+their own. `data-narrow` on the table picks that form, always in the
+same place:
 
 | `data-narrow` | On a phone, or in any box too narrow |
 |---|---|

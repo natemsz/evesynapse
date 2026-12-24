@@ -396,7 +396,7 @@ var cardHTTP = &http.Client{Timeout: 8 * time.Second}
 // could not be had: the card then draws without it and is not
 // cached, so a later request tries again.
 func (app *Application) cardPicture(ctx context.Context, url string) (image.Image, bool) {
-	if url == "" || (!strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://")) {
+	if url == "" || (!strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "/static/")) {
 		return nil, true
 	}
 	st := app.cardsState()
@@ -427,6 +427,9 @@ func (app *Application) cardPicture(ctx context.Context, url string) (image.Imag
 }
 
 func fetchCardPicture(ctx context.Context, url string) ([]byte, error) {
+	if strings.HasPrefix(url, "/static/") {
+		return staticFS.ReadFile(url[1:])
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err

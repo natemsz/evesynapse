@@ -1529,13 +1529,12 @@ footer .version-number {
   font-weight: 400;
 }
 /* The version line prints the binary hash's first nine
-   characters; the full hash sits in the "view hash" pop-up, so
-   the line stays short at every width. The pop-up wears the
-   same glass as the nav flyouts, and it centers on the version
-   line rather than on the button: centered on the button it
-   would spill off the screen edge on a phone, where the button
-   can sit near the line's start. */
+   characters, so the line stays short at every width; pressing
+   them shows the full hash in a popover above, in the same glass
+   as the nav flyouts. The browser slides it back inside the
+   screen on a phone. */
 footer .hash-view {
+  anchor-name: --build-hash;
   font: inherit;
   color: var(--accent);
   background: none;
@@ -1549,10 +1548,10 @@ footer .hash-view:hover {
 }
 footer .hash-pop {
   position: absolute;
-  bottom: calc(100% + 0.5rem);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 40;
+  position-anchor: --build-hash;
+  position-area: block-start span-all;
+  inset: auto;
+  margin: 0 0.5rem 0.5rem;
   width: max-content;
   max-width: min(21rem, 82vw);
   padding: 0.5rem 0.65rem;

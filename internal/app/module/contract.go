@@ -1147,7 +1147,7 @@ type ShellData struct {
 	AssetVersion string
 	// BuildHash is the SHA-256 of the running binary, the same
 	// hash the release's signed manifest publishes for it; it
-	// rides in the footer line's "view hash" pop-up. It is
+	// shows in full when the footer line's hash is pressed. It is
 	// filled from the app's startup build identity
 	// (core_build.go); handlers never set it.
 	BuildHash string

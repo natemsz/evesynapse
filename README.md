@@ -43,7 +43,7 @@ If you wish to contribute code to the project, you must:
 
 Contributors using AI coding agents must also follow the non-commercial agentic assistance terms in `LICENSE` (keep model training disabled and preserve credit).
 
-This is a human-directed project built for other humans, and a labor of love.
+This is a human-built project built for other humans, and a labor of love.
 
 ## Stack
 

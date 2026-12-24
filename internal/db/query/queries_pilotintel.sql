@@ -38,15 +38,23 @@ SELECT killmail_id, killmail_time, system_id, ship_type_id, victim_character_id,
 FROM pilot_kills
 ORDER BY killmail_time DESC
 LIMIT sqlc.arg(max_rows)::int;
--- Who the pilot flies with: the pilots on the same kills, most first.
+-- Who the pilot flies with: the pilots on the same kills, most first. Only
+-- the pilot's newest max_kills kills count, so a pilot with thousands of
+-- fleet kills costs no more than any other.
 -- name: ListPilotCompanions :many
+WITH mine AS (
+    SELECT a.killmail_id
+    FROM kill_attackers a
+    JOIN kills k ON k.killmail_id = a.killmail_id
+    WHERE a.character_id = sqlc.arg(character_id) AND a.character_id > 0 AND k.public AND NOT k.npc
+      AND k.killmail_time >= sqlc.arg(since)::timestamptz
+    ORDER BY a.killmail_id DESC
+    LIMIT sqlc.arg(max_kills)::int
+)
 SELECT o.character_id, MAX(o.corporation_id)::bigint AS corporation_id, MAX(o.alliance_id)::bigint AS alliance_id,
        COUNT(DISTINCT o.killmail_id)::bigint AS n
-FROM kill_attackers a
-JOIN kills k ON k.killmail_id = a.killmail_id
-JOIN kill_attackers o ON o.killmail_id = a.killmail_id AND o.character_id <> a.character_id AND o.character_id > 0
-WHERE a.character_id = sqlc.arg(character_id) AND a.character_id > 0 AND k.public AND NOT k.npc
-  AND k.killmail_time >= sqlc.arg(since)::timestamptz
+FROM mine
+JOIN kill_attackers o ON o.killmail_id = mine.killmail_id AND o.character_id <> sqlc.arg(character_id) AND o.character_id > 0
 GROUP BY o.character_id ORDER BY n DESC LIMIT 10;
 
 -- Intel reports naming the pilot, in channels the reader can read.

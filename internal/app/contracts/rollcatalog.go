@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -29,11 +30,23 @@ import (
 // worker reads them again.
 const rollCatalogMaxAge = 30 * time.Minute
 
+// The count of everything listed now, which the Abyssal Market opens with,
+// is held the same way: the worker counts again once it is
+// listedCountMaxAge old, and a render only when it is listedCountStale old
+// (no worker runs in this process).
+const (
+	listedCountMaxAge = 2 * time.Minute
+	listedCountStale  = 10 * time.Minute
+)
+
 type rollCatalogRows struct {
 	mu        sync.Mutex
 	rows      []db.ListAbyssalFamilyMetaVariantsRow
 	seenTypes []db.ListAbyssalSeenTypesRow
+	attrs     []db.ListAbyssalFamilyRollAttributesAllRow
 	readAt    time.Time
+	listed    int64
+	listedAt  time.Time
 	// payload is the slider catalog JSON the search page links to
 	// (/contracts/search/rolls.json), version its content hash.
 	payload []byte
@@ -62,10 +75,51 @@ func (c *rollCatalogRows) read(ctx context.Context, q *db.Queries) error {
 	if err != nil {
 		return err
 	}
+	attrs, err := q.ListAbyssalFamilyRollAttributesAll(ctx)
+	if err != nil {
+		return err
+	}
 	c.mu.Lock()
-	c.rows, c.seenTypes, c.readAt = rows, seen, time.Now()
+	c.rows, c.seenTypes, c.attrs, c.readAt = rows, seen, attrs, time.Now()
 	c.mu.Unlock()
 	return nil
+}
+
+// plainListedCount is the count of everything listed, with no filter on.
+func plainListedCount(now time.Time) db.CountAbyssalMarketplaceParams {
+	return db.CountAbyssalMarketplaceParams{
+		AbTypeIds: []int64{}, AbSourceTypeIds: []int64{}, ScoreMin: -1, EstMin: -1, EstMax: -1,
+		ListedMode: "listed", NowAt: now, RollBands: json.RawMessage("{}"), DerivedMin: -1,
+	}
+}
+
+// countListed counts everything listed and holds the figure.
+func (c *rollCatalogRows) countListed(ctx context.Context, q *db.Queries) (int64, error) {
+	now := time.Now().UTC()
+	n, err := q.CountAbyssalMarketplace(ctx, plainListedCount(now))
+	if err != nil {
+		return 0, err
+	}
+	c.mu.Lock()
+	c.listed, c.listedAt = n, now
+	c.mu.Unlock()
+	return n, nil
+}
+
+// countAbyssalMarket answers a page's count: the held figure when nothing
+// is filtered, else a count of its own.
+func (app *mod) countAbyssalMarket(ctx context.Context, p db.CountAbyssalMarketplaceParams) (int64, error) {
+	if !reflect.DeepEqual(p, plainListedCount(p.NowAt)) {
+		return app.queries.CountAbyssalMarketplace(ctx, p)
+	}
+	c := rollCatalogFor(app.queries)
+	c.mu.Lock()
+	n, at := c.listed, c.listedAt
+	c.mu.Unlock()
+	if time.Since(at) < listedCountStale {
+		return n, nil
+	}
+	return c.countListed(ctx, app.queries)
 }
 
 // familyMetaVariants returns the held catalog rows and distinct seen mutated
@@ -87,22 +141,30 @@ func (app *mod) familyMetaVariants(ctx context.Context) ([]db.ListAbyssalFamilyM
 	return c.rows, c.seenTypes, nil
 }
 
-// refreshRollCatalog is the worker job: it re-reads the rows once
-// they are older than rollCatalogMaxAge, off the cycle.
+// refreshRollCatalog is the worker job: it re-reads the rows and the
+// listed count once they are past their age, off the cycle.
 func refreshRollCatalog(ctx context.Context, deps module.Deps) {
 	q := deps.DB()
 	c := rollCatalogFor(q)
 	c.mu.Lock()
-	fresh := !c.readAt.IsZero() && time.Since(c.readAt) < rollCatalogMaxAge
+	rowsDue := time.Since(c.readAt) >= rollCatalogMaxAge
+	countDue := time.Since(c.listedAt) >= listedCountMaxAge
 	c.mu.Unlock()
-	if fresh {
+	if !rowsDue && !countDue {
 		return
 	}
 	deps.Background(func() {
 		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 		defer cancel()
-		if err := c.read(rctx, q); err != nil {
-			logging.Errorf("contracts: roll catalog: %v", err)
+		if rowsDue {
+			if err := c.read(rctx, q); err != nil {
+				logging.Errorf("contracts: roll catalog: %v", err)
+			}
+		}
+		if countDue {
+			if _, err := c.countListed(rctx, q); err != nil {
+				logging.Errorf("contracts: listed abyssal count: %v", err)
+			}
 		}
 	})
 }
@@ -792,7 +854,11 @@ func (app *mod) loadRollAttrsByFamily(ctx context.Context) map[string][]int64 {
 		weight float64
 	}
 	byCatWeight := map[string]map[int64]float64{}
-	if attrRows, err := app.queries.ListAbyssalFamilyRollAttributesAll(ctx); err == nil {
+	if _, _, err := app.familyMetaVariants(ctx); err == nil { // reads the catalog on a fresh start
+		c := rollCatalogFor(app.queries)
+		c.mu.Lock()
+		attrRows := c.attrs
+		c.mu.Unlock()
 		for _, row := range attrRows {
 			info := abyssalCategoryForMutated(row.MutatedName, row.Family)
 			if byCatWeight[info.Slug] == nil {

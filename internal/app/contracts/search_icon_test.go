@@ -19,6 +19,7 @@ func TestTypeCategoryIconURL(t *testing.T) {
 		{"plain type", 34, 4, 64, "https://images.evetech.net/types/34/icon?size=64"},
 		{"module", 2048, 7, 64, "https://images.evetech.net/types/2048/icon?size=64"},
 		{"blueprint", 12000, BlueprintCategoryID, 64, "https://images.evetech.net/types/12000/bp?size=64"},
+		{"ancient relic", 30752, RelicCategoryID, 64, "https://images.evetech.net/types/30752/relic?size=64"},
 		{"permanent skin", 87513, SkinCategoryID, 64, ItemPlaceholderPath},
 		{"unknown category falls back to icon", 34, 0, 32, "https://images.evetech.net/types/34/icon?size=32"},
 	}

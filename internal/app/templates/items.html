@@ -24,7 +24,7 @@
   <div class="l-pane-bar"><h2 class="l-pane-title">Categories <small>{{len $v.Categories}}</small></h2></div>
   {{if $v.Categories}}
   <div class="ib-dir">
-  {{range $v.Categories}}<a class="diritem ib-dirent{{if eq .ID $sel}} on{{end}}" href="/items/category/{{.ID}}/{{if $v.PublishedOnly}}?published=1{{end}}" data-l-step="in" data-pubcount="{{.Published}}"{{if and $v.PublishedOnly (eq .Published 0)}} hidden{{end}}{{if eq .ID $sel}} aria-current="true"{{end}}><span class="ib-dirname">{{.Name}}</span><span class="ib-count" data-count data-total="{{.Types}}" data-pub="{{.PublishedTypes}}">{{if $v.PublishedOnly}}{{.PublishedTypes}}{{else}}{{.Types}}{{end}}</span></a>
+  {{range $v.Categories}}<a class="diritem ib-dirent{{if eq .ID $sel}} on{{end}}" href="/items/category/{{.ID}}/{{if $v.PublishedOnly}}?published=1{{end}}" data-l-step="in" data-pubcount="{{.Published}}"{{if and $v.PublishedOnly (eq .Published 0)}} hidden{{end}}{{if eq .ID $sel}} aria-current="true"{{end}}><img class="ib-icon" src="{{.Art}}" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg"><span class="ib-dirname">{{.Name}}</span><span class="ib-count" data-count data-total="{{.Types}}" data-pub="{{.PublishedTypes}}">{{if $v.PublishedOnly}}{{.PublishedTypes}}{{else}}{{.Types}}{{end}}</span></a>
   {{end}}
   </div>
   {{else}}
@@ -39,7 +39,7 @@
   {{if $v.Featured}}
   <h3 class="ib-sub">Most used</h3>
   <div class="ib-cards">
-  {{range $v.Featured}}<a class="ib-card" href="/items/category/{{.ID}}/{{if $v.PublishedOnly}}?published=1{{end}}" data-l-step="in" data-pubcount="{{.Published}}"{{if and $v.PublishedOnly (eq .Published 0)}} hidden{{end}}><span class="ib-card-name">{{.Name}}</span><span class="ib-count" data-count data-total="{{.Types}}" data-pub="{{.PublishedTypes}}">{{if $v.PublishedOnly}}{{.PublishedTypes}}{{else}}{{.Types}}{{end}}</span></a>
+  {{range $v.Featured}}<a class="ib-card" href="/items/category/{{.ID}}/{{if $v.PublishedOnly}}?published=1{{end}}" data-l-step="in" data-pubcount="{{.Published}}"{{if and $v.PublishedOnly (eq .Published 0)}} hidden{{end}}><img class="ib-icon" src="{{.Art}}" alt="" width="48" height="48" loading="lazy" data-fallback-src="/static/img/item.svg"><span class="ib-card-name">{{.Name}}{{$all := print .Types " items"}}{{if eq .Types "1"}}{{$all = "1 item"}}{{end}}{{$pub := print .PublishedTypes " items"}}{{if eq .Published 1}}{{$pub = "1 item"}}{{end}}<span class="ib-card-sub" data-count data-total="{{$all}}" data-pub="{{$pub}}">{{if $v.PublishedOnly}}{{$pub}}{{else}}{{$all}}{{end}}</span></span></a>
   {{end}}
   </div>
   {{end}}
@@ -48,11 +48,13 @@
 {{if eq $v.Mode "category"}}
   <div class="l-pane-bar">
     <a class="l-back" data-l-step="out" href="/items/{{if $v.PublishedOnly}}?published=1{{end}}">Categories</a>
+    <img class="ib-icon" src="{{$v.Category.Art}}" alt="" width="32" height="32" data-fallback-src="/static/img/item.svg">
     <h2 class="l-pane-title">{{$v.Category.Name}} <small>{{len $v.Groups}} groups</small></h2>
   </div>
+  {{template "items-crumbs" $v}}
   {{if $v.Groups}}
   <div class="ib-cards">
-  {{range $v.Groups}}<a class="ib-card" href="/items/group/{{.ID}}/{{if $v.PublishedOnly}}?published=1{{end}}" data-l-step="in" data-pubcount="{{.Published}}"{{if and $v.PublishedOnly (eq .Published 0)}} hidden{{end}}><span class="ib-card-name">{{.Name}}</span><span class="ib-count" data-count data-total="{{.Types}}" data-pub="{{.PublishedTypes}}">{{if $v.PublishedOnly}}{{.PublishedTypes}}{{else}}{{.Types}}{{end}}</span></a>
+  {{range $v.Groups}}<a class="ib-card" href="/items/group/{{.ID}}/{{if $v.PublishedOnly}}?published=1{{end}}" data-l-step="in" data-pubcount="{{.Published}}"{{if and $v.PublishedOnly (eq .Published 0)}} hidden{{end}}><img class="ib-icon" src="{{.Art}}" alt="" width="48" height="48" loading="lazy" data-fallback-src="/static/img/item.svg"><span class="ib-card-name">{{.Name}}{{$all := print .Types " items"}}{{if eq .Types "1"}}{{$all = "1 item"}}{{end}}{{$pub := print .PublishedTypes " items"}}{{if eq .Published 1}}{{$pub = "1 item"}}{{end}}<span class="ib-card-sub" data-count data-total="{{$all}}" data-pub="{{$pub}}">{{if $v.PublishedOnly}}{{$pub}}{{else}}{{$all}}{{end}}</span></span></a>
   {{end}}
   </div>
   {{else}}
@@ -70,7 +72,7 @@
       <button class="btn" type="submit">Filter</button>
     </form>
   </div>
-  {{if $v.Category}}<p class="ib-crumbs"><a href="/items/{{if $v.PublishedOnly}}?published=1{{end}}">Item Database</a> › <a href="/items/category/{{$v.Category.ID}}/{{if $v.PublishedOnly}}?published=1{{end}}">{{$v.Category.Name}}</a> › {{$v.Group.Name}}</p>{{end}}
+  {{template "items-crumbs" $v}}
   {{if $v.Types}}
   <ul class="ib-list">
   {{range $v.Types}}{{template "items-row" .}}{{end}}
@@ -90,6 +92,7 @@
     <a class="l-back" data-l-step="out" href="/items/{{if $v.PublishedOnly}}?published=1{{end}}">Categories</a>
     <h2 class="l-pane-title">{{if $v.SearchFix}}Results for "{{$v.SearchFix}}"{{else if $v.SearchQuery}}Results for "{{$v.SearchQuery}}"{{else}}Items{{end}} <small>{{$v.TotalTypes}}</small></h2>
   </div>
+  {{template "items-crumbs" $v}}
   {{if $v.SearchFix}}<p class="ib-note">Nothing matches "{{$v.SearchQuery}}". Showing results for "{{$v.SearchFix}}".</p>{{end}}
   {{if $v.SearchResults}}
   {{range $v.SearchSections}}
@@ -116,11 +119,20 @@
 </div>
 {{end}}
 
+{{/* Where the reader is in the tree, at every level below the top. The
+     level they are on is the last crumb, not a link. */}}
+{{define "items-crumbs"}}{{$pub := ""}}{{if .PublishedOnly}}{{$pub = "?published=1"}}{{end}}
+<nav class="ib-crumbs" aria-label="Breadcrumbs"><a href="/items/{{$pub}}">Item Database</a>
+{{- if eq .Mode "search"}} › <span aria-current="page">Search</span>
+{{- else}}{{if .Category}} › {{if .Group}}<a href="/items/category/{{.Category.ID}}/{{$pub}}">{{.Category.Name}}</a>{{else}}<span aria-current="page">{{.Category.Name}}</span>{{end}}{{end}}
+{{- if .Group}} › <span aria-current="page">{{.Group.Name}}</span>{{end}}{{end}}</nav>
+{{end}}
+
 {{/* One item row in a group or a search: its picture, its name
      (the link to its page) and whether the market trades it. */}}
 {{define "items-row"}}
 <li class="ib-row" data-published="{{if .Published}}1{{else}}0{{end}}"{{if .Hidden}} hidden{{end}}>
-  <img class="ib-icon" src="{{.IconURL}}" alt="" width="32" height="32" loading="lazy" data-fallback-src="/static/img/item.svg">
+  <img class="ib-icon" src="{{.IconURL}}" alt="" width="40" height="40" loading="lazy" data-fallback-src="/static/img/item.svg">
   <a class="ib-name" href="/items/type/{{.ID}}/">{{.Name}}</a>
   <span class="ib-flags">{{if not .Published}}<span class="ib-tag">Unpublished</span>{{end}}{{if .OnMarket}}<span class="ib-tag ok">On market</span>{{end}}</span>
 </li>
@@ -698,16 +710,14 @@
   {{if eq .Mode "search"}}
   {{template "filter-toggle" "items-filters"}}
   <div class="filter-fields" id="items-filters" data-narrow="sheet" data-sheet-title="Item filters">
-  <label class="ib-sel"><span>Category</span>
-    <select name="category" data-autosubmit>
+  <select class="ib-sel" name="category" aria-label="Category" data-autosubmit>
       <option value="">All categories</option>
       {{range .Categories}}<option value="{{.ID}}"{{if and $.CategoryID (eq .ID $.CategoryID)}} selected{{end}}>{{.Name}}</option>{{end}}
-    </select></label>
-  {{if .CategoryID}}<label class="ib-sel"><span>Group</span>
-    <select name="group" data-autosubmit>
+    </select>
+  {{if .CategoryID}}<select class="ib-sel" name="group" aria-label="Group" data-autosubmit>
       <option value="">All groups</option>
       {{range .Groups}}<option value="{{.ID}}"{{if and $.GroupID (eq .ID $.GroupID)}} selected{{end}}>{{.Name}}</option>{{end}}
-    </select></label>{{end}}
+    </select>{{end}}
   <label class="ib-check"><input type="checkbox" name="published" value="1" data-autosubmit{{if .PublishedOnly}} checked{{end}}> Published items only</label>
   {{template "sheet-apply" "Search"}}
   </div>

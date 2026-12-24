@@ -5,6 +5,7 @@ import (
 	"evesynapse/internal/app/module"
 	"fmt"
 	"net/http"
+	"strconv"
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
@@ -137,23 +138,45 @@ type corpSectionState = module.CorpSectionState
 // corpSection resolves the display state for one snapshot kind:
 // a recorded role refusal wins, whatever is still stored; then a
 // decoded snapshot; otherwise the section is warming. A character
-// who granted none of the scopes of the module that reads the kind
-// is not warming: nobody feeds this section, and the state carries
-// the targeted add-scopes link that would change that.
+// whose login lapsed is not warming, and neither is one that did not
+// grant the scope behind the kind or any of the module that reads it:
+// nobody feeds this section, and the state carries the sign-in link
+// that would change that.
 func (app *Application) corpSection(ctx context.Context, characterID int64, kind string, out any) corpSectionState {
 	state, detail, found := app.corpKindState(ctx, characterID, kind)
-	if found && state == fetchStateRoleMissing {
+	refused := found && state == fetchStateRoleMissing
+	if !refused {
+		if at, ok := app.loadSnapshotAt(ctx, characterID, kind, out); ok {
+			return corpSectionState{Loaded: true, FetchedAt: at}
+		}
+	}
+	ch, err := app.queries.GetCharacter(ctx, characterID)
+	if err == nil && !characterSyncs(ch) {
+		why, signIn := lapsedLogin(ch)
+		return corpSectionState{Lapsed: why, SignInURL: signIn}
+	}
+	if refused {
 		return corpSectionState{Forbidden: true, RoleMissing: detail}
 	}
-	if at, ok := app.loadSnapshotAt(ctx, characterID, kind, out); ok {
-		return corpSectionState{Loaded: true, FetchedAt: at}
-	}
-	if m, ok := snapshotModule(kind); ok {
-		if ch, err := app.queries.GetCharacter(ctx, characterID); err == nil && kindLockedOut(scopeSet(ch.Scopes), kind) {
+	if m, ok := snapshotModule(kind); ok && err == nil {
+		if granted := scopeSet(ch.Scopes); kindLockedOut(granted, kind) || kindExcludedByGrants(granted, kind) {
 			return corpSectionState{Warming: true, NoFeeder: true, AddScopesURL: relinkURL(m.ID, characterID)}
 		}
 	}
 	return corpSectionState{Warming: true}
+}
+
+// lapsedLogin says why a character that no longer syncs does not, and
+// where to sign it in again when that is what it takes.
+func lapsedLogin(ch db.Character) (why, signIn string) {
+	signIn = "/auth/eve?character=" + strconv.FormatInt(ch.CharacterID, 10)
+	switch ch.LinkState {
+	case linkStateOwnerChanged:
+		return ch.Name + " moved to another EVE account", signIn
+	case linkStateNotAllowed:
+		return "No character on this account belongs to a corporation or alliance this site allows", ""
+	}
+	return ch.Name + "'s EVE sign-in has expired or was revoked", signIn
 }
 
 // ---------------------------------------------------------------------------

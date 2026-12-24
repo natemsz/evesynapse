@@ -12,7 +12,7 @@
 </div>
 
 {{with .CorpAssets}}
-  {{if .Forbidden}}
+  {{if .Lapsed}}{{template "corp-lapsed" .}}{{else if .Forbidden}}
   <div class="l-panel co-gate">
   {{if .RoleMissing}}
   <p class="prose">Needs the <b>{{.RoleMissing}}</b> role in game. {{.CharacterName}} doesn't hold it, so ESI won't share this corporation's assets. They appear here once they do.</p>

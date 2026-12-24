@@ -82,6 +82,8 @@ type killmailsView struct {
 	Loaded        bool
 	Warming       bool   // no recent-list snapshot yet at all
 	RoleMissing   string // in-game role label when ESI refused the list (corp view only)
+	Lapsed        string // why the login no longer reads the list (corp view only)
+	SignInURL     string // where to sign it in again
 	Rows          []killmailRow
 	Older         string // the next page's URL, "" at the end of the board's history
 	olderCursor   string // the next page's board cursor ("<unix>.<killmail id>"), "" at the end; shapeKillmails builds Older from it with the page's query state

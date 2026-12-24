@@ -575,6 +575,7 @@ func (app *Application) refreshCharactersCycle(ctx context.Context) {
 		return
 	}
 	clock.mark("characters", time.Now())
+	app.dropUncheckedCorpLists(ctx, time.Now().UTC())
 
 	// Fleets that have started keep the doctrine they flew, whatever
 	// happens to it later (corp_doctrine_access.go).

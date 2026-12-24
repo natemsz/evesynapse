@@ -187,8 +187,8 @@ func WalletDivisionLabel(division int64) string {
 
 // CorpSectionState is the empty-state triage every corporation section
 // renders from: data loaded, still warming, refused for want of an
-// in-game role, or never fed because the character granted none of the
-// scopes that feed the section.
+// in-game role, unread because the login lapsed, or never fed because the
+// character did not grant what feeds the section.
 type CorpSectionState struct {
 	Loaded      bool
 	Warming     bool   // no snapshot yet and no refusal recorded
@@ -201,6 +201,9 @@ type CorpSectionState struct {
 	// features offer theirs.
 	NoFeeder     bool
 	AddScopesURL string
+	// Lapsed says why nobody can check what the character may see, "" while
+	// its login works. SignInURL mends it, "" when signing in would not.
+	Lapsed, SignInURL string
 	// FetchedAt is when the loaded snapshot was read from ESI.
 	FetchedAt time.Time
 }

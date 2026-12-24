@@ -73,6 +73,19 @@ ON CONFLICT (character_id, kind) DO UPDATE SET
 -- What a character stored about a corporation it may no longer read.
 DELETE FROM character_snapshots
 WHERE character_id = sqlc.arg(character_id) AND kind = ANY(sqlc.arg(kinds)::text[]);
+-- name: DeleteUncheckedCorpSnapshots :execrows
+-- Corporation lists nobody could check for a while: the login that read
+-- them lapsed or gave up the permission, so nobody knows whether their
+-- reader may still see them. The demo account is never checked. A healthy
+-- login's list that a -refresh marked for downloading again (epoch) stays
+-- until the new copy lands.
+DELETE FROM character_snapshots s
+USING characters c
+WHERE c.character_id = s.character_id
+  AND s.kind = ANY(sqlc.arg(kinds)::text[])
+  AND s.fetched_at < sqlc.arg(before)::timestamptz
+  AND c.user_id <> sqlc.arg(demo_user)::bigint
+  AND (c.link_state NOT IN ('', 'ok') OR s.fetched_at > to_timestamp(0));
 -- name: GetFreshSiblingCorpSnapshot :one
 -- A corporation dataset another member of the same corporation
 -- holds inside its ESI cache window: the corp pass copies it

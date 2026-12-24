@@ -161,7 +161,9 @@ type cacheExpiry struct {
 // Payloads are kept, only the freshness stamps move, so pages
 // keep showing the last known data until the fresh copies land,
 // and anything the worker can't refetch (a parked character, a
-// settled "not there" answer) simply stays as it was.
+// settled "not there" answer) simply stays as it was, except a
+// parked character's corporation lists, which the worker drops
+// (dropUncheckedCorpLists).
 //
 // Earned data is deliberately absent from this list: users,
 // characters (tokens, tags, link state), sessions, home layouts

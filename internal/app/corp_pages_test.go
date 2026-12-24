@@ -277,6 +277,43 @@ func TestCorpEmptyStates(t *testing.T) {
 	}
 }
 
+// TestCorpListsGoWhenTheLoginLapses: a corporation list nobody could
+// check for two days is dropped and its page says why and links the
+// sign-in; a working login's list and a recent one stay.
+func TestCorpListsGoWhenTheLoginLapses(t *testing.T) {
+	app, conn, q := buildCorpTestApp(t, &countingTransport{})
+	ctx := context.Background()
+	user, err := q.CreateUser(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const working, recent = 93300001, 93300002
+	for id, name := range map[int64]string{fixtureCharA: "Fixture Ceo", working: "Working Pilot", recent: "Recent Pilot"} {
+		seedCharacter(t, q, user.ID, id, name)
+		seedSnapshot(t, q, id, esi.SnapCorpAssets, "[]")
+	}
+	for _, stmt := range []string{
+		`UPDATE character_snapshots SET fetched_at = now() - interval '3 days'`,
+		`UPDATE character_snapshots SET fetched_at = now() - interval '1 day' WHERE character_id <> 90000001`,
+		`UPDATE characters SET link_state = 'token_dead' WHERE character_id <> 93300001`,
+	} {
+		if _, err := conn.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	corpListsCheckedAt.Store(0)
+	app.dropUncheckedCorpLists(ctx, time.Now().UTC())
+
+	for id, stays := range map[int64]bool{fixtureCharA: false, working: true, recent: true} {
+		_, err := q.GetSnapshot(ctx, db.GetSnapshotParams{CharacterID: id, Kind: esi.SnapCorpAssets})
+		if (err == nil) != stays {
+			t.Errorf("assets of character %d stored: %v, want %v", id, err == nil, stays)
+		}
+	}
+	_, body := getPage(t, app, sessionCookie(t, app, user.ID, fixtureCharA, "Fixture Ceo"), "/corporations/assets/")
+	mustContain(t, "assets with a lapsed login", body, "EVE sign-in has expired or was revoked", `href="/auth/eve?character=90000001"`)
+}
+
 // TestCorpPagesRenderFromSnapshots is the render-layer proof:
 // every corporation subpage serves fixture content from local
 // rows, the role-missing character sees plain role states, and

@@ -148,7 +148,7 @@
   <section class="l-panel" aria-labelledby="co-missing-h">
     <div class="l-panel-head"><h2 id="co-missing-h">Not shown</h2></div>
     <dl class="co-pairs co-missing">
-      {{range .Missing}}<div><dt>{{.Part}}</dt><dd>{{if .AddScopes}}<a href="{{.AddScopes}}">Add the permission</a>{{else if .Syncing}}Still syncing{{else if .Role}}Needs {{.Role}}{{else}}Refused by EVE{{end}}</dd></div>{{end}}
+      {{range .Missing}}<div><dt>{{.Part}}</dt><dd>{{if .Lapsed}}{{.Lapsed}}.{{with .SignIn}} <a href="{{.}}">Sign in again</a>{{end}}{{else if .AddScopes}}<a href="{{.AddScopes}}">Add the permission</a>{{else if .Syncing}}Still syncing{{else if .Role}}Needs {{.Role}}{{else}}Refused by EVE{{end}}</dd></div>{{end}}
     </dl>
     <p class="l-note">Roles are given in game. A part shows here once one of your pilots holds the role.</p>
   </section>

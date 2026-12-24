@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"evesynapse/internal/app/industryfac"
@@ -61,6 +62,10 @@ const (
 	// longest a role revoked in-game can keep showing that
 	// member's corporation data, so it stays at fifteen minutes.
 	corpOwnFetchMaxAge = 15 * time.Minute
+	// corpUncheckedKeep is how long a corporation list stays once
+	// its character's access can no longer be checked: the login
+	// expired, was revoked or gave up the permission.
+	corpUncheckedKeep = 48 * time.Hour
 	// maxCorpAssetNameItemsPerCycle caps the singleton-name POST
 	// batches per character per cycle (ESI accepts 1,000 IDs per
 	// call, so one cycle is at most one call).
@@ -352,6 +357,29 @@ func (app *Application) storeCorpMapping(ctx context.Context, characterID, corpI
 		logging.Errorf("worker: forget the old corporation's fetch states of character %d: %v", characterID, err)
 	}
 }
+
+// dropUncheckedCorpLists deletes, at most once an hour, the corporation
+// lists no login could check for corpUncheckedKeep: its owner may have lost
+// the role or left since. The pages then say why (corpSection). The public
+// corporation sheet needs no access and stays.
+func (app *Application) dropUncheckedCorpLists(ctx context.Context, now time.Time) {
+	last := corpListsCheckedAt.Load()
+	if now.Unix()-last < int64(time.Hour/time.Second) || !corpListsCheckedAt.CompareAndSwap(last, now.Unix()) {
+		return
+	}
+	kinds := slices.DeleteFunc(corpSnapshotKinds(), func(kind string) bool { return kind == esi.SnapCorpInfo })
+	gone, err := app.queries.DeleteUncheckedCorpSnapshots(ctx, db.DeleteUncheckedCorpSnapshotsParams{
+		Kinds: kinds, Before: now.Add(-corpUncheckedKeep), DemoUser: app.demoUserID(ctx),
+	})
+	if err != nil {
+		logging.Errorf("worker: drop unchecked corporation lists: %v", err)
+	} else if gone > 0 {
+		logging.Infof("worker: dropped %d corporation list(s) no login could check for %s", gone, corpUncheckedKeep)
+	}
+}
+
+// corpListsCheckedAt is when dropUncheckedCorpLists last ran (unix seconds).
+var corpListsCheckedAt atomic.Int64
 
 // recordCorpFetchState upserts one fetch-outcome row (best-effort:
 // a logging failure must not break the pass).

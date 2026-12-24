@@ -1,4 +1,4 @@
-// Package fitting is the Fitting module: the ship workbench (the
+// Package fitting is the Fitting module: the Loadout Workbench (the
 // simulator over the All-V or a pilot's own skills and implants), saved
 // loadouts, import and export, saving to the game, and the shopping list
 // of a fit. The fit document, EFT, slot families and the simulation view
@@ -38,7 +38,7 @@ var Module = module.Module{
 	Nav: []module.NavSection{{
 		Section: "fitting",
 		Entries: []module.NavEntry{
-			{Href: "/fittings/", Label: "Ship Workbench", Pages: []string{"fittings.html"}},
+			{Href: "/fittings/", Label: "Loadout Workbench", Pages: []string{"fittings.html"}},
 			{Href: "/fittings/saved/", Label: "My Loadouts", Pages: []string{"fittings_saved.html"}, After: "/fittings/"},
 		},
 	}},

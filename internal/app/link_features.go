@@ -43,7 +43,7 @@ var linkActivities = []linkActivity{
 	{"market", "Trade the market", "The spread scanner, trade routes, top stations, your orders and contracts.", 2},
 	{"industry", "Build & produce", "Build plans, blueprints, jobs and planetary industry.", 3},
 	{"corporation", "Run my corporation", "Members, wallets, ship replacement, doctrines, groups and Discord.", 4},
-	{"fitting", "Fit & plan ships", "The ship workbench, loadouts, skill plans and doctrine fits.", 5},
+	{"fitting", "Fit & plan ships", "The Loadout Workbench, saved loadouts, skill plans and doctrine fits.", 5},
 	{activityEverything, "A bit of everything", "Every feature. You still choose which extra permissions to add.", 6},
 }
 

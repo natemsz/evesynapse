@@ -60,7 +60,7 @@
 .meta-abyssal { --meta-c: var(--meta-abyssal); } .meta-bpc { --meta-c: var(--meta-bpc); }
 .itm-body { display: flex; flex-direction: column; min-width: 0; }
 .itm-line { display: flex; align-items: baseline; gap: 0.35rem; min-width: 0; }
-.itm-name { min-width: 0; overflow-wrap: anywhere; }
+.itm-name { min-width: 0; overflow-wrap: break-word; }
 span.itm-name { color: var(--text-bright, var(--text)); }
 .itm-sub { color: var(--muted); font-size: var(--fs-xs); }
 .itm-qty { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -76,7 +76,7 @@ span.itm-name { color: var(--text-bright, var(--text)); }
 .attr-list { display: grid; gap: 0.12rem; }
 .attr-list--full { gap: 0.28rem; }
 .attr-row {
-  display: grid; grid-template-columns: 0.95rem minmax(0, 1fr) auto;
+  display: grid; grid-template-columns: 0.95rem minmax(min-content, 1fr) auto;
   align-items: center; gap: 0 0.45rem; font-size: var(--fs-xs);
 }
 .attr-list--full .attr-row { font-size: var(--fs-sm); align-items: baseline; }

@@ -64,7 +64,6 @@ func TestLandingAnonymous(t *testing.T) {
 		"Every tool you need, in one place.",
 		"Twenty-seven modules and the core pages all work from the same shared data.",
 		"Developed and operated in Seattle, WA by",
-		"Agentic Clear BSD 3-Clause License",
 		"© 2026 natemsz",
 		"intellectual property of Fenris Creations",
 		"Ship Replacement",

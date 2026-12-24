@@ -36,10 +36,17 @@ func TestStructureFitFollowsAccess(t *testing.T) {
 	}
 	ch := seedCharacter(t, q, owner.ID, fixtureCharA, "Director")
 	seedCharacter(t, q, other.ID, fixtureCharB, "Neighbour")
-	seedSnapshot(t, q, fixtureCharA, esi.SnapCorpStructures, esi.CorpStructures{
-		{StructureID: 1035000000301, CorporationID: fixtureCorpA, TypeID: 35825, SystemID: 30002813, Name: "Tama Works"}})
-	seedSnapshot(t, q, fixtureCharA, esi.SnapCorpAssets, []esi.Asset{
-		{ItemID: 8001, TypeID: 37146, LocationID: 1035000000301, LocationType: "item", LocationFlag: "RigSlot0", Quantity: 1}})
+	listed := func(kind string) {
+		var list any = esi.CorpStructures{
+			{StructureID: 1035000000301, CorporationID: fixtureCorpA, TypeID: 35825, SystemID: 30002813, Name: "Tama Works"}}
+		if kind == esi.SnapCorpAssets {
+			list = []esi.Asset{{ItemID: 8001, TypeID: 37146, LocationID: 1035000000301, LocationType: "item", LocationFlag: "RigSlot0", Quantity: 1}}
+		}
+		seedSnapshot(t, q, fixtureCharA, kind, list)
+		if _, err := conn.ExecContext(ctx, `UPDATE character_snapshots SET fetched_at = now()`); err != nil {
+			t.Fatal(err)
+		}
+	}
 	director := sessionCookie(t, app, owner.ID, fixtureCharA, "Director")
 	neighbour := sessionCookie(t, app, other.ID, fixtureCharB, "Neighbour")
 
@@ -56,20 +63,27 @@ func TestStructureFitFollowsAccess(t *testing.T) {
 			t.Errorf("%s: modules shown = %v, want %v, and the note that only the hull is loaded in the other case", who, got, fitted)
 		}
 	}
-	state := func(kind, to string) {
-		app.recordCorpFetchState(ctx, fixtureCharA, kind, to, "")
-		app.storeCorpStructureFits(ctx, ch) // the other list still syncs
-	}
 
-	state(esi.SnapCorpStructures, fetchStateOK)
+	app.storeCorpMapping(ctx, fixtureCharA, fixtureCorpA)
+	listed(esi.SnapCorpStructures)
+	app.storeCorpStructureFits(ctx, ch)
 	opens("a director whose assets were never read", false)
-	state(esi.SnapCorpAssets, fetchStateOK)
+	listed(esi.SnapCorpAssets)
+	app.storeCorpStructureFits(ctx, ch)
 	opens("the director", true)
 	opens("another account", false)
-	state(esi.SnapCorpAssets, fetchStateRoleMissing)
+	app.clearCharacterFetchStates(ctx, fixtureCharA)
+	opens("the director signed in again", true)
+	app.recordCorpFetchState(ctx, fixtureCharA, esi.SnapCorpAssets, fetchStateError, "")
+	opens("one failed fetch", true)
+	app.refuseCorpKind(ctx, fixtureCharA, esi.SnapCorpAssets)
 	opens("a director who lost the role", false)
-	state(esi.SnapCorpAssets, fetchStateOK)
+	listed(esi.SnapCorpAssets)
 	opens("the role given back", true)
-	state(esi.SnapCorpStructures, fetchStateRoleMissing)
+	app.refuseCorpKind(ctx, fixtureCharA, esi.SnapCorpStructures)
 	opens("a structures list refused", false)
+	app.storeCorpMapping(ctx, fixtureCharA, fixtureCorpA+1)
+	listed(esi.SnapCorpStructures)
+	listed(esi.SnapCorpAssets)
+	opens("the old corporation's structure after a move", false)
 }

@@ -101,6 +101,15 @@ func (app *Application) refreshCorpSnapshotsFor(ctx context.Context, ch db.Chara
 	granted := scopeSet(ch.Scopes)
 	walletsRefused := false
 	rigRefresh := false
+	// What the new lists say of each structure is stored however the pass
+	// ends: ESI's limit can stop it right after they were read, and the
+	// next pass finds them fresh and has nothing to do.
+	defer func() {
+		if rigRefresh && ctx.Err() == nil {
+			app.storeCorpIndustryRigs(ctx, ch, corpID)
+			app.storeCorpStructureFits(ctx, ch)
+		}
+	}()
 	for _, kind := range corpSnapshotKinds() {
 		if ctx.Err() != nil {
 			return refreshed
@@ -149,11 +158,6 @@ func (app *Application) refreshCorpSnapshotsFor(ctx context.Context, ch db.Chara
 				}
 			}
 		}
-	}
-
-	if rigRefresh {
-		app.storeCorpIndustryRigs(ctx, ch, corpID)
-		app.storeCorpStructureFits(ctx, ch)
 	}
 
 	// Singleton names for the assets we just (or earlier) stored.
@@ -353,6 +357,10 @@ func (app *Application) storeCorpMapping(ctx context.Context, characterID, corpI
 	}
 	kinds := append(corpSnapshotKinds(), corpAssetNamesKind)
 	app.deleteSnapshots(ctx, characterID, kinds)
+	if err := app.queries.ReplaceCorpStructureFits(ctx, db.ReplaceCorpStructureFitsParams{CharacterID: characterID,
+		StructureIds: []int64{}, TypeIds: []int64{}, SystemIds: []int64{}, Names: []string{}, Items: []string{}}); err != nil {
+		logging.Errorf("worker: forget the old corporation's structure fits of character %d: %v", characterID, err)
+	}
 	if err := app.queries.DeleteSnapshotFetchStates(ctx, db.DeleteSnapshotFetchStatesParams{CharacterID: characterID, Kinds: kinds}); err != nil {
 		logging.Errorf("worker: forget the old corporation's fetch states of character %d: %v", characterID, err)
 	}
@@ -726,8 +734,8 @@ func (app *Application) industryRigTiers(ctx context.Context, rigs []int64) map[
 // structures has fitted when its structures or assets sync, so opening
 // one in the fitting tool reads one row instead of the whole asset list.
 // The rows belong to the character whose lists they came from: only
-// their account opens them, and only while ESI still lets that character
-// read the lists (GetCorpStructureFit).
+// their account opens them, and only while that character still holds the
+// lists (GetCorpStructureFit).
 func (app *Application) storeCorpStructureFits(ctx context.Context, ch db.Character) {
 	var structures esi.CorpStructures
 	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structures) {

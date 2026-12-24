@@ -14,12 +14,12 @@ SELECT f.type_id, f.system_id, f.name,
        (CASE WHEN assets.character_id IS NOT NULL THEN f.items_json ELSE '' END)::text AS items_json
 FROM corp_structure_fits f
 JOIN characters c ON c.character_id = f.character_id
-JOIN snapshot_fetch_state st ON st.character_id = f.character_id AND st.kind = 'corp_structures'
- AND st.state = 'ok' AND st.attempted_at > now() - interval '2 days'
-LEFT JOIN snapshot_fetch_state assets ON assets.character_id = f.character_id AND assets.kind = 'corp_assets'
- AND assets.state = 'ok' AND assets.attempted_at > now() - interval '2 days'
+JOIN character_snapshots st ON st.character_id = f.character_id AND st.kind = 'corp_structures'
+ AND st.fetched_at > now() - interval '2 days'
+LEFT JOIN character_snapshots assets ON assets.character_id = f.character_id AND assets.kind = 'corp_assets'
+ AND assets.fetched_at > now() - interval '2 days'
 WHERE f.structure_id = $1 AND c.user_id = $2
-ORDER BY (assets.character_id IS NOT NULL AND f.items_json <> '') DESC, st.attempted_at DESC
+ORDER BY (assets.character_id IS NOT NULL AND f.items_json <> '') DESC, st.fetched_at DESC
 LIMIT 1
 `
 
@@ -36,10 +36,11 @@ type GetCorpStructureFitRow struct {
 }
 
 // One structure as the account's own characters may read it, the one that
-// reads its modules first. A character's row counts while its last own
-// fetch of the corporation's structures worked, and its modules while its
-// last own fetch of the assets did: a role lost in game, a refused login or
-// a character no longer synced takes them away, whatever is still stored.
+// reads its modules first. A character's row counts while it holds the
+// corporation's structures list, and its modules while it holds the assets
+// list. A role lost in game, a corporation left or a login that lapsed takes
+// a list away (corp_worker.go), and one not refreshed for two days does not
+// count. A new sign-in or one failed fetch leaves both.
 func (q *Queries) GetCorpStructureFit(ctx context.Context, arg GetCorpStructureFitParams) (GetCorpStructureFitRow, error) {
 	row := q.db.QueryRow(ctx, getCorpStructureFit, arg.StructureID, arg.UserID)
 	var i GetCorpStructureFitRow

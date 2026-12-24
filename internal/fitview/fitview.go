@@ -1891,6 +1891,7 @@ type FitStatsView struct {
 	MineWaste      string
 	Tank           []FitResistRow
 	EHPOmni        string
+	EHPTile        string // the same on its tile, in millions once the tile would cut it
 	ShieldReg      string
 	ShieldBoost    string
 	ArmorRep       string
@@ -2690,10 +2691,13 @@ func (app *Builder) FitRestrictionLabel(ctx context.Context, r fit.Restriction) 
 }
 
 // pluralGroup names a ship group in the plural: "Dreadnoughts",
-// "Force Auxiliaries".
+// "Force Auxiliaries", "Engineering Complexes".
 func pluralGroup(n string) string {
 	if len(n) > 1 && strings.HasSuffix(n, "y") && !strings.ContainsRune("aeiou", rune(n[len(n)-2])) {
 		return n[:len(n)-1] + "ies"
+	}
+	if strings.HasSuffix(n, "x") || strings.HasSuffix(n, "s") {
+		return n + "es"
 	}
 	return n + "s"
 }
@@ -3562,6 +3566,10 @@ func FitBuildStats(res *fit.Result) *FitStatsView {
 		Kinetic: FitResist(res.ShipAttrs[fit.AttrResonanceKinetic]), Explosive: FitResist(res.ShipAttrs[fit.AttrResonanceExplosive]),
 		EHP: FitEHPText(res.HullEHP.Omni)})
 	st.EHPOmni = FitEHPText(res.EHP.Omni)
+	st.EHPTile = st.EHPOmni
+	if v := res.EHP.Omni; v >= 1e8 && !math.IsInf(v, 0) {
+		st.EHPTile = FitFmt1(v/1e6) + "M"
+	}
 
 	st.ShieldReg = FitFmt1(res.ShieldRegenPeak) + " HP/s"
 	st.ShieldBoost = FitFmt1(res.ShieldBoostRate) + " HP/s"

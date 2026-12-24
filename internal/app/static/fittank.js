@@ -255,7 +255,7 @@ var FitTank = (function () {
     form.querySelector(".fit-tank-mix").hidden = pick.source !== "custom";
     var dps = fields.dps.querySelector("input");
     dps.placeholder = num(pick.source === "fit" && data && data.source === "fit" ? data.dps : (base ? base.dps : 0));
-    fields.dps.querySelector("span").textContent = pick.dps > 0 ? "Damage per second" : (pick.source === "fit" ? "Damage per second (the fit's own)" : (base && base.structure ? "Damage per second (reaches its damage cap)" : "Damage per second (your fit's own)"));
+    fields.dps.querySelector("span").textContent = pick.dps > 0 ? "Damage per second" : (pick.source === "fit" ? "Damage per second (the fit's own)" : (base && base.structure ? (base.layers[1].limit > 0 ? "Damage per second (reaches its damage cap)" : "Damage per second") : "Damage per second (your fit's own)"));
     summary();
     layerRows();
     draw();

@@ -25,6 +25,7 @@
   <button class="btn" type="submit">Search</button>
 </form>
 {{with .Missed}}<p class="l-dim" role="status">No system, region, alliance, corporation or pilot matches &ldquo;{{.}}&rdquo;.</p>{{end}}
+{{with $.Error}}<p class="err" role="alert">{{.}}</p>{{end}}
 {{if .Top}}
 <section class="l-panel" aria-labelledby="br-top-h">
   <div class="l-panel-head"><h2 id="br-top-h">Largest this week</h2><p class="l-dim">By ISK destroyed</p></div>
@@ -47,7 +48,7 @@
     {{template "battle-rows" .Rows}}
   </table>
   </div>
-  {{else}}<p class="l-dim">No battle {{if .First}}after this{{else}}yet{{end}}.</p>{{end}}
+  {{else if not $.Error}}<p class="l-dim">No battle {{if .First}}after this{{else}}yet{{end}}.</p>{{end}}
   {{if or .Older .First}}<nav class="l-cluster br-more" aria-label="More battles">{{with .First}}<a class="btn btn-quiet" href="{{.}}" data-land-target="br-new-h">{{if $.BattleList.Dated}}Newest{{else}}First page{{end}}</a>{{end}}{{with .Older}}<a class="btn btn-quiet" href="{{.}}" data-land-target="br-new-h">{{if $.BattleList.Dated}}Earlier battles{{else}}More battles{{end}}</a>{{end}}</nav>{{end}}
 </section>
 </div>

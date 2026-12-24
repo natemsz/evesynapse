@@ -1519,7 +1519,8 @@ func (app *Application) handlePublicBattles(w http.ResponseWriter, r *http.Reque
 		dot := max(strings.LastIndexByte(before, '.'), 0)
 		by, err1 := strconv.ParseFloat(before[:dot], 64)
 		id, err2 := strconv.ParseInt(strings.TrimPrefix(before[dot:], "."), 10, 64)
-		if err1 == nil && err2 == nil && id > 0 {
+		// Past any time or figure a battle has, the database refuses it.
+		if err1 == nil && err2 == nil && id > 0 && math.Abs(by) < 1e18 && (order.col != "started" || math.Abs(by) < 1e11) {
 			p.BeforeKey, p.BeforeID, v.First = by, id, href("", "")
 		}
 	}

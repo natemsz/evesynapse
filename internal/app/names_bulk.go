@@ -3,7 +3,9 @@ package app
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
+	"slices"
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
@@ -80,6 +82,9 @@ func (app *Application) dropUnnamedIDs(ctx context.Context, ids []int64) []int64
 
 func (app *Application) resolveUniverseNamesLimited(ctx context.Context, allowance *fetchBudget, ids []int64) (names map[int64]string, limited bool) {
 	out := make(map[int64]string)
+	// ESI refuses a whole batch over one id it cannot hold, and the ids of
+	// a public address can be anything. No id in EVE needs more than 32 bits.
+	ids = slices.DeleteFunc(slices.Clone(ids), func(id int64) bool { return id <= 0 || id > math.MaxInt32 })
 	ids = app.dropUnnamedIDs(ctx, ids)
 	for start := 0; start < len(ids); start += universeNamesChunk {
 		end := start + universeNamesChunk

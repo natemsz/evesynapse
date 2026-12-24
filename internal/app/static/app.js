@@ -307,7 +307,7 @@
     var canvas = modal.querySelector("canvas.ib-sim-canvas");
     var status = modal.querySelector("[data-sim-status]");
     var zoomVal = modal.querySelector("[data-sim-zoom-val]");
-    var data = opener.getAttribute("data-holo") || "";
+    var data = (modal.querySelector("[data-sim-mode].on") || opener).getAttribute("data-holo") || "";
     var scriptURL = opener.getAttribute("data-holo-script") || "/static/fitholo.js";
     if (!canvas || !data) return;
 
@@ -332,7 +332,19 @@
         holoCtrl.resetView();
       }
     }
+    // A ship that changes shape with its mode has a button for each,
+    // carrying the ship in that mode.
     function onCtrlClick(ev) {
+      var mode = ev.target && ev.target.closest && ev.target.closest("[data-sim-mode]");
+      if (mode) {
+        mode.parentNode.querySelectorAll("[data-sim-mode]").forEach(function (b) {
+          b.classList.toggle("on", b === mode);
+          b.setAttribute("aria-pressed", String(b === mode));
+        });
+        data = mode.getAttribute("data-holo");
+        if (holoCtrl) holoCtrl.show(data);
+        return;
+      }
       if (!holoCtrl) return;
       var zbtn = ev.target && ev.target.closest && ev.target.closest("[data-sim-zoom]");
       if (zbtn) {

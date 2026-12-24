@@ -198,6 +198,7 @@ if (typeof module !== "undefined" && module.exports) {
       var current = workbench();
       if (!fresh || !current) { simDone(); return; }
       var before = readFigures(current);
+      var bars = readBars(current);
       var beforeShip = shipOf(current);
       var openWins = [];
       current.querySelectorAll(".fit-win").forEach(function (w) {
@@ -254,7 +255,7 @@ if (typeof module !== "undefined" && module.exports) {
       // Same hull: show what the edit moved. A new hull is a new
       // fit, so nothing is compared.
       if (before && beforeShip && beforeShip === shipOf(fresh)) {
-        showDeltas(fresh, figureDeltas(before, readFigures(fresh)));
+        showDeltas(fresh, figureDeltas(before, readFigures(fresh)), bars);
       }
       simDone();
     }).catch(function () { simDone(); /* the static copy stays honest */ });
@@ -361,6 +362,7 @@ if (typeof module !== "undefined" && module.exports) {
   // Every simulation carries its headline figures as numbers
   // (data-fit-figures). The editor compares two of them to show what
   // an edit moved, or what a resting search row would move.
+  var reducedMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
   function shipOf(wb) {
     try {
       var st = JSON.parse(wb.getAttribute("data-fit-state") || "{}");
@@ -392,23 +394,59 @@ if (typeof module !== "undefined" && module.exports) {
   var deltaFmt = {};
   function deltaText(x) {
     var nf = deltaFmt[x.f.d] || (deltaFmt[x.f.d] = new Intl.NumberFormat("en-US", { maximumFractionDigits: x.f.d }));
-    return (x.d > 0 ? "+" : "\u2212") + nf.format(Math.abs(x.d)) + (x.f.u ? " " + x.f.u : "");
+    return (x.d > 0 ? "+" : "\u2212") + nf.format(Math.abs(x.d));
   }
-  // Chips beside each moved figure, green or red by whether the
-  // change helps; they fade after about three seconds.
-  function showDeltas(root, deltas) {
-    var old = root.querySelectorAll(".fit-delta");
-    for (var j = 0; j < old.length; j++) old[j].remove();
-    deltas.forEach(function (x) {
-      var anchors = root.querySelectorAll('[data-fit-fig="' + x.k + '"]');
-      for (var i = 0; i < anchors.length; i++) {
-        var chip = document.createElement("span");
-        chip.className = "fit-delta " + ((x.d > 0) === x.f.hi ? "good" : "bad");
-        chip.textContent = deltaText(x);
-        anchors[i].appendChild(chip);
-        (function (c) { window.setTimeout(function () { c.remove(); }, 3200); })(chip);
-      }
+  function deltaChip(x, text) {
+    var chip = document.createElement("span");
+    chip.className = "fit-delta " + ((x.d > 0) === x.f.hi ? "good" : "bad");
+    chip.textContent = text;
+    return chip;
+  }
+  // The bar that draws a figure: a resist cell's, or its gauge row's.
+  function barOf(at) {
+    return (at.closest(".fit-bar-row") || at).querySelector(".attr-rbar rect, .fit-bar > span");
+  }
+  // How full each bar is drawn, 0 to 100 by figure key. Read off the
+  // screen, so an edit made while a bar still moves carries on from there.
+  function readBars(root) {
+    var m = {};
+    root.querySelectorAll("[data-fit-fig]").forEach(function (at) {
+      var bar = barOf(at), full = bar && bar.parentNode.getBoundingClientRect().width;
+      if (full) m[at.getAttribute("data-fit-fig")] = bar.getBoundingClientRect().width / full * 100;
     });
+    return m;
+  }
+  // Every figure that moved says so where it stands: a chip beside it
+  // with the change, green or red by whether it helps, a glow on the box
+  // that holds it, and its bar running from the old level to the new.
+  // None of it takes room, so no box grows.
+  function showDeltas(root, deltas, bars) {
+    var cues = [];
+    deltas.forEach(function (x) {
+      root.querySelectorAll('[data-fit-fig="' + x.k + '"]').forEach(function (at) {
+        // A gauge reads used of all, and its figure is what is left.
+        var gauge = at.matches(".fit-bar-nums");
+        var chip = deltaChip(x, deltaText(x) + (gauge ? " free" : ""));
+        // Figures set against the right edge get theirs in front.
+        if (gauge || at.matches(".fit-count")) at.prepend(chip);
+        else (at.matches(".attr-rc") ? at.querySelector("b") : at).appendChild(chip);
+        cues.push(chip);
+        var box = at.closest(".fit-gl, .attr-rc, .attr-res-layer, .fit-bar-row, .fit-kv > div");
+        if (box && !box.querySelector(":scope > .fit-pulse")) {
+          var pulse = document.createElement("span");
+          var named = box.querySelector("dt, .fit-bar-label") || box;
+          pulse.className = "fit-pulse " + (/(?:^| )(k-[a-z]+)/.exec(named.className) || ["", ""])[1];
+          pulse.setAttribute("aria-hidden", "true");
+          box.appendChild(pulse);
+          cues.push(pulse);
+        }
+        var bar = barOf(at);
+        if (bar && bar.animate && x.k in bars && !reducedMotion.matches) {
+          bar.animate([{ width: bars[x.k] + "%", offset: 0 }], { duration: 900, easing: "cubic-bezier(0.3, 0.7, 0.2, 1)" });
+        }
+      });
+    });
+    window.setTimeout(function () { cues.forEach(function (c) { c.remove(); }); }, 3200);
   }
 
   // --- hover preview ------------------------------------------------
@@ -428,15 +466,16 @@ if (typeof module !== "undefined" && module.exports) {
   var previewPausedUntil = 0;
   var previewRow = null;
   function showRowPreview(li, deltas) {
+    // A row names a change by its unit; one without shows in the panel.
+    deltas = deltas.filter(function (x) { return x.f.u; });
     var box = document.createElement("span");
     box.className = "sug-preview";
     if (!deltas.length) {
       box.textContent = "No change to the stats shown";
     }
     deltas.forEach(function (x) {
-      var chip = document.createElement("span");
-      chip.className = "fit-delta preview " + ((x.d > 0) === x.f.hi ? "good" : "bad");
-      chip.textContent = deltaText(x);
+      var chip = deltaChip(x, deltaText(x) + " " + x.f.u);
+      chip.classList.add("preview");
       box.appendChild(chip);
     });
     var text = li.querySelector(".sug-text") || li;

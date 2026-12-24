@@ -110,13 +110,13 @@ span.itm-name { color: var(--text-bright, var(--text)); }
    as the inspectors always have. */
 .itm-stats .attr-res, .attr-list--full .attr-res { font-size: var(--fs-sm); }
 .attr-rc {
-  position: relative; overflow: hidden; text-align: center; border-radius: var(--r-xs);
+  position: relative; text-align: center; border-radius: var(--r-xs);
   background: rgb(255 255 255 / 0.05); font-family: var(--font-num); font-variant-numeric: tabular-nums; line-height: 1.5;
 }
-.attr-rc > span:last-child { position: relative; }
+.attr-rc > .attr-rbar + span { position: relative; }
 /* The bar is SVG geometry (the rect's width is the figure), so it
    draws without JavaScript and without an inline style. */
-.attr-rbar { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.28; }
+.attr-rbar { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.28; border-radius: inherit; overflow: hidden; }
 .attr-rbar rect { fill: currentColor; }
 .attr-rc.res-em { color: var(--v-res-em, #6fb6ff); }
 .attr-rc.res-th { color: var(--v-res-th, #ff7a5c); }

@@ -192,10 +192,12 @@ type AttrRow struct {
 	BestValue  string
 }
 
-// ResistRow is one defense layer: its hit points and four resists.
+// ResistRow is one defense layer: its hit points, its effective hit
+// points where they are known, and four resists.
 type ResistRow struct {
 	Layer string
 	HP    string
+	EHP   string
 	Cells []ResistCell
 	// Fig is the layer's figure key on the fitting workbench
 	// (data-fit-fig, read by fit.js to mark a change); "" for none.
@@ -210,6 +212,8 @@ type ResistCell struct {
 	Pct      float64
 	Text     string
 	BaseText string
+	// Fig is the cell's figure key, as ResistRow's is its layer's.
+	Fig string
 }
 
 // SlotTile is one slot count: "High" and "8".

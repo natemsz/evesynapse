@@ -43,8 +43,8 @@
 <div class="attr-resists attr-resists--full">
   <div class="attr-res-head" aria-hidden="true"><span></span><span class="res-em">EM</span><span class="res-th">TH</span><span class="res-kin">KIN</span><span class="res-exp">EXP</span></div>
   {{range .Rows}}<div class="attr-res">
-    <div class="attr-res-layer"{{with .Fig}} data-fit-fig="{{.}}"{{end}}><strong>{{.Layer}}</strong>{{if .HP}} <small>{{.HP}}</small>{{end}}</div>
-    {{range .Cells}}<span class="attr-rc res-{{.Kind}}" title="{{.Text}}{{if .BaseText}} (base {{.BaseText}}){{end}}"><svg class="attr-rbar" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="{{printf "%.1f" .Pct}}" height="1"/></svg><b>{{.Text}}</b></span>{{end}}
+    <div class="attr-res-layer k-{{.Kind}}"><strong>{{.Layer}}</strong>{{if .HP}} <small><span{{with .Fig}} data-fit-fig="{{.}}"{{end}}>{{.HP}}</span>{{with .EHP}} <span class="attr-res-ehp">· {{.}}</span>{{end}}</small>{{end}}</div>
+    {{range .Cells}}<span class="attr-rc res-{{.Kind}}"{{with .Fig}} data-fit-fig="{{.}}"{{end}} title="{{.Text}}{{if .BaseText}} (base {{.BaseText}}){{end}}"><svg class="attr-rbar" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="{{printf "%.1f" .Pct}}" height="1"/></svg><b>{{.Text}}</b></span>{{end}}
   </div>{{end}}
 </div>
 {{else}}

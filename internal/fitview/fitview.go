@@ -1595,14 +1595,15 @@ func fitBuildVisualWithAbyssal(res *fit.Result, doc *FitDoc, snap *fit.Snapshot,
 		}
 	}
 	// The hologram in the ring, picked here so a T3 shows the parts
-	// it has fitted, with or without the page's script.
-	var subsystems []int64
+	// it has fitted or the mode it is in, with or without the page's
+	// script.
+	setup := []int64{doc.Mode}
 	for _, it := range doc.Items {
 		if !it.Cargo && familyOf[it.TypeID] == FitFamilySubsystem {
-			subsystems = append(subsystems, it.TypeID)
+			setup = append(setup, it.TypeID)
 		}
 	}
-	v.Holo = holo.For(doc.ShipTypeID, subsystems)
+	v.Holo = holo.For(doc.ShipTypeID, setup...)
 	return v
 }
 
@@ -1784,19 +1785,20 @@ type FitResistRow struct {
 // ResistRow is the layer as the shared ui-resists partial draws it:
 // its hit points and effective hit points under its name.
 func (r FitResistRow) ResistRow() itemsheet.ResistRow {
-	out := itemsheet.ResistRow{Layer: r.Layer, HP: r.HP + " HP · " + r.EHP + " EHP", Fig: r.Fig}
+	out := itemsheet.ResistRow{Layer: r.Layer, HP: r.HP + " HP", EHP: r.EHP + " EHP", Fig: r.Fig}
 	for _, c := range r.Resists {
-		out.Cells = append(out.Cells, itemsheet.ResistCell{Kind: c.Kind, Pct: c.Pct, Text: c.Text})
+		out.Cells = append(out.Cells, itemsheet.ResistCell{Kind: c.Kind, Pct: c.Pct, Text: c.Text, Fig: c.Fig})
 	}
 	return out
 }
 
 // FitResistCell is one resist chip: its damage type (the chip's
-// colour), its text and its fill (0..100).
+// colour), its text, its fill (0..100) and its FitFigure key.
 type FitResistCell struct {
 	Kind string // "em", "th", "kin", "exp"
 	Text string
 	Pct  float64
+	Fig  string // "shield-em"
 }
 
 // FitTile is one hardpoint tile under the slot ring.
@@ -1964,6 +1966,8 @@ func (v FitStatsView) TankView() itemsheet.ResistsView {
 // FitFigure is one stat the editor compares between two
 // simulations: key matches a data-fit-fig anchor in the stat
 // panel, Unit and Dec format the change, Hi says a rise is good.
+// A search row's preview names a change by its unit, so a figure
+// without one shows its change in the stat panel only.
 type FitFigure struct {
 	Key  string  `json:"k"`
 	V    float64 `json:"v"`
@@ -2004,10 +2008,13 @@ func fitFigures(res *fit.Result) []FitFigure {
 		{"sig", res.SignatureRadius, "m", 0, false},
 		{"range", res.MaxTargetRange / 1000, "km", 1, true},
 		{"scanres", res.ScanResolution, "mm", 0, true},
-		{"sensor", res.SensorStrength, "", 1, true},
-		{"locks", res.MaxLockedTargets, "", 0, true},
+		{"sensor", res.SensorStrength, "sensor strength", 1, true},
+		{"locks", res.MaxLockedTargets, "locked targets", 0, true},
 		{"cargo", res.CargoCapacity, "m³", 1, true},
 		{"fuel", res.FuelPerHour * 24, "blocks", 1, false},
+	}
+	if res.CapacitorStable {
+		f = append(f, FitFigure{"capstable", res.CapacitorStablePercent, "", 0, true})
 	}
 	for i := range f {
 		f[i].V = fin(f[i].V)
@@ -2315,7 +2322,7 @@ func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID in
 		base := fit.ComputeProjected(snap, doc.ShipTypeID, engineItems, levels, doc.Charges, nil, fleet, doc.Env, run.Projected)
 		view.ImplantEffects = FitImplantEffects(base, res)
 	}
-	view.Modes = fitModeOptions(run.Modes, doc.Mode)
+	view.Modes = FitModeOptions(run.Modes, doc.Mode)
 	view.Env = doc.Env
 	if view.Structure {
 		view.EnvGroups = []FitEnvGroup{{Name: "Space", Options: fitStructureSpaces}}
@@ -3611,16 +3618,21 @@ func FitBuildStats(res *fit.Result) *FitStatsView {
 		{ResistOf(res, 0, false), ResistOf(res, 1, false), ResistOf(res, 2, false), ResistOf(res, 3, false)},
 		{res.ShipAttrs[fit.AttrResonanceEM], res.ShipAttrs[fit.AttrResonanceThermal], res.ShipAttrs[fit.AttrResonanceKinetic], res.ShipAttrs[fit.AttrResonanceExplosive]},
 	}
+	figures := fitFigures(res)
 	for i := range st.Tank {
+		layer := strings.TrimSuffix(st.Tank[i].Fig, "hp")
 		for k, kind := range []string{"em", "th", "kin", "exp"} {
-			st.Tank[i].Resists = append(st.Tank[i].Resists, FitResistCellOf(kind, layers[i][k]))
+			cell := FitResistCellOf(kind, layers[i][k])
+			cell.Fig = layer + "-" + kind
+			st.Tank[i].Resists = append(st.Tank[i].Resists, cell)
+			figures = append(figures, FitFigure{cell.Fig, cell.Pct, "", 1, true})
 		}
 	}
 	if res.Structure {
 		fitStructureStats(st, res)
 	}
 	st.Problems = FitProblems(res)
-	if b, err := json.Marshal(fitFigures(res)); err == nil {
+	if b, err := json.Marshal(figures); err == nil {
 		st.Figures = string(b)
 	}
 	return st

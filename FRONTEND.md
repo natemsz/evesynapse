@@ -104,10 +104,13 @@ sheet styles only what is special to its content.
   added there, and a jstest checks every name they read is
   published), `fitholo.js`
   (the hull hologram in the fitting ring: WebGL 2 over the server's
-  line still, meshes and stills baked offline (format in
-  `internal/holo`) and served
+  line still, meshes, stills and mode animations baked offline
+  (formats in `internal/holo`) and served
   from the binary at `/holo/`; fit.js calls `FitHolo.refresh` after
-  a re-simulate), `plan.js`
+  a re-simulate, and a tactical destroyer plays the game's own
+  animation from one mode to the other; the item page's 3D window
+  mounts the same viewer with `FitHolo.mount`, and its mode buttons
+  (`data-sim-mode`) hand it the ship in each mode), `plan.js`
   (build planner), `pi.js` (PI planner), `push.js` (notification
   settings), `home.js` (the home grid: placement, list fitting,
   Customize, the fleet filter, the Briefing pager), `map.js` (the universe map: a canvas drawn from the
@@ -515,7 +518,8 @@ off.
   four cells filled to their figures in the vision scheme's damage
   colours. Full is the headed grid the item page's Defense and the
   fitting workbench's Defense panel show (`FitStatsView.TankView`); a
-  row's `Fig` puts the workbench's `data-fit-fig` hook on its layer.
+  row's or cell's `Fig` puts the workbench's `data-fit-fig` hook on
+  its layer or cell.
   The full grid takes its host's text size. Classes: `.attr-resists` (`--full`), `.attr-res`,
   `.attr-rc.res-<em|th|kin|exp>`, `.attr-rbar` (an SVG bar sized in its viewBox).
 - **`{{template "ui-rolls" .}}`** takes an `itemsheet.RollsView`: a
@@ -651,6 +655,21 @@ and Browse rows, the charge rows, the item sheet and the inspectors.
   (optimal plus falloff, or flight range) and tracking or explosion
   radius. fit.js asks once
   per weapon and fit state (`chargeStats`) and filters as you type.
+
+### Change cues (`data-fit-fig`, `.fit-delta`, `.fit-pulse`)
+
+When an edit in the fitting workbench moves a figure, fit.js shows it
+where the figure stands: a chip with the change (`.fit-delta`, `good` or
+`bad`), a glow on the box that holds it (`.fit-pulse`, in the box's
+`--k` or a resist cell's damage colour), and its bar running from the
+old level to the new. The chip always stands right beside its number.
+The cues never widen or move a box (a resist makes room for its chip
+inside its own cell); reduced motion keeps the chip and a still glow.
+
+A figure joins by carrying `data-fit-fig="<key>"` on its element, with
+the same key in the `figures` list `FitBuildVisual` writes to
+`data-fit-figures`. A figure with a unit also shows in the search row
+previews; one without shows in the stat panel only.
 
 ### Copy buttons
 

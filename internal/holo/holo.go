@@ -4,8 +4,8 @@
 // (T3) ship's configuration included, so the page needs no script to show
 // the still and the renderer gets everything it draws from one attribute.
 //
-// The bake (data/) holds index.json (Index), m/<hash> meshes and
-// s/<hash> stills; a file's name is the first 8 bytes of the SHA-256 of
+// The bake (data/) holds index.json (Index), m/<hash> meshes, s/<hash>
+// stills and r/<hash> rigs; a file's name is the first 8 bytes of the SHA-256 of
 // its content. The baker keeps its own copy of Index, Sub, Hull and the
 // rest pose: a change to them is a change to both, and a rebake.
 //
@@ -33,6 +33,22 @@
 // sharing no edge pushes (b, a, c), (c, b, a) and (a, c, b). New and
 // explicitly numbered vertices enter the vertex FIFO, slot hits do not.
 // A position is centre + q / (2^(bits-1) - 1) * half-size.
+//
+// A rig is ESR1, for a hull that changes shape with its mode (a tactical
+// destroyer): the client's own transitions between its poses. The mesh is
+// stored in one of them; a rig's motions are away from the mesh as stored.
+//
+//	"ESR1"
+//	u8 parts, u8 poses, u8 frames, float32 seconds, float32 reach
+//	u8 part per vertex, in the mesh's order
+//	clips: from pose 0 to 1, 0 to 2, 1 to 0, ...
+//
+// A clip is each part in turn, seven numbers a frame, the frames evenly
+// over its seconds: the part's turn as a quaternion (x y z w) over 32767,
+// then its move in metres over 32767 / reach. The ship's bounds end it,
+// six numbers a frame, min x y z and max x y z, over 32767 / reach too.
+// Each number's frames are the change of their change, zigzag as uint16,
+// low bytes then high.
 package holo
 
 import (
@@ -62,6 +78,7 @@ type Index struct {
 	Cap        int               `json:"cap"`
 	Ships      map[string]string `json:"ships"`      // ship type ID -> hull
 	Subsystems map[string]Sub    `json:"subsystems"` // subsystem type ID -> part
+	Modes      map[string]int    `json:"modes"`      // mode type ID -> pose, an index into Hull.Poses
 	Hulls      map[string]*Hull  `json:"hulls"`
 }
 
@@ -82,6 +99,17 @@ type Hull struct {
 	Tris  int         `json:"t"`            // triangles
 	Next  *[3]float64 `json:"n,omitempty"`  // where the next part attaches, metres
 	Next2 *[2]float64 `json:"n2,omitempty"` // the same, projected, in still units
+
+	// A hull that changes shape with its mode has a rig file (ESR1,
+	// brotli) and its poses; Still, Box and View are the first's.
+	Rig   string `json:"r,omitempty"`
+	Poses []Pose `json:"p,omitempty"`
+}
+
+// Pose is the shape a hull has in one of its modes.
+type Pose struct {
+	Still string     `json:"s"`
+	Box   [6]float64 `json:"b"`
 }
 
 var loadIndex = sync.OnceValue(func() *Index {
@@ -110,6 +138,10 @@ type View struct {
 	Parts []Part
 	Box   [6]float64 // the whole ship, metres
 	Units float64    // still units per metre
+	// Rig is the rig's URL when the ship changes shape with its mode,
+	// and Pose the pose its mode has. Such a ship is a single part.
+	Rig  string
+	Pose int
 	// Static drops the 3D canvas, leaving the line still: the viewer
 	// turned the hologram off. Set per request, never stored.
 	Static bool `json:"-"`
@@ -133,15 +165,17 @@ func Rotate(p [3]float64) [3]float64 {
 	return [3]float64{x, cp*p[1] - sp*z, sp*p[1] + cp*z}
 }
 
-// MeshPath and StillPath are where Handler serves the files.
+// MeshPath, StillPath and RigPath are where Handler serves the files.
 const (
 	MeshPath  = "/holo/m/"
 	StillPath = "/holo/s/"
+	RigPath   = "/holo/r/"
 )
 
-// For returns the hologram of a ship with the given fitted subsystems,
-// or nil when the ship has none (a hull newer than the bake).
-func For(shipTypeID int64, subsystems []int64) *View {
+// For returns the hologram of a ship set up with the given subsystems or
+// mode, or nil when the ship has none (a hull newer than the bake). A ship
+// with modes and none given is in the one it starts in.
+func For(shipTypeID int64, setup ...int64) *View {
 	idx := loadIndex()
 	name, ok := idx.Ships[strconv.FormatInt(shipTypeID, 10)]
 	if !ok {
@@ -149,11 +183,15 @@ func For(shipTypeID int64, subsystems []int64) *View {
 	}
 	v := &View{}
 	fitted := map[int]string{}
-	for _, id := range subsystems {
-		if sub, ok := idx.Subsystems[strconv.FormatInt(id, 10)]; ok && sub.Ship == name {
+	for _, id := range setup {
+		key := strconv.FormatInt(id, 10)
+		if sub, ok := idx.Subsystems[key]; ok && sub.Ship == name {
 			if _, taken := fitted[sub.Slot]; !taken {
 				fitted[sub.Slot] = sub.Hull
 			}
+		}
+		if pose, ok := idx.Modes[key]; ok {
+			v.Pose = pose
 		}
 	}
 	if len(fitted) == 0 {
@@ -162,6 +200,11 @@ func For(shipTypeID int64, subsystems []int64) *View {
 			return nil
 		}
 		v.add(h, [3]float64{}, [2]float64{})
+		if v.Pose < len(h.Poses) {
+			v.Rig = RigPath + h.Rig + ".esr"
+			v.Parts[0].Still = stillURL(h.Poses[v.Pose].Still)
+			v.Box = h.Poses[v.Pose].Box
+		}
 		return v.finish()
 	}
 	// A modular ship is a chain: core, defensive, offensive, propulsion,
@@ -193,8 +236,10 @@ func For(shipTypeID int64, subsystems []int64) *View {
 	return v.finish()
 }
 
+func stillURL(name string) string { return StillPath + name + ".svg#h" }
+
 func (v *View) add(h *Hull, off [3]float64, shift [2]float64) {
-	v.Parts = append(v.Parts, Part{Mesh: MeshPath + h.Mesh + ".esh", Still: StillPath + h.Still + ".svg#h", Offset: off, Shift: shift})
+	v.Parts = append(v.Parts, Part{Mesh: MeshPath + h.Mesh + ".esh", Still: stillURL(h.Still), Offset: off, Shift: shift})
 	box := [6]float64{h.Box[0] + off[0], h.Box[1] + off[1], h.Box[2] + off[2], h.Box[3] + off[0], h.Box[4] + off[1], h.Box[5] + off[2]}
 	if len(v.Parts) == 1 {
 		v.Box, v.Units = box, h.Units
@@ -237,7 +282,8 @@ func (p Part) Translate() string {
 }
 
 // Data is the renderer's input, for a data attribute: each part's mesh and
-// offset, the ship's bounds and the rest pose. fitholo.js mirrors the
+// offset, the ship's bounds and the rest pose, and the rig and pose of a
+// ship that changes shape with its mode. fitholo.js mirrors the
 // shape as its HoloData typedef: change both together.
 func (v *View) Data() string {
 	type part struct {
@@ -248,7 +294,9 @@ func (v *View) Data() string {
 		P []part     `json:"p"`
 		B [6]float64 `json:"b"`
 		R [2]float64 `json:"r"`
-	}{R: [2]float64{RestYaw, RestPitch}}
+		G string     `json:"g,omitempty"`
+		A int        `json:"a,omitempty"`
+	}{R: [2]float64{RestYaw, RestPitch}, G: v.Rig, A: v.Pose}
 	// Millimetres are plenty, and keep sums such as 32.105000000000004
 	// out of the page.
 	mm := func(x float64) float64 { return math.Round(x*1000) / 1000 }
@@ -262,7 +310,10 @@ func (v *View) Data() string {
 	return string(b)
 }
 
-var fileName = regexp.MustCompile(`^/holo/([ms])/([0-9a-f]{16})\.(esh|svg)$`)
+var fileName = regexp.MustCompile(`^/holo/([msr])/([0-9a-f]{16})\.(esh|svg|esr)$`)
+
+// fileKinds are the baked folders' file extensions.
+var fileKinds = map[string]string{"m": "esh", "s": "svg", "r": "esr"}
 
 // Handler serves the baked files. Names are content hashes, so a file
 // never changes under its name and is cached for good. Browsers that take
@@ -270,7 +321,7 @@ var fileName = regexp.MustCompile(`^/holo/([ms])/([0-9a-f]{16})\.(esh|svg)$`)
 func Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		m := fileName.FindStringSubmatch(r.URL.Path)
-		if m == nil || (m[1] == "m") != (m[3] == "esh") {
+		if m == nil || fileKinds[m[1]] != m[3] {
 			http.NotFound(w, r)
 			return
 		}
@@ -284,10 +335,10 @@ func Handler() http.Handler {
 		h.Set("Cache-Control", "public, max-age=31536000, immutable")
 		h.Set("ETag", etag)
 		h.Set("Vary", "Accept-Encoding")
-		if m[1] == "m" {
-			h.Set("Content-Type", "application/octet-stream")
-		} else {
+		if m[1] == "s" {
 			h.Set("Content-Type", "image/svg+xml")
+		} else {
+			h.Set("Content-Type", "application/octet-stream")
 		}
 		if r.Header.Get("If-None-Match") == etag {
 			w.WriteHeader(http.StatusNotModified)

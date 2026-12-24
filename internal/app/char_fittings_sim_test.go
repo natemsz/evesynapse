@@ -572,7 +572,7 @@ func TestFitSimulateModuleStates(t *testing.T) {
 		`data-fit-view="racks"`,
 		`data-fit-view="stats"`,
 		`data-fit-view="radial"`,
-		"<strong>Armor</strong> <small>460 HP ")
+		"<strong>Armor</strong>", `data-fit-fig="armorhp">460 HP<`)
 
 	// Overheated: the overload bonus applies (450 + 12 = 462) and
 	// the slot carries the ember class.
@@ -585,7 +585,7 @@ func TestFitSimulateModuleStates(t *testing.T) {
 		body,
 		`data-tip-state="overheated"`,
 		"st-overheated",
-		"<strong>Armor</strong> <small>462 HP ")
+		"<strong>Armor</strong>", `data-fit-fig="armorhp">462 HP<`)
 
 	// Offline: no PG, no CPU, no effect (armor HP back to 450),
 	// dimmed slot.
@@ -598,7 +598,7 @@ func TestFitSimulateModuleStates(t *testing.T) {
 		body,
 		`data-tip-state="offline"`,
 		"st-offline",
-		"<strong>Armor</strong> <small>450 HP ",
+		"<strong>Armor</strong>", `data-fit-fig="armorhp">450 HP<`,
 		`title="50 MW left"`, `data-fit-fig="pg">0 / 50 MW<`)
 
 	// Online but inactive: PG/CPU counted, effect not applied.
@@ -610,7 +610,7 @@ func TestFitSimulateModuleStates(t *testing.T) {
 	mustContain(t, "/fittings/simulate/ online",
 		body,
 		`data-tip-state="online"`,
-		"<strong>Armor</strong> <small>450 HP ",
+		"<strong>Armor</strong>", `data-fit-fig="armorhp">450 HP<`,
 		`title="40 MW left"`, `data-fit-fig="pg">10 / 50 MW<`)
 }
 

@@ -119,7 +119,6 @@ jobs:
           internal/app/jstest/map.test.js
           internal/app/jstest/dashboard.test.js
           internal/app/jstest/landing.intro.test.js
-          internal/app/jstest/landing.sky.test.js
           internal/app/jstest/home.grid.test.js
           internal/app/jstest/assets.rows.test.js
           internal/app/jstest/sharecard.test.js

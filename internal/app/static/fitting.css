@@ -521,8 +521,8 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 @keyframes fit-aside { 6%, 85% { opacity: 0; } }
 /* In front of a figure set against the right edge. */
 :is(.fit-bar-nums, .fit-count) > .fit-delta { margin: 0 0 0 -0.4em; translate: -100% 0; }
-/* The box that holds a changed figure glows once in its own colour: a
-   quick bloom, a softer echo, and a ring that opens and is gone. */
+/* The box that holds a changed figure glows once in its own colour: it
+   blooms as a ring opens around it, holds, and fades. */
 :is(.fit-kv > div, .fit-bar-row, .attr-res-layer, .attr-rc):has(> .fit-pulse) { position: relative; isolation: isolate; }
 .fit-pulse {
   --glow: var(--k, var(--accent));
@@ -531,7 +531,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
   background: color-mix(in srgb, var(--glow) 12%, transparent);
   box-shadow: 0 0 0.7rem color-mix(in srgb, var(--glow) 32%, transparent);
   pointer-events: none;
-  animation: fit-delta-still 1.8s step-end forwards;
+  animation: fit-delta-still 2.8s step-end forwards;
 }
 :is(.fit-gl, .attr-rc) > .fit-pulse {
   inset: -1px; border-radius: inherit;
@@ -543,7 +543,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 .attr-rc > .fit-pulse { --glow: currentColor; }
 @media (prefers-reduced-motion: no-preference) {
   :is(.fit-gl-stat, .fit-gl-word + *) .fit-delta { animation: fit-delta 3.2s ease-out forwards, fit-share 3.2s ease-out forwards; }
-  .fit-pulse { animation: fit-pulse 1.8s ease-out forwards; }
+  .fit-pulse { animation: fit-pulse 2.8s ease-out forwards; }
   :is(.fit-gl, .attr-rc) > .fit-pulse::after {
     content: ""; position: absolute; inset: -1px; border-radius: inherit;
     border: 1px solid var(--glow);
@@ -551,7 +551,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
   }
 }
 @keyframes fit-share { from, to { max-width: 0; margin-left: 0; padding: 0; } 8%, 90% { max-width: 4.5em; margin-left: 0.25em; padding: 0 0.2em; } }
-@keyframes fit-pulse { from { opacity: 0; } 12% { opacity: 1; } 45% { opacity: 0.35; } 62% { opacity: 0.7; } to { opacity: 0; } }
+@keyframes fit-pulse { from { opacity: 0; } 10%, 35% { opacity: 1; } to { opacity: 0; } }
 @keyframes fit-pulse-ring { from { opacity: 0.9; } to { opacity: 0; scale: 1.08 1.2; } }
 /* Preview chips (a resting search row) are outlined, not filled. */
 .fit-delta.preview { position: static; animation: none; border-style: dashed; border-color: currentColor; background: none; font-size: var(--fs-xs); }

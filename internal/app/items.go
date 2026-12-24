@@ -36,6 +36,7 @@ type itemCategoryRow struct {
 	ID    int64
 	Name  string
 	Types string // formatted count
+	Art   string // the picture that stands for it
 
 	Published      int64  // published types under this category
 	PublishedTypes string // formatted published count
@@ -46,6 +47,7 @@ type itemGroupRow struct {
 	ID    int64
 	Name  string
 	Types string // formatted count
+	Art   string // the picture of one of its items
 
 	Published      int64  // published types in this group
 	PublishedTypes string // formatted published count
@@ -386,7 +388,7 @@ func (app *Application) loadItemCategories(ctx context.Context, view *itemsView)
 	var all, pub int64
 	for _, row := range rows {
 		view.Categories = append(view.Categories, itemCategoryRow{
-			ID: row.CategoryID, Name: row.Name, Types: esi.FormatInt(row.TypeCount),
+			ID: row.CategoryID, Name: row.Name, Types: esi.FormatInt(row.TypeCount), Art: itemCategoryArt(row.CategoryID),
 			Published: row.PublishedCount, PublishedTypes: esi.FormatInt(row.PublishedCount),
 		})
 		all += row.TypeCount
@@ -411,6 +413,57 @@ func (app *Application) loadItemCategories(ctx context.Context, view *itemsView)
 // featuredItemCategories are the categories the browser's top
 // level offers first, by SDE name.
 var featuredItemCategories = []string{"Ship", "Module", "Charge", "Drone", "Implant", "Skill", "Blueprint", "Material", "Commodity", "Planetary Commodities", "Structure", "Deployable"}
+
+// itemCategoryArtTypes is the item whose picture stands for each
+// category, by SDE category. A category that is not here has no item
+// with a picture and shows the placeholder.
+var itemCategoryArtTypes = map[int64]int64{
+	2:    11,    // Celestial: a temperate planet
+	3:    1531,  // Station: Caldari Trading Station
+	4:    34,    // Material: Tritanium
+	5:    44992, // Accessories: PLEX
+	6:    638,   // Ship: Raven
+	7:    2048,  // Module: Damage Control II
+	8:    209,   // Charge: Scourge Heavy Missile
+	9:    691,   // Blueprint: Rifter Blueprint
+	11:   34495, // Entity: Drifter Battleship
+	16:   3300,  // Skill: Gunnery
+	17:   42,    // Commodity: Spiced Wine
+	18:   2456,  // Drone: Hobgoblin II
+	20:   9899,  // Implant: Ocular Filter - Basic
+	22:   33474, // Deployable: Mobile Depot
+	23:   16213, // Starbase: Caldari Control Tower
+	24:   28320, // Reaction: Basic Freedom Program
+	25:   1230,  // Asteroid: Veldspar
+	30:   4238,  // Apparel: Men's 'Esquire' Coat
+	32:   45632, // Subsystem: Loki Core - Augmented Nuclear Reactor
+	34:   30752, // Ancient Relics: Intact Hull Section
+	35:   34201, // Decryptors: Accelerant Decryptor
+	39:   81621, // Infrastructure Upgrades: Advanced Logistics Network
+	40:   32458, // Sovereignty Structures: Sovereignty Hub
+	41:   2524,  // Planetary Industry: Barren Command Center
+	42:   2268,  // Planetary Resources: Aqueous Liquids
+	43:   9832,  // Planetary Commodities: Coolant
+	46:   2233,  // Orbitals: Customs Office
+	63:   28840, // Special Edition Assets: Magic Crystal Ball
+	65:   35834, // Structure: Keepstar
+	66:   35892, // Structure Module: Standup Market Hub I
+	87:   23061, // Fighter: Einherji I
+	2100: 57207, // Expert Systems: Mining Barge Operations
+	2118: 81348, // Personalization: Alignment Sequencer
+	2143: 81143, // Colony Resources: Magmatic Gas
+}
+
+func itemCategoryArt(categoryID int64) string {
+	return itemGroupArt(itemCategoryArtTypes[categoryID], categoryID)
+}
+
+func itemGroupArt(typeID, categoryID int64) string {
+	if typeID == 0 {
+		return contracts.ItemPlaceholderPath
+	}
+	return contracts.TypeCategoryIconURL(typeID, categoryID, 64)
+}
 
 // handleItemsSearch renders the global item search: a name
 // substring over the whole local type table, narrowable to
@@ -535,7 +588,7 @@ func (app *Application) handleItemsCategory(w http.ResponseWriter, r *http.Reque
 		http.Redirect(w, r, "/items/", http.StatusSeeOther)
 		return
 	}
-	view.Category = &itemCategoryRow{ID: cat.CategoryID, Name: cat.Name}
+	view.Category = &itemCategoryRow{ID: cat.CategoryID, Name: cat.Name, Art: itemCategoryArt(cat.CategoryID)}
 	view.PublishedOnly = publishedOnlyParam(r.URL.Query())
 	_ = app.loadItemCategories(ctx, view)
 
@@ -546,7 +599,7 @@ func (app *Application) handleItemsCategory(w http.ResponseWriter, r *http.Reque
 	} else {
 		for _, row := range grows {
 			view.Groups = append(view.Groups, itemGroupRow{
-				ID: row.GroupID, Name: row.Name, Types: esi.FormatInt(row.TypeCount),
+				ID: row.GroupID, Name: row.Name, Types: esi.FormatInt(row.TypeCount), Art: itemGroupArt(row.ArtTypeID, categoryID),
 				Published: row.PublishedCount, PublishedTypes: esi.FormatInt(row.PublishedCount),
 			})
 		}

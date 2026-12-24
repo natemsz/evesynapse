@@ -106,5 +106,5 @@ func TestItemsSearchKeepsCategorisation(t *testing.T) {
 	// published-only box still submits at once.
 	mustContain(t, "/items/?q=tritanium&published=1", body,
 		`name="published" value="1" data-autosubmit checked`,
-		`<select name="category" data-autosubmit>`)
+		`<select class="ib-sel" name="category" aria-label="Category" data-autosubmit>`)
 }

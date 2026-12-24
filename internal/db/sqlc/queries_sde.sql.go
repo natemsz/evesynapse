@@ -2709,7 +2709,8 @@ func (q *Queries) ListSDEGroupNamesByIDs(ctx context.Context, groupIds []int64) 
 
 const listSDEGroupsInCategory = `-- name: ListSDEGroupsInCategory :many
 SELECT g.group_id, g.name, COUNT(t.type_id) AS type_count,
-       COUNT(t.type_id) FILTER (WHERE t.published = 1) AS published_count
+       COUNT(t.type_id) FILTER (WHERE t.published = 1) AS published_count,
+       COALESCE((array_agg(t.type_id ORDER BY t.published DESC, (t.market_group_id > 0) DESC, t.type_id))[1], 0)::bigint AS art_type_id
 FROM sde_groups g
 LEFT JOIN sde_types t ON t.group_id = g.group_id
 WHERE g.category_id = $1
@@ -2722,8 +2723,12 @@ type ListSDEGroupsInCategoryRow struct {
 	Name           string `json:"name"`
 	TypeCount      int64  `json:"type_count"`
 	PublishedCount int64  `json:"published_count"`
+	ArtTypeID      int64  `json:"art_type_id"`
 }
 
+// A category's groups with their counts. art_type_id is the item whose
+// picture stands for the group: a published one the market trades if the
+// group has any, 0 for an empty group.
 func (q *Queries) ListSDEGroupsInCategory(ctx context.Context, categoryID int64) ([]ListSDEGroupsInCategoryRow, error) {
 	rows, err := q.db.Query(ctx, listSDEGroupsInCategory, categoryID)
 	if err != nil {
@@ -2738,6 +2743,7 @@ func (q *Queries) ListSDEGroupsInCategory(ctx context.Context, categoryID int64)
 			&i.Name,
 			&i.TypeCount,
 			&i.PublishedCount,
+			&i.ArtTypeID,
 		); err != nil {
 			return nil, err
 		}

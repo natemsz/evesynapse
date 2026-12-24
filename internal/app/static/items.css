@@ -11,16 +11,20 @@
 .ib-search { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); flex: 1 1 100%; min-width: 0; }
 .ib-search .searchwrap { flex: 1 1 18rem; min-width: 0; position: relative; }
 .ib-search .searchwrap > input { width: 100%; }
-.ib-sel { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; color: var(--muted); }
-.ib-sel select { max-width: 16rem; }
+.ib-sel { min-width: 0; max-width: 16rem; }
+.filter-fields.as-sheet > .ib-sel { width: 100%; max-width: none; margin-bottom: var(--space-2); }
 .l-pane-bar > .ib-filter { display: flex; gap: var(--space-2); flex: 1 1 100%; min-width: 0; }
 .ib-filter > input { flex: 1 1 auto; min-width: 0; }
 .ib-check { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--muted); white-space: nowrap; }
+.l-filterbar.ib-search .ib-check { flex-direction: row; align-items: center; min-height: var(--control-h); }
 
 /* The directory: one row per category, its count at the end. */
 .ib-console .l-panes { --l-dir: 16rem; }
 .ib-dir { display: flex; flex-direction: column; gap: 1px; }
-.ib-dirent { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.l-console .ib-dirent:not([hidden]) {
+  grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: var(--space-2);
+  padding: 0.25rem var(--space-2);
+}
 .ib-dirent[hidden], .ib-card[hidden], .ib-row[hidden] { display: none; }
 .ib-dirname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ib-count { flex: none; color: var(--muted); font-family: var(--font-num); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
@@ -34,16 +38,18 @@
 .ib-crumbs { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--fs-sm); }
 
 /* Cards: a category's groups (and the top level's shortcuts), as
-   many across as fit the pane. */
+   many across as fit the pane: a picture, the name, how many. */
 .ib-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--space-2); }
-.ib-card {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
-  min-height: var(--tap); padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--hairline); border-radius: var(--r-sm);
+.ib-card:not([hidden]) {
+  display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: var(--space-3);
+  padding: var(--space-2);
+  border: 1px solid var(--hairline); border-radius: var(--r-md);
   background: var(--surface-inset); color: var(--text); text-decoration: none;
 }
 .ib-card:hover { border-color: var(--sel-edge); background: var(--row-hover); text-decoration: none; }
-.ib-card-name { min-width: 0; overflow-wrap: anywhere; }
+.ib-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ib-card-name { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.ib-card-sub { display: block; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 
 /* Item rows: picture, name, flags. Two columns once the pane has
    the room, so a 50-item page is half as tall. */
@@ -57,7 +63,7 @@
   border-bottom: 1px solid var(--hairline);
 }
 .ib-row:hover, .ib-uses > li:hover { background: var(--row-hover); }
-.ib-icon { flex: none; width: 32px; height: 32px; border-radius: var(--r-xs); background: rgba(0, 0, 0, 0.3); }
+.ib-icon { flex: none; border-radius: var(--r-sm); background: rgba(0, 0, 0, 0.3); }
 .ib-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .ib-flags { flex: none; display: inline-flex; gap: 0.3rem; }
 .ib-qty { flex: none; color: var(--muted); font-family: var(--font-num); font-size: var(--fs-sm); white-space: nowrap; }

@@ -647,6 +647,13 @@ const BlueprintCategoryID = 9
 // live in.
 const SkinCategoryID = 91
 
+// The SDE categories of ancient relics and of the old reactions, which
+// the image server keeps under names of their own.
+const (
+	RelicCategoryID    = 34
+	ReactionCategoryID = 24
+)
+
 // ItemPlaceholderPath is the app-served picture that stands in
 // for a type the image server has no picture of at all. The
 // assets templates name it as their data-fallback-src, so a
@@ -657,8 +664,8 @@ const ItemPlaceholderPath = "/static/img/item.svg"
 // surfaces that know the type's SDE category but hold no
 // contract line (asset rows, LP store requirements, and the
 // like). The category decides what the image server actually
-// serves: blueprint-category types serve /bp, SKIN-category
-// types serve nothing at all (no /icon, /render, /bp or /bpc),
+// serves: blueprint-category types serve /bp, relics /relic,
+// old reactions /reaction, SKIN-category types serve nothing at all (no /icon, /render, /bp or /bpc),
 // so the app placeholder stands in, and every other type
 // serves /icon. The app stores no skin-to-hull mapping, so a
 // SKIN never borrows its hull's picture. Callers that lead
@@ -668,6 +675,10 @@ func TypeCategoryIconURL(typeID, categoryID int64, size int) string {
 	switch categoryID {
 	case BlueprintCategoryID:
 		return fmt.Sprintf("https://images.evetech.net/types/%d/bp?size=%d", typeID, size)
+	case RelicCategoryID:
+		return fmt.Sprintf("https://images.evetech.net/types/%d/relic?size=%d", typeID, size)
+	case ReactionCategoryID:
+		return fmt.Sprintf("https://images.evetech.net/types/%d/reaction?size=%d", typeID, size)
 	case SkinCategoryID:
 		return ItemPlaceholderPath
 	}

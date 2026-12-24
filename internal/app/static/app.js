@@ -4634,6 +4634,7 @@
       t.classList.remove("is-narrow");
       measure.push({ table: t });
     }
+    if (!measure.length) return;
     // Every read, then every write: one layout pass for the widths the
     // columns have in the box, and one for the widths they ask for.
     measure.forEach(function (m) {

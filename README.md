@@ -30,14 +30,20 @@ The project's main home is on Forgejo at [forge.natems.dev/EveSynapse/evesynapse
 - **No Overhead.** We always take the path that leads to the best results, not the fastest prototype. Experience of the user trumps the ease/speed of development every time.
 
 ## AI Use Disclosure and Policy
-- AI is used in this project purely for security auditing, hardening, and performance improvements, writing tests, certain UI elements such as icons and glyphs (I'm no artist), and to assist with simplifying repetitive tasks. AI is a force multiplier, never a primary un-reviewed author. If you wish to contribute code to the project you must:
 
-1. Understand the code you are submitting. Your name is on it, you are responsible for it.
-2. Reviewed it adequately with your own brain. Mistakes are okay, but give it your best effort.
-3. Never re-make what can be re-used. Familiarize yourself with the existing code-base first.
-4. Keep it consistent. Respect conventions. They are there for a reason. If you think something can be improved and wish to make a large change, please explain why. AI is terrible with this and code submitted this way without explanation will be assumed to be breaking rules 1-3.
+AI tools are used across this project for security auditing, hardening, performance work, testing, UI elements such as icons and glyphs (I'm no artist), and supervised implementation and review under my architecture, conventions, and final sign-off. AI is a force multiplier, never an unreviewed author.
 
-This is a human-built project built for other humans, and a labor of love. 
+If you wish to contribute code to the project, you must:
+
+1. **Understand what you submit.** Your name is on it and you are responsible for it.
+2. **Review it with your own brain.** Mistakes are fine, but give it an honest pass.
+3. **Reuse before rebuilding.** Familiarize yourself with the existing helpers, layout primitives, and codebase first.
+4. **Stay consistent.** Respect project conventions. If you think a larger change or new pattern is warranted, explain why; unexplained deviations will be treated as breaking rules 1 to 3.
+5. **Verify it running, not just compiling.** Test the real behavior and UI changes (not just mocks), and keep diffs tight without defensive bloat or dead fallbacks.
+
+Contributors using AI coding agents must also follow the non-commercial agentic assistance terms in `LICENSE` (keep model training disabled and preserve credit).
+
+This is a human-directed project built for other humans, and a labor of love.
 
 ## Stack
 

@@ -27,7 +27,7 @@ var FitRange = (function () {
       className: "fit-range",
       titleId: "fit-range-title",
       title: "Damage at range",
-      subtitle: "Expected damage per second by distance from your ship"
+      subtitle: "Expected damage per second by distance"
     });
     dlg = pop.dlg;
     picks = el("div", "fit-range-targets");

@@ -149,6 +149,9 @@ const (
 	AttrDuration           = 73
 	AttrReactivationDelay  = 669
 	AttrMaxGroupFitted     = 1544
+	AttrMaxTypeFitted      = 2431
+	AttrRigSize            = 1547
+	AttrMaxRangeCap        = 797
 	AttrMaxTargetRange     = 76
 	AttrStructureDamageAmt = 83
 	AttrArmorDamageAmount  = 84
@@ -210,10 +213,6 @@ const (
 	// named ship groups or types. Siege modules point at group
 	// 485 (Dreadnought) via canFitShipGroup01; bastion at
 	// marauders, triage at carriers, same shape.
-	AttrCanFitShipGroup01 = 1298
-	AttrCanFitShipGroup04 = 1301
-	AttrCanFitShipType1   = 1302
-	AttrCanFitShipType4   = 1305
 	// Subsystems name their one hull in fitsToShipType (1380) and
 	// their slot in subSystemSlot (1366): one subsystem per slot.
 	AttrFitsToShipType = 1380
@@ -262,6 +261,54 @@ const (
 	EffectTurretFitted   = 42
 	EffectRigSlot        = 2663
 	EffectSubsystemSlot  = 3772
+	EffectServiceSlot    = 6306
+	effectUseMissiles    = 101
+)
+
+// Structures: the service slots only their hulls have, what an online
+// service burns an hour and takes to start, the damage a layer takes a
+// second at most, and the hit point multiplier an online service sets
+// (full power).
+const (
+	AttrServiceSlots     = 2056
+	AttrServiceFuel      = 2109
+	AttrServiceStartFuel = 2110
+	AttrShieldDamageCap  = 2034
+	AttrArmorDamageCap   = 2035
+	AttrHullDamageCap    = 2036
+	AttrFullPowerHP      = 2743
+	AttrNoHighSec        = 1970
+	// A structure rig's strength in each kind of space, and the one the
+	// game applies: securityModifier is the value for where it stands.
+	AttrHighSecModifier  = 2355
+	AttrLowSecModifier   = 2356
+	AttrNullSecModifier  = 2357
+	AttrSecurityModifier = 2358
+)
+
+// The space a structure stands in, given as its environment: null
+// security space (wormholes too) unless said otherwise.
+const (
+	EnvLowSec  = 1
+	EnvHighSec = 2
+)
+
+// StructureSkills are the skills that reach a structure: its missiles,
+// doomsday, electronic and engineering systems. Structure modules name no
+// skill they require, so a structure's fit loads these by itself.
+var StructureSkills = []int64{37796, 37797, 37798, 37799}
+
+// IsStructure reports whether a hull is an Upwell structure: they alone
+// have service slots.
+func (snap *Snapshot) IsStructure(typeID int64) bool {
+	return snap.Attrs[typeID][AttrServiceSlots] > 0
+}
+
+// The hull groups and hull types a module may fit, canFitShipGroup01 to 12
+// and canFitShipType1 to 12.
+var (
+	canFitShipGroupAttrs = []int64{1298, 1299, 1300, 1301, 1872, 1879, 1880, 1881, 2065, 2396, 2476, 2477}
+	canFitShipTypeAttrs  = []int64{1302, 1303, 1304, 1305, 1944, 2103, 2463, 2486, 2487, 2488, 2758, 5948}
 )
 
 // Effect categories (dgmEffects): 5 is the overload/heat
@@ -436,6 +483,7 @@ type Snapshot struct {
 	Attrs        map[int64]map[int64]float64 // type -> attribute -> base value
 	Physics      map[int64]Physics
 	Groups       map[int64]int64 // type -> invGroups group ID
+	Categories   map[int64]int64 // type -> invCategories category ID
 	Meta         map[int64]AttrMeta
 	Effects      map[int64]*Effect // every effect; Modifiers may be empty
 	TypeEffects  map[int64][]int64 // type -> effect IDs (sorted)
@@ -626,6 +674,7 @@ func LoadSnapshot(ctx context.Context, q *db.Queries, typeIDs []int64) (*Snapsho
 		Attrs:        make(map[int64]map[int64]float64),
 		Physics:      make(map[int64]Physics),
 		Groups:       make(map[int64]int64),
+		Categories:   make(map[int64]int64),
 		Meta:         make(map[int64]AttrMeta),
 		Effects:      make(map[int64]*Effect),
 		TypeEffects:  make(map[int64][]int64),
@@ -676,6 +725,7 @@ func LoadSnapshot(ctx context.Context, q *db.Queries, typeIDs []int64) (*Snapsho
 		}
 		for _, r := range groupRows {
 			snap.Groups[r.TypeID] = r.GroupID
+			snap.Categories[r.TypeID] = r.CategoryID
 		}
 		effectLinks, err := q.ListSDETypeEffectsByIDs(ctx, fresh)
 		if err != nil {
@@ -775,6 +825,9 @@ func LoadSnapshot(ctx context.Context, q *db.Queries, typeIDs []int64) (*Snapsho
 			if bomb := int64(snap.Attrs[id][AttrFighterBombType]); bomb > 0 && !loadedTypes[bomb] {
 				next = append(next, bomb)
 			}
+			if snap.IsStructure(id) {
+				next = append(next, StructureSkills...)
+			}
 		}
 		for _, eff := range snap.Effects {
 			for _, m := range eff.Modifiers {
@@ -813,6 +866,11 @@ func dedupeSortedIDs(ids []int64) []int64 {
 func AllVSkillLevels(snap *Snapshot, shipTypeID int64, itemTypeIDs []int64) map[int64]int {
 	skills := make(map[int64]bool)
 	queue := append([]int64{shipTypeID}, itemTypeIDs...)
+	if snap.IsStructure(shipTypeID) {
+		for _, id := range StructureSkills {
+			skills[id] = true
+		}
+	}
 	for len(queue) > 0 {
 		typeID := queue[0]
 		queue = queue[1:]
@@ -1097,6 +1155,16 @@ type Result struct {
 	RigSlotsUsed    int
 	RigSlots        int
 
+	// A structure's services: the slots, the fuel blocks its online
+	// ones burn an hour, and what starting them took. FullPower is a
+	// structure with a service online: more shield and armor, and its
+	// armor plating works. All zero on a ship.
+	ServiceSlotsUsed int
+	ServiceSlots     int
+	FuelPerHour      float64
+	FuelToStart      float64
+	FullPower        bool
+
 	DronesFitted       int
 	DronesActive       int
 	DroneBandwidthUsed float64
@@ -1236,10 +1304,18 @@ type Result struct {
 	DoomsdaySeconds float64
 	DoomsdayTicks   int
 	DoomsdayRadius  float64
+	// A structure's Vorton projector arcs to DoomsdayTargets targets.
+	DoomsdayTargets int
 
 	ShieldHP float64
 	ArmorHP  float64
 	HullHP   float64
+
+	// The most damage a layer takes a second, however much is dealt;
+	// 0 for no cap. Only structures have them.
+	ShieldDamageCap float64
+	ArmorDamageCap  float64
+	HullDamageCap   float64
 
 	ShieldEHP EHPProfile
 	ArmorEHP  EHPProfile
@@ -1319,11 +1395,21 @@ type Result struct {
 	// their maxGroupFitted (1544) allows, such as a second
 	// synchronizer rig or damage control.
 	OverGroupLimit []GroupLimit
+	// OverTypeLimit is the same for a single type (maxTypeFitted,
+	// 2431), such as a structure's service module.
+	OverTypeLimit []TypeLimit
 }
 
 // GroupLimit is one module group over its per-ship limit.
 type GroupLimit struct {
 	GroupID int64
+	Allowed int
+	Fitted  int
+}
+
+// TypeLimit is one module type over its per-hull limit.
+type TypeLimit struct {
+	TypeID  int64
 	Allowed int
 	Fitted  int
 }
@@ -1335,7 +1421,23 @@ type Restriction struct {
 	TypeID    int64
 	NeedGroup []int64
 	NeedType  []int64
+	// NeedKind is the kind of hull a module that names none is for,
+	// NeedStructure or NeedShip; NeedRigSize the rig size a rig takes.
+	NeedKind    string
+	NeedRigSize int
 }
+
+// The kinds of hull a Restriction names.
+const (
+	NeedStructure = "structure"
+	NeedShip      = "ship"
+)
+
+// The categories whose modules say which kind of hull they are for.
+const (
+	categoryModule          = 7
+	categoryStructureModule = 66
+)
 
 // entityKind classifies one computation entity.
 type entityKind int
@@ -1598,12 +1700,12 @@ func restrictionFor(snap *Snapshot, shipTypeID, shipGroup, moduleTypeID int64) *
 		return nil
 	}
 	r := &Restriction{TypeID: moduleTypeID}
-	for a := int64(AttrCanFitShipGroup01); a <= int64(AttrCanFitShipGroup04); a++ {
+	for _, a := range canFitShipGroupAttrs {
 		if g := int64(attrs[a]); g > 0 {
 			r.NeedGroup = append(r.NeedGroup, g)
 		}
 	}
-	for a := int64(AttrCanFitShipType1); a <= int64(AttrCanFitShipType4); a++ {
+	for _, a := range canFitShipTypeAttrs {
 		if t := int64(attrs[a]); t > 0 {
 			r.NeedType = append(r.NeedType, t)
 		}
@@ -1611,16 +1713,26 @@ func restrictionFor(snap *Snapshot, shipTypeID, shipGroup, moduleTypeID int64) *
 	if t := int64(attrs[AttrFitsToShipType]); t > 0 {
 		r.NeedType = append(r.NeedType, t)
 	}
-	if len(r.NeedGroup) == 0 && len(r.NeedType) == 0 {
-		return nil
+	named := len(r.NeedGroup) > 0 || len(r.NeedType) > 0
+	if named && !slices.Contains(r.NeedType, shipTypeID) && !slices.Contains(r.NeedGroup, shipGroup) {
+		return r
 	}
-	if slices.Contains(r.NeedType, shipTypeID) {
-		return nil
+	switch structure := snap.IsStructure(shipTypeID); {
+	case structure && snap.Categories[moduleTypeID] == categoryModule:
+		r.NeedKind = NeedShip
+		return r
+	case !structure && snap.Categories[moduleTypeID] == categoryStructureModule:
+		r.NeedKind = NeedStructure
+		return r
 	}
-	if slices.Contains(r.NeedGroup, shipGroup) {
-		return nil
+	if size, hull := attrs[AttrRigSize], snap.Attrs[shipTypeID][AttrRigSize]; size > 0 && hull > 0 && size != hull && snap.HasEffect(moduleTypeID, EffectRigSlot) {
+		r.NeedRigSize = int(size)
+		if snap.Categories[moduleTypeID] == categoryStructureModule {
+			r.NeedKind = NeedStructure
+		}
+		return r
 	}
-	return r
+	return nil
 }
 
 // cycleSeconds is an item's repeat interval in seconds, the basis

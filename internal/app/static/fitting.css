@@ -705,6 +705,7 @@ select.flash { animation: fit-flash 0.7s ease-out; }
   white-space: nowrap;
   touch-action: manipulation;
 }
+.fit-famchips button[hidden] { display: none; }
 .fit-famchips button.on {
   border-color: var(--accent);
   color: var(--text);

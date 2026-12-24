@@ -41,6 +41,10 @@ const (
 	CategoryStructure = 65
 )
 
+// IsHull reports whether a category's types are hulls a fit is built on:
+// ships and structures.
+func IsHull(category int64) bool { return category == CategoryShip || category == CategoryStructure }
+
 // ErrNotFound means the static data has no such type.
 var ErrNotFound = errors.New("itemsheet: unknown type")
 

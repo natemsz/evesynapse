@@ -748,9 +748,11 @@ SELECT effect_id, domain, func, modified_attr, modifying_attr, operation, group_
 WHERE effect_id = ANY(sqlc.arg(effect_ids)::bigint[])
 ORDER BY effect_id, domain, func, modified_attr;
 -- name: ListSDETypeGroupsByIDs :many
-SELECT type_id, group_id FROM sde_types
-WHERE type_id = ANY(sqlc.arg(type_ids)::bigint[])
-ORDER BY type_id;
+SELECT t.type_id, t.group_id, COALESCE(g.category_id, 0)::bigint AS category_id
+FROM sde_types t
+LEFT JOIN sde_groups g ON g.group_id = t.group_id
+WHERE t.type_id = ANY(sqlc.arg(type_ids)::bigint[])
+ORDER BY t.type_id;
 -- name: ListSDETypePhysicsByIDs :many
 SELECT type_id, mass, volume, capacity, portion_size FROM sde_type_physics
 WHERE type_id = ANY(sqlc.arg(type_ids)::bigint[])
@@ -778,7 +780,7 @@ SELECT COUNT(*) FROM sde_type_effects;
 SELECT t.type_id, t.name, COALESCE(g.name, '') AS group_name
 FROM sde_types t
 JOIN sde_groups g ON g.group_id = t.group_id
-WHERE g.category_id = 6 AND t.published = 1
+WHERE g.category_id IN (6, 65) AND t.published = 1
   AND strpos(lower(t.name), lower(@q)) > 0
 ORDER BY CASE WHEN strpos(lower(t.name), lower(@q)) = 1 THEN 0 ELSE 1 END, t.name
 LIMIT @lim::bigint;
@@ -795,6 +797,7 @@ JOIN sde_type_effects te ON te.type_id = t.type_id AND te.effect_id = @effect_id
 LEFT JOIN sde_groups g ON g.group_id = t.group_id
 LEFT JOIN sde_type_attributes meta ON meta.type_id = t.type_id AND meta.attribute_id = 1692
 WHERE t.published = 1 AND t.market_group_id > 0
+  AND (COALESCE(g.category_id, 0) = 66) = @structure::boolean
   AND (@q = '' OR strpos(lower(t.name), lower(@q)) > 0)
   AND (@meta::bigint = 0 OR (@meta::bigint = 1 AND (meta.value IS NULL OR meta.value = 1)) OR (@meta::bigint > 1 AND meta.value = @meta::bigint))
 ORDER BY CASE WHEN strpos(lower(t.name), lower(@q)) = 1 THEN 0 ELSE 1 END, t.name
@@ -811,7 +814,8 @@ WHERE t.published = 1 AND t.market_group_id > 0
 ORDER BY CASE WHEN strpos(lower(t.name), lower(@q)) = 1 THEN 0 ELSE 1 END, t.name
 LIMIT @lim::bigint;
 -- ListFitFighterTypes: fighters a carrier can launch (squadron size,
--- attribute 2215), without the structure-only squadrons (2740-2742).
+-- attribute 2215), or with structure the standup squadrons (2740-2742),
+-- which only a structure launches.
 -- name: ListFitFighterTypes :many
 SELECT t.type_id, t.name, COALESCE(g.name, '') AS group_name
 FROM sde_types t
@@ -819,8 +823,8 @@ JOIN sde_type_attributes a ON a.type_id = t.type_id AND a.attribute_id = 2215 AN
 LEFT JOIN sde_groups g ON g.group_id = t.group_id
 LEFT JOIN sde_type_attributes meta ON meta.type_id = t.type_id AND meta.attribute_id = 1692
 WHERE t.published = 1 AND t.market_group_id > 0
-  AND NOT EXISTS (SELECT 1 FROM sde_type_attributes s
-                  WHERE s.type_id = t.type_id AND s.attribute_id IN (2740, 2741, 2742) AND s.value > 0)
+  AND EXISTS (SELECT 1 FROM sde_type_attributes s
+              WHERE s.type_id = t.type_id AND s.attribute_id IN (2740, 2741, 2742) AND s.value > 0) = @structure::boolean
   AND (@q = '' OR strpos(lower(t.name), lower(@q)) > 0)
   AND (@meta::bigint = 0 OR (@meta::bigint = 1 AND (meta.value IS NULL OR meta.value = 1)) OR (@meta::bigint > 1 AND meta.value = @meta::bigint))
 ORDER BY CASE WHEN strpos(lower(t.name), lower(@q)) = 1 THEN 0 ELSE 1 END, t.name
@@ -1045,7 +1049,7 @@ LIMIT @lim::bigint;
 -- market group, with the meta filter the picker search uses. The
 -- tree 'all' lists every slot, drone and charge family's types in
 -- the group, 'module' the five slot families', and 'drone' takes
--- fighters too.
+-- fighters too. A structure's families and trees start with s-.
 -- name: ListFitBrowseTypes :many
 SELECT b.type_id, b.name, b.family, COALESCE(g.name, '') AS group_name
 FROM fit_browse_types b
@@ -1053,8 +1057,10 @@ JOIN sde_types t ON t.type_id = b.type_id
 LEFT JOIN sde_groups g ON g.group_id = t.group_id
 LEFT JOIN sde_type_attributes meta ON meta.type_id = b.type_id AND meta.attribute_id = 1692
 WHERE (CASE @family::text
-    WHEN 'all' THEN b.family NOT IN ('ship', 'implant')
+    WHEN 'all' THEN b.family IN ('high', 'medium', 'low', 'rig', 'subsystem', 'drone', 'fighter', 'charge')
     WHEN 'module' THEN b.family IN ('high', 'medium', 'low', 'rig', 'subsystem')
+    WHEN 's-all' THEN b.family IN ('s-high', 's-medium', 's-low', 's-rig', 's-service', 's-fighter', 's-charge')
+    WHEN 's-module' THEN b.family IN ('s-high', 's-medium', 's-low', 's-rig', 's-service')
     WHEN 'drone' THEN b.family IN ('drone', 'fighter')
     ELSE b.family = @family::text END)
   AND b.market_group_id = @market_group_id

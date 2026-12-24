@@ -3,7 +3,7 @@
 // fitlock.js). Loaded before them on fitting pages.
 var FitChart = (function () {
   var SVGNS = "http://www.w3.org/2000/svg";
-  var TIME_STEPS = [5, 10, 15, 30, 60, 120, 300, 600];
+  var TIME_STEPS = [5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600, 7200, 21600, 43200, 86400, 259200];
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -25,6 +25,7 @@ var FitChart = (function () {
   function secs(v) {
     v = Math.round(v);
     if (v < 60) return v + "s";
+    if (v >= 7200) return Math.floor(v / 3600) + "h " + Math.floor(v % 3600 / 60) + "m";
     var s = v % 60;
     return Math.floor(v / 60) + "m " + (s < 10 ? "0" : "") + s + "s";
   }
@@ -41,7 +42,7 @@ var FitChart = (function () {
     for (var i = 0; i < TIME_STEPS.length; i++) {
       if (span / 4 <= TIME_STEPS[i]) return TIME_STEPS[i];
     }
-    return 600;
+    return TIME_STEPS[TIME_STEPS.length - 1];
   }
 
   function outside(box, ev) {

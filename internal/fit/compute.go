@@ -50,7 +50,9 @@ func ComputeProjected(snap *Snapshot, shipTypeID int64, items []ItemInput, level
 	f.addSkills()
 	f.addImplants(implants)
 	f.addProjected(projected)
-	if weather := EnvBuffs(snap, env); len(weather) > 0 {
+	if snap.IsStructure(shipTypeID) {
+		f.setSpace(env)
+	} else if weather := EnvBuffs(snap, env); len(weather) > 0 {
 		fleet = append(append([]BuffValue{}, fleet...), weather...)
 	} else {
 		f.addBeacon(env)
@@ -396,8 +398,9 @@ func (f *fitting) addCharges(charges map[int64]int64) {
 			continue
 		}
 		kind := entCharge
-		if f.snap.HasEffect(k.weapon, EffectLauncherFitted) {
-			kind = entMissile
+		if f.snap.HasEffect(k.weapon, EffectLauncherFitted) ||
+			(f.snap.IsStructure(f.shipTypeID) && f.snap.HasEffect(k.weapon, effectUseMissiles)) {
+			kind = entMissile // a structure's guided bombs take its missile bonuses
 		}
 		ent := &entity{
 			key:       fmt.Sprintf("charge:%d:%d", k.weapon, k.charge),
@@ -518,6 +521,23 @@ func EnvBuffs(snap *Snapshot, env int64) []BuffValue {
 	return out
 }
 
+// setSpace gives a structure's rigs the strength they have in the space
+// it stands in.
+func (f *fitting) setSpace(env int64) {
+	attr := int64(AttrNullSecModifier)
+	switch env {
+	case EnvLowSec:
+		attr = AttrLowSecModifier
+	case EnvHighSec:
+		attr = AttrHighSecModifier
+	}
+	for _, e := range f.entities {
+		if v, ok := e.base[attr]; ok {
+			e.base[AttrSecurityModifier] = v
+		}
+	}
+}
+
 // addBeacon adds a system effect beacon as an always-on source: its
 // system effects bind like any source's, on the ship, its modules
 // and charges, and the pilot.
@@ -539,12 +559,14 @@ func (f *fitting) addBeacon(typeID int64) {
 
 // checkShipRestrictions flags the fit errors: modules carrying
 // canFitShipGroup*/canFitShipType*/fitsToShipType may only fly on the
-// named hulls, a group may not be fitted past its maxGroupFitted, and
-// a hull takes one subsystem per subsystem slot.
+// named hulls, a group or a type may not be fitted past its
+// maxGroupFitted or maxTypeFitted, and a hull takes one subsystem per
+// subsystem slot.
 func (f *fitting) checkShipRestrictions() {
 	shipGroup := f.snap.Groups[f.shipTypeID]
 	fitted := map[int64]int{}
 	allowed := map[int64]int{}
+	ofType := map[int64]int{}
 	for _, ent := range f.fitted {
 		if r := restrictionFor(f.snap, f.shipTypeID, shipGroup, ent.typeID); r != nil {
 			f.res.Restricted = append(f.res.Restricted, *r)
@@ -552,6 +574,7 @@ func (f *fitting) checkShipRestrictions() {
 		if ent.kind != entModule && ent.kind != entRig && ent.kind != entSubsystem {
 			continue
 		}
+		ofType[ent.typeID] += maxInt(ent.instances, 1)
 		g := f.snap.Groups[ent.typeID]
 		fitted[g] += maxInt(ent.instances, 1)
 		n := int(f.snap.Attrs[ent.typeID][AttrMaxGroupFitted])
@@ -568,6 +591,12 @@ func (f *fitting) checkShipRestrictions() {
 		}
 	}
 	sort.Slice(f.res.OverGroupLimit, func(i, j int) bool { return f.res.OverGroupLimit[i].GroupID < f.res.OverGroupLimit[j].GroupID })
+	for id, count := range ofType {
+		if n := int(f.snap.Attrs[id][AttrMaxTypeFitted]); n > 0 && count > n {
+			f.res.OverTypeLimit = append(f.res.OverTypeLimit, TypeLimit{TypeID: id, Allowed: n, Fitted: count})
+		}
+	}
+	sort.Slice(f.res.OverTypeLimit, func(i, j int) bool { return f.res.OverTypeLimit[i].TypeID < f.res.OverTypeLimit[j].TypeID })
 }
 
 // skillSelf stands for "the skill carrying the effect" in a
@@ -757,10 +786,21 @@ func (f *fitting) bind(atShip []*entity, source *entity, effectID int64, eff *Ef
 	if m.ModifiedAttr == AttrSkillLevel {
 		return // skill levels are engine inputs
 	}
-	if m.Domain == "structureID" {
+	snap := f.snap
+	switch {
+	case snap.IsStructure(f.shipTypeID):
+		// A gunner brings the structure skills and nothing else: other
+		// skills and implants work on ships. A skill still scales its
+		// own bonus (itemID).
+		if source.kind == entImplant || (source.kind == entSkill && m.Domain != "structureID" && m.Domain != "itemID") {
+			return
+		}
+		if m.Domain == "structureID" {
+			m.Domain = "shipID"
+		}
+	case m.Domain == "structureID":
 		return // structure skills and bonuses never reach a ship
 	}
-	snap := f.snap
 	targets := func(list ...*entity) {
 		for _, t := range list {
 			if t != nil {
@@ -965,6 +1005,8 @@ func (f *fitting) resources() {
 		}
 		res.PowergridUsed += ent.get(snap, AttrPower) * float64(maxInt(ent.instances, 1))
 		res.CPUUsed += ent.get(snap, AttrCPU) * float64(maxInt(ent.instances, 1))
+		res.FuelPerHour += ent.get(snap, AttrServiceFuel) * float64(maxInt(ent.instances, 1))
+		res.FuelToStart += ent.get(snap, AttrServiceStartFuel) * float64(maxInt(ent.instances, 1))
 	}
 	res.PowergridMax = f.shipAttr(AttrPowerOutput)
 	res.CPUMax = f.shipAttr(AttrCPUOutput)
@@ -978,6 +1020,7 @@ func (f *fitting) slotsAndHardpoints() {
 	res.MediumSlots = int(f.shipAttr(AttrMedSlots))
 	res.LowSlots = int(f.shipAttr(AttrLowSlots))
 	res.RigSlots = int(f.shipAttr(AttrRigSlots))
+	res.ServiceSlots = int(f.shipAttr(AttrServiceSlots))
 	res.TurretHardpoints = int(f.shipAttr(AttrTurretSlotsLeft))
 	res.LauncherHardpoints = int(f.shipAttr(AttrLauncherSlotsLeft))
 	// T3 strategic cruisers: the hull has no slots of its own;
@@ -1011,6 +1054,7 @@ func (f *fitting) slotsAndHardpoints() {
 	res.MediumSlots = clampSlots(res.MediumSlots)
 	res.LowSlots = clampSlots(res.LowSlots)
 	res.RigSlots = clampSlots(res.RigSlots)
+	res.ServiceSlots = clampSlots(res.ServiceSlots)
 	for _, ent := range f.fitted {
 		n := maxInt(ent.instances, 1)
 		switch {
@@ -1025,6 +1069,8 @@ func (f *fitting) slotsAndHardpoints() {
 				res.MediumSlotsUsed += n
 			case snap.HasEffect(ent.typeID, EffectLoPower):
 				res.LowSlotsUsed += n
+			case snap.HasEffect(ent.typeID, EffectServiceSlot):
+				res.ServiceSlotsUsed += n
 			}
 			if snap.HasEffect(ent.typeID, EffectTurretFitted) {
 				res.TurretHardpointsUsed += n
@@ -1256,6 +1302,26 @@ func (f *fitting) offense() {
 				ExplosionRadius:   charge.get(snap, attrAoeCloudSize),
 				ExplosionVelocity: charge.get(snap, attrAoeVelocity),
 				DamageReduction:   charge.get(snap, attrAoeDamageReduction)})
+		case snap.HasEffect(ent.typeID, effectPointDefense):
+			// A structure's point defense works like a smartbomb, with
+			// the damage on its flak rounds.
+			if charge == nil {
+				f.note(fmt.Sprintf("point defense type %d has no charge selected; damage not counted", ent.typeID))
+				continue
+			}
+			mult := ent.get(snap, AttrDamageMultiplier)
+			volley := 0.0
+			for _, a := range damageAttrs {
+				volley += charge.get(snap, a) * mult
+			}
+			var dmix DamageMix
+			dmix.add(func(a int64) float64 { return charge.get(snap, a) }, typedDamage, n*mult/cycle)
+			res.DPSByType.Plus(dmix)
+			res.SmartbombVolley += n * volley
+			res.SmartbombDPS += n * volley / cycle
+			res.Weapons = append(res.Weapons, WeaponReach{TypeID: ent.typeID, Kind: ReachSmartbomb, Count: int(n),
+				DPS: n * volley / cycle, Mix: dmix, Range: ent.get(snap, attrEmpFieldRange)})
+			f.weaponFigures(ent, volley, cycle)
 		case snap.Groups[ent.typeID] == groupSmartbomb:
 			// A smartbomb's damage rides on the module itself;
 			// there is no charge and no damage multiplier.
@@ -1413,6 +1479,10 @@ func (f *fitting) tank() {
 	res.ShieldHP = f.shipAttr(AttrShieldCapacity)
 	res.ArmorHP = f.shipAttr(AttrArmorHP)
 	res.HullHP = f.shipAttr(AttrHP)
+	res.ShieldDamageCap = f.shipAttr(AttrShieldDamageCap)
+	res.ArmorDamageCap = f.shipAttr(AttrArmorDamageCap)
+	res.HullDamageCap = f.shipAttr(AttrHullDamageCap)
+	res.FullPower = snap.IsStructure(f.shipTypeID) && f.shipAttr(AttrFullPowerHP) > 1
 	res.ShieldEHP = layerEHP(res.ShieldHP,
 		f.shipAttr(AttrShieldEM), f.shipAttr(AttrShieldThermal), f.shipAttr(AttrShieldKinetic), f.shipAttr(AttrShieldExplosive))
 	res.ArmorEHP = layerEHP(res.ArmorHP,
@@ -1496,13 +1566,16 @@ func (f *fitting) mobilityAndTargeting() {
 	}
 	res.SignatureRadius = f.shipAttr(AttrSignatureRadius)
 	res.MaxTargetRange = f.shipAttr(AttrMaxTargetRange)
+	if limit := f.shipAttr(AttrMaxRangeCap); limit > 0 {
+		res.MaxTargetRange = math.Min(res.MaxTargetRange, limit)
+	}
 	res.ScanResolution = f.shipAttr(AttrScanResolution)
 	res.SensorStrength = math.Max(math.Max(f.shipAttr(AttrScanRadar), f.shipAttr(AttrScanLadar)),
 		math.Max(f.shipAttr(AttrScanMagnetometric), f.shipAttr(AttrScanGravimetric)))
 	// The ship and the pilot each cap how many targets lock; the
-	// lower one holds.
+	// lower one holds. A structure locks as many as it can.
 	res.MaxLockedTargets = f.shipAttr(AttrMaxLockedTargets)
-	if pilot := f.char.get(snap, AttrMaxLockedTargets); pilot > 0 && pilot < res.MaxLockedTargets {
+	if pilot := f.char.get(snap, AttrMaxLockedTargets); pilot > 0 && pilot < res.MaxLockedTargets && !snap.IsStructure(f.shipTypeID) {
 		res.MaxLockedTargets = pilot
 	}
 	res.CargoCapacity = f.shipAttr(AttrCapacity)

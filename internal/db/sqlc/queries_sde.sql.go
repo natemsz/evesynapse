@@ -1366,8 +1366,10 @@ JOIN sde_types t ON t.type_id = b.type_id
 LEFT JOIN sde_groups g ON g.group_id = t.group_id
 LEFT JOIN sde_type_attributes meta ON meta.type_id = b.type_id AND meta.attribute_id = 1692
 WHERE (CASE $1::text
-    WHEN 'all' THEN b.family NOT IN ('ship', 'implant')
+    WHEN 'all' THEN b.family IN ('high', 'medium', 'low', 'rig', 'subsystem', 'drone', 'fighter', 'charge')
     WHEN 'module' THEN b.family IN ('high', 'medium', 'low', 'rig', 'subsystem')
+    WHEN 's-all' THEN b.family IN ('s-high', 's-medium', 's-low', 's-rig', 's-service', 's-fighter', 's-charge')
+    WHEN 's-module' THEN b.family IN ('s-high', 's-medium', 's-low', 's-rig', 's-service')
     WHEN 'drone' THEN b.family IN ('drone', 'fighter')
     ELSE b.family = $1::text END)
   AND b.market_group_id = $2
@@ -1393,7 +1395,7 @@ type ListFitBrowseTypesRow struct {
 // market group, with the meta filter the picker search uses. The
 // tree 'all' lists every slot, drone and charge family's types in
 // the group, 'module' the five slot families', and 'drone' takes
-// fighters too.
+// fighters too. A structure's families and trees start with s-.
 func (q *Queries) ListFitBrowseTypes(ctx context.Context, arg ListFitBrowseTypesParams) ([]ListFitBrowseTypesRow, error) {
 	rows, err := q.db.Query(ctx, listFitBrowseTypes, arg.Family, arg.MarketGroupID, arg.Meta)
 	if err != nil {
@@ -1513,18 +1515,19 @@ JOIN sde_type_attributes a ON a.type_id = t.type_id AND a.attribute_id = 2215 AN
 LEFT JOIN sde_groups g ON g.group_id = t.group_id
 LEFT JOIN sde_type_attributes meta ON meta.type_id = t.type_id AND meta.attribute_id = 1692
 WHERE t.published = 1 AND t.market_group_id > 0
-  AND NOT EXISTS (SELECT 1 FROM sde_type_attributes s
-                  WHERE s.type_id = t.type_id AND s.attribute_id IN (2740, 2741, 2742) AND s.value > 0)
-  AND ($1 = '' OR strpos(lower(t.name), lower($1)) > 0)
-  AND ($2::bigint = 0 OR ($2::bigint = 1 AND (meta.value IS NULL OR meta.value = 1)) OR ($2::bigint > 1 AND meta.value = $2::bigint))
-ORDER BY CASE WHEN strpos(lower(t.name), lower($1)) = 1 THEN 0 ELSE 1 END, t.name
-LIMIT $3::bigint
+  AND EXISTS (SELECT 1 FROM sde_type_attributes s
+              WHERE s.type_id = t.type_id AND s.attribute_id IN (2740, 2741, 2742) AND s.value > 0) = $1::boolean
+  AND ($2 = '' OR strpos(lower(t.name), lower($2)) > 0)
+  AND ($3::bigint = 0 OR ($3::bigint = 1 AND (meta.value IS NULL OR meta.value = 1)) OR ($3::bigint > 1 AND meta.value = $3::bigint))
+ORDER BY CASE WHEN strpos(lower(t.name), lower($2)) = 1 THEN 0 ELSE 1 END, t.name
+LIMIT $4::bigint
 `
 
 type ListFitFighterTypesParams struct {
-	Q    interface{} `json:"q"`
-	Meta int64       `json:"meta"`
-	Lim  int64       `json:"lim"`
+	Structure bool        `json:"structure"`
+	Q         interface{} `json:"q"`
+	Meta      int64       `json:"meta"`
+	Lim       int64       `json:"lim"`
 }
 
 type ListFitFighterTypesRow struct {
@@ -1534,9 +1537,15 @@ type ListFitFighterTypesRow struct {
 }
 
 // ListFitFighterTypes: fighters a carrier can launch (squadron size,
-// attribute 2215), without the structure-only squadrons (2740-2742).
+// attribute 2215), or with structure the standup squadrons (2740-2742),
+// which only a structure launches.
 func (q *Queries) ListFitFighterTypes(ctx context.Context, arg ListFitFighterTypesParams) ([]ListFitFighterTypesRow, error) {
-	rows, err := q.db.Query(ctx, listFitFighterTypes, arg.Q, arg.Meta, arg.Lim)
+	rows, err := q.db.Query(ctx, listFitFighterTypes,
+		arg.Structure,
+		arg.Q,
+		arg.Meta,
+		arg.Lim,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1702,17 +1711,19 @@ JOIN sde_type_effects te ON te.type_id = t.type_id AND te.effect_id = $1
 LEFT JOIN sde_groups g ON g.group_id = t.group_id
 LEFT JOIN sde_type_attributes meta ON meta.type_id = t.type_id AND meta.attribute_id = 1692
 WHERE t.published = 1 AND t.market_group_id > 0
-  AND ($2 = '' OR strpos(lower(t.name), lower($2)) > 0)
-  AND ($3::bigint = 0 OR ($3::bigint = 1 AND (meta.value IS NULL OR meta.value = 1)) OR ($3::bigint > 1 AND meta.value = $3::bigint))
-ORDER BY CASE WHEN strpos(lower(t.name), lower($2)) = 1 THEN 0 ELSE 1 END, t.name
-LIMIT $4::bigint
+  AND (COALESCE(g.category_id, 0) = 66) = $2::boolean
+  AND ($3 = '' OR strpos(lower(t.name), lower($3)) > 0)
+  AND ($4::bigint = 0 OR ($4::bigint = 1 AND (meta.value IS NULL OR meta.value = 1)) OR ($4::bigint > 1 AND meta.value = $4::bigint))
+ORDER BY CASE WHEN strpos(lower(t.name), lower($3)) = 1 THEN 0 ELSE 1 END, t.name
+LIMIT $5::bigint
 `
 
 type ListFitSlotTypesParams struct {
-	EffectID int64       `json:"effect_id"`
-	Q        interface{} `json:"q"`
-	Meta     int64       `json:"meta"`
-	Lim      int64       `json:"lim"`
+	EffectID  int64       `json:"effect_id"`
+	Structure bool        `json:"structure"`
+	Q         interface{} `json:"q"`
+	Meta      int64       `json:"meta"`
+	Lim       int64       `json:"lim"`
 }
 
 type ListFitSlotTypesRow struct {
@@ -1724,6 +1735,7 @@ type ListFitSlotTypesRow struct {
 func (q *Queries) ListFitSlotTypes(ctx context.Context, arg ListFitSlotTypesParams) ([]ListFitSlotTypesRow, error) {
 	rows, err := q.db.Query(ctx, listFitSlotTypes,
 		arg.EffectID,
+		arg.Structure,
 		arg.Q,
 		arg.Meta,
 		arg.Lim,
@@ -3677,14 +3689,17 @@ func (q *Queries) ListSDETypeGroups(ctx context.Context, typeIds []int64) ([]Lis
 }
 
 const listSDETypeGroupsByIDs = `-- name: ListSDETypeGroupsByIDs :many
-SELECT type_id, group_id FROM sde_types
-WHERE type_id = ANY($1::bigint[])
-ORDER BY type_id
+SELECT t.type_id, t.group_id, COALESCE(g.category_id, 0)::bigint AS category_id
+FROM sde_types t
+LEFT JOIN sde_groups g ON g.group_id = t.group_id
+WHERE t.type_id = ANY($1::bigint[])
+ORDER BY t.type_id
 `
 
 type ListSDETypeGroupsByIDsRow struct {
-	TypeID  int64 `json:"type_id"`
-	GroupID int64 `json:"group_id"`
+	TypeID     int64 `json:"type_id"`
+	GroupID    int64 `json:"group_id"`
+	CategoryID int64 `json:"category_id"`
 }
 
 func (q *Queries) ListSDETypeGroupsByIDs(ctx context.Context, typeIds []int64) ([]ListSDETypeGroupsByIDsRow, error) {
@@ -3696,7 +3711,7 @@ func (q *Queries) ListSDETypeGroupsByIDs(ctx context.Context, typeIds []int64) (
 	var items []ListSDETypeGroupsByIDsRow
 	for rows.Next() {
 		var i ListSDETypeGroupsByIDsRow
-		if err := rows.Scan(&i.TypeID, &i.GroupID); err != nil {
+		if err := rows.Scan(&i.TypeID, &i.GroupID, &i.CategoryID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -5007,7 +5022,7 @@ const suggestSDEShips = `-- name: SuggestSDEShips :many
 SELECT t.type_id, t.name, COALESCE(g.name, '') AS group_name
 FROM sde_types t
 JOIN sde_groups g ON g.group_id = t.group_id
-WHERE g.category_id = 6 AND t.published = 1
+WHERE g.category_id IN (6, 65) AND t.published = 1
   AND strpos(lower(t.name), lower($1)) > 0
 ORDER BY CASE WHEN strpos(lower(t.name), lower($1)) = 1 THEN 0 ELSE 1 END, t.name
 LIMIT $2::bigint

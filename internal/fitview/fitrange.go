@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -29,6 +30,10 @@ var fitRangeTargets = []fitRangeTarget{
 	{Key: "cruiser", Label: "Cruiser", Note: "130 m signature, crossing at 250 m/s, 4,700 hit points", Target: &fit.Target{Signature: 130, Velocity: 250, HP: 4700, Heading: 90}},
 	{Key: "battleship", Label: "Battleship", Note: "400 m signature, crossing at 120 m/s, 22,000 hit points", Target: &fit.Target{Signature: 400, Velocity: 120, HP: 22000, Heading: 90}},
 }
+
+// fitRangeCapital joins the presets on a structure, whose heavier
+// missiles are made for capital ships.
+var fitRangeCapital = fitRangeTarget{Key: "capital", Label: "Capital", Note: "11,000 m signature, crossing at 75 m/s, 400,000 hit points", Target: &fit.Target{Signature: 11000, Velocity: 75, HP: 400000, Heading: 90}}
 
 // fitRangeSeries is the most weapon groups the chart draws on their
 // own; the rest fold into one "Other weapons" line.
@@ -116,7 +121,10 @@ func FitRange(res *fit.Result, nameOf func(int64) string) (data *FitRangeData, j
 		return nil, "", ""
 	}
 	data.Targets = fitRangeTargets
-	for _, tg := range fitRangeTargets {
+	if res.ServiceSlots > 0 {
+		data.Targets = append(slices.Clone(fitRangeTargets), fitRangeCapital)
+	}
+	for _, tg := range data.Targets {
 		data.Curves[tg.Key] = fitRangeCurves(data.Km, groups, tg.Target)
 	}
 	b, err := json.Marshal(data)
@@ -185,7 +193,12 @@ func fitRangeBase(res *fit.Result, nameOf func(int64) string, atKm float64) (*Fi
 	}
 	reachKm := math.Max(end*1.02, 5000) / 1000
 	step := fitNiceStep(reachKm / 4)
-	endKm := math.Min(math.Ceil(reachKm/step)*step, 300)
+	limit := 300.0
+	if res.ServiceSlots > 0 {
+		// A structure locks past the ships' limit.
+		limit = math.Max(limit, math.Ceil(res.MaxTargetRange/1000/step)*step)
+	}
+	endKm := math.Min(math.Ceil(reachKm/step)*step, limit)
 
 	// Both sides of every hard edge, so a missile's cut-off draws as
 	// a cliff rather than a slope.

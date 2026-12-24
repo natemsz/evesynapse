@@ -3,17 +3,28 @@
 {{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
 {{define "content"}}
 {{with .BattleList}}
-{{/* Every battle put together from the public killmails, newest first
-     (public_battle_pages.go). A row opens its report. */}}
+{{/* Every battle put together from the public killmails
+     (public_battle_pages.go), newest first until the reader picks
+     another order. A row opens its report. */}}
 <div class="l-page">
 <div class="l-head">
   <p class="l-head-sum">A battle gets its report about half an hour after its last kill.</p>
   <div class="l-head-act">
     {{if not .Scope}}<a class="btn btn-quiet" href="/map/?layer=battles">On the map</a>{{end}}
     {{if .Scope}}<a class="btn btn-quiet" href="{{.Clear}}">All battles</a>{{end}}
-    {{if .Sizes}}<nav class="seg" aria-label="Pilots at least">{{range .Sizes}}<a href="{{.Href}}"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
+    <nav class="seg" aria-label="Pilots at least">{{range .Sizes}}<a href="{{.Href}}"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
   </div>
 </div>
+<form class="l-panel l-focus l-filterbar br-search" method="get" action="/intel/battles/" role="search" data-auto-submit>
+  {{range .Kept}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+  <span class="searchwrap">
+    <input type="text" name="q" id="br-q" value="{{.Missed}}" placeholder="System, region, alliance, corporation or pilot" aria-label="Find battles by place or by who fought" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="br-suggest" aria-autocomplete="list">
+    <ul class="suggest" id="br-suggest" role="listbox" hidden></ul>
+  </span>
+  <select name="sort" aria-label="Sort battles">{{range .Sorts}}<option value="{{.Key}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+  <button class="btn" type="submit">Search</button>
+</form>
+{{with .Missed}}<p class="l-dim" role="status">No system, region, alliance, corporation or pilot matches &ldquo;{{.}}&rdquo;.</p>{{end}}
 {{if .Top}}
 <section class="l-panel" aria-labelledby="br-top-h">
   <div class="l-panel-head"><h2 id="br-top-h">Largest this week</h2><p class="l-dim">By ISK destroyed</p></div>
@@ -21,10 +32,23 @@
 </section>
 {{end}}
 <section class="l-panel" aria-labelledby="br-new-h">
-  <div class="l-panel-head"><h2 id="br-new-h">{{if .Newest}}Newest{{else}}Earlier{{end}}</h2></div>
-  {{if .Rows}}{{template "battle-table" .Rows}}
-  {{else}}<p class="l-dim">No battle yet.</p>{{end}}
-  {{if or .Older (not .Newest)}}<nav class="l-cluster br-more" aria-label="More battles">{{if not .Newest}}<a class="btn btn-quiet" href="{{.Clear}}" data-land-target="br-new-h">Newest</a>{{end}}{{with .Older}}<a class="btn btn-quiet" href="{{.}}" data-land-target="br-new-h">Earlier battles</a>{{end}}</nav>{{end}}
+  <div class="l-panel-head"><h2 id="br-new-h">{{if and .First .Dated}}Earlier{{else}}{{.Order}}{{end}}</h2></div>
+  {{if .Rows}}{{$heads := .Heads}}
+  <div class="tw">
+  <table class="br-list" data-narrow="rows" data-nosort>
+    <thead><tr>
+      {{with index $heads "started"}}<th{{with .Sorted}} aria-sort="{{.}}"{{end}}><a href="{{.Href}}" data-land-target="br-new-h">Started (EVE)</a></th>{{end}}
+      <th data-col="title">System</th><th data-col="extra">Sides</th>
+      {{with index $heads "pilots"}}<th class="num"{{with .Sorted}} aria-sort="{{.}}"{{end}}><a href="{{.Href}}" data-land-target="br-new-h">Pilots</a></th>{{end}}
+      {{with index $heads "kills"}}<th class="num"{{with .Sorted}} aria-sort="{{.}}"{{end}}><a href="{{.Href}}" data-land-target="br-new-h">Ships lost</a></th>{{end}}
+      <th data-col="extra">ISK lost by each side</th>
+      {{with index $heads "value"}}<th class="num" data-col="figure"{{with .Sorted}} aria-sort="{{.}}"{{end}}><a href="{{.Href}}" data-land-target="br-new-h">Destroyed</a></th>{{end}}
+    </tr></thead>
+    {{template "battle-rows" .Rows}}
+  </table>
+  </div>
+  {{else}}<p class="l-dim">No battle {{if .First}}after this{{else}}yet{{end}}.</p>{{end}}
+  {{if or .Older .First}}<nav class="l-cluster br-more" aria-label="More battles">{{with .First}}<a class="btn btn-quiet" href="{{.}}" data-land-target="br-new-h">{{if $.BattleList.Dated}}Newest{{else}}First page{{end}}</a>{{end}}{{with .Older}}<a class="btn btn-quiet" href="{{.}}" data-land-target="br-new-h">{{if $.BattleList.Dated}}Earlier battles{{else}}More battles{{end}}</a>{{end}}</nav>{{end}}
 </section>
 </div>
 {{end}}

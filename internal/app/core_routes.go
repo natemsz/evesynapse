@@ -443,6 +443,7 @@ func (app *Application) mountIntelRoutes(r chi.Router, anonPages func(http.Handl
 	// Battle reports (public_battle_pages.go): built from public
 	// killmails, public to everyone.
 	r.With(anonPages).Get("/intel/battles/", app.handlePublicBattles)
+	r.With(anonPages).Get("/intel/battles/suggest", app.handleBattleSuggest)
 	r.With(anonPages).Get("/intel/battles/{id}/", app.handlePublicBattle)
 	r.Get("/intel/battles/{id}/card.png", app.handlePublicBattleCard)
 	// Fight analysis (battle_pages.go): the account's own, and a

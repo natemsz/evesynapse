@@ -4,7 +4,7 @@ package app
 // The battle report pages, public to everyone (public_battles.go builds
 // what they show):
 //
-//	GET /intel/battles/            the newest battles, and the week's largest
+//	GET /intel/battles/            the battles, by place or by who fought, in any order
 //	GET /intel/battles/{id}/       one battle, one view at a time:
 //	    (no tab)                   who was there, a side to a column
 //	    ?tab=summary               the best kills, the ships lost, the damage
@@ -327,7 +327,7 @@ func (n battleNames) pilot(id int64, size int) brParty {
 }
 
 // loadBattle reads one battle with its report.
-func (app *Application) loadBattle(ctx context.Context, id int64) (db.Battle, *battle.Report, error) {
+func (app *Application) loadBattle(ctx context.Context, id int64) (db.GetBattleRow, *battle.Report, error) {
 	b, err := app.queries.GetBattle(ctx, id)
 	if err != nil {
 		return b, nil, err
@@ -419,7 +419,7 @@ func percent(part, whole float64) float64 {
 	return part / whole * 100
 }
 
-func newBattleView(n battleNames, b db.Battle, r *battle.Report) *battleReportView {
+func newBattleView(n battleNames, b db.GetBattleRow, r *battle.Report) *battleReportView {
 	v := &battleReportView{ID: b.ID, Path: battlePath(b.ID), At: r.Start, Day: r.Start.UTC().Format("2 Jan 2006"),
 		From: r.Start.UTC().Format("15:04"), To: r.End.UTC().Format("15:04"), Length: battleTook(r.End.Sub(r.Start)),
 		Settled: b.Settled, BuiltAt: b.BuiltAt.UTC().Format("15:04"), Pilots: int64(b.Pilots), Lost: int64(len(r.Losses)), Value: iskCompact(b.Value)}
@@ -1173,6 +1173,7 @@ type battleLine struct {
 	Kills    int64
 	Pilots   int64
 	Value    string
+	Worth    float64 // Value as a number
 	Settled  bool
 	Sides    []battleLineSide
 }
@@ -1192,7 +1193,7 @@ func (n battleNames) line(id, system, region int64, start, end time.Time, kills,
 	sec, tier := secRound(sys.Security)
 	l := battleLine{Href: battlePath(id), SystemID: system, System: sys.Name, SecText: sec, SecTier: tier, RegionID: region, Region: n.region(region),
 		At: start, When: start.UTC().Format("2006-01-02 15:04"), Ago: ageText(time.Now(), end), Length: battleTook(end.Sub(start)),
-		Kills: int64(kills), Pilots: int64(pilots), Value: iskCompact(value), Settled: settled}
+		Kills: int64(kills), Pilots: int64(pilots), Value: iskCompact(value), Worth: value, Settled: settled}
 	var brief []battleSideBrief
 	_ = json.Unmarshal(sides, &brief)
 	for i, s := range brief {
@@ -1227,36 +1228,45 @@ func (l battleLine) versus() string {
 	return fmt.Sprintf("%s, %s pilots", l.who(), battleNum(l.Pilots))
 }
 
+func (n battleNames) lines(rows []db.ListBattlesRow) []battleLine {
+	out := make([]battleLine, len(rows))
+	for i, r := range rows {
+		out[i] = n.line(r.ID, r.SystemID, r.RegionID, r.StartedAt, r.EndedAt, r.Kills, r.Pilots, r.Value, r.Settled, r.Sides)
+	}
+	return out
+}
+
+// battleScopes are the killboard scopes that have battles.
+var battleScopes = []string{"system", "region", "character", "corporation", "alliance"}
+
+// battleScope narrows a list of battles to a killboard scope, and says
+// whether the scope is one that has battles.
+func battleScope(p *db.ListBattlesParams, kind string, id int64) bool {
+	switch kind {
+	case "system":
+		p.SystemID = id
+	case "region":
+		p.RegionID = id
+	case "character", "corporation", "alliance":
+		p.Who = id
+	default:
+		return false
+	}
+	return true
+}
+
 // battlesOf lists the newest battles of a killboard scope, or of New Eden
 // for an empty one. A scope with no battles of its own gives none.
 func (app *Application) battlesOf(ctx context.Context, names *killNames, kind string, id int64, most int) []battleLine {
-	n := battleNames{names}
-	var out []battleLine
-	switch kind {
-	case "", "system", "region":
-		p := db.ListRecentBattlesParams{BeforeTime: time.Now().Add(time.Hour), BeforeID: math.MaxInt64, MaxRows: int64(most)}
-		if kind == "system" {
-			p.SystemID = id
-		} else if kind == "region" {
-			p.RegionID = id
-		}
-		rows, err := app.queries.ListRecentBattles(ctx, p)
-		if err != nil {
-			logging.Warnf("battles: list for %s %d: %v", kind, id, err)
-		}
-		for _, r := range rows {
-			out = append(out, n.line(r.ID, r.SystemID, r.RegionID, r.StartedAt, r.EndedAt, r.Kills, r.Pilots, r.Value, r.Settled, r.Sides))
-		}
-	case "character", "corporation", "alliance":
-		rows, err := app.queries.ListEntityBattles(ctx, db.ListEntityBattlesParams{Kind: kind, EntityID: id, MaxKills: 300, MaxRows: int64(most)})
-		if err != nil {
-			logging.Warnf("battles: list for %s %d: %v", kind, id, err)
-		}
-		for _, r := range rows {
-			out = append(out, n.line(r.ID, r.SystemID, r.RegionID, r.StartedAt, r.EndedAt, r.Kills, r.Pilots, r.Value, r.Settled, r.Sides))
-		}
+	p := db.ListBattlesParams{Sort: battleSorts[0].key, MaxRows: int64(most)}
+	if !battleScope(&p, kind, id) && kind != "" {
+		return nil
 	}
-	return out
+	rows, err := app.queries.ListBattles(ctx, p)
+	if err != nil {
+		logging.Warnf("battles: list for %s %d: %v", kind, id, err)
+	}
+	return battleNames{names}.lines(rows)
 }
 
 // battleStripView is a row of battle cards another page shows
@@ -1340,18 +1350,71 @@ func (app *Application) publicBattleLinks(ctx context.Context, kills []int64) ma
 	return out
 }
 
+// battleSort is one order the list can take.
+type battleSort struct {
+	key   string // in the address, and what ListBattles calls it
+	label string
+	col   string // the table's column
+	up    bool   // the smallest first
+}
+
+// battleSorts starts with the order the list opens in. A column's first
+// order here is the one its header asks for first.
+var battleSorts = []battleSort{
+	{"new", "Newest", "started", false},
+	{"old", "Oldest", "started", true},
+	{"isk", "Most ISK destroyed", "value", false},
+	{"isklow", "Least ISK destroyed", "value", true},
+	{"pilots", "Most pilots", "pilots", false},
+	{"pilotslow", "Fewest pilots", "pilots", true},
+	{"losses", "Most ships lost", "kills", false},
+	{"losseslow", "Fewest ships lost", "kills", true},
+}
+
+// after is where the page after this battle starts: what the list is
+// sorted by, and the id that settles a tie.
+func (o battleSort) after(r db.ListBattlesRow) string {
+	by := float64(r.StartedAt.Unix())
+	switch o.col {
+	case "value":
+		by = r.Value
+	case "pilots":
+		by = float64(r.Pilots)
+	case "kills":
+		by = float64(r.Kills)
+	}
+	return strconv.FormatFloat(by, 'f', -1, 64) + "." + strconv.FormatInt(r.ID, 10)
+}
+
 // battleListView is /intel/battles/.
 type battleListView struct {
 	Title  string
 	Scope  string // the place, or who, the list is narrowed to
-	Entity bool   // Scope is a pilot, corporation or alliance: their newest battles, on one page
 	Clear  string
+	Missed string // a search nothing matched
+	Kept   []battleKept
 	Sizes  []brTab
+	Sorts  []battleOrder
+	Heads  map[string]battleHead // by column
+	Order  string
 	Top    []battleLine
 	Rows   []battleLine
 	Older  string
-	Newest bool
+	First  string // the list's first page, "" when this is it
+	Dated  bool   // newest first
 }
+
+// battleKept is a part of the address the search form carries along.
+type battleKept struct{ Name, Value string }
+
+type battleOrder struct {
+	Key, Label string
+	On         bool
+}
+
+// battleHead is a column header that sorts: where it leads, and the order
+// the column is in now, as aria-sort has it.
+type battleHead struct{ Href, Sorted string }
 
 var battleSizes = []struct {
 	pilots int
@@ -1361,82 +1424,117 @@ var battleSizes = []struct {
 // handlePublicBattles is GET /intel/battles/.
 func (app *Application) handlePublicBattles(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	data := app.publicPage(ctx)
 	q := r.URL.Query()
 	names := app.newKillNames(ctx)
-	n := battleNames{names}
-	v := &battleListView{}
-	keep := url.Values{}
-	p := db.ListRecentBattlesParams{BeforeTime: time.Now().Add(time.Hour), BeforeID: math.MaxInt64, MaxRows: battleListRows}
-	if id, _ := strconv.ParseInt(q.Get("system"), 10, 64); id > 0 {
-		p.SystemID, v.Scope = id, names.system(id).Name
-		keep.Set("system", strconv.FormatInt(id, 10))
-	} else if id, _ := strconv.ParseInt(q.Get("region"), 10, 64); id > 0 {
-		p.RegionID, v.Scope = id, names.region(id)
-		keep.Set("region", strconv.FormatInt(id, 10))
-	}
-	for _, kind := range []string{"character", "corporation", "alliance"} {
-		if id, _ := strconv.ParseInt(q.Get(kind), 10, 64); id > 0 && v.Scope == "" {
-			v.Scope, v.Entity = names.scopeName(kind, id), true
-			v.Rows = app.battlesOf(ctx, names, kind, id, battleListRows)
+	v := &battleListView{Title: "Battle Reports", Heads: map[string]battleHead{}}
+	order := battleSorts[0]
+	for _, o := range battleSorts {
+		if o.key == q.Get("sort") {
+			order = o
 		}
 	}
-	href := func(set url.Values) string {
+	p := db.ListBattlesParams{Sort: order.key, MaxRows: battleListRows}
+	keep := url.Values{}
+	if order != battleSorts[0] {
+		keep.Set("sort", order.key)
+	}
+	for _, s := range battleSizes[1:] {
+		if q.Get("pilots") == strconv.Itoa(s.pilots) {
+			p.MinPilots = int64(s.pilots)
+			keep.Set("pilots", q.Get("pilots"))
+		}
+	}
+	// href is the list's address with one part of it changed, or left out
+	// for an empty value.
+	href := func(key, value string) string {
+		set := maps.Clone(keep)
+		set.Set(key, value)
+		if value == "" {
+			set.Del(key)
+		}
 		if len(set) == 0 {
 			return "/intel/battles/"
 		}
 		return "/intel/battles/?" + set.Encode()
 	}
-	size, _ := strconv.Atoi(q.Get("pilots"))
-	for _, s := range battleSizes {
-		set := url.Values{}
-		for k := range keep {
-			set.Set(k, keep.Get(k))
+	v.Clear = href("", "")
+	find := strings.TrimSpace(q.Get("q"))
+	if find != "" {
+		if hits, _ := app.battleSearch(ctx, find, app.userID(ctx)); len(hits) > 0 {
+			http.Redirect(w, r, href(hits[0].Kind, strconv.FormatInt(hits[0].ID, 10)), http.StatusFound)
+			return
 		}
-		if s.pilots > 0 {
-			set.Set("pilots", strconv.Itoa(s.pilots))
+		v.Missed = find
+	}
+	for _, kind := range battleScopes {
+		if id, _ := strconv.ParseInt(q.Get(kind), 10, 64); id > 0 && v.Scope == "" {
+			battleScope(&p, kind, id)
+			v.Scope = names.scopeName(kind, id)
+			v.Title = "Battles in " + v.Scope
+			if p.Who > 0 {
+				v.Title = "Battles with " + v.Scope
+			}
+			v.Kept = append(v.Kept, battleKept{kind, strconv.FormatInt(id, 10)})
+			keep.Set(kind, strconv.FormatInt(id, 10))
 		}
-		on := s.pilots == size
-		if on {
-			p.MinPilots = int64(s.pilots)
-		}
-		v.Sizes = append(v.Sizes, brTab{Label: s.label, Href: href(set), On: on})
+	}
+	// The form sends an empty search along with a new order: answer with
+	// the list's own short address.
+	if find == "" && q.Has("q") {
+		http.Redirect(w, r, href("", ""), http.StatusFound)
+		return
 	}
 	if p.MinPilots > 0 {
-		keep.Set("pilots", strconv.FormatInt(p.MinPilots, 10))
-		clear := url.Values{"pilots": keep["pilots"]}
-		v.Clear = href(clear)
-	} else {
-		v.Clear = "/intel/battles/"
+		v.Kept = append(v.Kept, battleKept{"pilots", keep.Get("pilots")})
 	}
-	v.Newest = true
-	if v.Entity {
-		v.Sizes, v.Clear = nil, "/intel/battles/"
-	} else if at, id, ok := strings.Cut(q.Get("before"), "."); ok {
-		sec, err1 := strconv.ParseInt(at, 10, 64)
-		bid, err2 := strconv.ParseInt(id, 10, 64)
-		if err1 == nil && err2 == nil {
-			// The address holds whole seconds; the id settles a tie.
-			p.BeforeTime, p.BeforeID, v.Newest = time.Unix(sec, 0).UTC(), bid, false
+	for _, s := range battleSizes {
+		pilots := ""
+		if s.pilots > 0 {
+			pilots = strconv.Itoa(s.pilots)
+		}
+		v.Sizes = append(v.Sizes, brTab{Label: s.label, Href: href("pilots", pilots), On: int64(s.pilots) == p.MinPilots})
+	}
+	v.Order, v.Dated = order.label, order == battleSorts[0]
+	for _, o := range battleSorts {
+		v.Sorts = append(v.Sorts, battleOrder{o.key, o.label, o == order})
+		// A header leads to its column's first order, and from there to
+		// the other one.
+		h, seen := v.Heads[o.col]
+		if !seen || h.Sorted == "descending" {
+			key := o.key
+			if o == battleSorts[0] {
+				key = ""
+			}
+			h.Href = href("sort", key)
+		}
+		if o == order {
+			h.Sorted = "descending"
+			if o.up {
+				h.Sorted = "ascending"
+			}
+		}
+		v.Heads[o.col] = h
+	}
+	if before := q.Get("before"); before != "" {
+		dot := max(strings.LastIndexByte(before, '.'), 0)
+		by, err1 := strconv.ParseFloat(before[:dot], 64)
+		id, err2 := strconv.ParseInt(strings.TrimPrefix(before[dot:], "."), 10, 64)
+		if err1 == nil && err2 == nil && id > 0 {
+			p.BeforeKey, p.BeforeID, v.First = by, id, href("", "")
 		}
 	}
-	var rows []db.ListRecentBattlesRow
-	if !v.Entity {
-		var err error
-		if rows, err = app.queries.ListRecentBattles(ctx, p); err != nil {
-			logging.Errorf("battles: list: %v", err)
-			data.Error = "Could not load the battles. Try again in a minute."
-		}
+	data := app.publicPage(ctx)
+	rows, err := app.queries.ListBattles(ctx, p)
+	if err != nil {
+		logging.Errorf("battles: list: %v", err)
+		data.Error = "Could not load the battles. Try again in a minute."
 	}
-	for _, r := range rows {
-		v.Rows = append(v.Rows, n.line(r.ID, r.SystemID, r.RegionID, r.StartedAt, r.EndedAt, r.Kills, r.Pilots, r.Value, r.Settled, r.Sides))
-	}
+	n := battleNames{names}
+	v.Rows = n.lines(rows)
 	if len(rows) == battleListRows {
-		last := rows[len(rows)-1]
-		keep.Set("before", fmt.Sprintf("%d.%d", last.StartedAt.Unix(), last.ID))
-		v.Older = href(keep)
+		v.Older = href("before", order.after(rows[len(rows)-1]))
 	}
-	if v.Newest && v.Scope == "" {
+	if v.First == "" && v.Scope == "" && v.Dated {
 		top, err := app.queries.ListTopBattles(ctx, db.ListTopBattlesParams{Since: time.Now().Add(-7 * 24 * time.Hour), MaxRows: 5})
 		if err != nil {
 			logging.Warnf("battles: the week's largest: %v", err)
@@ -1446,14 +1544,7 @@ func (app *Application) handlePublicBattles(w http.ResponseWriter, r *http.Reque
 		}
 	}
 	data.BattleList = v
-	title := "Battle Reports"
-	if v.Entity {
-		title = "Battles with " + v.Scope
-	} else if v.Scope != "" {
-		title = "Battles in " + v.Scope
-	}
-	v.Title = title
-	data.HeadMeta = app.HeadMeta(module.PageMeta{Title: title, CanonicalPath: "/intel/battles/",
+	data.HeadMeta = app.HeadMeta(module.PageMeta{Title: v.Title, CanonicalPath: "/intel/battles/",
 		Description: "Every battle in New Eden, put together from the public killmails: who fought, what they flew and what it cost."})
 	app.kickNameResolve()
 	app.render(ctx, w, http.StatusOK, "battle_reports.html", data)

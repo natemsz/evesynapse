@@ -206,6 +206,7 @@ func TestBattlePagesOpenSignedOut(t *testing.T) {
 	}
 	for _, page := range []string{
 		"/intel/battles/", "/intel/battles/?system=30000142", "/intel/battles/?region=10000002", "/intel/battles/?alliance=99000001",
+		"/intel/battles/?sort=isk", "/intel/battles/?sort=losseslow&corporation=98000001", "/intel/battles/?sort=pilots&before=9999.1",
 		"/intel/kills/", "/intel/kills/?corporation=98000001", "/intel/kill/1/", "/system/?system=30000142", "/region/?region=10000002", "/map/system.json?system=30000142",
 	} {
 		if rec := get(page); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), report) {

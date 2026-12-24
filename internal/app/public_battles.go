@@ -377,10 +377,10 @@ func storeBattle(ctx context.Context, q *db.Queries, system, region int64, b *bu
 	}
 	if b.id == 0 {
 		b.id, err = q.InsertBattle(ctx, db.InsertBattleParams{SystemID: system, RegionID: region, StartedAt: r.Start, EndedAt: r.End,
-			Kills: int32(len(r.Losses)), Pilots: int32(pilots), Value: value, Settled: b.settled, BuiltAt: now, Sides: sides, Body: body})
+			Kills: int32(len(r.Losses)), Pilots: int32(pilots), Value: value, Settled: b.settled, BuiltAt: now, Sides: sides, Who: whoFought(r), Body: body})
 	} else {
 		err = q.UpdateBattle(ctx, db.UpdateBattleParams{ID: b.id, StartedAt: r.Start, EndedAt: r.End,
-			Kills: int32(len(r.Losses)), Pilots: int32(pilots), Value: value, Settled: b.settled, BuiltAt: now, Sides: sides, Body: body})
+			Kills: int32(len(r.Losses)), Pilots: int32(pilots), Value: value, Settled: b.settled, BuiltAt: now, Sides: sides, Who: whoFought(r), Body: body})
 		if err == nil {
 			err = q.DropBattleKills(ctx, db.DropBattleKillsParams{BattleID: b.id, KillmailIds: b.kills})
 		}
@@ -392,6 +392,20 @@ func storeBattle(ctx context.Context, q *db.Queries, system, region int64, b *bu
 		return fmt.Errorf("store the kills of battle %d: %w", b.id, err)
 	}
 	return nil
+}
+
+// whoFought is every pilot, corporation and alliance of a battle, once.
+func whoFought(r *battle.Report) []int64 {
+	who := make([]int64, 0, 3*len(r.Pilots))
+	for _, p := range r.Pilots {
+		who = append(who, p.Character, p.Corporation, p.Alliance)
+	}
+	slices.Sort(who)
+	who = slices.Compact(who)
+	if len(who) > 0 && who[0] == 0 {
+		who = who[1:]
+	}
+	return who
 }
 
 // The backfill walks the past a day at a time, the newest first, until it

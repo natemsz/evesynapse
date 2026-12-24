@@ -52,14 +52,14 @@ WHERE killmail_id = ANY(sqlc.arg(killmail_ids)::bigint[])
 GROUP BY battle_id ORDER BY count(*) DESC, battle_id;
 
 -- name: InsertBattle :one
-INSERT INTO battles (system_id, region_id, started_at, ended_at, kills, pilots, value, settled, built_at, sides, body)
+INSERT INTO battles (system_id, region_id, started_at, ended_at, kills, pilots, value, settled, built_at, sides, who, body)
 VALUES (sqlc.arg(system_id), sqlc.arg(region_id), sqlc.arg(started_at), sqlc.arg(ended_at), sqlc.arg(kills), sqlc.arg(pilots),
-    sqlc.arg(value), sqlc.arg(settled), sqlc.arg(built_at), sqlc.arg(sides), sqlc.arg(body))
+    sqlc.arg(value), sqlc.arg(settled), sqlc.arg(built_at), sqlc.arg(sides), sqlc.arg(who)::bigint[], sqlc.arg(body))
 RETURNING id;
 
 -- name: UpdateBattle :exec
 UPDATE battles SET started_at = sqlc.arg(started_at), ended_at = sqlc.arg(ended_at), kills = sqlc.arg(kills), pilots = sqlc.arg(pilots),
-    value = sqlc.arg(value), settled = sqlc.arg(settled), built_at = sqlc.arg(built_at), sides = sqlc.arg(sides), body = sqlc.arg(body)
+    value = sqlc.arg(value), settled = sqlc.arg(settled), built_at = sqlc.arg(built_at), sides = sqlc.arg(sides), who = sqlc.arg(who)::bigint[], body = sqlc.arg(body)
 WHERE id = sqlc.arg(id);
 
 -- name: SetBattleKills :exec
@@ -96,7 +96,7 @@ WHERE killmail_time >= sqlc.arg(from_time)::timestamptz AND killmail_time < sqlc
 GROUP BY 1 ORDER BY 1 DESC;
 
 -- name: GetBattle :one
-SELECT * FROM battles WHERE id = sqlc.arg(id)::bigint;
+SELECT id, system_id, region_id, started_at, ended_at, kills, pilots, value, settled, built_at, sides, body FROM battles WHERE id = sqlc.arg(id)::bigint;
 
 -- name: GetBattleMove :one
 SELECT battle_id FROM battle_moves WHERE old_id = sqlc.arg(old_id)::bigint;
@@ -104,14 +104,38 @@ SELECT battle_id FROM battle_moves WHERE old_id = sqlc.arg(old_id)::bigint;
 -- name: ListBattleOfKills :many
 SELECT killmail_id, battle_id FROM battle_kills WHERE killmail_id = ANY(sqlc.arg(killmail_ids)::bigint[]);
 
--- The newest battles, of one system or region or of all.
--- name: ListRecentBattles :many
+-- A page of battles: of one system or region, of everyone or of one
+-- pilot, corporation or alliance, in the order asked for. before_id is
+-- the last battle of the page before, 0 for the first page, and
+-- before_key what that battle was sorted by. Each order and its page
+-- mark match one index, so a page reads only its own rows.
+-- name: ListBattles :many
 SELECT id, system_id, region_id, started_at, ended_at, kills, pilots, value, settled, sides FROM battles
 WHERE (sqlc.arg(system_id)::bigint = 0 OR system_id = sqlc.arg(system_id)::bigint)
   AND (sqlc.arg(region_id)::bigint = 0 OR region_id = sqlc.arg(region_id)::bigint)
-  AND pilots >= sqlc.arg(min_pilots)::bigint
-  AND (started_at, id) < (sqlc.arg(before_time)::timestamptz, sqlc.arg(before_id)::bigint)
-ORDER BY started_at DESC, id DESC
+  AND (sqlc.arg(who)::bigint = 0 OR who @> ARRAY[sqlc.arg(who)::bigint])
+  AND (sqlc.arg(min_pilots)::bigint = 0 OR pilots >= sqlc.arg(min_pilots)::bigint)
+  AND (sqlc.arg(before_id)::bigint = 0 OR CASE sqlc.arg(sort)::text
+    WHEN 'old' THEN (started_at, id) > (to_timestamp(sqlc.arg(before_key)::double precision), sqlc.arg(before_id)::bigint)
+    WHEN 'isk' THEN (value, id) < (sqlc.arg(before_key)::double precision, sqlc.arg(before_id)::bigint)
+    WHEN 'isklow' THEN (value, id) > (sqlc.arg(before_key)::double precision, sqlc.arg(before_id)::bigint)
+    WHEN 'pilots' THEN (pilots, id) < (sqlc.arg(before_key)::double precision::bigint, sqlc.arg(before_id)::bigint)
+    WHEN 'pilotslow' THEN (pilots, id) > (sqlc.arg(before_key)::double precision::bigint, sqlc.arg(before_id)::bigint)
+    WHEN 'losses' THEN (kills, id) < (sqlc.arg(before_key)::double precision::bigint, sqlc.arg(before_id)::bigint)
+    WHEN 'losseslow' THEN (kills, id) > (sqlc.arg(before_key)::double precision::bigint, sqlc.arg(before_id)::bigint)
+    ELSE (started_at, id) < (to_timestamp(sqlc.arg(before_key)::double precision), sqlc.arg(before_id)::bigint)
+  END)
+ORDER BY
+  CASE WHEN sqlc.arg(sort)::text = 'new' THEN started_at END DESC,
+  CASE WHEN sqlc.arg(sort)::text = 'old' THEN started_at END ASC,
+  CASE WHEN sqlc.arg(sort)::text = 'isk' THEN value END DESC,
+  CASE WHEN sqlc.arg(sort)::text = 'isklow' THEN value END ASC,
+  CASE WHEN sqlc.arg(sort)::text = 'pilots' THEN pilots END DESC,
+  CASE WHEN sqlc.arg(sort)::text = 'pilotslow' THEN pilots END ASC,
+  CASE WHEN sqlc.arg(sort)::text = 'losses' THEN kills END DESC,
+  CASE WHEN sqlc.arg(sort)::text = 'losseslow' THEN kills END ASC,
+  CASE WHEN sqlc.arg(sort)::text IN ('old', 'isklow', 'pilotslow', 'losseslow') THEN id END ASC,
+  CASE WHEN sqlc.arg(sort)::text NOT IN ('old', 'isklow', 'pilotslow', 'losseslow') THEN id END DESC
 LIMIT sqlc.arg(max_rows)::bigint;
 
 -- The battles that cost the most since a time.
@@ -121,20 +145,13 @@ WHERE started_at >= sqlc.arg(since)::timestamptz
 ORDER BY value DESC, id DESC
 LIMIT sqlc.arg(max_rows)::bigint;
 
--- The newest battles a pilot, corporation or alliance has a kill or a
--- loss in, read off its newest kills.
--- name: ListEntityBattles :many
-SELECT b.id, b.system_id, b.region_id, b.started_at, b.ended_at, b.kills, b.pilots, b.value, b.settled, b.sides
-FROM battles b
-WHERE b.id IN (
-    SELECT bk.battle_id FROM (
-        SELECT f.killmail_id FROM kill_entity_feed f
-        WHERE f.kind = sqlc.arg(kind)::text AND f.entity_id = sqlc.arg(entity_id)::bigint
-        ORDER BY f.killmail_time DESC, f.killmail_id DESC LIMIT sqlc.arg(max_kills)::bigint
-    ) newest JOIN battle_kills bk ON bk.killmail_id = newest.killmail_id
-)
-ORDER BY b.started_at DESC, b.id DESC
-LIMIT sqlc.arg(max_rows)::bigint;
+-- How many battles each of these systems, regions, pilots, corporations
+-- and alliances has.
+-- name: CountBattlesOf :many
+SELECT i.id::bigint AS id, (
+    SELECT count(*) FROM battles b WHERE b.system_id = i.id OR b.region_id = i.id OR b.who @> ARRAY[i.id]
+)::bigint AS battles
+FROM unnest(sqlc.arg(ids)::bigint[]) AS i(id);
 
 -- Which of these pilots, corporations and alliances have a text in
 -- their name.

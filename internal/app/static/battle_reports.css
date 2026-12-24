@@ -18,7 +18,12 @@
 .br-split > i { min-width: 2px; background: var(--side); }
 
 /* Lists of battles */
+.br-search > .searchwrap { flex: 1 1 18rem; width: auto; max-width: 32rem; }
 .br-list, .br-roster, .br-losses, .br-dealt, .br-comp { margin-bottom: 0; }
+/* Largest this week is six rows in order: no sort picker over its cards */
+[aria-labelledby="br-top-h"] .cards-sort { display: none; }
+.br-list th > a { color: inherit; }
+.br-list th[aria-sort] { color: var(--gold); }
 .br-list .br-split { min-width: 8rem; }
 .br-sys { display: inline-flex; align-items: center; gap: 0.4rem; }
 .br-list .br-against > span { display: inline-flex; align-items: center; gap: 0.3rem; margin-inline-end: 0.75rem; }
@@ -229,6 +234,8 @@
   .br-side:not(.is-on) { display: none; }
 }
 @container page (max-width: 40rem) {
+  .br-search > .searchwrap { flex-basis: 100%; max-width: none; }
+  .br-search > select { flex: 1 1 0; min-width: 0; }
   .br-nav > *, .br-find { flex: 1 1 100%; min-width: 0; }
   .br-head { grid-template-columns: minmax(0, 1fr) auto; }
   .br-share { grid-area: 1 / 2; align-self: start; }

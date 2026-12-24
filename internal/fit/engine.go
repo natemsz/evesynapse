@@ -152,6 +152,7 @@ const (
 	AttrMaxTypeFitted      = 2431
 	AttrRigSize            = 1547
 	AttrMaxRangeCap        = 797
+	maxRangeCapDefault     = 300000 // meters, the attribute's default value
 	AttrMaxTargetRange     = 76
 	AttrStructureDamageAmt = 83
 	AttrArmorDamageAmount  = 84
@@ -1455,6 +1456,7 @@ const (
 	entImplant
 	entFighter
 	entBeacon // a system-wide effect beacon (wormhole, incursion)
+	entMode   // the mode a tactical destroyer is in
 )
 
 // entity is one thing whose attributes get computed: the ship,
@@ -1523,7 +1525,7 @@ type application struct {
 // stacking-penalty chain for its attribute: multiplicative op
 // (pre or post), non-stackable attribute, fitted module or rig.
 // Two Ballistic Control Systems are the pre-multiply case.
-// Subsystems, like the hull, skills and implants, are exempt.
+// Subsystems and modes, like the hull, skills and implants, are exempt.
 func (app application) penaltySubject(snap *Snapshot) bool {
 	switch app.mod.Operation {
 	case opPreMultiply, opPreDivide, opPostMult, opPostDivide, opPostPercent:

@@ -101,7 +101,8 @@ jobs:
       # File list is explicit, not a glob: node --test only
       # expands globs on Node 21+, and a quoted glob that
       # matches nothing would pass the step with zero tests
-      # run. A missing file fails loudly instead.
+      # run. Node skips a listed file that is missing, so a
+      # renamed test is renamed here too.
       - name: Run the JavaScript tests
         run: >-
           node --test
@@ -110,13 +111,15 @@ jobs:
           internal/app/jstest/plan.firstload.test.js
           internal/app/jstest/pi.test.js
           internal/app/jstest/fit.tip.test.js
-          internal/app/jstest/fit.loadoutpreview.test.js
+          internal/app/jstest/fitlist.preview.test.js
           internal/app/jstest/fit.loadoutdelete.test.js
           internal/app/jstest/fit.phoneviews.test.js
           internal/app/jstest/tabs.more.test.js
           internal/app/jstest/phonebar.test.js
           internal/app/jstest/map.test.js
           internal/app/jstest/dashboard.test.js
+          internal/app/jstest/landing.intro.test.js
+          internal/app/jstest/landing.sky.test.js
           internal/app/jstest/home.grid.test.js
           internal/app/jstest/assets.rows.test.js
           internal/app/jstest/sharecard.test.js

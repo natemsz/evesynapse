@@ -1168,3 +1168,13 @@ WHERE title_id = $1;
 -- The training ranks of some skills.
 -- name: ListSDESkillRanks :many
 SELECT type_id, rank FROM sde_skill_meta WHERE type_id = ANY(sqlc.arg(type_ids)::bigint[]);
+
+-- name: ListShipModes :many
+-- Every mode a ship switches between (group 1306). A mode is named after
+-- its ship: "Confessor Defense Mode".
+SELECT s.type_id AS ship_type_id, m.type_id, m.name, s.name AS ship_name, m.description
+FROM sde_types m
+JOIN sde_types s ON s.name = regexp_replace(m.name, ' [^ ]+ Mode$', '')
+JOIN sde_groups g ON g.group_id = s.group_id AND g.category_id = 6
+WHERE m.group_id = 1306
+ORDER BY s.type_id, m.type_id;

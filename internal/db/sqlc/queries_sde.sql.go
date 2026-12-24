@@ -4252,6 +4252,51 @@ func (q *Queries) ListSearchIndexTypes(ctx context.Context) ([]ListSearchIndexTy
 	return items, nil
 }
 
+const listShipModes = `-- name: ListShipModes :many
+SELECT s.type_id AS ship_type_id, m.type_id, m.name, s.name AS ship_name, m.description
+FROM sde_types m
+JOIN sde_types s ON s.name = regexp_replace(m.name, ' [^ ]+ Mode$', '')
+JOIN sde_groups g ON g.group_id = s.group_id AND g.category_id = 6
+WHERE m.group_id = 1306
+ORDER BY s.type_id, m.type_id
+`
+
+type ListShipModesRow struct {
+	ShipTypeID  int64  `json:"ship_type_id"`
+	TypeID      int64  `json:"type_id"`
+	Name        string `json:"name"`
+	ShipName    string `json:"ship_name"`
+	Description string `json:"description"`
+}
+
+// Every mode a ship switches between (group 1306). A mode is named after
+// its ship: "Confessor Defense Mode".
+func (q *Queries) ListShipModes(ctx context.Context) ([]ListShipModesRow, error) {
+	rows, err := q.db.Query(ctx, listShipModes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListShipModesRow
+	for rows.Next() {
+		var i ListShipModesRow
+		if err := rows.Scan(
+			&i.ShipTypeID,
+			&i.TypeID,
+			&i.Name,
+			&i.ShipName,
+			&i.Description,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTypeDetailWants = `-- name: ListTypeDetailWants :many
 SELECT type_id
 FROM (

@@ -69,6 +69,17 @@ the page sideways. */
 .fit-problems ul { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; margin: 0; padding: 0; }
 .fit-problems li { padding: 0.1rem 0.5rem; border: 1px solid color-mix(in srgb, var(--v-bad, #c62f10) 50%, transparent); border-radius: var(--r-sm); font-size: var(--fs-xs); color: var(--v-bad-ink, #ffb09c); }
 /* Hardpoint tiles under the slot ring. */
+/* The mode picker over the tiles, as wide as they are: a joined switch
+   whose first cell names it. */
+.fit-modes { display: flex; width: min(34rem, 100%); margin: 0.6rem auto 0; }
+.fit-modes > .fit-mode { flex: 1 1 auto; justify-content: center; gap: 0.4rem; }
+.fit-modes > .fit-modes-k { flex: none; font-size: var(--fs-2xs); cursor: default; }
+.fit-modes .fit-g { width: 1.1rem; height: 1.1rem; color: inherit; }
+.fit-modes > .fit-mode:not(.on) > .fit-g { color: var(--gold); }
+@container page (max-width: 26rem) {
+  .fit-modes > * { padding-inline: 0.4rem; letter-spacing: 0.02em; }
+  .fit-modes > .fit-mode { gap: 0.25rem; }
+}
 .fit-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; width: min(34rem, 100%); margin: 0.6rem auto 0; }
 .fit-tile { border: 1px solid var(--hairline); border-radius: var(--r-sm); background: rgba(0, 0, 0, 0.25); padding: 0.35rem 0.5rem; text-align: center; }
 .fit-tile span { display: block; font-size: var(--fs-2xs); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }

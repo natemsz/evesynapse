@@ -351,7 +351,7 @@ func (app *Application) importSDEFrom(ctx context.Context, ov *sdeArchive) error
 	// next pass takes the import's types as they now stand.
 	app.invalidateHistoryFetchable()
 	fit.ResetSkillDogma()
-	fit.ResetBurstData()
+	fit.ResetSDECaches()
 	// The universe map is built from what just landed.
 	if err := app.rebuildUniverseMap(ctx); err != nil {
 		logging.Errorf("map: rebuild after import: %v", err)

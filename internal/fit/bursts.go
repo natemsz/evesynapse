@@ -99,11 +99,15 @@ var (
 	burstCache *BurstData
 )
 
-// ResetBurstData drops the cached burst data; the SDE import calls it.
-func ResetBurstData() {
+// ResetSDECaches drops the burst data and ship modes kept from the static
+// data; the SDE import calls it.
+func ResetSDECaches() {
 	burstMu.Lock()
 	burstCache = nil
 	burstMu.Unlock()
+	shipModeMu.Lock()
+	shipModeCache = nil
+	shipModeMu.Unlock()
 }
 
 // Bursts returns the cached burst data, loading it once.

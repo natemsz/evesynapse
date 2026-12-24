@@ -3,7 +3,7 @@ package app
 // ---------------------------------------------------------------------------
 // The running build's identity: the SHA-256 of the binary
 // itself. The page footer prints its first nine characters,
-// with the full hash in the "view hash" pop-up beside them, so
+// and pressing them shows the full hash, so
 // anyone can check that the build serving them is the build
 // the signed release published: the release's signed manifests
 // (latest-<arch>.json) carry the same SHA-256 for the raw
@@ -29,7 +29,7 @@ type buildIdentity struct {
 }
 
 // hashDisplayLen is how much of the hash the footer line itself
-// prints; the full hash rides in the line's "view hash" pop-up.
+// prints; pressing it shows the full hash.
 const hashDisplayLen = 9
 
 // buildHashShort returns the part of a build hash the footer

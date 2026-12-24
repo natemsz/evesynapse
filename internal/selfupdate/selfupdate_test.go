@@ -288,9 +288,14 @@ func TestParseArchArg(t *testing.T) {
 // host.
 func withPlatform(t *testing.T, platform string) {
 	t.Helper()
-	old := ownReleasePlatform
+	old, oldRead := ownReleasePlatform, readInstalledVersion
+	if platform != old() {
+		// A program for another system is never run here: a Linux
+		// desktop with Wine would open it.
+		readInstalledVersion = func(string) (string, bool) { return "", false }
+	}
 	ownReleasePlatform = func() string { return platform }
-	t.Cleanup(func() { ownReleasePlatform = old })
+	t.Cleanup(func() { ownReleasePlatform, readInstalledVersion = old, oldRead })
 }
 
 func TestPlatformNames(t *testing.T) {

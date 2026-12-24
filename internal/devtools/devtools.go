@@ -22,13 +22,15 @@ import (
 const devAssetsPrefix = "/__dev-cdn"
 
 // Prepare turns off the bot guard, Ranvia included, which otherwise
-// refuses headless browsers such as Playwright. When DEV_ASSETS_DIR
+// refuses headless browsers such as Playwright, and the per-address
+// throttles on the public pages. When DEV_ASSETS_DIR
 // points at a local mirror of the CDN static tree, it also points the
 // app's CDN stylesheet at the dev server's /__dev-cdn/static/ mount so
 // every per-scheme planet and nebula wallpaper can be previewed locally.
 func Prepare(a *app.Application) {
 	app.DisableBotGuard(a)
-	logging.Warnf("dev server: the bot guard is OFF. Never run this binary in production.")
+	app.DisableAnonThrottle(a)
+	logging.Warnf("dev server: the bot guard and the rate limits are OFF. Never run this binary in production.")
 	if dir := strings.TrimSpace(os.Getenv("DEV_ASSETS_DIR")); dir != "" {
 		app.SetDevAssetsBase(devAssetsPrefix)
 		logging.Warnf("DEV_ASSETS_DIR: serving local CDN mirror from %s at %s/static/", dir, devAssetsPrefix)

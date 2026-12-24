@@ -41,6 +41,8 @@ const (
 	pilotReportsWindow = 7 * 24 * time.Hour
 	watchSeenWindow    = 48 * time.Hour
 	maxWatchPerChannel = 500
+	// "Flies with" counts a pilot's newest kills only.
+	pilotCompanionKills = 200
 )
 
 type pilotCount struct {
@@ -231,7 +233,7 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 			}
 		}
 	}
-	if rows, err := app.queries.ListPilotCompanions(ctx, db.ListPilotCompanionsParams{CharacterID: id, Since: since}); err == nil {
+	if rows, err := app.queries.ListPilotCompanions(ctx, db.ListPilotCompanionsParams{CharacterID: id, Since: since, MaxKills: pilotCompanionKills}); err == nil {
 		for _, r := range rows {
 			v.Companions = append(v.Companions, pilotCompanion{ID: r.CharacterID, Name: names.character(r.CharacterID), N: r.N,
 				CorpID: r.CorporationID, CorpName: names.corp(r.CorporationID), AllianceID: r.AllianceID, AllianceName: names.alliance(r.AllianceID)})

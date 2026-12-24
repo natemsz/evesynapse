@@ -542,7 +542,7 @@ func (app *mod) queryAbyssalMarketplace(ctx context.Context, v *abyssalMarketVie
 			DerivedMin:      pq.derivedMin,
 		})
 	} else {
-		total, err = app.queries.CountAbyssalMarketplace(ctx, db.CountAbyssalMarketplaceParams{
+		total, err = app.countAbyssalMarket(ctx, db.CountAbyssalMarketplaceParams{
 			AbFamily:        rc.FilterFamily,
 			AbTypeIds:       abTypeIDs,
 			AbSourceTypeIds: abSourceTypeIDs,

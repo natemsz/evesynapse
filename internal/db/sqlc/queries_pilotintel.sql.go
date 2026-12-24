@@ -357,19 +357,26 @@ func (q *Queries) ListPilotActivitySystems(ctx context.Context, arg ListPilotAct
 }
 
 const listPilotCompanions = `-- name: ListPilotCompanions :many
+WITH mine AS (
+    SELECT a.killmail_id
+    FROM kill_attackers a
+    JOIN kills k ON k.killmail_id = a.killmail_id
+    WHERE a.character_id = $1 AND a.character_id > 0 AND k.public AND NOT k.npc
+      AND k.killmail_time >= $2::timestamptz
+    ORDER BY a.killmail_id DESC
+    LIMIT $3::int
+)
 SELECT o.character_id, MAX(o.corporation_id)::bigint AS corporation_id, MAX(o.alliance_id)::bigint AS alliance_id,
        COUNT(DISTINCT o.killmail_id)::bigint AS n
-FROM kill_attackers a
-JOIN kills k ON k.killmail_id = a.killmail_id
-JOIN kill_attackers o ON o.killmail_id = a.killmail_id AND o.character_id <> a.character_id AND o.character_id > 0
-WHERE a.character_id = $1 AND a.character_id > 0 AND k.public AND NOT k.npc
-  AND k.killmail_time >= $2::timestamptz
+FROM mine
+JOIN kill_attackers o ON o.killmail_id = mine.killmail_id AND o.character_id <> $1 AND o.character_id > 0
 GROUP BY o.character_id ORDER BY n DESC LIMIT 10
 `
 
 type ListPilotCompanionsParams struct {
 	CharacterID int64     `json:"character_id"`
 	Since       time.Time `json:"since"`
+	MaxKills    int32     `json:"max_kills"`
 }
 
 type ListPilotCompanionsRow struct {
@@ -379,9 +386,11 @@ type ListPilotCompanionsRow struct {
 	N             int64 `json:"n"`
 }
 
-// Who the pilot flies with: the pilots on the same kills, most first.
+// Who the pilot flies with: the pilots on the same kills, most first. Only
+// the pilot's newest max_kills kills count, so a pilot with thousands of
+// fleet kills costs no more than any other.
 func (q *Queries) ListPilotCompanions(ctx context.Context, arg ListPilotCompanionsParams) ([]ListPilotCompanionsRow, error) {
-	rows, err := q.db.Query(ctx, listPilotCompanions, arg.CharacterID, arg.Since)
+	rows, err := q.db.Query(ctx, listPilotCompanions, arg.CharacterID, arg.Since, arg.MaxKills)
 	if err != nil {
 		return nil, err
 	}

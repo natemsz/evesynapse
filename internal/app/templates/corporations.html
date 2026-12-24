@@ -64,7 +64,7 @@
         <span class="l-pic"><img src="{{if .TypeID}}{{typeRender .TypeID 128}}{{else}}/static/img/item.svg{{end}}" alt="" width="56" height="56" loading="lazy" data-fallback-src="/static/img/item.svg"></span>
         <div class="co-structure">
           <b>{{structureLink .ID .Name}}</b>
-          <span class="l-sub">{{if .TypeID}}{{itemLink .TypeID .Type}}, {{end}}{{.System}}{{if .Reinforce}}, reinforce time {{.Reinforce}}{{end}}</span>
+          <span class="l-sub">{{if .TypeID}}{{itemLink .TypeID .Type}}, {{end}}{{.System}}{{if .Reinforce}}, reinforce time {{.Reinforce}}{{end}} · <a href="/fittings/?structure={{.ID}}">Open in workbench</a></span>
           {{if .State}}<span class="co-status {{.StateTone}}">{{.State}}</span>{{end}}
           {{if .Services}}<ul class="co-services" aria-label="Services">{{range .Services}}<li{{if ne .State "online"}} class="off"{{end}}>{{.Name}}{{if ne .State "online"}} {{.State}}{{end}}</li>{{end}}</ul>{{end}}
         </div>

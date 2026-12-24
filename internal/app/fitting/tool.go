@@ -18,6 +18,8 @@ import (
 	"evesynapse/internal/fitview"
 	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // fitEditorView is the editor chrome around the workbench.
@@ -670,11 +672,47 @@ func (app *tool) pickRows(r *http.Request, rows []module.SuggestItem) []pickRow 
 // structure, whose pickers list structure modules.
 func (app *tool) structureHull(r *http.Request) bool {
 	id, _ := strconv.ParseInt(r.URL.Query().Get("ship"), 10, 64)
-	if id <= 0 {
-		return false
+	return app.hullCategory(r.Context(), id) == itemsheet.CategoryStructure
+}
+
+// hullCategory is the category of a hull, 0 for any other type.
+func (app *tool) hullCategory(ctx context.Context, typeID int64) int64 {
+	if typeID <= 0 {
+		return 0
 	}
-	cats, err := app.queries.ListSDETypeCategories(r.Context(), []int64{id})
-	return err == nil && len(cats) == 1 && cats[0].CategoryID == itemsheet.CategoryStructure
+	cats, err := app.queries.ListSDETypeCategories(ctx, []int64{typeID})
+	if err != nil || len(cats) != 1 || !itemsheet.IsHull(cats[0].CategoryID) {
+		return 0
+	}
+	return cats[0].CategoryID
+}
+
+// structureFit is a structure as this account may see it: with its
+// modules when one of the account's characters reads its corporation's
+// assets, or else its hull alone, and why. systemID is where it stands.
+func (app *tool) structureFit(ctx context.Context, userID, structureID int64) (doc *fitview.FitDoc, systemID int64, notes []string) {
+	row, err := app.queries.GetCorpStructureFit(ctx, db.GetCorpStructureFitParams{StructureID: structureID, UserID: userID})
+	if err != nil {
+		if !errors.Is(err, pgx.ErrNoRows) {
+			logging.Errorf("fittings: structure %d: %v", structureID, err)
+		}
+		// Not this account's: what its structure page says of it.
+		known, err := app.queries.GetStructureContext(ctx, structureID)
+		if err != nil {
+			return nil, 0, nil
+		}
+		row = db.GetCorpStructureFitRow{TypeID: known.TypeID, SystemID: known.SystemID, Name: app.deps.ResolvedStructureTitle(ctx, structureID)}
+	}
+	if app.hullCategory(ctx, row.TypeID) != itemsheet.CategoryStructure {
+		return nil, 0, nil
+	}
+	fitted := esi.Fitting{Name: row.Name, ShipTypeID: row.TypeID}
+	if row.ItemsJson == "" {
+		notes = append(notes, "Only the hull is loaded. EVE shows a structure's modules only to the directors of its corporation.")
+	} else if err := json.Unmarshal([]byte(row.ItemsJson), &fitted.Items); err != nil {
+		logging.Errorf("fittings: structure %d: %v", structureID, err)
+	}
+	return app.deps.FitBuilder().FitDocFromESI(ctx, fitted), row.SystemID, notes
 }
 
 // browseGroup is one market group row of the Browse tree.
@@ -1420,6 +1458,8 @@ func (app *tool) attachFitEditor(ctx context.Context, r *http.Request, data *Pag
 	doctrineFitID, _ := strconv.ParseInt(q.Get("doctrine"), 10, 64)
 	shipID, _ := strconv.ParseInt(q.Get("ship"), 10, 64)
 	killID, _ := strconv.ParseInt(q.Get("kill"), 10, 64)
+	structureID, _ := strconv.ParseInt(q.Get("structure"), 10, 64)
+	systemID, _ := strconv.ParseInt(q.Get("system"), 10, 64) // where a structure stands
 	switch {
 	case localID > 0 && userID > 0:
 		if row, err := app.queries.GetLocalFitting(ctx, db.GetLocalFittingParams{ID: localID, UserID: userID}); err == nil {
@@ -1461,14 +1501,22 @@ func (app *tool) attachFitEditor(ctx context.Context, r *http.Request, data *Pag
 		// A lost fitting, from its kill page: the same EFT text the
 		// page's Copy fit gives, read as an import would read it.
 		// It opens unsaved; saving makes the visitor's own copy.
-		if eft, ok := app.deps.KillFitEFT(ctx, killID); ok {
+		if eft, lostIn, ok := app.deps.KillFitEFT(ctx, killID); ok {
 			if parsed, notes := app.deps.FitBuilder().ParseEFT(ctx, eft); parsed != nil {
-				doc, editor.Notes = parsed, notes
+				doc, editor.Notes, systemID = parsed, notes, lostIn
 			}
+		}
+	case structureID > 0:
+		// A structure in space, from its page or a structure list.
+		// One nobody here can read is the hull the link names.
+		if stands, in, notes := app.structureFit(ctx, userID, structureID); stands != nil {
+			doc, editor.Notes, systemID = stands, notes, in
+		} else if app.hullCategory(ctx, shipID) != 0 {
+			doc.ShipTypeID = shipID
 		}
 	case shipID > 0:
 		// An empty fit of one hull, from its item page.
-		if cats, err := app.queries.ListSDETypeCategories(ctx, []int64{shipID}); err == nil && len(cats) == 1 && itemsheet.IsHull(cats[0].CategoryID) {
+		if app.hullCategory(ctx, shipID) != 0 {
 			doc.ShipTypeID = shipID
 		}
 	default:
@@ -1485,6 +1533,12 @@ func (app *tool) attachFitEditor(ctx context.Context, r *http.Request, data *Pag
 		}
 	}
 	fitview.SanitizeFitDoc(doc)
+	// The space a structure stands in sets how strong its rigs are.
+	if systemID > 0 && app.hullCategory(ctx, doc.ShipTypeID) == itemsheet.CategoryStructure {
+		if _, tenths, known := app.deps.SystemSecurity(ctx, systemID); known {
+			doc.Env = fitview.StructureSpace(tenths)
+		}
+	}
 
 	pilotID := int64(0)
 	pilotLabel := "All V"

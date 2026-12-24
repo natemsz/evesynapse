@@ -614,6 +614,9 @@ type corpAssetsView struct {
 	// is the reader's place (Depth 0).
 	Pick  int64
 	Depth int
+	// Structures names the corporation's own structures by location, the
+	// ones the workbench can open.
+	Structures map[int64]string
 }
 
 func (app *mod) handleCorpAssets(w http.ResponseWriter, r *http.Request) {
@@ -669,9 +672,9 @@ func (app *mod) handleCorpAssets(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	structureTitles := app.deps.CorpStructureNames(ctx, sel.Active.CharacterID)
+	view.Structures = app.deps.CorpStructureNames(ctx, sel.Active.CharacterID)
 
-	view.Locations = app.deps.AssetLocations(ctx, items, structureTitles, overrides)
+	view.Locations = app.deps.AssetLocations(ctx, items, view.Structures, overrides)
 
 	app.deps.Render(ctx, w, http.StatusOK, "corp_assets.html", data)
 }
@@ -682,6 +685,7 @@ func (app *mod) handleCorpAssets(w http.ResponseWriter, r *http.Request) {
 
 // corpStructureRow is one structure line.
 type corpStructureRow struct {
+	ID       int64
 	Name     string
 	LinkID   int64 // structure id when Name is a resolved name (links to its page); 0 for the "#<id>" fallback
 	Type     string
@@ -753,6 +757,7 @@ func (app *mod) handleCorpStructures(w http.ResponseWriter, r *http.Request) {
 	rows := make([]corpStructureRow, 0, len(structures))
 	for _, s := range structures {
 		row := corpStructureRow{
+			ID:     s.StructureID,
 			Name:   s.Name,
 			Type:   app.deps.TypeNameOrID(ctx, s.TypeID),
 			TypeID: s.TypeID,

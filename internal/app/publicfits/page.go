@@ -59,6 +59,7 @@ var publicFitSorts = []struct{ Key, Label string }{
 type publicFitFilters struct {
 	Q           string
 	Role        string
+	Kind        string // module.FitKindShip, FitKindStructure or "" for both
 	Hull        string
 	HullQ       string
 	MinStars    float64
@@ -88,6 +89,7 @@ func (app *page) parsePublicFitFilters(ctx context.Context, query url.Values) pu
 	f := publicFitFilters{
 		Q:       strings.TrimSpace(query.Get("q")),
 		Role:    strings.TrimSpace(query.Get("role")),
+		Kind:    module.FitKind(query.Get("kind")),
 		Hull:    strings.TrimSpace(query.Get("hull")),
 		HullQ:   strings.TrimSpace(query.Get("hullq")),
 		Faction: strings.TrimSpace(query.Get("faction")),
@@ -178,7 +180,7 @@ func (app *page) resolveFitModuleType(ctx context.Context, name string) (int64, 
 // filtered total rides every returned row (COUNT(*) OVER()).
 func (f publicFitFilters) listParams(limit int64) db.ListPublicFitsParams {
 	return db.ListPublicFitsParams{
-		Sort: f.Sort, Q: f.Q, Role: f.Role, Hull: f.Hull, Hullq: f.HullQ,
+		Sort: f.Sort, Q: f.Q, Role: f.Role, Kind: f.Kind, Hull: f.Hull, Hullq: f.HullQ,
 		Minstars: f.MinStars, Include: f.Include, Exclude: f.Exclude,
 		Faction: f.Faction, Maxprice: f.MaxPrice, Alpha: f.Alpha, Tag: f.Tag,
 		Sincedays: int32(f.SinceDays),
@@ -216,7 +218,8 @@ func (f publicFitFilters) browser() *module.FitBrowser {
 		Path: module.PublicFitsPath, Q: f.Q, Include: f.IncludeName, Exclude: f.ExcludeName, Sort: f.Sort, Page: f.Page, Per: publicFitsPerPage,
 		Filters: []module.FitFilter{
 			{Key: "role", Title: "Part", Value: f.Role},
-			{Key: "hull", Title: "Ship class", Value: f.Hull},
+			{Key: "kind", Title: module.FitKindTitle, Value: f.Kind, Label: module.FitKindLabel},
+			{Key: "hull", Title: "Hull class", Value: f.Hull},
 			{Key: "stars", Title: "Rating", Value: num(f.MinStars), Label: func(v string) string { return v + " or more" }},
 			{Key: "updated", Title: "Updated", Value: updated, Label: updatedLabel},
 			{Key: "tag", Title: "Tag", Value: f.Tag},
@@ -245,7 +248,7 @@ const (
 func updatedLabel(days string) string { return "Last " + days + " days" }
 
 // filters are the ones the browser offers: pick lists, and the tags as
-// chips. Ship classes and tags are those public fits have, with how many
+// chips. Hull classes and tags are those public fits have, with how many
 // have them.
 func (app *page) filters(ctx context.Context, f publicFitFilters) (selects, chips []module.FilterRow) {
 	choice := func(value, label, chosen string) module.FilterChoice {
@@ -255,15 +258,30 @@ func (app *page) filters(ctx context.Context, f publicFitFilters) (selects, chip
 	for _, role := range app.deps.FleetRoles() {
 		parts.Choices = append(parts.Choices, choice(role, role, f.Role))
 	}
-	classes := module.FilterRow{Key: "hull", Title: "Ship class", Any: "Any"}
+	kinds := module.FilterRow{Key: "kind", Title: module.FitKindTitle, Any: "All"}
+	classes := module.FilterRow{Key: "hull", Title: "Hull class", Any: "Any"}
+	fits := map[string]int{}
 	if hulls, err := app.queries.PublicFitHullFacets(ctx); err != nil {
 		logging.Errorf("public fits: hull facets: %v", err)
 	} else {
 		for _, h := range hulls {
+			kind := module.FitKindShip
+			if h.Structure {
+				kind = module.FitKindStructure
+			}
+			fits[kind] += int(h.Fits)
+			if f.Kind != "" && f.Kind != kind {
+				continue // the classes of the kind picked
+			}
 			c := choice(h.Hull, h.Hull, f.Hull)
 			c.Count, c.Tally = int(h.Fits), true
 			classes.Choices = append(classes.Choices, c)
 		}
+	}
+	for _, kind := range []string{module.FitKindShip, module.FitKindStructure} {
+		c := choice(kind, module.FitKindLabel(kind), f.Kind)
+		c.Count, c.Tally = fits[kind], true
+		kinds.Choices = append(kinds.Choices, c)
 	}
 	rating := module.FilterRow{Key: "stars", Title: "Rating", Any: "Any"}
 	stars := strconv.FormatFloat(f.MinStars, 'f', -1, 64)
@@ -289,7 +307,7 @@ func (app *page) filters(ctx context.Context, f publicFitFilters) (selects, chip
 			tags.Choices = append(tags.Choices, c)
 		}
 	}
-	for _, row := range []module.FilterRow{parts, classes, rating, updated, only} {
+	for _, row := range []module.FilterRow{kinds, parts, classes, rating, updated, only} {
 		if len(row.Choices) > 0 {
 			selects = append(selects, row)
 		}

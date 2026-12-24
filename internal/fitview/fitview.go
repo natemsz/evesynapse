@@ -2398,21 +2398,32 @@ func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID in
 		view.Notes = append(view.Notes,
 			fmt.Sprintf("Only %d %s can be fitted; %d are fitted.", t.Allowed, nameOf(t.TypeID), t.Fitted))
 	}
-	if snap.IsStructure(doc.ShipTypeID) && doc.Env == fit.EnvHighSec {
-		view.Notes = append(view.Notes, fitSecurityNotes(snap, engineItems, nameOf)...)
+	if snap.IsStructure(doc.ShipTypeID) {
+		if doc.Env == fit.EnvHighSec {
+			view.Notes = append(view.Notes, fitSecurityNotes(snap, engineItems, nameOf)...)
+		}
+		if !res.FullPower && res.DPS > 0 {
+			view.Notes = append(view.Notes, "The damage figures assume weapons and fighters still work in low power.")
+		}
 	}
 	return view
 }
 
-// fitSecurityNotes names a structure's fitted modules that stay offline
-// in high security space.
+// fitBarredInHighSec reports whether a structure module stays offline in
+// high security space.
+func fitBarredInHighSec(snap *fit.Snapshot, typeID int64) bool {
+	return snap.Attrs[typeID][fit.AttrNoHighSec] > 0
+}
+
+// fitSecurityNotes names a structure's fitted modules that high security
+// space keeps offline.
 func fitSecurityNotes(snap *fit.Snapshot, items []fit.ItemInput, nameOf func(int64) string) []string {
 	var out []string
 	seen := map[int64]bool{}
 	for _, it := range items {
-		if snap.Attrs[it.TypeID][fit.AttrNoHighSec] > 0 && !seen[it.TypeID] {
+		if fitBarredInHighSec(snap, it.TypeID) && !seen[it.TypeID] {
 			seen[it.TypeID] = true
-			out = append(out, nameOf(it.TypeID)+" can't be used in high security space.")
+			out = append(out, nameOf(it.TypeID)+" can't be used in high security space, so it isn't counted.")
 		}
 	}
 	return out
@@ -2597,6 +2608,13 @@ func (app *Builder) LoadFitRun(ctx context.Context, doc *FitDoc, pilotID, cloneI
 		run.Items = append(run.Items, fitLineEngineItemsAbyssal(snap, it, doc.Charges, run.Abyssal)...)
 	}
 	ApplyFighterTubes(run.Items, snap, doc.FighterTubes)
+	if snap.IsStructure(doc.ShipTypeID) && doc.Env == fit.EnvHighSec {
+		for i := range run.Items {
+			if fitBarredInHighSec(snap, run.Items[i].TypeID) {
+				run.Items[i].State = fit.StateOffline
+			}
+		}
+	}
 	snap.Bursts = bursts
 	run.Bursts = bursts
 	run.Fleet, run.BoostRows = FitFleetBoosts(snap, doc, app.fitAllSkillIDs(ctx, snap))

@@ -42,6 +42,9 @@ func ComputeEnv(snap *Snapshot, shipTypeID int64, items []ItemInput, levels map[
 // fit (fleet effects, friendly and hostile; see projected.go).
 func ComputeProjected(snap *Snapshot, shipTypeID int64, items []ItemInput, levels map[int64]int, charges map[int64]int64, implants []int64, fleet []BuffValue, env int64, projected []ProjectedInput) *Result {
 	f := newFitting(snap, shipTypeID, levels)
+	if snap.IsStructure(shipTypeID) {
+		fleet, projected = nil, nil // other ships' boosts and modules act on ships
+	}
 
 	// What is being computed: the hull, the pilot, and everything
 	// fitted, loaded, trained or plugged in.

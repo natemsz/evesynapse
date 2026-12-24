@@ -1492,7 +1492,7 @@ func (app *Application) DoctrineFitDoc(ctx context.Context, userID, fitID int64)
 	return app.doctrineFitDoc(ctx, userID, fitID)
 }
 
-func (app *Application) KillFitEFT(ctx context.Context, killID int64) (string, bool) {
+func (app *Application) KillFitEFT(ctx context.Context, killID int64) (string, int64, bool) {
 	return app.killFitEFTFor(ctx, killID)
 }
 

@@ -128,49 +128,51 @@ WHERE lf.is_public AND NOT lf.is_draft
         SELECT 1 FROM jsonb_array_elements_text(
             CASE WHEN jsonb_typeof(lf.items_json::jsonb -> 'tags') = 'array' THEN lf.items_json::jsonb -> 'tags' ELSE '[]'::jsonb END) AS t(tag)
         WHERE lower(t.tag) = lower($3::text)))
-  AND ($4::text = '' OR sg.name = $4::text)
-  AND ($5::text = '' OR COALESCE(NULLIF(st.name, ''), tn.name, '') ILIKE '%' || $5::text || '%')
-  AND ($6::float8 <= 0 OR (lf.rating_count > 0 AND lf.rating_sum::float8 / lf.rating_count >= $6::float8))
-  AND ($7::bigint <= 0 OR EXISTS (
-        SELECT 1 FROM jsonb_array_elements(
-            CASE WHEN jsonb_typeof(lf.items_json::jsonb -> 'items') = 'array' THEN lf.items_json::jsonb -> 'items' ELSE '[]'::jsonb END) AS it
-        WHERE (it->>'typeId')::bigint = $7::bigint))
-  AND ($8::bigint <= 0 OR NOT EXISTS (
+  AND ($4::text = '' OR (sg.category_id = 65) = ($4::text = 'structures'))
+  AND ($5::text = '' OR sg.name = $5::text)
+  AND ($6::text = '' OR COALESCE(NULLIF(st.name, ''), tn.name, '') ILIKE '%' || $6::text || '%')
+  AND ($7::float8 <= 0 OR (lf.rating_count > 0 AND lf.rating_sum::float8 / lf.rating_count >= $7::float8))
+  AND ($8::bigint <= 0 OR EXISTS (
         SELECT 1 FROM jsonb_array_elements(
             CASE WHEN jsonb_typeof(lf.items_json::jsonb -> 'items') = 'array' THEN lf.items_json::jsonb -> 'items' ELSE '[]'::jsonb END) AS it
         WHERE (it->>'typeId')::bigint = $8::bigint))
-  AND ($9::text != 'none' OR NOT EXISTS (
+  AND ($9::bigint <= 0 OR NOT EXISTS (
+        SELECT 1 FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(lf.items_json::jsonb -> 'items') = 'array' THEN lf.items_json::jsonb -> 'items' ELSE '[]'::jsonb END) AS it
+        WHERE (it->>'typeId')::bigint = $9::bigint))
+  AND ($10::text != 'none' OR NOT EXISTS (
         SELECT 1 FROM jsonb_array_elements(
             CASE WHEN jsonb_typeof(lf.items_json::jsonb -> 'items') = 'array' THEN lf.items_json::jsonb -> 'items' ELSE '[]'::jsonb END) AS it
         JOIN sde_type_attributes ma ON ma.type_id = (it->>'typeId')::bigint AND ma.attribute_id = 1692 AND ma.value IN (4, 5, 6)))
-  AND ($10::float8 <= 0 OR lf.total_price <= 0 OR lf.total_price <= $10::float8)
-  AND ($11::boolean IS NOT TRUE OR (
+  AND ($11::float8 <= 0 OR lf.total_price <= 0 OR lf.total_price <= $11::float8)
+  AND ($12::boolean IS NOT TRUE OR (
         sg.name IN ('Corvette', 'Frigate', 'Destroyer', 'Cruiser', 'Battlecruiser', 'Battleship', 'Industrial', 'Mining Frigate', 'Shuttle')
         AND NOT EXISTS (
             SELECT 1 FROM jsonb_array_elements(
                 CASE WHEN jsonb_typeof(lf.items_json::jsonb -> 'items') = 'array' THEN lf.items_json::jsonb -> 'items' ELSE '[]'::jsonb END) AS it
             JOIN sde_type_attributes ma ON ma.type_id = (it->>'typeId')::bigint AND ma.attribute_id = 1692 AND ma.value = 2)))
-  AND ($12::text = '' OR EXISTS (
+  AND ($13::text = '' OR EXISTS (
         SELECT 1 FROM jsonb_array_elements_text(
             CASE WHEN jsonb_typeof(lf.items_json::jsonb -> 'tags') = 'array' THEN lf.items_json::jsonb -> 'tags' ELSE '[]'::jsonb END) AS t(tag)
-        WHERE lower(t.tag) = lower($12::text)))
+        WHERE lower(t.tag) = lower($13::text)))
 ORDER BY
-  CASE WHEN $13::text = 'rank' THEN public_fit_rank(lf.rating_sum, lf.rating_count, (SELECT public_fit_mean())) END DESC NULLS LAST,
-  CASE WHEN $13::text = 'views' THEN lf.view_count END DESC NULLS LAST,
-  CASE WHEN $13::text = 'new' THEN lf.updated_at END DESC NULLS LAST,
-  CASE WHEN $13::text = 'old' THEN lf.updated_at END ASC NULLS LAST,
-  CASE WHEN $13::text = 'name' THEN lf.name END ASC NULLS LAST,
-  CASE WHEN $13::text = 'namedesc' THEN lf.name END DESC NULLS LAST,
-  CASE WHEN $13::text = 'pricelo' THEN NULLIF(lf.total_price, 0) END ASC NULLS LAST,
-  CASE WHEN $13::text = 'pricehi' THEN NULLIF(lf.total_price, 0) END DESC NULLS LAST,
+  CASE WHEN $14::text = 'rank' THEN public_fit_rank(lf.rating_sum, lf.rating_count, (SELECT public_fit_mean())) END DESC NULLS LAST,
+  CASE WHEN $14::text = 'views' THEN lf.view_count END DESC NULLS LAST,
+  CASE WHEN $14::text = 'new' THEN lf.updated_at END DESC NULLS LAST,
+  CASE WHEN $14::text = 'old' THEN lf.updated_at END ASC NULLS LAST,
+  CASE WHEN $14::text = 'name' THEN lf.name END ASC NULLS LAST,
+  CASE WHEN $14::text = 'namedesc' THEN lf.name END DESC NULLS LAST,
+  CASE WHEN $14::text = 'pricelo' THEN NULLIF(lf.total_price, 0) END ASC NULLS LAST,
+  CASE WHEN $14::text = 'pricehi' THEN NULLIF(lf.total_price, 0) END DESC NULLS LAST,
   lf.id DESC
-LIMIT $15::bigint OFFSET $14::bigint
+LIMIT $16::bigint OFFSET $15::bigint
 `
 
 type ListPublicFitsParams struct {
 	Sincedays int32   `json:"sincedays"`
 	Q         string  `json:"q"`
 	Role      string  `json:"role"`
+	Kind      string  `json:"kind"`
 	Hull      string  `json:"hull"`
 	Hullq     string  `json:"hullq"`
 	Minstars  float64 `json:"minstars"`
@@ -228,6 +230,7 @@ func (q *Queries) ListPublicFits(ctx context.Context, arg ListPublicFitsParams) 
 		arg.Sincedays,
 		arg.Q,
 		arg.Role,
+		arg.Kind,
 		arg.Hull,
 		arg.Hullq,
 		arg.Minstars,
@@ -461,19 +464,20 @@ func (q *Queries) LockPublicFitForRating(ctx context.Context, id int64) (int64, 
 }
 
 const publicFitHullFacets = `-- name: PublicFitHullFacets :many
-SELECT sg.name::text AS hull, COUNT(*)::bigint AS fits
+SELECT sg.name::text AS hull, (sg.category_id = 65)::boolean AS structure, COUNT(*)::bigint AS fits
 FROM local_fittings lf
 JOIN sde_types st ON st.type_id = lf.ship_type_id
 JOIN sde_groups sg ON sg.group_id = st.group_id
 WHERE lf.is_public AND NOT lf.is_draft
-GROUP BY sg.name
+GROUP BY sg.name, sg.category_id
 ORDER BY COUNT(*) DESC, sg.name
-LIMIT 50
+LIMIT 80
 `
 
 type PublicFitHullFacetsRow struct {
-	Hull string `json:"hull"`
-	Fits int64  `json:"fits"`
+	Hull      string `json:"hull"`
+	Structure bool   `json:"structure"`
+	Fits      int64  `json:"fits"`
 }
 
 func (q *Queries) PublicFitHullFacets(ctx context.Context) ([]PublicFitHullFacetsRow, error) {
@@ -485,7 +489,7 @@ func (q *Queries) PublicFitHullFacets(ctx context.Context) ([]PublicFitHullFacet
 	var items []PublicFitHullFacetsRow
 	for rows.Next() {
 		var i PublicFitHullFacetsRow
-		if err := rows.Scan(&i.Hull, &i.Fits); err != nil {
+		if err := rows.Scan(&i.Hull, &i.Structure, &i.Fits); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

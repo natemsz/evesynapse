@@ -913,6 +913,7 @@ func (app *mod) corpFitBrowser(ctx context.Context, owner standing.Owner, chosen
 			{Key: "doctrine", Title: "Doctrine", Value: query.Get("doctrine"), Most: 12,
 				Of: func(c *module.FitCard) []string { return []string{module.IDString(c.DoctrineID)} }, Label: func(id string) string { return names[id] }},
 			{Key: "category", Title: "Category", Value: strings.TrimSpace(query.Get("category")), Most: 12, Of: func(c *module.FitCard) []string { return []string{c.Category} }},
+			module.FilterFitKind(query.Get("kind")),
 			module.FilterFitHull(query.Get("hull")),
 			module.FilterFitTag(query.Get("tag")),
 		},

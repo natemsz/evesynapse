@@ -55,6 +55,10 @@ type itemShipPic struct {
 	Still  *holo.View
 }
 
+// isHull reports whether a sheet is a ship's or a structure's: a hull
+// with slots, a model and a place in the fitting tool.
+func (v *itemSheetView) isHull() bool { return v != nil && (v.IsShip || v.IsStructure) }
+
 // ResistsView is the sheet's defense layers in the full layout, for
 // the shared ui-resists partial.
 func (v *itemSheetView) ResistsView() itemsheet.ResistsView {
@@ -224,7 +228,7 @@ func (app *Application) buildItemSheetView(ctx context.Context, typeID int64) *i
 		return nil
 	}
 	app.markSheetSkills(ctx, v)
-	if !v.IsShip && !v.IsStructure {
+	if !v.isHull() {
 		v.Variations = app.itemVariations(ctx, typeID)
 	}
 	return v
@@ -256,8 +260,10 @@ func (app *Application) itemSheetViewFromSheet(ctx context.Context, typeID int64
 	}
 	moved := map[int64]bool{}
 
-	if v.IsShip {
+	if v.isHull() {
 		v.WorkbenchURL = "/fittings/?ship=" + strconv.FormatInt(typeID, 10)
+	}
+	if v.IsShip {
 		for _, s := range shipSlotAttrs {
 			if s.id == 0 {
 				var parts []string
@@ -310,7 +316,7 @@ func (app *Application) itemSheetViewFromSheet(ctx context.Context, typeID int64
 		moved[181] = true
 		moved[275] = true
 	}
-	if v.IsShip || v.IsStructure {
+	if v.isHull() {
 		for _, l := range resistLayers {
 			row := itemsheet.ResistRow{Layer: l.layer}
 			if hp, ok := sh.Value(l.hp); ok {
@@ -563,7 +569,7 @@ func (app *Application) handleItemSheetJSON(w http.ResponseWriter, r *http.Reque
 		http.NotFound(w, r)
 		return
 	}
-	if v.IsShip {
+	if v.isHull() {
 		v.ShipPic = &itemShipPic{Render: eveimg.TypeRender(typeID, 256), Still: holo.For(typeID, nil)}
 	}
 	out := itemSheetJSON{ID: sh.TypeID, Name: sh.Name, Group: sh.GroupName, URL: "/items/type/" + strconv.FormatInt(sh.TypeID, 10) + "/", Top: sheetTopRows(v)}
@@ -587,7 +593,7 @@ func (app *Application) handleItemSheetJSON(w http.ResponseWriter, r *http.Reque
 		html += more
 	}
 	out.HTML = html
-	if !v.IsShip {
+	if !v.isHull() {
 		// Hulls are not compared, as on the item page.
 		if has, err := app.queries.HasItemVariations(ctx, typeID); err == nil {
 			out.Compare = has
@@ -902,7 +908,7 @@ func (app *Application) buildItemBasicStatsFromSheet(ctx context.Context, typeID
 		return nil
 	}
 	out := &itemsheet.ItemStatsView{}
-	if v.IsShip {
+	if v.isHull() {
 		out.Slots = v.Slots
 		out.Resists = v.Resists
 		for _, row := range sheetTopRows(v) {

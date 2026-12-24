@@ -202,7 +202,7 @@ func TestItemPageSpecialtySections(t *testing.T) {
 		}
 	}
 
-	// 1. Structure page: slots, defense resists, My Structures link; no ship workbench.
+	// 1. Structure page: slots, defense resists, My Structures and workbench links.
 	code, body := getPage(t, app, cookie, "/items/type/35827/")
 	if code != http.StatusOK {
 		t.Fatalf("structure page: status %d", code)
@@ -210,10 +210,8 @@ func TestItemPageSpecialtySections(t *testing.T) {
 	mustContain(t, "/items/type/35827/", body,
 		"Service slots", "Rig slots", "High slots",
 		"Defense", "22,500,000 HP", "20%",
-		`href="/industry/structures/"`, "Manage in My Structures")
-	if strings.Contains(body, "Open in the workbench") {
-		t.Errorf("structure page must not show ship workbench link")
-	}
+		`href="/industry/structures/"`, "Manage in My Structures",
+		`href="/fittings/?ship=35827"`, "Open in the workbench")
 
 	// 2. Structure service module: Service slot in Fits to.
 	code, body = getPage(t, app, cookie, "/items/type/35878/")

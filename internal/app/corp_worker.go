@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,9 +11,11 @@ import (
 	"strings"
 	"time"
 
+	"evesynapse/internal/app/industryfac"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
+	"evesynapse/internal/reactionplan"
 	json "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
 )
@@ -145,6 +148,7 @@ func (app *Application) refreshCorpSnapshotsFor(ctx context.Context, ch db.Chara
 
 	if rigRefresh {
 		app.storeCorpIndustryRigs(ctx, ch, corpID)
+		app.storeCorpStructureFits(ctx, ch)
 	}
 
 	// Singleton names for the assets we just (or earlier) stored.
@@ -544,112 +548,176 @@ func (app *Application) storeCorpIndustryRigs(ctx context.Context, ch db.Charact
 	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpAssets, &items) {
 		return
 	}
-	type rigPair struct {
-		me int // 0 none, 1 t1, 2 t2
-		te int
-	}
-	byStruct := map[int64]*rigPair{}
-	structKind := map[int64]string{}
+	byStruct := map[int64]industryRigs{}
 	var structs esi.CorpStructures
 	if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structs) {
 		for _, s := range structs {
-			switch s.TypeID {
-			case 35835, 35836:
-				byStruct[s.StructureID] = &rigPair{}
-				structKind[s.StructureID] = "reaction"
-			case 35825, 35826, 35827:
-				byStruct[s.StructureID] = &rigPair{}
-				structKind[s.StructureID] = "manufacturing"
+			if industryfac.IsRefinery(s.TypeID) || industryfac.IsComplex(s.TypeID) {
+				byStruct[s.StructureID] = noIndustryRigs
 			}
 		}
 	}
-	var mfgRigIDs []int64
-	seenRig := map[int64]bool{}
+	var rigs []int64
+	for _, a := range items {
+		if strings.HasPrefix(a.LocationFlag, "RigSlot") && !slices.Contains(rigs, a.TypeID) {
+			rigs = append(rigs, a.TypeID)
+		}
+	}
+	tiers := app.industryRigTiers(ctx, rigs)
 	for _, a := range items {
 		if !strings.HasPrefix(a.LocationFlag, "RigSlot") {
 			continue
 		}
-		if structKind[a.LocationID] == "manufacturing" && !seenRig[a.TypeID] {
-			seenRig[a.TypeID] = true
-			mfgRigIDs = append(mfgRigIDs, a.TypeID)
-		}
-	}
-	mfgGroup := map[int64]int64{}
-	mfgMat := map[int64]float64{}
-	mfgTime := map[int64]float64{}
-	if len(mfgRigIDs) > 0 {
-		if rows, err := app.queries.ListSDETypeGroupsByIDs(ctx, mfgRigIDs); err == nil {
-			for _, r := range rows {
-				mfgGroup[r.TypeID] = r.GroupID
+		if rig, ok := tiers[a.TypeID]; ok {
+			fitted, listed := byStruct[a.LocationID]
+			if !listed {
+				fitted = noIndustryRigs
 			}
-		}
-		if rows, err := app.queries.ListSDETypeAttributesByIDs(ctx, mfgRigIDs); err == nil {
-			for _, r := range rows {
-				switch r.AttributeID {
-				case 2594: // Standup manufacturing ME rig bonus
-					mfgMat[r.TypeID] = r.Value
-				case 2593: // Standup manufacturing TE rig bonus
-					mfgTime[r.TypeID] = r.Value
-				}
-			}
-		}
-	}
-	for _, a := range items {
-		if !strings.HasPrefix(a.LocationFlag, "RigSlot") {
-			continue
-		}
-		var me, te int
-		if structKind[a.LocationID] == "manufacturing" {
-			if !isManufacturingRigGroup(mfgGroup[a.TypeID]) {
-				continue
-			}
-			if v := mfgMat[a.TypeID]; v <= -2.4 {
-				me = 2
-			} else if v < 0 {
-				me = 1
-			}
-			if v := mfgTime[a.TypeID]; v <= -24 {
-				te = 2
-			} else if v < 0 {
-				te = 1
-			}
-		} else {
-			me, te = reactorRigTier(a.TypeID)
-		}
-		if me == 0 && te == 0 {
-			continue
-		}
-		p := byStruct[a.LocationID]
-		if p == nil {
-			p = &rigPair{}
-			byStruct[a.LocationID] = p
-		}
-		if me > p.me {
-			p.me = me
-		}
-		if te > p.te {
-			p.te = te
-		}
-	}
-	tierStr := func(v int) string {
-		switch v {
-		case 2:
-			return "t2"
-		case 1:
-			return "t1"
-		default:
-			return "none"
+			byStruct[a.LocationID] = fitted.with(rig)
 		}
 	}
 	for sid, p := range byStruct {
 		_ = app.queries.UpsertCorpStructureRig(ctx, db.UpsertCorpStructureRigParams{
 			StructureID: sid,
 			CorpID:      corpID,
-			MeRig:       tierStr(p.me),
-			TeRig:       tierStr(p.te),
+			MeRig:       string(p.ME),
+			TeRig:       string(p.TE),
 			RigsKnown:   true,
 		})
 	}
+}
+
+// industryRigs is what a structure's rigs do for industry jobs.
+type industryRigs struct{ ME, TE reactionplan.RigTier }
+
+var noIndustryRigs = industryRigs{reactionplan.RigNone, reactionplan.RigNone}
+
+// with adds a rig: the better of each tier counts. The tiers sort by
+// name, none before t1 before t2.
+func (r industryRigs) with(rig industryRigs) industryRigs {
+	return industryRigs{max(r.ME, rig.ME), max(r.TE, rig.TE)}
+}
+
+// industryRigTiers reads which of some rigs help reactions or
+// manufacturing, and how much. A rig that does neither is left out.
+func (app *Application) industryRigTiers(ctx context.Context, rigs []int64) map[int64]industryRigs {
+	tiers := map[int64]industryRigs{}
+	var others []int64
+	for _, id := range rigs {
+		if rig := reactorRigTier(id); rig != noIndustryRigs {
+			tiers[id] = rig
+		} else {
+			others = append(others, id)
+		}
+	}
+	if len(others) == 0 {
+		return tiers
+	}
+	groups, err := app.queries.ListSDETypeGroupsByIDs(ctx, others)
+	if err != nil {
+		logging.Errorf("industry rigs: groups: %v", err)
+		return tiers
+	}
+	makes := map[int64]bool{}
+	for _, row := range groups {
+		makes[row.TypeID] = isManufacturingRigGroup(row.GroupID)
+	}
+	attrs, err := app.queries.ListSDETypeAttributesByIDs(ctx, others)
+	if err != nil {
+		logging.Errorf("industry rigs: attributes: %v", err)
+		return tiers
+	}
+	// tier reads a bonus: t2 from the full one, t1 from anything less.
+	tier := func(value, full float64) reactionplan.RigTier {
+		switch {
+		case value <= full:
+			return reactionplan.RigT2
+		case value < 0:
+			return reactionplan.RigT1
+		}
+		return reactionplan.RigNone
+	}
+	for _, row := range attrs {
+		rig := noIndustryRigs
+		switch row.AttributeID {
+		case 2594: // Standup manufacturing ME rig bonus
+			rig.ME = tier(row.Value, -2.4)
+		case 2593: // Standup manufacturing TE rig bonus
+			rig.TE = tier(row.Value, -24)
+		}
+		if rig == noIndustryRigs || !makes[row.TypeID] {
+			continue
+		}
+		if known, ok := tiers[row.TypeID]; ok {
+			rig = rig.with(known)
+		}
+		tiers[row.TypeID] = rig
+	}
+	return tiers
+}
+
+// storeCorpStructureFits stores what each of the corporation's
+// structures has fitted when its structures or assets sync, so opening
+// one in the fitting tool reads one row instead of the whole asset list.
+// The rows belong to the character whose lists they came from: only
+// their account opens them.
+func (app *Application) storeCorpStructureFits(ctx context.Context, ch db.Character) {
+	var structures esi.CorpStructures
+	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structures) {
+		return
+	}
+	var items []esi.Asset
+	readsAssets := app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpAssets, &items)
+	fitted := map[int64][]esi.FittingItem{}
+	for _, it := range items {
+		if structureFitFlag(it.LocationFlag) {
+			fitted[it.LocationID] = append(fitted[it.LocationID], esi.FittingItem{TypeID: it.TypeID, Quantity: it.Quantity, Flag: it.LocationFlag})
+		}
+	}
+	p := db.ReplaceCorpStructureFitsParams{CharacterID: ch.CharacterID,
+		StructureIds: []int64{}, TypeIds: []int64{}, SystemIds: []int64{}, Names: []string{}, Items: []string{}}
+	for _, st := range structures {
+		if slices.Contains(p.StructureIds, st.StructureID) {
+			continue // listed twice across pages
+		}
+		held := ""
+		if readsAssets {
+			modules := fitted[st.StructureID]
+			slices.SortStableFunc(modules, func(a, b esi.FittingItem) int {
+				return cmp.Or(strings.Compare(a.Flag, b.Flag), cmp.Compare(a.TypeID, b.TypeID))
+			})
+			raw, err := json.Marshal(append([]esi.FittingItem{}, modules...))
+			if err != nil {
+				logging.Errorf("worker: fit of structure %d: %v", st.StructureID, err)
+				continue
+			}
+			held = string(raw)
+		}
+		p.StructureIds = append(p.StructureIds, st.StructureID)
+		p.TypeIds = append(p.TypeIds, st.TypeID)
+		p.SystemIds = append(p.SystemIds, st.SystemID)
+		p.Names = append(p.Names, st.Name)
+		p.Items = append(p.Items, held)
+	}
+	if err := app.queries.ReplaceCorpStructureFits(ctx, p); err != nil {
+		logging.Errorf("worker: structure fits of character %d: %v", ch.CharacterID, err)
+	}
+}
+
+// structureFitFlag reports whether an asset with this flag is part of a
+// structure's fit: a module, a rig, a service, a fighter or ammunition.
+// Its fuel and what members keep in it are not.
+func structureFitFlag(flag string) bool {
+	switch flag {
+	case "Cargo", "FighterBay":
+		return true
+	}
+	for _, slot := range []string{"HiSlot", "MedSlot", "LoSlot", "RigSlot", "ServiceSlot", "FighterTube"} {
+		if strings.HasPrefix(flag, slot) {
+			return true
+		}
+	}
+	return false
 }
 
 // isManufacturingRigGroup reports whether an SDE group holds Standup
@@ -659,25 +727,25 @@ func isManufacturingRigGroup(g int64) bool {
 	return (g >= 1816 && g <= 1841) || (g >= 1850 && g <= 1862) || (g >= 1867 && g <= 1869)
 }
 
-// reactorRigTier maps Standup Reactor rig type IDs to (ME tier, TE tier)
-// where 0=none, 1=T1, 2=T2. L-Set Tatara rigs apply to both ME and TE.
-func reactorRigTier(typeID int64) (me, te int) {
+// reactorRigTier is what a Standup Reactor rig does for reactions. The
+// L-Set rigs of a Tatara apply to both material and time.
+func reactorRigTier(typeID int64) industryRigs {
+	const none, t1, t2 = reactionplan.RigNone, reactionplan.RigT1, reactionplan.RigT2
 	switch typeID {
 	case 46496: // Standup L-Set Reactor Efficiency I
-		return 1, 1
+		return industryRigs{t1, t1}
 	case 46497: // Standup L-Set Reactor Efficiency II
-		return 2, 2
+		return industryRigs{t2, t2}
 	case 46486, 46490, 46494: // Standup M-Set Composite/Hybrid/Biochemical ME I
-		return 1, 0
+		return industryRigs{t1, none}
 	case 46487, 46491, 46495: // Standup M-Set Composite/Hybrid/Biochemical ME II
-		return 2, 0
+		return industryRigs{t2, none}
 	case 46484, 46488, 46492: // Standup M-Set Composite/Hybrid/Biochemical TE I
-		return 0, 1
+		return industryRigs{none, t1}
 	case 46485, 46489, 46493: // Standup M-Set Composite/Hybrid/Biochemical TE II
-		return 0, 2
-	default:
-		return 0, 0
+		return industryRigs{none, t2}
 	}
+	return noIndustryRigs
 }
 
 // corpAssetNameSplitCalls bounds the extra names calls one pass may

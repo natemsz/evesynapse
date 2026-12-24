@@ -32,7 +32,7 @@ func (d *itemTypeDetail) pageKind() string {
 		return itemKindPI
 	case d.Reprocess != nil && d.Reprocess.IsPrimary:
 		return itemKindOre
-	case d.IsShip || (d.Sheet != nil && d.Sheet.IsStructure):
+	case d.IsShip || d.Sheet.isHull():
 		return itemKindHull
 	case d.Sheet.hasRows() && (d.Sheet.gearLike() || !d.OnMarket):
 		return itemKindGear

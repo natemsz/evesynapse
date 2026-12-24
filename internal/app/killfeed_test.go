@@ -274,10 +274,10 @@ func TestKillboardPages(t *testing.T) {
 	if !strings.Contains(page, `href="/fittings/?kill=700001"`) {
 		t.Errorf("the kill page offers no link that opens its fitting in the workbench")
 	}
-	if eft, ok := app.KillFitEFT(ctx, 700001); !ok || !strings.HasPrefix(eft, "[") {
+	if eft, _, ok := app.KillFitEFT(ctx, 700001); !ok || !strings.HasPrefix(eft, "[") {
 		t.Errorf("a public kill's fitting = %q, %v; want its EFT text", eft, ok)
 	}
-	if eft, ok := app.KillFitEFT(ctx, 700003); ok || eft != "" {
+	if eft, _, ok := app.KillFitEFT(ctx, 700003); ok || eft != "" {
 		t.Errorf("a private kill's fitting was handed to the workbench: %q", eft)
 	}
 }

@@ -64,6 +64,7 @@
       {{range .Services}}<li class="co-svc{{if not .Online}} off{{end}}">{{.Name}} <small>{{.State}}</small></li>{{end}}
     </ul>
     {{end}}
+    <p class="co-struct-act"><a class="btn btn-quiet small" href="/fittings/?structure={{.ID}}">Open in workbench</a></p>
   </article>
   {{end}}
   </div>

@@ -36,6 +36,7 @@
     <div class="l-cluster pl-acts">
       {{if .SystemID}}<a class="btn btn-quiet small" href="/map/?system={{.SystemID}}">Open system on map</a>{{end}}
       {{if .TypeID}}<a class="btn btn-quiet small" href="/items/type/{{.TypeID}}/">View hull stats</a>{{end}}
+      {{if .TypeID}}<a class="btn btn-quiet small" href="/fittings/?structure={{.StructureID}}">Open in workbench</a>{{end}}
       {{if .StructuresURL}}<a class="btn btn-quiet small" href="{{.StructuresURL}}">Manage in My Structures</a>{{end}}
       {{if .RegionID}}<a class="btn btn-quiet small" href="/market/?region={{.RegionID}}">Regional market</a>{{end}}
       {{if .SystemID}}<a class="btn btn-quiet small" href="/intel/kills/?system={{.SystemID}}">System killboard</a>{{end}}

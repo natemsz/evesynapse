@@ -134,6 +134,41 @@ type demoSkillType struct {
 	Rank float64
 }
 
+// demoStructureModules is what the corporation's structures have fitted,
+// as its assets list it. A module leaves its quantity out.
+var demoStructureModules = []struct {
+	structureID int64
+	flag, name  string
+	quantity    int64
+}{
+	{1035000000101, "HiSlot0", "Standup Multirole Missile Launcher I", 0},
+	{1035000000101, "HiSlot0", "Standup Cruise Missile", 20},
+	{1035000000101, "HiSlot1", "Standup Heavy Energy Neutralizer I", 0},
+	{1035000000101, "MedSlot0", "Standup Stasis Webifier I", 0},
+	{1035000000101, "MedSlot1", "Standup Focused Warp Disruptor I", 0},
+	{1035000000101, "LoSlot0", "Standup Ballistic Control System I", 0},
+	{1035000000101, "RigSlot0", "Standup M-Set Missile Precision I", 0},
+	{1035000000101, "ServiceSlot0", "Standup Cloning Center I", 0},
+	{1035000000101, "ServiceSlot1", "Standup Reprocessing Facility I", 0},
+	{1035000000101, "Cargo", "Standup Cruise Missile", 400},
+	{1035000000102, "HiSlot0", "Standup Multirole Missile Launcher I", 0},
+	{1035000000102, "HiSlot0", "Standup Cruise Missile", 20},
+	{1035000000102, "RigSlot0", "Standup M-Set Basic Small Ship Manufacturing Material Efficiency I", 0},
+	{1035000000102, "RigSlot1", "Standup M-Set Basic Small Ship Manufacturing Time Efficiency II", 0},
+	{1035000000102, "ServiceSlot0", "Standup Manufacturing Plant I", 0},
+	{1035000000102, "ServiceSlot1", "Standup Invention Lab I", 0},
+	{1035000000103, "HiSlot0", "Standup Multirole Missile Launcher I", 0},
+	{1035000000103, "HiSlot0", "Standup Cruise Missile", 20},
+	{1035000000103, "HiSlot1", "Standup Point Defense Battery I", 0},
+	{1035000000103, "HiSlot1", "Standup Flak Round I", 200},
+	{1035000000103, "MedSlot0", "Standup Stasis Webifier I", 0},
+	{1035000000103, "LoSlot0", "Standup Ballistic Control System I", 0},
+	{1035000000103, "RigSlot0", "Standup L-Set Reactor Efficiency II", 0},
+	{1035000000103, "ServiceSlot0", "Standup Composite Reactor I", 0},
+	{1035000000103, "ServiceSlot1", "Standup Biochemical Reactor I", 0},
+	{1035000000103, "ServiceSlot2", "Standup Moon Drill I", 0},
+}
+
 // typeID resolves a type name to its SDE id, or 0 when this
 // install's SDE does not know it; builders skip what is 0.
 func (s *demoSeed) typeID(name string) int64 { return s.types[name] }
@@ -240,10 +275,13 @@ func (s *demoSeed) resolve(ctx context.Context) error {
 		"Power Grid Management", "Navigation", "Afterburner", "Trade", "Retail",
 		"Broker Relations", "Accounting", "Cybernetics", "Biology",
 		"Capital Industrial Ships",
-		// The corp refinery and its running reactions.
-		"Tatara", "Hexite", "Hexite Reaction Formula", "Ferrogel", "Ferrogel Reaction Formula",
+		// The corp structures and the refinery's running reactions.
+		"Astrahus", "Raitaru", "Tatara", "Hexite", "Hexite Reaction Formula", "Ferrogel", "Ferrogel Reaction Formula",
 	}
 	wanted = append(wanted, demoFitTypeNames()...)
+	for _, m := range demoStructureModules {
+		wanted = append(wanted, m.name)
+	}
 	// Every wanted type in two queries (the SDE table, then
 	// the name cache for what it lacks) instead of up to two
 	// queries per name.
@@ -2450,6 +2488,10 @@ func (s *demoSeed) writeCorpSnapshots(ctx context.Context, viewerID int64) error
 		{ItemID: demoItemBase + 84, TypeID: s.typeID("Mexallon"), Quantity: 182000, LocationID: s.jitaStationID, LocationType: "station", LocationFlag: "CorpHangar1"},
 		{ItemID: demoItemBase + 85, TypeID: s.typeID("Veldspar"), Quantity: 1250000, LocationID: s.amarrStationID, LocationType: "station", LocationFlag: "CorpHangar1"},
 	}
+	for i, m := range demoStructureModules {
+		corpAssets = append(corpAssets, esi.Asset{ItemID: demoItemBase + 9000 + int64(i), TypeID: s.typeID(m.name), Quantity: max(m.quantity, 1),
+			LocationID: m.structureID, LocationType: "item", LocationFlag: m.flag, IsSingleton: m.quantity == 0})
+	}
 	knownAssets := corpAssets[:0]
 	for _, a := range corpAssets {
 		if a.TypeID != 0 && a.LocationID != 0 {
@@ -2474,7 +2516,7 @@ func (s *demoSeed) writeCorpSnapshots(ctx context.Context, viewerID int64) error
 	corpStructures := esi.CorpStructures{
 		{StructureID: 1035000000101, TypeID: s.typeID("Astrahus"), SystemID: s.tamaSystemID, CorporationID: demoCorpID,
 			Name: "Tama - TPC Staging", State: "shield_vulnerable", FuelExpires: s.rfc(now.Add(23 * day)), ReinforceHour: &reinforceHour,
-			Services: []esi.CorpStructureService{{Name: "Clone Bay", State: "online"}, {Name: "Market Hub", State: "online"}}},
+			Services: []esi.CorpStructureService{{Name: "Clone Bay", State: "online"}, {Name: "Reprocessing", State: "online"}}},
 		{StructureID: 1035000000102, TypeID: raiID, SystemID: s.jitaSystemID, CorporationID: demoCorpID,
 			Name: "Jita - TPC Workshop", State: "shield_vulnerable", FuelExpires: s.rfc(now.Add(4*day + 6*hour)), ReinforceHour: &reinforceHour,
 			Services: []esi.CorpStructureService{{Name: "Manufacturing (Standard)", State: "online"}, {Name: "Invention", State: "offline"}}},
@@ -2487,6 +2529,7 @@ func (s *demoSeed) writeCorpSnapshots(ctx context.Context, viewerID int64) error
 	if err := s.snap(ctx, viewerID, esi.SnapCorpStructures, corpStructures); err != nil {
 		return err
 	}
+	s.app.storeCorpStructureFits(ctx, db.Character{CharacterID: viewerID})
 	for _, rig := range []db.UpsertCorpStructureRigParams{
 		{StructureID: 1035000000102, CorpID: demoCorpID, MeRig: "t1", TeRig: "t2", RigsKnown: true},
 		{StructureID: 1035000000103, CorpID: demoCorpID, MeRig: "t2", TeRig: "t2", RigsKnown: true},
@@ -2512,13 +2555,14 @@ func (s *demoSeed) writeAccountRows(ctx context.Context) error {
 	day := 24 * hour
 	q := s.app.queries
 
-	// The two saved fits, defined with the rest in demo_fits.go.
+	// The saved fits, defined with the rest in demo_fits.go.
 	for _, saved := range []struct {
 		name            string
 		created, edited time.Duration
 	}{
 		{"Tama Rifter", 12 * day, 2 * day},
 		{"Mission Drake", 20 * day, 6 * day},
+		{"Reaction Tatara", 30 * day, 9 * day},
 	} {
 		doc, ok := s.demoFitDoc(saved.name)
 		if !ok {

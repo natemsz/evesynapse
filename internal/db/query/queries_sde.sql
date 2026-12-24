@@ -54,7 +54,7 @@ SELECT station_id, name, system_id, corporation_id FROM sde_stations
 ORDER BY station_id;
 -- The group each of some types is in, by name: a ship's class.
 -- name: ListTypeGroupNames :many
-SELECT t.type_id, g.name FROM sde_types t
+SELECT t.type_id, g.name, g.category_id FROM sde_types t
 JOIN sde_groups g ON g.group_id = t.group_id
 WHERE t.type_id = ANY(sqlc.arg(type_ids)::bigint[]);
 -- The SDE category of each of some types, batched: type to

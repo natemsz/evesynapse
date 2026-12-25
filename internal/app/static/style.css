@@ -1298,7 +1298,7 @@ textarea { padding-block: 0.5rem; font-size: var(--fs-sm); }
    in and a pop-up. A pane, a table, a stacked or side filter bar and
    anything marked .controls-sm, such as a bar of six fields or more,
    keep the small size. */
-:where(.l-head, .controls-lg, .seg-row, .l-filterbar:not(.l-filterbar--stack, .l-filterbar--side), .modal, form:has(.field)):where(:not(.l-pane--dir *, .l-panel-head *, table *)) {
+:where(.l-head, .controls-lg, .seg-row, .l-filterbar:not(.l-filterbar--stack, .l-filterbar--side), .modal, .l-settings, form:has(.field, .l-settings)):where(:not(.l-pane--dir *, .l-panel-head *, table *)) {
   --control-h: var(--control-h-lg);
 }
 .controls-sm { --control-h: var(--control-h-sm); }
@@ -4756,42 +4756,12 @@ table.notify-settings.is-narrow td:has(> .checkselector) { grid-column: 1 / -1; 
   cursor: pointer;
 }
 .chip-list label:has(input:checked) { border-color: var(--accent); color: var(--text-bright); }
-.settings-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
-  gap: 1rem;
-  align-items: start;
-  margin: 0.75rem 0 1rem;
-}
-.setting {
-  min-width: 0;
-  margin: 0 0 1rem;
-  padding: 0.9rem 1rem 1rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-md);
-  background: rgba(255, 255, 255, 0.02);
-}
-.settings-grid > .setting { margin: 0; }
-.setting h4 {
-  margin: 0 0 0.6rem;
-  font-size: var(--fs-md);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-bright);
-}
-.setting-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 0.75rem; margin: 0 0 0.6rem; }
-.setting-head h4 { margin: 0; }
-.setting .tw table { margin-bottom: 0.75rem; }
-.setting-foot { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.9rem; padding-top: 0.75rem; border-top: 1px solid var(--hairline); }
-.owner-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
-.owner-head h2 { flex: 1 1 14rem; }
 .row-list { list-style: none; margin: 0 0 0.75rem; padding: 0; }
 .row-list li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.35rem 0; border-bottom: 1px solid var(--hairline); }
 .row-list li:last-child { border-bottom: 0; }
 .add-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0 0.5rem; }
 .add-row .charselector { flex: 1 1 12rem; max-width: none; margin: 0; }
 .add-row .check-row { flex: 1 1 16rem; margin: 0; }
-.add-row.member-pick { align-items: flex-end; margin: 0.75rem 0; }
 td .check-row, .op-form td label.check-row { margin: 0; }
 /* A part in a fleet (DPS, Logistics...) has one colour everywhere:
    the fleet pages, doctrines and loadouts (roleClass in templates). */

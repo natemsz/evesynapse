@@ -90,8 +90,8 @@ type mineRow struct {
 	Pending                    string // requests waiting, for a leader or admin
 	Closed                     bool
 	// Fleets and Doctrines open the community's fleet history and
-	// doctrines, for a member in it.
-	Fleets, Doctrines string
+	// doctrines, for a member in it. Settings is for who runs it.
+	Fleets, Doctrines, Settings string
 }
 
 type directoryView struct {
@@ -142,8 +142,11 @@ func (app *mod) handleDirectory(w http.ResponseWriter, r *http.Request) {
 				m.Fleets = standing.Address("/fleets/history/", key)
 				m.Doctrines = standing.Address("/doctrines/", key)
 			}
-			if v.userID != 0 && row.State == stateActive && row.Role != standing.CommunityMember && row.PendingCount > 0 {
-				m.Pending = countText(row.PendingCount)
+			if v.userID != 0 && row.State == stateActive && row.Role != standing.CommunityMember {
+				m.Settings = m.Path + settingsPage
+				if row.PendingCount > 0 {
+					m.Pending = countText(row.PendingCount)
+				}
 			}
 			view.Mine = append(view.Mine, m)
 		}
@@ -218,14 +221,11 @@ type communityView struct {
 	Rows                         []memberRowView
 	RowsInline                   bool
 	NextHref                     string
-	Policies                     []policyOption
-	InviteURL, GroupsHref        string
-	InviteHint                   string
-	CanReopen                    bool
+	// Head has the community's other pages, for a leader or admin.
+	Head module.OwnerHead
 	// Doctrines: the public ones, and the rest for members.
-	Doctrines       []communityDoctrine
-	DoctrinesHref   string
-	PermissionsHref string
+	Doctrines     []communityDoctrine
+	DoctrinesHref string
 	// HistoryHref and BoardHref open the community's past fleets and
 	// its own leaderboard, for a member.
 	HistoryHref, BoardHref string
@@ -379,29 +379,52 @@ func (app *mod) handleCommunity(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if view.Manages {
-		view.Policies = policyOptions(c.JoinPolicy)
-		if view.Closed {
-			_, err := app.queries.GetCommunityLeader(ctx, c.ID)
-			view.CanReopen = view.Leads || errors.Is(err, pgx.ErrNoRows)
-		}
-		if c.InviteToken.Valid {
-			view.InviteHint = "Anyone with this link can see this community and join it."
-			if c.JoinPolicy == policyApproval {
-				view.InviteHint = "Anyone with this link can see this community and ask to join."
-			}
-			invitePath := path + "?invite=" + url.QueryEscape(c.InviteToken.String)
-			view.InviteURL = app.deps.PublicPageURL(invitePath)
-			if view.InviteURL == "" {
-				view.InviteURL = invitePath
-			}
-		}
-		if app.deps.ModuleEnabled("groups") {
-			view.GroupsHref = standing.Address("/groups/", standing.Owner{Kind: standing.OwnerCommunity, ID: c.ID}.Key())
-		}
-		view.PermissionsHref = standing.Address("/fleets/permissions/", standing.Owner{Kind: standing.OwnerCommunity, ID: c.ID}.Key())
+		view.Head = app.deps.OwnerHead(ctx, standing.Owner{Kind: standing.OwnerCommunity, ID: c.ID}, nil, module.OwnerPeople)
 	}
 	data.Community = view
 	app.deps.Render(ctx, w, http.StatusOK, "community.html", data)
+}
+
+// settingsView is a community's settings page, for its leader and
+// admins. Only the leader closes it or opens it again; one left with no
+// leader is opened by an admin, who then leads it.
+type settingsView struct {
+	Head                  module.OwnerHead
+	Path                  string
+	Name, Description     string
+	Policies              []policyOption
+	Listed, Closed        bool
+	Leads, CanReopen      bool
+	InviteURL, InviteHint string
+}
+
+func (app *mod) handleSettingsPage(w http.ResponseWriter, r *http.Request) {
+	m, ok := app.managedFrom(w, r, "")
+	if !ok {
+		return
+	}
+	ctx, c := r.Context(), m.community
+	data := &PageData{ShellData: app.deps.PageShell(ctx)}
+	view := &settingsView{
+		Head: app.deps.OwnerHead(ctx, standing.Owner{Kind: standing.OwnerCommunity, ID: c.ID}, nil, module.OwnerSettings),
+		Path: pathOf(c.Slug), Name: c.Name, Description: c.Description, Policies: policyOptions(c.JoinPolicy),
+		Listed: c.Listed, Closed: c.ArchivedAt.Valid, Leads: m.role == standing.CommunityLeader,
+	}
+	if view.Closed {
+		_, err := app.queries.GetCommunityLeader(ctx, c.ID)
+		view.CanReopen = view.Leads || errors.Is(err, pgx.ErrNoRows)
+	} else if c.InviteToken.Valid {
+		view.InviteHint = "Anyone with this link can see the community and join it."
+		if c.JoinPolicy == policyApproval {
+			view.InviteHint = "Anyone with this link can see the community and ask to join."
+		}
+		invite := view.Path + "?invite=" + url.QueryEscape(c.InviteToken.String)
+		if view.InviteURL = app.deps.PublicPageURL(invite); view.InviteURL == "" {
+			view.InviteURL = invite
+		}
+	}
+	data.Settings = view
+	app.deps.Render(ctx, w, http.StatusOK, "community_settings.html", data)
 }
 
 // fillPeople reads who runs the community and one page of its members.

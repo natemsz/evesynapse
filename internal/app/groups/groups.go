@@ -50,15 +50,20 @@ const (
 
 // groupsView is the /groups page.
 type groupsView struct {
-	OwnerOptions []module.OwnerOption
-	Owner        *groupOwnerView // the corporation or alliance the page is about
+	Head  module.OwnerHead
+	Owner *groupOwnerView // the corporation, alliance or community the page is about
 }
 
+// groupOwnerView is an owner's groups as a list and the one open beside
+// it. With no group named in the address the first is shown, and Depth
+// stays 0 so a narrow page opens with the list. Open is nil for the form
+// that makes a group.
 type groupOwnerView struct {
-	Key    string
-	Kind   string
-	Name   string
-	Groups []groupView
+	Key, Kind string
+	Groups    []groupView
+	Open      *groupView
+	Depth     int
+	NewHref   string
 	// Community: the owner is a community.
 	Community bool
 }
@@ -68,11 +73,11 @@ type groupView struct {
 	Name        string
 	Description string
 	Count       int
+	Href        string
+	On          bool
 	Members     []groupMemberView
 	// Addable are the candidates not in the group yet.
 	Addable []groupCandidate
-	// Folded: a community group that is not the open one.
-	Folded bool
 	// ByName: more candidates than the picker lists, so members are
 	// also added by typing a name. NextHref is the next page of members.
 	ByName   bool
@@ -97,9 +102,8 @@ func (app *mod) handleGroups(w http.ResponseWriter, r *http.Request) {
 	data := &PageData{ShellData: app.deps.PageShell(ctx)}
 	userID := app.deps.UserID(ctx)
 	view := &groupsView{}
-	var shown []standing.Owner
 	if owner, options, ok := app.deps.PickOwner(ctx, r, app.deps.GroupOwners(ctx, userID)); ok {
-		shown, view.OwnerOptions = []standing.Owner{owner}, options
+		view.Head = app.deps.OwnerHead(ctx, owner, options, module.OwnerGroups)
 		// A community's or an alliance's groups are kept from Fleets,
 		// so the page stays in that menu; a corporation's stay under
 		// Corporation.
@@ -109,36 +113,52 @@ func (app *mod) handleGroups(w http.ResponseWriter, r *http.Request) {
 		case standing.OwnerAlliance:
 			data.NavAs = "fleet_permissions.html"
 		}
-	}
-	openGroup, _ := strconv.ParseInt(r.URL.Query().Get("group"), 10, 64)
-	for _, owner := range shown {
-		ov := groupOwnerView{Key: owner.Key(), Kind: owner.Kind, Name: app.deps.OwnerName(ctx, owner), Community: owner.Kind == standing.OwnerCommunity}
-		groups, err := app.queries.ListOrgGroupsForOwner(ctx, db.ListOrgGroupsForOwnerParams{OwnerKind: owner.Kind, OwnerID: owner.ID})
-		if err != nil {
+		var err error
+		if view.Owner, err = app.ownerGroups(ctx, owner, r.URL.Query()); err != nil {
 			logging.Errorf("groups: groups of %s: %v", owner.Key(), err)
 			data.Error = "Could not load the groups; check the server log."
 		}
-		// One group is open at a time, so a render reads one page of
-		// members however many groups there are. A lone group opens itself.
-		open := openGroup
-		if open == 0 && len(groups) == 1 {
-			open = groups[0].ID
-		}
-		for _, group := range groups {
-			gv := groupView{ID: group.ID, Name: group.Name, Description: group.Description, Count: int(group.MemberCount), Folded: group.ID != open}
-			if !gv.Folded {
-				if ov.Community {
-					app.fillCommunityGroup(ctx, &gv, owner, r.URL.Query())
-				} else {
-					app.fillOrgGroup(ctx, &gv, owner, r.URL.Query())
-				}
-			}
-			ov.Groups = append(ov.Groups, gv)
-		}
-		view.Owner = &ov
 	}
 	data.Groups = view
 	app.deps.Render(ctx, w, http.StatusOK, "groups.html", data)
+}
+
+// newGroup is the address's group for the form that makes one.
+const newGroup = "new"
+
+// ownerGroups reads an owner's groups and the members of the open one,
+// so a render reads one page of members however many groups there are.
+func (app *mod) ownerGroups(ctx context.Context, owner standing.Owner, q url.Values) (*groupOwnerView, error) {
+	here := standing.Address(groupsPath, owner.Key()) + "&group="
+	view := &groupOwnerView{Key: owner.Key(), Kind: owner.Kind, NewHref: here + newGroup, Community: owner.Kind == standing.OwnerCommunity}
+	groups, err := app.queries.ListOrgGroupsForOwner(ctx, db.ListOrgGroupsForOwnerParams{OwnerKind: owner.Kind, OwnerID: owner.ID})
+	if len(groups) == 0 || q.Get("group") == newGroup {
+		view.Depth = 1
+	}
+	picked, _ := strconv.ParseInt(q.Get("group"), 10, 64)
+	open := -1
+	for i, group := range groups {
+		view.Groups = append(view.Groups, groupView{
+			ID: group.ID, Name: group.Name, Description: group.Description, Count: int(group.MemberCount),
+			Href: here + strconv.FormatInt(group.ID, 10),
+		})
+		if group.ID == picked {
+			open, view.Depth = i, 1
+		}
+	}
+	if open < 0 && view.Depth == 0 {
+		open = 0
+	}
+	if open >= 0 {
+		view.Open = &view.Groups[open]
+		view.Open.On = true
+		if view.Community {
+			app.fillCommunityGroup(ctx, view.Open, owner, q)
+		} else {
+			app.fillOrgGroup(ctx, view.Open, owner, q)
+		}
+	}
+	return view, err
 }
 
 // fillOrgGroup reads a corporation's or alliance's open group: one page
@@ -275,16 +295,18 @@ func (app *mod) handleGroupCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if _, err := app.queries.CreateOrgGroup(ctx, db.CreateOrgGroupParams{
+	id, err := app.queries.CreateOrgGroup(ctx, db.CreateOrgGroupParams{
 		OwnerKind: owner.Kind, OwnerID: owner.ID, Name: name,
 		Description: humanize.Clip(strings.TrimSpace(r.Form.Get("description")), groupDescMax),
 		CreatedBy:   userID, CreatedAt: time.Now().UTC(),
-	}); err != nil {
+	})
+	if err != nil {
 		logging.Errorf("groups: create %q for %s: %v", name, owner.Key(), err)
 		app.groupsBack(w, r, "The group could not be made; check the server log.")
 		return
 	}
 	logging.Infof("groups: user %d made group %q for %s", userID, name, owner.Key())
+	r.Form.Set("group", strconv.FormatInt(id, 10))
 	app.groupsBack(w, r, "Group "+name+" made. Add its members below.")
 }
 

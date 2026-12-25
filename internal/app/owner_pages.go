@@ -1,0 +1,116 @@
+package app
+
+import (
+	"context"
+
+	"evesynapse/internal/app/module"
+	"evesynapse/internal/logging"
+	"evesynapse/internal/standing"
+)
+
+// ---------------------------------------------------------------------------
+// The pages a corporation, alliance or community is run from: its
+// settings, its permissions, its groups and its Discord server. They
+// share one head, with the owner's other pages as tabs, and one block
+// for choosing who else can run a programme.
+// ---------------------------------------------------------------------------
+
+const communitiesPath = "/fleets/communities/"
+
+func communityPath(slug string) string { return communitiesPath + slug + "/" }
+
+// OwnerHead is the head of one of an owner's pages (module.Deps).
+func (app *Application) OwnerHead(ctx context.Context, owner standing.Owner, options []module.OwnerOption, on string) module.OwnerHead {
+	head := module.OwnerHead{Kind: owner.Kind, Options: options}
+	add := func(page, href string) {
+		head.Tabs = append(head.Tabs, module.OwnerTab{Label: page, Href: href, On: page == on})
+	}
+	closed := false
+	switch owner.Kind {
+	case ownerCorporation:
+		head.Name = app.corpDisplayName(ctx, owner.ID)
+		add(module.OwnerSettings, corpAddress(corpSettingsPath, owner.ID))
+	case ownerCommunity:
+		community, err := app.queries.GetCommunity(ctx, owner.ID)
+		if err != nil {
+			logging.Errorf("owner pages: community %d: %v", owner.ID, err)
+			return head
+		}
+		head.Name, closed = community.Name, community.ArchivedAt.Valid
+		add(module.OwnerPeople, communityPath(community.Slug))
+		add(module.OwnerSettings, communityPath(community.Slug)+"settings")
+	default:
+		head.Name = app.ownerName(ctx, owner)
+	}
+	if closed {
+		return head
+	}
+	if owner.Kind != ownerCorporation {
+		add(module.OwnerPermissions, standing.Address(fleetPermissionsPath, owner.Key()))
+	}
+	if app.ModuleEnabled("groups") {
+		add(module.OwnerGroups, standing.Address("/groups/", owner.Key()))
+	}
+	if owner.Kind != ownerCommunity && app.ModuleEnabled("discord") {
+		add(module.OwnerDiscord, standing.Address("/discord/servers", owner.Key()))
+	}
+	return head
+}
+
+// permissionsView is the block that hands an owner's programmes to more
+// people. Always says who can run them whatever is chosen.
+type permissionsView struct {
+	Always     string
+	Rows       []permissionRow
+	GroupsHref string
+}
+
+// permissionRow is one programme: what it lets people do, and who else
+// may. Field is its name on the form.
+type permissionRow struct {
+	Field, Name, Hint string
+	Href, Open        string
+	Choices           []permissionChoice
+}
+
+// permissionsFor lays out the programmes an owner can hand over, in the
+// order given. choices lists who each can go to.
+func (app *Application) permissionsFor(owner orgOwner, permissions []string, choices func(permission string) []permissionChoice) *permissionsView {
+	view := &permissionsView{Always: "The leader and admins can always do these."}
+	switch owner.Kind {
+	case ownerCorporation:
+		view.Always = "Directors and the CEO can always do these."
+	case ownerAlliance:
+		view.Always = "Directors of the executor corporation can always do these."
+	}
+	key := owner.Key()
+	for _, permission := range permissions {
+		row := permissionRow{Choices: choices(permission)}
+		switch permission {
+		case permFleets:
+			row.Field, row.Name = "fleets_who", "Plan fleets"
+			row.Hint = "Plan fleets, and choose who can see and join them."
+			row.Href, row.Open = fleetsPath, "Fleets"
+			if roles := app.cfg.opsManagerRolesText(); owner.Kind == ownerCorporation && roles != "Director" {
+				row.Hint += " Holders of " + roles + " always can."
+			}
+		case permDoctrines:
+			row.Field, row.Name = "doctrines_who", "Keep doctrines"
+			row.Hint = "Make, change and delete doctrines and their fits. Every member can read them."
+			row.Href, row.Open = standing.Address("/doctrines/", key), "Doctrines"
+		case permSRP:
+			row.Field, row.Name = "srp_who", "Handle ship replacement"
+			row.Hint = "See every request, and mark it paid or deny it. The policy stays yours to write."
+			row.Href, row.Open = standing.Address("/srp/", key), "Requests"
+		case permIntel:
+			row.Field, row.Name = "intel_who", "Run intel channels"
+			row.Hint = "Make, rename and delete the corporation's channels, and choose who can read and post."
+			row.Href, row.Open = "/intel/channels/", "Channels"
+		}
+		view.Rows = append(view.Rows, row)
+	}
+	if app.ModuleEnabled("groups") {
+		view.GroupsHref = standing.Address("/groups/", key)
+	}
+	return view
+}

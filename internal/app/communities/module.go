@@ -25,7 +25,7 @@ var Module = module.Module{
 	Nav: []module.NavSection{{
 		Section: "fleets",
 		Entries: []module.NavEntry{
-			{Href: basePath, Label: "Communities", Pages: []string{"communities.html", "community.html"}},
+			{Href: basePath, Label: "Communities", Pages: []string{"communities.html", "community.html", "community_settings.html"}},
 		},
 	}},
 	Routes: func(r chi.Router, deps module.Deps) {
@@ -41,7 +41,8 @@ var Module = module.Module{
 
 		auth := r.With(deps.RequireAuth())
 		auth.Post(basePath+"create", h((*mod).handleCreate))
-		auth.Post(basePath+"{slug}/settings", h((*mod).handleSettings))
+		auth.Get(basePath+"{slug}/"+settingsPage, h((*mod).handleSettingsPage))
+		auth.Post(basePath+"{slug}/"+settingsPage, h((*mod).handleSettings))
 		auth.Post(basePath+"{slug}/invite", h((*mod).handleNewInvite))
 		auth.Post(basePath+"{slug}/close", h((*mod).handleClose))
 		auth.Post(basePath+"{slug}/reopen", h((*mod).handleReopen))
@@ -50,15 +51,17 @@ var Module = module.Module{
 	Pages: []module.Page{
 		{Template: "communities.html", Section: "fleets"},
 		{Template: "community.html", Section: "fleets"},
+		{Template: "community_settings.html", Section: "fleets"},
 	},
 }
 
-// PageData is the view model passed to communities.html and
-// community.html.
+// PageData is the view model passed to communities.html, community.html
+// and community_settings.html.
 type PageData struct {
 	module.ShellData
 	Directory *directoryView
 	Community *communityView
+	Settings  *settingsView
 }
 
 // Shell returns the embedded ShellData pointer for render.

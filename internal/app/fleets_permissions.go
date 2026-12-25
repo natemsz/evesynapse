@@ -3,6 +3,7 @@ package app
 import (
 	"net/http"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
@@ -19,14 +20,9 @@ const fleetPermissionsPath = "/fleets/permissions/"
 
 // fleetPermissionsView is the page, for one owner.
 type fleetPermissionsView struct {
-	OwnerOptions []corpOption
-	OwnerKey     string // empty when the viewer runs no such owner
-	OwnerName    string
-	Community    bool
-	Doctrines    []permissionChoice
-	Fleets       []permissionChoice
-	SRP          []permissionChoice // empty when the module is not built in
-	GroupsHref   string
+	Head        module.OwnerHead
+	OwnerKey    string // empty when the viewer runs no such owner
+	Permissions *permissionsView
 	// Corporations: the viewer directs a corporation, whose choices are
 	// in its settings.
 	Corporations bool
@@ -79,19 +75,21 @@ func (app *Application) handleFleetPermissions(w http.ResponseWriter, r *http.Re
 		return
 	}
 	view := &fleetPermissionsView{Corporations: len(app.directedCorps(ctx, v.UserID)) > 0}
+	data := pageData{ShellData: app.PublicShell(ctx), FleetPermissions: view}
 	if owner, options, ok := app.pickOwner(ctx, r, app.handOverOwners(r, v)); ok {
-		view.OwnerOptions, view.OwnerKey, view.OwnerName = options, owner.Key(), app.ownerName(ctx, owner)
-		view.Community = owner.Kind == ownerCommunity
-		view.Doctrines = app.handOverChoices(r, v, owner, permDoctrines)
-		view.Fleets = app.handOverChoices(r, v, owner, permFleets)
-		if moduleCompiledIn("srp") {
-			view.SRP = app.handOverChoices(r, v, owner, permSRP)
+		view.Head, view.OwnerKey = app.OwnerHead(ctx, owner, options, module.OwnerPermissions), owner.Key()
+		programmes := []string{permFleets, permDoctrines}
+		if app.ModuleEnabled("srp") {
+			programmes = append(programmes, permSRP)
 		}
-		if moduleCompiledIn("groups") {
-			view.GroupsHref = standing.Address("/groups/", owner.Key())
+		view.Permissions = app.permissionsFor(owner, programmes, func(permission string) []permissionChoice {
+			return app.handOverChoices(r, v, owner, permission)
+		})
+		if owner.Kind == ownerCommunity {
+			data.NavAs = "communities.html"
 		}
 	}
-	app.render(ctx, w, http.StatusOK, "fleet_permissions.html", pageData{ShellData: app.PublicShell(ctx), FleetPermissions: view})
+	app.render(ctx, w, http.StatusOK, "fleet_permissions.html", data)
 }
 
 // handleFleetPermissionsSave stores every choice or none.

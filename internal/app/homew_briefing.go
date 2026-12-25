@@ -187,7 +187,7 @@ func (app *Application) briefingWaitingLines(ctx context.Context, userID int64, 
 				continue
 			}
 			n := int(c.PendingCount)
-			href := "/fleets/communities/" + c.Slug + "/"
+			href := communityPath(c.Slug)
 			lines = append(lines, briefingLine{
 				html: fmt.Sprintf(`%d pilot%s ask%s to join <a href="%s">%s</a>.`, n, pluralSuffix(n), pluralVerb(n), href, template.HTMLEscapeString(c.Name)),
 				Rank: briefingJoinRequests, key: fmt.Sprintf("join|%d", c.ID), href: href,

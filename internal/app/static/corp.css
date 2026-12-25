@@ -92,8 +92,7 @@ td.co-out { color: var(--bad); }
 
 /* The admin pages: a section heading over a card grid, and the cards. */
 .co-sec { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin: var(--space-5) 0 var(--space-3); }
-.co-sec h2, .co-h2 { margin: 0; }
-.co-h2 { margin-bottom: var(--space-3); }
+.co-sec h2 { margin: 0; }
 .co-card { display: flex; flex-direction: column; gap: var(--space-2); }
 /* A card form stays one column on phones: phone.css wraps forms
    into rows, which in a column card would split it into columns. */
@@ -107,7 +106,6 @@ form.co-card > label { flex: none !important; }
 .co-lede { margin: 0; color: var(--muted); max-width: 70ch; }
 .co-search .searchwrap { flex: 1 1 16rem; min-width: 0; }
 .co-search .searchwrap input { width: 100%; }
-.co-form .form-grid { margin-bottom: var(--space-3); }
 
 /* Ship replacement: the evidence badges on a request. */
 .co-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: var(--fs-md); }
@@ -283,3 +281,15 @@ form.co-card > label { flex: none !important; }
   .co-about summary { display: inline-block; padding: .75rem 0; margin: -.75rem 0; }
   .co-board :is(.co-pairs dt > a, .co-structure b a, .co-members b a) { display: inline-block; padding-block: .45rem; margin-block: -.45rem; }
 }
+
+/* A Discord server: its name with the way to remove it, then what the
+   bot does there in two columns. */
+.ds-name { margin: 0; }
+.ds-parts { --l-min: 46rem; align-items: flex-start; }
+.ds-parts h3, .ds-parts .l-stack > p { margin: 0; }
+.ds-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); align-items: end; gap: var(--space-2) var(--space-3); }
+.ds-add > .btn { justify-self: start; }
+.ds-ticks { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ds-ticks legend { padding: 0; }
+.ds-ticks > p { margin: var(--space-1) 0 var(--space-2); }
+.ds-do { width: 1%; text-align: right; }

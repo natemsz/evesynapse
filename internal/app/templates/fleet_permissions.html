@@ -1,39 +1,23 @@
-{{define "title"}}Fleet Permissions{{end}}
-{{define "pagetitle"}}<h1><span class="gt">Fleet Permissions</span></h1>{{end}}
+{{define "title"}}Permissions{{end}}
+{{define "pagetitle"}}<h1><span class="gt">Permissions</span></h1>{{end}}
 {{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
 {{define "content"}}
+
+<div class="l-page">
 {{with .FleetPermissions}}
-<div class="l-page fl-page">
-<div class="l-head">
-  <h2 class="l-head-title">Fleet permissions</h2>
-  {{if .OwnerKey}}<div class="l-head-pick">{{template "ownerselector" .OwnerOptions}}</div>
-  <p class="l-head-sum">{{if .Community}}The leader and admins of <b>{{.OwnerName}}</b>{{else}}Directors of <b>{{.OwnerName}}</b>'s executor corporation{{end}} can always do these. Choose who else can.</p>{{end}}
-</div>
 {{if not .OwnerKey}}
-<div class="l-panel">
-  <p>The leader and admins of a community, and the directors of an alliance's executor corporation, choose here who else plans fleets and keeps doctrines.</p>
+<div class="l-panel l-stack">
+  <p>The leader and admins of a community, and the directors of an alliance's executor corporation, choose here who else plans fleets, keeps doctrines and handles ship replacement.</p>
   {{if .Corporations}}<p>A corporation makes these choices in its <a href="/corporations/settings/">settings</a>.</p>{{end}}
 </div>
 {{else}}
-
-<form method="post" action="/fleets/permissions/" class="l-panel fl-perms" aria-label="Who else can run {{.OwnerName}}">
+{{template "owner-head" .Head}}
+<form method="post" action="/fleets/permissions/" class="l-stack" aria-label="Permissions of {{.Head.Name}}">
   <input type="hidden" name="owner" value="{{.OwnerKey}}">
-  <div class="form-grid">
-    <div class="field"><label class="field-label" for="fl-perm-fleets">Who else plans fleets</label>
-      <select id="fl-perm-fleets" name="fleets_who" aria-describedby="fl-perm-fleets-hint">{{range .Fleets}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
-      <span class="field-hint" id="fl-perm-fleets-hint">They plan fleets and choose who can see and join them.</span></div>
-    <div class="field"><label class="field-label" for="fl-perm-doctrines">Who else keeps doctrines</label>
-      <select id="fl-perm-doctrines" name="doctrines_who" aria-describedby="fl-perm-doctrines-hint">{{range .Doctrines}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
-      <span class="field-hint" id="fl-perm-doctrines-hint">They make, change and delete doctrines and their fits.</span></div>
-    {{if .SRP}}<div class="field"><label class="field-label" for="fl-perm-srp">Who else handles ship replacement</label>
-      <select id="fl-perm-srp" name="srp_who" aria-describedby="fl-perm-srp-hint">{{range .SRP}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
-      <span class="field-hint" id="fl-perm-srp-hint">They pay or deny claims. Policies stay with the people above.</span></div>{{end}}
-  </div>
-  {{with .GroupsHref}}<p class="fl-hint fl-perm-note">{{if $.FleetPermissions.Community}}These go to one of the community's groups.{{else}}These go to a group or one of the alliance's corporations.{{end}} <a href="{{.}}">Manage groups</a></p>{{end}}
-  <div class="form-actions"><button type="submit">Save changes</button></div>
+  {{template "owner-permissions" .Permissions}}
+  <div class="form-actions"><button type="submit" class="btn">Save permissions</button></div>
 </form>
 {{end}}
-<p class="fl-back"><a href="/fleets/">All fleets</a></p>
-</div>
 {{end}}
+</div>
 {{end}}

@@ -1022,6 +1022,31 @@ type OwnerOption struct {
 	Href string
 }
 
+// OwnerHead opens a page the leaders of a corporation, alliance or
+// community run it from: whose page it is, a chooser when they run more
+// than one, and the owner's other pages as tabs, so moving between them
+// keeps the owner.
+type OwnerHead struct {
+	Name, Kind string
+	Options    []OwnerOption
+	Tabs       []OwnerTab
+}
+
+// OwnerTab is one of an owner's pages.
+type OwnerTab struct {
+	Label, Href string
+	On          bool
+}
+
+// The pages an OwnerHead can have as tabs, for its on argument.
+const (
+	OwnerPeople      = "People"
+	OwnerSettings    = "Settings"
+	OwnerPermissions = "Permissions"
+	OwnerGroups      = "Groups"
+	OwnerDiscord     = "Discord"
+)
+
 // DiscordConfig is the Discord access an install has: the sign-in
 // application and the bot. HTTP and BaseURL are test injections.
 type DiscordConfig struct {
@@ -1733,6 +1758,9 @@ type Deps interface {
 	VerifiedPilot(ctx context.Context) (VerifiedPilot, bool)
 	// OwnerName is how an owner is shown.
 	OwnerName(ctx context.Context, o standing.Owner) string
+	// OwnerHead is the head of a page an owner is run from. options are
+	// PickOwner's, and on is the page shown (OwnerSettings and the rest).
+	OwnerHead(ctx context.Context, o standing.Owner, options []OwnerOption, on string) OwnerHead
 	// CorpAlliance is a corporation's alliance and that alliance's
 	// executor corporation (0, 0 when none or not fetched yet).
 	CorpAlliance(ctx context.Context, corpID int64) (allianceID, executorCorpID int64)

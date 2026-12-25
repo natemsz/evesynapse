@@ -498,12 +498,7 @@ func (app *Application) fleetFactsFor(ctx context.Context, v fleetViewer, ops []
 // have picked, so another manager's choice survives an edit.
 func (app *Application) fleetRuleChoices(ctx context.Context, v fleetViewer, owner orgOwner, keep ...string) []whoChoice {
 	out := []whoChoice{{ruleMember, "Members of the " + owner.Kind}}
-	switch owner.Kind {
-	case ownerCorporation:
-		for _, role := range eveCorpRoles {
-			out = append(out, whoChoice{ruleEVERole + ":" + role, "In-game role: " + strings.ReplaceAll(role, "_", " ")})
-		}
-	case ownerAlliance:
+	if owner.Kind == ownerAlliance {
 		for _, corp := range sortedKeys(v.Standing.Corps) {
 			if v.Standing.Alliance[corp] == owner.ID {
 				out = append(out, whoChoice{ruleCorp + ":" + strconv.FormatInt(corp, 10), "Members of " + app.corpDisplayName(ctx, corp)})
@@ -516,6 +511,9 @@ func (app *Application) fleetRuleChoices(ctx context.Context, v fleetViewer, own
 	}
 	for _, group := range groups {
 		out = append(out, whoChoice{ruleGroup + ":" + strconv.FormatInt(group.ID, 10), "Group: " + group.Name})
+	}
+	if owner.Kind == ownerCorporation {
+		out = append(out, eveRoleChoices()...)
 	}
 	for _, value := range keep {
 		if value == "" || hasWhoChoice(out, value) {

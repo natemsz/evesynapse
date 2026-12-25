@@ -1314,6 +1314,8 @@ on the markup:
   cell (`width: 1%`) is reset on cards, so it never collapses.
 - The Sort picker sits inside the table's wrapper, so a table laid
   out in a grid keeps its place.
+- Column widths set with a `<colgroup>` hold only while the table is a
+  table.
 - With `data-narrow="scroll"` the text columns wrap on phones.
 - Key/value tables (`th` + `td` rows, no header row) wrap their
   values on phones on their own.
@@ -1517,7 +1519,9 @@ it. Find the job here and use its part as it is.
 | A list with many filters | the console, filters in the list pane | the filters stay beside the results, and both sit in one frame |
 | A search with a few fields | `.l-panel.l-filterbar` over the results' own `.l-panel` | the question and the answer are two blocks |
 | A field with a name | the name over the control: a `<label>` with a `<small>` in a filter bar, `.field` with a `.field-label` in a form; a `<summary>` that stands among selects wears `.as-select` | a name above its box keeps the box's full width at any size, and the names of a row line up |
-| The size of the controls | two sizes, never mixed in one component. Regular: a page's head, the bar it opens with, a form, a pop-up (`.l-head`, `.l-filterbar`, `.seg-row`, `.modal`, or `.controls-lg` on anything else). Small: six filters or more together, a pane, a table, a pop-up that is a list of boxes (`.l-filterbar--stack`, `.l-filterbar--side`, or `.controls-sm`). The size is the height, `--control-h`; the text in both is `--fs-xs` | what the page is for is easy to hit; a dense set stays in sight without a scroll |
+| Choices that each need a sentence: settings, permissions | `.l-settings` of `.l-setting`: what it is and what it does at the left, its control at the right | a choice with a consequence is made with its sentence in sight; a field whose name says it all stays a `.field` |
+| Moving between the pages one corporation, alliance or community is run from | the `owner-head` partial (sectiontabs.html): the chooser or the name, then the owner's pages as an `.l-tabbar` | the tabs keep the owner that was picked, where a link in the menu starts over with the first one |
+| The size of the controls | two sizes, never mixed in one component. Regular: a page's head, the bar it opens with, a form, a page of settings, a pop-up (`.l-head`, `.l-filterbar`, `.seg-row`, `.l-settings`, `.modal`, or `.controls-lg` on anything else). Small: six filters or more together, a pane, a table, a pop-up that is a list of boxes (`.l-filterbar--stack`, `.l-filterbar--side`, or `.controls-sm`). The size is the height, `--control-h`; the text in both is `--fs-xs` | what the page is for is easy to hit; a dense set stays in sight without a scroll |
 | A pane of filters | no scroll until the reader opens something: short fields two to a row, and the closed control says what is chosen | the button that sends it stays in sight |
 | Rows that fold under a heading, in a pane of filters or a pop-up | `.l-group`, a `<details>` with a `<small>` count in its `<summary>` | a long list opens as its few headings, and works without a script |
 | A number the page can work out by itself | the box holds that figure, and `data-own` names it so the page sends only one the reader changed. The server holds it to its limits and shows the one it used. A typed figure stays until its box is emptied. Without a script every box is sent as it stands | a figure nobody typed never sticks to the next pilot or structure |
@@ -2204,6 +2208,12 @@ With less room: they keep their size and are tall enough to press with a thumb.
 
 **Fields** (`/dev/kit/fields`). A form's fields. Each is a label around its caption and its control. A plain select gets the site's own list by itself.
 With less room: two fields to a row, with the button across the whole width under them.
+
+**Settings** (`/dev/kit/settings`). Choices that each need a sentence: what it is and what it does at the left, its control at the right. Use it for a page of settings, where Fields would leave the reader guessing. It measures itself, so it works in a panel or beside another one.
+With less room: the control moves under its words, as wide as the row.
+
+- `.l-setting`: one row: a block with the label and a sentence, then the control. Point the control at its sentence with aria-describedby
+- `.l-setting--wide`: on a row: the control is always under its words, for a long text
 
 **Dialog** (`/dev/kit/dialog`). A window over the page, for one short task. Escape, a press outside it or its close button closes it.
 With less room: it takes the width of the phone and scrolls inside itself.

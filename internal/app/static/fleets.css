@@ -19,7 +19,6 @@
 .fl-next .btn { text-align: center; }
 .fl-gate { max-width: 36rem; }
 .fl-gate .btn { align-self: flex-start; }
-.fl-perm-note { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--hairline); }
 
 /* The board */
 .fl-board { container: fl-board / inline-size; list-style: none; margin: 0; padding: 0; }

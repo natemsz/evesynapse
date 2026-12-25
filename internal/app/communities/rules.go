@@ -13,6 +13,8 @@ import (
 
 const (
 	basePath = "/fleets/communities/"
+	// settingsPage is a community's settings, under its own address.
+	settingsPage = "settings"
 
 	nameMax        = 60
 	descriptionMax = 500

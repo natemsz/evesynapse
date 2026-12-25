@@ -53,16 +53,15 @@ const (
 
 // discordServersView is the /discord/servers page.
 type discordServersView struct {
-	CanInstall   bool
-	OwnerOptions []module.OwnerOption
-	Owner        *discordOwnerView // the corporation or alliance the page is about
-	Shares       []discordShareView
+	CanInstall bool
+	Head       module.OwnerHead
+	Owner      *discordOwnerView // the corporation or alliance the page is about
+	Shares     []discordShareView
 }
 
 type discordOwnerView struct {
 	Key     string // "corporation:98000001"
 	Kind    string
-	Name    string
 	Servers []discordServerView
 }
 
@@ -136,10 +135,10 @@ func (app *mod) handleDiscordServers(w http.ResponseWriter, r *http.Request) {
 	}
 	var shown []orgOwner
 	if owner, options, ok := app.pickOwner(ctx, r, owners); ok {
-		shown, view.OwnerOptions = []orgOwner{owner}, options
+		shown, view.Head = []orgOwner{owner}, app.deps.OwnerHead(ctx, owner, options, module.OwnerDiscord)
 	}
 	for _, owner := range shown {
-		ov := discordOwnerView{Key: owner.Key(), Kind: owner.Kind, Name: app.ownerName(ctx, owner)}
+		ov := discordOwnerView{Key: owner.Key(), Kind: owner.Kind}
 		for _, guild := range guilds {
 			if guild.OwnerKind != owner.Kind || guild.OwnerID != owner.ID {
 				continue
@@ -177,7 +176,7 @@ func (app *mod) handleDiscordServers(w http.ResponseWriter, r *http.Request) {
 			if alliance, _ := app.corpAlliance(ctx, owner.ID); alliance != 0 {
 				_, serr := app.queries.GetDiscordOpsShare(ctx, owner.ID)
 				view.Shares = append(view.Shares, discordShareView{
-					CorporationID: owner.ID, Name: ov.Name,
+					CorporationID: owner.ID, Name: view.Head.Name,
 					Alliance: app.ownerName(ctx, orgOwner{Kind: ownerAlliance, ID: alliance}), On: serr == nil,
 				})
 			}

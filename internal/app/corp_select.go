@@ -137,17 +137,10 @@ func freeSRPPolicyName(policies []db.SrpPolicy) string {
 const corpSettingsPath = "/corporations/settings/"
 
 type corpSettingsView struct {
-	CorpOptions  []corpOption
-	ID           int64
-	Name         string
-	SRPWho       []permissionChoice
-	SRPPolicy    string
-	DoctrinesWho []permissionChoice
-	IntelWho     []permissionChoice
-	// FleetsWho is offered only to holders of the ops manager roles, so
-	// a setting cannot be used to get around OPS_MANAGER_ROLES.
-	FleetsWho   []permissionChoice
-	FleetsRoles string
+	Head        module.OwnerHead
+	ID          int64
+	Permissions *permissionsView
+	SRPPolicy   string
 }
 
 // directedCorps lists the corporations an account has a director, or
@@ -174,15 +167,17 @@ func (app *Application) handleCorpSettings(w http.ResponseWriter, r *http.Reques
 	data.CorpSettings = view
 	corp, options := app.pickCorporation(ctx, r, app.directedCorps(ctx, app.userID(ctx)))
 	if corp != 0 {
-		view.CorpOptions, view.ID, view.Name = options, corp, app.corpDisplayName(ctx, corp)
 		owner := orgOwner{Kind: ownerCorporation, ID: corp}
-		view.SRPWho = app.permissionChoices(ctx, owner, permSRP)
-		view.DoctrinesWho = app.permissionChoices(ctx, owner, permDoctrines)
-		view.IntelWho = app.permissionChoices(ctx, owner, permIntel)
+		view.ID, view.Head = corp, app.OwnerHead(ctx, owner, options, module.OwnerSettings)
+		// Fleets are offered only to holders of the ops manager roles, so
+		// a setting cannot be used to get around OPS_MANAGER_ROLES.
+		programmes := []string{permDoctrines, permSRP, permIntel}
 		if st, err := app.standingFor(ctx, app.userID(ctx)); err == nil && app.holdsProgramme(ctx, st, owner, permFleets) {
-			view.FleetsWho = app.permissionChoices(ctx, owner, permFleets)
-			view.FleetsRoles = app.cfg.opsManagerRolesText()
+			programmes = append([]string{permFleets}, programmes...)
 		}
+		view.Permissions = app.permissionsFor(owner, programmes, func(permission string) []permissionChoice {
+			return app.permissionChoices(ctx, owner, permission)
+		})
 		if policy, err := app.queries.GetDefaultSRPPolicy(ctx, db.GetDefaultSRPPolicyParams{OwnerKind: owner.Kind, OwnerID: owner.ID}); err == nil {
 			view.SRPPolicy = policy.PolicyText
 		}

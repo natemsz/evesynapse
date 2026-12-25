@@ -126,6 +126,18 @@ var controlPieces = []Piece{
 		},
 	},
 	{
+		ID: "settings", Name: "Settings", Group: Controls,
+		Says: "Choices that each need a sentence: what it is and what it does at the left, its control at the right. Use it for a page of settings, where Fields would leave the reader guessing. It measures itself, so it works in a panel or beside another one.",
+		Owns: []string{"l-settings", "l-setting", "l-setting--wide"},
+		Narrow: []Form{
+			{"", "The control moves under its words, as wide as the row."},
+		},
+		Marks: []Mark{
+			{".l-setting", "one row: a block with the label and a sentence, then the control. Point the control at its sentence with aria-describedby"},
+			{".l-setting--wide", "on a row: the control is always under its words, for a long text"},
+		},
+	},
+	{
 		ID: "dialog", Name: "Dialog", Group: Controls,
 		Says: "A window over the page, for one short task. Escape, a press outside it or its close button closes it.",
 		Narrow: []Form{

@@ -4,6 +4,39 @@
   {{range .}}<a href="{{.Href}}"{{if .Active}} class="active" aria-current="page"{{end}}>{{.Label}}</a>{{end}}<span class="tabs-more" hidden><button type="button" class="tabs-more-btn" aria-expanded="false" aria-haspopup="true">More</button><span class="tabs-more-panel" hidden></span></span>{{if $.SubTabNote}}<span class="subtab-note"><span class="subtab-dot" aria-hidden="true"></span>{{$.SubTabNote}}</span>{{end}}
 </nav>{{end}}{{end}}
 
+{{/* The head of a page a corporation, alliance or community is run from
+     (module.OwnerHead): the chooser, or the name when there is one owner,
+     and the owner's other pages. */}}
+{{define "owner-head"}}
+<div class="l-head">
+  {{if gt (len .Options) 1}}<div class="l-head-pick">{{template "ownerselector" .Options}}</div>
+  <p class="l-head-sum"><b>{{.Name}}</b> · {{.Kind}}</p>{{else}}<h2 class="l-head-title l-keepcase">{{.Name}} <small class="l-dim">{{.Kind}}</small></h2>{{end}}
+</div>
+{{template "owner-tabs" .}}
+{{end}}
+
+{{define "owner-tabs"}}{{if gt (len .Tabs) 1}}<nav class="l-tabbar" aria-label="Pages of {{.Name}}">
+  {{range .Tabs}}<a href="{{.Href}}"{{if .On}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+</nav>{{end}}{{end}}
+
+{{/* Who else can run an owner's programmes (permissionsView). It goes in
+     the form that saves the choices. */}}
+{{define "owner-permissions"}}
+<section class="l-panel" aria-labelledby="perm-title">
+  <div class="l-panel-head"><h2 id="perm-title">Permissions</h2></div>
+  <p class="prose">{{.Always}} Choose who else can.</p>
+  <div class="l-settings">
+    {{range .Rows}}
+    <div class="l-setting">
+      <div><label for="perm-{{.Field}}">{{.Name}}</label><p id="perm-{{.Field}}-hint">{{.Hint}} <a href="{{.Href}}">{{.Open}}</a></p></div>
+      <select id="perm-{{.Field}}" name="{{.Field}}" aria-describedby="perm-{{.Field}}-hint">{{range .Choices}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+    </div>
+    {{end}}
+  </div>
+  {{with .GroupsHref}}<p class="l-note">To name people one by one, put them in a <a href="{{.}}">group</a>. Each group is a choice in these lists.</p>{{end}}
+</section>
+{{end}}
+
 {{/* A page's own tab bar (FRONTEND.md "Tabs", link tabs). Takes a
      *pageTabs (core_pagetabs.go); renders nothing for one tab or
      none. Each tab is a link to ?<param>=<key>, so it works with

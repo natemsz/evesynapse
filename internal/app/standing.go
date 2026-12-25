@@ -172,16 +172,26 @@ func (app *Application) whoChoices(ctx context.Context, owner orgOwner) []whoCho
 				out = append(out, whoChoice{ruleCorp + ":" + strconv.FormatInt(corp, 10), "Members of " + app.corpDisplayName(ctx, corp)})
 			}
 		}
-		for _, role := range eveCorpRoles {
-			out = append(out, whoChoice{ruleEVERole + ":" + role, "In-game role: " + strings.ReplaceAll(role, "_", " ")})
-		}
 	}
+	// The owner's own groups come before the long list of in-game roles.
 	groups, err := app.queries.ListOrgGroupsForOwner(ctx, db.ListOrgGroupsForOwnerParams{OwnerKind: owner.Kind, OwnerID: owner.ID})
 	if err != nil {
 		logging.Errorf("discord: groups of %s: %v", owner.Key(), err)
 	}
 	for _, group := range groups {
 		out = append(out, whoChoice{ruleGroup + ":" + strconv.FormatInt(group.ID, 10), "Group: " + group.Name})
+	}
+	if owner.Kind != ownerCommunity {
+		out = append(out, eveRoleChoices()...)
+	}
+	return out
+}
+
+// eveRoleChoices is every in-game corporation role a rule can name.
+func eveRoleChoices() []whoChoice {
+	out := make([]whoChoice, 0, len(eveCorpRoles))
+	for _, role := range eveCorpRoles {
+		out = append(out, whoChoice{ruleEVERole + ":" + role, "In-game role: " + strings.ReplaceAll(role, "_", " ")})
 	}
 	return out
 }

@@ -1,20 +1,27 @@
 {{define "cm-listed-panel"}}
   <section class="l-panel" aria-labelledby="cm-list-title">
-    <h2 id="cm-list-title">{{if .Find}}Communities matching “{{.Find}}”{{else}}Listed communities{{end}}</h2>
+    <div class="l-panel-head">
+      <h2 id="cm-list-title">{{if .Find}}Communities matching “{{.Find}}”{{else}}Find a community{{end}}</h2>
+      <search>
+        <form method="get" action="/fleets/communities/" class="cm-search">
+          <input type="search" id="cm-find" name="q" value="{{.Find}}" maxlength="60" autocomplete="off" enterkeyhint="search" placeholder="Community name" aria-label="Community name">
+          <button type="submit" class="btn">Search</button>
+        </form>
+      </search>
+    </div>
     {{if .Listed}}
-    <ul class="cm-cards" role="list">
+    <div class="l-cards">
       {{range .Listed}}
-      <li class="cm-card">
-        <div class="cm-card-top"><a class="cm-card-name" href="{{.Path}}">{{.Name}}</a><span class="badge">{{.Policy}}</span></div>
-        {{with .Description}}<p class="cm-card-about">{{.}}</p>{{end}}
-        <span class="cm-sub">{{.Members}} members</span>
-      </li>
+      <article class="l-card">
+        <div class="l-card-body"><h3><a class="l-card-link" href="{{.Path}}">{{.Name}}</a></h3><span class="l-sub">{{.Members}} members · {{.Policy}}</span></div>
+        {{with .Description}}<div class="l-card-more"><p class="l-sub cm-card-about">{{.}}</p></div>{{end}}
+      </article>
       {{end}}
-    </ul>
+    </div>
     {{else if .Find}}
-    <p class="cm-empty">No listed community matches that name. A community that is not listed can only be reached by its link.</p>
+    <p class="l-sub">No listed community matches that name. One that is not listed can only be reached by its link. <a href="/fleets/communities/">Show all</a></p>
     {{else}}
-    <p class="cm-empty">No community is listed yet. Communities stay off this list unless their leader adds them.</p>
+    <p class="l-sub">No community is listed yet. A community shows up here when its leader lists it.</p>
     {{end}}
   </section>
 {{end}}
@@ -27,37 +34,28 @@
 
 <div class="l-page cm-page">
 {{with .Directory}}
+{{$start := and (eq .Level "account") (not .AtLimit) .Characters}}
 <div class="l-head">
-  <p class="l-head-sum">Groups of players who fly together, whatever corporation they are in.</p>
-  <div class="l-head-act">
-    <search>
-      <form method="get" action="/fleets/communities/" class="cm-search">
-        <input type="search" id="cm-find" name="q" value="{{.Find}}" maxlength="60" autocomplete="off" enterkeyhint="search" placeholder="Find a community" aria-label="Find a community">
-        <button type="submit" class="btn btn-quiet">Search</button>
-      </form>
-    </search>
-    {{if and (eq .Level "account") (not .AtLimit) .Characters}}<button type="button" class="btn" data-open-modal="cm-start-modal">Start a community</button>{{end}}
-  </div>
+  <p class="l-head-sum">Groups of players who fly together, whatever corporation they are in.{{if eq .Level "account"}}{{if .AtLimit}} You lead {{.LedMost}}, the most one account can. Close one or hand it over to start another.{{else if not .Characters}} Link a working character to start one.{{end}}{{end}}</p>
+  {{if $start}}<div class="l-head-act"><button type="button" class="btn" data-open-modal="cm-start-modal">Start a community</button></div>{{end}}
 </div>
 
 {{if .Mine}}
 <section class="l-panel" aria-labelledby="cm-mine-title">
   <h2 id="cm-mine-title">Your communities</h2>
-  <ul class="cm-mine">
+  <div class="l-cards">
     {{range .Mine}}{{$row := .}}
-    <li>
-      <div class="cm-mine-top"><a class="cm-mine-name" href="{{.Path}}">{{.Name}}</a>{{with .Pending}}<a class="badge wait" href="{{$row.Path}}?show=requests">{{.}} waiting</a>{{end}}</div>
-      <span class="cm-sub">{{.Place}}, {{.Members}}{{if .Closed}}, closed{{end}}</span>
-      {{if .Fleets}}<span class="cm-mine-links"><a href="{{.Fleets}}">Fleets</a><a href="{{.Doctrines}}">Doctrines</a><a href="{{.Path}}">People</a></span>{{end}}
-    </li>
+    <article class="l-card">
+      <div class="l-card-body"><h3><a class="l-card-link" href="{{.Path}}">{{.Name}}</a></h3><span class="l-sub">{{.Place}} · {{.Members}}{{if .Closed}} · closed{{end}}</span></div>
+      {{with .Pending}}<div class="l-card-more"><a href="{{$row.Path}}?show=requests">{{.}} waiting to join</a></div>{{end}}
+      {{if or .Fleets .Settings}}<div class="l-card-foot">{{with .Fleets}}<a href="{{.}}">Fleets</a>{{end}}{{with .Doctrines}}<a href="{{.}}">Doctrines</a>{{end}}{{if .Fleets}}<a href="{{.Path}}">People</a>{{end}}{{with .Settings}}<a href="{{.}}">Settings</a>{{end}}</div>{{end}}
+    </article>
     {{end}}
-  </ul>
+  </div>
 </section>
 {{end}}
 
 {{if eq .Level "account"}}
-{{if .AtLimit}}<p class="cm-note">You lead {{.LedMost}} communities, the most one account can. Close one or hand it to someone else to start another.</p>
-{{else if not .Characters}}<p class="cm-note">Link a working character to start a community.</p>{{end}}
   {{template "cm-listed-panel" .}}
 {{if and (not .AtLimit) .Characters}}
 <div class="modal-backdrop" id="cm-start-modal" hidden>
@@ -83,7 +81,7 @@
 </div>
 {{end}}
 {{else}}
-<div class="l-sidebar l-sidebar--end cm-split">
+<div class="l-sidebar l-sidebar--end">
   {{template "cm-listed-panel" .}}
   <aside class="l-panel cm-next">
     {{if eq .Level "pilot"}}

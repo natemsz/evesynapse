@@ -7,78 +7,82 @@
 
 <div class="l-page">
 {{with .Groups}}
-<div class="l-head">
-  <div class="l-head-pick">{{template "ownerselector" .OwnerOptions}}</div>
-  {{with .Owner}}<p class="l-head-sum"><b>{{.Name}}</b> · {{.Kind}} · {{len .Groups}} {{if eq (len .Groups) 1}}group{{else}}groups{{end}}</p>{{end}}
-</div>
-<p class="prose">A group is a list of characters kept by hand: a special interest group, the fleet commanders, a logistics wing.{{if not (and .Owner .Owner.Community)}} A <a href="/discord/servers">Discord server's</a> rules can give everyone in a group a role.{{end}}</p>
-
 {{if not .Owner}}
 <div class="l-panel co-gate"><p>None of your characters is a director or runs a community, so there are no groups for you to keep.</p></div>
-{{end}}
-
+{{else}}
+{{template "owner-head" .Head}}
 {{with .Owner}}
 {{$owner := .}}
-<div class="co-cards">
-{{range .Groups}}
-<section class="l-panel co-card">
-  {{$group := .ID}}
-  <div class="co-card-head"><h3>{{.Name}}</h3><span class="co-hint">{{.Count}} member{{if ne .Count 1}}s{{end}}</span></div>
-  {{if .Description}}<p class="co-dim">{{.Description}}</p>{{end}}
-  {{if .Folded}}
-  <p><a class="btn btn-quiet" href="/groups/?owner={{$owner.Key}}&amp;group={{.ID}}">Open group</a></p>
-  {{else}}
-  {{if .Members}}
-  <ul class="row-list">
-    {{range .Members}}
-    <li><span>{{.Name}}{{if .Outside}} <small>no longer in the {{$owner.Kind}}, or not linked: counts for nothing until it is back</small>{{end}}</span>
-      <form method="post" action="/groups/{{$group}}/members/remove" class="inline-form"><input type="hidden" name="owner" value="{{$owner.Key}}"><input type="hidden" name="group" value="{{$group}}"><input type="hidden" name="character" value="{{.CharacterID}}"><button type="submit" class="btn btn-quiet">Remove</button></form></li>
-    {{end}}
-  </ul>
-  {{with .NextHref}}<p><a class="btn btn-quiet" href="{{.}}">Next page</a></p>{{end}}
-  {{else}}
-  <p class="co-dim">Nobody in this group yet.</p>
-  {{end}}
-  {{if or .Addable .ByName}}
-  <form method="post" action="/groups/{{.ID}}/members/add" class="add-row">
-    <input type="hidden" name="owner" value="{{$owner.Key}}">
-    <input type="hidden" name="group" value="{{.ID}}">
-    {{if .Addable}}<div class="charselector checkselector" data-checkselector data-summary="add" data-title="Add to {{.Name}}">
-      <input type="text" class="charselector-input" placeholder="Add characters…" autocomplete="off" aria-label="Characters to add to {{.Name}}. Type to search.">
-      <div class="charselector-dropdown" hidden>
-        {{range .Addable}}<label class="charselector-option" data-name="{{.Name}}"><input type="checkbox" name="character" value="{{.CharacterID}}"> <span class="charselector-name">{{.Name}}</span></label>
-        {{end}}
+<div class="l-console" data-depth="{{.Depth}}" data-land-top>
+  <div class="l-panes">
+    <nav class="l-pane l-pane--dir" aria-label="Groups">
+      <div class="l-pane-bar"><h2 class="l-pane-title">Groups <small class="l-dim">{{len .Groups}}</small></h2><a class="btn btn-quiet" href="{{.NewHref}}" data-l-step="in">New group</a></div>
+      <div class="dirlist">
+        {{range .Groups}}<a class="diritem{{if .On}} on{{end}}" href="{{.Href}}" data-l-step="in"{{if .On}} aria-current="true"{{end}}><span class="dir-top"><span class="dir-name">{{.Name}}</span><span class="dir-val">{{.Count}}</span></span>{{with .Description}}<span class="dir-sub">{{.}}</span>{{end}}</a>
+        {{else}}<p class="l-sub">No groups yet.</p>{{end}}
       </div>
-    </div>{{end}}
-    {{if .ByName}}<input type="text" name="name" maxlength="60" autocomplete="off" placeholder="Member's exact name" aria-label="Exact name of a member to add to {{.Name}}">{{end}}
-    <button type="submit">Add</button>
-  </form>
-  {{else if $owner.Community}}
-  <p class="co-dim"><small>Every member of the community is already in this group.</small></p>
-  {{else}}
-  <p class="co-dim"><small>Every linked character of the {{$owner.Kind}} is already in this group.</small></p>
-  {{end}}
-  {{end}}
-  <div class="co-card-foot">
-    <form method="post" action="/groups/{{.ID}}/delete" class="inline-form" data-confirm="Delete the group {{.Name}}?"><input type="hidden" name="owner" value="{{$owner.Key}}"><button type="submit" class="btn btn-danger">Delete this group</button></form>
-  </div>
-</section>
-{{end}}
+    </nav>
 
-<form method="post" action="/groups/create" class="l-panel co-card op-form">
-  <input type="hidden" name="owner" value="{{.Key}}">
-  <h3>New group</h3>
-  <label class="field"><span class="field-label">Name</span>
-    <input type="text" name="name" maxlength="60" required placeholder="e.g. Logistics wing"></label>
-  <label class="field"><span class="field-label">What it is for</span>
-    <input type="text" name="description" maxlength="200" placeholder="Optional"></label>
-  <div class="form-actions">
-    <button type="submit">Create group</button>
+    <section class="l-pane l-pane--main" aria-labelledby="gr-title">
+      <div class="l-pane-bar">
+        {{if .Groups}}<a class="l-back" href="/groups/?owner={{.Key}}" data-l-step="out">Groups</a>{{end}}
+        <h2 class="l-pane-title{{if .Open}} l-keepcase{{end}}" id="gr-title">{{with .Open}}{{.Name}}{{else}}New group{{end}}</h2>
+        {{with .Open}}<span class="l-dim">{{.Count}} member{{if ne .Count 1}}s{{end}}</span>{{end}}
+      </div>
+      <div class="l-stack">
+      {{with .Open}}
+      {{$group := .ID}}
+      {{with .Description}}<p class="prose">{{.}}</p>{{end}}
+      {{if or .Addable .ByName}}
+      <form method="post" action="/groups/{{.ID}}/members/add" class="add-row">
+        <input type="hidden" name="owner" value="{{$owner.Key}}">
+        <input type="hidden" name="group" value="{{.ID}}">
+        {{if .Addable}}<div class="charselector checkselector" data-checkselector data-summary="add" data-title="Add to {{.Name}}">
+          <input type="text" class="charselector-input" placeholder="Add characters…" autocomplete="off" aria-label="Characters to add to {{.Name}}. Type to search.">
+          <div class="charselector-dropdown" hidden>
+            {{range .Addable}}<label class="charselector-option" data-name="{{.Name}}"><input type="checkbox" name="character" value="{{.CharacterID}}"> <span class="charselector-name">{{.Name}}</span></label>
+            {{end}}
+          </div>
+        </div>{{end}}
+        {{if .ByName}}<input type="text" name="name" maxlength="60" autocomplete="off" placeholder="Member's exact name" aria-label="Exact name of a member to add to {{.Name}}">{{end}}
+        <button type="submit" class="btn">Add</button>
+      </form>
+      {{else}}
+      <p class="l-sub">{{if $owner.Community}}Every member of the community is in this group.{{else}}Every linked character of the {{$owner.Kind}} is in this group.{{end}}</p>
+      {{end}}
+      {{if .Members}}
+      <ul class="row-list">
+        {{range .Members}}
+        <li><span>{{.Name}}{{if .Outside}} <small>no longer in the {{$owner.Kind}} or not linked, so it does not count</small>{{end}}</span>
+          <form method="post" action="/groups/{{$group}}/members/remove" class="inline-form"><input type="hidden" name="owner" value="{{$owner.Key}}"><input type="hidden" name="group" value="{{$group}}"><input type="hidden" name="character" value="{{.CharacterID}}"><button type="submit" class="btn btn-neutral small" aria-label="Remove {{.Name}}">Remove</button></form></li>
+        {{end}}
+      </ul>
+      {{with .NextHref}}<p><a class="btn btn-quiet" href="{{.}}">Next page</a></p>{{end}}
+      {{else}}
+      <p class="l-sub">Nobody is in this group yet.</p>
+      {{end}}
+      <div class="l-panel-foot">
+        <p class="l-note">A group does nothing by itself. Name it in Permissions{{if not $owner.Community}} or in a Discord role rule{{end}} to give its members something.</p>
+        <form method="post" action="/groups/{{.ID}}/delete" class="inline-form" data-confirm="Delete the group {{.Name}}? What it was used for, such as {{if not $owner.Community}}Discord roles and {{end}}permissions, goes with it."><input type="hidden" name="owner" value="{{$owner.Key}}"><button type="submit" class="btn btn-danger">Delete group</button></form>
+      </div>
+      {{else}}
+      <p class="prose">A group is a list of characters you keep by hand, such as your fleet commanders or a logistics wing. {{if .Community}}Any active member can be added.{{else}}Any character of the {{.Kind}} that is linked to EveSynapse can be added.{{end}}</p>
+      <form method="post" action="/groups/create" class="l-stack" aria-labelledby="gr-title">
+        <input type="hidden" name="owner" value="{{.Key}}">
+        <div class="l-settings">
+          <div class="l-setting"><div><label for="gr-name">Name</label></div>
+            <input type="text" id="gr-name" name="name" maxlength="60" required autocomplete="off" placeholder="e.g. Logistics wing"></div>
+          <div class="l-setting"><div><label for="gr-for">What it is for</label><p id="gr-for-hint">Optional. It shows under the name in the list.</p></div>
+            <input type="text" id="gr-for" name="description" maxlength="200" autocomplete="off" aria-describedby="gr-for-hint"></div>
+        </div>
+        <div class="form-actions"><button type="submit" class="btn">Create group</button></div>
+      </form>
+      {{end}}
+      </div>
+    </section>
   </div>
-  {{if .Community}}<p class="co-dim"><small>Only active members of the community can be added.</small></p>
-  {{else}}<p class="co-dim"><small>Only characters linked to EveSynapse and in the {{.Kind}} can be added.</small></p>{{end}}
-</form>
 </div>
+{{end}}
 {{end}}
 {{end}}
 </div>

@@ -8,16 +8,19 @@
 <div class="l-page cm-page">
 {{with .Community}}
 {{$c := .}}
-<div class="l-head">
-  <h2 class="l-head-title">{{.Name}}</h2>
-  <p class="l-head-sum"><b>{{.Members}}</b> {{.MemberWord}}. {{.Policy}}.{{if .Closed}} <span class="badge wait">Closed</span>{{else if not .Listed}} Not listed.{{end}}</p>
-  <div class="l-head-act"><a class="btn btn-quiet" href="/fleets/communities/">All communities</a></div>
-</div>
-{{if .HistoryHref}}<nav class="cm-mine-links cm-jump" aria-label="This community's fleets"><a href="{{.HistoryHref}}">Past fleets and attendance</a>{{with .DoctrinesHref}}<a href="{{.}}">Doctrines</a>{{end}}<a href="{{.BoardHref}}">Leaderboard</a></nav>{{end}}
-{{with .Description}}<p class="prose cm-about">{{.}}</p>{{end}}
+<section class="l-panel l-focus l-subject" aria-labelledby="cm-name">
+  <div class="l-subject-id">
+    <h2 id="cm-name">{{.Name}}</h2>
+    <p class="l-dim"><b>{{.Members}}</b> {{.MemberWord}} · {{.Policy}}{{if .Closed}} · <span class="badge wait">Closed</span>{{else if not .Listed}} · Not listed{{end}}</p>
+    {{with .Description}}<p class="prose cm-about">{{.}}</p>{{end}}
+    {{if .HistoryHref}}<nav class="l-cluster" aria-label="This community's fleets"><a href="{{.HistoryHref}}">Past fleets and attendance</a>{{with .DoctrinesHref}}<a href="{{.}}">Doctrines</a>{{end}}<a href="{{.BoardHref}}">Leaderboard</a></nav>{{end}}
+  </div>
+  <a class="btn btn-quiet" href="/fleets/communities/">All communities</a>
+</section>
+{{template "owner-tabs" .Head}}
 
 <div class="l-sidebar cm-split">
-  <div class="cm-side">
+  <div class="l-stack">
   <aside class="l-panel cm-next" aria-labelledby="cm-you-title">
     <h2 id="cm-you-title">{{if .Yours}}Your place{{else}}Join{{end}}</h2>
 
@@ -29,7 +32,7 @@
     {{end}}
 
     {{if .Closed}}
-      <p>This community is closed and takes no new members.</p>
+      <p>This community is closed and takes no new members.{{if .Manages}} It can be reopened in <a href="{{.Path}}settings">its settings</a>.{{end}}</p>
     {{else if .NeedsInvite}}
       {{if not .SeesPeople}}<p>This community takes new members through its invite link. Ask someone in it for the link.</p>{{end}}
     {{else if eq .Level "anonymous"}}
@@ -59,46 +62,6 @@
     </div>
     {{end}}
   </aside>
-    {{if .Manages}}
-    <details class="l-panel cm-settings">
-  <summary><h2 id="cm-settings-title">Settings</h2></summary>
-  {{if .Closed}}
-    {{if .CanReopen}}
-    {{if not .Leads}}<p>This community has no leader. Reopening it makes you the leader.</p>{{end}}
-    <form method="post" action="{{.Path}}reopen"><button type="submit">Reopen community</button></form>
-    {{else}}
-    <p>Only the leader can reopen this community.</p>
-    {{end}}
-  {{else}}
-  <form method="post" action="{{.Path}}settings" class="cm-form" aria-labelledby="cm-settings-title">
-    <label class="field"><span class="field-label">Name</span>
-      <input type="text" name="name" value="{{.Name}}" maxlength="60" required autocomplete="off"></label>
-    <label class="field"><span class="field-label">What it is for (optional)</span>
-      <textarea name="description" maxlength="500" rows="3">{{.Description}}</textarea></label>
-    <fieldset class="cm-choices">
-      <legend class="field-label">New members</legend>
-      {{range .Policies}}
-      <label><input type="radio" name="join_policy" value="{{.Value}}"{{if .Selected}} checked{{end}}><span>{{.Label}}<small>{{.Hint}}</small></span></label>
-      {{end}}
-    </fieldset>
-    <label class="cm-check"><input type="checkbox" name="listed" value="1"{{if .Listed}} checked{{end}}><span>List it in the communities directory</span></label>
-    <button type="submit">Save settings</button>
-  </form>
-  {{with .InviteURL}}
-  <div class="cm-invite">
-    <label class="field"><span class="field-label">Private link</span>
-      <input type="text" value="{{.}}" readonly aria-describedby="cm-link-hint"><span class="field-hint" id="cm-link-hint">{{$c.InviteHint}}</span></label>
-    <form method="post" action="{{$c.Path}}invite" data-confirm="Make a new link? The current link stops working."><button type="submit" class="btn btn-quiet">Make a new link</button></form>
-  </div>
-  {{end}}
-  <div class="cm-stack cm-row">
-    {{with .GroupsHref}}<a class="btn btn-quiet" href="{{.}}">Manage groups</a>{{end}}
-    {{with .PermissionsHref}}<a class="btn btn-quiet" href="{{.}}">Who plans fleets and keeps doctrines</a>{{end}}
-    {{if .Leads}}<form method="post" action="{{.Path}}close" data-confirm="Close {{.Name}}? It leaves the directory and takes no new members. You can reopen it."><button type="submit" class="btn btn-danger">Close community</button></form>{{end}}
-  </div>
-  {{end}}
-    </details>
-    {{end}}
     {{if .FleetRecord}}
     <section class="l-panel cm-next" aria-labelledby="cm-fleet-title">
       <h2 id="cm-fleet-title">Fleet record</h2>
@@ -114,7 +77,7 @@
       {{else}}
       <p>No doctrines yet.</p>
       {{end}}
-      {{with .DoctrinesHref}}<a class="btn btn-quiet" href="{{.}}">Open doctrines</a>{{end}}
+      {{with .DoctrinesHref}}<a href="{{.}}">All doctrines</a>{{end}}
     </section>
     {{end}}
   </div>
@@ -122,7 +85,7 @@
   <section class="l-panel" aria-labelledby="cm-people-title">
     <h2 id="cm-people-title">People</h2>
     {{if not .SeesPeople}}
-    <p class="cm-empty">Member names are shown to members only.</p>
+    <p class="l-sub">Member names are shown to members only.</p>
     {{else}}
       {{with .Managers}}
       <ul class="cm-managers" aria-label="Who runs this community">
@@ -134,16 +97,15 @@
         <search>
           <form method="get" action="{{.Path}}" class="cm-search">
             {{with .Show}}<input type="hidden" name="show" value="{{.}}">{{end}}
-            <label class="field-label" for="cm-find-member">Jump to a name</label>
-            <input type="search" id="cm-find-member" name="find" value="{{.Find}}" maxlength="60" autocomplete="off" enterkeyhint="search">
-            <button type="submit" class="btn btn-quiet">Go</button>
+            <input type="search" id="cm-find-member" name="find" placeholder="Jump to a name" aria-label="Jump to a name" value="{{.Find}}" maxlength="60" autocomplete="off" enterkeyhint="search">
+            <button type="submit" class="btn">Go</button>
           </form>
         </search>
       </div>
       {{if .Rows}}
-      <div class="cm-table-box"><table class="cm-table cm-members">
+      <div class="tw"><table class="cm-members" data-narrow="rows">
         <colgroup><col>{{if not .RowsInline}}<col class="cm-col-place">{{end}}<col class="cm-col-date">{{if .Manages}}<col class="cm-col-manage">{{end}}</colgroup>
-        <thead><tr><th>Pilot</th>{{if not .RowsInline}}<th>Place</th>{{end}}<th>{{if eq .Show "requests"}}Asked{{else}}Joined{{end}}</th>{{if .Manages}}<th>Manage</th>{{end}}</tr></thead>
+        <thead><tr><th data-col="title">Pilot</th>{{if not .RowsInline}}<th>Place</th>{{end}}<th>{{if eq .Show "requests"}}Asked{{else}}Joined{{end}}</th>{{if .Manages}}<th data-col="controls"><span class="visually-hidden">Manage</span></th>{{end}}</tr></thead>
         <tbody>
           {{range .Rows}}
           <tr>
@@ -155,7 +117,7 @@
               {{if $c.RowsInline}}
               <div class="cm-actions">{{range .Actions}}{{template "community_action" .}}{{end}}</div>
               {{else}}
-              <details class="cm-manage"><summary>Manage</summary>
+              <details class="cm-manage"><summary class="btn btn-neutral small">Manage</summary>
                 <div class="cm-actions">{{range .Actions}}{{template "community_action" .}}{{end}}</div>
               </details>
               {{end}}
@@ -167,7 +129,7 @@
       </table></div>
       {{with .NextHref}}<p><a class="btn btn-quiet" href="{{.}}">Next page</a></p>{{end}}
       {{else}}
-      <p class="cm-empty">{{if eq .Show "requests"}}No one is waiting for an answer.{{else if eq .Show "banned"}}No one is banned.{{else if .Find}}No member from that name onward.{{else}}No members yet.{{end}}</p>
+      <p class="l-sub">{{if eq .Show "requests"}}No one is waiting for an answer.{{else if eq .Show "banned"}}No one is banned.{{else if .Find}}No member from that name onward.{{else}}No members yet.{{end}}</p>
       {{end}}
     {{end}}
   </section>

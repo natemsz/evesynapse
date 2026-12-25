@@ -5,148 +5,145 @@
 
 {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
 
-<div class="l-page">
+<div class="l-page controls-lg">
 {{with .DiscordServers}}
-<div class="l-head">
-  <div class="l-head-pick">{{template "ownerselector" .OwnerOptions}}</div>
-  {{with .Owner}}<p class="l-head-sum"><b>{{.Name}}</b> · {{.Kind}} · {{len .Servers}} {{if eq (len .Servers) 1}}server{{else}}servers{{end}}</p>
-  {{if $.DiscordServers.CanInstall}}
-  <form method="post" action="/discord/servers/add" class="l-head-act inline-form">
-    <input type="hidden" name="owner" value="{{.Key}}">
-    <button type="submit" class="btn">Add the bot to a server</button>
-  </form>
-  {{end}}{{end}}
-</div>
-<p class="prose">The EveSynapse bot can be added to the Discord server of a corporation or an alliance. There it gives roles to members who have connected their Discord account, and posts new fleets in a channel. A corporation's servers are set up by its directors, an alliance's by the directors of its executor corporation.</p>
-
+{{$can := .CanInstall}}
 {{if not .Owner}}
-<div class="l-panel co-gate"><p class="prose">None of your characters is a director, so there is nothing for you to set up here. To get your own roles, connect your Discord account under <a href="/settings#notifications">notification settings</a>.</p></div>
-{{end}}
-
+<div class="l-panel co-gate"><p>None of your characters is a director, so there is nothing for you to set up here. To get your own roles, connect your Discord account under <a href="/settings#notifications">notification settings</a>.</p></div>
+{{else}}
+{{template "owner-head" .Head}}
 {{with .Owner}}
 {{$owner := .}}
-{{if $.DiscordServers.CanInstall}}<p class="prose">Discord will ask which server, and shows what the bot may do there. You need permission to manage that server.</p>{{end}}
+{{if not .Servers}}
+<section class="l-panel l-stack" aria-labelledby="ds-none">
+  <h2 id="ds-none">No server yet</h2>
+  <p class="prose">Add the EveSynapse bot to the {{.Kind}}'s Discord server, and it gives members their roles, posts new fleets, and keeps channels private. {{if $can}}Discord asks which server, and shows what the bot may do there. You need permission to manage that server.{{else}}The bot is not set up on this site yet, so no server can be added.{{end}}</p>
+  {{if $can}}<form method="post" action="/discord/servers/add" class="inline-form"><input type="hidden" name="owner" value="{{.Key}}"><button type="submit" class="btn btn-main">Add the bot to a server</button></form>{{end}}
+</section>
+{{end}}
 
 {{range .Servers}}
 {{$guild := .GuildID}}
-<section class="l-panel foldable discord-server">
-<h2 class="co-h2">{{.Name}}</h2>
+<div class="l-panel-head ds-name">
+  <h2 class="l-keepcase" id="ds-{{$guild}}">{{.Name}}</h2>
+  <form method="post" action="/discord/servers/{{$guild}}/remove" class="inline-form" data-confirm="Remove {{.Name}}? The bot takes back the roles it gave there, then leaves the server."><button type="submit" class="btn btn-danger">Remove server</button></form>
+</div>
 {{if .Unreachable}}
-<p class="err">Discord would not list this server's roles and channels. If the bot was removed from the server, add it again above, or remove the server here.</p>
+<p class="err">Discord would not list this server's roles and channels. If the bot was removed from the server, add it again below, or remove the server here.</p>
 {{else}}
-<div class="co-cards">
-
-<section class="l-panel co-card">
-  <div class="co-card-head"><h3>Roles</h3><a class="btn" href="/groups/">Create groups</a></div>
-  <p class="prose">A member gets every role they qualify for and loses each one when they stop qualifying. The bot can only give roles that sit below its own in the server's role list.</p>
-  {{if .Rules}}
-  <div class="tw">
-  <table>
-    <thead><tr><th>Who</th><th>Gets the role</th><th></th></tr></thead>
-    <tbody>
-    {{range .Rules}}
-      <tr><td>{{.Who}}</td><td>{{.Role}}</td><td><form method="post" action="/discord/servers/{{$guild}}/rules/{{.ID}}/remove" class="inline-form"><button type="submit" class="btn">Remove</button></form></td></tr>
+<div class="l-switcher ds-parts">
+<div class="l-stack">
+  <section class="l-panel l-stack" aria-labelledby="ds-roles-{{$guild}}">
+    <h3 id="ds-roles-{{$guild}}">Roles</h3>
+    <p class="prose">A member gets every role they qualify for, and loses it when they stop qualifying. The bot can only give roles that sit below its own in the server's role list.</p>
+    {{if .Rules}}
+    <div class="tw">
+    <table>
+      <thead><tr><th>Who</th><th>Gets the role</th><th><span class="visually-hidden">Remove</span></th></tr></thead>
+      <tbody>
+      {{range .Rules}}
+        <tr><td>{{.Who}}</td><td>{{.Role}}</td><td class="ds-do"><form method="post" action="/discord/servers/{{$guild}}/rules/{{.ID}}/remove" class="inline-form"><button type="submit" class="btn btn-neutral small" aria-label="Remove the rule for {{.Who}}">Remove</button></form></td></tr>
+      {{end}}
+      </tbody>
+    </table>
+    </div>
+    {{else}}
+    <p class="l-sub">No rules yet, so the bot gives no roles here.</p>
     {{end}}
-    </tbody>
-  </table>
-  </div>
-  {{else}}
-  <p class="hint">No rules yet: the bot gives no roles here.</p>
-  {{end}}
-  <form method="post" action="/discord/servers/{{.GuildID}}/rules/add" class="op-form">
-    <div class="form-grid">
-      <label class="field"><span class="field-label">Give</span>
+    <form method="post" action="/discord/servers/{{$guild}}/rules/add" class="ds-add" aria-label="Add a role rule">
+      <label class="field"><span class="field-label">Who</span>
         <select name="who">{{range .Who}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>
-      <label class="field"><span class="field-label">The role</span>
+      <label class="field"><span class="field-label">Gets the role</span>
         <select name="role">{{range .Roles}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+      <button type="submit" class="btn">Add rule</button>
+    </form>
+  </section>
+
+  <section class="l-panel l-stack" aria-labelledby="ds-private-{{$guild}}">
+    <h3 id="ds-private-{{$guild}}">Private channels</h3>
+    <p class="prose">Pick a channel and tick the roles that may open it. The bot hides it from everyone else. Saving a channel again replaces its list. Save it with nothing ticked and the bot stops managing it.</p>
+    {{if .Managed}}
+    <div class="tw">
+    <table>
+      <thead><tr><th>Channel</th><th>Can be opened by</th></tr></thead>
+      <tbody>
+      {{range .Managed}}
+        <tr><td>{{.Name}}</td><td>{{.Roles}}</td></tr>
+      {{end}}
+      </tbody>
+    </table>
     </div>
-    <div class="form-actions"><button type="submit">Add rule</button></div>
-  </form>
-</section>
-
-<section class="l-panel co-card">
-  <h3>Members and fleets</h3>
-  <form method="post" action="/discord/servers/{{.GuildID}}/save" class="op-form">
-    <label class="check-row"><input type="checkbox" name="auto_join" value="1"{{if .AutoJoin}} checked{{end}}> <span>Add members of the {{.MemberWord}} to this server automatically, once they have connected Discord</span></label>
-    <p class="hint">Only someone with a character in the {{.MemberWord}} is ever added; they agree to it on Discord when they connect.</p>
-    <label class="field"><span class="field-label">Post new fleets in</span>
-      <select name="ops_channel">{{range .Channels}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
-    <div class="form-actions"><button type="submit">Save</button></div>
-  </form>
-</section>
-
-<section class="l-panel co-card">
-  <h3>Private channels</h3>
-  <p class="hint">Pick a channel and tick the roles that may open it: the bot hides it from everyone else. Saving a channel again replaces its list; saving it with nothing ticked stops the bot managing it.</p>
-  {{if .Managed}}
-  <div class="tw">
-  <table>
-    <thead><tr><th>Channel</th><th>Can be opened by</th></tr></thead>
-    <tbody>
-    {{range .Managed}}
-      <tr><td>{{.Name}}</td><td>{{.Roles}}</td></tr>
+    {{else}}
+    <p class="l-sub">The bot is not keeping any channel private here.</p>
     {{end}}
-    </tbody>
-  </table>
-  </div>
-  {{else}}
-  <p class="hint">The bot is not keeping any channel private here.</p>
-  {{end}}
-  <form method="post" action="/discord/servers/{{.GuildID}}/channels" class="op-form">
-    <label class="field"><span class="field-label">Channel</span>
-      <select name="channel">{{range .AllChannels}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
-    <span class="field-label">Private to</span>
-    <div class="chip-list">
-      {{range .Roles}}<label><input type="checkbox" name="role" value="{{.ID}}"> {{.Name}}</label>
-      {{end}}
-    </div>
-    <div class="form-actions"><button type="submit">Save channel</button></div>
-  </form>
-</section>
+    <form method="post" action="/discord/servers/{{$guild}}/channels" class="l-stack" aria-labelledby="ds-private-{{$guild}}">
+      <label class="field"><span class="field-label">Channel</span>
+        <select name="channel">{{range .AllChannels}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+      <fieldset class="ds-ticks"><legend class="field-label">Roles that can open it</legend>
+        <div class="chip-list">{{range .Roles}}<label><input type="checkbox" name="role" value="{{.ID}}"> {{.Name}}</label>{{end}}</div></fieldset>
+      <div class="form-actions"><button type="submit" class="btn">Save channel</button></div>
+    </form>
+  </section>
+</div>
 
-<section class="l-panel co-card">
-  <h3>Removals</h3>
-  <p class="warn-note prose"><strong>This removes people who never connected EveSynapse too.</strong> Everyone in the server has to be owed a role by a rule, or hold a protected role. People are kicked, not banned, a few at a time, and can come back with an invite.</p>
-  <form method="post" action="/discord/servers/{{.GuildID}}/removals" class="op-form">
-    <label class="check-row"><input type="checkbox" name="kick_enabled" value="1"{{if .Kick}} checked{{end}}> <span>Remove from this server anyone who is owed no role by the rules</span></label>
-    <span class="field-label">Never removed: bots, the owner, anyone in their first 24 hours, and holders of</span>
-    <div class="chip-list">
-      {{range .Exempt}}<label><input type="checkbox" name="exempt" value="{{.ID}}"{{if .Selected}} checked{{end}}> {{.Name}}</label>
-      {{end}}
-    </div>
-    <div class="form-actions"><button type="submit">Save removals</button></div>
-  </form>
-  <div class="co-card-foot">
-    <form method="post" action="/discord/servers/{{.GuildID}}/removals/preview" class="inline-form"><button type="submit" class="btn">Show who would be removed</button></form>
-  </div>
-</section>
+<div class="l-stack">
+  <section class="l-panel" aria-labelledby="ds-set-{{$guild}}">
+    <h3 id="ds-set-{{$guild}}">Members and fleets</h3>
+    <form method="post" action="/discord/servers/{{$guild}}/save" class="l-stack" aria-labelledby="ds-set-{{$guild}}">
+      <div class="l-settings">
+        <div class="l-setting">
+          <div><b>New members</b><p id="ds-join-{{$guild}}">Once a member connects Discord, the bot can add them without an invite. Only someone with a character in the {{.MemberWord}} is ever added.</p></div>
+          <label class="check-row"><input type="checkbox" aria-describedby="ds-join-{{$guild}}" name="auto_join" value="1"{{if .AutoJoin}} checked{{end}}> <span>Add them automatically</span></label>
+        </div>
+        <div class="l-setting">
+          <div><label for="ds-ops-{{$guild}}">Fleet channel</label><p id="ds-ops-hint-{{$guild}}">New fleets are posted here.</p></div>
+          <select id="ds-ops-{{$guild}}" name="ops_channel" aria-describedby="ds-ops-hint-{{$guild}}">{{range .Channels}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+        </div>
+      </div>
+      <div class="form-actions"><button type="submit" class="btn">Save</button></div>
+    </form>
+  </section>
 
+  <section class="l-panel l-stack" aria-labelledby="ds-kick-{{$guild}}">
+    <h3 id="ds-kick-{{$guild}}">Removing people</h3>
+    <p class="warn-note prose"><strong>This also removes people who never connected EveSynapse.</strong> With it on, everyone in the server needs a role from a rule, or a protected role. People are kicked, not banned, a few at a time, and can come back with an invite.</p>
+    <form method="post" action="/discord/servers/{{$guild}}/removals" class="l-stack" aria-labelledby="ds-kick-{{$guild}}">
+      <label class="check-row"><input type="checkbox" name="kick_enabled" value="1"{{if .Kick}} checked{{end}}> <span>Remove anyone who gets no role from the rules</span></label>
+      <fieldset class="ds-ticks"><legend class="field-label">Protected roles</legend>
+        <p class="l-sub">Holders are never removed. Bots, the server's owner and anyone in their first 24 hours are always safe.</p>
+        <div class="chip-list">{{range .Exempt}}<label><input type="checkbox" name="exempt" value="{{.ID}}"{{if .Selected}} checked{{end}}> {{.Name}}</label>{{end}}</div></fieldset>
+      <div class="form-actions"><button type="submit" class="btn">Save</button></div>
+    </form>
+    <form method="post" action="/discord/servers/{{$guild}}/removals/preview" class="l-panel-foot"><p class="l-note">Check who that is before you turn it on. It goes by what is saved.</p><button type="submit" class="btn btn-quiet">Show who would be removed</button></form>
+  </section>
+</div>
 </div>
 {{end}}
-<div class="co-card-foot">
-  <form method="post" action="/discord/servers/{{.GuildID}}/remove" class="inline-form"><button type="submit" class="btn btn-danger">Remove this server</button></form>
-</div>
+{{end}}
+
+{{if and .Servers $can}}
+<section class="l-panel l-stack" aria-labelledby="ds-more">
+  <h2 id="ds-more">Another server</h2>
+  <p class="prose">Discord asks which server, and shows what the bot may do there. You need permission to manage that server.</p>
+  <form method="post" action="/discord/servers/add" class="inline-form"><input type="hidden" name="owner" value="{{.Key}}"><button type="submit" class="btn">Add the bot to a server</button></form>
 </section>
-{{else}}
-<div class="l-panel co-gate"><p>No server yet.{{if $.DiscordServers.CanInstall}} Add the bot to one with the button above.{{end}}</p></div>
 {{end}}
 {{end}}
 
-{{if .Shares}}
-<div class="co-sec"><h2>Fleets in an alliance's server</h2></div>
-<section class="l-panel">
-  <p class="prose">A corporation's fleets are posted in its own servers. They are posted in its alliance's server only if you say so here.</p>
-  {{range .Shares}}
-  <form method="post" action="/discord/servers/share" class="add-row">
+{{range .Shares}}
+<section class="l-panel" aria-labelledby="ds-share">
+  <h2 id="ds-share">Alliance server</h2>
+  <form method="post" action="/discord/servers/share" class="l-stack" aria-labelledby="ds-share">
     <input type="hidden" name="corporation" value="{{.CorporationID}}">
-    <label class="check-row"><input type="checkbox" name="share" value="1"{{if .On}} checked{{end}}> <span>Also post {{.Name}}'s new fleets in the {{.Alliance}} server</span></label>
-    <button type="submit">Save</button>
+    <div class="l-settings"><div class="l-setting">
+      <div><b>Fleets in {{.Alliance}}'s server</b><p id="ds-share-hint">{{.Name}}'s fleets are posted in its own servers. They go to the alliance's server only if you say so.</p></div>
+      <label class="check-row"><input type="checkbox" aria-describedby="ds-share-hint" name="share" value="1"{{if .On}} checked{{end}}> <span>Post them there too</span></label>
+    </div></div>
+    <div class="form-actions"><button type="submit" class="btn">Save</button></div>
   </form>
-  {{end}}
 </section>
 {{end}}
-
-{{if not .CanInstall}}<p class="co-note">The Discord bot is not set up on this site.</p>{{end}}
+{{end}}
 {{end}}
 </div>
 {{end}}

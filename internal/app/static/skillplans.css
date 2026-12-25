@@ -48,7 +48,7 @@
    The plan drawn to scale, left to right in training order: each
    segment one row of the table, its length that row's share of the
    time. Plan skills are the ember; prerequisites the plan pulled in
-   sit quieter. A hairline in the pane's colour parts the segments so
+   sit quieter. A hairline in the pane's color parts the segments so
    short ones still read as their own. */
 .sp-timeline { margin: 0 0 var(--space-4); }
 .sp-tl-bar { display: block; width: 100%; height: 0.9rem; border-radius: var(--r-xs); background: var(--surface-inset); overflow: hidden; }

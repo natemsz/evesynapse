@@ -186,10 +186,17 @@ commit.
 
 ### Modal
 
-One implementation behind every pop-up (add-module, fit picker,
-planner dialogs, quick jump). Markup: a `.modal-backdrop`
-wrapping a `.modal`, rendered hidden. Drive it through
-`EveSynapseModal`:
+A window over the page is one of three:
+
+| It is | Use |
+| --- | --- |
+| a form, a list or details the page already holds | a `.modal-backdrop` around a `.modal`, below |
+| a question before something is lost | `data-confirm`, or `EveSynapseContent.ask` from a script |
+| a card image to pass on | the share dialog |
+
+**A window of the page's own.** Render the `.modal-backdrop` hidden.
+A button or link with `data-open-modal="<id>"` opens it; a script drives
+it through `EveSynapseModal`:
 
 - `open(el, {onClose, focus})`, shows the backdrop in the
   browser's top layer (manual popover, so the blur covers top
@@ -200,6 +207,14 @@ wrapping a `.modal`, rendered hidden. Drive it through
 - Backdrop click, any `[data-close-modal]` inside, or Escape
   closes the topmost. Dialogs inside swapped-out content close
   with the swap.
+
+**A question.** A form with `data-confirm="Delete this basket? Its value
+history goes with it."` asks before it submits: the first question is the
+title, the rest is the sentence under it, and the pressed button's own words
+go on the button that goes ahead. `EveSynapseContent.ask({title, text, yes,
+no}, go)` asks from a script and runs `go` on yes only. No has the focus, and
+Escape or a click outside means no. Ask only when something is lost for good.
+Never `window.confirm`.
 
 A window with no backdrop (the fitting modelers, manual popovers)
 closes on a click outside it and stops that click, so a missed
@@ -214,8 +229,8 @@ the card's preview, loaded only when the dialog first opens, with
 the link's full address in a read-only box with its Copy URL button,
 then Copy image, Download and the device's own share sheet (the
 copy image and share buttons show only where the browser supports
-them). Any element with `data-share-card="{id}"` opens
-it through `EveSynapseModal`; an opener may carry
+them). It is a native `<dialog>`. Any element with
+`data-share-card="{id}"` opens it; an opener may carry
 `data-share-image`, `data-share-link`, `data-share-download` and
 `data-share-name` to point the dialog at another card (the
 fitting tool does, once a fit has a page). The address box is
@@ -391,9 +406,8 @@ recipe under "Adding things".
 - A button that navigates carries `data-href="/path"` (same-
   site paths only), CSP allows no inline handlers, so there is
   no `onclick`, ever.
-- A form that needs a confirm carries `data-confirm="…"`; the
-  ask happens before submit, and the form still works without
-  JS as a plain submit.
+- A form that needs a confirm carries `data-confirm="…"` (see
+  "Modal"); it still works without JS as a plain submit.
 - A filter control that should apply immediately carries
   `data-autosubmit`; its form keeps its submit button for
   no-JS readers.
@@ -530,7 +544,7 @@ off.
   `.itm-icon`, `.itm-meta.meta-<tier>`, `.itm-name`, `.itm-qty`,
   `.itm-sub`.
 - **`{{template "ui-attr-row" .}}`** takes an `itemsheet.AttrRow`:
-  the kind's glyph and colour, label, value (linked when `Link` is
+  the kind's glyph and color, label, value (linked when `Link` is
   set), and under a changed value its base and change, `good` or
   `bad`; a row with `Resists` draws as a resist row. Classes:
   `.attr-list` (`.attr-list--full` at the data size), `.attr-row`,
@@ -538,7 +552,7 @@ off.
 - **`{{template "ui-resists" .}}`** takes an `itemsheet.ResistsView`
   (rows, and `Full` for item sheets and fitting): each layer with its
   four cells filled to their figures in the vision scheme's damage
-  colours. Full is the headed grid the item page's Defense and the
+  colors. Full is the headed grid the item page's Defense and the
   fitting workbench's Defense panel show (`FitStatsView.TankView`); a
   row's or cell's `Fig` puts the workbench's `data-fit-fig` hook on
   its layer or cell.
@@ -602,7 +616,7 @@ off.
 ### Figure kinds (`k-*` and `#fg-*`)
 
 A fitting figure (DPS, optimal, tracking, CPU, shield HP and so on)
-carries a kind: one word that picks its glyph and its colour. A kind
+carries a kind: one word that picks its glyph and its color. A kind
 looks the same everywhere: the workbench and its tooltips, the search
 and Browse rows, the charge rows, the item sheet and the inspectors.
 
@@ -615,17 +629,17 @@ and Browse rows, the charge rows, the item sheet and the inspectors.
   (electronic warfare strengths and resistances), `charge` (charge
   size, groups, charges per cycle), `meta` (tech and meta level),
   `restrict` (where an item may be used or fitted), `mining`.
-- **Colour:** the class `k-<kind>` sets `--k` from the `--k-<kind>`
+- **Color:** the class `k-<kind>` sets `--k` from the `--k-<kind>`
   token (item_primitives.css). Everything inside reads `var(--k)`: the glyph's
   stroke, and the value where the markup tints it (a 70% mix of `--k`
   into `--text`). A `good` or `bad` class on a value wins with its
-  status colour.
+  status color.
 - **Glyph:** the symbol `#fg-<kind>` in base.html, drawn as
   `<svg class="fit-g" viewBox="0 0 16 16" aria-hidden="true"><use href="#fg-<kind>"/></svg>`:
   `{{template "fit-g" "<kind>"}}` in the workbench templates,
   `FitTipUI.glyph(kind)` in JS (class `fit-tip-g`, the same rule).
 - **Damage types:** `#fg-em`, `#fg-thermal`, `#fg-kinetic` and
-  `#fg-explosive` are glyphs, not kinds: they wear the resist colours
+  `#fg-explosive` are glyphs, not kinds: they wear the resist colors
   (`res-em`, `res-th`, `res-kin`, `res-exp`). `fitview.FitDamageShares`
   turns a `fit.DamageMix` into the types dealt, in game order, each
   with its glyph, class, share and DPS. The `fit-dmg-mix` partial
@@ -662,7 +676,7 @@ and Browse rows, the charge rows, the item sheet and the inspectors.
     value), the `fit-chip-sub` partial.
   - Search, Browse and charge rows: `.sug-fact.k-<kind>` (glyph,
     text), `factEl` in fit.js. A bare figure is `.sug-fig`: the value
-    in the kind's colour, its label in the title, a slash between
+    in the kind's color, its label in the title, a slash between
     figures (`chargeFigs`).
   - Panels and the item sheet's attribute lists: the row carries
     `k-<kind>` and its `dt` leads with the glyph; the item sheet
@@ -683,7 +697,7 @@ and Browse rows, the charge rows, the item sheet and the inspectors.
 When an edit in the fitting workbench moves a figure, fit.js shows it
 where the figure stands: a chip with the change (`.fit-delta`, `good` or
 `bad`), a glow on the box that holds it (`.fit-pulse`, in the box's
-`--k` or a resist cell's damage colour), and its bar running from the
+`--k` or a resist cell's damage color), and its bar running from the
 old level to the new. The chip stands right beside its number, except a
 resist's, which rides its cell's top edge for want of room. The cues
 never widen or move a box; reduced motion keeps the chip and a still
@@ -933,10 +947,12 @@ part (or a `.w-side`) beside the rest when the card is much wider
 than tall (a size container's aspect ratio, so cards that take
 their content's height stack); `.w-head` sets the lead beside its
 tiles (on one line where rows are fixed: tiles that do not fit
-beside the lead are not drawn); `.w-cols` sets the chart beside a side list. Series colours
-are `--w-s1` to `--w-s4` (`.w-s1` on a mark), one categorical
-order checked for colour-blind separation on the card surface;
-text never takes them.
+beside the lead are not drawn); `.w-cols` sets the chart beside a side list. Series colors
+are `--w-s1` to `--w-s5` (`.w-s1` on a mark), one categorical
+order checked for color-blind separation on the card surface;
+text never takes them. They stay the same in every scheme, and so do
+the pie slices (`--pie-*`): an order that follows the accent loses its
+separation as soon as the accent is one of its own hues.
 
 **Expand.** Each card's heading has an Expand button (shown by
 home.js): it opens the widget's largest form in the shared modal,
@@ -1179,7 +1195,7 @@ The closed select wears the selector's accent chevron
 (`select:not([multiple]):not([size])` in style.css). The chevron and
 the select's right padding are marked important, so a page sheet's
 `background` or `padding` shorthand cannot wipe the arrow; a page
-sets only the select's colours, border and other sides. Touch screens
+sets only the select's colors, border and other sides. Touch screens
 keep the system picker; `data-native` on a select keeps the browser's
 popup for that one. Multiple and sized selects are left alone.
 Without JavaScript the select is the browser's own, so the fallback
@@ -1333,7 +1349,7 @@ on the markup:
   paint, the pinned first cell included; as a card the highlight is
   the card's own.
 - A row marks itself with an edge (ready to build, a loss, an
-  order outbid) by setting `--row-edge` (a colour) and
+  order outbid) by setting `--row-edge` (a color) and
   `--row-edge-w` (a width) on the `tr`, never a box-shadow of its
   own: the edge rides the first cell in a table and the card's side
   as cards, so it never lands beside a control.
@@ -1667,7 +1683,7 @@ that restyles a kit piece.
   column, a pane's bar) paints with it. A block with its own background
   sets `--ground` too.
 - Selection: `--sel-bg`, `--sel-edge` and `--sel-row`, all from the
-  theme's accent, so every scheme highlights in its own colour. Never a fixed colour for "selected".
+  theme's accent, so every scheme highlights in its own color. Never a fixed color for "selected".
 - Figures and bars: `--track` is a bar's groove, `--data` its fill.
   `--good`, `--bad` and `--warn` are a figure's states and follow the
   colorblind modes.
@@ -1681,7 +1697,7 @@ that restyles a kit piece.
 - Accent: it marks the action and the selection, nothing else. As text
   it is `--accent-text` (three schemes have an accent too deep to read),
   and text on a filled accent is `--on-accent`.
-  Anything in the theme's colour names `var(--accent)`,
+  Anything in the theme's color names `var(--accent)`,
   and a wash, edge or glow mixes it to strength with
   `color-mix(in srgb, var(--accent) N%, transparent)`. Never a
   literal ember (`#ff6a1a`, `rgba(255, 106, 26, …)`): a scheme
@@ -1689,8 +1705,8 @@ that restyles a kit piece.
   re-tints only the few rules whose default is a lighter or darker
   ember than the accent.
 - Hologram: `--holo`, `--holo-hi` and `--holo-lo` (bg.css), the
-  fitting hologram's glow, line and shadow colours, by default the
-  scheme's ring colours. fitholo.js reads them resolved from its
+  fitting hologram's glow, line and shadow colors, by default the
+  scheme's ring colors. fitholo.js reads them resolved from its
   canvas and again when `<html>` changes scheme, so a scheme
   re-tones the hologram by setting these three.
 - `--tap`: the smallest touch target (2.75rem).

@@ -550,7 +550,7 @@ h3 { font-size: var(--fs-md); margin: 1.4rem 0 0.15rem; }
   .wordmark-svg path { fill: CanvasText; }
 }
 
-/* Secondary text: quieter in colour, nearly the size of the text around
+/* Secondary text: quieter in color, nearly the size of the text around
    it (the browser's own "smaller" is under 11px here). */
 small { color: var(--muted); font-size: var(--fs-rel-small); }
 /* A button takes the family of the text around it. Left alone it
@@ -598,7 +598,7 @@ header .topbar {
 }
 .wordmark-svg { display: block; height: 1.2em; width: auto; }
 /* EVE is solid white and SYNAPSE steps from gold to ember, one
-   solid colour per letter, as the font text did. (A gradient
+   solid color per letter, as the font text did. (A gradient
    clipped to the text painted as a mask, which came out a pixel
    short beside the solid EVE and vanished in WebKit under a
    transformed ancestor.) */
@@ -1301,7 +1301,7 @@ textarea { padding-block: 0.5rem; font-size: var(--fs-sm); }
 }
 .controls-sm { --control-h: var(--control-h-sm); }
 /* The open list of a native select is painted by the browser from
-   the <option> elements' own colours, and a browser that falls
+   the <option> elements' own colors, and a browser that falls
    back to the OS popup surface shows the shared rule's near-white
    text on that surface's white -- the options carry no paint of
    their own. Give them the panel surface and the text tone; both
@@ -2175,7 +2175,7 @@ dd, .kpi-v, .fit-gl > b, .fit-vcorner > b, .fit-win-fig, .fit-bar-nums, .fit-cou
 .kpi-spark-line { fill: none; stroke: var(--accent); stroke-width: 1.5; }
 .kpi-spark-area { fill: color-mix(in srgb, var(--accent) 18%, transparent); stroke: none; }
 
-/* Semantic colour classes on the theme tokens (--recycled,
+/* Semantic color classes on the theme tokens (--recycled,
    --good, --bad, --unverified): one class paints an SVG mark
    (fill) and an HTML swatch or bar (background) alike, so any
    page can speak the same four meanings. */
@@ -2518,7 +2518,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
    muted tone, with its way forward linked in the accent. */
 /* Production Lines widget: one line per pinned blueprint, led
    by the product's art, its state as a chip in the state's
-   colour, and a progress bar over its running job; the buy
+   color, and a progress bar over its running job; the buy
    list under the lines at the bigger sizes, each line's own
    missing materials at the largest. */
 .card[data-widget="prodline"] .prodline-lines { list-style: none; margin: 0; padding: 0; }
@@ -2557,7 +2557,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 .grid.home-grid > .card[data-widget="fleet"] > .card-body > .tw { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .grid.home-grid > .card[data-widget="fleet"] .fleet-foot { flex: none; position: sticky; bottom: 0; padding-top: 0.3rem; background: transparent; border-top: 1px solid var(--hairline); }
 
-/* Wallet flow donuts: income and spend by type. Slice colours
+/* Wallet flow donuts: income and spend by type. Slice colors
    are a fixed palette, the same order in both donuts and their
    keys; pie-s5 is Other. */
 .flow-pies {
@@ -2760,7 +2760,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
   0% { transform: scale(1); opacity: 0.75; }
   75%, 100% { transform: scale(2.6); opacity: 0; }
 }
-/* The status dot: the ESI pill's colours and glow. The sidebar
+/* The status dot: the ESI pill's colors and glow. The sidebar
    button's dot also carries the pill's ping ring (the #status-open
    rules below); the modal's dot rests on the glow alone, and the
    button's tooltip and the freshness modal behind it carry the
@@ -2963,6 +2963,15 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
   padding: 1rem 1.1rem 1.1rem;
 }
 .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+/* A window that is a native dialog: a question, a share card. */
+dialog.modal { inset: 0; margin: auto; color: var(--text); overscroll-behavior: contain; }
+dialog.modal::backdrop { background: rgba(12, 8, 5, 0.84); overflow: hidden; overscroll-behavior: contain; }
+/* A question before something is lost (EveSynapseContent.ask). */
+.modal.ask { width: min(28rem, calc(100vw - 2rem)); }
+.ask h1 { margin: 0 0 var(--space-2); font-size: var(--fs-xl); font-weight: var(--fw-display); overflow-wrap: anywhere; }
+.ask p { margin: 0 0 var(--space-4); overflow-wrap: anywhere; }
+.ask p:empty { display: none; }
+.ask form { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); margin: 0; }
 /* Share card dialogs (sharecard.html): the card's own preview at
    the most the viewport allows, its aspect kept by the image's
    width and height attributes, then the ways to pass it on. A
@@ -2972,19 +2981,12 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
    word, a link to the card's picture until the dialog takes it over. */
 .sharelink { display: inline-flex; align-items: center; gap: 0.4rem; }
 .sharelink svg { flex: none; width: 1em; height: 1em; }
-dialog.share-modal:not([open]) { display: none; }
 dialog.share-modal {
-  position: fixed;
-  inset: 0;
-  margin: auto;
   padding: 0;
-  color: var(--text);
   overflow: hidden;
-  overscroll-behavior: contain;
   isolation: isolate;
   transform: translateZ(0);
 }
-dialog.share-modal::backdrop { background: rgba(12, 8, 5, 0.84); }
 body:has(dialog.share-modal[open]) .page-body { -webkit-backdrop-filter: none; backdrop-filter: none; }
 body:has(dialog.share-modal[open]) :is(.ov-pips i.train, [data-live-pill]::before, .esi-dot::after, .status-dot::after) { animation-play-state: paused; }
 .modal.share-card { width: min(44rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); max-height: 90vh; }
@@ -3938,7 +3940,7 @@ body.quickjump-open { overflow: hidden; }
   .quickjump-btn { margin-left: 0.35rem; }
 }
 
-/* Damage type colours for text (EM blue, thermal red, kinetic grey,
+/* Damage type colors for text (EM blue, thermal red, kinetic grey,
    explosive amber); the resist grids are ui-resists
    (item_primitives.css). */
 :root .res-em { color: var(--res-em); }
@@ -4067,7 +4069,7 @@ input.charselector-input:focus {
   outline: none;
   box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
 }
-/* Under a colour scheme the magnifiers above are served in the
+/* Under a color scheme the magnifiers above are served in the
    scheme's highlight instead of the ember tint. */
 html[data-scheme="jove"] input.charselector-input,
 html[data-scheme="jove"] input[type="search"]:not(.topsearch input),
@@ -4195,7 +4197,7 @@ input.charselector-input.selectlist-search {
    chevron and its room are important: page sheets load later and
    style their selects with background and padding shorthands, which
    would otherwise wipe the arrow and run the text under it. A page
-   still sets the select's background colour. */
+   still sets the select's background color. */
 select:not([multiple]):not([size]), .as-select {
   appearance: none;
   padding-right: 1.9rem !important;
@@ -4543,7 +4545,7 @@ table.stat-table td { vertical-align: top; }
 .lookup-matches li { margin: 0.15rem 0; }
 .scope-details summary { cursor: pointer; white-space: nowrap; }
 .scope-list { margin: 0.3rem 0 0; padding-left: 1.1rem; font-size: var(--fs-xs); color: var(--muted); }
-/* "Connect Discord": Discord's colour and mark on the standard button. */
+/* "Connect Discord": Discord's color and mark on the standard button. */
 .btn.btn-discord {
   gap: 0.5rem;
   white-space: nowrap;
@@ -4715,7 +4717,7 @@ table.notify-settings.is-narrow td:has(> .checkselector) { grid-column: 1 / -1; 
 .add-row .charselector { flex: 1 1 12rem; max-width: none; margin: 0; }
 .add-row .check-row { flex: 1 1 16rem; margin: 0; }
 td .check-row, .op-form td label.check-row { margin: 0; }
-/* A part in a fleet (DPS, Logistics...) has one colour everywhere:
+/* A part in a fleet (DPS, Logistics...) has one color everywhere:
    the fleet pages, doctrines and loadouts (roleClass in templates). */
 .fl-r-dps { --fl-r: #3987e5; }
 .fl-r-logi { --fl-r: #d95926; }

@@ -179,7 +179,7 @@
    rows, phones) the chart is as tall as a share of the card's width.
    --------------------------------------------------------------------- */
 
-/* Series colours: one categorical order, checked for colour-blind
+/* Series colors: one categorical order, checked for color-blind
    separation and contrast on the dark card surface. Text never takes
    them; a swatch, line or fill beside it carries the identity. */
 /* The glance figures are the page's figure tiles (layout.css, "The
@@ -510,8 +510,8 @@
    part, and the Wallet Flow and Profit Pulse arrangements.
    --------------------------------------------------------------------- */
 
-/* Diverging bars: a gain above the zero line in the kept colour, a
-   loss under it in the lost colour; the zero line is a hairline. */
+/* Diverging bars: a gain above the zero line in the kept color, a
+   loss under it in the lost color; the zero line is a hairline. */
 .w-card .w-up { --w-c: var(--good); }
 .w-card .w-down { --w-c: var(--bad); }
 .w-bar { fill: var(--w-c); stroke: none; }
@@ -892,7 +892,7 @@ html.js .w-ti-tabs .ti-h { display: none; }
 .brief-icon-srp { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffa25e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><circle cx='12' cy='12' r='4'/><path d='m4.93 4.93 4.24 4.24'/><path d='m14.83 9.17 4.24-4.24'/><path d='m14.83 14.83 4.24 4.24'/><path d='m9.17 14.83-4.24 4.24'/></svg>"); }
 .brief-icon-community { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffa25e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/><circle cx='9' cy='7' r='4'/><path d='M22 21v-2a4 4 0 0 0-3-3.87'/><path d='M16 3.13a4 4 0 0 1 0 7.75'/></svg>"); }
 
-/* Severity colours for the pills, marks and edges the forms draw. */
+/* Severity colors for the pills, marks and edges the forms draw. */
 .w-card :is(.brf-pill, .brf-top, .brf-line).sev-critical { --brf-sev: var(--bad); --brf-ink: var(--bad); }
 .w-card :is(.brf-pill, .brf-top, .brf-line).sev-warning { --brf-sev: var(--warn); --brf-ink: var(--warn); }
 .w-card :is(.brf-pill, .brf-top, .brf-line).sev-info { --brf-sev: var(--info); --brf-ink: var(--info-ink); }
@@ -919,7 +919,7 @@ html.js .w-ti-tabs .ti-h { display: none; }
 .brf-top { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--space-1); padding-left: var(--space-2); border-left: 3px solid var(--brf-sev); overflow: hidden; }
 
 /* Tall: one line per alert, the kind named over its first. The mark's
-   shape says the severity as well as its colour: an octagon for
+   shape says the severity as well as its color: an octagon for
    critical, a triangle for warning, a circle for info. */
 .brf-lines { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .brf-line { padding-block: 0.3rem; }
@@ -967,7 +967,7 @@ html.js .w-ti-tabs .ti-h { display: none; }
    (templates/widgets/fleets.html).
    --------------------------------------------------------------------- */
 
-/* Coming Up: rows of a mark in the item's group colour, what and whose,
+/* Coming Up: rows of a mark in the item's group color, what and whose,
    and when on the right. */
 .ag-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; min-height: 0; }
 .ag-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; column-gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px solid var(--hairline); font-size: var(--fs-sm); }

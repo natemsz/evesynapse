@@ -1,5 +1,5 @@
 // Settings page: the tab switch and the Interface tab's theme
-// picker, colour-blind mode included. Loaded on that page only.
+// picker, color-blind mode included. Loaded on that page only.
 //
 // The theme is an account setting: every pick is posted to the
 // account (POST /settings/theme, ui_theme.go), which renders it
@@ -205,8 +205,8 @@
       markStarsOnly();
     }
 
-    // The colour-blind mode sits beside the scheme: it retunes the
-    // status colours of whichever scheme is on (bg.css), so a pick
+    // The color-blind mode sits beside the scheme: it retunes the
+    // status colors of whichever scheme is on (bg.css), so a pick
     // here leaves the scheme, its tier and the backdrop alone.
     var visionButtons = document.querySelectorAll('[data-vision-row] [data-vision]');
     function markVision() {
@@ -232,7 +232,7 @@
 
     // Starfield-only switch: swaps every interior page backdrop to
     // the pure black tiled starfield while leaving the scheme, tier
-    // and colour-blind setting untouched. Turned off and disabled in
+    // and color-blind setting untouched. Turned off and disabled in
     // Minimalistic mode so the two backdrops never conflict.
     var starsRow = document.querySelector('[data-stars-only-row]');
     var starsButtons = document.querySelectorAll('[data-stars-only-row] [data-stars-only]');

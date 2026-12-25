@@ -217,7 +217,7 @@ function renderHeader(t) {
     setText("plan-margin", "—");
     setText("plan-margin-sub", marginNeeds(t));
   }
-  // The tile keeps its own class; the margin colour rides beside it.
+  // The tile keeps its own class; the margin color rides beside it.
   [["plan-margin", "l-stat-value"], ["plan-margin-sub", "l-stat-sub"]].forEach(function (pair) {
     var el = $(pair[0]);
     if (el) el.className = pair[1] + (marginCls ? " " + marginCls : "");

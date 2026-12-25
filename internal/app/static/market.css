@@ -680,8 +680,8 @@ td.mt-reqs { max-width: 12rem; }
 .vt-switch input:checked + .vt-track::after { left: 20px; background: var(--gold); }
 .vt-switch input:focus-visible + .vt-track { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Profit charts (profit v2, part 4). Colours only from theme tokens,
-   so every scheme follows; each activity keeps its colour everywhere. */
+/* Profit charts (profit v2, part 4). Colors only from theme tokens,
+   so every scheme follows; each activity keeps its color everywhere. */
 .pf-chart { margin: 0.75rem 0 1.25rem; }
 .pf-chart svg { display: block; max-width: 100%; }
 .pf-chart rect { stroke: none; }
@@ -788,7 +788,7 @@ td.mt-reqs { max-width: 12rem; }
 .pf-axis-right span { left: auto; right: 2px; }
 
 /* Profit overhaul: the merged hero, the waterfall, the trading
-   efficiency panel and the small multiples around them. Colours
+   efficiency panel and the small multiples around them. Colors
    come from the theme tokens only, the semantic four first. */
 .pf-hero svg { height: 208px; }
 @container page (width < 40rem) { .pf-hero svg { height: 168px; } }

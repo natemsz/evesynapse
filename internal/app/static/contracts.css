@@ -59,7 +59,7 @@
 .cs-slider-pair input[type="range"] { flex: 1; width: auto; min-width: 0; }
 .cs-slider-pair input[type="number"] { width: 4.6rem; flex: none; }
 /* The security floor's track wears the game's own
-   security colours -- the exact hues style.css paints
+   security colors -- the exact hues style.css paints
    system security with (.sec-0 through .sec-10), laid
    by rounded tier from the null end (-1.0) to 1.0. */
 .cs-secslider {
@@ -751,7 +751,7 @@
 .ai-creator-pic { border-radius: var(--r-xs); flex: none; }
 
 /* The value chart: our estimate as a line over its likely range,
-   each ask a dot, a sold ask filled in the deal colour. The swatch
+   each ask a dot, a sold ask filled in the deal color. The swatch
    classes also paint the shared tooltip's rows. */
 .ai-band { fill: color-mix(in srgb, var(--accent) 14%, transparent); stroke: none; }
 .ai-line { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }

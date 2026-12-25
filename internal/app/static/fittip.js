@@ -306,7 +306,7 @@ var FitTipUI = (function () {
   // Rows carry the shared attribute classes (attr-row, attr-g,
   // attr-k, attr-v, attr-res, attr-rc: item_primitives.css) beside
   // the fit-tip-* ones the workbench's rules and scripts still use.
-  // Glyphs: one small line drawing per kind of figure, coloured by
+  // Glyphs: one small line drawing per kind of figure, colored by
   // the kind. The drawings are the shared fg-* symbols in base.html,
   // the same ones the workbench's templates use; the kind of each
   // row comes from the server (itemsheet.KindForLabel / RowKind).
@@ -323,7 +323,7 @@ var FitTipUI = (function () {
     }
     return svg;
   }
-  // One label/figure row; kind picks its glyph and colour.
+  // One label/figure row; kind picks its glyph and color.
   function lineRow(label, value, kind, cls) {
     var r = document.createElement("div");
     r.className = "fit-tip-line attr-row" + (kind ? " k-" + kind : "");

@@ -13,7 +13,7 @@
     <div class="menu-pop-body" role="menu">
       {{if not .Home.Customize}}<a role="menuitem" href="/?customize=1" aria-keyshortcuts="\">Arrange and resize modules <kbd>\</kbd></a>{{end}}
       <a role="menuitem" href="/?customize=1&amp;add=1" id="add-module-btn">Add a module</a>
-      <button type="button" role="menuitem" data-open-theme-modal>Theme</button>
+      <button type="button" role="menuitem" data-open-modal="theme-modal">Theme</button>
       <form method="post" action="/home/layout" data-confirm="Put every module back to the default layout?">
         <input type="hidden" name="action" value="reset">
         <button type="submit" role="menuitem">Reset to the default layout</button>

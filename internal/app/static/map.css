@@ -12,8 +12,8 @@
  * in script. The system card docks top right on a wide screen and
  * rises from the bottom on a phone. */
 
-/* The space backdrop's two glow colours: the ember defaults.
-   A colour scheme overrides them from its token line in bg.css;
+/* The space backdrop's two glow colors: the ember defaults.
+   A color scheme overrides them from its token line in bg.css;
    they sit on the root so the scheme values inherit into .map. */
 :root {
   --map-glow-1: rgba(255, 106, 26, 0.08);

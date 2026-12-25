@@ -7,7 +7,7 @@
    room. */
 /* The slot card. In the info drawer the hull's picture (items_sheet.go
    ShipPic) stands beside it: the render, or the line drawing in the
-   hologram colours where the page's fitting tool has the 3D ship off
+   hologram colors where the page's fitting tool has the 3D ship off
    (fit-wb[data-ship-stills]). The counts are small, so the names
    shrink with their cell and stay on one line; a rare longer one ends
    in an ellipsis, whole in its title. */
@@ -55,7 +55,7 @@ body:has(.fit-wb[data-ship-stills]) .is-ship-pic:has(> .is-ship-still) > img { d
 }
 :is(.is-bonuses, .is-fits, .is-attrs, .is-skills) h3 + :is(h4, div > h4:first-child), .is-sec > h4:first-child { margin-top: 0; }
 
-/* Bonuses: the figure in the highlight colour, then the game's text. */
+/* Bonuses: the figure in the highlight color, then the game's text. */
 .is-bonus ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
 .is-bonus li { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: var(--space-2); align-items: baseline; line-height: 1.45; }
 .is-fig { color: var(--text-bright); font-family: var(--font-num); font-variant-numeric: tabular-nums; }

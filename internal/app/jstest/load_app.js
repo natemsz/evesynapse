@@ -15,6 +15,8 @@ function stubEl() {
 
 module.exports = function loadApp() {
   const doc = stubEl();
+  doc.heard = {}; // what app.js listens for on the document, by event
+  doc.addEventListener = function (name, fn) { (doc.heard[name] = doc.heard[name] || []).push(fn); };
   doc.documentElement = stubEl();
   doc.body = stubEl();
   doc.head = stubEl();

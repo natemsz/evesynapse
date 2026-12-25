@@ -55,7 +55,7 @@ try {
     if (savedBackdrop === "muted" || savedBackdrop === "glow" || savedBackdrop === "full") {
       document.documentElement.setAttribute("data-backdrop", savedBackdrop);
     }
-    // A saved colour scheme replaces the backdrop choice: the
+    // A saved color scheme replaces the backdrop choice: the
     // scheme carries its own strength, so the backdrop attribute
     // comes off and the scheme's tier applies.
     var savedScheme = window.localStorage.getItem("evesynapse-scheme");
@@ -68,7 +68,7 @@ try {
       document.documentElement.setAttribute("data-tier",
         savedTier === "minimalistic" ? "minimalistic" : savedTier === "full" && fullOK ? "full" : "muted");
     }
-    // The colour-blind mode retunes the status colours of any
+    // The color-blind mode retunes the status colors of any
     // scheme, so it applies on its own, beside the scheme.
     var savedVision = window.localStorage.getItem("evesynapse-vision");
     if (savedVision === "redgreen" || savedVision === "blueyellow") {

@@ -5,8 +5,8 @@
  *
  * The report's one loud element is the strip: the damage chart and the
  * timeline lanes under it share a time axis, and the picked moment's
- * window lights across both. Every colour is a theme token, so the
- * faction schemes recolour the page with the rest of the site:
+ * window lights across both. Every color is a theme token, so the
+ * faction schemes recolor the page with the rest of the site:
  *
  *   damage out      --gold        the pilot's own fire (accent and
  *                                 danger sit too close to tell the
@@ -49,7 +49,7 @@
 .bt-neg { color: var(--bt-loss); }
 .bt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* --- Tiles: each figure wears its line's colour --- */
+/* --- Tiles: each figure wears its line's color --- */
 .bt-stat-out { --l-stat-color: var(--bt-out); }
 .bt-stat-in,
 .bt-stat-neg { --l-stat-color: var(--bt-in); }
@@ -284,7 +284,7 @@
 .bt-share-n { color: var(--muted-2); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .bt-whole { --l-min: 30rem; }
 
-/* Each table's bars take the colour of what it counts. */
+/* Each table's bars take the color of what it counts. */
 [aria-labelledby="bt-in-h"] { --bt-c: var(--bt-in); }
 [aria-labelledby="bt-out-h"] { --bt-c: var(--bt-out); }
 [aria-labelledby="bt-rep-h"] { --bt-c: var(--bt-rep); }

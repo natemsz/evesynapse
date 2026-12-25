@@ -759,7 +759,7 @@
 // modal, scrolling the gallery off screen or hiding the tab
 // pauses everything else. Behind the focused slide, and behind
 // the modal's media, an ambient layer runs a blurred copy of the
-// same media, so its colours wash the panel around it. Without
+// same media, so its colors wash the panel around it. Without
 // the script the reel is a
 // plain sideways-scrolling row of posters; the script adds
 // ld-gal-on and drives the track's transform instead.
@@ -790,7 +790,7 @@
   function mediaOf(s) { return s.querySelector("[data-gal-vid], [data-gal-img]"); }
   // The ambient layer behind a slide (and behind the modal's media)
   // is a blurred copy of the slide's own media, so the media throws
-  // its colours onto the panel around it. fillAmbient points a
+  // its colors onto the panel around it. fillAmbient points a
   // layer's video or image at the slide's media and shapes the
   // layer to the media's aspect; driveAmbient keeps a layer's clip
   // playing in step with the clip it mirrors.
@@ -833,7 +833,7 @@
     } else if (!vid.paused) vid.pause();
   }
   // Two decoders drift apart within seconds, and a clip whose
-  // colours change (the schemes reel) would throw the wrong light;
+  // colors change (the schemes reel) would throw the wrong light;
   // the source clip's timeupdate pulls its ambient copy back in.
   // If the ambient copy stalled (a refused play, a seek that
   // starved the load), the same heartbeat restarts it: while its

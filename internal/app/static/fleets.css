@@ -497,7 +497,7 @@
    tables. */
 .fl-x .bt-whole { --l-min: 66rem; }
 
-/* What the numbers say, each rule in the colour of what it is about. */
+/* What the numbers say, each rule in the color of what it is about. */
 .fl-x .bt-find-outcome { --bt-c: var(--bt-kill); }
 .fl-x .bt-find-focus,
 .fl-x .bt-find-damage { --bt-c: var(--bt-out); }

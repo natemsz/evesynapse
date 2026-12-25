@@ -135,9 +135,9 @@
     {{if and (not .Add) (ne .OpenURL .URL)}}<a href="{{.OpenURL}}">Open in fitting tool</a>{{end}}
     {{if and .PlanURL (moduleOn "skillplans")}}<a class="l-card-icon" href="{{.PlanURL}}" title="Training plan for this fit" aria-label="Training plan for this fit">{{template "fitplanicon"}}</a>{{end}}
     {{with .Delete}}
-    <form method="post" action="/fittings/delete/" class="lo-delete-form" data-fit-delete="{{$.Name}}"{{if .Public}} data-fit-public="1"{{end}}>
+    <form method="post" action="/fittings/delete/" class="fit-card-delete" data-confirm="Delete &quot;{{$.Name}}&quot;? This removes the saved fit{{if .Public}}, its public page and its ratings,{{else}} from EveSynapse{{end}} and cannot be undone.">
       <input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="next" value="{{.Next}}">
-      <button type="submit" class="l-card-icon fit-delete-icon" title="Delete this fit" aria-label="Delete {{$.Name}}">{{template "fitdeleteicon"}}</button>
+      <button type="submit" class="l-card-icon fit-delete-icon" title="Delete fit" aria-label="Delete {{$.Name}}">{{template "fitdeleteicon"}}</button>
     </form>
     {{end}}
     {{with .Add}}

@@ -32,7 +32,7 @@
    sidebar, menus, sheets); the page body and everything dense on
    it is solid, so text renders on an opaque ground. Selection
    reads from the theme's accent, so every scheme gets a highlight
-   in its own colour. */
+   in its own color. */
 :root {
   --space-1: clamp(0.25rem, 0.2rem + 0.15vw, 0.35rem);
   --space-2: clamp(0.4rem, 0.32rem + 0.25vw, 0.6rem);
@@ -1289,7 +1289,7 @@ table.is-narrow.is-capped:has(> tbody > tr:nth-child(26 of :not([hidden]))) + .b
 .cards-sort > select:has(option:checked:not([value=""])):not(:focus) { border-color: var(--sel-edge); }
 
 /* Row edges: a row marks itself (yours, ready to build, a loss)
-   by setting --row-edge (a colour) and --row-edge-w (a width). In
+   by setting --row-edge (a color) and --row-edge-w (a width). In
    a table the edge rides the first cell; as cards it is the card's
    own side (above), so it never lands beside a control. */
 tbody > tr > td:first-child { box-shadow: inset var(--row-edge-w, 0px) 0 0 var(--row-edge, transparent); }

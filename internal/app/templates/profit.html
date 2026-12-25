@@ -10,7 +10,7 @@
 <div class="l-head">
   <div class="l-head-pick">{{template "charselector" .Owners}}</div>
   <p class="prose">Where your ISK came from, activity by activity, each after its own fees and costs.</p>
-  {{if not .Corp}}<div class="l-head-act"><button type="button" class="viz-gear" data-open-counted-modal aria-haspopup="dialog" aria-label="How profit is counted" title="How profit is counted"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button></div>{{end}}
+  {{if not .Corp}}<div class="l-head-act"><button type="button" class="viz-gear" data-open-modal="counted-modal" aria-haspopup="dialog" aria-label="How profit is counted" title="How profit is counted"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button></div>{{end}}
 </div>
 <div class="pf-chiprows">
 <nav class="l-seg" aria-label="Span">{{range .Spans}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
@@ -123,7 +123,7 @@
   </div>
 </div>{{end}}
 </div>
-<p><small>Prices in ISK. Trading costs include {{.SalesTax}} in sales tax and {{.BrokerFees}} in broker fees. Industry counts a job when it delivers: what it made, at EveSynapse's prices that day, less its materials at the same prices. Built items then count as stock at that value, so selling them later is a trade. The counting rules in full: <a href="#counted-modal" data-open-counted-modal>how profit is counted</a>.{{if .Corp}} Corporation figures cover every wallet division; corporations get no net worth line.{{end}}</small></p>
+<p><small>Prices in ISK. Trading costs include {{.SalesTax}} in sales tax and {{.BrokerFees}} in broker fees. Industry counts a job when it delivers: what it made, at EveSynapse's prices that day, less its materials at the same prices. Built items then count as stock at that value, so selling them later is a trade. The counting rules in full: <a href="#counted-modal" data-open-modal="counted-modal">how profit is counted</a>.{{if .Corp}} Corporation figures cover every wallet division; corporations get no net worth line.{{end}}</small></p>
 </section>
 
 <section class="l-panel foldable" id="items">
@@ -290,7 +290,7 @@
 
 
 
-<p class="prose">Colours on this page are semantic: <span class="legend-swatch sem-recycled" aria-hidden="true"></span> recycled capital that came back, <span class="legend-swatch sem-kept" aria-hidden="true"></span> kept profit, <span class="legend-swatch sem-lost" aria-hidden="true"></span> lost to fees, taxes and losses, <span class="legend-swatch sem-unverified" aria-hidden="true"></span> unverified, no known cost. Every colour scheme retunes the four, so they read the same in every theme.</p>
+<p class="prose">Colors on this page are semantic: <span class="legend-swatch sem-recycled" aria-hidden="true"></span> recycled capital that came back, <span class="legend-swatch sem-kept" aria-hidden="true"></span> kept profit, <span class="legend-swatch sem-lost" aria-hidden="true"></span> lost to fees, taxes and losses, <span class="legend-swatch sem-unverified" aria-hidden="true"></span> unverified, no known cost. Every color scheme retunes the four, so they read the same in every theme.</p>
 
 {{else}}
 <p class="prose">Nothing recorded yet for {{.OwnerLabel}}. Profit fills in as your wallets sync, and builds up from then on.</p>

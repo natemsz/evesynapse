@@ -1,13 +1,13 @@
 /* Item and attribute primitives: the one look for an EVE item (icon,
-   name, quantity, tier) and its attributes (glyph, colour, value,
+   name, quantity, tier) and its attributes (glyph, color, value,
    resist bars) on every page. The item_components.html partials
    (ui-item, ui-attr-row, ui-resists, ui-item-stats) render these
    classes; the kinds come from internal/itemsheet (kinds.go). Linked
    on every page right after style.css, before bg.css, whose vision
-   schemes override the kind colours. The fitting tooltips' fit-tip-*
+   schemes override the kind colors. The fitting tooltips' fit-tip-*
    rules in style.css stay as they are until their callers move here. */
 
-/* Kind colours: one per fg-* glyph in base.html. A kind class (k-cpu)
+/* Kind colors: one per fg-* glyph in base.html. A kind class (k-cpu)
    sets --k for everything inside it. */
 :root {
   --k-shield: #5fc9e8; --k-armor: #e0a060; --k-structure: #b9b2a6; --k-bonus: #9fd8ff;
@@ -100,7 +100,7 @@ span.itm-name { color: var(--text-bright, var(--text)); }
 .attr-base { display: block; color: var(--muted); font-size: var(--fs-2xs); }
 
 /* A layer's resists: glyph, layer, then four damage-type cells, each
-   filled to its figure in its damage type's colour. */
+   filled to its figure in its damage type's color. */
 .attr-resists { display: grid; gap: 0.12rem; }
 .attr-res {
   display: grid; grid-template-columns: 0.95rem 3.4rem repeat(4, minmax(2.2rem, 1fr));

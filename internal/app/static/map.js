@@ -657,7 +657,7 @@
   // 0 the quietest to 1 the busiest, ties sharing their middle rank.
   // A share of the single busiest made everything glow (one system
   // with 30,000 jumps puts one with 100 near half); a rank spreads
-  // the colours over what is actually there. order lists the active
+  // the colors over what is actually there. order lists the active
   // systems quietest first.
   function heatRanks(vals, order) {
     var pct = new Float32Array(vals.length), n = order.length;
@@ -1089,8 +1089,8 @@
     try { zoomTactical = window.localStorage.getItem(ZOOM_TACTICAL_KEY) === "1"; } catch (e) { /* private mode */ }
 
     var cw = 0, ch = 0, dpr = 1;
-    // Name pictures for 3D (labelSprite), by font, colour and text;
-    // made again once a web font arrives, or a scheme changes colours.
+    // Name pictures for 3D (labelSprite), by font, color and text;
+    // made again once a web font arrives, or a scheme changes colors.
     var spriteCache = {}, spriteCount = 0;
     if (root.fonts && root.fonts.addEventListener) root.fonts.addEventListener("loadingdone", function () { spriteCache = {}; spriteCount = 0; });
     var mode = "universe", region = -1;
@@ -1847,14 +1847,14 @@
       c = heatOrder[name] = { vals: vals, order: order, pct: heatRanks(vals, order) };
       return c;
     }
-    // heatBar: the legend's colour scale, every step of the ramp
+    // heatBar: the legend's color scale, every step of the ramp
     // (from is where a layer's quietest mark starts on it).
     function heatBar(g, from) {
       var stops = [], lo = from || 0;
       for (var s = 0; s <= 6; s++) stops.push(heatColor(lo + (1 - lo) * s / 6, 1));
       g.style.background = "linear-gradient(to right," + stops.join(",") + ")";
     }
-    // heatNote: what the brightest colours stand for, in the layer's
+    // heatNote: what the brightest colors stand for, in the layer's
     // own numbers, at the scale set now.
     function heatNote(box, name, c) {
       if (!c || c.order.length < 10) return;
@@ -1870,13 +1870,13 @@
     }
     // drawHeat: the heat for the systems in order (quietest first)
     // that are in list (null: all of them), each at tOf(i), 0 to 1.
-    // Glows and dots are batched in HEAT_STEPS colour steps, one path
+    // Glows and dots are batched in HEAT_STEPS color steps, one path
     // a step, so a frame fills a few dozen paths, not thousands, and
     // overlapping glows of one step do not stack. Only from
-    // HEAT_GLOW_FROM up does a system glow, and a glow's colour stops
+    // HEAT_GLOW_FROM up does a system glow, and a glow's color stops
     // short of white (HEAT_GLOW_TOP) so neighbouring glows on the
     // additive blend do not merge into white blobs; every active
-    // system keeps its coloured dot, white only at the very top.
+    // system keeps its colored dot, white only at the very top.
     var HEAT_STEPS = 24, HEAT_GLOW_FROM = 0.3, HEAT_GLOW_TOP = 0.62;
     // Threat glows as it always has: every danger level glows, full
     // size, up to white-hot at Extreme, since there the white is the
@@ -3034,7 +3034,7 @@
     }
 
     // Battles as heat: a system with a report from the last days is lit
-    // by what its costliest battle destroyed. The colour carries the
+    // by what its costliest battle destroyed. The color carries the
     // ISK and the glow keeps one small size, so a big battle never
     // covers the systems around it. Even the smallest starts well up
     // the ramp, clear of the quiet systems.
@@ -3091,7 +3091,7 @@
           ctx.setLineDash([]);
         }
         // Threat by its fixed danger levels; the others by rank, so
-        // the colours spread over what is actually there.
+        // the colors spread over what is actually there.
         var tOf;
         if (layer === "threat") tOf = function (i) { return heatT(vals[i], max); };
         else {
@@ -6875,7 +6875,7 @@
 
     var ro = new ResizeObserver(resize);
     ro.observe(stage);
-    // The theme, the scheme and the colour-blind mode recolor the
+    // The theme, the scheme and the color-blind mode recolor the
     // page; the canvas follows. Other classes come and go on the
     // root too (full screen, the nav); only a real change of colors
     // throws the territory away.

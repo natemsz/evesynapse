@@ -242,7 +242,7 @@ html[data-backdrop="glow"] body::before {
    the page from the chrome (the notifications menu, the character
    switcher's menu, the first-run notification prompt, the rail's
    category flyouts). The tokens hang off the html element, where
-   the colour schemes set --panel and
+   the color schemes set --panel and
    --accent, so each scheme tints the glass and its edge. The
    blur only bites where the panel's ancestry lets it sample the
    page: the header and the sidebar are backdrop roots, so the
@@ -673,9 +673,9 @@ html:is(:not([data-scheme]), [data-scheme="minmatar-v3"]) {
 /* Three schemes have an accent too deep to read as text. */
 html:is([data-scheme="jove"], [data-scheme="soe"], [data-scheme="triglavian"]) { --accent-text: color-mix(in srgb, var(--accent) 70%, #fff); }
 html[data-scheme="triglavian"] { --accent-text: color-mix(in srgb, var(--accent) 55%, #fff); --on-accent: #fff; }
-/* The fitting ring's colours. The default look is ember; under a
-   scheme the ring takes the scheme's second colour (the highlight)
-   with the core colour as its dark end, so it stands apart from the
+/* The fitting ring's colors. The default look is ember; under a
+   scheme the ring takes the scheme's second color (the highlight)
+   with the core color as its dark end, so it stands apart from the
    accent the rest of the page wears. The Minmatar schemes keep the
    ember ring. The slot rims are grey warmed by the highlight. */
 :root {
@@ -693,9 +693,9 @@ html[data-scheme="minmatar"], html[data-scheme="minmatar-v3"] {
   --ring-hi: var(--sch-hi);
   --ring-lo: var(--sch-end);
 }
-/* The fitting hologram's colours (fitholo.js reads them, the line
+/* The fitting hologram's colors (fitholo.js reads them, the line
    still wears them): the ring's, so every scheme lights its hulls in
-   its own colours. --holo is the hull's glow, --holo-hi its lines and
+   its own colors. --holo is the hull's glow, --holo-hi its lines and
    rim, --holo-lo its depth. A scheme may set its own. */
 :root {
   --holo: var(--ring);
@@ -939,8 +939,8 @@ html[data-vision="blueyellow"] .map {
   --map-d-industry: #ff6a3a; --map-d-structures: #c9b8ff; --map-d-posted: #9a8f86;
 }
 
-/* The picker's colour-blind row: its swatch shows the good, warning
-   and bad colours the current scheme and mode paint. */
+/* The picker's color-blind row: its swatch shows the good, warning
+   and bad colors the current scheme and mode paint. */
 .vision-swatch { display: flex; overflow: hidden; background: var(--panel); }
 .vision-swatch span { flex: 1 1 0; margin: 9px 5px; border-radius: 4px; }
 .vision-swatch .vs-good { margin-left: 10px; background: var(--good); }

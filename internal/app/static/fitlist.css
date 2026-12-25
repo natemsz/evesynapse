@@ -42,7 +42,7 @@
 html:not(.js) .fit-copy { display: none; }
 .fit-peek-btn::before { content: "▸"; display: inline-block; margin-right: 0.35rem; }
 .fit-card:has(.fit-peek:popover-open) .fit-peek-btn::before { rotate: 90deg; }
-.lo-delete-form:not(.l-card-icon + *) { margin-left: auto; }
+.fit-card-delete:not(.l-card-icon + *) { margin-left: auto; }
 .fit-delete-icon:is(:hover, :focus-visible) { color: var(--bad); }
 .fit-delete-icon:focus-visible { outline: none; box-shadow: 0 0 8px color-mix(in srgb, var(--bad) 55%, transparent); }
 .fit-card-add { display: flex; flex: 1 1 100%; align-items: center; gap: var(--space-2); padding: var(--space-1) 0 var(--space-2); }

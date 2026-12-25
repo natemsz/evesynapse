@@ -1,5 +1,5 @@
 // The fitting hologram: the hull in the ring, drawn with WebGL 2 in the
-// theme's --holo colours. The server picks everything shown
+// theme's --holo colors. The server picks everything shown
 // (internal/holo): the canvas's data-holo carries each part's mesh and
 // where it sits (a T3 is its fitted subsystems), the ship's bounds and
 // the rest pose. Until the meshes are drawn, and on browsers without
@@ -420,11 +420,11 @@ var FitHolo = (function () {
     return { p: p, u: u, pos: gl.getAttribLocation(p, "aPos"), nrm: gl.getAttribLocation(p, "aNrm"), part: gl.getAttribLocation(p, "aPart"), xz: gl.getAttribLocation(p, "aXZ") };
   }
 
-  // --- colours from the theme ---------------------------------------
+  // --- colors from the theme ---------------------------------------
 
-  // The canvas wears the three tokens as colour properties (style.css),
+  // The canvas wears the three tokens as color properties (style.css),
   // so the browser resolves color-mix() and scheme overrides for us.
-  function parseColour(s, fallback) {
+  function parseColor(s, fallback) {
     var m = /^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)/.exec(s);
     if (m) return [+m[1], +m[2], +m[3]];
     m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/.exec(s);
@@ -459,7 +459,7 @@ var FitHolo = (function () {
     this.idleUntil = 0;
     this.visible = true;
     this.geom = null;
-    this.colours = { glow: [1, 0.42, 0.1], hi: [1, 0.82, 0.48], lo: [0.84, 0.24, 0.08] };
+    this.colors = { glow: [1, 0.42, 0.1], hi: [1, 0.82, 0.48], lo: [0.84, 0.24, 0.08] };
     this.drag = null;
     this.dragged = false;
     this.pointers = new Map();
@@ -503,7 +503,7 @@ var FitHolo = (function () {
       self.rig = rig;
       self.stand();
       self.upload(self.geom);
-      self.readColours();
+      self.readColors();
       self.resize();
       if (!reduced.matches) self.reveal = 0;
       self.wake();
@@ -583,11 +583,11 @@ var FitHolo = (function () {
     this.maxR = Math.sqrt(r2) || (Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) * 0.5) || 1;
   };
 
-  Holo.prototype.readColours = function () {
-    var cs = getComputedStyle(this.canvas), c = this.colours;
-    c.glow = parseColour(cs.color, c.glow);
-    c.hi = parseColour(cs.borderTopColor, c.hi);
-    c.lo = parseColour(cs.outlineColor, c.lo);
+  Holo.prototype.readColors = function () {
+    var cs = getComputedStyle(this.canvas), c = this.colors;
+    c.glow = parseColor(cs.color, c.glow);
+    c.hi = parseColor(cs.borderTopColor, c.hi);
+    c.lo = parseColor(cs.outlineColor, c.lo);
     this.kick();
   };
 
@@ -846,7 +846,7 @@ var FitHolo = (function () {
   };
 
   Holo.prototype.draw = function () {
-    var gl = this.gl, g = this.geom, c = this.colours, shape = this.shape;
+    var gl = this.gl, g = this.geom, c = this.colors, shape = this.shape;
     var turns = (shape.length - 6) / 2, b = shape.subarray(turns * 2);
     if (!g || gl.isContextLost()) return;
     var cx = (b[0] + b[3]) / 2, cy = (b[1] + b[4]) / 2, cz = (b[2] + b[5]) / 2;
@@ -1058,7 +1058,7 @@ var FitHolo = (function () {
     if (canvas) start(canvas);
   }
 
-  function themeChanged() { holos.forEach(function (h) { h.readColours(); }); }
+  function themeChanged() { holos.forEach(function (h) { h.readColors(); }); }
 
   if (!window.fitHoloBound) {
     window.fitHoloBound = true;

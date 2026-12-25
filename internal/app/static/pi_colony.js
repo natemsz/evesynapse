@@ -58,7 +58,7 @@
   }
   function mul(a, k) { return [a[0] * k, a[1] * k, a[2] * k]; }
   function band(t, lo, hi) { return Math.max(0, Math.min(1, (t - lo) / (hi - lo))); }
-  // The colour of one surface texel: f is broad fbm, r ridged fbm (thin
+  // The color of one surface texel: f is broad fbm, r ridged fbm (thin
   // lines where it peaks), v the vertical position for banded worlds.
   function shade(type, base, f, r, v) {
     switch (type) {

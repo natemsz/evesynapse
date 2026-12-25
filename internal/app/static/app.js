@@ -63,6 +63,29 @@
       else byHand();
     },
     // esc makes text safe inside markup a script writes.
+    // ask puts a question over the page before something is lost: its
+    // title, a sentence under it (text) and the button that goes ahead
+    // (yes). go runs on that button only: No, Escape and a click outside
+    // change nothing.
+    ask: function (q, go) {
+      var box = document.createElement("dialog");
+      box.className = "modal ask";
+      box.setAttribute("closedby", "any");
+      box.setAttribute("aria-labelledby", "ask-title");
+      box.innerHTML = '<h1 id="ask-title" class="l-keepcase"></h1><p class="prose"></p>' +
+        '<form method="dialog"><button class="btn" autofocus></button><button class="btn btn-danger" value="yes"></button></form>';
+      box.querySelector("h1").textContent = q.title;
+      box.querySelector("p").textContent = q.text || "";
+      var buttons = box.querySelectorAll("button");
+      buttons[0].textContent = q.no || "No";
+      buttons[1].textContent = q.yes;
+      box.addEventListener("close", function () {
+        box.remove();
+        if (box.returnValue === "yes") go();
+      });
+      document.body.appendChild(box);
+      box.showModal();
+    },
     esc: function (s) {
       return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
         return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -217,6 +240,7 @@
   // hides it and gives the focus back. A click on the backdrop
   // itself, on any [data-close-modal] inside, or Escape closes the
   // topmost one; opts.onClose runs on every close, however it came.
+  // A button or link with data-open-modal="<id>" opens that one.
   var modalStack = [];
   function modalIndex(el) {
     for (var i = modalStack.length - 1; i >= 0; i--) if (modalStack[i].el === el) return i;
@@ -259,30 +283,12 @@
   document.addEventListener("click", function (ev) {
     var t = ev.target;
     if (!t || !t.classList) return;
-    var themeOpener = t.closest && t.closest("[data-open-theme-modal]");
-    if (themeOpener) {
-      var themeModal = document.getElementById("theme-modal");
-      var pop = themeOpener.closest("details");
-      if (pop) pop.removeAttribute("open");
-      if (themeModal) EveSynapseModal.open(themeModal);
-      return;
-    }
-    var vizOpener = t.closest && t.closest("[data-open-viz-modal]");
-    if (vizOpener) {
-      var vizModal = document.getElementById("viz-settings-modal");
-      if (vizModal) EveSynapseModal.open(vizModal);
-      return;
-    }
-    var countedOpener = t.closest && t.closest("[data-open-counted-modal]");
-    if (countedOpener) {
-      var countedModal = document.getElementById("counted-modal");
-      if (countedModal) { EveSynapseModal.open(countedModal); ev.preventDefault(); }
-      return;
-    }
-    var campOpener = t.closest && t.closest("[data-open-camp-modal]");
-    if (campOpener) {
-      var campModal = document.getElementById("camp-modal");
-      if (campModal) EveSynapseModal.open(campModal);
+    var opener = t.closest && t.closest("[data-open-modal]");
+    var opened = opener && document.getElementById(opener.getAttribute("data-open-modal"));
+    if (opened) {
+      ev.preventDefault();
+      if (opener.getAttribute("role") === "menuitem") opener.closest("details").open = false;
+      EveSynapseModal.open(opened);
       return;
     }
     var simOpener = t.closest && t.closest("[data-open-ship-sim]");
@@ -297,6 +303,7 @@
   });
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape" || !modalStack.length || ev.defaultPrevented) return;
+    if (document.querySelector("dialog[open]")) return; // a question over it closes first
     ev.preventDefault();
     EveSynapseModal.close(modalStack[modalStack.length - 1].el);
   });
@@ -1403,12 +1410,27 @@
   initFolds(document);
 
   // --- Confirmed forms ------------------------------------------
-  // A form carrying data-confirm asks before it submits (CSP rules
-  // out inline handlers). Delegated, so swapped pages need nothing.
+  // A form carrying data-confirm asks before it submits: its first
+  // question is the title, the rest the sentence under it, and the
+  // pressed button's words go on the button that goes ahead. Delegated,
+  // so swapped pages need nothing. Without JavaScript the form submits.
+  var confirmed = null;
   document.addEventListener("submit", function (ev) {
     var form = ev.target;
     var q = form && form.getAttribute ? form.getAttribute("data-confirm") : null;
-    if (q && !window.confirm(q)) ev.preventDefault();
+    if (!q || form === confirmed) { confirmed = null; return; }
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    var by = ev.submitter;
+    var end = q.indexOf("? ") + 1 || q.length;
+    window.EveSynapseContent.ask({
+      title: q.slice(0, end),
+      text: q.slice(end).trim(),
+      yes: by && (by.textContent.trim() || by.title) || "Yes"
+    }, function () {
+      confirmed = form;
+      form.requestSubmit(by);
+    });
   }, true);
 
   // --- Tabs ----------------------------------------------------
@@ -2551,7 +2573,7 @@
     date.textContent = dot.getAttribute("data-date");
     tip.appendChild(date);
     // Generic rows (the Profit charts): a JSON list of [label, value,
-    // swatch class], each drawn with its series colour.
+    // swatch class], each drawn with its series color.
     var generic = dot.getAttribute("data-tip-rows");
     if (generic) {
       var list = [];
@@ -3163,22 +3185,6 @@
     startPageSync();
   });
   startPageSync();
-})();
-
-// A button carrying data-open-modal="<id>" opens that dialog through
-// EveSynapseModal: the create forms (a new doctrine, policy or
-// community) wait behind one. Shell code: bound once, looked up at the
-// time, so swapped-in pages need nothing.
-(function () {
-  "use strict";
-  document.addEventListener("click", function (ev) {
-    var b = ev.target && ev.target.closest ? ev.target.closest("[data-open-modal]") : null;
-    if (!b || !window.EveSynapseModal) return;
-    var el = document.getElementById(b.getAttribute("data-open-modal"));
-    if (!el) return;
-    ev.preventDefault();
-    window.EveSynapseModal.open(el);
-  });
 })();
 
 // The menu section the reader is in, kept for the server
@@ -6776,7 +6782,7 @@
 
 // --- ESI status dot and freshness modal -------------------------
 // The sidebar footer's status button: its dot takes ESI's state
-// colour from /status/freshness (the Overview pill's own read),
+// color from /status/freshness (the Overview pill's own read),
 // its tooltip carries the state's words, and a click opens the
 // freshness modal the same endpoint feeds. The shell markup is
 // outside the swapped region, so one wiring at load is enough.

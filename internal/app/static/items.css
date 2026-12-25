@@ -240,7 +240,7 @@
   transition: opacity 0.45s ease;
   pointer-events: none;
   touch-action: none;
-  /* fitholo.js reads the three resolved theme colours from here. */
+  /* fitholo.js reads the three resolved theme colors from here. */
   color: var(--holo);
   border-color: var(--holo-hi);
   outline-color: var(--holo-lo);

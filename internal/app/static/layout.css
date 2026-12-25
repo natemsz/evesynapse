@@ -59,7 +59,6 @@
      scrolling content paints with it. */
   --ground: var(--surface-page);
   --hairline: var(--box-edge);
-  --hairline-up: color-mix(in srgb, var(--hairline), var(--text-bright) 22%); /* the same line under the pointer */
   --sel-bg: color-mix(in srgb, var(--accent) 13%, transparent);
   --sel-edge: var(--accent);
   /* The accent as text, and text on a filled accent. */
@@ -546,7 +545,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
    links filters the page; .on marks the filter in force. Rows of
    them sit in .l-tiles. */
 .l-stat { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lit), var(--lift); color: var(--text); text-decoration: none; container-type: inline-size; }
-a.l-stat:hover { border-color: var(--hairline-up); text-decoration: none; }
+a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); text-decoration: none; }
 .l-stat.on { --edge-line: var(--sel-edge); border-color: var(--sel-edge); background: var(--sel-bg); }
 
 /* Amounts size relative to their tile (cqw against the .l-stat
@@ -678,22 +677,26 @@ a.l-stat:hover { border-color: var(--hairline-up); text-decoration: none; }
    ground under it can be solid or, on Home, glass (--edge-ground). A
    block inside another block, and the Build Planner's tiles, stay
    plain. Where the figures are ISK, the light is their state's color.
-   Under the pointer the lamp turns up (--edge-lamp): the same light in
-   the same color, brighter. */
+   Under the pointer the lamp turns up (--edge-lamp): the same light,
+   falling the same way, brighter. The line under it stays as it is, so
+   the border keeps its fade. A tile with no state lights in the theme's
+   color. */
+@property --edge-hue { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @property --edge-lamp { syntax: "<number>"; inherits: true; initial-value: 1; }
 :is(.l-stat, .glance-tile, :where(.l-tiles--cards) > .l-panel):where(:not(.bpl-tiles *, .l-tiles--fit *, .l-panel *, .l-panes:not(.l-panes--bare) *, .modal *, .w-card .l-stat)) {
   position: relative;
   border: 0;
-  background: radial-gradient(115% 95% at 88% 0%, color-mix(in srgb, var(--edge-light, var(--light)) calc(var(--edge-glow, 22%) * (0.6 + 0.4 * var(--edge-lamp))), transparent), transparent 68%), linear-gradient(transparent, var(--edge-shade, rgba(0, 0, 0, 0.22))), var(--edge-ground, var(--surface-inset));
+  background: radial-gradient(115% 95% at 88% 0%, color-mix(in srgb, var(--edge-hue) calc(var(--edge-glow, 22%) * (0.6 + 0.4 * var(--edge-lamp))), transparent), transparent 68%), linear-gradient(transparent, var(--edge-shade, rgba(0, 0, 0, 0.22))), var(--edge-ground, var(--surface-inset));
   box-shadow: var(--lift);
-  transition: --edge-lamp 140ms ease;
-  &:is(a, .glance-tile):is(:hover, :focus-within) { --edge-lamp: 2.4; --edge-line: color-mix(in srgb, var(--hairline), var(--edge-light, var(--text-bright)) 22%); }
+  --edge-hue: var(--edge-light, var(--light));
+  transition: --edge-lamp 140ms ease, --edge-hue 140ms ease;
+  &:is(a, .glance-tile):is(:hover, :focus-within) { --edge-lamp: 1.8; --light: var(--accent); }
   &::after {
     content: ""; position: absolute; inset: 0; border: 1px solid transparent; border-radius: inherit; pointer-events: none;
     background:
-      linear-gradient(to right, transparent 10%, color-mix(in srgb, var(--edge-light, var(--light)) calc(34% * var(--edge-lamp)), transparent) 88%) 0 0 / 100% 4px no-repeat border-box,
-      linear-gradient(color-mix(in srgb, var(--edge-light, var(--light)) calc(19% * var(--edge-lamp)), transparent), transparent 64%) 0 0 / 4px 100% no-repeat border-box,
-      linear-gradient(to right, transparent 10%, color-mix(in srgb, var(--edge-light, var(--light)) calc(22% * var(--edge-lamp)), transparent) 88%) 0 100% / 100% 4px no-repeat border-box,
+      linear-gradient(to right, transparent 10%, color-mix(in srgb, var(--edge-hue) calc(34% * var(--edge-lamp)), transparent) 88%) 0 0 / 100% 4px no-repeat border-box,
+      linear-gradient(color-mix(in srgb, var(--edge-hue) calc(19% * var(--edge-lamp)), transparent), transparent 64%) 0 0 / 4px 100% no-repeat border-box,
+      linear-gradient(to right, transparent 10%, color-mix(in srgb, var(--edge-hue) calc(22% * var(--edge-lamp)), transparent) 88%) 0 100% / 100% 4px no-repeat border-box,
       linear-gradient(var(--edge-line, var(--hairline)) 0 0) border-box;
     mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0) border-box;
   }

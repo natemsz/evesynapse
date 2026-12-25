@@ -1475,7 +1475,7 @@ it. Find the job here and use its part as it is.
 | What a page is about: a pilot, a place, an item | `.l-subject` in an `.l-panel` | the picture, name, tags and ways onward sit in the same place every time |
 | The one block a page opens with | the bright line along its top. The style sheet finds the block: the subject, the filter bar or the figures, whichever comes first. A page that opens with something else names it `.l-lead` | it says "start here", so a page has one, and a pop-up has its own |
 | Light inside a block | the figures a page opens with, and pop-ups | light picks out the few blocks that matter; every other block is flat, because light on all of them picks out none |
-| The block under the pointer | the same block with its light turned up, in the same color | the color already says something, so hovering never changes it |
+| The block under the pointer | the same light, brighter, with its fade kept: in the state's color, or the theme's where there is no state | the fade is what makes it light; one color all the way around is only a box |
 | A line inside a block: under a heading, between rows | `--hairline`, a neutral gray | the theme's color is for a pick or an action, and a divider is neither |
 | A gain, a loss, a warning | `--good`, `--bad`, `--warn` | one color for each meaning, and the color vision modes re-color all three in one place |
 | Something that opens | `--gold` | a gold word is always a link, so a figure or a warning is never gold |

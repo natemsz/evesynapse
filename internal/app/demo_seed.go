@@ -402,6 +402,10 @@ func (s *demoSeed) wipe(ctx context.Context) error {
 			return err
 		},
 		func() error {
+			_, err := s.app.db.ExecContext(ctx, "DELETE FROM user_reaction_prefs WHERE user_id = $1", s.userID)
+			return err
+		},
+		func() error {
 			_, err := s.app.db.ExecContext(ctx, "DELETE FROM corp_structure_rigs WHERE corp_id = $1", demoCorpID)
 			return err
 		},
@@ -672,6 +676,9 @@ func (app *Application) seedDemoData(ctx context.Context, now time.Time) error {
 	}
 	if err := s.writeDemoFleets(ctx); err != nil {
 		return err
+	}
+	if err := app.writeDemoIntel(ctx, userID, s.now); err != nil {
+		return fmt.Errorf("demo seed: %w", err)
 	}
 	// The worker folds a real pilot's snapshots into the profit
 	// ledger after each warm; the demo pilots never warm, so the

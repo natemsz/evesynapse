@@ -215,6 +215,11 @@ func demoCastCorp(id int64) int64 {
 			return c.Corp
 		}
 	}
+	for _, c := range demoFictionalChars {
+		if c.ID == id {
+			return c.Corp
+		}
+	}
 	return demoCorpID
 }
 
@@ -1023,13 +1028,10 @@ func demoCastName(id int64) string {
 			return p.Name
 		}
 	}
-	switch id {
-	case demoCharSera:
-		return "Sera Voss"
-	case demoCharDario:
-		return "Dario Fenn"
-	case demoCharMina:
-		return "Mina Okafor"
+	for _, c := range demoFictionalChars {
+		if c.ID == id {
+			return c.Name
+		}
 	}
 	return ""
 }

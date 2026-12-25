@@ -692,7 +692,8 @@ GROUP BY 1 ORDER BY 1;
 
 -- name: CountIntelReportsWindow :one
 SELECT count(*)::bigint AS n FROM intel_reports
-WHERE created_at >= sqlc.arg(from_ts)::timestamptz AND created_at < sqlc.arg(to_ts)::timestamptz;
+WHERE created_at >= sqlc.arg(from_ts)::timestamptz AND created_at < sqlc.arg(to_ts)::timestamptz
+  AND author_user_id NOT IN (SELECT id FROM users WHERE is_demo <> 0);
 
 -- name: CountAppraisalsWindow :one
 SELECT count(*)::bigint AS n FROM user_appraisals
@@ -724,7 +725,8 @@ SELECT count(*) AS departed FROM pub_contracts WHERE departed_at IS NOT NULL;
 SELECT max(computed_at) AS latest FROM true_values;
 
 -- name: StatsIntelLatest :one
-SELECT max(created_at) AS latest FROM intel_reports;
+SELECT max(created_at) AS latest FROM intel_reports
+WHERE author_user_id NOT IN (SELECT id FROM users WHERE is_demo <> 0);
 
 -- name: StatsSwarmLastApplied :one
 SELECT max(applied_at) AS latest FROM swarm_applied;

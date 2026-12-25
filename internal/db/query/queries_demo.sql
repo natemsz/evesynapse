@@ -181,3 +181,26 @@ WHERE owner_kind = 'community' AND owner_id = sqlc.arg(owner_id)::bigint
   AND capture_status = 'capturing' AND cancelled_at IS NULL
 ORDER BY id DESC
 LIMIT 1;
+
+-- name: GetDemoIntelChannel :one
+-- The demo's own intel channel and how recent its newest report is.
+SELECT c.id, COALESCE(MAX(r.seen_at), 'epoch'::timestamptz)::timestamptz AS newest_at
+FROM intel_channels c
+LEFT JOIN intel_reports r ON r.channel_id = c.id
+WHERE c.owner_user_id = sqlc.arg(user_id) AND c.name = sqlc.arg(name)
+GROUP BY c.id
+ORDER BY c.id
+LIMIT 1;
+
+-- name: ClearDemoIntel :exec
+-- The demo channel's reports, with the scans, group pictures and gangs
+-- made from them. The channel and its known hostiles stay.
+WITH reports AS (
+    DELETE FROM intel_reports r WHERE r.channel_id = sqlc.arg(channel_id)::bigint
+    RETURNING r.scan_id
+), pictures AS (
+    DELETE FROM intel_group_composites g WHERE g.channel_id = sqlc.arg(channel_id)::bigint
+), gangs AS (
+    DELETE FROM intel_gangs t WHERE t.channel_id = sqlc.arg(channel_id)::bigint
+)
+DELETE FROM scans s USING reports WHERE s.id = reports.scan_id;

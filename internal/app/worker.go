@@ -803,6 +803,7 @@ func (app *Application) refreshMainCycle(ctx context.Context) {
 	runGuarded("demo reset", func() {
 		app.maybeResetDemo(ctx, time.Now())
 	})
+	runGuarded("demo intel", func() { app.keepDemoIntelRecent(ctx, time.Now()) })
 
 	// Module jobs that follow the notifications (Discord's, for one:
 	// new ops to their channels, roles brought in line with what was

@@ -85,6 +85,7 @@ func (app *Application) handleFleetPermissions(w http.ResponseWriter, r *http.Re
 		view.Permissions = app.permissionsFor(owner, programmes, func(permission string) []permissionChoice {
 			return app.handOverChoices(r, v, owner, permission)
 		})
+		view.Permissions.Save = true
 		if owner.Kind == ownerCommunity {
 			data.NavAs = "communities.html"
 		}

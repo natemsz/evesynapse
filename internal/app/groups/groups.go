@@ -62,8 +62,10 @@ type groupOwnerView struct {
 	Key, Kind string
 	Groups    []groupView
 	Open      *groupView
-	Depth     int
-	NewHref   string
+	// Missing: the address names a group this owner does not have.
+	Missing bool
+	Depth   int
+	NewHref string
 	// Community: the owner is a community.
 	Community bool
 }
@@ -129,25 +131,30 @@ const newGroup = "new"
 // ownerGroups reads an owner's groups and the members of the open one,
 // so a render reads one page of members however many groups there are.
 func (app *mod) ownerGroups(ctx context.Context, owner standing.Owner, q url.Values) (*groupOwnerView, error) {
-	here := standing.Address(groupsPath, owner.Key()) + "&group="
-	view := &groupOwnerView{Key: owner.Key(), Kind: owner.Kind, NewHref: here + newGroup, Community: owner.Kind == standing.OwnerCommunity}
 	groups, err := app.queries.ListOrgGroupsForOwner(ctx, db.ListOrgGroupsForOwnerParams{OwnerKind: owner.Kind, OwnerID: owner.ID})
-	if len(groups) == 0 || q.Get("group") == newGroup {
-		view.Depth = 1
+	if err != nil {
+		return nil, err
 	}
-	picked, _ := strconv.ParseInt(q.Get("group"), 10, 64)
-	open := -1
+	here := standing.Address(groupsPath, owner.Key()) + "&group="
+	view := &groupOwnerView{Key: owner.Key(), Kind: owner.Kind, NewHref: here + newGroup, Community: owner.Kind == standing.OwnerCommunity, Depth: 1}
+	picked, open := q.Get("group"), -1
 	for i, group := range groups {
 		view.Groups = append(view.Groups, groupView{
 			ID: group.ID, Name: group.Name, Description: group.Description, Count: int(group.MemberCount),
 			Href: here + strconv.FormatInt(group.ID, 10),
 		})
-		if group.ID == picked {
-			open, view.Depth = i, 1
+		if strconv.FormatInt(group.ID, 10) == picked {
+			open = i
 		}
 	}
-	if open < 0 && view.Depth == 0 {
-		open = 0
+	switch {
+	case open >= 0 || picked == newGroup || len(groups) == 0:
+	case picked == "":
+		// The plain address: the first group, and the list before it
+		// where only one of the two fits.
+		open, view.Depth = 0, 0
+	default:
+		view.Missing = true
 	}
 	if open >= 0 {
 		view.Open = &view.Groups[open]
@@ -158,7 +165,7 @@ func (app *mod) ownerGroups(ctx context.Context, owner standing.Owner, q url.Val
 			app.fillOrgGroup(ctx, view.Open, owner, q)
 		}
 	}
-	return view, err
+	return view, nil
 }
 
 // fillOrgGroup reads a corporation's or alliance's open group: one page

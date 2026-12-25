@@ -15,7 +15,6 @@
 <form method="post" action="/fleets/permissions/" class="l-stack" aria-label="Permissions of {{.Head.Name}}">
   <input type="hidden" name="owner" value="{{.OwnerKey}}">
   {{template "owner-permissions" .Permissions}}
-  <div class="form-actions"><button type="submit" class="btn">Save permissions</button></div>
 </form>
 {{end}}
 {{end}}

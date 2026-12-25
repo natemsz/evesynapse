@@ -623,8 +623,6 @@ a.l-stat:hover { text-decoration: none; }
 .l-stat-value { font-family: var(--font-num); font-size: var(--fs-stat, var(--fs-4xl)); font-size: clamp(var(--fs-sm), var(--l-stat-fit, 9cqw), var(--fs-stat, var(--fs-4xl))); font-weight: var(--fw-num-strong); line-height: 1.1; color: var(--l-stat-color, var(--text-bright)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .l-stat-value.text { font-family: var(--font-body); font-size: min(var(--fs-2xl), var(--fs-stat, var(--fs-2xl))); white-space: normal; }
 .l-stat-sub { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
-:is(.l-stat-value, .l-stat-sub).pos { color: var(--good); }
-:is(.l-stat-value, .l-stat-sub).neg { color: var(--bad); }
 .l-stat.warn { --l-stat-color: var(--warn); }
 .l-stat.hot { --l-stat-color: var(--bad); }
 .l-stat.ok { --l-stat-color: var(--good); }
@@ -1343,6 +1341,7 @@ tbody tr[data-row-sel] { cursor: pointer; }
 .l-setting > :first-child > p { max-width: 38rem; margin: 0.15rem 0 0; font-size: var(--fs-xs); line-height: 1.45; color: var(--muted); text-wrap: pretty; }
 .l-setting > :is(input:not([type="checkbox"]), select, textarea) { width: 100%; min-width: 0; }
 .l-setting > .check-row { margin: 0; }
+.l-setting:has(> :is(textarea, fieldset)) { align-items: start; }
 .l-setting--wide { grid-template-columns: minmax(0, 1fr); }
 .l-setting textarea { resize: vertical; }
 @container settings (max-width: 36rem) { .l-setting { grid-template-columns: minmax(0, 1fr); } }
@@ -1459,8 +1458,6 @@ tbody tr[data-row-sel] { cursor: pointer; }
   letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-2); white-space: nowrap;
 }
 .l-fig { display: block; font-size: var(--fs-fig, inherit); line-height: 1.25; font-family: var(--font-num); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; color: var(--l-fig-color, var(--text-bright)); white-space: nowrap; }
-.l-fig.pos { color: var(--good); }
-.l-fig.neg { color: var(--bad); }
 /* The small line under a name or a figure. */
 .l-sub { display: block; font-size: var(--fs-xs); color: var(--muted); line-height: 1.35; }
 .l-dim { color: var(--muted); }

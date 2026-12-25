@@ -248,10 +248,10 @@ var sectionGroups = map[string][]navGroup{
 		{Label: "Programs", Hrefs: []string{"/doctrines/", "/doctrines/fits/", "/srp/"}},
 	},
 	"corporation": {
-		{Label: "People", Hrefs: []string{"/corporations/", "/corporations/members/", "/corporations/killmails/", "/groups/"}},
+		{Label: "People", Hrefs: []string{"/corporations/", "/corporations/members/", "/corporations/killmails/"}},
 		{Label: "Assets & Money", Hrefs: []string{"/corporations/wallets/", "/corporations/orders/", "/corporations/contracts/", "/corporations/assets/", "/corporations/structures/"}},
 		{Label: "Programs", Hrefs: []string{"/doctrines/", "/doctrines/fits/", "/srp/"}},
-		{Label: "Comms & Admin", Hrefs: []string{"/discord/servers", "/corporations/settings/"}},
+		{Label: "Comms & Admin", Hrefs: []string{"/discord/servers", "/groups/", "/corporations/settings/"}},
 	},
 }
 

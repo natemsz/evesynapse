@@ -63,10 +63,14 @@ type permissionsView struct {
 	Always     string
 	Rows       []permissionRow
 	GroupsHref string
+	// Save: the block is the whole form, so its button closes the panel.
+	Save bool
 }
 
 // permissionRow is one programme: what it lets people do, and who else
 // may. Field is its name on the form.
+// Href is where it is used: Fleets and Channels list what the reader can
+// reach under every owner, so their links name none.
 type permissionRow struct {
 	Field, Name, Hint string
 	Href, Open        string
@@ -106,6 +110,9 @@ func (app *Application) permissionsFor(owner orgOwner, permissions []string, cho
 			row.Field, row.Name = "intel_who", "Run intel channels"
 			row.Hint = "Make, rename and delete the corporation's channels, and choose who can read and post."
 			row.Href, row.Open = "/intel/channels/", "Channels"
+		default:
+			logging.Errorf("owner pages: no words for the permission %q", permission)
+			continue
 		}
 		view.Rows = append(view.Rows, row)
 	}

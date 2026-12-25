@@ -114,7 +114,6 @@ func TestSectionTabs(t *testing.T) {
 	mustContain(t, "corp killmails subtabs", sub, `<a href="/corporations/killmails/" class="active" aria-current="page">Killmails</a>`)
 	mustContain(t, "corp killmails subtabs", sub, `<a href="/corporations/">Overview</a>`)
 	mustContain(t, "corp killmails subtabs", sub, `<a href="/corporations/members/">Members</a>`)
-	mustContain(t, "corp killmails subtabs", sub, `<a href="/groups/">Groups</a>`)
 	if strings.Count(sub, `class="active"`) != 1 {
 		t.Errorf("corp killmails subtabs mark %d pages, want 1", strings.Count(sub, `class="active"`))
 	}
@@ -130,7 +129,6 @@ func TestSectionTabs(t *testing.T) {
 	sub = sectionSubTabsBlock(t, body)
 	mustContain(t, "corp overview subtabs", sub, `<a href="/corporations/" class="active" aria-current="page">Overview</a>`)
 	mustContain(t, "corp overview subtabs", sub, `<a href="/corporations/members/">Members</a>`)
-	mustContain(t, "corp overview subtabs", sub, `<a href="/groups/">Groups</a>`)
 	mustContain(t, "corp overview subtabs", sub, `<a href="/corporations/killmails/">Killmails</a>`)
 
 	// A page asked for one character passes it to its section's
@@ -342,10 +340,10 @@ func TestNavGroupsMirror(t *testing.T) {
 		label string
 		hrefs []string
 	}{
-		{"People", []string{"/corporations/", "/corporations/members/", "/corporations/killmails/", "/groups/"}},
+		{"People", []string{"/corporations/", "/corporations/members/", "/corporations/killmails/"}},
 		{"Assets & Money", []string{"/corporations/wallets/", "/corporations/orders/", "/corporations/contracts/", "/corporations/assets/", "/corporations/structures/"}},
 		{"Programs", []string{"/doctrines/", "/doctrines/fits/", "/srp/"}},
-		{"Comms & Admin", []string{"/discord/servers", "/corporations/settings/"}},
+		{"Comms & Admin", []string{"/discord/servers", "/groups/", "/corporations/settings/"}},
 	}
 	if len(groups) != len(want) {
 		t.Fatalf("sidebar has %d corporation groups, want %d", len(groups), len(want))
@@ -494,14 +492,8 @@ func TestNavGroupsMirror(t *testing.T) {
 		}
 		last = i
 	}
-	peopleAt := strings.Index(menu, `People</p>`)
-	assetsAt := strings.Index(menu, `Assets &amp; Money</p>`)
-	groupsAt := strings.Index(menu, `href="/groups/"`)
-	if peopleAt < 0 || assetsAt < 0 || groupsAt < 0 {
-		t.Fatalf("sidebar menu landmarks missing: people %d, assets %d, groups link %d", peopleAt, assetsAt, groupsAt)
-	}
-	if !(peopleAt < groupsAt && groupsAt < assetsAt) {
-		t.Error("the Groups page does not render inside the sidebar's People group")
+	if groupsAt := strings.Index(menu, `href="/groups/"`); groupsAt < strings.Index(menu, `Comms &amp; Admin</p>`) {
+		t.Error("the Groups page does not render inside the sidebar's Comms & Admin group")
 	}
 
 	// Every grouped section's menu draws its headings: the map

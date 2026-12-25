@@ -10,7 +10,7 @@
 {{define "owner-head"}}
 <div class="l-head">
   {{if gt (len .Options) 1}}<div class="l-head-pick">{{template "ownerselector" .Options}}</div>
-  <p class="l-head-sum"><b>{{.Name}}</b> · {{.Kind}}</p>{{else}}<h2 class="l-head-title l-keepcase">{{.Name}} <small class="l-dim">{{.Kind}}</small></h2>{{end}}
+  <p class="l-head-sum">{{.Kind}}</p>{{else}}<h2 class="l-head-title l-keepcase">{{.Name}} <small class="l-dim">{{.Kind}}</small></h2>{{end}}
 </div>
 {{template "owner-tabs" .}}
 {{end}}
@@ -34,6 +34,7 @@
     {{end}}
   </div>
   {{with .GroupsHref}}<p class="l-note">To name people one by one, put them in a <a href="{{.}}">group</a>. Each group is a choice in these lists.</p>{{end}}
+  {{if .Save}}<div class="form-actions"><button type="submit" class="btn">Save permissions</button></div>{{end}}
 </section>
 {{end}}
 

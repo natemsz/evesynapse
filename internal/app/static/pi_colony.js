@@ -724,7 +724,7 @@
     }
     if (!t) { this.say("No template for this colony."); return; }
     var self = this;
-    this.copyText(t, function () { self.say("Copied. In game: Templates, Import, Load from clipboard."); });
+    window.EveSynapseContent.copyText(t, function () { self.say("Copied. In game: Templates, Import, Load from clipboard."); });
   };
 
   // copyCardTemplate copies a plan card's game template (the card's
@@ -733,28 +733,7 @@
     var ta = this.root.querySelector('[data-template="' + btn.getAttribute("data-copy-card-template") + '"]');
     var t = ta ? ta.value : "";
     if (!t) return;
-    this.copyText(t, function () { btn.textContent = "Copied"; });
-  };
-
-  View.prototype.copyText = function (t, done) {
-    if (window.EveSynapseContent && window.EveSynapseContent.copyText) {
-      window.EveSynapseContent.copyText(t, done);
-      return;
-    }
-    var fb = function () {
-      var ta = document.createElement("textarea");
-      ta.value = t;
-      ta.setAttribute("readonly", "");
-      ta.className = "pi-copy-buffer";
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand("copy"); } catch (e) { /* nothing more to try */ }
-      ta.remove();
-      done();
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(t).then(done, fb);
-    } else { fb(); }
+    window.EveSynapseContent.copyText(t, function () { btn.textContent = "Copied"; });
   };
 
   View.prototype.replan = function () {

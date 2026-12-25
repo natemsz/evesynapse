@@ -274,12 +274,6 @@
     });
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { init(document); });
-  } else {
-    init(document);
-  }
-  if (window.EveSynapseContent && window.EveSynapseContent.onReady) {
-    window.EveSynapseContent.onReady(init);
-  }
+  init(document);
+  window.EveSynapseContent.onReady(init);
 })();

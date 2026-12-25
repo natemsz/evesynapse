@@ -6,6 +6,7 @@
 // and fetch and drives init through require like the page does.
 const assert = require("node:assert");
 const test = require("node:test");
+const content = require("./load_app.js")();
 
 function makeEl() {
   return {
@@ -57,6 +58,7 @@ function install(payload, opts) {
   // Not enumerable: the view loops walk the element ids.
   Object.defineProperty(els, "__listeners", { value: {}, enumerable: false });
   const win = {
+    EveSynapseContent: content,
     location: { href: "https://x.test/planner/?product=1", search: "?product=1", pathname: "/planner/" },
     history: {},
     matchMedia: opts.matchMedia || function () { return { matches: false }; },
@@ -411,6 +413,7 @@ function installRecalc(opts) {
     }
   };
   const win = {
+    EveSynapseContent: content,
     location: { href: "https://x.test/planner/?product=587", search: "?product=587", pathname: "/planner/" },
     history: { replaceState: function (a, b, url) { replaced.push(url); } },
     matchMedia: function () { return { matches: false }; },

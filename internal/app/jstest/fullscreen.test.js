@@ -70,6 +70,6 @@ for (const selector of ["#fit-editor.fit-full", ".map.map-full"]) {
     const block = src.slice(start, src.indexOf("}", start));
     assert.match(block, /position:\s*fixed;/);
     assert.match(block, /inset:\s*0;/);
-    assert.match(block, /z-index:\s*120;/);
+    assert.match(block, /z-index:\s*var\(--z-full\);/);
   });
 }

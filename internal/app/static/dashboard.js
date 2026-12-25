@@ -247,14 +247,8 @@
   }
 
   if (typeof window !== "undefined" && typeof document !== "undefined") {
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", function () { init(document); });
-    } else {
-      init(document);
-    }
-    if (window.EveSynapseContent && window.EveSynapseContent.onReady) {
-      window.EveSynapseContent.onReady(init);
-    }
+    init(document);
+    window.EveSynapseContent.onReady(init);
   }
 
   // Exposed for the node tests only (jstest/dashboard_test.js).

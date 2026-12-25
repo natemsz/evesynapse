@@ -213,7 +213,5 @@
   }
 
   wire();
-  if (window.EveSynapseContent && window.EveSynapseContent.onReady) {
-    window.EveSynapseContent.onReady(wire);
-  }
+  window.EveSynapseContent.onReady(wire);
 })();

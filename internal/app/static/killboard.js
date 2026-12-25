@@ -25,15 +25,8 @@
 
   var PAGE_SIZE = 40; // killPageSize in killboard.go
   var SEEN_PREFIX = "kb-seen:";
-  var LIVE_MAX = 5; // rows highlighted at once
-  var source = null;
-  var streamURL = "";
 
-  function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
-  }
+  var esc = window.EveSynapseContent.esc;
 
   function img(src, cls, size) {
     return '<img class="' + cls + '" src="' + src + '" alt="" width="' + size + '" height="' + size + '" loading="lazy">';
@@ -112,33 +105,11 @@
 
   // --- Seen tracking ---------------------------------------------
 
-  // The newest kill seen, per scope (esLive.seen in app.js).
-  var seenStore = window.esLive.seen(function () { return SEEN_PREFIX + streamURLFor(); });
-
   function rowID(row) {
     return +row.getAttribute("data-kill-id") || 0;
   }
-
-  function markLive(row) {
-    seenStore.live(row, rowID);
-  }
-
-  // capLive keeps the highlight to the newest LIVE_MAX rows: an
-  // older highlighted row settles as seen. The list is newest first.
-  function capLive(list) {
-    var live = list.querySelectorAll("li.kb-kill.is-live");
-    for (var i = LIVE_MAX; i < live.length; i++) window.esLive.settle(live[i]);
-  }
-
-  // markUnseen highlights the newest rows that arrived since this
-  // scope's list was last seen, LIVE_MAX at most. A first visit
-  // highlights nothing and starts the record from the newest row on
-  // the page.
-  function markUnseen(list) {
-    if (list.getAttribute("data-kb-seen") === "1") return;
-    list.setAttribute("data-kb-seen", "1");
-    seenStore.markNew(list.querySelectorAll("li.kb-kill"), rowID, LIVE_MAX);
-  }
+  // One record of the newest kill seen per scope.
+  var feed = window.esLive.seen(function () { return SEEN_PREFIX + streamURLFor(); }, rowID, 5);
 
   // --- Rows --------------------------------------------------------
 
@@ -180,9 +151,8 @@
     var row = holder.firstChild;
     if (before) before.before(row);
     else list.append(row);
-    markLive(row);
-    capLive(list);
     rows = list.querySelectorAll("li.kb-kill");
+    feed.arrived(row, rows);
     for (var j = PAGE_SIZE; j < rows.length; j++) {
       window.esLive.drop(rows[j]);
       rows[j].remove();
@@ -241,36 +211,14 @@
     return "/intel/kills/stream" + (q ? "?" + q : "");
   }
 
-  function closeStream() {
-    if (source) {
-      source.close();
-      source = null;
-      streamURL = "";
-    }
-  }
-
-  function openStream() {
+  window.esLive.page(function () {
     var list = document.querySelector(".kb-list");
-    if (!list || /[?&](before|date)=/.test(location.search)) {
-      closeStream();
-      return;
-    }
-    markUnseen(list);
-    var url = streamURLFor();
-    if (source && streamURL === url) return;
-    if (source) {
-      source.close();
-      source = null;
-    }
-    streamURL = url;
-    source = window.esLive.stream(url, document.querySelector("[data-live-pill]"), {
-      kill: addKill,
-      "kill-price": setKillPrice,
-      stats: setStats
-    });
-  }
-
-  document.addEventListener("evesynapse:content-ready", openStream);
-  document.addEventListener("evesynapse:content-will-swap", closeStream);
-  openStream();
+    if (!list || /[?&](before|date)=/.test(location.search)) return null;
+    feed.opened(list, list.querySelectorAll("li.kb-kill"));
+    return {
+      url: streamURLFor(),
+      pill: document.querySelector("[data-live-pill]"),
+      on: { kill: addKill, "kill-price": setKillPrice, stats: setStats }
+    };
+  });
 })();

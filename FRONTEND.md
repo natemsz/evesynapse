@@ -764,14 +764,18 @@ Don't write a chart tooltip of your own.
 
 ### Live feeds
 
-`window.esLive` is the shared live-feed treatment (killboard,
-market item page, public contracts): `stream` opens a page's event
-stream, `mark` gives a row that streamed in `.is-live` (it glows
-in and fades back once it has been seen in a visible tab), `flash`
-marks a value that changed in place (`.live-changed`, `data-dir`
-up or down), `pill` drives the `[data-live-pill]` stream state, and
-`retime` keeps `time[data-live-ago]` ages current. A new live page
-uses it rather than its own stream or glow.
+`window.esLive` is the shared live-feed treatment. `page(find)` holds
+a page's event stream: `find` returns `{ url, pill, on, back }` (the
+address, the `[data-live-pill]` that shows its state, a handler per
+event, what to run after a dropped connection) or null, and it is
+asked on load and after every swap. `mark` gives a row that streamed in
+`.is-live`: it glows in and fades back once it has been seen in a
+visible tab. `seen(key, idOf, max)` does that for a whole feed and
+remembers the newest row, so the next visit highlights what arrived
+meanwhile. `flash` marks a value that changed in place
+(`.live-changed`, `data-dir` up or down), and `retime` keeps
+`time[data-live-ago]` ages current. A live page uses these, never its
+own `EventSource` or glow.
 
 A page whose render differs per viewer, or is too big to send in
 an event, takes an event that only says something changed and

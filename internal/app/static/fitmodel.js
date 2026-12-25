@@ -30,6 +30,8 @@ var FitChart = (function () {
     return Math.floor(v / 60) + "m " + (s < 10 ? "0" : "") + s + "s";
   }
 
+  // niceStep rounds a quarter of a span up to 1, 2, 2.5 or 5 times a
+  // power of ten, for gridlines.
   function niceStep(span) {
     if (span <= 0) return 1;
     var raw = span / 4;

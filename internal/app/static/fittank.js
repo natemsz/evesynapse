@@ -12,7 +12,7 @@
 // re-simulate.
 var FitTank = (function () {
   var C = window.FitChart;
-  var el = C.el, svg = C.svg, secs = C.secs, timeStep = C.timeStep;
+  var el = C.el, svg = C.svg, secs = C.secs, niceStep = C.niceStep, timeStep = C.timeStep;
   var LAYERS = ["shield", "armor", "hull"];
   var pop = null, dlg = null, body = null, picks = null, form = null, status = null, sum = null, readout = null, plot = null, rows = null;
   var data = null, base = null, at = 0, src = null, seq = 0, timer = 0;
@@ -334,11 +334,6 @@ var FitTank = (function () {
     rows.appendChild(tb);
   }
 
-  function niceStep(span) {
-    var raw = span / 4, mag = Math.pow(10, Math.floor(Math.log10(raw || 1)));
-    var f = raw / mag;
-    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag;
-  }
   function short(v) {
     if (v >= 1e6) return one(v / 1e6) + "M";
     if (v >= 1e4) return Math.round(v / 1e3) + "k";

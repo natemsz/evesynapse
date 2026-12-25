@@ -237,12 +237,7 @@
     card.appendChild(row);
   }
   // A battle ISK figure, short: 1.2B, 350M, 40k.
-  function isk(v) {
-    if (window.EveSynapseContent && window.EveSynapseContent.iskCompact) {
-      return window.EveSynapseContent.iskCompact(v || 0);
-    }
-    return String(Math.round(v || 0));
-  }
+  function isk(v) { return window.EveSynapseContent.iskCompact(v || 0); }
   // The card's words. A pilot's report speaks of the pilot; a fleet
   // battle's chart (data-side="fleet" on its data) speaks of the fleet,
   // on EVE time, and one drawn from killmails (data-isk) shows the ISK
@@ -573,12 +568,6 @@
   // This script loads only with the report and the list, after the shell's first
   // content-ready: run for the document as it stands, then for every
   // swap that brings one back.
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { init(document); });
-  } else {
-    init(document);
-  }
-  if (window.EveSynapseContent && window.EveSynapseContent.onReady) {
-    window.EveSynapseContent.onReady(init);
-  }
+  init(document);
+  window.EveSynapseContent.onReady(init);
 })();

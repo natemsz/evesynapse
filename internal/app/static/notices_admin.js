@@ -77,10 +77,6 @@
     var forms = document.querySelectorAll("form[data-gn-editor]");
     for (var i = 0; i < forms.length; i++) wire(forms[i]);
   }
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", boot);
-  } else {
-    boot();
-  }
+  boot();
   document.addEventListener("evesynapse:content-ready", boot);
 })();

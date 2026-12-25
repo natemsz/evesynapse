@@ -345,15 +345,6 @@ var FitRange = (function () {
     return best;
   }
 
-  // niceStep rounds a span's quarter up to 1, 2, 2.5 or 5 times a
-  // power of ten, for gridlines.
-  function niceStep(span) {
-    var raw = span / 4, p = Math.pow(10, Math.floor(Math.log10(raw)));
-    var ms = [1, 2, 2.5, 5, 10];
-    for (var i = 0; i < ms.length; i++) if (raw <= ms[i] * p) return ms[i] * p;
-    return 10 * p;
-  }
-
   function draw() {
     plot.textContent = "";
     var W = Math.max(plot.clientWidth, 260), H = W < 520 ? 220 : 300;

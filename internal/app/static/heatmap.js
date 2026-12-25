@@ -122,26 +122,6 @@
     });
   }
 
-  var source = null, sourceURL = "";
-  function closeLive() {
-    // A previous region's response must never replace the current map.
-    if (pending) pending.abort();
-    pending = null;
-    again = false;
-    if (source) source.close();
-    source = null;
-    sourceURL = "";
-  }
-  function openLive() {
-    var root = document.querySelector("[data-hm-live]");
-    if (!root || !window.esLive) { closeLive(); return; }
-    var url = "/market/stream/heat?region=" + encodeURIComponent(root.getAttribute("data-region-id") || "");
-    if (source && sourceURL === url) return;
-    closeLive();
-    sourceURL = url;
-    source = window.esLive.stream(url, root.querySelector("[data-live-pill]"), { sweep: refresh });
-  }
-
   function init() {
     var box = filterBox();
     if (box && !box.dataset.hmWired) {
@@ -149,9 +129,20 @@
       box.addEventListener("input", applyFilter);
     }
     applyFilter();
-    openLive();
   }
   init();
   document.addEventListener("evesynapse:content-ready", init);
-  document.addEventListener("evesynapse:content-will-swap", closeLive);
+  window.esLive.page(function () {
+    var root = document.querySelector("[data-hm-live]");
+    return root && {
+      url: "/market/stream/heat?region=" + encodeURIComponent(root.getAttribute("data-region-id") || ""),
+      pill: root.querySelector("[data-live-pill]"),
+      on: { sweep: refresh }
+    };
+  }, function () {
+    // A previous region's response must never replace the current map.
+    if (pending) pending.abort();
+    pending = null;
+    again = false;
+  });
 })();

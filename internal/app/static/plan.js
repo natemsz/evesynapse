@@ -42,11 +42,7 @@ function $(id) { return document.getElementById(id); }
 
 // --- formatting (mirrors Go: iskCompactCents, humanDuration) ---
 function iskC(cents) {
-  var v = cents / 100;
-  if (window.EveSynapseContent && window.EveSynapseContent.iskCompact) {
-    return window.EveSynapseContent.iskCompact(v) + " ISK";
-  }
-  return (v < 0 ? "-" : "") + Math.abs(v).toFixed(2) + " ISK";
+  return window.EveSynapseContent.iskCompact(cents / 100) + " ISK";
 }
 
 function intF(n) { return n.toLocaleString("en-US"); }
@@ -61,10 +57,7 @@ function dur(sec) {
   return mins + "m";
 }
 
-function esc(s) {
-  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
+function esc(s) { return window.EveSynapseContent.esc(s); }
 
 // A gain or a loss as a class (Go: signClass).
 function signClass(v) { return v > 0 ? "pos" : v < 0 ? "neg" : ""; }
@@ -874,17 +867,9 @@ function copyMultibuy() {
   var lines = t.shopping.filter(function (L) { return L.known; })
     .map(function (L) { return L.name + " x" + L.qty; });
   var text = lines.join("\n");
-  function done(btn, s) {
-    if (btn) btn.textContent = s;
-  }
   var btn = $("plan-copy");
-  if (window.EveSynapseContent && window.EveSynapseContent.copyText) {
-    window.EveSynapseContent.copyText(text, function () { done(btn, "Copied"); }, function () { done(btn, "Copy failed"); });
-  } else if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(function () { done(btn, "Copied"); }, function () { done(btn, "Copy failed"); });
-  } else {
-    done(btn, "Copy failed");
-  }
+  function said(s) { if (btn) btn.textContent = s; }
+  window.EveSynapseContent.copyText(text, function () { said("Copied"); }, function () { said("Copy failed"); });
 }
 
 // --- waterfall ---
@@ -1305,11 +1290,7 @@ function init() {
   });
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", init);
-} else {
-  init();
-}
+init();
 
 // After an in-page swap the script is not re-run, so reboot
 // against the swapped-in DOM whenever the new page carries a

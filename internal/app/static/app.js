@@ -42,25 +42,31 @@
       var panes = con && con.querySelector(".l-panes");
       return panes ? parseInt(getComputedStyle(panes).getPropertyValue("--l-mode"), 10) || 1 : 0;
     },
+    // copyText puts text on the clipboard; where the browser shuts the
+    // clipboard it copies from a hidden field, inside the open dialog
+    // if there is one (the page behind it can't take the focus).
     copyText: function (text, onDone, onFail) {
       var ok = function () { if (onDone) onDone(); };
-      var fb = function () {
-        if (onFail) { onFail(); return; }
-        var ta = document.createElement("textarea");
+      var byHand = function () {
+        var ta = document.createElement("textarea"), done = false;
         ta.value = text;
         ta.setAttribute("readonly", "");
         ta.className = "visually-hidden";
-        document.body.appendChild(ta);
+        (document.querySelector("dialog[open]") || document.body).appendChild(ta);
         ta.select();
-        try { document.execCommand("copy"); } catch (e) {}
+        try { done = document.execCommand("copy"); } catch (e) { /* no way left */ }
         ta.remove();
-        ok();
+        if (done) ok();
+        else if (onFail) onFail();
       };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(ok, fb);
-      } else {
-        fb();
-      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, byHand);
+      else byHand();
+    },
+    // esc makes text safe inside markup a script writes.
+    esc: function (s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
     }
   };
   function onContentReady(fn) {
@@ -5439,9 +5445,7 @@
       });
     }
   }
-  if (window.EveSynapseContent && window.EveSynapseContent.onReady) {
-    window.EveSynapseContent.onReady(wireCheckSelectors);
-  }
+  window.EveSynapseContent.onReady(wireCheckSelectors);
   wireCheckSelectors();
 })();
 
@@ -5571,10 +5575,8 @@
     });
   }
 
-  if (window.EveSynapseContent && window.EveSynapseContent.onReady) {
-    window.EveSynapseContent.onReady(wireAssetScopes);
-    window.EveSynapseContent.onReady(initMatrixRows);
-  }
+  window.EveSynapseContent.onReady(wireAssetScopes);
+  window.EveSynapseContent.onReady(initMatrixRows);
   wireAssetScopes(document);
   initMatrixRows(document);
 
@@ -5706,17 +5708,7 @@
       if (el) text = el.textContent || "";
     }
     if (!text) return;
-    function done(ok) { if (ok) flash(btn); }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
-    } else {
-      var ta = document.createElement("textarea");
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      try { done(document.execCommand("copy")); } catch (e) { done(false); }
-      document.body.removeChild(ta);
-    }
+    window.EveSynapseContent.copyText(text, function () { flash(btn); });
   });
 })();
 
@@ -6041,29 +6033,8 @@
       );
     }
   }
-  function execCopyInDialog(box, text) {
-    if (!document.execCommand) return false;
-    var ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    box.appendChild(ta);
-    ta.select();
-    var ok = false;
-    try { ok = !!document.execCommand("copy"); } catch (e) { ok = false; }
-    box.removeChild(ta);
-    return ok;
-  }
-  function copyLink(btn, box, url) {
-    if (navigator.clipboard && navigator.clipboard.writeText && (typeof window === "undefined" || window.isSecureContext !== false)) {
-      navigator.clipboard.writeText(url).then(
-        function () { flash(btn, "Link copied"); },
-        function () { flash(btn, execCopyInDialog(box, url) ? "Link copied" : "Copy failed"); }
-      );
-      return;
-    }
-    flash(btn, execCopyInDialog(box, url) ? "Link copied" : "Copy failed");
+  function copyLink(btn, url) {
+    window.EveSynapseContent.copyText(url, function () { flash(btn, "Link copied"); }, function () { flash(btn, "Copy failed"); });
   }
   // shareCard hands the share sheet the image when called from mobile with
   // a ready PNG blob; on desktop fine-pointer devices or before the blob is
@@ -6146,7 +6117,7 @@
       var img = box.querySelector("img[data-share-src]");
       var linkBtn = t.closest("[data-share-copy-link]");
       if (linkBtn) {
-        copyLink(linkBtn, box, absolute(linkBtn.getAttribute("data-share-copy-link")));
+        copyLink(linkBtn, absolute(linkBtn.getAttribute("data-share-copy-link")));
         return;
       }
       var imgBtn = t.closest("[data-share-copy-image]");
@@ -7075,11 +7046,45 @@
     return src;
   }
 
-  // seen remembers the newest row id a feed has shown (key is a
-  // string or a function returning one), so a later visit
-  // highlights what arrived meanwhile. Storage off: highlights
-  // still fade, nothing is remembered.
-  function seen(key) {
+  // page keeps a stream open for as long as the page on show has one.
+  // find names it, or returns null: { url, pill, on: the handlers, back:
+  // run when a dropped stream is open again, for what it may have
+  // missed }. It is asked on load and after every swap; closed runs
+  // when the stream ends.
+  function page(find, closed) {
+    var src = null, url = "";
+    function close() {
+      if (src) src.close();
+      src = null;
+      url = "";
+      if (closed) closed();
+    }
+    function open() {
+      var want = find();
+      if (want && src && want.url === url) return;
+      close();
+      if (!want) return;
+      url = want.url;
+      src = stream(url, want.pill, want.on);
+      if (!src || !want.back) return;
+      var first = true;
+      src.addEventListener("open", function () {
+        if (!first) want.back();
+        first = false;
+      });
+    }
+    document.addEventListener("evesynapse:content-ready", open);
+    document.addEventListener("evesynapse:content-will-swap", close);
+    open();
+  }
+
+  // seen remembers the newest row a feed has shown (key is a string or
+  // a function returning one, idOf a row's number), so a later visit
+  // highlights what arrived meanwhile, the newest max rows at most: a
+  // long absence or a busy hour never paints the whole list. Rows come
+  // newest first. Storage off: highlights still fade, nothing is
+  // remembered.
+  function seen(key, idOf, max) {
     function k() { return typeof key === "function" ? key() : key; }
     function read() {
       try {
@@ -7095,28 +7100,29 @@
         if (prev === null || id > prev) localStorage.setItem(k(), String(id));
       } catch (err) { /* not critical */ }
     }
-    // live highlights a row until it has been seen, then records it.
-    function live(row, idOf) {
+    function live(row) {
       mark(row, function (r) { note(idOf(r)); });
     }
-    // markNew highlights the rows newer than the record, max at most
-    // (0: no cap). A first visit highlights nothing and starts the
-    // record at the newest row.
-    function markNew(rows, idOf, max) {
-      var prev = read();
-      var newest = 0;
-      var marked = 0;
-      rows.forEach(function (row) {
-        var id = idOf(row);
-        if (id > newest) newest = id;
-        if (prev !== null && id > prev && (!max || marked < max)) {
-          live(row, idOf);
-          marked++;
+    return {
+      // arrived highlights a row that streamed in until it has been
+      // seen; the oldest highlight past max settles.
+      arrived: function (row, rows) {
+        live(row);
+        Array.prototype.filter.call(rows, function (r) { return r.classList.contains("is-live"); }).slice(max).forEach(settle);
+      },
+      // opened highlights, once per list, the rows newer than the
+      // record. A first visit highlights nothing and starts the record.
+      opened: function (list, rows) {
+        if (list._liveOpened) return;
+        list._liveOpened = true;
+        var prev = read(), ids = Array.prototype.map.call(rows, idOf);
+        if (prev === null) {
+          if (ids.length) note(Math.max.apply(null, ids));
+          return;
         }
-      });
-      if (prev === null && newest) note(newest);
-    }
-    return { read: read, note: note, live: live, markNew: markNew };
+        Array.prototype.filter.call(rows, function (r, i) { return ids[i] > prev; }).slice(0, max).forEach(live);
+      }
+    };
   }
 
   document.addEventListener("visibilitychange", function () {
@@ -7282,5 +7288,5 @@
   });
   document.addEventListener("pointerdown", function () { arrowed = ""; }, true);
 
-  window.esLive = { mark: mark, settle: settle, drop: drop, reset: reset, flash: flash, pill: pill, stream: stream, seen: seen, retime: retime };
+  window.esLive = { page: page, mark: mark, drop: drop, flash: flash, seen: seen, retime: retime };
 })();

@@ -521,17 +521,6 @@
   // stay as they are. Changed figures along the top flash, tinted
   // by direction. A side with no orders keeps the row the server
   // rendered: its next load shows "No orders".
-  var liveSource = null;
-  var liveURL = "";
-
-  function closeLiveMarket() {
-    if (liveSource) {
-      liveSource.close();
-      liveSource = null;
-      liveURL = "";
-    }
-  }
-
   function liveRoot(ev) {
     var root = document.querySelector("[data-market-live]");
     if (!root || !ev || ev.type == null) return null;
@@ -629,23 +618,13 @@
     applyOrderBookFilters();
   }
 
-  function openLiveMarket() {
+  window.esLive.page(function () {
     var root = document.querySelector("[data-market-live]");
-    if (!root) {
-      closeLiveMarket();
-      return;
-    }
-    var url = "/market/stream?region=" + encodeURIComponent(root.getAttribute("data-region-id")) +
-      "&type=" + encodeURIComponent(root.getAttribute("data-type-id"));
-    if (liveSource && liveURL === url) return;
-    closeLiveMarket();
-    liveURL = url;
-    liveSource = window.esLive.stream(url, document.querySelector("#mkt-order-book [data-live-pill]"), {
-      book: applyBookEvent
-    });
-  }
-
-  document.addEventListener("evesynapse:content-ready", openLiveMarket);
-  document.addEventListener("evesynapse:content-will-swap", closeLiveMarket);
-  openLiveMarket();
+    return root && {
+      url: "/market/stream?region=" + encodeURIComponent(root.getAttribute("data-region-id")) +
+        "&type=" + encodeURIComponent(root.getAttribute("data-type-id")),
+      pill: document.querySelector("#mkt-order-book [data-live-pill]"),
+      on: { book: applyBookEvent }
+    };
+  });
 })();

@@ -10,13 +10,8 @@
   if (typeof window === "undefined" || !window.esLive || window.esSovFights) return;
   window.esSovFights = true;
   var MAX = 20;
-  var source = null;
 
-  function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
-  }
+  var esc = window.EveSynapseContent.esc;
 
   function panelOf(id) {
     return document.getElementById("sov-fight-" + String(+id));
@@ -124,27 +119,12 @@
     });
   }
 
-  function close() {
-    if (source) {
-      source.close();
-      source = null;
-    }
-  }
-
-  function open() {
-    var host = document.querySelector("[data-sov-fights]");
-    if (!host || !host.hasAttribute("data-live")) {
-      close();
-      return;
-    }
-    if (source) return;
-    source = window.esLive.stream("/intel/kills/stream?fights=1", host.querySelector("[data-live-pill]"), {
-      "fight-kill": onKill,
-      "kill-price": onPrice
-    });
-  }
-
-  document.addEventListener("evesynapse:content-ready", open);
-  document.addEventListener("evesynapse:content-will-swap", close);
-  open();
+  window.esLive.page(function () {
+    var host = document.querySelector("[data-sov-fights][data-live]");
+    return host && {
+      url: "/intel/kills/stream?fights=1",
+      pill: host.querySelector("[data-live-pill]"),
+      on: { "fight-kill": onKill, "kill-price": onPrice }
+    };
+  });
 })();

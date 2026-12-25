@@ -1078,7 +1078,6 @@
 
   openRow = null;
   document.querySelectorAll(".cs-row").forEach(bindRow);
-  openLiveContracts();
   }
 
   // ---- results accordion -------------------------------------------------
@@ -1175,33 +1174,10 @@
   // until it has been seen; the page keeps its page size, so the
   // oldest rows drop off the bottom. The newest contract seen is
   // remembered, so coming back highlights what arrived meanwhile.
-  var seenStore = window.esLive.seen("cs-seen");
-  var liveSource = null;
-  var LIVE_MAX = 5; // rows highlighted at once, as on the killboard
-
   function contractID(row) {
     return +row.getAttribute("data-contract") || 0;
   }
-  function markLive(row) {
-    seenStore.live(row, contractID);
-  }
-
-  // capLive keeps the highlight to the newest LIVE_MAX rows: an
-  // older highlighted row settles as seen. The listing is newest
-  // first.
-  function capLive(body) {
-    var live = body.querySelectorAll("tr.cs-row.is-live");
-    for (var i = LIVE_MAX; i < live.length; i++) window.esLive.settle(live[i]);
-  }
-
-  // markUnseen highlights the newest rows that arrived since the
-  // listing was last seen, LIVE_MAX at most; a first visit starts
-  // the record at the newest.
-  function markUnseen(body) {
-    if (body.getAttribute("data-cs-seen") === "1") return;
-    body.setAttribute("data-cs-seen", "1");
-    seenStore.markNew(body.querySelectorAll("tr.cs-row"), contractID, LIVE_MAX);
-  }
+  var feed = window.esLive.seen("cs-seen", contractID, 5);
 
   function applyLiveRows(ev) {
     var body = document.querySelector("[data-cs-live-rows]");
@@ -1226,7 +1202,7 @@
       var nodes = Array.prototype.slice.call(holder.children);
       nodes.forEach(function (n) { body.insertBefore(n, anchor); });
       bindRow(row);
-      markLive(row);
+      feed.arrived(row, body.querySelectorAll("tr.cs-row"));
       anchor = row;
     }
     var rows = body.querySelectorAll("tr.cs-row");
@@ -1237,31 +1213,14 @@
       if (gone.nextElementSibling && gone.nextElementSibling.classList.contains("cs-drow")) gone.nextElementSibling.remove();
       gone.remove();
     }
-    capLive(body);
   }
 
-  function openLiveContracts() {
-    var body = document.querySelector("[data-cs-live-rows]");
-    if (!body) {
-      if (liveSource) {
-        liveSource.close();
-        liveSource = null;
-      }
-      return;
-    }
-    markUnseen(body);
-    if (liveSource) return;
-    liveSource = window.esLive.stream("/contracts/search/stream", document.querySelector("[data-live-pill]"), {
-      contracts: applyLiveRows
-    });
-  }
-
-  document.addEventListener("evesynapse:content-will-swap", function () {
-    if (liveSource) {
-      liveSource.close();
-      liveSource = null;
-    }
-  });
   init();
   document.addEventListener("evesynapse:content-ready", init);
+  window.esLive.page(function () {
+    var body = document.querySelector("[data-cs-live-rows]");
+    if (!body) return null;
+    feed.opened(body, body.querySelectorAll("tr.cs-row"));
+    return { url: "/contracts/search/stream", pill: document.querySelector("[data-live-pill]"), on: { contracts: applyLiveRows } };
+  });
 })();

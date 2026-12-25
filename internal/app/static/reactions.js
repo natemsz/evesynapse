@@ -192,12 +192,6 @@
     wireMode(root);
   }
 
-  if (window.EveSynapseContent && window.EveSynapseContent.onReady) {
-    window.EveSynapseContent.onReady(init);
-  }
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { init(document); });
-  } else {
-    init(document);
-  }
+  window.EveSynapseContent.onReady(init);
+  init(document);
 })();

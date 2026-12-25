@@ -14,17 +14,19 @@ import (
 // be right. Overriding the only buildable component to buy, starting
 // from full build, is exactly the buy-components preset.
 func TestPlanCustomMaskOnServer(t *testing.T) {
-	res, err := buildplan.Build(planFixtureRecipes(), 1001, buildplan.Input{
+	in := buildplan.Input{
 		Runs: 1, Prices: planFixturePrices(),
 		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
-	})
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
 	}
-	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(planFixturePrices(), id) }
-	p := buildPlanPayload(res, 1001, planFixturePrices(), nil, unitOf, 1, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
+	payload := func(q url.Values) *planPayload {
+		trees, err := expandPlan(planFixtureRecipes(), 1001, in, q)
+		if err != nil {
+			t.Fatalf("expand plan: %v", err)
+		}
+		return buildPlanPayload(trees, 1001, planFixturePrices(), nil, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
+	}
 	comp := -1
-	for i, k := range p.Root.Kids {
+	for i, k := range payload(nil).Root.Kids {
 		if k.Build {
 			comp = i
 		}
@@ -32,13 +34,9 @@ func TestPlanCustomMaskOnServer(t *testing.T) {
 	if comp < 0 {
 		t.Fatal("fixture has no buildable component")
 	}
-	preset, ov, ok := planMaskFromQuery(url.Values{"pmask": {"full"}, "ov": {"0." + strconv.Itoa(comp) + ":b"}})
-	if !ok {
-		t.Fatal("mask did not parse")
-	}
-	got := planTotalsFor(res.Root, preset, ov, planFixturePrices(), nil, unitOf, 1, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName)
-	if !reflect.DeepEqual(got, p.BuyComp) {
-		t.Errorf("full + buy the component = %+v, want the buy-components totals %+v", got, p.BuyComp)
+	p := payload(url.Values{"pmask": {"full"}, "ov": {"0." + strconv.Itoa(comp) + ":b"}})
+	if p.Custom == nil || !reflect.DeepEqual(*p.Custom, p.BuyComp) {
+		t.Errorf("full + buy the component = %+v, want the buy-components totals %+v", p.Custom, p.BuyComp)
 	}
 	if _, _, ok := planMaskFromQuery(url.Values{"ov": {"0.x:b"}}); ok {
 		t.Error("a malformed path must not parse")

@@ -12,11 +12,13 @@ package buildplanner
 
 import (
 	"context"
+	"errors"
 	json "github.com/goccy/go-json"
 	"html/template"
 	"maps"
 	"math"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -79,22 +81,21 @@ func walkSellCents(levels [][2]int64, qty int64) (cost int64, ok bool) {
 
 // planSellDepth reads the sell orders the shopping lines walk: for
 // every type below the product, regionID's sell side lowest first in
-// integer cents, cut once it covers the most the tree could buy of
-// that type under any mask (the sum of its nodes' shortfalls). One
-// bounded read; a type with nothing on sale is absent and its lines
-// fall back to the unit price.
-func (app *planner) planSellDepth(ctx context.Context, root *buildplan.Node, regionID int64) map[int64][][2]int64 {
+// integer cents, cut once it covers the most any scenario could buy of
+// that type (the sum of its nodes' shortfalls). One bounded read; a
+// type with nothing on sale is absent and its lines fall back to the
+// unit price.
+func (app *planner) planSellDepth(ctx context.Context, trees planTrees, regionID int64) map[int64][][2]int64 {
 	most := map[int64]int64{}
-	var visit func(n *buildplan.Node)
-	visit = func(n *buildplan.Node) {
-		for _, c := range n.Children {
-			if c.Shortfall > 0 {
-				most[c.TypeID] += c.Shortfall
+	for _, root := range []*buildplan.Node{trees.Full.Root, trees.Optimized, trees.BuyComp, trees.Custom} {
+		short := map[int64]int64{}
+		buildplan.Walk(root, func(n *buildplan.Node) {
+			if n.Depth > 0 && n.Shortfall > 0 {
+				short[n.TypeID] += n.Shortfall
+				most[n.TypeID] = max(most[n.TypeID], short[n.TypeID])
 			}
-			visit(c)
-		}
+		})
 	}
-	visit(root)
 	if len(most) == 0 {
 		return nil
 	}
@@ -131,14 +132,18 @@ func (app *planner) planSellDepth(ctx context.Context, root *buildplan.Node, reg
 // planNodeDTO is one engine node, JSON-ready. Money is integer
 // cents, durations whole seconds; Kids nest the subtree.
 type planNodeDTO struct {
-	ID        int64  `json:"id"`
-	Name      string `json:"name"`
-	URL       string `json:"url"`
-	Depth     int    `json:"depth"`
-	Build     bool   `json:"build"`
-	Need      int64  `json:"need"`
-	Have      int64  `json:"have"`
-	Short     int64  `json:"short"`
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	URL   string `json:"url"`
+	Depth int    `json:"depth"`
+	Build bool   `json:"build"`
+	Need  int64  `json:"need"`
+	Have  int64  `json:"have"`
+	// Spare is what another job of this plan leaves over for this place.
+	Spare int64 `json:"spare,omitempty"`
+	Short int64 `json:"short"`
+	// Bought: this scenario buys the part although it can be built.
+	Bought    bool   `json:"bought,omitempty"`
 	Runs      int64  `json:"runs"`
 	Produced  int64  `json:"produced"`
 	Surplus   int64  `json:"surplus"`
@@ -156,12 +161,9 @@ type planNodeDTO struct {
 	JobKnown  bool   `json:"jobKnown"`
 	Save      int64  `json:"save"`
 	SaveKnown bool   `json:"saveKnown"`
-	// BuildCost is building this node's shortfall with everything
-	// beneath it built too: the materials and every job fee, in cents.
-	// BuildBest is the same with each part bought where that is
-	// cheaper. The card shows the one its scenario follows.
+	// BuildCost is what building this node's shortfall costs in its
+	// scenario: the materials and every job fee beneath it, in cents.
 	BuildCost  int64  `json:"buildCost"`
-	BuildBest  int64  `json:"buildBest"`
 	Delta      int64  `json:"delta"`
 	DeltaOn    bool   `json:"deltaOn"`
 	Cycle      bool   `json:"cycle"`
@@ -190,32 +192,21 @@ func planOriginClassifier(groups map[int64]string) func(int64, string) (string, 
 	}
 }
 
-// planNodeToDTO converts one engine node. factor scales job
-// time (trained skills, manual override); money rounds to cents.
-// nodeTimeFactor is the skill factor a node's job time takes: the
-// manufacturing skills' factor, or 1 for a reaction, whose time
-// already carries the refinery and the Reactions skill.
-func nodeTimeFactor(n *buildplan.Node, factor float64) float64 {
-	if n.Blueprint != nil && n.Blueprint.Reaction {
-		return 1
-	}
-	return factor
-}
-
-func planNodeToDTO(n *buildplan.Node, nameOf func(int64) string, factor float64, originOf func(int64, string) (string, string)) *planNodeDTO {
+// planNodeToDTO converts one engine node; money rounds to cents.
+func planNodeToDTO(n *buildplan.Node, nameOf func(int64) string, originOf func(int64, string) (string, string)) *planNodeDTO {
 	d := &planNodeDTO{
 		ID: n.TypeID, Name: nameOf(n.TypeID),
 		URL:   "/items/type/" + strconv.FormatInt(n.TypeID, 10) + "/",
 		Depth: n.Depth, Build: n.Blueprint != nil,
-		Need: n.RequiredQty, Have: n.Have, Short: n.Shortfall,
+		Need: n.RequiredQty, Have: n.Have, Spare: n.Spare, Short: n.Shortfall, Bought: n.Bought,
 		Runs: n.Runs, Produced: n.ProducedQty, Surplus: n.SurplusQty,
 		ME: n.ME, TE: n.TE, MESource: n.MESource, TESource: n.TESource,
-		TimeSec:   int64(math.Round(float64(n.TimeSeconds) * nodeTimeFactor(n, factor))),
+		TimeSec:   n.TimeSeconds,
 		Materials: planCents(n.LineCost), Complete: n.CostComplete,
 		Unit: planCents(n.UnitPrice), Known: n.PriceKnown,
 		Buy: planCents(n.BuyCost),
 		Job: planCents(n.JobCost), JobKnown: n.JobKnown,
-		BuildBest: planCents(n.BuildCost),
+		BuildCost: planCents(n.PlanCost),
 		Save:      planCents(n.ResearchSaving), SaveKnown: n.ResearchKnown,
 		// The product's own saving is the verdict's to state, once.
 		Delta: planCents(n.BvBDelta), DeltaOn: n.BvBApplicable && n.Depth > 0,
@@ -225,27 +216,75 @@ func planNodeToDTO(n *buildplan.Node, nameOf func(int64) string, factor float64,
 		d.Origin, d.OriginTier = originOf(n.TypeID, d.Name)
 	}
 	d.Reaction = n.Blueprint != nil && n.Blueprint.Reaction
-	d.BuildCost = d.Materials + d.Job
 	for _, c := range n.Children {
-		kid := planNodeToDTO(c, nameOf, factor, originOf)
-		d.BuildCost += kid.BuildCost - kid.Materials
-		d.Kids = append(d.Kids, kid)
+		d.Kids = append(d.Kids, planNodeToDTO(c, nameOf, originOf))
 	}
 	return d
 }
 
-// planPreset is one scenario mask over the tree, and every one
-// builds the root: full builds every buildable node, optimized
-// builds a part where building saves (or ties) and buys the
-// rest, buyComponents buys every part. The client mirrors these masks exactly; the server's
-// totals are the canonical cross-check.
+// planPreset is one scenario: which parts the plan buys. Every one
+// builds the product, since that is what the plan is for; the verdict
+// says when buying it finished costs less.
 type planPreset int
 
 const (
-	planPresetFull planPreset = iota
-	planPresetOptimized
-	planPresetBuyComponents
+	planPresetFull          planPreset = iota // build every part
+	planPresetOptimized                       // build a part where that saves or ties, buy the rest
+	planPresetBuyComponents                   // buy every part
 )
+
+// buys is the preset as the engine asks for it (buildplan.Input.Buy),
+// the reader's own picks (place in the tree -> buy) first.
+func (p planPreset) buys(overrides map[string]bool) func(*buildplan.Node, string) bool {
+	return func(n *buildplan.Node, place string) bool {
+		if buy, ok := overrides[place]; ok {
+			return buy
+		}
+		switch p {
+		case planPresetBuyComponents:
+			return true
+		case planPresetOptimized:
+			return n.BvBApplicable && n.BvBDelta < 0 && n.PriceKnown
+		default:
+			return false
+		}
+	}
+}
+
+// planTrees is the plan expanded once per scenario, Custom being the
+// reader's own mask (nil without one). Each is its own expansion, so
+// stock and leftover units only go to parts the scenario really makes.
+type planTrees struct {
+	Full                       *buildplan.Result
+	Optimized, BuyComp, Custom *buildplan.Node
+}
+
+var errPlanTooLarge = errors.New("plan is too large to lay out")
+
+func expandPlan(src buildplan.Source, productID int64, in buildplan.Input, q url.Values) (planTrees, error) {
+	var failed error
+	expand := func(p planPreset, overrides map[string]bool) *buildplan.Result {
+		in.Buy = p.buys(overrides)
+		res, err := buildplan.Build(src, productID, in)
+		if err == nil && res.TooLarge {
+			err = errPlanTooLarge
+		}
+		if err != nil {
+			failed = err
+			return &buildplan.Result{}
+		}
+		return res
+	}
+	trees := planTrees{
+		Full:      expand(planPresetFull, nil),
+		Optimized: expand(planPresetOptimized, nil).Root,
+		BuyComp:   expand(planPresetBuyComponents, nil).Root,
+	}
+	if preset, overrides, ok := planMaskFromQuery(q); ok {
+		trees.Custom = expand(preset, overrides).Root
+	}
+	return trees, failed
+}
 
 // planShopLine is one aggregated buy line under a preset.
 // UnitLine/CostLine are display strings ("no price data" when
@@ -281,10 +320,13 @@ type planJobSpan struct {
 // has no price; FeesKnown is false while any built job's fee
 // is unknown.
 type planPresetTotals struct {
-	Materials int64 `json:"materials"`
-	Fees      int64 `json:"fees"`
-	FeesKnown bool  `json:"feesKnown"`
-	Landed    int64 `json:"landed"`
+	// Root is the scenario's own tree; the full build's is the
+	// payload's Root.
+	Root      *planNodeDTO `json:"root,omitempty"`
+	Materials int64        `json:"materials"`
+	Fees      int64        `json:"fees"`
+	FeesKnown bool         `json:"feesKnown"`
+	Landed    int64        `json:"landed"`
 	// UsesStock is set when stock on hand covers part of what this
 	// preset needs: Landed counts that part as free, and says so.
 	UsesStock bool `json:"usesStock"`
@@ -316,111 +358,56 @@ type planPresetTotals struct {
 	Jobs          []planJobSpan  `json:"jobs"`
 }
 
-// planRollup accumulates one preset's totals over the tree, with
-// the reader's per-node build/buy overrides (path -> buy) on top.
-// The server is the one compute path (Nate 2026-12-02): plan.js
-// only renders what this returns. Bought subtrees are pruned
-// (their jobs, fees and shopping never accrue); covered nodes cost
-// nothing. Node paths are the DTO's: root "0", kids "0.0", "0.1"...
+// planRollup adds up one scenario's tree. The server is the one compute
+// path (Nate 2026-12-02): plan.js only renders what this returns. A
+// covered part costs nothing, a bought one is a line on the buy list.
 type planRollup struct {
-	preset     planPreset
-	overrides  map[string]bool
-	factor     float64
 	tot        planPresetTotals
 	shop       map[int64]int64
 	shopBought map[int64]int64
-	jobs       []*planSchedNode
+	jobs       []*buildplan.Node // the parts built, each after the parts it needs
 }
 
-type planSchedNode struct {
-	n    *buildplan.Node
-	dur  int64
-	deps []*planSchedNode
-}
-
-// buyNode says which way a part goes. The product itself is never
-// asked: it is what the plan is for, so every scenario builds it, and
-// the verdict says when buying it finished costs less.
-func (r *planRollup) buyNode(n *buildplan.Node, path string) bool {
-	if buy, ok := r.overrides[path]; ok {
-		return buy
+func (r *planRollup) buy(n *buildplan.Node) {
+	r.shop[n.TypeID] += n.Shortfall
+	if n.Bought {
+		r.shopBought[n.TypeID] += n.Shortfall
 	}
-	switch r.preset {
-	case planPresetBuyComponents:
-		return true
-	case planPresetOptimized:
-		return n.BvBApplicable && n.BvBDelta < 0 && n.PriceKnown
-	default:
-		return false
+	if !n.PriceKnown {
+		r.tot.Complete = false
+		r.tot.Unpriced++
+		return
+	}
+	c := planCents(n.BuyCost)
+	r.tot.Materials += c
+	r.tot.BuyValue += c
+	if n.Bought {
+		r.tot.Bought += c
+	} else {
+		r.tot.Built += c
 	}
 }
 
-func (r *planRollup) addLeaf(n *buildplan.Node, built bool) {
+func (r *planRollup) add(n *buildplan.Node) {
+	r.tot.UsesStock = r.tot.UsesStock || n.Have > 0
 	if n.Shortfall <= 0 {
 		return
 	}
-	r.shop[n.TypeID] += n.Shortfall
-	if !built {
-		r.shopBought[n.TypeID] += n.Shortfall
+	if n.Blueprint == nil || n.Bought {
+		r.buy(n)
+		return
 	}
-	if n.PriceKnown {
-		c := planCents(n.LineCost)
-		r.tot.Materials += c
-		r.tot.BuyValue += c
-		if built {
-			r.tot.Built += c
-		} else {
-			r.tot.Bought += c
-		}
-	} else {
-		r.tot.Complete = false
-		r.tot.Unpriced++
-	}
-}
-
-func (r *planRollup) add(n *buildplan.Node, path string, isRoot, built bool) *planSchedNode {
-	r.tot.UsesStock = r.tot.UsesStock || n.Have > 0
-	if n.Shortfall <= 0 {
-		return nil // covered by stock: no cost, no time
-	}
-	if n.Blueprint == nil {
-		r.addLeaf(n, built)
-		return nil
-	}
-	if !isRoot && r.buyNode(n, path) {
-		r.shop[n.TypeID] += n.Shortfall
-		r.shopBought[n.TypeID] += n.Shortfall
-		if n.PriceKnown {
-			c := planCents(n.BuyCost)
-			r.tot.Materials += c
-			r.tot.BuyValue += c
-			r.tot.Bought += c
-		} else {
-			r.tot.Complete = false
-			r.tot.Unpriced++
-		}
-		return nil // bought: the subtree is pruned
-	}
-	sn := &planSchedNode{n: n, dur: int64(math.Round(float64(n.TimeSeconds) * nodeTimeFactor(n, r.factor)))}
 	if n.JobKnown {
 		r.tot.Fees += planCents(n.JobCost)
 	} else {
 		r.tot.FeesKnown = false
 	}
-	for i, c := range n.Children {
-		if dep := r.add(c, path+"."+strconv.Itoa(i), false, true); dep != nil {
-			sn.deps = append(sn.deps, dep)
-		}
+	for _, c := range n.Children {
+		r.add(c)
 	}
-	r.jobs = append(r.jobs, sn)
-	return sn
+	r.jobs = append(r.jobs, n)
 }
 
-// planSchedule (mirrored by plan.js schedule: change both) runs
-// deterministic list scheduling over the
-// preset's jobs: post-order (children first), ties by type ID,
-// each job on the lowest free slot once its dependencies end.
-// It returns spans and the makespan.
 // planSlotCount is the job slots a plan schedules on: manufacturing
 // (and science) slots, and reaction slots.
 type planSlotCount struct {
@@ -428,95 +415,97 @@ type planSlotCount struct {
 	Rx  int
 }
 
-func planSchedule(jobs []*planSchedNode, slots planSlotCount, nameOf func(int64) string) ([]planJobSpan, int64) {
-	mfg, rx := max(1, slots.Mfg), max(1, slots.Rx)
-	ordered := append([]*planSchedNode(nil), jobs...)
-	sort.Slice(ordered, func(i, j int) bool {
-		if ordered[i].n.Depth != ordered[j].n.Depth {
-			return ordered[i].n.Depth > ordered[j].n.Depth
-		}
-		return ordered[i].n.TypeID < ordered[j].n.TypeID
-	})
-	// Two queues: reaction jobs take reaction slots, every other job
-	// a manufacturing slot. Reaction slots number on from the
-	// manufacturing ones.
-	free := make([]int64, mfg)
-	rfree := make([]int64, rx)
-	end := make(map[*planSchedNode]int64, len(ordered))
-	at := make(map[*planSchedNode]int, len(ordered))
-	spans := make([]planJobSpan, 0, len(ordered))
-	var makespan int64
-	for _, sn := range ordered {
-		var ready int64
-		for _, d := range sn.deps {
-			if end[d] > ready {
-				ready = end[d]
-			}
-		}
-		reaction := sn.n.Blueprint != nil && sn.n.Blueprint.Reaction
-		pool, base := free, 0
-		if reaction {
-			pool, base = rfree, mfg
-		}
-		slot := 0
-		for s := 1; s < len(pool); s++ {
-			if pool[s] < pool[slot] {
-				slot = s
-			}
-		}
-		start := max(pool[slot], ready)
-		finish := start + sn.dur
-		pool[slot] = finish
-		end[sn] = finish
-		if finish > makespan {
-			makespan = finish
-		}
-		at[sn] = len(spans)
-		spans = append(spans, planJobSpan{
-			TypeID: sn.n.TypeID, Name: nameOf(sn.n.TypeID),
-			Start: start, End: finish, Slot: base + slot, Reaction: reaction,
-		})
+// planSchedule lays a scenario's jobs out over the slots: each starts as
+// soon as the parts it needs are made and a slot of its kind is free,
+// and when several could, the one with the longest chain still ahead of
+// it goes first. jobs lists every job after the ones it needs, the
+// product last. It returns the spans and when the last one ends.
+func planSchedule(jobs []*buildplan.Node, slots planSlotCount, nameOf func(int64) string) ([]planJobSpan, int64) {
+	if len(jobs) == 0 {
+		return nil, 0
 	}
-	// Critical path: longest duration chain ending at the root
-	// job, walked back through built dependencies.
-	longest := make(map[*planSchedNode]int64, len(ordered))
-	var chain func(sn *planSchedNode) int64
-	chain = func(sn *planSchedNode) int64 {
-		if v, ok := longest[sn]; ok {
-			return v
-		}
-		best := int64(0)
-		for _, d := range sn.deps {
-			if v := chain(d); v > best {
-				best = v
-			}
-		}
-		longest[sn] = sn.dur + best
-		return longest[sn]
-	}
-	if len(ordered) > 0 {
-		var root *planSchedNode
-		for _, sn := range ordered {
-			if sn.n.Depth == 0 {
-				root = sn
-				break
-			}
-		}
-		if root == nil {
-			root = ordered[0]
-		}
-		chain(root)
-		for cur := root; cur != nil; {
-			spans[at[cur]].Critical = true
-			var next *planSchedNode
-			var best int64 = -1
-			for _, d := range cur.deps {
-				if longest[d] > best {
-					best, next = longest[d], d
+	at := make(map[*buildplan.Node]int, len(jobs))
+	feeds := make([][]int, len(jobs)) // the jobs that need this one
+	waits := make([]int, len(jobs))   // how many jobs it still needs
+	for i, job := range jobs {
+		at[job] = i
+		for _, c := range job.Children {
+			// A part comes from its own job, another place's, or both.
+			for _, from := range []*buildplan.Node{c, c.SpareFrom} {
+				if d, ok := at[from]; ok {
+					feeds[d] = append(feeds[d], i)
+					waits[i]++
 				}
 			}
-			cur = next
 		}
+	}
+	// The longest chain of jobs up to each one, whose links from the
+	// product back are the critical path, and the longest from each on.
+	behind, ahead, prev := make([]int64, len(jobs)), make([]int64, len(jobs)), make([]int, len(jobs))
+	for i := range prev {
+		prev[i] = -1
+	}
+	for i, job := range jobs {
+		end := behind[i] + job.TimeSeconds
+		for _, f := range feeds[i] {
+			if prev[f] < 0 || end > behind[f] {
+				behind[f], prev[f] = end, i
+			}
+		}
+	}
+	for i, job := range slices.Backward(jobs) {
+		for _, f := range feeds[i] {
+			ahead[i] = max(ahead[i], ahead[f])
+		}
+		ahead[i] += job.TimeSeconds
+	}
+
+	// Reaction jobs take reaction slots, every other job a
+	// manufacturing slot. Reaction slots number on from those.
+	mfg := max(1, slots.Mfg)
+	free := make([]int64, mfg+max(1, slots.Rx)) // when each slot is free
+	slotFor := func(job *buildplan.Node) int {
+		best, end := 0, mfg
+		if job.Blueprint.Reaction {
+			best, end = mfg, len(free)
+		}
+		for s := best + 1; s < end; s++ {
+			if free[s] < free[best] {
+				best = s
+			}
+		}
+		return best
+	}
+	spans := make([]planJobSpan, len(jobs))
+	ready := make([]int64, len(jobs)) // when the parts it needs are made
+	done := make([]bool, len(jobs))
+	var makespan int64
+	for range jobs {
+		next, slot, start := -1, 0, int64(0)
+		for i, job := range jobs {
+			if done[i] || waits[i] > 0 {
+				continue
+			}
+			s := slotFor(job)
+			from := max(free[s], ready[i])
+			if next < 0 || from < start || (from == start && ahead[i] > ahead[next]) {
+				next, slot, start = i, s, from
+			}
+		}
+		job := jobs[next]
+		end := start + job.TimeSeconds
+		done[next], free[slot], makespan = true, end, max(makespan, end)
+		spans[next] = planJobSpan{
+			TypeID: job.TypeID, Name: nameOf(job.TypeID),
+			Start: start, End: end, Slot: slot, Reaction: job.Blueprint.Reaction,
+		}
+		for _, f := range feeds[next] {
+			waits[f]--
+			ready[f] = max(ready[f], end)
+		}
+	}
+	for i := len(jobs) - 1; i >= 0; i = prev[i] {
+		spans[i].Critical = true
 	}
 	sort.Slice(spans, func(i, j int) bool {
 		if spans[i].Start != spans[j].Start {
@@ -570,8 +559,7 @@ type planPayload struct {
 	Optimized planPresetTotals `json:"optimized"`
 	BuyComp   planPresetTotals `json:"buyComp"`
 	// Custom is the reader's own mask (a preset plus per-node build or
-	// buy overrides, ?pmask=&ov=), computed here so plan.js only
-	// renders; absent without overrides.
+	// buy overrides, ?pmask=&ov=); absent without overrides.
 	Custom *planPresetTotals `json:"custom,omitempty"`
 	// StockVal is the priced stockpile behind the hub split.
 	// It never depends on the mask, so it sits at top level.
@@ -639,18 +627,56 @@ func planOwnerNote(owner *db.Character, chars []db.Character) string {
 // planOwner). Unknown skills (or no owner) mean no reduction; a
 // manual ?timef= value wins when sane.
 func planTimeFactor(raw string, ids map[string]int64, data plannerScopeData, owner *db.Character) (float64, string) {
+	const andBlueprints = ", and the skills each blueprint asks for."
 	if f, ok := planNumber(raw, 0.05, 1); ok {
-		return f, "Manual time factor."
+		return f, "Job times use your own time factor" + andBlueprints
 	}
 	if owner == nil {
-		return 1, "No time skills on file: full build times shown."
+		return 1, "No skills on file: full build times shown."
 	}
-	ind, adv := data.level(owner, ids["Industry"]), data.level(owner, ids["Advanced Industry"])
-	if ind == 0 && adv == 0 {
-		return 1, "No time skills on file for " + owner.Name + ": full build times shown."
+	if !data.hasSkills(owner) {
+		return 1, "No skills on file for " + owner.Name + ": full build times shown."
 	}
-	factor := (1 - 0.04*float64(ind)) * (1 - 0.03*float64(adv))
-	return factor, "Job times use " + owner.Name + "'s Industry and Advanced Industry."
+	factor := (1 - 0.04*float64(data.level(owner, ids["Industry"]))) *
+		(1 - 0.03*float64(data.level(owner, ids["Advanced Industry"])))
+	return factor, "Job times use " + owner.Name + "'s Industry and Advanced Industry" + andBlueprints
+}
+
+// attrSkillBuildTime is what one level of a construction, engineering or
+// science skill takes off a job whose blueprint asks for it, in percent
+// (-1 for most of them).
+const attrSkillBuildTime = 1982
+
+// planSkillTime is what the owner's skills multiply a blueprint's job
+// time by: factor (planTimeFactor), and each skill the blueprint asks
+// for that shortens its jobs.
+func (app *planner) planSkillTime(ctx context.Context, blueprints map[int64]*buildplan.Blueprint, factor float64, data plannerScopeData, owner *db.Character) func(*buildplan.Blueprint) float64 {
+	perLevel := make(map[int64]float64)
+	if owner != nil {
+		for _, bp := range blueprints {
+			for _, s := range bp.Skills {
+				perLevel[s.TypeID] = 0
+			}
+		}
+		rows, err := app.queries.ListSDETypeAttributesByIDs(ctx, slices.Collect(maps.Keys(perLevel)))
+		if err != nil {
+			logging.Errorf("planner: skill time bonuses: %v", err)
+		}
+		for _, row := range rows {
+			if row.AttributeID == attrSkillBuildTime {
+				perLevel[row.TypeID] = row.Value / 100
+			}
+		}
+	}
+	return func(bp *buildplan.Blueprint) float64 {
+		f := factor
+		for _, s := range bp.Skills {
+			if bonus := perLevel[s.TypeID]; bonus != 0 {
+				f *= 1 + bonus*float64(data.level(owner, s.TypeID))
+			}
+		}
+		return f
+	}
 }
 
 // planSlots counts the owner's manufacturing job slots: one plus
@@ -682,11 +708,10 @@ func planNumber(raw string, lo, hi float64) (float64, bool) {
 	return min(max(f, lo), hi), true
 }
 
-// planFinishPreset (value, profit and margin mirrored by plan.js
-// compute: change both) fills value/profit/shopping/schedule around
-// a rollup: product sell value, margin, stock value, buy lines,
-// and the slot-aware Gantt spans.
-func planFinishPreset(r *planRollup, root *buildplan.Node, prices map[int64]esi.MarketPrice, depth map[int64][][2]int64, slots planSlotCount, nameOf func(int64) string, unitOf func(int64) (float64, bool)) {
+// planFinishPreset fills value/profit/shopping/schedule around a
+// rollup: product sell value, margin, stock value, buy lines, and the
+// slot-aware Gantt spans.
+func planFinishPreset(r *planRollup, root *buildplan.Node, prices map[int64]esi.MarketPrice, depth map[int64][][2]int64, slots planSlotCount, nameOf func(int64) string) {
 	t := &r.tot
 	ids := make([]int64, 0, len(r.shop))
 	for id := range r.shop {
@@ -706,7 +731,7 @@ func planFinishPreset(r *planRollup, root *buildplan.Node, prices map[int64]esi.
 			line.Known = true
 			line.UnitLine = iskCompactCents(line.Unit)
 			line.CostLine = iskCompactCents(line.Cost)
-		} else if p, ok := unitOf(id); ok {
+		} else if p, ok := buildplan.UnitPrice(prices, id); ok {
 			line.Unit = planCents(p)
 			line.Cost = line.Unit * line.Qty
 			line.Known = true
@@ -869,25 +894,25 @@ func planVerdictLine(p *planPayload) (text, cls string) {
 
 // planStockValue prices the aggregate stockpile for the hub
 // split: bought value comes from the preset, stock here.
-func planStockValue(stock map[int64]int64, unitOf func(int64) (float64, bool)) int64 {
+func planStockValue(stock map[int64]int64, prices map[int64]esi.MarketPrice) int64 {
 	var total int64
 	for id, qty := range stock {
-		if p, ok := unitOf(id); ok {
+		if p, ok := buildplan.UnitPrice(prices, id); ok {
 			total += planCents(p * float64(qty))
 		}
 	}
 	return total
 }
 
-// planTotalsFor rolls one preset (with overrides, path -> buy, on top)
-// up into its canonical totals: the one compute path every view reads.
-func planTotalsFor(root *buildplan.Node, preset planPreset, overrides map[string]bool, prices map[int64]esi.MarketPrice, depth map[int64][][2]int64, unitOf func(int64) (float64, bool), factor float64, slots planSlotCount, stock map[int64]int64, nameOf func(int64) string) planPresetTotals {
-	r := &planRollup{preset: preset, overrides: overrides, factor: factor, shop: make(map[int64]int64), shopBought: make(map[int64]int64)}
+// planTotalsFor adds one scenario's tree up into its canonical totals:
+// the one compute path every view reads.
+func planTotalsFor(root *buildplan.Node, prices map[int64]esi.MarketPrice, depth map[int64][][2]int64, slots planSlotCount, stock map[int64]int64, nameOf func(int64) string) planPresetTotals {
+	r := &planRollup{shop: make(map[int64]int64), shopBought: make(map[int64]int64)}
 	r.tot.Complete = true
 	r.tot.FeesKnown = true
-	r.add(root, "0", true, false)
-	planFinishPreset(r, root, prices, depth, slots, nameOf, unitOf)
-	r.tot.StockVal = planStockValue(stock, unitOf)
+	r.add(root)
+	planFinishPreset(r, root, prices, depth, slots, nameOf)
+	r.tot.StockVal = planStockValue(stock, prices)
 	if tot := r.tot.BuyValue + r.tot.StockVal; tot > 0 {
 		r.tot.SplitKnown = true
 		share := float64(r.tot.BuyValue) / float64(tot)
@@ -951,28 +976,29 @@ func planPathOK(path string) bool {
 	return true
 }
 
-// buildPlanPayload computes the client blob around an expanded
-// result: DTO tree, canonical preset totals with schedules,
-// and the run's inputs. prices selects the market source; the
-// unit function prices one type under it for shopping lines.
-func buildPlanPayload(res *buildplan.Result, productID int64, prices map[int64]esi.MarketPrice, depth map[int64][][2]int64, unitOf func(int64) (float64, bool), factor float64, slots planSlotCount, stock map[int64]int64, nameOf func(int64) string, originOf func(int64, string) (string, string)) *planPayload {
-	root := res.Root
+// buildPlanPayload computes the client blob around the expanded
+// scenarios: their trees, and their canonical totals with schedules.
+func buildPlanPayload(trees planTrees, productID int64, prices map[int64]esi.MarketPrice, depth map[int64][][2]int64, slots planSlotCount, stock map[int64]int64, nameOf func(int64) string, originOf func(int64, string) (string, string)) *planPayload {
+	totals := func(root *buildplan.Node) planPresetTotals {
+		return planTotalsFor(root, prices, depth, slots, stock, nameOf)
+	}
+	withTree := func(root *buildplan.Node) planPresetTotals {
+		tot := totals(root)
+		tot.Root = planNodeToDTO(root, nameOf, originOf)
+		return tot
+	}
 	p := &planPayload{
 		Product: productID, Name: nameOf(productID),
-		Produced: root.ProducedQty,
-		Root:     planNodeToDTO(root, nameOf, factor, originOf),
-		Depth:    depth,
+		Produced:  trees.Full.Root.ProducedQty,
+		Root:      planNodeToDTO(trees.Full.Root, nameOf, originOf),
+		Depth:     depth,
+		Full:      totals(trees.Full.Root),
+		Optimized: withTree(trees.Optimized),
+		BuyComp:   withTree(trees.BuyComp),
 	}
-	for _, preset := range []planPreset{planPresetFull, planPresetOptimized, planPresetBuyComponents} {
-		tot := planTotalsFor(root, preset, nil, prices, depth, unitOf, factor, slots, stock, nameOf)
-		switch preset {
-		case planPresetFull:
-			p.Full = tot
-		case planPresetOptimized:
-			p.Optimized = tot
-		default:
-			p.BuyComp = tot
-		}
+	if trees.Custom != nil {
+		custom := withTree(trees.Custom)
+		p.Custom = &custom
 	}
 	p.StockVal = p.Optimized.StockVal
 	return p
@@ -1352,7 +1378,7 @@ func (app *planner) planTypeGroups(ctx context.Context, ids []int64) map[int64]s
 // with, the scope's stock and characters, and the build system.
 type planPayloadArgs struct {
 	Query                          url.Values
-	Result                         *buildplan.Result
+	Trees                          planTrees
 	Prices                         map[int64]esi.MarketPrice
 	Market, MarketName, PricesNote string
 	Stock                          map[int64]int64
@@ -1366,36 +1392,31 @@ type planPayloadArgs struct {
 	IndexKnown                     bool
 	NameOf                         func(int64) string
 	Groups                         map[int64]string // type ID to group name
+	TimeFactor                     float64
+	TimeNote                       string
 }
 
 // buildPlanPayloadView shapes the interactive blob around a
-// built plan: skill factor, slots, the tree DTO and the canonical
-// preset totals, labelled with the market and build system the
-// caller built it with. It never expands the tree again.
+// built plan: slots, the trees and the canonical preset totals,
+// labelled with the market and build system the caller built it with.
 func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs) (template.JS, *planPayload) {
-	q, res, prices, stock, scoped, chars := a.Query, a.Result, a.Prices, a.Stock, a.Scoped, a.Chars
+	q, prices, stock, scoped, chars := a.Query, a.Prices, a.Stock, a.Scoped, a.Chars
 	market, marketName, pricesNote := a.Market, a.MarketName, a.PricesNote
 	productID, systemID, systemName := a.ProductID, a.SystemID, a.SystemName
 	index, indexKnown, nameOf := a.Index, a.IndexKnown, a.NameOf
 	owner := a.Owner
-	factor, timeNote := planTimeFactor(q.Get("timef"), app.planTimeSkills(ctx), scoped, owner)
 	slots, slotsNote := planSlots(q.Get("slots"), app.deps.SlotSkillIDs(ctx), scoped, owner)
-	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(prices, id) }
 	walkRegion := planMarketRegion(q.Get("market"))
 	if walkRegion == 0 {
 		walkRegion = plannerForgeRegionID
 	}
 	var depth map[int64][][2]int64
 	if !strings.EqualFold(strings.TrimSpace(q.Get("input_mode")), "buy") {
-		depth = app.planSellDepth(ctx, res.Root, walkRegion)
+		depth = app.planSellDepth(ctx, a.Trees, walkRegion)
 	}
 	rxSlots, rxSlotsNote := planReactionSlots(q.Get("rslots"), scoped, owner)
 	counts := planSlotCount{Mfg: slots, Rx: rxSlots}
-	p := buildPlanPayload(res, productID, prices, depth, unitOf, factor, counts, stock, nameOf, planOriginClassifier(a.Groups))
-	if preset, ov, ok := planMaskFromQuery(q); ok {
-		custom := planTotalsFor(res.Root, preset, ov, prices, depth, unitOf, factor, counts, stock, nameOf)
-		p.Custom = &custom
-	}
+	p := buildPlanPayload(a.Trees, productID, prices, depth, counts, stock, nameOf, planOriginClassifier(a.Groups))
 	p.Market, p.MarketName = market, marketName
 	p.SystemID, p.SystemName = systemID, systemName
 	p.IndexKnown = indexKnown
@@ -1408,7 +1429,7 @@ func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs)
 	p.RxEnabled = app.deps.ModuleEnabled("reactions")
 	p.RxFacility = strings.TrimSpace(q.Get("rfac"))
 	p.RxSlotsFree, p.RxSlotsTotal, p.RxSlotsKnown = app.planFreeReactionSlots(ctx, chars, scoped)
-	p.TimeFactor, p.TimeNote = factor, timeNote
+	p.TimeFactor, p.TimeNote = a.TimeFactor, a.TimeNote
 	p.OwnSlots, _ = planSlots("", app.deps.SlotSkillIDs(ctx), scoped, owner)
 	p.OwnRxSlots, _ = planReactionSlots("", scoped, owner)
 	p.OwnTimeFactor, _ = planTimeFactor("", app.planTimeSkills(ctx), scoped, owner)

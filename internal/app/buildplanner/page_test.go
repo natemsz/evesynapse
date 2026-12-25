@@ -8,7 +8,6 @@ import (
 
 	"evesynapse/internal/buildplan"
 	db "evesynapse/internal/db/sqlc"
-	"evesynapse/internal/esi"
 )
 
 // TestPlanBlueprintGroups: each researchable blueprint is listed once
@@ -55,14 +54,8 @@ func TestDefaultJudgeParam(t *testing.T) {
 // the client dereferences both on first load, and a null shopping
 // list is what blanked capital plans until a preset was clicked.
 func TestPlannerEmptyPresetMarshalsLists(t *testing.T) {
-	r := &planRollup{preset: planPresetOptimized, shop: make(map[int64]int64)}
-	r.tot.Complete = true
-	r.tot.FeesKnown = true
-	root := &buildplan.Node{TypeID: 999, ProducedQty: 1}
-	planFinishPreset(r, root, map[int64]esi.MarketPrice{}, nil, planSlotCount{Mfg: 1, Rx: 1},
-		func(int64) string { return "X" },
-		func(int64) (float64, bool) { return 0, false })
-	raw, err := json.Marshal(r.tot)
+	covered := &buildplan.Node{TypeID: 999, ProducedQty: 1}
+	raw, err := json.Marshal(planTotalsFor(covered, nil, nil, planSlotCount{Mfg: 1, Rx: 1}, nil, planFixtureName))
 	if err != nil {
 		t.Fatalf("marshal totals: %v", err)
 	}

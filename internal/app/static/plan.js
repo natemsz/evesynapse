@@ -1,22 +1,14 @@
 // plan.js, the build planner's client side. It reads the plan
-// data the page carries (#plan-data; ?format=json when absent),
-// renders the four tabs, and recomputes on make/buy toggles without
-// a round trip.
+// data the page carries (#plan-data; ?format=json when absent)
+// and renders the four tabs.
 //
-// This file mirrors server formulas, on purpose, so a toggle
-// recomputes live. Each mirror names its Go twin, and a change to
-// either side must change both:
-//   decide/compute      buildplanner/payload.go planRollup (buyNode, add)
-//                       and planFinishPreset (value, profit, margin)
-//   schedule            planSchedule
-//   renderHeader        planHeaderLines and planVerdictLine
-//   iskC, dur           iskCompactCents, humanDuration
-// Per-node figures (costs, fees, times) are the server's, never
-// recomputed here. The payload carries the server's preset totals;
-// presets are checked against them exactly (integer cents, whole
-// seconds) and any mismatch locks the page to server totals with a
-// visible flag, so a drifted mirror shows server truth instead of
-// an invented number.
+// Every figure is the server's (buildplanner/payload.go): each
+// scenario arrives with its own tree, totals and timeline, and a
+// make/buy toggle asks the server for the plan with that choice in
+// it. This file only words and draws them. iskC and dur write a
+// figure the way iskCompactCents and humanize.Duration do, and
+// renderHeader follows planHeaderLines and planVerdictLine, which
+// write the same lines before the script runs.
 //
 // Markup rules (CSP): no inline styles or handlers anywhere.
 // Geometry rides geo classes (geo.css); all listeners attach here.
@@ -78,7 +70,7 @@ function esc(s) {
 var P = null;             // payload
 var preset = "optimized";  // optimized | full | buycomp
 var overrides = {};       // path -> true (buy) | false (build)
-var collapsed = {};       // path -> true
+var expanded = {};        // path -> true: the branches the reader opened
 var pathAnc = {};         // paths on the selected node's ancestor chain
 var pathDesc = {};        // paths under the selected node
 var revealPath = null;    // a card to scroll into view after this render
@@ -116,38 +108,33 @@ function assignPaths(node, path) {
   (node.kids || []).forEach(function (k, i) { assignPaths(k, path + "." + i); });
 }
 
-function findNode(path) {
-  var parts = path.split(".").slice(1).map(Number);
-  var n = P.root;
-  for (var i = 0; i < parts.length; i++) {
-    n = (n.kids || [])[parts[i]];
-    if (!n) return null;
-  }
-  return n;
+function findNode(path, root) {
+  var n = root || tree();
+  path.split(".").slice(1).forEach(function (i) { n = n && kidsOf(n)[i]; });
+  return n || null;
 }
 
-// --- decisions for display: which way each node goes under the
-// current mask (mirrors Go planRollup.buyNode). Every figure comes
-// from the server (planTotalsFor); this page does no money math. ---
-function decide(n, isRoot, mask) {
+// A bought part comes without its inputs. The full build still knows
+// them, so the reader can open the branch and see what building it takes.
+function kidsOf(n) {
+  if (n.kids || !n.bought) return n.kids || [];
+  var full = findNode(n.path, P.root);
+  return full && full.kids || [];
+}
+
+function isOpen(n) { return n.path === "0" || !!expanded[n.path]; }
+
+// Which way a node goes in the scenario on screen.
+function decide(n) {
   if (n.short <= 0) return "have";
-  if (!n.build) return "buy";
-  if (isRoot) return "build";
-  if (mask.overrides.hasOwnProperty(n.path))
-    return mask.overrides[n.path] ? "buy" : "build";
-  if (mask.preset === "full") return "build";
-  if (mask.preset === "buycomp") return "buy";
-  // optimized
-  return (n.deltaOn && n.delta < 0 && n.known) ? "buy" : "build";
+  return n.build && !n.bought ? "build" : "buy";
 }
 
-// --- current view: the server's preset totals, or its custom totals
-// for the reader's overrides (refreshCustom) ---
+// --- current view: the server's preset, or its answer to the reader's
+// overrides (refreshCustom) ---
 function serverTotals(name) {
   return name === "full" ? P.full : name === "buycomp" ? P.buyComp : P.optimized;
 }
-
-function currentMask() { return { preset: preset, overrides: overrides }; }
 
 function hasOverrides() {
   for (var k in overrides) if (overrides.hasOwnProperty(k)) return true;
@@ -159,10 +146,12 @@ function currentTotals() {
   return custom || serverTotals(preset);
 }
 
-// refreshCustom asks the server for the totals under the reader's
+// The scenario's own tree; the full build's is the payload's root.
+function tree() { return currentTotals().root || P.root; }
+
+// refreshCustom asks the server for the plan under the reader's
 // overrides (?pmask=&ov=, buildplanner planMaskFromQuery) and renders
-// them: the server is the one compute path. Until the answer lands the
-// page keeps showing what it had.
+// it. Until the answer lands the page keeps showing what it had.
 function refreshCustom() {
   var seq = ++customSeq;
   if (!hasOverrides()) { custom = null; renderAll(); return; }
@@ -186,6 +175,7 @@ function refreshCustom() {
 
 // Server structs name it valueKnown; the renderers read known.
 function normalizeTotals(t) {
+  if (t.root) assignPaths(t.root, "0");
   t.known = !!t.valueKnown;
   if (!t.shopping) t.shopping = [];
   if (!t.jobs) t.jobs = [];
@@ -290,15 +280,21 @@ function bottleneck(n, elapsed) {
   return n.timeSec >= 6 * 3600 || (elapsed > 0 && n.timeSec >= elapsed / 6);
 }
 
-function nodeClass(n, mask, elapsed) {
-  var d = decide(n, n.path === "0", mask);
+function nodeClass(n, elapsed) {
+  var d = decide(n);
   var cls = "plan-node";
   if (d === "have") cls += " plan-have";
-  else if (d === "buy" || !n.build) cls += " plan-buy";
+  else if (d === "buy") cls += " plan-buy";
   else cls += " plan-build";
   if (d === "build" && bottleneck(n, elapsed)) cls += " plan-risk";
   if (n.path === selected) cls += " plan-sel";
   return cls;
+}
+
+// What covers a part nobody has to make or buy.
+function coveredBy(n) {
+  if (!n.spare) return "covered by stock";
+  return n.have ? "covered by stock and another job's leftovers" : "left over from another job in this plan";
 }
 
 function runsOf(n) { return intF(n.runs) + (n.runs === 1 ? " run" : " runs"); }
@@ -322,28 +318,25 @@ function nodeTitle(n) {
   } else if (n.short > 0) {
     parts.push("buy " + intF(n.short) + (n.known ? " × " + iskC(n.unit) : ""));
   } else {
-    parts.push("covered by stock");
+    parts.push(coveredBy(n));
   }
   return parts.join(" · ");
 }
 
-// A card's figure follows the scenario: the product's is the plan's own
-// landed cost, a part's has everything beneath it built (Full build) or
-// bought where that is cheaper.
-function nodeCost(n, mask) {
-  var d = decide(n, n.path === "0", mask);
+// A card's figure: the product's is the plan's landed cost, a part's
+// what this scenario pays to build or to buy it.
+function nodeCost(n) {
+  if (n.path === "0") return currentTotals().landed;
+  var d = decide(n);
   if (d === "have") return 0;
-  if (n === P.root) return currentTotals().landed;
-  var buying = !n.build || d === "buy";
-  if (buying && n.build) return n.known ? n.buy : n.materials;
-  if (!n.build) return n.materials;
-  return mask.preset === "optimized" ? n.buildBest : n.buildCost;
+  if (d === "build") return n.buildCost;
+  return n.known ? n.buy : n.materials;
 }
 
 // Hidden descendants under a collapsed branch: the +N label.
 function subtreeSize(n) {
   var c = 0;
-  (n.kids || []).forEach(function (k) { c += 1 + subtreeSize(k); });
+  kidsOf(n).forEach(function (k) { c += 1 + subtreeSize(k); });
   return c;
 }
 
@@ -367,19 +360,19 @@ function reactionPlanLink(n, text) {
   return '<a class="' + cls + '" href="' + href + '" title="' + esc(title) + '">' + esc(text) + "</a>";
 }
 
-function nodeCard(n, mask, elapsed, maxCost, parentPath) {
-  var d = decide(n, n.path === "0", mask);
-  var buying = !n.build || d === "buy";
+function nodeCard(n, elapsed, maxCost, parentPath) {
+  var d = decide(n);
+  var buying = d === "buy";
   var label = d === "have" ? "HAVE" : buying ? "BUY" : n.reaction ? "REACT" : "BUILD";
-  var cost = nodeCost(n, mask);
+  var cost = nodeCost(n);
   var pct = maxCost > 0 ? Math.round(cost / maxCost * 1000) / 10 : 0;
   var fold = "";
   // The root card is the tree itself, so collapsing it underneath
   // itself is meaningless. A fold button on the root would be dead.
-  if (n.path !== "0" && n.build && n.short > 0 && (n.kids || []).length) {
+  if (n.path !== "0" && n.build && n.short > 0 && kidsOf(n).length) {
     fold = ' <button type="button" class="plan-fold" data-plan-fold="' + esc(n.path) +
-      '" aria-label="' + (collapsed[n.path] ? "expand" : "collapse") + " " + esc(n.name) + '">' +
-      (collapsed[n.path] ? "+" + subtreeSize(n) : "–") + "</button>";
+      '" aria-label="' + (isOpen(n) ? "collapse" : "expand") + " " + esc(n.name) + '">' +
+      (isOpen(n) ? "–" : "+" + subtreeSize(n)) + "</button>";
   }
   // Decision-map card: the face carries the verdict (state chip,
   // bottleneck flag, cost, and the branch's own facts), and the
@@ -389,7 +382,7 @@ function nodeCard(n, mask, elapsed, maxCost, parentPath) {
   var risk = d === "build" && bottleneck(n, elapsed);
   var meta = "";
   if (d === "have") {
-    meta = "<small>covered by stock</small>";
+    meta = "<small>" + coveredBy(n) + "</small>";
   } else if (n.build && n.short > 0) {
     meta = "<small>" + runsOf(n) + " · " + dur(n.timeSec) +
       (n.deltaOn ? " · " + (n.delta >= 0 ? "building saves " : "buying saves ") + iskC(Math.abs(n.delta)) : "") + "</small>";
@@ -417,7 +410,7 @@ function nodeCard(n, mask, elapsed, maxCost, parentPath) {
       (risk ? " plan-risk" : buying ? " plan-buy" : "") +
       " " + geo("w", pct) + '"></div></div>';
   }
-  var cls = nodeClass(n, mask, elapsed);
+  var cls = nodeClass(n, elapsed);
   if (pathAnc[n.path] || pathDesc[n.path]) cls += " plan-onpath";
   // Depth reads from the layout, never from padding inside the
   // card: the stage column in map mode, the indented card box
@@ -437,22 +430,13 @@ function nodeCard(n, mask, elapsed, maxCost, parentPath) {
     origin + bar + "</div></div>";
 }
 
-// Only the root starts expanded: every branch with children
-// starts collapsed, and the global buttons flip the whole map.
-function defaultCollapse() {
-  collapsed = {};
-  (function walk(n) {
-    (n.kids || []).forEach(function (k) {
-      if ((k.kids || []).length) collapsed[k.path] = true;
-      walk(k);
-    });
-  })(P.root);
-}
-
+// Only the root starts open; the global buttons flip the whole map.
 function setAllCollapsed(on) {
   if (!P) return;
-  if (on) defaultCollapse();
-  else collapsed = {};
+  expanded = {};
+  if (!on) (function walk(n) {
+    kidsOf(n).forEach(function (k) { expanded[k.path] = true; walk(k); });
+  })(tree());
   renderMap(currentTotals());
 }
 
@@ -473,24 +457,24 @@ function computePathSets() {
   for (var i = 1; i < parts.length; i++) pathAnc[parts.slice(0, i).join(".")] = true;
   var sel = findNode(selected);
   if (sel) (function walk(n) {
-    (n.kids || []).forEach(function (k) { pathDesc[k.path] = true; walk(k); });
+    kidsOf(n).forEach(function (k) { pathDesc[k.path] = true; walk(k); });
   })(sel);
 }
 
 // The narrow-screen renderer: one row per node, children as
 // siblings under their parent, depth from the content indent,
 // bars scaled against siblings. Same cards, same wiring.
-function renderNodeList(n, mask, elapsed, maxCost) {
+function renderNodeList(n, elapsed, maxCost) {
   var kidsHTML = "";
-  var kids = n.kids || [];
-  if (kids.length && !collapsed[n.path]) {
+  var kids = kidsOf(n);
+  if (kids.length && isOpen(n)) {
     var m = 0;
-    kids.forEach(function (k) { m = Math.max(m, nodeCost(k, mask)); });
+    kids.forEach(function (k) { m = Math.max(m, nodeCost(k)); });
     kidsHTML = '<div class="plan-kids">' + kids.map(function (k) {
-      return renderNodeList(k, mask, elapsed, m || 1);
+      return renderNodeList(k, elapsed, m || 1);
     }).join("") + "</div>";
   }
-  return nodeCard(n, mask, elapsed, maxCost, null) + kidsHTML;
+  return nodeCard(n, elapsed, maxCost, null) + kidsHTML;
 }
 
 // A re-render rebuilds the map DOM, which would otherwise reset
@@ -521,12 +505,11 @@ function restoreScroll(host, s) {
 function renderMap(t) {
   var host = $("plan-map");
   if (!host || !P) return;
-  var mask = currentMask();
-  var root = P.root;
+  var root = tree();
   computePathSets();
   var saved = captureScroll(host);
   if (listMode()) {
-    host.innerHTML = renderNodeList(root, mask, t.elapsed, t.landed || 1);
+    host.innerHTML = renderNodeList(root, t.elapsed, t.landed || 1);
     wireMap(host);
     finishRender(host, saved);
     return;
@@ -535,18 +518,18 @@ function renderMap(t) {
   (function walk(n, parent) {
     var d = n.depth || 0;
     (stages[d] = stages[d] || []).push({ n: n, parent: parent });
-    if (collapsed[n.path]) return;
+    if (!isOpen(n)) return;
     if (n.path !== "0" && n.path !== selected && !pathAnc[n.path]) return;
-    (n.kids || []).forEach(function (k) { walk(k, n); });
+    kidsOf(n).forEach(function (k) { walk(k, n); });
   })(root, null);
   var html = '<div class="plan-map-cols">';
   stages.forEach(function (list, depth) {
     if (!list || !list.length) return;
     var max = 0;
-    list.forEach(function (e) { max = Math.max(max, nodeCost(e.n, mask)); });
+    list.forEach(function (e) { max = Math.max(max, nodeCost(e.n)); });
     html += '<section class="plan-stage' + (list.length > 10 ? " plan-stage-dense" : "") +
       '" data-depth="' + depth + '"><div class="plan-stage-cards">' +
-      list.map(function (e) { return nodeCard(e.n, mask, t.elapsed, max || 1, e.parent ? e.parent.path : null); }).join("") +
+      list.map(function (e) { return nodeCard(e.n, t.elapsed, max || 1, e.parent ? e.parent.path : null); }).join("") +
       "</div></section>";
   });
   html += "</div>";
@@ -584,10 +567,11 @@ function wireMap(host) {
     btn.addEventListener("click", function (ev) {
       ev.stopPropagation();
       var path = btn.getAttribute("data-plan-fold");
-      if (collapsed[path]) {
-        delete collapsed[path];
+      if (expanded[path]) delete expanded[path];
+      else {
+        expanded[path] = true;
         expandSelects(path);
-      } else collapsed[path] = true;
+      }
       revealPath = path;
       renderMap(currentTotals());
     });
@@ -598,7 +582,7 @@ function wireMap(host) {
       var path = btn.getAttribute("data-plan-toggle");
       var n = findNode(path);
       if (!n) return;
-      overrides[path] = decide(n, false, currentMask()) !== "buy";
+      overrides[path] = decide(n) !== "buy";
       refreshCustom();
     });
   });
@@ -623,11 +607,12 @@ function wireMap(host) {
       var t = ev && ev.target && ev.target.closest ? ev.target.closest("[data-path]") : el;
       if (t && t !== el) return;
       var n = findNode(el.getAttribute("data-path"));
-      if (!n || n.path === "0" || !(n.kids || []).length) return;
-      if (collapsed[n.path]) {
-        delete collapsed[n.path];
+      if (!n || n.path === "0" || !kidsOf(n).length) return;
+      if (expanded[n.path]) delete expanded[n.path];
+      else {
+        expanded[n.path] = true;
         expandSelects(n.path);
-      } else collapsed[n.path] = true;
+      }
       revealPath = n.path;
       renderMap(currentTotals());
     });
@@ -655,22 +640,21 @@ function openInspectorSheet() {
 function renderInspector(t) {
   var host = $("plan-inspector");
   if (!host) return;
-  var n = findNode(selected) || P.root;
-  var mask = currentMask();
-  var d = decide(n, n.path === "0", mask);
+  var n = findNode(selected) || tree();
+  var buying = decide(n) === "buy";
   var html = "<h4>Node inspector</h4>";
   html += "<p><strong>" + esc(n.name) + "</strong><br><small>" +
     esc(n.path === "0" ? "final assembly" : "depth " + n.depth) + "</small></p>";
   if (n.build && n.short > 0 && n.path !== "0") {
-    var buying = d === "buy";
     html += '<div class="plan-pick" role="group" aria-label="Make or buy">' +
       '<button type="button" class="chip" data-plan-make="build"' + (buying ? "" : ' data-active="1"') + ">Build</button>" +
       '<button type="button" class="chip" data-plan-make="buy"' + (buying ? ' data-active="1"' : "") + ">Buy</button></div>";
   }
   var rows = [];
   if (n.build && n.short > 0) {
-    rows.push(["Materials if all built", iskC(n.materials)]);
-    rows.push(["Job fees if all built", n.jobKnown ? iskC(n.buildCost - n.materials) : "unknown"]);
+    var ifBuilt = buying ? " if built" : "";
+    rows.push(["Materials" + ifBuilt, iskC(n.materials)]);
+    rows.push(["Job fees" + ifBuilt, n.jobKnown ? iskC(n.buildCost - n.materials) : "unknown"]);
     rows.push(["Duration", dur(n.timeSec)]);
     if (n.reaction) rows.push(["Formula", "Reaction: runs in the plan's refinery, no ME or TE"]);
     else rows.push(["Blueprint", research(n)]);
@@ -684,8 +668,9 @@ function renderInspector(t) {
   } else if (n.short > 0) {
     rows.push(["To buy", intF(n.short) + (n.known ? " × " + iskC(n.unit) + " = " + iskC(n.materials) : " · no price data")]);
   } else {
-    rows.push(["Stock", "Covered by stock on hand."]);
+    rows.push(["Nothing to do", coveredBy(n)]);
   }
+  if (n.spare && n.short > 0) rows.push(["Left over from another job", intF(n.spare) + " of the " + intF(n.need) + " needed"]);
   html += '<table class="stat-table"><tbody>' + rows.map(function (r) {
     return "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td></tr>";
   }).join("") + "</tbody></table>";
@@ -876,10 +861,10 @@ function setPayload(payload) {
   // A fresh tree invalidates view state; the preset choice
   // survives, its buttons re-synced below.
   overrides = {};
+  expanded = {};
   selected = "0";
   custom = null;
   customSeq++;
-  defaultCollapse();
   renderAll();
 }
 

@@ -113,7 +113,7 @@ func (app *planner) planFreeReactionSlots(ctx context.Context, chars []db.Charac
 // JavaScript see the complete stage map, costs and cross-planner links;
 // plan.js upgrades #plan-map in place when JavaScript is on.
 func buildPlanChainMap(meta *planPayload) *chainmap.Map {
-	if meta == nil || meta.Root == nil {
+	if meta == nil || meta.Optimized.Root == nil {
 		return nil
 	}
 	type entry struct {
@@ -132,12 +132,8 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 		switch {
 		case n.Short <= 0:
 			dec = "have"
-		case isRoot && n.Build:
+		case n.Build && !n.Bought:
 			dec = "build"
-		case n.Build:
-			if !n.DeltaOn || n.Delta >= 0 {
-				dec = "build"
-			}
 		}
 		cost := n.Buy
 		switch {
@@ -146,19 +142,17 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 		case isRoot && dec == "build":
 			cost = meta.Optimized.Landed
 		case dec == "build":
-			cost = n.BuildBest
+			cost = n.BuildCost
 		}
 		byDepth[depth] = append(byDepth[depth], entry{node: n, dec: dec, cost: cost})
 		if depth > maxDepth {
 			maxDepth = depth
 		}
-		if dec == "build" {
-			for _, k := range n.Kids {
-				walk(k, depth+1, false)
-			}
+		for _, k := range n.Kids {
+			walk(k, depth+1, false)
 		}
 	}
-	walk(meta.Root, 0, true)
+	walk(meta.Optimized.Root, 0, true)
 
 	rxLinkFor := func(n *planNodeDTO) (href, cls, title string) {
 		if !meta.RxEnabled {
@@ -215,7 +209,7 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 			c := chainmap.Card{TypeID: n.ID, Name: n.Name}
 			switch e.dec {
 			case "have":
-				c.Chip, c.Tone, c.Cost, c.Meta, c.HideBar = "HAVE", "have", "Covered", "covered by stock", true
+				c.Chip, c.Tone, c.Cost, c.Meta, c.HideBar = "HAVE", "have", "Covered", coveredBy(n.Have, n.Spare), true
 			case "build":
 				c.Chip, c.Tone = "BUILD", "build"
 				if n.Reaction {

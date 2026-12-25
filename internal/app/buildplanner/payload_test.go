@@ -6,6 +6,7 @@ package buildplanner
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -47,19 +48,67 @@ func planFixturePrices() map[int64]esi.MarketPrice {
 
 func planFixtureAdjusted() map[int64]float64 { return map[int64]float64{34: 12, 1002: 480} }
 
+// planTestTrees expands a fixture plan into its scenarios.
+func planTestTrees(t *testing.T, src buildplan.Source, productID int64, in buildplan.Input) planTrees {
+	t.Helper()
+	trees, err := expandPlan(src, productID, in, nil)
+	if err != nil {
+		t.Fatalf("expand plan: %v", err)
+	}
+	return trees
+}
+
+// TestPlanSharedPartRunsOnce: one run of a part makes 100, and two
+// places need 60 and 30 of it. The second place takes the first job's
+// leftovers and waits for that job, though it hangs deeper in the tree.
+// Buying the first branch leaves no leftovers, so the second makes its
+// own.
+func TestPlanSharedPartRunsOnce(t *testing.T) {
+	part := buildplan.Material{TypeID: 1002, Quantity: 60}
+	recipes := planTestSource{
+		1:    {ProductTypeID: 1, ProductQuantity: 1, TimeSeconds: 100, Materials: []buildplan.Material{{TypeID: 10, Quantity: 1}, {TypeID: 11, Quantity: 1}}},
+		10:   {ProductTypeID: 10, ProductQuantity: 1, TimeSeconds: 100, Materials: []buildplan.Material{part}},
+		11:   {ProductTypeID: 11, ProductQuantity: 1, TimeSeconds: 10, Materials: []buildplan.Material{{TypeID: 12, Quantity: 1}}},
+		12:   {ProductTypeID: 12, ProductQuantity: 1, TimeSeconds: 10, Materials: []buildplan.Material{{TypeID: 1002, Quantity: 30}}},
+		1002: {ProductTypeID: 1002, ProductQuantity: 100, TimeSeconds: 1000, Materials: []buildplan.Material{{TypeID: 34, Quantity: 7}}},
+	}
+	prices := map[int64]esi.MarketPrice{34: {TypeID: 34, AveragePrice: 10}, 10: {TypeID: 10, AveragePrice: 5}}
+	trees, err := expandPlan(recipes, 1, buildplan.Input{Prices: prices}, url.Values{"pmask": {"full"}, "ov": {"0.0:b"}})
+	if err != nil {
+		t.Fatalf("expand plan: %v", err)
+	}
+	p := buildPlanPayload(trees, 1, prices, nil, planSlotCount{Mfg: 9, Rx: 1}, nil, planFixtureName, nil)
+	for name, want := range map[string]struct {
+		tot              planPresetTotals
+		jobs             int
+		mineral, elapsed int64
+	}{
+		"full":                {p.Full, 5, 7, 1200}, // the part, then its 100 s branch, then the product
+		"first branch bought": {*p.Custom, 4, 7, 1120},
+	} {
+		if len(want.tot.Jobs) != want.jobs || want.tot.Elapsed != want.elapsed {
+			t.Errorf("%s: %d jobs in %d s, want %d in %d", name, len(want.tot.Jobs), want.tot.Elapsed, want.jobs, want.elapsed)
+		}
+		for _, line := range want.tot.Shopping {
+			if line.TypeID == 34 && line.Qty != want.mineral {
+				t.Errorf("%s: buys %d mineral, want one run's %d", name, line.Qty, want.mineral)
+			}
+		}
+	}
+	if second := p.Root.Kids[1].Kids[0].Kids[0]; second.Spare != 30 || second.Short != 0 {
+		t.Errorf("second place = %d spare, %d short, want 30 and 0", second.Spare, second.Short)
+	}
+}
+
 // TestPlanPayloadPresets: optimized matches full when building
 // saves everywhere; buy-components prunes the subtree; every
 // preset's bought+built equals its materials.
 func TestPlanPayloadPresets(t *testing.T) {
-	res, err := buildplan.Build(planFixtureRecipes(), 1001, buildplan.Input{
+	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
 		Runs: 1, Prices: planFixturePrices(),
 		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
 	})
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
-	}
-	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(planFixturePrices(), id) }
-	p := buildPlanPayload(res, 1001, planFixturePrices(), nil, unitOf, 1, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1001, planFixturePrices(), nil, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
 	if len(p.Root.Kids) != 2 {
 		t.Fatalf("root kids = %d, want 2", len(p.Root.Kids))
 	}
@@ -101,15 +150,11 @@ func TestPlanPayloadPresets(t *testing.T) {
 // TestPlanPayloadSchedule: two slots run the component, then
 // the root; the critical path covers both jobs.
 func TestPlanPayloadSchedule(t *testing.T) {
-	res, err := buildplan.Build(planFixtureRecipes(), 1001, buildplan.Input{
+	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
 		Runs: 1, Prices: planFixturePrices(),
 		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
 	})
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
-	}
-	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(planFixturePrices(), id) }
-	p := buildPlanPayload(res, 1001, planFixturePrices(), nil, unitOf, 1, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1001, planFixturePrices(), nil, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
 	if p.Optimized.Elapsed != 900 {
 		t.Errorf("elapsed = %v, want 900 (300 then 600)", p.Optimized.Elapsed)
 	}
@@ -143,15 +188,11 @@ func TestPlanPayloadSchedule(t *testing.T) {
 // client/server cross-check.
 func TestPlanShoppingKnownNodeCoversPricedLines(t *testing.T) {
 	prices := planFixturePrices()
-	res, err := buildplan.Build(planFixtureRecipes(), 1001, buildplan.Input{
+	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
 		Runs: 1, Prices: prices, Adjusted: planFixtureAdjusted(),
 		CostIndex: 0.05, Stock: map[int64]int64{34: 12},
 	})
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
-	}
-	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(prices, id) }
-	p := buildPlanPayload(res, 1001, prices, nil, unitOf, 1, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1001, prices, nil, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
 
 	known := map[int64]int64{}
 	var walk func(n *planNodeDTO)
@@ -217,15 +258,11 @@ func TestPlanShoppingKnownNodeCoversPricedLines(t *testing.T) {
 func TestPlanBuildsTheProductAtALoss(t *testing.T) {
 	prices := planFixturePrices()
 	prices[1001] = esi.MarketPrice{TypeID: 1001, AveragePrice: 50}
-	res, err := buildplan.Build(planFixtureRecipes(), 1001, buildplan.Input{
+	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
 		Runs: 1, Prices: prices, Adjusted: planFixtureAdjusted(),
 		CostIndex: 0.05,
 	})
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
-	}
-	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(prices, id) }
-	p := buildPlanPayload(res, 1001, prices, nil, unitOf, 1, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1001, prices, nil, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
 
 	b := p.Optimized
 	if b.Materials != 15000 || b.Fees != 5940 || b.Landed != 20940 || len(b.Jobs) != 2 {
@@ -345,14 +382,10 @@ func TestPlanSkillsAreOneCharacters(t *testing.T) {
 // reaction product by SDE group, ordinary minerals unclassified,
 // buildable nodes unclassified.
 func TestPlanPayloadOrigins(t *testing.T) {
-	res, err := buildplan.Build(planFixtureRecipes(), 1001, buildplan.Input{
+	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
 		Runs: 1, Prices: planFixturePrices(),
 		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
 	})
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
-	}
-	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(planFixturePrices(), id) }
 	nameOf := func(id int64) string {
 		if id == 34 {
 			return "Biocells" // a PI commodity name
@@ -360,7 +393,7 @@ func TestPlanPayloadOrigins(t *testing.T) {
 		return planFixtureName(id)
 	}
 	originOf := planOriginClassifier(map[int64]string{1002: "Composite"})
-	p := buildPlanPayload(res, 1001, planFixturePrices(), nil, unitOf, 1, planSlotCount{Mfg: 2, Rx: 1}, nil, nameOf, originOf)
+	p := buildPlanPayload(trees, 1001, planFixturePrices(), nil, planSlotCount{Mfg: 2, Rx: 1}, nil, nameOf, originOf)
 	var mineral, comp *planNodeDTO
 	for _, k := range p.Root.Kids {
 		switch k.ID {
@@ -394,14 +427,10 @@ func TestPlanPayloadOrigins(t *testing.T) {
 // multiple sell price tiers, Cost Summary Materials strictly equals the Buy
 // List sum(Shopping[i].Cost) down to the cent across all presets.
 func TestPlanPayloadBookWalkCostParity(t *testing.T) {
-	res, err := buildplan.Build(planFixtureRecipes(), 1001, buildplan.Input{
+	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
 		Runs: 10, Prices: planFixturePrices(),
 		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
 	})
-	if err != nil {
-		t.Fatalf("buildPlan: %v", err)
-	}
-	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(planFixturePrices(), id) }
 	// Multi-tier sell depth for type 34 (need 150 units across root + component)
 	// and type 1002 (need 10 units if bought): forces walking across multiple
 	// price tiers so flat unit*qty would disagree with the buy list.
@@ -416,7 +445,7 @@ func TestPlanPayloadBookWalkCostParity(t *testing.T) {
 			{55000, 10}, // remaining @ 550.00 ISK
 		},
 	}
-	p := buildPlanPayload(res, 1001, planFixturePrices(), depth, unitOf, 1, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1001, planFixturePrices(), depth, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
 
 	checkPreset := func(name string, pr planPresetTotals) {
 		t.Helper()

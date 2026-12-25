@@ -523,11 +523,11 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	if !countAssets {
 		stock = nil
 	}
-	// One expansion per plan. The price source is settled before
-	// it: a region needs only the type IDs of the blueprint
-	// closure, which the warm above already holds. Every figure
-	// on the page, in the CSV and in the plan data then comes from
-	// the one result. Plan prices resolve from the stored house
+	// The price source is settled before the plan is expanded: a
+	// region needs only the type IDs of the blueprint closure, which
+	// the warm above already holds. Every figure on the page, in the
+	// CSV and in the plan data then comes from the same expansions
+	// (expandPlan). Plan prices resolve from the stored house
 	// sources (planPriceMap); job fees are charged on adjusted
 	// prices, whatever the market, so the fee base still comes
 	// from the guide.
@@ -555,6 +555,7 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 		rxLevel, rxKnown = scoped.level(owner, reactionplan.ReactionsSkill), true
 	}
 	rxView, rxFac := app.planReactions(ctx, q, allCharIDs, rxLevel, rxKnown)
+	timeFactor, timeNote := planTimeFactor(q.Get("timef"), app.planTimeSkills(ctx), scoped, owner)
 
 	in := buildplan.Input{
 		Runs:               runs,
@@ -573,31 +574,29 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 		FacilityTax:        facTax,
 		AlphaClone:         alphaClone,
 		Reaction:           rxFac,
+		SkillTime:          app.planSkillTime(ctx, src.memo, timeFactor, scoped, owner),
 	}
-	res, err := buildplan.Build(src, productID, in)
-	if errors.Is(err, buildplan.ErrNotManufacturable) {
+	trees, err := expandPlan(src, productID, in, q)
+	switch {
+	case errors.Is(err, buildplan.ErrNotManufacturable):
 		return nil, "That item has no manufacturing blueprint in the local data, so it can't be planned."
-	}
-	if err != nil {
+	case errors.Is(err, errPlanTooLarge):
+		return nil, "That plan is too large to lay out."
+	case err != nil:
 		logging.Errorf("planner: build plan for product %d: %v", productID, err)
 		return nil, "That plan couldn't be computed; check the server log."
 	}
-	if res.TooLarge {
-		return nil, "That plan is too large to lay out."
-	}
+	res := trees.Full
 
 	// Names for everything on screen: tree items, shopping items,
 	// blueprints, skills.
-	ids := []int64{productID}
-	buildplan.Walk(res.Root, func(n *buildplan.Node) {
-		ids = append(ids, n.TypeID)
-		if n.Blueprint != nil {
-			ids = append(ids, n.Blueprint.BlueprintTypeID)
-			for _, s := range n.Blueprint.Skills {
-				ids = append(ids, s.TypeID)
-			}
+	ids := slices.Clone(closure)
+	for _, bp := range src.memo {
+		ids = append(ids, bp.BlueprintTypeID)
+		for _, s := range bp.Skills {
+			ids = append(ids, s.TypeID)
 		}
-	})
+	}
 	names := app.deps.CachedTypeNames(ctx, ids)
 	nameOf := func(id int64) string {
 		if n, ok := names[id]; ok && n != "" {
@@ -648,11 +647,12 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	// there and never asks for the plan a second time.
 	groups := app.planTypeGroups(ctx, slices.Collect(maps.Keys(names)))
 	payload, meta := app.buildPlanPayloadView(ctx, planPayloadArgs{
-		Query: q, Result: res, Prices: prices,
+		Query: q, Trees: trees, Prices: prices,
 		Market: market, MarketName: marketName, PricesNote: pricesNote,
 		Stock: stock, Scoped: scoped, Chars: inputChars, Owner: owner, ProductID: productID,
 		SystemID: systemID, SystemName: systemName, Index: costIndex, IndexKnown: indexKnown,
 		NameOf: nameOf, Groups: groups,
+		TimeFactor: timeFactor, TimeNote: timeNote,
 	})
 	view.Payload = payload
 	view.Meta = meta
@@ -771,6 +771,20 @@ func isk(f float64) string {
 	return esi.FormatISK(f) + " ISK"
 }
 
+// coveredBy says what covers a part nobody has to make or buy: the
+// stock on hand, what another job of the plan leaves over, or both
+// (plan.js coveredBy).
+func coveredBy(have, spare int64) string {
+	switch {
+	case spare <= 0:
+		return "covered by stock"
+	case have > 0:
+		return "covered by stock and another job's leftovers"
+	default:
+		return "left over from another job in this plan"
+	}
+}
+
 // planRow shapes one engine node for the tree table.
 func planRow(n *buildplan.Node, nameOf func(int64) string) planRowView {
 	row := planRowView{
@@ -802,8 +816,8 @@ func planRow(n *buildplan.Node, nameOf func(int64) string) planRowView {
 		if n.SurplusQty > 0 {
 			notes = append(notes, fmt.Sprintf("%s left over", esi.FormatInt(n.SurplusQty)))
 		}
-		if n.Shortfall <= 0 {
-			notes = append(notes, "covered by stock on hand")
+		if n.Spare > 0 {
+			notes = append(notes, esi.FormatInt(n.Spare)+" from another job's leftovers")
 		}
 		row.Note = strings.Join(notes, " · ")
 		if n.CostComplete {
@@ -823,7 +837,7 @@ func planRow(n *buildplan.Node, nameOf func(int64) string) planRowView {
 		}
 	case n.Shortfall <= 0:
 		row.Badge = "Have"
-		row.Note = "covered by stock on hand"
+		row.Note = coveredBy(n.Have, n.Spare)
 	default:
 		row.Badge = "Buy"
 		row.ToBuy = esi.FormatInt(n.Shortfall)

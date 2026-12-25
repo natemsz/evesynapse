@@ -759,9 +759,9 @@
     document.dispatchEvent(new CustomEvent("evesynapse:content-will-swap", {
       detail: { url: url }
     }));
-    // The nav drawer belongs to the page being left: a full load
-    // used to close it for free, so a swap closes it too. app.js
-    // syncs its controls off the toggle's change event.
+    // The nav drawer belongs to the page being left, so a swap closes
+    // it, as a full load does. app.js syncs its controls off the
+    // toggle's change event.
     var drawer = document.getElementById("nav-drawer-toggle");
     if (drawer && drawer.checked) {
       drawer.checked = false;

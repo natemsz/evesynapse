@@ -206,17 +206,10 @@
     e.stopPropagation();
     abmOpen(con2, id, link.getAttribute("href"));
   }, true);
-  // Escape already closes an open inspector everywhere:
-  // app.js hears it and clicks the drawer's close link
-  // while that link shows, on contract pages and here
-  // alike, and the click handler above turns that click
-  // into a local close. The one state that path cannot
-  // reach is this fragment's loading pane, which has no
-  // close link yet, so Escape during a load used to do
-  // nothing and the pane landed anyway. This listener is
-  // registered once, here, never per content swap, and
-  // only covers that state: a loaded pane is left to
-  // app.js.
+  // Escape on an open inspector is app.js's: it clicks the close
+  // link, and the click handler above closes the pane. A pane that
+  // is still loading has no close link yet, so Escape is heard here
+  // for that state alone.
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape" || e.defaultPrevented) return;
     var t = e.target;
@@ -266,7 +259,7 @@
   // only: hidden drawers keep their values and still apply
   // on submit. Clicking the open tab closes the slot. A
   // hidden spec field carries the open drawer across the
-  // submit, like the mockup's tab state.
+  // submit.
   var specField = null;
   if (form && form.id === "cs-form") {
     specField = document.createElement("input");
@@ -380,7 +373,7 @@
 
   // ---- auto-submit toggles -----------------------------------------
   // Type pills and the deals switch filter the moment they
-  // flip, like the mockup's live filter state.
+  // flip.
   if (form) {
     form.querySelectorAll(".cs-auto").forEach(function (el) {
       el.addEventListener("change", function () {

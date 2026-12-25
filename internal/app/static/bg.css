@@ -1,33 +1,20 @@
 /* Backdrop: the ember sunrise art is the whole sky, it carries
    its own stars, so there is no synthetic starfield layer.
-   style.css paints the standard backdrop on body::before;
-   this file centers it (the composition the design mockup
-   uses: the limb crosses behind the content, not above it)
-   and steps screens up through resolution tiers (each tier is
-   at least twice the rendered pixels of the screens it serves:
-   the master is a 6400-wide generative restoration of the
-   original art, the UHD tier is the master itself, the 4K tier
-   3840, the base 2000). Each active tier ships a JPEG XL or AVIF
-   twin: the image-set declarations below serve it to browsers
-   that support it, while everyone else keeps the JPEG fallback.
-   The art stack breathes at the edge of perception; that stops
-   dead under reduced motion. */
+   style.css paints the standard backdrop on body::before; this
+   file centers it, so the limb crosses behind the content, and
+   steps screens up through resolution tiers, each at least twice
+   the rendered pixels of the screens it serves (UHD 6400 wide, 4K
+   3840, the base 2000). Each tier has a JPEG XL or AVIF twin for
+   the browsers that read it. The art breathes slowly, and not at
+   all under reduced motion. */
 /* Every tier paints over a small copy of the same art
-   (bg-thumb.jpg, the last background layer). On a full
-   navigation the new document paints before the tier image has
-   decoded, the JXL tiers take far longer to decode than the
-   JPEGs they replaced, and until it landed the viewport showed
-   the flat body background: a black flash, worst where the most
-   sky shows (short pages, and the destinations that always load
-   whole, the fitting workbench, the PI planner). The thumb
-   decodes almost immediately at the same cover/center geometry
-   and the tier covers it seamlessly when it arrives. */
-/* The app interior wears the calm sky: stars and soft nebula
-   derived from the master art's dark region, darkened and
-   softened, with no dramatic light source. The original art
-   keeps the landing page (landing.css restores these tiers
-   there). The bg-calm-* tiers mirror the dramatic ones tier
-   for tier, thumb underlay included. */
+   (bg-thumb.jpg, the last background layer). A new document
+   paints before its tier has decoded; without the thumb that is a
+   black flash wherever the sky shows. */
+/* Pages inside the app wear the calm sky: stars and soft nebula
+   from the art's dark region, with no light source. The landing
+   page keeps the full art (landing.css). The bg-calm-* tiers match
+   the others one for one, thumb included. */
 :root {
   --in-oklab: ;
 }
@@ -359,8 +346,7 @@ body:has(main .suggest:not([hidden])) main {
 
 /* The home header row: the page title and its action bar (Link
    another character, Overview settings) sit together above the
-   panel, the title left, the bar right, the arrangement the
-   header had before the title moved out on its own. The left
+   panel, the title left, the bar right. The left
    padding repeats .page-body's 1.25rem content inset, so the
    title's left edge aligns with the panel content under the
    1640px cap instead of with the panel's outer edge; the top
@@ -426,7 +412,7 @@ body:has(main .suggest:not([hidden])) main {
   .pchart svg:not([data-text-scaled]) text { font-size: var(--fs-2xs); }
 }
 
-/* Home KPI glyphs: the mockup's little Lucide mark in each
+/* Home KPI glyphs: the small Lucide mark in each
    tile's top right (wallet, coins, package, book), the same
    16px ember treatment the briefing cards carry (.brief-icon
    in style.css). The glyphs ride inline in the template (the

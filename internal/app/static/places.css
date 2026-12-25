@@ -31,7 +31,7 @@
 .pl-facts td { text-align: right; color: var(--text); overflow-wrap: anywhere; }
 
 /* Activity and industry cost-index tables: tabular right-aligned numbers
-   without needing per-cell classes (keeps legacy table pin structure). */
+   without needing per-cell classes. */
 .pl-activity, .pl-table { width: 100%; font-size: var(--fs-sm); }
 .pl-activity thead th, .pl-table thead th {
   font-family: var(--font-display); font-weight: var(--fw-display);

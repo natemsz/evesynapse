@@ -1311,7 +1311,7 @@ if (typeof module !== "undefined" && module.exports) {
       if (doctrineBtn) { toggleDoctrineBoosts(doctrineBtn); return; }
       // Resolve the control from the nearest carrier, never the raw
       // target: a click on a slot's inner glyph must count as a
-      // click on the slot (only the border used to respond).
+      // click on the slot.
       var ammoClear = t.closest("[data-fit-ammo-clear]");
       if (ammoClear) { setCharge(ammoClear.getAttribute("data-fit-ammo-clear"), 0); return; }
       var ammoReset = t.closest("[data-fit-ammo-reset]");

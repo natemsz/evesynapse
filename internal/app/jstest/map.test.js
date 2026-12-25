@@ -101,8 +101,8 @@ test("prepare carries the projected frame, falling back to the true one", () => 
 
 test("region names stay visible and zoom entry needs the preference", () => {
   // Full strength while region names are the picture, then a
-  // floor: however deep the zoom, the name stays readable (and
-  // clickable) instead of fading away as it used to.
+  // floor: however deep the zoom, the name stays readable and
+  // clickable.
   assert.strictEqual(map.regionLabelAlpha(1), 1);
   assert.strictEqual(map.regionLabelAlpha(6), 1);
   assert.ok(map.regionLabelAlpha(12) < 1 && map.regionLabelAlpha(12) >= 0.55,

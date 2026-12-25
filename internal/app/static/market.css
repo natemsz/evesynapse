@@ -598,8 +598,7 @@ td.mt-reqs { max-width: 12rem; }
 #main-content form.mb-filters { flex-wrap: nowrap !important; align-items: flex-end; margin-left: 0; }
 #main-content form.mb-filters > .btn[type="submit"] { flex: none !important; }
 .mb-filter-note { margin: 0.2rem 0 0.6rem; }
-/* The filter row no longer sits above the table, so the header
-   row takes back its breathing room: the gap between the table
+/* The header row's breathing room: the gap between the table
    box's top edge and the header text matches the one between
    the text and the header's bottom border. */
 .mb-items thead th { padding-top: 0.9rem; }

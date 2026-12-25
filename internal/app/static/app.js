@@ -3330,10 +3330,9 @@
     syncNavigationControls();
   }
   function closeDrawer(returnFocus) {
-    if (drawerToggle && drawerToggle.checked) {
-      drawerToggle.checked = false;
-      drawerToggle.dispatchEvent(new Event("change", { bubbles: true }));
-    }
+    if (!drawerToggle || !drawerToggle.checked) return;
+    drawerToggle.checked = false;
+    drawerToggle.dispatchEvent(new Event("change", { bubbles: true }));
     if (returnFocus && hamburger) {
       hamburger.focus();
     }

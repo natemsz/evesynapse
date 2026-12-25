@@ -2080,8 +2080,7 @@ body.resize-active { user-select: none; -webkit-user-select: none; cursor: nwse-
 .when { white-space: nowrap; }
 
 /* --- home modules: KPI tiles, briefing cards, fleet table ---
-   The v2.4 mockup's layout in the site's own ember style: figures
-   up front, detail one click away. */
+   Figures up front, detail one click away. */
 /* KPI tiles wrap as many across as fit, each at least --kpi-min
    wide; tiles on a short last row grow to fill it, so a lone tile
    never leaves a hole beside it. A context that wants two across
@@ -2309,9 +2308,8 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
   transition: transform 160ms ease, box-shadow 160ms ease;
 }
 /* Briefing card head: the severity chip at the left, and at the
-   right the category glyph with the card's tally, the digest
-   cards read like the briefing mockup: chip, tally, big title,
-   then the line itself. */
+   right the category glyph with the card's tally. Below come the
+   big title, then the line itself. */
 .brief-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
 .brief-meta { margin-left: auto; display: inline-flex; align-items: center; gap: 0.5rem; }
 .brief-count { font-family: var(--font-mono); font-size: var(--fs-2xs); letter-spacing: 0.05em; color: var(--muted); white-space: nowrap; }
@@ -2806,11 +2804,9 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 @media (max-width: 45rem) {
   .esi-pill .esi-tq { display: none; }
 }
-/* Motion and blur discipline (Ember Nebula): every animation this
-   pass adds is transform/opacity/box-shadow only and stops under
-   reduced motion. The glass recipe holds at every width: the
-   mockup has no small-screen exception, and stripping the blur
-   on phones made the surfaces read as flat tints. */
+/* The home cards' motion is transform, opacity and box-shadow only
+   and stops under reduced motion. The glass keeps its blur on
+   phones too: without it the surfaces read as flat tints. */
 @media (prefers-reduced-motion: reduce) {
   .brief-card { animation: none; transition: none; }
   .brief-card .sev { animation: none; }
@@ -4761,11 +4757,11 @@ thead th {
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
-/* Top search results: the suggestion rows glow like the mockup's
-   interactive rows (kind headers and the empty row stay plain). */
+/* Top search results: the suggestion rows glow (kind headers and
+   the empty row stay plain). */
 .suggest li:not(.sug-kind):not(.sug-empty):hover, .suggest li.sel { background: color-mix(in srgb, var(--accent) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text-bright); }
 
-/* The page wrapper (my ruling, 2026-10-16): normal pages sit inside
+/* The page wrapper: normal pages sit inside
    ONE large glass surface instead of a scatter of floating items
    each with its own transparency, its own blur, or nothing at
    all. Sections inside step DOWN a tier: whisper fills, hairline

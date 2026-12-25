@@ -503,11 +503,9 @@
     return render(function (k) { return k === 0 || k === n - 1 || !!stops[k].mark; });
   }
 
-  // The Improved Projection's preference key. The "2" is load-
-  // bearing: the first key ("evesynapse-map-projection") predates
-  // the projection becoming the default, so an off stored under
-  // it was the old default talking, not a reader's choice, and it
-  // is not read any more. Choices made now persist under this key.
+  // The Improved Projection's preference key. Keep the "2": the key
+  // without it can hold an off that was a default, never a reader's
+  // choice.
   var PROJ_PREF_KEY = "evesynapse-map-projection-2";
 
   // resolveProj settles the projection for one visit: a link's
@@ -1130,7 +1128,7 @@
       // color for each security class (the 1.0 blue, the 0.4
       // amber, the 0.0 magenta), muted -- structure, not a
       // rainbow. Border-crossing jumps stroke stronger than
-      // in-region ones, as the old inter-region color did.
+      // in-region ones.
       function lineColor(tier, alpha) {
         var rgb = rgbOf(sec[tier]);
         return "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + "," + alpha + ")";
@@ -1927,7 +1925,7 @@
       }
     }
     // Sovereignty can show as dots (each system its holder's color)
-    // or as territory: the old influence-map look, each holder's
+    // or as territory: the influence-map look, each holder's
     // space filled and edged where it meets a neighbour's.
     var SOV_KEY = "evesynapse-map-sov", sovView = "systems", sovFields = {};
     try { if (localStorage.getItem(SOV_KEY) === "territory") sovView = "territory"; } catch (e) { /* private mode */ }

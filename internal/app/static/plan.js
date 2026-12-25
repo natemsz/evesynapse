@@ -469,9 +469,8 @@ function setAllCollapsed(on) {
   renderMap(currentTotals());
 }
 
-// The decision map is columnar, like the approved mockup: one
-// stage column per depth, the root stage on the left, inputs on
-// the right. Past the components, a column follows the selection:
+// The decision map is columnar: one stage column per depth, the root
+// stage on the left, inputs on the right. Past the components, a column follows the selection:
 // it holds the children of the selected node's own branch at that
 // depth, never every expanded branch at once, so a deep column
 // lists one thing's inputs. A node shows when its parent is open

@@ -1485,9 +1485,9 @@ it. Find the job here and use its part as it is.
 | Figures that belong together: what a page opens with, a hull's slots, a report's totals | one `.l-split` of `.l-stat`, under the page's toolbar or subject. It measures itself, so the same card works in a panel or a drawer | one block with dividers reads as one set of facts, and has one light instead of five side by side |
 | Figures with a state each: ISK won or lost, a widget's counts | `.l-tiles` of `.l-stat`, with `.l-tiles--money` where the state is a gain or a loss | the state colors the tile it belongs to, and nothing beside it |
 | What a page is about: a pilot, a place, an item | `.l-subject` in an `.l-panel` | the picture, name, tags and ways onward sit in the same place every time |
-| How far a block stands out | flat (`.l-panel`), or raised in three steps: `.l-lift` (lit from above, with a shadow), `.l-glow` (and a light inside the top right corner), `.l-focus` (and a bright line along the top). `.l-flat` takes the light off a page that is already full of blocks: the Build Planner. Stats and split cards are raised without a class. `--edge-light` is the color, for a state | each step is the one before it and one thing more, so the steps are read without being learned |
-| The one block a page opens with | `.l-focus` on it: the subject, the filter bar, the split card or the row of tiles | it says "start here", so a page has one, and a pop-up has its own |
-| Light inside a block | `.l-focus`, `.l-glow`, figures with a state, Home's glance tiles, pop-ups, and a linked figure under the pointer | light picks out the few blocks that matter; every other block is flat or only raised, because light on all of them picks out none |
+| How far a block stands out | figures are raised: a stat, a split card, Home's glance tiles (lit from above, with a shadow). Every other block lies flat, so nothing has to be chosen. `.l-flat` takes the light off a second row of figures, or off a page that is already full of blocks: the Build Planner. `--edge-light` is the color, for a state | the gradient works behind a short row of numbers; behind fields, rows and text it turns muddy and heavy |
+| The one block a page opens with | `.l-focus`: a bright line along the top of the subject, the filter bar, the split card or the row of tiles | it says "start here", so a page has one, and a pop-up has its own |
+| Light inside a block | figures with `.l-focus`, Home's glance tiles, pop-ups, and a linked figure under the pointer | light picks out the few blocks that matter; light on all of them picks out none |
 | The block under the pointer | the same light, brighter, with its fade kept: in the state's color, or the theme's where there is no state. A card that is flat at rest catches it along its top and right | the fade is what makes it light; one color all the way around is only a box |
 | A line inside a block: under a heading, between rows | `--hairline`, a neutral gray | the theme's color is for a pick or an action, and a divider is neither |
 | A gain, a loss, a warning | `--good`, `--bad`, `--warn` | one color for each meaning, and the color vision modes re-color all three in one place |
@@ -1612,10 +1612,10 @@ that restyles a kit piece.
 - Depth: light comes from above. Every block standing on its own has
   the same frame: one hairline and `--lift`, the shadow under it
   (`.l-panel`, `.l-panes`), and lies flat. A button adds `--lit`, a lit
-  top edge. A block that stands out takes one of three steps, `.l-lift`,
-  `.l-glow` or `.l-focus` (layout.css, "Depth"). The steps only set
-  tokens, and one rule draws them, so what uses a raised block somewhere
-  else changes these and nothing more: `--edge-light` (the color of the
+  top edge. Figures are raised, and `.l-focus` draws the line a page
+  starts with (layout.css, "Depth"). The classes only set tokens, and one
+  rule draws them, so what uses a raised block somewhere else changes
+  these and nothing more: `--edge-light` (the color of the
   light and of the top line: a state's; neutral light and the theme's
   line without it), `--edge-ground` (what the block is made of; Home sets
   glass), `--edge-line` (its border), `--edge-glow` (how strong the light
@@ -1742,11 +1742,13 @@ it. These are the rules that go with them:
   "A block standing on its own"). A block inside another one flattens to
   a cell, because the outer block carries the depth. Nest a block only
   when it really sits in another.
-- **A raised block** takes one step: `.l-lift`, `.l-glow` or `.l-focus`.
-  `.l-focus` goes on one block, at the top: the subject, the filter bar,
-  the split card or the row of tiles. A block with a state sets
-  `--edge-light` and keeps its step. `.l-flat` beside the step takes the
-  light off, for a page that is already full of blocks.
+- **Figures are raised**, without a class: a short row whose cells are a
+  label, a number and at most a note under it. Fields, table rows, facts
+  and text are not figures, and their block lies flat. `.l-focus` goes on
+  one block, at the top: the subject, the filter bar, the split card or
+  the row of tiles. It draws the bright line, and on figures the light in
+  the corner too. A page raises one row of figures; a second one further
+  down takes `.l-flat`. Figures with a state set `--edge-light`.
   The frame is drawn on the block's `::after`, so a raised block cannot
   use its own for anything else.
 - **The subject** (`.l-subject`) is what the page is about: `.l-pic` for
@@ -1958,13 +1960,11 @@ With less room: the picker and the action share the first row, and the summary r
 - `.l-head-act`: holds the main action and sits at the far end
 - `.l-subtab-note-fallback`: repeats a tab's note in the page on a phone, where the tab row has no room for it
 
-**Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them. It lies flat; raise one only when it should stand out, by one of three steps. It has no margin of its own: put it in the page, a stack or a grid, which space it.
+**Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them. It lies flat: only figures are raised. It has no margin of its own: put it in the page, a stack or a grid, which space it.
 With less room: it takes the full width. The heading row's link or tabs move under the heading when both do not fit.
 
-- `.l-lift`: raised: lit from above, darker toward its foot, with a shadow under it
-- `.l-glow`: raised, with a light inside its top right corner
-- `.l-focus`: raised, with that light and a bright line along its top: the one block a page starts with. The three work on any block: a panel, a subject, a filter bar, a split card, or a row of tiles, where each tile takes it
-- `.l-flat`: takes the light off again, on a block or a row of tiles, for a page that is already full of blocks: a plain border, and a block with .l-focus keeps only its line
+- `.l-focus`: a bright line along its top: the one block a page starts with. On figures, a split card or a row of tiles, light also falls inside, in the top right corner
+- `.l-flat`: on figures, which are raised without a class: no light, for a second row further down a page or a page that is already full of blocks
 - `--edge-light`: on a raised block: the color of its light and its line, for a state. Without it the light is neutral and the line is the theme's
 - `.l-panel-head`: the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it
 - `.l-panel-foot`: the last row: a note, then its pages or links at the far end
@@ -2052,7 +2052,7 @@ With less room: two to a row. With an odd number, the last one takes the whole r
 
 - `data-narrow="figures"`: without room: two to a row, and only the figures: the lines under them go, so the work below starts higher.
 - `.l-stat`: each figure is a stat, with the same marks as in Stats. One that is a link fills under the pointer
-- `.l-lift, .l-glow, .l-focus`: on the card: how far it stands out, as on a panel. It is raised without one
+- `.l-focus, .l-flat`: on the card: the line and the light, or no light. It is raised without one
 - `--fs-stat`: on a stat: the largest step of the type scale its figure may reach
 
 **Picture cards** (`/dev/kit/cards`). Things people choose by their look and a few figures: a fit, a rolled module. The top of a card takes its color from the picture, and a press anywhere on it opens its link.

@@ -35,7 +35,7 @@ var dataPieces = []Piece{
 		},
 		Marks: []Mark{
 			{".l-stat", "each figure is a stat, with the same marks as in Stats. One that is a link fills under the pointer"},
-			{".l-lift, .l-glow, .l-focus", "on the card: how far it stands out, as on a panel. It is raised without one"},
+			{".l-focus, .l-flat", "on the card: the line and the light, or no light. It is raised without one"},
 			{"--fs-stat", "on a stat: the largest step of the type scale its figure may reach"},
 		},
 	},

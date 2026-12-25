@@ -20,7 +20,7 @@
 
 <section class="l-panel spanall">
 <h2>Worker backlogs</h2>
-{{if .Backlogs}}<div class="l-split">
+{{if .Backlogs}}<div class="l-split l-flat">
 {{range .Backlogs}}<div class="l-stat"><span class="l-stat-label">{{.Name}}</span><span class="l-stat-value">{{.Depth}}</span><span class="l-stat-sub">{{.Delta}}</span>{{if .Spark}}{{.Spark}}{{end}}</div>
 {{end}}</div>
 <p class="an-note prose">Depths at the end of each worker cycle; each sparkline is the last 30 cycles.</p>
@@ -53,7 +53,7 @@
 
 <section class="l-panel spanall">
 <h2>ESI calls · {{.Word}}</h2>
-{{if .ESIBars}}<div class="l-split an-families">
+{{if .ESIBars}}<div class="l-split l-flat an-families">
 {{range .ESIBars}}<div class="l-stat"><span class="l-stat-label">{{.Name}}</span><span class="l-stat-sub an-mono">{{.Value}}</span>{{.Bar}}</div>
 {{end}}</div>
 {{end}}<p class="an-note prose">{{.ESINote}}</p>

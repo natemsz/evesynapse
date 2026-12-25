@@ -11,7 +11,7 @@
 {{define "item-sheet-head"}}{{with .}}
 {{if .Slots}}<div class="is-slots">
   {{with .ShipPic}}<div class="is-ship-pic" aria-hidden="true"><img src="{{.Render}}" alt="" width="128" height="128" loading="lazy">{{with .Still}}<svg class="is-ship-still" viewBox="{{.ViewBox}}">{{range .Parts}}<use href="{{.Still}}" transform="{{.Translate}}"/>{{end}}</svg>{{end}}</div>{{end}}
-  <div class="l-split" role="group" aria-label="Slots">{{range .Slots}}<div class="l-stat"><span class="l-stat-label" title="{{.Label}}">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span></div>{{end}}</div>
+  <div class="l-split l-flat" role="group" aria-label="Slots">{{range .Slots}}<div class="l-stat"><span class="l-stat-label" title="{{.Label}}">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span></div>{{end}}</div>
 </div>{{end}}
 
 {{$skillsBesideBonuses := and .Bonuses .Resists .Skills (not .FitsTo)}}

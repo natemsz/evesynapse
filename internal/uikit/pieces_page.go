@@ -30,16 +30,14 @@ var pagePieces = []Piece{
 	},
 	{
 		ID: "panel", Name: "Panel", Group: Page,
-		Says: "The standard solid block. Put one section of the page in each, and do not nest them. It lies flat; raise one only when it should stand out, by one of three steps. It has no margin of its own: put it in the page, a stack or a grid, which space it.",
-		Owns: []string{"l-panel", "l-lift", "l-glow", "l-focus", "l-flat", "l-panel-head", "l-panel-foot", "l-keepcase", "l-note"},
+		Says: "The standard solid block. Put one section of the page in each, and do not nest them. It lies flat: only figures are raised. It has no margin of its own: put it in the page, a stack or a grid, which space it.",
+		Owns: []string{"l-panel", "l-focus", "l-flat", "l-panel-head", "l-panel-foot", "l-keepcase", "l-note"},
 		Narrow: []Form{
 			{"", "It takes the full width. The heading row's link or tabs move under the heading when both do not fit."},
 		},
 		Marks: []Mark{
-			{".l-lift", "raised: lit from above, darker toward its foot, with a shadow under it"},
-			{".l-glow", "raised, with a light inside its top right corner"},
-			{".l-focus", "raised, with that light and a bright line along its top: the one block a page starts with. The three work on any block: a panel, a subject, a filter bar, a split card, or a row of tiles, where each tile takes it"},
-			{".l-flat", "takes the light off again, on a block or a row of tiles, for a page that is already full of blocks: a plain border, and a block with .l-focus keeps only its line"},
+			{".l-focus", "a bright line along its top: the one block a page starts with. On figures, a split card or a row of tiles, light also falls inside, in the top right corner"},
+			{".l-flat", "on figures, which are raised without a class: no light, for a second row further down a page or a page that is already full of blocks"},
 			{"--edge-light", "on a raised block: the color of its light and its line, for a state. Without it the light is neutral and the line is the theme's"},
 			{".l-panel-head", "the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it"},
 			{".l-panel-foot", "the last row: a note, then its pages or links at the far end"},

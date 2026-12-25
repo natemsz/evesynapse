@@ -42,7 +42,21 @@ JavaScript to work from 320 to 1600 pixels.
 {{end}}
 ```
 
-**2. Pick pieces.** `/dev/kit/` on the dev server shows every one at phone,
+**2. Take the kind of page it is.** Every page is one of these. Open the
+one named, and keep its order from top to bottom:
+
+| The page | Top to bottom | Read |
+|---|---|---|
+| A list of the reader's own things | figures as an `.l-split.l-focus`, then the table in an `.l-panel` | orders.html |
+| One thing: a pilot, a place, a fleet | `.l-subject` in an `.l-panel.l-focus`, its figures, then a panel per section, or an `.l-tabbar` over four sections or more | station.html, battle_report.html |
+| A screener: many rows, a few fields | `.l-panel.l-filterbar.l-focus`, then the table in its own `.l-panel`, with chips for the filters in force and a `pager` | market_tradefinder.html |
+| A search with many filters, or a list that opens what is picked | the console: filters or the list in the list pane, results or the picked one beside it | contract_search.html, skillplans.html |
+| A place to run something: settings, permissions | the `owner-head` partial, then an `.l-panel` with `.l-settings` for each group of choices | corp_settings.html |
+| A planner | the fields in an `.l-panel.l-focus`, the result as `.l-tiles.l-flat`, then one work panel with an `.l-tabbar` for its views | planner.html |
+
+A page that fits none of them is usually two pages.
+
+**3. Pick pieces.** `/dev/kit/` on the dev server shows every one at phone,
 tablet and desktop width, with its markup to copy. "The kit" below is the
 same list in writing. What a piece becomes without room is always the same
 attribute in the same place, `data-narrow`:
@@ -58,9 +72,9 @@ attribute in the same place, `data-narrow`:
 | `data-narrow="wrap"` | chips | as many lines as they need |
 | `data-narrow="sheet"` | filter fields | a sheet that a Filters button opens |
 
-**3. Serve it.** See "A page of your own, as a module" under "Adding things".
+**4. Serve it.** See "A page of your own, as a module" under "Adding things".
 
-**4. Check it.** Open `/dev/kit/check`, type the page's address and press
+**5. Check it.** Open `/dev/kit/check`, type the page's address and press
 Check this page. Then run the tests under "Checking a page".
 
 When a page needs something no piece does, add it to the piece, as a
@@ -75,7 +89,7 @@ sheet styles only what is special to its content.
   unfolded. Every script is progressive enhancement, never a
   requirement.
 - **No framework, no bundler, no TypeScript, no npm.** This is
-  deliberate and settled (my ruling). The deploy artifact is
+  deliberate and settled. The deploy artifact is
   one Go binary with its core assets embedded (scheme wallpapers
   can come from the asset CDN, and the landing gallery loads from
   `cdn.evesynapse.app`), and nothing in the deploy path may depend
@@ -1127,7 +1141,7 @@ its own heading, with classes named for it (`training-*`, `fl-*`).
   title.
 - Sizes and families come only from the type tokens (`--fs-*`,
   `--font-*`); colors from the theme tokens (see "Tokens"),
-  chart series from `--w-s1` to `--w-s4`.
+  chart series from `--w-s1` to `--w-s5`.
 
 **Options.** Declared, never drawn by the widget: `optScope()`
 (all characters, one, or a tag), `optCorp()`, `optChoice(key,
@@ -1582,6 +1596,7 @@ it. Find the job here and use its part as it is.
 | Rows that fold under a heading, in a pane of filters or a pop-up | `.l-group`, a `<details>` with a `<small>` count in its `<summary>` | a long list opens as its few headings, and works without a script |
 | A number the page can work out by itself | the box holds that figure, and `data-own` names it so the page sends only one the reader changed. The server holds it to its limits and shows the one it used. A typed figure stays until its box is emptied. Without a script every box is sent as it stands | a figure nobody typed never sticks to the next pilot or structure |
 | Narrowing one table | a box or a switch in that table's panel head | it changes that table and nothing else |
+| A question before something is lost | `data-confirm` on the form, or `EveSynapseContent.ask` from a script ("Modal") | the button that goes ahead says what it does, and No has the focus, so a stray press loses nothing |
 | One of a few: a view, with one always on, or a set of filters, with none open at first | `.l-seg` | a joined box says "pick one" |
 | Filters that can be off | `.fchip`; the ones in force from the `filter-chips` partial | loose chips say "any of these" |
 | Sections of a page or a work panel | `.l-tabbar` | an underline says "more of the same thing" |

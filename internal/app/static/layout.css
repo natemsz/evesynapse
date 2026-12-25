@@ -1236,6 +1236,9 @@ tbody tr[data-row-sel] { cursor: pointer; }
      pages keep the page body's own inset. */
   .page-body:has(> .l-page > .l-console) { padding-left: 0; padding-right: 0; border-left: 0; border-right: 0; border-radius: 0; margin-left: 0; margin-right: 0; }
   .page-body:has(> .l-page > .l-console) .l-page > :not(.l-console) { margin-left: var(--space-4); margin-right: var(--space-4); }
+  /* A split card has corners of its own, so in bare panes it keeps the
+     inset of the blocks above the console. */
+  .l-panes--bare > .l-pane > .l-split { margin-inline: var(--space-4); }
 }
 
 /* ---- Shared archetype primitives (filter bar, chips, data cards) ----

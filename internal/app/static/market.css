@@ -380,6 +380,10 @@
   width: 100%;
 }
 @container page (width < 45rem) {
+  .mkt-head > .mkt-region-pick {
+    flex-basis: 100%;
+    width: 100%;
+  }
   .mkt-book-pane {
     padding: var(--space-2);
   }

@@ -74,7 +74,7 @@ td.co-out { color: var(--bad); }
 .co-fuel .sharebar { margin-top: 0.2rem; height: 0.35rem; }
 
 .co-fuel-v { justify-self: end; font-family: var(--font-num); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; }
-.co-fuel .fill { background: var(--data); }
+.co-fuel .fill { background: var(--good); }
 .co-fuel.co-warn .fill { background: var(--warn); }
 .co-fuel.co-warn .co-fuel-v { color: var(--warn); }
 .co-fuel.co-bad .fill { background: var(--bad); }

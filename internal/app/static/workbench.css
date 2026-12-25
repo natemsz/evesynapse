@@ -52,16 +52,16 @@
 .wb-num-l { font-size: var(--fs-2xs); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
 .wb-num-s { font-size: var(--fs-xs); color: var(--muted-2); }
 /* The three figures are the key to the bar under them. */
-.wb-on { color: var(--data); }
+.wb-on { color: var(--gold); }
 .wb-off { color: var(--muted-2); }
-.wb-dep { color: var(--warn); }
+.wb-dep { color: var(--accent); }
 .wb-hostile { color: var(--bad); }
 .wb-friendly { color: var(--good); }
 .wb-bar { display: flex; height: 0.55rem; border-radius: var(--r-xs); overflow: hidden; background: var(--row-alt); margin: 0.6rem 0 0.2rem; }
 .wb-bar > span { display: block; height: 100%; width: var(--w, 0%); }
-.wb-bar-on { background: var(--data); }
-.wb-bar-off { background: var(--muted-2); }
-.wb-bar-dep { background: var(--warn); }
+.wb-bar-on { background: var(--v-warn, #ff9a3c); }
+.wb-bar-off { background: #57493a; }
+.wb-bar-dep { background: var(--accent); }
 .wb-box-foot { margin: 0.55rem 0 0; font-size: var(--fs-sm); color: var(--muted); display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .wb-box-sub { margin: 0.25rem 0 0; font-size: var(--fs-xs); color: var(--muted); }
 .wb-empty { margin: 0.2rem 0; color: var(--muted); }

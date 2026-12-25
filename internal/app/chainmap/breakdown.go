@@ -25,11 +25,11 @@ type BreakdownBar struct {
 	Kind              string // in, fee, haul, tax or profit: the color
 }
 
-// BreakdownLine is one figure. Total marks the profit, which takes the
-// color of its sign.
+// BreakdownLine is one figure. A Profit takes the color of its sign, and
+// the Total is the one the tile shows.
 type BreakdownLine struct {
-	Label, Value string
-	Total        bool
+	Label, Value  string
+	Profit, Total bool
 }
 
 // BreakdownCases compares the plan with other ways to sell or build it.

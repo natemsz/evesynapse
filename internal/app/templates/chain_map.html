@@ -53,7 +53,7 @@
 <p class="bd-key">{{range .Bars}}<span><i class="bd-{{.Kind}}"></i>{{.Label}} <small>{{.Pct}}</small></span>{{end}}</p>
 {{end}}
 <dl class="bd-lines">
-  {{range .Lines}}<div{{if .Total}} class="bd-total"{{end}}><dt>{{.Label}}</dt><dd{{if .Total}} class="{{signClass .Value}}"{{end}}>{{signed .Value}}</dd></div>
+  {{range .Lines}}<div{{if .Total}} class="bd-total"{{end}}><dt>{{.Label}}</dt><dd{{if .Profit}} class="{{signClass .Value}}"{{end}}>{{.Value}}</dd></div>
   {{end}}
 </dl>
 {{range .Notes}}<p class="field-hint">{{.}}</p>{{end}}

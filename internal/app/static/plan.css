@@ -157,8 +157,8 @@
 @container page (max-width: 46rem) {
   .plan-toolbar-act { margin-left: 0; }
   .plan-tools { padding-left: 0; border-left: 0; }
-  /* The open part covers the tree these two buttons work on. */
-  .bpl-work:has(.plan-console[data-depth="2"]) .plan-tools { display: none; }
+  /* The open part covers the tree that these belong to. */
+  .bpl-work:has(.plan-console[data-depth="2"]) :is(.plan-tools, .cmap-legend) { display: none; }
 }
 
 /* --- narrow pages ---------------------------------------------------

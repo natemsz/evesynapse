@@ -59,7 +59,7 @@ func planBreakdown(p *planPayload, on *planPresetTotals) chainmap.Breakdown {
 		// fees, or the one before them while a fee is not known.
 		profit, label := on.Value-on.Materials, "Profit before job fees"
 		if on.FeesKnown {
-			b.Lines = append(b.Lines, chainmap.BreakdownLine{Label: label, Value: figure(profit, true)})
+			b.Lines = append(b.Lines, chainmap.BreakdownLine{Label: label, Value: figure(profit, true), Profit: true})
 			b.Bars = chainmap.Bars(float64(on.Value)/100,
 				chainmap.Cost{Label: "Materials", Amount: float64(on.Materials) / 100, Kind: "in"},
 				chainmap.Cost{Label: "Job fees", Amount: float64(on.Fees) / 100, Kind: "fee"})
@@ -67,10 +67,10 @@ func planBreakdown(p *planPayload, on *planPresetTotals) chainmap.Breakdown {
 		}
 		b.Lines = append(b.Lines, chainmap.BreakdownLine{
 			Label: fmt.Sprintf("%s (%.1f%% of market value)", label, float64(profit)/float64(on.Value)*100),
-			Value: figure(profit, true), Total: true,
+			Value: figure(profit, true), Profit: true, Total: true,
 		})
 		if runs := p.Root.Runs; runs > 1 {
-			b.Lines = append(b.Lines, chainmap.BreakdownLine{Label: "Profit per run", Value: isk(float64(profit) / 100 / float64(runs))})
+			b.Lines = append(b.Lines, chainmap.BreakdownLine{Label: "Profit per run", Value: isk(float64(profit) / 100 / float64(runs)), Profit: true})
 		}
 	}
 	if !on.Complete {

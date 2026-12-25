@@ -1353,7 +1353,7 @@ func (r *planRun) buildBreakdown(d db.ListReactionDemandRow, hasDemand bool) *ch
 	}
 	b.Lines = append(b.Lines,
 		chainmap.BreakdownLine{Label: "Broker & sales tax", Value: full(e.SalesFees)},
-		chainmap.BreakdownLine{Label: "Net profit (" + signedPct(e.NetMarginPct) + ")", Value: full(e.NetProfit), Total: true})
+		chainmap.BreakdownLine{Label: "Net profit (" + signedPct(e.NetMarginPct) + ")", Value: full(e.NetProfit), Profit: true, Total: true})
 	if e.ExcessValue > 0 {
 		b.Lines = append(b.Lines, chainmap.BreakdownLine{Label: "Excess intermediates (not in profit)", Value: full(e.ExcessValue)})
 	}

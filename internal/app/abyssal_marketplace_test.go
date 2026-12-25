@@ -73,9 +73,12 @@ func TestAbyssalMarketplaceBrowseAndSimilar(t *testing.T) {
 		`pick=950002`,
 		`pick=950003`,
 		`/contracts/search/98001/`,
-		"190.00\u00a0M ISK",
-		"Bundle Total: 999.00\u00a0M ISK",
-		"220.00\u00a0M ISK")
+		`<b class="abm-price">999.00`+"\u00a0M ISK</b>",
+		"Est. 190.00\u00a0M ISK",
+		"Bundle total",
+		`<b class="abm-price">220.00`+"\u00a0M ISK</b>")
+	_, list := getAnon(t, app, "/market/abyssal/?view=list")
+	mustContain(t, "abyssal market list", list, "abm-table", "Bundle Total: 999.00\u00a0M ISK")
 	if strings.Contains(body, "999,000,000") || strings.Contains(body, "190,000,000") {
 		t.Error("marketplace table showed untruncated prices")
 	}

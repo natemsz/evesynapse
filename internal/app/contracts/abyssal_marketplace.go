@@ -65,6 +65,8 @@ type abyssalMarketRow struct {
 	ContractHref string
 	AskText      string
 	AskKind      string
+	Price        string // what a buyer pays: the ask, or the whole bundle's
+	PriceNote    string
 	DealText     string
 	DealGood     bool
 	DealBad      bool
@@ -666,18 +668,23 @@ func (app *mod) shapeAbyssalMarketRows(ctx context.Context, rows []db.SearchAbys
 				if r.EstValue.Valid && r.EstValue.Float64 > 0 {
 					row.AskText = humanize.ISKCompact(r.EstValue.Float64) + " ISK"
 				}
-				row.AskKind = "Bundle Total:"
+				row.AskKind, row.PriceNote = "Bundle Total:", "Bundle"
 				if r.OpenPrice > 0 {
-					row.AskKind += " " + humanize.ISKCompact(r.OpenPrice) + " ISK"
+					row.Price = humanize.ISKCompact(r.OpenPrice) + " ISK"
+					row.AskKind += " " + row.Price
+					row.PriceNote = "Bundle total"
 				}
+				extra := ""
 				if r.OpenBarterUnpriced {
-					row.AskKind += " · plus barter items"
+					extra = " · plus barter items"
 				} else if r.OpenBarter {
-					row.AskKind += " · incl. barter items"
+					extra = " · incl. barter items"
 				}
 				if r.OpenType == "auction" {
-					row.AskKind += " · auction"
+					extra += " · auction"
 				}
+				row.AskKind += extra
+				row.PriceNote += extra
 			case r.OpenBarterUnpriced:
 				row.AskKind = "Barter"
 			default:
@@ -695,6 +702,9 @@ func (app *mod) shapeAbyssalMarketRows(ctx context.Context, rows []db.SearchAbys
 					row.DealGood = diff <= -5
 					row.DealBad = diff >= 5
 				}
+			}
+			if !r.OpenBundle {
+				row.Price, row.PriceNote = row.AskText, row.AskKind
 			}
 		}
 		if rolled := rolledByID[r.ItemID]; rolled != nil {

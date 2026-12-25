@@ -6,7 +6,7 @@
 <div class="l-page">
 <div class="l-cluster controls-lg abm-top">
   <p class="prose">{{template "abyssal-howto" "How does EveSynapse price Abyssal modules?"}}</p>
-  <p class="abm-view"><span class="seg-label">View Mode:</span> <a class="btn btn-quiet" href="{{.ViewHref}}" title="Show the results as {{if .List}}cards{{else}}a list{{end}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-{{if .List}}cards{{else}}list{{end}}"/></svg>{{if .List}}Grid{{else}}List{{end}}</a></p>
+  <p class="abm-view"><span class="seg-label">View Mode:</span> <a class="btn btn-quiet" href="{{.ViewHref}}" title="Show the results as a {{if .List}}grid{{else}}list{{end}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-{{if .List}}cards{{else}}list{{end}}"/></svg>{{if .List}}Grid{{else}}List{{end}}</a></p>
 </div>
 
 <div class="controls-lg abm-toolbar">
@@ -197,13 +197,13 @@
       {{with .MutatorName}}<span class="abm-sub">{{.}}</span>{{end}}
     </div>
     <div class="abm-head-price">
-      {{if .AskText}}<b class="abm-price">{{.AskText}}</b>{{else}}<span class="ai-state">{{if not .Listed}}Off market{{else if .AskKind}}{{.AskKind}}{{else}}Listed now{{end}}</span>{{end}}
+      {{if .Price}}<b class="abm-price">{{.Price}}</b>{{else}}<span class="ai-state">{{if .Listed}}{{or .PriceNote "Listed now"}}{{else}}Off market{{end}}</span>{{end}}
+      {{if and .Price .PriceNote}}<span class="abm-sub">{{.PriceNote}}</span>{{end}}
       <span>{{if .HasEst}}Est. {{.EstText}}{{else}}Not estimated{{end}}</span>
       {{with .DealText}}<span class="{{if $.DealGood}}abm-deal-good{{else if $.DealBad}}abm-deal-bad{{else}}abm-sub{{end}}">{{.}}</span>{{end}}
-      {{if and .AskText .AskKind}}<span class="abm-sub">{{.AskKind}}</span>{{end}}
     </div>
   </div>
-  <div class="l-card-more">{{template "ui-rolls" .Rolls}}</div>
+  {{if .Rolls.Rows}}<div class="l-card-more">{{template "ui-rolls" .Rolls}}</div>{{end}}
   <div class="l-card-foot">
     {{if .HasScore}}<span class="cs-gchip abm-score-{{.ScoreTier}}">Roll {{.ScoreText}}</span>{{end}}
     <span class="abm-seen">Seen {{.LastSeen}}</span>

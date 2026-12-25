@@ -182,6 +182,13 @@
 /* Series colours: one categorical order, checked for colour-blind
    separation and contrast on the dark card surface. Text never takes
    them; a swatch, line or fill beside it carries the identity. */
+/* The edge (layout.css) on Home: the widgets as panels, the glance
+   figures as tiles. */
+.home-grid .w-card:not([data-widget="glance"]) { background-image: var(--edge-panel); }
+.grid.home-grid .w-card[data-widget="glance"] .glance-tile {
+  border-top: 2px solid color-mix(in srgb, var(--edge) 88%, white); background-image: var(--edge-tile);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--edge) 35%, transparent), 0 4px 18px rgba(0, 0, 0, 0.6);
+}
 .w-card {
   --w-s1: #3f8eea;
   --w-s2: #e05a14;

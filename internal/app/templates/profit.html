@@ -38,7 +38,7 @@
 {{end}}
 
 {{if .HasData}}
-<div class="l-tiles pf-tiles">
+<div class="l-tiles l-tiles--money pf-tiles">
   <div class="l-stat"><span class="l-stat-label">Earned</span><span class="l-stat-value"><span class="mt-chg {{.EarnedDir}}">{{.Earned}}</span> <small>ISK</small></span><span class="l-stat-sub">{{.OwnerLabel}} · last {{.Days}} days</span>{{if .EarnedSparkLine}}<svg class="kpi-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polygon class="kpi-spark-area" points="{{.EarnedSparkArea}}"/><polyline class="kpi-spark-line" points="{{.EarnedSparkLine}}"/></svg>{{end}}</div>
   {{if .Change}}
   <div class="l-stat pf-kpi-gold"><span class="l-stat-label">Net worth change</span><span class="l-stat-value"><span class="mt-chg {{.ChangeDir}}">{{.Change}}</span> <small>ISK</small></span><span class="l-stat-sub">On days with a net worth sample{{if .ChangeNote}} · {{.ChangeNote}}{{end}}</span>{{if .ChangeSparkLine}}<svg class="kpi-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polygon class="kpi-spark-area" points="{{.ChangeSparkArea}}"/><polyline class="kpi-spark-line" points="{{.ChangeSparkLine}}"/></svg>{{end}}</div>

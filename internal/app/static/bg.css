@@ -809,7 +809,6 @@ html[data-scheme] .cs-dcard { border-color: color-mix(in srgb, var(--accent) 22%
 html[data-scheme] .cs-aline { border-bottom-color: color-mix(in srgb, var(--accent) 5%, transparent); }
 html[data-scheme] .plan-tip { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 html[data-scheme] .foldbtn { border-color: color-mix(in srgb, var(--accent) 30%, black); }
-html[data-scheme] .modal { border-color: color-mix(in srgb, var(--accent) 42%, black); }
 /* Hover and selected rows in the lists that float (quick jump,
    search suggestions, the menus) and the chrome buttons beside
    them: the base rules bake the ember wash. #2a1a0c is the

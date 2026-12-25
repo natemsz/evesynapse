@@ -18,7 +18,7 @@
 {{if .Wallet}}
 {{with .Wallet}}
 {{if .Tiles}}
-<div class="l-tiles wl-tiles l-root">
+<div class="l-tiles l-tiles--money wl-tiles l-root">
   {{range .Tiles}}<div class="l-stat{{if .Tone}} wl-{{.Tone}}{{end}}"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span></div>{{end}}
 </div>
 {{end}}

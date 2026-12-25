@@ -1955,6 +1955,7 @@ With less room: two to a row. With an odd number, the first one takes the whole 
 - `data-narrow="figures"`: without room: two to a row, and only the figures: the lines under them go, so the work below starts higher.
 - `.l-tiles--cards`: on the row: for taller cards that hold several lines, which stay one to a row until a pair fits
 - `.l-tiles--strip`: on the row: joins the stats into one low strip, for a summary above the work
+- `.l-tiles--money`: on the row: the edge takes the theme's color, for a page about your own ISK
 - `.l-tiles--fit`: on the row: as many to a row as the row itself has room for. Use it inside a panel or a side pane. --l-tile is the narrowest one may be
 - `.warn`: on a stat: the figure in the warning color (.hot for bad, .ok for good)
 - `.pos, .neg`: on a figure or its line: good news in green, bad news in red, in the reader's own colors

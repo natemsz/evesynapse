@@ -81,6 +81,14 @@
      .l-focus block at the top of a page. */
   --lit: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --lift: var(--lit), 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 22px -14px rgba(0, 0, 0, 0.9);
+  /* The edge: light falling on a block from above. --edge is the line
+     on top, --edge-light the light under it; both grey, unless a block
+     colors its line. A tile is lit at the upper right and darkens to
+     its foot, a panel evenly along its top. */
+  --edge-light: color-mix(in srgb, var(--text-bright) 66%, black);
+  --edge: var(--edge-light);
+  --edge-tile: radial-gradient(115% 95% at 88% 0%, color-mix(in srgb, var(--edge-light) 22%, transparent), transparent 68%), linear-gradient(transparent, rgba(0, 0, 0, 0.22));
+  --edge-panel: linear-gradient(color-mix(in srgb, var(--edge-light) 7%, transparent), transparent min(60%, 9rem));
   --focus-wash: radial-gradient(90% 130% at 0% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 62%);
   /* The sub-nav's height, and the line in-page sticky bars park
      on: under the top bar and the sub-nav together. */
@@ -692,6 +700,30 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
   background: var(--surface-inset);
   box-shadow: var(--lift);
 }
+/* The edge (Tokens, "Depth"). The light is in the block, not in the
+   line: it falls from the top, and the see-through border picks it up,
+   so the sides fade with it. For blocks that sit beside other blocks.
+   The page's main container stays plain: .l-panes, and a panel that is
+   the only one in the page. So do a block inside another block, a tile
+   in a strip or in .l-focus, and the Build Planner's tiles. */
+.l-panel:where(:not(.l-focus, .l-focus *, .l-panel *, .l-panes *, .modal *, .w-card *, :is(.l-page, .legal-stack, .jb) > :not(.l-panel:not(.l-focus) ~ *, :has(~ .l-panel:not(.l-focus))))),
+.page-body:not(:has(.home-grid)) :is(.card, .foldable):where(:not(.l-focus, .l-focus *, .l-panel *, .l-panes *, .modal *, .card *, .foldable *, :is(.l-page, .legal-stack, .jb) > :not(.l-panel:not(.l-focus) ~ *, :has(~ .l-panel:not(.l-focus))))) {
+  background-image: var(--edge-panel);
+}
+/* The figures a page opens with, and a pop-up, add the bright line on
+   top and its dimmer twin just inside. The line comes out of the
+   padding, so nothing moves. */
+:is(.l-stat, .modal):where(:not(.l-focus *, .l-tiles--strip *, .bpl-tiles *, .l-panel *, .l-panes *, .modal *, .w-card *)) {
+  border: 1px solid var(--hairline); border-top: 2px solid color-mix(in srgb, var(--edge) 88%, white);
+  background-image: var(--edge-tile);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--edge) 35%, transparent), var(--lift);
+}
+.l-stat:where(:not(.l-focus *, .l-tiles--strip *, .bpl-tiles *, .l-panel *, .l-panes *, .modal *, .w-card *)) { padding-top: calc(var(--space-3) - 1px); }
+/* The line takes the theme's color for money, and on the window in
+   front of everything. The light stays grey. */
+.l-tiles--money > .l-stat, .modal { --edge: var(--accent); }
+.modal { background-color: var(--panel); background-image: radial-gradient(34rem 11rem at 88% 0%, color-mix(in srgb, var(--edge-light) 16%, transparent), transparent 68%); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--edge) 35%, transparent), 0 24px 60px -12px rgba(0, 0, 0, 0.55), 0 0 22px color-mix(in srgb, var(--accent) 14%, transparent); }
+
 /* A field in a well goes one step further down, so it still reads as
    set in. */
 .l-pane--dir {

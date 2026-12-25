@@ -16,7 +16,6 @@ rect.ct-bad, .ct-dot.ct-bad { fill: var(--ct-bad); background: var(--ct-bad); }
 rect.ct-terrible, .ct-dot.ct-terrible { fill: var(--ct-terrible); background: var(--ct-terrible); }
 .ct-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin-top: 0.45rem; color: var(--muted); font-size: var(--fs-xs); }
 .ct-dot { display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.35rem; border-radius: 2px; vertical-align: 0.02em; }
-.ct-list > .l-seg { display: flex; }
 .ct-standing { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: var(--fw-num-strong); }
 .ct-standing.ct-excellent { color: var(--ct-excellent); }
 .ct-standing.ct-good { color: var(--ct-good); }

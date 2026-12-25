@@ -80,7 +80,7 @@ var controlPieces = []Piece{
 		Says: "A few choices where one is always on, such as a view or a time window, joined in one box as tall as a field. Each is a link, so it works without JavaScript.",
 		Owns: []string{"l-seg"},
 		Narrow: []Form{
-			{"", "It stays on one line, and moves under its label when the two do not fit side by side."},
+			{"", "It moves under its label when the two do not fit side by side. With many choices it wraps, and each line fills its width."},
 		},
 		Marks: []Mark{
 			{".on", "on the choice in force, with aria-current=\"page\""},

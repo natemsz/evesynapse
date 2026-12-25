@@ -283,6 +283,9 @@ count goes in a `.cnt` and stays in the words' face, so both share a line.
   `aria-labelledby`. Add `.seg-row--end` to put the row at the right edge.
   Market Trends and Abyssal Market are the worked examples.
 
+Two switches never touch: side by side in a toolbar they keep apart, and
+straight in a panel each takes its own row.
+
 A filter that can be off is a chip (`.fchip`). Sections of a page or of a
 work panel are tabs (`.l-tabbar`).
 
@@ -2156,7 +2159,7 @@ With less room: it keeps its shape; its rows wrap as they would on their own.
 - `.on`: on a chip: it is the one in force
 
 **Switch** (`/dev/kit/switch`). A few choices where one is always on, such as a view or a time window, joined in one box as tall as a field. Each is a link, so it works without JavaScript.
-With less room: it stays on one line, and moves under its label when the two do not fit side by side.
+With less room: it moves under its label when the two do not fit side by side. With many choices it wraps, and each line fills its width.
 
 - `.on`: on the choice in force, with aria-current="page"
 - `.cnt`: on a count after a choice's words: quieter, and in the same face, so the two share a line

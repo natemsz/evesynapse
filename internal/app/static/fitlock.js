@@ -11,7 +11,7 @@ var FitLock = (function () {
   var C = window.FitChart;
   var el = C.el, svg = C.svg;
   var SIG_MIN = 10, SIG_MAX = 30000, SAMPLES = 160;
-  var pop = null, dlg = null, body = null, data = null;
+  var sub = null, body = null, data = null;
   var mode = "typical", ship = null, custom = 100, at = -1, hand = null;
   var shipInput = null, shipList = null, customInput = null, shipNote = null;
   function lockSecs(scanRes, sig) {
@@ -26,19 +26,6 @@ var FitLock = (function () {
     return Math.floor(v / 60) + "m " + (s < 10 ? "0" : "") + s + "s";
   }
   function metres(v) { return Math.round(v).toLocaleString() + " m"; }
-
-  function build() {
-    pop = C.createPopover({
-      className: "fit-range fit-lock",
-      titleId: "fit-lock-title",
-      title: "Time to lock",
-      subClass: "fit-info-sub fit-lock-sub",
-      onResize: drawOnly
-    });
-    dlg = pop.dlg;
-    body = pop.body;
-    buildForms();
-  }
 
   // The two forms live across renders so the ship search keeps its
   // wiring and a typed value survives a re-simulate.
@@ -100,26 +87,6 @@ var FitLock = (function () {
       .catch(function () { ship = null; shipNote.textContent = "Could not load that ship."; update(); });
   }
 
-  function isOpen() { return !!pop && pop.isOpen(); }
-  function hide(refocus) { if (pop) pop.hide(refocus); }
-  function read() { return C.readData("data-fit-lock"); }
-  function open(from) {
-    data = read();
-    if (!data || !(data.scanRes > 0)) return;
-    if (!dlg) build();
-    at = -1;
-    if (!pop.show(from)) return;
-    render();
-    var first = body.querySelector(".l-seg > [aria-pressed=true]");
-    if (first) try { first.focus({ preventScroll: true }); } catch (e) {}
-  }
-  function refresh() {
-    if (!isOpen()) return;
-    data = read();
-    if (!data || !(data.scanRes > 0)) { hide(); return; }
-    update();
-  }
-
   // marks are the signatures the chart points out for the mode.
   function marks() {
     if (mode === "ship") return ship ? [{ label: ship.name, sig: ship.sig }] : [];
@@ -151,8 +118,8 @@ var FitLock = (function () {
   // table and chart) and leaves the forms in place, so a field being
   // typed in keeps its focus.
   function update() {
-    if (!dlg || !isOpen() || !sumEl) return;
-    dlg.querySelector(".fit-lock-sub").textContent = subtitle();
+    if (!win.isOpen() || !sumEl) return;
+    sub.textContent = subtitle();
     sumEl.textContent = summary();
     if (tableEl) {
       var t = table();
@@ -168,7 +135,7 @@ var FitLock = (function () {
   function render() {
     wireShips();
     body.textContent = "";
-    dlg.querySelector(".fit-lock-sub").textContent = subtitle();
+    sub.textContent = subtitle();
     var pick = el("div", "l-seg");
     pick.setAttribute("role", "group");
     pick.setAttribute("aria-label", "What to lock");
@@ -314,6 +281,14 @@ var FitLock = (function () {
   // suggester on the input and calls pick with the chosen row.
   function source(s) { hand = s; wireShips(); }
 
-  C.bindTriggers("[data-fit-lock-open]", function () { return dlg; }, isOpen, open, hide);
-  return { open: open, refresh: refresh, close: hide, source: source };
+  var win = C.chart("lock", {
+    title: "Time to lock",
+    focus: ".l-seg > [aria-pressed=true]",
+    usable: function (d) { return d.scanRes > 0; },
+    build: function (w) { sub = w.sub; body = w.body; w.onResize(body, drawOnly); buildForms(); },
+    open: function (d) { data = d; at = -1; render(); },
+    refresh: function (d) { data = d; update(); }
+  });
+  win.source = source;
+  return win;
 })();

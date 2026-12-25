@@ -65,76 +65,105 @@ var FitChart = (function () {
     try { return JSON.parse(stats.getAttribute(attr)); } catch (e) { return null; }
   }
 
-  // createPopover constructs a manual top-layer popover dialog with the
-  // standard fitting chart header and close button, and returns its DOM
-  // handles alongside isOpen / show / hide helpers.
-  function createPopover(opts) {
-    var dlg = el("dialog", opts.className || "fit-range");
-    dlg.setAttribute("popover", "manual");
-    dlg.setAttribute("aria-labelledby", opts.titleId);
-    var head = el("div", "fit-info-head");
-    var close = el("button", "modal-close", "\u00d7");
-    close.type = "button";
-    close.setAttribute("aria-label", "Close");
-    var names = el("div", "fit-info-names");
-    var h = el("h2", null, opts.title);
-    h.id = opts.titleId;
-    names.appendChild(h);
-    var sub = el("span", opts.subClass || "fit-info-sub", opts.subtitle);
-    names.appendChild(sub);
-    head.appendChild(names);
-    head.appendChild(close);
-    var body = el("div", "fit-range-body");
-    dlg.appendChild(head);
-    dlg.appendChild(body);
-    document.body.appendChild(dlg);
+  // chart is one chart window: a dialog in the top layer with the
+  // standard head, opened by [data-fit-<name>-open] and fed by the stats
+  // block's data-fit-<name>. The close button, Escape, a click outside
+  // and a simulation that leaves nothing to draw close it.
+  //   title, subtitle  its head
+  //   usable(data)     false when there is nothing to draw
+  //   build(win)       once, before the first open
+  //   open(data)       on every open
+  //   refresh(data)    after a re-simulate while it is open
+  //   focus            what takes the focus on open
+  function chart(name, opts) {
+    var trigger = "[data-fit-" + name + "-open]", dlg = null, body = null, opener = null;
 
-    var opener = null;
-    function isOpen() { return !!dlg && dlg.matches(":popover-open"); }
-    function hide(refocus) {
-      if (!isOpen()) return;
-      dlg.hidePopover();
-      if (refocus !== false && opener && opener.isConnected && opener.focus) {
-        try { opener.focus({ preventScroll: true }); } catch (e) {}
-      }
-      opener = null;
+    function read() {
+      var data = readData("data-fit-" + name);
+      return data && (!opts.usable || opts.usable(data)) ? data : null;
     }
-    function show(from) {
-      if (!dlg.showPopover) return false;
+    function build() {
+      dlg = el("dialog", "fit-range");
+      dlg.classList.add("fit-" + name);
+      dlg.setAttribute("popover", "manual");
+      dlg.setAttribute("aria-labelledby", "fit-" + name + "-title");
+      var head = el("div", "fit-info-head"), names = el("div", "fit-info-names");
+      var title = el("h2", null, opts.title), sub = el("span", "fit-info-sub", opts.subtitle);
+      title.id = "fit-" + name + "-title";
+      names.appendChild(title);
+      names.appendChild(sub);
+      var x = el("button", "modal-close", "\u00d7");
+      x.type = "button";
+      x.setAttribute("aria-label", "Close");
+      x.addEventListener("click", function () { close(true); });
+      head.appendChild(names);
+      head.appendChild(x);
+      body = el("div", "fit-range-body");
+      dlg.appendChild(head);
+      dlg.appendChild(body);
+      document.body.appendChild(dlg);
+      opts.build({ title: title, sub: sub, body: body, onResize: onResize });
+    }
+    // onResize redraws while the window is open and box changes size. A
+    // redraw can replace what holds the focus, so the focus goes back.
+    function onResize(box, draw) {
+      if (!window.ResizeObserver) return;
+      new ResizeObserver(function () {
+        if (!isOpen()) return;
+        var inside = dlg.contains(document.activeElement);
+        draw();
+        if (inside && !dlg.contains(document.activeElement)) focusFirst();
+      }).observe(box);
+    }
+    function isOpen() { return !!dlg && dlg.matches(":popover-open"); }
+    function focus(to) {
+      if (to && to.isConnected) try { to.focus({ preventScroll: true }); } catch (e) {}
+    }
+    function focusFirst() { focus(body.querySelector(opts.focus)); }
+    function open(from) {
+      var data = read();
+      if (!data) return;
+      if (!dlg) build();
+      if (!dlg.showPopover) return;
       opener = from || document.activeElement;
       if (!isOpen()) dlg.showPopover();
-      return true;
+      opts.open(data);
+      focusFirst();
     }
-    close.addEventListener("click", function () { hide(true); });
-    if (opts.onResize && window.ResizeObserver) {
-      new ResizeObserver(function () { if (isOpen()) opts.onResize(); }).observe(opts.observeEl || body);
+    function close(refocus) {
+      if (!isOpen()) return;
+      dlg.hidePopover();
+      if (refocus !== false) focus(opener);
+      opener = null;
     }
-    return { dlg: dlg, head: head, body: body, sub: sub, isOpen: isOpen, show: show, hide: hide };
-  }
+    function refresh() {
+      if (!isOpen()) return;
+      var data = read();
+      if (data) opts.refresh(data);
+      else close();
+    }
 
-  // bindTriggers wires the shared open-trigger click, outside-click
-  // capture close, and Escape close listeners for a chart popover.
-  function bindTriggers(triggerSelector, getDlg, isOpen, openFn, hideFn) {
     document.addEventListener("click", function (ev) {
       if (!isOpen()) return;
-      if (ev.target && ev.target.closest && ev.target.closest(triggerSelector)) return;
+      if (ev.target && ev.target.closest && ev.target.closest(trigger)) return;
       // A tap outside only closes the window: it never also presses
       // what lies behind it (a missed close on a touch screen).
-      if (outside(getDlg(), ev)) {
-        hideFn(false);
+      if (outside(dlg, ev)) {
+        close(false);
         ev.preventDefault();
         ev.stopPropagation();
       }
     }, true);
     document.addEventListener("click", function (ev) {
-      var t = ev.target && ev.target.closest ? ev.target.closest(triggerSelector) : null;
+      var t = ev.target && ev.target.closest ? ev.target.closest(trigger) : null;
       if (!t) return;
       ev.preventDefault();
-      openFn(t);
+      open(t);
     });
     document.addEventListener("keydown", function (ev) {
-      if (ev.key === "Escape" && isOpen()) hideFn(true);
+      if (ev.key === "Escape") close(true);
     });
+    return { open: open, refresh: refresh, close: close, isOpen: isOpen };
   }
 
   // drawTimeAxis appends evenly spaced time ticks along the bottom of
@@ -174,17 +203,13 @@ var FitChart = (function () {
   }
 
   return {
-    SVGNS: SVGNS,
     el: el,
     svg: svg,
     fmt: fmt,
     secs: secs,
     niceStep: niceStep,
     timeStep: timeStep,
-    outside: outside,
-    readData: readData,
-    createPopover: createPopover,
-    bindTriggers: bindTriggers,
+    chart: chart,
     drawTimeAxis: drawTimeAxis,
     bindScrubber: bindScrubber
   };

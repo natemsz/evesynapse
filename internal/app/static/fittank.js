@@ -14,7 +14,7 @@ var FitTank = (function () {
   var C = window.FitChart;
   var el = C.el, svg = C.svg, secs = C.secs, niceStep = C.niceStep, timeStep = C.timeStep;
   var LAYERS = ["shield", "armor", "hull"];
-  var pop = null, dlg = null, body = null, picks = null, form = null, status = null, sum = null, readout = null, plot = null, rows = null;
+  var picks = null, form = null, status = null, sum = null, readout = null, plot = null, rows = null;
   var data = null, base = null, at = 0, src = null, seq = 0, timer = 0;
   // pick is what the visitor asked for: the damage's source and its
   // details, and the incoming damage (0: the default).
@@ -63,15 +63,7 @@ var FitTank = (function () {
     return l;
   }
 
-  function build() {
-    pop = C.createPopover({
-      className: "fit-range fit-tank",
-      titleId: "fit-tank-title",
-      title: "Tank under fire",
-      subtitle: "From full, under a steady stream of damage, with any repairs running on the capacitor"
-    });
-    dlg = pop.dlg;
-    body = pop.body;
+  function build(w) {
     picks = el("div", "fit-range-targets");
     picks.setAttribute("role", "group");
     picks.setAttribute("aria-label", "Incoming damage");
@@ -81,13 +73,13 @@ var FitTank = (function () {
     readout.setAttribute("aria-live", "polite");
     plot = el("div", "fit-range-plot");
     rows = el("table", "fit-range-table fit-tank-layers");
-    body.appendChild(picks);
-    body.appendChild(form);
-    body.appendChild(sum);
-    body.appendChild(readout);
-    body.appendChild(plot);
-    body.appendChild(rows);
-    if (window.ResizeObserver) new ResizeObserver(function () { if (isOpen()) draw(); }).observe(plot);
+    w.body.appendChild(picks);
+    w.body.appendChild(form);
+    w.body.appendChild(sum);
+    w.body.appendChild(readout);
+    w.body.appendChild(plot);
+    w.body.appendChild(rows);
+    w.onResize(plot, draw);
   }
 
   // The form is built once and only shown or hidden in parts, so a
@@ -147,34 +139,9 @@ var FitTank = (function () {
     });
   }
 
-  function isOpen() { return !!pop && pop.isOpen(); }
-  function hide(refocus) { if (pop) pop.hide(refocus); }
-  function read() { return C.readData("data-fit-tank"); }
   // asked is true when the visitor's pick differs from the stats
   // block's starting run, which then needs the server.
   function asked() { return !!src && (pick.source !== "omni" || pick.dps > 0); }
-
-  function open(from) {
-    base = read();
-    if (!base || !base.layers) return;
-    if (!dlg) build();
-    wire();
-    if (!asked()) data = base;
-    at = 0;
-    if (!pop.show(from)) return;
-    render();
-    if (asked()) fetchRun();
-    var first = picks.querySelector("[aria-pressed=true]");
-    if (first) try { first.focus({ preventScroll: true }); } catch (e) {}
-  }
-  function refresh() {
-    if (!isOpen()) return;
-    base = read();
-    if (!base || !base.layers) { hide(); return; }
-    if (asked()) { fetchRun(); return; }
-    data = base;
-    render();
-  }
 
   // fetchRun asks the server for the pick, when it needs one; a pick
   // still missing its ammunition or fit waits for it.
@@ -199,7 +166,7 @@ var FitTank = (function () {
     }).then(function (resp) {
       return resp.ok ? resp.json() : null;
     }).then(function (res) {
-      if (n !== seq || !isOpen()) return;
+      if (n !== seq || !win.isOpen()) return;
       if (!res || res.error || !res.layers) {
         data = null;
         render();
@@ -346,7 +313,7 @@ var FitTank = (function () {
   function draw() {
     plot.textContent = "";
     if (!data || !data.t || !data.t.length) { readout.textContent = ""; return; }
-    var W = Math.max(plot.clientWidth || body.clientWidth - 8, 260), H = W < 520 ? 210 : 270;
+    var W = Math.max(plot.clientWidth || plot.parentNode.clientWidth - 8, 260), H = W < 520 ? 210 : 270;
     var cap = data.cap && data.cap.length ? data.cap : null;
     var L = 48, R = cap ? 40 : 14, T = 12, B = 30;
     var n = data.t.length, end = data.end || 1;
@@ -426,8 +393,24 @@ var FitTank = (function () {
     place(Math.min(at, n - 1));
   }
 
-  C.bindTriggers("[data-fit-tank-open]", function () { return dlg; }, isOpen, open, hide);
+  var win = C.chart("tank", {
+    title: "Tank under fire",
+    subtitle: "From full, under a steady stream of damage, with any repairs running on the capacitor",
+    focus: ".fit-range-targets [aria-pressed=true]",
+    usable: function (d) { return !!d.layers; },
+    build: build,
+    open: function (d) {
+      base = d;
+      wire();
+      if (!asked()) data = base;
+      at = 0;
+      render();
+      if (asked()) fetchRun();
+    },
+    refresh: function (d) { base = d; fetchRun(); }
+  });
   // source is fit.js's hand-over: the fit payload and the search
   // boxes for charges and fits (fits only when signed in).
-  return { open: open, refresh: refresh, close: hide, source: function (s) { src = s; } };
+  win.source = function (s) { src = s; };
+  return win;
 })();

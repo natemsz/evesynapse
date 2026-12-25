@@ -13,7 +13,7 @@
 var FitRange = (function () {
   var C = window.FitChart;
   var el = C.el, svg = C.svg, fmt = C.fmt, niceStep = C.niceStep;
-  var pop = null, dlg = null, plot = null, readout = null, legend = null, table = null, picks = null;
+  var plot = null, readout = null, legend = null, table = null, picks = null;
   var data = null, target = "any", at = 0;
   // The custom target: its fields, the server's answer for them, the
   // fit payload source, and the request bookkeeping.
@@ -22,14 +22,7 @@ var FitRange = (function () {
 
   function km(v) { return (Math.round(v * 10) / 10).toLocaleString() + " km"; }
 
-  function build() {
-    pop = C.createPopover({
-      className: "fit-range",
-      titleId: "fit-range-title",
-      title: "Damage at range",
-      subtitle: "Expected damage per second by distance"
-    });
-    dlg = pop.dlg;
+  function build(w) {
     picks = el("div", "fit-range-targets");
     picks.setAttribute("role", "group");
     picks.setAttribute("aria-label", "Target");
@@ -42,37 +35,13 @@ var FitRange = (function () {
     details.appendChild(el("summary", null, "Table"));
     table = el("table", "fit-range-table");
     details.appendChild(table);
-    pop.body.appendChild(picks);
-    pop.body.appendChild(form);
-    pop.body.appendChild(readout);
-    pop.body.appendChild(plot);
-    pop.body.appendChild(legend);
-    pop.body.appendChild(details);
-    if (window.ResizeObserver) new ResizeObserver(function () { if (isOpen()) draw(); }).observe(plot);
-  }
-
-  function isOpen() { return !!pop && pop.isOpen(); }
-  function hide(refocus) { if (pop) pop.hide(refocus); }
-  function read() { return C.readData("data-fit-range"); }
-
-  function open(from) {
-    data = read();
-    if (!data) return;
-    if (!dlg) build();
-    if (!pop.show(from)) return;
-    render();
-    var first = picks.querySelector("[aria-pressed=true]");
-    if (first) try { first.focus({ preventScroll: true }); } catch (e) {}
-  }
-
-  // A fresh simulation: redraw from its data, or close when the
-  // fit no longer does any damage.
-  function refresh() {
-    if (!isOpen()) return;
-    data = read();
-    if (!data) { hide(); return; }
-    render();
-    if (target === "custom") fetchCustom();
+    w.body.appendChild(picks);
+    w.body.appendChild(form);
+    w.body.appendChild(readout);
+    w.body.appendChild(plot);
+    w.body.appendChild(legend);
+    w.body.appendChild(details);
+    w.onResize(plot, draw);
   }
 
   // ax is the distance axis in use: the custom answer carries its
@@ -225,7 +194,7 @@ var FitRange = (function () {
     }).then(function (resp) {
       return resp.ok ? resp.json() : null;
     }).then(function (res) {
-      if (seq !== customSeq || !isOpen() || target !== "custom") return;
+      if (seq !== customSeq || !win.isOpen() || target !== "custom") return;
       if (!res || !res.curves || !res.curves.custom) {
         status.textContent = "That target's damage couldn't be worked out. Change a figure to try again.";
         return;
@@ -417,6 +386,18 @@ var FitRange = (function () {
     });
   }
 
-  C.bindTriggers("[data-fit-range-open]", function () { return dlg; }, isOpen, open, hide);
-  return { open: open, refresh: refresh, close: hide, source: function (fn) { source = fn; } };
+  var win = C.chart("range", {
+    title: "Damage at range",
+    subtitle: "Expected damage per second by distance",
+    focus: ".fit-range-targets [aria-pressed=true]",
+    build: build,
+    open: function (d) { data = d; render(); },
+    refresh: function (d) {
+      data = d;
+      render();
+      if (target === "custom") fetchCustom();
+    }
+  });
+  win.source = function (fn) { source = fn; };
+  return win;
 })();

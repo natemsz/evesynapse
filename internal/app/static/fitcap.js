@@ -8,52 +8,16 @@
 var FitCap = (function () {
   var C = window.FitChart;
   var el = C.el, svg = C.svg, secs = C.secs, timeStep = C.timeStep;
-  var pop = null, dlg = null, body = null, data = null, at = 0, runKey = "";
+  var body = null, data = null, at = 0, runKey = "";
 
   function pct(v) { return (Math.round(v * 10) / 10).toLocaleString() + "%"; }
 
-  function build() {
-    pop = C.createPopover({
-      className: "fit-range fit-cap",
-      titleId: "fit-cap-title",
-      title: "Capacitor over time",
-      subtitle: "From full, every module cycling without a break",
-      onResize: render
-    });
-    dlg = pop.dlg;
-    body = pop.body;
-  }
-
-  function isOpen() { return !!pop && pop.isOpen(); }
-  function hide(refocus) { if (pop) pop.hide(refocus); }
-  function read() { return C.readData("data-fit-cap"); }
   // run is the run on show: the one picked, else the first (with the
   // boosters, when the fit has any).
   function run() {
     for (var i = 0; i < data.runs.length; i++) if (data.runs[i].key === runKey) return data.runs[i];
     return data.runs[0];
   }
-  function open(from) {
-    data = read();
-    if (!data || !data.runs || !data.runs.length) return;
-    if (!dlg) build();
-    runKey = data.runs[0].key;
-    at = data.t.length - 1;
-    if (!pop.show(from)) return;
-    render();
-    var first = body.querySelector(".fit-range-svg");
-    if (first) try { first.focus({ preventScroll: true }); } catch (e) {}
-  }
-  function refresh() {
-    if (!isOpen()) return;
-    data = read();
-    if (!data || !data.runs || !data.runs.length) { hide(); return; }
-    at = Math.min(at, data.t.length - 1);
-    render();
-  }
-
-
-
   function summary(r) {
     if (r.key === "recharge") {
       var i90 = -1;
@@ -140,6 +104,22 @@ var FitCap = (function () {
     place(Math.min(at, n - 1));
   }
 
-  C.bindTriggers("[data-fit-cap-open]", function () { return dlg; }, isOpen, open, hide);
-  return { open: open, refresh: refresh, close: hide };
+  return C.chart("cap", {
+    title: "Capacitor over time",
+    subtitle: "From full, every module cycling without a break",
+    focus: ".fit-range-svg",
+    usable: function (d) { return !!d.runs && d.runs.length > 0; },
+    build: function (win) { body = win.body; win.onResize(body, render); },
+    open: function (d) {
+      data = d;
+      runKey = data.runs[0].key;
+      at = data.t.length - 1;
+      render();
+    },
+    refresh: function (d) {
+      data = d;
+      at = Math.min(at, data.t.length - 1);
+      render();
+    }
+  });
 })();

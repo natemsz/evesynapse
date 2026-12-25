@@ -54,7 +54,7 @@
       {{if .Contests}}
       <div class="tw sov-tw" tabindex="0" role="region" aria-labelledby="sov-contests-h">
       <table id="sov-contests-t" class="sov-t" data-narrow="cards">
-        <thead><tr><th>System</th><th>Defender</th><th>ADM</th><th data-col="figure">Defender vs attackers</th><th data-col="figure">Fight</th><th data-col="figure">Timer</th></tr></thead>
+        <thead><tr><th>System</th><th>Defender</th><th>ADM</th><th>Defender vs attackers</th><th>Fight</th><th data-col="figure">Timer</th></tr></thead>
         <tbody>{{range .Contests}}{{template "sov-contest" .}}{{end}}</tbody>
         {{if .ContestsMore}}<tbody id="sov-contests-more" data-wmore>{{range .ContestsMore}}{{template "sov-contest" .}}{{end}}</tbody>{{end}}
       </table>
@@ -95,7 +95,7 @@
       {{if .Fights}}
       <div class="tw sov-tw" tabindex="0" role="region" aria-labelledby="sov-fights-h">
       <table id="sov-fights-t" class="sov-t">
-        <thead><tr><th>System</th><th>Defender</th><th>Held by now</th><th data-col="figure">Fight</th><th data-col="figure">Ended</th></tr></thead>
+        <thead><tr><th>System</th><th>Defender</th><th>Held by now</th><th>Fight</th><th data-col="figure">Ended</th></tr></thead>
         <tbody>{{range .Fights}}{{template "sov-ended" .}}{{end}}</tbody>
         {{if .FightsMore}}<tbody id="sov-fights-more" data-wmore>{{range .FightsMore}}{{template "sov-ended" .}}{{end}}</tbody>{{end}}
       </table>

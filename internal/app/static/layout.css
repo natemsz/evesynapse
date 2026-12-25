@@ -1220,7 +1220,8 @@ a.l-stat:hover { text-decoration: none; }
   font-weight: 600;
 }
 #main-content table.is-narrow > :is(tbody, tfoot) > tr:has(> td[data-col="figure"]) > td[data-col="title"],
-#main-content table.is-narrow > :is(tbody, tfoot) > tr:has(> td[data-col="figure"]):not(:has(> td[data-col="title"])) > td:first-child {
+#main-content table.is-narrow > :is(tbody, tfoot) > tr:has(> td[data-col="figure"]):not(:has(> td[data-col="title"])) > :is(td, th):first-child {
+  order: -1;
   grid-column: 1 / -2;
 }
 /* data-narrow="strip", for a few short facts: they run in one even
@@ -1461,11 +1462,10 @@ tbody tr[data-row-sel] { cursor: pointer; }
 }
 
 /* Ranked and data tables share one form on narrow widths: a plain
-   block with a line between rows, a name, then label and figure pairs
-   two across. Each table promotes its own key figure via
+   block with a line between rows, a name, then label and figure pairs,
+   two across on a phone and as many as fit on a wider page. Each table promotes its own key figure via
    [data-col="figure"] or order. */
 #main-content [data-narrow="cards"].is-narrow > tbody > tr:not([hidden]) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.45rem 1rem;
   padding: 0.8rem 0.7rem;
   border-bottom: 1px solid var(--hairline);

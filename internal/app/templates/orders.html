@@ -72,7 +72,7 @@
 {{else if .Orders.OpenRows}}
 <div class="tw">
 <table class="fo-table fo-open" data-narrow="cards">
-  <thead><tr><th data-col="title">Item</th><th>Side</th><th class="mt-num">Price</th><th data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th></tr></thead>
+  <thead><tr><th data-col="title">Item</th><th>Side</th><th class="mt-num" data-col="figure">Price</th><th data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th></tr></thead>
   <tbody>
   {{range .Orders.OpenRows}}
     <tr{{if .Beaten}} class="order-beaten" data-beaten="1"{{end}}>
@@ -104,7 +104,7 @@
 {{else if .Orders.HistoryRows}}
 <div class="tw">
 <table class="fo-table" data-narrow="cards">
-  <thead><tr><th data-col="title">Item</th><th>Side</th><th class="mt-num">Price</th><th data-col="extra">Trend, 30 days</th><th class="mt-num">Left</th><th>Location</th><th>State</th><th>Issued</th></tr></thead>
+  <thead><tr><th data-col="title">Item</th><th>Side</th><th class="mt-num" data-col="figure">Price</th><th data-col="extra">Trend, 30 days</th><th class="mt-num">Left</th><th>Location</th><th>State</th><th>Issued</th></tr></thead>
   <tbody>
   {{range .Orders.HistoryRows}}
     <tr>
@@ -132,7 +132,7 @@
   {{if .Orders.LifecycleRows}}
 <div class="tw">
 <table class="fo-table" data-narrow="cards">
-  <thead><tr><th data-col="title">Item</th><th>Location</th><th class="mt-num">Price</th><th>Filled</th><th>Time open</th><th>Outcome</th></tr></thead>
+  <thead><tr><th data-col="title">Item</th><th>Location</th><th class="mt-num" data-col="figure">Price</th><th>Filled</th><th>Time open</th><th>Outcome</th></tr></thead>
   <tbody>
   {{range .Orders.LifecycleRows}}
     <tr>

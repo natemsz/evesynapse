@@ -46,7 +46,7 @@
       <h3 class="fo-h">Sell orders</h3>
       {{if .Sells}}<div class="tw">
 <table class="fo-table co-otable" data-narrow="cards">
-  <thead><tr><th data-col="title">Item</th><th class="mt-num">Price</th><th data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
+  <thead><tr><th data-col="title">Item</th><th class="mt-num" data-col="figure">Price</th><th data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
   <tbody>
   {{range .SellRows}}
     <tr class="co-orow{{if .Bad}} order-beaten{{end}}" data-search="{{.Item}} {{.Location.Name}} {{.Region}} {{.IssuedBy}}">
@@ -69,7 +69,7 @@
       <h3 class="fo-h">Buy orders</h3>
       {{if .Buys}}<div class="tw">
 <table class="fo-table co-otable" data-narrow="cards">
-  <thead><tr><th data-col="title">Item</th><th class="mt-num">Price</th><th data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
+  <thead><tr><th data-col="title">Item</th><th class="mt-num" data-col="figure">Price</th><th data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th><th>Issued by</th></tr></thead>
   <tbody>
   {{range .BuyRows}}
     <tr class="co-orow{{if .Bad}} order-beaten{{end}}" data-search="{{.Item}} {{.Location.Name}} {{.Region}} {{.IssuedBy}}">

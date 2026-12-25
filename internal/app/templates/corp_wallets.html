@@ -80,7 +80,7 @@
         <input type="search" class="co-filter" data-table-filter="cw-jtable" data-row-class="cw-jrow" placeholder="Filter the journal" aria-label="Filter the journal">
         <div class="tw">
         <table id="cw-jtable" data-narrow="cards">
-          <thead><tr><th>Date</th><th>Type</th><th class="mt-num">Amount</th><th class="mt-num" data-col="extra">Balance</th><th>Description</th></tr></thead>
+          <thead><tr><th>Date</th><th>Type</th><th class="mt-num" data-col="figure">Amount</th><th class="mt-num" data-col="extra">Balance</th><th>Description</th></tr></thead>
           <tbody>
           {{range .Journal}}
             <tr class="cw-jrow" data-search="{{.Type}} {{.Desc}}"><td>{{.Date}}</td><td>{{.Type}}</td><td class="mt-num {{signClass .Amount}}">{{.Amount}} ISK</td><td class="mt-num">{{.Balance}} ISK</td><td>{{.Desc}}</td></tr>
@@ -99,7 +99,7 @@
         <input type="search" class="co-filter" data-table-filter="cw-ttable" data-row-class="cw-trow" placeholder="Filter transactions" aria-label="Filter transactions">
         <div class="tw">
         <table id="cw-ttable" data-narrow="cards">
-          <thead><tr><th>Date</th><th data-col="title">Item</th><th class="mt-num">Qty</th><th class="mt-num" data-col="extra">Unit price</th><th class="mt-num">Total</th><th>Side</th><th>Counterparty</th></tr></thead>
+          <thead><tr><th>Date</th><th data-col="title">Item</th><th class="mt-num">Qty</th><th class="mt-num" data-col="extra">Unit price</th><th class="mt-num" data-col="figure">Total</th><th>Side</th><th>Counterparty</th></tr></thead>
           <tbody>
           {{range .Txns}}
             <tr class="cw-trow" data-search="{{.Item}} {{.With}}"><td>{{.Date}}</td><td>{{itemLink .TypeID .Item}}</td><td class="mt-num">{{.Qty}}</td><td class="mt-num">{{.Unit}} ISK</td><td class="mt-num">{{.Total}} ISK</td><td><span class="co-side co-side-{{.Side}}">{{.Side}}</span></td><td>{{if .ClientIsChar}}{{charLink $.ViewerChars .ClientID .With}}{{else if .ClientIsCorp}}{{corpLink .ClientID .With}}{{else}}{{.With}}{{end}}</td></tr>

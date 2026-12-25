@@ -62,6 +62,8 @@
    track, a gap where they meet, each end labelled --- */
 .sov-score { display: flex; flex-direction: column; gap: 0.25rem; min-inline-size: 11rem; }
 .sov-score-v { display: flex; justify-content: space-between; gap: var(--space-2); white-space: nowrap; }
+/* In a card the score runs the full width, under the other facts. */
+#main-content .sov-t.is-narrow > tbody > tr > td:has(> .sov-score) { order: 1; grid-column: 1 / -1; }
 .sov-def { color: var(--sov-def); }
 .sov-att { color: var(--sov-att); }
 .sov-bar {

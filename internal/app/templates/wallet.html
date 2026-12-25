@@ -91,7 +91,7 @@
 </div>
 <div class="tw">
 <table data-narrow="cards">
-  <thead><tr><th>Date</th><th>Type</th><th>Amount</th><th data-col="extra">Balance</th><th>Parties</th><th>Description</th></tr></thead>
+  <thead><tr><th>Date</th><th>Type</th><th data-col="figure">Amount</th><th data-col="extra">Balance</th><th>Parties</th><th>Description</th></tr></thead>
   <tbody>
   {{range .JournalRows}}
     <tr><td>{{.Date}}</td><td>{{.Type}}</td><td class="{{signClass .Amount}}">{{.Amount}} ISK</td><td>{{.Balance}} ISK</td><td>{{if .ShowParties}}{{if eq .FromKind "character"}}{{charLink $.ViewerChars .FromID .FromName}}{{else if eq .FromKind "corporation"}}{{corpLink .FromID .FromName}}{{else if eq .FromKind "alliance"}}{{allianceLink .FromID .FromName}}{{else}}{{.FromName}}{{end}} → {{if eq .ToKind "character"}}{{charLink $.ViewerChars .ToID .ToName}}{{else if eq .ToKind "corporation"}}{{corpLink .ToID .ToName}}{{else if eq .ToKind "alliance"}}{{allianceLink .ToID .ToName}}{{else}}{{.ToName}}{{end}}{{end}}</td><td>{{.Desc}}</td></tr>
@@ -124,7 +124,7 @@
 </div>
 <div class="tw">
 <table data-narrow="cards">
-  <thead><tr><th>Date</th><th data-col="title">Item</th><th>Qty</th><th>Unit price</th><th>Total</th><th>Side</th><th data-col="extra">Location</th><th>Counterparty</th></tr></thead>
+  <thead><tr><th>Date</th><th data-col="title">Item</th><th>Qty</th><th>Unit price</th><th data-col="figure">Total</th><th>Side</th><th data-col="extra">Location</th><th>Counterparty</th></tr></thead>
   <tbody>
   {{range .TxnRows}}
     <tr class="wl-trow{{if .On}} on{{end}}"><td><a class="wl-open" href="{{.Href}}" data-l-step="in" title="Show this trade">{{.Date}}</a></td><td>{{itemLink .TypeID .Item}}</td><td>{{.Qty}}</td><td>{{.Unit}} ISK</td><td>{{.Total}} ISK</td><td>{{.Side}}</td><td>{{placeLink .Loc}}</td><td>{{if .ClientIsChar}}{{charLink $.ViewerChars .ClientID .With}}{{else if .ClientIsCorp}}{{corpLink .ClientID .With}}{{else}}{{.With}}{{end}}</td></tr>

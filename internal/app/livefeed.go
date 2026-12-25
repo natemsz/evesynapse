@@ -16,24 +16,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/logging"
 )
-
-// maxLiveFeedSubscribers caps concurrent SSE connections per hub.
-// Past the cap a new stream is refused with 503, never queued.
-const maxLiveFeedSubscribers = 200
-
-// liveFeedChanCap bounds how many unpublished events one subscriber
-// may lag behind. A subscriber that falls further behind drops
-// events; its page still renders, it just misses a live row.
-const liveFeedChanCap = 32
 
 // liveFeedHeartbeat is how often the stream writes a comment line
 // so an idle connection stays open through proxies and a dead one
@@ -44,50 +35,12 @@ const liveFeedHeartbeat = 30 * time.Second
 // reconnects after a dropped stream.
 const liveFeedRetry = 5 * time.Second
 
-// maxLiveFeedPerIP is a generous per-IP cap on concurrent SSE streams
-// per hub so one host cannot exhaust all global subscriber slots.
-const maxLiveFeedPerIP = 20
-
-// Each hub owns its slots and holds its existing mutex while changing
-// both the subscriber set and these counts. Only release a registered sub.
-type liveSlots struct {
-	total int
-	byIP  map[string]int
-}
-
-func (s *liveSlots) acquire(ip string, limit int) bool {
-	if s.total >= limit || (ip != "" && s.byIP[ip] >= maxLiveFeedPerIP) {
-		return false
-	}
-	s.total++
-	if ip != "" {
-		if s.byIP == nil {
-			s.byIP = make(map[string]int)
-		}
-		s.byIP[ip]++
-	}
-	return true
-}
-
-func (s *liveSlots) release(ip string) {
-	s.total--
-	if ip == "" {
-		return
-	}
-	s.byIP[ip]--
-	if s.byIP[ip] == 0 {
-		delete(s.byIP, ip)
-	}
-}
-
 // maxMarketBookWorkers bounds concurrent publishMarketBook goroutines.
 const maxMarketBookWorkers = 8
 
-// killLiveSub is one kill-stream subscriber: its channel and the
-// scope it asked for. An empty kind streams every public kill.
-type killLiveSub struct {
-	ch   chan []byte
-	ip   string
+// killWatch is what a kill stream shows: a scope and its narrowings. An
+// empty kind takes every public kill.
+type killWatch struct {
 	kind string // "", "system", "region", "ship", "character", "corporation", "alliance"
 	id   int64
 	big  bool
@@ -99,51 +52,23 @@ type killLiveSub struct {
 	minValue float64
 }
 
-// killLiveHub is the kill feed's fan-out: one publish per new kill,
-// fanned out to the subscribers whose scope matches, never blocking.
+// takes reports whether kill k belongs on the stream, its value aside.
+func (w killWatch) takes(k db.Kill) bool {
+	return killMatchesScope(k, w.kind, w.id, false, w.solo) && w.filter.matches(k)
+}
+
+// waitsForPrice is a stream that hears of a kill once it is valued.
+func (w killWatch) waitsForPrice() bool { return w.big || w.minValue > 0 }
+
+// killLiveHub is the kill feed's fan-out.
 type killLiveHub struct {
-	mu    sync.Mutex
-	subs  map[*killLiveSub]struct{}
-	slots liveSlots
+	liveHub[killWatch]
 	// statsDirty holds the entity boards with an open stream whose
 	// stored stats a kill fold changed since the last stats event;
 	// lastStats is the last global stats frame sent, so an unchanged
 	// headline is not sent again.
 	statsDirty map[killEntityRef]bool
 	lastStats  []byte
-}
-
-func (h *killLiveHub) count() int {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return len(h.subs)
-}
-
-func (h *killLiveHub) subscribeFrom(ip, kind string, id int64, big, solo bool, filter *killStreamFilter) (*killLiveSub, bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if !h.slots.acquire(ip, maxLiveFeedSubscribers) {
-		return nil, false
-	}
-	if h.subs == nil {
-		h.subs = make(map[*killLiveSub]struct{})
-	}
-	sub := &killLiveSub{ch: make(chan []byte, liveFeedChanCap), ip: ip, kind: kind, id: id, big: big, solo: solo, filter: filter}
-	if filter != nil {
-		sub.minValue = filter.f.minValue()
-	}
-	h.subs[sub] = struct{}{}
-	return sub, true
-}
-
-func (h *killLiveHub) unsubscribe(sub *killLiveSub) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if _, ok := h.subs[sub]; !ok {
-		return
-	}
-	delete(h.subs, sub)
-	h.slots.release(sub.ip)
 }
 
 // killMatchesScope reports whether kill k belongs on a stream scoped
@@ -209,25 +134,12 @@ func (h *killLiveHub) publishKill(row killRow, k db.Kill) {
 		logging.Errorf("live feed: marshal kill %d: %v", row.ID, err)
 		return
 	}
-	h.mu.Lock()
-	subs := make([]*killLiveSub, 0, len(h.subs))
-	for sub := range h.subs {
-		subs = append(subs, sub)
-	}
-	h.mu.Unlock()
 	frame := sseFrame("kill", payload)
-	for _, sub := range subs {
-		if sub.big || sub.minValue > 0 {
-			continue
+	h.each(func(sub *liveSub[killWatch]) {
+		if !sub.watch.waitsForPrice() && sub.watch.takes(k) {
+			sub.send(frame)
 		}
-		if !killMatchesScope(k, sub.kind, sub.id, false, sub.solo) || !sub.filter.matches(k) {
-			continue
-		}
-		select {
-		case sub.ch <- frame:
-		default:
-		}
-	}
+	})
 }
 
 // publishKillPriced runs when a kill's appraisal lands. Subscribers
@@ -241,12 +153,6 @@ func (h *killLiveHub) publishKillPriced(row killRow, k db.Kill, value string, bi
 	if err != nil {
 		return
 	}
-	h.mu.Lock()
-	subs := make([]*killLiveSub, 0, len(h.subs))
-	for sub := range h.subs {
-		subs = append(subs, sub)
-	}
-	h.mu.Unlock()
 	priceFrame := sseFrame("kill-price", pricePayload)
 	var killFrame []byte
 	valued := k.ValueOurs.Valid && k.ValueOurs.Float64 > 0
@@ -258,34 +164,20 @@ func (h *killLiveHub) publishKillPriced(row killRow, k db.Kill, value string, bi
 			killFrame = sseFrame("kill", killPayload)
 		}
 	}
-	for _, sub := range subs {
-		// Sov fight streams take every price: a row they never
-		// showed ignores it.
-		if sub.kind == "fights" || sub.kind == "fight" {
-			select {
-			case sub.ch <- priceFrame:
-			default:
-			}
-			continue
+	h.each(func(sub *liveSub[killWatch]) {
+		w := sub.watch
+		switch {
+		case w.kind == "fights" || w.kind == "fight":
+			// Sov fight streams take every price: a row they never
+			// showed ignores it.
+			sub.send(priceFrame)
+		case !w.takes(k):
+		case !w.waitsForPrice():
+			sub.send(priceFrame)
+		case killFrame != nil && (!w.big || big) && k.ValueOurs.Float64 >= w.minValue:
+			sub.send(killFrame)
 		}
-		if sub.big || sub.minValue > 0 {
-			if killFrame != nil && (!sub.big || big) && k.ValueOurs.Float64 >= sub.minValue &&
-				killMatchesScope(k, sub.kind, sub.id, sub.big, sub.solo) && sub.filter.matches(k) {
-				select {
-				case sub.ch <- killFrame:
-				default:
-				}
-			}
-			continue
-		}
-		if !killMatchesScope(k, sub.kind, sub.id, false, sub.solo) || !sub.filter.matches(k) {
-			continue
-		}
-		select {
-		case sub.ch <- priceFrame:
-		default:
-		}
-	}
+	})
 }
 
 // killFightLiveEvent is the payload of a fight-kill event: a kill
@@ -310,33 +202,17 @@ func (h *killLiveHub) publishFightKill(row killRow, refs []sovFightKillRef) {
 	if err != nil {
 		return
 	}
-	h.mu.Lock()
-	subs := make([]*killLiveSub, 0, len(h.subs))
-	for sub := range h.subs {
-		if sub.kind == "fights" || sub.kind == "fight" {
-			subs = append(subs, sub)
-		}
-	}
-	h.mu.Unlock()
 	fightFrame, killFrame := sseFrame("fight-kill", fightPayload), sseFrame("kill", killPayload)
-	for _, sub := range subs {
-		frame := fightFrame
-		if sub.kind == "fight" {
-			frame = nil
-			for _, r := range refs {
-				if r.Campaign == sub.id {
-					frame = killFrame
-				}
-			}
-			if frame == nil {
-				continue
+	h.each(func(sub *liveSub[killWatch]) {
+		switch sub.watch.kind {
+		case "fights":
+			sub.send(fightFrame)
+		case "fight":
+			if slices.ContainsFunc(refs, func(r sovFightKillRef) bool { return r.Campaign == sub.watch.id }) {
+				sub.send(killFrame)
 			}
 		}
-		select {
-		case sub.ch <- frame:
-		default:
-		}
-	}
+	})
 }
 
 // noteEntityStats marks an entity's board for a stats event when a
@@ -346,8 +222,8 @@ func (h *killLiveHub) publishFightKill(row killRow, refs []sovFightKillRef) {
 func (h *killLiveHub) noteEntityStats(kind string, id int64) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for sub := range h.subs {
-		if sub.kind == kind && sub.id == id {
+	for watch := range h.subs {
+		if watch.kind == kind && watch.id == id {
 			if h.statsDirty == nil {
 				h.statsDirty = make(map[killEntityRef]bool)
 			}
@@ -362,8 +238,8 @@ func (h *killLiveHub) noteEntityStats(kind string, id int64) {
 func (h *killLiveHub) statsTargets() (global bool, entities []killEntityRef) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for sub := range h.subs {
-		if !killStatsEntity(sub.kind) {
+	for watch := range h.subs {
+		if !killStatsEntity(watch.kind) {
 			global = true
 			break
 		}
@@ -384,38 +260,24 @@ func (h *killLiveHub) statsTargets() (global bool, entities []killEntityRef) {
 // hull (bandOnly: the band, without New Eden's rail). A global
 // frame equal to the last one sent is skipped.
 func (h *killLiveHub) publishStats(e killEntityRef, frame, bandOnly []byte) {
-	h.mu.Lock()
 	if e.kind == "" {
-		if bytes.Equal(frame, h.lastStats) {
-			h.mu.Unlock()
+		h.mu.Lock()
+		same := bytes.Equal(frame, h.lastStats)
+		h.lastStats = frame
+		h.mu.Unlock()
+		if same {
 			return
 		}
-		h.lastStats = frame
 	}
-	type send struct {
-		sub   *killLiveSub
-		frame []byte
-	}
-	var sends []send
-	for sub := range h.subs {
+	h.each(func(sub *liveSub[killWatch]) {
+		w := sub.watch
 		switch {
-		case e.kind == "" && sub.kind == "":
-			sends = append(sends, send{sub, frame})
-		case e.kind == "" && !killStatsEntity(sub.kind):
-			if bandOnly != nil {
-				sends = append(sends, send{sub, bandOnly})
-			}
-		case e.kind != "" && sub.kind == e.kind && sub.id == e.id:
-			sends = append(sends, send{sub, frame})
+		case w.kind == e.kind && w.id == e.id:
+			sub.send(frame)
+		case e.kind == "" && bandOnly != nil && !killStatsEntity(w.kind):
+			sub.send(bandOnly)
 		}
-	}
-	h.mu.Unlock()
-	for _, s := range sends {
-		select {
-		case s.sub.ch <- s.frame:
-		default:
-		}
-	}
+	})
 }
 
 // killStatsLiveEvent is the payload of a stats event: the board's
@@ -483,93 +345,15 @@ type marketLiveKey struct {
 	typeID   int64
 }
 
-// marketLiveSub is one market-stream subscriber.
-type marketLiveSub struct {
-	ch  chan []byte
-	ip  string
-	key marketLiveKey
-}
-
-// marketLiveHub is the stat-pack fan-out, indexed by (region, type)
-// so a region refresh only wakes the subscribers watching one of its
-// types.
+// marketLiveHub is the stat-pack fan-out, with the order books waiting
+// to be rendered for it.
 type marketLiveHub struct {
-	mu           sync.Mutex
-	byKey        map[marketLiveKey]map[*marketLiveSub]struct{}
-	slots        liveSlots
+	liveHub[marketLiveKey]
 	bookPending  map[marketLiveKey]bool
 	bookInFlight map[marketLiveKey]bool
 	bookWorkers  int
 }
 
-func (h *marketLiveHub) subscribeFrom(ip string, regionID, typeID int64) (*marketLiveSub, bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if !h.slots.acquire(ip, maxLiveFeedSubscribers) {
-		return nil, false
-	}
-	if h.byKey == nil {
-		h.byKey = make(map[marketLiveKey]map[*marketLiveSub]struct{})
-	}
-	key := marketLiveKey{regionID: regionID, typeID: typeID}
-	sub := &marketLiveSub{ch: make(chan []byte, liveFeedChanCap), ip: ip, key: key}
-	if h.byKey[key] == nil {
-		h.byKey[key] = make(map[*marketLiveSub]struct{})
-	}
-	h.byKey[key][sub] = struct{}{}
-	return sub, true
-}
-
-func (h *marketLiveHub) unsubscribe(sub *marketLiveSub) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	subs, ok := h.byKey[sub.key]
-	if !ok {
-		return
-	}
-	if _, present := subs[sub]; !present {
-		return
-	}
-	delete(subs, sub)
-	if len(subs) == 0 {
-		delete(h.byKey, sub.key)
-	}
-	h.slots.release(sub.ip)
-}
-
-// hasSubscriber reports whether any stream is watching this
-// (region, type), so a region refresh only formats events someone
-// is waiting for.
-func (h *marketLiveHub) hasSubscriber(regionID, typeID int64) bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return len(h.byKey[marketLiveKey{regionID: regionID, typeID: typeID}]) > 0
-}
-
-// publish sends one stat-pack update to the subscribers watching
-// this (region, type). A full channel drops the event instead of
-// blocking the refresh.
-func (h *marketLiveHub) publish(regionID, typeID int64, payload []byte) {
-	h.mu.Lock()
-	subs := make([]*marketLiveSub, 0, len(h.byKey[marketLiveKey{regionID: regionID, typeID: typeID}]))
-	for sub := range h.byKey[marketLiveKey{regionID: regionID, typeID: typeID}] {
-		subs = append(subs, sub)
-	}
-	h.mu.Unlock()
-	for _, sub := range subs {
-		select {
-		case sub.ch <- payload:
-		default:
-		}
-	}
-}
-
-// serveSSE writes a stream of pre-framed events to w until the
-// client disconnects or a write fails. Each event is already a
-// complete SSE frame (an "event:" line plus its "data:" lines and
-// the blank line); the loop only frames the heartbeat comments.
-// Compression is off for the stream: a compressor would buffer a
-// trickle that must arrive as it is written.
 // refuseStreamNavigation turns away a stream address opened as a page
 // (typed into the address bar or followed as a link): the browser would
 // print the raw events and never finish loading. A page's EventSource
@@ -584,10 +368,13 @@ func refuseStreamNavigation(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
+// serveSSE writes a stream of pre-framed events to w until the
+// client disconnects or a write fails. Each event is already a
+// complete SSE frame (an "event:" line plus its "data:" lines and
+// the blank line); the loop only frames the heartbeat comments.
+// Compression is off for the stream: a compressor would buffer a
+// trickle that must arrive as it is written.
 func serveSSE(w http.ResponseWriter, r *http.Request, ch <-chan []byte) {
-	if refuseStreamNavigation(w, r) {
-		return
-	}
 	if _, ok := w.(http.Flusher); !ok {
 		http.Error(w, "Streaming is not supported here.", http.StatusInternalServerError)
 		return
@@ -655,17 +442,12 @@ func (app *Application) handleKillStream(w http.ResponseWriter, r *http.Request)
 	if r.URL.Query().Get("fights") == "1" {
 		kind, id, big, solo, f = "fights", 0, false, false, killFilter{}
 	}
-	var filter *killStreamFilter
+	watch := killWatch{kind: kind, id: id, big: big, solo: solo}
 	if f.filtering() {
-		filter = &killStreamFilter{f: f, kind: kind, id: id, sde: app.killSDE(r.Context())}
+		watch.filter = &killStreamFilter{f: f, kind: kind, id: id, sde: app.killSDE(r.Context())}
+		watch.minValue = f.minValue()
 	}
-	sub, ok := app.killLive.subscribeFrom(clientAddr(r), kind, id, big, solo, filter)
-	if !ok {
-		http.Error(w, "Too many live feeds are open right now. Try again shortly.", http.StatusServiceUnavailable)
-		return
-	}
-	defer app.killLive.unsubscribe(sub)
-	serveSSE(w, r, sub.ch)
+	app.killLive.serve(w, r, maxLiveFeedSubscribers, watch, nil)
 }
 
 // handleMarketStream is GET /market/stream: one type's stat-pack
@@ -689,85 +471,15 @@ func (app *Application) handleMarketStream(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "A type is required.", http.StatusBadRequest)
 		return
 	}
-	sub, ok := app.marketLive.subscribeFrom(clientAddr(r), regionID, typeID)
-	if !ok {
-		http.Error(w, "Too many live feeds are open right now. Try again shortly.", http.StatusServiceUnavailable)
-		return
-	}
-	defer app.marketLive.unsubscribe(sub)
-	serveSSE(w, r, sub.ch)
+	app.marketLive.serve(w, r, maxLiveFeedSubscribers, marketLiveKey{regionID: regionID, typeID: typeID}, nil)
 }
 
-// heatLiveSub is one Sector HMAP stream subscriber: its channel and
-// the hub region it watches.
-type heatLiveSub struct {
-	ch       chan []byte
-	ip       string
-	regionID int64
-}
-
-// heatLiveHub fans a hub sweep's "tiles rewritten" signal out to the
-// Sector HMAP pages open on that region. The event carries only the
-// region and the sweep time: the page fetches its own render again,
-// so the tiles have one render path.
-type heatLiveHub struct {
-	mu    sync.Mutex
-	subs  map[*heatLiveSub]struct{}
-	slots liveSlots
-}
-
-func (h *heatLiveHub) subscribeFrom(ip string, regionID int64) (*heatLiveSub, bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if !h.slots.acquire(ip, maxLiveFeedSubscribers) {
-		return nil, false
-	}
-	if h.subs == nil {
-		h.subs = make(map[*heatLiveSub]struct{})
-	}
-	sub := &heatLiveSub{ch: make(chan []byte, liveFeedChanCap), ip: ip, regionID: regionID}
-	h.subs[sub] = struct{}{}
-	return sub, true
-}
-
-func (h *heatLiveHub) unsubscribe(sub *heatLiveSub) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if _, ok := h.subs[sub]; !ok {
-		return
-	}
-	delete(h.subs, sub)
-	h.slots.release(sub.ip)
-}
-
-// publish sends one sweep event to the streams on regionID. A full
-// channel drops the event instead of blocking the sweep.
-func (h *heatLiveHub) publish(regionID int64, at time.Time) {
-	h.mu.Lock()
-	var subs []*heatLiveSub
-	for sub := range h.subs {
-		if sub.regionID == regionID {
-			subs = append(subs, sub)
-		}
-	}
-	h.mu.Unlock()
-	if len(subs) == 0 {
-		return
-	}
-	payload, err := json.Marshal(struct {
-		RegionID int64  `json:"region"`
-		At       string `json:"at"`
-	}{regionID, at.UTC().Format(time.RFC3339)})
-	if err != nil {
-		return
-	}
-	frame := []byte("event: sweep\ndata: " + string(payload) + "\n\n")
-	for _, sub := range subs {
-		select {
-		case sub.ch <- frame:
-		default:
-		}
-	}
+// publishHeatSweep tells the Sector HMAP pages open on a region that a
+// sweep rewrote its tiles. The event carries only the region and the
+// time: the page fetches its own render again, so the tiles have one
+// render path.
+func (app *Application) publishHeatSweep(regionID int64, at time.Time) {
+	app.heatLive.send(regionID, sseFrame("sweep", fmt.Appendf(nil, `{"region":%d,"at":%q}`, regionID, at.UTC().Format(time.RFC3339))))
 }
 
 // handleHeatStream is GET /market/stream/heat: a hub region's Sector
@@ -779,13 +491,7 @@ func (app *Application) handleHeatStream(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "A region is required.", http.StatusBadRequest)
 		return
 	}
-	sub, ok := app.heatLive.subscribeFrom(clientAddr(r), regionID)
-	if !ok {
-		http.Error(w, "Too many live feeds are open right now. Try again shortly.", http.StatusServiceUnavailable)
-		return
-	}
-	defer app.heatLive.unsubscribe(sub)
-	serveSSE(w, r, sub.ch)
+	app.heatLive.serve(w, r, maxLiveFeedSubscribers, regionID, nil)
 }
 
 // publishMarketStatRow fans one refreshed stat row out to the streams
@@ -799,7 +505,7 @@ func (app *Application) publishMarketStatRow(row db.MarketRegionStat) {
 	h := &app.marketLive
 	key := marketLiveKey{regionID: row.RegionID, typeID: row.TypeID}
 	h.mu.Lock()
-	if len(h.byKey[key]) == 0 {
+	if len(h.subs[key]) == 0 {
 		h.mu.Unlock()
 		return
 	}
@@ -886,7 +592,8 @@ const marketBookTimeout = 10 * time.Second
 // stored book and stats, never ESI) and runs only when a subscriber
 // waits, so the cost is bounded by the open streams.
 func (app *Application) publishMarketBook(regionID, typeID int64) {
-	if !app.marketLive.hasSubscriber(regionID, typeID) {
+	key := marketLiveKey{regionID: regionID, typeID: typeID}
+	if !app.marketLive.watched(key) {
 		return
 	}
 	parent := app.workerCtx
@@ -959,77 +666,21 @@ func (app *Application) publishMarketBook(regionID, typeID int64) {
 		logging.Errorf("live feed: marshal book for type %d: %v", typeID, err)
 		return
 	}
-	app.marketLive.publish(regionID, typeID, sseFrame("book", payload))
+	app.marketLive.send(key, sseFrame("book", payload))
 }
 
 // broadcastHub is a named feed's fan-out (module.LiveFeed): every
-// subscriber gets every event, bounded like the kill and market
-// hubs.
-type broadcastHub struct {
-	mu   sync.Mutex
-	subs map[chan []byte]struct{}
-}
+// stream gets every event.
+type broadcastHub struct{ liveHub[struct{}] }
 
-func (h *broadcastHub) subscribe() (chan []byte, bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if len(h.subs) >= maxLiveFeedSubscribers {
-		return nil, false
-	}
-	if h.subs == nil {
-		h.subs = make(map[chan []byte]struct{})
-	}
-	ch := make(chan []byte, liveFeedChanCap)
-	h.subs[ch] = struct{}{}
-	return ch, true
-}
-
-func (h *broadcastHub) unsubscribe(ch chan []byte) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	delete(h.subs, ch)
-}
-
-// Subscribers is how many streams are open on the feed.
-func (h *broadcastHub) Subscribers() int {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return len(h.subs)
-}
-
-// Publish sends one event to every open stream; a full channel drops
-// the event instead of blocking the publisher.
+// Publish sends one event to every open stream.
 func (h *broadcastHub) Publish(event string, payload []byte) {
-	frame := sseFrame(event, payload)
-	h.mu.Lock()
-	subs := make([]chan []byte, 0, len(h.subs))
-	for ch := range h.subs {
-		subs = append(subs, ch)
-	}
-	h.mu.Unlock()
-	for _, ch := range subs {
-		select {
-		case ch <- frame:
-		default:
-		}
-	}
+	h.send(struct{}{}, sseFrame(event, payload))
 }
 
 // Serve holds one stream open until the browser leaves.
 func (h *broadcastHub) Serve(w http.ResponseWriter, r *http.Request, onOpen func()) {
-	if refuseStreamNavigation(w, r) {
-		return
-	}
-	ch, ok := h.subscribe()
-	if !ok {
-		http.Error(w, "Too many live feeds are open right now. Try again shortly.", http.StatusServiceUnavailable)
-		return
-	}
-	defer h.unsubscribe(ch)
-	if onOpen != nil {
-		onOpen()
-	}
-	serveSSE(w, r, ch)
+	h.serve(w, r, maxLiveFeedSubscribers, struct{}{}, onOpen)
 }
 
 // LiveFeed returns the named broadcast feed, creating it on first

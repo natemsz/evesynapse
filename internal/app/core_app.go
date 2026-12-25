@@ -97,7 +97,7 @@ type Application struct {
 	marketLive marketLiveHub
 	// heatLive tells open Sector HMAP pages (/market/stream/heat) that
 	// a hub sweep rewrote their region's tiles (livefeed.go).
-	heatLive heatLiveHub
+	heatLive liveHub[int64]
 	// fleetLive tells open Composition tabs that their fleet's stored
 	// read changed (fleet_live.go).
 	fleetLive fleetLiveHub

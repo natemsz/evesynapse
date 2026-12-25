@@ -554,7 +554,7 @@ func (app *Application) afterRegionStore(ctx context.Context, regionID int64, re
 func (app *Application) publishWatchedStatRows(ctx context.Context, regionID int64, changed []int64) {
 	var watched []int64
 	for _, typeID := range changed {
-		if app.marketLive.hasSubscriber(regionID, typeID) {
+		if app.marketLive.watched(marketLiveKey{regionID: regionID, typeID: typeID}) {
 			watched = append(watched, typeID)
 		}
 	}

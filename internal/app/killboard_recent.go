@@ -92,7 +92,7 @@ func (app *Application) noteRecentKill(ctx context.Context, k db.Kill) {
 	// Only a kill that made the ring is recent enough to stream: a
 	// late arrival older than the ring's tail is not news. Names are
 	// resolved only when a stream is open.
-	if inserted && app.killLive.count() > 0 {
+	if inserted && app.killLive.Subscribers() > 0 {
 		app.killLive.publishKill(app.newKillNames(ctx).row(k), k)
 	}
 }
@@ -122,7 +122,7 @@ func (app *Application) noteRecentKillPrice(ctx context.Context, killmailID int6
 		}
 	}
 	r.mu.Unlock()
-	if found && app.killLive.count() > 0 {
+	if found && app.killLive.Subscribers() > 0 {
 		app.killLive.publishKillPriced(app.newKillNames(ctx).row(priced), priced, iskCompact(valueOurs), valueOurs >= killBigValue)
 	}
 }

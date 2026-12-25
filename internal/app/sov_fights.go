@@ -159,7 +159,7 @@ func (app *Application) fileSovFightKill(ctx context.Context, k db.Kill, attacke
 		}
 		refs = append(refs, sovFightKillRef{Campaign: f.CampaignID, Side: side})
 	}
-	if len(refs) > 0 && app.killLive.count() > 0 {
+	if len(refs) > 0 && app.killLive.Subscribers() > 0 {
 		app.killLive.publishFightKill(app.newKillNames(ctx).row(k), refs)
 	}
 }

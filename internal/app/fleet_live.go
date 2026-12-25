@@ -11,7 +11,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -544,78 +543,34 @@ func (app *Application) saveFleetRead(ctx context.Context, op db.Op, comp *fleet
 // page only moves its as-of time. Fleets with no open page cost nothing.
 // ---------------------------------------------------------------------------
 
-type fleetLiveSub struct {
-	ch   chan []byte
-	ip   string
-	opID int64
-}
-
 type fleetLiveHub struct {
-	mu    sync.Mutex
-	subs  map[*fleetLiveSub]struct{}
-	slots liveSlots
+	liveHub[int64]
 	// last is the revision each fleet's streams were last told of.
 	last map[int64]int64
 }
 
-func (h *fleetLiveHub) subscribeFrom(ip string, opID int64) (*fleetLiveSub, bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if !h.slots.acquire(ip, fleetLiveMaxSubs) {
-		return nil, false
-	}
-	if h.subs == nil {
-		h.subs = make(map[*fleetLiveSub]struct{})
-	}
-	sub := &fleetLiveSub{ch: make(chan []byte, liveFeedChanCap), ip: ip, opID: opID}
-	h.subs[sub] = struct{}{}
-	return sub, true
-}
-
-func (h *fleetLiveHub) unsubscribe(sub *fleetLiveSub) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if _, ok := h.subs[sub]; !ok {
-		return
-	}
-	delete(h.subs, sub)
-	h.slots.release(sub.ip)
-}
-
 // publish tells a fleet's open pages about a stored read: a "fleet"
-// event when its revision moved, else a "read" event with its time. A
-// full channel drops the event instead of blocking the worker.
+// event when its revision moved, else a "read" event with its time.
 func (h *fleetLiveHub) publish(opID, rev int64, at time.Time) {
 	h.mu.Lock()
-	if h.last == nil {
-		h.last = make(map[int64]int64)
-	}
-	changed := h.last[opID] != rev
-	h.last[opID] = rev
-	var subs []*fleetLiveSub
-	for sub := range h.subs {
-		if sub.opID == opID {
-			subs = append(subs, sub)
-		}
-	}
-	if len(subs) == 0 {
+	watched, changed := len(h.subs[opID]) > 0, h.last[opID] != rev
+	switch {
+	case !watched:
 		delete(h.last, opID) // a page that opens later fetches on its own
+	case h.last == nil:
+		h.last = map[int64]int64{opID: rev}
+	default:
+		h.last[opID] = rev
 	}
 	h.mu.Unlock()
-	if len(subs) == 0 {
+	if !watched {
 		return
 	}
-	event, payload := "read", fmt.Sprintf(`{"at":%q}`, at.UTC().Format(time.RFC3339))
 	if changed {
-		event, payload = "fleet", fmt.Sprintf(`{"rev":%d}`, rev)
+		h.send(opID, sseFrame("fleet", fmt.Appendf(nil, `{"rev":%d}`, rev)))
+		return
 	}
-	frame := sseFrame(event, []byte(payload))
-	for _, sub := range subs {
-		select {
-		case sub.ch <- frame:
-		default:
-		}
-	}
+	h.send(opID, sseFrame("read", fmt.Appendf(nil, `{"at":%q}`, at.UTC().Format(time.RFC3339))))
 }
 
 // handleFleetStream is GET /fleets/{id}/composition/stream: the fleet's
@@ -625,13 +580,7 @@ func (app *Application) handleFleetStream(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	sub, ok := app.fleetLive.subscribeFrom(clientAddr(r), op.ID)
-	if !ok {
-		http.Error(w, "Too many live feeds are open right now. Try again shortly.", http.StatusServiceUnavailable)
-		return
-	}
-	defer app.fleetLive.unsubscribe(sub)
-	serveSSE(w, r, sub.ch)
+	app.fleetLive.serve(w, r, fleetLiveMaxSubs, op.ID, nil)
 }
 
 // ---------------------------------------------------------------------------

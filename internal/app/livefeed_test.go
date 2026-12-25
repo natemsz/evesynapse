@@ -27,11 +27,11 @@ func TestLiveFeedHubPinsNonBlockingPublishAndScope(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	all, ok := app.killLive.subscribe("", 0, false, false, nil)
+	all, ok := app.killLive.subscribe("", maxLiveFeedSubscribers, killWatch{})
 	if !ok {
 		t.Fatal("unscoped subscribe refused")
 	}
-	other, ok := app.killLive.subscribe("system", 30000144, false, false, nil)
+	other, ok := app.killLive.subscribe("", maxLiveFeedSubscribers, killWatch{kind: "system", id: 30000144})
 	if !ok {
 		t.Fatal("scoped subscribe refused")
 	}
@@ -63,7 +63,7 @@ func TestLiveFeedHubPinsNonBlockingPublishAndScope(t *testing.T) {
 	// fill its channel, then ingest again and require the ingest
 	// to finish. The kill is dropped for that subscriber, not
 	// queued behind it.
-	slow, ok := app.killLive.subscribe("", 0, false, false, nil)
+	slow, ok := app.killLive.subscribe("", maxLiveFeedSubscribers, killWatch{})
 	if !ok {
 		t.Fatal("slow subscribe refused")
 	}
@@ -91,7 +91,7 @@ func TestLiveFeedHubPinsNonBlockingPublishAndScope(t *testing.T) {
 	// at insert time: the value is unknown until the appraisal
 	// lands, so the insert publishes nothing to it and the pricing
 	// publishes the whole kill.
-	bigSub, ok := app.killLive.subscribe("", 0, true, false, nil)
+	bigSub, ok := app.killLive.subscribe("", maxLiveFeedSubscribers, killWatch{big: true})
 	if !ok {
 		t.Fatal("big subscribe refused")
 	}
@@ -120,7 +120,7 @@ func TestLiveFeedHubPinsNonBlockingPublishAndScope(t *testing.T) {
 	app.killLive.unsubscribe(other)
 	app.killLive.unsubscribe(slow)
 	app.killLive.unsubscribe(bigSub)
-	if n := app.killLive.count(); n != 0 {
+	if n := app.killLive.Subscribers(); n != 0 {
 		t.Errorf("hub holds %d subscribers after unsubscribe, want 0", n)
 	}
 }

@@ -10,90 +10,27 @@ import (
 )
 
 func TestLiveFeedPerIPCap(t *testing.T) {
-	t.Run("killLiveHub", func(t *testing.T) {
-		var h killLiveHub
-		var subs []*killLiveSub
-		for i := range maxLiveFeedPerIP {
-			sub, ok := h.subscribeFrom("203.0.113.10", "", 0, false, false, nil)
-			if !ok {
-				t.Fatalf("subscribeFrom #%d failed, want ok", i+1)
-			}
-			subs = append(subs, sub)
+	var h liveHub[int]
+	open := func(ip string) *liveSub[int] {
+		sub, _ := h.subscribe(ip, maxLiveFeedSubscribers, 1)
+		return sub
+	}
+	first := open("203.0.113.10")
+	for range maxLiveFeedPerIP - 1 {
+		if open("203.0.113.10") == nil {
+			t.Fatal("refused a stream within the address's cap")
 		}
-		if _, ok := h.subscribeFrom("203.0.113.10", "", 0, false, false, nil); ok {
-			t.Fatalf("expected %dth stream from same IP to be rejected", maxLiveFeedPerIP+1)
-		}
-		// Another IP is still allowed.
-		other, ok := h.subscribeFrom("203.0.113.11", "", 0, false, false, nil)
-		if !ok {
-			t.Fatal("expected stream from different IP to succeed")
-		}
-		h.unsubscribe(other)
-		// Releasing one slot frees capacity for the first IP.
-		h.unsubscribe(subs[0])
-		if sub, ok := h.subscribeFrom("203.0.113.10", "", 0, false, false, nil); !ok {
-			t.Fatal("expected stream after unsubscribe to succeed")
-		} else {
-			h.unsubscribe(sub)
-		}
-		for _, s := range subs[1:] {
-			h.unsubscribe(s)
-		}
-	})
-
-	t.Run("marketLiveHub", func(t *testing.T) {
-		var h marketLiveHub
-		var subs []*marketLiveSub
-		for i := range maxLiveFeedPerIP {
-			sub, ok := h.subscribeFrom("203.0.113.20", 10000002, 34)
-			if !ok {
-				t.Fatalf("market subscribeFrom #%d failed", i+1)
-			}
-			subs = append(subs, sub)
-		}
-		if _, ok := h.subscribeFrom("203.0.113.20", 10000002, 34); ok {
-			t.Fatal("expected market per-IP cap to reject extra stream")
-		}
-		for _, s := range subs {
-			h.unsubscribe(s)
-		}
-	})
-
-	t.Run("heatLiveHub", func(t *testing.T) {
-		var h heatLiveHub
-		var subs []*heatLiveSub
-		for i := range maxLiveFeedPerIP {
-			sub, ok := h.subscribeFrom("203.0.113.30", 10000002)
-			if !ok {
-				t.Fatalf("heat subscribeFrom #%d failed", i+1)
-			}
-			subs = append(subs, sub)
-		}
-		if _, ok := h.subscribeFrom("203.0.113.30", 10000002); ok {
-			t.Fatal("expected heat per-IP cap to reject extra stream")
-		}
-		for _, s := range subs {
-			h.unsubscribe(s)
-		}
-	})
-
-	t.Run("fleetLiveHub", func(t *testing.T) {
-		var h fleetLiveHub
-		var subs []*fleetLiveSub
-		for i := range maxLiveFeedPerIP {
-			sub, ok := h.subscribeFrom("203.0.113.40", 42)
-			if !ok {
-				t.Fatalf("fleet subscribeFrom #%d failed", i+1)
-			}
-			subs = append(subs, sub)
-		}
-		if _, ok := h.subscribeFrom("203.0.113.40", 42); ok {
-			t.Fatal("expected fleet per-IP cap to reject extra stream")
-		}
-		for _, s := range subs {
-			h.unsubscribe(s)
-		}
-	})
+	}
+	if open("203.0.113.10") != nil {
+		t.Fatalf("stream %d from one address was let in", maxLiveFeedPerIP+1)
+	}
+	if open("203.0.113.11") == nil {
+		t.Fatal("another address was refused")
+	}
+	h.unsubscribe(first)
+	if open("203.0.113.10") == nil {
+		t.Fatal("a closed stream did not free its place")
+	}
 }
 
 func TestAnonThrottleMapCapAndPeek(t *testing.T) {

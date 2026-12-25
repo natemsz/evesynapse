@@ -1287,7 +1287,7 @@ func (app *Application) storeRegionBook(ctx context.Context, regionID int64, nb,
 	app.noteRegionVerified(regionID, now)
 	res.sweptAt = now
 	if heatWritten {
-		app.heatLive.publish(regionID, now)
+		app.publishHeatSweep(regionID, now)
 	}
 	if !moversAt.IsZero() {
 		app.noteMoversBuilt(regionID, moversAt)

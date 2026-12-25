@@ -100,7 +100,3 @@ func (app *Application) refreshCycle(ctx context.Context) {
 		app.refreshMainCycle(ctx)
 	}
 }
-
-func (h *killLiveHub) subscribe(kind string, id int64, big, solo bool, filter *killStreamFilter) (*killLiveSub, bool) {
-	return h.subscribeFrom("", kind, id, big, solo, filter)
-}

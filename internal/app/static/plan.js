@@ -306,10 +306,19 @@ function research(n) {
   return "ME " + n.me + "%" + (n.meSrc === n.teSrc ? "" : from) + " · TE " + n.te + "% (" + researchFrom[n.teSrc] + ")";
 }
 
+// What building a part costs, in its two shares. The product's are the
+// plan's own, priced from the order book like the buy list, so they add
+// up to the landed cost; a part's use each item's best price.
+function costOf(n) {
+  var t = n.path === "0" ? currentTotals() : { materials: n.materials, fees: n.buildCost - n.materials };
+  return { materials: iskC(t.materials), fees: n.jobKnown ? iskC(t.fees) : "unknown" };
+}
+
 function nodeTitle(n) {
   var parts = [n.name];
   if (n.build && n.short > 0) {
-    parts.push("build " + iskC(n.materials) + " + " + iskC(n.buildCost - n.materials) + " fees");
+    var cost = costOf(n);
+    parts.push("build " + cost.materials + " + " + cost.fees + " fees");
     parts.push(runsOf(n) + " · " + dur(n.timeSec));
     parts.push(n.reaction ? "reaction formula" : research(n));
     if (n.deltaOn) parts.push(n.delta >= 0 ? "building saves " + iskC(n.delta) : "buying saves " + iskC(-n.delta));
@@ -652,9 +661,9 @@ function renderInspector(t) {
   }
   var rows = [];
   if (n.build && n.short > 0) {
-    var ifBuilt = buying ? " if built" : "";
-    rows.push(["Materials" + ifBuilt, iskC(n.materials)]);
-    rows.push(["Job fees" + ifBuilt, n.jobKnown ? iskC(n.buildCost - n.materials) : "unknown"]);
+    var ifBuilt = buying ? " if built" : "", cost = costOf(n);
+    rows.push(["Materials" + ifBuilt, cost.materials]);
+    rows.push(["Job fees" + ifBuilt, cost.fees]);
     rows.push(["Duration", dur(n.timeSec)]);
     if (n.reaction) rows.push(["Formula", "Reaction: runs in the plan's refinery, no ME or TE"]);
     else rows.push(["Blueprint", research(n)]);

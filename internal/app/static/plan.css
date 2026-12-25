@@ -248,7 +248,7 @@
 .plan-node small, .plan-cols small { color: var(--muted); font-size: var(--fs-xs); }
 
 /* Sticky inspector card beside the tree (bottom sheet on phones). */
-.plan-insp {
+.plan-insp:not(.as-sheet) {
   position: sticky;
   top: calc(var(--l-top) + 0.6rem);
   min-width: 0;
@@ -259,7 +259,6 @@
 }
 .plan-treecols:has(> .as-sheet) { grid-template-columns: minmax(0, 1fr); }
 .as-sheet #plan-inspector > h4:first-child { display: none; }
-.plan-insp.as-sheet { padding: 0; background: none; border: 0; }
 #plan-inspector h4, #plan-hubsplit h4 { margin: 0 0 var(--space-2); }
 #plan-inspector > p { margin: 0 0 var(--space-2); }
 .plan-pick { display: flex; gap: 0.3rem; margin-bottom: var(--space-2); }

@@ -62,11 +62,16 @@ SELECT user_id, facility, region_id, in_basis, out_basis, haul_isk_m3, rx_level,
        max_job, stages, min_split, sub_running, sub_hangar, updated_at
 FROM user_reaction_prefs
 WHERE user_id = $1;
+-- The demo account is everyone's, so no visitor's choices are kept there.
 -- name: UpsertUserReactionPrefs :exec
 INSERT INTO user_reaction_prefs (
     user_id, facility, region_id, in_basis, out_basis, haul_isk_m3, rx_level,
     max_job, stages, min_split, sub_running, sub_hangar, updated_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now())
+)
+SELECT u.id, sqlc.arg(facility)::text, sqlc.arg(region_id)::bigint, sqlc.arg(in_basis)::text, sqlc.arg(out_basis)::text,
+    sqlc.arg(haul_isk_m3)::float8, sqlc.arg(rx_level)::integer, sqlc.arg(max_job)::text, sqlc.arg(stages)::text,
+    sqlc.arg(min_split)::text, sqlc.arg(sub_running)::boolean, sqlc.arg(sub_hangar)::boolean, now()
+FROM users u WHERE u.id = sqlc.arg(user_id) AND u.is_demo = 0
 ON CONFLICT (user_id) DO UPDATE SET
     facility    = EXCLUDED.facility,
     region_id   = EXCLUDED.region_id,
@@ -80,6 +85,16 @@ ON CONFLICT (user_id) DO UPDATE SET
     sub_running = EXCLUDED.sub_running,
     sub_hangar  = EXCLUDED.sub_hangar,
     updated_at  = now();
+
+-- The one choice the Build Planner shares with the reaction tool: whether
+-- a plan takes what the characters own off what it needs.
+-- name: SetSubtractsHangarStock :exec
+INSERT INTO user_reaction_prefs (user_id, sub_hangar)
+SELECT u.id, sqlc.arg(sub_hangar)::boolean FROM users u
+WHERE u.id = sqlc.arg(user_id) AND u.is_demo = 0
+ON CONFLICT (user_id) DO UPDATE SET
+    sub_hangar = EXCLUDED.sub_hangar,
+    updated_at = now();
 -- name: UpsertCorpStructureRig :exec
 INSERT INTO corp_structure_rigs (structure_id, corp_id, me_rig, te_rig, rigs_known, updated_at)
 VALUES ($1, $2, $3, $4, $5, now())

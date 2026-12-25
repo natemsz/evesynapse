@@ -314,6 +314,27 @@ func (q *Queries) ListUserIndustryFacilities(ctx context.Context, userID int64) 
 	return items, nil
 }
 
+const setSubtractsHangarStock = `-- name: SetSubtractsHangarStock :exec
+INSERT INTO user_reaction_prefs (user_id, sub_hangar)
+SELECT u.id, $1::boolean FROM users u
+WHERE u.id = $2 AND u.is_demo = 0
+ON CONFLICT (user_id) DO UPDATE SET
+    sub_hangar = EXCLUDED.sub_hangar,
+    updated_at = now()
+`
+
+type SetSubtractsHangarStockParams struct {
+	SubHangar bool  `json:"sub_hangar"`
+	UserID    int64 `json:"user_id"`
+}
+
+// The one choice the Build Planner shares with the reaction tool: whether
+// a plan takes what the characters own off what it needs.
+func (q *Queries) SetSubtractsHangarStock(ctx context.Context, arg SetSubtractsHangarStockParams) error {
+	_, err := q.db.Exec(ctx, setSubtractsHangarStock, arg.SubHangar, arg.UserID)
+	return err
+}
+
 const updateUserIndustryFacility = `-- name: UpdateUserIndustryFacility :exec
 UPDATE user_industry_facilities
 SET name = $3, structure_id = $4, system_id = $5, hull_type_id = $6, activity = $7, me_rig = $8, te_rig = $9,
@@ -388,7 +409,11 @@ const upsertUserReactionPrefs = `-- name: UpsertUserReactionPrefs :exec
 INSERT INTO user_reaction_prefs (
     user_id, facility, region_id, in_basis, out_basis, haul_isk_m3, rx_level,
     max_job, stages, min_split, sub_running, sub_hangar, updated_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now())
+)
+SELECT u.id, $1::text, $2::bigint, $3::text, $4::text,
+    $5::float8, $6::integer, $7::text, $8::text,
+    $9::text, $10::boolean, $11::boolean, now()
+FROM users u WHERE u.id = $12 AND u.is_demo = 0
 ON CONFLICT (user_id) DO UPDATE SET
     facility    = EXCLUDED.facility,
     region_id   = EXCLUDED.region_id,
@@ -405,7 +430,6 @@ ON CONFLICT (user_id) DO UPDATE SET
 `
 
 type UpsertUserReactionPrefsParams struct {
-	UserID     int64   `json:"user_id"`
 	Facility   string  `json:"facility"`
 	RegionID   int64   `json:"region_id"`
 	InBasis    string  `json:"in_basis"`
@@ -417,11 +441,12 @@ type UpsertUserReactionPrefsParams struct {
 	MinSplit   string  `json:"min_split"`
 	SubRunning bool    `json:"sub_running"`
 	SubHangar  bool    `json:"sub_hangar"`
+	UserID     int64   `json:"user_id"`
 }
 
+// The demo account is everyone's, so no visitor's choices are kept there.
 func (q *Queries) UpsertUserReactionPrefs(ctx context.Context, arg UpsertUserReactionPrefsParams) error {
 	_, err := q.db.Exec(ctx, upsertUserReactionPrefs,
-		arg.UserID,
 		arg.Facility,
 		arg.RegionID,
 		arg.InBasis,
@@ -433,6 +458,7 @@ func (q *Queries) UpsertUserReactionPrefs(ctx context.Context, arg UpsertUserRea
 		arg.MinSplit,
 		arg.SubRunning,
 		arg.SubHangar,
+		arg.UserID,
 	)
 	return err
 }

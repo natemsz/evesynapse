@@ -93,6 +93,7 @@
        a listed control of this form wherever the dialog sits, so
        its value submits and its buttons still submit the form. */}}
   <input type="hidden" name="product" value="{{.ProductTypeID}}">
+  <input type="hidden" name="save" value="1">
   <div class="modal-backdrop" id="plan-settings-modal" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="plan-settings-title">
       <div class="modal-head"><h2 id="plan-settings-title">Plan settings</h2><button type="button" class="modal-close" id="plan-settings-close" aria-label="Close">×</button></div>
@@ -122,6 +123,10 @@
         <label class="plan-setcell"><span>Alpha clone</span><select name="alpha" form="plan-form">
           <option value=""{{if not .AlphaClone}} selected{{end}}>No (Omega)</option>
           <option value="1"{{if .AlphaClone}} selected{{end}}>Yes (+0.25% job tax)</option>
+        </select></label>
+        <label class="plan-setcell"><span>Your assets</span><select name="hangar" form="plan-form">
+          <option value="1"{{if .CountAssets}} selected{{end}}>Use what I own</option>
+          <option value="0"{{if not .CountAssets}} selected{{end}}>Don't count them</option>
         </select></label>
         <label class="plan-setcell"><span>Slots</span><input type="number" name="slots" form="plan-form" value="{{.Meta.Slots}}" data-own="{{.Meta.OwnSlots}}" min="1" max="20"></label>
         <label class="plan-setcell"><span>Reaction products</span><select name="react" form="plan-form">

@@ -1000,12 +1000,16 @@ function onRecalc(ev) {
     b.disabled = true;
     b.textContent = "Recalculating…";
   });
+  // save=1 keeps the assets choice for the account. It is said once and
+  // left out of the address, so a shared link never changes a reader's.
+  var asked = window.location.pathname + "?" + sp.toString();
+  sp.delete("save");
   var url = window.location.pathname + "?" + sp.toString();
   var cur = "tree";
   section.querySelectorAll("[data-plan-tab]").forEach(function (b) {
     if (b.getAttribute("aria-selected") === "true") cur = b.getAttribute("data-plan-tab");
   });
-  fetch(url, { headers: { Accept: "text/html" } }).then(function (r) {
+  fetch(asked, { headers: { Accept: "text/html" } }).then(function (r) {
     if (!r.ok) throw new Error("recalc unavailable");
     return r.text();
   }).then(function (html) {

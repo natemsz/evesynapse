@@ -95,6 +95,7 @@ type planView struct {
 	Runs            int64
 	ProducedLine    string // "1,200 units (12 runs × 100 per run)"
 	StockNote       string // "Requirements are netted against everything your characters hold."
+	CountAssets     bool   // what the characters own is taken off what the plan needs
 	MaxRunNote      string // blueprint max production limit, "" when unknown
 	Skills          []string
 	Rows            []planRowView
@@ -449,6 +450,25 @@ func (app *planner) servePlannerCSV(w http.ResponseWriter, plan *planView) {
 	app.deps.ServeCSV(w, "build-plan", header, rows)
 }
 
+// countsAssets is whether a plan takes what the characters own off what
+// it needs: the request's own choice, else the one the account made last.
+// The Reactions Planner's "Subtract hangar stock" is the same choice,
+// kept once for both.
+func (app *planner) countsAssets(ctx context.Context, q url.Values) bool {
+	userID := app.deps.UserID(ctx)
+	if !q.Has("hangar") {
+		pref, err := app.queries.GetUserReactionPrefs(ctx, userID)
+		return err != nil || pref.SubHangar
+	}
+	count := q.Get("hangar") != "0"
+	if userID > 0 && q.Get("save") == "1" {
+		if err := app.queries.SetSubtractsHangarStock(ctx, db.SetSubtractsHangarStockParams{UserID: userID, SubHangar: count}); err != nil {
+			logging.Errorf("planner: remember the assets choice of user %d: %v", userID, err)
+		}
+	}
+	return count
+}
+
 // buildPlanView runs the engine for one product pick and shapes
 // the result for the template. notice is a user-safe dead-end.
 func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID int64) (*planView, string) {
@@ -498,6 +518,11 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	}
 	scoped := app.plannerInputsForChars(ctx, inputChars)
 	owned, stock := scoped.Owned, scoped.Stock
+	// Owned blueprints set the ME and TE either way.
+	countAssets := app.countsAssets(ctx, q)
+	if !countAssets {
+		stock = nil
+	}
 	// One expansion per plan. The price source is settled before
 	// it: a region needs only the type IDs of the blueprint
 	// closure, which the warm above already holds. Every figure
@@ -604,7 +629,10 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 			view.Skills = append(view.Skills, fmt.Sprintf("%s %s", nameOf(s.TypeID), esi.RomanLevel(int(s.Level))))
 		}
 	}
-	if scope.active() {
+	view.CountAssets = countAssets
+	if !countAssets {
+		view.StockNote = "Your assets are not counted: everything in this plan is built or bought."
+	} else if scope.active() {
 		view.StockNote = scopeStockNote(scope, scoped)
 	} else if len(stock) > 0 {
 		view.StockNote = "Requirements are net of everything your linked characters currently hold."

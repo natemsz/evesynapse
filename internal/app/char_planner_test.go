@@ -570,6 +570,16 @@ func TestPlannerStructureBonuses(t *testing.T) {
 	if qty != 5 {
 		t.Fatalf("station tritanium qty = %d, want 5", qty)
 	}
+	// Leaving the reader's assets out buys all 20. Only a saved choice
+	// holds for the next plan.
+	for _, c := range []struct {
+		query string
+		want  int64
+	}{{"&hangar=0", 20}, {"", 5}, {"&hangar=0&save=1", 20}, {"", 20}, {"&hangar=1&save=1", 5}, {"", 5}} {
+		if _, qty := shoppingQty("/planner/?product=1001&runs=1&format=json" + c.query); qty != c.want {
+			t.Errorf("tritanium to buy with %q = %d, want %d", c.query, qty, c.want)
+		}
+	}
 	// Raitaru + T1 rigs: widget ceil(10 × 0.9702) = 10, component
 	// ceil(5×2×0.92 × 0.9702) = 9 → 19 needed, 4 to buy; the job
 	// also lands cheaper and faster than the station plan.

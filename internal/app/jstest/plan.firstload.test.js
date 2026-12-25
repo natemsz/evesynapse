@@ -150,7 +150,7 @@ const rendered = {
   "plan-gantt": "plan-gbar",
   "plan-buylist": "plan-copy",
   "plan-fall": "plan-frow",
-  "plan-inspector": "Node inspector"
+  "plan-inspector": "insp-head"
 };
 
 test("capital-scale plan renders every view on first load", async function () {

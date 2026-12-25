@@ -80,15 +80,6 @@
 .plan-verdict.buy { color: var(--plan-buy); }
 .plan-toolbar-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-left: auto; }
 .plan-tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding-left: var(--space-3); border-left: 1px solid var(--hairline); }
-.plan-expand { display: inline-flex; align-items: center; gap: 0.3rem; }
-.plan-tools [data-sheet-open][hidden] { display: none; }
-.plan-pick .chip[data-active="1"] {
-  background: color-mix(in srgb, var(--accent) 24%, var(--panel));
-  border-color: var(--accent);
-  color: var(--text-bright);
-  font-weight: var(--fw-display);
-}
-.plan-pick .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .plan-glyph { width: 1.3rem; height: 1.3rem; vertical-align: -0.25rem; }
 .plan-glyph-sm { width: 0.95rem; height: 0.95rem; vertical-align: -0.15rem; }
@@ -159,8 +150,6 @@
 .plan-node-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) 0.45rem; align-items: baseline; min-width: 0; }
 .plan-node-top strong { color: var(--text-bright); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plan-fold { margin-left: 0.25rem; padding: 0 0.35rem; font-size: var(--fs-2xs); }
-.plan-treecols { display: grid; grid-template-columns: minmax(0, 1fr) 19.5rem; gap: var(--space-3); align-items: start; }
-.plan-treetools { display: flex; gap: 0.4rem; margin-bottom: 0.5rem; }
 #plan-map .plan-kids { margin-left: 1.1rem; }
 
 /* The decision map: stage columns by depth, Final assembly on the
@@ -247,21 +236,10 @@
 .plan-fill.plan-risk { background: var(--plan-risk); }
 .plan-node small, .plan-cols small { color: var(--muted); font-size: var(--fs-xs); }
 
-/* Sticky inspector card beside the tree (bottom sheet on phones). */
-.plan-insp:not(.as-sheet) {
-  position: sticky;
-  top: calc(var(--l-top) + 0.6rem);
-  min-width: 0;
-  padding: var(--space-3);
-  background: var(--surface-inset);
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-md);
-}
-.plan-treecols:has(> .as-sheet) { grid-template-columns: minmax(0, 1fr); }
-.as-sheet #plan-inspector > h4:first-child { display: none; }
-#plan-inspector h4, #plan-hubsplit h4 { margin: 0 0 var(--space-2); }
-#plan-inspector > p { margin: 0 0 var(--space-2); }
-.plan-pick { display: flex; gap: 0.3rem; margin-bottom: var(--space-2); }
+#plan-hubsplit h4 { margin: 0 0 var(--space-2); }
+.plan-insp .insp-head small { display: block; color: var(--muted); }
+.plan-pick { margin-top: var(--space-3); }
+.plan-details { margin-left: auto; padding: 0 0.35rem; font-size: var(--fs-2xs); }
 
 /* Buy list, hub split, timeline and cost flow. */
 .plan-buytable th.num, .plan-buytable td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -290,10 +268,6 @@
 }
 @container page (max-width: 46rem) {
   .plan-tools { padding-left: 0; border-left: 0; }
-}
-@container page (max-width: 36rem) {
-  .plan-treecols { grid-template-columns: minmax(0, 1fr); }
-  .plan-insp { position: static; }
 }
 
 /* --- narrow pages ---------------------------------------------------

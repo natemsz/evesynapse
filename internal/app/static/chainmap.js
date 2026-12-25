@@ -125,8 +125,13 @@
     }
     container.classList.add("cmap-wired");
 
-    var w = Math.max(1, Math.round(container.scrollWidth || mr.width));
-    var h = Math.max(1, Math.round(container.scrollHeight || mr.height));
+    // As large as the stages, never as the container scrolls: that size
+    // includes the last drawing, and the map could not get narrower.
+    var w = container.clientWidth || 1, h = container.clientHeight || 1;
+    stageRects.forEach(function (r) {
+      w = Math.max(w, Math.floor(r.right - mr.left + sx));
+      h = Math.max(h, Math.floor(r.bottom - mr.top + sy));
+    });
 
     var nodes = Array.prototype.slice.call(container.querySelectorAll(nodeSel));
     var byID = {};

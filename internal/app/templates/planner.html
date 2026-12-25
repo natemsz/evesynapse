@@ -188,12 +188,23 @@
         <button type="button" data-plan-preset="full" aria-pressed="false">Full build</button>
         <button type="button" data-plan-preset="buycomp" aria-pressed="false">Buy components</button>
       </div>
-      <div class="plan-tools"><button type="button" class="btn btn-quiet" data-sheet-open="plan-insp-sheet" hidden>Inspector</button><span class="plan-expand"><button type="button" class="btn btn-quiet" data-plan-expand-all>Expand all</button><button type="button" class="btn btn-quiet" data-plan-collapse-all>Collapse all</button></span></div>
+      <div class="plan-tools"><button type="button" class="btn btn-quiet" data-plan-expand-all>Expand all</button><button type="button" class="btn btn-quiet" data-plan-collapse-all>Collapse all</button></div>
     </div>
   </div>
   <div id="plan-tab-tree" role="tabpanel">
-    <div class="plan-treecols"><div id="plan-map">{{if .ChainMap}}{{template "chain-map" .ChainMap}}{{else}}<p><small>Loading the decision map…</small></p>{{end}}</div><aside class="plan-insp" id="plan-insp-sheet" data-narrow="sheet" data-sheet-title="Node inspector"><div id="plan-inspector" aria-live="polite"></div></aside></div>
-    <p class="field-hint plan-nodehint">Double-click to expand/collapse a node</p>
+    <div class="l-console plan-console" data-depth="1">
+      <div class="l-panes l-panes--bare">
+        <div class="l-pane l-pane--main">
+          <div id="plan-map">{{if .ChainMap}}{{template "chain-map" .ChainMap}}{{else}}<p><small>Loading the decision map…</small></p>{{end}}</div>
+          <p class="field-hint plan-nodehint">Double-click to expand/collapse a node</p>
+        </div>
+        <aside class="l-pane l-pane--insp insp plan-insp" aria-label="Selected part">
+          <div class="l-pane-bar"><a class="l-back" href="#plan-map" data-plan-insp-close>Build tree</a><a class="l-close" href="#plan-map" data-plan-insp-close aria-label="Close the part">&#10005;</a></div>
+          <div id="plan-inspector" aria-live="polite"></div>
+        </aside>
+        <a class="l-scrim" href="#plan-map" data-plan-insp-close aria-label="Close the part" tabindex="-1"></a>
+      </div>
+    </div>
   </div>
   <div id="plan-tab-time" role="tabpanel" hidden>
     <p class="plan-split"><small>{{if .Meta.Split}}Long jobs are split over all slots. Each job needs its own blueprint.{{else}}Every part runs as one job in one slot.{{end}}</small>

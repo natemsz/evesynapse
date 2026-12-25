@@ -401,6 +401,9 @@ function nodeCard(n, elapsed, maxCost, parentPath) {
   } else if (n.short > 0 && n.known) {
     meta = "<small>" + buyOf(n) + "</small>";
   }
+  // In the columns a pick opens the part's branch, so the picked card
+  // carries the button that opens and closes its inspector.
+  if (n.path === selected && !listMode()) meta += '<button type="button" class="plan-details" data-plan-details aria-expanded="' + inspectorOpen() + '">Details</button>';
   // Origin line: where an unbuildable node comes from, or a direct link
   // into the Reaction Planner for reaction nodes.
   var origin = "";
@@ -588,6 +591,12 @@ function wireMap(host) {
       renderMap(currentTotals());
     });
   });
+  host.querySelectorAll("[data-plan-details]").forEach(function (btn) {
+    btn.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      showInspector(!inspectorOpen());
+    });
+  });
   host.querySelectorAll("[data-plan-toggle]").forEach(function (btn) {
     btn.addEventListener("click", function (ev) {
       ev.stopPropagation();
@@ -609,7 +618,7 @@ function wireMap(host) {
       selected = el.getAttribute("data-path");
       renderMap(currentTotals());
       renderInspector(currentTotals());
-      openInspectorSheet();
+      if (listMode()) showInspector(true);
     }
     el.addEventListener("click", pick);
     el.addEventListener("dblclick", function (ev) {
@@ -640,13 +649,31 @@ function wireMap(host) {
 }
 
 // --- inspector ---
-// On a phone the inspector is a bottom sheet (the shell's phone
-// sheets): a pick opens it where the reader is, instead of updating
-// a pane far below the tree. Off the phone band its trigger stays
-// hidden and the inspector sits beside or under the tree.
-function openInspectorSheet() {
-  var trigger = document.querySelector ? document.querySelector('[data-sheet-open="plan-insp-sheet"]') : null;
-  if (trigger && !trigger.hidden && trigger.click) trigger.click();
+// The console's own (layout.css): a column beside the tree where both
+// fit, a drawer over it where they do not, and on a phone a screen of its
+// own, which starts at its top and gives the reader's place back.
+var treeScroll = 0;
+function planConsole() { return section.querySelector(".plan-console"); }
+function inspectorOpen() {
+  var con = planConsole();
+  return !!con && con.getAttribute("data-depth") === "2";
+}
+function showInspector(open) {
+  var con = planConsole();
+  // How many panes show side by side: one is the phone's form.
+  var panes = parseInt(window.getComputedStyle(con.querySelector(".l-panes")).getPropertyValue("--l-mode"), 10);
+  if (open) treeScroll = window.scrollY;
+  con.setAttribute("data-depth", open ? "2" : "1");
+  if (panes === 1) {
+    if (open) con.scrollIntoView();
+    else window.scrollTo(0, treeScroll);
+  }
+  var btn = con.querySelector("[data-plan-details]");
+  if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+  // Beside the tree the reader stays where they are.
+  if (panes === 3) return;
+  var to = con.querySelector(open ? (panes === 1 ? ".l-back" : ".l-close") : ".plan-sel");
+  if (to) to.focus({ preventScroll: true });
 }
 
 function renderInspector(t) {
@@ -654,13 +681,12 @@ function renderInspector(t) {
   if (!host) return;
   var n = findNode(selected) || tree();
   var buying = decide(n) === "buy";
-  var html = "<h4>Node inspector</h4>";
-  html += "<p><strong>" + esc(n.name) + "</strong><br><small>" +
-    esc(n.path === "0" ? "final assembly" : "depth " + n.depth) + "</small></p>";
+  var html = '<div class="insp-head"><div><h3>' + esc(n.name) + "</h3><small>" +
+    (n.path === "0" ? "final assembly" : "depth " + n.depth) + "</small></div></div>";
   if (n.build && n.short > 0 && n.path !== "0") {
-    html += '<div class="plan-pick" role="group" aria-label="Make or buy">' +
-      '<button type="button" class="chip" data-plan-make="build"' + (buying ? "" : ' data-active="1"') + ">Build</button>" +
-      '<button type="button" class="chip" data-plan-make="buy"' + (buying ? ' data-active="1"' : "") + ">Buy</button></div>";
+    html += '<div class="l-seg plan-pick" role="group" aria-label="Make or buy">' +
+      '<button type="button" data-plan-make="build"' + (buying ? ' aria-pressed="false"' : ' class="on" aria-pressed="true"') + ">Build</button>" +
+      '<button type="button" data-plan-make="buy"' + (buying ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + ">Buy</button></div>";
   }
   var rows = [];
   if (n.build && n.short > 0) {
@@ -685,9 +711,9 @@ function renderInspector(t) {
   }
   if (n.onSale) rows.push(["Market", n.onSale]);
   if (n.spare && n.short > 0) rows.push(["Left over from another job", intF(n.spare) + " of the " + intF(n.need) + " needed"]);
-  html += '<table class="stat-table"><tbody>' + rows.map(function (r) {
-    return "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td></tr>";
-  }).join("") + "</tbody></table>";
+  html += '<dl class="insp-facts">' + rows.map(function (r) {
+    return "<div><dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd></div>";
+  }).join("") + "</dl>";
   if ((n.reaction || n.origin === "reaction") && P && P.rxEnabled) {
     html += '<p class="plan-rx-insp">' + reactionPlanLink(n, "Open chain in Reaction Planner") + "</p>";
   }
@@ -1076,6 +1102,12 @@ function wireStatic() {
   syncPresetButtons();
   section.querySelectorAll("[data-plan-tab]").forEach(function (btn) {
     btn.addEventListener("click", function () { showTab(btn.getAttribute("data-plan-tab")); });
+  });
+  section.querySelectorAll("[data-plan-insp-close]").forEach(function (link) {
+    link.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      showInspector(false);
+    });
   });
   section.querySelectorAll("[data-plan-expand-all]").forEach(function (btn) {
     btn.addEventListener("click", function () { setAllCollapsed(false); });

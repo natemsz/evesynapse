@@ -220,7 +220,7 @@ func TestPlannerRendersFromLocalData(t *testing.T) {
 		"Building saves 857.84 ISK",
 		"Landed cost",
 		"Build tree",
-		"Double-click to expand/collapse a node",
+		"Double-click to expand or collapse it.",
 	)
 	if got := transport.calls.Load(); got != 0 {
 		t.Fatalf("handler made %d outbound calls, want 0", got)

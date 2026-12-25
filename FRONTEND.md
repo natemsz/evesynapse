@@ -1469,6 +1469,14 @@ under `@container page (max-width: 46rem)`. Setting `Interactive`
 adds `data-cmap-node`, `data-cmap-feeds` and `data-cmap-uses`
 for click-path highlighting.
 
+Both planners draw the same card: the item's icon and name, its
+decision, its cost with the facts beside it, and a bar for its share.
+A card has one color, its decision's, on the left edge and the bar.
+A click picks a card the same way in both: one outline, its lines,
+and its own inputs in the next column. The Build Planner's columns
+come from plan.js, which writes this markup again for its live edits,
+so a change to the card goes in both.
+
 ### ISK figures
 
 One compact form for ISK everywhere: two decimals, a no-break space,

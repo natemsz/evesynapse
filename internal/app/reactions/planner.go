@@ -128,6 +128,7 @@ type catToggle struct {
 
 type kpi struct {
 	Label, Value, Sub, Tone string
+	Margin                  string // opens the small print, in the figure's color
 	ModalID                 string
 	FallbackHref            string
 	ActionLabel             string
@@ -617,16 +618,13 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 	if r.priced {
 		profit = isk(e.NetProfit) + " ISK"
 		margin = signedPct(e.NetMarginPct) + " net"
-		perSlot = isk(e.ISKPerSlotDay)
+		perSlot = isk(e.ISKPerSlotDay) + " ISK"
 		tone = "good"
 		if e.NetProfit < 0 {
 			tone = "bad"
 		}
 	} else {
 		margin = plural(len(e.Missing), "item") + " without a price"
-	}
-	if e.ExcessValue > 0 {
-		margin += " · Excess " + isk(e.ExcessValue)
 	}
 	shopCost := 0.0
 	for _, id := range plan.Bought {
@@ -693,7 +691,8 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 	depthTone := ""
 	if !sellable && e.OutputUnits > 0 {
 		depthTone = "warn"
-		if r.priced {
+		// A loss stays a loss, however slowly it sells.
+		if tone == "good" {
 			tone = "warn"
 		}
 		v.Liquidity = "This plan makes " + esi.FormatInt(e.OutputUnits) + " " + v.Target + " and " + p.regionName +
@@ -724,7 +723,11 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 	if root.Runs != plan.TargetRuns || len(r.stock) > 0 {
 		left = "For the " + plural(int(root.Runs), "run") + " to start, after stock: "
 	}
-	profitKPI := kpi{Label: "Net Profit & Margin", Value: profit, Sub: whole + " · " + margin, Tone: tone}
+	excess := ""
+	if e.ExcessValue > 0 {
+		excess = " · Excess " + isk(e.ExcessValue)
+	}
+	profitKPI := kpi{Label: "Net Profit & Margin", Value: profit, Margin: margin, Sub: whole + excess, Tone: tone}
 	if v.Breakdown != nil {
 		profitKPI.ModalID = "rx-profit-modal"
 		profitKPI.FallbackHref = "#rx-breakdown"
@@ -732,8 +735,8 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 	}
 	v.KPIs = []kpi{
 		profitKPI,
-		{Label: "ISK / slot / day", Value: perSlot, Sub: whole + ": " + plural(r.clean.JobCount, "job") + ", " + strconv.FormatFloat(float64(r.clean.SlotSeconds)/86400, 'f', 1, 64) + " slot-days"},
-		{Label: "Shopping + job fees", Value: isk(shopCost + ne.JobFees), Sub: left + "materials " + isk(shopCost) + " · jobs " + jobFees},
+		{Label: "ISK / slot / day", Value: perSlot, Sub: whole + ": " + plural(r.clean.JobCount, "job") + ", " + strconv.FormatFloat(float64(r.clean.SlotSeconds)/86400, 'f', 1, 64) + " slot-days", Tone: tone},
+		{Label: "Shopping + job fees", Value: isk(shopCost+ne.JobFees) + " ISK", Sub: left + "materials " + isk(shopCost) + " · jobs " + jobFees},
 		{Label: "Hauling & compression", Value: esi.FormatInt(int64(math.Round(buyM3))) + " → " + esi.FormatInt(int64(math.Round(outM3))) + " m³", Sub: left + lowerFirst(haul, left != "")},
 		{Label: "Output vs 7d volume", Value: depth, Sub: depthSub, Tone: depthTone},
 	}
@@ -965,9 +968,6 @@ func (r *planRun) buildStages() chainmap.Map {
 			c := chainmap.Card{TypeID: id, Name: g.name(id), Chip: "BUY", Tone: "buy", BarTone: "buy"}
 			costVal := math.NaN()
 			have := false
-			if n.Category != "" {
-				c.CatKey = string(n.Category)
-			}
 			var facts []string
 			switch {
 			case id == target:
@@ -1063,7 +1063,7 @@ func (r *planRun) buildStages() chainmap.Map {
 			case have:
 				c.Cost = "Covered"
 			case !math.IsNaN(costVal):
-				c.Cost = isk(costVal)
+				c.Cost = isk(costVal) + " ISK"
 			}
 			c.Meta = strings.Join(facts, " · ")
 			cards = append(cards, rawCard{card: c, cost: costVal})

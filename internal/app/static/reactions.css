@@ -77,6 +77,7 @@
 /* Clickable profit KPI tile + breakdown modal/fallback. */
 .rx-stat-link { text-decoration: none; color: inherit; cursor: pointer; transition: border-color 120ms ease, background-color 120ms ease; }
 .rx-stat-link:hover, .rx-stat-link:focus-visible { border-color: var(--gold); }
+.rx-stat-margin { color: var(--l-stat-color, inherit); }
 .rx-stat-cue { margin-left: auto; font-size: var(--fs-xs); color: var(--gold); text-transform: none; letter-spacing: 0; }
 .rx-stat-link .l-stat-label { display: flex; align-items: baseline; gap: 0.4rem; }
 .rx-bd-modal { max-width: 42rem; }

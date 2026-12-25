@@ -123,7 +123,12 @@ function kidsOf(n) {
   return full && full.kids || [];
 }
 
-function isOpen(n) { return n.path === "0" || !!expanded[n.path]; }
+// Open means its parts are on screen. The columns follow the pick, so
+// there only the pick and the parts it feeds can be open.
+function isOpen(n) {
+  if (n.path === "0") return true;
+  return !!expanded[n.path] && (listMode() || (selected + ".").indexOf(n.path + ".") === 0);
+}
 
 // Which way a node goes in the scenario on screen.
 function decide(n) {
@@ -432,7 +437,8 @@ function nodeCard(n, elapsed, maxCost, parentPath) {
     (parentPath != null ? '" data-parent="' + esc(parentPath) : "") +
     '" title="' + esc(nodeTitle(n)) + '" role="button" tabindex="0">' +
     '<div class="cmap-node-main">' +
-    '<div class="cmap-node-top"><strong>' + esc(n.name) + "</strong>" +
+    '<div class="cmap-node-top"><span class="itm itm--xs itm--trunc"><span class="itm-pic"><img class="itm-icon" src="https://images.evetech.net/types/' +
+    n.id + '/icon?size=32" alt="" width="16" height="16" data-fallback-src="/static/img/item.svg"></span><strong class="itm-name">' + esc(n.name) + "</strong></span>" +
     '<span class="cmap-chips">' +
     (n.build && n.short > 0 && n.path !== "0"
       ? '<button type="button" class="cmap-chip cmap-chipbtn" data-plan-toggle="' + esc(n.path) +
@@ -458,9 +464,9 @@ function setAllCollapsed(on) {
 // the right. Past the components, a column follows the selection:
 // it holds the children of the selected node's own branch at that
 // depth, never every expanded branch at once, so a deep column
-// lists one thing's inputs. A node shows when its parent is
-// expanded and on the selection path; bars scale against the
-// most expensive card in their stage.
+// lists one thing's inputs. A node shows when its parent is open
+// (isOpen); bars scale against the most expensive card in their
+// stage.
 
 function computePathSets() {
   pathAnc = {};
@@ -493,14 +499,19 @@ function renderNodeList(n, elapsed, maxCost) {
 // A re-render rebuilds the map DOM, which would otherwise reset
 // every stage's scroll position to the top on each click. The
 // scroll offsets are captured before the swap and restored after,
-// so selecting a card never moves the map under the reader.
+// so selecting a card never moves the map under the reader. A stage
+// goes by its first card: another part's inputs start at the top.
+function stageKey(cards) {
+  var first = cards.querySelector("[data-path]");
+  return first ? first.getAttribute("data-path") : "";
+}
+
 function captureScroll(host) {
   var s = { x: 0, tops: {} };
   var cols = host.querySelector(".plan-map-cols");
   if (cols) s.x = cols.scrollLeft || 0;
   host.querySelectorAll(".plan-stage-cards").forEach(function (el) {
-    var stage = el.parentElement;
-    if (stage) s.tops[stage.getAttribute("data-depth")] = el.scrollTop || 0;
+    s.tops[stageKey(el)] = el.scrollTop || 0;
   });
   return s;
 }
@@ -509,9 +520,7 @@ function restoreScroll(host, s) {
   var cols = host.querySelector(".plan-map-cols");
   if (cols) cols.scrollLeft = s.x;
   host.querySelectorAll(".plan-stage-cards").forEach(function (el) {
-    var stage = el.parentElement;
-    var top = stage ? s.tops[stage.getAttribute("data-depth")] : 0;
-    if (top) el.scrollTop = top;
+    el.scrollTop = s.tops[stageKey(el)] || 0;
   });
 }
 
@@ -532,9 +541,7 @@ function renderMap(t) {
   (function walk(n, parent) {
     var d = n.depth || 0;
     (stages[d] = stages[d] || []).push({ n: n, parent: parent });
-    if (!isOpen(n)) return;
-    if (n.path !== "0" && n.path !== selected && !pathAnc[n.path]) return;
-    kidsOf(n).forEach(function (k) { walk(k, n); });
+    if (isOpen(n)) kidsOf(n).forEach(function (k) { walk(k, n); });
   })(root, null);
   var html = '<div class="cmap plan-map-cols' + (following ? " cmap-focus" : "") + '">';
   stages.forEach(function (list, depth) {
@@ -558,15 +565,6 @@ function renderMap(t) {
   }
 }
 
-// Opening a branch selects it, so the column after it fills with
-// that branch's children at once (deeper columns follow the
-// selection). The inspector follows too.
-function expandSelects(path) {
-  if (listMode() || path === selected) return;
-  selected = path;
-  renderInspector(currentTotals());
-}
-
 // After either renderer: restore the reader's scroll position,
 // then honor a pending reveal (expanding a branch scrolls its
 // card into view on purpose).
@@ -574,31 +572,36 @@ function finishRender(host, saved) {
   restoreScroll(host, saved);
 }
 
+// The columns follow the pick, so a branch opened or closed there becomes
+// it. The inspector follows too.
 function toggleBranch(path) {
-  if (expanded[path]) delete expanded[path];
-  else {
-    expanded[path] = true;
-    expandSelects(path);
+  if (isOpen(findNode(path))) delete expanded[path];
+  else expanded[path] = true;
+  if (!listMode() && path !== selected) {
+    selected = path;
+    renderInspector(currentTotals());
   }
   revealPath = path;
   renderMap(currentTotals());
 }
 
-// A double-click opens or closes the branch its first click picked. That
-// pick lays the columns out again, so by the second click another card,
-// or none, can be under the pointer. Bound once to each page's map.
-var firstClick = null;    // path
+// A double-click closes the branch its first click picked, or opens it if
+// it was closed before that. The pick lays the columns out again, so by the
+// second click another card, or none, can be under the pointer. Bound once
+// to each page's map.
+var firstClick = null;    // the card's path, and whether it was open
 var clickHost = null;
 function wireClicks(host) {
   if (host === clickHost) return;
   clickHost = host;
   host.addEventListener("click", function (ev) {
-    var path = firstClick;
+    var first = firstClick;
     firstClick = null;
-    if (ev.detail !== 2 || !path) return;
+    if (ev.detail !== 2 || !first) return;
     ev.preventDefault();
     ev.stopPropagation();
-    if (path !== "0" && kidsOf(findNode(path)).length) toggleBranch(path);
+    var n = findNode(first.path);
+    if (first.path !== "0" && kidsOf(n).length && isOpen(n) === first.open) toggleBranch(first.path);
   }, true);
   host.addEventListener("click", function (ev) {
     if (!ev.target.closest(".plan-node, a, button")) stopFollowing();
@@ -650,9 +653,14 @@ function wireMap(host) {
       var t = ev && ev.target && ev.target.closest ? ev.target.closest("[data-path]") : el;
       if (t && t !== el) return;
       var path = el.getAttribute("data-path");
-      following = !(following && path === selected);
+      var open = isOpen(findNode(path));
+      var again = following && path === selected && (open || listMode());
+      if (ev && ev.detail === 1) firstClick = { path: path, open: open };
+      following = !again;
       selected = path;
-      if (ev && ev.detail === 1) firstClick = selected;
+      // The next column shows what the picked part needs. The narrow list
+      // keeps every branch as the reader left it.
+      if (!again && !listMode()) expanded[path] = true;
       renderMap(currentTotals());
       renderInspector(currentTotals());
       if (listMode()) showInspector(true);

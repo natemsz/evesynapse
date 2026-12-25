@@ -10,7 +10,7 @@
     <h3 class="cmap-stage-h">{{.Label}}</h3>
     <div class="cmap-cards">
       {{range .Cards}}
-      <div class="cmap-node cmap-{{.Tone}}{{if .CatKey}} cmap-cat-card rx-cat-{{.CatKey}}{{end}}"{{if $.Interactive}} data-cmap-node="{{.TypeID}}"{{if .FeedsIDs}} data-cmap-feeds="{{.FeedsIDs}}"{{end}}{{if .UsesIDs}} data-cmap-uses="{{.UsesIDs}}"{{end}}{{end}}>
+      <div class="cmap-node cmap-{{.Tone}}"{{if $.Interactive}} data-cmap-node="{{.TypeID}}"{{if .FeedsIDs}} data-cmap-feeds="{{.FeedsIDs}}"{{end}}{{if .UsesIDs}} data-cmap-uses="{{.UsesIDs}}"{{end}}{{end}}>
         <div class="cmap-node-main">
           <div class="cmap-node-top">
             {{template "ui-item" ((((itemRef .TypeID .Name).ItemPage).Sized "xs").Trunc)}}

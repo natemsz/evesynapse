@@ -24,7 +24,6 @@ type Stage struct {
 type Card struct {
 	TypeID     int64
 	Name       string
-	CatKey     string // optional category color key (reactions)
 	Chip       string // BUILD | REACT | BUY | HAVE
 	Tone       string // build | buy | have | risk
 	ToggleHref string

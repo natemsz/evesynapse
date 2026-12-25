@@ -85,7 +85,6 @@
 }
 .cmap-have .cmap-cost { color: var(--cmap-have); }
 .cmap-node.cmap-risk { border-left-color: var(--cmap-risk); }
-.cmap-node.cmap-cat-card { border-top: 2px solid color-mix(in srgb, var(--rx-cat, var(--hairline)) 65%, transparent); }
 
 .cmap-node-main { min-width: 0; }
 

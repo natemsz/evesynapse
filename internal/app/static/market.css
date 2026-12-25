@@ -657,7 +657,7 @@ td.mt-reqs { max-width: 12rem; }
    settings gear, the extra chart layers, and the settings
    modal's switches. Layer colors match the approved mockup. */
 .viz-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin: 0.2rem 0 0.1rem; }
-.viz-gear { display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; flex: none; border-radius: var(--r-sm); border: 1px solid var(--box-edge); background: transparent; color: var(--muted); cursor: pointer; }
+.viz-gear { display: inline-grid; place-items: center; width: var(--control-h); height: var(--control-h); flex: none; border-radius: var(--r-sm); border: 1px solid var(--box-edge); background: transparent; color: var(--muted); cursor: pointer; }
 .viz-gear:hover, .viz-gear:focus-visible { color: var(--accent); border-color: var(--accent); }
 .legend-ma30 { height: 2px; background: #8a93a6; }
 .legend-channel { background: color-mix(in srgb, var(--gold) 25%, transparent); }

@@ -11,7 +11,7 @@
     <label class="field sc-sys"><span class="field-label">Second scan <span class="muted">(after)</span></span><input type="text" name="b" value="{{.BID}}" placeholder="Scan link or id" autocomplete="off" spellcheck="false"></label>
     <div class="sc-cmp-btns">
       <button type="submit" class="btn">Compare</button>
-      {{if .SwapURL}}<a class="btn small" href="{{.SwapURL}}">Swap</a>{{end}}
+      {{if .SwapURL}}<a class="btn" href="{{.SwapURL}}">Swap</a>{{end}}
     </div>
   </form>
   {{if .Error}}<p class="sc-error" role="alert">{{.Error}}</p>{{end}}

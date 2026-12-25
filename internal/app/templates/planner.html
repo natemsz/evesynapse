@@ -95,7 +95,7 @@
   <div class="modal-backdrop" id="plan-settings-modal" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="plan-settings-title">
       <div class="modal-head"><h2 id="plan-settings-title">Plan settings</h2><button type="button" class="modal-close" id="plan-settings-close" aria-label="Close">×</button></div>
-      <p class="plan-setnote"><small>Runs, pricing basis and facility for this plan. Slots and skill time factor follow the pilot's skills until you change them.</small></p>
+      <p class="plan-setnote"><small>Runs, pricing basis and facility for this plan. Slots and skill time factor follow the pilot's skills until you change them. Empty the box to go back.</small></p>
       <div class="plan-settings-fields plan-setgrid">
         <label class="plan-setcell"><span>Runs</span><input type="number" name="runs" form="plan-form" value="{{.Runs}}" min="1"></label>
         <label class="plan-setcell"><span>Judge as</span><select name="judge" form="plan-form" data-autosubmit>
@@ -122,16 +122,16 @@
           <option value=""{{if not .AlphaClone}} selected{{end}}>No (Omega)</option>
           <option value="1"{{if .AlphaClone}} selected{{end}}>Yes (+0.25% job tax)</option>
         </select></label>
-        <label class="plan-setcell"><span>Slots</span><input type="number" name="slots" form="plan-form" value="{{.Meta.Slots}}" data-own="{{if not .SetSlots}}{{.Meta.Slots}}{{end}}" min="1" max="20"></label>
+        <label class="plan-setcell"><span>Slots</span><input type="number" name="slots" form="plan-form" value="{{.Meta.Slots}}" data-own="{{.Meta.OwnSlots}}" min="1" max="20"></label>
         <label class="plan-setcell"><span>Reaction products</span><select name="react" form="plan-form">
           <option value=""{{if not .Reactions.On}} selected{{end}}>Buy them</option>
           <option value="1"{{if .Reactions.On}} selected{{end}}>React in-house</option>
         </select></label>
-        <label class="plan-setcell"><span>Reaction slots</span><input type="number" name="rslots" form="plan-form" value="{{.Meta.RxSlots}}" data-own="{{if not .SetRxSlots}}{{.Meta.RxSlots}}{{end}}" min="1" max="11"></label>
+        <label class="plan-setcell"><span>Reaction slots</span><input type="number" name="rslots" form="plan-form" value="{{.Meta.RxSlots}}" data-own="{{.Meta.OwnRxSlots}}" min="1" max="11"></label>
         <label class="plan-setcell"><span>Reaction facility</span><select name="rfac" form="plan-form">
           {{range .Reactions.Facilities}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
         </select></label>
-        <label class="plan-setcell"><span>Skill time factor</span><input type="number" name="timef" form="plan-form" value="{{printf "%.2f" .Meta.TimeFactor}}" data-own="{{if not .SetTime}}{{printf "%.2f" .Meta.TimeFactor}}{{end}}" min="0.05" max="1" step="0.01"></label>{{end}}
+        <label class="plan-setcell"><span>Skill time factor</span><input type="number" name="timef" form="plan-form" value="{{printf "%.2f" .Meta.TimeFactor}}" data-own="{{printf "%.2f" .Meta.OwnTimeFactor}}" min="0.05" max="1" step="0.01"></label>{{end}}
       </div>
       <p class="plan-setactions"><button type="submit" form="plan-form">Recalculate</button></p>
     </div>
@@ -168,17 +168,17 @@
     <button type="button" role="tab" data-plan-tab="time" aria-selected="false">Timeline</button>
     <button type="button" role="tab" data-plan-tab="buy" aria-selected="false">Buy list</button>
     <button type="button" role="tab" data-plan-tab="cost" aria-selected="false">Cost flow</button>
-    <span class="plan-legend"><small><span><i class="plan-dot plan-build"></i> build</span> <span><i class="plan-dot plan-buy"></i> buy</span> <span><i class="plan-dot plan-have"></i> covered</span> <span><i class="plan-dot plan-risk"></i> bottleneck</span> <span><i class="plan-dot plan-crit"></i> selected / critical</span></small></span>
   </div>
+  <p class="plan-legend"><small><span><i class="plan-dot plan-build"></i> build</span> <span><i class="plan-dot plan-buy"></i> buy</span> <span><i class="plan-dot plan-have"></i> covered</span> <span><i class="plan-dot plan-risk"></i> bottleneck</span> <span><i class="plan-dot plan-crit"></i> selected / critical</span></small></p>
   <div class="plan-toolbar">
     <p class="plan-verdict {{.VerdictCls}}" id="plan-verdict">{{.VerdictText}}</p>
     <div class="plan-toolbar-act">
-      <div class="plan-presets" role="group" aria-label="Scenario">
-        <button type="button" class="chip" data-plan-preset="optimized" aria-pressed="true">Optimized</button>
-        <button type="button" class="chip" data-plan-preset="full" aria-pressed="false">Full build</button>
-        <button type="button" class="chip" data-plan-preset="buycomp" aria-pressed="false">Buy components</button>
+      <div class="l-seg" role="group" aria-label="Scenario">
+        <button type="button" class="on" data-plan-preset="optimized" aria-pressed="true">Optimized</button>
+        <button type="button" data-plan-preset="full" aria-pressed="false">Full build</button>
+        <button type="button" data-plan-preset="buycomp" aria-pressed="false">Buy components</button>
       </div>
-      <div class="plan-tools"><button type="button" class="btn btn-quiet small" data-sheet-open="plan-insp-sheet" hidden>Inspector</button><span class="plan-expand"><button type="button" class="chip" data-plan-expand-all>Expand all</button><button type="button" class="chip" data-plan-collapse-all>Collapse all</button></span></div>
+      <div class="plan-tools"><button type="button" class="btn btn-quiet" data-sheet-open="plan-insp-sheet" hidden>Inspector</button><span class="plan-expand"><button type="button" class="btn btn-quiet" data-plan-expand-all>Expand all</button><button type="button" class="btn btn-quiet" data-plan-collapse-all>Collapse all</button></span></div>
     </div>
   </div>
   <div id="plan-tab-tree" role="tabpanel">

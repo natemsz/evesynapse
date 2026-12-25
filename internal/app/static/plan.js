@@ -300,15 +300,21 @@ function nodeClass(n, mask, elapsed) {
   return cls;
 }
 
+function runsOf(n) { return intF(n.runs) + (n.runs === 1 ? " run" : " runs"); }
+
 // Where a blueprint's ME and TE come from, by the engine's word for it.
-var copyWords = { owned: "your blueprint", override: "set by you", assumed: "not owned" };
+var researchFrom = { owned: "owned blueprint", override: "set by you", assumed: "not owned" };
+function research(n) {
+  var from = " (" + researchFrom[n.meSrc] + ")";
+  return "ME " + n.me + "%" + (n.meSrc === n.teSrc ? "" : from) + " · TE " + n.te + "% (" + researchFrom[n.teSrc] + ")";
+}
 
 function nodeTitle(n) {
   var parts = [n.name];
   if (n.build && n.short > 0) {
     parts.push("build " + iskC(n.materials) + " + " + iskC(n.buildCost - n.materials) + " fees");
-    parts.push(n.runs + " runs · " + dur(n.timeSec));
-    parts.push(n.reaction ? "reaction formula" : "ME" + n.me + "/TE" + n.te + " (" + copyWords[n.meSrc] + ")");
+    parts.push(runsOf(n) + " · " + dur(n.timeSec));
+    parts.push(n.reaction ? "reaction formula" : research(n));
     if (n.deltaOn) parts.push(n.delta >= 0 ? "building saves " + iskC(n.delta) : "buying saves " + iskC(-n.delta));
     if (n.saveKnown && n.save > 0 && n.me < 10)
       parts.push("research to ME10 saves " + iskC(n.save));
@@ -384,7 +390,7 @@ function nodeCard(n, mask, elapsed, maxCost, parentPath) {
   if (d === "have") {
     meta = "<small>covered by stock</small>";
   } else if (n.build && n.short > 0) {
-    meta = "<small>" + n.runs + " runs · " + dur(n.timeSec) +
+    meta = "<small>" + runsOf(n) + " · " + dur(n.timeSec) +
       (n.deltaOn ? " · " + (n.delta >= 0 ? "building saves " : "buying saves ") + iskC(Math.abs(n.delta)) : "") + "</small>";
   } else if (n.short > 0 && n.known) {
     meta = "<small>" + intF(n.short) + " × " + iskC(n.unit) + "</small>";
@@ -666,7 +672,7 @@ function renderInspector(t) {
     rows.push(["Job fees if all built", n.jobKnown ? iskC(n.buildCost - n.materials) : "unknown"]);
     rows.push(["Duration", dur(n.timeSec)]);
     if (n.reaction) rows.push(["Formula", "Reaction: runs in the plan's refinery, no ME or TE"]);
-    else rows.push(["Blueprint", "ME" + n.me + " / TE" + n.te + " (" + copyWords[n.meSrc] + ")"]);
+    else rows.push(["Blueprint", research(n)]);
     // A reaction formula cannot be researched: no opportunity row.
     if (!n.reaction && n.saveKnown && n.save > 0 && n.me < 10)
       rows.push(["Blueprint opportunity", "Research to ME10 saves " + iskC(n.save) + " on this build."]);
@@ -902,8 +908,7 @@ function syncPresetButtons() {
   section.querySelectorAll("[data-plan-preset]").forEach(function (btn) {
     var on = btn.getAttribute("data-plan-preset") === preset;
     btn.setAttribute("aria-pressed", on ? "true" : "false");
-    if (on) btn.setAttribute("data-active", "1");
-    else btn.removeAttribute("data-active");
+    btn.classList.toggle("on", on);
   });
 }
 
@@ -925,10 +930,10 @@ function ownFigure(el) {
   return all && all.value || el.getAttribute("data-own");
 }
 // Only a figure the reader changed is sent, so the next pilot or
-// structure brings its own.
+// structure brings its own. A changed one stays until its box is emptied.
 function keepChanged(ev) {
   document.querySelectorAll("[data-own]").forEach(function (el) {
-    if (el.value === ownFigure(el)) ev.formData.delete(el.name);
+    if (Number(el.value) === Number(ownFigure(el))) ev.formData.delete(el.name);
   });
 }
 function wireME() {
@@ -939,7 +944,7 @@ function wireME() {
     document.querySelectorAll('[data-all="' + all.id + '"]').forEach(function (el) { el.value = ownFigure(el); });
   }
   setAll.forEach(function (all) {
-    all.addEventListener("input", function () { fill(all); });
+    all.addEventListener("change", function () { fill(all); });
   });
   var reset = $("me-reset");
   if (reset) reset.addEventListener("click", function () {

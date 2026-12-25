@@ -10,6 +10,8 @@
 .tr .l-panes { --l-insp: 21rem; }
 
 .tr-filters:has(> .as-sheet) > .region-pick { flex-basis: 10rem; }
+/* Each field is as wide as its name before they share the spare room. */
+.tr-filters .filter-fields > label { flex-basis: min-content; min-width: 8rem; white-space: nowrap; }
 .tr-filters .tr-checks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); flex: 0 1 auto; min-height: var(--control-h); }
 .tr-checks label { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--control-h); white-space: nowrap; font-size: var(--fs-sm); cursor: pointer; }
 

@@ -282,12 +282,11 @@
   /* Controls come in two sizes, and one component uses one of them. The
      small one is the default, for panes and pop-ups full of fields; the
      regular one is for the bar a page opens with ("Regular controls"
-     below). Every field, button and switch reads --control-h and every
-     field --control-fs, so a row of them lines up. */
+     below). Every field, button and switch reads --control-h, so a row
+     of them lines up, and the text in them is one size. */
   --control-h-sm: 1.9rem;
   --control-h-lg: 2.25rem;
   --control-h: var(--control-h-sm);
-  --control-fs: var(--fs-xs);
   /* One corner-radius scale for the whole site: large surfaces,
      medium tiles and dropdowns, small controls, matching the crisp
      radius used on the contract search containers. */
@@ -1263,7 +1262,7 @@ input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="d
   box-sizing: border-box;
   min-height: var(--control-h);
   padding: 0.2rem 0.6rem;
-  font: 400 var(--control-fs)/1.4 var(--font-body);
+  font: 400 var(--fs-xs)/1.4 var(--font-body);
   text-transform: none;
   letter-spacing: normal;
 }
@@ -1274,9 +1273,8 @@ textarea { padding-block: 0.5rem; font-size: var(--fs-sm); }
    keep the small size. */
 :where(.l-head, .controls-lg, .seg-row, .l-filterbar:not(.l-filterbar--stack, .l-filterbar--side), .modal, form:has(.field)):where(:not(.l-pane--dir *, .l-panel-head *, table *)) {
   --control-h: var(--control-h-lg);
-  --control-fs: var(--fs-md);
 }
-.controls-sm { --control-h: var(--control-h-sm); --control-fs: var(--fs-xs); }
+.controls-sm { --control-h: var(--control-h-sm); }
 /* The open list of a native select is painted by the browser from
    the <option> elements' own colours, and a browser that falls
    back to the OS popup surface shows the shared rule's near-white
@@ -4197,6 +4195,7 @@ input.charselector-input.selectlist-search {
 select:not([multiple]):not([size]), .as-select {
   appearance: none;
   padding-right: 1.9rem !important;
+  text-overflow: ellipsis;
   background-image:
     linear-gradient(to top right, transparent calc(50% - 1px), var(--accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
     linear-gradient(to bottom right, transparent calc(50% - 1px), var(--accent) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)) !important;
@@ -5372,7 +5371,7 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
   border-radius: var(--r-sm);
   background: var(--input-bg);
   color: var(--text);
-  font: 400 var(--control-fs)/1.4 var(--font-body);
+  font: 400 var(--fs-xs)/1.4 var(--font-body);
   text-align: left;
   cursor: pointer;
 }

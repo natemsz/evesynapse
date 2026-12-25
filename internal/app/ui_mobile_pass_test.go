@@ -108,9 +108,15 @@ func TestCoarsePointerTapFloor(t *testing.T) {
 	if !strings.Contains(csBlock, "min-height: 2.5rem;") {
 		t.Error("contracts.css lost its coarse-pointer 2.5rem floor")
 	}
-	for _, sel := range []string{".cs-hunts", ".cs-copy"} {
-		if !strings.Contains(csBlock, sel) {
-			t.Errorf("the contracts coarse-pointer floor no longer covers %s", sel)
+	if !strings.Contains(csBlock, ".cs-copy") {
+		t.Error("the contracts coarse-pointer floor no longer covers .cs-copy")
+	}
+
+	// Fields, switches, chips and buttons take theirs from the tokens.
+	tokens := mediaBlock(t, readStatic(t, "phone.css"), "@media (hover: none), (pointer: coarse)")
+	for _, size := range []string{"--control-h-sm: 2.5rem;", "--control-h-lg: 2.5rem;"} {
+		if !strings.Contains(tokens, size) {
+			t.Errorf("phone.css no longer sets %s on a coarse pointer", size)
 		}
 	}
 }

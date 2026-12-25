@@ -222,7 +222,7 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 					c.Chip = "REACT"
 				}
 				c.Cost = iskCompactCents(e.cost)
-				c.Meta = strconv.FormatInt(n.Runs, 10) + " runs · " + planShortDur(n.TimeSec)
+				c.Meta = countOf(n.Runs, "run") + " · " + planShortDur(n.TimeSec)
 			default:
 				c.Chip, c.Tone, c.BarTone = "BUY", "buy", "buy"
 				if n.Known {

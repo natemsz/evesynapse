@@ -264,8 +264,8 @@ func TestPlanMEOverridesAtConsumingNode(t *testing.T) {
 	if req, _ := leafQty(res.Root, 34); req != 19 { // 10 direct + 9 under component
 		t.Errorf("mineral required: got %d, want 19", req)
 	}
-	if comp := findPlanNode(res.Root, 1002); comp.ME != 10 || comp.MESource != "override" {
-		t.Errorf("component ME/source: %d/%q, want 10/override", comp.ME, comp.MESource)
+	if comp := findPlanNode(res.Root, 1002); comp.ME != 10 || comp.MESource != "override" || comp.TESource != "assumed" {
+		t.Errorf("component ME/sources: %d/%q/%q, want 10/override/assumed", comp.ME, comp.MESource, comp.TESource)
 	}
 }
 

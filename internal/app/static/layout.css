@@ -545,7 +545,9 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
    links filters the page; .on marks the filter in force. Rows of
    them sit in .l-tiles. */
 .l-stat { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lit), var(--lift); color: var(--text); text-decoration: none; container-type: inline-size; }
-a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); text-decoration: none; }
+a.l-stat:hover { text-decoration: none; }
+/* A block that is flat at rest catches the light under the pointer. */
+:is(a.l-stat:not(.on):hover, .fit-card:has(.fit-card-link:hover), .pc-card:not(.on):hover) { border-color: transparent; background: linear-gradient(var(--surface-inset) 0 0) padding-box, linear-gradient(var(--panel) 0 0) padding-box, linear-gradient(to top right, var(--hairline) 25%, color-mix(in srgb, var(--accent) 75%, transparent)) border-box; }
 .l-stat.on { --edge-line: var(--sel-edge); border-color: var(--sel-edge); background: var(--sel-bg); }
 
 /* Amounts size relative to their tile (cqw against the .l-stat
@@ -1248,7 +1250,7 @@ tbody tr[data-row-sel] { cursor: pointer; }
 /* A group that folds: a heading and its chevron over the rows it holds,
    in a pane of filters or a pop-up. */
 .l-group { border-top: 1px solid var(--hairline); }
-.l-group > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 2.5rem; cursor: pointer; list-style: none; }
+.l-group > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--control-h); cursor: pointer; list-style: none; }
 .l-group > summary::-webkit-details-marker { display: none; }
 .l-group > summary::after { content: ""; flex: none; width: .45rem; height: .45rem; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translate(-2px, -2px); }
 .l-group[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
@@ -1373,12 +1375,15 @@ tbody tr[data-row-sel] { cursor: pointer; }
 .l-pic :is(img, svg) { width: 100%; height: 100%; object-fit: cover; }
 .l-pic svg { padding: 0.6rem; }
 
-/* On a phone's width everything that can be tapped is at least a thumb
-   tall. A link in a heading grows its area without moving the line. */
+/* On a touch screen of a phone's width everything that can be tapped is
+   at least a thumb tall. A link in a heading grows its area without moving the line. */
+@media (hover: none), (pointer: coarse) {
+  @container page (max-width: 46rem) {
+    .l-page > * { --control-h-sm: var(--tap); --control-h-lg: var(--tap); --control-h: var(--tap); }
+    .l-page .btn { min-height: var(--tap); }
+  }
+}
 @container page (max-width: 46rem) {
-  .l-page > * { --control-h-sm: var(--tap); --control-h-lg: var(--tap); --control-h: var(--tap); }
-  .l-page :is(.l-seg > *, .asset-scope-btn, .fchip) { min-height: var(--tap); display: inline-flex; align-items: center; gap: 0.35em; }
-  .l-page :is(.btn, input:is([type="search"], [type="text"], [type="number"], [type="date"], [type="datetime-local"]), select) { min-height: var(--tap); }
   .l-page .l-panel-head .l-seg { flex: 1 1 100%; flex-wrap: nowrap; }
   .l-page .l-panel-head .l-seg > a { flex: 1 1 0; justify-content: center; padding-inline: 0.3rem; white-space: nowrap; }
   .l-panel-head > a { display: inline-block; padding: 0.75rem 0 0.75rem 1rem; margin: -0.75rem 0; }

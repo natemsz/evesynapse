@@ -36,7 +36,6 @@
   display: grid; grid-template: "pic words" 1fr "do do" auto / auto minmax(0, 1fr); min-width: 0;
   background: var(--surface-inset); border: 1px solid var(--hairline); border-radius: var(--r-md);
 }
-.fit-card:has(.fit-card-link:hover) { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
 .fit-card:has(.fit-card-link:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fit-card-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .fit-card-link:focus-visible { outline: none; }

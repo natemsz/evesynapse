@@ -158,7 +158,8 @@ type Node struct {
 	SurplusQty  int64      // ProducedQty − Shortfall
 	ME          int
 	TE          int
-	MESource    string // "override" | "owned" | "assumed"
+	MESource    string // "override" | "owned" | "assumed" | "reaction"
+	TESource    string // the same, for TE
 	TimeSeconds int64  // build nodes: total job seconds for its runs
 	Cycle       bool   // this item already appears above it: shown as a buy leaf
 	DepthCapped bool   // expansion stopped at the depth cap
@@ -183,8 +184,8 @@ type Node struct {
 	// JobCost is the installation fee for this node's runs:
 	// ME-discounted direct materials at adjusted price times
 	// the system index. JobKnown is false when the index is
-	// unknown or no direct material has an adjusted price, then
-	// JobCost is missing, never a real zero.
+	// unknown or there is no price list, then JobCost is missing,
+	// never a real zero.
 	// ResearchSaving is what researching this node's blueprint
 	// to ME10 would save on its direct materials at current
 	// prices; ResearchKnown is false when any direct material
@@ -464,22 +465,23 @@ type builder struct {
 
 // resolveME picks a node's ME and TE, each on its own: the figure set by
 // hand for the blueprint, the one set for them all, the owned blueprint's.
-func (b *builder) resolveME(bp *Blueprint) (me, te int, source string) {
+func (b *builder) resolveME(bp *Blueprint) (me int, meSource string, te int, teSource string) {
 	from, owned := b.owned[bp.BlueprintTypeID]
-	source = "assumed"
-	if owned {
-		source = "owned"
-	}
-	pick := func(figure *int, set map[int64]int, all *int) {
-		if v, ok := set[bp.BlueprintTypeID]; ok {
-			*figure, source = v, "override"
-		} else if all != nil {
-			*figure, source = *all, "override"
+	pick := func(figure, most int, set map[int64]int, all *int) (int, string) {
+		source := "assumed"
+		if owned {
+			source = "owned"
 		}
+		if v, ok := set[bp.BlueprintTypeID]; ok {
+			figure, source = v, "override"
+		} else if all != nil {
+			figure, source = *all, "override"
+		}
+		return min(max(figure, 0), most), source
 	}
-	pick(&from.ME, b.meSet, b.meAll)
-	pick(&from.TE, b.teSet, b.teAll)
-	return min(max(from.ME, 0), 10), min(max(from.TE, 0), 20), source
+	me, meSource = pick(from.ME, 10, b.meSet, b.meAll)
+	te, teSource = pick(from.TE, 20, b.teSet, b.teAll)
+	return me, meSource, te, teSource
 }
 
 // expand plans one node: typeID is needed in requiredQty units.
@@ -563,10 +565,10 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 	node.ProducedQty = node.Runs * perRun
 	node.SurplusQty = node.ProducedQty - node.Shortfall
 	if bp.Reaction {
-		node.MESource = "reaction"
+		node.MESource, node.TESource = "reaction", "reaction"
 		node.TimeSeconds = reactionplan.Seconds(bp.TimeSeconds, node.Runs, b.reaction.TimeFactor)
 	} else {
-		node.ME, node.TE, node.MESource = b.resolveME(bp)
+		node.ME, node.MESource, node.TE, node.TESource = b.resolveME(bp)
 		node.TimeSeconds = JobSeconds(bp.TimeSeconds, node.Runs, node.TE)
 		if b.timeFactor != 1 && node.TimeSeconds > 0 {
 			node.TimeSeconds = max(int64(math.Round(float64(node.TimeSeconds)*b.timeFactor)), 1)
@@ -607,9 +609,10 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 	// quantities the job consumes (see JobFee). The saving
 	// reprices the consumed materials at ME10 through each
 	// child's effective unit cost, and stays unknown while any of
-	// those is. An input with no adjusted price adds nothing to the
-	// fee. Children align with mats unless the node cap cut the
-	// loop short.
+	// those is. The list comes whole and gives half its types an
+	// adjusted price of 0: the game charges nothing for those.
+	// Children align with mats unless the node cap cut the loop
+	// short.
 	costIndex := b.costIndex
 	if bp.Reaction {
 		costIndex = b.reaction.CostIndex
@@ -641,7 +644,7 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 			node.ResearchSaving += float64(spare) * unit
 		}
 	}
-	node.JobKnown = costIndex > 0 && eiv > 0
+	node.JobKnown = costIndex > 0 && len(b.adjusted) > 0
 	if node.JobKnown {
 		if bp.Reaction {
 			node.JobCost = JobFee(eiv, costIndex, 1, b.reaction.Tax, false)

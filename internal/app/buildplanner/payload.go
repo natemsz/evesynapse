@@ -145,6 +145,7 @@ type planNodeDTO struct {
 	ME        int    `json:"me"`
 	TE        int    `json:"te"`
 	MESource  string `json:"meSrc"`
+	TESource  string `json:"teSrc"`
 	TimeSec   int64  `json:"timeSec"`
 	Materials int64  `json:"materials"`
 	Complete  bool   `json:"complete"`
@@ -208,7 +209,7 @@ func planNodeToDTO(n *buildplan.Node, nameOf func(int64) string, factor float64,
 		Depth: n.Depth, Build: n.Blueprint != nil,
 		Need: n.RequiredQty, Have: n.Have, Short: n.Shortfall,
 		Runs: n.Runs, Produced: n.ProducedQty, Surplus: n.SurplusQty,
-		ME: n.ME, TE: n.TE, MESource: n.MESource,
+		ME: n.ME, TE: n.TE, MESource: n.MESource, TESource: n.TESource,
 		TimeSec:   int64(math.Round(float64(n.TimeSeconds) * nodeTimeFactor(n, factor))),
 		Materials: planCents(n.LineCost), Complete: n.CostComplete,
 		Unit: planCents(n.UnitPrice), Known: n.PriceKnown,
@@ -551,6 +552,10 @@ type planPayload struct {
 	// a manufacturing job's time by.
 	TimeFactor float64 `json:"timeFactor"`
 	TimeNote   string  `json:"timeNote"`
+	// The figures the pilot's own skills give, which the settings go
+	// back to when the reader empties a box.
+	OwnSlots, OwnRxSlots int     `json:"-"`
+	OwnTimeFactor        float64 `json:"-"`
 	// Owner is the one character the jobs are timed and slotted
 	// as (planOwner); OwnerNote is set when the plan spans more
 	// characters than that.
@@ -1382,6 +1387,9 @@ func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs)
 	p.RxFacility = strings.TrimSpace(q.Get("rfac"))
 	p.RxSlotsFree, p.RxSlotsTotal, p.RxSlotsKnown = app.planFreeReactionSlots(ctx, chars, scoped)
 	p.TimeFactor, p.TimeNote = factor, timeNote
+	p.OwnSlots, _ = planSlots("", app.deps.SlotSkillIDs(ctx), scoped, owner)
+	p.OwnRxSlots, _ = planReactionSlots("", scoped, owner)
+	p.OwnTimeFactor, _ = planTimeFactor("", app.planTimeSkills(ctx), scoped, owner)
 	if owner != nil {
 		p.Owner = owner.Name
 	}

@@ -8,7 +8,7 @@
 {{$s := .}}
 {{$open := ""}}{{if $s.SpecAsked}}{{$open = $s.OpenDrawer}}{{end}}
 <div class="l-page"><div class="l-stack cs-page">
-<nav class="fchips cs-hunts" aria-label="Quick hunts">
+<nav class="fchips cs-hunts" data-narrow="swipe" aria-label="Quick hunts">
   <span class="l-label">Quick hunts</span>
   <a class="fchip hunt-flame" href="{{$s.HuntJita}}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c1 4-3 5-3 8a3 3 0 0 0 6 0c0-1-.5-2-1-3 2 1 4 3 4 6a6 6 0 0 1-12 0c0-5 5-7 6-11z"/></svg>Jita Steals (≤85%)</a>
   <a class="fchip hunt-abyss" href="{{$s.HuntAbyssal}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-24 12 12)"/></svg>Abyssal Rolls 75+</a>
@@ -68,7 +68,7 @@
         <label class="cs-field cs-wide">Min licensed runs
           <input type="number" name="runs_min" min="0" value="{{$s.Echo.runs_min}}" placeholder="Any"></label>
       </div>
-      <div class="cs-panel-foot"><button class="btn btn-main" type="submit">Show contracts</button></div>
+      <div class="cs-panel-foot"><button class="btn btn-main" type="submit">Search</button></div>
     </section>
     <section class="cs-drawer" data-drawer-panel="abyssal"{{if ne $open "abyssal"}} hidden{{end}}>
       <div class="cs-drawer-head"><h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-24 12 12)"/></svg>Abyssal mutaplasmid roll &amp; valuation filters</h4><button type="button" class="cs-reset" data-reset-drawer="abyssal">Reset Abyssal Filters</button></div>
@@ -127,7 +127,7 @@
         </div>
       </div>
       {{if $s.RollCatalogURL}}<template id="cs-roll-catalog" data-src="{{$s.RollCatalogURL}}"></template>{{end}}{{end}}
-      <div class="cs-panel-foot"><button class="btn btn-main" type="submit">Show contracts</button></div>
+      <div class="cs-panel-foot"><button class="btn btn-main" type="submit">Search</button></div>
     </section>
     <section class="cs-drawer" data-drawer-panel="couriers"{{if ne $open "couriers"}} hidden{{end}}>
       <div class="cs-drawer-head"><h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>Courier logistic &amp; hauling filters</h4><button type="button" class="cs-reset" data-reset-drawer="couriers">Reset Courier Filters</button></div>
@@ -147,7 +147,7 @@
         <label class="cs-field cs-wide">Max days to complete
           <input type="number" name="days_max" min="0" value="{{$s.Echo.days_max}}" placeholder="Any"></label>
       </div>
-      <div class="cs-panel-foot"><button class="btn btn-main" type="submit">Show contracts</button></div>
+      <div class="cs-panel-foot"><button class="btn btn-main" type="submit">Search</button></div>
     </section>
     </div>
   </div>
@@ -221,9 +221,9 @@
         </select></label>
       </div>
     </details>
-    <div class="cs-rail-foot"><button class="btn" type="submit">Show contracts</button></div>
+    <div class="cs-rail-foot"><button class="btn" type="submit">Apply filters</button></div>
   </div>
-  <div class="sheet-foot sheet-only"><a class="btn btn-quiet" href="/contracts/search/">Clear filters</a><button class="btn btn-main" type="submit">Show contracts</button></div>
+  <div class="sheet-foot sheet-only"><a class="btn btn-quiet" href="/contracts/search/">Clear filters</a><button class="btn btn-main" type="submit">Show results</button></div>
   </div>
 
 <section class="l-pane l-pane--main cs-results" id="cs-results" aria-label="Results">

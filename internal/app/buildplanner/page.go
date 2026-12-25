@@ -107,8 +107,8 @@ type planView struct {
 	MarginNote      string
 	PricesNote      string
 
-	// What the reader set, "" where the plan picks the figure itself.
-	SetME, SetTE, SetSlots, SetRxSlots, SetTime string
+	// The ME and TE the reader set for every blueprint, "" for none.
+	SetME, SetTE string
 
 	// "Judge as" scoping (character or tag), empty/nil when the
 	// plan is judged generally: a skill check against the
@@ -179,6 +179,28 @@ type planRowView struct {
 	BvB        string // Buy-vs-build delta ("Build saves 1.2M" / "Buy saves 500K")
 	Note       string // surplus / cycle / covered-by-stock notes
 	SkillsLine string
+}
+
+// researchFrom says where a blueprint's ME or TE comes from (plan.js
+// has the same words).
+var researchFrom = map[string]string{"owned": "owned blueprint", "override": "set by you", "assumed": "not owned"}
+
+// researchLine writes a job's ME and TE and where they come from, once
+// when it is the same for both.
+func researchLine(n *buildplan.Node) string {
+	if n.Blueprint.Reaction {
+		return "Reaction formula"
+	}
+	me, te := fmt.Sprintf("ME %d%%", n.ME), fmt.Sprintf("TE %d%% (%s)", n.TE, researchFrom[n.TESource])
+	if n.MESource != n.TESource {
+		me += " (" + researchFrom[n.MESource] + ")"
+	}
+	return me + " · " + te
+}
+
+// countOf writes a count with its word: "1 run", "1,200 units".
+func countOf(n int64, word string) string {
+	return esi.FormatInt(n) + " " + word + humanize.PluralSuffix(int(n))
 }
 
 // planBlueprint is one blueprint's row in the ME/TE settings: the
@@ -569,13 +591,13 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 		view.BlueprintName = nameOf(rootBP.BlueprintTypeID)
 		perRun := buildplan.QuantityPerRun(rootBP)
 		if perRun > 1 {
-			view.ProducedLine = fmt.Sprintf("%s units (%s runs × %s per run)",
-				esi.FormatInt(root.ProducedQty), esi.FormatInt(root.Runs), esi.FormatInt(perRun))
+			view.ProducedLine = fmt.Sprintf("%s (%s × %s per run)",
+				countOf(root.ProducedQty, "unit"), countOf(root.Runs, "run"), esi.FormatInt(perRun))
 		} else {
-			view.ProducedLine = fmt.Sprintf("%s units (%s runs)", esi.FormatInt(root.ProducedQty), esi.FormatInt(root.Runs))
+			view.ProducedLine = fmt.Sprintf("%s (%s)", countOf(root.ProducedQty, "unit"), countOf(root.Runs, "run"))
 		}
 		if rootBP.MaxProductionLimit > 0 {
-			view.MaxRunNote = fmt.Sprintf("Blueprint max production limit: %s runs", esi.FormatInt(rootBP.MaxProductionLimit))
+			view.MaxRunNote = "Blueprint max production limit: " + countOf(rootBP.MaxProductionLimit, "run")
 		}
 		for _, s := range rootBP.Skills {
 			view.Skills = append(view.Skills, fmt.Sprintf("%s %s", nameOf(s.TypeID), esi.RomanLevel(int(s.Level))))
@@ -652,20 +674,12 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	if !anyOwned {
 		view.BlueprintNote = "None of these blueprints are owned by " + cmp.Or(scope.Label, "your characters") + ", so each starts at 0."
 	}
-	set := func(name string, inUse float64) string {
-		if _, ok := planNumber(q.Get(name), 0, 1); !ok {
-			return ""
-		}
-		return strconv.FormatFloat(inUse, 'f', -1, 64)
-	}
 	if in.MEAll != nil {
 		view.SetME = strconv.Itoa(*in.MEAll)
 	}
 	if in.TEAll != nil {
 		view.SetTE = strconv.Itoa(*in.TEAll)
 	}
-	view.SetSlots, view.SetRxSlots = set("slots", float64(meta.Slots)), set("rslots", float64(meta.RxSlots))
-	view.SetTime = set("timef", meta.TimeFactor)
 
 	// The shopping list (CSV) is the full build's, each line priced by
 	// walking the sell orders for its quantity (planFinishPreset), so it
@@ -744,15 +758,8 @@ func planRow(n *buildplan.Node, nameOf func(int64) string) planRowView {
 	switch {
 	case n.Blueprint != nil:
 		row.Badge = "Build"
-		row.RunsLine = fmt.Sprintf("%s runs → %s", esi.FormatInt(n.Runs), esi.FormatInt(n.ProducedQty))
-		switch n.MESource {
-		case "owned":
-			row.ME = fmt.Sprintf("ME %d%% · TE %d%% (owned blueprint)", n.ME, n.TE)
-		case "override":
-			row.ME = fmt.Sprintf("ME %d%% · TE %d%% (your override)", n.ME, n.TE)
-		default:
-			row.ME = fmt.Sprintf("ME %d%% · TE %d%% (not owned)", n.ME, n.TE)
-		}
+		row.RunsLine = countOf(n.Runs, "run") + " → " + esi.FormatInt(n.ProducedQty)
+		row.ME = researchLine(n)
 		row.Time = humanize.Duration(time.Duration(n.TimeSeconds) * time.Second)
 		if len(n.Blueprint.Skills) > 0 {
 			parts := make([]string, 0, len(n.Blueprint.Skills))

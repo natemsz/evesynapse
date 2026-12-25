@@ -350,14 +350,6 @@
    quantities stay in the numeral face their cells give them. */
 .cs-row :is(.cs-morelines, .cs-place) { font-family: var(--font-body); }
 .cs-qty { color: #ff9848; flex: none; white-space: nowrap; }
-/* The contents cap's overflow line: a quiet text button
-   under the fifth line; clicking it toggles the row's
-   drawer, where the full contents list. */
-.cs-morelines {
-  display: block; background: none; border: 0; padding: 0; cursor: pointer;
-  font: inherit; font-size: var(--fs-xs); color: var(--muted); margin-bottom: 0.25rem;
-}
-.cs-morelines:hover { color: var(--accent); }
 .cs-place {
   display: inline-block; max-width: calc(100% - 62px); vertical-align: bottom;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -980,7 +972,10 @@
   & .cs-spec { font-size: var(--fs-sm); color: var(--text); }
   & .cs-spec.ab { color: var(--icon-abyss); }
   & .cs-rest { font-size: var(--fs-sm); color: var(--text); line-height: 1.4; }
-  & .cs-morelines { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  /* What a row leaves out: a quiet button that opens the row's drawer,
+     which lists it all. */
+  & .cs-morelines { display: inline; min-height: 0; margin-bottom: 0.25rem; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  & .cs-morelines:hover { color: var(--accent); }
   & .cs-meta { font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
   & .cs-meta q { color: var(--note); }
   & .cs-meta a { color: inherit; }

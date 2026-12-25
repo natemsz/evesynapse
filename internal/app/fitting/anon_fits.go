@@ -115,7 +115,7 @@ func (app *tool) anonFitHistory(ctx context.Context, r *http.Request) []anonFitE
 			ShipName:  app.deps.TypeName(ctx, row.ShipTypeID),
 			ShareURL:  "/fittings/share/" + tok + "/",
 			DeleteURL: "/fittings/share/" + tok + "/delete",
-			Updated:   row.UpdatedAt.Format("2006-01-02"),
+			Updated:   row.UpdatedAt.Format("Jan 2, 2006"),
 		})
 	}
 	return out

@@ -896,8 +896,8 @@ func (app *Application) applyCompositeCard(ctx context.Context, rv *reportView, 
 }
 
 // wbRailItem is one member's line in the workbench's related
-// rail: its kind, age and poster, what it adds to or misses
-// from the group picture, and whether it is the report open.
+// rail: its kind, age and poster, how it compares with the page,
+// and whether it is the report open.
 type wbRailItem struct {
 	ReportID int64
 	Kind     string
@@ -969,12 +969,11 @@ func wbRailKinds(comp *intelComposite) string {
 	return strings.Join(parts, " · ")
 }
 
-// compMemberDelta words one member's difference from the group
-// picture: hulls and pilots the composite holds that the member
-// does not (+), and hulls and pilots the member holds that the
-// composite no longer does (-, a superseded reading's leftovers).
+// compMemberDelta compares one member with the page, which adds the
+// group's reports together: the ships and pilots it is missing, and
+// those it has that a newer reading no longer does.
 func compMemberDelta(comp *intelComposite, m compMember) string {
-	var parts []string
+	var missing, gone []string
 	if comp.DScan != nil && m.Tallies != nil {
 		compT := map[string]int{}
 		for _, list := range [][]scanCount{comp.DScan.Types, comp.DScan.Deployables} {
@@ -994,10 +993,10 @@ func compMemberDelta(comp *intelComposite, m compMember) string {
 			}
 		}
 		if plus > 0 {
-			parts = append(parts, "+"+humanize.Plural(plus, "hull"))
+			missing = append(missing, humanize.Plural(plus, "ship"))
 		}
 		if minus > 0 {
-			parts = append(parts, "-"+humanize.Plural(minus, "hull"))
+			gone = append(gone, humanize.Plural(minus, "ship"))
 		}
 	}
 	if comp.Local != nil && m.PilotIDs != nil {
@@ -1021,16 +1020,23 @@ func compMemberDelta(comp *intelComposite, m compMember) string {
 			}
 		}
 		if plus > 0 {
-			parts = append(parts, "+"+humanize.Plural(plus, "pilot"))
+			missing = append(missing, humanize.Plural(plus, "pilot"))
 		}
 		if minus > 0 {
-			parts = append(parts, "-"+humanize.Plural(minus, "pilot"))
+			gone = append(gone, humanize.Plural(minus, "pilot"))
 		}
 	}
-	if len(parts) == 0 && (m.Tallies != nil || m.PilotIDs != nil) {
-		return "matches the group picture"
+	var parts []string
+	if len(missing) > 0 {
+		parts = append(parts, "missing "+strings.Join(missing, ", "))
 	}
-	return strings.Join(parts, ", ")
+	if len(gone) > 0 {
+		parts = append(parts, strings.Join(gone, ", ")+" gone since")
+	}
+	if len(parts) == 0 && (m.Tallies != nil || m.PilotIDs != nil) {
+		return "same as this page"
+	}
+	return strings.Join(parts, "; ")
 }
 
 // appendUniqueID adds id to ids once.

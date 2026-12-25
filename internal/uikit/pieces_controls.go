@@ -84,6 +84,7 @@ var controlPieces = []Piece{
 		},
 		Marks: []Mark{
 			{".on", "on the choice in force, with aria-current=\"page\""},
+			{".cnt", "on a count after a choice's words: quieter, and in the same face, so the two share a line"},
 			{".seg-row--end", "on the row: it sits at the right edge"},
 		},
 	},

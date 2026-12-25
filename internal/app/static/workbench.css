@@ -13,7 +13,13 @@
 .wb > * { margin-block: 0; }
 .wb-missing { padding: 1rem 0; }
 
-/* Header */
+/* Header. The title is the report's own headline, a step over a
+   panel's. */
+.wb-top > h2 { font-size: var(--fs-4xl); }
+@container page (width < 45rem) { .wb-top > div { flex: 1 0 100%; } }
+/* The counts are read from across a desk while something is
+   happening, so they are the largest figures on the page. */
+.wb-glance > :not(:last-child) { --fs-stat: var(--fs-6xl); --l-stat-fit: 22cqw; }
 .wb-meta { margin: 0.3rem 0 0; color: var(--muted); font-size: var(--fs-sm); display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .wb-headline { margin: 0.55rem 0 0; max-width: 62ch; font-size: var(--fs-lg); color: var(--text); }
 /* The tracked gang's strip in the head: the gang this report's

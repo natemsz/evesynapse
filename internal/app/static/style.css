@@ -183,12 +183,18 @@
 /* The heading face: Rajdhani SemiBold (and Bold), set in capitals.
    Regular rides along for the dropdown menu items, and Medium
    reads the open prose. SIL Open Font License; self-hosted
-   (font-src 'self'). */
+   (font-src 'self'). It is set in capitals, so its line is measured
+   from them: the overrides move 5% of the line from under the letters
+   to over them, and a word centered in a box looks centered, at every
+   screen scale. */
 @font-face {
   font-family: 'Rajdhani';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
+  ascent-override: 98%;
+  descent-override: 30%;
+  line-gap-override: 0%;
   src: url('/static/fonts/rajdhani-400.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
@@ -197,6 +203,9 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
+  ascent-override: 98%;
+  descent-override: 30%;
+  line-gap-override: 0%;
   src: url('/static/fonts/rajdhani-400-ext.woff2') format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
@@ -205,6 +214,9 @@
   font-style: normal;
   font-weight: 500;
   font-display: swap;
+  ascent-override: 98%;
+  descent-override: 30%;
+  line-gap-override: 0%;
   src: url('/static/fonts/rajdhani-500.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
@@ -213,6 +225,9 @@
   font-style: normal;
   font-weight: 500;
   font-display: swap;
+  ascent-override: 98%;
+  descent-override: 30%;
+  line-gap-override: 0%;
   src: url('/static/fonts/rajdhani-500-ext.woff2') format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
@@ -221,6 +236,9 @@
   font-style: normal;
   font-weight: 600;
   font-display: swap;
+  ascent-override: 98%;
+  descent-override: 30%;
+  line-gap-override: 0%;
   src: url('/static/fonts/rajdhani-600.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
@@ -229,6 +247,9 @@
   font-style: normal;
   font-weight: 600;
   font-display: swap;
+  ascent-override: 98%;
+  descent-override: 30%;
+  line-gap-override: 0%;
   src: url('/static/fonts/rajdhani-600-ext.woff2') format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
@@ -237,6 +258,9 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
+  ascent-override: 98%;
+  descent-override: 30%;
+  line-gap-override: 0%;
   src: url('/static/fonts/rajdhani-700.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
@@ -997,7 +1021,7 @@ h3 + .tw > table, h3 + table {
   min-height: var(--control-h);
   padding: 0.2rem 0.85rem;
   font-size: var(--fs-xs);
-  line-height: 1.2;
+  line-height: normal;
   color: var(--text-bright);
   background: linear-gradient(180deg,
     color-mix(in srgb, var(--accent) 16%, color-mix(in srgb, #fff 8%, var(--surface-raise))),
@@ -1632,33 +1656,37 @@ footer .hash-pop {
 .card[id] { scroll-margin-top: 4.5rem; }
 /* Section tabs, sub-tabs and strategy tabs read as controls:
    Rajdhani capitals at 12px, medium weight, regular letter
-   spacing. */
+   spacing. A control's line is the face's own (line-height: normal):
+   any other height leaves a fraction of a pixel over, which the
+   browser rounds upward, and the word rides high in its box. */
 .section-tabs a, .section-tabs .tabs-more-btn, .section-subtabs a, .section-subtabs .tabs-more-btn, .ti-tabs button, .l-seg > *, .cs-tab {
   font-family: var(--font-display);
   font-weight: var(--fw-display);
   text-transform: uppercase;
   letter-spacing: normal;
   font-size: var(--fs-xs);
+  line-height: normal;
 }
 /* Type roles (FRONTEND.md, "Type roles"): one rule per role, and a
    class joins a role by joining its selector list here, never by
    restating the type in its own rule.
    Chip: a filter control. Its own rule gives the shape, the color
    and the on state. */
-.chip, .fchip, .cs-deals, .ap-preset {
+.chip, .fchip, .cs-deals, .ap-preset, .bp-pin-btn {
   font-family: var(--font-display);
   font-size: var(--fs-2xs);
   font-weight: var(--fw-display);
   font-synthesis-weight: none;
   text-transform: uppercase;
   letter-spacing: 0.06em;
+  line-height: normal;
 }
 /* Badge: a word that states a status or a kind (kill or loss,
    outstanding, mastered, solo, preset). Its tone comes from its own
    rule. */
 .badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .ib-tag,
 .prodline-chip, .fit-saved, .asmbadge, .ov-tag,
-.iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .ct-flag, .ov-live, .pc-type {
+.iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .ct-flag, .ov-live, .pc-type, .plan-chip, .plan-flag {
   font-family: var(--font-display);
   font-size: var(--fs-2xs);
   font-weight: var(--fw-display);
@@ -1675,7 +1703,7 @@ footer .hash-pop {
 @supports (text-box: trim-both cap alphabetic) {
   :is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .ib-tag:not(.ib-tag-phys),
       .prodline-chip, .fit-saved, .asmbadge, .ov-tag,
-      .iw-state, .co-state, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .pc-type) {
+      .iw-state, .co-state, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .pc-type, .plan-chip, .plan-flag) {
     text-box: trim-both cap alphabetic;
     padding-top: 0.42em !important;
     padding-bottom: 0.42em !important;
@@ -2520,7 +2548,7 @@ tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid var(--hairl
 /* The pin toggle on the Blueprints page: a quiet button that wears
    the shared selection when its blueprint is pinned. */
 .bp-pin { margin: 0; }
-.bp-pin-btn { background: none; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: var(--r-sm); color: var(--muted); cursor: pointer; font: inherit; font-family: var(--font-display); font-synthesis-weight: none; font-weight: var(--fw-display); font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: 0.06em; line-height: 1; padding: 0.22rem 0.5rem; }
+.bp-pin-btn { background: none; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: var(--r-sm); color: var(--muted); cursor: pointer; padding: 0.1rem 0.5rem; }
 .bp-pin-btn:hover, .bp-pin-btn:focus-visible { color: var(--text); border-color: var(--accent); }
 .bp-pin-btn.on { color: var(--text-bright); border-color: var(--sel-edge); background: var(--sel-bg); }
 /* A fleet table taller than its module scrolls inside it, and the

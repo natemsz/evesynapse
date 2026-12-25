@@ -14,6 +14,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 // add stores one notification for the fixture's account.
@@ -156,7 +157,7 @@ func TestNotificationsPageAndMarkRead(t *testing.T) {
 	_, body = getPage(t, f.app, cookie, "/notifications/")
 	mustContain(t, "/notifications/", body,
 		`<a href="/character/?character=90000001&amp;view=1">Fixture Ceo finished training Mechanics V</a> <small>new</small>`,
-		`<td>Skill complete</td>`, `<td>New killmail</td>`, `2026-10-08 12:00 UTC`,
+		`<td>Skill complete</td>`, `<td>New killmail</td>`, humanize.Moment(notifyT0),
 		`<small>2 unread</small>`, `<button type="submit">Mark all read</button>`)
 	if strings.Contains(body, "Somebody else") {
 		t.Fatal("another account's notification is shown")

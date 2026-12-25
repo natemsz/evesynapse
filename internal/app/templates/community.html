@@ -130,7 +130,7 @@
       </ul>
       {{end}}
       <div class="cm-tools">
-        {{with .Tabs}}<nav class="l-cluster" aria-label="Which people to show">{{range .}}<a class="chip{{if .On}} on{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}{{with .Count}} {{.}}{{end}}</a>{{end}}</nav>{{end}}
+        {{with .Tabs}}<nav class="l-seg" aria-label="Which people to show">{{range .}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}}{{with .Count}} <span class="cnt">{{.}}</span>{{end}}</a>{{end}}</nav>{{end}}
         <search>
           <form method="get" action="{{.Path}}" class="cm-search">
             {{with .Show}}<input type="hidden" name="show" value="{{.}}">{{end}}

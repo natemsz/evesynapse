@@ -43,7 +43,7 @@
 {{if .Planner.Notice}}<p>{{.Planner.Notice}}</p>{{end}}
 
 {{if not .Planner.Plan}}
-<div class="l-tiles bpl-tiles">
+<div class="l-tiles l-flat bpl-tiles">
   <div class="l-stat"><span class="l-stat-label">Landed cost</span><span class="l-stat-value">—</span></div>
   <div class="l-stat"><span class="l-stat-label">Market value</span><span class="l-stat-value">—</span></div>
   <div class="l-stat"><span class="l-stat-label">Projected margin</span><span class="l-stat-value">—</span></div>
@@ -68,7 +68,7 @@
 </div>
 {{end}}
 {{with .SystemNote}}<p class="warn-note bpl-sysnote">{{.}}</p>{{end}}
-<section class="l-panel l-focus plan-head">
+<section class="l-panel l-focus l-flat plan-head">
 <div class="plan-headrow">
   <div class="plan-head-id">
     <h2 class="plan-title">{{.ProductName}}</h2>
@@ -162,7 +162,7 @@
 
 {{if .Meta}}
 <div class="l-stack bpl-plan" id="plan" data-plan="1">
-<div class="l-tiles bpl-tiles">
+<div class="l-tiles l-flat bpl-tiles">
   <div class="l-stat"><span class="l-stat-label">Landed cost</span><span class="l-stat-value" id="plan-landed">{{.HdrLanded}}</span><span class="l-stat-sub" id="plan-landed-sub">{{.HdrLandedSub}}</span></div>
   <div class="l-stat"><span class="l-stat-label">Market value</span><span class="l-stat-value" id="plan-value">{{.HdrValue}}</span><span class="l-stat-sub">reference sell price</span></div>
   <div class="l-stat"><span class="l-stat-label">Projected margin</span><span class="l-stat-value{{if .HdrProfitCls}} {{.HdrProfitCls}}{{end}}" id="plan-margin">{{.HdrMargin}}</span><span class="l-stat-sub{{if .HdrProfitCls}} {{.HdrProfitCls}}{{end}}" id="plan-margin-sub">{{.HdrMarginSub}}</span></div>

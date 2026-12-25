@@ -266,8 +266,10 @@ roles: those are for panels that are all on the page.
 
 `.l-seg` (layout.css) is the one switch: a joined box, as tall as a
 field, for a few choices of which one is always on. Views, time windows,
-listing states and local panels all use it. The pick is filled with
-`--accent`, its text in `--on-accent`.
+listing states and local panels all use it. It is lit from above like the
+landing page's buttons: the box is glass, and the pick is filled with
+`--accent`, running to the box's edges, with its text in `--on-accent`. A
+count goes in a `.cnt` and stays in the words' face, so both share a line.
 
 - **Links:** `<nav class="l-seg">` around `<a href="...">` items; the
   active one has `class="on"` and `aria-current="page"`.
@@ -1483,14 +1485,14 @@ it. Find the job here and use its part as it is.
 | Figures that belong together: what a page opens with, a hull's slots, a report's totals | one `.l-split` of `.l-stat`, under the page's toolbar or subject. It measures itself, so the same card works in a panel or a drawer | one block with dividers reads as one set of facts, and has one light instead of five side by side |
 | Figures with a state each: ISK won or lost, a widget's counts | `.l-tiles` of `.l-stat`, with `.l-tiles--money` where the state is a gain or a loss | the state colors the tile it belongs to, and nothing beside it |
 | What a page is about: a pilot, a place, an item | `.l-subject` in an `.l-panel` | the picture, name, tags and ways onward sit in the same place every time |
-| How far a block stands out | flat (`.l-panel`), or raised in three steps: `.l-lift` (lit from above, with a shadow), `.l-glow` (and a light inside the top right corner), `.l-focus` (and a bright line along the top). Stats and split cards are raised without a class. `--edge-light` is the color, for a state | each step is the one before it and one thing more, so the steps are read without being learned |
+| How far a block stands out | flat (`.l-panel`), or raised in three steps: `.l-lift` (lit from above, with a shadow), `.l-glow` (and a light inside the top right corner), `.l-focus` (and a bright line along the top). `.l-flat` takes the light off a page that is already full of blocks: the Build Planner. Stats and split cards are raised without a class. `--edge-light` is the color, for a state | each step is the one before it and one thing more, so the steps are read without being learned |
 | The one block a page opens with | `.l-focus` on it: the subject, the filter bar, the split card or the row of tiles | it says "start here", so a page has one, and a pop-up has its own |
 | Light inside a block | `.l-focus`, `.l-glow`, figures with a state, Home's glance tiles, pop-ups, and a linked figure under the pointer | light picks out the few blocks that matter; every other block is flat or only raised, because light on all of them picks out none |
 | The block under the pointer | the same light, brighter, with its fade kept: in the state's color, or the theme's where there is no state. A card that is flat at rest catches it along its top and right | the fade is what makes it light; one color all the way around is only a box |
 | A line inside a block: under a heading, between rows | `--hairline`, a neutral gray | the theme's color is for a pick or an action, and a divider is neither |
 | A gain, a loss, a warning | `--good`, `--bad`, `--warn` | one color for each meaning, and the color vision modes re-color all three in one place |
 | Something that opens | `--gold` | a gold word is always a link, so a figure or a warning is never gold |
-| The pick in force | a switch fills with `--accent`; a chip, a card or a row in a list takes `--sel-bg` and `--sel-edge`. A switch that means good or bad keeps that color, on and off: Deals only is `--good` | a switch always has one pick, so it can be loud; a list can have many |
+| The pick in force | a switch fills with `--accent`, lit like the landing page's main button; a chip, a card or a row in a list takes `--sel-bg` and `--sel-edge`. A switch that means good or bad keeps that color, on and off: Deals only is `--good` | a switch always has one pick, so it can be loud; a list can have many |
 | Things people choose by their look: fits, rolled modules | `.l-cards` of `.l-card`, each with its picture's color behind it | the picture is how a reader finds one again; facts people compare down a column stay a table, and a page can offer both |
 | A list with many filters | the console, filters in the list pane | the filters stay beside the results, and both sit in one frame |
 | A search with a few fields | `.l-panel.l-filterbar` over the results' own `.l-panel` | the question and the answer are two blocks |
@@ -1508,7 +1510,7 @@ it. Find the job here and use its part as it is.
 | The state of a row or a card | a colored left edge | it lines up down a list; a colored top would read as an opening figure |
 | A share of a whole | `.l-meter`, in `--data` unless it carries a state | a colored bar means something is good, bad or running out |
 | More pages | the `pager` partial; a feed that has no count puts its "Older" link in `.l-pager` | one place and one look for "there is more" |
-| A point in time | `humanize.Moment`: `2026-12-24 03:00 UTC`; a day alone `2026-12-24` | it sorts, and it reads the same in every country |
+| A point in time | `humanize.Moment`: `Jan 24, 16:05 UTC`, with the year when it is not this one; a column of records keeps `2026-01-24 16:05 UTC` (`humanize.Finish`) | a sentence reads like a sentence, and a column lines up |
 
 Three times keep a form of their own. A planned fleet names its weekday
 first (`Tue 2026-12-29 03:00 UTC`), because people plan by the day. A
@@ -1743,7 +1745,8 @@ it. These are the rules that go with them:
 - **A raised block** takes one step: `.l-lift`, `.l-glow` or `.l-focus`.
   `.l-focus` goes on one block, at the top: the subject, the filter bar,
   the split card or the row of tiles. A block with a state sets
-  `--edge-light` and keeps its step.
+  `--edge-light` and keeps its step. `.l-flat` beside the step takes the
+  light off, for a page that is already full of blocks.
   The frame is drawn on the block's `::after`, so a raised block cannot
   use its own for anything else.
 - **The subject** (`.l-subject`) is what the page is about: `.l-pic` for
@@ -1961,6 +1964,7 @@ With less room: it takes the full width. The heading row's link or tabs move und
 - `.l-lift`: raised: lit from above, darker toward its foot, with a shadow under it
 - `.l-glow`: raised, with a light inside its top right corner
 - `.l-focus`: raised, with that light and a bright line along its top: the one block a page starts with. The three work on any block: a panel, a subject, a filter bar, a split card, or a row of tiles, where each tile takes it
+- `.l-flat`: takes the light off again, on a block or a row of tiles, for a page that is already full of blocks: a plain border, and a block with .l-focus keeps only its line
 - `--edge-light`: on a raised block: the color of its light and its line, for a state. Without it the light is neutral and the line is the theme's
 - `.l-panel-head`: the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it
 - `.l-panel-foot`: the last row: a note, then its pages or links at the far end
@@ -2155,6 +2159,7 @@ With less room: it keeps its shape; its rows wrap as they would on their own.
 With less room: it stays on one line, and moves under its label when the two do not fit side by side.
 
 - `.on`: on the choice in force, with aria-current="page"
+- `.cnt`: on a count after a choice's words: quieter, and in the same face, so the two share a line
 - `.seg-row--end`: on the row: it sits at the right edge
 
 **Tabs** (`/dev/kit/tabs`). Several views of one thing in the same place, one shown at a time. Without JavaScript they all show, each under its own heading.

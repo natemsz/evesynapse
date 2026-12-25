@@ -22,8 +22,8 @@
       <button class="btn" type="submit">Search</button>
     </form>
     {{if .ScopeKind}}<p class="kb-scope"><span class="kb-scope-k">{{.ScopeLabel}}</span> {{if .ScopeProfileHref}}<a href="{{.ScopeProfileHref}}"><strong>{{.ScopeName}}</strong></a>{{else}}<strong>{{.ScopeName}}</strong>{{end}} <a class="kb-scope-x" href="{{.ClearHref}}" aria-label="Show every kill">×</a></p>{{end}}
-    <nav class="fchips" data-narrow="swipe" aria-label="Show">
-      {{range .Chips}}<a class="fchip{{if .Active}} on{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+    <nav class="l-seg" aria-label="Show">
+      {{range .Chips}}<a{{if .Active}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}}</a>{{end}}
     </nav>
     <span class="badge kill kb-live-pill" data-live-pill role="status" hidden>Live</span>
   </div>

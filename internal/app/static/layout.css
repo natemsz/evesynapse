@@ -549,22 +549,28 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 
 /* Switch: a few choices where one is always on, joined in one box as
    tall as a field. Each draws the line above it and to its left, and the
-   box clips the outer ones, so a second row joins up too. They are links, labels around a checkbox, or the
-   tabs of a [data-tabs] tablist (app.js "Tabs"). The one in force wears
-   the selection, as a picked row or chip does; a solid accent fill is
-   the main button's alone.
+   box clips the outer ones, so a second row joins up too. They are
+   links, labels around a checkbox, or the tabs of a [data-tabs] tablist
+   (app.js "Tabs"). It is lit from above like the landing page's
+   buttons: the box is their glass one, and the choice in force their
+   ember one, laid over the lines on both its sides. A count (.cnt)
+   stays in the words' face, so the two share a line.
    Without script a tablist stays hidden and every panel shows under its
    own heading; with it, .tabs-on lands on the container and the
    panels' .l-tab-h headings step aside, since the tab names the panel.
    A tablist in a toolbar with other controls puts .tabs-on on the
    toolbar, and the panels that follow it read the same. */
-.l-seg { display: inline-flex; flex-wrap: wrap; width: fit-content; max-width: 100%; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: var(--row-alt); }
+.l-seg { display: inline-flex; flex-wrap: wrap; width: fit-content; max-width: 100%; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: linear-gradient(rgba(255, 255, 255, 0.09), transparent 55%), var(--row-alt); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.45); }
 .l-seg[hidden] { display: none; }
 .l-seg > * { display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; min-height: calc(var(--control-h) - 1px); margin: -1px 0 0 -1px; padding: 0 0.8rem; border: 0 solid var(--glass-edge); border-width: 1px 0 0 1px; border-radius: 0; background: none; color: var(--muted); letter-spacing: 0.06em; white-space: nowrap; text-decoration: none; cursor: pointer; }
 .l-seg > :where(a, button, label):hover { color: var(--text); background: var(--row-hover); text-decoration: none; }
-.l-seg > :is(.on, [aria-selected="true"], [aria-current], :has(> input:checked)) { background: var(--accent); color: var(--on-accent); }
+.l-seg > :is(.on, [aria-selected="true"], [aria-current], :has(> input:checked)) {
+  position: relative; z-index: 1; margin-right: -1px; border-color: transparent; color: var(--on-accent);
+  background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 62%, var(--gold)), color-mix(in srgb, var(--accent) 94%, white) 85%) border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(0, 0, 0, 0.22), 0 0 14px color-mix(in srgb, var(--accent) 32%, transparent);
+}
 .l-seg > :is(:focus-visible, :has(> input:focus-visible)) { outline: 2px solid var(--accent); outline-offset: -2px; }
-.l-seg .cnt { font-family: var(--font-num); opacity: 0.75; }
+.l-seg .cnt { opacity: 0.75; }
 /* Over what it switches, where the parent leaves no space of its own. */
 :is(.l-panel, .l-pane, .tabs-on:has(> [role="tabpanel"])) > .l-seg:not(:last-child) { margin-bottom: var(--space-3); }
 .tabs-on > [role="tabpanel"] > .l-tab-h, .tabs-on ~ [role="tabpanel"] > .l-tab-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -718,7 +724,11 @@ a.l-stat:hover { text-decoration: none; }
    falling the same way, brighter, and in the theme's color where the
    block has none. A linked figure in a split card has no frame to
    light, so its ground changes instead. The frame is the block's
-   ::after: a raised block has none left for anything else. */
+   ::after: a raised block has none left for anything else.
+
+   .l-flat takes the light off again, on a block or a row of tiles, for
+   a page that is already full of blocks (the Build Planner): an even
+   border, no gradient, and a focus block keeps only its line. */
 @property --edge-hue { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @property --edge-lamp { syntax: "<number>"; inherits: true; initial-value: 1; }
 @property --edge-glow { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
@@ -730,7 +740,7 @@ a.l-stat:hover { text-decoration: none; }
   --edge-shine: inset 0 2px 0 rgba(255, 255, 255, 0.07);
   position: relative;
 }
-:is(.l-stat, .l-split, .l-lift, .l-glow, .l-focus, .glance-tile, .l-tiles--cards > .l-panel):where(:not(.l-tiles, .l-split > *, .w-card .l-stat)) {
+:is(.l-stat, .l-split, .l-lift, .l-glow, .l-focus, .glance-tile, .l-tiles--cards > .l-panel):where(:not(.l-tiles, .l-split > *, .w-card .l-stat, .l-flat, .l-flat > *)) {
   --edge-hue: var(--edge-light, var(--light));
   border: 0;
   background: radial-gradient(115% 95% at 88% 0%, color-mix(in srgb, var(--edge-hue) calc(var(--edge-glow) * (0.6 + 0.4 * var(--edge-lamp))), transparent), transparent 68%), linear-gradient(rgba(255, 255, 255, 0.03), transparent 40%, rgba(0, 0, 0, 0.2)), var(--edge-ground, var(--surface-inset));
@@ -752,6 +762,8 @@ a.l-stat:hover { text-decoration: none; }
   --edge-shine: inset 0 3px 0 color-mix(in srgb, var(--edge-light, var(--accent)) 35%, transparent);
 }
 :is(a.l-stat, .glance-tile):is(:hover, :focus-within) { --edge-lamp: 1.8; --edge-glow: 22%; --light: var(--accent); }
+.l-flat > .l-stat { box-shadow: var(--lift); }
+.l-flat.l-focus { box-shadow: inset 0 2px 0 var(--accent), var(--lift); }
 /* Where the figures are ISK won or lost, the light is their state's. */
 .l-tiles--money > .l-stat { --edge-light: var(--l-stat-color); }
 
@@ -1265,6 +1277,10 @@ tbody tr[data-row-sel] { cursor: pointer; }
 :where(.l-filterbar, .l-filterbar > .filter-fields) > label:has(> input[type="checkbox"]) { flex: none; flex-direction: row; align-items: center; min-height: var(--control-h); }
 .l-filterbar .region-pick { flex-basis: 10rem; }
 .l-filterbar > .btn { margin-left: auto; }
+/* A search box alone keeps its width where there is room, and its button
+   stays beside it. */
+.l-filterbar > .searchwrap:has(+ .btn) { flex: 1 1 14rem; max-width: 26rem; }
+.l-filterbar > .searchwrap + .btn { margin-left: 0; }
 /* Beside the list, in a sidebar's narrow column. */
 .l-filterbar--side { align-content: flex-start; }
 .l-filterbar--side > .filter-fields > label { flex: 1 1 12rem; }

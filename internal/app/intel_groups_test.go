@@ -298,7 +298,7 @@ func TestWorkbenchGroupRail(t *testing.T) {
 	c := accessChannel{ListAccessibleChannelsRow: db.ListAccessibleChannelsRow{ID: f.chanA, Name: "Group A", CanPost: true}}
 	v := f.app.buildWorkbench(ctx, rep2, c)
 	if !v.Grouped {
-		t.Fatal("the workbench does not render the group picture")
+		t.Fatal("the workbench does not add the group together")
 	}
 	if v.Hulls != 2 || v.PilotsN != 3 {
 		t.Errorf("composite faces: %d hulls, %d pilots, want 2 and 3", v.Hulls, v.PilotsN)

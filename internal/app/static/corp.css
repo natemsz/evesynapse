@@ -231,7 +231,7 @@ form.co-card > label { flex: none !important; }
   & .co-kills a:hover { background: var(--row-hover); }
   & .co-kills img { display: block; width: 100%; height: auto; aspect-ratio: 1.5; object-fit: cover; }
   & .co-kills a > :not(img) { display: block; padding: 0 .5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  & .co-kills b { padding-top: .3rem; font-size: var(--fs-sm); color: var(--text-bright); }
+  & .co-kills b { padding-top: .3rem; font-size: var(--fs-sm); color: var(--gold); }
   & .co-kills small { font-size: var(--fs-xs); color: var(--good); }
   & .co-kills .l small { color: var(--bad); }
 

@@ -52,13 +52,20 @@ func Finish(raw string) string {
 		return ""
 	}
 	if t, err := time.Parse(time.RFC3339, raw); err == nil {
-		return Moment(t)
+		return t.UTC().Format("2006-01-02 15:04 UTC")
 	}
 	return raw
 }
 
-// Moment writes a point in time the one way pages do: "2006-01-02 15:04 UTC".
-func Moment(t time.Time) string { return t.UTC().Format("2006-01-02 15:04 UTC") }
+// Moment says when something happened or a figure was taken: "Jan 2, 15:04
+// UTC", with the year when it is not this one.
+func Moment(t time.Time) string {
+	t = t.UTC()
+	if t.Year() == time.Now().UTC().Year() {
+		return t.Format("Jan 2, 15:04 UTC")
+	}
+	return t.Format("Jan 2, 2006, 15:04 UTC")
+}
 
 // Clip cuts a string to at most max characters, adding an ellipsis.
 func Clip(s string, max int) string {

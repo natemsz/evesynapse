@@ -9,7 +9,7 @@
 <div class="l-head">
   <div class="l-head-pick">{{template "charselector" .KillmailChars}}</div>
   {{with .Killmails}}{{if and .Loaded .Total}}<p class="l-head-sum">Last <b>{{.Total}}</b> killmails</p>
-  <nav class="l-seg l-head-act" aria-label="Time range">{{range .Ranges}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}}</a>{{end}}</nav>{{end}}{{end}}
+  <div class="l-head-act"><nav class="l-seg" aria-label="Time range">{{range .Ranges}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}}</a>{{end}}</nav></div>{{end}}{{end}}
 </div>
 
 {{if .Killmails}}

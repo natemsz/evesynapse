@@ -114,12 +114,13 @@ func jobSpanKey(v string) string {
 }
 
 type jobBoard struct {
-	Views  []jobFilter // the timeline and the list
-	List   bool
-	Spans  []jobFilter
-	Ticks  []jobTick
-	Pilots []jobBoardPilot
-	Open   *jobOpen
+	List     bool   // the jobs as a list, not on the timeline
+	Count    int    // jobs in the view shown
+	ViewHref string // the same jobs the other way
+	Spans    []jobFilter
+	Ticks    []jobTick
+	Pilots   []jobBoardPilot
+	Open     *jobOpen
 	// Asked: the address names the job, so a phone shows it alone.
 	Asked bool
 	// Scope, View, Span and Text are what the search form sends back.
@@ -229,10 +230,6 @@ func (app *Application) buildJobBoard(ctx context.Context, jq jobsQuery, all, pi
 			open = append(open, j)
 		}
 	}
-	b.Views = []jobFilter{
-		{Label: "Timeline", Count: len(open), On: !b.List, Href: jq.href(map[string]string{"view": ""})},
-		{Label: "List", Count: len(picked), On: b.List, Href: jq.href(map[string]string{"view": jobViewList})},
-	}
 	if len(open) == 0 {
 		b.Closed = len(picked)
 	}
@@ -247,10 +244,11 @@ func (app *Application) buildJobBoard(ctx context.Context, jq jobsQuery, all, pi
 	total := time.Duration(span.hours) * time.Hour
 
 	// The open job: the asked one, else the first in view.
-	inView := open
+	inView, other := open, jobViewList
 	if b.List {
-		inView = picked
+		inView, other = picked, ""
 	}
+	b.Count, b.ViewHref = len(inView), jq.href(map[string]string{"view": other})
 	var chosen *scopedJob
 	for i := range all {
 		if jq.job != 0 && all[i].JobID == jq.job {

@@ -6,6 +6,8 @@
 </nav>
 {{end}}
 
+{{define "view-mode"}}<p class="view-mode"><span class="seg-label">View Mode:</span> <a class="btn btn-quiet" href="{{.Href}}" title="Show this as a {{.Glyph}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-{{.Glyph}}"/></svg>{{.Name}}</a></p>{{end}}
+
 {{define "meter"}}<span class="l-meter" aria-hidden="true"><i class="{{geo "w" .}}"></i></span>{{end}}
 
 {{define "sheet-apply"}}<div class="sheet-foot sheet-only"><button class="btn" type="submit">{{.}}</button></div>{{end}}

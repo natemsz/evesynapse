@@ -298,6 +298,14 @@ A filter that can be off is a chip (`.fchip`), and so is a pick from a list
 that grows with the reader's own data, like their tags. Sections of a page or
 of a work panel are tabs (`.l-tabbar`).
 
+### View mode (`view-mode`)
+
+Where a page shows the same results in two ways, one button at the right
+end of the row names the other: `{{template "view-mode" (viewMode "List"
+$href)}}` (framework_parts.html). The name is `Grid`, `List` or
+`Timeline`, and picks its glyph (`#ico-list` in base.html). The Abyssal
+Market and My Jobs are the worked examples.
+
 ### Expanders (More / Less)
 
 One mechanism for every summary/detail pair: the detail block
@@ -1886,7 +1894,8 @@ Assets and the Character overview are the worked examples.
   top in every form. `.l-back` in the bar returns one level; it
   shows only while the pane it returns to is off screen, so it is
   the native back control on a phone and invisible on a desktop.
-  `.l-close` closes a drawer.
+  `.l-close` closes the inspector: every one has it, in this bar, and
+  it shows wherever the inspector can be closed.
 - **Level links carry `data-l-step`** (`in` or `out`). With one
   pane showing they land at the console's top like a new screen;
   side by side they keep the reader's place (swap.js).
@@ -1899,9 +1908,9 @@ Assets and the Character overview are the worked examples.
   ranking table. The drawer form holds up to 120rem, so opening an
   item never squeezes or hides the list's columns; only from 120rem,
   where both fit, does the inspector sit beside it.
-- **Escape closes an open drawer** (app.js), the same as its close
-  link, while the drawer shows and the reader is not typing or in a
-  dialog.
+- **Escape leaves an open inspector** (app.js) by the way out that
+  shows, `.l-close` or on a phone `.l-back`, unless the reader is typing
+  or in a dialog. A page writes no close link or key handler of its own.
 - **A list pane that holds only filters** takes `data-narrow="above"`: it
   stays beside the results down to 34rem, and under that it goes above
   them instead of being a screen of its own. Its bar says "Filters", with

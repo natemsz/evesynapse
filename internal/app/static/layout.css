@@ -554,14 +554,16 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
    links, labels around a checkbox, or the tabs of a [data-tabs] tablist
    (app.js "Tabs"). It is lit from above like the landing page's
    buttons: the box is their glass one, and the choice in force their
-   ember one, laid over the lines on both its sides. A count (.cnt)
+   ember one, laid over the lines on both its sides. The ground stops
+   short of the frame, which would else come out as light as the lit line
+   under it and read as one thick edge. A count (.cnt)
    stays in the words' face, so the two share a line.
    Without script a tablist stays hidden and every panel shows under its
    own heading; with it, .tabs-on lands on the container and the
    panels' .l-tab-h headings step aside, since the tab names the panel.
    A tablist in a toolbar with other controls puts .tabs-on on the
    toolbar, and the panels that follow it read the same. */
-.l-seg { display: inline-flex; flex-wrap: wrap; width: fit-content; max-width: 100%; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: linear-gradient(rgba(255, 255, 255, 0.09), transparent 55%), var(--row-alt); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.45); }
+.l-seg { display: inline-flex; flex-wrap: wrap; width: fit-content; max-width: 100%; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: linear-gradient(rgba(255, 255, 255, 0.09), transparent 55%) padding-box, linear-gradient(var(--row-alt) 0 0) padding-box; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.45); }
 .l-seg[hidden] { display: none; }
 .l-seg--row { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: 2rem; }
 /* An end with more past it fades out: the scroll position drives the
@@ -934,14 +936,15 @@ a.l-stat:hover { text-decoration: none; }
   .l-pane--main { grid-column: 2; grid-row: 1; border-left: 1px solid var(--hairline); border-radius: 0; }
   .l-pane--insp { grid-column: 3; grid-row: 1; border-left: 1px solid var(--hairline); border-radius: 0 var(--l-corner) var(--l-corner) 0; }
   .l-console:not([data-depth="2"], [data-insp="ambient"]) .l-pane--insp { display: none; }
-  /* An inspector bar holding nothing but its back and close links
-     stays out of the pane up here: both links hide at this width,
-     so the bar would hang a blank sticky strip across the pane's
-     top. Bars carrying a title, search, or filters keep theirs.
-     (At medium and narrow the close and back links show, so the
-     bar stays.) The pane keeps its own top padding, like a pane
-     whose bar never rendered. */
-  .l-pane--insp > .l-pane-bar:not(:has(> :not(.l-back, .l-close))) { display: none; }
+  /* An inspector that is always there has nothing to close. */
+  .l-console:not([data-insp="ambient"]) .l-pane--insp .l-close { display: inline-flex; }
+  /* An inspector bar holding nothing but its back and close links takes
+     no height up here, where it would hang a blank strip across the
+     pane's top: its close link sits in the pane's corner, and what
+     comes first in the pane leaves it room. Bars carrying a title,
+     search, or filters keep theirs. */
+  .l-pane--insp > .l-pane-bar:not(:has(> :not(.l-back, .l-close))) { align-items: flex-start; height: 0; margin: 0; padding: 0; border: 0; background: none; }
+  .l-pane--insp > .l-pane-bar:not(:has(> :not(.l-back, .l-close))) + * { padding-inline-end: 2rem; }
   .l-pane--insp:not(:has(> .l-pane-bar > :not(.l-back, .l-close))) { padding-top: var(--space-3); }
 }
 

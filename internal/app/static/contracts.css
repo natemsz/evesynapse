@@ -858,8 +858,6 @@
 .abm-bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
 .abm-bar-hint { color: var(--muted); font-size: var(--fs-xs); }
 .abm-top { justify-content: space-between; }
-.abm-view { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 0 auto; }
-.abm-view svg { width: 1.1rem; height: 1.1rem; margin-right: 0.4rem; }
 /* The cards. */
 .abm-cards { --l-pic: 3rem; --l-card: 19.5rem; --l-card-gap: var(--space-2); --l-wash: 0.34; }
 .abm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }

@@ -6,7 +6,7 @@
 <div class="l-page">
 <div class="l-cluster controls-lg abm-top">
   <p class="prose">{{template "abyssal-howto" "How does EveSynapse price Abyssal modules?"}}</p>
-  <p class="abm-view"><span class="seg-label">View Mode:</span> <a class="btn btn-quiet" href="{{.ViewHref}}" title="Show the results as a {{if .List}}grid{{else}}list{{end}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-{{if .List}}cards{{else}}list{{end}}"/></svg>{{if .List}}Grid{{else}}List{{end}}</a></p>
+  {{if .List}}{{template "view-mode" (viewMode "Grid" .ViewHref)}}{{else}}{{template "view-mode" (viewMode "List" .ViewHref)}}{{end}}
 </div>
 
 <div class="controls-lg abm-toolbar">

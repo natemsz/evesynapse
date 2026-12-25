@@ -6287,20 +6287,20 @@
   syncPresets();
 })();
 
-// Escape closes a console's open inspector drawer (layout.css), the
-// same as its close link: only while that link shows (the drawer
-// forms; side by side it is hidden and there is nothing to close),
-// and never while typing, in a dialog or with a popover open.
+// Escape leaves a console's open inspector (layout.css) by the way out
+// that shows: its close link, or on a phone its back link. Never while
+// typing, in a dialog or with a popover open.
 (function () {
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape" || ev.defaultPrevented) return;
     var t = ev.target;
     if (t && t.closest && t.closest("input, textarea, select, [contenteditable], dialog")) return;
     if (document.querySelector("dialog[open], :popover-open")) return;
-    var close = document.querySelector('.l-console[data-depth="2"] .l-pane--insp .l-close');
-    if (!close || !close.checkVisibility()) return;
+    var out = Array.from(document.querySelectorAll('.l-console[data-depth="2"] .l-pane--insp :is(.l-close, .l-back)'))
+      .find(function (a) { return a.checkVisibility(); });
+    if (!out) return;
     ev.preventDefault();
-    close.click();
+    out.click();
   });
 })();
 

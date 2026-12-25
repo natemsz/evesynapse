@@ -23,9 +23,9 @@ var frameworkPageSheets = []string{"assets.css", "overview.css", "skillplans.css
 // container, so a fixed child would pin to the page, not the screen.
 // TestInspectorNavBarsStayOutOfThePane pins the framework's
 // inspector bar rule: a bar holding nothing but its back and
-// close links stays out of the pane at wide widths, where both
-// links hide -- otherwise every inspector hangs a blank sticky
-// strip across its top. Bars carrying a title, search, or
+// close links takes no height at wide widths: its close link sits
+// in the pane's corner -- otherwise every inspector hangs a blank
+// sticky strip across its top. Bars carrying a title, search, or
 // filters keep their room, and the pane keeps its top padding.
 func TestInspectorNavBarsStayOutOfThePane(t *testing.T) {
 	css := readStatic(t, "layout.css")

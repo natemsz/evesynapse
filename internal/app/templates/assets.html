@@ -194,12 +194,11 @@
   </section>
   {{with $insp}}
   <aside class="l-pane l-pane--insp pane-insp insp" aria-label="Inspector">
-    <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="{{.CloseHref}}">{{if $place}}{{$place}}{{else}}Back{{end}}</a></div>
+    <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="{{.CloseHref}}">{{if $place}}{{$place}}{{else}}Back{{end}}</a><a class="l-close" href="{{.CloseHref}}" aria-label="Close the inspector">✕</a></div>
     {{if .Fallback}}
     <div class="insp-head">
       <span class="amx-art big"><img src="{{.IconURL}}" alt="" width="72" height="72" loading="lazy" data-fallback-src="/static/img/item.svg">{{if .Pip}}<span class="pip pip-{{.PipClass}}">{{.Pip}}</span>{{end}}</span>
       <div class="insp-titles"><h3>{{.Name}}</h3><p class="amx-msub">{{if .TypeName}}{{.TypeName}} · {{end}}{{.GroupName}}</p>{{if .OwnerName}}<p class="amx-msub">{{.OwnerName}}</p>{{end}}</div>
-      <a class="insp-x" href="{{.CloseHref}}" aria-label="Close the inspector">✕</a>
     </div>
     {{template "assets-insp-links" .}}
     <dl class="insp-facts">
@@ -216,7 +215,6 @@
     <div class="insp-head">
       <span class="amx-art big"><img src="{{.IconURL}}" alt="" width="72" height="72" loading="lazy" data-fallback-src="/static/img/item.svg">{{if .Pip}}<span class="pip pip-{{.PipClass}}">{{.Pip}}</span>{{end}}</span>
       <div class="insp-titles"><h3>{{.Name}}</h3><p class="amx-msub">{{if .TypeName}}{{.TypeName}} · {{end}}{{.GroupName}}</p><p class="amx-msub">{{.OwnerName}} · {{.VolumeText}} packaged</p></div>
-      <a class="insp-x" href="{{.CloseHref}}" aria-label="Close the inspector">✕</a>
     </div>
     {{template "assets-insp-links" .}}
     <div class="estbar">

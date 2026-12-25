@@ -224,8 +224,7 @@
   // nothing and the pane landed anyway. This listener is
   // registered once, here, never per content swap, and
   // only covers that state: a loaded pane is left to
-  // app.js, and the wide side-by-side form (mode 3, close
-  // link hidden) keeps Escape a no-op exactly as before.
+  // app.js.
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape" || e.defaultPrevented) return;
     var t = e.target;

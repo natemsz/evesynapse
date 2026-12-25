@@ -322,6 +322,9 @@ func skillLevel(trained, next int, state string) template.HTML {
 	return template.HTML(b.String())
 }
 
+// viewModeLink shows a page's results the other way.
+type viewModeLink struct{ Name, Glyph, Href string }
+
 // linkFuncMap is the template function set carrying the link
 // policy; core_pages.go registers it for every render.
 func linkFuncMap() template.FuncMap {
@@ -378,6 +381,12 @@ func linkFuncMap() template.FuncMap {
 		// Not a link: the colour class of a part in a fleet (DPS,
 		// Logistics...), shared by fleets and doctrines.
 		"roleClass": fleetRoleClass,
+		// The view switch (framework_parts.html): the other view's name,
+		// which is its glyph's too (ico-list, ico-grid, ico-timeline), and
+		// the address that shows it.
+		"viewMode": func(name, href string) viewModeLink {
+			return viewModeLink{Name: name, Glyph: strings.ToLower(name), Href: href}
+		},
 		// Not a link: a fleet report's party table with its column
 		// headings, for the one row template both tables share.
 		"fleetTableHead": func(t fleetPartyTable, a, b, c string) fleetTableWithHead {

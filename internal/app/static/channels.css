@@ -118,15 +118,15 @@ a.ch-tag:hover { border-color: var(--accent); }
 .ch-seg { display: block; min-width: 2px; flex: none; }
 .ch-seg.hostile { background: var(--bad); }
 .ch-seg.friendly { background: var(--good); }
-.ch-seg.neutral { background: #7d8ca3; }
-.ch-seg.unclassified { background: #57493a; }
+.ch-seg.neutral { background: var(--neutral); }
+.ch-seg.unclassified { background: var(--unknown); }
 .ch-strip-legend { display: flex; flex-wrap: wrap; gap: 0.15rem 0.8rem; margin-top: 0.25rem; font-size: var(--fs-xs); color: var(--muted); }
 .ch-strip-legend strong { color: var(--text); }
 .ch-dot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 2px; margin-right: 0.25rem; }
 .ch-dot.hostile { background: var(--bad); }
 .ch-dot.friendly { background: var(--good); }
-.ch-dot.neutral { background: #7d8ca3; }
-.ch-dot.unclassified { background: #57493a; }
+.ch-dot.neutral { background: var(--neutral); }
+.ch-dot.unclassified { background: var(--unknown); }
 /* A report's doors: where its system leads next. */
 .ch-rep-doors { display: block; margin-top: 0.3rem; font-size: var(--fs-xs); color: var(--muted); }
 .ch-rep-doors a { color: var(--muted); }

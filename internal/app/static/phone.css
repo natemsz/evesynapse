@@ -51,7 +51,7 @@
   .map-route-head :is(.map-route-copy, .map-card-close), .map-route-swap { width: var(--control-h); height: var(--control-h); }
   .map-route-end .map-route-sys, .map-route-end .map-route-alt { min-height: var(--control-h); }
   .map-route-list .map-route-sys { min-height: 2rem; }
-  .map-crumb, .map-data-btn { min-height: var(--control-h); }
+  .map-crumb { min-height: var(--control-h); }
   .map-zoom .btn { min-width: var(--control-h); }
   .l-tabbar > a, .l-tabbar > button { display: inline-flex; align-items: center; min-height: var(--tap); }
 
@@ -228,7 +228,7 @@
      animating cleanly both in (@starting-style) and out (deterministic
      data-closing slide + allow-discrete). */
   .as-sheet {
-    position: fixed; inset: auto 0 0 0; z-index: 99;
+    position: fixed; inset: auto 0 0 0; z-index: calc(var(--z-sheet) + 1);
     width: auto; height: auto;
     max-width: none;
     max-height: 85vh;
@@ -337,7 +337,7 @@
   }
   .sheet-backdrop:not([hidden]) {
     display: block;
-    position: fixed; inset: 0; z-index: 98;
+    position: fixed; inset: 0; z-index: var(--z-sheet);
     background: rgba(0, 0, 0, 0.66);
   }
   html.sheet-lock, html.sheet-lock body { overflow: hidden; }

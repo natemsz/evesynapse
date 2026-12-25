@@ -60,9 +60,9 @@
 {{with $wf.Cap}}<rect class="pp-wf-cap" fill="url(#{{$hatch}})" x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}"/>{{end}}
 {{range $wf.Hits}}<rect class="cdot w-hit" x="{{.X}}" y="0" width="{{.W}}" height="{{$wf.H}}" tabindex="0" aria-label="{{.Label}}" data-date="{{.Date}}" data-tip-rows="{{.Rows}}"/>{{end}}
 </svg>
-<div class="profitpulse-wf-values" aria-hidden="true">{{range $wf.Values}}<span class="pf-x-{{.XPos}} pf-y-{{.YPos}}">{{.Text}}</span>{{end}}</div>
+<div class="pf-wf-values" aria-hidden="true">{{range $wf.Values}}<span class="{{geo "l" .XPos}} {{geo "t" .YPos}}">{{.Text}}</span>{{end}}</div>
 </div>
-<div class="profitpulse-wf-names" aria-hidden="true">{{range $wf.Names}}<span class="{{.Class}} pf-x-{{.Pos}}">{{.Label}}</span>{{end}}</div>
+<div class="pf-axis-x" aria-hidden="true">{{range $wf.Names}}<span class="{{.Class}} {{geo "l" .Pos}}">{{.Label}}</span>{{end}}</div>
 <div class="ctip" hidden></div>
 {{template "w-twin" .Data.WfTable}}
 </figure>{{end}}

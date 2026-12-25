@@ -183,13 +183,13 @@
         <a class="diritem{{if $ov.DirAll.Selected}} on{{end}}" href="{{$ov.DirAll.Href}}" data-name="all categories" data-l-step="in">
           <span class="dir-top"><span class="dir-name">All categories</span><span class="dir-val">{{$ov.DirAll.SPCompact}}</span></span>
           <span class="dir-sub"><span>{{$ov.DirAll.Trained}} trained · {{$ov.DirAll.Total}} in the catalog</span><span>{{$ov.DirAll.ShareLabel}}</span></span>
-          <span class="sharebar"><span class="fill pw-100"></span></span>
+          <span class="sharebar"><span class="fill {{geo "w" 100}}"></span></span>
         </a>
         {{range $ov.DirGroups}}
         <a class="diritem{{if .Selected}} on{{end}}" href="{{.Href}}" data-name="{{.Name}}" data-l-step="in">
           <span class="dir-top"><span class="dir-name">{{.Name}}</span><span class="dir-val">{{.SPCompact}}</span></span>
           <span class="dir-sub"><span>{{.Trained}} trained · {{.Total}} total</span><span>{{.ShareLabel}}</span></span>
-          <span class="sharebar"><span class="fill pw-{{.SharePct}}"></span></span>
+          <span class="sharebar"><span class="fill {{geo "w" .SharePct}}"></span></span>
         </a>
         {{end}}
       </div>

@@ -61,7 +61,7 @@
 
 .tr-chip { cursor: default; color: var(--muted); }
 .tr-sym { text-transform: none; }
-.tr-card-rank { flex: none; color: var(--text-bright); font-family: var(--font-num); font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tr-card-rank { flex: none; color: var(--text-bright); font-family: var(--font-num); font-size: var(--fs-xs); font-weight: var(--fw-display); font-variant-numeric: tabular-nums; }
 .tr-item { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.55rem; min-width: 0; }
 .tr-item-body { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.45rem; min-width: 0; }
 .tr-item img { flex: none; border-radius: var(--r-xs); }

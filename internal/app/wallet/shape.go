@@ -164,12 +164,11 @@ type walletChip struct {
 
 // walletFlowLine is one source or sink in the chosen range.
 type walletFlowLine struct {
-	Label    string
-	Total    string
-	Pct      int
-	PctClass string // pw-N width class
-	Href     string
-	On       bool
+	Label string
+	Total string
+	Pct   int
+	Href  string
+	On    bool
 }
 
 // walletTrade is the open trade in the inspector.
@@ -272,7 +271,7 @@ func (app *mod) shapeFlow(ctx context.Context, view *walletView, c walletChoice,
 			}
 			f := m[k] / sum
 			l := walletFlowLine{Label: app.deps.HumanizeEnum(k), Total: sign + humanize.ISKCompact(m[k]),
-				Pct: int(math.Round(f * 100)), PctClass: fmt.Sprintf("pw-%d", int(math.Round(f*100))),
+				Pct:  int(math.Round(f * 100)),
 				Href: c.href("/wallet/", map[string]string{"ref": k, "cat": ""}) + "#wl-journal", On: k == c.ref}
 			if l.On {
 				l.Href = c.href("/wallet/", map[string]string{"ref": ""}) + "#wl-journal"

@@ -118,10 +118,6 @@ span.itm-name { color: var(--text-bright, var(--text)); }
    draws without JavaScript and without an inline style. */
 .attr-rbar { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.28; border-radius: inherit; overflow: hidden; }
 .attr-rbar rect { fill: currentColor; }
-.attr-rc.res-em { color: var(--v-res-em, #6fb6ff); }
-.attr-rc.res-th { color: var(--v-res-th, #ff7a5c); }
-.attr-rc.res-kin { color: var(--v-res-kin, #c9c2b8); }
-.attr-rc.res-exp { color: var(--v-res-exp, #ffc266); }
 
 /* The full layout (item sheets): a header of damage types, each
    layer's name with its hit points under it, boxed cells. */
@@ -157,7 +153,7 @@ span.itm-name { color: var(--text-bright, var(--text)); }
    min/max range endpoints with the roll percentile under the bar. */
 .attr-rolls .attr-row { align-items: baseline; }
 .attr-rolls .attr-v { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0.2rem 0.35rem; }
-.attr-from { color: var(--muted); font-size: var(--fs-2xs); font-weight: var(--fw-body); white-space: nowrap; }
+.attr-from { color: var(--muted); font-size: var(--fs-2xs); white-space: nowrap; }
 .attr-num { font-weight: var(--fw-num); white-space: nowrap; }
 .attr-delta { font-size: var(--fs-xs); font-weight: var(--fw-num); white-space: nowrap; opacity: 0.9; }
 .attr-pos, .attr-rollend { font-size: var(--fs-2xs); color: var(--muted); font-variant-numeric: tabular-nums; }

@@ -70,9 +70,8 @@ type pfHit struct {
 }
 
 // pfTick is one axis label: Y (plot units) for its gridline, Pos
-// (a whole percent of the plot, a pf-y-N or pf-x-N class: the CSP
-// allows no inline style) for the HTML label laid over it, so the
-// words stay crisp however the plot stretches.
+// (a whole percent of the plot) for the HTML label laid over it, so
+// the words stay crisp however the plot stretches.
 type pfTick struct {
 	Y          float64
 	Pos, Label string
@@ -443,7 +442,7 @@ type profitHero struct {
 }
 
 // heroEnd is one end label at a series' last point: its text and
-// its vertical place as a pf-y-N percent class.
+// its vertical place in percent.
 type heroEnd struct {
 	Text, Pos, Class string
 }
@@ -520,8 +519,7 @@ type pfWfConn struct {
 	X1, X2, Y float64
 }
 
-// pfWfLabel is one HTML label over the plot: XPos a pf-x-N
-// percent class, YPos a pf-y-N percent class.
+// pfWfLabel is one HTML label over the plot, placed in percent.
 type pfWfLabel struct {
 	Text, XPos, YPos string
 }

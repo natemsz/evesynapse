@@ -207,12 +207,14 @@
   .kb-search .btn { flex: none; white-space: nowrap; }
   .kb-kill {
     grid-template-columns: 2.6rem minmax(0, 1fr) minmax(0, auto);
-    grid-template-areas: "ship main value" "ship atk value" "ship where meta";
+    grid-template-areas: "ship name value" "ship victim victim" "ship atk atk" "ship where meta";
     gap: 0.1rem 0.65rem;
     padding: 0.55rem 0.65rem;
   }
   .kb-kill-ship { width: 2.6rem; height: 2.6rem; align-self: center; }
-  .kb-kill-value { align-self: center; }
+  .kb-kill-main { display: contents; }
+  .kb-kill-main .kb-kill-link { grid-area: name; }
+  .kb-kill-main .kb-party { grid-area: victim; }
   .kb-kill-meta { text-align: right; align-self: center; }
   .kb-kill-where { align-self: center; }
   .kb-kill-region { display: none; }

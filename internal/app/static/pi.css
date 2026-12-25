@@ -98,13 +98,13 @@
 .pi-radio small, .pi-pilot small { color: var(--muted); font-size: var(--fs-xs); }
 .pi-check { display: flex; }
 .pi-buy .pi-check { display: inline-flex; margin-left: auto; }
-@container page (width < 34rem) { .pi-buy { flex-direction: column; align-items: flex-start; } .pi-buy .pi-check { margin-left: 0; } }
+@container page (width < 60rem) { .pi-buy .pi-check { margin-left: 0; } }
+@container page (width < 34rem) { .pi-buy { flex-direction: column; align-items: flex-start; } }
 .pi-fields-inline { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
 .pi-goal .searchwrap { display: block; position: relative; width: 100%; }
 .pi-goal .searchwrap input { width: 100%; }
-@container page (width < 46rem) {
-  .pi-goal-main > .pi-field, .pi-goal-go { flex-basis: 100%; }
-}
+@container page (width < 46rem) { .pi-goal-main > .pi-field { flex: 1 1 calc(50% - var(--space-3)); } }
+@container page (width < 34rem) { .pi-goal-main > .pi-field, .pi-goal-go { flex-basis: 100%; } }
 
 /* Planet type colours: the card dot, the canvas surface. */
 .pi { --pi-surface-barren: #6b5d52; --pi-surface-gas: #5c6f8f; --pi-surface-ice: #8fb1c4; --pi-surface-lava: #7a3324; --pi-surface-oceanic: #23506e; --pi-surface-plasma: #6d3f7d; --pi-surface-storm: #46566b; --pi-surface-temperate: #3f6a42;

@@ -4681,7 +4681,7 @@
       table.classList.add("is-narrow");
       var p = cardSortPicker(table);
       if (p) p.hidden = false;
-      if (table.tBodies.length === 1) capList(table, table.tBodies[0].children);
+      if (table.tBodies.length === 1 && !table.querySelector("tbody input")) capList(table, table.tBodies[0].children);
     }
     // Removing .is-narrow above temporarily shortens the document during
     // measurement, which causes browsers to clamp window.scrollY upward;
@@ -4693,7 +4693,7 @@
   // --- Long lists on a phone ----------------------------------
   // Past 30 entries, a table in its narrow form or a list marked
   // data-long shows its first 25 there, and a Show all button after
-  // it. layout.css picks the 25 from what is showing, so a sort or a
+  // it. A table to fill in keeps every row. layout.css picks the 25 from what is showing, so a sort or a
   // filter picks them again. The history entry remembers the press,
   // so Back returns to the same place.
   function capList(list, entries) {

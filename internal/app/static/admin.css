@@ -69,7 +69,6 @@
 .an-line-d { stroke: var(--bad); stroke-width: 1.7; fill: none; }
 .an-line-d-fill { fill: var(--bad); fill-opacity: .14; stroke: none; }
 .an-ref { stroke: var(--gold); stroke-width: 1; stroke-dasharray: 5 4; }
-.an-svg-note { fill: var(--muted); font-size: var(--fs-2xs); }
 .an-ref-t { fill: var(--gold); }
 
 /* Color swatches shared by chart legends, hover tooltips (.ctip-sw),

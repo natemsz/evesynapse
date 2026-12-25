@@ -47,7 +47,7 @@
     <section class="l-panel km-hulls s3" aria-labelledby="km-hulls-h">
       <div class="km-ph"><h2 id="km-hulls-h">Your hulls</h2>{{if .HullClear}}<a class="km-reset" href="{{.HullClear}}">Show all hulls</a>{{end}}</div>
       <ul class="km-plist">
-        {{range .Hulls}}<li><a class="km-pitem km-hull{{if .On}} on{{end}}" href="{{.Href}}"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy"><span class="km-pname">{{.Name}}<small>{{.Record}}</small></span><span class="km-pval">{{.Eff}}%<span class="km-eff"><span class="km-eff-fill {{.EffClass}}"></span></span></span></a></li>{{else}}<li class="muted">No hulls on record yet.</li>{{end}}
+        {{range .Hulls}}<li><a class="km-pitem km-hull{{if .On}} on{{end}}" href="{{.Href}}"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy"><span class="km-pname">{{.Name}}<small>{{.Record}}</small></span><span class="km-pval">{{.Eff}}%<span class="km-eff"><span class="km-eff-fill {{geo "w" .Eff}}"></span></span></span></a></li>{{else}}<li class="muted">No hulls on record yet.</li>{{end}}
       </ul>
       <p class="prose">Efficiency is ISK destroyed over ISK destroyed and lost in that hull.</p>
     </section>

@@ -687,17 +687,16 @@
 }
 .map-index-list li { padding: 0.12rem 0; break-inside: avoid; }
 
-/* --- A narrow map: three rows (where you are and the menus; find
-   and zoom; the layers); the side column rises from below --- */
+/* --- A narrow map: where you are and the menus; find and zoom;
+   the layers; the side column rises from below --- */
 @container map (max-width: 45rem) {
   .map-bar { padding: 0.45rem 0.5rem; gap: 0.4rem; }
   .map-crumbs { flex: 1 1 auto; }
   .map-tools { order: 1; }
   .map-find { order: 2; flex: 1 1 9rem; max-width: none; margin-left: 0; }
-  .map-find { flex-basis: 7.5rem; }
-  /* Zoom as one joined control, so it shares a row with find. */
-  .map-zoom { order: 3; margin-left: auto; gap: 0; }
-  .map-zoom .btn { min-width: 2.35rem; padding-inline: 0.4rem; border-radius: 0; }
+  /* Zoom as one joined control: beside find, or a row of its own. */
+  .map-zoom { order: 3; flex: 1 1 auto; gap: 0; }
+  .map-zoom .btn { flex: 1; min-width: 2.35rem; padding-inline: 0.4rem; border-radius: 0; }
   .map-zoom .btn + .btn { margin-left: -1px; }
   .map-zoom .btn:first-child { border-radius: var(--r-xs) 0 0 var(--r-xs); }
   .map-zoom .btn:last-child { border-radius: 0 var(--r-xs) var(--r-xs) 0; }
@@ -906,11 +905,13 @@
 .map-card-live dd a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
 
 /* --- Intel channels on the map --- */
-.map-intel-toggle {
+.map-intel-toggle, .map-data-btn {
+  --on: var(--map-intel);
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.25rem 0.65rem;
+  height: var(--control-h);
+  padding: 0 0.65rem;
   border: 1px solid var(--box-edge);
   border-radius: var(--r-xs);
   background: var(--row-alt);
@@ -919,10 +920,11 @@
   font-size: var(--fs-xs);
   cursor: pointer;
 }
+.map-data-btn { --on: var(--accent); }
+.map-intel-toggle[aria-pressed="true"], .map-data-btn:is([aria-expanded="true"], .on) { color: var(--text-bright); border-color: var(--on); background: color-mix(in srgb, var(--on) 14%, transparent); }
+:is([data-map-intel-n], [data-map-data-n]):not(:empty) { min-width: 1.1rem; padding: 0 0.3rem; border-radius: var(--r-xs); background: var(--on); color: var(--on-accent); font-weight: var(--fw-num-strong); font-size: var(--fs-xs); text-align: center; }
 .map-intel-toggle[hidden] { display: none; }
-.map-intel-toggle::before { content: ""; width: 0.55rem; height: 0.55rem; border-radius: 50%; border: 2px solid var(--map-intel); }
-.map-intel-toggle[aria-pressed="true"] { color: var(--text-bright); border-color: var(--map-intel); background: color-mix(in srgb, var(--map-intel) 14%, transparent); }
-.map-intel-toggle [data-map-intel-n]:not(:empty) { min-width: 1.1rem; padding: 0 0.3rem; border-radius: var(--r-xs); background: var(--map-intel); color: #041016; font-weight: 700; font-size: var(--fs-xs); text-align: center; }
+.map-intel-toggle::before { content: ""; flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; border: 2px solid var(--map-intel); }
 .map-route-warn li.map-route-intel { border-left-color: var(--map-intel); color: var(--text); }
 /* The card's quick report. */
 .map-card-intel { display: flex; flex-direction: column; gap: 0.35rem; margin: 0.6rem 0 0; padding-top: 0.6rem; border-top: 1px solid var(--box-edge); }
@@ -940,22 +942,7 @@
 
 /* --- Your data: the Data menu --- */
 .map-data { position: relative; }
-.map-data-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.25rem 0.65rem;
-  border: 1px solid var(--box-edge);
-  border-radius: var(--r-xs);
-  background: var(--row-alt);
-  color: var(--muted-2);
-  font: inherit;
-  font-size: var(--fs-2xs);
-  cursor: pointer;
-}
 .map-data-btn::after { content: "▾"; font-size: var(--fs-xs); opacity: 0.7; }
-.map-data-btn[aria-expanded="true"], .map-data-btn.on { color: var(--text-bright); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.map-data-btn [data-map-data-n]:not(:empty) { min-width: 1.1rem; padding: 0 0.3rem; border-radius: var(--r-xs); background: var(--accent); color: #140a04; font-weight: 700; font-size: var(--fs-xs); text-align: center; }
 .map-data-menu {
   position: absolute;
   top: calc(100% + 0.35rem);

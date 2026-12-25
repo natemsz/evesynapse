@@ -54,9 +54,9 @@ type assetDirEntry struct {
 	Value      float64
 	volume     float64 // folded top-level volume; the matrix header reads it
 	ValueText  string
-	HasValue   bool  // at least one stack here has a house price
-	Unpriced   int64 // stacks no house price could value
-	ShareClass string
+	HasValue   bool    // at least one stack here has a house price
+	Unpriced   int64   // stacks no house price could value
+	Share      float64 // of the richest place, percent
 	Selected   bool
 	Href       string
 }
@@ -984,10 +984,8 @@ func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, d
 		return entries[i].Title < entries[j].Title
 	})
 	for i := range entries {
-		if maxValue > 0 && entries[i].Value > 0 {
-			entries[i].ShareClass = pctWidthClass(entries[i].Value / maxValue)
-		} else {
-			entries[i].ShareClass = "pw-0"
+		if maxValue > 0 {
+			entries[i].Share = 100 * entries[i].Value / maxValue
 		}
 		entries[i].Href = st.href(map[string]string{
 			"loc": strconv.FormatInt(entries[i].LocationID, 10), "can": "", "ship": "", "item": "", "q": "",

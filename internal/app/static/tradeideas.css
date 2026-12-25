@@ -53,7 +53,7 @@ html[data-vision="blueyellow"] .ti-a6 { --ti-accent: #e8e0f0; }
   flex-direction: column;
   gap: 0.55rem;
   padding: 0.75rem 0.85rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   border-radius: var(--r-sm);
   background: var(--row);
 }
@@ -152,8 +152,8 @@ html[data-vision="blueyellow"] .ti-a6 { --ti-accent: #e8e0f0; }
   gap: 0.4rem 0.65rem;
   margin: 0;
   padding: 0.5rem 0;
-  border-top: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--hairline) 75%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--hairline) 75%, transparent);
 }
 
 .ti-metrics > div {

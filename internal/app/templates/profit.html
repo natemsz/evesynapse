@@ -71,13 +71,13 @@
       {{range .Lines}}<polyline class="{{.Class}}" points="{{.Points}}"/>{{end}}
       {{range .Hits}}<rect class="cdot pf-hit" x="{{.X}}" y="0" width="{{.W}}" height="{{$hero.H}}" tabindex="0" aria-label="{{.Label}}" data-date="{{.Date}}" data-tip-rows="{{.Rows}}" data-bucket="{{.Bucket}}"/>{{end}}
     </svg>
-    <div class="pf-axis-y" aria-hidden="true">{{range .YTicks}}<span class="pf-y-{{.Pos}}">{{.Label}}</span>{{end}}</div>
-    {{if .YTicksR}}<div class="pf-axis-y pf-axis-right" aria-hidden="true">{{range .YTicksR}}<span class="pf-y-{{.Pos}}">{{.Label}}</span>{{end}}</div>{{end}}
-    {{if .Ends}}<div class="pf-hero-ends" aria-hidden="true">{{range .Ends}}<span class="{{.Class}} pf-y-{{.Pos}}">{{.Text}}</span>{{end}}</div>{{end}}
+    <div class="pf-axis-y" aria-hidden="true">{{range .YTicks}}<span class="{{geo "t" .Pos}}">{{.Label}}</span>{{end}}</div>
+    {{if .YTicksR}}<div class="pf-axis-y pf-axis-right" aria-hidden="true">{{range .YTicksR}}<span class="{{geo "t" .Pos}}">{{.Label}}</span>{{end}}</div>{{end}}
+    {{if .Ends}}<div class="pf-hero-ends" aria-hidden="true">{{range .Ends}}<span class="{{.Class}} {{geo "t" .Pos}}">{{.Text}}</span>{{end}}</div>{{end}}
     {{if .GapChip}}<a class="pf-hero-chip" href="#positions">{{.GapChip}} ↓</a>{{end}}
     <div class="ctip" hidden></div>
   </div>
-  <div class="pf-axis-x" aria-hidden="true">{{range .XTicks}}<span class="{{.Class}} pf-x-{{.Pos}}">{{.Label}}</span>{{end}}</div>
+  <div class="pf-axis-x" aria-hidden="true">{{range .XTicks}}<span class="{{.Class}} {{geo "l" .Pos}}">{{.Label}}</span>{{end}}</div>
 </figure>
 </section>
 {{end}}
@@ -314,11 +314,11 @@
       {{range .Lines}}<polyline class="{{.Class}}" points="{{.Points}}"/>{{end}}
       {{range .Hits}}<rect class="cdot pf-hit" x="{{.X}}" y="0" width="{{.W}}" height="{{$.H}}" tabindex="0" aria-label="{{.Label}}" data-date="{{.Date}}" data-tip-rows="{{.Rows}}" data-bucket="{{.Bucket}}"/>{{end}}
     </svg>
-    <div class="pf-axis-y" aria-hidden="true">{{range .YTicks}}<span class="pf-y-{{.Pos}}">{{.Label}}</span>{{end}}</div>
-    {{if .YTicksR}}<div class="pf-axis-y pf-axis-right" aria-hidden="true">{{range .YTicksR}}<span class="pf-y-{{.Pos}}">{{.Label}}</span>{{end}}</div>{{end}}
+    <div class="pf-axis-y" aria-hidden="true">{{range .YTicks}}<span class="{{geo "t" .Pos}}">{{.Label}}</span>{{end}}</div>
+    {{if .YTicksR}}<div class="pf-axis-y pf-axis-right" aria-hidden="true">{{range .YTicksR}}<span class="{{geo "t" .Pos}}">{{.Label}}</span>{{end}}</div>{{end}}
     <div class="ctip" hidden></div>
   </div>
-  <div class="pf-axis-x" aria-hidden="true">{{range .XTicks}}<span class="{{.Class}} pf-x-{{.Pos}}">{{.Label}}</span>{{end}}</div>
+  <div class="pf-axis-x" aria-hidden="true">{{range .XTicks}}<span class="{{.Class}} {{geo "l" .Pos}}">{{.Label}}</span>{{end}}</div>
   {{if or .AxisL .AxisR}}<div class="pf-axis-caps" aria-hidden="true"><span>{{.AxisL}}</span><span>{{.AxisR}}</span></div>{{end}}
   {{if .Strip}}<div class="cover-strip">{{range .Strip}}{{if .Href}}<a class="{{.Class}}" href="{{.Href}}" title="{{.Label}}" aria-label="{{.Label}}"></a>{{else}}<span class="{{.Class}}" title="{{.Label}}"></span>{{end}}{{end}}</div>{{end}}
 </figure>
@@ -336,9 +336,9 @@
       {{if .Cap}}<a href="{{.CapHref}}"><rect class="pf-wf-cap" x="{{.Cap.X}}" y="{{.Cap.Y}}" width="{{.Cap.W}}" height="{{.Cap.H}}"/></a>{{end}}
       {{range .Hits}}<rect class="cdot pf-hit" x="{{.X}}" y="0" width="{{.W}}" height="{{$.H}}" tabindex="0" aria-label="{{.Label}}" data-date="{{.Date}}" data-tip-rows="{{.Rows}}"/>{{end}}
     </svg>
-    <div class="pf-wf-values" aria-hidden="true">{{range .Values}}<span class="pf-x-{{.XPos}} pf-y-{{.YPos}}">{{.Text}}</span>{{end}}</div>
+    <div class="pf-wf-values" aria-hidden="true">{{range .Values}}<span class="{{geo "l" .XPos}} {{geo "t" .YPos}}">{{.Text}}</span>{{end}}</div>
     <div class="ctip" hidden></div>
   </div>
-  <div class="pf-axis-x" aria-hidden="true">{{range .Names}}<span class="{{.Class}} pf-x-{{.Pos}}">{{.Label}}</span>{{end}}</div>
+  <div class="pf-axis-x" aria-hidden="true">{{range .Names}}<span class="{{.Class}} {{geo "l" .Pos}}">{{.Label}}</span>{{end}}</div>
 </figure>
 {{end}}

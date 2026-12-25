@@ -539,7 +539,7 @@ body:has(main .suggest:not([hidden])) main {
   padding: 0.9rem 1rem 0.8rem;
 }
 /* Hoisted, it stands below the bell's list, which opens over it. */
-body > .notify-prompt.flyout { z-index: 60; }
+body > .notify-prompt.flyout { z-index: var(--z-pop); }
 .notify-prompt form { margin: 0; }
 .notify-prompt-title { margin: 0 1.2rem 0.3rem 0; font-size: var(--fs-sm); font-weight: 600; color: var(--text-bright); }
 .notify-prompt-sub { margin: 0 0 0.55rem; color: var(--muted); font-size: var(--fs-lg); }

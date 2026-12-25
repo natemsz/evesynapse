@@ -42,15 +42,14 @@ type kmSpot struct {
 
 // kmHull is one of the viewer's hulls on the hulls panel.
 type kmHull struct {
-	TypeID   int64
-	Name     string
-	Kills    int
-	Losses   int
-	Record   string // "14 kills, 0 losses"
-	Eff      int    // ISK efficiency, percent
-	EffClass string // pw-N width class for the bar
-	Href     string
-	On       bool
+	TypeID int64
+	Name   string
+	Kills  int
+	Losses int
+	Record string // "14 kills, 0 losses"
+	Eff    int    // ISK efficiency, percent
+	Href   string
+	On     bool
 }
 
 // kmWing is a pilot who shared the viewer's kills.
@@ -383,9 +382,6 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 			if h.destroyed+h.lost > 0 {
 				f := h.destroyed / (h.destroyed + h.lost)
 				h.Eff = int(math.Round(f * 100))
-				h.EffClass = pctWidthClass(f)
-			} else {
-				h.EffClass = pctWidthClass(0)
 			}
 			h.Record = humanize.Plural(h.Kills, "kill") + ", 1 loss"
 			if h.Losses != 1 {

@@ -2,7 +2,7 @@
    the layout framework. Its figures, panels, tabs and switches are the
    framework's; what is here is what only a report has. The standing
    palette the channel strips and dots already use (hostile #e0301c,
-   friendly var(--good), neutral #7d8ca3, unclassified #57493a)
+   friendly var(--good), neutral var(--neutral), unclassified var(--unknown))
    and the scan strips' ember tone ramp paint the role chips. Every
    face is a framework token: display for headings, numerals for
    figures, the body face for everything else. Width decisions
@@ -66,7 +66,7 @@
 .wb-bar { display: flex; height: 0.55rem; border-radius: var(--r-xs); overflow: hidden; background: var(--row-alt); margin: 0.6rem 0 0.2rem; }
 .wb-bar > span { display: block; height: 100%; width: var(--w, 0%); }
 .wb-bar-on { background: var(--v-warn, #ff9a3c); }
-.wb-bar-off { background: #57493a; }
+.wb-bar-off { background: var(--unknown); }
 .wb-bar-dep { background: var(--accent); }
 .wb-box-foot { margin: 0.55rem 0 0; font-size: var(--fs-sm); color: var(--muted); display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .wb-box-sub { margin: 0.25rem 0 0; font-size: var(--fs-xs); color: var(--muted); }
@@ -115,21 +115,21 @@
 .wb-alli-flags { font-size: var(--fs-xs); color: var(--warn); }
 .wb-badge-hostile { color: var(--bad); }
 .wb-badge-friendly { color: var(--good); }
-.wb-badge-neutral { color: #7d8ca3; }
+.wb-badge-neutral { color: var(--neutral); }
 .wb-pilots { list-style: none; margin: 0; padding: 0; }
 .wb-pilot { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.38rem 0.2rem; border-bottom: 1px solid var(--row-alt); }
-.wb-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; flex: none; background: #57493a; }
+.wb-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; flex: none; background: var(--unknown); }
 .wb-dot-hostile { background: var(--bad); }
 .wb-dot-friendly { background: var(--good); }
-.wb-dot-neutral { background: #7d8ca3; }
-.wb-dot-unknown { background: #57493a; }
+.wb-dot-neutral { background: var(--neutral); }
+.wb-dot-unknown { background: var(--unknown); }
 .wb-pilot-main { display: flex; flex-direction: column; min-width: 10rem; }
 .wb-pilot-name { font-weight: 600; color: var(--text-bright); }
 .wb-pilot-sub { font-size: var(--fs-xs); color: var(--muted); }
 .wb-pilot-flags { display: flex; gap: 0.35rem; flex-wrap: wrap; }
 .wb-flag { font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.05em; border-radius: var(--r-xs); padding: 0.1rem 0.4rem; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); }
 .wb-flag-young { color: var(--warn); }
-.wb-flag-recent { color: #7d8ca3; }
+.wb-flag-recent { color: var(--neutral); }
 .wb-flag-kill { color: var(--bad); }
 .wb-pilot-facts { margin-left: auto; font-size: var(--fs-xs); color: var(--muted); text-align: right; }
 .wb-unknown { color: var(--muted); font-size: var(--fs-xs); }

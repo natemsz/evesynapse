@@ -152,19 +152,15 @@ func (c *UnitCoster) runCost(bp *Blueprint, me int) (float64, bool) {
 // jobFee is one run's installation fee: the EIV (the blueprint's
 // base quantities at adjusted price, ME0 and unbonused -- see
 // JobFee) times the profile's index and facility terms. Zero
-// when the index is unknown or any direct material lacks an
-// adjusted price: an incomplete fee is left out, never padded.
+// when the index is unknown. A material with no adjusted price
+// adds nothing, as in the game.
 func (c *UnitCoster) jobFee(bp *Blueprint) float64 {
 	if c.profile.CostIndex <= 0 {
 		return 0
 	}
 	var eiv float64
 	for _, m := range bp.Materials {
-		adj, ok := c.adjusted[m.TypeID]
-		if !ok || adj <= 0 {
-			return 0
-		}
-		eiv += float64(m.Quantity) * adj
+		eiv += float64(m.Quantity) * c.adjusted[m.TypeID]
 	}
 	return JobFee(eiv, c.profile.CostIndex, c.profile.CostFactor, c.profile.FacilityTax, false)
 }

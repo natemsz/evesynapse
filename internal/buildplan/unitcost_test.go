@@ -81,13 +81,13 @@ func TestUnitCostJobFee(t *testing.T) {
 		t.Errorf("UnitCost(5001) with fee = %v, %v; want 314.05, true", got, ok)
 	}
 
-	// A direct material without an adjusted price leaves the
-	// fee out rather than inventing it: materials only.
+	// A direct material without an adjusted price adds nothing to
+	// the base, the rest is still charged: 80 x 0.0925 = 7.40.
 	adjusted := tvAdjusted()
 	delete(adjusted, 35)
 	c2 := NewUnitCoster(tvSource(), leaf, adjusted, profile)
-	if got, ok := c2.UnitCost(5001); !ok || got != 290 {
-		t.Errorf("UnitCost(5001) fee-unknown = %v, %v; want 290, true", got, ok)
+	if got, ok := c2.UnitCost(5001); !ok || math.Abs(got-297.4) > 0.001 {
+		t.Errorf("UnitCost(5001) with one unpriced material = %v, %v; want 297.40, true", got, ok)
 	}
 }
 

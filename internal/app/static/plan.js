@@ -381,8 +381,10 @@ function nodeCard(n, elapsed, maxCost, parentPath) {
   var fold = "";
   // The root card is the tree itself, so collapsing it underneath
   // itself is meaningless. A fold button on the root would be dead.
+  // The list has room for it beside the chips; a column does not, so
+  // there it ends the price line.
   if (n.path !== "0" && n.build && n.short > 0 && kidsOf(n).length) {
-    fold = ' <button type="button" class="plan-fold" data-plan-fold="' + esc(n.path) +
+    fold = ' <button type="button" class="btn small plan-fold" data-plan-fold="' + esc(n.path) +
       '" aria-label="' + (isOpen(n) ? "collapse" : "expand") + " " + esc(n.name) + '">' +
       (isOpen(n) ? "–" : "+" + subtreeSize(n)) + "</button>";
   }
@@ -403,7 +405,7 @@ function nodeCard(n, elapsed, maxCost, parentPath) {
   }
   // In the columns a pick opens the part's branch, so the picked card
   // carries the button that opens and closes its inspector.
-  if (n.path === selected && !listMode()) meta += '<button type="button" class="plan-details" data-plan-details aria-expanded="' + inspectorOpen() + '">Details</button>';
+  if (n.path === selected && !listMode()) meta += '<button type="button" class="btn small plan-details" data-plan-details aria-expanded="' + inspectorOpen() + '">Details</button>';
   // Origin line: where an unbuildable node comes from, or a direct link
   // into the Reaction Planner for reaction nodes.
   var origin = "";
@@ -440,8 +442,8 @@ function nodeCard(n, elapsed, maxCost, parentPath) {
       ? '<button type="button" class="plan-chip plan-chipbtn" data-plan-toggle="' + esc(n.path) +
         '" aria-label="Toggle ' + esc(n.name) + ' between build and buy">' + esc(label) + "</button>"
       : '<span class="plan-chip">' + esc(label) + "</span>") +
-    (risk ? '<span class="plan-flag">BOTTLENECK</span>' : "") + fold + "</span></div>" +
-    '<div class="plan-node-meta"><span class="plan-cost">' + iskC(cost) + "</span> " + meta + "</div>" +
+    (risk ? '<span class="plan-flag">BOTTLENECK</span>' : "") + (listMode() ? fold : "") + "</span></div>" +
+    '<div class="plan-node-meta"><span class="plan-cost">' + iskC(cost) + "</span> " + (listMode() ? "" : fold) + meta + "</div>" +
     origin + bar + "</div></div>";
 }
 

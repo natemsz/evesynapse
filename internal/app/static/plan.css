@@ -149,7 +149,6 @@
    the two do not fit on one line. */
 .plan-node-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) 0.45rem; align-items: baseline; min-width: 0; }
 .plan-node-top strong { color: var(--text-bright); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plan-fold { margin-left: 0.25rem; padding: 0 0.35rem; font-size: var(--fs-2xs); }
 #plan-map .plan-kids { margin-left: 1.1rem; }
 
 /* The decision map: stage columns by depth, Final assembly on the
@@ -239,7 +238,7 @@
 #plan-hubsplit h4 { margin: 0 0 var(--space-2); }
 .plan-insp .insp-head small { display: block; color: var(--muted); }
 .plan-pick { margin-top: var(--space-3); }
-.plan-details { margin-left: auto; padding: 0 0.35rem; font-size: var(--fs-2xs); }
+.plan-node-meta > .btn { margin-left: auto; }
 
 /* Buy list, hub split, timeline and cost flow. */
 .plan-buytable th.num, .plan-buytable td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -85,7 +85,7 @@ func (app *Application) attachTradeItems(ctx context.Context, view *profitView, 
 		row := profitItemRow{
 			TypeID: r.TypeID, Name: app.typeNameOrID(ctx, r.TypeID),
 			Sold: esi.FormatInt(r.Units), Revenue: esi.FormatISK(r.Revenue),
-			Margin: signedISK(net), MarginDir: dirOf(net),
+			Margin:        signedISK(net),
 			Covered:       r.Units > 0 && r.CovUnits >= r.Units,
 			CanEnterBasis: view.BasisPool != "" && r.GapNoBuy > 0,
 		}

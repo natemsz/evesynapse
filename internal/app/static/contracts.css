@@ -334,16 +334,6 @@
 .cs-roll-tick.is-good { color: var(--good); }
 
 /* ---- results ---- */
-/* The live pill sits beside the count; the hint keeps the far end. */
-.cs-fchip {
-  border: 1px solid var(--glass-edge); border-radius: var(--r-sm);
-  padding: 0.12rem 0.6rem; color: var(--text); text-decoration: none;
-  background: var(--glass); font-size: var(--fs-sm);
-}
-.cs-fchip:hover { border-color: var(--bad); color: var(--bad); }
-.cs-fchip.hot { border-color: var(--good); color: var(--good); background: color-mix(in srgb, var(--good) 10%, transparent); }
-.cs-fchip.hot:hover { border-color: var(--bad); color: var(--bad); }
-
 /* The two sortable headers are links in the header's
    own voice; the chevron carries the state -- muted
    double arrow at rest, accent arrow on the live sort. */
@@ -368,16 +358,6 @@
   font: inherit; font-size: var(--fs-xs); color: var(--muted); margin-bottom: 0.25rem;
 }
 .cs-morelines:hover { color: var(--accent); }
-/* One specialized pill under a row's contents: the
-   abyssal roll score, the first blueprint line's specs,
-   or the courier's volume and rate. */
-.cs-pill {
-  display: inline-flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem;
-}
-.cs-pill.ab { color: var(--v-info-ink, #a5f3fc); }
-.cs-pill.bp { color: var(--v-warn, #fcd34d); }
-.cs-pill.co { color: var(--v-good, #a7f3d0); }
-
 .cs-place {
   display: inline-block; max-width: calc(100% - 62px); vertical-align: bottom;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -521,7 +501,6 @@
 .cd-vs dd { margin: 0; }
 .cd-vs-fig { font-family: var(--font-num); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; font-size: var(--fs-lg); color: var(--text); }
 .cd-spread { color: var(--good); }
-.cd-spread.neg { color: var(--bad); }
 .cd-vs-notes li::first-letter { text-transform: uppercase; }
 .cd-vs-notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.15rem; font-size: var(--fs-xs); color: var(--muted); }
 .cd-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -884,8 +863,8 @@
 .abm-table.is-narrow .abm-openbtn { margin-top: 0.35rem; width: 100%; text-align: center; }
 .abm-deal-good { color: var(--good); font-variant-numeric: tabular-nums; }
 .abm-deal-bad { color: var(--bad); font-variant-numeric: tabular-nums; }
-.abm-score-high { border-color: color-mix(in srgb, var(--good) 55%, transparent); color: var(--good); }
-.abm-score-mid { border-color: color-mix(in srgb, var(--warn) 55%, transparent); color: var(--warn); }
+.abm-score-high { color: var(--good); }
+.abm-score-mid { color: var(--warn); }
 .abm-empty { margin: var(--space-3) 0; color: var(--muted); }
 .abm-estbox { display: flex; flex-direction: column; gap: 0.25rem; margin: var(--space-3) 0; padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); }
 .abm-estbox-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }

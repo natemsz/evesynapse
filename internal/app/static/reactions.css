@@ -14,8 +14,7 @@
 .rx-slot-sum { color: var(--muted); font-variant-numeric: tabular-nums; }
 .rx-slot-sum b { color: var(--text-bright); }
 
-/* The field panel: one wrapping row of labelled controls. */
-.rx-planrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); flex: 1 1 100%; min-width: 0; }
+/* The labelled controls. */
 .rx-f { display: flex; flex-direction: column; gap: 0.25rem; flex: 0 1 auto; min-width: 0; }
 .rx-f > select, .rx-f > input { min-width: 0; max-width: 100%; }
 .rx-f-fac { flex: 1 1 18rem; }
@@ -23,13 +22,9 @@
 .rx-bar .rx-f-fac { flex: 2 1 12rem; }
 .rx-f-fac > select, .rx-f-target > select { width: 100%; }
 .rx-f-target { flex: 1 1 14rem; }
-.rx-f-num > input { width: 7rem; }
 .rx-f-haul > input { width: 10rem; }
 .rx-bar .rx-f > :is(input, select) { width: 100%; }
 .rx-check { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--control-h); }
-.rx-paste { flex: 1 1 16rem; min-width: 0; }
-.rx-paste summary { cursor: pointer; color: var(--gold); min-height: var(--tap); display: flex; align-items: center; }
-.rx-paste textarea { width: 100%; min-height: 6rem; }
 
 /* Compact planner bar + settings modal. */
 .rx-plan-facsum { text-align: right; }
@@ -93,19 +88,12 @@
 .badge.rx-tone-warn { color: var(--warn); }
 .badge.rx-tone-info { color: var(--accent); }
 .badge.rx-tone-flat { color: var(--muted); }
-.badge.rx-badge-corp { color: var(--gold); }
-.badge.rx-badge-saved, .badge.rx-badge-default { color: var(--accent); }
-.rx-band { color: var(--muted); }
-.rx-band-null, .rx-band-wh { color: var(--bad); }
-.rx-band-low { color: var(--warn); }
 
 .rx-work { display: flex; flex-direction: column; gap: var(--space-3); }
 .rx-work .l-tabbar small { font-size: inherit; color: var(--muted); font-weight: 400; }
 .rx-pane[hidden] { display: none; }
 .rx-chain-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
 
-/* Planner columns. */
-.rx-cols { --l-min: 30rem; align-items: start; }
 .rx-tiles { margin: 0; }
 .rx-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
 .rx-panel-head h2 { margin: 0; }

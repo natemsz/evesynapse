@@ -412,8 +412,6 @@
 }
 
 .mt-chg { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mt-chg.up { color: var(--good); }
-.mt-chg.down { color: var(--bad); }
 
 .mt-regions-toggle { margin: 0 0 0.4rem; }
 
@@ -436,14 +434,9 @@
 .mt-zero { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; opacity: 0.6; }
 .mt-chart-dates { display: flex; justify-content: space-between; color: var(--muted); }
 
-/* The book_depth chart set: dashed best lines over the band
-   between them, the depth strip and the spread series. */
-.mt-line-best-sell, .mt-line-best-buy { fill: none; stroke-width: 1.2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
-.mt-line-best-sell { stroke: var(--accent); }
-.mt-line-best-buy { stroke: var(--gold); }
+/* The book_depth chart set: the band between the best prices, the depth
+   strip and the spread series. */
 .mt-band { fill: var(--gold); fill-opacity: 0.08; }
-.mt-swatch-best-sell { height: 2px; background: repeating-linear-gradient(90deg, var(--accent) 0 4px, transparent 4px 7px); }
-.mt-swatch-best-buy { height: 2px; background: repeating-linear-gradient(90deg, var(--gold) 0 4px, transparent 4px 7px); }
 .mt-chart svg.mt-depth { height: 84px; }
 .mt-chart svg.mt-spread { height: 56px; }
 .mt-depth-sell { fill: var(--accent); fill-opacity: 0.55; }

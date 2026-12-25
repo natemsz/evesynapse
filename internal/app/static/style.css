@@ -634,7 +634,6 @@ header a.navlink.active,
   color: var(--text-bright);
   box-shadow: inset 0 -2px 0 var(--accent);
 }
-header a.navlink.utility { font-size: var(--fs-xs); color: var(--muted); }
 .branch { position: relative; }
 .branch > summary {
   cursor: pointer;
@@ -1220,7 +1219,7 @@ tbody tr:is(:hover, :focus-within) > :is(td, th) { background: var(--row-hover);
 
 /* --- alerts --- */
 .err {
-  background: color-mix(in srgb, var(--bad) 14%, var(--panel));
+  background: #3d1409;
   border: 1px solid var(--bad);
   border-radius: var(--r-sm);
   color: #f7e0cf;
@@ -1245,6 +1244,7 @@ tbody tr:is(:hover, :focus-within) > :is(td, th) { background: var(--row-hover);
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
   backdrop-filter: blur(10px) saturate(1.2);
 }
+.ok { background: #0c2a20; }
 
 img.portrait {
   border: 1px solid var(--hairline);
@@ -1716,7 +1716,7 @@ footer .hash-pop {
 /* Data chip: a small box that holds data, not a status (a colony
    and its timer, a container's item count, a contract's volume):
    the body face, in the case it was written, in a quiet box. */
-.lchip, .ov-pipill, span.cs-pill, .cs-gchip, .cd-dealbadge, .fo-pill:not(.fo-state), .fl-tag, .pl-tag, .wb-role-chip {
+.lchip, .ov-pipill, .cs-gchip, .cd-dealbadge, .fo-pill:not(.fo-state), .fl-tag, .pl-tag, .wb-role-chip {
   font-family: var(--font-body);
   font-size: var(--fs-xs);
   font-weight: 400;
@@ -1730,9 +1730,10 @@ footer .hash-pop {
   background: var(--glass);
 }
 :is(.ov-pipill:is(.expired, .soon), .lchip.sub, :is(.pl-tag, .ib-tag):is(.ok, .accent)) { border-color: color-mix(in srgb, currentColor 45%, transparent); }
+:is(.pl-tag, .ib-tag).ok { background: #0c2a20; }
 /* The box a badge stands in. It takes its line and its ground from the
    color of the word, so a kind sets its color and nothing else. */
-:is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .prodline-chip, .asmbadge, .ov-tag, .iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .pc-type, span.cs-pill, .cs-gchip, .cd-dealbadge, .fo-pill, .wb-role-chip) {
+:is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .prodline-chip, .asmbadge, .ov-tag, .iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .pc-type, .cs-gchip, .cd-dealbadge, .fo-pill, .wb-role-chip) {
   padding: 0.1em 0.5em;
   border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
   border-radius: var(--r-xs);
@@ -2135,10 +2136,10 @@ dd, .kpi-v, .fit-gl > b, .fit-vcorner > b, .fit-win-fig, .fit-bar-nums, .fit-cou
    status, a count) keeps the numeral face, and a pill that names its
    own face keeps it (no specificity here, so any class rule wins). */
 :where(td, dd) :where([class*="pill"], [class*="badge"], [class*="tag"], .cs-rolltag):where(:not(.sec, .sec-pill, .mkt-badge, [class*="stag"])) { font-family: var(--font-body); }
-/* A loss and a gain (signClass, signed). Two classes strong, so no
-   figure's own color hides its sign. */
-:root .neg { color: var(--bad); }
-:root .pos { color: var(--good); }
+/* A loss and a gain (signClass, signed), and a change that comes with
+   its direction. Two classes strong, so no figure's own color hides it. */
+:root .neg, :is(.mt-chg, .mv-chg, .kpi-trend).down { color: var(--bad); }
+:root .pos, :is(.mt-chg, .mv-chg, .kpi-trend).up { color: var(--good); }
 .watch-matches td:last-child, .watch-matches th:last-child { width: 1%; white-space: nowrap; text-align: right; }
 .flow-figs td { text-align: right; white-space: nowrap; }
 .flow-figs tbody th { white-space: nowrap; }
@@ -2157,8 +2158,6 @@ dd, .kpi-v, .fit-gl > b, .fit-vcorner > b, .fit-win-fig, .fit-bar-nums, .fit-cou
 }
 .kpi-v small { font-size: var(--fs-xs); color: var(--accent); font-weight: 400; }
 .kpi-trend { font-size: var(--fs-xs); vertical-align: 0.15em; cursor: default; }
-.kpi-trend.up { color: var(--good); }
-.kpi-trend.down { color: var(--bad); }
 /* The house money figure: the grouped integer at full size with
    its cents as a superscript, and no unit (the surface's label
    or column header carries it). A hero figure steps down in
@@ -2183,14 +2182,11 @@ dd, .kpi-v, .fit-gl > b, .fit-vcorner > b, .fit-win-fig, .fit-bar-nums, .fit-cou
 /* Semantic colour classes on the theme tokens (--recycled,
    --good, --bad, --unverified): one class paints an SVG mark
    (fill) and an HTML swatch or bar (background) alike, so any
-   page can speak the same four meanings. The -tx forms colour
-   text, the -line forms stroke a line. */
+   page can speak the same four meanings. */
 .sem-recycled { fill: var(--recycled); background: var(--recycled); }
 .sem-kept { fill: var(--good); background: var(--good); }
 .sem-lost { fill: var(--bad); background: var(--bad); }
 .sem-unverified { fill: var(--unverified); background: var(--unverified); }
-.sem-kept-tx { color: var(--good); }
-.sem-lost-tx { color: var(--bad); }
 .sem-unverified-tx { color: var(--unverified); }
 /* Hover sparklines (sparkline.go): a listed figure carrying its own
    history. The server renders the card hidden inside the figure
@@ -2388,7 +2384,6 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
 .brief-deck.has-stack::after { transform: translate(10px, 10px); z-index: 1; }
 .brief-flip-card.brief-off { display: none !important; }
 .brief-deck.brief-off { display: none; }
-.brief-deck.has-flip .brief-flip-card { padding-bottom: 2.15rem; }
 .brief-card-link { display: block; color: inherit; text-decoration: none; }
 .brief-card-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .brief-cards .brief-row a, .brief-cards .brief-row button, .brief-cards .brief-row form, .brief-cards .brief-head button { position: relative; z-index: 1; }
@@ -3640,8 +3635,6 @@ html[data-nav="rail"] { --nav-axis: calc(2.5rem - 0.5px); }
   width: max-content;
   min-width: 100%;
 }
-.err { background: #3d1409; }
-.ok { background: #0c2a20; }
 .suggest li.sel { background: #2a1a0c; }
 /* My Orders: an open order beaten at its station carries a quiet
    danger tint, restated per cell like tr.yours so the pinned first
@@ -3851,28 +3844,6 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
 /* --- market category browser --- The solid gold is the fallback when
    gradient paint fails. */
 .market-crumbs { margin: 0 0 0.4rem; }
-.market-group-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
-  gap: 0.55rem;
-  margin: 0.6rem 0 0.8rem;
-}
-.market-group-card {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  min-height: 3.1rem;
-  padding: 0.55rem 0.7rem;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-md);
-  color: var(--text);
-}
-.market-group-card:hover {
-  background: var(--row-hover);
-  color: var(--text-bright);
-  text-decoration: none;
-}
 .market-group-icon {
   flex: 0 0 1.7rem;
   width: 1.7rem;
@@ -4331,15 +4302,6 @@ form.inline-form { display: inline; }
   border-color: var(--gold);
 }
 
-/* --- assets: what is inside a ship or container --- Contents open
-   beneath the container's row, indented. */
-tr.asset-inside > td { padding: 0 0 0 1.25rem; border-top: 0; }
-tr.asset-inside details { margin: 0; }
-tr.asset-inside summary { cursor: pointer; padding: 0.3rem 0.6rem; color: var(--muted); }
-tr.asset-inside summary:hover { color: var(--text); }
-tr.asset-inside table { margin: 0; border: 0; border-left: 2px solid #2a1a0c; }
-tr.asset-inside p { margin: 0.25rem 0.6rem 0.5rem; }
-
 /* --- notifications: the top-bar icon and its list --- A <details>, so
    it opens with no script. */
 .notify { position: relative; flex: none; }
@@ -4785,13 +4747,9 @@ td .check-row, .op-form td label.check-row { margin: 0; }
 a.badge { text-decoration: none; }
 .lookup-form input[name="tag"] { width: 9rem; }
 .field .searchwrap { display: block; width: 100%; }
-.facet-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; min-width: 0; }
 a.chip { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text); text-decoration: none; white-space: nowrap; }
 a.chip small { color: var(--muted); }
 a.chip:hover { border-color: var(--accent); }
-@media (max-width: 45rem) {
-  .facet-chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding-bottom: 0.2rem; }
-}
 .doctrine-fits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); column-gap: 1.5rem; }
 .doctrine-fits li, .doctrine-fits li:last-child { border-bottom: 1px solid var(--hairline); }
 
@@ -5464,7 +5422,6 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
 .insp-head { display: flex; align-items: flex-start; gap: 0.8rem; }
 .insp-head img { border-radius: var(--r-sm); }
 .insp-head h3 { margin: 0; }
-.insp-copy { width: 100%; margin: 0.8rem 0 0.2rem; }
 .slotsec { margin-top: 0.9rem; }
 .slotsec h4 { margin: 0 0 0.3rem; }
 .slotsec h4 small { letter-spacing: 0; text-transform: none; }

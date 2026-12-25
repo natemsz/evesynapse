@@ -44,7 +44,6 @@ type profitActivityRow struct {
 	Key                string // the ledger activity key
 	Label, Note        string
 	Income, Costs, Net string
-	NetDir             string // up | down | ""
 	Share              string // of the absolute attributed total
 	KeptPct            string // net as a share of gross in, "" when nothing came in
 	FilterHref         string // sets activity=<key> on the page
@@ -55,16 +54,16 @@ type profitActivityRow struct {
 
 // profitItemRow is one item on the Trading tab over the window.
 type profitItemRow struct {
-	TypeID            int64
-	Name              string
-	Sold, Revenue     string
-	Margin, MarginDir string
-	MarginPct         string
-	Covered           bool   // every unit sold is covered
-	CoveredOf         string // "80 of 100 units" when not
-	Delta, DeltaDir   string // against the previous window of equal length
-	Gaps              []profitGap
-	CanEnterBasis     bool
+	TypeID          int64
+	Name            string
+	Sold, Revenue   string
+	Margin          string
+	MarginPct       string
+	Covered         bool   // every unit sold is covered
+	CoveredOf       string // "80 of 100 units" when not
+	Delta, DeltaDir string // against the previous window of equal length
+	Gaps            []profitGap
+	CanEnterBasis   bool
 }
 
 // profitGap is one reason units of an item have no margin, with how
@@ -537,7 +536,7 @@ func (app *Application) buildProfitView(ctx context.Context, userID int64, owner
 		absTotal += math.Abs(net)
 		row := profitActivityRow{
 			Key: l.key, Label: l.label, Note: l.note, Income: esi.FormatISK(a.Income), Costs: esi.FormatISK(a.Costs),
-			Net: signedISK(net), NetDir: dirOf(net), net: net, Active: modes.Activity == l.key,
+			Net: signedISK(net), net: net, Active: modes.Activity == l.key,
 		}
 		if a.Income > 0 {
 			row.KeptPct = fmt.Sprintf("%.1f%%", net/a.Income*100)

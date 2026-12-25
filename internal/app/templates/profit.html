@@ -109,7 +109,7 @@
       <td>{{if .Rhythm}}<svg class="pf-rhythm" viewBox="0 0 {{.Rhythm.W}} {{.Rhythm.H}}" width="104" height="24" aria-hidden="true"><line class="pf-rhythm-zero" x1="0" y1="{{.Rhythm.ZeroY}}" x2="{{.Rhythm.W}}" y2="{{.Rhythm.ZeroY}}"/>{{range .Rhythm.Bars}}<rect class="{{.Class}}" x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}"/>{{end}}</svg>{{end}}</td>
       <td class="mt-num">{{.Income}}</td>
       <td class="mt-num">{{.Costs}}</td>
-      <td class="mt-num"><strong class="{{if eq .NetDir "up"}}sem-kept-tx{{else if eq .NetDir "down"}}sem-lost-tx{{end}}">{{.Net}}</strong></td>
+      <td class="mt-num"><strong class="{{signClass .Net}}">{{.Net}}</strong></td>
       <td class="mt-num">{{if .KeptPct}}{{.KeptPct}}{{else}}—{{end}}</td>
     </tr>
   {{end}}
@@ -119,7 +119,7 @@
 {{with .Turnover}}<div class="pf-card">
   <div class="viz-head"><h4>Turnover vs profit<span class="info-tip" tabindex="0"><span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">The wide track is all the ISK an activity moved. The bright bar is the part it kept.</span></span></h4><nav class="l-seg" aria-label="Turnover readout">{{range $.Profit.BulLinks}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav></div>
   <div class="pf-bullets">
-  {{range .}}<div class="pf-bullet"><span class="pf-bullet-name">{{.Label}}</span><svg viewBox="0 0 {{.W}} {{.H}}" preserveAspectRatio="none" aria-hidden="true"><rect class="bullet-track" x="0" y="0" width="{{.TrackW}}" height="{{.H}}"/><rect class="{{.NetClass}}" x="0" y="0" width="{{printf "%.1f" .NetW}}" height="{{.H}}"/></svg><span class="pf-bullet-val"><span class="{{.NetClass}}-tx">{{.Readout}}</span><br><small class="mt-reqs">moved {{.Moved}}</small></span></div>{{end}}
+  {{range .}}<div class="pf-bullet"><span class="pf-bullet-name">{{.Label}}</span><svg viewBox="0 0 {{.W}} {{.H}}" preserveAspectRatio="none" aria-hidden="true"><rect class="bullet-track" x="0" y="0" width="{{.TrackW}}" height="{{.H}}"/><rect class="{{.NetClass}}" x="0" y="0" width="{{printf "%.1f" .NetW}}" height="{{.H}}"/></svg><span class="pf-bullet-val"><span class="{{if eq .NetClass "sem-lost"}}neg{{else}}pos{{end}}">{{.Readout}}</span><br><small class="mt-reqs">moved {{.Moved}}</small></span></div>{{end}}
   </div>
 </div>{{end}}
 </div>
@@ -158,8 +158,8 @@
       </td>
       <td class="mt-num">{{.Sold}}</td>
       <td class="mt-num">{{.Revenue}}</td>
-      <td class="mt-num"><strong class="{{if eq .MarginDir "up"}}sem-kept-tx{{else if eq .MarginDir "down"}}sem-lost-tx{{end}}">{{.Margin}}</strong>{{if .CoveredOf}}<br><small class="mt-reqs">{{.CoveredOf}}</small>{{end}}</td>
-      <td class="mt-num"><span class="{{if eq .MarginDir "up"}}sem-kept-tx{{else if eq .MarginDir "down"}}sem-lost-tx{{end}}">{{.MarginPct}}</span></td>
+      <td class="mt-num"><strong class="{{signClass .Margin}}">{{.Margin}}</strong>{{if .CoveredOf}}<br><small class="mt-reqs">{{.CoveredOf}}</small>{{end}}</td>
+      <td class="mt-num"><span class="{{signClass .MarginPct}}">{{.MarginPct}}</span></td>
       <td class="mt-num">{{if .Delta}}<span class="mt-chg {{.DeltaDir}}">{{.Delta}}</span>{{else}}<small class="mt-reqs">new</small>{{end}}</td>
     </tr>
   {{end}}{{end}}
@@ -209,7 +209,7 @@
       <td class="mt-num">{{.Runs}}</td>
       <td class="mt-num">{{.Built}}</td>
       <td class="mt-num">{{.Sold}}{{if .Lost}}<br><small class="mt-reqs">{{.Lost}} lost</small>{{end}}{{if .Built}}<br><svg class="pf-prop" viewBox="0 0 120 8" width="120" height="8" aria-hidden="true"><rect class="pf-prop-track" x="0" y="0" width="120" height="8"/><rect class="sem-kept" x="0" y="0" width="{{printf "%.1f" .SoldW}}" height="8"/></svg>{{end}}{{if .Stock}}<br><small class="mt-reqs">{{if .StockHref}}<a href="{{.StockHref}}">{{.Stock}} still in stock</a>{{else}}{{.Stock}} still in stock{{end}}{{if .StockISK}}, worth {{.StockISK}} at the time{{end}}</small>{{end}}</td>
-      <td class="mt-num">{{if .Realized}}<strong class="{{if eq .RealizedDir "up"}}sem-kept-tx{{else if eq .RealizedDir "down"}}sem-lost-tx{{end}}">{{.Realized}}</strong>{{else}}<small class="mt-reqs">nothing sold yet</small>{{end}}</td>
+      <td class="mt-num">{{if .Realized}}<strong class="{{signClass .Realized}}">{{.Realized}}</strong>{{else}}<small class="mt-reqs">nothing sold yet</small>{{end}}</td>
       <td class="mt-num">{{if .SlotDay}}<span class="mt-chg {{.SlotDayDir}}">{{.SlotDay}}</span>{{else}}—{{end}}</td>
       <td class="mt-num">{{if .AtTime}}<span class="mt-chg {{.AtTimeDir}}">{{.AtTime}}</span>{{if .AtTimeNote}}<br><small class="mt-reqs">{{.AtTimeNote}}</small>{{end}}{{else}}<small class="mt-reqs">{{.AtTimeNo}}</small>{{end}}</td>
       <td class="mt-num">{{if .Today}}<span class="mt-chg {{.TodayDir}}">{{.Today}}</span><br><small class="mt-reqs">{{.TodayNote}}</small>{{else}}<small class="mt-reqs">{{.TodayNo}}</small>{{end}}</td>

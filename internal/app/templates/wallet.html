@@ -48,10 +48,10 @@
 {{with $.Wallet}}
 {{if or .Sources .Sinks}}
 <p class="wl-flow-hint"><small>Pick a source or sink to show only its journal entries.</small></p>
-{{if .Sources}}<h4 class="wl-h">Where it came from <span class="wl-in">{{.InTotal}}</span></h4>
-<ul class="wl-flist">{{range .Sources}}<li><a class="wl-fitem{{if .On}} on{{end}}" href="{{.Href}}"><span class="wl-fname">{{.Label}}</span><span class="wl-fval wl-in">{{.Total}} <small>{{.Pct}}%</small></span><span class="wl-fbar"><span class="wl-fbar-in {{.PctClass}}"></span></span></a></li>{{end}}</ul>{{end}}
-{{if .Sinks}}<h4 class="wl-h">Where it went <span class="wl-out">{{.OutTotal}}</span></h4>
-<ul class="wl-flist">{{range .Sinks}}<li><a class="wl-fitem{{if .On}} on{{end}}" href="{{.Href}}"><span class="wl-fname">{{.Label}}</span><span class="wl-fval wl-out">{{.Total}} <small>{{.Pct}}%</small></span><span class="wl-fbar"><span class="wl-fbar-out {{.PctClass}}"></span></span></a></li>{{end}}</ul>{{end}}
+{{if .Sources}}<h4 class="wl-h">Where it came from <span class="pos">{{.InTotal}}</span></h4>
+<ul class="wl-flist">{{range .Sources}}<li><a class="wl-fitem{{if .On}} on{{end}}" href="{{.Href}}"><span class="wl-fname">{{.Label}}</span><span class="wl-fval pos">{{.Total}} <small>{{.Pct}}%</small></span><span class="wl-fbar"><span class="wl-fbar-in {{.PctClass}}"></span></span></a></li>{{end}}</ul>{{end}}
+{{if .Sinks}}<h4 class="wl-h">Where it went <span class="neg">{{.OutTotal}}</span></h4>
+<ul class="wl-flist">{{range .Sinks}}<li><a class="wl-fitem{{if .On}} on{{end}}" href="{{.Href}}"><span class="wl-fname">{{.Label}}</span><span class="wl-fval neg">{{.Total}} <small>{{.Pct}}%</small></span><span class="wl-fbar"><span class="wl-fbar-out {{.PctClass}}"></span></span></a></li>{{end}}</ul>{{end}}
 <p class="wl-note">{{if .Kept}}{{signed .Kept}}.{{end}}{{if .BestSeller}} Best seller: {{itemLink .BestSellerID .BestSeller}} ({{.BestSellerISK}}).{{end}}</p>
 {{end}}
 {{end}}

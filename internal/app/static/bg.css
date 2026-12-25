@@ -734,7 +734,6 @@ html[data-scheme="minmatar-v3"][data-tier="full"] {
    var(--accent) and need no line here. */
 html[data-scheme] .cs-dcard { border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
 html[data-scheme] .cs-aline { border-bottom-color: color-mix(in srgb, var(--accent) 5%, transparent); }
-html[data-scheme] .plan-tip { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 html[data-scheme] .foldbtn { border-color: color-mix(in srgb, var(--accent) 30%, black); }
 /* Hover and selected rows in the lists that float (quick jump,
    search suggestions, the menus) and the chrome buttons beside

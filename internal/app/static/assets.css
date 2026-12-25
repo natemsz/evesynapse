@@ -7,10 +7,7 @@
    loadout chips, tech pips, breadcrumbs, the inspector's slot
    sections and its estimate bar) are in style.css. */
 
-/* The page head: the summary line and scope selector left, the
-   account's total estimated value right with its label. */
-.assets-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.5rem; margin-bottom: 0.7rem; }
-.assets-head-l { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; flex: 1 1 auto; }
+/* The account's total estimated value, at the right with its label. */
 .assets-count { margin: 0; color: var(--muted); }
 .assets-net { text-align: right; margin-left: auto; }
 .assets-net .assets-count { margin-top: 0.2rem; }
@@ -91,7 +88,6 @@
 @media (prefers-reduced-motion: reduce) {
   .cangrid { transition: none; }
 }
-.can-none { margin: 0.2rem 0 0; color: var(--muted); font-size: var(--fs-xs); }
 .amx-can { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.65rem; background: var(--row-alt); border: 1px solid var(--box-edge); border-radius: var(--r-sm); color: var(--text); text-decoration: none; }
 .amx-can:hover { border-color: var(--accent); }
 .can-box { flex: none; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: var(--r-xs); font-size: var(--fs-lg); }

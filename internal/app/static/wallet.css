@@ -17,8 +17,6 @@
   margin: var(--space-4) 0 var(--space-2);
 }
 .wl-h span { font-family: var(--font-num); letter-spacing: 0; }
-.wl-in { color: var(--good); }
-.wl-out { color: var(--bad); }
 .wl-flow-hint { margin: var(--space-3) 0 0; color: var(--muted-2); }
 .wl-flist { margin: 0; padding: 0; list-style: none; }
 .wl-fitem {

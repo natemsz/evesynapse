@@ -366,18 +366,18 @@
      drop the empty hero panel box so the Filters button stands on
      its own as a clean full-width action bar instead of floating
      inside an empty framed container. */
-  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > .cs-primary, > label)) {
+  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > label)) {
     padding: 0;
     border: 0;
     background: none;
     box-shadow: none;
   }
-  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > .cs-primary, > label)) > .l-filterbar-actions,
-  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > .cs-primary, > label)) > .filter-toggle {
+  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > label)) > .l-filterbar-actions,
+  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > label)) > .filter-toggle {
     flex: 1 1 100%;
     width: 100%;
   }
-  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > .cs-primary, > label)) > .l-filterbar-actions > .filter-toggle {
+  .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > label)) > .l-filterbar-actions > .filter-toggle {
     flex: 1 1 100%;
     min-height: var(--tap);
   }

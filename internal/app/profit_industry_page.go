@@ -29,7 +29,7 @@ type profitBlueprintRow struct {
 	Runs, Built, Sold, Lost     string
 	SoldW                       float64 // sold share of built, as a bar width in a 120-wide plot
 	Stock, StockISK, StockHref  string  // built minus sold and lost, its at-the-time value, its Open positions anchor
-	Realized, RealizedDir       string
+	Realized                    string
 	SlotDay, SlotDayDir         string
 	RealizedNotes               []string
 	AtTime, AtTimeDir, AtTimeNo string // AtTimeNo: why there is no figure
@@ -98,7 +98,7 @@ func (app *Application) attachIndustry(ctx context.Context, view *profitView, us
 		}
 		if s.UnitsSold+s.UnitsLost > 0 {
 			a := s.ARevenue - s.ATax - s.ACost
-			row.Realized, row.RealizedDir = signedISK(a), dirOf(a)
+			row.Realized = signedISK(a)
 			if s.SlotSeconds > 0 {
 				perDay := a / (float64(s.SlotSeconds) / 86400.0)
 				row.SlotDay, row.SlotDayDir = signedISK(perDay), dirOf(perDay)

@@ -51,7 +51,6 @@ type View struct {
 	Colors     []Choice
 	Sizes      []Choice
 	Presets    []Choice
-	Views      []Choice
 	ColorLabel string
 	Limit      string // the legend's ends: "15%" or "3.5 sigma"
 	SizeLabel  string
@@ -60,6 +59,8 @@ type View struct {
 	Size       string
 	Preset     string
 	ViewMode   string // map or table
+	OtherView  string // the view the page's button leads to, and its address
+	OtherHref  string
 	Zoom       string // the zoomed sector's label, "" on the full map
 	ZoomKey    string
 	FullHref   string // back to the full map
@@ -214,9 +215,9 @@ func (p *page) buildView(ctx context.Context, q map[string][]string) *View {
 			}
 		})})
 	}
-	v.Views = []Choice{
-		{Key: "map", Label: "Map", Href: set("view", "map", "map"), Active: v.ViewMode == "map"},
-		{Key: "table", Label: "Table", Href: set("view", "table", "map"), Active: v.ViewMode == "table"},
+	v.OtherView, v.OtherHref = "Table", set("view", "table", "map")
+	if v.ViewMode == "table" {
+		v.OtherView, v.OtherHref = "Heatmap", set("view", "map", "map")
 	}
 	v.FullHref = set("sector", "", "")
 	v.SettingsHref = set("settings", "1", "")

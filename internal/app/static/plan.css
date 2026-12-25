@@ -104,7 +104,7 @@
 .plan-setcell input, .plan-setcell select { width: 100%; box-sizing: border-box; }
 .plan-setcell .market-wrap, .plan-setcell .sys-wrap { position: relative; display: block; }
 /* The button that sends the dialog stays in sight while it scrolls. */
-.plan-setactions { position: sticky; bottom: -1.1rem; z-index: 1; margin: var(--space-3) -1.1rem -1.1rem; padding: var(--space-2) 1.1rem 1.1rem; background: var(--panel); text-align: right; }
+.plan-setactions { position: sticky; bottom: -1.1rem; z-index: 1; margin: var(--space-3) -1.1rem -1.1rem; padding: var(--space-2) 1.1rem 1.1rem; border-top: 1px solid var(--hairline); background: var(--panel); text-align: right; }
 
 /* Blueprint ME/TE: one row per blueprint, both figures beside it. */
 .me-modal { width: min(36rem, 100%); }

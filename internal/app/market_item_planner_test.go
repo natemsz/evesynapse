@@ -379,7 +379,7 @@ func TestPlannerSettingsModal(t *testing.T) {
 	_, body := getPage(t, app, cookie, "/planner/?product=1001&runs=1")
 	mustContain(t, "/planner/ (settings)", body,
 		`id="plan-settings-toggle"`,
-		`aria-label="Build settings"`,
+		`aria-label="Plan settings"`,
 		`aria-haspopup="dialog"`,
 		`id="plan-settings-modal" hidden`,
 		`id="plan-settings-close"`,

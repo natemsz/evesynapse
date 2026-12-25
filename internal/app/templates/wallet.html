@@ -81,7 +81,7 @@
 <div class="wl-bar">
 <nav class="l-seg" aria-label="Period">{{range .JournalRanges}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}}</a>{{end}}</nav>
 <nav class="l-seg" aria-label="Show">{{range .Chips}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}} {{.Count}}</a>{{end}}</nav>{{if .RefLabel}}<a class="fchip on wl-ref" href="{{.RefClear}}" aria-label="Stop showing only {{.RefLabel}}">{{.RefLabel}} &#10005;</a>{{end}}
-<a class="btn small" href="{{.JournalCSV}}" download>Export CSV</a>
+<a class="btn" href="{{.JournalCSV}}" download>Export CSV</a>
 </div>
 {{if .JournalRows}}
 <div class="tbl-filter" data-table-filter data-filter-match="row" data-filter-col="1">
@@ -115,7 +115,7 @@
 {{else if .TxnRows}}
 <div class="wl-bar">
 <p class="wl-hint"><small>Pick a trade's date to see what it netted.</small></p>
-<a class="btn small" href="{{.TxnsCSV}}" download>Export CSV</a>
+<a class="btn" href="{{.TxnsCSV}}" download>Export CSV</a>
 </div>
 <div class="tbl-filter" data-table-filter data-filter-match="row" data-filter-col="1">
 <input type="search" data-filter-input placeholder="Search transactions" aria-label="Search transactions" autocomplete="off">

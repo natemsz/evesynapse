@@ -7,20 +7,17 @@
 .cs-form input[type="range"] { accent-color: var(--accent); }
 
 /* Icon palette: each family glyph carries its own hue
-   across the hunt chips, the spec tabs and the drawer
-   sub-heads, ember for the Jita flame, teal for the
-   abyssal swirl, gold for blueprint layers, deal-green
-   for the courier truck. Recoloring a family is a
+   across the hunt chips and the drawer sub-heads,
+   ember for the Jita flame, teal for the abyssal swirl,
+   gold for blueprint layers, deal-green for the courier
+   truck. Recoloring a family is a
    one-line edit here (or at the two tokens above). */
 .hunt-flame svg { color: var(--icon-ember); }
 .hunt-abyss svg,
-.cs-tab[data-drawer-tab="abyssal"] svg,
 .cs-drawer[data-drawer-panel="abyssal"] .cs-drawer-head svg { color: var(--icon-abyss); }
 .hunt-bp svg,
-.cs-tab[data-drawer-tab="blueprints"] svg,
 .cs-drawer[data-drawer-panel="blueprints"] .cs-drawer-head svg { color: var(--gold); }
 .hunt-courier svg,
-.cs-tab[data-drawer-tab="couriers"] svg,
 .cs-drawer[data-drawer-panel="couriers"] .cs-drawer-head svg { color: var(--good); }
 
 .cs-searchbox {
@@ -109,13 +106,6 @@
 .cs-secval { flex: none; min-width: 2.2rem; text-align: right; font-variant-numeric: tabular-nums; }
 .cs-chip-x { background: none; border: 0; color: inherit; cursor: pointer; font-size: var(--fs-md); line-height: 1; padding: 0 0.15rem; }
 .cs-region-details { position: relative; }
-.cs-region-details summary {
-  cursor: pointer; color: var(--text); font-size: var(--fs-sm);
-  border: 1px solid var(--box-edge); border-radius: var(--r-xs);
-  background: var(--input-bg); padding: 0.32rem 0.6rem; list-style: none;
-}
-.cs-region-details summary::-webkit-details-marker { display: none; }
-.cs-region-details summary::after { content: "▾"; float: right; color: var(--muted); }
 .cs-region-row { display: flex; align-items: center; gap: 0.45rem; padding: 0.14rem 0; cursor: pointer; }
 .cs-region-row small { color: var(--muted); margin-left: auto; }
 .cs-isk-hint { font-size: var(--fs-xs); color: var(--muted-2); min-height: 1em; text-transform: none; letter-spacing: normal; font-weight: 400; }
@@ -666,14 +656,16 @@
   cursor: help;
   outline-offset: 2px;
 }
-.cs-drawer-sub .ab-howto { color: var(--gold); }
+.cs-drawer-sub .ab-howto { color: var(--gold); font-size: var(--fs-xs); }
+/* In the top layer (app.js, data-tip-lift) the browser says whether it
+   shows and pins it to the screen. */
+.ab-howto:not(:hover, :focus, :focus-within) > .ab-howto-tip:not([popover]) { display: none; }
+.ab-howto-tip:not(:popover-open) { position: absolute; z-index: 95; }
 .ab-howto-tip {
-  display: none;
-  position: absolute; z-index: 50;
   left: 0; top: calc(100% + 6px);
   width: min(26rem, 80vw);
   padding: 0.75rem 0.85rem;
-  background: color-mix(in srgb, var(--panel) 97%, transparent);
+  background: var(--surface-float);
   border: 1px solid var(--glass-edge);
   border-radius: var(--r-md);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
@@ -684,9 +676,6 @@
   cursor: auto;
 }
 .cs-tp .ab-howto-tip { left: auto; right: 0; }
-.ab-howto:hover > .ab-howto-tip,
-.ab-howto:focus > .ab-howto-tip,
-.ab-howto:focus-within > .ab-howto-tip { display: block; }
 .ab-howto-tip strong { display: block; margin-bottom: 0.35rem; color: var(--text-bright); }
 .ab-howto-tip a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .ab-howto-tip::before { content: ""; position: absolute; left: 0; right: 0; top: -0.5rem; height: 0.5rem; }
@@ -719,7 +708,6 @@
     anchor-scope: --ab-howto;
   }
   span.ab-howto > .ab-howto-tip {
-    position: absolute; z-index: 95;
     position-anchor: --ab-howto;
     position-area: block-end span-inline-end;
     position-try-fallbacks: flip-inline, --ab-howto-span, flip-block, flip-block flip-inline, --ab-howto-span-above;
@@ -771,13 +759,13 @@
 
 /* ---- touch targets ----
    The coarse-pointer floor from the shared system (style.css):
-   this page's own controls, the hunt chips, spec tabs, active
+   this page's own controls, the hunt chips, active
    filter chips, the deals switch, the region and capital quick
    buttons, the row copy button and the pager links, grow to
    the same 2.5rem so a fingertip lands on them first try.
    Fine pointers keep the compact metrics untouched. */
 @media (hover: none), (pointer: coarse) {
-  .cs-tab, .cs-deals { min-height: 2.5rem; }
+  .cs-deals { min-height: 2.5rem; }
   .cs-copy { min-width: 2.5rem; min-height: 2.5rem; }
 }
 
@@ -930,15 +918,11 @@
   & .cs-isk-hint:empty { display: none; }
 
   /* One kind of contract has filters of its own. They open in place. */
-  & .cs-spectabs { display: grid; gap: var(--space-1); padding-bottom: var(--space-3); }
-  & .cs-tab { gap: .45rem; justify-content: flex-start; }
-  & .cs-tab svg { width: .95rem; height: .95rem; }
-  & .cs-tab .cs-chev { margin-left: auto; }
-  & .cs-tab .cs-chev::after { content: "▾"; color: var(--muted); }
-  & .cs-tab.on { border-color: var(--sel-edge); background: var(--sel-bg); }
-  & .cs-tab.on .cs-chev::after { content: "▴"; }
+  & .cs-spectabs { display: flex; width: auto; margin-bottom: var(--space-3); }
+  & .cs-tab { flex: 1 1 auto; padding-inline: .4rem; }
   & .cs-drawer:not([hidden]) { display: grid; gap: var(--space-3); padding-bottom: var(--space-4); }
-  & .cs-drawer-head { display: flex; justify-content: flex-end; }
+  & .cs-drawer-head { display: flex; justify-content: space-between; font-size: var(--fs-sm); }
+  & .cs-drawer-head > .cs-reset { margin-left: auto; }
   /* The open tab names the panel, so its own title is for readers only. */
   & .cs-drawer-head h4 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   & .cs-drawer-sub { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
@@ -958,7 +942,8 @@
   & .cs-group > summary::after { content: ""; width: .45rem; height: .45rem; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translate(-2px, -2px); }
   & .cs-group[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
   & .cs-group h3 { margin: 0; }
-  & .cs-group-body { display: grid; gap: var(--space-3); padding: .1rem 0 var(--space-4); }
+  & .cs-group-body { display: grid; gap: var(--space-2); padding: 0 0 var(--space-3); }
+  & #cs-region-chips:empty { display: none; }
   & .cs-region-search { width: 100%; margin-bottom: .35rem; }
   & .cs-region-pop { max-height: 16rem; margin-top: .4rem; padding: .6rem .8rem; overflow: auto; border: 1px solid var(--glass-edge); border-radius: var(--r-xs); background: var(--input-bg); }
 

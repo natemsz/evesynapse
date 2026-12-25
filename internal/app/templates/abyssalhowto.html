@@ -2,7 +2,7 @@
      visible text; hovering it, focusing it, or tapping it on a
      touch screen shows how the figure is made. One wording,
      wherever an abyssal estimate is named. */}}
-{{define "abyssal-howto"}}<span class="ab-howto" tabindex="0">{{.}}<span class="ab-howto-tip" role="tooltip">
+{{define "abyssal-howto"}}<span class="ab-howto" tabindex="0" data-tip-lift>{{.}}<span class="ab-howto-tip" role="tooltip">
 <strong>How EveSynapse prices Abyssal modules</strong>
 <span class="ab-howto-step"><b>1. Measure the physical stats.</b> Each rolled attribute is placed in its mutaplasmid range and combined with unrolled stats and derived performance (such as repair per second, DPS multiplier, or web strength). Identical stats price the same no matter which base module or mutaplasmid produced them.</span>
 <span class="ab-howto-step"><b>2. Anchor to ordinary modules.</b> Every mutated type has a size-matched ladder of ordinary modules (Tech II, faction, deadspace, officer) priced from deep markets, providing a baseline and market index.</span>
@@ -18,7 +18,7 @@
 <div class="ab-mstats">
   <div class="ab-mstats-conf">
     <span class="ab-mstats-lbl">Confidence</span>
-    <span class="ab-howto ab-conf-badge ab-conf-{{.ConfidenceTier}}" tabindex="0">{{.ConfidenceLine}}<span class="ab-howto-tip" role="tooltip"><strong>How we checked this model</strong><span class="ab-howto-step">{{.HoldoutTooltip}}</span></span></span>
+    <span class="ab-howto ab-conf-badge ab-conf-{{.ConfidenceTier}}" tabindex="0" data-tip-lift>{{.ConfidenceLine}}<span class="ab-howto-tip" role="tooltip"><strong>How we checked this model</strong><span class="ab-howto-step">{{.HoldoutTooltip}}</span></span></span>
   </div>
   <dl class="ab-mstats-kv">
     <div><dt>Median error</dt><dd>{{.ErrorText}}</dd></div>

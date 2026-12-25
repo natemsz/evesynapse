@@ -1423,6 +1423,14 @@ for its page. Touch taps still follow the element's link. Keep a
 while the tooltip shows. Rows without a glyph kind drop the glyph
 column. The Sector HMAP's tiles are the worked example.
 
+An explanation longer than a phrase hangs from its label: a focusable
+label with a `role="tooltip"` child the stylesheet shows on hover and
+focus. Mark the label `data-tip-lift` and app.js opens the child in the
+top layer, so a scrolling pane or table never cuts it off. The
+stylesheet places it (`position-area`), and must give it a position only
+while it is not lifted (`:not(:popover-open)`). `.ab-howto`
+(`abyssalhowto.html`, contracts.css) is the worked example.
+
 ### Chain map
 
 `templates/chain_map.html` (`{{template "chain-map" .}}`) and
@@ -1482,9 +1490,10 @@ it. Find the job here and use its part as it is.
 | The pick in force, the main action | `--accent`, `--sel-bg`, `--sel-edge` | selection looks the same on a tab, a switch, a chip and a row |
 | A list with many filters | the console, filters in the list pane | the filters stay beside the results, and both sit in one frame |
 | A search with a few fields | `.l-panel.l-filterbar` over the results' own `.l-panel` | the question and the answer are two blocks |
-| A field with a name | the name over the control: a `<label>` with a `<small>` in a filter bar, `.field` with a `.field-label` in a form | every control has one height (`--control-h`), so a row of them lines up |
+| A field with a name | the name over the control: a `<label>` with a `<small>` in a filter bar, `.field` with a `.field-label` in a form; a `<summary>` that stands among selects wears `.as-select` | every control has one height (`--control-h`), so a row of them lines up |
+| A pane of filters | no scroll until the reader opens something: short fields two to a row, and the closed control says what is chosen | the button that sends it stays in sight |
 | Narrowing one table | a box or a switch in that table's panel head | it changes that table and nothing else |
-| One of a few views, always one on | `.l-seg` | a joined box says "pick one" |
+| One of a few: a view, with one always on, or a set of filters, with none open at first | `.l-seg` | a joined box says "pick one" |
 | Filters that can be off | `.fchip`; the ones in force from the `filter-chips` partial | loose chips say "any of these" |
 | Sections of a page or a work panel | `.l-tabbar` | an underline says "more of the same thing" |
 | The one thing a page is for | `.btn.btn-main` | it is only loud when it is alone, so a filter's Search is a plain `.btn` |

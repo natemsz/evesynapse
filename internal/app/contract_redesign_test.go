@@ -190,10 +190,10 @@ func TestContractSearchStructure(t *testing.T) {
 	mustContain(t, "quick hunts", body,
 		`<nav class="fchips cs-hunts"`,
 		`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c1 4-3 5-3 8`)
-	// The open spec tab carries its icon, and the result
-	// rows render inside the results section.
-	if !strings.Contains(body, `data-drawer-tab="couriers" aria-expanded="true"><svg`) {
-		t.Error("the open courier tab should carry its icon")
+	// The open spec tab says so, and the result rows render
+	// inside the results section.
+	if !strings.Contains(body, `data-drawer-tab="couriers" aria-expanded="true">Couriers`) {
+		t.Error("the courier tab should render open")
 	}
 	// The results render as one table inside the results
 	// section, its price and spread columns headed by their

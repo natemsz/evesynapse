@@ -408,13 +408,8 @@
     if (!chipsBox) return;
     chipsBox.innerHTML = "";
     var selected = regionBoxes.filter(function (b) { return b.checked; });
-    if (!selected.length) {
-      var all = document.createElement("span");
-      all.className = "l-dim";
-      all.textContent = "All regions";
-      chipsBox.appendChild(all);
-      return;
-    }
+    var sum = document.querySelector("[data-region-sum]");
+    if (sum) sum.textContent = selected.length ? "Select regions" : "All regions";
     selected.forEach(function (b) {
       var chip = document.createElement("span");
       chip.className = "fchip on";

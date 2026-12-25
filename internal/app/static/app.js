@@ -6716,6 +6716,51 @@
   document.addEventListener("evesynapse:content-ready", hide);
 })();
 
+// An explainer hung from a label marked data-tip-lift: a role="tooltip"
+// inside it that the stylesheet shows on hover or focus. Here it opens
+// in the top layer, so no scrolling pane or table cuts it off. The
+// stylesheet still places it, so a browser that cannot anchor it keeps
+// the plain one.
+(function () {
+  if (!HTMLElement.prototype.showPopover || !window.CSS || !CSS.supports("position-area: block-end")) return;
+  var open = null, timer = null;
+  function labelOf(node) { return node && node.closest ? node.closest("[data-tip-lift]") : null; }
+  function hide() {
+    clearTimeout(timer);
+    if (open && open.matches(":popover-open")) open.hidePopover();
+    open = null;
+  }
+  function show(label) {
+    var tip = label.querySelector('[role="tooltip"]');
+    clearTimeout(timer);
+    if (!tip || tip === open) return;
+    hide();
+    tip.setAttribute("popover", "manual");
+    tip.showPopover();
+    open = tip;
+  }
+  // The pointer has a moment to cross from the label to the card.
+  function leave(e) {
+    var label = labelOf(e.target);
+    if (!open || !label || label.contains(e.relatedTarget) || label.contains(document.activeElement)) return;
+    clearTimeout(timer);
+    timer = setTimeout(hide, 200);
+  }
+  document.addEventListener("pointerover", function (e) {
+    var label = e.pointerType === "touch" ? null : labelOf(e.target);
+    if (label) show(label);
+  });
+  document.addEventListener("pointerout", leave);
+  document.addEventListener("focusin", function (e) {
+    var label = labelOf(e.target);
+    if (label) show(label); else hide();
+  });
+  document.addEventListener("focusout", function (e) {
+    if (open && !labelOf(e.relatedTarget)) hide();
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
+})();
+
 // --- ESI status dot and freshness modal -------------------------
 // The sidebar footer's status button: its dot takes ESI's state
 // colour from /status/freshness (the Overview pill's own read),

@@ -1249,7 +1249,7 @@ img.portrait {
    holds is data: it reads in the body face at
    the regular weight, whatever face its label wears. An input with
    no type attribute is a text field. */
-input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="date"], [type="datetime-local"]), select, textarea {
+input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="date"], [type="datetime-local"]), select, textarea, .as-select {
   background: var(--input-bg);
   border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
@@ -4180,7 +4180,7 @@ input.charselector-input.selectlist-search {
    style their selects with background and padding shorthands, which
    would otherwise wipe the arrow and run the text under it. A page
    still sets the select's background colour. */
-select:not([multiple]):not([size]) {
+select:not([multiple]):not([size]), .as-select {
   appearance: none;
   padding-right: 1.9rem !important;
   background-image:
@@ -4190,6 +4190,10 @@ select:not([multiple]):not([size]) {
   background-size: 0.35rem 0.35rem, 0.35rem 0.35rem !important;
   background-repeat: no-repeat !important;
 }
+/* A disclosure that opens a list of its own (Contract Search's regions)
+   and stands among the selects. */
+summary.as-select { display: flex; align-items: center; cursor: pointer; list-style: none; }
+summary.as-select::-webkit-details-marker { display: none; }
 .charselector-tags {
   font-size: var(--fs-2xs);
   color: var(--muted);

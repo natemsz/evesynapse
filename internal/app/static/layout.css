@@ -760,6 +760,8 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
 .bp-main > .l-pane-bar {
   position: static;
 }
+/* A side pane is short of height, and its title sits close to its list. */
+.l-pane--dir > .l-pane-bar { margin-bottom: var(--space-1); }
 .l-panes > .l-pane:first-child > .l-pane-bar {
   border-top-left-radius: calc(var(--r-md) - 1px);
 }

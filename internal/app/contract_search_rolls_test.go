@@ -143,7 +143,7 @@ func TestContractSearchRollSlidersOffered(t *testing.T) {
 	mustContain(t, "banded slider", body,
 		`data-roll-field="64">`,
 		`name="rollmax_64" min="0" max="100" value="50" placeholder="100">`,
-		`Abyssal Mutaplasmids <span class="cs-count">1</span>`,
+		`data-drawer-tab="abyssal" aria-expanded="false">Abyssal <span class="cnt">1</span>`,
 		`name="rollmin_6" min="0" max="100" value="" placeholder="0" disabled`)
 }
 

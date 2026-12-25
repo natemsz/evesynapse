@@ -464,13 +464,6 @@ const (
 	AppraisalTierSellDepth = "sell_depth"
 )
 
-// BookLevel is one open order on one side of a book: its price and
-// the units it still holds.
-type BookLevel struct {
-	Price  float64
-	Volume int64
-}
-
 // Appraisal pricing modes for AppraisalBasis.
 const (
 	AppraisalModeSell  = "sell"
@@ -1510,11 +1503,11 @@ type Deps interface {
 	// basis independence; only the percent modifier reaches
 	// them. Stored reads only, like AppraiseLines.
 	AppraiseLinesWithBasis(ctx context.Context, lines []AppraisalLine, basis AppraisalBasis) (Appraisal, error)
-	// SellOrderDepth is the sell side of typeIDs' books in regionID
-	// (the global market's for global-market types the region lacks),
-	// lowest price first: the held book at any age, else the stored
-	// top orders. A type with nothing on sale is absent.
-	SellOrderDepth(ctx context.Context, regionID int64, typeIDs []int64) (map[int64][]BookLevel, error)
+	// SellBooks is what is on sale of typeIDs in regionID (on the global
+	// market for global-market types the region lacks): the held book at
+	// any age, else the stored top orders. A type with nothing on sale is
+	// absent.
+	SellBooks(ctx context.Context, regionID int64, typeIDs []int64) (map[int64]pricing.SellBook, error)
 	// RefreshSnapshot fetches and stores one snapshot of a character now.
 	RefreshSnapshot(ctx context.Context, ch db.Character, kind string) error
 

@@ -69,8 +69,6 @@ type planView struct {
 	SlotsLine      string
 	TimeFactorNote string
 	OwnerNote      string // set when the plan spans characters (planOwnerNote)
-	VerdictText    string
-	VerdictCls     string
 	FacilityNote   string
 	FeeTerms       string // "facility tax 0.25% · SCC surcharge 4%"
 	FacilityTaxPct string // the facility tax in use, as a percentage
@@ -102,7 +100,6 @@ type planView struct {
 	Blueprints      []planBlueprintGroup
 	BlueprintNote   string        // where the ME/TE figures start
 	Shopping        []planRowView // reuses the row shape; only name/qty/price cells fill
-	PricesNote      string
 
 	// The ME and TE the reader set for every blueprint, "" for none.
 	SetME, SetTE string
@@ -521,13 +518,11 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	// region needs only the type IDs of the blueprint closure, which
 	// the warm above already holds. Every figure on the page, in the
 	// CSV and in the plan data then comes from the same expansions
-	// (expandPlan). Plan prices resolve from the stored house
-	// sources (planPriceMap); job fees are charged on adjusted
-	// prices, whatever the market, so the fee base still comes
-	// from the guide.
+	// (expandPlan). Job fees are charged on adjusted prices,
+	// whatever the market, so the fee base comes from the guide.
 	guide := app.deps.ValuationPrices(ctx)
 	closure := src.closureTypes(productID)
-	prices, market, marketName, pricesNote := app.planMarket(ctx, q, closure, productID, app.planPriceMap(ctx, closure))
+	market := app.planMarket(ctx, q, closure, productID)
 	adjusted := planAdjustedMap(guide)
 	systemID, systemName, costIndex, indexKnown := app.planBuildSystem(ctx, q.Get("system"))
 	if structPick.HasSCIOverride {
@@ -559,7 +554,8 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 		MEAll:              setForAll("me", 10),
 		TEAll:              setForAll("te", 20),
 		Stock:              stock,
-		Prices:             prices,
+		Prices:             market.Prices,
+		Orders:             market.Orders,
 		CostIndex:          costIndex,
 		Adjusted:           adjusted,
 		FacilityMatFactor:  facMat,
@@ -639,8 +635,7 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	// there and never asks for the plan a second time.
 	groups := app.planTypeGroups(ctx, slices.Collect(maps.Keys(names)))
 	payload, meta := app.buildPlanPayloadView(ctx, planPayloadArgs{
-		Query: q, Trees: trees, Prices: prices,
-		Market: market, MarketName: marketName, PricesNote: pricesNote,
+		Query: q, Trees: trees, Pricing: market,
 		Stock: stock, Scoped: scoped, Chars: inputChars, Owner: owner, ProductID: productID,
 		SystemID: systemID, SystemName: systemName, Index: costIndex, IndexKnown: indexKnown,
 		NameOf: nameOf, Groups: groups,
@@ -670,7 +665,6 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	}
 	view.TimeFactorNote = meta.TimeNote
 	view.OwnerNote = meta.OwnerNote
-	view.VerdictText, view.VerdictCls = planVerdictLine(meta)
 	view.FacilityNote = facNote
 	view.FeeTerms = feeTerms
 	view.FacilityTaxPct = strconv.FormatFloat(facTax*100, 'f', -1, 64)
@@ -703,35 +697,18 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 		view.SetTE = strconv.Itoa(*in.TEAll)
 	}
 
-	// The shopping list (CSV) is the full build's, each line priced by
-	// walking the sell orders for its quantity (planFinishPreset), so it
-	// matches the list the page draws.
-	unpriced := 0
+	// The CSV's shopping list is the full build's buy list.
 	for _, line := range meta.Full.Shopping {
-		row := planRowView{
-			Name: line.Name,
-			URL:  fmt.Sprintf("/items/type/%d/", line.TypeID),
-			Need: esi.FormatInt(line.Qty),
-		}
+		row := planRowView{Name: line.Name, Need: esi.FormatInt(line.Qty), UnitPrice: "no price data"}
 		if line.Known {
 			row.UnitPrice = isk(float64(line.Unit) / 100)
 			row.LineCost = isk(float64(line.Cost) / 100)
-		} else {
-			row.UnitPrice = "no price data"
-			unpriced++
 		}
 		view.Shopping = append(view.Shopping, row)
 	}
-	sort.Slice(view.Shopping, func(i, j int) bool { return view.Shopping[i].Name < view.Shopping[j].Name })
-
-	if unpriced > 0 {
-		view.PricesNote = fmt.Sprintf("Shopping lines walk the sell orders for their quantity; %d have no price data, so totals are partial.", unpriced)
-	} else {
-		view.PricesNote = "Shopping lines walk the sell orders for their quantity."
-	}
 
 	if scope.active() {
-		view.Verdict = planVerdictFor(&meta.Full, root.Runs, unpriced)
+		view.Verdict = planVerdictFor(&meta.Full, root.Runs)
 	}
 
 	return view, ""
@@ -1364,7 +1341,7 @@ func judgeSkills(scope judgeScope, data plannerScopeData, reqs map[int64]int64, 
 // planVerdictFor is the full build's profit as a cash view. It reads the
 // figures the Full build tab shows, so the two always agree. What is not
 // known stays unknown, and the note says why.
-func planVerdictFor(full *planPresetTotals, runs int64, unpriced int) *planVerdict {
+func planVerdictFor(full *planPresetTotals, runs int64) *planVerdict {
 	cents := func(c int64) string { return isk(float64(c) / 100) }
 	verdict := &planVerdict{Heading: "Profit Analysis"}
 	var notes []string
@@ -1373,8 +1350,8 @@ func planVerdictFor(full *planPresetTotals, runs int64, unpriced int) *planVerdi
 	}
 	if full.Complete {
 		verdict.Cost = cents(full.Materials)
-	} else if unpriced > 0 {
-		notes = append(notes, fmt.Sprintf("Prices incomplete: %d shopping items have no price yet, so a profit figure would be a guess.", unpriced))
+	} else {
+		notes = append(notes, fmt.Sprintf("Prices incomplete: %d shopping items have no price yet, so a profit figure would be a guess.", full.Unpriced))
 	}
 	if !full.Known {
 		notes = append(notes, "No market price for the finished item yet, so there's no sell value to judge against.")

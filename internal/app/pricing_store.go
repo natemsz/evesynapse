@@ -973,6 +973,11 @@ type pricingBookSlice struct {
 	storedCap      bool
 }
 
+// cut reports a side with only its best orders on file.
+func (s pricingBookSlice) cut() bool {
+	return s.storedCap && len(s.orders) >= storedBookDepth
+}
+
 // loadPricingBookSlices reads best-first sorted pricing.Order slices and
 // metadata for typeIDs on one side of regionID (falling back to
 // globalMarketRegion for global types like PLEX). Uses heldHubBook in memory

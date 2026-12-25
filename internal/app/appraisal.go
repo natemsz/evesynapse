@@ -107,25 +107,17 @@ func (app *Application) AppraiseLines(ctx context.Context, lines []module.Apprai
 	return app.AppraiseLinesWithBasis(ctx, lines, module.AppraisalBasis{Mode: module.AppraisalModeMark})
 }
 
-// SellOrderDepth implements module.Deps: the sell side of typeIDs'
-// books in regionID, lowest price first (held book in memory or
-// stored top orders in market_book_orders).
-func (app *Application) SellOrderDepth(ctx context.Context, regionID int64, typeIDs []int64) (map[int64][]module.BookLevel, error) {
+// SellBooks implements module.Deps: what is on sale of typeIDs in
+// regionID (held book in memory or stored top orders in
+// market_book_orders).
+func (app *Application) SellBooks(ctx context.Context, regionID int64, typeIDs []int64) (map[int64]pricing.SellBook, error) {
 	books, err := app.loadPricingBookSlices(ctx, regionID, typeIDs, false)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[int64][]module.BookLevel, len(books))
+	out := make(map[int64]pricing.SellBook, len(books))
 	for id, bk := range books {
-		levels := make([]module.BookLevel, 0, len(bk.orders))
-		for _, o := range bk.orders {
-			if o.Price > 0 && o.VolumeRemain > 0 {
-				levels = append(levels, module.BookLevel{Price: o.Price, Volume: o.VolumeRemain})
-			}
-		}
-		if len(levels) > 0 {
-			out[id] = levels
-		}
+		out[id] = pricing.SellBook{Orders: bk.orders, Cut: bk.cut()}
 	}
 	return out, nil
 }
@@ -344,7 +336,7 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 					return base
 				}
 				across := fmt.Sprintf("%d %s", w.OrdersUsed, word)
-				if sl.storedCap && len(sl.orders) >= storedBookDepth {
+				if sl.cut() {
 					across = fmt.Sprintf("top %d stored %s", w.OrdersUsed, word)
 				}
 				rest := "unfilled"

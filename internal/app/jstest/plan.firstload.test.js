@@ -132,14 +132,15 @@ function capitalPayload() {
   root.job = 5000;
   const totals = {
     materials: 150000, fees: 5000, feesKnown: true, complete: true,
-    unpriced: 0, buyValue: 150000, bought: 90000, built: 60000,
+    unpriced: 0, bought: 90000, built: 60000,
+    verdict: "Building saves 450.00 ISK", verdictCls: "build",
     landed: 155000, value: 200000, valueKnown: true, profit: 45000,
     profKnown: true, marginPct: 22.5, elapsed: 7200,
     jobs: [{ id: 10001, name: "Cap Hull", start: 0, end: 3600, slot: 1, critical: true }],
     shopping: [{ id: 90001, name: "Cap Leaf", qty: 60, unit: 5, known: true, cost: 300 }]
   };
   return {
-    product: 10001, slots: 5, marketName: "Jita", stockVal: 0,
+    product: 10001, slots: 5, marketName: "Jita",
     root: root, full: totals, optimized: totals, buyComp: totals
   };
 }
@@ -246,18 +247,6 @@ test("PI leaf cards carry the origin line and the PI planner link", async functi
   assert.ok(map.indexOf("/industry/pi/?product=") !== -1, "origin line links to the PI planner by its product parameter");
 });
 
-test("a product that costs more to build says what buying it finished saves", async function () {
-  const payload = capitalPayload();
-  payload.optimized = Object.assign({}, payload.optimized, { profit: -50000, marginPct: -25 });
-  const els = install(payload);
-  await waitFor(function () {
-    return els["plan-map"] && els["plan-map"].innerHTML.indexOf("plan-node") !== -1;
-  }, "map render");
-  assert.strictEqual(els["plan-verdict"].textContent, "Buying it finished saves 500.00 ISK");
-  assert.strictEqual(els["plan-verdict"].className, "plan-verdict buy");
-  assert.strictEqual(els["plan-verdict"].hidden, false);
-});
-
 // The failure class this harness exists for: the script reaches
 // for an element the page does not have, throws, and takes every
 // view down with it.
@@ -317,8 +306,7 @@ test("verdict line, margin color and node chip toggles render", async function (
   await waitFor(function () {
     return els["plan-map"] && els["plan-map"].innerHTML.indexOf("plan-node") !== -1;
   }, "map render");
-  // The verdict above the presets: the optimized profit worded
-  // as a saving, classed for the build color.
+  // The verdict above the presets, in the winning side's color.
   assert.strictEqual(els["plan-verdict"].textContent, "Building saves 450.00 ISK");
   assert.strictEqual(els["plan-verdict"].className, "plan-verdict build");
   // Positive profit colors the margin (and its ISK/hour sub).

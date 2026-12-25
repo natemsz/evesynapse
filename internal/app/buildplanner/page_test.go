@@ -55,7 +55,7 @@ func TestDefaultJudgeParam(t *testing.T) {
 // list is what blanked capital plans until a preset was clicked.
 func TestPlannerEmptyPresetMarshalsLists(t *testing.T) {
 	covered := &buildplan.Node{TypeID: 999, ProducedQty: 1}
-	raw, err := json.Marshal(planTotalsFor(covered, nil, nil, planSlotCount{Mfg: 1, Rx: 1}, nil, planFixtureName))
+	raw, err := json.Marshal(planTotalsFor(covered, nil, planSlotCount{Mfg: 1, Rx: 1}, 0, planFixtureName))
 	if err != nil {
 		t.Fatalf("marshal totals: %v", err)
 	}

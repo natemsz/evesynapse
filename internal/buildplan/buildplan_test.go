@@ -117,12 +117,8 @@ func TestPlanExpansionMath(t *testing.T) {
 	if req, buy := leafQty(root, 34); req != 20 || buy != 20 {
 		t.Errorf("mineral: required %d to-buy %d, want 20/20", req, buy)
 	}
-	// Total time: root 600 + component 2×300 = 1200s sequential.
-	if res.TotalSeconds != 1200 {
-		t.Errorf("total seconds: got %d, want 1200", res.TotalSeconds)
-	}
-	if len(res.Shopping) != 1 || res.Shopping[0].TypeID != 34 || res.Shopping[0].Quantity != 20 {
-		t.Errorf("shopping: %+v, want one 20× Mineral line", res.Shopping)
+	if root.TimeSeconds != 600 || comp.TimeSeconds != 600 {
+		t.Errorf("job times: root %d, component %d, want 600 and 2×300", root.TimeSeconds, comp.TimeSeconds)
 	}
 }
 
@@ -176,7 +172,7 @@ func TestPlanFacilityFactors(t *testing.T) {
 	if req, _ := leafQty(res.Root, 34); req != 196 {
 		t.Errorf("mineral at 10 runs: got %d, want 196", req)
 	}
-	// Time at the factored rate: (600 + 2×300) × 0.68 = 816.
+	// Time at the factored rate: 600 × 0.68 = 408.
 	res, err = Build(fixtureRecipes(), 1001, Input{
 		Runs:               1,
 		FacilityTimeFactor: 0.85 * 0.80,
@@ -184,8 +180,8 @@ func TestPlanFacilityFactors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildPlan time: %v", err)
 	}
-	if res.TotalSeconds != 816 {
-		t.Errorf("total seconds: got %d, want 816", res.TotalSeconds)
+	if res.Root.TimeSeconds != 408 {
+		t.Errorf("job seconds: got %d, want 408", res.Root.TimeSeconds)
 	}
 }
 
@@ -446,9 +442,6 @@ func TestPlanCapitalScaleBuilds(t *testing.T) {
 	if nodes != 5441 {
 		t.Errorf("capital-scale nodes: got %d, want 5441", nodes)
 	}
-	if len(res.Shopping) == 0 {
-		t.Error("capital-scale tree aggregated no shopping")
-	}
 }
 
 func TestPlanAbsurdScaleStillTripsCap(t *testing.T) {
@@ -477,9 +470,6 @@ func TestPlanPriceHonesty(t *testing.T) {
 	res, err := Build(fixtureRecipes(), 1001, Input{Runs: 1})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
-	}
-	if res.UnpricedLines != 1 || res.Shopping[0].PriceKnown {
-		t.Errorf("unpriced shopping line not flagged: %+v", res.Shopping)
 	}
 	if res.Root.CostComplete {
 		t.Error("root cost must be incomplete when a price is missing")

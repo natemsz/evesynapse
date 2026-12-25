@@ -76,6 +76,13 @@ type Order struct {
 	IsBuy        bool
 }
 
+// SellBook is what is on sale of one type, cheapest first. Cut marks a
+// book with only its cheapest orders on file, so more may be on sale.
+type SellBook struct {
+	Orders []Order
+	Cut    bool
+}
+
 // BuyTarget is the hub a book walk trades at. Buy orders count when
 // they sit in one of Systems or their range reaches StationID; sell
 // orders count when they sit in one of Systems. A zero StationID and

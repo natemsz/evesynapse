@@ -13,6 +13,7 @@ import (
 	"strconv"
 
 	"evesynapse/internal/esi"
+	"evesynapse/internal/pricing"
 	"evesynapse/internal/reactionplan"
 )
 
@@ -107,6 +108,10 @@ type Input struct {
 	Owned        map[int64]OwnedBlueprint
 	Stock        map[int64]int64
 	Prices       map[int64]esi.MarketPrice // market-guide cache; nil = no prices at all
+	// Orders is what is on sale of each type. The plan buys the cheapest
+	// first, each place after the ones before it. A type with nothing on
+	// sale, or a nil map, costs its unit price.
+	Orders map[int64]pricing.SellBook
 	// CostIndex is the build system's manufacturing index
 	// (0 = unknown: job fees stay unknown, never zero-filled).
 	// Adjusted prices the job-fee base per type; a type without
@@ -180,18 +185,19 @@ type Node struct {
 	// and its build figures say what building it would take.
 	Bought bool
 
-	UnitPrice    float64
+	UnitPrice    float64 // what a unit of Shortfall costs to buy, on average
 	PriceKnown   bool
-	LineCost     float64 // leaf: Shortfall × unit price; build: what the plan buys beneath it
+	Missing      int64   // units of Shortfall that nobody has on sale
+	LineCost     float64 // what the plan buys here and beneath it
 	CostComplete bool    // false when some price beneath is unknown
 
 	// Per-node buy-vs-build. BuildCost
 	// is the recursive material cost (LineCost); the landed
-	// cost adds JobCost beside it. BuyCost is Shortfall × unit
-	// price; BvBDelta = BuyCost − BuildCost (positive =
-	// building is cheaper). BvBApplicable is false for
-	// blueprint-type products (ESI lists BPO prices, not BPC
-	// contract prices).
+	// cost adds JobCost beside it. BuyCost is what buying the
+	// Shortfall costs (Input.Orders); BvBDelta = BuyCost −
+	// BuildCost (positive = building is cheaper). BvBApplicable
+	// is false for blueprint-type products (ESI lists BPO
+	// prices, not BPC contract prices).
 	BuildCost     float64
 	PlanCost      float64 // BuildCost with each part beneath bought or built as the plan has it
 	BuyCost       float64
@@ -215,23 +221,10 @@ type Node struct {
 	Children []*Node
 }
 
-// ShopLine is one aggregated shopping-list entry: a leaf type
-// the plan still has to buy, summed across the whole tree.
-type ShopLine struct {
-	TypeID     int64
-	Quantity   int64
-	UnitPrice  float64
-	PriceKnown bool
-	LineCost   float64
-}
-
-// Result is a finished expansion plus its totals.
+// Result is a finished expansion.
 type Result struct {
-	Root          *Node
-	TooLarge      bool
-	TotalSeconds  int64 // sum of every build node's job time (sequential)
-	Shopping      []ShopLine
-	UnpricedLines int // shopping lines with no price data
+	Root     *Node
+	TooLarge bool
 }
 
 // MaterialForRuns is the EVE material formula: the runs-adjusted,
@@ -368,7 +361,9 @@ func Build(src Source, rootProductTypeID int64, in Input) (*Result, error) {
 		teAll:     in.TEAll,
 		stock:     make(map[int64]int64, len(in.Stock)),
 		spare:     make(map[int64]spare),
+		bought:    make(map[int64]int64),
 		prices:    in.Prices,
+		orders:    in.Orders,
 		costIndex: in.CostIndex,
 		adjusted:  in.Adjusted,
 		skillTime: in.SkillTime,
@@ -404,43 +399,8 @@ func Build(src Source, rootProductTypeID int64, in Input) (*Result, error) {
 		}
 	}
 
-	res := &Result{}
 	root := b.expand(rootProductTypeID, rootBP, 0, 0, runs*QuantityPerRun(rootBP), "0", nil)
-	res.Root = root
-	if b.tooLarge {
-		res.TooLarge = true
-		return res, nil
-	}
-
-	// Totals + shopping aggregator: one walk collects job time
-	// and the per-type buy sums.
-	shop := make(map[int64]*ShopLine)
-	res.TotalSeconds = 0
-	Walk(root, func(n *Node) {
-		if !n.Bought {
-			res.TotalSeconds += n.TimeSeconds
-		}
-		if (n.Blueprint == nil || n.Bought) && n.Shortfall > 0 {
-			line, ok := shop[n.TypeID]
-			if !ok {
-				line = &ShopLine{TypeID: n.TypeID, PriceKnown: true}
-				shop[n.TypeID] = line
-			}
-			line.Quantity += n.Shortfall
-		}
-	})
-	for _, line := range shop {
-		if p, ok := UnitPrice(in.Prices, line.TypeID); ok {
-			line.UnitPrice = p
-			line.LineCost = p * float64(line.Quantity)
-		} else {
-			line.PriceKnown = false
-			res.UnpricedLines++
-		}
-		res.Shopping = append(res.Shopping, *line)
-	}
-	sort.Slice(res.Shopping, func(i, j int) bool { return res.Shopping[i].TypeID < res.Shopping[j].TypeID })
-	return res, nil
+	return &Result{Root: root, TooLarge: b.tooLarge}, nil
 }
 
 // Walk visits every node pre-order.
@@ -472,8 +432,10 @@ type builder struct {
 	teAll     *int
 	stock     map[int64]int64 // remaining on-hand per type
 	spare     map[int64]spare // what the plan's jobs have left over per type
+	bought    map[int64]int64 // what the plan already buys per type
 	undo      []func()        // the claims made so far, for a part that ends up bought
 	prices    map[int64]esi.MarketPrice
+	orders    map[int64]pricing.SellBook
 	costIndex float64
 	adjusted  map[int64]float64
 	// Facility multipliers, normalized so 1 = no facility.
@@ -497,8 +459,8 @@ type spare struct {
 	from *Node
 }
 
-// claim sets a type's remaining stock or spare units and notes how to
-// take that back.
+// claim sets how much of a type is left in stock or spare, or already
+// bought, and notes how to take that back.
 func claim[V any](b *builder, m map[int64]V, typeID int64, left V) {
 	was := m[typeID]
 	b.undo = append(b.undo, func() { m[typeID] = was })
@@ -511,6 +473,37 @@ func (b *builder) release(mark int) {
 		b.undo[i]()
 	}
 	b.undo = b.undo[:mark]
+}
+
+// price works out what buying a node's shortfall costs: the cheapest
+// units on sale after the ones the plan already buys. Units nobody has on
+// sale are counted as Missing and cost what the last ones on sale do.
+func (b *builder) price(n *Node) {
+	n.UnitPrice, n.PriceKnown = UnitPrice(b.prices, n.TypeID)
+	n.BuyCost = n.UnitPrice * float64(n.Shortfall)
+	if b.orders == nil {
+		return
+	}
+	book := b.orders[n.TypeID]
+	first := func(units int64) (cost float64, missing int64) {
+		w := pricing.WalkBook(book.Orders, "sell", units)
+		return w.TotalISK + float64(w.UnfilledQty)*w.WorstUnitPrice, w.UnfilledQty
+	}
+	before, missed := first(b.bought[n.TypeID])
+	after, missing := first(b.bought[n.TypeID] + n.Shortfall)
+	if !book.Cut {
+		n.Missing = missing - missed
+	}
+	if len(book.Orders) > 0 {
+		n.BuyCost, n.PriceKnown = after-before, true
+		n.UnitPrice = n.BuyCost / float64(n.Shortfall)
+	}
+}
+
+// take marks a node's shortfall as bought: the next place that needs the
+// type pays for the units after these.
+func (b *builder) take(n *Node) {
+	claim(b, b.bought, n.TypeID, b.bought[n.TypeID]+n.Shortfall)
 }
 
 // resolveME picks a node's ME and TE, each on its own: the figure set by
@@ -575,24 +568,14 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 	}
 
 	// Leaf outcomes: no blueprint, fully covered by stock, a
-	// cycle back to an ancestor, or the depth safety cap. A leaf
-	// prices its shortfall at the market guide. Leaves run no
+	// cycle back to an ancestor, or the depth safety cap. Leaves
+	// cannot be built, so buy-vs-build does not apply; they run no
 	// job and research nothing: zeros, known.
 	leaf := func() *Node {
 		node.JobKnown, node.ResearchKnown = true, true
-		if p, ok := UnitPrice(b.prices, typeID); ok {
-			node.UnitPrice = p
-			node.PriceKnown = true
-			node.LineCost = p * float64(node.Shortfall)
-			node.BuyCost = node.LineCost
-			// Leaves can't be built; BvB not applicable.
-			// The blueprint guard: if this leaf IS a
-			// blueprint type, market prices are BPO not BPC, BvB
-			// would be meaningless, so mark inapplicable.
-			node.BvBApplicable = false
-		} else {
-			node.CostComplete = false
-		}
+		b.price(node)
+		b.take(node)
+		node.LineCost, node.CostComplete = node.BuyCost, node.PriceKnown
 		return node
 	}
 	switch {
@@ -729,16 +712,10 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 	}
 	node.BuildCost = optChildren + node.JobCost
 	node.PlanCost = planChildren + node.JobCost
-	if p, ok := UnitPrice(b.prices, typeID); ok {
-		node.UnitPrice = p
-		node.PriceKnown = true
-		node.BuyCost = p * float64(node.Shortfall)
+	if b.price(node); node.PriceKnown {
 		node.BvBDelta = node.BuyCost - node.BuildCost
-		// The blueprint guard: blueprint-type products are excluded
-		// from BvB (ESI lists BPO prices, not BPC contract prices).
 		// A product with a blueprint is not itself a blueprint, so
-		// BvB applies here; the guard matters for leaf materials
-		// that ARE blueprint types (handled in leaf()).
+		// BvB applies here.
 		node.BvBApplicable = true
 	}
 	switch {
@@ -746,6 +723,7 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 		// Bought after all: what its parts claimed is free again.
 		node.Bought, node.Children = true, nil
 		b.release(mark)
+		b.take(node)
 	case node.SurplusQty > 0:
 		claim(b, b.spare, typeID, spare{node.SurplusQty, node})
 	}

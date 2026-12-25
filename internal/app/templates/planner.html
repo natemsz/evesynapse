@@ -177,7 +177,7 @@
   </div>
   <p class="plan-legend"><small><span><i class="plan-dot plan-build"></i> build</span> <span><i class="plan-dot plan-buy"></i> buy</span> <span><i class="plan-dot plan-have"></i> covered</span> <span><i class="plan-dot plan-risk"></i> bottleneck</span> <span><i class="plan-dot plan-crit"></i> selected / critical</span></small></p>
   <div class="plan-toolbar">
-    <p class="plan-verdict {{.VerdictCls}}" id="plan-verdict">{{.VerdictText}}</p>
+    <p class="plan-verdict {{.Meta.Optimized.VerdictCls}}" id="plan-verdict">{{.Meta.Optimized.Verdict}}</p>
     <div class="plan-toolbar-act">
       <div class="l-seg" role="group" aria-label="Scenario">
         <button type="button" class="on" data-plan-preset="optimized" aria-pressed="true">Optimized</button>

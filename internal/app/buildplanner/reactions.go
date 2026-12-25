@@ -123,8 +123,8 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 	}
 	byDepth := map[int][]entry{}
 	maxDepth := 0
-	var walk func(n *planNodeDTO, depth int, isRoot bool)
-	walk = func(n *planNodeDTO, depth int, isRoot bool) {
+	var walk func(n *planNodeDTO, depth int)
+	walk = func(n *planNodeDTO, depth int) {
 		if n == nil {
 			return
 		}
@@ -136,12 +136,10 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 			dec = "build"
 		}
 		cost := n.Buy
-		switch {
-		case dec == "have":
+		switch dec {
+		case "have":
 			cost = 0
-		case isRoot && dec == "build":
-			cost = meta.Optimized.Landed
-		case dec == "build":
+		case "build":
 			cost = n.BuildCost
 		}
 		byDepth[depth] = append(byDepth[depth], entry{node: n, dec: dec, cost: cost})
@@ -149,10 +147,10 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 			maxDepth = depth
 		}
 		for _, k := range n.Kids {
-			walk(k, depth+1, false)
+			walk(k, depth+1)
 		}
 	}
-	walk(meta.Optimized.Root, 0, true)
+	walk(meta.Optimized.Root, 0)
 
 	rxLinkFor := func(n *planNodeDTO) (href, cls, title string) {
 		if !meta.RxEnabled {
@@ -225,6 +223,9 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 				} else {
 					c.Cost = "-"
 					c.Meta = esi.FormatInt(n.Short) + " units"
+				}
+				if n.OnSale != "" {
+					c.Meta += " · " + n.OnSale
 				}
 			}
 			if !n.Build && n.Origin == "pi" {

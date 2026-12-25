@@ -490,7 +490,7 @@ func capNodeCount(root *buildplan.Node) int {
 // TestPlannerPrefetchMatchesLazy: the batched closure warm covers
 // the whole capital tree (every blueprint memoized, leaves marked
 // misses), and expanding over it matches a lazy expansion exactly
-// , same nodes, same shopping, same money. Prefetch changes the
+// , same nodes, same money. Prefetch changes the
 // read pattern, never the plan.
 func TestPlannerPrefetchMatchesLazy(t *testing.T) {
 	app, _, _ := plannerScopeApp(t)
@@ -516,14 +516,6 @@ func TestPlannerPrefetchMatchesLazy(t *testing.T) {
 	}
 	if got, want := capNodeCount(resWarm.Root), capNodeCount(resLazy.Root); got != want || got != 5441 {
 		t.Fatalf("nodes warm=%d lazy=%d, want both 5441", got, want)
-	}
-	if len(resWarm.Shopping) != len(resLazy.Shopping) {
-		t.Fatalf("shopping lines warm=%d lazy=%d", len(resWarm.Shopping), len(resLazy.Shopping))
-	}
-	for i := range resWarm.Shopping {
-		if resWarm.Shopping[i] != resLazy.Shopping[i] {
-			t.Fatalf("shopping line %d differs: %+v vs %+v", i, resWarm.Shopping[i], resLazy.Shopping[i])
-		}
 	}
 	if resWarm.Root.LineCost != resLazy.Root.LineCost || resWarm.Root.CostComplete != resLazy.Root.CostComplete {
 		t.Fatalf("root money differs: warm %v/%v lazy %v/%v",

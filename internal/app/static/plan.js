@@ -7,8 +7,8 @@
 // make/buy toggle asks the server for the plan with that choice in
 // it. This file only words and draws them. iskC and dur write a
 // figure the way iskCompactCents and humanize.Duration do, and
-// renderHeader follows planHeaderLines and planVerdictLine, which
-// write the same lines before the script runs.
+// renderHeader follows planHeaderLines, which writes the same lines
+// before the script runs.
 //
 // Markup rules (CSP): no inline styles or handlers anywhere.
 // Geometry rides geo classes (geo.css); all listeners attach here.
@@ -212,16 +212,11 @@ function renderHeader(t) {
     var el = $(pair[0]);
     if (el) el.className = pair[1] + (marginCls ? " " + marginCls : "");
   });
-  // Mirrors Go planVerdictLine.
   var verdict = $("plan-verdict");
   if (verdict) {
-    if (t.known && t.profKnown) {
-      verdict.textContent = t.profit >= 0 ? "Building saves " + iskC(t.profit) : "Buying it finished saves " + iskC(-t.profit);
-      verdict.className = "plan-verdict " + (t.profit >= 0 ? "build" : "buy");
-      verdict.hidden = false;
-    } else {
-      verdict.hidden = true;
-    }
+    verdict.textContent = t.verdict;
+    verdict.className = "plan-verdict " + t.verdictCls;
+    verdict.hidden = !t.verdict;
   }
   setText("plan-elapsed", dur(t.elapsed));
   setText("plan-elapsed-sub", "critical path · " + P.slots + " slots");
@@ -306,12 +301,15 @@ function research(n) {
   return "ME " + n.me + "%" + (n.meSrc === n.teSrc ? "" : from) + " · TE " + n.te + "% (" + researchFrom[n.teSrc] + ")";
 }
 
-// What building a part costs, in its two shares. The product's are the
-// plan's own, priced from the order book like the buy list, so they add
-// up to the landed cost; a part's use each item's best price.
+// What building a part costs, in its two shares.
 function costOf(n) {
-  var t = n.path === "0" ? currentTotals() : { materials: n.materials, fees: n.buildCost - n.materials };
-  return { materials: iskC(t.materials), fees: n.jobKnown ? iskC(t.fees) : "unknown" };
+  return { materials: iskC(n.materials), fees: n.jobKnown ? iskC(n.buildCost - n.materials) : "unknown" };
+}
+
+// What buying a part takes: how many at what each costs on average, and
+// how many of them the market has when that is not enough.
+function buyOf(n) {
+  return intF(n.short) + (n.known ? " × " + iskC(n.unit) : "") + (n.onSale ? " · " + n.onSale : "");
 }
 
 function nodeTitle(n) {
@@ -325,21 +323,17 @@ function nodeTitle(n) {
     if (n.saveKnown && n.save > 0 && n.me < 10)
       parts.push("research to ME10 saves " + iskC(n.save));
   } else if (n.short > 0) {
-    parts.push("buy " + intF(n.short) + (n.known ? " × " + iskC(n.unit) : ""));
+    parts.push("buy " + buyOf(n));
   } else {
     parts.push(coveredBy(n));
   }
   return parts.join(" · ");
 }
 
-// A card's figure: the product's is the plan's landed cost, a part's
-// what this scenario pays to build or to buy it.
+// A card's figure: what this scenario pays to build or to buy it.
 function nodeCost(n) {
-  if (n.path === "0") return currentTotals().landed;
   var d = decide(n);
-  if (d === "have") return 0;
-  if (d === "build") return n.buildCost;
-  return n.known ? n.buy : n.materials;
+  return d === "have" ? 0 : d === "build" ? n.buildCost : n.buy;
 }
 
 // Hidden descendants under a collapsed branch: the +N label.
@@ -396,7 +390,7 @@ function nodeCard(n, elapsed, maxCost, parentPath) {
     meta = "<small>" + runsOf(n) + " · " + dur(n.timeSec) +
       (n.deltaOn ? " · " + (n.delta >= 0 ? "building saves " : "buying saves ") + iskC(Math.abs(n.delta)) : "") + "</small>";
   } else if (n.short > 0 && n.known) {
-    meta = "<small>" + intF(n.short) + " × " + iskC(n.unit) + "</small>";
+    meta = "<small>" + buyOf(n) + "</small>";
   }
   // Origin line: where an unbuildable node comes from, or a direct link
   // into the Reaction Planner for reaction nodes.
@@ -675,10 +669,11 @@ function renderInspector(t) {
     if (n.deltaOn)
       rows.push(["Buy vs build", n.delta >= 0 ? "Building saves " + iskC(n.delta) : "Buying saves " + iskC(-n.delta)]);
   } else if (n.short > 0) {
-    rows.push(["To buy", intF(n.short) + (n.known ? " × " + iskC(n.unit) + " = " + iskC(n.materials) : " · no price data")]);
+    rows.push(["To buy", intF(n.short) + (n.known ? " × " + iskC(n.unit) + " = " + iskC(n.buy) : " · no price data")]);
   } else {
     rows.push(["Nothing to do", coveredBy(n)]);
   }
+  if (n.onSale) rows.push(["Market", n.onSale]);
   if (n.spare && n.short > 0) rows.push(["Left over from another job", intF(n.spare) + " of the " + intF(n.need) + " needed"]);
   html += '<table class="stat-table"><tbody>' + rows.map(function (r) {
     return "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td></tr>";
@@ -744,7 +739,7 @@ function renderBuyList(list, t) {
   } else {
     var total = t.materials;
     var rows = t.shopping.map(function (L) {
-      return "<tr><td><strong>" + esc(L.name) + "</strong></td>" +
+      return "<tr><td><strong>" + esc(L.name) + "</strong>" + (L.onSale ? "<br><small>" + esc(L.onSale) + "</small>" : "") + "</td>" +
         '<td class="num">' + intF(L.qty) + "</td>" +
         '<td class="num">' + (L.known ? iskC(L.unit) : "—") + "</td>" +
         '<td class="num">' + (L.known ? iskC(L.cost) : "no price data") + "</td></tr>";

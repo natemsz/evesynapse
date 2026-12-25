@@ -571,6 +571,8 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 }
 .l-seg > :is(:focus-visible, :has(> input:focus-visible)) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .l-seg .cnt { opacity: 0.75; }
+/* Two on one line keep apart, or they read as one with two picks. */
+div:has(> .l-seg + .l-seg) { column-gap: var(--space-4); }
 /* Over what it switches, where the parent leaves no space of its own. */
 :is(.l-panel, .l-pane, .tabs-on:has(> [role="tabpanel"])) > .l-seg:not(:last-child) { margin-bottom: var(--space-3); }
 .tabs-on > [role="tabpanel"] > .l-tab-h, .tabs-on ~ [role="tabpanel"] > .l-tab-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

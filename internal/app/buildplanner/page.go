@@ -102,11 +102,6 @@ type planView struct {
 	Blueprints      []planBlueprintGroup
 	BlueprintNote   string        // where the ME/TE figures start
 	Shopping        []planRowView // reuses the row shape; only name/qty/price cells fill
-	ShoppingTotal   string        // "" when some lines are unpriced
-	TotalTime       string
-	ProductValue    string
-	Margin          string
-	MarginNote      string
 	PricesNote      string
 
 	// The ME and TE the reader set for every blueprint, "" for none.
@@ -158,7 +153,6 @@ type planVerdict struct {
 	AfterFeesCls    string
 	ProfitPerRun    string
 	MarginPct       string
-	Incomplete      bool // some input price is missing
 	Note            string
 }
 
@@ -586,7 +580,6 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 		logging.Errorf("planner: build plan for product %d: %v", productID, err)
 		return nil, "That plan couldn't be computed; check the server log."
 	}
-	res := trees.Full
 
 	// Names for everything on screen: tree items, shopping items,
 	// blueprints, skills.
@@ -605,7 +598,7 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 		return fmt.Sprintf("Type #%d", id)
 	}
 
-	root := res.Root
+	root := trees.Full.Root
 	rootBP := root.Blueprint
 	view := &planView{
 		ProductTypeID: productID,
@@ -639,7 +632,6 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	view.JudgeOptions = judgeOptions
 	if scope.active() {
 		view.SkillsJudge = judgeSkills(scope, scoped, requiredSkillLevels(root), nameOf)
-		view.Verdict = planVerdictFor(res, prices, productID)
 	}
 
 	// The header figures come from this payload, so the page
@@ -714,7 +706,6 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	// The shopping list (CSV) is the full build's, each line priced by
 	// walking the sell orders for its quantity (planFinishPreset), so it
 	// matches the list the page draws.
-	var shopTotal int64
 	unpriced := 0
 	for _, line := range meta.Full.Shopping {
 		row := planRowView{
@@ -725,7 +716,6 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 		if line.Known {
 			row.UnitPrice = isk(float64(line.Unit) / 100)
 			row.LineCost = isk(float64(line.Cost) / 100)
-			shopTotal += line.Cost
 		} else {
 			row.UnitPrice = "no price data"
 			unpriced++
@@ -734,33 +724,14 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	}
 	sort.Slice(view.Shopping, func(i, j int) bool { return view.Shopping[i].Name < view.Shopping[j].Name })
 
-	view.TotalTime = humanize.Duration(time.Duration(res.TotalSeconds) * time.Second)
-
 	if unpriced > 0 {
 		view.PricesNote = fmt.Sprintf("Shopping lines walk the sell orders for their quantity; %d have no price data, so totals are partial.", unpriced)
 	} else {
 		view.PricesNote = "Shopping lines walk the sell orders for their quantity."
-		view.ShoppingTotal = isk(float64(shopTotal) / 100)
 	}
 
-	// The margin stands on the tree priced at best sell (the buy
-	// cost the tree rolled up), not on the walked shopping list.
-	buyTotal := root.LineCost
-
-	if p, ok := buildplan.UnitPrice(prices, productID); ok {
-		value := p * float64(root.ProducedQty)
-		view.ProductValue = isk(value)
-		if root.CostComplete && res.UnpricedLines == 0 && value > 0 {
-			margin := value - buyTotal
-			view.Margin = isk(margin)
-			view.MarginNote = fmt.Sprintf("%.1f%% of market value", margin/value*100)
-		} else if root.CostComplete && res.UnpricedLines == 0 && value <= 0 {
-			view.MarginNote = "No margin to compute at a zero market value."
-		} else {
-			view.MarginNote = "Margin needs a full buy cost; some prices are missing."
-		}
-	} else {
-		view.MarginNote = "No market price for the finished product yet, so no margin to show."
+	if scope.active() {
+		view.Verdict = planVerdictFor(&meta.Full, root.Runs, unpriced)
 	}
 
 	return view, ""
@@ -1390,71 +1361,46 @@ func judgeSkills(scope judgeScope, data plannerScopeData, reqs map[int64]int64, 
 	return judge
 }
 
-// planVerdictFor prices a scoped plan's judgement: the net buy
-// cost after stock against the expected sell value of what
-// comes out. Unknown prices stay unknown, the verdict says so
-// instead of pricing missing inputs at zero.
-func planVerdictFor(res *buildplan.Result, prices map[int64]esi.MarketPrice, productID int64) *planVerdict {
-	root := res.Root
+// planVerdictFor is the full build's profit as a cash view. It reads the
+// figures the Full build tab shows, so the two always agree. What is not
+// known stays unknown, and the note says why.
+func planVerdictFor(full *planPresetTotals, runs int64, unpriced int) *planVerdict {
+	cents := func(c int64) string { return isk(float64(c) / 100) }
 	verdict := &planVerdict{Heading: "Profit Analysis"}
 	var notes []string
-
-	if fees, ok := planJobFees(root); ok {
-		verdict.Fees = isk(fees)
+	if full.FeesKnown {
+		verdict.Fees = cents(full.Fees)
 	}
-	costKnown := root.CostComplete && res.UnpricedLines == 0
-	if costKnown {
-		verdict.Cost = isk(root.LineCost)
-	} else if res.UnpricedLines > 0 {
-		verdict.Incomplete = true
-		notes = append(notes, fmt.Sprintf("Prices incomplete: %d shopping items have no price yet, so a profit figure would be a guess.", res.UnpricedLines))
+	if full.Complete {
+		verdict.Cost = cents(full.Materials)
+	} else if unpriced > 0 {
+		notes = append(notes, fmt.Sprintf("Prices incomplete: %d shopping items have no price yet, so a profit figure would be a guess.", unpriced))
 	}
-
-	if p, ok := buildplan.UnitPrice(prices, productID); ok {
-		value := p * float64(root.ProducedQty)
-		verdict.SellValue = isk(value)
-		if costKnown && value > 0 {
-			profit := value - root.LineCost
-			verdict.Profit = isk(profit)
-			// Per run and the margin follow the profit after fees
-			// when every fee is known, before fees otherwise.
-			net := profit
-			if fees, ok := planJobFees(root); ok {
-				net = profit - fees
-				verdict.ProfitAfterFees = isk(net)
-				switch {
-				case net > 0:
-					verdict.AfterFeesCls = "pos"
-				case net < 0:
-					verdict.AfterFeesCls = "neg"
-				}
-			}
-			if root.Runs > 0 {
-				verdict.ProfitPerRun = isk(net / float64(root.Runs))
-			}
-			verdict.MarginPct = fmt.Sprintf("%.1f%% of the sell value", net/value*100)
-		}
-	} else {
+	if !full.Known {
 		notes = append(notes, "No market price for the finished item yet, so there's no sell value to judge against.")
+	} else {
+		verdict.SellValue = cents(full.Value)
+	}
+	if full.Complete && full.Value > 0 {
+		// Per run and the margin follow the profit after fees when every
+		// fee is known, before fees otherwise.
+		net := full.Value - full.Materials
+		verdict.Profit = cents(net)
+		if full.FeesKnown {
+			net -= full.Fees
+			verdict.ProfitAfterFees = cents(net)
+			switch {
+			case net > 0:
+				verdict.AfterFeesCls = "pos"
+			case net < 0:
+				verdict.AfterFeesCls = "neg"
+			}
+		}
+		if runs > 0 {
+			verdict.ProfitPerRun = isk(float64(net) / 100 / float64(runs))
+		}
+		verdict.MarginPct = fmt.Sprintf("%.1f%% of the sell value", float64(net)/float64(full.Value)*100)
 	}
 	verdict.Note = strings.Join(notes, " ")
 	return verdict
-}
-
-// planJobFees sums the installation fee of every build in the tree
-// (the full build the cash view describes). ok is false when any
-// build's fee is unknown: a partial sum would read as a real total.
-func planJobFees(root *buildplan.Node) (float64, bool) {
-	total, ok := 0.0, true
-	buildplan.Walk(root, func(n *buildplan.Node) {
-		if n.Blueprint == nil || n.Cycle || n.Runs <= 0 {
-			return
-		}
-		if !n.JobKnown {
-			ok = false
-			return
-		}
-		total += n.JobCost
-	})
-	return total, ok
 }

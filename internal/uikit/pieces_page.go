@@ -43,11 +43,15 @@ var pagePieces = []Piece{
 		},
 	},
 	{
-		ID: "focus", Name: "Focus", Group: Page,
-		Says: "The block at the top that holds what the page is about, such as an item's name and picture. Use it once per page.",
-		Owns: []string{"l-focus"},
+		ID: "subject", Name: "Subject", Group: Page,
+		Says: "The one thing a page is about: its picture, its name, what it is and where to go from here. It opens the page, and its figures follow it as Stats.",
+		Owns: []string{"l-subject", "l-subject-id"},
 		Narrow: []Form{
-			{"", "It takes the full width and stays at the top."},
+			{"", "The picture gets smaller and the text wraps beside it."},
+		},
+		Marks: []Mark{
+			{".l-pic", "the picture. --l-pic on the block is its size"},
+			{".l-subject-id", "the name, a line of what it is, and the links onward in an .l-cluster"},
 		},
 	},
 	{

@@ -8,18 +8,18 @@
   <p class="pl-empty">This region isn't in the star map data yet. It will show up after the next star map update.</p>
 </section>
 {{else}}
-<section class="l-panel l-focus pl-hero">
-  <div class="pl-id">
+<section class="l-panel l-subject">
+  <div class="l-subject-id">
     <h1 class="h-with-action"><span class="gt">{{.Name}}</span><a class="h-action" href="/map/?region={{.RegionID}}" title="Open {{.Name}} on the universe map"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg>Map</a></h1>
     {{if .Systems}}
-    <div class="l-cluster pl-tags">
+    <div class="l-cluster">
       <span class="pl-tag">{{len .Systems}} {{if eq (len .Systems) 1}}system{{else}}systems{{end}}</span>
       {{if .High}}<span class="pl-tag ok">{{.High}} high-sec</span>{{end}}
-      {{if .Low}}<span class="pl-tag pl-tag-accent">{{.Low}} low-sec</span>{{end}}
+      {{if .Low}}<span class="pl-tag accent">{{.Low}} low-sec</span>{{end}}
       {{if .Null}}<span class="pl-tag">{{.Null}} null-sec</span>{{end}}
     </div>
     {{end}}
-    <div class="l-cluster pl-acts">
+    <div class="l-cluster">
       <a class="btn btn-quiet small" href="/market/?region={{.RegionID}}">Regional market</a>
       <a class="btn btn-quiet small" href="/contracts/search/?region={{.RegionID}}">Public contracts</a>
       <a class="btn btn-quiet small" href="/intel/kills/?region={{.RegionID}}">Killboard</a>

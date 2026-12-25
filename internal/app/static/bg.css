@@ -206,63 +206,6 @@ html[data-backdrop="glow"] body::before {
   margin: 0;
 }
 
-/* Changelog version explorer */
-.cl-explorer {
-  margin: 0;
-}
-.cl-fields {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem 1rem;
-}
-.cl-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  min-width: 5.5rem;
-}
-.cl-field-rev {
-  min-width: 9.5rem;
-}
-.cl-field label {
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  font-weight: 500;
-}
-.cl-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.cl-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 0.9rem;
-  padding-top: 0.8rem;
-  border-top: 1px solid var(--border);
-}
-.cl-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  text-decoration: none;
-}
-.cl-pill:hover {
-  color: var(--text);
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-}
-.cl-pill.is-active {
-  color: var(--text);
-  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-}
 .cl-head {
   display: flex;
   flex-wrap: wrap;
@@ -439,29 +382,16 @@ body:has(main .suggest:not([hidden])) main {
   margin: 0 0 0 auto;
 }
 
-/* Market item header: region pills, KPI cards, spread color bands.
-   The cards reuse .kpis/.kpi from style.css; this is the market
-   header's own vocabulary on top of them. */
 .btn-quiet .glyph { width: 16px; height: 16px; vertical-align: -3px; margin-right: 0.35rem; }
-.mkt-kpis { margin-bottom: 1.25rem; }
-.kpi .place { font-size: var(--fs-xs); }
-.kpi .typical { font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; }
-.kpi .typical b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-.spread-v { font-weight: 700; }
+/* The spread's four bands, from thin to wide: the figure and its lit
+   segment take the band's color. */
 .spread-bar { display: flex; gap: 3px; margin-top: 0.15rem; }
-.spread-bar span { height: 4px; flex: 1; border-radius: 2px; background: rgba(255, 255, 255, 0.10); }
-.kpi.sp-white .spread-v { color: var(--text-bright); }
-.kpi.sp-white { border-color: rgba(255, 255, 255, 0.35); }
-.kpi.sp-white .spread-bar span.on { background: #ffffff; }
-.kpi.sp-pastel .spread-v { color: #b7dcb0; }
-.kpi.sp-pastel { border-color: rgba(183, 220, 176, 0.40); }
-.kpi.sp-pastel .spread-bar span.on { background: #b7dcb0; }
-.kpi.sp-green .spread-v { color: #3ecf6e; }
-.kpi.sp-green { border-color: rgba(62, 207, 110, 0.40); }
-.kpi.sp-green .spread-bar span.on { background: #3ecf6e; }
-.kpi.sp-blue .spread-v { color: #a9d6ff; }
-.kpi.sp-blue { border-color: rgba(169, 214, 255, 0.45); }
-.kpi.sp-blue .spread-bar span.on { background: #a9d6ff; }
+.spread-bar span { height: 4px; flex: 1; border-radius: 2px; background: var(--track); }
+.spread-bar span.on { background: var(--l-stat-color, var(--text-bright)); }
+.l-stat.sp-red { --l-stat-color: var(--bad); }
+.l-stat.sp-pastel { --l-stat-color: color-mix(in oklab, var(--good) 45%, var(--text-bright)); }
+.l-stat.sp-green { --l-stat-color: var(--good); }
+.l-stat.sp-blue { --l-stat-color: var(--data); }
 
 /* Price chart text: the chart SVG scales with its box, and its box
    is placement-driven (a full-width page draws it near 1500px, the
@@ -588,7 +518,7 @@ body:has(main .suggest:not([hidden])) main {
 }
 .fit-charge-opt img { width: 20px; height: 20px; display: block; }
 .fit-charge-opt:hover { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
-.fit-charge-opt.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.fit-charge-opt.on { border-color: var(--sel-edge); background: var(--sel-bg); }
 .fit-charge-unload { color: var(--muted); display: block; justify-self: start; }
 
 /* --- The first-run notification prompt --------------------------------
@@ -666,7 +596,7 @@ html.js .notify-prompt.is-open { opacity: 1; transform: none; }
   font: inherit;
   cursor: pointer;
 }
-.notify-menu button.notify-all:hover { color: var(--success); text-decoration: underline; }
+.notify-menu button.notify-all:hover { color: var(--gold); text-decoration: underline; }
 /* The settings page's channel switches, one per line like the
    per-kind rows below them. */
 .notify-channels { display: flex; flex-direction: column; gap: 0.3rem; margin: 0 0 0.75rem; }
@@ -724,20 +654,19 @@ html[data-scheme="minmatar-v3"] .panel > h1:first-child {
    recycled stays a desaturated slate, so the four read apart in
    every scheme. The default ember set and the light set live in
    style.css. */
-html[data-scheme="jove"] { --recycled: #7d7794; --kept: #2fd39a; --lost: #fb4d6d; --unverified: #f0b13e; }
-html[data-scheme="caldari"] { --recycled: #64748b; --kept: #2fbf9a; --lost: #f26d6d; --unverified: #f5b83d; --sch-gold: #bae6fd; }
-html[data-scheme="gallente"] { --recycled: #71857e; --kept: #4ade80; --lost: #fb7185; --unverified: #facc15; }
-html[data-scheme="amarr"] { --recycled: #857a6b; --kept: #2fbf9a; --lost: #ef5350; --unverified: #fb923c; --sch-gold: #fde68a; }
-html[data-scheme="triglavian"] { --recycled: #8d8284; --kept: #2fbf9a; --lost: #ff6a4d; --unverified: #e8a13a; --sch-gold: #f59e0b; --sch-nav-head: #f59e0b; }
-html[data-scheme="edencom"] { --recycled: #64748b; --kept: #2fd39a; --lost: #f26d6d; --unverified: #f59e0b; }
-html[data-scheme="soe"] { --recycled: #71828c; --kept: #2fd39a; --lost: #ff7a59; --unverified: #f0b93f; --sch-nav-head: #57d7e7; }
-html[data-scheme="minmatar"] { --recycled: #66707e; --kept: #2fbf9a; --lost: #e0483e; --unverified: #e8a13a; --sch-gold: #ffd27a; }
+html[data-scheme="jove"] { --recycled: #7d7794; --good: #2fd39a; --bad: #fb4d6d; --unverified: #f0b13e; }
+html[data-scheme="caldari"] { --recycled: #64748b; --good: #2fbf9a; --bad: #f26d6d; --unverified: #f5b83d; --sch-gold: #bae6fd; }
+html[data-scheme="gallente"] { --recycled: #71857e; --good: #4ade80; --bad: #fb7185; --unverified: #facc15; }
+html[data-scheme="amarr"] { --recycled: #857a6b; --good: #2fbf9a; --bad: #ef5350; --unverified: #fb923c; --sch-gold: #fde68a; }
+html[data-scheme="triglavian"] { --recycled: #8d8284; --good: #2fbf9a; --bad: #ff6a4d; --unverified: #e8a13a; --sch-gold: #f59e0b; --sch-nav-head: #f59e0b; }
+html[data-scheme="edencom"] { --recycled: #64748b; --good: #2fd39a; --bad: #f26d6d; --unverified: #f59e0b; }
+html[data-scheme="soe"] { --recycled: #71828c; --good: #2fd39a; --bad: #ff7a59; --unverified: #f0b93f; --sch-nav-head: #57d7e7; }
+html[data-scheme="minmatar"] { --recycled: #66707e; --good: #2fbf9a; --bad: #e45e55; --unverified: #e8a13a; --sch-gold: #ffd27a; }
 html[data-scheme="minmatar-v3"] { --sch-gold: #ffd27a; }
 html[data-scheme] {
   --accent: var(--sch-core);
   --gold: var(--sch-gold, var(--sch-hi));
   --nav-head: var(--sch-nav-head, var(--sch-hi));
-  --success: var(--sch-gold, var(--sch-hi));
   --glass: color-mix(in srgb, var(--panel) 90%, transparent);
 }
 /* The default look is a neutral dark: its lines and washes are white,
@@ -748,7 +677,6 @@ html:is(:not([data-scheme]), [data-scheme="minmatar-v3"]) {
   --box-edge: rgba(255, 255, 255, .085);
   --glass-edge: rgba(255, 255, 255, .1);
   --prose: #c3c6cb;
-  --focus-wash: none;
 }
 /* Three schemes have an accent too deep to read as text. */
 html:is([data-scheme="jove"], [data-scheme="soe"], [data-scheme="triglavian"]) { --accent-text: color-mix(in srgb, var(--accent) 70%, #fff); }
@@ -1049,17 +977,10 @@ html[data-scheme="amarr"] .tier-seg button.on, html[data-scheme="edencom"] .tier
    fallback, so with no mode set nothing changes. This block sits
    last so it outranks the scheme blocks. */
 html[data-vision] {
-  --v-good-ink: color-mix(in oklab, var(--v-good) 62%, #fff);
-  --v-bad-ink: color-mix(in oklab, var(--v-bad) 62%, #fff);
   --v-info-ink: color-mix(in oklab, var(--v-info) 62%, #fff);
-  --v-good-deep: color-mix(in oklab, var(--v-good) 62%, #000);
-  --v-bad-deep: color-mix(in oklab, var(--v-bad) 62%, #000);
-  --v-good-bg: color-mix(in srgb, var(--v-good) 14%, var(--panel));
-  --v-bad-bg: color-mix(in srgb, var(--v-bad) 16%, var(--panel));
-  --success: var(--v-good-ink);
-  --danger: var(--v-bad);
-  --kept: var(--v-good);
-  --lost: var(--v-bad);
+  --good: var(--v-good);
+  --bad: var(--v-bad);
+  --warn: var(--v-warn);
   --unverified: var(--v-warn);
 }
 html[data-vision="redgreen"] {
@@ -1135,9 +1056,9 @@ html[data-vision="blueyellow"] .map {
    and bad colours the current scheme and mode paint. */
 .vision-swatch { display: flex; overflow: hidden; background: var(--panel); }
 .vision-swatch span { flex: 1 1 0; margin: 9px 5px; border-radius: 4px; }
-.vision-swatch .vs-good { margin-left: 10px; background: var(--kept); }
+.vision-swatch .vs-good { margin-left: 10px; background: var(--good); }
 .vision-swatch .vs-warn { background: var(--unverified); }
-.vision-swatch .vs-bad { margin-right: 10px; background: var(--lost); }
+.vision-swatch .vs-bad { margin-right: 10px; background: var(--bad); }
 
 /* Starfield-only switch (Settings, Interface tab: data-stars-only="1"
    on <html>). Swaps every interior page backdrop to one pure black

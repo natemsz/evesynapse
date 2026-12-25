@@ -1,8 +1,10 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"evesynapse/internal/htmlsanitize"
+	"fmt"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -134,11 +136,7 @@ type itemsView struct {
 	Query      string // within-group name filter
 	TotalTypes int64
 	Page       int
-	TotalPages int
-	HasPrev    bool
-	HasNext    bool
-	PrevPage   int
-	NextPage   int
+	Pager      *pageNav
 
 	// Global search state (Mode "search", also the browse
 	// tree's published-only toggle): shareable through GET
@@ -540,17 +538,7 @@ func (app *Application) handleItemsSearch(w http.ResponseWriter, r *http.Request
 		return
 	}
 	view.TotalTypes = total
-	view.TotalPages = int((total + itemsTypesPerPage - 1) / itemsTypesPerPage)
-	if view.TotalPages < 1 {
-		view.TotalPages = 1
-	}
-	if view.Page > view.TotalPages {
-		view.Page = view.TotalPages
-	}
-	view.HasPrev = view.Page > 1
-	view.HasNext = view.Page < view.TotalPages
-	view.PrevPage = view.Page - 1
-	view.NextPage = view.Page + 1
+	view.paginate(total, "/items/")
 
 	rows, err := app.queries.SearchSDETypesFiltered(ctx, db.SearchSDETypesFilteredParams{
 		Q: search, PublishedOnly: publishedOnly, CategoryID: view.CategoryID, GroupID: view.GroupID,
@@ -574,6 +562,30 @@ func (app *Application) handleItemsSearch(w http.ResponseWriter, r *http.Request
 	data.Items = view
 	data.HeadMeta = app.itemsHeadMeta(view)
 	app.render(ctx, w, http.StatusOK, "items.html", data)
+}
+
+// paginate clamps the page to what total types fill and links the
+// others at base, each with the filters in force.
+func (v *itemsView) paginate(total int64, base string) {
+	pages := max(int((total+itemsTypesPerPage-1)/itemsTypesPerPage), 1)
+	v.Page = min(v.Page, pages)
+	q := url.Values{}
+	if name := cmp.Or(v.SearchQuery, v.Query); name != "" {
+		q.Set("q", name)
+	}
+	if v.PublishedOnly {
+		q.Set("published", "1")
+	}
+	if v.Mode == "search" && v.CategoryID > 0 {
+		q.Set("category", strconv.FormatInt(v.CategoryID, 10))
+	}
+	if v.Mode == "search" && v.GroupID > 0 {
+		q.Set("group", strconv.FormatInt(v.GroupID, 10))
+	}
+	v.Pager = buildPageNav(v.Page, pages, int(total), "ib-results", func(p int) string {
+		q.Set("page", strconv.Itoa(p))
+		return base + "?" + q.Encode()
+	})
 }
 
 // handleItemsCategory renders one category's groups.
@@ -653,17 +665,7 @@ func (app *Application) handleItemsGroup(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	view.TotalTypes = total
-	view.TotalPages = int((total + itemsTypesPerPage - 1) / itemsTypesPerPage)
-	if view.TotalPages < 1 {
-		view.TotalPages = 1
-	}
-	if view.Page > view.TotalPages {
-		view.Page = view.TotalPages
-	}
-	view.HasPrev = view.Page > 1
-	view.HasNext = view.Page < view.TotalPages
-	view.PrevPage = view.Page - 1
-	view.NextPage = view.Page + 1
+	view.paginate(total, fmt.Sprintf("/items/group/%d/", groupID))
 
 	rows, err := app.queries.ListSDETypesInGroup(ctx,
 		db.ListSDETypesInGroupParams{

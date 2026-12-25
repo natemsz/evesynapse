@@ -15,6 +15,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/htmlsanitize"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"github.com/jackc/pgx/v5"
 )
@@ -341,7 +342,7 @@ func (app *Application) handleAdminNotices(w http.ResponseWriter, r *http.Reques
 		default:
 			view.Form = noticeFormView{ID: row.ID, Title: row.Title, Severity: row.Severity, Body: row.BodyMd, Ends: row.EndsAt.UTC().Format(noticeEndsLayout)}
 			if row.UrgentSentAt.Valid {
-				view.Form.UrgentSent = row.UrgentSentAt.Time.UTC().Format("Jan 2, 15:04") + " UTC"
+				view.Form.UrgentSent = humanize.Moment(row.UrgentSentAt.Time)
 			}
 		}
 	}
@@ -354,7 +355,7 @@ func (app *Application) handleAdminNotices(w http.ResponseWriter, r *http.Reques
 			label, _ := noticeSeverityLabel(row.Severity)
 			ar := noticeAdminRow{
 				ID: row.ID, Title: row.Title, Severity: row.Severity, Label: label,
-				Ends: row.EndsAt.UTC().Format("Jan 2, 15:04") + " UTC", Created: row.CreatedAt.UTC().Format("Jan 2, 15:04") + " UTC",
+				Ends: humanize.Moment(row.EndsAt), Created: humanize.Moment(row.CreatedAt),
 				By: row.CreatedBy, HasPost: strings.TrimSpace(row.BodyMd) != "",
 			}
 			switch {
@@ -369,7 +370,7 @@ func (app *Application) handleAdminNotices(w http.ResponseWriter, r *http.Reques
 				view.LiveCount++
 			}
 			if row.UrgentSentAt.Valid {
-				ar.Urgent = "Sent " + row.UrgentSentAt.Time.UTC().Format("Jan 2, 15:04") + " UTC"
+				ar.Urgent = "Sent " + humanize.Moment(row.UrgentSentAt.Time)
 			}
 			view.Rows = append(view.Rows, ar)
 		}
@@ -379,7 +380,7 @@ func (app *Application) handleAdminNotices(w http.ResponseWriter, r *http.Reques
 	} else {
 		for _, row := range rows {
 			view.Audit = append(view.Audit, noticeAuditRow{
-				At: row.At.UTC().Format("Jan 2, 15:04") + " UTC", Action: noticeAuditWords[row.Action],
+				At: humanize.Moment(row.At), Action: noticeAuditWords[row.Action],
 				NoticeID: row.NoticeID, Title: row.Title, Account: row.UserID, Character: row.CharacterName,
 			})
 		}

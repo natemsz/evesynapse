@@ -12,10 +12,10 @@
 <p class="pl-crumbs">{{regionLink .RegionID .Region}}{{if .Constellation}} › <span>{{.Constellation}}</span>{{end}} › <span>{{.Name}}</span></p>
 {{end}}
 
-<section class="l-panel l-focus pl-hero">
-  <div class="pl-id">
+<section class="l-panel l-subject">
+  <div class="l-subject-id">
     <h1 class="h-with-action"><span class="gt">{{.Name}}</span><a class="h-action" href="/map/?system={{.SystemID}}" title="Open {{.Name}} on the universe map"><svg aria-hidden="true"><use href="#ico-map-mini"/></svg>Map</a></h1>
-    <div class="l-cluster pl-tags">
+    <div class="l-cluster">
       {{secStatus .Security}}
       {{if .SecurityBand}}<span class="pl-tag">{{.SecurityBand}}</span>{{end}}
       {{if .Constellation}}<span class="pl-tag">{{.Constellation}}</span>{{end}}
@@ -23,7 +23,7 @@
       {{if .Neighbors}}<span class="pl-tag">{{len .Neighbors}} {{if eq (len .Neighbors) 1}}stargate{{else}}stargates{{end}}</span>{{end}}
       {{if .MarketOrders}}<span class="pl-tag ok">{{.MarketOrders}} open orders</span>{{end}}
     </div>
-    <div class="l-cluster pl-acts">
+    <div class="l-cluster">
       <a class="btn btn-quiet small" href="/intel/kills/?system={{.SystemID}}">Killboard</a>
       {{if .RegionID}}<a class="btn btn-quiet small" href="/market/?region={{.RegionID}}">Regional market</a>{{end}}
       {{if .RegionID}}<a class="btn btn-quiet small" href="/contracts/search/?region={{.RegionID}}">Public contracts</a>{{end}}

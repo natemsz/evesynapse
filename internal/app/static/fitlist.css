@@ -3,14 +3,13 @@
    a doctrine's page and a ship's Fits tab. Markup: fitbrowser.html;
    how to use it: FRONTEND.md, "Fit lists". */
 
-/* --- the filters, in a column beside the fits --- */
-.fit-browser { display: grid; grid-template-columns: clamp(11rem, 24%, 16rem) minmax(0, 1fr); align-items: start; gap: var(--space-5); }
+/* --- the filters and the fits, two panes of a console --- */
 .fit-filters { margin: 0; row-gap: var(--space-4); }
 .fit-filters > .searchwrap { flex: 1 1 9rem; width: auto; }
 .fit-filters > .searchwrap input, .fit-filters > .filter-fields > label :is(input, select) { width: 100%; }
 .fit-filters-go { flex: 1 1 100%; }
 .browse-for { margin: 0; padding: 0.6rem 0.9rem; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.browse-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.browse-head { gap: var(--space-2) var(--space-4); }
 .browse-head > p { flex: 1 1 10rem; margin: 0; color: var(--muted); }
 .browse-head strong { color: var(--text-bright); }
 .browse-sort { display: flex; align-items: center; gap: var(--space-2); }
@@ -19,11 +18,10 @@
    which filters are in force. On a phone the filters are in a sheet with
    a button of its own, so the page names them. */
 .filter-fields.as-sheet > .fit-filters-go { display: none; }
-@media (min-width: 45.01rem) {
+@container console (width >= 34rem) {
   .fit-filters > button[type="submit"], .fit-browser .fchips { display: none; }
 }
-@media (max-width: 45rem) {
-  .fit-browser { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+@container console (width < 34rem) {
   .browse-head > p { flex-basis: 100%; }
   .browse-head > .btn { margin-left: auto; }
 }
@@ -70,15 +68,15 @@
   letter-spacing: 0.06em; line-height: 1; text-transform: uppercase;
 }
 .fit-card-actions > :is(button, a):is(:hover, :focus-visible) { color: var(--text-bright); }
-.fit-card-actions > .copied { color: var(--kept); }
+.fit-card-actions > .copied { color: var(--good); }
 html:not(.js) .fit-copy { display: none; }
 .fit-peek-btn::before { content: "▸"; display: inline-block; margin-right: 0.35rem; }
 .fit-card:has(.fit-peek:popover-open) .fit-peek-btn::before { rotate: 90deg; }
 /* The icons stand at the far end. */
 .fit-card-icon svg { width: 18px; height: 18px; }
 .fit-card-actions > .fit-card-icon, .lo-delete-form:not(.fit-card-icon + *) { margin-left: auto; }
-.fit-delete-icon:is(:hover, :focus-visible) { color: var(--danger); }
-.fit-delete-icon:focus-visible { outline: none; box-shadow: 0 0 8px color-mix(in srgb, var(--danger) 55%, transparent); }
+.fit-delete-icon:is(:hover, :focus-visible) { color: var(--bad); }
+.fit-delete-icon:focus-visible { outline: none; box-shadow: 0 0 8px color-mix(in srgb, var(--bad) 55%, transparent); }
 .fit-card-add { display: flex; flex: 1 1 100%; align-items: center; gap: var(--space-2); padding: var(--space-1) 0 var(--space-2); }
 .fit-card-add > select { flex: 1 1 auto; min-width: 0; }
 

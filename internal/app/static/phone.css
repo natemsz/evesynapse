@@ -67,11 +67,11 @@
   /* Press feedback: hover never fires on touch, so controls
      answer the finger directly, a brief dip in scale and a lift
      in brightness, the same on every control family. */
-  .btn, .chip, .seg > *, .phone-bar-item, .foldbtn,
+  .btn, .chip, .l-seg > *, .phone-bar-item, .foldbtn,
   .subnav a {
     transition: transform 90ms ease, filter 90ms ease, background-color 150ms ease, border-color 150ms ease;
   }
-  .btn:active, .chip:active, .seg > *:active, .phone-bar-item:active,
+  .btn:active, .chip:active, .l-seg > *:active, .phone-bar-item:active,
   .foldbtn:active,
   .subnav a:active {
     transform: scale(0.96);
@@ -113,7 +113,7 @@
   body { padding-top: calc(3.75rem + 1px + env(safe-area-inset-top, 0px)); }
 }
 @media ((hover: none), (pointer: coarse)) and (prefers-reduced-motion: reduce) {
-  .btn:active, .chip:active, .seg > *:active, .phone-bar-item:active,
+  .btn:active, .chip:active, .l-seg > *:active, .phone-bar-item:active,
   .foldbtn:active,
   .subnav a:active {
     transform: none;
@@ -184,12 +184,6 @@
   form.searchpanel:has(> .as-sheet) > a { display: none; }
   form.searchpanel > .searchwrap > input { width: 100%; }
 
-  /* The market item's figures: best sell and best buy (the
-     cards carrying their typical-price line) across the full
-     width, the short figures two-up, a lone last one full. */
-  .mkt-kpis { gap: 0.55rem; }
-  .mkt-kpis > .kpi { flex-basis: 40%; }
-  .mkt-kpis > .kpi:has(.typical) { flex-basis: 100%; }
 
   /* Labelled forms (a <label> wrapping its caption, bare text or
      <small>, and its field, the site's form idiom), whether the
@@ -381,9 +375,6 @@
     border: 0;
     background: none;
     box-shadow: none;
-  }
-  .l-filterbar.l-focus:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > .cs-primary, > label))::before {
-    display: none;
   }
   .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > .cs-primary, > label)) > .l-filterbar-actions,
   .l-filterbar:has(> .as-sheet):not(:has(> .l-filterbar-pickers, > .region-pick, > .searchwrap, > .cs-primary, > label)) > .filter-toggle {

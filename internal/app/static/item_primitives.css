@@ -94,8 +94,8 @@ span.itm-name { color: var(--text-bright, var(--text)); }
 .attr-k { color: var(--muted); min-width: 0; }
 .attr-v { color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
 .attr-v a { color: inherit; }
-.attr-v.good { color: var(--v-good, #7dc96f); }
-.attr-v.bad { color: var(--v-bad, #ff7a6b); }
+.attr-v.good { color: var(--good); }
+.attr-v.bad { color: var(--bad); }
 [class*=" k-"] > .attr-v:not(.good):not(.bad):not([class*="res-"]) { color: color-mix(in srgb, var(--k) 70%, var(--text)); }
 .attr-base { display: block; color: var(--muted); font-size: var(--fs-2xs); }
 
@@ -166,14 +166,14 @@ span.itm-name { color: var(--text-bright, var(--text)); }
 .attr-rollbar { grid-column: 1 / -1; display: block; width: 100%; height: 6px; border-radius: 3px; overflow: hidden; }
 .attr-rollbar-bg { fill: rgb(255 255 255 / 0.10); }
 .attr-rollbar-fill { fill: url(#roll-bar-grad); }
-.attr-rollbar-fill.is-bad { fill: var(--v-bad, #ff5a4e); }
+.attr-rollbar-fill.is-bad { fill: var(--bad); }
 .attr-rollbar-base { stroke: var(--text-bright, #f4f4f5); stroke-width: 2px; opacity: 0.9; }
-.attr-rollbar-pin { stroke: var(--v-good, #34d399); stroke-width: 2.5px; }
-.attr-rollbar-pin.is-bad { stroke: var(--v-bad, #ff5a4e); }
+.attr-rollbar-pin { stroke: var(--good); stroke-width: 2.5px; }
+.attr-rollbar-pin.is-bad { stroke: var(--bad); }
 .attr-rollmeta { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 0.4rem; line-height: 1.2; }
 .attr-rollmeta > :last-child { text-align: right; }
 .roll-grad-a { stop-color: var(--v-info, #06b6d4); }
-.roll-grad-b { stop-color: var(--v-good, #34d399); }
+.roll-grad-b { stop-color: var(--good); }
 
 /* --- The stats block (ui-item-stats) ----------------------------- */
 .itm-stats { display: grid; gap: 0.5rem; }

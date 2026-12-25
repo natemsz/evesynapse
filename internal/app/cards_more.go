@@ -25,6 +25,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/markethistory"
 	"evesynapse/internal/tradefees"
 )
@@ -445,7 +446,7 @@ func (app *Application) battleCardJob(ctx context.Context, f db.BattleFight) car
 		title = "Fight in " + name
 	}
 	c := card.Card{Kind: "FIGHT ANALYSIS", Title: title,
-		Subtitle: f.StartedAt.UTC().Format("2006-01-02 15:04") + " EVE · " + battleLength(f) + " long"}
+		Subtitle: humanize.Moment(f.StartedAt) + " · " + battleLength(f) + " long"}
 	c.Stats = []card.Stat{
 		{Label: "KILLS", Value: card.Figure(esi.FormatInt(int64(f.Kills)))},
 		{Label: "LOSSES", Value: card.Figure(esi.FormatInt(int64(f.Losses)))},

@@ -7,12 +7,12 @@
 
 {{with .AdminUsage}}
 <div class="l-cluster">
-  <nav class="pilltabs" aria-label="Audience">{{range .Audiences}}<a class="pilltab{{if .Active}} on{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  <nav class="l-seg" aria-label="Audience">{{range .Audiences}}<a {{if .Active}}class="on"{{end}} href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
 </div>
 <p class="an-note prose">{{.BotExcluded}} Audience view: <strong>{{.AudienceLbl}}</strong>.</p>
 
-<div class="an-kpis">
-{{range .KPIs}}<div class="an-kpi"><div class="k-l">{{.Label}}</div><div class="k-v">{{.Value}}</div><div class="k-s">{{.Sub}}</div></div>
+<div class="l-tiles">
+{{range .KPIs}}<div class="l-stat"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span></div>
 {{end}}</div>
 
 <section class="l-panel spanall">

@@ -13,18 +13,18 @@
     <div class="seg-row seg-row--end">
       <div class="seg-group">
         <span class="seg-label" id="tr-view-lbl">View</span>
-        <nav class="seg" aria-labelledby="tr-view-lbl">{{range .Modes}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
+        <nav class="l-seg" aria-labelledby="tr-view-lbl">{{range .Modes}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
       </div>
       {{if ne .Mode "volatile"}}
       <div class="seg-group">
         <span class="seg-label" id="tr-window-lbl">Window</span>
-        <nav class="seg" aria-labelledby="tr-window-lbl">{{range .Periods}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
+        <nav class="l-seg" aria-labelledby="tr-window-lbl">{{range .Periods}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
       </div>
       {{end}}
       {{if eq .Mode "changes"}}
       <div class="seg-group">
         <span class="seg-label" id="tr-change-lbl">Change</span>
-        <nav class="seg" aria-labelledby="tr-change-lbl">{{range .Kinds}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
+        <nav class="l-seg" aria-labelledby="tr-change-lbl">{{range .Kinds}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
       </div>
       {{end}}
     </div>
@@ -33,7 +33,7 @@
 
 <div class="l-stack tr-controls l-root">
 <search>
-<form method="get" action="/market/trends/" class="l-panel l-focus l-filterbar tr-filters" aria-label="Market Trends filters" data-auto-submit>
+<form method="get" action="/market/trends/" class="l-panel l-filterbar tr-filters" aria-label="Market Trends filters" data-auto-submit>
   <div class="l-filterbar-pickers tr-pickers">
     <label><span class="field-label">View</span>
       <select name="mode">

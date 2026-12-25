@@ -177,13 +177,13 @@ func TestMarketPageHonestPrices(t *testing.T) {
 	mustContain(t, "/market/ honest prices", body,
 		`class="charselector regionselector"`,
 		`class="info-link" href="/items/type/34/"`,
-		`class="kpis mkt-kpis"`,
-		`kpi-k">Best sell`,
+		`class="l-tiles mkt-figures"`,
+		`l-stat-label">Best sell`,
 		"4.00 <small>ISK</small>",
-		`kpi-k">Best buy`,
+		`l-stat-label">Best buy`,
 		"500.00 <small>ISK</small>",
-		`kpi-k">VWAP (7d)`,
-		`kpi-k">Estimated value`,
+		`l-stat-label">VWAP (7d)`,
+		`l-stat-label">Estimated value`,
 		// Nothing has been swept, so there is no value yet: a best
 		// sell is never one.
 		"No house estimate available",

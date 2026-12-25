@@ -2,7 +2,7 @@
    sectors. Tiles are placed by geo classes (percent, geo.css); this
    sheet styles what they look like.
    Colors step from the status tokens, so the colorblind schemes carry
-   over: --kept for a rise, --lost for a fall. */
+   over: --good for a rise, --bad for a fall. */
 
 .hm-controls {
   display: flex;
@@ -15,28 +15,7 @@
 .hm-search input { min-width: 0; width: 100%; }
 .hm-controls .as-sheet > :is(.hm-group, .hm-search) { margin-top: var(--space-3); }
 .hm-controls .as-sheet .hm-search { width: 100%; }
-.hm-controls .as-sheet .hm-seg a { flex: auto; text-align: center; padding-block: var(--space-3); }
-.hm-seg {
-  display: inline-flex;
-  flex-wrap: wrap;
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-sm);
-  overflow: hidden;
-}
-.hm-seg a {
-  padding: 0.3rem 0.65rem;
-  font-family: var(--font-display);
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
-  text-decoration: none;
-  white-space: nowrap;
-}
-.hm-seg a + a { border-left: 1px solid var(--glass-edge); }
-.hm-seg a:hover { color: var(--text-bright); }
-.hm-seg a.on { color: var(--text-bright); background: color-mix(in oklab, var(--gold) 18%, transparent); }
+.hm-controls .as-sheet .l-seg a { flex: auto; text-align: center; padding-block: var(--space-3); }
 html.js .hm-go { display: none; }
 
 .hm-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; }
@@ -77,9 +56,9 @@ html.js .hm-go { display: none; }
   height: 0.45rem;
   border-radius: 999px;
   background: linear-gradient(90deg,
-    color-mix(in oklab, var(--lost, var(--danger)) 85%, var(--panel)),
+    color-mix(in oklab, var(--bad) 85%, var(--panel)),
     var(--panel-head, var(--panel)),
-    color-mix(in oklab, var(--kept, var(--success)) 85%, var(--panel)));
+    color-mix(in oklab, var(--good) 85%, var(--panel)));
 }
 .hm-scale-of { color: var(--muted); }
 
@@ -144,7 +123,7 @@ html.js .hm-go { display: none; }
   container-type: size;
 }
 .hm-tile:hover, .hm-tile:focus-visible { outline: 2px solid var(--text-bright); outline-offset: -2px; z-index: 1; }
-.hm-tile.on { outline: 2px solid var(--gold); outline-offset: -2px; z-index: 1; }
+.hm-tile.on { outline: 2px solid var(--text-bright); outline-offset: -2px; z-index: 1; }
 .hm-shock { border: 2px solid var(--gold); }
 .hm-name { font-size: var(--fs-2xs); max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .hm-val { font-family: var(--font-num); font-weight: var(--fw-num); font-size: var(--fs-2xs); }
@@ -174,18 +153,18 @@ html.js .hm-go { display: none; }
 /* Six steps each way; the flat and the no-figure tiles sit on the panel. */
 .hm-flat, .hm-none { background: var(--panel-head, var(--panel)); }
 .hm-none { color: var(--muted); }
-.hm-up-1 { background: color-mix(in oklab, var(--kept, var(--success)) 20%, var(--panel)); }
-.hm-up-2 { background: color-mix(in oklab, var(--kept, var(--success)) 30%, var(--panel)); }
-.hm-up-3 { background: color-mix(in oklab, var(--kept, var(--success)) 42%, var(--panel)); }
-.hm-up-4 { background: color-mix(in oklab, var(--kept, var(--success)) 55%, var(--panel)); }
-.hm-up-5 { background: color-mix(in oklab, var(--kept, var(--success)) 68%, var(--panel)); }
-.hm-up-6 { background: color-mix(in oklab, var(--kept, var(--success)) 82%, var(--panel)); }
-.hm-dn-1 { background: color-mix(in oklab, var(--lost, var(--danger)) 20%, var(--panel)); }
-.hm-dn-2 { background: color-mix(in oklab, var(--lost, var(--danger)) 30%, var(--panel)); }
-.hm-dn-3 { background: color-mix(in oklab, var(--lost, var(--danger)) 42%, var(--panel)); }
-.hm-dn-4 { background: color-mix(in oklab, var(--lost, var(--danger)) 55%, var(--panel)); }
-.hm-dn-5 { background: color-mix(in oklab, var(--lost, var(--danger)) 68%, var(--panel)); }
-.hm-dn-6 { background: color-mix(in oklab, var(--lost, var(--danger)) 82%, var(--panel)); }
+.hm-up-1 { background: color-mix(in oklab, var(--good) 20%, var(--panel)); }
+.hm-up-2 { background: color-mix(in oklab, var(--good) 30%, var(--panel)); }
+.hm-up-3 { background: color-mix(in oklab, var(--good) 42%, var(--panel)); }
+.hm-up-4 { background: color-mix(in oklab, var(--good) 55%, var(--panel)); }
+.hm-up-5 { background: color-mix(in oklab, var(--good) 68%, var(--panel)); }
+.hm-up-6 { background: color-mix(in oklab, var(--good) 82%, var(--panel)); }
+.hm-dn-1 { background: color-mix(in oklab, var(--bad) 20%, var(--panel)); }
+.hm-dn-2 { background: color-mix(in oklab, var(--bad) 30%, var(--panel)); }
+.hm-dn-3 { background: color-mix(in oklab, var(--bad) 42%, var(--panel)); }
+.hm-dn-4 { background: color-mix(in oklab, var(--bad) 55%, var(--panel)); }
+.hm-dn-5 { background: color-mix(in oklab, var(--bad) 68%, var(--panel)); }
+.hm-dn-6 { background: color-mix(in oklab, var(--bad) 82%, var(--panel)); }
 .hm-tile.hm-dim { opacity: 0.18; }
 
 .hm-empty { padding: 1.5rem 1rem; text-align: center; }

@@ -156,7 +156,7 @@ func TestNotificationsPageAndMarkRead(t *testing.T) {
 	_, body = getPage(t, f.app, cookie, "/notifications/")
 	mustContain(t, "/notifications/", body,
 		`<a href="/character/?character=90000001&amp;view=1">Fixture Ceo finished training Mechanics V</a> <small>new</small>`,
-		`<td>Skill complete</td>`, `<td>New killmail</td>`, `Oct 8, 12:00 UTC`,
+		`<td>Skill complete</td>`, `<td>New killmail</td>`, `2026-10-08 12:00 UTC`,
 		`<small>2 unread</small>`, `<button type="submit">Mark all read</button>`)
 	if strings.Contains(body, "Somebody else") {
 		t.Fatal("another account's notification is shown")
@@ -561,7 +561,7 @@ func TestNotifyNewOps(t *testing.T) {
 	if n := f.pass(later); n != 1 {
 		t.Fatalf("announced %d, want the one new op: %q", n, f.titles())
 	}
-	f.wantTitles("a new op", "Structure bash, Oct 12 19:00")
+	f.wantTitles("a new op", "Structure bash, 2026-10-12 19:00 UTC")
 	rows, err := f.q.ListNotifications(f.ctx, db.ListNotificationsParams{UserID: f.userID, Limit: 10})
 	if err != nil {
 		t.Fatal(err)

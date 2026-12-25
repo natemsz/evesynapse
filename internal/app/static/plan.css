@@ -5,7 +5,7 @@
    are fixed hues (build green, buy blue, covered teal, risk red,
    fee amber) so the coding survives every scheme; surfaces reuse
    theme variables. */
-#plan { --plan-build: #3fce7a; --plan-buy: #5eb8ff; --plan-have: #2dd4bf; --plan-risk: #ff5a4e; --plan-fee: #ffd27a; --good: var(--plan-build); --bad: var(--plan-risk); }
+#plan { --plan-build: #3fce7a; --plan-buy: #5eb8ff; --plan-have: #2dd4bf; --plan-risk: #ff5a4e; --plan-fee: #ffd27a; }
 /* The planner page sits on the layout framework (layout.css): the
    search in the page head, the plan's figures on stat tiles. Width
    decisions here measure the page (@container page), never the
@@ -37,8 +37,8 @@
 
 /* Floating KPI tiles directly on the page stack (mirrors .rx-tiles). */
 .bpl-tiles { margin: 0; }
-#plan .pos { color: var(--plan-build); }
-#plan .neg { color: var(--plan-risk); }
+#plan .pos { color: var(--good); }
+#plan .neg { color: var(--bad); }
 
 /* Workspace panel (mirrors Reactions Planner's .rx-work). */
 .bpl-work { display: flex; flex-direction: column; gap: var(--space-3); }
@@ -52,8 +52,8 @@
 .bpl-verdict-table { width: 100%; }
 .bpl-verdict-table th { font-weight: 500; color: var(--muted); }
 .bpl-verdict-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-bright); }
-.bpl-verdict-table td.pos { color: var(--plan-build); font-weight: 600; }
-.bpl-verdict-table td.neg { color: var(--plan-risk); font-weight: 600; }
+.bpl-verdict-table td.pos { color: var(--good); font-weight: 600; }
+.bpl-verdict-table td.neg { color: var(--bad); font-weight: 600; }
 .bpl-verdict-note { margin: var(--space-2) 0 0; }
 
 /* Product search: a flex row whose box grows, with the shared
@@ -61,37 +61,6 @@
 .plan-searchrow { display: flex; gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; }
 .plan-searchwrap { flex: 2 1 20rem; width: auto; }
 
-/* Tab strip: mirrors Reactions Planner's .rx-tabs. */
-.plan-tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.25rem; border-bottom: 1px solid var(--box-edge); margin: 0; padding-bottom: 0; }
-.plan-tabs [data-plan-tab],
-.plan-tabs [role="tab"] {
-  background: var(--row);
-  border: 1px solid var(--box-edge);
-  border-bottom: none;
-  border-radius: var(--r-sm) var(--r-sm) 0 0;
-  color: var(--muted);
-  cursor: pointer;
-  font: inherit;
-  font-family: var(--font-display);
-  font-synthesis-weight: none;
-  font-weight: var(--fw-display);
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  margin-bottom: -1px;
-  padding: 0.42rem 0.9rem;
-}
-.plan-tabs [data-plan-tab]:hover, .plan-tabs [role="tab"]:hover { color: var(--text); border-color: var(--glass-edge); }
-.plan-tabs [data-plan-tab][aria-selected="true"],
-.plan-tabs [data-plan-tab][data-active="1"],
-.plan-tabs [role="tab"][aria-selected="true"] {
-  background: var(--panel);
-  border-color: var(--box-edge);
-  color: var(--text-bright);
-  outline: none;
-  position: relative;
-  z-index: 1;
-}
 .plan-legend { margin-left: auto; padding-bottom: 0.35rem; color: var(--muted); white-space: nowrap; }
 .plan-dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; margin: 0 0.15rem 0 0.55rem; vertical-align: middle; }
 .plan-dot:first-child { margin-left: 0; }
@@ -344,10 +313,4 @@
 @container page (max-width: 45rem) {
   .plan-searchrow { flex-wrap: nowrap; align-items: center; }
   .plan-searchwrap { flex: 1 1 auto; min-width: 0; }
-  .plan-tabs {
-    flex-wrap: nowrap; overflow-x: auto;
-    overscroll-behavior-x: contain; scrollbar-width: none;
-  }
-  .plan-tabs::-webkit-scrollbar { display: none; }
-  .plan-tabs > * { flex: none; }
 }

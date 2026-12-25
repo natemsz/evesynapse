@@ -13,7 +13,7 @@
   {{if and $s.HasData $s.Rows (not $s.SameRegion)}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">Export CSV</a></div>{{end}}
 </div>
 
-<form method="get" action="/market/tradefinder/" class="l-panel l-focus l-filterbar mk-filters" data-auto-submit>
+<form method="get" action="/market/tradefinder/" class="l-panel l-filterbar mk-filters" data-auto-submit>
   <div class="region-pick"><span class="field-label">Buy in</span>{{template "regionselector" $s.OriginPicker}}</div>
   <div class="region-pick"><span class="field-label">Sell in</span>{{template "regionselector" $s.DestPicker}}</div>
   <input type="hidden" name="origin" value="{{$s.OriginID}}">
@@ -52,7 +52,7 @@
 {{if $s.SameRegion}}
 <p>Pick two different regions. For buying and selling in the same region, use the <a href="/market/scanner/">Spread Scanner</a>.</p>
 {{else}}
-<section class="l-panel mk-results">
+<section class="l-panel">
   <div class="mk-bar"><h2 class="mk-title">{{$s.OriginName}} to {{$s.DestName}} <small>{{$s.OriginName}} {{$s.OriginAsOf}} · {{$s.DestName}} {{$s.DestAsOf}} · Figures older than 3 days are left out. Up to 100 routes, ranked by {{$s.SortLabel}}.</small></h2></div>
   {{if $s.Rows}}
   <div class="tw">
@@ -91,7 +91,7 @@
   {{end}}
 </section>
 {{if $s.Pending}}
-<section class="l-panel mk-results">
+<section class="l-panel">
   <div class="mk-bar"><h2 class="mk-title">Waiting on sales figures <small>{{len $s.Pending}}</small></h2></div>
   <p class="prose">These routes clear the price rules, but {{$s.DestName}} has no recorded sales for them yet, so there is no sold-per-day figure to rank them by. Their sales history is being fetched; each one moves into the table above once it arrives.</p>
   <div class="tw">

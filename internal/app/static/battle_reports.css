@@ -9,7 +9,6 @@
 .br-clip { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .br-named { display: inline-flex; align-items: center; gap: 0.4rem; max-width: 100%; min-width: 0; }
 .br-open { color: var(--warn); }
-.br-more { margin-top: var(--space-3); justify-content: center; }
 
 .br-key:not(.narrow-only), .is-narrow .br-key { display: inline-block; }
 
@@ -44,7 +43,7 @@
 .br-card:hover { background: var(--row-hover); text-decoration: none; }
 .br-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .br-card-top { display: flex; align-items: baseline; gap: 0.4rem; min-width: 0; font-size: var(--fs-sm); }
-.br-card-top > b { color: var(--gold); }
+.br-card-top > b { color: var(--text-bright); }
 .br-card-isk { flex: none; margin-inline-start: auto; color: var(--text-bright); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .br-card-who { display: grid; gap: 0.15rem; min-width: 0; }
 
@@ -105,7 +104,7 @@
 /* The sides beside each other. Three leave each a narrow column, where
    its table turns into rows. */
 .br-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; scroll-margin-top: var(--l-top); }
-.br-side { min-width: 0; border-top: 3px solid var(--side); scroll-margin-top: var(--l-top); }
+.br-side { min-width: 0; border-inline-start: 3px solid var(--side); scroll-margin-top: var(--l-top); }
 .br-sides.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
 .br-side > * + * { margin-top: var(--space-3); }
 .br-side h3 { margin-bottom: 0; }

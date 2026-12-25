@@ -98,7 +98,7 @@
      figure was stored when the fight was read and matched. */}}
 <div class="l-page bt bt-report" data-battle>
   <div class="l-head">
-    <p class="l-head-sum"><a class="bt-result bt-result-{{.Outcome}}" href="#bt-mails">{{.OutcomeText}}</a> {{charLink .Viewer .CharacterID .Listener}}{{if .Hull}} in a {{itemLink .HullTypeID .Hull}}{{end}}{{if .SystemName}}, {{systemLink .SystemID .SystemName}}{{end}}. <time datetime="{{rfc3339 .At}}">{{.When}}</time> EVE, {{.Length}} long.{{if .SystemNote}} <span class="bt-dim">System {{.SystemNote}}.</span>{{end}}{{with .Fleet}} Part of a fleet battle: <a href="{{.Href}}">{{.Title}}, fleet report</a>.{{end}}{{with .Report}} <a href="{{.}}">Battle report</a> from public killmails.{{end}}</p>
+    <p class="l-head-sum"><a class="bt-result bt-result-{{.Outcome}}" href="#bt-mails">{{.OutcomeText}}</a> {{charLink .Viewer .CharacterID .Listener}}{{if .Hull}} in a {{itemLink .HullTypeID .Hull}}{{end}}{{if .SystemName}}, {{systemLink .SystemID .SystemName}}{{end}}. <time datetime="{{rfc3339 .At}}">{{.When}}</time>, {{.Length}} long.{{if .SystemNote}} <span class="bt-dim">System {{.SystemNote}}.</span>{{end}}{{with .Fleet}} Part of a fleet battle: <a href="{{.Href}}">{{.Title}}, fleet report</a>.{{end}}{{with .Report}} <a href="{{.}}">Battle report</a> from public killmails.{{end}}</p>
     {{if .Owner}}
     <div class="l-head-act bt-share-act">
       {{if .Shared}}
@@ -118,7 +118,7 @@
   {{if .HasChart}}
   <section class="l-panel bt-strip" aria-labelledby="bt-strip-h">
     <div class="bt-strip-head">
-      <h2 class="bt-h" id="bt-strip-h">Damage and repairs per second</h2>
+      <h2 id="bt-strip-h">Damage and repairs per second</h2>
       <ul class="bt-key">
         {{range .Chart.Lines}}<li class="bt-key-{{.Key}}">{{.Label}}</li>{{end}}
       </ul>
@@ -158,7 +158,7 @@
     </section>
     {{if .Findings}}
     <section class="l-panel bt-findings" aria-labelledby="bt-find-h">
-      <h2 class="bt-h" id="bt-find-h">What the numbers say</h2>
+      <h2 id="bt-find-h">What the numbers say</h2>
       <ul>
         {{range .Findings}}<li class="bt-find-{{.Rule}}{{if .First}} first{{end}}">{{if .First}}<span class="bt-find-k">{{.Label}}</span>{{end}}<p>{{.Text}}</p></li>{{end}}
       </ul>
@@ -167,7 +167,7 @@
   </div>
 
   <section class="l-panel bt-mails" id="bt-mails" aria-labelledby="bt-mails-h">
-    <h2 class="bt-h" id="bt-mails-h">Killmails in this fight</h2>
+    <h2 id="bt-mails-h">Killmails in this fight</h2>
     {{if .Kills}}
     <div class="tw">
     <table>
@@ -193,7 +193,7 @@
 
   {{if or .Hostile.Hulls .Friendly.Hulls}}
   <section class="l-panel bt-sides" aria-labelledby="bt-sides-h">
-    <h2 class="bt-h" id="bt-sides-h">Who was there</h2>
+    <h2 id="bt-sides-h">Who was there</h2>
     <div class="l-switcher bt-sides-pair">
       {{with .Hostile}}{{if .Hulls}}<div class="bt-side bt-side-hostile">
         <h3 class="bt-sub">Against you <span class="bt-dim">{{.Pilots}} pilots</span></h3>
@@ -210,14 +210,14 @@
   {{end}}
 
   <div class="l-switcher bt-whole">
-    {{if .ShotBy.Total}}<section class="l-panel" aria-labelledby="bt-in-h"><h2 class="bt-h" id="bt-in-h">Who shot you</h2>{{template "bt-party-table" .ShotBy}}</section>{{end}}
-    {{if .Shot.Total}}<section class="l-panel" aria-labelledby="bt-out-h"><h2 class="bt-h" id="bt-out-h">Who you shot</h2>{{template "bt-party-table" .Shot}}</section>{{end}}
+    {{if .ShotBy.Total}}<section class="l-panel" aria-labelledby="bt-in-h"><h2 id="bt-in-h">Who shot you</h2>{{template "bt-party-table" .ShotBy}}</section>{{end}}
+    {{if .Shot.Total}}<section class="l-panel" aria-labelledby="bt-out-h"><h2 id="bt-out-h">Who you shot</h2>{{template "bt-party-table" .Shot}}</section>{{end}}
   </div>
 
   {{if or .WeaponsOut.Total .WeaponsIn.Total}}
   <section class="l-panel bt-app" aria-labelledby="bt-app-h">
     <div class="bt-strip-head">
-      <h2 class="bt-h" id="bt-app-h">Application</h2>
+      <h2 id="bt-app-h">Application</h2>
       <ul class="bt-qkey" aria-label="Hit quality, worst to best"><li class="q-miss">Miss</li><li class="q-graze">Graze</li><li class="q-glance">Glance</li><li class="q-hit">Hit</li><li class="q-pen">Penetrate</li><li class="q-smash">Smash</li><li class="q-wreck">Wreck</li></ul>
     </div>
     <div class="l-seg" role="tablist" aria-label="Whose weapons" data-tabs hidden>
@@ -237,10 +237,10 @@
 
   {{if or .Support.Total .Neuts.Total .MyTackle .GridTackle}}
   <div class="l-switcher bt-whole">
-    {{if .Support.Total}}<section class="l-panel" aria-labelledby="bt-rep-h"><h2 class="bt-h" id="bt-rep-h">Repairs on you</h2>{{template "bt-party-table" .Support}}</section>{{end}}
-    {{if .Neuts.Total}}<section class="l-panel" aria-labelledby="bt-neut-h"><h2 class="bt-h" id="bt-neut-h">Energy warfare on you</h2>{{template "bt-party-table" .Neuts}}</section>{{end}}
+    {{if .Support.Total}}<section class="l-panel" aria-labelledby="bt-rep-h"><h2 id="bt-rep-h">Repairs on you</h2>{{template "bt-party-table" .Support}}</section>{{end}}
+    {{if .Neuts.Total}}<section class="l-panel" aria-labelledby="bt-neut-h"><h2 id="bt-neut-h">Energy warfare on you</h2>{{template "bt-party-table" .Neuts}}</section>{{end}}
     {{if or .MyTackle .GridTackle}}<section class="l-panel" aria-labelledby="bt-tk-h">
-      <h2 class="bt-h" id="bt-tk-h">Tackle</h2>
+      <h2 id="bt-tk-h">Tackle</h2>
       {{if .MyTackle}}<ul class="bt-tlist">{{range .MyTackle}}<li class="mine"><span class="bt-tk">{{.Kind}}</span> {{.From}} <span class="bt-dim">on</span> {{.To}} <span class="bt-dim">from {{.At}}, {{.Attempts}} {{if eq .Attempts "1"}}attempt{{else}}attempts{{end}}</span></li>{{end}}</ul>{{end}}
       {{if .GridTackle}}
       <p class="prose">Seen on grid between other ships, named by hull.</p>

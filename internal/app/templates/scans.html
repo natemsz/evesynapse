@@ -8,7 +8,7 @@
      link; the reader's own scans are listed below. */}}
 <div class="l-page sc">
   <div class="{{if .Own}}l-sidebar l-sidebar--end {{end}}sc-top">
-  <form class="sc-paste" method="post" action="/intel/scan/">
+  <form class="l-panel sc-paste" method="post" action="/intel/scan/">
     <label class="sc-label" for="sc-text">Paste a scan</label>
     <textarea id="sc-text" name="scan" rows="10" spellcheck="false" autocomplete="off" required autofocus
       placeholder="In the game, click into the window, select all (Ctrl+A), copy (Ctrl+C), and paste here.">{{.Raw}}</textarea>
@@ -29,7 +29,7 @@
     <p class="prose">A scan gets its own link, unlisted: only people you give it to can open it. Scans are kept 90 days.</p>
   </form>
 
-  {{if .Own}}<section class="sc-own" aria-labelledby="sc-own-h">
+  {{if .Own}}<section class="l-panel sc-own" aria-labelledby="sc-own-h">
     <h2 id="sc-own-h">Your scans</h2>
     <ol>
       {{range .Own}}<li><a href="/intel/scan/{{.ID}}/"><span class="sc-own-k">{{.Title}}</span>{{if .System}}<span class="sc-own-sys"><span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{.System}}</span>{{end}}<time datetime="{{rfc3339 .At}}">{{.Ago}}</time></a></li>{{end}}

@@ -13,8 +13,8 @@
 <div class="admin-live l-stack" id="admin-live" data-admin-live="{{.Live.URL}}" data-admin-stream="/admin/stream" data-revision="{{.Live.Rev}}">
 <p class="an-note prose">High-level summary across every admin area. Open any category below for full charts, breakdowns, and controls.</p>
 
-<div class="an-kpis">
-{{range .KPIs}}<div class="an-kpi"><div class="k-l">{{.Label}}</div><div class="k-v">{{.Value}}</div><div class="k-s">{{.Sub}}</div></div>
+<div class="l-tiles">
+{{range .KPIs}}<div class="l-stat"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span></div>
 {{end}}</div>
 
 <div class="an-grid2">
@@ -24,7 +24,7 @@
   <div class="an-card-links"><a class="btn small" href="/admin/usage/?range={{.Range}}">Open Usage</a></div>
 </div>
 <div class="an-kv-grid">
-{{range .UsageMetrics}}<div class="an-kv"><div class="k-l">{{.Label}}</div><div class="k-v">{{.Value}}</div><div class="k-s">{{.Sub}}</div></div>
+{{range .UsageMetrics}}<div class="an-kv"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span></div>
 {{end}}</div>
 {{if .TopFeatures}}
 {{range .TopFeatures}}<div class="an-bar-row"><span class="an-bar-name">{{.Name}}</span>{{.Bar}}<span class="an-bar-val">{{.Value}}</span></div>
@@ -38,7 +38,7 @@
   <div class="an-card-links"><a class="btn small" href="/admin/system/?range={{.Range}}">Open System</a></div>
 </div>
 <div class="an-kv-grid">
-{{range .SystemMetrics}}<div class="an-kv"><div class="k-l">{{.Label}}</div><div class="k-v">{{.Value}}</div><div class="k-s">{{.Sub}}</div></div>
+{{range .SystemMetrics}}<div class="an-kv"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span></div>
 {{end}}</div>
 {{with .Memory}}
 <div class="an-mem" aria-label="Held in memory">
@@ -55,7 +55,7 @@
   <div class="an-card-links"><a class="btn small" href="/admin/esi/?range={{.Range}}">Open ESI &amp; Worker</a><a class="btn small" href="/admin/sync/">Open Sync</a></div>
 </div>
 <div class="an-kv-grid">
-{{range .ESIMetrics}}<div class="an-kv"><div class="k-l">{{.Label}}</div><div class="k-v">{{.Value}}</div><div class="k-s">{{.Sub}}</div></div>
+{{range .ESIMetrics}}<div class="an-kv"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span></div>
 {{end}}</div>
 {{if .PhaseBar}}{{.PhaseBar}}
 <div class="an-legend">{{range .PhaseSegs}}<span><i class="{{.Class}}"></i>{{.Label}}</span>{{end}}{{if .CycleSummary}}<span class="an-mix">{{.CycleSummary}}</span>{{end}}</div>
@@ -68,7 +68,7 @@
   <div class="an-card-links"><a class="btn small" href="/admin/accounts/">Open Accounts</a></div>
 </div>
 <div class="an-kv-grid">
-{{range .AccountMetrics}}<div class="an-kv"><div class="k-l">{{.Label}}</div><div class="k-v">{{.Value}}</div><div class="k-s">{{.Sub}}</div></div>
+{{range .AccountMetrics}}<div class="an-kv"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span></div>
 {{end}}</div>
 {{if .GrowthChart}}{{.GrowthChart}}{{end}}
 <p class="an-note prose">{{if .GrowthNote}}{{.GrowthNote}}{{else}}Look up characters, remove accounts, and toggle anonymous market access on <a href="/admin/accounts/">Accounts</a>.{{end}}</p>
@@ -80,7 +80,7 @@
   <div class="an-card-links"><a class="btn small" href="/admin/notices/">Manage Notices</a></div>
 </div>
 <div class="an-kv-grid">
-  <div class="an-kv"><div class="k-l">Live banners</div><div class="k-v">{{.NoticeLiveCount}} / {{.NoticeLiveMax}}</div><div class="k-s">active site-wide right now</div></div>
+  <div class="an-kv"><span class="l-stat-label">Live banners</span><span class="l-stat-value">{{.NoticeLiveCount}} / {{.NoticeLiveMax}}</span><span class="l-stat-sub">active site-wide right now</span></div>
 </div>
 {{if .RecentNotices}}
 <ul class="an-mini-list">

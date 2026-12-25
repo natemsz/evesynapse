@@ -817,7 +817,7 @@ func TestTrueValueMarketPage(t *testing.T) {
 		t.Fatalf("market page: status %d", code)
 	}
 	mustContain(t, "/market/ avatar", body,
-		`kpi-k">Estimated value`,
+		`l-stat-label">Estimated value`,
 		"590,000,000,000",
 		"from 4 public contracts",
 	)

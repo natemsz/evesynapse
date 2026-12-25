@@ -2,8 +2,8 @@ package app
 
 // The Profit page's charts: server-rendered SVG geometry the
 // template only places. Colours come from classes on theme
-// tokens (the semantic --recycled, --kept, --lost and
-// --unverified among them), words from HTML around the marks.
+// tokens (--recycled, --good, --bad and --unverified
+// among them), words from HTML around the marks.
 // The hero merges the old running-total panels into one: earned
 // as a filled area, net worth change as a line over it, and the
 // gap between them where ISK sits in stock and assets. Below it,

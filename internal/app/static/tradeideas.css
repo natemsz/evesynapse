@@ -186,7 +186,7 @@ html[data-vision="blueyellow"] .ti-a6 { --ti-accent: #e8e0f0; }
 }
 
 .ti-metrics dd.ti-hi {
-  color: var(--v-good-ink, #7fe0a3);
+  color: var(--good);
 }
 
 .ti-sig {
@@ -202,12 +202,12 @@ html[data-vision="blueyellow"] .ti-a6 { --ti-accent: #e8e0f0; }
   white-space: nowrap;
 }
 
-.ti-sig-Supported { color: var(--v-good-ink, #7fe0a3); }
-.ti-sig-Stretched { color: var(--v-warn, #e8b04a); }
+.ti-sig-Supported { color: var(--good); }
+.ti-sig-Stretched { color: var(--warn); }
 .ti-sig-Discount { color: var(--v-info, #8ac8ff); }
 .ti-sig-Pullback { color: var(--v-info, #8ac8ff); }
-.ti-sig-Rebound { color: var(--v-warn, #e8b04a); }
-.ti-sig-Falling { color: var(--v-bad, #f07a7a); }
+.ti-sig-Rebound { color: var(--warn); }
+.ti-sig-Falling { color: var(--bad); }
 .ti-sig-Range { color: var(--muted-2); }
 
 .ti-reason {

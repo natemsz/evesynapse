@@ -22,8 +22,8 @@
       <button class="btn" type="submit">Search</button>
     </form>
     {{if .ScopeKind}}<p class="kb-scope"><span class="kb-scope-k">{{.ScopeLabel}}</span> {{if .ScopeProfileHref}}<a href="{{.ScopeProfileHref}}"><strong>{{.ScopeName}}</strong></a>{{else}}<strong>{{.ScopeName}}</strong>{{end}} <a class="kb-scope-x" href="{{.ClearHref}}" aria-label="Show every kill">×</a></p>{{end}}
-    <nav class="kb-chips" data-narrow="swipe" aria-label="Show">
-      {{range .Chips}}<a href="{{.Href}}"{{if .Active}} class="active" aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+    <nav class="fchips" data-narrow="swipe" aria-label="Show">
+      {{range .Chips}}<a class="fchip{{if .Active}} on{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
     </nav>
     <span class="badge kill kb-live-pill" data-live-pill role="status" hidden>Live</span>
   </div>
@@ -31,7 +31,7 @@
   {{/* The filters (killboard_filter.go): each picker reloads the
        page on change on desktop and applies together from the phone
        sheet footer; the scope rides along as hidden fields. */}}
-  <form method="get" action="/intel/kills/" class="l-panel l-focus l-filterbar kb-filters" aria-label="Filter kills">
+  <form method="get" action="/intel/kills/" class="l-panel l-filterbar kb-filters" aria-label="Filter kills">
     {{range .Hidden}}<input type="hidden" name="{{.Value}}" value="{{.Label}}">{{end}}
     {{template "filter-toggle" "kb-filters"}}
     <div class="filter-fields" id="kb-filters" data-narrow="sheet" data-sheet-title="Killboard filters" data-sheet-count="{{.Count}}">
@@ -111,7 +111,7 @@
     {{template "kb-side" .}}
   </div>
   {{if .ScanNote}}<p class="kb-scan-note" role="status">{{.ScanNote}}</p>{{end}}
-  {{if .Older}}<p class="kb-more"><a class="btn" href="{{.Older}}">Older kills</a></p>{{end}}
+  {{if .Older}}<nav class="l-pager" aria-label="More kills"><a class="btn btn-quiet sm l-pager-btn" href="{{.Older}}">Older kills</a></nav>{{end}}
 </div>
 {{end}}
 {{end}}

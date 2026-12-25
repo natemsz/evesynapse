@@ -12,9 +12,9 @@
 <p class="pl-crumbs">{{if .Region}}{{regionLink .RegionID .Region}}{{end}}{{if .Constellation}} › <span>{{.Constellation}}</span>{{end}}{{if .SystemName}} › {{systemLink .SystemID .SystemName}}{{end}}</p>
 {{end}}
 
-<section class="l-panel l-focus pl-hero">
-  {{if .IconURL}}<div class="pl-art"><img src="{{.IconURL}}"{{if .IconFallback}} data-fallback-src="{{.IconFallback}}"{{end}} alt="" width="96" height="96" loading="lazy"></div>{{end}}
-  <div class="pl-id">
+<section class="l-panel l-subject">
+  {{if .IconURL}}<div class="l-pic"><img src="{{.IconURL}}"{{if .IconFallback}} data-fallback-src="{{.IconFallback}}"{{end}} alt="" width="96" height="96" loading="lazy"></div>{{end}}
+  <div class="l-subject-id">
     {{if eq .State "ready"}}
     <h1><span class="gt">{{.Name}}</span></h1>
     {{else}}
@@ -26,14 +26,14 @@
     <p class="pl-empty"><span class="loading-pulse" aria-hidden="true"></span> Looking up this structure...</p>
     {{end}}
     {{if .HasContext}}
-    <div class="l-cluster pl-tags">
+    <div class="l-cluster">
       {{if .HasSecurity}}{{secStatus .Security}}{{end}}
       {{if .SecurityBand}}<span class="pl-tag">{{.SecurityBand}}</span>{{end}}
       {{if .TypeName}}<span class="pl-tag">{{.TypeName}}</span>{{end}}
       {{if .OwnerCorpName}}<span class="pl-tag">{{.OwnerCorpName}}</span>{{end}}
       {{if .Market}}<span class="pl-tag ok">Active market</span>{{end}}
     </div>
-    <div class="l-cluster pl-acts">
+    <div class="l-cluster">
       {{if .SystemID}}<a class="btn btn-quiet small" href="/map/?system={{.SystemID}}">Open system on map</a>{{end}}
       {{if .TypeID}}<a class="btn btn-quiet small" href="/items/type/{{.TypeID}}/">View hull stats</a>{{end}}
       {{if .TypeID}}<a class="btn btn-quiet small" href="/fittings/?structure={{.StructureID}}">Open in workbench</a>{{end}}

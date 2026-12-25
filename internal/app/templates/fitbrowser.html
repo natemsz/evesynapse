@@ -61,10 +61,12 @@
 {{define "fitbrowser"}}
 {{with .For}}<p class="browse-for"><strong>Adding fits to <a href="/doctrines/{{.ID}}">{{.Name}}</a>.</strong> Each fit you add is copied into the doctrine, so later edits to the fit do not change it. <a href="/doctrines/{{.ID}}">Back to the doctrine</a></p>{{end}}
 {{if .Bare}}<p class="l-panel fit-none">{{.Empty}}</p>
-{{else}}<div class="fit-browser">
-{{template "fitfilters" .}}
-<div class="l-stack">{{template "fitresults" .}}</div>
-</div>
+{{else}}<div class="l-console fit-browser" data-depth="1"><div class="l-panes" id="fit-list">
+<div class="l-pane l-pane--dir" data-narrow="above">
+<div class="l-pane-bar"><h2 class="l-pane-title">Filters</h2>{{if .Narrowed}}<a class="l-push" href="{{.ClearURL}}">Clear filters</a>{{end}}</div>
+{{template "fitfilters" .}}</div>
+<section class="l-pane l-pane--main" aria-label="Fits">{{template "fitresults" .}}</section>
+</div></div>
 {{end}}
 {{end}}
 
@@ -84,25 +86,25 @@
     {{range .Fields}}<label><span class="field-label">{{.Label}}</span><input type="{{if .Numeric}}text{{else}}search{{end}}" name="{{.Name}}" value="{{.Value}}" placeholder="{{.Placeholder}}" autocomplete="off"{{if .Numeric}} inputmode="decimal"{{end}}></label>{{end}}
     <label><span class="field-label">With module</span><input type="search" name="include" value="{{.Include}}" placeholder="{{.ModuleHint}}" autocomplete="off"></label>
     <label><span class="field-label">Without module</span><input type="search" name="exclude" value="{{.Exclude}}" placeholder="{{.ModuleHint}}" autocomplete="off"></label>
-    <button type="submit" class="btn btn-quiet fit-filters-go">Search</button>
-    <div class="sheet-foot sheet-only">{{if .Narrowed}}<a class="btn btn-quiet" href="{{.ClearURL}}">Clear all</a>{{end}}<button class="btn" type="submit">Show fits</button></div>
+    <button type="submit" class="btn fit-filters-go">Show fits</button>
+    <div class="sheet-foot sheet-only">{{if .Narrowed}}<a class="btn btn-quiet" href="{{.ClearURL}}">Clear filters</a>{{end}}<button class="btn" type="submit">Show fits</button></div>
   </div>
 </form>
 {{end}}
 
 {{define "fitresults"}}
 {{with .Note}}<p class="hint">{{.}}</p>{{end}}
-<div class="browse-head" id="fit-list">
-  <p><strong>{{.Found}}</strong>{{if gt .Total .Found}} of {{.Total}}{{end}} fit{{if or (gt .Total 1) (ne .Found 1)}}s{{end}}{{if .Narrowed}} <a href="{{.ClearURL}}">Clear all</a>{{else}}{{with .Where}} {{.}}{{end}}{{end}}</p>
+<div class="l-pane-bar browse-head">
+  <p><strong>{{.Found}}</strong>{{if gt .Total .Found}} of {{.Total}}{{end}} fit{{if or (gt .Total 1) (ne .Found 1)}}s{{end}}{{if not .Narrowed}}{{with .Where}} {{.}}{{end}}{{end}}</p>
   {{if .Sorts}}<label class="browse-sort"><span class="field-label">Sort by</span><select name="sort" form="fit-filters">{{range .Sorts}}<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>{{end}}
   {{with .NewURL}}<a class="btn" href="{{.}}">New fit</a>{{end}}
 </div>
 {{with .Active}}{{template "filter-chips" .}}{{end}}
 {{if .Cards}}
 {{template "fitcards" .Cards}}
-{{template "pager" .Pager}}
+{{with .Pager}}<div class="l-panel-foot">{{template "pager" .}}</div>{{end}}
 {{else}}
-<p class="l-panel fit-none">{{if .NoMatch}}{{.NoMatch}}{{else}}No fit matches. <a href="{{.ClearURL}}">Clear the search and filters</a>.{{end}}</p>
+<p class="fit-none">{{if .NoMatch}}{{.NoMatch}}{{else}}No fit matches. <a href="{{.ClearURL}}">Clear the search and filters</a>.{{end}}</p>
 {{end}}
 {{end}}
 

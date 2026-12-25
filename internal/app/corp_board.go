@@ -17,6 +17,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/eveimg"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
 )
@@ -659,7 +660,7 @@ func (b *corpBoardBuild) fleets() {
 		if op.OwnerKind != ownerCorporation || op.OwnerID != b.ref.CorpID || op.CancelledAt.Valid || !op.StartsAt.After(b.now) || op.ComingCount > 0 {
 			continue
 		}
-		todo := corpTodo{Title: "Nobody has signed up for " + op.Title, Text: "Starts " + op.StartsAt.UTC().Format("Mon, Jan 2, 15:04") + " EVE time.",
+		todo := corpTodo{Title: "Nobody has signed up for " + op.Title, Text: "Starts " + op.StartsAt.UTC().Format("Mon ") + humanize.Moment(op.StartsAt) + ".",
 			Due: dueText(op.StartsAt, b.now), Href: opURL(op.ID), Act: "Open fleet"}
 		for _, fit := range b.app.doctrineFitViews(b.ctx, []int64{op.DoctrineID})[op.DoctrineID] {
 			todo.Image = eveimg.TypeRender(fit.ShipTypeID, 64)

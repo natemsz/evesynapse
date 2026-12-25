@@ -9,7 +9,7 @@
 <div class="l-head">
   <div class="l-head-pick">{{template "charselector" .KillmailChars}}</div>
   {{with .Killmails}}{{if and .Loaded .Total}}<p class="l-head-sum">Last <b>{{.Total}}</b> killmails</p>
-  <div class="l-head-act fchips km-range" role="group" aria-label="Time range">{{range .Ranges}}<a class="fchip{{if .On}} on{{end}}" href="{{.Href}}">{{.Label}}</a>{{end}}</div>{{end}}{{end}}
+  <nav class="l-seg l-head-act" aria-label="Time range">{{range .Ranges}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}}</a>{{end}}</nav>{{end}}{{end}}
 </div>
 
 {{if .Killmails}}
@@ -67,7 +67,7 @@
     <div class="l-pane-bar">
       <input type="search" class="km-filter" placeholder="Search pilots, ships, systems..." aria-label="Search killmails" data-table-filter="km-table" data-row-class="km-row">
     </div>
-    <div class="fchips km-chips" role="group" aria-label="Show">{{range .Filters}}<a class="fchip{{if .On}} on{{end}}" href="{{.Href}}">{{.Label}} {{.Count}}</a>{{end}}{{if .Filtered}}<a class="fchip km-clear" href="{{.ClearHref}}">Clear filters</a>{{end}}</div>
+    <div class="l-cluster km-chips"><nav class="l-seg" aria-label="Show">{{range .Filters}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}} {{.Count}}</a>{{end}}</nav>{{if .Filtered}}<a class="fchip km-clear" href="{{.ClearHref}}">Clear filters</a>{{end}}</div>
     {{if .Rows}}
     <div class="tw">
     <table class="km-table" data-narrow="cards" id="km-table">
@@ -90,7 +90,7 @@
     </table>
     </div>
     <p class="km-note">Showing {{len .Rows}} of {{.Total}}: {{.WindowNote}}; <span class="km-k">{{.ShownDestroyed}} ISK destroyed</span>, <span class="km-l">{{.ShownLost}} ISK lost</span>. Values are the killboard's own pricing: destroyed and dropped items at EveSynapse prices.</p>
-    {{if .Older}}<p class="kb-more"><a class="btn" href="{{.Older}}">Older kills</a></p>{{end}}
+    {{if .Older}}<nav class="l-pager" aria-label="More kills"><a class="btn btn-quiet sm l-pager-btn" href="{{.Older}}">Older kills</a></nav>{{end}}
     {{else}}
     <p><small>No killmails match these filters.{{if .Filtered}} <a href="{{.ClearHref}}">Clear filters</a>{{end}}</small></p>
     {{end}}

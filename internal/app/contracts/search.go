@@ -890,14 +890,6 @@ type rowAbyssal struct {
 	HasPosition bool
 }
 
-// filterChip is one active-filter pill over the results:
-// its label, and the search URL with that one filter removed.
-type filterChip struct {
-	Label     string
-	URL       string
-	Highlight bool
-}
-
 type searchView struct {
 	Filters      searchFilters
 	ItemTypeName string // resolved name for the item_type filter's chip, "" when unset
@@ -926,13 +918,13 @@ type searchView struct {
 	TotalText      string
 	Page           int
 	Pages          int
-	PrevURL        string
-	NextURL        string
+	Pager          *module.PageNav
+	Beyond         string // said when more match than the pages list
 	HasRows        bool
 	// Redesign furniture: active-filter chips, per-drawer
 	// active counts, the drawer the page opens with, and the
 	// quick-hunt preset URLs.
-	Chips []filterChip
+	Chips []module.NavLink
 	// Live marks the unfiltered first page, newest first: the one
 	// listing the live feed (live.go) keeps current.
 	Live         bool
@@ -1119,11 +1111,11 @@ func (app *mod) buildSearchView(ctx context.Context, q url.Values) *searchView {
 	view.Total = total
 	view.TotalText = esi.FormatInt(total)
 	view.Pages = max(int((total+searchPageSize-1)/searchPageSize), 1)
-	if f.Page > 1 {
-		view.PrevURL = f.pageURL(q, f.Page-1)
-	}
-	if f.Page < view.Pages && f.Page < searchPageCap {
-		view.NextURL = f.pageURL(q, f.Page+1)
+	view.Pager = module.BuildPageNav(f.Page, min(view.Pages, searchPageCap), int(total), "cs-results", func(p int) string {
+		return f.pageURL(q, p)
+	})
+	if view.Pages > searchPageCap {
+		view.Beyond = "The first " + esi.FormatInt(searchPageCap*searchPageSize) + " are listed here. Filters reach the rest."
 	}
 
 	rows, err := app.queries.SearchPublicContracts(ctx, sp)
@@ -1201,96 +1193,96 @@ func dropParamURL(q url.Values, drops map[string]string) string {
 // each one applies its filters server-side exactly like a
 // form submit.
 func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Values, regionNames map[int64]string) {
-	add := func(label string, highlight bool, drops map[string]string) {
-		view.Chips = append(view.Chips, filterChip{Label: label, URL: dropParamURL(q, drops), Highlight: highlight})
+	add := func(label string, drops map[string]string) {
+		view.Chips = append(view.Chips, module.NavLink{Label: label, Href: dropParamURL(q, drops)})
 	}
 	if f.DealsOnly {
-		add("Deals ≤ 85%", true, map[string]string{"deals": ""})
+		add("Deals ≤ 85%", map[string]string{"deals": ""})
 	}
 	for _, id := range f.RegionIDs {
 		name := regionNames[id]
 		if name == "" {
 			name = fmt.Sprintf("Region #%d", id)
 		}
-		add("Region: "+name, false, map[string]string{"region": strconv.FormatInt(id, 10)})
+		add("Region: "+name, map[string]string{"region": strconv.FormatInt(id, 10)})
 	}
 	typeLabels := map[string]string{"item_exchange": "Item exchange", "auction": "Auction", "courier": "Courier"}
 	for _, t := range f.Types {
-		add("Type: "+typeLabels[t], false, map[string]string{"type": t})
+		add("Type: "+typeLabels[t], map[string]string{"type": t})
 	}
 	if f.ItemQ != "" {
-		add(fmt.Sprintf("Item: %q", f.ItemQ), false, map[string]string{"q_item": ""})
+		add(fmt.Sprintf("Item: %q", f.ItemQ), map[string]string{"q_item": ""})
 	}
 	if f.ItemTypeID > 0 {
 		name := view.ItemTypeName
 		if name == "" {
 			name = fmt.Sprintf("Type #%d", f.ItemTypeID)
 		}
-		add("Item: "+name, false, map[string]string{"item_type": ""})
+		add("Item: "+name, map[string]string{"item_type": ""})
 	}
 	if f.ItemDir != "either" {
 		label := "Side: Offered"
 		if f.ItemDir == "wanted" {
 			label = "Side: Wanted"
 		}
-		add(label, false, map[string]string{"item_dir": ""})
+		add(label, map[string]string{"item_dir": ""})
 	}
 	if f.TitleQ != "" {
-		add(fmt.Sprintf("Title: %q", f.TitleQ), false, map[string]string{"q_title": ""})
+		add(fmt.Sprintf("Title: %q", f.TitleQ), map[string]string{"q_title": ""})
 	}
 	if f.IssuerQ != "" {
-		add(fmt.Sprintf("Issuer: %q", f.IssuerQ), false, map[string]string{"q_issuer": ""})
+		add(fmt.Sprintf("Issuer: %q", f.IssuerQ), map[string]string{"q_issuer": ""})
 	}
 	if f.ForCorp == 0 {
-		add("Issued by: Pilots", false, map[string]string{"for_corp": ""})
+		add("Issued by: Pilots", map[string]string{"for_corp": ""})
 	} else if f.ForCorp == 1 {
-		add("Issued by: Corporations", false, map[string]string{"for_corp": ""})
+		add("Issued by: Corporations", map[string]string{"for_corp": ""})
 	}
 	if f.PlaceQ != "" {
-		add(fmt.Sprintf("Location: %q", f.PlaceQ), false, map[string]string{"place": ""})
+		add(fmt.Sprintf("Location: %q", f.PlaceQ), map[string]string{"place": ""})
 	}
 	if f.PriceMin >= 0 {
-		add("Price ≥ "+formatShortISK(f.PriceMin), false, map[string]string{"price_min": ""})
+		add("Price ≥ "+formatShortISK(f.PriceMin), map[string]string{"price_min": ""})
 	}
 	if f.PriceMax >= 0 {
-		add("Price ≤ "+formatShortISK(f.PriceMax), false, map[string]string{"price_max": ""})
+		add("Price ≤ "+formatShortISK(f.PriceMax), map[string]string{"price_max": ""})
 	}
 	if f.BuyoutMax >= 0 {
-		add("Buyout ≤ "+formatShortISK(f.BuyoutMax), false, map[string]string{"buyout_max": ""})
+		add("Buyout ≤ "+formatShortISK(f.BuyoutMax), map[string]string{"buyout_max": ""})
 	}
 	if f.IssuedHrs >= 0 {
-		add(fmt.Sprintf("Issued within %dh", f.IssuedHrs), false, map[string]string{"issued_hrs": ""})
+		add(fmt.Sprintf("Issued within %dh", f.IssuedHrs), map[string]string{"issued_hrs": ""})
 	}
 	if f.ExpiringHrs >= 0 {
-		add(fmt.Sprintf("Expiring within %dh", f.ExpiringHrs), false, map[string]string{"expiring_hrs": ""})
+		add(fmt.Sprintf("Expiring within %dh", f.ExpiringHrs), map[string]string{"expiring_hrs": ""})
 	}
 	if f.ExcludeUndockable {
-		add("Exclude: un-dockable citadels", false, map[string]string{"exclude_undockable": ""})
+		add("Exclude: un-dockable citadels", map[string]string{"exclude_undockable": ""})
 	}
 	if f.ExcludeMulti {
-		add("Exclude: multi-item contracts", false, map[string]string{"exclude_multi": ""})
+		add("Exclude: multi-item contracts", map[string]string{"exclude_multi": ""})
 	}
 	if f.SecMin > -1 {
-		add(fmt.Sprintf("Sec ≥ %.1f", f.SecMin), false, map[string]string{"sec_min": ""})
+		add(fmt.Sprintf("Sec ≥ %.1f", f.SecMin), map[string]string{"sec_min": ""})
 	}
 	// Blueprint drawer.
 	if f.BPMode == "bpo" {
-		add("Blueprints: Originals", false, map[string]string{"bp": ""})
+		add("Blueprints: Originals", map[string]string{"bp": ""})
 		view.BPCount++
 	} else if f.BPMode == "bpc" {
-		add("Blueprints: Copies", false, map[string]string{"bp": ""})
+		add("Blueprints: Copies", map[string]string{"bp": ""})
 		view.BPCount++
 	}
 	if f.MEMin >= 0 {
-		add(fmt.Sprintf("Min ME: %d", f.MEMin), false, map[string]string{"me_min": ""})
+		add(fmt.Sprintf("Min ME: %d", f.MEMin), map[string]string{"me_min": ""})
 		view.BPCount++
 	}
 	if f.TEMin >= 0 {
-		add(fmt.Sprintf("Min TE: %d", f.TEMin), false, map[string]string{"te_min": ""})
+		add(fmt.Sprintf("Min TE: %d", f.TEMin), map[string]string{"te_min": ""})
 		view.BPCount++
 	}
 	if f.RunsMin >= 0 {
-		add(fmt.Sprintf("Min runs: %d", f.RunsMin), false, map[string]string{"runs_min": ""})
+		add(fmt.Sprintf("Min runs: %d", f.RunsMin), map[string]string{"runs_min": ""})
 		view.BPCount++
 	}
 	// Abyssal drawer.
@@ -1299,46 +1291,46 @@ func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Va
 		if lbl == "" {
 			lbl = abyssalFamilyLabel(f.AbFamily)
 		}
-		add("Family: "+lbl, false, map[string]string{"family": "", "module_size": "", "source_q": ""})
+		add("Family: "+lbl, map[string]string{"family": "", "module_size": "", "source_q": ""})
 		view.AbCount++
 	}
 	if f.AbSize != "" {
-		add("Size: "+f.AbSize, false, map[string]string{"module_size": "", "source_q": ""})
+		add("Size: "+f.AbSize, map[string]string{"module_size": "", "source_q": ""})
 		view.AbCount++
 	}
 	if f.AbMetaGroup != "" {
-		add("Meta: "+abyssalMetaGroupLabel(f.AbMetaGroup), false, map[string]string{"meta_group": "", "source_q": ""})
+		add("Meta: "+abyssalMetaGroupLabel(f.AbMetaGroup), map[string]string{"meta_group": "", "source_q": ""})
 		view.AbCount++
 	}
 	if f.AbMetaLevel >= 0 {
-		add(fmt.Sprintf("Meta level: %d", f.AbMetaLevel), false, map[string]string{"meta_level": "", "source_q": ""})
+		add(fmt.Sprintf("Meta level: %d", f.AbMetaLevel), map[string]string{"meta_level": "", "source_q": ""})
 		view.AbCount++
 	}
 	if f.AbSourceQ != "" {
-		add(fmt.Sprintf("Source: %q", f.AbSourceQ), false, map[string]string{"source_q": ""})
+		add(fmt.Sprintf("Source: %q", f.AbSourceQ), map[string]string{"source_q": ""})
 		view.AbCount++
 	}
 	if raw := view.Echo["score_min"]; raw != "" {
-		add("Roll score ≥ "+raw, false, map[string]string{"score_min": ""})
+		add("Roll score ≥ "+raw, map[string]string{"score_min": ""})
 		view.AbCount++
 	}
 	if f.AbQuality == "75" {
-		add("One roll at least: Solid (75+)", false, map[string]string{"quality": ""})
+		add("One roll at least: Solid (75+)", map[string]string{"quality": ""})
 		view.AbCount++
 	} else if f.AbQuality == "90" {
-		add("One roll at least: God Roll (90+)", false, map[string]string{"quality": ""})
+		add("One roll at least: God Roll (90+)", map[string]string{"quality": ""})
 		view.AbCount++
 	}
 	if f.AbEstMin >= 0 {
-		add("Estimate ≥ "+formatShortISK(f.AbEstMin), false, map[string]string{"est_min": ""})
+		add("Estimate ≥ "+formatShortISK(f.AbEstMin), map[string]string{"est_min": ""})
 		view.AbCount++
 	}
 	if f.AbEstMax >= 0 {
-		add("Estimate ≤ "+formatShortISK(f.AbEstMax), false, map[string]string{"est_max": ""})
+		add("Estimate ≤ "+formatShortISK(f.AbEstMax), map[string]string{"est_max": ""})
 		view.AbCount++
 	}
 	if raw := view.Echo["pos_min"]; raw != "" {
-		add("Roll position ≥ "+raw+"%", false, map[string]string{"pos_min": ""})
+		add("Roll position ≥ "+raw+"%", map[string]string{"pos_min": ""})
 		view.AbCount++
 	}
 	if f.AbAttrKey != "" {
@@ -1348,7 +1340,7 @@ func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Va
 				name = ao.Name
 			}
 		}
-		add(fmt.Sprintf("Roll: %s ≥ %s%%", name, view.Echo["attr_min"]), false, map[string]string{"attr": "", "attr_min": ""})
+		add(fmt.Sprintf("Roll: %s ≥ %s%%", name, view.Echo["attr_min"]), map[string]string{"attr": "", "attr_min": ""})
 		view.AbCount++
 	}
 	// Roll slider bands: one chip per banded attribute,
@@ -1383,37 +1375,37 @@ func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Va
 				label = fmt.Sprintf("Roll: %s ≤ %d%%", name, int(math.Round(mx*100)))
 			}
 			key := strconv.FormatInt(id, 10)
-			add(label, false, map[string]string{"rollmin_" + key: "", "rollmax_" + key: ""})
+			add(label, map[string]string{"rollmin_" + key: "", "rollmax_" + key: ""})
 			view.AbCount++
 		}
 	}
 	// Courier drawer.
 	if f.PlaceEndQ != "" {
-		add(fmt.Sprintf("Deliver to: %q", f.PlaceEndQ), false, map[string]string{"place_end": ""})
+		add(fmt.Sprintf("Deliver to: %q", f.PlaceEndQ), map[string]string{"place_end": ""})
 		view.CourierCount++
 	}
 	if f.RewardMin >= 0 {
-		add("Reward ≥ "+formatShortISK(f.RewardMin), false, map[string]string{"reward_min": ""})
+		add("Reward ≥ "+formatShortISK(f.RewardMin), map[string]string{"reward_min": ""})
 		view.CourierCount++
 	}
 	if f.RewardMax >= 0 {
-		add("Reward ≤ "+formatShortISK(f.RewardMax), false, map[string]string{"reward_max": ""})
+		add("Reward ≤ "+formatShortISK(f.RewardMax), map[string]string{"reward_max": ""})
 		view.CourierCount++
 	}
 	if f.CollatMax >= 0 {
-		add("Collateral ≤ "+formatShortISK(f.CollatMax), false, map[string]string{"collateral_max": ""})
+		add("Collateral ≤ "+formatShortISK(f.CollatMax), map[string]string{"collateral_max": ""})
 		view.CourierCount++
 	}
 	if f.VolumeMin >= 0 {
-		add("Volume ≥ "+view.Echo["volume_min"]+" m³", false, map[string]string{"volume_min": ""})
+		add("Volume ≥ "+view.Echo["volume_min"]+" m³", map[string]string{"volume_min": ""})
 		view.CourierCount++
 	}
 	if f.VolumeMax >= 0 {
-		add("Volume ≤ "+view.Echo["volume_max"]+" m³", false, map[string]string{"volume_max": ""})
+		add("Volume ≤ "+view.Echo["volume_max"]+" m³", map[string]string{"volume_max": ""})
 		view.CourierCount++
 	}
 	if f.DaysMax >= 0 {
-		add(fmt.Sprintf("Days ≤ %d", f.DaysMax), false, map[string]string{"days_max": ""})
+		add(fmt.Sprintf("Days ≤ %d", f.DaysMax), map[string]string{"days_max": ""})
 		view.CourierCount++
 	}
 	if f.Sort != "newest" {
@@ -1423,7 +1415,7 @@ func (app *mod) buildSearchFurniture(view *searchView, f searchFilters, q url.Va
 				label = s.Label
 			}
 		}
-		add("Sort: "+label, false, map[string]string{"sort": ""})
+		add("Sort: "+label, map[string]string{"sort": ""})
 	}
 
 	// Drawer the page opens with: an explicit spec parameter
@@ -2717,8 +2709,8 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 	}
 	pubStructs, pubKnown := app.publicStructureSet(ctx, c.StartLocationID, endLoc)
 	v.LocationIsStructure, v.LocationNotPublic = structureNotice(c.StartLocationID, endLoc, c.Type == "courier", pubStructs, pubKnown)
-	v.IssuedNote = c.DateIssued.Format("Jan 2, 2006, 3:04 PM") + " (" + app.deps.AgeText(c.DateIssued) + ")"
-	v.ExpiresNote = c.DateExpired.Format("Jan 2, 2006, 3:04 PM") + " (" + countdownText(c.DateExpired, now) + " left)"
+	v.IssuedNote = humanize.Moment(c.DateIssued) + " (" + app.deps.AgeText(c.DateIssued) + ")"
+	v.ExpiresNote = humanize.Moment(c.DateExpired) + " (" + countdownText(c.DateExpired, now) + " left)"
 	v.LastSeenNote = "Last seen by our sweep " + app.deps.AgeText(c.LastSeen)
 
 	// Issuer block: the issuing character, and the
@@ -2883,7 +2875,7 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 	}
 	v.HasWanted = len(v.Wanted) > 0
 	if c.PricedAt.Valid {
-		v.AppraisedNote = "Appraised " + c.PricedAt.Time.Format("Jan 2, 3:04 PM")
+		v.AppraisedNote = "Appraised " + humanize.Moment(c.PricedAt.Time)
 		v.TierMix = tierMixLabel(c.TierMix)
 		if c.TotalLines > 0 {
 			v.OfferedValue = esi.FormatISK(c.OfferedValue)
@@ -2957,7 +2949,7 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 		for _, b := range bids {
 			v.Bids = append(v.Bids, bidRow{
 				Amount: esi.FormatISK(b.Amount),
-				When:   b.DateBid.Format("Jan 2, 3:04 PM") + " (" + app.deps.AgeText(b.DateBid) + ")",
+				When:   humanize.Moment(b.DateBid) + " (" + app.deps.AgeText(b.DateBid) + ")",
 			})
 		}
 		if len(bids) > 0 {

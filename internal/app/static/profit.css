@@ -6,5 +6,4 @@
    page). This sheet holds the page-level spacing only. */
 
 .pf-chiprows { align-items: flex-start; }
-.pf-chiprows .mt-modes { justify-content: flex-start; }
 .pf-tiles .kpi-spark { margin-top: auto; }

@@ -234,7 +234,7 @@
 .map-tip-head strong { color: var(--text-bright); }
 .map-tip-region { color: var(--muted-2); }
 .map-tip-value { color: var(--text); font-variant-numeric: tabular-nums; }
-.map-tip-value.big { color: var(--success); }
+.map-tip-value.big { color: var(--text-bright); }
 .map-tip-row { display: flex; justify-content: space-between; gap: 0.9rem; margin-top: 0.15rem !important; }
 .map-tip-row span:first-child { color: var(--muted-2); white-space: nowrap; }
 .map-tip-row span:last-child { color: var(--text); text-align: right; }
@@ -997,7 +997,7 @@
    latest kills, each a link to the killboard. */
 .map-card-camp, .map-card-battles, .map-card-kills { margin: 0.55rem 0 0; font-size: var(--fs-xs); }
 .map-card-camp[hidden], .map-card-battles[hidden], .map-card-kills[hidden] { display: none; }
-.map-card-camp { padding: 0.45rem 0.55rem; border: 1px solid var(--danger); border-radius: var(--r-sm); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.map-card-camp { padding: 0.45rem 0.55rem; border: 1px solid var(--bad); border-radius: var(--r-sm); background: color-mix(in srgb, var(--bad) 10%, transparent); }
 .map-card-camp p { margin: 0 0 0.2rem; }
 .map-card-camp-ships:empty { display: none; }
 .map-card-kill-list { margin: 0; padding: 0; list-style: none; }
@@ -1166,13 +1166,13 @@
 .map-kill-ship { border-radius: var(--r-sm); flex: none; }
 .map-kill-title { display: block; color: var(--text-bright); font-size: var(--fs-sm); font-weight: 600; }
 .map-kill-value { font-variant-numeric: tabular-nums; color: var(--text); }
-.map-kill-value.big { color: var(--success); }
+.map-kill-value.big { color: var(--text-bright); }
 .map-kill-row { display: flex; justify-content: space-between; gap: 0.9rem; margin-top: 0.2rem !important; }
 .map-kill-k { color: var(--muted-2); white-space: nowrap; font-family: var(--font-display); font-weight: var(--fw-display); text-transform: uppercase; font-size: var(--fs-2xs); letter-spacing: 0.04em; }
 .map-kill-v { color: var(--text); text-align: right; min-width: 0; overflow-wrap: anywhere; }
 .map-kill-tags { display: flex; gap: 0.3rem; margin-top: 0.35rem !important; }
 .map-kill-tags span { padding: 0 0.35rem; border: 1px solid currentColor; border-radius: var(--r-xs); font-size: var(--fs-2xs); line-height: 1.35; color: var(--accent); }
-.map-kill-tags .warn { color: var(--danger); }
+.map-kill-tags .warn { color: var(--bad); }
 .map-kill-tags .dim { color: var(--muted); }
 .map-kill-links { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem !important; }
 .map-feed-latest { list-style: none; margin: 0.35rem 0 0; padding: 0; pointer-events: auto; }

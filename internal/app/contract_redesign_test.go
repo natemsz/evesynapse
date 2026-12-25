@@ -166,10 +166,10 @@ func TestContractSearchStructure(t *testing.T) {
 	// section.
 	_, body := getAnon(t, app, "/contracts/search/?deals=1&spec=couriers")
 	mustContain(t, "search structure", body,
-		`<div class="seg cs-types"`,
+		`<div class="l-seg cs-types"`,
 		`<label class="box cs-deals"`,
 		`<div class="cs-specbox"`,
-		`<section class="cs-results"`,
+		`<section class="l-pane l-pane--main cs-results"`,
 		`class="cs-region-search"`)
 	// Every filter field survives the restructure.
 	for _, name := range []string{
@@ -188,7 +188,7 @@ func TestContractSearchStructure(t *testing.T) {
 	// The quick hunts, each chip carrying its glyph (the
 	// flame shown here).
 	mustContain(t, "quick hunts", body,
-		`<nav class="cs-hunts"`,
+		`<nav class="fchips cs-hunts"`,
 		`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c1 4-3 5-3 8`)
 	// The open spec tab carries its icon, and the result
 	// rows render inside the results section.
@@ -205,7 +205,7 @@ func TestContractSearchStructure(t *testing.T) {
 		`<th class="n"><a class="cs-sorthead" href="/contracts/search/?sort=price_desc" aria-label="Sort by price or reward">Price / Reward <span class="cs-sortchev" aria-hidden="true">↕</span></a></th>`,
 		`<th class="n">Cost to buy</th>`,
 		`<th class="n"><a class="cs-sorthead" href="/contracts/search/?sort=margin_desc" aria-label="Sort by spread">Spread <span class="cs-sortchev" aria-hidden="true">↕</span></a></th>`, `<th>Location</th>`)
-	i, j := strings.Index(body, `class="cs-results"`), strings.Index(body, `class="cs-table"`)
+	i, j := strings.Index(body, `l-pane--main cs-results"`), strings.Index(body, `class="cs-table"`)
 	if i < 0 || j < 0 || i > j {
 		t.Error("the results table should render inside the results section")
 	}

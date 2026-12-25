@@ -20,6 +20,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -164,7 +165,7 @@ func (app *page) buildLeaderboardViewFresh(ctx context.Context, q url.Values) *l
 	if err != nil {
 		logging.Errorf("leaderboard: stamp for region %d: %v", view.RegionID, err)
 	} else if at, ok := stamp.(time.Time); ok {
-		view.AsOf = "Figures last gathered " + at.UTC().Format("Jan 2, 3:04 PM")
+		view.AsOf = "Figures last gathered " + humanize.Moment(at)
 	}
 	view.HasData = true
 	var top float64

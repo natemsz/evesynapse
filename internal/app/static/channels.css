@@ -31,7 +31,7 @@
 .ch-form .field, .ch-form .field input, .ch-form .field select, .ch-form .field textarea { width: 100%; max-width: none; margin: 0; }
 .ch-form > .btn { align-self: flex-start; }
 .ch-form > label { flex: none !important; }
-.ch-danger { border-color: color-mix(in srgb, var(--danger) 40%, var(--hairline)); }
+.ch-danger { border-color: color-mix(in srgb, var(--bad) 40%, var(--hairline)); }
 .ch-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--space-3); }
 
 /* Channel rows. */
@@ -105,7 +105,7 @@
 .ch-rep-tags { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.25rem; }
 .ch-tag { display: inline-block; padding: 0.05rem 0.45rem; border: 1px solid var(--box-edge); border-radius: var(--r-xs); font-size: var(--fs-xs); color: var(--text); text-decoration: none; }
 a.ch-tag:hover { border-color: var(--accent); }
-.ch-tag.friendly { border-color: var(--success); color: var(--muted); }
+.ch-tag.friendly { border-color: var(--good); color: var(--muted); }
 .ch-tag.ship { color: var(--muted); }
 .ch-tag.place { color: var(--muted); border-style: dashed; }
 /* The standing-split bar under a report's sentence: the same
@@ -116,15 +116,15 @@ a.ch-tag:hover { border-color: var(--accent); }
  * attributes out of the markup). */
 .ch-strip { display: flex; height: 0.65rem; border-radius: var(--r-xs); overflow: hidden; background: var(--row-alt); margin-top: 0.35rem; max-width: 34rem; }
 .ch-seg { display: block; min-width: 2px; flex: none; }
-.ch-seg.hostile { background: var(--v-bad, #e0301c); }
-.ch-seg.friendly { background: var(--v-good, #ffb84d); }
+.ch-seg.hostile { background: var(--bad); }
+.ch-seg.friendly { background: var(--good); }
 .ch-seg.neutral { background: #7d8ca3; }
 .ch-seg.unclassified { background: #57493a; }
 .ch-strip-legend { display: flex; flex-wrap: wrap; gap: 0.15rem 0.8rem; margin-top: 0.25rem; font-size: var(--fs-xs); color: var(--muted); }
 .ch-strip-legend strong { color: var(--text); }
 .ch-dot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 2px; margin-right: 0.25rem; }
-.ch-dot.hostile { background: var(--v-bad, #e0301c); }
-.ch-dot.friendly { background: var(--v-good, #ffb84d); }
+.ch-dot.hostile { background: var(--bad); }
+.ch-dot.friendly { background: var(--good); }
 .ch-dot.neutral { background: #7d8ca3; }
 .ch-dot.unclassified { background: #57493a; }
 /* A report's doors: where its system leads next. */

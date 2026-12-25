@@ -245,7 +245,7 @@ func (p *page) buildView(ctx context.Context, q map[string][]string) *View {
 	inputs, asOf := p.readInputs(ctx, regionID, userID, v)
 	v.HasData = len(inputs) > 0 || v.Preset == "watch"
 	if !asOf.IsZero() {
-		v.AsOf = "Figures as of " + asOf.UTC().Format("Jan 2, 15:04") + " UTC"
+		v.AsOf = "Figures as of " + humanize.Moment(asOf)
 	}
 
 	needle := strings.ToLower(v.Query)

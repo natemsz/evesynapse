@@ -19,13 +19,13 @@
 </div>
 
 {{if .Result}}
-<div class="seg ap-switch" role="tablist" aria-label="Appraisal views" data-ap-switch hidden>
+<div class="l-seg ap-switch" role="tablist" aria-label="Appraisal views" data-ap-switch hidden>
   <button type="button" role="tab" data-ap-view-btn="input" aria-selected="false">1. Paste Input</button>
   <button type="button" role="tab" data-ap-view-btn="result" aria-selected="true">2. Valuation</button>
 </div>
 {{end}}
 <div class="ap-bench{{if and (not .Result) (not .Reprocess)}} solo{{end}}"{{if .Result}} data-ap-view="result"{{end}}>
-<section class="l-panel l-focus ap-form">
+<section class="l-panel ap-form">
   <form method="post" action="/market/appraise/">
     <div class="ap-chips" data-narrow="swipe" aria-hidden="true">
       <span class="ap-chip">Cargo / Assets</span>
@@ -191,7 +191,7 @@ Pyerite 250000</pre>
 {{with $rp := .Reprocess}}
 <section class="l-panel ap-result ap-reprocess">
   <div class="ap-reshead">
-    <div class="seg ap-vtabs">
+    <div class="l-seg ap-vtabs">
       <a href="{{$rp.BackURL}}">Itemized appraisal</a>
       <span class="on">Reprocessing view</span>
       <a href="{{$rp.BackURL}}">Multi-sell export</a>
@@ -233,7 +233,7 @@ Pyerite 250000</pre>
 {{else}}
 <section class="l-panel ap-result">
   <div class="ap-reshead">
-    <div class="seg ap-vtabs" role="tablist" aria-label="Result views" data-tabs hidden>
+    <div class="l-seg ap-vtabs" role="tablist" aria-label="Result views" data-tabs hidden>
       <button type="button" role="tab" id="ap-tab-items" aria-controls="ap-panel-items" aria-selected="true">Itemized appraisal ({{len $r.Lines}})</button>
       {{if $r.ShareURL}}<a href="{{$r.ShareURL}}reprocess">Reprocessing view</a>{{end}}
       <button type="button" role="tab" id="ap-tab-multisell" aria-controls="ap-panel-multisell" aria-selected="false">Multi-sell export</button>

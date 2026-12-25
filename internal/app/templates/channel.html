@@ -54,7 +54,7 @@
   <ol class="ch-feed" data-ch-feed="/intel/channels/{{.ID}}/feed.json" data-ch-after="{{.LastID}}" data-ch-id="{{.ID}}">
     {{range .Reports}}{{template "ch-report" .}}{{else}}<li class="ch-empty ch-hint" data-ch-empty>No reports yet.</li>{{end}}
   </ol>
-  {{if .Older}}<p class="ch-p"><a href="{{.Older}}">Older reports</a></p>{{end}}
+  {{if .Older}}<nav class="l-pager" aria-label="More reports"><a class="btn btn-quiet sm l-pager-btn" href="{{.Older}}">Older reports</a></nav>{{end}}
 </section>
 
 {{/* Known hostiles (pilot_intel.go): added from a pilot's page,

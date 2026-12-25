@@ -11,12 +11,13 @@
  *   damage out      --gold        the pilot's own fire (accent and
  *                                 danger sit too close to tell the
  *                                 two damage lines apart)
- *   damage in       --danger      what hit the pilot
- *   repairs         --kept        repairs either way
+ *   damage in       --bad         what hit the pilot
+ *   repairs         --good        repairs either way
  *   energy warfare  --bt-cap      a cool slate from --recycled, the one
  *                                 cold tone on a warm page: capacitor
  *                                 drained is a different kind of harm
- *   kills           --success     losses wear --danger, as badges do
+ *   kills           --gold        what the pilot's own fire did; losses
+ *                                 wear --bad
  *   tackle          --text-bright hollow: an attempt, not damage
  */
 
@@ -26,11 +27,11 @@
 .bt,
 #spark-layer.bt-card {
   --bt-out: var(--gold);
-  --bt-in: var(--danger);
-  --bt-rep: var(--kept);
+  --bt-in: var(--bad);
+  --bt-rep: var(--good);
   --bt-cap: color-mix(in srgb, var(--recycled) 55%, var(--text));
-  --bt-kill: var(--success);
-  --bt-loss: var(--danger);
+  --bt-kill: var(--gold);
+  --bt-loss: var(--bad);
   --bt-tackle: var(--text-bright);
   --bt-gut: 5.75rem;
 }
@@ -54,19 +55,12 @@
 .bt-stat-neg { --l-stat-color: var(--bt-in); }
 .bt-stat-rep { --l-stat-color: var(--bt-rep); }
 .bt-stat-cap { --l-stat-color: var(--bt-cap); }
-.bt-stat-pos { --l-stat-color: var(--bt-kill); }
+.bt-stat-pos { --l-stat-color: var(--good); }
 
 /* --- Result pill (index rows, report head) --- */
-.bt-result {
-  display: inline-block;
-  padding: 0.05rem 0.5rem;
-  border: 1px solid currentColor;
-  border-radius: var(--r-xs);
-  text-decoration: none;
-  vertical-align: 0.08em;
-}
+.bt-result { display: inline-block; text-decoration: none; vertical-align: 0.08em; }
 .bt-result:hover { text-decoration: none; background: color-mix(in srgb, currentColor 12%, transparent); }
-.bt-result-kill { color: var(--bt-kill); }
+.bt-result-kill { color: var(--good); }
 .bt-result-loss { color: var(--bt-loss); }
 .bt-result-nokill { color: var(--muted-2); }
 
@@ -154,8 +148,8 @@
 .bt-q { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem var(--space-2); }
 .bt-q-name { color: var(--text-bright); overflow-wrap: anywhere; }
 .bt-q-state { color: var(--muted-2); }
-.bt-q-wait .bt-q-state { color: var(--gold); }
-.bt-q-fail .bt-q-state { color: var(--danger); }
+.bt-q-wait .bt-q-state { color: var(--warn); }
+.bt-q-fail .bt-q-state { color: var(--bad); }
 .bt-q time { margin-left: auto; }
 
 /* Lines: the chart, the moment's sparkline and the list's trend
@@ -171,7 +165,7 @@
 
 /* --- The strip: chart, lanes and the time axis on one grid --- */
 .bt-strip-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); }
-.bt-strip-head .bt-h { margin: 0; }
+.bt-strip-head > h2 { margin: 0; }
 .bt-key,
 .bt-qkey { display: flex; flex-wrap: wrap; gap: 0.3rem var(--space-3); margin: 0; padding: 0; list-style: none; color: var(--muted-2); font-size: var(--fs-xs); }
 .bt-key li::before { content: ""; display: inline-block; width: 0.9rem; height: 2px; margin-right: 0.4rem; vertical-align: middle; background: currentColor; }
@@ -243,13 +237,7 @@
 .bt-moment { scroll-margin-top: calc(var(--l-top, var(--sticky-top)) + var(--space-3)); transition: opacity 0.15s ease; }
 .bt-moment[aria-busy="true"] { opacity: 0.55; }
 .bt-mhead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.bt-chip {
-  padding: 0.1rem 0.55rem;
-  border: 1px solid var(--bt-c, var(--muted-2));
-  border-radius: var(--r-sm);
-  color: var(--bt-c, var(--muted-2));
-  background: color-mix(in srgb, var(--bt-c, var(--muted-2)) 12%, transparent);
-}
+.bt-chip { color: var(--bt-c, var(--muted-2)); }
 .bt-chip-kill { --bt-c: var(--bt-kill); }
 .bt-chip-loss { --bt-c: var(--bt-loss); }
 .bt-chip-tackle { --bt-c: var(--bt-tackle); }
@@ -343,7 +331,7 @@
 
 /* --- Application: hit quality, worst to best, cold to hot --- */
 .bt-app,
-#spark-layer.bt-card { --q-miss: color-mix(in srgb, var(--muted) 45%, transparent); --q-graze: color-mix(in srgb, var(--bt-cap) 80%, transparent); --q-glance: var(--recycled); --q-hit: color-mix(in srgb, var(--success) 55%, var(--muted)); --q-pen: var(--success); --q-smash: var(--gold); --q-wreck: var(--text-bright); }
+#spark-layer.bt-card { --q-miss: color-mix(in srgb, var(--muted) 45%, transparent); --q-graze: color-mix(in srgb, var(--bt-cap) 80%, transparent); --q-glance: var(--recycled); --q-hit: color-mix(in srgb, var(--good) 55%, var(--muted)); --q-pen: var(--good); --q-smash: var(--gold); --q-wreck: var(--text-bright); }
 .bt-q-h { width: 28%; }
 .bt-qbar { display: block; width: 100%; min-width: 6rem; height: 0.55rem; border-radius: 999px; overflow: hidden; }
 .bt-qbar .q-miss,

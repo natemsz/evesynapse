@@ -410,14 +410,14 @@
     var selected = regionBoxes.filter(function (b) { return b.checked; });
     if (!selected.length) {
       var all = document.createElement("span");
-      all.className = "cs-chips-all";
+      all.className = "l-dim";
       all.textContent = "All regions";
       chipsBox.appendChild(all);
       return;
     }
     selected.forEach(function (b) {
       var chip = document.createElement("span");
-      chip.className = "cs-chip";
+      chip.className = "fchip on";
       chip.textContent = b.getAttribute("data-region-name") + " ";
       var x = document.createElement("button");
       x.type = "button";

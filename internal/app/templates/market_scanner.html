@@ -14,7 +14,7 @@
   {{if $s.Rows}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">Export CSV</a></div>{{end}}
 </div>
 
-<form method="get" action="/market/scanner/" class="l-panel l-focus l-filterbar mk-filters l-root" data-auto-submit>
+<form method="get" action="/market/scanner/" class="l-panel l-filterbar mk-filters l-root" data-auto-submit>
   <div class="region-pick"><span class="field-label">Region</span>{{template "regionselector" $s.Picker}}</div>
   <input type="hidden" name="region" value="{{$s.RegionID}}">
   {{template "filter-toggle" "scanner-filters"}}

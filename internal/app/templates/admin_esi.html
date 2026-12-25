@@ -10,9 +10,9 @@
 
 <section class="l-panel spanall">
 <h2>ESI right now</h2>
-<div class="an-kpis">
-<div class="an-kpi"><div class="k-l">Successful ESI calls · last 5 minutes</div><div class="k-v">{{.NowOK}}</div><div class="k-s">{{.NowOKDelta}} on the previous 5 minutes</div></div>
-<div class="an-kpi"><div class="k-l">Failed ESI calls · last 5 minutes</div><div class="k-v">{{.NowErr}}</div><div class="k-s">{{.NowErrDelta}} on the previous 5 minutes</div></div>
+<div class="l-tiles">
+<div class="l-stat"><span class="l-stat-label">Successful ESI calls · last 5 minutes</span><span class="l-stat-value">{{.NowOK}}</span><span class="l-stat-sub">{{.NowOKDelta}} on the previous 5 minutes</span></div>
+<div class="l-stat"><span class="l-stat-label">Failed ESI calls · last 5 minutes</span><span class="l-stat-value">{{.NowErr}}</span><span class="l-stat-sub">{{.NowErrDelta}} on the previous 5 minutes</span></div>
 </div>
 {{if .NowChart}}{{.NowChart}}
 {{else}}<p class="an-note prose">{{.NowNote}}</p>{{end}}
@@ -20,8 +20,8 @@
 
 <section class="l-panel spanall">
 <h2>Worker backlogs</h2>
-{{if .Backlogs}}<div class="an-kpis">
-{{range .Backlogs}}<div class="an-kpi"><div class="k-l">{{.Name}}</div><div class="k-v">{{.Depth}}</div><div class="k-s">{{.Delta}}</div>{{if .Spark}}{{.Spark}}{{end}}</div>
+{{if .Backlogs}}<div class="l-tiles l-tiles--fit">
+{{range .Backlogs}}<div class="l-stat"><span class="l-stat-label">{{.Name}}</span><span class="l-stat-value">{{.Depth}}</span><span class="l-stat-sub">{{.Delta}}</span>{{if .Spark}}{{.Spark}}{{end}}</div>
 {{end}}</div>
 <p class="an-note prose">Depths at the end of each worker cycle; each sparkline is the last 30 cycles.</p>
 {{else}}<p class="an-note prose">{{.BacklogNote}}</p>{{end}}
@@ -53,8 +53,8 @@
 
 <section class="l-panel spanall">
 <h2>ESI calls · {{.Word}}</h2>
-{{if .ESIBars}}<div class="an-kpis an-families">
-{{range .ESIBars}}<div class="an-kpi"><div class="k-l">{{.Name}}</div><div class="k-s an-mono">{{.Value}}</div>{{.Bar}}</div>
+{{if .ESIBars}}<div class="l-tiles l-tiles--fit an-families">
+{{range .ESIBars}}<div class="l-stat"><span class="l-stat-label">{{.Name}}</span><span class="l-stat-sub an-mono">{{.Value}}</span>{{.Bar}}</div>
 {{end}}</div>
 {{end}}<p class="an-note prose">{{.ESINote}}</p>
 </section>

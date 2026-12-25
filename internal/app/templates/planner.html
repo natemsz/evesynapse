@@ -50,7 +50,7 @@
   <div class="l-stat"><span class="l-stat-label">Elapsed time</span><span class="l-stat-value">—</span></div>
 </div>
 <section class="l-panel bpl-work bpl-empty">
-  <div class="plan-tabs" role="tablist" aria-label="Plan views">
+  <div class="l-tabbar" role="tablist" aria-label="Plan views">
     <button type="button" role="tab" aria-selected="true" data-active="1">Build tree</button>
     <button type="button" role="tab" aria-selected="false">Timeline</button>
     <button type="button" role="tab" aria-selected="false">Buy list</button>
@@ -67,7 +67,7 @@
   <p class="bpl-facline"><small id="plan-badges">Market {{.MarketName}} · Build system {{.SystemName}}{{if .SavedStructure}} · {{.SavedStructure}}{{end}}{{if .FacilityNote}} · Building in {{.FacilityNote}}{{end}} · Index {{.IndexLine}}{{if .FeeTerms}} · {{.FeeTerms}}{{end}} · {{.SlotsLine}} · {{.TimeFactorNote}}{{if .OwnerNote}} · {{.OwnerNote}}{{end}}{{if .Reactions.On}}<br>{{.Reactions.Note}}{{end}}</small><span id="plan-serverflag" hidden><small> · updating totals</small></span></p>
 </div>
 {{end}}
-<section class="l-panel l-focus plan-head">
+<section class="l-panel plan-head">
 <div class="plan-headrow">
   <div class="plan-head-id">
     <h2 class="plan-title">{{.ProductName}}</h2>
@@ -154,7 +154,7 @@
   <div class="l-stat"><span class="l-stat-label">Elapsed time</span><span class="l-stat-value" id="plan-elapsed">{{.HdrElapsed}}</span><span class="l-stat-sub" id="plan-elapsed-sub">{{.HdrElapsedSub}}</span></div>
 </div>
 <section class="l-panel bpl-work">
-  <div class="plan-tabs" role="tablist" aria-label="Plan views">
+  <div class="l-tabbar" role="tablist" aria-label="Plan views">
     <button type="button" role="tab" data-plan-tab="tree" aria-selected="true">Build tree</button>
     <button type="button" role="tab" data-plan-tab="time" aria-selected="false">Timeline</button>
     <button type="button" role="tab" data-plan-tab="buy" aria-selected="false">Buy list</button>

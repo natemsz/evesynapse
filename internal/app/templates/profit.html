@@ -13,8 +13,8 @@
   {{if not .Corp}}<div class="l-head-act"><button type="button" class="viz-gear" data-open-counted-modal aria-haspopup="dialog" aria-label="How profit is counted" title="How profit is counted"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button></div>{{end}}
 </div>
 <div class="pf-chiprows">
-<nav class="mt-modes" aria-label="Span">{{range .Spans}}<a href="{{.Href}}"{{if .Active}} class="active" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
-{{if .Grains}}<nav class="mt-modes pf-modes-grain" aria-label="Breakdown">{{range .Grains}}<a href="{{.Href}}"{{if .Active}} class="active" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
+<nav class="l-seg" aria-label="Span">{{range .Spans}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+{{if .Grains}}<nav class="l-seg" aria-label="Breakdown">{{range .Grains}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
 </div>
 
 {{if not .Corp}}
@@ -54,9 +54,9 @@
   <div class="viz-head">
     {{if .Legend}}<div class="chart-legend">{{range .Legend}}<span class="legend-item"><span class="legend-swatch pf-sw {{.Class}}" aria-hidden="true"></span>{{.Label}}{{if .Value}} <small class="mt-reqs">{{.Value}}</small>{{end}}</span>{{end}}</div>{{else}}<span></span>{{end}}
     <div class="pf-hero-modes">
-      <nav class="mt-modes" aria-label="Split">{{range $.Profit.SplitLinks}}<a href="{{.Href}}"{{if .Active}} class="active" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
-      {{if not .Daily}}<nav class="mt-modes" aria-label="Scale">{{range $.Profit.ScaleLinks}}<a href="{{.Href}}"{{if .Active}} class="active" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
-      <nav class="mt-modes" aria-label="Trend">{{range $.Profit.TrendLinks}}<a href="{{.Href}}"{{if .Active}} class="active" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+      <nav class="l-seg" aria-label="Split">{{range $.Profit.SplitLinks}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+      {{if not .Daily}}<nav class="l-seg" aria-label="Scale">{{range $.Profit.ScaleLinks}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
+      <nav class="l-seg" aria-label="Trend">{{range $.Profit.TrendLinks}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
     </div>
   </div>
   <div class="pchart pf-plot" data-chart-scrub="true">
@@ -88,7 +88,7 @@
 <div class="pf-charts">
 {{if .Waterfall}}<div class="pf-cell">{{template "pfwaterfall" .Waterfall}}</div>{{end}}
 <div class="pf-cell">
-  <div class="pf-mode-row"><nav class="mt-modes" aria-label="Trading panel mode">{{range $.Profit.EffLinks}}<a href="{{.Href}}"{{if .Active}} class="active" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav></div>
+  <div class="pf-mode-row"><nav class="l-seg" aria-label="Trading panel mode">{{range $.Profit.EffLinks}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav></div>
   {{if .Efficiency}}{{template "pfchart" .Efficiency}}{{else}}<figure class="pf-chart"><figcaption><strong>Trading efficiency</strong></figcaption><p><small>No trading in this span.</small></p></figure>{{end}}
 </div>
 </div>
@@ -117,7 +117,7 @@
 </table>
 </div>
 {{with .Turnover}}<div class="pf-card">
-  <div class="viz-head"><h4>Turnover vs profit<span class="info-tip" tabindex="0"><span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">The wide track is all the ISK an activity moved. The bright bar is the part it kept.</span></span></h4><nav class="mt-modes" aria-label="Turnover readout">{{range $.Profit.BulLinks}}<a href="{{.Href}}"{{if .Active}} class="active" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav></div>
+  <div class="viz-head"><h4>Turnover vs profit<span class="info-tip" tabindex="0"><span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">The wide track is all the ISK an activity moved. The bright bar is the part it kept.</span></span></h4><nav class="l-seg" aria-label="Turnover readout">{{range $.Profit.BulLinks}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav></div>
   <div class="pf-bullets">
   {{range .}}<div class="pf-bullet"><span class="pf-bullet-name">{{.Label}}</span><svg viewBox="0 0 {{.W}} {{.H}}" preserveAspectRatio="none" aria-hidden="true"><rect class="bullet-track" x="0" y="0" width="{{.TrackW}}" height="{{.H}}"/><rect class="{{.NetClass}}" x="0" y="0" width="{{printf "%.1f" .NetW}}" height="{{.H}}"/></svg><span class="pf-bullet-val">{{.Readout}}<br><small class="mt-reqs">moved {{.Moved}}</small></span></div>{{end}}
   </div>
@@ -197,7 +197,7 @@
 {{if not .Corp}}
 <section class="l-panel foldable">
 <h3>Industry by blueprint<span class="info-tip" tabindex="0"><span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">All three figures cover the same runs. Realized is what sold units brought, less their sales tax and their share of the job: the materials as they came out of your stock (any you did not buy here at their install-day price) and the job cost. At the time prices the inputs on the day each job was installed and the output on the day it delivered, less the job cost paid. At today's prices reruns the same recipe in {{.IndustryRegion}} at {{if .IndustrySideBuy}}buy{{else}}sell{{end}} prices, less your usual sales tax{{if not .IndustrySideBuy}} and broker fees{{end}}, with the job cost scaled by how the inputs' value moved; it is what the recipe is worth now, not a profit you made. ESI does not report the materials a job used: they come from the recipe, the blueprint's ME and the structure bonus you set below.</span></span></h3>
-<nav class="mt-modes" aria-label="Industry jobs shown">{{range .IndustryLinks}}<a href="{{.Href}}"{{if .Active}} class="active" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+<nav class="l-seg" aria-label="Industry jobs shown">{{range .IndustryLinks}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
 {{if .Blueprints}}
 <div class="tw">
 <table>

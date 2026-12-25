@@ -28,7 +28,7 @@
 /* On a phone the tab names drop their qualifiers to stay one row. */
 @container page (max-width: 34rem) { .fo-long { display: none; } }
 .fo-cnt { display: inline-block; min-width: 1.4em; margin-left: 0.35rem; padding: 0 0.35em; border-radius: var(--r-xs); background: var(--hairline); color: var(--text); font-family: var(--font-num); font-size: var(--fs-2xs); text-align: center; }
-.fo-cnt.bad { background: color-mix(in srgb, var(--danger) 30%, transparent); color: var(--text-bright); }
+.fo-cnt.bad { background: color-mix(in srgb, var(--bad) 30%, transparent); color: var(--text-bright); }
 .fo-h { margin: 0 0 var(--space-3); }
 .fo-tabs > [role="tabpanel"] + [role="tabpanel"] { margin-top: var(--space-5); }
 .fo-bar.tabs-on ~ [role="tabpanel"] + [role="tabpanel"] { margin-top: 0; }
@@ -55,17 +55,17 @@
 /* Tone pills: the order-health verdict, a history state, an outcome.
    bad = beaten here, warn = beaten elsewhere, good = best price or
    filled; untoned reads quiet. */
-.fo-pill { display: inline-block; max-width: 18rem; padding: 0.1rem 0.5rem; border: 1px solid var(--hairline); border-radius: var(--r-sm); color: var(--muted); line-height: 1.35; }
-.fo-pill.bad { border-color: color-mix(in srgb, var(--danger) 55%, transparent); background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--text-bright); }
-.fo-pill.warn { border-color: color-mix(in srgb, var(--unverified) 55%, transparent); background: color-mix(in srgb, var(--unverified) 12%, transparent); color: var(--text-bright); }
-.fo-pill.good { border-color: color-mix(in srgb, var(--kept) 50%, transparent); background: color-mix(in srgb, var(--kept) 12%, transparent); color: var(--text-bright); }
+.fo-pill { display: inline-block; max-width: 18rem; color: var(--muted); }
+.fo-pill.bad { color: var(--bad); }
+.fo-pill.warn { color: var(--unverified); }
+.fo-pill.good { color: var(--good); }
 
 /* Competition: a dot and a word, warming from slate to danger. */
 .fo-heat { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--font-display); font-size: var(--fs-xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; color: var(--muted); }
 .fo-heat::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: currentColor; }
-.fo-heat.warm { color: var(--gold); }
+.fo-heat.warm { color: var(--warn); }
 .fo-heat.hot { color: var(--accent); }
-.fo-heat.very-hot { color: var(--danger); }
+.fo-heat.very-hot { color: var(--bad); }
 
 /* Left: the figure over a meter of what is still listed. */
 .fo-vol { display: block; min-width: 4rem; }
@@ -79,7 +79,7 @@
 
 /* Beaten: the gap and the competing price in the danger tone, the
    suggested price beside its copy button. */
-tbody tr.order-beaten { --row-edge: var(--danger); --row-edge-w: 3px; }
+tbody tr.order-beaten { --row-edge: var(--bad); --row-edge-w: 3px; }
 
 /* My Contracts. The contract column takes the row's width: its
    title, then what it holds, as an icon strip and one line of names,
@@ -101,17 +101,13 @@ tbody tr.order-beaten { --row-edge: var(--danger); --row-edge-w: 3px; }
 .ct-qty { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .ct-parties { min-width: 9rem; }
 .ct-val { color: var(--text-bright); font-weight: 600; }
-.ct-late { color: var(--danger); }
+.ct-late { color: var(--bad); }
 .ct-note { margin: var(--space-3) 0 0; color: var(--muted); }
 .ct-table .fo-pill, .ct-table td:is(:nth-child(2), :nth-child(5)) .fo-sub { white-space: nowrap; }
 .ct-what :is(.ct-route, .ct-strip, .fo-sub) { font-weight: 400; }
 
 /* Filter chips: the contract types, then whose contract it is. */
 .ct-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); }
-.ct-chips-gap { width: 1px; height: 1.4rem; margin: 0 var(--space-1); background: var(--hairline); }
-.ct-chip { display: inline-flex; align-items: center; min-height: 2rem; padding: 0 0.75rem; border: 1px solid var(--hairline); border-radius: var(--r-sm); color: var(--muted); text-decoration: none; }
-.ct-chip:hover { color: var(--text); background: var(--row-hover); text-decoration: none; }
-.ct-chip.on { border-color: var(--sel-edge); background: var(--sel-bg); color: var(--text-bright); }
 
 /* With a contract open beside the list, the parties and dates step
    out (the inspector shows them) so the rest stays a table. */
@@ -130,7 +126,7 @@ tbody tr.order-beaten { --row-edge: var(--danger); --row-edge-w: 3px; }
 .ct-items .ct-qty, .ct-items > li > .ct-qty { flex: none; }
 
 /* Info tone: a courier on its way. */
-.fo-pill.info { border-color: color-mix(in srgb, var(--fo-bid) 55%, transparent); background: color-mix(in srgb, var(--fo-bid) 12%, transparent); color: var(--text-bright); }
+.fo-pill.info { color: var(--fo-bid); }
 
 /* ---- My Orders: the beaten orders first, then the lists ---- */
 .fo-beat {

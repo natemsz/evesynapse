@@ -10,10 +10,10 @@
     <h2 class="l-pane-title">Contracts <small>{{len .Contracts.Rows}}</small></h2>
     <input type="search" class="ct-filter" placeholder="Search title, item, status or party" aria-label="Search the contracts" data-table-filter="contracts-table" data-row-class="ct-row">
   </div>
-  <nav class="ct-chips" aria-label="Show contracts">
-    {{range .Contracts.Kinds}}<a class="ct-chip{{if .On}} on{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}} <span class="fo-cnt">{{.Count}}</span></a>{{end}}
-    {{if .Contracts.Whose}}<span class="ct-chips-gap" aria-hidden="true"></span>{{range .Contracts.Whose}}<a class="ct-chip{{if .On}} on{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}} <span class="fo-cnt">{{.Count}}</span></a>{{end}}{{end}}
-  </nav>
+  <div class="ct-chips">
+    <nav class="l-seg" aria-label="Show contracts">{{range .Contracts.Kinds}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}} <span class="cnt">{{.Count}}</span></a>{{end}}</nav>
+    {{if .Contracts.Whose}}<nav class="l-seg" aria-label="Whose contracts">{{range .Contracts.Whose}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}} <span class="cnt">{{.Count}}</span></a>{{end}}</nav>{{end}}
+  </div>
   {{if .Contracts.Rows}}
   <div class="tw">
   <table id="contracts-table" class="ct-table">

@@ -1123,7 +1123,7 @@ func (app *planner) planMarket(ctx context.Context, q url.Values, ids []int64, p
 	}
 	note := "Inputs at " + marketName + " " + inLabel + "; output at " + outLabel
 	if !stamp.IsZero() {
-		note += " as of " + stamp.UTC().Format("2006-01-02 15:04")
+		note += " as of " + humanize.Moment(stamp)
 	}
 	note += "."
 	return prices, market, marketName, note

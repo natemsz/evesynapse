@@ -33,7 +33,7 @@
 </table>
 </div>
 {{else}}<p class="gn-muted">{{if .Filtered}}Nothing matches these filters.{{else}}No admin actions recorded yet.{{end}}</p>{{end}}
-{{if or .Newest .Older}}<p class="au-pages">{{if .Newest}}<a class="btn btn-quiet" href="{{.Newest}}">Newest</a>{{end}}{{if .Older}}<a class="btn btn-quiet" href="{{.Older}}">Older entries</a>{{end}}</p>{{end}}
+{{if or .Newest .Older}}<nav class="l-pager" aria-label="More entries">{{if .Newest}}<a class="btn btn-quiet sm l-pager-btn" href="{{.Newest}}">Newest</a>{{end}}{{if .Older}}<a class="btn btn-quiet sm l-pager-btn" href="{{.Older}}">Older entries</a>{{end}}</nav>{{end}}
 </section>
 {{end}}
 </div>

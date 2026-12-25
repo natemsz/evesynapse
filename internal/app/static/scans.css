@@ -1,27 +1,15 @@
 /* scans.css -- the scan tool on the layout framework: the paste box
  * (scans.html), a reading (scan.html) and a comparison
- * (scan_compare.html). Panels are the framework's solid page panels
- * (the --surface-inset ground and its hairline); every face is a
- * framework token. Tallies are bars behind their rows (widths from
+ * (scan_compare.html). Panels, figures and headings are the
+ * framework's. Tallies are bars behind their rows (widths from
  * data-w, set by scans.js); on grid, kills and unscanned signatures
  * wear the accent, red for danger. Width decisions measure the page
  * (@container page), never the window. */
 
 .sc {
-  --sc-hot: var(--danger);
+  --sc-hot: var(--bad);
   --sc-bar: color-mix(in srgb, var(--accent) 22%, transparent);
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
 }
-
-.sc-panel, .sc-paste, .sc-own, .sc-head, .sc-missing {
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-md);
-  background: var(--surface-inset);
-}
-.sc h2 { margin: 0 0 0.6rem; color: var(--muted-2); }
 
 /* --- The paste box --- */
 .sc-paste { display: flex; flex-direction: column; gap: 0.6rem; }
@@ -111,22 +99,7 @@
   font: var(--fs-sm) var(--font-body);
 }
 
-.sc-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.6rem; }
-.sc-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  padding: 0.65rem 0.85rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-md);
-  background: var(--surface-inset);
-}
-.sc-stat.hot { border-color: color-mix(in srgb, var(--sc-hot) 55%, transparent); }
-.sc-stat.hot .sc-stat-v { color: var(--sc-hot); }
-.sc-stat-v { font-family: var(--font-num); font-size: var(--fs-3xl); font-weight: var(--fw-num); color: var(--text-bright); font-variant-numeric: tabular-nums; line-height: 1.15; }
-.sc-stat-l { font-size: var(--fs-xs); color: var(--muted-2); }
-
-.sc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; align-items: start; }
+.sc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
 .sc-cols-wide { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
 
 /* Tallies: each row a bar behind its name and count. */
@@ -237,13 +210,12 @@ details > .sc-pilots { margin-left: 2.2rem; }
   vertical-align: middle;
 }
 .sc-signal::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w, 0%); background: var(--sc-bar); }
-.sc-sigs tr:not(.partial) .sc-signal::before { background: color-mix(in srgb, var(--v-good, #4fbf6a) 40%, transparent); }
+.sc-sigs tr:not(.partial) .sc-signal::before { background: color-mix(in srgb, var(--good) 40%, transparent); }
 .sc-signal span { position: relative; display: block; padding: 0 0.35rem; font-size: var(--fs-xs); line-height: 1.1rem; font-variant-numeric: tabular-nums; }
 
 /* --- Phones: one column; the share row folds --- */
 @container page (width < 45rem) {
   .sc-cols, .sc-cols-wide { grid-template-columns: minmax(0, 1fr); }
-  .sc-panel, .sc-paste, .sc-own, .sc-head, .sc-missing { padding: 0.75rem 0.8rem; }
   .sc-paste-row .btn { flex: 1 1 100%; margin-left: 0; }
   .sc-sys, .sc-sys input { width: 100%; }
   .sc-share { width: 100%; }
@@ -266,8 +238,8 @@ details > .sc-pilots { margin-left: 2.2rem; }
 }
 
 /* --- Step 3: the group/related rail and compare --- */
-.sc-layout { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 0.9rem; align-items: start; }
-.sc-main, .sc-rail { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+.sc-layout { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: var(--space-4); align-items: start; }
+.sc-main, .sc-rail { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 @container page (width < 60rem) { .sc-layout { grid-template-columns: minmax(0, 1fr); } }
 .sc-pair { margin: 0 0 0.4rem; font-size: var(--fs-sm); color: var(--text); }
 .sc-timeline, .sc-related { margin: 0; padding: 0; list-style: none; }

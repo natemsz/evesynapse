@@ -23,25 +23,12 @@
 {{if .Error}}
   <p class="wb-missing">{{.Error}}</p>
 {{else}}
-  {{/* The verdict: how many, what, where and how fresh, in one
-       line before any breakdown. Each figure stands only when a
-       stored reading speaks for it. */}}
-  <div class="wb-verdict" role="group" aria-label="At a glance">
-    {{if .HasCounts}}<div class="wb-v"><span class="wb-v-n{{if .Hostile}} wb-hostile{{end}}">{{.Hostile}}</span><span class="wb-v-l">{{if eq .Hostile 1}}hostile{{else}}hostiles{{end}}</span></div>{{end}}
-    {{if .Hulls}}<div class="wb-v"><span class="wb-v-n">{{.Hulls}}</span><span class="wb-v-l">{{if eq .Hulls 1}}ship{{else}}ships{{end}}{{if .HasDScan}} · {{.OnGrid}} on grid{{end}}</span></div>{{end}}
-    {{if .PilotsN}}<div class="wb-v"><span class="wb-v-n">{{.PilotsN}}</span><span class="wb-v-l">in local</span></div>{{end}}
-    <div class="wb-v wb-v-what">
-      {{if .KindLabel}}<span class="badge {{.KindTone}}">{{.KindLabel}}</span>{{end}}
-      {{if .SysName}}<span class="wb-v-where"><span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{.SysName}}</span>{{end}}
-      <span class="wb-v-when">{{.Ago}}{{if not .SeenAt.IsZero}} · <time datetime="{{.SeenAt.UTC.Format "2006-01-02T15:04:05Z"}}">{{.SeenAt.UTC.Format "15:04"}} EVE</time>{{end}}</span>
-    </div>
-  </div>
   {{/* A div, not a <header>: style.css styles the bare header
        element as the shell's fixed glass bar, and an in-page
        header inherits that positioning and paints over the page. */}}
-  <div class="wb-head">
-    <div class="wb-head-main">
-      <h2 class="wb-snap">{{.Snapshot}}</h2>
+  <div class="l-head">
+    <h2 class="l-head-title">{{.Snapshot}}</h2>
+    <div class="l-head-sum">
       <p class="wb-meta">
         <span>Captured {{.Ago}}</span>
         {{if .Hulls}}<span>· {{.Hulls}} Hulls</span>{{end}}
@@ -57,17 +44,25 @@
         {{range .GangLikely}}<p class="wb-gang-likely">Likely: {{if .PilotID}}<a href="/pilot/?character={{.PilotID}}">{{.Pilot}}</a>{{else}}{{.Pilot}}{{end}} in a {{if .ShipID}}<a href="/items/type/{{.ShipID}}/">{{.Ship}}</a>{{else}}{{.Ship}}{{end}}{{if .Prob}} ({{.Prob}}%){{end}} <span class="wb-gang-basis">{{.Basis}}</span></p>{{end}}
       </div>{{end}}
     </div>
-    <div class="wb-head-actions">
+    <div class="l-head-act">
       {{if or .CanPost .FromScan}}<button type="button" class="btn wb-open-parser">Paste a scan</button>{{end}}
     </div>
   </div>
 
+  {{/* The figures the report opens with. Each stands only when a
+       stored reading speaks for it. */}}
+  <div class="l-tiles" role="group" aria-label="At a glance">
+    {{if .HasCounts}}<div class="l-stat{{if .Hostile}} hot{{end}}"><span class="l-stat-label">Hostile</span><span class="l-stat-value">{{.Hostile}}</span></div>{{end}}
+    {{if .Hulls}}<div class="l-stat"><span class="l-stat-label">Ships</span><span class="l-stat-value">{{.Hulls}}</span>{{if .HasDScan}}<span class="l-stat-sub">{{.OnGrid}} on grid</span>{{end}}</div>{{end}}
+    {{if .PilotsN}}<div class="l-stat"><span class="l-stat-label">In local</span><span class="l-stat-value">{{.PilotsN}}</span></div>{{end}}
+    <div class="l-stat"><span class="l-stat-label">{{with .KindLabel}}{{.}}{{else}}Report{{end}}</span>{{if .SysName}}<span class="l-stat-value text"><span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{.SysName}}</span>{{end}}<span class="l-stat-sub">{{.Ago}}{{if not .SeenAt.IsZero}} · <time datetime="{{.SeenAt.UTC.Format "2006-01-02T15:04:05Z"}}">{{.SeenAt.UTC.Format "15:04"}} EVE</time>{{end}}</span></div>
+  </div>
+
   {{if .Rail}}
-  <aside class="wb-rail" aria-label="Related reports">
-    <div class="wb-rail-head">
-      <h3>Related reports</h3>
-      {{if .RailKinds}}<span class="wb-rail-kinds">{{.RailKinds}}</span>{{end}}
-      <span class="wb-rail-note">This page shows the group picture</span>
+  <aside class="l-panel" aria-label="Related reports">
+    <div class="l-panel-head">
+      <h3>Related reports{{with .RailKinds}} <small>{{.}}</small>{{end}}</h3>
+      <p class="l-note">This page shows the group picture</p>
     </div>
     <ul class="wb-rail-list">
       {{range .Rail}}<li class="wb-rail-item{{if .Here}} is-here{{end}}">
@@ -84,15 +79,15 @@
   </aside>
   {{end}}
 
-  <nav class="wb-tabs" aria-label="Workbench views">
-    <button type="button" class="wb-tab is-active" data-wb-tab="intel">Workbench</button>
-    <button type="button" class="wb-tab" data-wb-tab="diff">Timeline &amp; Diff</button>
-    <button type="button" class="wb-tab" data-wb-tab="system">System Jumps, Kills &amp; Sov</button>
+  <nav class="l-tabbar" aria-label="Workbench views">
+    <button type="button" class="on" aria-pressed="true" data-wb-tab="intel">Workbench</button>
+    <button type="button" aria-pressed="false" data-wb-tab="diff">Timeline &amp; Diff</button>
+    <button type="button" aria-pressed="false" data-wb-tab="system">System Jumps, Kills &amp; Sov</button>
   </nav>
 
   <section data-wb-view="intel">
     <div class="wb-boxes">
-      {{if .HasDScan}}<article class="wb-box">
+      {{if .HasDScan}}<article class="l-panel l-stack">
         <h3>Grid &amp; Range Split</h3>
         <div class="wb-split-nums">
           <div><span class="wb-num wb-on">{{.OnGrid}}</span><span class="wb-num-l">On-Grid</span><span class="wb-num-s">&lt;10,000 km</span></div>
@@ -103,10 +98,10 @@
           <span class="wb-bar-on {{geo "w" .BarOn}}"></span><span class="wb-bar-off {{geo "w" .BarOff}}"></span><span class="wb-bar-dep {{geo "w" .BarDep}}"></span>
         </div>
         <p class="wb-box-foot">Point-Blank (&lt;50 km): <strong>{{.PointBlank}} hulls</strong>
-          <button type="button" class="wb-mini" data-wb-grid="all">Show all</button></p>
+          <button type="button" class="btn btn-quiet sm" data-wb-grid="all">Show all</button></p>
       </article>{{end}}
 
-      {{if .Roles}}<article class="wb-box">
+      {{if .Roles}}<article class="l-panel l-stack">
         <h3>Hull Roles</h3>
         <ul class="wb-roles">
           {{range .Roles}}<li><span>{{.Label}}</span><strong>{{.N}}</strong></li>{{end}}
@@ -114,7 +109,7 @@
         {{if .Doctrine}}<p class="wb-box-foot"><strong>{{.Doctrine}}</strong></p>{{end}}
       </article>{{end}}
 
-      {{if .HasCounts}}<article class="wb-box">
+      {{if .HasCounts}}<article class="l-panel l-stack">
         <h3>Local Standings</h3>
         <div class="wb-split-nums">
           <div><span class="wb-num wb-hostile">{{.Hostile}}</span><span class="wb-num-l">Hostile</span></div>
@@ -123,12 +118,12 @@
         </div>
         {{if .Unclass}}<p class="wb-box-sub">Unclassified {{.Unclass}}</p>{{end}}
         {{if .FlagsKnown}}<p class="wb-box-foot">
-          <button type="button" class="wb-mini" data-wb-flag="young">Young Alts (&lt;90d) <strong>{{.YoungAlts}}</strong></button>
-          <button type="button" class="wb-mini" data-wb-flag="recent">Corp Join &lt;7d <strong>{{.RecentJoins}}</strong></button>
+          <button type="button" class="fchip" aria-pressed="false" data-wb-flag="young">Young Alts (&lt;90d) <strong>{{.YoungAlts}}</strong></button>
+          <button type="button" class="fchip" aria-pressed="false" data-wb-flag="recent">Corp Join &lt;7d <strong>{{.RecentJoins}}</strong></button>
         </p>{{end}}
       </article>{{end}}
 
-      {{if .SysName}}<article class="wb-box">
+      {{if .SysName}}<article class="l-panel l-stack">
         <h3>System Context</h3>
         <p class="wb-sys"><span class="sec sec-{{.SecTier}}">{{.SecText}}</span> <span class="wb-sys-name">{{.SysName}}</span></p>
         {{if .SysLine}}<p class="wb-box-sub">{{.SysLine}}</p>{{end}}
@@ -138,28 +133,29 @@
           <div><span class="wb-num">{{.NPC1h}}</span><span class="wb-num-l">1H NPC Kills</span></div>
         </div>{{end}}
         {{if .Sov}}<p class="wb-box-sub">{{.Sov}}</p>{{end}}
-        <p class="wb-box-foot"><button type="button" class="wb-mini" data-wb-tab="system">Gates &amp; Map →</button></p>
+        <p class="wb-box-foot"><button type="button" class="btn btn-quiet sm" data-wb-tab="system">Gates &amp; Map →</button></p>
       </article>{{end}}
     </div>
 
     <p class="wb-filters" data-wb-filters hidden>Active filters: <span data-wb-filter-list></span>
-      <button type="button" class="wb-mini" data-wb-clear-filters>Clear filters</button></p>
+      <button type="button" class="btn btn-quiet sm" data-wb-clear-filters>Clear filters</button></p>
 
     {{if .HasDScan}}
-    <section class="wb-panel" aria-label="D-scan breakdown">
-      <div class="wb-panel-head">
-        <h3>D-Scan &amp; Grid Breakdown</h3>
-        <span class="wb-pill">{{.Objects}} objects</span>
-        <div class="wb-modes" role="group" aria-label="D-scan grouping">
-          <button type="button" class="wb-mode is-active" data-wb-dmode="aggregated">By Hull Type</button>
-          <button type="button" class="wb-mode" data-wb-dmode="individual">Individual Grid Rows</button>
-          <button type="button" class="wb-mode" data-wb-dmode="class">By Hull Class</button>
+    <section class="l-panel" aria-label="D-scan breakdown">
+      <div class="l-panel-head">
+        <h3>D-Scan &amp; Grid Breakdown <small>{{.Objects}} objects</small></h3>
+        <div class="l-cluster">
+        <div class="l-seg" role="group" aria-label="D-scan grouping">
+          <button type="button" class="on" aria-pressed="true" data-wb-dmode="aggregated">By Hull Type</button>
+          <button type="button" aria-pressed="false" data-wb-dmode="individual">Individual Grid Rows</button>
+          <button type="button" aria-pressed="false" data-wb-dmode="class">By Hull Class</button>
         </div>
-        <div class="wb-modes" role="group" aria-label="Grid filter">
-          <button type="button" class="wb-mode is-active" data-wb-grid="all">All</button>
-          <button type="button" class="wb-mode" data-wb-grid="on">On Grid</button>
-          <button type="button" class="wb-mode" data-wb-grid="off">Off Grid</button>
-          <button type="button" class="wb-mode" data-wb-grid="dep">Structures &amp; Probes</button>
+        <div class="l-seg" role="group" aria-label="Grid filter">
+          <button type="button" class="on" aria-pressed="true" data-wb-grid="all">All</button>
+          <button type="button" aria-pressed="false" data-wb-grid="on">On Grid</button>
+          <button type="button" aria-pressed="false" data-wb-grid="off">Off Grid</button>
+          <button type="button" aria-pressed="false" data-wb-grid="dep">Structures &amp; Probes</button>
+        </div>
         </div>
       </div>
       <div data-wb-dpanel="aggregated">
@@ -205,19 +201,20 @@
     {{end}}
 
     {{if not .NoLocal}}
-    <section class="wb-panel" aria-label="Local pilots">
-      <div class="wb-panel-head">
-        <h3>Local Affiliation &amp; Intel</h3>
-        <span class="wb-pill">{{.PilotsN}} pilots</span>
-        <div class="wb-modes" role="group" aria-label="Local grouping">
-          <button type="button" class="wb-mode is-active" data-wb-lmode="alliance">By Alliance</button>
-          <button type="button" class="wb-mode" data-wb-lmode="pilots">All Pilots</button>
+    <section class="l-panel" aria-label="Local pilots">
+      <div class="l-panel-head">
+        <h3>Local Affiliation &amp; Intel <small>{{.PilotsN}} pilots</small></h3>
+        <div class="l-cluster">
+        <div class="l-seg" role="group" aria-label="Local grouping">
+          <button type="button" class="on" aria-pressed="true" data-wb-lmode="alliance">By Alliance</button>
+          <button type="button" aria-pressed="false" data-wb-lmode="pilots">All Pilots</button>
         </div>
-        <div class="wb-modes" role="group" aria-label="Standing filter">
-          <button type="button" class="wb-mode is-active" data-wb-standing="all">All</button>
-          <button type="button" class="wb-mode" data-wb-standing="hostile">Hostile</button>
-          <button type="button" class="wb-mode" data-wb-standing="neutral">Neutral</button>
-          <button type="button" class="wb-mode" data-wb-standing="friendly">Friendly</button>
+        <div class="l-seg" role="group" aria-label="Standing filter">
+          <button type="button" class="on" aria-pressed="true" data-wb-standing="all">All</button>
+          <button type="button" aria-pressed="false" data-wb-standing="hostile">Hostile</button>
+          <button type="button" aria-pressed="false" data-wb-standing="neutral">Neutral</button>
+          <button type="button" aria-pressed="false" data-wb-standing="friendly">Friendly</button>
+        </div>
         </div>
       </div>
       <div data-wb-lpanel="alliance">
@@ -225,7 +222,7 @@
         <div class="wb-alli" data-wb-alli>
           <div class="wb-alli-head">
             <span class="wb-alli-name">{{.Name}}</span>
-            {{if .Badge}}<span class="wb-badge wb-badge-{{.BadgeKey}}">{{.Badge}}</span>{{end}}
+            {{if .Badge}}<span class="badge wb-badge-{{.BadgeKey}}">{{.Badge}}</span>{{end}}
             <span class="wb-alli-n">{{.NPilots}} pilots</span>
             {{if .CorpLine}}<span class="wb-alli-corps">{{.CorpLine}}</span>{{end}}
             {{if .FlagsOK}}{{if or .Young .Recent}}<span class="wb-alli-flags">{{if .Young}}{{.Young}} young alts{{end}}{{if and .Young .Recent}} · {{end}}{{if .Recent}}{{.Recent}} recent joins{{end}}</span>{{end}}{{end}}
@@ -269,9 +266,9 @@
   </section>
 
   <section data-wb-view="system" hidden>
-    <h3 class="wb-view-h">Solar System &amp; Adjacent Gates</h3>
+    <h3>Solar System &amp; Adjacent Gates</h3>
     {{if .Gates}}<div class="wb-gates">
-      {{range .Gates}}<article class="wb-gate">
+      {{range .Gates}}<article class="l-panel">
         <p class="wb-gate-head"><span class="sec sec-{{.SecTier}}">{{.SecText}}</span> <a href="/system/?system={{.SystemID}}">{{.Name}}</a>{{mapJump .SystemID .Name}}</p>
         <p class="wb-box-sub">{{.Class}}{{if .Region}} · {{.Region}}{{end}}</p>
         {{if .HasStats}}<p class="wb-gate-stats"><span><strong>{{.Jumps}}</strong> jumps</span> <span><strong>{{.Ship}}</strong> ship kills</span> <span><strong>{{.Pod}}</strong> pod kills</span> <span class="wb-box-sub">last hour</span></p>
@@ -331,7 +328,7 @@
     <div class="wb-ta-label"><textarea data-wb-paste rows="12" aria-label="Paste a scan" placeholder="Enter Local/Overview/Dscan here:"></textarea></div>
     <p class="wb-parser-msg" data-wb-parser-msg hidden></p>
     <div class="wb-parser-actions">
-      <button type="button" class="wb-mini" data-wb-clear-inputs>Clear</button>
+      <button type="button" class="btn btn-quiet sm" data-wb-clear-inputs>Clear</button>
       <button type="button" class="btn" data-wb-parse>{{if .FromScan}}Post scan{{else}}Post report{{end}}</button>
     </div>
   </aside>

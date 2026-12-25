@@ -156,8 +156,8 @@
       {{if .InCan}}<a href="{{.CanBack}}">{{.CrumbLoc}}</a><span class="crumb-sep">›</span><span class="crumb-here">{{.InCan}}</span>{{else}}<span class="crumb-here">{{placeLink .Loc}}</span>{{end}}
       <span class="crumb-cap">{{if .InCan}}{{.Stacks}} stacks inside{{else}}Viewing root hangar level{{end}}</span>
     </nav>
-    <div class="pilltabs" role="group" aria-label="Hangar division">
-      {{range .Tabs}}<a class="pilltab{{if .Active}} on{{end}}" href="{{.Href}}">{{.Label}} <span class="cnt">{{.Count}}</span></a>{{end}}
+    <div class="l-seg" role="group" aria-label="Hangar division">
+      {{range .Tabs}}<a {{if .Active}}class="on"{{end}} href="{{.Href}}">{{.Label}} <span class="cnt">{{.Count}}</span></a>{{end}}
     </div>
     {{template "assets-fchips" $.Assets}}
     {{if .Cans}}

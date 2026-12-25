@@ -1,8 +1,8 @@
 {{define "title"}}Orders{{end}}
 {{define "pagetitle"}}<h1><span class="gt">Orders</span></h1>{{end}}
 {{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
-{{/* The orders somebody beat come first, each with the price to paste, then the figures and the
-     three lists. */}}
+{{/* The figures, then the orders somebody beat, each with the price to paste, then the three
+     lists. */}}
 {{define "content"}}
 
 {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
@@ -14,7 +14,16 @@
 </div>
 
 {{if .Orders}}
-<section class="l-panel l-focus fo-desk" id="fo-beaten" aria-labelledby="fo-desk-h">
+<div class="l-tiles">
+  <a class="l-stat" href="#fo-open"><span class="l-stat-label">Open orders</span><span class="l-stat-value">{{len .Orders.OpenRows}}</span><span class="l-stat-sub">{{.Orders.CharacterName}}, latest snapshot</span></a>
+  <a class="l-stat{{if .Orders.Beaten}} warn{{end}}" href="#fo-beaten"><span class="l-stat-label">Beaten</span><span class="l-stat-value">{{len .Orders.Beaten}}</span><span class="l-stat-sub">{{if .Orders.Beaten}}Another player is ahead at the station{{else}}Nothing beaten right now{{end}}</span></a>
+  {{with .Orders.LifecycleSummary}}
+  <a class="l-stat" href="#fo-life"><span class="l-stat-label">Filled completely</span><span class="l-stat-value">{{.FillShare}}</span><span class="l-stat-sub">Of {{.Tracked}} orders tracked</span></a>
+  <a class="l-stat" href="#fo-life"><span class="l-stat-label">Median time to fill</span><span class="l-stat-value">{{.TypicalFill}}</span><span class="l-stat-sub">Beaten at your station {{.OutbidEvents}} times</span></a>
+  {{end}}
+</div>
+
+<section class="l-panel fo-desk" id="fo-beaten" aria-labelledby="fo-desk-h">
   <div class="l-panel-head"><h2 id="fo-desk-h">Beaten at their station{{if .Orders.Beaten}} <span class="fo-cnt bad">{{len .Orders.Beaten}}</span>{{end}}</h2>{{if .Orders.Beaten}}<p class="l-dim">All your pilots</p>{{end}}</div>
   {{if .Orders.Beaten}}
   <ol class="fo-beat">
@@ -43,15 +52,6 @@
   <p class="l-note">Prices in ISK. The new price is the next one the game allows past the competition: one step under for a sell, one step over for a bid. Margins on sells use what the stock cost you; on bids, what it resells for at the best sell in that station (or the region when the station has none), net of broker fee and sales tax at your skills and station standings. Changing an order also costs a relist fee.</p>
   {{else}}<p class="l-dim">None of your orders is beaten at its station right now.</p>{{end}}
 </section>
-
-<div class="l-tiles fo-tiles l-tiles--strip">
-  <a class="l-stat" href="#fo-open"><span class="l-stat-label">Open orders</span><span class="l-stat-value">{{len .Orders.OpenRows}}</span><span class="l-stat-sub">{{.Orders.CharacterName}}, latest snapshot</span></a>
-  <a class="l-stat{{if .Orders.Beaten}} warn{{end}}" href="#fo-beaten"><span class="l-stat-label">Beaten</span><span class="l-stat-value">{{len .Orders.Beaten}}</span><span class="l-stat-sub">{{if .Orders.Beaten}}Another player is ahead at the station{{else}}Nothing beaten right now{{end}}</span></a>
-  {{with .Orders.LifecycleSummary}}
-  <a class="l-stat" href="#fo-life"><span class="l-stat-label">Filled completely</span><span class="l-stat-value">{{.FillShare}}</span><span class="l-stat-sub">Of {{.Tracked}} orders tracked</span></a>
-  <a class="l-stat" href="#fo-life"><span class="l-stat-label">Median time to fill</span><span class="l-stat-value">{{.TypicalFill}}</span><span class="l-stat-sub">Beaten at your station {{.OutbidEvents}} times</span></a>
-  {{end}}
-</div>
 
 <div class="l-panel fo-tabs fo-lists">
   <div class="fo-bar">

@@ -14,7 +14,7 @@
 </div>
 
 <div class="l-tiles bk-tiles">
-  <div class="l-stat"><span class="l-stat-label">Worth now</span><span class="l-stat-value bk-gold"{{if .Value}} title="{{.Value}} ISK"{{end}}>{{if .Value}}{{.ValueShort}} <small>ISK</small>{{else}}—{{end}}</span><span class="l-stat-sub">At estimated value{{if .Basket.Partial}}, some items unpriced{{end}}</span></div>
+  <div class="l-stat"><span class="l-stat-label">Worth now</span><span class="l-stat-value"{{if .Value}} title="{{.Value}} ISK"{{end}}>{{if .Value}}{{.ValueShort}} <small>ISK</small>{{else}}—{{end}}</span><span class="l-stat-sub">At estimated value{{if .Basket.Partial}}, some items unpriced{{end}}</span></div>
   <div class="l-stat"><span class="l-stat-label">Sell price</span><span class="l-stat-value"{{if .ValueBuy}} title="{{.ValueBuy}} ISK"{{end}}>{{if .ValueBuy}}{{.ValueBuyShort}} <small>ISK</small>{{else}}—{{end}}</span><span class="l-stat-sub">Sold into buy orders at the {{.Basket.RegionName}} hub</span></div>
   <div class="l-stat bk-chg"><span class="l-stat-label">Change</span>
     <dl class="bk-chg-list">
@@ -46,9 +46,9 @@
 {{end}}
 </section>
 
-<div class="bk-head bk-movers-head">
+<div class="l-cluster bk-movers-head">
   <h2 class="bk-title">Movers and basket effect</h2>
-  <nav class="pilltabs" aria-label="Period">{{range .Periods}}<a class="pilltab{{if .Active}} on{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  <nav class="l-seg" aria-label="Period">{{range .Periods}}<a {{if .Active}}class="on"{{end}} href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
 </div>
 <div class="l-grid bk-movers">
   <section class="l-panel s4">
@@ -77,7 +77,7 @@
       <td><a href="/market/?type={{.TypeID}}&amp;region={{$v.RegionID}}">{{.Name}}</a></td>
       <td class="mt-num">{{if $v.Own}}<input type="number" class="bk-qty" name="qty_{{.TypeID}}" value="{{.Qty}}" min="0" max="{{$v.MaxQty}}" step="1" inputmode="numeric" aria-label="Quantity of {{.Name}}">{{else}}{{.Quantity}}{{end}}</td>
       <td class="mt-num"{{if .Unit}} title="{{.Unit}} ISK"{{end}}>{{if .Unit}}{{.UnitShort}}{{else}}—{{end}}</td>
-      <td class="mt-num bk-gold"{{if .Value}} title="{{.Value}} ISK"{{end}}>{{if .Value}}{{.ValueShort}}{{else}}<small>No price</small>{{end}}</td>
+      <td class="mt-num"{{if .Value}} title="{{.Value}} ISK"{{end}}>{{if .Value}}{{.ValueShort}}{{else}}<small>No price</small>{{end}}</td>
       <td class="mt-num" data-sort="{{.Share}}">{{if .Share}}<span class="bk-share l-metered">{{.Share}}{{template "meter" .SharePct}}</span>{{else}}—{{end}}</td>
       <td class="mt-num">{{if .Chg.Text}}<span class="mt-chg {{.Chg.Dir}}">{{.Chg.Text}}</span>{{else}}—{{end}}</td>
       <td class="mt-num" data-sort="{{if .Impact}}{{if not .ImpactUp}}-{{end}}{{.Impact}}{{end}}">{{if .Impact}}<span class="mt-chg {{if .ImpactUp}}up{{else}}down{{end}}" title="{{.Impact}} ISK">{{if .ImpactUp}}+{{else}}−{{end}}{{.ImpactShort}}</span>{{else}}—{{end}}</td>

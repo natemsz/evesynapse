@@ -14,24 +14,15 @@
 .pi-yours { display: flex; flex-direction: column; gap: var(--space-3); }
 .pi-sub h3 { margin-top: var(--space-1); }
 
-/* The record (pilot, corporation and alliance pages): portrait or
- * logo beside its facts, wrapping under on a narrow
- * page. */
 .pilot-main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-.prof-id { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-4); }
-.prof-id .portrait { flex: none; border-radius: var(--r-md); }
-.prof-facts { flex: 1 1 18rem; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.prof-name { margin: 0; overflow-wrap: anywhere; }
 /* Descriptions are the owner's markup: long unbroken runs wrap
  * inside the panel instead of widening the page. */
 .prof-record .mailbody, .pilot-record .mailbody { overflow-wrap: anywhere; min-width: 0; }
 .prof-record .mailbody *, .pilot-record .mailbody * { max-width: 100%; }
-.pi-title { margin: 0; }
 
 /* The activity figures: two tiles a row in the rail and on a
  * phone, more on a wide stacked page. A rail tile is narrow, so its
  * figures grow faster than the framework's do. */
-.pi-stats { --l-tile: 9rem; --fs-stat: var(--fs-2xl); --l-stat-fit: 17cqw; }
 .pilot-record h2, .pilot-employment h2 { margin: var(--space-4) 0 var(--space-2); }
 .pilot-employment h2 { margin-top: 0; }
 
@@ -79,6 +70,9 @@
  * intel section in a right rail. A narrower page stacks them in
  * source order: record, employment history, intel. No intel, no
  * rail: the wrapper stays a plain stack. */
+/* A record still loading brings its history in beside itself: it goes
+   under the figures all the same. */
+.pilot > .pilot-employment { order: 1; }
 .pilot-layout { display: flex; flex-direction: column; gap: var(--space-4); }
 @container page (min-width: 54rem) {
   .pilot-layout-rail {

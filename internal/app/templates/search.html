@@ -6,7 +6,7 @@
   <h1 class="l-head-title"><span class="gt">Search</span></h1>
 </div>
 {{with .Search}}{{$v := .}}
-<section class="l-panel l-focus">
+<section class="l-panel">
   <form class="l-filterbar sr-form" method="get" action="/search/" role="search">
     <span class="searchwrap">
       <input type="search" name="q" value="{{$v.Query}}" placeholder="Items, pilots, corporations, systems..." autocomplete="off" aria-label="Search">

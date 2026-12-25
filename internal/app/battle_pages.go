@@ -34,6 +34,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/gamelog"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"github.com/jackc/pgx/v5"
 )
@@ -421,7 +422,7 @@ func (app *Application) handleBattles(w http.ResponseWriter, r *http.Request) {
 			names[f.SystemID] = app.battleSystemName(ctx, f.SystemID)
 		}
 		row := battleIndexRow{
-			Href: fmt.Sprintf("/intel/fight/%d/", f.ID), When: f.StartedAt.UTC().Format("2006-01-02 15:04"), At: f.StartedAt,
+			Href: fmt.Sprintf("/intel/fight/%d/", f.ID), When: humanize.Moment(f.StartedAt), At: f.StartedAt,
 			SystemID: f.SystemID, SystemName: names[f.SystemID], Listener: f.Listener, CharacterID: f.CharacterID,
 			Length: battleLength(f), Outcome: f.Outcome, OutcomeText: battleOutcomeText(f.Outcome),
 			Kills: f.Kills, Losses: f.Losses, SparkOut: f.SparkOut, SparkIn: f.SparkIn, Pilots: f.Pilots,
@@ -581,7 +582,7 @@ func (app *Application) battleViewFor(ctx context.Context, f db.BattleFight, own
 	v := &battleView{
 		ID: f.ID, Base: base, Owner: owner, Shared: f.Shared,
 		ShareAction: fmt.Sprintf("/intel/fight/%d/share", f.ID),
-		When:        f.StartedAt.UTC().Format("2006-01-02 15:04"), At: f.StartedAt,
+		When:        humanize.Moment(f.StartedAt), At: f.StartedAt,
 		Length: battleLength(f), SystemID: f.SystemID, SystemName: app.battleSystemName(ctx, f.SystemID),
 		Listener: f.Listener, CharacterID: f.CharacterID,
 		Outcome: f.Outcome, OutcomeText: battleOutcomeText(f.Outcome),

@@ -35,6 +35,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -502,7 +503,7 @@ func (app *Application) attachLP(ctx context.Context, view *profitView, poolKind
 	}
 	for _, p := range picks {
 		pick := profitLPPick{ID: p.ID, Store: app.CorpDisplayName(ctx, p.CorporationID), LP: esi.FormatInt(p.LpSpent),
-			When: fmt.Sprintf("between %s and %s", p.FromAt.UTC().Format("Jan 2 15:04"), p.ToAt.UTC().Format("Jan 2 15:04"))}
+			When: fmt.Sprintf("between %s and %s", humanize.Moment(p.FromAt), humanize.Moment(p.ToAt))}
 		var cands []lpCandidate
 		_ = json.Unmarshal([]byte(p.Candidates), &cands)
 		if len(cands) > 0 {

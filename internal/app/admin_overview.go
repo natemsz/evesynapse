@@ -11,6 +11,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"github.com/jackc/pgx/v5"
 )
@@ -323,7 +324,7 @@ func (app *Application) buildAdminOverview(ctx context.Context, rangeKey string,
 					Label:    label,
 					State:    state,
 					Live:     live,
-					When:     row.CreatedAt.UTC().Format("Jan 2, 15:04") + " UTC",
+					When:     humanize.Moment(row.CreatedAt),
 				})
 			}
 		}

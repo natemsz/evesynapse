@@ -12,7 +12,7 @@
   <div class="br-where">
     <p class="br-place"><span>Battle in</span> {{systemLink .System.ID .System.Name}}{{mapJump .System.ID .System.Name}}</p>
     <p class="br-when br-sys"><span class="sec sec-{{.System.SecTier}}">{{.System.SecText}}</span> {{regionLink .System.RegID .System.Region}}</p>
-    <p class="br-when"><time datetime="{{rfc3339 .At}}">{{.Day}}, {{.From}}</time> to {{.To}} EVE <span class="l-dim br-length">({{.Length}})</span></p>
+    <p class="br-when"><time datetime="{{rfc3339 .At}}">{{.Day}} {{.From}}</time> to {{.To}} UTC <span class="l-dim br-length">({{.Length}})</span></p>
     {{if not .Settled}}<p class="br-open">Kills are still arriving. Last updated {{.BuiltAt}} EVE.</p>{{end}}
   </div>
   <dl class="br-figs">
@@ -187,7 +187,7 @@
 </section>
 <section class="l-panel" id="br-losses" aria-labelledby="br-losses-h">
   <div class="l-panel-head"><h2 id="br-losses-h">Ships lost</h2>
-    <nav class="seg" aria-label="Order">{{range .Order}}<a href="{{.Href}}" data-land-target="br-losses"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav></div>
+    <nav class="l-seg" aria-label="Order">{{range .Order}}<a href="{{.Href}}" data-land-target="br-losses"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav></div>
   <div class="tw">
   <table class="br-losses" data-narrow="rows" data-nosort>
     <thead><tr><th>Time (EVE)</th><th data-col="title">Ship</th><th>Lost by</th><th data-col="extra">Most damage by</th><th class="num">Attackers</th><th class="num" data-col="figure">Value</th></tr></thead>
@@ -208,14 +208,14 @@
 {{end}}
 
 {{define "br-damage"}}{{$ship := eq .Damage.What "Ship"}}
-<div class="l-tiles l-tiles--strip">
+<div class="l-tiles">
   <div class="l-stat"><small>Damage dealt</small><span class="l-stat-value">{{.Damage.Total}}</span><span class="l-stat-sub">on ships that died</span></div>
   <div class="l-stat"><small>Pilots</small><span class="l-stat-value">{{.Damage.Pilots}}</span><span class="l-stat-sub">did damage</span></div>
   <div class="l-stat"><small>Kinds of ship</small><span class="l-stat-value">{{.Damage.Ships}}</span><span class="l-stat-sub">flown in the battle</span></div>
 </div>
 <section class="l-panel" id="br-damage" aria-labelledby="br-damage-h">
   <div class="l-panel-head"><h2 id="br-damage-h">Damage dealt</h2>
-    <nav class="seg" aria-label="Count by">{{range .By}}<a href="{{.Href}}" data-land-target="br-damage"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav></div>
+    <nav class="l-seg" aria-label="Count by">{{range .By}}<a href="{{.Href}}" data-land-target="br-damage"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav></div>
   <p class="l-note br-limits">Killmails hold no damage that was repaired, or done to a ship that got away.{{if not $ship}} A bar has a part for each ship it came from.{{end}}</p>
   <nav class="fchips l-chips" aria-label="Side">{{range $i, $o := .Only}}<a class="fchip{{if .On}} on{{end}}{{if $i}} br-s{{$i}}{{end}}" href="{{.Href}}" data-land-target="br-damage"{{if .On}} aria-current="page"{{end}}>{{if $i}}<i class="br-key" aria-hidden="true"></i> {{end}}{{.Label}}</a>{{end}}</nav>
   <div class="tw">

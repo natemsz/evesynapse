@@ -100,8 +100,8 @@
 .fl-battles a:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 .fl-battle-where { color: var(--gold); }
 .fl-battle-when, .fl-battle-isk { color: var(--muted); font-size: var(--fs-xs); text-align: end; }
-.fl-battle-score .is-kill { color: var(--kept); }
-.fl-battle-score .is-loss { color: var(--danger); }
+.fl-battle-score .is-kill { color: var(--good); }
+.fl-battle-score .is-loss { color: var(--bad); }
 
 /* A panel that folds (attendance while the fleet runs) */
 .fl-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); list-style: none; cursor: pointer; }
@@ -160,7 +160,7 @@
 .fl-away { color: var(--text-bright); }
 .fl-seat-role { grid-area: role; display: inline-flex; align-items: center; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
 .fl-seat-tags { grid-area: tags; display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.2rem; }
-.fl-tag { padding: 0.05rem 0.4rem; border: 1px solid var(--hairline); border-radius: var(--r-xs); color: var(--text); }
+.fl-tag { color: var(--text); }
 
 /* The pilots panel (fleet_composition.html): the view links beside its
    heading, the chips, and the list as cards that fill the width, a
@@ -254,8 +254,8 @@
 /* The live fleet */
 .fl-live { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .fl-asof { margin: 0; color: var(--muted); font-size: var(--fs-xs); }
-.fl-asof.is-stale { color: var(--gold); }
-.fl-try-note { margin: 0; padding: var(--space-2) var(--space-3); border-inline-start: 3px solid var(--kept); background: var(--surface-inset); color: var(--text); font-size: var(--fs-sm); }
+.fl-asof.is-stale { color: var(--warn); }
+.fl-try-note { margin: 0; padding: var(--space-2) var(--space-3); border-inline-start: 3px solid var(--good); background: var(--surface-inset); color: var(--text); font-size: var(--fs-sm); }
 .fl-notes { margin: 0; padding-inline-start: 1.1rem; color: var(--muted); font-size: var(--fs-xs); }
 .fl-rolebar { display: block; width: 100%; height: 1.05rem; border-radius: var(--r-xs); background: var(--row-alt); }
 .fl-rolebar rect { fill: var(--fl-r); stroke: var(--surface-page, #1a1a19); stroke-width: 2px; vector-effect: non-scaling-stroke; }
@@ -276,8 +276,8 @@
 .fl-invitees li.is-ready { background: var(--surface-inset); }
 .fl-invitee { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .fl-invitee small { color: var(--muted); font-size: var(--fs-xs); }
-.fl-invitee .fl-invite-ok { color: var(--kept); }
-.fl-invitee .fl-invite-bad { color: var(--gold); }
+.fl-invitee .fl-invite-ok { color: var(--good); }
+.fl-invitee .fl-invite-bad { color: var(--warn); }
 .fl-invitees form { flex: none; margin: 0; }
 .fl-invite-copy > summary { cursor: pointer; color: var(--gold); font-size: var(--fs-sm); }
 .fl-invite-copy[open] > summary { margin-bottom: var(--space-2); }
@@ -318,17 +318,17 @@
 .fl-history { --l-gap: var(--space-4); align-items: flex-start; }
 
 /* The fleet report */
-.fl-report { --fl-out: var(--gold); --fl-in: var(--danger); --fl-rep: var(--kept); }
-.fl-tone-kill { --l-stat-color: var(--kept); }
-.fl-tone-loss { --l-stat-color: var(--danger); }
+.fl-report { --fl-out: var(--gold); --fl-in: var(--bad); --fl-rep: var(--good); }
+.fl-tone-kill { --l-stat-color: var(--good); }
+.fl-tone-loss { --l-stat-color: var(--bad); }
 .fl-tone-out { --l-stat-color: var(--fl-out); }
 .fl-tone-in { --l-stat-color: var(--fl-in); }
-.fl-report tr.fl-mail-kill > :first-child { box-shadow: inset 3px 0 0 var(--kept); }
-.fl-report tr.fl-mail-loss > :first-child { box-shadow: inset 3px 0 0 var(--danger); }
+.fl-report tr.fl-mail-kill > :first-child { box-shadow: inset 3px 0 0 var(--good); }
+.fl-report tr.fl-mail-loss > :first-child { box-shadow: inset 3px 0 0 var(--bad); }
 .fl-cover h2 small { color: var(--muted); }
 .fl-cover-line { margin: 0 0 var(--space-2); color: var(--text-bright); }
 .fl-coverbar { display: block; width: 100%; height: 0.4rem; border-radius: var(--r-xs); background: var(--row-alt); }
-.fl-coverbar rect { fill: var(--kept); }
+.fl-coverbar rect { fill: var(--good); }
 .fl-cover .fl-notes { margin-top: var(--space-2); }
 .fl-curve-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); }
 .fl-page .fl-curve-head h2 { margin: 0; }
@@ -347,12 +347,12 @@
 .fl-ln-in { stroke: var(--fl-in); }
 .fl-ln-rep { stroke: var(--fl-rep); stroke-dasharray: 5 3; }
 .fl-hit { fill: transparent; }
-.fl-mk { stroke: var(--kept); stroke-width: 1.5px; stroke-dasharray: 3 3; }
-.fl-mk.is-loss { stroke: var(--danger); stroke-dasharray: none; }
+.fl-mk { stroke: var(--good); stroke-width: 1.5px; stroke-dasharray: 3 3; }
+.fl-mk.is-loss { stroke: var(--bad); stroke-dasharray: none; }
 .fl-mk:hover { stroke-width: 3px; }
 .fl-plot-x { grid-column: 2; display: flex; justify-content: space-between; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
-.fl-curve-key .is-kill { --fl-key: var(--kept); }
-.fl-curve-key .is-loss { --fl-key: var(--danger); }
+.fl-curve-key .is-kill { --fl-key: var(--good); }
+.fl-curve-key .is-loss { --fl-key: var(--bad); }
 .fl-curve-key .is-kill::before { border-top-style: dashed; }
 .fl-hit:hover { fill: color-mix(in srgb, var(--text) 12%, transparent); }
 .fl-extra { margin-top: var(--space-3); }

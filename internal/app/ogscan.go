@@ -124,7 +124,7 @@ func renderScanOG(res scanResult, meta ogMeta) *image.NRGBA {
 	// the right.
 	ogText(img, ogMargin, 48, "EVESYNAPSE", 24, ogMuted, 3)
 	ogText(img, ogMargin+ogTextWidth("EVESYNAPSE", 24, 3)+18, 48, "· "+strings.ToUpper(kind), 24, ogAccent, 3)
-	when := meta.At.UTC().Format("2006-01-02 15:04") + " EVE"
+	when := humanize.Moment(meta.At)
 	ogText(img, ogW-ogMargin-ogTextWidth(when, 24, 0), 48, when, 24, ogMuted, 0)
 
 	// Headline: the system, or the reading's own title.

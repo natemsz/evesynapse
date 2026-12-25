@@ -2,7 +2,7 @@
    the layout framework's console (layout.css); directory rows, pill
    tabs, chips and inspector shapes come from the shared pane
    patterns in style.css; this sheet holds only what
-   is truly this page's: the head totals, the header cards, the
+   is truly this page's: the header cards, the
    trained banner, the skill table, the training strip, the
    clone cards and the colony table. */
 
@@ -15,23 +15,19 @@
    this head is the page's own. */
 .ov-picker { flex: 1 1 20rem; max-width: 26rem; }
 .ov-picker .charselector { margin: 0; max-width: none; }
-.ov-total { text-align: right; }
-.ov-total-v { font-family: var(--font-display); font-weight: var(--fw-display-strong); font-size: var(--fs-4xl); line-height: 1.1; color: var(--accent); }
-
-.ov-total-u { margin-top: 0.15rem; font-size: var(--fs-xs); color: var(--gold); }
-/* The share controls sit in the head's open space, against the
-   total: the Share pilot card button (it opens the preview
-   dialog) with the public profile link under it. */
+/* The share controls sit at the head's far end: the Share pilot card
+   button (it opens the preview dialog) with the public profile link
+   under it. */
 .ov-share { display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; margin-left: auto; }
 .ov-share-btn { display: inline-flex; align-items: center; gap: 0.45rem; }
 .ov-share-btn svg { width: 1em; height: 1em; flex: none; }
 .ov-share-link { font-size: var(--fs-xs); }
 
 /* ---- Trained banner ---- */
-.ov-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.1rem; margin-bottom: 1rem; padding: 0.6rem 0.8rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: color-mix(in srgb, var(--kept) 14%, transparent); }
-.ov-bchip { padding: 0.18rem 0.55rem; border-radius: var(--r-xs); background: var(--kept); color: #0b1206; font-weight: 700; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.05em; }
+.ov-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.1rem; margin-bottom: 1rem; padding: 0.6rem 0.8rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.ov-bchip { padding: 0.18rem 0.55rem; border-radius: var(--r-xs); background: var(--good); color: #0b1206; font-weight: 700; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.05em; }
 .ov-bitem { font-size: var(--fs-sm); }
-.ov-bitem .lv { color: var(--gold); }
+.ov-bitem .lv { color: var(--text-bright); }
 .ov-bitem .when { color: var(--muted); font-size: var(--fs-xs); }
 .ov-badd { font-weight: 600; }
 .ov-bx { margin-left: auto; }
@@ -43,10 +39,9 @@
 .ov-bx button:hover { color: var(--text); }
 
 /* ---- Header cards ---- */
-.ov-cards { gap: 0.9rem; align-items: stretch; }
-.ov-card { display: flex; flex-direction: column; padding: 0.85rem 0.95rem; }
+.ov-card { display: flex; flex-direction: column; }
 .ov-chead { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; margin-bottom: 0.65rem; }
-.ov-live { color: var(--success); }
+.ov-live { color: var(--good); }
 .ov-live.dim { color: var(--muted); }
 
 /* Entity row: portrait or ship art paired with name and badges */
@@ -74,19 +69,18 @@
 .ov-skills-cnt { font-family: var(--font-body); font-size: var(--fs-xs); color: var(--muted); }
 
 /* Status pills for card rows */
-.ov-tag-ok { display: inline-flex; align-items: center; padding: 0.08rem 0.45rem; border-radius: var(--r-sm); background: color-mix(in srgb, var(--kept) 14%, transparent); border: 1px solid var(--kept); color: var(--kept); line-height: 1.2; }
-.ov-tag-warn { display: inline-flex; align-items: center; gap: 0.3em; padding: 0.08rem 0.45rem; border-radius: var(--r-sm); background: color-mix(in srgb, var(--gold) 14%, transparent); border: 1px solid var(--gold); color: var(--gold); line-height: 1.2; }
+.ov-tag.ok { color: var(--good); }
+.ov-tag.warn { color: var(--warn); }
 /* Reset generic .ok and .warn inside .ov-card */
-.ov-card .ok { background: none; border: 0; padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--success); }
-.ov-card .warn { background: none; border: 0; padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--gold); }
+.ov-card .ok { background: none; border: 0; padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--good); }
+.ov-card .warn { background: none; border: 0; padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--warn); }
 
 .ov-pibig { margin-bottom: 0.25rem; }
 .ov-pisub { color: var(--muted); font-size: var(--fs-xs); line-height: 1.45; }
-.ov-pisub .bad, .ov-table .bad { color: var(--danger); }
+.ov-pisub .bad, .ov-table .bad { color: var(--bad); }
 .ov-pipills { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.55rem; }
-.ov-pipill { padding: 0.12rem 0.45rem; border: 1px solid var(--box-edge); border-radius: var(--r-xs); }
-.ov-pipill.expired { border-color: var(--danger); color: var(--danger); }
-.ov-pipill.soon { border-color: var(--gold); color: var(--gold); }
+.ov-pipill.expired { color: var(--bad); }
+.ov-pipill.soon { color: var(--warn); }
 
 /* Security chips (directory clones, location card, colonies). */
 
@@ -112,7 +106,7 @@
 .ov-clone-main { display: block; padding: 0.55rem 0.65rem; color: var(--text); }
 .ov-clone-main:hover { text-decoration: none; }
 .ov-clone-r1 { display: flex; align-items: center; gap: 0.45rem; }
-.ov-activedot { flex: 0 0 auto; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--kept); }
+.ov-activedot { flex: 0 0 auto; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); }
 .ov-clone-r2 { display: block; margin-top: 0.25rem; color: var(--muted); font-size: var(--fs-xs); line-height: 1.5; }
 .ov-slotbadges { display: flex; gap: 0.22rem; margin-top: 0.45rem; }
 .ov-slotbadges i { display: inline-flex; align-items: center; justify-content: center; width: 1.25rem; height: 1.25rem; border: 1px solid var(--gold); border-radius: var(--r-sm); color: var(--gold); font-size: var(--fs-2xs); font-style: normal; font-weight: 700; }
@@ -128,7 +122,7 @@
 /* ---- Center: training strip, tools, implant strip ---- */
 .ov-trainstrip { margin: 0.9rem 0; padding: 0.7rem 0.85rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--row-alt); }
 .ov-ts-head { display: flex; justify-content: space-between; gap: 1rem; color: var(--muted); font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; }
-.ov-ts-head .cd { color: var(--gold); text-transform: none; letter-spacing: 0; font-weight: 600; }
+.ov-ts-head .cd { color: var(--text-bright); text-transform: none; letter-spacing: 0; font-weight: 600; }
 .ov-trainnow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin-top: 0.4rem; }
 /* The header sub-line rule gives .ov-sub a bottom margin; in this
    row the margin lifts the sub-line text off the shared center the
@@ -137,18 +131,17 @@
 .ov-trainnow .sk { font-weight: 700; font-size: var(--fs-lg); }
 .ov-sub { color: var(--muted); font-size: var(--fs-xs); }
 .ov-qsum { margin: 0.55rem 0 0; color: var(--muted); font-size: var(--fs-xs); }
-.ov-qsum b { color: var(--gold); }
+.ov-qsum b { color: var(--text-bright); }
 .ov-qlist { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem 1.4rem; }
 .ov-qline { display: flex; align-items: baseline; gap: 0.5rem; min-width: 0; padding: 0.28rem 0.55rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); font-size: var(--fs-xs); }
-.ov-qline .qn { flex: none; color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums; }
+.ov-qline .qn { flex: none; color: var(--text-bright); font-weight: 700; font-variant-numeric: tabular-nums; }
 .ov-qline .qnm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
 .ov-qline .ov-pips { flex: none; margin-left: auto; align-self: center; }
 @container console (width >= 46rem) {
   .ov-qlist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .ov-ts-foot { margin: 0.5rem 0 0; color: var(--muted); font-size: var(--fs-xs); }
-.ov-main .pilltabs { margin-top: 0.7rem; }
-.ov-main .fchips { margin-top: 0.7rem; }
+.ov-main > .crumbs { margin-bottom: var(--space-3); }
 .ov-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.8rem 0 0.4rem; }
 .ov-search { flex: 1 1 16rem; padding: 0.5rem 0.7rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--input-bg); color: var(--text); }
 .ov-planpick { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--muted); font-size: var(--fs-sm); }
@@ -189,7 +182,6 @@
 .ov-table .ov-nmline { display: flex; align-items: center; min-width: 0; }
 .ov-table .ov-nm { font-size: var(--fs-sm); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-table .ov-tag { flex: none; }
-.ov-table .ov-tag { padding: 0.02rem 0.32rem; }
 .ov-table th.r, .ov-table td.r { text-align: right; }
 .ov-table th:first-child, .ov-table th:last-child { text-align: center; }
 .ov-table tr.sel td { background: var(--glass); }
@@ -205,9 +197,9 @@
 }
 .ov-lvl.zero { color: var(--muted); }
 .ov-table .ov-nm { font-family: var(--font-body); font-size: var(--fs-sm); font-weight: 400; }
-.ov-tag { margin-left: 0.45rem; padding: 0.05rem 0.4rem; border-radius: var(--r-xs); }
-.ov-tag.mastered { background: color-mix(in srgb, var(--kept) 14%, transparent); color: var(--kept); border: 1px solid var(--kept); }
-.ov-tag.untrained { color: var(--muted); border: 1px solid var(--box-edge); }
+.ov-tag { margin-left: 0.45rem; }
+.ov-tag.mastered { color: var(--good); }
+.ov-tag.untrained { color: var(--muted); }
 .ov-pips { display: inline-flex; gap: 0.18rem; }
 .ov-pips i { flex: none; width: 0.7rem; height: 0.7rem; border: 1px solid var(--box-edge); border-radius: 2px; }
 .ov-pips i.f { background: var(--gold); border-color: var(--gold); }
@@ -229,12 +221,12 @@
 .ov-eft { padding: 0.35rem 0.6rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); font-weight: 600; white-space: nowrap; }
 .ov-idesc { color: var(--muted); font-size: var(--fs-sm); line-height: 1.55; }
 .ov-insp .modrow-val { text-align: right; }
-.ov-insp .modrow-val.done { color: var(--kept); }
-.ov-sn { display: inline-block; min-width: 1.9rem; color: var(--gold); font-weight: 700; font-size: var(--fs-xs); }
+.ov-insp .modrow-val.done { color: var(--good); }
+.ov-sn { display: inline-block; min-width: 1.9rem; color: var(--text-bright); font-weight: 700; font-size: var(--fs-xs); }
 .ov-empty { color: var(--muted); }
 .ov-stagedstrip { margin: 0 0 0.9rem; padding: 0.7rem 0.85rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--panel); }
 .ov-unstage { color: var(--muted); padding: 0 0.2rem; }
-.ov-unstage:hover { color: var(--danger); text-decoration: none; }
+.ov-unstage:hover { color: var(--bad); text-decoration: none; }
 .ov-export { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 0.7rem; }
 .ov-export details { flex-basis: 100%; }
 .ov-export summary { color: var(--muted); font-size: var(--fs-xs); cursor: pointer; }
@@ -249,9 +241,8 @@
   .ov-pips i.train { animation: none; }
 }
 
-/* ---- Narrow page: the head stacks, the total reads left ---- */
+/* ---- Narrow page: the head stacks, the share controls go under it ---- */
 @container page (width < 46rem) {
   .ov-head { flex-direction: column; }
-  .ov-total { text-align: left; }
   .ov-share { margin-left: 0; flex-direction: row; align-items: center; gap: 0.8rem; }
 }

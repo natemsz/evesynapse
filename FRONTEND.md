@@ -262,33 +262,27 @@ The bar is then a plain `<nav class="l-tabbar">` of links to
 battle report (battle_report.html) is the worked example. It has no tab
 roles: those are for panels that are all on the page.
 
-### Segmented filter & mode selectors (`.seg`) and in-page tablists (`.l-seg`)
+### Switches (`.l-seg`)
 
-- **Filter, view, window, and status switches (`.seg`, style.css):**
-  Use `.seg` whenever a page switches between mutually exclusive views,
-  time windows, listing states, or filter type toggles. Joined segments
-  sit inside one bordered box with full-height vertical `1px` dividers
-  and solid accent fill on the selected segment (`.on`,
-  `aria-current="page"`, `aria-selected="true"`, or a checked
-  `<input>`). Never invent page-local pill switches for this pattern.
-  - **Checkbox / multi-toggle groups** wrap `<label>` items inside
-    `<div class="seg ..." role="group">`. Contract Search's
-    `Item Exchange | Auctions | Couriers` bar (`contract_search.html`,
-    `.seg.cs-types`) is the worked example.
-  - **Link mode switches** wrap `<a href="...">` items inside
-    `<nav class="seg">` and mark the active link with `class="on"` and
-    `aria-current="page"`.
-  - **Labeled switch rows** place one or more `.seg` controls inside
-    `.seg-row > .seg-group` with a `.seg-label` linked via
-    `aria-labelledby` (avoid redundant `role="navigation"` on `<nav>`).
-    Add `.seg-row--end` to right-align a switch row above a filter
-    panel. Market Trends (`market_trends.html`) and Abyssal Market
-    (`abyssal_marketplace.html`) are the worked examples.
-- **In-page tablists (`.l-seg`, layout.css):** Reserve `.l-seg` for
-  progressive-enhancement `[data-tabs]` tablists
-  (`<div class="l-seg" role="tablist" data-tabs hidden>`) whose
-  `<button role="tab" aria-selected="true|false" aria-controls="...">`
-  controls toggle local panels without a reload.
+`.l-seg` (layout.css) is the one switch: a joined box, as tall as a
+field, for a few choices of which one is always on. Views, time windows,
+listing states and local panels all use it. The pick wears `--sel-bg`
+and `--sel-edge`, never a solid accent.
+
+- **Links:** `<nav class="l-seg">` around `<a href="...">` items; the
+  active one has `class="on"` and `aria-current="page"`.
+- **Panels on the page:** `<div class="l-seg" role="tablist" data-tabs
+  hidden>` around `<button role="tab" aria-selected="true|false"
+  aria-controls="...">` items (see "Tabs").
+- **Checkboxes**, where several can be on: `<div class="l-seg"
+  role="group">` around `<label>` items. Contract Search's
+  `Item Exchange | Auctions | Couriers` is the worked example.
+- **With a label:** `.seg-row > .seg-group`, with a `.seg-label` linked by
+  `aria-labelledby`. Add `.seg-row--end` to put the row at the right edge.
+  Market Trends and Abyssal Market are the worked examples.
+
+A filter that can be off is a chip (`.fchip`). Sections of a page or of a
+work panel are tabs (`.l-tabbar`).
 
 ### Expanders (More / Less)
 
@@ -615,7 +609,7 @@ and Browse rows, the charge rows, the item sheet and the inspectors.
 - **Ship modes:** `#fg-mode-defense`, `#fg-mode-sharpshooter`,
   `#fg-mode-propulsion` and `#fg-mode-1` to `#fg-mode-3` are glyphs
   too, drawn after the game's own mode icons. The workbench's mode
-  picker (`.seg.fit-modes`, over the hardpoint tiles) wears them.
+  picker (`.l-seg.fit-modes`, over the hardpoint tiles) wears them.
 - **Where a kind comes from:** the server, never a template's own
   pick, and always the one registry in `internal/itemsheet/kinds.go`.
   A fitted figure's is `itemsheet.KindForLabel(label)` (the tooltip
@@ -795,8 +789,8 @@ a hull's Fits tab. Don't write a fit card by hand.
   "Modules" preview and "Copy". Call it once, on the
   cards the page shows. `module.NameFitHulls` names the hull classes and
   sets each card's `Kind`, `FitKindShip` or `FitKindStructure`.
-- `{{template "fitbrowser" .Browser}}` draws the search and the filters in
-  a column, and beside them the count, the sort list, the cards and the
+- `{{template "fitbrowser" .Browser}}` draws a console: the search and
+  the filters in its list pane, and beside them the count, the sort list, the cards and the
   pager, from a `*module.FitBrowserView`. `Where` follows the count
   ("263 fits saved in …") and `NewURL` adds the "New fit" button.
 - `module.FitBrowser` says where the page lives and what it filters and
@@ -885,7 +879,7 @@ column of parts:
   its body, so a later part that no longer fits is not drawn.
 - `w-spark`: the same line with no labels, filling its slot.
 - `w-bars` and `w-barspark` (`wBarChart`): one bar per day above or
-  below a zero line (gains in `--kept`, losses in `--lost`), with
+  below a zero line (gains in `--good`, losses in `--bad`), with
   the chart's ticks, hover columns and table twin; the spark form
   draws the bars alone.
 - `w-segbar` (`wSegments`): one whole split into up to six parts,
@@ -1468,6 +1462,46 @@ content looks like, never where it goes or when it stacks. That
 is the whole rule, and `TestFrameworkPageSheetsMeasureTheirOwnSpace`
 holds it for every page on the framework.
 
+### The design language
+
+One job has one part, and the part looks the same on every page. A
+reader who has learned one page then knows the next one before reading
+it. Find the job here and use its part as it is.
+
+| The job | The part | Why this one |
+| --- | --- | --- |
+| The figures a page opens with | `.l-tiles` of `.l-stat`, under the page's toolbar or subject | each figure keeps its own state, link and light, and separate tiles wrap at any width with no stray divider |
+| Figures inside a panel, or a second row | `.l-tiles.l-tiles--fit` | the same tile without the bright top line, so the eye still starts at the top of the page |
+| What a page is about: a pilot, a place, an item | `.l-subject` in an `.l-panel` | the picture, name, tags and ways onward sit in the same place every time |
+| The bright line along a block's top | the opening figures and pop-ups, nothing else | it says "start here"; on filters, lists and headings it says nothing |
+| A gain, a loss, a warning | `--good`, `--bad`, `--warn` | one color for each meaning, and the color vision modes re-color all three in one place |
+| Something that opens | `--gold` | a gold word is always a link, so a figure or a warning is never gold |
+| The pick in force, the main action | `--accent`, `--sel-bg`, `--sel-edge` | selection looks the same on a tab, a switch, a chip and a row |
+| A list with many filters | the console, filters in the list pane | the filters stay beside the results, and both sit in one frame |
+| A search with a few fields | `.l-panel.l-filterbar` over the results' own `.l-panel` | the question and the answer are two blocks |
+| Narrowing one table | a box or a switch in that table's panel head | it changes that table and nothing else |
+| One of a few views, always one on | `.l-seg` | a joined box says "pick one" |
+| Filters that can be off | `.fchip`; the ones in force from the `filter-chips` partial | loose chips say "any of these" |
+| Sections of a page or a work panel | `.l-tabbar` | an underline says "more of the same thing" |
+| The one thing a page is for | `.btn.btn-main` | it is only loud when it is alone, so a filter's Search is a plain `.btn` |
+| A status word or a kind | a badge, which sets its color and nothing else | the box comes from the word's color (style.css, "The box a badge") |
+| The state of a row or a card | a colored left edge | it lines up down a list; a colored top would read as an opening figure |
+| A share of a whole | `.l-meter`, in `--data` unless it carries a state | a colored bar means something is good, bad or running out |
+| More pages | the `pager` partial; a feed that has no count puts its "Older" link in `.l-pager` | one place and one look for "there is more" |
+| A point in time | `humanize.Moment`: `2026-12-24 03:00 UTC`; a day alone `2026-12-24` | it sorts, and it reads the same in every country |
+
+Three times keep a form of their own. A planned fleet names its weekday
+first (`Tue 2026-12-29 03:00 UTC`), because people plan by the day. A
+clock with no date says `EVE`, the clock in the game. A chart's axis
+writes `Dec 24`, because a label has little room.
+
+**Before you make a new part**, look for the job above and in "The kit".
+If a part does the job, use it, and change the part itself when it falls
+short, so every page gains. A new part needs a job that none of these
+does. Give it a row here with its reason, and a piece in the kit, in the
+same pull request. `TestPageSheetsDoNotRestylePieces` fails a page sheet
+that restyles a kit piece.
+
 ### Three rules
 
 1. **Measure the space you have, not the window.** A framework page
@@ -1559,8 +1593,7 @@ holds it for every page on the framework.
   color of the light a block catches: panels that sit side by side catch
   it along the top, and the tiles a page opens with catch it at the
   upper right and on the border that faces it. A block sets
-  `--edge-light` to catch another color. `--focus-wash` is the corner light on
-  `.l-focus` (Page parts); the default look has none.
+  `--edge-light` to catch another color.
 - The default look is the `:root` values in style.css and layout.css: a
   neutral dark whose lines and washes are white. A scheme (bg.css) names
   its own `--panel` and inks, and the steps follow from them, so a new
@@ -1586,8 +1619,9 @@ reader learns it once and reads every page by it:
 - **Color** says what the text does. Gold (`--gold`) opens
   something. `--text` is plain data, `--text-bright` the name of a
   row that does not link. `--muted` is secondary (sub-lines, units,
-  timestamps). Status colors (`--v-*`, `--kept`, `--danger`) carry
-  a state and nothing else. Titles and figures are plain, so gold
+  timestamps). Status colors (`--good`, `--bad`,
+  `--warn`) carry a state and nothing else; `--v-*` is for a category
+  that must stay apart in the color vision modes. Titles and figures are plain, so gold
   always means a link and the accent always means an action.
 
 | Role | Face | Size | Weight | Color |
@@ -1666,8 +1700,7 @@ it. These are the rules that go with them:
   a phone. Actions too wide for that take their own row.
 - **Tiles** (`.l-tiles`) count themselves, so a tile that is only
   sometimes there needs nothing extra, and a row never splits 3 and 1.
-  `.l-tiles--strip` joins them into one strip a third of the height, for a
-  summary above the work. They count from the page's width, so a row inside
+  They count from the page's width, so a row inside
   a panel or a side pane takes `.l-tiles--fit`, which counts from its own.
 - **What holds a block spaces it.** A panel has no margin of its own, and
   tabs, headings and buttons drop theirs inside a stack, a row or a heading
@@ -1679,11 +1712,9 @@ it. These are the rules that go with them:
   "A block standing on its own"). A block inside another one flattens to
   a cell, because the outer block carries the depth. Nest a block only
   when it really sits in another.
-- **The focus block** (`.l-focus`) goes beside the block's own classes,
-  once per page, at the top. Its wash is a pseudo-element, so the block's
-  own background stays. While something in it has focus or a search list
-  is open it comes forward (z-index 20, zero specificity), so its lists
-  draw over the blocks below.
+- **The subject** (`.l-subject`) is what the page is about: `.l-pic` for
+  the picture, `.l-subject-id` for the name, the tags and the ways onward.
+  It comes first, in an `.l-panel`, and the page's figures follow it.
 - **`.l-root`** marks what belongs to the page's top level (summary cards,
   overview tables, banners). On a narrow page it steps aside once the
   reader goes below the console's top level.
@@ -1820,9 +1851,12 @@ Assets and the Character overview are the worked examples.
 - **Escape closes an open drawer** (app.js), the same as its close
   link, while the drawer shows and the reader is not typing or in a
   dialog.
-- **A list pane that holds only filters** takes `data-narrow="above"`:
-  on a phone it stays above the main pane instead of being a screen of
-  its own (the LP Store).
+- **A list pane that holds only filters** takes `data-narrow="above"`: it
+  stays beside the results down to 34rem, and under that it goes above
+  them instead of being a screen of its own. Its bar says "Filters", with
+  "Clear filters" there only while one is in force, and its button names
+  what it brings: "Show offers", "Show fits", "Show contracts". LP Store,
+  Contract Search and the loadout lists are the worked examples.
 - **A main pane made of panels** goes in `.l-panes.l-panes--bare`, which
   draws no frame around them (the market's item page, whose watchlist is
   an inspector over the page).
@@ -1895,8 +1929,11 @@ With less room: it takes the full width. The heading row's link or tabs move und
 - `.l-keepcase`: on a heading that is an item, pilot or place name: it keeps the case the game writes it in
 - `.l-note`: a sentence at the foot: how a figure is worked out
 
-**Focus** (`/dev/kit/focus`). The block at the top that holds what the page is about, such as an item's name and picture. Use it once per page.
-With less room: it takes the full width and stays at the top.
+**Subject** (`/dev/kit/subject`). The one thing a page is about: its picture, its name, what it is and where to go from here. It opens the page, and its figures follow it as Stats.
+With less room: the picture gets smaller and the text wraps beside it.
+
+- `.l-pic`: the picture. --l-pic on the block is its size
+- `.l-subject-id`: the name, a line of what it is, and the links onward in an .l-cluster
 
 **Console** (`/dev/kit/console`). A list, what you picked from it, and the detail of one row, side by side. Use it for any page where people pick from a list.
 With less room: it shows one pane at a time, like the screens of a phone app, with a back link at the top.
@@ -1953,14 +1990,13 @@ With less room: it stays as it is, up to its height.
 
 ### Kit: Data
 
-**Stats** (`/dev/kit/stats`). A row of headline figures, each with a label and a short line under it.
+**Stats** (`/dev/kit/stats`). The figures a page opens with, each in a tile of its own with a label and a short line under it. They are the only block with the theme's color along the top, so a reader finds them first.
 With less room: two to a row. With an odd number, the first one takes the whole row.
 
 - `data-narrow="figures"`: without room: two to a row, and only the figures: the lines under them go, so the work below starts higher.
-- `.l-tiles--cards`: on the row: for taller cards that hold several lines, which stay one to a row until a pair fits
-- `.l-tiles--strip`: on the row: joins the stats into one low strip, for a summary above the work
+- `.l-tiles--cards`: on the row: for panels in place of stats, where each figure needs several lines. They stay one to a row until a pair fits
 - `.l-tiles--money`: on the row: a tile catches light in the color of its state (.ok, .warn, .hot), for figures that are ISK
-- `.l-tiles--fit`: on the row: as many to a row as the row itself has room for. Use it inside a panel or a side pane. --l-tile is the narrowest one may be
+- `.l-tiles--fit`: on the row: as many to a row as the row itself has room for. Use it inside a panel or a side pane, where the tiles are plain. --l-tile is the narrowest one may be
 - `.warn`: on a stat: the figure in the warning color (.hot for bad, .ok for good)
 - `.pos, .neg`: on a figure or its line: good news in green, bad news in red, in the reader's own colors
 - `.keep`: on a line under a figure: it stays when the others go
@@ -2051,7 +2087,7 @@ With less room: each row's name goes over its chips. On a phone the rows are in 
 - `{{template "filter-chips" .}}`: draws the filters in force, each with a cross that removes it
 - `.on`: on a chip: it is the one in force
 
-**Switch** (`/dev/kit/switch`). Two to five choices where one is always on, such as a time window. Each is a link, so it works without JavaScript.
+**Switch** (`/dev/kit/switch`). A few choices where one is always on, such as a view or a time window, joined in one box as tall as a field. Each is a link, so it works without JavaScript.
 With less room: it stays on one line, and moves under its label when the two do not fit side by side.
 
 - `.on`: on the choice in force, with aria-current="page"

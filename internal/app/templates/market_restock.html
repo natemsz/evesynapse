@@ -12,7 +12,7 @@
   <p class="prose">Set target stock levels for the items you trade. The planner compares each target against your open sell orders, shows the shortfall, and estimates the restock cost at the market sell prices of the region you pick.</p>
 </div>
 
-<div class="l-panel l-focus mk-filters">
+<div class="l-panel mk-filters">
   <div class="region-pick"><span class="field-label">Pricing region</span>{{template "regionselector" $s.Picker}}</div>
 </div>
 
@@ -39,7 +39,7 @@
 </form>
 
 {{if $s.HasData}}
-<section class="l-panel mk-results">
+<section class="l-panel">
   <div class="mk-bar"><h2 class="mk-title">Targets <small>largest shortfall first · {{$s.RegionName}}{{if $s.AsOf}} · {{$s.AsOf}}{{end}}</small></h2></div>
   <div class="tw">
   <table class="mk-table" data-narrow="cards" data-rank="4">
@@ -68,7 +68,7 @@
   </div>
 </section>
 {{else}}
-<section class="l-panel mk-results">
+<section class="l-panel">
   <h2 class="mk-title">No targets yet</h2>
   <p class="prose">Add your first restock target above, for example the ammo or modules you sell regularly. The planner tracks your open sell orders against each target and shows what needs restocking.</p>
 </section>

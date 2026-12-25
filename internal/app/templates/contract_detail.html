@@ -18,9 +18,9 @@
 <div class="cd-layout">
 <div class="cd-side">
 
-<section class="l-panel l-focus cd-hero" aria-labelledby="cd-title">
+<section class="l-panel cd-hero" aria-labelledby="cd-title">
   <div class="cd-hero-tags">
-    <span class="cs-type {{if eq $d.TypeLabel "Item exchange"}}t-exchange{{else if eq $d.TypeLabel "Auction"}}t-auction{{else}}t-courier{{end}}">{{$d.TypeLabel}}</span>
+    <span class="badge">{{$d.TypeLabel}}</span>
     {{if $d.DealNote}}{{if $d.IsDeal}}<span class="cd-dealbadge">{{$d.DealNote}}</span>{{else if $d.IsEstimatedDeal}}<span class="cd-estbadge" title="{{$d.DealEvidenceNote}}">Estimated deal</span>{{end}}{{end}}
   </div>
   <h2 class="cd-title" id="cd-title">{{if $d.Title}}{{$d.Title}}{{else}}{{$d.TypeLabel}} contract{{end}}</h2>

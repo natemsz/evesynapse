@@ -43,7 +43,7 @@
 <div class="l-console cal" data-depth="{{$depth}}" data-land-top>
 <div class="l-panes">
 <section class="l-pane l-pane--main cal-events" aria-label="Upcoming events">
-{{if gt (len .Calendar.Filters) 1}}<div class="fchips cal-filters" role="group" aria-label="Your response">{{range .Calendar.Filters}}<a class="fchip{{if .On}} on{{end}}" href="{{.Href}}">{{.Label}} {{.Count}}</a>{{end}}</div>{{end}}
+{{if gt (len .Calendar.Filters) 1}}<nav class="l-seg" aria-label="Your response">{{range .Calendar.Filters}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}} {{.Count}}</a>{{end}}</nav>{{end}}
 {{if .Calendar.Events.Note}}
 <p><small>{{.Calendar.Events.Note}}</small></p>
 {{else if .Calendar.Events.Warming}}

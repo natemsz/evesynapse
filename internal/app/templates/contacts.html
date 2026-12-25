@@ -23,8 +23,8 @@
   <svg class="ct-bar-svg" viewBox="0 0 1000 14" preserveAspectRatio="none" aria-hidden="true">{{range .}}<rect class="ct-seg ct-{{.Tier}}" x="{{.X}}" y="0" width="{{.W}}" height="14"><title>{{.Label}}: {{.Count}}</title></rect>{{end}}</svg>
   <figcaption class="ct-legend">{{range .}}<span><i class="ct-dot ct-{{.Tier}}"></i>{{.Label}} {{.Count}}</span>{{end}}</figcaption>
 </figure>{{end}}
-<div class="pilltabs ct-tabs" role="group" aria-label="Standing">{{range .Contacts.Tabs}}<a class="pilltab{{if .On}} on{{end}}" href="{{.Href}}">{{.Label}} <span class="cnt">{{.Count}}</span></a>{{end}}</div>
-{{if gt (len .Contacts.Kinds) 2}}<div class="fchips ct-kinds" role="group" aria-label="Kind">{{range .Contacts.Kinds}}<a class="fchip{{if .On}} on{{end}}" href="{{.Href}}">{{.Label}} {{.Count}}</a>{{end}}</div>{{end}}
+<div class="l-seg ct-tabs" role="group" aria-label="Standing">{{range .Contacts.Tabs}}<a {{if .On}}class="on"{{end}} href="{{.Href}}">{{.Label}} <span class="cnt">{{.Count}}</span></a>{{end}}</div>
+{{if gt (len .Contacts.Kinds) 2}}<nav class="l-seg" aria-label="Kind">{{range .Contacts.Kinds}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}} {{.Count}}</a>{{end}}</nav>{{end}}
 {{if .Contacts.Rows}}
 <div class="tw">
 <table class="ct-table" data-narrow="cards">

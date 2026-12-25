@@ -23,10 +23,19 @@
 
     function qsa(sel, el) { return Array.prototype.slice.call((el || root).querySelectorAll(sel)); }
 
+    // Marks the button in force in a row of them.
+    function pick(sel, isOn) {
+      qsa(sel).forEach(function (b) {
+        var on = isOn(b);
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+    }
+
     // --- Views ------------------------------------------------------------
     function showView(name) {
       qsa("[data-wb-view]").forEach(function (s) { s.hidden = s.getAttribute("data-wb-view") !== name; });
-      qsa(".wb-tab").forEach(function (t) { t.classList.toggle("is-active", t.getAttribute("data-wb-tab") === name); });
+      pick(".l-tabbar > [data-wb-tab]", function (t) { return t.getAttribute("data-wb-tab") === name; });
     }
     qsa("[data-wb-tab]").forEach(function (b) {
       b.addEventListener("click", function () { showView(b.getAttribute("data-wb-tab")); });
@@ -72,6 +81,8 @@
       var lNone = root.querySelector("[data-wb-local-none]");
       if (lNone) lNone.hidden = localVisible > 0 || !root.querySelector(".wb-pilot");
 
+      pick("[data-wb-flag]", function (b) { return b.getAttribute("data-wb-flag") === flagFilter; });
+
       // The active-filters line.
       var active = [];
       if (gridFilter !== "all") active.push(filterNames[gridFilter]);
@@ -87,9 +98,7 @@
 
     function setMode(attr, btn, panelsAttr) {
       var name = btn.getAttribute(attr);
-      qsa("[" + attr + "]").forEach(function (b) {
-        if (b.classList.contains("wb-mode")) b.classList.toggle("is-active", b === btn);
-      });
+      pick("[" + attr + "]", function (b) { return b === btn; });
       qsa("[" + panelsAttr + "]").forEach(function (p) { p.hidden = p.getAttribute(panelsAttr) !== name; });
       applyFilters();
       return name;
@@ -103,14 +112,14 @@
     qsa("[data-wb-grid]").forEach(function (b) {
       b.addEventListener("click", function () {
         gridFilter = b.getAttribute("data-wb-grid");
-        qsa("[data-wb-grid].wb-mode").forEach(function (m) { m.classList.toggle("is-active", m === b); });
+        pick(".l-seg > [data-wb-grid]", function (m) { return m.getAttribute("data-wb-grid") === gridFilter; });
         applyFilters();
       });
     });
     qsa("[data-wb-standing]").forEach(function (b) {
       b.addEventListener("click", function () {
         standingFilter = b.getAttribute("data-wb-standing");
-        qsa("[data-wb-standing]").forEach(function (m) { m.classList.toggle("is-active", m === b); });
+        pick("[data-wb-standing]", function (m) { return m === b; });
         applyFilters();
       });
     });
@@ -124,8 +133,8 @@
     var clearBtn = root.querySelector("[data-wb-clear-filters]");
     if (clearBtn) clearBtn.addEventListener("click", function () {
       gridFilter = "all"; standingFilter = "all"; flagFilter = "";
-      qsa("[data-wb-grid].wb-mode").forEach(function (m) { m.classList.toggle("is-active", m.getAttribute("data-wb-grid") === "all"); });
-      qsa("[data-wb-standing]").forEach(function (m) { m.classList.toggle("is-active", m.getAttribute("data-wb-standing") === "all"); });
+      pick(".l-seg > [data-wb-grid]", function (m) { return m.getAttribute("data-wb-grid") === "all"; });
+      pick("[data-wb-standing]", function (m) { return m.getAttribute("data-wb-standing") === "all"; });
       applyFilters();
     });
 

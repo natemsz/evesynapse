@@ -14,6 +14,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/humanize"
@@ -25,13 +26,6 @@ const (
 	abyssalMarketPerPage = 40
 	abyssalMarketMaxPage = 100
 )
-
-type abyssalMarketPager struct {
-	Page, Pages                             int
-	FirstHref, PrevHref, NextHref, LastHref string
-	LandTarget                              string
-	FirstFrag, PrevFrag, NextFrag, LastFrag string
-}
 
 type abyssalMarketSortOpt struct {
 	Value    string
@@ -148,7 +142,7 @@ type abyssalMarketView struct {
 	Total          int64
 	TotalLabel     string
 	Rows           []abyssalMarketRow
-	Pager          *abyssalMarketPager
+	Pager          *module.PageNav
 	Depth          int
 	CloseHref      string
 	Insp           *abyssalMarketInsp
@@ -699,24 +693,10 @@ func (app *mod) shapeAbyssalMarketRows(ctx context.Context, rows []db.SearchAbys
 	return out
 }
 
-func buildAbyssalMarketPager(q url.Values, page, pages int) *abyssalMarketPager {
-	if pages <= 1 {
-		return nil
-	}
-	pg := &abyssalMarketPager{Page: page, Pages: pages, LandTarget: ".abm"}
-	if page > 1 {
-		pg.FirstHref = buildAbyssalMarketHref(q, map[string]string{"page": "", "pick": ""})
-		prev := ""
-		if page > 2 {
-			prev = strconv.Itoa(page - 1)
-		}
-		pg.PrevHref = buildAbyssalMarketHref(q, map[string]string{"page": prev, "pick": ""})
-	}
-	if page < pages {
-		pg.NextHref = buildAbyssalMarketHref(q, map[string]string{"page": strconv.Itoa(page + 1), "pick": ""})
-		pg.LastHref = buildAbyssalMarketHref(q, map[string]string{"page": strconv.Itoa(pages), "pick": ""})
-	}
-	return pg
+func buildAbyssalMarketPager(q url.Values, page, pages, total int) *module.PageNav {
+	return module.BuildPageNav(page, pages, total, "abm", func(p int) string {
+		return buildAbyssalMarketHref(q, map[string]string{"page": module.PageParam(p), "pick": ""})
+	})
 }
 
 func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q url.Values, now time.Time) *abyssalMarketView {
@@ -728,7 +708,7 @@ func (app *mod) buildAbyssalMarketView(ctx context.Context, r *http.Request, q u
 	rows, page, pages := app.queryAbyssalMarketplace(ctx, v, rc, pq, now)
 	v.CloseHref = buildAbyssalMarketHref(q, map[string]string{"pick": ""})
 	v.Rows = app.shapeAbyssalMarketRows(ctx, rows, q, pq.pickID)
-	v.Pager = buildAbyssalMarketPager(q, page, pages)
+	v.Pager = buildAbyssalMarketPager(q, page, pages, int(v.Total))
 
 	if pq.pickID > 0 {
 		if ab, err := app.queries.GetAbyssalItem(ctx, pq.pickID); err == nil {

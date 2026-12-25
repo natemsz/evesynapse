@@ -12,7 +12,7 @@
   <div class="l-head-act"><a class="btn btn-quiet" href="/market/scanner/">Spread Scanner</a></div>
 </div>
   {{if .HasIdeas}}
-  <section class="l-panel mk-results">
+  <section class="l-panel">
   <div class="ti">
     <div class="ti-tabs" role="tablist" aria-label="Trade strategies" data-tabs hidden>
       {{range $i, $g := .Groups}}<button type="button" role="tab" class="ti-acc ti-a{{.Accent}}" id="{{.ID}}-tab" aria-controls="{{.ID}}" aria-selected="{{if eq $i 0}}true{{else}}false{{end}}">{{.Title}}<small>{{len .Ideas}}</small></button>{{end}}

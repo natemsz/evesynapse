@@ -3,20 +3,11 @@
    chart fills included, so the page follows the account's
    color scheme like the rest of the site. */
 
-.an-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: .7rem; margin-bottom: 1rem; }
-.admin-live > .an-kpis { margin-bottom: 0; }
 /* The ESI tab's per-family tiles: a family's tile is wide
    enough for its tallies on one line, and its meter sits
    under them at the tile's full width. */
-.an-families { grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); }
+.an-families { --l-tile: 12.5rem; }
 .an-families .an-bar-svg { width: 100%; margin-top: .5rem; }
-.an-kpi { border: 1px solid var(--glass-edge); border-radius: var(--r-md); padding: .7rem .8rem; background: var(--glass); }
-.an-kpi .k-l { font-size: var(--fs-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.an-kpi .k-v { font-family: var(--font-num); font-size: var(--fs-4xl); color: var(--text-bright); margin: .15rem 0 .05rem; }
-.an-kpi .k-s { font-size: var(--fs-xs); color: var(--muted); }
-.an-kpi .up { color: var(--success); }
-.an-kpi .warn { color: var(--gold); }
-.an-kpi .bad { color: var(--danger); }
 
 /* Two panels side by side only while each gets 30rem; the zero
    track minimum keeps a chart's own width from pushing a column
@@ -36,7 +27,7 @@
 .an-mono { font-family: var(--font-mono); font-size: var(--fs-xs); }
 .an-bar-svg { flex: 999 1 6rem; min-width: 0; height: .62rem; display: block; border-radius: .3rem; overflow: hidden; }
 .an-bar-bg { fill: var(--row); }
-.an-grad-a { stop-color: var(--danger); }
+.an-grad-a { stop-color: var(--bad); }
 .an-grad-b { stop-color: var(--accent); }
 .an-bar-val { flex: 0 1 auto; max-width: 12.5rem; min-width: 0; margin-left: auto; text-align: right; color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 
@@ -46,9 +37,9 @@
 .an-feed { border: 1px solid var(--glass-edge); border-radius: var(--r-md); padding: .55rem .7rem; background: var(--glass); }
 .an-feed .f-n { font-size: var(--fs-xs); color: var(--text); }
 .an-feed .f-a { float: right; font-family: var(--font-mono); font-size: var(--fs-xs); }
-.an-ok { color: var(--success); }
-.an-warn-t { color: var(--gold); }
-.an-bad-t { color: var(--danger); }
+.an-ok { color: var(--good); }
+.an-warn-t { color: var(--warn); }
+.an-bad-t { color: var(--bad); }
 
 .an-note { font-size: var(--fs-xs); color: var(--muted); }
 /* A note that carries the prose treatment takes the prose size
@@ -67,16 +58,16 @@
 .an-s2 { fill: var(--accent); opacity: .95; }
 .an-s3 { fill: var(--muted-2); opacity: .85; }
 .an-s4 { fill: var(--gold); opacity: .85; }
-.an-s5 { fill: var(--danger); opacity: .85; }
+.an-s5 { fill: var(--bad); opacity: .85; }
 .an-grid { stroke: var(--box-edge); stroke-width: 1; }
 .an-line-a { stroke: var(--accent); stroke-width: 1.7; fill: none; }
 .an-line-a-fill { fill: var(--accent); fill-opacity: .16; stroke: none; }
 .an-line-b { stroke: var(--gold); stroke-width: 1.7; fill: none; }
 .an-line-b-fill { fill: var(--gold); fill-opacity: .16; stroke: none; }
-.an-line-c { stroke: var(--success); stroke-width: 1.7; fill: none; }
-.an-line-c-fill { fill: var(--success); fill-opacity: .16; stroke: none; }
-.an-line-d { stroke: var(--danger); stroke-width: 1.7; fill: none; }
-.an-line-d-fill { fill: var(--danger); fill-opacity: .14; stroke: none; }
+.an-line-c { stroke: var(--gold); stroke-width: 1.7; fill: none; }
+.an-line-c-fill { fill: var(--gold); fill-opacity: .16; stroke: none; }
+.an-line-d { stroke: var(--bad); stroke-width: 1.7; fill: none; }
+.an-line-d-fill { fill: var(--bad); fill-opacity: .14; stroke: none; }
 .an-ref { stroke: var(--gold); stroke-width: 1; stroke-dasharray: 5 4; }
 .an-svg-note { fill: var(--muted); font-size: var(--fs-2xs); }
 .an-ref-t { fill: var(--gold); }
@@ -85,21 +76,20 @@
    memory bars, and color keys beside memory table rows. */
 .an-sw-a { background: var(--accent); fill: var(--accent); }
 .an-sw-b { background: var(--gold); fill: var(--gold); }
-.an-sw-c { background: var(--success); fill: var(--success); }
-.an-sw-d { background: var(--danger); fill: var(--danger); }
+.an-sw-c { background: var(--gold); fill: var(--gold); }
+.an-sw-d { background: var(--bad); fill: var(--bad); }
 .an-sw-cache { background: var(--k-shield); fill: var(--k-shield); }
 .an-sw-muted { background: var(--muted-2); fill: var(--muted-2); }
 .an-sw-free { background: transparent; box-shadow: inset 0 0 0 1px var(--muted); fill: transparent; }
 
 /* Worker cycle series: one hue per worker, rotated off the
    scheme accent so the four stay apart in every scheme. The
-   generic series tokens cannot do this: under a scheme --gold
-   and --success are the same colour, which drew Characters and
-   Market identically, with Contracts' danger pink beside them.
+   generic series tokens cannot do this: the state colors
+   would also say that a worker is doing well or badly.
    Vision modes take the retuned status palette instead. */
 :root {
   --an-w-main: var(--accent);
-  --an-w-characters: var(--kept);
+  --an-w-characters: var(--good);
   --an-w-characters: oklch(from var(--accent) 0.78 0.14 calc(h + 110));
   --an-w-market: var(--k-shield);
   --an-w-market: oklch(from var(--accent) 0.78 0.14 calc(h + 200));
@@ -189,12 +179,12 @@ a.an-mini-main:hover { color: var(--accent); }
 .an-legend i.an-s2 { background: var(--accent); }
 .an-legend i.an-s3 { background: var(--muted-2); }
 .an-legend i.an-s4 { background: var(--gold); }
-.an-legend i.an-s5 { background: var(--danger); }
+.an-legend i.an-s5 { background: var(--bad); }
 
 /* Phase bar segments and their legend swatches: background
    tints the HTML swatch, fill tints the SVG segment rect. */
 .an-ph-public { background: var(--accent); fill: var(--accent); }
-.an-ph-warming { background: var(--an-ph-1, var(--kept)); fill: var(--an-ph-1, var(--kept)); }
+.an-ph-warming { background: var(--an-ph-1, var(--good)); fill: var(--an-ph-1, var(--good)); }
 .an-ph-truevalues { background: var(--an-ph-2, var(--unverified)); fill: var(--an-ph-2, var(--unverified)); }
 .an-ph-intel { background: var(--an-ph-3, var(--k-shield)); fill: var(--an-ph-3, var(--k-shield)); }
 .an-ph-swarm { background: var(--an-ph-4, var(--k-calibration)); fill: var(--an-ph-4, var(--k-calibration)); }
@@ -294,9 +284,4 @@ a.an-mini-main:hover { color: var(--accent); }
   gap: 0.25rem;
   font-size: var(--fs-xs);
   color: var(--muted);
-}
-.au-pages {
-  display: flex;
-  gap: 0.6rem;
-  margin-top: 0.8rem;
 }

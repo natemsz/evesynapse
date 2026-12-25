@@ -326,9 +326,12 @@
   --text: #e6e7e9;
   --text-bright: #fff;
   --accent: #f26619;
-  --success: #ffd27a;
-  --danger: #ef5350;
   --gold: #ffd27a;
+  /* What a figure or a row says about itself, the same three
+     everywhere: a gain, a loss, something to look at soon. */
+  --good: #2fbf9a;
+  --bad: #ef5350;
+  --warn: #f0b429;
   --quiet-fill: color-mix(in srgb, var(--panel) 65%, transparent);
   --focus-ring: color-mix(in srgb, var(--accent) 55%, var(--text-bright));
   --nav-head: var(--gold);
@@ -339,14 +342,11 @@
      text and muted, derived here so each theme mixes its own from
      its own text and muted values. */
   --prose: color-mix(in srgb, var(--text) 55%, var(--muted));
-  /* The Profit page's semantic tokens: capital that came back,
-     verified profit kept, value lost to fees and taxes, and sales
-     whose cost is unverified. Every scheme (bg.css) and the light
-     theme retune all four so kept and lost stay distinct at a
-     glance in each; chart rules name only these tokens. */
+  /* The Profit page's two own series: capital that came back, and
+     sales whose cost is unverified. Profit kept is --good and value
+     lost is --bad. Every scheme (bg.css) tunes all four, so they
+     stay distinct at a glance in each. */
   --recycled: #7d828a;
-  --kept: #2fbf9a;
-  --lost: #ef5350;
   --unverified: #fb923c;
   --panel: #101113;
   --panel-head: rgba(16, 17, 19, 0.62);
@@ -721,7 +721,7 @@ main {
   font-size: var(--fs-xs);
   font-weight: var(--fw-display);
   letter-spacing: normal;
-  color: var(--success);
+  color: var(--gold);
   text-decoration: none;
   padding: 0.2rem 0.45rem;
   border-radius: var(--r-sm);
@@ -790,12 +790,8 @@ main {
   border-radius: var(--r-xs);
   padding: 0.7rem 0.85rem;
 }
-/* A segmented control: joined options inside one small box.
-   Items are labels, buttons or links; the current one takes
-   .on, [aria-current], or [aria-selected="true"] (or the consumer's
-   checked state) and the accent fill. Pair labeled groups inside
-   .seg-row > .seg-group (.seg-label + .seg); add .seg-row--end to
-   right-align a row above filters. */
+/* Switches in a row, each with its label: .seg-row > .seg-group
+   (.seg-label + .l-seg). .seg-row--end puts the row at the right edge. */
 .seg-row {
   display: flex; flex-wrap: wrap; align-items: center;
   gap: var(--space-2) var(--space-4);
@@ -809,26 +805,6 @@ main {
   font-size: var(--fs-2xs); font-weight: var(--fw-display);
   letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
 }
-.seg {
-  display: inline-flex; align-items: stretch; overflow: hidden;
-  background: var(--row-alt);
-  border: 1px solid var(--box-edge);
-  border-radius: var(--r-xs);
-}
-.seg > * {
-  display: inline-flex; align-items: center; min-height: 2rem; padding: 0.2rem 0.7rem;
-  color: var(--muted); font-family: var(--font-display);
-  font-weight: var(--fw-display); text-transform: uppercase; letter-spacing: 0.06em;
-  font-size: var(--fs-xs); white-space: nowrap; text-decoration: none;
-  background: none; border: 0; cursor: pointer;
-}
-.seg > * + * { border-left: 1px solid var(--box-edge); }
-.seg > :where(a, button, label):hover { color: var(--text); background: var(--row-hover); }
-.seg > :where(a, button, label):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.seg > .on,
-.seg > [aria-current="page"],
-.seg > [aria-current="true"],
-.seg > [aria-selected="true"] { background: var(--accent); color: #16100b; }
 /* A full-width section band: a bordered strip that spans its
    panel edge to edge (the consumer bleeds it with negative
    margins), separating one zone of a page from the next
@@ -1067,15 +1043,15 @@ h3 + .tw > table, h3 + table {
 .btn.btn-danger {
   color: #fff3ec;
   background: linear-gradient(180deg,
-    color-mix(in srgb, var(--danger) 26%, transparent),
-    color-mix(in srgb, var(--danger) 18%, transparent));
-  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+    color-mix(in srgb, var(--bad) 26%, transparent),
+    color-mix(in srgb, var(--bad) 18%, transparent));
+  border-color: color-mix(in srgb, var(--bad) 55%, transparent);
 }
 .btn.btn-danger:hover:not(:disabled, [aria-disabled="true"]) {
   background: linear-gradient(180deg,
-    color-mix(in srgb, var(--danger) 36%, transparent),
-    color-mix(in srgb, var(--danger) 26%, transparent));
-  border-color: color-mix(in srgb, var(--danger) 75%, transparent);
+    color-mix(in srgb, var(--bad) 36%, transparent),
+    color-mix(in srgb, var(--bad) 26%, transparent));
+  border-color: color-mix(in srgb, var(--bad) 75%, transparent);
   color: #fff3ec;
 }
 .btn:disabled, .btn[aria-disabled="true"],
@@ -1212,13 +1188,13 @@ tbody tr:is(:hover, :focus-within) > :is(td, th) { background: var(--row-hover);
   color: var(--text); font: inherit; font-size: var(--fs-sm);
   padding: 0.35rem 0.5rem; cursor: pointer;
 }
-.tbl-filter-opt:hover, .tbl-filter-opt.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.tbl-filter-opt:hover, .tbl-filter-opt.on { background: var(--sel-bg); }
 .tbl-filter-none { margin: 0.4rem 0 0; }
 
 /* --- alerts --- */
 .err {
-  background: var(--v-bad-bg, rgba(120, 26, 6, 0.38));
-  border: 1px solid var(--danger);
+  background: color-mix(in srgb, var(--bad) 14%, var(--panel));
+  border: 1px solid var(--bad);
   border-radius: var(--r-sm);
   color: #f7e0cf;
   padding: 0.6rem 0.85rem;
@@ -1234,8 +1210,8 @@ tbody tr:is(:hover, :focus-within) > :is(td, th) { background: var(--row-hover);
    stay readable there on their paint. */
 .ok,
 .notice {
-  background: color-mix(in srgb, var(--success) 14%, var(--quiet-fill));
-  border: 1px solid var(--success);
+  background: color-mix(in srgb, var(--good) 14%, var(--quiet-fill));
+  border: 1px solid var(--good);
   border-radius: var(--r-sm);
   color: var(--text-bright);
   padding: 0.6rem 0.85rem;
@@ -1448,17 +1424,12 @@ input[type="search"]:not(.topsearch input),
   margin-right: 0.4em;
   background: #6b5a4a;
 }
-.dot.on { background: var(--v-good, #ffb84d); }
-.dot.off { background: var(--v-bad, #a8230c); }
-.badge {
-  padding: 0.1em 0.5em;
-  border-radius: var(--r-sm);
-  border: 1px solid;
-}
-.badge.kill { color: var(--gold); border-color: var(--success); background: var(--v-good-bg, rgba(255, 184, 77, 0.14)); }
-.badge.loss { color: var(--v-bad-ink, #ffab8f); border-color: var(--danger); background: var(--v-bad-bg, rgba(120, 26, 6, 0.38)); }
-.badge.wait { color: var(--muted); border-color: currentColor; }
-.badge.demo { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.dot.on { background: var(--good); }
+.dot.off { background: var(--bad); }
+.badge.kill { color: var(--good); }
+.badge.loss { color: var(--bad); }
+.badge.wait { color: var(--muted); }
+.badge.demo { color: var(--accent); }
 .countdown { font-variant-numeric: tabular-nums; }
 /* The live pill: a badge with a pulsing dot that says a page's feed
    is streaming. Hidden until its script connects; data-state="retry"
@@ -1484,8 +1455,8 @@ tr.is-live > :first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .is-fading, tr.is-fading > :first-child { transition: background 1.5s ease, box-shadow 1.5s ease; }
 @keyframes live-in { from { background: color-mix(in srgb, var(--accent) 32%, transparent); } }
 .live-changed { animation: live-flash 1.6s ease-out; }
-.live-changed[data-dir="up"] { --live-flash: var(--kept, var(--success)); }
-.live-changed[data-dir="down"] { --live-flash: var(--lost, var(--danger)); }
+.live-changed[data-dir="up"] { --live-flash: var(--good); }
+.live-changed[data-dir="down"] { --live-flash: var(--bad); }
 @keyframes live-flash { from { background: color-mix(in srgb, var(--live-flash, var(--accent)) 30%, transparent); } }
 @media (prefers-reduced-motion: reduce) {
   .is-live, .live-changed { animation: none; }
@@ -1543,7 +1514,7 @@ footer .hash-view {
   cursor: pointer;
 }
 footer .hash-view:hover {
-  color: var(--success);
+  color: var(--gold);
   text-decoration: underline;
 }
 footer .hash-pop {
@@ -1662,7 +1633,7 @@ footer .hash-pop {
 /* Section tabs, sub-tabs and strategy tabs read as controls:
    Rajdhani capitals at 12px, medium weight, regular letter
    spacing. */
-.section-tabs a, .section-tabs .tabs-more-btn, .section-subtabs a, .section-subtabs .tabs-more-btn, .ti-tabs button {
+.section-tabs a, .section-tabs .tabs-more-btn, .section-subtabs a, .section-subtabs .tabs-more-btn, .ti-tabs button, .l-seg > * {
   font-family: var(--font-display);
   font-weight: var(--fw-display);
   text-transform: uppercase;
@@ -1674,8 +1645,7 @@ footer .hash-pop {
    restating the type in its own rule.
    Chip: a filter control. Its own rule gives the shape, the color
    and the on state. */
-.chip, .pilltab, .fchip, .ct-chip, .ap-preset,
-.cs-region-quick > button, .cs-cap-chips > button, .kb-chips a {
+.chip, .fchip, .cs-deals, .ap-preset {
   font-family: var(--font-display);
   font-size: var(--fs-2xs);
   font-weight: var(--fw-display);
@@ -1687,8 +1657,8 @@ footer .hash-pop {
    outstanding, mastered, solo, preset). Its tone comes from its own
    rule. */
 .badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .ib-tag,
-.prodline-chip, .fit-saved, .asmbadge, .ov-tag, .ov-tag-ok,
-.iw-state, .co-state, .cs-type, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .ov-tag-warn, .ct-flag, .ov-live, .pc-type {
+.prodline-chip, .fit-saved, .asmbadge, .ov-tag,
+.iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .ct-flag, .ov-live, .pc-type {
   font-family: var(--font-display);
   font-size: var(--fs-2xs);
   font-weight: var(--fw-display);
@@ -1704,7 +1674,7 @@ footer .hash-pop {
    Browsers without text-box keep each badge's own padding. */
 @supports (text-box: trim-both cap alphabetic) {
   :is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .ib-tag:not(.ib-tag-phys),
-      .prodline-chip, .fit-saved, .asmbadge, .ov-tag, .ov-tag-ok, .ov-tag-warn,
+      .prodline-chip, .fit-saved, .asmbadge, .ov-tag,
       .iw-state, .co-state, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .pc-type) {
     text-box: trim-both cap alphabetic;
     padding-top: 0.42em !important;
@@ -1715,12 +1685,21 @@ footer .hash-pop {
 /* Data chip: a small box that holds data, not a status (a colony
    and its timer, a container's item count, a contract's volume):
    the body face, in the case it was written. */
-.lchip, .ov-pipill, span.cs-pill, .cs-gchip, .cd-dealbadge, .fo-pill:not(.fo-state), .fl-tag {
+.lchip, .ov-pipill, span.cs-pill, .cs-gchip, .cd-dealbadge, .fo-pill:not(.fo-state), .fl-tag, .pl-tag, .wb-role-chip {
   font-family: var(--font-body);
   font-size: var(--fs-xs);
   font-weight: 400;
   text-transform: none;
   letter-spacing: normal;
+}
+/* The box a badge and a data chip stand in. It takes its line and its
+   ground from the color of the words, so a kind sets its color and
+   nothing else. */
+:is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .ib-tag, .prodline-chip, .asmbadge, .ov-tag, .iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .pc-type, .lchip, .ov-pipill, span.cs-pill, .cs-gchip, .cd-dealbadge, .fo-pill, .fl-tag, .pl-tag, .wb-role-chip) {
+  padding: 0.1em 0.5em;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  border-radius: var(--r-xs);
+  background: color-mix(in srgb, currentColor 9%, transparent);
 }
 /* Label: names a field, a filter group, a legend or a chart. Column
    headers (thead th) are labels too, in their own brighter ink on
@@ -1776,8 +1755,8 @@ tbody th { font-weight: 400; }
 /* Kicker: a sub-section inside a panel, under the panel's title.
    Every h4 is one; a smaller heading of another level joins here. */
 h4, h5, .km-h, .bt-h, .cs-dhead-t, .rx-h, .sov-h3, .wl-h, .lp-h, .ib-sub, .bt-sub,
-.kp-fit h3, .pi h3, .fit-vkeys h2, .slotsec h4, .pi-col h4,
-.wb-rail-head h3, .wb-box h3, .kb-top h2, .fit-group > h4,
+.kp-fit h3, .bk-sub, .tr-key-col h3, .fit-vkeys h2, .slotsec h4, .pi-col h4,
+.kb-top h2, .fit-group > h4,
 :is(.is-bonuses, .is-fits, .is-attrs, .is-skills) h4 {
   font-family: var(--font-display);
   font-size: var(--fs-xs);
@@ -1788,7 +1767,7 @@ h4, h5, .km-h, .bt-h, .cs-dhead-t, .rx-h, .sov-h3, .wl-h, .lp-h, .ib-sub, .bt-su
   color: var(--text-bright);
 }
 /* Stat label: names the figure in a tile or KPI. */
-.l-stat-label, .kpi-k, .ov-total-l, .ov-ranktile .rl, .assets-net-l {
+.l-stat-label, .kpi-k, .ov-ranktile .rl, .assets-net-l {
   font-family: var(--font-display);
   font-size: var(--fs-xs);
   font-weight: var(--fw-display);
@@ -1798,8 +1777,8 @@ h4, h5, .km-h, .bt-h, .cs-dhead-t, .rx-h, .sov-h3, .wl-h, .lp-h, .ib-sub, .bt-su
   color: var(--muted-2);
 }
 .chip { border: 1px solid var(--glass-edge); background: var(--quiet-fill); color: var(--text); border-radius: var(--r-sm); padding: 0.15rem 0.7rem; cursor: pointer; }
-.chip.on { border-color: var(--accent); color: var(--accent); }
-.relink { color: var(--danger); }
+.chip.on { border-color: var(--sel-edge); background: var(--sel-bg); color: var(--text-bright); }
+.relink { color: var(--bad); }
 .attention { list-style: none; margin: 0; padding: 0; }
 .attention li { background: var(--row); padding: 0.35rem 0.5rem; border-bottom: 1px solid color-mix(in srgb, var(--accent) 7%, transparent); }
 .attention li:nth-child(even) { background: var(--row-alt); }
@@ -1868,7 +1847,7 @@ html.js [data-tabs]:not([data-tabs-param]):not([data-tabs-ready]) + [role="tabpa
   box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 40%, transparent);
   outline: none;
 }
-.cardremove:hover, .cardremove:focus-visible { border-color: var(--danger); box-shadow: 0 0 8px rgba(198, 47, 16, 0.5); }
+.cardremove:hover, .cardremove:focus-visible { border-color: var(--bad); box-shadow: 0 0 8px rgba(198, 47, 16, 0.5); }
 .cardsize[aria-expanded="true"] { color: var(--text-bright); border-color: var(--accent); }
 .draghandle {
   touch-action: none;
@@ -2120,13 +2099,13 @@ dd, .kpi-v, .fit-gl > b, .fit-vcorner > b, .fit-win-fig, .fit-bar-nums, .fit-cou
    own face keeps it (no specificity here, so any class rule wins). */
 :where(td, dd) :where([class*="pill"], [class*="badge"], [class*="tag"], .cs-rolltag):where(:not(.sec, .sec-pill, .mkt-badge, [class*="stag"])) { font-family: var(--font-body); }
 /* Money in and out: losses soft red, gains muted green. */
-td.neg, .neg { color: var(--v-bad, #ff4d4d); }
-td.pos, .pos { color: var(--v-good, #28c76f); }
+td.neg, .neg { color: var(--bad); }
+td.pos, .pos { color: var(--good); }
 .watch-matches td:last-child, .watch-matches th:last-child { width: 1%; white-space: nowrap; text-align: right; }
 .flow-figs td { text-align: right; white-space: nowrap; }
 .flow-figs tbody th { white-space: nowrap; }
 .flow-figs thead th { text-align: right; }
-.flow-figs thead small { color: var(--accent); font-size: inherit; }
+.flow-figs thead small { color: var(--muted); font-size: inherit; }
 .kpi-v {
   font-size: var(--fs-3xl);
   font-weight: var(--fw-num);
@@ -2138,10 +2117,10 @@ td.pos, .pos { color: var(--v-good, #28c76f); }
      instead, see the 70rem rule below. */
   overflow-wrap: normal;
 }
-.kpi-v small { font-size: var(--fs-xs); color: var(--accent); font-weight: 400; }
+.kpi-v small { font-size: var(--fs-xs); color: var(--muted); font-weight: 400; }
 .kpi-trend { font-size: var(--fs-xs); vertical-align: 0.15em; cursor: default; }
-.kpi-trend.up { color: var(--success); }
-.kpi-trend.down { color: var(--danger); }
+.kpi-trend.up { color: var(--good); }
+.kpi-trend.down { color: var(--bad); }
 /* The house money figure: the grouped integer at full size with
    its cents as a superscript, and no unit (the surface's label
    or column header carries it). A hero figure steps down in
@@ -2164,16 +2143,16 @@ td.pos, .pos { color: var(--v-good, #28c76f); }
 .kpi-spark-area { fill: color-mix(in srgb, var(--accent) 18%, transparent); stroke: none; }
 
 /* Semantic colour classes on the theme tokens (--recycled,
-   --kept, --lost, --unverified): one class paints an SVG mark
+   --good, --bad, --unverified): one class paints an SVG mark
    (fill) and an HTML swatch or bar (background) alike, so any
    page can speak the same four meanings. The -tx forms colour
    text, the -line forms stroke a line. */
 .sem-recycled { fill: var(--recycled); background: var(--recycled); }
-.sem-kept { fill: var(--kept); background: var(--kept); }
-.sem-lost { fill: var(--lost); background: var(--lost); }
+.sem-kept { fill: var(--good); background: var(--good); }
+.sem-lost { fill: var(--bad); background: var(--bad); }
 .sem-unverified { fill: var(--unverified); background: var(--unverified); }
-.sem-kept-tx { color: var(--kept); }
-.sem-lost-tx { color: var(--lost); }
+.sem-kept-tx { color: var(--good); }
+.sem-lost-tx { color: var(--bad); }
 .sem-unverified-tx { color: var(--unverified); }
 /* Hover sparklines (sparkline.go): a listed figure carrying its own
    history. The server renders the card hidden inside the figure
@@ -2221,12 +2200,12 @@ table.is-narrow .spark-hover[data-spark-fallback] { border-bottom: 1px dotted va
 .linkbtn {
   padding: 0;
   font: inherit;
-  color: var(--accent);
+  color: var(--gold);
   background: none;
   border: 0;
   cursor: pointer;
 }
-.linkbtn:hover { color: var(--gold); text-decoration: underline; }
+.linkbtn:hover { text-decoration: underline; }
 
 /* Briefing filters ride in the widget's header band, right-aligned
    beside the title, the fleet header-tags pattern. Below 70rem
@@ -2243,9 +2222,9 @@ table.is-narrow .spark-hover[data-spark-fallback] { border-bottom: 1px dotted va
 @media (max-width: 75rem) {
   .grid.home-grid > .card[data-widget="briefing"] > h3:first-child { min-height: calc(3.3rem + 1px); }
 }
-.chip.sev-critical { border-color: color-mix(in srgb, var(--v-bad, #c62f10) 60%, transparent); }
-.chip.sev-warning { border-color: color-mix(in srgb, var(--v-warn, #ff6a1a) 50%, transparent); }
-.chip.sev-critical.on { color: var(--v-bad, #ff7a5c); border-color: var(--v-bad, #ff7a5c); }
+.chip.sev-critical { border-color: color-mix(in srgb, var(--bad) 60%, transparent); }
+.chip.sev-warning { border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
+.chip.sev-critical.on { color: var(--bad); border-color: var(--bad); }
 /* One row only: the decks ride a horizontal pager (buttons or a
    swipe scroll to the next set) instead of wrapping into a wall.
    How many decks a view shows follows the container steps on
@@ -2313,8 +2292,8 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
   letter-spacing: 0.01em;
   margin: 0 0 0.35rem;
 }
-.brief-row[data-sev="critical"] .brief-title { color: var(--v-bad-ink, #fca5a5); }
-.brief-row[data-sev="warning"] .brief-title { color: var(--v-warn, #ff9d42); }
+.brief-row[data-sev="critical"] .brief-title { color: var(--bad); }
+.brief-row[data-sev="warning"] .brief-title { color: var(--warn); }
 .brief-row[data-sev="info"] .brief-title { color: var(--v-info-ink, #9adcff); }
 .brief-text { flex: 1 1 auto; line-height: 1.4; }
 .brief-icon-mail { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffa25e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='4' width='20' height='16' rx='2'/><path d='m22 7-10 6L2 7'/></svg>"); }
@@ -2326,8 +2305,8 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
 .brief-icon-calendar { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffa25e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='17' rx='2'/><path d='M16 2v4'/><path d='M8 2v4'/><path d='M3 9h18'/></svg>"); }
 .brief-icon-market { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffa25e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m22 7-8.5 8.5-5-5L2 17'/><path d='M16 7h6v6'/></svg>"); }
 .brief-icon-link { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffa25e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/><path d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/></svg>"); }
-.brief-card.sev-critical { border-left-color: var(--danger); border-color: color-mix(in srgb, var(--v-bad, #ef4444) 35%, transparent); --sev-glow: var(--v-bad, #ef4444); --brief-tint: #50302e; }
-.brief-card.sev-warning { border-left-color: var(--v-warn, #ff6a1a); --sev-glow: var(--v-warn, #ff6a1a); --brief-tint: #52402a; }
+.brief-card.sev-critical { border-left-color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, transparent); --sev-glow: var(--bad); --brief-tint: #50302e; }
+.brief-card.sev-warning { border-left-color: var(--warn); --sev-glow: var(--warn); --brief-tint: #52402a; }
 .brief-card.sev-info { border-left-color: var(--v-info, #38bdf8); border-color: color-mix(in srgb, var(--v-info, #38bdf8) 30%, transparent); --sev-glow: var(--v-info, #38bdf8); --brief-tint: #2f3d48; }
 /* Theme glow on the KPI and briefing cards: the theme accent
    pools subtly at the card's base and fades to clear by 40% of its
@@ -2433,9 +2412,9 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
   background-repeat: no-repeat;
   background-size: contain;
 }
-.brief-card.sev-critical .sev { color: var(--v-bad-ink, #ff9a9a); border-color: color-mix(in srgb, var(--v-bad, #ef4444) 45%, transparent); background: color-mix(in srgb, var(--v-bad, #ef4444) 12%, transparent); }
+.brief-card.sev-critical .sev { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: color-mix(in srgb, var(--bad) 12%, transparent); }
 .brief-card.sev-critical .sev::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff9a9a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.86 2h8.28L22 7.86v8.28L16.14 22H7.86L2 16.14V7.86z'/%3E%3Cpath d='M12 8v4'/%3E%3Cpath d='M12 16h.01'/%3E%3C/svg%3E"); }
-.brief-card.sev-warning .sev { color: var(--v-warn, #ff9d42); border-color: color-mix(in srgb, var(--v-warn, #ff6e00) 30%, transparent); background: color-mix(in srgb, var(--v-warn, #ff6a00) 10%, transparent); }
+.brief-card.sev-warning .sev { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 30%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); }
 .brief-card.sev-warning .sev::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff9d42' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E"); }
 .brief-card.sev-info .sev { color: var(--v-info-ink, #9adcff); border-color: color-mix(in srgb, var(--v-info, #38bdf8) 35%, transparent); background: color-mix(in srgb, var(--v-info, #38bdf8) 9%, transparent); }
 .brief-card.sev-info .sev::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239adcff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E"); }
@@ -2480,7 +2459,7 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
   margin: 0;
   box-shadow: 0 0 0 2px #0b0b0b;
 }
-.fleet-table em.idle { color: #ff7a5c; font-style: normal; }
+.fleet-table em.idle { color: var(--warn); font-style: normal; }
 .rowexpand {
   width: 1.6rem;
   height: 1.6rem;
@@ -2519,13 +2498,13 @@ tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid color-mix(i
 .card[data-widget="prodline"] .prodline-art { width: 40px; height: 40px; border-radius: var(--r-sm); border: 1px solid var(--box-edge); background: rgba(0, 0, 0, 0.35); flex: none; }
 .card[data-widget="prodline"] .prodline-main { flex: 1; min-width: 0; }
 .card[data-widget="prodline"] .prodline-top { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-.card[data-widget="prodline"] .prodline-chip { padding: 0.1em 0.5em; border-radius: var(--r-sm); border: 1px solid; white-space: nowrap; }
+.card[data-widget="prodline"] .prodline-chip { white-space: nowrap; }
 .card[data-widget="prodline"] .prodline-due { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.card[data-widget="prodline"] .prodline-restart { color: #ffab8f; border-color: var(--danger); background: rgba(120, 26, 6, 0.38); }
-.card[data-widget="prodline"] .prodline-healthy { color: var(--kept); border-color: var(--kept); background: color-mix(in srgb, var(--kept) 12%, transparent); }
+.card[data-widget="prodline"] .prodline-restart { color: var(--bad); border-color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, var(--panel)); }
+.card[data-widget="prodline"] .prodline-healthy { color: var(--good); border-color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
 .card[data-widget="prodline"] .prodline-meter { max-width: none; height: 6px; margin-top: 0.35rem; border-radius: var(--r-xs); overflow: hidden; }
 .card[data-widget="prodline"] .prodline-meter > span { height: 6px; }
-.card[data-widget="prodline"] .prodline-meter-healthy > span { background: linear-gradient(90deg, color-mix(in srgb, var(--kept) 45%, #0b2921), var(--kept)); }
+.card[data-widget="prodline"] .prodline-meter-healthy > span { background: linear-gradient(90deg, color-mix(in srgb, var(--good) 45%, #0b2921), var(--good)); }
 .card[data-widget="prodline"] .prodline-barlabel { font-size: var(--fs-xs); color: var(--muted-2); margin-top: 0.15rem; }
 .card[data-widget="prodline"] .prodline-runner { display: block; margin-top: 0.1rem; }
 .card[data-widget="prodline"] .prodline-buy, .card[data-widget="prodline"] .prodline-missing { list-style: none; margin: 0.2rem 0 0; padding: 0; }
@@ -2533,12 +2512,12 @@ tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid color-mix(i
 .card[data-widget="prodline"] .prodline-buyart { width: 24px; height: 24px; border-radius: var(--r-xs); border: 1px solid var(--box-edge); background: rgba(0, 0, 0, 0.35); flex: none; }
 .card[data-widget="prodline"] .prodline-buyname { flex: 1; min-width: 0; }
 .card[data-widget="prodline"] .prodline-qty { color: var(--muted-2); font-variant-numeric: tabular-nums; }
-/* The pin toggle on the Blueprints page: a quiet button that
-   fills in gold when its blueprint is pinned. */
+/* The pin toggle on the Blueprints page: a quiet button that wears
+   the shared selection when its blueprint is pinned. */
 .bp-pin { margin: 0; }
 .bp-pin-btn { background: none; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: var(--r-sm); color: var(--muted); cursor: pointer; font: inherit; font-family: var(--font-display); font-synthesis-weight: none; font-weight: var(--fw-display); font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: 0.06em; line-height: 1; padding: 0.22rem 0.5rem; }
 .bp-pin-btn:hover, .bp-pin-btn:focus-visible { color: var(--text); border-color: var(--accent); }
-.bp-pin-btn.on { color: var(--gold); border-color: var(--gold); }
+.bp-pin-btn.on { color: var(--text-bright); border-color: var(--sel-edge); background: var(--sel-bg); }
 /* A fleet table taller than its module scrolls inside it, and the
    "Showing x of y" line stays pinned at the bottom. The line paints
    no surface of its own: the card's glass shows through it. A second
@@ -2602,7 +2581,7 @@ tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid color-mix(i
   height: 0.45rem;
   border-radius: 2px;
 }
-.legend-price { height: 2px; background: var(--success); }
+.legend-price { height: 2px; background: var(--gold); }
 .legend-volume { background: var(--accent); }
 /* Net worth chart colours (see home_networth_chart.go). */
 .legend-note { margin-left: auto; color: #9d8668; }
@@ -2635,12 +2614,12 @@ tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid color-mix(i
    same way the market trend charts already follow them. CSS wins
    over the SVG presentation attributes the templates used to
    carry, and over the band fills the Go chart builders set. */
-.pchart .chart-line { stroke: var(--success); }
+.pchart .chart-line { stroke: var(--gold); }
 .pchart .chart-line-stacked { stroke: var(--gold); }
-.pchart .chart-dot { fill: var(--success); }
+.pchart .chart-dot { fill: var(--gold); }
 .pchart .chart-dot-stacked { fill: var(--gold); }
 .pchart .cdot {
-  fill: var(--success);
+  fill: var(--gold);
   fill-opacity: 0;
   stroke: none;
   cursor: pointer;
@@ -2725,18 +2704,18 @@ tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid color-mix(i
   background: inherit;
   opacity: 0;
 }
-.esi-ok { border-color: color-mix(in srgb, var(--v-good, #10b981) 35%, transparent); }
-.esi-ok .esi-dot { background: var(--v-good, #10b981); box-shadow: 0 0 6px color-mix(in srgb, var(--v-good, #10b981) 80%, transparent); }
+.esi-ok { border-color: color-mix(in srgb, var(--good) 35%, transparent); }
+.esi-ok .esi-dot { background: var(--good); box-shadow: 0 0 6px color-mix(in srgb, var(--good) 80%, transparent); }
 .esi-ok .esi-dot::after { animation: esi-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite; }
-.esi-ok .esi-label { color: var(--v-good-ink, #6ee7b7); }
-.esi-limited { border-color: color-mix(in srgb, var(--v-warn, #ffb84d) 40%, transparent); }
-.esi-limited .esi-dot { background: var(--v-warn, #ffb84d); box-shadow: 0 0 6px color-mix(in srgb, var(--v-warn, #ffb84d) 70%, transparent); }
-.esi-limited .esi-label { color: var(--v-warn, #ffd27a); }
-.esi-degraded { border-color: color-mix(in srgb, var(--v-warn, #ffb84d) 40%, transparent); }
-.esi-degraded .esi-dot { background: var(--v-warn, #ffb84d); box-shadow: 0 0 6px color-mix(in srgb, var(--v-warn, #ffb84d) 70%, transparent); }
-.esi-degraded .esi-label { color: var(--v-warn, #ffd27a); }
-.esi-down { border-color: color-mix(in srgb, var(--v-bad, #ef4444) 50%, transparent); background: color-mix(in srgb, var(--v-bad, #ef4444) 18%, var(--panel)); }
-.esi-down .esi-dot { background: var(--v-bad, #ef4444); box-shadow: 0 0 6px color-mix(in srgb, var(--v-bad, #ef4444) 85%, transparent); }
+.esi-ok .esi-label { color: var(--good); }
+.esi-limited { border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+.esi-limited .esi-dot { background: var(--warn); box-shadow: 0 0 6px color-mix(in srgb, var(--warn) 70%, transparent); }
+.esi-limited .esi-label { color: var(--warn); }
+.esi-degraded { border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+.esi-degraded .esi-dot { background: var(--warn); box-shadow: 0 0 6px color-mix(in srgb, var(--warn) 70%, transparent); }
+.esi-degraded .esi-label { color: var(--warn); }
+.esi-down { border-color: color-mix(in srgb, var(--bad) 50%, transparent); background: color-mix(in srgb, var(--bad) 18%, var(--panel)); }
+.esi-down .esi-dot { background: var(--bad); box-shadow: 0 0 6px color-mix(in srgb, var(--bad) 85%, transparent); }
 .esi-ours-lagging { border-color: rgba(167, 139, 250, 0.45); }
 .esi-ours-lagging .esi-dot { background: #a78bfa; box-shadow: 0 0 6px rgba(167, 139, 250, 0.8); }
 .esi-ours-lagging .esi-label { color: #c4b5fd; }
@@ -2744,7 +2723,7 @@ tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid color-mix(i
 .esi-ours-down .esi-dot { background: #a78bfa; box-shadow: 0 0 6px rgba(167, 139, 250, 0.9); }
 .esi-ours-down .esi-label { color: #c4b5fd; }
 .esi-down .esi-dot::after { animation: esi-ping 1.1s cubic-bezier(0, 0, 0.2, 1) infinite; }
-.esi-down .esi-label { color: var(--v-bad-ink, #fca5a5); }
+.esi-down .esi-label { color: var(--bad); }
 @keyframes esi-ping {
   0% { transform: scale(1); opacity: 0.75; }
   75%, 100% { transform: scale(2.6); opacity: 0; }
@@ -2755,10 +2734,10 @@ tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid color-mix(i
    button's tooltip and the freshness modal behind it carry the
    words. */
 .status-dot { display: inline-block; flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: #6b6b6b; vertical-align: middle; }
-.status-dot.is-ok { background: var(--v-good, #10b981); box-shadow: 0 0 8px color-mix(in srgb, var(--v-good, #10b981) 90%, transparent); }
-.status-dot.is-limited { background: var(--v-warn, #ffb84d); box-shadow: 0 0 8px color-mix(in srgb, var(--v-warn, #ffb84d) 85%, transparent); }
-.status-dot.is-degraded { background: var(--v-warn, #ffb84d); box-shadow: 0 0 8px color-mix(in srgb, var(--v-warn, #ffb84d) 85%, transparent); }
-.status-dot.is-down { background: var(--v-bad, #ef4444); box-shadow: 0 0 8px color-mix(in srgb, var(--v-bad, #ef4444) 90%, transparent); }
+.status-dot.is-ok { background: var(--good); box-shadow: 0 0 8px color-mix(in srgb, var(--good) 90%, transparent); }
+.status-dot.is-limited { background: var(--warn); box-shadow: 0 0 8px color-mix(in srgb, var(--warn) 85%, transparent); }
+.status-dot.is-degraded { background: var(--warn); box-shadow: 0 0 8px color-mix(in srgb, var(--warn) 85%, transparent); }
+.status-dot.is-down { background: var(--bad); box-shadow: 0 0 8px color-mix(in srgb, var(--bad) 90%, transparent); }
 .status-dot.is-ours-lagging { background: #a78bfa; box-shadow: 0 0 8px rgba(167, 139, 250, 0.85); }
 .status-dot.is-ours-down { background: #a78bfa; box-shadow: 0 0 8px rgba(167, 139, 250, 0.95); }
 
@@ -2792,9 +2771,9 @@ tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid color-mix(i
   .status-rows li { grid-template-columns: minmax(0, 1fr); }
   .status-row-age { text-align: left; font-size: var(--fs-xs); }
 }
-.status-rows .st-ok { color: var(--success); }
-.status-rows .st-warn { color: var(--gold); }
-.status-rows .st-bad { color: var(--v-bad-ink, #f87171); }
+.status-rows .st-ok { color: var(--good); }
+.status-rows .st-warn { color: var(--warn); }
+.status-rows .st-bad { color: var(--bad); }
 .status-rows .st-none { color: var(--muted); }
 @media (prefers-reduced-motion: reduce) {
   .esi-dot::after { animation: none !important; }
@@ -3057,7 +3036,7 @@ body:has(dialog.share-modal[open]) :is(.ov-pips i.train, [data-live-pill]::befor
   vertical-align: -2px;
   border-radius: 50%;
   border: 2px solid #3a2a1a;
-  border-top-color: var(--success);
+  border-top-color: var(--gold);
   animation: eve-spin 0.9s linear infinite;
 }
 @keyframes eve-spin {
@@ -3250,7 +3229,7 @@ html[data-nav="rail"] #nav-collapse .nav-control-svg { transform: scaleX(-1); }
 .nav-icon {
   flex: 0 0 1.35rem;
   width: 1.35rem;
-  color: var(--success);
+  color: var(--gold);
   line-height: 1;
   text-align: center;
 }
@@ -3337,7 +3316,7 @@ html[data-nav="rail"] #nav-collapse .nav-control-svg { transform: scaleX(-1); }
 .sidebar-signout {
   display: inline-flex;
   margin-top: 0.45rem;
-  color: var(--success);
+  color: var(--gold);
 }
 /* Sign-out is a form button (a POST) dressed as a nav link; the form
    takes no box of its own. */
@@ -3620,20 +3599,18 @@ html[data-nav="rail"] { --nav-axis: calc(2.5rem - 0.5px); }
   min-width: 100%;
 }
 .err { background: #3d1409; }
-.ok { background: #2a1c08; }
-.badge.kill { background: #2a1c08; }
-.badge.loss { background: #3d1409; }
+.ok { background: #0c2a20; }
 .suggest li.sel { background: #2a1a0c; }
 /* My Orders: an open order beaten at its station carries a quiet
    danger tint, restated per cell like tr.yours so the pinned first
    column in .tw shows it too. The key swatch above the table uses
    the same tint. */
-tbody tr.order-beaten td { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transparent); }
 @supports not ((-webkit-background-clip: text) or (background-clip: text)) {
   .wordmark,
   .panel > h1:first-child > .gt {
     background: none;
-    color: var(--success);
+    color: var(--gold);
     -webkit-text-fill-color: currentColor;
   }
 }
@@ -3857,7 +3834,7 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--danger) 10%, tra
 .market-group-icon {
   flex: 0 0 1.7rem;
   width: 1.7rem;
-  color: var(--success);
+  color: var(--gold);
   line-height: 1;
 }
 .market-group-icon svg {
@@ -3932,7 +3909,7 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--danger) 10%, tra
   font-size: var(--fs-xs);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--success);
+  color: var(--gold);
 }
 .quickjump-results li.qj-pending {
   color: var(--note);
@@ -4258,12 +4235,12 @@ select:not([multiple]):not([size]) {
   border-color: #e8e4da;
 }
 .lvl i.on.max {
-  background: var(--v-warn, #f5b301);
-  border-color: var(--v-warn, #f5b301);
+  background: var(--warn);
+  border-color: var(--warn);
 }
 .lvl i.training {
-  background: var(--v-good, #3fa9f5);
-  border-color: var(--v-good, #3fa9f5);
+  background: var(--good);
+  border-color: var(--good);
   animation: lvl-pulse 1.2s ease-in-out infinite;
 }
 .lvl i.queued {
@@ -4336,7 +4313,7 @@ tr.asset-inside p { margin: 0.25rem 0.6rem 0.5rem; }
 .notify > summary:focus-visible { outline: none; box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent); }
 .notify-icon { width: 1.3rem; height: 1.3rem; opacity: 0.5; }
 .notify.has-unread .notify-icon { opacity: 1; }
-.notify-dot { fill: var(--v-bad, #ff3b1f); }
+.notify-dot { fill: var(--bad); }
 .notify-count {
   position: absolute;
   top: 0;
@@ -4345,7 +4322,7 @@ tr.asset-inside p { margin: 0.25rem 0.6rem 0.5rem; }
   min-width: 1rem;
   padding: 0 0.2rem;
   border-radius: var(--r-xs);
-  background: var(--v-bad-deep, #d63c14);
+  background: color-mix(in oklab, var(--bad) 70%, #000);
   color: #fff;
   font-size: var(--fs-2xs);
   line-height: 1rem;
@@ -4709,7 +4686,7 @@ table.notify-settings.is-narrow td:has(> .checkselector) { grid-column: 1 / -1; 
 /* A prose block's definition answers are prose, not standalone
    figures: they keep the prose face against the figures rule. */
 .prose dd { font-family: inherit; }
-.warn-note { border-left: 3px solid var(--danger); padding-left: 0.7rem; }
+.warn-note { border-left: 3px solid var(--bad); padding-left: 0.7rem; }
 .form-card { max-width: 62rem; }
 .form-grid {
   display: grid;
@@ -4770,7 +4747,7 @@ table.notify-settings.is-narrow td:has(> .checkselector) { grid-column: 1 / -1; 
   font-size: var(--fs-md);
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--gold);
+  color: var(--text-bright);
 }
 .setting-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 0.75rem; margin: 0 0 0.6rem; }
 .setting-head h4 { margin: 0; }
@@ -4809,7 +4786,6 @@ a.badge { text-decoration: none; }
 .field .searchwrap { display: block; width: 100%; }
 .facet-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; min-width: 0; }
 a.chip { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text); text-decoration: none; white-space: nowrap; }
-a.chip.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 a.chip small { color: var(--muted); }
 a.chip:hover { border-color: var(--accent); }
 @media (max-width: 45rem) {
@@ -4946,7 +4922,7 @@ thead th {
    buttons. The rule lives entirely inside the coarse-pointer
    query, fine pointers keep the compact metrics untouched. */
 @media (hover: none), (pointer: coarse) {
-  .chip, .seg > *, .ap-preset, .ap-hub, .ap-samplebtn, .btn.small { min-height: 2.5rem; }
+  .chip, .l-seg > *, .ap-preset, .ap-hub, .ap-samplebtn, .btn.small { min-height: 2.5rem; }
   .chip, .ap-preset, .ap-hub, .ap-samplebtn { display: inline-flex; align-items: center; justify-content: center; }
 }
 
@@ -5188,7 +5164,7 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
     -webkit-tap-highlight-color: transparent;
   }
   .phone-sheet-section:hover, .phone-sheet-row:hover, .phone-sheet-pilot-card:hover { color: var(--text-bright); text-decoration: none; }
-  .phone-sheet-signout:hover { color: var(--danger); }
+  .phone-sheet-signout:hover { color: var(--bad); }
   .phone-sheet-section .phone-sheet-label { text-transform: uppercase; letter-spacing: 0.06em; }
   .phone-sheet-section.active, .phone-sheet-row.active {
     background: var(--sel-bg);
@@ -5218,7 +5194,7 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
     width: 1.1rem; height: 1.1rem;
     color: color-mix(in srgb, var(--text) 55%, transparent);
   }
-  .phone-sheet-signout { color: var(--danger); }
+  .phone-sheet-signout { color: var(--bad); }
   /* The signed-in pilot heads the root: portrait, name, and the
      way into the switcher. */
   .phone-sheet-pilot-card {
@@ -5266,7 +5242,7 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
 }
 .axon-winctl svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 .axon-winctl button:hover { color: var(--text); background: var(--row-hover); }
-.axon-winctl .axon-close:hover { color: #fff; background: var(--danger); }
+.axon-winctl .axon-close:hover { color: #fff; background: var(--bad); }
 
 /* --- Global notices (notices.go) ------------------------------------
    The administrators' banners above every page body: a flat tinted
@@ -5290,8 +5266,8 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
 .gn-banner[hidden] { display: none; }
 .gn-info { --gn-c: var(--note); }
 .gn-promo { --gn-c: var(--gold); }
-.gn-warning { --gn-c: var(--accent); }
-.gn-critical { --gn-c: var(--danger); }
+.gn-warning { --gn-c: var(--warn); }
+.gn-critical { --gn-c: var(--bad); }
 .gn-tag {
   flex: none;
   font-family: var(--font-display);
@@ -5305,7 +5281,7 @@ html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none
   padding: 0.05rem 0.4rem;
   line-height: 1.3;
 }
-.gn-critical .gn-tag { color: var(--text-bright); background: var(--danger); border-color: var(--danger); }
+.gn-critical .gn-tag { color: var(--text-bright); background: var(--bad); border-color: var(--bad); }
 .gn-title { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 button.gn-title {
   text-align: left;
@@ -5448,7 +5424,7 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
 .diritem { display: block; min-width: 0; padding: 0.55rem 0.7rem; border: 1px solid transparent; border-radius: var(--r-sm); color: var(--text); text-decoration: none; }
 .diritem[hidden] { display: none; }
 .diritem:hover { background: var(--glass); }
-.diritem.on { background: var(--glass); border-color: var(--gold); }
+.diritem.on { background: var(--sel-bg); border-color: var(--sel-edge); }
 .dir-top { display: flex; align-items: center; gap: 0.5rem; }
 .dir-sec { flex: none; }
 .dir-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -5459,19 +5435,13 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
 .sharebar { display: block; height: 3px; margin-top: 0.4rem; border-radius: 2px; background: var(--box-edge); overflow: hidden; }
 .sharebar .fill { display: block; height: 100%; background: var(--accent); }
 
-/* Pill tabs: a row of divisions with counts. */
-.pilltabs { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.pilltab { padding: 0.35rem 0.7rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); color: var(--muted); text-decoration: none; }
-.pilltab:hover { color: var(--text); }
-.pilltab.on { background: var(--glass); border-color: var(--accent); color: var(--text-bright); }
-.pilltab .cnt { font-weight: var(--fw-display); opacity: 0.75; }
-
 /* Saved-filter chips: the user's own named views, each with its
    delete, plus the save form that names the current view. */
 .fchips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 
-.fchip { padding: 0.3rem 0.65rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: none; color: var(--text); text-decoration: none; cursor: pointer; }
-.fchip.on { border-color: var(--accent); color: var(--text); background: var(--glass); }
+.fchip { display: inline-flex; align-items: center; gap: 0.35em; min-height: var(--control-h); padding: 0 0.65rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: none; color: var(--text); text-decoration: none; cursor: pointer; }
+.fchip.on { border-color: var(--sel-edge); background: var(--sel-bg); color: var(--text-bright); }
+.fchip svg { width: 1.1em; height: 1.1em; flex: none; }
 .fchip.save { border-style: dashed; color: var(--muted); }
 .fchip-wrap { display: inline-flex; align-items: center; gap: 0.1rem; }
 .fchip-del { display: inline-flex; }
@@ -5483,7 +5453,7 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
    row (stacks inside, fitted counts by family, cargo). The row
    stays on one line: the badges never wrap. */
 .lchips { display: flex; flex-wrap: nowrap; gap: 0.3rem; }
-.lchip { padding: 0.1rem 0.4rem; border: 1px solid var(--glass-edge); border-radius: var(--r-xs); background: var(--glass); color: var(--muted-2); white-space: nowrap; }
+.lchip { color: var(--muted-2); white-space: nowrap; }
 .lchip.cargo { color: var(--gold); }
 
 /* The inspector pane: a detail column for one selected thing,
@@ -5542,7 +5512,7 @@ html[data-vision="blueyellow"] .pip-t2 { background: #6b5280; color: #f5ecff; }
 /* Loadout chip accents: the slot letter reads in the accent,
    and the subsystem pill reads violet. */
 .lchip i { font-style: normal; color: var(--accent); }
-.lchip.sub { color: #c99aff; border-color: color-mix(in srgb, #a855f7 45%, transparent); }
+.lchip.sub { color: #c99aff; }
 
 /* Inspector facts and foot: the summary panel's label/value
    lines and the snapshot reference at the pane's foot. */

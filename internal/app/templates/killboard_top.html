@@ -14,8 +14,8 @@
   </div>
 
   <div class="l-cluster kbt-bar">
-    <nav class="kb-chips" aria-label="Period">{{range .Periods}}<a href="{{.Href}}"{{if .Active}} class="active" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
-    <nav class="kb-chips" aria-label="Rank by">{{range .Ranks}}<a href="{{.Href}}"{{if .Active}} class="active" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+    <nav class="l-seg" aria-label="Period">{{range .Periods}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+    <nav class="l-seg" aria-label="Rank by">{{range .Ranks}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
     {{if .ShowRegion}}<form method="get" action="/intel/kills/top/" class="kb-filters">
       {{range .Hidden}}<input type="hidden" name="{{.Value}}" value="{{.Label}}">{{end}}
       <div class="kb-f"><span class="kb-f-l">Region</span>{{template "regionselector" .RegionPicker}}</div>

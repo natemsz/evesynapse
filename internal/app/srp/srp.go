@@ -256,7 +256,7 @@ func (app *mod) srpRows(ctx context.Context, requests []db.SrpRequest, ops map[i
 			ID: req.ID, Pilot: app.srpPilot(ctx, req.CharacterID), PilotID: req.CharacterID,
 			Ship: app.deps.TypeNameOrID(ctx, req.ShipTypeID), ShipTypeID: req.ShipTypeID,
 			System: app.deps.LocationTitle(ctx, req.SolarSystemID, "solar_system"),
-			LostAt: req.LostAt.UTC().Format("2006-01-02 15:04"),
+			LostAt: humanize.Moment(req.LostAt),
 			Op:     op.Title, OpURL: module.OpURL(req.OpID), KillmailID: req.KillmailID,
 			Value: srpISK(req.LossValue), Note: req.Note,
 			Open: req.Status == srpOpen, Paid: req.Status == srpPaid,
@@ -270,7 +270,7 @@ func (app *mod) srpRows(ctx context.Context, requests []db.SrpRequest, ops map[i
 			row.Earlier = "Already paid " + srpISK(req.PreviousPayout) + " before it was opened again."
 		}
 		if req.HandledAt.Valid {
-			row.HandledAt = req.HandledAt.Time.UTC().Format("2006-01-02 15:04")
+			row.HandledAt = humanize.Moment(req.HandledAt.Time)
 			row.HandledBy = app.srpPilot(ctx, req.HandledBy)
 		}
 		if row.Open {

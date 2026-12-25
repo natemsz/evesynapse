@@ -7,9 +7,9 @@
 <p class="prose">{{template "abyssal-howto" "How does EveSynapse price Abyssal modules?"}}</p>
 
 <div class="abm-toolbar">
-  <div class="abm-seg-group">
-    <span class="abm-seg-label" id="abm-status-lbl">Status</span>
-    <nav class="seg" aria-labelledby="abm-status-lbl">
+  <div class="seg-group">
+    <span class="seg-label" id="abm-status-lbl">Status</span>
+    <nav class="l-seg" aria-labelledby="abm-status-lbl">
       {{range .StatusTabs}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}
     </nav>
   </div>
@@ -19,7 +19,7 @@
   </div>
 </div>
 
-<form method="get" action="/market/abyssal/" class="l-panel l-focus l-filterbar l-filterbar--stack abm-form" data-ab-roll-form data-ab-unlock="family">
+<form method="get" action="/market/abyssal/" class="l-panel l-filterbar l-filterbar--stack abm-form" data-ab-roll-form data-ab-unlock="family">
   {{if ne .ListedMode "listed"}}<input type="hidden" name="status" value="{{.ListedMode}}">{{end}}
   {{template "filter-toggle" "abyssal-filters"}}
   <div class="filter-fields" id="abyssal-filters" data-narrow="sheet" data-sheet-title="Abyssal filters" data-sheet-count="{{len .ActiveChips}}">
@@ -111,7 +111,7 @@
 </nav>
 {{end}}
 
-<div class="l-console abm" data-depth="{{.Depth}}" data-insp="over" data-land-top>
+<div class="l-console abm" id="abm" data-depth="{{.Depth}}" data-insp="over" data-land-top>
 <div class="l-panes">
 <section class="l-pane l-pane--main" aria-label="Rolled abyssal items">
   <div class="l-pane-bar abm-bar">

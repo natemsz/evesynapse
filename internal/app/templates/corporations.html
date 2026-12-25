@@ -18,28 +18,27 @@
 {{end}}
 {{if .Pending}}<p class="co-note"><small>This corporation's details are still syncing. They fill in within a minute or so; reload to see them.</small></p>{{end}}
 
-<section class="l-panel co-id" aria-label="Corporation">
-  <img class="co-logo" src="{{.LogoURL}}" alt="Logo of {{.Name}}" width="112" height="112">
-  <div class="co-id-main">
-    <h2 class="l-keepcase">{{corpLink .ID .Name}}{{if .Ticker}} <span class="co-ticker">[{{.Ticker}}]</span>{{end}}</h2>
-    <p class="co-ally">{{if .AllianceID}}{{allianceLink .AllianceID .Alliance}}{{else if .Alliance}}{{.Alliance}}{{else}}Not in an alliance{{end}}</p>
+<section class="l-panel l-subject" aria-label="Corporation">
+  <div class="l-pic"><img src="{{.LogoURL}}" alt="Logo of {{.Name}}" width="112" height="112"></div>
+  <div class="l-subject-id">
+    <h2>{{corpLink .ID .Name}}{{if .Ticker}} <span class="l-dim">[{{.Ticker}}]</span>{{end}}</h2>
+    <p class="l-sub">{{if .AllianceID}}{{allianceLink .AllianceID .Alliance}}{{else if .Alliance}}{{.Alliance}}{{else}}Not in an alliance{{end}}{{if .Founded}}, founded {{.Founded}}{{end}}</p>
     {{if .Description}}{{if lt (len .Description) 220}}<p class="corp-desc">{{.Description}}</p>{{else}}<details class="co-about"><summary>About</summary><p class="corp-desc">{{.Description}}</p></details>{{end}}{{end}}
   </div>
-  <dl class="co-kv co-id-facts">
-    <div class="co-ceo"><dt class="l-label">CEO</dt><dd>{{if .CEOName}}<img src="{{.CEOPortraitURL}}" alt="" width="28" height="28">{{charLink $.ViewerChars .CEOID .CEOName}}{{else}}Not known yet{{end}}</dd></div>
-    <div><dt class="l-label">Members</dt><dd>{{if .MemberCount}}{{.MemberCount}}{{else}}—{{end}}</dd></div>
-    <div><dt class="l-label">Tax rate</dt><dd>{{if .TaxRate}}{{.TaxRate}}{{else}}—{{end}}</dd></div>
-    <div><dt class="l-label">Founded</dt><dd>{{if .Founded}}{{.Founded}}{{else}}—{{end}}</dd></div>
-    <div><dt class="l-label">Home station</dt><dd>{{if .HomeStation}}{{.HomeStation}}{{else}}—{{end}}</dd></div>
-    <div><dt class="l-label">Your pilots</dt><dd>{{range $i, $c := .Characters}}{{if $i}}, {{end}}{{charLink $.ViewerChars $c.ID $c.Name}}{{end}}</dd></div>
-  </dl>
 </section>
+
+<div class="l-tiles">
+  <div class="l-stat"><span class="l-stat-label">CEO</span><span class="l-stat-value text co-ceo">{{if .CEOName}}<img src="{{.CEOPortraitURL}}" alt="" width="28" height="28">{{charLink $.ViewerChars .CEOID .CEOName}}{{else}}Not known yet{{end}}</span></div>
+  <div class="l-stat"><span class="l-stat-label">Members</span><span class="l-stat-value">{{if .MemberCount}}{{.MemberCount}}{{else}}—{{end}}</span>{{if .Characters}}<span class="l-stat-sub">Yours: {{range $i, $c := .Characters}}{{if $i}}, {{end}}{{charLink $.ViewerChars $c.ID $c.Name}}{{end}}</span>{{end}}</div>
+  <div class="l-stat"><span class="l-stat-label">Tax rate</span><span class="l-stat-value">{{if .TaxRate}}{{.TaxRate}}{{else}}—{{end}}</span></div>
+  <div class="l-stat"><span class="l-stat-label">Home station</span><span class="l-stat-value text">{{if .HomeStation}}{{.HomeStation}}{{else}}—{{end}}</span></div>
+</div>
 
 {{with .Board}}
 <div class="co-board">
 <div class="co-col">
   {{if .Todo}}
-  <section class="l-panel l-focus co-todo" aria-labelledby="co-todo-h">
+  <section class="l-panel co-todo" aria-labelledby="co-todo-h">
     <div class="l-panel-head"><h2 id="co-todo-h">Needs a decision</h2></div>
     <ol>
       {{range .Todo}}
@@ -83,7 +82,7 @@
   <section class="l-panel co-kills-panel" aria-labelledby="co-kills-h">
     <div class="l-panel-head"><h2 id="co-kills-h">{{if .Rows}}Last {{len .Rows}} killmails{{else}}Killmails{{end}}</h2><a href="/corporations/killmails/">All killmails</a></div>
     {{if .Rows}}
-    <dl class="co-kv"><div><dt class="l-label">Kills</dt><dd>{{.Kills}}</dd></div><div><dt class="l-label">Losses</dt><dd>{{.Losses}}</dd></div><div><dt class="l-label">ISK destroyed</dt><dd>{{.Destroyed}}</dd></div><div><dt class="l-label">ISK lost</dt><dd>{{.Lost}}</dd></div>{{if .Efficiency}}<div><dt class="l-label">Efficiency</dt><dd>{{.Efficiency}}</dd></div>{{end}}</dl>
+    <div class="l-tiles l-tiles--fit"><div class="l-stat"><span class="l-stat-label">Kills</span><span class="l-stat-value">{{.Kills}}</span></div><div class="l-stat"><span class="l-stat-label">Losses</span><span class="l-stat-value">{{.Losses}}</span></div><div class="l-stat"><span class="l-stat-label">ISK destroyed</span><span class="l-stat-value">{{.Destroyed}}</span></div><div class="l-stat"><span class="l-stat-label">ISK lost</span><span class="l-stat-value">{{.Lost}}</span></div>{{if .Efficiency}}<div class="l-stat"><span class="l-stat-label">Efficiency</span><span class="l-stat-value">{{.Efficiency}}</span></div>{{end}}</div>
     <ol class="co-kills">
       {{range .Rows}}
       <li{{if .Loss}} class="l"{{end}}><a href="/intel/kill/{{.KillmailID}}/" aria-label="{{if .Loss}}Loss{{else}}Kill{{end}}: {{.Victim}}, {{.Ship}}{{if .Value}}, {{.Value}} ISK{{end}}">

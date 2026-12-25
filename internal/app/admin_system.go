@@ -12,6 +12,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"github.com/jackc/pgx/v5"
 )
@@ -192,7 +193,7 @@ func adminTimeTicks(left, mid, right time.Time, hourly bool) [3]string {
 	var out [3]string
 	for i, t := range ts {
 		if hourly || i == 0 || t.YearDay() != ts[i-1].YearDay() || t.Year() != ts[i-1].Year() {
-			out[i] = t.Format("Jan 2 15:04")
+			out[i] = humanize.Moment(t)
 		} else {
 			out[i] = t.Format("15:04")
 		}
@@ -202,7 +203,7 @@ func adminTimeTicks(left, mid, right time.Time, hourly bool) [3]string {
 }
 
 func adminTipDate(ts time.Time) string {
-	return ts.UTC().Format("Jan 2, 15:04 UTC")
+	return humanize.Moment(ts)
 }
 
 func (app *Application) handleAdminSystem(w http.ResponseWriter, r *http.Request) {
@@ -586,7 +587,7 @@ func (app *Application) buildAdminSystem(ctx context.Context, rangeKey string) *
 
 	v.RuntimeRows = []systemFactRow{
 		{"Goroutines", esi.FormatInt(int64(runtime.NumGoroutine())), fmt.Sprintf("%d logical CPUs", runtime.NumCPU()), ""},
-		{"Uptime", uptimeText(app.startedAt), "started " + app.startedAt.UTC().Format("Jan 2, 15:04") + " UTC", ""},
+		{"Uptime", uptimeText(app.startedAt), "started " + humanize.Moment(app.startedAt), ""},
 		{"Go version", runtime.Version(), runtime.GOOS + "/" + runtime.GOARCH, ""},
 	}
 	if app.pool != nil {

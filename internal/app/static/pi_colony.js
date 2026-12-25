@@ -1021,11 +1021,11 @@
       ctx.fillText(KIND_GLYPH[p.kind] || "?", q.x, q.y + 1);
       // Change marks.
       if (p.change === "add" || p.change === "retool") {
-        ctx.fillStyle = css(self.panel, p.change === "add" ? "--kept" : "--gold", "#7c7");
+        ctx.fillStyle = css(self.panel, p.change === "add" ? "--good" : "--gold", "#7c7");
         ctx.beginPath(); ctx.arc(q.x + R * 0.8, q.y - R * 0.8, R * 0.3, 0, TAU); ctx.fill();
       }
       if (self.crowded && self.crowded[i]) {
-        ctx.strokeStyle = css(self.panel, "--danger", "#f55");
+        ctx.strokeStyle = css(self.panel, "--bad", "#f55");
         ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(q.x, q.y, R * 1.35, 0, TAU); ctx.stroke();
       }

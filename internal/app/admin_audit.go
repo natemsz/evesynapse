@@ -11,6 +11,7 @@ import (
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -178,7 +179,7 @@ func (app *Application) handleAdminAudit(w http.ResponseWriter, r *http.Request)
 	}
 	for _, row := range rows {
 		view.Rows = append(view.Rows, adminAuditRow{
-			At:        row.At.UTC().Format("Jan 2 2006, 15:04") + " UTC",
+			At:        humanize.Moment(row.At),
 			Action:    adminAuditLabel(row.Action),
 			Account:   row.UserID,
 			Character: row.CharacterName,

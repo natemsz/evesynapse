@@ -60,7 +60,7 @@ body:has(.fit-wb[data-ship-stills]) .is-ship-pic:has(> .is-ship-still) > img { d
 /* Bonuses: the figure in the highlight colour, then the game's text. */
 .is-bonus ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
 .is-bonus li { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: var(--space-2); align-items: baseline; line-height: 1.45; }
-.is-fig { color: var(--gold); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.is-fig { color: var(--text-bright); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 
 /* The Defense grid and the attribute rows are the shared partials
    (ui-resists, ui-attr-row in item_components.html). */
@@ -94,8 +94,8 @@ body:has(.fit-wb[data-ship-stills]) .is-ship-pic:has(> .is-ship-still) > img { d
 .is-vtable .num small { display: block; color: var(--muted); font-size: var(--fs-xs); }
 .is-vtable tr.is-cur { background: var(--row-hover); }
 .is-vtable tr.is-cur th a { color: var(--gold); }
-.is-vtable td.is-better { color: var(--success); }
-.is-vtable td.is-worse { color: var(--danger); }
+.is-vtable td.is-better { color: var(--good); }
+.is-vtable td.is-worse { color: var(--bad); }
 
 /* Skill tree: indented by depth; a signed-in pilot's marks. */
 .is-tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; font-size: var(--fs-sm); }
@@ -106,8 +106,8 @@ body:has(.fit-wb[data-ship-stills]) .is-ship-pic:has(> .is-ship-still) > img { d
 .is-tree .is-d4, .is-tree .is-d5 { padding-left: 5rem; }
 .is-lvl { color: var(--muted); font-family: var(--font-num); }
 .is-mark { font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-2xs); letter-spacing: 0.06em; text-transform: uppercase; }
-.is-ok .is-mark { color: var(--kept); }
-.is-short .is-mark { color: var(--lost); }
+.is-ok .is-mark { color: var(--good); }
+.is-short .is-mark { color: var(--bad); }
 .is-prereqs { margin-block-start: var(--space-2); padding-block-start: var(--space-2); border-top: 1px solid var(--hairline); }
 .is-prereqs > summary { cursor: pointer; color: var(--gold); font-size: var(--fs-sm); min-height: var(--tap); display: flex; align-items: center; }
 .is-prereqs[open] > summary { margin-block-end: var(--space-2); }

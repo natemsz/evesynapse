@@ -12,10 +12,10 @@
   <div class="l-head-act">
     {{if not .Scope}}<a class="btn btn-quiet" href="/map/?layer=battles">On the map</a>{{end}}
     {{if .Scope}}<a class="btn btn-quiet" href="{{.Clear}}">All battles</a>{{end}}
-    <nav class="seg" aria-label="Pilots at least">{{range .Sizes}}<a href="{{.Href}}"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
+    <nav class="l-seg" aria-label="Pilots at least">{{range .Sizes}}<a href="{{.Href}}"{{if .On}} class="on" aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
   </div>
 </div>
-<form class="l-panel l-focus l-filterbar br-search" method="get" action="/intel/battles/" role="search" data-auto-submit>
+<form class="l-panel l-filterbar br-search" method="get" action="/intel/battles/" role="search" data-auto-submit>
   {{range .Kept}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
   <span class="searchwrap">
     <input type="text" name="q" id="br-q" value="{{.Missed}}" placeholder="System, region, alliance, corporation or pilot" aria-label="Find battles by place or by who fought" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="br-suggest" aria-autocomplete="list">
@@ -49,7 +49,7 @@
   </table>
   </div>
   {{else if not $.Error}}<p class="l-dim">No battle {{if .First}}after this{{else}}yet{{end}}.</p>{{end}}
-  {{if or .Older .First}}<nav class="l-cluster br-more" aria-label="More battles">{{with .First}}<a class="btn btn-quiet" href="{{.}}" data-land-target="br-new-h">{{if $.BattleList.Dated}}Newest{{else}}First page{{end}}</a>{{end}}{{with .Older}}<a class="btn btn-quiet" href="{{.}}" data-land-target="br-new-h">{{if $.BattleList.Dated}}Earlier battles{{else}}More battles{{end}}</a>{{end}}</nav>{{end}}
+  {{if or .Older .First}}<nav class="l-pager" aria-label="More battles">{{with .First}}<a class="btn btn-quiet" href="{{.}}" data-land-target="br-new-h">{{if $.BattleList.Dated}}Newest{{else}}First page{{end}}</a>{{end}}{{with .Older}}<a class="btn btn-quiet" href="{{.}}" data-land-target="br-new-h">{{if $.BattleList.Dated}}Earlier battles{{else}}More battles{{end}}</a>{{end}}</nav>{{end}}
 </section>
 </div>
 {{end}}

@@ -17,7 +17,7 @@
        what the last hour's came to. battle.js asks every few
        seconds while one waits and reloads once none do. */}}
   <section class="l-panel bt-queue"{{if .Waiting}} data-bt-queue="{{len .Waiting}}"{{end}}>
-    <h2 class="bt-h">Game logs</h2>
+    <h2>Game logs</h2>
     <ul class="bt-qlist">
       {{range .Waiting}}<li class="bt-q bt-q-wait"><span class="bt-q-name">{{.Name}}</span> <span class="bt-q-state">{{if .Reading}}Reading{{else if .Ahead}}Waiting, {{.Ahead}} ahead{{else}}Next to be read{{end}}</span></li>{{end}}
       {{range .Results}}<li class="bt-q{{if .Failed}} bt-q-fail{{end}}"><span class="bt-q-name">{{if eq (len .IDs) 1}}<a href="/intel/fight/{{index .IDs 0}}/">{{.Name}}</a>{{else}}{{.Name}}{{end}}</span> <span class="bt-q-state">{{.Text}}</span> <time class="bt-dim" datetime="{{rfc3339 .At}}">{{.At.UTC.Format "15:04"}}</time></li>{{end}}

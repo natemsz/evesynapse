@@ -21,18 +21,18 @@
 {{end}}
 
 {{define "corporation-body"}}
-<div class="l-panel l-focus prof-record" data-poll-state="{{.State}}"{{if eq .State "loading"}} data-live-region data-poll-url="/corporation/fragment?corporation={{.CorporationID}}"{{end}}{{if eq .State "ready"}} data-title-text="{{.Name}}{{if .Ticker}} [{{.Ticker}}]{{end}}"{{end}}>
+<div class="l-panel prof-record" data-poll-state="{{.State}}"{{if eq .State "loading"}} data-live-region data-poll-url="/corporation/fragment?corporation={{.CorporationID}}"{{end}}{{if eq .State "ready"}} data-title-text="{{.Name}}{{if .Ticker}} [{{.Ticker}}]{{end}}"{{end}}>
 
 {{if eq .State "missing"}}
 <p><small>EVE has no public record for that corporation.</small></p>
 {{else if eq .State "loading"}}
-<p><img class="portrait" src="{{.LogoURL}}" alt="" width="128" height="128"></p>
+<div class="l-subject"><div class="l-pic"><img src="{{.LogoURL}}" alt="" width="128" height="128"></div></div>
 <p><span class="loading-pulse" aria-hidden="true"></span><small>Loading this corporation's public record…</small></p>
 {{else}}
-<div class="prof-id">
-<img class="portrait" src="{{.LogoURL}}" alt="" width="128" height="128">
-<div class="prof-facts">
-<h2 class="prof-name">{{.Name}}{{if .Ticker}} [{{.Ticker}}]{{end}}</h2>
+<div class="l-subject">
+<div class="l-pic"><img src="{{.LogoURL}}" alt="" width="128" height="128"></div>
+<div class="l-subject-id">
+<h2>{{.Name}}{{if .Ticker}} [{{.Ticker}}]{{end}}</h2>
 <div class="tw">
 <table>
   <tbody>

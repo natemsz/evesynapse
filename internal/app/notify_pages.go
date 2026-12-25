@@ -14,6 +14,7 @@ import (
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -225,7 +226,7 @@ func (app *Application) handleNotifications(w http.ResponseWriter, r *http.Reque
 			Kind:   name,
 			Title:  row.Title,
 			URL:    notifyViewTarget(row.Url),
-			When:   row.CreatedAt.UTC().Format("Jan 2, 15:04") + " UTC",
+			When:   humanize.Moment(row.CreatedAt),
 			Unread: !row.ReadAt.Valid,
 		})
 	}

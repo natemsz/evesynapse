@@ -15,7 +15,6 @@
   & .m { --c: var(--make); }
   & .s { --c: var(--science); }
   & .r { --c: var(--react); }
-  & .seg > .on { background: var(--sel-bg); color: var(--text-bright); box-shadow: inset 0 0 0 1px var(--sel-edge); }
   & .jb-n { margin-left: .4em; font-family: var(--font-num); opacity: .75; }
   & .jb-find { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: var(--space-2); }
   & .jb-find > * { margin: 0; }
@@ -164,7 +163,7 @@
   .jb {
     & .jb-views { flex: 1 1 auto; }
     & .jb-span { flex: 1 1 100%; }
-    & .seg > a { flex: 1 1 0; justify-content: center; min-height: var(--tap, 2.75rem); }
+    & .l-seg > a { flex: 1 1 0; justify-content: center; min-height: var(--tap, 2.75rem); }
     & .jb-find-q { flex: 1 1 7rem; }
     & .jb-find:has(> .as-sheet) .jb-find-go { display: none; }
     & .jb-clear { display: flex; align-items: center; flex: none; min-height: var(--tap, 2.75rem); padding: 0 .3rem; }

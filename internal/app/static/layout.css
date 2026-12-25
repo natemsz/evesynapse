@@ -64,8 +64,7 @@
   /* The accent as text, and text on a filled accent. */
   --accent-text: var(--accent);
   --on-accent: #150800;
-  /* A bar's groove and its fill, and the three states of a figure
-     (the colorblind modes set the --v-* ones). */
+  /* A bar's groove and its fill. */
   --track: color-mix(in srgb, var(--text) 12%, transparent);
   --data: #6fa3d8;
   /* Two sides of a fight, and whoever is on neither: told apart by eye
@@ -73,18 +72,12 @@
   --side-1: #338ced;
   --side-2: #e76624;
   --side-3: #00a888;
-  --good: var(--v-good, #35c08a);
-  --bad: var(--v-bad, #ff6b75);
-  --warn: var(--v-warn, #f0b429);
   /* Depth (FRONTEND.md Tokens, "Depth"): light from above. --lift is
      the shadow under a block, --lit a tile's lit top edge, and --light
-     the color of the light a block catches. --focus-wash is the
-     killboard hero's corner light, for the one .l-focus block at the
-     top of a page. */
+     the color of the light a block catches. */
   --lit: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --lift: 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 22px -14px rgba(0, 0, 0, 0.9);
   --light: color-mix(in srgb, var(--text-bright) 48%, black);
-  --focus-wash: radial-gradient(90% 130% at 0% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 62%);
   /* The sub-nav's height, and the line in-page sticky bars park
      on: under the top bar and the sub-nav together. */
   --subnav-h: 2.6rem;
@@ -486,7 +479,8 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 }
 /* .l-tiles--fit puts as many on a row as the row itself has room for,
    where the forms above count from the page: a row inside a panel, a
-   side pane or a drawer. --l-tile is the narrowest a tile may be. */
+   side pane or a drawer. The tiles are plain there: only the figures a
+   page opens with are lit. --l-tile is the narrowest a tile may be. */
 .l-tiles--fit { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--l-tile, 8rem)), 1fr)); }
 .l-tiles--fit > .l-stat { padding-inline: var(--space-3); }
 /* data-narrow="figures": on a narrow page only the figures stay, so the
@@ -524,40 +518,26 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
   .l-grid > .s9 { grid-column: span 9; }
 }
 
-/* Segmented tabs: the look for a [data-tabs] tablist (app.js "Tabs")
-   whose panels are views of one place, like a native segmented
-   control. Without script the tablist stays hidden and every panel
-   shows under its own heading; with it, .tabs-on lands on the
-   container and the panels' .l-tab-h headings step aside, since
-   the selected segment names the panel. A tablist set in a toolbar
-   with other controls puts .tabs-on on the toolbar, and the panels
-   that follow it read the same. */
-.l-seg { display: inline-flex; flex-wrap: wrap; gap: 0.2rem; margin: 0 0 var(--space-3); padding: 0.2rem; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); }
+/* Switch: a few choices where one is always on, joined in one box as
+   tall as a field. Each draws the line above it and to its left, and the
+   box clips the outer ones, so a second row joins up too. They are links, labels around a checkbox, or the
+   tabs of a [data-tabs] tablist (app.js "Tabs"). The one in force wears
+   the selection, as a picked row or chip does; a solid accent fill is
+   the main button's alone.
+   Without script a tablist stays hidden and every panel shows under its
+   own heading; with it, .tabs-on lands on the container and the
+   panels' .l-tab-h headings step aside, since the tab names the panel.
+   A tablist in a toolbar with other controls puts .tabs-on on the
+   toolbar, and the panels that follow it read the same. */
+.l-seg { display: inline-flex; flex-wrap: wrap; width: fit-content; max-width: 100%; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: var(--row-alt); }
 .l-seg[hidden] { display: none; }
-/* The same control as links between views of one page: the current one
-   carries aria-current. */
-.l-seg > :is([role="tab"], a) { position: relative; min-height: 2.25rem; padding: 0 0.9rem; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font: inherit; font-family: var(--font-display); font-synthesis-weight: none; font-weight: var(--fw-display); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; cursor: pointer; }
-.l-seg > :is([role="tab"], a) + :is([role="tab"], a)::before {
-  content: "";
-  position: absolute;
-  left: -0.1rem;
-  top: 24%;
-  bottom: 24%;
-  width: 1px;
-  background: var(--hairline);
-  pointer-events: none;
-}
-.l-seg > :is([role="tab"][aria-selected="true"], a[aria-current])::before,
-.l-seg > :is([role="tab"][aria-selected="true"], a[aria-current]) + :is([role="tab"], a)::before,
-.l-seg > :is([role="tab"], a):hover::before,
-.l-seg > :is([role="tab"], a):hover + :is([role="tab"], a)::before { opacity: 0; }
-.l-seg > a { display: inline-flex; align-items: center; text-decoration: none; }
-.l-seg > :is([role="tab"], a):hover { color: var(--text); background: var(--row-hover); }
-.l-seg > :is([role="tab"][aria-selected="true"], a[aria-current]) { background: var(--sel-bg); color: var(--text-bright); box-shadow: inset 0 0 0 1px var(--sel-edge); }
-.l-seg > :is([role="tab"], a):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-/* What already spaces its parts needs no margin from it. */
-:is(.l-stack, .l-cluster, .l-panel-head) > .l-seg { margin: 0; }
-.l-stack > .l-seg { align-self: flex-start; }
+.l-seg > * { display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; min-height: calc(var(--control-h) - 1px); margin: -1px 0 0 -1px; padding: 0 0.8rem; border: 0 solid var(--glass-edge); border-width: 1px 0 0 1px; border-radius: 0; background: none; color: var(--muted); white-space: nowrap; text-decoration: none; cursor: pointer; }
+.l-seg > :where(a, button, label):hover { color: var(--text); background: var(--row-hover); text-decoration: none; }
+.l-seg > :is(.on, [aria-selected="true"], [aria-current], :has(> input:checked)) { background: var(--sel-bg); color: var(--text-bright); box-shadow: inset 0 0 0 1px var(--sel-edge); }
+.l-seg > :is(:focus-visible, :has(> input:focus-visible)) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.l-seg .cnt { font-family: var(--font-num); opacity: 0.75; }
+/* Over what it switches, where the parent leaves no space of its own. */
+:is(.l-panel, .l-pane, .tabs-on:has(> [role="tabpanel"])) > .l-seg:not(:last-child) { margin-bottom: var(--space-3); }
 .tabs-on > [role="tabpanel"] > .l-tab-h, .tabs-on ~ [role="tabpanel"] > .l-tab-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tabs-on > [role="tabpanel"][hidden], .tabs-on ~ [role="tabpanel"][hidden] { display: none; }
 
@@ -579,16 +559,16 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
 .l-stat-sub { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 :is(.l-stat-value, .l-stat-sub).pos { color: var(--good); }
 :is(.l-stat-value, .l-stat-sub).neg { color: var(--bad); }
-.l-stat.warn { --l-stat-color: var(--gold); }
-.l-stat.hot { --l-stat-color: var(--v-bad, #e5533d); }
-.l-stat.ok { --l-stat-color: var(--kept); }
+.l-stat.warn { --l-stat-color: var(--warn); }
+.l-stat.hot { --l-stat-color: var(--bad); }
+.l-stat.ok { --l-stat-color: var(--good); }
 
 /* Meter: how much of something is used. {{template "meter" .Pct}} draws
    it. A page sets its width, height, color and the gap above it with
    --l-meter, --l-meter-h, --l-meter-fill and --l-meter-gap. */
 .l-meter { display: block; width: var(--l-meter, 100%); height: var(--l-meter-h, 0.35rem); margin-top: var(--l-meter-gap, 0); border-radius: 1px; background: var(--track); overflow: hidden; }
 .l-meter > * { display: block; height: 100%; background: var(--l-meter-fill, var(--data)); }
-.l-meter.full { --l-meter-fill: var(--gold); }
+.l-meter.full { --l-meter-fill: var(--warn); }
 /* A figure and its meter on one line. Without room beside the figure
    the meter moves under it. --l-meter-figure gives the figures one
    width, so the meters of a list line up. */
@@ -613,28 +593,16 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
    it, so it brings no margin of its own. */
 .l-panel { min-width: 0; margin: 0; padding: var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lift); }
 .l-panel, .l-panes, .panel, .foldable, .card { --ground: var(--surface-inset); }
-/* The page's focus: the one block at the top that holds what the
-   page is about (an item's name and picture, the ship being fitted,
-   the market item). Once per page. The wash is its own layer, so a
-   page sheet's background on the block keeps it; position is
-   zero-specificity, so a sticky block stays sticky. */
-:where(.l-focus) { position: relative; }
-/* isolation makes the block its own layer, so a search list opened
-   inside it would sit under the blocks below; while it is in use the
-   block comes forward. */
-:where(.l-focus:focus-within, .l-focus:has(.suggest:not([hidden]))) { z-index: 20; }
-.l-focus {
-  isolation: isolate;
-  box-shadow: inset 0 2px 0 var(--accent);
-}
-.l-focus::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--focus-wash);
-  pointer-events: none;
+/* The page's subject: the picture, the name, the tags and the ways
+   onward of the one thing a page is about. First on the page, once.
+   --l-pic is the picture's size. */
+.l-subject { --l-pic: 6rem; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.l-subject-id { flex: 1 1 18rem; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.l-subject-id > :is(h1, h2) { margin: 0; font-size: var(--fs-4xl); line-height: 1.15; letter-spacing: normal; text-transform: none; overflow-wrap: anywhere; }
+.l-subject-id > p { margin: 0; }
+@container page (max-width: 40rem) {
+  .l-subject { --l-pic: 4rem; gap: var(--space-3); }
+  .l-subject-id { flex-basis: 12rem; }
 }
 .l-panel > h2:first-child, .l-panel > h3:first-child { margin-top: 0; }
 
@@ -700,15 +668,15 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
    light. Panels that sit beside other panels catch it along the top.
    A page's main container (.l-panes, or the only panel in the page) and
    a block inside another block stay plain. */
-.l-panel:where(:not(.l-focus, .l-focus *, .l-panel *, .l-panes *, .modal *, .w-card *, :is(.l-page, .legal-stack, .jb) > :not(:is(.l-panel:not(.l-focus, .l-focus *, .l-panes *, [hidden]), :has(.l-panel:not(.l-focus, .l-focus *, .l-panes *, [hidden]))) ~ *, :has(~ .l-panel:not(.l-focus, .l-focus *, .l-panes *, [hidden]), ~ * .l-panel:not(.l-focus, .l-focus *, .l-panes *, [hidden]))))),
-.page-body:not(:has(.home-grid)) :is(.card, .foldable):where(:not(.l-focus, .l-focus *, .l-panel *, .l-panes *, .modal *, .card *, .foldable *, :is(.l-page, .legal-stack, .jb) > :not(:is(.l-panel:not(.l-focus, .l-focus *, .l-panes *, [hidden]), :has(.l-panel:not(.l-focus, .l-focus *, .l-panes *, [hidden]))) ~ *, :has(~ .l-panel:not(.l-focus, .l-focus *, .l-panes *, [hidden]), ~ * .l-panel:not(.l-focus, .l-focus *, .l-panes *, [hidden]))))) {
+.l-panel:where(:not(.l-panel *, .l-panes:not(.l-panes--bare) *, .modal *, .w-card *, :is(.l-page, .legal-stack, .jb) > :not(:is(.l-panel:not(.l-panes *, [hidden]), :has(.l-panel:not(.l-panes *, [hidden]))) ~ *, :has(~ .l-panel:not(.l-panes *, [hidden]), ~ * .l-panel:not(.l-panes *, [hidden]))))),
+.page-body:not(:has(.home-grid)) :is(.card, .foldable):where(:not(.l-panel *, .l-panes:not(.l-panes--bare) *, .modal *, .card *, .foldable *, :is(.l-page, .legal-stack, .jb) > :not(:is(.l-panel:not(.l-panes *, [hidden]), :has(.l-panel:not(.l-panes *, [hidden]))) ~ *, :has(~ .l-panel:not(.l-panes *, [hidden]), ~ * .l-panel:not(.l-panes *, [hidden]))))) {
   background-image: linear-gradient(color-mix(in srgb, var(--light) 9%, transparent), transparent min(60%, 9rem));
 }
 /* The figures a page opens with, and a pop-up: the theme's color on the
    top line, the light under it. The last two layers light the border,
    and the block's own ground covers them inside, so what shows is
    exactly as wide as the border wherever the block lands. */
-:is(.l-stat, .modal):where(:not(.l-focus *, .l-tiles--strip *, .bpl-tiles *, .l-panel *, .l-panes *, .modal *, .w-card *)) {
+:is(.l-stat, .modal, :where(.l-tiles--cards) > .l-panel):where(:not(.bpl-tiles *, .l-tiles--fit *, .l-panel *, .l-panes:not(.l-panes--bare) *, .modal *, .w-card *)) {
   --edge-ground: var(--surface-inset);
   --edge-glow: radial-gradient(115% 95% at 88% 0%, color-mix(in srgb, var(--edge-light, var(--light)) 22%, transparent), transparent 68%) padding-box, linear-gradient(transparent, rgba(0, 0, 0, 0.22)) padding-box;
   --edge-side: linear-gradient(color-mix(in srgb, var(--edge-light, var(--light)) 19%, transparent), transparent 64%);
@@ -717,7 +685,7 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
   background: var(--edge-glow), linear-gradient(var(--edge-ground) 0 0) padding-box, var(--edge-side) 0 0 / 4px 100% no-repeat border-box, var(--edge-foot) 0 100% / 100% 4px no-repeat border-box, var(--edge-ground);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent) 35%, transparent), var(--lift);
 }
-.l-stat:where(:not(.l-focus *, .l-tiles--strip *, .bpl-tiles *, .l-panel *, .l-panes *, .modal *, .w-card *)) { padding-top: calc(var(--space-3) - 1px); }
+.l-stat:where(:not(.bpl-tiles *, .l-tiles--fit *, .l-panel *, .l-panes:not(.l-panes--bare) *, .modal *, .w-card *)) { padding-top: calc(var(--space-3) - 1px); }
 /* Where the figures are ISK, the light is the color of the figure. */
 .l-tiles--money > .l-stat { --edge-light: var(--l-stat-color); }
 .modal {
@@ -765,6 +733,7 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
   border-top-right-radius: calc(var(--r-md) - 1px);
 }
 .l-pane-bar > .searchwrap, .l-pane-bar > form, .l-pane-bar > input[type="search"] { flex: 1 1 14rem; min-width: 0; }
+.l-pane-bar > .l-push { margin-left: auto; }
 .l-pane-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--fs-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Back: shown only when the pane it returns to is off screen. */
@@ -792,8 +761,19 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
   .l-console[data-depth="2"] .l-pane:not(.l-pane--insp) { display: none; }
   .l-console:not([data-depth="0"]) .l-back { display: inline-flex; }
   /* data-narrow="above" on the list pane: it stays above what it lists
-     instead of being a screen of its own, for a pane of filters. */
+     instead of being a screen of its own, for a pane of filters. With its
+     fields in a phone sheet, its bar holds only what opens them. */
   .l-console[data-depth="1"] .l-pane--dir[data-narrow="above"] { display: block; border-bottom: 1px solid var(--hairline); }
+}
+/* A pane of filters needs less room than one of entries, so it keeps its
+   place beside the results down to here. */
+@container console (34rem <= width < 46rem) {
+  .l-panes:has(> [data-narrow="above"]) { grid-template-columns: min(var(--l-dir), 38%) minmax(0, 1fr); }
+  .l-console[data-depth="1"] .l-pane--dir[data-narrow="above"] { border-bottom: 0; border-radius: var(--l-corner) 0 0 var(--l-corner); }
+  .l-pane--dir[data-narrow="above"] ~ .l-pane--main { border-left: 1px solid var(--hairline); }
+}
+@container console (width < 34rem) {
+  .l-pane--dir:has(> * > .as-sheet, > .as-sheet) > .l-pane-bar > .l-pane-title, .l-pane--dir:has(> * > .as-sheet, > .as-sheet) > .l-pane-bar:not(:has(> :not(.l-pane-title))) { display: none; }
 }
 
 /* .l-panes--bare: no frame and no ground, for a main pane made of
@@ -1208,7 +1188,7 @@ tbody tr[data-row-sel] { cursor: pointer; }
 .l-filterbar-pickers { display: contents; }
 .l-filterbar-actions { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
 .l-filterbar > .fchips { flex: 1 1 100%; margin-top: var(--space-1); }
-
+.l-pane--main > .fchips { margin-bottom: var(--space-3); }
 /* Filter rows: one thing to narrow by to a row, its name at the left and
    its values as chips. The chips are radio buttons or checkboxes, so the
    form sends them without JavaScript. Where the page is narrow the name
@@ -1219,7 +1199,7 @@ tbody tr[data-row-sel] { cursor: pointer; }
 .l-filter-choices .chip { position: relative; display: inline-flex; align-items: center; gap: 0.35rem; width: auto; margin: 0; cursor: pointer; }
 .l-filter-choices .chip small { color: var(--muted); }
 .l-filter-choices .chip:hover { border-color: var(--accent); }
-.l-filter-choices .chip:has(> input:checked) { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.l-filter-choices .chip:has(> input:checked) { border-color: var(--sel-edge); color: var(--text-bright); background: var(--sel-bg); }
 .l-filter-choices .chip:has(> input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* The real control covers its chip and does not show. */
 .l-filter-choices .chip > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -1310,7 +1290,7 @@ tbody tr[data-row-sel] { cursor: pointer; }
 /* A block's heading row: the heading, then its link or note. With a
    button, tabs or pages in it, the row lines up on their middle. */
 .l-panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2rem 1rem; margin-bottom: var(--space-3); }
-.l-panel-head:has(> :is(.btn, .seg, .l-seg, .l-pager, .l-cluster)) { align-items: center; gap: var(--space-2) var(--space-3); }
+.l-panel-head:has(> :is(.btn, .l-seg, .l-pager, .l-cluster)) { align-items: center; gap: var(--space-2) var(--space-3); }
 .l-panel-head > .l-cluster:first-child { flex: 1 1 auto; }
 .l-panel-head :is(h2, h3, p) { margin: 0; }
 .l-panel-head p { font-size: var(--fs-sm); }
@@ -1342,26 +1322,10 @@ tbody tr[data-row-sel] { cursor: pointer; }
 .l-pic :is(img, svg) { width: 100%; height: 100%; object-fit: cover; }
 .l-pic svg { padding: 0.6rem; }
 
-/* Tiles as one strip: the same labels, figures and notes in a third of
-   the height. */
-.l-tiles--strip { gap: 0; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); overflow: hidden; }
-.l-tiles--strip .l-stat { border: 0; border-radius: 0; background: none; box-shadow: none; padding: 0.6rem var(--space-4); }
-.l-tiles--strip .l-stat + .l-stat { border-left: 1px solid var(--hairline); }
-.l-tiles--strip .l-stat-value { font-size: var(--fs-2xl); font-family: var(--font-num); }
-.l-tiles--strip a.l-stat:hover { background: var(--row-hover); }
-.l-tiles--strip .l-stat.on { box-shadow: inset 0 -2px 0 var(--accent); }
-.l-tiles--strip .l-stat.warn .l-stat-value { color: var(--accent-text); }
-@container page (max-width: 60rem) {
-  .l-page .l-tiles--strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .l-tiles--strip .l-stat { padding: 0.5rem 0.75rem; }
-  .l-tiles--strip .l-stat:nth-child(odd) { border-left: 0; }
-  .l-tiles--strip .l-stat:nth-child(n+3) { border-top: 1px solid var(--hairline); }
-}
-
 /* On a phone's width everything that can be tapped is at least a thumb
    tall. A link in a heading grows its area without moving the line. */
 @container page (max-width: 46rem) {
-  .l-page :is(.l-seg a, .l-seg button, .asset-scope-btn, .fchip, .pilltab) { min-height: var(--tap); display: inline-flex; align-items: center; gap: 0.35em; }
+  .l-page :is(.l-seg > *, .asset-scope-btn, .fchip) { min-height: var(--tap); display: inline-flex; align-items: center; gap: 0.35em; }
   .l-page :is(.btn, input[type="search"], input[type="text"], input[type="number"], select) { min-height: var(--tap); }
   .l-page .l-panel-head .l-seg { flex: 1 1 100%; flex-wrap: nowrap; }
   .l-page .l-panel-head .l-seg > a { flex: 1 1 0; justify-content: center; padding-inline: 0.3rem; white-space: nowrap; }

@@ -208,6 +208,9 @@ func TestVisionSchemeAndSemanticTokens(t *testing.T) {
 		`html[data-vision="redgreen"][data-scheme="minmatar-v3"] { --sch-hi: #ffd27a; }`,
 		`html[data-vision="blueyellow"][data-scheme="gallente"] { --v-good: #33d6b4; --v-bad: #ff6a7e; --sch-hi: #88f5b2; --sch-core: #1ba89e; --sch-accent: #1ba89e; }`,
 		`html[data-vision="blueyellow"][data-scheme="soe"] { --v-good: #3dd6c8; --v-bad: #ff5ca8; --sch-hi: #a8e6ec; --sch-core: #d63838; --sch-accent: #d63838; --sch-nav-head: #7ce4f0; }`,
+		"--good: var(--v-good);",
+		"--bad: var(--v-bad);",
+		"--warn: var(--v-warn);",
 		`--v-res-em: #5aaeff;`,
 		`--v-res-em: #4ad9c8;`,
 	} {
@@ -221,13 +224,11 @@ func TestVisionSchemeAndSemanticTokens(t *testing.T) {
 		{"contracts.css", "var(--v-sec-0, #c0508a)"},
 		{"contacts.css", `html[data-vision="blueyellow"] .ct-list`},
 		{"workbench.css", `.wb-role-dictor { color: var(--v-bad, #e0301c); }`},
-		{"scans.css", `var(--v-good, #4fbf6a)`},
 		{"style.css", `.res-em { color: var(--v-res-em, #6fb6ff); }`},
 		{"style.css", `html[data-vision="redgreen"] .pip-ds`},
 		{"fitting.css", `.fit-vslot.st-overheated { border-color: var(--v-bad, #ff6a1a); }`},
 		{"market.css", `var(--v-ma7, #f472b6)`},
 		{"tradeideas.css", `html[data-vision="redgreen"] .ti-a1`},
-		{"assets.css", `var(--v-good-ink, #7fe0a3)`},
 		{"pi.css", `html[data-vision="blueyellow"] .pi`},
 		{"colonies.css", `.pc-temperate { color: var(--v-good, #79d18f); }`},
 	} {

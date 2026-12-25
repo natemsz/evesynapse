@@ -106,19 +106,12 @@ type marketLPView struct {
 	Depth      int
 	Offer      string // the open offer's key, "" with none
 	ListHref   string // the view with no offer open
-	Chips      []marketLPChip
+	Chips      []module.NavLink
 	Balances   []marketLPBalance
 	SignedIn   bool
 	Insp       *marketLPRow
 	InspLP     []marketLPPilotLP // the reader's pilots' LP with the open offer's store
 	InspAfford string            // redemptions that LP covers, "" when unknown
-}
-
-// marketLPChip is one active filter above the offers, with a link
-// that drops it.
-type marketLPChip struct {
-	Label string
-	Href  string
 }
 
 // marketLPBalance is the reader's LP with one store, summed over
@@ -588,29 +581,29 @@ func (v *marketLPView) finishConsole(q url.Values) {
 	// The active filters, each with a link that drops it.
 	for _, s := range v.Stores {
 		if s.Active {
-			v.Chips = append(v.Chips, marketLPChip{Label: "Store: " + s.Name, Href: with("corp", "")})
+			v.Chips = append(v.Chips, module.NavLink{Label: "Store: " + s.Name, Href: with("corp", "")})
 		}
 	}
 	if v.Item != "" {
-		v.Chips = append(v.Chips, marketLPChip{Label: "Item: " + v.Item, Href: with("item", "")})
+		v.Chips = append(v.Chips, module.NavLink{Label: "Item: " + v.Item, Href: with("item", "")})
 	}
 	if v.Instant {
-		v.Chips = append(v.Chips, marketLPChip{Label: "Selling to buy orders", Href: with("side", "")})
+		v.Chips = append(v.Chips, module.NavLink{Label: "Selling to buy orders", Href: with("side", "")})
 	}
 	if v.MinVolume != 10 {
-		v.Chips = append(v.Chips, marketLPChip{Label: "Sold per day ≥ " + esi.FormatInt(v.MinVolume), Href: with("minvol", "")})
+		v.Chips = append(v.Chips, module.NavLink{Label: "Sold per day ≥ " + esi.FormatInt(v.MinVolume), Href: with("minvol", "")})
 	}
 	if v.MinISKPerLP > 0 {
-		v.Chips = append(v.Chips, marketLPChip{Label: "ISK per LP ≥ " + strconv.FormatFloat(v.MinISKPerLP, 'f', -1, 64), Href: with("minisklp", "")})
+		v.Chips = append(v.Chips, module.NavLink{Label: "ISK per LP ≥ " + strconv.FormatFloat(v.MinISKPerLP, 'f', -1, 64), Href: with("minisklp", "")})
 	}
 	if v.MaxISKPerLP > 0 {
-		v.Chips = append(v.Chips, marketLPChip{Label: "ISK per LP ≤ " + strconv.FormatFloat(v.MaxISKPerLP, 'f', -1, 64), Href: with("maxisklp", "")})
+		v.Chips = append(v.Chips, module.NavLink{Label: "ISK per LP ≤ " + strconv.FormatFloat(v.MaxISKPerLP, 'f', -1, 64), Href: with("maxisklp", "")})
 	}
 	if v.MinLP > 0 {
-		v.Chips = append(v.Chips, marketLPChip{Label: "LP ≥ " + esi.FormatInt(v.MinLP), Href: with("minlp", "")})
+		v.Chips = append(v.Chips, module.NavLink{Label: "LP ≥ " + esi.FormatInt(v.MinLP), Href: with("minlp", "")})
 	}
 	if v.MaxLP > 0 {
-		v.Chips = append(v.Chips, marketLPChip{Label: "LP ≤ " + esi.FormatInt(v.MaxLP), Href: with("maxlp", "")})
+		v.Chips = append(v.Chips, module.NavLink{Label: "LP ≤ " + esi.FormatInt(v.MaxLP), Href: with("maxlp", "")})
 	}
 }
 

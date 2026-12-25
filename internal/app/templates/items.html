@@ -32,7 +32,7 @@
   {{end}}
 </nav>
 
-<section class="l-pane l-pane--main">
+<section class="l-pane l-pane--main" id="ib-results">
 {{if eq $v.Mode "categories"}}
   <div class="l-pane-bar"><h2 class="l-pane-title">Start here</h2></div>
   <p class="prose">Pick a category to see its groups, then a group to see its items. Every item opens its own page with prices, history and what it is used in.</p>
@@ -77,11 +77,7 @@
   <ul class="ib-list">
   {{range $v.Types}}{{template "items-row" .}}{{end}}
   </ul>
-  <nav class="ib-pager" aria-label="Pages">
-    <span>{{$v.TotalTypes}} types{{if $v.Query}} matching "{{$v.Query}}"{{end}} · page {{$v.Page}} of {{$v.TotalPages}}</span>
-    {{if $v.HasPrev}}<a class="btn small" href="/items/group/{{$v.Group.ID}}/?page={{$v.PrevPage}}{{if $v.Query}}&q={{$v.Query}}{{end}}{{if $v.PublishedOnly}}&published=1{{end}}">Previous</a>{{end}}
-    {{if $v.HasNext}}<a class="btn small" href="/items/group/{{$v.Group.ID}}/?page={{$v.NextPage}}{{if $v.Query}}&q={{$v.Query}}{{end}}{{if $v.PublishedOnly}}&published=1{{end}}">Next</a>{{end}}
-  </nav>
+  {{template "pager" $v.Pager}}
   {{else}}
   <p class="ib-empty">No types{{if $v.Query}} matching "{{$v.Query}}"{{end}} in this group.</p>
   {{end}}
@@ -101,11 +97,7 @@
   {{range .Rows}}{{template "items-row" .}}{{end}}
   </ul>
   {{end}}
-  <nav class="ib-pager" aria-label="Pages">
-    <span>{{$v.TotalTypes}} items{{if $v.SearchQuery}} matching "{{$v.SearchQuery}}"{{end}}{{if $v.PublishedOnly}}, published only{{end}} · page {{$v.Page}} of {{$v.TotalPages}}</span>
-    {{if $v.HasPrev}}<a class="btn small" href="/items/?q={{$v.SearchQuery}}{{if $v.PublishedOnly}}&published=1{{end}}{{if $v.CategoryID}}&category={{$v.CategoryID}}{{end}}{{if $v.GroupID}}&group={{$v.GroupID}}{{end}}&page={{$v.PrevPage}}">Previous</a>{{end}}
-    {{if $v.HasNext}}<a class="btn small" href="/items/?q={{$v.SearchQuery}}{{if $v.PublishedOnly}}&published=1{{end}}{{if $v.CategoryID}}&category={{$v.CategoryID}}{{end}}{{if $v.GroupID}}&group={{$v.GroupID}}{{end}}&page={{$v.NextPage}}">Next</a>{{end}}
-  </nav>
+  {{template "pager" $v.Pager}}
   {{else}}
   <p class="ib-empty">No items{{if $v.SearchQuery}} matching "{{$v.SearchQuery}}"{{end}}{{if $v.PublishedOnly}} published{{end}} in the local static data.{{if $v.PublishedOnly}} Try turning off "Published items only": many items in the static data are unpublished.{{end}}</p>
   {{end}}
@@ -144,18 +136,18 @@
 {{$d := .}}
 <p class="ib-crumbs"><a href="/items/">Item Database</a>{{if $d.Category}} › <a href="/items/category/{{$d.Category.ID}}/">{{$d.Category.Name}}</a>{{end}}{{if $d.Group}} › <a href="/items/group/{{$d.Group.ID}}/">{{$d.Group.Name}}</a>{{end}}</p>
 
-<section class="l-panel l-focus ib-hero">
-  <div class="item-art"><img src="{{$d.ArtURL}}"{{if $d.ArtFallback}} data-fallback-src="{{$d.ArtFallback}}"{{end}} alt="" width="128" height="128" loading="lazy"></div>
-  <div class="ib-id">
-    <h2 class="ib-title">{{$d.Name}}</h2>
+<section class="l-panel l-subject">
+  <div class="l-pic"><img src="{{$d.ArtURL}}"{{if $d.ArtFallback}} data-fallback-src="{{$d.ArtFallback}}"{{end}} alt="" width="128" height="128" loading="lazy"></div>
+  <div class="l-subject-id">
+    <h2>{{$d.Name}}</h2>
     <div class="l-cluster ib-tags">
       {{if $d.Group}}<span class="ib-tag">{{$d.Group.Name}}</span>{{end}}
       {{if $d.Category}}<span class="ib-tag">{{$d.Category.Name}}</span>{{end}}
-      {{with $d.PI}}<span class="ib-tag ib-tag-accent">{{.Tier}} · {{.TierLabel}}</span>{{end}}
+      {{with $d.PI}}<span class="ib-tag accent">{{.Tier}} · {{.TierLabel}}</span>{{end}}
       <span class="ib-tag{{if $d.OnMarket}} ok{{end}}">{{if $d.OnMarket}}Traded on the market{{else}}Not traded on the market{{end}}</span>
       {{range $d.PhysTags}}<span class="ib-tag ib-tag-phys">{{.}}</span>{{end}}
     </div>
-    <div class="l-cluster ib-acts">
+    <div class="l-cluster">
       {{if $d.OnMarket}}<a class="btn btn-quiet small" href="/market/?type={{$d.ID}}">Orders &amp; price history</a>{{end}}
       {{if $d.ContractSearchURL}}<a class="btn btn-quiet small" href="{{$d.ContractSearchURL}}">Find contracts for this item</a>{{end}}
       {{if $d.BuildPlanURL}}<a class="btn btn-quiet small" href="{{$d.BuildPlanURL}}">Plan manufacturing</a>{{else if $d.BlueprintID}}<a class="btn btn-quiet small" href="/planner/?product={{$d.ID}}">Plan manufacturing</a>{{end}}
@@ -330,7 +322,7 @@
         <span data-sim-status>Loading 3D simulation…</span>
       </div>
       <canvas class="fit-holo ib-sim-canvas" data-holo-mode="inspect" aria-label="Interactive 3D model"></canvas>
-      {{with $d.HoloModes}}<div class="seg ib-sim-modes" role="group" aria-label="Mode">{{range .}}<button type="button"{{if .On}} class="on"{{end}} aria-pressed="{{.On}}" data-sim-mode data-holo="{{.Holo.Data}}"><svg class="attr-g" viewBox="0 0 16 16" aria-hidden="true"><use href="#fg-{{.Glyph}}"/></svg>{{.Name}}</button>{{end}}</div>{{end}}
+      {{with $d.HoloModes}}<div class="l-seg ib-sim-modes" role="group" aria-label="Mode">{{range .}}<button type="button"{{if .On}} class="on"{{end}} aria-pressed="{{.On}}" data-sim-mode data-holo="{{.Holo.Data}}"><svg class="attr-g" viewBox="0 0 16 16" aria-hidden="true"><use href="#fg-{{.Glyph}}"/></svg>{{.Name}}</button>{{end}}</div>{{end}}
       <div class="ib-sim-hud">
         <span class="ib-sim-hint">Drag to orbit · Scroll, pinch, or + / − to zoom</span>
         <div class="ib-sim-ctrls" role="group" aria-label="Simulation zoom controls">

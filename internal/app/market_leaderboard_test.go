@@ -45,7 +45,7 @@ func TestLeaderboardStampIsTheNewestWriteInUTC(t *testing.T) {
 	if view.Rows[0].Station.StationID != 60003760 || view.Rows[1].Station.StationID != 60003761 {
 		t.Errorf("value sort order = [%d, %d], want [60003760, 60003761]", view.Rows[0].Station.StationID, view.Rows[1].Station.StationID)
 	}
-	if want := "Figures last gathered Oct 1, 12:45 PM"; view.AsOf != want {
+	if want := "Figures last gathered 2026-10-01 12:45 UTC"; view.AsOf != want {
 		t.Errorf("AsOf = %q, want %q", view.AsOf, want)
 	}
 
@@ -53,7 +53,7 @@ func TestLeaderboardStampIsTheNewestWriteInUTC(t *testing.T) {
 	if len(byOrders.Rows) != 2 || byOrders.Rows[0].Station.StationID != 60003761 || byOrders.Rows[1].Station.StationID != 60003760 {
 		t.Errorf("all-regions orders sort = %+v, want [60003761, 60003760] without global market", byOrders.Rows)
 	}
-	if want := "Figures last gathered Oct 1, 12:45 PM"; byOrders.AsOf != want {
+	if want := "Figures last gathered 2026-10-01 12:45 UTC"; byOrders.AsOf != want {
 		t.Errorf("all-regions AsOf = %q, want %q (excluding global market stamp)", byOrders.AsOf, want)
 	}
 

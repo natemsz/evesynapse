@@ -89,47 +89,11 @@
   line-height: 1.35;
 }
 
-.mkt-hero-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1.25rem;
-  min-width: 0;
-  max-width: 100%;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-md);
-  background: var(--surface-inset);
-}
-.mkt-identity {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  min-width: 0;
-}
-.mkt-item-icon {
-  flex: none;
-  width: 3rem;
-  height: 3rem;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--box-edge);
-  background: var(--row-alt);
-}
-.mkt-title-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  min-width: 0;
-}
+/* Trading opens on its figures, so the item takes a short row. */
+.mkt-head { --l-pic: 3.5rem; }
 .mkt-item-crumbs {
   margin: 0;
   color: var(--muted);
-}
-.mkt-title-stack > h2 {
-  margin: 0;
-  line-height: 1.15;
-  color: var(--text-bright);
 }
 .mkt-reactions {
   margin: 0;
@@ -146,16 +110,7 @@
   max-width: none;
 }
 
-/* Consolidated 5-tile KPI strip */
-.mkt-kpis {
-  margin: 0;
-}
-@container page (min-width: 64rem) {
-  .mkt-kpis:has(> :nth-child(5):last-child) {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
+/* The five figures over the order book. */
 .mkt-kpi-head {
   display: flex;
   align-items: baseline;
@@ -205,29 +160,24 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
-.tr-sig-Supported { color: var(--v-good-ink, #7fe0a3); }
-.tr-sig-Stretched { color: var(--v-warn, #e8b04a); }
+.tr-sig-Supported { color: var(--good); }
+.tr-sig-Stretched { color: var(--warn); }
 .tr-sig-Discount { color: var(--v-info, #8ac8ff); }
 .tr-sig-Pullback { color: var(--v-info, #8ac8ff); }
-.tr-sig-Rebound { color: var(--v-warn, #e8b04a); }
-.tr-sig-Falling { color: var(--v-bad, #f07a7a); }
+.tr-sig-Rebound { color: var(--warn); }
+.tr-sig-Falling { color: var(--bad); }
 .tr-sig-Range { color: var(--muted-2); }
 
-.kpi .mkt-kpi-meta {
+.l-stat .mkt-kpi-meta {
   margin-top: auto;
   padding-top: 0.25rem;
   border-top: 1px solid var(--hairline);
   line-height: 1.4;
 }
-.kpi .mkt-kpi-meta b {
+.l-stat .mkt-kpi-meta b {
   color: var(--text);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-.kpi .typical {
-  margin-top: auto;
-  padding-top: 0.25rem;
-  border-top: 1px solid var(--hairline);
 }
 
 /* Tier 2: Order Book Explorer */
@@ -255,12 +205,7 @@
 }
 /* The title's box hugs its capitals, so centering lines the pill
    up with the letters themselves, not the title's uneven line box. */
-.mkt-explorer-title > h2 { text-box: trim-both cap alphabetic; }
-.mkt-explorer-title > h2 {
-  margin: 0;
-  font-size: var(--fs-lg);
-  color: var(--text-bright);
-}
+.mkt-explorer-title > h2 { margin: 0; text-box: trim-both cap alphabetic; }
 .mkt-explorer-meta {
   color: var(--muted);
   font-size: var(--fs-xs);
@@ -435,14 +380,6 @@
   width: 100%;
 }
 @container page (width < 45rem) {
-  .mkt-hero-head {
-    flex-direction: column;
-    align-items: stretch;
-    padding: var(--space-3);
-  }
-  .mkt-hero-head > .mkt-region-pick {
-    flex-basis: auto;
-  }
   .mkt-book-pane {
     padding: var(--space-2);
   }
@@ -452,8 +389,8 @@
 }
 
 .mt-chg { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mt-chg.up { color: var(--kept, var(--success)); }
-.mt-chg.down { color: var(--lost, var(--danger)); }
+.mt-chg.up { color: var(--good); }
+.mt-chg.down { color: var(--bad); }
 
 .mt-regions-toggle { margin: 0 0 0.4rem; }
 
@@ -494,20 +431,6 @@
 /* The LP store's filter panel: the contracts search's box
    treatment (a titled inset panel) around the shared filter row,
    with the item search leading as a full-width field. */
-.mt-modes { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.5rem 0; }
-.mt-modes a {
-  padding: 0.2rem 0.6rem;
-  border: 1px solid var(--box-edge);
-  border-radius: var(--r-xs);
-  color: var(--muted);
-  text-decoration: none;
-  font-family: var(--font-display);
-  font-weight: var(--fw-display);
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  font-size: var(--fs-xs);
-}
-.mt-modes a.active { color: var(--text-bright); border-color: var(--accent); }
 .mt-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mt-reqs { color: var(--muted); }
 /* Requirement icons (the shared reqicons partial): a capped
@@ -716,7 +639,7 @@ td.mt-reqs { max-width: 12rem; }
    attribute; the component display rules above must not win
    over it. */
 #mbk-new[hidden], .mbk-builder [hidden], .mbk-editor [hidden] { display: none !important; }
-.mbk-err { color: var(--danger, #ff7a6b); margin: 0.4rem 0 0; }
+.mbk-err { color: var(--bad); margin: 0.4rem 0 0; }
 .mbk-editor-row > td { background: var(--row-hover); }
 .mbk-editor { display: grid; gap: 0.4rem; padding: 0.4rem 0.2rem; }
 .mbk-suggest-pick { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 0.35rem 0.55rem; color: var(--text); cursor: pointer; }
@@ -734,17 +657,16 @@ td.mt-reqs { max-width: 12rem; }
    settings gear, the extra chart layers, and the settings
    modal's switches. Layer colors match the approved mockup. */
 .viz-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin: 0.2rem 0 0.1rem; }
-.viz-head .mt-modes { margin: 0; }
 .viz-gear { display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; flex: none; border-radius: var(--r-sm); border: 1px solid var(--box-edge); background: transparent; color: var(--muted); cursor: pointer; }
 .viz-gear:hover, .viz-gear:focus-visible { color: var(--accent); border-color: var(--accent); }
 .legend-ma30 { height: 2px; background: #8a93a6; }
-.legend-channel { background: color-mix(in srgb, var(--success) 25%, transparent); }
+.legend-channel { background: color-mix(in srgb, var(--gold) 25%, transparent); }
 .pchart .chart-wick { stroke: rgba(230, 236, 245, 0.28); stroke-width: 1; }
-.pchart .chart-channel { fill: var(--success); fill-opacity: 0.07; stroke: color-mix(in srgb, var(--success) 35%, transparent); stroke-width: 1; }
+.pchart .chart-channel { fill: var(--gold); fill-opacity: 0.07; stroke: color-mix(in srgb, var(--gold) 35%, transparent); stroke-width: 1; }
 .pchart .chart-ma30 { fill: none; stroke: #8a93a6; stroke-width: 1.3; stroke-dasharray: 5 4; }
 .pchart .chart-area { fill: url(#chart-area-grad); }
-.chart-area-stop-top { stop-color: var(--success); stop-opacity: 0.28; }
-.chart-area-stop-bottom { stop-color: var(--success); stop-opacity: 0; }
+.chart-area-stop-top { stop-color: var(--gold); stop-opacity: 0.28; }
+.chart-area-stop-bottom { stop-color: var(--gold); stop-opacity: 0; }
 .pchart .chart-ma7 { fill: none; stroke: var(--v-ma7, #f472b6); stroke-width: 1.6; }
 .legend-ma7 { height: 2px; background: var(--v-ma7, #f472b6); }
 /* The estimated value's daily close (our engine), beside ESI's average:
@@ -789,21 +711,21 @@ td.mt-reqs { max-width: 12rem; }
 .pf-a-pi { fill: var(--note); background: var(--note); }
 .pf-a-contracts { fill: color-mix(in srgb, var(--accent) 50%, var(--gold)); background: color-mix(in srgb, var(--accent) 50%, var(--gold)); }
 .pf-a-sales { fill: var(--muted-2); background: var(--muted-2); }
-.pf-a-lp { fill: color-mix(in srgb, var(--note) 50%, var(--success)); background: color-mix(in srgb, var(--note) 50%, var(--success)); }
+.pf-a-lp { fill: color-mix(in srgb, var(--note) 50%, var(--gold)); background: color-mix(in srgb, var(--note) 50%, var(--gold)); }
 .pf-a-other { fill: color-mix(in srgb, var(--muted) 70%, var(--text)); background: color-mix(in srgb, var(--muted) 70%, var(--text)); }
-.pf-a-upkeep { fill: color-mix(in srgb, var(--danger) 60%, var(--muted)); background: color-mix(in srgb, var(--danger) 60%, var(--muted)); }
+.pf-a-upkeep { fill: color-mix(in srgb, var(--bad) 60%, var(--muted)); background: color-mix(in srgb, var(--bad) 60%, var(--muted)); }
 .pf-a-transfers { fill: color-mix(in srgb, var(--muted) 50%, transparent); background: color-mix(in srgb, var(--muted) 50%, transparent); }
 .pf-a-unattributed { fill: color-mix(in srgb, var(--muted) 35%, transparent); background: repeating-linear-gradient(45deg, var(--muted) 0 2px, transparent 2px 5px); }
 .pf-f-tax { fill: var(--accent); background: var(--accent); }
 .pf-f-broker { fill: var(--gold); background: var(--gold); }
 .pf-f-industry { fill: var(--note); background: var(--note); }
-.pf-f-lp { fill: color-mix(in srgb, var(--note) 50%, var(--success)); background: color-mix(in srgb, var(--note) 50%, var(--success)); }
+.pf-f-lp { fill: color-mix(in srgb, var(--note) 50%, var(--gold)); background: color-mix(in srgb, var(--note) 50%, var(--gold)); }
 .pf-ch-1 { stroke: var(--accent); background: var(--accent); }
 .pf-ch-2 { stroke: var(--gold); background: var(--gold); }
 .pf-ch-3 { stroke: var(--note); background: var(--note); }
-.pf-ch-4 { stroke: var(--success); background: var(--success); }
+.pf-ch-4 { stroke: var(--gold); background: var(--gold); }
 .pf-ch-5 { stroke: var(--muted-2); background: var(--muted-2); }
-.pf-ch-6 { stroke: var(--danger); background: var(--danger); }
+.pf-ch-6 { stroke: var(--bad); background: var(--bad); }
 .pf-sw.pf-roll { background: var(--accent); height: 3px; }
 .pf-sw.pf-gap { background: repeating-linear-gradient(45deg, var(--unverified) 0 2px, transparent 2px 5px); }
 
@@ -824,19 +746,16 @@ td.mt-reqs { max-width: 12rem; }
 .pf-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 1.75rem; }
 .pf-charts > .pf-cell:last-child:nth-child(odd) { grid-column: 1 / -1; }
 @container page (width < 62rem) { .pf-charts { grid-template-columns: minmax(0, 1fr); } }
-.pf-modes-grain { margin-top: -0.3rem; }
 /* The profit module's head rows: the character selector with the
    counted-rules gear at its right, lined up with it; the span and
    grain chips right-aligned under them, like the page's other
    option groups. */
-.pf-chiprows { display: flex; flex-direction: column; align-items: flex-end; }
-.pf-chiprows .mt-modes { margin: 0.3rem 0 0; justify-content: flex-end; }
+.pf-chiprows { display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-end; }
 /* The hero rides in the same foldable panel as the page's other
    sections; its figure keeps no margin of its own inside it. */
 .pf-hero-panel .pf-hero { margin: 0; }
 
 .pf-mode-row { display: flex; justify-content: flex-end; margin: 0.5rem 0 -0.3rem; }
-.pf-mode-row .mt-modes { margin: 0; }
 .pf-axis-caps { display: flex; justify-content: space-between; gap: 1rem; font-size: var(--fs-2xs); color: var(--muted); margin-top: 0.1rem; }
 .pf-cell { min-width: 0; }
 .pf-chart .pchart svg { height: 180px; }
@@ -1080,9 +999,9 @@ td.mt-reqs { max-width: 12rem; }
 .pf-area.pf-ch-1 { fill: var(--accent); }
 .pf-area.pf-ch-2 { fill: var(--gold); }
 .pf-area.pf-ch-3 { fill: var(--note); }
-.pf-area.pf-ch-4 { fill: var(--success); }
+.pf-area.pf-ch-4 { fill: var(--gold); }
 .pf-area.pf-ch-5 { fill: var(--muted-2); }
-.pf-area.pf-ch-6 { fill: var(--danger); }
+.pf-area.pf-ch-6 { fill: var(--bad); }
 .pf-sw.pf-share { background: var(--text); height: 3px; }
 .pf-share { stroke: var(--text); }
 .pf-axis-right span { left: auto; right: 2px; }
@@ -1094,7 +1013,6 @@ td.mt-reqs { max-width: 12rem; }
 @container page (width < 40rem) { .pf-hero svg { height: 168px; } }
 .pf-hero .viz-head { flex-wrap: wrap; row-gap: 0.35rem; }
 .pf-hero-modes { display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
-.pf-hero-modes .mt-modes { margin: 0; }
 .pf-hero-area { fill: color-mix(in srgb, var(--accent) 34%, transparent); stroke: none; }
 .pf-area-a { stroke: none; fill-opacity: 0.55; }
 .pf-hero-edge { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
@@ -1125,7 +1043,7 @@ a:hover .pf-hero-gap, a:focus .pf-hero-gap { fill: color-mix(in srgb, var(--unve
 /* Efficiency: the uncovered segment hatches, a loss bucket's
    overrun takes the lost outline above the sales marker. */
 .pf-e-unc { fill: url(#pf-hatch); }
-.pf-chart rect.pf-e-loss { fill: color-mix(in srgb, var(--lost) 22%, transparent); stroke: var(--lost); stroke-width: 1; }
+.pf-chart rect.pf-e-loss { fill: color-mix(in srgb, var(--bad) 22%, transparent); stroke: var(--bad); stroke-width: 1; }
 .pf-e-marker { fill: none; stroke: var(--text); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 
 /* The coverage strip under a time chart: one segment per
@@ -1165,7 +1083,7 @@ a:hover .pf-hero-gap, a:focus .pf-hero-gap { fill: color-mix(in srgb, var(--unve
 .pf-prop-track { fill: var(--recycled); opacity: 0.45; }
 .pf-sharebar { display: block; margin-top: 0.2rem; }
 .pf-share-track { fill: color-mix(in srgb, var(--muted) 25%, transparent); }
-.pf-share-fill { fill: color-mix(in srgb, var(--kept) 55%, transparent); }
+.pf-share-fill { fill: color-mix(in srgb, var(--good) 55%, transparent); }
 
 /* Arrival highlight for the sections the hero links into. */
 #positions:target { animation: pf-target-pulse 1.1s ease-in-out 2; border-radius: var(--r-md); }
@@ -1199,12 +1117,12 @@ html[data-scheme="soe"] { --ser-ma7: #fbbf24; --ser-ma30: #60a5fa; --ser-orders:
 .legend-orders { background: repeating-linear-gradient(90deg, var(--v-orders, var(--ser-orders)) 0 2px, transparent 2px 5px); }
 .pchart .chart-value, .mt-line-value { stroke: var(--text-bright); stroke-width: 2.6; stroke-dasharray: none; stroke-linecap: round; stroke-linejoin: round; }
 .legend-value, .mt-swatch-value { height: 3px; background: var(--text-bright); }
-.mt-line-sell { stroke: var(--v-bad, var(--ser-sell)); }
-.mt-line-buy { stroke: var(--v-good, var(--ser-buy)); }
-.mt-swatch-sell, .ctip .pf-sw.mt-swatch-sell, .ctip .ctip-sw.mt-swatch-sell { background: var(--v-bad, var(--ser-sell)); }
-.mt-swatch-buy, .ctip .ctip-sw.mt-swatch-buy { background: var(--v-good, var(--ser-buy)); }
-.mt-dot-sell { fill: var(--v-bad, var(--ser-sell)); }
-.mt-dot-buy { fill: var(--v-good, var(--ser-buy)); }
+.mt-line-sell { stroke: var(--bad); }
+.mt-line-buy { stroke: var(--good); }
+.mt-swatch-sell, .ctip .pf-sw.mt-swatch-sell, .ctip .ctip-sw.mt-swatch-sell { background: var(--bad); }
+.mt-swatch-buy, .ctip .ctip-sw.mt-swatch-buy { background: var(--good); }
+.mt-dot-sell { fill: var(--bad); }
+.mt-dot-buy { fill: var(--good); }
 
 /* Chart contrast (2026-12-05): marks at 3:1 or better on the panel
    and text at 4.5:1 or better (WCAG 1.4.11 / 1.4.3). Axis figures and
@@ -1220,7 +1138,7 @@ html[data-scheme="soe"] { --ser-ma7: #fbbf24; --ser-ma30: #60a5fa; --ser-orders:
 .pchart .chart-gridline { stroke: color-mix(in srgb, var(--text) 14%, transparent); }
 .pchart .volume-gridline { stroke: color-mix(in srgb, var(--text) 10%, transparent); }
 .pchart .chart-wick { stroke: color-mix(in srgb, var(--text) 55%, transparent); }
-.pchart .chart-channel { fill-opacity: 0.1; stroke: color-mix(in srgb, var(--success) 55%, transparent); }
+.pchart .chart-channel { fill-opacity: 0.1; stroke: color-mix(in srgb, var(--gold) 55%, transparent); }
 .pchart .chart-line { stroke-width: 2.2; }
 .pchart .chart-ma7 { stroke-width: 2; }
 .pchart .chart-ma30 { stroke-width: 1.8; }

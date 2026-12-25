@@ -7,10 +7,9 @@
 .kmc .l-panes { --l-insp: 24rem; }
 .km-filter { flex: 1 1 12rem; min-width: 0; }
 .km-chips { margin: 0 0 var(--space-3); }
-.km-range { justify-content: flex-end; }
 
-.km-stat-ok { --l-stat-color: var(--kb-drop, var(--success)); }
-.km-stat-warn { --l-stat-color: var(--kb-dest, var(--danger)); }
+.km-stat-ok { --l-stat-color: var(--kb-drop, var(--good)); }
+.km-stat-warn { --l-stat-color: var(--kb-dest, var(--bad)); }
 
 /* Four panels: halves on a medium page, quarters only once there is
    room for a chart in each. */

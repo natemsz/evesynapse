@@ -58,7 +58,7 @@
   <p><a href="/fleets/history/">Past fleets and attendance</a></p>
 </section>
 {{end}}
-{{if or .Older .Newest}}<nav class="l-cluster" aria-label="More reports">{{with .Newest}}<a class="btn" href="{{.}}">Newest reports</a>{{end}}{{with .Older}}<a class="btn" href="{{.}}">Older reports</a>{{end}}</nav>{{end}}
+{{if or .Older .Newest}}<nav class="l-pager" aria-label="More reports">{{with .Newest}}<a class="btn btn-quiet sm l-pager-btn" href="{{.}}">Newest reports</a>{{end}}{{with .Older}}<a class="btn btn-quiet sm l-pager-btn" href="{{.}}">Older reports</a>{{end}}</nav>{{end}}
 </div>
 {{end}}
 {{end}}

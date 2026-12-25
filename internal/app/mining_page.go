@@ -12,6 +12,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 )
 
 // The Mining Ledger page: the mining ledgers of every character in
@@ -172,9 +173,9 @@ func (app *Application) buildMiningView(ctx context.Context, r *http.Request, ch
 	}
 	switch {
 	case !fallbackAt.IsZero() && unpriced > 0:
-		view.PriceNote = "Values are estimates at EveSynapse's own prices; some ores use the outside fallback (as of " + fallbackAt.UTC().Format("Jan 2, 15:04") + " UTC), and " + strconv.Itoa(unpriced) + " have no price yet."
+		view.PriceNote = "Values are estimates at EveSynapse's own prices; some ores use the outside fallback (as of " + humanize.Moment(fallbackAt) + "), and " + strconv.Itoa(unpriced) + " have no price yet."
 	case !fallbackAt.IsZero():
-		view.PriceNote = "Values are estimates at EveSynapse's own prices; some ores use the outside fallback (as of " + fallbackAt.UTC().Format("Jan 2, 15:04") + " UTC)."
+		view.PriceNote = "Values are estimates at EveSynapse's own prices; some ores use the outside fallback (as of " + humanize.Moment(fallbackAt) + ")."
 	case unpriced > 0:
 		view.PriceNote = "Values are estimates at EveSynapse's own prices; " + strconv.Itoa(unpriced) + " ores have no price yet and count as nothing."
 	default:

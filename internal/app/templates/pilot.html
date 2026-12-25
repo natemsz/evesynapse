@@ -17,25 +17,25 @@
   <div class="l-head-act"><a class="btn" href="/intel/kills/?character={{$id}}">Killboard</a></div>
 </div>{{end}}
 {{if .Pilot}}
+{{template "pilot-body" .Pilot}}
+{{with .PilotIntel}}{{if .Any}}{{template "pilot-tiles" .}}{{end}}{{end}}
 <div class="pilot-layout{{if $rail}} pilot-layout-rail{{end}}">
 <div class="pilot-main">
-{{template "pilot-body" .Pilot}}
 {{template "pilot-employment" .Pilot}}
 {{with .PilotFleet}}<p class="l-panel pilot-fleet"><a href="{{.Href}}">{{.Text}}</a></p>{{end}}
 </div>
 {{with .PilotIntel}}{{template "pilot-intel" .}}{{end}}
 </div>
 {{else}}
-{{with .PilotIntel}}{{template "pilot-intel" .}}{{end}}
+{{with .PilotIntel}}{{if .Any}}{{template "pilot-tiles" .}}{{end}}{{template "pilot-intel" .}}{{end}}
 {{end}}
 </div>
 {{end}}
 
-{{/* The activity figures (pilot_intel.go) as stat tiles at the top
-     of the intel section: kills, losses and ISK open the pilot's
+{{/* The activity figures (pilot_intel.go) as the page's stat tiles: kills, losses and ISK open the pilot's
      killboard, the last sighting its kill. */}}
 {{define "pilot-tiles"}}
-<div class="l-tiles l-tiles--fit pi-stats">
+<div class="l-tiles">
   <a class="l-stat" href="/intel/kills/?character={{.CharacterID}}"><span class="l-stat-label">Kills</span><span class="l-stat-value">{{.Kills}}</span>{{if .Solo}}<span class="l-stat-sub">{{.Solo}} solo</span>{{end}}</a>
   <a class="l-stat" href="/intel/kills/?character={{.CharacterID}}"><span class="l-stat-label">Losses</span><span class="l-stat-value">{{.Losses}}</span></a>
   {{if .ISK}}<a class="l-stat" href="/intel/kills/?character={{.CharacterID}}"><span class="l-stat-label">ISK destroyed</span><span class="l-stat-value">{{.ISK}}</span></a>{{end}}
@@ -54,10 +54,8 @@
      channels' reports and their own scans naming the pilot, and the
      channels' known-hostiles lists. */}}
 {{define "pilot-intel"}}
-<section class="pi" aria-labelledby="pi-h">
-  <h2 id="pi-h" class="pi-title">Activity</h2>
+<section class="pi" aria-label="Activity">
   {{if .Any}}
-  {{template "pilot-tiles" .}}
   <div class="pi-cols">
     {{if .Ships}}<div class="l-panel pi-panel"><h3>Flies</h3><ol class="pi-bars">{{range .Ships}}<li><span class="pi-bar {{geo "w" .Pct}}"></span><img src="https://images.evetech.net/types/{{.ID}}/icon?size=32" alt="" width="20" height="20" loading="lazy"><span class="pi-n">{{.Name}}</span><span class="pi-c">{{if .Text}}{{.Text}}{{else}}{{.N}}{{end}}</span></li>{{end}}</ol></div>{{end}}
     {{if .Systems}}<div class="l-panel pi-panel"><h3>Hunts in</h3><ol class="pi-bars">{{range .Systems}}<li><span class="pi-bar {{geo "w" .Pct}}"></span><span class="pi-n"><span class="sec sec-{{.SecTier}}">{{.SecText}}</span> <a href="/map/?system={{.ID}}">{{.Name}}</a></span><span class="pi-c">{{.N}} <small class="muted">{{.Ago}}</small></span></li>{{end}}</ol></div>{{end}}
@@ -113,20 +111,20 @@
 {{end}}
 
 {{define "pilot-body"}}
-<div class="l-panel l-focus pilot-record" data-poll-state="{{.State}}"{{if eq .State "loading"}} data-live-region data-poll-url="/pilot/fragment?character={{.CharacterID}}{{if .OwnerPreview}}&amp;view=public{{end}}"{{end}}{{if eq .State "ready"}} data-title-text="{{.Name}}"{{end}}>
+<div class="l-panel pilot-record" data-poll-state="{{.State}}"{{if eq .State "loading"}} data-live-region data-poll-url="/pilot/fragment?character={{.CharacterID}}{{if .OwnerPreview}}&amp;view=public{{end}}"{{end}}{{if eq .State "ready"}} data-title-text="{{.Name}}"{{end}}>
 
 {{if eq .State "missing"}}
 <p><small>EVE has no public record for that character.</small></p>
 {{else if eq .State "unknown"}}
 <p><small>That ID does not belong to a player character.</small></p>
 {{else if eq .State "loading"}}
-<p><img class="portrait" src="{{.PortraitURL}}" alt="" width="128" height="128"></p>
+<div class="l-subject"><div class="l-pic"><img src="{{.PortraitURL}}" alt="" width="128" height="128"></div></div>
 <p><span class="loading-pulse" aria-hidden="true"></span><small>Loading this pilot's public record…</small></p>
 {{else}}
-<div class="prof-id">
-<img class="portrait" src="{{.PortraitURL}}" alt="" width="128" height="128">
-<div class="prof-facts">
-<h2 class="prof-name">{{.Name}}</h2>
+<div class="l-subject">
+<div class="l-pic"><img src="{{.PortraitURL}}" alt="" width="128" height="128"></div>
+<div class="l-subject-id">
+<h2>{{.Name}}</h2>
 <div class="tw">
 <table>
   <tbody>

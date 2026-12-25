@@ -12,6 +12,7 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -103,7 +104,7 @@ func (app *page) buildRestockView(ctx context.Context, r *http.Request) *restock
 		Picker:     module.RegionPicker{Picks: app.deps.RegionPicks(ctx, app.deps.MarketAllRegions(ctx), regionID, module.RegionHref(r, "region"))},
 	}
 	if stamp, err := app.queries.GetMarketRegionStatsStamp(ctx, regionID); err == nil && !stamp.IsZero() {
-		view.AsOf = "prices as of " + stamp.UTC().Format("Jan 2, 3:04 PM")
+		view.AsOf = "prices as of " + humanize.Moment(stamp)
 	}
 	userID := app.deps.UserID(ctx)
 	if userID == 0 {
@@ -169,7 +170,7 @@ func (app *page) buildRestockView(ctx context.Context, r *http.Request) *restock
 			row.costRaw = cost
 			totalCost += cost
 			if !al.AsOf.IsZero() {
-				row.PriceAsOf = al.AsOf.UTC().Format("Jan 2, 3:04 PM")
+				row.PriceAsOf = humanize.Moment(al.AsOf)
 				if (module.IsHubTier(al.Tier) || al.Tier == module.AppraisalTierSellDepth || al.Tier == module.AppraisalTierEstimate) && time.Since(al.AsOf) > restockTypicalFreshAge {
 					row.PriceAsOf += " (" + app.deps.AgeText(al.AsOf) + ")"
 				}

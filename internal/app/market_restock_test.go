@@ -49,14 +49,14 @@ func TestRestockSaveResolvesTypedName(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("GET /market/restock/: status %d", code)
 	}
-	mustContain(t, "restock forge", body, "The Forge sell prices", "prices as of Oct 5, 1:04 PM", "6.50", "3,250.00", "Oct 5, 1:04 PM")
+	mustContain(t, "restock forge", body, "The Forge sell prices", "prices as of 2026-10-05 13:04 UTC", "6.50", "3,250.00", "2026-10-05 13:04 UTC")
 
 	// Selecting Domain prices from Domain (10.00 * 500 = 5,000.00), not The Forge.
 	code, body = getPage(t, app, cookie, "/market/restock/?region=10000043")
 	if code != http.StatusOK {
 		t.Fatalf("GET /market/restock/?region=10000043: status %d", code)
 	}
-	mustContain(t, "restock domain", body, "Domain sell prices", "prices as of Oct 5, 1:04 PM", "10.00", "5,000.00")
+	mustContain(t, "restock domain", body, "Domain sell prices", "prices as of 2026-10-05 13:04 UTC", "10.00", "5,000.00")
 	if strings.Contains(body, "3,250.00") {
 		t.Error("Domain restock page showed The Forge's restock total")
 	}

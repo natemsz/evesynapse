@@ -10,6 +10,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
 )
@@ -140,7 +141,7 @@ func (app *Application) fillFleetReports(ctx context.Context, r *http.Request, v
 		}
 		out := fleetReportRow{
 			Href: fleetReportPath(row.Op.ID), Title: row.Op.Title, Owner: name,
-			When: row.Op.StartsAt.UTC().Format("2006-01-02 15:04"), At: row.Op.StartsAt.UTC(),
+			When: humanize.Moment(row.Op.StartsAt), At: row.Op.StartsAt.UTC(),
 			Battles: row.Battles, Kills: row.Kills, Losses: row.Losses, Pilots: row.Pilots, Logs: row.Logs,
 			DestroyedN: row.IskDestroyed, LostN: row.IskLost,
 		}

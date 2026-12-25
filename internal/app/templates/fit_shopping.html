@@ -1,5 +1,4 @@
 {{define "title"}}Shopping List: {{.Shopping.FitName}}{{end}}
-{{define "pagetitle"}}<h1><span class="gt">Shopping List</span></h1>{{end}}
 {{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
 {{define "content"}}
 <div class="l-page sl">
@@ -9,6 +8,7 @@
 
 {{with .Shopping}}
 <div class="l-head">
+  <h1 class="l-head-title"><span class="gt">Shopping List</span></h1>
   <p class="l-head-sum">Everything to buy for <b>{{.FitName}}</b>, priced at what it costs to buy now from the sell orders in The Forge.</p>
   {{if .FitID}}<div class="l-head-act"><a class="btn" href="/fittings/?local={{.FitID}}">Open in fitting tool</a></div>{{end}}
 </div>

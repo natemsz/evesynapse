@@ -6,17 +6,16 @@ import "evesynapse/internal/app/module"
 var dataPieces = []Piece{
 	{
 		ID: "stats", Name: "Stats", Group: Data,
-		Says: "A row of headline figures, each with a label and a short line under it.",
-		Owns: []string{"l-tiles", "l-tiles--cards", "l-tiles--strip", "l-tiles--money", "l-tiles--fit", "l-stat", "l-stat-value", "l-stat-sub"},
+		Says: "The figures a page opens with, each in a tile of its own with a label and a short line under it. They are the only block with the theme's color along the top, so a reader finds them first.",
+		Owns: []string{"l-tiles", "l-tiles--cards", "l-tiles--money", "l-tiles--fit", "l-stat", "l-stat-value", "l-stat-sub"},
 		Narrow: []Form{
 			{"", "Two to a row. With an odd number, the first one takes the whole row."},
 			{"figures", "Two to a row, and only the figures: the lines under them go, so the work below starts higher."},
 		},
 		Marks: []Mark{
-			{".l-tiles--cards", "on the row: for taller cards that hold several lines, which stay one to a row until a pair fits"},
-			{".l-tiles--strip", "on the row: joins the stats into one low strip, for a summary above the work"},
+			{".l-tiles--cards", "on the row: for panels in place of stats, where each figure needs several lines. They stay one to a row until a pair fits"},
 			{".l-tiles--money", "on the row: a tile catches light in the color of its state (.ok, .warn, .hot), for figures that are ISK"},
-			{".l-tiles--fit", "on the row: as many to a row as the row itself has room for. Use it inside a panel or a side pane. --l-tile is the narrowest one may be"},
+			{".l-tiles--fit", "on the row: as many to a row as the row itself has room for. Use it inside a panel or a side pane, where the tiles are plain. --l-tile is the narrowest one may be"},
 			{".warn", "on a stat: the figure in the warning color (.hot for bad, .ok for good)"},
 			{".pos, .neg", "on a figure or its line: good news in green, bad news in red, in the reader's own colors"},
 			{".keep", "on a line under a figure: it stays when the others go"},

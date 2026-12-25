@@ -99,7 +99,7 @@
 .plan-btn:hover:not(:disabled):not([aria-disabled="true"]) { color: var(--text-bright); border-color: var(--accent); background: var(--row-hover); }
 .plan-btn:focus-visible { outline: none; box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent); border-color: var(--accent); }
 .plan-btn:disabled, .plan-btn[aria-disabled="true"] { opacity: 0.35; cursor: not-allowed; }
-.plan-btn-danger:hover:not(:disabled) { color: #fff3ec; border-color: var(--danger); background: #5a1a0c; }
+.plan-btn-danger:hover:not(:disabled) { color: #fff3ec; border-color: var(--bad); background: #5a1a0c; }
 .plan-live:empty { display: none; }
 .plan-live .notice { margin: 0.4rem 0; }
 #plan-body:focus { outline: none; }

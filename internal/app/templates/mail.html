@@ -9,7 +9,7 @@
 <div class="l-head">
   <div class="l-head-pick">{{template "charselector" .MailChars}}</div>
   {{if .Mail}}<p class="l-head-sum"><b>{{.Mail.CharacterName}}</b>{{if .Mail.UnreadKnown}} · {{.Mail.UnreadCount}} unread{{end}}</p>
-  <div class="l-head-act">{{if .Mail.MultiChar}}<span class="pilltabs ml-scope" role="group" aria-label="Whose mail"><a class="pilltab{{if not .Mail.AllChars}} on{{end}}" href="/mail/?character={{.Mail.CharacterID}}&amp;box={{.Mail.Box}}{{if .Mail.View}}&amp;view=1{{end}}">Only {{.Mail.CharacterName}}</a><a class="pilltab{{if .Mail.AllChars}} on{{end}}" href="/mail/?character={{.Mail.CharacterID}}&amp;box={{.Mail.Box}}&amp;all=1{{if .Mail.View}}&amp;view=1{{end}}">All characters</a></span>{{end}}<a class="btn" href="/mail/compose/?character={{.Mail.CharacterID}}">Compose</a></div>{{end}}
+  <div class="l-head-act">{{if .Mail.MultiChar}}<span class="l-seg ml-scope" role="group" aria-label="Whose mail"><a {{if not .Mail.AllChars}}class="on"{{end}} href="/mail/?character={{.Mail.CharacterID}}&amp;box={{.Mail.Box}}{{if .Mail.View}}&amp;view=1{{end}}">Only {{.Mail.CharacterName}}</a><a {{if .Mail.AllChars}}class="on"{{end}} href="/mail/?character={{.Mail.CharacterID}}&amp;box={{.Mail.Box}}&amp;all=1{{if .Mail.View}}&amp;view=1{{end}}">All characters</a></span>{{end}}<a class="btn" href="/mail/compose/?character={{.Mail.CharacterID}}">Compose</a></div>{{end}}
 </div>
 
 {{if .Mail}}

@@ -21,6 +21,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
 	"evesynapse/internal/tradefees"
@@ -296,7 +297,7 @@ func (app *page) buildScannerView(ctx context.Context, q map[string][]string) *s
 	}
 	view.HasData = true
 	view.Age = app.deps.AgeText(latest)
-	view.AsOf = "Prices as of " + latest.UTC().Format("Jan 2, 3:04 PM")
+	view.AsOf = "Prices as of " + humanize.Moment(latest)
 
 	typeNames := make(map[int64]string)
 	itemNameFor := func(typeID int64) string {

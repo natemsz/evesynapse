@@ -37,14 +37,14 @@
 
 /* Wallets. In reads in the success token and out in the danger one. */
 .co-wallets .l-panes { --l-dir: 19rem; }
-.co-in { --l-stat-color: var(--success); }
-.co-out { --l-stat-color: var(--danger); }
-td.co-in { color: var(--success); }
-td.co-out { color: var(--danger); }
+.co-in { --l-stat-color: var(--good); }
+.co-out { --l-stat-color: var(--bad); }
+td.co-in { color: var(--good); }
+td.co-out { color: var(--bad); }
 .co-ledgers { margin-top: var(--space-4); }
 .co-ledgers .co-filter { display: block; width: 100%; margin: 0 0 var(--space-3); }
 .co-side { padding: 0.05rem 0.4rem; border: 1px solid currentColor; border-radius: var(--r-xs); font-size: var(--fs-xs); text-transform: uppercase; }
-.co-side-Sell { color: var(--success); }
+.co-side-Sell { color: var(--good); }
 .co-side-Buy { color: var(--accent); }
 
 /* Assets. */
@@ -60,26 +60,26 @@ td.co-out { color: var(--danger); }
 
 /* Structures. A card's edge takes its state's tone. */
 .co-struct { display: flex; flex-direction: column; gap: var(--space-3); border-left-width: 3px; }
-.co-struct.co-warn { border-left-color: var(--gold); }
-.co-struct.co-bad { border-left-color: var(--danger); }
+.co-struct.co-warn { border-left-color: var(--warn); }
+.co-struct.co-bad { border-left-color: var(--bad); }
 .co-struct-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3); }
 .co-struct-head img { flex: none; border-radius: var(--r-sm); }
 .co-struct-id { flex: 1 1 10rem; min-width: 0; }
 .co-struct-id h3 { margin: 0; overflow-wrap: anywhere; }
 .co-struct-id p { margin: 0.15rem 0 0; font-size: var(--fs-xs); }
-.co-state { flex: none; padding: 0.1rem 0.5rem; border: 1px solid var(--hairline); border-radius: var(--r-xs); color: var(--kept); }
-.co-state.co-warn { color: var(--gold); border-color: currentColor; }
-.co-state.co-bad { color: var(--danger); border-color: currentColor; }
+.co-state { flex: none; color: var(--good); }
+.co-state.co-warn { color: var(--warn); }
+.co-state.co-bad { color: var(--bad); }
 .co-fuel { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem var(--space-2); align-items: baseline; }
 .co-fuel .sharebar, .co-fuel small { grid-column: 1 / -1; }
 .co-fuel .sharebar { margin-top: 0.2rem; height: 0.35rem; }
 
 .co-fuel-v { justify-self: end; font-family: var(--font-num); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; }
-.co-fuel .fill { background: var(--kept); }
-.co-fuel.co-warn .fill { background: var(--gold); }
-.co-fuel.co-warn .co-fuel-v { color: var(--gold); }
-.co-fuel.co-bad .fill { background: var(--danger); }
-.co-fuel.co-bad .co-fuel-v { color: var(--danger); }
+.co-fuel .fill { background: var(--data); }
+.co-fuel.co-warn .fill { background: var(--warn); }
+.co-fuel.co-warn .co-fuel-v { color: var(--warn); }
+.co-fuel.co-bad .fill { background: var(--bad); }
+.co-fuel.co-bad .co-fuel-v { color: var(--bad); }
 .co-facts { display: grid; gap: 0.3rem; margin: 0; }
 .co-facts:empty { display: none; }
 .co-facts > div { display: flex; justify-content: space-between; gap: var(--space-3); font-size: var(--fs-sm); }
@@ -87,8 +87,8 @@ td.co-out { color: var(--danger); }
 .co-facts dd { margin: 0; text-align: right; }
 .co-svcs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
 .co-svc { padding: 0.15rem 0.55rem; border: 1px solid var(--hairline); border-radius: var(--r-xs); font-size: var(--fs-sm); }
-.co-svc small { color: var(--kept); }
-.co-svc.off small { color: var(--danger); }
+.co-svc small { color: var(--good); }
+.co-svc.off small { color: var(--bad); }
 .co-struct-act { margin: auto 0 0; }
 
 /* The admin pages: a section heading over a card grid, and the cards. */
@@ -175,25 +175,11 @@ form.co-card > label { flex: none !important; }
 .doctrine-out-name small { color: var(--muted); font-size: var(--fs-xs); }
 
 /* ---- Corporation Overview (corporations.html) ---- */
-.co-id {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--space-3) var(--space-5); align-items: center;
-
-  & .co-logo { width: 6.5rem; height: 6.5rem; }
-  & h2 { margin: 0; font-size: var(--fs-4xl); line-height: 1.15; }
-  & .co-ticker { font-size: var(--fs-lg); color: var(--muted); }
-  & .co-ally { margin: .2rem 0 0; font-size: var(--fs-sm); }
-  & .co-about { margin-top: .35rem; font-size: var(--fs-sm); }
-  & .co-about summary { width: max-content; color: var(--muted); cursor: pointer; }
-  & .corp-desc { margin: .35rem 0 0; max-height: 12rem; overflow: auto; }
-  & .co-id-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-left: var(--space-5); border-left: 1px solid var(--hairline); }
-  & .co-ceo dd { display: flex; align-items: center; gap: .5rem; }
-  & .co-ceo img { border-radius: var(--r-sm); }
-}
-:is(.co-id, .co-board) {
-  & .co-kv { gap: .7rem 1.6rem; margin: 0; }
-  & .co-kv:not(.co-id-facts) { display: flex; flex-wrap: wrap; }
-  & .co-kv dd { margin: 0; font-size: var(--fs-md); color: var(--text-bright); overflow-wrap: break-word; }
-}
+.co-ceo { display: flex; align-items: center; gap: .5rem; }
+.co-ceo img { border-radius: var(--r-sm); }
+.co-about { font-size: var(--fs-sm); }
+.co-about summary { width: max-content; color: var(--muted); cursor: pointer; }
+.co-about .corp-desc { margin-top: .35rem; max-height: 12rem; overflow: auto; }
 .co-board {
   display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: var(--space-3); align-items: start;
 
@@ -233,7 +219,7 @@ form.co-card > label { flex: none !important; }
   & .co-kills a:hover { background: var(--row-hover); }
   & .co-kills img { display: block; width: 100%; height: auto; aspect-ratio: 1.5; object-fit: cover; }
   & .co-kills a > :not(img) { display: block; padding: 0 .5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  & .co-kills b { padding-top: .3rem; font-size: var(--fs-sm); color: var(--gold); }
+  & .co-kills b { padding-top: .3rem; font-size: var(--fs-sm); color: var(--text-bright); }
   & .co-kills small { font-size: var(--fs-xs); color: var(--good); }
   & .co-kills .l small { color: var(--bad); }
 
@@ -258,15 +244,9 @@ form.co-card > label { flex: none !important; }
   & .co-ships img { border-radius: var(--r-sm); }
 }
 @container page (max-width: 62rem) {
-  .co-id { grid-template-columns: auto minmax(0, 1fr); }
-  .co-id .co-id-facts { grid-column: 1 / -1; padding: var(--space-3) 0 0; border-left: 0; border-top: 1px solid var(--hairline); }
   .co-board { grid-template-columns: minmax(0, 1fr); }
 }
 @container page (max-width: 40rem) {
-  .co-id { align-items: start; }
-  .co-id .co-logo { width: 4rem; height: 4rem; }
-  .co-id h2 { font-size: var(--fs-2xl); }
-  .co-id .co-id-facts { grid-template-columns: 1fr 1fr; }
   .co-board {
     & .co-todo li { grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; }
     & .co-todo .btn { grid-column: 2 / -1; justify-self: start; }
@@ -282,6 +262,6 @@ form.co-card > label { flex: none !important; }
   }
 }
 @container page (max-width: 46rem) {
-  .co-id .co-about summary { display: inline-block; padding: .75rem 0; margin: -.75rem 0; }
+  .co-about summary { display: inline-block; padding: .75rem 0; margin: -.75rem 0; }
   .co-board :is(.co-pairs dt > a, .co-structure b a, .co-members b a) { display: inline-block; padding-block: .45rem; margin-block: -.45rem; }
 }

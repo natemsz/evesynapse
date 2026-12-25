@@ -12,8 +12,8 @@
 </div>
 {{if le (len .Scopes) 1}}{{with .AllHref}}<p class="fl-back"><a href="{{.}}">Public board</a></p>{{end}}{{end}}
 <div class="l-cluster">
-  {{if .Boards}}<nav class="l-cluster" aria-label="Which board">{{range .Boards}}<a class="chip{{if .On}} on{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
-  <nav class="l-cluster l-push" aria-label="Time span">{{range .Periods}}<a class="chip{{if .On}} on{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  {{if .Boards}}<nav class="l-seg" aria-label="Which board">{{range .Boards}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}}</a>{{end}}</nav>{{end}}
+  <nav class="l-seg l-push" aria-label="Time span">{{range .Periods}}<a{{if .On}} class="on" aria-current="true"{{end}} href="{{.Href}}">{{.Label}}</a>{{end}}</nav>
 </div>
 <section class="l-panel" aria-labelledby="fl-board-title">
   <h2 id="fl-board-title">{{if .GroupBoard}}Groups{{else}}Pilots{{end}}</h2>

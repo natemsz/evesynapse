@@ -14,9 +14,9 @@
 /* State chips: active and established read as live (accent),
    pending and mobilizing as rising (gold), ended and withdrawing as
    done (muted). */
-.iw-state { display: inline-block; padding: 0.1rem 0.55rem; border: 1px solid currentColor; border-radius: var(--r-xs); white-space: nowrap; color: var(--muted); }
+.iw-state { display: inline-block; white-space: nowrap; color: var(--muted); }
 .iw-active, .iw-established { color: var(--accent); }
-.iw-pending, .iw-mobilizing { color: var(--gold); }
+.iw-pending, .iw-mobilizing { color: var(--warn); }
 .iw-ended, .iw-withdrawing { color: var(--muted); }
 
 /* ---- Wars ----
@@ -24,7 +24,7 @@
    them, the defender. On a narrow page the sides stack with the state
    on top. */
 .iw-wars { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.iw-war { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding: var(--space-3) var(--space-4); border-left-width: 3px; }
+.iw-war { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); border-left-width: 3px; }
 .iw-war.yours { border-color: var(--sel-edge); background: var(--sel-bg); }
 .iw-side { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
 .iw-org { font-size: var(--fs-lg); font-weight: 600; color: var(--text-bright); overflow-wrap: anywhere; }
@@ -38,7 +38,7 @@
 .iw-meta .iw-when { white-space: nowrap; }
 .iw-meta b { color: var(--text); font-family: var(--font-body); font-weight: 600; }
 @container page (min-width: 46rem) {
-  .iw-war { grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem) minmax(0, 1fr); align-items: center; gap: var(--space-4); padding-block: var(--space-2); }
+  .iw-war { grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem) minmax(0, 1fr); align-items: center; gap: var(--space-4); }
   .iw-mid { order: 0; flex-direction: column; gap: 0.15rem; text-align: center; }
   .iw-vs { display: none; }
   .iw-def { text-align: right; }
@@ -48,18 +48,18 @@
    Each card takes at least 19rem; the row fills from the space it
    has. */
 .iw-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--space-3); }
-.iw-cards h2 { margin: 0; font-size: var(--fs-xl); overflow-wrap: anywhere; }
+.iw-cards h2 { margin: 0; overflow-wrap: anywhere; }
 
 /* Incursions. A card with the final boss up wears a gold edge. */
 .iw-inc { border-left-width: 3px; }
-.iw-inc.boss { border-left-color: var(--gold); }
+.iw-inc.boss { border-left-color: var(--warn); }
 .iw-inc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
 .iw-staging { margin: 0; }
 .iw-staging-sys { font-size: var(--fs-xl); font-weight: 600; }
 .iw-infl { --l-meter-h: 0.45rem; display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0.25rem var(--space-2); }
 .iw-infl > :last-child { grid-column: 1 / -1; }
 .iw-infl-v { font-family: var(--font-num); font-weight: var(--fw-num); font-variant-numeric: tabular-nums; color: var(--text-bright); }
-.iw-boss { color: var(--gold); font-weight: 600; }
+.iw-boss { color: var(--warn); font-weight: 600; }
 .iw-inc .iw-dim { margin: 0; }
 .iw-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.35rem 0 0; padding: 0; list-style: none; }
 .iw-chips li { padding: 0.1rem 0.5rem; border: 1px solid var(--hairline); border-radius: var(--r-sm); font-size: var(--fs-md); }
@@ -68,12 +68,12 @@
 .iw-front > * + * { margin-top: var(--space-3); }
 .iw-bar { --l-gap: var(--space-2) var(--space-4); }
 .iw-filter { flex: 1 1 14rem; min-width: 0; max-width: 24rem; margin-left: auto; }
-.iw-hot { color: var(--danger); }
-.iw-warm { color: var(--gold); }
+.iw-hot { color: var(--bad); }
+.iw-warm { color: var(--warn); }
 .iw-contest { min-width: 7rem; }
 .iw-contest-v { display: block; font-variant-numeric: tabular-nums; }
-.iw-row.iw-close .iw-contest-v { color: var(--gold); }
-.iw-row.iw-vulnerable .iw-contest-v { color: var(--danger); font-weight: 600; }
+.iw-row.iw-close .iw-contest-v { color: var(--warn); }
+.iw-row.iw-vulnerable .iw-contest-v { color: var(--bad); font-weight: 600; }
 
 /* ---- Faction Warfare (intel_fw.html): the two fronts, then the systems ---- */
 .iw {
@@ -91,8 +91,8 @@
 
   & .fw-fronts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: var(--space-3); }
   & .fw-front { padding: 0; overflow: hidden; }
-  & .fw-front h2 { margin: 0; font-size: var(--fs-lg); }
-  & .fw-front h3 { margin: var(--space-3) var(--space-4) .3rem; font-size: var(--fs-md); }
+  & .fw-front h2 { margin: 0; }
+  & .fw-front h3 { margin: var(--space-3) var(--space-4) .3rem; }
   & .fw-vs { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-well); }
   & .fw-side { display: flex; align-items: center; gap: .8rem; padding: var(--space-3) var(--space-4); background: linear-gradient(100deg, color-mix(in srgb, var(--f) 30%, transparent), transparent 80%); }
   & .fw-side.right { flex-direction: row-reverse; text-align: right; background: linear-gradient(260deg, color-mix(in srgb, var(--f) 30%, transparent), transparent 80%); }
@@ -115,9 +115,9 @@
   & .fw-pct { --l-meter-figure: 2.8rem; }
   & .fw-pct b { text-align: right; font-family: var(--font-num); font-weight: var(--fw-num); color: var(--text-bright); }
 
-  & .fw-others { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: var(--space-3) var(--space-5); padding-block: var(--space-3); }
+  & .fw-others { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: var(--space-3) var(--space-5); }
   & .fw-others article { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.5rem; }
-  & .fw-others h3 { display: flex; align-items: center; gap: .6rem; margin: 0; font-size: var(--fs-md); }
+  & .fw-others h3 { display: flex; align-items: center; gap: .6rem; margin: 0; }
   & .fw-others dl { display: flex; flex-wrap: wrap; gap: .3rem 1.3rem; margin: 0; }
   & .fw-others dd { margin: 0; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
   & .fw-others small { display: block; font-family: var(--font-body); font-size: var(--fs-xs); color: var(--muted); }

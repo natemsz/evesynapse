@@ -20,6 +20,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -1046,11 +1047,11 @@ func (app *Application) securityViewFor(ctx context.Context, r *http.Request, us
 	for _, row := range rows {
 		last := "never used"
 		if row.LastUsedAt.Valid {
-			last = row.LastUsedAt.Time.Format("2 Jan 2006, 15:04")
+			last = humanize.Moment(row.LastUsedAt.Time)
 		}
 		view.Credentials = append(view.Credentials, securityCredentialView{
 			ID: row.ID, Name: row.Name, Kind: credentialKind(row.Transports),
-			Created: row.CreatedAt.Format("2 Jan 2006, 15:04"), LastUsed: last,
+			Created: humanize.Moment(row.CreatedAt), LastUsed: last,
 		})
 	}
 	if n, err := app.queries.CountUnusedWebAuthnRecoveryCodesByUser(ctx, userID); err == nil {
@@ -1059,7 +1060,7 @@ func (app *Application) securityViewFor(ctx context.Context, r *http.Request, us
 	if events, err := app.queries.ListWebAuthnEventsByUser(ctx, userID); err == nil {
 		for _, ev := range events {
 			view.Events = append(view.Events, securityEventView{
-				Label: factorEventLabel(ev.Kind), At: ev.CreatedAt.Format("2 Jan 2006, 15:04"),
+				Label: factorEventLabel(ev.Kind), At: humanize.Moment(ev.CreatedAt),
 			})
 		}
 	}

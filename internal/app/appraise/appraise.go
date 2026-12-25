@@ -30,6 +30,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"evesynapse/internal/fitview"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 )
@@ -1322,7 +1323,7 @@ func (app *page) buildResult(ctx context.Context, snap *snapshot) *resultView {
 				rl.SharePct = share
 			}
 			if !ln.AsOf.IsZero() {
-				rl.AsOf = ln.AsOf.Format("Jan 2, 3:04 PM")
+				rl.AsOf = humanize.Moment(ln.AsOf)
 				if (module.IsHubTier(ln.Tier) || ln.Tier == module.AppraisalTierBuyDepth || ln.Tier == module.AppraisalTierSellDepth ||
 					ln.Tier == module.AppraisalTierEstimate ||
 					ln.Tier == module.AppraisalTierCopyMedian || ln.Tier == module.AppraisalTierCopyRunsEstimate ||
@@ -1684,7 +1685,7 @@ func (app *page) storedResult(ctx context.Context, row db.UserAppraisal) (*resul
 	}
 	pending := app.fillPendingRolls(ctx, &snap)
 	v := app.buildResult(ctx, &snap)
-	v.Created = row.CreatedAt.Format("Jan 2, 2006, 3:04 PM")
+	v.Created = humanize.Moment(row.CreatedAt)
 	if pending {
 		v.RollsPending = true
 		v.LiveURL = appraisalLiveURL(row)
@@ -1815,7 +1816,7 @@ func (app *page) savedListPage(ctx context.Context, userID, beforeID, afterID, a
 	out := make([]savedRow, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, savedRow{
-			ID: row.ID, Created: row.CreatedAt.Format("Jan 2, 2006, 3:04 PM"),
+			ID: row.ID, Created: humanize.Moment(row.CreatedAt),
 			Total: esi.FormatISK(row.TotalValue), Priced: row.PricedLines, TotalLn: row.TotalLines,
 			ShareURL: "/market/appraise/s/" + row.ShareToken + "/",
 			Basis:    app.savedBasisText(ctx, row), Failed: row.TotalValue == 0,
@@ -1858,7 +1859,7 @@ func (app *page) anonSavedList(ctx context.Context, tokens []string) []savedRow 
 			continue
 		}
 		out = append(out, savedRow{
-			ID: row.ID, Created: row.CreatedAt.Format("Jan 2, 2006, 3:04 PM"),
+			ID: row.ID, Created: humanize.Moment(row.CreatedAt),
 			Total: esi.FormatISK(row.TotalValue), Priced: row.PricedLines, TotalLn: row.TotalLines,
 			ShareURL: "/market/appraise/s/" + row.ShareToken + "/", Anon: true,
 			Basis: app.savedBasisText(ctx, row), Failed: row.TotalValue == 0,

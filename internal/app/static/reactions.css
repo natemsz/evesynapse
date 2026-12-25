@@ -8,11 +8,11 @@
 .rx-slots { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
 .rx-chip { display: inline-flex; gap: 0.4rem; align-items: baseline; padding: 0.2rem 0.55rem; border: 1px solid var(--sch-hi, var(--gold)); border-radius: var(--r-sm); background: var(--surface-inset); }
 .rx-chip-name { color: var(--text-bright); }
-.rx-chip-free { color: var(--kept); font-variant-numeric: tabular-nums; }
+.rx-chip-free { color: var(--good); font-variant-numeric: tabular-nums; }
 .rx-chip.full { border-color: var(--hairline); }
 .rx-chip.full .rx-chip-free { color: var(--muted); }
 .rx-slot-sum { color: var(--muted); font-variant-numeric: tabular-nums; }
-.rx-slot-sum b { color: var(--gold); }
+.rx-slot-sum b { color: var(--text-bright); }
 
 /* The field panel: one wrapping row of labelled controls. */
 .rx-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
@@ -85,7 +85,7 @@
 .rx-seg-fee { background: #ffd27a; }
 .rx-seg-haul { background: #c69cff; }
 .rx-seg-tax { background: #ff8f5e; }
-.rx-seg-profit { background: #3fce7a; }
+.rx-seg-profit { background: var(--good); }
 .rx-bar-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); font-size: var(--fs-xs); color: var(--muted); }
 .rx-bar-leg { display: inline-flex; align-items: center; gap: 0.3rem; }
 .rx-bar-dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; display: inline-block; }
@@ -116,44 +116,18 @@
 .rx-foot { margin: 0; }
 
 /* Value read and badge tones. */
-.badge.rx-tone-good { color: var(--kept); border-color: color-mix(in srgb, var(--kept) 60%, transparent); }
-.badge.rx-tone-warn { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
-.badge.rx-tone-info { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
-.badge.rx-tone-flat { color: var(--muted); border-color: var(--hairline); }
-.badge.rx-badge-corp { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
-.badge.rx-badge-saved, .badge.rx-badge-default { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.badge.rx-tone-good { color: var(--good); }
+.badge.rx-tone-warn { color: var(--warn); }
+.badge.rx-tone-info { color: var(--accent); }
+.badge.rx-tone-flat { color: var(--muted); }
+.badge.rx-badge-corp { color: var(--gold); }
+.badge.rx-badge-saved, .badge.rx-badge-default { color: var(--accent); }
 .rx-band { color: var(--muted); }
-.rx-band-null, .rx-band-wh { color: var(--v-bad, #e5533d); }
-.rx-band-low { color: var(--gold); }
+.rx-band-null, .rx-band-wh { color: var(--bad); }
+.rx-band-low { color: var(--warn); }
 
-/* Planner view tabs (matches Build Planner's .plan-tabs treatment). */
 .rx-work { display: flex; flex-direction: column; gap: var(--space-3); }
-.rx-tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.25rem; border-bottom: 1px solid var(--box-edge); margin: 0; }
-.rx-tab {
-  background: var(--row);
-  border: 1px solid var(--box-edge);
-  border-bottom: none;
-  border-radius: var(--r-sm) var(--r-sm) 0 0;
-  color: var(--muted);
-  text-decoration: none;
-  font-family: var(--font-display);
-  font-weight: var(--fw-display);
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  margin-bottom: -1px;
-  padding: 0.42rem 0.9rem;
-}
-.rx-tab:hover, .rx-tab:focus-visible { color: var(--text); border-color: var(--glass-edge); text-decoration: none; }
-.rx-tab[aria-selected="true"],
-.rx-tab[data-active="1"] {
-  background: var(--panel);
-  border-color: var(--box-edge);
-  color: var(--text-bright);
-  position: relative;
-  z-index: 1;
-}
-.rx-tab small { font-size: inherit; color: var(--muted); font-weight: 400; }
+.rx-work .l-tabbar small { font-size: inherit; color: var(--muted); font-weight: 400; }
 .rx-legend { margin-left: auto; padding-bottom: 0.35rem; color: var(--muted); white-space: nowrap; }
 .rx-dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; margin: 0 0.15rem 0 0.55rem; vertical-align: middle; }
 .rx-dot:first-child { margin-left: 0; }
@@ -178,8 +152,6 @@
 /* Schedule and per-pilot lists + compact Gantt timeline. */
 .rx-sched { container-type: inline-size; container-name: rx-sched; }
 .rx-sched-head-r { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.rx-seg { display: inline-flex; gap: 0.25rem; }
-.rx-seg .chip { text-decoration: none; }
 .rx-sched-list { list-style: none; margin: 0; padding: 0; }
 .rx-sched-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--hairline); }
 .rx-sched-list li:first-child { border-top: 0; }
@@ -202,7 +174,7 @@
 .rx-gantt-bar { position: absolute; top: 2px; bottom: 2px; border-radius: 2px; background: color-mix(in srgb, var(--rx-cat, var(--accent)) 32%, var(--surface-inset)); border: 1px solid color-mix(in srgb, var(--rx-cat, var(--accent)) 75%, transparent); padding: 0 0.35rem; display: flex; align-items: center; overflow: hidden; box-sizing: border-box; font-size: var(--fs-xs); color: var(--text-bright); white-space: nowrap; }
 .rx-gantt-bar span { overflow: hidden; text-overflow: ellipsis; }
 @container rx-sched (max-width: 28rem) {
-  .rx-seg, .rx-sched-pane-tl { display: none; }
+  .rx-views, .rx-sched-pane-tl { display: none; }
   .rx-sched-pane-list[hidden] { display: block; }
 }
 
@@ -211,4 +183,4 @@
 .rx-mb summary { cursor: pointer; color: var(--gold); min-height: var(--tap); display: flex; align-items: center; }
 .rx-multibuy { margin: 0; padding: var(--space-2); max-height: 14rem; overflow: auto; background: var(--surface-inset); border: 1px solid var(--hairline); border-radius: var(--r-sm); white-space: pre; user-select: all; }
 .rx-table .badge { white-space: nowrap; }
-.rx-sub.rx-thin { color: var(--gold); }
+.rx-sub.rx-thin { color: var(--warn); }

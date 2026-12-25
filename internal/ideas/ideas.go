@@ -16,6 +16,7 @@ import (
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 )
 
 // Row is one scanner row of the CSV a trade-ideas answer was written
@@ -143,7 +144,7 @@ func Stored(ctx context.Context, q *db.Queries, configured bool) *Widget {
 	}
 	w.Groups = Parse(body, DecodeRows(rows))
 	w.HasIdeas = len(w.Groups) > 0
-	w.AsOf = asOf.UTC().Format("Jan 2, 3:04 PM")
+	w.AsOf = humanize.Moment(asOf)
 	w.Model = ModelLabel(model)
 	return w
 }
@@ -158,7 +159,7 @@ func StoredPage(ctx context.Context, q *db.Queries, configured bool) *Widget {
 	w := &Widget{Configured: configured, Detailed: true}
 	w.Groups = Parse(row.Body, DecodeRows(row.Rows.String))
 	w.HasIdeas = len(w.Groups) > 0
-	w.AsOf = row.AsOf.UTC().Format("Jan 2, 3:04 PM")
+	w.AsOf = humanize.Moment(row.AsOf)
 	w.Model = ModelLabel(row.Model)
 	return w
 }

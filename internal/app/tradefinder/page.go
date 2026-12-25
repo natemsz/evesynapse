@@ -417,10 +417,10 @@ func (app *page) buildTradefinderView(ctx context.Context, q map[string][]string
 	view.OriginHasData = !originStats.IsZero()
 	view.DestHasData = !destStats.IsZero()
 	if view.OriginHasData {
-		view.OriginAsOf = "figures last gathered " + originStats.UTC().Format("Jan 2, 3:04 PM")
+		view.OriginAsOf = "figures last gathered " + humanize.Moment(originStats)
 	}
 	if view.DestHasData {
-		view.DestAsOf = "figures last gathered " + destStats.UTC().Format("Jan 2, 3:04 PM")
+		view.DestAsOf = "figures last gathered " + humanize.Moment(destStats)
 	}
 	if !view.HasData() || view.SameRegion {
 		return view // still-gathering state, or the same-region empty case

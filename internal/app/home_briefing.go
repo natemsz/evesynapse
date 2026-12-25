@@ -306,7 +306,7 @@ func briefingSeverity(rank int) string {
 
 // briefingSince formatting for the module footer.
 func briefingSinceLabel(since time.Time) string {
-	return since.Format("Jan 2, 15:04")
+	return humanize.Moment(since)
 }
 
 // briefingSinceKey: char+rule dedupe key builder.

@@ -65,7 +65,8 @@ var controlPieces = []Piece{
 	},
 	{
 		ID: "switch", Name: "Switch", Group: Controls,
-		Says: "Two to five choices where one is always on, such as a time window. Each is a link, so it works without JavaScript.",
+		Says: "A few choices where one is always on, such as a view or a time window, joined in one box as tall as a field. Each is a link, so it works without JavaScript.",
+		Owns: []string{"l-seg"},
 		Narrow: []Form{
 			{"", "It stays on one line, and moves under its label when the two do not fit side by side."},
 		},
@@ -77,7 +78,7 @@ var controlPieces = []Piece{
 	{
 		ID: "tabs", Name: "Tabs", Group: Controls,
 		Says: "Several views of one thing in the same place, one shown at a time. Without JavaScript they all show, each under its own heading.",
-		Owns: []string{"l-seg", "l-tab-h"},
+		Owns: []string{"l-tab-h"},
 		Narrow: []Form{
 			{"", "The tabs wrap onto more lines."},
 		},

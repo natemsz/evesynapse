@@ -385,8 +385,8 @@
   background: var(--muted);
 }
 
-.cmap-skillglyph.ok .cmap-skillbadge { background: var(--v-good-deep, #2e7d32); }
-.cmap-skillglyph.bad .cmap-skillbadge { background: var(--v-bad-deep, #d63c14); }
+.cmap-skillglyph.ok .cmap-skillbadge { background: color-mix(in oklab, var(--good) 70%, #000); }
+.cmap-skillglyph.bad .cmap-skillbadge { background: color-mix(in oklab, var(--bad) 70%, #000); }
 
 .cmap-tip {
   position: absolute;

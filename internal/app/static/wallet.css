@@ -5,8 +5,8 @@
 
 .wlc .l-panes { --l-insp: 23rem; }
 .wl-head-act { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
-.wl-ok { --l-stat-color: var(--success); }
-.wl-warn { --l-stat-color: var(--danger); }
+.wl-ok { --l-stat-color: var(--good); }
+.wl-warn { --l-stat-color: var(--bad); }
 .wl-tiles { margin-bottom: var(--space-4); }
 .wl-top { margin-bottom: var(--space-4); }
 
@@ -17,8 +17,8 @@
   margin: var(--space-4) 0 var(--space-2);
 }
 .wl-h span { font-family: var(--font-num); letter-spacing: 0; }
-.wl-in { color: var(--success); }
-.wl-out { color: var(--danger); }
+.wl-in { color: var(--good); }
+.wl-out { color: var(--bad); }
 .wl-flow-hint { margin: var(--space-3) 0 0; color: var(--muted-2); }
 .wl-flist { margin: 0; padding: 0; list-style: none; }
 .wl-fitem {
@@ -38,18 +38,17 @@
 .wl-fval small { color: var(--muted-2); }
 .wl-fbar { grid-column: 1 / -1; display: block; height: 0.2rem; border-radius: 0.2rem; background: var(--hairline); overflow: hidden; }
 .wl-fbar > span { display: block; height: 100%; }
-.wl-fbar-in { background: var(--success); }
-.wl-fbar-out { background: var(--danger); }
+.wl-fbar-in { background: var(--good); }
+.wl-fbar-out { background: var(--bad); }
 .wl-note { margin: var(--space-3) 0 0; color: var(--muted-2); font-size: var(--fs-xs); }
 
 .wl-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0 0 var(--space-3); }
-.wl-chips { flex: 1 1 auto; }
 .wl-hint { margin: 0; color: var(--muted-2); }
 .wl-profit { margin-left: var(--space-2); font-size: var(--fs-xs); }
 .wl-trow.on > td { background: var(--sel-row); }
 
 .wl-side { padding: 0.05rem 0.4rem; border: 1px solid currentColor; border-radius: var(--r-xs); font-size: var(--fs-xs); text-transform: uppercase; }
-.wl-side-Sell { color: var(--success); }
+.wl-side-Sell { color: var(--good); }
 .wl-side-Buy { color: var(--accent); }
 .wl-net { margin: var(--space-3) 0 0; padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); }
 .wl-net p { margin: 0; }

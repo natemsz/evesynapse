@@ -5,7 +5,7 @@
 <div class="l-page">
 {{with .KillPage}}
 {{if not .Row.ID}}
-<p class="kp-missing prose">This kill isn't on the killboard. It may not have been posted publicly yet, or the link is wrong. <a href="/intel/kills/">Back to the killboard</a></p>
+<p class="l-panel prose">This kill isn't on the killboard. It may not have been posted publicly yet, or the link is wrong. <a href="/intel/kills/">Back to the killboard</a></p>
 {{else}}
 {{/* One kill (killboard.go). The hero carries what died, whose it
      was, where, when and what it was worth by our own appraisal; the
@@ -13,7 +13,7 @@
      on a wide screen and stacked on a phone. Destroyed lines are red
      and dropped green, as in the game. */}}
 <div class="kp">
-  <section class="kp-hero">
+  <section class="l-panel kp-hero">
     <div class="kp-ship"><img src="{{typeRender .Row.ShipTypeID 256}}" alt="{{.Row.ShipName}}" width="256" height="256">{{if .ShipLinkHref}}<a class="kp-ship-link" href="{{.ShipLinkHref}}">Item details</a>{{end}}</div>
     <div class="kp-head">
       <p class="kp-shipline"><a href="/intel/kills/?ship={{.Row.ShipTypeID}}">{{.Row.ShipName}}</a>{{if .ShipGroup}}<span class="kp-group">{{.ShipGroup}}</span>{{end}}</p>
@@ -27,7 +27,7 @@
       </div>
       <dl class="kp-facts">
         <div><dt>Where</dt><dd><span class="sec sec-{{.Row.SecTier}}">{{.Row.SecText}}</span> <a href="/intel/kills/?system={{.Row.SystemID}}">{{.Row.SystemName}}</a>{{mapJump .Row.SystemID .Row.SystemName}} · <a href="/intel/kills/?region={{.Row.RegionID}}">{{.Row.RegionName}}</a></dd></div>
-        <div><dt>When</dt><dd><time datetime="{{rfc3339 .Row.Time}}">{{.Row.Time.UTC.Format "2006-01-02 15:04"}} EVE</time> <span class="muted">({{.Row.Ago}})</span></dd></div>
+        <div><dt>When</dt><dd><time datetime="{{rfc3339 .Row.Time}}">{{.Row.Time.UTC.Format "2006-01-02 15:04"}} UTC</time> <span class="muted">({{.Row.Ago}})</span></dd></div>
         <div><dt>Damage taken</dt><dd>{{.Damage}}</dd></div>
         <div><dt>Attackers</dt><dd>{{.Row.Attackers}}{{if .Row.Solo}} <span class="kb-tag">solo</span>{{end}}{{if .Row.Awox}} <span class="kb-tag warn">awox</span>{{end}}{{if .Row.NPC}} <span class="kb-tag dim">NPC</span>{{end}}{{if .Points}} <span class="muted">· {{.Points}} points</span>{{end}}</dd></div>
       </dl>
@@ -55,7 +55,7 @@
   </section>
 
   <div class="kp-cols">
-    <section class="kp-panel kp-fit">
+    <section class="l-panel kp-fit">
       <h2>Fitting and cargo</h2>
       {{range .Slots}}
       <h3>{{.Label}}</h3>
@@ -72,7 +72,7 @@
       {{end}}
     </section>
 
-    <section class="kp-panel kp-atk">
+    <section class="l-panel kp-atk">
       <h2>Attackers</h2>
       <ol>
         {{range .Attackers}}<li class="kp-a{{if .FinalBlow}} fb{{end}}">

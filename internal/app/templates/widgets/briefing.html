@@ -63,12 +63,12 @@
 
 {{/* The severity chips with their counts, as live drew them: All
      and each severity present filter the decks (home.js). */}}
-{{define "w-briefing-tabs"}}<div class="brief-tabs" role="group" aria-label="Show briefing items by severity">
-  <button type="button" class="chip on" data-brief="all" aria-pressed="true">All ({{.Counts.All}})</button>
-  {{if .Counts.Critical}}<button type="button" class="chip sev-critical" data-brief="critical" aria-pressed="false">Critical ({{.Counts.Critical}})</button>{{end}}
-  {{if .Counts.Warning}}<button type="button" class="chip sev-warning" data-brief="warning" aria-pressed="false">Warning ({{.Counts.Warning}})</button>{{end}}
-  {{if .Counts.Info}}<button type="button" class="chip sev-info" data-brief="info" aria-pressed="false">Info ({{.Counts.Info}})</button>{{end}}
-</div>{{end}}
+{{define "w-briefing-tabs"}}<div class="brief-tabs"><div class="l-seg" role="group" aria-label="Show briefing items by severity">
+  <button type="button" class="on" data-brief="all" aria-pressed="true">All ({{.Counts.All}})</button>
+  {{if .Counts.Critical}}<button type="button" class="sev-critical" data-brief="critical" aria-pressed="false">Critical ({{.Counts.Critical}})</button>{{end}}
+  {{if .Counts.Warning}}<button type="button" class="sev-warning" data-brief="warning" aria-pressed="false">Warning ({{.Counts.Warning}})</button>{{end}}
+  {{if .Counts.Info}}<button type="button" class="sev-info" data-brief="info" aria-pressed="false">Info ({{.Counts.Info}})</button>{{end}}
+</div></div>{{end}}
 
 {{/* The wide, medium and large forms' last line: lines past the cap, the
      window, and the dismissed list in the shared modal. Its dot is the

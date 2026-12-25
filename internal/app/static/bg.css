@@ -918,17 +918,7 @@ html[data-scheme] .pchart .chart-volbar { fill: var(--sch-end); }
 .scheme-sub { font-size: var(--fs-xs); opacity: .72; }
 .current-badge { font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-xs); letter-spacing: .12em; text-transform: uppercase; padding: .18rem .5rem; border-radius: var(--r-xs); border: 1px solid var(--sch-accent, var(--accent)); color: var(--sch-hi, #ffd27a); visibility: hidden; }
 .current .current-badge { visibility: visible; }
-.tier-seg { display: inline-flex; border: 1px solid rgba(255,255,255,.16); border-radius: var(--r-sm); overflow: hidden; flex: 0 0 auto; }
-/* Whole on its own: settings.js leaves class="" on a button that was
-   picked before, and the site's rules for class-less buttons (hover
-   included) stop applying to it. */
-.tier-seg button { appearance: none; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 0; background: rgba(255,255,255,.04); color: inherit; font: inherit; font-size: var(--fs-xs); line-height: 1.2; padding: .42rem .8rem; cursor: pointer; min-height: 0; text-transform: uppercase; letter-spacing: .06em; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.tier-seg button:not(.on, :disabled):hover { background: color-mix(in srgb, var(--sch-accent, var(--accent)) 24%, transparent); color: var(--text-bright); }
-.tier-seg button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-.tier-seg button + button { border-left: 1px solid rgba(255,255,255,.12); }
-.tier-seg button.on { background: var(--sch-accent, var(--accent)); color: #fff; }
-.tier-seg button:disabled { opacity: .38; cursor: not-allowed; }
-html[data-scheme="amarr"] .tier-seg button.on, html[data-scheme="edencom"] .tier-seg button.on { color: #20180a; }
+.tier-seg { flex: 0 0 auto; }
 
 /* Phone: the picker row stacks. Swatch, name and the Current
    badge share a row, the description runs full width under
@@ -943,7 +933,6 @@ html[data-scheme="amarr"] .tier-seg button.on, html[data-scheme="edencom"] .tier
   .theme-default > .current-badge, .scheme-row > .current-badge { order: 2; flex: 0 0 auto; align-self: center; }
   .scheme-sub { order: 3; flex: 1 1 100%; }
   .tier-seg { order: 4; flex: 1 1 100%; }
-  .tier-seg button { flex: 1 1 0; }
   /* The glow scales to the narrow screen with it: the same
      corner-anchored mirrored lobe as the desktop, sized in
      viewport units so it fills and blends the same way

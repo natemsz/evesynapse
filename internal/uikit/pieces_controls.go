@@ -78,12 +78,13 @@ var controlPieces = []Piece{
 	{
 		ID: "switch", Name: "Switch", Group: Controls,
 		Says: "A few choices where one is always on, such as a view or a time window, joined in one box as tall as a field. Each is a link, so it works without JavaScript.",
-		Owns: []string{"l-seg"},
+		Owns: []string{"l-seg", "l-seg--row"},
 		Narrow: []Form{
 			{"", "It moves under its label when the two do not fit side by side. With many choices it wraps, and each line fills its width."},
 		},
 		Marks: []Mark{
 			{".on", "on the choice in force, with aria-current=\"page\""},
+			{".l-seg--row", "on the switch: it keeps to one line, which scrolls inside the box"},
 			{".cnt", "on a count after a choice's words: quieter, and in the same face, so the two share a line"},
 			{".seg-row--end", "on the row: it sits at the right edge"},
 		},

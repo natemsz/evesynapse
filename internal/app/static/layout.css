@@ -549,7 +549,8 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 
 /* Switch: a few choices where one is always on, joined in one box as
    tall as a field. Each draws the line above it and to its left, and the
-   box clips the outer ones, so a second row joins up too. They are
+   box clips the outer ones, so a second row joins up too; a long one
+   that has to stay on one line (--row) scrolls inside its box. They are
    links, labels around a checkbox, or the tabs of a [data-tabs] tablist
    (app.js "Tabs"). It is lit from above like the landing page's
    buttons: the box is their glass one, and the choice in force their
@@ -562,14 +563,36 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
    toolbar, and the panels that follow it read the same. */
 .l-seg { display: inline-flex; flex-wrap: wrap; width: fit-content; max-width: 100%; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: linear-gradient(rgba(255, 255, 255, 0.09), transparent 55%), var(--row-alt); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.45); }
 .l-seg[hidden] { display: none; }
+.l-seg--row { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: 2rem; }
+/* An end with more past it fades out: the scroll position drives the
+   two fades, so a row that fits has none. Without them the scrollbar
+   stays. */
+@property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@supports (animation-timeline: scroll()) {
+  .l-seg--row {
+    scrollbar-width: none;
+    mask:
+      linear-gradient(#000, #000) no-clip subtract,
+      linear-gradient(to right, #000, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip,
+      linear-gradient(to right, transparent, #000) 100% 0 / var(--fade-end) 100% no-repeat no-clip;
+    animation: l-fade-start linear both, l-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 2rem, calc(100% - 2rem) 100%;
+  }
+}
+@keyframes l-fade-start { to { --fade-start: 2rem; } }
+@keyframes l-fade-end { from { --fade-end: 2rem; } }
 .l-seg > * { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; min-height: calc(var(--control-h) - 1px); margin: -1px 0 0 -1px; padding: 0 0.8rem; border: 0 solid var(--glass-edge); border-width: 1px 0 0 1px; border-radius: 0; background: none; color: var(--muted); letter-spacing: 0.06em; white-space: nowrap; text-decoration: none; cursor: pointer; }
 .l-seg > :where(a, button, label):hover { color: var(--text); background: var(--row-hover); text-decoration: none; }
-.l-seg > :is(.on, [aria-selected="true"], [aria-current], :has(> input:checked)) {
+.l-seg > :is(.on, [aria-selected="true"], [aria-checked="true"], [aria-current], :has(> input:checked)) {
   position: relative; z-index: 1; margin-right: -1px; border-color: transparent; color: var(--on-accent);
   background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 62%, var(--gold)), color-mix(in srgb, var(--accent) 94%, white) 85%) border-box;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(0, 0, 0, 0.22), 0 0 14px color-mix(in srgb, var(--accent) 32%, transparent);
 }
 .l-seg > :is(:focus-visible, :has(> input:focus-visible)) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.l-seg > [hidden] { display: none; }
+.l-seg > :disabled { opacity: 0.45; cursor: default; }
 .l-seg .cnt { opacity: 0.75; }
 /* Two must not read as one with two picks: on a line they keep apart,
    and straight in a panel each has its own row. */

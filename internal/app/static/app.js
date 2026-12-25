@@ -6722,7 +6722,7 @@
 // stylesheet still places it, so a browser that cannot anchor it keeps
 // the plain one.
 (function () {
-  if (!HTMLElement.prototype.showPopover || !window.CSS || !CSS.supports("position-area: block-end")) return;
+  if (typeof HTMLElement === "undefined" || !HTMLElement.prototype.showPopover || !window.CSS || !CSS.supports("position-area: block-end")) return;
   var open = null, timer = null;
   function labelOf(node) { return node && node.closest ? node.closest("[data-tip-lift]") : null; }
   function hide() {

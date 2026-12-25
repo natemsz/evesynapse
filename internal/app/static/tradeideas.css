@@ -28,8 +28,9 @@ html[data-vision="blueyellow"] .ti-a4 { --ti-accent: #ff8aa8; }
 html[data-vision="blueyellow"] .ti-a5 { --ti-accent: #c9a2ff; }
 html[data-vision="blueyellow"] .ti-a6 { --ti-accent: #e8e0f0; }
 
-.ti-tabs button.ti-acc[aria-selected="true"] { border-color: var(--ti-accent); }
-.ti-tabs button.ti-acc small { color: var(--ti-accent); }
+/* A strategy's tab carries its color as a dot. */
+.ti-tabs > .ti-acc::before { content: ""; flex: none; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--ti-accent); }
+.ti-tabs > [aria-selected="true"]::before { background: currentColor; }
 .ti-panel.ti-acc .ti-h { color: var(--ti-accent); }
 .ti-panel.ti-acc .ti-list li {
   border-left: 3px solid var(--ti-accent);
@@ -240,14 +241,10 @@ html[data-vision="blueyellow"] .ti-a6 { --ti-accent: #e8e0f0; }
 /* Trade ideas: one tab per strategy (the Trade ideas page and the
    home module). Without JavaScript the tab list stays hidden and
    every strategy shows under its own heading. */
-.ti-tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 0.6rem; padding-bottom: 0.15rem; }
-.ti-tabs[hidden], .ti-panel[hidden] { display: none; }
-html.js .ti-tabs[data-tabs]:not([data-tabs-ready]) { display: flex; }
+.ti-tabs { margin: 0 0 0.6rem; }
+.ti-panel[hidden] { display: none; }
+html.js .ti-tabs[data-tabs]:not([data-tabs-ready]) { display: inline-flex; }
 html.js :has(> [data-tabs]:not([data-tabs-ready])) .ti-h { display: none; }
-.ti-tabs button { flex: none; display: inline-flex; align-items: baseline; gap: 0.4rem; padding: 0.3rem 0.7rem; border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-xs); white-space: nowrap; cursor: pointer; }
-.ti-tabs button:hover { color: var(--text-bright); border-color: var(--accent); }
-.ti-tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--text-bright); background: var(--row-hover); }
-.ti-tabs button small { color: var(--accent); font-size: var(--fs-xs); }
 .ti-h { margin: 0.6rem 0 0.25rem; }
 .tabs-on .ti-h { display: none; }
 .ti-desc { margin: 0 0 0.5rem; }
@@ -264,7 +261,6 @@ html.js :has(> [data-tabs]:not([data-tabs-ready])) .ti-h { display: none; }
 .ti-detail { grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); }
 .ti-detail li { color: var(--muted); font-size: var(--fs-xs); line-height: 1.45; }
 .ti-detail li > strong:first-child { display: block; margin-bottom: 0.1rem; font-size: var(--fs-md); }
-.ti-compact .ti-tabs button { padding: 0.2rem 0.55rem; font-size: var(--fs-xs); }
 .ti-compact .ti-list li { padding: 0.25rem 0.45rem 0.25rem 2rem; font-size: var(--fs-sm); }
 .ti-compact .ti-list li::before { top: 0.33rem; }
 /* The module shows each idea's brief until More opens it. */
@@ -272,22 +268,3 @@ html.js :has(> [data-tabs]:not([data-tabs-ready])) .ti-h { display: none; }
 .w-expanded .ti-compact .ti-whole { display: inline; }
 .ti-compact .ti-brief { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 .ti-more { margin: 0.4rem 0 0; }
-
-.ti-tabs button {
-  font-family: var(--font-display);
-  font-weight: var(--fw-display);
-  text-transform: uppercase;
-  letter-spacing: normal;
-  font-size: var(--fs-xs);
-
-  background: rgba(23, 17, 13, 0.55);
-  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
-}
-.ti-tabs button.active {
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-}
-.ti-tabs button:hover {
-  border-color: var(--accent);
-  color: var(--text-bright);
-}

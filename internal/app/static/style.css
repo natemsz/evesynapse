@@ -1654,12 +1654,12 @@ footer .hash-pop {
 .home-grid .brief-card a { color: inherit; font-weight: inherit; }
 /* In-page section anchors land clear of the sticky top bar. */
 .card[id] { scroll-margin-top: 4.5rem; }
-/* Section tabs, sub-tabs and strategy tabs read as controls:
+/* Section tabs, sub-tabs and switches read as controls:
    Rajdhani capitals at 12px, medium weight, regular letter
    spacing. A control's line is the face's own (line-height: normal):
    any other height leaves a fraction of a pixel over, which the
    browser rounds upward, and the word rides high in its box. */
-.section-tabs a, .section-tabs .tabs-more-btn, .section-subtabs a, .section-subtabs .tabs-more-btn, .ti-tabs button, .l-seg > *, .cs-tab {
+.section-tabs a, .section-tabs .tabs-more-btn, .section-subtabs a, .section-subtabs .tabs-more-btn, .l-seg > *, .cs-tab {
   font-family: var(--font-display);
   font-weight: var(--fw-display);
   text-transform: uppercase;
@@ -2250,6 +2250,8 @@ table.is-narrow .spark-hover[data-spark-fallback] { border-bottom: 1px dotted va
   .brief-tabs { position: static; height: auto; padding-top: 0.1rem; padding-bottom: 0.75rem; }
 }
 .home-custom .brief-tabs { display: none; }
+.brief-tabs .sev-critical:not(.on) { color: var(--bad); }
+.brief-tabs .sev-warning:not(.on) { color: var(--warn); }
 /* On phone and tablet widths the pills nearly fill the briefing
    band, leaving them flush against its rule; the band stands a
    little taller there so the pills clear it. */

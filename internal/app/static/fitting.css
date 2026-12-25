@@ -656,17 +656,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
   padding: 0.1rem 0.3rem;
 }
 .fit-tip-x:hover { color: var(--text); }
-.fit-tip-states { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.4rem; }
-.fit-tip-state {
-  background: #1c1c1c; border: 1px solid var(--hairline); border-radius: var(--r-xs);
-  color: var(--text); font: inherit; font-size: var(--fs-xs); line-height: 1;
-  padding: 0.25rem 0.7rem; cursor: pointer;
-}
-.fit-tip-state:hover { border-color: var(--accent); }
-.fit-tip-state.on {
-  border-color: var(--accent); color: #ffd9a8;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
-}
+.fit-tip-states { margin-top: 0.4rem; }
 /* What follows the pointer mid-drag: the module's icon, its name
    and fitting cost, and why the spot under it will not take it. */
 /* A manual popover in the top layer (fitdrag.js), placed at the
@@ -734,39 +724,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
   align-items: center;
   margin: 0.6rem 0;
 }
-/* The slot filter is one row: the chips share it evenly and only
-   scroll sideways when they cannot fit, so no chip strands alone
-   on a second line. */
-.fit-famchips { display: flex; flex-wrap: nowrap; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; }
-.fit-famchips::-webkit-scrollbar { display: none; }
-.fit-famchips button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--control-h);
-  background: var(--surface-raise);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-sm);
-  color: var(--muted);
-  cursor: pointer;
-  font: inherit;
-  font-family: var(--font-display);
-  font-synthesis-weight: none;
-  font-weight: var(--fw-display);
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 0.25rem 0.45rem;
-  flex: 1 0 auto;
-  white-space: nowrap;
-  touch-action: manipulation;
-}
-.fit-famchips button[hidden] { display: none; }
-.fit-famchips button.on {
-  border-color: var(--sel-edge);
-  color: var(--text);
-  background: var(--sel-bg);
-}
+.fit-famchips > button { padding-inline: 0.55rem; }
 .fit-check {
   display: inline-flex;
   align-items: center;
@@ -1573,18 +1531,8 @@ dialog.lo-delete-modal::backdrop {
   display: flex; align-items: center; gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
 }
-/* Details / Compare: the drawer's two tabs, in the left column's
-   tab look. */
-.fit-info-tabs { display: flex; padding: 0 var(--space-4); }
-.fit-info-tabs[hidden] { display: none; }
-.fit-info-tabs > button {
-  flex: 1 1 0; padding: 0.45rem 0.6rem; background: none; border: 0;
-  border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer;
-  color: var(--muted); font-family: var(--font-display); font-weight: var(--fw-display);
-  font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.08em;
-}
-.fit-info-tabs > button:hover { color: var(--text); }
-.fit-info-tabs > button.on { color: var(--text-bright); border-bottom-color: var(--accent); }
+.fit-info-tabs { margin: 0; padding: 0 var(--space-4); }
+.fit-info-tabs > button { flex: 1 1 0; }
 .fit-info-body[hidden] { display: none; }
 .fit-info-wait, .fit-info-msg { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 .fit-info-msg { color: var(--bad); }

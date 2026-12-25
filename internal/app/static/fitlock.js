@@ -110,7 +110,7 @@ var FitLock = (function () {
     at = -1;
     if (!pop.show(from)) return;
     render();
-    var first = body.querySelector(".fit-range-target[aria-pressed=true]");
+    var first = body.querySelector(".l-seg > [aria-pressed=true]");
     if (first) try { first.focus({ preventScroll: true }); } catch (e) {}
   }
   function refresh() {
@@ -169,11 +169,11 @@ var FitLock = (function () {
     wireShips();
     body.textContent = "";
     dlg.querySelector(".fit-lock-sub").textContent = subtitle();
-    var pick = el("div", "fit-range-targets");
+    var pick = el("div", "l-seg");
     pick.setAttribute("role", "group");
     pick.setAttribute("aria-label", "What to lock");
     [["typical", "Typical targets"], ["ship", "A ship"], ["custom", "Custom signature"]].forEach(function (m) {
-      var b = el("button", "fit-range-target", m[1]);
+      var b = el("button", m[0] === mode ? "on" : "", m[1]);
       b.type = "button";
       b.setAttribute("aria-pressed", m[0] === mode ? "true" : "false");
       b.addEventListener("click", function () {

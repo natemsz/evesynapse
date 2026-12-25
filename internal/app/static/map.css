@@ -302,41 +302,8 @@
 .map-legend li { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; min-width: 0.95rem; }
 .map-legend-v { font-family: var(--font-num); height: 0.8rem; line-height: 0.8rem; white-space: nowrap; }
 
-/* --- The layer picker: one swipeable row of chips --- */
-.map-layers {
-  display: flex;
-  gap: 0.3rem;
-  flex-basis: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-}
-.map-layers::-webkit-scrollbar { display: none; }
-.map-layers button {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  line-height: 1;
-  padding: 0.25rem 0.65rem;
-  border: 1px solid var(--box-edge);
-  border-radius: var(--r-xs);
-  background: var(--row-alt);
-  color: var(--muted-2);
-  font-family: var(--map-font-display);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.map-layers button:hover:not(:disabled) { color: var(--text); border-color: var(--glass-edge); }
-.map-layers button[aria-checked="true"] {
-  color: var(--text-bright);
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-}
-.map-layers button:disabled { opacity: 0.45; cursor: default; }
+/* --- The layer picker: a row of its own under the search --- */
+.map-layers { flex: 1 1 100%; }
 
 /* The live layer's legend, where the security legend sits. */
 .map-layer-legend {
@@ -615,36 +582,7 @@
 .map-route-end .map-route-sys + .map-route-alt { margin-left: 0.6rem; font-size: var(--fs-xs); }
 /* One focus ring on everything in the frame. */
 :is(.map-crumb, .map-data-btn, .map-share, .map-shot, .map-card-close, .map-card-link, .map-route-copy, .map-route-swap, .map-route-sys, .map-route-alt, .map-route-stop-btns button, .map-route-avoid button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-/* The preference: one segmented control. */
-.map-route-modes, .map-route-travel {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  margin-bottom: 0.6rem;
-  border: 1px solid var(--box-edge);
-  border-radius: var(--r-xs);
-  overflow: hidden;
-}
-.map-route-modes button, .map-route-travel button {
-  padding: 0.35rem 0.3rem;
-  border: 0;
-  border-left: 1px solid var(--box-edge);
-  background: var(--row-alt);
-  color: var(--muted-2);
-  font-family: var(--map-font-display);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.map-route-modes button:first-child, .map-route-travel button:first-child { border-left: 0; }
-.map-route-modes button:hover, .map-route-travel button:hover { color: var(--text); }
-.map-route-modes button[aria-checked="true"], .map-route-travel button[aria-checked="true"] {
-  color: var(--text-bright);
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-  box-shadow: inset 0 -2px 0 var(--accent);
-}
+.map-route-pick { width: 100%; margin-bottom: 0.6rem; }
 .map-route-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; margin: 0 0 0.35rem; color: var(--text); }
 .map-route-sum strong { font-family: var(--font-num); font-size: var(--fs-lg); color: var(--text-bright); }
 .map-route-band { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
@@ -769,8 +707,7 @@
   .map-legend, .map-layer-legend { left: 0.5rem; bottom: 0.5rem; }
 }
 @container map (max-width: 45rem) {
-  .map-layers { order: 4; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent); }
-  .map-layers button { padding: 0.4rem 0.75rem; }
+  .map-layers { order: 4; }
   /* The side column is one sheet rising from the bottom, the
      route over the card. */
   .map-side {
@@ -899,33 +836,7 @@
 /* --- The layer legend's controls (the legend itself lets the
    pointer through to the map; these take it) --- */
 .map-layer-ctl { pointer-events: auto; }
-.map-layer-seg {
-  display: inline-grid;
-  grid-auto-flow: column;
-  margin: 0.1rem 0 0.35rem;
-  border: 1px solid var(--box-edge);
-  border-radius: var(--r-xs);
-  overflow: hidden;
-}
-.map-layer-seg button {
-  padding: 0.25rem 0.6rem;
-  border: 0;
-  border-left: 1px solid var(--box-edge);
-  background: var(--row-alt);
-  color: var(--muted-2);
-  font-family: var(--map-font-display);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.map-layer-seg button:first-child { border-left: 0; }
-.map-layer-seg button[aria-checked="true"] {
-  color: var(--text-bright);
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-  box-shadow: inset 0 -2px 0 var(--accent);
-}
+.map-layer-seg { margin: 0.1rem 0 0.35rem; }
 .map-layer-npc,
 .map-layer-check {
   display: flex;
@@ -1083,11 +994,10 @@
 .map-data-sw.posted { border: 2px dashed var(--map-d-posted); box-sizing: border-box; }
 .map-data-sw.watched { border: 2px solid var(--map-camp); box-sizing: border-box; }
 .map-data-sw.heat { background: linear-gradient(90deg, var(--map-heat-1), var(--map-heat-2), var(--map-heat-3), var(--map-heat-4)); border-radius: 2px; width: 0.9rem; }
-/* A layer chip a data heat layer stands in for. */
+/* A layer a data heat layer stands in for. */
 .map-layers button.off { opacity: 0.35; }
 
 /* --- The jump planner, in the route panel --- */
-.map-route-travel { grid-template-columns: repeat(2, 1fr); }
 .map-route-opt { display: flex; align-items: center; gap: 0.4rem; margin: -0.2rem 0 0.55rem; font-size: var(--fs-xs); cursor: pointer; }
 .map-route-opt[hidden], .map-route-jump[hidden] { display: none; }
 .map-route-jump { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.4rem 0.5rem; margin-bottom: 0.55rem; }

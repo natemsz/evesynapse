@@ -14,8 +14,8 @@
   {{if .HasIdeas}}
   <section class="l-panel">
   <div class="ti">
-    <div class="ti-tabs" role="tablist" aria-label="Trade strategies" data-tabs hidden>
-      {{range $i, $g := .Groups}}<button type="button" role="tab" class="ti-acc ti-a{{.Accent}}" id="{{.ID}}-tab" aria-controls="{{.ID}}" aria-selected="{{if eq $i 0}}true{{else}}false{{end}}">{{.Title}}<small>{{len .Ideas}}</small></button>{{end}}
+    <div class="l-seg ti-tabs" role="tablist" aria-label="Trade strategies" data-tabs hidden>
+      {{range $i, $g := .Groups}}<button type="button" role="tab" class="ti-acc ti-a{{.Accent}}" id="{{.ID}}-tab" aria-controls="{{.ID}}" aria-selected="{{if eq $i 0}}true{{else}}false{{end}}">{{.Title}} <span class="cnt">{{len .Ideas}}</span></button>{{end}}
     </div>
     {{range .Groups}}
     <div class="ti-panel ti-acc ti-a{{.Accent}}" role="tabpanel" id="{{.ID}}" aria-labelledby="{{.ID}}-tab">

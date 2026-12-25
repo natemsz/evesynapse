@@ -35,7 +35,7 @@
 {{/* One strategy at a time behind tabs: briefs in the tall form, the
      whole lines in the medium one. The card's view. */}}
 {{define "w-tradeideas-tabs"}}{{$w := .}}{{with .Data}}<div class="ti ti-compact w-ti-tabs{{if eq $w.Form "medium"}} w-ti-whole{{end}}">
-  <div class="ti-tabs" role="tablist" aria-label="Trade strategies" data-tabs hidden>
+  <div class="l-seg ti-tabs" role="tablist" aria-label="Trade strategies" data-tabs hidden>
     {{range $i, $g := .Groups}}<button type="button" role="tab" class="ti-acc ti-a{{.Accent}}" id="{{$w.Uid (printf "g%d-tab" $i)}}" aria-controls="{{$w.Uid (printf "g%d" $i)}}" aria-selected="{{if eq $i 0}}true{{else}}false{{end}}">{{.Title}}</button>{{end}}
   </div>
   {{range $i, $g := .Groups}}

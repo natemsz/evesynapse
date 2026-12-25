@@ -29,8 +29,8 @@
 
 <section class="l-panel rx-screen" aria-label="Reaction formulas">
   <div class="rx-screen-head">
-    <nav class="rx-pills" data-narrow="swipe" aria-label="Formula families">
-      {{range $s.Cats}}<a class="chip{{if .Key}} rx-cat-chip rx-cat-{{.Key}}{{end}}{{if .On}} on{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+    <nav class="l-seg l-seg--row" aria-label="Formula families">
+      {{range $s.Cats}}<a class="{{if .Key}}rx-cat-dot rx-cat-{{.Key}}{{end}}{{if .On}} on{{end}}" href="{{.Href}}"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
     </nav>
     {{template "rx-facsum" $c}}
   </div>

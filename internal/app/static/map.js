@@ -3558,7 +3558,7 @@
         heatNote(box, layer, heatRanked(layer, LY[layer]));
       } else if (layer === "sov") {
         var view = root.createElement("div");
-        view.className = "map-layer-ctl map-layer-seg";
+        view.className = "l-seg map-layer-ctl map-layer-seg";
         view.setAttribute("role", "radiogroup");
         view.setAttribute("aria-label", "Show sovereignty as");
         [["systems", "Systems"], ["territory", "Territory"]].forEach(function (v) {

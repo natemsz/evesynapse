@@ -76,7 +76,7 @@
   </div>
 
   <div class="rx-pane rx-chain" role="tabpanel" data-rx-pane="chain"{{if ne $v.Tab "chain"}} hidden{{end}}>
-    {{if or $v.Cats $v.OptimizeHref}}<div class="rx-chain-bar">{{$single := eq (len $v.Cats) 1}}{{range $v.Cats}}<span class="rx-cat"><span class="rx-cat-l rx-cat-tag rx-cat-{{.CatKey}}">{{.Label}}</span> <a class="chip{{if not .Bought}} on{{end}}" href="{{.ReactHref}}">React all</a>{{if and $single $v.OptimizeHref}} <a class="chip rx-opt-btn" href="{{$v.OptimizeHref}}">Optimize chain</a>{{end}} <a class="chip{{if .Bought}} on{{end}}" href="{{.BuyHref}}">Buy all</a></span>{{end}}{{if and (not $single) $v.OptimizeHref}}<a class="chip rx-opt-btn" href="{{$v.OptimizeHref}}">Optimize chain</a>{{end}}</div>{{end}}
+    {{if or $v.Cats $v.OptimizeHref}}<div class="rx-chain-bar">{{range $v.Cats}}<span class="rx-cat"><span class="rx-cat-l rx-cat-tag rx-cat-{{.CatKey}}">{{.Label}}</span> <span class="l-seg"><a{{if not .Bought}} class="on" aria-current="true"{{end}} href="{{.ReactHref}}">React all</a><a{{if .Bought}} class="on" aria-current="true"{{end}} href="{{.BuyHref}}">Buy all</a></span></span>{{end}}{{if $v.OptimizeHref}}<a class="chip rx-opt-btn" href="{{$v.OptimizeHref}}">Optimize chain</a>{{end}}</div>{{end}}
     {{template "chain-map" $v.Map}}
     <p class="field-hint">REACT makes a product from its inputs, BUY buys it; click a chip to switch or click a card to highlight its path. Each card prices the need it shows, after stock and running jobs, with job fees; bars compare the cards in a stage.</p>
   </div>

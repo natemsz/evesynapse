@@ -282,12 +282,21 @@ count goes in a `.cnt` and stays in the words' face, so both share a line.
 - **With a label:** `.seg-row > .seg-group`, with a `.seg-label` linked by
   `aria-labelledby`. Add `.seg-row--end` to put the row at the right edge.
   Market Trends and Abyssal Market are the worked examples.
+- **Radio buttons** drawn by a script: `role="radiogroup"` around
+  `<button role="radio" aria-checked="true|false">` items (the map).
+- **Too many for one line:** it wraps, and the lines join up. Where the
+  height is short, like over the map or the fitting tool's module search,
+  `.l-seg--row` keeps one line that scrolls inside the box, and fades
+  out at an end that has more.
+- **Its own color on a choice:** a dot before the words (a reaction
+  family, a trade strategy). The fill stays the theme's.
 
 Two switches never touch: side by side in a toolbar they keep apart, and
 straight in a panel each takes its own row.
 
-A filter that can be off is a chip (`.fchip`). Sections of a page or of a
-work panel are tabs (`.l-tabbar`).
+A filter that can be off is a chip (`.fchip`), and so is a pick from a list
+that grows with the reader's own data, like their tags. Sections of a page or
+of a work panel are tabs (`.l-tabbar`).
 
 ### Expanders (More / Less)
 
@@ -2162,6 +2171,7 @@ With less room: it keeps its shape; its rows wrap as they would on their own.
 With less room: it moves under its label when the two do not fit side by side. With many choices it wraps, and each line fills its width.
 
 - `.on`: on the choice in force, with aria-current="page"
+- `.l-seg--row`: on the switch: it keeps to one line, which scrolls inside the box
 - `.cnt`: on a count after a choice's words: quieter, and in the same face, so the two share a line
 - `.seg-row--end`: on the row: it sits at the right edge
 

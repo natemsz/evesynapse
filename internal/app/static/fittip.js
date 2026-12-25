@@ -90,7 +90,7 @@ var FitSheet = (function () {
     head.appendChild(link);
     head.appendChild(close);
     tabs = document.createElement("div");
-    tabs.className = "fit-info-tabs";
+    tabs.className = "l-tabbar fit-info-tabs";
     tabs.setAttribute("role", "tablist");
     tabs.setAttribute("aria-label", "Item details");
     tabs.appendChild(tabButton("details", "Details"));
@@ -468,7 +468,7 @@ var FitTipUI = (function () {
     if (opts.onState && tipStates && tipKey) {
       var labels = { offline: "Offline", online: "Online", active: "Active", overheated: "Overheat" };
       var row = document.createElement("div");
-      row.className = "fit-tip-states";
+      row.className = "l-seg fit-tip-states";
       row.setAttribute("role", "group");
       row.setAttribute("aria-label", "Module state");
       tipStates.split(",").forEach(function (s) {

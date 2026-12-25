@@ -31,11 +31,13 @@ retunes, and the root carries fit-ro for the read-only tooltips. */}}
      current. The tab bar's last button toggles the page's
      module search panel (it lives outside the fragment, so a
      re-render can never take it with the old workbench). */}}
-<div class="fit-mtabs" role="tablist" aria-label="Fitting views">
-  <button type="button" role="tab" data-fit-view="racks" aria-selected="false">Slot Racks</button>
-  <button type="button" role="tab" data-fit-view="stats" aria-selected="false">Resists &amp; Cap</button>
-  <button type="button" role="tab" data-fit-view="radial" aria-selected="true">Radial</button>
-  <button type="button" role="tab" data-fit-view="browse" aria-selected="false">Browse</button>
+<div class="fit-mtabs">
+  <div class="l-seg l-seg--row fit-views" role="tablist" aria-label="Fitting views">
+    <button type="button" role="tab" data-fit-view="racks" aria-selected="false">Slot Racks</button>
+    <button type="button" role="tab" data-fit-view="stats" aria-selected="false">Resists &amp; Cap</button>
+    <button type="button" role="tab" data-fit-view="radial" aria-selected="true">Radial</button>
+    <button type="button" role="tab" data-fit-view="browse" aria-selected="false">Browse</button>
+  </div>
   <button type="button" class="fit-msearch-btn" data-fit-search-btn aria-expanded="false" aria-controls="fit-modsearch" aria-label="Search modules" title="Search modules"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 L21 21"/></svg></button>
 </div>
 <div class="fit-mhead">

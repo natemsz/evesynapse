@@ -70,10 +70,9 @@
 .rx-cat-biochemical { --rx-cat: var(--rx-cat-biochemical); }
 .rx-cat-molecular { --rx-cat: var(--rx-cat-molecular); }
 
-.rx-cat-chip { border-color: color-mix(in srgb, var(--rx-cat) 55%, var(--hairline)); }
-.rx-cat-chip::before { content: ""; display: inline-block; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--rx-cat); margin-right: 0.35rem; vertical-align: middle; }
 .rx-cat-tag { display: inline-flex; align-items: center; gap: 0.35rem; font-size: var(--fs-xs); color: var(--text); white-space: nowrap; }
-.rx-cat-tag::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--rx-cat, var(--muted)); flex: none; }
+:is(.rx-cat-tag, .rx-cat-dot)::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--rx-cat, var(--muted)); flex: none; }
+.rx-cat-dot.on::before { background: currentColor; }
 
 /* Clickable profit KPI tile + breakdown modal/fallback. */
 .rx-stat-link { text-decoration: none; color: inherit; cursor: pointer; transition: border-color 120ms ease, background-color 120ms ease; }
@@ -108,8 +107,6 @@
 /* Screener. */
 .rx-screen { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .rx-screen-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
-.rx-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.rx-pills .chip { text-decoration: none; }
 .rx-table td.num, .rx-table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rx-sub { display: block; color: var(--muted); }
 .rx-table td.num .rx-sub { white-space: normal; }
@@ -147,9 +144,7 @@
 .rx-panel-head h2 { margin: 0; }
 .rx-shop-act { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .rx-basket-form { margin: 0; display: inline-flex; }
-.rx-cats { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
 .rx-cat { display: inline-flex; align-items: center; gap: 0.3rem; }
-.rx-cat .chip { text-decoration: none; }
 
 /* Schedule and per-pilot lists + compact Gantt timeline. */
 .rx-sched { container-type: inline-size; container-name: rx-sched; }

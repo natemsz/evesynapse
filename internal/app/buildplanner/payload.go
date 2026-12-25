@@ -285,6 +285,9 @@ type planPresetTotals struct {
 	Fees      int64 `json:"fees"`
 	FeesKnown bool  `json:"feesKnown"`
 	Landed    int64 `json:"landed"`
+	// UsesStock is set when stock on hand covers part of what this
+	// preset needs: Landed counts that part as free, and says so.
+	UsesStock bool `json:"usesStock"`
 	// Bought is the at-market cost of purchased lines; Built
 	// the market cost of raw materials consumed by built jobs.
 	// Bought + Built always equals Materials.
@@ -376,6 +379,7 @@ func (r *planRollup) addLeaf(n *buildplan.Node, built bool) {
 }
 
 func (r *planRollup) add(n *buildplan.Node, path string, isRoot, built bool) *planSchedNode {
+	r.tot.UsesStock = r.tot.UsesStock || n.Have > 0
 	if n.Shortfall <= 0 {
 		return nil // covered by stock: no cost, no time
 	}
@@ -536,12 +540,9 @@ type planPayload struct {
 	SystemName string  `json:"systemName"`
 	IndexPct   float64 `json:"indexPct"`
 	IndexKnown bool    `json:"indexKnown"`
-	// UsesStock is set when stock on hand covers part of the plan: the
-	// landed cost counts that part as free, and says so.
-	UsesStock  bool   `json:"usesStock"`
-	PricesNote string `json:"pricesNote"`
-	Slots      int    `json:"slots"`
-	SlotsNote  string `json:"slotsNote"`
+	PricesNote string  `json:"pricesNote"`
+	Slots      int     `json:"slots"`
+	SlotsNote  string  `json:"slotsNote"`
 	// RxSlots and RxSlotsNote: the reaction slots reaction jobs
 	// queue on, beside the manufacturing Slots.
 	RxSlots      int    `json:"rxSlots"`
@@ -806,7 +807,7 @@ func planHeaderLines(p *planPayload) (landed, landedSub, value, margin, marginSu
 	} else if !b.FeesKnown {
 		landedSub = "materials (fees unknown)"
 	}
-	if p.UsesStock {
+	if b.UsesStock {
 		landedSub += " · what you own is free"
 	}
 	if b.Complete {
@@ -1318,13 +1319,15 @@ func planAdjustedMap(guide map[int64]esi.MarketPrice) map[int64]float64 {
 }
 
 // supercapitalNote warns when a supercarrier or a titan is planned in
-// a system that can never build one: high-sec, low-sec or a wormhole.
+// a system that can never build one: high-sec, low-sec, a wormhole or
+// Pochven. A system it cannot read gets no warning.
 func (app *planner) supercapitalNote(ctx context.Context, name, group string, systemID int64, systemName string) string {
 	if group != "Supercarrier" && group != "Titan" {
 		return ""
 	}
 	sys, err := app.queries.GetSDESystem(ctx, systemID)
-	if err != nil || (sys.Security <= 0 && !reactionplan.IsWormholeSystem(systemID)) {
+	const pochven = 10000070
+	if err != nil || (sys.Security <= 0 && !reactionplan.IsWormholeSystem(systemID) && sys.RegionID != pochven) {
 		return ""
 	}
 	return name + " cannot be built in " + systemName + ". Supercarriers and titans need a Sotiyo with a supercapital shipyard, in null-sec space your alliance holds. Pick that system under Plan settings."
@@ -1399,7 +1402,6 @@ func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs)
 	if indexKnown {
 		p.IndexPct = index * 100
 	}
-	buildplan.Walk(res.Root, func(n *buildplan.Node) { p.UsesStock = p.UsesStock || n.Have > 0 })
 	p.PricesNote = pricesNote
 	p.Slots, p.SlotsNote = slots, slotsNote
 	p.RxSlots, p.RxSlotsNote = rxSlots, rxSlotsNote

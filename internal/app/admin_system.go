@@ -193,7 +193,7 @@ func adminTimeTicks(left, mid, right time.Time, hourly bool) [3]string {
 	var out [3]string
 	for i, t := range ts {
 		if hourly || i == 0 || t.YearDay() != ts[i-1].YearDay() || t.Year() != ts[i-1].Year() {
-			out[i] = humanize.Moment(t)
+			out[i] = t.Format("Jan 2 15:04")
 		} else {
 			out[i] = t.Format("15:04")
 		}

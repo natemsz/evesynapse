@@ -1483,7 +1483,7 @@ it. Find the job here and use its part as it is.
 | What a page is about: a pilot, a place, an item | `.l-subject` in an `.l-panel` | the picture, name, tags and ways onward sit in the same place every time |
 | How far a block stands out | flat (`.l-panel`), or raised in three steps: `.l-lift` (lit from above, with a shadow), `.l-glow` (and a light inside the top right corner), `.l-focus` (and a bright line along the top). Stats and split cards are raised without a class. `--edge-light` is the color, for a state | each step is the one before it and one thing more, so the steps are read without being learned |
 | The one block a page opens with | `.l-focus` on it: the subject, the filter bar, the split card or the row of tiles | it says "start here", so a page has one, and a pop-up has its own |
-| Light inside a block | `.l-focus`, figures with a state, and pop-ups | light picks out the few blocks that matter; every other block is flat or only raised, because light on all of them picks out none |
+| Light inside a block | `.l-focus`, `.l-glow`, figures with a state, Home's glance tiles, pop-ups, and a linked figure under the pointer | light picks out the few blocks that matter; every other block is flat or only raised, because light on all of them picks out none |
 | The block under the pointer | the same light, brighter, with its fade kept: in the state's color, or the theme's where there is no state. A card that is flat at rest catches it along its top and right | the fade is what makes it light; one color all the way around is only a box |
 | A line inside a block: under a heading, between rows | `--hairline`, a neutral gray | the theme's color is for a pick or an action, and a divider is neither |
 | A gain, a loss, a warning | `--good`, `--bad`, `--warn` | one color for each meaning, and the color vision modes re-color all three in one place |
@@ -1742,6 +1742,8 @@ it. These are the rules that go with them:
   `.l-focus` goes on one block, at the top: the subject, the filter bar,
   the split card or the row of tiles. A block with a state sets
   `--edge-light` and keeps its step.
+  The frame is drawn on the block's `::after`, so a raised block cannot
+  use its own for anything else.
 - **The subject** (`.l-subject`) is what the page is about: `.l-pic` for
   the picture, `.l-subject-id` for the name, the tags and the ways onward.
   It comes first, in an `.l-panel`, and the page's figures follow it.

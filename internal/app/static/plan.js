@@ -199,7 +199,7 @@ function renderHeader(t) {
   var landedSub = "materials";
   if (t.feesKnown && t.fees > 0) landedSub = "materials + fees";
   else if (!t.feesKnown) landedSub = "materials (fees unknown)";
-  if (P.usesStock) landedSub += " · what you own is free";
+  if (t.usesStock) landedSub += " · what you own is free";
   setText("plan-landed", t.complete ? iskC(t.landed) : "partial");
   setText("plan-landed-sub", t.complete ? landedSub : landedSub + " · some prices missing");
   setText("plan-value", t.known ? iskC(t.value) : "—");

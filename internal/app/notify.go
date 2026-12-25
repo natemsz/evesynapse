@@ -17,7 +17,6 @@ import (
 
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
-	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/markethistory"
 	"github.com/jackc/pgx/v5"
@@ -320,7 +319,7 @@ func (app *Application) notifyCalendarEvents(c *notifyCollector, b *charSnaps, n
 		c.add(notifyEvent{
 			Kind: notifyCalendar, CharacterID: id, Source: src,
 			Key:   fmt.Sprintf("calendar|%d|%d", id, ev.EventID),
-			Title: fmt.Sprintf("%s has a new calendar event: %s, %s", b.ch.Name, name, humanize.Moment(at)),
+			Title: fmt.Sprintf("%s has a new calendar event: %s, %s", b.ch.Name, name, at.UTC().Format("Jan 2 15:04")),
 			URL:   fmt.Sprintf("/calendar/?character=%d&view=1", id),
 		})
 	}
@@ -1434,7 +1433,7 @@ func (app *Application) notifyOpEvents(ctx context.Context, c *notifyCollector, 
 		c.add(notifyEvent{
 			Kind: notifyOp, CharacterID: recipient, Source: plannedSource[owner.Key()],
 			Key:   fmt.Sprintf("op|%d", op.ID),
-			Title: fmt.Sprintf("New fleet%s: %s, %s", forOwner(owner), op.Title, humanize.Moment(op.StartsAt)),
+			Title: fmt.Sprintf("New fleet%s: %s, %s", forOwner(owner), op.Title, op.StartsAt.UTC().Format("Jan 2 15:04")),
 			URL:   opURL(op.ID),
 		})
 	}

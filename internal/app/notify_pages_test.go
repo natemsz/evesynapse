@@ -561,7 +561,7 @@ func TestNotifyNewOps(t *testing.T) {
 	if n := f.pass(later); n != 1 {
 		t.Fatalf("announced %d, want the one new op: %q", n, f.titles())
 	}
-	f.wantTitles("a new op", "Structure bash, 2026-10-12 19:00 UTC")
+	f.wantTitles("a new op", "Structure bash, Oct 12 19:00")
 	rows, err := f.q.ListNotifications(f.ctx, db.ListNotificationsParams{UserID: f.userID, Limit: 10})
 	if err != nil {
 		t.Fatal(err)

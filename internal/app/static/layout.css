@@ -716,15 +716,22 @@ a.l-stat:hover { text-decoration: none; }
    the ground under it can be solid or, on Home, glass (--edge-ground).
    Under the pointer the lamp turns up (--edge-lamp): the same light,
    falling the same way, brighter, and in the theme's color where the
-   block has none. */
+   block has none. A linked figure in a split card has no frame to
+   light, so its ground changes instead. The frame is the block's
+   ::after: a raised block has none left for anything else. */
 @property --edge-hue { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @property --edge-lamp { syntax: "<number>"; inherits: true; initial-value: 1; }
 @property --edge-glow { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
-:is(.l-stat, .l-split, .l-lift, .l-glow, .l-focus, .glance-tile, .l-tiles--cards > .l-panel):where(:not(.l-tiles, .l-split > *, .w-card .l-stat)) {
-  --edge-hue: var(--edge-light, var(--light));
+/* What the first step starts from. It has no weight, so the two steps
+   after it always win. */
+:where(.l-stat, .l-split, .l-lift, .l-glow, .l-focus, .glance-tile, .l-tiles--cards > .l-panel) {
   --edge-glow: 0%;
   --edge-rim: 1px solid transparent;
   --edge-shine: inset 0 2px 0 rgba(255, 255, 255, 0.07);
+  position: relative;
+}
+:is(.l-stat, .l-split, .l-lift, .l-glow, .l-focus, .glance-tile, .l-tiles--cards > .l-panel):where(:not(.l-tiles, .l-split > *, .w-card .l-stat)) {
+  --edge-hue: var(--edge-light, var(--light));
   border: 0;
   background: radial-gradient(115% 95% at 88% 0%, color-mix(in srgb, var(--edge-hue) calc(var(--edge-glow) * (0.6 + 0.4 * var(--edge-lamp))), transparent), transparent 68%), linear-gradient(rgba(255, 255, 255, 0.03), transparent 40%, rgba(0, 0, 0, 0.2)), var(--edge-ground, var(--surface-inset));
   box-shadow: var(--edge-shine), var(--lift);
@@ -739,7 +746,6 @@ a.l-stat:hover { text-decoration: none; }
     mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0) border-box;
   }
 }
-:where(.l-stat, .l-split, .l-lift, .l-glow, .l-focus, .glance-tile, .l-tiles--cards > .l-panel) { position: relative; }
 :is(.l-glow, .l-focus, .glance-tile, .l-tiles:is(.l-glow, .l-focus) > *) { --edge-glow: 22%; }
 :is(.l-focus, .glance-tile, .l-tiles.l-focus > *) {
   --edge-rim: 2px solid color-mix(in srgb, var(--edge-light, var(--accent)) 88%, white);

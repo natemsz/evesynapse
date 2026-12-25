@@ -18,10 +18,10 @@
   <div class="l-filter-row" role="{{if .Any}}radiogroup{{else}}group{{end}}" aria-labelledby="filter-row-{{.Key}}">
     <span class="field-label" id="filter-row-{{.Key}}">{{.Title}}</span>
     <div class="l-filter-choices">
-      {{if .Any}}<label class="chip"><input type="radio" name="{{.Key}}" value=""{{if not .Picked}} checked{{end}}>{{.Any}}</label>{{end}}
+      {{if .Any}}<label class="chip l-filter-any"><input type="radio" name="{{.Key}}" value=""{{if not .Picked}} checked{{end}}>{{.Any}}</label>{{end}}
       {{range .Choices}}<label class="chip"><input type="{{$type}}" name="{{$row.Name .}}" value="{{.Value}}"{{if .On}} checked{{end}}>{{.Label}}{{if .Tally}} <small>{{.Count}}</small>{{end}}</label>
       {{end}}
-      {{if .More}}<details class="l-filter-more"><summary class="chip">{{len .More}} more</summary>
+      {{if .More}}<details class="l-filter-more"><summary class="chip"><span>{{len .More}} more</span><span>Fewer</span></summary>
         {{range .More}}<label class="chip"><input type="{{$type}}" name="{{$row.Name .}}" value="{{.Value}}"{{if .On}} checked{{end}}>{{.Label}}{{if .Tally}} <small>{{.Count}}</small>{{end}}</label>
         {{end}}
       </details>{{end}}

@@ -7,10 +7,6 @@
 
 <div class="l-page lo">
 {{if .Fittings}}
-<div class="l-head">
-  <p class="l-head-sum"><b>{{.Fittings.CountAll}}</b> loadout{{if ne .Fittings.CountAll 1}}s{{end}}: fits saved in EveSynapse{{if .Fittings.CharacterName}} and <b>{{.Fittings.CharacterName}}</b>'s in-game fittings{{end}}.</p>
-  <div class="l-head-act"><a class="btn" href="/fittings/">New fit</a></div>
-</div>
 {{if .Fittings.Browser.Bare}}
 <div class="l-panel lo-empty">{{if .Fittings.Warming}}<p>Still syncing.{{if .IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</p>{{else}}<p class="prose">No loadouts yet. Save a fit in the <a href="/fittings/">fitting tool</a>, or link a character to see its EVE fittings here.</p>{{end}}</div>
 {{else}}

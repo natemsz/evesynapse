@@ -785,14 +785,20 @@ a hull's Fits tab. Don't write a fit card by hand.
 
 - `{{template "fitcards" .Cards}}` draws a list of `module.FitCard`, and
   `"fitcard"` draws one. Fill in what the page knows; the card leaves
-  out what is blank. Its one button opens the fit, and every other link
-  stays quiet.
+  out what is blank. The card takes its color from its ship: the same
+  picture, blurred, behind the framed one. Keep that wash faint enough
+  for the small text over a pale hull such as the Astero.
+  A press on the card goes where its name goes. What
+  else can be done with the fit is one quiet line at its foot, and
+  "Open in fitting tool" is there only when the name leads elsewhere.
 - `module.ListFitContents` fills in what each fit holds, for the
-  "Modules and cargo" preview and "Copy fit text". Call it once, on the
+  "Modules" preview and "Copy". Call it once, on the
   cards the page shows. `module.NameFitHulls` names the hull classes and
   sets each card's `Kind`, `FitKindShip` or `FitKindStructure`.
-- `{{template "fitbrowser" .Browser}}` draws the search, the filters, the
-  sort chips, the cards and the pager from a `*module.FitBrowserView`.
+- `{{template "fitbrowser" .Browser}}` draws the search and the filters in
+  a column, and beside them the count, the sort list, the cards and the
+  pager, from a `*module.FitBrowserView`. `Where` follows the count
+  ("263 fits saved in …") and `NewURL` adds the "New fit" button.
 - `module.FitBrowser` says where the page lives and what it filters and
   sorts by. `Run(cards)` does the work for a list held in memory. A page
   that filters in SQL takes `View()` and fills in the rest, as the public
@@ -801,9 +807,8 @@ a hull's Fits tab. Don't write a fit card by hand.
   and the values a fit has. Its row, counts, active chip and links follow.
   `module.FilterFitKind` is the ships or structures filter: it shows
   itself once a list holds both.
-- `Side: true` on the view puts the filters in a column beside the fits,
-  for a page with too many of them to go over the cards. Rows in `Rows`
-  are chips and rows in `Selects` are pick lists.
+- Rows in `Rows` show every value with its count: use them for what the
+  fits have, such as hull classes. Rows in `Selects` are pick lists.
 - `AddTo(doctrine, roles)` swaps each card's button for the form that
   copies the fit into a doctrine.
 
@@ -1367,7 +1372,7 @@ A block that already carries `popover` is a popover on a wide page and a
 sheet on a phone, opened by one button: give the button both
 `popovertarget="<id>"` and `data-sheet-open="<id>"`, and leave out
 `hidden`. Without JavaScript the browser opens the popover at every
-width. A fit card's "Modules and cargo" is the worked example.
+width. A fit card's "Modules" is the worked example.
 
 ### Phone and touch styles
 
@@ -2024,13 +2029,13 @@ With less room: it wraps with the text around it.
 - `.l-filterbar-pickers`: holds the main choices, which stay on the page
 - `.l-filterbar-inline-only`: on a control: it is left out on a phone, because the sheet has it
 - `.l-filterbar-actions`: holds buttons at the bar's far end
-- `data-auto-submit`: on the form: a change applies at once, except in the sheet, which waits for its button
+- `data-auto-submit`: on the form: a change applies at once, except in the sheet, which waits for its button. A select outside the form joins it with form="its id"
 
-**Filter rows** (`/dev/kit/filter-rows`). Things to narrow a list by, one to a row, with every value in sight as a chip and how many it would leave. They go in a Filters form.
+**Filter rows** (`/dev/kit/filter-rows`). Things to narrow a list by, one to a row, with every value in sight as a chip and how many it would leave. They go in a Filters form. In a form with .l-filterbar--side the values are a plain list down the column, their counts at its right edge.
 With less room: each row's name goes over its chips. On a phone the rows are in the Filters sheet.
 
 - `{{template "filter-rows" .}}`: draws a list of module.FilterRow as chips
-- `{{template "filter-selects" .}}`: draws the same list as pick lists, for a narrow column
+- `{{template "filter-selects" .}}`: draws the same list as pick lists, for values that need no count
 - `Any`: on a row: the choice that takes the filter off. Without it each choice is its own yes or no
 - `Fold(12)`: on a row: values past the first 12 go behind a more button
 

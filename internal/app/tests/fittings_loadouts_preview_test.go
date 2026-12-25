@@ -1,6 +1,6 @@
 package tests
 
-// A fit card's "Modules and cargo" preview: a button and the popover it
+// A fit card's "Modules" preview: a button and the popover it
 // opens, holding the fit's items by slot and its text. The browser runs
 // it, so it works without JavaScript.
 
@@ -45,7 +45,7 @@ func TestSavedFittingsPreviewPopoverMarkup(t *testing.T) {
 		t.Fatalf("saved-fits status = %d", code)
 	}
 	apptest.MustContain(t, "/fittings/saved/", body,
-		`popovertarget="fit-peek-eve-42" data-sheet-open="fit-peek-eve-42">Modules and cargo</button>`,
+		`popovertarget="fit-peek-eve-42" data-sheet-open="fit-peek-eve-42" title="Modules and cargo">Modules</button>`,
 		`id="fit-peek-eve-42" popover role="dialog" aria-label="Modules and cargo of Alpha Rifter"`,
 		`data-copy-from="fit-text-eve-42"`, `<pre id="fit-text-eve-42">[Rifter, Alpha Rifter]`,
 		"Medium slots", "Medium Shield Extender I",

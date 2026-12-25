@@ -132,7 +132,11 @@ func (app *tool) handleFittingsSaved(w http.ResponseWriter, r *http.Request) {
 	browser := savedFitBrowser(r.URL.Query(), view.CharacterID)
 	app.nameFitCards(ctx, cards, browser.Q != "" || browser.Include != "" || browser.Exclude != "", inGame)
 	view.Browser = browser.Run(cards)
-	view.Browser.Placeholder = "Fit, ship, module or tag…"
+	view.Browser.Placeholder, view.Browser.NewURL = "Fit, ship, module or tag…", "/fittings/"
+	view.Browser.Where = "saved in EveSynapse"
+	if view.CharacterName != "" {
+		view.Browser.Where += " and in " + view.CharacterName + "'s EVE account"
+	}
 	view.Browser.NoMatch = savedNoMatch(browser.Value("source"), view)
 	app.readInGame(ctx, view.Browser.Cards, inGame)
 	module.ListFitContents(ctx, app.deps.FitBuilder(), view.Browser.Cards)

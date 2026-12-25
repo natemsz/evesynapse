@@ -1175,7 +1175,6 @@ tbody tr[data-row-sel] { cursor: pointer; }
    goes over its chips. */
 .l-filter-rows { flex: 1 1 100%; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-3); min-width: 0; }
 .l-filter-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; min-width: 0; }
-.l-filterbar--side .l-filter-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
 .l-filter-choices { display: flex; flex-wrap: wrap; gap: 0.35rem; min-width: 0; }
 .l-filter-choices .chip { position: relative; display: inline-flex; align-items: center; gap: 0.35rem; width: auto; margin: 0; cursor: pointer; }
 .l-filter-choices .chip small { color: var(--muted); }
@@ -1189,9 +1188,31 @@ tbody tr[data-row-sel] { cursor: pointer; }
 .l-filter-more > summary::-webkit-details-marker { display: none; }
 .l-filter-more::details-content { display: contents; }
 .l-filter-more:not([open])::details-content { display: none; }
+.l-filter-more > summary > span:nth-child(2), .l-filter-more[open] > summary > span:first-child { display: none; }
+.l-filter-more[open] > summary > span:nth-child(2) { display: inline; }
 .l-filter-checks { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); min-width: 0; }
 .l-filter-checks > label { display: inline-flex; align-items: center; gap: var(--space-2); }
 .l-filter-checks input { width: auto; margin: 0; accent-color: var(--accent); }
+/* In a sidebar's column the values are a plain list: each on its own
+   line with its count at the right edge, and only a value in force is
+   marked. "Any" stands on the name's line. The sheet keeps the chips. */
+.l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-rows { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0; }
+.l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-choices { display: contents; }
+.l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-choices .chip {
+  grid-column: 1 / -1; justify-content: space-between; gap: var(--space-3);
+  min-height: 1.75rem; margin-inline: calc(-1 * var(--space-2)); padding: 0 var(--space-2);
+  border: 0; border-radius: var(--r-sm); background: none; color: var(--text);
+  font-family: var(--font-body); font-size: var(--fs-sm); font-weight: 400; letter-spacing: 0; text-transform: none;
+}
+.l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-choices .chip small { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-choices .chip:hover { background: var(--row-hover); color: var(--text-bright); }
+.l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-choices .chip:has(> input:checked) { background: var(--sel-bg); color: var(--text-bright); box-shadow: inset 2px 0 0 var(--accent); }
+.l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-choices .l-filter-any { grid-column: 2; color: var(--gold); }
+.l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-choices .l-filter-any:has(> input:checked) { background: none; box-shadow: none; color: var(--muted); }
+/* The button that shows the rest goes under them. */
+.l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-more > summary { order: 1; color: var(--muted); }
+@media (pointer: coarse) { .l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-choices .chip { min-height: var(--tap); } }
 @container page (max-width: 45rem) {
   .l-filter-rows { grid-template-columns: minmax(0, 1fr); }
   .l-filter-row { gap: var(--space-1); }

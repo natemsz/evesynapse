@@ -181,8 +181,8 @@
 }
 .tr-sig-Supported { color: var(--good); }
 .tr-sig-Stretched { color: var(--warn); }
-.tr-sig-Discount { color: var(--v-info, #8ac8ff); }
-.tr-sig-Pullback { color: var(--v-info, #8ac8ff); }
+.tr-sig-Discount { color: var(--info-ink); }
+.tr-sig-Pullback { color: var(--info-ink); }
 .tr-sig-Rebound { color: var(--warn); }
 .tr-sig-Falling { color: var(--bad); }
 .tr-sig-Range { color: var(--muted-2); }
@@ -422,15 +422,7 @@
 
 .mt-chart { margin: 0.5rem 0 0.25rem; }
 .mt-chart svg { display: block; width: 100%; height: 160px; }
-.mt-line-sell, .mt-line-buy { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.mt-line-sell { stroke: var(--accent); }
-.mt-line-buy { stroke: var(--gold); }
-.mt-swatch-sell { background: var(--accent); }
-.mt-swatch-buy { background: var(--gold); }
-/* The estimated value's daily close (schema 215): the engine's line,
-   the same bright dash on every chart that draws it. */
-.mt-line-value { fill: none; stroke: var(--text-bright); stroke-width: 1.5; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
-.mt-swatch-value { height: 2px; background: repeating-linear-gradient(90deg, var(--text-bright) 0 5px, transparent 5px 8px); }
+.mt-line-sell, .mt-line-buy, .mt-line-value { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .mt-zero { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; opacity: 0.6; }
 .mt-chart-dates { display: flex; justify-content: space-between; color: var(--muted); }
 
@@ -669,30 +661,11 @@ td.mt-reqs { max-width: 12rem; }
 .pf-basis-form label { display: flex; flex-direction: column; font-size: var(--fs-xs); }
 .pf-basis-form input { width: 9rem; max-width: 100%; }
 .pf-prefs-form { flex-direction: column; align-items: flex-start; }
-/* Visualization slice 1: the item chart's range pills and
-   settings gear, the extra chart layers, and the settings
-   modal's switches. Layer colors match the approved mockup. */
+/* The item chart's range pills and settings gear, and the settings
+   modal's switches. */
 .viz-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin: 0.2rem 0 0.1rem; }
 .viz-gear { display: inline-grid; place-items: center; width: var(--control-h); height: var(--control-h); flex: none; border-radius: var(--r-sm); border: 1px solid var(--box-edge); background: transparent; color: var(--muted); cursor: pointer; }
 .viz-gear:hover, .viz-gear:focus-visible { color: var(--accent); border-color: var(--accent); }
-.legend-ma30 { height: 2px; background: #8a93a6; }
-.legend-channel { background: color-mix(in srgb, var(--gold) 25%, transparent); }
-.pchart .chart-wick { stroke: rgba(230, 236, 245, 0.28); stroke-width: 1; }
-.pchart .chart-channel { fill: var(--gold); fill-opacity: 0.07; stroke: color-mix(in srgb, var(--gold) 35%, transparent); stroke-width: 1; }
-.pchart .chart-ma30 { fill: none; stroke: #8a93a6; stroke-width: 1.3; stroke-dasharray: 5 4; }
-.pchart .chart-area { fill: url(#chart-area-grad); }
-.chart-area-stop-top { stop-color: var(--gold); stop-opacity: 0.28; }
-.chart-area-stop-bottom { stop-color: var(--gold); stop-opacity: 0; }
-.pchart .chart-ma7 { fill: none; stroke: var(--v-ma7, #f472b6); stroke-width: 1.6; }
-.legend-ma7 { height: 2px; background: var(--v-ma7, #f472b6); }
-/* The estimated value's daily close (our engine), beside ESI's average:
-   the same bright dash as on the order book history chart. */
-.pchart .chart-value { fill: none; stroke: var(--text-bright); stroke-width: 1.5; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
-.legend-value { height: 2px; background: repeating-linear-gradient(90deg, var(--text-bright) 0 5px, transparent 5px 8px); }
-.pchart .chart-orders { fill: none; stroke: var(--v-orders, #7ac7ff); stroke-width: 1.2; }
-.pchart .orders-axis { fill: var(--v-orders, #7ac7ff); }
-.legend-orders { height: 2px; background: var(--v-orders, #7ac7ff); }
-.legend-wick { background: linear-gradient(rgba(230, 236, 245, 0.8), rgba(230, 236, 245, 0.8)) center / 1.5px 100% no-repeat, linear-gradient(rgba(230, 236, 245, 0.8), rgba(230, 236, 245, 0.8)) center / 55% 1.5px no-repeat; }
 .viz-strip-key { margin-top: 0.35rem; }
 .viz-modal { max-width: 30rem; }
 .viz-toggle { display: flex; align-items: center; gap: 0.6rem; padding: 0.42rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
@@ -702,7 +675,7 @@ td.mt-reqs { max-width: 12rem; }
 .vt-switch { position: relative; width: 38px; height: 20px; flex: none; }
 .vt-switch input { opacity: 0; width: 100%; height: 100%; position: absolute; margin: 0; cursor: pointer; }
 .vt-track { position: absolute; inset: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.14); transition: background 0.15s; pointer-events: none; }
-.vt-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #cfd6e4; transition: left 0.15s, background 0.15s; }
+.vt-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-bright); transition: left 0.15s, background 0.15s; }
 .vt-switch input:checked + .vt-track { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .vt-switch input:checked + .vt-track::after { left: 20px; background: var(--gold); }
 .vt-switch input:focus-visible + .vt-track { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -892,66 +865,49 @@ a:hover .pf-hero-gap, a:focus .pf-hero-gap { fill: color-mix(in srgb, var(--unve
 }
 .pf-pos-table tr:target td { background: var(--row-hover); }
 
-/* Chart series colors (audit 2026-12-04): every series its own hue and
-   line style in every scheme, so no line reads as another. The price
-   line keeps the scheme's own color (bg.css); the 7-day moving average
-   is solid, the 30-day dashed, orders per day dotted, each in a hue
-   chosen away from the scheme's. The estimated value (Mark) is a bold
-   solid bright line on both history charts. The order book history's
-   best sell and best buy take a warm and a cool hue. Colour-vision
-   modes keep their own --v-* figures (bg.css), which win. */
-:root { --ser-ma7: #f472b6; --ser-ma30: #60a5fa; --ser-orders: #a3e635; }
-html[data-scheme="jove"] { --ser-ma7: #fbbf24; --ser-ma30: #22d3ee; --ser-orders: #a3e635; }
-html[data-scheme="caldari"] { --ser-ma7: #f59e0b; --ser-ma30: #f472b6; --ser-orders: #a3e635; }
-html[data-scheme="gallente"] { --ser-ma7: #f59e0b; --ser-ma30: #c084fc; --ser-orders: #f472b6; }
-html[data-scheme="amarr"] { --ser-ma7: #38bdf8; --ser-ma30: #f472b6; --ser-orders: #a3e635; }
-html[data-scheme="triglavian"] { --ser-ma7: #fbbf24; --ser-ma30: #38bdf8; --ser-orders: #a3e635; }
-html[data-scheme="soe"] { --ser-ma7: #fbbf24; --ser-ma30: #60a5fa; --ser-orders: #a3e635; }
-.pchart .chart-ma7 { stroke: var(--v-ma7, var(--ser-ma7)); stroke-width: 1.6; stroke-dasharray: none; }
-.legend-ma7 { background: var(--v-ma7, var(--ser-ma7)); }
-.pchart .chart-ma30 { stroke: var(--ser-ma30); stroke-width: 1.4; stroke-dasharray: 6 4; }
+/* Chart series: every one its own hue and line style in every scheme,
+   so no line reads as another. The 7-day average is solid, the 30-day
+   dashed, orders a day dotted, the estimated value a bold bright line.
+   The tokens are in layout.css, a scheme's or a color-vision mode's
+   own in bg.css. */
+.pchart :is(.chart-ma7, .chart-ma30, .chart-orders, .chart-value) { fill: none; }
+.pchart .chart-line { stroke-width: 2.2; }
+.pchart .chart-area { fill: url(#chart-area-grad); }
+.chart-area-stop-top { stop-color: var(--ser-line); stop-opacity: 0.28; }
+.chart-area-stop-bottom { stop-color: var(--ser-line); stop-opacity: 0; }
+.pchart .chart-ma7 { stroke: var(--ser-ma7); stroke-width: 2; }
+.legend-ma7 { height: 2px; background: var(--ser-ma7); }
+.pchart .chart-ma30 { stroke: var(--ser-ma30); stroke-width: 1.8; stroke-dasharray: 6 4; }
 .legend-ma30 { height: 2px; background: repeating-linear-gradient(90deg, var(--ser-ma30) 0 6px, transparent 6px 10px); }
-.pchart .chart-orders { stroke: var(--v-orders, var(--ser-orders)); stroke-dasharray: 1.5 3; stroke-linecap: round; }
-.pchart .orders-axis { fill: var(--v-orders, var(--ser-orders)); }
-.legend-orders { background: repeating-linear-gradient(90deg, var(--v-orders, var(--ser-orders)) 0 2px, transparent 2px 5px); }
-.pchart .chart-value, .mt-line-value { stroke: var(--text-bright); stroke-width: 2.6; stroke-dasharray: none; stroke-linecap: round; stroke-linejoin: round; }
+.pchart .chart-orders { stroke: var(--ser-orders); stroke-width: 1.6; stroke-dasharray: 1.5 3; stroke-linecap: round; }
+.legend-orders { height: 2px; background: repeating-linear-gradient(90deg, var(--ser-orders) 0 2px, transparent 2px 5px); }
+.pchart .chart-value, .mt-line-value { stroke: var(--text-bright); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pchart .chart-value { vector-effect: non-scaling-stroke; }
 .legend-value, .mt-swatch-value { height: 3px; background: var(--text-bright); }
+.pchart .chart-channel { fill: var(--gold); fill-opacity: 0.1; stroke: color-mix(in srgb, var(--gold) 55%, transparent); }
+.legend-channel { background: color-mix(in srgb, var(--gold) 25%, transparent); }
+.pchart .chart-wick { stroke: color-mix(in srgb, var(--text) 55%, transparent); }
+.legend-wick { background: linear-gradient(rgba(230, 236, 245, 0.8), rgba(230, 236, 245, 0.8)) center / 1.5px 100% no-repeat, linear-gradient(rgba(230, 236, 245, 0.8), rgba(230, 236, 245, 0.8)) center / 55% 1.5px no-repeat; }
 .mt-line-sell { stroke: var(--bad); }
 .mt-line-buy { stroke: var(--good); }
+.pchart :is(.mt-line-sell, .mt-line-buy) { stroke-width: 2; }
 .mt-swatch-sell, .ctip .pf-sw.mt-swatch-sell, .ctip .ctip-sw.mt-swatch-sell { background: var(--bad); }
 .mt-swatch-buy, .ctip .ctip-sw.mt-swatch-buy { background: var(--good); }
 .mt-dot-sell { fill: var(--bad); }
 .mt-dot-buy { fill: var(--good); }
 
-/* Chart contrast (2026-12-05): marks at 3:1 or better on the panel
-   and text at 4.5:1 or better (WCAG 1.4.11 / 1.4.3). Axis figures and
-   legends read in the body text color, gridlines stay faint but
-   visible, series lines are thicker, and the units bars mix the
-   scheme's core into its dark end so they show on every scheme. */
+/* Text at 4.5:1 or better on the panel, marks at 3:1 (WCAG 1.4.3,
+   1.4.11). */
 .pchart .chart-legend, .chart-legend.viz-strip-key { color: var(--text); font-size: var(--fs-xs); }
 .pchart .legend-note, .chart-legend.viz-strip-key .legend-note { color: var(--muted-2); }
 .pchart text { font-size: calc(var(--fs-xs) * var(--chart-text-scale, 1)); }
-.pchart .chart-axis-label { fill: var(--text); }
-.pchart .chart-date-tick { fill: var(--muted-2); }
-.pchart .volume-axis { fill: var(--text); }
-.pchart .chart-gridline { stroke: color-mix(in srgb, var(--text) 14%, transparent); }
-.pchart .volume-gridline { stroke: color-mix(in srgb, var(--text) 10%, transparent); }
-.pchart .chart-wick { stroke: color-mix(in srgb, var(--text) 55%, transparent); }
-.pchart .chart-channel { fill-opacity: 0.1; stroke: color-mix(in srgb, var(--gold) 55%, transparent); }
-.pchart .chart-line { stroke-width: 2.2; }
-.pchart .chart-ma7 { stroke-width: 2; }
-.pchart .chart-ma30 { stroke-width: 1.8; }
-.pchart .chart-orders { stroke-width: 1.6; }
-.pchart .mt-line-sell, .pchart .mt-line-buy { stroke-width: 2; }
-.pchart .chart-volbar { fill-opacity: 0.8; }
-html[data-scheme] .pchart .chart-volbar, html[data-scheme] .legend-volume { fill: color-mix(in srgb, var(--sch-core) 45%, var(--sch-end)); background: color-mix(in srgb, var(--sch-core) 45%, var(--sch-end)); }
 .chart-crosshair { opacity: 0.7; }
 .pchart .ctip { border-color: color-mix(in srgb, var(--text) 24%, transparent); }
 /* Hover card swatches: every row's series color as a solid square,
    dashed and dotted legend keys included. */
 .ctip .ctip-sw:is(.legend-price, .legend-value, .legend-ma7, .legend-ma30, .legend-orders, .legend-volume, .legend-wick) { height: 0.6rem; }
 .ctip .ctip-sw.legend-ma30 { background: var(--ser-ma30); }
-.ctip .ctip-sw.legend-orders { background: var(--v-orders, var(--ser-orders)); }
+.ctip .ctip-sw.legend-orders { background: var(--ser-orders); }
 
 /* The market browser's opening list (nothing picked yet): the region's
    most traded items, an icon beside each name. */

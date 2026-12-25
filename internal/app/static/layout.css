@@ -76,12 +76,47 @@
   --neutral: #7d8ca3;
   --unknown: #57493a;
   /* The game's damage types. */
-  --res-em: var(--v-res-em, #6fb6ff);
-  --res-th: var(--v-res-th, #ff7a5c);
+  --res-em: #6fb6ff;
+  --res-th: #ff7a5c;
   --res-kin: #c9c2b8;
-  --res-exp: var(--v-res-exp, #ffc266);
+  --res-exp: #ffc266;
   /* Drawn icons: the search lens, the menu's and the market tree's. */
   --glyph: #ffb84d;
+  /* the same four as bar fills */
+  --res-em-bar: #2f7fd6;
+  --res-th-bar: #c62f10;
+  --res-kin-bar: #8a847c;
+  --res-exp-bar: #d98a1a;
+  /* a note that is neither good nor bad, and its text */
+  --info: #38bdf8;
+  --info-ink: #9adcff;
+  /* security status, from -1.0 to 1.0 */
+  --sec-0: #c0508a;
+  --sec-1: #b33a3a;
+  --sec-2: #d0262c;
+  --sec-3: #ce440f;
+  --sec-4: #dc6d07;
+  --sec-5: #f3fd82;
+  --sec-6: #71e554;
+  --sec-7: #60dba3;
+  --sec-8: #4ecef8;
+  --sec-9: #3a9aeb;
+  --sec-10: #2c74e0;
+  /* a pie's slices, largest first */
+  --pie-0: #ff6a1a;
+  --pie-1: #ffd27a;
+  --pie-2: #c62f10;
+  --pie-3: #5eb8ff;
+  --pie-4: #3fce7a;
+  --pie-5: #7d6a58;
+  /* chart series: the line, a stacked total, units a day, the moving
+     averages and orders a day */
+  --ser-line: var(--gold);
+  --ser-total: var(--gold);
+  --ser-volume: #d63c14;
+  --ser-ma7: #f472b6;
+  --ser-ma30: #60a5fa;
+  --ser-orders: #a3e635;
   /* What reads as our own server's state, beside ESI's. */
   --ours: #a78bfa;
   /* Depth (FRONTEND.md Tokens, "Depth"): light from above. --lift is
@@ -377,7 +412,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
   margin-top: -2.5rem;
   flex: none;
   opacity: 0;
-  background: linear-gradient(transparent, var(--l-ground, var(--panel)));
+  background: linear-gradient(transparent, var(--panel));
   pointer-events: none;
   animation: l-scroll-more linear both reverse;
   animation-timeline: scroll();

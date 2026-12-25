@@ -399,10 +399,7 @@ body:has(main .suggest:not([hidden])) main {
    (--chart-text-scale, style.css), so the labels draw at one size in
    every box. The container-query steps below are for a page without
    script only: they hold the labels between about 11 and 15px up to an
-   820px box. The gridlines move from near-black to a warm sand so they
-   read against the glass; volume lines stay a step dimmer. */
-.chart-gridline { stroke: rgba(232, 195, 154, 0.25); }
-.volume-gridline { stroke: rgba(232, 195, 154, 0.16); }
+   820px box. */
 .pchart { container-type: inline-size; }
 @container (max-width: 330px) {
   .pchart svg:not([data-text-scaled]) text { font-size: var(--fs-5xl); }
@@ -440,7 +437,7 @@ body:has(main .suggest:not([hidden])) main {
 .kpi { position: relative; }
 .kpi:has(> .kpi-icon) .kpi-k { padding-right: 1.5rem; }
 .kpi-icon { position: absolute; top: 0.55rem; right: 0.6rem; width: 16px; height: 16px; opacity: 0.85; pointer-events: none; }
-.kpi-icon svg { display: block; width: 16px; height: 16px; }
+.kpi-icon svg { display: block; width: 16px; height: 16px; stroke: var(--glyph); }
 
 /* Item browser tree: the published-only switch hides rows with
    the hidden attribute; a table row's own display value would
@@ -605,29 +602,21 @@ html.js .notify-prompt.is-open { opacity: 1; transform: none; }
   .notify-prompt { left: 0.5rem; right: 0.5rem; width: auto; }
 }
 
-/* Colour schemes: the Settings page's Interface tab offers six
-   schemes beside the default Minmatar ember. The choice rides
-   html[data-scheme] with html[data-tier] for its strength, set
-   by boot.js before first paint and by settings.js on a click;
-   nothing is stored server-side. Only the ember roles take the
-   scheme colour: the glass tint, the accent family, highlights,
-   glow, links, the wordmark, the nav glyphs, gradient headings,
-   primary buttons and the section tab's active stripe. The
-   neutrals never move: the nav and top bar glass, the sidebar
-   and footer grounds, and the text colours stay as they are.
-   The tokens hang off the html element because --glass is
-   computed where it is declared: a narrower scope would leave
-   the glass on the default tint. Under a scheme the glass is
-   darker than the default mix and the panel tint is heavily
-   desaturated, a ghost of the hue rather than a coloured wash. */
-html[data-scheme="jove"] { --sch-hi: #f472b6; --sch-core: #8b5cf6; --sch-end: #3730a3; --sch-accent: #8b5cf6; --panel: #1a1620; --panel-head: rgba(18, 16, 23, .55); --row-hover: rgba(139, 92, 246, .09); --text: #f3effa; --text-bright: #faf7ff; --muted: #a59bb8; --muted-2: #b3abc4; --note: #c4a7e7; --sch-ground: #0d0716; --sch-ground-2: #170b2c; --sch-glow-1: rgba(139, 92, 246, .42); --sch-glow-2: rgba(55, 48, 163, .20); --sch-glow-3: rgba(244, 114, 182, .12); --map-glow-1: rgba(139, 92, 246, .11); --map-glow-2: rgba(192, 132, 252, .06); }
-html[data-scheme="caldari"] { --sch-hi: #7dd3fc; --sch-core: #60a5fa; --sch-end: #263242; --sch-accent: #60a5fa; --panel: #11161f; --panel-head: rgba(13, 17, 23, .55); --row-hover: rgba(96, 165, 250, .09); --text: #eaf1f8; --text-bright: #f5f9fe; --muted: #93a6bc; --muted-2: #a3b4c8; --note: #8bb8e8; --sch-ground: #0a0d12; --sch-ground-2: #0f141c; --sch-glow-1: rgba(96, 165, 250, .44); --sch-glow-2: rgba(33, 94, 205, .27); --sch-glow-3: rgba(125, 211, 252, .10); --map-glow-1: rgba(83, 161, 255, .08); --map-glow-2: rgba(124, 212, 255, .05); }
-html[data-scheme="gallente"] { --sch-hi: #4ade80; --sch-core: #2dd4bf; --sch-end: #155e75; --sch-accent: #2dd4bf; --panel: #101917; --panel-head: rgba(11, 16, 15, .55); --row-hover: rgba(45, 212, 191, .09); --text: #e9f5f1; --text-bright: #f4fbf8; --muted: #8ca89f; --muted-2: #9db7af; --note: #7cc4b2; --sch-ground: #04120e; --sch-ground-2: #07231c; --sch-glow-1: rgba(45, 212, 191, .39); --sch-glow-2: rgba(14, 104, 128, .22); --sch-glow-3: rgba(248, 100, 124, .15); --map-glow-1: rgba(7, 184, 165, .08); --map-glow-2: rgba(120, 226, 152, .05); }
-html[data-scheme="amarr"] { --sch-hi: #facc15; --sch-core: #f0b93f; --sch-end: #9a3412; --sch-accent: #f0b93f; --panel: #16120d; --panel-head: rgba(15, 12, 9, .55); --row-hover: rgba(240, 185, 63, .09); --text: #faf3e4; --text-bright: #fff9ed; --muted: #b5a17e; --muted-2: #c2b090; --note: #d4af6a; --sch-ground: #120c03; --sch-ground-2: #241a06; --sch-glow-1: rgba(240, 185, 63, .43); --sch-glow-2: rgba(152, 102, 20, .20); --sch-glow-3: rgba(147, 165, 245, .12); --map-glow-1: rgba(240, 185, 63, .09); --map-glow-2: rgba(250, 204, 21, .05); }
-html[data-scheme="triglavian"] { --sch-hi: #d41236; --sch-core: #ac160a; --sch-end: #570a04; --sch-accent: #d41236; --panel: #191112; --panel-head: rgba(17, 12, 12, .55); --row-hover: rgba(212, 18, 54, .09); --text: #f7ecee; --text-bright: #fff5f6; --muted: #b3989c; --muted-2: #bfa6aa; --note: #d18d96; --sch-ground: #120405; --sch-ground-2: #260709; --sch-glow-1: rgba(172, 22, 10, .42); --sch-glow-2: rgba(128, 18, 10, .24); --sch-glow-3: rgba(212, 18, 54, .12); --map-glow-1: rgba(212, 18, 54, .10); --map-glow-2: rgba(172, 22, 10, .06); }
-html[data-scheme="edencom"] { --sch-hi: #eab308; --sch-core: #e9cf8f; --sch-end: #334155; --sch-accent: #e9cf8f; --panel: #191b1e; --panel-head: rgba(16, 18, 20, .55); --row-hover: rgba(233, 207, 143, .09); --text: #eef1f6; --text-bright: #f8fafd; --muted: #9aa4b4; --muted-2: #aab3c2; --note: #cbb882; --sch-ground: #0b0f14; --sch-ground-2: #18202b; --sch-glow-1: rgba(233, 207, 143, .38); --sch-glow-2: rgba(51, 65, 85, .20); --sch-glow-3: rgba(183, 166, 250, .12); --map-glow-1: rgba(100, 130, 175, .09); --map-glow-2: rgba(233, 207, 143, .06); }
-html[data-scheme="soe"] { --sch-hi: #a1dde0; --sch-core: #e55252; --sch-end: #922020; --sch-accent: #e55252; --panel: #101a20; --panel-head: rgba(9, 15, 19, .55); --row-hover: rgba(229, 82, 82, .09); --text: #eaf3f6; --text-bright: #f4fafc; --muted: #90a8b2; --muted-2: #a0b6bf; --note: #8dc5c9; --sch-ground: #070d11; --sch-ground-2: #0c171d; --sch-glow-1: rgba(229, 82, 82, .42); --sch-glow-2: rgba(146, 32, 32, .24); --sch-glow-3: rgba(161, 221, 224, .12); --map-glow-1: rgba(110, 210, 220, .09); --map-glow-2: rgba(229, 82, 82, .04); }
-html[data-scheme="minmatar"] { --sch-hi: #ffd27a; --sch-core: #ff6a1a; --sch-end: #7a3a12; --sch-accent: #ff6a1a; --panel: #191411; --panel-head: rgba(10, 7, 4, .55); --row-hover: rgba(255, 190, 120, .06); --text: #faf3e6; --text-bright: #fff6e6; --muted: #b39a7d; --muted-2: #b8a58c; --note: #c9a06a; --sch-ground: #0b0806; --sch-ground-2: #17100b; --sch-glow-1: rgba(255, 106, 26, .42); --sch-glow-2: rgba(122, 58, 18, .20); --sch-glow-3: rgba(255, 150, 60, .12); --map-glow-1: rgba(255, 106, 26, .08); --map-glow-2: rgba(255, 150, 60, .05); --glass-edge: color-mix(in srgb, var(--accent) 24%, transparent); --box-edge: rgba(255, 214, 170, .11); --row-alt: rgba(255, 226, 196, .042); }
+/* Color schemes. The pick rides html[data-scheme], its strength
+   html[data-tier]; boot.js sets both before first paint, settings.js on
+   a click. A scheme is a set of tokens: its three hues (--sch-hi, -core,
+   -end), its panel and text tones and its glow. The rule below them
+   hands the hues to the roles pages use (--accent, --gold, --glyph, the
+   chart series), so a page never names a scheme. The tokens hang off
+   html because --glass is computed where it is declared. */
+html[data-scheme="jove"] { --sch-hi: #f472b6; --sch-core: #8b5cf6; --sch-end: #3730a3; --panel: #1a1620; --panel-head: rgba(18, 16, 23, .55); --row-hover: rgba(139, 92, 246, .09); --text: #f3effa; --text-bright: #faf7ff; --muted: #a59bb8; --muted-2: #b3abc4; --note: #c4a7e7; --sch-ground: #0d0716; --sch-ground-2: #170b2c; --sch-glow-1: rgba(139, 92, 246, .42); --sch-glow-2: rgba(55, 48, 163, .20); --sch-glow-3: rgba(244, 114, 182, .12); --map-glow-1: rgba(139, 92, 246, .11); --map-glow-2: rgba(192, 132, 252, .06); }
+html[data-scheme="caldari"] { --sch-hi: #7dd3fc; --sch-core: #60a5fa; --sch-end: #263242; --panel: #11161f; --panel-head: rgba(13, 17, 23, .55); --row-hover: rgba(96, 165, 250, .09); --text: #eaf1f8; --text-bright: #f5f9fe; --muted: #93a6bc; --muted-2: #a3b4c8; --note: #8bb8e8; --sch-ground: #0a0d12; --sch-ground-2: #0f141c; --sch-glow-1: rgba(96, 165, 250, .44); --sch-glow-2: rgba(33, 94, 205, .27); --sch-glow-3: rgba(125, 211, 252, .10); --map-glow-1: rgba(83, 161, 255, .08); --map-glow-2: rgba(124, 212, 255, .05); }
+html[data-scheme="gallente"] { --sch-hi: #4ade80; --sch-core: #2dd4bf; --sch-end: #155e75; --panel: #101917; --panel-head: rgba(11, 16, 15, .55); --row-hover: rgba(45, 212, 191, .09); --text: #e9f5f1; --text-bright: #f4fbf8; --muted: #8ca89f; --muted-2: #9db7af; --note: #7cc4b2; --sch-ground: #04120e; --sch-ground-2: #07231c; --sch-glow-1: rgba(45, 212, 191, .39); --sch-glow-2: rgba(14, 104, 128, .22); --sch-glow-3: rgba(248, 100, 124, .15); --map-glow-1: rgba(7, 184, 165, .08); --map-glow-2: rgba(120, 226, 152, .05); }
+html[data-scheme="amarr"] { --sch-hi: #facc15; --sch-core: #f0b93f; --sch-end: #9a3412; --panel: #16120d; --panel-head: rgba(15, 12, 9, .55); --row-hover: rgba(240, 185, 63, .09); --text: #faf3e4; --text-bright: #fff9ed; --muted: #b5a17e; --muted-2: #c2b090; --note: #d4af6a; --sch-ground: #120c03; --sch-ground-2: #241a06; --sch-glow-1: rgba(240, 185, 63, .43); --sch-glow-2: rgba(152, 102, 20, .20); --sch-glow-3: rgba(147, 165, 245, .12); --map-glow-1: rgba(240, 185, 63, .09); --map-glow-2: rgba(250, 204, 21, .05); }
+html[data-scheme="triglavian"] { --sch-hi: #d41236; --sch-core: #ac160a; --sch-end: #570a04; --panel: #191112; --panel-head: rgba(17, 12, 12, .55); --row-hover: rgba(212, 18, 54, .09); --text: #f7ecee; --text-bright: #fff5f6; --muted: #b3989c; --muted-2: #bfa6aa; --note: #d18d96; --sch-ground: #120405; --sch-ground-2: #260709; --sch-glow-1: rgba(172, 22, 10, .42); --sch-glow-2: rgba(128, 18, 10, .24); --sch-glow-3: rgba(212, 18, 54, .12); --map-glow-1: rgba(212, 18, 54, .10); --map-glow-2: rgba(172, 22, 10, .06); }
+html[data-scheme="edencom"] { --sch-hi: #eab308; --sch-core: #e9cf8f; --sch-end: #334155; --panel: #191b1e; --panel-head: rgba(16, 18, 20, .55); --row-hover: rgba(233, 207, 143, .09); --text: #eef1f6; --text-bright: #f8fafd; --muted: #9aa4b4; --muted-2: #aab3c2; --note: #cbb882; --sch-ground: #0b0f14; --sch-ground-2: #18202b; --sch-glow-1: rgba(233, 207, 143, .38); --sch-glow-2: rgba(51, 65, 85, .20); --sch-glow-3: rgba(183, 166, 250, .12); --map-glow-1: rgba(100, 130, 175, .09); --map-glow-2: rgba(233, 207, 143, .06); }
+html[data-scheme="soe"] { --sch-hi: #a1dde0; --sch-core: #e55252; --sch-end: #922020; --panel: #101a20; --panel-head: rgba(9, 15, 19, .55); --row-hover: rgba(229, 82, 82, .09); --text: #eaf3f6; --text-bright: #f4fafc; --muted: #90a8b2; --muted-2: #a0b6bf; --note: #8dc5c9; --sch-ground: #070d11; --sch-ground-2: #0c171d; --sch-glow-1: rgba(229, 82, 82, .42); --sch-glow-2: rgba(146, 32, 32, .24); --sch-glow-3: rgba(161, 221, 224, .12); --map-glow-1: rgba(110, 210, 220, .09); --map-glow-2: rgba(229, 82, 82, .04); }
+html[data-scheme="minmatar"] { --sch-hi: #ffd27a; --sch-core: #ff6a1a; --sch-end: #7a3a12; --panel: #191411; --panel-head: rgba(10, 7, 4, .55); --row-hover: rgba(255, 190, 120, .06); --text: #faf3e6; --text-bright: #fff6e6; --muted: #b39a7d; --muted-2: #b8a58c; --note: #c9a06a; --sch-ground: #0b0806; --sch-ground-2: #17100b; --sch-glow-1: rgba(255, 106, 26, .42); --sch-glow-2: rgba(122, 58, 18, .20); --sch-glow-3: rgba(255, 150, 60, .12); --map-glow-1: rgba(255, 106, 26, .08); --map-glow-2: rgba(255, 150, 60, .05); --glass-edge: color-mix(in srgb, var(--accent) 24%, transparent); --box-edge: rgba(255, 214, 170, .11); --row-alt: rgba(255, 226, 196, .042); }
 /* Classic Minmatar preserves the original default look: dark rust
    and ember borders over the warm black panel. */
 html[data-scheme="minmatar"] .panel {
@@ -637,7 +626,7 @@ html[data-scheme="minmatar"] .panel {
 html[data-scheme="minmatar"] .panel > h1:first-child {
   border-image: linear-gradient(90deg, #7a3a12, #4a2408 50%, #2a1404) 1;
 }
-html[data-scheme="minmatar-v3"] { --sch-hi: #ff983d; --sch-core: #f26619; --sch-end: #8f2d0c; --sch-accent: #f26619; --sch-ground: #0f0d0c; --sch-ground-2: #191513; --sch-glow-1: rgba(242, 102, 25, .28); --sch-glow-2: rgba(143, 45, 12, .15); --sch-glow-3: rgba(255, 152, 61, .08); --map-glow-1: rgba(242, 102, 25, .06); --map-glow-2: rgba(255, 152, 61, .04); }
+html[data-scheme="minmatar-v3"] { --sch-hi: #ff983d; --sch-core: #f26619; --sch-end: #8f2d0c; --sch-ground: #0f0d0c; --sch-ground-2: #191513; --sch-glow-1: rgba(242, 102, 25, .28); --sch-glow-2: rgba(143, 45, 12, .15); --sch-glow-3: rgba(255, 152, 61, .08); --map-glow-1: rgba(242, 102, 25, .06); --map-glow-2: rgba(255, 152, 61, .04); }
 /* v3 Minmatar balances the dark industrial slate panel with a
    warm ember hairline and a subtle copper gradient ramp along the
    panel edge, keeping borders refined rather than overly bright. */
@@ -654,13 +643,13 @@ html[data-scheme="minmatar-v3"] .panel > h1:first-child {
    recycled stays a desaturated slate, so the four read apart in
    every scheme. The default ember set and the light set live in
    style.css. */
-html[data-scheme="jove"] { --recycled: #7d7794; --good: #2fd39a; --bad: #fb4d6d; --unverified: #f0b13e; }
-html[data-scheme="caldari"] { --recycled: #64748b; --good: #2fbf9a; --bad: #f26d6d; --unverified: #f5b83d; --sch-gold: #bae6fd; }
-html[data-scheme="gallente"] { --recycled: #71857e; --good: #4ade80; --bad: #fb7185; --unverified: #facc15; }
-html[data-scheme="amarr"] { --recycled: #857a6b; --good: #2fbf9a; --bad: #ef5350; --unverified: #fb923c; --sch-gold: #fde68a; }
-html[data-scheme="triglavian"] { --recycled: #8d8284; --good: #2fbf9a; --bad: #ff6a4d; --unverified: #e8a13a; --sch-gold: #f59e0b; --sch-nav-head: #f59e0b; }
+html[data-scheme="jove"] { --recycled: #7d7794; --good: #2fd39a; --bad: #fb4d6d; --unverified: #f0b13e; --ser-ma7: #fbbf24; --ser-ma30: #22d3ee; }
+html[data-scheme="caldari"] { --recycled: #64748b; --good: #2fbf9a; --bad: #f26d6d; --unverified: #f5b83d; --sch-gold: #bae6fd; --ser-ma7: #f59e0b; --ser-ma30: #f472b6; }
+html[data-scheme="gallente"] { --recycled: #71857e; --good: #4ade80; --bad: #fb7185; --unverified: #facc15; --ser-ma7: #f59e0b; --ser-ma30: #c084fc; --ser-orders: #f472b6; }
+html[data-scheme="amarr"] { --recycled: #857a6b; --good: #2fbf9a; --bad: #ef5350; --unverified: #fb923c; --sch-gold: #fde68a; --ser-ma7: #38bdf8; --ser-ma30: #f472b6; }
+html[data-scheme="triglavian"] { --recycled: #8d8284; --good: #2fbf9a; --bad: #ff6a4d; --unverified: #e8a13a; --sch-gold: #f59e0b; --sch-nav-head: #f59e0b; --ser-ma7: #fbbf24; --ser-ma30: #38bdf8; }
 html[data-scheme="edencom"] { --recycled: #64748b; --good: #2fd39a; --bad: #f26d6d; --unverified: #f59e0b; }
-html[data-scheme="soe"] { --recycled: #71828c; --good: #2fd39a; --bad: #ff7a59; --unverified: #f0b93f; --sch-nav-head: #57d7e7; }
+html[data-scheme="soe"] { --recycled: #71828c; --good: #2fd39a; --bad: #ff7a59; --unverified: #f0b93f; --sch-nav-head: #57d7e7; --ser-ma7: #fbbf24; --ser-ma30: #60a5fa; }
 html[data-scheme="minmatar"] { --recycled: #66707e; --good: #2fbf9a; --bad: #e45e55; --unverified: #e8a13a; --sch-gold: #ffd27a; }
 html[data-scheme="minmatar-v3"] { --sch-gold: #ffd27a; }
 html[data-scheme] {
@@ -668,6 +657,10 @@ html[data-scheme] {
   --gold: var(--sch-gold, var(--sch-hi));
   --nav-head: var(--sch-nav-head, var(--sch-hi));
   --glass: color-mix(in srgb, var(--panel) 90%, transparent);
+  --glyph: var(--sch-hi);
+  --ser-line: var(--sch-core);
+  --ser-total: var(--sch-hi);
+  --ser-volume: color-mix(in srgb, var(--sch-core) 45%, var(--sch-end));
 }
 /* The default look is a neutral dark: its lines and washes are white,
    not the accent, so orange marks the action and the selection and
@@ -728,54 +721,10 @@ html[data-scheme="minmatar"][data-tier="full"],
 html[data-scheme="minmatar-v3"][data-tier="full"] {
   --glass: color-mix(in srgb, var(--panel) 78%, transparent);
 }
-/* Borders whose default colour is not the accent itself (a
-   lighter or darker ember) take the scheme colour at the alpha
-   the base rule uses. Base rules whose colour is the accent name
-   var(--accent) and need no line here. */
-html[data-scheme] .cs-dcard { border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
-html[data-scheme] .cs-aline { border-bottom-color: color-mix(in srgb, var(--accent) 5%, transparent); }
-html[data-scheme] .foldbtn { border-color: color-mix(in srgb, var(--accent) 30%, black); }
-/* Hover and selected rows in the lists that float (quick jump,
-   search suggestions, the menus) and the chrome buttons beside
-   them: the base rules bake the ember wash. #2a1a0c is the
-   ember at 8% over the default panel, so the scheme rows mix the
-   same way. */
-html[data-scheme] .quickjump-results li.sel,
-html[data-scheme] .sidebar .branch .menu a.active { background-color: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
-html[data-scheme] .suggest li:not(.sug-kind):not(.sug-empty):hover,
-html[data-scheme] .suggest li.sel { background: color-mix(in srgb, var(--accent) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 18%, transparent); }
-/* Card title links (fit names, ship names) sit one shade
-   lighter than the secondary tone every link now uses;
-   the rule itself lives with the card styles in style.css. */
-/* The page title keeps the scheme's highlight. */
-html[data-scheme] .panel > h1:first-child > .gt {
-  color: var(--sch-hi);
-}
-/* Panel, card and foldable headings are solid text on the panel
-   head, never gradient carriers: the sweep above does not paint
-   them. These selectors outrank both the sweep and the strip
-   rules in style.css, so the heading keeps no background image
-   at any stylesheet order. Plain headings keep the gradient
-   text the sweep re-tints. */
-html[data-scheme] .panel > h2, html[data-scheme] .panel > h3,
-html[data-scheme] .card > h2:first-child, html[data-scheme] .card > h3:first-child,
-html[data-scheme] .foldable > h2:first-child, html[data-scheme] .foldable > h3:first-child {
-  background-image: none;
-}
-/* The killboard's small uppercase labels (the top lists and the
-   kill page's fit groups) are plain muted text by their own
-   rule, which resets the background with a shorthand: the sweep
-   above outranks that reset, so they take the same exclusion. */
-html[data-scheme] .kb-top h2,
-html[data-scheme] .kp-fit h3 {
-  background-image: none;
-}
+/* The nav glyphs and the logo mark run through the three hues. */
 html[data-scheme] #nav-glyph-gradient stop:nth-child(1) { stop-color: var(--sch-hi); }
 html[data-scheme] #nav-glyph-gradient stop:nth-child(2) { stop-color: var(--sch-core); }
 html[data-scheme] #nav-glyph-gradient stop:nth-child(3) { stop-color: var(--sch-end); }
-/* The logo mark's gradients ride the same three hues: the up
-   face runs highlight to core, the down face core to end, and
-   the centre glow is the highlight. */
 html[data-scheme] .es-up stop:nth-child(1) { stop-color: var(--sch-hi); }
 html[data-scheme] .es-up stop:nth-child(2) { stop-color: var(--sch-core); }
 html[data-scheme] .es-dn stop:nth-child(1) { stop-color: var(--sch-core); }
@@ -842,11 +791,6 @@ html[data-scheme="minmatar"] .wordmark-svg .p-s4 { fill: #ff6a1a; }
 html[data-scheme="minmatar"] .wordmark-svg .p-s5 { fill: #f35d18; }
 html[data-scheme="minmatar"] .wordmark-svg .p-s6 { fill: #e85017; }
 html[data-scheme="minmatar"] .wordmark-svg .p-s7 { fill: #dc4315; }
-html[data-scheme] .section-tabs a.active { color: var(--nav-head); }
-/* The top bar's search magnifier takes the scheme highlight;
-   the baked data-uri magnifiers are restated per scheme in
-   style.css, beside the originals. */
-html[data-scheme] .search-glyph { fill: var(--sch-hi); stroke: var(--sch-hi); }
 /* Scheme strengths mirror the default's tiers: Muted is the
    calm wallpaper under the same blackening grade as the
    default's muted backdrop, with no glow; Minimalistic is the
@@ -859,38 +803,6 @@ html[data-scheme][data-tier="minimalistic"] body::before {
     radial-gradient(circle at 18% 0%, var(--sch-glow-3) 0%, transparent 55%),
     linear-gradient(180deg, var(--sch-ground-2) 0%, var(--sch-ground) 100%);
 }
-/* The nav glyphs' fallback paint: shapes that carry no paint of
-   their own inherit the svg's fill and stroke, so the fallback
-   itself takes the scheme. Gradient-painted shapes keep their
-   gradient, whose stops ride the scheme above. */
-html[data-scheme] .nav-icon svg { fill: var(--sch-core); stroke: var(--sch-core); }
-/* The home KPI icons are baked ember strokes in the template;
-   the scheme repaints them the way it repaints the search
-   magnifier. */
-html[data-scheme] .kpi-icon svg { stroke: var(--sch-hi); }
-/* The shell controls' focus ring is a baked gold outline in
-   style.css; under a scheme it takes the highlight. */
-html[data-scheme] .nav-hamburger:focus-visible,
-html[data-scheme] .nav-state-btn:focus-visible,
-html[data-scheme] .nav-reopen:focus-visible,
-html[data-scheme] .nav-drawer-close:focus-visible,
-html[data-scheme] .nav-expand-btn:focus-visible,
-html[data-scheme] .sidebar .branch > summary:focus-visible { outline-color: var(--focus-ring); }
-/* Chart series ride the scheme the way the KPI bars do: the
-   primary series from the core, the stacked total from the
-   highlight, the secondary series (assets, volume) from the
-   end stop. Legend swatches follow their series. */
-html[data-scheme] .legend-price { background: var(--sch-core); }
-html[data-scheme] .legend-volume { background: var(--sch-end); }
-html[data-scheme] .pchart .chart-line { stroke: var(--sch-core); }
-html[data-scheme] .pchart .chart-line-stacked { stroke: var(--sch-hi); }
-html[data-scheme] .chart-area-stop-top { stop-color: var(--sch-core); }
-html[data-scheme] .chart-area-stop-bottom { stop-color: var(--sch-core); }
-html[data-scheme] .pchart .chart-dot { fill: var(--sch-core); }
-html[data-scheme] .pchart .chart-dot-stacked { fill: var(--sch-hi); }
-html[data-scheme] .pchart .cdot { fill: var(--sch-core); }
-html[data-scheme] .pchart .cdot-stacked { fill: var(--sch-hi); }
-html[data-scheme] .pchart .chart-volbar { fill: var(--sch-end); }
 
 /* The Settings page's theme picker: one row per look, a swatch,
    a name, and the strength it can be worn at. */
@@ -899,7 +811,7 @@ html[data-scheme] .pchart .chart-volbar { fill: var(--sch-end); }
    modal width the rows squeeze their text into a ribbon. */
 .modal.theme-modal { width: min(46rem, 100%); }
 .theme-default, .scheme-row { display: flex; align-items: center; gap: 1rem; padding: .7rem .9rem; border: 1px solid rgba(255,255,255,.10); border-radius: var(--r-md); background: rgba(255,255,255,.03); }
-.theme-default.current, .scheme-row.current { border-color: var(--sch-accent, var(--accent)); box-shadow: 0 0 0 1px var(--sch-accent, var(--accent)) inset, 0 0 18px -6px var(--sch-accent, var(--accent)); }
+.theme-default.current, .scheme-row.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset, 0 0 18px -6px var(--accent); }
 .scheme-list { display: flex; flex-direction: column; gap: .55rem; }
 .scheme-swatch { flex: 0 0 92px; height: 44px; border-radius: var(--r-xs); border: 1px solid rgba(255,255,255,.14); }
 .sw-default { background: radial-gradient(ellipse 130% 190% at 100% 0, rgba(255,152,61,.95) 0%, rgba(242,102,25,.50) 42%, rgba(21,19,18,.95) 80%), linear-gradient(180deg,#191513,#0f0d0c); }
@@ -915,7 +827,7 @@ html[data-scheme] .pchart .chart-volbar { fill: var(--sch-end); }
 .scheme-meta { flex: 1 1 auto; min-width: 0; }
 .scheme-name { font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-lg); letter-spacing: .05em; text-transform: uppercase; }
 .scheme-sub { font-size: var(--fs-xs); opacity: .72; }
-.current-badge { font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-xs); letter-spacing: .12em; text-transform: uppercase; padding: .18rem .5rem; border-radius: var(--r-xs); border: 1px solid var(--sch-accent, var(--accent)); color: var(--sch-hi, #ffd27a); visibility: hidden; }
+.current-badge { font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-xs); letter-spacing: .12em; text-transform: uppercase; padding: .18rem .5rem; border-radius: var(--r-xs); border: 1px solid var(--accent); color: var(--sch-hi, #ffd27a); visibility: hidden; }
 .current .current-badge { visibility: visible; }
 .tier-seg { flex: 0 0 auto; }
 
@@ -951,88 +863,76 @@ html[data-scheme] .pchart .chart-volbar { fill: var(--sch-end); }
   }
 }
 
-/* Colour-blind modes (Settings, Interface tab: data-vision on
-   <html>, ui_theme.go). Each mode retunes the status colours
-   (gains and losses, warnings, standings, security status, fitting
-   resists, status dots, chart series and map layers) and subtly
-   retunes any scheme highlight or core stop that loses contrast or
-   collides with status colours under protanopia, deuteranopia or
-   tritanopia, while keeping every scheme's own faction look.
-   Red-green moves good and bad onto the blue and orange axis those
-   readers keep; blue-yellow moves them onto teal and rose. Base
-   rules read the --v-* tokens with their original colour as the
-   fallback, so with no mode set nothing changes. This block sits
-   last so it outranks the scheme blocks. */
+/* Color-vision modes: html[data-vision], from Settings (ui_theme.go). A
+   mode sets the status tokens again, on an axis its reader can tell
+   apart: red-green moves good and bad to blue and orange, blue-yellow to
+   teal and rose. Where a scheme's own hue would collide, the pair gets
+   its own line. This block sits last, so it wins over the schemes. */
 html[data-vision] {
-  --v-info-ink: color-mix(in oklab, var(--v-info) 62%, #fff);
-  --good: var(--v-good);
-  --bad: var(--v-bad);
-  --warn: var(--v-warn);
-  --unverified: var(--v-warn);
+  --info-ink: color-mix(in oklab, var(--info) 62%, #fff);
+  --unverified: var(--warn);
 }
 html[data-vision="redgreen"] {
-  --v-good: #5aaeff; --v-bad: #ffa040; --v-warn: #fff2a8; --v-info: #9ed4ff;
-  --v-ma7: #c99aff; --v-orders: #7cc6f4;
-  --v-zone-2: #9ed4ff; --v-zone-5: rgba(168, 96, 158, 0.55);
-  --v-inc: #c99aff; --v-inc-staging: #f5b8ff;
+  --good: #5aaeff; --bad: #ffa040; --warn: #fff2a8; --info: #9ed4ff;
+  --ser-ma7: #c99aff; --ser-orders: #7cc6f4;
   --side-1: #4b66e2; --side-2: #e46f97; --side-3: #6c7d1c;
   --k-navigation: #5aaeff; --k-tracking: #9ed4ff; --k-weapon: #ff9a40; --k-capacitor: #fff08a;
-  --v-res-em: #5aaeff; --v-res-em-bar: #2f7fd6;
-  --v-res-th: #ff8c3a; --v-res-th-bar: #d96b1f;
-  --v-res-exp: #fff08a; --v-res-exp-bar: #c9b430;
-  --v-sec-10: #2f6fdc; --v-sec-9: #3f8eea; --v-sec-8: #58acf2; --v-sec-7: #7cc6f4; --v-sec-6: #a8dcf0;
-  --v-sec-5: #f6ec7a; --v-sec-4: #f2b640; --v-sec-3: #e8922c; --v-sec-2: #d06c22; --v-sec-1: #b4521e; --v-sec-0: #a8609e;
-  --v-pie-0: #ff6a1a; --v-pie-1: #ffd27a; --v-pie-2: #a8609e; --v-pie-3: #9ed4ff; --v-pie-4: #2f6fe0; --v-pie-5: #7d6a58;
+  --res-em: #5aaeff; --res-em-bar: #2f7fd6;
+  --res-th: #ff8c3a; --res-th-bar: #d96b1f;
+  --res-exp: #fff08a; --res-exp-bar: #c9b430;
+  --sec-10: #2f6fdc; --sec-9: #3f8eea; --sec-8: #58acf2; --sec-7: #7cc6f4; --sec-6: #a8dcf0;
+  --sec-5: #f6ec7a; --sec-4: #f2b640; --sec-3: #e8922c; --sec-2: #d06c22; --sec-1: #b4521e; --sec-0: #a8609e;
+  --pie-0: #ff6a1a; --pie-1: #ffd27a; --pie-2: #a8609e; --pie-3: #9ed4ff; --pie-4: #2f6fe0; --pie-5: #7d6a58;
 }
-html[data-vision="redgreen"][data-scheme="amarr"] { --v-good: #6ab4ff; --v-bad: #ff7a3a; --sch-hi: #ffe46b; --sch-gold: #ffe46b; --sch-core: #c98a1e; --sch-accent: #c98a1e; }
-html[data-vision="redgreen"][data-scheme="jove"] { --v-good: #7aa8ff; --v-bad: #ff9a3d; }
-html[data-vision="redgreen"][data-scheme="caldari"] { --v-good: #38bdf8; --v-bad: #ff9a40; --sch-hi: #b8dcff; --sch-core: #5b92f6; --sch-accent: #5b92f6; }
-html[data-vision="redgreen"][data-scheme="gallente"] { --v-good: #5fb4ff; --v-bad: #ff9a40; }
-html[data-vision="redgreen"][data-scheme="triglavian"] { --sch-hi: #ff6b7a; --sch-core: #d9483b; --sch-accent: #d9483b; --sch-nav-head: #facc15; }
-html[data-vision="redgreen"][data-scheme="edencom"] { --v-good: #6aaeff; --v-bad: #ff7024; --sch-hi: #f5dc78; --sch-core: #b8a36c; --sch-accent: #b8a36c; }
-html[data-vision="redgreen"][data-scheme="soe"] { --v-good: #7cc4ff; --v-bad: #ffa83d; }
+html[data-vision="redgreen"][data-scheme="amarr"] { --good: #6ab4ff; --bad: #ff7a3a; --sch-hi: #ffe46b; --sch-gold: #ffe46b; --sch-core: #c98a1e; }
+html[data-vision="redgreen"][data-scheme="jove"] { --good: #7aa8ff; --bad: #ff9a3d; }
+html[data-vision="redgreen"][data-scheme="caldari"] { --good: #38bdf8; --bad: #ff9a40; --sch-hi: #b8dcff; --sch-core: #5b92f6; }
+html[data-vision="redgreen"][data-scheme="gallente"] { --good: #5fb4ff; --bad: #ff9a40; }
+html[data-vision="redgreen"][data-scheme="triglavian"] { --sch-hi: #ff6b7a; --sch-core: #d9483b; --sch-nav-head: #facc15; }
+html[data-vision="redgreen"][data-scheme="edencom"] { --good: #6aaeff; --bad: #ff7024; --sch-hi: #f5dc78; --sch-core: #b8a36c; }
+html[data-vision="redgreen"][data-scheme="soe"] { --good: #7cc4ff; --bad: #ffa83d; }
 html[data-vision="redgreen"][data-scheme="minmatar-v3"] { --sch-hi: #ffd27a; }
 html[data-vision="blueyellow"] {
-  --v-good: #33d6b4; --v-bad: #ff4f8f; --v-warn: #e8e0f0; --v-info: #7ce4f0;
-  --v-ma7: #ff6fa8; --v-orders: #7ce4f0;
-  --v-zone-2: #7ce4f0; --v-zone-5: rgba(224, 64, 90, 0.55);
-  --v-inc: #ff8aa8; --v-inc-staging: #ffc2d4;
+  --good: #33d6b4; --bad: #ff4f8f; --warn: #e8e0f0; --info: #7ce4f0;
+  --ser-ma7: #ff6fa8; --ser-orders: #7ce4f0;
   --side-1: #4b66e2; --side-2: #cf3a1e; --side-3: #63b420;
   --k-navigation: #33d6b4; --k-tracking: #7ce4f0; --k-weapon: #ff4f8f; --k-capacitor: #e8e0f0;
-  --v-res-em: #4ad9c8; --v-res-em-bar: #1f9e90;
-  --v-res-th: #ff5c8a; --v-res-th-bar: #c9305e;
-  --v-res-exp: #f2d8e8; --v-res-exp-bar: #a87a98;
-  --v-sec-10: #2c74e0; --v-sec-9: #3a9aeb; --v-sec-8: #4ecef8; --v-sec-7: #7fe0d0; --v-sec-6: #b5ecd8;
-  --v-sec-5: #fff0b0; --v-sec-4: #ff8a5c; --v-sec-3: #ff6a4a; --v-sec-2: #e0405a; --v-sec-1: #c03050; --v-sec-0: #a848a8;
-  --v-pie-0: #ff6a1a; --v-pie-1: #ffd27a; --v-pie-2: #d0306a; --v-pie-3: #5eb8ff; --v-pie-4: #c9a2ff; --v-pie-5: #7d6a58;
+  --res-em: #4ad9c8; --res-em-bar: #1f9e90;
+  --res-th: #ff5c8a; --res-th-bar: #c9305e;
+  --res-exp: #f2d8e8; --res-exp-bar: #a87a98;
+  --sec-10: #2c74e0; --sec-9: #3a9aeb; --sec-8: #4ecef8; --sec-7: #7fe0d0; --sec-6: #b5ecd8;
+  --sec-5: #fff0b0; --sec-4: #ff8a5c; --sec-3: #ff6a4a; --sec-2: #e0405a; --sec-1: #c03050; --sec-0: #a848a8;
+  --pie-0: #ff6a1a; --pie-1: #ffd27a; --pie-2: #d0306a; --pie-3: #5eb8ff; --pie-4: #c9a2ff; --pie-5: #7d6a58;
 }
-html[data-vision="blueyellow"][data-scheme="amarr"] { --v-bad: #ff5c7a; --sch-hi: #ffe57a; --sch-gold: #ffe57a; --sch-core: #c98a1e; --sch-accent: #c98a1e; }
-html[data-vision="blueyellow"][data-scheme="edencom"] { --v-bad: #ff5c7a; }
-html[data-vision="blueyellow"][data-scheme="jove"] { --v-bad: #ff5c6a; }
-html[data-vision="blueyellow"][data-scheme="caldari"] { --v-good: #3ddcc0; --v-bad: #ff6a6a; }
-html[data-vision="blueyellow"][data-scheme="gallente"] { --v-good: #33d6b4; --v-bad: #ff6a7e; --sch-hi: #88f5b2; --sch-core: #1ba89e; --sch-accent: #1ba89e; }
-html[data-vision="blueyellow"][data-scheme="triglavian"] { --v-bad: #ff6fa8; }
-html[data-vision="blueyellow"][data-scheme="soe"] { --v-good: #3dd6c8; --v-bad: #ff5ca8; --sch-hi: #a8e6ec; --sch-core: #d63838; --sch-accent: #d63838; --sch-nav-head: #7ce4f0; }
+html[data-vision="blueyellow"][data-scheme="amarr"] { --bad: #ff5c7a; --sch-hi: #ffe57a; --sch-gold: #ffe57a; --sch-core: #c98a1e; }
+html[data-vision="blueyellow"][data-scheme="edencom"] { --bad: #ff5c7a; }
+html[data-vision="blueyellow"][data-scheme="jove"] { --bad: #ff5c6a; }
+html[data-vision="blueyellow"][data-scheme="caldari"] { --good: #3ddcc0; --bad: #ff6a6a; }
+html[data-vision="blueyellow"][data-scheme="gallente"] { --good: #33d6b4; --bad: #ff6a7e; --sch-hi: #88f5b2; --sch-core: #1ba89e; }
+html[data-vision="blueyellow"][data-scheme="triglavian"] { --bad: #ff6fa8; }
+html[data-vision="blueyellow"][data-scheme="soe"] { --good: #3dd6c8; --bad: #ff5ca8; --sch-hi: #a8e6ec; --sch-core: #d63838; --sch-nav-head: #7ce4f0; }
 
 /* Sheets that set their own series on an element: the planners'
    maps, the pilot page's losses, the damage-at-range chart and
    the map's canvas layers (map.js reads these tokens). */
-html[data-vision] :is(.cmap, #plan, .cmap-legend) { --cmap-build: var(--v-good); --cmap-risk: var(--v-bad); }
+html[data-vision] :is(.cmap, #plan, .cmap-legend) { --cmap-build: var(--good); --cmap-risk: var(--bad); }
 html[data-vision="redgreen"] :is(.cmap, #plan, .cmap-legend) { --cmap-buy: #d9c7ff; --plan-fee: #fff2a8; }
 html[data-vision="blueyellow"] :is(.cmap, #plan, .cmap-legend) { --cmap-buy: #c9a2ff; }
-html[data-vision] .pi { --pi-loss: var(--v-bad); }
+html[data-vision] .pi { --pi-loss: var(--bad); }
 html[data-vision="redgreen"] .fit-stats,
 html[data-vision="redgreen"] .fit-range { --fr-1: #e0682f; --fr-2: #3f8fe0; --fr-3: #e8a8e0; --fr-4: #f0e05a; }
 html[data-vision="blueyellow"] .fit-stats,
 html[data-vision="blueyellow"] .fit-range { --fr-1: #e0682f; --fr-2: #2bb08f; --fr-3: #a080ff; --fr-4: #e8e0f0; }
-html[data-vision] .map { --map-intel-clear: #e6e6e6; --map-camp: var(--v-bad); --map-sov-contest: var(--v-bad); --map-sov-open: var(--v-warn, #f0b429); }
+html[data-vision] .map { --map-zone-1: var(--good); --map-zone-4: var(--bad); --map-intel-clear: #e6e6e6; --map-camp: var(--bad); --map-sov-contest: var(--bad); --map-sov-open: var(--warn); }
 html[data-vision="redgreen"] .map {
+  --map-zone-2: #9ed4ff; --map-zone-5: rgba(168, 96, 158, 0.55); --map-inc: #c99aff; --map-inc-staging: #f5b8ff;
   --map-f-amarr: #f5e36a; --map-f-caldari: #3d7bff; --map-f-gallente: #7fd6e6; --map-f-minmatar: #d8602f;
   --map-threat-lo: #f5e36a; --map-threat-hi: #e0701c;
   --map-d-pilots: #ffd24a; --map-d-fleet: #3d7bff; --map-d-clones: #c4a1ff; --map-d-market: #fff4b8;
   --map-d-industry: #e0702a; --map-d-structures: #9ee7ff; --map-d-posted: #9a8f86;
 }
 html[data-vision="blueyellow"] .map {
+  --map-zone-2: #7ce4f0; --map-zone-5: rgba(224, 64, 90, 0.55); --map-inc: #ff8aa8; --map-inc-staging: #ffc2d4;
   --map-f-caldari: #7a6cff;
   --map-threat-lo: #ffe08a;
   --map-d-pilots: #6ff29a; --map-d-fleet: #6aa8ff; --map-d-clones: #f07ad0; --map-d-market: #ffd24a;

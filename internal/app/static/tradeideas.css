@@ -205,8 +205,8 @@ html[data-vision="blueyellow"] .ti-a6 { --ti-accent: #e8e0f0; }
 
 .ti-sig-Supported { color: var(--good); }
 .ti-sig-Stretched { color: var(--warn); }
-.ti-sig-Discount { color: var(--v-info, #8ac8ff); }
-.ti-sig-Pullback { color: var(--v-info, #8ac8ff); }
+.ti-sig-Discount { color: var(--info-ink); }
+.ti-sig-Pullback { color: var(--info-ink); }
 .ti-sig-Rebound { color: var(--warn); }
 .ti-sig-Falling { color: var(--bad); }
 .ti-sig-Range { color: var(--muted-2); }

@@ -4,16 +4,13 @@
  * standings (.l-sidebar--end). Tables use the shared look and turn
  * into cards through app.js when their columns do not fit; long lists
  * fold behind Show all. The contest score is a styled native
- * <progress>. Status colours read the colour-blind tokens. */
+ * <progress>. */
 
 .sov, .prof-sov {
-  --sov-good: var(--good);
-  --sov-bad: var(--bad);
-  --sov-warn: var(--warn);
   /* Defender neutral, attackers red: the two ends never share a hue
      with each other or with links. */
   --sov-def: color-mix(in srgb, var(--text) 82%, transparent);
-  --sov-att: var(--sov-bad);
+  --sov-att: var(--bad);
 }
 
 /* --- Page head: summary and pickers --- */
@@ -34,9 +31,9 @@
 .sov-note, .sov-empty { margin: 0; color: var(--muted); font-size: var(--fs-xs); }
 .sov-empty { padding: var(--space-2) 0; font-size: var(--fs-sm); }
 .sov-dim { color: var(--muted); }
-.sov-up { color: var(--sov-good); font-family: var(--font-num); }
-.sov-down { color: var(--sov-bad); font-family: var(--font-num); }
-.sov-live { display: inline-block; padding: 0 0.4rem; border: 1px solid var(--sov-bad); border-radius: var(--r-xs); color: var(--sov-bad); font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; }
+.sov-up { color: var(--good); font-family: var(--font-num); }
+.sov-down { color: var(--bad); font-family: var(--font-num); }
+.sov-live { display: inline-block; padding: 0 0.4rem; border: 1px solid var(--bad); border-radius: var(--r-xs); color: var(--bad); font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; }
 .sov-cap { color: var(--gold, #ffd27a); font-size: var(--fs-2xs); }
 .sov-more { align-self: flex-start; }
 .sov-more .sov-more-o, .sov-more[aria-expanded="true"] .sov-more-c { display: none; }
@@ -52,7 +49,7 @@
 .sov-nw, .sov-t time { white-space: nowrap; }
 /* A row worth a look (attackers ahead, a window open) takes the
    framework's row edge rather than a tint. */
-.sov-edge { --row-edge: var(--sov-bad); --row-edge-w: 3px; }
+.sov-edge { --row-edge: var(--bad); --row-edge-w: 3px; }
 .sov-tw .sov-t tbody tr > th:first-child { box-shadow: inset var(--row-edge-w, 0px) 0 0 var(--row-edge, transparent); padding-inline-start: calc(0.5rem + var(--row-edge-w, 0px)); }
 
 .sov-sys { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.4rem; min-width: 0; }
@@ -83,12 +80,12 @@
 /* --- ADM: the figure over a meter of its 1 to 6 range --- */
 .sov-adm { font-family: var(--font-num); font-weight: var(--fw-num-strong); }
 .sov-adm + .l-meter { --l-meter: 3.5rem; --l-meter-gap: 0.2rem; }
-.sov-adm-low { color: var(--sov-bad); }
-.sov-adm-mid { color: var(--sov-warn); }
-.sov-adm-high { color: var(--sov-good); }
-.sov-adm-low + .l-meter { --l-meter-fill: var(--sov-bad); }
-.sov-adm-mid + .l-meter { --l-meter-fill: var(--sov-warn); }
-.sov-adm-high + .l-meter { --l-meter-fill: var(--sov-good); }
+.sov-adm-low { color: var(--bad); }
+.sov-adm-mid { color: var(--warn); }
+.sov-adm-high { color: var(--good); }
+.sov-adm-low + .l-meter { --l-meter-fill: var(--bad); }
+.sov-adm-mid + .l-meter { --l-meter-fill: var(--warn); }
+.sov-adm-high + .l-meter { --l-meter-fill: var(--good); }
 
 /* --- Alliance standings --- */
 .sov-standings { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }

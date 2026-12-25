@@ -143,7 +143,7 @@ the page sideways. */
 }
 .fit-chip-state-ph { visibility: hidden; }
 .fit-chip-btn {
-  background: #242424;
+  background: var(--surface-raise);
   border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
   color: var(--text);
@@ -181,7 +181,7 @@ the page sideways. */
 .fit-bar {
   flex: 1 1 auto;
   height: 0.6rem;
-  background: #0a0a0a;
+  background: var(--surface-well);
   border: 1px solid var(--hairline);
   border-radius: var(--r-sm);
   overflow: hidden;
@@ -240,7 +240,7 @@ the page sideways. */
 .suggest li.sug-missing .sug-text > span { color: var(--bad); }
 .suggest li .sug-missing-tag { margin-left: 0.4rem; font-size: var(--fs-2xs); color: var(--bad); }
 .fit-missing {
-  border: 1px solid #4a3410;
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
   border-radius: var(--r-sm);
   padding: 0.6rem 0.8rem;
   margin-top: 0.6rem;
@@ -348,7 +348,7 @@ the page sideways. */
   height: 100%;
   border-radius: 50%;
   object-fit: cover;
-  background: #0a0a0a;
+  background: var(--surface-well);
 }
 .fit-vring {
   position: absolute;
@@ -422,7 +422,7 @@ look, none of its affordances. */
 .fit-vslot.st-online { border-color: var(--ring-rim-dim); }
 .fit-vslot.st-online img { filter: saturate(0.6) brightness(0.62); }
 .fit-vslot.st-active { border-color: var(--gold); box-shadow: 0 0 7px color-mix(in srgb, var(--gold) 45%, transparent); }
-.fit-vslot.st-overheated { border-color: var(--v-bad, #ff6a1a); }
+.fit-vslot.st-overheated { border-color: var(--bad); }
 .fit-vslot.st-overheated img { filter: saturate(1.25) brightness(1.05); }
 .fit-vslot.st-overheated::after {
   content: ""; position: absolute; inset: -4px; border-radius: 50%;
@@ -431,10 +431,10 @@ look, none of its affordances. */
 }
 .fit-chip.st-offline { opacity: 0.55; }
 .fit-chip.st-offline .fit-chip-name { filter: grayscale(1); }
-.fit-chip.st-online { box-shadow: inset 3px 0 0 #4a4034; }
+.fit-chip.st-online { box-shadow: inset 3px 0 0 var(--neutral); }
 .fit-chip.st-online .fit-chip-name { color: var(--muted); }
 .fit-chip.st-active { box-shadow: inset 3px 0 0 var(--gold); }
-.fit-chip.st-overheated { border-color: var(--v-bad, #ff6a1a); box-shadow: inset 3px 0 0 var(--v-bad, #ff6a1a), 0 0 8px color-mix(in srgb, var(--v-bad, #ff6a1a) 45%, transparent); }
+.fit-chip.st-overheated { border-color: var(--bad); box-shadow: inset 3px 0 0 var(--bad), 0 0 8px color-mix(in srgb, var(--bad) 45%, transparent); }
 /* Loaded-charge badge in the slot's corner; a tap jumps to the
    ammunition select. */
 .fit-vslot .fit-vammo {
@@ -445,7 +445,7 @@ look, none of its affordances. */
   height: 42%;
   border-radius: 50%;
   border: 1px solid var(--ring-hi);
-  background: #0a0a0a;
+  background: var(--surface-well);
   overflow: hidden;
   box-shadow: 0 0 6px color-mix(in srgb, var(--ring-hi) 55%, transparent);
   cursor: pointer;
@@ -660,7 +660,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
   gap: 0.5rem;
   max-width: 18rem;
   padding: 0.2rem 0.7rem 0.2rem 0.2rem;
-  border: 2px solid #ffb84d;
+  border: 2px solid var(--glyph);
   border-radius: var(--r-sm);
   background: rgba(10, 10, 10, 0.92);
   box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 70%, transparent);

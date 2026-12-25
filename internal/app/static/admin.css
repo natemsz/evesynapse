@@ -100,10 +100,10 @@
   --an-ph-4: oklch(from var(--accent) 0.78 0.14 calc(h + 240));
 }
 html[data-vision] {
-  --an-w-main: var(--v-info); --an-w-characters: var(--v-good);
-  --an-w-market: var(--v-warn); --an-w-contracts: var(--v-bad);
-  --an-ph-1: var(--v-good); --an-ph-2: var(--v-warn);
-  --an-ph-3: var(--v-info); --an-ph-4: var(--v-bad);
+  --an-w-main: var(--info); --an-w-characters: var(--good);
+  --an-w-market: var(--warn); --an-w-contracts: var(--bad);
+  --an-ph-1: var(--good); --an-ph-2: var(--warn);
+  --an-ph-3: var(--info); --an-ph-4: var(--bad);
 }
 .an-line-main { stroke: var(--an-w-main); stroke-width: 1.7; fill: none; }
 .an-line-main-fill { fill: var(--an-w-main); fill-opacity: .16; stroke: none; }

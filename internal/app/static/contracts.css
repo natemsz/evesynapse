@@ -66,21 +66,21 @@
   -webkit-appearance: none; appearance: none;
   height: 0.45rem; border-radius: 999px;
   background: linear-gradient(to right,
-    var(--v-sec-0, #c0508a) 0%, var(--v-sec-0, #c0508a) 50%, var(--v-sec-1, #b33a3a) 55%, var(--v-sec-2, #d0262c) 60%,
-    var(--v-sec-3, #ce440f) 65%, var(--v-sec-4, #dc6d07) 70%, var(--v-sec-5, #f3fd82) 75%, var(--v-sec-6, #71e554) 80%,
-    var(--v-sec-7, #60dba3) 85%, var(--v-sec-8, #4ecef8) 90%, var(--v-sec-9, #3a9aeb) 95%, var(--v-sec-10, #2c74e0) 100%);
+    var(--sec-0) 0%, var(--sec-0) 50%, var(--sec-1) 55%, var(--sec-2) 60%,
+    var(--sec-3) 65%, var(--sec-4) 70%, var(--sec-5) 75%, var(--sec-6) 80%,
+    var(--sec-7) 85%, var(--sec-8) 90%, var(--sec-9) 95%, var(--sec-10) 100%);
 }
 .cs-secslider::-webkit-slider-thumb,
 .cs-rollslider::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none;
   width: 1rem; height: 1rem; border-radius: 50%;
-  background: #fff4e4; border: 2px solid rgba(22, 13, 6, 0.6);
+  background: var(--text-bright); border: 2px solid rgba(0, 0, 0, 0.6);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55); cursor: pointer;
 }
 .cs-secslider::-moz-range-thumb,
 .cs-rollslider::-moz-range-thumb {
   width: 0.8rem; height: 0.8rem; border-radius: 50%;
-  background: #fff4e4; border: 2px solid rgba(22, 13, 6, 0.6);
+  background: var(--text-bright); border: 2px solid rgba(0, 0, 0, 0.6);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55); cursor: pointer;
 }
 /* The roll band sliders wear the site's ember gradient on the
@@ -293,14 +293,14 @@
 }
 .cs-roll-mark-pip {
   display: block; width: 0.62rem; height: 0.62rem; border-radius: 50%;
-  background: #0a0a0c;
+  background: var(--surface-well);
   border: 2px solid var(--muted);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75);
   transition: transform 0.1s ease, border-color 0.1s ease, background 0.1s ease;
 }
 .cs-roll-mark.is-in .cs-roll-mark-pip {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, #070709);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-well));
 }
 .cs-roll-mark:hover .cs-roll-mark-pip,
 .cs-roll-mark:focus-visible .cs-roll-mark-pip {
@@ -349,7 +349,7 @@
    lines", expiry) keep the body face's digits; prices, values and
    quantities stay in the numeral face their cells give them. */
 .cs-row :is(.cs-morelines, .cs-place) { font-family: var(--font-body); }
-.cs-qty { color: #ff9848; flex: none; white-space: nowrap; }
+.cs-qty { color: var(--text-bright); flex: none; white-space: nowrap; }
 .cs-place {
   display: inline-block; max-width: calc(100% - 62px); vertical-align: bottom;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -803,7 +803,7 @@
 .ab-mstats { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 0.35rem; font-size: var(--fs-xs); }
 .ab-mstats-conf { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .ab-mstats-lbl { color: var(--muted); font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); text-transform: uppercase; letter-spacing: 0.08em; }
-.ab-conf-badge { display: inline-flex; align-items: center; padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 600; border: 1px solid var(--hairline); background: var(--surface-2, rgba(255,255,255,0.04)); }
+.ab-conf-badge { display: inline-flex; align-items: center; padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 600; border: 1px solid var(--hairline); background: var(--row-alt); }
 .ab-conf-very-high, .ab-conf-high { color: var(--good); border-color: color-mix(in srgb, var(--good) 40%, transparent); }
 .ab-conf-medium { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
 .ab-conf-low { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }

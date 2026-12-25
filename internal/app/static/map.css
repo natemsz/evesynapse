@@ -70,11 +70,11 @@
   --map-route-halo: rgba(255, 210, 122, 0.25);
   /* Ansiblex cost zones: teal (free) through amber to red, zone 5
      (the full rate, most of space) faint so the near bands lead. */
-  --map-zone-1: var(--v-good, #5ce0c8);
-  --map-zone-2: var(--v-zone-2, #b8e05a);
-  --map-zone-3: var(--v-warn, #f0b429);
-  --map-zone-4: var(--v-bad, #ff6a2a);
-  --map-zone-5: var(--v-zone-5, rgba(214, 120, 110, 0.55));
+  --map-zone-1: #5ce0c8;
+  --map-zone-2: #b8e05a;
+  --map-zone-3: var(--warn);
+  --map-zone-4: #ff6a2a;
+  --map-zone-5: rgba(214, 120, 110, 0.55);
   /* Ansiblex bridges over the zones, and the dark edge under them. */
   --map-bridge: #9fd8ff;
   --map-bridge-halo: rgba(0, 0, 0, 0.8);
@@ -89,8 +89,8 @@
   --map-d-industry: #ffa45c;
   --map-d-structures: #5ce0d8;
   --map-d-posted: #e6dccb;
-  --map-inc: var(--v-inc, #c64bd6);
-  --map-inc-staging: var(--v-inc-staging, #ff5ce0);
+  --map-inc: #c64bd6;
+  --map-inc-staging: #ff5ce0;
   --map-space: radial-gradient(120% 90% at 30% 20%, var(--map-glow-1), transparent 55%),
     radial-gradient(90% 80% at 80% 85%, var(--map-glow-2), transparent 60%),
     color-mix(in srgb, var(--sch-ground, #070504) 65%, #020203);
@@ -533,7 +533,7 @@
   height: 1.15rem;
   border-radius: 50%;
   background: var(--map-route);
-  color: #140a04;
+  color: var(--on-accent);
   font-size: var(--fs-2xs);
   font-weight: 700;
   line-height: 1.15rem;

@@ -130,9 +130,11 @@ sheet styles only what is special to its content.
   so a feature with substantial styles gets its own file, linked
   in base.html after `plan.css`, see `plan.css`,
   `tradeideas.css`), `bg.css` (wallpaper and the color
-  schemes). There is one theme, the
-  dark one; the faction colour schemes (`html[data-scheme]`) and the
-  colour-blind modes (`html[data-vision]`) re-tone its tokens.
+  schemes), `phone.css` (what a phone changes on every page: the
+  bottom bar, touch sizes), `geo.css` (generated: the sizes and
+  places the `geo` template function writes). There is one theme, the
+  dark one; the faction color schemes (`html[data-scheme]`) and the
+  color-vision modes (`html[data-vision]`) set its tokens again.
 - Every asset URL carries `?v={{.AssetVersion}}`. Cache-busting
   depends on it; never link a static file without it.
 
@@ -1108,7 +1110,7 @@ its own heading, with classes named for it (`training-*`, `fl-*`).
   cell) and ends a long name in an ellipsis, the full name in the
   title.
 - Sizes and families come only from the type tokens (`--fs-*`,
-  `--font-*`); colours from the theme tokens, statuses from `--v-*`,
+  `--font-*`); colors from the theme tokens (see "Tokens"),
   chart series from `--w-s1` to `--w-s4`.
 
 **Options.** Declared, never drawn by the widget: `optScope()`
@@ -1633,6 +1635,27 @@ that restyles a kit piece.
   | `--row-alt` | a box on a panel; see-through, so a box inside that one is a step lighter again |
   | `--surface-pane`, `--surface-float` | drawers, bars, anything over content |
 
+- Colors, each with one meaning. A scheme and a color-vision mode set
+  the same names again, so a page never writes a hex value or names a
+  scheme:
+
+  | Token | For |
+  | --- | --- |
+  | `--accent`, `--on-accent` | an action or a pick, and the text on it |
+  | `--gold` | a link |
+  | `--glyph` | an icon that belongs to the site's own frame |
+  | `--good`, `--bad`, `--warn` | a gain, a loss, a warning |
+  | `--info`, `--info-ink` | a note that is neither, and its text |
+  | `--neutral`, `--unknown` | a share with no side, a value not known |
+  | `--ser-*` | a chart's series: line, total, volume, averages, orders |
+  | `--pie-0` to `--pie-5` | a pie's slices, largest first |
+  | `--sec-0` to `--sec-10` | security status, from -1.0 to 1.0 |
+  | `--res-*`, `--res-*-bar` | the four damage types, as text and as a bar |
+
+- Layers, lowest first: `--z-pop` (a pop-over), `--z-bar` (the top and
+  bottom bars), `--z-sheet` (a drawer), `--z-full` (full screen),
+  `--z-modal`, `--z-palette` (quick jump). A plain number only orders the
+  pieces inside one part.
 - Lines: `--hairline` goes around a block and between rows,
   `--glass-edge` around what people press or type in (a button, a field,
   a menu). The first is neutral in every theme, mixed from its text
@@ -1708,9 +1731,9 @@ reader learns it once and reads every page by it:
   something. `--text` is plain data, `--text-bright` the name of a
   row that does not link. `--muted` is secondary (sub-lines, units,
   timestamps). Status colors (`--good`, `--bad`,
-  `--warn`) carry a state and nothing else; `--v-*` is for a category
-  that must stay apart in the color vision modes. Titles and figures are plain, so gold
-  always means a link and the accent always means an action.
+  `--warn`) carry a state and nothing else. Titles and figures are
+  plain, so gold always means a link and the accent always means an
+  action.
 
 | Role | Face | Size | Weight | Color |
 | --- | --- | --- | --- | --- |

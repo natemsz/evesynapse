@@ -895,7 +895,7 @@ html.js .w-ti-tabs .ti-h { display: none; }
 /* Severity colours for the pills, marks and edges the forms draw. */
 .w-card :is(.brf-pill, .brf-top, .brf-line).sev-critical { --brf-sev: var(--bad); --brf-ink: var(--bad); }
 .w-card :is(.brf-pill, .brf-top, .brf-line).sev-warning { --brf-sev: var(--warn); --brf-ink: var(--warn); }
-.w-card :is(.brf-pill, .brf-top, .brf-line).sev-info { --brf-sev: var(--v-info, #38bdf8); --brf-ink: var(--v-info-ink, #9adcff); }
+.w-card :is(.brf-pill, .brf-top, .brf-line).sev-info { --brf-sev: var(--info); --brf-ink: var(--info-ink); }
 
 .w-body:is(.brf-small, .brf-tall) {
   padding: var(--space-3);

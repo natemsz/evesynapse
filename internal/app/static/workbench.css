@@ -64,8 +64,8 @@
 .wb-hostile { color: var(--bad); }
 .wb-friendly { color: var(--good); }
 .wb-bar { display: flex; height: 0.55rem; border-radius: var(--r-xs); overflow: hidden; background: var(--row-alt); margin: 0.6rem 0 0.2rem; }
-.wb-bar > span { display: block; height: 100%; width: var(--w, 0%); }
-.wb-bar-on { background: var(--v-warn, #ff9a3c); }
+.wb-bar > span { display: block; height: 100%; }
+.wb-bar-on { background: var(--gold); }
 .wb-bar-off { background: var(--unknown); }
 .wb-bar-dep { background: var(--accent); }
 .wb-box-foot { margin: 0.55rem 0 0; font-size: var(--fs-sm); color: var(--muted); display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
@@ -98,12 +98,12 @@
 .wb-clickable { cursor: pointer; }
 .wb-clickable:hover { background: var(--row-hover); }
 .wb-role-chip { white-space: nowrap; color: var(--muted-2); }
-.wb-role-dictor { color: var(--v-bad, #e0301c); }
-.wb-role-recon { color: var(--v-warn, #d8a022); }
+.wb-role-dictor { color: var(--bad); }
+.wb-role-recon { color: var(--warn); }
 .wb-role-logi { color: var(--good); }
 .wb-role-command { color: var(--gold); }
 .wb-role-capital { color: var(--accent); }
-.wb-role-probes { color: var(--v-warn, #ff9a3c); }
+.wb-role-probes { color: var(--info-ink); }
 
 /* Local panel: dots and badges carry the channel strips'
    standing palette, so a pilot reads the same in both places. */

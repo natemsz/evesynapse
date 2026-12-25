@@ -130,13 +130,13 @@ span.itm-name { color: var(--text-bright, var(--text)); }
 .attr-res-layer { min-width: 0; line-height: 1.2; }
 .attr-res-layer small { display: block; color: var(--muted); font-size: var(--fs-xs); }
 .attr-resists--full .attr-rc {
-  display: block; height: 1.5rem; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: #0b0b0b; line-height: normal;
+  display: block; height: 1.5rem; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface-well); line-height: normal;
 }
 .attr-resists--full .attr-rbar { opacity: 0.35; }
-.attr-resists--full .res-em .attr-rbar rect { fill: var(--v-res-em-bar, #2f7fd6); }
-.attr-resists--full .res-th .attr-rbar rect { fill: var(--v-res-th-bar, #c62f10); }
-.attr-resists--full .res-kin .attr-rbar rect { fill: #8a847c; }
-.attr-resists--full .res-exp .attr-rbar rect { fill: var(--v-res-exp-bar, #d98a1a); }
+.attr-resists--full .res-em .attr-rbar rect { fill: var(--res-em-bar); }
+.attr-resists--full .res-th .attr-rbar rect { fill: var(--res-th-bar); }
+.attr-resists--full .res-kin .attr-rbar rect { fill: var(--res-kin-bar); }
+.attr-resists--full .res-exp .attr-rbar rect { fill: var(--res-exp-bar); }
 .attr-resists--full .attr-rc > b { position: relative; display: block; text-align: center; font-weight: var(--fw-num); font-size: var(--fs-xs); line-height: 1.45rem; }
 
 /* A lined list (the item sheet's attribute sections): one row per
@@ -168,7 +168,7 @@ span.itm-name { color: var(--text-bright, var(--text)); }
 .attr-rollbar-pin.is-bad { stroke: var(--bad); }
 .attr-rollmeta { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 0.4rem; line-height: 1.2; }
 .attr-rollmeta > :last-child { text-align: right; }
-.roll-grad-a { stop-color: var(--v-info, #06b6d4); }
+.roll-grad-a { stop-color: var(--info); }
 .roll-grad-b { stop-color: var(--good); }
 
 /* --- The stats block (ui-item-stats) ----------------------------- */

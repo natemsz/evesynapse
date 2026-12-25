@@ -59,7 +59,7 @@
 .pi-node.input { border-color: var(--good); }
 .pi-node.input.missing { border-color: var(--bad); border-style: dashed; }
 .pi-node.selected { border-color: var(--sel-edge); background: var(--sel-bg); }
-.pi-node.output { border-color: var(--v-info, #5eb8ff); }
+.pi-node.output { border-color: var(--info); }
 .pi-node.covered { border-color: var(--good); background: var(--sel-row); }
 .pi-node.source, .pi-node.dimmed.can-supply { opacity: 1; border-color: color-mix(in srgb, var(--gold) 70%, transparent); border-style: dashed; }
 @container page (max-width: 45rem) {
@@ -154,7 +154,7 @@ html[data-vision="blueyellow"] .pi { --pi-k-ecu: #33d6b4; --pi-k-basic: #7ce4f0;
 .pi-card-rates, .pi-view-rates { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .pi-rate { padding: 0.05rem 0.4rem; border: 1px solid var(--hairline); border-radius: var(--r-xs); font-size: var(--fs-xs); }
 .pi-rate.out { border-color: color-mix(in srgb, var(--good) 60%, transparent); }
-.pi-rate.in { border-color: color-mix(in srgb, var(--v-info, #6fb6e8) 60%, transparent); }
+.pi-rate.in { border-color: color-mix(in srgb, var(--info) 60%, transparent); }
 .pi-planet-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--muted); flex: none; }
 .pi-pt-barren .pi-planet-dot { background: var(--pi-surface-barren); }
 .pi-pt-gas .pi-planet-dot { background: var(--pi-surface-gas); }

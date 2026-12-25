@@ -657,7 +657,7 @@ header a.navlink.active,
   position: absolute;
   top: calc(100% + 0.35rem);
   left: 0;
-  z-index: 40;
+  z-index: var(--z-pop);
   min-width: 11rem;
   display: flex;
   flex-direction: column;
@@ -1327,7 +1327,7 @@ input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="d
   left: 0;
   right: 0;
   top: calc(100% + 4px);
-  z-index: 50;
+  z-index: var(--z-pop);
   margin: 0;
   padding: 0.3rem;
   list-style: none;
@@ -1403,17 +1403,17 @@ body:has(main .suggest:not([hidden])) main { position: relative; z-index: 70; }
 }
 /* On the line of the name it follows. */
 .sec-pill { margin-left: 0.35em; vertical-align: 0.08em; }
-.sec-10 { color: var(--v-sec-10, #2c74e0); }
-.sec-9 { color: var(--v-sec-9, #3a9aeb); }
-.sec-8 { color: var(--v-sec-8, #4ecef8); }
-.sec-7 { color: var(--v-sec-7, #60dba3); }
-.sec-6 { color: var(--v-sec-6, #71e554); }
-.sec-5 { color: var(--v-sec-5, #f3fd82); }
-.sec-4 { color: var(--v-sec-4, #dc6d07); }
-.sec-3 { color: var(--v-sec-3, #ce440f); }
-.sec-2 { color: var(--v-sec-2, #d0262c); }
-.sec-1 { color: var(--v-sec-1, #b33a3a); }
-.sec-0 { color: var(--v-sec-0, #c0508a); }
+.sec-10 { color: var(--sec-10); }
+.sec-9 { color: var(--sec-9); }
+.sec-8 { color: var(--sec-8); }
+.sec-7 { color: var(--sec-7); }
+.sec-6 { color: var(--sec-6); }
+.sec-5 { color: var(--sec-5); }
+.sec-4 { color: var(--sec-4); }
+.sec-3 { color: var(--sec-3); }
+.sec-2 { color: var(--sec-2); }
+.sec-1 { color: var(--sec-1); }
+.sec-0 { color: var(--sec-0); }
 .sug-label .sec, .qj-label .sec { margin-right: 0.4em; }
 
 /* --- top bar search --- */
@@ -2326,7 +2326,7 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
 }
 .brief-row[data-sev="critical"] .brief-title { color: var(--bad); }
 .brief-row[data-sev="warning"] .brief-title { color: var(--warn); }
-.brief-row[data-sev="info"] .brief-title { color: var(--v-info-ink, #9adcff); }
+.brief-row[data-sev="info"] .brief-title { color: var(--info-ink); }
 .brief-text { flex: 1 1 auto; line-height: 1.4; }
 .brief-icon-mail { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffa25e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='4' width='20' height='16' rx='2'/><path d='m22 7-10 6L2 7'/></svg>"); }
 .brief-icon-pi { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffa25e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='4'/><path d='M2.5 15.5c5.5 3 13.5 3 19 0'/><path d='M3 9.5c2-1 4.5-1.6 7-1.8'/></svg>"); }
@@ -2339,7 +2339,7 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
 .brief-icon-link { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffa25e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/><path d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/></svg>"); }
 .brief-card.sev-critical { border-left-color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, transparent); --sev-glow: var(--bad); --brief-tint: #50302e; }
 .brief-card.sev-warning { border-left-color: var(--warn); --sev-glow: var(--warn); --brief-tint: #52402a; }
-.brief-card.sev-info { border-left-color: var(--v-info, #38bdf8); border-color: color-mix(in srgb, var(--v-info, #38bdf8) 30%, transparent); --sev-glow: var(--v-info, #38bdf8); --brief-tint: #2f3d48; }
+.brief-card.sev-info { border-left-color: var(--info); border-color: color-mix(in srgb, var(--info) 30%, transparent); --sev-glow: var(--info); --brief-tint: #2f3d48; }
 /* Theme glow on the KPI and briefing cards: the theme accent
    pools subtly at the card's base and fades to clear by 40% of its
    height. A background-image layer over each surface's own
@@ -2446,7 +2446,7 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
 .brief-card.sev-critical .sev::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff9a9a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.86 2h8.28L22 7.86v8.28L16.14 22H7.86L2 16.14V7.86z'/%3E%3Cpath d='M12 8v4'/%3E%3Cpath d='M12 16h.01'/%3E%3C/svg%3E"); }
 .brief-card.sev-warning .sev { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 30%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); }
 .brief-card.sev-warning .sev::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff9d42' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E"); }
-.brief-card.sev-info .sev { color: var(--v-info-ink, #9adcff); border-color: color-mix(in srgb, var(--v-info, #38bdf8) 35%, transparent); background: color-mix(in srgb, var(--v-info, #38bdf8) 9%, transparent); }
+.brief-card.sev-info .sev { color: var(--info-ink); border-color: color-mix(in srgb, var(--info) 35%, transparent); background: color-mix(in srgb, var(--info) 9%, transparent); }
 .brief-card.sev-info .sev::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239adcff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E"); }
 .brief-card.brief-off { display: none; }
 
@@ -2577,12 +2577,12 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 .pie-legend .pie-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pie-legend b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pie-key { flex: 0 0 auto; width: 0.6rem; height: 0.6rem; border-radius: 2px; }
-.pie-s0 { fill: var(--v-pie-0, #ff6a1a); background: var(--v-pie-0, #ff6a1a); }
-.pie-s1 { fill: var(--v-pie-1, #ffd27a); background: var(--v-pie-1, #ffd27a); }
-.pie-s2 { fill: var(--v-pie-2, #c62f10); background: var(--v-pie-2, #c62f10); }
-.pie-s3 { fill: var(--v-pie-3, #5eb8ff); background: var(--v-pie-3, #5eb8ff); }
-.pie-s4 { fill: var(--v-pie-4, #3fce7a); background: var(--v-pie-4, #3fce7a); }
-.pie-s5 { fill: var(--v-pie-5, #7d6a58); background: var(--v-pie-5, #7d6a58); }
+.pie-s0 { fill: var(--pie-0); background: var(--pie-0); }
+.pie-s1 { fill: var(--pie-1); background: var(--pie-1); }
+.pie-s2 { fill: var(--pie-2); background: var(--pie-2); }
+.pie-s3 { fill: var(--pie-3); background: var(--pie-3); }
+.pie-s4 { fill: var(--pie-4); background: var(--pie-4); }
+.pie-s5 { fill: var(--pie-5); background: var(--pie-5); }
 /* The profit waterfall, on the Profit page and in its Home widget. */
 .pf-hatch-bg { fill: color-mix(in srgb, var(--unverified) 7%, transparent); }
 .pf-hatch-line { stroke: var(--unverified); stroke-opacity: 0.5; stroke-width: 1.4; }
@@ -2627,9 +2627,8 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
   height: 0.45rem;
   border-radius: 2px;
 }
-.legend-price { height: 2px; background: var(--gold); }
-.legend-volume { background: var(--accent); }
-/* Net worth chart colours (see home_networth_chart.go). */
+.legend-price { height: 2px; background: var(--ser-line); }
+.legend-volume { background: var(--ser-volume); }
 .legend-note { margin-left: auto; color: var(--muted); }
 /* A chart's SVG stretches to its panel, and text inside it would
    stretch with it: huge on a wide page, unreadable on a phone. app.js
@@ -2640,32 +2639,27 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
   font-family: var(--font-mono);
   font-size: calc(var(--fs-2xs) * var(--chart-text-scale, 1));
 }
-.chart-gridline { stroke: var(--hairline); stroke-width: 1; }
-.volume-gridline { stroke: var(--hairline); stroke-dasharray: 3 3; }
+.chart-gridline { stroke: color-mix(in srgb, var(--text) 14%, transparent); stroke-width: 1; }
+.volume-gridline { stroke: color-mix(in srgb, var(--text) 10%, transparent); stroke-dasharray: 3 3; }
 /* An axis label sits on its gridline and knocks the line out behind
    it: the outline is wide enough to close the gaps between glyphs,
    so the line never reads as a strike through the figure. */
 .chart-axis-label {
-  fill: var(--note);
+  fill: var(--text);
   paint-order: stroke;
   stroke: var(--panel);
   stroke-width: calc(6px * var(--chart-text-scale, 1));
   stroke-linejoin: round;
 }
-.volume-axis { fill: #d98a6a; text-anchor: end; }
-.chart-date-tick { fill: var(--muted); }
-/* Chart line, dot and band colors ride the theme tokens (values
-   equal to the hexes they replace on the default theme), so the
-   faction schemes recolor every chart the
-   same way the market trend charts already follow them. CSS wins
-   over the SVG presentation attributes the templates used to
-   carry, and over the band fills the Go chart builders set. */
-.pchart .chart-line { stroke: var(--gold); }
-.pchart .chart-line-stacked { stroke: var(--gold); }
-.pchart .chart-dot { fill: var(--gold); }
-.pchart .chart-dot-stacked { fill: var(--gold); }
+.volume-axis { fill: var(--text); text-anchor: end; }
+.chart-date-tick { fill: var(--muted-2); }
+.pchart .chart-line { stroke: var(--ser-line); }
+.pchart .chart-line-stacked { stroke: var(--ser-total); }
+.pchart .chart-dot { fill: var(--ser-line); }
+.pchart .chart-dot-stacked { fill: var(--ser-total); }
+.pchart .chart-volbar { fill: var(--ser-volume); fill-opacity: 0.8; }
 .pchart .cdot {
-  fill: var(--gold);
+  fill: var(--ser-line);
   fill-opacity: 0;
   stroke: none;
   cursor: pointer;
@@ -2674,12 +2668,12 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 .pchart .cdot:focus {
   outline: none;
   fill-opacity: 0.22;
-  stroke: var(--gold);
+  stroke: var(--ser-line);
   stroke-width: 1.5;
 }
 .pchart .cdot.is-selected {
   fill-opacity: 0.28;
-  stroke: var(--gold);
+  stroke: var(--ser-line);
   stroke-width: 1.5;
 }
 .ctip {
@@ -2862,7 +2856,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
   position: absolute;
   right: 0;
   top: calc(100% + 0.35rem);
-  z-index: 40;
+  z-index: var(--z-pop);
   min-width: 15rem;
   display: grid;
   padding: 0.3rem;
@@ -2956,7 +2950,6 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 }
 .modal {
   background: var(--panel);
-  border: 1px solid #6b3410;
   border-radius: var(--r-lg);
   /* A soft box-shadow: low alpha over a wide blur. A filter
      drop-shadow on this scrolling box rasterized coarsely over the
@@ -4102,7 +4095,7 @@ html[data-scheme="soe"] .searchwrap input[type="text"] { background-image: url("
   top: calc(100% + 0.25rem);
   left: 0;
   right: 0;
-  z-index: 50;
+  z-index: var(--z-pop);
   max-height: 16rem;
   overflow-y: auto;
   background: var(--input-bg);

@@ -182,7 +182,7 @@
       <h2>Signatures</h2>
       <div class="sc-table-wrap"><table class="sc-table sc-sigs">
         <thead><tr><th>ID</th><th>Type</th><th>Name</th><th>Signal</th><th>Distance</th></tr></thead>
-        <tbody>{{range $.Scan.Sigs}}<tr{{if lt .Pct 100}} class="partial"{{end}}><td class="sc-sig-id">{{.ID}}</td><td>{{if .Type}}{{.Type}}{{else}}<span class="muted">{{.Group}}</span>{{end}}</td><td>{{.Name}}</td><td><span class="sc-signal {{geo "w" .Pct}}"><span>{{.Pct}}%</span></span></td><td class="sc-num">{{.Dist}}</td></tr>{{end}}</tbody>
+        <tbody>{{range $.Scan.Sigs}}<tr{{if lt .Pct 100}} class="partial"{{end}}><td class="sc-sig-id">{{.ID}}</td><td>{{if .Type}}{{.Type}}{{else}}<span class="muted">{{.Group}}</span>{{end}}</td><td>{{.Name}}</td><td><span class="sc-signal"><span class="sc-bar {{geo "w" .Pct}}"></span><b>{{.Pct}}%</b></span></td><td class="sc-num">{{.Dist}}</td></tr>{{end}}</tbody>
       </table></div>
     </section>
   </div>

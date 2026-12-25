@@ -1015,12 +1015,12 @@ html[data-vision="blueyellow"][data-scheme="gallente"] { --v-good: #33d6b4; --v-
 html[data-vision="blueyellow"][data-scheme="triglavian"] { --v-bad: #ff6fa8; }
 html[data-vision="blueyellow"][data-scheme="soe"] { --v-good: #3dd6c8; --v-bad: #ff5ca8; --sch-hi: #a8e6ec; --sch-core: #d63838; --sch-accent: #d63838; --sch-nav-head: #7ce4f0; }
 
-/* Sheets that set their own series on an element: the build
-   plan, the pilot page's losses, the damage-at-range chart and
+/* Sheets that set their own series on an element: the planners'
+   maps, the pilot page's losses, the damage-at-range chart and
    the map's canvas layers (map.js reads these tokens). */
-html[data-vision] #plan { --plan-build: var(--v-good); --plan-risk: var(--v-bad); }
-html[data-vision="redgreen"] #plan { --plan-buy: #d9c7ff; --plan-fee: #fff2a8; }
-html[data-vision="blueyellow"] #plan { --plan-buy: #c9a2ff; }
+html[data-vision] :is(.cmap, #plan, .rx-legend) { --cmap-build: var(--v-good); --cmap-risk: var(--v-bad); }
+html[data-vision="redgreen"] :is(.cmap, #plan, .rx-legend) { --cmap-buy: #d9c7ff; --plan-fee: #fff2a8; }
+html[data-vision="blueyellow"] :is(.cmap, #plan, .rx-legend) { --cmap-buy: #c9a2ff; }
 html[data-vision] .pi { --pi-loss: var(--v-bad); }
 html[data-vision="redgreen"] .fit-stats,
 html[data-vision="redgreen"] .fit-range { --fr-1: #e0682f; --fr-2: #3f8fe0; --fr-3: #e8a8e0; --fr-4: #f0e05a; }

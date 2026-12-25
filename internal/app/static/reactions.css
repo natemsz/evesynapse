@@ -130,10 +130,10 @@
 .rx-legend { margin-left: auto; padding-bottom: 0.35rem; color: var(--muted); white-space: nowrap; }
 .rx-dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; margin: 0 0.15rem 0 0.55rem; vertical-align: middle; }
 .rx-dot:first-child { margin-left: 0; }
-.rx-dot-build { background: #3fce7a; }
-.rx-dot-buy { background: #5eb8ff; }
-.rx-dot-have { background: #2dd4bf; }
-.rx-dot-gold { background: var(--gold); }
+.rx-dot-build { background: var(--cmap-build); }
+.rx-dot-buy { background: var(--cmap-buy); }
+.rx-dot-have { background: var(--cmap-have); }
+.rx-dot-path { background: var(--accent); }
 .rx-pane[hidden] { display: none; }
 .rx-chain-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
 

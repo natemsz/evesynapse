@@ -93,6 +93,7 @@ function listMode() {
     window.matchMedia("(max-width: " + LIST_BELOW_REM + "rem)").matches);
 }
 var selected = "0";       // path
+var following = false;    // the reader picked a card: the rest steps back
 var custom = null;        // the server's totals for the current overrides
 var customSeq = 0;        // drops a stale answer when overrides change fast
 
@@ -224,16 +225,14 @@ function renderHeader(t) {
 
 function drawPlanWires(cols) {
   window.EveSynapseChainMap.draw(cols, {
-    stageSel: ".plan-stage",
+    stageSel: ".cmap-stage",
     nodeSel: ".plan-node[data-path]",
     idAttr: "data-path",
     parentAttr: "data-parent",
     scrollSel: ".plan-stage-cards",
     isHi: function (pid, cid, pEl, cEl) {
-      if (selected === "0") return false;
-      var pOn = pEl.classList.contains("plan-onpath") || pEl.classList.contains("plan-sel");
-      var cOn = cEl.classList.contains("plan-onpath") || cEl.classList.contains("plan-sel");
-      return pOn && cOn;
+      if (!following) return false;
+      return pEl.matches(".cmap-active, .cmap-rel") && cEl.matches(".cmap-active, .cmap-rel");
     },
   });
 }
@@ -277,12 +276,10 @@ function bottleneck(n, elapsed) {
 
 function nodeClass(n, elapsed) {
   var d = decide(n);
-  var cls = "plan-node";
-  if (d === "have") cls += " plan-have";
-  else if (d === "buy") cls += " plan-buy";
-  else cls += " plan-build";
-  if (d === "build" && bottleneck(n, elapsed)) cls += " plan-risk";
-  if (n.path === selected) cls += " plan-sel";
+  var cls = "cmap-node plan-node cmap-" + d;
+  if (d === "build" && bottleneck(n, elapsed)) cls += " cmap-risk";
+  if (n.path === selected) cls += " cmap-active";
+  else if (pathAnc[n.path] || pathDesc[n.path]) cls += " cmap-rel";
   return cls;
 }
 
@@ -358,14 +355,14 @@ function reactionPlanLink(n, text) {
   if (n.runs && n.runs > 0) href += "&mode=runs&runs=" + encodeURIComponent(n.runs);
   if (P.rxFac) href += "&fac=" + encodeURIComponent(P.rxFac);
   if (P.market && /^\d+$/.test(String(P.market))) href += "&region=" + encodeURIComponent(P.market);
-  var cls = "plan-origin-link plan-rx-link";
+  var cls = "cmap-link cmap-rx-link";
   var title = "Open chain in Reaction Planner";
   if (P.rxSlotsKnown) {
     if (P.rxSlotsFree > 0) {
-      cls += " plan-rx-free";
+      cls += " cmap-rx-free";
       title = P.rxSlotsFree + " of " + P.rxSlotsTotal + " reaction slots free: open chain in Reaction Planner";
     } else {
-      cls += " plan-rx-full";
+      cls += " cmap-rx-full";
       title = "All " + P.rxSlotsTotal + " reaction slots in use: open chain in Reaction Planner";
     }
   }
@@ -410,40 +407,39 @@ function nodeCard(n, elapsed, maxCost, parentPath) {
   // into the Reaction Planner for reaction nodes.
   var origin = "";
   if (!n.build && n.origin === "pi") {
-    origin = '<div class="plan-origin">Planetary interaction' +
+    origin = '<div class="cmap-note"><span>Planetary interaction' +
       (n.originTier ? " · " + esc(n.originTier) : "") +
-      ' <a class="plan-origin-link" href="/industry/pi/?product=' +
+      '</span> <a class="cmap-link" href="/industry/pi/?product=' +
       encodeURIComponent(n.name) + '">Plan it in the PI planner</a></div>';
   } else if (n.reaction) {
     var rxLink = reactionPlanLink(n, "Reaction Planner");
-    if (rxLink) origin = '<div class="plan-origin">' + rxLink + "</div>";
+    if (rxLink) origin = '<div class="cmap-note">' + rxLink + "</div>";
   } else if (!n.build && n.origin === "reaction") {
     var rxBuyLink = reactionPlanLink(n, "Open in Reaction Planner");
-    origin = '<div class="plan-origin">Reaction product' + (rxBuyLink ? " " + rxBuyLink : "") + "</div>";
+    origin = '<div class="cmap-note"><span>Reaction product</span>' + (rxBuyLink ? " " + rxBuyLink : "") + "</div>";
   }
   var bar = "";
   if (d !== "have") {
-    bar = '<div class="plan-bar"><div class="plan-fill' +
-      (risk ? " plan-risk" : buying ? " plan-buy" : "") +
+    bar = '<div class="cmap-bar"><div class="cmap-fill' +
+      (risk ? " cmap-fill-risk" : buying ? " cmap-fill-buy" : "") +
       " " + geo("w", pct) + '"></div></div>';
   }
   var cls = nodeClass(n, elapsed);
-  if (pathAnc[n.path] || pathDesc[n.path]) cls += " plan-onpath";
   // Depth reads from the layout, never from padding inside the
   // card: the stage column in map mode, the indented card box
   // (the .plan-kids wrapper) in list mode.
   return '<div class="' + cls + '" data-path="' + esc(n.path) +
     (parentPath != null ? '" data-parent="' + esc(parentPath) : "") +
     '" title="' + esc(nodeTitle(n)) + '" role="button" tabindex="0">' +
-    '<div class="plan-node-main">' +
-    '<div class="plan-node-top"><strong>' + esc(n.name) + "</strong>" +
-    '<span class="plan-chips">' +
+    '<div class="cmap-node-main">' +
+    '<div class="cmap-node-top"><strong>' + esc(n.name) + "</strong>" +
+    '<span class="cmap-chips">' +
     (n.build && n.short > 0 && n.path !== "0"
-      ? '<button type="button" class="plan-chip plan-chipbtn" data-plan-toggle="' + esc(n.path) +
+      ? '<button type="button" class="cmap-chip cmap-chipbtn" data-plan-toggle="' + esc(n.path) +
         '" aria-label="Toggle ' + esc(n.name) + ' between build and buy">' + esc(label) + "</button>"
-      : '<span class="plan-chip">' + esc(label) + "</span>") +
-    (risk ? '<span class="plan-flag">BOTTLENECK</span>' : "") + (listMode() ? fold : "") + "</span></div>" +
-    '<div class="plan-node-meta"><span class="plan-cost">' + iskC(cost) + "</span> " + (listMode() ? "" : fold) + meta + "</div>" +
+      : '<span class="cmap-chip">' + esc(label) + "</span>") +
+    (risk ? '<span class="cmap-flag">BOTTLENECK</span>' : "") + (listMode() ? fold : "") + "</span></div>" +
+    '<div class="cmap-node-meta"><span class="cmap-cost">' + iskC(cost) + "</span> " + (listMode() ? "" : fold) + meta + "</div>" +
     origin + bar + "</div></div>";
 }
 
@@ -525,6 +521,7 @@ function renderMap(t) {
   var root = tree();
   computePathSets();
   var saved = captureScroll(host);
+  wireClicks(host);
   if (listMode()) {
     host.innerHTML = renderNodeList(root, t.elapsed, t.landed || 1);
     wireMap(host);
@@ -539,13 +536,13 @@ function renderMap(t) {
     if (n.path !== "0" && n.path !== selected && !pathAnc[n.path]) return;
     kidsOf(n).forEach(function (k) { walk(k, n); });
   })(root, null);
-  var html = '<div class="plan-map-cols">';
+  var html = '<div class="cmap plan-map-cols' + (following ? " cmap-focus" : "") + '">';
   stages.forEach(function (list, depth) {
     if (!list || !list.length) return;
     var max = 0;
     list.forEach(function (e) { max = Math.max(max, nodeCost(e.n)); });
-    html += '<section class="plan-stage' + (list.length > 10 ? " plan-stage-dense" : "") +
-      '" data-depth="' + depth + '"><div class="plan-stage-cards">' +
+    html += '<section class="cmap-stage' + (list.length > 10 ? " cmap-stage-dense" : "") +
+      '" data-depth="' + depth + '"><div class="cmap-cards plan-stage-cards">' +
       list.map(function (e) { return nodeCard(e.n, t.elapsed, max || 1, e.parent ? e.parent.path : null); }).join("") +
       "</div></section>";
   });
@@ -577,20 +574,55 @@ function finishRender(host, saved) {
   restoreScroll(host, saved);
 }
 
+function toggleBranch(path) {
+  if (expanded[path]) delete expanded[path];
+  else {
+    expanded[path] = true;
+    expandSelects(path);
+  }
+  revealPath = path;
+  renderMap(currentTotals());
+}
+
+// A double-click opens or closes the branch its first click picked. That
+// pick lays the columns out again, so by the second click another card,
+// or none, can be under the pointer. Bound once to each page's map.
+var firstClick = null;    // path
+var clickHost = null;
+function wireClicks(host) {
+  if (host === clickHost) return;
+  clickHost = host;
+  host.addEventListener("click", function (ev) {
+    var path = firstClick;
+    firstClick = null;
+    if (ev.detail !== 2 || !path) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (path !== "0" && kidsOf(findNode(path)).length) toggleBranch(path);
+  }, true);
+  host.addEventListener("click", function (ev) {
+    if (!ev.target.closest(".plan-node, a, button")) stopFollowing();
+  });
+}
+
+// Following a pick fades the cards it neither uses nor feeds, as in the
+// Reaction Planner (chainmap.css .cmap-focus).
+function stopFollowing() {
+  if (!following) return;
+  following = false;
+  renderMap(currentTotals());
+}
+document.addEventListener("keydown", function (ev) {
+  if (ev.key === "Escape" && !ev.defaultPrevented && document.getElementById("plan-map")) stopFollowing();
+});
+
 // Event wiring shared by the column map and the narrow-screen
 // list: fold buttons, chip toggles, select, fold on double-click.
 function wireMap(host) {
   host.querySelectorAll("[data-plan-fold]").forEach(function (btn) {
     btn.addEventListener("click", function (ev) {
       ev.stopPropagation();
-      var path = btn.getAttribute("data-plan-fold");
-      if (expanded[path]) delete expanded[path];
-      else {
-        expanded[path] = true;
-        expandSelects(path);
-      }
-      revealPath = path;
-      renderMap(currentTotals());
+      toggleBranch(btn.getAttribute("data-plan-fold"));
     });
   });
   host.querySelectorAll("[data-plan-details]").forEach(function (btn) {
@@ -617,28 +649,15 @@ function wireMap(host) {
       // ever nests again.
       var t = ev && ev.target && ev.target.closest ? ev.target.closest("[data-path]") : el;
       if (t && t !== el) return;
-      selected = el.getAttribute("data-path");
+      var path = el.getAttribute("data-path");
+      following = !(following && path === selected);
+      selected = path;
+      if (ev && ev.detail === 1) firstClick = selected;
       renderMap(currentTotals());
       renderInspector(currentTotals());
       if (listMode()) showInspector(true);
     }
     el.addEventListener("click", pick);
-    el.addEventListener("dblclick", function (ev) {
-      // Double-click toggles the branch open/closed; a single
-      // click only selects. The fold button does the same for
-      // anyone who prefers it.
-      var t = ev && ev.target && ev.target.closest ? ev.target.closest("[data-path]") : el;
-      if (t && t !== el) return;
-      var n = findNode(el.getAttribute("data-path"));
-      if (!n || n.path === "0" || !kidsOf(n).length) return;
-      if (expanded[n.path]) delete expanded[n.path];
-      else {
-        expanded[n.path] = true;
-        expandSelects(n.path);
-      }
-      revealPath = n.path;
-      renderMap(currentTotals());
-    });
     el.addEventListener("keydown", function (ev) {
       if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(ev); }
     });
@@ -674,7 +693,7 @@ function showInspector(open) {
   if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
   // Beside the tree the reader stays where they are.
   if (panes === 3) return;
-  var to = con.querySelector(open ? (panes === 1 ? ".l-back" : ".l-close") : ".plan-sel");
+  var to = con.querySelector(open ? (panes === 1 ? ".l-back" : ".l-close") : ".cmap-active");
   if (to) to.focus({ preventScroll: true });
 }
 
@@ -812,7 +831,7 @@ function renderHubSplit(hub, t) {
   if (t.splitKnown) {
     html += "<p><small>" + P.marketName + " buy " + t.buyPctRound + "% · " +
       "Local stock " + t.stockPctRound + "%</small></p>";
-    html += '<div class="plan-bar"><div class="plan-fill plan-buy ' +
+    html += '<div class="cmap-bar"><div class="cmap-fill cmap-fill-buy ' +
       geo("w", t.buyPct) + '"></div></div>';
   } else {
     html += "<p><small>No priced value to split yet.</small></p>";
@@ -920,9 +939,16 @@ function setPayload(payload) {
   // survives, its buttons re-synced below.
   overrides = {};
   expanded = {};
+  following = false;
   selected = "0";
   custom = null;
   customSeq++;
+  // One branch starts open, so the tree shows that its parts open.
+  var first = kidsOf(tree()).filter(function (n) { return n.build && n.short > 0 && kidsOf(n).length; })[0];
+  if (first) {
+    selected = first.path;
+    expanded[first.path] = true;
+  }
   renderAll();
 }
 

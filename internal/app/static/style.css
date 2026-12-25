@@ -834,6 +834,9 @@ main {
   font-size: var(--fs-2xs); font-weight: var(--fw-display);
   letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
 }
+/* The view switch, at the right end of its row (framework_parts.html). */
+.view-mode { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 0 auto; }
+.view-mode svg { width: 1.1rem; height: 1.1rem; margin-right: 0.4rem; }
 /* A full-width section band: a bordered strip that spans its
    panel edge to edge (the consumer bleeds it with negative
    margins), separating one zone of a page from the next
@@ -1686,7 +1689,7 @@ footer .hash-pop {
    rule. */
 .badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .ib-tag,
 .prodline-chip, .fit-saved, .asmbadge, .ov-tag,
-.iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .ct-flag, .ov-live, .pc-type, .plan-chip, .plan-flag {
+.iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .ct-flag, .ov-live, .pc-type, .cmap-chip, .cmap-flag {
   font-family: var(--font-display);
   font-size: var(--fs-2xs);
   font-weight: var(--fw-display);
@@ -1703,7 +1706,7 @@ footer .hash-pop {
 @supports (text-box: trim-both cap alphabetic) {
   :is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .ib-tag:not(.ib-tag-phys),
       .prodline-chip, .fit-saved, .asmbadge, .ov-tag,
-      .iw-state, .co-state, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .pc-type, .plan-chip, .plan-flag) {
+      .iw-state, .co-state, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .pc-type, .cmap-chip, .cmap-flag) {
     text-box: trim-both cap alphabetic;
     padding-top: 0.42em !important;
     padding-bottom: 0.42em !important;
@@ -5490,7 +5493,6 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
 .insp-head { display: flex; align-items: flex-start; gap: 0.8rem; }
 .insp-head img { border-radius: var(--r-sm); }
 .insp-head h3 { margin: 0; }
-.insp-x { margin-left: auto; color: var(--muted); text-decoration: none; }
 .insp-copy { width: 100%; margin: 0.8rem 0 0.2rem; }
 .slotsec { margin-top: 0.9rem; }
 .slotsec h4 { margin: 0 0 0.3rem; }

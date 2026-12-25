@@ -168,7 +168,7 @@ test("capital-scale plan renders every view on first load", async function () {
   assert.ok(els["plan-buylist"].innerHTML.indexOf("<tfoot>") !== -1, "buylist has a total row");
   // Decision-map cards: state chip on the face, and the root
   // (1h of a 2h elapsed) trips the bottleneck flag.
-  assert.ok(els["plan-map"].innerHTML.indexOf("plan-chip") !== -1, "map cards carry a state chip");
+  assert.ok(els["plan-map"].innerHTML.indexOf("cmap-chip") !== -1, "map cards carry a state chip");
   assert.ok(els["plan-map"].innerHTML.indexOf("BOTTLENECK") !== -1, "map flags the bottleneck");
 });
 
@@ -204,16 +204,15 @@ test("decision map renders as stage columns by depth", async function () {
   assert.ok(s0 !== -1 && s1 !== -1, "root and component stages render");
   assert.ok(s0 < s1, "stages run shallow to deep, left to right");
   // The columns carry no depth labels.
-  assert.ok(map.indexOf("plan-stage-label") === -1, "no stage heading");
+  assert.ok(map.indexOf("cmap-stage-h") === -1, "no stage heading");
   assert.ok(map.indexOf("Final assembly") === -1 && map.indexOf("Sub-components") === -1, "no depth label text");
-  // Branches start collapsed: depth 2 exists in the payload but
-  // must not render until its parent is expanded.
-  assert.ok(map.indexOf('data-depth="2"') === -1, "no third stage before any expansion");
-  assert.ok(map.indexOf("Sub 0.0") === -1, "collapsed subs are not rendered");
+  // The first branch that can open starts open, the others closed.
+  assert.ok(map.indexOf('data-depth="2"') !== -1, "the open branch fills the third stage");
+  assert.strictEqual(map.split('aria-label="collapse ').length - 1, 1, "one branch starts open");
   // Cards know their parent (the map's connective tissue), and a
   // crowded stage switches to the dense card size.
   assert.ok(map.indexOf('data-parent="0"') !== -1, "component cards name the root as parent");
-  assert.ok(map.indexOf("plan-stage-dense") !== -1, "the 30-card stage renders dense");
+  assert.ok(map.indexOf("cmap-stage-dense") !== -1, "the 30-card stage renders dense");
 });
 
 test("narrow screens keep the classic indented card stack", async function () {
@@ -225,10 +224,10 @@ test("narrow screens keep the classic indented card stack", async function () {
   }, "map render");
   const map = els["plan-map"].innerHTML;
   assert.ok(map.indexOf("plan-map-cols") === -1, "no stage columns on a narrow screen");
-  assert.ok(map.indexOf("plan-stage") === -1, "no stage markup in list mode");
+  assert.ok(map.indexOf("cmap-stage") === -1, "no stage markup in list mode");
   assert.ok(map.indexOf("plan-kids") !== -1, "children nest in the indenting wrapper in list mode");
   assert.ok(map.indexOf("data-pad-left") === -1, "no content padding carries depth in list mode");
-  assert.ok(map.indexOf("plan-chip") !== -1, "list cards keep their state chips");
+  assert.ok(map.indexOf("cmap-chip") !== -1, "list cards keep their state chips");
 });
 
 test("PI leaf cards carry the origin line and the PI planner link", async function () {

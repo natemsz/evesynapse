@@ -3798,8 +3798,9 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
   .topbar-wordmark { margin-right: auto; }
   .page-sync { margin-left: 0; }
   .topsearch { flex: 0 1 28rem; min-width: 0; }
-  /* A 1px divider between the search field and the character switcher. */
-  .topbar-character { position: relative; }
+  /* The search field gives way; the switcher keeps its width. A 1px
+     divider stands between the two. */
+  .topbar-character { position: relative; flex: none; }
   .topbar-character::before {
     content: "";
     position: absolute;

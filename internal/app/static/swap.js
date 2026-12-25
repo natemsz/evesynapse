@@ -784,8 +784,7 @@
       } else if (typeof push === "string" && push.indexOf("target:") === 0) {
         scrollToTarget(push.slice(7));
         try {
-          window.history.replaceState(
-            { esSwap: 1, scroll: window.scrollY }, "", url);
+          keepScroll(url);
         } catch (e) { /* private mode: the landing still holds */ }
       } else if (push === "region") {
         // The new view starts at the top of its window: the
@@ -797,8 +796,7 @@
         if (anchor) {
           anchor.scrollIntoView({ block: "start" });
           try {
-            window.history.replaceState(
-              { esSwap: 1, scroll: window.scrollY }, "", url);
+            keepScroll(url);
           } catch (e) { /* private mode: the landing still holds */ }
         } else {
           window.scrollTo(0, 0);
@@ -874,6 +872,14 @@
       narrow: tbl.classList.contains("is-narrow")
     };
   }
+
+  // keepScroll writes where the reader is into this page's history
+  // entry, beside what the entry already holds (url: its new address).
+  function keepScroll(url) {
+    window.history.replaceState(
+      Object.assign({}, window.history.state, { esSwap: 1, scroll: window.scrollY }), "", url || window.location.href);
+  }
+  window.EveSynapseContent.keepScroll = keepScroll;
 
   function scrollToTarget(id) {
     var el = id && document.getElementById ? document.getElementById(id) : null;
@@ -1075,8 +1081,7 @@
       }
       if (opts.push !== false) {
         try {
-          window.history.replaceState(
-            { esSwap: 1, scroll: window.scrollY }, "", window.location.href);
+          keepScroll();
           window.history.pushState({ esSwap: 1, scroll: samePage ? window.scrollY : 0 }, "", url);
         } catch (e) { /* private mode: the swap still lands */ }
       }
@@ -1097,8 +1102,7 @@
       cachePut(url, page);
       if (opts.push !== false) {
         try {
-          window.history.replaceState(
-            { esSwap: 1, scroll: window.scrollY }, "", window.location.href);
+          keepScroll();
           window.history.pushState({ esSwap: 1, scroll: samePage ? window.scrollY : 0 }, "", url);
         } catch (e) { /* the swap still lands */ }
       }
@@ -1181,12 +1185,10 @@
   // Remember where this shell started: popping back past the first
   // swap restores it from here instead of reloading. Its assets
   // ride along so the restore prunes and adopts like any swap.
-  // The snapshot reads main as the server rendered it, modals
-  // inside, the shape every fetched page's entry has: the first
-  // hoist runs after it, because a snapshot taken once the modals
-  // had left main would restore a page with no modals at all.
+  // Main is as the server rendered it (app.js reads it before any
+  // widget runs), the shape every fetched page's entry has.
   cachePut(window.location.href, {
-    main: main.innerHTML,
+    main: window.EveSynapseContent.firstMain,
     subnav: subnavHTML(document),
     nav: navMarks(document),
     title: document.title,
@@ -1195,7 +1197,7 @@
   });
   hoistModals(document);
   try {
-    window.history.replaceState({ esSwap: 1, scroll: window.scrollY }, "", window.location.href);
+    keepScroll();
   } catch (e) { /* private mode: back button still fetches */ }
 
   window.addEventListener("popstate", function (ev) {

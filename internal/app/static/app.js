@@ -66,6 +66,11 @@
   function onContentReady(fn) {
     window.EveSynapseContent.onReady(fn);
   }
+  // The first page as the server sent it, read before any widget
+  // changes it: Back restores the page from this (swap.js), and the
+  // widgets set it up again.
+  var firstMain = document.getElementById("main-content");
+  window.EveSynapseContent.firstMain = firstMain ? firstMain.innerHTML : "";
 
   // --- Opening EveSynapse Axon ---------------------------------
   // Axon links go to evesynapse-axon://open, which Axon registers on
@@ -4676,6 +4681,7 @@
       table.classList.add("is-narrow");
       var p = cardSortPicker(table);
       if (p) p.hidden = false;
+      if (table.tBodies.length === 1) capList(table, table.tBodies[0].children);
     }
     // Removing .is-narrow above temporarily shortens the document during
     // measurement, which causes browsers to clamp window.scrollY upward;
@@ -4684,6 +4690,36 @@
       window.scrollTo(prevX, prevY);
     }
   }
+  // --- Long lists on a phone ----------------------------------
+  // Past 30 entries, a table in its narrow form or a list marked
+  // data-long shows its first 25 there, and a Show all button after
+  // it. layout.css picks the 25 from what is showing, so a sort or a
+  // filter picks them again. The history entry remembers the press,
+  // so Back returns to the same place.
+  function capList(list, entries) {
+    var target = location.hash && document.getElementById(location.hash.slice(1));
+    if (entries.length <= 30 || list.classList.contains("is-capped") ||
+      (history.state && history.state.showAll) || (target && list.contains(target))) return;
+    var more = document.createElement("button");
+    more.type = "button";
+    more.className = "btn l-more";
+    more.textContent = "Show all";
+    more.addEventListener("click", function () {
+      history.replaceState(Object.assign({}, history.state, { showAll: true }), "");
+      list.classList.remove("is-capped");
+      more.remove();
+      var next = entries[25] && entries[25].querySelector("a, button");
+      if (next) next.focus({ preventScroll: true });
+    });
+    list.classList.add("is-capped");
+    list.after(more);
+  }
+  function capLists(root) {
+    Array.prototype.forEach.call(root.querySelectorAll("[data-long]"), function (list) { capList(list, list.children); });
+  }
+  window.EveSynapseContent.onReady(capLists);
+  capLists(document);
+
   // One observer for every table's box: a width change schedules
   // one re-layout on the next frame. Boxes swapped out with their
   // page drop out of the observer when it is rebuilt on swap.

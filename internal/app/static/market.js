@@ -97,7 +97,7 @@
             con.scrollIntoView({ block: "start" });
           }
         }
-        if (push === "replace") history.replaceState({ esSwap: 1, scroll: window.scrollY }, "", url.pathname + url.search);
+        if (push === "replace") window.EveSynapseContent.keepScroll(url.pathname + url.search);
         else if (push) history.pushState({ esSwap: 1, scroll: window.scrollY }, "", url.pathname + url.search);
         // The swapped list is new content: the shared widgets (the
         // table's phone cards, its sort) set it up as they do a page,

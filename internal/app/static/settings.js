@@ -48,10 +48,7 @@
           else tabLinks[i].removeAttribute('aria-current');
         }
         if (window.history && window.history.replaceState) {
-          // The shell's state shape rides along: a bare state
-          // here would cost the entry its scroll record.
-          window.history.replaceState(
-            { esSwap: 1, scroll: window.scrollY }, '', '#' + id);
+          window.EveSynapseContent.keepScroll('#' + id);
         }
       };
       for (var t = 0; t < tabLinks.length; t++) {

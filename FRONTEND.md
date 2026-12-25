@@ -1314,6 +1314,10 @@ on the markup:
   cell (`width: 1%`) is reset on cards, so it never collapses.
 - The Sort picker sits inside the table's wrapper, so a table laid
   out in a grid keeps its place.
+- A narrow table with over 30 rows shows its first 25 and a **Show
+  all** button. The first 25 are of the rows showing, so a sort or a
+  filter picks them again, and Back returns to an opened list. Mark any
+  other long list `data-long` for the same (Wars).
 - Column widths set with a `<colgroup>` hold only while the table is a
   table.
 - With `data-narrow="scroll"` the text columns wrap on phones.
@@ -2140,6 +2144,7 @@ With less room: as many to a row as there is room for, down to one.
 - `.narrow-only`: on text in a cell: it shows only when the table is not a table, such as a unit the header gave
 - `.wide-only`: on text in a cell: it shows only while the table is a table, such as a second line a phone can do without
 - `.yours`: on a row: it is highlighted
+- `data-long`: on any other list of over 30 entries: on a phone it shows 25 and a Show all button, as a table does by itself
 - `data-row-sel`: on a row, with data-sel naming the address of a link in it: the whole row can be clicked
 - `data-sort`: on a cell: the plain value to sort by
 - `data-nosort`: on the table: people cannot sort it

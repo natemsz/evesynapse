@@ -141,7 +141,7 @@
   }
   function abmPush(url) {
     try {
-      window.history.replaceState({ esSwap: 1, scroll: window.scrollY }, "", window.location.href);
+      window.EveSynapseContent.keepScroll();
       window.history.pushState({ esSwap: 1, scroll: window.scrollY }, "", url);
     } catch (e) { /* private mode: the pane still lands */ }
   }

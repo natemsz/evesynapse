@@ -59,6 +59,7 @@ var dataPieces = []Piece{
 	},
 	{
 		ID: "table", Name: "Table", Group: Data,
+		Owns: []string{"l-more"},
 		Says: "Rows of data under a header row. It stays a table for as long as its columns fit, and people can sort it by any header.",
 		Narrow: []Form{
 			{"list", "Each row becomes a title with its facts under it, each with its label. A figure gets a line of its own."},
@@ -76,6 +77,7 @@ var dataPieces = []Piece{
 			{".narrow-only", "on text in a cell: it shows only when the table is not a table, such as a unit the header gave"},
 			{".wide-only", "on text in a cell: it shows only while the table is a table, such as a second line a phone can do without"},
 			{".yours", "on a row: it is highlighted"},
+			{"data-long", "on any other list of over 30 entries: on a phone it shows 25 and a Show all button, as a table does by itself"},
 			{"data-row-sel", "on a row, with data-sel naming the address of a link in it: the whole row can be clicked"},
 			{"data-sort", "on a cell: the plain value to sort by"},
 			{"data-nosort", "on the table: people cannot sort it"},

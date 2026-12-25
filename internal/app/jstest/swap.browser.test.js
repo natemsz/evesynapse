@@ -225,6 +225,7 @@ function makeEnv(opts) {
   };
   const pushes = [];
   const win = {
+    EveSynapseContent: {},
     location: { href: "https://app.test/characters/", origin: "https://app.test" },
     history: {
       replaceState: function () {},
@@ -332,6 +333,7 @@ function loadSwap(env) {
   global.DOMParser = env.win.DOMParser;
   global.CustomEvent = env.win.CustomEvent;
   global.URL = URL;
+  env.win.EveSynapseContent.firstMain = env.mainEl.innerHTML; // app.js, which runs first
   delete require.cache[require.resolve("../static/swap.js")];
   require("../static/swap.js");
   // Globals stay installed: the swap handlers resolve document and

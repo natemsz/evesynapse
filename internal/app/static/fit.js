@@ -3467,7 +3467,8 @@ if (typeof module !== "undefined" && module.exports) {
     var wb = workbench();
     if (!wb) return;
     var on = phoneOn();
-    var show = FitPhoneViews.sections(fitView);
+    // With no hull there is only the explorer to show.
+    var show = FitPhoneViews.sections(state.shipTypeId ? fitView : "browse");
     function vis(el, want) { if (el) el.classList.toggle("fv-off", on && !want); }
     vis(wb.querySelector(".fit-center"), show.center);
     vis(wb.querySelector(".fit-slots"), show.slots);

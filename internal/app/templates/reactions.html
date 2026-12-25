@@ -63,7 +63,7 @@
         <td class="num rx-strong{{if .Priced}}{{if .Good}} pos{{else}} neg{{end}}{{end}}" data-sort="{{.SlotDaySort}}">{{.SlotDay}}</td>
         <td class="num{{if .ChainPriced}}{{if .ChainGood}} pos{{else}} neg{{end}}{{else}} rx-gap{{end}}" data-sort="{{.ChainSlotDaySort}}">{{.ChainSlotDay}}</td>
         <td class="num{{if not .Traded}} rx-gap{{end}}" data-sort="{{.DemandSort}}">{{.Demand}}{{if .Share}}<small class="rx-sub{{if not .Sellable}} rx-thin{{end}}">Slot-day batch: {{.Share}}</small>{{end}}</td>
-        <td>{{if .Trend}}{{if .SparkCard}}<span class="spark-hover" tabindex="0"><span class="badge rx-tone-{{.TrendKey}}">{{.Trend}}</span>{{.SparkCard}}</span>{{else}}<span class="badge rx-tone-{{.TrendKey}}">{{.Trend}}</span>{{end}}{{else}}<span class="rx-gap">-</span>{{end}}</td>
+        <td>{{if .Trend}}{{if .SparkCard}}<span class="spark-hover" tabindex="0"><span class="badge rx-tone-{{.TrendKey}}">{{.Trend}}</span><span class="spark-pop">{{.SparkCard}}</span></span>{{else}}<span class="badge rx-tone-{{.TrendKey}}">{{.Trend}}</span>{{end}}{{else}}<span class="rx-gap">-</span>{{end}}</td>
         <td><a class="rx-plan" href="{{.Href}}">Plan</a></td>
       </tr>
     {{end}}

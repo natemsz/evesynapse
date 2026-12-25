@@ -13,7 +13,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"evesynapse/internal/app/chainmap"
 	"evesynapse/internal/app/module"
@@ -94,11 +93,8 @@ type planView struct {
 	StockNote       string // "Requirements are netted against everything your characters hold."
 	CountAssets     bool   // what the characters own is taken off what the plan needs
 	MaxRunNote      string // blueprint max production limit, "" when unknown
-	Skills          []string
-	Rows            []planRowView
 	Blueprints      []planBlueprintGroup
-	BlueprintNote   string        // where the ME/TE figures start
-	Shopping        []planRowView // reuses the row shape; only name/qty/price cells fill
+	BlueprintNote   string // where the ME/TE figures start
 
 	// The ME and TE the reader set for every blueprint, "" for none.
 	SetME, SetTE string
@@ -110,6 +106,9 @@ type planView struct {
 	SkillsJudge  *skillsJudge
 
 	Breakdown chainmap.Breakdown // the pop-up behind the margin tile
+
+	root   *buildplan.Node // the full build, for the CSV
+	nameOf func(int64) string
 }
 
 // judgeOption is one entry of the "Judge as" select.
@@ -134,44 +133,6 @@ type skillsJudge struct {
 	Lines    []skillJudgeLine
 	Summary  string
 	Tip      string // hover text for the glyph: coverage summary, or the short skills
-}
-
-// planRowView is one display row of the plan tree (or, with fewer
-// cells filled, of the shopping list).
-type planRowView struct {
-	Pad        int // indent in px (depth × 18)
-	Name       string
-	URL        string // item details page
-	Badge      string // "Build" | "Buy" | "Have"
-	Base       string // "×86 per run"
-	Need       string
-	Have       string
-	ToBuy      string
-	RunsLine   string // "3 runs → 300 produced"
-	ME         string // "10% (owned blueprint)"
-	Time       string
-	UnitPrice  string
-	LineCost   string
-	BvB        string // Buy-vs-build delta ("Build saves 1.2M" / "Buy saves 500K")
-	Note       string // surplus / cycle / covered-by-stock notes
-	SkillsLine string
-}
-
-// researchFrom says where a blueprint's ME or TE comes from (plan.js
-// has the same words).
-var researchFrom = map[string]string{"owned": "owned blueprint", "override": "set by you", "assumed": "not owned"}
-
-// researchLine writes a job's ME and TE and where they come from, once
-// when it is the same for both.
-func researchLine(n *buildplan.Node) string {
-	if n.Blueprint.Reaction {
-		return "Reaction formula"
-	}
-	me, te := fmt.Sprintf("ME %d%%", n.ME), fmt.Sprintf("TE %d%% (%s)", n.TE, researchFrom[n.TESource])
-	if n.MESource != n.TESource {
-		me += " (" + researchFrom[n.MESource] + ")"
-	}
-	return me + " · " + te
 }
 
 // countOf writes a count with its word: "1 run", "1,200 units".
@@ -387,51 +348,16 @@ func (app *planner) page(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if r.URL.Query().Get("format") == "csv" && view.Plan != nil {
+	if q.Get("format") == "csv" && view.Plan != nil {
 		app.servePlannerCSV(w, view.Plan)
 		return
 	}
-	if r.URL.Query().Get("format") == "json" && view.Plan != nil && view.Plan.Payload != "" {
+	if q.Get("format") == "json" && view.Plan != nil && view.Plan.Payload != "" {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_, _ = w.Write([]byte(view.Plan.Payload))
 		return
 	}
 	app.deps.Render(ctx, w, http.StatusOK, "planner.html", data)
-}
-
-// servePlannerCSV writes the build plan's material rows and
-// shopping list as a CSV download.
-func (app *planner) servePlannerCSV(w http.ResponseWriter, plan *planView) {
-	header := []string{"Item", "Per run", "Need", "Have", "To buy", "Build", "ME/TE", "Time", "Unit price", "Buy cost", "Buy vs build"}
-	rows := make([][]string, 0, len(plan.Rows)+len(plan.Shopping)+2)
-	for _, row := range plan.Rows {
-		rows = append(rows, []string{
-			row.Name,
-			row.Base,
-			row.Need,
-			row.Have,
-			row.ToBuy,
-			row.RunsLine,
-			row.ME,
-			row.Time,
-			row.UnitPrice,
-			row.LineCost,
-			row.BvB,
-		})
-	}
-	if len(plan.Shopping) > 0 {
-		rows = append(rows, []string{}) // blank separator
-		rows = append(rows, []string{"Shopping list", "Qty", "Unit price", "Line cost"})
-		for _, row := range plan.Shopping {
-			rows = append(rows, []string{
-				row.Name,
-				row.Need,
-				row.UnitPrice,
-				row.LineCost,
-			})
-		}
-	}
-	app.deps.ServeCSV(w, "build-plan", header, rows)
 }
 
 // countsAssets is whether a plan takes what the characters own off what
@@ -560,7 +486,7 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	switch {
 	case errors.Is(err, buildplan.ErrNotManufacturable):
 		return nil, "That item has no manufacturing blueprint in the local data, so it can't be planned."
-	case errors.Is(err, errPlanTooLarge):
+	case errors.Is(err, buildplan.ErrTooLarge):
 		return nil, "That plan is too large to lay out."
 	case err != nil:
 		logging.Errorf("planner: build plan for product %d: %v", productID, err)
@@ -584,12 +510,14 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 		return fmt.Sprintf("Type #%d", id)
 	}
 
-	root := trees.Full.Root
+	root := trees.Full
 	rootBP := root.Blueprint
 	view := &planView{
 		ProductTypeID: productID,
 		ProductName:   nameOf(productID),
 		Runs:          runs,
+		root:          root,
+		nameOf:        nameOf,
 	}
 	if rootBP != nil {
 		view.BlueprintName = nameOf(rootBP.BlueprintTypeID)
@@ -602,9 +530,6 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 		}
 		if rootBP.MaxProductionLimit > 0 {
 			view.MaxRunNote = "Blueprint max production limit: " + countOf(rootBP.MaxProductionLimit, "run")
-		}
-		for _, s := range rootBP.Skills {
-			view.Skills = append(view.Skills, fmt.Sprintf("%s %s", nameOf(s.TypeID), esi.RomanLevel(int(s.Level))))
 		}
 	}
 	view.CountAssets = countAssets
@@ -662,7 +587,6 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	view.HdrLanded, view.HdrLandedSub, view.HdrValue, view.HdrMargin, view.HdrMarginSub, view.HdrElapsed, view.HdrElapsedSub = planHeaderLines(meta)
 	view.Breakdown = planBreakdown(meta, &meta.Optimized)
 
-	buildplan.Walk(root, func(n *buildplan.Node) { view.Rows = append(view.Rows, planRow(n, nameOf)) })
 	blueprints, anyOwned := planBlueprintGroups(root, groups, in, nameOf)
 	view.Blueprints = blueprints
 	view.BlueprintNote = "Your own blueprints start at their real ME and TE, the rest at 0."
@@ -674,16 +598,6 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	}
 	if in.TEAll != nil {
 		view.SetTE = strconv.Itoa(*in.TEAll)
-	}
-
-	// The CSV's shopping list is the full build's buy list.
-	for _, line := range meta.Full.Shopping {
-		row := planRowView{Name: line.Name, Need: esi.FormatInt(line.Qty), UnitPrice: "no price data"}
-		if line.Known {
-			row.UnitPrice = isk(float64(line.Unit) / 100)
-			row.LineCost = isk(float64(line.Cost) / 100)
-		}
-		view.Shopping = append(view.Shopping, row)
 	}
 
 	return view, ""
@@ -706,77 +620,6 @@ func coveredBy(have, spare int64) string {
 	default:
 		return "left over from another job in this plan"
 	}
-}
-
-// planRow shapes one engine node for the tree table.
-func planRow(n *buildplan.Node, nameOf func(int64) string) planRowView {
-	row := planRowView{
-		Pad:  n.Depth * 18,
-		Name: nameOf(n.TypeID),
-		URL:  fmt.Sprintf("/items/type/%d/", n.TypeID),
-		Need: esi.FormatInt(n.RequiredQty),
-	}
-	if n.BasePerRun > 0 {
-		row.Base = "×" + esi.FormatInt(n.BasePerRun)
-	}
-	if n.Have > 0 {
-		row.Have = esi.FormatInt(n.Have)
-	}
-	switch {
-	case n.Blueprint != nil:
-		row.Badge = "Build"
-		row.RunsLine = runsLine(n.Runs, n.Jobs) + " → " + esi.FormatInt(n.ProducedQty)
-		row.ME = researchLine(n)
-		row.Time = humanize.Duration(time.Duration(n.TimeSeconds) * time.Second)
-		if len(n.Blueprint.Skills) > 0 {
-			parts := make([]string, 0, len(n.Blueprint.Skills))
-			for _, s := range n.Blueprint.Skills {
-				parts = append(parts, fmt.Sprintf("%s %s", nameOf(s.TypeID), esi.RomanLevel(int(s.Level))))
-			}
-			row.SkillsLine = "Requires " + strings.Join(parts, ", ")
-		}
-		var notes []string
-		if n.SurplusQty > 0 {
-			notes = append(notes, fmt.Sprintf("%s left over", esi.FormatInt(n.SurplusQty)))
-		}
-		if n.Spare > 0 {
-			notes = append(notes, esi.FormatInt(n.Spare)+" from another job's leftovers")
-		}
-		row.Note = strings.Join(notes, " · ")
-		if n.CostComplete {
-			row.LineCost = isk(n.LineCost)
-		} else {
-			row.LineCost = "partial"
-		}
-		// Per-node buy-vs-build delta.
-		if n.BvBApplicable && n.PriceKnown {
-			if n.BvBDelta > 0 {
-				row.BvB = "Build saves " + isk(n.BvBDelta)
-			} else if n.BvBDelta < 0 {
-				row.BvB = "Buy saves " + isk(-n.BvBDelta)
-			} else {
-				row.BvB = "Even"
-			}
-		}
-	case n.Shortfall <= 0:
-		row.Badge = "Have"
-		row.Note = coveredBy(n.Have, n.Spare)
-	default:
-		row.Badge = "Buy"
-		row.ToBuy = esi.FormatInt(n.Shortfall)
-		if n.PriceKnown {
-			row.UnitPrice = isk(n.UnitPrice)
-			row.LineCost = isk(n.LineCost)
-		} else {
-			row.UnitPrice = "no price data"
-		}
-		if n.Cycle {
-			row.Note = "part of a build cycle, buy it"
-		} else if n.DepthCapped {
-			row.Note = "chain cut off here, buy it"
-		}
-	}
-	return row
 }
 
 // sdePlannerSource resolves blueprints from the local SDE tables,

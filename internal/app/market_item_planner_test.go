@@ -496,7 +496,7 @@ func TestPlannerPrefetchMatchesLazy(t *testing.T) {
 	ctx := context.Background()
 
 	lazy := buildplanner.NewSDESource(app, ctx)
-	resLazy, err := buildplan.Build(lazy, 10001, buildplan.Input{Runs: 1})
+	rootLazy, err := buildplan.Build(lazy, 10001, buildplan.Input{Runs: 1})
 	if err != nil {
 		t.Fatalf("lazy build: %v", err)
 	}
@@ -505,19 +505,16 @@ func TestPlannerPrefetchMatchesLazy(t *testing.T) {
 	if warm.Memoized() != 641 {
 		t.Fatalf("prefetch memoized %d blueprints, want 641 (hull + 40 + 600)", warm.Memoized())
 	}
-	resWarm, err := buildplan.Build(warm, 10001, buildplan.Input{Runs: 1})
+	rootWarm, err := buildplan.Build(warm, 10001, buildplan.Input{Runs: 1})
 	if err != nil {
 		t.Fatalf("warm build: %v", err)
 	}
-	if resWarm.TooLarge || resLazy.TooLarge {
-		t.Fatalf("TooLarge warm=%v lazy=%v, want neither", resWarm.TooLarge, resLazy.TooLarge)
-	}
-	if got, want := capNodeCount(resWarm.Root), capNodeCount(resLazy.Root); got != want || got != 5441 {
+	if got, want := capNodeCount(rootWarm), capNodeCount(rootLazy); got != want || got != 5441 {
 		t.Fatalf("nodes warm=%d lazy=%d, want both 5441", got, want)
 	}
-	if resWarm.Root.LineCost != resLazy.Root.LineCost || resWarm.Root.CostComplete != resLazy.Root.CostComplete {
+	if rootWarm.LineCost != rootLazy.LineCost || rootWarm.CostComplete != rootLazy.CostComplete {
 		t.Fatalf("root money differs: warm %v/%v lazy %v/%v",
-			resWarm.Root.LineCost, resWarm.Root.CostComplete, resLazy.Root.LineCost, resLazy.Root.CostComplete)
+			rootWarm.LineCost, rootWarm.CostComplete, rootLazy.LineCost, rootLazy.CostComplete)
 	}
 }
 

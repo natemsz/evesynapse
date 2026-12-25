@@ -50,6 +50,9 @@ const maxDepth = 32
 // manufacturing blueprint in the local SDE.
 var ErrNotManufacturable = errors.New("product has no manufacturing blueprint")
 
+// ErrTooLarge marks a plan with more parts than a page can lay out.
+var ErrTooLarge = errors.New("plan is too large to lay out")
+
 // Blueprint is one manufacturable product's recipe: the
 // schema-011 blueprint row plus its materials and required skills.
 type Blueprint struct {
@@ -234,12 +237,6 @@ func JobRuns(runs, jobs, nth int64) int64 {
 	return (runs + jobs - 1 - nth) / jobs
 }
 
-// Result is a finished expansion.
-type Result struct {
-	Root     *Node
-	TooLarge bool
-}
-
 // MaterialForRuns is the EVE material formula: the runs-adjusted,
 // ME-discounted quantity for one material of one blueprint,
 // integers throughout (ceil via +99). The base-1 floor keeps a
@@ -359,7 +356,7 @@ func JobFee(eiv, systemIndex, structureFactor, facilityTax float64, alphaClone b
 // order), so a shared stockpile is never promised twice. A job makes
 // whole runs; what is left over goes to the next place that needs the
 // part, so a shared part never runs more than all its places need.
-func Build(src Source, rootProductTypeID int64, in Input) (*Result, error) {
+func Build(src Source, rootProductTypeID int64, in Input) (*Node, error) {
 	rootBP, ok := src.BlueprintForProduct(rootProductTypeID)
 	if !ok || rootBP == nil {
 		return nil, ErrNotManufacturable
@@ -414,7 +411,10 @@ func Build(src Source, rootProductTypeID int64, in Input) (*Result, error) {
 	}
 
 	root := b.expand(rootProductTypeID, rootBP, 0, 0, runs*QuantityPerRun(rootBP), "0", nil)
-	return &Result{Root: root, TooLarge: b.tooLarge}, nil
+	if b.tooLarge {
+		return nil, ErrTooLarge
+	}
+	return root, nil
 }
 
 // Walk visits every node pre-order.

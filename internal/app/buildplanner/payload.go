@@ -6,7 +6,6 @@ package buildplanner
 
 import (
 	"context"
-	"errors"
 	json "github.com/goccy/go-json"
 	"html/template"
 	"maps"
@@ -68,7 +67,6 @@ func onSaleLine(want, missing int64) string {
 type planNodeDTO struct {
 	ID    int64  `json:"id"`
 	Name  string `json:"name"`
-	URL   string `json:"url"`
 	Depth int    `json:"depth"`
 	Build bool   `json:"build"`
 	Need  int64  `json:"need"`
@@ -83,8 +81,6 @@ type planNodeDTO struct {
 	// Copies how many of the blueprint are owned.
 	Jobs      int64  `json:"jobs,omitempty"`
 	Copies    int64  `json:"copies,omitempty"`
-	Produced  int64  `json:"produced"`
-	Surplus   int64  `json:"surplus"`
 	ME        int    `json:"me"`
 	TE        int    `json:"te"`
 	MESource  string `json:"meSrc"`
@@ -107,8 +103,6 @@ type planNodeDTO struct {
 	BuildCost  int64  `json:"buildCost"`
 	Delta      int64  `json:"delta"`
 	DeltaOn    bool   `json:"deltaOn"`
-	Cycle      bool   `json:"cycle"`
-	Capped     bool   `json:"capped"`
 	Origin     string `json:"origin,omitempty"`
 	OriginTier string `json:"originTier,omitempty"`
 	// Reaction: a reaction formula made in the plan's refinery (the
@@ -137,11 +131,10 @@ func planOriginClassifier(groups map[int64]string) func(int64, string) (string, 
 func planNodeToDTO(n *buildplan.Node, nameOf func(int64) string, originOf func(int64, string) (string, string)) *planNodeDTO {
 	d := &planNodeDTO{
 		ID: n.TypeID, Name: nameOf(n.TypeID),
-		URL:   "/items/type/" + strconv.FormatInt(n.TypeID, 10) + "/",
 		Depth: n.Depth, Build: n.Blueprint != nil,
 		Need: n.RequiredQty, Have: n.Have, Spare: n.Spare, Short: n.Shortfall, Bought: n.Bought,
-		Runs: n.Runs, Produced: n.ProducedQty, Surplus: n.SurplusQty,
-		ME: n.ME, TE: n.TE, MESource: n.MESource, TESource: n.TESource,
+		Runs: n.Runs,
+		ME:   n.ME, TE: n.TE, MESource: n.MESource, TESource: n.TESource,
 		TimeSec:   n.TimeSeconds,
 		Materials: planCents(n.LineCost), Complete: n.CostComplete,
 		Unit: planCents(n.UnitPrice), Known: n.PriceKnown,
@@ -151,7 +144,6 @@ func planNodeToDTO(n *buildplan.Node, nameOf func(int64) string, originOf func(i
 		Save:      planCents(n.ResearchSaving), SaveKnown: n.ResearchKnown,
 		// The product's own saving is the verdict's to state, once.
 		Delta: planCents(n.BvBDelta), DeltaOn: n.BvBApplicable && n.Depth > 0,
-		Cycle: n.Cycle, Capped: n.DepthCapped,
 	}
 	if originOf != nil && n.Blueprint == nil {
 		d.Origin, d.OriginTier = originOf(n.TypeID, d.Name)
@@ -199,39 +191,32 @@ func (p planPreset) buys(overrides map[string]bool) func(*buildplan.Node) bool {
 // reader's own mask (nil without one). Each is its own expansion, so
 // stock and leftover units only go to parts the scenario really makes.
 type planTrees struct {
-	Full                       *buildplan.Result
-	Optimized, BuyComp, Custom *buildplan.Node
+	Full, Optimized, BuyComp, Custom *buildplan.Node
 }
-
-var errPlanTooLarge = errors.New("plan is too large to lay out")
 
 func expandPlan(src buildplan.Source, productID int64, in buildplan.Input, crew planCrew, q url.Values) (planTrees, error) {
 	var failed error
-	expand := func(p planPreset, overrides map[string]bool) *buildplan.Result {
+	expand := func(p planPreset, overrides map[string]bool) *buildplan.Node {
 		in.Buy, in.Jobs = p.buys(overrides), nil
-		res, err := buildplan.Build(src, productID, in)
-		if err == nil && !res.TooLarge && crew.Split {
+		root, err := buildplan.Build(src, productID, in)
+		if err == nil && crew.Split {
 			// Every job rounds its materials up on its own, so the plan is
 			// built again with the split in it.
-			in.Jobs = planSplit(res.Root, crew)
-			res, err = buildplan.Build(src, productID, in)
-		}
-		if err == nil && res.TooLarge {
-			err = errPlanTooLarge
+			in.Jobs = planSplit(root, crew)
+			root, err = buildplan.Build(src, productID, in)
 		}
 		if err != nil {
 			failed = err
-			return &buildplan.Result{}
 		}
-		return res
+		return root
 	}
 	trees := planTrees{
 		Full:      expand(planPresetFull, nil),
-		Optimized: expand(planPresetOptimized, nil).Root,
-		BuyComp:   expand(planPresetBuyComponents, nil).Root,
+		Optimized: expand(planPresetOptimized, nil),
+		BuyComp:   expand(planPresetBuyComponents, nil),
 	}
 	if preset, overrides, ok := planMaskFromQuery(q); ok {
-		trees.Custom = expand(preset, overrides).Root
+		trees.Custom = expand(preset, overrides)
 	}
 	return trees, failed
 }
@@ -343,13 +328,12 @@ func (r *planRollup) add(n *buildplan.Node) {
 	}
 }
 
-// planPayload is the whole client blob: the tree with every
-// figure, the three canonical preset totals (the cross-check),
-// and the run's inputs. Money is integer cents throughout.
+// planPayload is the plan as the page needs it: the tree with every
+// figure, each scenario's totals, and the run's inputs. Money is integer
+// cents throughout.
 type planPayload struct {
 	Product    int64   `json:"product"`
 	Name       string  `json:"name"`
-	Produced   int64   `json:"produced"`
 	Market     string  `json:"market"`
 	MarketName string  `json:"marketName"`
 	SystemID   int64   `json:"system"`
@@ -624,15 +608,14 @@ func buildPlanPayload(trees planTrees, productID int64, prices map[int64]esi.Mar
 		tot.Root = planNodeToDTO(root, nameOf, originOf)
 		return tot
 	}
-	full := totals(trees.Full.Root) // first: it sets the job times the tree shows
+	full := totals(trees.Full) // first: it sets the job times the tree shows
 	p := &planPayload{
 		Product: productID, Name: nameOf(productID),
-		Produced:  trees.Full.Root.ProducedQty,
 		Slots:     crew.Slots(),
 		RxSlots:   crew.RxSlots(),
 		Split:     crew.Split,
 		Crew:      crew,
-		Root:      planNodeToDTO(trees.Full.Root, nameOf, originOf),
+		Root:      planNodeToDTO(trees.Full, nameOf, originOf),
 		Full:      full,
 		Optimized: withTree(trees.Optimized),
 		BuyComp:   withTree(trees.BuyComp),

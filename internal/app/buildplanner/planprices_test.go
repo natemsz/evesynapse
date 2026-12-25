@@ -183,7 +183,7 @@ func TestPlanUnpricedLeafStaysUnpriced(t *testing.T) {
 		Adjusted:  map[int64]float64{34: 5.5, 5002: 950, 5001: planFossilAdjusted},
 		CostIndex: 0.001,
 	})
-	if trees.Full.Root.CostComplete {
+	if trees.Full.CostComplete {
 		t.Error("root cost complete with an unpriced mineral, want incomplete")
 	}
 	p := buildPlanPayload(trees, 5001, prices, planCrew{Pilots: []planPilot{{Mfg: 1, Rx: 1}}}, nil, planFixtureName, nil)

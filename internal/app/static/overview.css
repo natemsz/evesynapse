@@ -27,13 +27,16 @@
 .ov-share-link { font-size: var(--fs-xs); }
 
 /* ---- Trained banner ---- */
-.ov-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.1rem; margin-bottom: 1rem; padding: 0.6rem 0.8rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: color-mix(in srgb, var(--good) 14%, transparent); }
+/* What it says on the left, then the skills in columns as wide as the
+   banner allows: one on a phone. */
+.ov-banner { display: grid; grid-template-columns: fit-content(30%) minmax(0, 1fr) auto; align-items: start; gap: 0.5rem 1.1rem; margin-bottom: 1rem; padding: 0.6rem 0.8rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: color-mix(in srgb, var(--good) 14%, transparent); }
 .ov-bchip { padding: 0.18rem 0.55rem; border-radius: var(--r-xs); background: var(--good); color: #0b1206; font-weight: 700; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.05em; }
-.ov-bitem { font-size: var(--fs-sm); }
+.ov-blist { display: grid; grid-template-columns: repeat(auto-fill, min(100%, 26rem)); gap: 0.35rem 1.5rem; margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); }
+.ov-blist > li { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.ov-bitem :is(.lv, .when) { white-space: nowrap; }
 .ov-bitem .lv { color: var(--text-bright); }
 .ov-bitem .when { color: var(--muted); font-size: var(--fs-xs); }
-.ov-badd { font-weight: 600; }
-.ov-bx { margin-left: auto; }
+.ov-badd { flex: none; font-weight: 600; }
 /* The dismiss is a bare glyph, not a standard control: without
    the min-height reset it inherits the shared button rule's
    control-height floor (style.css), and that floor, not the

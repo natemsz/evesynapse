@@ -60,9 +60,11 @@
   {{if $v.TrainedEntries}}
   <div class="ov-banner l-root" role="status">
     <span class="ov-bchip">Trained since your last visit</span>
+    <ul class="ov-blist">
     {{range $v.TrainedEntries}}
-    <span class="ov-bitem">{{.Skill}} <span class="lv">Level {{.Level}}</span> <span class="when">({{.When}})</span>{{if .StageHref}} <a class="ov-badd" href="{{.StageHref}}">+ Plan L{{.NextLevel}}</a>{{end}}</span>
+    <li><span class="ov-bitem">{{.Skill}} <span class="lv">Level {{.Level}}</span> <span class="when">({{.When}})</span></span>{{if .StageHref}} <a class="ov-badd" href="{{.StageHref}}">+ Plan L{{.NextLevel}}</a>{{end}}</li>
     {{end}}
+    </ul>
     <form class="ov-bx" method="post" action="/notifications/read">
       <input type="hidden" name="kind" value="skill">
       <input type="hidden" name="character" value="{{$v.CharacterID}}">

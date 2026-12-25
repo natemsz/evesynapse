@@ -14,12 +14,9 @@
 
   var pending = null;
 
-  // onePane reports whether the console shows one pane at a time
-  // (the narrow layout), where the tree is the reader's whole
-  // screen and a category tap must not swap it away.
-  function onePane(con) {
-    return !!con && con.clientWidth < 46 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-  }
+  // onePane: the console shows one pane at a time, so the tree is the
+  // reader's whole screen and a category tap must not swap it away.
+  function onePane(con) { return window.EveSynapseContent.panes(con) === 1; }
 
   // addAllRow gives an open category, as its first child, a row
   // that opens the category's whole item list. On a narrow page a

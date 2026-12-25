@@ -1918,6 +1918,9 @@ Assets and the Character overview are the worked examples.
   with nothing picked (the directory is the reader's place), 1 with
   a directory entry open, 2 with a row open in the inspector. The
   server already knows this from the query; no script decides it.
+- **A script asks how many panes show.** `EveSynapseContent.panes(con)`
+  is 1 in the phone's form, 2 or 3 side by side, and 0 without a
+  console. Don't measure the width for it.
 - **The console shows as many panes as fit, always the deepest.**
   70rem and up: all three side by side (the inspector's column
   opens with it). 46 to 70rem: directory and main, and an open

@@ -36,6 +36,12 @@
       }
       return neg && out !== "0" ? "-" + out : out;
     },
+    // panes is how many panes a console shows side by side: 1 is the
+    // phone's form, 0 no console. layout.css sets it per width.
+    panes: function (con) {
+      var panes = con && con.querySelector(".l-panes");
+      return panes ? parseInt(getComputedStyle(panes).getPropertyValue("--l-mode"), 10) || 1 : 0;
+    },
     copyText: function (text, onDone, onFail) {
       var ok = function () { if (onDone) onDone(); };
       var fb = function () {

@@ -1037,15 +1037,6 @@
     return "keep";
   }
 
-  // consoleMode reports how many panes the page's console shows
-  // right now (layout.css sets --l-mode per width), 0 without one.
-  // The job board (jobs.css) is a console of its own.
-  function consoleMode() {
-    var panes = main && main.querySelector(".l-console .l-panes");
-    if (!panes) return 0;
-    return parseInt(window.getComputedStyle(panes).getPropertyValue("--l-mode"), 10) || 1;
-  }
-
   function navigate(url, opts) {
     opts = opts || {};
     if (navController && navController.abort) navController.abort();
@@ -1069,7 +1060,7 @@
         // A link between console levels (data-l-step) opens a new
         // screen while the console shows one pane: it lands at the
         // console's top. Side by side, the page's own rule holds.
-        else if (opts.step && consoleMode() === 1) landing = "region";
+        else if (opts.step && window.EveSynapseContent.panes(main && main.querySelector(".l-console")) === 1) landing = "region";
         landScroll = landing === "keep" ? window.scrollY : landing;
         if (landing === "top" || landing === "instant") samePage = false;
       }

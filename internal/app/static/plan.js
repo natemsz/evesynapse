@@ -712,9 +712,7 @@ function inspectorOpen() {
   return !!con && con.getAttribute("data-depth") === "2";
 }
 function showInspector(open) {
-  var con = planConsole();
-  // How many panes show side by side: one is the phone's form.
-  var panes = parseInt(window.getComputedStyle(con.querySelector(".l-panes")).getPropertyValue("--l-mode"), 10);
+  var con = planConsole(), panes = window.EveSynapseContent.panes(con);
   if (open) treeScroll = window.scrollY;
   con.setAttribute("data-depth", open ? "2" : "1");
   if (panes === 1) {

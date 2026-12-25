@@ -145,14 +145,6 @@
       window.history.pushState({ esSwap: 1, scroll: window.scrollY }, "", url);
     } catch (e) { /* private mode: the pane still lands */ }
   }
-  function abmOnePane(con) {
-    var panes = con.querySelector(".l-panes");
-    return panes && parseInt(window.getComputedStyle(panes).getPropertyValue("--l-mode"), 10) === 1;
-  }
-  function abmDrawerForm(con) {
-    var panes = con.querySelector(".l-panes");
-    return panes && parseInt(window.getComputedStyle(panes).getPropertyValue("--l-mode"), 10) !== 3;
-  }
   function abmOpen(con, id, href) {
     var seq = ++abmPickSeq;
     // A newer pick cancels the pick still in flight; the
@@ -166,7 +158,7 @@
     abmMarkPicked(con, id);
     con.setAttribute("data-depth", "2");
     abmSetPane(con, '<aside class="l-pane l-pane--insp insp abm-insp" aria-label="Selected rolled item"><p class="muted cs-panel-loading">Loading\u2026</p></aside>');
-    if (abmOnePane(con)) con.scrollIntoView();
+    if (window.EveSynapseContent.panes(con) === 1) con.scrollIntoView();
     abmFetchFrag(id, ctrl).then(function (html) {
       if (abmInflight === ctrl) abmInflight = null;
       if (seq !== abmPickSeq || !document.contains(con)) return;
@@ -189,7 +181,7 @@
     con.setAttribute("data-depth", "1");
     abmMarkPicked(con, "");
     abmPush(href);
-    if (abmOnePane(con)) window.scrollTo(0, abmListScroll);
+    if (window.EveSynapseContent.panes(con) === 1) window.scrollTo(0, abmListScroll);
   }
   function abmPlainClick(e) {
     return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
@@ -231,7 +223,7 @@
     if (t && t.closest && t.closest("input, textarea, select, [contenteditable], dialog")) return;
     if (document.querySelector("dialog[open], :popover-open")) return;
     var con = document.querySelector('.l-console.abm[data-depth="2"]');
-    if (!con || !abmDrawerForm(con)) return;
+    if (!con || window.EveSynapseContent.panes(con) === 3) return;
     var close = con.querySelector(".l-pane--insp .l-close");
     if (close && close.checkVisibility()) return;
     if (!con.querySelector(".l-pane--insp .cs-panel-loading")) return;

@@ -16,16 +16,11 @@ package buildplan
 // plus the run's installation fee, all divided by the units one
 // run produces.
 //
-// Two deliberate approximations, both standard for build-cost
-// pricing and invisible at the magnitudes involved:
-//
-//   - fractional runs: a component consumed in the hundreds is
-//     costed per unit, not rounded up to whole production runs
-//     of that component the way a single real job would be;
-//   - the installation fee of a node whose direct materials do
-//     not all carry an adjusted price is left out of that node's
-//     cost rather than guessed (materials dominate; see JobFee
-//     for what the fee is charged on).
+// One deliberate approximation, standard for build-cost pricing
+// and invisible at the magnitudes involved: fractional runs. A
+// component consumed in the hundreds is costed per unit, not
+// rounded up to whole production runs of that component the way a
+// single real job would be.
 //
 // A cycle in the graph (A builds from B builds from A) prices
 // the repeated type at its leaf price, the same leaf the tree
@@ -70,7 +65,8 @@ type unitCostResult struct {
 // NewUnitCoster wires a coster: src supplies blueprints by
 // product, leafPrice prices a type that has no blueprint (or
 // closes a cycle), adjusted carries the EIV base per type for
-// installation fees (may be nil: fees then contribute nothing).
+// installation fees. With no price list every fee is 0 and the cost
+// still reads as known, so the caller checks that it has one.
 func NewUnitCoster(src Source, leafPrice func(typeID int64) (float64, bool), adjusted map[int64]float64, profile CostProfile) *UnitCoster {
 	if profile.MatFactor <= 0 {
 		profile.MatFactor = 1

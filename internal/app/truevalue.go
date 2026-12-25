@@ -48,7 +48,7 @@ import (
 // ---------------------------------------------------------------------------
 
 const (
-	trueValueProfileVersion = 1
+	trueValueProfileVersion = 2
 
 	trueValueComponentME = 10 // components: fully researched
 	trueValueShipME      = 2  // hulls: BPCs trade at ME 0-2

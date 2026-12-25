@@ -98,7 +98,7 @@ type planView struct {
 	Skills          []string
 	Rows            []planRowView
 	Blueprints      []planBlueprintGroup
-	NoCopy          int           // blueprints the plan uses with no copy on file
+	BlueprintNote   string        // where the ME/TE figures start
 	Shopping        []planRowView // reuses the row shape; only name/qty/price cells fill
 	ShoppingTotal   string        // "" when some lines are unpriced
 	TotalTime       string
@@ -107,8 +107,7 @@ type planView struct {
 	MarginNote      string
 	PricesNote      string
 
-	// The number boxes hold only what the reader set, "" where the
-	// plan picks the figure itself and shows it as the placeholder.
+	// What the reader set, "" where the plan picks the figure itself.
 	SetME, SetTE, SetSlots, SetRxSlots, SetTime string
 
 	// "Judge as" scoping (character or tag), empty/nil when the
@@ -183,12 +182,13 @@ type planRowView struct {
 }
 
 // planBlueprint is one blueprint's row in the ME/TE settings: the
-// figures the plan uses, and the reader's own where one is set.
+// figures the plan uses, and the ones it starts from.
 type planBlueprint struct {
-	ID           int64 // blueprint type ID, behind the me_ and te_ fields
-	Product      string
-	ME, TE       int
-	SetME, SetTE string
+	ID      int64 // blueprint type ID, behind the me_ and te_ fields
+	Product string
+	ME, TE  int
+	Owned   bool
+	Own     buildplan.OwnedBlueprint
 }
 
 // planBlueprintGroup is the blueprints of one kind of product. The
@@ -204,9 +204,9 @@ type planBlueprintGroup struct {
 const planBlueprintsOpen = 12
 
 // planBlueprintGroups lists each blueprint the tree builds from once,
-// grouped by what it makes, and counts those with no copy on file.
-// Reaction formulas cannot be researched, so they are left out.
-func planBlueprintGroups(root *buildplan.Node, groups map[int64]string, meSet, teSet map[int64]int, nameOf func(int64) string) (out []planBlueprintGroup, noCopy int) {
+// grouped by what it makes, and says whether any is owned. Reaction
+// formulas cannot be researched, so they are left out.
+func planBlueprintGroups(root *buildplan.Node, groups map[int64]string, in buildplan.Input, nameOf func(int64) string) (out []planBlueprintGroup, anyOwned bool) {
 	seen := map[int64]bool{}
 	at := map[string]int{}
 	buildplan.Walk(root, func(n *buildplan.Node) {
@@ -215,16 +215,11 @@ func planBlueprintGroups(root *buildplan.Node, groups map[int64]string, meSet, t
 		}
 		id := n.Blueprint.BlueprintTypeID
 		seen[id] = true
-		if n.MESource == "assumed" {
-			noCopy++
-		}
 		row := planBlueprint{ID: id, Product: nameOf(n.TypeID), ME: n.ME, TE: n.TE}
-		if v, ok := meSet[id]; ok {
-			row.SetME = strconv.Itoa(v)
-		}
-		if v, ok := teSet[id]; ok {
-			row.SetTE = strconv.Itoa(v)
-		}
+		row.Own, row.Owned = in.Owned[id]
+		anyOwned = anyOwned || row.Owned
+		_, meSet := in.MEOverride[id]
+		_, teSet := in.TEOverride[id]
 		name := ""
 		if n != root {
 			name = cmp.Or(groups[n.TypeID], "Other")
@@ -236,14 +231,14 @@ func planBlueprintGroups(root *buildplan.Node, groups map[int64]string, meSet, t
 			out = append(out, planBlueprintGroup{Name: name})
 		}
 		out[i].Rows = append(out[i].Rows, row)
-		out[i].Open = out[i].Open || row.SetME != "" || row.SetTE != ""
+		out[i].Open = out[i].Open || meSet || teSet
 	})
 	for i := range out {
 		out[i].Open = out[i].Open || len(seen) <= planBlueprintsOpen
 		slices.SortFunc(out[i].Rows, func(a, b planBlueprint) int { return cmp.Compare(a.Product, b.Product) })
 	}
 	slices.SortFunc(out, func(a, b planBlueprintGroup) int { return cmp.Compare(a.Name, b.Name) })
-	return out, noCopy
+	return out, anyOwned
 }
 
 // planEfficiencies reads the figures set for single blueprints: me_ or
@@ -448,9 +443,14 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	if n, ok := planNumber(q.Get("runs"), 1, plannerMaxRunsInput); ok {
 		runs = int64(n)
 	}
-	meSet, teSet := planEfficiencies(q, "me_", 10), planEfficiencies(q, "te_", 20)
-	assumedME, _ := planNumber(q.Get("me"), 0, 10)
-	assumedTE, _ := planNumber(q.Get("te"), 0, 20)
+	setForAll := func(name string, most float64) *int {
+		v, ok := planNumber(q.Get(name), 0, most)
+		if !ok {
+			return nil
+		}
+		n := int(v)
+		return &n
+	}
 
 	src := &sdePlannerSource{app: app, ctx: ctx, memo: make(map[int64]*buildplan.Blueprint), none: make(map[int64]bool), reactions: q.Get("react") == "1"}
 	// Warm the blueprint closure up front: expansion walks the
@@ -508,12 +508,13 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	}
 	rxView, rxFac := app.planReactions(ctx, q, allCharIDs, rxLevel, rxKnown)
 
-	res, err := buildplan.Build(src, productID, buildplan.Input{
+	in := buildplan.Input{
 		Runs:               runs,
-		MEOverride:         meSet,
-		TEOverride:         teSet,
+		MEOverride:         planEfficiencies(q, "me_", 10),
+		TEOverride:         planEfficiencies(q, "te_", 20),
 		Owned:              owned,
-		Assumed:            buildplan.OwnedBlueprint{ME: int(assumedME), TE: int(assumedTE)},
+		MEAll:              setForAll("me", 10),
+		TEAll:              setForAll("te", 20),
 		Stock:              stock,
 		Prices:             prices,
 		CostIndex:          costIndex,
@@ -524,7 +525,8 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 		FacilityTax:        facTax,
 		AlphaClone:         alphaClone,
 		Reaction:           rxFac,
-	})
+	}
+	res, err := buildplan.Build(src, productID, in)
 	if errors.Is(err, buildplan.ErrNotManufacturable) {
 		return nil, "That item has no manufacturing blueprint in the local data, so it can't be planned."
 	}
@@ -644,14 +646,24 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	view.HdrLanded, view.HdrLandedSub, view.HdrValue, view.HdrMargin, view.HdrMarginSub, view.HdrElapsed, view.HdrElapsedSub = planHeaderLines(meta)
 
 	buildplan.Walk(root, func(n *buildplan.Node) { view.Rows = append(view.Rows, planRow(n, nameOf)) })
-	view.Blueprints, view.NoCopy = planBlueprintGroups(root, groups, meSet, teSet, nameOf)
+	blueprints, anyOwned := planBlueprintGroups(root, groups, in, nameOf)
+	view.Blueprints = blueprints
+	view.BlueprintNote = "Your own blueprints start at their real ME and TE, the rest at 0."
+	if !anyOwned {
+		view.BlueprintNote = "None of these blueprints are owned by " + cmp.Or(scope.Label, "your characters") + ", so each starts at 0."
+	}
 	set := func(name string, inUse float64) string {
 		if _, ok := planNumber(q.Get(name), 0, 1); !ok {
 			return ""
 		}
 		return strconv.FormatFloat(inUse, 'f', -1, 64)
 	}
-	view.SetME, view.SetTE = set("me", assumedME), set("te", assumedTE)
+	if in.MEAll != nil {
+		view.SetME = strconv.Itoa(*in.MEAll)
+	}
+	if in.TEAll != nil {
+		view.SetTE = strconv.Itoa(*in.TEAll)
+	}
 	view.SetSlots, view.SetRxSlots = set("slots", float64(meta.Slots)), set("rslots", float64(meta.RxSlots))
 	view.SetTime = set("timef", meta.TimeFactor)
 
@@ -739,7 +751,7 @@ func planRow(n *buildplan.Node, nameOf func(int64) string) planRowView {
 		case "override":
 			row.ME = fmt.Sprintf("ME %d%% · TE %d%% (your override)", n.ME, n.TE)
 		default:
-			row.ME = fmt.Sprintf("ME %d%% · TE %d%% (no copy on file)", n.ME, n.TE)
+			row.ME = fmt.Sprintf("ME %d%% · TE %d%% (not owned)", n.ME, n.TE)
 		}
 		row.Time = humanize.Duration(time.Duration(n.TimeSeconds) * time.Second)
 		if len(n.Blueprint.Skills) > 0 {

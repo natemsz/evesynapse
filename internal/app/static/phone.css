@@ -34,7 +34,8 @@
   :root {
     /* One control height for touch: buttons and fields share
        --control-h (style.css), so rows of them still line up. */
-    --control-h: 2.5rem;
+    --control-h-sm: 2.5rem;
+    --control-h-lg: 2.5rem;
     -webkit-tap-highlight-color: transparent;
   }
 

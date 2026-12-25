@@ -301,7 +301,7 @@ function nodeClass(n, mask, elapsed) {
 }
 
 // Where a blueprint's ME and TE come from, by the engine's word for it.
-var copyWords = { owned: "your copy", override: "set by you", assumed: "no copy on file" };
+var copyWords = { owned: "your blueprint", override: "set by you", assumed: "not owned" };
 
 function nodeTitle(n) {
   var parts = [n.name];
@@ -918,11 +918,32 @@ function wireModal(tog, modal, closeBtn) {
   });
   if (closeBtn) closeBtn.addEventListener("click", function () { window.EveSynapseModal.close(modal); });
 }
+
+// The figure a box starts from: the one set for them all, or its own.
+function ownFigure(el) {
+  var all = $(el.getAttribute("data-all"));
+  return all && all.value || el.getAttribute("data-own");
+}
+// Only a figure the reader changed is sent, so the next pilot or
+// structure brings its own.
+function keepChanged(ev) {
+  document.querySelectorAll("[data-own]").forEach(function (el) {
+    if (el.value === ownFigure(el)) ev.formData.delete(el.name);
+  });
+}
 function wireME() {
   wireModal($("me-toggle"), $("me-modal"), $("me-close"));
-  var clear = $("me-clear");
-  if (clear) clear.addEventListener("click", function () {
-    document.querySelectorAll("#me-fields input").forEach(function (el) { el.value = ""; });
+  var setAll = [$("me-all"), $("te-all")].filter(Boolean);
+  function fill(all) {
+    if (Number(all.value) > Number(all.max)) all.value = all.max;
+    document.querySelectorAll('[data-all="' + all.id + '"]').forEach(function (el) { el.value = ownFigure(el); });
+  }
+  setAll.forEach(function (all) {
+    all.addEventListener("input", function () { fill(all); });
+  });
+  var reset = $("me-reset");
+  if (reset) reset.addEventListener("click", function () {
+    setAll.forEach(function (all) { all.value = ""; fill(all); });
   });
 }
 
@@ -1033,7 +1054,10 @@ function wireStatic() {
     btn.addEventListener("click", function () { setAllCollapsed(true); });
   });
   var form = document.getElementById("plan-form");
-  if (form) form.addEventListener("submit", onRecalc);
+  if (form) {
+    form.addEventListener("submit", onRecalc);
+    form.addEventListener("formdata", keepChanged);
+  }
   wireME();
   wirePlanSettings();
   wirePlaces();

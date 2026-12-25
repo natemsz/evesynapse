@@ -119,6 +119,7 @@
 .me-name { overflow-wrap: anywhere; }
 .me-row small { color: var(--muted); }
 .me-cols ~ .me-row, .me-row:last-child { padding-bottom: var(--space-2); }
+.me-all { padding-bottom: var(--space-3); margin-bottom: var(--space-2); border-bottom: 1px solid var(--hairline); }
 
 /* Decision-map cards: aligned with chainmap.css (.cmap-node,
    .cmap-chip, .cmap-cost, .cmap-bar). */

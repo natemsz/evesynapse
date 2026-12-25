@@ -13,7 +13,7 @@
   {{template "kb-stats" .}}
   {{with .FleetRecord}}<p class="kb-fleet"><a href="{{.Href}}">{{.Text}}</a></p>{{end}}
 
-  <div class="l-cluster kb-bar">
+  <div class="l-cluster controls-lg kb-bar">
     <form method="get" action="/intel/kills/" class="kb-search" role="search">
       <span class="searchwrap">
         <input type="text" name="q" id="kb-q" value="{{.SearchQ}}" placeholder="Pilot, corporation, alliance, system, region or ship" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="kb-suggest" aria-autocomplete="list">
@@ -31,7 +31,7 @@
   {{/* The filters (killboard_filter.go): each picker reloads the
        page on change on desktop and applies together from the phone
        sheet footer; the scope rides along as hidden fields. */}}
-  <form method="get" action="/intel/kills/" class="l-panel l-filterbar kb-filters" aria-label="Filter kills">
+  <form method="get" action="/intel/kills/" class="l-panel l-filterbar controls-sm kb-filters" aria-label="Filter kills">
     {{range .Hidden}}<input type="hidden" name="{{.Value}}" value="{{.Label}}">{{end}}
     {{template "filter-toggle" "kb-filters"}}
     <div class="filter-fields" id="kb-filters" data-narrow="sheet" data-sheet-title="Killboard filters" data-sheet-count="{{.Count}}">

@@ -279,9 +279,15 @@
   --font-prose: "Inter", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --font-num: "Synapse Numerals", "Eve Sans Neue", "Inter", "Segoe UI", sans-serif;
-  /* The height of a button and of a text, search or number field, so
-     that a row of them lines up. */
-  --control-h: 1.9rem;
+  /* Controls come in two sizes, and one component uses one of them. The
+     small one is the default, for panes and pop-ups full of fields; the
+     regular one is for the bar a page opens with ("Regular controls"
+     below). Every field, button and switch reads --control-h and every
+     field --control-fs, so a row of them lines up. */
+  --control-h-sm: 1.9rem;
+  --control-h-lg: 2.25rem;
+  --control-h: var(--control-h-sm);
+  --control-fs: var(--fs-xs);
   /* One corner-radius scale for the whole site: large surfaces,
      medium tiles and dropdowns, small controls, matching the crisp
      radius used on the contract search containers. */
@@ -1257,11 +1263,20 @@ input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="d
   box-sizing: border-box;
   min-height: var(--control-h);
   padding: 0.2rem 0.6rem;
-  font: 400 var(--fs-xs)/1.4 var(--font-body);
+  font: 400 var(--control-fs)/1.4 var(--font-body);
   text-transform: none;
   letter-spacing: normal;
 }
 textarea { padding-block: 0.5rem; font-size: var(--fs-sm); }
+/* Regular controls: a page's head, the bar it opens with, a form to fill
+   in and a pop-up. A pane, a table, a stacked or side filter bar and
+   anything marked .controls-sm, such as a bar of six fields or more,
+   keep the small size. */
+:where(.l-head, .controls-lg, .seg-row, .l-filterbar:not(.l-filterbar--stack, .l-filterbar--side), .modal, form:has(.field)):where(:not(.l-pane--dir *, .l-panel-head *, table *)) {
+  --control-h: var(--control-h-lg);
+  --control-fs: var(--fs-md);
+}
+.controls-sm { --control-h: var(--control-h-sm); --control-fs: var(--fs-xs); }
 /* The open list of a native select is painted by the browser from
    the <option> elements' own colours, and a browser that falls
    back to the OS popup surface shows the shared rule's near-white
@@ -1620,7 +1635,7 @@ footer .hash-pop {
 /* Section tabs, sub-tabs and strategy tabs read as controls:
    Rajdhani capitals at 12px, medium weight, regular letter
    spacing. */
-.section-tabs a, .section-tabs .tabs-more-btn, .section-subtabs a, .section-subtabs .tabs-more-btn, .ti-tabs button, .l-seg > * {
+.section-tabs a, .section-tabs .tabs-more-btn, .section-subtabs a, .section-subtabs .tabs-more-btn, .ti-tabs button, .l-seg > *, .cs-tab {
   font-family: var(--font-display);
   font-weight: var(--fw-display);
   text-transform: uppercase;
@@ -4039,7 +4054,6 @@ input.charselector-input {
   border-radius: var(--r-sm);
   color: var(--text);
   padding: 0.2rem 2rem;
-  font: inherit;
   cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffb84d' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
@@ -5352,12 +5366,13 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
   gap: 0.5rem;
   width: 100%;
   white-space: nowrap;
-  padding: 0.42rem 2rem 0.42rem 0.75rem;
+  min-height: var(--control-h);
+  padding: 0.2rem 2rem 0.2rem 0.75rem;
   border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
   background: var(--input-bg);
   color: var(--text);
-  font: inherit;
+  font: 400 var(--control-fs)/1.4 var(--font-body);
   text-align: left;
   cursor: pointer;
 }
@@ -5386,7 +5401,6 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
 .asset-scope-only:hover { color: var(--accent); }
 /* Touch-sized scope controls wherever the pointer is coarse. */
 @media (pointer: coarse) {
-  .asset-scope-btn { min-height: 2.4rem; }
   .asset-scope-row, .asset-scope-all { min-height: 2.6rem; }
   .asset-scope-only { padding: 0.65rem 0.35rem; }
 }

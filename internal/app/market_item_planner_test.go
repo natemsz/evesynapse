@@ -335,9 +335,9 @@ func TestPlannerJudgePricesIncomplete(t *testing.T) {
 }
 
 // TestPlannerBlueprintSettings: the ME/TE dialog holds one row per
-// blueprint. A box is empty and shows the figure in use until the reader
-// sets one, so a recalculation for another pilot never carries this
-// pilot's blueprints over.
+// blueprint, each box with the figure in use and the one it starts from.
+// The page sends only a figure that differs, so a recalculation for
+// another pilot never carries this pilot's blueprints over.
 func TestPlannerBlueprintSettings(t *testing.T) {
 	app, q, cookie := plannerScopeApp(t)
 	seedTritanium(t, q, fixtureCharA, 15)
@@ -353,12 +353,12 @@ func TestPlannerBlueprintSettings(t *testing.T) {
 		// Every control names the plan form as its owner: the shell
 		// lifts dialogs out of the form.
 		`name="me" form="plan-form" value="5"`,
-		`name="te" form="plan-form" value="" placeholder="0"`,
-		// The copy on file, and a figure held to the game's limit.
-		`name="me_2002" form="plan-form" value="" placeholder="8"`,
-		`name="te_2002" form="plan-form" value="20" placeholder="20"`,
-		// No copy: the plan's assumption.
-		`name="me_2001" form="plan-form" value="" placeholder="5"`,
+		`name="te" form="plan-form" value=""`,
+		// One ME for all beats the owned blueprint's own, and a figure
+		// set for one is held to the game's limit.
+		`name="me_2002" form="plan-form" value="5" data-own="8"`,
+		`name="te_2002" form="plan-form" value="20" data-own="12"`,
+		`name="me_2001" form="plan-form" value="5" data-own="0"`,
 		`data-plan-expand-all`,
 		`data-plan-collapse-all`,
 	)

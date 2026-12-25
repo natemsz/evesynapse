@@ -265,7 +265,7 @@ test("missing optional elements leave every view rendered", async function () {
   const missing = [
     "plan-hubsplit", "plan-inspector", "plan-verdict", "plan-serverflag",
     "plan-landed-sub", "plan-margin", "plan-margin-sub", "plan-data",
-    "plan-form", "me-toggle", "me-modal", "me-clear",
+    "plan-form", "me-toggle", "me-modal", "me-all", "te-all", "me-reset",
     "plan-settings-toggle", "plan-settings-modal",
     "system-q", "plan-market-q", "market-value"
   ];

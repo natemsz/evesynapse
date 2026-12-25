@@ -13,7 +13,7 @@
   {{if and $s.HasData $s.Rows (not $s.SameRegion)}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">Export CSV</a></div>{{end}}
 </div>
 
-<form method="get" action="/market/tradefinder/" class="l-panel l-filterbar mk-filters" data-auto-submit>
+<form method="get" action="/market/tradefinder/" class="l-panel l-filterbar controls-sm mk-filters" data-auto-submit>
   <div class="region-pick"><span class="field-label">Buy in</span>{{template "regionselector" $s.OriginPicker}}</div>
   <div class="region-pick"><span class="field-label">Sell in</span>{{template "regionselector" $s.DestPicker}}</div>
   <input type="hidden" name="origin" value="{{$s.OriginID}}">

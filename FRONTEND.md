@@ -266,8 +266,8 @@ roles: those are for panels that are all on the page.
 
 `.l-seg` (layout.css) is the one switch: a joined box, as tall as a
 field, for a few choices of which one is always on. Views, time windows,
-listing states and local panels all use it. The pick wears `--sel-bg`
-and `--sel-edge`, never a solid accent.
+listing states and local panels all use it. The pick is filled with
+`--accent`, its text in `--on-accent`.
 
 - **Links:** `<nav class="l-seg">` around `<a href="...">` items; the
   active one has `class="on"` and `aria-current="page"`.
@@ -1487,18 +1487,19 @@ it. Find the job here and use its part as it is.
 | A line inside a block: under a heading, between rows | `--hairline`, a neutral gray | the theme's color is for a pick or an action, and a divider is neither |
 | A gain, a loss, a warning | `--good`, `--bad`, `--warn` | one color for each meaning, and the color vision modes re-color all three in one place |
 | Something that opens | `--gold` | a gold word is always a link, so a figure or a warning is never gold |
-| The pick in force, the main action | `--accent`, `--sel-bg`, `--sel-edge` | selection looks the same on a tab, a switch, a chip and a row |
+| The pick in force | a switch fills with `--accent`; a chip, a card or a row in a list takes `--sel-bg` and `--sel-edge` | a switch always has one pick, so it can be loud; a list can have many |
 | A list with many filters | the console, filters in the list pane | the filters stay beside the results, and both sit in one frame |
 | A search with a few fields | `.l-panel.l-filterbar` over the results' own `.l-panel` | the question and the answer are two blocks |
-| A field with a name | the name over the control: a `<label>` with a `<small>` in a filter bar, `.field` with a `.field-label` in a form; a `<summary>` that stands among selects wears `.as-select` | every control has one height (`--control-h`), so a row of them lines up |
+| A field with a name | the name over the control: a `<label>` with a `<small>` in a filter bar, `.field` with a `.field-label` in a form; a `<summary>` that stands among selects wears `.as-select` | every control in one component has one height (`--control-h`), so a row of them lines up |
+| The size of the controls | two sizes, never mixed in one component. Regular: a page's head, the bar it opens with, a form, a pop-up (`.l-head`, `.l-filterbar`, `.seg-row`, `.modal`, or `.controls-lg` on anything else). Small: six filters or more together, a pane, a table (`.l-filterbar--stack`, `.l-filterbar--side`, or `.controls-sm`) | what the page is for is easy to read and hit; a dense set stays in sight without a scroll |
 | A pane of filters | no scroll until the reader opens something: short fields two to a row, and the closed control says what is chosen | the button that sends it stays in sight |
 | Rows that fold under a heading, in a pane of filters or a pop-up | `.l-group`, a `<details>` with a `<small>` count in its `<summary>` | a long list opens as its few headings, and works without a script |
-| A number the page can work out by itself | an empty box with the figure in use as its placeholder; only what the reader typed is its value. The server holds it to its limits and shows the one it used | a figure nobody typed never sticks to the next pilot or structure |
+| A number the page can work out by itself | the box holds that figure, and `data-own` names it so the page sends only one the reader changed. The server holds it to its limits and shows the one it used | a figure nobody typed never sticks to the next pilot or structure |
 | Narrowing one table | a box or a switch in that table's panel head | it changes that table and nothing else |
 | One of a few: a view, with one always on, or a set of filters, with none open at first | `.l-seg` | a joined box says "pick one" |
 | Filters that can be off | `.fchip`; the ones in force from the `filter-chips` partial | loose chips say "any of these" |
 | Sections of a page or a work panel | `.l-tabbar` | an underline says "more of the same thing" |
-| The one thing a page is for | `.btn.btn-main` | it is only loud when it is alone, so a filter's Search is a plain `.btn` |
+| The one thing a page is for | `.btn.btn-main` | it is only loud when it is alone, so a small filter bar's Search is a plain `.btn`; Contract Search, which is a search page, fills it |
 | A status word or a kind | a badge, which sets its color and nothing else | the box comes from the word's color (style.css, "The box a badge") |
 | The state of a row or a card | a colored left edge | it lines up down a list; a colored top would read as an opening figure |
 | A share of a whole | `.l-meter`, in `--data` unless it carries a state | a colored bar means something is good, bad or running out |

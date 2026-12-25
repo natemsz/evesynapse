@@ -6,7 +6,7 @@
 <div class="l-page">
 <p class="prose">{{template "abyssal-howto" "How does EveSynapse price Abyssal modules?"}}</p>
 
-<div class="abm-toolbar">
+<div class="controls-lg abm-toolbar">
   <div class="seg-group">
     <span class="seg-label" id="abm-status-lbl">Status</span>
     <nav class="l-seg" aria-labelledby="abm-status-lbl">
@@ -14,8 +14,8 @@
     </nav>
   </div>
   <div class="abm-toolbar-act">
-    {{if .ActiveChips}}<a class="btn btn-quiet small" href="{{.ClearHref}}">Reset filters</a>{{end}}
-    <a class="btn btn-quiet small" href="{{.ContractsHref}}">Open in Contract Search &#8594;</a>
+    {{if .ActiveChips}}<a class="btn btn-quiet" href="{{.ClearHref}}">Reset filters</a>{{end}}
+    <a class="btn btn-quiet" href="{{.ContractsHref}}">Open in Contract Search &#8594;</a>
   </div>
 </div>
 

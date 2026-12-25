@@ -95,7 +95,7 @@
   <div class="modal-backdrop" id="plan-settings-modal" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="plan-settings-title">
       <div class="modal-head"><h2 id="plan-settings-title">Plan settings</h2><button type="button" class="modal-close" id="plan-settings-close" aria-label="Close">×</button></div>
-      <p class="plan-setnote"><small>Runs, pricing basis and facility for this plan. A blank box uses the faded figure, from the pilot's skills.</small></p>
+      <p class="plan-setnote"><small>Runs, pricing basis and facility for this plan. Slots and skill time factor follow the pilot's skills until you change them.</small></p>
       <div class="plan-settings-fields plan-setgrid">
         <label class="plan-setcell"><span>Runs</span><input type="number" name="runs" form="plan-form" value="{{.Runs}}" min="1"></label>
         <label class="plan-setcell"><span>Judge as</span><select name="judge" form="plan-form" data-autosubmit>
@@ -122,33 +122,33 @@
           <option value=""{{if not .AlphaClone}} selected{{end}}>No (Omega)</option>
           <option value="1"{{if .AlphaClone}} selected{{end}}>Yes (+0.25% job tax)</option>
         </select></label>
-        <label class="plan-setcell"><span>Slots</span><input type="number" name="slots" form="plan-form" value="{{.SetSlots}}" placeholder="{{.Meta.Slots}}" min="1" max="20"></label>
+        <label class="plan-setcell"><span>Slots</span><input type="number" name="slots" form="plan-form" value="{{.Meta.Slots}}" data-own="{{if not .SetSlots}}{{.Meta.Slots}}{{end}}" min="1" max="20"></label>
         <label class="plan-setcell"><span>Reaction products</span><select name="react" form="plan-form">
           <option value=""{{if not .Reactions.On}} selected{{end}}>Buy them</option>
           <option value="1"{{if .Reactions.On}} selected{{end}}>React in-house</option>
         </select></label>
-        <label class="plan-setcell"><span>Reaction slots</span><input type="number" name="rslots" form="plan-form" value="{{.SetRxSlots}}" placeholder="{{.Meta.RxSlots}}" min="1" max="11"></label>
+        <label class="plan-setcell"><span>Reaction slots</span><input type="number" name="rslots" form="plan-form" value="{{.Meta.RxSlots}}" data-own="{{if not .SetRxSlots}}{{.Meta.RxSlots}}{{end}}" min="1" max="11"></label>
         <label class="plan-setcell"><span>Reaction facility</span><select name="rfac" form="plan-form">
           {{range .Reactions.Facilities}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
         </select></label>
-        <label class="plan-setcell"><span>Skill time factor</span><input type="number" name="timef" form="plan-form" value="{{.SetTime}}" placeholder="{{printf "%.2f" .Meta.TimeFactor}}" min="0.05" max="1" step="0.01"></label>{{end}}
+        <label class="plan-setcell"><span>Skill time factor</span><input type="number" name="timef" form="plan-form" value="{{printf "%.2f" .Meta.TimeFactor}}" data-own="{{if not .SetTime}}{{printf "%.2f" .Meta.TimeFactor}}{{end}}" min="0.05" max="1" step="0.01"></label>{{end}}
       </div>
       <p class="plan-setactions"><button type="submit" form="plan-form">Recalculate</button></p>
     </div>
   </div>
   <div class="modal-backdrop" id="me-modal" hidden>
-    <div class="modal me-modal" role="dialog" aria-modal="true" aria-labelledby="me-modal-title">
+    <div class="modal me-modal controls-sm" role="dialog" aria-modal="true" aria-labelledby="me-modal-title">
       <div class="modal-head"><h2 id="me-modal-title">Blueprint ME/TE</h2><button type="button" class="modal-close" id="me-close" aria-label="Close">×</button></div>
-      <p class="plan-setnote"><small>A blank box uses the faded figure: your own copy's, or the first row's where you have no copy.</small></p>
+      <p class="plan-setnote"><small>{{.BlueprintNote}}</small></p>
       <div id="me-fields">
         <div class="me-row me-cols" aria-hidden="true"><span>Blueprint</span><span>ME</span><span>TE</span></div>
-        <div class="me-row me-any"><span class="me-name">No copy on file <small>{{.NoCopy}} blueprint{{if ne .NoCopy 1}}s{{end}}</small></span>
-          <input type="number" name="me" form="plan-form" value="{{.SetME}}" placeholder="0" min="0" max="10" aria-label="ME for blueprints with no copy on file">
-          <input type="number" name="te" form="plan-form" value="{{.SetTE}}" placeholder="0" min="0" max="20" aria-label="TE for blueprints with no copy on file"></div>
+        <div class="me-row me-all"><strong>Set all to</strong>
+          <input type="number" id="me-all" name="me" form="plan-form" value="{{.SetME}}" min="0" max="10" aria-label="Set every ME to">
+          <input type="number" id="te-all" name="te" form="plan-form" value="{{.SetTE}}" min="0" max="20" aria-label="Set every TE to"></div>
         {{range .Blueprints}}{{if .Name}}<details class="l-group"{{if .Open}} open{{end}}><summary>{{.Name}} <small>{{len .Rows}}</small></summary>{{range .Rows}}{{template "plan-bp-row" .}}{{end}}</details>
         {{else}}{{range .Rows}}{{template "plan-bp-row" .}}{{end}}{{end}}{{end}}
       </div>
-      <p class="plan-setactions"><button type="button" class="btn btn-quiet" id="me-clear">Clear all</button> <button type="submit" form="plan-form">Recalculate</button></p>
+      <p class="plan-setactions"><button type="button" class="btn btn-quiet" id="me-reset">Reset</button> <button type="submit" form="plan-form">Recalculate</button></p>
     </div>
   </div>
 </form>
@@ -220,7 +220,7 @@
 {{end}}
 {{end}}
 
-{{define "plan-bp-row"}}<div class="me-row"><span class="me-name">{{.Product}}</span>
-  <input type="number" name="me_{{.ID}}" form="plan-form" value="{{.SetME}}" placeholder="{{.ME}}" min="0" max="10" aria-label="ME for {{.Product}}">
-  <input type="number" name="te_{{.ID}}" form="plan-form" value="{{.SetTE}}" placeholder="{{.TE}}" min="0" max="20" aria-label="TE for {{.Product}}"></div>
+{{define "plan-bp-row"}}<div class="me-row"><span class="me-name">{{.Product}}{{if .Owned}} <small>yours</small>{{end}}</span>
+  <input type="number" name="me_{{.ID}}" form="plan-form" value="{{.ME}}" data-own="{{.Own.ME}}" data-all="me-all" min="0" max="10" aria-label="ME for {{.Product}}">
+  <input type="number" name="te_{{.ID}}" form="plan-form" value="{{.TE}}" data-own="{{.Own.TE}}" data-all="te-all" min="0" max="20" aria-label="TE for {{.Product}}"></div>
 {{end}}

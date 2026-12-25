@@ -399,7 +399,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
    it must win over a part's own display (phone.css lays filter forms
    out from #main-content, which outranks any class). */
 @container page (width < 46rem) {
-  .l-page:has(.l-console:not([data-depth="0"]) > .l-panes > .l-pane--dir) .l-root { display: none !important; }
+  .l-page:has(.l-console:not([data-depth="0"]) > .l-panes .l-pane--dir) .l-root { display: none !important; }
 }
 @container page (width < 46rem) {
   .l-page:has(.l-console[data-depth="2"]) .l-root { display: none !important; }
@@ -531,9 +531,9 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
    toolbar, and the panels that follow it read the same. */
 .l-seg { display: inline-flex; flex-wrap: wrap; width: fit-content; max-width: 100%; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: var(--r-sm); background: var(--row-alt); }
 .l-seg[hidden] { display: none; }
-.l-seg > * { display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; min-height: calc(var(--control-h) - 1px); margin: -1px 0 0 -1px; padding: 0 0.8rem; border: 0 solid var(--glass-edge); border-width: 1px 0 0 1px; border-radius: 0; background: none; color: var(--muted); white-space: nowrap; text-decoration: none; cursor: pointer; }
+.l-seg > * { display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; min-height: calc(var(--control-h) - 1px); margin: -1px 0 0 -1px; padding: 0 0.8rem; border: 0 solid var(--glass-edge); border-width: 1px 0 0 1px; border-radius: 0; background: none; color: var(--muted); letter-spacing: 0.06em; white-space: nowrap; text-decoration: none; cursor: pointer; }
 .l-seg > :where(a, button, label):hover { color: var(--text); background: var(--row-hover); text-decoration: none; }
-.l-seg > :is(.on, [aria-selected="true"], [aria-current], :has(> input:checked)) { background: var(--sel-bg); color: var(--text-bright); box-shadow: inset 0 0 0 1px var(--sel-edge); }
+.l-seg > :is(.on, [aria-selected="true"], [aria-current], :has(> input:checked)) { background: var(--accent); color: var(--on-accent); }
 .l-seg > :is(:focus-visible, :has(> input:focus-visible)) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .l-seg .cnt { font-family: var(--font-num); opacity: 0.75; }
 /* Over what it switches, where the parent leaves no space of its own. */
@@ -805,7 +805,7 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
 /* A pane of filters needs less room than one of entries, so it keeps its
    place beside the results down to here. */
 @container console (34rem <= width < 46rem) {
-  .l-panes:has(> [data-narrow="above"]) { grid-template-columns: min(var(--l-dir), 38%) minmax(0, 1fr); }
+  .l-panes:has([data-narrow="above"]) { grid-template-columns: min(var(--l-dir), 38%) minmax(0, 1fr); }
   .l-console[data-depth="1"] .l-pane--dir[data-narrow="above"] { border-bottom: 0; border-radius: var(--l-corner) 0 0 var(--l-corner); }
   .l-pane--dir[data-narrow="above"] ~ .l-pane--main { border-left: 1px solid var(--hairline); }
 }
@@ -873,15 +873,15 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
    calendar's events): the list takes the directory's room, and the
    reader opens beside it (wide) or over it (medium). */
 @container console (46rem <= width < 70rem) {
-  .l-console .l-panes:not(:has(> .l-pane--dir)) { grid-template-columns: minmax(0, 1fr); }
-  .l-panes:not(:has(> .l-pane--dir)) > :is(.l-pane--main, .l-pane--insp, .l-scrim) { grid-column: 1; }
-  .l-panes:not(:has(> .l-pane--dir)) > .l-pane--main { border-left: 0; }
+  .l-console .l-panes:not(:has(.l-pane--dir)) { grid-template-columns: minmax(0, 1fr); }
+  .l-panes:not(:has(.l-pane--dir)) > :is(.l-pane--main, .l-pane--insp, .l-scrim) { grid-column: 1; }
+  .l-panes:not(:has(.l-pane--dir)) > .l-pane--main { border-left: 0; }
 }
 @container console (width >= 70rem) {
-  .l-console .l-panes:not(:has(> .l-pane--dir)) { grid-template-columns: minmax(0, 1fr); }
-  .l-console:is([data-depth="2"], [data-insp="ambient"]) .l-panes:not(:has(> .l-pane--dir)) { grid-template-columns: minmax(0, 1fr) var(--l-insp); }
-  .l-panes:not(:has(> .l-pane--dir)) > .l-pane--main { grid-column: 1; border-left: 0; }
-  .l-panes:not(:has(> .l-pane--dir)) > .l-pane--insp { grid-column: 2; }
+  .l-console .l-panes:not(:has(.l-pane--dir)) { grid-template-columns: minmax(0, 1fr); }
+  .l-console:is([data-depth="2"], [data-insp="ambient"]) .l-panes:not(:has(.l-pane--dir)) { grid-template-columns: minmax(0, 1fr) var(--l-insp); }
+  .l-panes:not(:has(.l-pane--dir)) > .l-pane--main { grid-column: 1; border-left: 0; }
+  .l-panes:not(:has(.l-pane--dir)) > .l-pane--insp { grid-column: 2; }
 }
 
 /* An inspector over the list (data-insp="over" on the console): for
@@ -892,7 +892,7 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
 @container console (70rem <= width < 120rem) {
   .l-console[data-insp="over"] .l-panes { --l-mode: 2; }
   .l-console[data-insp="over"][data-depth="2"] .l-panes { grid-template-columns: var(--l-dir) minmax(0, 1fr); }
-  .l-console[data-insp="over"][data-depth="2"] .l-panes:not(:has(> .l-pane--dir)) { grid-template-columns: minmax(0, 1fr); }
+  .l-console[data-insp="over"][data-depth="2"] .l-panes:not(:has(.l-pane--dir)) { grid-template-columns: minmax(0, 1fr); }
   .l-console[data-insp="over"] .l-pane--insp {
     grid-column: 2;
     grid-row: 1;
@@ -917,7 +917,7 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
     z-index: 5;
     background: rgba(0, 0, 0, 0.45);
   }
-  .l-console[data-insp="over"] .l-panes:not(:has(> .l-pane--dir)) > :is(.l-pane--insp, .l-scrim) { grid-column: 1; }
+  .l-console[data-insp="over"] .l-panes:not(:has(.l-pane--dir)) > :is(.l-pane--insp, .l-scrim) { grid-column: 1; }
 }
 
 /* Side panes in the wider forms pin under the sub-nav and scroll
@@ -1376,6 +1376,7 @@ tbody tr[data-row-sel] { cursor: pointer; }
 /* On a phone's width everything that can be tapped is at least a thumb
    tall. A link in a heading grows its area without moving the line. */
 @container page (max-width: 46rem) {
+  .l-page > * { --control-h-sm: var(--tap); --control-h-lg: var(--tap); --control-h: var(--tap); }
   .l-page :is(.l-seg > *, .asset-scope-btn, .fchip) { min-height: var(--tap); display: inline-flex; align-items: center; gap: 0.35em; }
   .l-page :is(.btn, input:is([type="search"], [type="text"], [type="number"], [type="date"], [type="datetime-local"]), select) { min-height: var(--tap); }
   .l-page .l-panel-head .l-seg { flex: 1 1 100%; flex-wrap: nowrap; }

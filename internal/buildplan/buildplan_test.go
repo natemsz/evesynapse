@@ -287,24 +287,25 @@ func TestPlanOwnedBlueprintAutofillAndOverridePrecedence(t *testing.T) {
 		t.Errorf("component time: got %d, want 528", comp.TimeSeconds)
 	}
 
-	// An explicit ME override beats the owned copy's ME but keeps
-	// its TE (same physical blueprint).
+	// A figure set for one blueprint beats the one set for them all,
+	// which beats the owned copy's.
+	me, te := 10, 20
 	res, err = Build(fixtureRecipes(), 1001, Input{
 		Runs:       1,
 		Owned:      map[int64]OwnedBlueprint{2002: {ME: 8, TE: 12}},
 		MEOverride: map[int64]int{2002: 3},
-		Assumed:    OwnedBlueprint{ME: 10, TE: 20},
+		MEAll:      &me,
+		TEAll:      &te,
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
 	comp = findPlanNode(res.Root, 1002)
-	if comp.ME != 3 || comp.TE != 12 || comp.MESource != "override" {
-		t.Errorf("override: ME/TE/source %d/%d/%q, want 3/12/override", comp.ME, comp.TE, comp.MESource)
+	if comp.ME != 3 || comp.TE != 20 || comp.MESource != "override" {
+		t.Errorf("override: ME/TE/source %d/%d/%q, want 3/20/override", comp.ME, comp.TE, comp.MESource)
 	}
-	// The root has no copy on file: it takes the plan's assumption.
-	if r := res.Root; r.ME != 10 || r.TE != 20 || r.MESource != "assumed" {
-		t.Errorf("no copy: ME/TE/source %d/%d/%q, want 10/20/assumed", r.ME, r.TE, r.MESource)
+	if r := res.Root; r.ME != 10 || r.TE != 20 || r.MESource != "override" {
+		t.Errorf("set for all: ME/TE/source %d/%d/%q, want 10/20/override", r.ME, r.TE, r.MESource)
 	}
 }
 

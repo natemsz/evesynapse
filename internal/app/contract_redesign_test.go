@@ -192,7 +192,7 @@ func TestContractSearchStructure(t *testing.T) {
 		`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c1 4-3 5-3 8`)
 	// The open spec tab says so, and the result rows render
 	// inside the results section.
-	if !strings.Contains(body, `data-drawer-tab="couriers" aria-expanded="true">Couriers`) {
+	if !strings.Contains(body, `data-drawer-tab="couriers" aria-expanded="true">`) {
 		t.Error("the courier tab should render open")
 	}
 	// The results render as one table inside the results

@@ -108,7 +108,7 @@ func TestCoarsePointerTapFloor(t *testing.T) {
 	if !strings.Contains(csBlock, "min-height: 2.5rem;") {
 		t.Error("contracts.css lost its coarse-pointer 2.5rem floor")
 	}
-	for _, sel := range []string{".cs-deals", ".cs-copy"} {
+	for _, sel := range []string{".cs-hunts", ".cs-copy"} {
 		if !strings.Contains(csBlock, sel) {
 			t.Errorf("the contracts coarse-pointer floor no longer covers %s", sel)
 		}

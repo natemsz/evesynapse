@@ -15,20 +15,22 @@ import (
 // under what it makes, the product's own first, formulas left out, and a
 // group holding a set figure opens.
 func TestPlanBlueprintGroups(t *testing.T) {
-	part := func(id int64, source string, reaction bool, kids ...*buildplan.Node) *buildplan.Node {
-		return &buildplan.Node{TypeID: id, MESource: source, Children: kids,
+	part := func(id int64, reaction bool, kids ...*buildplan.Node) *buildplan.Node {
+		return &buildplan.Node{TypeID: id, Children: kids,
 			Blueprint: &buildplan.Blueprint{BlueprintTypeID: id + 1000, Reaction: reaction}}
 	}
-	root := part(1, "owned", false, part(3, "assumed", false), part(2, "override", false, part(3, "assumed", false), part(4, "reaction", true)))
+	root := part(1, false, part(3, false), part(2, false, part(3, false), part(4, true)))
+	own := buildplan.OwnedBlueprint{ME: 9, TE: 18}
+	in := buildplan.Input{Owned: map[int64]buildplan.OwnedBlueprint{1001: own}, MEOverride: map[int64]int{1002: 8}}
 	groups := map[int64]string{1: "Hull", 2: "Component", 3: "Fuel Block", 4: "Composite"}
-	got, noCopy := planBlueprintGroups(root, groups, map[int64]int{1002: 8}, nil, planFixtureName)
+	got, anyOwned := planBlueprintGroups(root, groups, in, planFixtureName)
 	want := []planBlueprintGroup{
-		{Open: true, Rows: []planBlueprint{{ID: 1001, Product: "Type 1"}}},
-		{Open: true, Name: "Component", Rows: []planBlueprint{{ID: 1002, Product: "Type 2", SetME: "8"}}},
+		{Open: true, Rows: []planBlueprint{{ID: 1001, Product: "Type 1", Owned: true, Own: own}}},
+		{Open: true, Name: "Component", Rows: []planBlueprint{{ID: 1002, Product: "Type 2"}}},
 		{Open: true, Name: "Fuel Block", Rows: []planBlueprint{{ID: 1003, Product: "Type 3"}}},
 	}
-	if !reflect.DeepEqual(got, want) || noCopy != 1 {
-		t.Errorf("groups = %+v with %d uncopied, want %+v with 1", got, noCopy, want)
+	if !reflect.DeepEqual(got, want) || !anyOwned {
+		t.Errorf("groups = %+v, any owned %v, want %+v, true", got, anyOwned, want)
 	}
 }
 

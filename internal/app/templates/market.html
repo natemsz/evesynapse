@@ -9,7 +9,7 @@
 {{$m := .Market}}
 <div class="l-page">
 {{if $m.Browse}}
-<div class="mb-toprow">
+<div class="controls-lg mb-toprow">
   <form method="get" action="/market/" id="market-search" class="mb-searchform">
     <span class="searchwrap">
       <input type="text" name="q" id="market-q" value="{{$m.Query}}" placeholder="Item name, e.g. Tritanium" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="market-suggest" aria-autocomplete="list">
@@ -46,7 +46,7 @@
 {{if .Market.Item}}
   {{$item := .Market.Item}}
   <div class="mkt-topbar">
-    <form method="get" action="/market/" id="market-search" class="searchpanel mkt-top-search">
+    <form method="get" action="/market/" id="market-search" class="searchpanel controls-lg mkt-top-search">
       <span class="searchwrap">
         <input type="text" name="q" id="market-q" value="{{$m.Query}}" placeholder="Search market items, e.g. Tritanium or PLEX..." autocomplete="off" role="combobox" aria-expanded="false" aria-controls="market-suggest" aria-autocomplete="list">
         <ul class="suggest" id="market-suggest" role="listbox" hidden></ul>

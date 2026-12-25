@@ -6,19 +6,14 @@
 .cs-form input[type="checkbox"],
 .cs-form input[type="range"] { accent-color: var(--accent); }
 
-/* Icon palette: each family glyph carries its own hue
-   across the hunt chips and the drawer sub-heads,
-   ember for the Jita flame, teal for the abyssal swirl,
-   gold for blueprint layers, deal-green for the courier
-   truck. Recoloring a family is a
-   one-line edit here (or at the two tokens above). */
+/* Quick hunts: filled chips, each with its glyph. A family of contracts
+   keeps one hue on its hunt and on its filter tab. */
+.cs-hunts > .fchip { gap: 0.4rem; min-height: 0; padding: 0.15rem 0.7rem; background: var(--row-alt); font-size: var(--fs-xs); letter-spacing: 0.07em; }
+.cs-hunts > .fchip svg { width: 0.85rem; height: 0.85rem; }
 .hunt-flame svg { color: var(--icon-ember); }
-.hunt-abyss svg,
-.cs-drawer[data-drawer-panel="abyssal"] .cs-drawer-head svg { color: var(--icon-abyss); }
-.hunt-bp svg,
-.cs-drawer[data-drawer-panel="blueprints"] .cs-drawer-head svg { color: var(--gold); }
-.hunt-courier svg,
-.cs-drawer[data-drawer-panel="couriers"] .cs-drawer-head svg { color: var(--good); }
+.hunt-abyss svg, .cs-tab[data-drawer-tab="abyssal"] svg { color: var(--icon-abyss); }
+.hunt-bp svg, .cs-tab[data-drawer-tab="blueprints"] svg { color: var(--gold); }
+.hunt-courier svg, .cs-tab[data-drawer-tab="couriers"] svg { color: var(--good); }
 
 .cs-searchbox {
   display: flex; flex: 1 1 26rem; min-width: 0;
@@ -31,15 +26,16 @@
 /* The type switch: its checkboxes keep the form working. */
 .cs-types > label { position: relative; }
 .cs-types input { position: absolute; opacity: 0; pointer-events: none; }
-/* Deals only: a filter with a switch. On, it wears the selection. */
-.cs-deals { position: relative; display: inline-flex; align-items: center; gap: 0.5rem; min-height: var(--control-h); padding-block: 0; cursor: pointer; }
+/* Deals only: green before it is touched, since it is about a gain. On,
+   its edge goes to full strength and it glows. */
+.cs-deals { position: relative; display: inline-flex; align-items: center; gap: 0.5rem; min-height: var(--control-h); padding-block: 0; border-color: color-mix(in srgb, var(--good) 55%, transparent); color: var(--good); font-size: var(--fs-xs); cursor: pointer; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
 .cs-deals input { position: absolute; opacity: 0; pointer-events: none; }
-.cs-switch { position: relative; flex: none; width: 1.8rem; height: 1rem; border-radius: 999px; background: var(--track); }
-.cs-switch::after { content: ""; position: absolute; top: 0.15rem; left: 0.15rem; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--text); transition: left 0.15s ease; }
-.cs-deals:has(> input:checked) { border-color: var(--sel-edge); background: var(--sel-bg); color: var(--text-bright); }
-.cs-deals input:checked + .cs-switch { background: var(--accent); }
-.cs-deals input:checked + .cs-switch::after { left: 0.95rem; }
-.cs-deals:has(> input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cs-switch { position: relative; flex: none; width: 2rem; height: 1.1rem; border-radius: 999px; background: color-mix(in srgb, var(--good) 35%, transparent); transition: background 0.15s ease; }
+.cs-switch::after { content: ""; position: absolute; top: 0.13rem; left: 0.15rem; width: 0.84rem; height: 0.84rem; border-radius: 50%; background: var(--text); transition: left 0.15s ease; }
+.cs-deals:has(> input:checked) { border-color: var(--good); box-shadow: 0 0 0 1px color-mix(in srgb, var(--good) 40%, transparent), 0 0 16px color-mix(in srgb, var(--good) 20%, transparent); }
+.cs-deals input:checked + .cs-switch { background: var(--good); }
+.cs-deals input:checked + .cs-switch::after { left: 1.01rem; }
+.cs-deals:has(> input:focus-visible) { outline: 2px solid var(--good); outline-offset: 1px; }
 
 /* The fields stack as .cs-field cells: the label on one line at a
    uniform height, the control pinned to the cell's bottom, so a row
@@ -337,10 +333,6 @@
 .cs-roll-tick.is-good { color: var(--good); }
 
 /* ---- results ---- */
-.cs-count { margin: 0; font-size: var(--fs-xs); }
-/* The count itself prints black on its orange pill; the
-   rest of the count line keeps the pill's own color. */
-.cs-count strong { color: #000; }
 /* The live pill sits beside the count; the hint keeps the far end. */
 .cs-fchip {
   border: 1px solid var(--glass-edge); border-radius: var(--r-sm);
@@ -656,7 +648,7 @@
   cursor: help;
   outline-offset: 2px;
 }
-.cs-drawer-sub .ab-howto { color: var(--gold); font-size: var(--fs-xs); }
+.cs-drawer-sub .ab-howto { color: var(--gold); }
 /* In the top layer (app.js, data-tip-lift) the browser says whether it
    shows and pins it to the screen. */
 .ab-howto:not(:hover, :focus, :focus-within) > .ab-howto-tip:not([popover]) { display: none; }
@@ -758,14 +750,11 @@
 }
 
 /* ---- touch targets ----
-   The coarse-pointer floor from the shared system (style.css):
-   this page's own controls, the hunt chips, active
-   filter chips, the deals switch, the region and capital quick
-   buttons, the row copy button and the pager links, grow to
-   the same 2.5rem so a fingertip lands on them first try.
-   Fine pointers keep the compact metrics untouched. */
+   Fields, switches and buttons grow through --control-h (phone.css).
+   The hunts and the row's copy button have a height of their own, so
+   they get the same 2.5rem here. */
 @media (hover: none), (pointer: coarse) {
-  .cs-deals { min-height: 2.5rem; }
+  .cs-hunts > .fchip { min-height: 2.5rem; }
   .cs-copy { min-width: 2.5rem; min-height: 2.5rem; }
 }
 
@@ -902,10 +891,20 @@
    hold: the search over them, the filter groups and the result rows. */
 .cs-page {
   & .l-panes { --l-dir: 18rem; }
-  & .cs-results { container: cs-results / inline-size; }
+  & .cs-results { container: cs-results / inline-size; scroll-margin-top: calc(var(--sticky-top) + var(--space-2)); }
+  /* The filters are one sheet on a phone. With room, the ones for a kind
+     of contract stand over the results, and the rest beside both. */
+  & .cs-fields:not(.as-sheet) { display: contents; }
+  & .cs-fields:not(.as-sheet) > .cs-specbox { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--hairline); }
   & .cs-searchbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
   & .cs-searchbox { flex: 1 1 18rem; }
-  & .cs-count { margin-left: .35rem; padding: 0 .42rem; border-radius: var(--r-xs); background: var(--sel-bg); color: var(--text-bright); font-family: var(--font-num); }
+  @container console (width >= 34rem) {
+    & .cs-panes { grid-template-rows: auto 1fr; }
+    & .cs-rail { grid-area: 1 / 1 / span 2; }
+    & .cs-specbox { grid-area: 1 / 2; border-left: 1px solid var(--hairline); }
+    & .cs-results { grid-area: 2 / 2; }
+  }
+  & .cs-count { margin-left: .35rem; font-size: var(--fs-xs); padding: 0 .42rem; border-radius: var(--r-xs); background: var(--accent); color: var(--on-accent); font-family: var(--font-num); font-weight: var(--fw-num-strong); line-height: 1.35; }
   & .cs-spec-go { display: none; }
   &:has(.as-sheet) .cs-spec-go { display: inline-flex; }
   &:has(.as-sheet) .cs-searchbar-go { display: none; }
@@ -914,23 +913,46 @@
   /* The fields, two to a row where a pair belongs together. */
   & :is(.cs-duo, .cs-drawer-grid, .cs-abyssal-primary, .cs-abyssal-valuation, .cs-rollgrid) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
   & :is(.cs-abyssal-primary, .cs-rollgrid) > *, & :is(.cs-drawer-grid, .cs-abyssal-valuation) > .cs-wide { grid-column: 1 / -1; }
+  & .cs-fields:not(.as-sheet) > .cs-specbox {
+    & :is(.cs-drawer-grid, .cs-abyssal-primary, .cs-abyssal-valuation) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+    & .cs-rollgrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-2) var(--space-4); }
+    & :is(.cs-drawer-grid, .cs-abyssal-primary, .cs-abyssal-valuation, .cs-rollgrid) > * { grid-column: auto; }
+    & .cs-panel-foot .btn { width: auto; }
+  }
+  /* The reset link shares the panel's first row. */
+  @container console (width >= 70rem) {
+    & .cs-fields:not(.as-sheet) .cs-drawer { grid-template-columns: minmax(0, 1fr) auto; }
+    & .cs-fields:not(.as-sheet) .cs-drawer > .cs-drawer-head { grid-area: 1 / 2; align-self: start; }
+    & .cs-fields:not(.as-sheet) .cs-drawer > .cs-drawer-head ~ * ~ * { grid-column: 1 / -1; }
+  }
   & :is(.cs-field, .cs-abyssal-valuation, .cs-abyssal-sliders-wrap)[hidden] { display: none; }
   & .cs-isk-hint:empty { display: none; }
 
   /* One kind of contract has filters of its own. They open in place. */
-  & .cs-spectabs { display: flex; width: auto; margin-bottom: var(--space-3); }
-  & .cs-tab { flex: 1 1 auto; padding-inline: .4rem; }
-  & .cs-drawer:not([hidden]) { display: grid; gap: var(--space-3); padding-bottom: var(--space-4); }
+  & .cs-spectabs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  /* Each opens its own filters under the row: a chip with an arrow, and
+     the accent along the top of the open one. */
+  & .cs-tab { display: inline-flex; align-items: center; gap: .45rem; min-height: var(--control-h); padding: 0 .7rem; border: 1px solid var(--box-edge); border-radius: var(--r-xs); background: transparent; color: var(--muted-2); cursor: pointer; }
+  & .cs-tab svg { width: .95rem; height: .95rem; flex: none; }
+  & .cs-tab::after { content: "▾"; color: var(--muted); }
+  & .cs-tab:hover { border-color: var(--accent); background: var(--row-alt); color: var(--text-bright); }
+  & .cs-tab.on { border-color: var(--accent); background: var(--row-hover); color: var(--text-bright); box-shadow: inset 0 2px 0 var(--accent); }
+  & .cs-tab.on::after { content: "▴"; color: var(--accent); }
+  & .cs-drawer:not([hidden]) { display: grid; gap: var(--space-3); padding-top: var(--space-3); }
   & .cs-drawer-head { display: flex; justify-content: space-between; font-size: var(--fs-sm); }
   & .cs-drawer-head > .cs-reset { margin-left: auto; }
   /* The open tab names the panel, so its own title is for readers only. */
   & .cs-drawer-head h4 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  & .cs-drawer-sub { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+  & .cs-drawer-sub { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+  & .cs-drawer-sub[hidden] { display: none; }
   & .cs-reset { padding: 0; border: 0; background: none; color: var(--gold); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
   & :is(.cs-panel-foot, .cs-rail-foot) .btn { width: 100%; justify-content: center; }
   & .cs-rail-foot { padding-top: var(--space-3); border-top: 1px solid var(--hairline); }
   /* The phone's sheet: one button sends it, always in reach. */
   & .as-sheet { background: var(--panel) padding-box; }
+  & .as-sheet .cs-rail { padding: 0; background: none; }
+  & .as-sheet .cs-rail-head { display: none; }
+  & .as-sheet .cs-specbox { padding-bottom: var(--space-3); }
   & .as-sheet :is(.cs-panel-foot, .cs-rail-foot) { display: none; }
   & .as-sheet .cs-drawer { isolation: isolate; }
   & .as-sheet :is(.cs-drawer, .cs-abyssal-sliders-wrap) { scroll-margin-top: 5rem; }
@@ -1030,5 +1052,6 @@
   }
 }
 @container page (max-width: 46rem) {
+  .cs-hunts > .fchip { min-height: var(--tap); }
   .cs-page :is(.cs-sorthead, .cs-morelines) { min-height: var(--tap); display: inline-flex; align-items: center; gap: .35em; }
 }

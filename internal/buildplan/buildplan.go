@@ -96,14 +96,15 @@ type OwnedBlueprint struct {
 type Input struct {
 	Runs int64
 	// MEOverride and TEOverride are figures set by hand, by blueprint
-	// type ID; Owned the copies on file; Assumed what a blueprint with
-	// neither is taken to have.
-	MEOverride map[int64]int
-	TEOverride map[int64]int
-	Owned      map[int64]OwnedBlueprint
-	Assumed    OwnedBlueprint
-	Stock      map[int64]int64
-	Prices     map[int64]esi.MarketPrice // market-guide cache; nil = no prices at all
+	// type ID; MEAll and TEAll one set by hand for all the others, nil
+	// for none. What is not set comes from the blueprint in Owned, and
+	// one that is not owned counts as unresearched.
+	MEOverride   map[int64]int
+	TEOverride   map[int64]int
+	MEAll, TEAll *int
+	Owned        map[int64]OwnedBlueprint
+	Stock        map[int64]int64
+	Prices       map[int64]esi.MarketPrice // market-guide cache; nil = no prices at all
 	// CostIndex is the build system's manufacturing index
 	// (0 = unknown: job fees stay unknown, never zero-filled).
 	// Adjusted prices the job-fee base per type; a type without
@@ -343,7 +344,8 @@ func Build(src Source, rootProductTypeID int64, in Input) (*Result, error) {
 		meSet:     in.MEOverride,
 		teSet:     in.TEOverride,
 		owned:     in.Owned,
-		assumed:   in.Assumed,
+		meAll:     in.MEAll,
+		teAll:     in.TEAll,
 		stock:     make(map[int64]int64, len(in.Stock)),
 		prices:    in.Prices,
 		costIndex: in.CostIndex,
@@ -441,7 +443,8 @@ type builder struct {
 	meSet     map[int64]int
 	teSet     map[int64]int
 	owned     map[int64]OwnedBlueprint
-	assumed   OwnedBlueprint
+	meAll     *int
+	teAll     *int
 	stock     map[int64]int64 // remaining on-hand per type
 	prices    map[int64]esi.MarketPrice
 	costIndex float64
@@ -459,21 +462,23 @@ type builder struct {
 	tooLarge    bool
 }
 
-// resolveME picks a node's ME and TE: a figure set by hand wins, each on
-// its own; the owned copy supplies the rest; a blueprint with no copy on
-// file takes the plan's assumption.
+// resolveME picks a node's ME and TE, each on its own: the figure set by
+// hand for the blueprint, the one set for them all, the owned blueprint's.
 func (b *builder) resolveME(bp *Blueprint) (me, te int, source string) {
-	from := b.assumed
+	from, owned := b.owned[bp.BlueprintTypeID]
 	source = "assumed"
-	if ob, ok := b.owned[bp.BlueprintTypeID]; ok {
-		from, source = ob, "owned"
+	if owned {
+		source = "owned"
 	}
-	if v, ok := b.meSet[bp.BlueprintTypeID]; ok {
-		from.ME, source = v, "override"
+	pick := func(figure *int, set map[int64]int, all *int) {
+		if v, ok := set[bp.BlueprintTypeID]; ok {
+			*figure, source = v, "override"
+		} else if all != nil {
+			*figure, source = *all, "override"
+		}
 	}
-	if v, ok := b.teSet[bp.BlueprintTypeID]; ok {
-		from.TE, source = v, "override"
-	}
+	pick(&from.ME, b.meSet, b.meAll)
+	pick(&from.TE, b.teSet, b.teAll)
 	return min(max(from.ME, 0), 10), min(max(from.TE, 0), 20), source
 }
 

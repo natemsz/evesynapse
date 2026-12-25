@@ -17,7 +17,7 @@
 </nav>
 
 <form method="get" action="/contracts/search/" class="l-console l-stack cs-form" id="cs-form" data-depth="1">
-  <div class="cs-searchbar">
+  <div class="controls-lg cs-searchbar">
     <div class="cs-searchbox">
       <span class="cs-searchwrap">
         <input type="search" name="q_item" id="cs-item-q" value="{{$s.Echo.q_item}}" placeholder="Item name, for example Gila or Damage Control II" aria-label="Item name contains" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="cs-item-suggest" aria-autocomplete="list" data-suggest="/items/search.json?pool=all">
@@ -35,24 +35,21 @@
       <label><input type="checkbox" name="type" value="courier" class="cs-auto"{{if index $s.TypeSet "courier"}} checked{{end}}> Couriers</label>
     </div>
     <label class="box cs-deals" id="cs-go"><input type="checkbox" name="deals" value="1" class="cs-auto"{{if $s.Filters.DealsOnly}} checked{{end}}> Deals only <span class="cs-switch" aria-hidden="true"></span></label>
-    <button class="btn cs-searchbar-go" type="submit">Search</button>
-  </div>
-
-  <div class="l-panes" id="cs-results">
-  <div class="l-pane l-pane--dir" data-narrow="above">
-  <div class="l-pane-bar"><h2 class="l-pane-title">Filters</h2>
     <button type="button" class="btn btn-quiet cs-more-btn filter-toggle" data-sheet-open="cs-more" hidden>Filters{{with $s.Chips}} <span class="cs-count">{{len .}}</span>{{end}}</button>
     {{$ab := $s.AbCount}}{{$bp := $s.BPCount}}{{$co := $s.CourierCount}}
     {{if $ab}}<button type="button" class="btn btn-quiet filter-toggle cs-spec-go" data-sheet-open="cs-more" data-drawer-go="abyssal" hidden>Abyssal <span class="cs-count">{{$ab}}</span></button>{{end}}
     {{if $bp}}<button type="button" class="btn btn-quiet filter-toggle cs-spec-go" data-sheet-open="cs-more" data-drawer-go="blueprints" hidden>Blueprints <span class="cs-count">{{$bp}}</span></button>{{end}}
     {{if $co}}<button type="button" class="btn btn-quiet filter-toggle cs-spec-go" data-sheet-open="cs-more" data-drawer-go="couriers" hidden>Couriers <span class="cs-count">{{$co}}</span></button>{{end}}
-    {{if $s.Chips}}<a class="l-push" href="/contracts/search/">Clear filters</a>{{end}}</div>
+    <button class="btn btn-main cs-searchbar-go" type="submit">Search</button>
+  </div>
+
+  <div class="l-panes cs-panes">
   <div class="cs-fields" id="cs-more" data-narrow="sheet" data-sheet-title="Filters" data-sheet-count="{{len $s.Chips}}">
   <div class="cs-specbox" id="cs-specs">
-    <div class="l-seg cs-spectabs" role="group" aria-label="Filters for one kind of contract">
-      <button type="submit" name="spec" value="blueprints" class="cs-tab{{if eq $open "blueprints"}} on{{end}}" data-drawer-tab="blueprints" aria-expanded="{{if eq $open "blueprints"}}true{{else}}false{{end}}">Blueprints{{if $s.BPCount}} <span class="cnt">{{$s.BPCount}}</span>{{end}}</button>
-      <button type="submit" name="spec" value="abyssal" class="cs-tab{{if eq $open "abyssal"}} on{{end}}" data-drawer-tab="abyssal" aria-expanded="{{if eq $open "abyssal"}}true{{else}}false{{end}}">Abyssal{{if $s.AbCount}} <span class="cnt">{{$s.AbCount}}</span>{{end}}</button>
-      <button type="submit" name="spec" value="couriers" class="cs-tab{{if eq $open "couriers"}} on{{end}}" data-drawer-tab="couriers" aria-expanded="{{if eq $open "couriers"}}true{{else}}false{{end}}">Couriers{{if $s.CourierCount}} <span class="cnt">{{$s.CourierCount}}</span>{{end}}</button>
+    <div class="cs-spectabs" role="group" aria-labelledby="cs-spec-l"><span class="l-label" id="cs-spec-l">Filters for</span>
+      <button type="submit" name="spec" value="blueprints" class="cs-tab{{if eq $open "blueprints"}} on{{end}}" data-drawer-tab="blueprints" aria-expanded="{{if eq $open "blueprints"}}true{{else}}false{{end}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5" opacity=".6"/></svg>Blueprints{{if $s.BPCount}} <span class="cs-count">{{$s.BPCount}}</span>{{end}}</button>
+      <button type="submit" name="spec" value="abyssal" class="cs-tab{{if eq $open "abyssal"}} on{{end}}" data-drawer-tab="abyssal" aria-expanded="{{if eq $open "abyssal"}}true{{else}}false{{end}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-24 12 12)"/></svg>Abyssal Mutaplasmids{{if $s.AbCount}} <span class="cs-count">{{$s.AbCount}}</span>{{end}}</button>
+      <button type="submit" name="spec" value="couriers" class="cs-tab{{if eq $open "couriers"}} on{{end}}" data-drawer-tab="couriers" aria-expanded="{{if eq $open "couriers"}}true{{else}}false{{end}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>Courier Hauling{{if $s.CourierCount}} <span class="cs-count">{{$s.CourierCount}}</span>{{end}}</button>
     </div>
     <div class="cs-drawer-slot">
     <section class="cs-drawer" data-drawer-panel="blueprints"{{if ne $open "blueprints"}} hidden{{end}}>
@@ -71,11 +68,11 @@
         <label class="cs-field cs-wide">Min licensed runs
           <input type="number" name="runs_min" min="0" value="{{$s.Echo.runs_min}}" placeholder="Any"></label>
       </div>
-      <div class="cs-panel-foot"><button class="btn" type="submit">Show contracts</button></div>
+      <div class="cs-panel-foot"><button class="btn btn-main" type="submit">Show contracts</button></div>
     </section>
     <section class="cs-drawer" data-drawer-panel="abyssal"{{if ne $open "abyssal"}} hidden{{end}}>
-      <div class="cs-drawer-head"><h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-24 12 12)"/></svg>Abyssal mutaplasmid roll &amp; valuation filters</h4><a href="/market/abyssal/">Abyssal Market</a><button type="button" class="cs-reset" data-reset-drawer="abyssal">Reset Abyssal Filters</button></div>
-      <p class="cs-drawer-sub">{{template "abyssal-howto" "How does EveSynapse price Abyssal modules?"}}</p>
+      <div class="cs-drawer-head"><h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-24 12 12)"/></svg>Abyssal mutaplasmid roll &amp; valuation filters</h4><button type="button" class="cs-reset" data-reset-drawer="abyssal">Reset Abyssal Filters</button></div>
+      <p class="cs-drawer-sub">{{template "abyssal-howto" "How does EveSynapse price Abyssal modules?"}} <a href="/market/abyssal/">Abyssal Market</a></p>
       <div class="cs-abyssal-primary">
         <label class="cs-field cs-field-family">Module category
           <select name="family">
@@ -130,7 +127,7 @@
         </div>
       </div>
       {{if $s.RollCatalogURL}}<template id="cs-roll-catalog" data-src="{{$s.RollCatalogURL}}"></template>{{end}}{{end}}
-      <div class="cs-panel-foot"><button class="btn" type="submit">Show contracts</button></div>
+      <div class="cs-panel-foot"><button class="btn btn-main" type="submit">Show contracts</button></div>
     </section>
     <section class="cs-drawer" data-drawer-panel="couriers"{{if ne $open "couriers"}} hidden{{end}}>
       <div class="cs-drawer-head"><h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>Courier logistic &amp; hauling filters</h4><button type="button" class="cs-reset" data-reset-drawer="couriers">Reset Courier Filters</button></div>
@@ -150,12 +147,13 @@
         <label class="cs-field cs-wide">Max days to complete
           <input type="number" name="days_max" min="0" value="{{$s.Echo.days_max}}" placeholder="Any"></label>
       </div>
-      <div class="cs-panel-foot"><button class="btn" type="submit">Show contracts</button></div>
+      <div class="cs-panel-foot"><button class="btn btn-main" type="submit">Show contracts</button></div>
     </section>
     </div>
   </div>
 
-  <div class="cs-rail">
+  <div class="l-pane l-pane--dir cs-rail" data-narrow="above">
+    <div class="l-pane-bar cs-rail-head"><h2 class="l-pane-title">Filters</h2>{{if $s.Chips}}<a class="l-push" href="/contracts/search/">Clear filters</a>{{end}}</div>
     <details class="l-group" open>
       <summary><h3>Regions</h3></summary>
       <div class="cs-group-body">
@@ -225,11 +223,10 @@
     </details>
     <div class="cs-rail-foot"><button class="btn" type="submit">Show contracts</button></div>
   </div>
-  <div class="sheet-foot sheet-only"><a class="btn btn-quiet" href="/contracts/search/">Clear filters</a><button class="btn" type="submit">Show contracts</button></div>
-  </div>
+  <div class="sheet-foot sheet-only"><a class="btn btn-quiet" href="/contracts/search/">Clear filters</a><button class="btn btn-main" type="submit">Show contracts</button></div>
   </div>
 
-<section class="l-pane l-pane--main cs-results" aria-label="Results">
+<section class="l-pane l-pane--main cs-results" id="cs-results" aria-label="Results">
   <div class="l-pane-bar cs-total">
     <p><strong>{{$s.TotalText}}</strong> {{if eq $s.TotalText "1"}}contract matches{{else}}contracts match{{end}}</p>
     {{if $s.Live}}<span class="badge kill cs-live-pill" data-live-pill role="status" hidden>Live</span>{{end}}

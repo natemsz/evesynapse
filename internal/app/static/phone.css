@@ -252,7 +252,9 @@
   #main-content .as-sheet:not([popover]):not(.open),
   #main-content [popover].as-sheet:not(:popover-open) { display: none; }
   .as-sheet.open, .as-sheet.sheet-dragging { will-change: transform; }
-  .as-sheet.sheet-dragging { transition: none; }
+  /* A closed sheet has nothing to animate: with a transition its block
+     would stay in the page for a moment after every load. */
+  .as-sheet:not(.open, :popover-open), .as-sheet.sheet-dragging { transition: none; }
   .as-sheet > :is(.sheet-head, .sheet-foot) { flex: 1 1 100%; }
   :is(.as-sheet.open, [popover].as-sheet:popover-open) {
     display: block;

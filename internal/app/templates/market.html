@@ -59,12 +59,14 @@
       <span class="mkt-top-group">
       {{if $item.Anonymous}}
       {{else if $item.Watched}}
+      <button type="button" class="btn btn-quiet" data-sheet-open="mkt-watch" hidden>Watching ±{{$item.WatchThreshold}}%</button>
+      <div class="filter-fields mkt-watch" id="mkt-watch" data-narrow="sheet" data-sheet-title="Watching {{$item.Name}}">
       <form method="post" action="/market/watch" class="mkt-watch-inline">
         <input type="hidden" name="action" value="update">
         <input type="hidden" name="type" value="{{$item.TypeID}}">
         <input type="hidden" name="region" value="{{$item.RegionID}}">
         <input type="hidden" name="next" value="/market/?type={{$item.TypeID}}&region={{$item.RegionID}}">
-        <label class="mkt-watch-label" for="mkt-watch-threshold">Watching (±% 7d)</label>
+        <label class="mkt-watch-label" for="mkt-watch-threshold"><span class="mkt-watch-short">Watching (±% 7d)</span><span class="sheet-only">Alert me when the 7-day change reaches ±%</span></label>
         <input type="number" id="mkt-watch-threshold" class="mkt-watch-threshold" name="threshold" min="1" max="50" step="any" value="{{$item.WatchThreshold}}" size="3">
         <button class="btn" type="submit">Update watch</button>
       </form>
@@ -75,6 +77,7 @@
         <input type="hidden" name="next" value="/market/?type={{$item.TypeID}}&region={{$item.RegionID}}">
         <button class="btn btn-quiet" type="submit">Stop watching</button>
       </form>
+      </div>
       {{else}}
       <form method="post" action="/market/watch" class="mkt-watch-inline">
         <input type="hidden" name="action" value="add">

@@ -57,6 +57,16 @@
 @container page (width < 36rem) {
   .mkt-topbar > .mkt-top-pick { flex-basis: 100%; max-width: none; }
   .mkt-top-actions { justify-content: flex-start; margin-left: 0; }
+  /* The watch button and Watchlist share the row in equal parts. The
+     watching controls are in a sheet here; while they are in the page
+     they wrap instead. */
+  .mkt-top-actions:not(:has(.mkt-watch:not(.as-sheet))) {
+    flex: 1 1 100%;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    & > .mkt-top-group > :is(.btn, form), & > .mkt-top-group > form > .btn { flex: 1 1 auto; }
+  }
 }
 
 .mkt-watch-inline {
@@ -74,6 +84,15 @@
   white-space: nowrap;
 }
 .mkt-watch-threshold { width: 4.2rem; }
+.mkt-watch.as-sheet .mkt-watch-short { display: none; }
+.mkt-watch.as-sheet .mkt-watch-inline {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.mkt-watch.as-sheet .mkt-watch-threshold { width: 100%; }
 .mkt-badge {
   display: inline-flex;
   align-items: center;

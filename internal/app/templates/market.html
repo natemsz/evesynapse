@@ -94,7 +94,7 @@
     </div>
   </div>
 
-  <div class="l-panel l-subject mkt-head l-root">
+  <div class="l-panel l-focus l-subject mkt-head l-root">
       <div class="l-pic"><img src="{{typeIcon $item.TypeID 64}}" alt="" width="64" height="64" loading="lazy" data-fallback-src="/static/img/item.svg"></div>
       <div class="l-subject-id">
         <p class="market-crumbs mkt-item-crumbs"><small><a href="/market/">Market</a>{{range $item.Breadcrumbs}} › <a href="/market/?group={{.ID}}&region={{$item.RegionID}}">{{.Name}}</a>{{end}} · Type #{{$item.TypeID}}</small></p>
@@ -118,7 +118,7 @@
   <p class="notice"><small><a href="/auth/eve">Sign in with EVE</a> for the live book, price alerts and your own orders.</small></p>
   {{end}}
 
-  <div class="l-tiles mkt-figures">
+  <div class="l-split mkt-figures">
     {{if not $item.BookPending}}
     <div class="l-stat" data-kpi="best-sell">{{template "mkt-kpi-best-sell" $item}}</div>
     <div class="l-stat" data-kpi="best-buy">{{template "mkt-kpi-best-buy" $item}}</div>

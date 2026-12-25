@@ -12,7 +12,7 @@
 <p class="pl-crumbs">{{if .Region}}{{regionLink .RegionID .Region}}{{end}}{{if .Constellation}} › <span>{{.Constellation}}</span>{{end}}{{if .System}} › {{systemLink .SystemID .System}}{{end}}</p>
 {{end}}
 
-<section class="l-panel l-subject">
+<section class="l-panel l-focus l-subject">
   {{if .OwnerLogoURL}}<div class="l-pic"><img src="{{.OwnerLogoURL}}" alt="" width="96" height="96" loading="lazy"></div>{{end}}
   <div class="l-subject-id">
     <h1><span class="gt">{{.Name}}</span></h1>

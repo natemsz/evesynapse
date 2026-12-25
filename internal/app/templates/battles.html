@@ -26,7 +26,7 @@
   {{end}}{{end}}
   {{if .Tiles}}
   {{template "battles-add" .}}
-  <div class="l-tiles bt-tiles">
+  <div class="l-split l-focus bt-tiles">
     {{range .Tiles}}<div class="l-stat bt-stat-{{.Tone}}"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span></div>{{end}}
   </div>
   <section class="l-panel bt-list">

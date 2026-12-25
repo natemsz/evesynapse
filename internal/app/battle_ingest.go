@@ -38,7 +38,6 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/gamelog"
-	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -95,7 +94,7 @@ func (app *Application) ingestGameLog(ctx context.Context, userID, charID int64,
 		f := &l.Fights[i]
 		f.Listener = name
 		if why := fitFight(f, now); why != "" {
-			out.Skipped = append(out.Skipped, fmt.Sprintf("The fight at %s %s.", humanize.Moment(f.Start), why))
+			out.Skipped = append(out.Skipped, fmt.Sprintf("The fight at %s EVE %s.", f.Start.Format("2006-01-02 15:04"), why))
 			continue
 		}
 		id, inserted, err := app.storeFight(ctx, userID, charID, f, now)

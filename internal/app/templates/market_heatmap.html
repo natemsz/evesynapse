@@ -8,7 +8,7 @@
 {{with .Heatmap}}
 {{$h := .}}
 <div class="l-page hm">
-<form method="get" action="/market/heatmap/" class="l-panel l-filterbar hm-controls l-root">
+<form method="get" action="/market/heatmap/" class="l-panel l-focus l-filterbar hm-controls l-root">
   {{template "filter-toggle" "heatmap-filters"}}
   <div class="filter-fields" id="heatmap-filters" data-narrow="sheet" data-sheet-title="Sector filters">
   <div class="region-pick"><span class="field-label">Region</span>{{template "regionselector" $h.Picker}}</div>

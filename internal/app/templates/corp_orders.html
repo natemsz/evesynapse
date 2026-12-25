@@ -26,7 +26,7 @@
   {{else if .Warming}}
   <div class="l-panel co-gate"><p>Still syncing.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</p></div>
   {{else if .Loaded}}
-  <div class="l-tiles">
+  <div class="l-split l-focus">
     <a class="l-stat" href="#co-sell"><span class="l-stat-label">Sell orders</span><span class="l-stat-value">{{.Sells}}</span><span class="l-stat-sub">{{.SellValue}} ISK still listed</span></a>
     <a class="l-stat" href="#co-buy"><span class="l-stat-label">Buy orders</span><span class="l-stat-value">{{.Buys}}</span><span class="l-stat-sub">{{.BuyEscrow}} ISK in escrow</span></a>
     <div class="l-stat{{if .Beaten}} warn{{else}} ok{{end}}"><span class="l-stat-label">Beaten</span><span class="l-stat-value">{{.Beaten}}</span><span class="l-stat-sub">{{if .Beaten}}Another player is ahead at the station{{else}}Nothing beaten that we check{{end}}</span></div>

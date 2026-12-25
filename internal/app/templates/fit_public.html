@@ -7,11 +7,10 @@
 <div class="l-page fp">
 {{with .PublicFit}}
 {{if not .Shared}}<p class="browse-back"><a href="/fittings/public/">← Public fits</a></p>{{end}}
-<div class="fit-pubhead">
-  <section class="l-panel fit-pubmeta" aria-label="About this fit">
-    {{if .Card.ShipTypeID}}<img class="fp-ship" src="{{typeRender .Card.ShipTypeID 128}}" width="96" height="96" alt="">{{end}}
+<section class="l-subject fp-head" aria-label="About this fit">
+    {{if .Card.ShipTypeID}}<div class="l-pic"><img src="{{typeRender .Card.ShipTypeID 128}}" width="96" height="96" alt=""></div>{{end}}
     <div class="fp-id">
-      {{with .ShareCard}}<button type="button" class="btn fp-sharebtn" data-share-card="{{.ID}}" aria-haspopup="dialog">Share</button>{{end}}
+      {{with .ShareCard}}<a class="sharelink" href="{{.Image}}" data-share-card="{{.ID}}" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#ico-share"/></svg>Share</a>{{end}}
       <p class="fp-ship-line">{{publicItemLink .Card.ShipTypeID .Card.Ship}}{{if .Card.Hull}} <small>{{.Card.Hull}}</small>{{end}}</p>
       {{if .Card.Author}}<p class="fp-author">{{if .Card.AuthorID}}<img class="fp-author-pic" src="{{portrait .Card.AuthorID 64}}" width="32" height="32" alt="" loading="lazy">{{end}}<span>Fit by {{charLink $.ViewerChars .Card.AuthorID .Card.Author}}</span></p>{{end}}
       {{if .Description}}<p class="fp-desc">{{.Description}}</p>{{end}}
@@ -48,8 +47,7 @@
       <p class="hint"><a href="/auth/link">Sign in with EVE SSO</a> to rate this fit.</p>
       {{end}}
     </div>
-  </section>
-</div>
+</section>
 
 {{$pub := .}}
 {{if .Preparing}}<p class="hint">This fit's page is being prepared: its modules and stats will be here within a few minutes.</p>{{end}}

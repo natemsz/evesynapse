@@ -16,7 +16,7 @@
       {{if .SysName}}<span class="sec sec-{{.SecTier}}">{{.SecText}}</span> <a href="/system/?system={{$r.SystemID}}">{{.SysName}}</a>{{mapJump $r.SystemID .SysName}} <span class="muted">{{.RegionName}}</span>
       · <a href="/map/?system={{$r.SystemID}}">Map</a> · <a href="/intel/kills/?system={{$r.SystemID}}">Kills</a>
       {{else}}<span class="muted">No system</span>{{end}}
-      · <time datetime="{{rfc3339 .At}}" title="{{.At.UTC.Format "2006-01-02 15:04"}} UTC">{{.Ago}}</time>
+      · <time datetime="{{rfc3339 .At}}" title="{{.At.UTC.Format "2006-01-02 15:04"}} EVE">{{.Ago}}</time>
     </p>
     <div class="sc-share">
       <input type="text" readonly value="/intel/scan/{{.ID}}/" data-scan-link aria-label="Link to this scan">
@@ -32,7 +32,7 @@
 
   {{if .HasRail}}<div class="sc-layout"><div class="sc-main">{{end}}
   {{with $r.DScan}}
-  <section class="l-tiles" aria-label="Summary">
+  <section class="l-split" aria-label="Summary">
     <div class="l-stat"><span class="l-stat-label">ships</span><span class="l-stat-value">{{.Ships}}</span></div>
     <div class="l-stat{{if .ShipsGrid}} hot{{end}}"><span class="l-stat-label">on grid</span><span class="l-stat-value">{{.ShipsGrid}}</span></div>
     <div class="l-stat"><span class="l-stat-label">off grid</span><span class="l-stat-value">{{.ShipsOff}}</span></div>
@@ -112,7 +112,7 @@
   {{end}}
 
   {{with $r.Local}}
-  <section class="l-tiles" aria-label="Summary">
+  <section class="l-split" aria-label="Summary">
     <div class="l-stat"><span class="l-stat-label">pilots</span><span class="l-stat-value">{{len .Pilots}}</span></div>
     <div class="l-stat"><span class="l-stat-label">groups</span><span class="l-stat-value">{{len .Alliances}}</span></div>
     <div class="l-stat{{if $.Scan.Killers}} hot{{end}}"><span class="l-stat-label">with kills in 30 days</span><span class="l-stat-value">{{len $.Scan.Killers}}</span></div>
@@ -150,7 +150,7 @@
   {{end}}
 
   {{with $r.Fleet}}
-  <section class="l-tiles" aria-label="Summary">
+  <section class="l-split" aria-label="Summary">
     <div class="l-stat"><span class="l-stat-label">members</span><span class="l-stat-value">{{len .Members}}</span></div>
     <div class="l-stat"><span class="l-stat-label">ship classes</span><span class="l-stat-value">{{len .Classes}}</span></div>
     <div class="l-stat"><span class="l-stat-label">{{if eq (len .Systems) 1}}system{{else}}systems{{end}}</span><span class="l-stat-value">{{len .Systems}}</span></div>
@@ -172,7 +172,7 @@
   {{end}}
 
   {{with $r.Probe}}
-  <section class="l-tiles" aria-label="Summary">
+  <section class="l-split" aria-label="Summary">
     <div class="l-stat"><span class="l-stat-label">signatures</span><span class="l-stat-value">{{len .Sigs}}</span></div>
     <div class="l-stat{{if .Unresolved}} hot{{end}}"><span class="l-stat-label">not fully scanned</span><span class="l-stat-value">{{.Unresolved}}</span></div>
   </section>

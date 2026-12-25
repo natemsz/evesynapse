@@ -1478,11 +1478,12 @@ it. Find the job here and use its part as it is.
 
 | The job | The part | Why this one |
 | --- | --- | --- |
-| The figures a page opens with | `.l-tiles` of `.l-stat`, under the page's toolbar or subject | each figure keeps its own state, link and light, and separate tiles wrap at any width with no stray divider |
-| Figures inside a panel, or a second row | `.l-tiles.l-tiles--fit` | the same tile without its light, so the eye still starts at the top of the page |
+| Figures that belong together: what a page opens with, a hull's slots, a report's totals | one `.l-split` of `.l-stat`, under the page's toolbar or subject. It measures itself, so the same card works in a panel or a drawer | one block with dividers reads as one set of facts, and has one light instead of five side by side |
+| Figures with a state each: ISK won or lost, a widget's counts | `.l-tiles` of `.l-stat`, with `.l-tiles--money` where the state is a gain or a loss | the state colors the tile it belongs to, and nothing beside it |
 | What a page is about: a pilot, a place, an item | `.l-subject` in an `.l-panel` | the picture, name, tags and ways onward sit in the same place every time |
-| The one block a page opens with | the bright line along its top. The style sheet finds the block: the subject, the filter bar or the figures, whichever comes first. A page that opens with something else names it `.l-lead` | it says "start here", so a page has one, and a pop-up has its own |
-| Light inside a block | the figures a page opens with, and pop-ups | light picks out the few blocks that matter; every other block is flat, because light on all of them picks out none |
+| How far a block stands out | flat (`.l-panel`), or raised in three steps: `.l-lift` (lit from above, with a shadow), `.l-glow` (and a light inside the top right corner), `.l-focus` (and a bright line along the top). Stats and split cards are raised without a class. `--edge-light` is the color, for a state | each step is the one before it and one thing more, so the steps are read without being learned |
+| The one block a page opens with | `.l-focus` on it: the subject, the filter bar, the split card or the row of tiles | it says "start here", so a page has one, and a pop-up has its own |
+| Light inside a block | `.l-focus`, figures with a state, and pop-ups | light picks out the few blocks that matter; every other block is flat or only raised, because light on all of them picks out none |
 | The block under the pointer | the same light, brighter, with its fade kept: in the state's color, or the theme's where there is no state. A card that is flat at rest catches it along its top and right | the fade is what makes it light; one color all the way around is only a box |
 | A line inside a block: under a heading, between rows | `--hairline`, a neutral gray | the theme's color is for a pick or an action, and a divider is neither |
 | A gain, a loss, a warning | `--good`, `--bad`, `--warn` | one color for each meaning, and the color vision modes re-color all three in one place |
@@ -1606,15 +1607,15 @@ that restyles a kit piece.
 - `--tap`: the smallest touch target (2.75rem).
 - Depth: light comes from above. Every block standing on its own has
   the same frame: one hairline and `--lift`, the shadow under it
-  (`.l-panel`, `.l-panes`). A button and a plain tile add `--lit`, a lit
-  top edge. A panel is flat. The figures a page opens
-  with and pop-ups also catch light at the upper right, inside and on
-  the border that faces it (layout.css, "The edge"). Its color is
-  `--light`, or the figure's own state where the figures are ISK. What
-  uses the tile somewhere else changes these and nothing more:
-  `--edge-light` (the light's color, and the top line's), `--edge-ground`
-  (what the tile is made of; Home sets glass), `--edge-glow` (how strong
-  the light is inside) and `--edge-shade` (the shade toward the foot).
+  (`.l-panel`, `.l-panes`), and lies flat. A button adds `--lit`, a lit
+  top edge. A block that stands out takes one of three steps, `.l-lift`,
+  `.l-glow` or `.l-focus` (layout.css, "Depth"). The steps only set
+  tokens, and one rule draws them, so what uses a raised block somewhere
+  else changes these and nothing more: `--edge-light` (the color of the
+  light and of the top line: a state's; neutral light and the theme's
+  line without it), `--edge-ground` (what the block is made of; Home sets
+  glass), `--edge-line` (its border), `--edge-glow` (how strong the light
+  inside is) and `--edge-lamp` (the light under the pointer).
 - The default look is the `:root` values in style.css and layout.css: a
   neutral dark whose lines and washes are white. A scheme (bg.css) names
   its own `--panel` and inks, and the steps follow from them, so a new
@@ -1723,16 +1724,24 @@ it. These are the rules that go with them:
   sometimes there needs nothing extra, and a row never splits 3 and 1.
   They count from the page's width, so a row inside
   a panel or a side pane takes `.l-tiles--fit`, which counts from its own.
+- **A split card** (`.l-split`) counts and measures itself, wherever it
+  stands: two to a row on a phone, up to six in one row, seven to ten in
+  two even rows, and the last row always fills. A name of several words
+  does not fit a cell: put that in a list of facts.
 - **What holds a block spaces it.** A panel has no margin of its own, and
   tabs, headings and buttons drop theirs inside a stack, a row or a heading
   row. If two blocks touch, put them in an `.l-stack`; never give one a
   margin.
-- **A panel** (`.l-panel`) that stands on its own in the page body is
-  raised: one hairline and the lift. That holds for the
+- **A panel** (`.l-panel`) that stands on its own in the page body has one
+  hairline and the shadow under it, and lies flat. That holds for the
   older `.card`, `.foldable`, `.panel` and `.searchpanel` too (style.css,
   "A block standing on its own"). A block inside another one flattens to
   a cell, because the outer block carries the depth. Nest a block only
   when it really sits in another.
+- **A raised block** takes one step: `.l-lift`, `.l-glow` or `.l-focus`.
+  `.l-focus` goes on one block, at the top: the subject, the filter bar,
+  the split card or the row of tiles. A block with a state sets
+  `--edge-light` and keeps its step.
 - **The subject** (`.l-subject`) is what the page is about: `.l-pic` for
   the picture, `.l-subject-id` for the name, the tags and the ways onward.
   It comes first, in an `.l-panel`, and the page's figures follow it.
@@ -1942,10 +1951,13 @@ With less room: the picker and the action share the first row, and the summary r
 - `.l-head-act`: holds the main action and sits at the far end
 - `.l-subtab-note-fallback`: repeats a tab's note in the page on a phone, where the tab row has no room for it
 
-**Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them. It has no margin of its own: put it in the page, a stack or a grid, which space it.
+**Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them. It lies flat; raise one only when it should stand out, by one of three steps. It has no margin of its own: put it in the page, a stack or a grid, which space it.
 With less room: it takes the full width. The heading row's link or tabs move under the heading when both do not fit.
 
-- `.l-lead`: the block the page opens with, when that is not a subject, a filter bar or stats: it gets the bright line along its top
+- `.l-lift`: raised: lit from above, darker toward its foot, with a shadow under it
+- `.l-glow`: raised, with a light inside its top right corner
+- `.l-focus`: raised, with that light and a bright line along its top: the one block a page starts with. The three work on any block: a panel, a subject, a filter bar, a split card, or a row of tiles, where each tile takes it
+- `--edge-light`: on a raised block: the color of its light and its line, for a state. Without it the light is neutral and the line is the theme's
 - `.l-panel-head`: the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it
 - `.l-panel-foot`: the last row: a note, then its pages or links at the far end
 - `.l-keepcase`: on a heading that is an item, pilot or place name: it keeps the case the game writes it in
@@ -2012,13 +2024,13 @@ With less room: it stays as it is, up to its height.
 
 ### Kit: Data
 
-**Stats** (`/dev/kit/stats`). The figures a page opens with, each in a tile of its own with a label and a short line under it. They catch light, and other blocks are flat, so a reader finds them first.
+**Stats** (`/dev/kit/stats`). Figures in tiles of their own, each with a label and a short line under it. Use them when a figure has a state that colors its tile, such as money won or lost, and on Home. Figures that only belong together go in a Split card.
 With less room: two to a row. With an odd number, the first one takes the whole row.
 
 - `data-narrow="figures"`: without room: two to a row, and only the figures: the lines under them go, so the work below starts higher.
 - `.l-tiles--cards`: on the row: for panels in place of stats, where each figure needs several lines. They stay one to a row until a pair fits
 - `.l-tiles--money`: on the row: a tile's light and its top line take the color of its state (.ok, .warn, .hot), for figures that are ISK
-- `.l-tiles--fit`: on the row: as many to a row as the row itself has room for. Use it inside a panel or a side pane, where the tiles are plain. --l-tile is the narrowest one may be
+- `.l-tiles--fit`: on the row: as many to a row as the row itself has room for. Use it inside a panel or a side pane. --l-tile is the narrowest one may be
 - `.warn`: on a stat: the figure in the warning color (.hot for bad, .ok for good)
 - `.pos, .neg`: on a figure or its line: good news in green, bad news in red, in the reader's own colors
 - `.keep`: on a line under a figure: it stays when the others go
@@ -2026,6 +2038,14 @@ With less room: two to a row. With an odd number, the first one takes the whole 
 - `.l-stat-value.text`: the figure is words, so it may wrap
 - `--l-stat-color`: on a stat: a color that means something on that page, such as a side in a battle
 - `--fs-stat`: on the row or a stat: the largest step of the type scale a figure may reach. --l-stat-fit is how fast it grows with its tile, 9cqw unless you set it
+
+**Split card** (`/dev/kit/split`). Figures that belong together, in one block with a divider between them. It measures itself, so it works in a page, a panel or a drawer: up to six stand in one row, seven to ten in two even rows. Give it .l-focus when the page opens with it.
+With less room: two to a row. With an odd number, the last one takes the whole row.
+
+- `data-narrow="figures"`: without room: two to a row, and only the figures: the lines under them go, so the work below starts higher.
+- `.l-stat`: each figure is a stat, with the same marks as in Stats. One that is a link fills under the pointer
+- `.l-lift, .l-glow, .l-focus`: on the card: how far it stands out, as on a panel. It is raised without one
+- `--fs-stat`: on a stat: the largest step of the type scale its figure may reach
 
 **Picture cards** (`/dev/kit/cards`). Things people choose by their look and a few figures: a fit, a rolled module. The top of a card takes its color from the picture, and a press anywhere on it opens its link.
 With less room: as many to a row as there is room for, down to one.

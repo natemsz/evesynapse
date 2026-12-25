@@ -1,6 +1,6 @@
 /* pilot.css -- the pilot page (pilot.html, intel_pilot.go,
  * pilot_intel.go) on the layout framework: the activity figures
- * are .l-tiles under the page head, the record, the employment
+ * are an .l-split under the Activity heading, the record, the employment
  * history and each intel block are .l-panel. Bars take their widths
  * from data-w (scans.js); losses are red, as on the killboard. */
 
@@ -14,15 +14,22 @@
 .pi-yours { display: flex; flex-direction: column; gap: var(--space-3); }
 .pi-sub h3 { margin-top: var(--space-1); }
 
+/* The record (pilot, corporation and alliance pages): portrait or
+ * logo beside its facts, wrapping under on a narrow
+ * page. */
 .pilot-main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.prof-id { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-4); }
+.prof-id .portrait { flex: none; border-radius: var(--r-md); }
+.prof-facts { flex: 1 1 18rem; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.prof-name { margin: 0; overflow-wrap: anywhere; }
 /* Descriptions are the owner's markup: long unbroken runs wrap
  * inside the panel instead of widening the page. */
 .prof-record .mailbody, .pilot-record .mailbody { overflow-wrap: anywhere; min-width: 0; }
 .prof-record .mailbody *, .pilot-record .mailbody * { max-width: 100%; }
+.pi-title { margin: 0; }
+/* The rail's figures are short, so they grow faster than elsewhere. */
+.pi-stats { --l-stat-fit: 13cqw; }
 
-/* The activity figures: two tiles a row in the rail and on a
- * phone, more on a wide stacked page. A rail tile is narrow, so its
- * figures grow faster than the framework's do. */
 .pilot-record h2, .pilot-employment h2 { margin: var(--space-4) 0 var(--space-2); }
 .pilot-employment h2 { margin-top: 0; }
 
@@ -52,7 +59,17 @@
 .pi-unwatch { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .pi-unwatch form { margin: 0; }
 .pi-watch { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.7rem; }
-.pi-watch .field { flex: 1 1 12rem; }
+.pi-watch label > span { display: block; margin-bottom: 0.2rem; }
+.pi-watch select, .pi-watch input[type=text] {
+  padding: 0.38rem 0.5rem;
+  border: 1px solid var(--box-edge);
+  border-radius: var(--r-xs);
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.pi-watch input[type=text] { width: 18rem; max-width: 100%; }
 
 /* --- Record + intel layout (pilot.html) ---
  * With actual intel on the pilot, a page of 54rem or more lays out
@@ -60,9 +77,6 @@
  * intel section in a right rail. A narrower page stacks them in
  * source order: record, employment history, intel. No intel, no
  * rail: the wrapper stays a plain stack. */
-/* A record still loading brings its history in beside itself: it goes
-   under the figures all the same. */
-.pilot > .pilot-employment { order: 1; }
 .pilot-layout { display: flex; flex-direction: column; gap: var(--space-4); }
 @container page (min-width: 54rem) {
   .pilot-layout-rail {

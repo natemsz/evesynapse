@@ -20,7 +20,7 @@
 {{if .Warming}}<p><small>Still syncing jobs for {{range $i, $n := .Warming}}{{if $i}}, {{end}}{{$n}}{{end}}.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</small></p>{{end}}
 
 {{if .Any}}{{$p := .}}
-<div class="l-tiles jb-figures">
+<div class="l-split l-focus jb-figures">
   {{range .Tiles}}{{if .Href}}<a class="l-stat{{if .On}} on{{end}}{{if .Tone}} {{.Tone}}{{end}}" href="{{.Href}}">{{else}}<div class="l-stat{{if .Tone}} {{.Tone}}{{end}}">{{end}}
     <span class="l-stat-label">{{.Label}}</span>
     <span class="l-stat-value">{{.Value}}</span>

@@ -21,7 +21,6 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
-	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/standing"
 )
@@ -952,7 +951,7 @@ func (app *Application) renderFleet(w http.ResponseWriter, r *http.Request, op d
 		JoinGate:        fleetJoinSummary(op, facts.Rules),
 		SignInText:      fleetSignInText(op.SignIn),
 		AsksPermissions: op.SignIn == signInScopes, NeedAccount: a.NeedAccount,
-		When: start.UTC().Format("Mon ") + humanize.Moment(start),
+		When: start.Format("Mon Jan 2, 15:04") + " EVE",
 		Day:  start.Format("Mon Jan 2"), Clock: start.Format("15:04"),
 		WhenRaw:   start.Format(time.RFC3339),
 		Length:    humanDuration(time.Duration(op.DurationMinutes) * time.Minute),

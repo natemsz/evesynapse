@@ -536,9 +536,12 @@ type planPayload struct {
 	SystemName string  `json:"systemName"`
 	IndexPct   float64 `json:"indexPct"`
 	IndexKnown bool    `json:"indexKnown"`
-	PricesNote string  `json:"pricesNote"`
-	Slots      int     `json:"slots"`
-	SlotsNote  string  `json:"slotsNote"`
+	// UsesStock is set when stock on hand covers part of the plan: the
+	// landed cost counts that part as free, and says so.
+	UsesStock  bool   `json:"usesStock"`
+	PricesNote string `json:"pricesNote"`
+	Slots      int    `json:"slots"`
+	SlotsNote  string `json:"slotsNote"`
 	// RxSlots and RxSlotsNote: the reaction slots reaction jobs
 	// queue on, beside the manufacturing Slots.
 	RxSlots      int    `json:"rxSlots"`
@@ -802,6 +805,9 @@ func planHeaderLines(p *planPayload) (landed, landedSub, value, margin, marginSu
 		landedSub = "materials + fees"
 	} else if !b.FeesKnown {
 		landedSub = "materials (fees unknown)"
+	}
+	if p.UsesStock {
+		landedSub += " · what you own is free"
 	}
 	if b.Complete {
 		landed = iskCompactCents(b.Landed)
@@ -1311,6 +1317,19 @@ func planAdjustedMap(guide map[int64]esi.MarketPrice) map[int64]float64 {
 	return out
 }
 
+// supercapitalNote warns when a supercarrier or a titan is planned in
+// a system that can never build one: high-sec, low-sec or a wormhole.
+func (app *planner) supercapitalNote(ctx context.Context, name, group string, systemID int64, systemName string) string {
+	if group != "Supercarrier" && group != "Titan" {
+		return ""
+	}
+	sys, err := app.queries.GetSDESystem(ctx, systemID)
+	if err != nil || (sys.Security <= 0 && !reactionplan.IsWormholeSystem(systemID)) {
+		return ""
+	}
+	return name + " cannot be built in " + systemName + ". Supercarriers and titans need a Sotiyo with a supercapital shipyard, in null-sec space your alliance holds. Pick that system under Plan settings."
+}
+
 // planTypeGroups names each type's group in one batched read. A failed
 // read leaves them unnamed.
 func (app *planner) planTypeGroups(ctx context.Context, ids []int64) map[int64]string {
@@ -1380,6 +1399,7 @@ func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs)
 	if indexKnown {
 		p.IndexPct = index * 100
 	}
+	buildplan.Walk(res.Root, func(n *buildplan.Node) { p.UsesStock = p.UsesStock || n.Have > 0 })
 	p.PricesNote = pricesNote
 	p.Slots, p.SlotsNote = slots, slotsNote
 	p.RxSlots, p.RxSlotsNote = rxSlots, rxSlotsNote

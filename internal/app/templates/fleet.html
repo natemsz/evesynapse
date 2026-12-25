@@ -68,7 +68,7 @@
     {{if .ReportURL}}<a class="btn btn-quiet" href="{{.ReportURL}}">Open the fleet report</a>{{end}}
   </div>
   {{with .Totals}}
-  <div class="l-tiles">
+  <div class="l-split">
     <div class="l-stat{{if .Kills}} fl-tone-kill{{end}}"><span class="l-stat-label">Kills</span><span class="l-stat-value">{{.Kills}}</span><span class="l-stat-sub">{{.Destroyed}} ISK destroyed</span></div>
     <div class="l-stat{{if .Losses}} fl-tone-loss{{end}}"><span class="l-stat-label">Losses</span><span class="l-stat-value">{{.Losses}}</span><span class="l-stat-sub">{{.Lost}} ISK lost</span></div>
   </div>

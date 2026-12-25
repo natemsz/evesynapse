@@ -23,7 +23,7 @@
   {{if or .LeftOut .Unpriced}}<ul class="fl-notes">{{with .LeftOut}}<li>{{.}}</li>{{end}}{{with .Unpriced}}<li>{{.}}</li>{{end}}</ul>{{end}}
 </section>
 
-<div class="l-tiles">
+<div class="l-split l-focus">
   <div class="l-stat fl-tone-kill"><span class="l-stat-label">Kills</span><span class="l-stat-value">{{.Kills}}</span><span class="l-stat-sub">{{.Destroyed}} ISK destroyed</span></div>
   <div class="l-stat fl-tone-loss"><span class="l-stat-label">Losses</span><span class="l-stat-value">{{.Losses}}</span><span class="l-stat-sub">{{.Lost}} ISK lost</span></div>
   <div class="l-stat fl-tone-out"><span class="l-stat-label">Damage dealt</span><span class="l-stat-value">{{.Out}}</span><span class="l-stat-sub">to enemies</span></div>
@@ -162,7 +162,7 @@
   {{end}}
 </div>
 
-<div class="l-tiles bt-tiles">
+<div class="l-split bt-tiles">
   {{range .Tiles}}<div class="l-stat{{with .Tone}} bt-stat-{{.}}{{end}}"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span></div>{{end}}
 </div>
 

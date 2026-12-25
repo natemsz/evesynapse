@@ -106,7 +106,7 @@
 <div class="l-grid">
 <div class="s8 l-stack">
   {{if .HasPlan}}
-  <div class="l-tiles l-tiles--money">
+  <div class="l-tiles l-tiles--money l-focus">
     <div class="l-stat"><span class="l-stat-label">Sell value</span><span class="l-stat-value">{{.Revenue}}</span><span class="l-stat-sub">{{.AmountStr}} &times; {{.Target}}{{if .RevenueBuy}} · Instant buy {{.RevenueBuy}}{{end}}</span></div>
     <div class="l-stat"><span class="l-stat-label">Raw cost</span><span class="l-stat-value">{{.RawCost}}</span><span class="l-stat-sub">every R0 in the chain, bought</span></div>
     <div class="l-stat{{if eq .ProfitWholeCls "pos"}} ok{{else if eq .ProfitWholeCls "neg"}} hot{{end}}"><span class="l-stat-label">Whole-chain profit</span><span class="l-stat-value">{{.ProfitWhole}}</span><span class="l-stat-sub">{{.MarginWhole}} margin, after POCO taxes{{if .ProfitWholeBuy}} · Instant {{.ProfitWholeBuy}} ({{.MarginWholeBuy}}){{end}}</span></div>
@@ -210,7 +210,7 @@
 {{define "pi-colonies"}}
 {{with .Plan}}
 <div class="pi-board-wrap" id="pi-board" data-plan="{{.Token}}">
-  <div class="l-tiles l-tiles--money">
+  <div class="l-tiles l-tiles--money l-focus">
     <div class="l-stat"><span class="l-stat-label">Makes</span><span class="l-stat-value">{{.PerDay}}</span><span class="l-stat-sub">{{if .TypeID}}{{itemLink .TypeID .Target}}{{else}}{{.Target}}{{end}} a day</span></div>
     <div class="l-stat{{if eq .ProfitCls "pos"}} ok{{else if eq .ProfitCls "neg"}} hot{{end}}"><span class="l-stat-label">Profit a day</span><span class="l-stat-value">{{.Profit}}</span><span class="l-stat-sub">sales {{.Revenue}}, taxes {{.Taxes}}</span></div>
     <div class="l-stat"><span class="l-stat-label">Planets</span><span class="l-stat-value">{{.Slots}}</span><span class="l-stat-sub">{{.ResetText}}</span></div>

@@ -26,7 +26,7 @@
   <div class="l-panel co-gate"><p>Still syncing.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</p></div>
   {{else if .Loaded}}
   {{$cw := .}}
-  <div class="l-tiles l-tiles--money l-root">
+  <div class="l-tiles l-tiles--money l-focus l-root">
     <div class="l-stat"><span class="l-stat-label">All divisions</span><span class="l-stat-value">{{.Total}}</span><span class="l-stat-sub">ISK across the seven wallets</span></div>
     <div class="l-stat"><span class="l-stat-label">{{.DivisionLabel}}</span><span class="l-stat-value">{{.DivisionBalance}}</span><span class="l-stat-sub">ISK in the division shown</span></div>
     {{if .Income}}

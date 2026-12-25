@@ -566,6 +566,9 @@
   .cd-line-basis { max-width: 9rem; }
 }
 .cd-dealbadge { color: var(--good); }
+.badge.t-exchange { color: var(--accent); }
+.badge.t-auction { color: var(--warn); }
+.badge.t-courier { color: var(--good); }
 .cd-estbadge { display: inline-flex; align-items: center; color: var(--muted-2); }
 .cd-dealnote { color: var(--muted); font-size: var(--fs-xs); }
 .cd-cards { margin: 0; }

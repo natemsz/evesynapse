@@ -73,7 +73,7 @@
   --side-2: #e76624;
   --side-3: #00a888;
   /* Depth (FRONTEND.md Tokens, "Depth"): light from above. --lift is
-     the shadow under a block, --lit a tile's lit top edge, and --light
+     the shadow under a block, --lit a button's lit top edge, and --light
      the color of the light a block catches. */
   --lit: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --lift: 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 22px -14px rgba(0, 0, 0, 0.9);
@@ -479,15 +479,44 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 }
 /* .l-tiles--fit puts as many on a row as the row itself has room for,
    where the forms above count from the page: a row inside a panel, a
-   side pane or a drawer. The tiles are plain there: only the figures a
-   page opens with are lit. --l-tile is the narrowest a tile may be. */
+   side pane or a drawer. --l-tile is the narrowest a tile may be. */
 .l-tiles--fit { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--l-tile, 8rem)), 1fr)); }
 .l-tiles--fit > .l-stat { padding-inline: var(--space-3); }
 /* data-narrow="figures": on a narrow page only the figures stay, so the
    work under the row starts higher. .keep on a line keeps it. */
 @container page (width < 34rem) {
-  .l-tiles[data-narrow="figures"] .l-stat-sub:not(.keep) { display: none; }
+  :is(.l-tiles, .l-split)[data-narrow="figures"] .l-stat-sub:not(.keep) { display: none; }
 }
+
+/* Split card: figures that belong together, in one block with a divider
+   between them. It measures itself, so it works in a page, a panel or a
+   drawer: two to a row where it is narrow, up to six to a row where it
+   is wide, and seven or more in two even rows. The last row always
+   fills. A divider stops short of the edges, so the border's light runs
+   on unbroken; the ones on the card's own edge are clipped away. It
+   takes the steps of depth like any block. */
+.l-split { --l-n: 6; --l-m: 3; container-type: inline-size; display: flex; flex-wrap: wrap; border-radius: var(--r-md); overflow: clip; }
+.l-split:has(> :nth-child(1):last-child) { --l-n: 1; --l-m: 1; }
+.l-split:has(> :nth-child(2):last-child) { --l-n: 2; --l-m: 2; }
+.l-split:has(> :nth-child(3):last-child) { --l-n: 3; }
+.l-split:has(> :nth-child(4):last-child) { --l-n: 4; --l-m: 4; }
+.l-split:has(> :nth-child(5):last-child) { --l-n: 5; }
+.l-split:is(:has(> :nth-child(7):last-child), :has(> :nth-child(8):last-child)) { --l-n: 4; --l-m: 4; }
+.l-split:has(> :nth-child(9):last-child) { --l-n: 5; }
+.l-split:has(> :nth-child(10):last-child) { --l-n: 5; --l-m: 5; }
+.l-split > * { position: relative; flex: 1 1 40%; min-width: 0; --fs-stat: var(--fs-2xl); }
+.l-split .l-stat-value.text { font-size: clamp(var(--fs-sm), var(--l-stat-fit, 9cqw), var(--fs-stat)); }
+.l-split > .l-stat { border: 0; border-radius: 0; background: none; box-shadow: none; }
+.l-split > ::before {
+  content: ""; position: absolute; inset: -1px 0 0 -1px; pointer-events: none;
+  background:
+    linear-gradient(var(--hairline) 0 0) 0 50% / 1px calc(100% - 2 * var(--space-3)) no-repeat,
+    linear-gradient(var(--hairline) 0 0) 50% 0 / calc(100% - 2 * var(--space-4)) 1px no-repeat;
+}
+@container (min-width: 34rem) { .l-split > * { flex-basis: calc(100% / var(--l-m) - 1px); } }
+@container (min-width: 46rem) { .l-split > * { flex-basis: calc(100% / var(--l-n) - 1px); } }
+.l-split > a.l-stat:hover { background: var(--row-hover); }
+.l-split > .l-stat.on { background: var(--sel-bg); box-shadow: inset 0 -2px 0 var(--accent); }
 
 /* Grid: the 12-track content grid, generalized from Home's widget
    grid. A cell spans .s3 to .s12 tracks; under 52rem the grid has
@@ -547,8 +576,8 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-stat { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lit), var(--lift); color: var(--text); text-decoration: none; container-type: inline-size; }
 a.l-stat:hover { text-decoration: none; }
 /* A block that is flat at rest catches the light under the pointer. */
-:is(a.l-stat:not(.on):hover, .l-card:has(.l-card-link:hover), .pc-card:not(.on):hover) { border-color: transparent; background: linear-gradient(var(--surface-inset) 0 0) padding-box, linear-gradient(var(--panel) 0 0) padding-box, linear-gradient(to top right, var(--hairline) 25%, color-mix(in srgb, var(--accent) 75%, transparent)) border-box; }
-.l-stat.on { --edge-line: var(--sel-edge); border-color: var(--sel-edge); background: var(--sel-bg); }
+:is(.l-card:has(.l-card-link:hover), .pc-card:not(.on):hover) { border-color: transparent; background: linear-gradient(var(--surface-inset) 0 0) padding-box, linear-gradient(var(--panel) 0 0) padding-box, linear-gradient(to top right, var(--hairline) 25%, color-mix(in srgb, var(--accent) 75%, transparent)) border-box; }
+.l-stat.on { --edge-line: var(--sel-edge); --edge-ground: var(--sel-bg); }
 
 /* Amounts size relative to their tile (cqw against the .l-stat
    container above), capped at the display step: a bigger figure
@@ -600,7 +629,7 @@ a.l-stat:hover { text-decoration: none; }
    --l-pic is the picture's size. */
 .l-subject { --l-pic: 6rem; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
 .l-subject-id { flex: 1 1 18rem; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.l-subject-id > :is(h1, h2) { margin: 0; font-size: var(--fs-4xl); line-height: 1.15; letter-spacing: normal; text-transform: none; overflow-wrap: anywhere; }
+.l-subject-id > :is(h1, h2) { margin: 0; font-size: var(--fs-3xl); line-height: 1.15; letter-spacing: normal; text-transform: none; overflow-wrap: anywhere; }
 .l-subject-id > p { margin: 0; }
 @container page (max-width: 40rem) {
   .l-subject { --l-pic: 4rem; gap: var(--space-3); }
@@ -671,30 +700,37 @@ a.l-stat:hover { text-decoration: none; }
   background: var(--surface-inset);
   box-shadow: var(--lift);
 }
-/* The edge (Tokens, "Depth") is two parts with a job each.
+/* Depth. A block lies flat, or it is raised in one of three steps. Each
+   step is the one before it and one thing more:
 
-   The light falls on a page's figures and on pop-ups: one lamp above a
-   block, toward its right. It lands inside, and the border shows it
-   where it faces the lamp. A frame of its own draws the border, so the
-   ground under it can be solid or, on Home, glass (--edge-ground). A
-   block inside another block, and the Build Planner's tiles, stay
-   plain. Where the figures are ISK, the light is their state's color.
+     .l-lift    raised: its ground runs from light to dark, a thin line
+                shines inside its top, and its border catches a light
+                above it, toward the right
+     .l-glow    and that light falls inside, in the top right corner
+     .l-focus   and a bright line runs along its top: a page starts here
+
+   A stat and a split card are raised without a class. On a row of tiles
+   the class is each tile's. The steps set tokens and one rule draws
+   them, so a color is a token too: --edge-light is the light's, and the
+   line's where a page sets it. A frame of its own draws the border, so
+   the ground under it can be solid or, on Home, glass (--edge-ground).
    Under the pointer the lamp turns up (--edge-lamp): the same light,
-   falling the same way, brighter. The line under it stays as it is, so
-   the border keeps its fade. A tile with no state lights in the theme's
-   color. */
+   falling the same way, brighter, and in the theme's color where the
+   block has none. */
 @property --edge-hue { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @property --edge-lamp { syntax: "<number>"; inherits: true; initial-value: 1; }
-:is(.l-stat, .glance-tile, :where(.l-tiles--cards) > .l-panel):where(:not(.bpl-tiles *, .l-tiles--fit *, .l-panel *, .l-panes:not(.l-panes--bare) *, .modal *, .w-card .l-stat)) {
-  position: relative;
-  border: 0;
-  background: radial-gradient(115% 95% at 88% 0%, color-mix(in srgb, var(--edge-hue) calc(var(--edge-glow, 22%) * (0.6 + 0.4 * var(--edge-lamp))), transparent), transparent 68%), linear-gradient(transparent, var(--edge-shade, rgba(0, 0, 0, 0.22))), var(--edge-ground, var(--surface-inset));
-  box-shadow: var(--lift);
+@property --edge-glow { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+:is(.l-stat, .l-split, .l-lift, .l-glow, .l-focus, .glance-tile, .l-tiles--cards > .l-panel):where(:not(.l-tiles, .l-split > *, .w-card .l-stat)) {
   --edge-hue: var(--edge-light, var(--light));
-  transition: --edge-lamp 140ms ease, --edge-hue 140ms ease;
-  &:is(a, .glance-tile):is(:hover, :focus-within) { --edge-lamp: 1.8; --light: var(--accent); }
+  --edge-glow: 0%;
+  --edge-rim: 1px solid transparent;
+  --edge-shine: inset 0 2px 0 rgba(255, 255, 255, 0.07);
+  border: 0;
+  background: radial-gradient(115% 95% at 88% 0%, color-mix(in srgb, var(--edge-hue) calc(var(--edge-glow) * (0.6 + 0.4 * var(--edge-lamp))), transparent), transparent 68%), linear-gradient(rgba(255, 255, 255, 0.03), transparent 40%, rgba(0, 0, 0, 0.2)), var(--edge-ground, var(--surface-inset));
+  box-shadow: var(--edge-shine), var(--lift);
+  transition: --edge-lamp 140ms ease, --edge-hue 140ms ease, --edge-glow 140ms ease;
   &::after {
-    content: ""; position: absolute; inset: 0; border: 1px solid transparent; border-radius: inherit; pointer-events: none;
+    content: ""; position: absolute; inset: 0; border: 1px solid transparent; border-top: var(--edge-rim); border-radius: inherit; pointer-events: none;
     background:
       linear-gradient(to right, transparent 10%, color-mix(in srgb, var(--edge-hue) calc(34% * var(--edge-lamp)), transparent) 88%) 0 0 / 100% 4px no-repeat border-box,
       linear-gradient(color-mix(in srgb, var(--edge-hue) calc(19% * var(--edge-lamp)), transparent), transparent 64%) 0 0 / 4px 100% no-repeat border-box,
@@ -703,21 +739,15 @@ a.l-stat:hover { text-decoration: none; }
     mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0) border-box;
   }
 }
+:where(.l-stat, .l-split, .l-lift, .l-glow, .l-focus, .glance-tile, .l-tiles--cards > .l-panel) { position: relative; }
+:is(.l-glow, .l-focus, .glance-tile, .l-tiles:is(.l-glow, .l-focus) > *) { --edge-glow: 22%; }
+:is(.l-focus, .glance-tile, .l-tiles.l-focus > *) {
+  --edge-rim: 2px solid color-mix(in srgb, var(--edge-light, var(--accent)) 88%, white);
+  --edge-shine: inset 0 3px 0 color-mix(in srgb, var(--edge-light, var(--accent)) 35%, transparent);
+}
+:is(a.l-stat, .glance-tile):is(:hover, :focus-within) { --edge-lamp: 1.8; --edge-glow: 22%; --light: var(--accent); }
+/* Where the figures are ISK won or lost, the light is their state's. */
 .l-tiles--money > .l-stat { --edge-light: var(--l-stat-color); }
-
-/* The top line, in the theme's color, marks the one block a page opens
-   with: its subject, its filters or its figures, whichever comes first.
-   A page that opens with a block of its own names it .l-lead. On a
-   figure with a state the line takes the state's color. */
-.l-page :is(.l-lead, .l-panel:is(.l-subject, .l-filterbar)):where(:not(.l-panel *, .l-panes *, .modal *, :is(.l-lead, .l-panel:is(.l-subject, .l-filterbar), .l-tiles:not(.l-tiles--fit, .bpl-tiles)) ~ *, :is(.l-lead, .l-panel:is(.l-subject, .l-filterbar), .l-tiles:not(.l-tiles--fit, .bpl-tiles)) ~ * *)) {
-  border-top: 2px solid color-mix(in srgb, var(--accent) 88%, white);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent) 35%, transparent), var(--lift);
-}
-.l-page .l-tiles:where(:not(.l-tiles--fit, .bpl-tiles, .l-panel *, .l-panes *, .modal *, :is(.l-lead, .l-panel:is(.l-subject, .l-filterbar), .l-tiles:not(.l-tiles--fit, .bpl-tiles)) ~ *, :is(.l-lead, .l-panel:is(.l-subject, .l-filterbar), .l-tiles:not(.l-tiles--fit, .bpl-tiles)) ~ * *)) > *,
-.glance-tile {
-  box-shadow: inset 0 3px 0 color-mix(in srgb, var(--edge-light, var(--accent)) 35%, transparent), var(--lift);
-  &::after { border-top: 2px solid color-mix(in srgb, var(--edge-light, var(--accent)) 88%, white); }
-}
 
 /* A pop-up scrolls inside itself, so its light is in its own ground:
    the last two layers light the border, and the ground covers them

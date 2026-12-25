@@ -17,7 +17,7 @@
 </div>
 
 {{if $corp.Handles}}
-<div class="l-tiles">
+<div class="l-split l-focus">
   <a class="l-stat{{if $corp.Open}} warn{{else}} ok{{end}}" href="#srp-handle"><span class="l-stat-label">Open requests</span><span class="l-stat-value">{{$corp.OpenCount}}</span><span class="l-stat-sub">Waiting on a handler</span></a>
   <div class="l-stat"><span class="l-stat-label">Open estimate</span><span class="l-stat-value">{{if $corp.OpenValue}}{{$corp.OpenValue}}{{else}}0{{end}}</span><span class="l-stat-sub">What the open claims are set to pay</span></div>
   <div class="l-stat"><span class="l-stat-label">Paid, 30 days</span><span class="l-stat-value">{{$corp.PaidCount}}</span><span class="l-stat-sub">{{if $corp.PaidValue}}{{$corp.PaidValue}} paid out{{else}}Nothing paid yet{{end}}</span></div>

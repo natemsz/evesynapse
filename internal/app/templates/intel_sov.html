@@ -33,7 +33,7 @@
   </div>
 
   {{if .Tiles}}
-  <div class="l-tiles sov-tiles l-root">
+  <div class="l-split l-focus sov-tiles l-root">
     {{range .Tiles}}<a class="l-stat{{if .Tone}} {{.Tone}}{{end}}" href="{{.Href}}"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span></a>{{end}}
   </div>
   {{end}}

@@ -1684,7 +1684,7 @@ footer .hash-pop {
 }
 /* Data chip: a small box that holds data, not a status (a colony
    and its timer, a container's item count, a contract's volume):
-   the body face, in the case it was written. */
+   the body face, in the case it was written, in a quiet box. */
 .lchip, .ov-pipill, span.cs-pill, .cs-gchip, .cd-dealbadge, .fo-pill:not(.fo-state), .fl-tag, .pl-tag, .wb-role-chip {
   font-family: var(--font-body);
   font-size: var(--fs-xs);
@@ -1692,10 +1692,16 @@ footer .hash-pop {
   text-transform: none;
   letter-spacing: normal;
 }
-/* The box a badge and a data chip stand in. It takes its line and its
-   ground from the color of the words, so a kind sets its color and
-   nothing else. */
-:is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .ib-tag, .prodline-chip, .asmbadge, .ov-tag, .iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .pc-type, .lchip, .ov-pipill, span.cs-pill, .cs-gchip, .cd-dealbadge, .fo-pill, .fl-tag, .pl-tag, .wb-role-chip) {
+:is(.lchip, .ov-pipill, .fl-tag, .pl-tag, .ib-tag) {
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--r-xs);
+  background: var(--glass);
+}
+:is(.ov-pipill:is(.expired, .soon), .lchip.sub, :is(.pl-tag, .ib-tag):is(.ok, .accent)) { border-color: color-mix(in srgb, currentColor 45%, transparent); }
+/* The box a badge stands in. It takes its line and its ground from the
+   color of the word, so a kind sets its color and nothing else. */
+:is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .prodline-chip, .asmbadge, .ov-tag, .iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .pc-type, span.cs-pill, .cs-gchip, .cd-dealbadge, .fo-pill, .wb-role-chip) {
   padding: 0.1em 0.5em;
   border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
   border-radius: var(--r-xs);
@@ -1767,7 +1773,7 @@ h4, h5, .km-h, .bt-h, .cs-dhead-t, .rx-h, .sov-h3, .wl-h, .lp-h, .ib-sub, .bt-su
   color: var(--text-bright);
 }
 /* Stat label: names the figure in a tile or KPI. */
-.l-stat-label, .kpi-k, .ov-ranktile .rl, .assets-net-l {
+.l-stat-label, .kpi-k, .ov-total-l, .ov-ranktile .rl, .assets-net-l {
   font-family: var(--font-display);
   font-size: var(--fs-xs);
   font-weight: var(--fw-display);
@@ -2117,7 +2123,7 @@ td.pos, .pos { color: var(--good); }
      instead, see the 70rem rule below. */
   overflow-wrap: normal;
 }
-.kpi-v small { font-size: var(--fs-xs); color: var(--muted); font-weight: 400; }
+.kpi-v small { font-size: var(--fs-xs); color: var(--accent); font-weight: 400; }
 .kpi-trend { font-size: var(--fs-xs); vertical-align: 0.15em; cursor: default; }
 .kpi-trend.up { color: var(--good); }
 .kpi-trend.down { color: var(--bad); }
@@ -2943,6 +2949,10 @@ tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid var(--hairl
    width and height attributes, then the ways to pass it on. A
    tall card (the pilot sheet) is bounded by height, a wide one
    (a fit card) by the dialog's width. */
+/* The way to a share dialog in a line of text: the share glyph and the
+   word, a link to the card's picture until the dialog takes it over. */
+.sharelink { display: inline-flex; align-items: center; gap: 0.4rem; }
+.sharelink svg { flex: none; width: 1em; height: 1em; }
 dialog.share-modal:not([open]) { display: none; }
 dialog.share-modal {
   position: fixed;

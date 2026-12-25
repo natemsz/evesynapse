@@ -402,8 +402,6 @@ the page sideways. */
 }
 .fit-vslot:hover { border-color: var(--accent); color: var(--text); }
 /* Public fit page header: the fit's picture, details and rating. */
-.fit-pubhead { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; margin-bottom: 1rem; }
-.fit-pubmeta { flex: 1 1 22rem; min-width: 0; }
 /* What a fit costs, in the stats panel on every page that shows it. */
 .fit-cost { margin: 0.4rem 0 0.6rem; }
 .fit-cost-total { font-weight: var(--fw-num); color: var(--gold); font-variant-numeric: tabular-nums; }
@@ -1418,12 +1416,7 @@ dialog.lo-delete-modal::backdrop {
 
 /* --- a public fit's page --- */
 .fp { --l-gap: var(--space-3); }
-.fp .fit-pubhead { gap: var(--space-3); margin: 0; align-items: stretch; }
-.fp .fit-pubmeta { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: flex-start; }
-.fp-ship {
-  flex: none; width: 96px; height: 96px; border-radius: var(--r-md);
-  border: 1px solid var(--hairline); background: var(--surface-pane);
-}
+.fp-head { align-items: flex-start; }
 .fp-id { flex: 1 1 16rem; min-width: 0; }
 .fp-id > * { margin: 0 0 var(--space-2); }
 .fp-id > :last-child { margin-bottom: 0; }
@@ -1434,7 +1427,7 @@ dialog.lo-delete-modal::backdrop {
 .fp-author-pic { flex: none; width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid var(--glass-edge); }
 /* Share sits at the head's top right, beside the hull, and the
    details run under it, so the rating lines up with its right edge. */
-.fp-id > .fp-sharebtn { float: right; margin: 0 0 var(--space-2) var(--space-3); }
+.fp-id > .sharelink { float: right; margin-left: var(--space-3); }
 .fp-desc { color: var(--text); }
 /* Views and price at the left; the rating with the stars to give and
    Rate at the right, on one line, wrapping under the figures as one

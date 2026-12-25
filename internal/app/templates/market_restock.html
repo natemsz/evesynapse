@@ -12,12 +12,12 @@
   <p class="prose">Set target stock levels for the items you trade. The planner compares each target against your open sell orders, shows the shortfall, and estimates the restock cost at the market sell prices of the region you pick.</p>
 </div>
 
-<div class="l-panel l-filterbar mk-filters">
+<div class="l-panel l-focus l-filterbar mk-filters">
   <div class="region-pick"><span class="field-label">Pricing region</span>{{template "regionselector" $s.Picker}}</div>
 </div>
 
 {{if $s.HasData}}
-<div class="l-tiles mk-tiles">
+<div class="l-split mk-tiles">
   <div class="l-stat"><span class="l-stat-label">Targets</span><span class="l-stat-value">{{len $s.Rows}}</span><span class="l-stat-sub">Items you keep stocked</span></div>
   <div class="l-stat{{if $s.Short}} warn{{else}} ok{{end}}"><span class="l-stat-label">Running short</span><span class="l-stat-value">{{$s.Short}}</span><span class="l-stat-sub">{{if $s.Short}}Listed below their target{{else}}Every target is listed{{end}}</span></div>
   <div class="l-stat"><span class="l-stat-label">Restock cost</span><span class="l-stat-value text">{{$s.TotalCost}}</span><span class="l-stat-sub">{{$s.RegionName}} sell prices{{if $s.AsOf}} · {{$s.AsOf}}{{end}}</span></div>

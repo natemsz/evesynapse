@@ -22,7 +22,7 @@
 <p class="fl-asof{{if .Stale}} is-stale{{end}}">{{if .Stale}}Out of date: last read <time datetime="{{.AsOfRaw}}" data-fl-asof>{{.AsOf}}</time>.{{else}}Last read <time datetime="{{.AsOfRaw}}" data-fl-asof>{{.AsOf}}</time>.{{end}}{{with .Running}} Running for {{.}}.{{end}}{{if .CanManage}} {{.Status}}{{end}}</p>
 {{if .Notes}}<ul class="fl-notes">{{range .Notes}}<li>{{.}}</li>{{end}}</ul>{{end}}
 {{with .Comp}}
-<div class="l-tiles">
+<div class="l-split l-focus">
   <div class="l-stat"><span class="l-stat-label">Pilots</span><span class="l-stat-value">{{.Pilots}}</span></div>
   {{if .HasDoctrine}}<div class="l-stat"><span class="l-stat-label">In doctrine hulls</span><span class="l-stat-value">{{.OnDoctrine}}</span><span class="l-stat-sub">of {{.Pilots}}</span></div>
   <div class="l-stat"><span class="l-stat-label">In other hulls</span><span class="l-stat-value">{{.OffDoctrine}}</span></div>{{end}}

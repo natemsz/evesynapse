@@ -12,7 +12,7 @@
 <p class="pl-crumbs">{{if .Region}}{{regionLink .RegionID .Region}}{{end}}{{if .Constellation}} › <span>{{.Constellation}}</span>{{end}}{{if .SystemName}} › {{systemLink .SystemID .SystemName}}{{end}}</p>
 {{end}}
 
-<section class="l-panel l-subject">
+<section class="l-panel l-focus l-subject">
   {{if .IconURL}}<div class="l-pic"><img src="{{.IconURL}}"{{if .IconFallback}} data-fallback-src="{{.IconFallback}}"{{end}} alt="" width="96" height="96" loading="lazy"></div>{{end}}
   <div class="l-subject-id">
     {{if eq .State "ready"}}

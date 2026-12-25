@@ -64,6 +64,7 @@ type planView struct {
 	Market         string // "guide" (The Forge) | a region id
 	MarketName     string // "The Forge" | the picked region's name
 	SystemName     string
+	SystemNote     string // why the build system cannot build this, "" when it can
 	IndexLine      string
 	SlotsLine      string
 	TimeFactorNote string
@@ -631,6 +632,7 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	view.Market = meta.Market
 	view.MarketName = meta.MarketName
 	view.SystemName = meta.SystemName
+	view.SystemNote = app.supercapitalNote(ctx, view.ProductName, groups[productID], systemID, systemName)
 	if meta.IndexKnown {
 		view.IndexLine = strconv.FormatFloat(meta.IndexPct, 'f', 2, 64) + "%"
 	} else {

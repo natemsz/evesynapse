@@ -15,9 +15,12 @@
    this head is the page's own. */
 .ov-picker { flex: 1 1 20rem; max-width: 26rem; }
 .ov-picker .charselector { margin: 0; max-width: none; }
-/* The share controls sit at the head's far end: the Share pilot card
-   button (it opens the preview dialog) with the public profile link
-   under it. */
+.ov-total { text-align: right; }
+.ov-total-v { font-family: var(--font-display); font-weight: var(--fw-display-strong); font-size: var(--fs-4xl); line-height: 1.1; color: var(--accent); }
+.ov-total-u { margin-top: 0.15rem; font-size: var(--fs-xs); color: var(--gold); }
+/* The share controls sit in the head's open space, against the
+   total: the Share pilot card button (it opens the preview
+   dialog) with the public profile link under it. */
 .ov-share { display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; margin-left: auto; }
 .ov-share-btn { display: inline-flex; align-items: center; gap: 0.45rem; }
 .ov-share-btn svg { width: 1em; height: 1em; flex: none; }
@@ -241,8 +244,9 @@
   .ov-pips i.train { animation: none; }
 }
 
-/* ---- Narrow page: the head stacks, the share controls go under it ---- */
+/* ---- Narrow page: the head stacks, the total reads left ---- */
 @container page (width < 46rem) {
   .ov-head { flex-direction: column; }
+  .ov-total { text-align: left; }
   .ov-share { margin-left: 0; flex-direction: row; align-items: center; gap: 0.8rem; }
 }

@@ -20,7 +20,7 @@
 <p class="prose">A doctrine is a set of fits for a kind of fleet. A fleet can name one, and every fit opens in the <a href="/fittings/">fitting tool</a>.</p>
 
 {{if $corp.Total}}
-<form method="get" action="/doctrines/" class="l-panel l-filterbar co-search">
+<form method="get" action="/doctrines/" class="l-panel l-focus l-filterbar co-search">
   <input type="hidden" name="owner" value="{{$corp.Key}}">
   <span class="searchwrap">
     <input type="search" name="q" id="doctrine-q" value="{{.Q}}" placeholder="Search doctrines, fits and ships…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="doctrine-suggest" aria-autocomplete="list" aria-label="Search doctrines" data-suggest="/doctrines/suggest?owner={{$corp.Key}}">

@@ -22,7 +22,7 @@
   </div>
 </div>
 
-<form method="get" action="/market/abyssal/" class="l-panel l-filterbar l-filterbar--stack abm-form" data-ab-roll-form data-ab-unlock="family">
+<form method="get" action="/market/abyssal/" class="l-panel l-focus l-filterbar l-filterbar--stack abm-form" data-ab-roll-form data-ab-unlock="family">
   {{if ne .ListedMode "listed"}}<input type="hidden" name="status" value="{{.ListedMode}}">{{end}}
   {{if .List}}<input type="hidden" name="view" value="list">{{end}}
   {{template "filter-toggle" "abyssal-filters"}}

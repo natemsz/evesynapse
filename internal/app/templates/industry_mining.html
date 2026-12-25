@@ -14,7 +14,7 @@
 {{if .Warming}}<p><small>Still syncing the mining ledger for {{range $i, $n := .Warming}}{{if $i}}, {{end}}{{$n}}{{end}}.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</small></p>{{end}}
 
 {{if .Any}}
-<div class="l-tiles mn-tiles l-root">
+<div class="l-split l-focus mn-tiles l-root">
   {{range .Tiles}}<div class="l-stat"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span></div>{{end}}
 </div>
 

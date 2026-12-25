@@ -6,7 +6,7 @@ import "evesynapse/internal/app/module"
 var dataPieces = []Piece{
 	{
 		ID: "stats", Name: "Stats", Group: Data,
-		Says: "The figures a page opens with, each in a tile of its own with a label and a short line under it. They catch light, and other blocks are flat, so a reader finds them first.",
+		Says: "Figures in tiles of their own, each with a label and a short line under it. Use them when a figure has a state that colors its tile, such as money won or lost, and on Home. Figures that only belong together go in a Split card.",
 		Owns: []string{"l-tiles", "l-tiles--cards", "l-tiles--money", "l-tiles--fit", "l-stat", "l-stat-value", "l-stat-sub"},
 		Narrow: []Form{
 			{"", "Two to a row. With an odd number, the first one takes the whole row."},
@@ -15,7 +15,7 @@ var dataPieces = []Piece{
 		Marks: []Mark{
 			{".l-tiles--cards", "on the row: for panels in place of stats, where each figure needs several lines. They stay one to a row until a pair fits"},
 			{".l-tiles--money", "on the row: a tile's light and its top line take the color of its state (.ok, .warn, .hot), for figures that are ISK"},
-			{".l-tiles--fit", "on the row: as many to a row as the row itself has room for. Use it inside a panel or a side pane, where the tiles are plain. --l-tile is the narrowest one may be"},
+			{".l-tiles--fit", "on the row: as many to a row as the row itself has room for. Use it inside a panel or a side pane. --l-tile is the narrowest one may be"},
 			{".warn", "on a stat: the figure in the warning color (.hot for bad, .ok for good)"},
 			{".pos, .neg", "on a figure or its line: good news in green, bad news in red, in the reader's own colors"},
 			{".keep", "on a line under a figure: it stays when the others go"},
@@ -23,6 +23,20 @@ var dataPieces = []Piece{
 			{".l-stat-value.text", "the figure is words, so it may wrap"},
 			{"--l-stat-color", "on a stat: a color that means something on that page, such as a side in a battle"},
 			{"--fs-stat", "on the row or a stat: the largest step of the type scale a figure may reach. --l-stat-fit is how fast it grows with its tile, 9cqw unless you set it"},
+		},
+	},
+	{
+		ID: "split", Name: "Split card", Group: Data,
+		Says: "Figures that belong together, in one block with a divider between them. It measures itself, so it works in a page, a panel or a drawer: up to six stand in one row, seven to ten in two even rows. Give it .l-focus when the page opens with it.",
+		Owns: []string{"l-split"},
+		Narrow: []Form{
+			{"", "Two to a row. With an odd number, the last one takes the whole row."},
+			{"figures", "Two to a row, and only the figures: the lines under them go, so the work below starts higher."},
+		},
+		Marks: []Mark{
+			{".l-stat", "each figure is a stat, with the same marks as in Stats. One that is a link fills under the pointer"},
+			{".l-lift, .l-glow, .l-focus", "on the card: how far it stands out, as on a panel. It is raised without one"},
+			{"--fs-stat", "on a stat: the largest step of the type scale its figure may reach"},
 		},
 	},
 	{

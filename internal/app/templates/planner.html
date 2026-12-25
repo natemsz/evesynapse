@@ -67,7 +67,8 @@
   <p class="bpl-facline"><small id="plan-badges">Market {{.MarketName}} · Build system {{.SystemName}}{{if .SavedStructure}} · {{.SavedStructure}}{{end}}{{if .FacilityNote}} · Building in {{.FacilityNote}}{{end}} · Index {{.IndexLine}}{{if .FeeTerms}} · {{.FeeTerms}}{{end}} · {{.SlotsLine}} · {{.TimeFactorNote}}{{if .OwnerNote}} · {{.OwnerNote}}{{end}}{{if .Reactions.On}}<br>{{.Reactions.Note}}{{end}}</small><span id="plan-serverflag" hidden><small> · updating totals</small></span></p>
 </div>
 {{end}}
-<section class="l-panel l-lead plan-head">
+{{with .SystemNote}}<p class="warn-note bpl-sysnote">{{.}}</p>{{end}}
+<section class="l-panel l-focus plan-head">
 <div class="plan-headrow">
   <div class="plan-head-id">
     <h2 class="plan-title">{{.ProductName}}</h2>

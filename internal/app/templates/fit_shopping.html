@@ -14,7 +14,7 @@
 </div>
 
 {{if .Lines}}
-<div class="l-tiles sl-tiles">
+<div class="l-split l-focus sl-tiles">
   <div class="l-stat"><span class="l-stat-label">Total cost</span><span class="l-stat-value">{{.TotalCost}}</span><span class="l-stat-sub">{{if .Unpriced}}Without the unpriced items{{else}}Every line priced{{end}}</span></div>
   <div class="l-stat"><span class="l-stat-label">Lines</span><span class="l-stat-value">{{len .Lines}}</span><span class="l-stat-sub">Hull, modules and cargo</span></div>
   <div class="l-stat{{if .Unpriced}} warn{{else}} ok{{end}}"><span class="l-stat-label">Unpriced</span><span class="l-stat-value">{{.Unpriced}}</span><span class="l-stat-sub">{{if .Unpriced}}No price data yet{{else}}All have a price{{end}}</span></div>

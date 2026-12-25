@@ -19,19 +19,19 @@
   <div class="sc-cols">
     {{with .A}}<section class="l-panel sc-cmp-side">
       <h2><a href="/intel/scan/{{.ID}}/">{{.Title}}</a></h2>
-      <p class="sc-note">{{if .SysName}}<span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{.SysName}} · {{end}}<time datetime="{{rfc3339 .At}}" title="{{.At.UTC.Format "2006-01-02 15:04"}} UTC">{{.Ago}}</time></p>
+      <p class="sc-note">{{if .SysName}}<span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{.SysName}} · {{end}}<time datetime="{{rfc3339 .At}}" title="{{.At.UTC.Format "2006-01-02 15:04"}} EVE">{{.Ago}}</time></p>
       <p class="sc-cmp-head">{{.Headline}}</p>
     </section>{{end}}
     {{with .B}}<section class="l-panel sc-cmp-side">
       <h2><a href="/intel/scan/{{.ID}}/">{{.Title}}</a></h2>
-      <p class="sc-note">{{if .SysName}}<span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{.SysName}} · {{end}}<time datetime="{{rfc3339 .At}}" title="{{.At.UTC.Format "2006-01-02 15:04"}} UTC">{{.Ago}}</time></p>
+      <p class="sc-note">{{if .SysName}}<span class="sec sec-{{.SecTier}}">{{.SecText}}</span> {{.SysName}} · {{end}}<time datetime="{{rfc3339 .At}}" title="{{.At.UTC.Format "2006-01-02 15:04"}} EVE">{{.Ago}}</time></p>
       <p class="sc-cmp-head">{{.Headline}}</p>
     </section>{{end}}
   </div>
   {{if .SystemMismatch}}<p class="sc-warn">These scans name different systems: {{.A.SysName}} and {{.B.SysName}}. The difference may just be the move between them.</p>{{end}}
 
   {{with .DScan}}
-  <section class="l-tiles" aria-label="Summary">
+  <section class="l-split" aria-label="Summary">
     <div class="l-stat"><span class="l-stat-label">ships ({{.ShipsDeltaText}})</span><span class="l-stat-value">{{.ShipsBefore}} → {{.ShipsAfter}}</span></div>
     <div class="l-stat"><span class="l-stat-label">on grid</span><span class="l-stat-value">{{.GridBefore}} → {{.GridAfter}}</span></div>
     {{if or .ValueBefore .ValueAfter}}<div class="l-stat"><span class="l-stat-label">hull value, ISK</span><span class="l-stat-value">{{if .ValueBefore}}{{.ValueBefore}}{{else}}—{{end}} → {{if .ValueAfter}}{{.ValueAfter}}{{else}}—{{end}}</span></div>{{end}}
@@ -66,7 +66,7 @@
   {{end}}
 
   {{with .Local}}
-  <section class="l-tiles" aria-label="Summary">
+  <section class="l-split" aria-label="Summary">
     <div class="l-stat"><span class="l-stat-label">pilots</span><span class="l-stat-value">{{.PilotsBefore}} → {{.PilotsAfter}}</span></div>
     <div class="l-stat"><span class="l-stat-label">arrived</span><span class="l-stat-value">{{.ArrivedN}}</span></div>
     <div class="l-stat"><span class="l-stat-label">left</span><span class="l-stat-value">{{.LeftN}}</span></div>

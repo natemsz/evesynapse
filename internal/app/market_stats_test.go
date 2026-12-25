@@ -177,7 +177,7 @@ func TestMarketPageHonestPrices(t *testing.T) {
 	mustContain(t, "/market/ honest prices", body,
 		`class="charselector regionselector"`,
 		`class="info-link" href="/items/type/34/"`,
-		`class="l-tiles mkt-figures"`,
+		`class="l-split mkt-figures"`,
 		`l-stat-label">Best sell`,
 		"4.00 <small>ISK</small>",
 		`l-stat-label">Best buy`,

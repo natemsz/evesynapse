@@ -69,6 +69,7 @@
 .ib-qty { flex: none; color: var(--muted); font-family: var(--font-num); font-size: var(--fs-sm); white-space: nowrap; }
 
 /* Small labels: a group, a category, a market state, a best hub. */
+@container page (min-width: 40rem) { .ib-hero { --l-pic: 8rem; } }
 .ib-tag { display: inline-block; color: var(--muted); white-space: nowrap; }
 .ib-tag.ok { color: var(--good); }
 

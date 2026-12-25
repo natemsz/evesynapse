@@ -18,7 +18,7 @@
 {{else if .Blueprints.Warming}}
 <p><small>Still syncing.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</small></p>
 {{else if .BPTotal}}
-<div class="l-tiles bp-tiles l-root">
+<div class="l-split l-focus bp-tiles l-root">
   {{range .BPTiles}}{{if .Href}}<a class="l-stat{{if .On}} on{{end}}" href="{{.Href}}" data-l-step="in">{{else}}<div class="l-stat">{{end}}<span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span>{{if .Href}}</a>{{else}}</div>{{end}}{{end}}
 </div>
 

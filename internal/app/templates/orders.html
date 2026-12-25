@@ -14,7 +14,7 @@
 </div>
 
 {{if .Orders}}
-<div class="l-tiles">
+<div class="l-split l-focus">
   <a class="l-stat" href="#fo-open"><span class="l-stat-label">Open orders</span><span class="l-stat-value">{{len .Orders.OpenRows}}</span><span class="l-stat-sub">{{.Orders.CharacterName}}, latest snapshot</span></a>
   <a class="l-stat{{if .Orders.Beaten}} warn{{end}}" href="#fo-beaten"><span class="l-stat-label">Beaten</span><span class="l-stat-value">{{len .Orders.Beaten}}</span><span class="l-stat-sub">{{if .Orders.Beaten}}Another player is ahead at the station{{else}}Nothing beaten right now{{end}}</span></a>
   {{with .Orders.LifecycleSummary}}

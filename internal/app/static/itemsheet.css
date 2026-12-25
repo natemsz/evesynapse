@@ -5,28 +5,26 @@
    table and the skill tree. One column on narrow pages; the pairs
    and the attribute sections go side by side once the page has the
    room. */
-/* The slot strip: eight small counts, as many across as fit. */
-.is-slots { --l-tile: 8.5rem; }
-/* Every tile in the strip has the same width, so the labels shrink
-   together with it (container units, down to the smallest step) and
-   stay on one line: "Fighter squadrons" and "Maintenance bay" never
-   wrap. A rare longer name ends in an ellipsis, whole in its title. */
-.l-tiles.is-slots .l-stat-label {
+/* The slot card. In the info drawer the hull's picture (items_sheet.go
+   ShipPic) stands beside it: the render, or the line drawing in the
+   hologram colours where the page's fitting tool has the 3D ship off
+   (fit-wb[data-ship-stills]). The counts are small, so the names
+   shrink with their cell and stay on one line; a rare longer one ends
+   in an ellipsis, whole in its title. */
+.is-slots { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.is-slots:has(.is-ship-pic) { grid-template-columns: min(9rem, 34%) minmax(0, 1fr); }
+.is-slots .l-stat { --fs-stat: var(--fs-lg); }
+.is-slots .l-stat-label {
   font-size: clamp(var(--fs-2xs), 10.4cqw, var(--fs-xs));
   letter-spacing: 0.04em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* A hull's picture in the info drawer (items_sheet.go ShipPic): the
-   first tile, two rows tall, so the counts beside it even out. The
-   render shows, or the line drawing in the hologram colours where the
-   page's fitting tool has the 3D ship off (fit-wb[data-ship-stills]). */
-.l-tiles.is-slots > .is-ship-pic {
-  grid-row: span 2;
+.is-ship-pic {
   position: relative;
   min-block-size: 7rem;
-  padding: 0;
+  border-radius: var(--r-md);
   overflow: hidden;
   background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--holo-lo) 14%, #0a0d11) 0%, #050608 80%);
 }

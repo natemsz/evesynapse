@@ -30,13 +30,16 @@ var pagePieces = []Piece{
 	},
 	{
 		ID: "panel", Name: "Panel", Group: Page,
-		Says: "The standard solid block. Put one section of the page in each, and do not nest them. It has no margin of its own: put it in the page, a stack or a grid, which space it.",
-		Owns: []string{"l-panel", "l-lead", "l-panel-head", "l-panel-foot", "l-keepcase", "l-note"},
+		Says: "The standard solid block. Put one section of the page in each, and do not nest them. It lies flat; raise one only when it should stand out, by one of three steps. It has no margin of its own: put it in the page, a stack or a grid, which space it.",
+		Owns: []string{"l-panel", "l-lift", "l-glow", "l-focus", "l-panel-head", "l-panel-foot", "l-keepcase", "l-note"},
 		Narrow: []Form{
 			{"", "It takes the full width. The heading row's link or tabs move under the heading when both do not fit."},
 		},
 		Marks: []Mark{
-			{".l-lead", "the block the page opens with, when that is not a subject, a filter bar or stats: it gets the bright line along its top"},
+			{".l-lift", "raised: lit from above, darker toward its foot, with a shadow under it"},
+			{".l-glow", "raised, with a light inside its top right corner"},
+			{".l-focus", "raised, with that light and a bright line along its top: the one block a page starts with. The three work on any block: a panel, a subject, a filter bar, a split card, or a row of tiles, where each tile takes it"},
+			{"--edge-light", "on a raised block: the color of its light and its line, for a state. Without it the light is neutral and the line is the theme's"},
 			{".l-panel-head", "the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it"},
 			{".l-panel-foot", "the last row: a note, then its pages or links at the far end"},
 			{".l-keepcase", "on a heading that is an item, pilot or place name: it keeps the case the game writes it in"},

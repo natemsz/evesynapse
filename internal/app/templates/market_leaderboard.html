@@ -12,7 +12,7 @@
   {{if $s.HasData}}<div class="l-head-act"><a class="btn btn-quiet" href="#" id="csv-export">Export CSV</a></div>{{end}}
 </div>
 
-<form method="get" action="/market/leaderboard/" class="l-panel l-filterbar mk-filters" data-auto-submit>
+<form method="get" action="/market/leaderboard/" class="l-panel l-focus l-filterbar mk-filters" data-auto-submit>
   <div class="region-pick"><span class="field-label">Region</span>{{template "regionselector" $s.Picker}}</div>
   {{if $s.RegionID}}<input type="hidden" name="region" value="{{$s.RegionID}}">{{end}}
   <label><small>Rank by</small>

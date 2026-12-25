@@ -40,7 +40,6 @@ import (
 	"evesynapse/internal/card"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
-	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -383,7 +382,7 @@ func (app *Application) handlePublicBattle(w http.ResponseWriter, r *http.Reques
 // in the pages' side colors (layout.css --side-1 to --side-3).
 func publicBattleCard(v *battleReportView, built time.Time) cardJob {
 	c := card.Card{Kind: "BATTLE REPORT", Title: "Battle in " + v.System.Name,
-		Subtitle: humanize.Moment(v.At) + ", " + v.Length + ", " + v.System.Region}
+		Subtitle: v.At.UTC().Format("2006-01-02 15:04") + " EVE, " + v.Length + ", " + v.System.Region}
 	c.Stats = []card.Stat{
 		{Label: "PILOTS", Value: card.Figure(esi.FormatInt(v.Pilots))},
 		{Label: "SHIPS LOST", Value: card.Figure(esi.FormatInt(v.Lost))},
@@ -421,7 +420,7 @@ func percent(part, whole float64) float64 {
 }
 
 func newBattleView(n battleNames, b db.GetBattleRow, r *battle.Report) *battleReportView {
-	v := &battleReportView{ID: b.ID, Path: battlePath(b.ID), At: r.Start, Day: r.Start.UTC().Format("2006-01-02"),
+	v := &battleReportView{ID: b.ID, Path: battlePath(b.ID), At: r.Start, Day: r.Start.UTC().Format("2 Jan 2006"),
 		From: r.Start.UTC().Format("15:04"), To: r.End.UTC().Format("15:04"), Length: battleTook(r.End.Sub(r.Start)),
 		Settled: b.Settled, BuiltAt: b.BuiltAt.UTC().Format("15:04"), Pilots: int64(b.Pilots), Lost: int64(len(r.Losses)), Value: iskCompact(b.Value)}
 	sys := n.system(b.SystemID)
@@ -1193,7 +1192,7 @@ func (n battleNames) line(id, system, region int64, start, end time.Time, kills,
 	sys := n.system(system)
 	sec, tier := secRound(sys.Security)
 	l := battleLine{Href: battlePath(id), SystemID: system, System: sys.Name, SecText: sec, SecTier: tier, RegionID: region, Region: n.region(region),
-		At: start, When: humanize.Moment(start), Ago: ageText(time.Now(), end), Length: battleTook(end.Sub(start)),
+		At: start, When: start.UTC().Format("2006-01-02 15:04"), Ago: ageText(time.Now(), end), Length: battleTook(end.Sub(start)),
 		Kills: int64(kills), Pilots: int64(pilots), Value: iskCompact(value), Worth: value, Settled: settled}
 	var brief []battleSideBrief
 	_ = json.Unmarshal(sides, &brief)

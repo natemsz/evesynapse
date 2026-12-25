@@ -120,7 +120,7 @@
      them in place; the live stats event (publishKillboardStats in
      livefeed.go) renders them again for open streams. */}}
 {{define "kb-stats"}}
-<div class="l-tiles kb-stats" data-narrow="figures" aria-label="{{.Stats.AriaLabel}}">
+<div class="l-split l-focus kb-stats" data-narrow="figures" aria-label="{{.Stats.AriaLabel}}">
   {{if .Stats.Scoped}}
   <div class="l-stat"><span class="l-stat-label">Kills</span><span class="l-stat-value">{{.Stats.Kills}}</span><span class="l-stat-sub">{{if .Stats.HasSolo}}{{.Stats.Solo}} solo · {{end}}{{.Stats.ScopeNote}}</span></div>
   <div class="l-stat"><span class="l-stat-label">Losses</span><span class="l-stat-value">{{.Stats.Losses}}</span><span class="l-stat-sub">{{.Stats.ScopeNote}}</span></div>

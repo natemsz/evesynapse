@@ -13,7 +13,7 @@
   {{if .Own}}<div class="l-head-act"><a class="btn btn-quiet" href="#bk-edit">Edit basket</a></div>{{else if .SignedIn}}<div class="l-head-act"><form method="post" action="/market/baskets/"><input type="hidden" name="from" value="{{.Basket.ID}}"><button class="btn" type="submit">Copy to my baskets</button></form></div>{{end}}
 </div>
 
-<div class="l-tiles bk-tiles">
+<div class="l-split l-focus bk-tiles">
   <div class="l-stat"><span class="l-stat-label">Worth now</span><span class="l-stat-value"{{if .Value}} title="{{.Value}} ISK"{{end}}>{{if .Value}}{{.ValueShort}} <small>ISK</small>{{else}}—{{end}}</span><span class="l-stat-sub">At estimated value{{if .Basket.Partial}}, some items unpriced{{end}}</span></div>
   <div class="l-stat"><span class="l-stat-label">Sell price</span><span class="l-stat-value"{{if .ValueBuy}} title="{{.ValueBuy}} ISK"{{end}}>{{if .ValueBuy}}{{.ValueBuyShort}} <small>ISK</small>{{else}}—{{end}}</span><span class="l-stat-sub">Sold into buy orders at the {{.Basket.RegionName}} hub</span></div>
   <div class="l-stat bk-chg"><span class="l-stat-label">Change</span>

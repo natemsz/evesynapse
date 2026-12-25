@@ -88,7 +88,7 @@ func (app *mod) srpCandidates(ctx context.Context, characters []db.Character, id
 }
 
 func (app *mod) srpLossLabel(ctx context.Context, loss srpLoss) string {
-	return fmt.Sprintf("%s · %s · %s · %s", humanize.Moment(loss.at),
+	return fmt.Sprintf("%s · %s · %s · %s", loss.at.UTC().Format("Jan 2 15:04"),
 		app.deps.TypeNameOrID(ctx, loss.km.Victim.ShipTypeID),
 		app.deps.LocationTitle(ctx, loss.km.SolarSystemID, "solar_system"),
 		app.srpPilot(ctx, loss.km.Victim.CharacterID))

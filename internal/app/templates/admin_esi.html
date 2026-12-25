@@ -10,7 +10,7 @@
 
 <section class="l-panel spanall">
 <h2>ESI right now</h2>
-<div class="l-tiles">
+<div class="l-split">
 <div class="l-stat"><span class="l-stat-label">Successful ESI calls · last 5 minutes</span><span class="l-stat-value">{{.NowOK}}</span><span class="l-stat-sub">{{.NowOKDelta}} on the previous 5 minutes</span></div>
 <div class="l-stat"><span class="l-stat-label">Failed ESI calls · last 5 minutes</span><span class="l-stat-value">{{.NowErr}}</span><span class="l-stat-sub">{{.NowErrDelta}} on the previous 5 minutes</span></div>
 </div>
@@ -20,7 +20,7 @@
 
 <section class="l-panel spanall">
 <h2>Worker backlogs</h2>
-{{if .Backlogs}}<div class="l-tiles l-tiles--fit">
+{{if .Backlogs}}<div class="l-split">
 {{range .Backlogs}}<div class="l-stat"><span class="l-stat-label">{{.Name}}</span><span class="l-stat-value">{{.Depth}}</span><span class="l-stat-sub">{{.Delta}}</span>{{if .Spark}}{{.Spark}}{{end}}</div>
 {{end}}</div>
 <p class="an-note prose">Depths at the end of each worker cycle; each sparkline is the last 30 cycles.</p>
@@ -53,7 +53,7 @@
 
 <section class="l-panel spanall">
 <h2>ESI calls · {{.Word}}</h2>
-{{if .ESIBars}}<div class="l-tiles l-tiles--fit an-families">
+{{if .ESIBars}}<div class="l-split an-families">
 {{range .ESIBars}}<div class="l-stat"><span class="l-stat-label">{{.Name}}</span><span class="l-stat-sub an-mono">{{.Value}}</span>{{.Bar}}</div>
 {{end}}</div>
 {{end}}<p class="an-note prose">{{.ESINote}}</p>

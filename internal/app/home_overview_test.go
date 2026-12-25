@@ -1031,7 +1031,7 @@ func TestCharacterSheetFromSnapshots(t *testing.T) {
 		"Fleet Lead",    // corporation_title
 		"1,234",         // achievement_score
 		"4,242.25",      // wallet from snapshot
-		"105,530,570",   // total SP
+		"105.53M SP",    // total SP, compact in the sheet head
 		"finishes",      // queue line's server-rendered finish
 		"Now training",
 	)

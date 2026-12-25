@@ -15,7 +15,6 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/gamelog"
-	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -277,7 +276,7 @@ func (app *Application) fillFleetBattle(ctx context.Context, view *fleetReportVi
 	}
 	bv := &fleetBattleView{
 		SystemID: shown.SystemID, System: systemName(shown.SystemID),
-		When:   shown.StartedAt.UTC().Format("Mon ") + humanize.Moment(shown.StartedAt),
+		When:   shown.StartedAt.UTC().Format("Mon Jan 2, 15:04") + " EVE",
 		Length: humanDuration(max(shown.EndedAt.Sub(shown.StartedAt), time.Minute)),
 		Kills:  shown.Kills, Losses: shown.Losses,
 		Destroyed: iskCompact(shown.IskDestroyed), Lost: iskCompact(shown.IskLost),

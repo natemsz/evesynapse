@@ -136,7 +136,7 @@
 {{$d := .}}
 <p class="ib-crumbs"><a href="/items/">Item Database</a>{{if $d.Category}} › <a href="/items/category/{{$d.Category.ID}}/">{{$d.Category.Name}}</a>{{end}}{{if $d.Group}} › <a href="/items/group/{{$d.Group.ID}}/">{{$d.Group.Name}}</a>{{end}}</p>
 
-<section class="l-panel l-subject">
+<section class="l-panel l-focus l-subject ib-hero">
   <div class="l-pic"><img src="{{$d.ArtURL}}"{{if $d.ArtFallback}} data-fallback-src="{{$d.ArtFallback}}"{{end}} alt="" width="128" height="128" loading="lazy"></div>
   <div class="l-subject-id">
     <h2>{{$d.Name}}</h2>
@@ -170,14 +170,14 @@
 </section>
 
 {{if or $d.BuyAt $d.SellAt $d.BuildCost $d.Value}}
-<div class="l-tiles">
+<div class="l-split">
   {{if $d.Value}}<div class="l-stat"><span class="l-stat-label">Estimated value</span><span class="l-stat-value">{{$d.Value}}</span><span class="l-stat-sub">ISK, {{$d.ValueNote}}</span></div>{{end}}
   {{with $d.BuyAt}}<div class="l-stat"><span class="l-stat-label">Lowest sell</span><span class="l-stat-value">{{.BestSell}}</span><span class="l-stat-sub">ISK, buy it in {{.Region}}</span></div>{{end}}
   {{with $d.SellAt}}<div class="l-stat"><span class="l-stat-label">Highest buy</span><span class="l-stat-value">{{.BestBuy}}</span><span class="l-stat-sub">ISK, sell it in {{.Region}}</span></div>{{end}}
   {{if $d.BuildCost}}<div class="l-stat"><span class="l-stat-label">Build cost</span><span class="l-stat-value">{{$d.BuildCost}}</span><span class="l-stat-sub">materials and job fees</span></div>{{end}}
 </div>
 {{else if and $d.Recipe $d.Recipe.IsPrimary}}
-<div class="l-tiles">
+<div class="l-split">
   {{if $d.Recipe.ProductQty}}<div class="l-stat"><span class="l-stat-label">Output per run</span><span class="l-stat-value">{{$d.Recipe.ProductQty}}</span><span class="l-stat-sub">{{if $d.Recipe.ProductName}}{{$d.Recipe.ProductName}}{{else}}units{{end}}</span></div>{{end}}
   {{if $d.Recipe.CycleTime}}<div class="l-stat"><span class="l-stat-label">{{if $d.Recipe.IsReaction}}Reaction time{{else}}Build time{{end}}</span><span class="l-stat-value">{{$d.Recipe.CycleTime}}</span><span class="l-stat-sub">base per run</span></div>{{end}}
   {{if $d.Recipe.MaterialsTotal}}<div class="l-stat"><span class="l-stat-label">Input cost</span><span class="l-stat-value">{{$d.Recipe.MaterialsTotal}}</span><span class="l-stat-sub">ISK, base materials per run</span></div>{{end}}
@@ -491,7 +491,7 @@
     <h3>Training{{if .HasPilot}} <small>{{if .TrainedLevel}}Level {{.TrainedRoman}} ({{.TrainedSP}} SP) on {{.PilotName}}{{else}}Not trained on {{.PilotName}}{{end}}</small>{{end}}</h3>
     {{if moduleOn "skillplans"}}<a class="btn btn-quiet small" href="{{.PlansURL}}">Add to skill plan</a>{{end}}
   </div>
-  <div class="l-tiles l-tiles--fit ib-skill-tiles">
+  <div class="l-split ib-skill-tiles">
     <div class="l-stat"><span class="l-stat-label">Rank</span><span class="l-stat-value">{{.Rank}}</span><span class="l-stat-sub">Training multiplier</span></div>
     <div class="l-stat"><span class="l-stat-label">Primary attribute</span><span class="l-stat-value">{{.PrimaryAttr}}</span><span class="l-stat-sub">100% training weight</span></div>
     <div class="l-stat"><span class="l-stat-label">Secondary attribute</span><span class="l-stat-value">{{.SecondaryAttr}}</span><span class="l-stat-sub">50% training weight</span></div>

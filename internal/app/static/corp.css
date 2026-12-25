@@ -173,11 +173,25 @@ form.co-card > label { flex: none !important; }
 .doctrine-out-name small { color: var(--muted); font-size: var(--fs-xs); }
 
 /* ---- Corporation Overview (corporations.html) ---- */
-.co-ceo { display: flex; align-items: center; gap: .5rem; }
-.co-ceo img { border-radius: var(--r-sm); }
-.co-about { font-size: var(--fs-sm); }
-.co-about summary { width: max-content; color: var(--muted); cursor: pointer; }
-.co-about .corp-desc { margin-top: .35rem; max-height: 12rem; overflow: auto; }
+.co-id {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--space-3) var(--space-5); align-items: center;
+
+  & .co-logo { width: 6.5rem; height: 6.5rem; }
+  & h2 { margin: 0; font-size: var(--fs-4xl); line-height: 1.15; }
+  & .co-ticker { font-size: var(--fs-lg); color: var(--muted); }
+  & .co-ally { margin: .2rem 0 0; font-size: var(--fs-sm); }
+  & .co-about { margin-top: .35rem; font-size: var(--fs-sm); }
+  & .co-about summary { width: max-content; color: var(--muted); cursor: pointer; }
+  & .corp-desc { margin: .35rem 0 0; max-height: 12rem; overflow: auto; }
+  & .co-id-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-left: var(--space-5); border-left: 1px solid var(--hairline); }
+  & .co-ceo dd { display: flex; align-items: center; gap: .5rem; }
+  & .co-ceo img { border-radius: var(--r-sm); }
+}
+:is(.co-id, .co-board) {
+  & .co-kv { gap: .7rem 1.6rem; margin: 0; }
+  & .co-kv:not(.co-id-facts) { display: flex; flex-wrap: wrap; }
+  & .co-kv dd { margin: 0; font-size: var(--fs-md); color: var(--text-bright); overflow-wrap: break-word; }
+}
 .co-board {
   display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: var(--space-3); align-items: start;
 
@@ -242,9 +256,15 @@ form.co-card > label { flex: none !important; }
   & .co-ships img { border-radius: var(--r-sm); }
 }
 @container page (max-width: 62rem) {
+  .co-id { grid-template-columns: auto minmax(0, 1fr); }
+  .co-id .co-id-facts { grid-column: 1 / -1; padding: var(--space-3) 0 0; border-left: 0; border-top: 1px solid var(--hairline); }
   .co-board { grid-template-columns: minmax(0, 1fr); }
 }
 @container page (max-width: 40rem) {
+  .co-id { align-items: start; }
+  .co-id .co-logo { width: 4rem; height: 4rem; }
+  .co-id h2 { font-size: var(--fs-2xl); }
+  .co-id .co-id-facts { grid-template-columns: 1fr 1fr; }
   .co-board {
     & .co-todo li { grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; }
     & .co-todo .btn { grid-column: 2 / -1; justify-self: start; }

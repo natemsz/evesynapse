@@ -25,7 +25,7 @@
   {{else if .Warming}}
   <div class="l-panel co-gate"><p>Still syncing.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</p></div>
   {{else if .Loaded}}
-  <div class="l-tiles">
+  <div class="l-split l-focus">
     <div class="l-stat"><span class="l-stat-label">Members</span><span class="l-stat-value">{{len .Rows}}</span><span class="l-stat-sub">On the roster</span></div>
     <div class="l-stat"><span class="l-stat-label">Tracked</span><span class="l-stat-value">{{.Tracked}}</span><span class="l-stat-sub">{{if .TrackingNote}}Member tracking is off{{else}}Last login, ship and place known{{end}}</span></div>
     {{if .CanGroup}}

@@ -220,6 +220,8 @@ type ovHiddenField struct {
 
 // overviewView is the assembled workspace the template renders.
 type overviewView struct {
+	TotalSPCompact string // "84.62M" for the page head
+
 	DirAll    dirGroup
 	DirGroups []dirGroup
 	DirClones []dirCloneCard
@@ -604,6 +606,7 @@ func (app *Application) fillOverview(ctx context.Context, ch db.Character, view 
 	charID := ch.CharacterID
 	now := time.Now()
 
+	ov.TotalSPCompact = compactSP(view.TotalSPRaw, 2)
 	ov.Hidden = st.hiddenFields(charID)
 	ov.InspOpen = st.Insp || st.SkillID != 0
 	ov.InspCloseHref = st.with(func(c *overviewState) {

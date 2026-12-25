@@ -51,7 +51,7 @@
 
   {{/* The figures the report opens with. Each stands only when a
        stored reading speaks for it. */}}
-  <div class="l-tiles" role="group" aria-label="At a glance">
+  <div class="l-split l-focus" role="group" aria-label="At a glance">
     {{if .HasCounts}}<div class="l-stat{{if .Hostile}} hot{{end}}"><span class="l-stat-label">Hostile</span><span class="l-stat-value">{{.Hostile}}</span></div>{{end}}
     {{if .Hulls}}<div class="l-stat"><span class="l-stat-label">Ships</span><span class="l-stat-value">{{.Hulls}}</span>{{if .HasDScan}}<span class="l-stat-sub">{{.OnGrid}} on grid</span>{{end}}</div>{{end}}
     {{if .PilotsN}}<div class="l-stat"><span class="l-stat-label">In local</span><span class="l-stat-value">{{.PilotsN}}</span></div>{{end}}

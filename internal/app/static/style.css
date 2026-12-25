@@ -1183,7 +1183,7 @@ tbody tr:is(:hover, :focus-within) > :is(td, th) { background: var(--row-hover);
   position: static;
   background: transparent;
 }
-.home-grid .tw thead th { background: transparent; }
+.home-grid thead th { background: transparent; }
 .home-grid .tw tbody tr:is(:hover, :focus-within) > :is(td, th):first-child { background: var(--row-hover); }
 
 /* A category header cell spans the whole table, so it has no room to

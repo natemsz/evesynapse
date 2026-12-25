@@ -4,7 +4,10 @@
 {{define "content"}}
 {{with .AbyssalMarket}}{{$v := .}}
 <div class="l-page">
-<p class="prose">{{template "abyssal-howto" "How does EveSynapse price Abyssal modules?"}}</p>
+<div class="l-cluster controls-lg abm-top">
+  <p class="prose">{{template "abyssal-howto" "How does EveSynapse price Abyssal modules?"}}</p>
+  <p class="abm-view"><span class="seg-label">View Mode:</span> <a class="btn btn-quiet" href="{{.ViewHref}}" title="Show the results as {{if .List}}cards{{else}}a list{{end}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-{{if .List}}cards{{else}}list{{end}}"/></svg>{{if .List}}Grid{{else}}List{{end}}</a></p>
+</div>
 
 <div class="controls-lg abm-toolbar">
   <div class="seg-group">
@@ -21,6 +24,7 @@
 
 <form method="get" action="/market/abyssal/" class="l-panel l-filterbar l-filterbar--stack abm-form" data-ab-roll-form data-ab-unlock="family">
   {{if ne .ListedMode "listed"}}<input type="hidden" name="status" value="{{.ListedMode}}">{{end}}
+  {{if .List}}<input type="hidden" name="view" value="list">{{end}}
   {{template "filter-toggle" "abyssal-filters"}}
   <div class="filter-fields" id="abyssal-filters" data-narrow="sheet" data-sheet-title="Abyssal filters" data-sheet-count="{{len .ActiveChips}}">
   <div class="abm-filters">
@@ -116,9 +120,11 @@
 <section class="l-pane l-pane--main" aria-label="Rolled abyssal items">
   <div class="l-pane-bar abm-bar">
     <h2 class="l-pane-title">{{.TotalLabel}} rolled {{if eq .Total 1}}item{{else}}items{{end}}</h2>
-    <span class="abm-bar-hint">Click any row to inspect rolls and similar listings</span>
+    <span class="abm-bar-hint">Click any {{if .List}}row{{else}}card{{end}} to inspect rolls and similar listings</span>
   </div>
-  {{if .Rows}}
+  {{if not .Rows}}
+  <p class="prose abm-empty">No rolled abyssal items match these filters. Try widening the roll bands, roll score, or switching status to All.</p>
+  {{else if .List}}
   <div class="tw">
   <table class="abm-table" data-narrow="cards">
     <thead>
@@ -163,10 +169,13 @@
     </tbody>
   </table>
   </div>
-  {{template "pager" .Pager}}
   {{else}}
-  <p class="prose abm-empty">No rolled abyssal items match these filters. Try widening the roll bands, roll score, or switching status to All.</p>
+  <div class="l-cards abm-cards">
+    {{range .Rows}}{{template "abm-card" .}}
+    {{end}}
+  </div>
   {{end}}
+  {{if .Rows}}{{template "pager" .Pager}}{{end}}
 </section>
 
 {{template "abyssalinsp" $}}
@@ -174,6 +183,33 @@
 </div>
 </div>
 {{end}}
+{{end}}
+{{/* One rolled item as a card: its price beside its name, the estimate
+     and how far the price is from it below, then its rolls. */}}
+{{define "abm-card"}}{{$pic := typeIcon .TypeID 64}}
+<article class="l-card abm-row{{if .Picked}} yours{{end}}">
+  <span class="l-card-wash" aria-hidden="true"><img src="{{$pic}}" alt="" loading="lazy"></span>
+  <span class="l-pic l-card-pic"><img src="{{$pic}}" alt="" width="48" height="48" loading="lazy" data-fallback-src="/static/img/item.svg"></span>
+  <div class="l-card-body abm-head">
+    <div class="abm-head-name">
+      <h3><a class="l-card-link abm-name" href="{{.PickHref}}" data-l-step="in">{{.Name}}</a></h3>
+      {{with .SourceName}}<span class="abm-sub">{{.}}</span>{{end}}
+      {{with .MutatorName}}<span class="abm-sub">{{.}}</span>{{end}}
+    </div>
+    <div class="abm-head-price">
+      {{if .AskText}}<b class="abm-price">{{.AskText}}</b>{{else}}<span class="ai-state">{{if not .Listed}}Off market{{else if .AskKind}}{{.AskKind}}{{else}}Listed now{{end}}</span>{{end}}
+      <span>{{if .HasEst}}Est. {{.EstText}}{{else}}Not estimated{{end}}</span>
+      {{with .DealText}}<span class="{{if $.DealGood}}abm-deal-good{{else if $.DealBad}}abm-deal-bad{{else}}abm-sub{{end}}">{{.}}</span>{{end}}
+      {{if and .AskText .AskKind}}<span class="abm-sub">{{.AskKind}}</span>{{end}}
+    </div>
+  </div>
+  <div class="l-card-more">{{template "ui-rolls" .Rolls}}</div>
+  <div class="l-card-foot">
+    {{if .HasScore}}<span class="cs-gchip abm-score-{{.ScoreTier}}">Roll {{.ScoreText}}</span>{{end}}
+    <span class="abm-seen">Seen {{.LastSeen}}</span>
+    {{if .Listed}}<a class="l-card-icon" href="{{.ContractHref}}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-contract"/></svg>Contract</a>{{end}}
+  </div>
+</article>
 {{end}}
 {{define "abyssalinsp"}}{{with .AbyssalMarket}}{{$v := .}}
 {{with .Insp}}

@@ -109,7 +109,7 @@
 {{end}}
 
 {{define "fitcards"}}
-<div class="fit-cards">
+<div class="l-cards">
 {{range .}}{{template "fitcard" .}}
 {{end}}
 </div>
@@ -117,27 +117,27 @@
 
 {{define "fitcard"}}
 {{$key := .Key}}
-<article class="fit-card">
-  {{if .ShipTypeID}}{{$pic := typeRender .ShipTypeID 128}}<span class="fit-card-wash" aria-hidden="true"><img src="{{$pic}}" alt="" loading="lazy"></span>
-  <span class="l-pic fit-card-pic"><img src="{{$pic}}" width="72" height="72" alt="" loading="lazy"></span>{{end}}
-  <div class="fit-card-body">
-    <h3><a class="fit-card-link" href="{{.URL}}">{{.Name}}</a></h3>
+<article class="l-card fit-card">
+  {{if .ShipTypeID}}{{$pic := typeRender .ShipTypeID 128}}<span class="l-card-wash" aria-hidden="true"><img src="{{$pic}}" alt="" loading="lazy"></span>
+  <span class="l-pic l-card-pic"><img src="{{$pic}}" width="72" height="72" alt="" loading="lazy"></span>{{end}}
+  <div class="l-card-body">
+    <h3><a class="l-card-link" href="{{.URL}}">{{.Name}}</a></h3>
     {{if .Ship}}<p class="fit-card-line">{{itemSublink .ShipTypeID .Ship}}{{with .Hull}} <small>{{.}}</small>{{end}}</p>{{end}}
     {{if or .Role .Doctrine .Saved .Mine .By}}<p class="fit-card-line">{{if .Role}}<span class="doctrine-role"><span class="fl-swatch {{roleClass .Role}}" aria-hidden="true"></span>{{.Role}}</span> {{end}}{{if .Doctrine}}<a href="{{.DoctrineURL}}">{{.Doctrine}}</a>{{with .Category}} <small>{{.}}</small>{{end}}{{end}}{{if .Saved}}{{if .PageURL}}<a href="{{.PageURL}}">Public page</a>{{else}}{{.Saved}}{{end}}{{else if .Mine}}Yours{{else if .By}}by {{.By}}{{end}}</p>{{end}}
     {{with .Figures}}<p class="fit-card-line fit-card-figs"><span>{{if .Rated}}<b class="fit-stars">{{printf "%.1f" .Stars}} ★</b> <small>({{.Rated}})</small>{{else}}Not rated{{end}}</span> <span><b>{{.Views}}</b> view{{if ne .Views 1}}s{{end}}</span>{{with .Price}} <span><b>{{.}}</b></span>{{end}}</p>{{end}}
     {{with .Note}}<p class="fit-card-line">{{.}}</p>{{end}}
     {{if .TagLinks}}<p class="tag-row">{{range .TagLinks}}<a href="{{.URL}}">#{{.Label}}</a> {{end}}</p>{{end}}
   </div>
-  <div class="fit-card-actions">
+  <div class="l-card-foot">
     {{if or .Contents.Groups .Contents.Text}}<button type="button" class="fit-peek-btn" popovertarget="fit-peek-{{$key}}" data-sheet-open="fit-peek-{{$key}}" title="Modules and cargo">Modules</button>{{end}}
     {{if .Contents.Text}}<button type="button" class="fit-copy" data-copy data-copy-from="fit-text-{{$key}}" title="Copy the fit as text">Copy</button>{{end}}
     {{with .ShopURL}}<a href="{{.}}">Shopping list</a>{{end}}
     {{if and (not .Add) (ne .OpenURL .URL)}}<a href="{{.OpenURL}}">Open in fitting tool</a>{{end}}
-    {{if and .PlanURL (moduleOn "skillplans")}}<a class="fit-card-icon" href="{{.PlanURL}}" title="Training plan for this fit" aria-label="Training plan for this fit">{{template "fitplanicon"}}</a>{{end}}
+    {{if and .PlanURL (moduleOn "skillplans")}}<a class="l-card-icon" href="{{.PlanURL}}" title="Training plan for this fit" aria-label="Training plan for this fit">{{template "fitplanicon"}}</a>{{end}}
     {{with .Delete}}
     <form method="post" action="/fittings/delete/" class="lo-delete-form" data-fit-delete="{{$.Name}}"{{if .Public}} data-fit-public="1"{{end}}>
       <input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="next" value="{{.Next}}">
-      <button type="submit" class="fit-card-icon fit-delete-icon" title="Delete this fit" aria-label="Delete {{$.Name}}">{{template "fitdeleteicon"}}</button>
+      <button type="submit" class="l-card-icon fit-delete-icon" title="Delete this fit" aria-label="Delete {{$.Name}}">{{template "fitdeleteicon"}}</button>
     </form>
     {{end}}
     {{with .Add}}

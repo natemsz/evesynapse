@@ -111,7 +111,13 @@ type abyssalMarketDerivedOpt struct {
 	Selected bool
 }
 
+// abyssalViewList is the table's name in the address; the cards, which
+// the page opens with, have none.
+const abyssalViewList = "list"
+
 type abyssalMarketView struct {
+	List           bool   // the results as a table
+	ViewHref       string // the same results the other way
 	Family         string
 	ModuleSize     string
 	MetaGroup      string
@@ -183,7 +189,13 @@ func parseAbyssalMarketQuery(q url.Values) (*abyssalMarketView, abyssalMarketQue
 		ListedMode: "listed",
 		Sort:       "newest",
 		Depth:      1,
-		ClearHref:  "/market/abyssal/",
+		ClearHref:  buildAbyssalMarketHref(nil, nil),
+		ViewHref:   buildAbyssalMarketHref(q, map[string]string{"view": abyssalViewList}),
+	}
+	if q.Get("view") == abyssalViewList {
+		v.List = true
+		v.ClearHref = buildAbyssalMarketHref(nil, map[string]string{"view": abyssalViewList})
+		v.ViewHref = buildAbyssalMarketHref(q, map[string]string{"view": ""})
 	}
 	if ml := intOr(q, "meta_level", -1); ml >= 0 && ml <= 30 {
 		v.MetaLevel = int(ml)

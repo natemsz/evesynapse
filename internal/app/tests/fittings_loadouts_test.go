@@ -175,7 +175,7 @@ func TestMyLoadoutsDeleteSavedFit(t *testing.T) {
 	apptest.MustContain(t, "/fittings/saved/?source=evesynapse", body,
 		`action="/fittings/delete/"`,
 		`class="lo-delete-form"`,
-		`class="fit-card-icon fit-delete-icon"`,
+		`class="l-card-icon fit-delete-icon"`,
 		`aria-label="Delete Harbor Private Rifter"`,
 		`aria-label="Delete Harbor Public Rifter"`,
 		`data-fit-delete="Harbor Public Rifter" data-fit-public="1"`,

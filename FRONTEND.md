@@ -1488,6 +1488,7 @@ it. Find the job here and use its part as it is.
 | A gain, a loss, a warning | `--good`, `--bad`, `--warn` | one color for each meaning, and the color vision modes re-color all three in one place |
 | Something that opens | `--gold` | a gold word is always a link, so a figure or a warning is never gold |
 | The pick in force | a switch fills with `--accent`; a chip, a card or a row in a list takes `--sel-bg` and `--sel-edge`. A switch that means good or bad keeps that color, on and off: Deals only is `--good` | a switch always has one pick, so it can be loud; a list can have many |
+| Things people choose by their look: fits, rolled modules | `.l-cards` of `.l-card`, each with its picture's color behind it | the picture is how a reader finds one again; facts people compare down a column stay a table, and a page can offer both |
 | A list with many filters | the console, filters in the list pane | the filters stay beside the results, and both sit in one frame |
 | A search with a few fields | `.l-panel.l-filterbar` over the results' own `.l-panel` | the question and the answer are two blocks |
 | A field with a name | the name over the control: a `<label>` with a `<small>` in a filter bar, `.field` with a `.field-label` in a form; a `<summary>` that stands among selects wears `.as-select` | a name above its box keeps the box's full width at any size, and the names of a row line up |
@@ -2025,6 +2026,18 @@ With less room: two to a row. With an odd number, the first one takes the whole 
 - `.l-stat-value.text`: the figure is words, so it may wrap
 - `--l-stat-color`: on a stat: a color that means something on that page, such as a side in a battle
 - `--fs-stat`: on the row or a stat: the largest step of the type scale a figure may reach. --l-stat-fit is how fast it grows with its tile, 9cqw unless you set it
+
+**Picture cards** (`/dev/kit/cards`). Things people choose by their look and a few figures: a fit, a rolled module. The top of a card takes its color from the picture, and a press anywhere on it opens its link.
+With less room: as many to a row as there is room for, down to one.
+
+- `.l-card-wash`: in a card: the same picture again, blurred, for the color. Leave it and the picture out for a card without one
+- `.l-card-more`: in a card: more facts, across its whole width
+- `.l-card-foot`: in a card: one line of what can be done with it. .l-card-icon stands at its far end
+- `.yours`: on a card: it is highlighted
+- `--l-card`: on the row: the narrowest a card may be, 21rem unless you set it
+- `--l-pic`: on the row: the picture's size, 4.5rem unless you set it
+- `--l-wash`: on the row: how strong the color is, 0.28 unless you set it. An icon needs more than a ship's picture
+- `--l-card-gap`: on the row: the space between the things in a card's last line
 
 **Table** (`/dev/kit/table`). Rows of data under a header row. It stays a table for as long as its columns fit, and people can sort it by any header.
 

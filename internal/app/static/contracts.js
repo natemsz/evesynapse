@@ -134,7 +134,7 @@
     if (html) panes.insertAdjacentHTML("beforeend", html);
   }
   function abmMarkPicked(con, id) {
-    con.querySelectorAll("tr.abm-row").forEach(function (row) {
+    con.querySelectorAll(".abm-row").forEach(function (row) {
       var link = row.querySelector("a.abm-name");
       row.classList.toggle("yours", !!link && abmPickID(link.getAttribute("href")) === id);
     });
@@ -248,7 +248,7 @@
   var abmPrefetchTimer = null;
   function abmPrefetch(e) {
     if (!e.target.closest) return;
-    var row = e.target.closest("tr.abm-row");
+    var row = e.target.closest(".abm-row");
     if (!row || !abmConsole(row)) return;
     if (e.target.closest("a.abm-name")) e.stopPropagation();
     var conn = window.navigator && window.navigator.connection;

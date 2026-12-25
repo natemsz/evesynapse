@@ -547,7 +547,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-stat { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lit), var(--lift); color: var(--text); text-decoration: none; container-type: inline-size; }
 a.l-stat:hover { text-decoration: none; }
 /* A block that is flat at rest catches the light under the pointer. */
-:is(a.l-stat:not(.on):hover, .fit-card:has(.fit-card-link:hover), .pc-card:not(.on):hover) { border-color: transparent; background: linear-gradient(var(--surface-inset) 0 0) padding-box, linear-gradient(var(--panel) 0 0) padding-box, linear-gradient(to top right, var(--hairline) 25%, color-mix(in srgb, var(--accent) 75%, transparent)) border-box; }
+:is(a.l-stat:not(.on):hover, .l-card:has(.l-card-link:hover), .pc-card:not(.on):hover) { border-color: transparent; background: linear-gradient(var(--surface-inset) 0 0) padding-box, linear-gradient(var(--panel) 0 0) padding-box, linear-gradient(to top right, var(--hairline) 25%, color-mix(in srgb, var(--accent) 75%, transparent)) border-box; }
 .l-stat.on { --edge-line: var(--sel-edge); border-color: var(--sel-edge); background: var(--sel-bg); }
 
 /* Amounts size relative to their tile (cqw against the .l-stat
@@ -1374,6 +1374,51 @@ tbody tr[data-row-sel] { cursor: pointer; }
 }
 .l-pic :is(img, svg) { width: 100%; height: 100%; object-fit: cover; }
 .l-pic svg { padding: 0.6rem; }
+
+/* ---- Picture cards ----
+   A thing people choose by its look and a few figures: a fit, a rolled
+   module. The picture and the words, more facts under them if there are
+   any, then one line of what can be done with it. The spare height goes
+   above that line, so it is level across a row of cards. A press
+   anywhere else opens the card's link. */
+.l-cards { --l-pic: 4.5rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--l-card, 21rem)), 1fr)); gap: var(--space-3); }
+.l-card {
+  position: relative; isolation: isolate; overflow: clip;
+  display: grid; grid-template: "pic words" 1fr "foot foot" auto / auto minmax(0, 1fr); min-width: 0;
+  background: var(--surface-inset); border: 1px solid var(--hairline); border-radius: var(--r-md);
+}
+.l-card:has(> .l-card-more) { grid-template: "pic words" auto "more more" 1fr "foot foot" auto / auto minmax(0, 1fr); }
+.l-card.yours { border-color: var(--sel-edge); background: var(--sel-bg); }
+.l-card:has(.l-card-link:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.l-card-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.l-card-link:focus-visible { outline: none; }
+.l-card :is(a, button, select):not(.l-card-link) { position: relative; z-index: 1; }
+/* The card takes its color from the picture: the same picture again,
+   blurred past making out, strongest beside the picture and gone before
+   the far edge. --l-wash is how strong. */
+.l-card-wash { grid-area: 1 / 1 / -2 / -1; position: relative; z-index: -1; overflow: clip; background: var(--surface-well); mask-image: linear-gradient(100deg, #000 15%, transparent 80%); }
+.l-card-wash img { position: absolute; top: -25%; left: -10%; width: 90%; height: 150%; opacity: var(--l-wash, 0.28); filter: blur(32px) saturate(1.8); }
+/* A card with more in it is as tall as its row, so the color keeps its
+   own shape and stays by the picture. */
+.l-card:has(> .l-card-more) > .l-card-wash img { top: -2rem; height: auto; aspect-ratio: 1.6; }
+.l-card-pic { grid-area: pic; margin: var(--space-3) 0 var(--space-3) var(--space-3); }
+.l-card-body { grid-area: words; min-width: 0; padding: var(--space-3); }
+.l-card-body h3 { margin: 0 0 0.2rem; font-family: var(--font-body); font-size: var(--fs-md); font-weight: 600; letter-spacing: 0; line-height: 1.25; text-transform: none; overflow-wrap: anywhere; }
+.l-card:not(:has(> .l-card-pic)) > .l-card-body { grid-column: 1 / -1; }
+.l-card-more { grid-area: more; min-width: 0; padding: var(--space-2) var(--space-3) var(--space-3); }
+.l-card-foot { grid-area: foot; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--l-card-gap, var(--space-4)); padding: var(--space-1) var(--space-3); border-top: 1px solid var(--hairline); }
+.l-card-foot > :is(button, a), .l-card-icon {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 1.75rem; padding: 0; border: 0; background: none; box-shadow: none;
+  color: var(--muted); text-decoration: none; cursor: pointer;
+  font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); font-synthesis-weight: none;
+  letter-spacing: 0.06em; line-height: 1; text-transform: uppercase;
+}
+.l-card-foot > :is(button, a):is(:hover, :focus-visible) { color: var(--text-bright); }
+.l-card-foot svg { width: 18px; height: 18px; }
+.l-card-foot > .l-card-icon { margin-left: auto; }
+@media (pointer: coarse) {
+  .l-card-foot > :is(button, a), .l-card-icon { min-width: var(--tap); min-height: var(--tap); }
+}
 
 /* On a touch screen of a phone's width everything that can be tapped is
    at least a thumb tall. A link in a heading grows its area without moving the line. */

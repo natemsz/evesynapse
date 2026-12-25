@@ -26,6 +26,24 @@ var dataPieces = []Piece{
 		},
 	},
 	{
+		ID: "cards", Name: "Picture cards", Group: Data,
+		Says: "Things people choose by their look and a few figures: a fit, a rolled module. The top of a card takes its color from the picture, and a press anywhere on it opens its link.",
+		Owns: []string{"l-cards", "l-card", "l-card-wash", "l-card-pic", "l-card-body", "l-card-link", "l-card-more", "l-card-foot", "l-card-icon"},
+		Narrow: []Form{
+			{"", "As many to a row as there is room for, down to one."},
+		},
+		Marks: []Mark{
+			{".l-card-wash", "in a card: the same picture again, blurred, for the color. Leave it and the picture out for a card without one"},
+			{".l-card-more", "in a card: more facts, across its whole width"},
+			{".l-card-foot", "in a card: one line of what can be done with it. .l-card-icon stands at its far end"},
+			{".yours", "on a card: it is highlighted"},
+			{"--l-card", "on the row: the narrowest a card may be, 21rem unless you set it"},
+			{"--l-pic", "on the row: the picture's size, 4.5rem unless you set it"},
+			{"--l-wash", "on the row: how strong the color is, 0.28 unless you set it. An icon needs more than a ship's picture"},
+			{"--l-card-gap", "on the row: the space between the things in a card's last line"},
+		},
+	},
+	{
 		ID: "table", Name: "Table", Group: Data,
 		Says: "Rows of data under a header row. It stays a table for as long as its columns fit, and people can sort it by any header.",
 		Narrow: []Form{

@@ -9,11 +9,7 @@
 
 .tr .l-panes { --l-insp: 21rem; }
 
-.tr-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
-.tr-filters .filter-fields > label { display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 10rem; min-width: 0; }
-.tr-filters .filter-fields > label :is(input, select) { width: 100%; }
 .tr-filters:has(> .as-sheet) > .region-pick { flex-basis: 10rem; }
-.tr-filters > .btn { flex: 0 0 auto; margin-left: auto; }
 .tr-filters .tr-checks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); flex: 0 1 auto; min-height: var(--control-h); }
 .tr-checks label { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--control-h); white-space: nowrap; font-size: var(--fs-sm); cursor: pointer; }
 

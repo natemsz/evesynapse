@@ -80,10 +80,10 @@
         <input id="bt-log" type="file" name="log" accept=".txt,.gz,text/plain">
       </label>
     </div>
-    <label class="bt-field" for="bt-paste"><span>Or paste part of one</span></label>
+    <label class="field" for="bt-paste"><span class="field-label">Or paste part of one</span></label>
     <textarea id="bt-paste" name="paste" rows="6" spellcheck="false" autocomplete="off" placeholder="[ 2026.11.04 12:00:05 ] (combat) 523 to Pilot[TICK](Vexor) - Heavy Pulse Laser II - Hits"></textarea>
     <div class="bt-add-row">
-      {{if .Pilots}}<label class="bt-field"><span>Pilot, for a paste without its header</span>
+      {{if .Pilots}}<label class="field"><span class="field-label">Pilot, for a paste without its header</span>
         <select name="character">{{range .Pilots}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select>
       </label>{{end}}
       <button type="submit" class="btn">Read log</button>

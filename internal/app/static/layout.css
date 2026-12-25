@@ -59,6 +59,7 @@
      scrolling content paints with it. */
   --ground: var(--surface-page);
   --hairline: var(--box-edge);
+  --hairline-up: color-mix(in srgb, var(--hairline), var(--text-bright) 22%); /* the same line under the pointer */
   --sel-bg: color-mix(in srgb, var(--accent) 13%, transparent);
   --sel-edge: var(--accent);
   /* The accent as text, and text on a filled accent. */
@@ -545,8 +546,8 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
    links filters the page; .on marks the filter in force. Rows of
    them sit in .l-tiles. */
 .l-stat { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lit), var(--lift); color: var(--text); text-decoration: none; container-type: inline-size; }
-a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); text-decoration: none; }
-.l-stat.on { border-color: var(--sel-edge); background: var(--sel-bg); }
+a.l-stat:hover { border-color: var(--hairline-up); text-decoration: none; }
+.l-stat.on { --edge-line: var(--sel-edge); border-color: var(--sel-edge); background: var(--sel-bg); }
 
 /* Amounts size relative to their tile (cqw against the .l-stat
    container above), capped at the display step: a bigger figure
@@ -604,7 +605,13 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
   .l-subject { --l-pic: 4rem; gap: var(--space-3); }
   .l-subject-id { flex-basis: 12rem; }
 }
-.l-panel > h2:first-child, .l-panel > h3:first-child { margin-top: 0; }
+.l-panel:not(.l-stack) > :is(h2, h3):first-child { margin-block: 0 var(--space-3); }
+/* A panel's title has one size and starts where the panel's content
+   starts, whether the page's outline makes it an h2 or an h3. A panel
+   in a panel, and Home's widgets, keep the smaller size. */
+.l-panel:where(:not(.l-panel *, .w-card *, .modal *)) > :is(h2, h3, .l-panel-head):nth-child(1 of :not([type="hidden"])) { --l-title: var(--fs-xl); }
+.l-panel > :is(h2, h3):nth-child(1 of :not([type="hidden"])), .l-panel-head :is(h2, h3) { font-size: var(--l-title, var(--fs-md)); }
+.l-panel.foldable > :is(h2, h3):first-child { padding-inline: 0; }
 
 /* ---- The console ----
    A directory, a main pane and an inspector: the master-detail
@@ -663,37 +670,62 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent
   background: var(--surface-inset);
   box-shadow: var(--lift);
 }
-/* The edge (Tokens, "Depth"): one light above a block, toward its
-   right. It lands inside, and the border shows it where it faces the
-   light. Panels that sit beside other panels catch it along the top.
-   A page's main container (.l-panes, or the only panel in the page) and
-   a block inside another block stay plain. */
-.l-panel:where(:not(.l-panel *, .l-panes:not(.l-panes--bare) *, .modal *, .w-card *, :is(.l-page, .legal-stack, .jb) > :not(:is(.l-panel:not(.l-panes *, [hidden]), :has(.l-panel:not(.l-panes *, [hidden]))) ~ *, :has(~ .l-panel:not(.l-panes *, [hidden]), ~ * .l-panel:not(.l-panes *, [hidden]))))),
-.page-body:not(:has(.home-grid)) :is(.card, .foldable):where(:not(.l-panel *, .l-panes:not(.l-panes--bare) *, .modal *, .card *, .foldable *, :is(.l-page, .legal-stack, .jb) > :not(:is(.l-panel:not(.l-panes *, [hidden]), :has(.l-panel:not(.l-panes *, [hidden]))) ~ *, :has(~ .l-panel:not(.l-panes *, [hidden]), ~ * .l-panel:not(.l-panes *, [hidden]))))) {
-  background-image: linear-gradient(color-mix(in srgb, var(--light) 9%, transparent), transparent min(60%, 9rem));
+/* The edge (Tokens, "Depth") is two parts with a job each.
+
+   The light falls on a page's figures and on pop-ups: one lamp above a
+   block, toward its right. It lands inside, and the border shows it
+   where it faces the lamp. A frame of its own draws the border, so the
+   ground under it can be solid or, on Home, glass (--edge-ground). A
+   block inside another block, and the Build Planner's tiles, stay
+   plain. Where the figures are ISK, the light is their state's color.
+   Under the pointer the lamp turns up (--edge-lamp): the same light in
+   the same color, brighter. */
+@property --edge-lamp { syntax: "<number>"; inherits: true; initial-value: 1; }
+:is(.l-stat, .glance-tile, :where(.l-tiles--cards) > .l-panel):where(:not(.bpl-tiles *, .l-tiles--fit *, .l-panel *, .l-panes:not(.l-panes--bare) *, .modal *, .w-card .l-stat)) {
+  position: relative;
+  border: 0;
+  background: radial-gradient(115% 95% at 88% 0%, color-mix(in srgb, var(--edge-light, var(--light)) calc(var(--edge-glow, 22%) * (0.6 + 0.4 * var(--edge-lamp))), transparent), transparent 68%), linear-gradient(transparent, var(--edge-shade, rgba(0, 0, 0, 0.22))), var(--edge-ground, var(--surface-inset));
+  box-shadow: var(--lift);
+  transition: --edge-lamp 140ms ease;
+  &:is(a, .glance-tile):is(:hover, :focus-within) { --edge-lamp: 2.4; --edge-line: color-mix(in srgb, var(--hairline), var(--edge-light, var(--text-bright)) 22%); }
+  &::after {
+    content: ""; position: absolute; inset: 0; border: 1px solid transparent; border-radius: inherit; pointer-events: none;
+    background:
+      linear-gradient(to right, transparent 10%, color-mix(in srgb, var(--edge-light, var(--light)) calc(34% * var(--edge-lamp)), transparent) 88%) 0 0 / 100% 4px no-repeat border-box,
+      linear-gradient(color-mix(in srgb, var(--edge-light, var(--light)) calc(19% * var(--edge-lamp)), transparent), transparent 64%) 0 0 / 4px 100% no-repeat border-box,
+      linear-gradient(to right, transparent 10%, color-mix(in srgb, var(--edge-light, var(--light)) calc(22% * var(--edge-lamp)), transparent) 88%) 0 100% / 100% 4px no-repeat border-box,
+      linear-gradient(var(--edge-line, var(--hairline)) 0 0) border-box;
+    mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0) border-box;
+  }
 }
-/* The figures a page opens with, and a pop-up: the theme's color on the
-   top line, the light under it. The last two layers light the border,
-   and the block's own ground covers them inside, so what shows is
-   exactly as wide as the border wherever the block lands. */
-:is(.l-stat, .modal, :where(.l-tiles--cards) > .l-panel):where(:not(.bpl-tiles *, .l-tiles--fit *, .l-panel *, .l-panes:not(.l-panes--bare) *, .modal *, .w-card *)) {
-  --edge-ground: var(--surface-inset);
-  --edge-glow: radial-gradient(115% 95% at 88% 0%, color-mix(in srgb, var(--edge-light, var(--light)) 22%, transparent), transparent 68%) padding-box, linear-gradient(transparent, rgba(0, 0, 0, 0.22)) padding-box;
-  --edge-side: linear-gradient(color-mix(in srgb, var(--edge-light, var(--light)) 19%, transparent), transparent 64%);
-  --edge-foot: linear-gradient(to right, transparent 10%, color-mix(in srgb, var(--edge-light, var(--light)) 22%, transparent) 88%);
-  border: 1px solid var(--hairline); border-top: 2px solid color-mix(in srgb, var(--accent) 88%, white);
-  background: var(--edge-glow), linear-gradient(var(--edge-ground) 0 0) padding-box, var(--edge-side) 0 0 / 4px 100% no-repeat border-box, var(--edge-foot) 0 100% / 100% 4px no-repeat border-box, var(--edge-ground);
+.l-tiles--money > .l-stat { --edge-light: var(--l-stat-color); }
+
+/* The top line, in the theme's color, marks the one block a page opens
+   with: its subject, its filters or its figures, whichever comes first.
+   A page that opens with a block of its own names it .l-lead. On a
+   figure with a state the line takes the state's color. */
+.l-page :is(.l-lead, .l-panel:is(.l-subject, .l-filterbar)):where(:not(.l-panel *, .l-panes *, .modal *, :is(.l-lead, .l-panel:is(.l-subject, .l-filterbar), .l-tiles:not(.l-tiles--fit, .bpl-tiles)) ~ *, :is(.l-lead, .l-panel:is(.l-subject, .l-filterbar), .l-tiles:not(.l-tiles--fit, .bpl-tiles)) ~ * *)) {
+  border-top: 2px solid color-mix(in srgb, var(--accent) 88%, white);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent) 35%, transparent), var(--lift);
 }
-.l-stat:where(:not(.bpl-tiles *, .l-tiles--fit *, .l-panel *, .l-panes:not(.l-panes--bare) *, .modal *, .w-card *)) { padding-top: calc(var(--space-3) - 1px); }
-/* Where the figures are ISK, the light is the color of the figure. */
-.l-tiles--money > .l-stat { --edge-light: var(--l-stat-color); }
+.l-page .l-tiles:where(:not(.l-tiles--fit, .bpl-tiles, .l-panel *, .l-panes *, .modal *, :is(.l-lead, .l-panel:is(.l-subject, .l-filterbar), .l-tiles:not(.l-tiles--fit, .bpl-tiles)) ~ *, :is(.l-lead, .l-panel:is(.l-subject, .l-filterbar), .l-tiles:not(.l-tiles--fit, .bpl-tiles)) ~ * *)) > *,
+.glance-tile {
+  box-shadow: inset 0 3px 0 color-mix(in srgb, var(--edge-light, var(--accent)) 35%, transparent), var(--lift);
+  &::after { border-top: 2px solid color-mix(in srgb, var(--edge-light, var(--accent)) 88%, white); }
+}
+
+/* A pop-up scrolls inside itself, so its light is in its own ground:
+   the last two layers light the border, and the ground covers them
+   inside. */
 .modal {
   --edge-light: color-mix(in srgb, var(--text-bright) 66%, black);
-  --edge-ground: var(--panel);
-  --edge-glow: radial-gradient(34rem 11rem at 88% 0%, color-mix(in srgb, var(--edge-light, var(--light)) 16%, transparent), transparent 68%) padding-box;
-  --edge-side: linear-gradient(color-mix(in srgb, var(--edge-light, var(--light)) 14%, transparent), transparent 7.5rem);
-  --edge-foot: linear-gradient(to right, transparent calc(88% - 23rem), color-mix(in srgb, var(--edge-light, var(--light)) 16%, transparent) 88%);
+  border: 1px solid var(--hairline); border-top: 2px solid color-mix(in srgb, var(--accent) 88%, white);
+  background:
+    radial-gradient(34rem 11rem at 88% 0%, color-mix(in srgb, var(--edge-light) 16%, transparent), transparent 68%) padding-box,
+    linear-gradient(var(--panel) 0 0) padding-box,
+    linear-gradient(color-mix(in srgb, var(--edge-light) 14%, transparent), transparent 7.5rem) 0 0 / 4px 100% no-repeat border-box,
+    linear-gradient(to right, transparent calc(88% - 23rem), color-mix(in srgb, var(--edge-light) 16%, transparent) 88%) 0 100% / 100% 4px no-repeat border-box,
+    var(--panel);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent) 35%, transparent), 0 24px 60px -12px rgba(0, 0, 0, 0.55), 0 0 22px color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
@@ -1178,10 +1210,15 @@ tbody tr[data-row-sel] { cursor: pointer; }
 }
 .l-filterbar--stack { flex-flow: column nowrap; align-items: stretch; gap: var(--space-3); }
 .l-filterbar--stack .l-note { margin: 0; }
-.l-filterbar > label,
-.l-filterbar > .filter-fields > label {
-  display: flex; flex-direction: column; gap: var(--space-1); min-width: 0;
+/* A filter is its name over its control, with an even share of the
+   row. A check box sits beside its name instead. */
+:where(.l-filterbar, .l-filterbar > .filter-fields) > :is(label, :where(.region-pick)) {
+  display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 10rem; min-width: 0;
 }
+:where(.l-filterbar, .l-filterbar > .filter-fields) > label > :is(input:not([type="checkbox"]), select) { width: 100%; }
+:where(.l-filterbar, .l-filterbar > .filter-fields) > label:has(> input[type="checkbox"]) { flex: none; flex-direction: row; align-items: center; min-height: var(--control-h); }
+.l-filterbar .region-pick { flex-basis: 10rem; }
+.l-filterbar > .btn { margin-left: auto; }
 /* Beside the list, in a sidebar's narrow column. */
 .l-filterbar--side { align-content: flex-start; }
 .l-filterbar--side > .filter-fields > label { flex: 1 1 12rem; }
@@ -1326,7 +1363,7 @@ tbody tr[data-row-sel] { cursor: pointer; }
    tall. A link in a heading grows its area without moving the line. */
 @container page (max-width: 46rem) {
   .l-page :is(.l-seg > *, .asset-scope-btn, .fchip) { min-height: var(--tap); display: inline-flex; align-items: center; gap: 0.35em; }
-  .l-page :is(.btn, input[type="search"], input[type="text"], input[type="number"], select) { min-height: var(--tap); }
+  .l-page :is(.btn, input:is([type="search"], [type="text"], [type="number"], [type="date"], [type="datetime-local"]), select) { min-height: var(--tap); }
   .l-page .l-panel-head .l-seg { flex: 1 1 100%; flex-wrap: nowrap; }
   .l-page .l-panel-head .l-seg > a { flex: 1 1 0; justify-content: center; padding-inline: 0.3rem; white-space: nowrap; }
   .l-panel-head > a { display: inline-block; padding: 0.75rem 0 0.75rem 1rem; margin: -0.75rem 0; }

@@ -1471,14 +1471,18 @@ it. Find the job here and use its part as it is.
 | The job | The part | Why this one |
 | --- | --- | --- |
 | The figures a page opens with | `.l-tiles` of `.l-stat`, under the page's toolbar or subject | each figure keeps its own state, link and light, and separate tiles wrap at any width with no stray divider |
-| Figures inside a panel, or a second row | `.l-tiles.l-tiles--fit` | the same tile without the bright top line, so the eye still starts at the top of the page |
+| Figures inside a panel, or a second row | `.l-tiles.l-tiles--fit` | the same tile without its light, so the eye still starts at the top of the page |
 | What a page is about: a pilot, a place, an item | `.l-subject` in an `.l-panel` | the picture, name, tags and ways onward sit in the same place every time |
-| The bright line along a block's top | the opening figures and pop-ups, nothing else | it says "start here"; on filters, lists and headings it says nothing |
+| The one block a page opens with | the bright line along its top. The style sheet finds the block: the subject, the filter bar or the figures, whichever comes first. A page that opens with something else names it `.l-lead` | it says "start here", so a page has one, and a pop-up has its own |
+| Light inside a block | the figures a page opens with, and pop-ups | light picks out the few blocks that matter; every other block is flat, because light on all of them picks out none |
+| The block under the pointer | the same block with its light turned up, in the same color | the color already says something, so hovering never changes it |
+| A line inside a block: under a heading, between rows | `--hairline`, a neutral gray | the theme's color is for a pick or an action, and a divider is neither |
 | A gain, a loss, a warning | `--good`, `--bad`, `--warn` | one color for each meaning, and the color vision modes re-color all three in one place |
 | Something that opens | `--gold` | a gold word is always a link, so a figure or a warning is never gold |
 | The pick in force, the main action | `--accent`, `--sel-bg`, `--sel-edge` | selection looks the same on a tab, a switch, a chip and a row |
 | A list with many filters | the console, filters in the list pane | the filters stay beside the results, and both sit in one frame |
 | A search with a few fields | `.l-panel.l-filterbar` over the results' own `.l-panel` | the question and the answer are two blocks |
+| A field with a name | the name over the control: a `<label>` with a `<small>` in a filter bar, `.field` with a `.field-label` in a form | every control has one height (`--control-h`), so a row of them lines up |
 | Narrowing one table | a box or a switch in that table's panel head | it changes that table and nothing else |
 | One of a few views, always one on | `.l-seg` | a joined box says "pick one" |
 | Filters that can be off | `.fchip`; the ones in force from the `filter-chips` partial | loose chips say "any of these" |
@@ -1551,8 +1555,9 @@ that restyles a kit piece.
 
 - Lines: `--hairline` goes around a block and between rows,
   `--glass-edge` around what people press or type in (a button, a field,
-  a menu). Both follow the theme. `TestLinesUseSharedColors` fails a
-  border in a fixed gray.
+  a menu). The first is neutral in every theme, mixed from its text
+  color, and the second takes the theme's accent.
+  `TestLinesUseSharedColors` fails a border in a fixed gray.
 - Ground: `--ground` is the color of the
   block something sits in: `.l-panel`, `.l-panes` and `.l-pane--dir` set
   it, and whatever pins itself over scrolling content (a table's first
@@ -1588,12 +1593,15 @@ that restyles a kit piece.
 - `--tap`: the smallest touch target (2.75rem).
 - Depth: light comes from above. Every block standing on its own has
   the same frame: one hairline and `--lift`, the shadow under it
-  (`.l-panel`, `.l-panes`). A tile (`.l-stat`, `.kpi`) adds `--lit`, a
-  lit top edge. A box inside a block has neither. `--light` is the
-  color of the light a block catches: panels that sit side by side catch
-  it along the top, and the tiles a page opens with catch it at the
-  upper right and on the border that faces it. A block sets
-  `--edge-light` to catch another color.
+  (`.l-panel`, `.l-panes`). A button and a plain tile add `--lit`, a lit
+  top edge. A panel is flat. The figures a page opens
+  with and pop-ups also catch light at the upper right, inside and on
+  the border that faces it (layout.css, "The edge"). Its color is
+  `--light`, or the figure's own state where the figures are ISK. What
+  uses the tile somewhere else changes these and nothing more:
+  `--edge-light` (the light's color, and the top line's), `--edge-ground`
+  (what the tile is made of; Home sets glass), `--edge-glow` (how strong
+  the light is inside) and `--edge-shade` (the shade toward the foot).
 - The default look is the `:root` values in style.css and layout.css: a
   neutral dark whose lines and washes are white. A scheme (bg.css) names
   its own `--panel` and inks, and the steps follow from them, so a new
@@ -1627,8 +1635,8 @@ reader learns it once and reads every page by it:
 | Role | Face | Size | Weight | Color |
 | --- | --- | --- | --- | --- |
 | Page title (h1) | display caps | `--fs-4xl` | `--fw-display-strong` | `--text-bright` |
-| Panel title (h2) | display caps | `--fs-xl` | `--fw-display` | `--text-bright` |
-| Card or pane title (h3, `.l-pane-title`) | display caps | `--fs-md` | `--fw-display` | `--text-bright` |
+| Panel title (the heading a panel opens with, h2 or h3) | display caps | `--fs-xl` | `--fw-display` | `--text-bright` |
+| Card, pane or Home widget title (h3, `.l-pane-title`) | display caps | `--fs-md` | `--fw-display` | `--text-bright` |
 | Kicker (a sub-section inside a panel) | display caps | `--fs-xs` | `--fw-display` | `--text-bright` |
 | Label (field label, filter group, legend; `.l-label`) | display caps | `--fs-2xs` | `--fw-display` | `--muted-2` |
 | Column header (`thead th`) | display caps | `--fs-2xs` | `--fw-display` | `--text-bright` |
@@ -1924,6 +1932,7 @@ With less room: the picker and the action share the first row, and the summary r
 **Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them. It has no margin of its own: put it in the page, a stack or a grid, which space it.
 With less room: it takes the full width. The heading row's link or tabs move under the heading when both do not fit.
 
+- `.l-lead`: the block the page opens with, when that is not a subject, a filter bar or stats: it gets the bright line along its top
 - `.l-panel-head`: the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it
 - `.l-panel-foot`: the last row: a note, then its pages or links at the far end
 - `.l-keepcase`: on a heading that is an item, pilot or place name: it keeps the case the game writes it in
@@ -1990,12 +1999,12 @@ With less room: it stays as it is, up to its height.
 
 ### Kit: Data
 
-**Stats** (`/dev/kit/stats`). The figures a page opens with, each in a tile of its own with a label and a short line under it. They are the only block with the theme's color along the top, so a reader finds them first.
+**Stats** (`/dev/kit/stats`). The figures a page opens with, each in a tile of its own with a label and a short line under it. They catch light, and other blocks are flat, so a reader finds them first.
 With less room: two to a row. With an odd number, the first one takes the whole row.
 
 - `data-narrow="figures"`: without room: two to a row, and only the figures: the lines under them go, so the work below starts higher.
 - `.l-tiles--cards`: on the row: for panels in place of stats, where each figure needs several lines. They stay one to a row until a pair fits
-- `.l-tiles--money`: on the row: a tile catches light in the color of its state (.ok, .warn, .hot), for figures that are ISK
+- `.l-tiles--money`: on the row: a tile's light and its top line take the color of its state (.ok, .warn, .hot), for figures that are ISK
 - `.l-tiles--fit`: on the row: as many to a row as the row itself has room for. Use it inside a panel or a side pane, where the tiles are plain. --l-tile is the narrowest one may be
 - `.warn`: on a stat: the figure in the warning color (.hot for bad, .ok for good)
 - `.pos, .neg`: on a figure or its line: good news in green, bad news in red, in the reader's own colors

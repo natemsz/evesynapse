@@ -75,7 +75,7 @@
 .ch-paste { margin: 0 0 1rem; }
 .ch-paste > summary { cursor: pointer; color: var(--muted); font-size: var(--fs-md); }
 .ch-paste[open] > summary { margin-bottom: 0.6rem; }
-.ch-paste textarea { width: 100%; box-sizing: border-box; font: var(--fs-md)/1.4 var(--font-body); resize: vertical; }
+.ch-paste textarea { width: 100%; resize: vertical; }
 
 /* --- The feed --- */
 .ch-feed { margin: 0 0 0.75rem; padding: 0; list-style: none; }

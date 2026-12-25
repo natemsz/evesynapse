@@ -5,7 +5,7 @@
 .pc .l-panes { --l-insp: 26rem; }
 .pc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--space-3); }
 .pc-card { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-3); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); color: var(--text); text-decoration: none; }
-.pc-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); text-decoration: none; }
+.pc-card:hover { border-color: var(--hairline-up); text-decoration: none; }
 .pc-card.on { border-color: var(--sel-edge); background: var(--sel-bg); }
 .pc-card.stopped { box-shadow: inset 3px 0 0 var(--bad); }
 .pc-top { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }

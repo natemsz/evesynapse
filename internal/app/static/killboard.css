@@ -56,24 +56,10 @@
 .kb-fsum { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--space-2); padding: 0.3rem 0.75rem; border: 1px solid var(--hairline); border-radius: var(--r-xs); background: var(--surface-inset); color: var(--muted); font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
 .kb-fsum:hover, .kb-fbox[open] > .kb-fsum { color: var(--text-bright); border-color: var(--glass-edge); }
 .kb-fcount { color: var(--accent); }
-/* One wrapping row of labelled pickers; on a phone each picker takes
-   half the row so the labels stay readable. */
-.kb-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0; }
-.kb-f { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
-.kb-f-l { white-space: nowrap; }
-/* The region picker in a filter row: its own box, sized like a select. */
-.kb-f .charselector { margin: 0; width: 14rem; max-width: 100%; }
-.kb-f select, .kb-f input:not(.charselector-input) { min-width: 0; max-inline-size: 12rem; font-size: var(--fs-xs); }
-.kb-f select:focus-visible, .kb-f input:not(.charselector-input):focus-visible { border-color: var(--accent); outline: none; }
 .kb-pill { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.6rem; border: 1px solid var(--sel-edge); border-radius: var(--r-xs); background: var(--sel-bg); color: var(--text-bright); font-size: var(--fs-xs); text-decoration: none; }
 .kb-pill:hover { border-color: var(--accent); }
 .kb-f-clear { font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; }
 .kb-scan-note { margin: 0; color: var(--muted-2); font-size: var(--fs-sm); text-align: center; }
-@container page (max-width: 36rem) {
-  .kb-f { flex: 1 1 calc(50% - var(--space-3)); flex-direction: column; align-items: stretch; gap: 0.2rem; }
-  .kb-f select, .kb-f input:not(.charselector-input) { max-inline-size: none; width: 100%; }
-  .kb-f .charselector { width: 100%; }
-}
 
 /* --- The feed --- */
 /* The list and its leaderboards: side by side on a wide page, the
@@ -275,6 +261,7 @@
 /* --- Leaderboards page (killboard_top.html) --- */
 .kbt { display: flex; flex-direction: column; gap: var(--space-4); }
 .kbt-bar { align-items: center; gap: var(--space-2) var(--space-3); }
+.kbt-bar .charselector { width: 14rem; max-width: 100%; margin: 0; }
 .kbt-back { font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; }
 .kbt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--space-3); align-items: start; }
 .kbt-grid.kbt-one { grid-template-columns: minmax(0, 52rem); }

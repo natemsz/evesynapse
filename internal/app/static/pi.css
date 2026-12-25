@@ -102,7 +102,7 @@
 @container page (width < 34rem) { .pi-buy { flex-direction: column; align-items: flex-start; } .pi-buy .pi-check { margin-left: 0; } }
 .pi-fields-inline { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
 .pi-goal .searchwrap { display: block; position: relative; width: 100%; }
-.pi-goal .searchwrap input { width: 100%; padding: 0.2rem 0.6rem; }
+.pi-goal .searchwrap input { width: 100%; }
 @container page (width < 46rem) {
   .pi-goal-main > .pi-field, .pi-goal-go { flex-basis: 100%; }
 }

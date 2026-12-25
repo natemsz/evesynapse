@@ -19,7 +19,7 @@
 /* --- Page head: summary and pickers --- */
 .sov-filters { margin: 0; }
 .sov-pick { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.sov-pick select { max-inline-size: 14rem; font-size: var(--fs-xs); }
+.sov-pick select { max-inline-size: 14rem; }
 .sov-pick .charselector { margin: 0; width: 14rem; max-width: 100%; }
 
 /* --- Layout: the main column and the standings --- */

@@ -20,13 +20,6 @@ the page sideways. */
 }
 /* Save and its public flag wrap as one unit. */
 .fit-head .fit-saverow { display: inline-flex; align-items: center; gap: 0.6rem; }
-.fit-head select {
-  background: var(--input-bg);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-sm);
-  color: var(--text);
-  padding: 0.42rem 0.6rem;
-}
 .fit-head select:focus {
   border-color: var(--accent);
   outline: none;
@@ -785,7 +778,6 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
   cursor: pointer;
 }
 .fit-check.disabled { opacity: 0.45; cursor: default; }
-.fit-check select { font-size: var(--fs-xs); }
 /* Suggestion dropdown: kind groups, icons, keyboard nav. */
 .suggest li.sug-kind {
   font-size: var(--fs-xs);
@@ -1893,10 +1885,7 @@ label.fit-range-wpn-head { cursor: pointer; }
 }
 .fit-boost-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: 0.35rem 0.5rem; }
 .fit-boost-fields label { display: grid; gap: 0.15rem; min-width: 0; }
-.fit-boost-fields select {
-  width: 100%; min-width: 0; padding: 0.3rem 0.4rem; font: inherit; font-size: var(--fs-sm);
-  color: var(--text); background: var(--input-bg); border: 1px solid var(--glass-edge); border-radius: var(--r-sm);
-}
+.fit-boost-fields select { width: 100%; min-width: 0; }
 .fit-boost-effects { margin: 0; font-size: var(--fs-sm); color: var(--text); }
 .fit-boost-remove { position: absolute; top: 0.4rem; right: 0.4rem; }
 .fit-boost-ro { margin: 0 0 0.3rem; font-size: var(--fs-sm); }
@@ -1929,10 +1918,7 @@ label.fit-range-wpn-head { cursor: pointer; }
 }
 .fit-env-pick { display: grid; gap: 0.15rem; }
 .fit-env-pick > span { font-size: var(--fs-xs); color: var(--muted-2); }
-.fit-env-pick select {
-  width: 100%; min-width: 0; padding: 0.3rem 0.4rem; font: inherit; font-size: var(--fs-sm);
-  color: var(--text); background: var(--input-bg); border: 1px solid var(--glass-edge); border-radius: var(--r-sm);
-}
+.fit-env-pick select { width: 100%; min-width: 0; }
 .fit-env-effects { margin-top: 0.4rem; }
 /* Fleet effects: modules other ships run on the fit, one row each
    (icon, name, how many, what they do, remove), then the picker. */

@@ -14,8 +14,8 @@
       placeholder="In the game, click into the window, select all (Ctrl+A), copy (Ctrl+C), and paste here.">{{.Raw}}</textarea>
     {{if .Error}}<p class="sc-error" role="alert">{{.Error}}</p>{{end}}
     <div class="sc-paste-row">
-      <label class="sc-sys">
-        <span>System <span class="muted">(optional)</span></span>
+      <label class="field sc-sys">
+        <span class="field-label">System <span class="muted">(optional)</span></span>
         <input type="text" name="system" value="{{.SystemName}}" placeholder="Found from a d-scan" autocomplete="off" spellcheck="false" maxlength="40">
       </label>
       <button type="submit" class="btn">Read scan</button>

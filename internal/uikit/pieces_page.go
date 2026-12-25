@@ -31,11 +31,12 @@ var pagePieces = []Piece{
 	{
 		ID: "panel", Name: "Panel", Group: Page,
 		Says: "The standard solid block. Put one section of the page in each, and do not nest them. It has no margin of its own: put it in the page, a stack or a grid, which space it.",
-		Owns: []string{"l-panel", "l-panel-head", "l-panel-foot", "l-keepcase", "l-note"},
+		Owns: []string{"l-panel", "l-lead", "l-panel-head", "l-panel-foot", "l-keepcase", "l-note"},
 		Narrow: []Form{
 			{"", "It takes the full width. The heading row's link or tabs move under the heading when both do not fit."},
 		},
 		Marks: []Mark{
+			{".l-lead", "the block the page opens with, when that is not a subject, a filter bar or stats: it gets the bright line along its top"},
 			{".l-panel-head", "the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it"},
 			{".l-panel-foot", "the last row: a note, then its pages or links at the far end"},
 			{".l-keepcase", "on a heading that is an item, pilot or place name: it keeps the case the game writes it in"},

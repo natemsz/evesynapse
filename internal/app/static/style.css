@@ -359,9 +359,9 @@
   --glass-edge: color-mix(in srgb, var(--accent) 20%, transparent);
   /* The inner-box recipe: inset boxes (.box, .band, inset
      summaries) paint the flat light tint in --row-alt and
-     edge it with this faint accent hairline, never a dark
+     edge it with this faint neutral hairline, never a dark
      fill. One token pair restyles every inset box. */
-  --box-edge: color-mix(in srgb, var(--accent) 11%, transparent);
+  --box-edge: color-mix(in srgb, var(--text-bright) 9%, transparent);
   --glass-blur: 24px;
   --row: rgba(14, 15, 17, 0.55);
   --row-alt: rgba(255, 255, 255, 0.03);
@@ -831,7 +831,7 @@ main {
   display: block;
   position: relative;
   z-index: 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 15%, transparent);
+  border-bottom: 1px solid var(--hairline);
 }
 .panel > h2, .panel > h3,
 .card > h2:first-child, .card > h3:first-child,
@@ -1089,7 +1089,7 @@ table {
 th, td {
   padding: 0.4rem 0.6rem;
   text-align: left;
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 7%, transparent);
+  border-bottom: 1px solid var(--hairline);
   vertical-align: middle;
   /* Table data reads at --fs-sm: the body size was too small for
      dense rows. Headers keep their own --fs-2xs below. */
@@ -1098,7 +1098,7 @@ th, td {
 thead th {
   background: transparent;
   color: var(--text-bright);
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 14%, transparent);
+  border-bottom: 1px solid var(--hairline);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   font-size: var(--fs-2xs);
@@ -1166,12 +1166,7 @@ tbody tr:is(:hover, :focus-within) > :is(td, th) { background: var(--row-hover);
 /* Live table filter (app.js): a search box over a table, with a
    suggestion list drawn from the table's own values. */
 .tbl-filter { position: relative; max-width: 24rem; margin: 0 0 0.6rem; }
-.tbl-filter input[type="search"] {
-  width: 100%; padding: 0.45rem 0.6rem;
-  background: var(--input-bg); color: var(--text);
-  border: 1px solid var(--glass-edge); border-radius: var(--r-sm);
-  font: inherit; font-size: var(--fs-sm);
-}
+.tbl-filter input[type="search"] { width: 100%; }
 .tbl-filter input[type="search"]:focus { outline: none; border-color: var(--accent); }
 .tbl-filter-suggest {
   position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 60;
@@ -1254,7 +1249,7 @@ img.portrait {
    holds is data: it reads in the body face at
    the regular weight, whatever face its label wears. An input with
    no type attribute is a text field. */
-input:not([type]), input[type="text"], input[type="search"], input[type="number"], select, textarea {
+input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="date"], [type="datetime-local"]), select, textarea {
   background: var(--input-bg);
   border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
@@ -1262,12 +1257,11 @@ input:not([type]), input[type="text"], input[type="search"], input[type="number"
   box-sizing: border-box;
   min-height: var(--control-h);
   padding: 0.2rem 0.6rem;
-  font: inherit;
-  font-family: var(--font-body);
-  font-weight: 400;
+  font: 400 var(--fs-xs)/1.4 var(--font-body);
   text-transform: none;
   letter-spacing: normal;
 }
+textarea { padding-block: 0.5rem; font-size: var(--fs-sm); }
 /* The open list of a native select is painted by the browser from
    the <option> elements' own colours, and a browser that falls
    back to the OS popup surface shows the shared rule's near-white
@@ -1279,7 +1273,7 @@ select option, select optgroup {
   background-color: var(--panel);
   color: var(--text);
 }
-input:not([type]):focus, input[type="text"]:focus, input[type="search"]:focus, input[type="number"]:focus, select:focus, textarea:focus {
+input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="date"], [type="datetime-local"]):focus, select:focus, textarea:focus {
   border-color: var(--focus-ring);
   outline: 2px solid transparent;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 24%, transparent);
@@ -1572,7 +1566,6 @@ footer .hash-pop {
 
 /* --- Home overview widgets --- */
 .fleet-tools { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
-.fleet-tools input[type="search"] { background: var(--input-bg); color: var(--text); border: 1px solid var(--glass-edge); padding: 0.4rem 0.6rem; border-radius: var(--r-sm); }
 /* Fleet header tags: the tag filters ride in the widget's header
    band, right-aligned beside the title, the concept's TAGS line.
    They position against the card, so the markup stays inside the
@@ -1599,14 +1592,8 @@ footer .hash-pop {
    padded container so the band stays a grabbable panel. */
 #main-content .grid.home-grid:not(.home-custom) > .card[data-widget="glance"] { padding-left: 0; padding-right: 0; border-left-width: 0; border-right-width: 0; }
 #main-content .grid.home-grid > .card[data-widget="glance"] > h3:first-child { display: none; }
-.card[data-widget="glance"] .kpi { background: var(--glass); border-color: var(--glass-edge); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9); backdrop-filter: blur(var(--glass-blur)) saturate(0.9); transition: background-color 140ms ease, border-color 140ms ease; }
-.home-grid:not(.home-custom) .card[data-widget="glance"] .kpi:hover, .home-grid:not(.home-custom) .card[data-widget="glance"] .kpi:focus-within { background-color: color-mix(in oklab, var(--glass) 84%, var(--accent) 16%); border-color: color-mix(in oklab, var(--accent) 34%, transparent); }
-.card[data-widget="glance"] .glance-tile { background: var(--glass); border-color: var(--glass-edge); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9); backdrop-filter: blur(var(--glass-blur)) saturate(0.9); transition: background-color 140ms ease, border-color 140ms ease; }
-.home-grid:not(.home-custom) .card[data-widget="glance"] .glance-tile:hover, .home-grid:not(.home-custom) .card[data-widget="glance"] .glance-tile:focus-within { background-color: color-mix(in oklab, var(--glass) 84%, var(--accent) 16%); border-color: color-mix(in oklab, var(--accent) 34%, transparent); }
 .home-custom .card[data-widget="glance"] { background: var(--glass); border-color: var(--glass-edge); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9); backdrop-filter: blur(var(--glass-blur)) saturate(0.9); }
 #main-content .grid.home-grid.home-custom > .card[data-widget="glance"] > h3:first-child { display: flex; }
-.home-custom .card[data-widget="glance"] .kpi { background: rgba(255, 255, 255, 0.03); border-color: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.home-custom .card[data-widget="glance"] .glance-tile { background: rgba(255, 255, 255, 0.03); border-color: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* Briefing floats the same way: no enclosing panel in normal
    view, the brief cards carry the glass themselves over the
    sky. The title and the severity filters stay where they are,
@@ -1705,8 +1692,8 @@ footer .hash-pop {
    headers (thead th) are labels too, in their own brighter ink on
    the header band. */
 .field-label, .cs-field, .cd-kv dt,
-label > small:first-child, .lp-field > span, .mb-minvol > span, .fchips-label, .ap-label, .sov-pick-l, .kb-f-l, .pi-field > span, .co-pick > span,
-.sc-sys > span, .pi-watch label > span, .fit-boost-fields label > span,
+label > small:first-child, .lp-field > span, .mb-minvol > span, .fchips-label, .sov-pick-l, .pi-field > span, .co-pick > span,
+.fit-boost-fields label > span,
 .map-route-jump label > span,
 .fleet-tags-label, .pie-head, .co-fuel-l, .w-hole, .rx-cat-l {
   font-family: var(--font-display);
@@ -1780,7 +1767,7 @@ h4, h5, .km-h, .bt-h, .cs-dhead-t, .rx-h, .sov-h3, .wl-h, .lp-h, .ib-sub, .bt-su
 .chip.on { border-color: var(--sel-edge); background: var(--sel-bg); color: var(--text-bright); }
 .relink { color: var(--bad); }
 .attention { list-style: none; margin: 0; padding: 0; }
-.attention li { background: var(--row); padding: 0.35rem 0.5rem; border-bottom: 1px solid color-mix(in srgb, var(--accent) 7%, transparent); }
+.attention li { background: var(--row); padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--hairline); }
 .attention li:nth-child(even) { background: var(--row-alt); }
 .attention li:hover { background: var(--row-hover); }
 .attention li:last-child { border-bottom: none; }
@@ -2312,9 +2299,8 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
    pools subtly at the card's base and fades to clear by 40% of its
    height. A background-image layer over each surface's own
    tint, so the briefing severity tints keep their color. */
-.home-custom .card[data-widget="glance"] .kpi, .home-custom .card[data-widget="briefing"] .brief-card { background-image: linear-gradient(to top, color-mix(in srgb, var(--accent) 7%, transparent), transparent 40%); }
-.kpi, .card[data-widget="glance"] .glance-tile, .card[data-widget="briefing"] .brief-card { background-image: linear-gradient(to top, color-mix(in srgb, var(--accent) 7%, transparent), transparent 40%); }
-.home-custom .card[data-widget="glance"] .glance-tile, .home-custom .card[data-widget="briefing"] .brief-card { background-image: linear-gradient(to top, color-mix(in srgb, var(--accent) 7%, transparent), transparent 40%); }
+.home-custom .card[data-widget="briefing"] .brief-card { background-image: linear-gradient(to top, color-mix(in srgb, var(--accent) 7%, transparent), transparent 40%); }
+.card[data-widget="briefing"] .brief-card { background-image: linear-gradient(to top, color-mix(in srgb, var(--accent) 7%, transparent), transparent 40%); }
 
 /* Briefing decks: one deck per kind, one painted card per deck.
    The face card sits in flow over two empty shells (the deck's
@@ -2474,7 +2460,7 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
 .rowexpand::after { content: "\25BE"; }
 .rowexpand[aria-expanded="true"]::after { content: "\25B4"; }
 .rowexpand:hover, .fleet-row:hover .rowexpand { color: var(--accent); border-color: var(--accent); }
-tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
+tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid var(--hairline); }
 .fleet-facts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
@@ -2525,7 +2511,7 @@ tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid color-mix(i
 .grid.home-grid > .card[data-widget="fleet"] { min-height: 0; overflow: hidden; }
 .grid.home-grid > .card[data-widget="fleet"] > .card-body { display: flex; flex-direction: column; min-height: 0; }
 .grid.home-grid > .card[data-widget="fleet"] > .card-body > .tw { flex: 1 1 auto; min-height: 0; overflow: auto; }
-.grid.home-grid > .card[data-widget="fleet"] .fleet-foot { flex: none; position: sticky; bottom: 0; padding-top: 0.3rem; background: transparent; border-top: 1px solid color-mix(in srgb, var(--accent) 14%, transparent); }
+.grid.home-grid > .card[data-widget="fleet"] .fleet-foot { flex: none; position: sticky; bottom: 0; padding-top: 0.3rem; background: transparent; border-top: 1px solid var(--hairline); }
 
 /* Wallet flow donuts: income and spend by type. Slice colours
    are a fixed palette, the same order in both donuts and their
@@ -2761,7 +2747,7 @@ tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid color-mix(i
 .status-api { display: flex; align-items: center; gap: 0.5rem; }
 .status-api-players { color: var(--muted); }
 .status-rows { list-style: none; margin: 0 0 1rem; padding: 0; max-height: 50vh; overflow-y: auto; }
-.status-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 1rem; row-gap: 0.1rem; padding: 0.4rem 0.2rem; border-bottom: 1px solid color-mix(in srgb, var(--accent) 7%, transparent); }
+.status-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 1rem; row-gap: 0.1rem; padding: 0.4rem 0.2rem; border-bottom: 1px solid var(--hairline); }
 .status-row-name { min-width: 0; font-size: var(--fs-sm); }
 .status-row-age { text-align: right; white-space: nowrap; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .status-row-detail { grid-column: 1 / -1; min-width: 0; font-size: var(--fs-xs); color: var(--muted); }
@@ -2790,8 +2776,7 @@ tr.fleet-detail > td { background: #120d09; border-bottom: 1px solid color-mix(i
   .brief-card { animation: none; transition: none; }
   .brief-card .sev { animation: none; }
   .brief-card:hover, .brief-card:focus-within { transform: none; }
-  .card[data-widget="glance"] .kpi { transition: none; }
-  .card[data-widget="glance"] .glance-tile { transition: none; }
+  .home-grid .glance-tile { transition: none; }
 }
 @media (max-width: 45rem) {
   /* The fleet overview's Location column costs more width than a
@@ -4153,7 +4138,7 @@ html:not(.js) .asset-scope::after { display: none; }
 .selector-nojs a[aria-current] { background: var(--sel-bg); border-radius: var(--r-sm); }
 /* A labelled region picker, a field among the page's filters. */
 .region-pick { display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 14rem; min-width: 0; }
-.region-pick .charselector { margin: 0; max-width: none; }
+:is(.region-pick, .field) .charselector { margin: 0; max-width: none; }
 button.charselector-option { background: none; border: none; width: 100%; text-align: left; font: inherit; cursor: pointer; }
 /* A select's list (app.js, "Select lists"): the selector's dropdown
    in the top layer, placed under its select by script; at least as
@@ -4470,21 +4455,6 @@ td.cal-day:hover .cal-add, .cal-add:focus-visible { opacity: 1; }
 
 /* Scoped to the op forms: the fitting tool's dropdowns keep their own
    look. */
-input[type="datetime-local"], .op-form select, .op-signup select, .notify-minutes select, .op-form textarea, .field select, .field textarea {
-  background: var(--input-bg);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--r-sm);
-  color: var(--text);
-  box-sizing: border-box;
-  min-height: var(--control-h);
-  padding: 0.2rem 0.6rem;
-  font: inherit;
-}
-input[type="datetime-local"]:focus, .op-form select:focus, .op-signup select:focus, .notify-minutes select:focus, .op-form textarea:focus {
-  border-color: var(--accent);
-  outline: none;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
-}
 .notify-minutes { margin-left: 0.6rem; white-space: nowrap; color: var(--muted); }
 .notify-minutes select { margin-right: 0.3rem; }
 /* The gate camp row's watched systems live behind a button that
@@ -4904,7 +4874,7 @@ thead th {
 .page-body:not(:has(.home-grid)) .panel > h1:first-child {
   background: none;
   border-image: none;
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 15%, transparent);
+  border-bottom: 1px solid var(--hairline);
 }
 .page-body:not(:has(.home-grid)) .tw {
   background: none;

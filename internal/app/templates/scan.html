@@ -206,7 +206,7 @@
         <textarea id="sc-append-text" name="scan" rows="4" spellcheck="false" autocomplete="off" required placeholder="Paste the next scan and it joins this group."></textarea>
         <input type="hidden" name="group" value="{{.ID}}">
         <div class="sc-paste-row">
-          <label class="sc-sys"><span>System <span class="muted">(optional)</span></span><input type="text" name="system" placeholder="Found from a d-scan" autocomplete="off" spellcheck="false" maxlength="40"></label>
+          <label class="field sc-sys"><span class="field-label">System <span class="muted">(optional)</span></span><input type="text" name="system" placeholder="Found from a d-scan" autocomplete="off" spellcheck="false" maxlength="40"></label>
           <button type="submit" class="btn small">Add scan</button>
         </div>
       </form>{{end}}
@@ -225,7 +225,7 @@
       <h2>System</h2>
       <p class="sc-note">Filed under {{if .SysName}}{{.SysName}}{{else}}no system{{end}}.</p>
       <form class="sc-fix" method="post" action="/intel/scan/{{.ID}}/system">
-        <label class="sc-sys"><span>Correct system</span><input type="text" name="system" value="{{.SysName}}" autocomplete="off" spellcheck="false" maxlength="40" required></label>
+        <label class="field sc-sys"><span class="field-label">Correct system</span><input type="text" name="system" value="{{.SysName}}" autocomplete="off" spellcheck="false" maxlength="40" required></label>
         <button type="submit" class="btn small">Set system</button>
       </form>
     </section>{{end}}

@@ -273,10 +273,6 @@ a.an-mini-main:hover { color: var(--accent); }
   gap: 0.6rem 0.9rem;
   margin-bottom: 0.9rem;
 }
-.au-filters :is(select, input) {
-  box-sizing: border-box;
-  height: 2.2rem;
-}
 .au-filters .btn { align-self: flex-end; }
 .au-filters label {
   display: flex;

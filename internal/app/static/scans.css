@@ -14,34 +14,11 @@
 /* --- The paste box --- */
 .sc-paste { display: flex; flex-direction: column; gap: 0.6rem; }
 
-.sc-paste textarea {
-  width: 100%;
-  min-height: 12rem;
-  padding: 0.6rem 0.7rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-md);
-  background: var(--input-bg);
-  color: var(--text);
-  font: var(--fs-md)/1.4 var(--font-body);
-  resize: vertical;
-  box-sizing: border-box;
-}
+.sc-paste textarea { width: 100%; min-height: 12rem; resize: vertical; }
 .sc-paste textarea:focus { outline: none; border-color: var(--accent); }
 .sc-paste-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; }
 .sc-paste-row .btn { margin-left: auto; }
-.sc-sys { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--fs-xs); color: var(--muted-2); }
-.sc-sys input {
-  width: 14rem;
-  max-width: 100%;
-  padding: 0.4rem 0.55rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-xs);
-  background: var(--input-bg);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-sm);
-}
-.sc-sys input:focus { outline: none; border-color: var(--accent); }
+.sc-sys { flex: 0 1 14rem; }
 .sc-error, .sc-warn {
   margin: 0;
   padding: 0.5rem 0.7rem;
@@ -88,16 +65,7 @@
 .sc-head { position: static; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; }
 .sc-where { margin: 0; }
 .sc-share { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
-.sc-share input {
-  width: 17rem;
-  max-width: 100%;
-  padding: 0.35rem 0.5rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-xs);
-  background: var(--input-bg);
-  color: var(--muted);
-  font: var(--fs-sm) var(--font-body);
-}
+.sc-share input { width: 17rem; max-width: 100%; }
 
 .sc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
 .sc-cols-wide { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
@@ -217,7 +185,7 @@ details > .sc-pilots { margin-left: 2.2rem; }
 @container page (width < 45rem) {
   .sc-cols, .sc-cols-wide { grid-template-columns: minmax(0, 1fr); }
   .sc-paste-row .btn { flex: 1 1 100%; margin-left: 0; }
-  .sc-sys, .sc-sys input { width: 100%; }
+  .sc-sys { flex-basis: 100%; }
   .sc-share { width: 100%; }
   .sc-share input { flex: 1 1 100%; width: auto; }
   .sc-own a { grid-template-columns: minmax(0, 1fr) auto; }
@@ -227,15 +195,6 @@ details > .sc-pilots { margin-left: 2.2rem; }
 
 /* Posting a scan into an intel channel. */
 .sc-post { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; flex-basis: 100%; }
-.sc-post select {
-  padding: 0.35rem 0.5rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-xs);
-  background: var(--input-bg);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-xs);
-}
 
 /* --- Step 3: the group/related rail and compare --- */
 .sc-layout { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: var(--space-4); align-items: start; }
@@ -257,17 +216,7 @@ details > .sc-pilots { margin-left: 2.2rem; }
 .sc-delta { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
 .sc-cmp-link { font-size: var(--fs-xs); }
 .sc-append { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.7rem; }
-.sc-append textarea {
-  width: 100%;
-  padding: 0.6rem 0.7rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-md);
-  background: var(--input-bg);
-  color: var(--text);
-  font: var(--fs-md)/1.4 var(--font-body);
-  resize: vertical;
-  box-sizing: border-box;
-}
+.sc-append textarea { width: 100%; resize: vertical; }
 .sc-append textarea:focus { outline: none; border-color: var(--accent); }
 .sc-fix { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; }
 .sc-fix .btn { margin-left: auto; }
@@ -275,7 +224,6 @@ details > .sc-pilots { margin-left: 2.2rem; }
 /* Compare: the two-scan form, side headers and state chips. */
 .sc-cmp-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; }
 .sc-cmp-form .sc-sys { flex: 1 1 14rem; }
-.sc-cmp-form .sc-sys input { width: 100%; box-sizing: border-box; }
 .sc-cmp-btns { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
 .sc-cmp-side h2 { margin-bottom: 0.2rem; }
 .sc-cmp-head { margin: 0.3rem 0 0; font-size: var(--fs-lg); font-weight: 600; color: var(--text-bright); }

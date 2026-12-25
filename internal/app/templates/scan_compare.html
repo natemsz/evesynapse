@@ -7,8 +7,8 @@
      the second "after"; links or bare ids both work. */}}
 <div class="l-page sc">
   <form class="l-panel sc-cmp-form" method="get" action="/intel/scan/compare/">
-    <label class="sc-sys"><span>First scan <span class="muted">(before)</span></span><input type="text" name="a" value="{{.AID}}" placeholder="Scan link or id" autocomplete="off" spellcheck="false"></label>
-    <label class="sc-sys"><span>Second scan <span class="muted">(after)</span></span><input type="text" name="b" value="{{.BID}}" placeholder="Scan link or id" autocomplete="off" spellcheck="false"></label>
+    <label class="field sc-sys"><span class="field-label">First scan <span class="muted">(before)</span></span><input type="text" name="a" value="{{.AID}}" placeholder="Scan link or id" autocomplete="off" spellcheck="false"></label>
+    <label class="field sc-sys"><span class="field-label">Second scan <span class="muted">(after)</span></span><input type="text" name="b" value="{{.BID}}" placeholder="Scan link or id" autocomplete="off" spellcheck="false"></label>
     <div class="sc-cmp-btns">
       <button type="submit" class="btn">Compare</button>
       {{if .SwapURL}}<a class="btn small" href="{{.SwapURL}}">Swap</a>{{end}}

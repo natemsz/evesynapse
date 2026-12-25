@@ -25,7 +25,7 @@
 </div>
 {{end}}
 <div class="ap-bench{{if and (not .Result) (not .Reprocess)}} solo{{end}}"{{if .Result}} data-ap-view="result"{{end}}>
-<section class="l-panel ap-form">
+<section class="l-panel l-lead ap-form">
   <form method="post" action="/market/appraise/">
     <div class="ap-chips" data-narrow="swipe" aria-hidden="true">
       <span class="ap-chip">Cargo / Assets</span>
@@ -58,7 +58,7 @@ Pyerite 250000</pre>
       </div>
     </details>
     <div class="ap-fld-head">
-      <label class="ap-label" for="ap-items">Items to appraise</label>
+      <label class="field-label" for="ap-items">Items to appraise</label>
       <span class="ap-fld-tools"><span class="ap-count" data-ap-linecount>0 / 1,000 lines</span> <button class="ap-clearlink" type="button" data-ap-paste hidden>Paste from clipboard</button> <button class="ap-clearlink" type="button" data-clear-appraise>✕ Clear</button></span>
     </div>
     <div class="ap-field">
@@ -68,30 +68,30 @@ Pyerite 250000</pre>
       <summary><span>Optional: Exclude items</span><span class="ap-badge" data-ap-exclude-badge hidden>Active</span></summary>
       <div class="ap-drawer-body">
         <div class="ap-field">
-          <label class="ap-label" for="ap-exclude">Exclude these items (optional)</label>
+          <label class="field-label" for="ap-exclude">Exclude these items (optional)</label>
           <textarea id="ap-exclude" name="exclude" rows="3" placeholder="Items and quantities to subtract from the list above"></textarea>
         </div>
       </div>
     </details>
     <div class="ap-params" id="ap-options" data-narrow="sheet" data-sheet-title="Appraisal options">
       <div class="ap-pgrid">
-        <div class="ap-pfield">
-          <span class="ap-label">Valuation hub</span>
+        <div class="field">
+          <span class="field-label">Valuation hub</span>
           {{template "regionselector" .Hubs}}
         </div>
-        <div class="ap-pfield">
-          <label class="ap-label" for="ap-mode">Pricing basis</label>
+        <div class="field">
+          <label class="field-label" for="ap-mode">Pricing basis</label>
           <select id="ap-mode" name="mode"><option value="sell"{{if eq .Basis.Mode "sell"}} selected{{end}}>Cost to buy</option><option value="buy"{{if eq .Basis.Mode "buy"}} selected{{end}}>Instant sale</option><option value="mark"{{if eq .Basis.Mode "mark"}} selected{{end}}>Estimated value</option><option value="split"{{if eq .Basis.Mode "split"}} selected{{end}}>Split</option></select>
         </div>
-        <div class="ap-pfield">
+        <div class="field">
           <div class="ap-lrow">
-            <label class="ap-label" for="ap-pct">Percent modifier</label>
+            <label class="field-label" for="ap-pct">Percent modifier</label>
             <span class="ap-presets"><button type="button" class="ap-preset{{if eq .Basis.Percent 85.0}} on{{end}}" data-ap-pct="85">85%</button><button type="button" class="ap-preset{{if eq .Basis.Percent 90.0}} on{{end}}" data-ap-pct="90">90%</button><button type="button" class="ap-preset{{if eq .Basis.Percent 95.0}} on{{end}}" data-ap-pct="95">95%</button><button type="button" class="ap-preset{{if eq .Basis.Percent 100.0}} on{{end}}" data-ap-pct="100">100%</button></span>
           </div>
           <input id="ap-pct" type="number" name="pct" min="50" max="200" step="1" value="{{.Basis.Percent}}">
         </div>
-        <div class="ap-pfield">
-          <label class="ap-label" for="ap-multiplier">Quantity multiplier</label>
+        <div class="field">
+          <label class="field-label" for="ap-multiplier">Quantity multiplier</label>
           <input id="ap-multiplier" type="number" name="multiplier" min="1" max="1000" step="1" value="1">
         </div>
       </div>

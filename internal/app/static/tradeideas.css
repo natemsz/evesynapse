@@ -252,7 +252,7 @@ html.js :has(> [data-tabs]:not([data-tabs-ready])) .ti-h { display: none; }
 .tabs-on .ti-h { display: none; }
 .ti-desc { margin: 0 0 0.5rem; }
 .ti-list { list-style: none; margin: 0; padding: 0; counter-reset: ti; }
-.ti-list li { counter-increment: ti; position: relative; background: var(--row); padding: 0.35rem 0.5rem 0.35rem 2.1rem; border-bottom: 1px solid color-mix(in srgb, var(--accent) 7%, transparent); }
+.ti-list li { counter-increment: ti; position: relative; background: var(--row); padding: 0.35rem 0.5rem 0.35rem 2.1rem; border-bottom: 1px solid var(--hairline); }
 .ti-list li:nth-child(even) { background: var(--row-alt); }
 .ti-list li:hover { background: var(--row-hover); }
 .ti-list li::before { content: counter(ti); position: absolute; left: 0.4rem; top: 0.45rem; width: 1.3rem; color: var(--accent); font-variant-numeric: tabular-nums; font-size: var(--fs-xs); text-align: right; }

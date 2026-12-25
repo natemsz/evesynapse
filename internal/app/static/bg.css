@@ -674,7 +674,6 @@ html[data-scheme] {
    nothing else. Its tones are the :root values in style.css. */
 html:is(:not([data-scheme]), [data-scheme="minmatar-v3"]) {
   --row-alt: rgba(255, 255, 255, .038);
-  --box-edge: rgba(255, 255, 255, .085);
   --glass-edge: rgba(255, 255, 255, .1);
   --prose: #c3c6cb;
 }

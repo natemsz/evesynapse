@@ -167,7 +167,7 @@
 
 /* Parser drawer */
 .wb-ta-label { display: block; margin-top: 0.9rem; font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
-.wb-ta-label textarea { display: block; width: 100%; margin-top: 0.35rem; background: var(--input-bg); border: 1px solid var(--hairline); border-radius: var(--r-md); color: var(--text); font-family: var(--font-num); font-size: var(--fs-sm); padding: 0.55rem 0.65rem; resize: vertical; }
+.wb-ta-label textarea { display: block; width: 100%; margin-top: 0.35rem; font-family: var(--font-num); resize: vertical; }
 .wb-parser-msg { margin: 0.8rem 0 0; font-size: var(--fs-sm); color: var(--warn); }
 .wb-parser-actions { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; margin-top: 1rem; }
 

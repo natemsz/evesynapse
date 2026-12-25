@@ -121,9 +121,9 @@
     </div>
     <details class="fl-paste">
       <summary>Or paste part of a log</summary>
-      <label class="bt-field" for="fl-paste-text"><span>Log text</span></label>
+      <label class="field" for="fl-paste-text"><span class="field-label">Log text</span></label>
       <textarea id="fl-paste-text" name="paste" rows="5" spellcheck="false" autocomplete="off" placeholder="[ 2026.11.04 12:00:05 ] (combat) 523 to Pilot[TICK](Vexor) - Heavy Pulse Laser II - Hits"></textarea>
-      {{if gt (len .Consent) 1}}<label class="bt-field"><span>Whose log it is</span>
+      {{if gt (len .Consent) 1}}<label class="field"><span class="field-label">Whose log it is</span>
         <select name="character">{{range .Consent}}<option value="{{.CharacterID}}">{{.Name}}</option>{{end}}</select>
       </label>{{else}}{{range .Consent}}<input type="hidden" name="character" value="{{.CharacterID}}">{{end}}{{end}}
     </details>

@@ -19,6 +19,6 @@
 
 .mc { max-width: 52rem; }
 .mc-field { display: flex; flex-direction: column; gap: 0.3rem; color: var(--muted); font-size: var(--fs-xs); }
-.mc-field input, .mc-field textarea { width: 100%; color: var(--text); font-size: var(--fs-md); }
+.mc-field input, .mc-field textarea { width: 100%; }
 .mc-field textarea { min-height: 14rem; resize: vertical; font-family: var(--font-body); }
 .mc-actions small { color: var(--muted); }

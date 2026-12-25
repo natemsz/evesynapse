@@ -15,15 +15,17 @@
 .rx-slot-sum b { color: var(--text-bright); }
 
 /* The field panel: one wrapping row of labelled controls. */
-.rx-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
 .rx-planrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); flex: 1 1 100%; min-width: 0; }
 .rx-f { display: flex; flex-direction: column; gap: 0.25rem; flex: 0 1 auto; min-width: 0; }
 .rx-f > select, .rx-f > input { min-width: 0; max-width: 100%; }
 .rx-f-fac { flex: 1 1 18rem; }
+.rx-bar .rx-f { flex: 1 1 8rem; }
+.rx-bar .rx-f-fac { flex: 2 1 12rem; }
 .rx-f-fac > select, .rx-f-target > select { width: 100%; }
 .rx-f-target { flex: 1 1 14rem; }
 .rx-f-num > input { width: 7rem; }
 .rx-f-haul > input { width: 10rem; }
+.rx-bar .rx-f > :is(input, select) { width: 100%; }
 .rx-check { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--control-h); }
 .rx-paste { flex: 1 1 16rem; min-width: 0; }
 .rx-paste summary { cursor: pointer; color: var(--gold); min-height: var(--tap); display: flex; align-items: center; }

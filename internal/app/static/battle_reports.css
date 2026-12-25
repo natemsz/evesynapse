@@ -17,7 +17,7 @@
 .br-split > i { min-width: 2px; background: var(--side); }
 
 /* Lists of battles */
-.br-search > .searchwrap { flex: 1 1 18rem; width: auto; max-width: 32rem; }
+.br-search > .searchwrap { flex: 1 1 18rem; width: auto; }
 .br-list, .br-roster, .br-losses, .br-dealt, .br-comp { margin-bottom: 0; }
 /* Largest this week is six rows in order: no sort picker over its cards */
 [aria-labelledby="br-top-h"] .cards-sort { display: none; }

@@ -40,7 +40,7 @@
         <option value="instant"{{if $s.Instant}} selected{{end}}>Sell now to the best buy</option>
       </select>
     </label>
-    <label class="mk-check"><input type="checkbox" name="lowball" value="1"{{if $s.Lowball}} checked{{end}}> <small>Include &gt;10x price gaps (long-shot routes)</small></label>
+    <label><input type="checkbox" name="lowball" value="1"{{if $s.Lowball}} checked{{end}}> <small>Include &gt;10x price gaps (long-shot routes)</small></label>
     {{if $s.Scope}}<input type="hidden" name="scope" value="{{$s.Scope}}">{{end}}
     {{template "sheet-apply" "Find routes"}}
   </div>

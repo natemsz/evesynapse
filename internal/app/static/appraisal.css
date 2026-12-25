@@ -96,13 +96,11 @@
   border: 1px solid var(--hairline); border-radius: var(--r-sm);
   padding: 0.8rem;
 }
-.ap-pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+.ap-pgrid { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 0.8rem; }
 .ap-skipped {
   margin: 0.35rem 0 0; padding-left: 1.2rem;
   font-size: var(--fs-xs); color: var(--muted);
 }
-.ap-pfield { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
-.ap-pfield select, .ap-pfield input { width: 100%; }
 .ap-lrow {
   display: flex; align-items: center; justify-content: space-between;
   gap: 0.5rem; flex-wrap: wrap;

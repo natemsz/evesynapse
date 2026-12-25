@@ -952,19 +952,7 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.map-zones-pick select {
-  max-width: 16rem;
-  padding: 0.25rem 0.4rem;
-  border: 1px solid var(--box-edge);
-  border-radius: var(--r-xs);
-  background: var(--input-bg);
-  color: var(--text);
-  font: inherit;
-  font-family: var(--font-body);
-  font-size: var(--fs-xs);
-  letter-spacing: 0;
-  text-transform: none;
-}
+.map-zones-pick select { max-width: 16rem; }
 .map-zones-cap {
   pointer-events: auto;
   padding: 0;
@@ -1030,16 +1018,7 @@
 .map-card-intel[hidden], .map-card-intel [hidden] { display: none; }
 .map-card-intel-h { margin: 0; color: var(--muted-2); font-size: var(--fs-xs); font-weight: 600; }
 .map-card-intel-row { display: flex; gap: 0.35rem; }
-.map-card-intel input, .map-card-intel select {
-  min-width: 0;
-  padding: 0.35rem 0.5rem;
-  border: 1px solid var(--box-edge);
-  border-radius: var(--r-xs);
-  background: var(--input-bg);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-xs);
-}
+.map-card-intel input, .map-card-intel select { min-width: 0; }
 .map-card-intel label { display: block; }
 .map-card-intel label select { width: 100%; }
 .map-card-intel input[name=text] { flex: 1; }
@@ -1113,16 +1092,7 @@
 .map-route-opt[hidden], .map-route-jump[hidden] { display: none; }
 .map-route-jump { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.4rem 0.5rem; margin-bottom: 0.55rem; }
 .map-route-jump label > span { display: block; margin-bottom: 0.15rem; }
-.map-route-jump select {
-  width: 100%;
-  padding: 0.3rem 0.4rem;
-  border: 1px solid var(--box-edge);
-  border-radius: var(--r-xs);
-  background: var(--input-bg);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-xs);
-}
+.map-route-jump select { width: 100%; }
 .map-route-3d { grid-column: 1 / -1; justify-self: start; }
 .map-3d-btn[aria-pressed="true"], .map-route-3d[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 .map-route-range { grid-column: 1 / -1; margin: 0; font-size: var(--fs-xs); color: var(--map-route); }

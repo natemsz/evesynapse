@@ -84,9 +84,9 @@
   <div class="pi-unwatch">{{range .Watched}}<form method="post" action="/pilot/watch"><input type="hidden" name="character" value="{{$.CharacterID}}"><input type="hidden" name="channel" value="{{.ChannelID}}"><input type="hidden" name="remove" value="1"><button type="submit" class="btn small">Off {{.Channel}}</button></form>{{end}}</div>{{end}}
   {{if .CanWatch}}<form class="pi-watch" method="post" action="/pilot/watch">
     <input type="hidden" name="character" value="{{.CharacterID}}">
-    <label><span>Add to known hostiles</span><select name="channel">{{range .CanWatch}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
-    <label><span>Note <span class="muted">(optional)</span></span><input type="text" name="note" maxlength="140" placeholder="Cloaky camper, hunts in a Sabre"></label>
-    <button type="submit" class="btn small">Watch</button>
+    <label class="field"><span class="field-label">Add to known hostiles</span><select name="channel">{{range .CanWatch}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+    <label class="field"><span class="field-label">Note <span class="muted">(optional)</span></span><input type="text" name="note" maxlength="140" placeholder="Cloaky camper, hunts in a Sabre"></label>
+    <button type="submit" class="btn">Watch</button>
   </form>{{end}}
   {{if .Reports}}<div class="pi-sub"><h3>Named in your channels <small class="muted">last 7 days</small></h3>
     <ul class="pi-kills">{{range .Reports}}<li><span class="sec sec-{{.SecTier}}">{{.SecText}}</span> <strong>{{.System}}</strong> {{.Text}} <small class="muted">{{.Channel}} · {{.By}} · {{.Ago}}</small></li>{{end}}</ul>
@@ -111,7 +111,7 @@
 {{end}}
 
 {{define "pilot-body"}}
-<div class="l-panel pilot-record" data-poll-state="{{.State}}"{{if eq .State "loading"}} data-live-region data-poll-url="/pilot/fragment?character={{.CharacterID}}{{if .OwnerPreview}}&amp;view=public{{end}}"{{end}}{{if eq .State "ready"}} data-title-text="{{.Name}}"{{end}}>
+<div class="l-panel l-lead pilot-record" data-poll-state="{{.State}}"{{if eq .State "loading"}} data-live-region data-poll-url="/pilot/fragment?character={{.CharacterID}}{{if .OwnerPreview}}&amp;view=public{{end}}"{{end}}{{if eq .State "ready"}} data-title-text="{{.Name}}"{{end}}>
 
 {{if eq .State "missing"}}
 <p><small>EVE has no public record for that character.</small></p>

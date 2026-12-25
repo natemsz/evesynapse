@@ -23,5 +23,5 @@
 .st-f { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
 .st-f > input, .st-f > select { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
 .st-f-wide { grid-column: 1 / -1; }
-.st-check { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--tap); }
+.st-check { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--control-h); }
 .st-form-act { display: flex; flex-wrap: wrap; gap: var(--space-2); }

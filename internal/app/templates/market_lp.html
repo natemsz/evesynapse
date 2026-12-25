@@ -121,7 +121,7 @@
     <img src="{{.IconURL}}" alt="" width="48" height="48" loading="lazy" data-fallback-src="/static/img/item.svg">
     <div class="insp-titles"><h3>{{itemLink .TypeID .Name}}</h3><p class="lp-msub">{{.Store}} · Qty {{.Quantity}}</p></div>
   </div>
-  <div class="l-tiles l-tiles--fit lp-kpis">
+  <div class="l-tiles l-tiles--fit l-tiles--money lp-kpis">
     <div class="l-stat{{if eq .ISKPerLPDir "up"}} ok{{end}}"><span class="l-stat-label">ISK per LP</span><span class="l-stat-value">{{.ISKPerLP}}</span></div>
     <div class="l-stat"><span class="l-stat-label">Worth</span><span class="l-stat-value" title="{{.Value}} ISK">{{.ValueShort}}</span></div>
   </div>

@@ -1552,10 +1552,14 @@ holds it for every page on the framework.
   canvas and again when `<html>` changes scheme, so a scheme
   re-tones the hologram by setting these three.
 - `--tap`: the smallest touch target (2.75rem).
-- Depth: light comes from above. `--lit` is a lit top edge; `--lift`
-  adds the shadow under a block (`.l-panel`, `.l-panes`, `.l-stat`,
-  `.kpi`). A new tile class adds `box-shadow: var(--lift)`; a box
-  inside a block has neither. `--focus-wash` is the corner light on
+- Depth: light comes from above. Every block standing on its own has
+  the same frame: one hairline and `--lift`, the shadow under it
+  (`.l-panel`, `.l-panes`). A tile (`.l-stat`, `.kpi`) adds `--lit`, a
+  lit top edge. A box inside a block has neither. `--light` is the
+  color of the light a block catches: panels that sit side by side catch
+  it along the top, and the tiles a page opens with catch it at the
+  upper right and on the border that faces it. A block sets
+  `--edge-light` to catch another color. `--focus-wash` is the corner light on
   `.l-focus` (Page parts); the default look has none.
 - The default look is the `:root` values in style.css and layout.css: a
   neutral dark whose lines and washes are white. A scheme (bg.css) names
@@ -1670,7 +1674,7 @@ it. These are the rules that go with them:
   row. If two blocks touch, put them in an `.l-stack`; never give one a
   margin.
 - **A panel** (`.l-panel`) that stands on its own in the page body is
-  raised: hairline edge, a top highlight and the lift. That holds for the
+  raised: one hairline and the lift. That holds for the
   older `.card`, `.foldable`, `.panel` and `.searchpanel` too (style.css,
   "A block standing on its own"). A block inside another one flattens to
   a cell, because the outer block carries the depth. Nest a block only
@@ -1955,7 +1959,7 @@ With less room: two to a row. With an odd number, the first one takes the whole 
 - `data-narrow="figures"`: without room: two to a row, and only the figures: the lines under them go, so the work below starts higher.
 - `.l-tiles--cards`: on the row: for taller cards that hold several lines, which stay one to a row until a pair fits
 - `.l-tiles--strip`: on the row: joins the stats into one low strip, for a summary above the work
-- `.l-tiles--money`: on the row: the edge takes the theme's color, for a page about your own ISK
+- `.l-tiles--money`: on the row: a tile catches light in the color of its state (.ok, .warn, .hot), for figures that are ISK
 - `.l-tiles--fit`: on the row: as many to a row as the row itself has room for. Use it inside a panel or a side pane. --l-tile is the narrowest one may be
 - `.warn`: on a stat: the figure in the warning color (.hot for bad, .ok for good)
 - `.pos, .neg`: on a figure or its line: good news in green, bad news in red, in the reader's own colors

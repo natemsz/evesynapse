@@ -54,7 +54,7 @@
 {{if $v.Note}}<p class="notice"><small>{{$v.Note}}</small></p>{{end}}
 
 {{if $v.KPIs}}
-<div class="l-tiles rx-tiles">
+<div class="l-tiles l-tiles--money rx-tiles">
   {{range $v.KPIs}}{{if .ModalID}}<a class="l-stat rx-stat-link{{if eq .Tone "good"}} ok{{else if eq .Tone "bad"}} hot{{else if eq .Tone "warn"}} warn{{end}}" href="{{.FallbackHref}}" data-open-modal="{{.ModalID}}">
     <span class="l-stat-label">{{.Label}} <span class="rx-stat-cue">{{.ActionLabel}}</span></span>
     <span class="l-stat-value">{{.Value}}</span>

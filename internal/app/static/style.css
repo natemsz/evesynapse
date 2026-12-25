@@ -2097,7 +2097,7 @@ body.resize-active { user-select: none; -webkit-user-select: none; cursor: nwse-
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
   border-radius: var(--r-md);
-  box-shadow: var(--lift);
+  box-shadow: var(--lit), var(--lift);
 }
 /* The live feed swaps a tile part by its data-kpi name; its lines
    stay the tile's own flex items. */
@@ -4076,7 +4076,7 @@ input.charselector-input {
   border: 1px solid var(--glass-edge);
   border-radius: var(--r-sm);
   color: var(--text);
-  padding: 0.42rem 2rem 0.42rem 2rem;
+  padding: 0.2rem 2rem;
   font: inherit;
   cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffb84d' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.8' cy='10.8' r='6.2'/%3E%3Cpath d='M15.2 15.2 20.4 20.4'/%3E%3C/svg%3E");
@@ -4166,7 +4166,7 @@ html:not(.js) .asset-scope > .asset-scope-btn,
 html:not(.js) .asset-scope::after { display: none; }
 .selector-nojs-select { width: 100%; }
 .selector-nojs > summary {
-  cursor: pointer; box-sizing: border-box; min-height: var(--tap);
+  cursor: pointer; box-sizing: border-box; min-height: var(--control-h);
   padding: 0.6rem 0.6rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm);
 }
 .selector-nojs > ul { list-style: none; margin: 0.25rem 0 0; padding: 0; max-height: 16rem; overflow-y: auto; }
@@ -4175,7 +4175,7 @@ html:not(.js) .asset-scope::after { display: none; }
 .selector-nojs a.selector-nojs-only { flex: none; }
 .selector-nojs a[aria-current] { background: var(--sel-bg); border-radius: var(--r-sm); }
 /* A labelled region picker, a field among the page's filters. */
-.region-pick { display: flex; flex-direction: column; gap: 0.2rem; flex: 1 1 14rem; min-width: 0; }
+.region-pick { display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 14rem; min-width: 0; }
 .region-pick .charselector { margin: 0; max-width: none; }
 button.charselector-option { background: none; border: none; width: 100%; text-align: left; font: inherit; cursor: pointer; }
 /* A select's list (app.js, "Select lists"): the selector's dropdown

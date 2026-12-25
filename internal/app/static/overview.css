@@ -44,7 +44,7 @@
 
 /* ---- Header cards ---- */
 .ov-cards { gap: 0.9rem; align-items: stretch; }
-.ov-card { display: flex; flex-direction: column; padding: 0.85rem 0.95rem; border: 1px solid var(--box-edge); border-radius: var(--r-md); background: var(--row-alt); }
+.ov-card { display: flex; flex-direction: column; padding: 0.85rem 0.95rem; }
 .ov-chead { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; margin-bottom: 0.65rem; }
 .ov-live { color: var(--success); }
 .ov-live.dim { color: var(--muted); }
@@ -120,7 +120,7 @@
 .ov-rename { padding: 0 0.65rem 0.55rem; }
 .ov-rename summary { color: var(--muted); font-size: var(--fs-xs); cursor: pointer; }
 .ov-rename form { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.45rem; }
-.ov-rename input[type="text"] { flex: 1 1 9rem; padding: 0.35rem 0.5rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--input-bg); color: var(--text); }
+.ov-rename input[type="text"] { flex: 1 1 9rem; }
 .ov-rename button { flex: none; white-space: nowrap; padding: 0.35rem 0.7rem; }
 .ov-rename small { flex-basis: 100%; color: var(--muted); }
 .ov-clonelist { margin-top: 0.7rem; }
@@ -152,7 +152,6 @@
 .ov-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.8rem 0 0.4rem; }
 .ov-search { flex: 1 1 16rem; padding: 0.5rem 0.7rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--input-bg); color: var(--text); }
 .ov-planpick { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--muted); font-size: var(--fs-sm); }
-.ov-planpick select { padding: 0.42rem 0.5rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--input-bg); color: var(--text); }
 .ov-canstrip { margin: 0.8rem 0; padding: 0.7rem 0.85rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--row-alt); }
 .ov-cs-head { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 0.55rem; color: var(--muted); font-size: var(--fs-xs); }
 .ov-cangrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0.55rem; }
@@ -243,7 +242,7 @@
 .ov-staged-save { margin-top: 0.7rem; }
 
 /* ---- Colonies table ---- */
-.ov-colonies { margin-top: 1.1rem; padding: 0.9rem 1rem; border: 1px solid var(--box-edge); border-radius: var(--r-md); background: var(--row-alt); }
+.ov-colonies { margin-top: 1.1rem; }
 .ov-colonies h3 { margin: 0 0 0.3rem; }
 
 @media (prefers-reduced-motion: reduce) {

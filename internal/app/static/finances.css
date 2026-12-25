@@ -86,7 +86,6 @@ tbody tr.order-beaten { --row-edge: var(--danger); --row-edge-w: 3px; }
    or a courier's route. Status, parties, value and dates stay
    compact beside it. */
 .ct .l-panes { --l-insp: 23rem; }
-.ct-filter { min-height: var(--tap); }
 .ct-table td { white-space: normal; vertical-align: top; }
 .ct-table td.mt-num { white-space: nowrap; }
 .ct-table td.ct-what { width: 100%; min-width: 18rem; }

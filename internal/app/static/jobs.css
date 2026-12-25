@@ -86,7 +86,7 @@
 
   /* The job panel */
   & :is(.jb-insp, .jb-pilot, .jb-job, tr) { scroll-margin-top: calc(var(--sticky-top) + var(--space-2)); }
-  & .jb-insp { min-width: 0; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); overflow: hidden; }
+  & .jb-insp { min-width: 0; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lift); overflow: hidden; }
   & .jb-insp-bar { --l-gap: .2rem; min-height: 2.6rem; padding: 0 .4rem 0 var(--space-4); border-bottom: 1px solid var(--hairline); }
   & .jb-back { display: none; }
   & .jb-step { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: var(--r-sm); color: var(--text); font-size: var(--fs-2xl); line-height: 1; text-decoration: none; }

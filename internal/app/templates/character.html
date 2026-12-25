@@ -74,7 +74,7 @@
 
   <div class="l-tiles l-tiles--cards ov-cards l-root">
     {{if $v.IdentityKnown}}
-    <div class="ov-card">
+    <div class="l-panel ov-card">
       <div class="ov-chead"><span>Pilot</span>{{if $v.OnlineKnown}}{{if $v.Online}}<span class="ov-live">Online now</span>{{else}}<span class="ov-live dim">Offline</span>{{end}}{{end}}</div>
       <div class="ov-entity">
         <span class="ov-portrait"><img src="{{$v.PortraitURL}}" alt="" width="56" height="56">{{if $v.SecurityStatus}}<span class="ov-secchip">{{$v.SecurityStatus}}</span>{{end}}</span>
@@ -104,7 +104,7 @@
     {{end}}
 
     {{if or $v.LocationKnown $v.ShipKnown}}
-    <div class="ov-card">
+    <div class="l-panel ov-card">
       <div class="ov-chead"><span>Current location &amp; active ship</span>{{if $v.DockedAt}}<span class="ov-live">Docked</span>{{else if $v.LocationKnown}}<span class="ov-live dim">In space</span>{{end}}</div>
       <div class="ov-entity">
         {{if $v.ShipKnown}}
@@ -138,7 +138,7 @@
     {{end}}
 
     {{if or $v.FatigueKnown $v.ClonesKnown}}
-    <div class="ov-card">
+    <div class="l-panel ov-card">
       <div class="ov-chead"><span>Jump timers</span></div>
       <div class="ov-trows">
         {{if $v.FatigueKnown}}
@@ -155,7 +155,7 @@
     {{end}}
 
     {{if or $v.PIKnown $v.PINotEnabled}}
-    <div class="ov-card">
+    <div class="l-panel ov-card">
       <div class="ov-chead"><span>Planetary industry{{if $v.PIKnown}} · {{$v.PIColonies}} colon{{if eq $v.PIColonies 1}}y{{else}}ies{{end}}{{end}}</span></div>
       {{if $v.PIKnown}}
       {{if $v.PISoonestIn}}<div class="ov-pibig">Soonest expiry {{$v.PISoonestIn}}</div>{{else if $v.PISoonest}}<div class="ov-pibig">Soonest expiry {{$v.PISoonest}}</div>{{end}}
@@ -383,7 +383,7 @@
   </div>
 
   {{if $ov.Colonies}}
-  <section class="ov-colonies l-root">
+  <section class="l-panel ov-colonies l-root">
     <h3>Colonies</h3>
     <p class="ov-note">Per-colony detail from the stored colony snapshots, the same rows as <a href="/planets/?character={{$v.CharacterID}}">My Colonies</a>.</p>
     <div class="tw">

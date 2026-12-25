@@ -210,14 +210,11 @@ func TestPlanShoppingKnownNodeCoversPricedLines(t *testing.T) {
 	}
 }
 
-// TestPlanShoppingExcludesRoot: when optimized buys the finished
-// product outright (its price undercuts the build cost), the
-// product itself must not appear as a shopping line, the buy
-// verdict lives in the header, and the Avatar is not an input to
-// its own build. The bought cost still accrues to the money
-// totals; only the aggregation skips the root, on both sides of
-// the client cross-check.
-func TestPlanShoppingExcludesRoot(t *testing.T) {
+// TestPlanBuildsTheProductAtALoss: a product that costs less bought than
+// built is still planned as a build. The money, the shopping and the time
+// are the build's, the margin is the loss, and the verdict says what
+// buying it finished would save.
+func TestPlanBuildsTheProductAtALoss(t *testing.T) {
 	prices := planFixturePrices()
 	prices[1001] = esi.MarketPrice{TypeID: 1001, AveragePrice: 50}
 	res, err := buildplan.Build(planFixtureRecipes(), 1001, buildplan.Input{
@@ -231,30 +228,19 @@ func TestPlanShoppingExcludesRoot(t *testing.T) {
 	p := buildPlanPayload(res, 1001, prices, nil, unitOf, 1, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
 
 	b := p.Optimized
-	for _, line := range b.Shopping {
-		if line.TypeID == 1001 {
-			t.Errorf("optimized shopping contains the finished product: %+v", line)
-		}
+	if b.Materials != 15000 || b.Fees != 5940 || b.Landed != 20940 || len(b.Jobs) != 2 {
+		t.Errorf("optimized = %v/%v/%v over %d jobs, want 15000/5940/20940 over 2", b.Materials, b.Fees, b.Landed, len(b.Jobs))
 	}
-	if len(b.Shopping) != 0 {
-		t.Errorf("optimized shopping = %+v, want empty (root bought outright)", b.Shopping)
+	if b.Profit != 5000-20940 || !b.ProfKnown {
+		t.Errorf("optimized profit = %v known=%v, want -15940/true", b.Profit, b.ProfKnown)
 	}
-	// The money still counts the bought hull: 1 x 50.
-	if b.Materials != 5000 || b.Bought != 5000 || b.Landed != 5000 {
-		t.Errorf("optimized money = %v/%v/%v, want 5000/5000/5000", b.Materials, b.Bought, b.Landed)
+	if text, cls := planVerdictLine(p); text != "Buying it finished saves 159.40 ISK" || cls != "buy" {
+		t.Errorf("verdict = %q (%s), want what buying it saves", text, cls)
 	}
-	if b.Profit != 0 || !b.ProfKnown {
-		t.Errorf("optimized profit = %v known=%v, want 0/true (buying at market)", b.Profit, b.ProfKnown)
+	// The product's card carries every job fee beneath it.
+	if p.Root.BuildCost != p.Full.Landed {
+		t.Errorf("root card = %v, want the full build's %v", p.Root.BuildCost, p.Full.Landed)
 	}
-	// The verdict says to buy: a zero margin is not a saving, so it
-	// must not read "Building saves 0.00 ISK".
-	if !b.RootBought || p.Full.RootBought || p.BuyComp.RootBought {
-		t.Errorf("rootBought optimized/full/buycomp = %v/%v/%v, want true/false/false", b.RootBought, p.Full.RootBought, p.BuyComp.RootBought)
-	}
-	if text, cls := planVerdictLine(p); text != "Buy it on the market: building costs more" || cls != "buy" {
-		t.Errorf("verdict = %q (%s), want the plain buy line", text, cls)
-	}
-	// Full build is untouched: the mineral lines stay.
 	if len(p.Full.Shopping) != 1 || p.Full.Shopping[0].TypeID != 34 {
 		t.Errorf("full shopping = %+v, want the one Tritanium line", p.Full.Shopping)
 	}
@@ -282,6 +268,13 @@ func TestPlanTimeFactorAndSlots(t *testing.T) {
 	s, _ := planSlots("3", ids, plannerScopeData{}, nil)
 	if s != 3 {
 		t.Errorf("manual slots = %d, want 3", s)
+	}
+	// The All V stand-in has every level and no character behind it.
+	if f, _ = planTimeFactor("", ids, plannerScopeData{}, &allVPilot); f != 0.8*0.85 {
+		t.Errorf("All V factor = %v, want 0.68", f)
+	}
+	if s, _ = planSlots("", ids, plannerScopeData{}, &allVPilot); s != 11 {
+		t.Errorf("All V slots = %d, want 11", s)
 	}
 	s, _ = planSlots("", map[string]int64{}, plannerScopeData{}, nil)
 	if s != 1 {

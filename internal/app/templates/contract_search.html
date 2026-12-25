@@ -156,7 +156,7 @@
   </div>
 
   <div class="cs-rail">
-    <details class="cs-group" open>
+    <details class="l-group" open>
       <summary><h3>Regions</h3></summary>
       <div class="cs-group-body">
         <span class="fchips"><button class="fchip" type="button" data-region-quick="jita">Jita</button><button class="fchip" type="button" data-region-quick="hubs">4 Hubs</button><button class="fchip" type="button" data-region-quick="all">All</button></span>
@@ -172,7 +172,7 @@
         <input type="text" name="place" value="{{$s.Echo.place}}" placeholder="e.g. Jita IV - Moon 4, Perimeter, Amarr…"></label>
       </div>
     </details>
-    <details class="cs-group" open>
+    <details class="l-group" open>
       <summary><h3>Price / Reward</h3></summary>
       <div class="cs-group-body">
       <div class="cs-duo">
@@ -184,7 +184,7 @@
       <span class="fchips"><button class="fchip" type="button" data-buyout-cap="500000000">≤ 500m</button><button class="fchip" type="button" data-buyout-cap="2000000000">≤ 2b</button><button class="fchip" type="button" data-buyout-cap="5000000000">≤ 5b</button></span>
       </div>
     </details>
-    <details class="cs-group" open>
+    <details class="l-group" open>
       <summary><h3>Issued, Expiring &amp; Filters</h3></summary>
       <div class="cs-group-body">
       <div class="cs-duo">
@@ -208,7 +208,7 @@
       <input type="hidden" name="sort" value="{{$s.Filters.Sort}}">
       </div>
     </details>
-    <details class="cs-group"{{if or $s.Echo.q_title $s.Echo.q_issuer $s.Echo.for_corp}} open{{end}}>
+    <details class="l-group"{{if or $s.Echo.q_title $s.Echo.q_issuer $s.Echo.for_corp}} open{{end}}>
       <summary><h3>Title &amp; Issuer</h3></summary>
       <div class="cs-group-body">
       <label class="cs-field">Contract title contains

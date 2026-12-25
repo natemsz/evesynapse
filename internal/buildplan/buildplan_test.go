@@ -293,6 +293,7 @@ func TestPlanOwnedBlueprintAutofillAndOverridePrecedence(t *testing.T) {
 		Runs:       1,
 		Owned:      map[int64]OwnedBlueprint{2002: {ME: 8, TE: 12}},
 		MEOverride: map[int64]int{2002: 3},
+		Assumed:    OwnedBlueprint{ME: 10, TE: 20},
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
@@ -300,6 +301,10 @@ func TestPlanOwnedBlueprintAutofillAndOverridePrecedence(t *testing.T) {
 	comp = findPlanNode(res.Root, 1002)
 	if comp.ME != 3 || comp.TE != 12 || comp.MESource != "override" {
 		t.Errorf("override: ME/TE/source %d/%d/%q, want 3/12/override", comp.ME, comp.TE, comp.MESource)
+	}
+	// The root has no copy on file: it takes the plan's assumption.
+	if r := res.Root; r.ME != 10 || r.TE != 20 || r.MESource != "assumed" {
+		t.Errorf("no copy: ME/TE/source %d/%d/%q, want 10/20/assumed", r.ME, r.TE, r.MESource)
 	}
 }
 
@@ -586,6 +591,20 @@ func TestPlanJobFeesUnknown(t *testing.T) {
 	}
 	if res.Root.JobKnown || res.Root.JobCost != 0 {
 		t.Errorf("root fee: got %v (known %v), want 0/false", res.Root.JobCost, res.Root.JobKnown)
+	}
+	// One input without an adjusted price adds nothing to the base;
+	// the rest is still charged: 10 mineral at 12, 9%.
+	res, err = Build(fixtureRecipes(), 1001, Input{
+		Runs:      1,
+		Prices:    map[int64]esi.MarketPrice{34: {TypeID: 34, AveragePrice: 10}},
+		Adjusted:  map[int64]float64{34: 12},
+		CostIndex: 0.05,
+	})
+	if err != nil {
+		t.Fatalf("buildPlan: %v", err)
+	}
+	if !res.Root.JobKnown || !near(res.Root.JobCost, 10*12*0.09) {
+		t.Errorf("root fee without one adjusted price: got %v (known %v), want 10.8/true", res.Root.JobCost, res.Root.JobKnown)
 	}
 	// No index at all: unknown too, even with adjusted prices.
 	res, err = Build(fixtureRecipes(), 1001, Input{

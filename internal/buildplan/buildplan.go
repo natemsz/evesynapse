@@ -94,15 +94,20 @@ type OwnedBlueprint struct {
 // user's characters; Build copies it before allocating (the
 // caller's map is never mutated).
 type Input struct {
-	Runs       int64
-	MEOverride map[int64]int // blueprint type ID → ME 0-10
+	Runs int64
+	// MEOverride and TEOverride are figures set by hand, by blueprint
+	// type ID; Owned the copies on file; Assumed what a blueprint with
+	// neither is taken to have.
+	MEOverride map[int64]int
+	TEOverride map[int64]int
 	Owned      map[int64]OwnedBlueprint
+	Assumed    OwnedBlueprint
 	Stock      map[int64]int64
 	Prices     map[int64]esi.MarketPrice // market-guide cache; nil = no prices at all
 	// CostIndex is the build system's manufacturing index
 	// (0 = unknown: job fees stay unknown, never zero-filled).
 	// Adjusted prices the job-fee base per type; a type without
-	// one leaves its node's fee unknown.
+	// one adds nothing to it.
 	CostIndex float64
 	Adjusted  map[int64]float64
 	// Facility factors are the build structure's bonuses
@@ -177,8 +182,8 @@ type Node struct {
 	// JobCost is the installation fee for this node's runs:
 	// ME-discounted direct materials at adjusted price times
 	// the system index. JobKnown is false when the index is
-	// unknown or any direct material lacks an adjusted price,
-	// then JobCost is incomplete, never a real zero.
+	// unknown or no direct material has an adjusted price, then
+	// JobCost is missing, never a real zero.
 	// ResearchSaving is what researching this node's blueprint
 	// to ME10 would save on its direct materials at current
 	// prices; ResearchKnown is false when any direct material
@@ -335,8 +340,10 @@ func Build(src Source, rootProductTypeID int64, in Input) (*Result, error) {
 	runs := max(in.Runs, 1)
 	b := &builder{
 		src:       src,
-		overrides: in.MEOverride,
+		meSet:     in.MEOverride,
+		teSet:     in.TEOverride,
 		owned:     in.Owned,
+		assumed:   in.Assumed,
 		stock:     make(map[int64]int64, len(in.Stock)),
 		prices:    in.Prices,
 		costIndex: in.CostIndex,
@@ -431,8 +438,10 @@ func QuantityPerRun(bp *Blueprint) int64 {
 // builder carries one expansion's mutable state.
 type builder struct {
 	src       Source
-	overrides map[int64]int
+	meSet     map[int64]int
+	teSet     map[int64]int
 	owned     map[int64]OwnedBlueprint
+	assumed   OwnedBlueprint
 	stock     map[int64]int64 // remaining on-hand per type
 	prices    map[int64]esi.MarketPrice
 	costIndex float64
@@ -450,32 +459,22 @@ type builder struct {
 	tooLarge    bool
 }
 
-// resolveME picks a node's ME/TE: an explicit override wins on ME,
-// an owned copy supplies both otherwise, and the fallback is an
-// unresearched blueprint (ME 0 / TE 0, "assumed"). An override over
-// an owned copy keeps the copy's TE, it is the same physical
-// blueprint, only hand-tuned.
+// resolveME picks a node's ME and TE: a figure set by hand wins, each on
+// its own; the owned copy supplies the rest; a blueprint with no copy on
+// file takes the plan's assumption.
 func (b *builder) resolveME(bp *Blueprint) (me, te int, source string) {
+	from := b.assumed
 	source = "assumed"
 	if ob, ok := b.owned[bp.BlueprintTypeID]; ok {
-		me, te, source = ob.ME, ob.TE, "owned"
+		from, source = ob, "owned"
 	}
-	if ov, ok := b.overrides[bp.BlueprintTypeID]; ok {
-		me, source = ov, "override"
+	if v, ok := b.meSet[bp.BlueprintTypeID]; ok {
+		from.ME, source = v, "override"
 	}
-	if me < 0 {
-		me = 0
+	if v, ok := b.teSet[bp.BlueprintTypeID]; ok {
+		from.TE, source = v, "override"
 	}
-	if me > 10 {
-		me = 10
-	}
-	if te < 0 {
-		te = 0
-	}
-	if te > 20 {
-		te = 20
-	}
-	return me, te, source
+	return min(max(from.ME, 0), 10), min(max(from.TE, 0), 20), source
 }
 
 // expand plans one node: typeID is needed in requiredQty units.
@@ -602,25 +601,22 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 	// no facility bonus) at adjusted price, never the reduced
 	// quantities the job consumes (see JobFee). The saving
 	// reprices the consumed materials at ME10 through each
-	// child's effective unit cost. Either stays unknown while any
-	// input it needs is unknown. Children align with mats unless
-	// the node cap cut the loop short.
+	// child's effective unit cost, and stays unknown while any of
+	// those is. An input with no adjusted price adds nothing to the
+	// fee. Children align with mats unless the node cap cut the
+	// loop short.
 	costIndex := b.costIndex
 	if bp.Reaction {
 		costIndex = b.reaction.CostIndex
 	}
-	node.JobKnown, node.ResearchKnown = costIndex > 0, true
+	node.ResearchKnown = true
 	var eiv float64
 	for i, child := range node.Children {
 		if i >= len(mats) {
 			break
 		}
 		qty := need(mats[i].Quantity, node.ME)
-		if adj, ok := b.adjusted[mats[i].TypeID]; ok {
-			eiv += float64(mats[i].Quantity) * float64(node.Runs) * adj
-		} else {
-			node.JobKnown = false
-		}
+		eiv += float64(mats[i].Quantity) * float64(node.Runs) * b.adjusted[mats[i].TypeID]
 		if bp.Reaction {
 			continue // a formula cannot be researched: no saving
 		}
@@ -640,6 +636,7 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 			node.ResearchSaving += float64(spare) * unit
 		}
 	}
+	node.JobKnown = costIndex > 0 && eiv > 0
 	if node.JobKnown {
 		if bp.Reaction {
 			node.JobCost = JobFee(eiv, costIndex, 1, b.reaction.Tax, false)

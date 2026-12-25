@@ -1,10 +1,12 @@
 package buildplanner
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"html/template"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -95,8 +97,8 @@ type planView struct {
 	MaxRunNote      string // blueprint max production limit, "" when unknown
 	Skills          []string
 	Rows            []planRowView
-	MEInputs        []planMEInput
-	MESummary       string        // one-line rollup of MEInputs; "" when none
+	Blueprints      []planBlueprintGroup
+	NoCopy          int           // blueprints the plan uses with no copy on file
 	Shopping        []planRowView // reuses the row shape; only name/qty/price cells fill
 	ShoppingTotal   string        // "" when some lines are unpriced
 	TotalTime       string
@@ -105,12 +107,15 @@ type planView struct {
 	MarginNote      string
 	PricesNote      string
 
+	// The number boxes hold only what the reader set, "" where the
+	// plan picks the figure itself and shows it as the placeholder.
+	SetME, SetTE, SetSlots, SetRxSlots, SetTime string
+
 	// "Judge as" scoping (character or tag), empty/nil when the
 	// plan is judged generally: a skill check against the
 	// scope's trained skills and a worth-making verdict priced
 	// from the same stored sources as the rest of the page.
 	JudgeOptions []judgeOption
-	JudgeLabel   string // current scope's display name; "Everyone together" when general
 	SkillsJudge  *skillsJudge
 	Verdict      *planVerdict
 }
@@ -177,45 +182,85 @@ type planRowView struct {
 	SkillsLine string
 }
 
-// planMEInput is one blueprint's ME override field in the plan form.
-type planMEInput struct {
-	FieldName string // me_<blueprint type id>
-	Label     string // product built from this blueprint
-	Value     int
-	Source    string // engine MESource: "override" | "owned" | "assumed"
+// planBlueprint is one blueprint's row in the ME/TE settings: the
+// figures the plan uses, and the reader's own where one is set.
+type planBlueprint struct {
+	ID           int64 // blueprint type ID, behind the me_ and te_ fields
+	Product      string
+	ME, TE       int
+	SetME, SetTE string
 }
 
-// planMESummary compresses the ME wall into one line: the
-// all-default case names the count, otherwise every non-default
-// blueprint is listed and the rest collapse into one tail.
-func planMESummary(inputs []planMEInput) string {
-	if len(inputs) == 0 {
-		return ""
+// planBlueprintGroup is the blueprints of one kind of product. The
+// first group is the planned product's own blueprint and has no name.
+type planBlueprintGroup struct {
+	Name string
+	Rows []planBlueprint
+	Open bool
+}
+
+// planBlueprintsOpen is the most blueprints the ME/TE settings list with
+// every group open. Past it a group opens when it holds a set figure.
+const planBlueprintsOpen = 12
+
+// planBlueprintGroups lists each blueprint the tree builds from once,
+// grouped by what it makes, and counts those with no copy on file.
+// Reaction formulas cannot be researched, so they are left out.
+func planBlueprintGroups(root *buildplan.Node, groups map[int64]string, meSet, teSet map[int64]int, nameOf func(int64) string) (out []planBlueprintGroup, noCopy int) {
+	seen := map[int64]bool{}
+	at := map[string]int{}
+	buildplan.Walk(root, func(n *buildplan.Node) {
+		if n.Blueprint == nil || n.Blueprint.Reaction || seen[n.Blueprint.BlueprintTypeID] {
+			return
+		}
+		id := n.Blueprint.BlueprintTypeID
+		seen[id] = true
+		if n.MESource == "assumed" {
+			noCopy++
+		}
+		row := planBlueprint{ID: id, Product: nameOf(n.TypeID), ME: n.ME, TE: n.TE}
+		if v, ok := meSet[id]; ok {
+			row.SetME = strconv.Itoa(v)
+		}
+		if v, ok := teSet[id]; ok {
+			row.SetTE = strconv.Itoa(v)
+		}
+		name := ""
+		if n != root {
+			name = cmp.Or(groups[n.TypeID], "Other")
+		}
+		i, ok := at[name]
+		if !ok {
+			i = len(out)
+			at[name] = i
+			out = append(out, planBlueprintGroup{Name: name})
+		}
+		out[i].Rows = append(out[i].Rows, row)
+		out[i].Open = out[i].Open || row.SetME != "" || row.SetTE != ""
+	})
+	for i := range out {
+		out[i].Open = out[i].Open || len(seen) <= planBlueprintsOpen
+		slices.SortFunc(out[i].Rows, func(a, b planBlueprint) int { return cmp.Compare(a.Product, b.Product) })
 	}
-	var parts []string
-	rest := 0
-	restAssumed := true
-	for _, in := range inputs {
-		if in.Value != 0 {
-			parts = append(parts, in.Label+" at ME"+strconv.Itoa(in.Value)+" ("+in.Source+")")
+	slices.SortFunc(out, func(a, b planBlueprintGroup) int { return cmp.Compare(a.Name, b.Name) })
+	return out, noCopy
+}
+
+// planEfficiencies reads the figures set for single blueprints: me_ or
+// te_ and the blueprint type ID. An empty box sets nothing.
+func planEfficiencies(q url.Values, prefix string, most float64) map[int64]int {
+	out := map[int64]int{}
+	for key := range q {
+		raw, ok := strings.CutPrefix(key, prefix)
+		if !ok {
 			continue
 		}
-		rest++
-		if in.Source != "assumed" {
-			restAssumed = false
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if v, set := planNumber(q.Get(key), 0, most); set && err == nil {
+			out[id] = int(v)
 		}
 	}
-	if rest > 0 {
-		tail := strconv.Itoa(rest) + " at ME0"
-		if rest == len(inputs) {
-			tail = strconv.Itoa(rest) + " component" + humanize.PluralSuffix(rest) + " at ME0"
-		}
-		if restAssumed {
-			tail += " (assumed)"
-		}
-		parts = append(parts, tail)
-	}
-	return strings.Join(parts, ", ")
+	return out
 }
 
 // plannerMaxRunsInput clamps the runs form field; the node cap in
@@ -400,25 +445,12 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	}
 	structPick := app.planSavedStructure(ctx, q, allCharIDs)
 	runs := int64(1)
-	if raw := q.Get("runs"); raw != "" {
-		if n, err := strconv.ParseInt(raw, 10, 64); err == nil && n >= 1 {
-			runs = n
-		}
+	if n, ok := planNumber(q.Get("runs"), 1, plannerMaxRunsInput); ok {
+		runs = int64(n)
 	}
-	if runs > plannerMaxRunsInput {
-		runs = plannerMaxRunsInput
-	}
-	overrides := map[int64]int{}
-	for key, vals := range q {
-		if !strings.HasPrefix(key, "me_") || len(vals) == 0 {
-			continue
-		}
-		bpID, err1 := strconv.ParseInt(strings.TrimPrefix(key, "me_"), 10, 64)
-		me, err2 := strconv.Atoi(vals[0])
-		if err1 == nil && err2 == nil && bpID > 0 && me >= 0 && me <= 10 {
-			overrides[bpID] = me
-		}
-	}
+	meSet, teSet := planEfficiencies(q, "me_", 10), planEfficiencies(q, "te_", 20)
+	assumedME, _ := planNumber(q.Get("me"), 0, 10)
+	assumedTE, _ := planNumber(q.Get("te"), 0, 20)
 
 	src := &sdePlannerSource{app: app, ctx: ctx, memo: make(map[int64]*buildplan.Blueprint), none: make(map[int64]bool), reactions: q.Get("react") == "1"}
 	// Warm the blueprint closure up front: expansion walks the
@@ -466,22 +498,22 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	}
 	facMat, facTime, facCost, facNote, facStructure, facRig := app.planFacility(ctx, q.Get("structure"), meRig, teRig, systemID)
 	facTax, alphaClone, feeTerms := planJobTaxes(q, facStructure)
+	owner := planOwner(inputChars, app.deps.SessionCharacterID(ctx))
+	if scope.Kind == judgeAllV {
+		owner = &allVPilot
+	}
 	rxLevel, rxKnown := 5, false
-	if owner := planOwner(inputChars, app.deps.SessionCharacterID(ctx)); owner != nil {
-		if trained, ok := scoped.Skills[owner.CharacterID]; ok {
-			rxLevel, rxKnown = trained[reactionplan.ReactionsSkill], true
-		}
+	if owner != nil && scoped.hasSkills(owner) {
+		rxLevel, rxKnown = scoped.level(owner, reactionplan.ReactionsSkill), true
 	}
-	charIDs := make([]int64, 0, len(inputChars))
-	for _, c := range inputChars {
-		charIDs = append(charIDs, c.CharacterID)
-	}
-	rxView, rxFac := app.planReactions(ctx, q, charIDs, rxLevel, rxKnown)
+	rxView, rxFac := app.planReactions(ctx, q, allCharIDs, rxLevel, rxKnown)
 
 	res, err := buildplan.Build(src, productID, buildplan.Input{
 		Runs:               runs,
-		MEOverride:         overrides,
+		MEOverride:         meSet,
+		TEOverride:         teSet,
 		Owned:              owned,
+		Assumed:            buildplan.OwnedBlueprint{ME: int(assumedME), TE: int(assumedTE)},
 		Stock:              stock,
 		Prices:             prices,
 		CostIndex:          costIndex,
@@ -553,10 +585,6 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 		view.StockNote = "Requirements are net of everything your linked characters currently hold."
 	}
 	view.JudgeOptions = judgeOptions
-	view.JudgeLabel = "Everyone together"
-	if scope.active() {
-		view.JudgeLabel = scope.Label
-	}
 	if scope.active() {
 		view.SkillsJudge = judgeSkills(scope, scoped, requiredSkillLevels(root), nameOf)
 		view.Verdict = planVerdictFor(res, prices, productID)
@@ -565,12 +593,13 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	// The header figures come from this payload, so the page
 	// carries it too (planner.html, #plan-data): plan.js reads it
 	// there and never asks for the plan a second time.
+	groups := app.planTypeGroups(ctx, slices.Collect(maps.Keys(names)))
 	payload, meta := app.buildPlanPayloadView(ctx, planPayloadArgs{
 		Query: q, Result: res, Prices: prices,
 		Market: market, MarketName: marketName, PricesNote: pricesNote,
-		Stock: stock, Scoped: scoped, Chars: inputChars, ProductID: productID,
+		Stock: stock, Scoped: scoped, Chars: inputChars, Owner: owner, ProductID: productID,
 		SystemID: systemID, SystemName: systemName, Index: costIndex, IndexKnown: indexKnown,
-		NameOf: nameOf,
+		NameOf: nameOf, Groups: groups,
 	})
 	view.Payload = payload
 	view.Meta = meta
@@ -614,22 +643,17 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	}
 	view.HdrLanded, view.HdrLandedSub, view.HdrValue, view.HdrMargin, view.HdrMarginSub, view.HdrElapsed, view.HdrElapsedSub = planHeaderLines(meta)
 
-	// Flatten the tree; collect the ME inputs once per blueprint.
-	seenME := make(map[int64]bool)
-	buildplan.Walk(root, func(n *buildplan.Node) {
-		view.Rows = append(view.Rows, planRow(n, nameOf))
-		if n.Blueprint != nil && !seenME[n.Blueprint.BlueprintTypeID] {
-			seenME[n.Blueprint.BlueprintTypeID] = true
-			view.MEInputs = append(view.MEInputs, planMEInput{
-				FieldName: fmt.Sprintf("me_%d", n.Blueprint.BlueprintTypeID),
-				Label:     nameOf(n.TypeID),
-				Value:     n.ME,
-				Source:    n.MESource,
-			})
+	buildplan.Walk(root, func(n *buildplan.Node) { view.Rows = append(view.Rows, planRow(n, nameOf)) })
+	view.Blueprints, view.NoCopy = planBlueprintGroups(root, groups, meSet, teSet, nameOf)
+	set := func(name string, inUse float64) string {
+		if _, ok := planNumber(q.Get(name), 0, 1); !ok {
+			return ""
 		}
-	})
-	sort.Slice(view.MEInputs, func(i, j int) bool { return view.MEInputs[i].Label < view.MEInputs[j].Label })
-	view.MESummary = planMESummary(view.MEInputs)
+		return strconv.FormatFloat(inUse, 'f', -1, 64)
+	}
+	view.SetME, view.SetTE = set("me", assumedME), set("te", assumedTE)
+	view.SetSlots, view.SetRxSlots = set("slots", float64(meta.Slots)), set("rslots", float64(meta.RxSlots))
+	view.SetTime = set("timef", meta.TimeFactor)
 
 	// The shopping list (CSV) is the full build's, each line priced by
 	// walking the sell orders for its quantity (planFinishPreset), so it
@@ -715,7 +739,7 @@ func planRow(n *buildplan.Node, nameOf func(int64) string) planRowView {
 		case "override":
 			row.ME = fmt.Sprintf("ME %d%% · TE %d%% (your override)", n.ME, n.TE)
 		default:
-			row.ME = fmt.Sprintf("ME %d%% (assumed unresearched)", n.ME)
+			row.ME = fmt.Sprintf("ME %d%% · TE %d%% (no copy on file)", n.ME, n.TE)
 		}
 		row.Time = humanize.Duration(time.Duration(n.TimeSeconds) * time.Second)
 		if len(n.Blueprint.Skills) > 0 {
@@ -999,6 +1023,23 @@ type plannerScopeData struct {
 	Skills       map[int64]map[int64]int
 }
 
+// allVPilot stands in for a pilot with every skill at V. It is no
+// character on file and owns nothing.
+var allVPilot = db.Character{Name: "All V pilot"}
+
+// hasSkills reports whether a pilot's skills are on file.
+func (d plannerScopeData) hasSkills(ch *db.Character) bool {
+	return ch == &allVPilot || d.Skills[ch.CharacterID] != nil
+}
+
+// level is one pilot's trained level in a skill.
+func (d plannerScopeData) level(ch *db.Character, skillID int64) int {
+	if ch == &allVPilot {
+		return 5
+	}
+	return d.Skills[ch.CharacterID][skillID]
+}
+
 // plannerInputsForChars aggregates owned blueprints (best copy
 // per blueprint type), total stockpile, and trained skills over
 // exactly the given characters, the whole account for the
@@ -1105,7 +1146,7 @@ func resolveJudgeScope(raw string, chars []db.Character) (judgeScope, []judgeOpt
 	selected := ""
 	switch {
 	case raw == judgeAllV:
-		scope = judgeScope{Kind: judgeAllV, Label: "All V pilot"}
+		scope = judgeScope{Kind: judgeAllV, Label: allVPilot.Name}
 		selected = raw
 	case strings.HasPrefix(raw, "char:"):
 		if id, err := strconv.ParseInt(strings.TrimPrefix(raw, "char:"), 10, 64); err == nil && id > 0 {
@@ -1130,7 +1171,7 @@ func resolveJudgeScope(raw string, chars []db.Character) (judgeScope, []judgeOpt
 		}
 	}
 
-	options := []judgeOption{{Value: "", Label: "Everyone together"}, {Value: judgeAllV, Label: "All V pilot", Selected: selected == judgeAllV}}
+	options := []judgeOption{{Value: "", Label: "Everyone together", Selected: selected == ""}, {Value: judgeAllV, Label: allVPilot.Name, Selected: selected == judgeAllV}}
 	for _, ch := range chars {
 		value := "char:" + strconv.FormatInt(ch.CharacterID, 10)
 		options = append(options, judgeOption{Value: value, Label: ch.Name, Selected: value == selected})

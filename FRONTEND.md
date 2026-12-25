@@ -1492,6 +1492,8 @@ it. Find the job here and use its part as it is.
 | A search with a few fields | `.l-panel.l-filterbar` over the results' own `.l-panel` | the question and the answer are two blocks |
 | A field with a name | the name over the control: a `<label>` with a `<small>` in a filter bar, `.field` with a `.field-label` in a form; a `<summary>` that stands among selects wears `.as-select` | every control has one height (`--control-h`), so a row of them lines up |
 | A pane of filters | no scroll until the reader opens something: short fields two to a row, and the closed control says what is chosen | the button that sends it stays in sight |
+| Rows that fold under a heading, in a pane of filters or a pop-up | `.l-group`, a `<details>` with a `<small>` count in its `<summary>` | a long list opens as its few headings, and works without a script |
+| A number the page can work out by itself | an empty box with the figure in use as its placeholder; only what the reader typed is its value. The server holds it to its limits and shows the one it used | a figure nobody typed never sticks to the next pilot or structure |
 | Narrowing one table | a box or a switch in that table's panel head | it changes that table and nothing else |
 | One of a few: a view, with one always on, or a set of filters, with none open at first | `.l-seg` | a joined box says "pick one" |
 | Filters that can be off | `.fchip`; the ones in force from the `filter-chips` partial | loose chips say "any of these" |
@@ -2097,6 +2099,12 @@ With less room: each row's name goes over its chips. On a phone the rows are in 
 - `{{template "filter-selects" .}}`: draws the same list as pick lists, for values that need no count
 - `Any`: on a row: the choice that takes the filter off. Without it each choice is its own yes or no
 - `Fold(12)`: on a row: values past the first 12 go behind a more button
+
+**Folding group** (`/dev/kit/group`). Rows that fold under a heading, in a pane of filters or a pop-up, so a long list opens as its few headings. It is a details element, so it works without JavaScript.
+With less room: it keeps its shape; its rows wrap as they would on their own.
+
+- `open`: on the group: it starts open, as it does when a row inside is set
+- `small`: in the summary: how many rows it holds
 
 **Chips** (`/dev/kit/chips`). A row of small links, such as the filters in force or the ways to sort.
 

@@ -139,12 +139,7 @@ func TestPlanCarrierValueIsStoredEstSell(t *testing.T) {
 	}
 	// Building wins at these figures: the component builds for
 	// 325 (50 mineral at the 6.5 typical) against a 900 buy, and
-	// the hull's materials total 1,300 ISK against a 43B buy, so
-	// the optimized preset builds the root instead of buying it
-	// at the fossil -- or at any price on file.
-	if p.Optimized.RootBought {
-		t.Error("optimized preset bought the root, want it built")
-	}
+	// the hull's materials total 1,300 ISK against a 43B buy.
 	if p.Optimized.Materials != 130_000 {
 		t.Errorf("optimized materials = %d, want 130000 (200 mineral at the 6.5 typical, in cents)", p.Optimized.Materials)
 	}

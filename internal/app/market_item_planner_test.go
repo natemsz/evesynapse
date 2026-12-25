@@ -232,11 +232,8 @@ func TestPlannerJudgeCharacterBuildable(t *testing.T) {
 		t.Fatalf("judge char page: status %d", code)
 	}
 	mustContain(t, path, body,
-		`name="judge"`,
-		fmt.Sprintf(`value="char:%d"`, fixtureCharA),
-		`aria-current="true"`,
-		`id="judge-q"`,
-		`value="Fixture Ceo"`,
+		`<select name="judge"`,
+		fmt.Sprintf(`<option value="char:%d" selected>Fixture Ceo</option>`, fixtureCharA),
 		`plan-skillglyph ok`,
 		`aria-label="Can Fixture Ceo build this? All skills covered."`,
 		`class="cmap-tip"`,
@@ -293,8 +290,7 @@ func TestPlannerJudgeTagBestOfAndCombinedStock(t *testing.T) {
 	path := "/planner/?product=1001&runs=1&judge=tag:indy"
 	_, body := getPage(t, app, cookie, path)
 	mustContain(t, path, body,
-		`value="tag:indy"`,
-		`aria-current="true"`,
+		`<option value="tag:indy" selected>`,
 		`plan-skillglyph ok`,
 		`aria-label="Can your &#34;indy&#34; characters build this? All skills covered."`,
 		`class="cmap-tip"`,
@@ -338,11 +334,11 @@ func TestPlannerJudgePricesIncomplete(t *testing.T) {
 	}
 }
 
-// TestPlannerMESummaryCollapsed: the ME wall ships inside a
-// hidden centered modal behind a static button plus a summary
-// line, with the set-all action and the tree tab's global
-// expand/collapse controls beside it.
-func TestPlannerMESummaryCollapsed(t *testing.T) {
+// TestPlannerBlueprintSettings: the ME/TE dialog holds one row per
+// blueprint. A box is empty and shows the figure in use until the reader
+// sets one, so a recalculation for another pilot never carries this
+// pilot's blueprints over.
+func TestPlannerBlueprintSettings(t *testing.T) {
 	app, q, cookie := plannerScopeApp(t)
 	seedTritanium(t, q, fixtureCharA, 15)
 	seedSnapshot(t, q, fixtureCharA, esi.SnapBlueprints, esi.Blueprints{
@@ -350,30 +346,21 @@ func TestPlannerMESummaryCollapsed(t *testing.T) {
 	})
 	seedPlannerPrices(t, app)
 
-	_, body := getPage(t, app, cookie, "/planner/?product=1001&runs=1")
-	mustContain(t, "/planner/ (me summary)", body,
-		`id="plan-form"`,
-		`id="plan-wrap"`,
-		`id="me-toggle"`,
-		`aria-haspopup="dialog"`,
-		`>Blueprint ME</button>`,
-		`Fixture Component at ME8 (owned), 1 at ME0 (assumed)`,
+	_, body := getPage(t, app, cookie, "/planner/?product=1001&runs=1&me=5&te_2002=40")
+	mustContain(t, "/planner/ (blueprint settings)", body,
+		`>Blueprint ME/TE</button>`,
 		`id="me-modal" hidden`,
-		`id="me-fields"`,
-		`class="me-summary"`,
-		`class="me-grid"`,
-		`class="me-cell"`,
-		`class="me-name"`,
-		`id="me-setall"`,
-		`id="me-apply"`,
-		// The ME inputs name the plan form as their owner, like
-		// the settings dialog's controls: association by attribute
-		// survives the dialog being lifted out of the form.
-		`name="me_2002" form="plan-form"`,
-		`data-me-src="owned"`,
+		// Every control names the plan form as its owner: the shell
+		// lifts dialogs out of the form.
+		`name="me" form="plan-form" value="5"`,
+		`name="te" form="plan-form" value="" placeholder="0"`,
+		// The copy on file, and a figure held to the game's limit.
+		`name="me_2002" form="plan-form" value="" placeholder="8"`,
+		`name="te_2002" form="plan-form" value="20" placeholder="20"`,
+		// No copy: the plan's assumption.
+		`name="me_2001" form="plan-form" value="" placeholder="5"`,
 		`data-plan-expand-all`,
 		`data-plan-collapse-all`,
-		"Fixture Component", // labels still render inside the collapsed block
 	)
 }
 
@@ -408,7 +395,7 @@ func TestPlannerSettingsModal(t *testing.T) {
 		// and the explicit association is what keeps the control a
 		// working part of the form wherever the dialog sits.
 		`name="runs" form="plan-form"`,
-		`name="judge" form="plan-form"`,
+		`<select name="judge" form="plan-form" data-autosubmit>`,
 		`name="market" form="plan-form"`,
 		`id="system-q" name="system" form="plan-form"`,
 		`<select name="structure" form="plan-form">`,
@@ -601,10 +588,7 @@ func TestPlannerDefaultScopeIsActiveCharacter(t *testing.T) {
 		"25.00 ISK",                // 20 needed, 15 on hand: 5 to buy at 5 ISK
 		"materials (fees unknown)", // no cost-index row: fees stay unknown
 		"Landed cost",
-		`id="judge-q"`,
-		`value="Fixture Ceo"`, // the picker shows the acting character
-		fmt.Sprintf(`value="char:%d"`, fixtureCharA),
-		`aria-current="true"`,
+		fmt.Sprintf(`<option value="char:%d" selected>Fixture Ceo</option>`, fixtureCharA), // the picker shows the acting character
 		"Can Fixture Ceo build this?",
 		"<h3>Profit Analysis</h3>",
 	)
@@ -629,7 +613,7 @@ func TestPlannerExplicitGeneralScope(t *testing.T) {
 	mustContain(t, "/planner/ (general)", body,
 		"Fixture Component",
 		"25.00 ISK",
-		`value="Everyone together"`,
+		`<option value="" selected>Everyone together</option>`,
 		// The plan spans both characters and says whose jobs these
 		// are: the acting character.
 		"Jobs timed and slotted as Fixture Ceo; stock and blueprints pooled from 2 characters",

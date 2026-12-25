@@ -347,7 +347,7 @@
   // ones not in use start folded, so the results stay on the screen.
   var rail = form.querySelector(".cs-rail");
   if (rail && rail.offsetWidth > 480) {
-    rail.querySelectorAll("details.cs-group[open]").forEach(function (group) {
+    rail.querySelectorAll("details.l-group[open]").forEach(function (group) {
       var used = Array.prototype.some.call(group.querySelectorAll("input[name], select[name]"), function (el) {
         if (el.type === "hidden") return false;
         if (el.type === "checkbox") return el.checked;

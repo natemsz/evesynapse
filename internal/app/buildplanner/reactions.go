@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/url"
 	"strconv"
-	"strings"
 
 	"evesynapse/internal/app/chainmap"
 	"evesynapse/internal/app/industryfac"
@@ -70,17 +69,16 @@ func (app *planner) planReactions(ctx context.Context, q url.Values, characterID
 // setting, else the acting pilot's 1 + Mass Reactions + Advanced Mass
 // Reactions, else one.
 func planReactionSlots(raw string, data plannerScopeData, owner *db.Character) (int, string) {
-	if n, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && n >= 1 && n <= reactionplan.MaxSlotsPerCharacter {
-		return n, "Manual reaction slot count."
+	if n, ok := planNumber(raw, 1, reactionplan.MaxSlotsPerCharacter); ok {
+		return int(n), "Manual reaction slot count."
 	}
 	if owner == nil {
 		return 1, "One reaction slot: no Mass Reactions on file."
 	}
-	trained, ok := data.Skills[owner.CharacterID]
-	if !ok {
+	if !data.hasSkills(owner) {
 		return 1, "One reaction slot: no skills on file for " + owner.Name + "."
 	}
-	n := reactionplan.Slots(trained[reactionplan.MassReactionsSkill], trained[reactionplan.AdvancedMassReactionSkill])
+	n := reactionplan.Slots(data.level(owner, reactionplan.MassReactionsSkill), data.level(owner, reactionplan.AdvancedMassReactionSkill))
 	return n, owner.Name + "'s reaction slots (Mass Reactions)."
 }
 
@@ -142,10 +140,13 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 			}
 		}
 		cost := n.Buy
-		if dec == "build" {
-			cost = n.BuildCost
-		} else if dec == "have" {
+		switch {
+		case dec == "have":
 			cost = 0
+		case isRoot && dec == "build":
+			cost = meta.Optimized.Landed
+		case dec == "build":
+			cost = n.BuildBest
 		}
 		byDepth[depth] = append(byDepth[depth], entry{node: n, dec: dec, cost: cost})
 		if depth > maxDepth {

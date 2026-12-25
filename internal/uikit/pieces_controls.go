@@ -51,6 +51,18 @@ var controlPieces = []Piece{
 		},
 	},
 	{
+		ID: "group", Name: "Folding group", Group: Controls,
+		Says: "Rows that fold under a heading, in a pane of filters or a pop-up, so a long list opens as its few headings. It is a details element, so it works without JavaScript.",
+		Owns: []string{"l-group"},
+		Narrow: []Form{
+			{"", "It keeps its shape; its rows wrap as they would on their own."},
+		},
+		Marks: []Mark{
+			{"open", "on the group: it starts open, as it does when a row inside is set"},
+			{"small", "in the summary: how many rows it holds"},
+		},
+	},
+	{
 		ID: "chips", Name: "Chips", Group: Controls,
 		Says: "A row of small links, such as the filters in force or the ways to sort.",
 		Owns: []string{"l-chips"},

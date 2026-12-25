@@ -246,24 +246,16 @@ test("PI leaf cards carry the origin line and the PI planner link", async functi
   assert.ok(map.indexOf("/industry/pi/?product=") !== -1, "origin line links to the PI planner by its product parameter");
 });
 
-test("a plan that buys the product says so, with no saving line", async function () {
+test("a product that costs more to build says what buying it finished saves", async function () {
   const payload = capitalPayload();
-  // Optimized buys the hull outright: its cost is the market
-  // price, a margin of exactly zero.
-  payload.root.delta = -500;
-  payload.optimized = Object.assign({}, payload.optimized, {
-    rootBought: true, materials: 200000, fees: 0, landed: 200000,
-    bought: 200000, built: 0, buyValue: 200000, profit: 0, marginPct: 0,
-    elapsed: 0, jobs: [], shopping: []
-  });
+  payload.optimized = Object.assign({}, payload.optimized, { profit: -50000, marginPct: -25 });
   const els = install(payload);
   await waitFor(function () {
     return els["plan-map"] && els["plan-map"].innerHTML.indexOf("plan-node") !== -1;
   }, "map render");
-  assert.strictEqual(els["plan-verdict"].textContent, "Buy it on the market: building costs more");
+  assert.strictEqual(els["plan-verdict"].textContent, "Buying it finished saves 500.00 ISK");
   assert.strictEqual(els["plan-verdict"].className, "plan-verdict buy");
   assert.strictEqual(els["plan-verdict"].hidden, false);
-  assert.ok(els["plan-verdict"].textContent.indexOf("saves") === -1, "no saving line for a buy decision");
 });
 
 // The failure class this harness exists for: the script reaches
@@ -273,9 +265,9 @@ test("missing optional elements leave every view rendered", async function () {
   const missing = [
     "plan-hubsplit", "plan-inspector", "plan-verdict", "plan-serverflag",
     "plan-landed-sub", "plan-margin", "plan-margin-sub", "plan-data",
-    "plan-form", "me-toggle", "me-modal", "me-apply",
+    "plan-form", "me-toggle", "me-modal", "me-clear",
     "plan-settings-toggle", "plan-settings-modal",
-    "judge-q", "judge-suggest", "system-q", "plan-market-q", "market-value"
+    "system-q", "plan-market-q", "market-value"
   ];
   const els = install(capitalPayload(), { missing: missing });
   await waitFor(function () {
@@ -386,27 +378,26 @@ test("a plan swapped in after a page without one renders", async function () {
 // association (the shell lifts the dialogs out of the form's
 // subtree), and a submission is turned into a fetch + swap by
 // onRecalc. These tests pin that flow: the fetch carries the
-// form's values plus the submitter, a successful swap retires
-// the parked dialogs, and any failure falls back to exactly one
-// native submission that keeps its submitter, a judge pick
-// rides on the submitter, and a bare form.submit() would drop it.
+// form's values, the pilot among them, without the boxes left
+// blank; a successful swap retires the old dialogs; and any
+// failure falls back to exactly one native submission.
 function installRecalc(opts) {
   opts = opts || {};
   const els = {};
   const docListeners = {};
   const form = {
-    __entries: opts.entries || [["product", "587"], ["runs", "1"], ["structure", "35827"], ["rig", "t2"], ["me_691", "10"]],
+    __entries: opts.entries || [["product", "587"], ["runs", "1"], ["judge", "allv"], ["structure", "35827"], ["rig", "t2"], ["me_691", "10"], ["te_691", ""]],
     __submitListeners: [],
     __requestSubmit: [],
     __submitCalls: 0,
     addEventListener: function (type, fn) { if (type === "submit") this.__submitListeners.push(fn); },
-    requestSubmit: function (sub) { this.__requestSubmit.push(sub === undefined ? null : sub); },
+    requestSubmit: function () { this.__requestSubmit.push(1); },
     submit: function () { this.__submitCalls++; }
   };
   const hostWrap = makeEl();
   const freshWrap = { innerHTML: "<div class=\"fresh-plan\">swapped</div>" };
-  const parkedSettings = { id: "plan-settings-modal", removed: false, remove: function () { this.removed = true; } };
-  const parkedME = { id: "me-modal", removed: false, remove: function () { this.removed = true; } };
+  const parkedSettings = Object.assign(makeEl(), { removed: false, remove: function () { this.removed = true; } });
+  const parkedME = Object.assign(makeEl(), { removed: false, remove: function () { this.removed = true; } });
   const fetched = [], replaced = [], closedModals = [];
   const doc = {
     readyState: "complete",
@@ -414,6 +405,8 @@ function installRecalc(opts) {
     getElementById: function (id) {
       if (id === "plan-form") return form;
       if (id === "plan-wrap") return hostWrap;
+      if (id === "plan-settings-modal") return parkedSettings;
+      if (id === "me-modal") return parkedME;
       if (id === "plan-data") {
         if (!els["plan-data"]) {
           els["plan-data"] = makeEl();
@@ -424,12 +417,7 @@ function installRecalc(opts) {
       if (!els[id]) els[id] = makeEl();
       return els[id];
     },
-    querySelector: function (sel) {
-      if (sel === "body > #plan-settings-modal") return parkedSettings;
-      if (sel === "body > #me-modal") return parkedME;
-      if (sel === "#plan-form button[type=\"submit\"]") return makeEl();
-      return null;
-    },
+    querySelector: function () { return null; },
     querySelectorAll: function () { return []; },
     addEventListener: function (type, fn) {
       (docListeners[type] = docListeners[type] || []).push(fn);
@@ -465,22 +453,21 @@ function installRecalc(opts) {
   return { form, hostWrap, freshWrap, parkedSettings, parkedME, fetched, replaced, closedModals };
 }
 
-function fireSubmit(rig, submitter) {
+function fireSubmit(rig) {
   const rec = { prevented: 0 };
-  const ev = { preventDefault: function () { rec.prevented++; }, submitter: submitter };
+  const ev = { preventDefault: function () { rec.prevented++; } };
   rig.form.__submitListeners.forEach(function (fn) { fn(ev); });
   return rec;
 }
 
-test("recalc fetches the form values plus the submitter and swaps the plan in", async function () {
+test("recalc fetches the form values, pilot included, and swaps the plan in", async function () {
   const rig = installRecalc({});
-  const rec = fireSubmit(rig, { name: "judge", value: "allv" });
+  const rec = fireSubmit(rig);
   assert.strictEqual(rec.prevented, 1, "the async path intercepts the submission");
   await waitFor(function () { return rig.hostWrap.innerHTML === rig.freshWrap.innerHTML; }, "plan swap");
   const url = rig.fetched[0] || "";
-  for (const want of ["product=587", "structure=35827", "rig=t2", "me_691=10", "judge=allv"]) {
-    assert.ok(url.indexOf(want) !== -1, "recalc URL carries " + want + " (got " + url + ")");
-  }
+  assert.strictEqual(url, "/planner/?product=587&runs=1&judge=allv&structure=35827&rig=t2&me_691=10",
+    "the pilot is part of the form and a blank box is left out");
   assert.deepStrictEqual(rig.replaced, [url], "the address bar follows the recalc");
   assert.strictEqual(rig.form.__requestSubmit.length, 0, "no native fallback on success");
   assert.strictEqual(rig.form.__submitCalls, 0, "no bare submit on success");
@@ -488,7 +475,7 @@ test("recalc fetches the form values plus the submitter and swaps the plan in", 
 
 test("a successful recalc closes and removes the dialogs parked at body level", async function () {
   const rig = installRecalc({});
-  fireSubmit(rig, { name: "", value: "" });
+  fireSubmit(rig);
   await waitFor(function () { return rig.hostWrap.innerHTML === rig.freshWrap.innerHTML; }, "plan swap");
   assert.deepStrictEqual(rig.closedModals, [rig.parkedSettings, rig.parkedME],
     "parked dialogs are closed through the modal owner");
@@ -496,31 +483,16 @@ test("a successful recalc closes and removes the dialogs parked at body level", 
   assert.ok(rig.parkedME.removed, "parked ME dialog removed");
 });
 
-test("a failed recalc falls back natively with the judge pick still on the submission", async function () {
+test("a failed recalc falls back to one native submission", async function () {
   const rig = installRecalc({ fetchFails: true });
-  const pick = { name: "judge", value: "char:42" };
-  const rec = fireSubmit(rig, pick);
-  assert.strictEqual(rec.prevented, 1, "the async path intercepts the submission");
+  assert.strictEqual(fireSubmit(rig).prevented, 1, "the async path intercepts the submission");
   await waitFor(function () { return rig.form.__requestSubmit.length === 1; }, "native fallback");
-  assert.strictEqual(rig.form.__requestSubmit[0], pick,
-    "the fallback re-submits through the same button, so the pick rides along");
-  assert.strictEqual(rig.form.__submitCalls, 0, "the submitter-less form.submit() is never the fallback");
   // The fallback's own submission passes the listener untouched:
   // it must neither be intercepted nor fetch a second time.
-  const rec2 = fireSubmit(rig, pick);
-  assert.strictEqual(rec2.prevented, 0, "the fallback submission is not intercepted");
+  assert.strictEqual(fireSubmit(rig).prevented, 0, "the fallback submission is not intercepted");
   assert.strictEqual(rig.fetched.length, 1, "the fallback does not fetch again");
   // The pass is spent: the next user submission recalcs in page.
-  const rec3 = fireSubmit(rig, pick);
-  assert.strictEqual(rec3.prevented, 1, "later submissions recalc in page again");
-});
-
-test("a failed recalc without a submitter still falls back through requestSubmit", async function () {
-  const rig = installRecalc({ fetchFails: true });
-  fireSubmit(rig, undefined);
-  await waitFor(function () { return rig.form.__requestSubmit.length === 1; }, "native fallback");
-  assert.strictEqual(rig.form.__requestSubmit[0], null, "no submitter to preserve: a plain requestSubmit");
-  assert.strictEqual(rig.form.__submitCalls, 0, "the submitter-less form.submit() is never the fallback");
+  assert.strictEqual(fireSubmit(rig).prevented, 1, "later submissions recalc in page again");
 });
 
 // Deep columns follow the selection: open two components and a

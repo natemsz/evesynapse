@@ -174,7 +174,7 @@
   {{if $d.Value}}<div class="l-stat"><span class="l-stat-label">Estimated value</span><span class="l-stat-value">{{$d.Value}}</span><span class="l-stat-sub">ISK, {{$d.ValueNote}}</span></div>{{end}}
   {{with $d.BuyAt}}<div class="l-stat"><span class="l-stat-label">Lowest sell</span><span class="l-stat-value">{{.BestSell}}</span><span class="l-stat-sub">ISK, buy it in {{.Region}}</span></div>{{end}}
   {{with $d.SellAt}}<div class="l-stat"><span class="l-stat-label">Highest buy</span><span class="l-stat-value">{{.BestBuy}}</span><span class="l-stat-sub">ISK, sell it in {{.Region}}</span></div>{{end}}
-  {{if $d.BuildCost}}<div class="l-stat"><span class="l-stat-label">Build cost</span><span class="l-stat-value">{{$d.BuildCost}}</span><span class="l-stat-sub">ISK in materials</span></div>{{end}}
+  {{if $d.BuildCost}}<div class="l-stat"><span class="l-stat-label">Build cost</span><span class="l-stat-value">{{$d.BuildCost}}</span><span class="l-stat-sub">materials and job fees</span></div>{{end}}
 </div>
 {{else if and $d.Recipe $d.Recipe.IsPrimary}}
 <div class="l-tiles">

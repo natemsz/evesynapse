@@ -155,9 +155,12 @@ type planNodeDTO struct {
 	JobKnown  bool   `json:"jobKnown"`
 	Save      int64  `json:"save"`
 	SaveKnown bool   `json:"saveKnown"`
-	// BuildCost is building this node's shortfall: its materials and
-	// its job fee, in cents (the card's build figure).
+	// BuildCost is building this node's shortfall with everything
+	// beneath it built too: the materials and every job fee, in cents.
+	// BuildBest is the same with each part bought where that is
+	// cheaper. The card shows the one its scenario follows.
 	BuildCost  int64  `json:"buildCost"`
+	BuildBest  int64  `json:"buildBest"`
 	Delta      int64  `json:"delta"`
 	DeltaOn    bool   `json:"deltaOn"`
 	Cycle      bool   `json:"cycle"`
@@ -211,25 +214,29 @@ func planNodeToDTO(n *buildplan.Node, nameOf func(int64) string, factor float64,
 		Unit: planCents(n.UnitPrice), Known: n.PriceKnown,
 		Buy: planCents(n.BuyCost),
 		Job: planCents(n.JobCost), JobKnown: n.JobKnown,
-		BuildCost: planCents(n.LineCost) + planCents(n.JobCost),
+		BuildBest: planCents(n.BuildCost),
 		Save:      planCents(n.ResearchSaving), SaveKnown: n.ResearchKnown,
-		Delta: planCents(n.BvBDelta), DeltaOn: n.BvBApplicable,
+		// The product's own saving is the verdict's to state, once.
+		Delta: planCents(n.BvBDelta), DeltaOn: n.BvBApplicable && n.Depth > 0,
 		Cycle: n.Cycle, Capped: n.DepthCapped,
 	}
 	if originOf != nil && n.Blueprint == nil {
 		d.Origin, d.OriginTier = originOf(n.TypeID, d.Name)
 	}
 	d.Reaction = n.Blueprint != nil && n.Blueprint.Reaction
+	d.BuildCost = d.Materials + d.Job
 	for _, c := range n.Children {
-		d.Kids = append(d.Kids, planNodeToDTO(c, nameOf, factor, originOf))
+		kid := planNodeToDTO(c, nameOf, factor, originOf)
+		d.BuildCost += kid.BuildCost - kid.Materials
+		d.Kids = append(d.Kids, kid)
 	}
 	return d
 }
 
-// planPreset is one scenario mask over the tree: full builds
-// every buildable node, optimized builds where building saves
-// (or ties) and buys the rest, buyComponents builds only the
-// root. The client mirrors these masks exactly; the server's
+// planPreset is one scenario mask over the tree, and every one
+// builds the root: full builds every buildable node, optimized
+// builds a part where building saves (or ties) and buys the
+// rest, buyComponents buys every part. The client mirrors these masks exactly; the server's
 // totals are the canonical cross-check.
 type planPreset int
 
@@ -280,19 +287,16 @@ type planPresetTotals struct {
 	// Bought is the at-market cost of purchased lines; Built
 	// the market cost of raw materials consumed by built jobs.
 	// Bought + Built always equals Materials.
-	Bought int64 `json:"bought"`
-	Built  int64 `json:"built"`
-	// RootBought: this scenario buys the finished product
-	// outright and builds nothing.
-	RootBought bool    `json:"rootBought"`
-	Complete   bool    `json:"complete"`
-	Unpriced   int     `json:"unpriced"`
-	Value      int64   `json:"value"`
-	Known      bool    `json:"valueKnown"`
-	Profit     int64   `json:"profit"`
-	ProfKnown  bool    `json:"profKnown"`
-	MarginPct  float64 `json:"marginPct"`
-	Elapsed    int64   `json:"elapsed"`
+	Bought    int64   `json:"bought"`
+	Built     int64   `json:"built"`
+	Complete  bool    `json:"complete"`
+	Unpriced  int     `json:"unpriced"`
+	Value     int64   `json:"value"`
+	Known     bool    `json:"valueKnown"`
+	Profit    int64   `json:"profit"`
+	ProfKnown bool    `json:"profKnown"`
+	MarginPct float64 `json:"marginPct"`
+	Elapsed   int64   `json:"elapsed"`
 	// PerHour is the profit per hour of critical path, in cents,
 	// when profit and elapsed time are both known.
 	PerHour  int64 `json:"perHour"`
@@ -330,16 +334,16 @@ type planSchedNode struct {
 	deps []*planSchedNode
 }
 
-func (r *planRollup) buyNode(n *buildplan.Node, path string, isRoot bool) bool {
-	if n.Blueprint == nil {
-		return true // leaves only ever buy
-	}
+// buyNode says which way a part goes. The product itself is never
+// asked: it is what the plan is for, so every scenario builds it, and
+// the verdict says when buying it finished costs less.
+func (r *planRollup) buyNode(n *buildplan.Node, path string) bool {
 	if buy, ok := r.overrides[path]; ok {
 		return buy
 	}
 	switch r.preset {
 	case planPresetBuyComponents:
-		return !isRoot
+		return true
 	case planPresetOptimized:
 		return n.BvBApplicable && n.BvBDelta < 0 && n.PriceKnown
 	default:
@@ -378,17 +382,9 @@ func (r *planRollup) add(n *buildplan.Node, path string, isRoot, built bool) *pl
 		r.addLeaf(n, built)
 		return nil
 	}
-	if r.buyNode(n, path, isRoot) {
-		// The finished product is never a shopping line: when
-		// a scenario buys the root outright, its cost still
-		// accrues below, but the buy verdict lives in the
-		// header, not in the list of inputs to buy.
-		if isRoot {
-			r.tot.RootBought = true
-		} else {
-			r.shop[n.TypeID] += n.Shortfall
-			r.shopBought[n.TypeID] += n.Shortfall
-		}
+	if !isRoot && r.buyNode(n, path) {
+		r.shop[n.TypeID] += n.Shortfall
+		r.shopBought[n.TypeID] += n.Shortfall
 		if n.PriceKnown {
 			c := planCents(n.BuyCost)
 			r.tot.Materials += c
@@ -551,7 +547,10 @@ type planPayload struct {
 	RxSlotsFree  int    `json:"rxSlotsFree,omitempty"`
 	RxSlotsTotal int    `json:"rxSlotsTotal,omitempty"`
 	RxSlotsKnown bool   `json:"rxSlotsKnown,omitempty"`
-	TimeNote     string `json:"timeNote"`
+	// TimeFactor is what the owner's skills (or the reader) multiply
+	// a manufacturing job's time by.
+	TimeFactor float64 `json:"timeFactor"`
+	TimeNote   string  `json:"timeNote"`
 	// Owner is the one character the jobs are timed and slotted
 	// as (planOwner); OwnerNote is set when the plan spans more
 	// characters than that.
@@ -602,7 +601,7 @@ func (app *planner) planTimeSkills(ctx context.Context) map[string]int64 {
 // A single judged character owns its plan. A wider scope (a tag,
 // everyone together) pools stock and blueprints, and is owned by
 // the acting character when it is in the scope, else by the
-// scope's first character.
+// scope's first character. The All V pick's owner is allVPilot.
 func planOwner(chars []db.Character, actingID int64) *db.Character {
 	for i := range chars {
 		if chars[i].CharacterID == actingID {
@@ -631,20 +630,13 @@ func planOwnerNote(owner *db.Character, chars []db.Character) string {
 // planOwner). Unknown skills (or no owner) mean no reduction; a
 // manual ?timef= value wins when sane.
 func planTimeFactor(raw string, ids map[string]int64, data plannerScopeData, owner *db.Character) (float64, string) {
-	if f, err := strconv.ParseFloat(raw, 64); err == nil && f >= 0.05 && f <= 1 {
+	if f, ok := planNumber(raw, 0.05, 1); ok {
 		return f, "Manual time factor."
 	}
 	if owner == nil {
 		return 1, "No time skills on file: full build times shown."
 	}
-	trained := data.Skills[owner.CharacterID]
-	ind, adv := 0, 0
-	if id := ids["Industry"]; id > 0 {
-		ind = trained[id]
-	}
-	if id := ids["Advanced Industry"]; id > 0 {
-		adv = trained[id]
-	}
+	ind, adv := data.level(owner, ids["Industry"]), data.level(owner, ids["Advanced Industry"])
 	if ind == 0 && adv == 0 {
 		return 1, "No time skills on file for " + owner.Name + ": full build times shown."
 	}
@@ -657,24 +649,28 @@ func planTimeFactor(raw string, ids map[string]int64, data plannerScopeData, own
 // character's (see planOwner); a manual ?slots= value wins when
 // sane.
 func planSlots(raw string, ids map[string]int64, data plannerScopeData, owner *db.Character) (int, string) {
-	if n, err := strconv.Atoi(raw); err == nil && n >= 1 && n <= 20 {
-		return n, "Manual slot count."
+	if n, ok := planNumber(raw, 1, 20); ok {
+		return int(n), "Manual slot count."
 	}
 	if owner == nil {
 		return 1, "One slot: no Mass Production on file."
 	}
-	trained := data.Skills[owner.CharacterID]
-	slots := 1
-	if id := ids["Mass Production"]; id > 0 {
-		slots += trained[id]
-	}
-	if id := ids["Advanced Mass Production"]; id > 0 {
-		slots += trained[id]
-	}
+	slots := 1 + data.level(owner, ids["Mass Production"]) + data.level(owner, ids["Advanced Mass Production"])
 	if slots <= 1 {
 		return 1, "One slot: no Mass Production on file for " + owner.Name + "."
 	}
 	return slots, owner.Name + "'s job slots (Mass Production)."
+}
+
+// planNumber reads one number box, held to its limits: the plan works
+// with the nearest figure the game allows and shows it. ok is false for
+// an empty box, where the plan picks the figure itself.
+func planNumber(raw string, lo, hi float64) (float64, bool) {
+	f, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+	if err != nil || math.IsNaN(f) {
+		return 0, false
+	}
+	return min(max(f, lo), hi), true
 }
 
 // planFinishPreset (value, profit and margin mirrored by plan.js
@@ -752,9 +748,9 @@ func planFinishPreset(r *planRollup, root *buildplan.Node, prices map[int64]esi.
 	if t.ProfKnown && t.Elapsed > 0 {
 		t.PerHour = int64(math.Round(float64(t.Profit) / (float64(t.Elapsed) / 3600)))
 	}
-	// An empty preset (the mask buys the finished product, or
-	// stock covers everything) must still marshal as [], never
-	// null: the client dereferences both lists on first load.
+	// An empty preset (stock covers everything) must still marshal
+	// as [], never null: the client dereferences both lists on
+	// first load.
 	if t.Shopping == nil {
 		t.Shopping = []planShopLine{}
 	}
@@ -842,32 +838,21 @@ func planHeaderLines(p *planPayload) (landed, landedSub, value, margin, marginSu
 	return landed, landedSub, value, margin, marginSub, elapsed, elapsedSub
 }
 
-// planVerdictBuy is the verdict when the optimized plan buys the
-// product: the optimized preset only does that when the market
-// price is below the cost of building. plan.js carries the same
-// words.
-const planVerdictBuy = "Buy it on the market: building costs more"
-
 // planVerdictLine is the build-vs-buy verdict shown above the
 // preset buttons: the optimized scenario's profit, worded as
 // what building (or buying) saves, with the color class of the
 // winning side. The price itself already sits in the header, so
-// the line carries only the saving. A scenario that buys the
-// finished product has no saving to state (its cost is the
-// market price, a margin of exactly zero): the line says to buy.
-// plan.js renderHeader rewords it per preset with the same rule.
+// the line carries only the saving. plan.js renderHeader rewords
+// it per preset with the same rule.
 func planVerdictLine(p *planPayload) (text, cls string) {
 	b := p.Optimized
-	if b.RootBought {
-		return planVerdictBuy, "buy"
-	}
 	if !b.Known || !b.ProfKnown {
 		return "", ""
 	}
 	if b.Profit >= 0 {
 		return "Building saves " + iskCompactCents(b.Profit), "build"
 	}
-	return "Buying saves " + iskCompactCents(-b.Profit), "buy"
+	return "Buying it finished saves " + iskCompactCents(-b.Profit), "buy"
 }
 
 // planStockValue prices the aggregate stockpile for the hub
@@ -1296,7 +1281,7 @@ func planJobTaxes(q url.Values, structureID int64) (facilityTax float64, alpha b
 	if structureID != 0 {
 		facilityTax = 0
 	}
-	if pct, err := strconv.ParseFloat(strings.TrimSpace(q.Get("ftax")), 64); err == nil && pct >= 0 && pct <= 100 {
+	if pct, ok := planNumber(q.Get("ftax"), 0, 100); ok {
 		facilityTax = pct / 100
 	}
 	alpha = q.Get("alpha") == "1"
@@ -1321,25 +1306,18 @@ func planAdjustedMap(guide map[int64]esi.MarketPrice) map[int64]float64 {
 	return out
 }
 
-// planOriginOf builds the origin classifier for one plan: one
-// batched group lookup over the tree's types, then the pure
-// classifier. A failed lookup degrades to PI-only origins.
-func (app *planner) planOriginOf(ctx context.Context, root *buildplan.Node) func(int64, string) (string, string) {
-	seen := make(map[int64]bool)
-	var ids []int64
-	buildplan.Walk(root, func(n *buildplan.Node) {
-		if !seen[n.TypeID] {
-			seen[n.TypeID] = true
-			ids = append(ids, n.TypeID)
-		}
-	})
+// planTypeGroups names each type's group in one batched read. A failed
+// read leaves them unnamed.
+func (app *planner) planTypeGroups(ctx context.Context, ids []int64) map[int64]string {
 	groups := make(map[int64]string, len(ids))
-	if rows, err := app.queries.ListSDETypeGroups(ctx, ids); err == nil {
-		for _, r := range rows {
-			groups[r.TypeID] = r.GroupName
-		}
+	rows, err := app.queries.ListSDETypeGroups(ctx, ids)
+	if err != nil {
+		logging.Errorf("planner: type groups: %v", err)
 	}
-	return planOriginClassifier(groups)
+	for _, r := range rows {
+		groups[r.TypeID] = r.GroupName
+	}
+	return groups
 }
 
 // planPayloadArgs is a built plan and what buildPlanPayloadView
@@ -1353,12 +1331,14 @@ type planPayloadArgs struct {
 	Stock                          map[int64]int64
 	Scoped                         plannerScopeData
 	Chars                          []db.Character
+	Owner                          *db.Character
 	ProductID                      int64
 	SystemID                       int64
 	SystemName                     string
 	Index                          float64
 	IndexKnown                     bool
 	NameOf                         func(int64) string
+	Groups                         map[int64]string // type ID to group name
 }
 
 // buildPlanPayloadView shapes the interactive blob around a
@@ -1370,7 +1350,7 @@ func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs)
 	market, marketName, pricesNote := a.Market, a.MarketName, a.PricesNote
 	productID, systemID, systemName := a.ProductID, a.SystemID, a.SystemName
 	index, indexKnown, nameOf := a.Index, a.IndexKnown, a.NameOf
-	owner := planOwner(chars, app.deps.SessionCharacterID(ctx))
+	owner := a.Owner
 	factor, timeNote := planTimeFactor(q.Get("timef"), app.planTimeSkills(ctx), scoped, owner)
 	slots, slotsNote := planSlots(q.Get("slots"), app.deps.SlotSkillIDs(ctx), scoped, owner)
 	unitOf := func(id int64) (float64, bool) { return buildplan.UnitPrice(prices, id) }
@@ -1384,7 +1364,7 @@ func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs)
 	}
 	rxSlots, rxSlotsNote := planReactionSlots(q.Get("rslots"), scoped, owner)
 	counts := planSlotCount{Mfg: slots, Rx: rxSlots}
-	p := buildPlanPayload(res, productID, prices, depth, unitOf, factor, counts, stock, nameOf, app.planOriginOf(ctx, res.Root))
+	p := buildPlanPayload(res, productID, prices, depth, unitOf, factor, counts, stock, nameOf, planOriginClassifier(a.Groups))
 	if preset, ov, ok := planMaskFromQuery(q); ok {
 		custom := planTotalsFor(res.Root, preset, ov, prices, depth, unitOf, factor, counts, stock, nameOf)
 		p.Custom = &custom
@@ -1401,7 +1381,7 @@ func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs)
 	p.RxEnabled = app.deps.ModuleEnabled("reactions")
 	p.RxFacility = strings.TrimSpace(q.Get("rfac"))
 	p.RxSlotsFree, p.RxSlotsTotal, p.RxSlotsKnown = app.planFreeReactionSlots(ctx, chars, scoped)
-	p.TimeNote = timeNote
+	p.TimeFactor, p.TimeNote = factor, timeNote
 	if owner != nil {
 		p.Owner = owner.Name
 	}

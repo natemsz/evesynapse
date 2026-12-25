@@ -8,7 +8,7 @@
 
 <div class="rx-plan-facsum">{{template "rx-facsum" $c}}</div>
 
-<form method="get" action="/industry/reactions/plan/" id="rx-plan-form" class="l-panel rx-bar rx-plancompact l-root">
+<form method="get" action="/industry/reactions/plan/" id="rx-plan-form" class="l-panel l-lead rx-bar rx-plancompact l-root">
   <input type="hidden" name="save" value="1">
   {{if $c.Scope}}<input type="hidden" name="scope" value="{{$c.Scope}}">{{end}}
   {{if $v.BuyCats}}<input type="hidden" name="buy" value="{{$v.BuyCats}}">{{end}}

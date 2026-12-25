@@ -67,14 +67,14 @@
   <p class="bpl-facline"><small id="plan-badges">Market {{.MarketName}} · Build system {{.SystemName}}{{if .SavedStructure}} · {{.SavedStructure}}{{end}}{{if .FacilityNote}} · Building in {{.FacilityNote}}{{end}} · Index {{.IndexLine}}{{if .FeeTerms}} · {{.FeeTerms}}{{end}} · {{.SlotsLine}} · {{.TimeFactorNote}}{{if .OwnerNote}} · {{.OwnerNote}}{{end}}{{if .Reactions.On}}<br>{{.Reactions.Note}}{{end}}</small><span id="plan-serverflag" hidden><small> · updating totals</small></span></p>
 </div>
 {{end}}
-<section class="l-panel plan-head">
+<section class="l-panel l-lead plan-head">
 <div class="plan-headrow">
   <div class="plan-head-id">
     <h2 class="plan-title">{{.ProductName}}</h2>
     <p class="plan-from"><small>From <strong>{{.BlueprintName}}</strong>: builds {{.ProducedLine}}.{{if .MaxRunNote}} {{.MaxRunNote}}.{{end}}</small></p>
   </div>
   <span class="cmap-act plan-headbtns">
-    {{if .MEInputs}}<button type="button" id="me-toggle" class="btn btn-quiet" aria-haspopup="dialog">Blueprint ME</button>{{end}}
+    <button type="button" id="me-toggle" class="btn btn-quiet" aria-haspopup="dialog">Blueprint ME/TE</button>
     <span class="cmap-has-tip"><a href="#" id="csv-export" class="btn btn-quiet cmap-iconbtn" aria-label="Export CSV" title="Export CSV">{{template "cmap-ico-csv"}}</a><span class="cmap-tip cmap-tip-fit" aria-hidden="true"><span class="cmap-tip-note">Export CSV</span></span></span>
     <span class="cmap-has-tip"><button type="button" id="plan-settings-toggle" class="btn btn-quiet cmap-iconbtn" aria-haspopup="dialog" aria-label="Build settings" title="Build settings">{{template "cmap-ico-cog"}}</button><span class="cmap-tip cmap-tip-fit" aria-hidden="true"><span class="cmap-tip-note">Build settings</span></span></span>
     {{with .SkillsJudge}}<span class="cmap-skillglyph plan-skillglyph {{if and .Known .CanBuild}}ok{{else}}bad{{end}} cmap-has-tip" role="img" aria-label="{{.Heading}} {{if and .Known .CanBuild}}All skills covered.{{else}}Some skills missing.{{end}}" tabindex="0">{{template "cmap-ico-skills"}}<span class="cmap-skillbadge" aria-hidden="true">{{if and .Known .CanBuild}}✓{{else}}✕{{end}}</span><span class="cmap-tip" aria-hidden="true">{{if not .Known}}<span class="cmap-tip-note">{{.Note}}</span>{{else if .CanBuild}}<span class="cmap-tip-note">{{.Tip}}</span>{{else}}{{if .Note}}<span class="cmap-tip-note">{{.Note}}</span>{{end}}<span class="cmap-tip-head">Missing skills</span><ul>{{range .Lines}}{{if not .OK}}<li>{{.Text}}</li>{{end}}{{end}}</ul>{{end}}</span></span>{{end}}
@@ -82,7 +82,10 @@
 </div>
 {{if .StockNote}}<p class="plan-stocknote"><small>{{.StockNote}}</small></p>{{end}}
 
-<form method="get" action="/planner/" id="plan-form">
+{{/* novalidate: a box past its limit in a closed dialog would stop the
+     browser submitting with nothing to show for it. The server holds
+     every figure to its limits instead and shows the one it used. */}}
+<form method="get" action="/planner/" id="plan-form" novalidate>
   {{/* The shell lifts .modal-backdrop dialogs to the body, out of
        this form. Every control inside the two dialogs therefore
        carries form="plan-form": the explicit association keeps it
@@ -92,10 +95,12 @@
   <div class="modal-backdrop" id="plan-settings-modal" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="plan-settings-title">
       <div class="modal-head"><h2 id="plan-settings-title">Plan settings</h2><button type="button" class="modal-close" id="plan-settings-close" aria-label="Close">×</button></div>
-      <p class="plan-setnote"><small>Runs, pricing basis and facility for this plan. Everything recalculates from these.</small></p>
+      <p class="plan-setnote"><small>Runs, pricing basis and facility for this plan. A blank box uses the faded figure, from the pilot's skills.</small></p>
       <div class="plan-settings-fields plan-setgrid">
         <label class="plan-setcell"><span>Runs</span><input type="number" name="runs" form="plan-form" value="{{.Runs}}" min="1"></label>
-        {{if .JudgeOptions}}<span class="plan-setcell judge-wrap"><span>Judge as</span><input type="text" id="judge-q" value="{{.JudgeLabel}}" data-judge-current="{{.JudgeLabel}}" placeholder="Everyone together" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="judge-suggest" aria-autocomplete="list" aria-label="Judge as which character"><span id="judge-suggest" class="charselector-dropdown" hidden>{{range .JudgeOptions}}<button type="submit" name="judge" form="plan-form" value="{{.Value}}" class="charselector-option{{if .Selected}} active{{end}}"{{if .Selected}} aria-current="true"{{end}} data-judge-pick>{{.Label}}</button>{{end}}</span></span>{{end}}
+        <label class="plan-setcell"><span>Judge as</span><select name="judge" form="plan-form" data-autosubmit>
+          {{range .JudgeOptions}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+        </select></label>
         <label class="plan-setcell"><span>Market</span><span class="market-wrap"><input type="text" id="plan-market-q" value="{{if ne .Market "guide"}}{{.MarketName}}{{end}}" placeholder="The Forge" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="plan-market-suggest" aria-autocomplete="list" aria-label="Sell market region"><input type="hidden" name="market" form="plan-form" id="market-value" value="{{.Market}}"><span id="plan-market-suggest" class="charselector-dropdown" hidden></span></span></label>
         {{if .Meta}}<label class="plan-setcell"><span>Build system</span><span class="sys-wrap"><input type="text" id="system-q" name="system" form="plan-form" value="{{.SystemName}}"{{if .SavedStructure}} disabled{{end}} placeholder="Jita" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="system-suggest" aria-autocomplete="list" aria-label="Build system"><span id="system-suggest" class="charselector-dropdown" hidden></span></span></label>
         {{$saved := .SavedStructure}}<label class="plan-setcell"><span>Structure</span><select name="structure" form="plan-form">
@@ -117,31 +122,35 @@
           <option value=""{{if not .AlphaClone}} selected{{end}}>No (Omega)</option>
           <option value="1"{{if .AlphaClone}} selected{{end}}>Yes (+0.25% job tax)</option>
         </select></label>
-        <label class="plan-setcell"><span>Slots</span><input type="number" name="slots" form="plan-form" value="{{.Meta.Slots}}" min="1" max="20"></label>
+        <label class="plan-setcell"><span>Slots</span><input type="number" name="slots" form="plan-form" value="{{.SetSlots}}" placeholder="{{.Meta.Slots}}" min="1" max="20"></label>
         <label class="plan-setcell"><span>Reaction products</span><select name="react" form="plan-form">
           <option value=""{{if not .Reactions.On}} selected{{end}}>Buy them</option>
           <option value="1"{{if .Reactions.On}} selected{{end}}>React in-house</option>
         </select></label>
-        <label class="plan-setcell"><span>Reaction slots</span><input type="number" name="rslots" form="plan-form" value="{{.Meta.RxSlots}}" min="1" max="11"></label>
+        <label class="plan-setcell"><span>Reaction slots</span><input type="number" name="rslots" form="plan-form" value="{{.SetRxSlots}}" placeholder="{{.Meta.RxSlots}}" min="1" max="11"></label>
         <label class="plan-setcell"><span>Reaction facility</span><select name="rfac" form="plan-form">
           {{range .Reactions.Facilities}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
-        </select></label>{{end}}
-        <label class="plan-setcell"><span>Time factor</span><input type="text" name="timef" form="plan-form" placeholder="auto"></label>
+        </select></label>
+        <label class="plan-setcell"><span>Skill time factor</span><input type="number" name="timef" form="plan-form" value="{{.SetTime}}" placeholder="{{printf "%.2f" .Meta.TimeFactor}}" min="0.05" max="1" step="0.01"></label>{{end}}
       </div>
       <p class="plan-setactions"><button type="submit" form="plan-form">Recalculate</button></p>
     </div>
   </div>
-  {{if .MEInputs}}<div class="modal-backdrop" id="me-modal" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="me-modal-title">
-      <div class="modal-head"><h2 id="me-modal-title">Blueprint ME</h2><button type="button" class="modal-close" id="me-close" aria-label="Close">×</button></div>
+  <div class="modal-backdrop" id="me-modal" hidden>
+    <div class="modal me-modal" role="dialog" aria-modal="true" aria-labelledby="me-modal-title">
+      <div class="modal-head"><h2 id="me-modal-title">Blueprint ME/TE</h2><button type="button" class="modal-close" id="me-close" aria-label="Close">×</button></div>
+      <p class="plan-setnote"><small>A blank box uses the faded figure: your own copy's, or the first row's where you have no copy.</small></p>
       <div id="me-fields">
-        <p class="me-summary">{{.MESummary}}</p>
-        <p><label>Set all to: <input type="number" id="me-setall" min="0" max="10" size="3"></label>
-        <button type="button" id="me-apply">Apply</button></p>
-        <div class="me-grid">{{range .MEInputs}}<label class="me-cell" title="Material efficiency for the blueprint behind {{.Label}}" data-me-src="{{.Source}}"><span class="me-name">{{.Label}}</span>&nbsp;ME <input type="number" name="{{.FieldName}}" form="plan-form" value="{{.Value}}" min="0" max="10" size="3"></label>{{end}}</div>
+        <div class="me-row me-cols" aria-hidden="true"><span>Blueprint</span><span>ME</span><span>TE</span></div>
+        <div class="me-row me-any"><span class="me-name">No copy on file <small>{{.NoCopy}} blueprint{{if ne .NoCopy 1}}s{{end}}</small></span>
+          <input type="number" name="me" form="plan-form" value="{{.SetME}}" placeholder="0" min="0" max="10" aria-label="ME for blueprints with no copy on file">
+          <input type="number" name="te" form="plan-form" value="{{.SetTE}}" placeholder="0" min="0" max="20" aria-label="TE for blueprints with no copy on file"></div>
+        {{range .Blueprints}}{{if .Name}}<details class="l-group"{{if .Open}} open{{end}}><summary>{{.Name}} <small>{{len .Rows}}</small></summary>{{range .Rows}}{{template "plan-bp-row" .}}{{end}}</details>
+        {{else}}{{range .Rows}}{{template "plan-bp-row" .}}{{end}}{{end}}{{end}}
       </div>
+      <p class="plan-setactions"><button type="button" class="btn btn-quiet" id="me-clear">Clear all</button> <button type="submit" form="plan-form">Recalculate</button></p>
     </div>
-  </div>{{end}}
+  </div>
 </form>
 </section>
 
@@ -159,7 +168,7 @@
     <button type="button" role="tab" data-plan-tab="time" aria-selected="false">Timeline</button>
     <button type="button" role="tab" data-plan-tab="buy" aria-selected="false">Buy list</button>
     <button type="button" role="tab" data-plan-tab="cost" aria-selected="false">Cost flow</button>
-    <span class="plan-legend"><small><i class="plan-dot plan-build"></i> build <i class="plan-dot plan-buy"></i> buy <i class="plan-dot plan-have"></i> covered <i class="plan-dot plan-risk"></i> bottleneck <i class="plan-dot plan-crit"></i> selected / critical</small></span>
+    <span class="plan-legend"><small><span><i class="plan-dot plan-build"></i> build</span> <span><i class="plan-dot plan-buy"></i> buy</span> <span><i class="plan-dot plan-have"></i> covered</span> <span><i class="plan-dot plan-risk"></i> bottleneck</span> <span><i class="plan-dot plan-crit"></i> selected / critical</span></small></span>
   </div>
   <div class="plan-toolbar">
     <p class="plan-verdict {{.VerdictCls}}" id="plan-verdict">{{.VerdictText}}</p>
@@ -209,4 +218,9 @@
 {{end}}
 </div>
 {{end}}
+{{end}}
+
+{{define "plan-bp-row"}}<div class="me-row"><span class="me-name">{{.Product}}</span>
+  <input type="number" name="me_{{.ID}}" form="plan-form" value="{{.SetME}}" placeholder="{{.ME}}" min="0" max="10" aria-label="ME for {{.Product}}">
+  <input type="number" name="te_{{.ID}}" form="plan-form" value="{{.SetTE}}" placeholder="{{.TE}}" min="0" max="20" aria-label="TE for {{.Product}}"></div>
 {{end}}

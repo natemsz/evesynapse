@@ -61,7 +61,8 @@
 .plan-searchrow { display: flex; gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; }
 .plan-searchwrap { flex: 2 1 20rem; width: auto; }
 
-.plan-legend { margin-left: auto; padding-bottom: 0.35rem; color: var(--muted); white-space: nowrap; }
+.plan-legend { flex: 1 1 14rem; min-width: 14rem; align-self: center; text-align: right; color: var(--muted); }
+.plan-legend span { margin-left: var(--space-2); white-space: nowrap; }
 .plan-dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; margin: 0 0.15rem 0 0.55rem; vertical-align: middle; }
 .plan-dot:first-child { margin-left: 0; }
 .plan-dot.plan-build { background: var(--plan-build); }
@@ -109,15 +110,15 @@
 .plan-setcell .market-wrap, .plan-setcell .sys-wrap { position: relative; display: block; }
 .plan-setactions { margin: var(--space-3) 0 0; text-align: right; }
 
-/* ME grid: each label + input pair is atomic and never splits. */
-#me-modal .modal { width: min(52rem, 100%); }
-.me-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 0.3rem 1rem; }
-.me-cell { display: flex; align-items: center; gap: 0.35rem; min-width: 0; white-space: nowrap; }
-.me-cell .me-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.me-cell input { flex: none; }
-.me-summary { color: var(--muted); }
-#me-fields label { margin-right: 0.6rem; }
-#me-hint { margin-left: 0.4rem; }
+/* Blueprint ME/TE: one row per blueprint, both figures beside it. */
+.me-modal { width: min(36rem, 100%); }
+.me-row { display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem 4.5rem; align-items: center; gap: var(--space-1) var(--space-2); padding: 0.15rem 0; }
+.me-row input { width: 100%; box-sizing: border-box; text-align: right; }
+.me-cols { color: var(--muted); font-size: var(--fs-xs); }
+.me-cols > span + span { text-align: right; }
+.me-name { overflow-wrap: anywhere; }
+.me-row small { color: var(--muted); }
+.me-cols ~ .me-row, .me-row:last-child { padding-bottom: var(--space-2); }
 
 /* Decision-map cards: aligned with chainmap.css (.cmap-node,
    .cmap-chip, .cmap-cost, .cmap-bar). */

@@ -103,7 +103,6 @@ function listMode() {
 var selected = "0";       // path
 var custom = null;        // the server's totals for the current overrides
 var customSeq = 0;        // drops a stale answer when overrides change fast
-var judgeDocWired = false; // one outside-click closer for every reboot
 
 function planURL() {
   var sp = new URLSearchParams(window.location.search);
@@ -133,10 +132,11 @@ function findNode(path) {
 function decide(n, isRoot, mask) {
   if (n.short <= 0) return "have";
   if (!n.build) return "buy";
+  if (isRoot) return "build";
   if (mask.overrides.hasOwnProperty(n.path))
     return mask.overrides[n.path] ? "buy" : "build";
   if (mask.preset === "full") return "build";
-  if (mask.preset === "buycomp") return isRoot ? "build" : "buy";
+  if (mask.preset === "buycomp") return "buy";
   // optimized
   return (n.deltaOn && n.delta < 0 && n.known) ? "buy" : "build";
 }
@@ -221,20 +221,11 @@ function renderHeader(t) {
     var el = $(pair[0]);
     if (el) el.className = pair[1] + (marginCls ? " " + marginCls : "");
   });
-  // Mirrors Go planVerdictLine. A scenario that buys the finished
-  // product states no saving: it says to buy, and why when the
-  // market price is what decided it (a manual override may buy a
-  // product that is cheaper to build).
+  // Mirrors Go planVerdictLine.
   var verdict = $("plan-verdict");
   if (verdict) {
-    if (t.rootBought) {
-      verdict.textContent = (P.root.deltaOn && P.root.delta < 0) ?
-        "Buy it on the market: building costs more" :
-        "This scenario buys the finished product outright";
-      verdict.className = "plan-verdict buy";
-      verdict.hidden = false;
-    } else if (t.known && t.profKnown) {
-      verdict.textContent = t.profit >= 0 ? "Building saves " + iskC(t.profit) : "Buying saves " + iskC(-t.profit);
+    if (t.known && t.profKnown) {
+      verdict.textContent = t.profit >= 0 ? "Building saves " + iskC(t.profit) : "Buying it finished saves " + iskC(-t.profit);
       verdict.className = "plan-verdict " + (t.profit >= 0 ? "build" : "buy");
       verdict.hidden = false;
     } else {
@@ -309,12 +300,15 @@ function nodeClass(n, mask, elapsed) {
   return cls;
 }
 
+// Where a blueprint's ME and TE come from, by the engine's word for it.
+var copyWords = { owned: "your copy", override: "set by you", assumed: "no copy on file" };
+
 function nodeTitle(n) {
   var parts = [n.name];
   if (n.build && n.short > 0) {
-    parts.push("build " + iskC(n.materials) + " + " + iskC(n.job) + " fees");
+    parts.push("build " + iskC(n.materials) + " + " + iskC(n.buildCost - n.materials) + " fees");
     parts.push(n.runs + " runs · " + dur(n.timeSec));
-    parts.push(n.reaction ? "reaction formula" : "ME" + n.me + "/TE" + n.te + " (" + n.meSrc + ")");
+    parts.push(n.reaction ? "reaction formula" : "ME" + n.me + "/TE" + n.te + " (" + copyWords[n.meSrc] + ")");
     if (n.deltaOn) parts.push(n.delta >= 0 ? "building saves " + iskC(n.delta) : "buying saves " + iskC(-n.delta));
     if (n.saveKnown && n.save > 0 && n.me < 10)
       parts.push("research to ME10 saves " + iskC(n.save));
@@ -326,12 +320,17 @@ function nodeTitle(n) {
   return parts.join(" · ");
 }
 
+// A card's figure follows the scenario: the product's is the plan's own
+// landed cost, a part's has everything beneath it built (Full build) or
+// bought where that is cheaper.
 function nodeCost(n, mask) {
   var d = decide(n, n.path === "0", mask);
   if (d === "have") return 0;
+  if (n === P.root) return currentTotals().landed;
   var buying = !n.build || d === "buy";
   if (buying && n.build) return n.known ? n.buy : n.materials;
-  return n.build ? n.buildCost : n.materials;
+  if (!n.build) return n.materials;
+  return mask.preset === "optimized" ? n.buildBest : n.buildCost;
 }
 
 // Hidden descendants under a collapsed branch: the +N label.
@@ -520,7 +519,7 @@ function renderMap(t) {
   computePathSets();
   var saved = captureScroll(host);
   if (listMode()) {
-    host.innerHTML = renderNodeList(root, mask, t.elapsed, root.buildCost || 1);
+    host.innerHTML = renderNodeList(root, mask, t.elapsed, t.landed || 1);
     wireMap(host);
     finishRender(host, saved);
     return;
@@ -663,11 +662,11 @@ function renderInspector(t) {
   }
   var rows = [];
   if (n.build && n.short > 0) {
-    rows.push(["Branch cost", iskC(n.materials)]);
-    rows.push(["Fees", n.jobKnown ? iskC(n.job) : "unknown"]);
+    rows.push(["Materials if all built", iskC(n.materials)]);
+    rows.push(["Job fees if all built", n.jobKnown ? iskC(n.buildCost - n.materials) : "unknown"]);
     rows.push(["Duration", dur(n.timeSec)]);
     if (n.reaction) rows.push(["Formula", "Reaction: runs in the plan's refinery, no ME or TE"]);
-    else rows.push(["Blueprint", "ME" + n.me + " / TE" + n.te + " (" + esc(n.meSrc) + ")"]);
+    else rows.push(["Blueprint", "ME" + n.me + " / TE" + n.te + " (" + copyWords[n.meSrc] + ")"]);
     // A reaction formula cannot be researched: no opportunity row.
     if (!n.reaction && n.saveKnown && n.save > 0 && n.me < 10)
       rows.push(["Blueprint opportunity", "Research to ME10 saves " + iskC(n.save) + " on this build."]);
@@ -740,13 +739,7 @@ function renderBuy(t) {
 
 function renderBuyList(list, t) {
   if (!t.shopping.length) {
-    // Empty for two honest reasons: stock covers everything, or
-    // the scenario buys the finished product outright (the root
-    // is deliberately never a shopping line).
-    var rootBought = P.root.short > 0 && decide(P.root, true, currentMask()) === "buy";
-    list.innerHTML = "<p><small>" + (rootBought ?
-      "This scenario buys the finished product outright; see the header verdict." :
-      "Nothing to buy: stock covers the plan.") + "</small></p>";
+    list.innerHTML = "<p><small>Nothing to buy: stock covers the plan.</small></p>";
   } else {
     var total = t.materials;
     var rows = t.shopping.map(function (L) {
@@ -927,12 +920,9 @@ function wireModal(tog, modal, closeBtn) {
 }
 function wireME() {
   wireModal($("me-toggle"), $("me-modal"), $("me-close"));
-  var apply = $("me-apply"), setall = $("me-setall");
-  if (apply && setall) apply.addEventListener("click", function () {
-    var v = parseInt(setall.value, 10);
-    if (isNaN(v)) return;
-    v = Math.max(0, Math.min(10, v));
-    document.querySelectorAll('#me-fields input[name^="me_"]').forEach(function (el) { el.value = v; });
+  var clear = $("me-clear");
+  if (clear) clear.addEventListener("click", function () {
+    document.querySelectorAll("#me-fields input").forEach(function (el) { el.value = ""; });
   });
 }
 
@@ -962,9 +952,7 @@ function wirePlanSettings() {
 // client reboots its interactive state on top. Anything fails,
 // the form submits natively and the server render stands alone.
 // That fallback is itself a submission through this listener:
-// the flag lets exactly one pass untouched, so the native submit
-// keeps its submitter (a judge pick rides on it; a bare
-// form.submit() would silently drop the pick).
+// the flag lets exactly one pass untouched.
 var recalcNativePass = false;
 function onRecalc(ev) {
   if (recalcNativePass) {
@@ -975,13 +963,16 @@ function onRecalc(ev) {
   var form = document.getElementById("plan-form");
   if (!form) return;
   var sp = new URLSearchParams(new FormData(form));
-  // new FormData never carries buttons, so a judge pick (a
-  // submit button with the scope as its value) must come from
-  // the submitter; without it the pick would silently re-apply
-  // the current scope.
-  var sub = ev.submitter;
-  if (sub && sub.name) sp.set(sub.name, sub.value);
-  sp.delete("format");
+  // A blank box means the plan's own figure, the same as no box at
+  // all. A blank pilot (everyone together) and a blank structure (an
+  // NPC station) are picks.
+  Array.from(sp.keys()).forEach(function (k) {
+    if (!sp.get(k) && k !== "judge" && k !== "structure") sp.delete(k);
+  });
+  document.querySelectorAll('button[type="submit"][form="plan-form"]').forEach(function (b) {
+    b.disabled = true;
+    b.textContent = "Recalculating…";
+  });
   var url = window.location.pathname + "?" + sp.toString();
   var cur = "tree";
   section.querySelectorAll("[data-plan-tab]").forEach(function (b) {
@@ -995,18 +986,16 @@ function onRecalc(ev) {
     var fresh = doc.getElementById("plan-wrap");
     var host = document.getElementById("plan-wrap");
     if (!fresh || !host) throw new Error("recalc unavailable");
-    host.innerHTML = fresh.innerHTML;
-    // The shell parked the outgoing dialogs at body level (the
-    // settings one may still be open over the fresh plan). Close
-    // and remove the parked pair: the swap brought fresh copies,
-    // and the parked controls carry pre-submit values while
-    // staying tied to this form by their form attribute.
+    // The dialogs go before the swap: the shell parks the first pair
+    // at body level, and one still open must leave through the modal's
+    // own close or the page stays held behind it.
     ["plan-settings-modal", "me-modal"].forEach(function (id) {
-      var parked = document.querySelector("body > #" + id);
-      if (!parked) return;
-      if (window.EveSynapseModal) window.EveSynapseModal.close(parked);
-      parked.remove();
+      var old = $(id);
+      if (!old) return;
+      window.EveSynapseModal.close(old);
+      old.remove();
     });
+    host.innerHTML = fresh.innerHTML;
     window.history.replaceState(null, "", url);
     var csv = document.getElementById("csv-export");
     if (csv) {
@@ -1018,14 +1007,13 @@ function onRecalc(ev) {
     return loadJSON();
   }).then(function () {
     showTab(cur);
-    var btn = document.querySelector('#plan-form button[type="submit"]');
-    if (btn) btn.focus({ preventScroll: true });
+    var back = $("plan-settings-toggle");
+    if (back) back.focus({ preventScroll: true });
   }).catch(function () {
     var f = document.getElementById("plan-form");
     if (!f) return;
     recalcNativePass = true;
-    if (f.requestSubmit && sub) f.requestSubmit(sub);
-    else if (f.requestSubmit) f.requestSubmit();
+    if (f.requestSubmit) f.requestSubmit();
     else f.submit();
   });
 }
@@ -1048,16 +1036,14 @@ function wireStatic() {
   if (form) form.addEventListener("submit", onRecalc);
   wireME();
   wirePlanSettings();
-  wireJudge();
   wirePlaces();
 }
 
 // Place pickers (build system, market region): fetched
-// autocomplete in the same shape as the judge picker, type to
-// search, click to fill. The system box submits the picked NAME
-// (the server resolves names as before); the market box fills
-// a hidden field with the region id, "guide" for the pinned
-// The Forge row. Focusing a box that still holds the rendered
+// autocomplete, type to search, click to fill. The system box
+// submits the picked NAME (the server resolves names as before);
+// the market box fills a hidden field with the region id, "guide"
+// for the pinned The Forge row. Focusing a box that still holds the rendered
 // value selects it and lists only the pinned row, so typing
 // replaces it instead of searching for it.
 var placeClosers = [];
@@ -1148,56 +1134,6 @@ function wirePlace(inputID, listID, kind, pinned, onPick) {
   placeClosers.push(function (target) {
     if (!input.parentElement.contains(target)) close();
   });
-}
-
-// Judge-as picker: the same filterable dropdown as the
-// character selectors elsewhere. Picks are submit buttons,
-// so choosing one flows through the normal recalculate path
-// (dynamic, or native without JS); typing only filters.
-function wireJudge() {
-  var input = document.getElementById("judge-q"), list = document.getElementById("judge-suggest");
-  if (!input || !list) return;
-  var current = input.getAttribute("data-judge-current") || "";
-  function filter() {
-    var q = input.value.toLowerCase().trim();
-    list.querySelectorAll("[data-judge-pick]").forEach(function (b) {
-      var t = (b.textContent || "").toLowerCase();
-      b.hidden = !!q && t.indexOf(q) === -1;
-    });
-  }
-  input.addEventListener("focus", function () {
-    input.value = "";
-    filter();
-    list.hidden = false;
-    input.setAttribute("aria-expanded", "true");
-  });
-  input.addEventListener("input", function () {
-    filter();
-    list.hidden = false;
-  });
-  input.addEventListener("keydown", function (ev) {
-    if (ev.key === "Escape") {
-      list.hidden = true;
-      input.setAttribute("aria-expanded", "false");
-      input.blur();
-      if (!input.value && current) input.value = current;
-    }
-  });
-  // One document listener for every reboot: it always reads
-  // the live DOM, so swapped-in pickers keep working.
-  if (!judgeDocWired) {
-    judgeDocWired = true;
-    document.addEventListener("click", function (ev) {
-      var live = document.getElementById("judge-q"), liveList = document.getElementById("judge-suggest");
-      if (!live || !liveList) return;
-      if (!live.parentElement.contains(ev.target)) {
-        liveList.hidden = true;
-        live.setAttribute("aria-expanded", "false");
-        var cur = live.getAttribute("data-judge-current") || "";
-        if (!live.value && cur) live.value = cur;
-      }
-    });
-  }
 }
 
 // Re-lay the tree when the plan's box crosses the list threshold.

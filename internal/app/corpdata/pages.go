@@ -163,7 +163,6 @@ type corpJournalRow struct {
 	Amount  string // signed, esi.FormatISK
 	Balance string
 	Desc    string
-	In      bool // money into the division
 }
 
 // corpTxnRow is one transaction line of the selected division.
@@ -316,7 +315,6 @@ func (app *mod) handleCorpWallets(w http.ResponseWriter, r *http.Request) {
 				Amount:  esi.FormatISK(e.Amount),
 				Balance: esi.FormatISK(e.Balance),
 				Desc:    e.Description,
-				In:      e.Amount > 0,
 			})
 		}
 	case journalState.Forbidden:

@@ -12,13 +12,13 @@
      as its title, and how it changed. */}}
 {{define "w-lead"}}<div class="w-lead">
   {{if .Label}}<span class="w-lead-label">{{.Label}}</span>{{end}}
-  <span class="w-lead-value" title="{{.Full}}">{{if .Href}}<a href="{{.Href}}">{{.Value}}</a>{{else}}{{.Value}}{{end}}{{if .Unit}} <small>{{.Unit}}</small>{{end}}</span>
-  {{if .Change}}<span class="w-lead-change {{.Tone}}" title="{{.ChangeText}}"><span class="w-arrow" aria-hidden="true">{{if .Up}}&#9650;{{else}}&#9660;{{end}}</span> {{.Change}}{{if .Sub}} <small>{{.Sub}}</small>{{end}}</span>{{else if .Sub}}<span class="w-lead-sub">{{.Sub}}</span>{{end}}
+  <span class="w-lead-value" title="{{.Full}}">{{if .Href}}<a href="{{.Href}}">{{signed .Value}}</a>{{else}}{{signed .Value}}{{end}}{{if .Unit}} <small>{{.Unit}}</small>{{end}}</span>
+  {{if .Change}}<span class="w-lead-change {{.Tone}}" title="{{.ChangeText}}"><span class="w-arrow" aria-hidden="true">{{if .Up}}&#9650;{{else}}&#9660;{{end}}</span> {{.Change}}{{if .Sub}} <small>{{.Sub}}</small>{{end}}</span>{{else if .Sub}}<span class="w-lead-sub">{{signed .Sub}}</span>{{end}}
 </div>{{end}}
 
 {{/* w-tiles ([]wTile): a row of stat tiles. Where rows are fixed, a
      second row of tiles that would not fit is not drawn. */}}
-{{define "w-tiles"}}<div class="w-tiles">{{range .}}<div class="l-stat w-tile"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value" title="{{.Full}}">{{if .Href}}<a href="{{.Href}}">{{.Value}}</a>{{else}}{{.Value}}{{end}}{{if .Unit}} <small>{{.Unit}}</small>{{end}}</span>{{if .Sub}}<span class="l-stat-sub">{{.Sub}}</span>{{end}}</div>{{end}}</div>{{end}}
+{{define "w-tiles"}}<div class="w-tiles">{{range .}}<div class="l-stat w-tile"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value" title="{{.Full}}">{{if .Href}}<a href="{{.Href}}">{{signed .Value}}</a>{{else}}{{signed .Value}}{{end}}{{if .Unit}} <small>{{.Unit}}</small>{{end}}</span>{{if .Sub}}<span class="l-stat-sub">{{.Sub}}</span>{{end}}</div>{{end}}</div>{{end}}
 
 {{/* w-chart (*wChart): a line or stacked area chart that fills its
      slot. A legend for two or more series, value ticks on the
@@ -71,7 +71,7 @@
 
 {{/* w-rank (*wRanked): ranked bars, largest first. The list fits its
      card like any list (data-w-fit) and ends in "N more". */}}
-{{define "w-rank"}}<ol class="w-rank" data-w-fit aria-label="{{.Label}}">{{range .Rows}}<li><span class="w-rank-name">{{if .Link}}{{.Link}}{{else}}{{.Name}}{{end}}</span><span class="w-rank-val" title="{{.Full}}">{{.Text}}</span><span class="w-rank-bar" aria-hidden="true"><span class="w-s1 {{geo "w" .Pct}}"></span></span></li>{{end}}</ol>{{end}}
+{{define "w-rank"}}<ol class="w-rank" data-w-fit aria-label="{{.Label}}">{{range .Rows}}<li><span class="w-rank-name">{{if .Link}}{{.Link}}{{else}}{{.Name}}{{end}}</span><span class="w-rank-val" title="{{.Full}}">{{signed .Text}}</span><span class="w-rank-bar" aria-hidden="true"><span class="w-s1 {{geo "w" .Pct}}"></span></span></li>{{end}}</ol>{{end}}
 
 {{/* w-meters: name, bar and figure rows (slots used of available,
      queue length, fuel days). Each row has .Name, .Pct (0 to 100),

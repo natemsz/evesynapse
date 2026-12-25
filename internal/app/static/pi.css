@@ -14,8 +14,7 @@
 .pi-strip-text .pi-coverage { margin-top: 0.3rem; font-size: var(--fs-lg); }
 .pi-strip-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
 .pi-prov { color: var(--muted); font-size: var(--fs-md); }
-.pi-coverage.pos { color: var(--good); font-weight: 600; }
-.pi-coverage.neg { color: var(--bad); font-weight: 600; }
+.pi-coverage:is(.pos, .neg) { font-weight: 600; }
 .pi-note { margin: var(--space-3) 0; }
 .pi-sub { margin: -0.2rem 0 var(--space-2); color: var(--muted); }
 

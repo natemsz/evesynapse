@@ -8,6 +8,7 @@ import (
 	"html"
 	"html/template"
 	"math"
+	"regexp"
 	"strings"
 )
 
@@ -216,17 +217,36 @@ func secStatus(sec float64) template.HTML {
 	return template.HTML(fmt.Sprintf(`<span class="sec sec-%d">%s</span>`, tier, text))
 }
 
-// signClass is "neg" for a formatted amount below zero, "pos" for one
-// above, "" for zero or blank: red and green in the money columns.
+// signClass is the color of an amount that is gained or lost: "neg" for
+// one written below zero, "pos" for one above, "" for zero or blank.
 func signClass(amount string) string {
 	a := strings.TrimSpace(amount)
 	switch {
+	case strings.Trim(a, "+-−—0.,% ISK") == "":
+		return ""
 	case strings.HasPrefix(a, "-") || strings.HasPrefix(a, "−"):
 		return "neg"
-	case strings.Trim(a, "0.,+ ") == "":
-		return ""
 	}
 	return "pos"
+}
+
+// signedAmount is an amount written with its sign, and its unit.
+var signedAmount = regexp.MustCompile(`(?:^|[\s(])([+\-−]\d+(?:,\d{3})*(?:\.\d+)?(?:[\s\x{00a0}]?(?:%|[KMBT]\b|ISK\b))*)`)
+
+// signed writes text with its signed amounts in the color of their sign,
+// and leaves every other figure as it is.
+func signed(text string) template.HTML {
+	var b strings.Builder
+	at := 0
+	for _, m := range signedAmount.FindAllStringSubmatchIndex(text, -1) {
+		amount := text[m[2]:m[3]]
+		if class := signClass(amount); class != "" {
+			b.WriteString(html.EscapeString(text[at:m[2]]) + `<span class="` + class + `">` + html.EscapeString(amount) + `</span>`)
+			at = m[3]
+		}
+	}
+	b.WriteString(html.EscapeString(text[at:]))
+	return template.HTML(b.String())
 }
 
 // stationLink renders an NPC station name as a link to the
@@ -371,8 +391,8 @@ func linkFuncMap() template.FuncMap {
 		// Not a link: the classes that size or place an element
 		// without script (ui_geometry.go, geo.css).
 		"geo": geoClass,
-		// Not a link: an amount's sign as a class, "neg" or "pos".
-		"signClass": signClass,
+		// Not links: an amount's sign as a class, and its color in a text.
+		"signClass": signClass, "signed": signed,
 		// Not a link: how a stored time is written out (core_timestamps.go).
 		"rfc3339": rfc3339,
 		// Not a link: a whole number with thousands separators (the

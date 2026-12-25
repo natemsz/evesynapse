@@ -109,7 +109,7 @@
   <div class="l-tiles l-tiles--money l-focus">
     <div class="l-stat"><span class="l-stat-label">Sell value</span><span class="l-stat-value">{{.Revenue}}</span><span class="l-stat-sub">{{.AmountStr}} &times; {{.Target}}{{if .RevenueBuy}} · Instant buy {{.RevenueBuy}}{{end}}</span></div>
     <div class="l-stat"><span class="l-stat-label">Raw cost</span><span class="l-stat-value">{{.RawCost}}</span><span class="l-stat-sub">every R0 in the chain, bought</span></div>
-    <div class="l-stat{{if eq .ProfitWholeCls "pos"}} ok{{else if eq .ProfitWholeCls "neg"}} hot{{end}}"><span class="l-stat-label">Whole-chain profit</span><span class="l-stat-value">{{.ProfitWhole}}</span><span class="l-stat-sub">{{.MarginWhole}} margin, after POCO taxes{{if .ProfitWholeBuy}} · Instant {{.ProfitWholeBuy}} ({{.MarginWholeBuy}}){{end}}</span></div>
+    <div class="l-stat{{with signClass .ProfitWhole}}{{if eq . "neg"}} hot{{else}} ok{{end}}{{end}}"><span class="l-stat-label">Whole-chain profit</span><span class="l-stat-value">{{.ProfitWhole}}</span><span class="l-stat-sub"><span class="{{signClass .MarginWhole}}">{{.MarginWhole}}</span> margin, after POCO taxes{{if .ProfitWholeBuy}} · Instant {{.ProfitWholeBuy}} ({{.MarginWholeBuy}}){{end}}</span></div>
     <div class="l-stat"><span class="l-stat-label">POCO taxes</span><span class="l-stat-value">{{.ExportTax}}</span><span class="l-stat-sub">exporting the product; importing about {{.ImportTax}}</span></div>
   </div>
 
@@ -126,7 +126,7 @@
     </table>
     </div>
     <p class="prose">Factories is how many run side by side to finish the batch inside 24 hours of continuous running. Halve the window and the counts roughly double; extractor ECUs scale with your yield setting.</p>
-    <p><small>Buying only the target's direct inputs instead costs {{.StepCost}} (profit {{.ProfitStep}} after POCO taxes, {{.MarginStep}}). Whole-chain prices every raw at market; the direct-input check prices one tier. Neither counts hauling or what the extractors could make instead, so compare both before committing planets.</small></p>
+    <p><small>Buying only the target's direct inputs instead costs {{.StepCost}} (profit {{.ProfitStep}} after POCO taxes, <span class="{{signClass .MarginStep}}">{{.MarginStep}}</span>). Whole-chain prices every raw at market; the direct-input check prices one tier. Neither counts hauling or what the extractors could make instead, so compare both before committing planets.</small></p>
   </section>
   {{end}}
 </div>
@@ -169,7 +169,7 @@
     <div class="tw">
     <table data-narrow="scroll">
       <thead><tr><th>Product</th><th>Margin</th><th>Profit</th></tr></thead>
-      <tbody>{{range .Profitable}}<tr{{if .On}} class="yours"{{end}}><td><a href="{{.URL}}">{{.Name}}</a></td><td><span class="pi-margin">{{if .BarPct}}{{template "meter" .BarPct}}{{end}}<span class="{{.Class}}">{{.Margin}}</span></span></td><td class="{{.Class}}">{{.Profit}}</td></tr>{{end}}</tbody>
+      <tbody>{{range .Profitable}}<tr{{if .On}} class="yours"{{end}}><td><a href="{{.URL}}">{{.Name}}</a></td><td><span class="pi-margin">{{if .BarPct}}{{template "meter" .BarPct}}{{end}}<span class="{{signClass .Margin}}">{{.Margin}}</span></span></td><td class="{{signClass .Profit}}">{{.Profit}}</td></tr>{{end}}</tbody>
     </table>
     </div>
     <p><small>Whole-chain margin with every raw bought, before hauling. Pick one to plan it.</small></p>

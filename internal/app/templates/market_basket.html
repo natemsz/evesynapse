@@ -18,9 +18,9 @@
   <div class="l-stat"><span class="l-stat-label">Sell price</span><span class="l-stat-value"{{if .ValueBuy}} title="{{.ValueBuy}} ISK"{{end}}>{{if .ValueBuy}}{{.ValueBuyShort}} <small>ISK</small>{{else}}—{{end}}</span><span class="l-stat-sub">Sold into buy orders at the {{.Basket.RegionName}} hub</span></div>
   <div class="l-stat bk-chg"><span class="l-stat-label">Change</span>
     <dl class="bk-chg-list">
-      <div><dt>1 day</dt><dd>{{if .Chg1.Text}}<span class="mt-chg {{.Chg1.Dir}}">{{.Chg1.Text}}</span> <small>{{.Delta1}} ISK</small>{{else}}<small>no full day yet</small>{{end}}</dd></div>
-      <div><dt>7 days</dt><dd>{{if .Chg7.Text}}<span class="mt-chg {{.Chg7.Dir}}">{{.Chg7.Text}}</span> <small>{{.Delta7}} ISK</small>{{else}}<small>no full day yet</small>{{end}}</dd></div>
-      <div><dt>30 days</dt><dd>{{if .Chg30.Text}}<span class="mt-chg {{.Chg30.Dir}}">{{.Chg30.Text}}</span> <small>{{.Delta30}} ISK</small>{{else}}<small>no full day yet</small>{{end}}</dd></div>
+      <div><dt>1 day</dt><dd>{{if .Chg1.Text}}<span class="mt-chg {{.Chg1.Dir}}">{{.Chg1.Text}}</span> <small class="{{signClass .Delta1}}">{{.Delta1}} ISK</small>{{else}}<small>no full day yet</small>{{end}}</dd></div>
+      <div><dt>7 days</dt><dd>{{if .Chg7.Text}}<span class="mt-chg {{.Chg7.Dir}}">{{.Chg7.Text}}</span> <small class="{{signClass .Delta7}}">{{.Delta7}} ISK</small>{{else}}<small>no full day yet</small>{{end}}</dd></div>
+      <div><dt>30 days</dt><dd>{{if .Chg30.Text}}<span class="mt-chg {{.Chg30.Dir}}">{{.Chg30.Text}}</span> <small class="{{signClass .Delta30}}">{{.Delta30}} ISK</small>{{else}}<small>no full day yet</small>{{end}}</dd></div>
     </dl>
   </div>
 </div>

@@ -38,8 +38,6 @@
 .co-wallets .l-panes { --l-dir: 19rem; }
 .co-in { --l-stat-color: var(--good); }
 .co-out { --l-stat-color: var(--bad); }
-td.co-in { color: var(--good); }
-td.co-out { color: var(--bad); }
 .co-ledgers { margin-top: var(--space-4); }
 .co-ledgers .co-filter { display: block; width: 100%; margin: 0 0 var(--space-3); }
 .co-side { padding: 0.05rem 0.4rem; border: 1px solid currentColor; border-radius: var(--r-xs); font-size: var(--fs-xs); text-transform: uppercase; }
@@ -242,9 +240,8 @@ form.co-card > label { flex: none !important; }
   & .co-pairs { margin: 0; }
   & .co-pairs > div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .35rem 0; border-top: 1px solid var(--hairline); font-size: var(--fs-sm); }
   & .co-pairs > div:first-child { border-top: 0; }
-  & .co-pairs dd { margin: 0; text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; color: var(--text-bright); }
-  & .co-pairs .pos { color: var(--good); }
-  & .co-pairs .neg { color: var(--bad); }
+  & .co-pairs dd { margin: 0; text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+  & .co-pairs dd:where(:not(.pos, .neg)) { color: var(--text-bright); }
   & .co-missing dd { font-family: var(--font-body); color: var(--muted); }
   & .co-members { margin-top: .4rem; }
   & .co-members li, & .co-doctrines li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .7rem; padding: .4rem 0; border-top: 1px solid var(--hairline); font-size: var(--fs-sm); }

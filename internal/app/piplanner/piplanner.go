@@ -95,7 +95,6 @@ type piProfitRow struct {
 	Margin    string
 	MarginVal float64
 	Profit    string
-	Class     string
 }
 
 type piPlannerView struct {
@@ -127,7 +126,6 @@ type piPlannerView struct {
 	RawCost        string
 	StepCost       string
 	ProfitWhole    string
-	ProfitWholeCls string
 	MarginWhole    string
 	ProfitWholeBuy string
 	MarginWholeBuy string
@@ -608,11 +606,6 @@ func fillPIPlanDisplay(view *piPlannerView, plan *piplan.Plan, ids map[string]in
 	view.MarginWhole = "—"
 	if plan.RevenueKnown && plan.RawCostKnown {
 		view.MarginWhole = fmt.Sprintf("%+.1f%%", plan.MarginWhole)
-		if plan.ProfitWhole > 0 {
-			view.ProfitWholeCls = "pos"
-		} else if plan.ProfitWhole < 0 {
-			view.ProfitWholeCls = "neg"
-		}
 	}
 	view.ProfitStep = isk(plan.ProfitStep, plan.RevenueKnown && plan.StepCostKnown)
 	view.MarginStep = "—"
@@ -757,15 +750,9 @@ func piProfitableChains(prices map[string]float64, s piplan.Settings, target str
 			if err != nil || !plan.RevenueKnown || !plan.RawCostKnown || plan.Revenue <= 0 {
 				continue
 			}
-			cls := ""
-			if plan.ProfitWhole > 0 {
-				cls = "pos"
-			} else if plan.ProfitWhole < 0 {
-				cls = "neg"
-			}
 			rows = append(rows, piProfitRow{
 				Name: name, Margin: fmt.Sprintf("%+.1f%%", plan.MarginWhole), MarginVal: plan.MarginWhole,
-				Profit: esi.FormatISK(plan.ProfitWhole), Class: cls,
+				Profit: esi.FormatISK(plan.ProfitWhole),
 			})
 		}
 	}

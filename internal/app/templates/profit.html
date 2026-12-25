@@ -119,7 +119,7 @@
 {{with .Turnover}}<div class="pf-card">
   <div class="viz-head"><h4>Turnover vs profit<span class="info-tip" tabindex="0"><span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">The wide track is all the ISK an activity moved. The bright bar is the part it kept.</span></span></h4><nav class="l-seg" aria-label="Turnover readout">{{range $.Profit.BulLinks}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav></div>
   <div class="pf-bullets">
-  {{range .}}<div class="pf-bullet"><span class="pf-bullet-name">{{.Label}}</span><svg viewBox="0 0 {{.W}} {{.H}}" preserveAspectRatio="none" aria-hidden="true"><rect class="bullet-track" x="0" y="0" width="{{.TrackW}}" height="{{.H}}"/><rect class="{{.NetClass}}" x="0" y="0" width="{{printf "%.1f" .NetW}}" height="{{.H}}"/></svg><span class="pf-bullet-val">{{.Readout}}<br><small class="mt-reqs">moved {{.Moved}}</small></span></div>{{end}}
+  {{range .}}<div class="pf-bullet"><span class="pf-bullet-name">{{.Label}}</span><svg viewBox="0 0 {{.W}} {{.H}}" preserveAspectRatio="none" aria-hidden="true"><rect class="bullet-track" x="0" y="0" width="{{.TrackW}}" height="{{.H}}"/><rect class="{{.NetClass}}" x="0" y="0" width="{{printf "%.1f" .NetW}}" height="{{.H}}"/></svg><span class="pf-bullet-val"><span class="{{.NetClass}}-tx">{{.Readout}}</span><br><small class="mt-reqs">moved {{.Moved}}</small></span></div>{{end}}
   </div>
 </div>{{end}}
 </div>

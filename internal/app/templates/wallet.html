@@ -19,7 +19,7 @@
 {{with .Wallet}}
 {{if .Tiles}}
 <div class="l-tiles l-tiles--money l-focus wl-tiles l-root">
-  {{range .Tiles}}<div class="l-stat{{if .Tone}} wl-{{.Tone}}{{end}}"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}</span></div>{{end}}
+  {{range .Tiles}}<div class="l-stat{{if .Tone}} wl-{{.Tone}}{{end}}"><span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{signed .Sub}}</span></div>{{end}}
 </div>
 {{end}}
 
@@ -52,7 +52,7 @@
 <ul class="wl-flist">{{range .Sources}}<li><a class="wl-fitem{{if .On}} on{{end}}" href="{{.Href}}"><span class="wl-fname">{{.Label}}</span><span class="wl-fval wl-in">{{.Total}} <small>{{.Pct}}%</small></span><span class="wl-fbar"><span class="wl-fbar-in {{.PctClass}}"></span></span></a></li>{{end}}</ul>{{end}}
 {{if .Sinks}}<h4 class="wl-h">Where it went <span class="wl-out">{{.OutTotal}}</span></h4>
 <ul class="wl-flist">{{range .Sinks}}<li><a class="wl-fitem{{if .On}} on{{end}}" href="{{.Href}}"><span class="wl-fname">{{.Label}}</span><span class="wl-fval wl-out">{{.Total}} <small>{{.Pct}}%</small></span><span class="wl-fbar"><span class="wl-fbar-out {{.PctClass}}"></span></span></a></li>{{end}}</ul>{{end}}
-<p class="wl-note">{{if .Kept}}{{.Kept}}.{{end}}{{if .BestSeller}} Best seller: {{itemLink .BestSellerID .BestSeller}} ({{.BestSellerISK}}).{{end}}</p>
+<p class="wl-note">{{if .Kept}}{{signed .Kept}}.{{end}}{{if .BestSeller}} Best seller: {{itemLink .BestSellerID .BestSeller}} ({{.BestSellerISK}}).{{end}}</p>
 {{end}}
 {{end}}
 </section>
@@ -94,7 +94,7 @@
   <thead><tr><th>Date</th><th>Type</th><th>Amount</th><th data-col="extra">Balance</th><th>Parties</th><th>Description</th></tr></thead>
   <tbody>
   {{range .JournalRows}}
-    <tr><td>{{.Date}}</td><td>{{.Type}}</td><td>{{.Amount}} ISK</td><td>{{.Balance}} ISK</td><td>{{if .ShowParties}}{{if eq .FromKind "character"}}{{charLink $.ViewerChars .FromID .FromName}}{{else if eq .FromKind "corporation"}}{{corpLink .FromID .FromName}}{{else if eq .FromKind "alliance"}}{{allianceLink .FromID .FromName}}{{else}}{{.FromName}}{{end}} → {{if eq .ToKind "character"}}{{charLink $.ViewerChars .ToID .ToName}}{{else if eq .ToKind "corporation"}}{{corpLink .ToID .ToName}}{{else if eq .ToKind "alliance"}}{{allianceLink .ToID .ToName}}{{else}}{{.ToName}}{{end}}{{end}}</td><td>{{.Desc}}</td></tr>
+    <tr><td>{{.Date}}</td><td>{{.Type}}</td><td class="{{signClass .Amount}}">{{.Amount}} ISK</td><td>{{.Balance}} ISK</td><td>{{if .ShowParties}}{{if eq .FromKind "character"}}{{charLink $.ViewerChars .FromID .FromName}}{{else if eq .FromKind "corporation"}}{{corpLink .FromID .FromName}}{{else if eq .FromKind "alliance"}}{{allianceLink .FromID .FromName}}{{else}}{{.FromName}}{{end}} → {{if eq .ToKind "character"}}{{charLink $.ViewerChars .ToID .ToName}}{{else if eq .ToKind "corporation"}}{{corpLink .ToID .ToName}}{{else if eq .ToKind "alliance"}}{{allianceLink .ToID .ToName}}{{else}}{{.ToName}}{{end}}{{end}}</td><td>{{.Desc}}</td></tr>
   {{end}}
   </tbody>
 </table>

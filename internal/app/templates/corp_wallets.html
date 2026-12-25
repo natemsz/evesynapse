@@ -83,7 +83,7 @@
           <thead><tr><th>Date</th><th>Type</th><th class="mt-num">Amount</th><th class="mt-num" data-col="extra">Balance</th><th>Description</th></tr></thead>
           <tbody>
           {{range .Journal}}
-            <tr class="cw-jrow" data-search="{{.Type}} {{.Desc}}"><td>{{.Date}}</td><td>{{.Type}}</td><td class="mt-num {{if .In}}co-in{{else}}co-out{{end}}">{{.Amount}} ISK</td><td class="mt-num">{{.Balance}} ISK</td><td>{{.Desc}}</td></tr>
+            <tr class="cw-jrow" data-search="{{.Type}} {{.Desc}}"><td>{{.Date}}</td><td>{{.Type}}</td><td class="mt-num {{signClass .Amount}}">{{.Amount}} ISK</td><td class="mt-num">{{.Balance}} ISK</td><td>{{.Desc}}</td></tr>
           {{end}}
           </tbody>
         </table>

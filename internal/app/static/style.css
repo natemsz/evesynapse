@@ -1791,7 +1791,7 @@ tbody th { font-weight: 400; }
 .chip small { font-size: inherit; }
 /* Kicker: a sub-section inside a panel, under the panel's title.
    Every h4 is one; a smaller heading of another level joins here. */
-h4, h5, .km-h, .bt-h, .cs-dhead-t, .rx-h, .sov-h3, .wl-h, .lp-h, .ib-sub, .bt-sub,
+h4, h5, .km-h, .bt-h, .cs-dhead-t, .rx-h, .bd-h, .sov-h3, .wl-h, .lp-h, .ib-sub, .bt-sub,
 .kp-fit h3, .bk-sub, .tr-key-col h3, .fit-vkeys h2, .slotsec h4, .pi-col h4,
 .kb-top h2, .fit-group > h4,
 :is(.is-bonuses, .is-fits, .is-attrs, .is-skills) h4 {
@@ -2135,9 +2135,10 @@ dd, .kpi-v, .fit-gl > b, .fit-vcorner > b, .fit-win-fig, .fit-bar-nums, .fit-cou
    status, a count) keeps the numeral face, and a pill that names its
    own face keeps it (no specificity here, so any class rule wins). */
 :where(td, dd) :where([class*="pill"], [class*="badge"], [class*="tag"], .cs-rolltag):where(:not(.sec, .sec-pill, .mkt-badge, [class*="stag"])) { font-family: var(--font-body); }
-/* Money in and out: losses soft red, gains muted green. */
-td.neg, .neg { color: var(--bad); }
-td.pos, .pos { color: var(--good); }
+/* A loss and a gain (signClass, signed). Two classes strong, so no
+   figure's own color hides its sign. */
+:root .neg { color: var(--bad); }
+:root .pos { color: var(--good); }
 .watch-matches td:last-child, .watch-matches th:last-child { width: 1%; white-space: nowrap; text-align: right; }
 .flow-figs td { text-align: right; white-space: nowrap; }
 .flow-figs tbody th { white-space: nowrap; }

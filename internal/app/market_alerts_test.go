@@ -447,7 +447,7 @@ func TestMarketPageSectionsZeroOutbound(t *testing.T) {
 		t.Fatalf("market: status %d", code)
 	}
 	mustContain(t, "/market/", body,
-		"Watchlist", "Tritanium", "&#43;8.0%", "up 8.0% over 7 days",
+		"Watchlist", "Tritanium", `<span class="pos">+8.0%</span>`, "up 8.0% over 7 days",
 	)
 	if got := transport.calls.Load(); got != 0 {
 		t.Fatalf("market render made %d outbound calls, want 0", got)

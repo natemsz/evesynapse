@@ -349,7 +349,7 @@
         <td>{{.Region}}</td>
         <td class="num">{{if .BestSell}}{{.BestSell}}{{if .CheapestSell}} <span class="ib-tag ok">Lowest</span>{{end}}{{else}}-{{end}}</td>
         <td class="num">{{if .BestBuy}}{{.BestBuy}}{{if .TopBuy}} <span class="ib-tag ok">Highest</span>{{end}}{{else}}-{{end}}</td>
-        <td class="num">{{if .Spread}}{{.Spread}}{{else}}-{{end}}</td>
+        <td class="num">{{if .Spread}}{{signed .Spread}}{{else}}-{{end}}</td>
       </tr>{{end}}
       </tbody>
     </table>

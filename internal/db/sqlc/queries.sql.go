@@ -1486,10 +1486,24 @@ func (q *Queries) ListKillmailDetailsByCharacter(ctx context.Context, characterI
 }
 
 const listLiquidCoreTypes = `-- name: ListLiquidCoreTypes :many
+WITH RECURSIVE types AS (
+  (SELECT h.type_id FROM market_history h WHERE h.region_id = $1 ORDER BY h.type_id LIMIT 1)
+  UNION ALL
+  SELECT (SELECT h.type_id FROM market_history h
+          WHERE h.region_id = $1 AND h.type_id > t.type_id
+          ORDER BY h.type_id LIMIT 1)
+  FROM types t WHERE t.type_id IS NOT NULL
+), week AS (
+  SELECT to_char(MAX(latest.date)::date - INTERVAL '7 days', 'YYYY-MM-DD') AS since
+  FROM types t CROSS JOIN LATERAL (
+    SELECT MAX(h.date) AS date FROM market_history h
+    WHERE h.region_id = $1 AND h.type_id = t.type_id
+  ) latest
+)
 SELECT mh.type_id, SUM(mh.volume * mh.average)::bigint AS isk_velocity
-FROM market_history mh
-WHERE mh.region_id = $1
-  AND mh.date >= (SELECT to_char(MAX(mh2.date)::date - INTERVAL '7 days', 'YYYY-MM-DD') FROM market_history mh2 WHERE mh2.region_id = $1)
+FROM types t
+JOIN market_history mh ON mh.region_id = $1 AND mh.type_id = t.type_id
+WHERE mh.date >= (SELECT since FROM week)
 GROUP BY mh.type_id
 ORDER BY isk_velocity DESC
 LIMIT $2::bigint
@@ -1505,6 +1519,9 @@ type ListLiquidCoreTypesRow struct {
 	IskVelocity int64 `json:"isk_velocity"`
 }
 
+// The region's busiest items by ISK traded in its latest week of history.
+// Walks the (region, item, date) key item by item: a plain filter on region
+// and date reads the whole table.
 func (q *Queries) ListLiquidCoreTypes(ctx context.Context, arg ListLiquidCoreTypesParams) ([]ListLiquidCoreTypesRow, error) {
 	rows, err := q.db.Query(ctx, listLiquidCoreTypes, arg.RegionID, arg.CoreLimit)
 	if err != nil {

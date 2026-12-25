@@ -1,6 +1,16 @@
-<div class="l-tiles" data-narrow="{{.Narrow}}">
-  <a class="l-stat on" href="#running"><small>Running</small><span class="l-stat-value">14</span><span class="l-stat-sub">of 20 slots</span></a>
-  <a class="l-stat ok" href="#ready"><small>Ready</small><span class="l-stat-value">3</span><span class="l-stat-sub">worth 210m ISK</span></a>
-  <a class="l-stat warn" href="#idle"><small>Idle</small><span class="l-stat-value">6</span><span class="l-stat-sub">on 4 pilots</span></a>
-  <div class="l-stat"><small>Next to finish</small><span class="l-stat-value text">Rifter</span><span class="l-stat-sub keep">in 2 hours</span></div>
+<div class="l-stack">
+  <div class="l-tiles l-focus" data-narrow="{{.Narrow}}">
+    <a class="l-stat on" href="#running"><span class="l-stat-label">Running</span><span class="l-stat-value">14</span><span class="l-stat-sub">of 20 slots</span></a>
+    <a class="l-stat ok" href="#ready"><span class="l-stat-label">Ready</span><span class="l-stat-value">3</span><span class="l-stat-sub">worth 210m ISK</span></a>
+    <a class="l-stat warn" href="#idle"><span class="l-stat-label">Idle</span><span class="l-stat-value">6</span><span class="l-stat-sub">on 4 pilots</span></a>
+    <div class="l-stat"><span class="l-stat-label">Next to finish</span><span class="l-stat-value text">Rifter</span><span class="l-stat-sub keep">in 2 hours</span></div>
+  </div>
+  <div class="l-tiles l-tiles--money" data-narrow="{{.Narrow}}">
+    <div class="l-stat ok"><span class="l-stat-label">Made this month</span><span class="l-stat-value">+4.82b</span><span class="l-stat-sub">from 312 sales</span></div>
+    <div class="l-stat hot"><span class="l-stat-label">Lost to fees</span><span class="l-stat-value">-391m</span><span class="l-stat-sub">tax and broker fees</span></div>
+  </div>
+  <div class="l-tiles l-flat" data-narrow="{{.Narrow}}">
+    <div class="l-stat"><span class="l-stat-label">Jobs this month</span><span class="l-stat-value">128</span></div>
+    <div class="l-stat"><span class="l-stat-label">Longest job</span><span class="l-stat-value">18 days</span></div>
+  </div>
 </div>

@@ -4245,8 +4245,8 @@ summary.as-select::-webkit-details-marker { display: none; }
   border-color: var(--warn);
 }
 .lvl i.training {
-  background: var(--good);
-  border-color: var(--good);
+  background: var(--info);
+  border-color: var(--info);
   animation: lvl-pulse 1.2s ease-in-out infinite;
 }
 .lvl i.queued {

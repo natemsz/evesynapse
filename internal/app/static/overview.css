@@ -210,9 +210,9 @@
 .ov-pips i { flex: none; width: 0.7rem; height: 0.7rem; border: 1px solid var(--box-edge); border-radius: 2px; }
 .ov-pips i.f { background: var(--gold); border-color: var(--gold); }
 .ov-pips i.plan { background: var(--accent); border-color: var(--accent); }
-/* The level in training blinks blue, the same pulse the level
-   boxes use on the home page (lvl-pulse in style.css). */
-.ov-pips i.train { background: #3fa9f5; border-color: #3fa9f5; animation: lvl-pulse 1.2s ease-in-out infinite; }
+/* The level in training blinks, as in the level boxes on the Home page
+   (lvl-pulse in style.css). */
+.ov-pips i.train { background: var(--info); border-color: var(--info); animation: lvl-pulse 1.2s ease-in-out infinite; }
 .ov-rank { margin-top: 0.25rem; color: var(--muted); font-size: var(--fs-xs); }
 .ov-attr { color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
 .ov-val small { display: block; color: var(--muted); font-weight: 400; }

@@ -209,9 +209,9 @@
 
 {{define "br-damage"}}{{$ship := eq .Damage.What "Ship"}}
 <div class="l-split">
-  <div class="l-stat"><small>Damage dealt</small><span class="l-stat-value">{{.Damage.Total}}</span><span class="l-stat-sub">on ships that died</span></div>
-  <div class="l-stat"><small>Pilots</small><span class="l-stat-value">{{.Damage.Pilots}}</span><span class="l-stat-sub">did damage</span></div>
-  <div class="l-stat"><small>Kinds of ship</small><span class="l-stat-value">{{.Damage.Ships}}</span><span class="l-stat-sub">flown in the battle</span></div>
+  <div class="l-stat"><span class="l-stat-label">Damage dealt</span><span class="l-stat-value">{{.Damage.Total}}</span><span class="l-stat-sub">on ships that died</span></div>
+  <div class="l-stat"><span class="l-stat-label">Pilots</span><span class="l-stat-value">{{.Damage.Pilots}}</span><span class="l-stat-sub">did damage</span></div>
+  <div class="l-stat"><span class="l-stat-label">Kinds of ship</span><span class="l-stat-value">{{.Damage.Ships}}</span><span class="l-stat-sub">flown in the battle</span></div>
 </div>
 <section class="l-panel" id="br-damage" aria-labelledby="br-damage-h">
   <div class="l-panel-head"><h2 id="br-damage-h">Damage dealt</h2>

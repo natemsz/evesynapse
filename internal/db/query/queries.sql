@@ -162,10 +162,27 @@ SELECT payload FROM killmail_details
 ORDER BY fetched_at DESC
 LIMIT sqlc.arg(row_limit)::bigint;
 -- name: ListLiquidCoreTypes :many
+-- The region's busiest items by ISK traded in its latest week of history.
+-- Walks the (region, item, date) key item by item: a plain filter on region
+-- and date reads the whole table.
+WITH RECURSIVE types AS (
+  (SELECT h.type_id FROM market_history h WHERE h.region_id = sqlc.arg(region_id) ORDER BY h.type_id LIMIT 1)
+  UNION ALL
+  SELECT (SELECT h.type_id FROM market_history h
+          WHERE h.region_id = sqlc.arg(region_id) AND h.type_id > t.type_id
+          ORDER BY h.type_id LIMIT 1)
+  FROM types t WHERE t.type_id IS NOT NULL
+), week AS (
+  SELECT to_char(MAX(latest.date)::date - INTERVAL '7 days', 'YYYY-MM-DD') AS since
+  FROM types t CROSS JOIN LATERAL (
+    SELECT MAX(h.date) AS date FROM market_history h
+    WHERE h.region_id = sqlc.arg(region_id) AND h.type_id = t.type_id
+  ) latest
+)
 SELECT mh.type_id, SUM(mh.volume * mh.average)::bigint AS isk_velocity
-FROM market_history mh
-WHERE mh.region_id = sqlc.arg(region_id)
-  AND mh.date >= (SELECT to_char(MAX(mh2.date)::date - INTERVAL '7 days', 'YYYY-MM-DD') FROM market_history mh2 WHERE mh2.region_id = sqlc.arg(region_id))
+FROM types t
+JOIN market_history mh ON mh.region_id = sqlc.arg(region_id) AND mh.type_id = t.type_id
+WHERE mh.date >= (SELECT since FROM week)
 GROUP BY mh.type_id
 ORDER BY isk_velocity DESC
 LIMIT sqlc.arg(core_limit)::bigint;

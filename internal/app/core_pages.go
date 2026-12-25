@@ -231,7 +231,7 @@ func sectionForPage(page string) string {
 	case "home.html":
 		return "home"
 	case "character.html", "characters.html",
-		"assets.html",
+		"assets.html", "profit.html",
 		"killmails.html", "notifications.html":
 		return "pilot"
 	case "fleets.html", "fleet.html", "fleet_composition.html", "fleet_form.html", "fleet_history.html", "fleet_hidden.html", "fleet_permissions.html", "fleet_report.html", "fleet_reports.html", "fleet_leaders.html", "fleet_srp.html", "srp.html", "fleet_example.html":
@@ -239,7 +239,7 @@ func sectionForPage(page string) string {
 	case "industry.html", "industry_jobs.html", "industry_mining.html", "industry_structures.html", "planets.html":
 		return "industry"
 	case "market.html", "market_trends.html", "market_lp.html", "market_baskets.html", "market_basket.html",
-		"profit.html", "system.html", "station.html", "structure.html", "region.html":
+		"system.html", "station.html", "structure.html", "region.html":
 		return "market"
 	case "items.html":
 		return "tools"

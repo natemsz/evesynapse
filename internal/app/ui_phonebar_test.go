@@ -179,7 +179,7 @@ func TestPhoneBottomBarRenders(t *testing.T) {
 		`<a class="phone-sheet-section" href="/intel/kills/" data-section="intel" data-pane-open="intel">`,
 		`<a class="phone-sheet-section" href="/items/" data-section="tools" data-pane-open="tools">`,
 		`<div class="phone-sheet-pane" data-pane="market" data-title="Market" hidden>`,
-		`<a class="phone-sheet-row" href="/orders/"><span class="phone-sheet-label">My Orders</span></a>`,
+		`<a class="phone-sheet-row" href="/contracts/"><span class="phone-sheet-label">My Contracts</span></a>`,
 		`Manage Characters</span>`,
 		`action="/auth/logout"`,
 	} {

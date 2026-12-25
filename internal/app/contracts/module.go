@@ -44,7 +44,7 @@ var Module = module.Module{
 		{
 			Section: "market",
 			Entries: []module.NavEntry{
-				{Href: "/contracts/", Label: "My Contracts", Pages: []string{"contracts.html"}, After: "/orders/"},
+				{Href: "/contracts/", Label: "My Contracts", Pages: []string{"contracts.html"}},
 			},
 		},
 		{

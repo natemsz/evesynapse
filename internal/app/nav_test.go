@@ -40,7 +40,7 @@ func TestSectionTabs(t *testing.T) {
 	for _, want := range []string{
 		`<a href="/market/">Browse</a>`,
 		`<a href="/market/trends/" class="active" aria-current="page">Tools &amp; Analysis</a>`,
-		`<a href="/orders/">My Finances</a>`,
+		`<a href="/contracts/">My Finances</a>`,
 	} {
 		mustContain(t, "market group tabs", tabs, want)
 	}
@@ -91,7 +91,7 @@ func TestSectionTabs(t *testing.T) {
 			last = at
 		}
 	}
-	inOrder(branch("market"), "/market/", "/contracts/search/", "/market/lp/", "/market/trends/", "/market/baskets/", "/market/ideas/", "/market/scanner/", "/market/tradefinder/", "/market/restock/", "/market/leaderboard/", "/orders/", "/contracts/")
+	inOrder(branch("market"), "/market/", "/contracts/search/", "/market/lp/", "/market/trends/", "/market/baskets/", "/market/ideas/", "/market/scanner/", "/market/tradefinder/", "/market/restock/", "/market/leaderboard/", "/contracts/")
 
 	// The corporation strip is grouped: the strip shows the four
 	// clusters, and the page itself is marked in the sub-row under
@@ -263,8 +263,8 @@ func TestSectionGroups(t *testing.T) {
 			t.Errorf("pilot group tab %d = %+v, want %+v", i, ptabs[i], want)
 		}
 	}
-	if len(psub) != 2 || psub[0].Href != "/assets/" || psub[1].Href != "/wallet/" || !psub[1].Active {
-		t.Errorf("pilot sub-row = %+v, want Assets and the active Wallet", psub)
+	if len(psub) != 4 || psub[0].Href != "/assets/" || psub[1].Href != "/wallet/" || !psub[1].Active || psub[2].Href != "/orders/" || psub[3].Href != "/profit/" {
+		t.Errorf("pilot sub-row = %+v, want Assets, the active Wallet, My Orders and Profit Analysis", psub)
 	}
 
 	// The industry strip: Production, Reactions, Planetary and
@@ -309,7 +309,7 @@ func TestSectionGroups(t *testing.T) {
 	wantMTabs := []navLink{
 		{Href: "/market/", Label: "Browse"},
 		{Href: "/market/trends/", Label: "Tools & Analysis", Active: true},
-		{Href: "/orders/", Label: "My Finances"},
+		{Href: "/contracts/", Label: "My Finances"},
 	}
 	if len(mtabs) != len(wantMTabs) {
 		t.Fatalf("market strip has %d group tabs, want %d", len(mtabs), len(wantMTabs))
@@ -397,7 +397,7 @@ func TestNavGroupsMirror(t *testing.T) {
 			hrefs []string
 		}{
 			{"Character", []string{"/character/", "/characters/", "/skills/plans", "/killmails/"}},
-			{"Assets & Money", []string{"/assets/", "/wallet/"}},
+			{"Assets & Money", []string{"/assets/", "/wallet/", "/orders/", "/profit/"}},
 			{"Comms", []string{"/mail/", "/calendar/", "/contacts/"}},
 		}, 1, 1},
 		{"industry", "planets.html", []struct {
@@ -415,7 +415,7 @@ func TestNavGroupsMirror(t *testing.T) {
 		}{
 			{"Browse", []string{"/market/", "/contracts/search/", "/market/abyssal/", "/market/lp/"}},
 			{"Tools & Analysis", []string{"/market/trends/", "/market/heatmap/", "/market/baskets/", "/market/ideas/", "/market/scanner/", "/market/tradefinder/", "/market/restock/", "/market/leaderboard/"}},
-			{"My Finances", []string{"/orders/", "/contracts/", "/profit/"}},
+			{"My Finances", []string{"/contracts/"}},
 		}, 1, 3},
 		{"intel", "intel_fw.html", []struct {
 			label string

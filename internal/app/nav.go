@@ -95,6 +95,7 @@ var sectionNav = map[string][]navEntry{
 		{"/character/", "Overview", []string{"character.html"}},
 		{"/characters/", "Characters", []string{"characters.html"}},
 		{"/assets/", "Assets", []string{"assets.html"}},
+		{"/profit/", "Profit Analysis", []string{"profit.html", "profit_blueprint.html"}},
 		{"/killmails/", "Killmails", []string{"killmails.html"}},
 	},
 	"fitting": {},
@@ -110,7 +111,6 @@ var sectionNav = map[string][]navEntry{
 		{"/market/trends/", "Trends", []string{"market_trends.html"}},
 		{"/market/lp/", "LP Store", []string{"market_lp.html"}},
 		{"/market/baskets/", "Baskets", []string{"market_baskets.html", "market_basket.html"}},
-		{"/profit/", "Profit Analysis", []string{"profit.html", "profit_blueprint.html"}},
 	},
 	"corporation": {
 		{"/corporations/", "Overview", []string{"corporations.html"}},
@@ -224,7 +224,7 @@ func orderGroup(links []navLink, hrefs []string) []navLink {
 var sectionGroups = map[string][]navGroup{
 	"pilot": {
 		{Label: "Character", Hrefs: []string{"/character/", "/characters/", "/skills/plans", "/killmails/"}},
-		{Label: "Assets & Money", Hrefs: []string{"/assets/", "/wallet/"}},
+		{Label: "Assets & Money", Hrefs: []string{"/assets/", "/wallet/", "/orders/", "/profit/"}},
 		{Label: "Comms", Hrefs: []string{"/mail/", "/calendar/", "/contacts/"}},
 	},
 	"industry": {
@@ -236,7 +236,7 @@ var sectionGroups = map[string][]navGroup{
 	"market": {
 		{Label: "Browse", Hrefs: []string{"/market/", "/contracts/search/", "/market/abyssal/", "/market/lp/"}},
 		{Label: "Tools & Analysis", Hrefs: []string{"/market/trends/", "/market/heatmap/", "/market/baskets/", "/market/ideas/", "/market/scanner/", "/market/tradefinder/", "/market/restock/", "/market/leaderboard/"}},
-		{Label: "My Finances", Hrefs: []string{"/orders/", "/contracts/", "/profit/"}},
+		{Label: "My Finances", Hrefs: []string{"/contracts/"}},
 	},
 	"intel": {
 		{Label: "Killboard", Hrefs: []string{"/intel/kills/", "/intel/kills/top/", "/intel/battles/", "/intel/fights/"}},

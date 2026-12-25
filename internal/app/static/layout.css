@@ -1477,7 +1477,7 @@ tbody tr[data-row-sel] { cursor: pointer; }
    module. The picture and the words, more facts under them if there are
    any, then one line of what can be done with it. The spare height goes
    above that line, so it is level across a row of cards. A press
-   anywhere else opens the card's link. */
+   anywhere above that line opens the card's link. */
 .l-cards { --l-pic: 4.5rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--l-card, 21rem)), 1fr)); gap: var(--space-3); }
 .l-card {
   position: relative; isolation: isolate; overflow: clip;
@@ -1489,7 +1489,9 @@ tbody tr[data-row-sel] { cursor: pointer; }
 .l-card:has(.l-card-link:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .l-card-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .l-card-link:focus-visible { outline: none; }
-.l-card :is(a, button, select):not(.l-card-link) { position: relative; z-index: 1; }
+/* The foot's links go elsewhere, so the whole foot stands over the card's
+   own link: the gaps between them neither light the card nor open it. */
+.l-card-foot, .l-card :is(a, button, select):not(.l-card-link) { position: relative; z-index: 1; }
 /* The card takes its color from the picture: the same picture again,
    blurred past making out, strongest beside the picture and gone before
    the far edge. --l-wash is how strong. */

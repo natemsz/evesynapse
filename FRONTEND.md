@@ -2110,12 +2110,12 @@ With less room: two to a row. With an odd number, the last one takes the whole r
 - `.l-focus, .l-flat`: on the card: the line and the light, or no light. It is raised without one
 - `--fs-stat`: on a stat: the largest step of the type scale its figure may reach
 
-**Picture cards** (`/dev/kit/cards`). Things people choose by their look and a few figures: a fit, a rolled module. The top of a card takes its color from the picture, and a press anywhere on it opens its link.
+**Picture cards** (`/dev/kit/cards`). Things people choose by their look and a few figures: a fit, a rolled module. The top of a card takes its color from the picture, and a press anywhere above its bottom line opens its link.
 With less room: as many to a row as there is room for, down to one.
 
 - `.l-card-wash`: in a card: the same picture again, blurred, for the color. Leave it and the picture out for a card without one
 - `.l-card-more`: in a card: more facts, across its whole width
-- `.l-card-foot`: in a card: one line of what can be done with it. .l-card-icon stands at its far end
+- `.l-card-foot`: in a card: one line of what can be done with it, apart from the card's own link. .l-card-icon stands at its far end
 - `.yours`: on a card: it is highlighted
 - `--l-card`: on the row: the narrowest a card may be, 21rem unless you set it
 - `--l-pic`: on the row: the picture's size, 4.5rem unless you set it

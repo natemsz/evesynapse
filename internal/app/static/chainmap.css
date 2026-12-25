@@ -4,7 +4,7 @@
    Connector geometry derives from CSS variables on .cmap so neither
    planner can break the other's stage lines or dots. */
 
-:is(.cmap, #plan, .rx-legend) {
+:is(.cmap, #plan, .cmap-legend) {
   --cmap-build: #3fce7a;
   --cmap-buy: #5eb8ff;
   --cmap-have: #2dd4bf;
@@ -175,30 +175,20 @@
   max-width: 100%;
 }
 
+/* The way to the planner that makes this part: blue to the Reaction
+   Planner, green to the PI Planner. */
 .cmap-link {
-  color: var(--gold);
+  --c: var(--cmap-buy);
+  display: inline-block;
+  padding: 0.06rem 0.42rem;
+  border: 1px solid color-mix(in srgb, var(--c) 70%, transparent);
+  border-radius: var(--r-sm);
+  color: var(--c);
   text-decoration: none;
   white-space: nowrap;
 }
-
-.cmap-link:hover { text-decoration: underline; }
-
-.cmap-rx-link {
-  display: inline-block;
-  padding: 0.06rem 0.42rem;
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-sm);
-}
-
-.cmap-rx-link.cmap-rx-free {
-  border-color: color-mix(in srgb, var(--cmap-build) 70%, transparent);
-  color: var(--cmap-build);
-}
-
-.cmap-rx-link.cmap-rx-full {
-  border-color: color-mix(in srgb, var(--cmap-risk) 70%, transparent);
-  color: var(--cmap-risk);
-}
+.cmap-link--pi { --c: var(--cmap-build); }
+.cmap-link:hover { background: color-mix(in srgb, var(--c) 14%, transparent); }
 
 .cmap-bar {
   height: 0.28rem;
@@ -436,3 +426,48 @@
 
 .cmap-tip ul { margin: 0.2rem 0 0; padding-left: 1rem; }
 .cmap-tip li { margin: 0.12rem 0; }
+
+/* What the colors mean, over the cards. */
+.cmap-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--space-3); margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+.cmap-key { display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.35rem; border-radius: 50%; }
+.cmap-key--build { background: var(--cmap-build); }
+.cmap-key--buy { background: var(--cmap-buy); }
+.cmap-key--have { background: var(--cmap-have); }
+.cmap-key--risk { background: var(--cmap-risk); }
+.cmap-key--pick { background: var(--accent); }
+
+/* The profit pop-up and the margin tile that opens it. */
+.bd-tile { color: inherit; }
+.bd-tile:is(:hover, :focus-visible) { border-color: var(--gold); }
+.bd-tile .l-stat-label { display: flex; align-items: baseline; gap: 0.4rem; }
+.bd-cue { margin-left: auto; font-size: var(--fs-xs); color: var(--gold); text-transform: none; letter-spacing: 0; }
+.bd-modal { width: min(36rem, 100%); }
+.bd-body { container: breakdown / inline-size; }
+.bd-bar { display: flex; height: 0.75rem; margin: var(--space-2) 0; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--surface-inset); }
+.bd-key { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0 0 var(--space-3); font-size: var(--fs-xs); color: var(--muted); }
+.bd-key i { display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.3rem; border-radius: 50%; }
+.bd-in { background: #5eb8ff; }
+.bd-fee { background: #ffd27a; }
+.bd-haul { background: #c69cff; }
+.bd-tax { background: #ff8f5e; }
+.bd-profit { background: var(--good); }
+.bd-lines { margin: 0 0 var(--space-3); }
+.bd-lines > div { display: flex; justify-content: space-between; gap: var(--space-3); padding: 0.35rem 0; border-top: 1px solid var(--hairline); }
+.bd-lines > div:first-child { border-top: 0; }
+.bd-lines dt { color: var(--muted); }
+.bd-lines dd { margin: 0; color: var(--text-bright); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.bd-total { font-weight: 600; }
+.bd-h { margin: var(--space-4) 0 var(--space-1); }
+.bd-cases { width: 100%; }
+.bd-cases .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bd-cases td small { display: block; color: var(--muted); }
+.bd-cases .on { background: var(--sel-bg); }
+/* On a phone a row's name takes its own line over its four figures. */
+@container breakdown (max-width: 28rem) {
+  .bd-cases, .bd-cases :is(thead, tbody) { display: block; }
+  .bd-cases tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-block: var(--space-1); border-bottom: 1px solid var(--hairline); }
+  .bd-cases :is(th, td) { padding: 0.15rem 0.35rem; border: 0; }
+  .bd-cases td:first-child { grid-column: 1 / -1; }
+  .bd-cases th:first-child { display: none; }
+  .bd-cases td small { display: inline; margin-left: 0.35rem; }
+}

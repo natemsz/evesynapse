@@ -59,7 +59,7 @@ type plannerView struct {
 	StagesVal       string
 
 	KPIs              []kpi
-	Breakdown         *profitBreakdown
+	Breakdown         *chainmap.Breakdown
 	Map               chainmap.Map
 	Shop              []shopRow
 	Multibuy          string
@@ -129,9 +129,7 @@ type catToggle struct {
 type kpi struct {
 	Label, Value, Sub, Tone string
 	Margin                  string // opens the small print, in the figure's color
-	ModalID                 string
-	FallbackHref            string
-	ActionLabel             string
+	Opens                   bool   // the tile opens the profit breakdown
 }
 
 type shopRow struct {
@@ -162,44 +160,6 @@ type assignRow struct {
 	Name  string
 	Slots string
 	Jobs  []string
-}
-
-// profitBreakdown feeds the profit breakdown modal (and its no-JS
-// fallback section): stacked bar segments, exact cost lines and sale
-// scenarios.
-type profitBreakdown struct {
-	Revenue     string
-	Inputs      string
-	JobFees     string
-	Hauling     string
-	SalesFees   string
-	NetProfit   string
-	NetMargin   string
-	ExcessValue string
-	Tone        string
-	HasHauling  bool
-	HasExcess   bool
-	Bars        []breakdownSeg
-	Scenarios   []saleScenario
-}
-
-type breakdownSeg struct {
-	Label string
-	Value string
-	Pct   string
-	W     string
-	Cls   string
-}
-
-type saleScenario struct {
-	Label     string
-	UnitPrice string
-	Revenue   string
-	NetProfit string
-	Margin    string
-	Note      string
-	Tone      string
-	Active    bool
 }
 
 // ganttTimeline is the compact Gantt rendered inside the Job schedule
@@ -619,8 +579,10 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 		profit = isk(e.NetProfit) + " ISK"
 		margin = signedPct(e.NetMarginPct) + " net"
 		perSlot = isk(e.ISKPerSlotDay) + " ISK"
-		tone = "good"
-		if e.NetProfit < 0 {
+		switch {
+		case e.NetProfit > 0:
+			tone = "good"
+		case e.NetProfit < 0:
 			tone = "bad"
 		}
 	} else {
@@ -727,14 +689,8 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 	if e.ExcessValue > 0 {
 		excess = " · Excess " + isk(e.ExcessValue)
 	}
-	profitKPI := kpi{Label: "Net Profit & Margin", Value: profit, Margin: margin, Sub: whole + excess, Tone: tone}
-	if v.Breakdown != nil {
-		profitKPI.ModalID = "rx-profit-modal"
-		profitKPI.FallbackHref = "#rx-breakdown"
-		profitKPI.ActionLabel = "Breakdown"
-	}
 	v.KPIs = []kpi{
-		profitKPI,
+		{Label: "Net Profit & Margin", Value: profit, Margin: margin, Sub: whole + excess, Tone: tone, Opens: v.Breakdown != nil},
 		{Label: "ISK / slot / day", Value: perSlot, Sub: whole + ": " + plural(r.clean.JobCount, "job") + ", " + strconv.FormatFloat(float64(r.clean.SlotSeconds)/86400, 'f', 1, 64) + " slot-days", Tone: tone},
 		{Label: "Shopping + job fees", Value: isk(shopCost+ne.JobFees) + " ISK", Sub: left + "materials " + isk(shopCost) + " · jobs " + jobFees},
 		{Label: "Hauling & compression", Value: esi.FormatInt(int64(math.Round(buyM3))) + " → " + esi.FormatInt(int64(math.Round(outM3))) + " m³", Sub: left + lowerFirst(haul, left != "")},
@@ -1373,74 +1329,48 @@ func (r *planRun) buildSkillCheck() {
 	v.SkillCheck = sc
 }
 
-func (r *planRun) buildBreakdown(d db.ListReactionDemandRow, hasDemand bool) *profitBreakdown {
+// buildBreakdown fills the profit pop-up: the batch's figures, and what it
+// would earn sold in other ways.
+func (r *planRun) buildBreakdown(d db.ListReactionDemandRow, hasDemand bool) *chainmap.Breakdown {
 	p, e := r.p, r.e
-	tone := "good"
-	if e.NetProfit < 0 {
-		tone = "bad"
+	full := func(v float64) string { return esi.FormatISK(v) + " ISK" }
+	b := &chainmap.Breakdown{
+		Scope: "Whole batch for " + r.v.Target + " in " + p.regionName + ", before stock and running jobs.",
+		Bars: chainmap.Bars(e.Revenue,
+			chainmap.Cost{Label: "Inputs", Amount: e.InputCost, Kind: "in"},
+			chainmap.Cost{Label: "Job fees", Amount: e.JobFees, Kind: "fee"},
+			chainmap.Cost{Label: "Hauling", Amount: e.Hauling, Kind: "haul"},
+			chainmap.Cost{Label: "Broker & tax", Amount: e.SalesFees, Kind: "tax"}),
+		Lines: []chainmap.BreakdownLine{
+			{Label: "Revenue", Value: full(e.Revenue)},
+			{Label: "Inputs", Value: full(e.InputCost)},
+			{Label: "Job fees", Value: full(e.JobFees)},
+		},
+		Cases: chainmap.BreakdownCases{Title: "Sale scenarios", Heads: []string{"Sale basis", "Unit", "Revenue", "Net profit", "Margin"}},
 	}
-	b := &profitBreakdown{
-		Revenue:     isk(e.Revenue),
-		Inputs:      isk(e.InputCost),
-		JobFees:     isk(e.JobFees),
-		Hauling:     isk(e.Hauling),
-		SalesFees:   isk(e.SalesFees),
-		NetProfit:   isk(e.NetProfit) + " ISK",
-		NetMargin:   signedPct(e.NetMarginPct),
-		ExcessValue: isk(e.ExcessValue),
-		Tone:        tone,
-		HasHauling:  e.Hauling > 0,
-		HasExcess:   e.ExcessValue > 0,
+	if e.Hauling > 0 {
+		b.Lines = append(b.Lines, chainmap.BreakdownLine{Label: "Hauling", Value: full(e.Hauling)})
 	}
-	totalCost := e.InputCost + e.JobFees + e.Hauling + e.SalesFees
-	base := math.Max(e.Revenue, totalCost)
-	if base > 0 {
-		addSeg := func(label string, val float64, cls string) {
-			if val <= 0 {
-				return
-			}
-			pVal := val / base * 100
-			b.Bars = append(b.Bars, breakdownSeg{
-				Label: label,
-				Value: isk(val),
-				Pct:   pct(pVal, 1),
-				W:     strconv.FormatFloat(pVal, 'f', 2, 64),
-				Cls:   cls,
-			})
-		}
-		addSeg("Inputs", e.InputCost, "rx-seg-in")
-		addSeg("Job fees", e.JobFees, "rx-seg-fee")
-		addSeg("Hauling", e.Hauling, "rx-seg-haul")
-		addSeg("Broker & tax", e.SalesFees, "rx-seg-tax")
-		if e.NetProfit > 0 {
-			addSeg("Net profit", e.NetProfit, "rx-seg-profit")
-		}
+	b.Lines = append(b.Lines,
+		chainmap.BreakdownLine{Label: "Broker & sales tax", Value: full(e.SalesFees)},
+		chainmap.BreakdownLine{Label: "Net profit (" + signedPct(e.NetMarginPct) + ")", Value: full(e.NetProfit), Total: true})
+	if e.ExcessValue > 0 {
+		b.Lines = append(b.Lines, chainmap.BreakdownLine{Label: "Excess intermediates (not in profit)", Value: full(e.ExcessValue)})
 	}
-	makeScenario := func(label string, unit float64, feeRate float64, note string, active bool) {
+	sold := func(label string, unit, feeRate float64, note string, on bool) {
 		if unit <= 0 || e.OutputUnits <= 0 {
 			return
 		}
-		rev := float64(e.OutputUnits) * unit
-		sFees := rev * feeRate
-		net := rev - sFees - e.InputCost - e.JobFees - e.Hauling
-		netProceeds := rev - sFees
-		mPct := 0.0
-		if netProceeds > 0 {
-			mPct = net / netProceeds * 100
+		revenue := float64(e.OutputUnits) * unit
+		proceeds := revenue - revenue*feeRate
+		net := proceeds - e.InputCost - e.JobFees - e.Hauling
+		margin := 0.0
+		if proceeds > 0 {
+			margin = net / proceeds * 100
 		}
-		st := "good"
-		if net < 0 {
-			st = "bad"
-		}
-		b.Scenarios = append(b.Scenarios, saleScenario{
-			Label:     label,
-			UnitPrice: isk(unit),
-			Revenue:   isk(rev),
-			NetProfit: isk(net) + " ISK",
-			Margin:    signedPct(mPct),
-			Note:      note,
-			Tone:      st,
-			Active:    active,
+		b.Cases.Rows = append(b.Cases.Rows, chainmap.BreakdownCase{
+			Label: label, Note: note, Figures: []string{isk(unit), isk(revenue)},
+			Profit: isk(net), Margin: signedPct(margin), On: on,
 		})
 	}
 	ip := r.prices[r.target]
@@ -1453,20 +1383,20 @@ func (r *planRun) buildBreakdown(d db.ListReactionDemandRow, hasDemand bool) *pr
 	case "mark":
 		selLabel = "Estimated value"
 	}
-	makeScenario(selLabel, r.pr.Output[r.target], selFee, "Current setting", true)
+	sold(selLabel, r.pr.Output[r.target], selFee, "", true)
 	if hasDemand && d.TradedAvg7d > 0 {
 		daysNote := ""
 		if d.AvgVol7d > 0 {
 			days := float64(e.OutputUnits) / d.AvgVol7d
 			daysNote = "~" + strconv.FormatFloat(days, 'f', 1, 64) + "d at 7d volume"
 		}
-		makeScenario("VWAP (7d)", d.TradedAvg7d, p.broker+p.salesTax, daysNote, false)
+		sold("VWAP (7d)", d.TradedAvg7d, p.broker+p.salesTax, daysNote, false)
 	}
 	if p.OutBasis != "ask" && ip.Ask > 0 {
-		makeScenario("Best Sell (sell order)", ip.Ask, p.broker+p.salesTax, "Listed sell order", false)
+		sold("Best Sell (sell order)", ip.Ask, p.broker+p.salesTax, "Listed sell order", false)
 	}
 	if p.OutBasis != "bid" && ip.Bid > 0 {
-		makeScenario("Instant sale (Best Buy)", ip.Bid, p.salesTax, "No broker fee", false)
+		sold("Instant sale (Best Buy)", ip.Bid, p.salesTax, "No broker fee", false)
 	}
 	return b
 }

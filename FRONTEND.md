@@ -302,9 +302,9 @@ of a work panel are tabs (`.l-tabbar`).
 
 Where a page shows the same results in two ways, one button at the right
 end of the row names the other: `{{template "view-mode" (viewMode "List"
-$href)}}` (framework_parts.html). The name is `Grid`, `List` or
-`Timeline`, and picks its glyph (`#ico-list` in base.html). The Abyssal
-Market and My Jobs are the worked examples.
+$href)}}` (framework_parts.html). The name is `Grid`, `List`, `Timeline`,
+`Table` or `Heatmap`, and picks its glyph (`#ico-list` in base.html). The
+Abyssal Market, My Jobs and the Sector Heatmap are the worked examples.
 
 ### Expanders (More / Less)
 
@@ -1477,6 +1477,16 @@ and its own inputs in the next column. The Build Planner's columns
 come from plan.js, which writes this markup again for its live edits,
 so a change to the card goes in both.
 
+A card's name links to the item's page. A part that another planner makes
+has a pill to it (`.cmap-link`): blue to the Reaction Planner, green to
+the PI Planner (`.cmap-link--pi`). `.cmap-legend` names the colors.
+
+The profit pop-up is shared too. A planner fills a `chainmap.Breakdown`
+and renders it once with `{{template "profit-breakdown" .}}`. Its margin
+tile opens it: `<a class="l-stat bd-tile" href="#profit-lines"
+data-open-modal="profit-breakdown">`. Without JavaScript the same figures
+stand at the end of the page.
+
 ### ISK figures
 
 One compact form for ISK everywhere: two decimals, a no-break space,
@@ -1486,6 +1496,18 @@ so the unit never wraps away from its number), a whole number under
 (999,996 is "1.00 M"). Changes carry their sign ("+820.50 M",
 "-1.74 B"). Share cards draw the no-break space as a plain space
 (not every card font has the glyph).
+
+A loss is red and a gain is green on every page. The amount's own sign
+decides, through two template functions:
+
+- `class="{{signClass .Amount}}"` where every figure is a gain or a loss:
+  a journal, a profit, a margin. It returns `neg` or `pos`, and an amount
+  without a sign is a gain.
+- `{{signed .Text}}` for any other text: it colors the amounts written with
+  a sign ("in +581.42 M, out -904.42 M") and leaves the rest as it is.
+
+Zero and a dash stay plain. plan.js has its own `signClass(number)`. Text
+that sits on a colored bar, and a chart's scale, keep the text color.
 
 - Go: `humanize.ISKCompact` and `humanize.ISKCompactSigned`; inside
   package app, `iskCompact` and `iskCompactSigned`.
@@ -1520,8 +1542,8 @@ it. Find the job here and use its part as it is.
 | Light inside a block | figures with `.l-focus`, Home's glance tiles, pop-ups, and a linked figure under the pointer | light picks out the few blocks that matter; light on all of them picks out none |
 | The block under the pointer | the same light, brighter, with its fade kept: in the state's color, or the theme's where there is no state. A card that is flat at rest catches it along its top and right | the fade is what makes it light; one color all the way around is only a box |
 | A line inside a block: under a heading, between rows | `--hairline`, a neutral gray | the theme's color is for a pick or an action, and a divider is neither |
-| A gain, a loss, a warning | `--good`, `--bad`, `--warn` | one color for each meaning, and the color vision modes re-color all three in one place |
-| Something that opens | `--gold` | a gold word is always a link, so a figure or a warning is never gold |
+| A gain, a loss, a warning | `--good`, `--bad`, `--warn`; an amount takes its color from its sign with `signClass` or `signed` ("ISK figures") | one color for each meaning, no page decides it for itself, and the color vision modes re-color all three in one place |
+| Something that opens | `--gold`; the pills from one planner to another keep the color of what they lead to (`.cmap-link`) | a gold word is always a link, so a figure or a warning is never gold |
 | The pick in force | a switch fills with `--accent`, lit like the landing page's main button; a chip, a card or a row in a list takes `--sel-bg` and `--sel-edge`. A switch that means good or bad keeps that color, on and off: Deals only is `--good` | a switch always has one pick, so it can be loud; a list can have many |
 | Things people choose by their look: fits, rolled modules | `.l-cards` of `.l-card`, each with its picture's color behind it | the picture is how a reader finds one again; facts people compare down a column stay a table, and a page can offer both |
 | A list with many filters | the console, filters in the list pane | the filters stay beside the results, and both sit in one frame |

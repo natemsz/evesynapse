@@ -37,8 +37,6 @@
 
 /* Floating KPI tiles directly on the page stack (mirrors .rx-tiles). */
 .bpl-tiles { margin: 0; }
-#plan .pos { color: var(--good); }
-#plan .neg { color: var(--bad); }
 
 /* Workspace panel (mirrors Reactions Planner's .rx-work). */
 .bpl-work { display: flex; flex-direction: column; gap: var(--space-3); }
@@ -47,29 +45,12 @@
 .plan-nodehint { margin: var(--space-2) 0 0; }
 
 /* Profit Analysis panel. */
-.bpl-verdict h3 { margin: 0 0 var(--space-1); }
-.bpl-verdict-sub { margin: 0 0 var(--space-3); }
-.bpl-verdict-table { width: 100%; }
-.bpl-verdict-table th { font-weight: 500; color: var(--muted); }
-.bpl-verdict-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-bright); }
-.bpl-verdict-table td.pos { color: var(--good); font-weight: 600; }
-.bpl-verdict-table td.neg { color: var(--bad); font-weight: 600; }
-.bpl-verdict-note { margin: var(--space-2) 0 0; }
 
 /* Product search: a flex row whose box grows, with the shared
    .searchwrap/.suggest. */
 .plan-searchrow { display: flex; gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; }
 .plan-searchwrap { flex: 2 1 20rem; width: auto; }
 
-.plan-legend { margin: 0 0 var(--space-2); text-align: right; color: var(--muted); }
-.plan-legend span { margin-left: var(--space-2); white-space: nowrap; }
-.plan-dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; margin: 0 0.15rem 0 0.55rem; vertical-align: middle; }
-.plan-dot:first-child { margin-left: 0; }
-.plan-dot.plan-build { background: var(--cmap-build); }
-.plan-dot.plan-buy { background: var(--cmap-buy); }
-.plan-dot.plan-have { background: var(--cmap-have); }
-.plan-dot.plan-risk { background: var(--cmap-risk); }
-.plan-dot.plan-crit { background: var(--accent); }
 
 /* Single compact toolbar row inside the workspace panel (mirrors
    Reactions Planner's .rx-chain-bar): verdict on the left, scenario
@@ -116,7 +97,6 @@
    (chainmap.css). A card is as wide as its column: its chips move under
    the name when the two do not fit on one line. */
 .plan-node .cmap-node-top { flex-wrap: wrap; gap: var(--space-1) 0.45rem; }
-.plan-node .cmap-node-top strong { color: var(--text-bright); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plan-node + .plan-node, .plan-node + .plan-kids, .plan-kids + .plan-node { margin-top: 0.45rem; }
 .plan-stage-cards > .plan-node { margin: 0; }
 #plan-map .plan-kids { margin-left: 1.1rem; }
@@ -175,7 +155,10 @@
   .plan-grow { grid-template-columns: 1fr; }
 }
 @container page (max-width: 46rem) {
+  .plan-toolbar-act { margin-left: 0; }
   .plan-tools { padding-left: 0; border-left: 0; }
+  /* The open part covers the tree these two buttons work on. */
+  .bpl-work:has(.plan-console[data-depth="2"]) .plan-tools { display: none; }
 }
 
 /* --- narrow pages ---------------------------------------------------

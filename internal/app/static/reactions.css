@@ -40,8 +40,6 @@
 .rx-plancompact { align-items: center; }
 .rx-compact-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); flex: 2 1 20rem; min-width: 0; }
 .rx-summary-line { color: var(--muted); font-size: var(--fs-sm); min-width: 0; }
-.rx-opt-btn { text-decoration: none; background: color-mix(in srgb, var(--accent) 24%, var(--panel)); border-color: var(--accent); color: var(--text-bright); font-weight: var(--fw-display); }
-.rx-opt-btn:hover, .rx-opt-btn:focus-visible { background: color-mix(in srgb, var(--accent) 36%, var(--panel)); border-color: var(--gold); color: var(--text-bright); }
 .rx-settings-modal { max-width: 54rem; max-height: 90vh; overflow-y: auto; }
 .rx-setnote { margin: 0 0 var(--space-3); }
 .rx-setgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); gap: var(--space-2) var(--space-3); }
@@ -74,32 +72,7 @@
 :is(.rx-cat-tag, .rx-cat-dot)::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--rx-cat, var(--muted)); flex: none; }
 .rx-cat-dot.on::before { background: currentColor; }
 
-/* Clickable profit KPI tile + breakdown modal/fallback. */
-.rx-stat-link { text-decoration: none; color: inherit; cursor: pointer; transition: border-color 120ms ease, background-color 120ms ease; }
-.rx-stat-link:hover, .rx-stat-link:focus-visible { border-color: var(--gold); }
 .rx-stat-margin { color: var(--l-stat-color, inherit); }
-.rx-stat-cue { margin-left: auto; font-size: var(--fs-xs); color: var(--gold); text-transform: none; letter-spacing: 0; }
-.rx-stat-link .l-stat-label { display: flex; align-items: baseline; gap: 0.4rem; }
-.rx-bd-modal { max-width: 42rem; }
-.rx-bar-track { display: flex; height: 0.75rem; border-radius: var(--r-sm); overflow: hidden; background: var(--surface-inset); border: 1px solid var(--hairline); margin: var(--space-2) 0; }
-.rx-bar-seg { display: block; height: 100%; }
-.rx-seg-in { background: #5eb8ff; }
-.rx-seg-fee { background: #ffd27a; }
-.rx-seg-haul { background: #c69cff; }
-.rx-seg-tax { background: #ff8f5e; }
-.rx-seg-profit { background: var(--good); }
-.rx-bar-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); font-size: var(--fs-xs); color: var(--muted); }
-.rx-bar-leg { display: inline-flex; align-items: center; gap: 0.3rem; }
-.rx-bar-dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; display: inline-block; }
-.rx-bd-list { margin: 0 0 var(--space-3); display: grid; gap: 0.3rem; }
-.rx-bd-list > div { display: flex; justify-content: space-between; gap: var(--space-3); padding: 0.2rem 0; border-bottom: 1px solid var(--hairline); font-variant-numeric: tabular-nums; }
-.rx-bd-list dt { color: var(--muted); }
-.rx-bd-list dd { margin: 0; color: var(--text-bright); }
-.rx-bd-total { border-bottom-width: 0; padding-top: 0.4rem; }
-.rx-bd-table { width: 100%; }
-.rx-bd-active { background: color-mix(in srgb, var(--gold) 8%, transparent); }
-.rx-bd-fallback summary { cursor: pointer; color: var(--gold); min-height: var(--tap); display: flex; align-items: center; }
-.rx-bd-fallback-body { margin-top: var(--space-2); }
 
 /* The facility line under the fields. */
 .rx-facsum { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -128,13 +101,6 @@
 
 .rx-work { display: flex; flex-direction: column; gap: var(--space-3); }
 .rx-work .l-tabbar small { font-size: inherit; color: var(--muted); font-weight: 400; }
-.rx-legend { margin-left: auto; padding-bottom: 0.35rem; color: var(--muted); white-space: nowrap; }
-.rx-dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; margin: 0 0.15rem 0 0.55rem; vertical-align: middle; }
-.rx-dot:first-child { margin-left: 0; }
-.rx-dot-build { background: var(--cmap-build); }
-.rx-dot-buy { background: var(--cmap-buy); }
-.rx-dot-have { background: var(--cmap-have); }
-.rx-dot-path { background: var(--accent); }
 .rx-pane[hidden] { display: none; }
 .rx-chain-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
 

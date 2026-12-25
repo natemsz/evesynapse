@@ -294,6 +294,8 @@ type planPresetTotals struct {
 	StockPctRound int64          `json:"stockPctRound"`
 	Shopping      []planShopLine `json:"shopping"`
 	Jobs          []planJobSpan  `json:"jobs"`
+	// Breakdown is the pop-up behind the margin tile, as HTML.
+	Breakdown string `json:"breakdown"`
 }
 
 // planRollup adds up one scenario's tree. The server is the one compute
@@ -1074,6 +1076,7 @@ func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs)
 	p.RxFacility = strings.TrimSpace(q.Get("rfac"))
 	p.RxSlotsFree, p.RxSlotsTotal, p.RxSlotsKnown = app.planFreeReactionSlots(ctx, chars, scoped)
 	p.OwnerNote = a.Crew.note(chars)
+	app.writeBreakdowns(p)
 	raw, err := json.Marshal(p)
 	if err != nil {
 		logging.Errorf("planner: payload for product %d: %v", productID, err)

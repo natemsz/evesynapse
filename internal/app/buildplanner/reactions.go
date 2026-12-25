@@ -135,9 +135,9 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 	}
 	walk(meta.Optimized.Root, 0)
 
-	rxLinkFor := func(n *planNodeDTO) (href, cls, title string) {
+	rxLinkFor := func(n *planNodeDTO) (href, title string) {
 		if !meta.RxEnabled {
-			return "", "", ""
+			return "", ""
 		}
 		href = "/industry/reactions/plan/?target=" + strconv.FormatInt(n.ID, 10)
 		if n.Runs > 0 {
@@ -149,18 +149,15 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 		if meta.Market != "" && meta.Market != "guide" {
 			href += "&region=" + url.QueryEscape(meta.Market)
 		}
-		cls = "cmap-rx-link"
 		title = "Open chain in Reaction Planner"
 		if meta.RxSlotsKnown {
 			if meta.RxSlotsFree > 0 {
-				cls += " cmap-rx-free"
 				title = strconv.Itoa(meta.RxSlotsFree) + " of " + strconv.Itoa(meta.RxSlotsTotal) + " reaction slots free: open chain in Reaction Planner"
 			} else {
-				cls += " cmap-rx-full"
 				title = "All " + strconv.Itoa(meta.RxSlotsTotal) + " reaction slots in use: open chain in Reaction Planner"
 			}
 		}
-		return href, cls, title
+		return href, title
 	}
 
 	var stages []chainmap.Stage
@@ -217,14 +214,13 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 					c.Note += " · " + n.OriginTier
 				}
 				c.LinkHref = "/industry/pi/?product=" + url.QueryEscape(n.Name)
-				c.LinkLabel = "PI planner"
-			} else if n.Reaction {
-				href, cls, title := rxLinkFor(n)
-				c.LinkHref, c.LinkLabel, c.LinkClass, c.LinkTitle = href, "Reaction Planner", cls, title
-			} else if !n.Build && n.Origin == "reaction" {
-				c.Note = "Reaction product"
-				href, cls, title := rxLinkFor(n)
-				c.LinkHref, c.LinkLabel, c.LinkClass, c.LinkTitle = href, "Reaction Planner", cls, title
+				c.LinkLabel, c.LinkPI = "PI Planner", true
+			} else if n.Reaction || !n.Build && n.Origin == "reaction" {
+				if !n.Reaction {
+					c.Note = "Reaction product"
+				}
+				c.LinkHref, c.LinkTitle = rxLinkFor(n)
+				c.LinkLabel = "Reaction Planner"
 			}
 			w := 0.0
 			if topCost > 0 && e.cost > 0 {

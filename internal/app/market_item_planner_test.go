@@ -239,10 +239,9 @@ func TestPlannerJudgeCharacterBuildable(t *testing.T) {
 		`class="cmap-tip"`,
 		`cmap-skillbadge" aria-hidden="true">✓`,
 		// 20 Tritanium needed, 15 on hand → 5 to buy at 5 ISK.
-		"<h3>Profit Analysis</h3>",
 		"25.00 ISK",
 		"975.00 ISK", // profit = 1,000.00 value − 25.00 cost
-		"97.5% of the sell value",
+		"97.5% of market value",
 	)
 }
 
@@ -326,11 +325,10 @@ func TestPlannerJudgePricesIncomplete(t *testing.T) {
 	path := fmt.Sprintf("/planner/?product=1001&runs=1&judge=char:%d", fixtureCharA)
 	_, body := getPage(t, app, cookie, path)
 	mustContain(t, path, body,
-		"<h3>Profit Analysis</h3>",
 		"Prices incomplete",
 	)
-	if strings.Contains(body, "Profit per run") {
-		t.Fatal("verdict quoted a profit on unknown prices")
+	if strings.Contains(body, "Profit before job fees") {
+		t.Fatal("the breakdown quotes a profit on unknown prices")
 	}
 }
 
@@ -582,7 +580,6 @@ func TestPlannerDefaultScopeIsActiveCharacter(t *testing.T) {
 		"Landed cost",
 		fmt.Sprintf(`<option value="char:%d" selected>Fixture Ceo</option>`, fixtureCharA), // the picker shows the acting character
 		"Can Fixture Ceo build this?",
-		"<h3>Profit Analysis</h3>",
 	)
 	// One character: nothing to say about spanning.
 	if strings.Contains(body, "Jobs timed and slotted as") {
@@ -610,9 +607,7 @@ func TestPlannerExplicitGeneralScope(t *testing.T) {
 		// are: the acting character.
 		"Jobs timed and slotted as Fixture Ceo; stock and blueprints pooled from 2 characters",
 	)
-	for _, absent := range []string{"build this?", "<h3>Profit Analysis</h3>"} {
-		if strings.Contains(body, absent) {
-			t.Fatalf("general plan grew a scoped block: %q present", absent)
-		}
+	if strings.Contains(body, "build this?") {
+		t.Fatal("general plan grew the one-pilot skill check")
 	}
 }

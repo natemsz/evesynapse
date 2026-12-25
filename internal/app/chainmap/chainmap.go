@@ -34,7 +34,7 @@ type Card struct {
 	Note       string // optional secondary line (e.g. "Feeds Ferrogel")
 	LinkHref   string // optional cross-planner link
 	LinkLabel  string
-	LinkClass  string // optional extra classes (e.g. "cmap-rx-link cmap-rx-free")
+	LinkPI     bool // the link goes to the PI Planner, not the Reaction Planner
 	LinkTitle  string
 	FeedsIDs   string // comma-separated parent type IDs
 	UsesIDs    string // comma-separated input type IDs

@@ -82,7 +82,6 @@ type planView struct {
 	SavedStructures []plannerChoice
 	CorpStructures  []plannerChoice
 	SavedStructure  string
-	HdrProfitCls    string
 	HdrLanded       string
 	HdrLandedSub    string
 	HdrValue        string
@@ -106,11 +105,11 @@ type planView struct {
 
 	// "Judge as" scoping (character or tag), empty/nil when the
 	// plan is judged generally: a skill check against the
-	// scope's trained skills and a worth-making verdict priced
-	// from the same stored sources as the rest of the page.
+	// scope's trained skills.
 	JudgeOptions []judgeOption
 	SkillsJudge  *skillsJudge
-	Verdict      *planVerdict
+
+	Breakdown chainmap.Breakdown // the pop-up behind the margin tile
 }
 
 // judgeOption is one entry of the "Judge as" select.
@@ -135,22 +134,6 @@ type skillsJudge struct {
 	Lines    []skillJudgeLine
 	Summary  string
 	Tip      string // hover text for the glyph: coverage summary, or the short skills
-}
-
-// planVerdict is the worth-making economics of a scoped plan.
-type planVerdict struct {
-	Heading   string // "Worth it?, judged as …"
-	Cost      string // net buy cost after stock, "" when unpriceable
-	SellValue string // expected value of the output, "" when unknown
-	Profit    string // whole plan before job fees, "" unless both sides known
-	Fees      string // job fees of every build in the tree, "" when any is unknown
-	// ProfitAfterFees is the profit less the job fees, "" unless
-	// the profit and every fee are known; AfterFeesCls colours it.
-	ProfitAfterFees string
-	AfterFeesCls    string
-	ProfitPerRun    string
-	MarginPct       string
-	Note            string
 }
 
 // planRowView is one display row of the plan tree (or, with fewer
@@ -676,15 +659,8 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	view.RigTier = facRig
 	view.Reactions = rxView
 	view.SavedStructures, view.CorpStructures, view.SavedStructure = structPick.SavedChoices, structPick.CorpChoices, structPick.Name
-	if meta.Optimized.ProfKnown {
-		switch {
-		case meta.Optimized.Profit > 0:
-			view.HdrProfitCls = "pos"
-		case meta.Optimized.Profit < 0:
-			view.HdrProfitCls = "neg"
-		}
-	}
 	view.HdrLanded, view.HdrLandedSub, view.HdrValue, view.HdrMargin, view.HdrMarginSub, view.HdrElapsed, view.HdrElapsedSub = planHeaderLines(meta)
+	view.Breakdown = planBreakdown(meta, &meta.Optimized)
 
 	buildplan.Walk(root, func(n *buildplan.Node) { view.Rows = append(view.Rows, planRow(n, nameOf)) })
 	blueprints, anyOwned := planBlueprintGroups(root, groups, in, nameOf)
@@ -708,10 +684,6 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 			row.LineCost = isk(float64(line.Cost) / 100)
 		}
 		view.Shopping = append(view.Shopping, row)
-	}
-
-	if scope.active() {
-		view.Verdict = planVerdictFor(&meta.Full, root.Runs)
 	}
 
 	return view, ""
@@ -1353,48 +1325,4 @@ func judgeSkills(scope judgeScope, data plannerScopeData, reqs map[int64]int64, 
 		}
 	}
 	return judge
-}
-
-// planVerdictFor is the full build's profit as a cash view. It reads the
-// figures the Full build tab shows, so the two always agree. What is not
-// known stays unknown, and the note says why.
-func planVerdictFor(full *planPresetTotals, runs int64) *planVerdict {
-	cents := func(c int64) string { return isk(float64(c) / 100) }
-	verdict := &planVerdict{Heading: "Profit Analysis"}
-	var notes []string
-	if full.FeesKnown {
-		verdict.Fees = cents(full.Fees)
-	}
-	if full.Complete {
-		verdict.Cost = cents(full.Materials)
-	} else {
-		notes = append(notes, fmt.Sprintf("Prices incomplete: %d shopping items have no price yet, so a profit figure would be a guess.", full.Unpriced))
-	}
-	if !full.Known {
-		notes = append(notes, "No market price for the finished item yet, so there's no sell value to judge against.")
-	} else {
-		verdict.SellValue = cents(full.Value)
-	}
-	if full.Complete && full.Value > 0 {
-		// Per run and the margin follow the profit after fees when every
-		// fee is known, before fees otherwise.
-		net := full.Value - full.Materials
-		verdict.Profit = cents(net)
-		if full.FeesKnown {
-			net -= full.Fees
-			verdict.ProfitAfterFees = cents(net)
-			switch {
-			case net > 0:
-				verdict.AfterFeesCls = "pos"
-			case net < 0:
-				verdict.AfterFeesCls = "neg"
-			}
-		}
-		if runs > 0 {
-			verdict.ProfitPerRun = isk(float64(net) / 100 / float64(runs))
-		}
-		verdict.MarginPct = fmt.Sprintf("%.1f%% of the sell value", float64(net)/float64(full.Value)*100)
-	}
-	verdict.Note = strings.Join(notes, " ")
-	return verdict
 }

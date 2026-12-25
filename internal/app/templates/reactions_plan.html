@@ -55,8 +55,8 @@
 
 {{if $v.KPIs}}
 <div class="l-tiles l-flat rx-tiles">
-  {{range $v.KPIs}}{{if .ModalID}}<a class="l-stat rx-stat-link{{if eq .Tone "good"}} ok{{else if eq .Tone "bad"}} hot{{else if eq .Tone "warn"}} warn{{end}}" href="{{.FallbackHref}}" data-open-modal="{{.ModalID}}">
-    <span class="l-stat-label">{{.Label}} <span class="rx-stat-cue">{{.ActionLabel}}</span></span>
+  {{range $v.KPIs}}{{if .Opens}}<a class="l-stat bd-tile{{if eq .Tone "good"}} ok{{else if eq .Tone "bad"}} hot{{else if eq .Tone "warn"}} warn{{end}}" href="#profit-lines" data-open-modal="profit-breakdown">
+    <span class="l-stat-label">{{.Label}} <span class="bd-cue">Breakdown</span></span>
     <span class="l-stat-value">{{.Value}}</span>
     <span class="l-stat-sub">{{with .Margin}}<span class="rx-stat-margin">{{.}}</span> · {{end}}{{.Sub}}</span>
   </a>{{else}}<div class="l-stat{{if eq .Tone "good"}} ok{{else if eq .Tone "bad"}} hot{{else if eq .Tone "warn"}} warn{{end}}">
@@ -72,11 +72,11 @@
     <a role="tab" href="{{$v.TabSchedHref}}" data-rx-tab="sched" aria-selected="{{if eq $v.Tab "sched"}}true{{else}}false{{end}}"{{if eq $v.Tab "sched"}} data-active="1"{{end}}>Schedule</a>
     <a role="tab" href="{{$v.TabShopHref}}" data-rx-tab="shop" aria-selected="{{if eq $v.Tab "shop"}}true{{else}}false{{end}}"{{if eq $v.Tab "shop"}} data-active="1"{{end}}>Shopping list{{if $v.Shop}} <small>({{len $v.Shop}})</small>{{end}}</a>
     <a role="tab" href="{{$v.TabJobsHref}}" data-rx-tab="jobs" aria-selected="{{if eq $v.Tab "jobs"}}true{{else}}false{{end}}"{{if eq $v.Tab "jobs"}} data-active="1"{{end}}>Running jobs <small>({{len $v.Installed}})</small></a>
-    <span class="rx-legend"><small><i class="rx-dot rx-dot-build"></i> react <i class="rx-dot rx-dot-buy"></i> buy <i class="rx-dot rx-dot-have"></i> covered <i class="rx-dot rx-dot-path"></i> selected path</small></span>
   </div>
+  <p class="cmap-legend"><span><i class="cmap-key cmap-key--build"></i>react</span> <span><i class="cmap-key cmap-key--buy"></i>buy</span> <span><i class="cmap-key cmap-key--have"></i>covered</span> <span><i class="cmap-key cmap-key--pick"></i>selected path</span></p>
 
   <div class="rx-pane rx-chain" role="tabpanel" data-rx-pane="chain"{{if ne $v.Tab "chain"}} hidden{{end}}>
-    {{if or $v.Cats $v.OptimizeHref}}<div class="rx-chain-bar">{{range $v.Cats}}<span class="rx-cat"><span class="rx-cat-l rx-cat-tag rx-cat-{{.CatKey}}">{{.Label}}</span> <span class="l-seg"><a{{if not .Bought}} class="on" aria-current="true"{{end}} href="{{.ReactHref}}">React all</a><a{{if .Bought}} class="on" aria-current="true"{{end}} href="{{.BuyHref}}">Buy all</a></span></span>{{end}}{{if $v.OptimizeHref}}<a class="chip rx-opt-btn" href="{{$v.OptimizeHref}}">Optimize chain</a>{{end}}</div>{{end}}
+    {{if or $v.Cats $v.OptimizeHref}}<div class="rx-chain-bar">{{range $v.Cats}}<span class="rx-cat"><span class="rx-cat-l rx-cat-tag rx-cat-{{.CatKey}}">{{.Label}}</span> <span class="l-seg"><a{{if not .Bought}} class="on" aria-current="true"{{end}} href="{{.ReactHref}}">React all</a><a{{if .Bought}} class="on" aria-current="true"{{end}} href="{{.BuyHref}}">Buy all</a></span></span>{{end}}{{if $v.OptimizeHref}}<a class="btn" href="{{$v.OptimizeHref}}">Optimize chain</a>{{end}}</div>{{end}}
     {{template "chain-map" $v.Map}}
     <p class="field-hint">REACT makes a product from its inputs, BUY buys it; click a chip to switch or click a card to highlight its path. Each card prices the need it shows, after stock and running jobs, with job fees; bars compare the cards in a stage.</p>
   </div>
@@ -172,22 +172,7 @@
   </div>
 </section>
 
-{{if $v.Breakdown}}
-<div class="modal-backdrop" id="rx-profit-modal" hidden>
-  <div class="modal rx-bd-modal" role="dialog" aria-modal="true" aria-labelledby="rx-bd-title">
-    <div class="modal-head"><h2 id="rx-bd-title">Profit breakdown</h2><button type="button" class="modal-close" data-close-modal aria-label="Close">×</button></div>
-    <p class="field-hint">Whole batch for {{$v.Target}} in {{$c.RegionName}}, before stock and running jobs.</p>
-    {{template "rx-breakdown-body" $v.Breakdown}}
-  </div>
-</div>
-
-<noscript>
-<details class="l-panel rx-bd-fallback" id="rx-breakdown" open>
-  <summary>Profit breakdown &amp; sale scenarios</summary>
-  <div class="rx-bd-fallback-body">{{template "rx-breakdown-body" $v.Breakdown}}</div>
-</details>
-</noscript>
-{{end}}
+{{with $v.Breakdown}}{{template "profit-breakdown" .}}{{end}}
 {{end}}
 <p class="field-hint rx-foot">Profit is for the whole batch before stock and running jobs: inputs {{if eq $c.InBasis "bid"}}at Best Buy on your own buy orders{{else}}at the cost to buy from sell orders{{end}}, output {{if eq $c.OutBasis "ask"}}at Best Sell on a sell order{{else if eq $c.OutBasis "bid"}}sold instantly to buy orders{{else}}at its estimated value{{end}} in {{$c.RegionName}}. Job fees use CCP adjusted prices. {{$c.FeesNote}}. {{$c.LevelNote}}. Hauling loads assume 62,500 m³ per DST and 360,000 m³ per jump freighter.</p>
 </div>

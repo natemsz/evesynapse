@@ -17,7 +17,7 @@
             <span class="cmap-chips">{{if .ToggleHref}}<a class="cmap-chip cmap-chipbtn" href="{{.ToggleHref}}" aria-label="Switch {{.Name}} to {{.ToggleTo}}">{{.Chip}}</a>{{else}}<span class="cmap-chip">{{.Chip}}</span>{{end}}{{if .Flag}}<span class="cmap-flag">{{.Flag}}</span>{{end}}</span>
           </div>
           <div class="cmap-node-meta"><span class="cmap-cost">{{.Cost}}</span> <small>{{.Meta}}</small></div>
-          {{if or .Note .LinkHref}}<div class="cmap-note">{{if .Note}}<span>{{.Note}}</span>{{end}}{{if and .Note .LinkHref}} {{end}}{{if .LinkHref}}<a class="cmap-link{{if .LinkClass}} {{.LinkClass}}{{end}}" href="{{.LinkHref}}"{{if .LinkTitle}} title="{{.LinkTitle}}"{{end}}>{{.LinkLabel}}</a>{{end}}</div>{{end}}
+          {{if or .Note .LinkHref}}<div class="cmap-note">{{if .Note}}<span>{{.Note}}</span>{{end}}{{if and .Note .LinkHref}} {{end}}{{if .LinkHref}}<a class="cmap-link{{if .LinkPI}} cmap-link--pi{{end}}" href="{{.LinkHref}}"{{if .LinkTitle}} title="{{.LinkTitle}}"{{end}}>{{.LinkLabel}}</a>{{end}}</div>{{end}}
           {{if not .HideBar}}<div class="cmap-bar"><div class="cmap-fill{{if .BarTone}} cmap-fill-{{.BarTone}}{{end}} {{geo "w" .W}}"></div></div>{{end}}
         </div>
       </div>
@@ -26,6 +26,49 @@
   </section>
   {{end}}
 </div>
+{{end}}
+
+{{/* The profit pop-up (chainmap.Breakdown), and the same figures at the
+     end of the page without JavaScript. A planner's margin tile opens it:
+     <a class="l-stat bd-tile" href="#profit-lines" data-open-modal="profit-breakdown">. */}}
+{{define "profit-breakdown"}}
+<div class="modal-backdrop" id="profit-breakdown" hidden>
+  <div class="modal bd-modal" role="dialog" aria-modal="true" aria-labelledby="bd-title">
+    <div class="modal-head"><h2 id="bd-title">Profit breakdown</h2><button type="button" class="modal-close" data-close-modal aria-label="Close">×</button></div>
+    <div class="bd-body" id="bd-body">{{template "profit-breakdown-body" .}}</div>
+  </div>
+</div>
+<noscript>
+<section class="l-panel" id="profit-lines" aria-labelledby="bd-lines-title">
+  <h2 id="bd-lines-title">Profit breakdown</h2>
+  <div class="bd-body">{{template "profit-breakdown-body" .}}</div>
+</section>
+</noscript>
+{{end}}
+
+{{define "profit-breakdown-body"}}
+<p class="field-hint">{{.Scope}}</p>
+{{if .Bars}}
+<div class="bd-bar" aria-hidden="true">{{range .Bars}}<span class="bd-{{.Kind}} {{geo "w" .W}}" title="{{.Label}}: {{.Value}} ({{.Pct}})"></span>{{end}}</div>
+<p class="bd-key">{{range .Bars}}<span><i class="bd-{{.Kind}}"></i>{{.Label}} <small>{{.Pct}}</small></span>{{end}}</p>
+{{end}}
+<dl class="bd-lines">
+  {{range .Lines}}<div{{if .Total}} class="bd-total"{{end}}><dt>{{.Label}}</dt><dd{{if .Total}} class="{{signClass .Value}}"{{end}}>{{signed .Value}}</dd></div>
+  {{end}}
+</dl>
+{{range .Notes}}<p class="field-hint">{{.}}</p>{{end}}
+{{with .Cases}}{{if .Rows}}
+<h3 class="bd-h">{{.Title}} <small>ISK</small></h3>
+<table class="bd-cases">
+  <thead><tr>{{range $i, $head := .Heads}}<th{{if $i}} class="num"{{end}}>{{$head}}</th>{{end}}</tr></thead>
+  <tbody>{{range .Rows}}<tr{{if .On}} class="on"{{end}}>
+    <td>{{.Label}}{{if .On}} <small>Current setting</small>{{else if .Note}} <small>{{.Note}}</small>{{end}}</td>
+    {{range .Figures}}<td class="num">{{.}}</td>{{end}}
+    <td class="num {{signClass .Profit}}">{{.Profit}}</td>
+    <td class="num {{signClass .Profit}}">{{.Margin}}</td>
+  </tr>{{end}}</tbody>
+</table>
+{{end}}{{end}}
 {{end}}
 
 {{/* Shared planner toolbar glyphs: one 17x17 currentColor outline stroke

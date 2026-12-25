@@ -169,7 +169,7 @@
 <div class="l-tiles l-flat bpl-tiles">
   <div class="l-stat"><span class="l-stat-label">Landed cost</span><span class="l-stat-value" id="plan-landed">{{.HdrLanded}}</span><span class="l-stat-sub" id="plan-landed-sub">{{.HdrLandedSub}}</span></div>
   <div class="l-stat"><span class="l-stat-label">Market value</span><span class="l-stat-value" id="plan-value">{{.HdrValue}}</span><span class="l-stat-sub">reference sell price</span></div>
-  <div class="l-stat"><span class="l-stat-label">Projected margin</span><span class="l-stat-value{{if .HdrProfitCls}} {{.HdrProfitCls}}{{end}}" id="plan-margin">{{.HdrMargin}}</span><span class="l-stat-sub{{if .HdrProfitCls}} {{.HdrProfitCls}}{{end}}" id="plan-margin-sub">{{.HdrMarginSub}}</span></div>
+  <a class="l-stat bd-tile" href="#profit-lines" data-open-modal="profit-breakdown"><span class="l-stat-label">Projected margin <span class="bd-cue">Breakdown</span></span><span class="l-stat-value {{signClass .HdrMargin}}" id="plan-margin">{{.HdrMargin}}</span><span class="l-stat-sub {{signClass .HdrMargin}}" id="plan-margin-sub">{{.HdrMarginSub}}</span></a>
   <div class="l-stat"><span class="l-stat-label">Elapsed time</span><span class="l-stat-value" id="plan-elapsed">{{.HdrElapsed}}</span><span class="l-stat-sub" id="plan-elapsed-sub">{{.HdrElapsedSub}}</span></div>
 </div>
 <section class="l-panel bpl-work">
@@ -179,7 +179,7 @@
     <button type="button" role="tab" data-plan-tab="buy" aria-selected="false">Buy list</button>
     <button type="button" role="tab" data-plan-tab="cost" aria-selected="false">Cost flow</button>
   </div>
-  <p class="plan-legend"><small><span><i class="plan-dot plan-build"></i> build</span> <span><i class="plan-dot plan-buy"></i> buy</span> <span><i class="plan-dot plan-have"></i> covered</span> <span><i class="plan-dot plan-risk"></i> bottleneck</span> <span><i class="plan-dot plan-crit"></i> selected / critical</span></small></p>
+  <p class="cmap-legend"><span><i class="cmap-key cmap-key--build"></i>build</span> <span><i class="cmap-key cmap-key--buy"></i>buy</span> <span><i class="cmap-key cmap-key--have"></i>covered</span> <span><i class="cmap-key cmap-key--risk"></i>bottleneck</span> <span><i class="cmap-key cmap-key--pick"></i>selected / critical</span></p>
   <div class="plan-toolbar">
     <p class="plan-verdict {{.Meta.Optimized.VerdictCls}}" id="plan-verdict">{{.Meta.Optimized.Verdict}}</p>
     <div class="plan-toolbar-act">
@@ -217,26 +217,10 @@
   {{if .Payload}}<script type="application/json" id="plan-data">{{.Payload}}</script>{{end}}
 </section>
 <p class="field-hint plan-basis">{{.Meta.PricesNote}}</p>
+{{template "profit-breakdown" .Breakdown}}
 </div>
 {{end}}
 
-{{with .Verdict}}
-<section class="l-panel bpl-verdict">
-<h3>{{.Heading}}</h3>
-<p class="field-hint bpl-verdict-sub">Cash view of the full build: every buildable part built, stock on hand used first. The figures above follow the scenario you pick.</p>
-<div class="tw"><table class="bpl-verdict-table">
-  <tbody>
-    <tr><th>Materials to buy (after stock on hand)</th><td class="num">{{if .Cost}}{{.Cost}}{{else}}-{{end}}</td></tr>
-    <tr><th>Job fees</th><td class="num">{{if .Fees}}{{.Fees}}{{else}}-{{end}}</td></tr>
-    <tr><th>Sell value of what comes out</th><td class="num">{{if .SellValue}}{{.SellValue}}{{else}}-{{end}}</td></tr>
-    {{if .Profit}}<tr><th>Profit before fees</th><td class="num">{{.Profit}}</td></tr>{{end}}
-    {{if .ProfitAfterFees}}<tr><th>Profit after fees</th><td class="num {{.AfterFeesCls}}">{{.ProfitAfterFees}}</td></tr>{{end}}
-    {{if .ProfitPerRun}}<tr><th>Profit per run</th><td class="num">{{.ProfitPerRun}}{{if .MarginPct}} ({{.MarginPct}}){{end}}</td></tr>{{end}}
-  </tbody>
-</table></div>
-{{if .Note}}<p class="field-hint bpl-verdict-note">{{.Note}}</p>{{end}}
-</section>
-{{end}}
 </div>
 
 {{end}}

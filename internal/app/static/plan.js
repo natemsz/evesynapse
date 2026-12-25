@@ -199,6 +199,9 @@ function normalizeTotals(t) {
 // --- header ---
 function setText(id, s) { var el = $(id); if (el) el.textContent = s; }
 
+// marginNeeds says what a profit that is not known waits for.
+function marginNeeds(t) { return t.complete && !t.feesKnown ? "needs the job fees" : "needs full prices"; }
+
 function renderHeader(t) {
   var landedSub = "materials";
   if (t.feesKnown && t.fees > 0) landedSub = "materials + fees";
@@ -219,7 +222,7 @@ function renderHeader(t) {
     setText("plan-margin-sub", sub);
   } else {
     setText("plan-margin", "—");
-    setText("plan-margin-sub", "needs full prices");
+    setText("plan-margin-sub", marginNeeds(t));
   }
   // The tile keeps its own class; the margin colour rides beside it.
   [["plan-margin", "l-stat-value"], ["plan-margin-sub", "l-stat-sub"]].forEach(function (pair) {
@@ -920,7 +923,7 @@ function renderFall(t) {
       geo("l", left) + " " + geo("w", width) + '"></div></div>' +
       '<span class="' + signClass(t.profit) + '">' + (t.profit > 0 ? "+" : "") + iskC(t.profit) + "</span></div>";
   } else {
-    html += "<p><small>Margin needs full prices.</small></p>";
+    html += "<p><small>Margin " + marginNeeds(t) + ".</small></p>";
   }
   if (!t.complete) html += "<p><small>Partial: " + t.unpriced + " line(s) lack prices.</small></p>";
   host.innerHTML = html;

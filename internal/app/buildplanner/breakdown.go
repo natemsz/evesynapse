@@ -54,24 +54,26 @@ func planBreakdown(p *planPayload, on *planPresetTotals) chainmap.Breakdown {
 		{Label: "Materials to buy", Value: figure(on.Materials, on.Complete)},
 		{Label: "Job fees", Value: figure(on.Fees, on.FeesKnown)},
 	}
+	profit := func(label string, cents int64) chainmap.BreakdownLine {
+		share := float64(cents) / float64(on.Value) * 100
+		return chainmap.BreakdownLine{Label: fmt.Sprintf("%s (%.1f%% of market value)", label, share), Value: figure(cents, true), Profit: true}
+	}
 	if on.Complete && on.Value > 0 {
-		// The margin and the profit per run follow the profit after job
-		// fees, or the one before them while a fee is not known.
-		profit, label := on.Value-on.Materials, "Profit before job fees"
-		if on.FeesKnown {
-			b.Lines = append(b.Lines, chainmap.BreakdownLine{Label: label, Value: figure(profit, true), Profit: true})
-			b.Bars = chainmap.Bars(float64(on.Value)/100,
-				chainmap.Cost{Label: "Materials", Amount: float64(on.Materials) / 100, Kind: "in"},
-				chainmap.Cost{Label: "Job fees", Amount: float64(on.Fees) / 100, Kind: "fee"})
-			profit, label = profit-on.Fees, "Profit after job fees"
-		}
-		b.Lines = append(b.Lines, chainmap.BreakdownLine{
-			Label: fmt.Sprintf("%s (%.1f%% of market value)", label, float64(profit)/float64(on.Value)*100),
-			Value: figure(profit, true), Profit: true, Total: true,
-		})
+		b.Lines = append(b.Lines, profit("Profit before job fees", on.Value-on.Materials))
+	}
+	// The same profit as the tile's, and not known when the tile's is not.
+	if on.ProfKnown {
+		b.Bars = chainmap.Bars(float64(on.Value)/100,
+			chainmap.Cost{Label: "Materials", Amount: float64(on.Materials) / 100, Kind: "in"},
+			chainmap.Cost{Label: "Job fees", Amount: float64(on.Fees) / 100, Kind: "fee"})
+		total := profit("Profit after job fees", on.Profit)
+		total.Total = true
+		b.Lines = append(b.Lines, total)
 		if runs := p.Root.Runs; runs > 1 {
-			b.Lines = append(b.Lines, chainmap.BreakdownLine{Label: "Profit per run", Value: isk(float64(profit) / 100 / float64(runs)), Profit: true})
+			b.Lines = append(b.Lines, chainmap.BreakdownLine{Label: "Profit per run", Value: isk(float64(on.Profit) / 100 / float64(runs)), Profit: true})
 		}
+	} else if on.Complete && !on.FeesKnown {
+		b.Notes = append(b.Notes, "A job fee is not known yet, so the profit after job fees is not known either.")
 	}
 	if !on.Complete {
 		b.Notes = append(b.Notes, "Prices incomplete: "+countOf(int64(on.Unpriced), "item")+" to buy with no price yet, so a profit would be a guess.")

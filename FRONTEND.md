@@ -1506,7 +1506,7 @@ decides, through two template functions:
 - `{{signed .Text}}` for any other text: it colors the amounts written with
   a sign ("in +581.42 M, out -904.42 M") and leaves the rest as it is.
 
-Zero and a dash stay plain. plan.js has its own `signClass(number)`. Text
+Zero, a dash and words stay plain. plan.js has its own `signClass(number)`. Text
 that sits on a colored bar, and a chart's scale, keep the text color.
 
 - Go: `humanize.ISKCompact` and `humanize.ISKCompactSigned`; inside

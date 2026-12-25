@@ -503,6 +503,9 @@ func planHeaderLines(p *planPayload) (landed, landedSub, value, margin, marginSu
 	} else {
 		margin = "—"
 		marginSub = "needs full prices"
+		if b.Complete && !b.FeesKnown {
+			marginSub = "needs the job fees"
+		}
 	}
 	elapsed = humanize.Duration(time.Duration(b.Elapsed) * time.Second)
 	elapsedSub = "critical path · " + strconv.Itoa(p.Slots) + " slot"

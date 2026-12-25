@@ -119,3 +119,21 @@ func TestTemplatesUseSharedMapJumpHelper(t *testing.T) {
 		t.Fatalf("walk templates: %v", err)
 	}
 }
+
+// TestSignedColorsOnlyGainsAndLosses: an amount takes its color from its
+// sign on every page, and nothing else does.
+func TestSignedColorsOnlyGainsAndLosses(t *testing.T) {
+	for text, want := range map[string]string{
+		"-344.99 M ISK": "neg", "−1.2%": "neg", "+0.4 ISK": "pos", "1,250.00": "pos",
+		"0.00 ISK": "", "-0.0%": "", "+0": "", "—": "", "": "", "not known": "",
+	} {
+		if got := signClass(text); got != want {
+			t.Errorf("signClass(%q) = %q, want %q", text, got, want)
+		}
+	}
+	got := signed("in +581.42 M, out -904.42 M, 2025-12-26 <Tama-1>, 12.0%")
+	want := `in <span class="pos">+581.42 M</span>, out <span class="neg">-904.42 M</span>, 2025-12-26 &lt;Tama-1&gt;, 12.0%`
+	if string(got) != want {
+		t.Errorf("signed text is %s, want %s", got, want)
+	}
+}

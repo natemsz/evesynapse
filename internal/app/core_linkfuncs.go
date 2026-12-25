@@ -218,16 +218,18 @@ func secStatus(sec float64) template.HTML {
 }
 
 // signClass is the color of an amount that is gained or lost: "neg" for
-// one written below zero, "pos" for one above, "" for zero or blank.
+// one written below zero, "pos" for one above, "" for zero or words.
 func signClass(amount string) string {
-	a := strings.TrimSpace(amount)
+	a := strings.TrimPrefix(strings.TrimSpace(amount), "+")
 	switch {
-	case strings.Trim(a, "+-−—0.,% ISK") == "":
+	case strings.Trim(a, "-−—0.,% ISK") == "":
 		return ""
 	case strings.HasPrefix(a, "-") || strings.HasPrefix(a, "−"):
 		return "neg"
+	case a[0] >= '0' && a[0] <= '9':
+		return "pos"
 	}
-	return "pos"
+	return ""
 }
 
 // signedAmount is an amount written with its sign, and its unit.

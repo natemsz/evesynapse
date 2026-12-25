@@ -155,22 +155,22 @@ func TestTrueValueContractFilters(t *testing.T) {
 	tiered := func(p float64, source string) tvContractSample {
 		return tvContractSample{price: p, at: time.Now(), source: source}
 	}
-	if est, source, n, ok := estimatedSellTiered([]tvContractSample{
+	if est, source, n, ok := rankEvidenceTiers([]tvContractSample{
 		tiered(600e9, tvSampleFulfilled), tiered(620e9, tvSampleFulfilled),
 		tiered(590e9, tvSampleListing), tiered(595e9, tvSampleListing), tiered(598e9, tvSampleListing),
-	}); !ok || est != 610e9 || source != tvSampleFulfilled || n != 2 {
+	}, tvRuleBuilt, time.Now()); !ok || est != 610e9 || source != tvSampleFulfilled || n != 2 {
 		t.Errorf("fulfilled over listings = (%v, %q, %d, %v), want (610e9, fulfilled, 2, true)", est, source, n, ok)
 	}
-	if est, source, n, ok := estimatedSellTiered([]tvContractSample{
+	if est, source, n, ok := rankEvidenceTiers([]tvContractSample{
 		tiered(600e9, tvSampleFulfilled),
 		tiered(500e9, tvSampleVanished), tiered(520e9, tvSampleVanished),
 		tiered(590e9, tvSampleListing), tiered(610e9, tvSampleListing),
-	}); !ok || est != 510e9 || source != tvSampleVanished || n != 2 {
+	}, tvRuleBuilt, time.Now()); !ok || est != 510e9 || source != tvSampleVanished || n != 2 {
 		t.Errorf("vanished over listings = (%v, %q, %d, %v), want (510e9, vanished, 2, true)", est, source, n, ok)
 	}
-	if est, source, n, ok := estimatedSellTiered([]tvContractSample{
+	if est, source, n, ok := rankEvidenceTiers([]tvContractSample{
 		tiered(600e9, tvSampleFulfilled), tiered(500e9, tvSampleVanished), tiered(590e9, tvSampleListing),
-	}); ok || est != 0 || source != "" || n != 3 {
+	}, tvRuleBuilt, time.Now()); ok || est != 0 || source != "" || n != 3 {
 		t.Errorf("one sample per tier = (%v, %q, %d, %v), want no estimate (0, \"\", 3, false)", est, source, n, ok)
 	}
 
@@ -1046,7 +1046,7 @@ func TestHouseValuationsFollowTheAppraisalOrder(t *testing.T) {
 	if _, err := app.db.ExecContext(ctx, `UPDATE market_region_stats SET isk_traded_7d = 100, avg_vol_7d = 1 WHERE type_id IN (9001, 9002, 9003, 9004)`); err != nil {
 		t.Fatalf("seed trades: %v", err)
 	}
-	fallback(9004, 90, now.Add(-2*fallbackHardExpiry))
+	fallback(9004, 90, now.Add(-2*pricing.OutsideFallbackHardExpiry))
 	seedTrueValue(t, q, 9005, 33, 0, 0) // build cost only
 	if err := q.UpsertGuidePrice(ctx, db.UpsertGuidePriceParams{TypeID: 9006, AveragePrice: 50, AdjustedPrice: 40}); err != nil {
 		t.Fatalf("seed guide: %v", err)

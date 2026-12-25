@@ -87,14 +87,12 @@ type analyticsFresh struct {
 }
 
 type analyticsView struct {
-	Range     string
-	Word      string
-	Links     []analyticsRangeLink
-	EmptyNote string // set when the recorder has nothing yet
+	Range string
+	Word  string
+	Links []analyticsRangeLink
 
 	KPIs []analyticsKPI
 
-	Traffic     template.HTML
 	Legend      []analyticsLegendItem
 	Mix         string
 	TrafficNote string
@@ -107,12 +105,6 @@ type analyticsView struct {
 	LanesChart   template.HTML
 	LanesSummary string
 
-	HostLoadChart template.HTML
-	HostMemChart  template.HTML
-	HostLoadNote  string
-	HostMemNote   string
-	HostFacts     []string
-	HostNote      string // set when no host samples exist
 	// Memory is the measured breakdown of the Go heap against its
 	// limit (admin_memory.go); nil until the first measure.
 	Memory *memoryView

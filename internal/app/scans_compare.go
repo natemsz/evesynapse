@@ -77,14 +77,14 @@ func signedText(d int) string {
 
 // scanDScanDiff is two d-scans diffed.
 type scanDScanDiff struct {
-	ShipsBefore, ShipsAfter, ShipsDelta int
-	ShipsDeltaText                      string
-	GridBefore, GridAfter               int
-	Types                               []scanTypeDiff
-	Classes                             []scanTypeDiff
-	Moves                               []scanTypeDiff
-	NotableArrived, NotableLeft         []scanCount
-	ValueBefore, ValueAfter             string // short ISK, "" when unpriced
+	ShipsBefore, ShipsAfter     int
+	ShipsDeltaText              string
+	GridBefore, GridAfter       int
+	Types                       []scanTypeDiff
+	Classes                     []scanTypeDiff
+	Moves                       []scanTypeDiff
+	NotableArrived, NotableLeft []scanCount
+	ValueBefore, ValueAfter     string // short ISK, "" when unpriced
 }
 
 // scanLocalDiff is two local readings diffed.
@@ -458,7 +458,6 @@ func (app *Application) handleScanCompare(w http.ResponseWriter, r *http.Request
 		case aRes.DScan != nil:
 			dd := &scanDScanDiff{
 				ShipsBefore: aRes.DScan.Ships, ShipsAfter: bRes.DScan.Ships,
-				ShipsDelta:     bRes.DScan.Ships - aRes.DScan.Ships,
 				ShipsDeltaText: signedText(bRes.DScan.Ships - aRes.DScan.Ships),
 				GridBefore:     aRes.DScan.ShipsGrid, GridAfter: bRes.DScan.ShipsGrid,
 				Types:   diffScanCounts(aRes.DScan.Types, bRes.DScan.Types),

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"strings"
 	"time"
 
 	"evesynapse/internal/esi"
@@ -271,55 +270,6 @@ func (c *Colony) Template() (string, error) {
 	}
 	b, err := json.Marshal(t)
 	return string(b), err
-}
-
-// ParseTemplate reads a template the game exported. radius is taken
-// from the template's diameter.
-func ParseTemplate(raw string) (*Colony, error) {
-	var t templateJSON
-	if err := json.Unmarshal([]byte(strings.TrimSpace(raw)), &t); err != nil {
-		return nil, fmt.Errorf("not a colony template: %w", err)
-	}
-	pt, ok := PlanetTypeByID[t.Pln]
-	if !ok {
-		return nil, fmt.Errorf("the template names an unknown planet type (%d)", t.Pln)
-	}
-	c := &Colony{PlanetType: pt, RadiusKm: t.Diam / 2, CCLevel: t.CmdCtrLv, Name: t.Cmt}
-	if c.CCLevel < 0 || c.CCLevel > 5 {
-		c.CCLevel = 5
-	}
-	for _, tp := range t.P {
-		k, ok := PinKindOf(tp.T)
-		if !ok {
-			return nil, fmt.Errorf("the template holds an unknown structure (%d)", tp.T)
-		}
-		p := Pin{Kind: k, Lat: tp.La, Lon: tp.Lo}
-		if tp.S != nil {
-			p.Product = CommodityByTypeID[*tp.S]
-		}
-		if k == PinExtractor {
-			p.Heads = tp.H
-		}
-		c.Pins = append(c.Pins, p)
-	}
-	n := len(c.Pins)
-	for _, tl := range t.L {
-		if tl.S >= 1 && tl.S <= n && tl.D >= 1 && tl.D <= n {
-			c.Links = append(c.Links, Link{A: tl.S - 1, B: tl.D - 1, Level: tl.Lv})
-		}
-	}
-	for _, tr := range t.R {
-		r := Route{Item: CommodityByTypeID[tr.T], Qty: tr.Q}
-		for _, i := range tr.P {
-			if i >= 1 && i <= n {
-				r.Path = append(r.Path, i-1)
-			}
-		}
-		if len(r.Path) >= 2 && r.Item != "" {
-			c.Routes = append(c.Routes, r)
-		}
-	}
-	return c, nil
 }
 
 // FromESI turns a stored ESI colony layout into a Colony. The

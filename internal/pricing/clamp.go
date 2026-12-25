@@ -428,9 +428,3 @@ func IsSellTrap(p ItemPrice) bool {
 	}
 	return p.SellNearOrders < 2 && p.SellTrust < 0.25
 }
-
-// IsBuyDumpHeavy reports whether latest flow indicates heavy selling into buy
-// orders (FlowAlpha < 0.25).
-func IsBuyDumpHeavy(p ItemPrice) bool {
-	return p.FlowAlpha < 0.25 && (p.HSell > 0 || p.HBuy > 0)
-}

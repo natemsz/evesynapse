@@ -127,7 +127,6 @@ type Option struct {
 	Default     bool // the pilot's saved default
 	RigsKnown   bool // false for a corp structure whose rigs are not on file
 	Warn        string
-	SavedID     int64 // saved user_industry_facilities.id
 	StructureID int64 // EVE structure ID when known (corp or linked saved row)
 }
 
@@ -269,16 +268,13 @@ func Saved(ctx context.Context, deps module.Deps, userID int64, activity string)
 	return out
 }
 
-// Refineries lists the refineries a pilot can pick: their saved ones,
-// their characters' corporation refineries with a reactor online, then
-// the presets.
-func Refineries(ctx context.Context, deps module.Deps, userID int64, characterIDs []int64) []Option {
+// savedOptions is Saved as choices for a facility list.
+func savedOptions(ctx context.Context, deps module.Deps, userID int64, activity string) []Option {
 	var out []Option
-	for _, r := range Saved(ctx, deps, userID, "reaction") {
+	for _, r := range Saved(ctx, deps, userID, activity) {
 		f := reactionplan.Facility{Hull: r.HullTypeID, MERig: reactionplan.ParseRig(r.MeRig), TERig: reactionplan.ParseRig(r.TeRig), Tax: r.FacilityTaxPct / 100}
-		o := SystemForActivity(ctx, deps, r.SystemID, "reaction", f, r.SciOverridePct)
+		o := SystemForActivity(ctx, deps, r.SystemID, activity, f, r.SciOverridePct)
 		o.Key, o.Group, o.Name, o.Label, o.Default = "s:"+strconv.FormatInt(r.ID, 10), GroupSaved, r.Name, r.Name, r.IsDefault
-		o.SavedID = r.ID
 		if r.StructureID.Valid {
 			o.StructureID = r.StructureID.Int64
 		}
@@ -287,7 +283,14 @@ func Refineries(ctx context.Context, deps module.Deps, userID int64, characterID
 		}
 		out = append(out, o)
 	}
-	out = append(out, CorpRefineries(ctx, deps, characterIDs)...)
+	return out
+}
+
+// Refineries lists the refineries a pilot can pick: their saved ones,
+// their characters' corporation refineries with a reactor online, then
+// the presets.
+func Refineries(ctx context.Context, deps module.Deps, userID int64, characterIDs []int64) []Option {
+	out := append(savedOptions(ctx, deps, userID, "reaction"), CorpRefineries(ctx, deps, characterIDs)...)
 	med := Medians(ctx, deps)
 	for _, ps := range reactionplan.Presets {
 		o := Option{Key: "p:" + ps.Key, Group: GroupPresets, Activity: "reaction", Name: ps.Label(), Label: ps.Label(), Fac: ps.Facility(), RigsKnown: true}
@@ -308,22 +311,7 @@ func Refineries(ctx context.Context, deps module.Deps, userID int64, characterID
 // manufacturing: their saved ones, then their characters' corporation
 // engineering complexes with a manufacturing service online.
 func Complexes(ctx context.Context, deps module.Deps, userID int64, characterIDs []int64) []Option {
-	var out []Option
-	for _, r := range Saved(ctx, deps, userID, "manufacturing") {
-		f := reactionplan.Facility{Hull: r.HullTypeID, MERig: reactionplan.ParseRig(r.MeRig), TERig: reactionplan.ParseRig(r.TeRig), Tax: r.FacilityTaxPct / 100}
-		o := SystemForActivity(ctx, deps, r.SystemID, "manufacturing", f, r.SciOverridePct)
-		o.Key, o.Group, o.Name, o.Label, o.Default = "s:"+strconv.FormatInt(r.ID, 10), GroupSaved, r.Name, r.Name, r.IsDefault
-		o.SavedID = r.ID
-		if r.StructureID.Valid {
-			o.StructureID = r.StructureID.Int64
-		}
-		if r.IsDefault {
-			o.Label += " (default)"
-		}
-		out = append(out, o)
-	}
-	out = append(out, CorpComplexes(ctx, deps, characterIDs)...)
-	return out
+	return append(savedOptions(ctx, deps, userID, "manufacturing"), CorpComplexes(ctx, deps, characterIDs)...)
 }
 
 // CorpRefineries reads the characters' corporation structures for

@@ -57,7 +57,6 @@ type FitFighterOption struct {
 	Class      string
 	ClassLabel string
 	Avail      int
-	SquadSize  int
 }
 
 // FitFighterAbility is one ability switch on a fighter line.
@@ -276,7 +275,6 @@ func FitFighterDeckView(res *fit.Result, snap *fit.Snapshot, nameOf func(int64) 
 				Class:      l.Class,
 				ClassLabel: fitFighterClassLabels[l.Class],
 				Avail:      avail,
-				SquadSize:  l.SquadronSize,
 			})
 		}
 	}

@@ -23,41 +23,6 @@ import (
 	"evesynapse/internal/markethistory"
 )
 
-func histRow(date string, avg float64) db.MarketHistory {
-	return db.MarketHistory{RegionID: 10000002, TypeID: 34, Date: date, Average: avg, Highest: avg, Lowest: avg, Volume: 1000, OrderCount: 10}
-}
-
-func TestHistoryChangePct(t *testing.T) {
-	cases := []struct {
-		name string
-		rows []db.MarketHistory
-		days int
-		want float64
-		ok   bool
-	}{
-		{"exact week", []db.MarketHistory{histRow("2026-09-24", 100), histRow("2026-09-27", 101), histRow("2026-10-01", 110)}, 7, 10, true},
-		{"nearest within tolerance", []db.MarketHistory{histRow("2026-09-25", 100), histRow("2026-10-01", 105)}, 7, 5, true},
-		{"gap too wide", []db.MarketHistory{histRow("2026-09-20", 100), histRow("2026-10-01", 110)}, 7, 0, false},
-		{"month exact", []db.MarketHistory{histRow("2026-09-01", 100), histRow("2026-10-01", 120)}, 30, 20, true},
-		{"month within tolerance", []db.MarketHistory{histRow("2026-08-28", 100), histRow("2026-10-01", 120)}, 30, 20, true},
-		{"month gap too wide", []db.MarketHistory{histRow("2026-08-20", 100), histRow("2026-10-01", 120)}, 30, 0, false},
-		{"single row", []db.MarketHistory{histRow("2026-10-01", 110)}, 7, 0, false},
-		{"zero base", []db.MarketHistory{histRow("2026-09-24", 0), histRow("2026-10-01", 110)}, 7, 0, false},
-		{"down move", []db.MarketHistory{histRow("2026-09-24", 100), histRow("2026-10-01", 90)}, 7, -10, true},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got, ok := markethistory.ChangePct(tc.rows, tc.days)
-			if ok != tc.ok {
-				t.Fatalf("ok: got %v, want %v (pct %v)", ok, tc.ok, got)
-			}
-			if ok && (got-tc.want > 0.001 || tc.want-got > 0.001) {
-				t.Fatalf("pct: got %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
 func postForm(t *testing.T, app *Application, cookie *http.Cookie, path string, form url.Values) (int, string) {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))

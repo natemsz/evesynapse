@@ -3904,59 +3904,6 @@ func (q *Queries) ListOrderHealthByUser(ctx context.Context, userID int64) ([]Or
 	return items, nil
 }
 
-const listOrderLifecycleByUser = `-- name: ListOrderLifecycleByUser :many
-SELECT ol.id, ol.character_id, ol.order_id, ol.type_id, ol.location_id, ol.region_id, ol.is_buy_order, ol.listed_price, ol.volume_total, ol.volume_remain_last, ol.first_seen_at, ol.last_seen_at, ol.closed_at, ol.close_kind, ol.outbid_events, ol.beaten_now, ol.beaten_at, ol.beating_price, ol.beating_volume, ol.suggested_price, ol.unit_cost, ol.margin_pct, ol.tax_rate, ol.beaten_checked
-FROM order_lifecycle ol
-JOIN characters c ON c.character_id = ol.character_id
-WHERE c.user_id = $1
-ORDER BY ol.closed_at DESC NULLS LAST, ol.first_seen_at DESC, ol.order_id DESC
-`
-
-func (q *Queries) ListOrderLifecycleByUser(ctx context.Context, userID int64) ([]OrderLifecycle, error) {
-	rows, err := q.db.Query(ctx, listOrderLifecycleByUser, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []OrderLifecycle
-	for rows.Next() {
-		var i OrderLifecycle
-		if err := rows.Scan(
-			&i.ID,
-			&i.CharacterID,
-			&i.OrderID,
-			&i.TypeID,
-			&i.LocationID,
-			&i.RegionID,
-			&i.IsBuyOrder,
-			&i.ListedPrice,
-			&i.VolumeTotal,
-			&i.VolumeRemainLast,
-			&i.FirstSeenAt,
-			&i.LastSeenAt,
-			&i.ClosedAt,
-			&i.CloseKind,
-			&i.OutbidEvents,
-			&i.BeatenNow,
-			&i.BeatenAt,
-			&i.BeatingPrice,
-			&i.BeatingVolume,
-			&i.SuggestedPrice,
-			&i.UnitCost,
-			&i.MarginPct,
-			&i.TaxRate,
-			&i.BeatenChecked,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listOrderLifecycleStates = `-- name: ListOrderLifecycleStates :many
 SELECT l.character_id, l.order_id, l.closed_at, l.outbid_events, l.beaten_now,
        l.beating_price, l.beating_volume, l.suggested_price, l.unit_cost, l.margin_pct, l.tax_rate
@@ -6399,7 +6346,7 @@ SELECT p.region_id, p.type_id,
        CASE WHEN p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best) AND p.bid_best > 0 AND r.d7_bid > 0 THEN (p.bid_best - r.d7_bid) / r.d7_bid * 100.0 END,
        CASE WHEN p.bid_best >= 0.1 * COALESCE(NULLIF(p.mark, 0), p.ask_best) AND p.bid_best > 0 AND r.d30_bid > 0 THEN (p.bid_best - r.d30_bid) / r.d30_bid * 100.0 END,
        -- Single-source signal verdict (matching pricing.ItemPrice.SpotPrice +
-       -- markethistory.ReadValueTrend): credibility-weighted book price
+       -- markethistory.ValueTrend): credibility-weighted book price
        -- (book_price, fallback mark) against 7d VWAP, judged against the
        -- 2-sigma band GREATEST(2%, 2 * volatility_30d) (or 5% when volatility
        -- is unavailable) and paired with 7d-vs-30d VWAP trend.

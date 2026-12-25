@@ -59,7 +59,7 @@ type Row struct {
 	Volatility  string `json:"volatility,omitempty"`   // 30-day price volatility % (e.g. "6.4%")
 	HubArb      string `json:"hub_arb,omitempty"`      // best net inter-hub arb (e.g. "Amarr +14.2%")
 	ContractGap string `json:"contract_gap,omitempty"` // contract true value vs station best sell (e.g. "+18.4%")
-	// Momentum against the value anchor (markethistory.ReadValueTrend),
+	// Momentum against the value anchor (markethistory.ValueTrend),
 	// as sent; empty on rows stored before they were sent.
 	Value   string `json:"value,omitempty"`      // estimated value, ISK
 	Value7  string `json:"value_7d,omitempty"`   // the estimated value's 7-day move, with its "%"

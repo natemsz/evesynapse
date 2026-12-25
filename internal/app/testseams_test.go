@@ -57,39 +57,6 @@ func (m moduleDef) requiredScopes() []string {
 	return out
 }
 
-// notice builds the partial's view model for module m on character
-// name, or nil when the module is fully enabled and there is nothing
-// to say. A locked module lists its missing required scopes; a limited
-// one lists the optional scopes that would light up more of it.
-func (st moduleStatus) notice(m moduleDef, characterID int64, name string) *lockedNotice {
-	n := &lockedNotice{CharacterName: name, RelinkURL: relinkURL(m.ID, characterID)}
-	switch st.State {
-	case moduleLocked:
-		n.Locked = true
-		n.Heading = m.Title + " is locked for this character."
-		n.Scopes = st.MissingRequired
-	case moduleLimited:
-		n.Heading = m.Title + " is limited for this character."
-		n.Scopes = st.MissingOptional
-	default:
-		return nil
-	}
-	return n
-}
-
-// characterModuleStates returns every manifest module's status for ch,
-// keyed by module id. Corp modules reflect the token's scopes only;
-// the in-corporation role they also need is not visible in scopes.
-func characterModuleStates(ch db.Character) map[string]moduleStatus {
-	granted := scopeSet(ch.Scopes)
-	defs := moduleDefs()
-	out := make(map[string]moduleStatus, len(defs))
-	for _, m := range defs {
-		out[m.ID] = m.statusFor(granted)
-	}
-	return out
-}
-
 // drain reads every waiting log in the calling goroutine.
 func (q *battleQueue) drain(ctx context.Context, read func(context.Context, *battleJob) battleResult) {
 	for j := q.next(); j != nil; j = q.next() {
@@ -121,3 +88,19 @@ func resolveLink(c linkChoice) (linkResolved, error) { return resolveLinkWith(c,
 // In a build with every module it is eveScopes; a build without a module
 // leaves that module's scopes out.
 func requestableScopes() []string { return requestableScopesWith(nil) }
+
+// refreshCycle runs one Characters pass and one Main pass in turn; the
+// running app gives each its own loop (runWorker).
+func (app *Application) refreshCycle(ctx context.Context) {
+	app.cycleBudgetMu.Lock()
+	app.cycleBudget = nil
+	app.cycleBudgetMu.Unlock()
+	app.refreshCharactersCycle(ctx)
+	if ctx.Err() == nil {
+		app.refreshMainCycle(ctx)
+	}
+}
+
+func (h *killLiveHub) subscribe(kind string, id int64, big, solo bool, filter *killStreamFilter) (*killLiveSub, bool) {
+	return h.subscribeFrom("", kind, id, big, solo, filter)
+}

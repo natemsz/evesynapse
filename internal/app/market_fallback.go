@@ -18,7 +18,7 @@ package app
 //
 // The read side swaps per (type, region): our sweep's row
 // while it is fresh (fallbackOwnFresh), else the fallback row
-// while it is inside its hard expiry (fallbackHardExpiry),
+// while it is inside its hard expiry (pricing.OutsideFallbackHardExpiry),
 // else our sweep's row however old -- a sweep row shows its
 // age wherever it renders, so it is never a quiet fossil, and
 // a page that shows a price today never loses it to this
@@ -79,11 +79,6 @@ const (
 	// type whose orders sit unchanged is verified by every
 	// sweep that fetches it, however old updated_at reads.
 	fallbackOwnFresh = 3 * time.Hour
-	// fallbackHardExpiry is the fallback's use-by: past it the
-	// row renders as no price at all, however empty the page
-	// looks without it. A stale third-party number presented
-	// as current is the failure this layer exists to avoid.
-	fallbackHardExpiry = 48 * time.Hour
 	// fallbackMinRows is the sanity floor for one snapshot:
 	// a real one holds on the order of 200,000 (region, type)
 	// rows, so anything under this is a truncated or broken

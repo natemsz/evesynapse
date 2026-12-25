@@ -219,9 +219,6 @@ func TestIntelReportGroups(t *testing.T) {
 	if tallies["Sabre"] != 1 || tallies["Guardian"] != 1 {
 		t.Errorf("composite tallies = %v, want the newest d-scan's {Sabre:1, Guardian:1}", tallies)
 	}
-	if comp.DScanFrom != r3 {
-		t.Errorf("composite d-scan from report %d, want the newest, %d", comp.DScanFrom, r3)
-	}
 	if comp.Local == nil || len(comp.Local.Pilots) != 3 {
 		t.Errorf("composite local = %+v, want the union of 3 pilots", comp.Local)
 	}

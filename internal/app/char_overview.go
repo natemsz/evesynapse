@@ -274,7 +274,6 @@ type overviewView struct {
 	// Timers card: the clone jump cooldown (the fatigue rows
 	// ride the character view itself).
 	CloneJumpLeft string // "in 14h 22m" or "ready"
-	CloneJumpAt   string // formatted ready time
 	CloneJumpRaw  string // RFC3339 for the live countdown
 	SysSecClass   string // chip class for the character's own system
 
@@ -289,7 +288,6 @@ type overviewView struct {
 type dirGroup struct {
 	Name       string
 	SPCompact  string
-	SPRaw      int64
 	Trained    int
 	Total      int
 	SharePct   int    // 0..100, drives the share bar's width class
@@ -762,7 +760,6 @@ func (app *Application) ovDirectory(view *characterView, ov *overviewView, catBy
 		g := dirGroup{
 			Name:       name,
 			SPCompact:  compactSP(a.sp, 1),
-			SPRaw:      a.sp,
 			Trained:    a.trained,
 			Total:      total,
 			SharePct:   share,
@@ -778,7 +775,6 @@ func (app *Application) ovDirectory(view *characterView, ov *overviewView, catBy
 	ov.DirAll = dirGroup{
 		Name:       "All categories",
 		SPCompact:  compactSP(view.TotalSPRaw, 1),
-		SPRaw:      view.TotalSPRaw,
 		Trained:    view.SkillsCount,
 		Total:      len(view.Catalog),
 		SharePct:   100,
@@ -1434,7 +1430,6 @@ func (app *Application) ovCloneJump(view *characterView, ov *overviewView, catBy
 	ready := last.Add(time.Duration(24-level) * time.Hour)
 	if ready.After(now) {
 		ov.CloneJumpLeft = "in " + humanDuration(ready.Sub(now))
-		ov.CloneJumpAt = formatFinish(ready.UTC().Format(time.RFC3339))
 		ov.CloneJumpRaw = ready.UTC().Format(time.RFC3339)
 	} else {
 		ov.CloneJumpLeft = "ready"

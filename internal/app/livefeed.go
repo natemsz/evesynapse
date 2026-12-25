@@ -119,10 +119,6 @@ func (h *killLiveHub) count() int {
 	return len(h.subs)
 }
 
-func (h *killLiveHub) subscribe(kind string, id int64, big, solo bool, filter *killStreamFilter) (*killLiveSub, bool) {
-	return h.subscribeFrom("", kind, id, big, solo, filter)
-}
-
 func (h *killLiveHub) subscribeFrom(ip, kind string, id int64, big, solo bool, filter *killStreamFilter) (*killLiveSub, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

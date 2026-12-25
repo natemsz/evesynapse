@@ -547,7 +547,7 @@ func notifySettingRows(prefs notifyPrefs, characters []db.Character) []notifySet
 			scoped = scoped && module.Layer != layerPublic
 			for _, ch := range characters {
 				option := notifyCharacterOption{ID: ch.CharacterID, Name: ch.Name, On: !prefs.offFor(kind.ID, ch.CharacterID)}
-				if scoped && module.statusFor(scopeSet(ch.Scopes)).State == moduleLocked {
+				if scoped && module.locked(scopeSet(ch.Scopes)) {
 					option.Locked, option.On = true, false
 					option.RelinkURL = relinkURL(module.ID, ch.CharacterID)
 				}

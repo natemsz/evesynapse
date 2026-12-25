@@ -43,11 +43,9 @@ const (
 // Scopes that features check individually (a missing one shows a
 // re-link notice rather than a dead page).
 const (
-	mailSendScope        = "esi-mail.send_mail.v1"
-	mailOrganizeScope    = "esi-mail.organize_mail.v1"
-	calendarRespondScope = "esi-calendar.respond_calendar_events.v1"
-	planetScope          = "esi-planets.manage_planets.v1"
-	structureScope       = module.StructureScope
+	mailSendScope  = module.MailSendScope
+	planetScope    = "esi-planets.manage_planets.v1"
+	structureScope = module.StructureScope
 )
 
 // scopeUse is one scope a module wants. Required scopes are what the

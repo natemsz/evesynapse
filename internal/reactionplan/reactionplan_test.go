@@ -144,7 +144,6 @@ func TestReactionMath(t *testing.T) {
 	near("ISK/slot/day", e.ISKPerSlotDay, 3180400.0*86400/85848)
 	near("input m3", e.InputM3, 1753*0.05*2+88*5)
 	d := DemandOf(3600, 1800)
-	near("days of volume", d.DaysOfVolume, 2)
 	near("share of 7d %", d.ShareOf7dPct, 2.0/7*100)
 }
 

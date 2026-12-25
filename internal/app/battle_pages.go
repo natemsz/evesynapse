@@ -50,7 +50,7 @@ type battlesView struct {
 	// header; the session's character comes first.
 	Pilots []battlePilot
 	// WireMB and TextMB are the upload limits, for the form's hint.
-	WireMB, TextMB int
+	TextMB int
 	// Queue is the account's game logs waiting to be read and read
 	// in the last hour (battle_queue.go).
 	Queue battleQueueView
@@ -107,7 +107,6 @@ type battleView struct {
 	CharacterID int64
 	Hull        string
 	HullTypeID  int64
-	HullNote    string
 	Outcome     string
 	OutcomeText string
 	Tiles       []battleTile
@@ -386,7 +385,7 @@ func (app *Application) handleBattles(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	data := app.page(ctx)
 	userID := app.userID(ctx)
-	v := &battlesView{Viewer: map[int64]bool{}, WireMB: battleWireMax >> 20, TextMB: gamelog.MaxText >> 20, Queue: app.battleQueue().status(userID, time.Now())}
+	v := &battlesView{Viewer: map[int64]bool{}, TextMB: gamelog.MaxText >> 20, Queue: app.battleQueue().status(userID, time.Now())}
 	if chars, err := app.queries.ListCharactersByUser(ctx, userID); err == nil {
 		active := app.SessionCharacterID(ctx)
 		for _, c := range chars {
@@ -609,9 +608,6 @@ func (app *Application) battleViewFor(ctx context.Context, f db.BattleFight, own
 	}
 	if f.HullTypeID > 0 {
 		v.Hull, v.HullTypeID = app.typeNameOrID(ctx, f.HullTypeID), f.HullTypeID
-		if f.HullFrom == "ship" {
-			v.HullNote = "the ship the pilot was last seen in"
-		}
 	}
 
 	secs := max(f.EndedAt.Sub(f.StartedAt).Seconds(), 1)

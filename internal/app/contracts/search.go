@@ -920,7 +920,6 @@ type searchView struct {
 	Pages          int
 	Pager          *module.PageNav
 	Beyond         string // said when more match than the pages list
-	HasRows        bool
 	// Redesign furniture: active-filter chips, per-drawer
 	// active counts, the drawer the page opens with, and the
 	// quick-hunt preset URLs.
@@ -1160,7 +1159,6 @@ func (app *mod) buildSearchView(ctx context.Context, q url.Values) *searchView {
 		sr.LocationIsStructure, sr.LocationNotPublic = structureNotice(row.StartLocationID, row.EndLocationID, row.Type == "courier", pubStructs, pubKnown)
 		view.Rows = append(view.Rows, sr)
 	}
-	view.HasRows = len(view.Rows) > 0
 	return view
 }
 
@@ -2048,7 +2046,6 @@ type detailView struct {
 	StateNote  string // items private / still gathering
 	Offered    []detailLine
 	Wanted     []detailLine
-	HasWanted  bool
 
 	OfferedValue    string
 	WantValue       string
@@ -2294,9 +2291,6 @@ type panelView struct {
 	// Full marks the contract page's use of the cards (every
 	// roll and the estimate's words on each telemetry card).
 	Full bool
-	// SingleCol is true on the contract page when there are no
-	// telemetry cards, so the line appraisal card spans the full width.
-	SingleCol bool
 	// The execution summary (the right card when there is
 	// no telemetry): the effective ask, our value, and the
 	// spread between them where both are honestly known. A
@@ -2492,7 +2486,6 @@ func (app *mod) panelFromDetail(dv *detailView, row db.PubContract, pin pinSearc
 	}
 	addLines(dv.Offered, "Offered")
 	addLines(dv.Wanted, "Wanted")
-	out.SingleCol = full && len(out.Telemetry) == 0
 	out.Lines = pinMatchedLines(out.Lines, pin)
 	out.Sides, out.CommonBasis = panelSides(out.Lines, len(dv.Wanted) > 0)
 	out.SourceLabel = drawerSourceLabel(row.Type, tiers)
@@ -2873,7 +2866,6 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 			}
 		}
 	}
-	v.HasWanted = len(v.Wanted) > 0
 	if c.PricedAt.Valid {
 		v.AppraisedNote = "Appraised " + humanize.Moment(c.PricedAt.Time)
 		v.TierMix = tierMixLabel(c.TierMix)
@@ -3297,9 +3289,6 @@ func (app *mod) ladderBasisLabel(ctx context.Context, ab db.AbyssalItem) string 
 	name := func(id int64) string { return app.deps.TypeNameOrID(ctx, id) }
 	var out string
 	switch {
-	case ab.EstScope == "between" && ab.LadderLoTypeID > 0 && ab.LadderHiTypeID == -1:
-		// The perfect-roll rung (abyssal.go, abyssalPerfectRungID).
-		out = fmt.Sprintf("past %s, the strongest ordinary module of its kind, priced toward what a perfect roll would cost to make", name(ab.LadderLoTypeID))
 	case ab.EstScope == "between" && ab.LadderLoTypeID > 0 && ab.LadderHiTypeID > 0:
 		out = fmt.Sprintf("placed between %s and %s on the ladder of ordinary modules", name(ab.LadderLoTypeID), name(ab.LadderHiTypeID))
 	case ab.EstScope == "above" && ab.LadderLoTypeID > 0:

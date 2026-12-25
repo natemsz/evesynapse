@@ -37,9 +37,7 @@ const (
 	moversSortISKMove   = "isk_move"
 	moversSortRawPct    = "raw_pct"
 
-	defaultMoversMinISKForge = markethistory.DefaultMinISKForge
-	defaultMoversMinISKHub   = markethistory.DefaultMinISKHub
-	defaultMoversMinTrades   = markethistory.DefaultMinTrades
+	defaultMoversMinTrades = markethistory.DefaultMinTrades
 )
 
 type moversFloorChoice struct {
@@ -287,7 +285,6 @@ type marketTrendRow struct {
 	ValueShort       string // compact figure for the table (4.82M)
 	UnconstrainedVal string // esi.FormatISK of MarkUnconstrained when diverging >2% from Mark
 	BookPrice        string // esi.FormatISK of BookPrice (credibility-weighted spot price)
-	SparkSort        string // period-matched change text for sparkline column sort
 	BestSell         string // the hub's best sell order
 	BestBuy          string // the hub's best buy order
 	SellShort        string // compact best sell
@@ -316,7 +313,7 @@ type marketTrendRow struct {
 	MA7, MA30      string      // the two moving averages, ISK ("" with none)
 	TrueValue      string      // the stored contract-evidence estimate, ISK ("" with none: no estimate, never zero)
 	TrueValueShort string      // TrueValue in compact form
-	Signal         string      // momentum against the value anchor (markethistory.ReadValueTrend): Supported, Stretched, Pullback, Discount, Rebound, Falling, Range
+	Signal         string      // momentum against the value anchor (markethistory.ValueTrend): Supported, Stretched, Pullback, Discount, Rebound, Falling, Range
 	VsValue        trendFigure // the estimated value against VWAP (7d)
 	Chg30          trendFigure // value against its daily close 30 days back
 	Volatility     string      // the value's daily swing over 30 days
@@ -763,15 +760,14 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		// line for 30d and volatile views.
 		sparkPts := r.Spark30d
 		sparkDir := row.Chg30.Dir
-		row.SparkSort = row.Chg30.Text
 		if view.Mode != "volatile" && view.Period != 30 {
 			if r.Spark7d != "" {
 				sparkPts = r.Spark7d
 			}
 			if view.Period == 1 {
-				sparkDir, row.SparkSort = row.Chg1.Dir, row.Chg1.Text
+				sparkDir = row.Chg1.Dir
 			} else {
-				sparkDir, row.SparkSort = row.Chg7.Dir, row.Chg7.Text
+				sparkDir = row.Chg7.Dir
 			}
 		}
 		if sparkPts != "" {

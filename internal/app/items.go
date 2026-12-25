@@ -227,10 +227,9 @@ type itemTypeDetail struct {
 	Value     string // the house-order value (houseValue); "" when nothing prices it
 	ValueNote string // where Value came from
 
-	HasDescription     bool
-	Description        template.HTML // sanitized like mail bodies
-	DescriptionPending bool          // asked for; fills in on a coming sync cycle
-	DescState          string        // "ready" | "empty" | "pending", drives the live-region fragment
+	HasDescription bool
+	Description    template.HTML // sanitized like mail bodies
+	DescState      string        // "ready" | "empty" | "pending", drives the live-region fragment
 
 	PhysTags []string // compact physical metadata: volume, batch size, mass, cargo
 
@@ -242,7 +241,6 @@ type itemTypeDetail struct {
 	Reprocess          *itemReprocessView
 	PI                 *itemPIView
 	UsedIn             []itemUsedInRow // manufacturing blueprints consuming this type (first slice)
-	UsedInMore         bool            // more manufacturing blueprints use it than are listed
 	UsedInSection      *itemUsedInView // paginated "Used in manufacturing" panel
 	UsedInReactions    []itemUsedInRow // reaction formulas consuming this type
 	UsedInReactionsURL string          // /industry/reactions/?uses=... when reactions module is compiled in
@@ -985,7 +983,6 @@ func (app *Application) buildItemTypeDetail(ctx context.Context, t db.SdeType, p
 	// has no text for.
 	detail.DescState, detail.Description = app.itemDescription(ctx, typeID)
 	detail.HasDescription = detail.DescState == "ready"
-	detail.DescriptionPending = detail.DescState == "pending"
 
 	// CCP's adjusted price is kept strictly as the industry EIV fee base;
 	// CCP's guide average is never used or displayed as a price.
@@ -1034,7 +1031,6 @@ func (app *Application) buildItemTypeDetail(ctx context.Context, t db.SdeType, p
 	if used := app.buildItemUsedIn(ctx, typeID, pg.UsedIn); used != nil {
 		detail.UsedInSection = used
 		detail.UsedIn = used.Rows
-		detail.UsedInMore = used.Pager != nil
 	}
 	return detail
 }

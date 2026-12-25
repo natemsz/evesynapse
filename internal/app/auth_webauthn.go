@@ -495,9 +495,8 @@ func (app *Application) pruneWebAuthnEvents(ctx context.Context) {
 // factorView is the second-factor page (templates/factor.html):
 // the key assertion plus the recovery code form.
 type factorView struct {
-	Error      string
-	HasCodes   bool
-	Deadlocked bool // expired or exhausted: sign in again
+	Error    string
+	HasCodes bool
 }
 
 // enrollView is the forced-enrollment page for admins with no

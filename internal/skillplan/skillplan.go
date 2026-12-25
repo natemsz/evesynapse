@@ -423,8 +423,6 @@ func Compute(g Graph, targets []Target, char CharTraining, attrs AttrSet, now ti
 type RemapAdvice struct {
 	Current     AttrSet
 	Best        AttrSet
-	PrimaryID   int64
-	SecondaryID int64
 	BestSeconds float64
 	CurSeconds  float64
 }
@@ -463,8 +461,6 @@ func AdviseRemap(g Graph, steps []Step, current AttrSet) RemapAdvice {
 				if secs := timeUnder(candidate); secs < advice.BestSeconds {
 					advice.BestSeconds = secs
 					advice.Best = candidate
-					advice.PrimaryID = p
-					advice.SecondaryID = s
 				}
 			}
 		}

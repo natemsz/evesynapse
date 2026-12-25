@@ -276,7 +276,9 @@ func linkAndRoute(c *Colony) {
 		best, bestD := hub, math.Inf(1)
 		for _, j := range joined {
 			// Keep paths short: a pin may only hang off the hub or a
-			// pin hanging off the hub directly or one step out.
+			// pin hanging off the hub directly or one step out. The game
+			// drops an imported route through more than 7 structures;
+			// these pass at most 4.
 			if depth(parent, j) >= 2 {
 				continue
 			}

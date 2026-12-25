@@ -260,9 +260,8 @@ type Application struct {
 	// In-memory cache of GET /markets/prices/ keyed by type ID,
 	// refreshed once stale per the response Expires header
 	// (market.go).
-	pricesMu     sync.Mutex
-	prices       map[int64]esi.MarketPrice
-	pricesExpiry time.Time
+	pricesMu sync.Mutex
+	prices   map[int64]esi.MarketPrice
 
 	// Exact-name type lookups a market search set going in the
 	// background (market.go): the normalized query and when its

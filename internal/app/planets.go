@@ -246,7 +246,6 @@ func (app *Application) handlePlanets(w http.ResponseWriter, r *http.Request) {
 		app.render(ctx, w, http.StatusOK, "planets.html", data)
 		return
 	}
-	data.PlanetsChars = links
 	_ = active
 
 	q := r.URL.Query()

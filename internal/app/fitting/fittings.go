@@ -31,7 +31,6 @@ type fittingsView struct {
 	Loaded        bool
 	Warming       bool
 	CountAll      int
-	CountLocal    int
 	Deletes       bool // a fit on the page can be deleted
 	Browser       *module.FitBrowserView
 }
@@ -63,8 +62,6 @@ func (app *tool) handleFittings(w http.ResponseWriter, r *http.Request) {
 		app.deps.Render(ctx, w, http.StatusOK, "fittings.html", data)
 		return
 	}
-	data.FittingsChars = links
-
 	// The simulator resolves the ?esi= "View stats" deep link
 	// against the character's EVE fittings; a missing snapshot
 	// just means the link won't resolve.
@@ -99,7 +96,6 @@ func (app *tool) handleFittingsSaved(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	view.CountLocal = len(cards)
 
 	// The active character's EVE fittings.
 	inGame := map[int64]esi.Fitting{}
@@ -108,7 +104,6 @@ func (app *tool) handleFittingsSaved(w http.ResponseWriter, r *http.Request) {
 		logging.Errorf("fittings: list characters: %v", err)
 		data.Error = "Could not load fitting data; check the server log."
 	} else if links != nil {
-		data.FittingsChars = links
 		view.CharacterID = active.CharacterID
 		view.CharacterName = active.Name
 

@@ -172,7 +172,6 @@ type placeView struct {
 	CharacterID int64
 	Name, Label string
 	CanLeave    bool
-	Banned      bool
 	// LeaveAsk is the question asked before leaving.
 	LeaveAsk string
 }
@@ -319,7 +318,7 @@ func (app *mod) handleCommunity(w http.ResponseWriter, r *http.Request) {
 	taken := make(map[int64]bool, len(places))
 	for _, p := range places {
 		taken[p.CharacterID] = true
-		place := placeView{CharacterID: p.CharacterID, Name: p.Name, Label: roleLabel(p.Role), Banned: p.State == stateBanned}
+		place := placeView{CharacterID: p.CharacterID, Name: p.Name, Label: roleLabel(p.Role)}
 		switch p.State {
 		case statePending:
 			place.Label = "Waiting for approval"

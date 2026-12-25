@@ -93,10 +93,9 @@ var Module = module.Module{
 // PageData is the view model passed to the fitting templates.
 type PageData struct {
 	module.ShellData
-	Fittings      *fittingsView
-	FittingsChars []module.CharLink
-	FitEditor     *fitEditorView
-	Shopping      *shoppingView
+	Fittings  *fittingsView
+	FitEditor *fitEditorView
+	Shopping  *shoppingView
 }
 
 // Shell returns the embedded ShellData pointer for render.

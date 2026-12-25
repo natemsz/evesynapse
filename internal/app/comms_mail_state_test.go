@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"evesynapse/internal/app/module"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -192,7 +193,7 @@ func TestMailActionsNeedTheirScopes(t *testing.T) {
 	mustContain(t, "/mail/ (open mail)", body, "Sign in again to mark mail read")
 
 	// With the organize scope: ESI gets the PUT and the list shows it read.
-	grantScopes(t, q, user.ID, fixtureCharA, "Fixture Alpha", mailOrganizeScope)
+	grantScopes(t, q, user.ID, fixtureCharA, "Fixture Alpha", module.MailOrganizeScope)
 	_, body = getPage(t, app, cookie, "/mail/?character=90000001&mail=12")
 	mustContain(t, "/mail/ (open mail)", body, "Mark as read")
 	req := httptest.NewRequest(http.MethodPost, "/mail/read/", strings.NewReader(url.Values{"character": {"90000001"}, "mail": {"12"}}.Encode()))

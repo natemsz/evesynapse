@@ -108,7 +108,6 @@ type piPlannerView struct {
 	TaxPct         float64
 	TaxStr         string
 	PlanetChecks   []piPlanetCheck
-	OwnedPlanets   []string
 	OwnedNote      string
 	CoverageText   string
 	CoverageClass  string
@@ -118,7 +117,6 @@ type piPlannerView struct {
 	Graph          []piGraphCol
 	GraphJSON      string // the graph as JSON, carried on a data attribute (no inline <script>: CSP)
 	HasPlan        bool
-	PlanTarget     string
 	Lines          []piLineRow
 	Colonies       []piColonyRow
 	Revenue        string
@@ -131,8 +129,6 @@ type piPlannerView struct {
 	MarginWholeBuy string
 	ProfitStep     string
 	MarginStep     string
-	ProfitStepBuy  string
-	MarginStepBuy  string
 	ExportTax      string
 	ImportTax      string
 	PricesNote     string
@@ -283,7 +279,6 @@ func HandlePIPlanner(deps module.Deps) http.HandlerFunc {
 				Name: pt, Checked: selected[pt], Owned: ownedSet[pt],
 			})
 		}
-		view.OwnedPlanets = ownedPlanets
 		view.OwnedNote = ownedNote
 
 		var selList []string
@@ -311,7 +306,6 @@ func HandlePIPlanner(deps module.Deps) http.HandlerFunc {
 			return
 		}
 		view.HasPlan = true
-		view.PlanTarget = target
 		fillPIPlanDisplay(view, plan, ids)
 		if buyUnit := buyPrices[target]; buyUnit > 0 {
 			buyRev := buyUnit * float64(view.Amount)
@@ -320,13 +314,6 @@ func HandlePIPlanner(deps module.Deps) http.HandlerFunc {
 			view.ProfitWholeBuy = esi.FormatISK(wholeProfitBuy)
 			if buyRev > 0 {
 				view.MarginWholeBuy = fmt.Sprintf("%+.1f%%", (wholeProfitBuy/buyRev)*100)
-			}
-			if plan.StepCost > 0 {
-				stepProfitBuy := buyRev - plan.StepCost - plan.ExportTax - plan.ImportTax
-				view.ProfitStepBuy = esi.FormatISK(stepProfitBuy)
-				if buyRev > 0 {
-					view.MarginStepBuy = fmt.Sprintf("%+.1f%%", (stepProfitBuy/buyRev)*100)
-				}
 			}
 		}
 		view.Graph, view.GraphJSON = buildPIGraph(target, selList, prices)

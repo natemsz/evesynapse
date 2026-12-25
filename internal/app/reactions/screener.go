@@ -53,7 +53,6 @@ type screenRow struct {
 	Margin           string
 	MarginSort       float64
 	Profit           float64
-	ProfitText       string
 	SlotDay          string
 	SlotDaySort      float64
 	Good             bool
@@ -61,7 +60,6 @@ type screenRow struct {
 	ChainSlotDaySort float64
 	ChainGood        bool
 	ChainPriced      bool
-	HasChain         bool
 	Priced           bool
 	Traded           bool
 	Sellable         bool
@@ -168,7 +166,6 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 				Priced:           len(e.Missing) == 0 && e.FeesKnown,
 				ChainSlotDay:     "-",
 				ChainSlotDaySort: math.Inf(-1),
-				HasChain:         hasSub,
 				uses:             matIDs,
 				iskTraded7d:      d.IskTraded7d,
 			}
@@ -181,7 +178,7 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 			if pr.Output[f.ProductTypeID] > 0 {
 				row.Output = isk(e.Revenue / runs)
 			}
-			row.Margin, row.SlotDay, row.ProfitText = "-", "-", "-"
+			row.Margin, row.SlotDay = "-", "-"
 			row.MarginSort, row.SlotDaySort, row.Profit = math.Inf(-1), math.Inf(-1), math.Inf(-1)
 			if row.Priced {
 				row.Margin = signedPct(e.NetMarginPct)
@@ -189,7 +186,6 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 				row.SlotDay = isk(e.ISKPerSlotDay)
 				row.SlotDaySort = e.ISKPerSlotDay
 				row.Profit = e.NetProfit / runs
-				row.ProfitText = isk(row.Profit)
 				row.Good = e.NetProfit > 0
 			}
 			if hasSub {

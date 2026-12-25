@@ -1033,7 +1033,6 @@ type resultView struct {
 	RepriceURL string              // where the reprice form posts, when offered
 	Created    string              // "Oct 17, 2026, 6:52 PM" for a stored snapshot
 	Shared     bool                // rendered from a share link
-	OwnID      int64               // the signed-in owner's appraisal id, when it is theirs
 	ShareURL   string
 	CanDelete  bool   // the viewer created this appraisal and may delete it
 	DeleteURL  string // where the delete form posts, when CanDelete
@@ -2029,7 +2028,6 @@ func (app *page) handleAppraiseSubmit(w http.ResponseWriter, r *http.Request) {
 // (?a=<id>): the hub strip, its links and delete.
 func (app *page) decorateOwnResult(ctx context.Context, res *resultView, row db.UserAppraisal) {
 	app.attachHubStrip(ctx, storedSnapshot(row), res)
-	res.OwnID = row.ID
 	res.ShareURL = "/market/appraise/s/" + row.ShareToken + "/"
 	res.RepriceURL = "/market/appraise/" + strconv.FormatInt(row.ID, 10) + "/reprice"
 	res.CanDelete = true

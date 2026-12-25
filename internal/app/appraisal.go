@@ -267,10 +267,8 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 				al.LineValue = u * float64(ln.Quantity)
 				al.AsOf = bp.UpdatedAt
 				al.Priced = true
-				al.SampleCount = int64(bp.Samples)
 				al.EstimateBasis = bp.Note
 				al.SellPrice = bp.Mark
-				al.MarkPrice = bp.Mark
 				al.Source = bp.Source
 				al.Confidence = bp.Confidence
 				al.Evidence = bp.Evidence
@@ -296,7 +294,6 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 			al.AsOf = ab.ScoredAt.Time
 			al.Priced = true
 			al.SellPrice = ab.EstValue.Float64
-			al.MarkPrice = ab.EstValue.Float64
 			al.Source = pricing.SourceContractHistory
 			al.Confidence = pricing.ConfidenceFallback
 			al.Evidence = pricing.EvidenceEstimate
@@ -306,7 +303,6 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 				// blended references.
 				al.BuyPrice = ip.Bid
 				al.SellPrice = ip.Ask
-				al.MarkPrice = ip.Mark
 				al.RawBestBuy = ip.RawBestBuy
 				al.RawBestSell = ip.RawBestSell
 				al.FlowAlpha = ip.FlowAlpha
@@ -517,7 +513,6 @@ func (app *Application) AppraiseLinesWithBasis(ctx context.Context, lines []modu
 			}
 			if tv, ok := tvMap[al.TypeID]; ok {
 				if tv.SellSamples >= 2 {
-					al.SampleCount = tv.SellSamples
 					// The engine's no-market note already names the
 					// contract basis; the line says it once.
 					if !strings.HasPrefix(al.DepthNote, pricing.NoMarketNote) {

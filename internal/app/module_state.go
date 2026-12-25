@@ -2,31 +2,10 @@ package app
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 )
-
-// moduleState says how much of a module a character's granted scopes
-// light up. It is derived from the manifest and characters.scopes; it
-// is not stored.
-type moduleState string
-
-const (
-	// moduleEnabled: every required and optional scope is granted.
-	moduleEnabled moduleState = "enabled"
-	// moduleLimited: required scopes are granted, some optional ones are not.
-	moduleLimited moduleState = "limited"
-	// moduleLocked: at least one required scope is missing.
-	moduleLocked moduleState = "locked"
-)
-
-// moduleStatus is a module's state for one character, with the scopes
-// that explain it.
-type moduleStatus struct {
-	State           moduleState
-	MissingRequired []scopeUse
-	MissingOptional []scopeUse
-}
 
 // scopeSet parses a space-joined granted-scope string.
 func scopeSet(granted string) map[string]bool {
@@ -37,42 +16,11 @@ func scopeSet(granted string) map[string]bool {
 	return set
 }
 
-// statusFor computes the module's state against a granted-scope set.
-// Public and derived modules own no scopes and are always enabled;
-// whether a derived module has anything to show depends on the modules
-// it uses, which the caller resolves per character.
-func (m moduleDef) statusFor(granted map[string]bool) moduleStatus {
-	var st moduleStatus
-	for _, s := range m.Scopes {
-		if granted[s.Scope] {
-			continue
-		}
-		if s.Optional {
-			st.MissingOptional = append(st.MissingOptional, s)
-		} else {
-			st.MissingRequired = append(st.MissingRequired, s)
-		}
-	}
-	switch {
-	case len(st.MissingRequired) > 0:
-		st.State = moduleLocked
-	case len(st.MissingOptional) > 0:
-		st.State = moduleLimited
-	default:
-		st.State = moduleEnabled
-	}
-	return st
-}
-
-// lockedNotice is the view model for the "locked-notice" template
-// partial: what a locked or limited module is missing and what
-// granting it adds.
-type lockedNotice struct {
-	Locked        bool // required scopes are missing (otherwise only optional ones)
-	Heading       string
-	Scopes        []scopeUse // the missing scopes whose Unlocks text is listed
-	CharacterName string
-	RelinkURL     string
+// locked reports whether the granted scopes lack one the module cannot
+// run without. Public and derived modules own no scopes and are never
+// locked.
+func (m moduleDef) locked(granted map[string]bool) bool {
+	return slices.ContainsFunc(m.Scopes, func(s scopeUse) bool { return !s.Optional && !granted[s.Scope] })
 }
 
 // relinkURL is the sign-in link that asks for just module id's scopes

@@ -54,8 +54,6 @@ type plannerView struct {
 	SettingsSummary string
 	EditHref        string
 	EditOpen        bool
-	MaxJobVal       string
-	MinSplitVal     string
 	StagesVal       string
 
 	KPIs              []kpi
@@ -190,7 +188,6 @@ type ganttBar struct {
 	Name   string
 	CatKey string
 	Runs   string
-	Dur    string
 	Left   string
 	W      string
 	Title  string
@@ -365,7 +362,6 @@ func (r *planRun) readSettings(ctx context.Context) {
 	if maxJob == "" {
 		maxJob = "23"
 	}
-	v.MaxJobVal = maxJob
 	for _, c := range maxJobChoices {
 		v.MaxJobs = append(v.MaxJobs, pill{Key: c.hours, Label: c.label, On: c.hours == maxJob})
 	}
@@ -377,7 +373,6 @@ func (r *planRun) readSettings(ctx context.Context) {
 	if minSplit == "" {
 		minSplit = "0"
 	}
-	v.MinSplitVal = minSplit
 	for _, c := range minSplitChoices {
 		v.MinSplits = append(v.MinSplits, pill{Key: c.hours, Label: c.label, On: c.hours == minSplit})
 	}
@@ -1555,7 +1550,6 @@ func (r *planRun) buildTimeline() {
 					Name:   b.spec.name,
 					CatKey: b.spec.catKey,
 					Runs:   plural(int(b.spec.runs), "run"),
-					Dur:    dur(b.spec.seconds),
 					Left:   strconv.FormatFloat(leftPct, 'f', 2, 64),
 					W:      strconv.FormatFloat(wPct, 'f', 2, 64),
 					Title:  b.spec.name + " (" + plural(int(b.spec.runs), "run") + ", " + dur(b.spec.seconds) + "): " + dur(b.start) + " to " + dur(b.end),

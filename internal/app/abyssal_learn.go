@@ -58,9 +58,6 @@ const (
 	abyssalPriorZeroComps  = 160  // at or above this many clean comps, famPrior weight tapers to 0 (standalone)
 	abyssalLearnMinHoldout = 10   // newer comps the backtest must score
 	abyssalLearnMinNEff    = 25.0 // effective comps after weighting
-	abyssalLearnPrior      = 40.0 // legacy constant kept for shared stats callers
-	abyssalLearnBandMin    = 0.6  // kept for compatibility with residual fallback
-	abyssalLearnBandMax    = 1.6
 	abyssalLearnMargin     = 0.98 // model backtest error must beat ladder x factor
 	abyssalLearnHoldout    = 0.20 // newest 20% untouched forward backtest
 	abyssalLearnValShare   = 0.20 // middle 20% for early stopping
@@ -250,19 +247,6 @@ func abyssalPriorBlendWeight(comps int) float64 {
 		return 0.0
 	}
 	return float64(abyssalPriorZeroComps-comps) / float64(abyssalPriorZeroComps-abyssalPriorFullComps)
-}
-
-// abyssalPriorBeatsStandalone reports whether a famPrior-backed Tier-1 fit
-// strictly improves on a standalone Tier-1 fit without keeping a worse prior
-// when standalone has a measured backtest MAE.
-func abyssalPriorBeatsStandalone(standalone, withPrior *abyssalLearned) bool {
-	if withPrior == nil || !withPrior.Fit.UseModel || !withPrior.Fit.HasBacktest {
-		return false
-	}
-	if standalone == nil || !standalone.Fit.HasBacktest {
-		return true
-	}
-	return withPrior.Fit.MAEModel < standalone.Fit.MAEModel
 }
 
 // abyssalSelectPriorOnInnerVal selects between standalone and famPrior using

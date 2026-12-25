@@ -300,12 +300,12 @@ func (b *hubBook) itemView(typeID int64, rows int, sellAnchor, buyAnchor float64
 	if n := len(tb.sells); n > 0 {
 		low, high := bookSideBand90(tb.sells)
 		median := trimSorted(n, func(i int) float64 { return tb.sells[i].Price }, sellAnchor).Median
-		fig.sell, fig.hasSell = bookStats{Median: median, Low90: low, High90: high}, true
+		fig.sell = bookStats{Median: median, Low90: low, High90: high}
 	}
 	if n := len(tb.buys); n > 0 {
 		low, high := bookSideBand90(tb.buys)
 		median := trimSorted(n, func(i int) float64 { return tb.buys[n-1-i].Price }, buyAnchor).Median
-		fig.buy, fig.hasBuy = bookStats{Median: median, Low90: low, High90: high}, true
+		fig.buy = bookStats{Median: median, Low90: low, High90: high}
 	}
 	return sells, buys, fig
 }

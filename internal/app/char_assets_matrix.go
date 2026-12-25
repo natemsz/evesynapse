@@ -274,8 +274,6 @@ type assetsPageView struct {
 	Places     int
 	TotalText  string // the account's total estimated value, from the stored fold
 	HasTotal   bool
-	ActingName string
-	ScopeAll   bool
 	Selector   assetScopeSelector
 	Directory  []assetDirEntry
 	Matrix     *assetMatrix
@@ -593,7 +591,6 @@ func (app *Application) handleAssets(w http.ResponseWriter, r *http.Request) {
 func (app *Application) buildAssetsPage(ctx context.Context, userID int64, characters []db.Character, active db.Character, q url.Values) *assetsPageView {
 	st := parseAssetPageState(q, characters, active)
 	view := &assetsPageView{
-		ActingName: active.Name, ScopeAll: st.scopeAll,
 		Deep:          st.loc != "" || st.can != 0 || st.ship != 0 || st.item != 0 || st.query != "",
 		BuyBasis:      st.buyBasis,
 		BasisMarkHref: st.href(map[string]string{"basis": ""}),

@@ -168,8 +168,7 @@ type sovContestRow struct {
 	Event    string // the structure, named only when it is not a hub
 	ADMTier  string
 	ADMPct   int
-	Def, Att int // scores, percent
-	DefValue string
+	Def, Att int    // scores, percent
 	Leading  string // "defender" | "attackers" | "even"
 	Starts   time.Time
 	StartsIn string // server text, refreshed by the countdown script
@@ -438,7 +437,6 @@ func (app *Application) loadSovPage(ctx context.Context, regionID, allianceID in
 			ADMPct:   admPct(c.Adm),
 			Def:      sovPct(c.DefenderScore),
 			Att:      sovPct(c.AttackersScore),
-			DefValue: strconv.FormatFloat(c.DefenderScore, 'f', 2, 64),
 			Starts:   c.StartTime.UTC(),
 			Started:  !c.StartTime.After(now),
 			ADM:      admText(c.Adm),

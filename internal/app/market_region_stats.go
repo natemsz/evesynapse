@@ -646,7 +646,7 @@ const pointTrendSeedKind = "point_trend_seed"
 
 // typicalTrimSeedKind prefixes the record of a region's one full
 // rewrite after schema 204: every typical became the trimmed median
-// (trimSide) and the rows gained far flags and expected ranges.
+// (trimSorted) and the rows gained far flags and expected ranges.
 const typicalTrimSeedKind = "typical_trim_seed"
 
 // pricingSeedKind prefixes the record of a region's one full rewrite

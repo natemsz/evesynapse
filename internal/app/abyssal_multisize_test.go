@@ -115,35 +115,6 @@ func TestAbyssalPoolSubtypeSplitsMWDAndAfterburner(t *testing.T) {
 	}
 }
 
-func TestAbyssalPriorBeatsStandaloneGate(t *testing.T) {
-	standaloneGood := &abyssalLearned{Fit: abyssalFamilyFitRecord{UseModel: true, HasBacktest: true, MAEModel: 0.22}}
-	priorWorse := &abyssalLearned{Fit: abyssalFamilyFitRecord{UseModel: true, HasBacktest: true, MAEModel: 0.31}}
-	priorTie := &abyssalLearned{Fit: abyssalFamilyFitRecord{UseModel: true, HasBacktest: true, MAEModel: 0.22}}
-	priorBetter := &abyssalLearned{Fit: abyssalFamilyFitRecord{UseModel: true, HasBacktest: true, MAEModel: 0.19}}
-	standaloneFailedBetter := &abyssalLearned{Fit: abyssalFamilyFitRecord{UseModel: false, HasBacktest: true, MAEModel: 0.25}}
-	standaloneUnused := &abyssalLearned{Fit: abyssalFamilyFitRecord{UseModel: false, HasBacktest: false}}
-	priorUnused := &abyssalLearned{Fit: abyssalFamilyFitRecord{UseModel: false, HasBacktest: true, MAEModel: 0.10}}
-
-	if abyssalPriorBeatsStandalone(standaloneGood, priorWorse) {
-		t.Error("worse famPrior must not override standalone")
-	}
-	if abyssalPriorBeatsStandalone(standaloneGood, priorTie) {
-		t.Error("tied famPrior must not override standalone")
-	}
-	if !abyssalPriorBeatsStandalone(standaloneGood, priorBetter) {
-		t.Error("strictly better famPrior should be accepted")
-	}
-	if abyssalPriorBeatsStandalone(standaloneFailedBetter, priorWorse) {
-		t.Error("worse famPrior must NOT override standalone even when standalone failed the ladder gate")
-	}
-	if !abyssalPriorBeatsStandalone(standaloneUnused, priorWorse) {
-		t.Error("usable famPrior should be accepted when standalone has no backtest")
-	}
-	if abyssalPriorBeatsStandalone(standaloneUnused, priorUnused) {
-		t.Error("unusable famPrior must not be accepted")
-	}
-}
-
 func TestAbyssalPriorBlendWeightSmoothAndNoCliff(t *testing.T) {
 	if w := abyssalPriorBlendWeight(40); w != 1.0 {
 		t.Errorf("blendWeight(40) = %v, want 1.0", w)

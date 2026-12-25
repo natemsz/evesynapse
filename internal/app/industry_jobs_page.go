@@ -176,7 +176,6 @@ type jobInspector struct {
 
 type jobsView struct {
 	Selector   assetScopeSelector
-	ScopeCount int
 	Warming    []string // characters whose job snapshot has not landed
 	Notes      []string // "Name: why the jobs are missing" (a missing scope, a refused fetch)
 	Tiles      []jobTile
@@ -276,7 +275,6 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 			slotKnown[ch.CharacterID] = true
 		}
 	}
-	view.ScopeCount = len(scoped)
 	view.Any = len(all) > 0
 
 	// Tiles: what is running against the slots, what is ready, what

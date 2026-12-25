@@ -542,7 +542,7 @@ func TestAbyssalScoringPassEndToEnd(t *testing.T) {
 		sighting(id, 8100+int64(i), ask)
 	}
 
-	if n := app.scoreAbyssalItems(ctx); n != 9 {
+	if n := app.scoreAbyssalItemsWithin(ctx, abyssalScoreBudgetPerCycle); n != 9 {
 		t.Fatalf("scored %d items, want 9", n)
 	}
 	ab, err := q.GetAbyssalItem(ctx, 900001)

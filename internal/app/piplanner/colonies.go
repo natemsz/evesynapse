@@ -444,7 +444,6 @@ type catalog struct {
 	Labels     map[piplan.PinKind]string   `json:"labels"`
 	Programs   []float64                   `json:"programs"`
 	MaxHeads   int                         `json:"maxHeads"`
-	MinSep     float64                     `json:"minSep"`
 	Step       float64                     `json:"step"`
 	PeakAssume float64                     `json:"peakAssume"`
 }
@@ -463,7 +462,7 @@ func buildCatalog() {
 	c := catalog{
 		Yields: piplan.PlanetYields, Recipes: map[string][]string{}, Tiers: map[string]string{},
 		Holds: map[string][]piplan.PinKind{}, Labels: map[piplan.PinKind]string{},
-		Programs: piplan.ProgramLengths, MaxHeads: piplan.MaxHeads, MinSep: piplan.MinPinSeparation,
+		Programs: piplan.ProgramLengths, MaxHeads: piplan.MaxHeads,
 		Step: 0.0125, PeakAssume: piplan.DefaultPeakPerHead,
 	}
 	for name, s := range piplan.Schematics {

@@ -191,10 +191,8 @@ type tvShipFamilyFit struct {
 	logFactor  float64
 	factorOK   bool
 
-	hasBacktest bool
-	holdoutN    int
-	maeFactor   float64
-	maeModel    float64
+	maeFactor float64
+	maeModel  float64
 }
 
 // tvLearnFamily fits and tests one family's correction,
@@ -243,8 +241,6 @@ func tvLearnFamily(in []tvLearnRow) *tvShipFamilyFit {
 		errFactor = append(errFactor, weightedValue{v: math.Abs(r.Y - logF), w: r.W})
 		errModel = append(errModel, weightedValue{v: math.Abs(r.Y - pm), w: r.W})
 	}
-	f.hasBacktest = true
-	f.holdoutN = len(test)
 	f.maeFactor = abyssalWeightedQuantile(errFactor, 0.5)
 	f.maeModel = abyssalWeightedQuantile(errModel, 0.5)
 	if f.nEff < tvLearnMinNEff || f.maeModel >= tvLearnMargin*f.maeFactor {

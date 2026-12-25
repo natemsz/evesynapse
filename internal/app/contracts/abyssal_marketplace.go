@@ -52,7 +52,6 @@ type abyssalMarketRow struct {
 	Name         string
 	SourceName   string
 	MutatorName  string
-	FamilyLabel  string
 	ItemHref     string
 	PickHref     string
 	Picked       bool
@@ -635,7 +634,6 @@ func (app *mod) shapeAbyssalMarketRows(ctx context.Context, rows []db.SearchAbys
 			Name:        name,
 			SourceName:  r.SourceName,
 			MutatorName: r.MutatorName,
-			FamilyLabel: abyssalFamilyLabel(r.Family),
 			ItemHref:    fmt.Sprintf("/items/abyssal/%d/", r.ItemID),
 			PickHref:    buildAbyssalMarketHref(q, map[string]string{"pick": strconv.FormatInt(r.ItemID, 10)}),
 			Picked:      pickID > 0 && r.ItemID == pickID,

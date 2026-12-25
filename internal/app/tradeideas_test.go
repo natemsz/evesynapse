@@ -98,14 +98,15 @@ func TestTradeIdeasCSVBounded(t *testing.T) {
 	transport := &countingTransport{}
 	app, conn, q := buildCorpTestApp(t, transport)
 	// No sweep yet: no CSV, no model question.
-	if _, ok := tradeideas.BuildCSV(context.Background(), app, csvRows); ok {
+	if _, ok := tradeideas.BuildCSVRows(context.Background(), app, csvRows); ok {
 		t.Fatalf("CSV without a sweep")
 	}
 	seedTradeIdeasScanner(t, conn, q)
-	text, ok := tradeideas.BuildCSV(context.Background(), app, csvRows)
+	built, ok := tradeideas.BuildCSVRows(context.Background(), app, csvRows)
 	if !ok {
 		t.Fatalf("CSV with seeded rows: not ok")
 	}
+	text := tradeideas.RenderCSV(built)
 	rows, err := csv.NewReader(strings.NewReader(text)).ReadAll()
 	if err != nil {
 		t.Fatalf("CSV decode: %v", err)
@@ -166,7 +167,7 @@ func TestTradeIdeasCSVSkipsJokeStationBook(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed station stat: %v", err)
 	}
-	if _, ok := tradeideas.BuildCSV(ctx, app, csvRows); ok {
+	if _, ok := tradeideas.BuildCSVRows(ctx, app, csvRows); ok {
 		t.Fatal("CSV built from a one-order-each-side joke book, want no CSV at all")
 	}
 	if got := transport.calls.Load(); got != 0 {
@@ -202,10 +203,11 @@ func TestTradeIdeasCSVRowCap(t *testing.T) {
 		}
 		seedScannerVolume(t, conn, q, 10000002, typeID, 10)
 	}
-	text, ok := tradeideas.BuildCSV(context.Background(), app, csvRows)
+	built, ok := tradeideas.BuildCSVRows(context.Background(), app, csvRows)
 	if !ok {
 		t.Fatalf("CSV with seeded rows: not ok")
 	}
+	text := tradeideas.RenderCSV(built)
 	rows, err := csv.NewReader(strings.NewReader(text)).ReadAll()
 	if err != nil {
 		t.Fatalf("CSV decode: %v", err)

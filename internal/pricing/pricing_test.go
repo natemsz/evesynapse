@@ -161,8 +161,8 @@ func TestBuyDumpResistance(t *testing.T) {
 	if p.Mark < 62_000_000 || p.Mark > 68_000_000 {
 		t.Fatalf("Mark = %.0f, want anchored near 65M midpoint (not dragged toward 53M avg)", p.Mark)
 	}
-	if !IsBuyDumpHeavy(p) {
-		t.Fatalf("expected IsBuyDumpHeavy=true for FlowAlpha=%.3f", p.FlowAlpha)
+	if p.FlowAlpha >= 0.25 {
+		t.Fatalf("FlowAlpha = %.3f, want under 0.25: the trades hit the buy orders", p.FlowAlpha)
 	}
 }
 

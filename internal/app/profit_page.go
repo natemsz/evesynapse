@@ -174,7 +174,7 @@ type profitView struct {
 	CoveragePct                      string // "" when nothing sold
 	CoverageUncovered                string // pill label: "3 units need a cost"
 	CoverageHref                     string
-	ItemsUnits, ItemsCovUnits        int64
+	ItemsUnits                       int64
 
 	// The Not Explained split: price drift on held stock
 	// (estimate) and the wallet delta left over.

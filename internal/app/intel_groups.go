@@ -119,7 +119,6 @@ type intelComposite struct {
 	LatestAt   time.Time                    `json:"latest_at"`
 	Members    []compMember                 `json:"members"`
 	DScan      *dscanReading                `json:"dscan,omitempty"`
-	DScanFrom  int64                        `json:"dscan_from,omitempty"`
 	DScanRows  []scan.DScanRow              `json:"dscan_rows,omitempty"`
 	Local      *localReading                `json:"local,omitempty"`
 	Pilots     []intelanalyze.Pilot         `json:"pilots,omitempty"` // analysis union, the no-local fallback
@@ -496,7 +495,6 @@ func (app *Application) buildGroupComposite(ctx context.Context, members []db.In
 		}
 		if comp.DScan == nil && mr.res.DScan != nil {
 			comp.DScan = mr.res.DScan
-			comp.DScanFrom = mr.rep.ID
 			if p, err := scan.Parse(mr.raw); err == nil && p.Kind == scan.KindDScan {
 				comp.DScanRows = p.DScan
 				if primaryKind == scan.KindDScan {

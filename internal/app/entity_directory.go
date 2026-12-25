@@ -17,7 +17,6 @@ type entityDirectoryEntry struct {
 	ID     int64
 	Name   string
 	Ticker string
-	OrgID  int64
 	Kind   string // "pilot", "corporation", "alliance", "structure"
 }
 

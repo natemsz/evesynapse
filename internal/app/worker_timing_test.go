@@ -157,7 +157,7 @@ func TestWorkerCycleIsTimed(t *testing.T) {
 
 	// Only the recent cycles are kept.
 	for i := 0; i < workerRecentCycles+5; i++ {
-		f.app.recordWorkerTiming(workerTiming{At: time.Now(), Took: time.Second, Budget: 120})
+		f.app.updateWorkerStatus(func(s *workerStatus) { s.keepTiming(workerTiming{Took: time.Second}) })
 	}
 	if n := len(f.app.snapshotWorkerStatus().Recent); n != workerRecentCycles {
 		t.Fatalf("%d cycles kept, want %d", n, workerRecentCycles)

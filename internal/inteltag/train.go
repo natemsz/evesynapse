@@ -1,14 +1,11 @@
 package inteltag
 
 import (
-	"bufio"
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"io"
 	"math"
 	"math/rand"
-	"os"
 	"runtime"
 	"strings"
 	"sync"
@@ -43,33 +40,6 @@ type TrainConfig struct {
 	Seed      int64
 	Workers   int       // <=0 uses runtime.NumCPU()
 	Log       io.Writer // optional progress output
-}
-
-// LoadRows reads a JSONL dataset of corpus cards.
-func LoadRows(path string) ([]Row, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	var rows []Row
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 1<<20), 8<<20)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" {
-			continue
-		}
-		var r Row
-		if err := json.Unmarshal([]byte(line), &r); err != nil {
-			return nil, err
-		}
-		rows = append(rows, r)
-	}
-	if err := sc.Err(); err != nil {
-		return nil, err
-	}
-	return rows, nil
 }
 
 func claimNum(c Claim) int {

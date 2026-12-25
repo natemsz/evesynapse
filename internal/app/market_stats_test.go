@@ -93,9 +93,9 @@ func TestTrimSideKeepsOrdersNearTheAnchor(t *testing.T) {
 		{"bids with a bait on top", []float64{500, 4.5, 4, 3.5, 3}, 0, 3.75, 4, false, true},
 	}
 	for _, c := range cases {
-		got := trimSide(c.prices, c.anchor)
+		got := trimSorted(len(c.prices), func(i int) float64 { return c.prices[i] }, c.anchor)
 		if got.Median != c.median || got.Kept != c.kept || got.Far != c.far || got.BestFar != c.bestFar {
-			t.Errorf("%s: trimSide = %+v, want median %v kept %d far %v bestFar %v",
+			t.Errorf("%s: trimSorted = %+v, want median %v kept %d far %v bestFar %v",
 				c.name, got, c.median, c.kept, c.far, c.bestFar)
 		}
 	}

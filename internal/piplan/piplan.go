@@ -535,7 +535,6 @@ type Line struct {
 	Facility   FacilityKind
 	Factories  int     // parallel factories to finish in Settings.Hours
 	Volume     float64 // total m3
-	TaxExport  float64 // ISK to export this line's Needed once
 	Price      float64 // unit market price (0 = unknown)
 	PriceKnown bool
 	LineValue  float64 // Needed * Price when known
@@ -633,7 +632,6 @@ func PlanFor(target string, amount int64, s Settings, prices map[string]float64)
 			unitVolume = v
 		}
 		ln.Volume = ln.Needed * unitVolume
-		ln.TaxExport = ln.Needed * c.TaxValue * s.TaxRate
 		if p, ok := prices[name]; ok && p > 0 {
 			ln.Price, ln.PriceKnown = p, true
 			ln.LineValue = ln.Needed * p

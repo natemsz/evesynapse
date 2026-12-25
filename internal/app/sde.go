@@ -40,12 +40,11 @@ const sdeUserAgent = "EveSynapse SDE importer (github.com/natemsz/evesynapse)"
 // sdeStatus is the importer's user-visible state (Sync page),
 // guarded by app.sdeMu exactly like the worker status.
 type sdeStatus struct {
-	Running    bool
-	Phase      string // "checking" | "downloading" | "importing" while Running
-	Progress   string // human progress line while Running
-	Message    string // last completed outcome ("Imported 51,234 rows", "Up to date…")
-	LastError  string // last failure, "" when the last run succeeded
-	FinishedAt time.Time
+	Running   bool
+	Phase     string // "checking" | "downloading" | "importing" while Running
+	Progress  string // human progress line while Running
+	Message   string // last completed outcome ("Imported 51,234 rows", "Up to date…")
+	LastError string // last failure, "" when the last run succeeded
 }
 
 func (app *Application) snapshotSDEStatus() sdeStatus {
@@ -81,7 +80,6 @@ func (app *Application) sdeOpEnd() {
 		s.Running = false
 		s.Phase = ""
 		s.Progress = ""
-		s.FinishedAt = time.Now()
 	})
 }
 

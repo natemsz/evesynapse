@@ -1,107 +1,38 @@
 package app
 
 import (
+	"evesynapse/internal/app/module"
 	"strings"
 	"testing"
 
-	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 )
 
-func TestModuleStatusFor(t *testing.T) {
+func TestModuleLocked(t *testing.T) {
 	mail, _ := moduleByID("mail")
-	cases := []struct {
+	for _, c := range []struct {
 		name    string
-		granted []string
-		state   moduleState
-		missReq int
-		missOpt int
+		granted string
+		want    bool
 	}{
-		{"none", nil, moduleLocked, 3, 0},
-		{"read only", []string{"esi-mail.read_mail.v1"}, moduleLocked, 2, 0},
-		{"send missing", []string{"esi-mail.read_mail.v1", mailOrganizeScope}, moduleLocked, 1, 0},
-		{"all", []string{"esi-mail.read_mail.v1", mailSendScope, mailOrganizeScope}, moduleEnabled, 0, 0},
-	}
-	for _, c := range cases {
-		st := mail.statusFor(scopeSet(strings.Join(c.granted, " ")))
-		if st.State != c.state || len(st.MissingRequired) != c.missReq || len(st.MissingOptional) != c.missOpt {
-			t.Errorf("%s: got %s req=%d opt=%d, want %s req=%d opt=%d", c.name,
-				st.State, len(st.MissingRequired), len(st.MissingOptional), c.state, c.missReq, c.missOpt)
+		{"none", "", true},
+		{"send missing", "esi-mail.read_mail.v1 " + module.MailOrganizeScope, true},
+		{"all", "esi-mail.read_mail.v1 " + mailSendScope + " " + module.MailOrganizeScope, false},
+	} {
+		if got := mail.locked(scopeSet(c.granted)); got != c.want {
+			t.Errorf("%s: locked = %v, want %v", c.name, got, c.want)
 		}
 	}
-}
-
-func TestPublicAndDerivedModulesAreAlwaysEnabled(t *testing.T) {
-	states := characterModuleStates(db.Character{})
-	for _, m := range moduleManifest {
-		if m.Layer == layerPublic || m.Layer == layerDerived {
-			if states[m.ID].State != moduleEnabled {
-				t.Errorf("%s module %q = %s, want enabled", m.Layer, m.ID, states[m.ID].State)
-			}
-		}
-	}
-}
-
-func TestCharacterModuleStatesFromGrantedScopes(t *testing.T) {
-	ch := db.Character{Scopes: strings.Join(eveScopes, " ")}
-	for id, st := range characterModuleStates(ch) {
-		if st.State != moduleEnabled {
-			t.Errorf("full grant: module %q = %s", id, st.State)
-		}
-	}
-	none := characterModuleStates(db.Character{})
-	if none["skills"].State != moduleLocked {
-		t.Errorf("no grant: skills = %s, want locked", none["skills"].State)
-	}
-}
-
-func TestModuleStatusNotice(t *testing.T) {
-	mail, _ := moduleByID("mail")
-	if n := mail.statusFor(scopeSet(strings.Join(eveScopes, " "))).notice(mail, 42, "Pilot"); n != nil {
-		t.Errorf("enabled module produced a notice: %+v", n)
-	}
-	locked := mail.statusFor(scopeSet("")).notice(mail, 42, "Pilot")
-	if locked == nil || !locked.Locked || len(locked.Scopes) != 3 {
-		t.Fatalf("locked notice = %+v, want Locked with the three required scopes", locked)
-	}
-	// A module with optional scopes: the corporation data module offers its pages as extras.
-	corp, _ := moduleByID("corpdata")
-	limited := corp.statusFor(scopeSet("")).notice(corp, 42, "Pilot")
-	if limited == nil || limited.Locked || len(limited.Scopes) == 0 {
-		t.Fatalf("limited notice = %+v, want not Locked with the optional scopes", limited)
-	}
-}
-
-func TestLockedNoticeTemplate(t *testing.T) {
-	mail, _ := moduleByID("mail")
-	ts, err := parsedTemplate(&fragmentTemplates, "fragment", "locked.html", "templates/locked.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var b strings.Builder
-	n := mail.statusFor(scopeSet("")).notice(mail, 42, "Pilot One")
-	if err := ts.ExecuteTemplate(&b, "locked-notice", n); err != nil {
-		t.Fatal(err)
-	}
-	out := b.String()
-	for _, want := range []string{"Mail is locked", "Inbox, labels, mailing lists and bodies.", "Pilot One", `href="/auth/eve?character=42&amp;module=mail"`} {
-		if !strings.Contains(out, want) {
-			t.Errorf("rendered notice missing %q:\n%s", want, out)
-		}
-	}
-	b.Reset()
-	if err := ts.ExecuteTemplate(&b, "locked-notice", (*lockedNotice)(nil)); err != nil {
-		t.Fatal(err)
-	}
-	if strings.TrimSpace(b.String()) != "" {
-		t.Errorf("nil notice rendered %q, want nothing", b.String())
+	// Its scopes are all extras, so the module itself is never locked.
+	if corp, _ := moduleByID("corpdata"); corp.locked(nil) {
+		t.Error("a module with only optional scopes is locked")
 	}
 }
 
 func TestRelinkScopesKeepsExistingGrants(t *testing.T) {
 	mail, _ := moduleByID("mail")
 	got := relinkScopes("esi-skills.read_skills.v1 esi-mail.read_mail.v1", mail)
-	want := []string{"esi-skills.read_skills.v1", "esi-mail.read_mail.v1", mailOrganizeScope, mailSendScope}
+	want := []string{"esi-skills.read_skills.v1", "esi-mail.read_mail.v1", module.MailOrganizeScope, mailSendScope}
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Errorf("relinkScopes = %v, want %v", got, want)
 	}

@@ -202,18 +202,6 @@ func noteAttempt(ctx context.Context, q *db.Queries, at time.Time, failures int)
 // asks about. It matches the scanner's default region.
 const forgeRegionID = markethistory.ForgeRegionID
 
-// BuildCSV renders the Forge scanner's top rows as the CSV the model
-// reads, capped to limit rows. Each row leads with its 1-based "#"
-// number, the reference the model's answer names; the rest of the
-// CSV is byte-identical to what it has always been.
-func BuildCSV(ctx context.Context, deps module.Deps, limit int) (string, bool) {
-	rows, ok := BuildCSVRows(ctx, deps, limit)
-	if !ok {
-		return "", false
-	}
-	return RenderCSV(rows), true
-}
-
 // otherTradeHubs are the major regional hubs outside The Forge checked
 // for inter-hub arbitrage spreads from Jita.
 var otherTradeHubs = []struct {

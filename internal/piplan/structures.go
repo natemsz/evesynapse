@@ -75,15 +75,14 @@ var PinCapacity = map[PinKind]float64{
 // Link fitting: base plus a per-km share, scaled per upgrade level;
 // bandwidth doubles with every level.
 const (
-	LinkCPU          = 15.0
-	LinkPG           = 10.0
-	LinkCPUPerKm     = 0.2
-	LinkPGPerKm      = 0.15
-	LinkCPULevelMod  = 1.4
-	LinkPGLevelMod   = 1.2
-	LinkBandwidth    = 1250.0 // m3 per hour at level 0
-	MaxLinkLevel     = 10
-	maxRouteStations = 7 // a template route through more structures is dropped on import
+	LinkCPU         = 15.0
+	LinkPG          = 10.0
+	LinkCPUPerKm    = 0.2
+	LinkPGPerKm     = 0.15
+	LinkCPULevelMod = 1.4
+	LinkPGLevelMod  = 1.2
+	LinkBandwidth   = 1250.0 // m3 per hour at level 0
+	MaxLinkLevel    = 10
 )
 
 // PlanetTypeIDs maps a planet type to the SDE type id of its planet

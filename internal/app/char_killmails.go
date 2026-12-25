@@ -103,8 +103,6 @@ type killmailsView struct {
 	Hulls           []kmHull
 	HullClear       string
 	Wing            []kmWing
-	DestroyedAll    string
-	LostAll         string
 	Total           int // rows in the recent list before any filter
 	ShownDestroyed  string
 	ShownLost       string

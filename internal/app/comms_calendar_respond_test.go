@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"evesynapse/internal/app/module"
 	"io"
 	"net/http"
 	"net/url"
@@ -85,7 +86,7 @@ func TestCalendarEventsCanBeAnswered(t *testing.T) {
 	}
 
 	// With it: the three answers, none marked yet.
-	grantScopes(t, q, user.ID, fixtureCharA, "Fixture Alpha", "esi-calendar.read_calendar_events.v1 "+calendarRespondScope)
+	grantScopes(t, q, user.ID, fixtureCharA, "Fixture Alpha", "esi-calendar.read_calendar_events.v1 "+module.CalendarRespondScope)
 	_, body = getPage(t, app, cookie, open)
 	mustContain(t, "event with the scope", body, `action="/calendar/respond"`,
 		`value="accepted" required> Accept`, `value="tentative" required> Tentative`, `value="declined" required> Decline`)

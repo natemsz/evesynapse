@@ -1188,10 +1188,9 @@ func (f *fitting) chargeClip(ent, charge *entity, cycle float64) (clip ChargeCli
 	}
 	cycles := math.Max(1, math.Floor(held/perCycle+1e-9))
 	return ChargeClip{
-		ChargeTypeID: charge.typeID,
-		Cycles:       int(cycles),
-		ActiveSecs:   cycles * cycle,
-		ReloadSecs:   ent.get(snap, AttrReloadTime) / 1000,
+		Cycles:     int(cycles),
+		ActiveSecs: cycles * cycle,
+		ReloadSecs: ent.get(snap, AttrReloadTime) / 1000,
 	}, true
 }
 

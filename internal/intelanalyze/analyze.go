@@ -103,18 +103,14 @@ const (
 
 // Analysis is what a report says.
 type Analysis struct {
-	Kind   string  `json:"kind"`
-	Pilots []Pilot `json:"pilots,omitempty"`
-	Ships  []Ship  `json:"ships,omitempty"`
-	Gate   int64   `json:"gate,omitempty"` // the neighbour system the reading names: its gate leads there, or the action is placed there
-	// GateModel says the gate was proposed by the residue
-	// model pass and verified against the system's real gates
-	// (app side), not read by the deterministic passes here.
-	GateModel bool            `json:"gate_model,omitempty"`
-	Flags     []string        `json:"flags,omitempty"`
-	Count     int             `json:"count,omitempty"`
-	Counts    *StandingCounts `json:"counts,omitempty"` // the standing split, when it counts anyone
-	Unknown   []string        `json:"-"`                // names to look up, then analyse again
+	Kind    string          `json:"kind"`
+	Pilots  []Pilot         `json:"pilots,omitempty"`
+	Ships   []Ship          `json:"ships,omitempty"`
+	Gate    int64           `json:"gate,omitempty"` // the neighbour system the reading names: its gate leads there, or the action is placed there
+	Flags   []string        `json:"flags,omitempty"`
+	Count   int             `json:"count,omitempty"`
+	Counts  *StandingCounts `json:"counts,omitempty"` // the standing split, when it counts anyone
+	Unknown []string        `json:"-"`                // names to look up, then analyse again
 	// Residue is the text the analysis did not consume: word
 	// runs that matched no ship, gate, keyword or pilot and are
 	// not waiting on a lookup (those stand in Unknown). It is

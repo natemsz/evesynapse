@@ -1504,7 +1504,6 @@ func (app *Application) refreshGuidePrices(ctx context.Context) (stored bool, li
 	// reads, so both copies agree until the next window.
 	app.pricesMu.Lock()
 	app.prices = prices
-	app.pricesExpiry = cachedUntil
 	app.pricesMu.Unlock()
 
 	logging.Infof("worker: guide prices stored (%d types, fresh until %s)",

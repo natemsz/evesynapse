@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"runtime/metrics"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -91,20 +92,12 @@ func (b *fetchBudget) used(size int) int {
 	return size - b.left
 }
 
-// recordWorkerTiming stores a finished cycle's measurements and adds
-// it to the recent ones. A cycle that outran the worker's one-minute
-// tick is said in the log, since the next one starts late because of
-// it.
-func (app *Application) recordWorkerTiming(t workerTiming) {
-	app.updateWorkerStatus(func(s *workerStatus) {
-		s.Timing = t
-		s.Recent = append(s.Recent, t)
-		if len(s.Recent) > workerRecentCycles {
-			s.Recent = append([]workerTiming(nil), s.Recent[len(s.Recent)-workerRecentCycles:]...)
-		}
-	})
-	if t.Took > time.Minute {
-		logWorkerOverrun(t)
+// keepTiming makes t the last cycle and adds it to the recent ones.
+func (s *workerStatus) keepTiming(t workerTiming) {
+	s.Timing = t
+	s.Recent = append(s.Recent, t)
+	if over := len(s.Recent) - workerRecentCycles; over > 0 {
+		s.Recent = slices.Clone(s.Recent[over:])
 	}
 }
 

@@ -190,7 +190,6 @@ type Node struct {
 	TESource    string // the same, for TE
 	TimeSeconds int64  // build nodes: what the longest of its jobs takes
 	Cycle       bool   // this item already appears above it: shown as a buy leaf
-	DepthCapped bool   // expansion stopped at the depth cap
 	// Bought: the plan buys this part (Input.Buy). It has no children,
 	// and its build figures say what building it would take.
 	Bought bool
@@ -605,7 +604,6 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 		node.Cycle = true
 		return leaf()
 	case depth >= maxDepth:
-		node.DepthCapped = true
 		return leaf()
 	}
 

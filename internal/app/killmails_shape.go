@@ -65,16 +65,15 @@ type kmWing struct {
 
 // kmPulseDay is one day's bars on the ISK flow chart.
 type kmPulseDay struct {
-	X           int
-	KillY       int // top of the destroyed bar
-	KillH       int
-	LossH       int
-	Label       string // "Nov 2"
-	Title       string // hover text
-	Tick        bool   // label this day under the axis
-	Destroyed   float64
-	LostISK     float64
-	HasActivity bool
+	X         int
+	KillY     int // top of the destroyed bar
+	KillH     int
+	LossH     int
+	Label     string // "Nov 2"
+	Title     string // hover text
+	Tick      bool   // label this day under the axis
+	Destroyed float64
+	LostISK   float64
 }
 
 // kmPulse is the ISK flow chart: destroyed above the line, lost
@@ -276,8 +275,6 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 		{Label: "ISK destroyed", Value: iskCompact(tDestroyed), Sub: effSub},
 		{Label: "ISK lost", Value: iskCompact(tLost), Sub: netSub},
 	}
-	view.DestroyedAll = iskCompact(destroyed)
-	view.LostAll = iskCompact(lost)
 
 	view.Pulse = killPulse(ranged, now)
 
@@ -662,7 +659,6 @@ func killPulse(rows []killmailRow, now time.Time) *kmPulse {
 		if i < 0 || i >= kmPulseDays {
 			continue
 		}
-		days[i].HasActivity = true
 		active = true
 		if row.Loss {
 			days[i].LostISK += row.ISK

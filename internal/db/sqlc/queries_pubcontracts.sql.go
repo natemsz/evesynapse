@@ -560,15 +560,6 @@ func (q *Queries) DeleteAbyssalWatchByUserItem(ctx context.Context, arg DeleteAb
 	return err
 }
 
-const deletePublicContractBids = `-- name: DeletePublicContractBids :exec
-DELETE FROM pub_contract_bids WHERE contract_id = $1
-`
-
-func (q *Queries) DeletePublicContractBids(ctx context.Context, contractID int64) error {
-	_, err := q.db.Exec(ctx, deletePublicContractBids, contractID)
-	return err
-}
-
 const deletePublicContractBidsByContracts = `-- name: DeletePublicContractBidsByContracts :exec
 DELETE FROM pub_contract_bids
 WHERE contract_id = ANY($1::bigint[])
@@ -1154,29 +1145,6 @@ func (q *Queries) InsertAbyssalProbe(ctx context.Context, arg InsertAbyssalProbe
 	return err
 }
 
-const insertPublicContractBid = `-- name: InsertPublicContractBid :exec
-INSERT INTO pub_contract_bids (bid_id, contract_id, amount, date_bid)
-VALUES ($1, $2, $3, $4)
-ON CONFLICT (bid_id) DO NOTHING
-`
-
-type InsertPublicContractBidParams struct {
-	BidID      int64     `json:"bid_id"`
-	ContractID int64     `json:"contract_id"`
-	Amount     float64   `json:"amount"`
-	DateBid    time.Time `json:"date_bid"`
-}
-
-func (q *Queries) InsertPublicContractBid(ctx context.Context, arg InsertPublicContractBidParams) error {
-	_, err := q.db.Exec(ctx, insertPublicContractBid,
-		arg.BidID,
-		arg.ContractID,
-		arg.Amount,
-		arg.DateBid,
-	)
-	return err
-}
-
 const insertPublicContractBidsBatch = `-- name: InsertPublicContractBidsBatch :exec
 INSERT INTO pub_contract_bids (bid_id, contract_id, amount, date_bid)
 SELECT u.bid_id, $1::bigint, u.amount, u.date_bid
@@ -1301,49 +1269,6 @@ func (q *Queries) InsertPublicContractItemsBatch(ctx context.Context, arg Insert
 		arg.Tes,
 	)
 	return err
-}
-
-const listAbyssal403BackfillCandidates = `-- name: ListAbyssal403BackfillCandidates :many
-SELECT contract_id, MAX(departed_at)::timestamptz AS departed_at, MAX(price)::double precision AS price
-FROM abyssal_sightings
-WHERE depart_kind = 'vanished'
-  AND contract_type = 'item_exchange'
-  AND sale_probe_status = 403
-  AND sold_at IS NULL
-  AND COALESCE(abyssal_lines, 1) = 1
-  AND COALESCE(other_lines, 0) = 0
-  AND COALESCE(wanted_lines, 0) = 0
-GROUP BY contract_id
-HAVING COUNT(*) = 1
-ORDER BY MAX(departed_at) DESC
-`
-
-type ListAbyssal403BackfillCandidatesRow struct {
-	ContractID int64     `json:"contract_id"`
-	DepartedAt time.Time `json:"departed_at"`
-	Price      float64   `json:"price"`
-}
-
-// Historical departed single-module item exchange contracts that settled 403,
-// newest departure first, for the one-time off-box backfill export.
-func (q *Queries) ListAbyssal403BackfillCandidates(ctx context.Context) ([]ListAbyssal403BackfillCandidatesRow, error) {
-	rows, err := q.db.Query(ctx, listAbyssal403BackfillCandidates)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListAbyssal403BackfillCandidatesRow
-	for rows.Next() {
-		var i ListAbyssal403BackfillCandidatesRow
-		if err := rows.Scan(&i.ContractID, &i.DepartedAt, &i.Price); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const listAbyssalCorpusByGroupNames = `-- name: ListAbyssalCorpusByGroupNames :many
@@ -1499,32 +1424,6 @@ func (q *Queries) ListAbyssalCorpusByGroupNames(ctx context.Context, groupNames 
 			return nil, err
 		}
 		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listAbyssalFamilies = `-- name: ListAbyssalFamilies :many
-SELECT DISTINCT family FROM abyssal_items
-WHERE family <> ''
-ORDER BY family
-`
-
-func (q *Queries) ListAbyssalFamilies(ctx context.Context) ([]string, error) {
-	rows, err := q.db.Query(ctx, listAbyssalFamilies)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var family string
-		if err := rows.Scan(&family); err != nil {
-			return nil, err
-		}
-		items = append(items, family)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

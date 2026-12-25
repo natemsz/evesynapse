@@ -18,11 +18,7 @@ import (
 	"evesynapse/internal/reactionplan"
 )
 
-// Region and activity defaults.
-const (
-	forgeRegionID   int64 = 10000002
-	reactionCostKey       = "reaction"
-)
+const forgeRegionID int64 = 10000002
 
 // The query parameters every Reactions page carries, so a pick on one
 // tab holds on the others.
@@ -30,15 +26,14 @@ var carriedParams = []string{"scope", "fac", "in", "out", "haul", "rx", "region"
 
 // charSlots is one selected character's reaction slots and jobs.
 type charSlots struct {
-	ID       int64
-	Name     string
-	Max      int
-	Running  int
-	Free     int
-	Level    int // Reactions skill
-	Skills   bool
-	Jobs     []runningJob
-	JobsSeen bool
+	ID      int64
+	Name    string
+	Max     int
+	Running int
+	Free    int
+	Level   int // Reactions skill
+	Skills  bool
+	Jobs    []runningJob
 }
 
 // runningJob is one active reaction job.
@@ -252,7 +247,6 @@ func (p *pageCtx) loadChars(ctx context.Context) {
 		}
 		var jobs esi.IndustryJobs
 		if p.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapIndustryJobs, &jobs) {
-			cs.JobsSeen = true
 			for _, j := range jobs {
 				if (j.ActivityID != 9 && j.ActivityID != 11) || j.InstallerID != ch.CharacterID {
 					continue

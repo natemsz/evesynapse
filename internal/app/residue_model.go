@@ -597,7 +597,6 @@ func (app *Application) applyResidueGateReading(ctx context.Context, row db.Inte
 		return
 	}
 	na.Gate = gate
-	na.GateModel = true
 	kind := fresh.Kind
 	if fresh.Clear && len(na.Pilots) == 0 && len(na.Ships) == 0 && na.Count == 0 {
 		kind = intelanalyze.KindClear

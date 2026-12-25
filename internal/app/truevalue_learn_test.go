@@ -155,7 +155,7 @@ func TestTVShipModelGate(t *testing.T) {
 	}
 	p := buildTVShipPricing(subjects, ladders, samples, families, now)
 	fam := p.families["Fixture"]
-	if fam == nil || !fam.hasBacktest || !fam.useModel {
+	if fam == nil || !fam.useModel {
 		t.Fatalf("family fit = %+v, want a backtested model in use", fam)
 	}
 	lo, _, _, okLo := p.price(1)

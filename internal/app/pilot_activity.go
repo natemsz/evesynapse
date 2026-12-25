@@ -560,18 +560,17 @@ type pilotActivityShip struct {
 // kill and loss, which take over the activity section's numbers
 // when the pilot has a profile with a record.
 type pilotActivityView struct {
-	Any         bool
-	Kills       int64
-	Losses      int64
-	UsualShip   string
-	UsualShipID int64
-	Gang        string
-	LastActive  string
-	UpdatedAgo  string
-	Ships       []pilotActivityShip
-	Systems     []pilotCount
-	Hours       []pilotHour
-	Peak        string
+	Any        bool
+	Kills      int64
+	Losses     int64
+	UsualShip  string
+	Gang       string
+	LastActive string
+	UpdatedAgo string
+	Ships      []pilotActivityShip
+	Systems    []pilotCount
+	Hours      []pilotHour
+	Peak       string
 }
 
 // loadPilotActivity reads a pilot's stored kill record: the
@@ -593,7 +592,6 @@ func (app *Application) loadPilotActivity(ctx context.Context, id int64, names *
 		return v
 	}
 	if prof.UsualShipTypeID > 0 {
-		v.UsualShipID = prof.UsualShipTypeID
 		v.UsualShip = names.typeName(prof.UsualShipTypeID)
 	}
 	if prof.GangSamples > 0 {

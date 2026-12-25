@@ -151,7 +151,6 @@ type mineJumper struct {
 	ID      int64  `json:"id"`
 	Name    string `json:"name"`
 	JDC     int    `json:"jdc"`
-	JFC     int    `json:"jfc"`
 	Fatigue int64  `json:"fatigue,omitempty"` // when the fatigue wears off
 	Known   bool   `json:"known"`             // skills were read
 }
@@ -172,8 +171,6 @@ func (app *Application) mineJumper(ctx context.Context, id int64, name string) m
 			switch s.SkillID {
 			case skillJDC:
 				j.JDC = s.ActiveSkillLevel
-			case skillJFC:
-				j.JFC = s.ActiveSkillLevel
 			}
 		}
 	}

@@ -313,7 +313,7 @@ func TestAbyssalModelCacheParity(t *testing.T) {
 	exec(`UPDATE abyssal_items SET family = 'test_damage_thing', score = 0.5, est_value = 180000000, ladder_value = 180000000, scored_at = $1 WHERE item_id = 999001`, frozenAt)
 
 	// Initial scoring populates score and ladder_value on the 80 live items.
-	if n := app.scoreAbyssalItemsAt(ctx, t0); n != liveCount {
+	if n := app.scoreAbyssalItemsAtWithin(ctx, t0, abyssalScoreBatch, 0); n != liveCount {
 		t.Fatalf("initial pass scored %d, want %d (departed item must stay frozen)", n, liveCount)
 	}
 	frozen, err := q.GetAbyssalItem(ctx, 999001)
@@ -367,7 +367,7 @@ func TestAbyssalModelCacheParity(t *testing.T) {
 	app.abyssalModels = nil
 	app.abyssalModelsMu.Unlock()
 	restorePre(t1.Add(-4 * time.Hour))
-	if n := app.scoreAbyssalItemsAt(ctx, t1); n != liveCount {
+	if n := app.scoreAbyssalItemsAtWithin(ctx, t1, abyssalScoreBatch, 0); n != liveCount {
 		t.Fatalf("fresh pass scored %d, want %d", n, liveCount)
 	}
 	freshOut := readSnaps()
@@ -381,7 +381,7 @@ func TestAbyssalModelCacheParity(t *testing.T) {
 
 	// Pass B (cached model): identical DB state and timestamp t1, cache warm.
 	restorePre(t1.Add(-4 * time.Hour))
-	if n := app.scoreAbyssalItemsAt(ctx, t1); n != liveCount {
+	if n := app.scoreAbyssalItemsAtWithin(ctx, t1, abyssalScoreBatch, 0); n != liveCount {
 		t.Fatalf("cached pass scored %d, want %d", n, liveCount)
 	}
 	cachedOut := readSnaps()
@@ -393,7 +393,7 @@ func TestAbyssalModelCacheParity(t *testing.T) {
 
 	// Unchanged corpus after > 1h: must still hit cache and skip refit.
 	t2 := t1.Add(4 * time.Hour)
-	if n := app.scoreAbyssalItemsAt(ctx, t2); n != liveCount {
+	if n := app.scoreAbyssalItemsAtWithin(ctx, t2, abyssalScoreBatch, 0); n != liveCount {
 		t.Fatalf("unchanged pass at t2 scored %d, want %d", n, liveCount)
 	}
 	fitAfterUnchanged, err := q.GetAbyssalFamilyFit(ctx, "test_damage_thing")
@@ -404,7 +404,7 @@ func TestAbyssalModelCacheParity(t *testing.T) {
 	// New sighting inside 1h of t1: hourly refit cap still reuses cached model.
 	tWithin := t1.Add(30 * time.Minute)
 	seedItem(920001, 720001, 0.85, 0.6, 0.7, 900e6, tWithin, false)
-	if n := app.scoreAbyssalItemsAt(ctx, tWithin); n != 1 {
+	if n := app.scoreAbyssalItemsAtWithin(ctx, tWithin, abyssalScoreBatch, 0); n != 1 {
 		t.Fatalf("new item pass scored %d, want 1", n)
 	}
 	fitThrottled, err := q.GetAbyssalFamilyFit(ctx, "test_damage_thing")
@@ -415,7 +415,7 @@ func TestAbyssalModelCacheParity(t *testing.T) {
 	// Once >= 1h has elapsed and the corpus changed, the next pass refits.
 	tAfter := t1.Add(90 * time.Minute)
 	seedItem(920002, 720002, 0.82, 0.55, 0.65, 850e6, tAfter, false)
-	if n := app.scoreAbyssalItemsAt(ctx, tAfter); n != 1 {
+	if n := app.scoreAbyssalItemsAtWithin(ctx, tAfter, abyssalScoreBatch, 0); n != 1 {
 		t.Fatalf("post-window item pass scored %d, want 1", n)
 	}
 	fitRefit, err := q.GetAbyssalFamilyFit(ctx, "test_damage_thing")

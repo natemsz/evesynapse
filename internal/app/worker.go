@@ -49,23 +49,6 @@ func runGuarded(what string, pass func()) {
 	pass()
 }
 
-// guardedCycle runs one minute-cycle pass under the guard and,
-// when the pass panicked, clears the "warming" flag it left set so
-// the Sync and Admin pages say what happened instead of showing a
-// cycle that never ends.
-func (app *Application) guardedCycle(ctx context.Context, cycle func(context.Context)) {
-	defer func() {
-		if r := recover(); r != nil {
-			logging.Errorf("worker: PANIC in refresh cycle (recovered; the next cycle retries): %v\n%s", r, debug.Stack())
-			app.updateWorkerStatus(func(s *workerStatus) {
-				s.Warming = false
-				s.Summary = "cycle stopped by an internal error; see the server log"
-			})
-		}
-	}()
-	cycle(ctx)
-}
-
 // subWorkerStatus tracks one worker loop (Characters, Main, or the
 // off-cycle Market sweep lane) for honest liveness, healthz stall
 // detection, and Admin Sync/ESI observability.
@@ -452,19 +435,6 @@ func (app *Application) runSubWorkerLoop(ctx context.Context, name string, inter
 			app.guardedSubWorkerCycle(ctx, name, pick, cycle)
 		}
 	}
-}
-
-// refreshCycle runs the Characters and Main worker passes sequentially
-// for tests and one-shot callers that invoke a full cycle synchronously.
-// Production runs them as two independent guarded 60s loops inside
-// runWorker.
-func (app *Application) refreshCycle(ctx context.Context) {
-	app.resetCycleBudget()
-	app.refreshCharactersCycle(ctx)
-	if ctx.Err() != nil {
-		return
-	}
-	app.refreshMainCycle(ctx)
 }
 
 // refreshCharactersCycle is the Characters worker pass: character
@@ -886,11 +856,7 @@ func (app *Application) refreshMainCycle(ctx context.Context) {
 		combined.Phases = mergeWorkerPhases(s.Characters.Timing.Phases, mainTiming.Phases)
 		summary = cycleSummary(c.refreshed+charRefreshed, c.namesResolved, c.failed+charFailed, c.limited || charLimited, charParked, charDeferred)
 
-		s.Timing = combined
-		s.Recent = append(s.Recent, combined)
-		if len(s.Recent) > workerRecentCycles {
-			s.Recent = append([]workerTiming(nil), s.Recent[len(s.Recent)-workerRecentCycles:]...)
-		}
+		s.keepTiming(combined)
 		s.Main.Warming = false
 		s.Main.Summary = mainSummary
 		s.Main.Timing = mainTiming

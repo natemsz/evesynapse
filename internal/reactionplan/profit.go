@@ -105,7 +105,6 @@ func Price(p *Plan, fac Facility, pr Pricing) Economics {
 
 // Demand is how a batch compares with the market's traded volume.
 type Demand struct {
-	DaysOfVolume float64 // batch units over average daily volume (7d)
 	ShareOf7dPct float64 // batch units over seven days' volume, percent
 	Known        bool
 }
@@ -117,7 +116,7 @@ func DemandOf(units int64, avgDailyVolume7d float64) Demand {
 		return Demand{}
 	}
 	d := float64(units) / avgDailyVolume7d
-	return Demand{DaysOfVolume: d, ShareOf7dPct: d / 7 * 100, Known: true}
+	return Demand{ShareOf7dPct: d / 7 * 100, Known: true}
 }
 
 // BuyAll is the screener's choice: every input is bought.

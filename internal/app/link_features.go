@@ -160,7 +160,6 @@ type linkEnhancement struct {
 
 // linkResolved is a choice turned into features and scopes.
 type linkResolved struct {
-	Choice       linkChoice
 	Features     []linkFeatureRow
 	Required     []string // the scopes the features cannot work without
 	Enhancements []linkEnhancement
@@ -243,7 +242,7 @@ func resolveLinkWith(c linkChoice, extras []linkEnhancement) (linkResolved, erro
 		add(id)
 	}
 
-	res := linkResolved{Choice: c}
+	res := linkResolved{}
 	required := map[string]bool{}
 	optional := map[string]linkEnhancement{}
 	roles := map[string]linkRoleOptIn{}

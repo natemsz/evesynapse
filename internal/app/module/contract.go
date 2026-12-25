@@ -342,13 +342,10 @@ func AgoText(d time.Duration) string {
 	}
 }
 
-// Scopes and op answers the pilot pages ask about.
+// Scopes the pilot pages ask about.
 const (
 	MailOrganizeScope    = "esi-mail.organize_mail.v1"
 	CalendarRespondScope = "esi-calendar.respond_calendar_events.v1"
-	OpYes                = "yes"
-	OpMaybe              = "maybe"
-	OpNo                 = "no"
 )
 
 // ErrMailToken is what sending a mail answers when the character’s token
@@ -479,7 +476,6 @@ type SRPLossValuation struct {
 	LossValue   float64
 	Source      string
 	Confidence  string
-	Clamped     bool
 	ClampedNote string
 }
 
@@ -596,10 +592,6 @@ type AppraisedLine struct {
 	// unpriced, never priced at the unresearched original's figure (an
 	// improved blueprint is not the base); readers say so.
 	ResearchUnmatched bool
-	// SampleCount is how many listings the stored copy median,
-	// research median, or contract estimate behind the price
-	// stands on; zero for every other tier.
-	SampleCount int64
 	// EstimateBasis words a stored estimate's provenance
 	// (for example "from 19 contract asks"); empty otherwise.
 	EstimateBasis string
@@ -609,7 +601,6 @@ type AppraisedLine struct {
 	// Unified microstructure primitives for side-by-side display & badges.
 	BuyPrice    float64
 	SellPrice   float64
-	MarkPrice   float64
 	RawBestBuy  float64
 	RawBestSell float64
 	FlowAlpha   float64

@@ -94,9 +94,6 @@ type memoryView struct {
 	Limit      string // the runtime's soft memory limit
 	FromOS     string // what the runtime holds from the OS
 	Collection string // garbage collections so far
-	HeapBytes  int64
-	RSSBytes   int64
-	LimitBytes int64
 	At         time.Time
 	Age        string // how long ago At was, set per render
 }
@@ -253,7 +250,7 @@ func (app *Application) refreshMemoryBreakdown(now time.Time) {
 		Stack: humanBytes(int64(ms.StackInuse)), AppRSS: rssText,
 		Limit: humanBytes(limit), FromOS: humanBytes(int64(ms.Sys)),
 		Collection: esi.FormatInt(int64(ms.NumGC)),
-		HeapBytes:  heap, RSSBytes: rss, LimitBytes: limit, At: now,
+		At:         now,
 	}
 	x := 0.0
 	for _, p := range parts {

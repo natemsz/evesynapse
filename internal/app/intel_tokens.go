@@ -71,12 +71,6 @@ var axonDownloads = []struct{ Label, File string }{
 
 const axonReleases = "https://github.com/natemsz/axon/releases/latest/download/"
 
-// AxonOpenURL opens Axon's window on the player's own computer: Axon
-// registers the evesynapse-axon link type when it installs, and starts
-// itself if it isn't running. The channels page and the Intel menu
-// (base.html) link there for accounts with a paired device.
-const AxonOpenURL = "evesynapse-axon://open"
-
 type intelTokenRow struct {
 	ID       int64
 	Name     string

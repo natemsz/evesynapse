@@ -34,7 +34,6 @@ type pageData struct {
 	Assets             *assetsPageView
 	AssetsChars        []assetCharLink
 	Planets            *planetsView
-	PlanetsChars       []assetCharLink
 	Market             *marketView
 	MarketTrends       *marketTrendsView
 	MarketLP           *marketLPView
@@ -190,8 +189,6 @@ type skillRow struct {
 	// level currently training ("training") or sitting in the
 	// queue ("queued"); NextState is "" when neither applies.
 	TrainedLvl int
-	NextLvl    int
-	NextState  string
 }
 
 // sectionForPage maps a template file to the top-nav branch that

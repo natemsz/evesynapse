@@ -252,7 +252,6 @@ func fillFleetList(view *fleetLiveView, comp fleetComposition, rows []fleetMembe
 			}
 		}
 	}
-	view.ListShown = len(kept)
 	q.View = view.Mode
 	view.listQ = q
 	view.ListQuery = q.values().Encode()

@@ -33,10 +33,8 @@ type fitEditorView struct {
 	Clones      []fitview.FitCloneOption
 	EVECharID   int64 // active character: the Save-to-EVE target (0 = none)
 	EVECharName string
-	Description string   // fit metadata, editable in the header, autosaved
-	Tags        string   // comma-separated for the header field; stored as an array
-	TagList     []string // the same tags one by one, shown as chips
-	TagsList    []string
+	Description string // fit metadata, editable in the header, autosaved
+	Tags        string // comma-separated for the header field; stored as an array
 	IsPublic    bool
 	ShareToken  string // the saved fit's link-only share token, "" for none
 	Sim         *fitview.FitSimView
@@ -1576,9 +1574,7 @@ func (app *tool) attachFitEditor(ctx context.Context, r *http.Request, data *Pag
 	editor.Clones = editor.Sim.Clones
 
 	editor.Description = doc.Description
-	editor.TagsList = doc.Tags
 	editor.Tags = strings.Join(doc.Tags, ", ")
-	editor.TagList = doc.Tags
 	// The editor does not embed the your-fits list (the search bar
 	// above loads fits through /fittings/mine.json), so the whole fits
 	// table is not pulled for this page.

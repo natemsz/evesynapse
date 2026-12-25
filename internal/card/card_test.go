@@ -2,6 +2,7 @@ package card
 
 import (
 	"bytes"
+	"image"
 	"testing"
 )
 
@@ -30,7 +31,7 @@ func TestRenderSparkDrawsTheLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	vals := []float64{4.0, 4.1, 4.05, 4.3, 4.25, 4.5, 4.6}
-	img := Render(sparkCard(vals))
+	img := render(sparkCard(vals))
 	drawn, err := PNG(sparkCard(vals))
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +55,7 @@ func TestRenderSparkDrawsTheLine(t *testing.T) {
 		t.Fatal("no figure-colour line pixel in the sparkline band")
 	}
 	// A flat series still renders (it sits mid-band).
-	_ = Render(sparkCard([]float64{5, 5, 5, 5}))
+	_ = render(sparkCard([]float64{5, 5, 5, 5}))
 	// A single point draws no line: the card matches the plain one.
 	one, err := PNG(sparkCard([]float64{5}))
 	if err != nil {
@@ -104,4 +105,11 @@ func TestRenderProfileThemes(t *testing.T) {
 	if !bytes.Equal(defProfile.Pix, RenderProfile(u).Pix) {
 		t.Fatal("unknown theme did not fall back to default palette")
 	}
+}
+
+// render draws a card onto a fresh canvas.
+func render(c Card) *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, W, H))
+	renderInto(img, c)
+	return img
 }

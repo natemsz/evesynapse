@@ -56,7 +56,6 @@ type FitTankData struct {
 	Name     string         `json:"name,omitempty"`
 	Mix      fit.DamageMix  `json:"mix"`
 	DPS      float64        `json:"dps"`
-	OwnDPS   float64        `json:"ownDps"`
 	End      float64        `json:"end"`
 	T        []float64      `json:"t"`
 	Layers   []FitTankLayer `json:"layers"`
@@ -108,7 +107,7 @@ func FitTank(res *fit.Result, mix fit.DamageMix, dps float64) *FitTankData {
 		mix, sum = fitOmni, 4
 	}
 	w := [4]float64{mix.EM / sum, mix.Thermal / sum, mix.Kinetic / sum, mix.Explosive / sum}
-	data := &FitTankData{Source: "omni", DPS: math.Max(dps, 0), OwnDPS: math.Round(res.DPS),
+	data := &FitTankData{Source: "omni", DPS: math.Max(dps, 0),
 		Mix: fit.DamageMix{EM: round1(w[0] * 100), Thermal: round1(w[1] * 100), Kinetic: round1(w[2] * 100), Explosive: round1(w[3] * 100)}}
 
 	// k is the share of raw damage a layer loses as hit points: the
@@ -146,7 +145,7 @@ func FitTank(res *fit.Result, mix fit.DamageMix, dps float64) *FitTankData {
 
 	horizon := fitTankHorizon
 	if res.Structure {
-		data.Structure, data.OwnDPS = true, fitTankDefaultDPS(res)
+		data.Structure = true
 		falls := 0.0 // each layer in turn, with nothing repaired
 		for i, rate := range fitTankRates(res, k, data.DPS) {
 			falls += full[i] / rate

@@ -274,14 +274,6 @@ WHERE type = 'auction' AND date_expired > $1 AND departed_at IS NULL
 ORDER BY date_expired ASC, contract_id ASC
 LIMIT $2;
 
--- name: DeletePublicContractBids :exec
-DELETE FROM pub_contract_bids WHERE contract_id = $1;
-
--- name: InsertPublicContractBid :exec
-INSERT INTO pub_contract_bids (bid_id, contract_id, amount, date_bid)
-VALUES ($1, $2, $3, $4)
-ON CONFLICT (bid_id) DO NOTHING;
-
 -- name: InsertPublicContractBidsBatch :exec
 INSERT INTO pub_contract_bids (bid_id, contract_id, amount, date_bid)
 SELECT u.bid_id, sqlc.arg(contract_id)::bigint, u.amount, u.date_bid
@@ -1521,11 +1513,6 @@ UPDATE pub_contracts p SET priced_at = NULL
 FROM target t
 WHERE p.contract_id = t.contract_id;
 
--- name: ListAbyssalFamilies :many
-SELECT DISTINCT family FROM abyssal_items
-WHERE family <> ''
-ORDER BY family;
-
 -- name: ListAbyssalWeightAttributeIDs :many
 SELECT DISTINCT attribute_id FROM abyssal_family_weights
 ORDER BY attribute_id;
@@ -1727,22 +1714,6 @@ SELECT
         AND COALESCE(sale_probe_status, 0) NOT IN (200, 404) AND NOT relisted_cheaper)::bigint AS vanished_unknown,
     COUNT(*) FILTER (WHERE relisted_cheaper)::bigint AS relisted_cheaper
 FROM single_mod;
-
--- Historical departed single-module item exchange contracts that settled 403,
--- newest departure first, for the one-time off-box backfill export.
--- name: ListAbyssal403BackfillCandidates :many
-SELECT contract_id, MAX(departed_at)::timestamptz AS departed_at, MAX(price)::double precision AS price
-FROM abyssal_sightings
-WHERE depart_kind = 'vanished'
-  AND contract_type = 'item_exchange'
-  AND sale_probe_status = 403
-  AND sold_at IS NULL
-  AND COALESCE(abyssal_lines, 1) = 1
-  AND COALESCE(other_lines, 0) = 0
-  AND COALESCE(wanted_lines, 0) = 0
-GROUP BY contract_id
-HAVING COUNT(*) = 1
-ORDER BY MAX(departed_at) DESC;
 
 -- The exchange listings that left early and were never asked
 -- whether they sold, newest departure first, within the window

@@ -6,7 +6,6 @@ import (
 	"context"
 	"evesynapse/internal/app/mail"
 	"evesynapse/internal/app/module"
-	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
 	"fmt"
 	"strings"
@@ -100,18 +99,8 @@ func TestModuleDeclarations(t *testing.T) {
 	if !ok || def.Title != "PI Planner" {
 		t.Fatalf("moduleByID(piplanner) = %+v, %v", def, ok)
 	}
-	if got := def.requiredScopes(); len(got) != 0 {
-		t.Errorf("piplanner requires scopes %v, want none", got)
-	}
-	st := def.statusFor(map[string]bool{})
-	if st.State != moduleLimited || len(st.MissingOptional) != 1 || st.MissingOptional[0].Scope != planetScope {
-		t.Errorf("piplanner without the planets scope: %+v, want limited by %s", st, planetScope)
-	}
-	if st := def.statusFor(map[string]bool{planetScope: true}); st.State != moduleEnabled {
-		t.Errorf("piplanner with the planets scope: %+v, want enabled", st)
-	}
-	if _, ok := characterModuleStates(db.Character{})["piplanner"]; !ok {
-		t.Error("characterModuleStates omits the registered module")
+	if len(def.Scopes) != 1 || def.Scopes[0].Scope != planetScope || !def.Scopes[0].Optional {
+		t.Errorf("piplanner scopes = %+v, want %s as its one extra", def.Scopes, planetScope)
 	}
 }
 

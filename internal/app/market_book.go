@@ -243,19 +243,12 @@ func (t sideTrim) flags() int16 {
 	return f
 }
 
-// trimSide takes one side's prices sorted best first (sells
-// ascending, buys descending) and an anchor (<= 0: none); an empty
-// side returns the zero value. It keeps the orders within
-// [anchor/5, anchor*5]; with no anchor it anchors on the median of the
-// half of the book nearest the spread (the first ceil(n/2)).
-func trimSide(prices []float64, anchor float64) sideTrim {
-	return trimSorted(len(prices), func(i int) float64 { return prices[i] }, anchor)
-}
-
-// trimSorted is trimSide over n prices read best first through at, so
-// a held or stored side needs no copy. It is the one place the typical
-// rule lives: every typical (the sweep's region and station rows, the
-// item page) is its Median. Sorted best first, the kept orders are one
+// trimSorted reads one side's n prices through at, best first (sells
+// ascending, buys descending), so a held or stored side needs no copy. It
+// keeps the orders within [anchor/5, anchor*5]; with no anchor (<= 0) it
+// anchors on the median of the half of the book nearest the spread. It is
+// the one place the typical rule lives: every typical (the sweep's region
+// and station rows, the item page) is its Median. The kept orders are one
 // run, found by binary search.
 func trimSorted(n int, at func(int) float64, anchor float64) sideTrim {
 	if n == 0 {
@@ -346,7 +339,7 @@ const (
 // bookAnchor picks one side's anchor, first available: the region's
 // own 7-day traded average when the item passes the activity floors
 // there; the pricing engine's estimated value at The Forge (fallback's
-// value, never an outside fallback price); else 0, and trimSide
+// value, never an outside fallback price); else 0, and trimSorted
 // anchors on the side's own orders. Both sides take the same anchor:
 // the band around it is 5x wide each way. own is the region's row;
 // fallback carries the value (ignored for the Universe region itself).

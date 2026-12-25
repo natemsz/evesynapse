@@ -38,7 +38,6 @@ type industryStructuresView struct {
 	SignedIn     bool
 	ComplexRows  []industryStructRow
 	RefineryRows []industryStructRow
-	HasRows      bool
 	Form         industryStructForm
 	Fits         []industryStructFit // the account's saved fits of these hulls
 	Hulls        []industryStructChoice
@@ -246,7 +245,6 @@ func (app *Application) buildIndustryStructuresView(ctx context.Context, userID 
 		v.Fits = app.industryStructFits(ctx, userID, fromFit)
 	}
 
-	v.HasRows = len(v.ComplexRows) > 0 || len(v.RefineryRows) > 0
 	v.Full = savedCount >= maxSavedStructures && v.Form.ID == 0
 	for _, h := range industryHullChoices {
 		v.Hulls = append(v.Hulls, industryStructChoice{Key: strconv.FormatInt(h.id, 10), Label: h.label, On: h.id == formHull})

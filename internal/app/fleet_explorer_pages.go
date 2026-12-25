@@ -59,7 +59,6 @@ var fleetLanes = []struct{ key, label string }{
 
 // fleetExplorerView is the explorer of one fleet battle.
 type fleetExplorerView struct {
-	BattleSeq   int32
 	Outcome     string // won, lost, traded, none
 	OutcomeText string
 	Efficiency  string // "85%", empty when nothing died
@@ -572,7 +571,7 @@ func fleetFindingRows(list []fleetFinding) []battleFindingRow {
 // fleetExplorerFor builds the explorer of the shown battle.
 func (app *Application) fleetExplorerFor(ctx context.Context, view *fleetReportView, shown db.FleetBattle, d fleetDetail, pick string) *fleetExplorerView {
 	names := app.newKillNames(ctx)
-	x := &fleetExplorerView{BattleSeq: shown.Seq, Demo: view.Demo, ID: view.ID, Findings: fleetFindingRows(d.Findings), WeaponLogs: d.WeaponLogs,
+	x := &fleetExplorerView{Demo: view.Demo, ID: view.ID, Findings: fleetFindingRows(d.Findings), WeaponLogs: d.WeaponLogs,
 		MailsOnly: d.Logged == 0, WeaponsFromMails: d.WeaponsFromMails, AddMails: view.Path + "/killmails"}
 	viewer := view.ViewerChars
 	href := func(id int64) string { return fleetKillHref(view.Linked[id], id) }

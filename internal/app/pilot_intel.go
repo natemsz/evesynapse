@@ -145,12 +145,11 @@ type pilotIntelView struct {
 	Gang          string
 	LastActive    string
 
-	SignedIn  bool
-	Reports   []pilotReport
-	Scans     []pilotScan
-	Watched   []pilotWatch
-	CanWatch  []channelRow // channels the reader may add the pilot to
-	WatchNote string
+	SignedIn bool
+	Reports  []pilotReport
+	Scans    []pilotScan
+	Watched  []pilotWatch
+	CanWatch []channelRow // channels the reader may add the pilot to
 }
 
 func pctOf(n, top int64) int {

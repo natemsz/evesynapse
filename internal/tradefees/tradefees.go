@@ -136,18 +136,6 @@ func NetSellMarginPct(unitCost, sell, broker, salesTax float64) float64 {
 	return (proceeds - unitCost) / proceeds * 100
 }
 
-// LPOfferISKPerLP is the net ISK earned per loyalty point for an
-// LP offer producing qty units sold at unitPrice, costing iskCost ISK,
-// requiredCost ISK in required items, and lpCost LP. Pass broker = 0
-// when selling immediately into buy orders.
-func LPOfferISKPerLP(qty int64, unitPrice, iskCost, requiredCost float64, lpCost int64, broker, salesTax float64) float64 {
-	if lpCost <= 0 || qty <= 0 || unitPrice <= 0 {
-		return 0
-	}
-	proceeds := SellProceeds(float64(qty)*unitPrice, broker, salesTax)
-	return (proceeds - iskCost - requiredCost) / float64(lpCost)
-}
-
 // GrossSpreadPct is the raw price gap as a percentage of the
 // buy price, the spread card's secondary line.
 func GrossSpreadPct(buy, sell float64) float64 {

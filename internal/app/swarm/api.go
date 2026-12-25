@@ -156,12 +156,6 @@ func SwarmAuth(secret string, r *http.Request) bool {
 	return subtle.ConstantTimeCompare(want[:], got[:]) == 1
 }
 
-// SwarmPullAuthSigned names how a served pull proved itself: a
-// signature by the puller's pinned key over the exact body. A
-// bearer proves only that the caller holds the secret, never who
-// it is, so a pull without a valid signature is refused.
-const SwarmPullAuthSigned = "signed"
-
 // HandleSwarmMembers serves GET /swarm/members: the signed
 // membership list, this instance plus every non-excluded peer
 // it knows, so the caller learns the swarm one hop at a time.

@@ -792,10 +792,9 @@ type FitVisualSlot struct {
 	// StatesCSV the comma-joined valid list for the data
 	// attribute; TipKey ("typeID:ordinal") identifies the
 	// instance for state changes.
-	State       string
-	ValidStates []string
-	StatesCSV   string
-	TipKey      string
+	State     string
+	StatesCSV string
+	TipKey    string
 }
 
 // FitVisualView is the ship render with module slots arranged
@@ -1504,7 +1503,6 @@ func fitBuildVisualWithAbyssal(res *fit.Result, doc *FitDoc, snap *fit.Snapshot,
 				s.Ordinal = pm.Ordinal
 				if snap != nil {
 					if vs := fit.ModuleValidStates(snap, dogmaTypeID); len(vs) > 0 {
-						s.ValidStates = vs
 						s.StatesCSV = strings.Join(vs, ",")
 					}
 				}
@@ -1936,7 +1934,6 @@ type FitStatsView struct {
 	Structure bool
 	FullPower bool
 	Power     string
-	FuelHour  string
 	FuelDay   string
 	FuelStart string
 	DamageCap string
@@ -3645,7 +3642,6 @@ func fitStructureStats(st *FitStatsView, res *fit.Result) {
 	if res.FullPower {
 		st.Power = "Full power"
 	}
-	st.FuelHour = FitFmt1(res.FuelPerHour)
 	st.FuelDay = FitFmt1(res.FuelPerHour * 24)
 	st.FuelStart = FitFmt1(res.FuelToStart)
 	st.SlotLine += fmt.Sprintf(" · Services %d/%d", res.ServiceSlotsUsed, res.ServiceSlots)

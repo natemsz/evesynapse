@@ -76,9 +76,6 @@ type adminView struct {
 	Characters   string
 	Parked       string
 	AnyParked    bool
-	// Analytics is the first-party analytics section
-	// (admin_analytics.go), built on every admin page load.
-	Analytics *analyticsView
 	// The anonymous-market switch (market_anon.go): its live
 	// state, and whether a stored setting (rather than the
 	// MARKET_ANON boot default) is what decides it.

@@ -576,8 +576,6 @@ func (app *Application) attachItemIndustry(ctx context.Context, detail *itemType
 				detail.UsedInReactions = append(detail.UsedInReactions, entry)
 			} else if len(detail.UsedIn) < maxUsed {
 				detail.UsedIn = append(detail.UsedIn, entry)
-			} else {
-				detail.UsedInMore = true
 			}
 		}
 		if len(detail.UsedInReactions) > 0 && moduleCompiledIn("reactions") {

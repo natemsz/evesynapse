@@ -1,10 +1,5 @@
 package markethistory
 
-import (
-	"database/sql"
-	"math"
-)
-
 // ValueTrend pairs an item's momentum with where its current book price
 // stands: the trend is VWAP (7d) against VWAP (30d) (the stored
 // ma_trend_pct), and the gap is the credibility-weighted book price
@@ -42,50 +37,7 @@ type ValueTrend struct {
 // The band's floor and its stand-in without a volatility figure, and
 // the trend that counts as moving, all in percent.
 const (
-	ValueBandSigma    = 2.0
 	ValueBandFloor    = 2.0
 	ValueBandNoVol    = 5.0
 	ValueTrendMinimum = 2.0
 )
-
-// ValueBand is the 2-sigma gap counted as in line for an item with the
-// given Volatility (30d) (percent; invalid or 0 when there is none).
-func ValueBand(volatility sql.NullFloat64) float64 {
-	if !volatility.Valid || volatility.Float64 <= 0 {
-		return ValueBandNoVol
-	}
-	return math.Max(ValueBandFloor, ValueBandSigma*volatility.Float64)
-}
-
-// ReadValueTrend classifies one item; false without an estimated value
-// or recent trades. trend is the stored ma_trend_pct; without it the
-// two VWAPs give it. volatility is the item's Volatility (30d).
-func ReadValueTrend(value, vwap7, vwap30 float64, trend, volatility sql.NullFloat64) (ValueTrend, bool) {
-	if value <= 0 || vwap7 <= 0 {
-		return ValueTrend{}, false
-	}
-	v := ValueTrend{Gap: (value - vwap7) / vwap7 * 100, Trend: trend.Float64, Band: ValueBand(volatility), HasTrend: trend.Valid}
-	if !v.HasTrend && vwap30 > 0 {
-		v.Trend, v.HasTrend = (vwap7-vwap30)/vwap30*100, true
-	}
-	above, under := v.Gap > v.Band, v.Gap < -v.Band
-	switch {
-	case !v.HasTrend:
-		v.Label = ""
-	case v.Trend >= ValueTrendMinimum && above:
-		v.Label = "Stretched"
-	case v.Trend >= ValueTrendMinimum && under:
-		v.Label = "Pullback"
-	case v.Trend >= ValueTrendMinimum:
-		v.Label = "Supported"
-	case v.Trend <= -ValueTrendMinimum && under:
-		v.Label = "Discount"
-	case v.Trend <= -ValueTrendMinimum && above:
-		v.Label = "Rebound"
-	case v.Trend <= -ValueTrendMinimum:
-		v.Label = "Falling"
-	default:
-		v.Label = "Range"
-	}
-	return v, true
-}

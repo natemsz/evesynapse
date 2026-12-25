@@ -56,52 +56,6 @@ const (
 	StateValue = "value"
 )
 
-// ChangePct computes the percent change of a type's daily
-// average between the latest stored day and the day `days` before
-// it: (latest − base) / base × 100, where base is the stored day
-// nearest the target date. The nearest day must sit within a
-// tolerance window around the target (3 days for the 7-day move,
-// 5 for the 30-day), older aggregates have gaps, and bridging a
-// two-week hole with a "7-day change" would be a lie. Too little
-// history (one row, a zero base, or nothing near the target)
-// reports ok=false and the UI shows ", ".
-func ChangePct(rows []db.MarketHistory, days int) (float64, bool) {
-	if len(rows) < 2 {
-		return 0, false
-	}
-	latest := rows[len(rows)-1]
-	latestDate, err := time.Parse(DateLayout, latest.Date)
-	if err != nil || latest.Average <= 0 {
-		return 0, false
-	}
-	target := latestDate.AddDate(0, 0, -days)
-	tolerance := 3 * 24 * time.Hour
-	if days > 7 {
-		tolerance = 5 * 24 * time.Hour
-	}
-	var base *db.MarketHistory
-	var bestGap time.Duration
-	for i := range rows[:len(rows)-1] {
-		d, err := time.Parse(DateLayout, rows[i].Date)
-		if err != nil || rows[i].Average <= 0 {
-			continue
-		}
-		gap := d.Sub(target)
-		if gap < 0 {
-			gap = -gap
-		}
-		if base == nil || gap < bestGap {
-			r := rows[i]
-			base = &r
-			bestGap = gap
-		}
-	}
-	if base == nil || bestGap > tolerance {
-		return 0, false
-	}
-	return (latest.Average - base.Average) / base.Average * 100, true
-}
-
 // Stats summarizes stored rows: min/max/mean of the daily
 // average over the window, plus the latest day itself.
 type Stats struct {
@@ -227,7 +181,6 @@ type PriceChart struct {
 	Recent      []Day // newest first, capped at RecentChartDays
 	TopY        int   // y of the max-price line (price band top)
 	BaseY       int   // y of the min-price line (price band bottom)
-	MaxISK      string
 	MinISK      string
 	From        string // oldest date label
 	To          string // newest date label
@@ -470,7 +423,6 @@ func buildChart(rows []db.MarketHistory, display int, opts ChartOptions, legacy 
 		}
 		maxP, minP = maxP+pad, minP-pad
 	}
-	chart.MaxISK = esi.FormatISK(maxP)
 	chart.MinISK = esi.FormatISK(minP)
 	barTop := barBottom - barH
 	priceTick := func(value float64, y int, class string) AxisTick {

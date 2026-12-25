@@ -170,7 +170,7 @@ type statPackView struct {
 	ValueChg1, ValueChg7, ValueChg30 trendFigure
 	MATrend                          trendFigure // VWAP (7d) against VWAP (30d)
 	HoldDays                         int64       // days of the last 7 that 7d VWAP held on that side of 30d
-	Signal                           string      // momentum against the book price (markethistory.ReadValueTrend)
+	Signal                           string      // momentum against the book price (markethistory.ValueTrend)
 	VsValue                          trendFigure // credibility-weighted book price against VWAP (7d)
 	BookPrice                        string      // credibility-weighted book price, ISK, "" when none
 	Volatility                       string      // "3.2%": the one volatility figure (swing_30d), "" when none

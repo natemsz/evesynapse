@@ -88,14 +88,12 @@ type browseSkillRow struct {
 	SP         string // formatted SP in skill, "" when untrained
 	Primary    string // attribute name
 	Secondary  string
-	Prereqs    int // direct prerequisite skills
 }
 
 // skillGroupSection is one skill-category block of the sheet.
 type skillGroupSection struct {
-	Name       string
-	SubtotalSP string // thousands-separated
-	Skills     []skillRow
+	Name   string
+	Skills []skillRow
 }
 
 // skillQueueRow is one line of the skill-queue table.
@@ -150,18 +148,6 @@ func (app *Application) fillBrowse(ctx context.Context, view *skillsView, ch db.
 	for _, s := range skills.Skills {
 		trained[s.SkillID] = s
 	}
-	ids := make([]int64, 0, len(catalog))
-	for _, row := range catalog {
-		ids = append(ids, row.TypeID)
-	}
-	prereqCounts := make(map[int64]int)
-	if rows, err := app.queries.ListSDERequirementsByTypes(ctx, ids); err == nil {
-		for _, r := range rows {
-			prereqCounts[r.TypeID]++
-		}
-	} else {
-		logging.Errorf("skills: catalog requirements: %v", err)
-	}
 
 	var groups []browseSkillGroup
 	for _, row := range catalog {
@@ -179,7 +165,6 @@ func (app *Application) fillBrowse(ctx context.Context, view *skillsView, ch db.
 			Trained:   "—",
 			Primary:   skillplan.AttributeName(row.PrimaryAttr),
 			Secondary: skillplan.AttributeName(row.SecondaryAttr),
-			Prereqs:   prereqCounts[row.TypeID],
 		}
 		if s, ok := trained[row.TypeID]; ok {
 			brow.Trained = esi.RomanLevel(s.TrainedSkillLevel)
@@ -355,8 +340,7 @@ func (app *Application) fillSkillSections(ctx context.Context, view *skillsView,
 	})
 	for _, sec := range sections {
 		out := skillGroupSection{
-			Name:       sec.name,
-			SubtotalSP: esi.FormatInt(sec.sp),
+			Name: sec.name,
 		}
 		for _, wr := range sec.rows {
 			out.Skills = append(out.Skills, wr.row)

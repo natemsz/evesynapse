@@ -225,7 +225,6 @@ const (
 	// group, so the engine only counts 68 as offensive drain.
 	AttrEnergyNeutralizerAmount = 97
 	AttrPowerTransferAmount     = 90
-	groupRemoteCapTransmitter   = 67
 	groupNosferatu              = 68
 	groupSmartbomb              = 72
 )
@@ -970,10 +969,9 @@ type FighterTube struct {
 // a whole clip and its reload, the factor that turns a per-cycle
 // rate into a rate sustained through reloads.
 type ChargeClip struct {
-	ChargeTypeID int64
-	Cycles       int
-	ActiveSecs   float64
-	ReloadSecs   float64
+	Cycles     int
+	ActiveSecs float64
+	ReloadSecs float64
 }
 
 // Uptime is ActiveSecs over ActiveSecs plus ReloadSecs.

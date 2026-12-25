@@ -35,7 +35,6 @@ const (
 // stored abyssal_family_fit row. Rendered identically in the marketplace
 // inspector and on the item page.
 type abyssalModelStats struct {
-	ConfidenceWord string // "Very high", "High", "Medium", "Low"
 	ConfidenceTier string // "very-high", "high", "medium", "low"
 	ConfidenceLine string // e.g. "Medium, typically within 33%"
 	HoldoutTooltip string // plain-English holdout detail, tooltip only
@@ -170,7 +169,6 @@ func buildAbyssalModelStats(fit db.AbyssalFamilyFit, estValue float64, hasEst bo
 	}
 
 	return &abyssalModelStats{
-		ConfidenceWord: word,
 		ConfidenceTier: tier,
 		ConfidenceLine: confLine,
 		HoldoutTooltip: tip,

@@ -171,11 +171,6 @@ type characterView struct {
 	Share            *module.ShareCard
 	ShareProfileHref string
 
-	// Skills that finished training, as the notification store
-	// last announced them: "Mechanics V" entries, oldest first,
-	// pre-joined for the banner at the top of the sheet. "" when
-	// nothing finished since the last visit.
-	TrainedBanner string
 	// TrainedEntries is the same news in structured form: the
 	// redesigned banner renders each finish with its own
 	// quick-add for the next level.
@@ -196,7 +191,6 @@ type characterView struct {
 	RegionID      int64
 	RegionName    string
 	DockedAt      string   // station/structure title, "" when in space
-	DockedClean   string   // title with duplicate system name stripped
 	DockedRef     placeRef // DockedAt classified for the link policy (station, structure, or plain text)
 	ShipKnown     bool
 	ShipTypeName  string
@@ -411,7 +405,6 @@ func (app *Application) fillCharacterLocation(ctx context.Context, ch db.Charact
 		if view.DockedAt != "" && view.SystemName != "" {
 			trimmed := strings.TrimPrefix(view.DockedAt, view.SystemName+" - ")
 			trimmed = strings.TrimPrefix(trimmed, view.SystemName+" ")
-			view.DockedClean = trimmed
 			view.DockedRef.Name = trimmed
 		}
 	}
@@ -674,14 +667,6 @@ func (app *Application) fillCharacterQueue(ctx context.Context, ch db.Character,
 				if trained, ok := pending.trained(sr.TypeID); ok {
 					sr.TrainedLvl = max(sr.TrainedLvl, trained)
 				}
-				switch {
-				case sr.TypeID == view.TrainingSkillID && view.TrainingSkillID != 0:
-					sr.NextState = "training"
-					sr.NextLvl = view.TrainingLevel
-				case queued[sr.TypeID] > 0:
-					sr.NextState = "queued"
-					sr.NextLvl = queued[sr.TypeID]
-				}
 			}
 		}
 		// The head is live, so it finishes after now (or has no
@@ -769,7 +754,6 @@ func (app *Application) fillCharacterTrained(ctx context.Context, ch db.Characte
 	// The same finish announced twice (re-announced after ageing
 	// out) shows once.
 	seen := map[string]bool{}
-	entries := make([]string, 0, len(titles))
 	now := time.Now()
 	for _, n := range notes {
 		if dismissed[n.Title] {
@@ -780,11 +764,9 @@ func (app *Application) fillCharacterTrained(ctx context.Context, ch db.Characte
 			continue
 		}
 		seen[entry] = true
-		entries = append(entries, entry)
-		// The structured twin: skill name and level split back
-		// out of the pinned "<skill> <level>" entry, the finish
-		// time from the notification's own clock, and the SDE id
-		// resolved against the catalog for the quick-add.
+		// Skill name and level split back out of "<skill> <level>", the
+		// finish time from the notification's own clock, and the type ID
+		// from the catalog for the quick-add.
 		be := trainedBannerEntry{When: "finished " + agoLabel(now.Sub(n.CreatedAt))}
 		if j := strings.LastIndexByte(entry, ' '); j > 0 {
 			be.Skill = entry[:j]
@@ -802,7 +784,6 @@ func (app *Application) fillCharacterTrained(ctx context.Context, ch db.Characte
 		}
 		view.TrainedEntries = append(view.TrainedEntries, be)
 	}
-	view.TrainedBanner = strings.Join(entries, " · ")
 }
 
 // agoLabel renders how long ago a finish landed, the banner's

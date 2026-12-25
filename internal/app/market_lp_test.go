@@ -63,11 +63,13 @@ func TestRefreshLPOfferValues(t *testing.T) {
 	if len(rows) != 1 || rows[0].OfferID != 1 {
 		t.Fatalf("priced rows = %+v, want offer 1 only", rows)
 	}
-	wantSell := tradefees.LPOfferISKPerLP(100, 50, 1000, 200*5, 1000, tradefees.PerfectBrokerFee(), tradefees.PerfectSalesTax())
+	// What the reward sells for, less the store price (1000) and the 200
+	// required items at 5 each, over 1000 LP.
+	wantSell := (tradefees.SellProceeds(100*50, tradefees.PerfectBrokerFee(), tradefees.PerfectSalesTax()) - 1000 - 200*5) / 1000
 	if got := rows[0].IskPerLpSell.Float64; math.Abs(got-wantSell) > 1e-9 {
 		t.Errorf("ISK per LP (sell) = %v, want %v", got, wantSell)
 	}
-	wantBuy := tradefees.LPOfferISKPerLP(100, 40, 1000, 200*5, 1000, 0, tradefees.PerfectSalesTax())
+	wantBuy := (tradefees.InstantSellProceeds(100*40, tradefees.PerfectSalesTax()) - 1000 - 200*5) / 1000
 	if got := rows[0].IskPerLpBuy.Float64; math.Abs(got-wantBuy) > 1e-9 {
 		t.Errorf("ISK per LP (instant) = %v, want %v", got, wantBuy)
 	}

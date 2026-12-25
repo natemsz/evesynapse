@@ -114,7 +114,7 @@ type demoSeed struct {
 	jitaStationID, amarrStationID, dodixieStationID, hekStationID int64
 	jitaSystemID, amarrSystemID, tamaSystemID                     int64
 	kedamaSystemID, sujaSystemID                                  int64 // lowsec beside Tama; Tama when unknown
-	forgeRegionID, domainRegionID, sinqRegionID                   int64
+	forgeRegionID, domainRegionID                                 int64
 
 	// pendingColonies gathers each pilot's colonies while her
 	// writeColony calls run, for writeColonies to store.
@@ -346,9 +346,6 @@ func (s *demoSeed) resolve(ctx context.Context) error {
 	}
 	if s.sujaSystemID == 0 {
 		s.sujaSystemID = s.tamaSystemID
-	}
-	if row, err := q.GetSDESystemByName(ctx, "Dodixie"); err == nil {
-		s.sinqRegionID = row.RegionID
 	}
 	return nil
 }

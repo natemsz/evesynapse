@@ -1,6 +1,11 @@
 package piplan
 
-import "testing"
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+)
 
 // TestTemplateMatchesGameFormat holds the colony template to the
 // format the game imports: a template the game exported reads back
@@ -15,7 +20,7 @@ func TestTemplateMatchesGameFormat(t *testing.T) {
 {"H": 0, "La": 1.13032, "Lo": 1.53929, "S": 17392, "T": 2474},
 {"H": 0, "La": 1.11954, "Lo": 1.54545, "S": null, "T": 2544}],
 "Pln": 2016, "R": [{"P": [3, 2], "Q": 10, "T": 2327}, {"P": [1, 3], "Q": 3, "T": 17392}]}`
-	c, err := ParseTemplate(raw)
+	c, err := parseTemplate(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +37,7 @@ func TestTemplateMatchesGameFormat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	back, err := ParseTemplate(out)
+	back, err := parseTemplate(out)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,4 +200,53 @@ func TestBuyMissingBuysWhatOnlyFullPlanetsSupply(t *testing.T) {
 	if !bought {
 		t.Errorf("Electrolytes not bought; flows %+v", sol.Flows)
 	}
+}
+
+// parseTemplate reads a template the game exported. radius is taken
+// from the template's diameter.
+func parseTemplate(raw string) (*Colony, error) {
+	var t templateJSON
+	if err := json.Unmarshal([]byte(strings.TrimSpace(raw)), &t); err != nil {
+		return nil, fmt.Errorf("not a colony template: %w", err)
+	}
+	pt, ok := PlanetTypeByID[t.Pln]
+	if !ok {
+		return nil, fmt.Errorf("the template names an unknown planet type (%d)", t.Pln)
+	}
+	c := &Colony{PlanetType: pt, RadiusKm: t.Diam / 2, CCLevel: t.CmdCtrLv, Name: t.Cmt}
+	if c.CCLevel < 0 || c.CCLevel > 5 {
+		c.CCLevel = 5
+	}
+	for _, tp := range t.P {
+		k, ok := PinKindOf(tp.T)
+		if !ok {
+			return nil, fmt.Errorf("the template holds an unknown structure (%d)", tp.T)
+		}
+		p := Pin{Kind: k, Lat: tp.La, Lon: tp.Lo}
+		if tp.S != nil {
+			p.Product = CommodityByTypeID[*tp.S]
+		}
+		if k == PinExtractor {
+			p.Heads = tp.H
+		}
+		c.Pins = append(c.Pins, p)
+	}
+	n := len(c.Pins)
+	for _, tl := range t.L {
+		if tl.S >= 1 && tl.S <= n && tl.D >= 1 && tl.D <= n {
+			c.Links = append(c.Links, Link{A: tl.S - 1, B: tl.D - 1, Level: tl.Lv})
+		}
+	}
+	for _, tr := range t.R {
+		r := Route{Item: CommodityByTypeID[tr.T], Qty: tr.Q}
+		for _, i := range tr.P {
+			if i >= 1 && i <= n {
+				r.Path = append(r.Path, i-1)
+			}
+		}
+		if len(r.Path) >= 2 && r.Item != "" {
+			c.Routes = append(c.Routes, r)
+		}
+	}
+	return c, nil
 }

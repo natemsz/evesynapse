@@ -50,9 +50,6 @@ const (
 	QWreck     = "wreck"
 )
 
-// Qualities lists the quality words worst to best.
-var Qualities = []string{QMiss, QGraze, QGlance, QHit, QPenetrate, QSmash, QWreck}
-
 var qualityWords = map[string]string{
 	"misses":           QMiss,
 	"grazes":           QGraze,

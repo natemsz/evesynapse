@@ -108,7 +108,6 @@ type marketBasketView struct {
 	Outside       []marketBasketMover
 	// OutsideMeasure names what Outside's change shows for the period.
 	OutsideMeasure string
-	EditText       string
 }
 
 func (app *Application) handleMarketBaskets(w http.ResponseWriter, r *http.Request) {
@@ -271,12 +270,9 @@ func (app *Application) buildBasketView(ctx context.Context, b db.MarketBasket, 
 
 	// Items, worth first, and the movers in: their stored figures.
 	qty := make(map[int64]int64, len(items))
-	var editLines []string
 	for _, it := range items {
 		qty[it.TypeID] = it.Quantity
-		editLines = append(editLines, fmt.Sprintf("%s %d", app.typeNameOrID(ctx, it.TypeID), it.Quantity))
 	}
-	view.EditText = strings.Join(editLines, "\n")
 	stats, err := app.queries.ListMarketBasketItemStats(ctx, b.ID)
 	if err != nil {
 		logging.Errorf("baskets: item figures of %d: %v", b.ID, err)

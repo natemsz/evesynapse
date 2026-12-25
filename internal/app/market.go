@@ -252,10 +252,7 @@ type marketItem struct {
 	EstimatedSellFig template.HTML
 	ValueRaw         float64 // Mark behind EstimatedSell, for the live tile's flash direction
 	HubScope         string  // where the executable prices and best orders count: "Jita"
-	MarkPrice        string  // flow-neutral fair mark
 	FlowBadge        string  // "Buy-dump heavy" or "Ask-lift heavy" when strongly skewed
-	PriceConfidence  string  // high | medium | low | fallback
-	PriceSourceLabel string  // plain-English provenance label
 	RegionID         int64
 	RegionName       string
 	// Coverage says how many member regions a combined region's
@@ -503,7 +500,6 @@ type marketBrowseGroup struct {
 	ID       int64
 	Name     string
 	Icon     template.HTML
-	IconKey  string
 	HasTypes bool
 }
 
@@ -649,7 +645,6 @@ func marketBrowseGroupRow(row db.SdeMarketGroup) marketBrowseGroup {
 		ID:       row.MarketGroupID,
 		Name:     row.Name,
 		Icon:     marketGroupIconSVG(row.Name, row.MarketGroupID),
-		IconKey:  marketGroupIconKey(row.Name, row.MarketGroupID),
 		HasTypes: row.HasTypes > 0,
 	}
 }
@@ -1161,26 +1156,10 @@ func (app *Application) attachEstimatedValue(ctx context.Context, item *marketIt
 		name, _ := app.marketRegionName(ctx, int64(ip.RegionID))
 		item.HubScope = marketHubScopeName(int64(ip.RegionID), name)
 	}
-	if ip.Mark > 0 {
-		item.MarkPrice = esi.FormatISK(ip.Mark)
-	}
 	if ip.FlowAlpha > 0 && ip.FlowAlpha < 0.25 {
 		item.FlowBadge = "Buy-dump heavy"
 	} else if ip.FlowAlpha > 0.75 {
 		item.FlowBadge = "Ask-lift heavy"
-	}
-	item.PriceConfidence = ip.Confidence
-	switch ip.Source {
-	case "region_microstructure":
-		item.PriceSourceLabel = "Regional order book and history"
-	case "hub_microstructure":
-		item.PriceSourceLabel = "The Forge reference"
-	case "contract_history":
-		item.PriceSourceLabel = "Contract history"
-	case "outside_fallback":
-		item.PriceSourceLabel = "Outside aggregate fallback"
-	case "build_cost":
-		item.PriceSourceLabel = "Material build cost"
 	}
 }
 
@@ -1314,7 +1293,6 @@ type itemBookFigures struct {
 	sellOrders, buyOrders int
 	bestSell              float64 // the lowest positive sell
 	sell, buy             bookStats
-	hasSell, hasBuy       bool
 }
 
 // orderFigures reads the figures off a whole book read as rows (sells
@@ -1334,8 +1312,8 @@ func orderFigures(sells, buys []esi.MarketOrder, station int64, sellAnchor, buyA
 	for _, o := range buys {
 		fig.note(seen, station, o.Price, o.LocationID, o.VolumeRemain, true)
 	}
-	fig.sell, fig.hasSell = sortedBookStats(sells, false, sellAnchor)
-	fig.buy, fig.hasBuy = sortedBookStats(buys, true, buyAnchor)
+	fig.sell, _ = sortedBookStats(sells, false, sellAnchor)
+	fig.buy, _ = sortedBookStats(buys, true, buyAnchor)
 	return fig
 }
 

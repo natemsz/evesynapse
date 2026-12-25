@@ -251,12 +251,6 @@ func (s *sharedCycleBudget) otherUnused(role budgetRole) bool {
 	}
 }
 
-func (app *Application) resetCycleBudget() {
-	app.cycleBudgetMu.Lock()
-	app.cycleBudget = nil
-	app.cycleBudgetMu.Unlock()
-}
-
 func (app *Application) cycleFetchBudget(role budgetRole, now time.Time) *fetchBudget {
 	total := app.fetchesPerCycle()
 	app.cycleBudgetMu.Lock()

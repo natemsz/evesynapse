@@ -182,13 +182,6 @@ const (
 	footCap  = 16.0
 )
 
-// Render draws a card onto a fresh canvas.
-func Render(c Card) *image.RGBA {
-	img := image.NewRGBA(image.Rect(0, 0, W, H))
-	renderInto(img, c)
-	return img
-}
-
 // bases holds each theme's card base, painted once: the ground and
 // glow (field), the mark, the wordmark and the accent rule, which no
 // card's own figures touch. A draw copies its theme's base instead of

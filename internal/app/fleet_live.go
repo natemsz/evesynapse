@@ -712,7 +712,6 @@ type fleetLiveView struct {
 	Classes   []fleetChip
 	Ships     []fleetChip
 	List      []fleetListGroup
-	ListShown int
 	ListQuery string
 	// Summary is the Overview's line per ship class for a flat fleet.
 	Summary  []fleetListGroup

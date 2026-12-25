@@ -108,7 +108,7 @@ type tvCorpusContract struct {
 
 // The evidence tiers behind an estimated sell, weakest last
 // in this listing but strongest first where they are spent
-// (estimatedSellTiered): a recorded sale outranks a watched
+// (rankEvidenceTiers): a recorded sale outranks a watched
 // listing that vanished before expiry (likely sold -- an
 // issuer can also delete a listing, so it is never certain),
 // and both outrank a live listing, which is only an ask.
@@ -124,7 +124,7 @@ const (
 	// tvEvidenceOnlyMinListings: a contract-only item has no build cost
 	// to band its samples against, so its live asks alone price it
 	// only on at least this many listings. Sales tiers keep the usual
-	// two (estimatedSellTiered).
+	// two (rankEvidenceTiers).
 	tvEvidenceOnlyMinListings = 5
 
 	// Blueprint vanished observations stay for 90 days (non-blueprint
@@ -137,7 +137,6 @@ const (
 	// keeping stale rows up to 30 days with their original stamp.
 	tvBPPriceStampKind  = "true_value_blueprint_prices"
 	tvBPPriceRefreshAge = time.Hour
-	tvBPAskWindow       = 7 * 24 * time.Hour
 	tvBPAskKeepFor      = 30 * 24 * time.Hour
 	tvBPMinConfirmed    = 2
 	tvBPMinLikely       = 5
@@ -1158,17 +1157,6 @@ func newestSampleAt(samples []tvContractSample, source string) time.Time {
 		}
 	}
 	return newest
-}
-
-// estimatedSellTiered spends samples by evidence tier: the
-// strongest tier holding at least two samples sets the
-// estimate -- its median, its name, and its count. A tier
-// with a single sample cannot speak, however strong: one
-// observation is an anecdote at every tier. When no tier
-// speaks, ok is false and the count is every sample (the
-// informational count the stored row carries).
-func estimatedSellTiered(samples []tvContractSample) (est float64, source string, count int, ok bool) {
-	return rankEvidenceTiers(samples, tvRuleBuilt, time.Now())
 }
 
 // tvEvidenceRule is how one class of contract evidence becomes a price.

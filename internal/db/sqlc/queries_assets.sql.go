@@ -178,23 +178,6 @@ func (q *Queries) DeleteBlueprintBuildableExcept(ctx context.Context, arg Delete
 	return err
 }
 
-const deleteBlueprintBuildableOlder = `-- name: DeleteBlueprintBuildableOlder :exec
-DELETE FROM blueprint_buildable
-WHERE user_id = $1 AND computed_at < $2
-`
-
-type DeleteBlueprintBuildableOlderParams struct {
-	UserID int64     `json:"user_id"`
-	FoldAt time.Time `json:"fold_at"`
-}
-
-// Drops the account's verdicts the latest fold did not write: the
-// blueprints its characters no longer own.
-func (q *Queries) DeleteBlueprintBuildableOlder(ctx context.Context, arg DeleteBlueprintBuildableOlderParams) error {
-	_, err := q.db.Exec(ctx, deleteBlueprintBuildableOlder, arg.UserID, arg.FoldAt)
-	return err
-}
-
 const findAssetItemValueRank = `-- name: FindAssetItemValueRank :one
 WITH ranked AS (
     SELECT item_id,
@@ -1274,65 +1257,6 @@ func (q *Queries) UpsertAssetLocationValue(ctx context.Context, arg UpsertAssetL
 		arg.TotalItems,
 		arg.Ships,
 		arg.Volume,
-		arg.ComputedAt,
-	)
-	return err
-}
-
-const upsertBlueprintBuildable = `-- name: UpsertBlueprintBuildable :exec
-INSERT INTO blueprint_buildable (
-    user_id, character_id, item_id, blueprint_type, total_materials,
-    has_skills, has_materials, missing_skills, short_materials,
-    any_skills, any_materials, any_missing_skills, any_short_materials,
-    computed_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-ON CONFLICT (character_id, item_id) DO UPDATE SET
-    user_id             = excluded.user_id,
-    blueprint_type      = excluded.blueprint_type,
-    total_materials     = excluded.total_materials,
-    has_skills          = excluded.has_skills,
-    has_materials       = excluded.has_materials,
-    missing_skills      = excluded.missing_skills,
-    short_materials     = excluded.short_materials,
-    any_skills          = excluded.any_skills,
-    any_materials       = excluded.any_materials,
-    any_missing_skills  = excluded.any_missing_skills,
-    any_short_materials = excluded.any_short_materials,
-    computed_at         = excluded.computed_at
-`
-
-type UpsertBlueprintBuildableParams struct {
-	UserID            int64     `json:"user_id"`
-	CharacterID       int64     `json:"character_id"`
-	ItemID            int64     `json:"item_id"`
-	BlueprintType     int64     `json:"blueprint_type"`
-	TotalMaterials    int64     `json:"total_materials"`
-	HasSkills         bool      `json:"has_skills"`
-	HasMaterials      bool      `json:"has_materials"`
-	MissingSkills     string    `json:"missing_skills"`
-	ShortMaterials    int64     `json:"short_materials"`
-	AnySkills         bool      `json:"any_skills"`
-	AnyMaterials      bool      `json:"any_materials"`
-	AnyMissingSkills  string    `json:"any_missing_skills"`
-	AnyShortMaterials int64     `json:"any_short_materials"`
-	ComputedAt        time.Time `json:"computed_at"`
-}
-
-func (q *Queries) UpsertBlueprintBuildable(ctx context.Context, arg UpsertBlueprintBuildableParams) error {
-	_, err := q.db.Exec(ctx, upsertBlueprintBuildable,
-		arg.UserID,
-		arg.CharacterID,
-		arg.ItemID,
-		arg.BlueprintType,
-		arg.TotalMaterials,
-		arg.HasSkills,
-		arg.HasMaterials,
-		arg.MissingSkills,
-		arg.ShortMaterials,
-		arg.AnySkills,
-		arg.AnyMaterials,
-		arg.AnyMissingSkills,
-		arg.AnyShortMaterials,
 		arg.ComputedAt,
 	)
 	return err

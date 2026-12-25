@@ -848,7 +848,7 @@ func (app *Application) SRPLossValue(ctx context.Context, killmailID int64, payl
 		}
 	}
 	for id, ip := range prices {
-		// SRP pays the estimated value (Nate 2026-12-02).
+		// SRP pays the estimated value.
 		u := ip.Mark
 		if u <= 0 {
 			continue
@@ -876,7 +876,6 @@ func (app *Application) SRPLossValue(ctx context.Context, killmailID int64, payl
 		LossValue:   total,
 		Source:      source,
 		Confidence:  worstConf,
-		Clamped:     clampedCount > 0,
 		ClampedNote: note,
 	}
 }

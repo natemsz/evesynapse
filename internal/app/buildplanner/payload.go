@@ -12,7 +12,6 @@ import (
 	"maps"
 	"math"
 	"net/url"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -78,8 +77,12 @@ type planNodeDTO struct {
 	Spare int64 `json:"spare,omitempty"`
 	Short int64 `json:"short"`
 	// Bought: this scenario buys the part although it can be built.
-	Bought    bool   `json:"bought,omitempty"`
-	Runs      int64  `json:"runs"`
+	Bought bool  `json:"bought,omitempty"`
+	Runs   int64 `json:"runs"`
+	// Jobs is how many jobs the runs are split over, when they are;
+	// Copies how many of the blueprint are owned.
+	Jobs      int64  `json:"jobs,omitempty"`
+	Copies    int64  `json:"copies,omitempty"`
 	Produced  int64  `json:"produced"`
 	Surplus   int64  `json:"surplus"`
 	ME        int    `json:"me"`
@@ -154,6 +157,9 @@ func planNodeToDTO(n *buildplan.Node, nameOf func(int64) string, originOf func(i
 		d.Origin, d.OriginTier = originOf(n.TypeID, d.Name)
 	}
 	d.Reaction = n.Blueprint != nil && n.Blueprint.Reaction
+	if n.Jobs > 1 {
+		d.Jobs, d.Copies = n.Jobs, n.Copies
+	}
 	for _, c := range n.Children {
 		d.Kids = append(d.Kids, planNodeToDTO(c, nameOf, originOf))
 	}
@@ -172,10 +178,10 @@ const (
 )
 
 // buys is the preset as the engine asks for it (buildplan.Input.Buy),
-// the reader's own picks (place in the tree -> buy) first.
-func (p planPreset) buys(overrides map[string]bool) func(*buildplan.Node, string) bool {
-	return func(n *buildplan.Node, place string) bool {
-		if buy, ok := overrides[place]; ok {
+// the reader's own picks (Node.Place -> buy) first.
+func (p planPreset) buys(overrides map[string]bool) func(*buildplan.Node) bool {
+	return func(n *buildplan.Node) bool {
+		if buy, ok := overrides[n.Place]; ok {
 			return buy
 		}
 		switch p {
@@ -199,11 +205,17 @@ type planTrees struct {
 
 var errPlanTooLarge = errors.New("plan is too large to lay out")
 
-func expandPlan(src buildplan.Source, productID int64, in buildplan.Input, q url.Values) (planTrees, error) {
+func expandPlan(src buildplan.Source, productID int64, in buildplan.Input, crew planCrew, q url.Values) (planTrees, error) {
 	var failed error
 	expand := func(p planPreset, overrides map[string]bool) *buildplan.Result {
-		in.Buy = p.buys(overrides)
+		in.Buy, in.Jobs = p.buys(overrides), nil
 		res, err := buildplan.Build(src, productID, in)
+		if err == nil && !res.TooLarge && crew.Split {
+			// Every job rounds its materials up on its own, so the plan is
+			// built again with the split in it.
+			in.Jobs = planSplit(res.Root, crew)
+			res, err = buildplan.Build(src, productID, in)
+		}
 		if err == nil && res.TooLarge {
 			err = errPlanTooLarge
 		}
@@ -235,20 +247,6 @@ type planShopLine struct {
 	Known   bool   `json:"known"`
 	OnSale  string `json:"onSale,omitempty"`
 	missing int64
-}
-
-// planJobSpan is one scheduled build job for the Gantt view:
-// server-computed start/end/slot/critical, rendered as-is.
-type planJobSpan struct {
-	TypeID   int64  `json:"id"`
-	Name     string `json:"name"`
-	Start    int64  `json:"start"`
-	End      int64  `json:"end"`
-	Slot     int    `json:"slot"`
-	Critical bool   `json:"critical"`
-	// Reaction: the job runs on a reaction slot (Slot counts on from
-	// the manufacturing slots).
-	Reaction bool `json:"reaction,omitempty"`
 }
 
 // planPresetTotals is the canonical economics of one preset.
@@ -304,7 +302,6 @@ type planPresetTotals struct {
 type planRollup struct {
 	tot  planPresetTotals
 	shop map[int64]*planShopLine
-	jobs []*buildplan.Node // the parts built, each after the parts it needs
 }
 
 func (r *planRollup) buy(n *buildplan.Node) {
@@ -342,115 +339,6 @@ func (r *planRollup) add(n *buildplan.Node) {
 	for _, c := range n.Children {
 		r.add(c)
 	}
-	r.jobs = append(r.jobs, n)
-}
-
-// planSlotCount is the job slots a plan schedules on: manufacturing
-// (and science) slots, and reaction slots.
-type planSlotCount struct {
-	Mfg int
-	Rx  int
-}
-
-// planSchedule lays a scenario's jobs out over the slots: each starts as
-// soon as the parts it needs are made and a slot of its kind is free,
-// and when several could, the one with the longest chain still ahead of
-// it goes first. jobs lists every job after the ones it needs, the
-// product last. It returns the spans and when the last one ends.
-func planSchedule(jobs []*buildplan.Node, slots planSlotCount, nameOf func(int64) string) ([]planJobSpan, int64) {
-	if len(jobs) == 0 {
-		return nil, 0
-	}
-	at := make(map[*buildplan.Node]int, len(jobs))
-	feeds := make([][]int, len(jobs)) // the jobs that need this one
-	waits := make([]int, len(jobs))   // how many jobs it still needs
-	for i, job := range jobs {
-		at[job] = i
-		for _, c := range job.Children {
-			// A part comes from its own job, another place's, or both.
-			for _, from := range []*buildplan.Node{c, c.SpareFrom} {
-				if d, ok := at[from]; ok {
-					feeds[d] = append(feeds[d], i)
-					waits[i]++
-				}
-			}
-		}
-	}
-	// The longest chain of jobs up to each one, whose links from the
-	// product back are the critical path, and the longest from each on.
-	behind, ahead, prev := make([]int64, len(jobs)), make([]int64, len(jobs)), make([]int, len(jobs))
-	for i := range prev {
-		prev[i] = -1
-	}
-	for i, job := range jobs {
-		end := behind[i] + job.TimeSeconds
-		for _, f := range feeds[i] {
-			if prev[f] < 0 || end > behind[f] {
-				behind[f], prev[f] = end, i
-			}
-		}
-	}
-	for i, job := range slices.Backward(jobs) {
-		for _, f := range feeds[i] {
-			ahead[i] = max(ahead[i], ahead[f])
-		}
-		ahead[i] += job.TimeSeconds
-	}
-
-	// Reaction jobs take reaction slots, every other job a
-	// manufacturing slot. Reaction slots number on from those.
-	mfg := max(1, slots.Mfg)
-	free := make([]int64, mfg+max(1, slots.Rx)) // when each slot is free
-	slotFor := func(job *buildplan.Node) int {
-		best, end := 0, mfg
-		if job.Blueprint.Reaction {
-			best, end = mfg, len(free)
-		}
-		for s := best + 1; s < end; s++ {
-			if free[s] < free[best] {
-				best = s
-			}
-		}
-		return best
-	}
-	spans := make([]planJobSpan, len(jobs))
-	ready := make([]int64, len(jobs)) // when the parts it needs are made
-	done := make([]bool, len(jobs))
-	var makespan int64
-	for range jobs {
-		next, slot, start := -1, 0, int64(0)
-		for i, job := range jobs {
-			if done[i] || waits[i] > 0 {
-				continue
-			}
-			s := slotFor(job)
-			from := max(free[s], ready[i])
-			if next < 0 || from < start || (from == start && ahead[i] > ahead[next]) {
-				next, slot, start = i, s, from
-			}
-		}
-		job := jobs[next]
-		end := start + job.TimeSeconds
-		done[next], free[slot], makespan = true, end, max(makespan, end)
-		spans[next] = planJobSpan{
-			TypeID: job.TypeID, Name: nameOf(job.TypeID),
-			Start: start, End: end, Slot: slot, Reaction: job.Blueprint.Reaction,
-		}
-		for _, f := range feeds[next] {
-			waits[f]--
-			ready[f] = max(ready[f], end)
-		}
-	}
-	for i := len(jobs) - 1; i >= 0; i = prev[i] {
-		spans[i].Critical = true
-	}
-	sort.Slice(spans, func(i, j int) bool {
-		if spans[i].Start != spans[j].Start {
-			return spans[i].Start < spans[j].Start
-		}
-		return spans[i].Slot < spans[j].Slot
-	})
-	return spans, makespan
 }
 
 // planPayload is the whole client blob: the tree with every
@@ -467,30 +355,20 @@ type planPayload struct {
 	IndexPct   float64 `json:"indexPct"`
 	IndexKnown bool    `json:"indexKnown"`
 	PricesNote string  `json:"pricesNote"`
-	Slots      int     `json:"slots"`
-	SlotsNote  string  `json:"slotsNote"`
-	// RxSlots and RxSlotsNote: the reaction slots reaction jobs
-	// queue on, beside the manufacturing Slots.
+	// Slots and RxSlots are the manufacturing and reaction slots the
+	// jobs go to; Split is set when long ones are split over them.
+	Slots        int    `json:"slots"`
 	RxSlots      int    `json:"rxSlots"`
-	RxSlotsNote  string `json:"rxSlotsNote"`
+	Split        bool   `json:"split,omitempty"`
 	RxEnabled    bool   `json:"rxEnabled,omitempty"`
 	RxFacility   string `json:"rxFac,omitempty"`
 	RxSlotsFree  int    `json:"rxSlotsFree,omitempty"`
 	RxSlotsTotal int    `json:"rxSlotsTotal,omitempty"`
 	RxSlotsKnown bool   `json:"rxSlotsKnown,omitempty"`
-	// TimeFactor is what the owner's skills (or the reader) multiply
-	// a manufacturing job's time by.
-	TimeFactor float64 `json:"timeFactor"`
-	TimeNote   string  `json:"timeNote"`
-	// The figures the pilot's own skills give, which the settings go
-	// back to when the reader empties a box.
-	OwnSlots, OwnRxSlots int     `json:"-"`
-	OwnTimeFactor        float64 `json:"-"`
-	// Owner is the one character the jobs are timed and slotted
-	// as (planOwner); OwnerNote is set when the plan spans more
-	// characters than that.
-	Owner     string           `json:"owner"`
-	OwnerNote string           `json:"ownerNote"`
+	// Crew is who the jobs are timed and slotted as; OwnerNote is set
+	// when the plan spans several characters.
+	Crew      planCrew         `json:"-"`
+	OwnerNote string           `json:"-"`
 	Root      *planNodeDTO     `json:"root"`
 	Full      planPresetTotals `json:"full"`
 	Optimized planPresetTotals `json:"optimized"`
@@ -498,131 +376,6 @@ type planPayload struct {
 	// Custom is the reader's own mask (a preset plus per-node build or
 	// buy overrides, ?pmask=&ov=); absent without overrides.
 	Custom *planPresetTotals `json:"custom,omitempty"`
-}
-
-// planTimeSkills resolves the manufacturing time skills' type
-// IDs from static data by name (IDs are CCP's to change).
-func (app *planner) planTimeSkills(ctx context.Context) map[string]int64 {
-	out := map[string]int64{"Industry": 0, "Advanced Industry": 0}
-	rows, err := app.queries.ListSDETypesByNames(ctx, []string{"Industry", "Advanced Industry"})
-	if err != nil {
-		logging.Errorf("planner: time skill IDs: %v", err)
-		return out
-	}
-	for _, r := range rows {
-		if _, ok := out[r.Name]; ok {
-			out[r.Name] = r.TypeID
-		}
-	}
-	return out
-}
-
-// planOwner names the one character a plan's jobs are timed and
-// slotted as. Job slots are per character in game, and so are the
-// skills that shorten a job, so neither may be the best level
-// found across several characters. The planner assigns no step to
-// anyone in particular, so every step is the owner's.
-//
-// A single judged character owns its plan. A wider scope (a tag,
-// everyone together) pools stock and blueprints, and is owned by
-// the acting character when it is in the scope, else by the
-// scope's first character. The All V pick's owner is allVPilot.
-func planOwner(chars []db.Character, actingID int64) *db.Character {
-	for i := range chars {
-		if chars[i].CharacterID == actingID {
-			return &chars[i]
-		}
-	}
-	if len(chars) > 0 {
-		return &chars[0]
-	}
-	return nil
-}
-
-// planOwnerNote says so when a plan spans characters: whose skills
-// time and slot the jobs, and that the stock and blueprints are
-// pooled. A one-character plan needs no such line.
-func planOwnerNote(owner *db.Character, chars []db.Character) string {
-	if owner == nil || len(chars) < 2 {
-		return ""
-	}
-	return "Jobs timed and slotted as " + owner.Name + "; stock and blueprints pooled from " + strconv.Itoa(len(chars)) + " characters"
-}
-
-// planTimeFactor is the job-time multiplier from the owner's
-// trained Industry (4%/level) and Advanced Industry (3%/level),
-// multiplicative after TE. Both levels are one character's (see
-// planOwner). Unknown skills (or no owner) mean no reduction; a
-// manual ?timef= value wins when sane.
-func planTimeFactor(raw string, ids map[string]int64, data plannerScopeData, owner *db.Character) (float64, string) {
-	const andBlueprints = ", and the skills each blueprint asks for."
-	if f, ok := planNumber(raw, 0.05, 1); ok {
-		return f, "Job times use your own time factor" + andBlueprints
-	}
-	if owner == nil {
-		return 1, "No skills on file: full build times shown."
-	}
-	if !data.hasSkills(owner) {
-		return 1, "No skills on file for " + owner.Name + ": full build times shown."
-	}
-	factor := (1 - 0.04*float64(data.level(owner, ids["Industry"]))) *
-		(1 - 0.03*float64(data.level(owner, ids["Advanced Industry"])))
-	return factor, "Job times use " + owner.Name + "'s Industry and Advanced Industry" + andBlueprints
-}
-
-// attrSkillBuildTime is what one level of a construction, engineering or
-// science skill takes off a job whose blueprint asks for it, in percent
-// (-1 for most of them).
-const attrSkillBuildTime = 1982
-
-// planSkillTime is what the owner's skills multiply a blueprint's job
-// time by: factor (planTimeFactor), and each skill the blueprint asks
-// for that shortens its jobs.
-func (app *planner) planSkillTime(ctx context.Context, blueprints map[int64]*buildplan.Blueprint, factor float64, data plannerScopeData, owner *db.Character) func(*buildplan.Blueprint) float64 {
-	perLevel := make(map[int64]float64)
-	if owner != nil {
-		for _, bp := range blueprints {
-			for _, s := range bp.Skills {
-				perLevel[s.TypeID] = 0
-			}
-		}
-		rows, err := app.queries.ListSDETypeAttributesByIDs(ctx, slices.Collect(maps.Keys(perLevel)))
-		if err != nil {
-			logging.Errorf("planner: skill time bonuses: %v", err)
-		}
-		for _, row := range rows {
-			if row.AttributeID == attrSkillBuildTime {
-				perLevel[row.TypeID] = row.Value / 100
-			}
-		}
-	}
-	return func(bp *buildplan.Blueprint) float64 {
-		f := factor
-		for _, s := range bp.Skills {
-			if bonus := perLevel[s.TypeID]; bonus != 0 {
-				f *= 1 + bonus*float64(data.level(owner, s.TypeID))
-			}
-		}
-		return f
-	}
-}
-
-// planSlots counts the owner's manufacturing job slots: one plus
-// Mass Production plus Advanced Mass Production, both that one
-// character's (see planOwner); a manual ?slots= value wins when
-// sane.
-func planSlots(raw string, ids map[string]int64, data plannerScopeData, owner *db.Character) (int, string) {
-	if n, ok := planNumber(raw, 1, 20); ok {
-		return int(n), "Manual slot count."
-	}
-	if owner == nil {
-		return 1, "One slot: no Mass Production on file."
-	}
-	slots := 1 + data.level(owner, ids["Mass Production"]) + data.level(owner, ids["Advanced Mass Production"])
-	if slots <= 1 {
-		return 1, "One slot: no Mass Production on file for " + owner.Name + "."
-	}
-	return slots, owner.Name + "'s job slots (Mass Production)."
 }
 
 // planNumber reads one number box, held to its limits: the plan works
@@ -639,9 +392,9 @@ func planNumber(raw string, lo, hi float64) (float64, bool) {
 // planFinishPreset fills value/profit/shopping/schedule around a
 // rollup: product sell value, margin, verdict, buy lines, and the
 // slot-aware Gantt spans.
-func planFinishPreset(r *planRollup, root *buildplan.Node, prices map[int64]esi.MarketPrice, slots planSlotCount, nameOf func(int64) string) {
+func planFinishPreset(r *planRollup, root *buildplan.Node, prices map[int64]esi.MarketPrice, crew planCrew, nameOf func(int64) string) {
 	t := &r.tot
-	// Both lists marshal as [] when empty: the client dereferences them.
+	// An empty list marshals as []: the client dereferences it.
 	t.Shopping = make([]planShopLine, 0, len(r.shop))
 	for _, line := range r.shop {
 		line.Name, line.OnSale = nameOf(line.TypeID), onSaleLine(line.Qty, line.missing)
@@ -669,12 +422,9 @@ func planFinishPreset(r *planRollup, root *buildplan.Node, prices map[int64]esi.
 			t.MarginPct = float64(t.Profit) / float64(t.Value) * 100
 		}
 	}
-	t.Jobs, t.Elapsed = planSchedule(r.jobs, slots, nameOf)
+	t.Jobs, t.Elapsed = planSchedule(root, crew, nameOf)
 	if t.ProfKnown && t.Elapsed > 0 {
 		t.PerHour = int64(math.Round(float64(t.Profit) / (float64(t.Elapsed) / 3600)))
-	}
-	if t.Jobs == nil {
-		t.Jobs = []planJobSpan{}
 	}
 }
 
@@ -789,11 +539,11 @@ func planStockValue(stock map[int64]int64, prices map[int64]esi.MarketPrice) int
 
 // planTotalsFor adds one scenario's tree up into its canonical totals:
 // the one compute path every view reads.
-func planTotalsFor(root *buildplan.Node, prices map[int64]esi.MarketPrice, slots planSlotCount, stockValue int64, nameOf func(int64) string) planPresetTotals {
+func planTotalsFor(root *buildplan.Node, prices map[int64]esi.MarketPrice, crew planCrew, stockValue int64, nameOf func(int64) string) planPresetTotals {
 	r := &planRollup{shop: make(map[int64]*planShopLine)}
 	r.tot.FeesKnown = true
 	r.add(root)
-	planFinishPreset(r, root, prices, slots, nameOf)
+	planFinishPreset(r, root, prices, crew, nameOf)
 	if tot := r.tot.Materials + stockValue; tot > 0 {
 		r.tot.SplitKnown = true
 		share := float64(r.tot.Materials) / float64(tot)
@@ -859,21 +609,26 @@ func planPathOK(path string) bool {
 
 // buildPlanPayload computes the client blob around the expanded
 // scenarios: their trees, and their canonical totals with schedules.
-func buildPlanPayload(trees planTrees, productID int64, prices map[int64]esi.MarketPrice, slots planSlotCount, stock map[int64]int64, nameOf func(int64) string, originOf func(int64, string) (string, string)) *planPayload {
+func buildPlanPayload(trees planTrees, productID int64, prices map[int64]esi.MarketPrice, crew planCrew, stock map[int64]int64, nameOf func(int64) string, originOf func(int64, string) (string, string)) *planPayload {
 	stockValue := planStockValue(stock, prices)
 	totals := func(root *buildplan.Node) planPresetTotals {
-		return planTotalsFor(root, prices, slots, stockValue, nameOf)
+		return planTotalsFor(root, prices, crew, stockValue, nameOf)
 	}
 	withTree := func(root *buildplan.Node) planPresetTotals {
 		tot := totals(root)
 		tot.Root = planNodeToDTO(root, nameOf, originOf)
 		return tot
 	}
+	full := totals(trees.Full.Root) // first: it sets the job times the tree shows
 	p := &planPayload{
 		Product: productID, Name: nameOf(productID),
 		Produced:  trees.Full.Root.ProducedQty,
+		Slots:     crew.Slots(),
+		RxSlots:   crew.RxSlots(),
+		Split:     crew.Split,
+		Crew:      crew,
 		Root:      planNodeToDTO(trees.Full.Root, nameOf, originOf),
-		Full:      totals(trees.Full.Root),
+		Full:      full,
 		Optimized: withTree(trees.Optimized),
 		BuyComp:   withTree(trees.BuyComp),
 	}
@@ -1291,7 +1046,7 @@ type planPayloadArgs struct {
 	Stock      map[int64]int64
 	Scoped     plannerScopeData
 	Chars      []db.Character
-	Owner      *db.Character
+	Crew       planCrew
 	ProductID  int64
 	SystemID   int64
 	SystemName string
@@ -1299,8 +1054,6 @@ type planPayloadArgs struct {
 	IndexKnown bool
 	NameOf     func(int64) string
 	Groups     map[int64]string // type ID to group name
-	TimeFactor float64
-	TimeNote   string
 }
 
 // buildPlanPayloadView shapes the interactive blob around a
@@ -1310,30 +1063,17 @@ func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs)
 	q, stock, scoped, chars := a.Query, a.Stock, a.Scoped, a.Chars
 	productID, systemID, systemName := a.ProductID, a.SystemID, a.SystemName
 	index, indexKnown, nameOf := a.Index, a.IndexKnown, a.NameOf
-	owner := a.Owner
-	slots, slotsNote := planSlots(q.Get("slots"), app.deps.SlotSkillIDs(ctx), scoped, owner)
-	rxSlots, rxSlotsNote := planReactionSlots(q.Get("rslots"), scoped, owner)
-	counts := planSlotCount{Mfg: slots, Rx: rxSlots}
-	p := buildPlanPayload(a.Trees, productID, a.Pricing.Prices, counts, stock, nameOf, planOriginClassifier(a.Groups))
+	p := buildPlanPayload(a.Trees, productID, a.Pricing.Prices, a.Crew, stock, nameOf, planOriginClassifier(a.Groups))
 	p.Market, p.MarketName, p.PricesNote = a.Pricing.Market, a.Pricing.MarketName, a.Pricing.Note
 	p.SystemID, p.SystemName = systemID, systemName
 	p.IndexKnown = indexKnown
 	if indexKnown {
 		p.IndexPct = index * 100
 	}
-	p.Slots, p.SlotsNote = slots, slotsNote
-	p.RxSlots, p.RxSlotsNote = rxSlots, rxSlotsNote
 	p.RxEnabled = app.deps.ModuleEnabled("reactions")
 	p.RxFacility = strings.TrimSpace(q.Get("rfac"))
 	p.RxSlotsFree, p.RxSlotsTotal, p.RxSlotsKnown = app.planFreeReactionSlots(ctx, chars, scoped)
-	p.TimeFactor, p.TimeNote = a.TimeFactor, a.TimeNote
-	p.OwnSlots, _ = planSlots("", app.deps.SlotSkillIDs(ctx), scoped, owner)
-	p.OwnRxSlots, _ = planReactionSlots("", scoped, owner)
-	p.OwnTimeFactor, _ = planTimeFactor("", app.planTimeSkills(ctx), scoped, owner)
-	if owner != nil {
-		p.Owner = owner.Name
-	}
-	p.OwnerNote = planOwnerNote(owner, chars)
+	p.OwnerNote = a.Crew.note(chars)
 	raw, err := json.Marshal(p)
 	if err != nil {
 		logging.Errorf("planner: payload for product %d: %v", productID, err)

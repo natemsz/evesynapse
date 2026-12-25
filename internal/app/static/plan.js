@@ -219,7 +219,7 @@ function renderHeader(t) {
     verdict.hidden = !t.verdict;
   }
   setText("plan-elapsed", dur(t.elapsed));
-  setText("plan-elapsed-sub", "critical path · " + P.slots + " slots");
+  setText("plan-elapsed-sub", "critical path · " + countOf(P.slots, "slot"));
 }
 
 function drawPlanWires(cols) {
@@ -292,7 +292,16 @@ function coveredBy(n) {
   return n.have ? "covered by stock and another job's leftovers" : "left over from another job in this plan";
 }
 
-function runsOf(n) { return intF(n.runs) + (n.runs === 1 ? " run" : " runs"); }
+function countOf(n, word) { return intF(n) + " " + word + (n === 1 ? "" : "s"); }
+
+// A part's runs and, when they are split, over how many jobs.
+function runsOf(n) { return countOf(n.runs, "run") + (n.jobs ? " in " + countOf(n.jobs, "job") : ""); }
+
+// What a split part takes: a blueprint for every one of its jobs.
+function splitOf(n) {
+  return n.jobs + " jobs of " + (n.runs % n.jobs ? "up to " : "") + countOf(Math.ceil(n.runs / n.jobs), "run") +
+    ", each on its own " + (n.reaction ? "formula" : "blueprint") + (n.copies ? " (you own " + intF(n.copies) + ")" : "");
+}
 
 // Where a blueprint's ME and TE come from, by the engine's word for it.
 var researchFrom = { owned: "owned blueprint", override: "set by you", assumed: "not owned" };
@@ -659,6 +668,7 @@ function renderInspector(t) {
     rows.push(["Materials" + ifBuilt, cost.materials]);
     rows.push(["Job fees" + ifBuilt, cost.fees]);
     rows.push(["Duration", dur(n.timeSec)]);
+    if (n.jobs) rows.push(["Split", splitOf(n)]);
     if (n.reaction) rows.push(["Formula", "Reaction: runs in the plan's refinery, no ME or TE"]);
     else rows.push(["Blueprint", research(n)]);
     // A reaction formula cannot be researched: no opportunity row.
@@ -703,21 +713,37 @@ function renderGantt(t) {
   var head = '<div class="plan-weeks">';
   for (var w = 1; w <= Math.min(weeks, 26); w++) head += "<span>Week " + w + "</span>";
   head += "</div>";
-  var rows = t.jobs.map(function (j) {
+  // The jobs of a split part that run side by side share a row.
+  var rows = [], beside = {}, busy = {}, rxBusy = {};
+  t.jobs.forEach(function (j) {
+    // Reaction jobs queue on their own slots: count each pool apart.
+    (j.reaction ? rxBusy : busy)[j.slot] = true;
+    var key = j.of && [j.id, j.start, j.end, j.pilot].join();
+    if (key && beside[key]) { beside[key].jobs++; return; }
+    var row = { job: j, jobs: 1 };
+    if (key) beside[key] = row;
+    rows.push(row);
+  });
+  var html = rows.map(function (row) {
+    var j = row.job;
     var left = Math.round(j.start / span * 1000) / 10;
     var width = Math.max(Math.round((j.end - j.start) / span * 1000) / 10, j.end > j.start ? 0.5 : 0);
-    return '<div class="plan-grow"><span class="plan-gname">' + esc(j.name) + "</span>" +
+    // Who installs what, in a plan that splits its jobs.
+    var who = [];
+    if (j.of) who.push(countOf(row.jobs, "job") + " of " + countOf(j.runs, "run"));
+    if (j.pilot) who.push(j.pilot);
+    var title = [j.name].concat(who, dur(j.end - j.start));
+    if (j.reaction) title.push("reaction slot");
+    if (j.critical) title.push("critical path");
+    return '<div class="plan-grow"><span class="plan-gname">' + esc(j.name) +
+      (who.length ? "<small>" + esc(who.join(" · ")) + "</small>" : "") + "</span>" +
       '<div class="plan-gtrack"><div class="plan-gbar' + (j.critical ? " plan-crit" : "") +
-      " " + geo("l", left) + " " + geo("w", width) +
-      '" title="' + esc(j.name + " · " + dur(j.end - j.start) + (j.reaction ? " · reaction slot" : "") + (j.critical ? " · critical path" : "")) + '">' +
+      " " + geo("l", left) + " " + geo("w", width) + '" title="' + esc(title.join(" · ")) + '">' +
       "<small>" + esc(j.name) + "</small></div></div></div>";
   }).join("");
-  // Reaction jobs queue on their own slots: count each pool apart.
-  var busy = {}, rxBusy = {};
-  t.jobs.forEach(function (j) { (j.reaction ? rxBusy : busy)[j.slot] = true; });
   var rxLine = Object.keys(rxBusy).length ?
-    " · Busy reaction slots " + Object.keys(rxBusy).length + " / " + (P.rxSlots || 1) : "";
-  host.innerHTML = head + rows +
+    " · Busy reaction slots " + Object.keys(rxBusy).length + " / " + P.rxSlots : "";
+  host.innerHTML = head + html +
     "<p><small>Earliest completion " + esc(dur(t.elapsed)) +
     " · Busy manufacturing slots " + Object.keys(busy).length + " / " + P.slots + rxLine + "</small></p>";
 }
@@ -945,6 +971,11 @@ function wireME() {
 function wirePlanSettings() {
   var modal = $("plan-settings-modal");
   wireModal($("plan-settings-toggle"), modal, $("plan-settings-close"));
+  // The Timeline tab's button is the "Long jobs" setting.
+  var split = $("plan-split");
+  if (split) split.addEventListener("click", function () {
+    modal.querySelector('select[name="split"]').value = split.value;
+  });
   // A saved structure sets the build system, rigs and tax, so the
   // server renders those fields locked; picking another structure
   // unlocks them at once rather than after a recalculation.

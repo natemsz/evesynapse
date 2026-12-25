@@ -250,16 +250,16 @@ func (f Facility) MaterialFactor() float64 {
 	return 1 - f.MERig.MaterialBonus()*f.Band.RigMultiplier()
 }
 
-// TimeFactor is hull x (1 - 4% per Reactions level) x (1 - rigTE x
-// band multiplier).
+// SkillTimeFactor is what the Reactions skill multiplies a job's time by:
+// 4% off per level.
+func SkillTimeFactor(reactionsLevel int) float64 {
+	return 1 - 0.04*float64(min(max(reactionsLevel, 0), 5))
+}
+
+// TimeFactor is hull x the Reactions skill x (1 - rigTE x band
+// multiplier).
 func (f Facility) TimeFactor(reactionsLevel int) float64 {
-	if reactionsLevel < 0 {
-		reactionsLevel = 0
-	}
-	if reactionsLevel > 5 {
-		reactionsLevel = 5
-	}
-	return f.HullTimeFactor() * (1 - 0.04*float64(reactionsLevel)) * (1 - f.TERig.TimeBonus()*f.Band.RigMultiplier())
+	return f.HullTimeFactor() * SkillTimeFactor(reactionsLevel) * (1 - f.TERig.TimeBonus()*f.Band.RigMultiplier())
 }
 
 // FeeRate is the job cost rate on EIV: SCI + facility tax + SCC.

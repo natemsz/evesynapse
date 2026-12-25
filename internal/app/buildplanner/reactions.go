@@ -65,23 +65,6 @@ func (app *planner) planReactions(ctx context.Context, q url.Values, characterID
 	}
 }
 
-// planReactionSlots is how many reaction jobs run at once: the rslots
-// setting, else the acting pilot's 1 + Mass Reactions + Advanced Mass
-// Reactions, else one.
-func planReactionSlots(raw string, data plannerScopeData, owner *db.Character) (int, string) {
-	if n, ok := planNumber(raw, 1, reactionplan.MaxSlotsPerCharacter); ok {
-		return int(n), "Manual reaction slot count."
-	}
-	if owner == nil {
-		return 1, "One reaction slot: no Mass Reactions on file."
-	}
-	if !data.hasSkills(owner) {
-		return 1, "One reaction slot: no skills on file for " + owner.Name + "."
-	}
-	n := reactionplan.Slots(data.level(owner, reactionplan.MassReactionsSkill), data.level(owner, reactionplan.AdvancedMassReactionSkill))
-	return n, owner.Name + "'s reaction slots (Mass Reactions)."
-}
-
 // planFreeReactionSlots counts how many reaction slots are currently
 // free across the scoped characters, so REACT node links can show
 // free vs full slot availability.
@@ -214,7 +197,7 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 					c.Chip = "REACT"
 				}
 				c.Cost = iskCompactCents(e.cost)
-				c.Meta = countOf(n.Runs, "run") + " · " + planShortDur(n.TimeSec)
+				c.Meta = runsLine(n.Runs, n.Jobs) + " · " + planShortDur(n.TimeSec)
 			default:
 				c.Chip, c.Tone, c.BarTone = "BUY", "buy", "buy"
 				if n.Known {

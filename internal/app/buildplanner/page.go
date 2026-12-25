@@ -196,6 +196,16 @@ func countOf(n int64, word string) string {
 	return esi.FormatInt(n) + " " + word + humanize.PluralSuffix(int(n))
 }
 
+// runsLine writes a part's runs and, when they are split, over how many
+// jobs: "18 runs in 5 jobs" (plan.js has the same words).
+func runsLine(runs, jobs int64) string {
+	line := countOf(runs, "run")
+	if jobs > 1 {
+		line += " in " + countOf(jobs, "job")
+	}
+	return line
+}
+
 // planBlueprint is one blueprint's row in the ME/TE settings: the
 // figures the plan uses, and the ones it starts from.
 type planBlueprint struct {
@@ -539,12 +549,9 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	if scope.Kind == judgeAllV {
 		owner = &allVPilot
 	}
-	rxLevel, rxKnown := 5, false
-	if owner != nil && scoped.hasSkills(owner) {
-		rxLevel, rxKnown = scoped.level(owner, reactionplan.ReactionsSkill), true
-	}
+	rxLevel, rxKnown := scoped.reactionsLevel(owner)
 	rxView, rxFac := app.planReactions(ctx, q, allCharIDs, rxLevel, rxKnown)
-	timeFactor, timeNote := planTimeFactor(q.Get("timef"), app.planTimeSkills(ctx), scoped, owner)
+	crew := app.planCrewFor(ctx, q, src.memo, scoped, owner, inputChars)
 
 	in := buildplan.Input{
 		Runs:               runs,
@@ -564,9 +571,9 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 		FacilityTax:        facTax,
 		AlphaClone:         alphaClone,
 		Reaction:           rxFac,
-		SkillTime:          app.planSkillTime(ctx, src.memo, timeFactor, scoped, owner),
+		SkillTime:          crew.Pilots[0].Time,
 	}
-	trees, err := expandPlan(src, productID, in, q)
+	trees, err := expandPlan(src, productID, in, crew, q)
 	switch {
 	case errors.Is(err, buildplan.ErrNotManufacturable):
 		return nil, "That item has no manufacturing blueprint in the local data, so it can't be planned."
@@ -636,10 +643,9 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	groups := app.planTypeGroups(ctx, slices.Collect(maps.Keys(names)))
 	payload, meta := app.buildPlanPayloadView(ctx, planPayloadArgs{
 		Query: q, Trees: trees, Pricing: market,
-		Stock: stock, Scoped: scoped, Chars: inputChars, Owner: owner, ProductID: productID,
+		Stock: stock, Scoped: scoped, Chars: inputChars, Crew: crew, ProductID: productID,
 		SystemID: systemID, SystemName: systemName, Index: costIndex, IndexKnown: indexKnown,
 		NameOf: nameOf, Groups: groups,
-		TimeFactor: timeFactor, TimeNote: timeNote,
 	})
 	view.Payload = payload
 	view.Meta = meta
@@ -653,17 +659,14 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	} else {
 		view.IndexLine = "unknown"
 	}
-	view.SlotsLine = strconv.Itoa(meta.Slots) + " slot"
-	if meta.Slots != 1 {
-		view.SlotsLine += "s"
-	}
+	view.SlotsLine = countOf(int64(meta.Slots), "slot")
 	if rxView.On {
-		view.SlotsLine += " · " + strconv.Itoa(meta.RxSlots) + " reaction slot"
-		if meta.RxSlots != 1 {
-			view.SlotsLine += "s"
-		}
+		view.SlotsLine += " · " + countOf(int64(meta.RxSlots), "reaction slot")
 	}
-	view.TimeFactorNote = meta.TimeNote
+	if meta.Split {
+		view.SlotsLine += " · long jobs split"
+	}
+	view.TimeFactorNote = crew.TimeNote
 	view.OwnerNote = meta.OwnerNote
 	view.FacilityNote = facNote
 	view.FeeTerms = feeTerms
@@ -750,7 +753,7 @@ func planRow(n *buildplan.Node, nameOf func(int64) string) planRowView {
 	switch {
 	case n.Blueprint != nil:
 		row.Badge = "Build"
-		row.RunsLine = countOf(n.Runs, "run") + " → " + esi.FormatInt(n.ProducedQty)
+		row.RunsLine = runsLine(n.Runs, n.Jobs) + " → " + esi.FormatInt(n.ProducedQty)
 		row.ME = researchLine(n)
 		row.Time = humanize.Duration(time.Duration(n.TimeSeconds) * time.Second)
 		if len(n.Blueprint.Skills) > 0 {
@@ -1040,15 +1043,27 @@ var allVPilot = db.Character{Name: "All V pilot"}
 
 // hasSkills reports whether a pilot's skills are on file.
 func (d plannerScopeData) hasSkills(ch *db.Character) bool {
-	return ch == &allVPilot || d.Skills[ch.CharacterID] != nil
+	return ch == &allVPilot || (ch != nil && d.Skills[ch.CharacterID] != nil)
 }
 
-// level is one pilot's trained level in a skill.
+// level is one pilot's trained level in a skill, 0 without a pilot.
 func (d plannerScopeData) level(ch *db.Character, skillID int64) int {
-	if ch == &allVPilot {
+	switch ch {
+	case nil:
+		return 0
+	case &allVPilot:
 		return 5
 	}
 	return d.Skills[ch.CharacterID][skillID]
+}
+
+// reactionsLevel is a pilot's Reactions skill, V when their skills are not
+// on file.
+func (d plannerScopeData) reactionsLevel(ch *db.Character) (level int, known bool) {
+	if !d.hasSkills(ch) {
+		return 5, false
+	}
+	return d.level(ch, reactionplan.ReactionsSkill), true
 }
 
 // plannerInputsForChars aggregates owned blueprints (best copy
@@ -1067,7 +1082,9 @@ func (app *planner) plannerInputsForChars(ctx context.Context, chars []db.Charac
 		me, te   int
 	}
 	best := make(map[int64]ownedBest)
+	copies := make(map[int64]int64)
 	consider := func(bp esi.Blueprint) {
+		copies[bp.TypeID] += max(1, int64(bp.Quantity)) // a stack of originals has its count
 		cand := ownedBest{
 			original: bp.Quantity == -1, // ESI: -1 original, -2 copy
 			me:       int(bp.MaterialEfficiency),
@@ -1116,7 +1133,7 @@ func (app *planner) plannerInputsForChars(ctx context.Context, chars []db.Charac
 		}
 	}
 	for typeID, b := range best {
-		data.Owned[typeID] = buildplan.OwnedBlueprint{ME: b.me, TE: b.te}
+		data.Owned[typeID] = buildplan.OwnedBlueprint{ME: b.me, TE: b.te, Copies: copies[typeID]}
 	}
 	return data
 }

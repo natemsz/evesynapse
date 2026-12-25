@@ -86,10 +86,12 @@ type Source interface {
 }
 
 // OwnedBlueprint is the best owned copy of one blueprint type: ME
-// and TE percentages as ESI reports them (ME 0-10, TE 0-20).
+// and TE percentages as ESI reports them (ME 0-10, TE 0-20), and how
+// many of the type are owned in all.
 type OwnedBlueprint struct {
-	ME int
-	TE int
+	ME     int
+	TE     int
+	Copies int64
 }
 
 // Input is everything Build needs besides the recipe
@@ -142,9 +144,11 @@ type Input struct {
 	SkillTime func(*Blueprint) float64
 	// Buy says which parts the plan buys although they could be built;
 	// nil builds them all. It is asked with the part's figures filled
-	// in and its place in the tree: the product is "0", its materials
-	// "0.0", "0.1" and so on. The product itself is always built.
-	Buy func(n *Node, path string) bool
+	// in. The product itself is always built.
+	Buy func(*Node) bool
+	// Jobs is how many jobs a part's runs are split over, by the part's
+	// Node.Place. One that is not in it runs as a single job.
+	Jobs map[string]int64
 }
 
 // ReactionFacility is the refinery a plan's reaction nodes run in:
@@ -162,6 +166,7 @@ type ReactionFacility struct {
 // needs, either built (Blueprint set) or bought (a leaf).
 type Node struct {
 	TypeID      int64
+	Place       string // the product is "0", its materials "0.0", "0.1" and so on
 	Depth       int
 	BasePerRun  int64 // per-run qty in the consuming blueprint (0 for the root)
 	RequiredQty int64 // units the plan needs here (root: the target output)
@@ -172,13 +177,15 @@ type Node struct {
 
 	Blueprint   *Blueprint // nil → buy leaf
 	Runs        int64      // build runs (build nodes)
+	Jobs        int64      // the jobs those runs are split over (JobRuns)
 	ProducedQty int64      // Runs × units per run (build nodes)
 	SurplusQty  int64      // ProducedQty − Shortfall
 	ME          int
 	TE          int
+	Copies      int64  // how many of the blueprint are owned
 	MESource    string // "override" | "owned" | "assumed" | "reaction"
 	TESource    string // the same, for TE
-	TimeSeconds int64  // build nodes: total job seconds for its runs
+	TimeSeconds int64  // build nodes: what the longest of its jobs takes
 	Cycle       bool   // this item already appears above it: shown as a buy leaf
 	DepthCapped bool   // expansion stopped at the depth cap
 	// Bought: the plan buys this part (Input.Buy). It has no children,
@@ -219,6 +226,12 @@ type Node struct {
 	ResearchKnown  bool
 
 	Children []*Node
+}
+
+// JobRuns is how many of the runs the nth of a number of jobs makes, from
+// 0: they share the runs evenly, the first ones taking what is left over.
+func JobRuns(runs, jobs, nth int64) int64 {
+	return (runs + jobs - 1 - nth) / jobs
 }
 
 // Result is a finished expansion.
@@ -368,6 +381,7 @@ func Build(src Source, rootProductTypeID int64, in Input) (*Result, error) {
 		adjusted:  in.Adjusted,
 		skillTime: in.SkillTime,
 		buy:       in.Buy,
+		jobs:      in.Jobs,
 	}
 	b.matFactor = in.FacilityMatFactor
 	if b.matFactor <= 0 {
@@ -448,7 +462,8 @@ type builder struct {
 	alphaClone  bool
 	reaction    ReactionFacility
 	skillTime   func(*Blueprint) float64
-	buy         func(*Node, string) bool
+	buy         func(*Node) bool
+	jobs        map[string]int64
 	nodes       int
 	tooLarge    bool
 }
@@ -529,12 +544,13 @@ func (b *builder) resolveME(bp *Blueprint) (me int, meSource string, te int, teS
 
 // expand plans one node: typeID is needed in requiredQty units.
 // bp is the type's blueprint when already resolved by the caller
-// (nil = resolve here); place is the node's place in the tree
-// (Input.Buy); path holds the ancestor product types for the cycle
-// guard. Stock is claimed before children are planned.
+// (nil = resolve here); place is Node.Place; path holds the ancestor
+// product types for the cycle guard. Stock is claimed before children
+// are planned.
 func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, requiredQty int64, place string, path map[int64]bool) *Node {
 	node := &Node{
 		TypeID:       typeID,
+		Place:        place,
 		Depth:        depth,
 		BasePerRun:   basePerRun,
 		RequiredQty:  requiredQty,
@@ -594,17 +610,19 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 	}
 
 	// Build node.
-	node.Blueprint = bp
+	node.Blueprint, node.Copies = bp, b.owned[bp.BlueprintTypeID].Copies
 	perRun := QuantityPerRun(bp)
 	node.Runs = (node.Shortfall + perRun - 1) / perRun
+	node.Jobs = min(max(b.jobs[place], 1), node.Runs)
 	node.ProducedQty = node.Runs * perRun
 	node.SurplusQty = node.ProducedQty - node.Shortfall
+	longest := JobRuns(node.Runs, node.Jobs, 0)
 	if bp.Reaction {
 		node.MESource, node.TESource = "reaction", "reaction"
-		node.TimeSeconds = reactionplan.Seconds(bp.TimeSeconds, node.Runs, b.reaction.TimeFactor)
+		node.TimeSeconds = reactionplan.Seconds(bp.TimeSeconds, longest, b.reaction.TimeFactor)
 	} else {
 		node.ME, node.MESource, node.TE, node.TESource = b.resolveME(bp)
-		node.TimeSeconds = JobSeconds(bp.TimeSeconds, node.Runs, node.TE)
+		node.TimeSeconds = JobSeconds(bp.TimeSeconds, longest, node.TE)
 		factor := b.timeFactor
 		if b.skillTime != nil {
 			factor *= b.skillTime(bp)
@@ -613,13 +631,18 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 			node.TimeSeconds = max(int64(math.Round(float64(node.TimeSeconds)*factor)), 1)
 		}
 	}
-	// need is a material's units for this node's runs: the build
-	// structure's rounding, or a refinery's per-job reaction rounding.
-	need := func(base int64, me int) int64 {
-		if bp.Reaction {
-			return reactionplan.Quantity(base, node.Runs, b.reaction.MatFactor)
+	// need is a material's units for this node's jobs, each rounded up on
+	// its own: the build structure's rounding, or a refinery's.
+	need := func(base int64, me int) (units int64) {
+		for nth := range node.Jobs {
+			runs := JobRuns(node.Runs, node.Jobs, nth)
+			if bp.Reaction {
+				units += reactionplan.Quantity(base, runs, b.reaction.MatFactor)
+			} else {
+				units += MaterialForRunsFactored(base, runs, me, b.matFactor)
+			}
 		}
-		return MaterialForRunsFactored(base, node.Runs, me, b.matFactor)
+		return units
 	}
 
 	if path == nil {
@@ -680,7 +703,7 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 		// made a fully researched blueprint in a rigged
 		// structure show a negative saving.) Research never
 		// costs materials, so a line cannot save less than zero.
-		if spare := qty - MaterialForRunsFactored(mats[i].Quantity, node.Runs, 10, b.matFactor); spare > 0 {
+		if spare := qty - need(mats[i].Quantity, 10); spare > 0 {
 			node.ResearchSaving += float64(spare) * unit
 		}
 	}
@@ -719,7 +742,7 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 		node.BvBApplicable = true
 	}
 	switch {
-	case depth > 0 && b.buy != nil && b.buy(node, place):
+	case depth > 0 && b.buy != nil && b.buy(node):
 		// Bought after all: what its parts claimed is free again.
 		node.Bought, node.Children = true, nil
 		b.release(mark)

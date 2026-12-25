@@ -19,11 +19,11 @@ func TestPlanCustomMaskOnServer(t *testing.T) {
 		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
 	}
 	payload := func(q url.Values) *planPayload {
-		trees, err := expandPlan(planFixtureRecipes(), 1001, in, q)
+		trees, err := expandPlan(planFixtureRecipes(), 1001, in, planCrew{}, q)
 		if err != nil {
 			t.Fatalf("expand plan: %v", err)
 		}
-		return buildPlanPayload(trees, 1001, planFixturePrices(), planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
+		return buildPlanPayload(trees, 1001, planFixturePrices(), planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, nil, planFixtureName, nil)
 	}
 	comp := -1
 	for i, k := range payload(nil).Root.Kids {

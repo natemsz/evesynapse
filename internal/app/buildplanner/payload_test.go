@@ -52,7 +52,7 @@ func planFixtureAdjusted() map[int64]float64 { return map[int64]float64{34: 12, 
 // planTestTrees expands a fixture plan into its scenarios.
 func planTestTrees(t *testing.T, src buildplan.Source, productID int64, in buildplan.Input) planTrees {
 	t.Helper()
-	trees, err := expandPlan(src, productID, in, nil)
+	trees, err := expandPlan(src, productID, in, planCrew{}, nil)
 	if err != nil {
 		t.Fatalf("expand plan: %v", err)
 	}
@@ -74,11 +74,11 @@ func TestPlanSharedPartRunsOnce(t *testing.T) {
 		1002: {ProductTypeID: 1002, ProductQuantity: 100, TimeSeconds: 1000, Materials: []buildplan.Material{{TypeID: 34, Quantity: 7}}},
 	}
 	prices := map[int64]esi.MarketPrice{34: {TypeID: 34, AveragePrice: 10}, 10: {TypeID: 10, AveragePrice: 5}}
-	trees, err := expandPlan(recipes, 1, buildplan.Input{Prices: prices}, url.Values{"pmask": {"full"}, "ov": {"0.0:b"}})
+	trees, err := expandPlan(recipes, 1, buildplan.Input{Prices: prices}, planCrew{}, url.Values{"pmask": {"full"}, "ov": {"0.0:b"}})
 	if err != nil {
 		t.Fatalf("expand plan: %v", err)
 	}
-	p := buildPlanPayload(trees, 1, prices, planSlotCount{Mfg: 9, Rx: 1}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1, prices, planCrew{Pilots: []planPilot{{Mfg: 9, Rx: 1}}}, nil, planFixtureName, nil)
 	for name, want := range map[string]struct {
 		tot              planPresetTotals
 		jobs             int
@@ -101,6 +101,47 @@ func TestPlanSharedPartRunsOnce(t *testing.T) {
 	}
 }
 
+// TestPlanSplitsLongJobs: ten runs of a part go to all three slots of two
+// pilots, the product only to the one with the skills for it. Each job
+// rounds its own materials up, so the split plan buys a unit more.
+func TestPlanSplitsLongJobs(t *testing.T) {
+	recipes := planTestSource{
+		1:  {ProductTypeID: 1, ProductQuantity: 1, TimeSeconds: 100, Materials: []buildplan.Material{{TypeID: 10, Quantity: 1}}},
+		10: {BlueprintTypeID: 110, ProductTypeID: 10, ProductQuantity: 1, TimeSeconds: 1000, Materials: []buildplan.Material{{TypeID: 34, Quantity: 7}}},
+	}
+	same := func(*buildplan.Blueprint) float64 { return 1 }
+	crew := planCrew{Split: true, Pilots: []planPilot{
+		{Name: "Ann", Mfg: 2, Rx: 1, Time: same, Able: func(*buildplan.Blueprint) bool { return true }},
+		{Name: "Bob", Mfg: 1, Rx: 1, Time: same, Able: func(bp *buildplan.Blueprint) bool { return bp.ProductTypeID != 1 }},
+	}}
+	in := buildplan.Input{Runs: 10, Owned: map[int64]buildplan.OwnedBlueprint{110: {ME: 10}}}
+	trees, err := expandPlan(recipes, 1, in, crew, nil)
+	if err != nil {
+		t.Fatalf("expand plan: %v", err)
+	}
+	p := buildPlanPayload(trees, 1, nil, crew, nil, planFixtureName, nil)
+	if p.Full.Elapsed != 4000+500 {
+		t.Errorf("elapsed = %d, want 4000 for the part and 500 for the product", p.Full.Elapsed)
+	}
+	if got := p.Full.Shopping[0].Qty; got != 26+19+19 {
+		t.Errorf("minerals = %d, want 64: jobs of 4, 3 and 3 runs, each rounded up", got)
+	}
+	runs, until := map[int64]int64{}, map[int]int64{}
+	for _, j := range p.Full.Jobs {
+		runs[j.TypeID] += j.Runs
+		if j.Start < until[j.Slot] {
+			t.Errorf("job %+v starts before slot %d is free", j, j.Slot)
+		}
+		until[j.Slot] = j.End
+		if j.TypeID == 1 && j.Pilot != "Ann" {
+			t.Errorf("%s runs the product without the skills for it", j.Pilot)
+		}
+	}
+	if runs[1] != 10 || runs[10] != 10 || len(p.Full.Jobs) != 5 {
+		t.Errorf("runs = %v over %d jobs, want 10 of each over 5", runs, len(p.Full.Jobs))
+	}
+}
+
 // TestPlanPayloadPresets: optimized matches full when building
 // saves everywhere; buy-components prunes the subtree; every
 // preset's bought+built equals its materials.
@@ -109,7 +150,7 @@ func TestPlanPayloadPresets(t *testing.T) {
 		Runs: 1, Prices: planFixturePrices(),
 		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
 	})
-	p := buildPlanPayload(trees, 1001, planFixturePrices(), planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1001, planFixturePrices(), planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, nil, planFixtureName, nil)
 	if len(p.Root.Kids) != 2 {
 		t.Fatalf("root kids = %d, want 2", len(p.Root.Kids))
 	}
@@ -155,7 +196,7 @@ func TestPlanPayloadSchedule(t *testing.T) {
 		Runs: 1, Prices: planFixturePrices(),
 		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
 	})
-	p := buildPlanPayload(trees, 1001, planFixturePrices(), planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1001, planFixturePrices(), planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, nil, planFixtureName, nil)
 	if p.Optimized.Elapsed != 900 {
 		t.Errorf("elapsed = %v, want 900 (300 then 600)", p.Optimized.Elapsed)
 	}
@@ -190,7 +231,7 @@ func TestPlanBuildsTheProductAtALoss(t *testing.T) {
 		Runs: 1, Prices: prices, Adjusted: planFixtureAdjusted(),
 		CostIndex: 0.05,
 	})
-	p := buildPlanPayload(trees, 1001, prices, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1001, prices, planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, nil, planFixtureName, nil)
 
 	b := p.Optimized
 	if b.Materials != 15000 || b.Fees != 5940 || b.Landed != 20940 || len(b.Jobs) != 2 {
@@ -230,19 +271,14 @@ func TestPlanTimeFactorAndSlots(t *testing.T) {
 	if f < want-1e-12 || f > want+1e-12 {
 		t.Errorf("skilled factor = %v, want %v", f, want)
 	}
-	s, _ := planSlots("3", ids, plannerScopeData{}, nil)
-	if s != 3 {
-		t.Errorf("manual slots = %d, want 3", s)
-	}
 	// The All V stand-in has every level and no character behind it.
 	if f, _ = planTimeFactor("", ids, plannerScopeData{}, &allVPilot); f != 0.8*0.85 {
 		t.Errorf("All V factor = %v, want 0.68", f)
 	}
-	if s, _ = planSlots("", ids, plannerScopeData{}, &allVPilot); s != 11 {
+	if s := planSlots(ids, plannerScopeData{}, &allVPilot); s != 11 {
 		t.Errorf("All V slots = %d, want 11", s)
 	}
-	s, _ = planSlots("", map[string]int64{}, plannerScopeData{}, nil)
-	if s != 1 {
+	if s := planSlots(map[string]int64{}, plannerScopeData{}, nil); s != 1 {
 		t.Errorf("default slots = %d, want 1 without skills", s)
 	}
 }
@@ -269,19 +305,15 @@ func TestPlanSkillsAreOneCharacters(t *testing.T) {
 	if !strings.Contains(note, "Ann") {
 		t.Errorf("time note %q does not name the character", note)
 	}
-	s, note := planSlots("", slotIDs, data, &ann)
-	if s != 6 {
+	if s := planSlots(slotIDs, data, &ann); s != 6 {
 		t.Errorf("Ann's slots = %d, want 6 (1 + her Mass Production V)", s)
-	}
-	if !strings.Contains(note, "Ann") {
-		t.Errorf("slots note %q does not name the character", note)
 	}
 	// Bob owns it: Advanced Industry V alone (0.85), five slots.
 	f, _ = planTimeFactor("", timeIDs, data, &bob)
 	if f < 0.85-1e-12 || f > 0.85+1e-12 {
 		t.Errorf("Bob's time factor = %v, want 0.85", f)
 	}
-	if s, _ = planSlots("", slotIDs, data, &bob); s != 5 {
+	if s := planSlots(slotIDs, data, &bob); s != 5 {
 		t.Errorf("Bob's slots = %d, want 5 (1 + his Advanced Mass Production IV)", s)
 	}
 
@@ -297,10 +329,11 @@ func TestPlanSkillsAreOneCharacters(t *testing.T) {
 	if o := planOwner(nil, 7); o != nil {
 		t.Errorf("owner of an empty scope = %+v, want none", o)
 	}
-	if got := planOwnerNote(&ann, both); !strings.Contains(got, "Ann") || !strings.Contains(got, "2 characters") {
+	crew := planCrew{Pilots: []planPilot{{Name: "Ann"}}}
+	if got := crew.note(both); !strings.Contains(got, "Ann") || !strings.Contains(got, "2 characters") {
 		t.Errorf("spanning note = %q, want the owner and the pooled count", got)
 	}
-	if got := planOwnerNote(&ann, []db.Character{ann}); got != "" {
+	if got := crew.note(both[:1]); got != "" {
 		t.Errorf("one-character note = %q, want none", got)
 	}
 }
@@ -321,7 +354,7 @@ func TestPlanPayloadOrigins(t *testing.T) {
 		return planFixtureName(id)
 	}
 	originOf := planOriginClassifier(map[int64]string{1002: "Composite"})
-	p := buildPlanPayload(trees, 1001, planFixturePrices(), planSlotCount{Mfg: 2, Rx: 1}, nil, nameOf, originOf)
+	p := buildPlanPayload(trees, 1001, planFixturePrices(), planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, nil, nameOf, originOf)
 	var mineral, comp *planNodeDTO
 	for _, k := range p.Root.Kids {
 		switch k.ID {
@@ -365,7 +398,7 @@ func TestPlanBuysFromTheSellOrders(t *testing.T) {
 			1002: {Orders: []pricing.Order{{Price: 40, VolumeRemain: 1}, {Price: 500, VolumeRemain: 20}}},
 		},
 	})
-	p := buildPlanPayload(trees, 1001, prices, planSlotCount{Mfg: 2, Rx: 1}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1001, prices, planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, nil, planFixtureName, nil)
 
 	// 150 minerals: 40 at 10, 60 at 12, 40 at 15, and the 10 nobody sells
 	// at 15 too.

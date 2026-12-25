@@ -123,12 +123,12 @@ var dataPieces = []Piece{
 	},
 	{
 		ID: "pager", Name: "Pager", Group: Data,
-		Says: "First, previous, next and last page. Build it with module.BuildPageNav. It draws nothing when there is only one page.",
+		Says: "First, previous, next and last page. Build it with module.BuildPageNav. It draws nothing when there is only one page. With Count set it says how many things the pages hold, also on a single page.",
 		Owns: []string{"l-pager", "l-pager-btn", "l-pager-pos"},
 		Narrow: []Form{
 			{"", "It stays on one line."},
 		},
-		Data: &module.PageNav{Page: 3, Pages: 12, Total: 590, FirstHref: "#1", PrevHref: "#2", NextHref: "#4", LastHref: "#12"},
+		Data: &module.PageNav{Page: 3, Pages: 12, Total: 590, Count: "590 types", FirstHref: "#1", PrevHref: "#2", NextHref: "#4", LastHref: "#12"},
 	},
 	{
 		ID: "local-time", Name: "Local time", Group: Data,

@@ -4,11 +4,12 @@ import "strconv"
 
 // PageNav is the view model for the shared "pager" partial
 // (templates/pager.html, layout.css .l-pager). Pages is the total
-// page count (>= 1); the partial renders only when Pages > 1.
+// page count (>= 1); the partial renders when Pages > 1, or when Count is set.
 type PageNav struct {
 	Page       int
 	Pages      int
 	Total      int
+	Count      string // what the pages hold ("61 types"), said before the page
 	FirstHref  string
 	PrevHref   string
 	NextHref   string

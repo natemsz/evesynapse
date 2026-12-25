@@ -441,7 +441,9 @@ Reusable pagination controls live in `templates/pager.html`
 `module/pager.go`, styled by `.l-pager` in `layout.css`; inside
 package app it is `pageNav`/`buildPageNav`, and module pages call
 `module.BuildPageNav`, with `module.PageWindow` for the slice bounds): first (`«`), previous (`‹`),
-`Page X of Y`, next (`›`), and last (`»`). Links carrying
+`Page X of Y`, next (`›`), and last (`»`). Set `Count` ("61 types") and it
+reads `61 types · page X of Y`, also on a single page (the Item Browser).
+Links carrying
 `data-land-target="<id>"` tell `swap.js` to swap the new page in place
 without a full reload and scroll straight to `#<id>` cleanly below any
 sticky pane bar (Assets is the worked example).
@@ -2104,7 +2106,7 @@ With less room: the bar moves under its figure when there is no room beside it. 
 - `--l-meter-fill`: the same way: the bar's color
 - `--l-meter-figure`: around a list of them: one width for every figure, so the bars line up
 
-**Pager** (`/dev/kit/pager`). First, previous, next and last page. Build it with module.BuildPageNav. It draws nothing when there is only one page.
+**Pager** (`/dev/kit/pager`). First, previous, next and last page. Build it with module.BuildPageNav. It draws nothing when there is only one page. With Count set it says how many things the pages hold, also on a single page.
 With less room: it stays on one line.
 
 **Local time** (`/dev/kit/local-time`). The reader's own time next to an EVE time. The browser fills it in, and it stays hidden without JavaScript.

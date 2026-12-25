@@ -20,6 +20,7 @@ import (
 	"evesynapse/internal/fit"
 	"evesynapse/internal/fitview"
 	"evesynapse/internal/holo"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/itemsheet"
 	"evesynapse/internal/logging"
 )
@@ -564,8 +565,8 @@ func (app *Application) handleItemsSearch(w http.ResponseWriter, r *http.Request
 	app.render(ctx, w, http.StatusOK, "items.html", data)
 }
 
-// paginate clamps the page to what total types fill and links the
-// others at base, each with the filters in force.
+// paginate clamps the page to what total types fill, links the others
+// at base, each with the filters in force, and says how many there are.
 func (v *itemsView) paginate(total int64, base string) {
 	pages := max(int((total+itemsTypesPerPage-1)/itemsTypesPerPage), 1)
 	v.Page = min(v.Page, pages)
@@ -586,6 +587,20 @@ func (v *itemsView) paginate(total int64, base string) {
 		q.Set("page", strconv.Itoa(p))
 		return base + "?" + q.Encode()
 	})
+	if v.Pager == nil {
+		v.Pager = &pageNav{Page: 1, Pages: 1}
+	}
+	noun := "type"
+	if v.Mode == "search" {
+		noun = "item"
+	}
+	v.Pager.Count = humanize.Plural(int(total), noun)
+	if name := cmp.Or(v.SearchQuery, v.Query); name != "" {
+		v.Pager.Count += ` matching "` + name + `"`
+	}
+	if v.Mode == "search" && v.PublishedOnly {
+		v.Pager.Count += ", published only"
+	}
 }
 
 // handleItemsCategory renders one category's groups.

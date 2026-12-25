@@ -546,7 +546,7 @@ func TestSharedCacheIsNotAFeature(t *testing.T) {
 }
 
 // TestSignupThemeChooserStep: the sign-up theme step renders the theme options
-// with Dominion v3 as the default and Minmatar as an available option.
+// with Dominion v4 as the default and Minmatar as an available option.
 func TestSignupThemeChooserStep(t *testing.T) {
 	app := linkApp(t)
 	rec := get(app, nil, "/auth/link?submitted=1&step=theme&feature=skills")
@@ -556,7 +556,7 @@ func TestSignupThemeChooserStep(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		"Pick your theme",
-		"Dominion v3",
+		"Dominion v4",
 		"Dark gray with orange, the standard look",
 		"Minmatar",
 		"Ember, the classic look",

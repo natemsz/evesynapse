@@ -99,7 +99,7 @@ var signupThemeTypes = []signupThemeType{
 }
 
 var signupThemeSchemes = []signupThemeScheme{
-	{ID: "", Name: "Dominion v3", Sub: "Dark gray with orange, the standard look"},
+	{ID: "", Name: "Dominion v4", Sub: "Dark gray with orange, the standard look"},
 	{ID: "jove", Name: "Jove", Sub: "Purple and violet"},
 	{ID: "caldari", Name: "Caldari", Sub: "Steel blue"},
 	{ID: "gallente", Name: "Gallente", Sub: "Teal and green"},

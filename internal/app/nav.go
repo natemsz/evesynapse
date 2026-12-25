@@ -224,7 +224,7 @@ func orderGroup(links []navLink, hrefs []string) []navLink {
 var sectionGroups = map[string][]navGroup{
 	"pilot": {
 		{Label: "Character", Hrefs: []string{"/character/", "/characters/", "/skills/plans", "/killmails/"}},
-		{Label: "Assets & Money", Hrefs: []string{"/assets/", "/wallet/", "/orders/", "/profit/"}},
+		{Label: "Assets & Money", Hrefs: []string{"/assets/", "/wallet/", "/orders/", "/contracts/", "/profit/"}},
 		{Label: "Comms", Hrefs: []string{"/mail/", "/calendar/", "/contacts/"}},
 	},
 	"industry": {
@@ -236,7 +236,6 @@ var sectionGroups = map[string][]navGroup{
 	"market": {
 		{Label: "Browse", Hrefs: []string{"/market/", "/contracts/search/", "/market/abyssal/", "/market/lp/"}},
 		{Label: "Tools & Analysis", Hrefs: []string{"/market/trends/", "/market/heatmap/", "/market/baskets/", "/market/ideas/", "/market/scanner/", "/market/tradefinder/", "/market/restock/", "/market/leaderboard/"}},
-		{Label: "My Finances", Hrefs: []string{"/contracts/"}},
 	},
 	"intel": {
 		{Label: "Killboard", Hrefs: []string{"/intel/kills/", "/intel/kills/top/", "/intel/battles/", "/intel/fights/"}},
@@ -271,7 +270,6 @@ var navGroupIcons = map[string]template.HTML{
 	"Settings":         `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></g></svg>`,
 	"Browse":           `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></g></svg>`,
 	"Tools & Analysis": `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v15.5h16"/><path d="M7.5 15.5 11 10l3 2.5 4.5-5"/></g></svg>`,
-	"My Finances":      `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6.5" width="17" height="12" rx="2"/><path d="M3.5 10.5h17"/></g><circle cx="16.8" cy="14.5" r="1.4" fill="currentColor"/></svg>`,
 	"Killboard":        `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="6.2"/><path d="M12 2.8v3.4M12 17.8v3.4M2.8 12h3.4M17.8 12h3.4"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/></g></svg>`,
 	"Live intel":       `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><path d="M8.4 15.6a5 5 0 0 1 0-7.2M15.6 8.4a5 5 0 0 1 0 7.2M5.8 18.2a9 9 0 0 1 0-12.4M18.2 5.8a9 9 0 0 1 0 12.4"/></g></svg>`,
 	"Territory":        `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 21.5v-19"/><path d="M5.5 3.8c4-2.2 7 1.6 12-.2v7.8c-5 1.8-8-2-12 .2"/></g></svg>`,

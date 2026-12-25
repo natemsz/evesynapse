@@ -42,9 +42,9 @@ var Module = module.Module{
 	},
 	Nav: []module.NavSection{
 		{
-			Section: "market",
+			Section: "pilot",
 			Entries: []module.NavEntry{
-				{Href: "/contracts/", Label: "My Contracts", Pages: []string{"contracts.html"}},
+				{Href: "/contracts/", Label: "My Contracts", Pages: []string{"contracts.html"}, After: "/orders/"},
 			},
 		},
 		{
@@ -93,7 +93,7 @@ var Module = module.Module{
 		{Name: "roll catalog", After: module.AfterMarket, Start: refreshRollCatalog},
 	},
 	Pages: []module.Page{
-		{Template: "contracts.html", Section: "market"},
+		{Template: "contracts.html", Section: "pilot"},
 		{Template: "contract_search.html", Section: "market"},
 		{Template: "contract_detail.html", Section: "market"},
 		{Template: "abyssal_marketplace.html", Section: "market"},

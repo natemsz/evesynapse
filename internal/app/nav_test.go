@@ -34,13 +34,12 @@ func TestSectionTabs(t *testing.T) {
 		t.Error("section tabs render inside .page-body; they belong above the glass, under the title")
 	}
 	// Trade Ideas sits in Tools & Analysis, one of the market
-	// section's three groups: the strip shows the groups, with
+	// section's two groups: the strip shows the groups, with
 	// Tools & Analysis marked, and the sub-row shows the
 	// group's pages with Trade Ideas itself marked.
 	for _, want := range []string{
 		`<a href="/market/">Browse</a>`,
 		`<a href="/market/trends/" class="active" aria-current="page">Tools &amp; Analysis</a>`,
-		`<a href="/contracts/">My Finances</a>`,
 	} {
 		mustContain(t, "market group tabs", tabs, want)
 	}
@@ -63,8 +62,8 @@ func TestSectionTabs(t *testing.T) {
 		t.Errorf("market subtabs mark %d pages, want 1", strings.Count(sub, `class="active"`))
 	}
 	// The sidebar renders one market branch: its pages in
-	// group order, Browse first, then Tools & Analysis, then
-	// My Finances, and no branch for the groups themselves.
+	// group order, Browse first, then Tools & Analysis,
+	// and no branch for the groups themselves.
 	branch := func(category string) string {
 		at := strings.Index(body, `data-nav-category="`+category+`"`)
 		if at < 0 {
@@ -91,7 +90,7 @@ func TestSectionTabs(t *testing.T) {
 			last = at
 		}
 	}
-	inOrder(branch("market"), "/market/", "/contracts/search/", "/market/lp/", "/market/trends/", "/market/baskets/", "/market/ideas/", "/market/scanner/", "/market/tradefinder/", "/market/restock/", "/market/leaderboard/", "/contracts/")
+	inOrder(branch("market"), "/market/", "/contracts/search/", "/market/lp/", "/market/trends/", "/market/baskets/", "/market/ideas/", "/market/scanner/", "/market/tradefinder/", "/market/restock/", "/market/leaderboard/")
 
 	// The corporation strip is grouped: the strip shows the four
 	// clusters, and the page itself is marked in the sub-row under
@@ -263,8 +262,8 @@ func TestSectionGroups(t *testing.T) {
 			t.Errorf("pilot group tab %d = %+v, want %+v", i, ptabs[i], want)
 		}
 	}
-	if len(psub) != 4 || psub[0].Href != "/assets/" || psub[1].Href != "/wallet/" || !psub[1].Active || psub[2].Href != "/orders/" || psub[3].Href != "/profit/" {
-		t.Errorf("pilot sub-row = %+v, want Assets, the active Wallet, My Orders and Profit Analysis", psub)
+	if len(psub) != 5 || psub[0].Href != "/assets/" || psub[1].Href != "/wallet/" || !psub[1].Active || psub[2].Href != "/orders/" || psub[3].Href != "/contracts/" || psub[4].Href != "/profit/" {
+		t.Errorf("pilot sub-row = %+v, want Assets, the active Wallet, My Orders, My Contracts and Profit Analysis", psub)
 	}
 
 	// The industry strip: Production, Reactions, Planetary and
@@ -302,14 +301,13 @@ func TestSectionGroups(t *testing.T) {
 		t.Errorf("structures strip = %+v / %+v, want Settings active with My Structures", stTabs, stSub)
 	}
 
-	// The market strip: Browse, Tools & Analysis and My
-	// Finances, the trade ideas page in Tools & Analysis's
+	// The market strip: Browse and Tools & Analysis, the
+	// trade ideas page in Tools & Analysis's
 	// sub-row.
 	mtabs, msub := sectionTabsGrouped(navLinksFor("market", "market_tradeideas.html", 0), "market")
 	wantMTabs := []navLink{
 		{Href: "/market/", Label: "Browse"},
 		{Href: "/market/trends/", Label: "Tools & Analysis", Active: true},
-		{Href: "/contracts/", Label: "My Finances"},
 	}
 	if len(mtabs) != len(wantMTabs) {
 		t.Fatalf("market strip has %d group tabs, want %d", len(mtabs), len(wantMTabs))
@@ -397,7 +395,7 @@ func TestNavGroupsMirror(t *testing.T) {
 			hrefs []string
 		}{
 			{"Character", []string{"/character/", "/characters/", "/skills/plans", "/killmails/"}},
-			{"Assets & Money", []string{"/assets/", "/wallet/", "/orders/", "/profit/"}},
+			{"Assets & Money", []string{"/assets/", "/wallet/", "/orders/", "/contracts/", "/profit/"}},
 			{"Comms", []string{"/mail/", "/calendar/", "/contacts/"}},
 		}, 1, 1},
 		{"industry", "planets.html", []struct {
@@ -415,7 +413,6 @@ func TestNavGroupsMirror(t *testing.T) {
 		}{
 			{"Browse", []string{"/market/", "/contracts/search/", "/market/abyssal/", "/market/lp/"}},
 			{"Tools & Analysis", []string{"/market/trends/", "/market/heatmap/", "/market/baskets/", "/market/ideas/", "/market/scanner/", "/market/tradefinder/", "/market/restock/", "/market/leaderboard/"}},
-			{"My Finances", []string{"/contracts/"}},
 		}, 1, 3},
 		{"intel", "intel_fw.html", []struct {
 			label string

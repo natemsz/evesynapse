@@ -155,14 +155,14 @@ func TestModuleNavKeepsItsPlace(t *testing.T) {
 	follows("market", "/market/tradefinder/", "/market/scanner/")
 	follows("market", "/market/restock/", "/market/tradefinder/")
 	follows("market", "/market/leaderboard/", "/market/restock/")
-	follows("market", "/contracts/", "/market/leaderboard/")
+	follows("pilot", "/contracts/", "/orders/")
 
 	// The whole pilot, market and tools menus, in their
 	// order. Appraisal sits under Tools, after the Item Browser.
 	follows("tools", "/market/appraise/", "/items/")
 	for section, want := range map[string][]string{
-		"pilot":  {"/character/", "/characters/", "/skills/plans", "/assets/", "/orders/", "/wallet/", "/mail/", "/calendar/", "/contacts/", "/profit/", "/killmails/"},
-		"market": {"/market/", "/contracts/search/", "/market/abyssal/", "/market/trends/", "/market/heatmap/", "/market/lp/", "/market/baskets/", "/market/ideas/", "/market/scanner/", "/market/tradefinder/", "/market/restock/", "/market/leaderboard/", "/contracts/"},
+		"pilot":  {"/character/", "/characters/", "/skills/plans", "/assets/", "/orders/", "/contracts/", "/wallet/", "/mail/", "/calendar/", "/contacts/", "/profit/", "/killmails/"},
+		"market": {"/market/", "/contracts/search/", "/market/abyssal/", "/market/trends/", "/market/heatmap/", "/market/lp/", "/market/baskets/", "/market/ideas/", "/market/scanner/", "/market/tradefinder/", "/market/restock/", "/market/leaderboard/"},
 		"tools":  {"/items/", "/market/appraise/"},
 	} {
 		var got []string

@@ -258,7 +258,7 @@
 
   function pencilCell(id) {
     var td = document.createElement("td");
-    td.className = "mt-num";
+    td.className = "num";
     td.innerHTML = '<button type="button" class="mbk-edit-btn" data-mbk-edit="' + id + '" aria-label="Edit basket" title="Edit basket"><svg class="glyph" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="url(#nav-glyph-gradient)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5Z"/><path d="M15 5l4 4"/></g></svg></button>';
     return td;
   }
@@ -353,11 +353,11 @@
                 var regionTd = document.createElement("td");
                 regionTd.textContent = data.region_name;
                 var countTd = document.createElement("td");
-                countTd.className = "mt-num";
+                countTd.className = "num";
                 countTd.setAttribute("data-mbk-count", "");
                 countTd.textContent = data.items;
                 var worthTd = document.createElement("td");
-                worthTd.className = "mt-num";
+                worthTd.className = "num";
                 worthTd.textContent = "—";
                 // The trend line arrives with the basket's first stored
                 // values; until then its column cell is empty.
@@ -365,10 +365,10 @@
                 trendTd.className = "bk-trend";
                 trendTd.setAttribute("data-col", "extra");
                 var chg1Td = document.createElement("td");
-                chg1Td.className = "mt-num";
+                chg1Td.className = "num";
                 chg1Td.textContent = "—";
                 var chg7Td = document.createElement("td");
-                chg7Td.className = "mt-num";
+                chg7Td.className = "num";
                 chg7Td.textContent = "—";
                 var yoursTd = document.createElement("td");
                 yoursTd.innerHTML = '<span class="bk-badge yours">Yours</span>';

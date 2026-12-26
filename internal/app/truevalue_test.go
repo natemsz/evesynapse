@@ -1003,11 +1003,11 @@ func TestFitPricingGlobalOnlyReprice(t *testing.T) {
 	}
 }
 
-// TestHouseValuationsFollowTheAppraisalOrder: assets, net worth and
-// profit value a unit in the appraisal tool's order. A fresh Forge
-// worth wins; a traded item's stale row still speaks over a stored
-// estimate (estimates price only items with no real market) and over
-// the outside fallback, and still speaks when nothing else can; a build cost prices only what nothing else
+// TestHouseValuationsFollowTheAppraisalOrder: assets, net worth and profit
+// value a unit in the appraisal tool's order. A fresh Forge worth wins; a
+// traded item's stale row still speaks over a stored estimate (estimates price
+// only items with no real market) and over the outside fallback, and still
+// speaks when nothing else can; a build cost prices only what nothing else
 // does; the guide average prices nothing.
 func TestHouseValuationsFollowTheAppraisalOrder(t *testing.T) {
 	app, _, q := buildCorpTestApp(t, &countingTransport{})
@@ -1326,20 +1326,24 @@ func TestBlueprintObservationCorpusIngest(t *testing.T) {
 	seedBPContract(20002, 500, 120_000_000, issued48h, futureExp, nil, nil, false, 0, 10, 20, false)
 	// 20003: already departed-before-expiry BPC (7d backfill warm start).
 	seedBPContract(20003, 500, 38_000_000, issued48h, futureExp, &van6h, nil, true, 10, 10, 20, false)
-	// Excluded rows: unresearched BPO (0/0), unknown-runs BPC (runs 0), multi-item bundle, expired unsold.
+	// Excluded rows: unresearched BPO (0/0), unknown-runs BPC (runs 0),
+	// multi-item bundle, expired unsold.
 	seedBPContract(20004, 500, 10_000_000, issued48h, futureExp, nil, nil, false, 0, 0, 0, false)
 	seedBPContract(20005, 500, 10_000_000, issued48h, futureExp, nil, nil, true, 0, 10, 20, false)
 	seedBPContract(20006, 500, 10_000_000, issued48h, futureExp, nil, nil, true, 10, 10, 20, true)
 	seedBPContract(20007, 500, 99_000_000, issued48h, pastExp, &van6h, nil, true, 10, 10, 20, false)
 
-	// (c) Cancel-and-relist test fixtures (exact variant: type 7001, copy, 10 runs, ME 10, TE 20):
-	// 20010 (issuer 501, 50M, vanished -6h) + 20011 (issuer 501, 45M strictly lower, issued -4h) -> 20010 EXCLUDED.
+	// (c) Cancel-and-relist test fixtures (exact variant: type 7001, copy, 10
+	// runs, ME 10, TE 20): 20010 (issuer 501, 50M, vanished -6h) + 20011
+	// (issuer 501, 45M strictly lower, issued -4h) -> 20010 EXCLUDED.
 	seedBPContract(20010, 501, 50_000_000, issued48h, futureExp, &van6h, nil, true, 10, 10, 20, false)
 	seedBPContract(20011, 501, 45_000_000, issued4h, futureExp, nil, nil, true, 10, 10, 20, false)
-	// 20012 (issuer 502, 40M, vanished -6h) + 20013 (issuer 502, 40M same-price restock, issued -4h) -> 20012 KEPT.
+	// 20012 (issuer 502, 40M, vanished -6h) + 20013 (issuer 502, 40M
+	// same-price restock, issued -4h) -> 20012 KEPT.
 	seedBPContract(20012, 502, 40_000_000, issued48h, futureExp, &van6h, nil, true, 10, 10, 20, false)
 	seedBPContract(20013, 502, 40_000_000, issued4h, futureExp, nil, nil, true, 10, 10, 20, false)
-	// 20014 (issuer 503, 42M, vanished -6h) + 20015 (issuer 504 different seller, 35M, issued -4h) -> 20014 KEPT.
+	// 20014 (issuer 503, 42M, vanished -6h) + 20015 (issuer 504 different
+	// seller, 35M, issued -4h) -> 20014 KEPT.
 	seedBPContract(20014, 503, 42_000_000, issued48h, futureExp, &van6h, nil, true, 10, 10, 20, false)
 	seedBPContract(20015, 504, 35_000_000, issued4h, futureExp, nil, nil, true, 10, 10, 20, false)
 

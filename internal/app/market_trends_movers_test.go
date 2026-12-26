@@ -551,28 +551,34 @@ func TestTrendsScoringFiltersAndDisplayAlignment(t *testing.T) {
 		}
 	}
 
-	// Steady Backed: 6% 7d move, 1% swing (floored to 2%), 2B ISK/day, Supported, multi-hub, clean flow.
-	// Also has clamped mark=1000 vs mark_unconstrained=1250 to verify clamped Mark display.
+	// Steady Backed: 6% 7d move, 1% swing (floored to 2%), 2B ISK/day,
+	// Supported, multi-hub, clean flow. Also has clamped mark=1000 vs
+	// mark_unconstrained=1250 to verify clamped Mark display.
 	seed(typeSteadyBacked, 1000, 1250, 1300, 1200, 0.60, "high", 10,
 		2_000_000_000, 80, 1_600_000, 1_200_000, 6.0, 6, 50_000_000, 7.7, 1.0,
 		2, 2.0, 6.0, 10.0, 1.0, "Supported")
-	// Steady Stretched: identical to Steady Backed except Stretched signal and single-hub + buy-dump flow.
+	// Steady Stretched: identical to Steady Backed except Stretched signal and
+	// single-hub + buy-dump flow.
 	seed(typeSteadyStretch, 1250, 1250, 1300, 1200, 0.15, "high", 10,
 		2_000_000_000, 80, 1_600_000, 1_200_000, 6.0, 6, 40_000_000, 7.7, 1.0,
 		0, 2.0, 6.0, 10.0, 1.0, "Stretched")
-	// Noisy Small: 18% 7d move, 15% swing, 150M ISK/day -> lower log-space vol-normalized + liquidity score than Steady Backed.
+	// Noisy Small: 18% 7d move, 15% swing, 150M ISK/day -> lower log-space
+	// vol-normalized + liquidity score than Steady Backed.
 	seed(typeNoisySmall, 500, 500, 520, 480, 0.50, "high", 8,
 		150_000_000, 30, 300_000, 200_000, 12.0, 5, 10_000_000, 7.7, 15.0,
 		0, 1.0, 18.0, 25.0, 15.0, "Supported")
-	// Volatile Cooling: 22% swing, but 7d vol (100k) < 30d vol (150k) -> should still appear on volatile confirmed.
+	// Volatile Cooling: 22% swing, but 7d vol (100k) < 30d vol (150k) ->
+	// should still appear on volatile confirmed.
 	seed(typeVolatileCool, 2000, 2000, 2100, 1900, 0.50, "high", 6,
 		500_000_000, 40, 100_000, 150_000, 4.0, 4, 20_000_000, 9.5, 22.0,
 		1, 3.0, 8.0, 12.0, 22.0, "Supported")
-	// Untrusted Low Confidence: confidence='low' and sell_near_orders=0 -> gated out of confirmed and isk_move.
+	// Untrusted Low Confidence: confidence='low' and sell_near_orders=0 ->
+	// gated out of confirmed and isk_move.
 	seed(typeUntrustedSpr, 10000, 10000, 12000, 8000, 0.50, "low", 0,
 		300_000_000, 20, 30_000, 20_000, 5.0, 5, 900_000_000, 33.3, 4.0,
 		0, 1.0, 5.0, 8.0, 4.0, "Supported")
-	// Chaotic spike: +3154% 7d move with 146% volatility -> gated out of confirmed rising by 50% vol cap.
+	// Chaotic spike: +3154% 7d move with 146% volatility -> gated out of
+	// confirmed rising by 50% vol cap.
 	seed(typeChaosSpike, 290000, 290000, 300000, 250000, 0.50, "high", 10,
 		200_000_000, 70, 800, 500, 47.4, 5, 10_000_000, 16.0, 146.1,
 		0, 0.0, 3154.0, 5167.4, 146.1, "Supported")

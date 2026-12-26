@@ -1419,7 +1419,6 @@ html.js .fit-win-drone:not(:popover-open) { visibility: visible; }
 
 /* --- shopping list --- */
 .sl { --l-gap: var(--space-3); }
-.sl-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sl-table tfoot th { text-align: left; }
 .sl-list .tw { margin: 0 0 var(--space-3); }
 /* Bar rows (powergrid, CPU, calibration): the label and the figures

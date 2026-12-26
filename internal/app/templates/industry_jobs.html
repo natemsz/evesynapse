@@ -52,7 +52,7 @@
   {{if $p.Rows}}
   <div class="tw">
   <table class="jb-list">
-    <thead><tr><th>Job</th><th>Pilot</th><th>Facility</th><th>Ends</th><th class="mt-num">Cost</th></tr></thead>
+    <thead><tr><th>Job</th><th>Pilot</th><th>Facility</th><th>Ends</th><th class="num">Cost</th></tr></thead>
     <tbody>
     {{range $p.Rows}}
       <tr id="job-{{.JobID}}" class="{{.State}}{{if .On}} yours{{end}}" data-row-sel data-sel="{{.Href}}">
@@ -60,7 +60,7 @@
         <td class="jb-list-pilot">{{charLink $.ViewerChars .InstallerID .Installer}}</td>
         <td class="jb-list-place">{{placeLink .Facility}}</td>
         <td class="jb-list-end" data-sort="{{.EndRaw}}"><b>{{if eq .State "active"}}<span class="countdown" data-finish="{{.EndRaw}}">Running</span>{{else}}{{.StateText}}{{end}}</b><span class="l-sub">{{.Ends}}</span></td>
-        <td class="mt-num jb-list-cost">{{.Cost}} ISK</td>
+        <td class="num jb-list-cost">{{.Cost}} ISK</td>
       </tr>
     {{end}}
     </tbody>

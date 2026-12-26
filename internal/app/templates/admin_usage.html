@@ -38,9 +38,9 @@
 <h2>Top pages and features · {{.Word}}</h2>
 {{if .TopRoutes}}<div class="tw">
 <table>
-  <thead><tr><th>Feature</th><th>Route</th><th class="mt-num">Signed up</th><th class="mt-num">Public</th><th class="mt-num">Total</th><th class="mt-num">Public share</th></tr></thead>
+  <thead><tr><th>Feature</th><th>Route</th><th class="num">Signed up</th><th class="num">Public</th><th class="num">Total</th><th class="num">Public share</th></tr></thead>
   <tbody>
-  {{range .TopRoutes}}<tr><td>{{.Area}}</td><td class="an-mono">{{.Route}}</td><td class="mt-num" data-sort="{{.SignedRaw}}">{{.Signed}}</td><td class="mt-num" data-sort="{{.PublicRaw}}">{{.Public}}</td><td class="mt-num" data-sort="{{.TotalRaw}}">{{.Total}}</td><td class="mt-num">{{.PublicPct}}</td></tr>
+  {{range .TopRoutes}}<tr><td>{{.Area}}</td><td class="an-mono">{{.Route}}</td><td class="num" data-sort="{{.SignedRaw}}">{{.Signed}}</td><td class="num" data-sort="{{.PublicRaw}}">{{.Public}}</td><td class="num" data-sort="{{.TotalRaw}}">{{.Total}}</td><td class="num">{{.PublicPct}}</td></tr>
   {{end}}</tbody>
 </table>
 </div>
@@ -53,9 +53,9 @@
 <h2>Slowest pages · {{.Word}}</h2>
 {{if .SlowRoutes}}<div class="tw">
 <table>
-  <thead><tr><th>Feature</th><th>Route</th><th class="mt-num">Median (p50)</th><th class="mt-num">p95</th><th class="mt-num">Hits</th></tr></thead>
+  <thead><tr><th>Feature</th><th>Route</th><th class="num">Median (p50)</th><th class="num">p95</th><th class="num">Hits</th></tr></thead>
   <tbody>
-  {{range .SlowRoutes}}<tr><td>{{.Area}}</td><td class="an-mono">{{.Route}}</td><td class="mt-num">{{.P50}}</td><td class="mt-num" data-sort="{{.P95Raw}}">{{.P95}}</td><td class="mt-num" data-sort="{{.HitsN}}">{{.Hits}}</td></tr>
+  {{range .SlowRoutes}}<tr><td>{{.Area}}</td><td class="an-mono">{{.Route}}</td><td class="num">{{.P50}}</td><td class="num" data-sort="{{.P95Raw}}">{{.P95}}</td><td class="num" data-sort="{{.HitsN}}">{{.Hits}}</td></tr>
   {{end}}</tbody>
 </table>
 </div>{{end}}
@@ -65,9 +65,9 @@
 <h2>Real user errors · {{.Word}}</h2>
 {{if .ErrorRoutes}}<div class="tw">
 <table>
-  <thead><tr><th>Feature</th><th>Route</th><th class="mt-num">Signed up</th><th class="mt-num">Public</th><th class="mt-num">Total</th><th class="mt-num">Error rate</th></tr></thead>
+  <thead><tr><th>Feature</th><th>Route</th><th class="num">Signed up</th><th class="num">Public</th><th class="num">Total</th><th class="num">Error rate</th></tr></thead>
   <tbody>
-  {{range .ErrorRoutes}}<tr><td>{{.Area}}</td><td class="an-mono">{{.Route}}</td><td class="mt-num" data-sort="{{.SignedRaw}}">{{.Signed}}</td><td class="mt-num" data-sort="{{.PublicRaw}}">{{.Public}}</td><td class="mt-num" data-sort="{{.TotalRaw}}">{{.Total}}</td><td class="mt-num">{{.Rate}}</td></tr>
+  {{range .ErrorRoutes}}<tr><td>{{.Area}}</td><td class="an-mono">{{.Route}}</td><td class="num" data-sort="{{.SignedRaw}}">{{.Signed}}</td><td class="num" data-sort="{{.PublicRaw}}">{{.Public}}</td><td class="num" data-sort="{{.TotalRaw}}">{{.Total}}</td><td class="num">{{.Rate}}</td></tr>
   {{end}}</tbody>
 </table>
 </div>{{end}}

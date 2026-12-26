@@ -108,8 +108,8 @@ func (app *Application) fetchOrderBook(ctx context.Context, regionID, typeID int
 
 // fetchOrderBookFresh reads the book from ESI even when the memory
 // cache still holds it (a swept hub still answers from its held
-// hub book, which is as fresh as the sweep gate). The order-health pass uses this: its own
-// market_fetch_state gate already decided a re-read is due, and the
+// hub book, which is as fresh as the sweep gate). The order-health pass
+// uses this: its own market_fetch_state gate already decided a re-read is due, and the
 // memory cache must not shadow that decision. What it fetches is
 // still stored, so pages keep serving it warm.
 func (app *Application) fetchOrderBookFresh(ctx context.Context, key module.MarketKey, regionID, typeID int64) (sells, buys []esi.MarketOrder, truncated bool, err error) {

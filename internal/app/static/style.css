@@ -2488,7 +2488,6 @@ ul.brief-cards::-webkit-scrollbar { display: none; }
    search row's rule above and the header rule below (the search
    row's bottom margin is zero for the same reason). */
 .fleet-table thead th { padding-top: 0.75rem; padding-bottom: 0.75rem; }
-.fleet-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fleet-row { cursor: pointer; }
 .pilot { position: relative; display: inline-block; vertical-align: middle; }
 .pilot .dot {

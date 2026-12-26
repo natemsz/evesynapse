@@ -58,28 +58,28 @@
     <thead><tr>
       <th data-col="title">Item</th>
       {{if not $s.HubOnly}}<th>Station</th>{{end}}
-      <th class="mt-num">Best buy</th>
-      <th class="mt-num">Best sell</th>
-      <th class="mt-num mk-col-spread">Net spread %</th>
-      {{if eq $s.Sort "calm"}}<th class="mt-num mk-col-calm" title="Net spread % divided by Volatility (30d) (2% floor): higher means a wider spread on a calmer market">Spread / vol</th>{{end}}
-      <th class="mt-num" title="30-day daily price volatility">Volatility (30d)</th>
-      <th class="mt-num" title="Order undercuts and updates on this item at this station over the last 12 hours">Competition (12h)</th>
-      <th class="mt-num">Sold/day ({{$s.RegionName}}) <sup>*</sup></th>
-      <th class="mt-num mk-col-profit">Est. daily profit <sup>&dagger;</sup></th>
+      <th class="num">Best buy</th>
+      <th class="num">Best sell</th>
+      <th class="num mk-col-spread">Net spread %</th>
+      {{if eq $s.Sort "calm"}}<th class="num mk-col-calm" title="Net spread % divided by Volatility (30d) (2% floor): higher means a wider spread on a calmer market">Spread / vol</th>{{end}}
+      <th class="num" title="30-day daily price volatility">Volatility (30d)</th>
+      <th class="num" title="Order undercuts and updates on this item at this station over the last 12 hours">Competition (12h)</th>
+      <th class="num">Sold/day ({{$s.RegionName}}) <sup>*</sup></th>
+      <th class="num mk-col-profit">Est. daily profit <sup>&dagger;</sup></th>
     </tr></thead>
     <tbody>
     {{range $s.Rows}}
       <tr class="sc-row{{if .Picked}} yours{{end}}" data-row-sel data-sel="{{.PickHref}}">
         <td data-sort="{{.ItemName}}"><span class="mk-item"><a class="mk-rank-in" href="{{.PickHref}}" data-l-step="in" aria-label="Open opportunity {{.Rank}}">{{.Rank}}</a>{{template "ui-item" ((itemRef .TypeID .ItemName).Link (printf "/market/?type=%d&region=%d" .TypeID $s.RegionID))}}{{if .FlowBadge}} <span class="mk-warn" title="Recent trading volume skewed heavily into buy orders">{{.FlowBadge}}</span>{{end}}</span></td>
         {{if not $s.HubOnly}}<td data-sort="{{.Station.Name}}"><span class="sc-station">{{if .SecKnown}}<span class="sec sec-{{.SecTier}} dir-sec">{{.SecText}}</span>{{end}}{{placeLink .Station}}</span></td>{{end}}
-        <td class="mt-num">{{.BestBuy}}</td>
-        <td class="mt-num">{{.BestSell}}</td>
-        <td class="mt-num mk-col-spread" data-sort="{{.SpreadPct}}"><span class="sc-val">{{.SpreadPct}}</span>{{if .SpreadEst}} <small title="Broker fee estimated: this station's fee is not on file">est.</small>{{end}}</td>
-        {{if eq $s.Sort "calm"}}<td class="mt-num mk-col-calm">{{.CalmRatio}}</td>{{end}}
-        <td class="mt-num">{{if .Volatility}}{{.Volatility}}{{else}}-{{end}}</td>
-        <td class="mt-num"><span class="sc-comp sc-comp-{{.CompTier}}" title="{{.Competition12h}} order updates in the last 12 hours">{{.Competition12h}}</span></td>
-        <td class="mt-num">{{.DailyVolume}}</td>
-        <td class="mt-num mk-col-profit"><span class="sc-val">{{.DailyProfit}}</span><span class="sc-meter sc-profit"><i class="{{geo "w" .ProfitW}}"></i></span></td>
+        <td class="num">{{.BestBuy}}</td>
+        <td class="num">{{.BestSell}}</td>
+        <td class="num mk-col-spread" data-sort="{{.SpreadPct}}"><span class="sc-val">{{.SpreadPct}}</span>{{if .SpreadEst}} <small title="Broker fee estimated: this station's fee is not on file">est.</small>{{end}}</td>
+        {{if eq $s.Sort "calm"}}<td class="num mk-col-calm">{{.CalmRatio}}</td>{{end}}
+        <td class="num">{{if .Volatility}}{{.Volatility}}{{else}}-{{end}}</td>
+        <td class="num"><span class="sc-comp sc-comp-{{.CompTier}}" title="{{.Competition12h}} order updates in the last 12 hours">{{.Competition12h}}</span></td>
+        <td class="num">{{.DailyVolume}}</td>
+        <td class="num mk-col-profit"><span class="sc-val">{{.DailyProfit}}</span><span class="sc-meter sc-profit"><i class="{{geo "w" .ProfitW}}"></i></span></td>
       </tr>
     {{end}}
     </tbody>

@@ -1139,7 +1139,8 @@ func (m *Model) TagWith(text string, lex Lexicon) []Span {
 					byteE--
 				}
 				if byteE > byteS {
-					// Prefer longer exact matches when scores are close (e.g. "Raven Navy Issue" over "Raven")
+					// Prefer longer exact matches when scores are close (e.g.
+					// "Raven Navy Issue" over "Raven")
 					lenBonus := float32(lm.tokE-lm.tokS) * 0.15
 					candsOut = append(candsOut, scoredSpan{
 						Span:  Span{Start: byteS, End: byteE, Kind: lm.kind},

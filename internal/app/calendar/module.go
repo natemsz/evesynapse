@@ -1,5 +1,6 @@
-// Package calendar is the Calendar module: the character calendar: in-game events and the corporation ops in one month grid, with answering events. It reads the
-// snapshots core keeps fetched; the fetch itself is core's.
+// Package calendar is the Calendar module: the character calendar: in-game
+// events and the corporation ops in one month grid, with answering events. It
+// reads the snapshots core keeps fetched; the fetch itself is core's.
 package calendar
 
 import (

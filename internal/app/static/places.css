@@ -44,7 +44,7 @@
 }
 .pl-activity tbody th { text-align: left; font-weight: 500; color: var(--text); white-space: nowrap; }
 .pl-table tbody th { text-align: left; font-weight: 500; color: var(--text); }
-.pl-table .num { text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pl-table .num { font-family: var(--font-num); }
 
 /* Region systems table: right-align kills/jumps columns without adding
    per-cell classes so existing markup pins stay intact. */

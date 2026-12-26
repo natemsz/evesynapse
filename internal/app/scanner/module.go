@@ -1,4 +1,6 @@
-// Package scanner is the Spread Scanner module (/market/scanner/): the station-trading screen over the stored per-station book statistics. Public; reads stored rows only.
+// Package scanner is the Spread Scanner module (/market/scanner/): the
+// station-trading screen over the stored per-station book statistics. Public;
+// reads stored rows only.
 package scanner
 
 import (

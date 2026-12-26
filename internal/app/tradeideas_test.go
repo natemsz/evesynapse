@@ -247,7 +247,8 @@ func TestTradeIdeasCSVFiltersNetFloorAndRanksByNetProfit(t *testing.T) {
 		{LocationID: 60003760, RegionID: 10000002, TypeID: 502, BestSell: 20, BestBuy: 10, SellOrders: 5, BuyOrders: 5, SellVolume: 1000, BuyVolume: 1000, UpdatedAt: now},
 		// 503: gross profit 100 * 1000 = 100,000, net profit 47.25 * 1000 = 47,250, net spread 5.20%.
 		{LocationID: 60003760, RegionID: 10000002, TypeID: 503, BestSell: 1000, BestBuy: 900, SellOrders: 5, BuyOrders: 5, SellVolume: 1000, BuyVolume: 1000, UpdatedAt: now},
-		// 504: gross profit 100 * 900 = 90,000 (below 503), net profit 68.75 * 900 = 61,875 (above 503), net spread 13.61%.
+		// 504: gross profit 100 * 900 = 90,000 (below 503), net profit 68.75 *
+		// 900 = 61,875 (above 503), net spread 13.61%.
 		{LocationID: 60003760, RegionID: 10000002, TypeID: 504, BestSell: 600, BestBuy: 500, SellOrders: 5, BuyOrders: 5, SellVolume: 900, BuyVolume: 900, UpdatedAt: now},
 	} {
 		if err := q.UpsertMarketStationStat(ctx, s); err != nil {

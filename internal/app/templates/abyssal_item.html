@@ -136,7 +136,7 @@
     <tbody>
     {{range .Listings}}<tr{{if .Open}} class="yours"{{end}}>
       <td>{{.Listed}}</td>
-      <td class="mt-num">{{.Price}}</td>
+      <td class="num">{{.Price}}</td>
       <td><span class="ai-status is-{{.StatusKey}}">{{.Status}}</span>{{with .Ended}} <small class="muted">{{.}}</small>{{end}}</td>
       <td>{{.Region}}</td>
       <td>{{.Kind}}</td>

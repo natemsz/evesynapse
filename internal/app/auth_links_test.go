@@ -490,7 +490,7 @@ func TestKillmailAndWalletLinks(t *testing.T) {
 	mustContain(t, "/killmails/", body,
 		`href="/killmails/?character=90000001&amp;f=losses"`,
 		`href="/killmails/?character=90000001&amp;kill=7001"`,
-		`Your final blows 1`,
+		`Your final blows <span class="cnt">1</span>`,
 	)
 
 	// One kill in the inspector; a kill not on the viewer's own

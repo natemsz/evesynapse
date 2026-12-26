@@ -270,8 +270,9 @@ func TestAbyssalTypeFitTakesPrecedenceOverFamilyFit(t *testing.T) {
 		VALUES (47742, 'propulsion_module', 18, 12, 0, 3, NULL, NULL, NULL, false, $1, 'fp_500mn', 0, NULL, NULL)`,
 		now.Add(-time.Hour))
 
-	// 50MN MWD item page must show its own type_fit stats ("of this kind", 320 clean listings, High confidence),
-	// NOT the noisy family_fit (1,900 clean listings).
+	// 50MN MWD item page must show its own type_fit stats ("of this kind", 320
+	// clean listings, High confidence), NOT the noisy family_fit (1,900 clean
+	// listings).
 	code, mwdBody := getAnon(t, app, "/items/abyssal/970001/")
 	if code != http.StatusOK {
 		t.Fatalf("GET 50MN MWD status = %d", code)
@@ -281,14 +282,16 @@ func TestAbyssalTypeFitTakesPrecedenceOverFamilyFit(t *testing.T) {
 		t.Error("50MN MWD item page fell back to blended family_fit instead of abyssal_type_fit")
 	}
 
-	// 10MN AB (47741) has no abyssal_type_fit row, so it must fall back cleanly to abyssal_family_fit ("in this family").
+	// 10MN AB (47741) has no abyssal_type_fit row, so it must fall back
+	// cleanly to abyssal_family_fit ("in this family").
 	code, abBody := getAnon(t, app, "/items/abyssal/970002/")
 	if code != http.StatusOK {
 		t.Fatalf("GET 10MN AB status = %d", code)
 	}
 	mustContain(t, "10MN AB family_fit fallback", abBody, "1,900 clean listings in this family")
 
-	// 500MN MWD (47742) has an unusable thin type_fit row, so it must also fall back to abyssal_family_fit.
+	// 500MN MWD (47742) has an unusable thin type_fit row, so it must also
+	// fall back to abyssal_family_fit.
 	code, mwd500Body := getAnon(t, app, "/items/abyssal/970003/")
 	if code != http.StatusOK {
 		t.Fatalf("GET 500MN MWD status = %d", code)

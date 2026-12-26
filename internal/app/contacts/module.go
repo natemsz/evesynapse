@@ -1,5 +1,6 @@
-// Package contacts is the Contacts module: the character contacts page and its name fragment. It reads the
-// snapshots core keeps fetched; the fetch itself is core's.
+// Package contacts is the Contacts module: the character contacts page and its
+// name fragment. It reads the snapshots core keeps fetched; the fetch itself
+// is core's.
 package contacts
 
 import (

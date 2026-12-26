@@ -539,8 +539,9 @@ func TestAssetsSortingReversesAndPaginatesFullList(t *testing.T) {
 	seedSnapshot(t, f.q, fixtureCharA, esi.SnapAssets, assets)
 	cookie := sessionCookie(t, f.app, f.userID, f.ch.CharacterID, f.ch.Name)
 
-	// Default sort is Est. value descending (item 53 = 5300 * 53 = 280,900 max; item 1 = 100 * 105 = 10,500 min).
-	// Wait: i*(106-i) peaks at i=53 (280,900 ISK) and is lowest at i=1 (10,500) and i=105 (10,500).
+	// Default sort is Est. value descending (item 53 = 5300 * 53 = 280,900
+	// max; item 1 = 100 * 105 = 10,500 min). Wait: i*(106-i) peaks at i=53
+	// (280,900 ISK) and is lowest at i=1 (10,500) and i=105 (10,500).
 	code, descP1 := getPage(t, f.app, cookie, "/assets/?scope=90000001")
 	if code != http.StatusOK {
 		t.Fatalf("GET /assets/ = %d", code)

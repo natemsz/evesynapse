@@ -71,7 +71,7 @@
     {{if .Rows}}
     <div class="tw">
     <table class="km-table" data-narrow="cards" id="km-table">
-      <thead><tr><th>Time</th><th>System</th><th>Result</th><th>Victim</th><th data-col="title">Ship</th><th>Final blow</th><th>Involved</th><th data-col="figure">Est. value</th><th data-col="extra"></th></tr></thead>
+      <thead><tr><th>Time</th><th>System</th><th>Result</th><th>Victim</th><th data-col="title">Ship</th><th>Final blow</th><th>Involved</th><th class="num" data-col="figure">Est. value</th><th data-col="extra"></th></tr></thead>
       <tbody>
       {{range .Rows}}
         <tr class="km-row{{if .Loss}} km-loss{{else if not .Warming}} km-kill{{end}}{{if .On}} on{{end}}" data-search="{{.Victim}} {{.Ship}} {{.System.Name}} {{.FinalBlow}}">

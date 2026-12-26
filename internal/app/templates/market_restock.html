@@ -43,18 +43,18 @@
   <div class="mk-bar"><h2 class="mk-title">Targets <small>largest shortfall first · {{$s.RegionName}}{{if $s.AsOf}} · {{$s.AsOf}}{{end}}</small></h2></div>
   <div class="tw">
   <table class="mk-table" data-narrow="cards" data-rank="4">
-    <thead><tr><th data-col="title">Item</th><th class="mt-num">Target</th><th class="mt-num">Listed</th><th class="mt-num">Shortfall</th><th class="mt-num">Unit price</th><th class="mt-num">Est. cost</th><th>As of</th><th data-col="extra"><span class="visually-hidden">Remove</span></th></tr></thead>
+    <thead><tr><th data-col="title">Item</th><th class="num">Target</th><th class="num">Listed</th><th class="num">Shortfall</th><th class="num">Unit price</th><th class="num">Est. cost</th><th>As of</th><th data-col="extra"><span class="visually-hidden">Remove</span></th></tr></thead>
     <tbody>
     {{range $s.Rows}}
       <tr>
         <td>{{template "ui-item" ((itemRef .TypeID .Name).Link .URL)}}</td>
-        <td class="mt-num">{{.TargetQty}}</td>
-        <td class="mt-num">{{.ListedQty}}</td>
-        <td class="mt-num">{{.Shortfall}}</td>
-        <td class="mt-num">{{sparkFig .UnitPrice .Spark}}</td>
-        <td class="mt-num mk-gold">{{.EstCost}}</td>
+        <td class="num">{{.TargetQty}}</td>
+        <td class="num">{{.ListedQty}}</td>
+        <td class="num">{{.Shortfall}}</td>
+        <td class="num">{{sparkFig .UnitPrice .Spark}}</td>
+        <td class="num mk-gold">{{.EstCost}}</td>
         <td>{{if .PriceAsOf}}{{.PriceAsOf}}{{if .PriceSource}}<br><small>{{.PriceSource}}</small>{{end}}{{else}}-{{end}}</td>
-        <td class="mt-num">
+        <td class="num">
           <form method="post" action="/market/restock/delete/" class="inline-form">
             <input type="hidden" name="type_id" value="{{.TypeID}}">
             <input type="hidden" name="region" value="{{$s.RegionID}}">

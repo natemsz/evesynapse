@@ -81,9 +81,9 @@ type WeaponReach struct {
 	HPPercent float64
 }
 
-// Target is what the weapons shoot at: its signature radius (m), its
-// speed (m/s) and heading, the ship's own motion, and its hit points (shield, armor and structure; 0 when not
-// known, which leaves a Breacher pod at its cap).
+// Target is what the weapons shoot at: its signature radius (m), its speed
+// (m/s) and heading, the ship's own motion, and its hit points (shield, armor
+// and structure; 0 when not known, which leaves a Breacher pod at its cap).
 type Target struct {
 	Signature float64 `json:"sig"`
 	Velocity  float64 `json:"speed"`

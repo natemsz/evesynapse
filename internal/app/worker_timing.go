@@ -24,7 +24,8 @@ import (
 // Nothing here changes what the worker does. It only measures.
 // ---------------------------------------------------------------------------
 
-// workerRecentCycles is how many finished cycles are kept to judge whether the worker keeps up: about an hour of them at one a minute.
+// workerRecentCycles is how many finished cycles are kept to judge whether the
+// worker keeps up: about an hour of them at one a minute.
 const workerRecentCycles = 60
 
 // phaseTiming is how long one part of a cycle took.

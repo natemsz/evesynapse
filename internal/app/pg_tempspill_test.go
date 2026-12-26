@@ -51,9 +51,10 @@ func TestPGTempSpillFixesPlansAndBehavior(t *testing.T) {
 		(8101, 47740, 30001, 47735, 'dda', '[{"attribute_id":64,"value":25.5}]'::jsonb, 1000000000, $1, $1, $1, $1),
 		(8102, 47740, 30001, 47735, 'dda', '[{"attribute_id":64,"value":22.0}]'::jsonb, 800000000, $1, $1, $1, $1),
 		(8103, 47740, 30001, 47735, 'dda', '[{"attribute_id":64,"value":24.0}]'::jsonb, 900000000, $1, $1, $1, $1)`, t0)
-	// 8101: vanished at 2B, then relisted cheaper at 1.5B -> latest 1.5B wins, relisted_cheaper=false.
-	// 8102: single vanished at 1B -> relisted_cheaper=false.
-	// 8103: vanished at 2B, later auction expired with no bids at lower price -> vanished wins with relisted_cheaper=true.
+	// 8101: vanished at 2B, then relisted cheaper at 1.5B -> latest 1.5B wins,
+	// relisted_cheaper=false. 8102: single vanished at 1B ->
+	// relisted_cheaper=false. 8103: vanished at 2B, later auction expired with
+	// no bids at lower price -> vanished wins with relisted_cheaper=true.
 	exec(`INSERT INTO abyssal_sightings (item_id, contract_id, contract_type, price, region_id, location_id, first_seen_at, last_seen_at, departed_at, depart_kind) VALUES
 		(8101, 50001, 'item_exchange', 2000000000, 10000002, 60003760, $1, $1, $2, 'vanished'),
 		(8101, 50002, 'item_exchange', 1500000000, 10000002, 60003760, $2, $2, NULL, ''),
@@ -190,7 +191,8 @@ func TestPGTempSpillFixesPlansAndBehavior(t *testing.T) {
 		t.Fatalf("corpusCache after chunk 2 = %d, want 3 (reused without re-query)", len(corpusCache["Abyssal Test Group"]))
 	}
 
-	// 4. Verify MergeMarketMoversRankedForRegion / refreshMarketMoversRanked runs cleanly with SET LOCAL work_mem.
+	// 4. Verify MergeMarketMoversRankedForRegion / refreshMarketMoversRanked
+	// runs cleanly with SET LOCAL work_mem.
 	exec(`INSERT INTO sde_types (type_id, group_id, name, published, market_group_id) VALUES
 		(92001, 9001, 'Mover Test A', 1, 1),
 		(92002, 9001, 'Mover Test B', 1, 1)

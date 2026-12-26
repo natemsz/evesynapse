@@ -208,7 +208,7 @@
       {{if .AbyssalMutator}}<div><dt>Mutaplasmid</dt><dd><a href="{{.AbyssalMutatorHref}}">{{.AbyssalMutator}}</a></dd></div>{{end}}
     </dl>
     {{$isAbyssal := .AbyssalSource}}{{with .Stats}}<div class="insp-stats"><h4>{{if $isAbyssal}}Rolled stats{{else}}Stats{{end}}</h4>{{template "ui-item-stats" .}}</div>{{end}}
-    <div class="insp-foot"><span>Item #{{.ItemID}} in your snapshot</span><span>Packaged: {{.VolumeText}}</span></div>
+    <div class="insp-foot"><span>Item #{{.ItemID}}</span><span>Packaged: {{.VolumeText}}</span></div>
     {{else}}
     <div class="insp-head">
       <span class="amx-art big"><img src="{{.IconURL}}" alt="" width="72" height="72" loading="lazy" data-fallback-src="/static/img/item.svg">{{if .Pip}}<span class="pip pip-{{.PipClass}}">{{.Pip}}</span>{{end}}</span>
@@ -222,7 +222,7 @@
     {{with .Stats}}<div class="insp-stats"><h4>Hull stats</h4>{{template "ui-item-stats" .}}</div>{{end}}
     {{range .Sections}}{{template "assets-slotsec" .}}{{end}}
     {{if .PricedNote}}<p class="insp-note">{{.PricedNote}}</p>{{end}}
-    <div class="insp-foot"><span>Item #{{.ItemID}} in your snapshot</span><span>Packaged: {{.VolumeText}}</span></div>
+    <div class="insp-foot"><span>Item #{{.ItemID}}</span><span>Packaged: {{.VolumeText}}</span></div>
     {{end}}
   </aside>
   <a class="l-scrim" href="{{.CloseHref}}" aria-label="Close the inspector" tabindex="-1"></a>

@@ -1,5 +1,6 @@
-// Package mail is the Mail module: the character mail pages: inbox, reading, composing and sending in game. It reads the
-// snapshots core keeps fetched; the fetch itself is core's.
+// Package mail is the Mail module: the character mail pages: inbox, reading,
+// composing and sending in game. It reads the snapshots core keeps fetched;
+// the fetch itself is core's.
 package mail
 
 import (

@@ -21,7 +21,8 @@ func TestBestProfileRatesAvoidsPhantomHybrid(t *testing.T) {
 		accounting:      5,
 		standings:       map[standingKey]float64{},
 	}
-	// Char B: level 0 skills, 10.0 corp + 10.0 faction standing -> broker 2.5%, tax 7.5% (round-trip 12.5%).
+	// Char B: level 0 skills, 10.0 corp + 10.0 faction standing -> broker
+	// 2.5%, tax 7.5% (round-trip 12.5%).
 	charB := charFeeProfile{
 		id:              102,
 		name:            "Standing Alt",

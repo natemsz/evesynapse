@@ -51,20 +51,20 @@
   {{end}}
   <div class="tw hm-table-wrap{{if eq $h.ViewMode "map"}} hm-off{{end}}">
   <table class="mk-table hm-table" data-narrow="cards" id="hm-table">
-    <thead><tr><th data-col="title">Item</th><th>Sector</th><th class="mt-num">Estimated value</th><th class="mt-num">1D</th><th class="mt-num">7D</th><th class="mt-num">30D</th><th class="mt-num">vs VWAP (30d)</th><th class="mt-num">Volatility (30d)</th><th class="mt-num">Sigma (1d)</th><th class="mt-num">ISK traded (7d)</th></tr></thead>
+    <thead><tr><th data-col="title">Item</th><th>Sector</th><th class="num">Estimated value</th><th class="num">1D</th><th class="num">7D</th><th class="num">30D</th><th class="num">vs VWAP (30d)</th><th class="num">Volatility (30d)</th><th class="num">Sigma (1d)</th><th class="num">ISK traded (7d)</th></tr></thead>
     <tbody>
     {{range $h.Rows}}
       <tr class="hm-row{{if .Picked}} yours{{end}}" data-type-id="{{.TypeID}}" data-v="{{printf "%.2f" .SortMark}}" data-search="{{.Name}} {{.Sector}}" data-row-sel data-sel="{{.Href}}">
         <td><span class="mk-item">{{template "ui-item" (((itemRef .TypeID .Name).Link .Href).Stepped "in")}}{{if .Shock}} <span class="hm-badge" title="{{.ShockText}}">{{.ShockBadge}}</span>{{end}}</span></td>
         <td>{{.Sector}}</td>
-        <td class="mt-num">{{.Mark}}</td>
-        <td class="mt-num"><span class="mt-chg {{.Dir1d}}">{{.Chg1d}}</span></td>
-        <td class="mt-num"><span class="mt-chg {{.Dir7d}}">{{.Chg7d}}</span></td>
-        <td class="mt-num"><span class="mt-chg {{.Dir30d}}">{{.Chg30d}}</span></td>
-        <td class="mt-num"><span class="mt-chg {{.DirVWAP}}">{{.VsVWAP}}</span></td>
-        <td class="mt-num">{{.Volatility}}</td>
-        <td class="mt-num"{{if .Sigma}} data-sort="{{printf "%.2f" .SortSigma}}"{{end}}><span class="mt-chg {{.DirSigma}}">{{.Sigma}}</span></td>
-        <td class="mt-num" data-sort="{{printf "%.0f" .SortISK}}">{{.ISKTraded}}</td>
+        <td class="num">{{.Mark}}</td>
+        <td class="num"><span class="mt-chg {{.Dir1d}}">{{.Chg1d}}</span></td>
+        <td class="num"><span class="mt-chg {{.Dir7d}}">{{.Chg7d}}</span></td>
+        <td class="num"><span class="mt-chg {{.Dir30d}}">{{.Chg30d}}</span></td>
+        <td class="num"><span class="mt-chg {{.DirVWAP}}">{{.VsVWAP}}</span></td>
+        <td class="num">{{.Volatility}}</td>
+        <td class="num"{{if .Sigma}} data-sort="{{printf "%.2f" .SortSigma}}"{{end}}><span class="mt-chg {{.DirSigma}}">{{.Sigma}}</span></td>
+        <td class="num" data-sort="{{printf "%.0f" .SortISK}}">{{.ISKTraded}}</td>
       </tr>
     {{end}}
     </tbody>

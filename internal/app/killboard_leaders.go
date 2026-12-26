@@ -301,8 +301,8 @@ var killLeaderRankPairs = [][2]int16{
 	{8, 0}, {8, 1}, {8, 2},
 }
 
-// rankKillLeaders replaces a period's ranks with its days added up, in one transaction: a page reads the old ranks until the new
-// ones land.
+// rankKillLeaders replaces a period's ranks with its days added up, in one
+// transaction: a page reads the old ranks until the new ones land.
 func (app *Application) rankKillLeaders(ctx context.Context, p killLeaderPeriod, days []time.Time, since, now time.Time, kills int64) error {
 	tx, err := app.pool.Begin(ctx)
 	if err != nil {

@@ -439,7 +439,6 @@
 /* The LP store's filter panel: the contracts search's box
    treatment (a titled inset panel) around the shared filter row,
    with the item search leading as a full-width field. */
-.mt-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mt-reqs { color: var(--muted); }
 /* Requirement icons (the shared reqicons partial): a capped
    cell keeps a long requirement list wrapping in place instead

@@ -459,7 +459,6 @@
 .bd-total { font-weight: 600; }
 .bd-h { margin: var(--space-4) 0 var(--space-1); }
 .bd-cases { width: 100%; }
-.bd-cases .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bd-cases td small { display: block; color: var(--muted); }
 .bd-cases .on { background: var(--sel-bg); }
 /* On a phone a row's name takes its own line over its four figures. */

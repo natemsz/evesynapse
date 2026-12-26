@@ -459,7 +459,8 @@ func TestAbyssalTailNoDoubleCountOrRecreationOvershoot(t *testing.T) {
 			Seen:     t0.Add(time.Duration(i) * time.Hour),
 		})
 	}
-	// 12 top-tier Officer rolls (top ~5%): zL = 1.6, zRec in [3.2, 3.8], market price ~ 3.0 in log (20x M_type).
+	// 12 top-tier Officer rolls (top ~5%): zL = 1.6, zRec in [3.2, 3.8],
+	// market price ~ 3.0 in log (20x M_type).
 	for i := range 12 {
 		x0 := 0.90 + 0.08*rng.Float64()
 		x1 := 0.85 + 0.10*rng.Float64()

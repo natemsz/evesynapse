@@ -112,14 +112,16 @@ func TestAbyssalMarketplaceBrowseAndSimilar(t *testing.T) {
 	_, allBody := getAnon(t, app, "/market/abyssal/?status=all")
 	mustContain(t, "abyssal market all", allBody, "3 rolled items", `pick=950001`, `pick=950002`, `pick=950003`)
 
-	// Exclude multi-item on All tab drops bundled 950003 while keeping single-item 950002 AND off-market 950001.
+	// Exclude multi-item on All tab drops bundled 950003 while keeping
+	// single-item 950002 AND off-market 950001.
 	_, exclAll := getAnon(t, app, "/market/abyssal/?status=all&exclude_multi=1")
 	mustContain(t, "abyssal market exclude_multi all", exclAll, "2 rolled items", `pick=950001`, `pick=950002`, "Exclude multi-item")
 	if strings.Contains(exclAll, `pick=950003`) {
 		t.Error("status=all&exclude_multi=1 included bundled item 950003")
 	}
 
-	// Inspecting off-market 950001 shows canonical model stats, holdout tooltip, full item link, and similar listed 950002.
+	// Inspecting off-market 950001 shows canonical model stats, holdout
+	// tooltip, full item link, and similar listed 950002.
 	_, inspBody := getAnon(t, app, "/market/abyssal/?status=all&pick=950001")
 	mustContain(t, "abyssal market inspector", inspBody,
 		`/items/abyssal/950001/`,

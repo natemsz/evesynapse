@@ -59,25 +59,25 @@
   <table class="mk-table" data-narrow="cards" data-rank="{{$s.RankCol}}">
     <thead><tr>
       <th data-col="title">Item</th>
-      <th class="mt-num">Buy in {{$s.OriginName}}</th>
-      <th class="mt-num">Sell in {{$s.DestName}}</th>
-      <th class="mt-num">Profit/item</th>
-      <th class="mt-num mk-col-iskm3" title="Net profit per cubic meter of cargo space">Profit / m³</th>
-      <th class="mt-num mk-col-margin">Net margin</th>
-      <th class="mt-num">Sold/day ({{$s.DestName}})</th>
-      <th class="mt-num mk-col-profit">Est. profit/day</th>
+      <th class="num">Buy in {{$s.OriginName}}</th>
+      <th class="num">Sell in {{$s.DestName}}</th>
+      <th class="num">Profit/item</th>
+      <th class="num mk-col-iskm3" title="Net profit per cubic meter of cargo space">Profit / m³</th>
+      <th class="num mk-col-margin">Net margin</th>
+      <th class="num">Sold/day ({{$s.DestName}})</th>
+      <th class="num mk-col-profit">Est. profit/day</th>
     </tr></thead>
     <tbody>
     {{range $s.Rows}}
       <tr>
         <td data-sort="{{.ItemName}}"><span class="mk-item"><img src="{{typeIcon .TypeID 64}}" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg"><span class="mk-item-text"><span><a href="/market/?type={{.TypeID}}&amp;region={{$s.DestID}}">{{.ItemName}}</a>{{if .FlowBadge}} <span class="mk-warn" title="Destination volume skewed heavily into buy orders">{{.FlowBadge}}</span>{{end}}</span>{{if .OriginBest}}<small>Cheapest at {{placeLink .OriginStation}} ({{.OriginBest}} ISK)</small>{{end}}{{if .DestBest}}<small>Best buyer at {{placeLink .DestStation}} ({{.DestBest}} ISK)</small>{{end}}</span></span></td>
-        <td class="mt-num">{{sparkFig .BuyPrice .BuySpark}}</td>
-        <td class="mt-num">{{sparkFig .SellPrice .SellSpark}}</td>
-        <td class="mt-num">{{.ProfitItem}}</td>
-        <td class="mt-num mk-col-iskm3"{{if .UnitVolume}} title="{{.UnitVolume}} per unit"{{end}}>{{if .ProfitPerM3}}{{.ProfitPerM3}}{{else}}-{{end}}</td>
-        <td class="mt-num mk-col-margin">{{.MarginPct}}</td>
-        <td class="mt-num">{{.SoldPerDay}}</td>
-        <td class="mt-num mk-col-profit">{{.ProfitDay}}</td>
+        <td class="num">{{sparkFig .BuyPrice .BuySpark}}</td>
+        <td class="num">{{sparkFig .SellPrice .SellSpark}}</td>
+        <td class="num">{{.ProfitItem}}</td>
+        <td class="num mk-col-iskm3"{{if .UnitVolume}} title="{{.UnitVolume}} per unit"{{end}}>{{if .ProfitPerM3}}{{.ProfitPerM3}}{{else}}-{{end}}</td>
+        <td class="num mk-col-margin">{{.MarginPct}}</td>
+        <td class="num">{{.SoldPerDay}}</td>
+        <td class="num mk-col-profit">{{.ProfitDay}}</td>
       </tr>
     {{end}}
     </tbody>
@@ -96,15 +96,15 @@
   <p class="prose">These routes clear the price rules, but {{$s.DestName}} has no recorded sales for them yet, so there is no sold-per-day figure to rank them by. Their sales history is being fetched; each one moves into the table above once it arrives.</p>
   <div class="tw">
   <table class="mk-table">
-    <thead><tr><th data-col="title">Item</th><th class="mt-num">Buy in {{$s.OriginName}}</th><th class="mt-num">Sell in {{$s.DestName}}</th><th class="mt-num">Profit per item</th><th class="mt-num">Margin</th></tr></thead>
+    <thead><tr><th data-col="title">Item</th><th class="num">Buy in {{$s.OriginName}}</th><th class="num">Sell in {{$s.DestName}}</th><th class="num">Profit per item</th><th class="num">Margin</th></tr></thead>
     <tbody>
     {{range $s.Pending}}
       <tr>
         <td>{{template "ui-item" ((itemRef .TypeID .ItemName).Link (printf "/market/?type=%d&region=%d" .TypeID $s.DestID))}}</td>
-        <td class="mt-num">{{sparkFig .BuyPrice .BuySpark}}</td>
-        <td class="mt-num">{{sparkFig .SellPrice .SellSpark}}</td>
-        <td class="mt-num">{{.ProfitItem}}</td>
-        <td class="mt-num">{{.MarginPct}}</td>
+        <td class="num">{{sparkFig .BuyPrice .BuySpark}}</td>
+        <td class="num">{{sparkFig .SellPrice .SellSpark}}</td>
+        <td class="num">{{.ProfitItem}}</td>
+        <td class="num">{{.MarginPct}}</td>
       </tr>
     {{end}}
     </tbody>

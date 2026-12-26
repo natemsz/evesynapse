@@ -1,4 +1,6 @@
-// Package leaderboard is the Top Stations module (/market/leaderboard/): stations ranked by their stored order-book activity. Public; reads stored rows only.
+// Package leaderboard is the Top Stations module (/market/leaderboard/):
+// stations ranked by their stored order-book activity. Public; reads stored
+// rows only.
 package leaderboard
 
 import (

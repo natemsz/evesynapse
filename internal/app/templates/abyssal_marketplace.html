@@ -128,10 +128,10 @@
     <thead>
       <tr>
         <th scope="col" data-col="title">Item</th>
-        <th scope="col" class="mt-num">Roll score</th>
-        <th scope="col" class="mt-num">Our estimate</th>
-        <th scope="col" class="mt-num">Market status</th>
-        <th scope="col" class="mt-num">Last seen</th>
+        <th scope="col" class="num">Roll score</th>
+        <th scope="col" class="num">Our estimate</th>
+        <th scope="col" class="num">Market status</th>
+        <th scope="col" class="num">Last seen</th>
       </tr>
     </thead>
     <tbody>
@@ -147,9 +147,9 @@
             </div>
           </div>
         </td>
-        <td class="mt-num">{{if .HasScore}}<span class="cs-gchip abm-score-{{.ScoreTier}}">{{.ScoreText}}</span>{{else}}<span class="muted">-</span>{{end}}</td>
-        <td class="mt-num abm-estcol">{{if .HasEst}}<span class="abm-estnum">{{.EstText}}</span>{{else}}<span class="muted">Not estimated</span>{{end}}</td>
-        <td class="mt-num">
+        <td class="num">{{if .HasScore}}<span class="cs-gchip abm-score-{{.ScoreTier}}">{{.ScoreText}}</span>{{else}}<span class="muted">-</span>{{end}}</td>
+        <td class="num abm-estcol">{{if .HasEst}}<span class="abm-estnum">{{.EstText}}</span>{{else}}<span class="muted">Not estimated</span>{{end}}</td>
+        <td class="num">
           {{if .Listed}}
           <div class="abm-statuscell">
             {{if .AskText}}<span class="abm-estnum">{{.AskText}}</span>{{else if .AskKind}}<span class="ai-state">{{.AskKind}}</span>{{else}}<span class="ai-state">Listed now</span>{{end}}
@@ -161,7 +161,7 @@
           <span class="ai-state">Off market</span>
           {{end}}
         </td>
-        <td class="mt-num"><small class="muted">{{.LastSeen}}</small></td>
+        <td class="num"><small class="muted">{{.LastSeen}}</small></td>
       </tr>
     {{end}}
     </tbody>

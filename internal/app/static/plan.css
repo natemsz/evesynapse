@@ -132,7 +132,6 @@
 }
 
 /* Buy list, hub split, timeline and cost flow. */
-.plan-buytable th.num, .plan-buytable td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .plan-buytable tfoot td { font-weight: 700; border-top: 2px solid var(--hairline); }
 .plan-buyact { margin: var(--space-3) 0 0; }
 #plan-hubsplit { margin-top: var(--space-4); }

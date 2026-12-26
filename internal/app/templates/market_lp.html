@@ -88,19 +88,19 @@
   {{if .Rows}}
   <div class="tw">
   <table class="lp-table" data-narrow="cards">
-    <thead><tr><th data-col="title">Item</th><th>Store</th><th class="mt-num">Qty</th><th class="mt-num">LP</th><th class="mt-num">ISK</th><th data-col="extra">Also needs</th><th class="mt-num">Worth</th><th class="mt-num">ISK per LP</th><th class="mt-num">Sold per day</th></tr></thead>
+    <thead><tr><th data-col="title">Item</th><th>Store</th><th class="num">Qty</th><th class="num">LP</th><th class="num">ISK</th><th data-col="extra">Also needs</th><th class="num">Worth</th><th class="num">ISK per LP</th><th class="num">Sold per day</th></tr></thead>
     <tbody>
     {{range .Rows}}
       <tr{{if .On}} class="yours"{{end}} data-row-sel data-sel="{{.Href}}">
         <td><span class="lp-item"><img src="{{.IconURL}}" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg"><a href="{{.Href}}" data-l-step="in">{{.Name}}</a></span></td>
         <td><a href="/market/lp/?region={{$.MarketLP.RegionID}}&amp;corp={{.StoreID}}">{{.Store}}</a></td>
-        <td class="mt-num">{{.Quantity}}</td>
-        <td class="mt-num">{{.LPCost}}</td>
-        <td class="mt-num" title="{{.ISKCost}} ISK">{{.ISKCostShort}}</td>
+        <td class="num">{{.Quantity}}</td>
+        <td class="num">{{.LPCost}}</td>
+        <td class="num" title="{{.ISKCost}} ISK">{{.ISKCostShort}}</td>
         <td class="mt-reqs">{{template "reqicons" .Requirements}}</td>
-        <td class="mt-num lp-worth" title="{{.Value}} ISK" data-sort="{{.Value}}">{{sparkFig .ValueShort .Spark}}</td>
-        <td class="mt-num lp-per" data-sort="{{.ISKPerLP}}">{{if .ISKPerLPDir}}<span class="mt-chg {{.ISKPerLPDir}}"><strong>{{.ISKPerLP}}</strong></span>{{else}}<strong>{{.ISKPerLP}}</strong>{{end}}<span class="l-meter lp-meter" aria-hidden="true"><i class="{{geo "w" .MeterPct}}"></i></span></td>
-        <td class="mt-num">{{.TradedDay}}{{if .VolumeWarn}}<br><small class="lp-vol-warn" title="{{.VolumeNote}}">{{.VolumeWarn}}</small>{{end}}</td>
+        <td class="num lp-worth" title="{{.Value}} ISK" data-sort="{{.Value}}">{{sparkFig .ValueShort .Spark}}</td>
+        <td class="num lp-per" data-sort="{{.ISKPerLP}}">{{if .ISKPerLPDir}}<span class="mt-chg {{.ISKPerLPDir}}"><strong>{{.ISKPerLP}}</strong></span>{{else}}<strong>{{.ISKPerLP}}</strong>{{end}}<span class="l-meter lp-meter" aria-hidden="true"><i class="{{geo "w" .MeterPct}}"></i></span></td>
+        <td class="num">{{.TradedDay}}{{if .VolumeWarn}}<br><small class="lp-vol-warn" title="{{.VolumeNote}}">{{.VolumeWarn}}</small>{{end}}</td>
       </tr>
     {{end}}
     </tbody>

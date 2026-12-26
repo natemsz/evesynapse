@@ -197,7 +197,7 @@ func TestCrossSiteRequestsAreRefused(t *testing.T) {
 }
 
 // TestSignOutIsAPost: a link (or an image tag) on another page must
-// not be able to sign the visitor out, so GET no longer does it.
+// not be able to sign the visitor out.
 func TestSignOutIsAPost(t *testing.T) {
 	app, _, q := buildCorpTestApp(t, &countingTransport{})
 	ctx := context.Background()

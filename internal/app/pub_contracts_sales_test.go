@@ -162,7 +162,8 @@ func TestProbeAbyssalSales403AcceptedProvenanceAndCanary(t *testing.T) {
 		t.Fatalf("probeAbyssalSales = (%d, %v), want (3, false)", stored, limited)
 	}
 
-	// Verify 7001 stamped sold_at=departed_at, final_price=250e6, provenance=esi_403_accepted, status=403.
+	// Verify 7001 stamped sold_at=departed_at, final_price=250e6,
+	// provenance=esi_403_accepted, status=403.
 	var soldAt sql.NullTime
 	var finalPrice sql.NullFloat64
 	var prov sql.NullString

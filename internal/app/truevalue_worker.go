@@ -1185,8 +1185,9 @@ var (
 	// tvRuleContractOnly: contract-only items, with no build cost to band
 	// their samples, so asks alone need tvEvidenceOnlyMinListings.
 	tvRuleContractOnly = tvEvidenceRule{SaleWindow: tvEvidenceRetention, AskWindow: tvEvidenceRetention, MinSold: 2, MinLikely: 2, MinAsk: tvEvidenceOnlyMinListings, Decay: true}
-	// tvRuleBlueprint: copies and researched originals: they trade slowly, so likely sales count back to the
-	// blueprint evidence retention, and likely sales and asks need 5.
+	// tvRuleBlueprint: copies and researched originals: they trade slowly, so
+	// likely sales count back to the blueprint evidence retention, and likely
+	// sales and asks need 5.
 	tvRuleBlueprint = tvEvidenceRule{SaleWindow: tvBPEvidenceRetention, AskWindow: tvSampleWindow, MinSold: tvBPMinConfirmed, MinLikely: tvBPMinLikely, MinAsk: tvBPMinAsk}
 	// tvRuleAnySale: the last word for an item with no real market whose
 	// stronger rules found too few samples: any recorded

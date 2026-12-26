@@ -17,7 +17,7 @@
   {{if .Contracts.Rows}}
   <div class="tw">
   <table id="contracts-table" class="ct-table">
-    <thead><tr><th data-col="title">Contract</th><th>Status</th><th>Parties</th><th class="mt-num">Value</th><th>When</th></tr></thead>
+    <thead><tr><th data-col="title">Contract</th><th>Status</th><th>Parties</th><th class="num">Value</th><th>When</th></tr></thead>
     <tbody>
     {{range .Contracts.Rows}}
       <tr class="ct-row{{if .On}} yours{{end}}" data-search="{{.Title}} {{.Type}} {{.Status}} {{.Issuer}} {{.Assignee}} {{.Acceptor}}{{range .Items}} {{.Name}}{{end}}">
@@ -28,7 +28,7 @@
         </td>
         <td><span class="fo-pill fo-state {{.Tone}}">{{.Status}}</span><small class="fo-sub">{{.Type}}{{if .ForCorp}}, for the corporation{{end}}</small></td>
         <td class="ct-parties">{{if .IssuerPending}}<span data-live-region data-poll-url="/labels/character-fragment?id={{.IssuerID}}" data-poll-state="pending"><span class="loading-pulse" aria-hidden="true"></span> Loading name for {{.Issuer}}…</span>{{else}}{{charLink $.ViewerChars .IssuerID .Issuer}}{{end}} <span class="ct-arrow" aria-label="to">→</span> {{if .AssigneePending}}<span data-live-region data-poll-url="/labels/character-fragment?id={{.AssigneeID}}" data-poll-state="pending"><span class="loading-pulse" aria-hidden="true"></span> Loading name for {{.Assignee}}…</span>{{else if .AssigneeIsChar}}{{charLink $.ViewerChars .AssigneeID .Assignee}}{{else if .AssigneeIsCorp}}{{corpLink .AssigneeID .Assignee}}{{else if .Assignee}}{{.Assignee}}{{else}}—{{end}}{{if .Acceptor}}<small class="fo-sub">Accepted by {{if .AcceptorIsCorp}}{{corpLink .AcceptorID .Acceptor}}{{else if .AcceptorPending}}<span data-live-region data-poll-url="/labels/character-fragment?id={{.AcceptorID}}" data-poll-state="pending"><span class="loading-pulse" aria-hidden="true"></span> Loading name for {{.Acceptor}}…</span>{{else}}{{charLink $.ViewerChars .AcceptorID .Acceptor}}{{end}}</small>{{end}}</td>
-        <td class="mt-num"><span class="ct-val">{{.Value}}</span><small class="fo-sub">{{.ValueLabel}}{{if .ValueSub}}, {{.ValueSub}}{{end}}</small></td>
+        <td class="num"><span class="ct-val">{{.Value}}</span><small class="fo-sub">{{.ValueLabel}}{{if .ValueSub}}, {{.ValueSub}}{{end}}</small></td>
         <td>{{if .Left}}<span class="fo-when{{if eq .Tone "bad"}} ct-late{{end}}" title="Expires {{.Expires}}">{{.Left}}</span>{{else if .Completed}}<span class="fo-when">Done {{.Completed}}</span>{{else}}<span class="fo-when">Ended {{.ExpiresOn}}</span>{{end}}<small class="fo-sub">Issued {{.IssuedOn}}</small></td>
       </tr>
     {{end}}

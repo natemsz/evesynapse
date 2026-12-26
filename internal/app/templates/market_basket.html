@@ -70,17 +70,17 @@
 {{if .Own}}<form method="post" action="/market/baskets/{{.Basket.ID}}/qty" class="bk-qty-form" data-frag-submit>{{end}}
 <div class="tw">
 <table class="bk-table" data-narrow="strip">
-  <thead><tr><th data-col="title">Item</th><th class="mt-num">Qty</th><th class="mt-num" data-col="extra">Estimated value</th><th class="mt-num" data-col="figure">Worth</th><th class="mt-num">Share</th><th class="mt-num">Change</th><th class="mt-num">Effect</th></tr></thead>
+  <thead><tr><th data-col="title">Item</th><th class="num">Qty</th><th class="num" data-col="extra">Estimated value</th><th class="num" data-col="figure">Worth</th><th class="num">Share</th><th class="num">Change</th><th class="num">Effect</th></tr></thead>
   <tbody>
   {{range .Items}}
     <tr>
       <td><a href="/market/?type={{.TypeID}}&amp;region={{$v.RegionID}}">{{.Name}}</a></td>
-      <td class="mt-num">{{if $v.Own}}<input type="number" class="bk-qty" name="qty_{{.TypeID}}" value="{{.Qty}}" min="0" max="{{$v.MaxQty}}" step="1" inputmode="numeric" aria-label="Quantity of {{.Name}}">{{else}}{{.Quantity}}{{end}}</td>
-      <td class="mt-num"{{if .Unit}} title="{{.Unit}} ISK"{{end}}>{{if .Unit}}{{.UnitShort}}{{else}}—{{end}}</td>
-      <td class="mt-num"{{if .Value}} title="{{.Value}} ISK"{{end}}>{{if .Value}}{{.ValueShort}}{{else}}<small>No price</small>{{end}}</td>
-      <td class="mt-num" data-sort="{{.Share}}">{{if .Share}}<span class="bk-share l-metered">{{.Share}}{{template "meter" .SharePct}}</span>{{else}}—{{end}}</td>
-      <td class="mt-num">{{if .Chg.Text}}<span class="mt-chg {{.Chg.Dir}}">{{.Chg.Text}}</span>{{else}}—{{end}}</td>
-      <td class="mt-num" data-sort="{{if .Impact}}{{if not .ImpactUp}}-{{end}}{{.Impact}}{{end}}">{{if .Impact}}<span class="mt-chg {{if .ImpactUp}}up{{else}}down{{end}}" title="{{.Impact}} ISK">{{if .ImpactUp}}+{{else}}−{{end}}{{.ImpactShort}}</span>{{else}}—{{end}}</td>
+      <td class="num">{{if $v.Own}}<input type="number" class="bk-qty" name="qty_{{.TypeID}}" value="{{.Qty}}" min="0" max="{{$v.MaxQty}}" step="1" inputmode="numeric" aria-label="Quantity of {{.Name}}">{{else}}{{.Quantity}}{{end}}</td>
+      <td class="num"{{if .Unit}} title="{{.Unit}} ISK"{{end}}>{{if .Unit}}{{.UnitShort}}{{else}}—{{end}}</td>
+      <td class="num"{{if .Value}} title="{{.Value}} ISK"{{end}}>{{if .Value}}{{.ValueShort}}{{else}}<small>No price</small>{{end}}</td>
+      <td class="num" data-sort="{{.Share}}">{{if .Share}}<span class="bk-share l-metered">{{.Share}}{{template "meter" .SharePct}}</span>{{else}}—{{end}}</td>
+      <td class="num">{{if .Chg.Text}}<span class="mt-chg {{.Chg.Dir}}">{{.Chg.Text}}</span>{{else}}—{{end}}</td>
+      <td class="num" data-sort="{{if .Impact}}{{if not .ImpactUp}}-{{end}}{{.Impact}}{{end}}">{{if .Impact}}<span class="mt-chg {{if .ImpactUp}}up{{else}}down{{end}}" title="{{.Impact}} ISK">{{if .ImpactUp}}+{{else}}−{{end}}{{.ImpactShort}}</span>{{else}}—{{end}}</td>
     </tr>
   {{end}}
   </tbody>

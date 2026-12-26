@@ -91,7 +91,6 @@
 .ib-desc .mailbody p { margin: 0 0 0.55rem; line-height: 1.55; }
 .ib-desc .mailbody p:last-child { margin-bottom: 0; }
 .ib-hubs { width: 100%; }
-.ib-hubs .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ib-recipe-meta { display: grid; gap: 0; margin-block-end: var(--space-3); }
 .ib-meta-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding: 0.35rem 0; border-bottom: 1px solid var(--hairline); font-size: var(--fs-sm); }
 .ib-meta-k { color: var(--muted); }
@@ -102,7 +101,6 @@
 .ib-time-chip small { color: var(--muted); }
 .ib-time-chip strong { color: var(--text-bright); font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: var(--fw-num); }
 .ib-mat-table { width: 100%; font-size: var(--fs-sm); }
-.ib-mat-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ib-mat-table tfoot th, .ib-mat-table tfoot td { background: var(--surface-inset); padding-block: var(--space-2); border-top: 1px solid var(--hairline); }
 .ib-mat-table tfoot th { text-align: left; color: var(--text); font-weight: normal; }
 .ib-mat-table tfoot td { color: var(--text-bright); }
@@ -151,7 +149,7 @@
   font-size: var(--fs-2xs); letter-spacing: 0.08em; text-transform: uppercase;
 }
 .ib-spectable tbody th { text-align: left; font-weight: 500; color: var(--text); }
-.ib-spectable .num { text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ib-spectable .num { font-family: var(--font-num); }
 .ib-spectable tr.ib-row-cur { background: var(--row-hover); }
 .ib-spectable tr.ib-row-cur th { color: var(--gold); }
 .ib-spectable td.ib-good { color: var(--good); }

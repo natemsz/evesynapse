@@ -1,7 +1,8 @@
-// Package contracts is the Contracts module: the character contracts page: courier, item and auction contracts. It reads the
-// snapshots core keeps fetched; the fetch itself is core's. It also
-// carries the public contract search and detail pages over the
-// stored public corpus core sweeps and appraises (search.go).
+// Package contracts is the Contracts module: the character contracts page:
+// courier, item and auction contracts. It reads the snapshots core keeps
+// fetched; the fetch itself is core's. It also carries the public contract
+// search and detail pages over the stored public corpus core sweeps and
+// appraises (search.go).
 package contracts
 
 import (

@@ -136,7 +136,8 @@ func TestFoldAssetLocationValues(t *testing.T) {
 
 	f.app.refreshAssetLocationValues(ctx, f.ch)
 
-	// Per-location fold: Tritanium (5,000 Mark / 4,000 Buy) + scored abyssal (185M both) + unscored abyssal (0).
+	// Per-location fold: Tritanium (5,000 Mark / 4,000 Buy) + scored abyssal
+	// (185M both) + unscored abyssal (0).
 	var locMark, locBuy float64
 	var locPriced, locTotal int64
 	if err := f.app.db.QueryRowContext(ctx,

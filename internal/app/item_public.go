@@ -20,7 +20,8 @@ import (
 // redirect from the /ships/{id}/ address.
 // ---------------------------------------------------------------------------
 
-// publicHubRegions are the market hubs shown on item pages, matched by region name so no region ID is hardcoded.
+// publicHubRegions are the market hubs shown on item pages, matched by region
+// name so no region ID is hardcoded.
 var publicHubRegions = []string{"The Forge", "Domain", "Sinq Laison", "Metropolis", "Heimatar"}
 
 type publicHubPrice struct {

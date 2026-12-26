@@ -43,7 +43,7 @@
   {{if .Rows}}
   <div class="tw">
   <table id="mining-table" class="mn-table" data-narrow="cards">
-    <thead><tr><th>Date</th><th data-col="title">Ore</th>{{if .ShowPilot}}<th>Pilot</th>{{end}}<th>Quantity</th><th>Volume</th><th>Est. value</th><th>System</th></tr></thead>
+    <thead><tr><th>Date</th><th data-col="title">Ore</th>{{if .ShowPilot}}<th>Pilot</th>{{end}}<th class="num">Quantity</th><th class="num">Volume</th><th class="num">Est. value</th><th>System</th></tr></thead>
     <tbody>
     {{range .Rows}}
       <tr class="mining-row{{if .On}} yours{{end}}" data-search="{{.Ore}} {{.System.Name}}"><td>{{.Date}}</td><td><span class="mn-ore"><img src="{{.Icon}}" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg"><a href="{{.Href}}" data-l-step="in">{{.Ore}}</a></span></td>{{if $.MiningPage.ShowPilot}}<td>{{.Pilot}}</td>{{end}}<td class="num">{{.Qty}}</td><td class="num">{{.Volume}}</td><td class="num">{{if .Value}}{{.Value}}{{else}}<span class="muted">no price</span>{{end}}</td><td>{{placeLink .System}}</td></tr>

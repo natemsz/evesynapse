@@ -38,7 +38,7 @@
 /* The order line. Every data cell reads at one size; the small
    second lines (range, region, dates, pilot) sit under the figure. */
 .fo-table td { white-space: normal; vertical-align: middle; }
-.fo-table td.mt-num { white-space: nowrap; }
+.fo-table td.num { white-space: nowrap; }
 .fo-table td:first-child { min-width: 12rem; }
 .fo-sub { display: block; margin-top: 0.15rem; color: var(--muted); font-family: var(--font-body); font-size: var(--fs-xs); font-weight: 400; }
 .fo-item { display: inline-flex; align-items: center; gap: var(--space-2); }
@@ -87,7 +87,7 @@ tbody tr.order-beaten { --row-edge: var(--bad); --row-edge-w: 3px; }
    compact beside it. */
 .ct .l-panes { --l-insp: 23rem; }
 .ct-table td { white-space: normal; vertical-align: top; }
-.ct-table td.mt-num { white-space: nowrap; }
+.ct-table td.num { white-space: nowrap; }
 .ct-table td.ct-what { width: 100%; min-width: 18rem; }
 .ct-title { display: block; color: var(--text-bright); }
 .ct-route { display: block; margin-top: 0.2rem; }

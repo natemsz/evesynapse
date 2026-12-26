@@ -202,7 +202,6 @@
         {{range $ov.DirClones}}{{template "ovclone" .}}{{end}}
       </div>
       {{end}}
-      <p class="prose">Skills, clones and implants render from the character's stored snapshots. A section dims on its own while its snapshot is still warming.</p>
     </section>
 
     <section class="l-pane l-pane--main ov-main" aria-label="Character sheet">
@@ -347,7 +346,7 @@
           </form>
         </details>
         {{end}}
-        <div class="insp-foot"><span>{{.ImplantCount}} implant{{if ne .ImplantCount 1}}s{{end}} installed</span><span>Clones snapshot loaded</span></div>
+        <div class="insp-foot"><span>{{.ImplantCount}} implant{{if ne .ImplantCount 1}}s{{end}} installed</span></div>
         {{end}}
       {{else}}
         {{with $ov.SkillInsp}}
@@ -373,7 +372,6 @@
           <div class="modrow"><span>Secondary attribute</span><span class="modrow-val">{{.Secondary}}</span></div>
           {{if .SPPerMinute}}<div class="modrow"><span>Training speed</span><span class="modrow-val">{{.SPPerMinute}} SP per minute</span></div>{{end}}
         </div>
-        <div class="insp-foot"><span>Inspector follows the selected row</span><span>Skills snapshot loaded</span></div>
         {{end}}
       {{end}}
     </aside>
@@ -384,8 +382,7 @@
 
   {{if $ov.Colonies}}
   <section class="l-panel ov-colonies l-root">
-    <h3>Colonies</h3>
-    <p class="ov-note">Per-colony detail from the stored colony snapshots, the same rows as <a href="/planets/?character={{$v.CharacterID}}">My Colonies</a>.</p>
+    <div class="l-panel-head"><h3>Colonies</h3><a href="/planets/?character={{$v.CharacterID}}">My Colonies</a></div>
     <div class="tw">
     <table class="ov-table">
       <thead><tr><th>Colony</th><th>Output</th><th>Extractors</th><th>Factories</th><th>Extractor expiry</th><th>Updated</th></tr></thead>

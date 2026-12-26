@@ -72,17 +72,17 @@
 {{else if .Orders.OpenRows}}
 <div class="tw">
 <table class="fo-table fo-open" data-narrow="cards">
-  <thead><tr><th data-col="title">Item</th><th>Side</th><th class="mt-num" data-col="figure">Price</th><th data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="mt-num">Left</th><th>Location</th><th>Expires</th></tr></thead>
+  <thead><tr><th data-col="title">Item</th><th>Side</th><th class="num" data-col="figure">Price</th><th data-col="extra">Trend, 30 days</th><th>Status</th><th>Competition</th><th class="num">Left</th><th>Location</th><th>Expires</th></tr></thead>
   <tbody>
   {{range .Orders.OpenRows}}
     <tr{{if .Beaten}} class="order-beaten" data-beaten="1"{{end}}>
       <td><span class="fo-item"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg">{{itemLink .TypeID .Item}}{{if .Corp}} <span class="fo-tag">Corp</span>{{end}}</span></td>
       <td><span class="fo-side {{.Side}}">{{.Side}}</span>{{if .Range}}<small class="fo-sub">range {{.Range}}</small>{{end}}</td>
-      <td class="mt-num">{{sparkFigFallback .Price .Spark}}</td>
+      <td class="num">{{sparkFigFallback .Price .Spark}}</td>
       <td class="fo-trend" data-col="extra">{{.Line}}</td>
       <td>{{if .Status}}<span class="fo-pill {{.Tone}}">{{.Status}}</span>{{end}}</td>
       <td>{{if .Heat}}<span class="fo-heat {{.HeatTone}}" title="{{.HeatNote}}">{{.Heat}}</span>{{end}}</td>
-      <td class="mt-num"><span class="fo-vol">{{.Volume}}</span>{{template "meter" .LeftPct}}</td>
+      <td class="num"><span class="fo-vol">{{.Volume}}</span>{{template "meter" .LeftPct}}</td>
       <td>{{placeLink .Loc}}{{if .Region}}<small class="fo-sub">{{.Region}}</small>{{end}}</td>
       <td><span class="fo-when" title="{{.Expires}}">{{if .Left}}{{.Left}}{{else}}{{.Expires}}{{end}}</span>{{if .ExpiresOn}}<small class="fo-sub">{{.ExpiresOn}}</small>{{end}}<small class="fo-sub">issued {{.IssuedOn}}</small></td>
     </tr>
@@ -104,15 +104,15 @@
 {{else if .Orders.HistoryRows}}
 <div class="tw">
 <table class="fo-table" data-narrow="cards">
-  <thead><tr><th data-col="title">Item</th><th>Side</th><th class="mt-num" data-col="figure">Price</th><th data-col="extra">Trend, 30 days</th><th class="mt-num">Left</th><th>Location</th><th>State</th><th>Issued</th></tr></thead>
+  <thead><tr><th data-col="title">Item</th><th>Side</th><th class="num" data-col="figure">Price</th><th data-col="extra">Trend, 30 days</th><th class="num">Left</th><th>Location</th><th>State</th><th>Issued</th></tr></thead>
   <tbody>
   {{range .Orders.HistoryRows}}
     <tr>
       <td><span class="fo-item"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg">{{itemLink .TypeID .Item}}{{if .Corp}} <span class="fo-tag">Corp</span>{{end}}</span></td>
       <td><span class="fo-side {{.Side}}">{{.Side}}</span></td>
-      <td class="mt-num">{{sparkFigFallback .Price .Spark}}</td>
+      <td class="num">{{sparkFigFallback .Price .Spark}}</td>
       <td class="fo-trend" data-col="extra">{{.Line}}</td>
-      <td class="mt-num">{{.Volume}}</td>
+      <td class="num">{{.Volume}}</td>
       <td>{{placeLink .Loc}}</td>
       <td><span class="fo-pill fo-state {{.StateTone}}">{{.State}}</span></td>
       <td>{{.IssuedOn}}</td>
@@ -132,13 +132,13 @@
   {{if .Orders.LifecycleRows}}
 <div class="tw">
 <table class="fo-table" data-narrow="cards">
-  <thead><tr><th data-col="title">Item</th><th>Location</th><th class="mt-num" data-col="figure">Price</th><th>Filled</th><th>Time open</th><th>Outcome</th></tr></thead>
+  <thead><tr><th data-col="title">Item</th><th>Location</th><th class="num" data-col="figure">Price</th><th>Filled</th><th>Time open</th><th>Outcome</th></tr></thead>
   <tbody>
   {{range .Orders.LifecycleRows}}
     <tr>
       <td><span class="fo-item"><img src="https://images.evetech.net/types/{{.TypeID}}/icon?size=32" alt="" width="28" height="28" loading="lazy" data-fallback-src="/static/img/item.svg">{{itemLink .TypeID .Item}}</span></td>
       <td>{{placeLink .Loc}}</td>
-      <td class="mt-num">{{.Price}}</td>
+      <td class="num">{{.Price}}</td>
       <td><span class="fo-vol">{{.Filled}}</span><span class="l-meter{{if .FilledOK}} full{{end}}" aria-hidden="true"><i class="{{geo "w" .FilledPct}}"></i></span></td>
       <td>{{.OpenDuration}}</td>
       <td><span class="fo-pill fo-state{{if .FilledOK}} good{{end}}">{{.Outcome}}</span></td>

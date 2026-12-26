@@ -107,11 +107,12 @@ func (app *Application) loadBotGuardSecret(ctx context.Context) {
 	app.botGuardKey = key
 }
 
-// networkOf names the visitor's network as the edge reports it:
-// the ASN header an admin configures (BOT_GUARD_ASN_HEADER, filled
-// by a Cloudflare request header rule from ip.src.asnum), else
-// Cloudflare's CF-IPCountry. Both are read only where Cloudflare's headers can be believed (module.FromCloudflare). A value of the wrong shape counts
-// as no network. Empty when nothing names one.
+// networkOf names the visitor's network as the edge reports it: the ASN header
+// an admin configures (BOT_GUARD_ASN_HEADER, filled by a Cloudflare request
+// header rule from ip.src.asnum), else Cloudflare's CF-IPCountry. Both are
+// read only where Cloudflare's headers can be believed
+// (module.FromCloudflare). A value of the wrong shape counts as no network.
+// Empty when nothing names one.
 func (app *Application) networkOf(r *http.Request) string {
 	if !module.FromCloudflare(r) {
 		return ""

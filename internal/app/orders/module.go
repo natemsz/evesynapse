@@ -1,5 +1,6 @@
-// Package orders is the Orders module: the character market orders page: open orders, history and order lifecycle. It reads the
-// snapshots core keeps fetched; the fetch itself is core's.
+// Package orders is the Orders module: the character market orders page: open
+// orders, history and order lifecycle. It reads the snapshots core keeps
+// fetched; the fetch itself is core's.
 package orders
 
 import (

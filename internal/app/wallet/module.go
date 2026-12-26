@@ -1,5 +1,6 @@
-// Package wallet is the Wallet module: the character wallet page: balance, journal, transactions, the balance history and the wallet-flow cells. It reads the
-// snapshots core keeps fetched; the fetch itself is core's.
+// Package wallet is the Wallet module: the character wallet page: balance,
+// journal, transactions, the balance history and the wallet-flow cells. It
+// reads the snapshots core keeps fetched; the fetch itself is core's.
 package wallet
 
 import (

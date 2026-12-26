@@ -1,4 +1,6 @@
-// Package tradefinder is the Tradefinder module (/market/tradefinder/): cross-region routes ranked from the stored region statistics. Public; reads stored rows only and queues pending routes for signed-in visitors.
+// Package tradefinder is the Tradefinder module (/market/tradefinder/):
+// cross-region routes ranked from the stored region statistics. Public; reads
+// stored rows only and queues pending routes for signed-in visitors.
 package tradefinder
 
 import (

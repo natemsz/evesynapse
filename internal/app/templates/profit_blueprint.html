@@ -13,7 +13,7 @@
 {{if .Jobs}}
 <div class="tw">
 <table>
-  <thead><tr><th>Delivered</th><th class="mt-num">Runs</th><th class="mt-num">Made</th><th class="mt-num">Sold</th><th class="mt-num">Brought</th><th class="mt-num">Inputs then</th><th class="mt-num">Job cost</th></tr></thead>
+  <thead><tr><th>Delivered</th><th class="num">Runs</th><th class="num">Made</th><th class="num">Sold</th><th class="num">Brought</th><th class="num">Inputs then</th><th class="num">Job cost</th></tr></thead>
   <tbody>
   {{range .Jobs}}
     <tr>
@@ -49,12 +49,12 @@
           {{end}}
         </details>{{end}}
       </td>
-      <td class="mt-num">{{.Runs}}</td>
-      <td class="mt-num">{{.Units}}</td>
-      <td class="mt-num">{{.Sold}}{{if .Lost}}<br><small class="mt-reqs">{{.Lost}} lost</small>{{end}}</td>
-      <td class="mt-num">{{.Revenue}}</td>
-      <td class="mt-num">{{.AtTime}}</td>
-      <td class="mt-num">{{.Cost}}</td>
+      <td class="num">{{.Runs}}</td>
+      <td class="num">{{.Units}}</td>
+      <td class="num">{{.Sold}}{{if .Lost}}<br><small class="mt-reqs">{{.Lost}} lost</small>{{end}}</td>
+      <td class="num">{{.Revenue}}</td>
+      <td class="num">{{.AtTime}}</td>
+      <td class="num">{{.Cost}}</td>
     </tr>
   {{end}}
   </tbody>

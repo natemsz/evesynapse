@@ -838,7 +838,7 @@
 .abm-price { color: var(--text-bright); font-family: var(--font-num); font-size: var(--fs-md); font-weight: var(--fw-num); line-height: 1.25; white-space: nowrap; }
 .abm-seen { color: var(--muted); font-size: var(--fs-2xs); }
 .abm-table { width: 100%; }
-.abm-table .mt-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; vertical-align: middle; }
+.abm-table .num { vertical-align: middle; }
 .abm-row { cursor: pointer; }
 .abm-itemcell { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; }
 .abm-icon { flex: none; border-radius: var(--r-xs); border: 1px solid var(--hairline); background: var(--panel); margin-top: 0.1rem; }
@@ -850,7 +850,6 @@
 .abm-estnum { font-family: var(--font-num); font-weight: var(--fw-num); color: var(--text-bright); }
 .abm-statuscell { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 0.15rem; }
 .abm-table.is-narrow .abm-statuscell { display: flex; align-items: flex-start; text-align: left; }
-.abm-table.is-narrow .mt-num { text-align: left; }
 .abm-openbtn { margin-top: 0.15rem; }
 .abm-table.is-narrow .abm-openbtn { margin-top: 0.35rem; width: 100%; text-align: center; }
 .abm-deal-good { color: var(--good); font-variant-numeric: tabular-nums; }

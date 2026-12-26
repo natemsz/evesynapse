@@ -538,7 +538,8 @@ func TestSupercapAndATShipThinBookContractHandoff(t *testing.T) {
 		t.Errorf("Nyx live Buy telemetry lost: got %.0f, want 1.707B", nyxResolved.BuyRef)
 	}
 
-	// 2. Avatar: 1 lone sell at 180B + troll buy at 1.97B, zero history -> hands off to 142.7B contract estimate.
+	// 2. Avatar: 1 lone sell at 180B + troll buy at 1.97B, zero history ->
+	// hands off to 142.7B contract estimate.
 	avatarSells := []Order{{Price: 180e9, VolumeRemain: 1, MinVolume: 1, Duration: 90}}
 	avatarBuys := []Order{{Price: 1.969e9, VolumeRemain: 1, MinVolume: 1, Duration: 90}}
 	avatarBook, ok := ComputeItemPrice(10000002, 11567, avatarSells, avatarBuys, nil, nil, BuyTarget{}, now)

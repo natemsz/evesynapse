@@ -1,4 +1,5 @@
-// Package restock is the Restock Planner module (/market/restock/): target stock levels per item against what the account has listed. Signed-in only.
+// Package restock is the Restock Planner module (/market/restock/): target
+// stock levels per item against what the account has listed. Signed-in only.
 package restock
 
 import (

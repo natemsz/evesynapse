@@ -383,7 +383,9 @@ func OrderRangeLabel(r string) string {
 // spoke for a line. The strings are stored on priced rows, so
 // they are data, not display text; pages word them for readers.
 const (
-	// AppraisalTierRetiredTypical: the typical sell, the region's order median. Nothing prices at it any more; appraisals saved with it still word their lines.
+	// AppraisalTierRetiredTypical: the typical sell, the region's order
+	// median. Nothing prices at it any more; appraisals saved with it still
+	// word their lines.
 	AppraisalTierRetiredTypical = "typical"
 	// AppraisalTierWorth: the engine's estimated value (Mark) at the
 	// basis hub.
@@ -429,7 +431,8 @@ const (
 	AppraisalTierBuildCost = "build_cost"
 	// AppraisalTierUnpriced: no tier could price the line.
 	AppraisalTierUnpriced = "unpriced"
-	// The typical tiers of the other pricing modes (the typical buy, or split between the two typicals): kept for the same saved appraisals.
+	// The typical tiers of the other pricing modes (the typical buy, or split
+	// between the two typicals): kept for the same saved appraisals.
 	AppraisalTierRetiredTypicalBuy       = "typical_buy"
 	AppraisalTierRetiredTypicalSplit     = "typical_split"
 	AppraisalTierRetiredTypicalSplitSell = "typical_split_sell"

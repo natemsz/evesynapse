@@ -227,7 +227,7 @@
      wrapping its text columns instead (an order book: price,
      volume, and the station wrapping under its own column). */
   .tw table[data-narrow="scroll"]:not(.cal) { width: 100%; }
-  .tw table[data-narrow="scroll"]:not(.cal) td:not(.num, .mt-num) { white-space: normal; overflow-wrap: anywhere; }
+  .tw table[data-narrow="scroll"]:not(.cal) td:not(.num) { white-space: normal; overflow-wrap: anywhere; }
   /* Phone sheets (app.js "Phone sheets"): a data-narrow="sheet" block leaves
      the page flow and rises from the bottom edge in the top layer,
      animating cleanly both in (@starting-style) and out (deterministic

@@ -77,9 +77,9 @@ func TestSkillLevelTrainingPulsesOwnLevel(t *testing.T) {
 	}
 }
 
-// TestMapJumpRendersCanonicalIconAndEscapesName renders the shared mini-map icon link for a solar system,
-// escapes the system name in attributes, and returns empty when the
-// system ID is missing.
+// TestMapJumpRendersCanonicalIconAndEscapesName renders the shared mini-map
+// icon link for a solar system, escapes the system name in attributes, and
+// returns empty when the system ID is missing.
 func TestMapJumpRendersCanonicalIconAndEscapesName(t *testing.T) {
 	if got := mapJump(0, "Jita"); got != "" {
 		t.Fatalf("mapJump(0, Jita) = %q, want empty", got)

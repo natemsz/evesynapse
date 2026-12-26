@@ -16,19 +16,19 @@
 <div class="bk-head"><h2 class="bk-title">All baskets</h2><small>Trend charts each basket's worth over its last 30 days. Open a basket for its detail.</small></div>
 <div class="tw">
 <table class="bk-table" data-narrow="cards">
-  <thead><tr><th data-col="title">Basket</th><th>Region</th><th class="mt-num">Items</th><th class="mt-num">Worth now</th><th>Trend, 30 days</th><th class="mt-num">1 day</th><th class="mt-num">7 days</th><th>Kind</th><th data-col="extra"><span class="visually-hidden">Actions</span></th></tr></thead>
+  <thead><tr><th data-col="title">Basket</th><th>Region</th><th class="num">Items</th><th class="num">Worth now</th><th>Trend, 30 days</th><th class="num">1 day</th><th class="num">7 days</th><th>Kind</th><th data-col="extra"><span class="visually-hidden">Actions</span></th></tr></thead>
   <tbody id="mbk-tbody">
   {{range .List}}
     <tr data-mbk-row="{{.ID}}"{{if not .Preset}} class="bk-own"{{end}}>
       <td><a class="bk-name" href="/market/baskets/{{.ID}}/">{{.Name}}</a></td>
       <td>{{.RegionName}}</td>
-      <td class="mt-num" data-mbk-count>{{.Items}}</td>
-      <td class="mt-num" data-sort="{{.Value}}">{{if .Value}}<span class="bk-worth"><span title="{{.Value}} ISK">{{sparkFigFallback (print .ValueShort " ISK") .Spark}}</span></span>{{if .Partial}} <small class="bk-partial">some unpriced</small>{{end}}{{else}}—{{end}}</td>
+      <td class="num" data-mbk-count>{{.Items}}</td>
+      <td class="num" data-sort="{{.Value}}">{{if .Value}}<span class="bk-worth"><span title="{{.Value}} ISK">{{sparkFigFallback (print .ValueShort " ISK") .Spark}}</span></span>{{if .Partial}} <small class="bk-partial">some unpriced</small>{{end}}{{else}}—{{end}}</td>
       <td class="bk-trend" data-col="extra" data-sort="{{.Chg30.Text}}">{{if .Line}}{{.Line}}{{if .Chg30.Text}}<span class="visually-hidden">{{.Chg30.Text}} over 30 days</span>{{end}}{{end}}</td>
-      <td class="mt-num">{{if .Chg1.Text}}<span class="mt-chg {{.Chg1.Dir}}">{{.Chg1.Text}}</span>{{else}}—{{end}}</td>
-      <td class="mt-num">{{if .Chg7.Text}}<span class="mt-chg {{.Chg7.Dir}}">{{.Chg7.Text}}</span>{{else}}—{{end}}</td>
+      <td class="num">{{if .Chg1.Text}}<span class="mt-chg {{.Chg1.Dir}}">{{.Chg1.Text}}</span>{{else}}—{{end}}</td>
+      <td class="num">{{if .Chg7.Text}}<span class="mt-chg {{.Chg7.Dir}}">{{.Chg7.Text}}</span>{{else}}—{{end}}</td>
       <td>{{if .Preset}}<span class="bk-badge preset">Preset</span>{{else}}<span class="bk-badge yours">Yours</span>{{end}}</td>
-      <td class="mt-num">{{if and $.MarketBaskets.SignedIn (not .Preset)}}<button type="button" class="mbk-edit-btn" data-mbk-edit="{{.ID}}" aria-label="Edit {{.Name}}" title="Edit basket"><svg class="glyph" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="url(#nav-glyph-gradient)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5Z"/><path d="M15 5l4 4"/></g></svg></button>{{end}}</td>
+      <td class="num">{{if and $.MarketBaskets.SignedIn (not .Preset)}}<button type="button" class="mbk-edit-btn" data-mbk-edit="{{.ID}}" aria-label="Edit {{.Name}}" title="Edit basket"><svg class="glyph" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="url(#nav-glyph-gradient)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L8 20l-5 1 1-5Z"/><path d="M15 5l4 4"/></g></svg></button>{{end}}</td>
     </tr>
   {{end}}
   </tbody>

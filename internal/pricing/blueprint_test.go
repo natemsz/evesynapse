@@ -72,7 +72,8 @@ func TestBlueprintPricingEngine(t *testing.T) {
 			t.Errorf("bracketed stamp/note = (%v, %q), want (%v, estimated from 1-run and 4-run copies)", br.UpdatedAt, br.Note, oldAt)
 		}
 
-		// Scale up 5 runs from 4-run likely_sale (8.5M, not 12M ask_only): concave 0.65 for T2, linear 1.0 for drop_margin.
+		// Scale up 5 runs from 4-run likely_sale (8.5M, not 12M ask_only):
+		// concave 0.65 for T2, linear 1.0 for drop_margin.
 		t2Up, ok := EstimateCopyRuns(BlueprintKey{TypeID: 1002, IsCopy: true, Runs: 5, ME: -1, TE: -1}, rows, BPClassT2Invented)
 		if !ok {
 			t.Fatal("expected T2 scale-up")
@@ -176,7 +177,8 @@ func TestBlueprintPricingEngine(t *testing.T) {
 			t.Errorf("T2 note = %q", t2Price.Note)
 		}
 
-		// 4. Drop / Faction BPC: liquid positive margin prices; illiquid or negative margin stays honest gap.
+		// 4. Drop / Faction BPC: liquid positive margin prices; illiquid or
+		// negative margin stays honest gap.
 		dropLiq := BlueprintFormulaInput{
 			TypeID:           2003,
 			BPClass:          BPClassDropMargin,

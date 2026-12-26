@@ -433,10 +433,10 @@ func (app *Application) finishIdentityLogin(w http.ResponseWriter, r *http.Reque
 	http.Redirect(w, r, app.signInTarget(ctx), http.StatusSeeOther)
 }
 
-// relinkScopesFor resolves a targeted re-link request: the module must
-// be known to the scope surfaces (manifest or module declaration) and the character must be linked to the session's
-// account. ok is false otherwise, so one cannot probe other accounts'
-// characters.
+// relinkScopesFor resolves a targeted re-link request: the module must be
+// known to the scope surfaces (manifest or module declaration) and the
+// character must be linked to the session's account. ok is false otherwise, so
+// one cannot probe other accounts' characters.
 func (app *Application) relinkScopesFor(r *http.Request, moduleID string) (scopes []string, ok bool) {
 	m, found := relinkModule(moduleID)
 	if !found || len(m.Scopes) == 0 {

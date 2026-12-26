@@ -219,7 +219,8 @@ func TestAbyssalMarketplaceDerivedSearchAndSort(t *testing.T) {
 		t.Error("derived_min=3.5 included items below threshold or missing derived stat")
 	}
 
-	// Incompatible derived_key for shield_booster (e.g. per_cpu) must be cleared rather than returning 0 rows.
+	// Incompatible derived_key for shield_booster (e.g. per_cpu) must be
+	// cleared rather than returning 0 rows.
 	_, incompat := getAnon(t, app, "/market/abyssal/?status=all&family=shield_booster&derived_key=per_cpu")
 	mustContain(t, "incompatible derived key cleared", incompat, "4 rolled items", "pick=960001", "pick=960002", "pick=960003", "pick=960004")
 	if strings.Contains(incompat, "Derived: Output per CPU") {
@@ -230,9 +231,10 @@ func TestAbyssalMarketplaceDerivedSearchAndSort(t *testing.T) {
 	_, noKeySort := getAnon(t, app, "/market/abyssal/?status=all&family=shield_booster&sort=derived_desc")
 	mustContain(t, "derived_desc without key falls back", noKeySort, "4 rolled items", `value="newest" selected`)
 
-	// Sort by derived_desc with family=shield_booster&derived_key=per_gj_per_sec:
-	// 960004 (pct 0.96, val 3.0) must appear before 960001 (pct 0.90, val 4.2) before 960002 (pct 0.40, val 1.8),
-	// and 960003 (missing key) is excluded.
+	// Sort by derived_desc with
+	// family=shield_booster&derived_key=per_gj_per_sec: 960004 (pct 0.96, val
+	// 3.0) must appear before 960001 (pct 0.90, val 4.2) before 960002 (pct
+	// 0.40, val 1.8), and 960003 (missing key) is excluded.
 	_, sorted := getAnon(t, app, "/market/abyssal/?status=all&family=shield_booster&derived_key=per_gj_per_sec&sort=derived_desc")
 	mustContain(t, "derived sort", sorted, "3 rolled items", "pick=960004", "pick=960001", "pick=960002")
 	if strings.Contains(sorted, "pick=960003") {

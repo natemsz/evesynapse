@@ -692,7 +692,7 @@ a.l-stat:hover { text-decoration: none; }
 .l-metered > * { flex: none; min-width: var(--l-meter-figure, 0); }
 .l-metered > .l-meter { flex: 1 1 var(--l-meter, 4rem); min-width: 0; max-width: var(--l-meter, none); margin-top: 0; }
 .l-metered--end { flex-direction: row-reverse; text-align: right; }
-:is(.num, .mt-num) > .l-metered { justify-content: flex-end; }
+.num > .l-metered { justify-content: flex-end; }
 
 /* Reusable pagination controls (templates/pager.html). */
 .l-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.3rem; }
@@ -1108,9 +1108,8 @@ a.l-stat:hover { text-decoration: none; }
 .tw > table { max-width: 100%; }
 /* On for the moment app.js reads how wide each column wants to be. */
 #main-content table.is-natural { width: max-content; min-width: 0; max-width: none; }
-/* Figures: .num on a header cell and on the cells under it. .mt-num
-   is its older name. */
-:is(th, td):is(.num, .mt-num) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Figures: .num on a header cell and on the cells under it. */
+:is(th, td).num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* A button in a table keeps its words on one line. */
 td .btn { white-space: nowrap; }
 /* Key/value tables (th + td rows, no header row) inside a pane wrap
@@ -1163,12 +1162,6 @@ td .btn { white-space: nowrap; }
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-bright);
-}
-/* A numeric cell is a figure, not a two-up fact: it takes the
-   card's full width and never wraps its unit onto a second line. */
-#main-content table.is-narrow > :is(tbody, tfoot) > tr > td.num {
-  grid-column: 1 / -1;
-  white-space: nowrap;
 }
 #main-content table.is-narrow > :is(tbody, tfoot) > tr > td[data-label]:not(:first-child)::before {
   content: attr(data-label);
@@ -1478,10 +1471,6 @@ tbody tr[data-row-sel] { cursor: pointer; }
 #main-content [data-narrow="cards"].is-narrow > tbody > tr > td:not([data-col="title"]):not([data-col="figure"]):not([data-col="controls"]):not(:first-child) {
   text-align: left;
   align-content: start;
-}
-#main-content [data-narrow="cards"].is-narrow > tbody > tr > td.num:not([data-col="figure"]):not(:first-child) {
-  grid-column: auto;
-  text-align: left;
 }
 .l-chips .fchip {
   display: inline-flex; align-items: center; gap: var(--space-2);

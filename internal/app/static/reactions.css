@@ -76,7 +76,6 @@
 /* Screener. */
 .rx-screen { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .rx-screen-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
-.rx-table td.num, .rx-table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rx-sub { display: block; color: var(--muted); }
 .rx-table td.num .rx-sub { white-space: normal; }
 .rx-gap { color: var(--muted); }

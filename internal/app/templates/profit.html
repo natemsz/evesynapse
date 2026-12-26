@@ -101,16 +101,16 @@
 <div class="pf-act-grid">
 <div class="tw">
 <table>
-  <thead><tr><th>Activity</th><th>Rhythm</th><th class="mt-num">In</th><th class="mt-num">Costs</th><th class="mt-num">Net</th><th class="mt-num">Kept %</th></tr></thead>
+  <thead><tr><th>Activity</th><th>Rhythm</th><th class="num">In</th><th class="num">Costs</th><th class="num">Net</th><th class="num">Kept %</th></tr></thead>
   <tbody>
   {{range .Activities}}
     <tr{{if .Active}} class="pf-act-on"{{end}}>
       <td><a href="{{.FilterHref}}">{{.Label}}</a><br><small class="mt-reqs">{{.Note}}</small></td>
       <td>{{if .Rhythm}}<svg class="pf-rhythm" viewBox="0 0 {{.Rhythm.W}} {{.Rhythm.H}}" width="104" height="24" aria-hidden="true"><line class="pf-rhythm-zero" x1="0" y1="{{.Rhythm.ZeroY}}" x2="{{.Rhythm.W}}" y2="{{.Rhythm.ZeroY}}"/>{{range .Rhythm.Bars}}<rect class="{{.Class}}" x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}"/>{{end}}</svg>{{end}}</td>
-      <td class="mt-num">{{.Income}}</td>
-      <td class="mt-num">{{.Costs}}</td>
-      <td class="mt-num"><strong class="{{signClass .Net}}">{{.Net}}</strong></td>
-      <td class="mt-num">{{if .KeptPct}}{{.KeptPct}}{{else}}—{{end}}</td>
+      <td class="num">{{.Income}}</td>
+      <td class="num">{{.Costs}}</td>
+      <td class="num"><strong class="{{signClass .Net}}">{{.Net}}</strong></td>
+      <td class="num">{{if .KeptPct}}{{.KeptPct}}{{else}}—{{end}}</td>
     </tr>
   {{end}}
   </tbody>
@@ -141,7 +141,7 @@
 </div>
 <div class="tw">
 <table>
-  <thead><tr><th>Item</th><th class="mt-num">Sold</th><th class="mt-num">Sold for</th><th class="mt-num">Margin</th><th class="mt-num">Margin %</th><th class="mt-num">vs before</th></tr></thead>
+  <thead><tr><th>Item</th><th class="num">Sold</th><th class="num">Sold for</th><th class="num">Margin</th><th class="num">Margin %</th><th class="num">vs before</th></tr></thead>
   <tbody>
   {{range .ItemGroups}}{{if .Title}}<tr class="pf-group-row" data-sort-barrier><td colspan="6">{{.Title}}</td></tr>{{end}}{{range .Rows}}
     <tr{{if not .Covered}} class="pf-unc-row"{{end}}>
@@ -156,11 +156,11 @@
             <button class="btn" type="submit">Save</button>
           </form></details>{{end}}
       </td>
-      <td class="mt-num">{{.Sold}}</td>
-      <td class="mt-num">{{.Revenue}}</td>
-      <td class="mt-num"><strong class="{{signClass .Margin}}">{{.Margin}}</strong>{{if .CoveredOf}}<br><small class="mt-reqs">{{.CoveredOf}}</small>{{end}}</td>
-      <td class="mt-num"><span class="{{signClass .MarginPct}}">{{.MarginPct}}</span></td>
-      <td class="mt-num">{{if .Delta}}<span class="mt-chg {{.DeltaDir}}">{{.Delta}}</span>{{else}}<small class="mt-reqs">new</small>{{end}}</td>
+      <td class="num">{{.Sold}}</td>
+      <td class="num">{{.Revenue}}</td>
+      <td class="num"><strong class="{{signClass .Margin}}">{{.Margin}}</strong>{{if .CoveredOf}}<br><small class="mt-reqs">{{.CoveredOf}}</small>{{end}}</td>
+      <td class="num"><span class="{{signClass .MarginPct}}">{{.MarginPct}}</span></td>
+      <td class="num">{{if .Delta}}<span class="mt-chg {{.DeltaDir}}">{{.Delta}}</span>{{else}}<small class="mt-reqs">new</small>{{end}}</td>
     </tr>
   {{end}}{{end}}
   </tbody>
@@ -176,19 +176,19 @@
 <h3>Open positions<span class="info-tip" tabindex="0"><span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">Stock you bought or built and still hold, priced at its market price (Mark) in The Forge, else its sell price: the ISK sitting in the hero's gap. Stock used up, lost or moved away no longer counts. The totals tie to the hero's gap chip and to the prices behind the Not explained drift estimate.</span></span></h3>
 <div class="tw">
 <table class="pf-pos-table">
-  <thead><tr><th>Item</th><th class="mt-num">Held</th><th class="mt-num">Cost</th><th class="mt-num">Worth now</th><th class="mt-num">Not yet sold</th></tr></thead>
+  <thead><tr><th>Item</th><th class="num">Held</th><th class="num">Cost</th><th class="num">Worth now</th><th class="num">Not yet sold</th></tr></thead>
   <tbody>
   {{range .Positions}}
     <tr id="pos-{{.TypeID}}">
       <td><a href="/market/?type={{.TypeID}}">{{.Name}}</a>{{if .Source}} <small class="mt-reqs">({{.Source}})</small>{{end}}</td>
-      <td class="mt-num">{{.Quantity}}</td>
-      <td class="mt-num">{{.Cost}}</td>
-      <td class="mt-num">{{if .Value}}{{sparkFig .Value .Spark}}<br><svg class="pf-sharebar" viewBox="0 0 90 6" width="90" height="6" aria-hidden="true"><rect class="pf-share-track" x="0" y="0" width="90" height="6"/><rect class="pf-share-fill" x="0" y="0" width="{{printf "%.1f" .ShareW}}" height="6"/></svg>{{else}}<small>No price</small>{{end}}</td>
-      <td class="mt-num">{{if .Unrealized}}<span class="mt-chg {{.Dir}}">{{.Unrealized}}</span>{{else}}—{{end}}</td>
+      <td class="num">{{.Quantity}}</td>
+      <td class="num">{{.Cost}}</td>
+      <td class="num">{{if .Value}}{{sparkFig .Value .Spark}}<br><svg class="pf-sharebar" viewBox="0 0 90 6" width="90" height="6" aria-hidden="true"><rect class="pf-share-track" x="0" y="0" width="90" height="6"/><rect class="pf-share-fill" x="0" y="0" width="{{printf "%.1f" .ShareW}}" height="6"/></svg>{{else}}<small>No price</small>{{end}}</td>
+      <td class="num">{{if .Unrealized}}<span class="mt-chg {{.Dir}}">{{.Unrealized}}</span>{{else}}—{{end}}</td>
     </tr>
   {{end}}
   </tbody>
-  <tfoot><tr><td>Total</td><td></td><td class="mt-num">{{.OpenCost}}</td><td class="mt-num">{{.OpenValue}}</td><td class="mt-num"><span class="mt-chg {{.UnrealDir}}">{{.Unrealized}}</span></td></tr></tfoot>
+  <tfoot><tr><td>Total</td><td></td><td class="num">{{.OpenCost}}</td><td class="num">{{.OpenValue}}</td><td class="num"><span class="mt-chg {{.UnrealDir}}">{{.Unrealized}}</span></td></tr></tfoot>
 </table>
 </div>
 </section>
@@ -201,19 +201,19 @@
 {{if .Blueprints}}
 <div class="tw">
 <table>
-  <thead><tr><th>Blueprint output</th><th class="mt-num">Runs</th><th class="mt-num">Built</th><th class="mt-num">Sold</th><th class="mt-num">Realized</th><th class="mt-num">ISK / slot / day</th><th class="mt-num">At the time</th><th class="mt-num">At today's prices</th><th class="mt-num">Since then</th></tr></thead>
+  <thead><tr><th>Blueprint output</th><th class="num">Runs</th><th class="num">Built</th><th class="num">Sold</th><th class="num">Realized</th><th class="num">ISK / slot / day</th><th class="num">At the time</th><th class="num">At today's prices</th><th class="num">Since then</th></tr></thead>
   <tbody>
   {{range .Blueprints}}
     <tr>
       <td><a href="{{.Href}}">{{.Name}}</a>{{if .ReplanHref}} <small><a href="{{.ReplanHref}}">Re-plan</a></small>{{end}}{{range .RealizedNotes}}<br><small class="mt-reqs">{{.}}</small>{{end}}</td>
-      <td class="mt-num">{{.Runs}}</td>
-      <td class="mt-num">{{.Built}}</td>
-      <td class="mt-num">{{.Sold}}{{if .Lost}}<br><small class="mt-reqs">{{.Lost}} lost</small>{{end}}{{if .Built}}<br><svg class="pf-prop" viewBox="0 0 120 8" width="120" height="8" aria-hidden="true"><rect class="pf-prop-track" x="0" y="0" width="120" height="8"/><rect class="sem-kept" x="0" y="0" width="{{printf "%.1f" .SoldW}}" height="8"/></svg>{{end}}{{if .Stock}}<br><small class="mt-reqs">{{if .StockHref}}<a href="{{.StockHref}}">{{.Stock}} still in stock</a>{{else}}{{.Stock}} still in stock{{end}}{{if .StockISK}}, worth {{.StockISK}} at the time{{end}}</small>{{end}}</td>
-      <td class="mt-num">{{if .Realized}}<strong class="{{signClass .Realized}}">{{.Realized}}</strong>{{else}}<small class="mt-reqs">nothing sold yet</small>{{end}}</td>
-      <td class="mt-num">{{if .SlotDay}}<span class="mt-chg {{.SlotDayDir}}">{{.SlotDay}}</span>{{else}}—{{end}}</td>
-      <td class="mt-num">{{if .AtTime}}<span class="mt-chg {{.AtTimeDir}}">{{.AtTime}}</span>{{if .AtTimeNote}}<br><small class="mt-reqs">{{.AtTimeNote}}</small>{{end}}{{else}}<small class="mt-reqs">{{.AtTimeNo}}</small>{{end}}</td>
-      <td class="mt-num">{{if .Today}}<span class="mt-chg {{.TodayDir}}">{{.Today}}</span><br><small class="mt-reqs">{{.TodayNote}}</small>{{else}}<small class="mt-reqs">{{.TodayNo}}</small>{{end}}</td>
-      <td class="mt-num">{{if .Change}}<span class="mt-chg {{.ChangeDir}}">{{.Change}}</span>{{end}}</td>
+      <td class="num">{{.Runs}}</td>
+      <td class="num">{{.Built}}</td>
+      <td class="num">{{.Sold}}{{if .Lost}}<br><small class="mt-reqs">{{.Lost}} lost</small>{{end}}{{if .Built}}<br><svg class="pf-prop" viewBox="0 0 120 8" width="120" height="8" aria-hidden="true"><rect class="pf-prop-track" x="0" y="0" width="120" height="8"/><rect class="sem-kept" x="0" y="0" width="{{printf "%.1f" .SoldW}}" height="8"/></svg>{{end}}{{if .Stock}}<br><small class="mt-reqs">{{if .StockHref}}<a href="{{.StockHref}}">{{.Stock}} still in stock</a>{{else}}{{.Stock}} still in stock{{end}}{{if .StockISK}}, worth {{.StockISK}} at the time{{end}}</small>{{end}}</td>
+      <td class="num">{{if .Realized}}<strong class="{{signClass .Realized}}">{{.Realized}}</strong>{{else}}<small class="mt-reqs">nothing sold yet</small>{{end}}</td>
+      <td class="num">{{if .SlotDay}}<span class="mt-chg {{.SlotDayDir}}">{{.SlotDay}}</span>{{else}}—{{end}}</td>
+      <td class="num">{{if .AtTime}}<span class="mt-chg {{.AtTimeDir}}">{{.AtTime}}</span>{{if .AtTimeNote}}<br><small class="mt-reqs">{{.AtTimeNote}}</small>{{end}}{{else}}<small class="mt-reqs">{{.AtTimeNo}}</small>{{end}}</td>
+      <td class="num">{{if .Today}}<span class="mt-chg {{.TodayDir}}">{{.Today}}</span><br><small class="mt-reqs">{{.TodayNote}}</small>{{else}}<small class="mt-reqs">{{.TodayNo}}</small>{{end}}</td>
+      <td class="num">{{if .Change}}<span class="mt-chg {{.ChangeDir}}">{{.Change}}</span>{{end}}</td>
     </tr>
   {{end}}
   </tbody>
@@ -243,20 +243,20 @@
 {{if .LPStores}}
 <div class="tw">
 <table>
-  <thead><tr><th>Store</th><th class="mt-num">LP earned</th><th class="mt-num">LP spent</th><th class="mt-num">ISK paid</th><th class="mt-num">Items got / sold</th><th class="mt-num">Net ISK</th><th class="mt-num">ISK per LP</th><th class="mt-num">Unsold, worth</th></tr></thead>
+  <thead><tr><th>Store</th><th class="num">LP earned</th><th class="num">LP spent</th><th class="num">ISK paid</th><th class="num">Items got / sold</th><th class="num">Net ISK</th><th class="num">ISK per LP</th><th class="num">Unsold, worth</th></tr></thead>
   <tbody>
   {{range .LPStores}}
     <tr>
       <td>{{.Name}}{{if .Tiers}}<br><small class="mt-reqs">spent: {{.Tiers}}</small>{{end}}
         {{if .Net}}<br><small class="mt-reqs">If LP cost: nothing, {{.Net}}{{if .AtBest}}; the store's best offer now ({{.BestRate}}), <span class="mt-chg {{.AtBestDir}}">{{.AtBest}}</span>{{end}}{{if .AtMedian}}; your usual rate, <span class="mt-chg {{.AtMedianDir}}">{{.AtMedian}}</span>{{end}}{{if .AtCustom}}; your value, <span class="mt-chg {{.AtCustomDir}}">{{.AtCustom}}</span>{{end}}</small>{{end}}
       </td>
-      <td class="mt-num">{{.Earned}}</td>
-      <td class="mt-num">{{.Spent}}</td>
-      <td class="mt-num">{{.ISKPaid}}</td>
-      <td class="mt-num">{{.Acquired}} / {{.Sold}}</td>
-      <td class="mt-num">{{if .Net}}<strong class="mt-chg {{.NetDir}}">{{.Net}}</strong>{{else}}<small class="mt-reqs">nothing sold yet</small>{{end}}</td>
-      <td class="mt-num">{{.PerLP}}</td>
-      <td class="mt-num">{{.Unsold}}</td>
+      <td class="num">{{.Earned}}</td>
+      <td class="num">{{.Spent}}</td>
+      <td class="num">{{.ISKPaid}}</td>
+      <td class="num">{{.Acquired}} / {{.Sold}}</td>
+      <td class="num">{{if .Net}}<strong class="mt-chg {{.NetDir}}">{{.Net}}</strong>{{else}}<small class="mt-reqs">nothing sold yet</small>{{end}}</td>
+      <td class="num">{{.PerLP}}</td>
+      <td class="num">{{.Unsold}}</td>
     </tr>
   {{end}}
   </tbody>

@@ -1358,18 +1358,17 @@ func (app *Application) saveHomeLayout(ctx context.Context, userID int64, layout
 	}
 }
 
-// handleHomeLayout applies one layout change (POST /home/layout):
-// toggle a widget, move one up or down, resize one (action=size,
-// w and h in grid cells), reset to the default, accept a whole new
-// order from a drag (action=order, layout keys comma-joined), add a
-// copy of a widget that allows copies (action=copy), or
-// resize several cards at once (action=sizes, "key:WxH" comma-joined,
-// the gaps Fill gaps closes), or set the whole arrangement, order and
-// sizes (action=arrange, "key:WxH" comma-joined: undo, redo, swaps). A card is named by key (its layout key,
-// "id#2" for a copy), defaulting to widget. Every control is a plain
-// form, so arranging works with no JavaScript: the change saves and
-// bounces back to Customize. Requests with X-Requested-With get JSON
-// instead of the redirect.
+// handleHomeLayout applies one layout change (POST /home/layout): toggle a
+// widget, move one up or down, resize one (action=size, w and h in grid
+// cells), reset to the default, accept a whole new order from a drag
+// (action=order, layout keys comma-joined), add a copy of a widget that allows
+// copies (action=copy), or resize several cards at once (action=sizes,
+// "key:WxH" comma-joined, the gaps Fill gaps closes), or set the whole
+// arrangement, order and sizes (action=arrange, "key:WxH" comma-joined: undo,
+// redo, swaps). A card is named by key (its layout key, "id#2" for a copy),
+// defaulting to widget. Every control is a plain form, so arranging works with
+// no JavaScript: the change saves and bounces back to Customize. Requests with
+// X-Requested-With get JSON instead of the redirect.
 func (app *Application) handleHomeLayout(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := app.userID(ctx)

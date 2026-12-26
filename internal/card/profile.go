@@ -194,8 +194,9 @@ func drawFramedPicture(img *image.RGBA, pic image.Image, x0, y0, side, r float64
 	}
 }
 
-// drawPicture fills a rounded square with a picture cropped to fill
-// it (panel colour where there is none).
+// drawPicture fills a rounded square with a picture cropped to fill it
+// (the panel's color where there is none). A small picture (a 64px item
+// icon) is not blown up past maxUpscale: it sits centered instead.
 func drawPicture(img *image.RGBA, pic image.Image, x0, y0, side, r float64, pal Palette) {
 	inner := roundRect(x0, y0, x0+side, y0+side, r)
 	if pic == nil {
@@ -214,7 +215,13 @@ func drawPicture(img *image.RGBA, pic image.Image, x0, y0, side, r float64, pal 
 	}
 	scaled := image.NewRGBA(image.Rect(0, 0, n, n))
 	xdraw.Draw(scaled, scaled.Bounds(), image.NewUniform(pal.Panel), image.Point{}, xdraw.Src)
-	xdraw.CatmullRom.Scale(scaled, scaled.Bounds(), pic, crop, xdraw.Over, nil)
+	dst := scaled.Bounds()
+	if s := crop.Dx(); s > 0 && float64(n)/float64(s) > maxUpscale {
+		d := int(float64(s) * maxUpscale)
+		off := (n - d) / 2
+		dst = image.Rect(off, off, off+d, off+d)
+	}
+	xdraw.CatmullRom.Scale(scaled, dst, pic, crop, xdraw.Over, nil)
 	ox, oy := int(x0), int(y0)
 	fill(img, inner, func(x, y float64) color.NRGBA {
 		px, py := int(x)-ox, int(y)-oy

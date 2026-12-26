@@ -16,8 +16,6 @@ import (
 	"image/png"
 	"math"
 	"sync"
-
-	xdraw "golang.org/x/image/draw"
 )
 
 // W and H are the card's size, the Open Graph large image ratio.
@@ -353,51 +351,20 @@ func drawPanel(img *image.RGBA, c Card, pal Palette) {
 	fill(img, roundRect(x0, y0, x1, y1, panelR), solid(alpha(pal.Accent, .45)))
 	const inset = 2.0
 	ix0, iy0, ix1, iy1 := x0+inset, y0+inset, x1-inset, y1-inset
-	inner := roundRect(ix0, iy0, ix1, iy1, panelR-inset)
-	pic := c.Picture
-	if pic == nil {
-		fill(img, inner, solid(pal.Panel))
-		cx, cy := (ix0+ix1)/2, (iy0+iy1)/2
-		switch {
-		case c.Badge != nil:
-			drawBadge(img, *c.Badge, cx, cy, pal)
-		case len(c.Bars) > 0:
-			drawBars(img, c.BarsLabel, c.Bars, ix0+36, ix1-36, cy, pal)
-		case c.Mark:
-			drawMark(img, cx-75, cy-75, 150, pal)
-		}
+	if c.Picture != nil {
+		drawPicture(img, c.Picture, ix0, iy0, ix1-ix0, panelR-inset, pal)
 		return
 	}
-	side := int(ix1 - ix0)
-	sb := pic.Bounds()
-	crop := sb
-	if sb.Dx() > sb.Dy() {
-		off := (sb.Dx() - sb.Dy()) / 2
-		crop = image.Rect(sb.Min.X+off, sb.Min.Y, sb.Min.X+off+sb.Dy(), sb.Max.Y)
-	} else if sb.Dy() > sb.Dx() {
-		off := (sb.Dy() - sb.Dx()) / 2
-		crop = image.Rect(sb.Min.X, sb.Min.Y+off, sb.Max.X, sb.Min.Y+off+sb.Dx())
+	fill(img, roundRect(ix0, iy0, ix1, iy1, panelR-inset), solid(pal.Panel))
+	cx, cy := (ix0+ix1)/2, (iy0+iy1)/2
+	switch {
+	case c.Badge != nil:
+		drawBadge(img, *c.Badge, cx, cy, pal)
+	case len(c.Bars) > 0:
+		drawBars(img, c.BarsLabel, c.Bars, ix0+36, ix1-36, cy, pal)
+	case c.Mark:
+		drawMark(img, cx-75, cy-75, 150, pal)
 	}
-	scaled := image.NewRGBA(image.Rect(0, 0, side, side))
-	xdraw.Draw(scaled, scaled.Bounds(), image.NewUniform(pal.Panel), image.Point{}, xdraw.Src)
-	// A small picture (a 64px item icon) is not blown up past
-	// maxUpscale: it sits centred on the panel instead.
-	dst := scaled.Bounds()
-	if s := crop.Dx(); s > 0 && float64(side)/float64(s) > maxUpscale {
-		d := int(float64(s) * maxUpscale)
-		off := (side - d) / 2
-		dst = image.Rect(off, off, off+d, off+d)
-	}
-	xdraw.CatmullRom.Scale(scaled, dst, pic, crop, xdraw.Over, nil)
-	ox, oy := int(ix0), int(iy0)
-	fill(img, inner, func(x, y float64) color.NRGBA {
-		px, py := int(x)-ox, int(y)-oy
-		if px < 0 || py < 0 || px >= side || py >= side {
-			return pal.Panel
-		}
-		i := scaled.PixOffset(px, py)
-		return color.NRGBA{scaled.Pix[i], scaled.Pix[i+1], scaled.Pix[i+2], 0xff}
-	})
 }
 
 // drawBadge sets a large figure centred on (cx, cy) with its caption

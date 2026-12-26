@@ -57,7 +57,7 @@ html.js .hm-go { display: none; }
   border-radius: 999px;
   background: linear-gradient(90deg,
     color-mix(in oklab, var(--bad) 85%, var(--panel)),
-    var(--panel-head, var(--panel)),
+    var(--panel-head),
     color-mix(in oklab, var(--good) 85%, var(--panel)));
 }
 .hm-scale-of { color: var(--muted); }
@@ -81,7 +81,7 @@ html.js .hm-go { display: none; }
   box-sizing: border-box;
   padding: 1px;
   border: 1px solid var(--panel);
-  background: var(--panel-head, var(--panel));
+  background: var(--panel-head);
 }
 .hm-sector-head {
   display: flex;
@@ -157,7 +157,7 @@ html.js .hm-go { display: none; }
 }
 
 /* Six steps each way; the flat and the no-figure tiles sit on the panel. */
-.hm-flat, .hm-none { background: var(--panel-head, var(--panel)); }
+.hm-flat, .hm-none { background: var(--panel-head); }
 .hm-none { color: var(--muted); }
 .hm-up-1 { background: color-mix(in oklab, var(--good) 20%, var(--panel)); }
 .hm-up-2 { background: color-mix(in oklab, var(--good) 30%, var(--panel)); }

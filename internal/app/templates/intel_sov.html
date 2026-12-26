@@ -59,7 +59,7 @@
         {{if .ContestsMore}}<tbody id="sov-contests-more" data-wmore>{{range .ContestsMore}}{{template "sov-contest" .}}{{end}}</tbody>{{end}}
       </table>
       </div>
-      {{if .ContestsMore}}<button type="button" class="btn btn-quiet sov-more" data-expand="sov-contests-more"><span class="sov-more-c">Show all {{.ContestTotal}}</span><span class="sov-more-o">Show fewer</span></button>{{end}}
+      {{if .ContestsMore}}<button type="button" class="btn btn-quiet" data-expand="sov-contests-more" data-less="Show fewer">Show all {{.ContestTotal}}</button>{{end}}
       <p class="sov-note">A contest ends when one side reaches 100%. Fight counts the kills the defending alliance took part in, in the contested constellation, from an hour before the timer: open it to see them.</p>
       {{else}}
       <p class="sov-empty">No sovereignty contests are under way{{if or $.Sov.RegionID $.Sov.AllianceID}} for this filter{{end}}.</p>
@@ -80,7 +80,7 @@
         {{if .VulnMore}}<tbody id="sov-vuln-more" data-wmore>{{range .VulnMore}}{{template "sov-vuln" .}}{{end}}</tbody>{{end}}
       </table>
       </div>
-      {{if .VulnMore}}<button type="button" class="btn btn-quiet sov-more" data-expand="sov-vuln-more"><span class="sov-more-c">Show all {{.VulnTotal}}</span><span class="sov-more-o">Show fewer</span></button>{{end}}
+      {{if .VulnMore}}<button type="button" class="btn btn-quiet" data-expand="sov-vuln-more" data-less="Show fewer">Show all {{.VulnTotal}}</button>{{end}}
       <p class="sov-note">ADM, the activity defense multiplier, runs from 1 to 6: the lower it is, the shorter an attacker's timer.</p>
       {{else}}
       <p class="sov-empty">No windows match{{if or $.Sov.RegionID $.Sov.AllianceID}} this filter{{end}} in the next 24 hours.</p>
@@ -100,7 +100,7 @@
         {{if .FightsMore}}<tbody id="sov-fights-more" data-wmore>{{range .FightsMore}}{{template "sov-ended" .}}{{end}}</tbody>{{end}}
       </table>
       </div>
-      {{if .FightsMore}}<button type="button" class="btn btn-quiet sov-more" data-expand="sov-fights-more"><span class="sov-more-c">Show all {{.FightTotal}}</span><span class="sov-more-o">Show fewer</span></button>{{end}}
+      {{if .FightsMore}}<button type="button" class="btn btn-quiet" data-expand="sov-fights-more" data-less="Show fewer">Show all {{.FightTotal}}</button>{{end}}
       {{else}}
       <p class="sov-empty">No contest ended in the last 7 days{{if or $.Sov.RegionID $.Sov.AllianceID}} for this filter{{end}}.</p>
       {{end}}
@@ -119,7 +119,7 @@
         {{if .ClaimsMore}}<tbody id="sov-claims-more" data-wmore>{{range .ClaimsMore}}{{template "sov-claim" .}}{{end}}</tbody>{{end}}
       </table>
       </div>
-      {{if .ClaimsMore}}<button type="button" class="btn btn-quiet sov-more" data-expand="sov-claims-more"><span class="sov-more-c">Show all {{.ClaimTotal}}</span><span class="sov-more-o">Show fewer</span></button>{{end}}
+      {{if .ClaimsMore}}<button type="button" class="btn btn-quiet" data-expand="sov-claims-more" data-less="Show fewer">Show all {{.ClaimTotal}}</button>{{end}}
       {{else}}
       <p class="sov-empty">No system changed hands in the last 7 days{{if or $.Sov.RegionID $.Sov.AllianceID}} for this filter{{end}}.</p>
       {{end}}
@@ -132,7 +132,7 @@
         {{if .LossesMore}}<tbody id="sov-losses-more" data-wmore>{{range .LossesMore}}{{template "sov-loss" .}}{{end}}</tbody>{{end}}
       </table>
       </div>
-      {{if .LossesMore}}<button type="button" class="btn btn-quiet sov-more" data-expand="sov-losses-more"><span class="sov-more-c">Show all {{.LossTotal}}</span><span class="sov-more-o">Show fewer</span></button>{{end}}
+      {{if .LossesMore}}<button type="button" class="btn btn-quiet" data-expand="sov-losses-more" data-less="Show fewer">Show all {{.LossTotal}}</button>{{end}}
       {{end}}
       <p class="sov-note">{{if .LogSince}}Who held a system before is recorded from {{.LogSince}} on.{{else}}Who held a system before is recorded from now on: EVE keeps no history of past holders.{{end}}</p>
     </section>

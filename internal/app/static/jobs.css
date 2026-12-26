@@ -149,8 +149,8 @@
 }
 @container page (max-width: 45.99rem) {
   .jb {
-    & .jb-step { width: var(--tap, 2.75rem); height: var(--tap, 2.75rem); }
-    & .jb-line { min-height: var(--tap, 2.75rem); }
+    & .jb-step { width: var(--tap); height: var(--tap); }
+    & .jb-line { min-height: var(--tap); }
   }
   .l-page:has(> .jb[data-depth="2"]) > .jb-figures { display: none; }
 }
@@ -158,18 +158,18 @@
   .jb {
     & .jb-look { display: contents; }
     & .jb-span { order: 1; flex: 1 1 100%; }
-    & .l-seg > a { flex: 1 1 0; justify-content: center; min-height: var(--tap, 2.75rem); }
+    & .l-seg > a { flex: 1 1 0; justify-content: center; min-height: var(--tap); }
     & .jb-find-q { flex: 1 1 7rem; }
     & .jb-find:has(> .as-sheet) .jb-find-go { display: none; }
-    & .jb-clear { display: flex; align-items: center; flex: none; min-height: var(--tap, 2.75rem); padding: 0 .3rem; }
+    & .jb-clear { display: flex; align-items: center; flex: none; min-height: var(--tap); padding: 0 .3rem; }
     & :is(.jb-pilot-head h3 a, .jb-sum-next a, .jb-none a) { display: inline-block; padding-block: .8rem; margin-block: -.8rem; }
     & .jb-pilot { grid-template-columns: minmax(0, 1fr); padding: .3rem 0; }
-    & .jb-fold { width: var(--tap, 2.75rem); height: var(--tap, 2.75rem); margin: 0 -.35rem 0 -.8rem; }
+    & .jb-fold { width: var(--tap); height: var(--tap); margin: 0 -.35rem 0 -.8rem; }
     & .jb-lane { grid-template-columns: minmax(0, 1fr); padding: .35rem 0; }
     & .jb-lane-head { display: flex; align-items: center; padding: 0 0 .3rem; gap: .6rem; }
     & .jb-free { margin-left: auto; min-height: 1.6rem; display: flex; align-items: center; }
     & a.jb-free { padding: .6rem 0 .6rem 1.5rem; margin-block: -.6rem; }
-    & .jb-job { height: var(--tap, 2.75rem); }
+    & .jb-job { height: var(--tap); }
     & .jb-job img { width: 2.5rem; height: 2.5rem; }
     & .jb-axis { margin-top: .2rem; }
     & .jb-axis span:nth-child(even):not(.now) { display: none; }
@@ -181,7 +181,7 @@
     & .jb-sum-next dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     & .jb-sum-next a { overflow-wrap: anywhere; }
     & .jb-sum-next .jb-count { display: block; }
-    & .jb-folds a { display: flex; align-items: center; min-height: var(--tap, 2.75rem); }
+    & .jb-folds a { display: flex; align-items: center; min-height: var(--tap); }
   }
   /* A job in the list: what and when on top, who and where under it. */
   .jb-list {

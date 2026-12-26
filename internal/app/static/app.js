@@ -1570,7 +1570,8 @@
   // --- Expanders -------------------------------------------------
   // One mechanism for every summary/detail pair. A detail block
   // carries data-wmore; its control carries data-expand naming the
-  // block's id. Table rows with a detail row of their own (the fleet
+  // block's id, and data-less when its words change while the block is
+  // open ("Show all 40", "Show fewer"). Table rows with a detail row of their own (the fleet
   // overview) render their control server-side and use the same
   // switch. Without JavaScript nothing is hidden: every detail block
   // simply renders open. Home widgets do not use it: their cards are
@@ -1583,9 +1584,10 @@
       panels[p].setAttribute("data-wmore-ready", "");
     }
     ctrl.setAttribute("aria-expanded", open ? "true" : "false");
-    var owner = ctrl.getAttribute("data-expand-owner");
-    var ownerEl = owner ? document.getElementById(owner) : null;
-    if (ownerEl) ownerEl.classList.toggle("expanded", open);
+    if (ctrl.dataset.less) {
+      ctrl.dataset.more = ctrl.dataset.more || ctrl.textContent;
+      ctrl.textContent = open ? ctrl.dataset.less : ctrl.dataset.more;
+    }
   }
   function bindExpander(ctrl, panels, open) {
     if (ctrl.hasAttribute("data-expand-bound")) return;

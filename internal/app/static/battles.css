@@ -212,7 +212,7 @@
 
 /* --- The moment panel and the findings beside it --- */
 .bt-pair { --l-side: 21rem; --l-main-min: 58%; align-items: flex-start; }
-.bt-moment { scroll-margin-top: calc(var(--l-top, var(--sticky-top)) + var(--space-3)); transition: opacity 0.15s ease; }
+.bt-moment { scroll-margin-top: calc(var(--l-top) + var(--space-3)); transition: opacity 0.15s ease; }
 .bt-moment[aria-busy="true"] { opacity: 0.55; }
 .bt-mhead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .bt-chip { color: var(--bt-c, var(--muted-2)); }
@@ -343,14 +343,6 @@
   .bt-moment { transition: none; }
 }
 
-/* --- Show all: a long table's rest, and the control that opens it --- */
-.bt-more { margin-top: var(--space-2); }
-.bt-more[aria-expanded="true"] .bt-more-c,
-.bt-more:not([aria-expanded="true"]) .bt-more-o { display: none; }
-.bt-more:not([data-expand-bound]) { display: none; }
-/* Card-mode tables give their bodies a display of their own; a
-   closed Show all body stays closed. */
-.bt [data-wmore][hidden] { display: none !important; }
 /* The hidden attribute hides HTML on its own, but not an SVG part:
    the chart's cursor, its band and a zoom's dragged window. */
 .bt svg [hidden] { display: none; }

@@ -172,6 +172,6 @@ tbody tr.order-beaten { --row-edge: var(--bad); --row-edge-w: 3px; }
     & .fo-ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     & .fo-act { grid-column: 1 / -1; min-width: 0; justify-content: space-between; }
     & .fo-act p { text-align: left; }
-    & .fo-act .btn { min-height: var(--tap, 2.75rem); flex: 1 1 auto; max-width: 14rem; }
+    & .fo-act .btn { min-height: var(--tap); flex: 1 1 auto; max-width: 14rem; }
   }
 }

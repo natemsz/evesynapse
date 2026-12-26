@@ -452,7 +452,7 @@
   {{if $t.More}}<tbody id="{{$t.ID}}" data-wmore>{{range $t.More}}{{template "fl-table-row" .}}{{end}}</tbody>{{end}}
 </table>
 </div>
-{{if $t.More}}<button type="button" class="btn btn-quiet bt-more" data-expand="{{$t.ID}}"><span class="bt-more-c">Show all {{$t.Total}}</span><span class="bt-more-o">Show fewer</span></button>{{end}}
+{{if $t.More}}<button type="button" class="btn btn-quiet" data-expand="{{$t.ID}}" data-less="Show fewer">Show all {{$t.Total}}</button>{{end}}
 {{end}}
 {{define "fl-table-row"}}<tr{{if .Muted}} class="fl-x-muted"{{end}}>
   <td>{{template "fl-who" .Who}}{{with .Note}}<span class="bt-who-s fl-x-note">{{.}}</span>{{end}}{{if .Who.Died}}{{with .Who.MailHref}} <a class="fl-x-km" href="{{.}}">Killmail</a>{{end}}{{end}}</td>
@@ -469,7 +469,7 @@
   {{if .More}}<tbody id="{{.ID}}" data-wmore>{{range .More}}{{template "fl-weapon-row" .}}{{end}}</tbody>{{end}}
 </table>
 </div>
-{{if .More}}<button type="button" class="btn btn-quiet bt-more" data-expand="{{.ID}}"><span class="bt-more-c">Show all {{.Total}}</span><span class="bt-more-o">Show fewer</span></button>{{end}}
+{{if .More}}<button type="button" class="btn btn-quiet" data-expand="{{.ID}}" data-less="Show fewer">Show all {{.Total}}</button>{{end}}
 {{end}}
 {{define "fl-weapon-row"}}<tr>
   <td><span class="bt-who{{if .Judged}} spark-hover bt-tipped{{end}}">{{if .WeaponTypeID}}<img src="{{typeIcon .WeaponTypeID 32}}" alt="" width="22" height="22" loading="lazy"><span class="bt-who-n">{{itemLink .WeaponTypeID .Weapon}}</span>{{else}}<span class="bt-who-dot" aria-hidden="true"></span><span class="bt-who-n"{{if .Judged}} tabindex="0"{{end}}>{{.Weapon}}</span>{{end}}{{if .Judged}}<span class="spark-pop" data-layer="bt-card">
@@ -510,7 +510,7 @@
   {{if .More}}<tbody id="{{.ID}}" data-wmore>{{range .More}}{{template "fl-mweapon-row" .}}{{end}}</tbody>{{end}}
 </table>
 </div>
-{{if .More}}<button type="button" class="btn btn-quiet bt-more" data-expand="{{.ID}}"><span class="bt-more-c">Show all {{.Total}}</span><span class="bt-more-o">Show fewer</span></button>{{end}}
+{{if .More}}<button type="button" class="btn btn-quiet" data-expand="{{.ID}}" data-less="Show fewer">Show all {{.Total}}</button>{{end}}
 {{end}}
 {{define "fl-mweapon-row"}}<tr>
   <td><span class="bt-who">{{if .WeaponTypeID}}<img src="{{typeIcon .WeaponTypeID 32}}" alt="" width="22" height="22" loading="lazy">{{itemLink .WeaponTypeID .Weapon}}{{else}}<span class="bt-who-dot" aria-hidden="true"></span>{{.Weapon}}{{end}}</span></td>

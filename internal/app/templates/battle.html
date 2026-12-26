@@ -39,7 +39,7 @@
   {{if .More}}<tbody id="{{.ID}}" data-wmore>{{range .More}}{{template "bt-party-row" .}}{{end}}</tbody>{{end}}
 </table>
 </div>
-{{if .More}}<button type="button" class="btn btn-quiet bt-more" data-expand="{{.ID}}"><span class="bt-more-c">Show all {{.Total}}</span><span class="bt-more-o">Show fewer</span></button>{{end}}
+{{if .More}}<button type="button" class="btn btn-quiet" data-expand="{{.ID}}" data-less="Show fewer">Show all {{.Total}}</button>{{end}}
 {{end}}
 
 {{/* One moment's panel: also served alone as the fragment battle.js
@@ -246,7 +246,7 @@
       <p class="prose">Seen on grid between other ships, named by hull.</p>
       <ul class="bt-tlist">{{range .GridTackle}}{{template "bt-grid-tackle" .}}{{end}}</ul>
       {{if .GridMore}}<ul class="bt-tlist" id="bt-grid-more" data-wmore>{{range .GridMore}}{{template "bt-grid-tackle" .}}{{end}}</ul>
-      <button type="button" class="btn btn-quiet bt-more" data-expand="bt-grid-more"><span class="bt-more-c">Show all {{.GridTotal}}</span><span class="bt-more-o">Show fewer</span></button>{{end}}
+      <button type="button" class="btn btn-quiet" data-expand="bt-grid-more" data-less="Show fewer">Show all {{.GridTotal}}</button>{{end}}
       {{end}}
     </section>{{end}}
   </div>
@@ -285,7 +285,7 @@
   {{if .More}}<tbody id="{{.ID}}" data-wmore>{{range .More}}{{template "bt-weapon-row" .}}{{end}}</tbody>{{end}}
 </table>
 </div>
-{{if .More}}<button type="button" class="btn btn-quiet bt-more" data-expand="{{.ID}}"><span class="bt-more-c">Show all {{.Total}}</span><span class="bt-more-o">Show fewer</span></button>{{end}}
+{{if .More}}<button type="button" class="btn btn-quiet" data-expand="{{.ID}}" data-less="Show fewer">Show all {{.Total}}</button>{{end}}
 {{end}}
 {{define "bt-weapon-row"}}<tr>
     <td><span class="bt-who{{if .Judged}} spark-hover bt-tipped{{end}}">{{if .WeaponTypeID}}<img src="https://images.evetech.net/types/{{.WeaponTypeID}}/icon?size=32" alt="" width="22" height="22" loading="lazy">{{itemLink .WeaponTypeID .Weapon}}{{else}}<span tabindex="0">{{.Weapon}}</span>{{end}}{{if .Judged}}<span class="spark-pop" data-layer="bt-card">

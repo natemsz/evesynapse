@@ -120,13 +120,13 @@ html[data-vision="blueyellow"] .pi { --pi-k-ecu: #33d6b4; --pi-k-basic: #7ce4f0;
 .pi-plan-grid { display: grid; grid-template-columns: minmax(18rem, 5fr) minmax(0, 7fr); gap: var(--space-4); align-items: start; }
 .pi-plan-grid:not(.viewing) { grid-template-columns: minmax(0, 1fr); }
 .pi-board, .pi-view, .pi-card, .pi-card-open { min-width: 0; }
-.pi-view { position: sticky; top: calc(var(--l-top, var(--sticky-top, 4rem)) + var(--space-2)); display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.pi-view { position: sticky; top: calc(var(--l-top) + var(--space-2)); display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .pi-view-back { display: none; }
 .pi-view[hidden] { display: none; }
-.pi-view { scroll-margin-top: calc(var(--l-top, var(--sticky-top, 4rem)) + var(--space-2)); }
+.pi-view { scroll-margin-top: calc(var(--l-top) + var(--space-2)); }
 /* The sticky view never runs past the window: it scrolls on its own, so
    the tools and actions under the canvas stay in reach. */
-.pi-view { max-height: calc(100dvh - var(--l-top, var(--sticky-top, 4rem)) - 2 * var(--space-2)); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.pi-view { max-height: calc(100dvh - var(--l-top) - 2 * var(--space-2)); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .pi-view > * { flex-shrink: 0; }
 @container page (width < 60rem) {
   .pi-plan-grid, .pi-plan-grid.viewing { grid-template-columns: minmax(0, 1fr); }

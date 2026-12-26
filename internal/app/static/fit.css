@@ -78,7 +78,7 @@
     backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
     border: 1px solid var(--box-edge);
     border-radius: var(--r-md);
-    position: sticky; top: calc(var(--l-top, var(--sticky-top)) + 0.15rem); z-index: 9;
+    position: sticky; top: calc(var(--l-top) + 0.15rem); z-index: 9;
     margin-bottom: 0.7rem;
   }
   .fit-views { flex: 1 1 0; }
@@ -102,7 +102,7 @@
        header wherever the reader is. Where the browser has no
        popover it pins to the page and fit.js scrolls it into
        view instead. */
-    position: sticky; top: calc(var(--l-top, var(--sticky-top)) + 0.4rem);
+    position: sticky; top: calc(var(--l-top) + 0.4rem);
     inset-inline: 0.6rem; bottom: auto;
     width: auto; height: auto; color: var(--text);
     z-index: var(--z-pop); margin: 0;

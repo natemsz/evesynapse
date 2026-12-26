@@ -341,7 +341,11 @@ Abyssal Market, My Jobs and the Sector Heatmap are the worked examples.
 
 One mechanism for every summary/detail pair: the detail block
 carries `data-wmore`, its control carries `data-expand` naming
-the block's id. Table rows that own a detail row render their
+the block's id. `data-less` on the control holds its words while
+the block is open: `<button class="btn btn-quiet"
+data-expand="x-more" data-less="Show fewer">Show all 40</button>`,
+with the rest of a table in a second `<tbody id="x-more"
+data-wmore>`. Table rows that own a detail row render their
 control server-side and use the same switch. Without JS every
 detail block renders open. Home widgets do not use it: a card is
 exactly its cells, so it has Expand instead (below).

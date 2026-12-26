@@ -475,7 +475,7 @@ a:active { color: color-mix(in srgb, var(--gold) 80%, #ffffff); }
   top: -3rem;
   left: 0.5rem;
   z-index: 100;
-  background: var(--panel, #141414);
+  background: var(--panel);
   color: var(--text-bright);
   padding: 0.5rem 0.9rem;
   border-radius: var(--r-sm);
@@ -2997,7 +2997,7 @@ body:has(dialog.share-modal[open]) :is(.ov-pips i.train, [data-live-pill]::befor
 .share-preview img {
   display: block; width: auto; height: auto; max-width: 100%; max-height: min(58vh, 42rem);
   border: 1px solid var(--box-edge); border-radius: var(--r-md);
-  background: var(--surface-inset, #151312);
+  background: var(--surface-inset);
 }
 .share-wait { position: absolute; inset: auto 0 1rem; text-align: center; font-size: var(--fs-sm); color: var(--muted-2); }
 .share-wait:empty { display: none; }
@@ -4904,6 +4904,12 @@ thead th {
    detail rows start collapsed immediately so pages like Home's Fleet
    Overview do not flash 200+ px of open rows before app.js binds them. */
 html.js :is([data-wmore], .fleet-detail):not([data-wmore-ready]) { display: none; }
+/* A table in card form gives its bodies a display of their own; a
+   closed one stays closed. */
+[data-wmore][hidden] { display: none !important; }
+/* The button does nothing until app.js has bound it. */
+[data-expand]:not([data-expand-bound]) { display: none; }
+.btn[data-less] { align-self: flex-start; margin-top: var(--space-2); }
 @media (max-width: 45rem) {
   .gn-banner { flex-wrap: wrap; row-gap: 0.3rem; padding-left: 0.65rem; }
   .gn-title { flex-basis: calc(100% - 3rem); order: 3; }

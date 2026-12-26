@@ -69,15 +69,12 @@
 
 {{if .Members}}
 <h2>Member corporations</h2>
-<div class="tw">
-<table>
-  <tbody>
-  {{range .Members}}
-    <tr><td>{{if .NamePending}}<span data-live-region data-poll-url="/labels/corporation-fragment?id={{.CorpID}}" data-poll-state="pending"><span class="loading-pulse" aria-hidden="true"></span> Loading name for {{.Name}}…</span>{{else}}{{corpLink .CorpID .Name}}{{end}}</td></tr>
+<ul class="prof-corps">
+  {{range $i, $m := .Members}}{{if eq $i 60}}</ul><ul class="prof-corps" id="prof-corps-more" data-wmore>{{end}}
+    <li>{{if .NamePending}}<span data-live-region data-poll-url="/labels/corporation-fragment?id={{.CorpID}}" data-poll-state="pending"><span class="loading-pulse" aria-hidden="true"></span> Loading name for {{.Name}}…</span>{{else}}{{corpLink .CorpID .Name}}{{end}}</li>
   {{end}}
-  </tbody>
-</table>
-</div>
+</ul>
+{{if gt (len .Members) 60}}<button type="button" class="btn btn-quiet" data-expand="prof-corps-more" data-less="Show fewer">Show all {{len .Members}}</button>{{end}}
 {{end}}
 
 {{end}}

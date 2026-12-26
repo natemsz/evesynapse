@@ -1017,11 +1017,11 @@
     & .cs-result > .cs-col-price { grid-area: price; }
     & .cs-result > .cs-col-spread { grid-area: spread; }
     & .cs-result > .cs-col-cost { grid-area: cost; }
-    & .cs-table .cs-result > td.cs-col-place { grid-area: place; padding: .35rem 3rem 0 0; min-height: var(--tap, 2.75rem); }
+    & .cs-table .cs-result > td.cs-col-place { grid-area: place; padding: .35rem 3rem 0 0; min-height: var(--tap); }
     & .cs-col-cost { --fs-fig: var(--fs-xs); --l-fig-color: var(--muted); }
     & .cs-col-cost:not(.co) .l-fig::before { content: "cost "; font-family: var(--font-body); }
     & .cs-asks { max-width: 9.5rem; }
-    & .cs-copylink { top: 0; right: 0; width: var(--tap, 2.75rem); height: var(--tap, 2.75rem); }
+    & .cs-copylink { top: 0; right: 0; width: var(--tap); height: var(--tap); }
     & .cs-drow, & .cs-drow > td { display: block; }
     & .cs-rest-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
     & .cs-lead-row { gap: .6rem; }

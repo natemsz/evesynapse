@@ -249,17 +249,48 @@ LIMIT sqlc.arg(max_rows)::int;
 
 -- The feed: reports across some channels, latest seen first -- a
 -- page before a (seen_at, id) key, or everything posted after
--- after_id (the live feed's poll). The caller passes only the
--- channels its reader can access (accessibleChannels), so the
--- access check stays in one place.
+-- after_id (the live feed's poll). system_ids narrows them to some
+-- systems, empty for any. The caller passes only the channels its
+-- reader can access (accessibleChannels), so the access check stays
+-- in one place.
 -- name: ListIntelReportsAcrossChannels :many
 SELECT id, channel_id, system_id, author_user_id, reporter, text, pilots, hostiles, clear, scan_id, source, seen_at, created_at, kind, analysis, group_id
 FROM intel_reports
 WHERE channel_id = ANY(sqlc.arg(channel_ids)::bigint[])
+  AND (cardinality(sqlc.arg(system_ids)::bigint[]) = 0 OR system_id = ANY(sqlc.arg(system_ids)::bigint[]))
   AND id > sqlc.arg(after_id)::bigint
   AND (seen_at, id) < (sqlc.arg(before_at)::timestamptz, sqlc.arg(before_id)::bigint)
 ORDER BY seen_at DESC, id DESC
 LIMIT sqlc.arg(max_rows)::int;
+
+-- The systems the newest reports across some channels are about,
+-- the most reported first.
+-- name: ListIntelFeedSystems :many
+SELECT r.system_id, count(*)::int AS reports
+FROM (
+    SELECT system_id FROM intel_reports
+    WHERE channel_id = ANY(sqlc.arg(channel_ids)::bigint[])
+    ORDER BY seen_at DESC, id DESC
+    LIMIT sqlc.arg(newest)::int
+) r
+WHERE r.system_id > 0
+GROUP BY r.system_id
+ORDER BY reports DESC, r.system_id
+LIMIT sqlc.arg(max_rows)::int;
+
+-- Each channel's newest report, and how many of its newest are from
+-- since on: the channel list's rows. A channel without a report has
+-- no row.
+-- name: ListIntelChannelActivity :many
+SELECT c.id::bigint AS channel_id, l.system_id, l.kind, l.seen_at,
+    (SELECT count(*) FROM (
+        SELECT n.seen_at FROM intel_reports n WHERE n.channel_id = c.id ORDER BY n.id DESC LIMIT sqlc.arg(newest)::int
+    ) d WHERE d.seen_at >= sqlc.arg(since)::timestamptz)::int AS day
+FROM unnest(sqlc.arg(channel_ids)::bigint[]) AS c(id)
+JOIN LATERAL (
+    SELECT system_id, kind, seen_at FROM intel_reports
+    WHERE channel_id = c.id ORDER BY id DESC LIMIT 1
+) l ON true;
 
 -- A report in full: the workbench page renders from the stored
 -- row and its analysis.

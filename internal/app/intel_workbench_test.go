@@ -100,12 +100,11 @@ func TestWorkbenchPasteBoxEquivalence(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &reply); err != nil || !reply.OK || reply.ReportID == 0 {
 			t.Fatalf("POST report reply: %v %s", err, rec.Body.String())
 		}
-		_, body := getPage(t, app, cookie, base+"feed.json")
-		var feed struct{ Reports []reportView }
-		if err := json.Unmarshal([]byte(body), &feed); err != nil || len(feed.Reports) != 1 {
-			t.Fatalf("feed after one post: %v %s", err, body)
+		reports := app.channelReports(ctx, app.intelIdentityFor(ctx, owner.ID, 0), channelID, 0, intelFeedTop(), 1<<62, intelFeedPage)
+		if len(reports) != 1 {
+			t.Fatalf("the channel after one post: %+v", reports)
 		}
-		return reply.ReportID, feed.Reports[0]
+		return reply.ReportID, reports[0]
 	}
 
 	// The two boxes' join, then the one box's paste of the same

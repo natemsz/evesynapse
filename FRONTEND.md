@@ -376,7 +376,8 @@ exactly its cells, so it has Expand instead (below).
 Panels stay open. Only what most readers don't need folds, and it is
 a `<details>`, so it works without a script: `<details class="l-group">`
 in a panel or a list of filters, `<details class="l-panel">` for a panel
-of its own. Open it from the server when it holds something to act on.
+of its own, its title an `<h2>` in the `<summary>`. Open it from the
+server when it holds something to act on.
 
 ### Section tabs (the sub-nav)
 
@@ -855,7 +856,10 @@ own `EventSource` or glow.
 
 A row that streams in is the page's own row: the server renders it from
 the define the page lists it with and sends it as `html` in the event.
-No script builds a row's markup a second time.
+No script builds a row's markup a second time. A page that asks instead
+of listening gets the same rows from a fragment: the intel feed and an
+intel channel (channels.js) ask every ten seconds for the reports after
+the newest shown and get their cards from the same define, or a 204.
 
 A page whose render differs per viewer, or is too big to send in
 an event, takes an event that only says something changed and
@@ -1665,6 +1669,7 @@ it. Find the job here and use its part as it is.
 | --- | --- | --- |
 | Figures that belong together: what a page opens with, a hull's slots, a report's totals | one `.l-split` of `.l-stat`, under the page's toolbar or subject. It measures itself, so the same card works in a panel or a drawer | one block with dividers reads as one set of facts, and has one light instead of five side by side |
 | ISK destroyed and lost over time | `{{template "isk-flow" .}}` from a `module.ISKFlow`: Killmails by day, Past Fleets by week | one chart, so the same bar means the same thing on both |
+| When in the day something happens | `{{template "hours" .}}` from `module.DayHours`: the pilot page and the Intel Workbench's pilot inspector | 24 bars show at a glance when a pilot plays, and both pages show the same ones |
 | Figures with a state each: ISK won or lost, a widget's counts | `.l-tiles` of `.l-stat`, with `.l-tiles--money` where the state is a gain or a loss | the state lights the tile it belongs to, and nothing beside it: that is what separate tiles are for |
 | What a page is about: a pilot, a place, an item | `.l-subject` in an `.l-panel` | the picture, name, tags and ways onward sit in the same place every time |
 | How far a block stands out | flat, without a class. Raised (lit from above, with a shadow) are a tile in the color of its state, the row of tiles a page opens with (`.l-focus`) and Home's glance tiles. `--edge-light` is the color, for a state | the light has something to say there. On a plain tile it only looks heavy, and across a wide card, or behind fields, rows and text, it reads as a hollow |
@@ -2334,6 +2339,9 @@ With less room: the bar moves under its figure when there is no room beside it. 
 - `--l-meter-fill`: the same way: the bar's color
 - `--l-meter-figure`: around a list of them: one width for every figure, so the bars line up
 
+**Hours of the day** (`/dev/kit/hours`). When in the day something happens, in EVE time: a bar an hour, each as tall as its share of the busiest. Build it with module.DayHours from the 24 counts, which returns nil when nothing was counted; module.BusiestHours puts the busiest three into words.
+With less room: it is as wide as the block it sits in. Its height is --l-hours-h.
+
 **ISK flow** (`/dev/kit/isk-flow`). What was destroyed and what was lost over time: a column a day or a week, above and below one line. Build it with module.NewISKFlow, add each fight, and draw what Drawn returns. It returns nil when no fight was counted.
 With less room: it is as wide as the block it sits in, and its height follows.
 
@@ -2371,6 +2379,7 @@ With less room: each row's name goes over its chips. On a phone the rows are in 
 - `{{template "filter-selects" .}}`: draws the same list as pick lists, for values that need no count
 - `Any`: on a row: the choice that takes the filter off. Without it each choice is its own yes or no
 - `Many`: on a row: several values can be picked, each with a tick box, and Any is a link
+- `Lead`: on a value: drawn before its name, such as a system's security
 - `over 9 values`: the row scrolls in a box of its own; app.js keeps its place while people pick
 
 **Folding group** (`/dev/kit/group`). Rows that fold under a heading, in a pane of filters or a pop-up, so a long list opens as its few headings. It is a details element, so it works without JavaScript.

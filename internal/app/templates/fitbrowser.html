@@ -87,7 +87,7 @@
     {{range .Fields}}<label><span class="field-label">{{.Label}}</span><input type="{{if .Numeric}}text{{else}}search{{end}}" name="{{.Name}}" value="{{.Value}}" placeholder="{{.Placeholder}}" autocomplete="off"{{if .Numeric}} inputmode="decimal"{{end}}></label>{{end}}
     <label><span class="field-label">With module</span><input type="search" name="include" value="{{.Include}}" placeholder="{{.ModuleHint}}" autocomplete="off"></label>
     <label><span class="field-label">Without module</span><input type="search" name="exclude" value="{{.Exclude}}" placeholder="{{.ModuleHint}}" autocomplete="off"></label>
-    <button type="submit" class="btn fit-filters-go">Show fits</button>
+    <button type="submit" class="btn">Show fits</button>
     <div class="sheet-foot sheet-only">{{if .Narrowed}}<a class="btn btn-quiet" href="{{.ClearURL}}">Clear filters</a>{{end}}<button class="btn" type="submit">Show fits</button></div>
   </div>
 </form>

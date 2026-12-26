@@ -227,7 +227,7 @@ var sectionGroups = map[string][]navGroup{
 	},
 	"intel": {
 		{Label: "Killboard", Hrefs: []string{"/intel/kills/", "/intel/kills/top/", "/intel/battles/", "/intel/fights/"}},
-		{Label: "Live intel", Hrefs: []string{"/intel/feed/", "/intel/channels/", "/intel/workbench/", "/intel/scan/"}},
+		{Label: "Live intel", Hrefs: []string{"/intel/workbench/", "/intel/feed/", "/intel/channels/", "/intel/scan/"}},
 		{Label: "Territory", Hrefs: []string{"/intel/sov/", "/intel/fw/", "/intel/wars/", "/intel/incursions/"}},
 	},
 	"fleets": {

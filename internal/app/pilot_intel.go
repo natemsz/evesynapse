@@ -59,12 +59,6 @@ type pilotCount struct {
 	Ago     string
 }
 
-type pilotHour struct {
-	Hour int
-	N    int64
-	Pct  int
-}
-
 type pilotCompanion struct {
 	ID           int64
 	Name         string
@@ -81,6 +75,7 @@ type pilotKill struct {
 	Ship       string
 	ShipTypeID int64
 	Flew       string
+	SystemID   int64
 	System     string
 	SecText    string
 	SecTier    int
@@ -89,13 +84,14 @@ type pilotKill struct {
 }
 
 type pilotReport struct {
-	Channel string
-	System  string
-	SecText string
-	SecTier int
-	Text    string
-	By      string
-	Ago     string
+	Channel  string
+	SystemID int64
+	System   string
+	SecText  string
+	SecTier  int
+	Text     string
+	By       string
+	Ago      string
 }
 
 // pilotScan is one of the reader's local scans with the pilot in it.
@@ -131,7 +127,7 @@ type pilotIntelView struct {
 	LastSeen   *pilotKill
 	Ships      []pilotCount
 	Systems    []pilotCount
-	Hours      []pilotHour
+	Hours      []module.DayHour
 	Peak       string
 	Companions []pilotCompanion
 	Recent     []pilotKill
@@ -197,7 +193,7 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 	if rows, err := app.queries.ListPilotRecentKills(ctx, db.ListPilotRecentKillsParams{CharacterID: id, MaxRows: 10}); err == nil {
 		for _, r := range rows {
 			sys := names.system(r.SystemID)
-			k := pilotKill{KillmailID: r.KillmailID, Lost: r.Lost, ShipTypeID: r.ShipTypeID, Ship: names.typeName(r.ShipTypeID),
+			k := pilotKill{KillmailID: r.KillmailID, Lost: r.Lost, SystemID: r.SystemID, ShipTypeID: r.ShipTypeID, Ship: names.typeName(r.ShipTypeID),
 				System: sys.Name, Ago: ageText(now, r.KillmailTime)}
 			k.SecText, k.SecTier = secRound(sys.Security)
 			if r.Flew > 0 {
@@ -293,7 +289,7 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 		if rows, err := app.queries.ListReportsNaming(ctx, db.ListReportsNamingParams{ChannelIds: chanIDs, Since: now.Add(-pilotReportsWindow), Pattern: module.EscapeLike(v.Name)}); err == nil {
 			for _, r := range rows {
 				sys := names.system(r.SystemID)
-				p := pilotReport{Channel: chanName[r.ChannelID], System: sys.Name, Text: r.Text, By: r.Reporter, Ago: ageText(now, r.SeenAt)}
+				p := pilotReport{Channel: chanName[r.ChannelID], SystemID: r.SystemID, System: sys.Name, Text: r.Text, By: r.Reporter, Ago: ageText(now, r.SeenAt)}
 				p.SecText, p.SecTier = secRound(sys.Security)
 				v.Reports = append(v.Reports, p)
 			}
@@ -332,22 +328,6 @@ func (app *Application) loadPilotIntel(ctx context.Context, id int64, name strin
 	}
 	v.HasIntel = v.HasIntel || len(v.Reports) > 0 || len(v.Scans) > 0 || len(v.Watched) > 0
 	return v
-}
-
-// peakHours names the busiest stretch of the day: the three-hour
-// window (wrapping midnight) with the most kills.
-func peakHours(hours []pilotHour) string {
-	best, at := int64(0), 0
-	for h := range 24 {
-		s := hours[h].N + hours[(h+1)%24].N + hours[(h+2)%24].N
-		if s > best {
-			best, at = s, h
-		}
-	}
-	if best == 0 {
-		return ""
-	}
-	return fmt.Sprintf("%02d:00–%02d:00 EVE", at, (at+3)%24)
 }
 
 // handlePilotWatch is POST /pilot/watch: add (or, with remove, take
@@ -394,13 +374,14 @@ func (app *Application) handlePilotWatch(w http.ResponseWriter, r *http.Request)
 
 // watchRow is one known hostile on a channel page.
 type watchRow struct {
-	ID      int64
-	Name    string
-	Note    string
-	Seen    string // "Jita · 3 h ago", "" when not lately
-	SecText string
-	SecTier int
-	SysID   int64
+	ID       int64
+	Name     string
+	Note     string
+	SystemID int64 // where they were last seen, 0 when not lately
+	System   string
+	SecText  string
+	SecTier  int
+	Ago      string
 }
 
 // channelWatch lists a channel's known hostiles with where each was
@@ -427,14 +408,13 @@ func (app *Application) channelWatch(ctx context.Context, channelID int64) []wat
 		w := watchRow{ID: r.CharacterID, Name: names.character(r.CharacterID), Note: r.Note}
 		if s, ok := seen[r.CharacterID]; ok {
 			sys := names.system(s.SystemID)
-			w.SysID = s.SystemID
-			w.Seen = sys.Name + " · " + ageText(now, s.KillmailTime)
+			w.SystemID, w.System, w.Ago = s.SystemID, sys.Name, ageText(now, s.KillmailTime)
 			w.SecText, w.SecTier = secRound(sys.Security)
 		}
 		out = append(out, w)
 	}
 	// The recently seen first.
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Seen != "" && out[j].Seen == "" })
+	sort.SliceStable(out, func(i, j int) bool { return out[i].SystemID != 0 && out[j].SystemID == 0 })
 	return out
 }
 

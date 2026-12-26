@@ -43,12 +43,6 @@
 .pi-n { position: relative; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pi-c { position: relative; flex: none; color: var(--text-bright); font-variant-numeric: tabular-nums; }
 
-/* Active hours: 24 columns, the busiest full height. */
-.pi-hours { display: grid; grid-template-columns: repeat(24, 1fr); align-items: end; gap: 2px; height: 3.5rem; margin: 0; padding: 0; list-style: none; }
-.pi-hours li { position: relative; height: 100%; border-radius: 2px; background: var(--row-alt); }
-.pi-hour { position: absolute; inset: auto 0 0 0; border-radius: 2px; background: var(--accent); }
-.pi-hours-axis { display: flex; justify-content: space-between; margin: 0.2rem 0 0; font-size: var(--fs-2xs); }
-
 .pi-mates, .pi-kills { margin: 0; padding: 0; list-style: none; }
 .pi-mates { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.3rem 1rem; }
 .pi-mates li, .pi-kills li { padding: 0.2rem 0; font-size: var(--fs-sm); }
@@ -96,5 +90,5 @@
 
 @container page (width < 40rem) {
   .pi-cols { grid-template-columns: minmax(0, 1fr); }
-  .pi-hours { height: 2.6rem; }
+  .pi { --l-hours-h: 2.6rem; }
 }

@@ -38,6 +38,7 @@ var controlPieces = []Piece{
 			{`{{template "filter-selects" .}}`, "draws the same list as pick lists, for values that need no count"},
 			{"Any", "on a row: the choice that takes the filter off. Without it each choice is its own yes or no"},
 			{"Many", "on a row: several values can be picked, each with a tick box, and Any is a link"},
+			{"Lead", "on a value: drawn before its name, such as a system's security"},
 			{"over 9 values", "the row scrolls in a box of its own; app.js keeps its place while people pick"},
 		},
 		Data: []module.FilterRow{

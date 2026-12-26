@@ -88,7 +88,7 @@ func TestIntelChannelsOrgOwned(t *testing.T) {
 	if code != http.StatusOK || strings.Contains(body, `action="`+base+`report"`) {
 		t.Errorf("the role's holder should read but not post: %d", code)
 	}
-	if strings.Contains(body, `id="access"`) {
+	if strings.Contains(body, `action="`+base+`edit"`) {
 		t.Errorf("the role's holder may manage the channel before it is handed to them")
 	}
 	// A member cannot change who sees it.
@@ -99,7 +99,7 @@ func TestIntelChannelsOrgOwned(t *testing.T) {
 
 	// Handed to the role in the corporation's settings, its holder runs it.
 	send(director, "/corporations/settings/save", url.Values{"corporation": {strconv.FormatInt(corp, 10)}, "intel_who": {standing.RuleEVERole + ":Station_Manager"}})
-	if code, body := getPage(t, app, manager, base); code != http.StatusOK || !strings.Contains(body, `id="access"`) || !strings.Contains(body, `action="`+base+`report"`) {
+	if code, body := getPage(t, app, manager, base); code != http.StatusOK || !strings.Contains(body, `action="`+base+`edit"`) || !strings.Contains(body, `action="`+base+`report"`) {
 		t.Errorf("the role's holder does not run the channel once it is handed to them: %d", code)
 	}
 	send(manager, base+"edit", url.Values{"name": {"Renamed intel"}})

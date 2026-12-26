@@ -91,13 +91,18 @@ func TestIntelChannels(t *testing.T) {
 		t.Fatalf("pasted lines: %d %s", rec.Code, rec.Body.String())
 	}
 
-	var feed struct{ Reports []reportView }
-	_, body := getPage(t, app, owner, base+"feed.json")
-	if err := json.Unmarshal([]byte(body), &feed); err != nil || len(feed.Reports) != 3 {
-		t.Fatalf("feed: %v %s", err, body)
+	if _, body := getPage(t, app, owner, base+"reports?after=0"); strings.Count(body, "<li ") != 3 {
+		t.Errorf("the page's look for new reports: %s", body)
+	}
+	if code, _ := getPage(t, app, stranger, base+"reports?after=0"); code != http.StatusNotFound {
+		t.Errorf("a stranger asks for the channel's reports: %d", code)
+	}
+	feed := app.channelReports(ctx, app.intelIdentityFor(ctx, ownerID, 0), chans[0].ID, 0, intelFeedTop(), 1<<62, intelFeedPage)
+	if len(feed) != 3 {
+		t.Fatalf("the channel's reports: %+v", feed)
 	}
 	bySource := map[string][]reportView{}
-	for _, r := range feed.Reports {
+	for _, r := range feed {
 		bySource[r.Source] = append(bySource[r.Source], r)
 	}
 	if f := bySource["scan"]; len(f) != 1 || f[0].SystemName != "Jita" || f[0].Hostiles != 3 || f[0].Reporter != "Corp Mate" || f[0].Text != "1 in local: 0 hostiles, 0 friendly, 1 neutral, no scan attached, ships unknown." {
@@ -106,8 +111,8 @@ func TestIntelChannels(t *testing.T) {
 	if c := bySource["chat"]; len(c) != 2 || c[1].Reporter != "Scout" || c[1].Hostiles != 2 || c[1].At >= c[0].At {
 		t.Errorf("the pasted lines, the timestamped one seen earlier and listed after: %+v", c)
 	}
-	for i := 1; i < len(feed.Reports); i++ {
-		if feed.Reports[i].At > feed.Reports[i-1].At {
+	for i := 1; i < len(feed); i++ {
+		if feed[i].At > feed[i-1].At {
 			t.Errorf("the feed runs latest seen first")
 		}
 	}
@@ -212,25 +217,34 @@ func TestIntelFeedAccess(t *testing.T) {
 	report(owner, byName["Home intel"], "Home Guy")
 	report(owner, byName["Secret intel"], "Secret Guy")
 
-	feed := func(c *http.Cookie) []reportView {
-		t.Helper()
-		var d struct{ Reports []reportView }
-		_, body := getPage(t, app, c, "/intel/feed.json")
-		if err := json.Unmarshal([]byte(body), &d); err != nil {
-			t.Fatalf("feed.json: %v %s", err, body)
+	home, secret := "channel="+strconv.FormatInt(byName["Home intel"], 10), "channel="+strconv.FormatInt(byName["Secret intel"], 10)
+	for _, tc := range []struct {
+		who          string
+		c            *http.Cookie
+		picks        string
+		home, secret int
+	}{
+		{"the mate", mate, "", 1, 0},
+		{"the mate, naming the channel nobody shared", mate, secret, 1, 0},
+		{"a stranger", stranger, home, 0, 0},
+		{"the owner", owner, "", 1, 1},
+		{"the owner, one channel picked", owner, home, 1, 0},
+		{"the owner, a system without reports", owner, "system=1DQ1-A", 0, 0},
+		{"the owner, the system and a channel", owner, "system=30000142&" + secret, 0, 1},
+	} {
+		_, body := getPage(t, app, tc.c, "/intel/feed/reports?after=0&"+tc.picks)
+		if h, s := strings.Count(body, ">Home intel</a>"), strings.Count(body, ">Secret intel</a>"); h != tc.home || s != tc.secret {
+			t.Errorf("%s: %d reports from the shared channel and %d from the secret one, want %d and %d", tc.who, h, s, tc.home, tc.secret)
 		}
-		return d.Reports
 	}
-	if rs := feed(mate); len(rs) != 1 || rs[0].Text != "1 in local: 0 hostiles, 0 friendly, 0 neutral, 1 unresolved, no scan attached, ships unknown." || rs[0].ChName != "Home intel" {
-		t.Errorf("the mate's feed carries only the granted channel, named: %+v", rs)
-	} else if len(rs[0].Split) != 1 || rs[0].Split[0].Class != "unclassified" || rs[0].Split[0].N != 1 {
-		t.Errorf("the mate's feed report carries its stored standing split for the bar: %+v", rs[0].Split)
-	}
-	if rs := feed(owner); len(rs) != 2 {
-		t.Errorf("the owner's feed carries both channels: %+v", rs)
-	}
-	if rs := feed(stranger); len(rs) != 0 {
-		t.Errorf("a stranger's feed is empty: %+v", rs)
+	// A channel picked stays picked on the next visit, until all are again.
+	for _, tc := range []struct {
+		picks string
+		want  bool
+	}{{"", true}, {"?" + home, false}, {"", false}, {"?channel=all", true}, {"", true}} {
+		if _, body := getPage(t, app, owner, "/intel/feed/"+tc.picks); strings.Contains(body, ">Secret intel</a>") != tc.want {
+			t.Errorf("the owner's feed at %q: the other channel shows is %v, want %v", tc.picks, !tc.want, tc.want)
+		}
 	}
 	if code, body := getPage(t, app, mate, "/intel/feed/"); code != http.StatusOK || !strings.Contains(body, "1 in local: 0 hostiles, 0 friendly, 0 neutral, 1 unresolved, no scan attached, ships unknown.") || strings.Contains(body, "Secret Guy") || !strings.Contains(body, "section-tabs") {
 		t.Errorf("the mate's feed page: %d, shows the granted channel's report only, under the intel section tabs", code)

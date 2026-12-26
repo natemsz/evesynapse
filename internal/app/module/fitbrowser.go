@@ -2,6 +2,7 @@ package module
 
 import (
 	"cmp"
+	"html/template"
 	"maps"
 	"net/url"
 	"slices"
@@ -24,8 +25,9 @@ import (
 type FilterChoice struct {
 	Key   string // the form field, in a row of separate yes or no choices
 	Value string
+	Lead  template.HTML // drawn before the label, such as a system's security
 	Label string
-	Count int  // how many fits it would leave
+	Count int  // how many entries it would leave
 	Tally bool // show Count
 	URL   string
 	On    bool

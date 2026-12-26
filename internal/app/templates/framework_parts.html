@@ -12,6 +12,11 @@
   {{range .Links}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}{{with .Count}} <span class="cnt">{{.}}</span>{{end}}</a>{{end}}
 </nav>{{end}}
 
+{{/* The 24 hours of a day, EVE time, each as tall as its share of the
+     busiest: from a []pilotHour. */}}
+{{define "hours"}}<ol class="l-hours" aria-label="By hour, EVE time">{{range .}}<li title="{{printf "%02d" .Hour}}:00 EVE · {{.N}}"><span class="{{geo "h" .Pct}}"></span></li>{{end}}</ol>
+<p class="l-hours-axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></p>{{end}}
+
 {{/* What was destroyed and lost over time, from a module.ISKFlow. */}}
 {{define "isk-flow"}}<p class="l-flow-key"><span class="l-flow-up">Destroyed {{.Destroyed}}</span> <span class="l-flow-down">Lost {{.Lost}}</span> <span>{{.Busiest}}</span></p>
 <svg class="l-flow" viewBox="0 0 {{.Width}} 64" role="img" aria-label="ISK destroyed above the line and lost below it">
@@ -46,7 +51,7 @@
       {{else if .AnyURL}}<a class="chip l-filter-any" href="{{.AnyURL}}">{{.Any}}</a>
       {{else if .Any}}<span class="chip l-filter-any is-on">{{.Any}}</span>{{end}}
       {{if .Long}}<div class="l-filter-long">{{end}}
-      {{range .Choices}}<label class="chip"><input type="{{if $one}}radio{{else}}checkbox{{end}}" name="{{$row.Name .}}" value="{{.Value}}"{{if .On}} checked{{end}}>{{.Label}}{{if .Tally}} <small>{{.Count}}</small>{{end}}</label>
+      {{range .Choices}}<label class="chip"><input type="{{if $one}}radio{{else}}checkbox{{end}}" name="{{$row.Name .}}" value="{{.Value}}"{{if .On}} checked{{end}}>{{with .Lead}}{{.}} {{end}}{{.Label}}{{if .Tally}} <small>{{.Count}}</small>{{end}}</label>
       {{end}}
       {{if .Long}}</div>{{end}}
     </div>

@@ -836,6 +836,61 @@ func (q *Queries) ListGroupCandidateReports(ctx context.Context, arg ListGroupCa
 	return items, nil
 }
 
+const listIntelChannelActivity = `-- name: ListIntelChannelActivity :many
+SELECT c.id::bigint AS channel_id, l.system_id, l.kind, l.seen_at,
+    (SELECT count(*) FROM (
+        SELECT n.seen_at FROM intel_reports n WHERE n.channel_id = c.id ORDER BY n.id DESC LIMIT $1::int
+    ) d WHERE d.seen_at >= $2::timestamptz)::int AS day
+FROM unnest($3::bigint[]) AS c(id)
+JOIN LATERAL (
+    SELECT system_id, kind, seen_at FROM intel_reports
+    WHERE channel_id = c.id ORDER BY id DESC LIMIT 1
+) l ON true
+`
+
+type ListIntelChannelActivityParams struct {
+	Newest     int32     `json:"newest"`
+	Since      time.Time `json:"since"`
+	ChannelIds []int64   `json:"channel_ids"`
+}
+
+type ListIntelChannelActivityRow struct {
+	ChannelID int64     `json:"channel_id"`
+	SystemID  int64     `json:"system_id"`
+	Kind      string    `json:"kind"`
+	SeenAt    time.Time `json:"seen_at"`
+	Day       int32     `json:"day"`
+}
+
+// Each channel's newest report, and how many of its newest are from
+// since on: the channel list's rows. A channel without a report has
+// no row.
+func (q *Queries) ListIntelChannelActivity(ctx context.Context, arg ListIntelChannelActivityParams) ([]ListIntelChannelActivityRow, error) {
+	rows, err := q.db.Query(ctx, listIntelChannelActivity, arg.Newest, arg.Since, arg.ChannelIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListIntelChannelActivityRow
+	for rows.Next() {
+		var i ListIntelChannelActivityRow
+		if err := rows.Scan(
+			&i.ChannelID,
+			&i.SystemID,
+			&i.Kind,
+			&i.SeenAt,
+			&i.Day,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listIntelChannelGrants = `-- name: ListIntelChannelGrants :many
 SELECT channel_id, kind, target_id, can_post, created_at FROM intel_channel_grants
 WHERE channel_id = $1
@@ -988,6 +1043,53 @@ func (q *Queries) ListIntelChannelSideCorps(ctx context.Context, arg ListIntelCh
 			return nil, err
 		}
 		items = append(items, corporation_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listIntelFeedSystems = `-- name: ListIntelFeedSystems :many
+SELECT r.system_id, count(*)::int AS reports
+FROM (
+    SELECT system_id FROM intel_reports
+    WHERE channel_id = ANY($1::bigint[])
+    ORDER BY seen_at DESC, id DESC
+    LIMIT $2::int
+) r
+WHERE r.system_id > 0
+GROUP BY r.system_id
+ORDER BY reports DESC, r.system_id
+LIMIT $3::int
+`
+
+type ListIntelFeedSystemsParams struct {
+	ChannelIds []int64 `json:"channel_ids"`
+	Newest     int32   `json:"newest"`
+	MaxRows    int32   `json:"max_rows"`
+}
+
+type ListIntelFeedSystemsRow struct {
+	SystemID int64 `json:"system_id"`
+	Reports  int32 `json:"reports"`
+}
+
+// The systems the newest reports across some channels are about,
+// the most reported first.
+func (q *Queries) ListIntelFeedSystems(ctx context.Context, arg ListIntelFeedSystemsParams) ([]ListIntelFeedSystemsRow, error) {
+	rows, err := q.db.Query(ctx, listIntelFeedSystems, arg.ChannelIds, arg.Newest, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListIntelFeedSystemsRow
+	for rows.Next() {
+		var i ListIntelFeedSystemsRow
+		if err := rows.Scan(&i.SystemID, &i.Reports); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1444,14 +1546,16 @@ const listIntelReportsAcrossChannels = `-- name: ListIntelReportsAcrossChannels 
 SELECT id, channel_id, system_id, author_user_id, reporter, text, pilots, hostiles, clear, scan_id, source, seen_at, created_at, kind, analysis, group_id
 FROM intel_reports
 WHERE channel_id = ANY($1::bigint[])
-  AND id > $2::bigint
-  AND (seen_at, id) < ($3::timestamptz, $4::bigint)
+  AND (cardinality($2::bigint[]) = 0 OR system_id = ANY($2::bigint[]))
+  AND id > $3::bigint
+  AND (seen_at, id) < ($4::timestamptz, $5::bigint)
 ORDER BY seen_at DESC, id DESC
-LIMIT $5::int
+LIMIT $6::int
 `
 
 type ListIntelReportsAcrossChannelsParams struct {
 	ChannelIds []int64   `json:"channel_ids"`
+	SystemIds  []int64   `json:"system_ids"`
 	AfterID    int64     `json:"after_id"`
 	BeforeAt   time.Time `json:"before_at"`
 	BeforeID   int64     `json:"before_id"`
@@ -1479,12 +1583,14 @@ type ListIntelReportsAcrossChannelsRow struct {
 
 // The feed: reports across some channels, latest seen first -- a
 // page before a (seen_at, id) key, or everything posted after
-// after_id (the live feed's poll). The caller passes only the
-// channels its reader can access (accessibleChannels), so the
-// access check stays in one place.
+// after_id (the live feed's poll). system_ids narrows them to some
+// systems, empty for any. The caller passes only the channels its
+// reader can access (accessibleChannels), so the access check stays
+// in one place.
 func (q *Queries) ListIntelReportsAcrossChannels(ctx context.Context, arg ListIntelReportsAcrossChannelsParams) ([]ListIntelReportsAcrossChannelsRow, error) {
 	rows, err := q.db.Query(ctx, listIntelReportsAcrossChannels,
 		arg.ChannelIds,
+		arg.SystemIds,
 		arg.AfterID,
 		arg.BeforeAt,
 		arg.BeforeID,

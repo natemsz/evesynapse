@@ -66,6 +66,7 @@ import (
 	goccyjson "github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/humanize"
 	"evesynapse/internal/intelanalyze"
@@ -570,8 +571,23 @@ type pilotActivityView struct {
 	UpdatedAgo string
 	Ships      []pilotActivityShip
 	Systems    []pilotCount
-	Hours      []pilotHour
+	Hours      []module.DayHour
 	Peak       string
+}
+
+// pilotHours is when in the day a pilot's recorded kills and losses were.
+func (app *Application) pilotHours(ctx context.Context, id int64) []module.DayHour {
+	rows, err := app.queries.ListPilotActivityHours(ctx, id)
+	if err != nil {
+		logging.Warnf("pilot activity %d: hours: %v", id, err)
+	}
+	var counts [24]int64
+	for _, r := range rows {
+		if r.Hour >= 0 && r.Hour < 24 {
+			counts[r.Hour] = r.Events
+		}
+	}
+	return module.DayHours(counts)
 }
 
 // loadPilotActivity reads a pilot's stored kill record: the
@@ -636,26 +652,7 @@ func (app *Application) loadPilotActivity(ctx context.Context, id int64, names *
 	} else if err != nil {
 		logging.Warnf("pilot activity %d: systems: %v", id, err)
 	}
-	if rows, err := app.queries.ListPilotActivityHours(ctx, id); err == nil && len(rows) > 0 {
-		v.Hours = make([]pilotHour, 24)
-		var top int64
-		for h := range v.Hours {
-			v.Hours[h].Hour = h
-		}
-		for _, r := range rows {
-			if r.Hour >= 0 && r.Hour < 24 {
-				v.Hours[r.Hour].N = r.Events
-				top = max(top, r.Events)
-			}
-		}
-		for h := range v.Hours {
-			if v.Hours[h].N > 0 {
-				v.Hours[h].Pct = pctOf(v.Hours[h].N, top)
-			}
-		}
-		v.Peak = peakHours(v.Hours)
-	} else if err != nil {
-		logging.Warnf("pilot activity %d: hours: %v", id, err)
-	}
+	v.Hours = app.pilotHours(ctx, id)
+	v.Peak = module.BusiestHours(v.Hours)
 	return v
 }

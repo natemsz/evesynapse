@@ -419,7 +419,7 @@ func TestNavGroupsMirror(t *testing.T) {
 			hrefs []string
 		}{
 			{"Killboard", []string{"/intel/kills/", "/intel/kills/top/", "/intel/battles/", "/intel/fights/"}},
-			{"Live intel", []string{"/intel/feed/", "/intel/channels/", "/intel/workbench/", "/intel/scan/"}},
+			{"Live intel", []string{"/intel/workbench/", "/intel/feed/", "/intel/channels/", "/intel/scan/"}},
 			{"Territory", []string{"/intel/sov/", "/intel/fw/", "/intel/wars/", "/intel/incursions/"}},
 		}, 2, 1},
 	} {

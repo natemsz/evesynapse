@@ -104,6 +104,13 @@ func hashIntelToken(t string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// axonTab is the key of the channels page's tab for EveSynapse Axon, and
+// axonPath its address.
+const (
+	axonTab  = "axon"
+	axonPath = "/intel/channels/?tab=" + axonTab
+)
+
 // fillAxon adds EveSynapse Axon's part of the channels page: the
 // account's tokens and the downloads.
 func (app *Application) fillAxon(ctx context.Context, v *channelListView, userID int64) {
@@ -161,7 +168,7 @@ func normalizePairingCode(s string) string {
 func (app *Application) handlePairingCodeCreate(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := app.userID(ctx)
-	back := app.flashBack(w, r, "/intel/channels/#axon")
+	back := app.flashBack(w, r, axonPath)
 	name := strings.TrimSpace(r.PostFormValue("name"))
 	if name == "" {
 		name = "EveSynapse Axon"
@@ -189,17 +196,10 @@ func (app *Application) handlePairingCodeCreate(w http.ResponseWriter, r *http.R
 		back("That did not go through. Please try again.")
 		return
 	}
-	data := app.publicPage(ctx)
-	v := &channelListView{}
-	id := app.intelIdentity(ctx)
-	for _, c := range app.accessibleChannels(ctx, id) {
-		v.Channels = append(v.Channels, app.channelRowOf(ctx, c))
-	}
-	app.fillAxon(ctx, v, userID)
+	v := app.channelList(ctx, axonTab)
 	v.PairingCode = code
-	data.Channels = v
 	w.Header().Set("Cache-Control", "no-store")
-	app.render(ctx, w, http.StatusOK, "channels.html", data)
+	app.renderChannels(ctx, w, v)
 }
 
 // handleAPIPair exchanges a pairing code for a device credential.
@@ -263,7 +263,7 @@ func (app *Application) handleAPIPair(w http.ResponseWriter, r *http.Request) {
 
 func (app *Application) handleIntelTokenRevoke(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	back := app.flashBack(w, r, "/intel/channels/#axon")
+	back := app.flashBack(w, r, axonPath)
 	id, _ := strconv.ParseInt(chi.URLParam(r, "tokenID"), 10, 64)
 	if n, err := app.queries.DeleteIntelToken(ctx, db.DeleteIntelTokenParams{ID: id, UserID: app.userID(ctx)}); err != nil || n == 0 {
 		back("That token is not yours, or already revoked.")

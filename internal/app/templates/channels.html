@@ -3,98 +3,86 @@
 {{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
 {{define "content"}}
 {{with .Channels}}
-{{/* Intel channels (channels.go): the reader's channels beside the
-     form that makes one, then EveSynapse Axon (intel_tokens.go): the
-     paired computers and the pairing form beside the set-up steps,
-     and the plain answers folded below. */}}
+{{/* Intel channels (channels.go): the reader's channels, each with its
+     newest report, and on a tab of its own EveSynapse Axon
+     (intel_tokens.go): the paired computers, and below them how to set it
+     up and what people ask, folded once a computer is paired. */}}
 <div class="l-page ch">
   <div class="l-head">
-    <p class="prose">An intel channel is where you and your friends share sightings, like “5 hostiles in 1DQ1-A” or “Amamake clear”. Every report shows on the <a href="/map/">map</a> for everyone in the channel for half an hour, and a route through a reported system points it out.</p>
-    <div class="l-head-act"><a class="btn" href="/intel/feed/">Open the intel feed</a></div>
+    <p class="l-head-sum">Share sightings with the people you fly with. Everyone in a channel sees its reports on the <a href="/map/">map</a> for half an hour, and routes warn about them.</p>
+    <div class="l-head-act"><a class="btn" href="#ch-new" data-open-modal="ch-new">New channel</a></div>
   </div>
+  {{$tabs := .Tabs}}
+  {{template "ui-tabbar" $tabs}}
 
-  <div class="l-sidebar l-sidebar--end ch-top">
-    <section class="l-panel">
-      <h2>Your channels{{if .Channels}} <span class="cnt">{{len .Channels}}</span>{{end}}</h2>
-      {{if .Channels}}<ul class="ch-chans">
-        {{range .Channels}}<li>
-          <a class="ch-chan" href="/intel/channels/{{.ID}}/">
-            <span class="ch-chan-n">{{.Name}}</span>
-            {{if or .Org .Description}}<span class="ch-chan-d">{{if .Org}}{{.Org}}{{end}}{{if and .Org .Description}} · {{end}}{{.Description}}</span>{{end}}
-          </a>
-          <span class="badge {{if .Owner}}demo{{else if .CanPost}}kill{{else}}wait{{end}}">{{if .Owner}}{{if .Org}}You manage it{{else}}Owner{{end}}{{else if .CanPost}}Read and post{{else}}Read only{{end}}</span>
-        </li>{{end}}
-      </ul>
-      <p class="prose">Reading several at once? The <a href="/intel/feed/">intel feed</a> gathers the newest reports from all of them in one stream.</p>
-      {{else}}<p class="prose">You're not in any channels yet. Make one, or ask a channel's owner to give you access.</p>{{end}}
-      <p class="prose">Reports come in three ways: typed on the channel's page or the map, pasted from an in-game intel chat, or sent for you by <a href="#axon">EveSynapse Axon</a> while you play.</p>
-    </section>
-
-    <form class="l-panel ch-form" method="post" action="/intel/channels/create">
-      <h2>New channel</h2>
-      <label class="field"><span class="field-label">Name</span>
-        <input type="text" name="name" maxlength="60" required placeholder="e.g. Delve Intel"></label>
-      <label class="field"><span class="field-label">What it covers</span>
-        <input type="text" name="description" maxlength="200" placeholder="Optional"></label>
-      {{if gt (len .Owners) 1}}<label class="field"><span class="field-label">Belongs to</span>
-        <select name="owner">{{range .Owners}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>{{end}}
-      <button type="submit" class="btn">Create channel</button>
-      <p class="prose">{{if gt (len .Owners) 1}}A channel of your corporation or alliance is run by its directors (and whoever they choose in the corporation's settings), and starts open to its members. A channel of your own is yours alone until you share it.{{else}}Only you can see a new channel until you give others access on its page.{{end}}</p>
-    </form>
-  </div>
-
-  <section class="l-panel ch-axon" id="axon">
-    <h2>EveSynapse Axon</h2>
-    <p class="ch-p prose">Axon is a small program you run on your own computer. EVE already saves your chat to files on your computer. While you play, Axon reads those files for your in-game intel channel and sends each new line here, so sightings show up on the map without anyone typing or pasting them. It is <a href="https://github.com/natemsz/axon" rel="noopener">open source</a>.</p>
-
-    <div class="l-switcher ch-axon-cols">
-      <div>
-        <h3>Set it up</h3>
-        <ol class="ch-steps prose">
-          <li>
-            <strong>Install Axon.</strong> Download the file for your computer and run it. It installs itself and opens Axon's window.
-            {{if not .Tokens}}<div class="ch-dl">{{range .Downloads}}<a class="btn" href="{{.URL}}" rel="noopener">{{.Label}}</a>{{end}}</div>
-            <p class="prose">Axon isn't code-signed yet, so Windows may warn about an unknown publisher: choose <em>More info</em>, then <em>Run anyway</em>. On a Mac, make the download runnable with <code>chmod +x</code> and run it once from Terminal.</p>{{end}}
-          </li>
-          <li>
-            <strong>Pair it with your account.</strong> Make a pairing code here. In Axon, under <em>EveSynapse</em>, enter this site's address{{if .SiteAddr}} (<code>{{.SiteAddr}}</code>){{end}} and the code, then click <em>Pair</em>. Axon remembers it from then on, and there's nothing for you to copy, save or set up.
-          </li>
-          <li>
-            <strong>Link your in-game channel.</strong> In Axon's channel list, pick your in-game intel channel and the intel channel here it should post to. If both have the same name (say, “Delve Intel” in game and here), Axon links them for you. Axon can post only to channels where you can post.
-          </li>
-          <li>
-            <strong>Start watching, then play.</strong> Click <em>Start watching</em>. Stay in the in-game channel and leave Axon running (on Windows it waits in the system tray). New lines that name a system become reports here within a few seconds.
-          </li>
-        </ol>
-      </div>
-
-      <div class="ch-pair">
-        {{if .PairingCode}}
-        <div class="ch-code" role="status">
-          <h3>Your pairing code</h3>
-          <p class="ch-code-v">{{.PairingCode}}</p>
-          <p class="prose">Enter it in Axon now, with this site's address{{if .SiteAddr}} (<code>{{.SiteAddr}}</code>){{end}}. It works once and expires in 10 minutes.</p>
-        </div>
-        {{end}}
-        <h3>Paired computers</h3>
-        {{if .Tokens}}<ul class="ch-tokens">
-          {{range .Tokens}}<li>
-            <span class="ch-token"><strong>{{.Name}}</strong>{{if .Device}} <span class="ch-dim">{{.Device}}</span>{{end}}<span class="ch-dim">Paired {{.Created}} · last posted {{.LastUsed}}</span></span>
-            <form method="post" action="/intel/channels/tokens/{{.ID}}/revoke" class="inline-form"><button type="submit" class="btn btn-danger">Remove</button></form>
-          </li>{{end}}
-        </ul>
-        <p class="prose">Axon is paired. <a href="evesynapse-axon://open">Open Axon on this computer</a>. If nothing opens, <a href="https://github.com/natemsz/axon/releases/latest" rel="noopener">get the latest Axon</a> and run it once to update.</p>
-        {{else}}<p class="prose">None yet.</p>{{end}}
-        <form class="ch-form" method="post" action="/intel/channels/pairing">
-          <label class="field"><span class="field-label">Computer name</span>
-            <input type="text" name="name" maxlength="40" placeholder="e.g. Home PC"></label>
-          <button type="submit" class="btn">Make a pairing code</button>
-          <p class="prose">The name is just for this list.</p>
-        </form>
-      </div>
+  {{with $tabs.Panel "list"}}<div {{template "ui-tabpanel" .}}>{{end}}
+  <section class="l-panel" aria-label="Your channels">
+    {{if .Channels}}
+    <div class="tw">
+    <table class="ch-list" data-narrow="rows">
+      <thead><tr><th data-col="title">Channel</th><th>Last report</th><th class="num" data-col="figure">Last 24 hours</th><th data-col="extra">You can</th></tr></thead>
+      <tbody>
+      {{range .Channels}}
+      <tr data-row-sel data-sel="/intel/channels/{{.ID}}/">
+        <td><a href="/intel/channels/{{.ID}}/">{{.Name}}</a>{{if or .Org .Description}}<span class="l-sub">{{.Org}}{{if and .Org .Description}} · {{end}}{{.Description}}</span>{{end}}</td>
+        <td{{with .Last}} data-sort="{{.Time.Unix}}"{{end}}>{{with .Last}}{{secBadge .SecText .SecTier}} {{systemLink .SystemID .SystemName}}{{mapJump .SystemID .SystemName}}{{with .Kind}} {{.}}{{end}}<span class="l-sub"><time datetime="{{rfc3339 .Time}}" data-live-ago>{{.Ago}}</time></span>{{else}}<span class="l-dim">None in the last week</span>{{end}}</td>
+        <td class="num" data-sort="{{.Day}}">{{.Day}}{{if .Many}}+{{end}}<span class="narrow-only"> in 24 hours</span></td>
+        <td>{{if .Owner}}Read, post and manage{{else if .CanPost}}Read and post{{else}}Read only{{end}}</td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table>
     </div>
+    {{else}}<p>You're not in any channels yet. Make one, or ask a channel's owner to give you access.</p>{{end}}
+    <p class="l-note">Reports are typed on a channel's page or the map, pasted from an in-game intel chat, or sent for you by <a href="/intel/channels/?tab=axon">EveSynapse Axon</a> while you play.</p>
+  </section>
+  </div>
 
-    <h3>Questions</h3>
+  {{with $tabs.Panel "axon"}}<div class="l-stack" {{template "ui-tabpanel" .}}>{{end}}
+  {{if .PairingCode}}
+  <section class="l-panel l-focus ch-code" role="status">
+    <h2>Your pairing code</h2>
+    <p class="ch-code-v">{{.PairingCode}}</p>
+    <p class="prose">Enter it in Axon now, with this site's address{{if .SiteAddr}} (<code>{{.SiteAddr}}</code>){{end}}. It works once and expires in 10 minutes.</p>
+  </section>
+  {{end}}
+  <section class="l-panel" id="axon">
+    <h2>{{if .Tokens}}Paired computers{{else}}Pair a computer{{end}}</h2>
+    {{if .Tokens}}<ul class="row-list">
+      {{range .Tokens}}<li>
+        <span><strong>{{.Name}}</strong>{{with .Device}} <small>{{.}}</small>{{end}}<span class="l-sub">Paired {{.Created}} · last posted {{.LastUsed}}</span></span>
+        <form method="post" action="/intel/channels/tokens/{{.ID}}/revoke" class="inline-form"><button type="submit" class="btn btn-danger">Remove</button></form>
+      </li>{{end}}
+    </ul>
+    <p class="prose"><a href="evesynapse-axon://open">Open Axon on this computer</a>. If nothing opens, <a href="https://github.com/natemsz/axon/releases/latest" rel="noopener">get the latest Axon</a> and run it once to update.</p>
+    {{else}}<p class="prose">Axon is a small program that sends the lines of your in-game intel channels here while you play. Once it is installed, make a code here and enter it in Axon.</p>{{end}}
+    <form class="add-row ch-pair" method="post" action="/intel/channels/pairing">
+      <input type="text" name="name" maxlength="40" placeholder="Computer name, e.g. Home PC" aria-label="Computer name, for this list">
+      <button type="submit" class="btn">Make a pairing code</button>
+    </form>
+  </section>
+  <details class="l-panel ch-fold"{{if not .Tokens}} open{{end}}>
+    <summary><h2>Set up Axon{{if .Tokens}} on another computer{{end}}</h2></summary>
+    <p class="prose">EVE already saves your chat to files on your computer. While you play, Axon reads those files for your in-game intel channel and sends each new line here, so sightings show up on the map without anyone typing or pasting them. It is <a href="https://github.com/natemsz/axon" rel="noopener">open source</a>.</p>
+    <ol class="ch-steps prose">
+      <li>
+        <strong>Install Axon.</strong> Download the file for your computer and run it. It installs itself and opens Axon's window.
+        <div class="ch-dl">{{range .Downloads}}<a class="btn" href="{{.URL}}" rel="noopener">{{.Label}}</a>{{end}}</div>
+        <p class="prose">Axon isn't code-signed yet, so Windows may warn about an unknown publisher: choose <em>More info</em>, then <em>Run anyway</em>. On a Mac, make the download runnable with <code>chmod +x</code> and run it once from Terminal.</p>
+      </li>
+      <li>
+        <strong>Pair it with your account.</strong> Make a pairing code above. In Axon, under <em>EveSynapse</em>, enter this site's address{{if .SiteAddr}} (<code>{{.SiteAddr}}</code>){{end}} and the code, then click <em>Pair</em>. Axon remembers it from then on, and there's nothing for you to copy, save or set up.
+      </li>
+      <li>
+        <strong>Link your in-game channel.</strong> In Axon's channel list, pick your in-game intel channel and the intel channel here it should post to. If both have the same name (say, “Delve Intel” in game and here), Axon links them for you. Axon can post only to channels where you can post.
+      </li>
+      <li>
+        <strong>Start watching, then play.</strong> Click <em>Start watching</em>. Stay in the in-game channel and leave Axon running (on Windows it waits in the system tray). New lines that name a system become reports here within a few seconds.
+      </li>
+    </ol>
+  </details>
+  <details class="l-panel ch-fold">
+    <summary><h2>Questions about Axon</h2></summary>
     <div class="ch-faq">
       <details><summary>What exactly does Axon read?</summary>
         <p class="prose">Only the chat log files EVE writes to your computer (in <code>Documents\EVE\logs\Chatlogs</code>), and only for the in-game channels you link. Not your screen, the game, or any other files. EVE saves these logs unless chat logging was turned off in its settings.</p></details>
@@ -107,7 +95,24 @@
       <details><summary>Several computers, or several characters?</summary>
         <p class="prose">Pair each computer once. If two of your characters are in the same in-game channel, each line is still posted only once.</p></details>
     </div>
-  </section>
+  </details>
+  </div>
+
+  <div class="modal-backdrop" id="ch-new" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ch-new-h">
+      <div class="modal-head"><h2 id="ch-new-h">New channel</h2><button type="button" class="modal-close" data-close-modal aria-label="Close">×</button></div>
+      <form class="ch-form" method="post" action="/intel/channels/create">
+        <label class="field"><span class="field-label">Name</span>
+          <input type="text" name="name" maxlength="60" required placeholder="e.g. Delve Intel"></label>
+        <label class="field"><span class="field-label">What it covers</span>
+          <input type="text" name="description" maxlength="200" placeholder="Optional"></label>
+        {{if gt (len .Owners) 1}}<label class="field"><span class="field-label">Belongs to</span>
+          <select name="owner">{{range .Owners}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>{{end}}
+        <button type="submit" class="btn">Create channel</button>
+        <p class="prose">{{if gt (len .Owners) 1}}A channel of your corporation or alliance is run by its directors (and whoever they choose in the corporation's settings), and starts open to its members. A channel of your own is yours alone until you share it.{{else}}Only you can see a new channel until you give others access on its page.{{end}}</p>
+      </form>
+    </div>
+  </div>
 </div>
 {{end}}
 {{end}}

@@ -23,7 +23,7 @@
   </section>
   <section role="tabpanel" id="activity" aria-labelledby="activity-tab">
     <h2 class="l-tab-h">Activity</h2>
-    <ol class="ch-feed" data-ch-feed="/intel/feed.json" data-ch-after="{{.LastID}}">
+    <ol class="ch-feed" data-ch-feed="/intel/feed/reports?channel=all" data-ch-after="{{.LastID}}">
       {{range .Reports}}{{template "ch-report" .}}{{else}}<li class="ch-empty hint" data-ch-empty>No reports yet.</li>{{end}}
     </ol>
   </section>
@@ -335,14 +335,14 @@
     {{with .ISK}}<div><dt>ISK Destroyed</dt><dd>{{.}}</dd></div>{{end}}
     {{with .UsualShip}}<div><dt>Usual Ship</dt><dd>{{.}}</dd></div>{{end}}
     {{with .Gang}}<div><dt>Typical Gang Size</dt><dd>{{.}}</dd></div>{{end}}
-    {{with .Peak}}<div><dt>Most Active</dt><dd>{{.}}</dd></div>{{end}}
-    {{if .ProfileBacked}}{{with .LastActive}}<div><dt>Last Active</dt><dd>{{.}}</dd></div>{{end}}{{else}}{{with .LastSeen}}<div><dt>Last Seen</dt><dd>{{secBadge .SecText .SecTier}} {{.System}}, {{.Ago}}</dd></div>{{end}}{{end}}
+    {{if .ProfileBacked}}{{with .LastActive}}<div><dt>Last Active</dt><dd>{{.}}</dd></div>{{end}}{{else}}{{with .LastSeen}}<div><dt>Last Seen</dt><dd>{{secBadge .SecText .SecTier}} {{systemLink .SystemID .System}}{{mapJump .SystemID .System}} {{.Ago}}</dd></div>{{end}}{{end}}
   </dl>
 </div>
+{{if .Hours}}<div class="slotsec"><h4>Active hours{{with .Peak}} <small>Most active {{.}}</small>{{end}}</h4>{{template "hours" .Hours}}</div>{{end}}
 {{with .Ships}}<div class="slotsec"><h4>Flies</h4><dl class="insp-facts">{{range .}}<div><dt>{{itemLink .ID .Name}}</dt><dd>{{or .Text .N}}</dd></div>{{end}}</dl></div>{{end}}
-{{with .Systems}}<div class="slotsec"><h4>Hunts in <small>kills and losses, and the last one</small></h4><dl class="insp-facts">{{range .}}<div><dt>{{secBadge .SecText .SecTier}} <a href="/system/?system={{.ID}}">{{.Name}}</a>{{mapJump .ID .Name}}</dt><dd>{{.N}}{{with .Ago}} · {{.}}{{end}}</dd></div>{{end}}</dl></div>{{end}}
+{{with .Systems}}<div class="slotsec"><h4>Hunts in <small>kills and losses, and the last one</small></h4><dl class="insp-facts">{{range .}}<div><dt>{{secBadge .SecText .SecTier}} {{systemLink .ID .Name}}{{mapJump .ID .Name}}</dt><dd>{{.N}}{{with .Ago}} · {{.}}{{end}}</dd></div>{{end}}</dl></div>{{end}}
 {{with .Companions}}<div class="slotsec"><h4>Flies with <small>latest 200 kills</small></h4><dl class="insp-facts">{{range .}}<div><dt><a href="/pilot/?character={{.ID}}">{{.Name}}</a><br><small>{{or .AllianceName .CorpName}}</small></dt><dd>{{.N}}</dd></div>{{end}}</dl></div>{{end}}
-{{with .Recent}}<div class="slotsec"><h4>Latest kills and losses</h4><dl class="insp-facts">{{range .}}<div><dt><a href="/intel/kill/{{.KillmailID}}/">{{.Ship}}</a>{{if .Lost}} <span class="neg">lost</span>{{end}}</dt><dd>{{secBadge .SecText .SecTier}} {{.System}}, {{.Ago}}</dd></div>{{end}}</dl></div>{{end}}
+{{with .Recent}}<div class="slotsec"><h4>Latest kills and losses</h4><dl class="insp-facts">{{range .}}<div><dt><a href="/intel/kill/{{.KillmailID}}/">{{.Ship}}</a>{{if .Lost}} <span class="neg">lost</span>{{end}}</dt><dd>{{secBadge .SecText .SecTier}} {{systemLink .SystemID .System}}{{mapJump .SystemID .System}} {{.Ago}}</dd></div>{{end}}</dl></div>{{end}}
 {{else}}<p class="l-note">No public kills or losses on our killboard in the last 90 days.</p>{{end}}
-{{with .Reports}}<div class="slotsec"><h4>Named in your channels <small>last 7 days</small></h4><dl class="insp-facts">{{range .}}<div><dt>{{secBadge .SecText .SecTier}} {{.System}}, {{.Ago}}</dt><dd>{{.Text}}<br><small>{{.By}} · {{.Channel}}</small></dd></div>{{end}}</dl></div>{{end}}
+{{with .Reports}}<div class="slotsec"><h4>Named in your channels <small>last 7 days</small></h4><dl class="insp-facts">{{range .}}<div><dt>{{secBadge .SecText .SecTier}} {{systemLink .SystemID .System}}{{mapJump .SystemID .System}} {{.Ago}}</dt><dd>{{.Text}}<br><small>{{.By}} · {{.Channel}}</small></dd></div>{{end}}</dl></div>{{end}}
 {{end}}

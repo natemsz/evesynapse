@@ -105,7 +105,6 @@
 /* A panel that folds (attendance while the fleet runs) */
 .fl-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); list-style: none; cursor: pointer; }
 .fl-fold > summary::-webkit-details-marker { display: none; }
-.fl-page .fl-fold > summary h2 { margin: 0; }
 .fl-fold > summary::after { content: "+"; color: var(--muted); }
 .fl-fold[open] > summary::after { content: "\2212"; }
 .fl-fold[open] > summary { margin-bottom: var(--space-3); }
@@ -296,8 +295,6 @@
 /* Adding a battle log from the fleet's report: folded under its heading
    once a log counts in the battle shown. */
 .fl-logs { display: flex; flex-direction: column; gap: var(--space-3); }
-.fl-logs > summary { cursor: pointer; }
-.fl-logs > summary > h2 { display: inline; margin: 0; }
 .fl-logs > .prose { margin: 0; max-width: 70ch; }
 .fl-paste > summary { color: var(--gold); cursor: pointer; }
 .fl-paste[open] > summary { margin-bottom: var(--space-2); }

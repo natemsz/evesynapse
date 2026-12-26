@@ -14,10 +14,7 @@
 @keyframes wbd-arrive { from { background: var(--row-hover); } }
 .wb[aria-busy="true"] { opacity: 0.55; transition: opacity var(--t-quick); }
 
-/* The feed's cards in a list's width: each part on its own line. */
 .wbd-dir .ch-feed { margin: 0; }
-.wbd-dir .ch-rep { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
-.wbd-dir .ch-rep-meta { flex-wrap: wrap; white-space: normal; }
 
 /* The compact map: the canvas and its zoom, none of the page's chrome.
    map.js knows it is compact (data-map-compact) and leaves the page URL

@@ -128,6 +128,15 @@ var dataPieces = []Piece{
 		},
 	},
 	{
+		ID: "hours", Name: "Hours of the day", Group: Data,
+		Says: "When in the day something happens, in EVE time: a bar an hour, each as tall as its share of the busiest. Build it with module.DayHours from the 24 counts, which returns nil when nothing was counted; module.BusiestHours puts the busiest three into words.",
+		Owns: []string{"l-hours", "l-hours-axis"},
+		Narrow: []Form{
+			{"", "It is as wide as the block it sits in. Its height is --l-hours-h."},
+		},
+		Data: exampleHours(),
+	},
+	{
 		ID: "isk-flow", Name: "ISK flow", Group: Data,
 		Says: "What was destroyed and what was lost over time: a column a day or a week, above and below one line. Build it with module.NewISKFlow, add each fight, and draw what Drawn returns. It returns nil when no fight was counted.",
 		Owns: []string{"l-flow", "l-flow-key", "l-flow-axis", "l-flow-col", "l-flow-hit", "l-flow-up", "l-flow-down", "l-flow-ticks"},
@@ -168,6 +177,11 @@ var dataPieces = []Piece{
 			{"data-local-time", "the moment, as 2026-12-22T19:00:00Z"},
 		},
 	},
+}
+
+// exampleHours is a pilot who plays in the European evening.
+func exampleHours() []module.DayHour {
+	return module.DayHours([24]int64{2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 2, 3, 1, 0, 2, 4, 6, 9, 14, 21, 18, 11, 6, 3})
 }
 
 // exampleFlow is a fortnight with a good weekend and a bad evening.

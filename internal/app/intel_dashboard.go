@@ -157,7 +157,7 @@ func (app *Application) workbenchDashboard(ctx context.Context, id intelIdentity
 	v := &intelDashboardView{Depth: 1, Channels: len(channels), RecentSec: int(dashRecent / time.Second),
 		Map: app.loadMapPageView(ctx), OpenThread: openThread}
 	v.Threads = app.dashboardThreads(ctx, channels, time.Now())
-	v.Reports = app.feedReports(ctx, id, channels, 0, intelFeedTop(), 1<<62, intelFeedPage)
+	v.Reports = app.feedReports(ctx, id, channels, nil, 0, intelFeedTop(), 1<<62, intelFeedPage)
 	for _, rep := range v.Reports {
 		v.LastID = max(v.LastID, rep.ID)
 	}

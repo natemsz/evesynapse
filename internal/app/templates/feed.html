@@ -3,32 +3,37 @@
 {{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
 {{define "content"}}
 {{with .IntelFeed}}
-{{/* The cross-channel feed (channels.go): the newest reports from
-     every channel the reader can reach, each card naming its
-     channel. channels.js polls feed.json for what is new, as it
-     does on a channel's own page. The systems the reports name sit
-     beside the feed on a wide page and above it, as a strip, on a
-     narrow one. */}}
-<div class="l-page ch">
-  <div class="l-head">
-    <p class="l-head-sum">{{if eq .Channels 0}}Reports from every intel channel you are in gather here, newest first.{{else}}{{if gt .Channels 1}}<b>{{.Channels}}</b> channels. {{end}}To report, open the channel it belongs to.{{end}}</p>
-    <div class="l-head-act"><a class="btn btn-quiet" href="/intel/channels/">Your channels</a></div>
+{{/* The intel feed (intel_feed.go): the newest reports from the channels
+     and about the systems picked beside them. channels.js puts new
+     reports on top while the page is open. */}}
+<div class="l-page">
+{{if not .Channels}}
+<div class="l-panel"><p>You are not in any intel channels yet. <a href="/intel/channels/">Make one or ask for access to one</a>, and its reports gather here.</p></div>
+{{else}}
+<div class="l-console" data-depth="1"><div class="l-panes">
+  <div class="l-pane l-pane--dir" data-narrow="above">
+    <div class="l-pane-bar"><h2 class="l-pane-title">Filters</h2>{{if .Active}}<a class="l-push" href="{{.ClearURL}}">Clear filters</a>{{end}}</div>
+    <form method="get" action="/intel/feed/" class="l-filterbar l-filterbar--side" aria-label="Pick channels and systems" data-auto-submit>
+      <input type="hidden" name="channel" value="all">
+      {{template "filter-toggle" "feed-fields"}}
+      <div class="filter-fields" id="feed-fields" data-narrow="sheet" data-sheet-title="Filters" data-sheet-count="{{len .Active}}">
+        {{template "filter-rows" .Filters}}
+        <label><span class="field-label">Another system</span><span class="searchwrap"><input type="search" name="add" placeholder="e.g. 1DQ1-A" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="feed-systems" aria-autocomplete="list" data-suggest="/industry/pi/systems" data-suggest-go="add"><ul class="suggest" id="feed-systems" role="listbox" hidden></ul></span></label>
+        <button type="submit" class="btn">Show reports</button>
+        <div class="sheet-foot sheet-only">{{if .Active}}<a class="btn btn-quiet" href="{{.ClearURL}}">Clear filters</a>{{end}}<button class="btn" type="submit">Show reports</button></div>
+      </div>
+    </form>
   </div>
-
-  <div class="ch-feedpage{{if gt (len .Systems) 1}} has-hot{{end}}">
-    {{if gt (len .Systems) 1}}<section class="l-panel ch-hotpanel" aria-labelledby="ch-hot-h">
-      <h2 id="ch-hot-h">Systems in these reports</h2>
-      <ul class="ch-hot">{{range .Systems}}<li><a href="/map/?system={{.ID}}">{{secBadge .SecText .SecTier}} {{.Name}}</a> <span class="ch-dim">{{.Reports}} {{if eq .Reports 1}}report{{else}}reports{{end}}{{if .Hostiles}} · up to {{.Hostiles}} hostiles{{end}} · {{.Ago}}</span></li>{{end}}</ul>
-    </section>{{end}}
-
-    <section class="l-panel ch-main">
-      <h2>Reports <span class="badge kill" data-live-pill hidden>Live</span></h2>
-      <ol class="ch-feed" data-ch-feed="/intel/feed.json" data-ch-after="{{.LastID}}">
-        {{range .Reports}}{{template "ch-report" .}}{{else}}<li class="ch-empty prose" data-ch-empty>{{if eq .Channels 0}}You are not in any intel channels yet. <a href="/intel/channels/">Make one or ask for a grant</a> and its reports will gather here.{{else}}No reports yet. When your channels hear something, it lands here.{{end}}</li>{{end}}
-      </ol>
-      {{if .Older}}<nav class="l-pager" aria-label="More reports"><a class="btn btn-quiet sm l-pager-btn" href="{{.Older}}">Older reports</a></nav>{{end}}
-    </section>
-  </div>
+  <section class="l-pane l-pane--main" aria-labelledby="feed-h">
+    <div class="l-pane-bar"><h2 class="l-pane-title" id="feed-h">Reports <span class="badge kill" data-live-pill hidden>Live</span></h2><a class="btn btn-quiet l-push" href="/intel/channels/">Your channels</a></div>
+    {{with .Active}}{{template "filter-chips" .}}{{end}}
+    <ol class="ch-feed"{{with .Live}} data-ch-feed="{{.}}"{{end}} data-ch-after="{{.LastID}}">
+      {{range .Reports}}{{template "ch-report" .}}{{else}}<li class="ch-empty" data-ch-empty>{{if .Active}}No reports from these channels and systems in the last week. <a href="{{.ClearURL}}">Clear the filters</a>.{{else}}No reports in the last week. When one of your channels gets one, it shows here.{{end}}</li>{{end}}
+    </ol>
+    {{with .Older}}<nav class="l-pager" aria-label="More reports"><a class="btn btn-quiet sm l-pager-btn" href="{{.}}">Older reports</a></nav>{{end}}
+  </section>
+</div></div>
+{{end}}
 </div>
 {{end}}
 {{end}}

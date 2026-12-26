@@ -163,13 +163,32 @@ func (app *Application) accessibleChannels(ctx context.Context, id intelIdentity
 	return out
 }
 
-// channelRowOf is a channel as the channel list shows it.
-func (app *Application) channelRowOf(ctx context.Context, c accessChannel) channelRow {
-	row := channelRow{ID: c.ID, Name: c.Name, Description: c.Description, Owner: c.Manage, CanPost: c.CanPost}
-	if o, ok := c.Org(); ok {
-		row.Org = app.OwnerName(ctx, o)
+// channelRows are channels as the channel list shows them, each with its
+// newest report.
+func (app *Application) channelRows(ctx context.Context, channels []accessChannel) []channelRow {
+	rows := make([]channelRow, len(channels))
+	at := make(map[int64]*channelRow, len(channels))
+	ids := make([]int64, len(channels))
+	for i, c := range channels {
+		rows[i] = channelRow{ID: c.ID, Name: c.Name, Description: c.Description, Owner: c.Manage, CanPost: c.CanPost}
+		if o, ok := c.Org(); ok {
+			rows[i].Org = app.OwnerName(ctx, o)
+		}
+		ids[i], at[c.ID] = c.ID, &rows[i]
 	}
-	return row
+	now := time.Now()
+	active, err := app.queries.ListIntelChannelActivity(ctx, db.ListIntelChannelActivityParams{ChannelIds: ids, Since: now.Add(-24 * time.Hour), Newest: channelDayMost})
+	if err != nil {
+		logging.Warnf("channels: activity: %v", err)
+	}
+	names := app.newKillNames(ctx)
+	for _, a := range active {
+		sys := names.system(a.SystemID)
+		last := &channelLast{Kind: intelKindLabels[a.Kind], SystemID: a.SystemID, SystemName: sys.Name, Ago: ageText(now, a.SeenAt), Time: a.SeenAt}
+		last.SecText, last.SecTier = secRound(sys.Security)
+		at[a.ChannelID].Last, at[a.ChannelID].Day = last, a.Day
+	}
+	return rows
 }
 
 // channelOwnerOption is one owner a new channel can have.

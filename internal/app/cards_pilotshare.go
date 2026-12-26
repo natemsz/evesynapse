@@ -190,27 +190,11 @@ func (app *Application) pilotSheetJob(ctx context.Context, id int64, theme, visi
 		} else if err != nil {
 			logging.Warnf("pilot sheet %d: ships: %v", id, err)
 		}
-		if rows, err := app.queries.ListPilotActivityHours(ctx, id); err == nil && len(rows) > 0 {
-			hours := make([]pilotHour, 24)
-			var top int64
-			for h := range hours {
-				hours[h].Hour = h
+		if hours := app.pilotHours(ctx, id); hours != nil {
+			for _, h := range hours {
+				s.Hours = append(s.Hours, float64(h.Pct)/100)
 			}
-			for _, row := range rows {
-				if row.Hour >= 0 && row.Hour < 24 {
-					hours[row.Hour].N = row.Events
-					top = max(top, row.Events)
-				}
-			}
-			if top > 0 {
-				s.Hours = make([]float64, 24)
-				for h := range hours {
-					s.Hours[h] = float64(hours[h].N) / float64(top)
-				}
-				s.HoursNote = "Most active " + peakHours(hours)
-			}
-		} else if err != nil {
-			logging.Warnf("pilot sheet %d: hours: %v", id, err)
+			s.HoursNote = "Most active " + module.BusiestHours(hours)
 		}
 	case err != nil && !errors.Is(err, pgx.ErrNoRows):
 		logging.Warnf("pilot sheet %d: profile: %v", id, err)

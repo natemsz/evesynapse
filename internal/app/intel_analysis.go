@@ -1121,8 +1121,9 @@ type reportShip struct {
 // names besides its own system and gate; Href is its page, or
 // "" for a place the site has none for.
 type reportPlace struct {
-	Name string `json:"name"`
-	Href string `json:"href,omitempty"`
+	Name     string `json:"name"`
+	Href     string `json:"href,omitempty"`
+	SystemID int64  `json:"-"` // 0 for a region or constellation
 }
 
 // reportPlaces names a reading's other systems and areas.
@@ -1133,7 +1134,7 @@ func reportPlaces(a intelanalyze.Analysis, names *killNames) []reportPlace {
 	var out []reportPlace
 	for _, id := range a.Systems {
 		if s := names.system(id); s.Name != "" {
-			out = append(out, reportPlace{Name: s.Name, Href: fmt.Sprintf("/map/?system=%d", id)})
+			out = append(out, reportPlace{Name: s.Name, Href: fmt.Sprintf("/map/?system=%d", id), SystemID: id})
 		}
 	}
 	for _, id := range a.Areas {

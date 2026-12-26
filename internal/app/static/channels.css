@@ -1,20 +1,15 @@
 /* channels.css -- intel channels on the layout framework: the list
- * (channels.html), one channel (channel.html) and the cross-channel
- * feed (feed.html); the workbench and a system's page show the same
- * report cards. Page parts (head, panels, sidebar, switcher) come
- * from layout.css; this sheet styles the report feed, the channel
- * rows, the forms' arrangement, the pairing code, Axon's steps and
- * its folded questions. Every face is a framework token: one reading
- * face for prose, labels and forms alike. Width decisions measure the
- * page (@container page), never the window. A report that just
- * arrived glows briefly. */
+ * (channels.html), one channel (channel.html) and the feed across them
+ * (feed.html); the workbench and a system's page show the same report
+ * cards (reportcard.html). Page parts come from layout.css; this sheet
+ * has the cards, the forms' arrangement, the pairing code, and Axon's
+ * steps and questions. */
 
 .ch h2 { margin: 0 0 var(--space-3); }
 .ch h3 { margin: var(--space-4) 0 var(--space-2); }
 .ch-p { margin: 0 0 var(--space-3); }
 .ch-hint { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--fs-md); }
-.ch-dim { display: block; color: var(--muted); font-size: var(--fs-sm); }
-.ch-cnt { margin-left: 0.3rem; }
+.ch-fold[open] > summary { margin-bottom: var(--space-3); }
 .ch code { padding: 0 0.3rem; border: 1px solid var(--hairline); border-radius: var(--r-xs); background: var(--surface-page); font-family: var(--font-body); font-size: var(--fs-rel-small); }
 
 /* The page's top: the main block beside its side panel. */
@@ -34,17 +29,12 @@
 .ch-danger { border-color: color-mix(in srgb, var(--bad) 40%, var(--hairline)); }
 .ch-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--space-3); }
 
-/* Channel rows. */
-.ch-chans, .ch-tokens, .ch-grants, .ch-watch { margin: 0; padding: 0; list-style: none; }
-.ch-chans li, .ch-tokens li, .ch-grants li, .ch-watch li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--hairline); }
-.ch-chans li:first-child, .ch-tokens li:first-child, .ch-grants li:first-child, .ch-watch li:first-child { border-top: 0; }
-.ch-chan { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; text-decoration: none; }
-.ch-chan-n { color: var(--text-bright); }
-.ch-chan:hover .ch-chan-n { color: var(--accent); }
-.ch-chan-d { color: var(--muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.ch-token, .ch-grant, .ch-watch-main { flex: 1 1 auto; min-width: 0; }
+/* Who has access, and the known hostiles. */
+.ch-grants, .ch-watch { margin: 0; padding: 0; list-style: none; }
+.ch-grants li, .ch-watch li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--hairline); }
+.ch-grants li:first-child, .ch-watch li:first-child { border-top: 0; }
+.ch-grant, .ch-watch-main { flex: 1 1 auto; min-width: 0; }
 .ch-watch-main > a { font-weight: 600; }
-.ch-grant .ch-dim { display: inline; }
 
 /* Reporting: system, count and words on one row while they fit. */
 .ch-report { margin: 0 0 var(--space-3); }
@@ -60,15 +50,6 @@
 .ch-report-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-2); }
 .ch-report-foot .check-row { margin: 0; }
 
-/* The feed page: the systems strip above the reports on a narrow
-   page, a column beside them on a wide one. */
-.ch-feedpage { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
-@container page (min-width: 60rem) {
-  .ch-feedpage.has-hot { grid-template-columns: minmax(0, 1fr) 18rem; }
-  .ch-feedpage.has-hot .ch-hotpanel { order: 2; position: sticky; top: calc(var(--l-top) + var(--space-3)); }
-  .ch-hotpanel .ch-hot { flex-direction: column; flex-wrap: nowrap; overflow: visible; }
-}
-
 .ch-face { border-radius: var(--r-xs); vertical-align: middle; }
 
 /* --- Reporting --- */
@@ -77,91 +58,70 @@
 .ch-paste[open] > summary { margin-bottom: 0.6rem; }
 .ch-paste textarea { width: 100%; resize: vertical; }
 
-/* --- The feed --- */
-.ch-feed { margin: 0 0 0.75rem; padding: 0; list-style: none; }
-.ch-rep {
-  display: grid;
-  grid-template-columns: 10rem minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 0.2rem 0.8rem;
-  padding: 0.45rem 0.3rem;
-  border-top: 1px solid var(--hairline);
-}
+/* --- Reports --- */
+/* A report in three columns: where, what was seen, and who said so when.
+   The list measures itself, so a narrow pane stacks them. */
+.ch-feed { container: reports / inline-size; margin: 0 0 var(--space-3); padding: 0; list-style: none; }
+.ch-rep { display: grid; grid-template-columns: 11rem minmax(0, 1fr) auto; gap: var(--space-1) var(--space-4); padding: var(--space-3) var(--space-2); border-top: 1px solid var(--hairline); }
 .ch-rep:first-child { border-top: 0; }
-.ch-rep.new { animation: ch-new 2.4s ease-out; }
-@keyframes ch-new { from { background: color-mix(in srgb, var(--accent) 22%, transparent); } }
-.ch-rep-sys { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.ch-rep.is-live { box-shadow: inset 3px 0 0 var(--accent); }
+.ch-rep-sys { font-weight: 600; }
+.ch-rep-near { display: flex; flex-direction: column; margin-top: var(--space-1); color: var(--muted); font-size: var(--fs-sm); }
 .ch-rep-what { min-width: 0; overflow-wrap: anywhere; }
-.ch-rep-what .badge { font-variant-numeric: tabular-nums; }
-/* The tracked gang's event line on a card: the gang this
- * report's group stands in, its composition and freshness.
- * Stale reads muted, like a sighting gone quiet. */
-.ch-rep-gang { display: block; margin-top: 0.3rem; font-size: var(--fs-xs); color: var(--text); }
-.ch-rep-gang strong { color: var(--text-bright); }
-.ch-rep-gang.stale { color: var(--muted); }
-.ch-rep-gang.stale strong { color: var(--muted); }
-.ch-rep-gang-likely { display: block; color: var(--muted); }
-/* What the report was read to name: pilots (linked), ships, the gate. */
-.ch-rep-tags { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.25rem; }
-.ch-tag { display: inline-block; padding: 0.05rem 0.45rem; border: 1px solid var(--box-edge); border-radius: var(--r-xs); font-size: var(--fs-xs); color: var(--text); text-decoration: none; }
-a.ch-tag:hover { border-color: var(--accent); }
-.ch-tag.friendly { border-color: var(--good); color: var(--muted); }
-.ch-tag.ship { color: var(--muted); }
-.ch-tag.place { color: var(--muted); border-style: dashed; }
-/* The standing-split bar under a report's sentence: the same
- * proportional read as the scan pages' strips, in the standing
- * colors -- hostiles red, friendly amber, neutral grey-blue,
- * unclassified dark. Segment widths come from data-n, set as the
- * --n custom property by channels.js (the CSP keeps style
- * attributes out of the markup). */
-.ch-strip { display: flex; height: 0.65rem; border-radius: var(--r-xs); overflow: hidden; background: var(--row-alt); margin-top: 0.35rem; max-width: 34rem; }
-.ch-seg { display: block; min-width: 2px; flex: none; }
-.ch-seg.hostile { background: var(--bad); }
-.ch-seg.friendly { background: var(--good); }
-.ch-seg.neutral { background: var(--neutral); }
-.ch-seg.unclassified { background: var(--unknown); }
-.ch-strip-legend { display: flex; flex-wrap: wrap; gap: 0.15rem 0.8rem; margin-top: 0.25rem; font-size: var(--fs-xs); color: var(--muted); }
-.ch-strip-legend strong { color: var(--text); }
-.ch-dot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 2px; margin-right: 0.25rem; }
-.ch-dot.hostile { background: var(--bad); }
-.ch-dot.friendly { background: var(--good); }
-.ch-dot.neutral { background: var(--neutral); }
-.ch-dot.unclassified { background: var(--unknown); }
-/* A report's doors: where its system leads next. */
-.ch-rep-doors { display: block; margin-top: 0.3rem; font-size: var(--fs-xs); color: var(--muted); }
-.ch-rep-doors a { color: var(--muted); }
-.ch-rep-doors a:hover { color: var(--text); }
-/* The feed's systems at a glance. */
-.ch-hot { display: flex; flex-wrap: nowrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); overflow-x: auto; scrollbar-width: thin; }
-.ch-hot li { flex: none; min-width: 0; }
-.ch-hot a { font-weight: 600; }
-.ch-rep-meta { display: inline-flex; align-items: center; gap: 0.3rem; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
-.ch-x { width: 1.6rem; height: 1.6rem; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: var(--fs-lg); line-height: 1; cursor: pointer; }
+.ch-rep-what > p { margin: var(--space-1) 0 0; }
+.ch-rep-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.ch-rep-head .badge { font-variant-numeric: tabular-nums; }
+.ch-rep-who { color: var(--muted); font-size: var(--fs-sm); text-align: right; }
+.ch-rep-who time { color: var(--text); }
+/* Who is there by standing, each part as wide as its share and holding
+   its count. */
+.ch-split { display: flex; width: 9rem; height: 1.1rem; overflow: hidden; border-radius: var(--r-xs); color: var(--ink); font: var(--fw-num-strong) var(--fs-2xs)/1.1rem var(--font-num); text-align: center; }
+.ch-split > span { min-width: 1.25rem; }
+.ch-split > .hostile { background: var(--bad); }
+.ch-split > .friendly { background: var(--good); }
+.ch-split > .neutral { background: var(--neutral); }
+.ch-split > .unclassified { background: var(--unknown); color: var(--text-bright); }
+/* The gang being followed that this report is part of. */
+.ch-gang { padding: 0 0.45rem; border: 1px solid var(--box-edge); border-radius: var(--r-xs); font-size: var(--fs-xs); }
+.ch-gang.stale { border-style: dashed; }
+.ch-gang:hover { border-color: var(--accent); }
+/* The ships and pilots it names. */
+.ch-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin-top: var(--space-2); font-size: var(--fs-xs); }
+.ch-tag { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 1.4rem; padding: 0 0.45rem; border: 1px solid var(--box-edge); border-radius: var(--r-xs); color: var(--text); text-decoration: none; }
+.ch-tag.ship { padding-left: 0.2rem; background: var(--surface-inset); }
+.ch-tag > img { border-radius: 2px; }
+.ch-tag.friendly { border-color: var(--good); }
+a.ch-tag:hover { border-color: var(--accent); color: var(--text-bright); }
+.ch-more { padding: 0 0.3rem; }
+.ch-x { width: 1.6rem; height: 1.6rem; margin: -0.3rem -0.4rem -0.3rem 0.2rem; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: var(--fs-2xl); line-height: 1; cursor: pointer; }
 .ch-x:hover { color: var(--text-bright); background: var(--row-hover); }
-.ch-empty { margin: 0; padding: 0.45rem 0.3rem; }
-@media (prefers-reduced-motion: reduce) { .ch-rep.new { animation: none !important; } }
+.ch-empty { padding: var(--space-3) var(--space-2); color: var(--muted); }
+/* Narrow: where and when on the first line, who and the links on the last. */
+@container reports (width < 40rem) {
+  .ch-rep { grid-template: "where where when" auto "what what what" auto "by doors doors" auto / auto minmax(0, 1fr) auto; }
+  .ch-rep-where { grid-area: where; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); }
+  .ch-rep-near { flex-flow: row wrap; gap: 0 var(--space-3); margin: 0; }
+  .ch-rep-what { grid-area: what; }
+  .ch-rep-who { display: contents; }
+  .ch-rep-who > div { color: var(--muted); font-size: var(--fs-sm); }
+  .ch-rep-when { grid-area: when; }
+  .ch-rep-by { grid-area: by; }
+  .ch-rep-doors { grid-area: doors; text-align: right; }
+}
 
 /* --- EveSynapse Axon --- */
-.ch-axon-cols { --l-min: 46rem; --l-gap: var(--space-5); }
-.ch-axon-cols h3:first-child { margin-top: 0; }
-.ch-code { margin: 0 0 var(--space-3); padding: var(--space-3); border: 1px solid var(--accent); border-radius: var(--r-md); background: var(--surface-page); }
-.ch-code h3 { margin: 0; }
 .ch-code-v { margin: 0.2rem 0 0.4rem; font: var(--fw-num-strong) var(--fs-5xl)/1.2 var(--font-num); letter-spacing: 0.15em; color: var(--text-bright); user-select: all; }
 .ch-steps { margin: 0; padding-left: 1.4rem; }
 .ch-steps > li { padding: 0.35rem 0; }
 .ch-steps strong { color: var(--text-bright); }
+.ch-pair > input { flex: 0 1 16rem; min-width: 0; }
 .ch-dl { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
-.ch-pair .ch-form { margin-top: var(--space-3); }
 .ch-faq { display: flex; flex-direction: column; }
 .ch-faq details { border-top: 1px solid var(--hairline); }
 .ch-faq details:first-child { border-top: 0; }
 .ch-faq summary { padding: var(--space-2) 0; cursor: pointer; color: var(--text-bright); font-weight: 600; }
 .ch-faq p { margin: 0 0 var(--space-3); color: var(--muted); }
 
-/* --- Narrow pages: a report stacks: system, what was seen, who and when --- */
 @container page (width < 45rem) {
-  .ch-rep { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
-  .ch-rep-what { grid-row: 2; }
-  .ch-rep-meta { grid-row: 3; white-space: normal; flex-wrap: wrap; }
   .ch-dl .btn { flex: 1 1 100%; text-align: center; }
 }

@@ -477,7 +477,7 @@ func TestDemoSignInAndPagesRender(t *testing.T) {
 			"Every recorded kill and loss", "Merlin", "1 final blow"}},
 		// A known hostile's record in the workbench's inspector: the
 		// kills agree with the ones their local list shows.
-		{"/intel/workbench/pilot/2900000223", []string{"Known hostile in", demoIntelChannel, "<dt>Kills</dt><dd>9</dd>", "Most Active"}},
+		{"/intel/workbench/pilot/2900000223", []string{"Known hostile in", demoIntelChannel, "<dt>Kills</dt><dd>9</dd>", "Most active"}},
 	}
 	for _, page := range pages {
 		rec := get(app, cookie, page.path)

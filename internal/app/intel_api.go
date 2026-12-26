@@ -44,7 +44,7 @@ func (app *Application) handleAPIFeed(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := app.intelIdentityFor(ctx, tokenUser(ctx), 0)
 	after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
-	reports := app.feedReports(ctx, id, app.accessibleChannels(ctx, id), after, intelFeedTop(), 1<<62, intelFeedPage)
+	reports := app.feedReports(ctx, id, app.accessibleChannels(ctx, id), nil, after, intelFeedTop(), 1<<62, intelFeedPage)
 	if reports == nil {
 		reports = []reportView{}
 	}

@@ -11,8 +11,9 @@ import (
 // ---------------------------------------------------------------------------
 // The pages a corporation, alliance or community is run from: its
 // settings, its permissions, its groups and its Discord server. They
-// share one head, with the owner's other pages as tabs, and one block
-// for choosing who else can run a programme.
+// share one head and one block for choosing who else can run a programme.
+// An alliance's and a community's head has its other pages as tabs; a
+// corporation's are in the site menu, which keeps the one picked.
 // ---------------------------------------------------------------------------
 
 const communitiesPath = "/fleets/communities/"
@@ -29,7 +30,7 @@ func (app *Application) OwnerHead(ctx context.Context, owner standing.Owner, opt
 	switch owner.Kind {
 	case standing.OwnerCorporation:
 		head.Name = app.CorpDisplayName(ctx, owner.ID)
-		settings = module.CorpAddress(corpSettingsPath, owner.ID)
+		return head
 	case standing.OwnerCommunity:
 		community, err := app.queries.GetCommunity(ctx, owner.ID)
 		if err != nil {
@@ -49,9 +50,7 @@ func (app *Application) OwnerHead(ctx context.Context, owner standing.Owner, opt
 		if app.ModuleEnabled("groups") {
 			add(module.OwnerGroups, standing.Address("/groups/", owner.Key()))
 		}
-		if owner.Kind != standing.OwnerCorporation {
-			add(module.OwnerPermissions, module.PermissionsAddress(owner))
-		}
+		add(module.OwnerPermissions, module.PermissionsAddress(owner))
 	}
 	if settings != "" {
 		add(module.OwnerSettings, settings)

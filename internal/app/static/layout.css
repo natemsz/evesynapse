@@ -703,7 +703,7 @@ a.l-stat:hover { text-decoration: none; }
 /* Panel: the standard solid block on the page. What holds it spaces
    it, so it brings no margin of its own. */
 .l-panel { min-width: 0; margin: 0; padding: var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lift); }
-.l-panel, .l-panes, .panel, .foldable, .card { --ground: var(--surface-inset); }
+.l-panel, .l-panes, .card { --ground: var(--surface-inset); }
 /* The page's subject: the picture, the name, the tags and the ways
    onward of the one thing a page is about. First on the page, once.
    --l-pic is the picture's size. */
@@ -721,7 +721,6 @@ a.l-stat:hover { text-decoration: none; }
    in a panel, and Home's widgets, keep the smaller size. */
 .l-panel:where(:not(.l-panel *, .w-card *, .modal *)) > :is(h2, h3, .l-panel-head):nth-child(1 of :not([type="hidden"])) { --l-title: var(--fs-xl); }
 .l-panel > :is(h2, h3):nth-child(1 of :not([type="hidden"])), .l-panel-head :is(h2, h3) { font-size: var(--l-title, var(--fs-md)); }
-.l-panel.foldable > :is(h2, h3):first-child { padding-inline: 0; }
 
 /* ---- The console ----
    A directory, a main pane and an inspector: the master-detail

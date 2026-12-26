@@ -1358,64 +1358,6 @@
     sheetQuery.addEventListener("change", function () { layoutPhoneSheets(document); });
   }
 
-  // --- Collapsible sections -----------------------------------
-  // Folding lives at the smallest sensible unit on each page:
-  //   - .foldable sections (the h2/h3 blocks inside a page panel)
-  //     fold independently, section by section;
-  //   - .card widgets fold whole (Home widgets, Sync cards);
-  //   - the page .panel itself folds whole only when it wraps no
-  //     .foldable section and no cards, single-block pages like
-  //     Killmails or Wars, where the whole window IS the section.
-  // Sections marked data-fold="closed" start folded; that state
-  // is applied here, on load, so with JavaScript disabled every
-  // section is simply visible, folding is pure enhancement and
-  // nothing is ever hidden in the raw markup.
-  function setFolded(container, btn, folded) {
-    container.classList.toggle("folded", folded);
-    btn.textContent = folded ? "+" : "–"; // + when folded, en dash to fold
-    btn.setAttribute("aria-expanded", folded ? "false" : "true");
-    btn.setAttribute("aria-label", folded ? "Expand section" : "Collapse section");
-  }
-
-  function addFold(container, heading) {
-    if (!container || !heading) return;
-    if (heading.querySelector(":scope > .foldbtn")) return;
-    var btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "foldbtn";
-    btn.addEventListener("click", function () {
-      setFolded(container, btn, !container.classList.contains("folded"));
-    });
-    heading.appendChild(btn);
-    container.classList.add("has-fold");
-    setFolded(container, btn, container.getAttribute("data-fold") === "closed");
-  }
-
-  // Fold buttons are added per node, so re-running over fresh
-  // swapped markup is safe; the old nodes (and their buttons)
-  // are discarded with the swap.
-  function initFolds(root) {
-    var foldables = root.querySelectorAll(".foldable");
-    for (var i = 0; i < foldables.length; i++) {
-      // data-fold="never": keep the foldable section styling but
-      // don't offer a fold button (Issue 17).
-      if (foldables[i].getAttribute("data-fold") === "never") continue;
-      addFold(foldables[i], foldables[i].querySelector(":scope > h2, :scope > h3"));
-    }
-
-    var cards = root.querySelectorAll(".card");
-    for (var j = 0; j < cards.length; j++) {
-      // Home modules expand instead of folding (see Expanders).
-      if (cards[j].closest(".home-grid")) continue;
-      // data-fold="never" on a card: one window that is the page (the
-      // sign-up question), nothing to fold.
-      if (cards[j].getAttribute("data-fold") === "never") continue;
-      addFold(cards[j], cards[j].querySelector(":scope > h2, :scope > h3"));
-    }
-  }
-  onContentReady(initFolds);
-  initFolds(document);
-
   // --- Confirmed forms ------------------------------------------
   // A form carrying data-confirm asks before it submits: its first
   // question is the title, the rest the sentence under it, and the

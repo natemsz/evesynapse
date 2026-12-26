@@ -731,27 +731,11 @@ main {
   margin: 1.5rem auto 2rem;
   padding: 0 1rem;
 }
-.panel {
-  /* Glass: one solid translucent surface; the subtle copper ember ramp stays
-     on the border. */
-  background: linear-gradient(var(--glass), var(--glass)) padding-box,
-    linear-gradient(135deg, rgba(242, 102, 25, .28) 0%, rgba(143, 45, 12, .15) 50%, rgba(30, 15, 8, .30) 100%) border-box;
-  border: 1px solid transparent;
-  border-radius: var(--r-lg);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 4px 20px rgba(0, 0, 0, 0.65);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  padding: 1.25rem 1.25rem 1.5rem;
-}
-/* Page-level panels stack with the same rhythm as foldables and
-   cards; without it the market browse panel sat flush against
-   the watchlist, border to border. */
-.page-body > .panel { margin-bottom: 1.25rem; }
 /* The pilot's name sits large in the band's bottom-right corner, apart
    from the portrait, lifted off the backdrop by a black shadow. */
 /* A link that belongs to a page's title sits in the title bar's right
    corner, drawn like the sidebar's links. */
-.panel > h1.h-with-action:first-child, .page-body > h1.h-with-action:first-child { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.page-body > h1.h-with-action:first-child { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .h-action {
   display: inline-flex;
   align-items: center;
@@ -775,24 +759,6 @@ main {
 .map-jump svg { width: 13px; height: 13px; display: block; }
 /* The mini constellation inside a text link. */
 .map-ic { width: 0.95em; height: 0.95em; vertical-align: -0.2em; }
-.panel > h1:first-child {
-  /* The gradient rides the title text (an inline span every page
-     template emits), so it reads the same on a short title as a long
-     one. */
-  text-shadow: none;
-  background: var(--panel-head);
-  margin: -1.25rem -1.25rem 1rem;
-  padding: 0.6rem 1.25rem;
-  border-bottom: 1px solid;
-  border-image: linear-gradient(90deg, rgba(242, 102, 25, .45), rgba(143, 45, 12, .20) 50%, transparent 85%) 1;
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
-  letter-spacing: 0.1em;
-  font-size: var(--fs-3xl);
-}
-.panel > h1:first-child > .gt {
-  color: var(--sch-hi, var(--gold));
-}
-
 /* --- responsive widget grid + cards (Home, Sync, Intel) --- */
 /* Widgets flow into as many ~350px columns as fit, one column on narrow
    screens. */
@@ -806,7 +772,7 @@ main {
 .grid .spanall { grid-column: 1 / -1; }
 .card {
   position: relative;
-  /* Glass, same recipe as .panel: one solid translucent
+  /* Glass: one solid translucent
      surface, accent-tinted edge, deepened shadow. */
   background: var(--glass);
   border: 1px solid var(--glass-edge);
@@ -869,22 +835,16 @@ main {
 /* Darker header bands: a solid ::before behind the heading. Layering
    the ramp over the band on the heading itself hid the text wherever
    the per-layer background clip did not hold. */
-.panel > h2, .panel > h3,
-.card > h2:first-child, .card > h3:first-child,
-.foldable > h2:first-child, .foldable > h3:first-child {
+.card > h2:first-child, .card > h3:first-child {
   display: block;
   position: relative;
   z-index: 0;
   border-bottom: 1px solid var(--hairline);
 }
-.panel > h2, .panel > h3,
-.card > h2:first-child, .card > h3:first-child,
-.foldable > h2:first-child, .foldable > h3:first-child {
+.card > h2:first-child, .card > h3:first-child {
   background: none;
 }
-.panel > h2::before, .panel > h3::before,
-.card > h2:first-child::before, .card > h3:first-child::before,
-.foldable > h2:first-child::before, .foldable > h3:first-child::before {
+.card > h2:first-child::before, .card > h3:first-child::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -892,42 +852,13 @@ main {
   background: transparent;
   border-radius: inherit;
 }
-.panel > h2, .panel > h3 { margin: 1.1rem 0 0.15rem; padding: 0.45rem 0.65rem; border-radius: var(--r-sm); }
 .card > h2:first-child, .card > h3:first-child { margin: -0.85rem -1rem 0.75rem; padding: 0.55rem 1rem; border-radius: var(--r-lg) var(--r-lg) 0 0; }
-.foldable > h2:first-child, .foldable > h3:first-child { margin: 0 0 0.15rem; padding: 0.45rem 0.65rem; border-radius: var(--r-sm); }
 .card table { margin-bottom: 0.5rem; }
 /* Section headers carry the bottom border; a table directly
    beneath one drops its top border to avoid a double line. */
 h3 + .tw > table, h3 + table {
   border-top: none;
 }
-.card.has-fold > h2:first-child, .card.has-fold > h3:first-child { padding-right: 2.2rem; position: relative; }
-
-/* --- collapsible panels (JS-enhanced; open and inert without) --- */
-.panel { position: relative; }
-.foldbtn {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  right: 0.7rem;
-  z-index: 2;
-  width: 1.5rem;
-  height: 1.5rem;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--fs-lg);
-  line-height: 1;
-  font-family: inherit;
-  color: var(--gold);
-  background: none;
-  -webkit-background-clip: border-box;
-  background-clip: border-box;
-  border: 0;
-  cursor: pointer;
-}
-.foldbtn:hover { color: var(--text-bright); }
 /* --- info glyphs: one standard ringed italic "i" in the active
    scheme's accent color, shared by links (.info-link), fee tips
    (.fee-info), and inline tooltips (.info-tip-dot). --- */
@@ -991,29 +922,6 @@ h3 + .tw > table, h3 + table {
   .info-tip:is(:hover, :focus-visible, :focus-within) .info-tip-pop { left: 0; right: 0; width: auto; max-width: none; transform: none; }
 }
 
-.panel.has-fold > h1:first-child { padding-right: 3rem; position: relative; }
-.panel.folded > *:not(h1),
-.card.folded > *:not(:first-child),
-.foldable.folded > *:not(:first-child) { display: none; }
-.foldable.folded > h2:first-child, .foldable.folded > h3:first-child {
-  border-bottom-width: 0;
-  margin-bottom: 0;
-}
-
-/* .foldable sections fold independently by the button in their heading;
-   data-fold="closed" starts one folded once JS loads. Without JS they
-   are plain visible content. */
-.foldable { position: relative; margin-bottom: 1.25rem; padding: 0.9rem 1rem 1rem;
-  background: var(--glass);
-  border: 1px solid var(--glass-edge); border-radius: var(--r-lg);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
-  backdrop-filter: blur(var(--glass-blur)) saturate(0.9); }
-.foldable.has-fold > h2:first-child, .foldable.has-fold > h3:first-child { padding-right: 2.2rem; position: relative; }
-/* Any heading carrying a fold button is that button's frame, so
-   the button centers on its own heading, not on a card whose
-   heading follows an intro paragraph. */
-:is(h2, h3, h4):has(> .foldbtn) { position: relative; padding-right: 2.6rem; }
 /* A quiet link riding a section head's right end, where a fold
    button would sit: the wallet Balance head carries one to the
    Profit Analysis page. */
@@ -1122,8 +1030,7 @@ h3 + .tw > table, h3 + table {
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
   backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
 }
-.card .foldable, .panel .foldable { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; }
-.card .tw, .panel .tw, .foldable .tw { background: none; border: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.card .tw { background: none; border: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 table {
   border-collapse: collapse;
   width: 100%;
@@ -1284,7 +1191,6 @@ img.portrait {
 /* Wallet page: its regions are the layout framework's grid and
    segmented tabs (layout.css). */
 .wl-top { align-items: start; }
-.wl-top .foldable { margin-bottom: 0; }
 
 /* --- form inputs + market search suggestions --- */
 /* Fields share one look and one height (--control-h) with the buttons
@@ -1359,7 +1265,7 @@ input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="d
 /* An open dropdown sits above everything after it: the panel or form
    that holds it (each can be its own stacking layer) is lifted while
    the list is open, so later panels and the footer never cover it. */
-:where(main .card, main .foldable, main form):has(.suggest:not([hidden])) { position: relative; z-index: var(--z-pop); }
+:where(main .card, main form):has(.suggest:not([hidden])) { position: relative; z-index: var(--z-pop); }
 /* The footer is its own backdrop layer and a later sibling of
    main, so a long dropdown would slide behind it despite the
    lift above (the card's z-index competes only inside the page
@@ -1592,8 +1498,6 @@ footer .hash-pop {
 @media (max-width: 640px) {
   body { font-size: var(--fs-xs); }
   main { margin-top: 1rem; padding: 0 0.6rem; }
-  .panel { padding: 1rem 0.9rem 1.2rem; }
-  .panel > h1:first-child { margin: -1rem -0.9rem 1rem; padding: 0.55rem 0.9rem; }
   header nav { padding-left: 0.6rem; padding-right: 0.6rem; }
   .wordmark { font-size: var(--fs-md); }
   /* On narrow screens an open branch is a full-width bar beneath the
@@ -2122,7 +2026,7 @@ body.resize-active { user-select: none; -webkit-user-select: none; cursor: nwse-
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
   backdrop-filter: blur(var(--glass-blur)) saturate(0.9);
 }
-.card .kpis, .panel .kpis, .foldable .kpis { background: none; border: none; box-shadow: none; padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.card .kpis { background: none; border: none; box-shadow: none; padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .kpis > * { flex: 1 1 13rem; }
 .kpi {
   position: relative;
@@ -3714,8 +3618,7 @@ html[data-nav="rail"] { --nav-axis: calc(2.5rem - 0.5px); }
    the same tint. */
 tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transparent); }
 @supports not ((-webkit-background-clip: text) or (background-clip: text)) {
-  .wordmark,
-  .panel > h1:first-child > .gt {
+  .wordmark {
     background: none;
     color: var(--gold);
     -webkit-text-fill-color: currentColor;
@@ -3859,7 +3762,6 @@ tbody tr.order-beaten td { background: color-mix(in srgb, var(--bad) 10%, transp
     white-space: nowrap;
   }
   main { margin: 0; padding: 0; }
-  .panel { border-left: 0; border-right: 0; border-radius: 0; }
   footer { padding: 0 0.6rem 1rem; }
 }
 /* Wide top bar: wordmark at the left, the indicator, search and
@@ -4039,10 +3941,8 @@ body.quickjump-open { overflow: hidden; }
    freshly made key are long unbroken strings. Let them wrap inside
    the card instead of pushing the page sideways on narrow screens. */
 .api-endpoints code, .api-newkey code { overflow-wrap: anywhere; }
-/* Stacked page cards keep the section gap the wrapper's other
-   stacked surfaces carry (.panel and .foldable sit 1.25rem apart):
-   a page-card that follows another starts a step lower, never
-   flush against it. A lone page-card is untouched. */
+/* A page-card that follows another starts a step lower, never flush
+   against it. A lone page-card is untouched. */
 .page-body:not(:has(.home-grid)) .page-card + .page-card { margin-top: 1.25rem; }
 /* Second factor (/auth/factor): the standard centered prompt.
    One narrow card in the middle of the page: the key glyph,
@@ -4858,14 +4758,14 @@ thead th {
    the same surface as .l-panel: hairline edge, top highlight and the
    lift. Inside another block it flattens to a cell: no shadow, no
    highlight (the outer block already carries the depth). */
-.page-body:not(:has(.home-grid)) :is(.card, .foldable, .panel, .searchpanel) {
+.page-body:not(:has(.home-grid)) :is(.card, .searchpanel) {
   background: var(--surface-inset);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   border-color: var(--hairline);
   box-shadow: var(--lift);
 }
-.page-body:not(:has(.home-grid)) :is(.l-panel, .card, .foldable, .panel, .searchpanel) :is(.card, .foldable, .panel, .searchpanel) {
+.page-body:not(:has(.home-grid)) :is(.l-panel, .card, .searchpanel) :is(.card, .searchpanel) {
   background: rgba(255, 255, 255, 0.03);
   border-color: color-mix(in srgb, var(--accent) 14%, transparent);
   box-shadow: none;
@@ -4899,11 +4799,6 @@ thead th {
 .page-body:not(:has(.home-grid)) .brief-card {
   background: rgba(255, 255, 255, 0.03);
   border-color: color-mix(in srgb, var(--accent) 14%, transparent);
-}
-.page-body:not(:has(.home-grid)) .panel > h1:first-child {
-  background: none;
-  border-image: none;
-  border-bottom: 1px solid var(--hairline);
 }
 .page-body:not(:has(.home-grid)) .tw {
   background: none;
@@ -5695,17 +5590,11 @@ html.js .notify-prompt.is-open { opacity: 1; transform: none; }
 /* About and license pages: the legal sections (About, Contact,
    Privacy Policy, the license texts) are separate documents and
    must read that way, not as one continuous panel: real gaps
-   between them, and each section lifted a step above the whisper
-   tier the page wrapper assigns to inner cards. */
+   between them. */
 .legal-stack {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-}
-.page-body:not(:has(.home-grid)) .legal-stack > .card {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
 }
 .legal-text {
   white-space: pre-wrap;

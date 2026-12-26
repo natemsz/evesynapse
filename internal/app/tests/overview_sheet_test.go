@@ -1,14 +1,7 @@
 package tests
 
-// Hermetic tests for folding: it lives on the section headings of
-// multi-section pages (each <section class="foldable"> in the
-// markup). Sections that start folded do so via data-fold="closed",
-// which app.js applies on load; the raw markup never hides content,
-// so a reader without JavaScript sees everything. The foldable sections themselves are pinned on
-// the pages that use them (the assets and PI tests); the two
-// tests here pin the Overview sheet, which is built from panes
-// and cards: its training and skill content renders in full in
-// the raw markup.
+// The Overview sheet is built from panes and cards: its training and skill
+// content renders in full in the raw markup, for a reader without JavaScript.
 
 import (
 	"testing"

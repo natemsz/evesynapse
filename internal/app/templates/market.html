@@ -304,7 +304,7 @@
       </div>
 
       {{if $item.Trader}}
-      <section class="l-panel foldable">
+      <section class="l-panel">
         <h3>Trading snapshot, {{$item.RegionName}}</h3>
         {{template "trader-section" $item}}
       </section>
@@ -313,7 +313,7 @@
 
     <div class="l-stack s5 mkt-side-stack">
       {{if $item.RegionStats}}
-      <section class="l-panel foldable">
+      <section class="l-panel">
         <h3>{{if $item.AllRegions}}Prices in every region{{else}}Prices across the hub regions{{end}}</h3>
         <p class="mt-regions-toggle"><small>{{if $item.AllRegions}}Cheapest buy price first. <a href="/market/?type={{$item.TypeID}}&amp;region={{$item.RegionID}}">Hub regions only</a>{{else}}<a href="/market/?type={{$item.TypeID}}&amp;region={{$item.RegionID}}&amp;regions=all">Show every region</a>{{end}}</small></p>
         <div class="tw">
@@ -331,7 +331,7 @@
       {{end}}
 
       {{with $item.Pack}}
-      <section class="l-panel foldable">
+      <section class="l-panel">
         <h3>Order book summary: {{$item.RegionName}}</h3>
         <div data-kpi="stat-box">{{template "mkt-stat-box" $item}}</div>
         {{if .HasData}}
@@ -367,7 +367,7 @@
 {{with .Market.Browse}}{{template "market-browse" .}}{{end}}
 
 {{if and .Market.Watchlist (not .Market.Item)}}
-<div class="l-panel foldable" id="market-watchlist" data-fold="never">
+<div class="l-panel" id="market-watchlist">
 <h3>Watchlist</h3>
 {{template "market-watchlist-content" $}}
 </div>

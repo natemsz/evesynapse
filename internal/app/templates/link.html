@@ -6,7 +6,7 @@
 </div>
 {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
 
-{{with .Link}}{{with .Account}}<section class="l-panel lk-adding" data-fold="never">
+{{with .Link}}{{with .Account}}<section class="l-panel lk-adding">
   <h3>Adding to your account</h3>
   <ul class="lk-account">
     {{range .Chars}}<li><img class="portrait" src="{{.PortraitURL}}" alt="" width="24" height="24"> {{.Name}}</li>{{end}}
@@ -18,7 +18,7 @@
 
 {{with .Link}}
 {{if eq .Step "cards"}}
-<section class="l-panel" data-fold="never">
+<section class="l-panel">
   <h3>What do you want to do with EveSynapse?</h3>
   <p class="prose">Pick as many as you like. EveSynapse asks EVE only for the permissions those need, and shows you the list before anything is sent. You can add more later.</p>
   <p class="prose">Sign-in goes through EVE Online's official secure login. Your login details, account details and personal information are never shared with EveSynapse.</p>
@@ -38,7 +38,7 @@
   </form>
 </section>
 {{else if eq .Step "theme"}}
-<section class="l-panel" data-fold="never">
+<section class="l-panel">
   <h3>Pick your theme</h3>
   <p class="prose">How EveSynapse looks, picked now and changeable later in Settings. Your theme is saved to your account and follows you across devices. First the type, then the look it applies to.</p>
   <form method="get" action="{{if .Axon}}/auth/link{{else}}/auth/eve{{end}}">
@@ -68,7 +68,7 @@
   </form>
 </section>
 {{else if eq .Step "axon"}}
-<section class="l-panel" data-fold="never">
+<section class="l-panel">
   <h3>Take intel with you: Axon</h3>
   <p class="prose">Axon is the desktop companion for EveSynapse intel, and this sign-up turns on the character location it files reports by. It watches your EVE chat logs and sends new lines to your intel channels while you play, so sightings reach the map on their own. Its overlay puts reporting on a shortcut: a small translucent paste field where an empty send files what is on your clipboard, showing the report type and system it detected before anything is sent, either of them yours to override. A second shortcut opens the intel dashboard. Axon is still cooking and the overlay is on its way; the current release already covers the channel reporting.</p>
   <p class="lk-axon-dl">{{range .AxonDownloads}}<a class="btn btn-quiet" href="{{.URL}}" rel="noopener">{{.Label}}</a>{{end}}</p>
@@ -81,7 +81,7 @@
   </form>
 </section>
 {{else}}
-<section class="l-panel" data-fold="never">
+<section class="l-panel">
   <div class="ac-panel-head">
     <h3>This is what will be turned on</h3>
     <p class="lk-top"><a href="#lk-actions">Jump to bottom <span aria-hidden="true">&darr;</span></a></p>
@@ -97,7 +97,7 @@
     {{if .Roles}}<p class="prose">Corporation permissions are shown under their feature, framed by the in-game role EVE needs for them. Tick what this character can do in its corporation; if you are not sure, leave it unticked and add it later.</p>{{end}}
 
     {{range .Groups}}
-    <div class="lk-group foldable ti-acc ti-a{{.Accent}}">
+    <div class="lk-group ti-acc ti-a{{.Accent}}">
       <h3>{{.Title}}</h3>
       <div class="lk-rows">
         {{range .Features}}

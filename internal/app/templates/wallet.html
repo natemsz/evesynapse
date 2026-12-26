@@ -28,13 +28,13 @@
 <div class="l-grid wl-top l-root">
 <div class="s7 l-stack wl-charts">
 {{if .Graph}}
-<section class="l-panel foldable">
+<section class="l-panel">
 <h3>Balance history</h3>
 {{template "wallet-graph" .Graph}}
 </section>
 {{end}}
 {{with .Flow}}{{if and .Any .HasChart}}
-<section class="l-panel foldable">
+<section class="l-panel">
 <h3>Net flow</h3>
 {{template "wallet-flow-chart" .}}
 </section>
@@ -42,7 +42,7 @@
 </div>
 {{with .Flow}}{{if .Any}}
 <div class="s5 wl-flow">
-<section class="l-panel foldable">
+<section class="l-panel">
 <h3>Wallet flow</h3>
 {{template "wallet-flow-figures" .}}
 {{with $.Wallet}}
@@ -71,7 +71,7 @@
   <button type="button" role="tab" id="wl-journal-tab" aria-controls="wl-journal" aria-selected="true">Recent journal</button>
   <button type="button" role="tab" id="wl-txns-tab" aria-controls="wl-txns" aria-selected="false">Recent transactions</button>
 </div>
-<section class="l-panel foldable wl-journal" role="tabpanel" id="wl-journal" aria-labelledby="wl-journal-tab">
+<section class="wl-journal" role="tabpanel" id="wl-journal" aria-labelledby="wl-journal-tab">
 <h3 class="l-tab-h">Recent journal</h3>
 {{if .Journal.Note}}
 <p><small>{{.Journal.Note}}</small></p>
@@ -106,7 +106,7 @@
 {{end}}
 </section>
 
-<section class="l-panel foldable" role="tabpanel" id="wl-txns" aria-labelledby="wl-txns-tab">
+<section role="tabpanel" id="wl-txns" aria-labelledby="wl-txns-tab">
 <h3 class="l-tab-h">Recent transactions</h3>
 {{if .Txns.Note}}
 <p><small>{{.Txns.Note}}</small></p>

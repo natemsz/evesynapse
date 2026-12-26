@@ -175,26 +175,7 @@ html[data-scheme="triglavian"] { --sch-hi: #d41236; --sch-core: #ac160a; --sch-e
 html[data-scheme="edencom"] { --sch-hi: #eab308; --sch-core: #e9cf8f; --sch-end: #334155; --panel: #191b1e; --panel-head: rgba(16, 18, 20, .55); --row-hover: rgba(233, 207, 143, .09); --text: #eef1f6; --text-bright: #f8fafd; --muted: #9aa4b4; --muted-2: #aab3c2; --note: #cbb882; --sch-ground: #0b0f14; --sch-ground-2: #18202b; --sch-glow-1: rgba(233, 207, 143, .38); --sch-glow-2: rgba(51, 65, 85, .20); --sch-glow-3: rgba(183, 166, 250, .12); --map-glow-1: rgba(100, 130, 175, .09); --map-glow-2: rgba(233, 207, 143, .06); }
 html[data-scheme="soe"] { --sch-hi: #a1dde0; --sch-core: #e55252; --sch-end: #922020; --panel: #101a20; --panel-head: rgba(9, 15, 19, .55); --row-hover: rgba(229, 82, 82, .09); --text: #eaf3f6; --text-bright: #f4fafc; --muted: #90a8b2; --muted-2: #a0b6bf; --note: #8dc5c9; --sch-ground: #070d11; --sch-ground-2: #0c171d; --sch-glow-1: rgba(229, 82, 82, .42); --sch-glow-2: rgba(146, 32, 32, .24); --sch-glow-3: rgba(161, 221, 224, .12); --map-glow-1: rgba(110, 210, 220, .09); --map-glow-2: rgba(229, 82, 82, .04); }
 html[data-scheme="minmatar"] { --sch-hi: #ffd27a; --sch-core: #ff6a1a; --sch-end: #7a3a12; --panel: #191411; --panel-head: rgba(10, 7, 4, .55); --row-hover: rgba(255, 190, 120, .06); --text: #faf3e6; --text-bright: #fff6e6; --muted: #b39a7d; --muted-2: #b8a58c; --note: #c9a06a; --sch-ground: #0b0806; --sch-ground-2: #17100b; --sch-glow-1: rgba(255, 106, 26, .42); --sch-glow-2: rgba(122, 58, 18, .20); --sch-glow-3: rgba(255, 150, 60, .12); --map-glow-1: rgba(255, 106, 26, .08); --map-glow-2: rgba(255, 150, 60, .05); --glass-edge: color-mix(in srgb, var(--accent) 24%, transparent); --box-edge: rgba(255, 214, 170, .11); --row-alt: rgba(255, 226, 196, .042); }
-/* Classic Minmatar preserves the original default look: dark rust
-   and ember borders over the warm black panel. */
-html[data-scheme="minmatar"] .panel {
-  background: linear-gradient(var(--glass), var(--glass)) padding-box,
-    linear-gradient(135deg, #7a3a12 0%, #4a2408 45%, #2a1404 100%) border-box;
-}
-html[data-scheme="minmatar"] .panel > h1:first-child {
-  border-image: linear-gradient(90deg, #7a3a12, #4a2408 50%, #2a1404) 1;
-}
 html[data-scheme="minmatar-v3"] { --sch-hi: #ff983d; --sch-core: #f26619; --sch-end: #8f2d0c; --sch-ground: #0f0d0c; --sch-ground-2: #191513; --sch-glow-1: rgba(242, 102, 25, .28); --sch-glow-2: rgba(143, 45, 12, .15); --sch-glow-3: rgba(255, 152, 61, .08); --map-glow-1: rgba(242, 102, 25, .06); --map-glow-2: rgba(255, 152, 61, .04); }
-/* v3 Minmatar balances the dark industrial slate panel with a
-   warm ember hairline and a subtle copper gradient ramp along the
-   panel edge, keeping borders refined rather than overly bright. */
-html[data-scheme="minmatar-v3"] .panel {
-  background: linear-gradient(var(--glass), var(--glass)) padding-box,
-    linear-gradient(135deg, rgba(242, 102, 25, .28) 0%, rgba(143, 45, 12, .15) 50%, rgba(30, 15, 8, .30) 100%) border-box;
-}
-html[data-scheme="minmatar-v3"] .panel > h1:first-child {
-  border-image: linear-gradient(90deg, rgba(242, 102, 25, .45), rgba(143, 45, 12, .20) 50%, transparent 85%) 1;
-}
 /* The Profit page's semantic tokens, one tuned set per scheme:
    kept (emerald family) and lost (crimson family) stay on opposite
    sides of the scheme's own accent, unverified stays amber, and

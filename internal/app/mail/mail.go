@@ -402,10 +402,6 @@ func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 		fail("Enter a recipient.")
 		return
 	}
-	if len(names) > maxRecipients {
-		fail(fmt.Sprintf("EVE takes up to %d recipients on one mail; this one has %d.", maxRecipients, len(names)))
-		return
-	}
 	if subject == "" {
 		fail("Enter a subject.")
 		return

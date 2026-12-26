@@ -367,10 +367,10 @@ exactly its cells, so it has Expand instead (below).
 
 ### Collapsible sections
 
-A section marked `data-fold="closed"` starts folded; fold
-buttons are added per node by app.js, so fresh swapped content
-folds the same way. Fold at the smallest sensible unit on the
-page, not around whole pages.
+Panels stay open. Only what most readers don't need folds, and it is
+a `<details>`, so it works without a script: `<details class="l-group">`
+in a panel or a list of filters, `<details class="l-panel">` for a panel
+of its own. Open it from the server when it holds something to act on.
 
 ### Section tabs (the sub-nav)
 
@@ -1919,7 +1919,7 @@ it. These are the rules that go with them:
   margin.
 - **A panel** (`.l-panel`) that stands on its own in the page body has one
   hairline and the shadow under it, and lies flat. That holds for the
-  older `.card`, `.foldable`, `.panel` and `.searchpanel` too (style.css,
+  older `.card` and `.searchpanel` too (style.css,
   "A block standing on its own"). A block inside another one flattens to
   a cell, because the outer block carries the depth. Nest a block only
   when it really sits in another.

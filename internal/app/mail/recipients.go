@@ -19,7 +19,10 @@ import (
 // ---------------------------------------------------------------------------
 
 // maxRecipients is how many EVE takes on one mail.
-const maxRecipients = 50
+const (
+	maxRecipients     = 50
+	tooManyRecipients = "EVE takes up to 50 recipients on one mail."
+)
 
 // recipientKinds are what a mail can go to: EVE's word for each, and the
 // site's. A faction takes no mail.
@@ -85,9 +88,12 @@ func recipientNames(lists ...string) []string {
 }
 
 // recipientsFor looks the recipients up in EVE and returns who they are, or
-// why the mail can't go: a name nobody has, or one that more than one kind
-// has and that doesn't say which is meant.
+// why the mail can't go: too many of them, a name nobody has, or one that
+// more than one kind has and that doesn't say which is meant.
 func (app *mod) recipientsFor(ctx context.Context, written []string) (to []esi.MailRecipient, refusal string, err error) {
+	if len(written) > 2*maxRecipients { // each can stand there with and without its kind
+		return nil, tooManyRecipients, nil
+	}
 	names := make([]string, len(written))
 	for i, w := range written {
 		names[i], _ = readAddress(w)
@@ -123,6 +129,9 @@ func (app *mod) recipientsFor(ctx context.Context, written []string) (to []esi.M
 	}
 	if len(unknown) > 0 {
 		return nil, "No character, corporation, or alliance named " + strings.Join(unknown, " or ") + " found.", nil
+	}
+	if len(to) > maxRecipients {
+		return nil, tooManyRecipients, nil
 	}
 	return to, "", nil
 }

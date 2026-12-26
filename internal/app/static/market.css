@@ -745,8 +745,7 @@ td.mt-reqs { max-width: 12rem; }
    grain chips right-aligned under them, like the page's other
    option groups. */
 .pf-chiprows { display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-end; }
-/* The hero rides in the same foldable panel as the page's other
-   sections; its figure keeps no margin of its own inside it. */
+/* The hero's figure keeps no margin of its own in its panel. */
 .pf-hero-panel .pf-hero { margin: 0; }
 
 .pf-mode-row { display: flex; justify-content: flex-end; margin: 0.5rem 0 -0.3rem; }

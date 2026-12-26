@@ -64,12 +64,11 @@
   /* Press feedback: hover never fires on touch, so controls
      answer the finger directly, a brief dip in scale and a lift
      in brightness, the same on every control family. */
-  .btn, .chip, .l-seg > *, .phone-bar-item, .foldbtn,
+  .btn, .chip, .l-seg > *, .phone-bar-item,
   .subnav a {
     transition: transform 90ms ease, filter 90ms ease, background-color var(--t-quick) ease, border-color var(--t-quick) ease;
   }
   .btn:active, .chip:active, .l-seg > *:active, .phone-bar-item:active,
-  .foldbtn:active,
   .subnav a:active {
     transform: scale(0.96);
     filter: brightness(1.18);
@@ -77,9 +76,6 @@
   /* A tapped table row keeps the hover wash until the next tap
      elsewhere ("sticky hover"); on touch the wash stays off. */
   tbody tr:hover td, tbody tr:hover th { background: transparent; }
-
-  /* The fold toggle meets the touch floor. */
-  .foldbtn { width: 2.25rem; height: 2.25rem; }
 
   /* Safe areas (viewport-fit=cover): the installed app draws
      under the status bar and around the notch; the top bar pads
@@ -111,7 +107,6 @@
 }
 @media ((hover: none), (pointer: coarse)) and (prefers-reduced-motion: reduce) {
   .btn:active, .chip:active, .l-seg > *:active, .phone-bar-item:active,
-  .foldbtn:active,
   .subnav a:active {
     transform: none;
   }
@@ -141,9 +136,6 @@
   /* Without JavaScript contract search's specs band stays in the page
      instead of a sheet: it bleeds by the phone body's own inset. */
   html:not(.js) .cs-specs { margin-left: -0.7rem; margin-right: -0.7rem; padding-left: 0.7rem; padding-right: 0.7rem; }
-  .foldable { padding: 0.75rem 0.7rem 0.8rem; margin-bottom: 0.85rem; }
-  .panel { padding: 0.85rem 0.7rem 1rem; }
-  .page-body > .panel { margin-bottom: 0.85rem; }
   .page-body:not(:has(.home-grid)) .page-card + .page-card { margin-top: 0.85rem; }
   th, td { padding: 0.45rem 0.5rem; }
 

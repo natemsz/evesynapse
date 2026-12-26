@@ -1,5 +1,5 @@
 {{define "swarm-admin"}}
-<section class="card spanall">
+<section class="l-panel spanall">
 <h2>Swarm Cache</h2>
 {{if .Enabled}}
 <p class="prose">Mode {{.Mode}}: this instance shares public data (market history, type names, corporation and alliance records, player structure names) with the instances below, and checks everything they send: signatures on every read, and spot checks against ESI before anything is used. Mode, secret and seeds come from the environment (SHARED_CACHE, SHARED_CACHE_SECRET, SHARED_CACHE_SEEDS); changing them restarts the instance. Membership spreads peer to peer {{.GossipEvery}}.</p>
@@ -41,7 +41,7 @@
 {{end}}
 
 {{define "swarm-sync"}}
-<section class="card spanall" id="sync-swarm">
+<section class="l-panel spanall" id="sync-swarm">
 <h2>Swarm Cache</h2>
 {{if .Enabled}}
 <p><small>{{.Status}}. Public data only: market history, type names, corporation and alliance records, player structure names. Every entry is signed by the instance that fetched it and spot-checked against ESI before it is used; entries that fail are discarded and their signer flagged. Trust below half over ten checks excludes a signer on its own.</small></p>

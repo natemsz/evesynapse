@@ -70,7 +70,7 @@
 .lk-opt { display: flex; align-items: baseline; gap: 0.45rem; margin: 0.2rem 0 0 1.6rem; color: var(--muted); font-size: var(--fs-xs); cursor: pointer; }
 .lk-opt input { margin-top: 0.15rem; }
 .lk-group { margin-top: 0.9rem; }
-.lk-group.foldable > h3:first-child { margin-top: 0; color: var(--ti-accent, var(--accent)); border-left: 3px solid var(--ti-accent, var(--accent)); }
+.lk-group > h3 { margin-top: 0; color: var(--ti-accent, var(--accent)); }
 .lk-sub { margin: 0.6rem 0 0.2rem; }
 
 .lk-top { margin: 0.1rem 0 0.4rem; font-size: var(--fs-xs); }

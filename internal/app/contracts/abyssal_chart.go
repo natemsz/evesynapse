@@ -17,8 +17,8 @@ import (
 // The rolled item page's value chart: our estimate over the days it
 // was scored (a line, with its likely range as a band) and every ask
 // the item was listed at (dots, a sale filled in), on one time axis.
-// The estimate history starts with schema 240, so a young item has a
-// single estimate point; its asks go back to its first listing. The
+// An item seen for the first time has a single estimate point; its
+// asks go back to its first listing. The
 // chart is drawn at the house chart size with SVG labels, like the
 // balance chart, and carries hover columns for the shared tooltip.
 

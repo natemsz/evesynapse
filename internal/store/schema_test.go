@@ -1,10 +1,9 @@
 package store
 
-// Tests for the schema bootstrap (schema.go): fresh installs apply the
-// squashed 212 baseline plus 213..latest, existing installs at 212+
-// skip the baseline and apply only newer steps, legacy installs below
-// 212 fail fast without mutating the database, re-runs at latest are
-// idempotent, and failing steps roll back atomically.
+// Tests for the schema bootstrap (schema.go): a new database starts from
+// the baseline, one at the baseline or past it applies only newer steps,
+// an older one is refused untouched, a second start changes nothing, and
+// a failing step rolls back whole.
 
 import (
 	"context"
@@ -49,7 +48,7 @@ func recordedVersions(t *testing.T, conn *sql.DB) []int {
 }
 
 // TestEverySchemaFileIsAStep: every file in schema_pg is registered in
-// schemaSteps, and the squashed baseline at 212 is the first step.
+// schemaSteps, and the baseline is the first step.
 func TestEverySchemaFileIsAStep(t *testing.T) {
 	steps := schemaSteps()
 	if len(steps) == 0 {
@@ -85,9 +84,8 @@ func publicTableCount(t *testing.T, conn *sql.DB, table string) int {
 	return n
 }
 
-// TestSchemaFreshInstallAndIdempotentRerun: a fresh database (version 0)
-// applies 212_baseline.sql, records version 212, applies 213..latest,
-// populates seed tables, and re-opening at latest is an idempotent no-op.
+// TestSchemaFreshInstallAndIdempotentRerun: a new database applies every
+// step and fills its seed tables, and opening it again changes nothing.
 func TestSchemaFreshInstallAndIdempotentRerun(t *testing.T) {
 	ctx := context.Background()
 	dsn := pgtest.FreshDSN(t)
@@ -111,7 +109,7 @@ func TestSchemaFreshInstallAndIdempotentRerun(t *testing.T) {
 		}
 	}
 
-	// Verify seed tables from 212_baseline.sql are populated.
+	// The baseline fills the seed tables.
 	for _, tbl := range []string{
 		"abyssal_family_weights",
 		"kill_archive_restore_state",
@@ -174,14 +172,12 @@ func TestSchemaFreshInstallAndIdempotentRerun(t *testing.T) {
 	}
 }
 
-// TestSchemaUpgradeFrom212: an existing database at v1.0.7.0 (version 212)
-// skips 212_baseline.sql and applies only migrations 213..latest.
-func TestSchemaUpgradeFrom212(t *testing.T) {
+// TestSchemaUpgradeFromTheBaseline: a database that reached the baseline
+// step on the release before it skips the file, keeps its rows and its
+// record of the step, and applies only what came after.
+func TestSchemaUpgradeFromTheBaseline(t *testing.T) {
 	ctx := context.Background()
 	dsn := pgtest.FreshDSN(t)
-
-	// Build a database standing at version 212 with v1.0.7.0's historical
-	// step name and existing application data.
 	raw, err := sql.Open("pgx", dsn)
 	if err != nil {
 		t.Fatalf("open raw: %v", err)
@@ -189,21 +185,17 @@ func TestSchemaUpgradeFrom212(t *testing.T) {
 	if _, err := raw.ExecContext(ctx, schemaMigrationsDDL); err != nil {
 		t.Fatalf("create schema_migrations: %v", err)
 	}
-	baseline := schemaSteps()[0]
-	if baseline.version != schemaBaselineVersion {
-		t.Fatalf("first step version = %d, want %d", baseline.version, schemaBaselineVersion)
-	}
-	for _, stmt := range splitSchemaStatements(baseline.script) {
+	for _, stmt := range splitSchemaStatements(schemaSteps()[0].script) {
 		if _, err := raw.ExecContext(ctx, stmt); err != nil {
 			t.Fatalf("apply baseline statement: %v", err)
 		}
 	}
-	oldAppliedAt := time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC)
+	oldAppliedAt := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	if _, err := raw.ExecContext(ctx,
-		`INSERT INTO schema_migrations (version, name, applied_at) VALUES (212, 'deal_evidence_retire_bp_medians', $1)`,
-		oldAppliedAt,
+		`INSERT INTO schema_migrations (version, name, applied_at) VALUES ($1, 'its_own_name', $2)`,
+		schemaBaselineVersion, oldAppliedAt,
 	); err != nil {
-		t.Fatalf("record 212: %v", err)
+		t.Fatalf("record the baseline step: %v", err)
 	}
 	var canaryUserID int64
 	if err := raw.QueryRowContext(ctx, `INSERT INTO users DEFAULT VALUES RETURNING id`).Scan(&canaryUserID); err != nil {
@@ -211,25 +203,21 @@ func TestSchemaUpgradeFrom212(t *testing.T) {
 	}
 	raw.Close()
 
-	// Opening must skip 212_baseline.sql and apply 213..latest cleanly.
 	conn, pool, err := Open(ctx, dsn)
 	if err != nil {
-		t.Fatalf("Open from 212: %v", err)
+		t.Fatalf("Open at the baseline step: %v", err)
 	}
 	defer pool.Close()
 	defer conn.Close()
 
-	// Step 212 record must remain untouched (proving baseline was skipped).
 	var gotName string
 	var gotAppliedAt time.Time
-	if err := conn.QueryRowContext(ctx, `SELECT name, applied_at FROM schema_migrations WHERE version = 212`).Scan(&gotName, &gotAppliedAt); err != nil {
-		t.Fatalf("read 212 record: %v", err)
+	if err := conn.QueryRowContext(ctx, `SELECT name, applied_at FROM schema_migrations WHERE version = $1`, schemaBaselineVersion).Scan(&gotName, &gotAppliedAt); err != nil {
+		t.Fatalf("read the baseline record: %v", err)
 	}
-	if gotName != "deal_evidence_retire_bp_medians" || !gotAppliedAt.Equal(oldAppliedAt) {
-		t.Errorf("version 212 record changed: name=%q applied_at=%v", gotName, gotAppliedAt)
+	if gotName != "its_own_name" || !gotAppliedAt.Equal(oldAppliedAt) {
+		t.Errorf("the record of the baseline step changed: name=%q applied_at=%v", gotName, gotAppliedAt)
 	}
-
-	// Canary row must still exist.
 	var userCount int
 	if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE id = $1`, canaryUserID).Scan(&userCount); err != nil {
 		t.Fatalf("check canary user: %v", err)
@@ -237,24 +225,18 @@ func TestSchemaUpgradeFrom212(t *testing.T) {
 	if userCount != 1 {
 		t.Fatalf("canary user count = %d, want 1", userCount)
 	}
-
-	// All steps 212..latest must be recorded and post-212 schema present.
-	steps := schemaSteps()
-	if got := recordedSchemaSteps(t, conn); got != len(steps) {
-		t.Fatalf("recorded %d steps after upgrade from 212, want %d", got, len(steps))
-	}
-	if publicTableCount(t, conn, "market_sector_heat") != 1 {
-		t.Fatal("post-212 table market_sector_heat was not created on upgrade from 212")
+	if got, want := recordedSchemaSteps(t, conn), len(schemaSteps()); got != want {
+		t.Fatalf("recorded %d steps after the upgrade, want %d", got, want)
 	}
 }
 
-// TestSchemaLegacyUpgradeStopError: a database at 0 < currentVersion < 212
-// (or with existing tables and no migration record) fails fast without
-// mutating the database, telling the operator to upgrade to v1.0.7.0 first.
+// TestSchemaLegacyUpgradeStopError: a database below the baseline, or with
+// tables and no record of its steps, is refused and left as it was, and the
+// error names the release to upgrade to first.
 func TestSchemaLegacyUpgradeStopError(t *testing.T) {
 	ctx := context.Background()
 
-	for _, legacyVersion := range []int{1, 150, 211} {
+	for _, legacyVersion := range []int{1, 212, schemaBaselineVersion - 1} {
 		t.Run(fmt.Sprintf("version_%d", legacyVersion), func(t *testing.T) {
 			dsn := pgtest.FreshDSN(t)
 			raw, err := sql.Open("pgx", dsn)
@@ -277,8 +259,8 @@ func TestSchemaLegacyUpgradeStopError(t *testing.T) {
 				conn.Close()
 				t.Fatalf("Open succeeded on legacy version %d, want upgrade-stop error", legacyVersion)
 			}
-			if !strings.Contains(err.Error(), schemaUpgradeStopTag) || !strings.Contains(err.Error(), "212") {
-				t.Errorf("error %q should mention %s and baseline 212", err.Error(), schemaUpgradeStopTag)
+			if !strings.Contains(err.Error(), schemaUpgradeStopTag) || !strings.Contains(err.Error(), fmt.Sprint(schemaBaselineVersion)) {
+				t.Errorf("error %q should name %s and step %d", err, schemaUpgradeStopTag, schemaBaselineVersion)
 			}
 
 			// Verify the database was not mutated.

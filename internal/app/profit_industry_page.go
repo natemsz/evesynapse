@@ -1,7 +1,7 @@
 package app
 
-// The Profit page's Industry section and blueprint pages (schema
-// 111): per blueprint, (a) realized, (b) at the time and (c) at
+// The Profit page's Industry section and blueprint pages:
+// per blueprint, (a) realized, (b) at the time and (c) at
 // today's prices, each with what covers it; a blueprint's jobs with
 // the player's manual links; the facility bonuses that derive
 // materials. Read from industry_bp_summary and bounded job lists.

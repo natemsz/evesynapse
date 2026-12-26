@@ -1,7 +1,7 @@
 package app
 
-// The shared demo account: one account, flagged on its user row
-// (schema 076), holding a seeded fictional pilot that anyone can
+// The shared demo account: one account, flagged on its user row,
+// holding a seeded fictional pilot that anyone can
 // test-drive from the landing page's Try it now button. It exists
 // to let people see what the app does with a lived-in account
 // before they link their own characters.
@@ -322,7 +322,7 @@ func (app *Application) demoSeedPresent(ctx context.Context) bool {
 			return false
 		}
 	}
-	// A seed from before per-item stored asset rows (schema 208) has
+	// A seed from before per-item stored asset rows has
 	// no rows in asset_item_values and no seeded abyssal asset: seed
 	// again to gain them.
 	if n, err := app.queries.CountAssetItemValuesByUser(ctx, app.demoUserID(ctx)); err != nil || n == 0 {

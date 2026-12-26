@@ -16,7 +16,7 @@ import (
 
 // ---------------------------------------------------------------------------
 // The Production Lines widget: the account's pinned blueprints
-// (blueprint_pins, schema 118, set from the Blueprints page) and
+// (blueprint_pins, set from the Blueprints page) and
 // the state of each line, judged from the per-character industry
 // job snapshots the home bundle already loads. A line is due when
 // one of its jobs is ready, or a manufacturing job on it finishes

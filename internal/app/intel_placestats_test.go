@@ -1,6 +1,6 @@
 package app
 
-// Tests for the place activity collection (schema 075) and the
+// Tests for the place activity collection and the
 // system/region pages' activity and sovereignty blocks: the
 // collector against ESI-shaped fixtures, the distillation math
 // over seeded hourly history, and page renders with and without

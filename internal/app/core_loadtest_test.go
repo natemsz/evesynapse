@@ -494,7 +494,7 @@ func seedLoadFixture(t *testing.T, conn *sql.DB, q *db.Queries) {
 	// Region stats for both hubs across every seeded type. Forge
 	// buys sit ~8% under Forge sells; Domain sells sit ~11% over
 	// Forge sells, so the tradefinder finds real margins. The
-	// stored avg_daily_volume (schema 035) matches the history
+	// stored avg_daily_volume matches the history
 	// seeded below, so the scanner and tradefinder read the same
 	// sold-per-day figure a completed sweep would have stored.
 	var regionRows []string

@@ -1,4 +1,4 @@
--- Anonymous fit sharing (schema 067): link-only fits under a
+-- Anonymous fit sharing: link-only fits under a
 -- shared anonymous owner, remembered by a signed cookie.
 
 -- name: SetAnonymousFittingShare :exec

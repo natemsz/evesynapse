@@ -150,8 +150,8 @@ func (app *page) serveScannerCSV(w http.ResponseWriter, view *scannerView) {
 
 // buildScannerView assembles the scanner page for one region
 // from stored station stats. Daily volume comes from the
-// sweep's stored per-type average (market_region_stats,
-// schema 035) -- ESI's recorded daily trades, averaged at
+// sweep's stored per-type average (market_region_stats): ESI's
+// recorded daily trades, averaged at
 // sweep time over the newest seven recorded days (the same
 // window the item page's trading snapshot uses). It is a
 // liquidity proxy: the column is labeled "sold per day in

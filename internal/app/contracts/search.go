@@ -2,8 +2,8 @@ package contracts
 
 // ---------------------------------------------------------------------------
 // Public contract search and detail: pages over the stored
-// public corpus core sweeps (schema 055) and appraises
-// (schema 056). Everything here is a stored read -- no ESI, no
+// public corpus core sweeps and appraises.
+// Everything here is a stored read -- no ESI, no
 // pricing math at render: the appraisal columns the worker
 // stamped are displayed as they stand, coverage and tier mix
 // included, because a number without its basis is how price
@@ -102,7 +102,7 @@ type searchFilters struct {
 	ExcludeUndockable bool
 	ExcludeMulti      bool
 	SecMin            float64
-	// Abyssal filters (schema 057): all off unless AbActive.
+	// Abyssal filters: all off unless AbActive.
 	AbActive        bool
 	AbFamily        string
 	AbFamilyLabel   string

@@ -17,7 +17,7 @@ package app
 // intel channels that name the pilot (the last 7 days), their own local
 // scans with the pilot in them, and the channels that watch the pilot.
 // Anyone who may post to a channel adds a pilot to its known hostiles
-// (schema 080) with a note, or takes one off; the channel page lists them
+// with a note, or takes one off; the channel page lists them
 // with where each was last seen, and the map's "Watched pilots" layer
 // pins them (map_mine.go).
 // ---------------------------------------------------------------------------

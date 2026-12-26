@@ -784,7 +784,7 @@ func TestRegionSweepRereadsAfterAMissingPage(t *testing.T) {
 	}
 }
 
-// The change feed (schema 106) compares the 7-day traded median against
+// The change feed compares the 7-day traded median against
 // the 30-day traded median from market_history, enforces the shared
 // ISK/day and trades/day floors, and scales the move threshold by hub.
 func TestRegionSweepDetectsMarketChanges(t *testing.T) {
@@ -813,8 +813,8 @@ func TestRegionSweepDetectsMarketChanges(t *testing.T) {
 			t.Fatalf("seed history: %v", err)
 		}
 	}
-	// The trigger is the 7-day moving average against the 30-day one
-	// (schema 220); a step 7 days back puts MA7 fully at the new level.
+	// The trigger is the 7-day moving average against the 30-day one;
+	// a step 7 days back puts MA7 fully at the new level.
 	// Forge:
 	//  - type 34: 100 -> 150, MA7 150 vs MA30 112.07 (+33.8%), 150M ISK/day -> recorded
 	//  - type 35: 100 -> 103 (+2.3%) -> below 10% Forge threshold
@@ -895,7 +895,7 @@ func TestRegionSweepDetectsMarketChanges(t *testing.T) {
 }
 
 // TestRegionSweepStoresStationHeat: a sweep whose station bests
-// move against the book logs one beat per side (schema 120), and
+// move against the book logs one beat per side, and
 // the stored heat count follows; an unchanged book logs nothing.
 func TestRegionSweepStoresStationHeat(t *testing.T) {
 	transport := &regionBookTransport{books: map[int64][][]esi.MarketOrder{}}

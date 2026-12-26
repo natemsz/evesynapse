@@ -19,7 +19,7 @@ import (
 
 // ---------------------------------------------------------------------------
 // Industry build planner: BOM expansion over the local
-// SDE industry tables (schema 011), priced from the market guide
+// SDE industry tables, priced from the market guide
 // cache and measured against the user's owned blueprints and
 // stockpiles. The engine below is pure, it reads no database and
 // makes no calls; the handler feeds it. Formulae follow the

@@ -245,9 +245,9 @@ type InsertUserAppraisalParams struct {
 	IsAnonymous bool            `json:"is_anonymous"`
 }
 
-// Appraisal tool storage: a signed-in user's saved appraisals
-// (schema 058), anonymous appraisals under the shared anonymous
-// owner (schema 064), and the case-insensitive name lookup the
+// Appraisal tool storage: a signed-in user's saved appraisals,
+// anonymous appraisals under the shared anonymous
+// owner, and the case-insensitive name lookup the
 // paste parser resolves against.
 func (q *Queries) InsertUserAppraisal(ctx context.Context, arg InsertUserAppraisalParams) (int64, error) {
 	row := q.db.QueryRow(ctx, insertUserAppraisal,

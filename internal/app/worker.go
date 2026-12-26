@@ -685,7 +685,7 @@ func (app *Application) refreshMainCycle(ctx context.Context) {
 	// mirror costs this cycle nothing.
 	app.refreshFallbackPrices(ctx)
 
-	// Place activity (schema 075): ESI's public hourly per-system
+	// Place activity: ESI's public hourly per-system
 	// kills/jumps aggregates and the stored sovereignty snapshot,
 	// mirrored and distilled for the system and region pages. Self-gated
 	// on ESI's cache windows like the mirrors above, so a fresh
@@ -1083,30 +1083,30 @@ func (c *cycleState) refreshCharacter(ctx context.Context, ch db.Character) bool
 	})
 	step("asset names")
 
-	// Daily wallet history (schema 019): record today from
+	// Daily wallet history: record today from
 	// the snapshots just stored. Pure local reads, no fetch
 	// budget spent, no extra ESI calls.
 	app.sampleWalletHistory(ctx, ch, time.Now())
 	step("wallet history")
 
-	// Per-location asset values (schema 119): fold the asset
+	// Per-location asset values: fold the asset
 	// snapshot just stored into the Assets page directory's
 	// rows, at the same house prices as the net worth sample.
 	app.refreshAssetLocationValues(ctx, ch)
 	step("asset values")
 
-	// Blueprint buildability (schema 122): judge each owned
+	// Blueprint buildability: judge each owned
 	// blueprint against the skill and asset snapshots just stored.
 	app.refreshBlueprintBuildable(ctx, ch)
 	step("blueprints")
 
-	// Doctrine readiness (schema 183): which of the account's
+	// Doctrine readiness: which of the account's
 	// pilots can fly each fit of its doctrines, against the skill
 	// snapshots just stored.
 	app.refreshDoctrineReadiness(ctx, ch.UserID)
 	step("doctrines")
 
-	// Profit ledger (schema 104): fold the journal, transaction and
+	// Profit ledger: fold the journal, transaction and
 	// job snapshots just stored into the durable ledger and its
 	// attribution, after the day's net worth sample it reads.
 	app.refreshProfitLedger(ctx, ch, time.Now())
@@ -1215,7 +1215,7 @@ func (c *cycleState) refreshPublicData(ctx context.Context, characters []db.Char
 	})
 	clock.mark("market data", time.Now())
 
-	// LP stores (schema 102): the NPC loyalty stores on a daily
+	// LP stores: the NPC loyalty stores on a daily
 	// gate and a fetch lane of their own; their offer values are
 	// rewritten from the stat pack when a store changes (and by
 	// each region's sweep completion above).
@@ -1223,13 +1223,13 @@ func (c *cycleState) refreshPublicData(ctx context.Context, characters []db.Char
 		return app.refreshLPStores(ctx)
 	})
 
-	// Abyssal scoring (schema 057): rolls become scores and
+	// Abyssal scoring: rolls become scores and
 	// stored estimates, so the appraisal pass below can
 	// price mutated lines from them in the same cycle.
-	// Market API usage (schema 108): counted in memory per request,
+	// Market API usage: counted in memory per request,
 	// stored here once a cycle.
 	app.flushMarketAPIUsage(ctx)
-	// Abyssal wants (schema 108): items API callers asked to have
+	// Abyssal wants: items API callers asked to have
 	// priced, read on their own small lane ahead of scoring so they
 	// price in the same cycle.
 	c.pass("reading requested abyssal items", func() (int, bool) {
@@ -1240,7 +1240,7 @@ func (c *cycleState) refreshPublicData(ctx context.Context, characters []db.Char
 	})
 	clock.mark("abyssal scoring", time.Now())
 
-	// Contract appraisal (schema 056): prices the due slice of
+	// Contract appraisal: prices the due slice of
 	// stored contract lines from stored pricing inputs alone
 	// (appraisal.go), so the search pages only ever read
 	// finished numbers. The pass runs on a wall-clock budget.
@@ -2067,8 +2067,8 @@ func (app *Application) warmCharacterName(ctx context.Context, budget *warmBudge
 }
 
 // warmPlanetName resolves one planet's name from the static data
-// into the place-name cache, and persists it in planet_names (schema
-// 025) so the name survives restarts instead of re-warming every
+// into the place-name cache, and persists it in planet_names
+// so the name survives restarts instead of re-warming every
 // cold start.
 func (app *Application) warmPlanetName(ctx context.Context, budget *warmBudget, id int64) bool {
 	planet, err := app.esi.FetchPlanet(ctx, id)

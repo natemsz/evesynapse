@@ -1,4 +1,4 @@
--- Profit ledger (schema 104): every journal row, transaction and
+-- Profit ledger: every journal row, transaction and
 -- delivered job seen per owner, and the attribution written from it.
 
 -- name: GetLedgerState :one

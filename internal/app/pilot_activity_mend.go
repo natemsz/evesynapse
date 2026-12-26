@@ -7,7 +7,7 @@ package app
 // backfill (two years back for a profile never backfilled, the
 // attacker rows' retention) to now; the (kill, pilot) markers keep a
 // kill the profile already holds from counting twice. Each pass walks
-// a bounded share; the cursor survives restarts (schema 157).
+// a bounded share; the cursor survives restarts.
 
 import (
 	"context"

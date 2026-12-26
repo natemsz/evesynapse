@@ -83,7 +83,7 @@ type blueprintRow struct {
 	Original        bool
 	Href            string // opens it in the inspector
 	On              bool
-	// Build is the stored verdict (schema 122): "ready" when the
+	// Build is the stored verdict: "ready" when the
 	// owner has the skills and one run's materials on hand,
 	// "materials" when only materials are short, "skills" when a
 	// skill is missing, "" with no verdict. BuildNote says why.

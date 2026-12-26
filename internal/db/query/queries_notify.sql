@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------
--- Notifications (schema 012). The worker writes; pages read and mark
+-- Notifications. The worker writes; pages read and mark
 -- read. notification_seen is the worker's memory of the events it
 -- has already considered.
 -- ---------------------------------------------------------------------
@@ -90,7 +90,7 @@ WHERE (read_at IS NOT NULL AND read_at < sqlc.arg(read_before))
    OR created_at < sqlc.arg(created_before);
 
 -- ---------------------------------------------------------------------
--- Browser push subscriptions (schema 013).
+-- Browser push subscriptions.
 -- ---------------------------------------------------------------------
 
 -- name: UpsertPushSubscription :exec

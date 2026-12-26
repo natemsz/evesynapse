@@ -653,7 +653,7 @@ td.mt-reqs { max-width: 12rem; }
 .mbk-suggest-pick:hover { background: var(--row-hover); }
 .mbk-suggest-pick small { color: var(--muted); }
 
-/* Profit: trading by item (schema 109). */
+/* Profit: trading by item. */
 .pf-note { border-left: 3px solid var(--accent); padding-left: 0.6rem; }
 .pf-basis summary { cursor: pointer; color: var(--muted); }
 .pf-basis-form, .pf-prefs-form { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: end; margin: 0.4rem 0; }

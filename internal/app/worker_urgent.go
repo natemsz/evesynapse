@@ -83,8 +83,8 @@ func (app *Application) urgentDrain(ctx context.Context) {
 // the proactively noted orbit, so a name someone is looking at
 // jumps the queue), then market history wants
 // (gate-respecting), then a couple of type descriptions, and
-// finally the guide-price want a kill view left behind (schema
-// 027). Every pass spends from the same small allowances as
+// finally the guide-price want a kill view left behind.
+// Every pass spends from the same small allowances as
 // before, urgency reorders the work, it never widens it.
 // Returns ESI's stop signal: the error limit only; a rate limit
 // stops just the pass that met it. Everything after the
@@ -192,8 +192,8 @@ func (app *Application) drainUrgentWants(ctx context.Context) (limited bool) {
 		return true
 	}
 	// Planet names: a "Planet #<id>" on the page the user is
-	// looking at is a current-page want like any other (schema
-	// 025). Idempotent upserts make an overlap with the cycle's
+	// looking at is a current-page want like any other.
+	// Idempotent upserts make an overlap with the cycle's
 	// planet pass harmless.
 	if _, ltd := app.resolvePlanetNames(ctx, allowance); hard(ltd) {
 		return true
@@ -248,14 +248,14 @@ func (app *Application) drainUrgentWants(ctx context.Context) (limited bool) {
 	}
 
 	// Guide prices: a kill view that found no prices to value
-	// with left the durable want behind (schema 027); answer it
+	// with left the durable want behind; answer it
 	// with a guide refresh so kill values stop depending on a
 	// Market visit.
 	return hard(app.drainGuidePriceWant(ctx))
 }
 
 // drainGuidePriceWant answers the durable guide-price want a
-// kill view noted (schema 027): refresh the stored guide when
+// kill view noted: refresh the stored guide when
 // ESI's cache window allows, then clear the note. The refresh
 // self-gates on the meta row's cached_until, so a want noted
 // while the guide is still fresh costs no call, and the note

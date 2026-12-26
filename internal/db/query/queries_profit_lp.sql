@@ -1,4 +1,4 @@
--- LP earnings per store (schema 114): balance samples, inferred
+-- LP earnings per store: balance samples, inferred
 -- purchases, what their units sold for, and the per-store summary.
 
 -- name: ListLatestLPSamples :many

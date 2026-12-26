@@ -117,7 +117,7 @@ SELECT user_id, discord_id, username, linked_at, dm_notifications, dm_problem, d
 `
 
 // ---------------------------------------------------------------------
-// Discord (schema 016): linked accounts, the servers the bot is in
+// Discord: linked accounts, the servers the bot is in
 // and their settings, and what the bot has given.
 // ---------------------------------------------------------------------
 func (q *Queries) GetDiscordLink(ctx context.Context, userID int64) (DiscordLink, error) {

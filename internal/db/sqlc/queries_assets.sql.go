@@ -354,7 +354,7 @@ type GetBlueprintBuildableFoldRow struct {
 }
 
 // ---------------------------------------------------------------------
-// Blueprint buildability (schema 122): per owned blueprint, folded by
+// Blueprint buildability: per owned blueprint, folded by
 // the worker from an account's blueprint, asset and skill snapshots.
 func (q *Queries) GetBlueprintBuildableFold(ctx context.Context, userID int64) (GetBlueprintBuildableFoldRow, error) {
 	row := q.db.QueryRow(ctx, getBlueprintBuildableFold, userID)
@@ -414,7 +414,7 @@ WHERE resulting_type_id = ANY($1::bigint[])
 `
 
 // ---------------------------------------------------------------------
-// Per-item stored asset rows (schema 208): folded alongside
+// Per-item stored asset rows: folded alongside
 // asset_location_values so the Assets page sorts, filters, and pages
 // in SQL without pricing on render.
 // ---------------------------------------------------------------------
@@ -1240,7 +1240,7 @@ type UpsertAssetLocationValueParams struct {
 }
 
 // ---------------------------------------------------------------------
-// Assets page location values (schema 119). The worker folds each
+// Assets page location values. The worker folds each
 // character's stored asset snapshot into one row per place, priced
 // at the house order; the Assets page directory reads the rows.
 // ---------------------------------------------------------------------

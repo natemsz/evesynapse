@@ -26,7 +26,7 @@ import (
 // Role-gated endpoints (member tracking, wallets, orders, assets,
 // structures, corp killmails) answer 403 when the character lacks
 // the in-game role. The worker records that in snapshot_fetch_state
-// (schema 005) instead of retrying every cycle, and the pages
+// instead of retrying every cycle, and the pages
 // render a plain "needs the role" state from it. Handlers read
 // snapshots and local tables only, never ESI.
 // ---------------------------------------------------------------------------

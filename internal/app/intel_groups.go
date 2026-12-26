@@ -3,9 +3,8 @@ package app
 // ---------------------------------------------------------------------------
 // Channel report groups and their composite picture.
 //
-// The scan tool has grouped its pastes since schema 086: one
-// sitting's scans hang off the founding scan's id. Channel
-// reports carry the same machinery (schema 087): a report joins
+// The scan tool groups its pastes: one sitting's scans hang off
+// the founding scan's id. Channel reports work the same way: a report joins
 // the standing group for its channel and system when the
 // group's latest activity is inside intelGroupWindow of the
 // report's own moment, and every report that founds or joins a

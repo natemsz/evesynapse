@@ -1392,7 +1392,7 @@ func initAssetMatrixSelection(st assetPageState, directory []assetDirEntry, entr
 }
 
 // buildAssetMatrixFromStore builds the Assets matrix pane directly from
-// stored asset_item_values rows (schema 208) using SQL ORDER BY and
+// stored asset_item_values rows using SQL ORDER BY and
 // LIMIT, without unmarshaling snapshots or pricing items on render.
 // Only opening a ship inspector loads that one ship owner's snapshot
 // and prices the items inside that ship.

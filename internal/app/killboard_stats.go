@@ -1,7 +1,7 @@
 package app
 
 // ---------------------------------------------------------------------------
-// Killboard statistics, precomputed at ingest (schema 131): every
+// Killboard statistics, precomputed at ingest: every
 // public kill folds once into per entity, per day aggregates
 // (kills, solo kills, losses, ISK, biggest kill, ships flown and
 // lost, systems) for its victim and attacker characters,

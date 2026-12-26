@@ -1,6 +1,6 @@
 package app
 
-// Abyssal wants (schema 108): mutated items an API caller asked to
+// Abyssal wants: mutated items an API caller asked to
 // have priced that the corpus has not seen. A request never reaches
 // ESI itself; it queues the item, and this pass reads a bounded
 // handful of rolls per cycle on its own fetch lane, landing them in

@@ -86,7 +86,7 @@ func TestKillLeaders(t *testing.T) {
 		t.Fatalf("24 hours' pilots: %+v; want the pilot with 1 kill, 500M ISK", rows)
 	}
 
-	// Totals and ranks merge (schema 218): a run over unchanged kills
+	// Totals and ranks merge: a run over unchanged kills
 	// writes no row again, and after a new kill the merged tables equal
 	// a rebuild from empty.
 	rerun := func(at time.Time) {

@@ -949,7 +949,7 @@ func (app *Application) buildNetWorth(ctx context.Context, userID int64, bundles
 	if !asOf.IsZero() {
 		w.AsOf = humanize.Moment(asOf)
 	}
-	// Net worth over time from the daily sampler (schema 019):
+	// Net worth over time from the daily sampler:
 	// the last month of days, a "building" note before two exist.
 	// Stored rows only, no fetching here.
 	app.attachNetWorthHistory(ctx, w, userID, charIDs)

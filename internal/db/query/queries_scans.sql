@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------
--- Scans (schema 077): pasted d-scans, local lists, fleet compositions
+-- Scans: pasted d-scans, local lists, fleet compositions
 -- and probe results, unlisted, kept 90 days.
 -- ---------------------------------------------------------------------
 
@@ -10,7 +10,7 @@ VALUES (sqlc.arg(id), sqlc.arg(kind), sqlc.arg(system_id), sqlc.arg(user_id), sq
 -- name: GetScan :one
 SELECT id, kind, system_id, user_id, group_id, raw, result, created_at, dscan_rows FROM scans WHERE id = $1;
 
--- A scan group (schema 086): every scan filed under one group
+-- A scan group: every scan filed under one group
 -- id, oldest first -- the group's timeline on a member's page.
 -- name: ListScanGroup :many
 SELECT id, kind, system_id, user_id, created_at, result FROM scans

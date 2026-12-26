@@ -8,7 +8,7 @@
 #bp-table .itm { min-width: 7rem; }
 .bp-h { margin: var(--space-4) 0 var(--space-2); color: var(--muted); font-family: var(--font-display); font-size: var(--fs-xs); font-weight: var(--fw-display); letter-spacing: 0.06em; text-transform: uppercase; }
 
-/* Can build (schema 122, stored at sync): a check, and a green edge
+/* Can build (stored at sync): a check, and a green edge
    on the row, when the skills and one run's materials are there; a
    muted word saying which is missing otherwise, its reason on hover. */
 .bp-build-h, .bp-build { width: 1%; white-space: nowrap; text-align: center; }

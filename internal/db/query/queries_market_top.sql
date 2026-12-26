@@ -1,5 +1,5 @@
 -- name: ListMarketTopTraded :many
--- The market browser's opening list (schema 226 index): one region's
+-- The market browser's opening list (its own index): one region's
 -- most traded items by 7-day ISK traded, with the engine's estimated
 -- value and hub bests, the value's 7-day move (market_value_moves) and
 -- traded units per day.

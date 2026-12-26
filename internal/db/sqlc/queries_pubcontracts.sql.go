@@ -968,7 +968,7 @@ WHERE contract_id = $1 AND departed_at IS NULL
 `
 
 // Every reader below that means open contracts leaves out the
-// departed rows (schema 096): they are a record, never a listing.
+// departed rows: they are a record, never a listing.
 func (q *Queries) GetPublicContract(ctx context.Context, contractID int64) (PubContract, error) {
 	row := q.db.QueryRow(ctx, getPublicContract, contractID)
 	var i PubContract
@@ -1027,7 +1027,7 @@ type GetPublicContractCorpusStatsRow struct {
 }
 
 // The subtab telemetry: the stored live corpus size (counted
-// by the sweep, schema 133) and the freshest sweep stamp across regions. Two
+// by the sweep) and the freshest sweep stamp across regions. Two
 // stored reads, no corpus aggregation at render. The stamp expression carries a
 // cast and a coalesce on purpose: the pinned sqlc types a
 // bare MAX() as interface{}, so the cast pins timestamptz,
@@ -1107,7 +1107,7 @@ SELECT EXISTS (SELECT 1 FROM public_structures)::boolean
 `
 
 // Check which of the given player structure IDs appear in the
-// mirrored public_structures set (schema 068), in one batched read.
+// mirrored public_structures set, in one batched read.
 func (q *Queries) HasPublicStructures(ctx context.Context) (bool, error) {
 	row := q.db.QueryRow(ctx, hasPublicStructures)
 	var column_1 bool
@@ -1623,7 +1623,7 @@ type ListAbyssalFamilyRollAttributesRow struct {
 	Weight      float64 `json:"weight"`
 }
 
-// One family's rollable attributes (schema 055 ranges via
+// One family's rollable attributes (ranges via
 // the mutators its stored items carry), heaviest scoring
 // weight first so the drawer's sliders lead with the rolls
 // the family is priced on.
@@ -2449,7 +2449,7 @@ type ListAbyssalProbeCandidatesRow struct {
 // ---------------------------------------------------------------------
 // Singleton items on live contracts that no probe has ever
 // touched and whose type a mutaplasmid can produce (the SDE
-// mappings' resulting types, schema 063): an instance of any
+// mappings' resulting types): an instance of any
 // other type answers a probe with a 404 by construction, so
 // it never enters the queue. Newest listing first -- the
 // item drain's order -- so a fresh listing is probed within
@@ -2598,7 +2598,7 @@ ORDER BY attribute_id
 `
 
 // ---------------------------------------------------------------------
-// Roll ranges (schema 055), kept filled by the SDE importer.
+// Roll ranges, kept filled by the SDE importer.
 // ---------------------------------------------------------------------
 func (q *Queries) ListAbyssalRangesForMutator(ctx context.Context, mutatorTypeID int64) ([]AbyssalRange, error) {
 	rows, err := q.db.Query(ctx, listAbyssalRangesForMutator, mutatorTypeID)
@@ -3037,7 +3037,7 @@ ORDER BY family, attribute_id
 `
 
 // ---------------------------------------------------------------------
-// Abyssal scoring (schema 057): the worker pass's reads and its
+// Abyssal scoring: the worker pass's reads and its
 // one stored write per item, the calibration corpus, and the
 // search page's abyssal option lists. Queries stay ASCII-only
 // in comments (the sqlc parser's known desync).
@@ -3434,7 +3434,7 @@ type ListPublicContractsDueAppraisalParams struct {
 }
 
 // ---------------------------------------------------------------------
-// Appraisal (schema 056): the core appraisal pass prices stored
+// Appraisal: the core appraisal pass prices stored
 // lines and stamps the contract's totals; the search and detail
 // pages read the stored results and never recompute.
 // ---------------------------------------------------------------------
@@ -3482,8 +3482,8 @@ type ListPublicContractsPendingItemsRow struct {
 // The item drain walks newest first: a freshly swept contract
 // gets its contents (and therefore its appraisal) within a
 // cycle or two, and the cold backlog backfills behind the new
-// listings in whatever budget is left. Parked rows (schema
-// 060: repeated fetch or decode failures) are out of the
+// listings in whatever budget is left. Parked rows
+// (repeated fetch or decode failures) are out of the
 // selection for good.
 func (q *Queries) ListPublicContractsPendingItems(ctx context.Context, limit int32) ([]ListPublicContractsPendingItemsRow, error) {
 	rows, err := q.db.Query(ctx, listPublicContractsPendingItems, limit)
@@ -3537,7 +3537,7 @@ SELECT region_id FROM sde_regions ORDER BY region_id
 `
 
 // ---------------------------------------------------------------------
-// Public contracts (schema 055): the worker's mirror of ESI's
+// Public contracts: the worker's mirror of ESI's
 // public contract routes, plus the abyssal item corpus. Core
 // owns the fetch and these tables; the contracts module reads
 // them through its own queries when its pages land.
@@ -3701,7 +3701,7 @@ type MarkAbyssalSightingsSoldParams struct {
 }
 
 // A finished contract seen on the public crawl: its abyssal
-// sightings become confirmed sales (schema 070).
+// sightings become confirmed sales.
 func (q *Queries) MarkAbyssalSightingsSold(ctx context.Context, arg MarkAbyssalSightingsSoldParams) error {
 	_, err := q.db.Exec(ctx, markAbyssalSightingsSold,
 		arg.SoldAt,
@@ -3728,7 +3728,7 @@ type MarkPublicContractsDepartedParams struct {
 }
 
 // A completed sweep's departures leave the live set by stamp, not
-// by delete (schema 096): the row, its items and its bids stay as
+// by delete: the row, its items and its bids stay as
 // the record of a listing that closed, with last_seen still the
 // last sweep that saw it.
 func (q *Queries) MarkPublicContractsDeparted(ctx context.Context, arg MarkPublicContractsDepartedParams) error {
@@ -3884,7 +3884,7 @@ type ReplacePublicStructuresParams struct {
 	Ids         []int64   `json:"ids"`
 }
 
-// The public structures set (schema 068): one replace per
+// The public structures set: one replace per
 // worker refresh of ESI's public structures route. Rows the
 // new list no longer names leave in the same statement.
 func (q *Queries) ReplacePublicStructures(ctx context.Context, arg ReplacePublicStructuresParams) error {
@@ -4584,7 +4584,7 @@ type SetPublicContractItemsStateParams struct {
 	ItemsState string `json:"items_state"`
 }
 
-// A list that lands as stored is stamped (schema 138): the
+// A list that lands as stored is stamped: the
 // true-value pass mines the types whose corpus gained a contract.
 func (q *Queries) SetPublicContractItemsState(ctx context.Context, arg SetPublicContractItemsStateParams) error {
 	_, err := q.db.Exec(ctx, setPublicContractItemsState, arg.ContractID, arg.ItemsState)
@@ -4625,7 +4625,7 @@ WHERE c.contract_id = s.contract_id
 // state (an auction's rows in pub_contract_bids as they stood
 // at the departure): an exit with
 // bids on it is a different fact from an exit without.
-// Attribution (schema 069): what else shared each sighting's
+// Attribution: what else shared each sighting's
 // contract and who listed it, read from the stored contract and
 // stamped onto the sighting, which outlives the contract rows.
 // Run beside every sighting write: for one contract
@@ -4843,8 +4843,8 @@ type UpdateAbyssalItemEstimateParams struct {
 	ItemID             int64           `json:"item_id"`
 }
 
-// The item's estimate, and its day in the value history (schema
-// 240): the day's last value, low and high, and the last range.
+// The item's estimate, and its day in the value history:
+// the day's last value, low and high, and the last range.
 func (q *Queries) UpdateAbyssalItemEstimate(ctx context.Context, arg UpdateAbyssalItemEstimateParams) error {
 	_, err := q.db.Exec(ctx, updateAbyssalItemEstimate,
 		arg.Family,

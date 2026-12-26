@@ -90,7 +90,7 @@ type CreateDoctrineParams struct {
 }
 
 // ---------------------------------------------------------------------
-// Doctrines (schema 026).
+// Doctrines.
 // ---------------------------------------------------------------------
 func (q *Queries) CreateDoctrine(ctx context.Context, arg CreateDoctrineParams) (int64, error) {
 	row := q.db.QueryRow(ctx, createDoctrine,
@@ -158,7 +158,7 @@ JOIN doctrine_fits f ON f.doctrine_id = d.id
 WHERE (d.owner_kind || ':' || d.owner_id::text) = ANY($1::text[])
 `
 
-// Doctrine readiness (schema 183, doctrine_readiness.go). The fold's
+// Doctrine readiness (doctrine_readiness.go). The fold's
 // inputs: the fits of the doctrines some owners keep ("kind:id"
 // keys), and a fingerprint of that fit set that moves when a fit or
 // doctrine is added or removed.
@@ -620,8 +620,8 @@ type ListDoctrineFitsWithoutSearchRow struct {
 	ItemsJson string `json:"items_json"`
 }
 
-// Fits whose search text is not worked out yet (stored before schema
-// 186, or seeded), oldest first, a bounded batch per worker pass.
+// Fits whose search text is not worked out yet, oldest first, a
+// bounded batch per worker pass.
 func (q *Queries) ListDoctrineFitsWithoutSearch(ctx context.Context, rowLimit int64) ([]ListDoctrineFitsWithoutSearchRow, error) {
 	rows, err := q.db.Query(ctx, listDoctrineFitsWithoutSearch, rowLimit)
 	if err != nil {
@@ -905,7 +905,7 @@ type SetDoctrineFitSearchParams struct {
 }
 
 // A fit's search text and own tags, worked out from its items when it
-// is saved (schema 186).
+// is saved.
 func (q *Queries) SetDoctrineFitSearch(ctx context.Context, arg SetDoctrineFitSearchParams) error {
 	_, err := q.db.Exec(ctx, setDoctrineFitSearch, arg.SearchText, arg.FitTags, arg.ID)
 	return err

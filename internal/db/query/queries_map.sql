@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------
--- The universe map (schema 072): the builder's reads over the SDE
+-- The universe map: the builder's reads over the SDE
 -- geometry, and the one stored payload. Known space only: region IDs
 -- from 11000000 up are wormhole space and the abyssal and void
 -- pockets, none of which has a place on a stargate map.
@@ -52,7 +52,7 @@ ON CONFLICT (id) DO UPDATE SET
     version = EXCLUDED.version, etag = EXCLUDED.etag, payload = EXCLUDED.payload,
     systems = EXCLUDED.systems, built_at = EXCLUDED.built_at;
 
--- The live layers payload (schema 073).
+-- The live layers payload.
 -- name: GetMapLayersMeta :one
 SELECT sources, etag, built_at FROM map_layers WHERE id = 1;
 
@@ -68,7 +68,7 @@ ON CONFLICT (id) DO UPDATE SET
     payload = EXCLUDED.payload, built_at = EXCLUDED.built_at;
 
 -- ---------------------------------------------------------------------
--- Place activity (schema 075): the collector's gate, the ingest-time
+-- Place activity: the collector's gate, the ingest-time
 -- distillation into the per-system and per-region figures the place
 -- pages read, and the pages' own bounded reads. The hourly history
 -- itself is written with set-based inserts in the collector (the

@@ -27,14 +27,14 @@ package app
 //
 // Abyssal (mutaplasmid) lines are the one step ahead of the
 // order: a line carrying a singleton item id with a stored
-// abyssal estimate (schema 057, computed from its rolls by
+// abyssal estimate (computed from its rolls by
 // the scoring pass in abyssal.go) prices at that estimate,
 // tier "abyssal". A mutated line without a stored estimate
 // falls through the order on its mutated type -- no market
 // exists for it, so it lands unpriced, an honest gap.
 //
 // Blueprint copies and researched originals price through
-// GetBlueprintPrices (schema 211: market_blueprint_prices
+// GetBlueprintPrices (market_blueprint_prices
 // evidence medians, concave/linear runs scaling, and
 // formula estimates). An unresearched original blueprint
 // line is an ordinary market item and follows the standard

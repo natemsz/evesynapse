@@ -47,7 +47,7 @@ const (
 	joinByRule   = "rule"
 
 	// What a fleet asks of the pilots who sign up, apart from who may
-	// (ops.sign_in, schema 176): no sign-in to see where it forms up, an
+	// (ops.sign_in): no sign-in to see where it forms up, an
 	// EVE sign-in with no permissions, or an EveSynapse character that
 	// shares what the fleet tools read for a pilot (fleetPilotModule).
 	signInNone   = "none"

@@ -1,6 +1,6 @@
 package app
 
-// Blueprint copy and researched-original pricing (schema 211):
+// Blueprint copy and researched-original pricing:
 // copies and researched originals price through GetBlueprintPrices
 // (market_blueprint_prices medians, runs estimates, and formulas)
 // and never from the unresearched original's market order book.

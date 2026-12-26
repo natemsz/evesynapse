@@ -1,6 +1,6 @@
 package app
 
-// The LP store mirror (schema 102): every NPC corporation's loyalty
+// The LP store mirror: every NPC corporation's loyalty
 // store, read from public ESI, and each offer's value per swept hub
 // region. The pass seeds the store list from ESI's NPC corporation
 // list once a day, re-reads a bounded slice of due stores each cycle

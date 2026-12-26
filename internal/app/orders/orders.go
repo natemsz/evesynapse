@@ -56,7 +56,7 @@ type orderRow struct {
 	// Heat: open rows only, how competitive the item is at this
 	// order's station, in heat words, from how often the station's
 	// best price on the order's side was beaten in the trailing
-	// 12 hours (schema 120). HeatNote is the count behind the
+	// 12 hours. HeatNote is the count behind the
 	// word, for the cell's title.
 	Heat     string
 	HeatNote string
@@ -83,12 +83,12 @@ type ordersView struct {
 	History       module.EconSectionState
 	HistoryRows   []orderRow
 	HistoryCut    int
-	// Lifecycle (schema 033): stored order history for the
+	// Lifecycle: stored order history for the
 	// active character, computed from order_lifecycle rows only.
 	LifecycleSummary *orderLifecycleSummary
 	LifecycleRows    []orderLifecycleRow
 	// Beaten: the account's open orders beaten at their own
-	// station (schema 105), every character, newest first.
+	// station, every character, newest first.
 	Beaten []beatenRow
 	// HasBeaten: at least one of the active character's open
 	// rows is beaten; gates the filter checkbox and key above
@@ -330,7 +330,7 @@ func (app *mod) handleOrders(w http.ResponseWriter, r *http.Request) {
 			}
 			return view.OpenRows[i].price < view.OpenRows[j].price
 		})
-		// Competition at each order's station (schema 120): one
+		// Competition at each order's station: one
 		// stored read for the page's stations. A pair with no
 		// stored row had no beats in the trailing 12 hours and
 		// reads Quiet, so an order placed a minute ago carries

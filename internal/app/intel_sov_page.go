@@ -2,7 +2,7 @@ package app
 
 // ---------------------------------------------------------------------------
 // The sovereignty tracker page (/intel/sov/). It reads what the place
-// stats pass stored (intel_sov.go, schema 154): the holder of every
+// stats pass stored (intel_sov.go): the holder of every
 // system with its claim detail, the change log and the live contests.
 // Six bounded reads per render, one name lookup for every alliance on
 // the page; nothing is computed from raw ESI here.

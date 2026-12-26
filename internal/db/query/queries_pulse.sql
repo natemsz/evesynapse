@@ -1,5 +1,5 @@
--- Corp pulse change log (pulse_seen / pulse_events, schema
--- 032). The worker diffs stored corp snapshots once a cycle and
+-- Corp pulse change log (pulse_seen / pulse_events).
+-- The worker diffs stored corp snapshots once a cycle and
 -- records what changed; widgets only read.
 
 -- name: UpsertPulseSeen :exec

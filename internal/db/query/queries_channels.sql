@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------
--- Intel channels (schema 078): channels, their grants, their reports.
+-- Intel channels: channels, their grants, their reports.
 -- ---------------------------------------------------------------------
 
 -- name: CreateIntelChannel :one
@@ -10,7 +10,7 @@ RETURNING id;
 -- name: GetIntelChannel :one
 SELECT id, owner_user_id, name, description, created_at, owner_kind, owner_id FROM intel_channels WHERE id = $1;
 
--- The channels a corporation or alliance owns (schema 082).
+-- The channels a corporation or alliance owns.
 -- name: ListOrgIntelChannels :many
 SELECT id, owner_user_id, name, description, created_at, owner_kind, owner_id FROM intel_channels
 WHERE owner_kind = sqlc.arg(owner_kind) AND owner_id = sqlc.arg(owner_id)
@@ -90,7 +90,7 @@ VALUES (sqlc.arg(channel_id), sqlc.arg(system_id), sqlc.arg(author_user_id), sql
     sqlc.arg(kind), sqlc.arg(analysis), sqlc.arg(analysis_pending), sqlc.arg(group_id))
 RETURNING id;
 
--- Intel analysis (schema 083). ListPendingIntelReports also
+-- Intel analysis. ListPendingIntelReports also
 -- carries the author: re-reading a report as a roster counts the
 -- poster the roster names as one of its own.
 -- name: ListPendingIntelReports :many
@@ -325,7 +325,7 @@ DELETE FROM intel_reports WHERE id = $1;
 -- name: PruneIntelReports :execrows
 DELETE FROM intel_reports WHERE seen_at < sqlc.arg(before)::timestamptz;
 
--- Intel report groups (schema 087). A new report joins a group
+-- Intel report groups. A new report joins a group
 -- when channel and system match and the group's latest activity
 -- is inside the caller's window; these are the reports it picks
 -- from. The caller weighs overlap and nearness in Go.
@@ -385,7 +385,7 @@ DELETE FROM intel_group_composites WHERE group_id = $1;
 DELETE FROM intel_group_composites
 WHERE group_id NOT IN (SELECT group_id FROM intel_reports WHERE group_id > 0);
 
--- Tracked gangs (schema 089, intel_gangs.go): fusion weighs a
+-- Tracked gangs (intel_gangs.go): fusion weighs a
 -- channel's open gangs when a group's composite lands, keeps
 -- the winner's picture current, and closes gangs whose last
 -- sighting has aged past the gang lifetime. Renders look gangs
@@ -480,7 +480,7 @@ SELECT EXISTS (
       AND system_id = sqlc.arg(system_id) AND reporter = sqlc.arg(reporter) AND text = sqlc.arg(text)
 )::boolean;
 
--- Posting tokens (schema 079) and Axon pairing (schema 081).
+-- Posting tokens and Axon pairing.
 -- name: CreateIntelToken :one
 INSERT INTO intel_tokens (user_id, name, prefix, token_hash, created_at, public_key, device)
 VALUES (sqlc.arg(user_id), sqlc.arg(name), sqlc.arg(prefix), sqlc.arg(token_hash), sqlc.arg(created_at), sqlc.arg(public_key), sqlc.arg(device))
@@ -526,7 +526,7 @@ SELECT COUNT(*) FROM intel_tokens WHERE user_id = $1;
 -- name: ListSDESystemNames :many
 SELECT system_id, name FROM sde_systems;
 
--- Intel threads (schema 095, intel_threads.go): the groups a new
+-- Intel threads (intel_threads.go): the groups a new
 -- group may join the thread of, newest first -- the channel's
 -- groups on the given systems whose latest moment falls inside
 -- the window, the group itself left out.

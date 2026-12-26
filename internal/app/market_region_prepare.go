@@ -160,7 +160,7 @@ func (app *Application) prepareRegionBook(ctx context.Context, regionID int64, n
 
 	leaderAcc, leaderKeys := app.prepareStationLeaderboard(ctx, regionID, nb, priceByType, regionAnchors, forgeAnchors)
 
-	// Station heat (schema 120): the station bests this sweep
+	// Station heat: the station bests this sweep
 	// replaces. From the previous book when one is held, otherwise
 	// from the stored rows.
 	oldBests := make(map[stationKey]stationAccum)

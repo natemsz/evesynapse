@@ -40,7 +40,7 @@ type statPackKey struct {
 // and served without touching Postgres on render.
 type statPackSnapshot struct {
 	regionStats map[statPackKey]db.MarketRegionStat
-	// sweptAt is each region's latest completed sweep (schema 198).
+	// sweptAt is each region's latest completed sweep.
 	// A sweep that changes nothing rewrites no row, so a held row's
 	// SweptAt can be older; loadStatPacks reads the later of the two.
 	sweptAt   map[int64]time.Time

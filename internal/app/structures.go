@@ -32,7 +32,7 @@ import (
 //     carries names, so a due id the list covers resolves with
 //     no per-structure call at all (provenance 'corp').
 //  3. Community dataset, plumbed only: cached names record
-//     their provenance ('source', schema 023) and ESI truth
+//     their provenance ('source') and ESI truth
 //     outranks the community tier, but no dataset ships and no
 //     name is ever invented. Unresolved ids keep the honest
 //     "Structure #<id>" floor.

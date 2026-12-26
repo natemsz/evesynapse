@@ -21,7 +21,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// True values (schema 051): the contracts filter's honesty, the
+// True values: the contracts filter's honesty, the
 // worker pass's arithmetic over a fixture SDE, and every
 // consumer's resolution order -- The Forge's swept typical
 // sell, then the estimated sell, then unpriced. The guide's
@@ -1503,7 +1503,7 @@ func TestBlueprintObservationCorpusIngest(t *testing.T) {
 		}
 	}
 
-	// A confirmed sale is never purged, however old (schema 219).
+	// A confirmed sale is never purged, however old.
 	if _, err := conn.ExecContext(ctx,
 		`INSERT INTO true_value_contract_observations (contract_id, region_id, type_id, shape, listed_price, sample_price, first_seen_at, last_seen_at, expires_at, vanished_at, sold)
 		 VALUES (20092, 10000002, 5001, 'single', 10000000, 10000000, $1, $1, $2, $3, true)`,

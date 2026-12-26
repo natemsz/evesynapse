@@ -126,7 +126,7 @@ const deleteSystemCamps = `-- name: DeleteSystemCamps :exec
 DELETE FROM system_camps
 `
 
-// Gate camps per system (schema 182): each threat layer build
+// Gate camps per system: each threat layer build
 // replaces the table with the camps it found.
 func (q *Queries) DeleteSystemCamps(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, deleteSystemCamps)
@@ -184,7 +184,7 @@ WHERE corporation_id = $1::bigint
 `
 
 // ---------------------------------------------------------------------
-// Corporation killboard coverage (schema 126, corp_backfill.go):
+// Corporation killboard coverage (corp_backfill.go):
 // the marker the corporation history backfill checks before
 // fetching and sets when a pass completes, the pilot activity
 // profile's BackfilledAt discipline without the aggregates
@@ -344,7 +344,7 @@ const getKillPublicForUpdate = `-- name: GetKillPublicForUpdate :one
 SELECT public FROM kills WHERE killmail_id = $1::bigint FOR UPDATE
 `
 
-// The counting queue (schema 146): public kills not yet folded into
+// The counting queue: public kills not yet folded into
 // the daily aggregates. The fold claims a kill by deleting its row in
 // the aggregates' transaction; no row, no count.
 func (q *Queries) GetKillPublicForUpdate(ctx context.Context, killmailID int64) (bool, error) {
@@ -419,7 +419,7 @@ type GetKillfeedStateRow struct {
 }
 
 // ---------------------------------------------------------------------
-// The killboard (schema 074): the stream follower's cursor, kill
+// The killboard: the stream follower's cursor, kill
 // ingest from either source, the pricing pass, retention.
 // ---------------------------------------------------------------------
 func (q *Queries) GetKillfeedState(ctx context.Context) (GetKillfeedStateRow, error) {
@@ -914,7 +914,7 @@ type ListKillInvolvementRow struct {
 }
 
 // ---------------------------------------------------------------------
-// Killboard statistics (schema 131, killboard_stats.go): the fold
+// Killboard statistics (killboard_stats.go): the fold
 // at ingest and the stored reads the pages use. Nothing here
 // aggregates the kills table; the daily buckets are the largest
 // thing a render sums, a few hundred rows for all time.
@@ -1979,8 +1979,7 @@ type TopKillerAlliancesRow struct {
 // Leaderboards over a window, public kills, NPC deaths left out.
 // TopKillerAlliances starts from the window's kills (the time
 // index) and looks up each kill's attacking alliances by killmail
-// id, so a run reads one day of rows, never the whole alliance
-// index.
+// id, so a run reads one day of rows.
 func (q *Queries) TopKillerAlliances(ctx context.Context, arg TopKillerAlliancesParams) ([]TopKillerAlliancesRow, error) {
 	rows, err := q.db.Query(ctx, topKillerAlliances, arg.MaxRows, arg.Since)
 	if err != nil {

@@ -12,7 +12,7 @@ import (
 	"evesynapse/internal/logging"
 )
 
-// Typing-intent guesses (schema 028): while someone types in a
+// Typing-intent guesses: while someone types in a
 // search box, the top suggestions are queued ahead of the pick at
 // the typing ring, below a record somebody has open, above the
 // proactive orbit. Each keystroke replaces the previous one for

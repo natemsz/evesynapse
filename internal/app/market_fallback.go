@@ -1,7 +1,7 @@
 package app
 
 // ---------------------------------------------------------------------------
-// Fallback prices (schema 054): the layer under our own market
+// Fallback prices: the layer under our own market
 // data. EveSynapse prices from its own ESI sweeps first (every
 // region, the hubs every 5 minutes and the rest every 15), but a
 // row can be stale or missing for a thinly traded type. Fuzzwork's community
@@ -14,7 +14,7 @@ package app
 // median and the five-percent band average, the two figures
 // joke orders cannot move. The weighted average (one huge
 // lowball drags it), the extremes and the deviation are stored
-// as dispersion context (schema 101) and never enter the price order.
+// as dispersion context and never enter the price order.
 //
 // The read side swaps per (type, region): our sweep's row
 // while it is fresh (fallbackOwnFresh), else the fallback row
@@ -73,7 +73,7 @@ const (
 	fuzzworkFetchTimeout = 5 * time.Minute
 	// fallbackOwnFresh is how long our own sweep's row wins
 	// outright once a completed sweep has verified it (the
-	// row's swept_at, schema 198): about three missed sweep
+	// row's swept_at): about three missed sweep
 	// cycles. Their half-hour cadence never outbids a live
 	// sweep because of it: the swap prefers source, then
 	// freshness, never newest-wins, so hub prices cannot
@@ -120,7 +120,7 @@ type fallbackKey struct {
 type fallbackAggregate struct {
 	MedianSell, FivePctSell float64
 	MedianBuy, FivePctBuy   float64
-	// The file's remaining statistics (schema 101): dispersion and
+	// The file's remaining statistics: dispersion and
 	// depth context shown beside the mirror's provenance. None of
 	// them is ever quoted as a price.
 	WAvgSell, MinSell, MaxSell, StdDevSell float64
@@ -366,8 +366,8 @@ func (app *Application) downloadFuzzworkAggregates(ctx context.Context) (map[fal
 // merged (region, type) rows. The file's columns are matched
 // by header name. median and fivepercent are the only figures
 // a reader may quote as a price; weightedaverage, maxval,
-// minval and stddev are kept as dispersion context (schema
-// 101) and never enter the price order. A side whose numorders
+// minval and stddev are kept as dispersion context
+// and never enter the price order. A side whose numorders
 // is zero contributes nothing:
 // no orders is absent data, not a price of zero. The whole
 // file must carry one orderset; a mixed file is mid-regeneration

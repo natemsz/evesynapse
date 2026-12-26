@@ -45,7 +45,7 @@ type ListMarketSectorHeatRow struct {
 	UpdatedAt     time.Time       `json:"updated_at"`
 }
 
-// One hub region's stored tiles (schema 225) up to a rank in each
+// One hub region's stored tiles up to a rank in each
 // sector, in sector and rank order: at most 6 x 30 rows.
 func (q *Queries) ListMarketSectorHeat(ctx context.Context, arg ListMarketSectorHeatParams) ([]ListMarketSectorHeatRow, error) {
 	rows, err := q.db.Query(ctx, listMarketSectorHeat, arg.RegionID, arg.MaxRank)
@@ -251,7 +251,7 @@ type RefreshMarketSectorHeatParams struct {
 	Now      time.Time `json:"now"`
 }
 
-// The Sector HMAP's tiles for one hub region (schema 225), rewritten
+// The Sector HMAP's tiles for one hub region, rewritten
 // in the sweep's transaction after the change feed. Each item with an
 // estimated value and ISK traded in the last 7 days falls in at most
 // one sector by its SDE group or category; the top 30 of each sector by

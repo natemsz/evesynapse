@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------
--- Assets page location values (schema 119). The worker folds each
+-- Assets page location values. The worker folds each
 -- character's stored asset snapshot into one row per place, priced
 -- at the house order; the Assets page directory reads the rows.
 -- ---------------------------------------------------------------------
@@ -85,7 +85,7 @@ WHERE user_id = sqlc.arg(user_id) AND character_id = sqlc.arg(character_id)
   AND NOT (location_id = ANY(sqlc.arg(keep_location_ids)::bigint[]));
 
 -- ---------------------------------------------------------------------
--- Blueprint buildability (schema 122): per owned blueprint, folded by
+-- Blueprint buildability: per owned blueprint, folded by
 -- the worker from an account's blueprint, asset and skill snapshots.
 
 -- name: GetBlueprintBuildableFold :one
@@ -178,7 +178,7 @@ SELECT character_id, kind, fetched_at FROM character_snapshots
 WHERE character_id = ANY(sqlc.arg(character_ids)::bigint[]) AND kind = ANY(sqlc.arg(kinds)::text[]);
 
 -- ---------------------------------------------------------------------
--- Per-item stored asset rows (schema 208): folded alongside
+-- Per-item stored asset rows: folded alongside
 -- asset_location_values so the Assets page sorts, filters, and pages
 -- in SQL without pricing on render.
 -- ---------------------------------------------------------------------

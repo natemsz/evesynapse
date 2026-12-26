@@ -49,8 +49,8 @@ type dbHealthSnapshot struct {
 	WaitingLocks  int64
 	Deadlocks     int64
 	TempBytes     int64
-	// The 24-hour delta against the per-minute counter samples
-	// (schema 251). DeltaWindow is the actual span covered, shorter
+	// The 24-hour delta against the per-minute counter samples.
+	// DeltaWindow is the actual span covered, shorter
 	// than a day until a day of samples exists. HasDelta is false
 	// when no baseline sample is held yet.
 	HasDelta       bool

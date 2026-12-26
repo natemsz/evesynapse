@@ -437,7 +437,7 @@ type parsedSDE struct {
 	versions map[string]string
 	release  *sdeRelease
 
-	// Industry (schema 011): per-blueprint joins over the four
+	// Industry: per-blueprint joins over the four
 	// industry files, keyed by blueprint type ID, plus the flat
 	// material/skill rows and the joined blueprint rows.
 	indMaxLimit  map[int64]int64
@@ -454,7 +454,7 @@ type parsedSDE struct {
 	bpMaterials  []sdeBlueprintMaterialRow
 	bpSkills     []sdeBlueprintSkillRow
 
-	// Invention (schema 117, probability schema 211): activityID 8 in the
+	// Invention: activityID 8 in the
 	// same files, the T2 blueprint copy an invention makes (runs per copy),
 	// base probability, and datacores per attempt.
 	invProduct   map[[2]int64]int64   // (T1 blueprint, T2 blueprint) -> runs per copy
@@ -463,14 +463,14 @@ type parsedSDE struct {
 	invention    []sdeInventionRow
 	invMaterials []sdeBlueprintMaterialRow
 
-	// Skill graph (schema 012): the dogma attribute rows that
+	// Skill graph: the dogma attribute rows that
 	// matter, keyed type → attribute → value, flattened by
 	// buildSkillRows into the meta/requirement tables.
 	dogma     map[int64]map[int64]float64
 	skillMeta []sdeSkillMetaRow
 	skillReqs []sdeRequirementRow
 
-	// Fitting simulator (schema 029): the full dogma attribute
+	// Fitting simulator: the full dogma attribute
 	// rows (kept whole, unlike the skill graph's filtered view),
 	// attribute metadata, effects with decoded modifiers, and
 	// type -> effect links.
@@ -480,45 +480,45 @@ type parsedSDE struct {
 	modifiers   []sdeEffectModifierRow
 	typeEffects []sdeTypeEffectRow
 
-	// Abyssal roll ranges (schema 055): one row per
+	// Abyssal roll ranges: one row per
 	// (mutaplasmid, attribute) the dynamic-item dataset
 	// carries. Empty when the dump predates the dataset.
 	dynRanges []sdeDynRangeRow
 
-	// Mutaplasmid applicability mappings (schema 063): one
+	// Mutaplasmid applicability mappings: one
 	// row per (mutaplasmid, base type) the mappings dataset
 	// carries. Empty when the dump predates the dataset.
 	dynMappings []sdeDynMappingRow
 
-	// Reprocessing outputs (schema 066): one row per (type,
+	// Reprocessing outputs: one row per (type,
 	// output material) from invTypeMaterials.
 	reprocessing []sdeReprocessRow
 
-	// The universe map (schema 072): constellations and the
+	// The universe map: constellations and the
 	// stargate graph. Empty when the dump lacks the file.
 	constellations []sdeConstellationRow
 	jumps          []sdeJumpRow
 
-	// Celestials (schema 090): the named in-system places a
+	// Celestials: the named in-system places a
 	// kill's location can point at. Empty when the dump lacks
 	// the file.
 	celestials []sdeCelestialRow
 
-	// The item sheet (schema 140): units, traits, variation links
+	// The item sheet: units, traits, variation links
 	// and tier names. Each is empty when the dump lacks its file.
 	units      []sdeUnitRow
 	traits     []sdeTraitRow
 	metaTypes  []sdeMetaTypeRow
 	metaGroups []sdeMetaGroupRow
 
-	// The buff tables (schema 145): empty when the dump lacks them.
+	// The buff tables: empty when the dump lacks them.
 	dbuffs    []sdeDbuffRow
 	dbuffMods []sdeDbuffModRow
 
-	// Cosmetic character titles (schema 161): empty when the dump lacks characterTitles.
+	// Cosmetic character titles: empty when the dump lacks characterTitles.
 	titles []sdeCharacterTitleRow
 
-	// Factions and PI schematics (schema 179): empty when the dump
+	// Factions and PI schematics: empty when the dump
 	// lacks them, which keeps the stored rows.
 	factions   []sdeFactionRow
 	schematics []sdeSchematicRow
@@ -638,7 +638,7 @@ type sdeAttributeTypeRow struct {
 	highIsGood   int64
 	unitID       int64
 	defaultValue float64
-	// The item sheet's columns (schema 140): the name the game
+	// The item sheet's columns: the name the game
 	// shows, whether it shows the attribute at all and at zero,
 	// its section and its icon.
 	displayName     string
@@ -742,7 +742,7 @@ type sdeCategoryRow struct {
 	name       string
 }
 
-// sdeMarketGroupRow is one invMarketGroups row (schema 024): the
+// sdeMarketGroupRow is one invMarketGroups row: the
 // market browse tree. parentGroupID is 0 at the top level; the
 // dump spells the parent column parentMarketGroupID (older
 // references shorten it to parentGroupID, the parser accepts
@@ -783,19 +783,19 @@ type sdeSystemRow struct {
 	securityClass   string
 }
 
-// sdeConstellationRow is one constellation (schema 072).
+// sdeConstellationRow is one constellation.
 type sdeConstellationRow struct {
 	constellationID int64
 	name            string
 	regionID        int64
 }
 
-// sdeJumpRow is one stargate link, one direction (schema 072).
+// sdeJumpRow is one stargate link, one direction.
 type sdeJumpRow struct {
 	from, to int64
 }
 
-// sdeCelestialRow is one named in-system place (schema 090).
+// sdeCelestialRow is one named in-system place.
 type sdeCelestialRow struct {
 	itemID   int64
 	systemID int64
@@ -810,7 +810,7 @@ type sdeRegionRow struct {
 }
 
 // ---------------------------------------------------------------------------
-// Industry (schema 011, the build planner). The planner keeps only
+// Industry (the build planner). The planner keeps only
 // each blueprint's manufacturing activity: invention, research and
 // reactions sit beside it in the blueprints table and are not the
 // planner's business. buildIndustryRows flattens the parsed maps
@@ -874,7 +874,7 @@ func (parsed *parsedSDE) buildIndustryRows() {
 }
 
 // ---------------------------------------------------------------------------
-// Dogma attributes (schema 012, the skill graph). typeDogma carries
+// Dogma attributes (the skill graph). typeDogma carries
 // ~1.2M attribute values, but the skill planner only ever reads a
 // dozen attribute IDs, verified against the dump's own
 // dogmaAttributes names and live values (Gunnery 3300: 180=167
@@ -909,7 +909,7 @@ const (
 )
 
 // dogmaWantedAttrs is the skill graph's view of the dogma file
-// (the fitting simulator keeps every row; see schema 029).
+// (the fitting simulator keeps every row).
 var dogmaWantedAttrs = func() map[int64]bool {
 	m := map[int64]bool{dogmaAttrRank: true, dogmaAttrPrimary: true, dogmaAttrSecondary: true}
 	for _, pair := range dogmaSkillAttrPairs {
@@ -920,7 +920,7 @@ var dogmaWantedAttrs = func() map[int64]bool {
 }()
 
 // ---------------------------------------------------------------------------
-// Fitting simulator tables (schema 029): attribute metadata, the
+// Fitting simulator tables: attribute metadata, the
 // effect set with decoded modifiers, and type -> effect links.
 // ---------------------------------------------------------------------------
 
@@ -1088,7 +1088,7 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 	}); err != nil {
 		return 0, err
 	}
-	// The map's constellations and stargate graph (schema 072)
+	// The map's constellations and stargate graph
 	// replace only when this import carried them, like the
 	// abyssal datasets below.
 	if len(parsed.constellations) > 0 {
@@ -1113,7 +1113,7 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 			return 0, err
 		}
 	}
-	// The item sheet's tables (schema 140), each replaced only when
+	// The item sheet's tables, each replaced only when
 	// this import carried its file, like the map data.
 	sheetTables := []struct {
 		table string
@@ -1165,7 +1165,7 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 			return 0, err
 		}
 	}
-	// The buff tables (schema 145), replaced together when this
+	// The buff tables, replaced together when this
 	// import carried all five files.
 	if len(parsed.dbuffs) > 0 {
 		for _, table := range []string{"sde_dbuffs", "sde_dbuff_modifiers"} {
@@ -1186,7 +1186,7 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 			return 0, err
 		}
 	}
-	// Variation compare tables (schema 141), rebuilt whenever the
+	// Variation compare tables, rebuilt whenever the
 	// import carried the variation links.
 	if len(parsed.metaTypes) > 0 {
 		varCols, varRows := buildVariations(parsed)
@@ -1209,7 +1209,7 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 		}
 	}
 
-	// The workbench's Browse tree (schema 142), rebuilt whenever
+	// The workbench's Browse tree, rebuilt whenever
 	// the import carried the dogma effects it sorts types by.
 	if len(parsed.typeEffects) > 0 {
 		browseGroups, browseTypes := buildFitBrowse(parsed)
@@ -1218,7 +1218,7 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 		}
 	}
 
-	// Celestials (schema 090), replaced only when this import
+	// Celestials, replaced only when this import
 	// carried the denormalize file, like the map data above.
 	if len(parsed.celestials) > 0 {
 		if _, err := tx.Exec(ctx, "DELETE FROM sde_celestials"); err != nil {
@@ -1310,7 +1310,7 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 		return 0, err
 	}
 
-	// The mutaplasmid roll ranges (schema 055) replace only
+	// The mutaplasmid roll ranges replace only
 	// when this import actually carried the dataset: a dump
 	// without it leaves the stored ranges untouched rather
 	// than wiping them for an absence.
@@ -1329,7 +1329,7 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 		}
 	}
 
-	// The mutaplasmid applicability mappings (schema 063)
+	// The mutaplasmid applicability mappings
 	// replace under the same rule as the ranges above: only
 	// an import that carried the dataset touches the stored
 	// rows.
@@ -1369,13 +1369,13 @@ func (app *Application) storeSDE(ctx context.Context, base string, parsed *parse
 		// descriptions from 5, the schema-024 market browse
 		// tree from 6, the schema-029 full dogma set from 7,
 		// every effect (not just modifier-bearing ones) from 8,
-		// the mutaplasmid roll ranges (schema 055) from 9, and
-		// the mutaplasmid applicability mappings (schema 063)
+		// the mutaplasmid roll ranges from 9, and
+		// the mutaplasmid applicability mappings
 		// from 10, and the universe map's geometry and stargate
-		// graph (schema 072) from 11, and the item sheet's
+		// graph from 11, and the item sheet's
 		// attribute columns, units, traits and variation links
-		// (schema 140) from 15, and the variation compare tables
-		// (schema 141) from 16, and the buff tables (schema 145)
+		// from 15, and the variation compare tables
+		// from 16, and the buff tables
 		// from 20 (sdeMaintenance backfills once when
 		// it's behind).
 		{Key: "sde_import_version", Value: sdeImportVersion},

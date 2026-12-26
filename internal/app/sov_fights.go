@@ -1,7 +1,7 @@
 package app
 
 // Sov fights: the kills fought in each sovereignty contest. A contest
-// the campaigns mirror lists is a fight (schema 156, kept after ESI
+// the campaigns mirror lists is a fight (kept after ESI
 // drops the contest); a kill belongs to it when the defending alliance
 // took part in it (lost the ship or was on the attacker list), in the
 // contested constellation, from sovFightLead before the timer until

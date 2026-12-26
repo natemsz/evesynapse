@@ -863,7 +863,7 @@ VALUES ($1)
 ON CONFLICT (corporation_id) DO NOTHING
 `
 
-// LP store browser (schema 102): the mirrored NPC loyalty stores
+// LP store browser: the mirrored NPC loyalty stores
 // and each offer's stored value per swept hub region.
 // Seeds a corporation from ESI's NPC corporation list; an existing
 // row keeps its state and stamp.

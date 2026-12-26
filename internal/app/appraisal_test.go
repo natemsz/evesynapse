@@ -2,7 +2,7 @@ package app
 
 // The appraisal core's order, floor rule and deal gating,
 // plus the worker pass that stamps them onto stored
-// contracts (appraisal.go, schema 056).
+// contracts (appraisal.go).
 
 import (
 	"context"
@@ -127,7 +127,7 @@ func TestAppraisePublicContractsEndToEnd(t *testing.T) {
 	exec(`INSERT INTO market_region_stats (region_id, type_id, best_sell, updated_at) VALUES (10000002, 1001, 100, $1)`, now.Add(-time.Hour))
 	exec(`INSERT INTO market_region_stats (region_id, type_id, best_sell, updated_at) VALUES (10000002, 1002, 50, $1)`, now.Add(-10*24*time.Hour))
 	exec(`INSERT INTO market_region_stats (region_id, type_id, best_sell, updated_at) VALUES (10000002, 1005, 10, $1)`, now.Add(-10*24*time.Hour))
-	// 1002 does not trade: the engine's no-real-market rule (schema 217)
+	// 1002 does not trade: the engine's no-real-market rule
 	// marks its row, and the estimate takes it over.
 	exec(`UPDATE market_item_prices SET no_market = true WHERE region_id = 10000002 AND type_id = 1002`)
 	exec(`INSERT INTO true_values (type_id, build_cost, est_sell, sell_samples, sell_source, computed_at) VALUES (1002, 0, 80, 2, 'listing', $1)`, now)

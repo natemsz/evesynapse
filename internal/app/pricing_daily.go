@@ -1,7 +1,7 @@
 package app
 
 // Daily immutable ItemPrice snapshots and cold-start history backfill for
-// market_item_price_daily and market_history_anchors (schema 205).
+// market_item_price_daily and market_history_anchors.
 //
 // Daily rollup runs once per UTC day at or after 00:05 UTC with
 // ON CONFLICT (region_id, type_id, price_date) DO NOTHING so historical
@@ -32,17 +32,17 @@ const (
 	itemPriceDailyKeyPrefix    = "item_price_daily_"
 	lowRAMBackfillTypeChunk    = 200
 	// outsideFallbackSeedKind records the one copy of the stored outside
-	// fallback rows into market_item_prices after schema 205; later
+	// fallback rows into market_item_prices; later
 	// downloads write theirs as they land.
 	outsideFallbackSeedKind = "outside_fallback_seed_v1"
 	// assetValuesRebuildKind records the one re-fold of every
-	// character's stored asset values after schema 208, so existing
+	// character's stored asset values, so existing
 	// characters gain item-aware abyssal values in asset_location_values
 	// (est_value and value_buy) and stored rows in asset_item_values
 	// without waiting for a new asset snapshot.
 	assetValuesRebuildKind = "asset_values_rebuild_v2"
 	// valueDailyBackfillKind records the one fill of the estimated
-	// value's daily close (market_region_stats_daily mark, schema 215)
+	// value's daily close (market_region_stats_daily mark)
 	// on the daily rows stored before it; each region's value moves
 	// rewrite (valueMovesSeedKind) waits for it.
 	valueDailyBackfillKind = "value_daily_backfill_v1"
@@ -191,7 +191,7 @@ func (app *Application) maybeSeedOutsideFallbackPrices(ctx context.Context, now 
 }
 
 // maybeBackfillDailyValues fills the estimated value's daily close
-// (schema 215) on the daily stat rows stored before the sweep began
+// on the daily stat rows stored before the sweep began
 // writing it, once, region by region under each region's sweep lock: a
 // region with daily value snapshots (the hubs and the global market)
 // takes each day's snapshot Mark; every row still without one takes the

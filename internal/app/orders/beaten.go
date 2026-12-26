@@ -1,6 +1,6 @@
 package orders
 
-// Beaten orders (schema 105): every open order across the account
+// Beaten orders: every open order across the account
 // that another player has beaten at its own station, read from the
 // verdicts the order-health pass stores on order_lifecycle. Each row
 // carries the beating price, the gap, what is left to sell or buy,

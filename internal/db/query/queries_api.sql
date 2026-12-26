@@ -1,4 +1,4 @@
--- Market API (schema 108): keys, usage, and abyssal wants.
+-- Market API: keys, usage, and abyssal wants.
 
 -- name: CreateAPIKey :one
 INSERT INTO api_keys (user_id, name, prefix, key_hash)
@@ -58,7 +58,7 @@ WHERE key_id = sqlc.arg(key_id)::bigint
   AND requested_at >= sqlc.arg(since)::timestamptz;
 
 -- name: CountPendingAbyssalWantsByUser :one
--- How many items one account has waiting (schema 209).
+-- How many items one account has waiting.
 SELECT COUNT(*) FROM abyssal_wants
 WHERE user_id = sqlc.arg(user_id)::bigint AND state = 'pending';
 

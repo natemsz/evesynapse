@@ -26,7 +26,7 @@ import (
 // /station/): where every resolved place name links to. All render
 // from stored rows only -- the local SDE (sde_systems,
 // sde_stations, sde_regions) plus the distilled activity and
-// sovereignty tables the place collector keeps (schema 075) -- so
+// sovereignty tables the place collector keeps -- so
 // there is nothing to warm. An id the SDE does not know settles in
 // a not-in-the-star-map state.
 // ---------------------------------------------------------------------------

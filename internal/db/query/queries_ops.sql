@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------
--- Ops (schema 014): EveSynapse's own calendar entries and the
+-- Ops: EveSynapse's own calendar entries and the
 -- sign-ups to them.
 -- ---------------------------------------------------------------------
 
@@ -77,7 +77,7 @@ WHERE op_id = ANY(sqlc.arg(op_ids)::bigint[])
   AND character_id = ANY(sqlc.arg(character_ids)::bigint[]);
 
 -- ---------------------------------------------------------------------
--- Fleets (schema 165): owners, access rules, commanders, share links.
+-- Fleets: owners, access rules, commanders, share links.
 -- ---------------------------------------------------------------------
 
 -- name: CreateFleet :one
@@ -188,7 +188,7 @@ JOIN community_members m ON m.community_id = g.owner_id AND m.character_id = gm.
 WHERE gm.character_id = $1;
 
 -- ---------------------------------------------------------------------
--- Attendance (schema 015).
+-- Attendance.
 -- ---------------------------------------------------------------------
 
 -- Ops whose fleet may be up right now: not cancelled, and inside the
@@ -239,7 +239,7 @@ ON CONFLICT (op_id, character_id) DO UPDATE SET
     suggested_role  = excluded.suggested_role;
 
 -- ---------------------------------------------------------------------
--- The live fleet (schema 167).
+-- The live fleet.
 -- ---------------------------------------------------------------------
 
 -- name: GetOpComposition :one

@@ -254,7 +254,7 @@ type GetSwarmIdentityRow struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
-// Shared cache across instances (schema 030): this
+// Shared cache across instances: this
 // instance's identity, the peers it has heard of with their
 // reputation ledger, staged entries waiting on a spot check,
 // and the Sync page's counters. Private data never appears
@@ -703,7 +703,7 @@ type PutSwarmAppliedParams struct {
 	LastDate  string       `json:"last_date"`
 }
 
-// Provenance (schema 035): one row per applied key, replaced
+// Provenance: one row per applied key, replaced
 // when the key is applied again. source is the instance the
 // entry was pulled from, signer the instance whose key signed
 // it, fetched_at the fetch time that signature covers.
@@ -995,7 +995,7 @@ type StartSwarmPeerProbationParams struct {
 }
 
 // A signer ESI caught lying: its next checks entries are all
-// verified, and since marks the catch (schema 144).
+// verified, and since marks the catch.
 func (q *Queries) StartSwarmPeerProbation(ctx context.Context, arg StartSwarmPeerProbationParams) error {
 	_, err := q.db.Exec(ctx, startSwarmPeerProbation, arg.InstanceID, arg.ProbationChecks, arg.ProbationSince)
 	return err

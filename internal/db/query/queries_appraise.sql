@@ -1,6 +1,6 @@
--- Appraisal tool storage: a signed-in user's saved appraisals
--- (schema 058), anonymous appraisals under the shared anonymous
--- owner (schema 064), and the case-insensitive name lookup the
+-- Appraisal tool storage: a signed-in user's saved appraisals,
+-- anonymous appraisals under the shared anonymous
+-- owner, and the case-insensitive name lookup the
 -- paste parser resolves against.
 
 -- name: InsertUserAppraisal :one

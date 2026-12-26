@@ -1186,7 +1186,7 @@ func (app *Application) houseValue(ctx context.Context, typeID, regionID int64, 
 		if tv, has := app.storedTrueValues(ctx)[typeID]; has {
 			note = "Estimated sell · " + trueValueBasis(tv)
 			// The age of the newest evidence behind the estimate, not of
-			// the pass that last wrote it (schema 219).
+			// the pass that last wrote it.
 			if tv.EstEvidenceAt.Valid && !tv.EstEvidenceAt.Time.IsZero() {
 				note += " · last verified " + ageText(now, tv.EstEvidenceAt.Time)
 			} else if !tv.ComputedAt.IsZero() {
@@ -1844,7 +1844,7 @@ func (app *Application) buildWatchlistView(ctx context.Context, userID int64, wa
 // daily totals. Each basket's values read once, bounded to the
 // recent window the two changes need.
 func (app *Application) watchlistBasketRows(ctx context.Context, watched []db.ListWatchlistBasketsByUserRow) []watchlistBasketRow {
-	// Each basket's stored figures (schema 123): one read for the
+	// Each basket's stored figures: one read for the
 	// list, the changes the Baskets pages show.
 	ids := make([]int64, len(watched))
 	for i, wb := range watched {

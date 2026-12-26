@@ -157,7 +157,7 @@ const (
 	// endpoints. Journal/transactions are bounded recent windows
 	// the worker merges (see fetchJournalWindow/fetchTxnsWindow);
 	// contract *items* are not a snapshot at all, they warm into
-	// the contract_details table (schema 006), like killmail
+	// the contract_details table, like killmail
 	// details.
 	SnapWalletJournal = "wallet_journal"
 	SnapWalletTxns    = "wallet_txns"
@@ -168,7 +168,7 @@ const (
 	SnapBlueprints    = "blueprints"
 	SnapMining        = "mining"
 	// GET /characters/{id}/loyalty/points/: every corporation's LP
-	// balance in one call, cached an hour (schema 114).
+	// balance in one call, cached an hour.
 	SnapLoyalty = "loyalty_points"
 
 	// Planetary industry: the colonies list, plus one
@@ -209,7 +209,7 @@ const (
 	SnapAttributes = "attributes"
 )
 
-// Global snapshot kinds stored in global_snapshots (schema 007):
+// Global snapshot kinds stored in global_snapshots:
 // the Intel pages' data. Everything here is public
 // ESI data, no character token, so it lives in a global store
 // rather than the per-character snapshot table. War *details*
@@ -222,7 +222,7 @@ const (
 	GlobalFWSystems  = "fw_systems" // GET /fw/systems/
 	GlobalFWStats    = "fw_stats"   // GET /fw/stats/
 	GlobalFactions   = "factions"   // from the static data (sde_factions)
-	// The map's live layers (schema 073): the last hour's kills
+	// The map's live layers: the last hour's kills
 	// and jumps per system, and who holds each null-sec system.
 	GlobalSystemKills = "system_kills" // GET /universe/system_kills/
 	GlobalSystemJumps = "system_jumps" // GET /universe/system_jumps/
@@ -453,7 +453,7 @@ type Client struct {
 	// In-process cache of player structure ID → name. Unlike the
 	// public caches above, structure names live behind an
 	// authenticated endpoint, so the durable copy sits in the
-	// structure_names table (schema 014) and this map is only a
+	// structure_names table and this map is only a
 	// warm tier over it; the worker resolves, pages only read.
 	structNames idCache[string]
 
@@ -2891,7 +2891,7 @@ func (c *Client) fetchTxnsWindow(ctx context.Context, token, path, etag string) 
 // FetchContractItems GETs one contract's item list with the
 // character's token. Contract items are immutable once posted, so
 // the worker warms them into the contract_details store once and
-// pages render from there (see internal/app/schema 006).
+// pages render from there.
 func (c *Client) FetchContractItems(ctx context.Context, ch db.Character, contractID int64) ([]byte, error) {
 	token, err := c.tokens(ctx, ch)
 	if err != nil {
@@ -3508,16 +3508,16 @@ type UniverseStructure struct {
 	TypeID        int64  `json:"type_id"`
 }
 
-// StructureState values for the structure_names table (schema
-// 014), shared with the app layer's queue bookkeeping.
+// StructureState values for the structure_names table,
+// shared with the app layer's queue bookkeeping.
 const (
 	StructurePending  = "pending"
 	StructureResolved = "resolved"
 	StructureMissing  = "missing"
 )
 
-// StructureSource values for the structure_names.source column
-// (schema 023): where a cached name came from. ESI truth, the
+// StructureSource values for the structure_names.source column:
+// where a cached name came from. ESI truth, the
 // authenticated lookup or a corporation structure list, always
 // outranks the community tier; the app layer enforces that order
 // when storing. Community is plumbed but inactive: no dataset
@@ -3583,7 +3583,7 @@ type UniversePlanet struct {
 	TypeID   int64  `json:"type_id"`
 }
 
-// PlanetState values for the planet_names table (schema 025),
+// PlanetState values for the planet_names table,
 // shared with the app layer's queue bookkeeping.
 const (
 	PlanetPending  = "pending"

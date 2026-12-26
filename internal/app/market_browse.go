@@ -537,7 +537,7 @@ func (app *Application) buildMarketBrowseFresh(ctx context.Context, region int64
 const marketTopRows = 25
 
 // marketTopTraded is the market browser's opening list for a region: its
-// most traded items by 7-day ISK traded (an index read, schema 226), with
+// most traded items by 7-day ISK traded (an index read), with
 // the estimated value, the hub's bests, the value's moves and swing.
 func (app *Application) marketTopTraded(ctx context.Context, region int64) []marketTopRow {
 	rows, err := app.queries.ListMarketTopTraded(ctx, db.ListMarketTopTradedParams{RegionID: region, RowLimit: marketTopRows})

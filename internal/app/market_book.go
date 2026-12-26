@@ -218,7 +218,7 @@ func sortedBookStats(orders []esi.MarketOrder, descending bool, anchor float64) 
 const typicalBandFactor = 5
 
 // The far flags a side is stored with (market_region_stats sell_far
-// and buy_far, schema 204), as bits.
+// and buy_far), as bits.
 const (
 	farNoneInBand  int16 = 1 // no order inside the band: the side keeps its own median
 	farBestOutside int16 = 2 // the best order is outside the band (a bait bid, a far ask)
@@ -360,7 +360,7 @@ func bookAnchor(regionID int64, own, fallback anchorFigures) (float64, anchorSou
 }
 
 // sideStats is the full order-book statistics set for one side of
-// a book, the stat pack's per-side figures (schema 101). Every
+// a book, the stat pack's per-side figures. Every
 // figure is per order row, like bookStats. Best is the near
 // extreme (lowest sell, highest buy) and Far the other one.
 type sideStats struct {

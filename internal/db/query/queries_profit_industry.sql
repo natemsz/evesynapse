@@ -1,4 +1,4 @@
--- Per-blueprint industry P&L (schema 111): recipe facts on landed
+-- Per-blueprint industry P&L: recipe facts on landed
 -- jobs, the materials they consumed, what became of their output,
 -- shared recipe values at today's prices, and the summary.
 

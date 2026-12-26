@@ -248,7 +248,7 @@ func (app *Application) mapSystemCamp(ctx context.Context, names *killNames, sys
 
 // dressCamps fills in what buildThreat leaves as IDs: each camp's
 // celestial name and its recurring crew's names. Celestials
-// resolve against the stored denormalize rows (schema 090) in one
+// resolve against the stored denormalize rows in one
 // batched read, stations against sde_stations; a celestial that
 // resolves nowhere keeps no name, and the camp simply says
 // nothing about place.

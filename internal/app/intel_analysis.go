@@ -2,7 +2,7 @@ package app
 
 // ---------------------------------------------------------------------------
 // What intel reports say (internal/intelanalyze), worked out as each
-// report is stored and stored with it (schema 083).
+// report is stored and stored with it.
 //
 // A report is analyzed against the site's own knowledge: ship names
 // and classes from the SDE, gates from the system's neighbours, pilot
@@ -1349,7 +1349,7 @@ func (ids esiIDs) things() map[string]string {
 	return out
 }
 
-// The kinds intel_pilot_names.thing records (schema 113).
+// The kinds intel_pilot_names.thing records.
 const (
 	intelThingSystem        = "system"
 	intelThingRegion        = "region"

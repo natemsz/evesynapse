@@ -17,7 +17,7 @@ import (
 // have joined the list. It follows the notification prompt's
 // shape (notify_prompt.go): it shows itself once per account, and
 // shown is seen, whatever the reader does with it. The stamp is on
-// the account (users.customize_prompt_seen_at, schema 185) so it
+// the account (users.customize_prompt_seen_at) so it
 // follows the person and not the browser, and opening Customize
 // counts too, since the reader has found the thing the card points
 // at. It queues behind the notification prompt, one

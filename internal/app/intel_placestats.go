@@ -14,7 +14,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// Place activity collection (schema 075). ESI publishes the whole
+// Place activity collection. ESI publishes the whole
 // universe's kills and jumps as two public aggregates, refreshed
 // hourly, and the sovereignty map on the same kind of window. This
 // pass mirrors all three into stored tables on ESI's own cache
@@ -262,7 +262,7 @@ func (app *Application) refreshPlaceSovereignty(ctx context.Context) bool {
 	}
 	defer tx.Rollback(ctx)
 	qtx := app.queries.WithTx(tx)
-	// The change log (schema 154): before the set is replaced, every
+	// The change log: before the set is replaced, every
 	// system whose holder differs from the stored one is logged with
 	// both holders. An empty stored set (the first pass) logs
 	// nothing: there is nothing to compare against.

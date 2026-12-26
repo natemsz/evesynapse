@@ -1,5 +1,5 @@
--- Fleet battle reports, points and leaderboards (schema 170,
--- fleet_merge.go, fleet_reports.go, fleet_report_pages.go,
+-- Fleet battle reports, points and leaderboards
+-- (fleet_merge.go, fleet_reports.go, fleet_report_pages.go,
 -- fleet_leaders.go).
 
 -- ---------------------------------------------------------------------

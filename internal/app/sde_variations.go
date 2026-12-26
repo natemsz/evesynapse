@@ -9,7 +9,7 @@ import (
 )
 
 // sdeVariationColumn is one column of a variation family's compare
-// table (schema 141).
+// table.
 type sdeVariationColumn struct {
 	rootTypeID  int64
 	ord         int16

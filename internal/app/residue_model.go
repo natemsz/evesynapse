@@ -11,7 +11,7 @@ package app
 // walks the queue: for each report it hands the spans, beside
 // the entities the reading itself resolved, to the embedded
 // neural classifier and stores what comes back as notes on the
-// reading (schema 091). A slow sweep inside the worker offers
+// reading. A slow sweep inside the worker offers
 // the same pass to settled reports that predate the step (or
 // settled while it was off), newest first, so the backlog drains
 // through the same queue.
@@ -62,7 +62,7 @@ const (
 	// than one reader at CPU pace can ever take them, and a
 	// dropped offer costs one report's notes, logged as it goes.
 	residueQueueSize = 128
-	// Failed passes are counted per report (schema 092) and a
+	// Failed passes are counted per report and a
 	// report leaves the backlog at this many, with the last
 	// failure recorded as the reason.
 	residueMaxAttempts = 5

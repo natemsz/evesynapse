@@ -22,7 +22,7 @@ import (
 
 // seedScannerVolume stores the sweep-precomputed 7-day average
 // daily volume for one (region, type) the way a completed sweep
-// leaves it in market_region_stats (schema 035): the figure the
+// leaves it in market_region_stats: the figure the
 // scanner reads, never re-averaging market_history per render.
 func seedScannerVolume(t *testing.T, conn *sql.DB, q *db.Queries, regionID, typeID int64, avgDailyVolume float64) {
 	t.Helper()

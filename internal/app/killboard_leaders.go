@@ -1,7 +1,7 @@
 package app
 
 // The killboard's leaderboards (/intel/kills/top/). The worker ranks
-// each period's kills into kill_leaders (schema 155): pilots,
+// each period's kills into kill_leaders: pilots,
 // corporations and alliances by kills and by ISK destroyed, hulls
 // destroyed and hulls used, systems, regions and the biggest single
 // kills, for New Eden, each region and system, each hull (who flies
@@ -273,7 +273,7 @@ func (app *Application) totalKillLeaders(ctx context.Context, day, since, until 
 		return 0, fmt.Errorf("ship_used: %w", err)
 	}
 	// The day's totals were staged; merge them so unchanged totals
-	// are not written again (schema 218).
+	// are not written again.
 	if err := q.MergeKillLeadersTotalsDay(ctx, day); err != nil {
 		return 0, fmt.Errorf("merge: %w", err)
 	}
@@ -325,7 +325,7 @@ func (app *Application) rankKillLeaders(ctx context.Context, p killLeaderPeriod,
 		}
 	}
 	// The period's ranks were staged; merge them so unchanged rows are
-	// not written again (schema 218).
+	// not written again.
 	if err := q.MergeKillLeadersPeriod(ctx, p.Key); err != nil {
 		return err
 	}

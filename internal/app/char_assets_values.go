@@ -18,7 +18,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// Per-location and per-item asset values (schema 119, schema 208).
+// Per-location and per-item asset values.
 // The worker folds each character's stored asset snapshot into
 // per-place sums (asset_location_values) and per-row entries
 // (asset_item_values) priced from ItemPrice (Mark/Sell and Buy)

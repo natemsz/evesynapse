@@ -414,11 +414,11 @@ const (
 	// AppraisalTierEstimate: the stored true-value estimated sell.
 	AppraisalTierEstimate = "estimate"
 	// AppraisalTierAbyssal: the stored abyssal estimate of one
-	// mutated item, from its rolls (schema 057).
+	// mutated item, from its rolls.
 	AppraisalTierAbyssal = "abyssal"
 	// AppraisalTierCopyMedian: the stored median ask of
 	// single-copy contracts for a blueprint copy's type and
-	// runs (schema 061) -- the only tier a copy may price
+	// runs -- the only tier a copy may price
 	// from, because every type-level price for a blueprint
 	// type is its original's price.
 	AppraisalTierCopyMedian = "copy_median"
@@ -505,8 +505,8 @@ type AppraisalBasis struct {
 // callers pass lines in, totals come out.
 //
 // A blueprint copy line carries its copy facts: the core
-// prices a copy ONLY from the stored copy medians (schema
-// 061), never from the type-level order -- a copy is not its
+// prices a copy ONLY from the stored copy medians,
+// never from the type-level order -- a copy is not its
 // original, and every market price for a blueprint type is
 // the original's. Runs is the copy's remaining runs (0 when
 // the caller does not know them: no median is keyed without

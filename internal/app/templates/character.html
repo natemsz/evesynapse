@@ -198,7 +198,7 @@
   <div class="ov-clones">
     {{range $v.Clones}}
     <section class="l-panel ov-clone{{if not .ID}} on{{end}}"{{if .ID}} id="clone-{{.ID}}"{{end}}>
-      <div class="l-panel-head"><h3 class="l-keepcase">{{.Name}}</h3>{{if .Known}}<span class="l-dim">{{len .Implants}} of 10 implants</span>{{end}}</div>
+      <div class="l-panel-head"><h3 class="l-keepcase">{{.Name}}</h3><span class="l-dim">{{.Count}}</span></div>
       <p class="ov-facts">{{if .System}}<span>{{.Sec}} {{systemLink .SystemID .System}}{{mapJump .SystemID .System}}</span>{{end}}<span>{{if .Place.Name}}{{placeLink .Place}}{{else if .SystemID}}In space{{else}}Location not loaded yet{{end}}</span></p>
       {{if .Known}}
         {{with .Raises}}<p>{{.}}</p>{{end}}

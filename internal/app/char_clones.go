@@ -94,6 +94,7 @@ type cloneCard struct {
 	Place      module.PlaceRef
 	Known      bool         // what is in it is known
 	Implants   []implantRow // by slot
+	Count      string       // "9 of 10 implants", or "9 implants" when their slots are not known
 	Empty      string       // the slots with nothing in them: "1, 2 and 7", "" when not known
 	Raises     string       // "+3 to all five attributes"
 	CustomName string       // the name given here, "" when none
@@ -110,6 +111,7 @@ func (c *cloneCard) fillImplants(implants []implantRow) {
 		filled[im.Slot] = true
 	}
 	if filled[0] {
+		c.Count = humanize.Plural(len(implants), "implant")
 		return
 	}
 	var empty []string
@@ -118,6 +120,7 @@ func (c *cloneCard) fillImplants(implants []implantRow) {
 			empty = append(empty, strconv.Itoa(slot))
 		}
 	}
+	c.Count = fmt.Sprintf("%d of %d implants", implantSlots-len(empty), implantSlots)
 	c.Empty = humanize.List(empty, "and")
 }
 

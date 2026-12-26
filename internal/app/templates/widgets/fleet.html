@@ -90,7 +90,7 @@
 </p>{{end}}{{end}}
 
 {{define "fleet-filter"}}<p class="fleet-tools">
-  <input class="fleet-filter" type="search" aria-label="Filter characters" placeholder="Filter by name, tag, corporation or system" size="36">
+  <input class="fleet-filter" type="search" aria-label="Filter characters by name, tag, corporation or system" title="By name, tag, corporation or system" placeholder="Filter characters" size="36">
 </p>{{end}}
 
 {{define "fleet-cell-pilot"}}<td><span class="pilot"><img class="portrait" src="{{.PortraitURL}}" alt="" width="32" height="32">{{if .OnlineKnown}}<span class="dot {{if .Online}}on{{else}}off{{end}}" title="{{if .Online}}Online{{else}}Offline{{end}}"></span>{{end}}</span> <a href="/character/?character={{.ID}}">{{.Name}}</a>{{if .Relink}} <strong class="relink">re-link needed</strong>{{end}}<br><small>{{if .CorpName}}{{corpLink .CorpID .CorpName}}{{end}}{{if and .CorpName .Tags}} · {{end}}{{.Tags}}</small></td>

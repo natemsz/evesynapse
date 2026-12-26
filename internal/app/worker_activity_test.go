@@ -42,12 +42,12 @@ func TestAsleepTier(t *testing.T) {
 	// The Sync page counts them, and says nothing of them when there
 	// are none.
 	timing := workerTiming{At: now, Characters: 3, Dormant: 1, Asleep: 2, Budget: 120}
-	if v := workerTimingViewFor(workerStatus{Timing: timing}); !strings.Contains(v.Last, "3 characters (0 active, 0 watched, 0 recent, 1 dormant, 2 asleep)") {
-		t.Errorf("the Sync line: %q", v.Last)
+	if v := workerTimingViewFor(workerStatus{Timing: timing}); !strings.Contains(statText(v.LastRows), "3: 0 active, 0 watched, 0 recent, 1 dormant, 2 asleep") {
+		t.Errorf("the Sync rows: %q", statText(v.LastRows))
 	}
 	timing.Asleep = 0
-	if v := workerTimingViewFor(workerStatus{Timing: timing}); strings.Contains(v.Last, "asleep") {
-		t.Errorf("the Sync line mentions asleep with none: %q", v.Last)
+	if v := workerTimingViewFor(workerStatus{Timing: timing}); strings.Contains(statText(v.LastRows), "asleep") {
+		t.Errorf("the Sync rows mention asleep with none: %q", statText(v.LastRows))
 	}
 }
 

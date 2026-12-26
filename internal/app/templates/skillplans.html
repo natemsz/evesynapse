@@ -43,7 +43,7 @@
 </form>
 
 {{if .PlanTotal}}
-<ul class="plan-list" data-plan-list>
+<ul class="plan-list">
 {{range .Plans}}
   <li class="plan-item{{if .Selected}} is-current{{end}}" data-name="{{.Name}}">
     <a class="plan-open" href="/skills/plans?character={{$.SkillPlans.CharacterID}}&plan={{.ID}}" data-l-step="in"{{if .Selected}} aria-current="page"{{end}}>
@@ -118,7 +118,7 @@
      skillPlansView in both. */}}
 {{define "plan-editor"}}
 {{with .Plan}}
-<div class="plan-editor" id="plan-editor" data-plan-editor data-character="{{$.CharacterID}}" data-plan="{{.ID}}">
+<div class="plan-editor" id="plan-editor" data-plan-editor data-plan="{{.ID}}">
 <div class="l-pane-bar">
 <a class="l-back" data-l-step="out" href="/skills/plans?character={{$.CharacterID}}">Your plans</a>
 <form method="get" action="/skills/plans" class="plan-add">

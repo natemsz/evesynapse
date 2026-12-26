@@ -38,9 +38,8 @@ func learnFixture(n int, seed int64, f func(x []float64) float64, noise float64)
 
 func testFeatureSpec() abyssalFeatureSpec {
 	return abyssalFeatureSpec{
-		Family:      "test_family",
-		Monotone:    []int{+1, +1, +1},
-		HasLadderZL: true,
+		Family:   "test_family",
+		Monotone: []int{+1, +1, +1},
 	}
 }
 
@@ -438,10 +437,9 @@ func TestAbyssalTailNoDoubleCountOrRecreationOvershoot(t *testing.T) {
 	rng := rand.New(rand.NewSource(29))
 	t0 := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
 	spec := abyssalFeatureSpec{
-		Family:      "test_officer_tail",
-		Monotone:    []int{+1, +1, +1, +1},
-		HasLadderZL: true,
-		HasRecZ:     true,
+		Family:   "test_officer_tail",
+		Monotone: []int{+1, +1, +1, +1},
+		HasRecZ:  true,
 	}
 	var rows []abyssalLearnRow
 	// 200 rolls spanning T2 -> Faction -> Deadspace (zL in [-0.4, 1.2], zRec in [0, 2.2]).

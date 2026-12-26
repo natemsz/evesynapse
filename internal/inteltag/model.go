@@ -546,7 +546,6 @@ type pairCandidate struct {
 	Kind      string
 	KindIdx   int
 	Entity    Entity
-	IsNb      bool
 	BestTok   int
 	BestSim   float32
 	Features  [pairFeatDim]float32
@@ -716,7 +715,6 @@ func buildPairCandidates(span string, toks []Token, inp CardInput) []pairCandida
 			Kind:      rc.kind,
 			KindIdx:   rc.kindIdx,
 			Entity:    rc.ent,
-			IsNb:      rc.isNb,
 			BestTok:   bestS,
 			BestSim:   bestSim,
 			Features:  f,

@@ -34,9 +34,9 @@ func TestPhaseClock(t *testing.T) {
 	}
 }
 
-// TestWorkerTimingView: the Sync page's lines say what the last cycle
-// did and where its time went, sum up the recent ones, and say so
-// plainly when the worker is not keeping up.
+// TestWorkerTimingView: the Sync page's rows say what the last cycle did
+// and which rate limits are nearest, and the page says so plainly when
+// the worker is not keeping up.
 func TestWorkerTimingView(t *testing.T) {
 	if workerTimingViewFor(workerStatus{}) != nil {
 		t.Fatal("something is shown before any cycle has finished")
@@ -44,50 +44,33 @@ func TestWorkerTimingView(t *testing.T) {
 	at := time.Date(2026, 10, 8, 12, 0, 0, 0, time.UTC)
 	easy := workerTiming{
 		At: at, Took: 3200 * time.Millisecond, Characters: 14, Active: 1, Watched: 2, Recent: 5, Dormant: 6, Fetches: 37, Budget: 120, Overdue: 2 * time.Minute,
-		Phases: []phaseTiming{{"ordering", 10 * time.Millisecond}, {"characters", 2500 * time.Millisecond}, {"notifications", 600 * time.Millisecond}},
+		Budgets: []esi.RateHeadroom{{Group: "char-killmail", Remaining: 27, Limit: "30/15m"}},
 	}
 	v := workerTimingViewFor(workerStatus{Timing: easy, Recent: []workerTiming{easy}})
-	if want := "took 3.2s · 14 characters (1 active, 2 watched, 5 recent, 6 dormant) · 37 of 120 fetches · stalest active data 2m 0s past its refresh time"; v.Last != want {
-		t.Errorf("last cycle: %q, want %q", v.Last, want)
+	if want := "Took: 3.2s; Characters: 14: 1 active, 2 watched, 5 recent, 6 dormant; Fetches: 37 of 120 allowed; Stalest active data: 2m 0s past its refresh time"; statText(v.LastRows) != want {
+		t.Errorf("last cycle: %q, want %q", statText(v.LastRows), want)
 	}
-	// Longest first; a part too short to matter is left out.
-	if got := strings.Join(v.Phases, ", "); got != "characters 2.5s, notifications 0.6s" {
-		t.Errorf("phases: %q", got)
+	if len(v.BudgetRows) != 1 || v.BudgetRows[0] != (budgetRow{Group: "char-killmail", Left: 27, Limit: "30/15m"}) {
+		t.Errorf("budgets: %+v", v.BudgetRows)
 	}
-	if v.Lately != "" || v.Behind != "" {
-		t.Errorf("one cycle is not a trend: lately %q, behind %q", v.Lately, v.Behind)
+	if v.Behind != "" {
+		t.Errorf("one cycle is not a trend: behind %q", v.Behind)
 	}
 
 	// An hour of full allowances and characters put off.
-	busy := workerTiming{At: at, Took: 48 * time.Second, Characters: 900, Fetches: 120, Budget: 120, Deferred: 700, Overdue: 3 * time.Hour}
+	busy := workerTiming{At: at, Took: 48 * time.Second, Characters: 900, Asleep: 2, Fetches: 120, Budget: 120, Deferred: 700, Overdue: 3 * time.Hour}
 	recent := []workerTiming{easy}
 	for range 9 {
 		recent = append(recent, busy)
 	}
 	v = workerTimingViewFor(workerStatus{Timing: busy, Recent: recent})
-	for _, want := range []string{"900 characters", "120 of 120 fetches", "700 put off to the next cycle", "3h 0m past its refresh time"} {
-		if !strings.Contains(v.Last, want) {
-			t.Errorf("last cycle %q is missing %q", v.Last, want)
-		}
-	}
-	// (One cycle of 37 fetches with 1, 2, 5 and 6 characters in the
-	// tiers, and nine of 120 with none counted.)
-	for _, want := range []string{"last 10 cycles", "longest 48s", "allowance used up in 9", "characters put off in 9", "up to 3h 0m late",
-		"fetches: average 111.7 a cycle, most 120", "characters on average: 0.1 active, 0.2 watched, 0.5 recent, 0.6 dormant"} {
-		if !strings.Contains(v.Lately, want) {
-			t.Errorf("lately %q is missing %q", v.Lately, want)
+	for _, want := range []string{"Characters: 900: ", ", 2 asleep", "120 of 120 allowed", "Put off to the next cycle: 700 characters", "3h 0m past its refresh time"} {
+		if !strings.Contains(statText(v.LastRows), want) {
+			t.Errorf("last cycle %q is missing %q", statText(v.LastRows), want)
 		}
 	}
 	if !strings.Contains(v.Behind, "not keeping up") || !strings.Contains(v.Behind, "9 of the last 10") {
 		t.Errorf("behind: %q", v.Behind)
-	}
-	if strings.Contains(v.Lately, "asleep") {
-		t.Errorf("lately mentions asleep with none: %q", v.Lately)
-	}
-	sleepy := easy
-	sleepy.Asleep = 3
-	if v = workerTimingViewFor(workerStatus{Timing: sleepy, Recent: []workerTiming{sleepy, easy}}); !strings.Contains(v.Lately, "6.0 dormant, 1.5 asleep") {
-		t.Errorf("lately with asleep characters: %q", v.Lately)
 	}
 
 	// A cycle that outran the minute, without putting anyone off.
@@ -96,17 +79,20 @@ func TestWorkerTimingView(t *testing.T) {
 	if !strings.Contains(v.Behind, "longer than the minute") {
 		t.Errorf("a cycle over a minute: behind %q", v.Behind)
 	}
-	// ESI's budgets are listed, tightest first as given.
-	budgeted := easy
-	budgeted.Budgets = []esi.RateHeadroom{{Group: "char-notification", Remaining: 6, Limit: "30/15m"}, {Group: "char-wallet", Remaining: 90, Limit: "150/15m"}}
-	if v = workerTimingViewFor(workerStatus{Timing: budgeted}); strings.Join(v.Budgets, "; ") != "char-notification 6 left of 30/15m; char-wallet 90 left of 150/15m" {
-		t.Errorf("budgets: %q", v.Budgets)
-	}
 	// Data never fetched is said as that, not as a lateness.
 	fresh := workerTiming{At: at, Took: time.Second, Characters: 1, Budget: 120, NeverFetched: true}
-	if v = workerTimingViewFor(workerStatus{Timing: fresh}); !strings.Contains(v.Last, "some data not fetched yet") {
-		t.Errorf("never fetched: %q", v.Last)
+	if v = workerTimingViewFor(workerStatus{Timing: fresh}); !strings.Contains(statText(v.LastRows), "some not fetched yet") {
+		t.Errorf("never fetched: %q", statText(v.LastRows))
 	}
+}
+
+// statText is a view's rows in one line.
+func statText(rows []statRow) string {
+	var out []string
+	for _, r := range rows {
+		out = append(out, r.Label+": "+r.Value)
+	}
+	return strings.Join(out, "; ")
 }
 
 // TestWorkerCycleIsTimed: a real cycle records its measurements, keeps

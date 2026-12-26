@@ -98,11 +98,10 @@ type skillGroupSection struct {
 
 // skillQueueRow is one line of the skill-queue table.
 type skillQueueRow struct {
-	Num      int // 1-based queue position for display
-	Skill    string
-	SkillID  int64
-	Level    string // roman level the entry completes
-	Finishes string // UTC timestamp, "" when ESI gives none
+	Num     int // 1-based queue position for display
+	Skill   string
+	SkillID int64
+	Level   string // roman level the entry completes
 	// LevelNum is the numeric finished level; TrainedLvl the
 	// numeric trained level (0 when the skill is untrained);
 	// State is "training" for the position-0 entry and "queued"
@@ -215,7 +214,6 @@ func (app *Application) fillQueue(ctx context.Context, view *skillsView, queue e
 			SkillID:  entry.SkillID,
 			Level:    esi.RomanLevel(entry.FinishedLevel),
 			LevelNum: entry.FinishedLevel,
-			Finishes: formatFinish(entry.FinishDate),
 		})
 		if i == 0 {
 			line := fmt.Sprintf("%s %s", nameFor(entry.SkillID), esi.RomanLevel(entry.FinishedLevel))

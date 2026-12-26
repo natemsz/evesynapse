@@ -100,7 +100,6 @@ func readGraph(ctx context.Context, deps module.Deps) (*graph, error) {
 			continue
 		}
 		f := &reactionplan.Formula{
-			FormulaTypeID:   r.BlueprintTypeID,
 			ProductTypeID:   r.ProductTypeID,
 			ProductQuantity: max(1, r.ProductQuantity),
 			TimeSeconds:     r.ManufacturingTimeSeconds,

@@ -45,7 +45,6 @@ import (
 // instance is, in a form the federation endpoint accepts.
 type instanceIdentity struct {
 	leafCert      *x509.Certificate
-	leafPEM       []byte
 	privateKey    *rsa.PrivateKey
 	intermediates [][]byte // PEM blocks, as served
 	tenancyOCID   string
@@ -93,7 +92,6 @@ func (f *federationClient) fetchIdentity(ctx context.Context) (*instanceIdentity
 	}
 	return &instanceIdentity{
 		leafCert:      leaf,
-		leafPEM:       certPEM,
 		privateKey:    key,
 		intermediates: splitPEMBlocks(interPEM),
 		tenancyOCID:   tenancy,

@@ -41,7 +41,7 @@
 <section class="l-panel" data-fold="never">
   <h3>Pick your theme</h3>
   <p class="prose">How EveSynapse looks, picked now and changeable later in Settings. Your theme is saved to your account and follows you across devices. First the type, then the look it applies to.</p>
-  <form method="get" action="{{if .Axon}}/auth/link{{else}}/auth/eve{{end}}" data-su-theme>
+  <form method="get" action="{{if .Axon}}/auth/link{{else}}/auth/eve{{end}}">
     <input type="hidden" name="submitted" value="1">
     {{if .Axon}}<input type="hidden" name="step" value="axon">{{end}}
     {{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">

@@ -51,7 +51,7 @@
   {{end}}
 
   <h2>Reports <span class="badge kill" data-live-pill hidden>Live</span></h2>
-  <ol class="ch-feed" data-ch-feed="/intel/channels/{{.ID}}/feed.json" data-ch-after="{{.LastID}}" data-ch-id="{{.ID}}">
+  <ol class="ch-feed" data-ch-feed="/intel/channels/{{.ID}}/feed.json" data-ch-after="{{.LastID}}">
     {{range .Reports}}{{template "ch-report" .}}{{else}}<li class="ch-empty ch-hint" data-ch-empty>No reports yet.</li>{{end}}
   </ol>
   {{if .Older}}<nav class="l-pager" aria-label="More reports"><a class="btn btn-quiet sm l-pager-btn" href="{{.Older}}">Older reports</a></nav>{{end}}

@@ -34,7 +34,6 @@ type Economics struct {
 	ISKPerSlotDay float64
 	InputM3       float64
 	OutputM3      float64
-	Compression   float64 // input m3 over output m3
 	ExcessValue   float64 // excess intermediates at input prices
 	Missing       []int64 // inputs or output without a price
 }
@@ -74,9 +73,6 @@ func evaluate(p *Plan, pr Pricing) Economics {
 	e.Revenue = float64(e.OutputUnits) * out
 	e.SalesFees = e.Revenue - tradefees.SellProceeds(e.Revenue, pr.OutputBroker, pr.SalesTax)
 	e.OutputM3 = float64(e.OutputUnits) * pr.Volume[p.Root]
-	if e.OutputM3 > 0 {
-		e.Compression = e.InputM3 / e.OutputM3
-	}
 	e.Hauling = pr.ISKPerM3 * (e.InputM3 + e.OutputM3)
 	e.SlotSeconds = p.SlotSeconds
 	return e

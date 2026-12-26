@@ -11,7 +11,6 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"math"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -109,14 +108,11 @@ func TestSummarizeSide(t *testing.T) {
 		t.Fatalf("empty side = %+v, want zero", got)
 	}
 	sell := summarizeSide([]float64{8, 4, 6, 2}, false, 0)
-	if sell.Best != 2 || sell.Far != 8 || sell.P5 != 2 || sell.Avg != 5 || sell.Orders != 4 {
+	if sell.Best != 2 || sell.Far != 8 || sell.Avg != 5 || sell.Orders != 4 {
 		t.Errorf("sell side = %+v", sell)
 	}
-	if want := math.Sqrt(5); math.Abs(sell.StdDev-want) > 1e-9 {
-		t.Errorf("sell stddev = %v, want %v", sell.StdDev, want)
-	}
 	buy := summarizeSide([]float64{2, 8, 4, 6}, true, 0)
-	if buy.Best != 8 || buy.Far != 2 || buy.P5 != 8 || buy.Median != 5 {
+	if buy.Best != 8 || buy.Far != 2 || buy.Median != 5 {
 		t.Errorf("buy side = %+v", buy)
 	}
 }

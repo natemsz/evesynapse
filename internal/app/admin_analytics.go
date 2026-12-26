@@ -283,11 +283,10 @@ func (b *analyticsBuild) traffic() trafficData {
 // --- Cycles ------------------------------------------------------------------
 
 type cycleSummaryData struct {
-	count   int64
-	avgMs   float64
-	p95Ms   float64
-	hasP95  bool
-	fetches int64
+	count  int64
+	avgMs  float64
+	p95Ms  float64
+	hasP95 bool
 }
 
 func (b *analyticsBuild) cycleSummary() cycleSummaryData {
@@ -300,7 +299,7 @@ func (b *analyticsBuild) cycleSummary() cycleSummaryData {
 			}
 			return cycleSummaryData{}
 		}
-		return cycleSummaryData{count: row.Cycles, avgMs: floatOf(row.AvgMs), fetches: row.Fetches}
+		return cycleSummaryData{count: row.Cycles, avgMs: floatOf(row.AvgMs)}
 	}
 	row, err := b.app.queries.StatsCycleSummary(b.ctx, db.StatsCycleSummaryParams{FromTs: b.from, ToTs: b.to})
 	if err != nil {
@@ -309,7 +308,7 @@ func (b *analyticsBuild) cycleSummary() cycleSummaryData {
 		}
 		return cycleSummaryData{}
 	}
-	out := cycleSummaryData{count: row.Cycles, avgMs: row.AvgMs, fetches: row.Fetches}
+	out := cycleSummaryData{count: row.Cycles, avgMs: row.AvgMs}
 	if f := floatOf(row.P95Ms); f > 0 {
 		out.p95Ms, out.hasP95 = f, f > 0
 	}
@@ -594,7 +593,6 @@ func uptimeText(since time.Time) string {
 type esiWindowData struct {
 	bars       []analyticsBar
 	totalCalls int64
-	totalErrs  int64
 	families   int
 }
 
@@ -627,7 +625,6 @@ func (b *analyticsBuild) esiWindow() esiWindowData {
 	var max int64
 	for _, r := range rows {
 		out.totalCalls += r.Calls
-		out.totalErrs += r.Errors
 		if r.Calls > max {
 			max = r.Calls
 		}

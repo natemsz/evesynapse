@@ -27,11 +27,10 @@ package markethistory
 // The item page's market read, Trends and Trade Ideas all read it, so
 // the three never disagree.
 type ValueTrend struct {
-	Label    string
-	Trend    float64 // VWAP (7d) against VWAP (30d), percent
-	Gap      float64 // the estimated value against VWAP (7d), percent
-	Band     float64 // the gap counted as in line, percent
-	HasTrend bool
+	Label string
+	Trend float64 // VWAP (7d) against VWAP (30d), percent
+	Gap   float64 // the estimated value against VWAP (7d), percent
+	Band  float64 // the gap counted as in line, percent
 }
 
 // The band's floor and its stand-in without a volatility figure, and

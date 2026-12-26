@@ -77,7 +77,6 @@ type Material struct {
 
 // Formula is one reaction formula.
 type Formula struct {
-	FormulaTypeID   int64
 	ProductTypeID   int64
 	ProductQuantity int64 // units per run, >= 1
 	TimeSeconds     int64 // base seconds per run

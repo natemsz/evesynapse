@@ -9,8 +9,8 @@ import (
 // The Ferrogel chain from the SDE: one composite over four simple
 // reactions over moon materials and fuel blocks.
 func ferrogelBook() Book {
-	f := func(formula, product, qty int64, cat Category, mats ...Material) *Formula {
-		return &Formula{FormulaTypeID: formula, ProductTypeID: product, ProductQuantity: qty, TimeSeconds: 10800, MaxRuns: 1000, Category: cat, Materials: mats}
+	f := func(product, qty int64, cat Category, mats ...Material) *Formula {
+		return &Formula{ProductTypeID: product, ProductQuantity: qty, TimeSeconds: 10800, MaxRuns: 1000, Category: cat, Materials: mats}
 	}
 	const (
 		ferrogel, ferrofluid, hexite, hyperflurite, prometium = 16683, 16669, 16665, 16666, 17960
@@ -18,11 +18,11 @@ func ferrogelBook() Book {
 		vanadium, cadmium, hydrogenFB, nitrogenFB, oxygenFB   = 16642, 16643, 4246, 4051, 4312
 	)
 	return Book{
-		ferrogel:     f(46213, ferrogel, 400, Composite, Material{ferrofluid, 100}, Material{hydrogenFB, 5}, Material{prometium, 100}, Material{hexite, 100}, Material{hyperflurite, 100}),
-		ferrofluid:   f(46172, ferrofluid, 200, Simple, Material{dysprosium, 100}, Material{hafnium, 100}, Material{hydrogenFB, 5}),
-		hexite:       f(46174, hexite, 200, Simple, Material{nitrogenFB, 5}, Material{chromium, 100}, Material{platinum, 100}),
-		hyperflurite: f(46175, hyperflurite, 200, Simple, Material{promethium, 100}, Material{vanadium, 100}, Material{nitrogenFB, 5}),
-		prometium:    f(46184, prometium, 200, Simple, Material{promethium, 100}, Material{oxygenFB, 5}, Material{cadmium, 100}),
+		ferrogel:     f(ferrogel, 400, Composite, Material{ferrofluid, 100}, Material{hydrogenFB, 5}, Material{prometium, 100}, Material{hexite, 100}, Material{hyperflurite, 100}),
+		ferrofluid:   f(ferrofluid, 200, Simple, Material{dysprosium, 100}, Material{hafnium, 100}, Material{hydrogenFB, 5}),
+		hexite:       f(hexite, 200, Simple, Material{nitrogenFB, 5}, Material{chromium, 100}, Material{platinum, 100}),
+		hyperflurite: f(hyperflurite, 200, Simple, Material{promethium, 100}, Material{vanadium, 100}, Material{nitrogenFB, 5}),
+		prometium:    f(prometium, 200, Simple, Material{promethium, 100}, Material{oxygenFB, 5}, Material{cadmium, 100}),
 	}
 }
 

@@ -42,7 +42,6 @@ type changelogView struct {
 	Heading       string
 	Subheading    string
 	IsLatestMinor bool
-	IsSingleRev   bool
 	Body          template.HTML
 	IndexJSON     template.JS
 
@@ -510,7 +509,6 @@ func (idx *changelogIndex) view(releaseQ, majorQ, minorQ, revQ string) *changelo
 	v.IsLatestMinor = selectedRev == nil && rel == newestRel && maj == newestMaj && min == newestMin
 
 	if selectedRev != nil {
-		v.IsSingleRev = true
 		v.Heading = selectedRev.Tag
 		v.Subheading = selectedRev.Subheading
 		v.Body = selectedRev.Body

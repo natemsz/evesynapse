@@ -250,9 +250,9 @@ Pyerite 250000</pre>
       <tr{{if $r.HasModes}} data-ap-row data-u-sell="{{.Sell.Unit}}" data-v-sell="{{.Sell.Value}}" data-t-sell="{{.Sell.Tier}}" data-u-buy="{{.Buy.Unit}}" data-v-buy="{{.Buy.Value}}" data-t-buy="{{.Buy.Tier}}" data-u-split="{{.Split.Unit}}" data-v-split="{{.Split.Value}}" data-t-split="{{.Split.Tier}}" data-u-mark="{{.Mark.Unit}}" data-v-mark="{{.Mark.Value}}" data-t-mark="{{.Mark.Tier}}"{{end}}>
         <td><a href="{{if .ItemHref}}{{.ItemHref}}{{else}}/market/?type={{.TypeID}}{{end}}">{{.Name}}</a>{{if and .Note (not .Priced)}}<br><small>{{.Note}}</small>{{end}}{{if .SharePct}}<div class="ap-bar {{geo "w" .SharePct}}"></div>{{end}}</td>
         <td class="ap-r" data-th="Qty">{{.Qty}}</td>
-        {{if .Priced}}<td class="ap-r" data-th="Unit price"><span class="ap-num" data-ap-unit>{{.UnitFig}}</span></td><td class="ap-r" data-th="Line total"><span class="ap-num strong" data-ap-value>{{.LineValue}}</span></td>{{else}}<td class="ap-r" data-th="Unit price"><span class="ap-num" data-ap-unit>—</span></td><td class="ap-r" data-th="Line total"><span class="ap-num strong" data-ap-value>—</span></td>{{end}}
+        {{if .Priced}}<td class="ap-r" data-th="Unit price"><span class="ap-num">{{.UnitFig}}</span></td><td class="ap-r" data-th="Line total"><span class="ap-num strong">{{.LineValue}}</span></td>{{else}}<td class="ap-r" data-th="Unit price"><span class="ap-num">—</span></td><td class="ap-r" data-th="Line total"><span class="ap-num strong">—</span></td>{{end}}
         <td class="ap-r" data-th="Volume">{{if .LineVol}}{{.LineVol}} m³{{if .UnitVol}}<br><small>{{.UnitVol}} m³ each</small>{{end}}{{else}}—{{end}}</td>
-        <td data-th="Basis &amp; freshness"><span data-ap-tier>{{.TierLabel}}</span>{{if .Fixed}}<br><small>Same in every basis</small>{{end}}{{if .AskNote}}<br><small class="ap-asks">{{.AskNote}}</small>{{end}}</td>
+        <td data-th="Basis &amp; freshness"><span>{{.TierLabel}}</span>{{if .Fixed}}<br><small>Same in every basis</small>{{end}}{{if .AskNote}}<br><small class="ap-asks">{{.AskNote}}</small>{{end}}</td>
         <td data-th="As of">{{.AsOf}}</td>
       </tr>
       {{if .Rolls.Rows}}<tr class="ap-rolls"><td colspan="7">{{template "ui-rolls" .Rolls}}</td></tr>{{end}}

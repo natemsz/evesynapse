@@ -125,7 +125,6 @@ func (app *Application) attachTradeItems(ctx context.Context, view *profitView, 
 	}
 	if sum.Units > 0 {
 		view.ItemsCoverage = fmt.Sprintf("%.0f%%", math.Floor(float64(sum.CovUnits)/float64(sum.Units)*100))
-		view.ItemsUnits = sum.Units
 		view.CoveragePct = view.ItemsCoverage
 		if u := sum.Units - sum.CovUnits; u > 0 {
 			if u == 1 {

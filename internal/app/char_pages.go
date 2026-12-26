@@ -254,7 +254,6 @@ type characterView struct {
 	TrainingFinish  string // raw finish, drives the live countdown
 	TrainingLeft    string
 	TrainingSkillID int64 // skill currently training, 0 when idle
-	TrainingLevel   int   // level currently training
 	Queue           []skillQueueRow
 	CompletesAt     string // finish time of the last queue entry
 	QueueEndRaw     string // RFC3339 finish of the last live queue entry
@@ -652,7 +651,6 @@ func (app *Application) fillCharacterQueue(ctx context.Context, ch db.Character,
 			if row.Num == 1 {
 				row.State = "training"
 				view.TrainingSkillID = row.SkillID
-				view.TrainingLevel = row.LevelNum
 			} else {
 				row.State = "queued"
 			}

@@ -185,7 +185,6 @@ func (app *Application) tradeRatesNoStation(v *tradeViewer) (broker, salesTax fl
 // character per station), or "char" (one explicitly chosen character).
 type tradeFeeSelection struct {
 	mode       string // "active", "best", "char"
-	activeID   int64
 	activeName string
 	charID     int64
 	charName   string
@@ -204,7 +203,7 @@ func (s tradeFeeSelection) param() string {
 }
 
 func parseTradeFeeSelection(raw string, activeID int64, characters []db.Character) tradeFeeSelection {
-	sel := tradeFeeSelection{mode: "active", activeID: activeID}
+	sel := tradeFeeSelection{mode: "active"}
 	for _, ch := range characters {
 		if ch.CharacterID == activeID {
 			sel.activeName = ch.Name

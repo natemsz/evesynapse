@@ -180,7 +180,7 @@
     </div>
 
     <div class="l-switcher mkt-book-split">
-      <div class="mkt-book-pane" data-book-side="sell">
+      <div class="mkt-book-pane">
         <div class="mkt-pane-head">
           <h3>Sell orders in {{$item.RegionName}}</h3>
           <span class="mkt-pane-stats" data-kpi="sell-pane">{{template "mkt-pane-sell" $item}}</span>
@@ -206,7 +206,7 @@
         </div>
       </div>
 
-      <div class="mkt-book-pane" data-book-side="buy">
+      <div class="mkt-book-pane">
         <div class="mkt-pane-head">
           <h3>Buy orders in {{$item.RegionName}}</h3>
           <span class="mkt-pane-stats" data-kpi="buy-pane">{{template "mkt-pane-buy" $item}}</span>
@@ -321,7 +321,7 @@
           <thead><tr><th>Region</th><th class="num">Estimated value</th><th class="num" title="Lowest sell order at the region's hub">Best Sell</th><th class="num" title="Highest buy order that reaches the region's hub">Best Buy</th><th class="num" title="Estimated value now against its daily close 7 days before">Value, 7d</th><th>Updated</th></tr></thead>
           <tbody>
             {{range $item.RegionStats}}
-            <tr{{if .Active}} data-mkt-region="{{.RegionID}}" data-kpi="region"{{end}}>{{template "mkt-region-cells" .}}</tr>
+            <tr{{if .Active}} data-kpi="region"{{end}}>{{template "mkt-region-cells" .}}</tr>
             {{end}}
           </tbody>
         </table>

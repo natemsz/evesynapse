@@ -41,7 +41,6 @@ type Log struct {
 	CharacterID int64  // from the session file's name, if it has one
 	Session     string // the session file's name, if it has one
 	Lines       int    // game log lines read
-	Combat      int    // of them, combat lines
 	Quiet       int    // fights with no player on the other side, not kept
 	Text        int64  // bytes of text read, unpacked
 	Fights      []Fight
@@ -115,7 +114,6 @@ func Read(r io.Reader, session string) (l Log, err error) {
 		if !combat {
 			continue
 		}
-		l.Combat++
 		if !ok {
 			if strings.Contains(line, "(combat)") {
 				seg.Unparsed()

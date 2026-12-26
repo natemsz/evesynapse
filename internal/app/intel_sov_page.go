@@ -159,7 +159,6 @@ type sovOrg struct {
 }
 
 type sovContestRow struct {
-	CampaignID int64
 	// Fight is the contest's sov fight: its kills so far
 	// (sov_fights.go). The live script bumps the count.
 	Fight    sovFightFig
@@ -444,7 +443,6 @@ func (app *Application) loadSovPage(ctx context.Context, regionID, allianceID in
 		if c.EventType != "ihub_defense" {
 			row.Event = sovEventLabel(c.EventType)
 		}
-		row.CampaignID = c.CampaignID
 		fs := fightStats[c.CampaignID]
 		row.Fight = sovFightFigOf(c.CampaignID, fs.Kills, fs.Isk, fs.DefenderLost, fs.DefenderLostIsk, fs.DefenderKilled, fs.DefenderKilledIsk)
 		switch {

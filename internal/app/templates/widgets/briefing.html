@@ -61,8 +61,8 @@
   </div>{{end}}
 </li>{{end}}
 
-{{/* The severity chips with their counts, as live drew them: All
-     and each severity present filter the decks (home.js). */}}
+{{/* The severity chips with their counts: All and each severity
+     present filter the decks (home.js). */}}
 {{define "w-briefing-tabs"}}<div class="brief-tabs"><div class="l-seg" role="group" aria-label="Show briefing items by severity">
   <button type="button" class="on" data-brief="all" aria-pressed="true">All ({{.Counts.All}})</button>
   {{if .Counts.Critical}}<button type="button" class="sev-critical" data-brief="critical" aria-pressed="false">Critical ({{.Counts.Critical}})</button>{{end}}

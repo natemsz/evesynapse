@@ -165,7 +165,7 @@
 </div>
 {{end}}
 
-{{define "sov-contest"}}<tr class="sov-row{{if eq .Leading "attackers"}} sov-edge{{end}}" data-search="{{.Search}}" data-campaign="{{.CampaignID}}">
+{{define "sov-contest"}}<tr class="sov-row{{if eq .Leading "attackers"}} sov-edge{{end}}" data-search="{{.Search}}">
   <th scope="row">{{template "sov-system" .System}}{{if .Event}} <span class="badge">{{.Event}}</span>{{end}}</th>
   <td>{{template "sov-org" .Defender}}</td>
   <td data-sort="{{.ADM}}">{{template "sov-adm" .}}</td>
@@ -219,7 +219,7 @@
   <span class="sov-fk-v"><b data-kill-value>{{if .Kill.Value}}{{.Kill.Value}}{{else}}pricing…{{end}}</b><time class="sov-dim" datetime="{{rfc3339 .Kill.Time}}">{{.Kill.Ago}}</time></span>
 </li>{{end}}
 
-{{define "sov-ended"}}<tr class="sov-row" data-search="{{.Search}}" data-campaign="{{.Fight.ID}}">
+{{define "sov-ended"}}<tr class="sov-row" data-search="{{.Search}}">
   <th scope="row">{{template "sov-system" .System}}{{if ne .Event "Sovereignty hub"}} <span class="badge">{{.Event}}</span>{{end}}</th>
   <td>{{template "sov-org" .Defender}}</td>
   <td>{{template "sov-org" .Holder}}{{if .Held}} <span class="sov-dim">held</span>{{end}}</td>

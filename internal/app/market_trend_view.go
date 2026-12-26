@@ -319,7 +319,7 @@ func marketRead(value, vwap7, vwap30, bestSell float64, trend, swing sql.NullFlo
 	if !trend.Valid && vwap7 > 0 && vwap30 > 0 {
 		tr = (vwap7 - vwap30) / vwap30 * 100
 	}
-	vt := markethistory.ValueTrend{Label: signal, Trend: tr, Gap: vsValue.Float64, Band: valueBand.Float64, HasTrend: signal != ""}
+	vt := markethistory.ValueTrend{Label: signal, Trend: tr, Gap: vsValue.Float64, Band: valueBand.Float64}
 	anchor := "the book price is in line with VWAP (7d)"
 	switch {
 	case vt.Gap > vt.Band:

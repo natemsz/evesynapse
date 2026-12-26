@@ -25,7 +25,6 @@ type screenerView struct {
 	Unpriced  int
 	Thin      int
 	Hidden    int
-	Formulas  int
 	SortLabel string
 	// UsesName and UsesClear: the list is narrowed to the formulas
 	// that consume one type (a market page's link).
@@ -94,7 +93,7 @@ func handleScreener(deps module.Deps) http.HandlerFunc {
 
 func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 	p.savePrefs(ctx, "", "", "", false, false, false)
-	v := &screenerView{Formulas: len(p.g.formulas)}
+	v := &screenerView{}
 	cat := reactionplan.Category(p.q.Get("cat"))
 	if cat.Label() == "" {
 		cat = ""

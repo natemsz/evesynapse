@@ -411,7 +411,6 @@ func (app *Application) topReactionFormulas(ctx context.Context, userID int64, c
 	var ranked []reactionHomeFormula
 	for _, r := range frows {
 		f := &reactionplan.Formula{
-			FormulaTypeID:   r.BlueprintTypeID,
 			ProductTypeID:   r.ProductTypeID,
 			ProductQuantity: r.ProductQuantity,
 			TimeSeconds:     r.ManufacturingTimeSeconds,

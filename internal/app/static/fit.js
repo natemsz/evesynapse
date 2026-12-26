@@ -693,7 +693,6 @@ if (typeof module !== "undefined" && module.exports) {
   // (is-dirty class + " •" marker); the Save button's success
   // handler clears the flag again via clearDirty().
   var dirty = false;
-  var savedAtEl = document.getElementById("fit-saved-at");
   var descInput = document.getElementById("fit-desc");
   var tagsInput = document.getElementById("fit-tags");
   function markDirty() {
@@ -2648,42 +2647,6 @@ if (typeof module !== "undefined" && module.exports) {
   if (fittableChk) fittableChk.addEventListener("change", filtersChanged);
   if (usableChk) usableChk.addEventListener("change", filtersChanged);
   if (metaSel) metaSel.addEventListener("change", filtersChanged);
-
-  // --- your-fits search --------------------------------------------
-  // Finds one of the user's saved fits and loads it into the
-  // editor. With "Include community fits" checked, other users'
-  // public fits appear too (labeled with the author's character
-  // name); loading one forks it as the user's own draft.
-
-  // --- your-fits list search + sort (anchor section) ---------------
-  (function () {
-    var q = document.getElementById("fit-local-q");
-    var sortSel = document.getElementById("fit-local-sort");
-    var list = document.getElementById("fit-local-list");
-    if (!q || !sortSel || !list) return;
-    function apply() {
-      var term = q.value.trim().toLowerCase();
-      var secs = Array.prototype.slice.call(list.querySelectorAll("section[data-fit-name]"));
-      secs.forEach(function (s) {
-        var name = (s.getAttribute("data-fit-name") || "").toLowerCase();
-        var ship = (s.getAttribute("data-fit-ship") || "").toLowerCase();
-        var hit = !term || name.indexOf(term) >= 0 || ship.indexOf(term) >= 0;
-        s.style.display = hit ? "" : "none";
-      });
-      var mode = sortSel.value;
-      var desc = mode.slice(-4) === "desc";
-      var key = mode.split("-")[0];
-      secs.sort(function (a, b) {
-        var x = a.getAttribute("data-fit-" + key) || "";
-        var y = b.getAttribute("data-fit-" + key) || "";
-        var c = x.toLowerCase().localeCompare(y.toLowerCase());
-        return desc ? -c : c;
-      });
-      secs.forEach(function (s) { list.appendChild(s); });
-    }
-    q.addEventListener("input", apply);
-    sortSel.addEventListener("change", apply);
-  })();
 
   // --- Browse pane ---------------------------------------------------
   // The left column's second tab (a fourth view on phones): the

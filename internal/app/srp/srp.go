@@ -229,7 +229,6 @@ type srpView struct {
 	Corp         *srpCorpView // nil when the account belongs to no owner
 	Losses       []srpLossChoice
 	Outside      int // recent losses that were not during one of its fleets
-	Claimed      int // recent losses already asked for
 	Refused      int // losses during a fleet that its policy does not cover
 	Mine         []srpRow
 }
@@ -485,7 +484,6 @@ func (app *mod) srpOffer(ctx context.Context, view *srpView, characters []db.Cha
 	visible := app.deps.FleetsVisible(ctx, ops)
 	for _, loss := range losses {
 		if claimed[loss.km.KillmailID] {
-			view.Claimed++
 			continue
 		}
 		during, offered := false, false

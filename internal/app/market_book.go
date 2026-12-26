@@ -364,9 +364,9 @@ func bookAnchor(regionID int64, own, fallback anchorFigures) (float64, anchorSou
 // under it, 5 in 100 buys at or over it).
 type sideStats struct {
 	bookStats
-	Avg, Best, Far, P5, StdDev float64
-	Orders                     int64
-	Trim                       sideTrim // the typical (Median) and its far flags
+	Avg, Best, Far float64
+	Orders         int64
+	Trim           sideTrim // the typical (Median) and its far flags
 }
 
 // summarizeSide computes the full statistics set over one side's
@@ -394,18 +394,10 @@ func summarizeSide(prices []float64, buy bool, anchor float64) sideStats {
 		sum += p
 	}
 	out.Avg = sum / float64(n)
-	var sq float64
-	for _, p := range prices {
-		d := p - out.Avg
-		sq += d * d
-	}
-	out.StdDev = math.Sqrt(sq / float64(n))
 	if buy {
 		out.Best, out.Far = prices[n-1], prices[0]
-		out.P5 = pricePercentileNR(prices, 95)
 	} else {
 		out.Best, out.Far = prices[0], prices[n-1]
-		out.P5 = pricePercentileNR(prices, 5)
 	}
 	return out
 }

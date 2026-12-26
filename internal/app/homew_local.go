@@ -48,7 +48,6 @@ type nearPilot struct {
 	ID     int64
 	Name   string
 	Online bool
-	Docked bool
 }
 
 // nearSystem is one system the account's pilots are in.
@@ -165,7 +164,7 @@ func buildNearWidget(ctx context.Context, app *Application, in *widgetInput) any
 			bySystem[id] = s
 			order = append(order, id)
 		}
-		p := nearPilot{ID: b.ch.CharacterID, Name: b.ch.Name, Docked: b.location.StationID > 0 || b.location.StructureID > 0}
+		p := nearPilot{ID: b.ch.CharacterID, Name: b.ch.Name}
 		if b.online != nil && b.online.Online {
 			p.Online = true
 			s.Online++

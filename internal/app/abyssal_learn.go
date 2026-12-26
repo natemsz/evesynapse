@@ -101,7 +101,6 @@ type abyssalFeatureSpec struct {
 	Monotone       []int
 	Pooled         bool // true for Tier-2 dimensionless family fallback
 	HasLogM        bool // true when log(M_type) is appended (Tier-2 fallback only, never famPrior)
-	HasLadderZL    bool
 	HasRecZ        bool
 	HasFamilyPrior bool
 }
@@ -185,7 +184,6 @@ func buildAbyssalFeatureSpec(family string, weights []db.AbyssalFamilyWeight, hi
 		Monotone:       mono,
 		Pooled:         pooled,
 		HasLogM:        pooled,
-		HasLadderZL:    true,
 		HasRecZ:        true,
 		HasFamilyPrior: hasFamilyPrior && !pooled,
 	}

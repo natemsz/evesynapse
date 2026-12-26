@@ -161,7 +161,6 @@ type simplex struct {
 	z        float64   // objective in use at the current point
 	tolD     float64
 	dualOK   bool // reduced costs have the right signs for the dual method
-	pivots   int
 	sinceRef int
 	nz       []int
 	rbuf     []float64
@@ -365,7 +364,7 @@ func (s *simplex) setBounds(lo, hi []float64, cut float64) {
 		s.lo[j] = lo[j]
 		s.hi[j] = math.Min(hi[j], s.hi0[j])
 	}
-	if dbgNoCutRow || math.IsInf(cut, 1) {
+	if math.IsInf(cut, 1) {
 		s.b[s.m-1] = lpNoCut
 	} else {
 		s.b[s.m-1] = cut / s.cscale
@@ -436,7 +435,6 @@ func (s *simplex) pivot(r, e int) {
 	s.where[s.basis[r]] = -1
 	s.where[e] = r
 	s.basis[r] = e
-	s.pivots++
 	s.sinceRef++
 }
 
@@ -546,7 +544,7 @@ func (s *simplex) dual(cut float64) lpStatus {
 		s.up[bl] = !below
 		s.pivot(r, e)
 		s.beta[r] = xe
-		if !dbgNoEarly && !perturbed && s.dualOK && s.z >= cut {
+		if !perturbed && s.dualOK && s.z >= cut {
 			return lpCutoff
 		}
 	}
@@ -764,8 +762,6 @@ type bbSearch struct {
 	lo, hi   []float64 // scratch
 	up       []int     // columns the rounding search rounds up
 	rs       *simplex  // the rounding search's own tableau
-	stalled  int
-	rejected int
 }
 
 func solveMILP(m *lpModel, opt milpOptions) milpResult {
@@ -940,9 +936,6 @@ func (b *bbSearch) relax(nd *bbNode) (lpStatus, float64) {
 	}
 	b.s.setBounds(b.lo, b.hi, b.cut)
 	st := b.s.solve(b.cut)
-	if dbgCheck != nil {
-		dbgCheck(b.lo, b.hi, st, b.s.z, b.cut)
-	}
 	if st == lpOptimal && b.s.z >= b.cut {
 		return lpCutoff, b.s.z
 	}
@@ -996,12 +989,8 @@ func (b *bbSearch) run() bool {
 		}
 		b.nodes++
 		st, obj := b.relax(cur)
-		if dbgTrace {
-			println("node", b.nodes, "depth", cur.depth, "st", st, "obj", obj, "cut", b.cut)
-		}
 		if st == lpStalled {
 			b.exact = false
-			b.stalled++
 		}
 		if st != lpOptimal {
 			cur = nil
@@ -1016,7 +1005,6 @@ func (b *bbSearch) run() bool {
 					return true
 				}
 			} else if obj < b.cut {
-				b.rejected++
 				b.exact = false // whole but rejected on a closer look
 			}
 			cur = nil
@@ -1052,7 +1040,7 @@ func (b *bbSearch) run() bool {
 // reducedCostTighten narrows whole columns that cannot move far from
 // their bound without the objective passing the cutoff.
 func (b *bbSearch) reducedCostTighten(lo, hi []float64, obj float64) {
-	if dbgNoRC || math.IsInf(b.cut, 1) {
+	if math.IsInf(b.cut, 1) {
 		return
 	}
 	room := b.cut - obj
@@ -1184,7 +1172,3 @@ func (b *bbSearch) tighten() bool {
 	}
 	return true
 }
-
-var dbgNoRC, dbgNoEarly, dbgNoCutRow, dbgTrace bool
-
-var dbgCheck func(lo, hi []float64, st lpStatus, obj, cut float64)

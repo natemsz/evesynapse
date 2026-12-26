@@ -320,7 +320,7 @@ type incursionsView struct {
 	Rows    []incursionRow
 	// The tiles: how many incursions show the final-encounter boss,
 	// and how many sit in each phase.
-	Bosses, Established, Mobilizing, Withdrawing int
+	Bosses, Mobilizing, Withdrawing int
 }
 
 // handleIncursions renders the Incursions page from the stored
@@ -366,8 +366,6 @@ func handleIncursions(deps module.Deps) http.HandlerFunc {
 				view.Bosses++
 			}
 			switch row.StateKey {
-			case "established":
-				view.Established++
 			case "mobilizing":
 				view.Mobilizing++
 			case "withdrawing":

@@ -219,7 +219,7 @@ func (app *Application) handleProfitPrefs(w http.ResponseWriter, r *http.Request
 func (app *Application) handleProfitBasis(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := app.userID(ctx)
-	back := app.flashBack(w, r, "/profit/")
+	back := app.flashBack(w, r, "/profit/#items")
 	if userID == 0 || r.ParseForm() != nil {
 		back("That form didn't come through. Try again.")
 		return

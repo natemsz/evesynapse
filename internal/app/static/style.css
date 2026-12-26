@@ -1690,7 +1690,7 @@ label > small:first-child, .lp-field > span, .mb-minvol > span, .fchips-label, .
 /* Card title: an h3, a label that titles its panel's one field
    (the scan paste box), the calendar's month, a card head, and a
    chart's title. */
-.sc-label, .cal-title, .ov-chead, .pf-chart figcaption > strong, .pf-card h4 {
+.sc-label, .cal-title, .ov-chead, .pf-chart figcaption > strong {
   font-family: var(--font-display);
   font-size: var(--fs-md);
   font-weight: var(--fw-display);

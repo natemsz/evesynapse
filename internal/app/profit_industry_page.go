@@ -18,6 +18,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -27,7 +28,7 @@ type profitBlueprintRow struct {
 	Name, Href                  string
 	TypeID                      int64
 	Runs, Built, Sold, Lost     string
-	SoldW                       float64 // sold share of built, as a bar width in a 120-wide plot
+	SoldPct                     float64 // sold share of built
 	Stock, StockISK, StockHref  string  // built minus sold and lost, its at-the-time value, its Open positions anchor
 	Realized                    string
 	SlotDay, SlotDayDir         string
@@ -91,7 +92,7 @@ func (app *Application) attachIndustry(ctx context.Context, view *profitView, us
 			row.ReplanHref = fmt.Sprintf("/industry/reactions/plan/?target=%d&mode=runs&runs=%d", s.ProductTypeID, max(1, s.Runs))
 		}
 		if s.Units > 0 {
-			row.SoldW = float64(s.UnitsSold) / float64(s.Units) * 120
+			row.SoldPct = float64(s.UnitsSold) / float64(s.Units) * 100
 		}
 		if s.UnitsLost > 0 {
 			row.Lost = esi.FormatInt(s.UnitsLost)
@@ -105,32 +106,31 @@ func (app *Application) attachIndustry(ctx context.Context, view *profitView, us
 			}
 		}
 		if unsold := s.Units - s.UnitsSold - s.UnitsLost; unsold > 0 {
-			row.RealizedNotes = append(row.RealizedNotes, esi.FormatInt(unsold)+" units not sold yet")
 			row.Stock = esi.FormatInt(unsold)
 			if s.BPriced && s.BOutput > 0 {
-				row.StockISK = esi.FormatISK(float64(unsold) * s.BOutput / float64(s.Units))
+				row.StockISK = humanize.ISKCompact(float64(unsold) * s.BOutput / float64(s.Units))
 			}
 		}
 		if s.UnitsMixed > 0 {
-			row.RealizedNotes = append(row.RealizedNotes, esi.FormatInt(s.UnitsMixed)+" units sold beside bought stock of the item")
+			row.RealizedNotes = append(row.RealizedNotes, esi.FormatInt(s.UnitsMixed)+" sold beside bought stock")
 		}
 		if s.UnitsAtMarket > 0 {
-			row.RealizedNotes = append(row.RealizedNotes, esi.FormatInt(s.UnitsAtMarket)+" units used materials you didn't buy here, priced at the install day")
+			row.RealizedNotes = append(row.RealizedNotes, esi.FormatInt(s.UnitsAtMarket)+" made from materials you didn't buy here")
 		}
 		switch s.Invention {
 		case "found":
-			row.RealizedNotes = append(row.RealizedNotes, fmt.Sprintf("includes %s ISK of invention, %s per run", esi.FormatISK(s.InventionCost), esi.FormatISK(s.InventionPerRun)))
+			row.RealizedNotes = append(row.RealizedNotes, fmt.Sprintf("Includes %s ISK of invention, %s per run", esi.FormatISK(s.InventionCost), esi.FormatISK(s.InventionPerRun)))
 		case "missing":
-			row.RealizedNotes = append(row.RealizedNotes, "no invention of this blueprint in your history (copies bought, or invented earlier), so invention isn't counted")
+			row.RealizedNotes = append(row.RealizedNotes, "Invention not counted, none in your history")
 		}
 		b := s.BOutput - s.BInputs - s.BJob
 		if s.BPriced {
 			row.AtTime, row.AtTimeDir = signedISK(b), dirOf(b)
 			if s.BAtLanding {
-				row.AtTimeNote = "some inputs had no price on their install day, so the price when the job was recorded is used"
+				row.AtTimeNote = "some inputs priced at a later day"
 			}
 		} else {
-			row.AtTimeNo = "not every input or the output had a price"
+			row.AtTimeNo = "a price is missing"
 		}
 		switch {
 		case !s.CAsOf.Valid:
@@ -223,7 +223,7 @@ func (app *Application) handleProfitBlueprint(w http.ResponseWriter, r *http.Req
 		return
 	}
 	pool := app.profitPoolMembers(ctx, userID, kind, id)
-	view := &profitBlueprintView{Pool: kind + "-" + strconv.FormatInt(id, 10), Back: "/profit/", BP: bp}
+	view := &profitBlueprintView{Pool: kind + "-" + strconv.FormatInt(id, 10), Back: "/profit/#industry", BP: bp}
 	jobs, err := app.queries.ListPoolJobsForBlueprint(ctx, db.ListPoolJobsForBlueprintParams{
 		PoolKind: pool.kind, PoolID: pool.id, OwnerKind: pool.ownerKind, OwnerIds: pool.members, BlueprintTypeID: bp,
 	})
@@ -375,7 +375,7 @@ func (app *Application) handleProfitJobEvent(w http.ResponseWriter, r *http.Requ
 func (app *Application) handleProfitFacility(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := app.userID(ctx)
-	back := app.flashBack(w, r, "/profit/")
+	back := app.flashBack(w, r, "/profit/#facilities")
 	if userID == 0 || r.ParseForm() != nil {
 		back("That form didn't come through. Try again.")
 		return

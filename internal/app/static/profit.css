@@ -1,9 +1,11 @@
 /* EveSynapse: Profit Analysis and its per-blueprint page. The page
-   sits on the layout framework (layout.css): the head with the
-   owner picker and the counting rules, stat tiles, and the
-   sections. The charts and tables keep their styles in market.css,
-   where their width rules read the page's own width (@container
-   page). This sheet holds the page-level spacing only. */
+   sits on the layout framework (layout.css): the head with every
+   picker, stat tiles, and a tab for each kind of question. The charts
+   and tables keep their styles in market.css, where their width rules
+   read the page's own width (@container page). This sheet holds the
+   page-level spacing only. */
 
-.pf-chiprows { align-items: flex-start; }
 .pf-tiles .kpi-spark { margin-top: auto; }
+/* A chart that has the panel to itself takes the panel's spacing. */
+.pf-lead > .pf-chart { margin: 0; }
+.pf-defs { position: absolute; width: 0; height: 0; }

@@ -164,62 +164,38 @@ func buildRhythmSpark(nets []float64, upClass string, maxAbs float64) *rhythmSpa
 	return s
 }
 
-// bulletBar is one turnover bullet: a track whose width is the
-// gross the series moved, and a bright bar for the net it kept
-// (the lost token when the net is negative).
-type bulletBar struct {
-	Label    string
-	W, H     int
-	TrackW   float64
-	NetW     float64
-	NetClass string // sem-kept | sem-lost
-	Readout  string // the kept figure the mode asks for
-	Moved    string // gross moved, short form
+// turnoverBar is an activity's bar in the By activity table: the
+// track is all the ISK it moved, in and out, and the bright part
+// what it kept, or lost when more went out than came in.
+type turnoverBar struct {
+	W, H         int
+	Track, Kept  float64
+	Class, Moved string // sem-kept or sem-lost; the ISK moved, in short form
+	moved        float64
 }
 
-// buildBullets shapes the By activity totals into turnover
-// bullets, widest mover first. Mode "pct" reads the readout as
-// the retention share; anything else reads ISK kept.
-func buildBullets(byAct map[string]db.ListProfitByActivityRow, mode string) []bulletBar {
-	type kv struct {
-		label        string
-		income, cost float64
-	}
-	var rows []kv
-	maxMoved := 0.0
-	for _, l := range profitActivityLabels {
-		a, ok := byAct[l.key]
-		if !ok || a.Income+a.Costs <= 0 {
-			continue
-		}
-		rows = append(rows, kv{l.label, a.Income, a.Costs})
-		maxMoved = math.Max(maxMoved, a.Income+a.Costs)
-	}
-	if maxMoved <= 0 {
-		return nil
-	}
-	slices.SortStableFunc(rows, func(a, b kv) int { return cmp.Compare(b.income+b.cost, a.income+a.cost) })
-	out := make([]bulletBar, 0, len(rows))
+// drawTurnover draws the rows' turnover bars on one scale, the widest
+// for the activity that moved the most.
+func drawTurnover(rows []profitActivityRow) {
+	most := 0.0
 	for _, r := range rows {
-		moved, net := r.income+r.cost, r.income-r.cost
-		b := bulletBar{Label: r.label, W: 200, H: 12, NetClass: "sem-kept", Moved: pfShortISK(moved)}
-		b.TrackW = math.Max(moved/maxMoved*200, 3)
-		b.NetW = math.Abs(net) / moved * b.TrackW
-		if net < 0 {
-			b.NetClass = "sem-lost"
-		}
-		if mode == "pct" {
-			if r.income > 0 {
-				b.Readout = fmt.Sprintf("%.1f%% kept", net/r.income*100)
-			} else {
-				b.Readout = "nothing in"
-			}
-		} else {
-			b.Readout = signedISK(net)
-		}
-		out = append(out, b)
+		most = math.Max(most, r.Turnover.moved)
 	}
-	return out
+	if most <= 0 {
+		return
+	}
+	for i := range rows {
+		b := &rows[i].Turnover
+		b.W, b.H, b.Moved = 120, 8, pfShortISK(b.moved)
+		b.Track = math.Max(b.moved/most*float64(b.W), 2)
+		if b.moved > 0 {
+			b.Kept = math.Abs(rows[i].net) / b.moved * b.Track
+		}
+		b.Class = "sem-kept"
+		if rows[i].net < 0 {
+			b.Class = "sem-lost"
+		}
+	}
 }
 
 // coverSeg is one segment of a coverage strip: a kept segment
@@ -450,6 +426,22 @@ type heroEnd struct {
 }
 
 const pfHeroH = 176
+
+// Where an end label may stand, in percent of the plot: hard against
+// an edge it would sit half outside the panel.
+const heroEndTop, heroEndBottom = 6, 96
+
+// spreadEnds keeps two end labels apart and inside the plot, in the
+// order their series end.
+func spreadEnds(a, b int) (int, int) {
+	const apart = 9
+	if a > b {
+		b, a = spreadEnds(b, a)
+		return a, b
+	}
+	a = min(max(a, heroEndTop), heroEndBottom-apart)
+	return a, min(max(b, a+apart), heroEndBottom)
+}
 
 // heroScale maps values onto the hero's taller plot.
 type heroScale struct {
@@ -1056,36 +1048,18 @@ func buildProfitHero(view *profitView, buckets []string, band float64, unit stri
 		}
 		hero.Hits = append(hero.Hits, pfHitFor(buckets[i], i, band, label, rows, uncovered[i]))
 	}
-	// End labels, nudged apart when the two series end close.
+	// End labels at each series' last point.
 	posOf := func(sc heroScale, v float64) int {
 		return int(math.Round(sc.y(v) / float64(pfHeroH) * 100))
 	}
-	earnedEnd := heroEnd{Text: "earned " + pfShortISK(edge[n-1]), Pos: strconv.Itoa(posOf(earnScale, edge[n-1])), Class: "pf-end-earned"}
-	hero.Ends = append(hero.Ends, earnedEnd)
+	earnedAt := posOf(earnScale, edge[n-1])
 	if hasChange {
-		nwEnd := heroEnd{Text: "worth " + pfShortISK(nwCum[n-1]), Pos: strconv.Itoa(posOf(nwScale, nwCum[n-1])), Class: "pf-end-nw"}
-		ep, _ := strconv.Atoi(earnedEnd.Pos)
-		np, _ := strconv.Atoi(nwEnd.Pos)
-		if d := math.Abs(float64(np - ep)); d < 10 {
-			shift := int(math.Ceil((10 - d) / 2))
-			if np <= ep {
-				np, ep = np-shift, ep+shift
-			} else {
-				np, ep = np+shift, ep-shift
-			}
-			nwEnd.Pos = strconv.Itoa(max(min(np, 100), 0))
-			hero.Ends[0].Pos = strconv.Itoa(max(min(ep, 100), 0))
-		}
-		hero.Ends = append(hero.Ends, nwEnd)
+		worthAt, below := spreadEnds(posOf(nwScale, nwCum[n-1]), earnedAt)
+		earnedAt = below
+		hero.Ends = append(hero.Ends, heroEnd{Text: "worth " + pfShortISK(nwCum[n-1]), Pos: strconv.Itoa(worthAt), Class: "pf-end-nw"})
 		hero.Legend = append(hero.Legend, pfLegend{Class: "pf-hero-sw-nw", Label: "Net worth change", Value: signedISK(nwCum[n-1])})
 	}
-	// End labels stay inside the plot: hard against the top or
-	// bottom edge a label sits half outside the panel and crowds
-	// the mode pills above it.
-	for i := range hero.Ends {
-		p, _ := strconv.Atoi(hero.Ends[i].Pos)
-		hero.Ends[i].Pos = strconv.Itoa(max(min(p, 96), 6))
-	}
+	hero.Ends = append(hero.Ends, heroEnd{Text: "earned " + pfShortISK(edge[n-1]), Pos: strconv.Itoa(min(max(earnedAt, heroEndTop), heroEndBottom)), Class: "pf-end-earned"})
 	for _, s := range series {
 		hero.Legend = append(hero.Legend, pfLegend{Class: s.legendClass, Label: s.label, Value: signedISK(s.cum[n-1])})
 	}

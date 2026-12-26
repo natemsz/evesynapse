@@ -654,7 +654,7 @@ td.mt-reqs { max-width: 12rem; }
 
 /* Profit: trading by item (schema 109). */
 .pf-note { border-left: 3px solid var(--accent); padding-left: 0.6rem; }
-.pf-basis summary, .pf-prefs summary { cursor: pointer; color: var(--muted); }
+.pf-basis summary { cursor: pointer; color: var(--muted); }
 .pf-basis-form, .pf-prefs-form { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: end; margin: 0.4rem 0; }
 .pf-basis-form label { display: flex; flex-direction: column; font-size: var(--fs-xs); }
 .pf-basis-form input { width: 9rem; max-width: 100%; }
@@ -737,20 +737,8 @@ td.mt-reqs { max-width: 12rem; }
    screens, the activity table beside an income donut, axis labels as
    HTML over the plots (crisp at any stretch), and the site's chart tip
    with a swatch per row. */
-.pf-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 1.75rem; }
-.pf-charts > .pf-cell:last-child:nth-child(odd) { grid-column: 1 / -1; }
-@container page (width < 62rem) { .pf-charts { grid-template-columns: minmax(0, 1fr); } }
-/* The profit module's head rows: the character selector with the
-   counted-rules gear at its right, lined up with it; the span and
-   grain chips right-aligned under them, like the page's other
-   option groups. */
-.pf-chiprows { display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-end; }
-/* The hero's figure keeps no margin of its own in its panel. */
-.pf-hero-panel .pf-hero { margin: 0; }
 
-.pf-mode-row { display: flex; justify-content: flex-end; margin: 0.5rem 0 -0.3rem; }
 .pf-axis-caps { display: flex; justify-content: space-between; gap: 1rem; font-size: var(--fs-2xs); color: var(--muted); margin-top: 0.1rem; }
-.pf-cell { min-width: 0; }
 .pf-chart .pchart svg { height: 180px; }
 .pf-chart .pchart svg.pf-short { height: 90px; }
 .pf-grid { stroke: var(--muted); stroke-opacity: 0.22; stroke-width: 1; vector-effect: non-scaling-stroke; }
@@ -758,10 +746,6 @@ td.mt-reqs { max-width: 12rem; }
 .pf-axis-y span { position: absolute; left: 2px; transform: translateY(-50%); font-size: var(--fs-2xs); line-height: 1; color: var(--muted); background: color-mix(in srgb, var(--panel) 75%, transparent); padding: 1px 3px; border-radius: 3px; }
 .pf-chart .cdot.pf-hit { fill: var(--accent); fill-opacity: 0; stroke: none; }
 .pf-chart .cdot.pf-hit:hover, .pf-chart .cdot.pf-hit:focus, .pf-chart .cdot.pf-hit.is-selected { fill-opacity: 0.12; stroke: none; outline: none; }
-.pf-act-grid { display: grid; grid-template-columns: minmax(0, 1fr) 18.75rem; gap: 1rem 1.5rem; align-items: start; }
-@container page (width < 52rem) { .pf-act-grid { grid-template-columns: minmax(0, 1fr); } }
-.pf-card { background: var(--panel); border: 1px solid var(--box-edge); border-radius: var(--r-md); padding: 0.8rem 0.9rem; }
-.pf-card h4 { margin: 0 0 0.5rem; }
 @container page (width < 40rem) {
   .pf-chart .pchart svg { height: 150px; }
   .pf-chart .pchart svg.pf-short { height: 75px; }
@@ -831,13 +815,9 @@ a:hover .pf-hero-gap, a:focus .pf-hero-gap { fill: color-mix(in srgb, var(--unve
 .cover-strip > * { flex: 1 1 0; height: 4px; border-radius: 1px; min-width: 1px; }
 .cover-strip a:hover, .cover-strip a:focus { outline: 1px solid var(--unverified); outline-offset: 1px; }
 
-/* Turnover bullets and the table rhythm. */
+/* The activity table: the bar of ISK moved and kept, and the rhythm. */
+.pf-turn { display: flex; align-items: center; gap: var(--space-2); }
 .bullet-track { fill: color-mix(in srgb, var(--muted) 28%, transparent); }
-.pf-bullets { display: grid; gap: 0.45rem; margin-top: 0.4rem; }
-.pf-bullet { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr) 5.8rem; align-items: center; gap: 0.55rem; }
-.pf-bullet svg { display: block; width: 100%; height: 10px; }
-.pf-bullet-name { font-size: var(--fs-xs); }
-.pf-bullet-val { font-size: var(--fs-xs); text-align: right; font-variant-numeric: tabular-nums; }
 .pf-rhythm { display: block; }
 .pf-rhythm-zero { stroke: var(--muted); stroke-opacity: 0.5; stroke-width: 1; }
 .pf-act-on td { background: var(--row-hover); }
@@ -854,14 +834,11 @@ a:hover .pf-hero-gap, a:focus .pf-hero-gap { fill: color-mix(in srgb, var(--unve
 .pf-ne-second { display: block; margin-top: 0.5rem; }
 
 /* Item and blueprint tables: the uncovered group and its rows,
-   the built-versus-sold proportion, position shares. */
+   position shares, and the part of what was built that sold. */
 .pf-group-row td { background: var(--row-alt); color: var(--unverified); font-weight: 500; }
 .pf-unc-row td:first-child { border-left: 3px solid var(--unverified); }
-.pf-prop { display: block; margin-top: 0.2rem; }
-.pf-prop-track { fill: var(--recycled); opacity: 0.45; }
-.pf-sharebar { display: block; margin-top: 0.2rem; }
-.pf-share-track { fill: color-mix(in srgb, var(--muted) 25%, transparent); }
-.pf-share-fill { fill: color-mix(in srgb, var(--good) 55%, transparent); }
+.pf-share-of { --l-meter: 5rem; --l-meter-figure: 2.4rem; }
+.pf-built { --l-meter-fill: var(--good); --l-meter-gap: 0.3rem; }
 
 /* Arrival highlight for the sections the hero links into. */
 #positions:target { animation: pf-target-pulse 1.1s ease-in-out 2; border-radius: var(--r-md); }

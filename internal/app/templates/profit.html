@@ -7,14 +7,16 @@
 
 {{with .Profit}}
 <div class="l-page">
+{{/* The hatch every chart fills with. It stands outside the tabs: a
+     browser draws no pattern from inside a hidden one. */}}
+<svg class="pf-defs" aria-hidden="true"><defs><pattern id="pf-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" class="pf-hatch-bg"/><line x1="0" y1="0" x2="0" y2="7" class="pf-hatch-line"/></pattern></defs></svg>
 <div class="l-head">
   <div class="l-head-pick">{{template "charselector" .Owners}}</div>
-  <p class="prose">Where your ISK came from, activity by activity, each after its own fees and costs.</p>
-  {{if not .Corp}}<div class="l-head-act"><button type="button" class="viz-gear" data-open-modal="counted-modal" aria-haspopup="dialog" aria-label="How profit is counted" title="How profit is counted"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button></div>{{end}}
-</div>
-<div class="pf-chiprows">
-{{template "switch" (switchOf "Span" .Spans)}}
-{{if .Grains}}{{template "switch" (switchOf "Breakdown" .Grains)}}{{end}}
+  <div class="l-head-act">
+    {{template "switch" (switchOf "Span" .Spans)}}
+    {{if .Grains}}{{template "switch" (switchOf "Breakdown" .Grains)}}{{end}}
+    {{if not .Corp}}<button type="button" class="viz-gear" data-open-modal="counted-modal" aria-haspopup="dialog" aria-label="How profit is counted" title="How profit is counted"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>{{end}}
+  </div>
 </div>
 
 {{if not .Corp}}
@@ -44,11 +46,21 @@
   <div class="l-stat pf-kpi-gold{{if eq .ChangeDir "up"}} ok{{else if eq .ChangeDir "down"}} hot{{end}}"><span class="l-stat-label">Net worth change</span><span class="l-stat-value"><span class="mt-chg {{.ChangeDir}}">{{.Change}}</span> <small>ISK</small></span><span class="l-stat-sub">On days with a net worth sample{{if .ChangeNote}} · {{.ChangeNote}}{{end}}</span>{{if .ChangeSparkLine}}<svg class="kpi-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true" focusable="false"><polygon class="kpi-spark-area" points="{{.ChangeSparkArea}}"/><polyline class="kpi-spark-line" points="{{.ChangeSparkLine}}"/></svg>{{end}}</div>
   <div class="l-stat{{if eq .RemainderDir "up"}} ok{{else if eq .RemainderDir "down"}} hot{{end}}"><span class="l-stat-label">Not explained</span><span class="l-stat-value"><span class="mt-chg {{.RemainderDir}}">{{.Remainder}}</span> <small>ISK</small></span><span class="l-stat-sub">Price moves on what you hold, losses, and what the wallet doesn't show</span>{{if .NEHas}}<span class="info-tip pf-ne-tip" tabindex="0"><span class="pf-ne-trigger">What is in it</span><span class="info-tip-pop">{{if .NEDrift}}Market price drift on held stock: <strong class="mt-chg {{.NEDriftDir}}">{{.NEDrift}}</strong> ISK <small class="mt-reqs">estimate</small><br><small class="mt-reqs">Stock you hold now, repriced between the start of the span and now: value moves that never crossed the wallet.</small>{{else}}Market price drift on held stock: <strong>no estimate for this span</strong><br><small class="mt-reqs">No stored prices for what you hold reach back to the start of the span, so the whole remainder sits in the delta below.</small>{{end}}<span class="pf-ne-second">Unaccounted wallet delta: <strong class="mt-chg {{.NEUnaccDir}}">{{.NEUnaccounted}}</strong> ISK<br><small class="mt-reqs">What is left after drift: transfers, losses and moves no ledger entry explains.</small></span></span></span>{{end}}</div>
   {{end}}
-  <div class="l-stat"><span class="l-stat-label">Cost basis coverage</span>{{if .CoveragePct}}<span class="l-stat-value">{{.CoveragePct}}</span><span class="l-stat-sub">Of units sold have a known cost{{if .CoverageUncovered}} · <a class="pf-cov-pill" href="{{.CoverageHref}}">{{.CoverageUncovered}}</a>{{else}} · every sale has a known cost{{end}}</span>{{else}}<span class="l-stat-value">—</span><span class="l-stat-sub">No market sales in this span, so nothing to cover</span>{{end}}</div>
+  <div class="l-stat"><span class="l-stat-label">Cost basis coverage</span>{{if .CoveragePct}}<span class="l-stat-value">{{.CoveragePct}}</span><span class="l-stat-sub">Of units sold have a known cost{{if .CoverageUncovered}} <a class="pf-cov-pill" href="{{.CoverageHref}}">{{.CoverageUncovered}}</a>{{else}} · every sale has a known cost{{end}}</span>{{else}}<span class="l-stat-value">—</span><span class="l-stat-sub">No market sales in this span, so nothing to cover</span>{{end}}</div>
 </div>
 
+<div class="l-tabbar" role="tablist" aria-label="Profit views" data-tabs hidden>
+  <button type="button" role="tab" id="overview-tab" aria-controls="overview" aria-selected="true">Overview</button>
+  <button type="button" role="tab" id="trading-tab" aria-controls="trading" aria-selected="false">Trading</button>
+  {{if .Positions}}<button type="button" role="tab" id="holdings-tab" aria-controls="holdings" aria-selected="false">Open positions</button>{{end}}
+  {{if not .Corp}}<button type="button" role="tab" id="industry-tab" aria-controls="industry" aria-selected="false">Industry</button>
+  <button type="button" role="tab" id="lp-tab" aria-controls="lp" aria-selected="false">LP stores</button>{{end}}
+</div>
+<div class="l-stack" role="tabpanel" id="overview" aria-labelledby="overview-tab">
+<h3 class="l-tab-h">Overview</h3>
+<div class="l-grid">
 {{with .Hero}}{{$hero := .}}
-<section class="l-panel pf-hero-panel">
+<section class="l-panel s7 pf-lead">
 <figure class="pf-chart pf-hero">
   <figcaption><strong>{{.Name}}</strong>{{if .Sub}}<br><small class="mt-reqs">{{.Sub}}</small>{{end}}</figcaption>
   <div class="viz-head">
@@ -61,7 +73,6 @@
   </div>
   <div class="pchart pf-plot" data-chart-scrub="true">
     <svg viewBox="0 0 {{.W}} {{.H}}" width="100%" role="img" aria-label="{{.Label}}" preserveAspectRatio="none">
-      <defs><pattern id="pf-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" class="pf-hatch-bg"/><line x1="0" y1="0" x2="0" y2="7" class="pf-hatch-line"/></pattern></defs>
       {{range .YTicks}}<line class="pf-grid" x1="0" y1="{{.Y}}" x2="{{$hero.W}}" y2="{{.Y}}"/>{{end}}
       {{range .Gaps}}<rect class="{{.Class}}" x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}"/>{{end}}
       {{range .Areas}}<polygon class="{{.Class}}" points="{{.Points}}"/>{{end}}
@@ -82,33 +93,22 @@
 </section>
 {{end}}
 
-{{with .Charts}}
-<section class="l-panel">
-<h3>Charts<span class="info-tip" tabindex="0"><span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">Amounts in ISK, by {{.Bucket}}. A hatched {{.Bucket}} had sales with no known cost or no matched tax line, so its trading figures are partial. The strip under Trading efficiency marks each {{.Bucket}}'s coverage; an amber segment opens that {{.Bucket}}'s uncovered sales in the item table.</span></span></h3>
-<div class="pf-charts">
-{{if .Waterfall}}<div class="pf-cell">{{template "pfwaterfall" .Waterfall}}</div>{{end}}
-<div class="pf-cell">
-  <div class="pf-mode-row">{{template "switch" (switchOf "Trading panel mode" $.Profit.EffLinks)}}</div>
-  {{if .Efficiency}}{{template "pfchart" .Efficiency}}{{else}}<figure class="pf-chart"><figcaption><strong>Trading efficiency</strong></figcaption><p><small>No trading in this span.</small></p></figure>{{end}}
+{{with .Charts}}{{with .Waterfall}}<section class="l-panel s5 pf-lead">{{template "pfwaterfall" .}}</section>{{end}}{{end}}
 </div>
-</div>
-</section>
-{{end}}
-
 <section class="l-panel">
-<h3>By activity</h3>
-{{if .ActivityLabel}}<p class="pf-note"><small>The hero is showing only <strong>{{.ActivityLabel}}</strong>. <a href="{{.ClearActHref}}">Clear the filter</a></small></p>{{end}}
-<div class="pf-act-grid">
+<h3>By activity<span class="info-tip" tabindex="0"><span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">Each activity after its own fees and costs, in ISK. The wide track under Moved is all the ISK it moved, in and out; the bright part is what it kept, or lost. Industry counts a job when it delivers: what it made, at EveSynapse's prices that day, less its materials at the same prices. Built items then count as stock at that value, so selling them later is a trade.{{if .Corp}} Corporation figures cover every wallet division; corporations get no net worth line.{{end}}</span></span></h3>
+{{if .ActivityLabel}}<p class="pf-note"><small>The chart shows only <strong>{{.ActivityLabel}}</strong>. <a href="{{.ClearActHref}}">Clear the filter</a></small></p>{{end}}
 <div class="tw">
-<table>
-  <thead><tr><th>Activity</th><th>Rhythm</th><th class="num">In</th><th class="num">Costs</th><th class="num">Net</th><th class="num">Kept %</th></tr></thead>
+<table data-narrow="rows">
+  <thead><tr><th data-col="title">Activity</th><th data-col="extra" data-nosort>Rhythm</th><th class="num">In</th><th class="num">Costs</th><th data-col="extra">Moved</th><th class="num" data-col="figure">Net</th><th class="num" data-col="figure">Kept %</th></tr></thead>
   <tbody>
   {{range .Activities}}
     <tr{{if .Active}} class="pf-act-on"{{end}}>
-      <td><a href="{{.FilterHref}}">{{.Label}}</a><br><small class="mt-reqs">{{.Note}}</small></td>
+      <td><a href="{{.FilterHref}}">{{.Label}}</a><span class="wide-only"><br><small class="mt-reqs">{{.Note}}</small></span></td>
       <td>{{if .Rhythm}}<svg class="pf-rhythm" viewBox="0 0 {{.Rhythm.W}} {{.Rhythm.H}}" width="104" height="24" aria-hidden="true"><line class="pf-rhythm-zero" x1="0" y1="{{.Rhythm.ZeroY}}" x2="{{.Rhythm.W}}" y2="{{.Rhythm.ZeroY}}"/>{{range .Rhythm.Bars}}<rect class="{{.Class}}" x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}"/>{{end}}</svg>{{end}}</td>
-      <td class="num">{{.Income}}</td>
-      <td class="num">{{.Costs}}</td>
+      <td class="num">{{.Income}}<span class="narrow-only"> in</span></td>
+      <td class="num">{{.Costs}}<span class="narrow-only"> costs</span></td>
+      <td data-sort="{{.Turnover.Track}}">{{with .Turnover}}{{if .Moved}}<span class="pf-turn"><svg viewBox="0 0 {{.W}} {{.H}}" width="{{.W}}" height="{{.H}}" aria-hidden="true"><rect class="bullet-track" width="{{printf "%.1f" .Track}}" height="{{.H}}"/><rect class="{{.Class}}" width="{{printf "%.1f" .Kept}}" height="{{.H}}"/></svg> <small class="mt-reqs">{{.Moved}}</small></span>{{end}}{{end}}</td>
       <td class="num"><strong class="{{signClass .Net}}">{{.Net}}</strong></td>
       <td class="num">{{if .KeptPct}}{{.KeptPct}}{{else}}—{{end}}</td>
     </tr>
@@ -116,18 +116,14 @@
   </tbody>
 </table>
 </div>
-{{with .Turnover}}<div class="pf-card">
-  <div class="viz-head"><h4>Turnover vs profit<span class="info-tip" tabindex="0"><span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">The wide track is all the ISK an activity moved. The bright bar is the part it kept.</span></span></h4>{{template "switch" (switchOf "Turnover readout" $.Profit.BulLinks)}}</div>
-  <div class="pf-bullets">
-  {{range .}}<div class="pf-bullet"><span class="pf-bullet-name">{{.Label}}</span><svg viewBox="0 0 {{.W}} {{.H}}" preserveAspectRatio="none" aria-hidden="true"><rect class="bullet-track" x="0" y="0" width="{{.TrackW}}" height="{{.H}}"/><rect class="{{.NetClass}}" x="0" y="0" width="{{printf "%.1f" .NetW}}" height="{{.H}}"/></svg><span class="pf-bullet-val"><span class="{{if eq .NetClass "sem-lost"}}neg{{else}}pos{{end}}">{{.Readout}}</span><br><small class="mt-reqs">moved {{.Moved}}</small></span></div>{{end}}
-  </div>
-</div>{{end}}
-</div>
-<p><small>Prices in ISK. Trading costs include {{.SalesTax}} in sales tax and {{.BrokerFees}} in broker fees. Industry counts a job when it delivers: what it made, at EveSynapse's prices that day, less its materials at the same prices. Built items then count as stock at that value, so selling them later is a trade. The counting rules in full: <a href="#counted-modal" data-open-modal="counted-modal">how profit is counted</a>.{{if .Corp}} Corporation figures cover every wallet division; corporations get no net worth line.{{end}}</small></p>
+<p><small>Trading costs include {{.SalesTax}} in sales tax and {{.BrokerFees}} in broker fees.{{if not .Corp}} <a href="#counted-modal" data-open-modal="counted-modal">How profit is counted</a>{{end}}</small></p>
 </section>
-
-<section class="l-panel" id="items">
-<h3>Trading by item<span class="info-tip" tabindex="0"><span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">Each sale is matched to the oldest stock {{if .Pooled}}any of your characters{{else}}that character{{end}} still had of the item. A margin is what is left after the units' cost, their sales tax{{if .BrokerInMargin}} and the broker fees tied to the item{{end}}, and it covers only units with a known cost and a matched tax line; the rest are listed with the reason. Fully covered items come first.</span></span></h3>
+</div>
+<div class="l-stack" role="tabpanel" id="trading" aria-labelledby="trading-tab">
+<h3 class="l-tab-h">Trading</h3>
+<div class="l-grid">
+<section class="l-panel s8" id="items">
+<h3>By item<span class="info-tip" tabindex="0"><span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">Each sale is matched to the oldest stock {{if .Pooled}}any of your characters{{else}}that character{{end}} still had of the item. A margin is what is left after the units' cost, their sales tax{{if .BrokerInMargin}} and the broker fees tied to the item{{end}}, and it covers only units with a known cost and a matched tax line; the rest are listed with the reason. Fully covered items come first.</span></span></h3>
 {{if .Recomputed}}<p class="pf-note"><small>{{if eq .RecomputedWhy "members"}}Your characters changed, so trading figures were recomputed on {{.Recomputed}}.{{else}}Trading figures were recomputed on {{.Recomputed}}: sales now match against stock across all your characters, with sales tax paired to each sale and broker fees tied to the item where they can be.{{end}}</small></p>{{end}}
 {{if .ItemsNet}}
 <p><strong class="mt-chg {{.ItemsNetDir}}">{{.ItemsNet}}</strong> ISK margin on covered sales{{if .ItemsDelta}}, <span class="mt-chg {{.ItemsDeltaDir}}">{{.ItemsDelta}}</span> against the {{.Days}} days before{{end}}. {{if .ItemsCoverage}}<a href="{{.CoverageHref}}">{{.ItemsCoverage}} of units sold are covered</a>.{{end}}{{if .BrokerLoose}} Broker fees tied to no item: {{.BrokerLoose}} ISK.{{end}} <small class="mt-reqs">As of {{.ItemsAsOf}}.</small></p>
@@ -140,8 +136,8 @@
 <p class="tbl-filter-none" data-filter-none hidden><small class="mt-reqs">No items match that name.</small></p>
 </div>
 <div class="tw">
-<table>
-  <thead><tr><th>Item</th><th class="num">Sold</th><th class="num">Sold for</th><th class="num">Margin</th><th class="num">Margin %</th><th class="num">vs before</th></tr></thead>
+<table data-narrow="rows">
+  <thead><tr><th data-col="title">Item</th><th class="num">Sold</th><th class="num">Sold for</th><th class="num" data-col="figure">Margin</th><th class="num" data-col="figure">Margin %</th><th class="num" data-col="extra">vs before</th></tr></thead>
   <tbody>
   {{range .ItemGroups}}{{if .Title}}<tr class="pf-group-row" data-sort-barrier><td colspan="6">{{.Title}}</td></tr>{{end}}{{range .Rows}}
     <tr{{if not .Covered}} class="pf-unc-row"{{end}}>
@@ -156,8 +152,8 @@
             <button class="btn" type="submit">Save</button>
           </form></details>{{end}}
       </td>
-      <td class="num">{{.Sold}}</td>
-      <td class="num">{{.Revenue}}</td>
+      <td class="num">{{.Sold}}<span class="narrow-only"> sold</span></td>
+      <td class="num"><span class="narrow-only">for </span>{{.Revenue}}</td>
       <td class="num"><strong class="{{signClass .Margin}}">{{.Margin}}</strong>{{if .CoveredOf}}<br><small class="mt-reqs">{{.CoveredOf}}</small>{{end}}</td>
       <td class="num"><span class="{{signClass .MarginPct}}">{{.MarginPct}}</span></td>
       <td class="num">{{if .Delta}}<span class="mt-chg {{.DeltaDir}}">{{.Delta}}</span>{{else}}<small class="mt-reqs">new</small>{{end}}</td>
@@ -170,37 +166,52 @@
 {{if .UncoveredRaw}}<p><small>Nothing uncovered{{.UncoveredWhen}}: every sale in this view has a known cost.</small></p>{{else}}<p><small>No sales in this span.</small></p>{{end}}
 {{end}}
 </section>
-
+{{with .Charts}}
+<section class="l-panel s4 pf-lead">
+  {{template "switch" (switchOf "Trading chart" $.Profit.EffLinks)}}
+  {{if .Efficiency}}{{template "pfchart" .Efficiency}}
+  <p><small>A hatched {{.Bucket}} had sales with no known cost or no matched tax line, so its figures are partial. The strip marks each {{.Bucket}}'s coverage; an amber part opens that {{.Bucket}}'s sales in the table.</small></p>
+  {{else}}<figure class="pf-chart"><figcaption><strong>Trading efficiency</strong></figcaption><p><small>No trading in this span.</small></p></figure>{{end}}
+</section>
+{{end}}
+</div>
+</div>
 {{if .Positions}}
+<div class="l-stack" role="tabpanel" id="holdings" aria-labelledby="holdings-tab">
+<h3 class="l-tab-h">Open positions</h3>
 <section class="l-panel" id="positions">
-<h3>Open positions<span class="info-tip" tabindex="0"><span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">Stock you bought or built and still hold, priced at its market price (Mark) in The Forge, else its sell price: the ISK sitting in the hero's gap. Stock used up, lost or moved away no longer counts. The totals tie to the hero's gap chip and to the prices behind the Not explained drift estimate.</span></span></h3>
+<h3>Open positions<span class="info-tip" tabindex="0"><span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">Stock you bought or built and still hold, priced at its market price (Mark) in The Forge, else its sell price: the ISK sitting in the chart's gap. Stock used up, lost or moved away no longer counts. The totals tie to the chart's gap figure and to the prices behind the Not explained drift estimate.</span></span></h3>
 <div class="tw">
-<table class="pf-pos-table">
-  <thead><tr><th>Item</th><th class="num">Held</th><th class="num">Cost</th><th class="num">Worth now</th><th class="num">Not yet sold</th></tr></thead>
+<table class="pf-pos-table" data-narrow="rows">
+  <thead><tr><th data-col="title">Item</th><th class="num">Held</th><th class="num">Cost</th><th class="num" data-col="figure">Worth now</th><th data-col="extra">Share</th><th class="num" data-col="figure">Not yet sold</th></tr></thead>
   <tbody>
   {{range .Positions}}
     <tr id="pos-{{.TypeID}}">
       <td><a href="/market/?type={{.TypeID}}">{{.Name}}</a>{{if .Source}} <small class="mt-reqs">({{.Source}})</small>{{end}}</td>
-      <td class="num">{{.Quantity}}</td>
-      <td class="num">{{.Cost}}</td>
-      <td class="num">{{if .Value}}{{sparkFig .Value .Spark}}<br><svg class="pf-sharebar" viewBox="0 0 90 6" width="90" height="6" aria-hidden="true"><rect class="pf-share-track" x="0" y="0" width="90" height="6"/><rect class="pf-share-fill" x="0" y="0" width="{{printf "%.1f" .ShareW}}" height="6"/></svg>{{else}}<small>No price</small>{{end}}</td>
+      <td class="num">{{.Quantity}}<span class="narrow-only"> held</span></td>
+      <td class="num"><span class="narrow-only">cost </span>{{.Cost}}</td>
+      <td class="num">{{if .Value}}{{sparkFig .Value .Spark}}{{else}}<small>No price</small>{{end}}</td>
+      <td data-sort="{{.Share}}">{{if .Value}}<span class="l-metered pf-share-of"><span>{{printf "%.0f" .Share}}%</span>{{template "meter" .Share}}</span>{{end}}</td>
       <td class="num">{{if .Unrealized}}<span class="mt-chg {{.Dir}}">{{.Unrealized}}</span>{{else}}—{{end}}</td>
     </tr>
   {{end}}
   </tbody>
-  <tfoot><tr><td>Total</td><td></td><td class="num">{{.OpenCost}}</td><td class="num">{{.OpenValue}}</td><td class="num"><span class="mt-chg {{.UnrealDir}}">{{.Unrealized}}</span></td></tr></tfoot>
+  <tfoot><tr><td>Total</td><td></td><td class="num">{{.OpenCost}}</td><td class="num">{{.OpenValue}}</td><td></td><td class="num"><span class="mt-chg {{.UnrealDir}}">{{.Unrealized}}</span></td></tr></tfoot>
 </table>
 </div>
 </section>
+</div>
 {{end}}
 
 {{if not .Corp}}
+<div class="l-stack" role="tabpanel" id="industry" aria-labelledby="industry-tab">
+<h3 class="l-tab-h">Industry</h3>
 <section class="l-panel">
-<h3>Industry by blueprint<span class="info-tip" tabindex="0"><span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">All three figures cover the same runs. Realized is what sold units brought, less their sales tax and their share of the job: the materials as they came out of your stock (any you did not buy here at their install-day price) and the job cost. At the time prices the inputs on the day each job was installed and the output on the day it delivered, less the job cost paid. At today's prices reruns the same recipe in {{.IndustryRegion}} at {{if .IndustrySideBuy}}buy{{else}}sell{{end}} prices, less your usual sales tax{{if not .IndustrySideBuy}} and broker fees{{end}}, with the job cost scaled by how the inputs' value moved; it is what the recipe is worth now, not a profit you made. ESI does not report the materials a job used: they come from the recipe, the blueprint's ME and the structure bonus you set below.</span></span></h3>
-{{template "switch" (switchOf "Industry jobs shown" .IndustryLinks)}}
+<div class="l-panel-head"><h3>Industry by blueprint<span class="info-tip" tabindex="0"><span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">All three figures cover the same runs. Realized is what sold units brought, less their sales tax and their share of the job: the materials as they came out of your stock (any you did not buy here at their install-day price) and the job cost. At the time prices the inputs on the day each job was installed and the output on the day it delivered, less the job cost paid. At today's prices reruns the same recipe in {{.IndustryRegion}} at {{if .IndustrySideBuy}}buy{{else}}sell{{end}} prices, less your usual sales tax{{if not .IndustrySideBuy}} and broker fees{{end}}, with the job cost scaled by how the inputs' value moved; it is what the recipe is worth now, not a profit you made. ESI does not report the materials a job used: they come from the recipe, the blueprint's ME and the structure bonus you set below.</span></span></h3>
+{{template "switch" (switchOf "Industry jobs shown" .IndustryLinks)}}</div>
 {{if .Blueprints}}
 <div class="tw">
-<table>
+<table class="pf-built" data-narrow="cards">
   <thead><tr><th>Blueprint output</th><th class="num">Runs</th><th class="num">Built</th><th class="num">Sold</th><th class="num">Realized</th><th class="num">ISK / slot / day</th><th class="num">At the time</th><th class="num">At today's prices</th><th class="num">Since then</th></tr></thead>
   <tbody>
   {{range .Blueprints}}
@@ -208,7 +219,7 @@
       <td><a href="{{.Href}}">{{.Name}}</a>{{if .ReplanHref}} <small><a href="{{.ReplanHref}}">Re-plan</a></small>{{end}}{{range .RealizedNotes}}<br><small class="mt-reqs">{{.}}</small>{{end}}</td>
       <td class="num">{{.Runs}}</td>
       <td class="num">{{.Built}}</td>
-      <td class="num">{{.Sold}}{{if .Lost}}<br><small class="mt-reqs">{{.Lost}} lost</small>{{end}}{{if .Built}}<br><svg class="pf-prop" viewBox="0 0 120 8" width="120" height="8" aria-hidden="true"><rect class="pf-prop-track" x="0" y="0" width="120" height="8"/><rect class="sem-kept" x="0" y="0" width="{{printf "%.1f" .SoldW}}" height="8"/></svg>{{end}}{{if .Stock}}<br><small class="mt-reqs">{{if .StockHref}}<a href="{{.StockHref}}">{{.Stock}} still in stock</a>{{else}}{{.Stock}} still in stock{{end}}{{if .StockISK}}, worth {{.StockISK}} at the time{{end}}</small>{{end}}</td>
+      <td class="num">{{.Sold}}{{if .Lost}}<br><small class="mt-reqs">{{.Lost}} lost</small>{{end}}{{if .Built}}{{template "meter" .SoldPct}}{{end}}{{if .Stock}}<small class="mt-reqs">{{if .StockHref}}<a href="{{.StockHref}}">{{.Stock}} in stock</a>{{else}}{{.Stock}} in stock{{end}}{{with .StockISK}}, <span title="Worth on the day it was delivered">{{.}}</span>{{end}}</small>{{end}}</td>
       <td class="num">{{if .Realized}}<strong class="{{signClass .Realized}}">{{.Realized}}</strong>{{else}}<small class="mt-reqs">nothing sold yet</small>{{end}}</td>
       <td class="num">{{if .SlotDay}}<span class="mt-chg {{.SlotDayDir}}">{{.SlotDay}}</span>{{else}}—{{end}}</td>
       <td class="num">{{if .AtTime}}<span class="mt-chg {{.AtTimeDir}}">{{.AtTime}}</span>{{if .AtTimeNote}}<br><small class="mt-reqs">{{.AtTimeNote}}</small>{{end}}{{else}}<small class="mt-reqs">{{.AtTimeNo}}</small>{{end}}</td>
@@ -223,7 +234,7 @@
 <p><small>{{if eq .IndustryKind "reactions"}}No delivered reaction jobs recorded yet.{{else if eq .IndustryKind "manufacturing"}}No delivered manufacturing jobs recorded yet.{{else}}No delivered manufacturing or reaction jobs recorded yet.{{end}}</small></p>
 {{end}}
 {{if .Facilities}}
-<details class="pf-prefs"><summary><small>Structure material bonuses</small></summary>
+<details class="l-group" id="facilities"><summary>Structure material bonuses <small>{{len .Facilities}}</small></summary>
 <p><small>Linked structures in <a href="/industry/structures/">My Structures</a> and corporation structures with detected rigs apply automatically. Enter a percent below to override one facility, or leave blank to use its structure bonus.</small></p>
 {{range .Facilities}}
 <form method="post" action="/profit/facility" class="pf-basis-form">
@@ -236,9 +247,12 @@
 </details>
 {{end}}
 </section>
-
-<section class="l-panel">
-<h3>LP stores<span class="info-tip" tabindex="0"><span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">What your loyalty points bought, and what those items earned when they sold. ESI shows your LP balances but no store purchases, so each purchase is worked out from a drop in a balance between two hourly readings and cannot be timed closer than that. Corroborated: one offer fits the LP (and the ISK, when the wallet shows it) and the items turned up in your assets. Inferred: one offer fits but the items were not seen, perhaps already sold or moved. Ambiguous: several offers fit; pick one below. Unexplained: no single offer fits, so only the LP spent counts. Net ISK and ISK per LP cover sold items from corroborated, inferred and picked purchases, with LP costing nothing: LP is earned, not bought. The other lines show the same net if each LP had cost that much, which is what the LP could have made elsewhere. Corporation LP is not available from ESI.</span></span></h3>
+</div>
+<div class="l-stack" role="tabpanel" id="lp" aria-labelledby="lp-tab">
+<h3 class="l-tab-h">LP stores</h3>
+<div class="l-grid">
+<section class="l-panel s8">
+<h3>By store<span class="info-tip" tabindex="0"><span class="info-tip-dot" aria-hidden="true">i</span><span class="info-tip-pop">What your loyalty points bought, and what those items earned when they sold. ESI shows your LP balances but no store purchases, so each purchase is worked out from a drop in a balance between two hourly readings and cannot be timed closer than that. Corroborated: one offer fits the LP (and the ISK, when the wallet shows it) and the items turned up in your assets. Inferred: one offer fits but the items were not seen, perhaps already sold or moved. Ambiguous: several offers fit; pick one below. Unexplained: no single offer fits, so only the LP spent counts. Net ISK and ISK per LP cover sold items from corroborated, inferred and picked purchases, with LP costing nothing: LP is earned, not bought. The other lines show the same net if each LP had cost that much, which is what the LP could have made elsewhere. Corporation LP is not available from ESI.</span></span></h3>
 {{if .LPDelta}}<p><small>Net LP over these {{.Days}} days: {{.LPDelta}}.{{if .WithLP}} Counting that LP at {{.LPValue}} ISK each, you earned <strong class="mt-chg {{.WithLPDir}}">{{.WithLP}}</strong> ISK.{{end}}</small></p>{{end}}
 {{if .LPStores}}
 <div class="tw">
@@ -265,8 +279,11 @@
 {{else}}
 <p class="prose">No LP balances recorded yet. They fill in once a character has granted access to loyalty points and synced. Set <a href="#lp-value">your own value for LP</a> so what you earn can be priced.</p>
 {{end}}
+</section>
+<div class="s4 l-stack">
 {{if .LPPicks}}
-<details class="pf-prefs"><summary><small>{{len .LPPicks}} LP spends to settle</small></summary>
+<section class="l-panel">
+<h3>LP spends to settle <span class="cnt">{{len .LPPicks}}</span></h3>
 {{range .LPPicks}}
 <div class="pf-basis-form"><small>{{.LP}} LP at {{.Store}}, {{.When}}{{if not .Candidates}}: no single offer fits, so this stays counted as LP spent only.{{end}}</small></div>
 {{if .Candidates}}
@@ -277,20 +294,20 @@
 </form>
 {{end}}
 {{end}}
-</details>
+</section>
 {{end}}
+<section class="l-panel">
+<h3>What LP is worth to you</h3>
 <form method="post" action="/profit/lp-value" class="pf-basis-form">
   <label><small>Your own value for LP, ISK each</small> <input id="lp-value" name="lp_value" inputmode="decimal" value="{{.LPValue}}" placeholder="unset"></label>
   <button class="btn" type="submit">Save</button>
   {{if .LPMedian}}<small class="mt-reqs">Your usual realized rate is {{.LPMedian}} ISK per LP.</small>{{end}}
 </form>
 </section>
-
+</div>
+</div>
+</div>
 {{end}}
-
-
-
-<p class="prose">Colors on this page are semantic: <span class="legend-swatch sem-recycled" aria-hidden="true"></span> recycled capital that came back, <span class="legend-swatch sem-kept" aria-hidden="true"></span> kept profit, <span class="legend-swatch sem-lost" aria-hidden="true"></span> lost to fees, taxes and losses, <span class="legend-swatch sem-unverified" aria-hidden="true"></span> unverified, no known cost. Every color scheme retunes the four, so they read the same in every theme.</p>
 
 {{else}}
 <p class="prose">Nothing recorded yet for {{.OwnerLabel}}. Profit fills in as your wallets sync, and builds up from then on.</p>
@@ -305,7 +322,6 @@
   {{if .Legend}}<div class="chart-legend">{{range .Legend}}<span class="legend-item"><span class="legend-swatch pf-sw {{.Class}}" aria-hidden="true"></span>{{.Label}}{{if .Value}} <small class="mt-reqs">{{.Value}}</small>{{end}}</span>{{end}}{{if .HasGaps}}<span class="legend-item"><span class="legend-swatch pf-sw pf-gap" aria-hidden="true"></span>Partly covered</span>{{end}}</div>{{end}}
   <div class="pchart pf-plot" data-chart-scrub="true">
     <svg{{if lt .H 160}} class="pf-short"{{end}} viewBox="0 0 {{.W}} {{.H}}" width="100%" role="img" aria-label="{{.Label}}, {{.First}} to {{.Last}}" preserveAspectRatio="none">
-      <defs><pattern id="pf-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" class="pf-hatch-bg"/><line x1="0" y1="0" x2="0" y2="7" class="pf-hatch-line"/></pattern></defs>
       {{range .YTicks}}<line class="pf-grid" x1="0" y1="{{.Y}}" x2="{{$.W}}" y2="{{.Y}}"/>{{end}}
       {{range .Gaps}}<rect class="{{.Class}}" x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}"/>{{end}}
       {{range .Areas}}<polygon class="{{.Class}}" points="{{.Points}}"/>{{end}}
@@ -330,7 +346,6 @@
   {{if .Legend}}<div class="chart-legend">{{range .Legend}}<span class="legend-item"><span class="legend-swatch pf-sw {{.Class}}" aria-hidden="true"></span>{{.Label}}{{if .Value}} <small class="mt-reqs">{{.Value}}</small>{{end}}</span>{{end}}</div>{{end}}
   <div class="pchart pf-plot">
     <svg viewBox="0 0 {{.W}} {{.H}}" width="100%" role="img" aria-label="{{.Label}}" preserveAspectRatio="none">
-      <defs><pattern id="pf-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" class="pf-hatch-bg"/><line x1="0" y1="0" x2="0" y2="7" class="pf-hatch-line"/></pattern></defs>
       {{range .Conns}}<line class="pf-wf-conn" x1="{{.X1}}" y1="{{.Y}}" x2="{{.X2}}" y2="{{.Y}}"/>{{end}}
       {{range .Bars}}<rect class="{{.Class}}" x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}"/>{{end}}
       {{if .Cap}}<a href="{{.CapHref}}"><rect class="pf-wf-cap" x="{{.Cap.X}}" y="{{.Cap.Y}}" width="{{.Cap.W}}" height="{{.Cap.H}}"/></a>{{end}}

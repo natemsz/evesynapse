@@ -124,7 +124,7 @@ var controlPieces = []Piece{
 	{
 		ID: "tabs", Name: "Tabs", Group: Controls,
 		Says: "Several views of one thing in the same place, one shown at a time. Without JavaScript they all show, each under its own heading.",
-		Owns: []string{"l-tab-h"},
+		Owns: []string{"l-tab-h", "l-tabbar"},
 		Narrow: []Form{
 			{"", "The tabs wrap onto more lines."},
 		},
@@ -132,6 +132,7 @@ var controlPieces = []Piece{
 			{"data-tabs", "on the list of tabs, with hidden: JavaScript shows it"},
 			{"aria-controls", "on a tab: the id of the panel it shows. The tab's own id is that id with -tab at the end"},
 			{".l-tab-h", "a panel's heading, left out while the tabs show"},
+			{".l-tabbar", "a page's own tabs, each a link with its own address (the ui-tabbar part): one line that scrolls sideways, faded at an end with more past it"},
 		},
 	},
 	{

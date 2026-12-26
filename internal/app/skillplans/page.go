@@ -133,52 +133,19 @@ type skillPlanRow struct {
 	DownWhy string
 }
 
-// planTimeline is the training still ahead, drawn to scale: the
-// character's current queue first, then one segment per row of the plan,
-// and tick marks at a step that keeps them readable. Segment geometry is in
-// a 1000-unit wide SVG viewBox; tick positions are percentages of it.
-type planTimeline struct {
-	Queue    *planQueue // nil when nothing is queued
-	Segments []planSegment
-	Ticks    []planTick
-	Prereqs  bool   // some segments are prerequisites
-	Total    string // the plan's total training time
-}
-
-// planQueue is the current queue at the start of the timeline. One much
-// longer than the plan is cut short, to leave the plan room, and one of
-// minutes is still wide enough to see.
-type planQueue struct {
-	W, Mid string // viewBox units
-	Cut    bool
-	Time   string // "12d 23h"
-	Ends   string // "Jan 7, 03:02 UTC"
-}
-
+// The current queue's stretch at the start of the timeline: one much longer
+// than the plan is cut short, to leave the plan room, and one of minutes is
+// still wide enough to see.
 const (
-	timelineWidth = 1000.0
 	queueWidthMin = 12.0
 	queueWidthMax = 300.0
-	tickRoom      = 120.0 // what a tick's label needs on a phone
 )
-
-type planSegment struct {
-	X, W   string // viewBox units, one decimal
-	Direct bool   // a plan skill (false: a prerequisite pulled in)
-	Title  string // "Amarr Battleship IV, 2d 4h"
-}
-
-type planTick struct {
-	Left  string // percent of the strip's width
-	Label string // "Now", "Jan 7", "+2d"
-	Edge  string // "start" or "end" at the strip's own ends
-}
 
 // timelineStep is the shortest round step between two ticks that leaves
 // each label its room, for a span drawn width wide.
 func timelineStep(span time.Duration, width float64) time.Duration {
 	const day = 24 * time.Hour
-	fits := func(step time.Duration) bool { return float64(step)/float64(span)*width >= tickRoom }
+	fits := func(step time.Duration) bool { return float64(step)/float64(span)*width >= module.TrainingTickRoom }
 	for _, step := range []time.Duration{time.Hour, 2 * time.Hour, 6 * time.Hour, 12 * time.Hour, day, 2 * day, 7 * day, 14 * day} {
 		if fits(step) {
 			return step
@@ -200,55 +167,52 @@ func tickLabel(d time.Duration) string {
 
 // buildTimeline draws the steps the table shows, in the same order, after
 // the queue they wait for.
-func buildTimeline(out skillplan.Outcome, now time.Time, rows []skillPlanRow, total string) *planTimeline {
+func buildTimeline(out skillplan.Outcome, now time.Time, rows []skillPlanRow, total string) *module.TrainingBar {
 	if out.TotalSecond <= 0 || len(rows) != len(out.Steps) {
 		return nil
 	}
-	units := func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) }
-	tl := &planTimeline{Total: total}
-	tick := func(at float64, label, edge string) {
-		tl.Ticks = append(tl.Ticks, planTick{Left: strconv.FormatFloat(at/timelineWidth*100, 'f', 2, 64), Label: label, Edge: edge})
-	}
-
-	date := func(at time.Time) string {
-		if at.Sub(now) > 300*24*time.Hour {
-			return at.UTC().Format("Jan 2006")
-		}
-		return at.UTC().Format("Jan 2")
-	}
-
+	bar := &module.TrainingBar{}
 	at := 0.0
-	tick(0, "Now", "start")
+	bar.Tick(0, "Now", "start")
 	if queue := out.StartsAt.Sub(now); queue > 0 {
-		at = queue.Seconds() / (queue.Seconds() + out.TotalSecond) * timelineWidth
-		tl.Queue = &planQueue{Cut: at > queueWidthMax, Time: humanize.Duration(queue), Ends: humanize.Moment(out.StartsAt)}
-		at = min(max(at, queueWidthMin), queueWidthMax)
-		tl.Queue.W, tl.Queue.Mid = units(at), units(at/2)
+		share := queue.Seconds() / (queue.Seconds() + out.TotalSecond) * module.TrainingBarWidth
+		at = min(max(share, queueWidthMin), queueWidthMax)
+		key, title := "Current queue, "+humanize.Duration(queue), "Current queue, "+humanize.Duration(queue)+", ends "+humanize.Moment(out.StartsAt)
+		if share > queueWidthMax {
+			bar.CutAt(at / 2)
+			key, title = key+" (drawn shorter)", title+". Drawn shorter than it is"
+		}
+		bar.Segment(module.TrainingQueued, 0, at, title)
+		bar.Key(module.TrainingQueued, key)
 	}
-	start, width := at, timelineWidth-at
-	if start >= tickRoom {
-		tick(start, date(out.StartsAt), "")
+	bar.Key(module.TrainingPlanned, "This plan, "+total)
+	start, width := at, module.TrainingBarWidth-at
+	if start >= module.TrainingTickRoom {
+		bar.Tick(start, module.TrainingDay(now, out.StartsAt), "")
 	}
+	prereqs := false
 	for i, st := range out.Steps {
-		w := st.Seconds / out.TotalSecond * width
-		tl.Segments = append(tl.Segments, planSegment{
-			X: units(at), W: units(w), Direct: rows[i].Direct,
-			Title: fmt.Sprintf("%s to %s, %s", rows[i].Skill, rows[i].To, rows[i].Time),
-		})
-		tl.Prereqs = tl.Prereqs || !rows[i].Direct
+		kind, w := module.TrainingPlanned, st.Seconds/out.TotalSecond*width
+		if !rows[i].Direct {
+			kind, prereqs = module.TrainingPrereq, true
+		}
+		bar.Segment(kind, at, w, fmt.Sprintf("%s to %s, %s", rows[i].Skill, rows[i].To, rows[i].Time))
 		at += w
+	}
+	if prereqs {
+		bar.Key(module.TrainingPrereq, "Prerequisites in it")
 	}
 	span := time.Duration(out.TotalSecond * float64(time.Second))
 	step := timelineStep(span, width)
 	for t := step; ; t += step {
 		x := start + float64(t)/float64(span)*width
-		if x > timelineWidth-1.5*tickRoom {
+		if x > module.TrainingBarWidth-1.5*module.TrainingTickRoom {
 			break
 		}
-		tick(x, tickLabel(t), "")
+		bar.Tick(x, tickLabel(t), "")
 	}
-	tick(timelineWidth, date(out.StartsAt.Add(span)), "end")
-	return tl
+	bar.Tick(module.TrainingBarWidth, module.TrainingDay(now, out.StartsAt.Add(span)), "end")
+	return bar
 }
 
 // skillPlansView is the /skills/plans page body.
@@ -282,9 +246,9 @@ type skillPlanDetail struct {
 	AttrsNote       string
 	AttrsLine       string
 	UnallocatedNote string
-	Timeline        *planTimeline // the training order drawn to scale; nil when nothing is left to train
-	Finish          string        // when the last skill finishes, UTC; "" when nothing is left
-	EVEText         string        // the plan as EVE's skill plan import reads it: one "Skill Name 4" line a level
+	Timeline        *module.TrainingBar // the training order drawn to scale; nil when nothing is left to train
+	Finish          string              // when the last skill finishes, UTC; "" when nothing is left
+	EVEText         string              // the plan as EVE's skill plan import reads it: one "Skill Name 4" line a level
 	Remap           *remapView
 	ConfirmDelete   bool
 
@@ -941,10 +905,6 @@ func (app *plans) handleSkillPlanItemAdd(w http.ResponseWriter, r *http.Request)
 		PlanID: planID, SkillTypeID: skillID, TargetLevel: int64(level), Position: pos,
 	}); err != nil {
 		logging.Errorf("skill plans: add skill %d to plan %d: %v", skillID, planID, err)
-	}
-	if r.FormValue("return") == "character" {
-		http.Redirect(w, r, fmt.Sprintf("/character/?character=%d#browse", characterID), http.StatusSeeOther)
-		return
 	}
 	skillPlansRedirect(w, r, characterID, planID)
 }

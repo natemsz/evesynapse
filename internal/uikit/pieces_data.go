@@ -137,6 +137,15 @@ var dataPieces = []Piece{
 		Data: exampleHours(),
 	},
 	{
+		ID: "training-bar", Name: "Training timeline", Group: Data,
+		Says: "The training still ahead of a character, to scale from now on: a segment for each level, dates under it, and a legend. Build it from a module.TrainingBar with Segment, Tick and Key. The kinds are module.TrainingNow, TrainingQueued, TrainingPlanned and TrainingPrereq, each with its own color; CutAt marks a segment drawn shorter than it is.",
+		Owns: []string{"l-train", "l-train-ticks"},
+		Narrow: []Form{
+			{"", "It is as wide as the block it sits in. Dates under it need module.TrainingTickRoom between them to stay apart on a phone."},
+		},
+		Data: exampleTraining(),
+	},
+	{
 		ID: "isk-flow", Name: "ISK flow", Group: Data,
 		Says: "What was destroyed and what was lost over time: a column a day or a week, above and below one line. Build it with module.NewISKFlow, add each fight, and draw what Drawn returns. It returns nil when no fight was counted.",
 		Owns: []string{"l-flow", "l-flow-key", "l-flow-axis", "l-flow-col", "l-flow-hit", "l-flow-up", "l-flow-down", "l-flow-ticks"},
@@ -185,6 +194,23 @@ func exampleHours() []module.DayHour {
 }
 
 // exampleFlow is a fortnight with a good weekend and a bad evening.
+func exampleTraining() *module.TrainingBar {
+	bar := &module.TrainingBar{}
+	bar.Segment(module.TrainingNow, 0, 140, "Mechanics V, 1d 15h")
+	bar.Segment(module.TrainingQueued, 140, 360, "Gunnery IV, 4d 5h")
+	bar.Segment(module.TrainingPrereq, 500, 180, "Engineering IV, 2d 2h")
+	bar.Segment(module.TrainingPlanned, 680, 320, "Shield Operation V, 3d 18h")
+	bar.Tick(0, "Now", "start")
+	bar.Tick(140, "Dec 28", "")
+	bar.Tick(500, "Jan 1", "")
+	bar.Tick(1000, "Jan 7", "end")
+	bar.Key(module.TrainingNow, "In training")
+	bar.Key(module.TrainingQueued, "In the queue")
+	bar.Key(module.TrainingPlanned, "This plan")
+	bar.Key(module.TrainingPrereq, "Prerequisites in it")
+	return bar
+}
+
 func exampleFlow() *module.ISKFlow {
 	now := time.Now()
 	flow := module.NewISKFlow(now, 14, 1)

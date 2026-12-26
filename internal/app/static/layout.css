@@ -620,7 +620,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 @property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @supports (animation-timeline: scroll()) {
-  .l-seg--row {
+  :is(.l-seg--row, .l-tabbar) {
     scrollbar-width: none;
     mask:
       linear-gradient(#000, #000) no-clip subtract,
@@ -697,6 +697,29 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--hairl
 .l-hours > li:hover { background: var(--row-hover); }
 .l-hours > li > span { position: absolute; inset: auto 0 0 0; border-radius: 2px; background: var(--accent); }
 .l-hours-axis { display: flex; justify-content: space-between; margin: 0.2rem 0 0; color: var(--muted); font-size: var(--fs-2xs); }
+
+/* The training still ahead, to scale from now on, a segment a level and
+   its dates under it: what trains now, then the queue, then what a plan
+   adds. A line in the panel's color parts the segments, so short ones
+   still read as their own, and a wide slash says one is drawn shorter
+   than it is. */
+.l-train { margin: 0 0 var(--space-4); }
+.l-train:last-child { margin-bottom: 0; }
+.l-train > svg { display: block; width: 100%; height: 0.9rem; border-radius: var(--r-xs); background: var(--surface-inset); overflow: hidden; }
+.l-train .now { --seg: var(--info); }
+.l-train .queued { --seg: var(--level-queued); }
+.l-train .planned { --seg: color-mix(in srgb, var(--accent) 78%, var(--gold)); }
+.l-train .prereq { --seg: color-mix(in srgb, var(--accent) 34%, var(--surface-inset)); }
+.l-train rect { fill: var(--seg); stroke: var(--surface-pane); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.l-train rect:is(.planned, .prereq):hover { fill: var(--gold); }
+.l-train path { stroke: var(--surface-pane); stroke-width: 5px; vector-effect: non-scaling-stroke; }
+.l-train .legend-swatch { background: var(--seg); }
+.l-train .chart-legend { margin: var(--space-2) 0 0; }
+.l-train-ticks { position: relative; height: 1.1rem; margin-top: 0.25rem; }
+.l-train-ticks > span { position: absolute; top: 0; transform: translateX(-50%); color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.l-train-ticks > .start { transform: none; }
+.l-train-ticks > .end { transform: translateX(-100%); }
+.l-train-ticks > :not(.start, .end)::before { content: ""; position: absolute; left: 50%; top: -0.35rem; width: 1px; height: 0.25rem; background: var(--hairline); }
 
 /* ISK flow ({{template "isk-flow" .}}): destroyed above the line, lost
    below it, a column for each day or week. */

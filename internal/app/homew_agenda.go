@@ -214,7 +214,7 @@ func buildAgendaWidget(ctx context.Context, app *Application, in *widgetInput) a
 				}
 			}
 			if last, ok := in.Shared.QueueEnds()[id]; ok && last.After(now) {
-				add("skill", last, template.HTML("Skill queue runs out"), who, fmt.Sprintf("/character/%d/", id), id)
+				add("skill", last, template.HTML("Skill queue runs out"), who, fmt.Sprintf("/character/?character=%d&view=1", id), id)
 			}
 		}
 		if wants["industry"] && b.jobsKnown {

@@ -12,6 +12,7 @@ import (
 	json "github.com/goccy/go-json"
 
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -332,9 +333,9 @@ func fillLinkView(view *linkView, res linkResolved) {
 		fv := linkFeatureView{ID: row.ID, Title: row.Title, Ticked: true, Accent: linkAccent(row.Activities)}
 		if len(row.NeededBy) > 0 && !row.Pinned {
 			fv.Locked = true
-			fv.Why = "Needed by " + titleList(row.NeededBy)
+			fv.Why = "Needed by " + humanize.List(row.NeededBy, "and")
 		} else if len(row.NeededBy) > 0 {
-			fv.Why = "Also needed by " + titleList(row.NeededBy)
+			fv.Why = "Also needed by " + humanize.List(row.NeededBy, "and")
 		}
 		if len(row.Requires) > 0 {
 			var needs []string
@@ -345,7 +346,7 @@ func fillLinkView(view *linkView, res linkResolved) {
 					}
 				}
 			}
-			fv.Needs = titleList(needs)
+			fv.Needs = humanize.List(needs, "and")
 		}
 		for _, s := range row.Required {
 			fv.Required = append(fv.Required, linkScopeView{Scope: s.Scope, Unlocks: s.Unlocks})
@@ -446,7 +447,7 @@ func fillAdvanced(view *linkView, res linkResolved) {
 			fv.Ticked = true
 			if len(row.NeededBy) > 0 && !row.Pinned {
 				fv.Locked = true
-				fv.Why = "Needed by " + titleList(row.NeededBy)
+				fv.Why = "Needed by " + humanize.List(row.NeededBy, "and")
 			}
 		}
 		var needs []string
@@ -455,7 +456,7 @@ func fillAdvanced(view *linkView, res linkResolved) {
 				needs = append(needs, t)
 			}
 		}
-		fv.Needs = titleList(needs)
+		fv.Needs = humanize.List(needs, "and")
 		for _, s := range f.Required {
 			fv.Required = append(fv.Required, linkScopeView{Scope: s.Scope, Unlocks: s.Unlocks})
 		}

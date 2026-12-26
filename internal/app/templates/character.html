@@ -2,411 +2,336 @@
 {{define "pagetitle"}}<h1><span class="gt">Character</span></h1>{{end}}
 {{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
 
-{{/* One Clone Bay card, used by the directory and by the clones
-     surface: name, security chip, location, implant count, the
-     active clone's slot badges, and the rename form. */}}
-{{define "ovclone"}}
-<div class="ov-clone{{if .Selected}} sel{{end}}">
-  <a class="ov-clone-main" href="{{.Href}}">
-    <span class="ov-clone-r1">{{if .Active}}<span class="ov-activedot" aria-hidden="true"></span>{{end}}<span class="ov-clone-nm">{{.Name}}</span></span>
-    <span class="ov-clone-r2">{{if .SystemName}}{{.SystemSec}} {{.SystemName}} · {{end}}{{.Location}}<br>{{.ImplantCount}} implant{{if ne .ImplantCount 1}}s{{end}} installed</span>
-    {{if .SlotBadges}}<span class="ov-slotbadges">{{range .SlotBadges}}<i{{if not .Filled}} class="off"{{end}}>{{.Num}}</i>{{end}}</span>{{end}}
-  </a>
-  {{if .CloneID}}
-  <details class="ov-rename">
-    <summary>Rename</summary>
-    <form method="post" action="/character/clones/rename">
-      <input type="hidden" name="character" value="{{.CharacterID}}">
-      <input type="hidden" name="clone" value="{{.CloneID}}">
-      <input type="text" name="name" value="{{.CustomName}}" placeholder="Custom clone name" maxlength="60" aria-label="Custom name for {{.Name}}">
-      <button type="submit">Save</button>
-      <small>{{if .CustomName}}Named &ldquo;{{.CustomName}}&rdquo;. {{else if .ESIName}}ESI name &ldquo;{{.ESIName}}&rdquo;. {{end}}Empty clears the name.</small>
-    </form>
-  </details>
-  {{end}}
-</div>
-{{end}}
+{{/* A figure whose snapshot has not been read yet. */}}
+{{define "ov-unread"}}<span class="l-stat-value l-dim">—</span><span class="l-stat-sub">Not loaded yet</span>{{end}}
+
+{{/* How a skill goes on a plan, and off it. */}}
+{{define "ov-plan"}}{{if .Staged}}<a class="btn small" href="{{.DropHref}}" aria-label="Take {{.Name}} {{.Staged}} off the plan">{{.Staged}} planned &times;</a>{{end}}{{if .Add}}<a class="btn btn-quiet small" href="{{.StageHref}}" aria-label="Plan {{.Name}} {{.Add}}">+ Plan {{.Add}}</a>{{end}}{{end}}
+
+{{define "ov-implant"}}<li><span class="l-dim">{{if .Slot}}{{.Slot}}{{end}}</span><span>{{itemLink .TypeID .Name}}</span><span class="l-dim">{{.Bonus}}</span></li>{{end}}
 
 {{define "content"}}
-
 {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
 
 {{if .CharacterPage}}
-  {{if .CharacterPage.Loaded}}
-  {{$v := .CharacterPage}}
-  {{$ov := .CharacterPage.Overview}}
-  <div class="l-page">
+{{$v := .CharacterPage}}
+{{if $v.Loaded}}
+{{$ov := $v.Overview}}
+{{/* On a narrow page an open skill has the page to itself. */}}
+{{$root := ""}}{{if $ov.Insp}}{{$root = " l-root"}}{{end}}
+<div class="l-page">
 
-  <div class="ov-head">
-    <div class="ov-head-main">
-      <p class="ov-sub">{{if $v.SkillsKnown}}{{$v.SkillsCount}} trained skills{{end}}{{if $v.ClonesKnown}} · {{len $v.JumpClones}} jump clones{{end}}{{if $v.PIKnown}} · {{$v.PIColonies}} colonies{{end}}{{if $v.CorpName}} · {{$v.CorpName}}{{if $v.CorpTicker}} [{{$v.CorpTicker}}]{{end}}{{end}}</p>
-      <div class="ov-picker">{{template "charselector" .CharChars}}</div>
+<div class="l-head{{$root}}">
+  <div class="l-subject ov-who">
+    <div class="l-pic"><img src="{{portrait $v.CharacterID 128}}" alt="" width="56" height="56"></div>
+    <div class="l-subject-id">
+      <h2 class="l-keepcase">{{$v.CharacterName}}</h2>
+      <p class="ov-facts">
+        {{if $v.CorpName}}<span>{{corpLink $v.CorpID $v.CorpName}}{{with $v.CorpTicker}} [{{.}}]{{end}}</span>{{end}}
+        {{with $v.CorpTitle}}<span>{{.}}</span>{{end}}
+        {{with $v.SecurityStatus}}<span>Security status {{.}}</span>{{end}}
+        {{if $v.OnlineKnown}}{{if $v.Online}}<span class="pos">Online now</span>{{else}}<span>Offline{{with $v.LastLogout}} since {{.}}{{end}}</span>{{end}}{{end}}
+      </p>
     </div>
-    <div class="ov-share">
-      <button type="button" class="btn ov-share-btn" data-share-card="{{$v.Share.ID}}" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#ico-share"/></svg> Share pilot card</button>
-      <a class="ov-share-link" href="{{$v.ShareProfileHref}}">View public profile</a>
-    </div>
-    {{if $v.SkillsKnown}}
-    <div class="ov-total">
-      <div class="ov-total-v">{{$ov.TotalSPCompact}} SP</div>
-      <div class="ov-total-l">Total skill points</div>
-      {{if $v.UnallocatedSP}}<div class="ov-total-u">{{$v.UnallocatedSP}} unallocated</div>{{end}}
-    </div>
-    {{end}}
   </div>
+  <div class="l-head-pick ov-pick">{{template "charselector" .CharChars}}</div>
+  <div class="l-head-act">
+    <a class="btn btn-quiet ov-act" href="{{$v.ShareProfileHref}}"><svg aria-hidden="true"><use href="#ico-pilot"/></svg><span>Public Profile</span></a>
+    <button type="button" class="btn ov-act" data-share-card="{{$v.Share.ID}}" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#ico-share"/></svg><span>Share Pilot Card</span></button>
+  </div>
+</div>
+{{template "sharecard" $v.Share}}
 
-  {{template "sharecard" $v.Share}}
+{{if $v.TrainedEntries}}
+<div class="ov-banner{{$root}}" role="status">
+  <span class="ov-bchip">Trained since your last visit</span>
+  <ul class="ov-blist">
+  {{range $v.TrainedEntries}}
+  <li><span class="ov-bitem">{{.Skill}} <span class="lv">Level {{.Level}}</span> <span class="when">({{.When}})</span></span>{{if .StageHref}} <a class="ov-badd" href="{{.StageHref}}">+ Plan {{.NextName}}</a>{{end}}</li>
+  {{end}}
+  </ul>
+  <form class="ov-bx" method="post" action="/notifications/read">
+    <input type="hidden" name="kind" value="skill">
+    <input type="hidden" name="character" value="{{$v.CharacterID}}">
+    <input type="hidden" name="return" value="{{$ov.Here}}">
+    <button type="submit" aria-label="Dismiss the trained banner">&#10005;</button>
+  </form>
+</div>
+{{end}}
 
-  {{if $v.TrainedEntries}}
-  <div class="ov-banner l-root" role="status">
-    <span class="ov-bchip">Trained since your last visit</span>
-    <ul class="ov-blist">
-    {{range $v.TrainedEntries}}
-    <li><span class="ov-bitem">{{.Skill}} <span class="lv">Level {{.Level}}</span> <span class="when">({{.When}})</span></span>{{if .StageHref}} <a class="ov-badd" href="{{.StageHref}}">+ Plan L{{.NextLevel}}</a>{{end}}</li>
-    {{end}}
-    </ul>
-    <form class="ov-bx" method="post" action="/notifications/read">
-      <input type="hidden" name="kind" value="skill">
+<div class="l-split l-focus{{$root}}" data-narrow="figures">
+  <div class="l-stat"><span class="l-stat-label">Skill Points</span>
+    {{if $v.SkillsKnown}}<span class="l-stat-value" title="{{battleNum $v.TotalSP}} SP">{{$ov.SP}}</span><span class="l-stat-sub{{if $v.UnallocatedSP}} keep{{end}}">{{$ov.Trained}} skill{{if ne $ov.Trained 1}}s{{end}}{{if $v.UnallocatedSP}} · {{battleNum $v.UnallocatedSP}} unallocated{{end}}</span>{{else}}{{template "ov-unread"}}{{end}}</div>
+  <a class="l-stat" href="/wallet/?character={{$v.CharacterID}}"><span class="l-stat-label">Wallet</span>
+    {{if $v.WalletKnown}}<span class="l-stat-value" title="{{$ov.ISK}} ISK">{{$ov.Wallet}} <small>ISK</small></span><span class="l-stat-sub">Updated {{index $v.Read "wallet"}}</span>{{else}}{{template "ov-unread"}}{{end}}</a>
+  <div class="l-stat"><span class="l-stat-label">In System</span>
+    {{if $v.LocationKnown}}<span class="l-stat-value text">{{$v.SystemSec}} {{systemLink $v.SystemID $v.SystemName}}{{mapJump $v.SystemID $v.SystemName}}</span><span class="l-stat-sub">{{if $v.Docked.Name}}{{placeLink $v.Docked}}{{else}}In space{{end}}</span>{{else}}{{template "ov-unread"}}{{end}}</div>
+  <div class="l-stat"><span class="l-stat-label">Ship</span>
+    {{if $v.ShipKnown}}<span class="l-stat-value text">{{itemLink $v.ShipTypeID $v.ShipTypeName}}</span><span class="l-stat-sub">{{with $v.ShipName}}&ldquo;{{.}}&rdquo;, {{end}}{{$v.ShipGroupName}}</span>{{else}}{{template "ov-unread"}}{{end}}</div>
+  <div class="l-stat"><span class="l-stat-label">Clone Jump</span>
+    {{with $ov.CloneJump}}{{if .Known}}<span class="l-stat-value text">{{if .Ready}}<span class="pos">Ready</span>{{else}}<span class="countdown" data-finish="{{.Until}}" title="{{.At}}">in {{.Left}}</span>{{end}}</span><span class="l-stat-sub">{{if $v.FatigueLeft}}Jump fatigue for {{$v.FatigueLeft}}{{else if $v.FatigueKnown}}No jump fatigue{{end}}</span>{{else}}{{template "ov-unread"}}{{end}}{{end}}</div>
+</div>
+
+{{with $ov.Training}}
+<section class="l-panel ov-training{{$root}}" aria-labelledby="ov-training">
+  <div class="l-panel-head"><h2 id="ov-training">Training</h2>{{if moduleOn "skillplans"}}<a href="/skills/plans?character={{$v.CharacterID}}">Skill Plans</a>{{end}}</div>
+  {{if .Name}}
+  <p class="ov-now"><b>{{.Name}}</b>{{.Boxes}}{{if .Until}}<span>finishes <span class="countdown" data-finish="{{.Until}}">in {{.Left}}</span></span>{{with .SPHour}}<span class="l-dim">{{.}}</span>{{end}}<span class="ov-ends l-dim">Queue ends {{.Ends}}</span>{{else}}<span>The queue is paused</span>{{end}}</p>
+  {{with .Bar}}{{template "training-bar" .}}{{end}}
+  {{if gt (len .Queue) 1}}
+  <details class="ov-fold">
+    <summary>Whole queue ({{len .Queue}})</summary>
+    <table data-narrow="scroll">
+      <thead><tr><th>Skill</th><th class="num">Time</th><th class="num">Finishes</th></tr></thead>
+      <tbody>{{range .Queue}}<tr><td><a href="{{.Href}}">{{.Name}}</a></td><td class="num">{{or .Time "—"}}</td><td class="num">{{or .Finish "—"}}</td></tr>{{end}}</tbody>
+    </table>
+  </details>
+  {{end}}
+  {{else}}<p class="l-dim">{{if $v.QueueKnown}}Nothing in training. The queue is empty.{{else}}The skill queue has not loaded yet.{{end}}</p>{{end}}
+</section>
+{{end}}
+
+<div{{if $ov.Insp}} class="l-root"{{end}}>{{template "ui-tabbar" $ov.Tabs}}</div>
+
+{{with $ov.Tabs.Panel "skills"}}<div {{template "ui-tabpanel" .}}>
+  {{with $ov.Staged}}
+  <section class="l-panel ov-staged{{$root}}" aria-labelledby="ov-staged">
+    <div class="l-panel-head"><h2 id="ov-staged">Skills to plan</h2><a href="{{.ClearHref}}">Clear</a></div>
+    {{range .Items}}<div class="modrow"><span class="modrow-name">{{.Name}} {{.Level}}</span><span class="modrow-val">{{or .Takes .Note}} <a href="{{.DropHref}}" aria-label="Take {{.Name}} off the plan">&#10005;</a></span></div>{{end}}
+    {{if .TotalSP}}<div class="insp-total"><span>Total</span><span>{{.TotalSP}} SP · {{.TotalTime}}</span></div>{{end}}
+    {{if or .StartsNote .PrereqNote}}<p class="l-note">{{.StartsNote}} {{.PrereqNote}}</p>{{end}}
+    <form class="l-cluster ov-save" method="post" action="/skills/plans/items-add-bulk">
       <input type="hidden" name="character" value="{{$v.CharacterID}}">
-      <input type="hidden" name="return" value="/character/?character={{$v.CharacterID}}{{if $v.State.View}}&amp;view=1{{end}}">
-      <button type="submit" aria-label="Dismiss the trained banner">&#10005;</button>
+      <input type="hidden" name="items" value="{{.Text}}">
+      {{if .Plans}}<select name="plan" aria-label="Skill plan">{{template "options" .Plans}}</select>
+      <button type="submit" class="btn">Save to Plan</button>
+      {{else}}<a class="btn" href="/skills/plans?character={{$v.CharacterID}}">Create a Skill Plan</a>{{end}}
+      {{with .Export}}<button type="button" class="btn btn-quiet" data-copy data-copy-text="{{.}}" title="Copies the plan for the game's skill plan import (Import from clipboard in the Skill Plans window)">Copy for EVE</button>{{end}}
     </form>
-  </div>
+  </section>
   {{end}}
 
-  <div class="l-tiles l-tiles--cards ov-cards l-root">
-    {{if $v.IdentityKnown}}
-    <div class="l-panel ov-card">
-      <div class="ov-chead"><span>Pilot</span>{{if $v.OnlineKnown}}{{if $v.Online}}<span class="ov-live">Online now</span>{{else}}<span class="ov-live dim">Offline</span>{{end}}{{end}}</div>
-      <div class="ov-entity">
-        <span class="ov-portrait"><img src="{{$v.PortraitURL}}" alt="" width="56" height="56">{{if $v.SecurityStatus}}<span class="ov-secchip">{{$v.SecurityStatus}}</span>{{end}}</span>
-        <div class="ov-entity-main">
-          <div class="ov-nm">{{$v.CharacterName}}</div>
-          {{if $v.CharacterTitle}}<div class="ov-title">{{$v.CharacterTitle}}</div>{{end}}
-          {{if $v.CorpName}}<div class="ov-corp">{{corpLink $v.CorpID $v.CorpName}}{{if $v.CorpTicker}} [{{$v.CorpTicker}}]{{end}}</div>{{end}}
-          {{if $v.AllianceName}}<div class="ov-alliance">{{allianceLink $v.AllianceID $v.AllianceName}}</div>{{end}}
-        </div>
-      </div>
-      <div class="ov-trows">
-        <div class="tr"><span class="k">Status</span><span>{{if $v.Birthday}}Born {{$v.Birthday}} · {{end}}Security status {{$v.SecurityStatus}}</span></div>
-        {{if $v.CorpTitle}}<div class="tr"><span class="k">Corp title</span><span>{{$v.CorpTitle}}</span></div>{{end}}
-        {{if $v.AchievementScoreKnown}}<div class="tr"><span class="k">Achievement score</span><span class="ov-ach-val">{{$v.AchievementScore}}</span></div>{{end}}
-        {{if $v.OnlineKnown}}
-        <div class="tr"><span class="k">Logins</span><span>{{if not $v.Online}}{{if $v.LastLogin}}Last login {{$v.LastLogin}} · {{end}}{{end}}{{$v.Logins}} logins</span></div>
-        {{end}}
-        {{if $v.SkillsKnown}}
-        <div class="tr"><span class="k">Skill points</span><span class="ov-sp-val">{{$v.TotalSP}} SP{{if $v.SkillsCount}} <small class="ov-skills-cnt">({{$v.SkillsCount}} skills)</small>{{end}}</span></div>
-        {{if $v.UnallocatedSP}}<div class="tr"><span class="k">Unallocated SP</span><span class="ov-unalloc">{{$v.UnallocatedSP}}</span></div>{{end}}
-        {{end}}
-        {{if $v.WalletKnown}}
-        <div class="tr"><span class="k">Wallet balance</span><span class="ov-wallet-val">{{$v.ISK}} ISK</span></div>
-        {{end}}
-      </div>
-    </div>
-    {{end}}
-
-    {{if or $v.LocationKnown $v.ShipKnown}}
-    <div class="l-panel ov-card">
-      <div class="ov-chead"><span>Current location &amp; active ship</span>{{if $v.DockedAt}}<span class="ov-live">Docked</span>{{else if $v.LocationKnown}}<span class="ov-live dim">In space</span>{{end}}</div>
-      <div class="ov-entity">
-        {{if $v.ShipKnown}}
-        <span class="ov-ship-art">
-          <img src="{{typeRender $v.ShipTypeID 128}}" data-fallback-src="https://images.evetech.net/types/{{$v.ShipTypeID}}/icon?size=64" alt="{{$v.ShipTypeName}}" width="56" height="56" loading="lazy">
-        </span>
-        <div class="ov-entity-main">
-          <div class="ov-ship-title">{{if and $v.ShipName (ne $v.ShipName $v.ShipTypeName)}}<span class="ov-shipname">&ldquo;{{$v.ShipName}}&rdquo;</span> {{end}}{{itemLink $v.ShipTypeID $v.ShipTypeName}}</div>
-          {{if $v.ShipGroupName}}<div class="ov-ship-group muted">{{$v.ShipGroupName}}</div>{{end}}
-        </div>
-        {{else}}
-        <div class="ov-entity-main">
-          <div class="ov-nm muted">No active ship</div>
-        </div>
-        {{end}}
-      </div>
-      <div class="ov-trows">
-        {{if $v.LocationKnown}}
-        <div class="tr">
-          <span class="k">System</span>
-          <span class="ov-locval">{{$v.SystemSec}} <span class="ov-sys">{{systemLink $v.SystemID $v.SystemName}}</span>{{mapJump $v.SystemID $v.SystemName}}{{if $v.RegionName}} <span class="muted">· {{regionLink $v.RegionID $v.RegionName}}</span>{{end}}</span>
-        </div>
-        {{if $v.DockedAt}}
-        <div class="tr"><span class="k">Docked</span><span class="ov-stn">{{placeLink $v.DockedRef}}</span></div>
-        {{else}}
-        <div class="tr"><span class="k">Position</span><span class="muted">In space</span></div>
-        {{end}}
-        {{end}}
-      </div>
-    </div>
-    {{end}}
-
-    {{if or $v.FatigueKnown $v.ClonesKnown}}
-    <div class="l-panel ov-card">
-      <div class="ov-chead"><span>Jump timers</span></div>
-      <div class="ov-trows">
-        {{if $v.FatigueKnown}}
-        <div class="tr"><span class="k">Fatigue left</span>{{if eq $v.FatigueLeft "ready"}}<span class="ov-tag ok">None · ready</span>{{else}}<span class="ov-tag warn">{{$v.FatigueLeft}}</span>{{end}}</div>
-        <div class="tr"><span class="k">Fatigue expires</span><span class="ov-date">{{if $v.FatigueUntil}}{{$v.FatigueUntil}}{{else}}-{{end}}</span></div>
-        <div class="tr"><span class="k">Last jump</span><span class="ov-date">{{if $v.LastJump}}{{$v.LastJump}}{{else}}-{{end}}</span></div>
-        {{end}}
-        {{if $v.ClonesKnown}}
-        <div class="tr"><span class="k">Clone jump</span>{{if eq $ov.CloneJumpLeft "ready"}}<span class="ov-tag ok">Ready</span>{{else if $ov.CloneJumpLeft}}<span class="ov-tag warn">Ready <span class="countdown" data-finish="{{$ov.CloneJumpRaw}}">{{$ov.CloneJumpLeft}}</span></span>{{else}}<span class="ov-date">-</span>{{end}}</div>
-        {{end}}
-        {{if $v.LastLogout}}<div class="tr"><span class="k">Last logout</span><span class="ov-date">{{$v.LastLogout}}</span></div>{{end}}
-      </div>
-    </div>
-    {{end}}
-
-    {{if or $v.PIKnown $v.PINotEnabled}}
-    <div class="l-panel ov-card">
-      <div class="ov-chead"><span>Planetary industry{{if $v.PIKnown}} · {{$v.PIColonies}} colon{{if eq $v.PIColonies 1}}y{{else}}ies{{end}}{{end}}</span></div>
-      {{if $v.PIKnown}}
-      {{if $v.PISoonestIn}}<div class="ov-pibig">Soonest expiry {{$v.PISoonestIn}}</div>{{else if $v.PISoonest}}<div class="ov-pibig">Soonest expiry {{$v.PISoonest}}</div>{{end}}
-      <div class="ov-pisub">{{if $v.PIExpired}}<span class="bad">{{$v.PIExpired}} extractor{{if ne $v.PIExpired 1}}s{{end}} expired</span> · {{end}}<a href="/planets/?character={{$v.CharacterID}}">My Colonies</a></div>
-      {{if $ov.ColonyPills}}<div class="ov-pipills">{{range $ov.ColonyPills}}<span class="ov-pipill {{.Class}}">{{.Planet}} · {{.Label}}</span>{{end}}</div>{{end}}
-      {{else}}
-      <div class="ov-pisub">Not enabled for this character. <a href="/planets/?character={{$v.CharacterID}}">Re-link it to enable</a>.</div>
-      {{end}}
-    </div>
-    {{end}}
-  </div>
-
-  {{$depth := 0}}{{if or (ne $v.State.Surface "sheet") $ov.GroupPicked}}{{$depth = 1}}{{end}}{{if and $ov.InspOpen (or $ov.SkillInsp $ov.CloneInsp)}}{{$depth = 2}}{{end}}
-  <div class="l-console ov" data-depth="{{$depth}}"{{if or $ov.SkillInsp $ov.CloneInsp}} data-insp="ambient"{{end}} data-land-top>
+  {{if $v.SkillsKnown}}
+  <div class="l-console ov-skills" data-depth="{{if $ov.Insp}}2{{else}}1{{end}}" data-land-top>
   <div class="l-panes">
-    <section class="l-pane l-pane--dir ov-dir" aria-label="Skill directory and clone bay">
-      {{if $v.SkillsKnown}}
-      <div class="l-pane-bar">
-        <h2 class="l-pane-title ov-h">Skill directory <span class="cnt">{{len $ov.DirGroups}} groups</span></h2>
-        <input class="ov-dirsearch" type="search" placeholder="Filter skill groups..." aria-label="Filter skill groups" data-ov-filter>
-      </div>
-      <div class="dirlist" data-ov-dirlist>
-        <a class="diritem{{if $ov.DirAll.Selected}} on{{end}}" href="{{$ov.DirAll.Href}}" data-name="all categories" data-l-step="in">
-          <span class="dir-top"><span class="dir-name">All categories</span><span class="dir-val">{{$ov.DirAll.SPCompact}}</span></span>
-          <span class="dir-sub"><span>{{$ov.DirAll.Trained}} trained · {{$ov.DirAll.Total}} in the catalog</span><span>{{$ov.DirAll.ShareLabel}}</span></span>
-          <span class="sharebar"><span class="fill {{geo "w" 100}}"></span></span>
-        </a>
-        {{range $ov.DirGroups}}
-        <a class="diritem{{if .Selected}} on{{end}}" href="{{.Href}}" data-name="{{.Name}}" data-l-step="in">
-          <span class="dir-top"><span class="dir-name">{{.Name}}</span><span class="dir-val">{{.SPCompact}}</span></span>
-          <span class="dir-sub"><span>{{.Trained}} trained · {{.Total}} total</span><span>{{.ShareLabel}}</span></span>
-          <span class="sharebar"><span class="fill {{geo "w" .SharePct}}"></span></span>
+    <nav class="l-pane l-pane--dir" aria-label="Skill groups">
+      <div class="l-pane-bar"><h2 class="l-pane-title">Skill Groups</h2></div>
+      <div class="dirlist">
+        {{range $ov.Groups}}
+        <a class="diritem{{if .Selected}} on{{end}}" href="{{.Href}}"{{if .Selected}} aria-current="true"{{end}} title="{{.Trained}} of {{.Total}} skills trained, {{.Share}}% of the skill points">
+          <span class="dir-top"><span class="dir-name">{{.Name}} <small>{{.Trained}}/{{.Total}}</small></span><span class="dir-val">{{.SP}}</span></span>
+          <span class="sharebar"><span class="fill {{geo "w" .Share}}"></span></span>
         </a>
         {{end}}
       </div>
-      {{end}}
+    </nav>
 
-      {{if or $v.ClonesKnown $v.ImplantsKnown}}
-      <div class="ov-dirsec">
-        <h2 class="ov-h">Clone bay <span class="cnt">active + {{len $v.JumpClones}} jump</span></h2>
-        {{if $v.ClonesKnown}}<p class="ov-dirsub">Home location: {{$v.HomeLocation}}<br>Last clone jump: {{$v.LastCloneJump}}</p>{{end}}
-        {{range $ov.DirClones}}{{template "ovclone" .}}{{end}}
-      </div>
-      {{end}}
-    </section>
-
-    <section class="l-pane l-pane--main ov-main" aria-label="Character sheet">
-      <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="{{if $ov.BackHref}}{{$ov.BackHref}}{{else}}/character/?character={{$v.CharacterID}}{{if $v.State.View}}&amp;view=1{{end}}{{end}}">Skill directory</a></div>
-      <div class="crumbs"><span>Character</span><span class="crumb-sep">&rsaquo;</span>{{if $ov.BackHref}}<a href="{{$ov.BackHref}}">{{$v.CharacterName}}</a>{{else}}<span>{{$v.CharacterName}}</span>{{end}}<span class="crumb-sep">&rsaquo;</span><span class="crumb-here">{{if eq $v.State.Surface "clones"}}Clones &amp; implants{{else}}{{$ov.GroupName}}{{end}}</span></div>
-      <nav class="l-tabbar" aria-label="Character sheet">{{range $ov.Tabs}}<a href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}{{with .Count}} <span class="cnt">{{.}}</span>{{end}}</a>{{end}}</nav>
-
-      {{if eq $v.State.Surface "clones"}}
-        <div class="ov-clonelist">
-          {{range $ov.DirClones}}{{template "ovclone" .}}{{end}}
-        </div>
-        <p class="ov-note">Pick a clone in the list or the Clone Bay to inspect its implants. The active clone is the pod this character is in now; jump clones wait at their stations.</p>
-      {{else}}
-        {{if $ov.ShowTraining}}
-        <div class="ov-trainstrip">
-          <div class="ov-ts-head"><span>Now training</span>{{if $ov.TrainingDone}}<span class="cd">Finishes <span class="countdown" data-finish="{{$ov.TrainingDone}}"></span></span>{{end}}</div>
-          <div class="ov-trainnow"><span class="sk">{{$ov.TrainName}}</span><span class="ov-sub">training to Level {{$ov.TrainToRoman}}</span>{{$ov.TrainBoxes}}{{if $ov.TrainSPHour}}<span class="ov-sub">{{$ov.TrainSPHour}}</span>{{end}}</div>
-          {{if $ov.QueueChips}}
-          <p class="ov-qsum"><b>Queue</b> · {{$ov.QueueAfter}} skill{{if ne $ov.QueueAfter 1}}s{{end}} after this one</p>
-          <ol class="ov-qlist">
-            {{range $ov.QueueChips}}<li class="ov-qline"><span class="qn">{{.Num}}</span><span class="qnm">{{.Name}}</span>{{.Boxes}}</li>{{end}}
-          </ol>
-          {{end}}
-          {{if $v.CompletesAt}}<p class="ov-ts-foot">Queue completes {{$v.CompletesAt}}</p>{{end}}
-        </div>
-        {{end}}
-
-        {{with $ov.Staged}}
-        <div class="ov-stagedstrip slotsec">
-          <h4>Staged plan <small>not saved yet</small></h4>
-          {{range .Items}}
-          <div class="modrow">
-            <span class="modrow-name">{{.Name}} <small>to {{.Roman}}</small></span>
-            <span class="modrow-val">{{if .SP}}{{.SP}} · {{.Time}}{{else}}{{.Note}}{{end}}</span>
-            <a class="ov-unstage" href="{{.DropHref}}" aria-label="Remove {{.Name}} from the staged plan">&#10005;</a>
-          </div>
-          {{end}}
-          {{if .TotalSP}}<div class="insp-total"><span>Total</span><span>{{.TotalSP}} SP · {{.TotalTime}}</span></div>{{end}}
-          {{if .StartsNote}}<p class="insp-note">{{.StartsNote}}</p>{{end}}
-          {{if .PrereqNote}}<p class="insp-note">{{.PrereqNote}}</p>{{end}}
-          {{if .Export}}
-          <div class="ov-export">
-            <button type="button" class="btn" data-copy data-copy-from="ov-plan-text">Copy EVE plan</button>
-            <details>
-              <summary>Plan text, in the game's format</summary>
-              <pre id="ov-plan-text">{{.Export}}</pre>
-            </details>
-          </div>
-          {{end}}
-          {{if .SavePlanID}}
-          <form method="post" action="/skills/plans/items-add-bulk" class="ov-staged-save">
-            <input type="hidden" name="character" value="{{$v.CharacterID}}">
-            <input type="hidden" name="plan" value="{{.SavePlanID}}">
-            <input type="hidden" name="items" value="{{.ItemsField}}">
-            <button type="submit" class="btn">Save staged to {{$ov.PlanName}}</button>
-          </form>
-          {{end}}
-        </div>
-        {{end}}
-
-        {{if $ov.ShowImplantStrip}}
-        <div class="ov-canstrip">
-          <div class="ov-cs-head"><span>Active clone implants: pick a slot range to inspect the pod</span><span class="tot">{{$ov.SlotsFilled}} of 10 slots filled{{if $v.DockedAt}} · {{$v.DockedAt}}{{end}}</span></div>
-          <div class="ov-cangrid">
-            {{range $ov.ImplantCards}}<a class="ov-can" href="{{.Href}}"><span class="ov-can-box">{{.Range}}</span><span class="ov-can-main"><span class="ov-can-nm">{{.Title}}</span><span class="ov-can-mt">{{if .Names}}{{.Names}}{{else}}No implants{{end}}{{if .Note}} · {{.Note}}{{end}}</span></span><span class="ov-can-go">&rsaquo;</span></a>{{end}}
-          </div>
-        </div>
-        {{end}}
-
-        <form class="ov-tools controls-sm" method="get" action="/character/">
-          {{range $ov.Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
-          {{if ne $v.State.Level "all"}}<input type="hidden" name="lvl" value="{{$v.State.Level}}">{{end}}
-          <span class="seg-group"><span class="seg-label">Skill filters</span>{{template "switch" (switchOf "Skill level filters" $ov.LevelChips)}}</span>
-          {{if and (moduleOn "skillplans") $v.Plans}}
-          <label class="ov-planpick">Add to plan:
-            <select name="plan">{{range $v.Plans}}<option value="{{.ID}}"{{if eq .ID $ov.PlanID}} selected{{end}}>{{.Name}}</option>{{end}}</select>
-          </label>
-          {{else if moduleOn "skillplans"}}<p class="ov-note ov-planpick"><a href="/skills/plans?character={{$v.CharacterID}}">Create a skill plan</a> to stage skills from this page.</p>{{end}}
-          <span class="ov-find"><input class="ov-search" type="search" name="q" value="{{$v.State.Query}}" placeholder="Search skills in the sheet and the browse catalog..." aria-label="Search skills">
-          <button class="btn" type="submit">Search</button></span>
+    <section class="l-pane l-pane--main" id="skill-list" aria-label="Skills">
+      <div class="ov-tools">
+        <form class="ov-group" method="get" action="/character/" data-auto-submit>
+          {{range $ov.ListFields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+          <select name="group" aria-label="Skill group">{{template "options" $ov.GroupPicks}}</select>
+          <noscript><button class="btn" type="submit">Show</button></noscript>
         </form>
-
-        {{if $ov.ShowBrowseNote}}
-        <p class="ov-note">Skill data is still loading. The full catalog appears when the static data import finishes{{if .IsAdmin}}; progress is on the <a href="/admin/sync/">Sync page</a>{{end}}.</p>
-        {{else if $ov.Rows}}
-        <div class="tw">
-        <table class="ov-table ov-skills">
-          <thead><tr><th>Skill / Group</th><th>Level &amp; Rank</th><th>Attributes</th><th class="r">Skill points</th><th class="r">Plan</th></tr></thead>
-          <tbody>
-          {{range $ov.Rows}}
-          <tr{{if .Selected}} class="sel"{{end}}>
-            <td><a class="ov-cell" href="{{.SelectHref}}"><span class="ov-lvl{{if .Untrained}} zero{{end}}"><span>{{.LevelTile}}</span></span><span class="ov-cell-main"><span class="ov-nmline"><span class="ov-nm">{{.Name}}</span>{{if .Mastered}}<span class="ov-tag mastered">Mastered</span>{{else if .Untrained}}<span class="ov-tag untrained">Untrained</span>{{end}}</span><span class="ov-sub">{{.Group}}</span></span></a></td>
-            <td>{{.Boxes}}<div class="ov-rank">{{if .Rank}}Rank {{.Rank}}{{end}}</div></td>
-            <td>{{if .AttrPair}}<span class="ov-attr">{{.AttrPair}}</span>{{end}}</td>
-            <td class="r"><span class="ov-val">{{.SP}}{{if .MaxSP}}<small>of {{.MaxSP}} SP</small>{{end}}</span></td>
-            <td class="r">{{if .StagedLevel}}<a class="ov-staged" href="{{.SelectHref}}">Staged L{{.StagedLevel}}</a>{{else if .StageLevel}}<a class="btn btn-quiet small" href="{{.StageHref}}">+ Plan L{{.StageLevel}}</a>{{else}}<span class="ov-sub">-</span>{{end}}</td>
-          </tr>
-          {{end}}
-          </tbody>
-        </table>
-        </div>
-        {{else}}
-        <p class="ov-note">{{$ov.RowsNote}}</p>
+        <form class="ov-find" method="get" action="/character/">
+          {{range $ov.ListFields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+          <input type="search" name="q" value="{{$v.State.Query}}" placeholder="Search all skills" aria-label="Search all skills by name or group">
+          <button class="btn" type="submit">Search</button>
+        </form>
+        {{template "switch" (switchOf "Skills by level" $ov.Levels)}}
+      </div>
+      {{if $ov.Rows}}
+      <table class="ov-list" data-narrow="scroll">
+        <thead><tr><th>Skill</th><th>Level</th><th class="num ov-more ov-points">Skill points of max</th><th class="ov-more" title="With this character's attributes and implants as they are now, without the skills it needs first">Next level</th>{{if moduleOn "skillplans"}}<th><span class="visually-hidden">Plan</span></th>{{end}}</tr></thead>
+        <tbody>
+        {{range $ov.Rows}}
+        <tr data-row-sel data-sel="{{.Href}}"{{if .Selected}} class="yours"{{end}}>
+          <td><a href="{{.Href}}" data-l-step="in"{{if .Selected}} aria-current="true"{{end}}>{{.Name}}</a> <small class="l-dim">{{.RankText}}{{if not $v.State.Group}}<span class="ov-more"> · {{.GroupName}}</span>{{end}}</small></td>
+          <td>{{.Boxes}}</td>
+          <td class="num ov-more ov-points">{{.SPText}}{{with .MaxSP}} <span class="l-dim">/ {{.}}</span>{{end}}</td>
+          <td class="ov-more">{{with .Next}}{{if not .Level}}<span class="l-dim">—</span>{{else if eq .State "training"}}{{.Level}} <span class="countdown" data-finish="{{.Until}}">in {{.In}}</span>, training{{else if eq .State "queued"}}{{.Level}} queued{{with .On}}, done {{.}}{{end}}{{else}}{{.Level}}{{with .In}} in {{.}}{{end}}{{end}}{{end}}</td>
+          {{if moduleOn "skillplans"}}<td class="ov-plan">{{template "ov-plan" .}}</td>{{end}}
+        </tr>
         {{end}}
-
-      {{end}}
+        </tbody>
+      </table>
+      {{template "pager" $ov.Pager}}
+      {{else}}<p class="l-dim">{{$ov.RowsNote}}</p>{{end}}
+      {{if not $v.CatalogLoaded}}<p class="l-note">Only trained skills show until the game data has loaded.{{if $.IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</p>{{end}}
     </section>
 
-    {{if or $ov.SkillInsp $ov.CloneInsp}}
-    <aside class="l-pane l-pane--insp insp ov-insp{{if $ov.InspOpen}} picked{{end}}" aria-label="Inspector">
-      <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="{{$ov.InspCloseHref}}">Character sheet</a>{{if $ov.InspOpen}}<a class="l-close" href="{{$ov.InspCloseHref}}" aria-label="Close the inspector">&#10005;</a>{{end}}</div>
-      {{if eq $v.State.Surface "clones"}}
-        {{with $ov.CloneInsp}}
-        <div class="insp-head">
-          <div>
-            <h3>{{.Title}}</h3>
-            <p class="ov-itype">{{if .SystemName}}{{.SystemSec}} {{.SystemName}} · {{end}}{{.Location}}</p>
-          </div>
-        </div>
-        <div class="slotsec">
-          <h4>Attribute enhancers · Slots 1-5</h4>
-          {{range .Enhancers}}<div class="modrow"><span class="modrow-name"><span class="ov-sn"{{if not .Slot}} title="Slot not known"{{end}}>{{if .Slot}}S{{.Slot}}{{else}}?{{end}}</span>{{if .Empty}}<span class="ov-empty">Empty slot</span>{{else}}{{itemLink .TypeID .Name}}{{end}}</span>{{if .Bonus}}<span class="modrow-val">{{.Bonus}}</span>{{end}}</div>{{end}}
-        </div>
-        <div class="slotsec">
-          <h4>Skill hardwirings · Slots 6-10</h4>
-          {{range .Hardwirings}}<div class="modrow"><span class="modrow-name"><span class="ov-sn"{{if not .Slot}} title="Slot not known"{{end}}>{{if .Slot}}S{{.Slot}}{{else}}?{{end}}</span>{{if .Empty}}<span class="ov-empty">Empty slot</span>{{else}}{{itemLink .TypeID .Name}}{{end}}</span>{{if .Bonus}}<span class="modrow-val">{{.Bonus}}</span>{{end}}</div>{{end}}
-        </div>
-        {{if .CloneID}}
-        <details class="ov-rename">
-          <summary>Rename this clone</summary>
-          <form method="post" action="/character/clones/rename">
-            <input type="hidden" name="character" value="{{$v.CharacterID}}">
-            <input type="hidden" name="clone" value="{{.CloneID}}">
-            <input type="text" name="name" value="{{.CustomName}}" placeholder="Custom clone name" maxlength="60" aria-label="Custom name for {{.Title}}">
-            <button type="submit">Save</button>
-            <small>Empty clears the name.</small>
-          </form>
-        </details>
-        {{end}}
-        <div class="insp-foot"><span>{{.ImplantCount}} implant{{if ne .ImplantCount 1}}s{{end}} installed</span></div>
-        {{end}}
-      {{else}}
-        {{with $ov.SkillInsp}}
-        <div class="insp-head">
-          <span class="ov-ranktile"><span class="rl">Rank</span><span class="rv">{{.Rank}}</span></span>
-          <div>
-            <h3>{{itemLink .TypeID .Name}}</h3>
-            <p class="ov-itype">{{.Group}} · {{.LevelLabel}}</p>
-          </div>
-        </div>
-        <div class="estbar">
-          <span class="estbar-l"><span class="estbar-lab">Trained skill points</span><span class="estbar-v">{{.SP}} SP</span></span>
-          {{if .StageLevel}}<a class="ov-eft" href="{{.StageHref}}">+ Plan lvl {{.StageLevel}}</a>{{else if .StagedLevel}}<span class="ov-staged">Staged at level {{.StagedLevel}}</span>{{if .StagedDropHref}}<a class="ov-unstage" href="{{.StagedDropHref}}" aria-label="Remove {{.Name}} from the staged plan">&#10005;</a>{{end}}{{end}}
-        </div>
-        {{if .Description}}<p class="ov-idesc">{{.Description}}</p>{{end}}
-        <div class="slotsec">
-          <h4>Skill level milestones</h4>
-          {{range .Milestones}}<div class="modrow"><span>{{.Label}}</span><span class="modrow-val{{if .Done}} done{{end}}">{{.State}}</span></div>{{end}}
-        </div>
-        <div class="slotsec">
-          <h4>Attributes</h4>
-          <div class="modrow"><span>Primary attribute</span><span class="modrow-val">{{.Primary}}</span></div>
-          <div class="modrow"><span>Secondary attribute</span><span class="modrow-val">{{.Secondary}}</span></div>
-          {{if .SPPerMinute}}<div class="modrow"><span>Training speed</span><span class="modrow-val">{{.SPPerMinute}} SP per minute</span></div>{{end}}
-        </div>
-        {{end}}
+    {{with $ov.Insp}}
+    <aside class="l-pane l-pane--insp insp" aria-label="{{.Name}}">
+      <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="{{$ov.InspClose}}">Skills</a><a class="l-close" href="{{$ov.InspClose}}" aria-label="Close the inspector">&#10005;</a></div>
+      <div class="insp-head"><div>
+        <h3>{{itemLink .TypeID .Name}}</h3>
+        <p class="l-sub">{{.GroupName}}{{with .RankText}} · rank {{.}}{{end}}</p>
+      </div></div>
+      <div class="estbar">
+        <span class="estbar-l"><span class="estbar-lab">Skill points</span><span class="estbar-v">{{.SPText}}</span></span>
+        {{if moduleOn "skillplans"}}<span class="l-cluster">{{template "ov-plan" .}}</span>{{end}}
+      </div>
+      {{with .Description}}<p class="insp-note">{{.}}</p>{{end}}
+      {{if .Milestones}}
+      <div class="slotsec">
+        <h4>Levels {{.Boxes}}</h4>
+        {{range .Milestones}}<div class="modrow"><span>{{.Label}}</span><span class="modrow-val{{if .Done}} pos{{end}}">{{.State}}</span></div>{{end}}
+      </div>
+      <div class="slotsec">
+        <h4>Training speed</h4>
+        <div class="modrow"><span>Primary attribute</span><span class="modrow-val">{{.Primary}}</span></div>
+        <div class="modrow"><span>Secondary attribute</span><span class="modrow-val">{{.Secondary}}</span></div>
+        {{with .SPPerMinute}}<div class="modrow"><span>Speed</span><span class="modrow-val">{{.}} SP per minute</span></div>{{end}}
+      </div>
       {{end}}
     </aside>
-    {{if $ov.InspOpen}}<a class="l-scrim" href="{{$ov.InspCloseHref}}" aria-label="Close the inspector" tabindex="-1"></a>{{end}}
+    <a class="l-scrim" href="{{$ov.InspClose}}" aria-label="Close the inspector" tabindex="-1"></a>
     {{end}}
   </div>
   </div>
+  {{else}}<p class="l-panel l-dim">The skills have not loaded yet.</p>{{end}}
+</div>{{end}}
 
-  {{if $ov.Colonies}}
-  <section class="l-panel ov-colonies l-root">
-    <div class="l-panel-head"><h3>Colonies</h3><a href="/planets/?character={{$v.CharacterID}}">My Colonies</a></div>
-    <div class="tw">
-    <table class="ov-table">
-      <thead><tr><th>Colony</th><th>Output</th><th>Extractors</th><th>Factories</th><th>Extractor expiry</th><th>Updated</th></tr></thead>
+{{with $ov.Tabs.Panel "clones"}}<div {{template "ui-tabpanel" .}}>
+  {{if $v.Clones}}
+  <p class="ov-facts">{{if $v.Home.Name}}<span>Home: {{placeLink $v.Home}}</span>{{end}}{{with $v.LastCloneJump}}<span>Last clone jump: {{.}}</span>{{end}}{{with index $v.Read "clones"}}<span class="l-dim">Updated {{.}}</span>{{end}}</p>
+  <div class="ov-clones">
+    {{range $v.Clones}}
+    <section class="l-panel ov-clone{{if not .ID}} on{{end}}"{{if .ID}} id="clone-{{.ID}}"{{end}}>
+      <div class="l-panel-head"><h3 class="l-keepcase">{{.Name}}</h3>{{if .Known}}<span class="l-dim">{{len .Implants}} of 10 implants</span>{{end}}</div>
+      <p class="ov-facts">{{if .System}}<span>{{.Sec}} {{systemLink .SystemID .System}}{{mapJump .SystemID .System}}</span>{{end}}<span>{{if .Place.Name}}{{placeLink .Place}}{{else}}In space{{end}}</span></p>
+      {{if .Known}}
+        {{with .Raises}}<p>{{.}}</p>{{end}}
+        {{if .Implants}}<ol class="ov-implants">{{range .Implants}}{{template "ov-implant" .}}{{end}}</ol>{{end}}
+        {{with .Empty}}<p class="l-dim">Empty: {{.}}</p>{{end}}
+        {{if .Others}}<h4>Outside the ten slots</h4><ul class="ov-implants">{{range .Others}}{{template "ov-implant" .}}{{end}}</ul>{{end}}
+      {{else}}<p class="l-dim">The implants have not loaded yet.</p>{{end}}
+      {{if .ID}}
+      <details class="ov-fold">
+        <summary>Rename</summary>
+        <form class="l-cluster" method="post" action="/character/clones/rename">
+          <input type="hidden" name="character" value="{{$v.CharacterID}}">
+          <input type="hidden" name="clone" value="{{.ID}}">
+          <input type="text" name="name" value="{{.CustomName}}" placeholder="{{or .ESIName .Name}}" maxlength="60" aria-label="Your name for {{.Name}}">
+          <button class="btn" type="submit">Save</button>
+        </form>
+        <p class="l-note">Only EveSynapse shows this name. Save it empty to clear it.</p>
+      </details>
+      {{end}}
+    </section>
+    {{end}}
+  </div>
+  {{else}}<p class="l-panel l-dim">The clones have not loaded yet.</p>{{end}}
+</div>{{end}}
+
+{{with $ov.Tabs.Panel "colonies"}}<div {{template "ui-tabpanel" .}}>
+  <section class="l-panel">
+    <div class="l-panel-head"><h2>Planetary industry</h2><a href="/planets/?character={{$v.CharacterID}}">My Colonies</a></div>
+    {{if $v.PINotEnabled}}<p>Not enabled for this character. <a href="/planets/?character={{$v.CharacterID}}">Link it again to turn it on</a>.</p>
+    {{else if not $v.PIKnown}}<p class="l-dim">The colonies have not loaded yet.</p>
+    {{else if not $v.PIColonies}}<p class="l-dim">This character has no colonies.</p>
+    {{else}}
+    <p>{{$v.PIColonies}} colon{{if eq $v.PIColonies 1}}y{{else}}ies{{end}}{{if $v.PIExpired}} · <span class="neg">{{$v.PIExpired}} extractor{{if ne $v.PIExpired 1}}s{{end}} expired</span>{{end}}{{with $v.PISoonestIn}} · next extractor stops {{.}}{{end}}</p>
+    <table data-narrow="list">
+      <thead><tr><th>Colony</th><th>Output</th><th class="num">Extractors</th><th class="num">Factories</th><th>Extractors stop</th><th>Updated</th></tr></thead>
       <tbody>
       {{range $ov.Colonies}}
       <tr>
-        <td>{{.Planet}}<br><span class="ov-sub">{{.System}} · {{.Type}} · upgrade {{.Upgrade}} · {{.Pins}} pins</span></td>
-        <td>{{if .Outputs}}{{.Outputs}}{{else}}-{{end}}</td>
-        <td>{{.Extractors}}</td>
-        <td>{{.Factories}}</td>
-        <td>{{if .Warming}}Layout still warming{{else if .Expired}}<span class="bad">Expired</span>{{else if .Expiry}}{{.Expiry}}{{else}}-{{end}}</td>
+        <td data-col="title">{{.Planet}}<span class="l-sub">{{systemLink .SystemID .System}} · {{.Type}} · command center level {{.Upgrade}} · {{.Pins}} pins</span></td>
+        <td>{{or .Outputs "—"}}</td>
+        <td class="num">{{.Extractors}}</td>
+        <td class="num">{{.Factories}}</td>
+        <td>{{if .Warming}}<span class="l-dim">Not loaded yet</span>{{else if .Expired}}<span class="neg">Expired</span>{{else}}{{or .Expiry "—"}}{{end}}</td>
         <td>{{.Updated}}</td>
       </tr>
       {{end}}
       </tbody>
     </table>
-    </div>
+    {{end}}
   </section>
-  {{end}}
-  </div>
+</div>{{end}}
 
-  {{else}}
-  {{if .CharacterPage.Warming}}
-  <p>Still syncing.{{if .IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</p>
-  {{else}}
-  <p><small>Character data couldn't be loaded. The server log has the details.</small></p>
-  {{end}}
-  {{end}}
+{{with $ov.Tabs.Panel "details"}}<div {{template "ui-tabpanel" .}}>
+  <div class="ov-details">
+    {{if $v.IdentityKnown}}
+    <section class="l-panel">
+      <h3>Character</h3>
+      <dl class="insp-facts">
+        {{with $v.CorpName}}<div><dt>Corporation</dt><dd>{{corpLink $v.CorpID .}}</dd></div>{{end}}
+        {{with $v.AllianceName}}<div><dt>Alliance</dt><dd>{{allianceLink $v.AllianceID .}}</dd></div>{{end}}
+        {{with $v.CorpTitle}}<div><dt>Corporation title</dt><dd>{{.}}</dd></div>{{end}}
+        {{with $v.CharacterTitle}}<div><dt>Character title</dt><dd>{{.}}</dd></div>{{end}}
+        {{with $v.Birthday}}<div><dt>Born</dt><dd>{{.}}</dd></div>{{end}}
+        <div><dt>Security status</dt><dd>{{$v.SecurityStatus}}</dd></div>
+        {{if $v.AchievementScoreKnown}}<div><dt>Achievement score</dt><dd>{{$v.AchievementScore}}</dd></div>{{end}}
+      </dl>
+    </section>
+    {{end}}
+    {{if or $v.SkillsKnown $v.WalletKnown}}
+    <section class="l-panel">
+      <h3>Skill points and ISK</h3>
+      <dl class="insp-facts">
+        {{if $v.SkillsKnown}}
+        <div><dt>Skill points</dt><dd>{{battleNum $v.TotalSP}}</dd></div>
+        <div><dt>Unallocated</dt><dd>{{battleNum $v.UnallocatedSP}}</dd></div>
+        <div><dt>Skills trained</dt><dd>{{$ov.Trained}}</dd></div>
+        <div><dt>Skills at level V</dt><dd>{{$ov.LevelV}}</dd></div>
+        {{end}}
+        {{if $v.WalletKnown}}<div><dt>Wallet</dt><dd>{{$ov.ISK}} ISK</dd></div>{{end}}
+      </dl>
+    </section>
+    {{end}}
+    {{if or $v.LocationKnown $v.ShipKnown}}
+    <section class="l-panel">
+      <h3>Location and ship</h3>
+      <dl class="insp-facts">
+        {{if $v.LocationKnown}}
+        <div><dt>System</dt><dd>{{$v.SystemSec}} {{systemLink $v.SystemID $v.SystemName}}{{mapJump $v.SystemID $v.SystemName}}</dd></div>
+        {{with $v.RegionName}}<div><dt>Region</dt><dd>{{regionLink $v.RegionID .}}</dd></div>{{end}}
+        <div><dt>{{if $v.Docked.Name}}Docked{{else}}Position{{end}}</dt><dd>{{if $v.Docked.Name}}{{placeLink $v.Docked}}{{else}}In space{{end}}</dd></div>
+        {{end}}
+        {{if $v.ShipKnown}}
+        <div><dt>Ship</dt><dd>{{itemLink $v.ShipTypeID $v.ShipTypeName}}</dd></div>
+        {{with $v.ShipName}}<div><dt>Ship name</dt><dd>{{.}}</dd></div>{{end}}
+        {{with $v.ShipGroupName}}<div><dt>Ship class</dt><dd>{{.}}</dd></div>{{end}}
+        {{end}}
+      </dl>
+    </section>
+    {{end}}
+    {{if or $v.FatigueKnown $v.ClonesKnown $v.OnlineKnown}}
+    <section class="l-panel">
+      <h3>Jumps and logins</h3>
+      <dl class="insp-facts">
+        {{if $v.FatigueKnown}}
+        <div><dt>Jump fatigue</dt><dd>{{if $v.FatigueLeft}}{{$v.FatigueLeft}}, until {{$v.FatigueUntil}}{{else}}None{{end}}</dd></div>
+        <div><dt>Last jump</dt><dd>{{or $v.LastJump "—"}}</dd></div>
+        {{end}}
+        {{if $v.ClonesKnown}}
+        <div><dt>Clone jump</dt><dd>{{with $ov.CloneJump}}{{if .Ready}}Ready{{else if .Known}}Ready {{.At}}{{else}}Not known until the skills load{{end}}{{end}}</dd></div>
+        <div><dt>Last clone jump</dt><dd>{{or $v.LastCloneJump "—"}}</dd></div>
+        {{end}}
+        {{if $v.OnlineKnown}}
+        <div><dt>Last login</dt><dd>{{or $v.LastLogin "—"}}</dd></div>
+        <div><dt>Last logout</dt><dd>{{or $v.LastLogout "—"}}</dd></div>
+        <div><dt>Logins</dt><dd>{{$v.Logins}}</dd></div>
+        {{end}}
+      </dl>
+    </section>
+    {{end}}
+    <section class="l-panel">
+      <h3>Last updated</h3>
+      <dl class="insp-facts">{{range $ov.Ages}}<div><dt>{{.Name}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>
+    </section>
+  </div>
+</div>{{end}}
+</div>
+
+{{else if $v.Warming}}
+<p>Still syncing.{{if .IsAdmin}} Progress is on the <a href="/admin/sync/">Sync page</a>.{{end}}</p>
 {{else}}
-  <p>No character data to show yet. Link a character first.</p>
+<p>This character's data could not be read. The server log has the details.</p>
+{{end}}
+{{else}}
+<p>No character data to show yet. Link a character first.</p>
 {{end}}
 {{end}}

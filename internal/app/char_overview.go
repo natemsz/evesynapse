@@ -1,19 +1,11 @@
 package app
 
-// The Character page (the Pilot Overview): a three-pane
-// workspace over the stored snapshots. The left pane is the skill directory with
-// per-category SP share bars and the Clone Bay; the center
-// switches between the trained sheet, the browse catalog and
-// the clones surface; the right pane is an inspector for the
-// selected skill or clone, holding the staged plan.
+// The character page: the figures it opens with, the training queue, and the
+// Skills and Colonies tabs, worked out from the stored snapshots
+// (char_pages.go reads them, char_clones.go has the clones).
 //
-// All view state lives in the URL (surface, group, selection,
-// search, level filter, target plan, staged items), the same
-// server-driven pattern as the Assets page: every control is a
-// link or a GET form, and a render is a pure function of the
-// snapshots plus that state. The only math beyond formatting is
-// the skillplan package's own (SP per level, training times,
-// plan computation).
+// What the page shows is in its address: every control is a link or a GET
+// form, so it can be shared, stepped back through, and used without scripts.
 
 import (
 	"cmp"
@@ -29,92 +21,111 @@ import (
 	"time"
 
 	"evesynapse/internal/app/module"
-	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
-	"evesynapse/internal/fitview"
 	"evesynapse/internal/humanize"
-	"evesynapse/internal/logging"
 	"evesynapse/internal/skillplan"
 )
 
-// overviewState is the page's view state as the URL carries it.
-type overviewState struct {
-	Surface string // "sheet" | "browse" | "clones"
-	Group   string // selected skill group name, "" = default
-	SkillID int64  // inspector skill selection, 0 = default
-	Clone   string // inspector clone selection: "active" or a jump clone id
-	Query   string // the one search over sheet and browse
-	Level   string // level filter: "all" | "v" | "mid" | "none"
-	PlanID  int64  // target plan for the staged plan's save
-	Stage   []stageItem
-	View    bool // ?view=1: viewing without moving the acting character
-	// Insp marks a deliberate inspector pick: at middle widths
-	// the inspector opens as an overlay sheet only for a pick,
-	// never for the default selection it otherwise follows.
-	Insp bool
+// The page's tabs, by their word in the address.
+const (
+	charTabSkills   = "skills"
+	charTabClones   = "clones"
+	charTabColonies = "colonies"
+	charTabDetails  = "details"
+)
+
+const (
+	// ovSkillsPage is how many skills the list shows at a time.
+	ovSkillsPage = 50
+	// ovLegendLevels is how many levels are named under the training
+	// timeline; the whole queue is a fold below it.
+	ovLegendLevels = 3
+)
+
+// skillLevelFilters narrow the skill list.
+var skillLevelFilters = module.Options{
+	{Value: "", Label: "All"},
+	{Value: "v", Label: "At V"},
+	{Value: "mid", Label: "I–IV"},
+	{Value: "none", Label: "Untrained"},
 }
 
-// stageItem is one staged plan entry: a skill and the level it
-// is staged to train to.
+// atLevelFilter reports whether a skill trained to level passes a filter.
+func atLevelFilter(filter string, level int) bool {
+	switch filter {
+	case "v":
+		return level == 5
+	case "mid":
+		return level >= 1 && level <= 4
+	case "none":
+		return level == 0
+	}
+	return true
+}
+
+// overviewState is what the page shows, as its address says it.
+type overviewState struct {
+	Tab     string // "" for Skills
+	Group   string // the skill group listed, "" for all of them
+	SkillID int64  // the skill open in the inspector, 0 for none
+	Query   string // looks through skills and groups by name
+	Level   string // one of skillLevelFilters
+	Page    int    // of the skill list
+	PlanID  int64  // the plan the staged skills start out for
+	Stage   []stageItem
+	View    bool // ?view=1: viewing without moving the acting character
+}
+
+// stageItem is a skill picked for a plan and not saved yet, with the level
+// to train it to.
 type stageItem struct {
 	SkillID int64
 	Level   int
 }
 
-// parseOverviewState reads the view state from the request URL,
-// tolerating junk by falling back to defaults.
+// parseOverviewState reads the state from an address. What it does not
+// understand is left out.
 func parseOverviewState(r *http.Request) overviewState {
 	q := r.URL.Query()
-	st := overviewState{Surface: "sheet", Level: "all", Clone: "active"}
-	switch q.Get("surface") {
-	case "browse", "clones":
-		st.Surface = q.Get("surface")
+	st := overviewState{Tab: q.Get("tab"), Group: q.Get("group"), Query: strings.TrimSpace(q.Get("q")), Level: skillLevelFilters.Known(q.Get("lvl")), View: viewPick(r)}
+	// Links from before the page had tabs.
+	if st.Tab == "" && (q.Get("surface") == "clones" || q.Get("clone") != "") {
+		st.Tab = charTabClones
 	}
-	st.Group = q.Get("group")
+	if st.Group == "all" {
+		st.Group = ""
+	}
 	st.SkillID, _ = strconv.ParseInt(q.Get("skill"), 10, 64)
-	if c := q.Get("clone"); c != "" {
-		st.Clone = c
-		st.Insp = true
-	}
-	st.Insp = st.Insp || q.Get("insp") != ""
-	st.View = viewPick(r)
-	st.Query = strings.TrimSpace(q.Get("q"))
-	switch q.Get("lvl") {
-	case "v", "mid", "none":
-		st.Level = q.Get("lvl")
-	}
+	st.Page, _ = strconv.Atoi(q.Get("page"))
 	st.PlanID, _ = strconv.ParseInt(q.Get("plan"), 10, 64)
 	for part := range strings.SplitSeq(q.Get("stage"), ",") {
-		idText, levelText, ok := strings.Cut(part, ":")
-		if !ok {
-			continue
-		}
+		idText, levelText, _ := strings.Cut(part, ":")
 		id, err1 := strconv.ParseInt(idText, 10, 64)
 		level, err2 := strconv.Atoi(levelText)
-		if err1 != nil || err2 != nil || id <= 0 || level < 1 || level > 5 {
-			continue
+		if err1 == nil && err2 == nil && id > 0 && level >= 1 && level <= 5 {
+			st.stageSet(id, level)
 		}
-		st.stageSet(id, level)
 	}
 	return st
 }
 
-// stageSet stages a skill at a level, keeping the highest level
-// anyone asked for and the order skills were first staged in.
+// stageSet stages a skill at a level, or raises one staged lower.
 func (st *overviewState) stageSet(skillID int64, level int) {
 	for i, it := range st.Stage {
 		if it.SkillID == skillID {
-			if level > it.Level {
-				st.Stage[i].Level = level
-			}
+			st.Stage[i].Level = max(level, it.Level)
 			return
 		}
 	}
 	st.Stage = append(st.Stage, stageItem{SkillID: skillID, Level: level})
 }
 
-// stageLevel reports the level a skill is staged at, 0 when it
-// is not staged.
+// stageDrop takes a skill off the staged ones.
+func (st *overviewState) stageDrop(skillID int64) {
+	st.Stage = slices.DeleteFunc(st.Stage, func(it stageItem) bool { return it.SkillID == skillID })
+}
+
+// stageLevel is the level a skill is staged at, 0 when it is not.
 func (st overviewState) stageLevel(skillID int64) int {
 	for _, it := range st.Stage {
 		if it.SkillID == skillID {
@@ -124,349 +135,224 @@ func (st overviewState) stageLevel(skillID int64) int {
 	return 0
 }
 
-// with returns a copy of the state with mutate applied, for
-// building a link's target state.
-func (st overviewState) with(mutate func(*overviewState)) overviewState {
-	c := st
-	c.Stage = append([]stageItem(nil), st.Stage...)
-	if mutate != nil {
-		mutate(&c)
+// stageText is the staged skills as the address and the save form carry
+// them: "3300:5,3301:4".
+func (st overviewState) stageText() string {
+	parts := make([]string, len(st.Stage))
+	for i, it := range st.Stage {
+		parts[i] = fmt.Sprintf("%d:%d", it.SkillID, it.Level)
 	}
-	return c
+	return strings.Join(parts, ",")
 }
 
-// href renders the state as a character-page URL.
-func (st overviewState) href(characterID int64) string {
+// with is a copy of the state with change made to it.
+func (st overviewState) with(change func(*overviewState)) overviewState {
+	st.Stage = slices.Clone(st.Stage)
+	change(&st)
+	return st
+}
+
+// list is the state back at the start of the whole skill list: nothing
+// searched for, no group and no skill picked.
+func (st overviewState) list() overviewState {
+	st.Query, st.Group, st.SkillID, st.Page = "", "", 0, 0
+	return st
+}
+
+func (st overviewState) values(characterID int64) url.Values {
 	v := url.Values{}
-	v.Set("character", strconv.FormatInt(characterID, 10))
-	if st.Surface != "" && st.Surface != "sheet" {
-		v.Set("surface", st.Surface)
-	}
-	if st.Group != "" {
-		v.Set("group", st.Group)
-	}
-	if st.SkillID != 0 {
-		v.Set("skill", strconv.FormatInt(st.SkillID, 10))
-	}
-	if st.Clone != "" && st.Clone != "active" {
-		v.Set("clone", st.Clone)
-	}
-	if st.Query != "" {
-		v.Set("q", st.Query)
-	}
-	if st.Level != "" && st.Level != "all" {
-		v.Set("lvl", st.Level)
-	}
-	if st.PlanID != 0 {
-		v.Set("plan", strconv.FormatInt(st.PlanID, 10))
-	}
-	if len(st.Stage) > 0 {
-		parts := make([]string, 0, len(st.Stage))
-		for _, it := range st.Stage {
-			parts = append(parts, fmt.Sprintf("%d:%d", it.SkillID, it.Level))
+	set := func(name, value string) {
+		if value != "" && value != "0" {
+			v.Set(name, value)
 		}
-		v.Set("stage", strings.Join(parts, ","))
 	}
-	if st.Insp {
-		v.Set("insp", "1")
-	}
+	set("character", strconv.FormatInt(characterID, 10))
+	set("tab", st.Tab)
+	set("group", st.Group)
+	set("skill", strconv.FormatInt(st.SkillID, 10))
+	set("q", st.Query)
+	set("lvl", st.Level)
+	set("page", module.PageParam(st.Page))
+	set("plan", strconv.FormatInt(st.PlanID, 10))
+	set("stage", st.stageText())
 	if st.View {
-		v.Set("view", "1")
+		set("view", "1")
 	}
-	return "/character/?" + v.Encode()
+	return v
 }
 
-// hiddenFields lists the state's form fields (everything except
-// the search text and the level filter, which are controls of
-// their own) for the toolbar's GET form.
-func (st overviewState) hiddenFields(characterID int64) []ovHiddenField {
-	fields := []ovHiddenField{{Name: "character", Value: strconv.FormatInt(characterID, 10)}}
-	add := func(name, value string) {
-		if value != "" {
-			fields = append(fields, ovHiddenField{Name: name, Value: value})
-		}
-	}
-	if st.Surface != "sheet" {
-		add("surface", st.Surface)
-	}
-	add("group", st.Group)
-	if st.SkillID != 0 {
-		add("skill", strconv.FormatInt(st.SkillID, 10))
-	}
-	if st.Clone != "active" {
-		add("clone", st.Clone)
-	}
-	if st.PlanID != 0 {
-		add("plan", strconv.FormatInt(st.PlanID, 10))
-	}
-	if len(st.Stage) > 0 {
-		parts := make([]string, 0, len(st.Stage))
-		for _, it := range st.Stage {
-			parts = append(parts, fmt.Sprintf("%d:%d", it.SkillID, it.Level))
-		}
-		add("stage", strings.Join(parts, ","))
-	}
-	if st.View {
-		add("view", "1")
-	}
-	return fields
+// href is the page in this state.
+func (st overviewState) href(characterID int64) string {
+	return "/character/?" + st.values(characterID).Encode()
 }
 
-type ovHiddenField struct {
-	Name  string
-	Value string
+// formField is a name and its value: a hidden field of a form, a fact.
+type formField struct{ Name, Value string }
+
+// fields is the state as the hidden fields of a GET form.
+func (st overviewState) fields(characterID int64) []formField {
+	v := st.values(characterID)
+	out := make([]formField, 0, len(v))
+	for _, name := range slices.Sorted(maps.Keys(v)) {
+		out = append(out, formField{name, v.Get(name)})
+	}
+	return out
 }
 
-// ---------------------------------------------------------------------------
-// View model.
-// ---------------------------------------------------------------------------
-
-// overviewView is the assembled workspace the template renders.
+// overviewView is the page beyond the snapshots' own figures.
 type overviewView struct {
-	TotalSPCompact string // "84.62M" for the page head
+	Here      string // the page as it stands, for a form that comes back to it
+	Tabs      *pageTabs
+	SP        string // "4.44 M"
+	Trained   int    // skills trained to any level
+	LevelV    int    // and to the last one
+	Wallet    string // "96.45 M"
+	ISK       string // the whole balance
+	CloneJump cloneJump
+	Training  ovTrainingView
 
-	DirAll    dirGroup
-	DirGroups []dirGroup
-	DirClones []dirCloneCard
+	Groups     []dirGroup // all of them first
+	GroupPicks module.Options
+	ListFields []formField // for the search and the group select, which start the list over
+	Levels     []module.NavLink
+	Rows       []ovSkillRow
+	RowsNote   string // why there are no rows
+	Pager      *module.PageNav
+	Insp       *inspectorSkill // nil until a skill is picked
+	InspClose  string
+	Staged     *stagedPlanView
 
-	GroupPicked bool   // a skill group was picked in the URL, so a phone shows the sheet instead of the directory
-	BackHref    string // back to the directory state: no group picked
-
-	Tabs       []module.NavLink
-	GroupName  string // the open group
-	Hidden     []ovHiddenField
-	LevelChips []module.NavLink
-	PlanID     int64
-	PlanName   string
-
-	// Now Training strip (sheet surface).
-	ShowTraining bool
-	TrainName    string
-	TrainToRoman string
-	TrainBoxes   template.HTML // its level boxes
-	TrainSPHour  string        // "2,430 SP per hour", "" when unknown
-	QueueChips   []queueChip
-	QueueAfter   int
-	TrainingDone string // raw finish for the countdown
-
-	// Staged plan strip (sheet surface): what the staging
-	// session holds, shown under the Now Training card.
-	Staged *stagedPlanView
-
-	// The center table (sheet and browse surfaces).
-	Rows           []ovSkillRow
-	RowsNote       string // explains an empty table
-	ShowBrowseNote bool   // catalog still warming
-
-	// Active-clone implant strip (sheet and browse surfaces).
-	ShowImplantStrip bool
-	ImplantCards     []implantRangeCard
-	SlotsFilled      int // of the active clone's ten
-
-	// Inspector.
-	SkillInsp *inspectorSkill
-	CloneInsp *cloneInspector
-	// InspOpen: the URL carries a deliberate inspector pick
-	// (a skill or a clone), so at middle widths the
-	// inspector opens as an overlay sheet.
-	InspOpen bool
-	// InspCloseHref: this page with the pick cleared; the
-	// overlay's backdrop and close control both point here.
-	InspCloseHref string
-
-	// Timers card: the clone jump cooldown (the fatigue rows
-	// ride the character view itself).
-	CloneJumpLeft string // "in 14h 22m" or "ready"
-	CloneJumpRaw  string // RFC3339 for the live countdown
-
-	// Planetary industry: per-colony pills for the summary
-	// card and the full per-colony table under the panes.
-	ColonyPills []colonyPill
-	Colonies    []colonyDetailRow
+	Colonies []colonyDetailRow
+	Ages     []formField // how long ago each part of the page was read from ESI
 }
 
-// dirGroup is one skill-directory entry: a category with its
-// trained SP, its share of the total, and its counts.
+// ovTrainingView is the queue as the page shows it.
+type ovTrainingView struct {
+	Name   string // "Mechanics V", "" when nothing is queued
+	Boxes  template.HTML
+	Until  string // RFC3339, when that level finishes; "" while the queue is paused
+	Left   string // "1d 15h"
+	SPHour string
+	Ends   string // when the last level finishes
+	Bar    *module.TrainingBar
+	Queue  []queuedLevel
+}
+
+// queuedLevel is one level of the queue.
+type queuedLevel struct {
+	Name   string // "Mechanics V"
+	Href   string // opens the skill
+	Kind   string // module.TrainingNow or module.TrainingQueued
+	Time   string // how long it takes from when it starts, "" while paused
+	Finish string
+}
+
+// dirGroup is a skill group on the list beside the skills.
 type dirGroup struct {
-	Name       string
-	SPCompact  string
-	Trained    int
-	Total      int
-	SharePct   int    // 0..100, drives the share bar's width class
-	ShareLabel string // "34% of SP"
-	Selected   bool
-	Href       string
+	Key      string // the group's name, "" for all of them
+	Name     string
+	SP       string // "28.5M"
+	Trained  int
+	Total    int
+	Share    int // percent of the character's skill points
+	Selected bool
+	Href     string
 }
 
-type queueChip struct {
-	Num   int
-	Name  string // "Astrogeology"
-	Boxes template.HTML
+// ovSkill is one of the game's skills as the character has it.
+type ovSkill struct {
+	skillCatalogEntry
+	Level int
+	SP    int64
 }
 
-// ovSkillRow is one row of the sheet or browse table.
+// nextLevel is what stands between a skill and its next level.
+type nextLevel struct {
+	Level string // "IV", "" at level V
+	State string // "training", "queued", or "" for a level not in the queue
+	Until string // RFC3339, while it trains
+	In    string // the time left while it trains; the time it would take when it is not in the queue
+	On    string // the day a queued level finishes
+}
+
+// ovSkillRow is one line of the skill list.
 type ovSkillRow struct {
-	TypeID      int64
-	Name        string
-	Group       string
-	Level       int
-	LevelTile   string // roman level, "0" when untrained
-	Rank        string // "6x"
-	AttrPair    string // "WIL / PER"
-	SP          string
-	MaxSP       string
-	Mastered    bool
-	Untrained   bool
-	Boxes       template.HTML // the five level boxes
-	Selected    bool
-	SelectHref  string
-	StageLevel  int // the level the stage button stages, 0 = none
-	StageHref   string
-	StagedLevel int
+	ovSkill
+	RankText string // "3x"
+	SPText   string
+	MaxSP    string // the skill points of level V, "" when the rank is not known
+	Boxes    template.HTML
+	Next     nextLevel
+	Selected bool
+	Href     string // opens the skill
+	stageLinks
 }
 
-// implantRangeCard is one slot-range card of the active-clone
-// implant strip.
-type implantRangeCard struct {
-	Range string // "1-5"
-	Title string // "Attribute enhancers"
-	Names string // comma-joined implant names in the range
-	Note  string // "Slot 10 empty" and friends
-	Href  string
+// stageLinks are how a skill goes on a plan and off it.
+type stageLinks struct {
+	Staged    string // the level it is staged at, "" when it is not
+	DropHref  string
+	Add       string // the next level it can be staged at, "" when there is none
+	StageHref string
 }
 
-// dirCloneCard is one Clone Bay card in the directory: the
-// active clone or one jump clone.
-type dirCloneCard struct {
-	Key          string // "active" or the jump clone id
-	CharacterID  int64
-	Name         string
-	Active       bool
-	Location     string
-	SystemName   string
-	SystemSec    template.HTML // its security badge
-	ImplantCount int
-	SlotBadges   []ovSlotBadge // the active clone's ten slots
-	Selected     bool
-	Href         string
-	// Rename affordance (jump clones only).
-	CloneID    int64
-	CustomName string
-	ESIName    string
-}
-
-type ovSlotBadge struct {
-	Num    int
-	Filled bool
-}
-
-// inspectorSkill is the inspector in skill mode.
+// inspectorSkill is the skill opened from the list.
 type inspectorSkill struct {
-	TypeID      int64
-	Name        string
-	Group       string
-	Rank        string // "6x"
-	Level       int
-	LevelLabel  string // "Level 4 of 5"
-	SP          string
+	ovSkillRow
 	Description string
 	Primary     string
 	Secondary   string
-	SPPerMinute string // "40.5", "" when attributes are unknown
+	SPPerMinute string // "" when the character's attributes are not known
 	Milestones  []milestoneRow
-	StageLevel  int // next level the stage button stages, 0 = none
-	StageHref   string
-	StagedLevel int
-	// StagedDropHref unstages this skill alone, keeping the
-	// inspector on it; set only while the skill is staged.
-	StagedDropHref string
 }
 
 type milestoneRow struct {
-	Label string // "Level 1"
-	State string // "Trained · 1,500 SP" | "1,264,470 SP to go · about 19d 11h"
+	Label string // "Level I"
+	State string // "Trained · 1,500 SP", "1,264,470 SP to go · about 19d 11h"
 	Done  bool
 }
 
-// cloneInspector is the inspector in clone mode.
-type cloneInspector struct {
-	Title        string
-	Location     string
-	SystemName   string
-	SystemSec    template.HTML
-	ImplantCount int
-	Enhancers    []implantSlotRow // slots 1-5
-	Hardwirings  []implantSlotRow // slots 6-10
-	// Rename affordance (jump clones only).
-	CloneID    int64
-	CustomName string
-	ESIName    string
-}
-
-// implantSlotRow is one slot line of the clone inspector.
-type implantSlotRow struct {
-	Slot   int // 0 when it isn't known
-	Name   string
-	TypeID int64
-	Bonus  string // "+3 Perception", "" when no known bonus
-	Empty  bool
-}
-
-// stagedPlanView is the staged plan strip under the Now
-// Training card.
+// stagedPlanView is the skills picked for a plan, with what they take.
 type stagedPlanView struct {
 	Items      []stagedItemView
-	TotalSP    string
+	Text       string // stageText, for the save form
+	TotalSP    string // "" while the skill data is loading
 	TotalTime  string
-	StartsNote string // "Starts when your current queue finishes."
-	PrereqNote string // "Includes 3 prerequisite skills."
-	Export     string // EVE plan text, one "Name level" line per level
-	SavePlanID int64
-	ItemsField string // "skill:level,..." for the save form
+	StartsNote string         // "Starts when your current queue finishes."
+	PrereqNote string         // "Includes 3 prerequisite skills."
+	Export     string         // the plan as the game imports it, a line a level
+	Plans      module.Options // the plans they can go to
+	ClearHref  string
 }
 
-// stagedItemView is one staged entry with its own figures from
-// the plan computation.
+// stagedItemView is one of them.
 type stagedItemView struct {
-	SkillID  int64
 	Name     string
-	Level    int
-	Roman    string
-	SP       string // SP this item trains, "" when dropped
-	Time     string
-	Note     string // "Already trained to this level" and friends
+	Level    string // "IV"
+	Takes    string // "24,000 SP · 13h 5m"
+	Note     string // why it takes nothing: "Already trained to this level."
 	DropHref string
 }
 
-// colonyPill is one colony's expiry pill on the PI card.
-type colonyPill struct {
-	Planet string
-	Label  string // "expired" | "3h 12m"
-	Class  string // "bad" | "soon" | ""
-}
-
-// colonyDetailRow is one row of the per-colony table.
+// colonyDetailRow is one colony.
 type colonyDetailRow struct {
 	Planet     string
+	SystemID   int64
 	System     string
 	Type       string
 	Upgrade    int64
 	Pins       int64
-	Outputs    string // extractor products and factory schematics
+	Outputs    string // what its extractors and factories make
 	Extractors int
 	Factories  int
-	Expiry     string // "in 2d 3h" | "expired" | ""
+	Expiry     string // "in 2d 3h", "" when nothing extracts
 	Expired    bool
 	Updated    string
-	Warming    bool // layout snapshot not in yet
+	Warming    bool // its layout has not loaded yet
 }
 
-// ---------------------------------------------------------------------------
-// Small formatters.
-// ---------------------------------------------------------------------------
-
-// compactSP renders a skill-point figure the directory's way:
-// "28.5M", "950K", or the plain number under a thousand.
+// compactSP writes skill points short: "28.5M", "950K", or the plain number
+// under a thousand.
 func compactSP(sp int64, decimals int) string {
 	switch {
 	case sp >= 1_000_000:
@@ -480,20 +366,7 @@ func compactSP(sp int64, decimals int) string {
 	}
 }
 
-// attrCode renders a training attribute's three-letter code
-// (WIL, PER, INT, MEM, CHA): the first three letters of its
-// name, upper-cased, which is the game's own abbreviation for
-// all five attributes.
-func attrCode(id int64) string {
-	name := skillplan.AttributeName(id)
-	if len(name) < 3 {
-		return name
-	}
-	return strings.ToUpper(name[:3])
-}
-
-// fmtRate renders an SP-per-minute rate without a trailing
-// ".0": "40" or "40.5".
+// fmtRate writes a small figure without a trailing ".0": "40" or "40.5".
 func fmtRate(x float64) string {
 	if x == float64(int64(x)) {
 		return strconv.FormatInt(int64(x), 10)
@@ -501,943 +374,507 @@ func fmtRate(x float64) string {
 	return strconv.FormatFloat(x, 'f', 1, 64)
 }
 
-// ---------------------------------------------------------------------------
-// Assembly.
-// ---------------------------------------------------------------------------
-
-// ovCharTraining assembles the plan engine's character input
-// from the view's snapshot-derived maps: trained SP per skill,
-// the levels the live queue completes, and the queue's end.
-func ovCharTraining(view *characterView) skillplan.CharTraining {
-	ct := skillplan.CharTraining{
-		SP:       make(map[int64]int64, len(view.SkillSP)),
-		QueuedTo: make(map[int64]int),
-	}
-	maps.Copy(ct.SP, view.SkillSP)
-	ct.Unallocated = view.UnallocatedRaw
-	for _, row := range view.Queue {
-		if row.LevelNum > ct.QueuedTo[row.SkillID] {
-			ct.QueuedTo[row.SkillID] = row.LevelNum
-		}
-	}
-	if t, err := time.Parse(time.RFC3339, view.QueueEndRaw); err == nil {
-		ct.QueueEnd = t
-	}
-	return ct
-}
-
-// fillOverview assembles the workspace from the sections the
-// other fills loaded. It runs last in fillCharacterView.
-func (app *Application) fillOverview(ctx context.Context, ch db.Character, view *characterView) {
-	ov := &overviewView{}
-	view.Overview = ov
-	st := view.State
-	charID := ch.CharacterID
+// fillOverview works the page out of the sections the other fills loaded.
+func (app *Application) fillOverview(ctx context.Context, view *characterView) {
 	now := time.Now()
+	id := view.CharacterID
+	ov := &overviewView{
+		Here:   view.State.href(id),
+		SP:     humanize.ISKCompact(float64(view.TotalSP)),
+		Wallet: humanize.ISKCompact(view.Balance),
+		ISK:    esi.FormatISK(view.Balance),
+	}
+	view.Overview = ov
+	for _, level := range view.SkillLevels {
+		ov.Trained += min(level, 1)
+		ov.LevelV += level / 5
+	}
+	ov.Tabs = ovTabs(view, ov)
+	// Every other link opens the Skills tab, whichever tab it is on, and a
+	// skill is open on that one only.
+	if view.State.Tab != "" && view.State.Tab != charTabSkills {
+		view.State.SkillID = 0
+	}
+	view.State.Tab = ""
 
-	ov.TotalSPCompact = compactSP(view.TotalSPRaw, 2)
-	ov.Hidden = st.hiddenFields(charID)
-	ov.InspOpen = st.Insp || st.SkillID != 0
-	ov.InspCloseHref = st.with(func(c *overviewState) {
-		c.SkillID = 0
-		c.Stage = nil
-		c.Clone = "active"
-		c.Insp = false
-	}).href(charID)
-	// The trained banner's quick-add buttons stage the next
-	// level of each finished skill.
 	for i := range view.TrainedEntries {
-		e := &view.TrainedEntries[i]
-		if e.SkillID != 0 && e.NextLevel > 0 {
-			e.StageHref = st.with(func(c *overviewState) {
-				c.stageSet(e.SkillID, e.NextLevel)
-				c.SkillID = e.SkillID
-			}).href(charID)
+		if e := &view.TrainedEntries[i]; e.SkillID != 0 && e.NextLevel > 0 {
+			e.StageHref = view.State.with(func(c *overviewState) { c.stageSet(e.SkillID, e.NextLevel) }).href(id)
 		}
 	}
-
-	catByID := make(map[int64]skillCatalogEntry, len(view.Catalog))
-	catByName := make(map[string]skillCatalogEntry, len(view.Catalog))
-	for _, e := range view.Catalog {
-		catByID[e.TypeID] = e
-		catByName[e.Name] = e
-	}
-
-	// The staged plan's computation runs first: the table's
-	// pips overlay reads its levels, and the staged strip
-	// shows its outcome.
-	var outcome *skillplan.Outcome
-	if len(st.Stage) > 0 && view.SkillsKnown && !view.BrowseWarming {
-		targets := make([]skillplan.Target, 0, len(st.Stage))
-		for i, it := range st.Stage {
-			targets = append(targets, skillplan.Target{SkillID: it.SkillID, Level: it.Level, Intent: i})
-		}
-		attrs, _ := module.SkillAttrs(view.Attrs, view.AttrsKnown)
-		oc := skillplan.Compute(module.NewSDESkillGraph(ctx, app.queries, "character"), targets, ovCharTraining(view), attrs, now)
-		outcome = &oc
-	}
-
-	// Target plan: the URL's pick when it is one of the
-	// character's plans, else the first plan.
-	for _, p := range view.Plans {
-		if ov.PlanID == 0 || p.ID == st.PlanID {
-			ov.PlanID, ov.PlanName = p.ID, p.Name
-		}
-		if p.ID == st.PlanID {
-			break
-		}
-	}
-
-	selectedGroup := app.ovDirectory(view, ov, catByID)
-	app.ovTabs(view, ov)
-	app.ovTrainingStrip(view, ov, catByID)
-	app.ovRows(ctx, view, ov, catByID, selectedGroup)
-	app.ovImplantStrip(view, ov)
-	app.ovStagedView(ctx, view, ov, outcome, catByID)
-	app.ovClones(ctx, view, ov)
-	app.ovCloneJump(view, ov, catByName, now)
-	app.ovColonies(ctx, view, ov)
-}
-
-// ovDirectory builds the skill directory (the All entry rides
-// DirAll) and returns the selected group name.
-func (app *Application) ovDirectory(view *characterView, ov *overviewView, catByID map[int64]skillCatalogEntry) string {
-	st := view.State
-	type agg struct {
-		sp      int64
-		trained int
-		total   int
-	}
-	groups := map[string]*agg{}
-	get := func(name string) *agg {
-		a, ok := groups[name]
-		if !ok {
-			a = &agg{}
-			groups[name] = a
-		}
-		return a
-	}
-	for _, e := range view.Catalog {
-		get(e.GroupName).total++
-	}
-	// Trained counts and SP per group: the catalog names the
-	// group; a skill the catalog lacks falls back to its sheet
-	// section's name.
-	sheetGroup := map[int64]string{}
-	for _, sec := range view.SkillGroups {
-		for _, row := range sec.Skills {
-			sheetGroup[row.TypeID] = sec.Name
-		}
-	}
-	for id, sp := range view.SkillSP {
-		name := ""
-		if e, ok := catByID[id]; ok {
-			name = e.GroupName
-		}
-		if name == "" {
-			name = sheetGroup[id]
-		}
-		if name == "" {
-			name = "Ungrouped"
-		}
-		a := get(name)
-		a.sp += sp
-		a.trained++
-	}
-
-	names := make([]string, 0, len(groups))
-	for name := range groups {
-		names = append(names, name)
-	}
-	slices.SortFunc(names, func(a, b string) int {
-		return cmp.Or(cmp.Compare(groups[b].sp, groups[a].sp), cmp.Compare(a, b))
-	})
-
-	selected := ""
-	if st.Group != "" {
-		if _, ok := groups[st.Group]; ok {
-			selected = st.Group
-		}
-	}
-	if selected == "" && view.TrainingSkillID != 0 {
-		if e, ok := catByID[view.TrainingSkillID]; ok {
-			if _, ok := groups[e.GroupName]; ok {
-				selected = e.GroupName
-			}
-		}
-	}
-	if selected == "" && len(names) > 0 {
-		selected = names[0]
-	}
-
-	for _, name := range names {
-		a := groups[name]
-		share := 0
-		if view.TotalSPRaw > 0 {
-			share = int(float64(a.sp)/float64(view.TotalSPRaw)*100 + 0.5)
-		}
-		total := max(a.total, a.trained)
-		g := dirGroup{
-			Name:       name,
-			SPCompact:  compactSP(a.sp, 1),
-			Trained:    a.trained,
-			Total:      total,
-			SharePct:   share,
-			ShareLabel: fmt.Sprintf("%d%% of SP", share),
-			Selected:   name == selected && !st.AllGroups(),
-		}
-		g.Href = st.with(func(c *overviewState) {
-			c.Group = name
-			c.SkillID = 0
-		}).href(view.CharacterID)
-		ov.DirGroups = append(ov.DirGroups, g)
-	}
-	ov.DirAll = dirGroup{
-		Name:       "All categories",
-		SPCompact:  compactSP(view.TotalSPRaw, 1),
-		Trained:    view.SkillsCount,
-		Total:      len(view.Catalog),
-		SharePct:   100,
-		ShareLabel: "100% of SP",
-		Selected:   st.AllGroups(),
-	}
-	ov.DirAll.Href = st.with(func(c *overviewState) {
-		c.Group = "all"
-		c.SkillID = 0
-	}).href(view.CharacterID)
-	if st.Group != "" {
-		ov.GroupPicked = true
-		ov.BackHref = st.with(func(c *overviewState) {
-			c.Group = ""
-			c.SkillID = 0
-		}).href(view.CharacterID)
-	}
-	ov.GroupName = selected
-	if st.AllGroups() {
-		ov.GroupName = "All categories"
-	}
-	return selected
-}
-
-// AllGroups reports whether the directory's All entry is the
-// current selection (group=all in the URL).
-func (st overviewState) AllGroups() bool { return st.Group == "all" }
-
-// ovTabs builds the surface pills and the level filter chips.
-func (app *Application) ovTabs(view *characterView, ov *overviewView) {
-	st := view.State
-	charID := view.CharacterID
-	mk := func(label, count, surface string) module.NavLink {
-		return module.NavLink{
-			Label: label, Count: count, Active: st.Surface == surface,
-			Href: st.with(func(c *overviewState) { c.Surface = surface }).href(charID),
-		}
-	}
-	ov.Tabs = []module.NavLink{
-		mk("Trained skills", strconv.Itoa(view.SkillsCount), "sheet"),
-		mk("Skill browse", strconv.Itoa(len(view.Catalog)), "browse"),
-	}
-	if view.ClonesKnown || view.ImplantsKnown {
-		ov.Tabs = append(ov.Tabs, mk("Clones & implants", strconv.Itoa(1+len(view.JumpClones)), "clones"))
-	}
-	for _, chip := range []struct{ label, level string }{
-		{"All levels", "all"}, {"Level V", "v"}, {"Levels I-IV", "mid"}, {"Untrained", "none"},
+	for _, part := range []struct{ name, kind string }{
+		{"Location", esi.SnapLocation}, {"Ship", esi.SnapShip}, {"Online", esi.SnapOnline}, {"Skill queue", esi.SnapSkillqueue},
+		{"Skills", esi.SnapSkills}, {"Attributes", esi.SnapAttributes}, {"Wallet", esi.SnapWallet}, {"Clones", esi.SnapClones},
+		{"Implants", esi.SnapImplants}, {"Jump fatigue", esi.SnapFatigue}, {"Character", esi.SnapProfile},
 	} {
-		ov.LevelChips = append(ov.LevelChips, module.NavLink{
-			Label: chip.label, Active: st.Level == chip.level,
-			Href: st.with(func(c *overviewState) { c.Level = chip.level }).href(charID),
-		})
+		ov.Ages = append(ov.Ages, formField{part.name, cmp.Or(view.Read[part.kind], "Not loaded yet")})
 	}
+	ov.CloneJump = ovCloneJump(view, now)
+	ov.Training = ovTraining(view, now)
+	app.ovSkillList(ctx, view, ov)
+	ov.Staged = app.ovStaged(ctx, view, now)
+	ov.Colonies = app.ovColonies(ctx, view, now)
 }
 
-// ovTrainingStrip fills the Now Training strip from the queue
-// section the queue fill built.
-func (app *Application) ovTrainingStrip(view *characterView, ov *overviewView, catByID map[int64]skillCatalogEntry) {
-	if view.Training == "" || len(view.Queue) == 0 {
-		return
-	}
-	head := view.Queue[0]
-	ov.ShowTraining = true
-	ov.TrainName = head.Skill
-	ov.TrainToRoman = head.Level
-	ov.TrainBoxes = module.SkillLevels{Trained: head.TrainedLvl, Training: head.LevelNum, Queued: head.LevelNum - 1}.Boxes()
-	ov.TrainingDone = view.TrainingFinish
-	if e, ok := catByID[head.SkillID]; ok {
-		attrs, known := module.SkillAttrs(view.Attrs, view.AttrsKnown)
-		if known {
-			rate := skillplan.SPPerMinute(skillplan.SkillMeta{Rank: e.Rank, Primary: e.Primary, Secondary: e.Secondary}, attrs)
-			ov.TrainSPHour = esi.FormatInt(int64(rate*60+0.5)) + " SP per hour"
+// ovTabs are the page's tabs, each with how much there is on it.
+func ovTabs(view *characterView, ov *overviewView) *pageTabs {
+	counted := func(label string, known bool, n int, more string) string {
+		if !known {
+			return label
 		}
+		return fmt.Sprintf("%s (%d%s)", label, n, more)
 	}
-	for i, row := range view.Queue[1:] {
-		ov.QueueChips = append(ov.QueueChips, queueChip{Num: i + 1, Name: row.Skill, Boxes: module.SkillLevels{Trained: row.TrainedLvl, Queued: row.LevelNum}.Boxes()})
+	expired := ""
+	if view.PIExpired > 0 {
+		expired = fmt.Sprintf(", %d expired", view.PIExpired)
 	}
-	ov.QueueAfter = len(view.Queue) - 1
+	base := view.State.with(func(c *overviewState) { c.Tab, c.SkillID = "", 0 })
+	return buildPageTabs("Character", base.href(view.CharacterID), "tab", "", view.State.Tab, []pageTabDef{
+		{charTabSkills, counted("Skills", view.SkillsKnown, ov.Trained, "")},
+		{charTabClones, counted("Clones & Implants", view.ClonesKnown, len(view.Clones), "")},
+		{charTabColonies, counted("Colonies", view.PIKnown, view.PIColonies, expired)},
+		{charTabDetails, "Details"},
+	})
 }
 
-// ovRows builds the center table for the sheet and browse
-// surfaces, the folded group rows under it, and the inspector's
-// skill.
-func (app *Application) ovRows(ctx context.Context, view *characterView, ov *overviewView, catByID map[int64]skillCatalogEntry, selectedGroup string) {
-	st := view.State
-	if st.Surface == "clones" {
-		return
+// ovTraining is the queue: what trains now, and the rest in order.
+func ovTraining(view *characterView, now time.Time) ovTrainingView {
+	var tr ovTrainingView
+	if len(view.Queue) == 0 {
+		return tr
 	}
-	if st.Surface == "browse" && view.BrowseWarming {
-		ov.ShowBrowseNote = true
-		return
-	}
-	matchLevel := func(level int) bool {
-		switch st.Level {
-		case "v":
-			return level == 5
-		case "mid":
-			return level >= 1 && level <= 4
-		case "none":
-			return level == 0
-		}
-		return true
-	}
-	matchQuery := func(name string) bool {
-		return st.Query == "" || strings.Contains(strings.ToLower(name), strings.ToLower(st.Query))
-	}
-	inScope := func(group string) bool {
-		return st.Query != "" || st.AllGroups() || group == selectedGroup
-	}
-	queuedTo := map[int64]int{}
-	for _, row := range view.Queue {
-		if row.LevelNum > queuedTo[row.SkillID] {
-			queuedTo[row.SkillID] = row.LevelNum
-		}
-	}
-	build := func(id int64, name, group string, level int, sp int64) (ovSkillRow, bool) {
-		if !inScope(group) || !matchLevel(level) || !matchQuery(name) {
-			return ovSkillRow{}, false
-		}
-		r := ovSkillRow{TypeID: id, Name: name, Group: group, Level: level, SP: esi.FormatInt(sp)}
-		r.LevelTile = "0"
-		if level > 0 {
-			r.LevelTile = esi.RomanLevel(level)
-		}
-		r.Mastered = level >= 5
-		r.Untrained = level == 0
-		if e, ok := catByID[id]; ok {
-			r.Rank = humanize.Rank(e.Rank)
-			r.AttrPair = attrCode(e.Primary) + " / " + attrCode(e.Secondary)
-			r.MaxSP = esi.FormatInt(skillplan.SPForLevel(e.Rank, 5))
-		}
-		r.StagedLevel = st.stageLevel(id)
-		r.Boxes = module.SkillLevels{Trained: level, Queued: queuedTo[id], Planned: r.StagedLevel}.Boxes()
-		if level < 5 {
-			next := level + 1
-			if r.StagedLevel >= next {
-				next = r.StagedLevel + 1
-			}
-			if next <= 5 {
-				r.StageLevel = next
-				r.StageHref = st.with(func(c *overviewState) {
-					c.stageSet(id, next)
-					c.SkillID = id
-				}).href(view.CharacterID)
-			}
-		}
-		r.SelectHref = st.with(func(c *overviewState) { c.SkillID = id }).href(view.CharacterID)
-		return r, true
-	}
-
-	if st.Surface == "browse" {
+	head, end := view.Queue[0], ovQueueEnd(view)
+	tr.Name = head.Name()
+	tr.Boxes = levelBoxes(view, head.SkillID, view.SkillLevels[head.SkillID], 0)
+	paused := head.Finish.IsZero()
+	if !paused {
+		tr.Until, tr.Left = head.Finish.Format(time.RFC3339), humanize.Duration(head.Finish.Sub(now))
+		tr.Ends = humanize.Moment(end)
+		tr.Bar = &module.TrainingBar{}
+		tr.Bar.Tick(0, "Now", "start")
 		for _, e := range view.Catalog {
-			if r, ok := build(e.TypeID, e.Name, e.GroupName, view.SkillLevels[e.TypeID], view.SkillSP[e.TypeID]); ok {
-				ov.Rows = append(ov.Rows, r)
-			}
-		}
-	} else {
-		for _, sec := range view.SkillGroups {
-			for _, sr := range sec.Skills {
-				if r, ok := build(sr.TypeID, sr.Name, sec.Name, sr.TrainedLvl, view.SkillSP[sr.TypeID]); ok {
-					ov.Rows = append(ov.Rows, r)
-				}
+			if attrs, known := module.SkillAttrs(view.Attrs, view.AttrsKnown); known && e.TypeID == head.SkillID {
+				tr.SPHour = esi.FormatInt(int64(skillplan.SPPerMinute(e.meta(), attrs)*60+0.5)) + " SP per hour"
 			}
 		}
 	}
 
-	// The inspector's skill: the URL's pick when it names a
-	// catalog skill, else the training skill, else the first
-	// row.
-	target := st.SkillID
-	if _, ok := catByID[target]; !ok {
-		target = 0
+	span := end.Sub(now)
+	day := func(at time.Time) string {
+		if span < 24*time.Hour {
+			return at.UTC().Format("15:04 UTC")
+		}
+		return module.TrainingDay(now, at)
 	}
-	if target == 0 && view.TrainingSkillID != 0 {
-		if _, ok := catByID[view.TrainingSkillID]; ok {
-			target = view.TrainingSkillID
+	from, x, ticked := now, 0.0, 0.0
+	for i, row := range view.Queue {
+		q := queuedLevel{Name: row.Name(), Kind: module.TrainingQueued,
+			Href: view.State.with(func(c *overviewState) { c.SkillID = row.SkillID }).href(view.CharacterID)}
+		if i == 0 && !paused {
+			q.Kind = module.TrainingNow
+		}
+		if !paused && !row.Finish.IsZero() {
+			q.Time, q.Finish = humanize.Duration(row.Finish.Sub(from)), humanize.Moment(row.Finish)
+			to := float64(row.Finish.Sub(now)) / float64(span) * module.TrainingBarWidth
+			tr.Bar.Segment(q.Kind, x, to-x, q.Name+", "+q.Time)
+			if to-ticked >= module.TrainingTickRoom && module.TrainingBarWidth-to >= module.TrainingTickRoom {
+				tr.Bar.Tick(to, day(row.Finish), "")
+				ticked = to
+			}
+			if i < ovLegendLevels {
+				tr.Bar.Key(q.Kind, q.Name+", "+q.Time)
+			}
+			from, x = row.Finish, to
+		}
+		tr.Queue = append(tr.Queue, q)
+	}
+	if !paused {
+		tr.Bar.Tick(module.TrainingBarWidth, day(end), "end")
+	}
+	return tr
+}
+
+// ovQueueEnd is when the last level of the queue finishes, zero when none of
+// them has a date. A queue can end in levels without one.
+func ovQueueEnd(view *characterView) time.Time {
+	var end time.Time
+	for _, row := range view.Queue {
+		if row.Finish.After(end) {
+			end = row.Finish
 		}
 	}
-	if target == 0 && len(ov.Rows) > 0 {
-		target = ov.Rows[0].TypeID
+	return end
+}
+
+// levelBoxes draws a skill's five levels: trained, in training, queued, and
+// staged for a plan.
+func levelBoxes(view *characterView, skillID int64, level, staged int) template.HTML {
+	l := module.SkillLevels{Trained: level, Planned: staged}
+	for i, row := range view.Queue {
+		if row.SkillID != skillID {
+			continue
+		}
+		if i == 0 && !row.Finish.IsZero() {
+			l.Training = row.Level
+		}
+		l.Queued = max(l.Queued, row.Level)
 	}
-	for i := range ov.Rows {
-		if ov.Rows[i].TypeID == target {
-			ov.Rows[i].Selected = true
+	return l.Boxes()
+}
+
+// ovSkills lists the game's skills as the character has them: the trained
+// ones first, each part by name.
+func ovSkills(view *characterView) []ovSkill {
+	out := make([]ovSkill, len(view.Catalog))
+	for i, e := range view.Catalog {
+		out[i] = ovSkill{skillCatalogEntry: e, Level: view.SkillLevels[e.TypeID], SP: view.SkillSP[e.TypeID]}
+	}
+	slices.SortFunc(out, func(a, b ovSkill) int {
+		return cmp.Or(cmp.Compare(min(b.Level, 1), min(a.Level, 1)), cmp.Compare(a.Name, b.Name))
+	})
+	return out
+}
+
+// ovSkillList builds the groups, the page of skills in force and the skill
+// that is open.
+func (app *Application) ovSkillList(ctx context.Context, view *characterView, ov *overviewView) {
+	id := view.CharacterID
+	skills := ovSkills(view)
+	ov.Groups = ovGroups(view, skills)
+	st := view.State
+	for _, g := range ov.Groups {
+		ov.GroupPicks = append(ov.GroupPicks, module.Option{Value: g.Key, Label: fmt.Sprintf("%s (%d/%d)", g.Name, g.Trained, g.Total), Selected: g.Selected})
+	}
+	ov.ListFields = st.list().fields(id)
+
+	query := strings.ToLower(st.Query)
+	counts := map[string]int{}
+	var found []ovSkill
+	for _, sk := range skills {
+		if st.Group != "" && sk.GroupName != st.Group || !strings.Contains(strings.ToLower(sk.Name), query) && !strings.Contains(strings.ToLower(sk.GroupName), query) {
+			continue
+		}
+		for _, f := range skillLevelFilters {
+			if atLevelFilter(f.Value, sk.Level) {
+				counts[f.Value]++
+			}
+		}
+		if atLevelFilter(st.Level, sk.Level) {
+			found = append(found, sk)
 		}
 	}
-	if target != 0 {
-		ov.SkillInsp = app.ovInspectorSkill(ctx, view, catByID[target])
+	ov.Levels = skillLevelFilters.Links(st.Level, func(level string) string {
+		return st.with(func(c *overviewState) { c.Level, c.Page = level, 0 }).href(id)
+	})
+	for i, f := range skillLevelFilters {
+		ov.Levels[i].Count = strconv.Itoa(counts[f.Value])
 	}
 
-	if len(ov.Rows) == 0 {
-		switch {
-		case st.Query != "":
-			ov.RowsNote = "No skills match that search. The search covers the trained sheet and the browse catalog."
-		case st.Level == "none" && st.Surface == "sheet":
-			ov.RowsNote = "Every skill in this view is trained. Untrained skills live in the browse catalog."
-		case st.Level != "all":
-			ov.RowsNote = "No skills at this level in the current view."
-		default:
-			ov.RowsNote = "No skills to show in this group yet."
+	lo, hi, pages := module.PageWindow(st.Page, len(found), ovSkillsPage)
+	for _, sk := range found[lo:hi] {
+		ov.Rows = append(ov.Rows, ovRow(view, sk))
+	}
+	ov.Pager = module.BuildPageNav(st.Page, pages, len(found), "skill-list", func(page int) string {
+		return st.with(func(c *overviewState) { c.Page = page }).href(id)
+	})
+	if ov.Pager != nil {
+		ov.Pager.Count = humanize.Plural(len(found), "skill")
+		if st.Level == "" {
+			ov.Pager.Count += ", trained first"
 		}
+	}
+	switch {
+	case len(found) > 0:
+	case !view.SkillsKnown:
+		ov.RowsNote = "The skills have not loaded yet."
+	case st.Level == "none" && !view.CatalogLoaded:
+		ov.RowsNote = "The skills still to train show once the game data has loaded."
+	case st.Query != "":
+		ov.RowsNote = "No skill or skill group has that name."
+	default:
+		ov.RowsNote = "No skills at this level."
+	}
+
+	if i := slices.IndexFunc(skills, func(sk ovSkill) bool { return sk.TypeID == st.SkillID }); i >= 0 {
+		ov.Insp = app.ovInspector(ctx, view, skills[i])
+		ov.InspClose = st.with(func(c *overviewState) { c.SkillID = 0 }).href(id)
 	}
 }
 
-// ovInspectorSkill builds the inspector for one catalog skill.
-func (app *Application) ovInspectorSkill(ctx context.Context, view *characterView, e skillCatalogEntry) *inspectorSkill {
-	st := view.State
-	level := view.SkillLevels[e.TypeID]
-	curSP := view.SkillSP[e.TypeID]
-	meta := skillplan.SkillMeta{Rank: e.Rank, Primary: e.Primary, Secondary: e.Secondary}
-	attrs, attrsKnown := module.SkillAttrs(view.Attrs, view.AttrsKnown)
-	insp := &inspectorSkill{
-		TypeID:     e.TypeID,
-		Name:       e.Name,
-		Group:      e.GroupName,
-		Rank:       humanize.Rank(e.Rank),
-		Level:      level,
-		LevelLabel: fmt.Sprintf("Level %d of 5", level),
-		SP:         esi.FormatInt(curSP),
-		Primary:    skillplan.AttributeName(e.Primary),
-		Secondary:  skillplan.AttributeName(e.Secondary),
+// ovGroups sums the skills up by group, the ones with the most skill points
+// first, behind an entry for all of them. It takes a group nobody knows off
+// the state.
+func ovGroups(view *characterView, skills []ovSkill) []dirGroup {
+	all := dirGroup{Name: "All skills"}
+	var totalSP int64
+	sp := map[string]int64{}
+	byName := map[string]*dirGroup{}
+	for _, sk := range skills {
+		g := byName[sk.GroupName]
+		if g == nil {
+			g = &dirGroup{Key: sk.GroupName, Name: sk.GroupName}
+			byName[sk.GroupName] = g
+		}
+		for _, to := range []*dirGroup{g, &all} {
+			to.Total++
+			to.Trained += min(sk.Level, 1)
+		}
+		sp[sk.GroupName] += sk.SP
+		totalSP += sk.SP
 	}
-	if attrsKnown {
-		insp.SPPerMinute = fmtRate(skillplan.SPPerMinute(meta, attrs))
+	if byName[view.State.Group] == nil {
+		view.State.Group = ""
 	}
-	if detail, err := app.queries.GetTypeDetail(ctx, e.TypeID); err == nil {
+	finish := func(g dirGroup, points int64) dirGroup {
+		g.SP = compactSP(points, 1)
+		if totalSP > 0 {
+			g.Share = int(float64(points)/float64(totalSP)*100 + 0.5)
+		}
+		g.Selected = view.State.Group == g.Key
+		g.Href = view.State.list().with(func(c *overviewState) { c.Group = g.Key }).href(view.CharacterID)
+		return g
+	}
+	names := slices.SortedFunc(maps.Keys(byName), func(a, b string) int { return cmp.Or(cmp.Compare(sp[b], sp[a]), cmp.Compare(a, b)) })
+	groups := []dirGroup{finish(all, totalSP)}
+	for _, name := range names {
+		groups = append(groups, finish(*byName[name], sp[name]))
+	}
+	return groups
+}
+
+// ovRow is a skill's line of the list.
+func ovRow(view *characterView, sk ovSkill) ovSkillRow {
+	st, id := view.State, view.CharacterID
+	staged := st.stageLevel(sk.TypeID)
+	row := ovSkillRow{ovSkill: sk, SPText: esi.FormatInt(sk.SP),
+		Boxes: levelBoxes(view, sk.TypeID, sk.Level, staged), Next: ovNextLevel(view, sk),
+		Selected: sk.TypeID == st.SkillID,
+		Href:     st.with(func(c *overviewState) { c.SkillID = sk.TypeID }).href(id)}
+	if sk.Rank > 0 {
+		row.RankText = humanize.Rank(sk.Rank)
+		row.MaxSP = esi.FormatInt(skillplan.SPForLevel(sk.Rank, 5))
+	}
+	if staged > 0 {
+		row.Staged = esi.RomanLevel(staged)
+		row.DropHref = st.with(func(c *overviewState) { c.stageDrop(sk.TypeID) }).href(id)
+	}
+	top := max(sk.Level, staged)
+	for _, q := range view.Queue {
+		if q.SkillID == sk.TypeID {
+			top = max(top, q.Level)
+		}
+	}
+	if top < 5 && sk.Rank > 0 {
+		row.Add = esi.RomanLevel(top + 1)
+		row.StageHref = st.with(func(c *overviewState) { c.stageSet(sk.TypeID, top+1) }).href(id)
+	}
+	return row
+}
+
+// ovNextLevel is a skill's next level: its place in the queue, or how long
+// it would take with the character's attributes as they are. A skill that is
+// no longer in the game has none.
+func ovNextLevel(view *characterView, sk ovSkill) nextLevel {
+	if sk.Level >= 5 || view.CatalogLoaded && sk.Rank == 0 {
+		return nextLevel{}
+	}
+	next := nextLevel{Level: esi.RomanLevel(sk.Level + 1)}
+	for i, q := range view.Queue {
+		if q.SkillID != sk.TypeID || q.Level != sk.Level+1 {
+			continue
+		}
+		next.State = "queued"
+		if q.Finish.IsZero() {
+			return next
+		}
+		next.On = module.TrainingDay(time.Now(), q.Finish)
+		if i == 0 {
+			next.State, next.Until, next.In = "training", q.Finish.Format(time.RFC3339), humanize.Duration(time.Until(q.Finish))
+		}
+		return next
+	}
+	next.In = view.trainingTime(sk, sk.Level+1)
+	return next
+}
+
+// spToLevel is what a skill still needs for a level. A level that finished
+// since the skill points were read counts as reached.
+func (sk ovSkill) spToLevel(level int) int64 {
+	return skillplan.SPForLevel(sk.Rank, level) - max(sk.SP, skillplan.SPForLevel(sk.Rank, sk.Level))
+}
+
+// trainingTime is how long a skill takes to a level, "" when that is not
+// known.
+func (view *characterView) trainingTime(sk ovSkill, level int) string {
+	attrs, known := module.SkillAttrs(view.Attrs, view.AttrsKnown)
+	if !known || sk.Rank == 0 {
+		return ""
+	}
+	return humanize.Duration(time.Duration(skillplan.TrainSeconds(sk.meta(), attrs, sk.spToLevel(level))) * time.Second)
+}
+
+// ovInspector is the skill opened from the list.
+func (app *Application) ovInspector(ctx context.Context, view *characterView, sk ovSkill) *inspectorSkill {
+	insp := &inspectorSkill{ovSkillRow: ovRow(view, sk), Primary: skillplan.AttributeName(sk.Primary), Secondary: skillplan.AttributeName(sk.Secondary)}
+	if attrs, known := module.SkillAttrs(view.Attrs, view.AttrsKnown); known && sk.Rank > 0 {
+		insp.SPPerMinute = fmtRate(skillplan.SPPerMinute(sk.meta(), attrs))
+	}
+	if detail, err := app.queries.GetTypeDetail(ctx, sk.TypeID); err == nil {
 		insp.Description = strings.TrimSpace(detail.Description)
 	} else {
-		app.notePageWantFromContext(ctx, pageWantTypeDescription, e.TypeID)
+		app.notePageWantFromContext(ctx, pageWantTypeDescription, sk.TypeID)
 	}
-	for l := 1; l <= 5; l++ {
-		cum := skillplan.SPForLevel(e.Rank, l)
-		m := milestoneRow{Label: "Level " + esi.RomanLevel(l)}
-		if l <= level {
-			m.Done = true
-			m.State = "Trained · " + esi.FormatInt(cum) + " SP"
+	if sk.Rank == 0 {
+		return insp
+	}
+	for level := 1; level <= 5; level++ {
+		m := milestoneRow{Label: "Level " + esi.RomanLevel(level)}
+		if m.Done = level <= sk.Level; m.Done {
+			m.State = "Trained · " + esi.FormatInt(skillplan.SPForLevel(sk.Rank, level)) + " SP"
 		} else {
-			togo := cum - curSP
-			m.State = esi.FormatInt(togo) + " SP to go"
-			if attrsKnown {
-				if secs := skillplan.TrainSeconds(meta, attrs, togo); secs > 0 {
-					m.State += " · about " + humanize.Duration(time.Duration(secs)*time.Second)
-				}
+			m.State = esi.FormatInt(sk.spToLevel(level)) + " SP to go"
+			if t := view.trainingTime(sk, level); t != "" {
+				m.State += " · about " + t
 			}
 		}
 		insp.Milestones = append(insp.Milestones, m)
 	}
-	insp.StagedLevel = st.stageLevel(e.TypeID)
-	if insp.StagedLevel > 0 {
-		insp.StagedDropHref = st.with(func(c *overviewState) { c.stageDrop(e.TypeID) }).href(view.CharacterID)
-	}
-	next := level + 1
-	if insp.StagedLevel >= next {
-		next = insp.StagedLevel + 1
-	}
-	if next <= 5 {
-		insp.StageLevel = next
-		insp.StageHref = st.with(func(c *overviewState) {
-			c.stageSet(e.TypeID, next)
-			c.SkillID = e.TypeID
-		}).href(view.CharacterID)
-	}
 	return insp
 }
 
-// implantsOutsideSlots lists a clone's implants that sit in none of
-// the ten slots: Genolution's AU-79 has slot 79, and a slot the static
-// data doesn't know is 0. They stand after the tenth slot.
-func implantsOutsideSlots(implants []implantRow) []implantRow {
-	var out []implantRow
-	for _, im := range implants {
-		if im.Slot < 1 || im.Slot > 10 {
-			out = append(out, im)
-		}
+// ovCharTraining is the character as the plan engine reads it: the skill
+// points in each skill, the levels the queue completes, and when it ends.
+func ovCharTraining(view *characterView) skillplan.CharTraining {
+	ct := skillplan.CharTraining{SP: maps.Clone(view.SkillSP), QueuedTo: map[int64]int{}, Unallocated: view.UnallocatedSP, QueueEnd: ovQueueEnd(view)}
+	for _, row := range view.Queue {
+		ct.QueuedTo[row.SkillID] = max(ct.QueuedTo[row.SkillID], row.Level)
 	}
-	return out
+	return ct
 }
 
-// ovImplantStrip builds the active clone's slot-range cards.
-func (app *Application) ovImplantStrip(view *characterView, ov *overviewView) {
-	st := view.State
-	if st.Surface == "clones" || !view.ImplantsKnown {
-		return
-	}
-	ov.ShowImplantStrip = true
-	outside := implantsOutsideSlots(view.Implants)
-	ov.SlotsFilled = len(view.Implants) - len(outside)
-	bySlot := map[int]implantRow{}
-	for _, im := range view.Implants {
-		bySlot[im.Slot] = im
-	}
-	for _, rng := range []struct {
-		lo, hi int
-		title  string
-	}{
-		{1, 5, "Attribute enhancers"},
-		{6, 10, "Skill hardwirings"},
-	} {
-		card := implantRangeCard{
-			Range: fmt.Sprintf("%d-%d", rng.lo, rng.hi),
-			Title: rng.title,
-			Href: st.with(func(c *overviewState) {
-				c.Surface = "clones"
-				c.Clone = "active"
-				c.Insp = true
-			}).href(view.CharacterID),
-		}
-		var names, empty []string
-		for slot := rng.lo; slot <= rng.hi; slot++ {
-			if im, ok := bySlot[slot]; ok {
-				names = append(names, im.Name)
-			} else {
-				empty = append(empty, strconv.Itoa(slot))
-			}
-		}
-		if rng.hi == 10 {
-			for _, im := range outside {
-				names = append(names, im.Name)
-			}
-		}
-		card.Names = strings.Join(names, ", ")
-		switch {
-		case len(names) == 0:
-			card.Note = "No implants in these slots"
-		case len(empty) == 1:
-			card.Note = "Slot " + empty[0] + " empty"
-		case len(empty) > 1:
-			card.Note = "Slots " + strings.Join(empty, ", ") + " empty"
-		}
-		ov.ImplantCards = append(ov.ImplantCards, card)
-	}
-}
-
-// ovStagedView renders the computed staged plan into the
-// sheet's staged plan strip.
-func (app *Application) ovStagedView(ctx context.Context, view *characterView, ov *overviewView, outcome *skillplan.Outcome, catByID map[int64]skillCatalogEntry) {
-	st := view.State
+// ovStaged is the skills picked for a plan and what they take, nil when none
+// are.
+func (app *Application) ovStaged(ctx context.Context, view *characterView, now time.Time) *stagedPlanView {
+	st, id := view.State, view.CharacterID
 	if len(st.Stage) == 0 {
-		return
+		return nil
 	}
-	sv := &stagedPlanView{SavePlanID: ov.PlanID}
-	ov.Staged = sv
-	{
-		parts := make([]string, 0, len(st.Stage))
-		for _, it := range st.Stage {
-			parts = append(parts, fmt.Sprintf("%d:%d", it.SkillID, it.Level))
+	sv := &stagedPlanView{Text: st.stageText(), ClearHref: st.with(func(c *overviewState) { c.Stage = nil }).href(id)}
+	for _, p := range view.Plans {
+		sv.Plans = append(sv.Plans, module.Option{Value: strconv.FormatInt(p.ID, 10), Label: p.Name, Selected: p.ID == st.PlanID})
+	}
+
+	names := make(map[int64]string, len(view.Catalog))
+	for _, e := range view.Catalog {
+		names[e.TypeID] = e.Name
+	}
+	steps, dropped := map[int64]skillplan.Step{}, map[int64]string{}
+	loaded := view.SkillsKnown && view.CatalogLoaded
+	if loaded {
+		targets := make([]skillplan.Target, len(st.Stage))
+		for i, it := range st.Stage {
+			targets[i] = skillplan.Target{SkillID: it.SkillID, Level: it.Level, Intent: i}
 		}
-		sv.ItemsField = strings.Join(parts, ",")
-	}
-	if outcome == nil {
-		// The computation could not run (catalog warming):
-		// list the staged items plainly, without figures.
-		for _, it := range st.Stage {
-			name := fmt.Sprintf("Type #%d", it.SkillID)
-			if e, ok := catByID[it.SkillID]; ok {
-				name = e.Name
+		attrs, _ := module.SkillAttrs(view.Attrs, view.AttrsKnown)
+		out := skillplan.Compute(module.NewSDESkillGraph(ctx, app.queries, "character"), targets, ovCharTraining(view), attrs, now)
+		prereqs := 0
+		var export []string
+		for _, step := range out.Steps {
+			steps[step.SkillID] = step
+			if step.Prereq {
+				prereqs++
 			}
-			sv.Items = append(sv.Items, stagedItemView{
-				SkillID: it.SkillID, Name: name, Level: it.Level, Roman: esi.RomanLevel(it.Level),
-				Note:     "Skill data is still loading, so no times yet.",
-				DropHref: st.with(func(c *overviewState) { c.stageDrop(it.SkillID) }).href(view.CharacterID),
-			})
+			for level := step.FromLevel + 1; level <= step.ToLevel; level++ {
+				export = append(export, fmt.Sprintf("%s %d", names[step.SkillID], level))
+			}
 		}
-		return
-	}
-	stepsBySkill := map[int64]skillplan.Step{}
-	prereqs := 0
-	for _, step := range outcome.Steps {
-		stepsBySkill[step.SkillID] = step
-		if step.Prereq {
-			prereqs++
+		for _, d := range out.Dropped {
+			dropped[d.SkillID] = d.Reason
 		}
-	}
-	dropped := map[int64]string{}
-	for _, d := range outcome.Dropped {
-		dropped[d.SkillID] = d.Reason
-	}
-	ids := make([]int64, 0, len(outcome.Steps))
-	for _, step := range outcome.Steps {
-		ids = append(ids, step.SkillID)
-	}
-	names := app.esi.CachedTypeNames(ctx, ids)
-	nameFor := func(id int64) string {
-		if e, ok := catByID[id]; ok {
-			return e.Name
+		sv.Export = strings.Join(export, "\n")
+		sv.TotalSP = esi.FormatInt(out.TotalSP)
+		sv.TotalTime = humanize.Duration(time.Duration(out.TotalSecond) * time.Second)
+		if out.StartsAt.After(now) {
+			sv.StartsNote = "Starts when your current queue finishes, " + humanize.Moment(out.StartsAt) + "."
 		}
-		if n, ok := names[id]; ok {
-			return n
+		if prereqs > 0 {
+			sv.PrereqNote = "Includes " + humanize.Plural(prereqs, "prerequisite skill") + " the plan pulls in."
 		}
-		return fmt.Sprintf("Type #%d", id)
-	}
-	var export strings.Builder
-	for _, step := range outcome.Steps {
-		for l := step.FromLevel + 1; l <= step.ToLevel; l++ {
-			fmt.Fprintf(&export, "%s %d\n", nameFor(step.SkillID), l)
-		}
-	}
-	sv.Export = strings.TrimRight(export.String(), "\n")
-	sv.TotalSP = esi.FormatInt(outcome.TotalSP)
-	sv.TotalTime = humanize.Duration(time.Duration(outcome.TotalSecond) * time.Second)
-	if outcome.StartsAt.After(time.Now()) {
-		sv.StartsNote = "Starts when your current queue finishes, " + humanize.Moment(outcome.StartsAt) + "."
-	}
-	if prereqs > 0 {
-		plural := "s"
-		if prereqs == 1 {
-			plural = ""
-		}
-		sv.PrereqNote = fmt.Sprintf("Includes %d prerequisite skill%s the plan pulls in.", prereqs, plural)
 	}
 	for _, it := range st.Stage {
-		item := stagedItemView{
-			SkillID:  it.SkillID,
-			Name:     nameFor(it.SkillID),
-			Level:    it.Level,
-			Roman:    esi.RomanLevel(it.Level),
-			DropHref: st.with(func(c *overviewState) { c.stageDrop(it.SkillID) }).href(view.CharacterID),
+		item := stagedItemView{Name: names[it.SkillID], Level: esi.RomanLevel(it.Level),
+			DropHref: st.with(func(c *overviewState) { c.stageDrop(it.SkillID) }).href(id)}
+		if item.Name == "" {
+			item.Name = app.typeNameOrID(ctx, it.SkillID)
 		}
-		if step, ok := stepsBySkill[it.SkillID]; ok && !step.Prereq {
-			item.SP = esi.FormatInt(step.SPRemaining) + " SP"
-			item.Time = humanize.Duration(time.Duration(step.Seconds) * time.Second)
-		} else if reason, ok := dropped[it.SkillID]; ok {
-			switch reason {
-			case "already trained":
-				item.Note = "Already trained to this level."
-			case "already in queue":
-				item.Note = "Already in the training queue."
-			default:
-				item.Note = "Covered by the rest of the plan."
-			}
-		} else {
-			item.Note = "Covered by a prerequisite above."
+		step, ok := steps[it.SkillID]
+		switch {
+		case !loaded:
+			item.Note = "The skill data is still loading, so no times yet."
+		case ok && !step.Prereq:
+			item.Takes = esi.FormatInt(step.SPRemaining) + " SP · " + humanize.Duration(time.Duration(step.Seconds)*time.Second)
+		case ok:
+			item.Note = "Another skill here needs it anyway."
+		case dropped[it.SkillID] == "already trained":
+			item.Note = "Already trained to this level."
+		case dropped[it.SkillID] == "already in queue":
+			item.Note = "Already in the training queue."
+		default:
+			item.Note = "The other skills here cover it."
 		}
 		sv.Items = append(sv.Items, item)
 	}
+	return sv
 }
 
-// stageDrop removes one skill from the staged plan.
-func (st *overviewState) stageDrop(skillID int64) {
-	kept := st.Stage[:0]
-	for _, it := range st.Stage {
-		if it.SkillID != skillID {
-			kept = append(kept, it)
-		}
-	}
-	st.Stage = kept
-}
-
-// ---------------------------------------------------------------------------
-// Clones.
-// ---------------------------------------------------------------------------
-
-// implantBonusAttrs maps the five character-attribute bonus
-// dogma attributes to the attribute they raise (ESI dogma
-// attribute ids 175-179, verified against the dogma endpoint).
-var implantBonusAttrs = map[int64]int64{
-	175: skillplan.AttrCharisma,
-	176: skillplan.AttrIntelligence,
-	177: skillplan.AttrMemory,
-	178: skillplan.AttrPerception,
-	179: skillplan.AttrWillpower,
-}
-
-// implantFact is what the static data says of an implant.
-type implantFact struct {
-	Slot  int    // 1 to 10
-	Bonus string // "+3 Perception", "" for a hardwiring
-}
-
-// implantFacts reads the slot and the attribute bonus of the given
-// implants. Hardwiring percentage bonuses ride dozens of different
-// attributes; only the five attribute bonuses get a line, the rest
-// stay names, so nothing is mislabeled.
-func (app *Application) implantFacts(ctx context.Context, ids []int64) map[int64]implantFact {
-	out := map[int64]implantFact{}
-	if len(ids) == 0 {
-		return out
-	}
-	rows, err := app.queries.ListSDETypeAttributesByIDs(ctx, ids)
-	if err != nil {
-		logging.Errorf("character: implant attributes: %v", err)
-		return out
-	}
-	for _, row := range rows {
-		fact := out[row.TypeID]
-		if row.AttributeID == fitview.FitAttrImplantness {
-			fact.Slot = int(row.Value)
-		} else if attrID, ok := implantBonusAttrs[row.AttributeID]; ok && row.Value != 0 {
-			if fact.Bonus != "" {
-				fact.Bonus += " · "
-			}
-			fact.Bonus += fmt.Sprintf("+%s %s", fmtRate(row.Value), skillplan.AttributeName(attrID))
-		}
-		out[row.TypeID] = fact
-	}
-	return out
-}
-
-// ovCloneSystem resolves a jump clone location's system and
-// security for the clone bay chip: station locations read the
-// SDE station and system rows; structures have no SDE row, so
-// they get no chip.
-func (app *Application) ovCloneSystem(ctx context.Context, locID int64, locType string) (name string, sec template.HTML) {
-	if locType != "station" || locID == 0 {
-		return "", ""
-	}
-	station, err := app.queries.GetSDEStation(ctx, locID)
-	if err != nil {
-		return "", ""
-	}
-	sys, err := app.queries.GetSDESystem(ctx, station.SystemID)
-	if err != nil {
-		return "", ""
-	}
-	return sys.Name, secStatus(sys.Security)
-}
-
-// ovClones builds the directory's Clone Bay cards and the clone
-// inspector.
-func (app *Application) ovClones(ctx context.Context, view *characterView, ov *overviewView) {
-	st := view.State
-	if !view.ClonesKnown && !view.ImplantsKnown {
-		return
-	}
-	charID := view.CharacterID
-
-	activeLoc := view.DockedAt
-	if activeLoc == "" {
-		activeLoc = view.SystemName
-	}
-	active := dirCloneCard{
-		Key:          "active",
-		CharacterID:  charID,
-		Name:         "Active clone",
-		Active:       true,
-		Location:     activeLoc,
-		SystemName:   view.SystemName,
-		SystemSec:    view.SystemSec,
-		ImplantCount: len(view.Implants),
-		Selected:     st.Clone == "active",
-		Href: st.with(func(c *overviewState) {
-			c.Surface = "clones"
-			c.Clone = "active"
-			c.Insp = true
-		}).href(charID),
-	}
-	for slot := 1; slot <= 10; slot++ {
-		active.SlotBadges = append(active.SlotBadges, ovSlotBadge{Num: slot, Filled: slices.ContainsFunc(view.Implants, func(im implantRow) bool { return im.Slot == slot })})
-	}
-	ov.DirClones = append(ov.DirClones, active)
-
-	for _, jc := range view.JumpClones {
-		key := strconv.FormatInt(jc.CloneID, 10)
-		card := dirCloneCard{
-			Key:          key,
-			CharacterID:  charID,
-			Name:         jc.DisplayName,
-			Location:     jc.Location,
-			ImplantCount: len(jc.Implants),
-			Selected:     st.Clone == key,
-			CloneID:      jc.CloneID,
-			CustomName:   jc.CustomName,
-			ESIName:      jc.Name,
-			Href: st.with(func(c *overviewState) {
-				c.Surface = "clones"
-				c.Clone = key
-			}).href(charID),
-		}
-		card.SystemName, card.SystemSec = app.ovCloneSystem(ctx, jc.LocationID, jc.LocType)
-		ov.DirClones = append(ov.DirClones, card)
-	}
-
-	// The inspector follows the directory's selection.
-	slotRows := func(implants []implantRow, lo, hi int) []implantSlotRow {
-		bySlot := map[int]implantRow{}
-		for _, im := range implants {
-			bySlot[im.Slot] = im
-		}
-		rows := make([]implantSlotRow, 0, hi-lo+1)
-		for slot := lo; slot <= hi; slot++ {
-			if im, ok := bySlot[slot]; ok {
-				rows = append(rows, implantSlotRow{Slot: slot, Name: im.Name, TypeID: im.TypeID, Bonus: im.Bonus})
-			} else {
-				rows = append(rows, implantSlotRow{Slot: slot, Name: "Empty slot", Empty: true})
-			}
-		}
-		if hi == 10 {
-			for _, im := range implantsOutsideSlots(implants) {
-				rows = append(rows, implantSlotRow{Slot: im.Slot, Name: im.Name, TypeID: im.TypeID, Bonus: im.Bonus})
-			}
-		}
-		return rows
-	}
-	if st.Clone == "active" {
-		ci := &cloneInspector{
-			Title:        "Active clone",
-			Location:     activeLoc,
-			SystemName:   view.SystemName,
-			SystemSec:    view.SystemSec,
-			ImplantCount: len(view.Implants),
-			Enhancers:    slotRows(view.Implants, 1, 5),
-			Hardwirings:  slotRows(view.Implants, 6, 10),
-		}
-		ov.CloneInsp = ci
-		return
-	}
-	for _, jc := range view.JumpClones {
-		if strconv.FormatInt(jc.CloneID, 10) != st.Clone {
-			continue
-		}
-		sysName, sysSec := app.ovCloneSystem(ctx, jc.LocationID, jc.LocType)
-		ov.CloneInsp = &cloneInspector{
-			Title:        jc.DisplayName,
-			Location:     jc.Location,
-			SystemName:   sysName,
-			SystemSec:    sysSec,
-			ImplantCount: len(jc.Implants),
-			Enhancers:    slotRows(jc.Implants, 1, 5),
-			Hardwirings:  slotRows(jc.Implants, 6, 10),
-			CloneID:      jc.CloneID,
-			CustomName:   jc.CustomName,
-			ESIName:      jc.Name,
-		}
-		return
-	}
-	// A stale clone id in the URL falls back to the active pod.
-	ov.CloneInsp = &cloneInspector{
-		Title:        "Active clone",
-		Location:     activeLoc,
-		SystemName:   view.SystemName,
-		SystemSec:    view.SystemSec,
-		ImplantCount: len(view.Implants),
-		Enhancers:    slotRows(view.Implants, 1, 5),
-		Hardwirings:  slotRows(view.Implants, 6, 10),
-	}
-}
-
-// ovCloneJump derives the clone jump cooldown for the timers
-// card from the stored last clone jump: 24 hours less one hour
-// per level of Infomorph Synchronizing, the game's own rule.
-func (app *Application) ovCloneJump(view *characterView, ov *overviewView, catByName map[string]skillCatalogEntry, now time.Time) {
-	if !view.ClonesKnown || view.LastCloneJumpRaw == "" {
-		return
-	}
-	last, err := time.Parse(time.RFC3339, view.LastCloneJumpRaw)
-	if err != nil {
-		return
-	}
-	level := 0
-	if e, ok := catByName["Infomorph Synchronizing"]; ok {
-		level = view.SkillLevels[e.TypeID]
-	}
-	ready := last.Add(time.Duration(24-level) * time.Hour)
-	if ready.After(now) {
-		ov.CloneJumpLeft = "in " + humanize.Duration(ready.Sub(now))
-		ov.CloneJumpRaw = ready.UTC().Format(time.RFC3339)
-	} else {
-		ov.CloneJumpLeft = "ready"
-	}
-}
-
-// ---------------------------------------------------------------------------
-// Planetary industry.
-// ---------------------------------------------------------------------------
-
-// ovColonies builds the PI card's per-colony expiry pills and
-// the full per-colony table from the stored colony and layout
-// snapshots, the same rows the colonies page renders.
-func (app *Application) ovColonies(ctx context.Context, view *characterView, ov *overviewView) {
-	if !view.PIKnown {
-		return
-	}
+// ovColonies lists the colonies, by system and planet.
+func (app *Application) ovColonies(ctx context.Context, view *characterView, now time.Time) []colonyDetailRow {
 	var colonies esi.Colonies
-	if !app.LoadSnapshot(ctx, view.CharacterID, esi.SnapPlanets, &colonies) {
-		return
+	if !view.PIKnown || !app.LoadSnapshot(ctx, view.CharacterID, esi.SnapPlanets, &colonies) {
+		return nil
 	}
-	now := time.Now()
 	rows := make([]colonyDetailRow, 0, len(colonies))
 	for _, colony := range colonies {
 		row := colonyDetailRow{
-			Planet:  app.planetDisplayName(ctx, colony.PlanetID),
-			System:  app.LocationTitle(ctx, colony.SolarSystemID, "solar_system"),
-			Type:    module.DisplayPlanetType(colony.PlanetType),
-			Upgrade: colony.UpgradeLevel,
-			Pins:    colony.NumPins,
-			Updated: humanize.Finish(colony.LastUpdate),
+			Planet:   app.planetDisplayName(ctx, colony.PlanetID),
+			SystemID: colony.SolarSystemID,
+			System:   app.LocationTitle(ctx, colony.SolarSystemID, "solar_system"),
+			Type:     module.DisplayPlanetType(colony.PlanetType),
+			Upgrade:  colony.UpgradeLevel,
+			Pins:     colony.NumPins,
+			Updated:  humanize.Finish(colony.LastUpdate),
 		}
 		layout, ok := app.loadPlanetLayout(ctx, view.CharacterID, colony.PlanetID)
-		if !ok {
-			row.Warming = true
+		if row.Warming = !ok; row.Warming {
 			rows = append(rows, row)
 			continue
 		}
-		exRows, facRows, _ := app.colonyLayoutRows(ctx, layout, now)
-		row.Extractors = len(exRows)
-		row.Factories = len(facRows)
-		var outputs []string
-		seenOut := map[string]bool{}
-		for _, ex := range exRows {
-			if !seenOut[ex.Product] {
-				seenOut[ex.Product] = true
-				outputs = append(outputs, ex.Product)
+		extractors, factories, _ := app.colonyLayoutRows(ctx, layout, now)
+		row.Extractors, row.Factories = len(extractors), len(factories)
+		var products, schematics []string
+		for _, e := range extractors {
+			if !slices.Contains(products, e.Product) {
+				products = append(products, e.Product)
 			}
 		}
-		if len(facRows) > 0 {
-			var facs []string
-			seenFac := map[string]bool{}
-			for _, f := range facRows {
-				if f.Schematic != "" && !seenFac[f.Schematic] {
-					seenFac[f.Schematic] = true
-					facs = append(facs, f.Schematic)
-				}
-			}
-			if len(facs) > 0 {
-				outputs = append(outputs, strings.Join(facs, ", "))
+		for _, f := range factories {
+			if f.Schematic != "" && !slices.Contains(schematics, f.Schematic) {
+				schematics = append(schematics, f.Schematic)
 			}
 		}
-		row.Outputs = strings.Join(outputs, " → ")
-		// Soonest extractor expiry, for the row and the pill.
-		e := layoutExpiry(layout, now)
-		soonest, soonestOK := e.soonest, e.ok
-		if e.stopped > 0 {
-			row.Expired = true
+		if len(schematics) > 0 {
+			products = append(products, strings.Join(schematics, ", "))
 		}
-		pill := colonyPill{Planet: row.Planet}
-		switch {
-		case row.Expired:
-			row.Expiry = "expired"
-			pill.Label, pill.Class = "expired", "bad"
-			ov.ColonyPills = append(ov.ColonyPills, pill)
-		case soonestOK:
-			left := soonest.Sub(now)
-			row.Expiry = "in " + humanize.Duration(left)
-			pill.Label = humanize.Duration(left)
-			if left < 24*time.Hour {
-				pill.Class = "soon"
-			}
-			ov.ColonyPills = append(ov.ColonyPills, pill)
+		row.Outputs = strings.Join(products, " → ")
+		expiry := layoutExpiry(layout, now)
+		row.Expired = expiry.stopped > 0
+		if expiry.ok {
+			row.Expiry = "in " + humanize.Duration(expiry.soonest.Sub(now))
 		}
 		rows = append(rows, row)
 	}
 	slices.SortStableFunc(rows, func(a, b colonyDetailRow) int {
 		return cmp.Or(cmp.Compare(a.System, b.System), cmp.Compare(a.Planet, b.Planet))
 	})
-	ov.Colonies = rows
+	return rows
 }

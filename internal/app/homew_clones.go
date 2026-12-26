@@ -98,13 +98,11 @@ func buildClonesWidget(ctx context.Context, app *Application, in *widgetInput) a
 		}
 		if b.clones != nil && detail {
 			row.CloneKnown, row.CloneReady = true, true
-			if last, ok := module.ParseRFC3339(b.clones.LastCloneJumpDate); ok {
-				if ready := last.Add(time.Duration(24-infomorphLevel(b)) * time.Hour); ready.After(now) {
-					row.CloneReady = false
-					row.CloneLeft = humanize.Duration(ready.Sub(now))
-					row.CloneRaw = ready.UTC().Format(time.RFC3339)
-					row.CloneAt = humanize.MomentOf(row.CloneRaw)
-				}
+			if ready, ok := cloneJumpReady(b.clones.LastCloneJumpDate, infomorphLevel(b)); ok && ready.After(now) {
+				row.CloneReady = false
+				row.CloneLeft = humanize.Duration(ready.Sub(now))
+				row.CloneRaw = ready.Format(time.RFC3339)
+				row.CloneAt = humanize.Moment(ready)
 			}
 			if b.clones.HomeLocation.LocationID > 0 {
 				row.Home = app.LocationTitle(ctx, b.clones.HomeLocation.LocationID, b.clones.HomeLocation.LocationType)

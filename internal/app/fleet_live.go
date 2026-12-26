@@ -22,6 +22,7 @@ import (
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -773,18 +774,12 @@ func fleetStructure(comp fleetComposition, sight fleetSight, edit bool) []fleetU
 // "Nobody is flying EWAR or Command. No Claymore or Falcon in the
 // fleet." Empty when nothing is missing.
 func fleetGapText(roles, hulls []string) string {
-	or := func(words []string) string {
-		if len(words) < 2 {
-			return strings.Join(words, "")
-		}
-		return strings.Join(words[:len(words)-1], ", ") + " or " + words[len(words)-1]
-	}
 	var parts []string
 	if len(roles) > 0 {
-		parts = append(parts, "Nobody is flying "+or(roles)+".")
+		parts = append(parts, "Nobody is flying "+humanize.List(roles, "or")+".")
 	}
 	if len(hulls) > 0 {
-		parts = append(parts, "No "+or(hulls)+" in the fleet.")
+		parts = append(parts, "No "+humanize.List(hulls, "or")+" in the fleet.")
 	}
 	return strings.Join(parts, " ")
 }

@@ -183,7 +183,7 @@ func TestOverviewPreservesViewPickAcrossLinksAndBannerDismiss(t *testing.T) {
 	if !strings.Contains(sheet, `value="/character/?character=90000002&amp;view=1"`) {
 		t.Errorf("trained banner dismiss return URL dropped view=1")
 	}
-	if !strings.Contains(sheet, `surface=browse&amp;view=1`) {
+	if !strings.Contains(sheet, `href="/character/?character=90000002&amp;view=1&amp;tab=clones"`) {
 		t.Errorf("overview tab links dropped view=1")
 	}
 	if !strings.Contains(sheet, `<input type="hidden" name="view" value="1">`) {

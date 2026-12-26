@@ -171,18 +171,6 @@ func (p *pageData) Shell() *module.ShellData {
 	return &p.ShellData
 }
 
-// skillRow is one line of the home-page skills table.
-type skillRow struct {
-	Name    string
-	TypeID  int64
-	Trained string // trained level, roman
-	Active  string // active level, roman
-	SP      string // formatted
-	// TrainedLvl is the numeric trained level (0-5) driving the
-	// in-game 5-box level indicator.
-	TrainedLvl int
-}
-
 // sectionFor is the section a page renders in: its own, unless the
 // same address is listed under the section its reader came from too
 // (Doctrines under Corporation and Fleets), and then that one. A page

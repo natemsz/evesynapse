@@ -1,35 +1,25 @@
-/* Pilot Overview (character sheet) page sheet. Pane placement is
-   the layout framework's console (layout.css); directory rows, pill
-   tabs, chips and inspector shapes come from the shared pane
-   patterns in style.css; this sheet holds only what
-   is truly this page's: the header cards, the
-   trained banner, the skill table, the training strip, the
-   clone cards and the colony table. */
+/* The character page. The head, the figures, the console and the training
+   timeline are the layout framework's (layout.css); this sheet holds what
+   only this page has: the trained banner, the training line, the skill
+   list's columns and the clone cards. */
 
-/* ---- Page head ---- */
-.ov-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 0.9rem; }
-.ov-sub { margin: 0 0 0.55rem; color: var(--muted); font-size: var(--fs-sm); }
-/* The head's character picker is the shared charselector
-   partial (search matches names and custom tags; picking a row
-   switches the sheet to that character). Only its sizing in
-   this head is the page's own. */
-.ov-picker { flex: 1 1 20rem; max-width: 26rem; }
-.ov-picker .charselector { margin: 0; max-width: none; }
-.ov-total { text-align: right; }
-.ov-total-v { font-family: var(--font-display); font-weight: var(--fw-display-strong); font-size: var(--fs-4xl); line-height: 1.1; color: var(--accent); }
-.ov-total-u { margin-top: 0.15rem; font-size: var(--fs-xs); color: var(--gold); }
-/* The share controls sit in the head's open space, against the
-   total: the Share pilot card button (it opens the preview
-   dialog) with the public profile link under it. */
-.ov-share { display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; margin-left: auto; }
-.ov-share-btn { display: inline-flex; align-items: center; gap: 0.45rem; }
-.ov-share-btn svg { width: 1em; height: 1em; flex: none; }
-.ov-share-link { font-size: var(--fs-xs); }
+/* ---- Head ---- */
+.ov-who { --l-pic: 3.5rem; flex: 1 1 22rem; }
+.ov-pick { max-width: 16rem; }
+/* Short facts on one line, a dot between them. */
+.ov-facts { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.ov-facts > span:not(:last-child)::after { content: " · "; }
+.ov-act { gap: 0.45rem; }
+.ov-act svg { width: 1em; height: 1em; flex: none; }
+@container page (width < 46rem) {
+  .ov-pick { max-width: none; }
+  .ov-act > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 
 /* ---- Trained banner ---- */
 /* What it says on the left, then the skills in columns as wide as the
    banner allows: one on a phone. */
-.ov-banner { display: grid; grid-template-columns: fit-content(30%) minmax(0, 1fr) auto; align-items: start; gap: 0.5rem 1.1rem; margin-bottom: 1rem; padding: 0.6rem 0.8rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.ov-banner { display: grid; grid-template-columns: fit-content(30%) minmax(0, 1fr) auto; align-items: start; gap: 0.5rem 1.1rem; padding: 0.6rem 0.8rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: color-mix(in srgb, var(--good) 14%, transparent); }
 .ov-bchip { padding: 0.18rem 0.55rem; border-radius: var(--r-xs); background: var(--good); color: var(--ink); font-weight: 700; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.05em; }
 .ov-blist { display: grid; grid-template-columns: repeat(auto-fill, min(100%, 26rem)); gap: 0.35rem 1.5rem; margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); }
 .ov-blist > li { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
@@ -37,205 +27,64 @@
 .ov-bitem .lv { color: var(--text-bright); }
 .ov-bitem .when { color: var(--muted); font-size: var(--fs-xs); }
 .ov-badd { flex: none; font-weight: 600; }
-/* The dismiss is a bare glyph, not a standard control: without
-   the min-height reset it inherits the shared button rule's
-   control-height floor (style.css), and that floor, not the
-   banner's content, sets the whole strip's height. */
+/* A bare glyph: without the reset it takes the shared button's height,
+   which would set the whole strip's. */
 .ov-bx button { min-height: 0; padding: 0.15rem 0.45rem; border: 0; background: transparent; color: var(--muted); font-size: var(--fs-md); cursor: pointer; }
 .ov-bx button:hover { color: var(--text); }
 
-/* ---- Header cards ---- */
-.ov-card { display: flex; flex-direction: column; }
-.ov-chead { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; margin-bottom: 0.65rem; }
-.ov-live { color: var(--good); }
-.ov-live.dim { color: var(--muted); }
-
-/* Entity row: portrait or ship art paired with name and badges */
-.ov-entity { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 0.75rem; padding-bottom: 0.65rem; border-bottom: 1px solid color-mix(in srgb, var(--box-edge) 65%, transparent); }
-.ov-portrait, .ov-ship-art { position: relative; flex: 0 0 56px; width: 56px; height: 56px; }
-.ov-portrait img, .ov-ship-art img { display: block; width: 56px; height: 56px; border-radius: var(--r-sm); background: var(--input-bg); border: 1px solid var(--box-edge); object-fit: cover; }
-.ov-secchip { position: absolute; left: 50%; bottom: -0.35rem; transform: translateX(-50%); padding: 0.02rem 0.35rem; border-radius: var(--r-xs); background: var(--glass); border: 1px solid var(--box-edge); color: var(--text); font-size: var(--fs-2xs); font-weight: 700; line-height: 1.1; z-index: 1; }
-.ov-entity-main { min-width: 0; flex: 1 1 auto; }
-/* The pilot's name leads its card. The ship line and the soonest
-   extractor expiry are plain data at the size of the card rows; the
-   ship type is gold because it links. */
-.ov-nm { font-family: var(--font-body); font-weight: 600; font-size: var(--fs-md); line-height: 1.25; color: var(--text-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov-ship-title, .ov-pibig { font-family: var(--font-body); font-weight: 400; font-size: var(--fs-xs); line-height: 1.35; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov-title, .ov-corp, .ov-alliance, .ov-ship-group { font-size: var(--fs-xs); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov-title { color: var(--text); }
-.ov-alliance, .ov-ship-group, .ov-nm.muted { color: var(--muted); }
-
-/* Card key-value table rows */
-.ov-trows { display: grid; gap: 0.32rem; font-size: var(--fs-xs); }
-.ov-trows .tr { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
-.ov-trows .k { color: var(--muted); flex: 0 0 auto; }
-.ov-trows > .tr > span:not(.k) { text-align: right; overflow-wrap: anywhere; }
-.ov-locval { display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; justify-content: flex-end; }
-.ov-stn { color: var(--text); text-align: right; }
-.ov-skills-cnt { font-family: var(--font-body); font-size: var(--fs-xs); color: var(--muted); }
-
-/* Status pills for card rows */
-.ov-tag.ok { color: var(--good); }
-.ov-tag.warn { color: var(--warn); }
-/* Reset generic .ok and .warn inside .ov-card */
-.ov-card .ok { background: none; border: 0; padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--good); }
-.ov-card .warn { background: none; border: 0; padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--warn); }
-
-.ov-pibig { margin-bottom: 0.25rem; }
-.ov-pisub { color: var(--muted); font-size: var(--fs-xs); line-height: 1.45; }
-.ov-pisub .bad, .ov-table .bad { color: var(--bad); }
-.ov-pipills { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.55rem; }
-.ov-pipill.expired { color: var(--bad); }
-.ov-pipill.soon { color: var(--warn); }
-
-/* Security chips (directory clones, location card, colonies). */
-
-/* ---- Console ----
-   The skill directory, the sheet and the inspector are the layout
-   framework's console (layout.css): this page only sets its column
-   widths. Its inspector is ambient: in the wide form it shows the
-   current group's lead skill before anything is picked. */
-.ov .l-panes { --l-dir: 15rem; --l-insp: 20rem; }
-.ov-h { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin: 0 0 0.6rem; font-size: var(--fs-md); }
-
-.ov-dirsearch { width: 100%; margin-bottom: 0.55rem; padding: 0.42rem 0.6rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--input-bg); color: var(--text); }
-.ov-dir .dir-sub { display: flex; justify-content: space-between; gap: 0.5rem; }
-/* The clone bay comes after the skill groups in the same pane: it slides
-   over their stuck bar, which is not its heading. */
-.ov-dirsec { position: relative; z-index: 4; margin: 1.1rem calc(-1 * var(--space-4)) 0; padding-inline: var(--space-4); background: var(--ground); }
-.ov-dirsub { margin: 0 0 0.55rem; color: var(--muted); font-size: var(--fs-xs); line-height: 1.5; }
-.ov-main { min-width: 0; }
-.ov-main .crumbs { padding-right: 1.5rem; }
-.ov-note { color: var(--muted); font-size: var(--fs-sm); }
-
-/* Clone cards (Clone Bay and the clones surface share these). */
-.ov-clone { margin-bottom: 0.55rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--row-alt); }
-.ov-clone.sel { border-color: var(--accent); }
-.ov-clone-main { display: block; padding: 0.55rem 0.65rem; color: var(--text); }
-.ov-clone-main:hover { text-decoration: none; }
-.ov-clone-r1 { display: flex; align-items: center; gap: 0.45rem; }
-.ov-activedot { flex: 0 0 auto; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); }
-.ov-clone-r2 { display: block; margin-top: 0.25rem; color: var(--muted); font-size: var(--fs-xs); line-height: 1.5; }
-.ov-slotbadges { display: flex; gap: 0.22rem; margin-top: 0.45rem; }
-.ov-slotbadges i { display: inline-flex; align-items: center; justify-content: center; width: 1.25rem; height: 1.25rem; border: 1px solid var(--gold); border-radius: var(--r-sm); color: var(--gold); font-size: var(--fs-2xs); font-style: normal; font-weight: 700; }
-.ov-slotbadges i.off { border-color: var(--box-edge); color: var(--muted); }
-.ov-rename { padding: 0 0.65rem 0.55rem; }
-.ov-rename summary { color: var(--muted); font-size: var(--fs-xs); cursor: pointer; }
-.ov-rename form { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.45rem; }
-.ov-rename input[type="text"] { flex: 1 1 9rem; }
-.ov-rename button { flex: none; white-space: nowrap; padding: 0.35rem 0.7rem; }
-.ov-rename small { flex-basis: 100%; color: var(--muted); }
-.ov-clonelist { margin-top: 0.7rem; }
-
-/* ---- Center: training strip, tools, implant strip ---- */
-.ov-trainstrip { margin: 0.9rem 0; padding: 0.7rem 0.85rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--row-alt); }
-.ov-ts-head { display: flex; justify-content: space-between; gap: 1rem; color: var(--muted); font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; }
-.ov-ts-head .cd { color: var(--text-bright); text-transform: none; letter-spacing: 0; font-weight: 600; }
-.ov-trainnow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin-top: 0.4rem; }
-/* The header sub-line rule gives .ov-sub a bottom margin; in this
-   row the margin lifts the sub-line text off the shared center the
-   name and pips sit on, so the row's sub-lines carry no margin. */
-.ov-trainnow .ov-sub { margin-bottom: 0; }
-.ov-trainnow .sk { font-weight: 700; font-size: var(--fs-lg); }
-.ov-sub { color: var(--muted); font-size: var(--fs-xs); }
-.ov-qsum { margin: 0.55rem 0 0; color: var(--muted); font-size: var(--fs-xs); }
-.ov-qsum b { color: var(--text-bright); }
-.ov-qlist { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem 1.4rem; }
-.ov-qline { display: flex; align-items: baseline; gap: 0.5rem; min-width: 0; padding: 0.28rem 0.55rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); font-size: var(--fs-xs); }
-.ov-qline .qn { flex: none; color: var(--text-bright); font-weight: 700; font-variant-numeric: tabular-nums; }
-.ov-qline .qnm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
-.ov-qline .lvl { flex: none; margin-left: auto; align-self: center; }
-@container console (width >= 46rem) {
-  .ov-qlist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-.ov-ts-foot { margin: 0.5rem 0 0; color: var(--muted); font-size: var(--fs-xs); }
-.ov-main > .crumbs { margin-bottom: var(--space-3); }
-.ov-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: var(--space-3) 0; }
-.ov-find { display: flex; flex: 1 1 100%; gap: var(--space-2); min-width: 0; }
-.ov-search { flex: 1 1 16rem; padding: 0.5rem 0.7rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--input-bg); color: var(--text); }
-.ov-planpick { margin: 0 0 0 auto; display: inline-flex; align-items: center; gap: 0.45rem; color: var(--muted); font-size: var(--fs-sm); }
-.ov-canstrip { margin: 0.8rem 0; padding: 0.7rem 0.85rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--row-alt); }
-.ov-cs-head { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 0.55rem; color: var(--muted); font-size: var(--fs-xs); }
-.ov-cangrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0.55rem; }
-.ov-can { display: flex; align-items: center; gap: 0.65rem; padding: 0.55rem 0.65rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--row-alt); color: var(--text); }
-.ov-can:hover { text-decoration: none; border-color: var(--accent); }
-.ov-can-box { flex: 0 0 auto; padding: 0.3rem 0.45rem; border: 1px solid var(--gold); border-radius: var(--r-sm); color: var(--gold); font-weight: 700; font-size: var(--fs-xs); }
-.ov-can-main { min-width: 0; }
-.ov-can-nm { display: block; }
-.ov-can-mt { display: block; color: var(--muted); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov-can-go { margin-left: auto; color: var(--muted); font-size: var(--fs-xl); }
-
-/* ---- Skill table ---- */
-.ov-main { scroll-margin-top: 4.5rem; }
-.ov-table { font-size: var(--fs-sm); }
-.ov-table th, .ov-table td { padding: 0.45rem 0.35rem; }
-.ov-table .ov-cell { gap: 0.45rem; }
-.ov-table .ov-lvl { width: 1.35rem; height: 1.35rem; font-size: var(--fs-xs); }
-.ov-table.ov-skills { table-layout: fixed; width: 100%; }
-.ov-table.ov-skills th { overflow: hidden; }
-.ov-table.ov-skills th:nth-child(1) { width: 35%; }
-.ov-table.ov-skills th:nth-child(2) { width: 17%; }
-.ov-table.ov-skills th:nth-child(3) { width: 14%; }
-.ov-table.ov-skills th:nth-child(4) { width: 21%; }
-.ov-table.ov-skills th:nth-child(5) { width: 13%; }
-.ov-table.ov-skills .ov-staged { white-space: normal; }
-.ov-table .ov-cell-main { min-width: 0; }
-.ov-table .ov-nmline { display: flex; align-items: center; min-width: 0; }
-.ov-table .ov-nm { font-size: var(--fs-sm); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov-table .ov-tag { flex: none; }
-.ov-table th.r, .ov-table td.r { text-align: right; }
-/* The skills table lies on a lighter ground, like the cards above it. */
-.ov .ov-main > .tw { --ground: color-mix(in srgb, #fff 4%, var(--surface-inset)); padding: var(--space-1) var(--space-2); background: var(--ground); border: 1px solid var(--box-edge); border-radius: var(--r-sm); }
-.ov .ov-main > .tw > table { margin-bottom: 0; }
-/* The chosen row is one color from edge to edge, pointed at or not. */
-.tw > .ov-table > tbody > tr.sel > td { background: linear-gradient(var(--glass), var(--glass)), var(--ground); }
-.ov-cell { display: flex; align-items: center; gap: 0.6rem; color: var(--text); }
-.ov-cell:hover { text-decoration: none; }
-.ov-lvl { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 1.7rem; height: 1.7rem; border-radius: var(--r-sm); background: var(--glass); border: 1px solid var(--box-edge); font-family: var(--font-display); font-weight: var(--fw-display-strong); line-height: 1; }
-/* The numeral's box hugs its capitals (text-box trim), so the
-   tile's flex centring centres the glyphs themselves rather than
-   a line box with the face's taller ascent above them. */
-.ov-lvl > span { display: block; }
-@supports (text-box: trim-both cap alphabetic) {
-  .ov-lvl > span { text-box: trim-both cap alphabetic; }
-}
-.ov-lvl.zero { color: var(--muted); }
-.ov-table .ov-nm { font-family: var(--font-body); font-size: var(--fs-sm); font-weight: 400; }
-.ov-tag { margin-left: 0.45rem; }
-.ov-tag.mastered { color: var(--good); }
-.ov-tag.untrained { color: var(--muted); }
-.ov-rank { margin-top: 0.25rem; color: var(--muted); font-size: var(--fs-xs); }
-.ov-attr { color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
-.ov-val small { display: block; color: var(--muted); font-weight: 400; }
-.ov-staged { color: var(--gold); font-weight: 600; white-space: nowrap; }
-
-/* ---- Inspector ---- */
-.ov-ranktile { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 3.2rem; height: 3.2rem; border: 1px solid var(--gold); border-radius: var(--r-sm); }
-
-.ov-ranktile .rv { font-family: var(--font-display); font-weight: var(--fw-display-strong); font-size: var(--fs-xl); color: var(--text-bright); }
-.ov-itype { margin: 0.2rem 0 0; color: var(--muted); font-size: var(--fs-xs); }
-.ov-eft { padding: 0.35rem 0.6rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); font-weight: 600; white-space: nowrap; }
-.ov-idesc { color: var(--muted); font-size: var(--fs-sm); line-height: 1.55; }
-.ov-insp .modrow-val { text-align: right; }
-.ov-insp .modrow-val.done { color: var(--good); }
-.ov-sn { display: inline-block; min-width: 1.9rem; color: var(--text-bright); font-weight: 700; font-size: var(--fs-xs); }
-.ov-empty { color: var(--muted); }
-.ov-stagedstrip { margin: 0 0 0.9rem; padding: 0.7rem 0.85rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--panel); }
-.ov-unstage { color: var(--muted); padding: 0 0.2rem; }
-.ov-unstage:hover { color: var(--bad); text-decoration: none; }
-.ov-export { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 0.7rem; }
-.ov-export details { flex-basis: 100%; }
-.ov-export summary { color: var(--muted); font-size: var(--fs-xs); cursor: pointer; }
-.ov-export pre { margin: 0.5rem 0 0; padding: 0.6rem 0.7rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); background: var(--input-bg); font-size: var(--fs-xs); white-space: pre-wrap; }
-.ov-staged-save { margin-top: 0.7rem; }
-
-/* ---- Colonies table ---- */
-.ov-colonies { margin-top: 1.1rem; }
-.ov-colonies h3 { margin: 0 0 0.3rem; }
-
-/* ---- Narrow page: the head stacks, the total reads left ---- */
+/* ---- Training ---- */
+.ov-now { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); margin: 0 0 var(--space-3); }
+.ov-now > b { color: var(--text-bright); font-size: var(--fs-lg); }
+.ov-ends { margin-left: auto; }
+.ov-fold { margin-top: var(--space-3); }
+.ov-fold > summary { width: fit-content; color: var(--muted); font-size: var(--fs-sm); cursor: pointer; }
+.ov-fold > :not(summary) { margin-top: var(--space-2); }
+.ov-fold > table { width: auto; max-width: 100%; font-size: var(--fs-sm); }
+.ov-training > p:last-child { margin-bottom: 0; }
+/* The queue's fold names the levels on a narrow page. */
 @container page (width < 46rem) {
-  .ov-head { flex-direction: column; }
-  .ov-total { text-align: left; }
-  .ov-share { margin-left: 0; flex-direction: row; align-items: center; gap: 0.8rem; }
+  .ov-ends { margin-left: 0; }
+  .ov-training .chart-legend { display: none; }
 }
+
+/* ---- Skills ---- */
+.ov-staged { margin-bottom: var(--space-3); }
+.ov-save { margin-top: var(--space-3); }
+.ov-staged > :is(.modrow, .insp-total) { max-width: 44rem; }
+.ov-skills > .l-panes { --l-dir: 16rem; --l-insp: 21rem; }
+.ov-skills .dirlist { gap: 0; padding-bottom: var(--space-3); }
+.ov-skills .dir-name small { color: var(--muted); }
+.ov-skills h4 > .lvl { margin-left: var(--space-2); vertical-align: middle; }
+.ov-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
+.ov-find { display: flex; flex: 1 1 18rem; gap: var(--space-2); min-width: 0; }
+.ov-find > input { flex: 1 1 auto; min-width: 0; }
+.ov-group { display: none; flex: 1 1 100%; }
+.ov-group > select { width: 100%; }
+.ov-list { width: 100%; font-size: var(--fs-sm); }
+.ov-plan { text-align: right; white-space: nowrap; }
+.ov-plan > * + * { margin-left: var(--space-2); }
+/* The groups are a list beside the skills, and a select above them where
+   there is no room for one. What a phone has no room for in a row is in
+   the skill itself. */
+@container console (width < 58rem) {
+  .ov-points { display: none; }
+}
+@container console (width < 46rem) {
+  .ov-group { display: block; }
+  .ov-more { display: none; }
+}
+
+/* ---- Clones and details ---- */
+.ov-clones { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr)); gap: var(--space-3); align-items: start; margin-top: var(--space-3); }
+/* Columns, not a grid: the cards differ in height and close up. */
+.ov-details { columns: 23rem; column-gap: var(--space-3); }
+.ov-details > section { break-inside: avoid; margin-bottom: var(--space-3); }
+.ov-details .insp-facts { margin: 0; }
+.ov-details .insp-facts > div:last-child { border-bottom: 0; }
+.ov-details .insp-facts dd { font-weight: 400; }
+.ov-clone { scroll-margin-top: var(--l-top); }
+.ov-clone.on { border-color: var(--accent); }
+.ov-clone > p { margin: var(--space-2) 0 0; font-size: var(--fs-sm); }
+.ov-clone > h4 { margin: var(--space-3) 0 0; }
+.ov-implants { margin: var(--space-2) 0 0; padding: 0; list-style: none; font-size: var(--fs-sm); }
+.ov-implants > li { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; gap: var(--space-2); padding: 0.3rem 0; border-top: 1px solid var(--hairline); }

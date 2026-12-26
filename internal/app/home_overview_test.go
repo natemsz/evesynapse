@@ -1032,13 +1032,9 @@ func TestCharacterSheetFromSnapshots(t *testing.T) {
 		"Fleet Lead",    // corporation_title
 		"1,234",         // achievement_score
 		"4,242.25",      // wallet from snapshot
-		"105.53M SP",    // total SP, compact in the sheet head
-		"finishes",      // queue line's server-rendered finish
-		"Now training",
+		"105.53\u00a0M", "250,000 unallocated",
+		"<b>Type #3300 V</b>", "finishes", // what trains, and until when
 	)
-	if !strings.Contains(strings.ToLower(body), "training") {
-		t.Error("character page lost the training section")
-	}
 	if strings.Contains(body, "Still syncing") {
 		t.Error("character page stuck on warming with every snapshot seeded")
 	}

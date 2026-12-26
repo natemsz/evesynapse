@@ -7,117 +7,49 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"sort"
 	"time"
 
+	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
 	"evesynapse/internal/esi"
-	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 	"evesynapse/internal/skillplan"
 )
 
-// skillPlanSummary is one of the character's plans as the skills pages
-// offer it in their Add-to-plan pickers (the Skill Plans module owns the
-// plans themselves).
+// skillPlanSummary is one of the character's plans, for the staged skills to
+// go to (the Skill Plans module owns the plans themselves).
 type skillPlanSummary struct {
-	ID        int64
-	Name      string
-	Items     int
-	Character int64
+	ID   int64
+	Name string
 }
 
-// skillCatalogEntry is one SDE skill-catalog row in raw form:
-// the sheet's per-skill math (max SP, attribute pair, training
-// speed) reads ranks and attributes from here.
+// skillCatalogEntry is one of the game's skills.
 type skillCatalogEntry struct {
 	TypeID    int64
 	Name      string
 	GroupName string
-	Rank      float64
-	Primary   int64 // dogma attribute ID
+	Rank      float64 // 0 when the static data does not know the skill
+	Primary   int64   // the training attributes, by dogma ID
 	Secondary int64
 }
 
-// skillsView is the Skill Sheet page body for one character.
-// Loaded is false when the skills snapshot could not be produced
-// at all; Warming marks the cold-start case (no snapshot yet,
-// the worker is still importing), which gets friendlier copy
-// than a hard failure. Queue data degrades independently: a
-// failed queue fetch leaves Queue empty and Training blank.
-type skillsView struct {
-	CharacterName string
-	CharacterID   int64
-	Loaded        bool
-	Warming       bool
-	TotalSP       string // thousands-separated
-	UnallocatedSP string // thousands-separated, "" when zero
-	LevelVCount   int    // skills trained to level V
-	SkillsKnown   int
-	Training      string // currently-training line, "" when paused/empty
-	Queue         []skillQueueRow
-	CompletesAt   string // finish time of the last queue entry, "" when queue empty
-	Groups        []skillGroupSection
-
-	// SkillSP is the raw trained SP per skill, for surfaces
-	// that do their own per-skill math.
-	SkillSP map[int64]int64
-
-	// Browse: the full skill catalog from the SDE
-	// graph, with plan quick-add forms. BrowseWarming marks the
-	// pre-import state; Browse stays empty then.
-	Browse        []browseSkillGroup
-	BrowseWarming bool
-	Plans         []skillPlanSummary
-
-	// Catalog is the raw SDE catalog behind Browse.
-	Catalog []skillCatalogEntry
+func (e skillCatalogEntry) meta() skillplan.SkillMeta {
+	return skillplan.SkillMeta{Rank: e.Rank, Primary: e.Primary, Secondary: e.Secondary}
 }
 
-// browseSkillGroup is one catalog block of the Browse section.
-type browseSkillGroup struct {
-	Name   string
-	Skills []browseSkillRow
-}
-
-// browseSkillRow is one catalog skill with the character's state.
-type browseSkillRow struct {
-	TypeID     int64
-	Name       string
-	Rank       string // "2x"
-	Trained    string // roman level, ", " when untrained
-	TrainedLvl int    // numeric trained level, 0 when untrained
-	SP         string // formatted SP in skill, "" when untrained
-	Primary    string // attribute name
-	Secondary  string
-}
-
-// skillGroupSection is one skill-category block of the sheet.
-type skillGroupSection struct {
-	Name   string
-	Skills []skillRow
-}
-
-// skillQueueRow is one line of the skill-queue table.
+// skillQueueRow is one level still to train.
 type skillQueueRow struct {
-	Num     int // 1-based queue position for display
-	Skill   string
 	SkillID int64
-	Level   string // roman level the entry completes
-	// LevelNum is the numeric finished level; TrainedLvl the
-	// numeric trained level (0 when the skill is untrained);
-	// State is "training" for the position-0 entry and "queued"
-	// for the rest, driving the 5-box level indicator. Each row
-	// marks queued only up to its own level, not the highest
-	// queued level for the skill.
-	LevelNum   int
-	TrainedLvl int
-	State      string
+	Skill   string
+	Level   int
+	Finish  time.Time // zero while the queue is paused
 }
 
-// handleSkills redirects to the unified character page (/character/),
-// which carries the skill sheet, preserving an explicit ?character=
-// pick.
+// Name is the level by its skill: "Mechanics V".
+func (r skillQueueRow) Name() string { return r.Skill + " " + esi.RomanLevel(r.Level) }
+
+// handleSkills sends the address the skills used to have to the character
+// page, keeping an explicit ?character= pick.
 func (app *Application) handleSkills(w http.ResponseWriter, r *http.Request) {
 	target := "/character/"
 	if cid := r.URL.Query().Get("character"); cid != "" {
@@ -126,218 +58,106 @@ func (app *Application) handleSkills(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
-// fillBrowse loads the SDE skill catalog (grouped, with the
-// character's trained state) plus the character's plans for the
-// quick-add forms. A missing SDE skill graph renders the
-// warming state instead of an empty catalog.
-func (app *Application) fillBrowse(ctx context.Context, view *skillsView, ch db.Character, skills esi.Skills, userID int64) {
-	if n, err := app.queries.CountSDESkillMeta(ctx); err != nil || n == 0 {
-		if err != nil {
-			logging.Errorf("skills: count skill meta: %v", err)
-		}
-		view.BrowseWarming = true
+// fillCharacterSkills: what the character has trained, the game's skills it
+// is listed among, and the plans skills can go to.
+func (app *Application) fillCharacterSkills(ctx context.Context, view *characterView, userID int64) {
+	view.SkillLevels, view.SkillSP = map[int64]int{}, map[int64]int64{}
+	var skills esi.Skills
+	if !app.characterSnapshot(ctx, view, esi.SnapSkills, &skills) {
 		return
 	}
-	catalog, err := app.queries.ListSDESkillCatalog(ctx)
-	if err != nil {
-		logging.Errorf("skills: skill catalog: %v", err)
-		view.BrowseWarming = true
-		return
-	}
-
-	trained := make(map[int64]esi.Skill, len(skills.Skills))
+	view.SkillsKnown = true
+	view.TotalSP, view.UnallocatedSP = skills.TotalSP, skills.UnallocatedSP
 	for _, s := range skills.Skills {
-		trained[s.SkillID] = s
+		view.SkillLevels[s.SkillID], view.SkillSP[s.SkillID] = s.TrainedSkillLevel, s.SkillpointsInSkill
+		if s.SkillID == infomorphSynchronizingID {
+			view.InfomorphLevel = s.ActiveSkillLevel
+		}
 	}
+	app.fillSkillCatalog(ctx, view)
 
-	var groups []browseSkillGroup
-	for _, row := range catalog {
+	if userID == 0 || !moduleCompiledIn("skillplans") {
+		return
+	}
+	plans, err := app.queries.ListSkillPlanSummaries(ctx, db.ListSkillPlanSummariesParams{UserID: userID, CharacterID: view.CharacterID})
+	if err != nil {
+		logging.Errorf("character: plans of character %d: %v", view.CharacterID, err)
+		return
+	}
+	for _, p := range plans {
+		view.Plans = append(view.Plans, skillPlanSummary{ID: p.ID, Name: p.Name})
+	}
+}
+
+// fillSkillCatalog lists the game's skills, and any trained skill the static
+// data does not know, by the names in the local caches. Before the first
+// import that is all of the trained ones.
+func (app *Application) fillSkillCatalog(ctx context.Context, view *characterView) {
+	rows, err := app.queries.ListSDESkillCatalog(ctx)
+	if err != nil {
+		logging.Errorf("character: skill catalog: %v", err)
+	}
+	view.CatalogLoaded = len(rows) > 0
+	listed := make(map[int64]bool, len(rows))
+	for _, row := range rows {
+		listed[row.TypeID] = true
 		view.Catalog = append(view.Catalog, skillCatalogEntry{
 			TypeID: row.TypeID, Name: row.Name, GroupName: row.GroupName,
 			Rank: row.Rank, Primary: row.PrimaryAttr, Secondary: row.SecondaryAttr,
 		})
-		if len(groups) == 0 || groups[len(groups)-1].Name != row.GroupName {
-			groups = append(groups, browseSkillGroup{Name: row.GroupName})
-		}
-		brow := browseSkillRow{
-			TypeID:    row.TypeID,
-			Name:      row.Name,
-			Rank:      humanize.Rank(row.Rank),
-			Trained:   "—",
-			Primary:   skillplan.AttributeName(row.PrimaryAttr),
-			Secondary: skillplan.AttributeName(row.SecondaryAttr),
-		}
-		if s, ok := trained[row.TypeID]; ok {
-			brow.Trained = esi.RomanLevel(s.TrainedSkillLevel)
-			brow.TrainedLvl = s.TrainedSkillLevel
-			brow.SP = esi.FormatInt(s.SkillpointsInSkill)
-		}
-		groups[len(groups)-1].Skills = append(groups[len(groups)-1].Skills, brow)
 	}
-	view.Browse = groups
-
-	if !moduleCompiledIn("skillplans") {
+	var unlisted []int64
+	for id := range view.SkillLevels {
+		if !listed[id] {
+			unlisted = append(unlisted, id)
+		}
+	}
+	if len(unlisted) == 0 {
 		return
 	}
-	plans, err := app.queries.ListSkillPlanSummaries(ctx, db.ListSkillPlanSummariesParams{UserID: userID, CharacterID: ch.CharacterID})
-	if err != nil {
-		logging.Errorf("skills: plans for character %d: %v", ch.CharacterID, err)
-		return
+	names, groupOf := app.esi.CachedTypeNames(ctx, unlisted), app.esi.CachedTypeGroups(ctx, unlisted)
+	groupIDs := make([]int64, 0, len(groupOf))
+	for _, group := range groupOf {
+		groupIDs = append(groupIDs, group)
 	}
-	for _, p := range plans {
-		view.Plans = append(view.Plans, skillPlanSummary{ID: p.ID, Name: p.Name, Items: int(p.Items), Character: p.CharacterID})
+	slices.Sort(groupIDs)
+	groupNames := app.esi.CachedGroupNames(ctx, slices.Compact(groupIDs))
+	for _, id := range unlisted {
+		view.Catalog = append(view.Catalog, skillCatalogEntry{
+			TypeID: id, Name: cmp.Or(names[id], fmt.Sprintf("Type #%d", id)), GroupName: cmp.Or(groupNames[groupOf[id]], "Other skills"),
+		})
 	}
 }
 
-// fillQueue builds the queue block from the live queue (finished
-// entries are trained, not queued; skillqueue_live.go): one row per
-// entry in queue order, the currently-training line (the first live
-// entry, same as the home page; none when nothing is live), and the
-// completion time of the final entry.
-func (app *Application) fillQueue(ctx context.Context, view *skillsView, queue esi.Skillqueue, now time.Time) {
-	sorted := liveSkillqueue(queue, now)
-
-	ids := make([]int64, 0, len(sorted))
-	for _, entry := range sorted {
-		ids = append(ids, entry.SkillID)
+// fillCharacterQueue: the levels still to train, in order. The skills
+// snapshot can lag behind the queue, so a level the queue is past counts as
+// trained.
+func (app *Application) fillCharacterQueue(ctx context.Context, view *characterView) {
+	var queue esi.Skillqueue
+	if !app.characterSnapshot(ctx, view, esi.SnapSkillqueue, &queue) {
+		return
+	}
+	view.QueueKnown = true
+	ids := make([]int64, 0, len(queue))
+	for _, e := range queue {
+		ids = append(ids, e.SkillID)
 	}
 	names := app.esi.CachedTypeNames(ctx, ids)
-	nameFor := func(id int64) string {
-		if name, ok := names[id]; ok {
-			return name
+	now := time.Now()
+	pending := pendingLevels{}
+	for _, e := range liveSkillqueue(queue, now) {
+		finish, _ := module.ParseRFC3339(e.FinishDate)
+		view.Queue = append(view.Queue, skillQueueRow{SkillID: e.SkillID, Skill: cmp.Or(names[e.SkillID], fmt.Sprintf("Type #%d", e.SkillID)), Level: e.FinishedLevel, Finish: finish})
+		pending.add(e.SkillID, e.FinishedLevel)
+	}
+	if !view.SkillsKnown {
+		return
+	}
+	for _, e := range queue {
+		reached, waiting := pending.trained(e.SkillID)
+		if !waiting {
+			reached = e.FinishedLevel
 		}
-		return fmt.Sprintf("Type #%d", id)
-	}
-
-	for i, entry := range sorted {
-		view.Queue = append(view.Queue, skillQueueRow{
-			Num:      i + 1,
-			Skill:    nameFor(entry.SkillID),
-			SkillID:  entry.SkillID,
-			Level:    esi.RomanLevel(entry.FinishedLevel),
-			LevelNum: entry.FinishedLevel,
-		})
-		if i == 0 {
-			line := fmt.Sprintf("%s %s", nameFor(entry.SkillID), esi.RomanLevel(entry.FinishedLevel))
-			if f := humanize.MomentOf(entry.FinishDate); f != "" {
-				line += ", finishes " + f
-			}
-			view.Training = line
-		}
-	}
-
-	if n := len(sorted); n > 0 {
-		view.CompletesAt = humanize.MomentOf(sorted[n-1].FinishDate)
-	}
-}
-
-// fillSkillSections computes the header stats and the per-group
-// skill tables (every skill, heaviest first, SP subtotal per
-// group).
-func (app *Application) fillSkillSections(ctx context.Context, view *skillsView, skills esi.Skills) {
-	view.TotalSP = esi.FormatInt(skills.TotalSP)
-	if skills.UnallocatedSP > 0 {
-		view.UnallocatedSP = esi.FormatInt(skills.UnallocatedSP)
-	}
-	view.SkillsKnown = len(skills.Skills)
-	view.SkillSP = make(map[int64]int64, len(skills.Skills))
-	for _, s := range skills.Skills {
-		view.SkillSP[s.SkillID] = s.SkillpointsInSkill
-	}
-
-	ids := make([]int64, 0, len(skills.Skills))
-	for _, s := range skills.Skills {
-		ids = append(ids, s.SkillID)
-		if s.TrainedSkillLevel == 5 {
-			view.LevelVCount++
-		}
-	}
-	// Cache-only resolution: names, type→group links and group
-	// names all come from the worker-warmed caches; anything still
-	// missing renders as "Type #<id>" / "Ungrouped" until a later
-	// worker pass fills it in.
-	names := app.esi.CachedTypeNames(ctx, ids)
-	groupsByType := app.esi.CachedTypeGroups(ctx, ids)
-
-	groupIDsSeen := make(map[int64]bool)
-	for _, gid := range groupsByType {
-		if gid > 0 {
-			groupIDsSeen[gid] = true
-		}
-	}
-	groupIDs := make([]int64, 0, len(groupIDsSeen))
-	for gid := range groupIDsSeen {
-		groupIDs = append(groupIDs, gid)
-	}
-	groupNames := app.esi.CachedGroupNames(ctx, groupIDs)
-
-	type workingRow struct {
-		row skillRow
-		sp  int64
-	}
-	type workingSection struct {
-		name string
-		sp   int64
-		rows []workingRow
-	}
-	byGroup := make(map[int64]*workingSection)
-	var sections []*workingSection
-	for _, s := range skills.Skills {
-		gid := groupsByType[s.SkillID] // 0 when unresolved
-		sec, ok := byGroup[gid]
-		if !ok {
-			name := "Ungrouped"
-			if gid > 0 {
-				if gn, ok := groupNames[gid]; ok {
-					name = gn
-				} else {
-					name = fmt.Sprintf("Group #%d", gid)
-				}
-			}
-			sec = &workingSection{name: name}
-			byGroup[gid] = sec
-			sections = append(sections, sec)
-		}
-		skillName, ok := names[s.SkillID]
-		if !ok {
-			skillName = fmt.Sprintf("Type #%d", s.SkillID)
-		}
-		sec.sp += s.SkillpointsInSkill
-		sec.rows = append(sec.rows, workingRow{
-			row: skillRow{
-				Name:       skillName,
-				TypeID:     s.SkillID,
-				Trained:    esi.RomanLevel(s.TrainedSkillLevel),
-				Active:     esi.RomanLevel(s.ActiveSkillLevel),
-				SP:         esi.FormatInt(s.SkillpointsInSkill),
-				TrainedLvl: s.TrainedSkillLevel,
-			},
-			sp: s.SkillpointsInSkill,
-		})
-	}
-
-	for _, sec := range sections {
-		slices.SortFunc(sec.rows, func(a, b workingRow) int {
-			return cmp.Or(cmp.Compare(b.sp, a.sp), cmp.Compare(a.row.Name, b.row.Name))
-		})
-	}
-	sort.Slice(sections, func(i, j int) bool {
-		// "Ungrouped" (unresolved group IDs) always sits last.
-		if sections[i].name == "Ungrouped" {
-			return false
-		}
-		if sections[j].name == "Ungrouped" {
-			return true
-		}
-		return sections[i].name < sections[j].name
-	})
-	for _, sec := range sections {
-		out := skillGroupSection{
-			Name: sec.name,
-		}
-		for _, wr := range sec.rows {
-			out.Skills = append(out.Skills, wr.row)
-		}
-		view.Groups = append(view.Groups, out)
+		view.SkillLevels[e.SkillID] = max(view.SkillLevels[e.SkillID], reached)
 	}
 }

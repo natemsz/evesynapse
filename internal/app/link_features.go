@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
-	"strings"
 
 	"evesynapse/internal/esi"
 	"evesynapse/internal/logging"
@@ -394,17 +393,6 @@ func portalSubset(want map[string]bool) []string {
 	}
 	slices.Sort(out)
 	return out
-}
-
-// titleList says feature titles in a sentence: "A", "A and B", "A, B and C".
-func titleList(titles []string) string {
-	switch len(titles) {
-	case 0:
-		return ""
-	case 1:
-		return titles[0]
-	}
-	return strings.Join(titles[:len(titles)-1], ", ") + " and " + titles[len(titles)-1]
 }
 
 // mergeScopes is the union of two scope lists, sorted, kept to the

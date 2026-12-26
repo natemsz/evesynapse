@@ -286,8 +286,8 @@ order, each present only when it has something to show, the first
 being the page's default. Render the bar with
 `{{template "ui-tabbar" $tabs}}` (sectiontabs.html) and each panel
 as `{{with $tabs.Panel "key"}}<div {{template "ui-tabpanel" .}}>…</div>{{end}}`.
-Each tab is a link to `?tab=<key>` (the first has no parameter), the
-server renders every panel and hides all but the chosen one, so the
+Each tab is a link to `?tab=<key>` (the first has no parameter, and the
+page's own address may carry others), the server renders every panel and hides all but the chosen one, so the
 page works with JS off and a shared link opens on its tab. app.js
 switches panels in place with no reload and writes the tab's address
 into the location bar. A page with one tab renders no bar and plain
@@ -295,7 +295,8 @@ panels. Links that page a section inside a tab, or change its chart
 range, should name the tab or let the server infer it (the item
 page's `layoutTabs` does both). The bar is `.l-tabbar` (style.css):
 display-face capitals over a hairline, the shown tab underlined in
-the accent, scrolling sideways when it overflows. The fitting tool's
+the accent, scrolling sideways when it overflows, faded at an end with more past
+it. The fitting tool's
 Fit / Browse tabs wear the same class. The item page
 (`itemTypeDetail.layoutTabs`, items_tabs.go) is the worked example:
 its Overview leads with what that kind of item is looked up for.
@@ -1669,6 +1670,7 @@ it. Find the job here and use its part as it is.
 | --- | --- | --- |
 | Figures that belong together: what a page opens with, a hull's slots, a report's totals | one `.l-split` of `.l-stat`, under the page's toolbar or subject. It measures itself, so the same card works in a panel or a drawer | one block with dividers reads as one set of facts, and has one light instead of five side by side |
 | ISK destroyed and lost over time | `{{template "isk-flow" .}}` from a `module.ISKFlow`: Killmails by day, Past Fleets by week | one chart, so the same bar means the same thing on both |
+| The training ahead of a character | `{{template "training-bar" .}}` from a `module.TrainingBar`: the character page and Skill Plans | the same colors mean the same thing on both: in training, queued, planned, pulled in by a plan |
 | When in the day something happens | `{{template "hours" .}}` from `module.DayHours`: the pilot page and the Intel Workbench's pilot inspector | 24 bars show at a glance when a pilot plays, and both pages show the same ones |
 | Figures with a state each: ISK won or lost, a widget's counts | `.l-tiles` of `.l-stat`, with `.l-tiles--money` where the state is a gain or a loss | the state lights the tile it belongs to, and nothing beside it: that is what separate tiles are for |
 | What a page is about: a pilot, a place, an item | `.l-subject` in an `.l-panel` | the picture, name, tags and ways onward sit in the same place every time |
@@ -2342,6 +2344,9 @@ With less room: the bar moves under its figure when there is no room beside it. 
 **Hours of the day** (`/dev/kit/hours`). When in the day something happens, in EVE time: a bar an hour, each as tall as its share of the busiest. Build it with module.DayHours from the 24 counts, which returns nil when nothing was counted; module.BusiestHours puts the busiest three into words.
 With less room: it is as wide as the block it sits in. Its height is --l-hours-h.
 
+**Training timeline** (`/dev/kit/training-bar`). The training still ahead of a character, to scale from now on: a segment for each level, dates under it, and a legend. Build it from a module.TrainingBar with Segment, Tick and Key. The kinds are module.TrainingNow, TrainingQueued, TrainingPlanned and TrainingPrereq, each with its own color; CutAt marks a segment drawn shorter than it is.
+With less room: it is as wide as the block it sits in. Dates under it need module.TrainingTickRoom between them to stay apart on a phone.
+
 **ISK flow** (`/dev/kit/isk-flow`). What was destroyed and what was lost over time: a column a day or a week, above and below one line. Build it with module.NewISKFlow, add each fight, and draw what Drawn returns. It returns nil when no fight was counted.
 With less room: it is as wide as the block it sits in, and its height follows.
 
@@ -2422,6 +2427,7 @@ With less room: the tabs wrap onto more lines.
 - `data-tabs`: on the list of tabs, with hidden: JavaScript shows it
 - `aria-controls`: on a tab: the id of the panel it shows. The tab's own id is that id with -tab at the end
 - `.l-tab-h`: a panel's heading, left out while the tabs show
+- `.l-tabbar`: a page's own tabs, each a link with its own address (the ui-tabbar part): one line that scrolls sideways, faded at an end with more past it
 
 **Buttons** (`/dev/kit/buttons`). One plain button for the main action, quiet ones for the rest, and a red one for anything that deletes.
 With less room: they keep their size and are tall enough to press with a thumb.

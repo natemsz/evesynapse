@@ -77,7 +77,7 @@
 
 /* The views */
 .br-nav { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-4); scroll-margin-top: var(--l-top); }
-.br-nav > .l-tabbar { flex: 1 0 max-content; max-width: 100%; }
+.br-nav > nav { flex: 1 0 max-content; max-width: 100%; }
 .br-find { flex: 0 1 26rem; min-width: min(100%, 20rem); display: flex; gap: var(--space-2); margin: 0; }
 .br-find > .searchwrap { flex: 1 1 auto; min-width: 0; }
 

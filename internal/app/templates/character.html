@@ -47,7 +47,7 @@
   <span class="ov-bchip">Trained since your last visit</span>
   <ul class="ov-blist">
   {{range $v.TrainedEntries}}
-  <li><span class="ov-bitem">{{.Skill}} <span class="lv">Level {{.Level}}</span> <span class="when">({{.When}})</span></span>{{if .StageHref}} <a class="ov-badd" href="{{.StageHref}}">+ Plan {{.NextName}}</a>{{end}}</li>
+  <li><span class="ov-bitem">{{.Skill}} <span class="lv">Level {{.Level}}</span> <span class="when">({{.When}})</span></span>{{if .StageHref}} <a class="ov-badd" href="{{.StageHref}}">+ Plan {{.Add}}</a>{{end}}</li>
   {{end}}
   </ul>
   <form class="ov-bx" method="post" action="/notifications/read">
@@ -76,7 +76,7 @@
 <section class="l-panel ov-training{{$root}}" aria-labelledby="ov-training">
   <div class="l-panel-head"><h2 id="ov-training">Training</h2>{{if moduleOn "skillplans"}}<a href="/skills/plans?character={{$v.CharacterID}}">Skill Plans</a>{{end}}</div>
   {{if .Name}}
-  <p class="ov-now"><b>{{.Name}}</b>{{.Boxes}}{{if .Until}}<span>finishes <span class="countdown" data-finish="{{.Until}}">in {{.Left}}</span></span>{{with .SPHour}}<span class="l-dim">{{.}}</span>{{end}}<span class="ov-ends l-dim">Queue ends {{.Ends}}</span>{{else}}<span>The queue is paused</span>{{end}}</p>
+  <p class="ov-now"><b>{{.Name}}</b>{{.Boxes}}{{if .Until}}<span>finishes <span class="countdown" data-finish="{{.Until}}">in {{.Left}}</span></span>{{with .SPHour}}<span class="l-dim">{{.}}</span>{{end}}<span class="ov-ends l-dim">{{.Ends}}</span>{{else}}<span>The queue is paused</span>{{end}}</p>
   {{with .Bar}}{{template "training-bar" .}}{{end}}
   {{if gt (len .Queue) 1}}
   <details class="ov-fold">
@@ -199,12 +199,11 @@
     {{range $v.Clones}}
     <section class="l-panel ov-clone{{if not .ID}} on{{end}}"{{if .ID}} id="clone-{{.ID}}"{{end}}>
       <div class="l-panel-head"><h3 class="l-keepcase">{{.Name}}</h3>{{if .Known}}<span class="l-dim">{{len .Implants}} of 10 implants</span>{{end}}</div>
-      <p class="ov-facts">{{if .System}}<span>{{.Sec}} {{systemLink .SystemID .System}}{{mapJump .SystemID .System}}</span>{{end}}<span>{{if .Place.Name}}{{placeLink .Place}}{{else}}In space{{end}}</span></p>
+      <p class="ov-facts">{{if .System}}<span>{{.Sec}} {{systemLink .SystemID .System}}{{mapJump .SystemID .System}}</span>{{end}}<span>{{if .Place.Name}}{{placeLink .Place}}{{else if .SystemID}}In space{{else}}Location not loaded yet{{end}}</span></p>
       {{if .Known}}
         {{with .Raises}}<p>{{.}}</p>{{end}}
         {{if .Implants}}<ol class="ov-implants">{{range .Implants}}{{template "ov-implant" .}}{{end}}</ol>{{end}}
         {{with .Empty}}<p class="l-dim">Empty: {{.}}</p>{{end}}
-        {{if .Others}}<h4>Outside the ten slots</h4><ul class="ov-implants">{{range .Others}}{{template "ov-implant" .}}{{end}}</ul>{{end}}
       {{else}}<p class="l-dim">The implants have not loaded yet.</p>{{end}}
       {{if .ID}}
       <details class="ov-fold">
@@ -212,6 +211,7 @@
         <form class="l-cluster" method="post" action="/character/clones/rename">
           <input type="hidden" name="character" value="{{$v.CharacterID}}">
           <input type="hidden" name="clone" value="{{.ID}}">
+          <input type="hidden" name="return" value="{{$ov.OnClones}}#clone-{{.ID}}">
           <input type="text" name="name" value="{{.CustomName}}" placeholder="{{or .ESIName .Name}}" maxlength="60" aria-label="Your name for {{.Name}}">
           <button class="btn" type="submit">Save</button>
         </form>

@@ -960,10 +960,9 @@
   // state change lands: "keep" holds the reader's scroll, "top"
   // starts the new view at the page top with the draw-in motion,
   // "instant" starts it at the page top with no motion (a live
-  // search swap while typing), and "region" starts it
-  // at the top of the window the view renders into (the new
-  // content's [data-land-top] element). from and to are the
-  // current and target query strings as URLSearchParams.
+  // search swap while typing), and "target:<id>" starts it at that
+  // element. from and to are the current and target query strings
+  // as URLSearchParams.
   function landingFor(pathname, from, to) {
     var path = (pathname || "").replace(/\/$/, "");
     if (path === "/assets") {
@@ -996,17 +995,6 @@
         if (!pickingInspector) return "target:assets-list-top";
       }
       return "keep";
-    }
-    if (path === "/character") {
-      // The sheet's surfaces (trained skills, skill browse,
-      // clones and implants) are views of one window: switching
-      // surface starts that window at its top, wherever the
-      // link was clicked from. Picks inside a surface (a skill
-      // group, a clone) keep the reader's place.
-      var surfOf = function (params) {
-        return params.get("surface") || "sheet";
-      };
-      return surfOf(from) !== surfOf(to) ? "region" : "keep";
     }
     if (path === "/market") {
       // The browser and every item page share one path: opening an

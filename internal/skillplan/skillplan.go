@@ -190,7 +190,8 @@ func trainSeconds(meta SkillMeta, attrs AttrSet, spRemaining int64) float64 {
 type CharTraining struct {
 	SP          map[int64]int64
 	QueuedTo    map[int64]int // skill → highest level the queue completes
-	QueueEnd    time.Time     // zero when the queue is empty or already past
+	QueueEnd    time.Time     // the last finish the queue gives, zero when it gives none
+	QueueOpen   bool          // the queue has levels without a finish, so it ends later than QueueEnd says
 	Unallocated int64
 }
 

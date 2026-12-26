@@ -222,8 +222,7 @@ type trainedBannerEntry struct {
 	SkillID   int64 // 0 when no skill has that name
 	Level     string
 	When      string // "finished 2h ago"
-	NextLevel int    // the level the banner offers for a plan, 0 after level V
-	NextName  string // "IV"
+	Add       string // the level the banner offers for a plan: "IV", "" when none is left
 	StageHref string
 }
 
@@ -494,9 +493,6 @@ func (app *Application) fillCharacterTrained(ctx context.Context, ch db.Characte
 		if j := strings.LastIndexByte(entry, ' '); j > 0 {
 			be.Skill = entry[:j]
 			be.Level = entry[j+1:]
-			if level := romanLevelNum(be.Level); level > 0 && level < 5 {
-				be.NextLevel, be.NextName = level+1, esi.RomanLevel(level+1)
-			}
 		}
 		for _, cat := range view.Catalog {
 			if cat.Name == be.Skill {

@@ -40,6 +40,8 @@ const (
 	// ovLegendLevels is how many levels are named under the training
 	// timeline; the whole queue is a fold below it.
 	ovLegendLevels = 3
+	// ovStageMax is how many skills an address can hold for a plan.
+	ovStageMax = 100
 )
 
 // skillLevelFilters narrow the skill list.
@@ -109,7 +111,8 @@ func parseOverviewState(r *http.Request) overviewState {
 	return st
 }
 
-// stageSet stages a skill at a level, or raises one staged lower.
+// stageSet stages a skill at a level, or raises one staged lower. Past
+// ovStageMax it stages no more.
 func (st *overviewState) stageSet(skillID int64, level int) {
 	for i, it := range st.Stage {
 		if it.SkillID == skillID {
@@ -117,7 +120,9 @@ func (st *overviewState) stageSet(skillID int64, level int) {
 			return
 		}
 	}
-	st.Stage = append(st.Stage, stageItem{SkillID: skillID, Level: level})
+	if len(st.Stage) < ovStageMax {
+		st.Stage = append(st.Stage, stageItem{SkillID: skillID, Level: level})
+	}
 }
 
 // stageDrop takes a skill off the staged ones.
@@ -202,6 +207,7 @@ func (st overviewState) fields(characterID int64) []formField {
 // overviewView is the page beyond the snapshots' own figures.
 type overviewView struct {
 	Here      string // the page as it stands, for a form that comes back to it
+	OnClones  string // and with its Clones tab open
 	Tabs      *pageTabs
 	SP        string // "4.44 M"
 	Trained   int    // skills trained to any level
@@ -233,7 +239,7 @@ type ovTrainingView struct {
 	Until  string // RFC3339, when that level finishes; "" while the queue is paused
 	Left   string // "1d 15h"
 	SPHour string
-	Ends   string // when the last level finishes
+	Ends   string // "Queue ends Jan 7, 2027, 03:02 UTC"
 	Bar    *module.TrainingBar
 	Queue  []queuedLevel
 }
@@ -318,7 +324,7 @@ type stagedPlanView struct {
 	Text       string // stageText, for the save form
 	TotalSP    string // "" while the skill data is loading
 	TotalTime  string
-	StartsNote string         // "Starts when your current queue finishes."
+	StartsNote string         // "Starts when your current queue finishes, Jan 7, 2027, 03:02 UTC."
 	PrereqNote string         // "Includes 3 prerequisite skills."
 	Export     string         // the plan as the game imports it, a line a level
 	Plans      module.Options // the plans they can go to
@@ -378,11 +384,17 @@ func fmtRate(x float64) string {
 func (app *Application) fillOverview(ctx context.Context, view *characterView) {
 	now := time.Now()
 	id := view.CharacterID
+	if view.CatalogLoaded {
+		view.State.Stage = slices.DeleteFunc(view.State.Stage, func(it stageItem) bool {
+			return !slices.ContainsFunc(view.Catalog, func(e skillCatalogEntry) bool { return e.TypeID == it.SkillID })
+		})
+	}
 	ov := &overviewView{
-		Here:   view.State.href(id),
-		SP:     humanize.ISKCompact(float64(view.TotalSP)),
-		Wallet: humanize.ISKCompact(view.Balance),
-		ISK:    esi.FormatISK(view.Balance),
+		Here:     view.State.href(id),
+		OnClones: view.State.with(func(c *overviewState) { c.Tab, c.SkillID = charTabClones, 0 }).href(id),
+		SP:       humanize.ISKCompact(float64(view.TotalSP)),
+		Wallet:   humanize.ISKCompact(view.Balance),
+		ISK:      esi.FormatISK(view.Balance),
 	}
 	view.Overview = ov
 	for _, level := range view.SkillLevels {
@@ -397,11 +409,6 @@ func (app *Application) fillOverview(ctx context.Context, view *characterView) {
 	}
 	view.State.Tab = ""
 
-	for i := range view.TrainedEntries {
-		if e := &view.TrainedEntries[i]; e.SkillID != 0 && e.NextLevel > 0 {
-			e.StageHref = view.State.with(func(c *overviewState) { c.stageSet(e.SkillID, e.NextLevel) }).href(id)
-		}
-	}
 	for _, part := range []struct{ name, kind string }{
 		{"Location", esi.SnapLocation}, {"Ship", esi.SnapShip}, {"Online", esi.SnapOnline}, {"Skill queue", esi.SnapSkillqueue},
 		{"Skills", esi.SnapSkills}, {"Attributes", esi.SnapAttributes}, {"Wallet", esi.SnapWallet}, {"Clones", esi.SnapClones},
@@ -449,7 +456,10 @@ func ovTraining(view *characterView, now time.Time) ovTrainingView {
 	paused := head.Finish.IsZero()
 	if !paused {
 		tr.Until, tr.Left = head.Finish.Format(time.RFC3339), humanize.Duration(head.Finish.Sub(now))
-		tr.Ends = humanize.Moment(end)
+		tr.Ends = "Queue ends " + humanize.Moment(end)
+		if undated := ovUndated(view); undated > 0 {
+			tr.Ends = humanize.Plural(undated, "queued level") + " without a finish date"
+		}
 		tr.Bar = &module.TrainingBar{}
 		tr.Bar.Tick(0, "Now", "start")
 		for _, e := range view.Catalog {
@@ -459,7 +469,7 @@ func ovTraining(view *characterView, now time.Time) ovTrainingView {
 		}
 	}
 
-	span := end.Sub(now)
+	span := max(end.Sub(now), time.Second)
 	day := func(at time.Time) string {
 		if span < 24*time.Hour {
 			return at.UTC().Format("15:04 UTC")
@@ -506,6 +516,18 @@ func ovQueueEnd(view *characterView) time.Time {
 	return end
 }
 
+// ovUndated is how many levels of the queue have no finish date: all of them
+// while it is paused.
+func ovUndated(view *characterView) int {
+	n := 0
+	for _, row := range view.Queue {
+		if row.Finish.IsZero() {
+			n++
+		}
+	}
+	return n
+}
+
 // levelBoxes draws a skill's five levels: trained, in training, queued, and
 // staged for a plan.
 func levelBoxes(view *characterView, skillID int64, level, staged int) template.HTML {
@@ -546,6 +568,18 @@ func (app *Application) ovSkillList(ctx context.Context, view *characterView, ov
 		ov.GroupPicks = append(ov.GroupPicks, module.Option{Value: g.Key, Label: fmt.Sprintf("%s (%d/%d)", g.Name, g.Trained, g.Total), Selected: g.Selected})
 	}
 	ov.ListFields = st.list().fields(id)
+
+	// The banner offers what the skill's own line does. The skills can be
+	// older than the news of the level.
+	for i := range view.TrainedEntries {
+		e := &view.TrainedEntries[i]
+		if at := slices.IndexFunc(skills, func(sk ovSkill) bool { return sk.TypeID == e.SkillID }); at >= 0 {
+			sk := skills[at]
+			sk.Level = max(sk.Level, romanLevelNum(e.Level))
+			row := ovRow(view, sk)
+			e.Add, e.StageHref = row.Add, row.StageHref
+		}
+	}
 
 	query := strings.ToLower(st.Query)
 	counts := map[string]int{}
@@ -745,7 +779,7 @@ func (app *Application) ovInspector(ctx context.Context, view *characterView, sk
 // ovCharTraining is the character as the plan engine reads it: the skill
 // points in each skill, the levels the queue completes, and when it ends.
 func ovCharTraining(view *characterView) skillplan.CharTraining {
-	ct := skillplan.CharTraining{SP: maps.Clone(view.SkillSP), QueuedTo: map[int64]int{}, Unallocated: view.UnallocatedSP, QueueEnd: ovQueueEnd(view)}
+	ct := skillplan.CharTraining{SP: maps.Clone(view.SkillSP), QueuedTo: map[int64]int{}, Unallocated: view.UnallocatedSP, QueueEnd: ovQueueEnd(view), QueueOpen: ovUndated(view) > 0}
 	for _, row := range view.Queue {
 		ct.QueuedTo[row.SkillID] = max(ct.QueuedTo[row.SkillID], row.Level)
 	}
@@ -794,7 +828,11 @@ func (app *Application) ovStaged(ctx context.Context, view *characterView, now t
 		sv.Export = strings.Join(export, "\n")
 		sv.TotalSP = esi.FormatInt(out.TotalSP)
 		sv.TotalTime = humanize.Duration(time.Duration(out.TotalSecond) * time.Second)
-		if out.StartsAt.After(now) {
+		switch {
+		case len(view.Queue) == 0:
+		case ovUndated(view) > 0:
+			sv.StartsNote = "Starts when your current queue finishes. Some of its levels have no finish date."
+		default:
 			sv.StartsNote = "Starts when your current queue finishes, " + humanize.Moment(out.StartsAt) + "."
 		}
 		if prereqs > 0 {

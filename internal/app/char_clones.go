@@ -93,25 +93,24 @@ type cloneCard struct {
 	Sec        template.HTML // the system's security badge
 	Place      module.PlaceRef
 	Known      bool         // what is in it is known
-	Implants   []implantRow // in its ten slots, in order
-	Others     []implantRow // in none of them
-	Empty      string       // the slots with nothing in them: "1, 2 and 7"
+	Implants   []implantRow // by slot
+	Empty      string       // the slots with nothing in them: "1, 2 and 7", "" when not known
 	Raises     string       // "+3 to all five attributes"
 	CustomName string       // the name given here, "" when none
 	ESIName    string       // the name given in the game, "" when none
 }
 
-// fillImplants sorts a clone's implants into its card.
+// fillImplants puts a clone's implants on its card. Which slots are empty is
+// known only when every implant's own slot is, so not before the game data
+// has loaded.
 func (c *cloneCard) fillImplants(implants []implantRow) {
-	c.Known = true
+	c.Known, c.Implants, c.Raises = true, implants, attributesRaised(implants)
 	filled := map[int]bool{}
 	for _, im := range implants {
-		if im.Slot < 1 || im.Slot > implantSlots {
-			c.Others = append(c.Others, im)
-			continue
-		}
 		filled[im.Slot] = true
-		c.Implants = append(c.Implants, im)
+	}
+	if filled[0] {
+		return
 	}
 	var empty []string
 	for slot := 1; slot <= implantSlots; slot++ {
@@ -120,7 +119,6 @@ func (c *cloneCard) fillImplants(implants []implantRow) {
 		}
 	}
 	c.Empty = humanize.List(empty, "and")
-	c.Raises = attributesRaised(implants)
 }
 
 // attributesRaised says in one line what a clone's implants add to the
@@ -284,8 +282,13 @@ func (app *Application) handleCloneRename(w http.ResponseWriter, r *http.Request
 	} else {
 		logging.Errorf("character: rename clone list characters for user %d: %v", userID, err)
 	}
-	back := fmt.Sprintf("/character/?character=%d&tab=%s#clone-%d", characterID, charTabClones, cloneID)
-	if !owned || characterID == 0 || cloneID == 0 {
+	back := r.FormValue("return")
+	if !module.IsLocalPath(back) {
+		back = fmt.Sprintf("/character/?character=%d&tab=%s#clone-%d", characterID, charTabClones, cloneID)
+	}
+	var clones esi.Clones
+	if !owned || !app.LoadSnapshot(ctx, characterID, esi.SnapClones, &clones) ||
+		!slices.ContainsFunc(clones.JumpClones, func(jc esi.JumpClone) bool { return jc.JumpCloneID == cloneID }) {
 		http.Redirect(w, r, back, http.StatusSeeOther)
 		return
 	}

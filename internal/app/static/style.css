@@ -1611,8 +1611,8 @@ footer .hash-pop {
    outstanding, mastered, solo, preset). Its tone comes from its own
    rule. */
 .badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .ib-tag,
-.prodline-chip, .fit-saved, .asmbadge, .ov-tag,
-.iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .ct-flag, .ov-live, .pc-type, .cmap-chip, .cmap-flag {
+.prodline-chip, .fit-saved, .asmbadge,
+.iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .ct-flag, .pc-type, .cmap-chip, .cmap-flag {
   font-family: var(--font-display);
   font-size: var(--fs-2xs);
   font-weight: var(--fw-display);
@@ -1628,7 +1628,7 @@ footer .hash-pop {
    Browsers without text-box keep each badge's own padding. */
 @supports (text-box: trim-both cap alphabetic) {
   :is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .ib-tag:not(.ib-tag-phys),
-      .prodline-chip, .fit-saved, .asmbadge, .ov-tag,
+      .prodline-chip, .fit-saved, .asmbadge,
       .iw-state, .co-state, .fit-chip-state, .fit-chip-btn.fit-charge-btn-empty, .pc-type, .cmap-chip, .cmap-flag) {
     text-box: trim-both cap alphabetic;
     padding-top: 0.42em !important;
@@ -1639,24 +1639,24 @@ footer .hash-pop {
 /* Data chip: a small box that holds data, not a status (a colony
    and its timer, a container's item count, a contract's volume):
    the body face, in the case it was written, in a quiet box. */
-.lchip, .ov-pipill, .cs-gchip, .cd-dealbadge, .fo-pill:not(.fo-state), .fl-tag, .pl-tag {
+.lchip, .cs-gchip, .cd-dealbadge, .fo-pill:not(.fo-state), .fl-tag, .pl-tag {
   font-family: var(--font-body);
   font-size: var(--fs-xs);
   font-weight: 400;
   text-transform: none;
   letter-spacing: normal;
 }
-:is(.lchip, .ov-pipill, .fl-tag, .pl-tag, .ib-tag) {
+:is(.lchip, .fl-tag, .pl-tag, .ib-tag) {
   padding: 0.1rem 0.4rem;
   border: 1px solid var(--glass-edge);
   border-radius: var(--r-xs);
   background: var(--glass);
 }
-:is(.ov-pipill:is(.expired, .soon), .lchip.sub, :is(.pl-tag, .ib-tag):is(.ok, .accent)) { border-color: color-mix(in srgb, currentColor 45%, transparent); }
+:is(.lchip.sub, :is(.pl-tag, .ib-tag):is(.ok, .accent)) { border-color: color-mix(in srgb, currentColor 45%, transparent); }
 :is(.pl-tag, .ib-tag).ok { background: color-mix(in srgb, var(--good) 14%, var(--panel)); }
 /* The box a badge stands in. It takes its line and its ground from the
    color of the word, so a kind sets its color and nothing else. */
-:is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .prodline-chip, .asmbadge, .ov-tag, .iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .pc-type, .cs-gchip, .cd-dealbadge, .fo-pill) {
+:is(.badge, .fo-state, .kb-tag, .bk-badge, .bt-result, .bt-chip, .prodline-chip, .asmbadge, .iw-state, .co-state, .cd-estbadge, .cd-struct-tag, .fit-chip-state, .pc-type, .cs-gchip, .cd-dealbadge, .fo-pill) {
   padding: 0.1em 0.5em;
   border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
   border-radius: var(--r-xs);
@@ -1690,7 +1690,7 @@ label > small:first-child, .lp-field > span, .mb-minvol > span, .fchips-label, .
 /* Card title: an h3, a label that titles its panel's one field
    (the scan paste box), the calendar's month, a card head, and a
    chart's title. */
-.sc-label, .cal-title, .ov-chead, .pf-chart figcaption > strong {
+.sc-label, .cal-title, .pf-chart figcaption > strong {
   font-family: var(--font-display);
   font-size: var(--fs-md);
   font-weight: var(--fw-display);
@@ -1728,7 +1728,7 @@ h4, h5, .km-h, .bt-h, .cs-dhead-t, .rx-h, .bd-h, .sov-h3, .wl-h, .lp-h, .ib-sub,
   color: var(--text-bright);
 }
 /* Stat label: names the figure in a tile or KPI. */
-.l-stat-label, .kpi-k, .ov-total-l, .ov-ranktile .rl, .assets-net-l {
+.l-stat-label, .kpi-k, .assets-net-l {
   font-family: var(--font-display);
   font-size: var(--fs-xs);
   font-weight: var(--fw-display);

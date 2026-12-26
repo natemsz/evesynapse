@@ -244,11 +244,12 @@ func TestIntelFeedAccess(t *testing.T) {
 	if code, body := getPage(t, app, mate, "/intel/feed/"); code != http.StatusOK || !strings.Contains(body, "1 in local: 0 hostiles, 0 friendly, 0 neutral, 1 unresolved, no scan attached, ships unknown.") || strings.Contains(body, "Secret Guy") || !strings.Contains(body, "section-tabs") {
 		t.Errorf("the mate's feed page: %d, shows the granted channel's report only, under the intel section tabs", code)
 	}
-	// A channel picked stays picked on the next visit, until all are again.
+	// A channel picked stays picked on the next visit, also after naming one
+	// that is not there, until all are again.
 	for _, tc := range []struct {
 		picks string
 		want  bool
-	}{{"", true}, {"?" + home, false}, {"", false}, {"?channel=all", true}, {"", true}} {
+	}{{"", true}, {"?" + home, false}, {"", false}, {"?channel=999999", false}, {"", false}, {"?channel=all", true}, {"", true}} {
 		if _, body := getPage(t, app, owner, "/intel/feed/"+tc.picks); strings.Contains(body, ">Secret intel</a>") != tc.want {
 			t.Errorf("the owner's feed at %q: the other channel shows is %v, want %v", tc.picks, !tc.want, tc.want)
 		}

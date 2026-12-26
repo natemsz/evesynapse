@@ -55,11 +55,11 @@ func (app *plans) loadCharTraining(ctx context.Context, characterID int64) (skil
 			if e.FinishedLevel > ct.QueuedTo[e.SkillID] {
 				ct.QueuedTo[e.SkillID] = e.FinishedLevel
 			}
-			if e.FinishDate != "" {
-				if t, err := time.Parse(time.RFC3339, e.FinishDate); err == nil && t.After(ct.QueueEnd) {
-					ct.QueueEnd = t
-				}
+			finish, dated := module.ParseRFC3339(e.FinishDate)
+			if finish.After(ct.QueueEnd) {
+				ct.QueueEnd = finish
 			}
+			ct.QueueOpen = ct.QueueOpen || !dated
 		}
 	}
 
@@ -735,10 +735,14 @@ func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch 
 		detail.Timeline = buildTimeline(outcome, now, detail.Rows, detail.TotalTime)
 		detail.Finish = humanize.Moment(outcome.Steps[len(outcome.Steps)-1].Finish)
 		detail.EVEText = eveImportText(outcome.Steps, names)
-		if queue := outcome.StartsAt.Sub(now); queue > 0 {
+		queue := outcome.StartsAt.Sub(now)
+		switch {
+		case ct.QueueOpen:
+			detail.StartsNote = "Your current queue trains first. Some of its levels have no finish date, so the plan can start and finish later than shown."
+		case queue > 0:
 			detail.StartsNote = fmt.Sprintf("Your current queue trains first. It takes %s and ends %s, and the plan starts then.",
 				humanize.Duration(queue), humanize.Moment(outcome.StartsAt))
-		} else {
+		default:
 			detail.StartsNote = "Your queue is empty, so the plan starts now."
 		}
 	}

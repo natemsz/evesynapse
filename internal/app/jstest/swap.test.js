@@ -90,13 +90,6 @@ test("landingFor: an assets station pick lands at the top, paging lands at the l
   assert.equal(swap.landingFor("/assets/", params("loc=0"), params("ship=9")), "keep");
 });
 
-test("landingFor: a character surface switch lands at the window top, picks inside keep the place", function () {
-  assert.equal(swap.landingFor("/character/", params(""), params("surface=clones")), "region");
-  assert.equal(swap.landingFor("/character/", params("surface=clones"), params("")), "region");
-  assert.equal(swap.landingFor("/character/", params("surface=clones"), params("surface=clones&clone=3")), "keep");
-  assert.equal(swap.landingFor("/character/", params("group=2"), params("group=5")), "keep");
-});
-
 test("landingFor: opening a market item lands at the top, changes on its page keep the place", function () {
   assert.equal(swap.landingFor("/market/", params("group=4"), params("type=34")), "top");
   assert.equal(swap.landingFor("/market/", params("type=34"), params("type=35")), "top");

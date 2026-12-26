@@ -357,9 +357,9 @@
   <span class="bt-chip bt-chip-{{.Kind}}">{{.KindLabel}}</span>
   <span class="bt-mwin" data-moment-from="{{.From}}" data-moment-to="{{.To}}">{{.Window}}</span>
   <nav class="bt-mnav" aria-label="Moments">
-    {{if .Prev}}<a class="btn btn-quiet" href="{{.Prev}}" data-moment="{{.PrevFrag}}" rel="prev" aria-label="Previous moment">‹</a>{{end}}
+    {{if .Prev}}<a class="btn btn-quiet" href="{{.Prev}}" data-moment="{{.PrevFrag}}" rel="prev" aria-label="Previous moment">{{template "step-ico" "prev"}}</a>{{end}}
     <span class="bt-mpos">{{.Position}}</span>
-    {{if .Next}}<a class="btn btn-quiet" href="{{.Next}}" data-moment="{{.NextFrag}}" rel="next" aria-label="Next moment">›</a>{{end}}
+    {{if .Next}}<a class="btn btn-quiet" href="{{.Next}}" data-moment="{{.NextFrag}}" rel="next" aria-label="Next moment">{{template "step-ico" "next"}}</a>{{end}}
   </nav>
 </div>
 <h2 class="bt-mtitle" id="bt-moment-h" data-moment-seq="{{.Seq}}">{{.Title}}</h2>

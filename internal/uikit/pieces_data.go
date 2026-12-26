@@ -171,7 +171,7 @@ var dataPieces = []Piece{
 	{
 		ID: "pager", Name: "Pager", Group: Data,
 		Says: "First, previous, next and last page. Build it with module.BuildPageNav. It draws nothing when there is only one page. With Count set it says how many things the pages hold, also on a single page.",
-		Owns: []string{"l-pager", "l-pager-btn", "l-pager-pos"},
+		Owns: []string{"l-pager", "l-pager-btn", "l-pager-pos", "l-step-ico"},
 		Narrow: []Form{
 			{"", "It stays on one line."},
 		},

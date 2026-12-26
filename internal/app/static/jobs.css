@@ -85,7 +85,7 @@
   & :is(.jb-insp, .jb-pilot, .jb-job, tr) { scroll-margin-top: calc(var(--sticky-top) + var(--space-2)); }
   & .jb-insp { padding: 0; scrollbar-width: thin; }
   & .jb-insp-bar { gap: .2rem; min-height: 2.6rem; margin: 0; padding: 0 .4rem 0 var(--space-4); border-color: var(--hairline); }
-  & .jb-step { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: var(--r-sm); color: var(--text); font-size: var(--fs-2xl); line-height: 1; text-decoration: none; }
+  & .jb-step { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: var(--r-sm); color: var(--text); }
   & a.jb-step:hover { background: var(--surface-raise); }
   & span.jb-step { opacity: .3; }
   & .jb-insp-head { display: flex; align-items: center; gap: .9rem; padding: var(--space-4); background: linear-gradient(100deg, color-mix(in srgb, var(--c) 22%, var(--surface-well)), var(--surface-well) 75%); }

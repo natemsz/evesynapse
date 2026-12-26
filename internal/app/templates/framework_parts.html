@@ -1,5 +1,8 @@
 {{define "filter-toggle"}}<button class="btn btn-quiet filter-toggle" type="button" data-sheet-open="{{.}}" hidden>Filters</button>{{end}}
 
+{{/* The arrow of a button that steps: "first", "prev", "next" or "last". */}}
+{{define "step-ico"}}<svg class="l-step-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="{{if eq . "first"}}m17.75 5.5-6.5 6.5 6.5 6.5m-5-13-6.5 6.5 6.5 6.5{{else if eq . "prev"}}m15.25 5.5-6.5 6.5 6.5 6.5{{else if eq . "next"}}m8.75 5.5 6.5 6.5-6.5 6.5{{else}}m6.25 5.5 6.5 6.5-6.5 6.5m5-13 6.5 6.5-6.5 6.5{{end}}"/></svg>{{end}}
+
 {{define "filter-chips"}}
 <nav class="fchips l-chips" data-narrow="swipe" aria-label="Active filters">
   {{range .}}<a class="fchip" href="{{.Href}}" aria-label="Reset {{.Label}}">{{.Label}} <span aria-hidden="true">×</span></a>{{end}}

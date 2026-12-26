@@ -531,9 +531,12 @@ Spread Scanner, Industry Jobs, Assets, and the LP Store use it.
 Reusable pagination controls live in `templates/pager.html`
 (`{{template "pager" .}}` with a `*module.PageNav` from
 `module.BuildPageNav`, and `module.PageWindow` for the slice bounds;
-styled by `.l-pager` in `layout.css`): first (`«`), previous (`‹`),
-`Page X of Y`, next (`›`), and last (`»`). Set `Count` ("61 types") and it
-reads `61 types · page X of Y`, also on a single page (the Item Browser).
+styled by `.l-pager` in `layout.css`): first, previous, `Page X of Y`,
+next and last. Set `Count` ("61 types") and it reads
+`61 types · page X of Y`, also on a single page (the Item Browser). Any
+button that steps draws its arrow with `{{template "step-ico" "prev"}}`
+("first", "prev", "next" or "last"), never a typed character, which sits
+low in its button and changes size with the font.
 Links carrying
 `data-land-target="<id>"` tell `swap.js` to swap the new page in place
 without a full reload and scroll straight to `#<id>` cleanly below any

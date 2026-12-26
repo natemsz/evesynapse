@@ -749,11 +749,14 @@ rect.l-flow-down { fill: var(--bad); }
 .l-flow-ticks { justify-content: space-between; margin-top: var(--space-1); }
 
 /* Reusable pagination controls (templates/pager.html). */
-.l-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.3rem; }
+.l-pager { display: flex; align-items: center; justify-content: flex-end; gap: 0.3rem; }
 .l-pager[hidden] { display: none; }
-.l-pager-btn { min-width: 2rem; padding: 0.25rem 0.5rem; justify-content: center; font-size: var(--fs-sm); line-height: 1.2; }
+.l-pager-btn { min-width: 2rem; padding: 0.25rem; justify-content: center; }
 .l-pager-btn.is-disabled { opacity: 0.35; pointer-events: none; }
-.l-pager-pos { padding: 0 0.45rem; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.l-pager-pos { padding: 0 0.45rem; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; text-align: center; text-wrap: balance; }
+
+/* The arrow of a button that steps through pages, months or moments. */
+.l-step-ico { display: block; flex: none; width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Local time: the reader's own time beside an EVE time, written in
    by app.js; empty (and out of the way) without JS. */

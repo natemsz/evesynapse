@@ -17,9 +17,9 @@
 <section class="l-panel cal-month l-root">
 {{with .Calendar.Month}}
 <div class="cal-head">
-  <a class="btn" href="/calendar/?character={{$.Calendar.CharacterID}}&amp;month={{.Prev}}{{if $.Calendar.View}}&amp;view=1{{end}}" aria-label="Previous month">‹</a>
+  <a class="btn" href="/calendar/?character={{$.Calendar.CharacterID}}&amp;month={{.Prev}}{{if $.Calendar.View}}&amp;view=1{{end}}" aria-label="Previous month">{{template "step-ico" "prev"}}</a>
   <strong class="cal-title">{{.Title}}</strong>
-  <a class="btn" href="/calendar/?character={{$.Calendar.CharacterID}}&amp;month={{.Next}}{{if $.Calendar.View}}&amp;view=1{{end}}" aria-label="Next month">›</a>
+  <a class="btn" href="/calendar/?character={{$.Calendar.CharacterID}}&amp;month={{.Next}}{{if $.Calendar.View}}&amp;view=1{{end}}" aria-label="Next month">{{template "step-ico" "next"}}</a>
 </div>
 <div class="cal-wrap">
 <table class="cal" data-narrow="scroll">

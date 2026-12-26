@@ -101,8 +101,8 @@
 {{with .Open}}
 <aside class="l-pane l-pane--insp jb-insp {{.Class}} {{.Row.State}}" aria-label="Job">
   <div class="l-pane-bar jb-insp-bar"><a class="l-back" data-l-step="out" href="{{.CloseHref}}#{{.Back}}" data-land-target="{{.Back}}">All jobs</a><span class="l-label">Job{{if .At}} {{.At}} of {{.Of}}{{end}}</span>
-    {{if .PrevHref}}<a class="jb-step l-push" href="{{.PrevHref}}" aria-label="Previous job" title="Previous job">‹</a>{{else}}<span class="jb-step l-push" aria-hidden="true">‹</span>{{end}}
-    {{if .NextHref}}<a class="jb-step" href="{{.NextHref}}" aria-label="Next job" title="Next job">›</a>{{else}}<span class="jb-step" aria-hidden="true">›</span>{{end}}<a class="l-close" href="{{.CloseHref}}" aria-label="Close the job">✕</a></div>
+    {{if .PrevHref}}<a class="jb-step l-push" href="{{.PrevHref}}" aria-label="Previous job" title="Previous job">{{template "step-ico" "prev"}}</a>{{else}}<span class="jb-step l-push" aria-hidden="true">{{template "step-ico" "prev"}}</span>{{end}}
+    {{if .NextHref}}<a class="jb-step" href="{{.NextHref}}" aria-label="Next job" title="Next job">{{template "step-ico" "next"}}</a>{{else}}<span class="jb-step" aria-hidden="true">{{template "step-ico" "next"}}</span>{{end}}<a class="l-close" href="{{.CloseHref}}" aria-label="Close the job">✕</a></div>
   <div class="jb-insp-head">
     <span class="l-pic"><img src="{{.Icon}}" alt="" width="84" height="84" data-fallback-src="/static/img/item.svg"></span>
     <div><p class="l-label">{{.Row.Activity}}</p><h3 class="l-keepcase">{{if .Row.Product}}{{itemLink .Row.ProductTypeID .Row.Product}}{{else}}{{itemLink .Row.BlueprintTypeID .Row.Blueprint}}{{end}}</h3><p class="l-sub">{{.Queue}}</p></div>

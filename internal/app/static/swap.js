@@ -710,7 +710,9 @@
     if (!fromH || Math.abs(toH - fromH) < 2) return;
     motionLock = true;
     main.style.height = fromH + "px";
-    main.style.overflow = "hidden";
+    // Clipped, not hidden: hidden would make the column the scroller
+    // its sticky bars stick to, and drop them by the menu's height.
+    main.style.overflow = "clip";
     void main.offsetHeight;
     anim = main.animate(
       [{ height: fromH + "px" }, { height: toH + "px" }],

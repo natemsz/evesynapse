@@ -44,7 +44,7 @@
       el.hidden = el.getAttribute("data-wb-part") !== part;
       if (!el.hidden) record(el);
     });
-    con.querySelectorAll("[data-row-sel]").forEach(function (row) { row.classList.toggle("yours", !!part && row.getAttribute("data-sel") === href); });
+    con.querySelectorAll("[data-row-sel]").forEach(function (row) { row.classList.toggle("yours", !!part && row.getAttribute("data-sel").endsWith("open=" + part)); });
     con.setAttribute("data-depth", part ? "2" : "1");
     var insp = con.querySelector("[data-wbd-insp]");
     if (part) {

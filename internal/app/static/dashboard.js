@@ -42,8 +42,26 @@
     var url = wbd.getAttribute("data-wbd-threads-url");
     var recent = +wbd.getAttribute("data-wbd-recent") || 1800;
 
-    // The tab keeps the view, for links back from other pages (app.js).
-    try { window.sessionStorage.setItem("evesynapse-workbench-view", wbd.getAttribute("data-wbd-view") || ""); } catch (e) { /* private mode */ }
+    // The tab keeps the view, and a link followed in it carries it on
+    // (app.js). The server's own links name it for a page without scripts;
+    // here they need not, so one opened in a new tab starts on everything.
+    var kept = false;
+    try {
+      window.sessionStorage.setItem("evesynapse-workbench-view", wbd.getAttribute("data-wbd-view") || "");
+      kept = true;
+    } catch (e) { /* no storage: the links keep it */ }
+    function unscope(el) {
+      // A row's data-sel is its link's address, and stays so.
+      if (kept) ["href", "data-sel"].forEach(function (attr) {
+        el.querySelectorAll("[" + attr + '^="/intel/workbench/"]').forEach(function (to) {
+          var bare = new URL(to.getAttribute(attr), location.href);
+          bare.searchParams.delete("channel");
+          bare.searchParams.delete("system");
+          to.setAttribute(attr, bare.pathname + bare.search + bare.hash);
+        });
+      });
+    }
+    unscope(wbd);
 
     // The map takes events once it has mounted; until then they wait.
     var queued = [];
@@ -111,9 +129,10 @@
         if (n !== opening || !main.isConnected) return;
         panes.querySelectorAll("[data-wbd-main], [data-wbd-insp], .l-scrim").forEach(function (old) { old.remove(); });
         panes.insertAdjacentHTML("beforeend", html);
+        unscope(panes);
         wbd.setAttribute("data-depth", "1");
-        var kept = root.querySelector('.wbd-only [name="report"]'); // Clear stays on the open report
-        if (kept) kept.value = r.report;
+        var clear = root.querySelector('.wbd-only [name="report"]'); // Clear stays on the open report
+        if (clear) clear.value = r.report;
         panes.querySelectorAll("[data-wbd-main], [data-wbd-insp]").forEach(function (pane) {
           doc.dispatchEvent(new CustomEvent("evesynapse:content-ready", { detail: { root: pane } }));
         });
@@ -153,6 +172,7 @@
         entries().forEach(function (a) { var r = rowOf(a); had[r.id] = r.report; });
         var focused = list.contains(doc.activeElement) && rowOf(doc.activeElement.closest("a[data-thread]") || doc.activeElement).id;
         list.innerHTML = html;
+        unscope(list);
         entries().forEach(function (a) {
           var r = rowOf(a);
           if (r.id === focused) a.focus({ preventScroll: true });

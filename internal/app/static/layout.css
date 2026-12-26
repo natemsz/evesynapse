@@ -1591,7 +1591,7 @@ tbody tr[data-row-sel] { cursor: pointer; }
   }
 }
 @container page (max-width: 46rem) {
-  .l-page .l-panel-head .l-seg { flex: 1 1 100%; flex-wrap: nowrap; }
+  .l-page .l-panel-head .l-seg { flex: 1 1 100%; }
   .l-page .l-panel-head .l-seg > a { flex: 1 1 0; justify-content: center; padding-inline: 0.3rem; white-space: nowrap; }
   .l-panel-head > a { display: inline-block; padding: 0.75rem 0 0.75rem 1rem; margin: -0.75rem 0; }
 }

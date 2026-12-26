@@ -346,7 +346,7 @@ func TestPlannerBlueprintSettings(t *testing.T) {
 
 	_, body := getPage(t, app, cookie, "/planner/?product=1001&runs=1&me=5&te_2002=40")
 	mustContain(t, "/planner/ (blueprint settings)", body,
-		`>Blueprint ME/TE</button>`,
+		`>Blueprint ME/TE</a>`,
 		`id="me-modal" hidden`,
 		// Every control names the plan form as its owner: the shell
 		// lifts dialogs out of the form.
@@ -376,11 +376,10 @@ func TestPlannerSettingsModal(t *testing.T) {
 
 	_, body := getPage(t, app, cookie, "/planner/?product=1001&runs=1")
 	mustContain(t, "/planner/ (settings)", body,
-		`id="plan-settings-toggle"`,
+		`data-open-modal="plan-settings-modal"`,
 		`aria-label="Plan settings"`,
 		`aria-haspopup="dialog"`,
 		`id="plan-settings-modal" hidden`,
-		`id="plan-settings-close"`,
 		`class="plan-settings-fields plan-setgrid"`,
 		`name="runs"`,
 		`name="market"`,

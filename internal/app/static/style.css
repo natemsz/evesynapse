@@ -2996,6 +2996,8 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
   padding: 1rem;
 }
 .modal-backdrop[hidden] { display: none; }
+/* Without scripts a link to a window's id opens it. */
+@media (scripting: none) { .modal-backdrop[hidden]:target { display: flex; } }
 /* Shown in the top layer (a manual popover, app.js EveSynapseModal):
    undo the browser's popover box so the backdrop is still the whole
    viewport, and keep it hidden while the popover is closed. */
@@ -3097,7 +3099,8 @@ body:has(dialog.share-modal[open]) :is(.lvl i.training, [data-live-pill]::before
   border-radius: var(--r-sm);
   cursor: pointer;
 }
-.modal-close:hover { color: var(--text-bright); border-color: var(--accent); }
+a.modal-close { display: grid; place-items: center; }
+.modal-close:hover { color: var(--text-bright); border-color: var(--accent); text-decoration: none; }
 .modal-list { list-style: none; margin: 0; padding: 0; }
 .modal-item {
   display: block;

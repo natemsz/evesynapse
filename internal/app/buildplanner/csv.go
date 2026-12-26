@@ -14,7 +14,7 @@ import (
 // servePlannerCSV writes the full build as a CSV download: every part of
 // the tree, then the shopping list.
 func (app *planner) servePlannerCSV(w http.ResponseWriter, plan *planView) {
-	header := []string{"Item", "Per run", "Need", "Have", "To buy", "Build", "ME/TE", "Time", "Unit price", "Buy cost", "Buy vs build"}
+	header := []string{"Item", "Per run", "Need", "Have", "From another job", "To buy", "Build", "ME/TE", "Time", "Unit price", "Buy cost", "Buy vs build"}
 	var rows [][]string
 	buildplan.Walk(plan.root, func(n *buildplan.Node) { rows = append(rows, csvRow(n, plan.nameOf(n.TypeID))) })
 	if list := plan.Meta.Full.Shopping; len(list) > 0 {
@@ -32,12 +32,15 @@ func (app *planner) servePlannerCSV(w http.ResponseWriter, plan *planView) {
 
 // csvRow is one part of the plan.
 func csvRow(n *buildplan.Node, name string) []string {
-	var perRun, have, toBuy, build, research, took, unitPrice, cost, saves string
+	var perRun, have, spare, toBuy, build, research, took, unitPrice, cost, saves string
 	if n.BasePerRun > 0 {
 		perRun = "×" + esi.FormatInt(n.BasePerRun)
 	}
 	if n.Have > 0 {
 		have = esi.FormatInt(n.Have)
+	}
+	if n.Spare > 0 {
+		spare = esi.FormatInt(n.Spare)
 	}
 	switch {
 	case n.Blueprint != nil:
@@ -64,7 +67,7 @@ func csvRow(n *buildplan.Node, name string) []string {
 			unitPrice, cost = module.ISK(n.UnitPrice), module.ISK(n.LineCost)
 		}
 	}
-	return []string{name, perRun, esi.FormatInt(n.RequiredQty), have, toBuy, build, research, took, unitPrice, cost, saves}
+	return []string{name, perRun, esi.FormatInt(n.RequiredQty), have, spare, toBuy, build, research, took, unitPrice, cost, saves}
 }
 
 // researchFrom says where a blueprint's ME or TE comes from (plan.js

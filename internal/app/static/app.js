@@ -304,7 +304,9 @@
     if (t.classList.contains("modal-backdrop")) { EveSynapseModal.close(t); return; }
     var closer = t.closest && t.closest("[data-close-modal]");
     var box = closer && closer.closest(".modal-backdrop");
-    if (box) EveSynapseModal.close(box);
+    if (!box) return;
+    if (closer.href) ev.preventDefault();
+    EveSynapseModal.close(box);
   });
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape" || !modalStack.length || ev.defaultPrevented) return;

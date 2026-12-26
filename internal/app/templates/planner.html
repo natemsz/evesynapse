@@ -75,9 +75,9 @@
     <p class="plan-from"><small>From <strong>{{.BlueprintName}}</strong>: builds {{.ProducedLine}}.{{if .MaxRunNote}} {{.MaxRunNote}}.{{end}}</small></p>
   </div>
   <span class="cmap-act plan-headbtns">
-    <button type="button" id="me-toggle" class="btn btn-quiet" aria-haspopup="dialog">Blueprint ME/TE</button>
+    <a class="btn btn-quiet" href="#me-modal" data-open-modal="me-modal" aria-haspopup="dialog">Blueprint ME/TE</a>
     <span class="cmap-has-tip"><a href="#" id="csv-export" class="btn btn-quiet cmap-iconbtn" aria-label="Export CSV" title="Export CSV">{{template "cmap-ico-csv"}}</a><span class="cmap-tip cmap-tip-fit" aria-hidden="true"><span class="cmap-tip-note">Export CSV</span></span></span>
-    <span class="cmap-has-tip"><button type="button" id="plan-settings-toggle" class="btn btn-quiet cmap-iconbtn" aria-haspopup="dialog" aria-label="Plan settings" title="Plan settings">{{template "cmap-ico-cog"}}</button><span class="cmap-tip cmap-tip-fit" aria-hidden="true"><span class="cmap-tip-note">Plan settings</span></span></span>
+    <span class="cmap-has-tip"><a id="plan-settings-toggle" class="btn btn-quiet cmap-iconbtn" href="#plan-settings-modal" data-open-modal="plan-settings-modal" aria-haspopup="dialog" aria-label="Plan settings" title="Plan settings">{{template "cmap-ico-cog"}}</a><span class="cmap-tip cmap-tip-fit" aria-hidden="true"><span class="cmap-tip-note">Plan settings</span></span></span>
     {{with .SkillsJudge}}<span class="cmap-skillglyph plan-skillglyph {{if and .Known .CanBuild}}ok{{else}}bad{{end}} cmap-has-tip" role="img" aria-label="{{.Heading}} {{if and .Known .CanBuild}}All skills covered.{{else}}Some skills missing.{{end}}" tabindex="0">{{template "cmap-ico-skills"}}<span class="cmap-skillbadge" aria-hidden="true">{{if and .Known .CanBuild}}✓{{else}}✕{{end}}</span><span class="cmap-tip" aria-hidden="true">{{if not .Known}}<span class="cmap-tip-note">{{.Note}}</span>{{else if .CanBuild}}<span class="cmap-tip-note">{{.Tip}}</span>{{else}}{{if .Note}}<span class="cmap-tip-note">{{.Note}}</span>{{end}}<span class="cmap-tip-head">Missing skills</span><ul>{{range .Lines}}{{if not .OK}}<li>{{.Text}}</li>{{end}}{{end}}</ul>{{end}}</span></span>{{end}}
   </span>
 </div>
@@ -96,7 +96,7 @@
   <input type="hidden" name="save" value="1">
   <div class="modal-backdrop" id="plan-settings-modal" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="plan-settings-title">
-      <div class="modal-head"><h2 id="plan-settings-title">Plan settings</h2><button type="button" class="modal-close" id="plan-settings-close" aria-label="Close">×</button></div>
+      <div class="modal-head"><h2 id="plan-settings-title">Plan settings</h2><a class="modal-close" href="#plan-form" data-close-modal autofocus aria-label="Close">×</a></div>
       <p class="plan-setnote"><small>Runs, pricing basis and facility for this plan. Slots and skill time factor follow the pilot's skills until you change them. Empty the box to go back. Splitting long jobs uses the slots of everyone picked under Judge as.</small></p>
       <div class="plan-settings-fields plan-setgrid">
         <label class="plan-setcell"><span>Runs</span><input type="number" name="runs" form="plan-form" value="{{.Runs}}" min="1"></label>
@@ -148,7 +148,7 @@
   </div>
   <div class="modal-backdrop" id="me-modal" hidden>
     <div class="modal me-modal controls-sm" role="dialog" aria-modal="true" aria-labelledby="me-modal-title">
-      <div class="modal-head"><h2 id="me-modal-title">Blueprint ME/TE</h2><button type="button" class="modal-close" id="me-close" aria-label="Close">×</button></div>
+      <div class="modal-head"><h2 id="me-modal-title">Blueprint ME/TE</h2><a class="modal-close" href="#plan-form" data-close-modal autofocus aria-label="Close">×</a></div>
       <p class="plan-setnote"><small>{{.BlueprintNote}}</small></p>
       <div id="me-fields">
         <div class="me-row me-cols" aria-hidden="true"><span>Blueprint</span><span>ME</span><span>TE</span></div>

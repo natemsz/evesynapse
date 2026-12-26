@@ -430,9 +430,9 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	closure := src.closureTypes(productID)
 	market := app.planMarket(ctx, q, closure, productID)
 	adjusted := planAdjustedMap(guide)
-	systemID, systemName, costIndex, indexKnown := app.planBuildSystem(ctx, q.Get("system"))
+	systemID, systemName, costIndex := app.planBuildSystem(ctx, q.Get("system"))
 	if structPick.HasSCIOverride {
-		costIndex, indexKnown = structPick.SCIOverride/100, true
+		costIndex = new(structPick.SCIOverride / 100)
 	}
 
 	meRig, teRig := q.Get("rig"), q.Get("rig")
@@ -539,7 +539,7 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	payload, meta := app.buildPlanPayloadView(ctx, planPayloadArgs{
 		Query: q, Trees: trees, Pricing: market,
 		Scoped: scoped, Chars: inputChars, Crew: crew, ProductID: productID,
-		SystemID: systemID, SystemName: systemName, Index: costIndex, IndexKnown: indexKnown,
+		SystemID: systemID, SystemName: systemName, Index: costIndex,
 		NameOf: nameOf, Groups: groups,
 	})
 	view.Payload = payload

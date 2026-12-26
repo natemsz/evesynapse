@@ -118,10 +118,10 @@ type Input struct {
 	// sale, or a nil map, costs its unit price.
 	Orders map[int64]pricing.SellBook
 	// CostIndex is the build system's manufacturing index
-	// (0 = unknown: job fees stay unknown, never zero-filled).
+	// (nil = unknown: job fees stay unknown, never zero-filled).
 	// Adjusted prices the job-fee base per type; a type without
 	// one adds nothing to it.
-	CostIndex float64
+	CostIndex *float64
 	Adjusted  map[int64]float64
 	// Facility factors are the build structure's bonuses
 	// (engineering-complex role bonus × rig bonus, the caller
@@ -156,12 +156,12 @@ type Input struct {
 
 // ReactionFacility is the refinery a plan's reaction nodes run in:
 // its material and time factors (the time factor carries the
-// Reactions skill), the system's reaction cost index (0 = unknown:
+// Reactions skill), the system's reaction cost index (nil = unknown:
 // fees stay unknown) and the facility tax, a fraction.
 type ReactionFacility struct {
 	MatFactor  float64
 	TimeFactor float64
-	CostIndex  float64
+	CostIndex  *float64
 	Tax        float64
 }
 
@@ -414,7 +414,7 @@ type builder struct {
 	undo      []func()        // the claims made so far, for a part that ends up bought
 	prices    map[int64]float64
 	orders    map[int64]pricing.SellBook
-	costIndex float64
+	costIndex *float64
 	adjusted  map[int64]float64
 	// Facility multipliers, normalized so 1 = no facility.
 	matFactor  float64
@@ -670,12 +670,12 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 			node.ResearchSaving += float64(spare) * unit
 		}
 	}
-	node.JobKnown = costIndex > 0 && len(b.adjusted) > 0
+	node.JobKnown = costIndex != nil && len(b.adjusted) > 0
 	if node.JobKnown {
 		if bp.Reaction {
-			node.JobCost = JobFee(eiv, costIndex, 1, b.reaction.Tax, false)
+			node.JobCost = JobFee(eiv, *costIndex, 1, b.reaction.Tax, false)
 		} else {
-			node.JobCost = JobFee(eiv, costIndex, b.costFactor, b.facilityTax, b.alphaClone)
+			node.JobCost = JobFee(eiv, *costIndex, b.costFactor, b.facilityTax, b.alphaClone)
 		}
 	}
 	// Per-node buy-vs-build. BuildCost is the optimal cost to build this

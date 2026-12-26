@@ -321,7 +321,7 @@ function research(n) {
 
 // What building a part costs, in its two shares.
 function costOf(n) {
-  return { materials: iskC(n.materials), fees: n.feesKnown ? iskC(n.buildCost - n.materials) : "unknown" };
+  return { materials: iskC(n.materials) + (n.complete ? "" : " (some prices missing)"), fees: n.feesKnown ? iskC(n.buildCost - n.materials) : "unknown" };
 }
 
 // What buying a part takes: how many at what each costs on average, and
@@ -407,9 +407,10 @@ function nodeCard(n, elapsed, maxCost, parentPath) {
     meta = "<small>" + coveredBy(n) + "</small>";
   } else if (n.build && n.short > 0) {
     meta = "<small>" + runsOf(n) + " · " + dur(n.timeSec) +
-      (n.deltaOn ? " · " + (n.delta >= 0 ? "building saves " : "buying saves ") + iskC(Math.abs(n.delta)) : "") + "</small>";
-  } else if (n.short > 0 && n.known) {
-    meta = "<small>" + buyOf(n) + "</small>";
+      (n.deltaOn ? " · " + (n.delta >= 0 ? "building saves " : "buying saves ") + iskC(Math.abs(n.delta)) : "") +
+      (n.complete ? "" : " · some prices missing") + "</small>";
+  } else if (n.short > 0) {
+    meta = "<small>" + buyOf(n) + (n.known ? "" : " · no price data") + "</small>";
   }
   // In the columns a pick opens the part's branch, so the picked card
   // carries the button that opens and closes its inspector.
@@ -449,7 +450,7 @@ function nodeCard(n, elapsed, maxCost, parentPath) {
         '" aria-label="Toggle ' + esc(n.name) + ' between build and buy">' + esc(label) + "</button>"
       : '<span class="cmap-chip">' + esc(label) + "</span>") +
     (risk ? '<span class="cmap-flag">BOTTLENECK</span>' : "") + (listMode() ? fold : "") + "</span></div>" +
-    '<div class="cmap-node-meta"><span class="cmap-cost">' + iskC(cost) + "</span> " + (listMode() ? "" : fold) + meta + "</div>" +
+    '<div class="cmap-node-meta"><span class="cmap-cost">' + (d === "buy" && !n.known ? "—" : iskC(cost)) + "</span> " + (listMode() ? "" : fold) + meta + "</div>" +
     origin + bar + "</div></div>";
 }
 
@@ -996,18 +997,6 @@ function syncPresetButtons() {
   });
 }
 
-// The ME and settings dialogs are shared modals (app.js
-// EveSynapseModal): it owns the backdrop click, Escape and giving
-// the focus back to the toggle.
-function wireModal(tog, modal, closeBtn) {
-  if (!tog || !modal) return;
-  tog.addEventListener("click", function () {
-    window.EveSynapseModal.open(modal, { focus: false });
-    if (closeBtn) closeBtn.focus({ preventScroll: true });
-  });
-  if (closeBtn) closeBtn.addEventListener("click", function () { window.EveSynapseModal.close(modal); });
-}
-
 // The figure a box starts from: the one set for them all, or its own.
 function ownFigure(el) {
   var all = $(el.getAttribute("data-all"));
@@ -1021,7 +1010,6 @@ function keepChanged(ev) {
   });
 }
 function wireME() {
-  wireModal($("me-toggle"), $("me-modal"), $("me-close"));
   var setAll = [$("me-all"), $("te-all")].filter(Boolean);
   function fill(all) {
     if (Number(all.value) > Number(all.max)) all.value = all.max;
@@ -1038,7 +1026,6 @@ function wireME() {
 
 function wirePlanSettings() {
   var modal = $("plan-settings-modal");
-  wireModal($("plan-settings-toggle"), modal, $("plan-settings-close"));
   // The Timeline tab's button is the "Long jobs" setting.
   var split = $("plan-split");
   if (split) split.addEventListener("click", function () {

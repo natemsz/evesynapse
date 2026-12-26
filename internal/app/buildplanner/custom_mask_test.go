@@ -16,7 +16,7 @@ import (
 func TestPlanCustomMaskOnServer(t *testing.T) {
 	in := buildplan.Input{
 		Runs: 1, Prices: planFixturePrices(),
-		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
+		Adjusted: planFixtureAdjusted(), CostIndex: new(0.05),
 	}
 	payload := func(q url.Values) *planPayload {
 		trees, err := expandPlan(planFixtureRecipes(), 1001, in, planCrew{}, q)

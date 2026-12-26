@@ -41,7 +41,9 @@ func (app *planner) planReactions(ctx context.Context, q url.Values, characterID
 		level = "Reactions " + strconv.Itoa(reactionsLevel)
 	}
 	sci := "SCI not on file"
+	var index *float64
 	if o.SCIKnown {
+		index = &fac.SCI
 		sci = "SCI " + strconv.FormatFloat(fac.SCI*100, 'f', 2, 64) + "% (" + o.SCINote + ")"
 	}
 	rigs := ""
@@ -55,7 +57,7 @@ func (app *planner) planReactions(ctx context.Context, q url.Values, characterID
 	return view, buildplan.ReactionFacility{
 		MatFactor:  fac.MaterialFactor(),
 		TimeFactor: fac.TimeFactor(reactionsLevel),
-		CostIndex:  fac.SCI,
+		CostIndex:  index,
 		Tax:        fac.Tax,
 	}
 }
@@ -190,6 +192,9 @@ func buildPlanChainMap(meta *planPayload) *chainmap.Map {
 				}
 				c.Cost = iskCompactCents(e.cost)
 				c.Meta = runsLine(n.Runs, n.Jobs) + " · " + planShortDur(n.TimeSec)
+				if !n.Complete {
+					c.Meta += " · some prices missing"
+				}
 			default:
 				c.Chip, c.Tone, c.BarTone = "BUY", "buy", "buy"
 				if n.Known {

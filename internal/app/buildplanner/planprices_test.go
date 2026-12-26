@@ -104,7 +104,7 @@ func TestPlanCarrierValueIsStoredEstSell(t *testing.T) {
 	trees := planTestTrees(t, planCarrierRecipes(), 5001, buildplan.Input{
 		Runs: 1, Prices: prices,
 		Adjusted:  map[int64]float64{34: 5.5, 5002: 950, 5001: planFossilAdjusted},
-		CostIndex: 0.001,
+		CostIndex: new(0.001),
 	})
 	p := buildPlanPayload(trees, 5001, prices, planCrew{Pilots: []planPilot{{Mfg: 1, Rx: 1}}}, planFixtureName, nil)
 
@@ -143,7 +143,7 @@ func TestPlanLeafPricesAtForgeTypical(t *testing.T) {
 	trees := planTestTrees(t, planCarrierRecipes(), 5001, buildplan.Input{
 		Runs: 1, Prices: prices,
 		Adjusted:  map[int64]float64{34: 5.5, 5002: 950, 5001: planFossilAdjusted},
-		CostIndex: 0.001,
+		CostIndex: new(0.001),
 	})
 	p := buildPlanPayload(trees, 5001, prices, planCrew{Pilots: []planPilot{{Mfg: 1, Rx: 1}}}, planFixtureName, nil)
 	if len(p.Full.Shopping) != 1 {
@@ -168,7 +168,7 @@ func TestPlanUnpricedLeafStaysUnpriced(t *testing.T) {
 	trees := planTestTrees(t, planCarrierRecipes(), 5001, buildplan.Input{
 		Runs: 1, Prices: prices,
 		Adjusted:  map[int64]float64{34: 5.5, 5002: 950, 5001: planFossilAdjusted},
-		CostIndex: 0.001,
+		CostIndex: new(0.001),
 	})
 	if trees.Full.CostComplete {
 		t.Error("root cost complete with an unpriced mineral, want incomplete")

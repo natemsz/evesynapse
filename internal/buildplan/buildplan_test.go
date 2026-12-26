@@ -198,9 +198,9 @@ func TestPlanReactionNodes(t *testing.T) {
 		Runs:              100,
 		MEOverride:        map[int64]int{2003: 10},
 		FacilityMatFactor: 0.9702,
-		CostIndex:         0.02,
+		CostIndex:         new(0.02),
 		Adjusted:          map[int64]float64{35: 1000, 36: 10000, 1003: 50000},
-		Reaction:          ReactionFacility{MatFactor: 0.9736, TimeFactor: 0.4416, CostIndex: 0.05, Tax: 0.01},
+		Reaction:          ReactionFacility{MatFactor: 0.9736, TimeFactor: 0.4416, CostIndex: new(0.05), Tax: 0.01},
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
@@ -512,7 +512,7 @@ func TestPlanJobFees(t *testing.T) {
 	// the fee is 320 x (0.05 + 0.0025 + 0.04) = 29.6.
 	prices := map[int64]float64{34: 10}
 	adjusted := map[int64]float64{34: 12, 1002: 100}
-	in := Input{Runs: 1, Prices: prices, Adjusted: adjusted, CostIndex: 0.05, FacilityTax: NPCFacilityTax}
+	in := Input{Runs: 1, Prices: prices, Adjusted: adjusted, CostIndex: new(0.05), FacilityTax: NPCFacilityTax}
 	root, err := Build(fixtureRecipes(), 1001, in)
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
@@ -562,7 +562,7 @@ func TestPlanJobFeesUnknown(t *testing.T) {
 	root, err := Build(fixtureRecipes(), 1001, Input{
 		Runs:      1,
 		Prices:    map[int64]float64{34: 10},
-		CostIndex: 0.05,
+		CostIndex: new(0.05),
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
@@ -576,13 +576,26 @@ func TestPlanJobFeesUnknown(t *testing.T) {
 		Runs:      1,
 		Prices:    map[int64]float64{34: 10},
 		Adjusted:  map[int64]float64{34: 12},
-		CostIndex: 0.05,
+		CostIndex: new(0.05),
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)
 	}
 	if !root.JobKnown || !near(root.JobCost, 10*12*0.09) {
 		t.Errorf("root fee without one adjusted price: got %v (known %v), want 10.8/true", root.JobCost, root.JobKnown)
+	}
+	// An index of zero is a known one: the surcharge is still charged.
+	root, err = Build(fixtureRecipes(), 1001, Input{
+		Runs:      1,
+		Prices:    map[int64]float64{34: 10},
+		Adjusted:  map[int64]float64{34: 12},
+		CostIndex: new(0.0),
+	})
+	if err != nil {
+		t.Fatalf("buildPlan: %v", err)
+	}
+	if !root.JobKnown || !near(root.JobCost, 10*12*SCCSurcharge) {
+		t.Errorf("root fee at a zero index: got %v (known %v), want the surcharge alone", root.JobCost, root.JobKnown)
 	}
 	// No index at all: unknown too, even with adjusted prices.
 	root, err = Build(fixtureRecipes(), 1001, Input{
@@ -681,7 +694,7 @@ func TestPlanBuyVsBuildIncludesJobFeesAndOptimalChildren(t *testing.T) {
 	}
 	adjusted := map[int64]float64{34: 10, 1002: 55}
 	root, err := Build(fixtureRecipes(), 1001, Input{
-		Runs: 1, Prices: prices, Adjusted: adjusted, CostIndex: 0.17,
+		Runs: 1, Prices: prices, Adjusted: adjusted, CostIndex: new(0.17),
 	})
 	if err != nil {
 		t.Fatalf("buildPlan: %v", err)

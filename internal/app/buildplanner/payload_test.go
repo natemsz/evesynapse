@@ -147,7 +147,7 @@ func TestPlanSplitsLongJobs(t *testing.T) {
 func TestPlanPayloadPresets(t *testing.T) {
 	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
 		Runs: 1, Prices: planFixturePrices(),
-		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
+		Adjusted: planFixtureAdjusted(), CostIndex: new(0.05),
 	})
 	p := buildPlanPayload(trees, 1001, planFixturePrices(), planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, planFixtureName, nil)
 	if len(p.Root.Kids) != 2 {
@@ -193,7 +193,7 @@ func TestPlanPayloadPresets(t *testing.T) {
 func TestPlanPayloadSchedule(t *testing.T) {
 	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
 		Runs: 1, Prices: planFixturePrices(),
-		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
+		Adjusted: planFixtureAdjusted(), CostIndex: new(0.05),
 	})
 	p := buildPlanPayload(trees, 1001, planFixturePrices(), planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, planFixtureName, nil)
 	if p.Optimized.Elapsed != 900 {
@@ -228,7 +228,7 @@ func TestPlanBuildsTheProductAtALoss(t *testing.T) {
 	prices[1001] = 50
 	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
 		Runs: 1, Prices: prices, Adjusted: planFixtureAdjusted(),
-		CostIndex: 0.05,
+		CostIndex: new(0.05),
 	})
 	p := buildPlanPayload(trees, 1001, prices, planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, planFixtureName, nil)
 
@@ -344,7 +344,7 @@ func TestPlanSkillsAreOneCharacters(t *testing.T) {
 func TestPlanPayloadOrigins(t *testing.T) {
 	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
 		Runs: 1, Prices: planFixturePrices(),
-		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
+		Adjusted: planFixtureAdjusted(), CostIndex: new(0.05),
 	})
 	nameOf := func(id int64) string {
 		if id == 34 {
@@ -392,7 +392,7 @@ func TestPlanFiguresAreOneScenarios(t *testing.T) {
 		10: {ProductTypeID: 10, ProductQuantity: 1, TimeSeconds: 100, Materials: []buildplan.Material{{TypeID: 11, Quantity: 1}}},
 		11: {ProductTypeID: 11, ProductQuantity: 1, TimeSeconds: 100, Materials: []buildplan.Material{{TypeID: 34, Quantity: 11}}},
 	}
-	in := buildplan.Input{Runs: 1, Prices: map[int64]float64{1: 500, 10: 80, 11: 30, 34: 10}, Adjusted: map[int64]float64{34: 10}, CostIndex: 0.05}
+	in := buildplan.Input{Runs: 1, Prices: map[int64]float64{1: 500, 10: 80, 11: 30, 34: 10}, Adjusted: map[int64]float64{34: 10}, CostIndex: new(0.05)}
 	payload := func() *planPayload {
 		return buildPlanPayload(planTestTrees(t, recipes, 1, in), 1, in.Prices, planCrew{Pilots: []planPilot{{Mfg: 1, Rx: 1}}}, planFixtureName, nil)
 	}
@@ -413,7 +413,7 @@ func TestPlanBuysFromTheSellOrders(t *testing.T) {
 	prices := planFixturePrices()
 	prices[1002] = 40
 	trees := planTestTrees(t, planFixtureRecipes(), 1001, buildplan.Input{
-		Runs: 10, Prices: prices, Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
+		Runs: 10, Prices: prices, Adjusted: planFixtureAdjusted(), CostIndex: new(0.05),
 		Orders: map[int64]pricing.SellBook{
 			34:   {Orders: []pricing.Order{{Price: 10, VolumeRemain: 40}, {Price: 12, VolumeRemain: 60}, {Price: 15, VolumeRemain: 40}}},
 			1002: {Orders: []pricing.Order{{Price: 40, VolumeRemain: 1}, {Price: 500, VolumeRemain: 20}}},

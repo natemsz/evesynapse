@@ -800,8 +800,8 @@ func (app *planner) planSellOrders(ctx context.Context, regionID int64, ids []in
 // unknown ?system= falls back to Jita. A system missing from
 // static data keeps its numeric name ("System 30000142") while
 // the index lookup still runs, so fees work wherever index rows
-// exist. A missing index leaves fees unknown.
-func (app *planner) planBuildSystem(ctx context.Context, raw string) (systemID int64, systemName string, index float64, indexKnown bool) {
+// exist. A missing index is nil and leaves fees unknown.
+func (app *planner) planBuildSystem(ctx context.Context, raw string) (systemID int64, systemName string, index *float64) {
 	systemID = plannerDefaultSystemID
 	if trimmed := strings.TrimSpace(raw); trimmed != "" {
 		if n, err := strconv.ParseInt(trimmed, 10, 64); err == nil && n > 0 {
@@ -824,9 +824,9 @@ func (app *planner) planBuildSystem(ctx context.Context, raw string) (systemID i
 		SolarSystemID: systemID, Activity: plannerCostActivity,
 	})
 	if err != nil {
-		return systemID, systemName, 0, false
+		return systemID, systemName, nil
 	}
-	return systemID, systemName, row.CostIndex, true
+	return systemID, systemName, &row.CostIndex
 }
 
 // The SDE dogma attributes carrying facility bonuses. The
@@ -1028,8 +1028,7 @@ type planPayloadArgs struct {
 	ProductID  int64
 	SystemID   int64
 	SystemName string
-	Index      float64
-	IndexKnown bool
+	Index      *float64
 	NameOf     func(int64) string
 	Groups     map[int64]string // type ID to group name
 }
@@ -1040,13 +1039,12 @@ type planPayloadArgs struct {
 func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs) (template.JS, *planPayload) {
 	q, scoped, chars := a.Query, a.Scoped, a.Chars
 	productID, systemID, systemName := a.ProductID, a.SystemID, a.SystemName
-	index, indexKnown, nameOf := a.Index, a.IndexKnown, a.NameOf
+	nameOf := a.NameOf
 	p := buildPlanPayload(a.Trees, productID, a.Pricing.Prices, a.Crew, nameOf, planOriginClassifier(a.Groups))
 	p.Market, p.MarketName, p.PricesNote = a.Pricing.Market, a.Pricing.MarketName, a.Pricing.Note
 	p.SystemID, p.SystemName = systemID, systemName
-	p.IndexKnown = indexKnown
-	if indexKnown {
-		p.IndexPct = index * 100
+	if a.Index != nil {
+		p.IndexKnown, p.IndexPct = true, *a.Index*100
 	}
 	p.RxEnabled = app.deps.ModuleEnabled("reactions")
 	p.RxFacility = strings.TrimSpace(q.Get("rfac"))

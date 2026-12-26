@@ -221,6 +221,11 @@ it through `EveSynapseModal`:
 - Backdrop click, any `[data-close-modal]` inside, or Escape
   closes the topmost. Dialogs inside swapped-out content close
   with the swap.
+- A window that holds a form must open without JavaScript too. Write the
+  opener as a link, `<a href="#<id>" data-open-modal="<id>">`, and the
+  close button as `<a class="modal-close" href="#<the form>"
+  data-close-modal>`. The Build Planner's two windows are the worked
+  example.
 
 **A question.** A form with `data-confirm="Delete this basket? Its value
 history goes with it."` asks before it submits: the first question is the

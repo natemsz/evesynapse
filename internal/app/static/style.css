@@ -4303,7 +4303,7 @@ summary.as-select::-webkit-details-marker { display: none; }
    module.SkillLevels): light for trained, gold at V, pulsing blue for
    the level in training, darker blue for queued, light blue for the
    levels a plan adds, dark for the rest. */
-.lvl { display: inline-flex; gap: 0.18rem; vertical-align: middle; white-space: nowrap; }
+.lvl { display: inline-flex; gap: 0.18rem; white-space: nowrap; }
 .lvl i { --box: var(--track); flex: none; width: 0.7rem; height: 0.7rem; border: 1px solid var(--box); border-radius: 2px; background: var(--box); }
 .lvl i.on { --box: var(--text); }
 .lvl i.on.max { --box: var(--level-v); }

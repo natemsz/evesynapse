@@ -38,6 +38,7 @@ var Module = module.Module{
 		r.Post("/skills/plans/item-add", h((*plans).handleSkillPlanItemAdd))
 		r.Post("/skills/plans/items-add-bulk", h((*plans).handleSkillPlanItemsAddBulk))
 		r.Post("/skills/plans/item-remove", h((*plans).handleSkillPlanItemRemove))
+		r.Post("/skills/plans/item-level", h((*plans).handleSkillPlanItemLevel))
 		r.Post("/skills/plans/item-move", h((*plans).handleSkillPlanItemMove))
 		r.Post("/skills/plans/delete", h((*plans).handleSkillPlanDelete))
 		r.Post("/skills/plans/from-fit", h((*plans).handleSkillPlanFromFit))

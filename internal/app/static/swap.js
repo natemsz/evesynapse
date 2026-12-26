@@ -361,6 +361,18 @@
     return marks;
   }
 
+  // A page listed in two sections (Doctrines, under Corporation and
+  // Fleets) is drawn in the one its reader came from, so a fetched copy
+  // serves a link only from the section it was drawn in. app.js keeps
+  // that section in a cookie.
+  function drawnForHere(entry) {
+    var marks = entry.nav;
+    if (!marks || marks.lit < 0) return true;
+    var lit = marks.hrefs[marks.lit].split("?")[0];
+    var listed = document.querySelectorAll('.sidenav a[href="' + lit + '"], .sidenav a[href^="' + lit + '?"]');
+    return listed.length < 2 || document.cookie.split("; ").indexOf("evesynapse-section=" + marks.section) >= 0;
+  }
+
   // A document's stylesheet links as { href, path, media }, in
   // document order, the page assets a <main>-only swap would
   // otherwise throw away with the fetched <head>.
@@ -1028,7 +1040,7 @@
       }
     } catch (e) { /* an unparseable target navigates normally */ }
     var hit = cacheGet(url);
-    if (hit) {
+    if (hit && (opts.push === false || drawnForHere(hit))) {
       if (hit.prefetched) {
         // Opening a prefetched page is the view: tell the server
         // once, with a plain request whose answer is not needed.
@@ -1075,7 +1087,7 @@
     inflight[url] = true;
     fetchPage(url, null, true).then(function (page) {
       delete inflight[url];
-      if (page && !page.reason) {
+      if (page && !page.reason && !cacheGet(url)) {
         page.prefetched = true;
         cachePut(url, page);
       }

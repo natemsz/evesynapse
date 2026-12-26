@@ -2632,6 +2632,21 @@ func (q *Queries) SetCharacterTags(ctx context.Context, arg SetCharacterTagsPara
 	return err
 }
 
+const setSkillPlanItemLevel = `-- name: SetSkillPlanItemLevel :exec
+UPDATE skill_plan_items SET target_level = $1 WHERE plan_id = $2 AND skill_type_id = $3
+`
+
+type SetSkillPlanItemLevelParams struct {
+	TargetLevel int64 `json:"target_level"`
+	PlanID      int64 `json:"plan_id"`
+	SkillTypeID int64 `json:"skill_type_id"`
+}
+
+func (q *Queries) SetSkillPlanItemLevel(ctx context.Context, arg SetSkillPlanItemLevelParams) error {
+	_, err := q.db.Exec(ctx, setSkillPlanItemLevel, arg.TargetLevel, arg.PlanID, arg.SkillTypeID)
+	return err
+}
+
 const setUserBriefingAnchor = `-- name: SetUserBriefingAnchor :exec
 UPDATE users
 SET last_briefing_at = $1

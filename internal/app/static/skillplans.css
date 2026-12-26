@@ -85,8 +85,7 @@
 .plan-add { margin: 0.6rem 0; }
 .plan-table .plan-move, .plan-table .plan-remove { width: 1%; white-space: nowrap; }
 .plan-table .plan-move form, .plan-table .plan-remove form { display: inline-flex; gap: 0.25rem; margin: 0; }
-.plan-table .plan-level { white-space: nowrap; }
-.plan-table .plan-level small { margin-left: 0.35rem; color: var(--muted); }
+.plan-table .plan-level-form { display: inline-flex; align-items: center; gap: 0.25rem; margin: 0; }
 .plan-for { color: var(--note); margin-left: 0.25rem; }
 .plan-prereq td { color: var(--muted-2); }
 .plan-prereq td:nth-child(2) { padding-left: 1.4rem; }

@@ -4558,8 +4558,10 @@
 
   // A cell holding nothing but controls (a remove button, move
   // arrows, a one-button form) is a card action, not a figure:
-  // it takes no label and sits on the card's action row.
+  // it takes no label and sits on the card's action row. A picker
+  // that saves as it changes is the row's value, so it is a figure.
   function isControlCell(cell) {
+    if (cell.querySelector("[data-autosubmit]")) return false;
     var kids = cell.childNodes, any = false;
     for (var k = 0; k < kids.length; k++) {
       var n = kids[k];
@@ -4601,7 +4603,7 @@
           else if (cell.getAttribute("data-col") === "controls") cell.removeAttribute("data-col");
           // A cell with nothing in it (a row without the column's
           // control) is no figure: it stays off the card entirely.
-          cell.toggleAttribute("data-blank", !ctl && !cell.textContent.trim() && !cell.querySelector("img, svg, input, select, button"));
+          cell.toggleAttribute("data-blank", !ctl && !cell.textContent.trim() && !cell.querySelector("img, svg, [role='img'], input, select, button"));
           var named = ctl || col === "title" || col === "figure";
           var label = cell.colSpan === 1 && !named ? labels[idx] : "";
           if (label && cell.getAttribute("data-label") !== label) cell.setAttribute("data-label", label);
@@ -4848,17 +4850,17 @@
     if (href.charAt(0) === "/" && href.charAt(1) !== "/") window.location.href = href;
   });
 
-  // --- Skill planner: move and remove in place -------------------
-  // A move or remove button in the plan table posts its form with
+  // --- Skill planner: edits in place ------------------------------
+  // A level, move or remove form in the plan table posts with
   // fetch and swaps the returned table (#plan-body) into the page, so
   // the search box, results and scroll position stay where they are.
   // The server answers with the reason in data-message when it refuses
-  // a move (a prerequisite is in the way); that is read out through the
+  // an edit (a prerequisite is in the way); that is read out through the
   // status region above the table. Without JavaScript the same forms
   // post normally and come back to the page with the reason flashed.
   document.addEventListener("submit", function (ev) {
     var form = ev.target;
-    if (!window.fetch || !form || !form.matches || !form.matches(".plan-move-form, .plan-remove-form")) return;
+    if (!window.fetch || !form || !form.matches || !form.matches(".plan-level-form, .plan-move-form, .plan-remove-form")) return;
     var editor = form.closest("[data-plan-editor]");
     var body = form.closest("[data-plan-body]");
     if (!editor || !body) return;
@@ -4869,7 +4871,6 @@
     if (dir) data.set("dir", dir);
     var row = form.closest("tr");
     var skill = row ? row.getAttribute("data-skill") : "";
-    var removing = form.classList.contains("plan-remove-form");
 
     window.fetch(form.action, {
       method: "POST",
@@ -4906,16 +4907,16 @@
       // ticks placed, its table measured for cards); initializers are
       // root-scoped and idempotent.
       document.dispatchEvent(new CustomEvent("evesynapse:content-ready", { detail: { root: fresh } }));
-      // Keep the keyboard where it was: the same button on the same
+      // Keep the keyboard where it was: the same control on the same
       // skill, else the other move button; after a remove, the table.
       var target = null;
-      if (!removing && skill) {
-        var next = fresh.querySelector("tr[data-skill='" + skill + "']");
-        if (next) {
-          target = next.querySelector("button[name='dir'][value='" + dir + "']:not([aria-disabled='true'])") ||
-            next.querySelector("button[name='dir']:not([aria-disabled='true'])") ||
-            next.querySelector("button[name='dir']");
-        }
+      var next = skill && fresh.querySelector("tr[data-skill='" + skill + "']");
+      if (next && dir) {
+        target = next.querySelector("button[name='dir'][value='" + dir + "']:not([aria-disabled='true'])") ||
+          next.querySelector("button[name='dir']:not([aria-disabled='true'])") ||
+          next.querySelector("button[name='dir']");
+      } else if (next && form.matches(".plan-level-form")) {
+        target = next.querySelector("select[name='level']");
       }
       (target || fresh).focus();
     }).catch(function () {

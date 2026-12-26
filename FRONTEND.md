@@ -1387,7 +1387,9 @@ on the markup:
   such as a unit the header gave. `.wide-only` shows it only while the
   table is a table, such as a second line a phone can do without.
 - Action-only cells (a Pin, move arrows) gather on the
-  bottom row, the last at the right edge. app.js marks them itself. A table's shrink-to-fit
+  bottom row, the last at the right edge. app.js marks them itself. A
+  picker that saves as it changes (`data-autosubmit`) is a value and
+  keeps its column's label (Skill Plans' Planned). A table's shrink-to-fit
   cell (`width: 1%`) is reset on cards, so it never collapses.
 - The Sort picker sits inside the table's wrapper, so a table laid
   out in a grid keeps its place.

@@ -59,9 +59,13 @@ func (app *Application) PickOwner(ctx context.Context, r *http.Request, offered 
 	if len(offered) == 0 {
 		return standing.Owner{}, nil, false
 	}
+	query := r.URL.Query()
+	named, _ := standing.ParseAnyOwner(query.Get("owner"))
+	corp, _ := strconv.ParseInt(query.Get("corporation"), 10, 64) // an older link
 	active := offered[0]
 	for _, owner := range []standing.Owner{
-		app.corporationOf(ctx, sessionCharID(app.sessions, ctx)), app.corporationOf(ctx, navCharacterFrom(ctx)), ownerInAddress(r),
+		app.corporationOf(ctx, sessionCharID(app.sessions, ctx)), app.corporationOf(ctx, navCharacterFrom(ctx)),
+		{Kind: standing.OwnerCorporation, ID: corp}, named,
 	} {
 		if standing.Includes(offered, owner) {
 			active = owner
@@ -88,16 +92,6 @@ func (app *Application) corporationOf(ctx context.Context, characterID int64) st
 		return standing.Owner{}
 	}
 	return standing.Owner{Kind: standing.OwnerCorporation, ID: row.CorporationID}
-}
-
-// ownerInAddress reads ?owner=, or the ?corporation= of an older link.
-func ownerInAddress(r *http.Request) standing.Owner {
-	query := r.URL.Query()
-	if owner, ok := standing.ParseAnyOwner(query.Get("owner")); ok {
-		return owner
-	}
-	corp, _ := strconv.ParseInt(query.Get("corporation"), 10, 64)
-	return standing.Owner{Kind: standing.OwnerCorporation, ID: corp}
 }
 
 // freeSRPPolicyName is a name no policy of the owner has.

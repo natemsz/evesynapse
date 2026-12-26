@@ -512,6 +512,8 @@ SELECT sqlc.arg(plan_id)::bigint, unnest(sqlc.arg(skill_type_ids)::bigint[]),
 ON CONFLICT(plan_id, skill_type_id) DO UPDATE SET target_level = excluded.target_level;
 -- name: NextSkillPlanPosition :one
 SELECT CAST(COALESCE(MAX(position), 0) + 1 AS BIGINT) FROM skill_plan_items WHERE plan_id = $1;
+-- name: SetSkillPlanItemLevel :exec
+UPDATE skill_plan_items SET target_level = $1 WHERE plan_id = $2 AND skill_type_id = $3;
 -- name: UpdateSkillPlanItemPosition :exec
 UPDATE skill_plan_items SET position = $1 WHERE plan_id = $2 AND skill_type_id = $3;
 -- name: DeleteSkillPlanItem :exec

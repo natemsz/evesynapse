@@ -447,8 +447,11 @@ func (app *mod) handleDoctrine(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data.Doctrine = view
-	if view.Member {
+	switch {
+	case view.Member:
 		data.NavOwner = owner
+	case owner.Kind != standing.OwnerCorporation:
+		data.Section = "fleets" // sectionFor's rule, for an owner the menu does not name
 	}
 	fits, err := app.queries.ListDoctrineFits(ctx, []int64{d.ID})
 	if err != nil {

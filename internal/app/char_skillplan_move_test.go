@@ -87,6 +87,16 @@ func TestPlanMovesFollowPrerequisites(t *testing.T) {
 	}
 	want("after refusals", orderOnPage(), []string{"1001", "1002", "1003"})
 
+	// Alpha is trained to II, so III is the lowest it can be planned to.
+	lower := f.do(http.MethodPost, "/skills/plans/item-level", url.Values{"character": {char}, "plan": {plan}, "skill": {"1001"}, "level": {"1"}}, inPlace)
+	if lower.Code != http.StatusConflict {
+		t.Errorf("planning Alpha to a trained level = %d, want 409", lower.Code)
+	}
+	if ok := f.do(http.MethodPost, "/skills/plans/item-level", url.Values{"character": {char}, "plan": {plan}, "skill": {"1003"}, "level": {"1"}}, inPlace); ok.Code != http.StatusOK {
+		t.Errorf("planning Gamma to I instead of II = %d, want 200", ok.Code)
+	}
+	mustContain(t, "refused level", lower.Body.String(), "Alpha Skill can&#39;t be planned to that level.")
+
 	// Beta later: past Gamma, which it has nothing to do with.
 	code, body := move("1002", "down", inPlace)
 	if code != http.StatusOK {
@@ -108,6 +118,9 @@ func TestPlanMovesFollowPrerequisites(t *testing.T) {
 	items, _ := f.q.ListSkillPlanItems(context.Background(), plans[0].ID)
 	seen := map[int64]bool{}
 	for _, it := range items {
+		if it.SkillTypeID == 1003 && it.TargetLevel != 1 {
+			t.Errorf("Gamma is planned to %d, want the I it was lowered to", it.TargetLevel)
+		}
 		if seen[it.Position] {
 			t.Errorf("two plan skills share position %d: %+v", it.Position, items)
 		}
@@ -206,10 +219,10 @@ func TestPlanEditsAreOwnersOnly(t *testing.T) {
 	if err := f.q.UpsertSkillPlanItem(ctx, db.UpsertSkillPlanItemParams{PlanID: theirs.ID, SkillTypeID: 1003, TargetLevel: 1, Position: 1}); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/skills/plans/item-move", "/skills/plans/item-remove"} {
+	for _, path := range []string{"/skills/plans/item-level", "/skills/plans/item-move", "/skills/plans/item-remove"} {
 		for _, char := range []string{"90000001", fmt.Sprint(fixtureCharB)} {
 			rec := f.do(http.MethodPost, path,
-				url.Values{"character": {char}, "plan": {fmt.Sprint(theirs.ID)}, "skill": {"1003"}, "dir": {"down"}}, inPlace)
+				url.Values{"character": {char}, "plan": {fmt.Sprint(theirs.ID)}, "skill": {"1003"}, "dir": {"down"}, "level": {"2"}}, inPlace)
 			if rec.Code != http.StatusNotFound {
 				t.Errorf("POST %s on someone else's plan (character %s) = %d, want 404", path, char, rec.Code)
 			}

@@ -765,6 +765,24 @@ type planPricing struct {
 	InputBuy, OutputBuy bool
 }
 
+// localEstimate is the name of a price no order gives.
+const localEstimate = "local estimate"
+
+// outputAt names the price the product sells at: the side of the market asked
+// for, or the estimate planUnitPrices takes where that side has no order or
+// nobody trades.
+func (m planPricing) outputAt(productID int64) string {
+	ip := m.Rows[productID]
+	side, price := "sell", ip.AskBest
+	if m.OutputBuy {
+		side, price = "buy", ip.Bid
+	}
+	if ip.NoMarket || price <= 0 {
+		return localEstimate
+	}
+	return side
+}
+
 // planMarket prices the blueprint closure at the picked market (supports
 // ?input_mode=buy and ?output_mode=buy). The Forge's prices stand in for
 // what the market has none of.
@@ -811,16 +829,13 @@ func (app *planner) planMarket(ctx context.Context, q url.Values, ids []int64, p
 	for id := range local {
 		m.Rows[id] = rows[id].ValuedAt(forge[id])
 	}
-	inLabel, outLabel := "sell", "sell"
+	inLabel := "sell"
 	if m.InputBuy {
 		inLabel = "buy"
 	} else if m.Orders = app.planSellOrders(ctx, regionID, ids, rows, forge); m.Orders != nil {
 		inLabel = "sell walk"
 	}
-	if m.OutputBuy {
-		outLabel = "buy"
-	}
-	m.Note = "Inputs at " + m.MarketName + " " + inLabel + "; output at " + outLabel
+	m.Note = "Inputs at " + m.MarketName + " " + inLabel + "; output at " + m.outputAt(productID)
 	if !stamp.IsZero() {
 		m.Note += " as of " + humanize.Moment(stamp)
 	}
@@ -1099,13 +1114,9 @@ func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs)
 	p := buildPlanPayload(a.Trees, productID, a.Pricing.Prices, a.Crew, nameOf, planOriginClassifier(a.Groups))
 	p.Market, p.MarketName, p.PricesNote = a.Pricing.Market, a.Pricing.MarketName, a.Pricing.Note
 	p.InputBuy, p.OutputBuy = a.Pricing.InputBuy, a.Pricing.OutputBuy
-	switch {
-	case a.Pricing.Rows[productID].NoMarket:
-		p.ValueBasis = "local estimate"
-	case p.OutputBuy:
-		p.ValueBasis = "reference buy price"
-	default:
-		p.ValueBasis = "reference sell price"
+	p.ValueBasis = a.Pricing.outputAt(productID)
+	if p.ValueBasis != localEstimate {
+		p.ValueBasis = "reference " + p.ValueBasis + " price"
 	}
 	p.SystemID, p.SystemName = systemID, systemName
 	if a.Index != nil {

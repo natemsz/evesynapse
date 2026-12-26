@@ -226,23 +226,29 @@ func (app *tool) countOwned(ctx context.Context, needs []fitNeed) {
 		}
 	}
 	for i := range needs {
-		if needs[i].onMarket() {
-			needs[i].owned = loose[needs[i].TypeID]
+		if n := &needs[i]; n.onMarket() {
+			n.owned = loose[n.TypeID]
+			loose[n.TypeID] -= min(n.owned, n.Quantity)
 		}
 	}
 }
 
-// addLoose adds up the assets that are free to use: not fitted to a ship,
-// and not a ship that has something fitted.
+// hangarFlags are where an asset lies in a hangar or in a container there.
+// Anything else is on a character, in a ship, or out of reach in asset
+// safety.
+var hangarFlags = map[string]bool{"Hangar": true, "Unlocked": true, "Locked": true, "AutoFit": true, "Deliveries": true}
+
+// addLoose adds up the assets that are free to use: in a hangar, and not a
+// ship that has something fitted.
 func addLoose(loose map[int64]int64, assets []esi.Asset) {
 	inUse := map[int64]bool{}
 	for _, a := range assets {
 		if fitview.SlotFamily(a.LocationFlag) != "" {
-			inUse[a.ItemID], inUse[a.LocationID] = true, true
+			inUse[a.LocationID] = true
 		}
 	}
 	for _, a := range assets {
-		if a.Quantity > 0 && !a.IsBlueprintCopy && !inUse[a.ItemID] {
+		if a.Quantity > 0 && !a.IsBlueprintCopy && hangarFlags[a.LocationFlag] && !inUse[a.ItemID] {
 			loose[a.TypeID] += a.Quantity
 		}
 	}
@@ -268,7 +274,7 @@ func (app *tool) priceAtHubs(ctx context.Context, needs []fitNeed) []hubPrices {
 		hub := hubPrices{RegionOption: region, lines: priced.Lines}
 		for i, ln := range hub.lines {
 			hub.total += ln.LineValue
-			if needs[i].onMarket() && ln.Walk.FilledQty < needs[i].Quantity {
+			if needs[i].onMarket() && !hub.sells(needs, i) {
 				hub.short++
 			}
 		}
@@ -277,13 +283,17 @@ func (app *tool) priceAtHubs(ctx context.Context, needs []fitNeed) []hubPrices {
 	return hubs
 }
 
-// cheapestAt is the hub to buy line i at: the one that fills the most of
-// it, then the cheapest.
-func cheapestAt(hubs []hubPrices, i int) int {
-	best := 0
-	for n := range hubs {
-		a, b := hubs[n].lines[i], hubs[best].lines[i]
-		if a.Priced && (!b.Priced || cmp.Or(cmp.Compare(b.Walk.FilledQty, a.Walk.FilledQty), cmp.Compare(a.LineValue, b.LineValue)) < 0) {
+// sells is whether the hub's sell orders fill all of line i.
+func (h hubPrices) sells(needs []fitNeed, i int) bool {
+	return needs[i].onMarket() && h.lines[i].Walk.FilledQty >= needs[i].Quantity
+}
+
+// cheapestFor is the hub that sells all of line i for the least, -1 when
+// none sells all of it.
+func cheapestFor(hubs []hubPrices, needs []fitNeed, i int) int {
+	best := -1
+	for n, h := range hubs {
+		if h.sells(needs, i) && (best < 0 || h.lines[i].LineValue < hubs[best].lines[i].LineValue) {
 			best = n
 		}
 	}
@@ -312,17 +322,24 @@ func (v *shoppingView) fill(needs []fitNeed, hubs []hubPrices) {
 			sub = strconv.Itoa(h.short) + " not on sale in full"
 		}
 		switch {
-		case h.short == 0 && h.total == floor:
+		case h.short > 0 || floor == 0: // its total leaves something out
+		case h.total == floor:
 			sub = "Cheapest, " + sub
-		case floor > 0:
+		default:
 			sub = fmt.Sprintf("%+.1f%%, %s", 100*(h.total/floor-1), sub)
 		}
 		v.Hubs = append(v.Hubs, v.hub(h.Name, strconv.FormatInt(h.ID, 10), h.total, sub, n == picked))
 	}
 	cheapest := make([][]int, len(hubs)) // the lines each hub is cheapest for
+	var elsewhere []int                  // the ones no hub sells in full
 	split, stops := 0.0, 0
 	for i := range needs {
-		n := cheapestAt(hubs, i)
+		n := cheapestFor(hubs, needs, i)
+		if n < 0 {
+			elsewhere = append(elsewhere, i)
+			split += hubs[0].lines[i].LineValue
+			continue
+		}
 		if cheapest[n] == nil {
 			stops++
 		}
@@ -332,6 +349,9 @@ func (v *shoppingView) fill(needs []fitNeed, hubs []hubPrices) {
 	sub := humanize.Plural(stops, "hub")
 	if floor > split {
 		sub += ", saves " + humanize.ISKCompact(floor-split) + " ISK"
+	}
+	if len(elsewhere) > 0 {
+		sub += fmt.Sprintf(", %d not on sale in full", len(elsewhere))
 	}
 	v.Hubs = append(v.Hubs, v.hub("Each at its cheapest", cheapestHubs, split, sub, picked < 0))
 
@@ -347,6 +367,12 @@ func (v *shoppingView) fill(needs []fitNeed, hubs []hubPrices) {
 		if cheapest[n] != nil {
 			v.Lists = append(v.Lists, v.list(h, needs, cheapest[n]))
 		}
+	}
+	if elsewhere != nil {
+		// Shown at the first hub's prices, and with nothing to copy.
+		list := v.list(hubs[0], needs, elsewhere)
+		list.Hub, list.Multibuy = "Not on sale in full at any hub", ""
+		v.Lists = append(v.Lists, list)
 	}
 }
 
@@ -387,7 +413,7 @@ func (v *shoppingView) list(h hubPrices, needs []fitNeed, at []int) shoppingList
 		switch {
 		case !need.onMarket():
 			line.Note = "Sold by contract only"
-		case priced.Walk.FilledQty < need.Quantity:
+		case !h.sells(needs, i):
 			line.Note = priced.DepthNote
 		}
 		if need.onMarket() {

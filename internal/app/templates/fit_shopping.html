@@ -30,7 +30,7 @@
       <input type="hidden" name="hub" value="{{.Hub}}">
       <label>Fits <input type="number" name="fits" value="{{.Fits}}" min="1" max="1000" inputmode="numeric" data-autosubmit></label>
       <label title="How often to fill every gun, launcher and repairer. What the fit carries in its cargo is on the list as well.">Loads of ammo <input type="number" name="loads" value="{{.Loads}}" min="1" max="1000" inputmode="numeric" data-autosubmit></label>
-      <label title="Items lying loose in your characters' hangars. Fitted modules and ships in use don't count."><input type="checkbox" name="owned" value="0"{{if .LeaveOwned}} checked{{end}} data-autosubmit> Leave out what I own</label>
+      <label title="What lies in your characters' hangars, in any station, and in containers there. What is fitted or inside a ship doesn't count."><input type="checkbox" name="owned" value="0"{{if .LeaveOwned}} checked{{end}} data-autosubmit> Leave out what I own</label>
       <button type="submit" class="btn btn-quiet">Update</button>
     </form>
   </div>

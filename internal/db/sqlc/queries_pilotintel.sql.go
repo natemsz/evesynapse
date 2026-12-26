@@ -180,7 +180,7 @@ type GetPilotActivityProfileRow struct {
 	LastActiveAt    sql.NullTime `json:"last_active_at"`
 }
 
-// Pilot activity profiles (schema 088, pilot_activity.go): the
+// Pilot activity profiles (pilot_activity.go): the
 // stored aggregates the pilot page's activity section reads.
 // Written at ingest only: the one-time history backfill of a
 // pilot met in a reading, and the live kill stream for pilots

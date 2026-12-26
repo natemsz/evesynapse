@@ -32,7 +32,7 @@ SELECT type_id, name FROM sde_types
 WHERE type_id = ANY(sqlc.arg(type_ids)::bigint[]);
 
 -- ---------------------------------------------------------------------
--- SDE static data (schema 003): lookup getters, search, counts, meta.
+-- SDE static data: lookup getters, search, counts, meta.
 -- Bulk import inserts are hand-rolled prepared statements inside one
 -- transaction in the importer (internal/app/sde.go); reads stay sqlc.
 -- ---------------------------------------------------------------------
@@ -149,7 +149,7 @@ SELECT COUNT(*) FROM sde_systems;
 -- name: CountSDERegions :one
 SELECT COUNT(*) FROM sde_regions;
 
--- Market browse tree (schema 024): the invMarketGroups hierarchy.
+-- Market browse tree: the invMarketGroups hierarchy.
 -- Reads only; the bulk import stays hand-rolled in sde.go like the
 -- other SDE tables. Listed types keep the app-wide marketable floor
 -- (published = 1 AND market_group_id > 0).
@@ -699,7 +699,7 @@ JOIN sde_types t ON t.type_id = b.product_type_id
 WHERE m.material_type_id = $1 AND NOT b.is_reaction;
 
 -- ---------------------------------------------------------------------
--- Fitting simulator (schema 029): dogma attribute/effect reads for
+-- Fitting simulator: dogma attribute/effect reads for
 -- the stat engine. Bulk import stays hand-rolled in the SDE importer
 -- alongside the other sde_* tables; reads live here.
 -- ---------------------------------------------------------------------
@@ -943,7 +943,7 @@ SELECT station_id, corporation_id FROM sde_stations WHERE station_id = $1;
 SELECT corporation_id, faction_id FROM sde_npc_corporations WHERE corporation_id = $1;
 
 -- ---------------------------------------------------------------------
--- Item sheet (schema 140): one type's shown attributes, bonuses and
+-- Item sheet: one type's shown attributes, bonuses and
 -- variation family, each read by the type's key.
 -- ---------------------------------------------------------------------
 -- name: ListItemSheetAttributes :many
@@ -1010,8 +1010,8 @@ LIMIT 60;
 -- on) from the dump's meta types; a type with no row is Tech I.
 SELECT type_id, meta_group_id FROM sde_meta_types
 WHERE type_id = ANY(sqlc.arg(type_ids)::bigint[]);
--- ListFitBrowseGroups: one level of a family's Browse tree (schema
--- 142); parent 0 is the top.
+-- ListFitBrowseGroups: one level of a family's Browse tree;
+-- parent 0 is the top.
 -- name: ListFitBrowseGroups :many
 SELECT market_group_id, name, type_count, icon_type_id
 FROM fit_browse_groups

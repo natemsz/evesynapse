@@ -129,7 +129,7 @@ SELECT COUNT(*) FROM abyssal_wants
 WHERE user_id = $1::bigint AND state = 'pending'
 `
 
-// How many items one account has waiting (schema 209).
+// How many items one account has waiting.
 func (q *Queries) CountPendingAbyssalWantsByUser(ctx context.Context, userID int64) (int64, error) {
 	row := q.db.QueryRow(ctx, countPendingAbyssalWantsByUser, userID)
 	var count int64
@@ -151,7 +151,7 @@ type CreateAPIKeyParams struct {
 	KeyHash string `json:"key_hash"`
 }
 
-// Market API (schema 108): keys, usage, and abyssal wants.
+// Market API: keys, usage, and abyssal wants.
 func (q *Queries) CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (int64, error) {
 	row := q.db.QueryRow(ctx, createAPIKey,
 		arg.UserID,

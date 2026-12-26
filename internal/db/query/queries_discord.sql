@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------
--- Discord (schema 016): linked accounts, the servers the bot is in
+-- Discord: linked accounts, the servers the bot is in
 -- and their settings, and what the bot has given.
 -- ---------------------------------------------------------------------
 

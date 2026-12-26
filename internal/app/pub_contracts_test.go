@@ -1,6 +1,6 @@
 package app
 
-// Public contracts (schema 055): the sweep stores the list,
+// Public contracts: the sweep stores the list,
 // fetches each contract's items exactly once (a courier's are
 // private by type and never asked for), retires contracts on expiry and on two
 // consecutive absences -- never one -- and the dogma probe
@@ -182,7 +182,7 @@ func seedPubRegions(t *testing.T, app *Application, regionIDs ...int64) {
 }
 
 // seedAbyssalMappings stores SDE mutaplasmid applicability
-// mappings (schema 063) as (mutator, applicable, resulting)
+// mappings as (mutator, applicable, resulting)
 // triples: the probe queue admits only instances of the
 // resulting types, so a test that wants an item probed maps
 // its type here first.
@@ -366,7 +366,7 @@ func TestPublicContractsSweepDeathAndItems(t *testing.T) {
 	if n, _ := q.CountPublicContractItems(ctx); n != 0 {
 		t.Fatalf("live item rows after retirements = %d, want 0", n)
 	}
-	// The departures stay on record (schema 096): the row with
+	// The departures stay on record: the row with
 	// how it left and its last sighting, and its items, out of
 	// every live reader.
 	for id, kind := range map[int64]string{101: "expired", 104: "vanished"} {

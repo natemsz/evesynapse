@@ -1,7 +1,7 @@
 package app
 
 // ---------------------------------------------------------------------------
-// Pilot activity profiles (schema 088): what the public kill record
+// Pilot activity profiles: what the public kill record
 // says about a pilot, kept as stored aggregates (the ships they fly
 // and lose, the systems they are active in, the hours, the usual
 // hull, the gang size) and read by the pilot page's activity
@@ -33,7 +33,7 @@ package app
 // keep the retry honest.
 //
 // One exception to the once-only rule: a profile backfilled
-// before kill involvement became permanent (schema 127) holds
+// before kill involvement became permanent holds
 // aggregates whose underlying involvement was pruned before it
 // was kept, so its board figures understate the pilot. Such a
 // profile is offered one restoration walk, through the same
@@ -140,7 +140,7 @@ func (app *Application) runPilotBackfill(ctx context.Context) {
 }
 
 // killInvolvementCutoff returns the moment kill involvement
-// became permanent: schema step 127's applied_at, read once
+// became permanent: when its schema step was applied, read once
 // and cached. A database that cannot answer reads as the zero
 // time, under which no profile counts as stale and the
 // backfill gate behaves exactly as it always has. The step's

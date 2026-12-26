@@ -150,7 +150,7 @@ FROM blueprint_formula_inputs
 ORDER BY type_id
 `
 
-// Precomputed per-type blueprint formula inputs (schema 211): written at
+// Precomputed per-type blueprint formula inputs: written at
 // ingest by the hourly blueprint pass so GetBlueprintPrices evaluates
 // unseen variants in O(1) without BOM joins at render.
 func (q *Queries) ListAllBlueprintFormulaInputs(ctx context.Context) ([]BlueprintFormulaInput, error) {
@@ -193,7 +193,7 @@ FROM market_blueprint_prices
 ORDER BY type_id, is_copy, runs, me, te
 `
 
-// Unified stored blueprint variant prices (schema 211): written by the
+// Unified stored blueprint variant prices: written by the
 // hourly true-value blueprint pass and read only through pricing_store.go.
 func (q *Queries) ListAllMarketBlueprintPrices(ctx context.Context) ([]MarketBlueprintPrice, error) {
 	rows, err := q.db.Query(ctx, listAllMarketBlueprintPrices)
@@ -552,7 +552,7 @@ ORDER BY t.type_id
 // carrying one type: the newest-seen contracts first, capped,
 // with every stored item line of each, so the true-value pass
 // can judge a contract's shape from the corpus exactly as it
-// judges a crawl fetch. Departed rows (schema 096) are left
+// judges a crawl fetch. Departed rows are left
 // out, so a contract's last_seen is its ask standing now.
 //
 // The type's contracts are found from the item type index first and
@@ -601,8 +601,8 @@ type ListTVCorpusArrivalsRow struct {
 	TypeIds    []int64   `json:"type_ids"`
 }
 
-// Item exchanges whose item list was stored after a moment (schema
-// 138), with the types they carry: the true-value pass mines those
+// Item exchanges whose item list was stored after a moment,
+// with the types they carry: the true-value pass mines those
 // types again, since their corpus gained a contract.
 func (q *Queries) ListTVCorpusArrivals(ctx context.Context, since time.Time) ([]ListTVCorpusArrivalsRow, error) {
 	rows, err := q.db.Query(ctx, listTVCorpusArrivals, since)
@@ -686,7 +686,7 @@ type ListTVExitProbesRow struct {
 // observations (the ones the corpus miner records) whose
 // contract has left the stored public-contract
 // corpus -- gone from it, or kept there stamped departed
-// (schema 096) -- and whose expiry is still near enough for
+// -- and whose expiry is still near enough for
 // ESI to answer whether it was accepted (a 204 before expiry
 // is a sale; see pub_contracts_sales.go). Freshest departures
 // first: ESI's memory of an accepted contract fades.
@@ -1136,7 +1136,7 @@ type MarkTVContractObservationExitParams struct {
 }
 
 // A watched listing whose exit probe got a final answer that is
-// neither a sale nor a vanish (schema 099): a 403, "Contract not
+// neither a sale nor a vanish: a 403, "Contract not
 // public". The row leaves the probe queues and never becomes a
 // sample; the status stays for a later reading of what 403 means.
 func (q *Queries) MarkTVContractObservationExit(ctx context.Context, arg MarkTVContractObservationExitParams) error {
@@ -1155,7 +1155,7 @@ type MarkTVContractObservationSoldParams struct {
 	VanishedAt sql.NullTime `json:"vanished_at"`
 }
 
-// A watched listing ESI confirmed accepted (schema 070).
+// A watched listing ESI confirmed accepted.
 func (q *Queries) MarkTVContractObservationSold(ctx context.Context, arg MarkTVContractObservationSoldParams) error {
 	_, err := q.db.Exec(ctx, markTVContractObservationSold, arg.ContractID, arg.VanishedAt)
 	return err
@@ -1237,7 +1237,7 @@ type PurgeTVContractObservationsParams struct {
 // Old observations go, but never the proof a rare item rests on: a
 // confirmed sale (sold) is never deleted, and each type keeps its 15
 // newest observations whatever their age, so a hull seen a handful of
-// times over years keeps every sighting (schema 219). Types with many
+// times over years keeps every sighting. Types with many
 // observations still prune at the retention ages.
 func (q *Queries) PurgeTVContractObservations(ctx context.Context, arg PurgeTVContractObservationsParams) error {
 	_, err := q.db.Exec(ctx, purgeTVContractObservations, arg.ExpiredBefore, arg.VanishedBefore, arg.BpVanishedBefore)
@@ -1269,7 +1269,7 @@ WHERE v.type_id = w.type_id
 `
 
 // The live single-item asks behind every type the pass left
-// unpriced (schema 137): lowest, highest and count of the public
+// unpriced: lowest, highest and count of the public
 // contracts still listed. Priced types and types with no live ask
 // carry none. Readers show these as unverified asks, never as a
 // price. Only rows whose asks moved are written.
@@ -1325,8 +1325,8 @@ ON CONFLICT (type_id, day) DO UPDATE SET
     seeded       = false
 `
 
-// Today's estimate for every type that has one, into the daily history
-// (schema 219). A day already holding the same figures is not written
+// Today's estimate for every type that has one, into the daily history.
+// A day already holding the same figures is not written
 // again (unchanged rows are filtered before the insert, since ON
 // CONFLICT locks and logs every row it meets).
 func (q *Queries) SnapshotTrueValuesDaily(ctx context.Context, day time.Time) (int64, error) {
@@ -1525,7 +1525,7 @@ type UpsertTVContractObservationsParams struct {
 	IssuerIds    []int64     `json:"issuer_ids"`
 }
 
-// Contract observations (schema 052): the crawl's memory of
+// Contract observations: the crawl's memory of
 // every public contract the sampler accepted, kept so later
 // exit probes can tell whether the listing sold. A
 // listing that disappears well before its expiry is marked
@@ -1582,7 +1582,7 @@ type UpsertTrueValuesParams struct {
 	HasEvidenceAts []bool      `json:"has_evidence_ats"`
 }
 
-// True values (schema 051): the worker's bottom-up price per
+// True values: the worker's bottom-up price per
 // manufacturable type. build_cost is the per-unit cost of
 // building the type at the standard pricing profile (0 for
 // types with no manufacturing blueprint, priced from contract
@@ -1591,7 +1591,7 @@ type UpsertTrueValuesParams struct {
 // stands behind a figure, because a build cost is a cost and
 // is never stored as a sell price. sell_samples counts the
 // samples behind est_sell (while it is NULL, every fresh
-// sample seen); sell_source names that tier (schema 052):
+// sample seen); sell_source names that tier:
 // 'fulfilled' (linked characters' finished contracts --
 // certain sales), 'vanished' (watched listings gone before
 // expiry -- likely sold), 'listing' (live public asks),
@@ -1603,7 +1603,7 @@ type UpsertTrueValuesParams struct {
 // An estimate is present where has_est is set (arrays carry no
 // nulls).
 // est_evidence_at is when the newest evidence behind the estimate was
-// seen (schema 219); has_evidence_at says whether one is carried.
+// seen; has_evidence_at says whether one is carried.
 func (q *Queries) UpsertTrueValues(ctx context.Context, arg UpsertTrueValuesParams) error {
 	_, err := q.db.Exec(ctx, upsertTrueValues,
 		arg.ComputedAt,

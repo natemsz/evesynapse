@@ -1,7 +1,7 @@
 package app
 
 // ---------------------------------------------------------------------------
-// Killboard statistics, precomputed at ingest (schema 131): every
+// Killboard statistics, precomputed at ingest: every
 // public kill folds once into per entity, per day aggregates
 // (kills, solo kills, losses, ISK, biggest kill, ships flown and
 // lost, systems) for its victim and attacker characters,
@@ -279,7 +279,7 @@ func (app *Application) backfillKillStats(ctx context.Context) {
 // stored before the entity feed existed: the fold writes their
 // feed rows (the aggregates' markers keep the stats counted
 // once), in the background, never at render. It walks the kills
-// table oldest first from a stored cursor (schema 148), a bounded
+// table oldest first from a stored cursor, a bounded
 // batch per pass through the time index, so a pass reads only its
 // batch and a kill that can never have feed rows (no character,
 // corporation or alliance on either side) is passed, not re-read

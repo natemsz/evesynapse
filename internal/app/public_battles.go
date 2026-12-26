@@ -1,7 +1,7 @@
 package app
 
 // ---------------------------------------------------------------------------
-// Battle reports (schema 254): battles found in the public killmails.
+// Battle reports: battles found in the public killmails.
 //
 // Only killmails anyone can see go in, so a report is public to everyone.
 // Fight analysis (battle_*.go) is one pilot's own, from game logs, and a

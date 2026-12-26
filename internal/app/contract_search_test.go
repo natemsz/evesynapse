@@ -522,8 +522,8 @@ func TestContractDealEvidenceGating(t *testing.T) {
 	item(107, 9107, 34, 5, true, false, nil)
 	item(108, 9107, 28608, 1, true, false, nil)
 
-	// A deal appraised before schema 212: no evidence, its stamp moved
-	// back past the refresh age by the step, so the pass reprices it.
+	// A deal appraised without evidence, its stamp past the refresh
+	// age: the pass reprices it.
 	contract(9108, "Backfill Empty Evidence", 700)
 	item(109, 9108, 34, 10, true, false, nil)
 	exec(`UPDATE pub_contracts SET offered_value=1000, offered_cost=1000, offered_buy=900,

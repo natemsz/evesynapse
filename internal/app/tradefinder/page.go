@@ -2,11 +2,11 @@ package tradefinder
 
 // Tradefinder: the cross-region route
 // screen. It reads only stored rows -- the worker's per-(region,
-// type) book statistics (market_region_stats, schema 031) for both
+// type) book statistics (market_region_stats) for both
 // ends of the route, the per-(station, type) bests
-// (market_station_stats, schema 032) for the best-price hints,
+// (market_station_stats) for the best-price hints,
 // and the sweeps' stored 7-day average traded volume at the
-// destination (schema 035) for the sold-per-day figure. It
+// destination for the sold-per-day figure. It
 // never calls out: rendering is a few small bounded reads --
 // the route filtering, margin math, and ranking all happen in
 // one SQL query capped at tradefinderRowCap rows, so a page
@@ -286,7 +286,7 @@ func (app *page) serveTradefinderCSV(w http.ResponseWriter, view *tradefinderVie
 // buildTradefinderView assembles the tradefinder page for one
 // origin/destination pair from stored region stats. Daily volume
 // at the destination comes from the sweep's stored per-type
-// average (market_region_stats, schema 035) -- ESI's recorded
+// average (market_region_stats) -- ESI's recorded
 // daily trades, averaged at sweep time over the newest seven
 // recorded days (the same window the spread scanner uses).
 // tradefinderISKChoices drops the ISK-traded choices under the

@@ -63,7 +63,7 @@ type InsertScanParams struct {
 }
 
 // ---------------------------------------------------------------------
-// Scans (schema 077): pasted d-scans, local lists, fleet compositions
+// Scans: pasted d-scans, local lists, fleet compositions
 // and probe results, unlisted, kept 90 days.
 // ---------------------------------------------------------------------
 func (q *Queries) InsertScan(ctx context.Context, arg InsertScanParams) error {
@@ -268,7 +268,7 @@ type ListScanGroupRow struct {
 	Result    string    `json:"result"`
 }
 
-// A scan group (schema 086): every scan filed under one group
+// A scan group: every scan filed under one group
 // id, oldest first -- the group's timeline on a member's page.
 func (q *Queries) ListScanGroup(ctx context.Context, arg ListScanGroupParams) ([]ListScanGroupRow, error) {
 	rows, err := q.db.Query(ctx, listScanGroup, arg.GroupID, arg.MaxRows)

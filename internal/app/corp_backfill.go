@@ -1,7 +1,7 @@
 package app
 
 // ---------------------------------------------------------------------------
-// Corporation killboard coverage (schema 126): the pilot
+// Corporation killboard coverage: the pilot
 // backfill's twin, minus the aggregates. A corporation met on its
 // public profile or on a signed-in killmail page is backfilled
 // once from zKillboard's history API: up to ten pages of its most

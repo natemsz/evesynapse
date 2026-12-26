@@ -521,7 +521,7 @@ func (app *Application) fetchRegionBookPage(ctx context.Context, regionID int64,
 // sweep feeds: the stat pack learns the written rows, and the
 // industry recipe values reprice from them. A sweep that wrote
 // nothing changes neither, but the stat pack still records when it
-// ran (schema 198).
+// ran.
 func (app *Application) afterRegionStore(ctx context.Context, regionID int64, res regionStoreResult) {
 	app.noteStatPackSweep(regionID, res.sweptAt)
 	if app.priceStore != nil && app.isIndexedPricingRegion(regionID) && (len(res.itemPrices) > 0 || len(res.gone) > 0 || res.full) {
@@ -539,7 +539,7 @@ func (app *Application) afterRegionStore(ctx context.Context, regionID int64, re
 		app.refreshStatPackTypes(ctx, regionID, res.changed, res.gone)
 	}
 	app.refreshIndustryRecipeValues(ctx, regionID, res.changed, res.gone, res.full, time.Now())
-	// Basket values (schema 203) read the stat pack just refreshed, so
+	// Basket values read the stat pack just refreshed, so
 	// they are priced in the house order after the sweep commits.
 	if storesHubExtras(regionID) {
 		if err := app.refreshBasketValues(ctx, regionID, basketDay(res.sweptAt)); err != nil {

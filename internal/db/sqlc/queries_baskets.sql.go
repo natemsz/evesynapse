@@ -141,7 +141,7 @@ SELECT id FROM market_baskets WHERE region_id = $1 ORDER BY id
 `
 
 // ---------------------------------------------------------------------
-// Stored basket figures (schema 123), derived where values are written.
+// Stored basket figures, derived where values are written.
 func (q *Queries) ListMarketBasketIDsForRegion(ctx context.Context, regionID int64) ([]int64, error) {
 	rows, err := q.db.Query(ctx, listMarketBasketIDsForRegion, regionID)
 	if err != nil {
@@ -705,7 +705,7 @@ type ListMarketBasketsForRow struct {
 	PricedItems int64         `json:"priced_items"`
 }
 
-// Market baskets (schema 103): presets (user_id NULL) and players'
+// Market baskets: presets (user_id NULL) and players'
 // own baskets, their items, and each basket's stored daily value.
 // The basket list: the presets, then the reader's own baskets
 // (user_id 0 reads presets only), each with its latest stored value.
@@ -857,7 +857,7 @@ type RebuildMarketBasketValuesParams struct {
 
 // One basket's value history inside the window the pages read
 // (bookTrendDays), from the house-order unit values stored for its
-// region (schema 203). Only days where every item has a stored value
+// region. Only days where every item has a stored value
 // are written, so a new or edited basket's line starts where all its
 // items were priced and never jumps when an item joins.
 func (q *Queries) RebuildMarketBasketValues(ctx context.Context, arg RebuildMarketBasketValuesParams) (int64, error) {
@@ -894,7 +894,7 @@ type RefreshMarketBasketValuesForRegionParams struct {
 }
 
 // Today's value of every basket priced in one region, from the
-// house-order unit values just stored for the day (schema 203).
+// house-order unit values just stored for the day.
 func (q *Queries) RefreshMarketBasketValuesForRegion(ctx context.Context, arg RefreshMarketBasketValuesForRegionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, refreshMarketBasketValuesForRegion, arg.Day, arg.RegionID)
 	if err != nil {

@@ -1,5 +1,5 @@
 -- name: RefreshMarketSectorHeat :exec
--- The Sector HMAP's tiles for one hub region (schema 225), rewritten
+-- The Sector HMAP's tiles for one hub region, rewritten
 -- in the sweep's transaction after the change feed. Each item with an
 -- estimated value and ISK traded in the last 7 days falls in at most
 -- one sector by its SDE group or category; the top 30 of each sector by
@@ -77,7 +77,7 @@ WHERE h.region_id = sqlc.arg(region_id)
   AND NOT EXISTS (SELECT 1 FROM kept k WHERE k.type_id = h.type_id);
 
 -- name: ListMarketSectorHeat :many
--- One hub region's stored tiles (schema 225) up to a rank in each
+-- One hub region's stored tiles up to a rank in each
 -- sector, in sector and rank order: at most 6 x 30 rows.
 SELECT h.type_id, t.name, h.sector, h.rank, h.mark, h.best_sell, h.best_buy, h.chg_1d, h.chg_7d, h.chg_30d,
        h.vwap_30d, h.volatility_30d, h.sigma_1d, h.isk_traded_7d, h.depth_isk, h.supply_down, h.updated_at

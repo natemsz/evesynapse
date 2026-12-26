@@ -1,4 +1,4 @@
--- Fight analysis (schema 124, battle_ingest.go, battle_correlate.go,
+-- Fight analysis (battle_ingest.go, battle_correlate.go,
 -- battle_pages.go).
 
 -- name: UpsertBattleFight :one

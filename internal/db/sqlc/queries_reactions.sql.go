@@ -235,7 +235,7 @@ type ListReactionDemandRow struct {
 
 // ---------------------------------------------------------------------
 // Reactions tool: demand figures for formula products and saved
-// facilities (user_industry_facilities, schema 227).
+// facilities (user_industry_facilities).
 // ---------------------------------------------------------------------
 // The stored 7-day traded figures for a set of types in one region:
 // daily volume and ISK traded, the VWAPs and trend for the value read.

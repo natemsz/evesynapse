@@ -1,6 +1,6 @@
 package app
 
-// The profit ledger (schema 104). ESI keeps 30 days of wallet
+// The profit ledger. ESI keeps 30 days of wallet
 // journal and transactions; the snapshots hold the latest window
 // only. After each character's pass the worker folds whatever those
 // snapshots carry that the ledger has not seen into durable rows,
@@ -297,7 +297,7 @@ type ledgerSource struct {
 	userID        int64 // the account, for a character: its industry preferences
 }
 
-// Pool kinds (schema 112). A character's sales match against the
+// Pool kinds. A character's sales match against the
 // stock of its whole account by default ('acct', keyed by user id), or
 // against its own alone ('char') when the player keeps per-character
 // books; a corporation is always its own pool.

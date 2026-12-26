@@ -1,6 +1,6 @@
 package app
 
-// Mutaplasmid applicability mappings (schema 063): the SDE's
+// Mutaplasmid applicability mappings: the SDE's
 // dynamicItemAttributes table says which base types each
 // mutaplasmid can be applied to and the type each becomes, so its
 // parse is pinned to the live dataset's rows for a real mutator,

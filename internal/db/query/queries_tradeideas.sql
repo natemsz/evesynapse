@@ -1,14 +1,14 @@
--- Trade ideas for the home page (schema 030): the stored
+-- Trade ideas for the home page: the stored
 -- model answer, replaced per refresh. The widget reads this
 -- row only; a failed refresh keeps the previous answer.
--- The rows column (schema 049) is the scanner CSV rows the
+-- The rows column is the scanner CSV rows the
 -- answer was written from, as a JSON array; the reader composes
 -- each idea's figures from them.
 
 -- name: GetTradeIdeas :one
 SELECT body, rows, as_of, model FROM trade_ideas WHERE id = 1;
 
--- The last ask and the run of failures it ended (schema 043).
+-- The last ask and the run of failures it ended.
 
 -- name: GetTradeIdeasAttempt :one
 SELECT attempted_at, failures FROM trade_ideas_attempts WHERE id = 1;
@@ -20,7 +20,7 @@ ON CONFLICT (id) DO UPDATE SET
     attempted_at = excluded.attempted_at,
     failures = excluded.failures;
 
--- The Trade ideas page's own, longer answer (schema 046): row 2.
+-- The Trade ideas page's own, longer answer: row 2.
 
 -- name: GetTradeIdeasPage :one
 SELECT body, rows, as_of, model FROM trade_ideas WHERE id = 2;

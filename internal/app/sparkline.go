@@ -24,7 +24,7 @@ import (
 // ---------------------------------------------------------------------------
 
 // basketSparkCard formats a basket's stored 30-day worth line
-// (schema 123) as its hover card.
+// as its hover card.
 func basketSparkCard(points string, lo, hi, mean float64) template.HTML {
 	if points == "" {
 		return ""
@@ -36,8 +36,8 @@ func basketSparkCard(points string, lo, hi, mean float64) template.HTML {
 		template.HTMLEscapeString(esi.FormatISK(mean))))
 }
 
-// basketLineSVG draws a basket's stored 30-day worth line (schema
-// 123) for the list's trend column, coloured by its direction.
+// basketLineSVG draws a basket's stored 30-day worth line
+// for the list's trend column, coloured by its direction.
 func basketLineSVG(points, dir string) template.HTML {
 	if points == "" {
 		return ""
@@ -60,7 +60,7 @@ func (app *Application) priceSparks(ctx context.Context, keys []sparkKey) map[sp
 }
 
 // priceSparkPairs reads the estimated value's stored 30-day line for
-// every figure a table lists (market_value_moves, schema 214, written
+// every figure a table lists (market_value_moves, written
 // by the sweep): one bounded read per region, nothing derived here. Each key gets its
 // hover card and the same line drawn small for a column of its own.
 // A type traded everywhere at one price (PLEX) reads from its one

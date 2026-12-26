@@ -14,7 +14,7 @@ import (
 
 // A doctrine fit's search text (its module and charge names, lower
 // case, one per line) and its own tags (one per line) are worked out
-// once, when the fit is added, and stored on the fit (schema 186): the
+// once, when the fit is added, and stored on the fit: the
 // loadouts browser reads them instead of decoding every fit's items
 // and resolving their names on each view. Fits stored before that step,
 // and seeded ones, are worked out by a worker pass in small batches.

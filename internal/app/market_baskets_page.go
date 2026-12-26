@@ -136,7 +136,7 @@ func (app *Application) handleMarketBaskets(w http.ResponseWriter, r *http.Reque
 		}
 		view.List = append(view.List, row)
 	}
-	// Each basket's stored figures (schema 123): its changes, the
+	// Each basket's stored figures: its changes, the
 	// trend column's line and the worth's hover card.
 	var valued []int64
 	for _, row := range view.List {
@@ -241,7 +241,7 @@ func (app *Application) buildBasketView(ctx context.Context, b db.MarketBasket, 
 	row := app.basketListRow(ctx, b.ID, b.Name, b.RegionID, !b.UserID.Valid, int64(len(items)))
 	view.Basket = &row
 
-	// The stored figures (schema 123): worth, changes and deltas.
+	// The stored figures: worth, changes and deltas.
 	if sums, err := app.queries.ListMarketBasketSummaries(ctx, []int64{b.ID}); err != nil {
 		logging.Errorf("baskets: figures of %d: %v", b.ID, err)
 	} else if len(sums) == 1 && sums[0].ItemCount > 0 {

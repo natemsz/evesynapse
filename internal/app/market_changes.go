@@ -1,6 +1,6 @@
 package app
 
-// The market change feed (schema 106): what moved enough to tell
+// The market change feed: what moved enough to tell
 // someone, detected from the stat pack in the transaction that
 // completes each region's sweep (DetectMarketChanges). The Trends
 // page lists a region's feed, the item page shows a type's recent

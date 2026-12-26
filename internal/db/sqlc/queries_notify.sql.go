@@ -221,7 +221,7 @@ type ListNotificationSeenKeysParams struct {
 }
 
 // ---------------------------------------------------------------------
-// Notifications (schema 012). The worker writes; pages read and mark
+// Notifications. The worker writes; pages read and mark
 // read. notification_seen is the worker's memory of the events it
 // has already considered.
 // ---------------------------------------------------------------------
@@ -645,7 +645,7 @@ type UpsertPushSubscriptionParams struct {
 }
 
 // ---------------------------------------------------------------------
-// Browser push subscriptions (schema 013).
+// Browser push subscriptions.
 // ---------------------------------------------------------------------
 func (q *Queries) UpsertPushSubscription(ctx context.Context, arg UpsertPushSubscriptionParams) error {
 	_, err := q.db.Exec(ctx, upsertPushSubscription,

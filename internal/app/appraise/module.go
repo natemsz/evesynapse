@@ -3,10 +3,10 @@
 // a loot haul, and get every line priced by the appraisal core
 // (core's house price order over stored data only), with the
 // tier that spoke and its as-of on each line, and coverage next
-// to every total. Appraisals are saved as snapshots (schema
-// 058) and can be shared read-only: signed-in ones under their
+// to every total. Appraisals are saved as snapshots
+// and can be shared read-only: signed-in ones under their
 // owner's account, anonymous ones under a shared anonymous
-// owner (schema 064) remembered by a signed history cookie.
+// owner remembered by a signed history cookie.
 // Anonymous appraisals fall off 180 days after their last view;
 // signed-in ones do not expire. Either creator can delete
 // theirs.

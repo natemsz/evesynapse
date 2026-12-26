@@ -276,7 +276,7 @@ type Application struct {
 	// sweepMu serializes whole-region book sweep passes (P1
 	// region stats, market_region_stats.go): regions advance in
 	// parallel inside one pass, but passes never overlap, so a
-	// region's staged book (schema 034) has exactly one writer.
+	// region's staged book has exactly one writer.
 	// Sweep progress lives on disk, not in this struct; a
 	// restart resumes from the staged cursor.
 	sweepMu sync.Mutex
@@ -373,8 +373,7 @@ type Application struct {
 	lpFullRefreshedMu sync.Mutex
 	lpFullRefreshed   map[int64]bool
 	// regionSeededMu guards regionSeeded, the fetch-state records of
-	// the one-time full region rewrites known done (regionSeedDue:
-	// schema 200's point trends, schema 204's trimmed typicals).
+	// the one-time full region rewrites known done (regionSeedDue).
 	regionSeededMu sync.Mutex
 	regionSeeded   map[string]bool
 

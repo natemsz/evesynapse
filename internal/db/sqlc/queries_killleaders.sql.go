@@ -420,7 +420,7 @@ WHERE k.period = $1::text
   )
 `
 
-// A period's ranks are staged (kill_leaders_stage, schema 218) and
+// A period's ranks are staged (kill_leaders_stage) and
 // merged: a row that did not change is not written again, and only
 // rows that left the period are deleted, so the period ends exactly
 // as deleting and re-ranking it would leave it.
@@ -465,7 +465,7 @@ WHERE t.day = $1::date
   )
 `
 
-// A day's totals are staged (kill_leaders_totals_stage, schema 218)
+// A day's totals are staged (kill_leaders_totals_stage)
 // and merged: a total that did not change is not written again, and
 // only totals that left the day are deleted, so the day ends exactly
 // as deleting and re-inserting it would leave it.

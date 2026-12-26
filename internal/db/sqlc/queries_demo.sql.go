@@ -411,7 +411,7 @@ SELECT id, created_at, home_layout, last_briefing_at, last_seen_at, is_demo, viz
 `
 
 // ---------------------------------------------------------------------
-// The shared demo account (schema 076). One user row carries the
+// The shared demo account. One user row carries the
 // is_demo flag; these are the reads the sign-in route, the write
 // gates and the worker's eligibility check key on, the reset clock,
 // and the reset's wipe of everything the demo account owns. The

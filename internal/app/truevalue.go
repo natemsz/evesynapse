@@ -15,7 +15,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// True values (schema 051): a bottom-up price for manufacturable
+// True values: a bottom-up price for manufacturable
 // types, computed by the worker (truevalue_worker.go) and read
 // here. CCP's adjusted price is a fossil for ships that trade
 // by contract instead of on the open market -- it derives from
@@ -139,7 +139,7 @@ func (app *Application) TrueValues(ctx context.Context) map[int64]float64 {
 }
 
 // AskEvidence reads the stored live asks behind an unpriced
-// type (schema 137) from the cached true-value rows.
+// type from the cached true-value rows.
 func (app *Application) AskEvidence(ctx context.Context, typeID int64) (module.AskEvidence, bool) {
 	tv, ok := app.storedTrueValues(ctx)[typeID]
 	if !ok || tv.AskCount <= 0 || !tv.AskLow.Valid || !tv.AskHigh.Valid {

@@ -2,7 +2,7 @@ package app
 
 // ---------------------------------------------------------------------------
 // Entity names: every character, corporation and alliance name the
-// app has learned, kept in entity_names (schema 047). Names barely
+// app has learned, kept in entity_names. Names barely
 // change, so they are always to hand:
 //
 //   - at startup the whole table loads into the ESI client's name

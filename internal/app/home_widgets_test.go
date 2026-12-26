@@ -1,9 +1,9 @@
 package app
 
-// Hermetic tests for per-widget configuration (schema
-// 020), the orders widget's character/tag scope and merge modes,
-// the Home watchlist module, the stored market guide (schema
-// 021) behind always-on asset valuation, and the guide-price
+// Hermetic tests for per-widget configuration,
+// the orders widget's character/tag scope and merge modes,
+// the Home watchlist module, the stored market guide
+// behind always-on asset valuation, and the guide-price
 // worker refresh. Same contract as the other home suites: seeded
 // stored state drives the real router against a counting
 // transport, and handlers must make zero outbound calls.

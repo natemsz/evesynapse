@@ -15,8 +15,8 @@ import (
 
 // ---------------------------------------------------------------------------
 // Skill plan engine. Pure functions over three inputs the
-// handlers assemble from local state: the SDE skill graph (schema
-// 012: rank/attributes per skill, required-skill rows per type), a
+// handlers assemble from local state: the SDE skill graph
+// (rank/attributes per skill, required-skill rows per type), a
 // character's trained skills + queue (snapshots), and their current
 // attributes (attributes snapshot). Nothing here touches the DB or
 // the network.

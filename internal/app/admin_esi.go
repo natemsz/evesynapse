@@ -141,7 +141,7 @@ type esiRouteRow struct {
 const esiRoutesShown = 25
 
 // routeSection reads the range's ESI calls per route and answer
-// (schema 210) and lists the routes with the most failed calls first,
+// and lists the routes with the most failed calls first,
 // then the busiest. A failed call is one ESI answered 400 or above,
 // or one that got no answer at all (status 0).
 func (b *analyticsBuild) routeSection(v *esiDetailsView) {

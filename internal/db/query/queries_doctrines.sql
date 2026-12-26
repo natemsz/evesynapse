@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------
--- Doctrines (schema 026).
+-- Doctrines.
 -- ---------------------------------------------------------------------
 
 -- name: CreateDoctrine :one
@@ -75,7 +75,7 @@ ORDER BY doctrine_id, id;
 
 -- name: SetDoctrineFitSearch :exec
 -- A fit's search text and own tags, worked out from its items when it
--- is saved (schema 186).
+-- is saved.
 UPDATE doctrine_fits SET search_text = sqlc.arg(search_text), fit_tags = sqlc.arg(fit_tags)
 WHERE id = sqlc.arg(id);
 
@@ -167,7 +167,7 @@ SELECT COUNT(*)::bigint AS total,
 FROM doctrines d
 WHERE d.owner_kind = sqlc.arg(owner_kind) AND d.owner_id = sqlc.arg(owner_id);
 
--- Doctrine readiness (schema 183, doctrine_readiness.go). The fold's
+-- Doctrine readiness (doctrine_readiness.go). The fold's
 -- inputs: the fits of the doctrines some owners keep ("kind:id"
 -- keys), and a fingerprint of that fit set that moves when a fit or
 -- doctrine is added or removed.

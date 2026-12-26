@@ -724,7 +724,7 @@ type browseGroup struct {
 }
 
 // handleFitBrowseJSON serves GET /fittings/browse.json: one level of
-// a family's Browse tree (schema 142: a slot family, drones with
+// a family's Browse tree (a slot family, drones with
 // fighters, charges, hulls or implants; "module" joins the slot
 // families and "all" every one but hulls and implants), the subgroups of
 // ?group= (0 = the top) and the types listed directly in it, each

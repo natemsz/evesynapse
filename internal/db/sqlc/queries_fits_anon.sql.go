@@ -210,7 +210,7 @@ type SetAnonymousFittingShareParams struct {
 	ShareToken string `json:"share_token"`
 }
 
-// Anonymous fit sharing (schema 067): link-only fits under a
+// Anonymous fit sharing: link-only fits under a
 // shared anonymous owner, remembered by a signed cookie.
 func (q *Queries) SetAnonymousFittingShare(ctx context.Context, arg SetAnonymousFittingShareParams) error {
 	_, err := q.db.Exec(ctx, setAnonymousFittingShare, arg.ID, arg.ShareToken)

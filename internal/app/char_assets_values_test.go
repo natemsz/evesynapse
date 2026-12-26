@@ -1,6 +1,6 @@
 package app
 
-// The per-location and per-item value fold (schema 119, schema 208):
+// The per-location and per-item value fold:
 // every stack files under the place its outermost container sits in;
 // value counts everything a price can value, fitted modules, cargo
 // and item-aware abyssal estimates included; ships and volume count
@@ -154,7 +154,7 @@ func TestFoldAssetLocationValues(t *testing.T) {
 		t.Errorf("loc stacks = %d/%d priced, want 2/3", locPriced, locTotal)
 	}
 
-	// Stored per-item rows (schema 208): scored abyssal gets 185M and tier "abyssal";
+	// Stored per-item rows: scored abyssal gets 185M and tier "abyssal";
 	// unestimated abyssal gets 0 and tier "abyssal_pending".
 	var scoredMark, scoredBuy float64
 	var scoredTier string

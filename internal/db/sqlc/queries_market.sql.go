@@ -23,7 +23,7 @@ WHERE d.region_id = $1 AND (d.mark = 0 OR d.mark_unconstrained = 0)
   AND pd.price_date = d.day::date AND pd.mark > 0
 `
 
-// The one value daily backfill (schema 215) for a region with daily
+// The one value daily backfill for a region with daily
 // value snapshots (the hubs and the global market): each stored daily
 // row without a value takes that day's snapshot Mark.
 func (q *Queries) BackfillStatsDailyMarksFromItemDaily(ctx context.Context, regionID int64) (int64, error) {
@@ -164,7 +164,7 @@ DELETE FROM market_region_stats
 WHERE region_id = $1
 `
 
-// Region stats (schema 031): worker-written per-(region,
+// Region stats: worker-written per-(region,
 // type) book statistics. A completed sweep replaces a region's
 // rows inside one transaction: delete the region, then upsert
 // the fresh measures type by type. The daily table keeps one
@@ -180,7 +180,7 @@ WHERE region_id = $1
 `
 
 // ---------------------------------------------------------------------
-// Station leaderboard (schema_pg 002): per-station open-order
+// Station leaderboard: per-station open-order
 // counts and open ISK value per side, distilled by the same
 // whole-region sweeps as the stats above. A completed sweep
 // replaces the region's leaderboard rows inside the sweep
@@ -203,7 +203,7 @@ WHERE region_id = $1
 `
 
 // ---------------------------------------------------------------------
-// Station stats (schema 032): per-(station, type) book
+// Station stats: per-(station, type) book
 // statistics written by the same whole-region sweeps as the
 // region stats above. A completed sweep replaces the region's
 // station rows inside the sweep transaction: delete the region,
@@ -219,7 +219,7 @@ const deleteMarketStatsFallback = `-- name: DeleteMarketStatsFallback :exec
 DELETE FROM market_stats_fallback
 `
 
-// Fallback stats (schema 054): the Fuzzwork aggregate mirror.
+// Fallback stats: the Fuzzwork aggregate mirror.
 // One wholesale replacement per orderset inside one
 // transaction (delete, then insert), the guide-prices pattern;
 // readers pick between this table and market_region_stats at
@@ -358,17 +358,17 @@ type DetectMarketChangesParams struct {
 	MinMove   float64   `json:"min_move"`
 }
 
-// The change feed (schema 106) for one region, inside its sweep
+// The change feed for one region, inside its sweep
 // transaction after the trend figures:
 //   - price_up / price_down compare the 7-day moving average against
 //     the 30-day one (traded_avg_7d vs traded_avg_30d: unit-weighted ESI
-//     traded averages over windows ending at the last published day,
-//     schema 220), gated by hub-scaled min_move and 3x the item's daily
+//     traded averages over windows ending at the last published day),
+//     gated by hub-scaled min_move and 3x the item's daily
 //     volatility (market_value_moves swing_30d, the one volatility figure).
 //   - supply_down and spread_wide compare current book supply and
 //     spread against the trailing 7-day daily sweep median baseline.
 //     The spread baseline reads the hub's daily bests (ask_best /
-//     bid_best, schema 221), the same book spread_pct reads, never the
+//     bid_best), the same book spread_pct reads, never the
 //     region-wide bests (range buys there can cross the hub's asks);
 //     joke-bid days and spread_pct with a joke bid are left out.
 //   - buy_gap: the hub's best buy is under a tenth of the value
@@ -379,7 +379,7 @@ type DetectMarketChangesParams struct {
 //   - Every kind enforces the shared min_isk (7d average ISK traded
 //     per day) and min_trades (7d average trades per day) floors, needs
 //     an engine value (Mark), and skips a row whose sell side is flagged
-//     far (schema 204).
+//     far.
 //
 // type_ids narrows it to the items a sweep wrote; empty means all.
 // Edge-triggered: a kind fires once, on the day it first clears its
@@ -446,7 +446,7 @@ type GetCorporationRecordRow struct {
 }
 
 // ---------------------------------------------------------------------
-// Public corporation & alliance records (schema 026): the queues
+// Public corporation & alliance records: the queues
 // behind /corporation/ and /alliance/. Same posture as pilot
 // records: pending rows are always due, ready rows re-check past
 // the stale cutoff, missing rows settle for good.
@@ -825,7 +825,7 @@ WHERE st.region_id = $1
 `
 
 // Checks whether pre-ranked movers exist for a region and when they were
-// last ranked (market_movers_stamps, schema 218), in two index probes.
+// last ranked (market_movers_stamps), in two index probes.
 func (q *Queries) GetMarketTrendStamp(ctx context.Context, regionID int64) (time.Time, error) {
 	row := q.db.QueryRow(ctx, getMarketTrendStamp, regionID)
 	var ranked_at time.Time
@@ -858,7 +858,7 @@ type GetMarketValueWatchRow struct {
 
 // A watched item's estimated value (the engine's Mark) and its 7- and
 // 30-day moves against its daily closes (market_value_moves), the
-// stored MA7-vs-MA30 trend of the traded price (schema 220), with when
+// stored MA7-vs-MA30 trend of the traded price, with when
 // its region's stats row was last swept (the later of its own
 // stamp and its region's).
 func (q *Queries) GetMarketValueWatch(ctx context.Context, arg GetMarketValueWatchParams) (GetMarketValueWatchRow, error) {
@@ -886,7 +886,7 @@ type GetOrderLifecycleParams struct {
 }
 
 // ---------------------------------------------------------------------
-// Order lifecycle (schema 033): append-only per-order history
+// Order lifecycle: append-only per-order history
 // distilled from order snapshots. The worker upserts open orders,
 // closes rows whose order has left the snapshot, and prunes old
 // closed rows; the Orders page reads only these rows.
@@ -966,7 +966,7 @@ FROM pilot_name_wants
 WHERE normalized_name = $1
 `
 
-// Pilot name-resolution wants (schema 022): a topbar search for
+// Pilot name-resolution wants: a topbar search for
 // a pilot name no local tier knows notes the name once; the
 // worker resolves due rows through ESI's public name lookup.
 // 'missing' and 'ready' are settled states; 'error' rows wait
@@ -1002,7 +1002,7 @@ type GetPilotRecordRow struct {
 }
 
 // ---------------------------------------------------------------------
-// Public pilot records (schema 015): the queue behind /pilot/.
+// Public pilot records: the queue behind /pilot/.
 // Pending rows are always due; ready rows re-check once their
 // fetched_at passes the stale cutoff; missing rows (ESI 404)
 // settle for good. The item details page enqueues type
@@ -1029,7 +1029,7 @@ WHERE planet_id = $1
 `
 
 // ---------------------------------------------------------------------
-// Planet names (schema 025): queued when a PI surface meets an
+// Planet names: queued when a PI surface meets an
 // unresolved planet id, resolved in the background from the static
 // data (sde_celestials). 'resolved' rows
 // re-check after a long window (planet names never change);
@@ -1055,7 +1055,7 @@ WHERE key = $1
 `
 
 // ---------------------------------------------------------------------
-// Site settings (schema 050): live operator switches, one row
+// Site settings: live operator switches, one row
 // per key, flipped from the Admin page without a restart. An
 // environment variable may carry the boot default; the stored
 // row wins once it exists.
@@ -1074,7 +1074,7 @@ WHERE structure_id = $1
 `
 
 // ---------------------------------------------------------------------
-// Structure context (schema 028): owner/system/type facts the
+// Structure context: owner/system/type facts the
 // corporation structure snapshots report, persisted as the
 // snapshots are processed so the structure page renders from one
 // small row. A successful per-structure lookup writes the same
@@ -1103,7 +1103,7 @@ WHERE structure_id = $1
 `
 
 // ---------------------------------------------------------------------
-// Player structure names (schema 014): queued when a worker-computed
+// Player structure names: queued when a worker-computed
 // view or the market book view meets an unresolved structure id,
 // resolved in the background via any linked character holding
 // esi-universe.read_structures.v1 (the lookup endpoint is
@@ -1115,7 +1115,7 @@ WHERE structure_id = $1
 // type facts that lookup carries without waiting out the rename
 // window.
 // The worker tries every eligible linked character before a
-// negative answer is cached, and 'source' (schema 023) records the
+// negative answer is cached, and 'source' records the
 // name's provenance so ESI truth outranks any lower-trust tier.
 // ---------------------------------------------------------------------
 func (q *Queries) GetStructureName(ctx context.Context, structureID int64) (StructureName, error) {
@@ -1688,7 +1688,7 @@ WHERE t.published = 1 AND t.market_group_id > 0
 
 // The types ESI market history can answer: published SDE types in a
 // market group, less those ESI refused while the SDE said what it says
-// now (schema 195). Anything else, such as an unpublished blueprint on
+// now. Anything else, such as an unpublished blueprint on
 // NPC seed orders, can only be refused, in every region.
 func (q *Queries) ListHistoryFetchableTypeIDs(ctx context.Context) ([]int64, error) {
 	rows, err := q.db.Query(ctx, listHistoryFetchableTypeIDs)
@@ -1882,7 +1882,7 @@ type ListMarketBookOrdersParams struct {
 }
 
 // ---------------------------------------------------------------------
-// Stored book (schema 050): the top orders per side a completed
+// Stored book: the top orders per side a completed
 // sweep keeps, so the Market page can show an order book to
 // visitors who never fetch (anonymous readers among them). The
 // sweep's store replaces the rows of every item it writes,
@@ -1953,7 +1953,7 @@ type ListMarketBookSideOrdersForTypesRow struct {
 // One side of the stored books for a set of types, best order first
 // (rank 0 is the highest buy or the lowest sell). The sweep only
 // rewrites rows that changed, so a row is as fresh as the later of its
-// own write and the region's last sweep, which verified it (schema 198).
+// own write and the region's last sweep, which verified it.
 func (q *Queries) ListMarketBookSideOrdersForTypes(ctx context.Context, arg ListMarketBookSideOrdersForTypesParams) ([]ListMarketBookSideOrdersForTypesRow, error) {
 	rows, err := q.db.Query(ctx, listMarketBookSideOrdersForTypes, arg.RegionID, arg.TypeIds, arg.IsBuyOrder)
 	if err != nil {
@@ -1999,7 +1999,7 @@ SELECT t.type_id, t.name,
        COALESCE(rp.confidence, gp.confidence, '')::text AS confidence,
        COALESCE(rp.source, gp.source, '')::text AS source,
        COALESCE(rv.chg_7d, gv.chg_7d) AS value_chg_7d,
-       -- The one volatility figure (schema 220): stored ESI log-return first,
+       -- The one volatility figure: stored ESI log-return first,
        -- falling back to value-move close swing.
        COALESCE(rs.volatility_30d, rv.swing_30d, gs.volatility_30d, gv.swing_30d) AS volatility_30d,
        COALESCE(NULLIF(rp.daily_volume_14d, 0), NULLIF(gp.daily_volume_14d, 0), rs.avg_daily_volume_30d, gs.avg_daily_volume_30d, 0)::float8 AS traded_per_day,
@@ -3058,7 +3058,7 @@ type ListMarketRegionStatsDailyMarksRow struct {
 	Mark float64 `json:"mark"`
 }
 
-// One (region, type)'s estimated value daily closes (schema 215) from a
+// One (region, type)'s estimated value daily closes from a
 // start day on: the item page's price history chart draws them beside
 // ESI's daily average. Bounded by the chart's own range.
 func (q *Queries) ListMarketRegionStatsDailyMarks(ctx context.Context, arg ListMarketRegionStatsDailyMarksParams) ([]ListMarketRegionStatsDailyMarksRow, error) {
@@ -3112,7 +3112,7 @@ type ListMarketRegionStatsDailyRecentRow struct {
 
 // One (region, type)'s stat pack history from a start day on,
 // oldest first: the item page's order book history chart, the hub's
-// best prices (ask_best, bid_best, schema 221) and the estimated
+// best prices (ask_best, bid_best) and the estimated
 // value's daily close (mark). The caller bounds the window: at most
 // row_limit rows.
 func (q *Queries) ListMarketRegionStatsDailyRecent(ctx context.Context, arg ListMarketRegionStatsDailyRecentParams) ([]ListMarketRegionStatsDailyRecentRow, error) {
@@ -3350,7 +3350,7 @@ WHERE location_id = ANY($1::bigint[])
 ORDER BY location_id, type_id, is_buy_order
 `
 
-// Station heat (schema 120): the trailing 12 hour count of times
+// Station heat: the trailing 12 hour count of times
 // the best price at a station was beaten, per item and side,
 // restated by every sweep of the region. The My Orders page reads
 // the rows for its orders' stations in one bounded read; a pair
@@ -3635,7 +3635,7 @@ type ListMarketValueMovesByTypeRow struct {
 	Chg7d    sql.NullFloat64 `json:"chg_7d"`
 }
 
-// One type's stored value moves (schema 214) in the regions asked for:
+// One type's stored value moves in the regions asked for:
 // the item page's regions table reads its 7-day value change here (the
 // live value against its daily close 7-9 days back), never at render.
 func (q *Queries) ListMarketValueMovesByType(ctx context.Context, arg ListMarketValueMovesByTypeParams) ([]ListMarketValueMovesByTypeRow, error) {
@@ -3689,7 +3689,7 @@ type ListMarketValueMovesForTypesRow struct {
 }
 
 // The stored value moves and volatility (schemas 214, 220) and the hub
-// best moves (schema 222) for the types one request lists in one
+// best moves for the types one request lists in one
 // region: the market API's trend figures and the item page's summary.
 func (q *Queries) ListMarketValueMovesForTypes(ctx context.Context, arg ListMarketValueMovesForTypesParams) ([]ListMarketValueMovesForTypesRow, error) {
 	rows, err := q.db.Query(ctx, listMarketValueMovesForTypes, arg.RegionID, arg.TypeIds)
@@ -4209,7 +4209,7 @@ SELECT m.rank, m.score,
        COALESCE(p.flow_alpha, 0.5)::double precision AS flow_alpha,
        COALESCE(p.confidence, '')::text AS confidence,
        s.sell_orders, s.avg_daily_volume_30d,
-       -- The moving-average trend (schema 220): MA7 against MA30, the
+       -- The moving-average trend: MA7 against MA30, the
        -- unit-weighted 7 and 30-day traded averages.
        s.traded_avg_7d, s.traded_avg_30d,
        s.ma_trend_pct,
@@ -4597,7 +4597,7 @@ type ListScannerOpportunitiesRow struct {
 // nobody pays); a best buy no higher than what the item sells for
 // (the engine's SellRef), which blocks the high buy order bait (a buy
 // order placed to lure sellers); and neither side of the region
-// flagged with its best order far from its anchor (schema 204).
+// flagged with its best order far from its anchor.
 // Then the spread
 // floor, the daily-volume floor, and the tradeable size as the least
 // of what trades, what sellers hold, and what buyers want. The rank
@@ -5374,7 +5374,7 @@ type ListTradefinderRoutesRow struct {
 // 7 days) and the sold-per-day floor, and the movable size as the
 // lesser of what the destination sells a day and the stock on sale
 // in the origin, and neither price from a side flagged with its best
-// order far from its anchor (schema 204). Each endpoint resolves per type: the endpoint
+// order far from its anchor. Each endpoint resolves per type: the endpoint
 // region's own row, or -- where the region carries no row for the
 // type -- the type's row on ESI's global market (global_region),
 // which is that type's own book (PLEX trades there, not in any
@@ -5527,7 +5527,7 @@ WITH base AS MATERIALIZED (
            s.ma_trend_pct AS ma_trend,
            COALESCE(NULLIF(p.mark_unconstrained, 0), p.mark)::double precision AS mark,
            v.chg_1d, v.chg_7d, v.chg_30d,
-           -- The one volatility figure (schema 220): stored ESI log-return
+           -- The one volatility figure: stored ESI log-return
            -- volatility first, falling back to value-move close swing.
            COALESCE(s.volatility_30d, v.swing_30d) AS swing_30d,
            COALESCE(s.volatility_30d, v.swing_30d, 0.0)::double precision AS raw_vol,
@@ -5655,11 +5655,13 @@ type MergeMarketMoversRankedForRegionParams struct {
 // of the value (Mark) against its daily close (market_value_moves);
 // the volume-confirmed sort also wants the 7-day volume at or over the
 // 30-day, and for 7 and 30 days the 7-day moving average of the price
-// paid against the 30-day one (schema 220) moving the same way (with 4
+// paid against the 30-day one moving the same way (with 4
 // of 7 days held for 7 days). Every mode needs 5
-// or more sell orders and a sell side not flagged far (sell_far bit 1,
-// schema 204): a thin or far book is no market move.
-// The merge (schema 218): a rank whose row did not change is not
+// or more sell orders and a sell side not flagged far (sell_far bit 1):
+//
+//	a thin or far book is no market move.
+//
+// The merge: a rank whose row did not change is not
 // touched at all, and only ranks that left the set are deleted, so
 // the table ends exactly as a full rebuild would leave it while an
 // unchanged region writes nothing. updated_at is when the row last
@@ -5683,7 +5685,7 @@ ON CONFLICT (id) DO UPDATE SET
 `
 
 // ---------------------------------------------------------------------
-// Guide-price wants (schema 027): the durable note a
+// Guide-price wants: the durable note a
 // kill view leaves when it has no prices to value with. One
 // singleton row -- the guide is global, so one want covers every
 // viewer -- noted at render time, answered by the worker's
@@ -5873,8 +5875,8 @@ type RefreshMarketHubConfirmationParams struct {
 
 // Updates confirmed_hubs across the trade hub regions for the swept
 // types: how many other hub regions show a move of at least 5% in the
-// same direction (the 7-day moving average against the 30-day, schema 220) with recorded trade activity, its sell side not
-// flagged far (schema 204). Only rows whose count changes are written. A row a hub's sweep store holds is skipped
+// same direction (the 7-day moving average against the 30-day) with recorded trade activity, its sell side not
+// flagged far. Only rows whose count changes are written. A row a hub's sweep store holds is skipped
 // (SKIP LOCKED) and set by the next refresh, so the refresh never
 // waits on a store and the two cannot deadlock.
 func (q *Queries) RefreshMarketHubConfirmation(ctx context.Context, arg RefreshMarketHubConfirmationParams) (int64, error) {
@@ -6002,7 +6004,7 @@ type RefreshMarketRegionStatAvgVolumeParams struct {
 // Trends/Movers wait for the next region sweep.
 // Volatility: the sample standard deviation of log returns of the ESI
 // daily traded average over the 30-day window, days with no trades
-// skipped, needing 7 traded days (schema 220).
+// skipped, needing 7 traded days.
 // Hold days: of the window's last 7 days, those whose traded average sits
 // past the midpoint of MA30 and MA7 on MA7's side (the stored MA trend).
 func (q *Queries) RefreshMarketRegionStatAvgVolume(ctx context.Context, arg RefreshMarketRegionStatAvgVolumeParams) error {
@@ -6164,7 +6166,7 @@ type RefreshMarketRegionStatAvgVolumesParams struct {
 // RefreshMarketRegionStatAvgVolume for several types of one region (an
 // empty list means every type with history) in one statement, updating traded-volume, traded medians, hold days,
 // and mover-activity metrics for rows whose figures changed.
-// Volatility per item (schema 220): log returns of the ESI daily traded
+// Volatility per item: log returns of the ESI daily traded
 // average over its 30-day window, days with no trades skipped, needing
 // 7 traded days.
 // Hold days: of the window's last 7 days, those whose traded average sits
@@ -6217,7 +6219,7 @@ FROM (
     LEFT JOIN market_item_prices ip ON ip.region_id = r.region_id AND ip.type_id = r.type_id
     LEFT JOIN (
         -- Days of our own book record in the last 30 (volatility is
-        -- written at history ingest from traded prices, schema 220).
+        -- written at history ingest from traded prices).
         SELECT dd.type_id, COUNT(*) AS days
         FROM market_region_stats_daily dd
         WHERE dd.region_id = $1
@@ -6386,7 +6388,7 @@ SELECT p.region_id, p.type_id,
        CASE WHEN r.d1_mark > 0 THEN (vt.val - r.d1_mark) / r.d1_mark * 100.0 END,
        CASE WHEN r.d7_mark > 0 THEN (vt.val - r.d7_mark) / r.d7_mark * 100.0 END,
        CASE WHEN r.d30_mark > 0 THEN (vt.val - r.d30_mark) / r.d30_mark * 100.0 END,
-       -- The one volatility figure (schema 220): the traded volatility
+       -- The one volatility figure: the traded volatility
        -- stored at history ingest, else, under 7 traded days, the log
        -- returns of the daily value closes.
        vt.vol,
@@ -6463,7 +6465,7 @@ type RefreshMarketValueMovesParams struct {
 	Today     time.Time `json:"today"`
 }
 
-// How each item's value (Mark) moved (schema 214), derived for one
+// How each item's value (Mark) moved, derived for one
 // region inside the sweep's transaction right after today's daily value
 // closes land and before the ranked movers read it: the live Mark against
 // its newest daily close (market_region_stats_daily mark) 1-3, 7-9 and
@@ -6473,7 +6475,7 @@ type RefreshMarketValueMovesParams struct {
 // the 30-day line of daily closes as polyline points in the 100 by 28
 // sparkline box with its low, high and mean. The hub's Best Sell and
 // Best Buy move the same way against their daily bests (ask_best /
-// bid_best, schema 221; schema 222), joke-bid days and a live joke bid
+// bid_best), joke-bid days and a live joke bid
 // left out. type_ids narrows it to the items a sweep wrote; empty means
 // all.
 func (q *Queries) RefreshMarketValueMoves(ctx context.Context, arg RefreshMarketValueMovesParams) (int64, error) {
@@ -6674,8 +6676,8 @@ type SetMarketRegionStatsDailyMarksParams struct {
 
 // Writes the estimated value (the stored Mark, after the sweep's item
 // price upsert and any contract-history merge) and the hub's best prices
-// (schema 221) onto today's daily rows of the written items (schema
-// 215): each day's last write is its close.
+// onto today's daily rows of the written items:
+// each day's last write is its close.
 // type_ids narrows it to the items a sweep wrote; empty means all.
 func (q *Queries) SetMarketRegionStatsDailyMarks(ctx context.Context, arg SetMarketRegionStatsDailyMarksParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setMarketRegionStatsDailyMarks, arg.RegionID, arg.Day, arg.TypeIds)
@@ -6803,7 +6805,7 @@ type SetStatsDailyMarksBatchParams struct {
 	Marks    []float64 `json:"marks"`
 }
 
-// The one value daily backfill (schema 215) from market history for the
+// The one value daily backfill from market history for the
 // rows the snapshots did not fill: each (type, day) value the history
 // series gives lands on a stored daily row that has none.
 func (q *Queries) SetStatsDailyMarksBatch(ctx context.Context, arg SetStatsDailyMarksBatchParams) (int64, error) {
@@ -6893,7 +6895,7 @@ type SetWatchlistAlertParams struct {
 }
 
 // A watch's last alert: when, which way (1 up, -1 down) and the
-// item's estimated value then (schema 239).
+// item's estimated value then.
 func (q *Queries) SetWatchlistAlert(ctx context.Context, arg SetWatchlistAlertParams) error {
 	_, err := q.db.Exec(ctx, setWatchlistAlert,
 		arg.AlertAt,
@@ -6956,8 +6958,8 @@ type UpdateOrderLifecycleBookParams struct {
 	OrderID        int64         `json:"order_id"`
 }
 
-// The order-health pass's verdict on one open order's station book
-// (schema 105): beaten state and count, when it was beaten, what
+// The order-health pass's verdict on one open order's station book:
+// beaten state and count, when it was beaten, what
 // beat it, the suggested reprice, and the margin at that price.
 func (q *Queries) UpdateOrderLifecycleBook(ctx context.Context, arg UpdateOrderLifecycleBookParams) error {
 	_, err := q.db.Exec(ctx, updateOrderLifecycleBook,
@@ -7346,7 +7348,7 @@ type UpsertMarketMoversStampParams struct {
 	RankedAt time.Time `json:"ranked_at"`
 }
 
-// When a region's movers were last ranked (schema 218), written once
+// When a region's movers were last ranked, written once
 // per ranking whether or not any row changed.
 func (q *Queries) UpsertMarketMoversStamp(ctx context.Context, arg UpsertMarketMoversStampParams) error {
 	_, err := q.db.Exec(ctx, upsertMarketMoversStamp, arg.RegionID, arg.RankedAt)
@@ -7452,7 +7454,7 @@ type UpsertMarketRegionSweepParams struct {
 	SweptAt  time.Time `json:"swept_at"`
 }
 
-// Records a completed sweep of a region (schema 198): every type in
+// Records a completed sweep of a region: every type in
 // the region's book was fetched then, changed or not. The stats
 // readers below return the later of this and the row's own swept_at.
 func (q *Queries) UpsertMarketRegionSweep(ctx context.Context, arg UpsertMarketRegionSweepParams) error {

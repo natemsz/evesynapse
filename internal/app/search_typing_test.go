@@ -12,7 +12,7 @@ import (
 	db "evesynapse/internal/db/sqlc"
 )
 
-// Typing-intent guesses (schema 028, worker_typing.go): search
+// Typing-intent guesses (worker_typing.go): search
 // boxes queue their top suggestions ahead of the pick at the
 // typing ring, each keystroke replacing the last.
 

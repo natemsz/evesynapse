@@ -1,13 +1,13 @@
 package app
 
-// Abyssal scoring and estimates (schema 057): what a mutated
+// Abyssal scoring and estimates: what a mutated
 // module's rolls are worth, computed by the worker and stored
 // on abyssal_items, so the appraisal core and the contract
 // pages only ever read finished numbers.
 //
 // The method, in order. Every rolled attribute is placed in
 // the multiplier band its mutaplasmid can produce (the FSD
-// ranges, schema 055) as a direction-aware percentile: where
+// ranges) as a direction-aware percentile: where
 // the roll sits between the worst and best outcome that
 // mutaplasmid could have made. A percentile is then scaled
 // by the width of its band, so a near-perfect roll on a
@@ -49,9 +49,9 @@ package app
 // beat the factor on newer listings it never saw
 // (abyssal_learn.go). Clean means: a listing's price is
 // attributed to the item (bundles of abyssals and exchanges are
-// refused, small priced passengers subtracted -- schema 069),
+// refused, small priced passengers subtracted),
 // weighted by how it left the market (a sale ESI confirmed
-// counts most -- schema 070, pub_contracts_sales.go -- and
+// counts most, pub_contracts_sales.go, and
 // sitting out its term least), by recency and by how long it
 // has sat live, with each seller's say growing only as the
 // square root of what they list; and a listing priced
@@ -1788,10 +1788,10 @@ func abyssalSightingWeight(departed bool, departKind string, sold bool) float64 
 }
 
 // abyssalAttribution is what a sighting's contract held
-// besides the item (schema 069), stamped while it was stored.
+// besides the item, stamped while it was stored.
 type abyssalAttribution struct {
 	Price         float64
-	Stamped       bool // false: stamped before schema 069, contract gone
+	Stamped       bool // false: its contract was gone before it could be stamped
 	AbyssalLines  int64
 	WantedLines   int64
 	OtherLines    int64

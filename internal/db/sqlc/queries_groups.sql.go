@@ -275,7 +275,7 @@ const listDiscordChannelAccess = `-- name: ListDiscordChannelAccess :many
 SELECT guild_id, channel_id, role_id, set_by, set_at FROM discord_channel_access WHERE guild_id = $1 ORDER BY channel_id, role_id
 `
 
-// Channel access (schema 022).
+// Channel access.
 func (q *Queries) ListDiscordChannelAccess(ctx context.Context, guildID string) ([]DiscordChannelAccess, error) {
 	rows, err := q.db.Query(ctx, listDiscordChannelAccess, guildID)
 	if err != nil {
@@ -308,7 +308,7 @@ SELECT id, guild_id, kind, ref, role_id, created_by, created_at FROM discord_rol
 `
 
 // ---------------------------------------------------------------------
-// Discord role rules and groups (schema 019).
+// Discord role rules and groups.
 // ---------------------------------------------------------------------
 func (q *Queries) ListDiscordRoleRules(ctx context.Context) ([]DiscordRoleRule, error) {
 	rows, err := q.db.Query(ctx, listDiscordRoleRules)

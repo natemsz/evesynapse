@@ -2,7 +2,7 @@ package app
 
 // ---------------------------------------------------------------------------
 // Intel channels owned by a corporation or alliance, shared by the same
-// rules as everything else an organisation runs here (schema 082).
+// rules as everything else an organisation runs here.
 //
 // A personal channel is managed by the account that made it, as
 // before. A corporation's channel is managed like its other programmes

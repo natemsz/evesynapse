@@ -1,6 +1,6 @@
 package app
 
-// Beaten orders (schema 105): the order-health pass's station-level
+// Beaten orders: the order-health pass's station-level
 // verdict for sell and buy orders alike, kept on order_lifecycle. An
 // order is beaten when another player's order at its own station
 // asks less (a sell) or bids more (a buy). The owner's other

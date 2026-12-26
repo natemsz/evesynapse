@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------
--- Assets page location values (schema 119). The worker folds each
+-- Assets page location values. The worker folds each
 -- character's stored asset snapshot into one row per place, priced
 -- at the house order; the Assets page directory reads the rows.
 -- ---------------------------------------------------------------------
@@ -85,7 +85,7 @@ WHERE user_id = sqlc.arg(user_id) AND character_id = sqlc.arg(character_id)
   AND NOT (location_id = ANY(sqlc.arg(keep_location_ids)::bigint[]));
 
 -- ---------------------------------------------------------------------
--- Blueprint buildability (schema 122): per owned blueprint, folded by
+-- Blueprint buildability: per owned blueprint, folded by
 -- the worker from an account's blueprint, asset and skill snapshots.
 
 -- name: GetBlueprintBuildableFold :one
@@ -98,27 +98,6 @@ VALUES ($1, $2, $3)
 ON CONFLICT (user_id) DO UPDATE SET
     characters  = excluded.characters,
     computed_at = excluded.computed_at;
-
--- name: UpsertBlueprintBuildable :exec
-INSERT INTO blueprint_buildable (
-    user_id, character_id, item_id, blueprint_type, total_materials,
-    has_skills, has_materials, missing_skills, short_materials,
-    any_skills, any_materials, any_missing_skills, any_short_materials,
-    computed_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-ON CONFLICT (character_id, item_id) DO UPDATE SET
-    user_id             = excluded.user_id,
-    blueprint_type      = excluded.blueprint_type,
-    total_materials     = excluded.total_materials,
-    has_skills          = excluded.has_skills,
-    has_materials       = excluded.has_materials,
-    missing_skills      = excluded.missing_skills,
-    short_materials     = excluded.short_materials,
-    any_skills          = excluded.any_skills,
-    any_materials       = excluded.any_materials,
-    any_missing_skills  = excluded.any_missing_skills,
-    any_short_materials = excluded.any_short_materials,
-    computed_at         = excluded.computed_at;
 
 -- name: UpsertBlueprintBuildableBatch :exec
 INSERT INTO blueprint_buildable (
@@ -168,12 +147,6 @@ WHERE
     OR blueprint_buildable.any_missing_skills  IS DISTINCT FROM excluded.any_missing_skills
     OR blueprint_buildable.any_short_materials IS DISTINCT FROM excluded.any_short_materials;
 
--- name: DeleteBlueprintBuildableOlder :exec
--- Drops the account's verdicts the latest fold did not write: the
--- blueprints its characters no longer own.
-DELETE FROM blueprint_buildable
-WHERE user_id = sqlc.arg(user_id) AND computed_at < sqlc.arg(fold_at);
-
 -- name: DeleteBlueprintBuildableByUser :exec
 -- Drops all blueprint buildability verdicts for a user when no owned
 -- blueprints remain.
@@ -205,7 +178,7 @@ SELECT character_id, kind, fetched_at FROM character_snapshots
 WHERE character_id = ANY(sqlc.arg(character_ids)::bigint[]) AND kind = ANY(sqlc.arg(kinds)::text[]);
 
 -- ---------------------------------------------------------------------
--- Per-item stored asset rows (schema 208): folded alongside
+-- Per-item stored asset rows: folded alongside
 -- asset_location_values so the Assets page sorts, filters, and pages
 -- in SQL without pricing on render.
 -- ---------------------------------------------------------------------

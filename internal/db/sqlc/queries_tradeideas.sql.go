@@ -23,10 +23,10 @@ type GetTradeIdeasRow struct {
 	Model string         `json:"model"`
 }
 
-// Trade ideas for the home page (schema 030): the stored
+// Trade ideas for the home page: the stored
 // model answer, replaced per refresh. The widget reads this
 // row only; a failed refresh keeps the previous answer.
-// The rows column (schema 049) is the scanner CSV rows the
+// The rows column is the scanner CSV rows the
 // answer was written from, as a JSON array; the reader composes
 // each idea's figures from them.
 func (q *Queries) GetTradeIdeas(ctx context.Context) (GetTradeIdeasRow, error) {
@@ -51,7 +51,7 @@ type GetTradeIdeasAttemptRow struct {
 	Failures    int32     `json:"failures"`
 }
 
-// The last ask and the run of failures it ended (schema 043).
+// The last ask and the run of failures it ended.
 func (q *Queries) GetTradeIdeasAttempt(ctx context.Context) (GetTradeIdeasAttemptRow, error) {
 	row := q.db.QueryRow(ctx, getTradeIdeasAttempt)
 	var i GetTradeIdeasAttemptRow
@@ -71,7 +71,7 @@ type GetTradeIdeasPageRow struct {
 	Model string         `json:"model"`
 }
 
-// The Trade ideas page's own, longer answer (schema 046): row 2.
+// The Trade ideas page's own, longer answer: row 2.
 func (q *Queries) GetTradeIdeasPage(ctx context.Context) (GetTradeIdeasPageRow, error) {
 	row := q.db.QueryRow(ctx, getTradeIdeasPage)
 	var i GetTradeIdeasPageRow

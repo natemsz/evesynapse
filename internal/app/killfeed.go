@@ -1,7 +1,7 @@
 package app
 
 // ---------------------------------------------------------------------------
-// The killboard's ingest (schema 074): every killmail in New Eden.
+// The killboard's ingest: every killmail in New Eden.
 //
 // The public stream is zKillboard's R2Z2: one JSON file per killmail
 // at <base>/<sequence>.json, the sequence global and strictly

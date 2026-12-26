@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------
--- Ship replacement (schema 025), and who runs a corporation's
+-- Ship replacement, and who runs a corporation's
 -- programmes.
 -- ---------------------------------------------------------------------
 
@@ -181,7 +181,7 @@ WHERE id = sqlc.arg(id) AND op_id = sqlc.arg(op_id) AND character_id = ANY(sqlc.
   AND status = 'open' AND answered_at IS NULL;
 
 -- ---------------------------------------------------------------------
--- Replacement policies (schema 168).
+-- Replacement policies.
 -- ---------------------------------------------------------------------
 
 -- name: ListSRPPolicies :many

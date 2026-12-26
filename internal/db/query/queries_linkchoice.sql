@@ -1,4 +1,4 @@
--- What an account chose at sign-up (schema 048): the activities,
+-- What an account chose at sign-up: the activities,
 -- features and opted-in enhancements, as JSON, so the next character
 -- link opens with them preselected.
 

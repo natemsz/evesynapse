@@ -4,8 +4,8 @@ package appraise
 // remembers the share tokens an anonymous visitor created, so
 // the appraise page can show their recent appraisals and the
 // appraisal view can offer them its delete control. The cookie
-// is HMAC-signed with a per-install secret kept in the database
-// (schema 064): a token the holder was never given cannot be
+// is HMAC-signed with a per-install secret kept in the database:
+// a token the holder was never given cannot be
 // added by editing the cookie, and a tampered cookie verifies
 // as no history at all rather than erroring.
 

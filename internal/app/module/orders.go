@@ -38,7 +38,7 @@ type HeatKey struct {
 }
 
 // StationHeat reads how often each listed station's best price was
-// beaten in the trailing 12 hours (schema 120), in one stored read. A
+// beaten in the trailing 12 hours, in one stored read. A
 // pair with no stored row had no beats and reads as zero.
 func StationHeat(ctx context.Context, q *db.Queries, locations []int64) map[HeatKey]int64 {
 	beats := make(map[HeatKey]int64)

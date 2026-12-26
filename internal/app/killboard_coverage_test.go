@@ -241,8 +241,8 @@ func TestBackfillSkipsUnregistered(t *testing.T) {
 
 // TestPilotBackfillRestoresPrePermanenceProfile pins the one
 // exception to the backfill's once-only rule: a profile stamped
-// before kill involvement became permanent (the schema 127
-// step's applied_at, set to a fixed time here) is walked once
+// before kill involvement became permanent (the step
+// killInvolvementCutoff reads, set to a fixed time here) is walked once
 // more on offer, and its stamp moves past the cutoff, while a
 // profile stamped after the cutoff is left alone. Without the
 // exception, pilots whose involvement was pruned before it was

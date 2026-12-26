@@ -173,7 +173,7 @@ type GetMapLayersMetaRow struct {
 	BuiltAt time.Time `json:"built_at"`
 }
 
-// The live layers payload (schema 073).
+// The live layers payload.
 func (q *Queries) GetMapLayersMeta(ctx context.Context) (GetMapLayersMetaRow, error) {
 	row := q.db.QueryRow(ctx, getMapLayersMeta)
 	var i GetMapLayersMetaRow
@@ -243,7 +243,7 @@ WHERE kind = $1::text
 `
 
 // ---------------------------------------------------------------------
-// Place activity (schema 075): the collector's gate, the ingest-time
+// Place activity: the collector's gate, the ingest-time
 // distillation into the per-system and per-region figures the place
 // pages read, and the pages' own bounded reads. The hourly history
 // itself is written with set-based inserts in the collector (the
@@ -494,7 +494,7 @@ type ListMapSystemsRow struct {
 }
 
 // ---------------------------------------------------------------------
-// The universe map (schema 072): the builder's reads over the SDE
+// The universe map: the builder's reads over the SDE
 // geometry, and the one stored payload. Known space only: region IDs
 // from 11000000 up are wormhole space and the abyssal and void
 // pockets, none of which has a place on a stargate map.

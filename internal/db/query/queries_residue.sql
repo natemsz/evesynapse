@@ -1,4 +1,4 @@
--- The residue step's store (schema 091): completed passes and
+-- The residue step's store: completed passes and
 -- the notes they leave on a reading. Notes are written at ingest
 -- by the residue worker and read by nothing that renders; the
 -- review surface is their first reader.

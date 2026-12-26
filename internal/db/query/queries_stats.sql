@@ -145,7 +145,7 @@ DO UPDATE SET calls = stats_esi_hourly.calls + excluded.calls,
 DELETE FROM stats_esi_minute WHERE minute < sqlc.arg(cutoff)::timestamptz;
 
 -- name: UpsertStatsESIRoutes :exec
--- One minute's ESI calls per route and answer (schema 210), in one write.
+-- One minute's ESI calls per route and answer, in one write.
 INSERT INTO stats_esi_route_minute (minute, route, status, calls)
 SELECT sqlc.arg(minute)::timestamptz, unnest(sqlc.arg(routes)::text[]),
        unnest(sqlc.arg(statuses)::int[]), unnest(sqlc.arg(calls)::bigint[])
@@ -180,7 +180,7 @@ GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 1000;
 
 -- name: ListUnnamedIDs :many
 -- IDs POST /universe/names/ answered 404 for on their own since the
--- cutoff (schema 210): left out of later batches.
+-- cutoff: left out of later batches.
 SELECT id FROM esi_unnamed_ids
 WHERE id = ANY(sqlc.arg(ids)::bigint[]) AND checked_at >= sqlc.arg(since)::timestamptz;
 
@@ -261,7 +261,7 @@ ON CONFLICT (hour) DO UPDATE SET
 DELETE FROM stats_host_minute WHERE minute < sqlc.arg(cutoff)::timestamptz;
 
 -- The pg_stat_database cumulative counters, sampled each flush so
--- the admin System tab can show a 24-hour delta (schema 251).
+-- the admin System tab can show a 24-hour delta.
 -- name: UpsertStatsDB :exec
 INSERT INTO stats_db_minute (minute, temp_bytes, deadlocks)
 VALUES (sqlc.arg(minute)::timestamptz, sqlc.arg(temp_bytes), sqlc.arg(deadlocks))

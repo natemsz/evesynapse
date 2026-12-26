@@ -1,6 +1,6 @@
 package app
 
-// Unified pricing store (schema 205): resident in-memory indexes for Layer 2
+// Unified pricing store: resident in-memory indexes for Layer 2
 // HistoryAnchor and Layer 3 ItemPrice snapshots when LOW_RAM_MODE=0, with
 // bounded primary-key Postgres lookups when LOW_RAM_MODE=1 or before boot load.
 //
@@ -475,9 +475,9 @@ func (app *Application) GetItemPrices(ctx context.Context, regionID int64, typeI
 		}
 	}
 	// Bounded cold-start / fixture bootstrap: if any requested IDs have no
-	// row in market_item_prices yet (e.g., first seconds after upgrading to
-	// schema 205 before sweeps land, or tests seeding legacy tables directly),
-	// perform a bounded PK lookup for ONLY the still-missing IDs.
+	// row in market_item_prices yet (a new install before its first sweep,
+	// or a test that fills only the stat tables), perform a bounded PK
+	// lookup for ONLY the still-missing IDs.
 	if len(out) < len(ids) {
 		var stillMissing []int64
 		for _, id := range ids {

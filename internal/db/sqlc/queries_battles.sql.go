@@ -1329,7 +1329,7 @@ type UpsertBattleFightRow struct {
 	Inserted bool  `json:"inserted"`
 }
 
-// Fight analysis (schema 124, battle_ingest.go, battle_correlate.go,
+// Fight analysis (battle_ingest.go, battle_correlate.go,
 // battle_pages.go).
 // A fight posted again (Axon restarted, a retry) replaces its frame
 // and totals; its share link and sharing choice stay.

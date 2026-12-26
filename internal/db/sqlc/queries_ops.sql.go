@@ -84,7 +84,7 @@ type CreateFleetParams struct {
 }
 
 // ---------------------------------------------------------------------
-// Fleets (schema 165): owners, access rules, commanders, share links.
+// Fleets: owners, access rules, commanders, share links.
 // ---------------------------------------------------------------------
 func (q *Queries) CreateFleet(ctx context.Context, arg CreateFleetParams) (int64, error) {
 	row := q.db.QueryRow(ctx, createFleet,
@@ -274,7 +274,7 @@ SELECT op_id, payload, revision, computed_at FROM op_composition WHERE op_id = $
 `
 
 // ---------------------------------------------------------------------
-// The live fleet (schema 167).
+// The live fleet.
 // ---------------------------------------------------------------------
 func (q *Queries) GetOpComposition(ctx context.Context, opID int64) (OpComposition, error) {
 	row := q.db.QueryRow(ctx, getOpComposition, opID)
@@ -398,7 +398,7 @@ type ListCharacterCorporationsByUserRow struct {
 }
 
 // ---------------------------------------------------------------------
-// Ops (schema 014): EveSynapse's own calendar entries and the
+// Ops: EveSynapse's own calendar entries and the
 // sign-ups to them.
 // ---------------------------------------------------------------------
 // The corporation of each of an account's characters.
@@ -922,7 +922,7 @@ type ListOpsToCaptureParams struct {
 }
 
 // ---------------------------------------------------------------------
-// Attendance (schema 015).
+// Attendance.
 // ---------------------------------------------------------------------
 // Ops whose fleet may be up right now: not cancelled, and inside the
 // window from a little before the start to a little after the end.

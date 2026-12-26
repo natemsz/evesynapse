@@ -318,7 +318,7 @@ type ListUnnamedIDsParams struct {
 }
 
 // IDs POST /universe/names/ answered 404 for on their own since the
-// cutoff (schema 210): left out of later batches.
+// cutoff: left out of later batches.
 func (q *Queries) ListUnnamedIDs(ctx context.Context, arg ListUnnamedIDsParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, listUnnamedIDs, arg.Ids, arg.Since)
 	if err != nil {
@@ -2485,7 +2485,7 @@ type UpsertStatsDBParams struct {
 }
 
 // The pg_stat_database cumulative counters, sampled each flush so
-// the admin System tab can show a 24-hour delta (schema 251).
+// the admin System tab can show a 24-hour delta.
 func (q *Queries) UpsertStatsDB(ctx context.Context, arg UpsertStatsDBParams) error {
 	_, err := q.db.Exec(ctx, upsertStatsDB, arg.Minute, arg.TempBytes, arg.Deadlocks)
 	return err
@@ -2555,7 +2555,7 @@ type UpsertStatsESIRoutesParams struct {
 	Calls    []int64   `json:"calls"`
 }
 
-// One minute's ESI calls per route and answer (schema 210), in one write.
+// One minute's ESI calls per route and answer, in one write.
 func (q *Queries) UpsertStatsESIRoutes(ctx context.Context, arg UpsertStatsESIRoutesParams) error {
 	_, err := q.db.Exec(ctx, upsertStatsESIRoutes,
 		arg.Minute,

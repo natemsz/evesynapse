@@ -1,6 +1,6 @@
 package app
 
-// The stored market book (schema 050): a completed region sweep
+// The stored market book: a completed region sweep
 // keeps the top orders per side, and the Market page serves them
 // to anonymous visitors -- figures over the whole book from the
 // sweep's stats row, never recomputed from the truncated top.

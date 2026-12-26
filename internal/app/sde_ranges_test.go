@@ -1,6 +1,6 @@
 package app
 
-// Mutaplasmid roll ranges (schema 055): the SDE's
+// Mutaplasmid roll ranges: the SDE's
 // dynamicItemAttributes table is the ground truth the abyssal
 // corpus divides by, so its parse is pinned to the live
 // dataset's rows for a real mutator, and the store proves an

@@ -82,7 +82,7 @@ type tvPassState struct {
 	arrivalsSeen  map[int64]time.Time                       // contract -> stamp, inside the overlap
 	observed      map[int64]db.TrueValueContractObservation // contract -> observation last written
 
-	// The certain tier (schema 052): sale samples harvested
+	// The certain tier: sale samples harvested
 	// from linked characters' own contracts that ESI reports
 	// finished, kept apart from the corpus's listing samples.
 	fulfilled     map[int64][]tvContractSample // thin type -> fulfilled-sale samples
@@ -163,8 +163,7 @@ type tvContractSample struct {
 // (tvRuleBlueprint). No other evidence is cut off at a window:
 // thin types, contract-only items and ships weight samples by
 // age (tvSampleWeight) out to tvEvidenceRetention, and a type's
-// last verified estimate is carried when its evidence ages out
-// (schema 219).
+// last verified estimate is carried when its evidence ages out.
 const tvSampleWindow = 14 * 24 * time.Hour
 
 // tvEvidenceRetention bounds how long evidence is KEPT --
@@ -403,7 +402,7 @@ func (app *Application) refreshTrueValues(ctx context.Context) {
 	vanished := make(map[int64][]tvContractSample)
 	if rows, err := app.queries.ListTVObservationSamples(ctx, db.ListTVObservationSamplesParams{
 		// Every stored exit: the purge already keeps confirmed sales
-		// and each type's newest 15 however old (schema 219), and the
+		// and each type's newest 15 however old, and the
 		// rules' windows and age weights decide what counts.
 		Blueprints: false, VanishedSince: time.Time{}, IncludeLive: false, AsOf: now,
 	}); err == nil {
@@ -620,7 +619,7 @@ func (app *Application) refreshTrueValues(ctx context.Context) {
 			rows = append(rows, db.TrueValue{TypeID: typeID, ComputedAt: now, ProfileVersion: trueValueProfileVersion})
 		}
 	}
-	// Proof is never cleared for age alone (schema 219): a type that is
+	// Proof is never cleared for age alone: a type that is
 	// still thin or contract-only and whose evidence produced no
 	// estimate this pass keeps its last verified one, with the time of
 	// the evidence behind it. Newer evidence replaces it; a type that
@@ -862,7 +861,7 @@ func (app *Application) storeTrueValues(ctx context.Context, rows []db.TrueValue
 		}
 		if est, ok := storedEstimate(row); ok {
 			// An estimate's as-of is its newest evidence, so a carried
-			// estimate shows how old its proof is (schema 219).
+			// estimate shows how old its proof is.
 			if row.EstEvidenceAt.Valid && !row.EstEvidenceAt.Time.IsZero() {
 				ts = row.EstEvidenceAt.Time
 			}
@@ -919,7 +918,7 @@ func carryVerifiedEstimates(rows []db.TrueValue, existing map[int64]db.TrueValue
 const trueValuesDailyKeepDays = 400
 
 // trueValuesDailySeedKind records the one rebuild of past days from the
-// stored contract observations (schema 219).
+// stored contract observations.
 const trueValuesDailySeedKind = "true_values_daily_seed_v1"
 
 // snapshotTrueValuesDaily writes today's estimate of every type that has
@@ -1543,7 +1542,7 @@ func tvStoredPricerFrom(market tvMarketSell, stored map[int64]db.TrueValue) tvSt
 
 // ---------------------------------------------------------------------------
 // Contracts: the sell-side signal for thin types, in three
-// evidence tiers (schema 052). A contract is evidence only in
+// evidence tiers. A contract is evidence only in
 // context -- public contracts are full of scams, mislabels
 // and bundled fits -- so every sample has to earn it: the
 // item list must name the thin type cleanly (see

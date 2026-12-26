@@ -221,7 +221,7 @@ func sectionForPage(page string) string {
 	case "home.html":
 		return "home"
 	case "character.html", "characters.html",
-		"assets.html", "profit.html",
+		"assets.html", "profit.html", "profit_blueprint.html",
 		"killmails.html", "notifications.html":
 		return "pilot"
 	case "fleets.html", "fleet.html", "fleet_composition.html", "fleet_form.html", "fleet_history.html", "fleet_hidden.html", "fleet_permissions.html", "fleet_report.html", "fleet_leaders.html", "fleet_srp.html", "srp.html", "fleet_example.html":

@@ -163,9 +163,8 @@ type assignRow struct {
 // panel: one lane per pilot (or slot group), with each stage starting
 // after the stage below finishes in InOrder mode.
 type ganttTimeline struct {
-	TotalText string
-	Ticks     []ganttTick
-	Lanes     []ganttLane
+	Ticks []ganttTick
+	Lanes []ganttLane
 }
 
 type ganttTick struct {
@@ -580,11 +579,11 @@ func (r *planRun) categoryToggles() {
 			Label:     c.Label(),
 			CatKey:    string(c),
 			Bought:    choices.BuyCategory[c],
-			ReactHref: p.planHref(v, map[string]string{"buy": encodeCats(react), "o": encodeOverrides(withoutCat(g, choices.Override, c)), "optimize": ""}),
-			BuyHref:   p.planHref(v, map[string]string{"buy": encodeCats(buy), "o": encodeOverrides(withoutCat(g, choices.Override, c)), "optimize": ""}),
+			ReactHref: p.planHref(v, map[string]string{"tab": "", "buy": encodeCats(react), "o": encodeOverrides(withoutCat(g, choices.Override, c)), "optimize": ""}),
+			BuyHref:   p.planHref(v, map[string]string{"tab": "", "buy": encodeCats(buy), "o": encodeOverrides(withoutCat(g, choices.Override, c)), "optimize": ""}),
 		})
 	}
-	v.OptimizeHref = p.planHref(v, map[string]string{"optimize": "1", "o": "", "buy": ""})
+	v.OptimizeHref = p.planHref(v, map[string]string{"tab": "", "optimize": "1", "o": "", "buy": ""})
 }
 
 // kpisAndShopping fills the stat tiles, the shopping list and the
@@ -728,8 +727,8 @@ func (r *planRun) excess() {
 // the finish time under the stage model, and each pilot's batch.
 func (r *planRun) schedule() {
 	p, g, v, plan, opt := r.p, r.g, r.v, r.plan, r.opt
-	v.SchedListHref = p.planHref(v, map[string]string{"sched": ""})
-	v.SchedTimelineHref = p.planHref(v, map[string]string{"sched": "timeline"})
+	v.SchedListHref = p.planHref(v, map[string]string{"tab": "sched", "sched": ""})
+	v.SchedTimelineHref = p.planHref(v, map[string]string{"tab": "sched", "sched": "timeline"})
 	order := append([]int64(nil), plan.Reacted...)
 	slices.SortStableFunc(order, func(a, b int64) int { return cmp.Compare(plan.Nodes[b].Depth, plan.Nodes[a].Depth) })
 	type flatJob struct {
@@ -987,7 +986,7 @@ func (r *planRun) buildStages() chainmap.Map {
 						facts = append(facts, "reacting saves "+humanize.ISKCompact(buyCost-reactCost))
 					}
 				}
-				c.ToggleHref = p.planHref(v, map[string]string{"o": encodeOverrides(over), "optimize": ""})
+				c.ToggleHref = p.planHref(v, map[string]string{"tab": "", "o": encodeOverrides(over), "optimize": ""})
 				group[id] = 1
 			default:
 				raw = true
@@ -1522,7 +1521,7 @@ func (r *planRun) buildTimeline() {
 		return
 	}
 
-	tl := &ganttTimeline{TotalText: dur(makespan)}
+	tl := &ganttTimeline{}
 	for i := 0; i <= 4; i++ {
 		frac := float64(i) / 4.0
 		sec := int64(math.Round(float64(makespan) * frac))

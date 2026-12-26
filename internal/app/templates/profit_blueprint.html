@@ -8,6 +8,8 @@
 <div class="l-head">
   <p class="l-head-sum"><a href="{{.Back}}">Back to Profit Analysis</a></p>
 </div>
+<section class="l-panel">
+{{if .Name}}<h2 class="l-keepcase">{{itemLink .TypeID .Name}}</h2>{{end}}
 <p class="prose">Each delivered job, what it made and what became of it. Sales are matched to a job's output oldest first; where that isn't right, say what happened.</p>
 {{if .KillLost}}<p class="pf-note"><small>Your killmails show {{.KillLost}} of this item lost since these jobs delivered; {{.KillMarked}} are marked lost here. Mark any that were from these jobs below.</small></p>{{end}}
 {{if .Jobs}}
@@ -64,6 +66,7 @@
 {{else}}
 <p><small>No delivered jobs for this blueprint in these books.</small></p>
 {{end}}
+</section>
 </div>
 {{end}}
 {{end}}

@@ -1,11 +1,11 @@
 /* Implant solver, inside the Doesn't-fit ribbon. */
 .fit-solve { flex: 1 1 100%; margin-top: 0.15rem; }
 .fit-solve-btn {
-  padding: 0.3rem 0.7rem; border: 1px solid rgba(255, 122, 92, 0.6);
-  border-radius: var(--r-sm); background: rgba(198, 47, 16, 0.16);
-  color: #ffb59d; font-size: var(--fs-xs); cursor: pointer;
+  padding: 0.3rem 0.7rem; border: 1px solid color-mix(in srgb, var(--bad) 55%, transparent);
+  border-radius: var(--r-sm); background: color-mix(in srgb, var(--bad) 16%, transparent);
+  color: var(--text-bright); font-size: var(--fs-xs); cursor: pointer;
 }
-.fit-solve-btn:hover { background: rgba(198, 47, 16, 0.3); }
+.fit-solve-btn:hover { background: color-mix(in srgb, var(--bad) 30%, transparent); }
 .fit-solve-out { margin-top: 0.45rem; font-size: var(--fs-sm); }
 .fit-solve-pick { margin-bottom: 0.25rem; }
 .fit-solve-apply {
@@ -778,7 +778,7 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
   padding: 0.5rem 0.7rem;
   margin: 0.6rem 0;
 }
-.fit-notice.err { border-color: var(--bad); background: rgba(198, 47, 16, 0.08); }
+.fit-notice.err { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 8%, transparent); }
 /* Unified search row: family chips + filters. */
 .fit-searchrow {
   display: flex;

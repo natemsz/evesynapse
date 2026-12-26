@@ -249,28 +249,7 @@ function drawPlanWires(cols) {
   });
 }
 
-// --- tabs and presets ---
-function showTab(name) {
-  ["tree", "time", "buy", "cost"].forEach(function (n) {
-    var panel = $("plan-tab-" + n);
-    if (panel) panel.hidden = n !== name;
-  });
-  section.querySelectorAll("[data-plan-tab]").forEach(function (btn) {
-    var on = btn.getAttribute("data-plan-tab") === name;
-    btn.setAttribute("aria-selected", on ? "true" : "false");
-    if (on) btn.setAttribute("data-active", "1");
-    else btn.removeAttribute("data-active");
-  });
-  if (name === "tree" && window.EveSynapseChainMap) {
-    var cols = document.querySelector("#plan-map .plan-map-cols");
-    if (cols) {
-      requestAnimationFrame(function () {
-        drawPlanWires(cols);
-      });
-    }
-  }
-}
-
+// --- presets ---
 function setPreset(name) {
   preset = name;
   overrides = {};
@@ -1078,10 +1057,6 @@ function onRecalc(ev) {
   var asked = window.location.pathname + "?" + sp.toString();
   sp.delete("save");
   var url = window.location.pathname + "?" + sp.toString();
-  var cur = "tree";
-  section.querySelectorAll("[data-plan-tab]").forEach(function (b) {
-    if (b.getAttribute("aria-selected") === "true") cur = b.getAttribute("data-plan-tab");
-  });
   fetch(asked, { headers: { Accept: "text/html" } }).then(function (r) {
     if (!r.ok) throw new Error("recalc unavailable");
     return r.text();
@@ -1100,7 +1075,7 @@ function onRecalc(ev) {
       old.remove();
     });
     host.innerHTML = fresh.innerHTML;
-    window.history.replaceState(null, "", url);
+    window.EveSynapseContent.keepScroll(url);
     var csv = document.getElementById("csv-export");
     if (csv) {
       csv.setAttribute("href", url + (url.indexOf("?") === -1 ? "?" : "&") + "format=csv");
@@ -1108,9 +1083,11 @@ function onRecalc(ev) {
     section = document.getElementById("plan");
     if (!section) throw new Error("recalc unavailable");
     wireStatic();
+    // The shell's widgets (the tabs, the dialogs' fields) arm on the
+    // fresh plan the way they do after a swap.
+    document.dispatchEvent(new CustomEvent("evesynapse:content-ready", { detail: { root: host } }));
     return loadJSON();
   }).then(function () {
-    showTab(cur);
     var back = $("plan-settings-toggle");
     if (back) back.focus({ preventScroll: true });
   }).catch(function () {
@@ -1127,9 +1104,6 @@ function wireStatic() {
     btn.addEventListener("click", function () { setPreset(btn.getAttribute("data-plan-preset")); });
   });
   syncPresetButtons();
-  section.querySelectorAll("[data-plan-tab]").forEach(function (btn) {
-    btn.addEventListener("click", function () { showTab(btn.getAttribute("data-plan-tab")); });
-  });
   section.querySelectorAll("[data-plan-insp-close]").forEach(function (link) {
     link.addEventListener("click", function (ev) {
       ev.preventDefault();
@@ -1280,10 +1254,12 @@ init();
 // against the swapped-in DOM whenever the new page carries a
 // plan. This listener is registered whatever the first page was:
 // the search page has no plan, and picking a product from it is
-// the swap that brings the first one in. Per-plan state resets first: the header figures on the
-// fresh page describe the default preset, not the last plan's.
+// the swap that brings the first one in. The plan already wired is left
+// alone. A new one starts from the default preset, which its header
+// figures describe.
 document.addEventListener("evesynapse:content-ready", function () {
-  if (!document.getElementById("plan-wrap")) return;
+  var plan = document.getElementById("plan");
+  if (!plan || plan === section) return;
   preset = "optimized";
   overrides = {};
   selected = "0";

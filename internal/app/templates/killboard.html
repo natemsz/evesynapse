@@ -176,6 +176,10 @@
     <ol>{{range .Top.Systems}}<li><a href="/intel/kills/?system={{.ID}}"><span class="kb-top-sec sec sec-{{.Tier}}">{{.Note}}</span><span class="kb-top-n">{{.Name}}</span><span class="kb-top-c">{{.Count}}</span></a></li>{{end}}</ol>
   </section>{{end}}
   {{end}}
+  {{if not (or .Top.TopShips .Top.Ships .Top.Systems .Top.Alliances .Top.Pilots)}}<section class="kb-top">
+    <h2>Leaders</h2>
+    <p class="l-note">No kills in this time yet.</p>
+  </section>{{end}}
   <a class="kb-top-more" href="{{if .Top.LeadersHref}}{{.Top.LeadersHref}}{{else}}{{.LeadersHref}}{{end}}">Full leaderboards</a>
 </aside>
 {{end}}

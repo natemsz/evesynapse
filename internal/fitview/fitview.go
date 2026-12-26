@@ -2219,7 +2219,7 @@ func (app *Builder) FitPilotImplants(ctx context.Context, pilotID, cloneID int64
 		loc := app.env.LocationTitle(ctx, c.LocationID, c.LocationType)
 		clones = append(clones, FitCloneOption{
 			ID:       c.JumpCloneID,
-			Name:     name + " — " + loc,
+			Name:     name + " · " + loc,
 			Implants: len(c.Implants),
 		})
 	}

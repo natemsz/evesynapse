@@ -68,34 +68,34 @@
   </div>{{end}}{{end}}
 </div>
 
-<section class="l-panel rx-work" data-rx-tabs-root>
-  <div class="l-tabbar" role="tablist" aria-label="Reaction plan views">
-    <a role="tab" href="{{$v.TabChainHref}}" data-rx-tab="chain" aria-selected="{{if eq $v.Tab "chain"}}true{{else}}false{{end}}"{{if eq $v.Tab "chain"}} data-active="1"{{end}}>Reaction chain</a>
-    <a role="tab" href="{{$v.TabSchedHref}}" data-rx-tab="sched" aria-selected="{{if eq $v.Tab "sched"}}true{{else}}false{{end}}"{{if eq $v.Tab "sched"}} data-active="1"{{end}}>Schedule</a>
-    <a role="tab" href="{{$v.TabShopHref}}" data-rx-tab="shop" aria-selected="{{if eq $v.Tab "shop"}}true{{else}}false{{end}}"{{if eq $v.Tab "shop"}} data-active="1"{{end}}>Shopping list{{if $v.Shop}} <span class="cnt">{{len $v.Shop}}</span>{{end}}</a>
-    <a role="tab" href="{{$v.TabJobsHref}}" data-rx-tab="jobs" aria-selected="{{if eq $v.Tab "jobs"}}true{{else}}false{{end}}"{{if eq $v.Tab "jobs"}} data-active="1"{{end}}>Running jobs <span class="cnt">{{len $v.Installed}}</span></a>
-  </div>
-  <p class="cmap-legend"><span><i class="cmap-key cmap-key--build"></i>react</span> <span><i class="cmap-key cmap-key--buy"></i>buy</span> <span><i class="cmap-key cmap-key--have"></i>covered</span> <span><i class="cmap-key cmap-key--pick"></i>selected path</span></p>
+<section class="l-panel rx-work">
+  <nav class="l-tabbar" role="tablist" aria-label="Reaction plan views" data-tabs data-tabs-param="tab">
+    <a role="tab" id="rx-chain-tab" aria-controls="rx-chain" aria-selected="{{eq $v.Tab "chain"}}" href="{{$v.TabChainHref}}" data-no-swap>Reaction chain</a>
+    <a role="tab" id="rx-sched-tab" aria-controls="rx-sched" aria-selected="{{eq $v.Tab "sched"}}" href="{{$v.TabSchedHref}}" data-no-swap>Schedule</a>
+    <a role="tab" id="rx-shop-tab" aria-controls="rx-shop" aria-selected="{{eq $v.Tab "shop"}}" href="{{$v.TabShopHref}}" data-no-swap>Shopping list{{if $v.Shop}} <span class="cnt">{{len $v.Shop}}</span>{{end}}</a>
+    <a role="tab" id="rx-jobs-tab" aria-controls="rx-jobs" aria-selected="{{eq $v.Tab "jobs"}}" href="{{$v.TabJobsHref}}" data-no-swap>Running jobs <span class="cnt">{{len $v.Installed}}</span></a>
+  </nav>
 
-  <div class="rx-pane rx-chain" role="tabpanel" data-rx-pane="chain"{{if ne $v.Tab "chain"}} hidden{{end}}>
+  <div id="rx-chain" role="tabpanel" aria-labelledby="rx-chain-tab"{{if ne $v.Tab "chain"}} hidden{{end}}>
+    <p class="cmap-legend"><span><i class="cmap-key cmap-key--build"></i>react</span> <span><i class="cmap-key cmap-key--buy"></i>buy</span> <span><i class="cmap-key cmap-key--have"></i>covered</span> <span><i class="cmap-key cmap-key--pick"></i>selected path</span></p>
     {{if or $v.Cats $v.OptimizeHref}}<div class="rx-chain-bar">{{range $v.Cats}}<span class="rx-cat"><span class="rx-cat-l rx-cat-tag rx-cat-{{.CatKey}}">{{.Label}}</span> <span class="l-seg"><a{{if not .Bought}} class="on" aria-current="true"{{end}} href="{{.ReactHref}}">React all</a><a{{if .Bought}} class="on" aria-current="true"{{end}} href="{{.BuyHref}}">Buy all</a></span></span>{{end}}{{if $v.OptimizeHref}}<a class="btn" href="{{$v.OptimizeHref}}">Optimize chain</a>{{end}}</div>{{end}}
     {{template "chain-map" $v.Map}}
     <p class="field-hint">REACT makes a product from its inputs, BUY buys it; click a chip to switch or click a card to highlight its path. Each card prices the need it shows, after stock and running jobs, with job fees; bars compare the cards in a stage.</p>
   </div>
 
-  <div class="rx-pane rx-sched" role="tabpanel" data-rx-pane="sched" data-rx-sched-root{{if ne $v.Tab "sched"}} hidden{{end}}>
+  <div class="rx-sched" id="rx-sched" role="tabpanel" aria-labelledby="rx-sched-tab"{{if ne $v.Tab "sched"}} hidden{{end}}>
     <div class="rx-panel-head">
       <h2 id="rx-sched-h">Job schedule</h2>
       <div class="rx-sched-head-r">
         <span class="field-hint">{{$v.SchedNote}}</span>
-        {{if $v.Timeline}}<div class="l-seg rx-views" role="tablist" aria-label="Schedule view">
-          <a role="tab" href="{{$v.SchedListHref}}" data-rx-sched-tab="list" aria-selected="{{if ne $v.SchedView "timeline"}}true{{else}}false{{end}}">List</a>
-          <a role="tab" href="{{$v.SchedTimelineHref}}" data-rx-sched-tab="timeline" aria-selected="{{if eq $v.SchedView "timeline"}}true{{else}}false{{end}}">Timeline</a>
+        {{if $v.Timeline}}<div class="l-seg rx-views" role="tablist" aria-label="Schedule view" data-tabs data-tabs-param="sched">
+          <a role="tab" id="rx-list-tab" aria-controls="rx-list" aria-selected="{{ne $v.SchedView "timeline"}}" href="{{$v.SchedListHref}}" data-no-swap>List</a>
+          <a role="tab" id="rx-timeline-tab" aria-controls="rx-timeline" aria-selected="{{eq $v.SchedView "timeline"}}" href="{{$v.SchedTimelineHref}}" data-no-swap>Timeline</a>
         </div>{{end}}
       </div>
     </div>
     {{if $v.Finish}}<p class="rx-finish">{{$v.Finish}}</p>{{end}}
-    <div class="rx-sched-pane-list" data-rx-sched-pane="list"{{if and $v.Timeline (eq $v.SchedView "timeline")}} hidden{{end}}>
+    <div class="rx-list" id="rx-list"{{if $v.Timeline}} role="tabpanel" aria-labelledby="rx-list-tab"{{end}}{{if and $v.Timeline (eq $v.SchedView "timeline")}} hidden{{end}}>
       {{if $v.Schedule}}
       <ul class="rx-sched-list">
         {{range $v.Schedule}}<li><span class="rx-sched-name">{{.Name}} <span class="rx-cat-tag rx-cat-{{.CatKey}}">{{.Category}}</span></span><span class="rx-sched-jobs">{{range .Jobs}}<span>{{.}}</span>{{end}}</span></li>{{end}}
@@ -110,7 +110,7 @@
       {{end}}
     </div>
     {{if $v.Timeline}}
-    <div class="rx-sched-pane-tl" data-rx-sched-pane="timeline"{{if ne $v.SchedView "timeline"}} hidden{{end}}>
+    <div class="rx-timeline" id="rx-timeline" role="tabpanel" aria-labelledby="rx-timeline-tab"{{if ne $v.SchedView "timeline"}} hidden{{end}}>
       <div class="rx-gantt" role="region" aria-label="Job timeline">
         <div class="rx-gantt-axis" aria-hidden="true">
           <div class="rx-gantt-label"></div>
@@ -125,12 +125,11 @@
         </div>
         {{end}}
       </div>
-      <p class="field-hint">Total makespan {{$v.Timeline.TotalText}}. Narrow screens show the list view instead.</p>
     </div>
     {{end}}
   </div>
 
-  <div class="rx-pane rx-shop" role="tabpanel" data-rx-pane="shop"{{if ne $v.Tab "shop"}} hidden{{end}}>
+  <div id="rx-shop" role="tabpanel" aria-labelledby="rx-shop-tab"{{if ne $v.Tab "shop"}} hidden{{end}}>
     <div class="rx-panel-head">
       <h2 id="rx-shop-h">Shopping list <small>{{$v.ShopTotal}}</small></h2>
       {{if $v.Multibuy}}<div class="rx-shop-act">
@@ -156,7 +155,7 @@
     {{end}}
   </div>
 
-  <div class="rx-pane rx-installed" role="tabpanel" data-rx-pane="jobs"{{if ne $v.Tab "jobs"}} hidden{{end}}>
+  <div id="rx-jobs" role="tabpanel" aria-labelledby="rx-jobs-tab"{{if ne $v.Tab "jobs"}} hidden{{end}}>
     {{template "rx-installed" .}}
   </div>
 </section>

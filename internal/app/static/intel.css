@@ -116,7 +116,7 @@
   & .fw-pct b { text-align: right; font-family: var(--font-num); font-weight: var(--fw-num); color: var(--text-bright); }
 
   & .fw-others { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: var(--space-3) var(--space-5); }
-  & .fw-others article { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.5rem; }
+  & .fw-others article { display: grid; gap: .6rem; }
   & .fw-others h3 { display: flex; align-items: center; gap: .6rem; margin: 0; }
   & .fw-others dl { display: flex; flex-wrap: wrap; gap: .3rem 1.3rem; margin: 0; }
   & .fw-others dd { margin: 0; font-family: var(--font-num); font-variant-numeric: tabular-nums; }

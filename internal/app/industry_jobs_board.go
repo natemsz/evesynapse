@@ -485,7 +485,7 @@ func jobTicks(now time.Time, total time.Duration, every int) []jobTick {
 	for t := day; t.Before(now.Add(total)); t = t.Add(time.Duration(every) * time.Hour) {
 		left := float64(t.Sub(now)) / float64(total) * 100
 		// A mark on top of "Now" or past the edge cannot be read.
-		if left < 6 || left > 97 {
+		if left < 8 || left > 97 {
 			continue
 		}
 		tick := jobTick{Left: left, Label: t.Format("15:04")}

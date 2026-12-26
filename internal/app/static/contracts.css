@@ -803,7 +803,7 @@
 .ab-mstats { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 0.35rem; font-size: var(--fs-xs); }
 .ab-mstats-conf { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .ab-mstats-lbl { color: var(--muted); font-family: var(--font-display); font-size: var(--fs-2xs); font-weight: var(--fw-display); text-transform: uppercase; letter-spacing: 0.08em; }
-.ab-conf-badge { display: inline-flex; align-items: center; padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 600; border: 1px solid var(--hairline); background: var(--row-alt); }
+.ab-conf-badge { display: inline-flex; align-items: center; padding: 0.15rem 0.45rem; border-radius: var(--r-sm); font-weight: 600; border: 1px solid var(--hairline); background: var(--row-alt); }
 .ab-conf-very-high, .ab-conf-high { color: var(--good); border-color: color-mix(in srgb, var(--good) 40%, transparent); }
 .ab-conf-medium { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
 .ab-conf-low { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }

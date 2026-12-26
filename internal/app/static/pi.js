@@ -32,10 +32,8 @@
       // The address keeps the settings, not the one-off "cover"
       // request: a reload shows the planets now ticked.
       params.delete("cover");
-      if (window.history && window.history.replaceState) {
-        window.history.replaceState(null, "", "/industry/pi/?" + params.toString() +
-          (view && view !== "pi-plan" ? "#" + view : ""));
-      }
+      window.EveSynapseContent.keepScroll("/industry/pi/?" + params.toString() +
+        (view && view !== "pi-plan" ? "#" + view : ""));
       // The shell's widgets (tabs, the settings sheet, table cards)
       // arm on the fresh region the way they do after a swap; this
       // file's own boot listens for the same event.

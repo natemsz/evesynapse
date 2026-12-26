@@ -253,20 +253,19 @@ type assetSearch struct {
 
 // assetsPageView is the Assets page body.
 type assetsPageView struct {
-	Loaded     bool
-	Deep       bool // a place, container or search is picked, so a phone shows the main pane instead of the directory
-	Warming    bool
-	Syncing    []string // characters in scope whose first sync has not landed
-	Stacks     int64
-	TotalItems int64
-	Places     int
-	TotalText  string // the account's total estimated value, from the stored fold
-	HasTotal   bool
-	Selector   assetScopeSelector
-	Directory  []assetDirEntry
-	Matrix     *assetMatrix
-	Search     *assetSearch
-	Filters    []module.NavLink
+	Loaded    bool
+	Deep      bool // a place, container or search is picked, so a phone shows the main pane instead of the directory
+	Warming   bool
+	Syncing   []string // characters in scope whose first sync has not landed
+	ItemsText string   // how many items, with separators
+	Places    int
+	TotalText string // the account's total estimated value, from the stored fold
+	HasTotal  bool
+	Selector  assetScopeSelector
+	Directory []assetDirEntry
+	Matrix    *assetMatrix
+	Search    *assetSearch
+	Filters   []module.NavLink
 	// The state the save-filter form carries.
 	FormQuery     string
 	FormTab       string
@@ -655,7 +654,7 @@ func (app *Application) buildAssetsPage(ctx context.Context, userID int64, chara
 		view.Directory = app.buildAssetDirectoryFromStore(ctx, userID, syncedChars, st)
 		for _, e := range view.Directory {
 			if e.All {
-				view.Stacks, view.TotalItems = e.Stacks, e.Items
+				view.ItemsText = esi.FormatInt(e.Items)
 				if e.HasValue {
 					view.TotalText, view.HasTotal = e.ValueText, true
 				}
@@ -698,7 +697,7 @@ func (app *Application) buildAssetsPage(ctx context.Context, userID int64, chara
 	view.Directory = app.buildAssetDirectory(ctx, userID, datas, st, lk)
 	for _, e := range view.Directory {
 		if e.All {
-			view.Stacks, view.TotalItems = e.Stacks, e.Items
+			view.ItemsText = esi.FormatInt(e.Items)
 			if e.HasValue {
 				view.TotalText, view.HasTotal = e.ValueText, true
 			}

@@ -39,7 +39,7 @@
       {{range .Rows}}
       <tr>
         <td><a href="{{.Href}}"><time datetime="{{rfc3339 .At}}">{{.When}}</time></a></td>
-        <td>{{if .SystemName}}{{systemLink .SystemID .SystemName}}{{else}}<span class="bt-dim">Unplaced</span>{{end}}</td>
+        <td>{{if .SystemName}}{{if .SecKnown}}{{secBadge .SecText .SecTier}} {{end}}{{systemLink .SystemID .SystemName}}{{mapJump .SystemID .SystemName}}{{else}}<span class="bt-dim">Unplaced</span>{{end}}</td>
         <td>{{charLink $.Battles.Viewer .CharacterID .Listener}}</td>
         <td class="num">{{.Length}}</td>
         <td><a class="bt-result bt-result-{{.Outcome}}" href="{{.Href}}">{{.OutcomeText}}</a>{{if or .Kills .Losses}} <span class="bt-dim">{{.Kills}} / {{.Losses}}</span>{{end}}</td>

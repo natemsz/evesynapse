@@ -69,6 +69,9 @@ type battleIndexRow struct {
 	At          time.Time
 	SystemID    int64
 	SystemName  string
+	SecText     string
+	SecTier     int
+	SecKnown    bool
 	Listener    string
 	CharacterID int64
 	Length      string
@@ -104,6 +107,9 @@ type battleView struct {
 	SystemID    int64
 	SystemName  string
 	SystemNote  string
+	SecText     string
+	SecTier     int
+	SecKnown    bool
 	Listener    string
 	CharacterID int64
 	Hull        string
@@ -427,6 +433,9 @@ func (app *Application) handleBattles(w http.ResponseWriter, r *http.Request) {
 			Kills: f.Kills, Losses: f.Losses, SparkOut: f.SparkOut, SparkIn: f.SparkIn, Pilots: f.Pilots,
 			Fleet: fleets[f.ID],
 		}
+		if row.SystemName != "" {
+			row.SecText, row.SecTier, row.SecKnown = app.SystemSecurity(ctx, f.SystemID)
+		}
 		if f.IskDestroyed > 0 {
 			row.Destroyed = humanize.ISKCompact(f.IskDestroyed)
 		}
@@ -581,7 +590,7 @@ func (app *Application) battleViewFor(ctx context.Context, f db.BattleFight, own
 	v := &battleView{
 		ID: f.ID, Base: base, Owner: owner, Shared: f.Shared,
 		ShareAction: fmt.Sprintf("/intel/fight/%d/share", f.ID),
-		When:        f.StartedAt.UTC().Format("2006-01-02 15:04"), At: f.StartedAt,
+		When:        humanize.Moment(f.StartedAt), At: f.StartedAt,
 		Length: battleLength(f), SystemID: f.SystemID, SystemName: app.battleSystemName(ctx, f.SystemID),
 		Listener: f.Listener, CharacterID: f.CharacterID,
 		Outcome: f.Outcome, OutcomeText: battleOutcomeText(f.Outcome),
@@ -600,6 +609,7 @@ func (app *Application) battleViewFor(ctx context.Context, f db.BattleFight, own
 	v.Title = "Fight analysis"
 	if v.SystemName != "" {
 		v.Title = "Fight in " + v.SystemName
+		v.SecText, v.SecTier, v.SecKnown = app.SystemSecurity(ctx, f.SystemID)
 	}
 	switch f.SystemFrom {
 	case "location":

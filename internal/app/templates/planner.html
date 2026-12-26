@@ -130,11 +130,11 @@
   <div class="l-stat"><span class="l-stat-label">Elapsed time</span><span class="l-stat-value" id="plan-elapsed">{{.HdrElapsed}}</span><span class="l-stat-sub" id="plan-elapsed-sub">{{.HdrElapsedSub}}</span></div>
 </div>
 <section class="l-panel bpl-work">
-  <div class="l-tabbar" role="tablist" aria-label="Plan views">
-    <button type="button" role="tab" data-plan-tab="tree" aria-selected="true">Build tree</button>
-    <button type="button" role="tab" data-plan-tab="time" aria-selected="false">Timeline</button>
-    <button type="button" role="tab" data-plan-tab="buy" aria-selected="false">Buy list</button>
-    <button type="button" role="tab" data-plan-tab="cost" aria-selected="false">Cost flow</button>
+  <div class="l-tabbar" role="tablist" aria-label="Plan views" data-tabs hidden>
+    <button type="button" role="tab" id="plan-tree-tab" aria-controls="plan-tree" aria-selected="true">Build tree</button>
+    <button type="button" role="tab" id="plan-time-tab" aria-controls="plan-time" aria-selected="false">Timeline</button>
+    <button type="button" role="tab" id="plan-buy-tab" aria-controls="plan-buy" aria-selected="false">Buy list</button>
+    <button type="button" role="tab" id="plan-cost-tab" aria-controls="plan-cost" aria-selected="false">Cost flow</button>
   </div>
   <p class="cmap-legend"><span><i class="cmap-key cmap-key--build"></i>build</span> <span><i class="cmap-key cmap-key--buy"></i>buy</span> <span><i class="cmap-key cmap-key--have"></i>covered</span> <span><i class="cmap-key cmap-key--risk"></i>bottleneck</span> <span><i class="cmap-key cmap-key--pick"></i>selected / critical</span></p>
   <div class="plan-toolbar">
@@ -148,7 +148,7 @@
       <div class="plan-tools"><button type="button" class="btn btn-quiet" data-plan-expand-all>Expand all</button><button type="button" class="btn btn-quiet" data-plan-collapse-all>Collapse all</button></div>
     </div>
   </div>
-  <div id="plan-tab-tree" role="tabpanel">
+  <div id="plan-tree" role="tabpanel" aria-labelledby="plan-tree-tab">
     <div class="l-console plan-console" data-depth="1">
       <div class="l-panes l-panes--bare">
         <div class="l-pane l-pane--main">
@@ -163,13 +163,13 @@
       </div>
     </div>
   </div>
-  <div id="plan-tab-time" role="tabpanel" hidden>
+  <div id="plan-time" role="tabpanel" aria-labelledby="plan-time-tab" hidden>
     <p class="plan-split"><small>{{if .Meta.Split}}Long jobs are split over all slots. Each job needs its own blueprint.{{else}}Every part runs as one job in one slot.{{end}}</small>
       <button type="submit" form="plan-form" class="btn btn-quiet" id="plan-split" value="{{if not .Meta.Split}}1{{end}}">{{if .Meta.Split}}Use one slot each{{else}}Split long jobs{{end}}</button></p>
     <div id="plan-gantt"><p><small>Loading the schedule…</small></p></div>
   </div>
-  <div id="plan-tab-buy" role="tabpanel" hidden><div id="plan-buylist"></div><div id="plan-hubsplit"></div></div>
-  <div id="plan-tab-cost" role="tabpanel" hidden><div id="plan-fall"></div></div>
+  <div id="plan-buy" role="tabpanel" aria-labelledby="plan-buy-tab" hidden><div id="plan-buylist"></div><div id="plan-hubsplit"></div></div>
+  <div id="plan-cost" role="tabpanel" aria-labelledby="plan-cost-tab" hidden><div id="plan-fall"></div></div>
   <noscript><p class="field-hint">The decision map above works without JavaScript; the interactive tabs, timeline and cost flow need JavaScript.</p></noscript>
   {{if .Payload}}<script type="application/json" id="plan-data">{{.Payload}}</script>{{end}}
 </section>

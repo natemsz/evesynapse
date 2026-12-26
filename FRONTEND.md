@@ -269,7 +269,10 @@ JS unhides the list, shows one panel at a time, and adds
 `.tabs-on` to the container so CSS can drop the per-panel
 headings. Arrow keys move along the list; a URL hash naming a
 panel, or anything inside one, opens it. The trade-ideas page and
-home module are the worked example.
+home module are the worked example. The build planner's views use it
+too: a script that replaces the block with the tabs in it fires
+`evesynapse:content-ready` for the new block, and the picked tab stays
+open.
 
 A tab the reader picked stays open while the page's path stays the
 same: for another corporation, character or page of rows. Where the
@@ -1417,6 +1420,9 @@ on the markup:
   with more. Past Fleets is the worked example.
 - `data-col="extra"` on a header cell leaves that column out when there
   is no room.
+- `class="wrap-heads"` on a table of many columns lets its headings
+  wrap, so the figures set the widths and it stays a table longer
+  (Trends, the Reaction Screener).
 - `.narrow-only` on text in a cell shows it only in the narrow form,
   such as a unit the header gave. `.wide-only` shows it only while the
   table is a table, such as a second line a phone can do without.

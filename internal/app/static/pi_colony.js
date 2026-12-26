@@ -202,7 +202,7 @@
     var name = cardName ? cardName.textContent : pc.planetName;
     document.getElementById("pi-view-title").textContent = name + (pc.planetId ? " (" + pc.planetType + ")" : "");
     document.getElementById("pi-view-cc").value = String(this.colony.ccLevel);
-    if (history.replaceState) history.replaceState(null, "", location.pathname + location.search + "#colony-" + i);
+    window.EveSynapseContent.keepScroll(location.pathname + location.search + "#colony-" + i);
     this.resize();
     this.fitView();
     this.toolbar();

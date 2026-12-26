@@ -151,7 +151,7 @@ func (app *mod) handleWallet(w http.ResponseWriter, r *http.Request) {
 			desc := e.Description
 			if e.Reason != "" {
 				if desc != "" {
-					desc += " — "
+					desc += " · "
 				}
 				desc += e.Reason
 			}

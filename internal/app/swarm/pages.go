@@ -214,7 +214,7 @@ func (app *Mod) LoadSwarmMetrics(ctx context.Context) *SwarmMetricsView {
 	if app.Cfg.Allowlisted() {
 		mode = "Allowlist"
 	}
-	view.Status = mode + " — " + humanize.Plural(approved, "peer") + " sharing, " + humanize.Plural(excluded, "peer") + " excluded"
+	view.Status = mode + " · " + humanize.Plural(approved, "peer") + " sharing, " + humanize.Plural(excluded, "peer") + " excluded"
 	counters := app.SwarmCounterMap(ctx)
 	view.Rows = []SwarmMetricRow{
 		{Label: "Spot checks passed", Value: esi.FormatInt(counters[SwarmCounterSpotPassed])},

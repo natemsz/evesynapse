@@ -1123,6 +1123,9 @@ rect.l-flow-down { fill: var(--bad); }
 #main-content table.is-natural { width: max-content; min-width: 0; max-width: none; }
 /* Figures: .num on a header cell and on the cells under it. */
 :is(th, td).num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A table of many columns: its headings wrap, so the figures set the
+   widths. */
+.wrap-heads th { white-space: normal; vertical-align: bottom; line-height: 1.2; }
 /* A button in a table keeps its words on one line. */
 td .btn { white-space: nowrap; }
 /* Key/value tables (th + td rows, no header row) inside a pane wrap

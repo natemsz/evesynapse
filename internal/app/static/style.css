@@ -1812,7 +1812,7 @@ html.js [data-tabs]:not([data-tabs-param]):not([data-tabs-ready]) + [role="tabpa
   box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 40%, transparent);
   outline: none;
 }
-.cardremove:hover, .cardremove:focus-visible { border-color: var(--bad); box-shadow: 0 0 8px rgba(198, 47, 16, 0.5); }
+.cardremove:hover, .cardremove:focus-visible { border-color: var(--bad); box-shadow: 0 0 8px color-mix(in srgb, var(--bad) 50%, transparent); }
 .cardsize[aria-expanded="true"] { color: var(--text-bright); border-color: var(--accent); }
 .draghandle {
   touch-action: none;
@@ -2103,7 +2103,7 @@ dd, .kpi-v, .fit-gl > b, .fit-vcorner > b, .fit-win-fig, .fit-bar-nums, .fit-cou
 .kpi-sub { font-size: var(--fs-xs); color: var(--muted); }
 .kpi-bar { display: block; height: 4px; background: var(--track); border-radius: 2px; overflow: hidden; }
 .kpi-bar > span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--sch-end, #d63c14), var(--accent)); }
-.kpi-bar.warn { background: rgba(198, 47, 16, 0.45); }
+.kpi-bar.warn { background: color-mix(in srgb, var(--bad) 45%, transparent); }
 /* The net-worth sparkline beside the trend arrow: accent line over
    a soft accent fill, shaped server-side from the daily samples. */
 .kpi-spark { display: block; width: 100%; height: 28px; margin-top: 0.25rem; }

@@ -67,7 +67,6 @@
 .tr-item img { flex: none; border-radius: var(--r-xs); }
 .tr-rank { flex: none; min-width: 1.6rem; color: var(--muted); font-family: var(--font-num); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; text-align: right; }
 .tr-rankcell { width: 1%; white-space: nowrap; }
-.tr-table th { white-space: normal; vertical-align: bottom; line-height: 1.2; }
 .tr-table th, .tr-table td { padding-inline: 0.42rem; }
 .tr-table td.tr-itemcell { white-space: normal; min-width: 10.5rem; }
 #main-content .tr-table.is-narrow > tbody > tr > td.tr-rankcell { display: none; }

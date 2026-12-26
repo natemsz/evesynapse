@@ -96,7 +96,6 @@
     if (window.EveSynapseChainMap) {
       window.EveSynapseChainMap.bindAutoRedraw(map, draw, "");
     }
-    map._rxRedraw = draw;
 
     document.addEventListener("evesynapse:content-will-swap", function teardown() {
       document.removeEventListener("keydown", onKey);
@@ -104,64 +103,17 @@
     });
   }
 
-  function wireTabs(root) {
-    var box = root.querySelector("[data-rx-tabs-root]");
-    if (!box || box.dataset.rxBound) return;
-    box.dataset.rxBound = "1";
-    var tabs = Array.prototype.slice.call(box.querySelectorAll("[data-rx-tab]"));
-    var panes = Array.prototype.slice.call(box.querySelectorAll("[data-rx-pane]"));
-    if (!tabs.length || !panes.length) return;
-
-    tabs.forEach(function (tab) {
-      tab.addEventListener("click", function (ev) {
-        if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) return;
-        ev.preventDefault();
-        var want = tab.getAttribute("data-rx-tab");
-        tabs.forEach(function (t) {
-          var on = t.getAttribute("data-rx-tab") === want;
-          t.setAttribute("aria-selected", on ? "true" : "false");
-          if (on) t.setAttribute("data-active", "1");
-          else t.removeAttribute("data-active");
-        });
-        panes.forEach(function (p) {
-          p.hidden = p.getAttribute("data-rx-pane") !== want;
-        });
-        var formTab = document.querySelector('#rx-plan-form input[name="tab"]');
-        if (formTab) formTab.value = want === "chain" ? "" : want;
-        var href = tab.getAttribute("href");
-        if (href && window.history && window.history.replaceState) {
-          window.history.replaceState(null, "", href);
-        }
-        if (want === "chain") {
-          var map = box.querySelector("[data-cmap-interactive]");
-          if (map && typeof map._rxRedraw === "function") {
-            requestAnimationFrame(map._rxRedraw);
-          }
-        }
-      });
-    });
-  }
-
-  function wireSchedule(root) {
-    var box = root.querySelector("[data-rx-sched-root]");
-    if (!box || box.dataset.rxBound) return;
-    box.dataset.rxBound = "1";
-    var tabs = Array.prototype.slice.call(box.querySelectorAll("[data-rx-sched-tab]"));
-    var panes = Array.prototype.slice.call(box.querySelectorAll("[data-rx-sched-pane]"));
-    if (!tabs.length || !panes.length) return;
-
-    tabs.forEach(function (tab) {
-      tab.addEventListener("click", function (ev) {
-        ev.preventDefault();
-        var want = tab.getAttribute("data-rx-sched-tab");
-        tabs.forEach(function (t) {
-          var on = t.getAttribute("data-rx-sched-tab") === want;
-          t.classList.toggle("on", on);
-          t.setAttribute("aria-selected", on ? "true" : "false");
-        });
-        panes.forEach(function (p) {
-          p.hidden = p.getAttribute("data-rx-sched-pane") !== want;
-        });
+  // The settings form sends the open tab and schedule view back: the tab
+  // bars keep both in the address.
+  function wireForm(root) {
+    var form = root.querySelector("#rx-plan-form");
+    if (!form || form.dataset.rxBound) return;
+    form.dataset.rxBound = "1";
+    form.addEventListener("formdata", function (ev) {
+      var open = new URLSearchParams(window.location.search);
+      ["tab", "sched"].forEach(function (name) {
+        if (open.get(name)) ev.formData.set(name, open.get(name));
+        else ev.formData.delete(name);
       });
     });
   }
@@ -187,8 +139,7 @@
   function init(root) {
     if (!root) return;
     wireMap(root);
-    wireTabs(root);
-    wireSchedule(root);
+    wireForm(root);
     wireMode(root);
   }
 

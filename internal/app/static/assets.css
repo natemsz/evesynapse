@@ -32,7 +32,9 @@
 /* The matrix pane's stacked controls: breadcrumb, hangar tabs,
    saved filters, then the search and sort toolbar. */
 .amx-pane-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
-.amx-scope { flex: 0 1 16rem; min-width: 12rem; margin-left: auto; }
+/* The character picker heads the station list. Where the list is a page
+   of its own, this one stands beside the search. */
+.amx-scope { display: none; }
 .amx-scope .asset-scope-btn { padding: 0.2rem 1.9rem 0.2rem 0.7rem; }
 /* Both Assets placements sit at their row's right end, so the panel
    hangs from the button's right edge and stays wider than the compact
@@ -145,7 +147,7 @@
   /* The search takes its own row under the back link and the
      character picker. */
   .amx-tools { order: 1; flex: 1 1 100%; }
-  .amx-scope { flex-basis: 12rem; }
+  .amx-scope { display: block; flex: 0 1 12rem; min-width: 12rem; margin-left: auto; }
   .mships { display: block; margin-top: 0.9rem; }
   .mships-h { margin: 0 0 0.5rem; font-size: var(--fs-md); }
   /* As many cards across as fit: two on a phone, more as it widens. */

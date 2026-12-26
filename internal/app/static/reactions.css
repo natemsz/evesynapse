@@ -80,7 +80,7 @@
 .badge.rx-tone-flat { color: var(--muted); }
 
 .rx-work { display: flex; flex-direction: column; gap: var(--space-3); }
-.rx-pane[hidden] { display: none; }
+.rx-work .cmap-legend { margin-bottom: var(--space-2); }
 .rx-chain-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
 
 .rx-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
@@ -114,8 +114,8 @@
 .rx-gantt-bar { position: absolute; top: 2px; bottom: 2px; border-radius: 2px; background: color-mix(in srgb, var(--rx-cat, var(--accent)) 32%, var(--surface-inset)); border: 1px solid color-mix(in srgb, var(--rx-cat, var(--accent)) 75%, transparent); padding: 0 0.35rem; display: flex; align-items: center; overflow: hidden; box-sizing: border-box; font-size: var(--fs-xs); color: var(--text-bright); white-space: nowrap; }
 .rx-gantt-bar span { overflow: hidden; text-overflow: ellipsis; }
 @container rx-sched (max-width: 28rem) {
-  .rx-views, .rx-sched-pane-tl { display: none; }
-  .rx-sched-pane-list[hidden] { display: block; }
+  .rx-views, .rx-timeline { display: none; }
+  .rx-list[hidden] { display: block; }
 }
 
 /* Planner finish summary and multibuy. */

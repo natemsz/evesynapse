@@ -1101,9 +1101,7 @@ func assetSearchPricedItems(datas []*assetCharData, query string) []esi.Asset {
 
 // buildAssetSearch assembles the search pane: every stack in
 // scope whose type name or given name matches, flat, each saying
-// which place it is in, what it is inside, and whose it is. The
-// old page grouped these by character and place; the matrix
-// carries the same facts on the row.
+// which place it is in, what it is inside, and whose it is.
 func (app *Application) buildAssetSearch(ctx context.Context, datas []*assetCharData, st assetPageState, directory []assetDirEntry, lk assetLookups) *assetSearch {
 	needle := strings.ToLower(st.query)
 	titles := make(map[int64]string)

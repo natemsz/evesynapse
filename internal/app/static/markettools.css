@@ -79,7 +79,6 @@
 .sc-meta { flex: 1 1 18rem; min-width: 0; color: var(--muted); font-size: var(--fs-sm); }
 .sc-age { color: var(--muted-2); }
 
-.sc-table th { white-space: normal; vertical-align: bottom; line-height: 1.2; }
 .sc-table th, .sc-table td { padding-inline: 0.45rem; }
 .sc-table .sc-row { cursor: pointer; }
 .sc-table sup, .mk-note sup, .sc-insp sup { color: var(--gold); }

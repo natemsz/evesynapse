@@ -62,7 +62,6 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, byHand);
       else byHand();
     },
-    // esc makes text safe inside markup a script writes.
     // ask puts a question over the page before something is lost: its
     // title, a sentence under it (text) and the button that goes ahead
     // (yes). go runs on that button only: No, Escape and a click outside
@@ -91,6 +90,7 @@
       document.body.appendChild(box);
       box.showModal();
     },
+    // esc makes text safe inside markup a script writes.
     esc: function (s) {
       return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
         return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];

@@ -410,12 +410,13 @@ function installRecalc(opts) {
     querySelectorAll: function () { return []; },
     addEventListener: function (type, fn) {
       (docListeners[type] = docListeners[type] || []).push(fn);
-    }
+    },
+    dispatchEvent: function (ev) { (docListeners[ev.type] || []).forEach(function (fn) { fn(ev); }); }
   };
   const win = {
-    EveSynapseContent: content,
+    EveSynapseContent: Object.assign({}, content, { keepScroll: function (url) { replaced.push(url); } }),
     location: { href: "https://x.test/planner/?product=587", search: "?product=587", pathname: "/planner/" },
-    history: { replaceState: function (a, b, url) { replaced.push(url); } },
+    history: {},
     matchMedia: function () { return { matches: false }; },
     scrollTo: function () {},
     EveSynapseModal: { open: function () {}, close: function (el) { closedModals.push(el); } }
@@ -506,7 +507,9 @@ test("deeper columns hold only the selected branch", async function () {
       };
     });
   };
-  // Re-render through the reboot so the stand-ins get wired.
+  // Re-render through a swap, which brings a new plan, so the stand-ins
+  // get wired.
+  delete els.plan;
   els.__listeners["evesynapse:content-ready"].forEach(function (fn) { fn({ detail: {} }); });
   await waitFor(function () { return !!folds["0.3"]; }, "fold buttons wired");
   ["0.3", "0.3.5", "0.4", "0.4.1"].forEach(function (path) {

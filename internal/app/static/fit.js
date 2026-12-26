@@ -620,7 +620,7 @@ if (typeof module !== "undefined" && module.exports) {
         u.searchParams.delete("share");
         u.searchParams.delete("ship");
       }
-      window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+      window.EveSynapseContent.keepScroll(u.pathname + u.search + u.hash);
     } catch (e) { /* ignore */ }
   }
   function snapState() {

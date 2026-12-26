@@ -7327,17 +7327,20 @@
   initChangelogExplorer();
   document.addEventListener("evesynapse:content-ready", initChangelogExplorer);
 
-  // The workbench's view lasts as long as the tab: a link to the workbench
-  // from another page carries the one the tab was on (dashboard.js keeps it).
-  function carryView(e) {
+  // The workbench's view lasts as long as the tab (dashboard.js keeps it): a
+  // link to the workbench that says none carries it, when followed in this tab.
+  // The link itself stays bare, so a new tab opens on everything.
+  document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest('a[href^="/intel/workbench/"]');
-    if (!a || a.closest(".wbd") || (a.search && !a.hasAttribute("data-carried"))) return;
-    var view = "";
+    if (!a || a.target || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var to = new URL(a.href), view = "";
     try { view = sessionStorage.getItem("evesynapse-workbench-view") || ""; } catch (err) { /* private mode */ }
-    a.setAttribute("href", a.pathname + view);
-    a.toggleAttribute("data-carried", !!view);
-  }
-  ["mouseover", "focusin", "click"].forEach(function (type) { document.addEventListener(type, carryView, true); });
+    if (!view || to.searchParams.has("channel") || to.searchParams.has("system")) return;
+    new URLSearchParams(view).forEach(function (v, k) { to.searchParams.append(k, v); });
+    var bare = a.getAttribute("href");
+    a.setAttribute("href", to.pathname + to.search);
+    setTimeout(function () { a.setAttribute("href", bare); });
+  }, true);
 
   // Auto-submit GET filter forms when a select or checkbox changes so
   // switching Rank by, ISK floor, Hub-only, or Sale mode updates right away.

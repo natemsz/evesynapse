@@ -112,6 +112,8 @@
         panes.querySelectorAll("[data-wbd-main], [data-wbd-insp], .l-scrim").forEach(function (old) { old.remove(); });
         panes.insertAdjacentHTML("beforeend", html);
         wbd.setAttribute("data-depth", "1");
+        var kept = root.querySelector('.wbd-only [name="report"]'); // Clear stays on the open report
+        if (kept) kept.value = r.report;
         panes.querySelectorAll("[data-wbd-main], [data-wbd-insp]").forEach(function (pane) {
           doc.dispatchEvent(new CustomEvent("evesynapse:content-ready", { detail: { root: pane } }));
         });

@@ -1662,6 +1662,11 @@ func (app *Application) handleMapIntel(w http.ResponseWriter, r *http.Request) {
 			if !r.Clear {
 				rep.N, rep.Said = reportThreat(r.Hostiles, a)
 			}
+			// A scan of friends alone is calm, however many they are.
+			// Neutrals are not: scouts call them in as hostile.
+			if a.Counts != nil && a.Counts.Friendly > 0 && a.Counts.Friendly == a.Counts.Total() {
+				rep.Kind = intelanalyze.KindFriendly
+			}
 			if a.Gate > 0 {
 				rep.Gate = a.Gate
 				if r.ScanID == "" {

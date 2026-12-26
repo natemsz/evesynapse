@@ -7294,9 +7294,38 @@
     // Arrow keys move through a radio group one choice at a time; the
     // reader stops on one with Enter or Space.
     if (t.type === "radio" && arrowed === t.name) return;
+    keepPick(t);
     if (typeof form.requestSubmit === "function") form.requestSubmit();
     else form.submit();
   });
+  // The answer loads as a page of its own. There the control that was used
+  // has the focus again, and its list and the page are where they were, so
+  // people can go on picking.
+  function keepPick(t) {
+    var list = t.closest(".l-filter-long");
+    try {
+      sessionStorage.setItem("es-pick", JSON.stringify({
+        path: location.pathname, name: t.name, value: t.value, ring: t.matches(":focus-visible"),
+        list: list ? list.scrollTop : 0, page: window.scrollY
+      }));
+    } catch (e) { /* private mode: the page starts at its top */ }
+  }
+  (function () {
+    var was = null;
+    try {
+      was = JSON.parse(sessionStorage.getItem("es-pick"));
+      sessionStorage.removeItem("es-pick");
+    } catch (e) { /* private mode */ }
+    if (!was || was.path !== location.pathname) return;
+    var t = Array.prototype.find.call(document.querySelectorAll("select, input[type='checkbox'], input[type='radio']"), function (el) {
+      return el.name === was.name && (el.localName === "select" || el.value === was.value) && el.form && el.form.hasAttribute("data-auto-submit");
+    });
+    if (!t) return;
+    var list = t.closest(".l-filter-long");
+    if (list) list.scrollTop = was.list;
+    window.scrollTo(0, was.page);
+    t.focus({ preventScroll: true, focusVisible: was.ring });
+  })();
   var arrowed = "";
   document.addEventListener("keydown", function (e) {
     var t = e.target;

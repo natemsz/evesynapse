@@ -104,12 +104,12 @@ func TestCorporationPagesShowOneCorporation(t *testing.T) {
 		}
 	}
 
-	// The fit browser: chips with counts, each a filter.
+	// The fit browser: values with counts, each a filter.
 	fits := get(doctrineFitsPath)
-	mustContain(t, "corporate fits", fits, "Fleet Guardian", "Mainline Loki", `name="part" value="Logistics">Logistics <small>1</small>`, "<strong>2</strong> fits")
-	logi := get(doctrineFitsPath + "?corporation=98000001&part=logistics")
-	if !strings.Contains(logi, "Fleet Guardian") || strings.Contains(logi, `">Mainline Loki</a>`) || !strings.Contains(logi, "Part: logistics") {
-		t.Fatal("the part chip does not filter the corporate fits")
+	mustContain(t, "corporate fits", fits, "Fleet Guardian", "Mainline Loki", `name="role" value="Logistics">Logistics <small>1</small>`, "<strong>2</strong> fits")
+	logi := get(doctrineFitsPath + "?corporation=98000001&role=logistics")
+	if !strings.Contains(logi, "Fleet Guardian") || strings.Contains(logi, `">Mainline Loki</a>`) || !strings.Contains(logi, "Role: logistics") {
+		t.Fatal("the role does not filter the corporate fits")
 	}
 	byName := get(doctrineFitsPath + "?sort=name")
 	if g, l := strings.Index(byName, `">Fleet Guardian</a>`), strings.Index(byName, `">Mainline Loki</a>`); g < 0 || l < 0 || g > l {

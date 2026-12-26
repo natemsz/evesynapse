@@ -188,7 +188,8 @@
 /* The skills table lies on a lighter ground, like the cards above it. */
 .ov .ov-main > .tw { --ground: color-mix(in srgb, #fff 4%, var(--surface-inset)); padding: var(--space-1) var(--space-2); background: var(--ground); border: 1px solid var(--box-edge); border-radius: var(--r-sm); }
 .ov .ov-main > .tw > table { margin-bottom: 0; }
-.ov-table tr.sel td { background: var(--glass); }
+/* The chosen row is one color from edge to edge, pointed at or not. */
+.tw > .ov-table > tbody > tr.sel > td { background: linear-gradient(var(--glass), var(--glass)), var(--ground); }
 .ov-cell { display: flex; align-items: center; gap: 0.6rem; color: var(--text); }
 .ov-cell:hover { text-decoration: none; }
 .ov-lvl { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 1.7rem; height: 1.7rem; border-radius: var(--r-sm); background: var(--glass); border: 1px solid var(--box-edge); font-family: var(--font-display); font-weight: var(--fw-display-strong); line-height: 1; }

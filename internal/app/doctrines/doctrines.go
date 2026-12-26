@@ -891,22 +891,23 @@ func (app *mod) corpFitBrowser(ctx context.Context, owner standing.Owner, chosen
 		fixed.Set("for", module.IDString(chosen.ID))
 	}
 	page, _ := strconv.Atoi(query.Get("page"))
+	roles := app.deps.FleetRoles()
 	return &module.FitBrowser{
 		Path: doctrineFitsPath, Fixed: fixed, Q: strings.TrimSpace(query.Get("q")), Sort: query.Get("sort"), Page: page,
 		Include: strings.TrimSpace(query.Get("include")), Exclude: strings.TrimSpace(query.Get("exclude")),
 		Sorts: []module.FitSort{
 			{Key: "doctrine", Label: "Doctrine", Less: module.ByFold(func(c *module.FitCard) string { return c.Doctrine })},
 			module.SortFitName, module.SortFitShip,
-			{Key: "part", Label: "Part", Less: module.ByFold(func(c *module.FitCard) string { return c.Role })},
+			{Key: "role", Label: "Role", Less: module.ByFold(func(c *module.FitCard) string { return c.Role })},
 		},
 		Filters: []module.FitFilter{
-			{Key: "part", Title: "Part", Value: query.Get("part"), Of: func(c *module.FitCard) []string { return []string{c.Role} }},
-			{Key: "doctrine", Title: "Doctrine", Value: query.Get("doctrine"), Most: 8,
+			{Key: "doctrine", Title: "Doctrine", Many: true, Picked: module.Picks(query["doctrine"]...),
 				Of: func(c *module.FitCard) []string { return []string{module.IDString(c.DoctrineID)} }, Label: func(id string) string { return names[id] }},
-			{Key: "category", Title: "Category", Value: strings.TrimSpace(query.Get("category")), Most: 8, Of: func(c *module.FitCard) []string { return []string{c.Category} }},
+			{Key: "category", Title: "Category", Many: true, Picked: module.Picks(query["category"]...), Of: func(c *module.FitCard) []string { return []string{c.Category} }},
 			module.FilterFitKind(query.Get("kind")),
-			module.FilterFitHull(query.Get("hull")),
-			module.FilterFitTag(query.Get("tag")),
+			module.FilterFitRole(query["role"], roles),
+			module.FilterFitHull(query["hull"]),
+			module.FilterFitTag(query["tag"], roles),
 		},
 	}, cards
 }

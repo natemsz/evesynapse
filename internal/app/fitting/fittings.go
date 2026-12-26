@@ -124,7 +124,7 @@ func (app *tool) handleFittingsSaved(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	view.CountAll = len(cards)
-	browser := savedFitBrowser(r.URL.Query(), view.CharacterID)
+	browser := savedFitBrowser(r.URL.Query(), view.CharacterID, app.deps.FleetRoles())
 	app.nameFitCards(ctx, cards, browser.Q != "" || browser.Include != "" || browser.Exclude != "", inGame)
 	view.Browser = browser.Run(cards)
 	view.Browser.Placeholder, view.Browser.NewURL = "Fit, ship, module or tag…", "/fittings/"
@@ -159,7 +159,7 @@ const (
 )
 
 // savedFitBrowser is the My Loadouts browser as an address filters it.
-func savedFitBrowser(query url.Values, characterID int64) *module.FitBrowser {
+func savedFitBrowser(query url.Values, characterID int64, roles []string) *module.FitBrowser {
 	source := query.Get("source")
 	switch source {
 	case savedPublic, savedHere, savedInGame:
@@ -177,7 +177,7 @@ func savedFitBrowser(query url.Values, characterID int64) *module.FitBrowser {
 			module.SortFitShip, module.SortFitShip.Reversed("shipdesc", "Ship Z-A"),
 		},
 		Filters: []module.FitFilter{
-			{Key: "source", Title: "Saved in", Any: "All", Value: source, Always: []string{savedHere, savedPublic, savedInGame},
+			{Key: "source", Title: "Saved in", Any: "All", Picked: module.Picks(source), Always: []string{savedHere, savedPublic, savedInGame},
 				Label: func(v string) string { return labels[v] },
 				Of: func(c *module.FitCard) []string {
 					switch c.Saved {
@@ -189,8 +189,9 @@ func savedFitBrowser(query url.Values, characterID int64) *module.FitBrowser {
 					return []string{savedHere}
 				}},
 			module.FilterFitKind(query.Get("kind")),
-			module.FilterFitHull(query.Get("hull")),
-			module.FilterFitTag(query.Get("tag")),
+			module.FilterFitRole(query["role"], roles),
+			module.FilterFitHull(query["hull"]),
+			module.FilterFitTag(query["tag"], roles),
 		},
 	}
 	if characterID > 0 {

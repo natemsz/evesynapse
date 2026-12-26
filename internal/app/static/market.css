@@ -662,6 +662,15 @@ td.mt-reqs { max-width: 12rem; }
 /* The item chart's range pills and settings gear, and the settings
    modal's switches. */
 .viz-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin: 0.2rem 0 0.1rem; }
+/* In a price history panel the periods stand at the top right, on the line
+   of the tabs or the heading. They are placed from here because they belong
+   to the block each new period replaces. A narrow panel keeps them under
+   that line. */
+:is(.mkt-history-panel, .ib-history) { container: history / inline-size; position: relative; }
+@container history (min-width: 40rem) {
+  .history-body > .viz-head { position: absolute; top: var(--space-4); right: var(--space-4); margin: 0; }
+  :is(.mkt-history-panel:not(.tabs-on) > section, .ib-history) > h3:has(+ .history-body) { min-height: var(--control-h); padding-right: 17rem; }
+}
 .viz-gear { display: inline-grid; place-items: center; width: var(--control-h); height: var(--control-h); flex: none; border-radius: var(--r-sm); border: 1px solid var(--box-edge); background: transparent; color: var(--muted); cursor: pointer; }
 .viz-gear:hover, .viz-gear:focus-visible { color: var(--accent); border-color: var(--accent); }
 .viz-strip-key { margin-top: 0.35rem; }

@@ -14,12 +14,11 @@
 .browse-head strong { color: var(--text-bright); }
 .browse-sort { display: flex; align-items: center; gap: var(--space-2); }
 .fit-none { margin: 0; color: var(--muted); }
-/* The button after the last box sends them all, and the column shows
-   which filters are in force. On a phone the filters are in a sheet with
-   a button of its own, so the page names them. */
+/* The button after the last box sends them all. On a phone the filters are
+   in a sheet with a button of its own. */
 .filter-fields.as-sheet > .fit-filters-go { display: none; }
 @container console (width >= 34rem) {
-  .fit-filters > button[type="submit"], .fit-browser .fchips { display: none; }
+  .fit-filters > button[type="submit"] { display: none; }
 }
 @container console (width < 34rem) {
   .browse-head > p { flex-basis: 100%; }

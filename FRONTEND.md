@@ -869,9 +869,19 @@ a hull's Fits tab. Don't write a fit card by hand.
 - To add a filter, add a `module.FitFilter`: its address key, its title
   and the values a fit has. Its row, counts, active chip and links follow.
   `module.FilterFitKind` is the ships or structures filter: it shows
-  itself once a list holds both.
+  itself once a list holds both. `FilterFitRole`, `FilterFitHull` and
+  `FilterFitTag` are the same on every page. Their order is always: what the
+  page is about (a doctrine, where a fit is saved), then kind, role, hull
+  class and tag.
+- With `Many` a reader can pick several values, and a fit needs one of
+  them. Use it wherever the values are open-ended. A page that filters in
+  SQL hands its counts to `Offer`.
 - Rows in `Rows` show every value with its count: use them for what the
-  fits have, such as hull classes. Rows in `Selects` are pick lists.
+  fits have, such as hull classes. More than nine scroll in a box of their
+  own. Rows in `Selects` are pick lists for a few set choices.
+- A form with `data-auto-submit` keeps the reader's place: the control that
+  was used has the focus in the new page, and its list and the page are
+  where they were.
 - `AddTo(doctrine, roles)` swaps each card's button for the form that
   copies the fit into a doctrine.
 
@@ -2245,7 +2255,7 @@ With less room: the bar moves under its figure when there is no room beside it. 
 - `--l-meter-fill`: the same way: the bar's color
 - `--l-meter-figure`: around a list of them: one width for every figure, so the bars line up
 
-**Level boxes** (`/dev/kit/levels`). A skill's five levels as boxes: trained, in training, queued, planned (an outline) or none. All of them are gold at level V, in every color scheme. Build them with module.SkillLevels, which also writes them out for a screen reader.
+**Level boxes** (`/dev/kit/levels`). A skill's five levels as boxes: trained, in training, queued, planned (light blue) or none. All of them are gold at level V, in every color scheme. Build them with module.SkillLevels, which also writes them out for a screen reader.
 With less room: they stay on one line.
 
 **Pager** (`/dev/kit/pager`). First, previous, next and last page. Build it with module.BuildPageNav. It draws nothing when there is only one page. With Count set it says how many things the pages hold, also on a single page.
@@ -2278,7 +2288,8 @@ With less room: each row's name goes over its chips. On a phone the rows are in 
 - `{{template "filter-rows" .}}`: draws a list of module.FilterRow as chips
 - `{{template "filter-selects" .}}`: draws the same list as pick lists, for values that need no count
 - `Any`: on a row: the choice that takes the filter off. Without it each choice is its own yes or no
-- `Fold(12)`: on a row: values past the first 12 go behind a more button
+- `Many`: on a row: several values can be picked, each with a tick box, and Any is a link
+- `over 9 values`: the row scrolls in a box of its own; app.js keeps its place while people pick
 
 **Folding group** (`/dev/kit/group`). Rows that fold under a heading, in a pane of filters or a pop-up, so a long list opens as its few headings. It is a details element, so it works without JavaScript.
 With less room: it keeps its shape; its rows wrap as they would on their own.

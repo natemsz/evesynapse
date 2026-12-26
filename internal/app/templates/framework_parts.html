@@ -22,20 +22,21 @@
 {{define "sheet-apply"}}<div class="sheet-foot sheet-only"><button class="btn" type="submit">{{.}}</button></div>{{end}}
 
 {{/* Rows of choices in a filter form, from []module.FilterRow: one choice
-     to a row, or separate yes and no choices when the row has no Any. */}}
+     to a row, several with Many, or separate yes and no choices when the
+     row has no Any. */}}
 {{define "filter-rows"}}
 <div class="l-filter-rows">
-  {{range .}}{{$row := .}}{{$type := "checkbox"}}{{if .Any}}{{$type = "radio"}}{{end}}
-  <div class="l-filter-row" role="{{if .Any}}radiogroup{{else}}group{{end}}" aria-labelledby="filter-row-{{.Key}}">
+  {{range .}}{{$row := .}}{{$one := and .Any (not .Many)}}
+  <div class="l-filter-row" role="{{if $one}}radiogroup{{else}}group{{end}}" aria-labelledby="filter-row-{{.Key}}">
     <span class="field-label" id="filter-row-{{.Key}}">{{.Title}}</span>
-    <div class="l-filter-choices">
-      {{if .Any}}<label class="chip l-filter-any"><input type="radio" name="{{.Key}}" value=""{{if not .Picked}} checked{{end}}>{{.Any}}</label>{{end}}
-      {{range .Choices}}<label class="chip"><input type="{{$type}}" name="{{$row.Name .}}" value="{{.Value}}"{{if .On}} checked{{end}}>{{.Label}}{{if .Tally}} <small>{{.Count}}</small>{{end}}</label>
+    <div class="l-filter-choices{{if .Many}} is-many{{end}}">
+      {{if $one}}<label class="chip l-filter-any"><input type="radio" name="{{.Key}}" value=""{{if not .Picked}} checked{{end}}>{{.Any}}</label>
+      {{else if .AnyURL}}<a class="chip l-filter-any" href="{{.AnyURL}}">{{.Any}}</a>
+      {{else if .Any}}<span class="chip l-filter-any is-on">{{.Any}}</span>{{end}}
+      {{if .Long}}<div class="l-filter-long">{{end}}
+      {{range .Choices}}<label class="chip"><input type="{{if $one}}radio{{else}}checkbox{{end}}" name="{{$row.Name .}}" value="{{.Value}}"{{if .On}} checked{{end}}>{{.Label}}{{if .Tally}} <small>{{.Count}}</small>{{end}}</label>
       {{end}}
-      {{if .More}}<details class="l-filter-more"><summary class="chip"><span>{{len .More}} more</span><span>Fewer</span></summary>
-        {{range .More}}<label class="chip"><input type="{{$type}}" name="{{$row.Name .}}" value="{{.Value}}"{{if .On}} checked{{end}}>{{.Label}}{{if .Tally}} <small>{{.Count}}</small>{{end}}</label>
-        {{end}}
-      </details>{{end}}
+      {{if .Long}}</div>{{end}}
     </div>
   </div>
   {{end}}
@@ -49,7 +50,6 @@
 <label><span class="field-label">{{.Title}}</span><select name="{{.Key}}">
   <option value="">{{.Any}}</option>
   {{range .Choices}}<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Label}}{{if .Tally}} ({{.Count}}){{end}}</option>{{end}}
-  {{range .More}}<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Label}}{{if .Tally}} ({{.Count}}){{end}}</option>{{end}}
 </select></label>
 {{else}}
 <div class="l-filter-checks" role="group" aria-label="{{.Title}}">

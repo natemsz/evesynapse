@@ -1,6 +1,7 @@
 package module
 
 import (
+	"cmp"
 	"maps"
 	"net/url"
 	"slices"
@@ -37,9 +38,17 @@ type FilterRow struct {
 	Key     string // the form field
 	Title   string
 	Any     string // the choice that takes the filter off; "" makes every choice its own yes or no
+	Many    bool   // several values can be picked, and a list has any of them
+	AnyURL  string // with Many: the page without the filter, "" while nothing is picked
 	Choices []FilterChoice
-	More    []FilterChoice // the rarer values, behind a button
 }
+
+// filterRowTall is how many values a row shows before they get a box of
+// their own that scrolls.
+const filterRowTall = 9
+
+// Long reports that the row's values scroll.
+func (r FilterRow) Long() bool { return len(r.Choices) > filterRowTall }
 
 // Name is the form field a choice of the row sets.
 func (r FilterRow) Name(c FilterChoice) string {
@@ -51,7 +60,7 @@ func (r FilterRow) Name(c FilterChoice) string {
 
 // Picked reports that a choice of the row is in force.
 func (r FilterRow) Picked() bool {
-	return slices.ContainsFunc(append(slices.Clone(r.Choices), r.More...), func(c FilterChoice) bool { return c.On })
+	return slices.ContainsFunc(r.Choices, func(c FilterChoice) bool { return c.On })
 }
 
 // FilterField is one typed filter of a form.
@@ -62,15 +71,36 @@ type FilterField struct {
 
 // FitFilter is one thing a browser's fits can be narrowed by.
 type FitFilter struct {
-	Key   string
-	Title string
-	Any   string                  // the choice that takes it off
-	Value string                  // what the address chose; "" for any
-	Of    func(*FitCard) []string // the values a fit has
-	Label func(string) string     // how a value is shown; nil for as it is
-	Most  int                     // how many values to show before the "more" button; 0 for all
+	Key    string
+	Title  string
+	Any    string                  // the choice that takes it off
+	Picked []string                // what the address chose; none for any
+	Many   bool                    // several values can be picked, and a fit needs one of them
+	Of     func(*FitCard) []string // the values a fit has
+	Label  func(string) string     // how a value is shown; nil for as it is
 	// Always lists values offered even when no fit has them.
 	Always []string
+	// Elsewhere lists values another filter offers. This one still takes
+	// them from an address.
+	Elsewhere []string
+}
+
+// FilterCount is one value of a filter and how many fits have it.
+type FilterCount struct {
+	Value string
+	Fits  int
+}
+
+// Picks are the values an address chose for a filter, blanks and repeats
+// left out.
+func Picks(values ...string) []string {
+	var out []string
+	for _, v := range values {
+		if v = strings.TrimSpace(v); v != "" && !hasFold(out, v) {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // FitSort is one order a browser offers. A nil Less keeps the order the
@@ -142,36 +172,30 @@ func (v *FitBrowserView) Bare() bool {
 // Narrowed reports that a search or a filter is in force.
 func (v *FitBrowserView) Narrowed() bool { return v.Q != "" || len(v.Active) > 0 }
 
-// Address is the browser's address with some choices changed; an empty
+// Address is the browser's address with some choices changed; a key with no
 // value takes a choice off. The page number is kept only when named.
-func (b *FitBrowser) Address(changes map[string]string) string {
+func (b *FitBrowser) Address(changes url.Values) string {
 	query := url.Values{}
 	maps.Copy(query, b.Fixed)
-	set := func(key, value string) {
+	set := func(key string, values ...string) {
 		if changed, ok := changes[key]; ok {
-			value = changed
+			values = changed
 		}
-		if value != "" {
-			query.Set(key, value)
+		if values = Picks(values...); len(values) > 0 {
+			query[key] = values
 		}
 	}
 	set("q", b.Q)
 	set("include", b.Include)
 	set("exclude", b.Exclude)
-	order := b.Sort
-	if changed, ok := changes["sort"]; ok {
-		order = changed
-	}
-	if len(b.Sorts) > 0 && order == b.Sorts[0].Key {
-		order = ""
-	}
-	if order != "" {
-		query.Set("sort", order)
+	set("sort", b.Sort)
+	if len(b.Sorts) > 0 && query.Get("sort") == b.Sorts[0].Key {
+		query.Del("sort")
 	}
 	for _, f := range b.Filters {
-		set(f.Key, f.Value)
+		set(f.Key, f.Picked...)
 	}
-	set("page", "")
+	set("page")
 	if len(query) == 0 {
 		return b.Path
 	}
@@ -181,8 +205,8 @@ func (b *FitBrowser) Address(changes map[string]string) string {
 // Value is what the address chose for a filter, "" for any.
 func (b *FitBrowser) Value(key string) string {
 	for _, f := range b.Filters {
-		if f.Key == key {
-			return f.Value
+		if f.Key == key && len(f.Picked) > 0 {
+			return f.Picked[0]
 		}
 	}
 	return ""
@@ -208,8 +232,8 @@ func (b *FitBrowser) View() *FitBrowserView {
 		}
 		view.Sorts = append(view.Sorts, choice)
 	}
-	off := func(key, label string) {
-		view.Active = append(view.Active, NavLink{Href: b.Address(map[string]string{key: ""}), Label: label})
+	off := func(key, label string, rest ...string) {
+		view.Active = append(view.Active, NavLink{Href: b.Address(url.Values{key: rest}), Label: label})
 	}
 	if b.Include != "" {
 		off("include", "With module: "+b.Include)
@@ -218,11 +242,11 @@ func (b *FitBrowser) View() *FitBrowserView {
 		off("exclude", "Without module: "+b.Exclude)
 	}
 	for _, f := range b.Filters {
-		if f.Value != "" && f.Title != "" {
-			off(f.Key, f.Title+": "+f.shown(f.Value))
+		for i, v := range f.Picked {
+			off(f.Key, f.Title+": "+f.shown(v), slices.Delete(slices.Clone(f.Picked), i, i+1)...)
 		}
 	}
-	view.Self = b.Address(map[string]string{"page": PageParam(b.Page)})
+	view.Self = b.Address(url.Values{"page": {PageParam(b.Page)}})
 	return view
 }
 
@@ -263,7 +287,7 @@ func (b *FitBrowser) Run(cards []FitCard) *FitBrowserView {
 	passes := func(c *FitCard, except string) bool {
 		for i := range b.Filters {
 			f := &b.Filters[i]
-			if f.Value != "" && f.Key != except && !hasFold(f.Of(c), f.Value) {
+			if len(f.Picked) > 0 && f.Key != except && !slices.ContainsFunc(f.Of(c), func(v string) bool { return hasFold(f.Picked, v) }) {
 				return false
 			}
 		}
@@ -271,15 +295,15 @@ func (b *FitBrowser) Run(cards []FitCard) *FitBrowserView {
 	}
 	for i := range b.Filters {
 		f := &b.Filters[i]
-		var left []*FitCard
+		var counts []FilterCount
 		for _, c := range found {
 			if passes(c, f.Key) {
-				left = append(left, c)
+				for _, v := range f.Of(c) {
+					counts = append(counts, FilterCount{v, 1})
+				}
 			}
 		}
-		if row, ok := f.row(left); ok {
-			view.Rows = append(view.Rows, row)
-		}
+		b.offer(view, f, counts)
 	}
 
 	var kept []*FitCard
@@ -300,9 +324,9 @@ func (b *FitBrowser) Run(cards []FitCard) *FitBrowserView {
 	}
 	lo, hi, pages := PageWindow(b.Page, len(kept), per)
 	b.Page = min(b.Page, pages)
-	view.Self = b.Address(map[string]string{"page": PageParam(b.Page)})
+	view.Self = b.Address(url.Values{"page": {PageParam(b.Page)}})
 	view.Pager = BuildPageNav(b.Page, pages, len(kept), "fit-list", func(p int) string {
-		return b.Address(map[string]string{"page": PageParam(p)})
+		return b.Address(url.Values{"page": {PageParam(p)}})
 	})
 	for _, c := range kept[lo:hi] {
 		view.Cards = append(view.Cards, *c)
@@ -311,66 +335,58 @@ func (b *FitBrowser) Run(cards []FitCard) *FitBrowserView {
 	return view
 }
 
-// row is a filter's values among some fits, the commonest first. It is
-// not offered when it would narrow nothing.
-func (f *FitFilter) row(fits []*FitCard) (FilterRow, bool) {
-	counts, value := map[string]int{}, map[string]string{}
-	add := func(v string, n int) {
-		if key := strings.ToLower(v); key != "" {
-			counts[key] += n
-			if value[key] == "" {
-				value[key] = v
-			}
+// Offer adds the filters a page has counted itself to its view, by key, in
+// the browser's order.
+func (b *FitBrowser) Offer(view *FitBrowserView, counts map[string][]FilterCount) {
+	for i := range b.Filters {
+		if f := &b.Filters[i]; counts[f.Key] != nil {
+			b.offer(view, f, counts[f.Key])
 		}
 	}
-	for _, c := range fits {
-		for _, v := range f.Of(c) {
-			add(v, 1)
+}
+
+// offer adds a filter's values to a view, the commonest first; counts of
+// one value add up. A filter that would narrow nothing is left out.
+func (b *FitBrowser) offer(view *FitBrowserView, f *FitFilter, counts []FilterCount) {
+	row := FilterRow{Key: f.Key, Title: f.Title, Any: cmp.Or(f.Any, "Any"), Many: f.Many}
+	at := map[string]int{}
+	add := func(v string, fits int) {
+		key := strings.ToLower(v)
+		if key == "" {
+			return
+		}
+		i, seen := at[key]
+		if !seen {
+			i = len(row.Choices)
+			at[key] = i
+			row.Choices = append(row.Choices, FilterChoice{Value: v, Label: f.shown(v), Tally: true, On: hasFold(f.Picked, v)})
+		}
+		row.Choices[i].Count += fits
+	}
+	for _, c := range counts {
+		if !hasFold(f.Elsewhere, c.Value) || hasFold(f.Picked, c.Value) {
+			add(c.Value, c.Fits)
 		}
 	}
-	for _, v := range f.Always {
+	for _, v := range slices.Concat(f.Always, f.Picked) {
 		add(v, 0)
 	}
-	if f.Value != "" {
-		add(f.Value, 0)
-	}
-	row := FilterRow{Key: f.Key, Title: f.Title, Any: f.Any}
-	if row.Any == "" {
-		row.Any = "Any"
-	}
-	for key, n := range counts {
-		row.Choices = append(row.Choices, FilterChoice{Value: value[key], Label: f.shown(value[key]), Count: n, Tally: true, On: strings.EqualFold(key, f.Value)})
+	if len(row.Choices) < 2 && !row.Picked() {
+		return
 	}
 	place := func(c FilterChoice) int {
 		return slices.IndexFunc(f.Always, func(v string) bool { return strings.EqualFold(v, c.Value) })
 	}
-	sort.Slice(row.Choices, func(i, j int) bool {
-		a, b := row.Choices[i], row.Choices[j]
+	slices.SortFunc(row.Choices, func(a, b FilterChoice) int {
 		if len(f.Always) > 0 {
-			return place(a) < place(b)
+			return cmp.Compare(place(a), place(b))
 		}
-		if a.Count != b.Count {
-			return a.Count > b.Count
-		}
-		return strings.ToLower(a.Label) < strings.ToLower(b.Label)
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(strings.ToLower(a.Label), strings.ToLower(b.Label)))
 	})
-	row.Fold(f.Most)
-	return row, len(row.Choices) > 1 || row.Picked() || len(f.Always) > 0
-}
-
-// Fold moves the choices past the first most behind the "more" button.
-// The one in force stays in sight, and one left over is not worth a
-// button.
-func (r *FilterRow) Fold(most int) {
-	if most <= 0 || len(r.Choices) <= most+1 {
-		return
+	if f.Many && len(f.Picked) > 0 {
+		row.AnyURL = b.Address(url.Values{f.Key: nil})
 	}
-	on := slices.IndexFunc(r.Choices, func(c FilterChoice) bool { return c.On })
-	if on >= most {
-		picked := r.Choices[on]
-		r.Choices = slices.Insert(slices.Delete(r.Choices, on, on+1), most-1, picked)
-	}
-	r.Choices, r.More = r.Choices[:most:most], r.Choices[most:]
+	view.Rows = append(view.Rows, row)
 }
 
 // LinkTags makes each card's tags links that filter the browser by them.
@@ -378,7 +394,7 @@ func (b *FitBrowser) LinkTags(cards []FitCard) {
 	for i := range cards {
 		cards[i].TagLinks = nil
 		for _, tag := range cards[i].Tags {
-			cards[i].TagLinks = append(cards[i].TagLinks, FilterChoice{Label: tag, URL: b.Address(map[string]string{"tag": tag})})
+			cards[i].TagLinks = append(cards[i].TagLinks, FilterChoice{Label: tag, URL: b.Address(url.Values{"tag": {tag}})})
 		}
 	}
 }
@@ -386,7 +402,7 @@ func (b *FitBrowser) LinkTags(cards []FitCard) {
 // LinkPublicTags makes each card's tags links to the public fits that
 // have them, for cards shown away from the browser.
 func LinkPublicTags(cards []FitCard) {
-	(&FitBrowser{Path: PublicFitsPath, Filters: []FitFilter{FilterFitTag("")}}).LinkTags(cards)
+	(&FitBrowser{Path: PublicFitsPath, Filters: []FitFilter{FilterFitTag(nil, nil)}}).LinkTags(cards)
 }
 
 // AddTo puts each card's add form in place of its open button: a keeper
@@ -446,17 +462,29 @@ func FitKind(value string) string {
 
 // FilterFitKind narrows to ship fits or structure fits.
 func FilterFitKind(value string) FitFilter {
-	return FitFilter{Key: "kind", Title: FitKindTitle, Any: "All", Value: FitKind(value), Label: FitKindLabel, Of: func(c *FitCard) []string { return []string{c.Kind} }}
+	return FitFilter{Key: "kind", Title: FitKindTitle, Any: "All", Picked: Picks(FitKind(value)), Label: FitKindLabel, Of: func(c *FitCard) []string { return []string{c.Kind} }}
+}
+
+// FilterFitRole narrows by what a fit does in a fleet: the role its
+// doctrine gives it, else its tags that name one of the roles.
+func FilterFitRole(picked, roles []string) FitFilter {
+	return FitFilter{Key: "role", Title: "Role", Many: true, Picked: Picks(picked...), Of: func(c *FitCard) []string {
+		if c.Role != "" {
+			return []string{c.Role}
+		}
+		return slices.DeleteFunc(slices.Clone(roles), func(role string) bool { return !hasFold(c.Tags, role) })
+	}}
 }
 
 // FilterFitHull narrows by the hull's class.
-func FilterFitHull(value string) FitFilter {
-	return FitFilter{Key: "hull", Title: "Hull class", Value: strings.TrimSpace(value), Most: 8, Of: func(c *FitCard) []string { return []string{c.Hull} }}
+func FilterFitHull(picked []string) FitFilter {
+	return FitFilter{Key: "hull", Title: "Hull class", Many: true, Picked: Picks(picked...), Of: func(c *FitCard) []string { return []string{c.Hull} }}
 }
 
-// FilterFitTag narrows by one of the fit's tags.
-func FilterFitTag(value string) FitFilter {
-	return FitFilter{Key: "tag", Title: "Tag", Value: strings.TrimSpace(value), Most: 8, Of: func(c *FitCard) []string { return c.Tags }}
+// FilterFitTag narrows by the fit's tags. The ones that name a role are
+// offered as roles.
+func FilterFitTag(picked, roles []string) FitFilter {
+	return FitFilter{Key: "tag", Title: "Tag", Many: true, Picked: Picks(picked...), Elsewhere: roles, Of: func(c *FitCard) []string { return c.Tags }}
 }
 
 const (
@@ -496,11 +524,11 @@ func (b *FitBrowser) Suggest(cards []FitCard, q string) []SuggestItem {
 	}
 	for i := range cards {
 		c := &cards[i]
-		add(c.Ship, "Ship", b.Address(map[string]string{"q": c.Ship}))
+		add(c.Ship, "Ship", b.Address(url.Values{"q": {c.Ship}}))
 		for j := range b.Filters {
 			f := &b.Filters[j]
 			for _, v := range f.Of(c) {
-				add(f.shown(v), f.Title, b.Address(map[string]string{f.Key: v, "q": ""}))
+				add(f.shown(v), f.Title, b.Address(url.Values{f.Key: {v}, "q": nil}))
 			}
 		}
 	}

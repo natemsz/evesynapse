@@ -36,12 +36,12 @@ WHERE lf.is_public AND NOT lf.is_draft
   AND (sqlc.arg(q)::text = '' OR lf.name ILIKE '%' || sqlc.arg(q)::text || '%'
     OR COALESCE(NULLIF(st.name, ''), tn.name, '') ILIKE '%' || sqlc.arg(q)::text || '%'
     OR (SELECT c.name FROM characters c WHERE c.user_id = lf.user_id ORDER BY c.character_id LIMIT 1) ILIKE '%' || sqlc.arg(q)::text || '%')
-  AND (sqlc.arg(role)::text = '' OR EXISTS (
+  AND (COALESCE(cardinality(sqlc.arg(roles)::text[]), 0) = 0 OR EXISTS (
         SELECT 1 FROM jsonb_array_elements_text(
             CASE WHEN jsonb_typeof(lf.items_json::jsonb -> 'tags') = 'array' THEN lf.items_json::jsonb -> 'tags' ELSE '[]'::jsonb END) AS t(tag)
-        WHERE lower(t.tag) = lower(sqlc.arg(role)::text)))
+        WHERE lower(t.tag) = ANY(sqlc.arg(roles)::text[])))
   AND (sqlc.arg(kind)::text = '' OR (sg.category_id = 65) = (sqlc.arg(kind)::text = 'structures'))
-  AND (sqlc.arg(hull)::text = '' OR sg.name = sqlc.arg(hull)::text)
+  AND (COALESCE(cardinality(sqlc.arg(hulls)::text[]), 0) = 0 OR lower(sg.name) = ANY(sqlc.arg(hulls)::text[]))
   AND (sqlc.arg(hullq)::text = '' OR COALESCE(NULLIF(st.name, ''), tn.name, '') ILIKE '%' || sqlc.arg(hullq)::text || '%')
   AND (sqlc.arg(minstars)::float8 <= 0 OR (lf.rating_count > 0 AND lf.rating_sum::float8 / lf.rating_count >= sqlc.arg(minstars)::float8))
   AND (sqlc.arg(include)::bigint <= 0 OR EXISTS (
@@ -63,10 +63,10 @@ WHERE lf.is_public AND NOT lf.is_draft
             SELECT 1 FROM jsonb_array_elements(
                 CASE WHEN jsonb_typeof(lf.items_json::jsonb -> 'items') = 'array' THEN lf.items_json::jsonb -> 'items' ELSE '[]'::jsonb END) AS it
             JOIN sde_type_attributes ma ON ma.type_id = (it->>'typeId')::bigint AND ma.attribute_id = 1692 AND ma.value = 2)))
-  AND (sqlc.arg(tag)::text = '' OR EXISTS (
+  AND (COALESCE(cardinality(sqlc.arg(tags)::text[]), 0) = 0 OR EXISTS (
         SELECT 1 FROM jsonb_array_elements_text(
             CASE WHEN jsonb_typeof(lf.items_json::jsonb -> 'tags') = 'array' THEN lf.items_json::jsonb -> 'tags' ELSE '[]'::jsonb END) AS t(tag)
-        WHERE lower(t.tag) = lower(sqlc.arg(tag)::text)))
+        WHERE lower(t.tag) = ANY(sqlc.arg(tags)::text[])))
 ORDER BY
   CASE WHEN sqlc.arg(sort)::text = 'rank' THEN public_fit_rank(lf.rating_sum, lf.rating_count, (SELECT public_fit_mean())) END DESC NULLS LAST,
   CASE WHEN sqlc.arg(sort)::text = 'views' THEN lf.view_count END DESC NULLS LAST,
@@ -97,7 +97,7 @@ FROM local_fittings lf,
 WHERE lf.is_public AND NOT lf.is_draft
 GROUP BY lower(t.tag)
 ORDER BY COUNT(DISTINCT lf.id) DESC, MIN(t.tag)
-LIMIT 30;
+LIMIT 80;
 
 -- name: GetFitRating :one
 SELECT fit_id, user_id, stars FROM fit_ratings

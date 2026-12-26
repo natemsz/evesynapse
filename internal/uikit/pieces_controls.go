@@ -29,7 +29,7 @@ var controlPieces = []Piece{
 	{
 		ID: "filter-rows", Name: "Filter rows", Group: Controls,
 		Says: "Things to narrow a list by, one to a row, with every value in sight as a chip and how many it would leave. They go in a Filters form. In a form with .l-filterbar--side the values are a plain list down the column, their counts at its right edge.",
-		Owns: []string{"l-filter-rows", "l-filter-row", "l-filter-choices", "l-filter-any", "l-filter-more", "l-filter-checks"},
+		Owns: []string{"l-filter-rows", "l-filter-row", "l-filter-choices", "l-filter-any", "l-filter-long", "l-filter-checks"},
 		Narrow: []Form{
 			{"", "Each row's name goes over its chips. On a phone the rows are in the Filters sheet."},
 		},
@@ -37,13 +37,12 @@ var controlPieces = []Piece{
 			{`{{template "filter-rows" .}}`, "draws a list of module.FilterRow as chips"},
 			{`{{template "filter-selects" .}}`, "draws the same list as pick lists, for values that need no count"},
 			{"Any", "on a row: the choice that takes the filter off. Without it each choice is its own yes or no"},
-			{"Fold(12)", "on a row: values past the first 12 go behind a more button"},
+			{"Many", "on a row: several values can be picked, each with a tick box, and Any is a link"},
+			{"over 9 values", "the row scrolls in a box of its own; app.js keeps its place while people pick"},
 		},
 		Data: []module.FilterRow{
-			{Key: "hull", Title: "Ship class", Any: "Any", Choices: []module.FilterChoice{
+			{Key: "hull", Title: "Hull class", Any: "Any", Many: true, AnyURL: "#", Choices: []module.FilterChoice{
 				{Value: "Frigate", Label: "Frigate", Count: 14, Tally: true, On: true}, {Value: "Destroyer", Label: "Destroyer", Count: 6, Tally: true}, {Value: "Cruiser", Label: "Cruiser", Count: 9, Tally: true},
-			}, More: []module.FilterChoice{
-				{Value: "Battleship", Label: "Battleship", Count: 2, Tally: true}, {Value: "Logistics", Label: "Logistics", Count: 1, Tally: true},
 			}},
 			{Key: "only", Title: "Only", Choices: []module.FilterChoice{
 				{Key: "alpha", Value: "1", Label: "Alpha-friendly"}, {Key: "faction", Value: "none", Label: "No faction modules", On: true},

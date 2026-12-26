@@ -643,8 +643,6 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-seg > :is(:focus-visible, :has(> input:focus-visible)) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .l-seg > [hidden] { display: none; }
 .l-seg > :disabled { opacity: 0.45; cursor: default; }
-:is(.l-seg, .l-tabbar) .cnt::before { content: "("; }
-:is(.l-seg, .l-tabbar) .cnt::after { content: ")"; }
 /* Two must not read as one with two picks: on a line they keep apart,
    and straight in a panel each has its own row. */
 div:has(> .l-seg + .l-seg) { column-gap: var(--space-4); }
@@ -1376,8 +1374,11 @@ tbody tr[data-row-sel] { cursor: pointer; }
 .l-filter-choices .chip { position: relative; display: inline-flex; align-items: center; gap: 0.35rem; width: auto; margin: 0; cursor: pointer; }
 .l-filter-choices .chip small { color: var(--muted); }
 .l-filter-choices .chip:hover { border-color: var(--accent); }
-.l-filter-choices .chip:has(> input:checked) { border-color: var(--sel-edge); color: var(--text-bright); background: var(--sel-bg); }
+.l-filter-choices .chip:has(> input:checked), .l-filter-choices:not(:has(input:checked)) > .is-on { border-color: var(--sel-edge); color: var(--text-bright); background: var(--sel-bg); }
 .l-filter-choices .chip:has(> input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* More than nine values scroll in a box of their own. It ends half way
+   down a row, so the cut shows that there is more. */
+.l-filter-long { display: flex; flex-wrap: wrap; gap: 0.35rem; max-height: 11.5rem; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
 /* The real control covers its chip and does not show. */
 .l-filter-choices .chip > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 /* Settings: one choice to a row, what it does at the left and its control
@@ -1405,25 +1406,18 @@ tbody tr[data-row-sel] { cursor: pointer; }
 .l-group[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
 .l-group > summary :is(h3, small) { margin: 0; }
 .l-group > summary small { margin-left: auto; color: var(--muted); }
-.l-filter-more { display: contents; }
-.l-filter-more > summary { list-style: none; color: var(--muted); }
-.l-filter-more > summary::-webkit-details-marker { display: none; }
-.l-filter-more::details-content { display: contents; }
-.l-filter-more:not([open])::details-content { display: none; }
-.l-filter-more > summary > span:nth-child(2), .l-filter-more[open] > summary > span:first-child { display: none; }
-.l-filter-more[open] > summary > span:nth-child(2) { display: inline; }
 .l-filter-checks { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); min-width: 0; }
 .l-filter-checks > label { display: inline-flex; align-items: center; gap: var(--space-2); }
 .l-filter-checks input { width: auto; margin: 0; accent-color: var(--accent); }
 /* In a sidebar's column the values are a plain list: each on its own
    line with its count at the right edge, and only a value in force is
    marked. "Any" stands on the name's line. The sheet keeps the chips. */
-.l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-rows { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-rows { --l-value-h: 1.75rem; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0; }
 .l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-choices { display: contents; }
 .l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-choices .chip {
   grid-column: 1 / -1; justify-content: space-between; gap: var(--space-3);
-  min-height: 1.75rem; margin-inline: calc(-1 * var(--space-2)); padding: 0 var(--space-2);
+  min-height: var(--l-value-h); margin-inline: calc(-1 * var(--space-2)); padding: 0 var(--space-2);
   border: 0; border-radius: var(--r-sm); background: none; color: var(--text);
   font-family: var(--font-body); font-size: var(--fs-sm); font-weight: 400; letter-spacing: 0; text-transform: none;
 }
@@ -1431,10 +1425,13 @@ tbody tr[data-row-sel] { cursor: pointer; }
 .l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-choices .chip:hover { background: var(--row-hover); color: var(--text-bright); }
 .l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-choices .chip:has(> input:checked) { background: var(--sel-bg); color: var(--text-bright); box-shadow: inset 2px 0 0 var(--accent); }
 .l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-choices .l-filter-any { grid-column: 2; color: var(--gold); }
-.l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-choices .l-filter-any:has(> input:checked) { background: none; box-shadow: none; color: var(--muted); }
-/* The button that shows the rest goes under them. */
-.l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-more > summary { order: 1; color: var(--muted); }
-@media (pointer: coarse) { .l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-choices .chip { min-height: var(--tap); } }
+.l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-choices .l-filter-any:is(.is-on, :has(> input:checked)) { background: none; box-shadow: none; color: var(--muted); }
+/* Values to pick several of keep their tick box in sight. */
+.l-filterbar--side .filter-fields:not(.as-sheet) .is-many label.chip { justify-content: flex-start; }
+.l-filterbar--side .filter-fields:not(.as-sheet) .is-many .chip > input { position: static; flex: none; width: 0.9rem; height: 0.9rem; opacity: 1; accent-color: var(--accent); }
+.l-filterbar--side .filter-fields:not(.as-sheet) .is-many .chip > small { margin-left: auto; }
+.l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-long { grid-column: 1 / -1; display: grid; gap: 0; max-height: calc(9.5 * var(--l-value-h)); margin-inline: calc(-1 * var(--space-2)); padding-inline: var(--space-2); }
+@media (pointer: coarse) { .l-filterbar--side .filter-fields:not(.as-sheet) .l-filter-rows { --l-value-h: var(--tap); } }
 @container page (max-width: 45rem) {
   .l-filter-rows { grid-template-columns: minmax(0, 1fr); }
   .l-filter-row { gap: var(--space-1); }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -58,9 +59,9 @@ var publicFitSorts = []struct{ Key, Label string }{
 // resolved type IDs (0 when blank or unresolvable, with a Note).
 type publicFitFilters struct {
 	Q           string
-	Role        string
-	Kind        string // module.FitKindShip, FitKindStructure or "" for both
-	Hull        string
+	Roles       []string
+	Kind        string   // module.FitKindShip, FitKindStructure or "" for both
+	Hulls       []string // hull classes
 	HullQ       string
 	MinStars    float64
 	Include     int64
@@ -70,7 +71,7 @@ type publicFitFilters struct {
 	Faction     string
 	MaxPrice    float64
 	Alpha       bool
-	Tag         string
+	Tags        []string
 	// SinceDays keeps fits updated within that many days; 0 is
 	// any time, the default.
 	SinceDays int
@@ -88,12 +89,12 @@ type publicFitFilters struct {
 func (app *page) parsePublicFitFilters(ctx context.Context, query url.Values) publicFitFilters {
 	f := publicFitFilters{
 		Q:       strings.TrimSpace(query.Get("q")),
-		Role:    strings.TrimSpace(query.Get("role")),
+		Roles:   module.Picks(query["role"]...),
 		Kind:    module.FitKind(query.Get("kind")),
-		Hull:    strings.TrimSpace(query.Get("hull")),
+		Hulls:   module.Picks(query["hull"]...),
 		HullQ:   strings.TrimSpace(query.Get("hullq")),
 		Faction: strings.TrimSpace(query.Get("faction")),
-		Tag:     strings.TrimSpace(query.Get("tag")),
+		Tags:    module.Picks(query["tag"]...),
 		Sort:    strings.TrimSpace(query.Get("sort")),
 	}
 	if id, err := strconv.ParseInt(strings.TrimSpace(query.Get("for")), 10, 64); err == nil && id > 0 {
@@ -180,12 +181,21 @@ func (app *page) resolveFitModuleType(ctx context.Context, name string) (int64, 
 // filtered total rides every returned row (COUNT(*) OVER()).
 func (f publicFitFilters) listParams(limit int64) db.ListPublicFitsParams {
 	return db.ListPublicFitsParams{
-		Sort: f.Sort, Q: f.Q, Role: f.Role, Kind: f.Kind, Hull: f.Hull, Hullq: f.HullQ,
+		Sort: f.Sort, Q: f.Q, Roles: lowered(f.Roles), Kind: f.Kind, Hulls: lowered(f.Hulls), Hullq: f.HullQ,
 		Minstars: f.MinStars, Include: f.Include, Exclude: f.Exclude,
-		Faction: f.Faction, Maxprice: f.MaxPrice, Alpha: f.Alpha, Tag: f.Tag,
+		Faction: f.Faction, Maxprice: f.MaxPrice, Alpha: f.Alpha, Tags: lowered(f.Tags),
 		Sincedays: int32(f.SinceDays),
 		Rlimit:    limit, Roffset: int64(f.Page-1) * limit,
 	}
+}
+
+// lowered are the values as the list query compares them.
+func lowered(values []string) []string {
+	out := slices.Clone(values)
+	for i := range out {
+		out[i] = strings.ToLower(out[i])
+	}
+	return out
 }
 
 // publicFitsView is the browser page.
@@ -195,8 +205,8 @@ type publicFitsView struct {
 
 // browser describes the public browser's address, so its links come from
 // one address builder. Defaults (newest first, any faction, page one) are
-// left out of the address.
-func (f publicFitFilters) browser() *module.FitBrowser {
+// left out of the address. roles are the fleet roles a tag can name.
+func (f publicFitFilters) browser(roles []string) *module.FitBrowser {
 	num := func(v float64) string {
 		if v <= 0 {
 			return ""
@@ -217,16 +227,16 @@ func (f publicFitFilters) browser() *module.FitBrowser {
 	b := &module.FitBrowser{
 		Path: module.PublicFitsPath, Q: f.Q, Include: f.IncludeName, Exclude: f.ExcludeName, Sort: f.Sort, Page: f.Page, Per: publicFitsPerPage,
 		Filters: []module.FitFilter{
-			{Key: "role", Title: "Part", Value: f.Role},
-			{Key: "kind", Title: module.FitKindTitle, Value: f.Kind, Label: module.FitKindLabel},
-			{Key: "hull", Title: "Hull class", Value: f.Hull},
-			{Key: "stars", Title: "Rating", Value: num(f.MinStars), Label: func(v string) string { return v + " or more" }},
-			{Key: "updated", Title: "Updated", Value: updated, Label: updatedLabel},
-			{Key: "tag", Title: "Tag", Value: f.Tag},
-			{Key: "hullq", Title: "Hull", Value: f.HullQ},
-			{Key: "maxprice", Title: "Max price", Value: num(f.MaxPrice), Label: func(string) string { return esi.FormatISK(f.MaxPrice) + " ISK" }},
-			{Key: "alpha", Title: "Only", Value: alpha, Label: as(publicFitAlpha)},
-			{Key: "faction", Title: "Only", Value: faction, Label: as(publicFitNoFaction)},
+			module.FilterFitKind(f.Kind),
+			module.FilterFitRole(f.Roles, roles),
+			module.FilterFitHull(f.Hulls),
+			module.FilterFitTag(f.Tags, roles),
+			{Key: "stars", Title: "Rating", Picked: module.Picks(num(f.MinStars)), Label: func(v string) string { return v + " or more" }},
+			{Key: "updated", Title: "Updated", Picked: module.Picks(updated), Label: updatedLabel},
+			{Key: "alpha", Title: "Only", Picked: module.Picks(alpha), Label: as(publicFitAlpha)},
+			{Key: "faction", Title: "Only", Picked: module.Picks(faction), Label: as(publicFitNoFaction)},
+			{Key: "hullq", Title: "Ship", Picked: module.Picks(f.HullQ)},
+			{Key: "maxprice", Title: "Max price", Picked: module.Picks(num(f.MaxPrice)), Label: func(string) string { return esi.FormatISK(f.MaxPrice) + " ISK" }},
 		},
 	}
 	for _, s := range publicFitSorts {
@@ -247,80 +257,58 @@ const (
 // updatedLabel words an Updated choice.
 func updatedLabel(days string) string { return "Last " + days + " days" }
 
-// filters are the ones the browser offers: rows of what public fits have,
-// with how many have it, and pick lists for the rest.
-func (app *page) filters(ctx context.Context, f publicFitFilters) (rows, selects []module.FilterRow) {
-	choice := func(value, label, chosen string) module.FilterChoice {
-		return module.FilterChoice{Value: value, Label: label, On: strings.EqualFold(value, chosen)}
+// counts are the values public fits have, with how many have each. Once a
+// kind is picked, only its hull classes count.
+func (app *page) counts(ctx context.Context, f publicFitFilters, roles []string) map[string][]module.FilterCount {
+	counts := map[string][]module.FilterCount{}
+	add := func(key, value string, fits int64) {
+		counts[key] = append(counts[key], module.FilterCount{Value: value, Fits: int(fits)})
 	}
-	parts := module.FilterRow{Key: "role", Title: "Part", Any: "Any"}
-	for _, role := range app.deps.FleetRoles() {
-		parts.Choices = append(parts.Choices, choice(role, role, f.Role))
-	}
-	kinds := module.FilterRow{Key: "kind", Title: module.FitKindTitle, Any: "All"}
-	classes := module.FilterRow{Key: "hull", Title: "Hull class", Any: "Any"}
-	fits := map[string]int{}
-	if hulls, err := app.queries.PublicFitHullFacets(ctx); err != nil {
+	hulls, err := app.queries.PublicFitHullFacets(ctx)
+	if err != nil {
 		logging.Errorf("public fits: hull facets: %v", err)
-	} else {
-		for _, h := range hulls {
-			kind := module.FitKindShip
-			if h.Structure {
-				kind = module.FitKindStructure
-			}
-			fits[kind] += int(h.Fits)
-			if f.Kind != "" && f.Kind != kind {
-				continue // the classes of the kind picked
-			}
-			c := choice(h.Hull, h.Hull, f.Hull)
-			c.Count, c.Tally = int(h.Fits), true
-			classes.Choices = append(classes.Choices, c)
+	}
+	for _, h := range hulls {
+		kind := module.FitKindShip
+		if h.Structure {
+			kind = module.FitKindStructure
+		}
+		add("kind", kind, h.Fits)
+		if f.Kind == "" || f.Kind == kind {
+			add("hull", h.Hull, h.Fits)
 		}
 	}
-	// Offered once there are fits of both kinds, or while it narrows.
-	if len(fits) > 1 || f.Kind != "" {
-		for _, kind := range []string{module.FitKindShip, module.FitKindStructure} {
-			c := choice(kind, module.FitKindLabel(kind), f.Kind)
-			c.Count, c.Tally = fits[kind], true
-			kinds.Choices = append(kinds.Choices, c)
-		}
+	tags, err := app.queries.PublicFitTagFacets(ctx)
+	if err != nil {
+		logging.Errorf("public fits: tag facets: %v", err)
 	}
+	for _, tag := range tags {
+		if i := slices.IndexFunc(roles, func(role string) bool { return strings.EqualFold(role, tag.Tag) }); i >= 0 {
+			add("role", roles[i], tag.Fits)
+		}
+		add("tag", tag.Tag, tag.Fits)
+	}
+	return counts
+}
+
+// selects are the filters with a few set choices.
+func (f publicFitFilters) selects() []module.FilterRow {
+	stars, days := strconv.FormatFloat(f.MinStars, 'f', -1, 64), strconv.Itoa(f.SinceDays)
 	rating := module.FilterRow{Key: "stars", Title: "Rating", Any: "Any"}
-	stars := strconv.FormatFloat(f.MinStars, 'f', -1, 64)
 	for _, least := range []string{"4.5", "4", "3"} {
-		rating.Choices = append(rating.Choices, choice(least, least+"+ ★", stars))
+		rating.Choices = append(rating.Choices, module.FilterChoice{Value: least, Label: least + "+ ★", On: least == stars})
 	}
 	updated := module.FilterRow{Key: "updated", Title: "Updated", Any: "Any time"}
-	for _, days := range publicFitAges {
-		v := strconv.Itoa(days)
-		updated.Choices = append(updated.Choices, choice(v, updatedLabel(v), strconv.Itoa(f.SinceDays)))
+	for _, age := range publicFitAges {
+		v := strconv.Itoa(age)
+		updated.Choices = append(updated.Choices, module.FilterChoice{Value: v, Label: updatedLabel(v), On: v == days})
 	}
 	only := module.FilterRow{Key: "only", Title: "Only", Choices: []module.FilterChoice{
 		{Key: "alpha", Value: "1", Label: publicFitAlpha, On: f.Alpha},
 		{Key: "faction", Value: "none", Label: publicFitNoFaction, On: f.Faction == "none"},
 	}}
-	tags := module.FilterRow{Key: "tag", Title: "Tag", Any: "Any"}
-	if facets, err := app.queries.PublicFitTagFacets(ctx); err != nil {
-		logging.Errorf("public fits: tag facets: %v", err)
-	} else {
-		for _, tg := range facets {
-			c := choice(tg.Tag, tg.Tag, f.Tag)
-			c.Count, c.Tally = int(tg.Fits), true
-			tags.Choices = append(tags.Choices, c)
-		}
-	}
-	for _, row := range []module.FilterRow{kinds, classes, tags} {
-		if len(row.Choices) > 0 {
-			row.Fold(publicFitValues)
-			rows = append(rows, row)
-		}
-	}
-	return rows, []module.FilterRow{parts, rating, updated, only}
+	return []module.FilterRow{rating, updated, only}
 }
-
-// publicFitValues is how many values of a filter show before the "more"
-// button.
-const publicFitValues = 8
 
 // handlePublicFits renders the anonymous fit browser: one bounded
 // SQL page of stored rows, facet chips from bounded aggregate
@@ -380,7 +368,8 @@ func (app *page) handlePublicFits(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	browser := filters.browser()
+	roles := app.deps.FleetRoles()
+	browser := filters.browser(roles)
 	view := browser.View()
 	for _, row := range rows {
 		view.Cards = append(view.Cards, module.PublicFitCardOf(row, userID))
@@ -393,15 +382,16 @@ func (app *page) handlePublicFits(w http.ResponseWriter, r *http.Request) {
 	if chosen != nil {
 		// Choosing fits is doctrine work: the page sits under Doctrines.
 		data.NavAs = "doctrine.html"
-		view.AddTo(chosen, app.deps.FleetRoles())
+		view.AddTo(chosen, roles)
 	}
 	view.Found = int(total)
 	view.Pager = module.BuildPageNav(filters.Page, pages, int(total), "fit-list", func(p int) string {
-		return browser.Address(map[string]string{"page": module.PageParam(p)})
+		return browser.Address(url.Values{"page": {module.PageParam(p)}})
 	})
-	view.Rows, view.Selects = app.filters(ctx, filters)
+	browser.Offer(view, app.counts(ctx, filters, roles))
+	view.Selects = filters.selects()
 	view.Fields = []module.FilterField{
-		{Name: "hullq", Label: "Hull", Value: filters.HullQ, Placeholder: "Ship name"},
+		{Name: "hullq", Label: "Ship", Value: filters.HullQ, Placeholder: "Ship name"},
 		{Name: "maxprice", Label: "Max price", Value: browser.Value("maxprice"), Placeholder: "ISK", Numeric: true},
 	}
 	view.Note, view.ModuleHint = filters.Note, "Exact module name"

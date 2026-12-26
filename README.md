@@ -98,7 +98,6 @@ flowchart TD
     sso["EVE SSO<br/>tokens"]
     esi["ESI<br/>game data"]
     zkill["zKillboard<br/>new kills"]
-    everef["EVE Ref<br/>past kills"]
     sde["CCP SDE API<br/>static data"]
     fuzz["Fuzzwork<br/>fallback prices"]
     swarm["Swarm peers<br/>optional"]

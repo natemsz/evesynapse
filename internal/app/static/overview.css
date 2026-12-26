@@ -184,7 +184,6 @@
 .ov-table .ov-nm { font-size: var(--fs-sm); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-table .ov-tag { flex: none; }
 .ov-table th.r, .ov-table td.r { text-align: right; }
-.ov-skills th:first-child, .ov-skills th:last-child { text-align: center; }
 /* The skills table lies on a lighter ground, like the cards above it. */
 .ov .ov-main > .tw { --ground: color-mix(in srgb, #fff 4%, var(--surface-inset)); padding: var(--space-1) var(--space-2); background: var(--ground); border: 1px solid var(--box-edge); border-radius: var(--r-sm); }
 .ov .ov-main > .tw > table { margin-bottom: 0; }

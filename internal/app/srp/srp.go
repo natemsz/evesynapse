@@ -171,6 +171,7 @@ type srpRow struct {
 	ShipTypeID  int64
 	System      string
 	LostAt      string
+	LostOn      string // LostAt as a sentence writes it
 	Op          string
 	OpURL       string
 	KillmailID  int64
@@ -229,6 +230,7 @@ type srpView struct {
 	Losses       []srpLossChoice
 	Outside      int // recent losses that were not during one of its fleets
 	Refused      int // losses during a fleet that its policy does not cover
+	Lapsed       []module.NamedChoice // characters whose losses wait for a new EVE sign-in
 	Mine         []srpRow
 }
 
@@ -246,7 +248,7 @@ func (app *mod) srpRows(ctx context.Context, requests []db.SrpRequest, ops map[i
 			ID: req.ID, Pilot: app.srpPilot(ctx, req.CharacterID), PilotID: req.CharacterID,
 			Ship: app.deps.TypeNameOrID(ctx, req.ShipTypeID), ShipTypeID: req.ShipTypeID,
 			System: app.deps.LocationTitle(ctx, req.SolarSystemID, "solar_system"),
-			LostAt: req.LostAt.UTC().Format("2006-01-02 15:04"),
+			LostAt: req.LostAt.UTC().Format("2006-01-02 15:04"), LostOn: humanize.Moment(req.LostAt),
 			Op:     op.Title, OpURL: module.OpURL(req.OpID), KillmailID: req.KillmailID,
 			Value: module.WholeISK(req.LossValue), Note: req.Note,
 			Open: req.Status == srpOpen, Paid: req.Status == srpPaid,
@@ -337,7 +339,15 @@ func (app *mod) handleSRP(w http.ResponseWriter, r *http.Request) {
 	}
 	ops := map[int64]db.Op{}
 
-	characters, _ := app.queries.ListCharactersByUser(ctx, userID)
+	linked, _ := app.queries.ListCharactersByUser(ctx, userID)
+	characters := make([]db.Character, 0, len(linked))
+	for _, ch := range linked {
+		if module.CharacterSyncs(ch) {
+			characters = append(characters, ch)
+		} else {
+			view.Lapsed = append(view.Lapsed, module.NamedChoice{ID: ch.CharacterID, Name: ch.Name})
+		}
+	}
 	app.srpOffer(ctx, view, characters, owner, policies, now)
 
 	mine, err := app.queries.ListSRPRequestsByUserForOwner(ctx, db.ListSRPRequestsByUserForOwnerParams{
@@ -365,7 +375,7 @@ func (app *mod) handleSRP(w http.ResponseWriter, r *http.Request) {
 			cv.PaidCount, cv.PaidValue = paid.Requests, module.WholeISK(paid.Paid)
 		}
 		for _, ch := range characters {
-			if ch.LinkState == module.LinkStateOK && module.CharacterHasScope(ch, module.MailSendScope) {
+			if module.CharacterHasScope(ch, module.MailSendScope) {
 				cv.Mailers = append(cv.Mailers, module.NamedChoice{ID: ch.CharacterID, Name: ch.Name})
 			}
 		}
@@ -532,7 +542,7 @@ func (app *mod) handleSRPRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	mine := func(id int64) bool {
 		ch, err := app.queries.GetCharacter(ctx, id)
-		return err == nil && ch.UserID == userID
+		return err == nil && ch.UserID == userID && module.CharacterSyncs(ch)
 	}
 	note := humanize.Clip(strings.TrimSpace(r.Form.Get("note")), srpNoteMax)
 	message, _ := app.fileClaim(ctx, op, killID, userID, mine, note, time.Now().UTC())

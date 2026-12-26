@@ -63,6 +63,7 @@
     {{end}}
     {{if .Outside}}<p class="hint">{{.Outside}} other recent loss{{if ne .Outside 1}}es were{{else}} was{{end}} not during one of these fleets and cannot be claimed here.</p>{{end}}
     {{if .Refused}}<p class="hint">{{.Refused}} loss{{if ne .Refused 1}}es{{end}} during a fleet cannot be claimed right now. The fleet's Ship Replacement tab says why.</p>{{end}}
+    {{range .Lapsed}}<p class="hint">{{.Name}}'s EVE sign-in has ended. <a href="/auth/eve?character={{.ID}}">Sign in again</a> to claim losses of this character.</p>{{end}}
   </form>
   </div>
   {{if .Mine}}
@@ -108,7 +109,7 @@
       <div class="srp-review-head">
         {{if .ShipTypeID}}<img class="srp-ship" src="{{typeRender .ShipTypeID 64}}" width="48" height="48" alt="" loading="lazy">{{end}}
         <div class="srp-review-who"><h3>{{.Pilot}}, {{.Ship}}</h3>
-        <p class="hint">Lost {{.LostAt}} in {{.System}} on <a href="{{.OpURL}}">{{.Op}}</a>. {{killPageLink .KillmailID}}</p></div>
+        <p class="hint">Lost {{.LostOn}} in {{.System}} on <a href="{{.OpURL}}">{{.Op}}</a>. {{killPageLink .KillmailID}}</p></div>
         {{if .Value}}<span class="srp-est"><span class="field-label">Estimate</span>{{.Value}}</span>{{end}}
       </div>
       <p class="srp-facts co-badges"><span class="badge kill">KILLMAIL</span><span class="badge kill">DURING THE FLEET</span>{{if .Attended}}<span class="badge kill">ATTENDED</span>{{else if .Attendance}}<span class="badge loss">NOT IN FLEET THEN</span>{{else}}<span class="badge loss">NOT ON ATTENDANCE</span>{{end}}{{if .Doctrine}}{{if .DoctrineShip}}<span class="badge kill">DOCTRINE SHIP</span>{{else}}<span class="badge loss">NOT A DOCTRINE SHIP</span>{{end}}{{end}}</p>

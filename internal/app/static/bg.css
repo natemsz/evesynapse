@@ -442,6 +442,7 @@ html[data-vision="redgreen"] {
   --sec-5: #f6ec7a; --sec-4: #f2b640; --sec-3: #e8922c; --sec-2: #d06c22; --sec-1: #b4521e; --sec-0: #a8609e;
   --pie-0: #ff6a1a; --pie-1: #ffd27a; --pie-2: #a8609e; --pie-3: #9ed4ff; --pie-4: #2f6fe0; --pie-5: #7d6a58;
 }
+html[data-vision="redgreen"]:is(:not([data-scheme]), [data-scheme="minmatar"], [data-scheme="minmatar-v3"]) { --bad: #e46873; }
 html[data-vision="redgreen"][data-scheme="amarr"] { --good: #6ab4ff; --bad: #ff7a3a; --sch-hi: #ffe46b; --sch-gold: #ffe46b; --sch-core: #c98a1e; }
 html[data-vision="redgreen"][data-scheme="jove"] { --good: #7aa8ff; --bad: #ff9a3d; }
 html[data-vision="redgreen"][data-scheme="caldari"] { --good: #38bdf8; --bad: #ff9a40; --sch-hi: #b8dcff; --sch-core: #5b92f6; }

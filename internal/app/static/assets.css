@@ -118,7 +118,6 @@
 .amx-table .lchips { flex-wrap: wrap; }
 .amx-table td { overflow: hidden; }
 .amx-table th.amx-r, .amx-table td.amx-c-num, .amx-table td.amx-c-val { text-align: right; }
-.amx-table th:first-child, .amx-table th:last-child { text-align: center; }
 .amx-trow { cursor: pointer; }
 .amx-trow.on td { background: var(--sel-row); }
 .modrow.on { background: var(--sel-bg); padding-left: 0.35rem; padding-right: 0.35rem; margin-left: -0.35rem; margin-right: -0.35rem; border-radius: var(--r-xs); }

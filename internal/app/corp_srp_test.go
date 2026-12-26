@@ -132,6 +132,20 @@ func TestSRPRequest(t *testing.T) {
 		t.Fatalf("%d request(s) made from somebody else's loss, a loss outside the op, or a kill", len(rows))
 	}
 
+	// A character whose EVE sign-in has ended claims nothing until it is
+	// back: it may have been sold.
+	linkState := func(state string) {
+		if err := f.q.SetCharacterLinkState(f.ctx, db.SetCharacterLinkStateParams{LinkState: state, CharacterID: fixtureCharB}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	linkState(linkStateOwnerChanged)
+	f.post(f.pilot, "/srp/request", url.Values{"loss": {f.claim(srpLossOnOp)}})
+	if rows, _ := f.q.ListSRPRequestsByUser(f.ctx, db.ListSRPRequestsByUserParams{UserID: f.pilotUser, RowLimit: 10}); len(rows) != 0 {
+		t.Fatal("a character that moved to another EVE account claimed a loss")
+	}
+	linkState(linkStateOK)
+
 	// The loss is valued at our own prices: the hull's Forge
 	// typical sell, never CCP's published average.
 	seedOwnStat(t, f.q, 10000002, 587, 345678, 0, time.Now())

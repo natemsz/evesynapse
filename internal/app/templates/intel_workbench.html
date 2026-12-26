@@ -70,7 +70,7 @@
     <div class="l-sidebar l-sidebar--end wb-lists">
     {{if .HasDScan}}
     <section data-wb-list aria-labelledby="wb-ships-h">
-      <h3 id="wb-ships-h">D-Scan <small>{{.Objects}} objects{{with .Doctrine}}, {{.}}{{end}}</small></h3>
+      <h3 id="wb-ships-h">D-Scan <small>{{.Objects}} objects{{with .Roles}}: {{.}}{{end}}{{with .Doctrine}}. {{.}}{{end}}</small></h3>
       <div class="l-cluster wb-picks" data-wb-picks hidden>
         <select data-wb-view aria-label="Group the ships"><option value="wb-type">By hull type</option><option value="wb-each">Each ship</option><option value="wb-class">By hull class</option></select>
         {{template "wb-picks" .ShipPicks}}

@@ -408,22 +408,23 @@ type workbenchView struct {
 	Sov      string
 
 	// D-scan panel.
-	HasDScan    bool
-	OnGrid      int // ships on grid
-	PointBlank  int // ships within 50 km
-	Objects     int
-	Doctrine    string
-	ShipPicks   []*wbPick
-	Types       []wbHull // aggregated by type (ships, then deployables)
-	Rows        []wbHull // individual rows, closest first
-	Classes     []wbClassRow
+	HasDScan   bool
+	OnGrid     int // ships on grid
+	PointBlank int // ships within 50 km
+	Objects    int
+	Roles      string // how many of the objects have each role
+	Doctrine   string
+	ShipPicks  []*wbPick
+	Types      []wbHull // aggregated by type (ships, then deployables)
+	Rows       []wbHull // individual rows, closest first
+	Classes    []wbClassRow
 
 	// Local panel.
-	PilotPicks   []*wbPick
-	Alliances    []wbAlliance
-	AllPilots    []wbPilot
-	Unknown      []string
-	NoLocal      bool // neither a roster reading nor named pilots
+	PilotPicks []*wbPick
+	Alliances  []wbAlliance
+	AllPilots  []wbPilot
+	Unknown    []string
+	NoLocal    bool // neither a roster reading nor named pilots
 
 	// Diff view.
 	HasPrev     bool
@@ -811,9 +812,14 @@ func (app *Application) wbFillDScan(ctx context.Context, v *workbenchView, d *ds
 		v.Objects += c.N
 	}
 	role := newWbPick("role", "Role", "Any role", v.Objects)
+	var roles []string
 	for _, slug := range wbRoleOrder {
 		role.add(slug, wbRoleLabel[slug], roleN[slug])
+		if n := roleN[slug]; n > 0 {
+			roles = append(roles, fmt.Sprintf("%d %s", n, wbRoleLabel[slug]))
+		}
 	}
+	v.Roles = strings.Join(roles, ", ")
 	grid := newWbPick("grid", "Range", "Any range", v.Objects)
 	grid.add("on", "On grid", onGrid)
 	grid.add("off", "Off grid", v.Objects-onGrid)

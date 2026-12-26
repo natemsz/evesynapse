@@ -216,7 +216,7 @@
       <tbody>{{range .Gates}}<tr>
         <td>{{secBadge .SecText .SecTier}} {{systemLink .SystemID .Name}}{{mapJump .SystemID .Name}}<span class="l-sub">{{.Class}}{{with .Region}} · {{.}}{{end}}</span></td>
         <td class="num">{{if .HasStats}}{{.Jumps}}<span class="narrow-only"> jumps</span>{{else}}—{{end}}</td>
-        <td class="num">{{if .HasStats}}<a href="/intel/kills/?system={{.SystemID}}">{{.Ship}}<span class="narrow-only"> ships</span></a>{{else}}—{{end}}</td>
+        <td class="num"><a href="/intel/kills/?system={{.SystemID}}">{{if .HasStats}}{{.Ship}}<span class="narrow-only"> ships</span>{{else}}Kills{{end}}</a></td>
         <td class="num">{{if .HasStats}}{{.Pod}}<span class="narrow-only"> pods</span>{{else}}—{{end}}</td>
       </tr>{{end}}</tbody>
     </table></div>{{else}}<p class="l-note">No adjacent systems stored.</p>{{end}}

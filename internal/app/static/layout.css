@@ -987,6 +987,8 @@ rect.l-flow-down { fill: var(--bad); }
 }
 @container console (width < 34rem) {
   .l-pane--dir:has(> * > .as-sheet, > .as-sheet) > .l-pane-bar > .l-pane-title, .l-pane--dir:has(> * > .as-sheet, > .as-sheet) > .l-pane-bar:not(:has(> :not(.l-pane-title))) { display: none; }
+  /* The bar carried the pane's top padding, so without it the pane does. */
+  .l-pane--dir:has(> * > .as-sheet, > .as-sheet):not(:has(> .l-pane-bar > :not(.l-pane-title))) { padding-top: var(--space-3); }
 }
 
 /* .l-panes--bare: no frame and no ground, for a main pane made of

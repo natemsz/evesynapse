@@ -798,6 +798,7 @@ func TestSellOrderWarning(t *testing.T) {
 		{"an ordinary spread", 140, 140, 100, ""},
 		{"no estimate", 729_900, 729_900, 0, ""},
 		{"nothing on sale", 0, 0, 100, ""},
+		{"no order on file", 180, 0, 100, "1.8 times its estimated value of 100 ISK"},
 	} {
 		if got := SellOrderWarning(c.unit, c.cheapest, ItemPrice{Mark: c.value}); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
@@ -806,5 +807,19 @@ func TestSellOrderWarning(t *testing.T) {
 	lone := ItemPrice{Mark: 140_000, NoMarket: true}.ValuedAt(ItemPrice{Mark: 11_030})
 	if got := SellOrderWarning(140_000, 140_000, lone); !strings.HasPrefix(got, "12.7 times") {
 		t.Errorf("a lone order where nobody trades: %q, want it checked against the hub's value", got)
+	}
+	for _, c := range []struct {
+		name   string
+		unit   float64
+		market ItemPrice
+		want   string
+	}{
+		{"listed at a false price", 180, ItemPrice{Mark: 100, AskBest: 180}, "The lowest sell order for X, 180 ISK"},
+		{"sold at another price", 180, ItemPrice{Mark: 100, AskBest: 105}, ""},
+		{"valued where nobody trades", 100_000, ItemPrice{Mark: 11_000, AskBest: 140_000, NoMarket: true}, "The local estimate for X, 100"},
+	} {
+		if got := OutputWarning("X", c.unit, c.market, 1); !strings.HasPrefix(got, c.want) || (got == "") != (c.want == "") {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
 	}
 }

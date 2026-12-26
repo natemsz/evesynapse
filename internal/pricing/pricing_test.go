@@ -2,6 +2,7 @@ package pricing
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 )
@@ -798,8 +799,12 @@ func TestSellOrderWarning(t *testing.T) {
 		{"no estimate", 729_900, 729_900, 0, ""},
 		{"nothing on sale", 0, 0, 100, ""},
 	} {
-		if got := SellOrderWarning(c.unit, c.cheapest, c.value); got != c.want {
+		if got := SellOrderWarning(c.unit, c.cheapest, ItemPrice{Mark: c.value}); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
+	}
+	lone := ItemPrice{Mark: 140_000, NoMarket: true}.ValuedAt(ItemPrice{Mark: 11_030})
+	if got := SellOrderWarning(140_000, 140_000, lone); !strings.HasPrefix(got, "12.7 times") {
+		t.Errorf("a lone order where nobody trades: %q, want it checked against the hub's value", got)
 	}
 }

@@ -580,12 +580,12 @@ const planMaxOverrides = 500
 // item's estimated value (pricing.SellOrderWarning), in every scenario.
 func (p *planPayload) warnOfPrices(m planPricing) {
 	warning := func(typeID, unit int64) string {
-		price := float64(unit) / 100
-		cheapest := price
+		price, row := float64(unit)/100, m.Rows[typeID]
+		cheapest := row.AskBest
 		if orders := m.Orders[typeID].Orders; len(orders) > 0 {
 			cheapest = orders[0].Price
 		}
-		return pricing.SellOrderWarning(price, cheapest, m.Values[typeID])
+		return pricing.SellOrderWarning(price, cheapest, row)
 	}
 	var parts func(n *planNodeDTO)
 	parts = func(n *planNodeDTO) {
@@ -744,10 +744,12 @@ func resolvePlanPrices(ids []int64, values map[int64]fitview.HouseValue) map[int
 }
 
 // planPricing is what a plan buys and sells at: a unit price per type, what
-// is on sale (buildplan.Input.Orders), and the market both come from. Values
-// is each type's estimated value there, which the prices are checked against.
+// is on sale (buildplan.Input.Orders), and the market both come from. Rows is
+// what the pricing engine knows of each type there: its estimated value and
+// its lowest sell order, which the prices are checked against.
 type planPricing struct {
-	Prices, Values     map[int64]float64
+	Prices             map[int64]float64
+	Rows               map[int64]pricing.ItemPrice
 	Orders             map[int64]pricing.SellBook
 	Market, MarketName string
 	Note               string
@@ -757,7 +759,7 @@ type planPricing struct {
 // ?input_mode=buy and ?output_mode=buy). The Forge's prices stand in for
 // what the market has none of.
 func (app *planner) planMarket(ctx context.Context, q url.Values, ids []int64, productID int64) planPricing {
-	m := planPricing{Market: plannerMarketGuide, MarketName: "The Forge", Values: map[int64]float64{}}
+	m := planPricing{Market: plannerMarketGuide, MarketName: "The Forge", Rows: map[int64]pricing.ItemPrice{}}
 	regionID := planMarketRegion(q.Get("market"))
 	if regionID == 0 {
 		regionID = plannerForgeRegionID
@@ -770,16 +772,16 @@ func (app *planner) planMarket(ctx context.Context, q url.Values, ids []int64, p
 			m.MarketName = reg.Name
 		}
 	}
+	inputBuy := strings.EqualFold(strings.TrimSpace(q.Get("input_mode")), "buy")
+	outputBuy := strings.EqualFold(strings.TrimSpace(q.Get("output_mode")), "buy")
 	forge, err := app.deps.GetItemPrices(ctx, plannerForgeRegionID, ids)
 	if err != nil {
 		logging.Errorf("planner: Forge prices: %v", err)
 		m.Prices = resolvePlanPrices(ids, app.deps.HouseValues(ctx, ids))
 	} else {
-		m.Prices, _ = planUnitPrices(forge, plannerForgeRegionID, 0, false, false)
+		m.Prices, _ = planUnitPrices(forge, plannerForgeRegionID, productID, inputBuy, outputBuy)
 	}
-	for id, ip := range forge {
-		m.Values[id] = ip.Mark
-	}
+	maps.Copy(m.Rows, forge)
 	rows := forge
 	if regionID != plannerForgeRegionID {
 		rows, err = app.deps.GetItemPrices(ctx, regionID, ids)
@@ -789,8 +791,6 @@ func (app *planner) planMarket(ctx context.Context, q url.Values, ids []int64, p
 		m.Note = m.MarketName + " prices are unavailable; default prices shown."
 		return m
 	}
-	inputBuy := strings.EqualFold(strings.TrimSpace(q.Get("input_mode")), "buy")
-	outputBuy := strings.EqualFold(strings.TrimSpace(q.Get("output_mode")), "buy")
 	local, stamp := planUnitPrices(rows, regionID, productID, inputBuy, outputBuy)
 	if len(local) == 0 {
 		m.Note = m.MarketName + " has no market prices on file yet; default prices shown."
@@ -798,7 +798,7 @@ func (app *planner) planMarket(ctx context.Context, q url.Values, ids []int64, p
 	}
 	maps.Copy(m.Prices, local)
 	for id := range local {
-		m.Values[id] = rows[id].Mark
+		m.Rows[id] = rows[id].ValuedAt(forge[id])
 	}
 	inLabel, outLabel := "sell", "sell"
 	if inputBuy {
@@ -1096,7 +1096,7 @@ func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs)
 	p.RxSlotsFree, p.RxSlotsTotal, p.RxSlotsKnown = app.planFreeReactionSlots(ctx, chars, scoped)
 	p.OwnerNote = a.Crew.note(chars)
 	p.warnOfPrices(a.Pricing)
-	p.ValueWarning = pricing.OutputWarning(p.Name, a.Pricing.Prices[productID], a.Pricing.Values[productID], a.Trees.Full.ProducedQty)
+	p.ValueWarning = pricing.OutputWarning(p.Name, a.Pricing.Prices[productID], a.Pricing.Rows[productID], a.Trees.Full.ProducedQty)
 	app.writeBreakdowns(p)
 	raw, err := json.Marshal(p)
 	if err != nil {

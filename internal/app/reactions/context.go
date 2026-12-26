@@ -343,7 +343,8 @@ func (p *pageCtx) savePrefs(ctx context.Context, maxJob, stages, minSplit string
 // pricing engine. Inputs: Ask (the depth price of buying from sell
 // orders) or Bid (the best buy order, placing your own). Output: Mark,
 // Ask (the best sell order) or Bid (selling into buy orders). A price
-// the engine cannot give is a gap.
+// the engine cannot give is a gap. The rows come back valued for checking
+// those prices (pricing.SellOrderWarning).
 func (p *pageCtx) unitPrices(ctx context.Context, ids []int64, outputs map[int64]bool) (in, out map[int64]float64, prices map[int64]pricing.ItemPrice) {
 	in, out = map[int64]float64{}, map[int64]float64{}
 	prices, err := reactionPrices(ctx, p.deps, p.RegionID, ids)
@@ -376,7 +377,18 @@ func (p *pageCtx) unitPrices(ctx context.Context, ids []int64, outputs map[int64
 			}
 		}
 	}
-	return in, out, prices
+	if p.RegionID == forgeRegionID {
+		return in, out, prices
+	}
+	forge, err := reactionPrices(ctx, p.deps, forgeRegionID, ids)
+	if err != nil {
+		return in, out, prices
+	}
+	valued := make(map[int64]pricing.ItemPrice, len(prices))
+	for id, ip := range prices {
+		valued[id] = ip.ValuedAt(forge[id])
+	}
+	return in, out, valued
 }
 
 // pricing assembles the engine's price inputs for the chosen basis.

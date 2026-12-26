@@ -94,32 +94,47 @@ func BookNote(bestBuy, bestSell float64) string {
 // orders has to be before a page warns of it: over an ordinary spread.
 const farOverValue = 1.5
 
-// SellOrderWarning warns of a unit price read off the sell orders that is
-// far over the item's estimated value; "" when it is not, or there is no
+// SellOrderWarning warns of a unit price read off market's sell orders that
+// is far over the item's estimated value; "" when it is not, or there is no
 // estimate. cheapest is the lowest order in it: with that one near the
 // value the price is high because the quantity is, not because of a listing
 // nobody trades at.
-func SellOrderWarning(unit, cheapest, value float64) string {
+func SellOrderWarning(unit, cheapest float64, market ItemPrice) string {
+	value := market.Mark
 	if value <= 0 || unit < farOverValue*value {
 		return ""
 	}
 	over := fmt.Sprintf("%.1f times its estimated value of %s ISK", unit/value, humanize.ISKCompact(value))
-	if cheapest < farOverValue*value {
+	switch {
+	case cheapest < farOverValue*value:
 		return over + ": the cheaper orders run out"
+	case market.NoMarket:
+		return over + ", with no real market there"
 	}
 	return "likely manipulated: " + over
 }
 
+// ValuedAt is a market's price row with its value taken from hub when
+// only the hub has a real market in it: where nobody trades, a lone order is
+// all the value there is, and would be checked against itself.
+func (p ItemPrice) ValuedAt(hub ItemPrice) ItemPrice {
+	if p.NoMarket && !hub.NoMarket && hub.Mark > 0 {
+		p.Mark = hub.Mark
+	}
+	return p
+}
+
 // OutputWarning is SellOrderWarning for what a plan makes and lists at the
-// lowest sell order, with what the units are worth at the estimated value.
-func OutputWarning(name string, unit, value float64, units int64) string {
-	warning := SellOrderWarning(unit, unit, value)
-	if warning == "" {
+// lowest sell order, with what the units are worth at the estimated value. A
+// plan that sells at another price is not warned of the order it does not use.
+func OutputWarning(name string, unit float64, market ItemPrice, units int64) string {
+	warning := SellOrderWarning(unit, unit, market)
+	if warning == "" || unit != market.AskBest {
 		return ""
 	}
 	isk := humanize.ISKCompact
 	return fmt.Sprintf("The lowest sell order for %s, %s ISK, is %s. At that value the batch is worth %s ISK, not %s ISK.",
-		name, isk(unit), warning, isk(value*float64(units)), isk(unit*float64(units)))
+		name, isk(unit), warning, isk(market.Mark*float64(units)), isk(unit*float64(units)))
 }
 
 // JoinNotes joins non-empty notes into one, in order.

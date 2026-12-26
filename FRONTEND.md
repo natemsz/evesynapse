@@ -1660,7 +1660,7 @@ it. Find the job here and use its part as it is.
 | ISK destroyed and lost over time | `{{template "isk-flow" .}}` from a `module.ISKFlow`: Killmails by day, Past Fleets by week | one chart, so the same bar means the same thing on both |
 | Figures with a state each: ISK won or lost, a widget's counts | `.l-tiles` of `.l-stat`, with `.l-tiles--money` where the state is a gain or a loss | the state lights the tile it belongs to, and nothing beside it: that is what separate tiles are for |
 | What a page is about: a pilot, a place, an item | `.l-subject` in an `.l-panel` | the picture, name, tags and ways onward sit in the same place every time |
-| How far a block stands out | tiles are raised: a stat on its own, Home's glance tiles (lit from above, with a shadow). Every other block lies flat, so nothing has to be chosen. `.l-flat` takes the light off a second row of tiles. `--edge-light` is the color, for a state | the gradient works on something the size of a button; across a wide card, or behind fields, rows and text, it reads as a hollow |
+| How far a block stands out | flat, without a class. Raised (lit from above, with a shadow) are a tile in the color of its state, the row of tiles a page opens with (`.l-focus`) and Home's glance tiles. `--edge-light` is the color, for a state | the light has something to say there. On a plain tile it only looks heavy, and across a wide card, or behind fields, rows and text, it reads as a hollow |
 | The one block a page opens with | `.l-focus`: a bright line along the top of the subject, the filter bar, the split card or the row of tiles | it says "start here", so a page has one, and a pop-up has its own |
 | Light inside a block | figures with `.l-focus`, Home's glance tiles, pop-ups, and a linked figure under the pointer | light picks out the few blocks that matter; light on all of them picks out none. It is a state's color, or the theme's; on the neutral schemes it is grey, because their ground is |
 | The block under the pointer | the same light, brighter, with its fade kept: in the state's color, or the theme's where there is no state. A card that is flat at rest catches it along its top and right | the fade is what makes it light; one color all the way around is only a box |
@@ -1814,8 +1814,8 @@ that restyles a kit piece.
 - Depth: light comes from above. Every block standing on its own has
   the same frame: one hairline and `--lift`, the shadow under it
   (`.l-panel`, `.l-panes`, `.l-split`), and lies flat. A button adds
-  `--lit`, a lit top edge. Tiles are raised, and `.l-focus` draws the line
-  a page starts with (layout.css, "Depth"). The classes only set tokens,
+  `--lit`, a lit top edge. A tile with a state's color is raised, and
+  `.l-focus` draws the line a page starts with (layout.css, "Depth"). The classes only set tokens,
   and one rule draws them, so what uses a tile somewhere else changes
   these and nothing more: `--edge-light` (the color of the
   light and of the top line: a state's; neutral light and the theme's
@@ -1944,13 +1944,12 @@ it. These are the rules that go with them:
   "A block standing on its own"). A block inside another one flattens to
   a cell, because the outer block carries the depth. Nest a block only
   when it really sits in another.
-- **Tiles are raised**, without a class. Every other block lies flat on one
-  even ground, a split card too: the light to dark of a tile reads as a
-  hollow across a wide block. `.l-focus` goes on one block, at the top: the
-  subject, the filter bar, the split card or the row of tiles. It draws the
-  bright line, and on figures a light in the corner too. A page raises one
-  row of tiles; a second one further down takes `.l-flat`. Tiles with a
-  state set `--edge-light`. The frame is drawn on the tile's `::after`, so
+- **A tile is flat** like every other block, until its state gives it a
+  color (`.l-tiles--money`): then it is raised and lit in that color, and
+  stands out from the plain ones beside it. `.l-focus` goes on one block,
+  at the top: the subject, the filter bar, the split card or the row of
+  tiles, which it raises. It draws the bright line, and on figures a light
+  in the corner too. Tiles with a state set `--edge-light`. The frame is drawn on the tile's `::after`, so
   a tile cannot use its own for anything else.
 - **The neutral schemes** (the default look and Minmatar V3) have grey
   ground, so their light is grey too, or none: `--focus-light` and
@@ -2172,11 +2171,10 @@ With less room: the picker and the action share the first row, and the summary r
 - `.l-head-act`: holds the main action and sits at the far end
 - `.l-subtab-note-fallback`: repeats a tab's note in the page on a phone, where the tab row has no room for it
 
-**Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them. It lies flat: only tiles are raised. It has no margin of its own: put it in the page, a stack or a grid, which space it.
+**Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them. It lies flat: only a tile in the color of a state, and the row a page opens with, are raised. It has no margin of its own: put it in the page, a stack or a grid, which space it.
 With less room: it takes the full width. The heading row's link or tabs move under the heading when both do not fit.
 
 - `.l-focus`: a bright line along its top: the one block a page starts with. On a split card and on tiles, light in the theme's color also falls inside
-- `.l-flat`: on a row of tiles, which are raised without a class: no light, for a second row further down a page or a page that is already full of blocks
 - `--edge-light`: on a tile: the color of its light and its line, for a state. Without it the light is neutral and the line is the theme's
 - `.l-panel-head`: the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it
 - `.l-panel-foot`: the last row: a note, then its pages or links at the far end

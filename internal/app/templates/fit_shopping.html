@@ -40,7 +40,7 @@
       <h3>{{.Hub}} <small class="num">{{.Total}}</small></h3>
       {{if .Multibuy}}<div class="l-cluster">
         <button type="button" class="btn small" data-copy data-copy-text="{{.Multibuy}}" title="Copy the items and quantities, for the game's Multibuy window">Copy multi-buy list</button>
-        <form method="post" action="/market/baskets/"><input type="hidden" name="name" value="{{.Basket}}"><input type="hidden" name="region" value="{{.Region}}"><input type="hidden" name="items" value="{{.Multibuy}}"><button type="submit" class="btn btn-quiet small">Save as Market Basket</button></form>
+        {{if .Basket}}<form method="post" action="/market/baskets/"><input type="hidden" name="name" value="{{.Basket}}"><input type="hidden" name="region" value="{{.Region}}"><input type="hidden" name="items" value="{{.Multibuy}}"><button type="submit" class="btn btn-quiet small">Save as Market Basket</button></form>{{end}}
       </div>{{end}}
     </div>
     <div class="tw">

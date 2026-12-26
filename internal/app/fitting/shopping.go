@@ -57,7 +57,7 @@ type shoppingHub struct {
 type shoppingList struct {
 	Hub, Region string
 	Total       string
-	Basket      string // the name it gets as a market basket
+	Basket      string // the name it gets as a market basket, "" for a part of the list
 	Multibuy    string
 	Lines       []shoppingLine
 }
@@ -394,7 +394,10 @@ func (v *shoppingView) hub(label, key string, total float64, sub string, on bool
 // list is the lines at of the needs, bought at hub h, the dearest first.
 func (v *shoppingView) list(h hubPrices, needs []fitNeed, at []int) shoppingList {
 	slices.SortStableFunc(at, func(a, b int) int { return cmp.Compare(h.lines[b].LineValue, h.lines[a].LineValue) })
-	out := shoppingList{Hub: h.Name, Region: strconv.FormatInt(h.ID, 10), Basket: v.FitName}
+	out := shoppingList{Hub: h.Name, Region: strconv.FormatInt(h.ID, 10)}
+	if v.Hub != cheapestHubs {
+		out.Basket = v.FitName
+	}
 	var buy humanize.Multibuy
 	total := 0.0
 	for _, i := range at {

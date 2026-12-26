@@ -655,8 +655,8 @@ div:has(> .l-seg + .l-seg) { column-gap: var(--space-4); }
 /* Stat tile: a labeled figure with a line under it. A tile that
    links filters the page; .on marks the filter in force. Rows of
    them sit in .l-tiles. */
-.l-stat { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-inset); box-shadow: var(--lit), var(--lift); color: var(--text); text-decoration: none; container-type: inline-size; }
-a.l-stat:hover { text-decoration: none; }
+.l-stat { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--edge-line, var(--hairline)); border-radius: var(--r-md); background: var(--edge-ground, var(--surface-inset)); box-shadow: var(--lift); color: var(--text); text-decoration: none; container-type: inline-size; }
+a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--hairline)); text-decoration: none; }
 /* A block that is flat at rest catches the light under the pointer. */
 :is(.l-card:has(.l-card-link:hover), .pc-card:not(.on):hover) { border-color: transparent; background: linear-gradient(var(--surface-inset) 0 0) padding-box, linear-gradient(var(--panel) 0 0) padding-box, linear-gradient(to top right, var(--hairline) 25%, color-mix(in srgb, var(--accent) 75%, transparent)) border-box; }
 .l-stat.on { --edge-line: var(--sel-edge); --edge-ground: var(--sel-bg); }
@@ -796,18 +796,19 @@ rect.l-flow-down { fill: var(--bad); }
   background: var(--surface-inset);
   box-shadow: var(--lift);
 }
-/* Depth. A stat on its own and Home's glance tiles are raised: they run
-   from light to dark, a thin line shines inside their top, and their
-   border catches a light above them, toward the right. Every other block
-   lies flat on one even ground, a split card too: across a wide block, or
-   behind fields, rows and text, that gradient reads as a hollow.
+/* Depth. A block lies flat on one even ground: a panel, a split card, a
+   plain tile. Raised are only the tiles that have a light to show: one in
+   the color of its state (.l-tiles--money), the row a page opens with
+   (.l-focus) and Home's glance tiles. They run from light to dark, a thin
+   line shines inside their top, and their border catches the light above
+   them, toward the right. Without a color of its own a raised tile only
+   looks heavy, and across a wide block, or behind fields, rows and text,
+   the gradient reads as a hollow.
 
      .l-focus   a bright line along the top: the page starts here. On a
                 split card a faint light falls in from the top left, on a
                 tile from the top right. On a row of tiles the class is
                 each tile's
-     .l-flat    on a row of tiles: no light, for a second row further down
-                a page, or a page that is already full of blocks
 
    The classes set tokens and one rule draws them, so a color is a token
    too: --edge-light is the light's, and the line's where a page sets it.
@@ -829,7 +830,7 @@ rect.l-flow-down { fill: var(--bad); }
   --edge-shine: inset 0 2px 0 rgba(255, 255, 255, 0.07);
   position: relative;
 }
-:is(.l-stat, .glance-tile):where(:not(.l-split > *, .w-card .l-stat, .l-flat > *)) {
+:is(.l-stat, .glance-tile):where(.glance-tile, .l-tiles.l-focus > *, .l-tiles--money > :is(.ok, .warn, .hot, :has(> .l-stat-value:is(.pos, .neg)))):where(:not(.w-card .l-stat)) {
   --edge-hue: var(--edge-light, var(--light));
   border: 0;
   background: radial-gradient(115% 95% at 88% 0%, color-mix(in srgb, var(--edge-hue) calc(var(--edge-glow) * (0.6 + 0.4 * var(--edge-lamp))), transparent), transparent 68%), linear-gradient(rgba(255, 255, 255, 0.03), transparent 40%, rgba(0, 0, 0, 0.2)), var(--edge-ground, var(--surface-inset));
@@ -853,7 +854,6 @@ rect.l-flow-down { fill: var(--bad); }
   --edge-shine: inset 0 3px 0 color-mix(in srgb, var(--edge-light, var(--accent)) 35%, transparent);
 }
 :is(a.l-stat, .glance-tile):is(:hover, :focus-within) { --edge-lamp: 1.8; --edge-glow: 22%; --light: var(--accent); }
-.l-flat > .l-stat { border: 1px solid var(--hairline); background: var(--surface-inset); box-shadow: var(--lift); }
 /* Where the figures are ISK won or lost, the light is their state's: the
    tile's class, or the sign its figure carries. It falls inside the tile
    too, so a loss is seen before it is read. */

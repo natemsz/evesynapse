@@ -1,39 +1,96 @@
-{{define "title"}}Fleet history{{end}}
-{{define "pagetitle"}}<h1><span class="gt">Fleet history</span></h1>{{end}}
+{{define "title"}}Past Fleets{{end}}
+{{define "pagetitle"}}<h1><span class="gt">Past Fleets</span></h1>{{end}}
 {{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
 {{define "content"}}
-{{with .PAPs}}
+{{with .FleetHistory}}
+{{/* The viewer's past fleets, newest first, how the last 90 days went and
+     who flew (fleet_history.go). A row opens the fleet's report, or the
+     fleet when it has none. */}}
 <div class="l-page fl-page">
-{{if .Owners}}
-{{if gt (len .Owners) 1}}<div class="l-head"><div class="l-head-pick">{{template "ownerselector" .Owners}}</div><p class="l-head-sum">Past fleets and attendance of <b>{{.Owner}}</b>.</p></div>{{end}}
-<div class="l-switcher fl-history">
-  <section class="l-panel" aria-labelledby="fl-past-title">
-    <h2 id="fl-past-title">Past fleets of {{.Owner}}</h2>
-    {{if .Past}}{{template "fleet_board" .Past}}{{else}}<p class="fl-empty">No past fleets yet.</p>{{end}}
+{{if eq .Level "anonymous"}}
+<section class="l-panel fl-next fl-gate" aria-labelledby="fl-past-in">
+  <h2 id="fl-past-in">Sign in to see your fleets</h2>
+  <p>A fleet's report opens for its corporation, alliance or community, and for the pilots who flew it.</p>
+  <a class="btn" href="{{.SignIn}}">Sign in with EVE</a>
+</section>
+{{else}}
+<div class="l-head">
+  {{if gt (len .Owners) 2}}<div class="l-head-pick">{{template "ownerselector" .Owners}}</div>{{end}}
+  <p class="l-head-sum">Fights from your own game log are in <a href="/intel/fights/">Fight Analysis</a>.</p>
+</div>
+{{with .Tiles}}<div class="l-split l-focus">{{range .}}{{template "figure" .}}{{end}}</div>{{end}}
+<div class="l-sidebar l-sidebar--end">
+<div class="l-panel l-stack">
+  {{if .Pilots}}
+  <div class="l-seg" role="tablist" aria-label="Past fleets" data-tabs hidden>
+    <button type="button" role="tab" id="fl-past-tab" aria-controls="fl-past" aria-selected="true">Fleets</button>
+    <button type="button" role="tab" id="fl-pap-tab" aria-controls="fl-pap" aria-selected="false">Attendance <span class="cnt">{{.PilotCount}}</span></button>
+  </div>
+  {{end}}
+  <section id="fl-past" {{if .Pilots}}role="tabpanel" aria-labelledby="fl-past-tab"{{else}}aria-label="Past fleets"{{end}} class="l-stack">
+  {{if or .Rows .Query .Fought .Newest}}
+  <form class="l-filterbar" method="get" action="/fleets/history/" role="search">
+    {{range $name, $value := .Keep}}{{with index $value 0}}<input type="hidden" name="{{$name}}" value="{{.}}">{{end}}{{end}}
+    <span class="searchwrap"><input type="search" name="q" value="{{.Query}}" placeholder="Fleet or system" aria-label="Search past fleets by fleet or system"></span>
+    <button type="submit" class="btn">Search</button>
+    {{if .Query}}<a class="btn btn-quiet" href="{{.ClearHref}}">Clear</a>{{end}}
+  </form>
+  {{end}}
+  {{if .Rows}}
+  <div class="tw">
+  <table class="fl-past" data-narrow="rows"{{if or .Older .Newest}} data-nosort{{end}}>
+    <thead><tr>
+      <th>Started (EVE)</th><th data-col="title">Fleet</th><th>System</th><th class="num">Pilots</th><th class="num" data-col="extra">Logs added</th><th class="num" data-col="figure">Destroyed</th><th class="num" data-col="figure">Lost</th>
+    </tr></thead>
+    <tbody>
+    {{range .Rows}}
+    <tr data-row-sel data-sel="{{.Href}}"{{if .Cancelled}} class="fl-off"{{end}}>
+      <td data-sort="{{.At.Unix}}"><time datetime="{{rfc3339 .At}}">{{.At.Format "2006-01-02 15:04"}}</time></td>
+      <td><a href="{{.Href}}">{{.Title}}</a><span class="fl-sub">{{.Sub}}</span></td>
+      <td>{{if .Cancelled}}<span class="badge wait">Cancelled</span>{{else}}{{range $i, $s := .Systems}}{{if $i}}, {{end}}{{systemLink $s.ID $s.Name}}{{else}}<span class="fl-more">No battle</span>{{end}}{{with .MoreSystems}} <span class="fl-more">and {{.}} more</span>{{end}}{{if gt .Battles 1}}<span class="fl-sub">{{.Battles}} battles</span>{{end}}{{end}}</td>
+      <td class="num" data-sort="{{.Pilots}}">{{if .Pilots}}{{.Pilots}}<span class="narrow-only"> {{if eq .Pilots 1}}pilot{{else}}pilots{{end}}</span>{{else if .SignedUp}}<span class="fl-more">{{.SignedUp}} signed up</span>{{end}}</td>
+      <td class="num">{{with .Logs}}{{.}}{{end}}</td>
+      <td class="num" data-sort="{{.DestroyedN}}">{{if .Kills}}{{$n := printf "%d %s" .Kills (or (and (eq .Kills 1) "kill") "kills")}}<span class="narrow-only">{{$n}}, </span><span class="pos">{{or .Destroyed "Unpriced"}}</span><span class="fl-sub wide-only">{{$n}}</span>{{end}}</td>
+      <td class="num" data-sort="{{.LostN}}">{{if .Losses}}{{$n := printf "%d %s" .Losses (or (and (eq .Losses 1) "loss") "losses")}}<span class="narrow-only">{{$n}}, </span><span class="neg">{{or .Lost "Unpriced"}}</span><span class="fl-sub wide-only">{{$n}}</span>{{end}}</td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{else if .Query}}<p class="fl-empty">No fleet matches &ldquo;{{.Query}}&rdquo;.</p>
+  {{else if .Fought}}<p class="fl-empty">None of these fleets was in a battle.</p>
+  {{else}}<p class="fl-empty">{{if .Owner}}{{.Owner}} has no past fleets{{else}}No past fleets{{end}} yet. One shows here once it ends, and gets a report a few minutes later if one of its pilots is on a killmail or adds a game log.</p>{{end}}
+  {{if or .Older .Newest}}<nav class="l-pager" aria-label="More fleets">{{with .Newest}}<a class="btn btn-quiet sm l-pager-btn" href="{{.}}">Newest fleets</a>{{end}}{{with .Older}}<a class="btn btn-quiet sm l-pager-btn" href="{{.}}">Older fleets</a>{{end}}</nav>{{end}}
   </section>
-  <section class="l-panel" aria-labelledby="fl-pap-title">
-    <h2 id="fl-pap-title">Attendance</h2>
-    <p class="prose">Counted from fleets read in EVE, and from attendance a commander marked by hand.</p>
-    {{if .Rows}}
+  {{if .Pilots}}
+  <section role="tabpanel" id="fl-pap" aria-labelledby="fl-pap-tab" class="l-stack">
+    <h3 class="l-tab-h">Attendance</h3>
     <div class="tw">
-    <table>
-      <thead><tr><th>Pilot</th><th class="num">Last 30 days</th><th class="num">Last 90 days</th><th class="num">Last fleet</th></tr></thead>
+    <table class="fl-paps" data-narrow="rows">
+      <thead><tr><th data-col="title">Pilot</th><th class="num">Last 30 days</th><th class="num" data-col="figure">Last 90 days</th><th data-nosort>Week by week</th><th class="num">Last fleet</th></tr></thead>
       <tbody>
-      {{range .Rows}}
-        <tr><td>{{charLink $.ViewerChars .CharacterID .Name}}</td><td class="num{{if not .Recent}} fl-zero{{end}}">{{.Recent}}</td><td class="num">{{.Total}}</td><td class="num">{{.LastOp}}</td></tr>
+      {{range .Pilots}}
+        <tr><td>{{charLink $.FleetHistory.ViewerChars .CharacterID .Name}}</td><td class="num{{if not .Recent}} fl-zero{{end}}">{{.Recent}}<span class="narrow-only"> in 30 days</span></td><td class="num">{{.Total}}<span class="narrow-only"> in 90 days</span></td><td><svg class="fl-weeks" viewBox="0 0 130 12" role="img" aria-label="Weeks flown: {{len .Weeks}} of 13">{{range .Weeks}}<rect class="w{{.Weight}}" x="{{.X}}" width="8" height="12" rx="1.5"><title>{{.Title}}</title></rect>{{end}}</svg></td><td class="num" data-sort="{{.Last.Unix}}"><span class="narrow-only">last </span>{{.LastDay}}</td></tr>
       {{end}}
       </tbody>
     </table>
     </div>
-    {{else}}
-    <p class="fl-empty">No attendance recorded in the last 90 days.</p>
-    {{end}}
+    <p class="l-note">Counted from fleets read in EVE, and from attendance a commander marked by hand.{{if gt .PilotCount (len .Pilots)}} The {{len .Pilots}} most active pilots are listed.{{end}}</p>
   </section>
+  {{end}}
 </div>
-{{else}}
-<p class="fl-empty">None of your characters is in a corporation, alliance or community EveSynapse knows yet.</p>
+<div class="fl-side">
+  {{with .Flow}}<section class="l-panel" aria-labelledby="fl-flow-h"><h2 id="fl-flow-h">ISK by week</h2>{{template "isk-flow" .}}</section>{{end}}
+  {{with .Days}}
+  <section class="l-panel" aria-labelledby="fl-days-h">
+    <h2 id="fl-days-h">Pilots by weekday</h2>
+    <ul class="fl-days">{{range .}}<li title="{{if .Fleets}}{{.Pilots}} pilots to a fleet, {{.Fleets}} {{if eq .Fleets 1}}fleet{{else}}fleets{{end}}{{else}}No fleets{{end}}"><span>{{.Name}}</span>{{template "meter" .Share}}<b{{if not .Pilots}} class="fl-zero"{{end}}>{{.Pilots}}</b></li>{{end}}</ul>
+    <p class="l-note">Average pilots to a fleet, by the EVE day it started.</p>
+  </section>
+  {{end}}
+</div>
+</div>
 {{end}}
 </div>
 {{end}}
 {{end}}
-

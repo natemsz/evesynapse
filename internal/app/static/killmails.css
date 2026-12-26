@@ -22,23 +22,9 @@
   margin: 0;
 }
 .km-ph { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
-.km-pulse h2 { margin-bottom: var(--space-2); }
+.km-flow h2 { margin-bottom: var(--space-2); }
 .km-wing h2 { margin-bottom: var(--space-2); }
 .km-reset { font-size: var(--fs-xs); }
-
-.km-key { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0 0 var(--space-2); font-family: var(--font-num); font-size: var(--fs-xs); }
-.km-key-k::before,
-.km-key-l::before { content: ""; display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.35rem; border-radius: 2px; vertical-align: baseline; }
-.km-key-k::before { background: var(--kb-drop); }
-.km-key-l::before { background: var(--kb-dest); }
-
-.km-chart { display: block; width: 100%; height: auto; overflow: visible; }
-.km-axis { stroke: var(--hairline); stroke-width: 1; }
-.km-bar-k { fill: var(--kb-drop); }
-.km-bar-l { fill: var(--kb-dest); }
-.km-hit { fill: transparent; }
-.km-day:hover .km-hit { fill: color-mix(in srgb, var(--text) 6%, transparent); }
-.km-ticks { display: flex; justify-content: space-between; gap: var(--space-2); margin: var(--space-1) 0 0; color: var(--muted-2); font-family: var(--font-num); font-size: var(--fs-xs); }
 
 .km-plist { margin: 0; padding: 0; list-style: none; }
 .km-plist > li + li { border-top: 1px solid var(--hairline); }

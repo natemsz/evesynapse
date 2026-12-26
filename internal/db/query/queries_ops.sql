@@ -134,15 +134,6 @@ WHERE visibility = 'public' AND cancelled_at IS NULL
 ORDER BY starts_at, id
 LIMIT sqlc.arg(row_limit);
 
--- Fleets of some owners that have ended, latest first.
--- name: ListPastFleetsForOwners :many
-SELECT * FROM ops
-WHERE (owner_kind, owner_id) IN (SELECT unnest(sqlc.arg(owner_kinds)::text[]), unnest(sqlc.arg(owner_ids)::bigint[]))
-  AND starts_at < sqlc.arg(ended_before)
-  AND starts_at + (duration_minutes * interval '1 minute') < sqlc.arg(ended_before)
-ORDER BY starts_at DESC, id DESC
-LIMIT sqlc.arg(row_limit);
-
 -- name: ListOpAccessRules :many
 SELECT * FROM op_access_rules WHERE op_id = $1 ORDER BY action, rule_kind, rule_ref;
 
@@ -302,23 +293,21 @@ WHERE op_id = sqlc.arg(op_id) AND source = 'manual'
 -- name: ListOpAttendance :many
 SELECT * FROM op_attendance WHERE op_id = $1 ORDER BY character_id;
 
--- Attendance counts for an owner's fleets since a date, per character:
--- the most active first. A fleet counts once it is over, so the totals
--- do not show who is in a running fleet.
--- name: ListOwnerPAPs :many
+-- Who flew the fleets of some owners since a date, the most active first:
+-- when each fleet started, and how many pilots there are in all. A fleet
+-- counts once it is over, so this does not show who is in a running one.
+-- name: ListOwnersAttendance :many
 SELECT a.character_id,
-       COUNT(*)::bigint AS total,
-       COUNT(*) FILTER (WHERE o.starts_at >= sqlc.arg(recent_since))::bigint AS recent,
-       MAX(o.starts_at)::timestamptz AS last_op
+       array_agg(o.starts_at ORDER BY o.starts_at DESC)::timestamptz[] AS flown,
+       COUNT(*) OVER ()::bigint AS pilots
 FROM op_attendance a
 JOIN ops o ON o.id = a.op_id
-WHERE o.owner_kind = sqlc.arg(owner_kind)
-  AND o.owner_id = sqlc.arg(owner_id)
+WHERE (o.owner_kind, o.owner_id) IN (SELECT unnest(sqlc.arg(owner_kinds)::text[]), unnest(sqlc.arg(owner_ids)::bigint[]))
   AND o.cancelled_at IS NULL
   AND o.starts_at >= sqlc.arg(since)
   AND o.starts_at + (o.duration_minutes * interval '1 minute') < sqlc.arg(ended_before)
 GROUP BY a.character_id
-ORDER BY total DESC, a.character_id
+ORDER BY COUNT(*) DESC, a.character_id
 LIMIT 100;
 
 -- name: ListOpRoleCounts :many

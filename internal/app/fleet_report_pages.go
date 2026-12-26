@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -181,6 +183,42 @@ func (app *Application) handleFleetReport(w http.ResponseWriter, r *http.Request
 	_, _, _, srp := app.seesFleetSRP(ctx, op, v)
 	data.SectionSubTabs = fleetTabs(op.ID, access.View, seesFleetLive(op, access, live.sight, now), srp, true, "report")
 	app.render(ctx, w, http.StatusOK, "fleet_report.html", data)
+}
+
+// opensReport: the viewer can open a started fleet's report. They
+// belong to its owner and may see it, one of their characters flew it,
+// or they run it. A share link and a pilot's public corporation do not
+// count.
+func (v fleetViewer) opensReport(op db.Op, facts fleetFacts, flew bool) bool {
+	facts.ViaToken = false
+	a := v.access(op, facts)
+	return flew || a.Manage || (a.View && v.readsDoctrine(opOwner(op), module.DoctrineMembers))
+}
+
+// fleetFightLink is the fleet report one of the account's own battle
+// reports went into.
+type fleetFightLink struct {
+	Href, Title string
+}
+
+// fleetReportsOfFights is each fight's fleet report, for the fights that
+// went into one the account can open.
+func (app *Application) fleetReportsOfFights(ctx context.Context, fights []int64, viewer map[int64]bool) map[int64]*fleetFightLink {
+	if len(fights) == 0 || len(viewer) == 0 {
+		return nil
+	}
+	rows, err := app.queries.ListFleetBattlesOfFights(ctx, db.ListFleetBattlesOfFightsParams{FightIds: fights, CharacterIds: slices.Sorted(maps.Keys(viewer))})
+	if err != nil {
+		logging.Errorf("fleets: reports of an account's fights: %v", err)
+		return nil
+	}
+	out := make(map[int64]*fleetFightLink, len(rows))
+	for _, row := range rows {
+		if out[row.FightID] == nil {
+			out[row.FightID] = &fleetFightLink{Href: fmt.Sprintf("%s?battle=%d", fleetReportPath(row.OpID), row.Seq), Title: row.Title}
+		}
+	}
+	return out
 }
 
 // fleetReportPending: a build of this fleet is still to come, so having

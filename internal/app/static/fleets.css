@@ -1,4 +1,4 @@
-/* Fleets: the board, one fleet's page, the planner and history. Layout
+/* Fleets: the board, one fleet's page, the planner and past fleets. Layout
    comes from the framework; this sheet styles the content inside it.
    A fleet is read by its start, so the EVE-time clock leads every row. */
 
@@ -43,18 +43,18 @@
   .fl-row > a { grid-template-columns: 4.75rem minmax(0, 1fr); }
   .fl-state { grid-column: 2; justify-content: flex-start; }
 }
-/* A past fleet with a report: the row still opens the fleet, and the
-   link at its end opens the report. */
-.fl-row.has-report { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-.fl-row > a.fl-row-report {
-  display: flex; align-items: center; min-height: var(--control-h); padding: 0 var(--space-3);
-  color: var(--gold); font-size: var(--fs-sm);
-}
-.fl-row > a.fl-row-report:hover { text-decoration: underline; }
-
-/* Fleet Reports: one row per fleet, its group under its name */
-.fl-reports .fl-sub { display: block; }
+/* Past Fleets: one row per fleet, its group under its name */
+.fl-past .fl-sub { display: block; }
+.fl-past .fl-off a { color: var(--muted); text-decoration: line-through; }
 .fl-more { color: var(--muted); }
+/* A pilot's last 13 weeks, brighter for more fleets in one week */
+.fl-weeks { display: block; width: 8.125rem; height: 0.75rem; background: repeating-linear-gradient(90deg, var(--track) 0 0.5rem, transparent 0.5rem 0.625rem); }
+.fl-weeks rect { fill: color-mix(in srgb, var(--data) 50%, var(--track)); }
+.fl-weeks .w2 { fill: color-mix(in srgb, var(--data) 75%, var(--track)); }
+.fl-weeks .w3 { fill: var(--data); }
+.fl-days { display: grid; gap: var(--space-2); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
+.fl-days > li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) 2rem; align-items: center; gap: var(--space-2); }
+.fl-days b { text-align: end; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 
 /* One fleet: when and where first */
 .fl-muster { display: grid; grid-template-columns: minmax(10rem, auto) minmax(0, 1fr); gap: var(--space-3) var(--space-5); align-items: start; }
@@ -312,7 +312,6 @@
 .fl-zero { color: var(--muted); }
 .fl-shipcell { display: inline-flex; align-items: center; gap: 0.4em; }
 .fl-shipcell img { flex: none; border-radius: 2px; background: var(--row-alt); }
-.fl-history { --l-gap: var(--space-4); align-items: flex-start; }
 
 /* The fleet report */
 .fl-report { --fl-out: var(--gold); --fl-in: var(--bad); --fl-rep: var(--good); }

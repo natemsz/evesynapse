@@ -80,11 +80,11 @@ func TestPrivateFleetStaysOffPublicBoards(t *testing.T) {
 	if _, _, body := f.get(f.member, ownBoard); !strings.Contains(body, pilot) {
 		t.Error("a member does not see their own group's private fleet counted")
 	}
-	if _, _, body := f.get(f.member, fleetReportsPath); !strings.Contains(body, fleetReportPath(id)) {
-		t.Error("a member does not find their own group's report under Fleet Reports")
+	if _, _, body := f.get(f.member, fleetHistoryPath); !strings.Contains(body, fleetReportPath(id)) {
+		t.Error("a member does not find their own group's report under Past Fleets")
 	}
-	if _, _, body := f.get(f.other, fleetReportsPath+"?owner=corporation:"+strconv.FormatInt(opsCorp, 10)); strings.Contains(body, "Closed strat op") {
-		t.Error("an outsider finds the private fleet under Fleet Reports")
+	if _, _, body := f.get(f.other, fleetHistoryPath+"?owner=corporation:"+strconv.FormatInt(opsCorp, 10)); strings.Contains(body, "Closed strat op") {
+		t.Error("an outsider finds the private fleet under Past Fleets")
 	}
 
 	op, err := f.q.GetOp(f.ctx, id)

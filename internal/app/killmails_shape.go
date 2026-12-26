@@ -66,37 +66,6 @@ type kmWing struct {
 	Shared string // "18 shared kills"
 }
 
-// kmPulseDay is one day's bars on the ISK flow chart.
-type kmPulseDay struct {
-	X         int
-	KillY     int // top of the destroyed bar
-	KillH     int
-	LossH     int
-	Label     string // "Nov 2"
-	Title     string // hover text
-	Tick      bool   // label this day under the axis
-	Destroyed float64
-	LostISK   float64
-}
-
-// kmPulse is the ISK flow chart: destroyed above the line, lost
-// below, one column a day for the last 14 days.
-type kmPulse struct {
-	Days      []kmPulseDay
-	Destroyed string
-	Lost      string
-	Peak      string // "Nov 2", the day with the most ISK moved
-	Width     int
-}
-
-const (
-	kmPulseDays = 14
-	kmPulseStep = 20
-	kmPulseBar  = 12
-	kmPulseHalf = 44 // px each side of the baseline
-	kmPulseBase = 48
-)
-
 // killmailRanges are how far back the page can look.
 var killmailRanges = module.Options{
 	{Value: "", Label: "All recent"},
@@ -278,7 +247,7 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 		{Label: "ISK lost", Value: humanize.ISKCompact(tLost), Sub: netSub},
 	}
 
-	view.Pulse = killPulse(ranged, now)
+	view.Flow = killFlow(ranged, now)
 
 	// Hotspots: the systems with the most fights, kills and losses.
 	names := app.newKillNames(ctx)
@@ -640,73 +609,17 @@ func (app *Application) killmailStatsAt(ctx context.Context, viewer killmailView
 	return &kmTileRecord{kills: st.Kills, losses: st.Losses, solo: st.Solo, destroyed: st.IskKilled, lost: st.IskLost}, nil
 }
 
-// killPulse lays out the 14-day ISK flow: one column a day, the
-// day's destroyed value rising from the line and its lost value
-// falling below it, both on one scale.
-func killPulse(rows []killmailRow, now time.Time) *kmPulse {
-	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -(kmPulseDays - 1))
-	days := make([]kmPulseDay, kmPulseDays)
-	var dest, lost float64
-	active := false
+// killFlow is the ISK flow of the last 14 days, a column a day.
+func killFlow(rows []killmailRow, now time.Time) *module.ISKFlow {
+	flow := module.NewISKFlow(now, 14, 1)
 	for _, row := range rows {
-		if row.Warming || row.At.Before(start) {
-			continue
-		}
-		i := int(row.At.Sub(start).Hours() / 24)
-		if i < 0 || i >= kmPulseDays {
-			continue
-		}
-		active = true
-		if row.Loss {
-			days[i].LostISK += row.ISK
-			lost += row.ISK
-		} else {
-			days[i].Destroyed += row.ISK
-			dest += row.ISK
+		switch {
+		case row.Warming:
+		case row.Loss:
+			flow.Add(row.At, 0, row.ISK)
+		default:
+			flow.Add(row.At, row.ISK, 0)
 		}
 	}
-	if !active {
-		return nil
-	}
-	peak, peakI := 0.0, -1
-	for i, d := range days {
-		if d.Destroyed > peak {
-			peak, peakI = d.Destroyed, i
-		}
-		if d.LostISK > peak {
-			peak, peakI = d.LostISK, i
-		}
-	}
-	p := &kmPulse{Destroyed: humanize.ISKCompact(dest), Lost: humanize.ISKCompact(lost), Width: kmPulseDays * kmPulseStep}
-	for i := range days {
-		d := &days[i]
-		day := start.AddDate(0, 0, i)
-		d.X = i*kmPulseStep + (kmPulseStep-kmPulseBar)/2
-		d.Label = day.Format("Jan 2")
-		d.Tick = i == 0 || i == kmPulseDays-1 || i == kmPulseDays/2
-		if peak > 0 {
-			d.KillH = scaleBar(d.Destroyed, peak)
-			d.LossH = scaleBar(d.LostISK, peak)
-		}
-		d.KillY = kmPulseBase - d.KillH
-		d.Title = fmt.Sprintf("%s: %s ISK destroyed, %s ISK lost", d.Label, humanize.ISKCompact(d.Destroyed), humanize.ISKCompact(d.LostISK))
-	}
-	if peakI >= 0 {
-		p.Peak = days[peakI].Label
-	}
-	p.Days = days
-	return p
-}
-
-// scaleBar is a bar's height for v on a scale topping out at max; a
-// day with any value keeps a visible sliver.
-func scaleBar(v, max float64) int {
-	if v <= 0 {
-		return 0
-	}
-	h := int(math.Round(v / max * kmPulseHalf))
-	if h < 2 {
-		h = 2
-	}
-	return h
+	return flow.Drawn()
 }

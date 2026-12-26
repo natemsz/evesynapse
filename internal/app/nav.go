@@ -113,8 +113,7 @@ var sectionNav = map[string][]module.NavEntry{
 	},
 	"fleets": {
 		{Href: "/fleets/", Label: "Fleets", Pages: []string{"fleets.html", "fleet.html", "fleet_composition.html", "fleet_form.html", "fleet_hidden.html", "fleet_permissions.html", "fleet_srp.html", "fleet_example.html"}},
-		{Href: fleetReportsPath, Label: "Fleet Reports", Pages: []string{"fleet_reports.html", "fleet_report.html"}},
-		{Href: "/fleets/history/", Label: "History", Pages: []string{"fleet_history.html"}},
+		{Href: fleetHistoryPath, Label: "Past Fleets", Pages: []string{"fleet_history.html", "fleet_report.html"}},
 		{Href: "/fleets/leaderboard/", Label: "Leaderboards", Pages: []string{"fleet_leaders.html"}},
 	},
 }
@@ -232,8 +231,7 @@ var sectionGroups = map[string][]navGroup{
 		{Label: "Territory", Hrefs: []string{"/intel/sov/", "/intel/fw/", "/intel/wars/", "/intel/incursions/"}},
 	},
 	"fleets": {
-		{Label: "Operations", Hrefs: []string{"/fleets/", "/fleets/communities/"}},
-		{Label: "Reports", Hrefs: []string{fleetReportsPath, "/fleets/history/", "/fleets/leaderboard/"}},
+		{Label: "Operations", Hrefs: []string{"/fleets/", fleetHistoryPath, "/fleets/leaderboard/", "/fleets/communities/"}},
 		{Label: "Programs", Hrefs: []string{"/doctrines/", "/doctrines/fits/", "/srp/"}},
 	},
 	"corporation": {
@@ -264,7 +262,6 @@ var navGroupIcons = map[string]template.HTML{
 	"Territory":        `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 21.5v-19"/><path d="M5.5 3.8c4-2.2 7 1.6 12-.2v7.8c-5 1.8-8-2-12 .2"/></g></svg>`,
 	"People":           `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="9" r="3.4"/><path d="M3.2 19.6c.7-2.9 2.9-4.6 5.8-4.6 1.5 0 2.8.5 3.8 1.3"/><path d="M15.5 6.4a3.4 3.4 0 1 1 .9 4.5"/><path d="M16.8 15.3c2 .4 3.4 1.9 4 4.3"/></g></svg>`,
 	"Operations":       `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 11.5 7-7 7 7"/><path d="m5 19 7-7 7 7"/></g></svg>`,
-	"Reports":          `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5H15l4 4v13H5.5z"/><path d="M9 12h6.5M9 16h6.5"/></g></svg>`,
 	"Programs":         `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 19 6v5.2c0 4.4-2.9 7.5-7 9.3-4.1-1.8-7-4.9-7-9.3V6z"/></g></svg>`,
 	"Comms & Admin":    `<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9"/><path d="M17 7h3"/><path d="M4 12h3"/><path d="M11 12h9"/><path d="M4 17h11"/><path d="M19 17h1"/></g><g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></g></svg>`,
 }

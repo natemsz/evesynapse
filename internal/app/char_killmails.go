@@ -99,7 +99,7 @@ type killmailsView struct {
 	WindowNote      string // the listed window's kill and loss counts, for the showing note
 	Ranges          []module.NavLink
 	Filters         []module.NavLink
-	Pulse           *kmPulse
+	Flow            *module.ISKFlow
 	Hotspots        []kmSpot
 	SystemClear     string
 	Hulls           []kmHull

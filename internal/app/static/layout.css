@@ -691,6 +691,21 @@ a.l-stat:hover { text-decoration: none; }
 .l-metered--end { flex-direction: row-reverse; text-align: right; }
 .num > .l-metered { justify-content: flex-end; }
 
+/* ISK flow ({{template "isk-flow" .}}): destroyed above the line, lost
+   below it, a column for each day or week. */
+.l-flow { display: block; width: 100%; height: auto; }
+.l-flow-axis { stroke: var(--hairline); stroke-width: 1; }
+.l-flow-hit { fill: transparent; }
+.l-flow-col:hover .l-flow-hit { fill: var(--row-hover); }
+rect.l-flow-up { fill: var(--good); }
+rect.l-flow-down { fill: var(--bad); }
+.l-flow-key, .l-flow-ticks { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); margin: 0; color: var(--muted); font-family: var(--font-num); font-size: var(--fs-xs); }
+.l-flow-key { margin-bottom: var(--space-2); }
+.l-flow-key > :is(.l-flow-up, .l-flow-down) { color: var(--text); }
+.l-flow-key > :is(.l-flow-up, .l-flow-down)::before { content: ""; display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.35rem; border-radius: 2px; background: var(--good); }
+.l-flow-key > .l-flow-down::before { background: var(--bad); }
+.l-flow-ticks { justify-content: space-between; margin-top: var(--space-1); }
+
 /* Reusable pagination controls (templates/pager.html). */
 .l-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.3rem; }
 .l-pager-btn { min-width: 2rem; padding: 0.25rem 0.5rem; justify-content: center; font-size: var(--fs-sm); line-height: 1.2; }

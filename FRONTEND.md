@@ -1413,7 +1413,7 @@ on the markup:
 - `data-narrow="rows"` shows the title, up to two figures, two text
   columns and two `.num` columns. Give every other column
   `data-col="extra"`. `TestRowsHaveAPlaceForEveryColumn` fails a table
-  with more. Fleet Reports is the worked example.
+  with more. Past Fleets is the worked example.
 - `data-col="extra"` on a header cell leaves that column out when there
   is no room.
 - `.narrow-only` on text in a cell shows it only in the narrow form,
@@ -1657,6 +1657,7 @@ it. Find the job here and use its part as it is.
 | The job | The part | Why this one |
 | --- | --- | --- |
 | Figures that belong together: what a page opens with, a hull's slots, a report's totals | one `.l-split` of `.l-stat`, under the page's toolbar or subject. It measures itself, so the same card works in a panel or a drawer | one block with dividers reads as one set of facts, and has one light instead of five side by side |
+| ISK destroyed and lost over time | `{{template "isk-flow" .}}` from a `module.ISKFlow`: Killmails by day, Past Fleets by week | one chart, so the same bar means the same thing on both |
 | Figures with a state each: ISK won or lost, a widget's counts | `.l-tiles` of `.l-stat`, with `.l-tiles--money` where the state is a gain or a loss | the state lights the tile it belongs to, and nothing beside it: that is what separate tiles are for |
 | What a page is about: a pilot, a place, an item | `.l-subject` in an `.l-panel` | the picture, name, tags and ways onward sit in the same place every time |
 | How far a block stands out | tiles are raised: a stat on its own, Home's glance tiles (lit from above, with a shadow). Every other block lies flat, so nothing has to be chosen. `.l-flat` takes the light off a second row of tiles. `--edge-light` is the color, for a state | the gradient works on something the size of a button; across a wide card, or behind fields, rows and text, it reads as a hollow |
@@ -2321,6 +2322,9 @@ With less room: the bar moves under its figure when there is no room beside it. 
 - `--l-meter`: on the bar or anything around it: the bar's width. --l-meter-h is its height, --l-meter-gap the space above it
 - `--l-meter-fill`: the same way: the bar's color
 - `--l-meter-figure`: around a list of them: one width for every figure, so the bars line up
+
+**ISK flow** (`/dev/kit/isk-flow`). What was destroyed and what was lost over time: a column a day or a week, above and below one line. Build it with module.NewISKFlow, add each fight, and draw what Drawn returns. It returns nil when no fight was counted.
+With less room: it is as wide as the block it sits in, and its height follows.
 
 **Level boxes** (`/dev/kit/levels`). A skill's five levels as boxes: trained, in training, queued, planned (light blue) or none. All of them are gold at level V, in every color scheme. Build them with module.SkillLevels, which also writes them out for a screen reader.
 With less room: they stay on one line.

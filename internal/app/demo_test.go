@@ -464,7 +464,7 @@ func TestDemoSignInAndPagesRender(t *testing.T) {
 		{"/industry/", []string{"Rifter", "Damage Control II"}},
 		{"/contracts/", []string{"Fitted Rifter, ready to undock"}},
 		{"/corporations/", []string{"Test Pilot Collective"}},
-		{"/fleets/reports/?owner=corporation:2900001001", []string{demoCampFleet, "Tama roam", "Kedama roam"}},
+		{"/fleets/history/?owner=corporation:2900001001", []string{demoCampFleet, "Tama roam", "Kedama roam"}},
 		{"/corporations/members/", []string{"Sera Voss", "Juno Park"}},
 		{"/planets/", []string{"Jita III"}},
 		{"/killmails/", []string{"Thrasher"}},

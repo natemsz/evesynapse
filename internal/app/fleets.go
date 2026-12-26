@@ -1466,7 +1466,7 @@ func handleOldOpPath(w http.ResponseWriter, r *http.Request) {
 	case "save":
 		target = "/fleets/save"
 	case "paps":
-		target = "/fleets/history/"
+		target = fleetHistoryPath
 	default:
 		id, action, _ := strings.Cut(rest, "/")
 		if n, err := strconv.ParseInt(id, 10, 64); err == nil && n > 0 {

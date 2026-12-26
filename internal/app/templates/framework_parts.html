@@ -12,6 +12,14 @@
   {{range .Links}}<a href="{{.Href}}"{{if .Active}} class="on" aria-current="true"{{end}}>{{.Label}}{{with .Count}} <span class="cnt">{{.}}</span>{{end}}</a>{{end}}
 </nav>{{end}}
 
+{{/* What was destroyed and lost over time, from a module.ISKFlow. */}}
+{{define "isk-flow"}}<p class="l-flow-key"><span class="l-flow-up">Destroyed {{.Destroyed}}</span> <span class="l-flow-down">Lost {{.Lost}}</span> <span>{{.Busiest}}</span></p>
+<svg class="l-flow" viewBox="0 0 {{.Width}} 64" role="img" aria-label="ISK destroyed above the line and lost below it">
+  <line class="l-flow-axis" x1="0" x2="{{.Width}}" y1="32" y2="32"/>
+  {{range .Columns}}<g class="l-flow-col"><title>{{.Title}}</title><rect class="l-flow-hit" x="{{.X}}" y="0" width="12" height="64"/>{{if .Up}}<rect class="l-flow-up" x="{{.X}}" y="{{.UpY}}" width="12" height="{{.Up}}" rx="2"/>{{end}}{{if .Down}}<rect class="l-flow-down" x="{{.X}}" y="33" width="12" height="{{.Down}}" rx="2"/>{{end}}</g>{{end}}
+</svg>
+<p class="l-flow-ticks" aria-hidden="true">{{range .Columns}}{{with .Tick}}<span>{{.}}</span>{{end}}{{end}}</p>{{end}}
+
 {{/* One figure of the split card a list opens with, from a figureTile. One
      that filters the list is a link, and pressing it again clears it. */}}
 {{define "figure"}}{{if .Href}}<a class="l-stat{{if .On}} on{{end}}{{with .Tone}} {{.}}{{end}}" href="{{.Href}}"{{if .Step}} data-l-step="in"{{end}}{{if .On}} aria-current="true" title="Press again to clear this filter"{{end}}>{{else}}<div class="l-stat{{with .Tone}} {{.}}{{end}}">{{end}}<span class="l-stat-label">{{.Label}}</span><span class="l-stat-value">{{.Value}}</span><span class="l-stat-sub">{{.Sub}}{{with .Until}}, <span class="countdown" data-finish="{{.}}"></span>{{end}}</span>{{if .Href}}</a>{{else}}</div>{{end}}{{end}}

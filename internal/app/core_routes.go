@@ -239,8 +239,12 @@ func (app *Application) mountFleetRoutes(r chi.Router, anonPages func(http.Handl
 	fleets.Get(planPath, app.handleOpNew)
 	fleets.Get("/fleets/example/", app.handleFleetExample)
 	fleets.Post("/fleets/save", app.handleOpSave)
-	fleets.Get(fleetReportsPath, app.handleFleetReports)
-	fleets.Get("/fleets/history/", app.handleFleetHistory)
+	fleets.Get(fleetHistoryPath, app.handleFleetHistory)
+	// The list of reports was a page of its own until it joined Past Fleets.
+	fleets.Get("/fleets/reports/", func(w http.ResponseWriter, r *http.Request) {
+		to := url.URL{Path: fleetHistoryPath, RawQuery: r.URL.RawQuery}
+		http.Redirect(w, r, to.String(), http.StatusMovedPermanently)
+	})
 	fleets.Get(module.FleetLeadersPath, app.handleFleetLeaders)
 	fleets.Get(fleetPermissionsPath, app.handleFleetPermissions)
 	fleets.Post(fleetPermissionsPath, app.handleFleetPermissionsSave)

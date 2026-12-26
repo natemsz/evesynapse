@@ -19,8 +19,8 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// The Fleets pages around a single fleet: the board (/fleets/), history
-// (/fleets/history/), the calendar's view of them and the .ics file.
+// The Fleets pages around a single fleet: the board (/fleets/), the
+// calendar's view of the fleets and the .ics file.
 // All of them read stored rows, a bounded number per render.
 // ---------------------------------------------------------------------------
 
@@ -29,7 +29,6 @@ const (
 	fleetsFromOwners  = 60
 	fleetsOfCharacter = 20
 	fleetsPublic      = 20
-	fleetsPast        = 30
 	fleetsAhead       = 45 * 24 * time.Hour
 )
 
@@ -46,7 +45,6 @@ type fleetBoardRow struct {
 	Live      bool
 	Cancelled bool
 	Answer    string
-	Report    string // the fleet's report, on a past fleet that has one
 }
 
 // fleetsView is the /fleets/ page.
@@ -233,32 +231,6 @@ func fleetCountText(op db.Op) string {
 	return fmt.Sprintf("%d coming", op.ComingCount)
 }
 
-// pastFleetCount says how a past fleet went, for its history row: who
-// flew and what its report counted, else its sign-ups.
-func pastFleetCount(op db.Op, out db.ListFleetOutcomesRow) string {
-	var parts []string
-	if out.Flew > 0 {
-		parts = append(parts, fmt.Sprintf("%d flew", out.Flew))
-	} else if n := op.ComingCount + op.MaybeCount; n > 0 {
-		parts = append(parts, fmt.Sprintf("%d signed up", n))
-	}
-	if out.Kills > 0 || out.Losses > 0 {
-		losses := "losses"
-		if out.Losses == 1 {
-			losses = "loss"
-		}
-		kills := "kills"
-		if out.Kills == 1 {
-			kills = "kill"
-		}
-		parts = append(parts, fmt.Sprintf("%d %s, %d %s", out.Kills, kills, out.Losses, losses))
-	}
-	if len(parts) == 0 {
-		return "No sign-ups"
-	}
-	return strings.Join(parts, ", ")
-}
-
 func answerLabel(response string) string {
 	switch response {
 	case opYes:
@@ -290,111 +262,6 @@ func (app *Application) CalendarFleets(ctx context.Context, userID int64, from, 
 // owner.
 func (app *Application) CanPlanFleets(ctx context.Context, userID int64) bool {
 	return len(app.accountFleetViewer(ctx, userID).planOwners()) > 0
-}
-
-// ---------------------------------------------------------------------------
-// History: past fleets and how often each pilot attended.
-// ---------------------------------------------------------------------------
-
-const (
-	papWindow = 90 * 24 * time.Hour
-	papRecent = 30 * 24 * time.Hour
-)
-
-type papRow struct {
-	CharacterID int64
-	Name        string
-	Recent      int64 // fleets attended in the last 30 days
-	Total       int64 // in the last 90
-	LastOp      string
-}
-
-// papsView is the /fleets/history/ page, for one owner at a time.
-type papsView struct {
-	Owners []module.OwnerOption
-	Owner  string
-	Past   []fleetBoardRow
-	Rows   []papRow
-}
-
-func (app *Application) handleFleetHistory(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	v := app.fleetViewerFor(ctx)
-	if v.UserID == 0 {
-		app.flash(ctx, "Fleet history needs an EveSynapse account.")
-		http.Redirect(w, r, fleetsPath, http.StatusSeeOther)
-		return
-	}
-	now := time.Now().UTC()
-	view := &papsView{}
-	owners := v.owners()
-	if len(owners) > 0 {
-		owner := owners[0]
-		if want, ok := standing.ParseAnyOwner(r.URL.Query().Get("owner")); ok && standing.Includes(owners, want) {
-			owner = want
-		}
-		for _, o := range owners {
-			view.Owners = append(view.Owners, module.OwnerOption{
-				ID: o.ID, Name: fleetOwnerLabel(o, app.OwnerName(ctx, o)), Active: o == owner, Param: "owner", Value: o.Key(),
-			})
-		}
-		view.Owner = app.OwnerName(ctx, owner)
-		app.fillFleetHistory(ctx, v, view, owner, now)
-	}
-	app.render(ctx, w, http.StatusOK, "fleet_history.html", pageData{ShellData: app.PublicShell(ctx), PAPs: view})
-}
-
-func (app *Application) fillFleetHistory(ctx context.Context, v fleetViewer, view *papsView, owner standing.Owner, now time.Time) {
-	past, err := app.queries.ListPastFleetsForOwners(ctx, db.ListPastFleetsForOwnersParams{
-		OwnerKinds: []string{owner.Kind}, OwnerIds: []int64{owner.ID}, EndedBefore: now, RowLimit: fleetsPast,
-	})
-	if err != nil {
-		logging.Errorf("fleets: past fleets of %s: %v", owner.Key(), err)
-	}
-	facts := app.fleetFactsFor(ctx, v, past)
-	ids := make([]int64, 0, len(past))
-	for _, op := range past {
-		ids = append(ids, op.ID)
-	}
-	outcomes := map[int64]db.ListFleetOutcomesRow{}
-	if len(ids) > 0 {
-		rows, err := app.queries.ListFleetOutcomes(ctx, ids)
-		if err != nil {
-			logging.Errorf("fleets: outcomes of %s: %v", owner.Key(), err)
-		}
-		for _, row := range rows {
-			outcomes[row.OpID] = row
-		}
-	}
-	for _, op := range past {
-		if !v.access(op, facts[op.ID]).View {
-			continue
-		}
-		start := op.StartsAt.UTC()
-		report := ""
-		if outcomes[op.ID].Battles > 0 && !op.CancelledAt.Valid && v.opensReport(op, facts[op.ID], false) {
-			report = fleetReportPath(op.ID)
-		}
-		view.Past = append(view.Past, fleetBoardRow{
-			Report: report,
-			Href:   module.OpURL(op.ID), Title: op.Title, Sub: fleetRowSub(op, ""),
-			Day: start.Format("Mon Jan 2"), Clock: start.Format("15:04"), WhenRaw: start.Format(time.RFC3339),
-			Count: pastFleetCount(op, outcomes[op.ID]), Cancelled: op.CancelledAt.Valid,
-		})
-	}
-	rows, err := app.queries.ListOwnerPAPs(ctx, db.ListOwnerPAPsParams{
-		OwnerKind: owner.Kind, OwnerID: owner.ID, Since: now.Add(-papWindow), RecentSince: now.Add(-papRecent),
-		EndedBefore: now.Add(-opCaptureTail),
-	})
-	if err != nil {
-		logging.Errorf("fleets: attendance of %s: %v", owner.Key(), err)
-	}
-	for _, row := range rows {
-		view.Rows = append(view.Rows, papRow{
-			CharacterID: row.CharacterID, Name: app.DisplayCharacter(ctx, row.CharacterID),
-			Recent: row.Recent, Total: row.Total, LastOp: row.LastOp.UTC().Format("Jan 2"),
-		})
-	}
 }
 
 // ---------------------------------------------------------------------------

@@ -1,6 +1,10 @@
 package uikit
 
-import "evesynapse/internal/app/module"
+import (
+	"time"
+
+	"evesynapse/internal/app/module"
+)
 
 // dataPieces show facts and figures.
 var dataPieces = []Piece{
@@ -124,6 +128,15 @@ var dataPieces = []Piece{
 		},
 	},
 	{
+		ID: "isk-flow", Name: "ISK flow", Group: Data,
+		Says: "What was destroyed and what was lost over time: a column a day or a week, above and below one line. Build it with module.NewISKFlow, add each fight, and draw what Drawn returns. It returns nil when no fight was counted.",
+		Owns: []string{"l-flow", "l-flow-key", "l-flow-axis", "l-flow-col", "l-flow-hit", "l-flow-up", "l-flow-down", "l-flow-ticks"},
+		Narrow: []Form{
+			{"", "It is as wide as the block it sits in, and its height follows."},
+		},
+		Data: exampleFlow(),
+	},
+	{
 		ID: "levels", Name: "Level boxes", Group: Data,
 		Says: "A skill's five levels as boxes: trained, in training, queued, planned (light blue) or none. All of them are gold at level V, in every color scheme. Build them with module.SkillLevels, which also writes them out for a screen reader.",
 		Narrow: []Form{
@@ -155,6 +168,17 @@ var dataPieces = []Piece{
 			{"data-local-time", "the moment, as 2026-12-22T19:00:00Z"},
 		},
 	},
+}
+
+// exampleFlow is a fortnight with a good weekend and a bad evening.
+func exampleFlow() *module.ISKFlow {
+	now := time.Now()
+	flow := module.NewISKFlow(now, 14, 1)
+	flow.Add(now.AddDate(0, 0, -8), 1.2e9, 3.1e8)
+	flow.Add(now.AddDate(0, 0, -7), 2.4e9, 9e7)
+	flow.Add(now.AddDate(0, 0, -2), 0, 1.6e9)
+	flow.Add(now, 4e8, 0)
+	return flow.Drawn()
 }
 
 // levelRow is one skill of the level boxes' example.

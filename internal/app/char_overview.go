@@ -261,6 +261,7 @@ type overviewView struct {
 	// Active-clone implant strip (sheet and browse surfaces).
 	ShowImplantStrip bool
 	ImplantCards     []implantRangeCard
+	SlotsFilled      int // of the active clone's ten
 
 	// Inspector.
 	SkillInsp *inspectorSkill
@@ -959,6 +960,19 @@ func (app *Application) ovInspectorSkill(ctx context.Context, view *characterVie
 	return insp
 }
 
+// implantsOutsideSlots lists a clone's implants that sit in none of
+// the ten slots: Genolution's AU-79 has slot 79, and a slot the static
+// data doesn't know is 0. They stand after the tenth slot.
+func implantsOutsideSlots(implants []implantRow) []implantRow {
+	var out []implantRow
+	for _, im := range implants {
+		if im.Slot < 1 || im.Slot > 10 {
+			out = append(out, im)
+		}
+	}
+	return out
+}
+
 // ovImplantStrip builds the active clone's slot-range cards.
 func (app *Application) ovImplantStrip(view *characterView, ov *overviewView) {
 	st := view.State
@@ -966,6 +980,8 @@ func (app *Application) ovImplantStrip(view *characterView, ov *overviewView) {
 		return
 	}
 	ov.ShowImplantStrip = true
+	outside := implantsOutsideSlots(view.Implants)
+	ov.SlotsFilled = len(view.Implants) - len(outside)
 	bySlot := map[int]implantRow{}
 	for _, im := range view.Implants {
 		bySlot[im.Slot] = im
@@ -992,6 +1008,11 @@ func (app *Application) ovImplantStrip(view *characterView, ov *overviewView) {
 				names = append(names, im.Name)
 			} else {
 				empty = append(empty, strconv.Itoa(slot))
+			}
+		}
+		if rng.hi == 10 {
+			for _, im := range outside {
+				names = append(names, im.Name)
 			}
 		}
 		card.Names = strings.Join(names, ", ")
@@ -1260,10 +1281,9 @@ func (app *Application) ovClones(ctx context.Context, view *characterView, ov *o
 				rows = append(rows, implantSlotRow{Slot: slot, Name: "Empty slot", Empty: true})
 			}
 		}
-		// An implant whose slot isn't known stands after the last one.
-		for _, im := range implants {
-			if hi == 10 && im.Slot == 0 {
-				rows = append(rows, implantSlotRow{Name: im.Name, TypeID: im.TypeID})
+		if hi == 10 {
+			for _, im := range implantsOutsideSlots(implants) {
+				rows = append(rows, implantSlotRow{Slot: im.Slot, Name: im.Name, TypeID: im.TypeID, Bonus: im.Bonus})
 			}
 		}
 		return rows

@@ -264,7 +264,7 @@
 
         {{if $ov.ShowImplantStrip}}
         <div class="ov-canstrip">
-          <div class="ov-cs-head"><span>Active clone implants: pick a slot range to inspect the pod</span><span class="tot">{{len $v.Implants}} of 10 slots filled{{if $v.DockedAt}} · {{$v.DockedAt}}{{end}}</span></div>
+          <div class="ov-cs-head"><span>Active clone implants: pick a slot range to inspect the pod</span><span class="tot">{{$ov.SlotsFilled}} of 10 slots filled{{if $v.DockedAt}} · {{$v.DockedAt}}{{end}}</span></div>
           <div class="ov-cangrid">
             {{range $ov.ImplantCards}}<a class="ov-can" href="{{.Href}}"><span class="ov-can-box">{{.Range}}</span><span class="ov-can-main"><span class="ov-can-nm">{{.Title}}</span><span class="ov-can-mt">{{if .Names}}{{.Names}}{{else}}No implants{{end}}{{if .Note}} · {{.Note}}{{end}}</span></span><span class="ov-can-go">&rsaquo;</span></a>{{end}}
           </div>

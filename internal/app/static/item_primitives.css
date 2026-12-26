@@ -94,8 +94,9 @@ span.itm-name { color: var(--text-bright); }
 .attr-k { color: var(--muted); min-width: 0; }
 .attr-v { color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
 .attr-v a { color: inherit; }
-.attr-v.good { color: var(--good); }
-.attr-v.bad { color: var(--bad); }
+/* A resist keeps its damage type's color. */
+.attr-v.good:where(:not([class*="res-"])) { color: var(--good); }
+.attr-v.bad:where(:not([class*="res-"])) { color: var(--bad); }
 [class*=" k-"] > .attr-v:not(.good):not(.bad):not([class*="res-"]) { color: color-mix(in srgb, var(--k) 70%, var(--text)); }
 .attr-base { display: block; color: var(--muted); font-size: var(--fs-2xs); }
 

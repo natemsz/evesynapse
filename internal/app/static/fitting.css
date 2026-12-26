@@ -697,8 +697,8 @@ span:has(> .fit-delta) + .attr-res-ehp { animation: fit-aside 3.2s ease-out; }
 .fit-tip-rbar { position: absolute; inset: 0 auto 0 0; background: currentColor; opacity: 0.28; }
 .fit-tip-k { color: var(--muted); }
 .fit-tip-v { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.fit-tip-v.good { color: var(--good); }
-.fit-tip-v.bad { color: var(--bad); }
+.fit-tip-v.good:where(:not([class*="res-"])) { color: var(--good); }
+.fit-tip-v.bad:where(:not([class*="res-"])) { color: var(--bad); }
 /* Resist rows wear their damage type's color (the resist bars' own);
    a bonus above or below the module's base adds an arrow instead of
    the green/red tint. */

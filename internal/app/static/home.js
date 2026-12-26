@@ -58,7 +58,7 @@
         var hay = fleetRows[i].getAttribute("data-search") || "";
         var ok = (!q || hay.indexOf(q) !== -1) && (!activeTag || hay.indexOf(activeTag) !== -1) &&
           (!idleOnly || fleetRows[i].hasAttribute("data-idle"));
-        fleetRows[i].style.display = ok ? "" : "none";
+        fleetRows[i].hidden = !ok;
         var detail = detailOf(fleetRows[i]);
         if (detail) detail.style.display = ok ? "" : "none";
         if (ok) shown++;

@@ -83,6 +83,11 @@
         box.remove();
         if (box.returnValue === "yes") go();
       });
+      // A browser without closedby: a click beside the box lands on it.
+      box.addEventListener("click", function (ev) {
+        var r = box.getBoundingClientRect();
+        if (ev.target === box && (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom)) box.close();
+      });
       document.body.appendChild(box);
       box.showModal();
     },
@@ -1660,7 +1665,7 @@
       var group = null;
       var groupShown = false;
       var settleGroup = function () {
-        if (group) group.style.display = groupShown ? "" : "none";
+        if (group) group.hidden = !groupShown;
       };
       rows.forEach(function (row) {
         if (row.hasAttribute("data-sort-barrier")) {
@@ -1670,7 +1675,7 @@
           return;
         }
         var ok = !q || rowKey(row).indexOf(q) !== -1;
-        row.style.display = ok ? "" : "none";
+        row.hidden = !ok;
         if (ok) { shown++; groupShown = true; }
       });
       settleGroup();
@@ -1810,7 +1815,7 @@
     box.addEventListener("change", function () {
       for (var i = 0; i < rows.length; i++) {
         var beaten = rows[i].hasAttribute("data-beaten");
-        rows[i].style.display = box.checked && !beaten ? "none" : "";
+        rows[i].hidden = box.checked && !beaten;
       }
     });
   }
@@ -4293,17 +4298,17 @@
         });
         table.querySelectorAll("." + rowClass).forEach(function (r) {
           var match = !q || (r.getAttribute("data-search") || "").toLowerCase().indexOf(q) >= 0;
-          r.style.display = match ? "" : "none";
+          r.hidden = !match;
         });
         if (!headerClass) return;
         table.querySelectorAll("." + headerClass).forEach(function (h) {
           var next = h.nextElementSibling;
           var hasVisible = false;
           while (next && !next.classList.contains(headerClass)) {
-            if (next.style.display !== "none") { hasVisible = true; break; }
+            if (!next.hidden) { hasVisible = true; break; }
             next = next.nextElementSibling;
           }
-          h.style.display = hasVisible ? "" : "none";
+          h.hidden = !hasVisible;
         });
       });
       })(tableFilterBoxes[filterIndex]);
@@ -4711,7 +4716,8 @@
   // place.
   function capList(list, entries) {
     var target = location.hash && document.getElementById(location.hash.slice(1));
-    if (entries.length <= 30 || list.classList.contains("is-capped") ||
+    var after = list.nextElementSibling;
+    if (entries.length <= 30 || (after && after.classList.contains("l-more")) ||
       (history.state && history.state.showAll) || (target && list.contains(target))) return;
     var more = document.createElement("button");
     more.type = "button";

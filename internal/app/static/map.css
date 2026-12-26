@@ -533,7 +533,7 @@
   height: 1.15rem;
   border-radius: 50%;
   background: var(--map-route);
-  color: var(--on-accent);
+  color: var(--ink);
   font-size: var(--fs-2xs);
   font-weight: 700;
   line-height: 1.15rem;
@@ -923,6 +923,7 @@
 .map-data-btn { --on: var(--accent); }
 .map-intel-toggle[aria-pressed="true"], .map-data-btn:is([aria-expanded="true"], .on) { color: var(--text-bright); border-color: var(--on); background: color-mix(in srgb, var(--on) 14%, transparent); }
 :is([data-map-intel-n], [data-map-data-n]):not(:empty) { min-width: 1.1rem; padding: 0 0.3rem; border-radius: var(--r-xs); background: var(--on); color: var(--on-accent); font-weight: var(--fw-num-strong); font-size: var(--fs-xs); text-align: center; }
+[data-map-intel-n]:not(:empty) { color: var(--ink); }
 .map-intel-toggle[hidden] { display: none; }
 .map-intel-toggle::before { content: ""; flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; border: 2px solid var(--map-intel); }
 .map-route-warn li.map-route-intel { border-left-color: var(--map-intel); color: var(--text); }

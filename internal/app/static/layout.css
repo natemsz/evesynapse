@@ -61,9 +61,11 @@
   --hairline: var(--box-edge);
   --sel-bg: color-mix(in srgb, var(--accent) 13%, transparent);
   --sel-edge: var(--accent);
-  /* The accent as text, and text on a filled accent. */
+  /* Text on a bright fill, the accent as text, and text on a filled
+     accent. */
+  --ink: #150800;
   --accent-text: var(--accent);
-  --on-accent: #150800;
+  --on-accent: var(--ink);
   /* A bar's groove and its fill. */
   --track: color-mix(in srgb, var(--text) 12%, transparent);
   --data: #6fa3d8;
@@ -125,14 +127,6 @@
   --lit: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --lift: 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 22px -14px rgba(0, 0, 0, 0.9);
   --light: color-mix(in srgb, var(--text-bright) 48%, black);
-  /* What covers what: a menu or tip over its page, the bars, a phone
-     sheet, a workbench or map in full screen, a modal, quick jump. */
-  --z-pop: 60;
-  --z-bar: 90;
-  --z-sheet: 98;
-  --z-full: 120;
-  --z-modal: 150;
-  --z-palette: 200;
   /* The sub-nav's height, and the line in-page sticky bars park
      on: under the top bar and the sub-nav together. */
   --subnav-h: 2.6rem;

@@ -294,6 +294,14 @@
 }
 
 :root {
+  /* What covers what: a menu or tip over its page, the bars, a phone
+     sheet, a workbench or map in full screen, a modal, quick jump. */
+  --z-pop: 60;
+  --z-bar: 90;
+  --z-sheet: 98;
+  --z-full: 120;
+  --z-modal: 150;
+  --z-palette: 200;
   /* Type roles, one name each (the stacks the core sheet uses):
      Eve Sans Neue for UI and table data, Rajdhani for
      display and menu text, Inter for open prose, JetBrains Mono for
@@ -1155,8 +1163,8 @@ td, .isk, dd, .kpi-v, .kpi-sub, .fleet-foot, .flow-figs { font-variant-numeric: 
    border between rows, and the scheme wash across the whole row. */
 tbody tr { background: transparent; }
 tbody tr:is(:hover, :focus-within) > :is(td, th) { background: var(--row-hover); }
-/* The item browser hides the rows its switch filters out. */
-.tw tr[hidden] { display: none; }
+/* A filter hides rows with the attribute, in every form a table takes. */
+tr[hidden] { display: none !important; }
 
 /* No band under the headings: a table sits straight on its page. */
 .tw thead th { background: none; border-bottom: 1px solid var(--hairline); }
@@ -3011,6 +3019,7 @@ tr.fleet-detail > td { background: var(--surface-well); border-bottom: 1px solid
 }
 .modal {
   background: var(--panel);
+  border: 1px solid var(--box-edge);
   border-radius: var(--r-lg);
   /* A soft box-shadow: low alpha over a wide blur. A filter
      drop-shadow on this scrolling box rasterized coarsely over the

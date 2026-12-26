@@ -182,7 +182,7 @@ func buildSovWidget(ctx context.Context, app *Application, in *widgetInput) any 
 	}
 	byTime(v.Contests)
 	byTime(v.Windows)
-	sort.SliceStable(v.Changes, func(i, j int) bool { return v.Changes[i].at.After(v.Changes[j].at) })
+	slices.SortStableFunc(v.Changes, func(a, b sovWidgetChange) int { return b.at.Compare(a.at) })
 	for i := range v.Changes {
 		v.Changes[i].Ago = agoText(now.Sub(v.Changes[i].at))
 	}

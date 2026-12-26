@@ -32,6 +32,7 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/csv"
@@ -40,7 +41,7 @@ import (
 	"io"
 	"math"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -191,11 +192,8 @@ func (app *Application) refreshFallbackPrices(ctx context.Context) bool {
 	for key := range rows {
 		keys = append(keys, key)
 	}
-	sort.Slice(keys, func(i, j int) bool {
-		if keys[i].RegionID != keys[j].RegionID {
-			return keys[i].RegionID < keys[j].RegionID
-		}
-		return keys[i].TypeID < keys[j].TypeID
+	slices.SortFunc(keys, func(a, b fallbackKey) int {
+		return cmp.Or(cmp.Compare(a.RegionID, b.RegionID), cmp.Compare(a.TypeID, b.TypeID))
 	})
 	for start := 0; start < len(keys); start += sweepBatchSize {
 		end := min(start+sweepBatchSize, len(keys))

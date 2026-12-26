@@ -1,13 +1,14 @@
 package wallet
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
 	"math"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -251,11 +252,8 @@ func (app *mod) shapeFlow(ctx context.Context, view *walletView, c walletChoice,
 		for k := range m {
 			keys = append(keys, k)
 		}
-		sort.Slice(keys, func(i, j int) bool {
-			if m[keys[i]] != m[keys[j]] {
-				return m[keys[i]] > m[keys[j]]
-			}
-			return keys[i] < keys[j]
+		slices.SortFunc(keys, func(a, b string) int {
+			return cmp.Or(cmp.Compare(m[b], m[a]), cmp.Compare(a, b))
 		})
 		var outL []walletFlowLine
 		for i, k := range keys {

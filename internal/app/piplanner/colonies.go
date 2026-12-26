@@ -1,6 +1,7 @@
 package piplanner
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -10,7 +11,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -409,7 +410,7 @@ func existingColonies(ctx context.Context, deps module.Deps, chars []db.Characte
 			RadiusKm: radius, Existing: col, OwnerID: o.ch.CharacterID, Peak: peak,
 		})
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	slices.SortStableFunc(out, func(a, b piplan.Candidate) int { return cmp.Compare(a.Name, b.Name) })
 	return out
 }
 
@@ -470,7 +471,7 @@ func buildCatalog() {
 		c.Recipes[k] = append(c.Recipes[k], name)
 	}
 	for k := range c.Recipes {
-		sort.Strings(c.Recipes[k])
+		slices.Sort(c.Recipes[k])
 	}
 	for name, cm := range piplan.AllCommodities {
 		c.Tiers[name] = string(cm.Tier)

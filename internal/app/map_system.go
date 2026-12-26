@@ -14,10 +14,11 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
@@ -228,11 +229,8 @@ func (app *Application) mapSystemCamp(ctx context.Context, names *killNames, sys
 	for id, flying := range shipPilots {
 		camp.Ships = append(camp.Ships, mapSystemShip{ID: id, Name: names.typeName(id), N: len(flying)})
 	}
-	sort.Slice(camp.Ships, func(i, j int) bool {
-		if camp.Ships[i].N != camp.Ships[j].N {
-			return camp.Ships[i].N > camp.Ships[j].N
-		}
-		return camp.Ships[i].Name < camp.Ships[j].Name
+	slices.SortFunc(camp.Ships, func(a, b mapSystemShip) int {
+		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 	})
 	if len(camp.Ships) > 6 {
 		camp.Ships = camp.Ships[:6]

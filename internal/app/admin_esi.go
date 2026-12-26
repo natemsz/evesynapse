@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
@@ -204,7 +205,7 @@ func (b *analyticsBuild) routeSection(v *esiDetailsView) {
 		for st := range a.answers {
 			statuses = append(statuses, st)
 		}
-		sort.Slice(statuses, func(i, j int) bool { return a.answers[statuses[i]] > a.answers[statuses[j]] })
+		slices.SortFunc(statuses, func(x, y int32) int { return cmp.Compare(a.answers[y], a.answers[x]) })
 		parts := make([]string, 0, len(statuses))
 		for _, st := range statuses {
 			label := strconv.Itoa(int(st))

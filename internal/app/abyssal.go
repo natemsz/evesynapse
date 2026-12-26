@@ -64,6 +64,7 @@ package app
 // percentiles and says why there is no number.
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -73,7 +74,6 @@ import (
 	"math"
 	"net/http"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -959,7 +959,7 @@ func abyssalWeightedQuantile(vals []weightedValue, q float64) float64 {
 		return 0
 	}
 	sorted := append([]weightedValue(nil), vals...)
-	sort.Slice(sorted, func(i, j int) bool { return sorted[i].v < sorted[j].v })
+	slices.SortFunc(sorted, func(a, b weightedValue) int { return cmp.Compare(a.v, b.v) })
 	total := 0.0
 	for _, x := range sorted {
 		total += x.w
@@ -1213,11 +1213,8 @@ func abyssalLadderPrice(index float64, rungs []abyssalRung) (logV, sd float64, l
 	if len(rs) == 0 {
 		return 0, 0, 0, 0, "", false
 	}
-	sort.Slice(rs, func(i, j int) bool {
-		if rs[i].Index != rs[j].Index {
-			return rs[i].Index < rs[j].Index
-		}
-		return rs[i].Price < rs[j].Price
+	slices.SortFunc(rs, func(a, b abyssalRung) int {
+		return cmp.Or(cmp.Compare(a.Index, b.Index), cmp.Compare(a.Price, b.Price))
 	})
 	// A better module never prices lower: pool adjacent
 	// violators over log price in index order.

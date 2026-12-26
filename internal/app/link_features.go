@@ -1,9 +1,9 @@
 package app
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 
 	"evesynapse/internal/esi"
@@ -316,12 +316,8 @@ func resolveLinkWith(c linkChoice, extras []linkEnhancement) (linkResolved, erro
 		}
 		res.Enhancements = append(res.Enhancements, e)
 	}
-	sort.Slice(res.Enhancements, func(i, j int) bool {
-		a, b := res.Enhancements[i], res.Enhancements[j]
-		if a.Feature != b.Feature {
-			return a.Feature < b.Feature
-		}
-		return a.Scope < b.Scope
+	slices.SortFunc(res.Enhancements, func(a, b linkEnhancement) int {
+		return cmp.Or(cmp.Compare(a.Feature, b.Feature), cmp.Compare(a.Scope, b.Scope))
 	})
 	for _, scope := range roleOrder {
 		res.RoleOptIns = append(res.RoleOptIns, roles[scope])
@@ -329,11 +325,11 @@ func resolveLinkWith(c linkChoice, extras []linkEnhancement) (linkResolved, erro
 	for _, e := range serverExtra {
 		res.ServerExtras = append(res.ServerExtras, e)
 	}
-	sort.Slice(res.ServerExtras, func(i, j int) bool { return res.ServerExtras[i].Scope < res.ServerExtras[j].Scope })
+	slices.SortFunc(res.ServerExtras, func(a, b linkEnhancement) int { return cmp.Compare(a.Scope, b.Scope) })
 	for scope := range required {
 		res.Required = append(res.Required, scope)
 	}
-	sort.Strings(res.Required)
+	slices.Sort(res.Required)
 	union := map[string]bool{}
 	for _, s := range res.Required {
 		union[s] = true
@@ -396,7 +392,7 @@ func portalSubset(want map[string]bool) []string {
 		}
 		out = append(out, s)
 	}
-	sort.Strings(out)
+	slices.Sort(out)
 	return out
 }
 

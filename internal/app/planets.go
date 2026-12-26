@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -299,11 +300,8 @@ func (app *Application) handlePlanets(w http.ResponseWriter, r *http.Request) {
 		view.Colonies = module.EconSectionState{Warming: true}
 	}
 	// System, then planet: the way a pilot scans a PI alt.
-	sort.SliceStable(view.Rows, func(i, j int) bool {
-		if view.Rows[i].System != view.Rows[j].System {
-			return view.Rows[i].System < view.Rows[j].System
-		}
-		return view.Rows[i].Planet < view.Rows[j].Planet
+	slices.SortStableFunc(view.Rows, func(a, b colonyRow) int {
+		return cmp.Or(cmp.Compare(a.System, b.System), cmp.Compare(a.Planet, b.Planet))
 	})
 	view.Depth = 1
 	view.CloseHref = href(scope, "")
@@ -439,7 +437,7 @@ func (app *Application) colonyLayoutRows(ctx context.Context, layout esi.PlanetL
 			tally[app.typeNameOrID(ctx, pin.TypeID)]++
 		}
 	}
-	sort.Slice(factories, func(i, j int) bool { return factories[i].Schematic < factories[j].Schematic })
+	slices.SortFunc(factories, func(a, b factoryRow) int { return cmp.Compare(a.Schematic, b.Schematic) })
 
 	var others []string
 	if len(tally) > 0 {

@@ -3,7 +3,7 @@ package app
 import (
 	"fmt"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 
 	"evesynapse/internal/app/module"
@@ -136,7 +136,7 @@ func loadPublicToolsPolicy(getenv func(string) string) publicToolsPolicy {
 		if !ok {
 			valid := make([]string, len(allPublicToolKeys))
 			copy(valid, allPublicToolKeys)
-			sort.Strings(valid)
+			slices.Sort(valid)
 			p.err = fmt.Errorf("PUBLIC_TOOLS_DISABLED: unknown tool %q (known: %s)", tok, strings.Join(valid, ", "))
 			return p
 		}

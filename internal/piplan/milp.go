@@ -1,7 +1,9 @@
 package piplan
 
 import (
+	"cmp"
 	"math"
+	"slices"
 	"sort"
 	"time"
 )
@@ -793,7 +795,7 @@ func solveMILP(m *lpModel, opt milpOptions) milpResult {
 			}
 		}
 	}
-	sort.SliceStable(b.ints, func(i, k int) bool { return m.Pri[b.ints[i]] > m.Pri[b.ints[k]] })
+	slices.SortStableFunc(b.ints, func(a, b int) int { return cmp.Compare(m.Pri[b], m.Pri[a]) })
 	b.lo = make([]float64, n)
 	b.hi = make([]float64, n)
 	b.s = newSimplex(m)

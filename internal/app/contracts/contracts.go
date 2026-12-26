@@ -1,13 +1,13 @@
 package contracts
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"math"
 	"net/http"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -348,7 +348,7 @@ func (p contractParty) whose(c esi.Contract) (mine, toMe, forCorp bool) {
 // filter in force.
 func (app *mod) fillContracts(ctx context.Context, view *contractsView, contracts esi.Contracts, party contractParty, base, show string, picked int64) {
 	// Newest issued first.
-	sort.SliceStable(contracts, func(i, j int) bool { return contracts[i].DateIssued > contracts[j].DateIssued })
+	slices.SortStableFunc(contracts, func(a, b esi.Contract) int { return cmp.Compare(b.DateIssued, a.DateIssued) })
 	if len(contracts) > maxContractsShown {
 		view.Cut = len(contracts) - maxContractsShown
 		contracts = contracts[:maxContractsShown]

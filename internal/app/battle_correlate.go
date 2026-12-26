@@ -18,12 +18,13 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -102,15 +103,9 @@ func (app *Application) correlateFight(ctx context.Context, id int64) error {
 		}
 	}
 	if systemID == 0 {
-		if snap, err := app.queries.GetSnapshot(ctx, db.GetSnapshotParams{CharacterID: f.CharacterID, Kind: esi.SnapLocation}); err == nil {
-			d := snap.FetchedAt.Sub(f.EndedAt)
-			if d < 0 {
-				d = -d
-			}
-			var loc esi.Location
-			if d <= battleLocationFresh && json.Unmarshal([]byte(snap.Payload), &loc) == nil && loc.SolarSystemID > 0 {
-				systemID, systemFrom = loc.SolarSystemID, "location"
-			}
+		var loc esi.Location
+		if app.snapshotNear(ctx, f.CharacterID, esi.SnapLocation, f.EndedAt, &loc) && loc.SolarSystemID > 0 {
+			systemID, systemFrom = loc.SolarSystemID, "location"
 		}
 	}
 	if systemID == 0 && f.SystemFrom == "location" {
@@ -265,15 +260,9 @@ func (app *Application) correlateFight(ctx context.Context, id int64) error {
 		}
 	}
 	if hullID == 0 {
-		if snap, err := app.queries.GetSnapshot(ctx, db.GetSnapshotParams{CharacterID: f.CharacterID, Kind: esi.SnapShip}); err == nil {
-			d := snap.FetchedAt.Sub(f.EndedAt)
-			if d < 0 {
-				d = -d
-			}
-			var ship esi.Ship
-			if d <= battleLocationFresh && json.Unmarshal([]byte(snap.Payload), &ship) == nil && ship.ShipTypeID > 0 {
-				hullID, hullFrom = ship.ShipTypeID, "ship"
-			}
+		var ship esi.Ship
+		if app.snapshotNear(ctx, f.CharacterID, esi.SnapShip, f.EndedAt, &ship) && ship.ShipTypeID > 0 {
+			hullID, hullFrom = ship.ShipTypeID, "ship"
 		}
 	}
 	if hullID == 0 && f.HullFrom == "ship" {
@@ -398,6 +387,13 @@ func fightMergeDigest(systemID, hullID int64, systemFrom, hullFrom string, kills
 		fmt.Fprintf(h, "p|%d|%d|%t|%d\n", p.Seq, p.CharacterID, p.Died, p.HullTypeID)
 	}
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+// snapshotNear is LoadSnapshot for one read within battleLocationFresh of
+// the fight's end.
+func (app *Application) snapshotNear(ctx context.Context, characterID int64, kind string, end time.Time, out any) bool {
+	read, ok := app.loadSnapshotAt(ctx, characterID, kind, out)
+	return ok && read.Sub(end).Abs() <= battleLocationFresh
 }
 
 // correlateRecentFights is the worker's pass: every fight a late
@@ -568,11 +564,8 @@ func aggregateWeapons(ws []db.BattleFightWeapon) []battleWeaponAgg {
 			a.Quality[j] += q
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Dir != out[j].Dir {
-			return out[i].Dir > out[j].Dir
-		}
-		return out[i].Damage > out[j].Damage
+	slices.SortStableFunc(out, func(a, b battleWeaponAgg) int {
+		return cmp.Or(cmp.Compare(b.Dir, a.Dir), cmp.Compare(b.Damage, a.Damage))
 	})
 	return out
 }
@@ -654,20 +647,14 @@ func buildSides(parties []db.BattleFightParty, weapons []db.BattleFightWeapon) (
 		for _, hl := range a.hulls {
 			a.side.Hulls = append(a.side.Hulls, *hl)
 		}
-		sort.Slice(a.side.Hulls, func(i, j int) bool {
-			if a.side.Hulls[i].Count != a.side.Hulls[j].Count {
-				return a.side.Hulls[i].Count > a.side.Hulls[j].Count
-			}
-			return a.side.Hulls[i].Name < a.side.Hulls[j].Name
+		slices.SortFunc(a.side.Hulls, func(a, b battleHull) int {
+			return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Name, b.Name))
 		})
 		for t, n := range a.tickers {
 			a.side.Tickers = append(a.side.Tickers, battleCount{t, n})
 		}
-		sort.Slice(a.side.Tickers, func(i, j int) bool {
-			if a.side.Tickers[i].Count != a.side.Tickers[j].Count {
-				return a.side.Tickers[i].Count > a.side.Tickers[j].Count
-			}
-			return a.side.Tickers[i].Name < a.side.Tickers[j].Name
+		slices.SortFunc(a.side.Tickers, func(a, b battleCount) int {
+			return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Name, b.Name))
 		})
 	}
 	return hostile, friendly

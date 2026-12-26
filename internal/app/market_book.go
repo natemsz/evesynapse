@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"sync"
@@ -378,7 +379,7 @@ func summarizeSide(prices []float64, buy bool, anchor float64) sideStats {
 	if n == 0 {
 		return sideStats{}
 	}
-	sort.Float64s(prices)
+	slices.Sort(prices)
 	bestFirst := func(i int) float64 { return prices[i] }
 	if buy {
 		bestFirst = func(i int) float64 { return prices[n-1-i] }

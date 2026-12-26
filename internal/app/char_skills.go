@@ -1,10 +1,12 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"time"
 
@@ -315,11 +317,8 @@ func (app *Application) fillSkillSections(ctx context.Context, view *skillsView,
 	}
 
 	for _, sec := range sections {
-		sort.Slice(sec.rows, func(i, j int) bool {
-			if sec.rows[i].sp != sec.rows[j].sp {
-				return sec.rows[i].sp > sec.rows[j].sp
-			}
-			return sec.rows[i].row.Name < sec.rows[j].row.Name
+		slices.SortFunc(sec.rows, func(a, b workingRow) int {
+			return cmp.Or(cmp.Compare(b.sp, a.sp), cmp.Compare(a.row.Name, b.row.Name))
 		})
 	}
 	sort.Slice(sections, func(i, j int) bool {

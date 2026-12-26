@@ -1,8 +1,9 @@
 package app
 
 import (
+	"cmp"
 	"math"
-	"sort"
+	"slices"
 	"time"
 
 	"github.com/natemsz/xgoboost"
@@ -221,11 +222,8 @@ func learnBlueprintBucket(name string, in []bpLearnRow, mono []int) *bpBucketFit
 	}
 
 	sorted := append([]bpLearnRow(nil), rows...)
-	sort.SliceStable(sorted, func(i, j int) bool {
-		if !sorted[i].Seen.Equal(sorted[j].Seen) {
-			return sorted[i].Seen.Before(sorted[j].Seen)
-		}
-		return sorted[i].TypeID < sorted[j].TypeID
+	slices.SortStableFunc(sorted, func(a, b bpLearnRow) int {
+		return cmp.Or(a.Seen.Compare(b.Seen), cmp.Compare(a.TypeID, b.TypeID))
 	})
 	n := len(sorted)
 	holdN := max(int(math.Ceil(float64(n)*bpLearnHoldout)), bpLearnMinHoldout)

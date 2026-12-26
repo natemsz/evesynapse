@@ -17,13 +17,14 @@ package app
 // never stored and never reach another.
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
 	"math"
 	"math/rand"
 	"net/http"
-	"sort"
+	"slices"
 	"time"
 
 	json "github.com/goccy/go-json"
@@ -235,7 +236,7 @@ func (s *demoSeed) demoMailHands(m *fleetMail, ships map[int64]string, rng *rand
 		}
 		m.Hands = append(m.Hands, h)
 	}
-	sort.SliceStable(m.Hands, func(i, j int) bool { return m.Hands[i].Damage > m.Hands[j].Damage })
+	slices.SortStableFunc(m.Hands, func(a, b fleetMailHandRow) int { return cmp.Compare(b.Damage, a.Damage) })
 	if len(m.Hands) > 0 {
 		m.Hands[rng.Intn(len(m.Hands))].FinalBlow = true
 	}

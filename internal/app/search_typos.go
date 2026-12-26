@@ -2,7 +2,7 @@ package app
 
 import (
 	"math/bits"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -65,14 +65,14 @@ func buildSearchVocab(snap *searchSnapshot) *searchVocab {
 		all = append(all, w)
 	}
 	for n, ws := range v.byLen {
-		sort.Strings(ws)
+		slices.Sort(ws)
 		ms := make([]uint64, len(ws))
 		for i, w := range ws {
 			ms[i] = letterMask(w)
 		}
 		v.masks[n] = ms
 	}
-	sort.Strings(all)
+	slices.Sort(all)
 	v.joined = "\x00" + strings.Join(all, "\x00") + "\x00"
 	return v
 }

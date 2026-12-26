@@ -21,6 +21,7 @@ package contracts
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -29,7 +30,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -2915,11 +2915,8 @@ func (app *mod) buildDetailView(ctx context.Context, contractID int64) (*detailV
 		if err != nil {
 			logging.Errorf("contract detail: bids %d: %v", contractID, err)
 		}
-		sort.Slice(bids, func(i, j int) bool {
-			if bids[i].Amount != bids[j].Amount {
-				return bids[i].Amount > bids[j].Amount
-			}
-			return bids[i].DateBid.After(bids[j].DateBid)
+		slices.SortFunc(bids, func(a, b db.PubContractBid) int {
+			return cmp.Or(cmp.Compare(b.Amount, a.Amount), b.DateBid.Compare(a.DateBid))
 		})
 		v.BidCount = int64(len(bids))
 		for _, b := range bids {

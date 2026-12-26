@@ -1,9 +1,11 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -436,7 +438,7 @@ func (app *Application) topReactionFormulas(ctx context.Context, userID int64, c
 			rate:    e.ISKPerSlotDay,
 		})
 	}
-	sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].rate > ranked[j].rate })
+	slices.SortStableFunc(ranked, func(a, b reactionHomeFormula) int { return cmp.Compare(b.rate, a.rate) })
 	if len(ranked) > 8 {
 		ranked = ranked[:8]
 	}

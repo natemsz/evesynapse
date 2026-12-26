@@ -7,6 +7,7 @@
 package skillplan
 
 import (
+	"cmp"
 	"math"
 	"slices"
 	"sort"
@@ -404,7 +405,7 @@ func Compute(g Graph, targets []Target, char CharTraining, attrs AttrSet, now ti
 		out.TotalSP += targetSP - basisSP
 		out.TotalSecond += seconds
 	}
-	sort.Slice(out.Dropped, func(i, j int) bool { return out.Dropped[i].Intent < out.Dropped[j].Intent })
+	slices.SortFunc(out.Dropped, func(a, b DroppedTarget) int { return cmp.Compare(a.Intent, b.Intent) })
 	return out
 }
 

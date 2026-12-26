@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	stdjson "encoding/json"
@@ -9,7 +10,6 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -480,11 +480,8 @@ func (app *Application) collectHistoryCandidates(ctx context.Context) ([]module.
 			orderKeys = append(orderKeys, module.MarketKey{RegionID: o.RegionID, TypeID: o.TypeID})
 		}
 	}
-	sort.Slice(orderKeys, func(i, j int) bool {
-		if orderKeys[i].RegionID != orderKeys[j].RegionID {
-			return orderKeys[i].RegionID < orderKeys[j].RegionID
-		}
-		return orderKeys[i].TypeID < orderKeys[j].TypeID
+	slices.SortFunc(orderKeys, func(a, b module.MarketKey) int {
+		return cmp.Or(cmp.Compare(a.RegionID, b.RegionID), cmp.Compare(a.TypeID, b.TypeID))
 	})
 	for _, k := range orderKeys {
 		add(k.RegionID, k.TypeID)
@@ -701,7 +698,7 @@ func (app *Application) orbitStamps(ctx context.Context, ids []int64) map[int64]
 	}
 	out := make(map[int64]string, len(parts))
 	for id, p := range parts {
-		sort.Strings(p)
+		slices.Sort(p)
 		out[id] = strings.Join(p, ",")
 	}
 	return out
@@ -945,11 +942,8 @@ func (app *Application) refreshOrderHealth(ctx context.Context, characters []db.
 	for k := range groups {
 		keys = append(keys, k)
 	}
-	sort.Slice(keys, func(i, j int) bool {
-		if keys[i].RegionID != keys[j].RegionID {
-			return keys[i].RegionID < keys[j].RegionID
-		}
-		return keys[i].TypeID < keys[j].TypeID
+	slices.SortFunc(keys, func(a, b module.MarketKey) int {
+		return cmp.Or(cmp.Compare(a.RegionID, b.RegionID), cmp.Compare(a.TypeID, b.TypeID))
 	})
 
 	bctx := &beatenContext{app: app}

@@ -11,7 +11,7 @@ package app
 
 import (
 	"context"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
@@ -129,7 +129,7 @@ func (app *Application) buildUpkeep(ctx context.Context, userID int64) *upkeepWi
 				Urgent: !c.At.After(now), at: c.At,
 			})
 		}
-		sort.SliceStable(view.Items, func(i, j int) bool { return view.Items[i].at.Before(view.Items[j].at) })
+		slices.SortStableFunc(view.Items, func(a, b upkeepItem) int { return a.at.Compare(b.at) })
 		if len(view.Items) > upkeepCap {
 			view.Items = view.Items[:upkeepCap]
 		}

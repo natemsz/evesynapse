@@ -12,7 +12,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 
@@ -189,8 +189,8 @@ func TestQuickJumpPagesMatchNav(t *testing.T) {
 			extra = append(extra, u)
 		}
 	}
-	sort.Strings(missing)
-	sort.Strings(extra)
+	slices.Sort(missing)
+	slices.Sort(extra)
 	if len(missing) > 0 {
 		t.Errorf("palette misses nav destinations: %v", missing)
 	}

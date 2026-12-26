@@ -13,7 +13,7 @@ package intelanalyze
 
 import (
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -595,7 +595,7 @@ func Analyze(in Input, d Dict) Analysis {
 	for f := range flags {
 		a.Flags = append(a.Flags, f)
 	}
-	sort.Strings(a.Flags)
+	slices.Sort(a.Flags)
 	a.Unknown = dedupe(a.Unknown)
 	a.Residue = capResidue(dedupe(a.Residue))
 	a.Suspect = dedupe(a.Suspect)

@@ -1,6 +1,7 @@
 package piplan
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"math"
@@ -393,11 +394,8 @@ func matchFlows(cols []PlannedColony, buyVar map[string]int, x []float64) []Flow
 			}
 		}
 	}
-	sort.SliceStable(flows, func(i, j int) bool {
-		if flows[i].From != flows[j].From {
-			return flows[i].From < flows[j].From
-		}
-		return flows[i].Item < flows[j].Item
+	slices.SortStableFunc(flows, func(a, b Flow) int {
+		return cmp.Or(cmp.Compare(a.From, b.From), cmp.Compare(a.Item, b.Item))
 	})
 	return flows
 }

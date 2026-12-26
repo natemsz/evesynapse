@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -8,7 +9,6 @@ import (
 	"maps"
 	"math"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -113,11 +113,8 @@ func foldBlueprintBuildable(owned map[int64]esi.Blueprints, pilots map[int64]bui
 			out = append(out, v)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].CharacterID != out[j].CharacterID {
-			return out[i].CharacterID < out[j].CharacterID
-		}
-		return out[i].ItemID < out[j].ItemID
+	slices.SortFunc(out, func(a, b blueprintVerdict) int {
+		return cmp.Or(cmp.Compare(a.CharacterID, b.CharacterID), cmp.Compare(a.ItemID, b.ItemID))
 	})
 	if len(out) > 1 {
 		dedup := out[:1]
@@ -139,11 +136,8 @@ func foldBlueprintBuildable(owned map[int64]esi.Blueprints, pilots map[int64]bui
 // and the active SDE import stamp.
 func blueprintBuildableFoldKey(charIDs []int64, stamps []db.ListSnapshotStampsRow, sdeStamp string) string {
 	sortedStamps := append([]db.ListSnapshotStampsRow(nil), stamps...)
-	sort.Slice(sortedStamps, func(i, j int) bool {
-		if sortedStamps[i].CharacterID != sortedStamps[j].CharacterID {
-			return sortedStamps[i].CharacterID < sortedStamps[j].CharacterID
-		}
-		return sortedStamps[i].Kind < sortedStamps[j].Kind
+	slices.SortFunc(sortedStamps, func(a, b db.ListSnapshotStampsRow) int {
+		return cmp.Or(cmp.Compare(a.CharacterID, b.CharacterID), cmp.Compare(a.Kind, b.Kind))
 	})
 	h := sha256.New()
 	h.Write([]byte("chars:"))

@@ -7,7 +7,6 @@ import (
 	"math"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -2805,7 +2804,7 @@ func FitMissingList(ctx context.Context, app *Builder, snap *fit.Snapshot, doc *
 		}
 		out = append(out, FitMissingSkill{Name: name, Have: levels[skillID], Need: int(need[skillID])})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	slices.SortFunc(out, func(a, b FitMissingSkill) int { return cmp.Compare(a.Name, b.Name) })
 	return out
 }
 
@@ -2930,7 +2929,7 @@ func fitBuildGroupsWithAbyssal(res *fit.Result, doc *FitDoc, snap *fit.Snapshot,
 		chips[fam] = append(chips[fam], chip)
 	}
 	for fam := range chips {
-		sort.Slice(chips[fam], func(i, j int) bool { return chips[fam][i].Name < chips[fam][j].Name })
+		slices.SortFunc(chips[fam], func(a, b FitSlotChip) int { return cmp.Compare(a.Name, b.Name) })
 	}
 	mk := func(key, label string, used, max int, hasMax bool) FitSlotGroup {
 		if hasMax && max > 8 {
@@ -3151,7 +3150,7 @@ func (app *Builder) fitBuildChargeSetsAbyssal(ctx context.Context, doc *FitDoc, 
 		}
 		sets = append(sets, set)
 	}
-	sort.Slice(sets, func(i, j int) bool { return sets[i].WeaponName < sets[j].WeaponName })
+	slices.SortFunc(sets, func(a, b FitChargeSet) int { return cmp.Compare(a.WeaponName, b.WeaponName) })
 	return sets
 }
 
@@ -3221,7 +3220,7 @@ func FitPlainNotes(raw []string, by []int64, nameOf func(int64) string) []string
 	}
 	turrets = slices.DeleteFunc(turrets, func(id int64) bool { return slices.Contains(refused, id) })
 	launchers = slices.DeleteFunc(launchers, func(id int64) bool { return slices.Contains(refused, id) })
-	sort.Strings(misfits)
+	slices.Sort(misfits)
 	for _, m := range misfits {
 		add(m)
 	}

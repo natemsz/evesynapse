@@ -18,7 +18,7 @@ import (
 	"runtime/debug"
 	"runtime/metrics"
 	"runtime/pprof"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -399,7 +399,7 @@ func pruneHeapProfiles(dir string, keep int) {
 	if len(names) <= keep {
 		return
 	}
-	sort.Strings(names)
+	slices.Sort(names)
 	for _, n := range names[:len(names)-keep] {
 		_ = os.Remove(filepath.Join(dir, n))
 	}

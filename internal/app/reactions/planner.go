@@ -1,6 +1,7 @@
 package reactions
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -599,7 +600,7 @@ func (r *planRun) kpisAndShopping(ctx context.Context) {
 		}
 		v.Shop = append(v.Shop, row)
 	}
-	sort.SliceStable(v.Shop, func(i, j int) bool { return v.Shop[i].cost > v.Shop[j].cost })
+	slices.SortStableFunc(v.Shop, func(a, b shopRow) int { return cmp.Compare(b.cost, a.cost) })
 	var mb strings.Builder
 	for _, row := range v.Shop {
 		if n := plan.Nodes[row.TypeID].ToBuy; n > 0 {
@@ -709,7 +710,7 @@ func (r *planRun) schedule() {
 	v.SchedListHref = p.planHref(v, map[string]string{"sched": ""})
 	v.SchedTimelineHref = p.planHref(v, map[string]string{"sched": "timeline"})
 	order := append([]int64(nil), plan.Reacted...)
-	sort.SliceStable(order, func(i, j int) bool { return plan.Nodes[order[i]].Depth > plan.Nodes[order[j]].Depth })
+	slices.SortStableFunc(order, func(a, b int64) int { return cmp.Compare(plan.Nodes[b].Depth, plan.Nodes[a].Depth) })
 	type flatJob struct {
 		name    string
 		catKey  string
@@ -787,7 +788,7 @@ func (r *planRun) installed() {
 	for _, c := range p.Chars {
 		jobs = append(jobs, c.Jobs...)
 	}
-	sort.SliceStable(jobs, func(i, j int) bool { return jobs[i].End.Before(jobs[j].End) })
+	slices.SortStableFunc(jobs, func(a, b runningJob) int { return a.End.Compare(b.End) })
 	for _, j := range jobs {
 		row := installedRow{TypeID: j.ProductID, Name: g.name(j.ProductID), Pilot: j.CharName, Runs: esi.FormatInt(j.Runs), Units: "-", Paused: j.Paused}
 		if f := g.book[j.ProductID]; f != nil {
@@ -866,10 +867,10 @@ func (r *planRun) buildStages() chainmap.Map {
 		}
 	}
 	for id := range feedsMap {
-		sort.Slice(feedsMap[id], func(i, j int) bool { return g.name(feedsMap[id][i]) < g.name(feedsMap[id][j]) })
+		slices.SortFunc(feedsMap[id], func(a, b int64) int { return cmp.Compare(g.name(a), g.name(b)) })
 	}
 	for id := range usesMap {
-		sort.Slice(usesMap[id], func(i, j int) bool { return g.name(usesMap[id][i]) < g.name(usesMap[id][j]) })
+		slices.SortFunc(usesMap[id], func(a, b int64) int { return cmp.Compare(g.name(a), g.name(b)) })
 	}
 
 	byDepth := map[int][]int64{}
@@ -1130,7 +1131,7 @@ func optimize(g *graph, target int64, opt reactionplan.Options, pr reactionplan.
 			ids = append(ids, id)
 		}
 	}
-	sort.SliceStable(ids, func(i, j int) bool { return full.Nodes[ids[i]].Depth > full.Nodes[ids[j]].Depth })
+	slices.SortStableFunc(ids, func(a, b int64) int { return cmp.Compare(full.Nodes[b].Depth, full.Nodes[a].Depth) })
 	choices := reactionplan.Choices{Override: map[int64]bool{}}
 	for _, id := range ids {
 		f := g.book[id]
@@ -1413,11 +1414,8 @@ func (r *planRun) buildTimeline() {
 		}
 	}
 	for d := range byDepth {
-		sort.SliceStable(byDepth[d], func(i, j int) bool {
-			if byDepth[d][i].seconds != byDepth[d][j].seconds {
-				return byDepth[d][i].seconds > byDepth[d][j].seconds
-			}
-			return byDepth[d][i].name < byDepth[d][j].name
+		slices.SortStableFunc(byDepth[d], func(a, b schedJobSpec) int {
+			return cmp.Or(cmp.Compare(b.seconds, a.seconds), cmp.Compare(a.name, b.name))
 		})
 	}
 

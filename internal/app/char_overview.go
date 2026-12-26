@@ -16,13 +16,14 @@ package app
 // plan computation).
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
 	"maps"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -662,11 +663,8 @@ func (app *Application) ovDirectory(view *characterView, ov *overviewView, catBy
 	for name := range groups {
 		names = append(names, name)
 	}
-	sort.Slice(names, func(i, j int) bool {
-		if groups[names[i]].sp != groups[names[j]].sp {
-			return groups[names[i]].sp > groups[names[j]].sp
-		}
-		return names[i] < names[j]
+	slices.SortFunc(names, func(a, b string) int {
+		return cmp.Or(cmp.Compare(groups[b].sp, groups[a].sp), cmp.Compare(a, b))
 	})
 
 	selected := ""
@@ -1441,11 +1439,8 @@ func (app *Application) ovColonies(ctx context.Context, view *characterView, ov 
 		}
 		rows = append(rows, row)
 	}
-	sort.SliceStable(rows, func(i, j int) bool {
-		if rows[i].System != rows[j].System {
-			return rows[i].System < rows[j].System
-		}
-		return rows[i].Planet < rows[j].Planet
+	slices.SortStableFunc(rows, func(a, b colonyDetailRow) int {
+		return cmp.Or(cmp.Compare(a.System, b.System), cmp.Compare(a.Planet, b.Planet))
 	})
 	ov.Colonies = rows
 }

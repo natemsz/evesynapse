@@ -1,12 +1,13 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html"
 	"net/http"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 
 	json "github.com/goccy/go-json"
@@ -180,7 +181,7 @@ func (app *Application) handleCorporations(w http.ResponseWriter, r *http.Reques
 	if corpID, options := app.pickCorporation(ctx, r, offered); corpID != 0 {
 		view := app.corporationOverview(ctx, corpID, linkChar[corpID])
 		chars := byCorp[corpID]
-		sort.Slice(chars, func(i, j int) bool { return chars[i].Name < chars[j].Name })
+		slices.SortFunc(chars, func(a, b corpCharacterRef) int { return cmp.Compare(a.Name, b.Name) })
 		view.Characters = chars
 		for _, ref := range app.pulseCorps(ctx, characters) {
 			if ref.CorpID == corpID {

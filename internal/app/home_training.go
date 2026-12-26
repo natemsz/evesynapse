@@ -10,7 +10,7 @@ package app
 import (
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"time"
 
 	"evesynapse/internal/app/module"
@@ -101,13 +101,13 @@ func (app *Application) buildTrainingWithin(ctx context.Context, bundles []*char
 			pending = append(pending, ev)
 		}
 	}
-	sort.SliceStable(pending, func(i, j int) bool { return pending[i].finish.Before(pending[j].finish) })
+	slices.SortStableFunc(pending, func(a, b trainingEvent) int { return a.finish.Compare(b.finish) })
 	w.IdleCount = len(w.Idle)
 	if len(pending) > trainingHorizonCap {
 		pending = pending[:trainingHorizonCap]
 	}
 	w.Events = pending
-	sort.Strings(w.Idle)
+	slices.Sort(w.Idle)
 	if len(w.Idle) > idleNamesCap {
 		w.IdleMore = len(w.Idle) - idleNamesCap
 		w.Idle = w.Idle[:idleNamesCap]

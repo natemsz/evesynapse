@@ -1,11 +1,11 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -366,7 +366,7 @@ func buildFitBrowse(parsed *parsedSDE) ([]fitBrowseGroup, []fitBrowseType) {
 		var walk func(parent, as int64)
 		walk = func(parent, as int64) {
 			kids := children[parent]
-			sort.Slice(kids, func(i, j int) bool { return mg[kids[i]].name < mg[kids[j]].name })
+			slices.SortFunc(kids, func(a, b int64) int { return cmp.Compare(mg[a].name, mg[b].name) })
 			for _, id := range kids {
 				fc := map[string]int{}
 				for _, f := range fitBrowseFamilies {

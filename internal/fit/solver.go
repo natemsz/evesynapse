@@ -2,6 +2,7 @@ package fit
 
 import (
 	"maps"
+	"slices"
 	"sort"
 )
 
@@ -110,7 +111,7 @@ func SolveImplants(compute func(implants []int64) *Result, base []int64, baseSlo
 	for s := range bySlot {
 		slots = append(slots, s)
 	}
-	sort.Ints(slots)
+	slices.Sort(slots)
 
 	trials := 0
 	var best []ResourceImplant

@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -578,7 +579,7 @@ func buildRollAttrMeta(attrID int64, a *rollAttrAccum, names map[int64]string) *
 			}
 		}
 	}
-	sort.Ints(markPcts)
+	slices.Sort(markPcts)
 	var marks []rollMetaMark
 	for _, pct := range markPcts {
 		marks = append(marks, *markMap[pct])
@@ -776,8 +777,8 @@ func (app *mod) summarizeRollCatalogVariants(ctx context.Context, family, size, 
 						MetaLevel: sm.metaLevel,
 					})
 				}
-				sort.Strings(list)
-				sort.Slice(metaList, func(i, j int) bool { return metaList[i].Name < metaList[j].Name })
+				slices.Sort(list)
+				slices.SortFunc(metaList, func(a, b rollModuleMeta) int { return cmp.Compare(a.Name, b.Name) })
 				sum.familyModules[fam][sz] = list
 				sum.familyModuleMeta[fam][sz] = metaList
 			}
@@ -872,11 +873,8 @@ func (app *mod) loadRollAttrsByFamily(ctx context.Context) map[string][]int64 {
 		for id, w := range wMap {
 			list = append(list, attrWeight{id: id, weight: w})
 		}
-		sort.Slice(list, func(i, j int) bool {
-			if list[i].weight != list[j].weight {
-				return list[i].weight > list[j].weight
-			}
-			return list[i].id < list[j].id
+		slices.SortFunc(list, func(a, b attrWeight) int {
+			return cmp.Or(cmp.Compare(b.weight, a.weight), cmp.Compare(a.id, b.id))
 		})
 		ids := make([]int64, len(list))
 		for i, aw := range list {
@@ -924,7 +922,7 @@ func (s *rollCatalogSummary) applyMetaFilters(out *abyssalRollControls, family, 
 	for ml := range mlPresent {
 		out.MetaLevels = append(out.MetaLevels, ml)
 	}
-	sort.Ints(out.MetaLevels)
+	slices.Sort(out.MetaLevels)
 	if metaGroup != "" || metaLevel >= 0 {
 		if len(matchedSrcIDs) == 0 {
 			out.FilterSourceTypeIDs = []int64{-1}
@@ -933,7 +931,7 @@ func (s *rollCatalogSummary) applyMetaFilters(out *abyssalRollControls, family, 
 			out.FilterSourceTypeIDs = matchedSrcIDs
 		}
 	}
-	sort.Strings(matchedNames)
+	slices.Sort(matchedNames)
 	out.SourceMods = matchedNames
 }
 
@@ -1062,7 +1060,7 @@ func (app *mod) buildAbyssalRollControls(ctx context.Context, rawFamily, size, r
 			for _, list := range sum.familyModules[family] {
 				allMods = append(allMods, list...)
 			}
-			sort.Strings(allMods)
+			slices.Sort(allMods)
 			out.SourceMods = allMods
 		}
 	}

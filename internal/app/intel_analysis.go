@@ -24,7 +24,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -1065,7 +1065,7 @@ func (app *Application) backfillStoredRosters(ctx context.Context, now time.Time
 		}
 		if !offered {
 			a.Flags = append(a.Flags, rosterOfferedFlag)
-			sort.Strings(a.Flags)
+			slices.Sort(a.Flags)
 		}
 		raw, _ := json.Marshal(a)
 		if err := app.queries.SetIntelReportAnalysis(ctx, db.SetIntelReportAnalysisParams{ID: r.ID, Kind: a.Kind, Analysis: string(raw), AnalysisPending: false}); err != nil {

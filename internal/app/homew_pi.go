@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"time"
 
 	"evesynapse/internal/esi"
@@ -299,6 +299,6 @@ func piExpiryRows(ctx context.Context, app *Application, bundles []*charSnaps, n
 			}
 		}
 	}
-	sort.SliceStable(rows, func(i, j int) bool { return rows[i].at.Before(rows[j].at) })
+	slices.SortStableFunc(rows, func(a, b piExpiryLine) int { return a.at.Compare(b.at) })
 	return rows
 }

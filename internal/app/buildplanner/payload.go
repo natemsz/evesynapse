@@ -5,12 +5,13 @@ package buildplanner
 // may display. plan.js only words and draws them.
 
 import (
+	"cmp"
 	"context"
 	"html/template"
 	"maps"
 	"math"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -391,7 +392,7 @@ func planFinishPreset(r *planRollup, root *buildplan.Node, prices map[int64]floa
 		}
 		t.Shopping = append(t.Shopping, *line)
 	}
-	sort.Slice(t.Shopping, func(i, j int) bool { return t.Shopping[i].Name < t.Shopping[j].Name })
+	slices.SortFunc(t.Shopping, func(a, b planShopLine) int { return cmp.Compare(a.Name, b.Name) })
 	t.Complete = t.Unpriced == 0
 	t.Landed = t.Materials + t.Fees
 	if t.Complete && t.FeesKnown && root.PriceKnown {

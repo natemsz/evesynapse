@@ -18,9 +18,10 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"maps"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -201,6 +202,19 @@ func pulseNameUnknown(name string) bool {
 	return name == "" || strings.HasPrefix(name, "Character #")
 }
 
+// recordPulseGone stores that a member or a structure of the corporation
+// is no longer there, and forgets it.
+func (app *Application) recordPulseGone(ctx context.Context, corpID int64, event, seen, key, name string, now time.Time) bool {
+	if err := app.queries.InsertPulseEvent(ctx, db.InsertPulseEventParams{CorpID: corpID, Kind: event, Key: key, Name: name, At: now}); err != nil {
+		logging.Errorf("pulse: record %s for corp %d: %v", event, corpID, err)
+		return false
+	}
+	if err := app.queries.DeletePulseSeen(ctx, db.DeletePulseSeenParams{CorpID: corpID, Kind: seen, Key: key}); err != nil {
+		logging.Errorf("pulse: drop %s for corp %d: %v", seen, corpID, err)
+	}
+	return true
+}
+
 // diffPulseMembers records member departures: seen IDs missing
 // from the current member list. Current IDs (re)enter the seen
 // set under their name. A member list is IDs only, so names
@@ -227,18 +241,7 @@ func (app *Application) diffPulseMembers(ctx context.Context, ref pulseCorpRef, 
 	}
 	recorded := 0
 	for _, s := range seen {
-		if !current[s.Key] {
-			if err := app.queries.InsertPulseEvent(ctx, db.InsertPulseEventParams{
-				CorpID: ref.CorpID, Kind: pulseMemberLeft, Key: s.Key, Name: s.Name, At: now,
-			}); err != nil {
-				logging.Errorf("pulse: record departure for corp %d: %v", ref.CorpID, err)
-				continue
-			}
-			if err := app.queries.DeletePulseSeen(ctx, db.DeletePulseSeenParams{
-				CorpID: ref.CorpID, Kind: pulseSeenMember, Key: s.Key,
-			}); err != nil {
-				logging.Errorf("pulse: drop seen member for corp %d: %v", ref.CorpID, err)
-			}
+		if !current[s.Key] && app.recordPulseGone(ctx, ref.CorpID, pulseMemberLeft, pulseSeenMember, s.Key, s.Name, now) {
 			recorded++
 		}
 	}
@@ -310,18 +313,7 @@ func (app *Application) diffPulseStructures(ctx context.Context, ref pulseCorpRe
 	adopting := len(seen) == 0
 	recorded := 0
 	for _, s := range seen {
-		if _, ok := current[s.Key]; !ok {
-			if err := app.queries.InsertPulseEvent(ctx, db.InsertPulseEventParams{
-				CorpID: ref.CorpID, Kind: pulseStructureGone, Key: s.Key, Name: s.Name, At: now,
-			}); err != nil {
-				logging.Errorf("pulse: record structure removal for corp %d: %v", ref.CorpID, err)
-				continue
-			}
-			if err := app.queries.DeletePulseSeen(ctx, db.DeletePulseSeenParams{
-				CorpID: ref.CorpID, Kind: pulseSeenStructure, Key: s.Key,
-			}); err != nil {
-				logging.Errorf("pulse: drop seen structure for corp %d: %v", ref.CorpID, err)
-			}
+		if _, ok := current[s.Key]; !ok && app.recordPulseGone(ctx, ref.CorpID, pulseStructureGone, pulseSeenStructure, s.Key, s.Name, now) {
 			recorded++
 		}
 	}
@@ -476,7 +468,7 @@ func (app *Application) pulseJoined(ctx context.Context, ref pulseCorpRef, now t
 		}
 		out = append(out, pulseJoin{Name: name, Joined: humanize.Finish(t.StartDate), At: start})
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	slices.SortStableFunc(out, func(a, b pulseJoin) int { return cmp.Compare(a.Name, b.Name) })
 	if len(out) > 5 {
 		out = out[:5]
 	}
@@ -563,7 +555,7 @@ func (app *Application) pulseMoves(ctx context.Context, ref pulseCorpRef, now ti
 			})
 		}
 	}
-	sort.SliceStable(all, func(i, j int) bool { return all[i].abs > all[j].abs })
+	slices.SortStableFunc(all, func(a, b candidate) int { return cmp.Compare(b.abs, a.abs) })
 	var out []pulseMove
 	for i, c := range all {
 		if i >= pulseMovesCap {

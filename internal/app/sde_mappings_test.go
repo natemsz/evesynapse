@@ -9,8 +9,9 @@ package app
 // wiping them.
 
 import (
+	"cmp"
 	"context"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -43,7 +44,7 @@ func TestParseSDEDynMappings(t *testing.T) {
 			got = append(got, r)
 		}
 	}
-	sort.Slice(got, func(i, j int) bool { return got[i].applicableTypeID < got[j].applicableTypeID })
+	slices.SortFunc(got, func(a, b sdeDynMappingRow) int { return cmp.Compare(a.applicableTypeID, b.applicableTypeID) })
 	want := []sdeDynMappingRow{
 		{mutatorTypeID: 47733, applicableTypeID: 3242, resultingTypeID: 47736},
 		{mutatorTypeID: 47733, applicableTypeID: 3244, resultingTypeID: 47736},

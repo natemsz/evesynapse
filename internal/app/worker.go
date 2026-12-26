@@ -1508,9 +1508,7 @@ func (app *Application) orderByDueTimed(ctx context.Context, characters []db.Cha
 	for _, ch := range out {
 		due[ch.CharacterID] = dueKeyFromMeta(byChar[ch.CharacterID], scopeSet(ch.Scopes))
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		return due[out[i].CharacterID].Before(due[out[j].CharacterID])
-	})
+	slices.SortStableFunc(out, func(a, b db.Character) int { return due[a.CharacterID].Compare(due[b.CharacterID]) })
 	return out, due
 }
 

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/url"
@@ -164,7 +165,7 @@ func (app *Application) corporationBoard(ctx context.Context, userID int64, ref 
 	b.claims()
 	b.fleets()
 	b.doctrines()
-	sort.SliceStable(b.board.Todo, func(i, j int) bool { return b.board.Todo[i].rank() < b.board.Todo[j].rank() })
+	slices.SortStableFunc(b.board.Todo, func(a, b corpTodo) int { return cmp.Compare(a.rank(), b.rank()) })
 	return b.board
 }
 
@@ -395,7 +396,7 @@ func (b *corpBoardBuild) members() {
 	if !ok {
 		return
 	}
-	sort.SliceStable(tracking, func(i, j int) bool { return tracking[i].LogonDate > tracking[j].LogonDate })
+	slices.SortStableFunc(tracking, func(a, b esi.CorpMemberTracking) int { return cmp.Compare(b.LogonDate, a.LogonDate) })
 	active := 0
 	for i, t := range tracking {
 		seen, known := module.ParseRFC3339(t.LogonDate)

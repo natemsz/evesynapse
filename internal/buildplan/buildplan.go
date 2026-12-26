@@ -7,9 +7,10 @@
 package buildplan
 
 import (
+	"cmp"
 	"errors"
 	"math"
-	"sort"
+	"slices"
 	"strconv"
 
 	"evesynapse/internal/pricing"
@@ -614,7 +615,7 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 
 	mark := len(b.undo)
 	mats := append([]Material(nil), bp.Materials...)
-	sort.Slice(mats, func(i, j int) bool { return mats[i].TypeID < mats[j].TypeID })
+	slices.SortFunc(mats, func(a, b Material) int { return cmp.Compare(a.TypeID, b.TypeID) })
 	for i, m := range mats {
 		child := b.expand(m.TypeID, nil, depth+1, m.Quantity, need(m.Quantity, node.ME), place+"."+strconv.Itoa(i), path)
 		node.Children = append(node.Children, child)

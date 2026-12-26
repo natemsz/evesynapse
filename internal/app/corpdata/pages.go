@@ -1,10 +1,12 @@
 package corpdata
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -128,7 +130,7 @@ func (app *mod) handleCorpMembers(w http.ResponseWriter, r *http.Request) {
 		}
 		view.Rows = append(view.Rows, row)
 	}
-	sort.Slice(view.Rows, func(i, j int) bool { return view.Rows[i].Name < view.Rows[j].Name })
+	slices.SortFunc(view.Rows, func(a, b corpMemberRow) int { return cmp.Compare(a.Name, b.Name) })
 	app.memberGroups(ctx, app.deps.UserID(ctx), view)
 	for _, row := range view.Rows {
 		if row.Linked {
@@ -819,7 +821,7 @@ func (app *mod) handleCorpStructures(w http.ResponseWriter, r *http.Request) {
 		}
 		rows = append(rows, row)
 	}
-	sort.Slice(rows, func(i, j int) bool { return rows[i].Name < rows[j].Name })
+	slices.SortFunc(rows, func(a, b corpStructureRow) int { return cmp.Compare(a.Name, b.Name) })
 	view.Rows = rows
 
 	app.deps.Render(ctx, w, http.StatusOK, "corp_structures.html", data)

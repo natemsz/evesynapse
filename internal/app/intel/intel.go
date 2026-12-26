@@ -6,10 +6,12 @@
 package intel
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 
@@ -477,9 +479,7 @@ func handleFW(deps module.Deps) http.HandlerFunc {
 
 		if haveStats {
 			sorted := append(esi.FWStats(nil), stats...)
-			sort.SliceStable(sorted, func(i, j int) bool {
-				return sorted[i].SystemsControlled > sorted[j].SystemsControlled
-			})
+			slices.SortStableFunc(sorted, func(a, b esi.FWStat) int { return cmp.Compare(b.SystemsControlled, a.SystemsControlled) })
 			var held int64
 			for _, s := range sorted {
 				held += int64(s.SystemsControlled)
@@ -520,11 +520,8 @@ func handleFW(deps module.Deps) http.HandlerFunc {
 			}
 			// Highest contested first; the state-only rows (no live
 			// contest) sink to the bottom.
-			sort.SliceStable(rows, func(i, j int) bool {
-				if rows[i].Percent != rows[j].Percent {
-					return rows[i].Percent > rows[j].Percent
-				}
-				return rows[i].System.Name < rows[j].System.Name
+			slices.SortStableFunc(rows, func(a, b fwSystemRow) int {
+				return cmp.Or(cmp.Compare(b.Percent, a.Percent), cmp.Compare(a.System.Name, b.System.Name))
 			})
 			if len(rows) > maxFWSystemsShown {
 				rows = rows[:maxFWSystemsShown]

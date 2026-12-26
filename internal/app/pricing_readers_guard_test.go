@@ -4,7 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -151,7 +151,7 @@ func TestPriceReadersUseTheirFigure(t *testing.T) {
 			problems = append(problems, "blendedRefQueries lists "+k+" ("+why+") but it no longer reads the blended columns: delete the entry")
 		}
 	}
-	sort.Strings(problems)
+	slices.Sort(problems)
 	for _, p := range problems {
 		t.Error(p)
 	}

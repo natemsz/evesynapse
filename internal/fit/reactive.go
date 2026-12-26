@@ -1,8 +1,9 @@
 package fit
 
 import (
+	"cmp"
 	"math"
-	"sort"
+	"slices"
 )
 
 // reactiveCycles bounds the adaptation run; the split repeats well
@@ -94,7 +95,7 @@ func adaptReactiveSplit(ship, rah [4]float64, shift float64) [4]float64 {
 			taken[i] = ship[i] * cur[i]
 		}
 		order := []int{0, 1, 2, 3}
-		sort.SliceStable(order, func(a, b int) bool { return taken[order[a]] < taken[order[b]] })
+		slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(taken[a], taken[b]) })
 		donors := 2
 		if taken[order[2]] == 0 {
 			donors = 3

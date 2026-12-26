@@ -1,10 +1,11 @@
 package fitting
 
 import (
+	"cmp"
 	"fmt"
 	"html/template"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
@@ -143,9 +144,7 @@ func (app *tool) handleFitShopping(w http.ResponseWriter, r *http.Request) {
 			view.Unpriced++
 		}
 	}
-	sort.Slice(view.Lines, func(i, j int) bool {
-		return view.Lines[i].Name < view.Lines[j].Name
-	})
+	slices.SortFunc(view.Lines, func(a, b shoppingLine) int { return cmp.Compare(a.Name, b.Name) })
 	view.TotalCost = module.ISK(total)
 	keys := make([]module.SparkKey, len(view.Lines))
 	for i, l := range view.Lines {

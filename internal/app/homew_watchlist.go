@@ -1,9 +1,11 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"html/template"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -103,7 +105,9 @@ func buildWatchlistHome(ctx context.Context, app *Application, in *widgetInput) 
 		v.Rows = append(v.Rows, row)
 	}
 	if in.Opts.Get("order") == "name" {
-		sort.SliceStable(v.Rows, func(i, j int) bool { return strings.ToLower(v.Rows[i].Name) < strings.ToLower(v.Rows[j].Name) })
+		slices.SortStableFunc(v.Rows, func(a, b watchlistHomeRow) int {
+			return cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+		})
 	} else {
 		sort.SliceStable(v.Rows, func(i, j int) bool {
 			if v.Rows[i].Known != v.Rows[j].Known {

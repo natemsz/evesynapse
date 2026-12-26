@@ -1,6 +1,7 @@
 package piplanner
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
@@ -370,7 +371,7 @@ func piOwnedPlanetTypes(ctx context.Context, deps module.Deps, ch db.Character) 
 			out = append(out, t)
 		}
 	}
-	sort.Strings(out)
+	slices.Sort(out)
 	if len(out) == 0 {
 		return nil, "No colonies yet for this character. Plan standalone below."
 	}
@@ -715,7 +716,7 @@ func buildPIGraph(target string, selected []string, prices map[string]float64) (
 		for in := range piplan.InputsOf(name) {
 			ins = append(ins, in)
 		}
-		sort.Strings(ins)
+		slices.Sort(ins)
 		graph[name] = gnode{Name: name, Inputs: ins}
 	}
 	blob, _ := json.Marshal(graph)
@@ -736,7 +737,7 @@ func piProfitableChains(prices map[string]float64, s piplan.Settings, target str
 			})
 		}
 	}
-	sort.Slice(rows, func(i, j int) bool { return rows[i].MarginVal > rows[j].MarginVal })
+	slices.SortFunc(rows, func(a, b piProfitRow) int { return cmp.Compare(b.MarginVal, a.MarginVal) })
 	if len(rows) > 8 {
 		rows = rows[:8]
 	}

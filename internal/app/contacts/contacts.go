@@ -1,10 +1,11 @@
 package contacts
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 
 	"evesynapse/internal/app/module"
@@ -135,11 +136,8 @@ func (app *mod) handleContacts(w http.ResponseWriter, r *http.Request) {
 		}
 		// Standing first (excellent → terrible), then name:
 		// the order a pilot triages a contact list in.
-		sort.SliceStable(pending, func(i, j int) bool {
-			if pending[i].standing != pending[j].standing {
-				return pending[i].standing > pending[j].standing
-			}
-			return pending[i].row.Name < pending[j].row.Name
+		slices.SortStableFunc(pending, func(a, b pendingRow) int {
+			return cmp.Or(cmp.Compare(b.standing, a.standing), cmp.Compare(a.row.Name, b.row.Name))
 		})
 		// Tiers, kinds and the standings bar, counted over every
 		// contact; then the filters in force narrow the list.

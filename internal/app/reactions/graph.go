@@ -1,11 +1,11 @@
 package reactions
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -146,8 +146,8 @@ func readGraph(ctx context.Context, deps module.Deps) (*graph, error) {
 			}
 		}
 	}
-	sort.SliceStable(g.formulas, func(i, j int) bool {
-		return g.names[g.formulas[i].ProductTypeID] < g.names[g.formulas[j].ProductTypeID]
+	slices.SortStableFunc(g.formulas, func(a, b *reactionplan.Formula) int {
+		return cmp.Compare(g.names[a.ProductTypeID], g.names[b.ProductTypeID])
 	})
 	return g, nil
 }

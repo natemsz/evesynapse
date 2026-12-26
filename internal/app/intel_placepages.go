@@ -1,11 +1,12 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -630,11 +631,8 @@ func mergeSystemKills(limit int, sources ...[]systemKill) []db.Kill {
 	for _, k := range byID {
 		out = append(out, k)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if !out[i].KillmailTime.Equal(out[j].KillmailTime) {
-			return out[i].KillmailTime.After(out[j].KillmailTime)
-		}
-		return out[i].KillmailID > out[j].KillmailID
+	slices.SortFunc(out, func(a, b db.Kill) int {
+		return cmp.Or(b.KillmailTime.Compare(a.KillmailTime), cmp.Compare(b.KillmailID, a.KillmailID))
 	})
 	if len(out) > limit {
 		out = out[:limit]
@@ -728,11 +726,8 @@ func (app *Application) systemIntelReports(ctx context.Context, names *killNames
 	for _, r := range gateRows {
 		all = append(all, sysReport{row: db.ListIntelReportsBySystemRow(r), far: true})
 	}
-	sort.SliceStable(all, func(i, j int) bool {
-		if !all[i].row.SeenAt.Equal(all[j].row.SeenAt) {
-			return all[i].row.SeenAt.After(all[j].row.SeenAt)
-		}
-		return all[i].row.ID > all[j].row.ID
+	slices.SortStableFunc(all, func(a, b sysReport) int {
+		return cmp.Or(b.row.SeenAt.Compare(a.row.SeenAt), cmp.Compare(b.row.ID, a.row.ID))
 	})
 	if len(all) > systemReportsMax {
 		all = all[:systemReportsMax]

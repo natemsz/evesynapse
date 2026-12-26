@@ -27,7 +27,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -447,7 +447,7 @@ func (app *Application) attachLP(ctx context.Context, view *profitView, poolKind
 	}
 	median := 0.0
 	if len(rates) > 0 {
-		sort.Float64s(rates)
+		slices.Sort(rates)
 		median = rates[len(rates)/2]
 		view.LPMedian = esi.FormatISK(median)
 	}

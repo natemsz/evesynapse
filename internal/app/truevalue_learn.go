@@ -54,7 +54,7 @@ package app
 
 import (
 	"math"
-	"sort"
+	"slices"
 	"time"
 
 	"github.com/natemsz/xgoboost"
@@ -213,7 +213,7 @@ func tvLearnFamily(in []tvLearnRow) *tvShipFamilyFit {
 	}
 
 	sorted := append([]tvLearnRow(nil), rows...)
-	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Seen.Before(sorted[j].Seen) })
+	slices.SortStableFunc(sorted, func(a, b tvLearnRow) int { return a.Seen.Compare(b.Seen) })
 	hold := max(int(math.Ceil(float64(len(sorted))*tvLearnHoldout)), tvLearnMinHoldout)
 	if len(sorted)-hold < 2 {
 		return f

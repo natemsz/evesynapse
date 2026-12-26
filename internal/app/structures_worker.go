@@ -6,9 +6,10 @@ package app
 // came from, and keeps the facts corporation structure lists carry.
 
 import (
+	"cmp"
 	"context"
 	"errors"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
@@ -133,12 +134,8 @@ func (app *Application) structureResolvers(ctx context.Context, characters []db.
 			pool.corpOf[r.CharacterID] = r.CorporationID
 		}
 	}
-	sort.SliceStable(pool.characters, func(i, j int) bool {
-		a, b := pool.characters[i], pool.characters[j]
-		if !a.UpdatedAt.Equal(b.UpdatedAt) {
-			return a.UpdatedAt.After(b.UpdatedAt)
-		}
-		return a.CharacterID < b.CharacterID
+	slices.SortStableFunc(pool.characters, func(a, b db.Character) int {
+		return cmp.Or(b.UpdatedAt.Compare(a.UpdatedAt), cmp.Compare(a.CharacterID, b.CharacterID))
 	})
 	return pool
 }

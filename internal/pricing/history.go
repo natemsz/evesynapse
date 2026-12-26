@@ -1,8 +1,9 @@
 package pricing
 
 import (
+	"cmp"
 	"math"
-	"sort"
+	"slices"
 	"time"
 )
 
@@ -128,7 +129,7 @@ func filterAndSortActiveBars(bars []HistoryBar) []HistoryBar {
 		active = append(active, b)
 	}
 	if !sorted {
-		sort.Slice(active, func(i, j int) bool { return active[i].Date.Before(active[j].Date) })
+		slices.SortFunc(active, func(a, b HistoryBar) int { return a.Date.Compare(b.Date) })
 	}
 	return active
 }
@@ -476,7 +477,7 @@ func sliceMedian(vals []float64) float64 {
 	}
 	cp := make([]float64, n)
 	copy(cp, vals)
-	sort.Float64s(cp)
+	slices.Sort(cp)
 	mid := n / 2
 	if n%2 == 1 {
 		return cp[mid]
@@ -492,7 +493,7 @@ func weightedMedian(items []weightedVal) float64 {
 	if n == 1 {
 		return items[0].v
 	}
-	sort.Slice(items, func(i, j int) bool { return items[i].v < items[j].v })
+	slices.SortFunc(items, func(a, b weightedVal) int { return cmp.Compare(a.v, b.v) })
 	var total float64
 	for _, it := range items {
 		if it.w > 0 {

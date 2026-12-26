@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -1107,7 +1108,7 @@ func medianSamplePrice(samples []tvContractSample) float64 {
 	for _, s := range samples {
 		prices = append(prices, s.price)
 	}
-	sort.Float64s(prices)
+	slices.Sort(prices)
 	mid := len(prices) / 2
 	if len(prices)%2 == 1 {
 		return prices[mid]
@@ -1128,7 +1129,7 @@ func weightedMedianSamplePrice(samples []tvContractSample, now time.Time) float6
 		in = append(in, pw{s.price, w})
 		total += w
 	}
-	sort.Slice(in, func(i, j int) bool { return in[i].price < in[j].price })
+	slices.SortFunc(in, func(a, b pw) int { return cmp.Compare(a.price, b.price) })
 	half, eps := total/2, 1e-6*total
 	cum := 0.0
 	for i, x := range in {

@@ -1,6 +1,7 @@
 package piplan
 
 import (
+	"cmp"
 	"maps"
 	"math"
 	"slices"
@@ -268,8 +269,8 @@ func linkAndRoute(c *Colony) {
 	// grid) always settle the same way and a layout always links alike.
 	joined := []int{hub}
 	order := append([]int(nil), live...)
-	sort.SliceStable(order, func(a, b int) bool {
-		return Angle(c.Pins[order[a]].pos(), c.Pins[hub].pos()) < Angle(c.Pins[order[b]].pos(), c.Pins[hub].pos())
+	slices.SortStableFunc(order, func(a, b int) int {
+		return cmp.Compare(Angle(c.Pins[a].pos(), c.Pins[hub].pos()), Angle(c.Pins[b].pos(), c.Pins[hub].pos()))
 	})
 	for _, i := range order {
 		if i == hub {

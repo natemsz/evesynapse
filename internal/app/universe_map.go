@@ -29,6 +29,7 @@ package app
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -37,7 +38,7 @@ import (
 	"io"
 	"math"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -511,7 +512,7 @@ func (app *Application) loadMapPageView(ctx context.Context) *mapPageView {
 		for _, r := range rows {
 			v.Regions = append(v.Regions, mapRegionLink{ID: r.RegionID, Name: r.Name})
 		}
-		sort.Slice(v.Regions, func(i, j int) bool { return v.Regions[i].Name < v.Regions[j].Name })
+		slices.SortFunc(v.Regions, func(a, b mapRegionLink) int { return cmp.Compare(a.Name, b.Name) })
 	}
 	v.Route = app.loadMapRouteView(ctx)
 	return v

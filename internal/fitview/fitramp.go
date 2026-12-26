@@ -3,7 +3,7 @@ package fitview
 import (
 	"encoding/json"
 	"math"
-	"sort"
+	"slices"
 
 	"evesynapse/internal/fit"
 )
@@ -131,7 +131,7 @@ func FitRamp(res *fit.Result) (data *FitRampData, js, spark string) {
 			}
 		}
 	}
-	sort.Float64s(ts)
+	slices.Sort(ts)
 	ts = dedupeKm(ts)
 
 	data = &FitRampData{End: end, T: ts}

@@ -21,8 +21,9 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -324,7 +325,7 @@ func fleetMailHands(m *fleetMail) []fleetMailHandRow {
 	for _, a := range m.Attackers {
 		out = append(out, fleetMailHandRow{Character: a.Character, Ship: a.Ship, Damage: a.Damage})
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Damage > out[j].Damage })
+	slices.SortStableFunc(out, func(a, b fleetMailHandRow) int { return cmp.Compare(b.Damage, a.Damage) })
 	return out
 }
 
@@ -667,12 +668,8 @@ func buildFleetDetail(x fleetDetailInput) fleetDetail {
 		dp := p.fleetDetailPilot
 		d.Pilots = append(d.Pilots, dp)
 	}
-	sort.Slice(d.Pilots, func(i, j int) bool {
-		a, b := d.Pilots[i], d.Pilots[j]
-		if a.Out+a.Reps != b.Out+b.Reps {
-			return a.Out+a.Reps > b.Out+b.Reps
-		}
-		return a.ID < b.ID
+	slices.SortFunc(d.Pilots, func(a, b fleetDetailPilot) int {
+		return cmp.Or(cmp.Compare(b.Out+b.Reps, a.Out+a.Reps), cmp.Compare(a.ID, b.ID))
 	})
 	laned := 0
 	for i := range d.Pilots {
@@ -700,12 +697,8 @@ func buildFleetDetail(x fleetDetailInput) fleetDetail {
 		}
 		hostile = append(hostile, e.fleetDetailParty)
 	}
-	sort.Slice(hostile, func(i, j int) bool {
-		a, b := hostile[i], hostile[j]
-		if a.ToUs+a.FromUs != b.ToUs+b.FromUs {
-			return a.ToUs+a.FromUs > b.ToUs+b.FromUs
-		}
-		return a.Key < b.Key
+	slices.SortFunc(hostile, func(a, b fleetDetailParty) int {
+		return cmp.Or(cmp.Compare(b.ToUs+b.FromUs, a.ToUs+a.FromUs), cmp.Compare(a.Key, b.Key))
 	})
 	d.EnemyCount = len(hostile)
 	d.Enemies = hostile[:min(len(hostile), fleetDetailEnemies)]
@@ -772,11 +765,8 @@ func fleetMailWeapons(x fleetDetailInput) (out, in []fleetDetailWeapon) {
 			}
 			rows = append(rows, fleetDetailWeapon{Weapon: name, TypeID: id, Users: len(w.users), Damage: w.damage})
 		}
-		sort.Slice(rows, func(i, j int) bool {
-			if rows[i].Damage != rows[j].Damage {
-				return rows[i].Damage > rows[j].Damage
-			}
-			return rows[i].TypeID < rows[j].TypeID
+		slices.SortFunc(rows, func(a, b fleetDetailWeapon) int {
+			return cmp.Or(cmp.Compare(b.Damage, a.Damage), cmp.Compare(a.TypeID, b.TypeID))
 		})
 		return rows[:min(len(rows), fleetDetailWeapons)]
 	}
@@ -886,22 +876,16 @@ func fleetWholeTables(x fleetDetailInput, first int64) (out, in []fleetDetailWea
 			a.Users = len(a.users)
 			list = append(list, a.fleetDetailWeapon)
 		}
-		sort.Slice(list, func(i, j int) bool {
-			if list[i].Damage != list[j].Damage {
-				return list[i].Damage > list[j].Damage
-			}
-			return list[i].Weapon < list[j].Weapon
+		slices.SortFunc(list, func(a, b fleetDetailWeapon) int {
+			return cmp.Or(cmp.Compare(b.Damage, a.Damage), cmp.Compare(a.Weapon, b.Weapon))
 		})
 		return list[:min(len(list), fleetDetailWeapons)]
 	}
 	for _, h := range holds {
 		tackles = append(tackles, *h)
 	}
-	sort.Slice(tackles, func(i, j int) bool {
-		if tackles[i].At != tackles[j].At {
-			return tackles[i].At < tackles[j].At
-		}
-		return tackles[i].From+tackles[i].To < tackles[j].From+tackles[j].To
+	slices.SortFunc(tackles, func(a, b fleetDetailTackle) int {
+		return cmp.Or(cmp.Compare(a.At, b.At), cmp.Compare(a.From+a.To, b.From+b.To))
 	})
 	return collect(outs), collect(ins), tackles[:min(len(tackles), fleetDetailTackles)], logs
 }
@@ -1114,11 +1098,8 @@ func fleetWindow(x fleetDetailInput, d fleetDetail, enemies map[string]*fleetEne
 
 // topMomentParties keeps a window's biggest parties, largest first.
 func topMomentParties(list []momentParty) []momentParty {
-	sort.Slice(list, func(i, j int) bool {
-		if list[i].Amount != list[j].Amount {
-			return list[i].Amount > list[j].Amount
-		}
-		return list[i].Name < list[j].Name
+	slices.SortFunc(list, func(a, b momentParty) int {
+		return cmp.Or(cmp.Compare(b.Amount, a.Amount), cmp.Compare(a.Name, b.Name))
 	})
 	return list[:min(len(list), fleetMomentRows)]
 }
@@ -1140,7 +1121,7 @@ func fleetPeaks(v []int64) []int {
 			all = append(all, pk{i, x})
 		}
 	}
-	sort.SliceStable(all, func(i, j int) bool { return all[i].v > all[j].v })
+	slices.SortStableFunc(all, func(a, b pk) int { return cmp.Compare(b.v, a.v) })
 	var out []int
 	for _, p := range all {
 		if len(out) == fleetPeaksMax || (len(out) > 0 && p.v*100 < all[0].v*momentPeakFloorPct) {
@@ -1286,7 +1267,7 @@ func fleetMoments(x fleetDetailInput, d fleetDetail, enemies map[string]*fleetEn
 		add(momentTackle, t.At, t.At-step, t.At+3*step, fmt.Sprintf("%s held by %s", t.To, t.From))
 		tackled++
 	}
-	sort.SliceStable(ms, func(i, j int) bool { return ms[i].At < ms[j].At })
+	slices.SortStableFunc(ms, func(a, b fleetDetailMoment) int { return cmp.Compare(a.At, b.At) })
 	if len(ms) > fleetDetailMoments {
 		ms = ms[:fleetDetailMoments]
 	}
@@ -1409,11 +1390,8 @@ func fleetCardWeapons(x fleetDetailInput, enemies map[string]*fleetEnemyAcc, d *
 			}
 			list = append(list, fleetCardWeapon{Name: name, TypeID: k.id, Damage: v})
 		}
-		sort.Slice(list, func(i, j int) bool {
-			if list[i].Damage != list[j].Damage {
-				return list[i].Damage > list[j].Damage
-			}
-			return list[i].Name < list[j].Name
+		slices.SortFunc(list, func(a, b fleetCardWeapon) int {
+			return cmp.Or(cmp.Compare(b.Damage, a.Damage), cmp.Compare(a.Name, b.Name))
 		})
 		return list[:min(len(list), fleetCardWeaponsShown)]
 	}

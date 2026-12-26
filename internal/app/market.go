@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,7 +9,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -1420,8 +1421,8 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 	}
 	item.Truncated = truncated
 	if !presorted {
-		sort.Slice(sells, func(i, j int) bool { return sells[i].Price < sells[j].Price })
-		sort.Slice(buys, func(i, j int) bool { return buys[i].Price > buys[j].Price })
+		slices.SortFunc(sells, func(a, b esi.MarketOrder) int { return cmp.Compare(a.Price, b.Price) })
+		slices.SortFunc(buys, func(a, b esi.MarketOrder) int { return cmp.Compare(b.Price, a.Price) })
 	}
 	if !heldView {
 		// The stored rows' typicals come from their stats row: no
@@ -2009,11 +2010,8 @@ func (app *Application) buildYourOrders(ctx context.Context, userID int64, types
 		if !ok {
 			continue
 		}
-		sort.SliceStable(orders, func(i, j int) bool {
-			if orders[i].TypeID != orders[j].TypeID {
-				return orders[i].TypeID < orders[j].TypeID
-			}
-			return orders[i].OrderID < orders[j].OrderID
+		slices.SortStableFunc(orders, func(a, b esi.CharOrder) int {
+			return cmp.Or(cmp.Compare(a.TypeID, b.TypeID), cmp.Compare(a.OrderID, b.OrderID))
 		})
 		for _, o := range orders {
 			if o.VolumeRemain <= 0 || !types[o.TypeID] {

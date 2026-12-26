@@ -7,10 +7,10 @@ package app
 // sweeps on its own rhythm whatever the outer reader is doing.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
-	"sort"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -354,7 +354,7 @@ func (app *Application) RegionPicks(ctx context.Context, ids []int64, current in
 		}
 		others = append(others, p)
 	}
-	sort.SliceStable(others, func(i, j int) bool { return others[i].Name < others[j].Name })
+	slices.SortStableFunc(others, func(a, b module.RegionPick) int { return cmp.Compare(a.Name, b.Name) })
 	return append(append(combined, hubs...), others...)
 }
 
@@ -382,9 +382,9 @@ func (app *Application) regionTypeCount(regionID int64) (n int, known bool) {
 // namedRegionPicker is a field-mode region picker over a page's own
 // region list, ids with their names in the page's order, for a filter
 // form outside the market: anywhere (the page's "no region" wording)
-// comes first, and a pick submits the form under field.
-func namedRegionPicker(field, anywhere string, current int64, ids []int64, names []string) module.RegionPicker {
-	p := module.RegionPicker{Field: field, Value: current, Label: "Region", Submit: true}
+// comes first, and a pick submits the form.
+func namedRegionPicker(anywhere string, current int64, ids []int64, names []string) module.RegionPicker {
+	p := module.RegionPicker{Field: "region", Value: current, Label: "Region", Submit: true}
 	p.Picks = append(p.Picks, module.RegionPick{Name: anywhere, Tags: "any all anywhere", Active: current == 0})
 	for i, id := range ids {
 		p.Picks = append(p.Picks, module.RegionPick{ID: id, Name: names[i], Active: id == current})
@@ -408,5 +408,5 @@ func killOptRegionPicker(opts module.Options, anywhere string) module.RegionPick
 			current = id
 		}
 	}
-	return namedRegionPicker("region", anywhere, current, ids, names)
+	return namedRegionPicker(anywhere, current, ids, names)
 }

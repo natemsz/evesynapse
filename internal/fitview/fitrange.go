@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"sort"
 	"strings"
 
 	"evesynapse/internal/fit"
@@ -225,7 +224,7 @@ func fitRangeBase(res *fit.Result, nameOf func(int64) string, atKm float64) (*Fi
 	if atKm > 0 && atKm <= endKm {
 		xs = append(xs, atKm)
 	}
-	sort.Float64s(xs)
+	slices.Sort(xs)
 	xs = dedupeKm(xs)
 
 	data := &FitRangeData{EndKm: endKm, Km: xs, Curves: map[string][][]float64{}, Speed: math.Round(res.Velocity), Breacher: breacher}

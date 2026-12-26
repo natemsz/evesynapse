@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"math"
@@ -346,7 +347,7 @@ func (r *abyssalBatchRefs) typeRefFor(typeID int64, family string) *abyssalTypeR
 		}
 	}
 	for attr, vs := range valsByAttr {
-		sort.Float64s(vs)
+		slices.Sort(vs)
 		ref.canonBase[attr] = vs[len(vs)/2]
 	}
 
@@ -381,11 +382,8 @@ func (r *abyssalBatchRefs) typeRefFor(typeID int64, family string) *abyssalTypeR
 	for pk := range pathSet {
 		pairs = append(pairs, pk)
 	}
-	sort.Slice(pairs, func(i, j int) bool {
-		if pairs[i].mut != pairs[j].mut {
-			return pairs[i].mut < pairs[j].mut
-		}
-		return pairs[i].src < pairs[j].src
+	slices.SortFunc(pairs, func(a, b pairKey) int {
+		return cmp.Or(cmp.Compare(a.mut, b.mut), cmp.Compare(a.src, b.src))
 	})
 	for _, pk := range pairs {
 		ref.paths = append(ref.paths, abyssalRecreationPath{

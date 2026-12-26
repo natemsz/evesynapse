@@ -25,12 +25,12 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -541,15 +541,12 @@ func (app *Application) buildGroupComposite(ctx context.Context, members []db.In
 			comp.Pilots = append(comp.Pilots, p)
 		}
 	}
-	sort.Slice(comp.Pilots, func(a, b int) bool { return comp.Pilots[a].Name < comp.Pilots[b].Name })
+	slices.SortFunc(comp.Pilots, func(a, b intelanalyze.Pilot) int { return cmp.Compare(a.Name, b.Name) })
 	for _, s := range shipByName {
 		comp.Ships = append(comp.Ships, s)
 	}
-	sort.Slice(comp.Ships, func(a, b int) bool {
-		if comp.Ships[a].N != comp.Ships[b].N {
-			return comp.Ships[a].N > comp.Ships[b].N
-		}
-		return comp.Ships[a].Name < comp.Ships[b].Name
+	slices.SortFunc(comp.Ships, func(a, b intelanalyze.Ship) int {
+		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 	})
 
 	// Counts: the local union's own split when the composite
@@ -654,7 +651,7 @@ func mergeGroupLocals(reads []memberReading) *localReading {
 	for _, lp := range byID {
 		out.Pilots = append(out.Pilots, lp)
 	}
-	sort.Slice(out.Pilots, func(a, b int) bool { return out.Pilots[a].Name < out.Pilots[b].Name })
+	slices.SortFunc(out.Pilots, func(a, b localPilot) int { return cmp.Compare(a.Name, b.Name) })
 	out.Unknown = unknownOrder
 	// Sections: alliances by their pilots, then corporations
 	// standing outside any alliance.
@@ -686,17 +683,14 @@ func mergeGroupLocals(reads []memberReading) *localReading {
 		for cid, n := range byCorp {
 			g.Corps = append(g.Corps, localGroup{ID: cid, Name: corpName[cid], N: n, Corp: true})
 		}
-		sort.Slice(g.Corps, func(a, b int) bool { return g.Corps[a].Name < g.Corps[b].Name })
+		slices.SortFunc(g.Corps, func(a, b localGroup) int { return cmp.Compare(a.Name, b.Name) })
 		out.Alliances = append(out.Alliances, g)
 	}
 	for cid, members := range corpMembers {
 		out.Alliances = append(out.Alliances, localGroup{ID: cid, Name: corpName[cid], N: len(members), Kills: killsOf(members), Corp: true})
 	}
-	sort.Slice(out.Alliances, func(a, b int) bool {
-		if out.Alliances[a].N != out.Alliances[b].N {
-			return out.Alliances[a].N > out.Alliances[b].N
-		}
-		return out.Alliances[a].Name < out.Alliances[b].Name
+	slices.SortFunc(out.Alliances, func(a, b localGroup) int {
+		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 	})
 	return out
 }
@@ -766,7 +760,7 @@ func (app *Application) groupFactLinks(ctx context.Context, reads []memberReadin
 	for _, l := range byPilot {
 		out = append(out, *l)
 	}
-	sort.Slice(out, func(a, b int) bool { return out[a].PilotName < out[b].PilotName })
+	slices.SortFunc(out, func(a, b compLink) int { return cmp.Compare(a.PilotName, b.PilotName) })
 	return out
 }
 

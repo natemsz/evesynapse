@@ -20,12 +20,14 @@ package tradeideas
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/csv"
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"sync/atomic"
 	"time"
@@ -534,14 +536,12 @@ func BuildCSVRows(ctx context.Context, deps module.Deps, limit int) ([]ideas.Row
 }
 
 func sortByNetProfit(cands []ideaCandidate) {
-	sort.SliceStable(cands, func(i, j int) bool {
-		if cands[i].netProfit != cands[j].netProfit {
-			return cands[i].netProfit > cands[j].netProfit
-		}
-		if cands[i].s.TypeID != cands[j].s.TypeID {
-			return cands[i].s.TypeID < cands[j].s.TypeID
-		}
-		return cands[i].s.LocationID < cands[j].s.LocationID
+	slices.SortStableFunc(cands, func(a, b ideaCandidate) int {
+		return cmp.Or(
+			cmp.Compare(b.netProfit, a.netProfit),
+			cmp.Compare(a.s.TypeID, b.s.TypeID),
+			cmp.Compare(a.s.LocationID, b.s.LocationID),
+		)
 	})
 }
 

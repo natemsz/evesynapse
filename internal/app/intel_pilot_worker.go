@@ -7,12 +7,12 @@ package app
 // before anyone follows the name. Nothing here renders anything.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -266,11 +266,8 @@ func (app *Application) drainPilotRecord(ctx context.Context, id int64, allowanc
 	// first; the worker spends a few extra fetches on the rest.
 	stints := make([]esi.CorpHistoryEntry, len(history))
 	copy(stints, history)
-	sort.SliceStable(stints, func(i, j int) bool {
-		if stints[i].StartDate != stints[j].StartDate {
-			return stints[i].StartDate < stints[j].StartDate
-		}
-		return stints[i].RecordID < stints[j].RecordID
+	slices.SortStableFunc(stints, func(a, b esi.CorpHistoryEntry) int {
+		return cmp.Or(cmp.Compare(a.StartDate, b.StartDate), cmp.Compare(a.RecordID, b.RecordID))
 	})
 	historyNameFetches := 0
 	for i, stint := range stints {

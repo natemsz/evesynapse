@@ -14,6 +14,7 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -812,11 +813,8 @@ func (app *Application) wbFillDScan(ctx context.Context, v *workbenchView, d *ds
 		cr.Off = cr.N - cr.Grid
 		v.Classes = append(v.Classes, *cr)
 	}
-	sort.SliceStable(v.Classes, func(i, j int) bool {
-		if v.Classes[i].N != v.Classes[j].N {
-			return v.Classes[i].N > v.Classes[j].N
-		}
-		return v.Classes[i].Class < v.Classes[j].Class
+	slices.SortStableFunc(v.Classes, func(a, b wbClassRow) int {
+		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Class, b.Class))
 	})
 
 	app.wbFillHullDrawers(ctx, v)
@@ -1320,11 +1318,8 @@ func (app *Application) wbFillSystem(ctx context.Context, v *workbenchView, syst
 		}
 		v.Gates = append(v.Gates, g)
 	}
-	sort.SliceStable(v.Gates, func(i, j int) bool {
-		if v.Gates[i].Jumps != v.Gates[j].Jumps {
-			return v.Gates[i].Jumps > v.Gates[j].Jumps
-		}
-		return v.Gates[i].Name < v.Gates[j].Name
+	slices.SortStableFunc(v.Gates, func(a, b wbGate) int {
+		return cmp.Or(cmp.Compare(b.Jumps, a.Jumps), cmp.Compare(a.Name, b.Name))
 	})
 }
 
@@ -1440,11 +1435,8 @@ func (app *Application) wbFillDiffSets(v *workbenchView, curRes *scanResult, cur
 		}
 	}
 	byN := func(ds []wbDelta) {
-		sort.SliceStable(ds, func(i, j int) bool {
-			if ds[i].N != ds[j].N {
-				return ds[i].N > ds[j].N
-			}
-			return ds[i].Name < ds[j].Name
+		slices.SortStableFunc(ds, func(a, b wbDelta) int {
+			return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 		})
 	}
 	byN(added)
@@ -1468,7 +1460,7 @@ func (app *Application) wbFillDiffSets(v *workbenchView, curRes *scanResult, cur
 		}
 	}
 	byName := func(ds []wbPilotDelta) {
-		sort.SliceStable(ds, func(i, j int) bool { return ds[i].Name < ds[j].Name })
+		slices.SortStableFunc(ds, func(a, b wbPilotDelta) int { return cmp.Compare(a.Name, b.Name) })
 	}
 	byName(joined)
 	byName(departed)

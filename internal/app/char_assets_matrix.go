@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
@@ -8,7 +9,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -937,14 +937,8 @@ func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, d
 		}
 		entries = append(entries, e)
 	}
-	sort.Slice(entries, func(i, j int) bool {
-		if entries[i].Value != entries[j].Value {
-			return entries[i].Value > entries[j].Value
-		}
-		if entries[i].Stacks != entries[j].Stacks {
-			return entries[i].Stacks > entries[j].Stacks
-		}
-		return entries[i].Title < entries[j].Title
+	slices.SortFunc(entries, func(a, b assetDirEntry) int {
+		return cmp.Or(cmp.Compare(b.Value, a.Value), cmp.Compare(b.Stacks, a.Stacks), cmp.Compare(a.Title, b.Title))
 	})
 	for i := range entries {
 		if maxValue > 0 {

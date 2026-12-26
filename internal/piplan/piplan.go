@@ -271,7 +271,7 @@ func init() {
 		}
 	}
 	for k := range RawSources {
-		sort.Strings(RawSources[k])
+		slices.Sort(RawSources[k])
 	}
 }
 
@@ -283,7 +283,7 @@ func ByTier(t Tier) []string {
 			out = append(out, c.Name)
 		}
 	}
-	sort.Strings(out)
+	slices.Sort(out)
 	return out
 }
 
@@ -479,7 +479,7 @@ func MinimalPlanets(target string) []string {
 			}
 		}
 	}
-	sort.Strings(chosen)
+	slices.Sort(chosen)
 	return chosen
 }
 

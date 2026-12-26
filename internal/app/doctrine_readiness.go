@@ -1,11 +1,11 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -147,11 +147,8 @@ func pilotGap(p readinessPilot, need map[int64]int64, rank map[int64]float64, sk
 	}
 	g.MissingN = len(misses)
 	// The biggest gaps first: what the pilot would train longest.
-	sort.Slice(misses, func(i, j int) bool {
-		if misses[i].sp != misses[j].sp {
-			return misses[i].sp > misses[j].sp
-		}
-		return misses[i].name < misses[j].name
+	slices.SortFunc(misses, func(a, b miss) int {
+		return cmp.Or(cmp.Compare(b.sp, a.sp), cmp.Compare(a.name, b.name))
 	})
 	names := make([]string, 0, readinessMissingShown)
 	for i, m := range misses {
@@ -264,7 +261,7 @@ func (app *Application) refreshDoctrineReadiness(ctx context.Context, userID int
 	for _, o := range owners {
 		keys = append(keys, o.Kind+":"+strconv.FormatInt(o.ID, 10))
 	}
-	sort.Strings(keys)
+	slices.Sort(keys)
 	fp, err := app.queries.DoctrineFitsFingerprint(ctx, keys)
 	if err != nil {
 		logging.Errorf("worker: doctrine readiness fits of user %d: %v", userID, err)

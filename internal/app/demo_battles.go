@@ -16,10 +16,11 @@ package app
 // (writeNames covers them); no new names are invented.
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -379,14 +380,14 @@ func demoTackleOnMe(at time.Duration, kind string, party demoParty) demoLogLine 
 }
 
 // demoTackleByMe is the listener's own attempt on a party.
-func demoTackleByMe(at time.Duration, kind string, party demoParty) demoLogLine {
-	return demoLogLine{at: at, text: fmt.Sprintf("(notify) Warp %s attempt from <b>you</b> to <b>%s</b>%s!", kind, party.name, party.suffix)}
+func demoTackleByMe(at time.Duration, party demoParty) demoLogLine {
+	return demoLogLine{at: at, text: fmt.Sprintf("(notify) Warp scramble attempt from <b>you</b> to <b>%s</b>%s!", party.name, party.suffix)}
 }
 
 // render lays the lines out as a game log: the header the
 // client writes, then the lines in time order.
 func (sm *demoLogSmith) render(start time.Time, lines []demoLogLine) demoLogText {
-	sort.SliceStable(lines, func(i, j int) bool { return lines[i].at < lines[j].at })
+	slices.SortStableFunc(lines, func(a, b demoLogLine) int { return cmp.Compare(a.at, b.at) })
 	var b strings.Builder
 	b.WriteString("------------------------------------------------------------\r\n")
 	b.WriteString("  Gamelog\r\n")
@@ -424,7 +425,7 @@ func (sm *demoLogSmith) winLog(km esi.Killmail) (demoLogText, bool) {
 	start := killAt.Add(-110 * time.Second)
 	sec := time.Second
 	var lines []demoLogLine
-	lines = append(lines, demoTackleByMe(2*sec, "scramble", victim))
+	lines = append(lines, demoTackleByMe(2*sec, victim))
 	lines = append(lines, demoDamage(
 		demoDeal(km.KillmailID, mine.DamageDone, 4*sec, 110*sec, 2*sec),
 		true, victim, myWeapon, "Wrecks")...)
@@ -487,7 +488,7 @@ func (sm *demoLogSmith) lossLog(km esi.Killmail) (demoLogText, bool) {
 // each mail the mail's own figure for her, and each victim
 // shooting back until they die.
 func (sm *demoLogSmith) gangLog(kms []esi.Killmail) (demoLogText, bool) {
-	sort.Slice(kms, func(i, j int) bool { return kms[i].KillmailTime < kms[j].KillmailTime })
+	slices.SortFunc(kms, func(a, b esi.Killmail) int { return cmp.Compare(a.KillmailTime, b.KillmailTime) })
 	first, ok := demoMailTime(kms[0])
 	if !ok {
 		return demoLogText{}, false
@@ -542,7 +543,7 @@ func (sm *demoLogSmith) gangLog(kms []esi.Killmail) (demoLogText, bool) {
 			lines = append(lines, demoMissOut(from+45*sec, victim, sm.weapon(sm.typesByID[mine.ShipTypeID])))
 		}
 		if i == 2 {
-			lines = append(lines, demoTackleByMe(prev+7*sec, "scramble", victim))
+			lines = append(lines, demoTackleByMe(prev+7*sec, victim))
 		}
 		prev = killAt
 	}

@@ -113,12 +113,12 @@ package fit
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
 	"math"
 	"slices"
-	"sort"
 	"strconv"
 
 	db "evesynapse/internal/db/sqlc"
@@ -1644,7 +1644,7 @@ func foldAttribute(snap *Snapshot, base float64, apps []application, val func(*e
 			}
 		}
 		for _, chain := range [][]multEntry{bonuses, penalties} {
-			sort.SliceStable(chain, func(i, j int) bool { return chain[i].impact > chain[j].impact })
+			slices.SortStableFunc(chain, func(a, b multEntry) int { return cmp.Compare(b.impact, a.impact) })
 			for rank, entry := range chain {
 				value *= 1 + (entry.factor-1)*stackingEffectiveness(rank)
 			}

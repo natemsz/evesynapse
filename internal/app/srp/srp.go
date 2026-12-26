@@ -6,7 +6,6 @@ import (
 	"math"
 	"net/http"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -117,7 +116,7 @@ func (app *mod) srpLosses(ctx context.Context, characters []db.Character, now ti
 		}
 		out = append(out, srpLoss{km: km, hash: row.Hash, at: at})
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].at.After(out[j].at) })
+	slices.SortStableFunc(out, func(a, b srpLoss) int { return b.at.Compare(a.at) })
 	return out
 }
 

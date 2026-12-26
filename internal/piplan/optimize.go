@@ -1,11 +1,11 @@
 package piplan
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"math"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -283,7 +283,7 @@ func (r *Request) factoryColumns(cl *planetClass, advProduct, htProduct string, 
 		})
 	}
 	// Keep the Pareto front only.
-	sort.Slice(cols, func(i, j int) bool { return cols[i].ht < cols[j].ht })
+	slices.SortFunc(cols, func(a, b column) int { return cmp.Compare(a.ht, b.ht) })
 	var front []column
 	for i, c := range cols {
 		dominated := false
@@ -461,7 +461,7 @@ func buildPlanSlotPool(chars []Character) planSlotPool {
 	for l := range p.nAt {
 		p.levels = append(p.levels, l)
 	}
-	sort.Ints(p.levels)
+	slices.Sort(p.levels)
 	return p
 }
 
@@ -583,7 +583,7 @@ func populateClassColumns(req Request, classes []*planetClass, chain []string, i
 				}
 			}
 			if len(raws) == len(s.Inputs) {
-				sort.Strings(raws)
+				slices.Sort(raws)
 				if col, ok := req.extractionColumn(cl, raws, c); ok {
 					cl.cols = append(cl.cols, col)
 				}
@@ -1024,7 +1024,7 @@ func infeasiblePlanSolution(req Request, classes []*planetClass, needRaw map[str
 			missing = append(missing, raw)
 		}
 	}
-	sort.Strings(missing)
+	slices.Sort(missing)
 	if len(missing) > 0 && !req.AllowBuy && !req.BuyMissing {
 		short = "No planet in reach yields " + strings.Join(missing, ", ") + "."
 	} else if timedOut {
@@ -1162,7 +1162,7 @@ func loadUnit(load map[int]float64) float64 {
 	for _, g := range load {
 		sizes = append(sizes, g)
 	}
-	sort.Float64s(sizes)
+	slices.Sort(sizes)
 	best, bestWaste := 1.0, math.Inf(1)
 	for i, u := range sizes {
 		if i > 0 && u-sizes[i-1] < 1e-9 {

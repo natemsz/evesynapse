@@ -1,9 +1,10 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
@@ -147,11 +148,8 @@ func buildKillsWidget(ctx context.Context, app *Application, in *widgetInput) an
 		}
 	}
 	if in.Draws("medium") || in.Draws("large") {
-		sort.SliceStable(systems, func(i, j int) bool {
-			if systems[i].Kills != systems[j].Kills {
-				return systems[i].Kills > systems[j].Kills
-			}
-			return systems[i].OwnKilled > systems[j].OwnKilled
+		slices.SortStableFunc(systems, func(a, b db.ListAccountKillsBySystemRow) int {
+			return cmp.Or(cmp.Compare(b.Kills, a.Kills), cmp.Compare(b.OwnKilled, a.OwnKilled))
 		})
 		var ranked []wRankItem
 		for _, s := range systems {

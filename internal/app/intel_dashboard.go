@@ -19,7 +19,7 @@ package app
 import (
 	"context"
 	"net/http"
-	"sort"
+	"slices"
 	"time"
 
 	json "github.com/goccy/go-json"
@@ -96,7 +96,7 @@ func (app *Application) dashboardThreads(ctx context.Context, channels []accessC
 		logging.Warnf("intel: dashboard threads: %v", err)
 		return []threadRow{}
 	}
-	sort.Slice(rows, func(i, j int) bool { return rows[i].LatestAt.Time.After(rows[j].LatestAt.Time) })
+	slices.SortFunc(rows, func(a, b db.ListRecentThreadsRow) int { return b.LatestAt.Time.Compare(a.LatestAt.Time) })
 	if len(rows) > dashThreadCap {
 		rows = rows[:dashThreadCap]
 	}

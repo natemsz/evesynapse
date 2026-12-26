@@ -1,8 +1,9 @@
 package calendar
 
 import (
+	"cmp"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
@@ -101,7 +102,7 @@ func (app *mod) handleCalendar(w http.ResponseWriter, r *http.Request) {
 	view.Events = app.deps.EconSection(ctx, active.CharacterID, esi.SnapCalendar, &events)
 	if view.Events.Loaded {
 		sorted := append(esi.CalendarEventSummaries(nil), events...)
-		sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].EventDate < sorted[j].EventDate })
+		slices.SortStableFunc(sorted, func(a, b esi.CalendarEventSummary) int { return cmp.Compare(a.EventDate, b.EventDate) })
 		for _, ev := range sorted {
 			view.Rows = append(view.Rows, calendarRow{
 				ID:        ev.EventID,
@@ -193,7 +194,7 @@ func (app *mod) handleCalendar(w http.ResponseWriter, r *http.Request) {
 						Response: app.deps.HumanizeEnum(a.EventResponse),
 					})
 				}
-				sort.Slice(detail.Attendees, func(i, j int) bool { return detail.Attendees[i].Name < detail.Attendees[j].Name })
+				slices.SortFunc(detail.Attendees, func(a, b calendarAttendeeRow) int { return cmp.Compare(a.Name, b.Name) })
 			}
 		} else {
 			detail.Warming = true

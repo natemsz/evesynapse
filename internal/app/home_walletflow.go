@@ -12,8 +12,10 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -185,12 +187,12 @@ func (app *Application) finishWalletFlow(w *walletFlowWidget, dayNet map[time.Ti
 	w.Sinks = topFlowRefs(refOut, true)
 	w.InPie = buildFlowPie(refIn)
 	w.OutPie = buildFlowPie(refOut)
-	sort.SliceStable(w.Chars, func(i, j int) bool { return w.Chars[i].Name < w.Chars[j].Name })
+	slices.SortStableFunc(w.Chars, func(a, b flowChar) int { return cmp.Compare(a.Name, b.Name) })
 	var days []time.Time
 	for d := range dayNet {
 		days = append(days, d)
 	}
-	sort.Slice(days, func(i, j int) bool { return days[i].Before(days[j]) })
+	slices.SortFunc(days, func(a, b time.Time) int { return a.Compare(b) })
 	var points []balancechart.BalancePoint
 	var running float64
 	for _, d := range days {
@@ -266,11 +268,8 @@ func buildFlowPie(totals map[string]float64) *flowPie {
 	if sum == 0 {
 		return nil
 	}
-	sort.SliceStable(parts, func(i, j int) bool {
-		if parts[i].amt != parts[j].amt {
-			return parts[i].amt > parts[j].amt
-		}
-		return parts[i].ref < parts[j].ref
+	slices.SortStableFunc(parts, func(a, b part) int {
+		return cmp.Or(cmp.Compare(b.amt, a.amt), cmp.Compare(a.ref, b.ref))
 	})
 	if len(parts) > flowPieSlices {
 		var other float64

@@ -1,9 +1,10 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -285,11 +286,8 @@ func (app *Application) hangarTypesWorthMost(ctx context.Context, characterID, s
 	for id := range worth {
 		ids = append(ids, id)
 	}
-	sort.Slice(ids, func(i, j int) bool {
-		if worth[ids[i]] != worth[ids[j]] {
-			return worth[ids[i]] > worth[ids[j]]
-		}
-		return ids[i] < ids[j]
+	slices.SortFunc(ids, func(a, b int64) int {
+		return cmp.Or(cmp.Compare(worth[b], worth[a]), cmp.Compare(a, b))
 	})
 	if len(ids) > most {
 		ids = ids[:most]

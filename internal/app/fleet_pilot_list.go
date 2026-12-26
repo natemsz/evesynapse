@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"net/http"
 	"net/url"
 	"slices"
@@ -223,11 +224,8 @@ func fillFleetList(view *fleetLiveView, comp fleetComposition, rows []fleetMembe
 		for id := range shipCount {
 			ids = append(ids, id)
 		}
-		sort.Slice(ids, func(i, j int) bool {
-			if shipCount[ids[i]] != shipCount[ids[j]] {
-				return shipCount[ids[i]] > shipCount[ids[j]]
-			}
-			return shipName[ids[i]] < shipName[ids[j]]
+		slices.SortFunc(ids, func(a, b int64) int {
+			return cmp.Or(cmp.Compare(shipCount[b], shipCount[a]), cmp.Compare(shipName[a], shipName[b]))
 		})
 		for _, id := range ids {
 			ship := id
@@ -407,11 +405,8 @@ func fleetSortedCounts(counts map[string]int) []string {
 	for k := range counts {
 		out = append(out, k)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if counts[out[i]] != counts[out[j]] {
-			return counts[out[i]] > counts[out[j]]
-		}
-		return out[i] < out[j]
+	slices.SortFunc(out, func(a, b string) int {
+		return cmp.Or(cmp.Compare(counts[b], counts[a]), cmp.Compare(a, b))
 	})
 	return out
 }

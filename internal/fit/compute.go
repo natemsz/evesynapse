@@ -1,11 +1,11 @@
 package fit
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"math"
 	"slices"
-	"sort"
 )
 
 // Compute runs the stat engine over one fit. charges maps a
@@ -595,13 +595,13 @@ func (f *fitting) checkShipRestrictions() {
 			f.res.OverGroupLimit = append(f.res.OverGroupLimit, GroupLimit{GroupID: g, Allowed: n, Fitted: fitted[g]})
 		}
 	}
-	sort.Slice(f.res.OverGroupLimit, func(i, j int) bool { return f.res.OverGroupLimit[i].GroupID < f.res.OverGroupLimit[j].GroupID })
+	slices.SortFunc(f.res.OverGroupLimit, func(a, b GroupLimit) int { return cmp.Compare(a.GroupID, b.GroupID) })
 	for id, count := range ofType {
 		if n := int(f.snap.Attrs[id][AttrMaxTypeFitted]); n > 0 && count > n {
 			f.res.OverTypeLimit = append(f.res.OverTypeLimit, TypeLimit{TypeID: id, Allowed: n, Fitted: count})
 		}
 	}
-	sort.Slice(f.res.OverTypeLimit, func(i, j int) bool { return f.res.OverTypeLimit[i].TypeID < f.res.OverTypeLimit[j].TypeID })
+	slices.SortFunc(f.res.OverTypeLimit, func(a, b TypeLimit) int { return cmp.Compare(a.TypeID, b.TypeID) })
 }
 
 // skillSelf stands for "the skill carrying the effect" in a
@@ -1587,6 +1587,6 @@ func (f *fitting) unmodeledList() []string {
 	for s := range f.unmodeled {
 		out = append(out, s)
 	}
-	sort.Strings(out)
+	slices.Sort(out)
 	return out
 }

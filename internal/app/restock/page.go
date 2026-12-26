@@ -1,10 +1,11 @@
 package restock
 
 import (
+	"cmp"
 	"context"
 	"html/template"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -202,11 +203,8 @@ func (app *page) buildRestockView(ctx context.Context, r *http.Request) *restock
 	}
 
 	// Sort by shortfall descending (most urgent first), then by cost.
-	sort.Slice(view.Rows, func(i, j int) bool {
-		if view.Rows[i].shortfallRaw != view.Rows[j].shortfallRaw {
-			return view.Rows[i].shortfallRaw > view.Rows[j].shortfallRaw
-		}
-		return view.Rows[i].costRaw > view.Rows[j].costRaw
+	slices.SortFunc(view.Rows, func(a, b restockRow) int {
+		return cmp.Or(cmp.Compare(b.shortfallRaw, a.shortfallRaw), cmp.Compare(b.costRaw, a.costRaw))
 	})
 
 	view.HasData = true

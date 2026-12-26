@@ -15,10 +15,11 @@ package app
 // the margin line dashes there rather than pretending.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -197,7 +198,7 @@ func buildBullets(byAct map[string]db.ListProfitByActivityRow, mode string) []bu
 	if maxMoved <= 0 {
 		return nil
 	}
-	sort.SliceStable(rows, func(i, j int) bool { return rows[i].income+rows[i].cost > rows[j].income+rows[j].cost })
+	slices.SortStableFunc(rows, func(a, b kv) int { return cmp.Compare(b.income+b.cost, a.income+a.cost) })
 	out := make([]bulletBar, 0, len(rows))
 	for _, r := range rows {
 		moved, net := r.income+r.cost, r.income-r.cost
@@ -923,11 +924,8 @@ func buildProfitHero(view *profitView, buckets []string, band float64, unit stri
 			}
 			order = append(order, id)
 		}
-		sort.Slice(order, func(a, b int) bool {
-			if per[order[a]][n-1] != per[order[b]][n-1] {
-				return per[order[a]][n-1] > per[order[b]][n-1]
-			}
-			return order[a] < order[b]
+		slices.SortFunc(order, func(a, b int64) int {
+			return cmp.Or(cmp.Compare(per[b][n-1], per[a][n-1]), cmp.Compare(a, b))
 		})
 		for k, id := range order {
 			name := names[id]
@@ -957,7 +955,7 @@ func buildProfitHero(view *profitView, buckets []string, band float64, unit stri
 			}
 			cums[k] = cum
 		}
-		sort.SliceStable(keys, func(a, b int) bool { return cums[keys[a]][n-1] > cums[keys[b]][n-1] })
+		slices.SortStableFunc(keys, func(a, b string) int { return cmp.Compare(cums[b][n-1], cums[a][n-1]) })
 		for _, k := range keys {
 			series = append(series, stackSeries{label: actLabel(k), areaClass: "pf-area-a " + pfActivityClass[k], legendClass: pfActivityClass[k], cum: cums[k]})
 		}

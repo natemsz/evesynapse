@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"time"
 
 	"evesynapse/internal/app/module"
@@ -335,7 +335,7 @@ func (app *Application) resolveTrueValueProfile(ctx context.Context) trueValuePr
 			}
 		}
 		if len(values) > 0 {
-			sort.Float64s(values)
+			slices.Sort(values)
 			profile.costIndex = values[len(values)/2]
 		}
 	}

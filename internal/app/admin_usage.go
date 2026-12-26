@@ -1,11 +1,12 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -613,11 +614,8 @@ func (app *Application) buildAdminUsage(ctx context.Context, rangeKey, rawAudien
 			HitsN:  tot,
 		})
 	}
-	sort.Slice(v.SlowRoutes, func(i, j int) bool {
-		if v.SlowRoutes[i].P95Raw != v.SlowRoutes[j].P95Raw {
-			return v.SlowRoutes[i].P95Raw > v.SlowRoutes[j].P95Raw
-		}
-		return v.SlowRoutes[i].HitsN > v.SlowRoutes[j].HitsN
+	slices.SortFunc(v.SlowRoutes, func(a, b usageSlowRow) int {
+		return cmp.Or(cmp.Compare(b.P95Raw, a.P95Raw), cmp.Compare(b.HitsN, a.HitsN))
 	})
 	if len(v.SlowRoutes) > 15 {
 		v.SlowRoutes = v.SlowRoutes[:15]

@@ -3,7 +3,7 @@ package balancechart
 import (
 	"fmt"
 	"math"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -45,7 +45,7 @@ func BuildBalanceSeries(journal esi.WalletJournal, samples []db.WalletHistory, n
 		}
 		journalPts = append(journalPts, BalancePoint{At: t, Balance: e.Balance})
 	}
-	sort.SliceStable(journalPts, func(i, j int) bool { return journalPts[i].At.Before(journalPts[j].At) })
+	slices.SortStableFunc(journalPts, func(a, b BalancePoint) int { return a.At.Compare(b.At) })
 
 	if len(journalPts) > 0 {
 		windowStart := journalPts[0].At
@@ -63,7 +63,7 @@ func BuildBalanceSeries(journal esi.WalletJournal, samples []db.WalletHistory, n
 	}
 	points = append(points, journalPts...)
 
-	sort.SliceStable(points, func(i, j int) bool { return points[i].At.Before(points[j].At) })
+	slices.SortStableFunc(points, func(a, b BalancePoint) int { return a.At.Compare(b.At) })
 	// Collapse equal timestamps, later writers winning.
 	deduped := points[:0]
 	for _, p := range points {

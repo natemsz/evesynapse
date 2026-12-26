@@ -62,6 +62,16 @@ type pasteLine struct {
 	Raw        string
 }
 
+// research is the line's material and time efficiency, -1 for both on a
+// copy that states neither, which prices it at the median of its pooled
+// copies (GetBlueprintPrices).
+func (l pasteLine) research() (me, te int64) {
+	if l.Copy && !l.HasME && !l.HasTE {
+		return -1, -1
+	}
+	return l.ME, l.TE
+}
+
 // pasteResult is a whole parsed paste.
 type pasteResult struct {
 	Lines     []pasteLine

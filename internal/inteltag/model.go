@@ -2,13 +2,14 @@ package inteltag
 
 import (
 	"bytes"
+	"cmp"
 	_ "embed"
 	"encoding/gob"
 	"fmt"
 	"io"
 	"math"
 	"math/rand"
-	"sort"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -1152,11 +1153,8 @@ func (m *Model) TagWith(text string, lex Lexicon) []Span {
 	}
 
 	// Greedily accept highest-scoring non-overlapping linked spans (longer breaks ties).
-	sort.Slice(candsOut, func(i, j int) bool {
-		if candsOut[i].score != candsOut[j].score {
-			return candsOut[i].score > candsOut[j].score
-		}
-		return (candsOut[i].tokE - candsOut[i].tokS) > (candsOut[j].tokE - candsOut[j].tokS)
+	slices.SortFunc(candsOut, func(a, b scoredSpan) int {
+		return cmp.Or(cmp.Compare(b.score, a.score), cmp.Compare((b.tokE-b.tokS), (a.tokE-a.tokS)))
 	})
 	usedTok := make([]bool, T)
 	var out []Span
@@ -1261,6 +1259,6 @@ func (m *Model) TagWith(text string, lex Lexicon) []Span {
 		}
 	}
 
-	sort.Slice(out, func(i, j int) bool { return out[i].Start < out[j].Start })
+	slices.SortFunc(out, func(a, b Span) int { return cmp.Compare(a.Start, b.Start) })
 	return out
 }

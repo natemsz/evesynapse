@@ -8,6 +8,7 @@ package app
 // corporation one of their characters can read the wallet of.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
@@ -16,7 +17,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -553,7 +553,7 @@ func (app *Application) buildProfitView(ctx context.Context, userID int64, owner
 			}
 		}
 	}
-	sort.SliceStable(view.Activities, func(i, j int) bool { return view.Activities[i].net > view.Activities[j].net })
+	slices.SortStableFunc(view.Activities, func(a, b profitActivityRow) int { return cmp.Compare(b.net, a.net) })
 	view.HasData = len(view.Activities) > 0
 	view.Earned, view.EarnedDir = signedISK(earned), dirOf(earned)
 	if r, ok := byAct[actUnattributed]; ok && !view.Corp {
@@ -667,7 +667,7 @@ func (app *Application) attachNotExplained(ctx context.Context, view *profitView
 	}
 	held := make([]profitPositionRow, len(view.Positions))
 	copy(held, view.Positions)
-	sort.Slice(held, func(i, j int) bool { return held[i].value > held[j].value })
+	slices.SortFunc(held, func(a, b profitPositionRow) int { return cmp.Compare(b.value, a.value) })
 	limit := min(len(held), 20)
 	// One read for the held types' starting prices: each type's first
 	// stored day on or after the window's start.

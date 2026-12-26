@@ -10,7 +10,9 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -312,9 +314,9 @@ func diffLocal(a, b *localReading) *scanLocalDiff {
 			d.Left = append(d.Left, p)
 		}
 	}
-	sort.Slice(d.Arrived, func(i, j int) bool { return d.Arrived[i].Name < d.Arrived[j].Name })
-	sort.Slice(d.Left, func(i, j int) bool { return d.Left[i].Name < d.Left[j].Name })
-	sort.Slice(d.Moved, func(i, j int) bool { return d.Moved[i].Name < d.Moved[j].Name })
+	slices.SortFunc(d.Arrived, func(a, b localPilot) int { return cmp.Compare(a.Name, b.Name) })
+	slices.SortFunc(d.Left, func(a, b localPilot) int { return cmp.Compare(a.Name, b.Name) })
+	slices.SortFunc(d.Moved, func(a, b scanLocalMove) int { return cmp.Compare(a.Name, b.Name) })
 	d.ArrivedN, d.LeftN = len(d.Arrived), len(d.Left)
 	if len(d.Arrived) > 100 {
 		d.ArrivedMore = len(d.Arrived) - 100

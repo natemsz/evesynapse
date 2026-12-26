@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -1104,7 +1103,7 @@ func judgeSkills(scope judgeScope, data plannerScopeData, reqs map[int64]int64, 
 	for id := range reqs {
 		ids = append(ids, id)
 	}
-	sort.Slice(ids, func(i, j int) bool { return nameOf(ids[i]) < nameOf(ids[j]) })
+	slices.SortFunc(ids, func(a, b int64) int { return cmp.Compare(nameOf(a), nameOf(b)) })
 
 	judge.CanBuild = true
 	var short []string

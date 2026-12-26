@@ -20,7 +20,8 @@ package app
 // sweep then writes every item, and the surfaces ask ESI.
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 	"time"
 
 	"evesynapse/internal/esi"
@@ -133,11 +134,8 @@ func (t *bookTotals) note(seen map[int64]bool, station int64, price float64, loc
 }
 
 func sortBookSide(side []bookOrder) {
-	sort.Slice(side, func(i, j int) bool {
-		if side[i].Price != side[j].Price {
-			return side[i].Price < side[j].Price
-		}
-		return side[i].OrderID < side[j].OrderID
+	slices.SortFunc(side, func(a, b bookOrder) int {
+		return cmp.Or(cmp.Compare(a.Price, b.Price), cmp.Compare(a.OrderID, b.OrderID))
 	})
 }
 

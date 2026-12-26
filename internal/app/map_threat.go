@@ -36,11 +36,11 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"math"
 	"slices"
-	"sort"
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
@@ -274,11 +274,8 @@ func buildThreat(now time.Time, kills []threatKill, attackers []threatAttacker, 
 				camp.CrewIDs = append(camp.CrewIDs, pid)
 			}
 		}
-		sort.Slice(camp.CrewIDs, func(i, j int) bool {
-			if appear[camp.CrewIDs[i]] != appear[camp.CrewIDs[j]] {
-				return appear[camp.CrewIDs[i]] > appear[camp.CrewIDs[j]]
-			}
-			return camp.CrewIDs[i] < camp.CrewIDs[j]
+		slices.SortFunc(camp.CrewIDs, func(a, b int64) int {
+			return cmp.Or(cmp.Compare(appear[b], appear[a]), cmp.Compare(a, b))
 		})
 		if len(camp.CrewIDs) > threatCampCrewMax {
 			camp.CrewIDs = camp.CrewIDs[:threatCampCrewMax]

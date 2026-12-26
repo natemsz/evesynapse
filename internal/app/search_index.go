@@ -1,8 +1,9 @@
 package app
 
 import (
+	"cmp"
 	"context"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -471,14 +472,8 @@ func (snap *searchSnapshot) suggestTypes(q, pool string, limit int64) []suggestI
 	// exactly. Raw name order would follow the database
 	// collation there and byte order here, and the two disagree
 	// (under en_US, "of Elsewhere" sorts before "Skill").
-	sort.SliceStable(matches, func(i, j int) bool {
-		if matches[i].tier != matches[j].tier {
-			return matches[i].tier < matches[j].tier
-		}
-		if matches[i].e.lower != matches[j].e.lower {
-			return matches[i].e.lower < matches[j].e.lower
-		}
-		return matches[i].e.id < matches[j].e.id
+	slices.SortStableFunc(matches, func(a, b match) int {
+		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(a.e.lower, b.e.lower), cmp.Compare(a.e.id, b.e.id))
 	})
 	for _, m := range matches {
 		if int64(len(out)) >= limit {
@@ -506,11 +501,8 @@ func (snap *searchSnapshot) searchSystems(q string, lim int64) []searchSystem {
 		}
 		matches = append(matches, match{e: e, tier: tier})
 	}
-	sort.SliceStable(matches, func(i, j int) bool {
-		if matches[i].tier != matches[j].tier {
-			return matches[i].tier < matches[j].tier
-		}
-		return matches[i].e.name < matches[j].e.name
+	slices.SortStableFunc(matches, func(a, b match) int {
+		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(a.e.name, b.e.name))
 	})
 	out := []searchSystem{}
 	for _, m := range matches {
@@ -544,11 +536,8 @@ func (snap *searchSnapshot) searchRegions(q string, lim int64) []searchHit {
 		}
 		matches = append(matches, match{e: e, tier: tier})
 	}
-	sort.SliceStable(matches, func(i, j int) bool {
-		if matches[i].tier != matches[j].tier {
-			return matches[i].tier < matches[j].tier
-		}
-		return matches[i].e.name < matches[j].e.name
+	slices.SortStableFunc(matches, func(a, b match) int {
+		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(a.e.name, b.e.name))
 	})
 	out := []searchHit{}
 	for _, m := range matches {
@@ -595,7 +584,7 @@ func (app *Application) searchIndexOrgs(orgs func(*searchSnapshot) map[int64]sea
 		}
 	}
 	idx.mu.RUnlock()
-	sort.Slice(founds, func(i, j int) bool { return founds[i].id < founds[j].id })
+	slices.SortFunc(founds, func(a, b found) int { return cmp.Compare(a.id, b.id) })
 	for _, f := range founds {
 		hits = append(hits, searchHit{Kind: kind, ID: f.id, Name: f.e.name, Label: orgTickerLabel(f.e.ticker, fallback)})
 	}
@@ -634,7 +623,7 @@ func (app *Application) searchIndexPilots(q string, ownIDs map[int64]bool, lim i
 		}
 	}
 	idx.mu.RUnlock()
-	sort.Slice(founds, func(i, j int) bool { return founds[i].id < founds[j].id })
+	slices.SortFunc(founds, func(a, b found) int { return cmp.Compare(a.id, b.id) })
 	for _, f := range founds {
 		label := "Pilot"
 		if f.e.corpName != "" {

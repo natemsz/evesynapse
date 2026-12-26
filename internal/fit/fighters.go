@@ -2,7 +2,7 @@ package fit
 
 import (
 	"math"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -203,7 +203,7 @@ func fighterClass(base map[int64]float64) (class string, standup bool) {
 // different abilities apart.
 func fighterAbilityKey(on []string) string {
 	keys := append([]string(nil), on...)
-	sort.Strings(keys)
+	slices.Sort(keys)
 	return strings.Join(keys, ",")
 }
 

@@ -19,6 +19,7 @@ package discord
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -26,7 +27,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -460,7 +461,7 @@ func (c *Client) GuildRoles(ctx context.Context, guildID string) ([]Role, error)
 			out = append(out, role)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Position > out[j].Position })
+	slices.SortStableFunc(out, func(a, b Role) int { return cmp.Compare(b.Position, a.Position) })
 	return out, nil
 }
 
@@ -490,7 +491,7 @@ func (c *Client) GuildChannels(ctx context.Context, guildID string) ([]Channel, 
 			out = append(out, ch)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Position < out[j].Position })
+	slices.SortStableFunc(out, func(a, b Channel) int { return cmp.Compare(a.Position, b.Position) })
 	return out, nil
 }
 
@@ -557,7 +558,7 @@ func (c *Client) GuildTextChannels(ctx context.Context, guildID string) ([]Chann
 			out = append(out, ch)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Position < out[j].Position })
+	slices.SortStableFunc(out, func(a, b Channel) int { return cmp.Compare(a.Position, b.Position) })
 	return out, nil
 }
 

@@ -1,10 +1,12 @@
 package orders
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"sort"
 	"time"
 
@@ -372,7 +374,7 @@ func (app *mod) handleOrders(w http.ResponseWriter, r *http.Request) {
 		}
 		// Newest issued first (ESI returns them ordered, but the
 		// page contract is ours).
-		sort.SliceStable(rows, func(i, j int) bool { return rows[i].Issued > rows[j].Issued })
+		slices.SortStableFunc(rows, func(a, b orderRow) int { return cmp.Compare(b.Issued, a.Issued) })
 		if len(rows) > maxLedgerRows {
 			view.HistoryCut = len(rows) - maxLedgerRows
 			rows = rows[:maxLedgerRows]

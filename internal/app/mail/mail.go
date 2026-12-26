@@ -1,13 +1,13 @@
 package mail
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"html/template"
 	"net/http"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -136,7 +136,7 @@ func (app *mod) handleMail(w http.ResponseWriter, r *http.Request) {
 			labelNames[l.LabelID] = l.Name
 			view.LabelChips = append(view.LabelChips, mailLabelChip{ID: l.LabelID, Name: l.Name, Unread: l.UnreadCount})
 		}
-		sort.Slice(view.LabelChips, func(i, j int) bool { return view.LabelChips[i].Name < view.LabelChips[j].Name })
+		slices.SortFunc(view.LabelChips, func(a, b mailLabelChip) int { return cmp.Compare(a.Name, b.Name) })
 	}
 
 	// Mailing-list names resolve body recipients.
@@ -181,7 +181,7 @@ func (app *mod) handleMail(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		view.UnreadCount, view.UnreadKnown = total, true
-		sort.SliceStable(view.Rows, func(a, b int) bool { return view.Rows[a].Stamp > view.Rows[b].Stamp })
+		slices.SortStableFunc(view.Rows, func(a, b mailRow) int { return cmp.Compare(b.Stamp, a.Stamp) })
 		if len(view.Rows) > maxAllRows {
 			view.Rows = view.Rows[:maxAllRows]
 		}

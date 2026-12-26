@@ -1,10 +1,10 @@
 package app
 
 import (
+	"cmp"
 	"fmt"
 	"runtime/metrics"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -248,11 +248,8 @@ func (t characterPassTimes) summary() string {
 			names = append(names, name)
 		}
 	}
-	sort.Slice(names, func(i, j int) bool {
-		if t.took[names[i]] != t.took[names[j]] {
-			return t.took[names[i]] > t.took[names[j]]
-		}
-		return names[i] < names[j]
+	slices.SortFunc(names, func(a, b string) int {
+		return cmp.Or(cmp.Compare(t.took[b], t.took[a]), cmp.Compare(a, b))
 	})
 	parts := make([]string, 0, len(names)+1)
 	for _, name := range names {

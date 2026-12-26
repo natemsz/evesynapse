@@ -6,7 +6,7 @@ import (
 	"html"
 	"html/template"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -277,7 +277,7 @@ func buildAgendaWidget(ctx context.Context, app *Application, in *widgetInput) a
 		}
 	}
 
-	sort.SliceStable(items, func(i, j int) bool { return items[i].at.Before(items[j].at) })
+	slices.SortStableFunc(items, func(a, b agendaItem) int { return a.at.Compare(b.at) })
 	if len(items) > agendaMax {
 		items = items[:agendaMax]
 	}

@@ -11,7 +11,7 @@ import (
 	"io"
 	"net/http"
 	"path"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -99,7 +99,7 @@ func (a *sdeArchive) names() []string {
 	for name := range a.files {
 		out = append(out, sdeAPIFileName(name))
 	}
-	sort.Strings(out)
+	slices.Sort(out)
 	return out
 }
 

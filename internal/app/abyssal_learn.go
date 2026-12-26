@@ -42,11 +42,11 @@ package app
 // ---------------------------------------------------------------------
 
 import (
+	"cmp"
 	"maps"
 	"math"
 	"runtime"
 	"slices"
-	"sort"
 	"time"
 
 	"github.com/natemsz/xgoboost"
@@ -268,11 +268,8 @@ func abyssalSelectPriorOnInnerVal(standaloneIn, priorIn []abyssalLearnRow, stand
 		priorByKey[rowKey{id: r.ItemID, seen: r.Seen.UnixNano()}] = r
 	}
 	sorted := append([]abyssalLearnRow(nil), sRows...)
-	sort.SliceStable(sorted, func(i, j int) bool {
-		if !sorted[i].Seen.Equal(sorted[j].Seen) {
-			return sorted[i].Seen.Before(sorted[j].Seen)
-		}
-		return sorted[i].ItemID < sorted[j].ItemID
+	slices.SortStableFunc(sorted, func(a, b abyssalLearnRow) int {
+		return cmp.Or(a.Seen.Compare(b.Seen), cmp.Compare(a.ItemID, b.ItemID))
 	})
 	n := len(sorted)
 	holdN := max(int(math.Ceil(float64(n)*abyssalLearnHoldout)), abyssalLearnMinHoldout)
@@ -1214,11 +1211,8 @@ func abyssalLearnModel(in []abyssalLearnRow, spec abyssalFeatureSpec) *abyssalLe
 	// Sort chronologically for strict forward 3-way split:
 	// [0..60%] train, [60%..80%] early-stopping val, [80%..100%] untouched backtest.
 	sorted := append([]abyssalLearnRow(nil), rows...)
-	sort.SliceStable(sorted, func(i, j int) bool {
-		if !sorted[i].Seen.Equal(sorted[j].Seen) {
-			return sorted[i].Seen.Before(sorted[j].Seen)
-		}
-		return sorted[i].ItemID < sorted[j].ItemID
+	slices.SortStableFunc(sorted, func(a, b abyssalLearnRow) int {
+		return cmp.Or(a.Seen.Compare(b.Seen), cmp.Compare(a.ItemID, b.ItemID))
 	})
 
 	n := len(sorted)

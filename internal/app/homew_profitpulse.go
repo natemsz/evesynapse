@@ -1,9 +1,10 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"math"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
@@ -211,7 +212,7 @@ func buildProfitPulseWidget(ctx context.Context, app *Application, in *widgetInp
 			}
 			parts = append(parts, wRankItem{Name: l.label, Value: k, Text: humanize.ISKCompactSigned(k), Full: signedISK(k) + " ISK kept"})
 		}
-		sort.SliceStable(parts, func(i, j int) bool { return parts[i].Value > parts[j].Value })
+		slices.SortStableFunc(parts, func(a, b wRankItem) int { return cmp.Compare(b.Value, a.Value) })
 		v.Activities, _ = wRankedBars("Kept profit by activity", parts, len(parts))
 
 		cogs, err := app.queries.ListTradeCOGSBuckets(ctx, db.ListTradeCOGSBucketsParams{Unit: "day", OwnerKind: ownerChar, OwnerIds: ids, FromDay: fromDay})

@@ -1,9 +1,10 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"math"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -129,7 +130,7 @@ func buildWalletFlowWidget(ctx context.Context, app *Application, in *widgetInpu
 			chars = append(chars, wRankItem{Name: c.Name, Link: charLink(mine, c.ID, c.Name), Value: math.Abs(net),
 				Text: humanize.ISKCompactSigned(net), Full: signedISK(net) + " ISK net over 30 days"})
 		}
-		sort.SliceStable(chars, func(i, j int) bool { return chars[i].Value > chars[j].Value })
+		slices.SortStableFunc(chars, func(a, b wRankItem) int { return cmp.Compare(b.Value, a.Value) })
 		v.ByChar, _ = wRankedBars("Net over 30 days by character", chars, len(chars))
 	}
 	return v
@@ -181,11 +182,8 @@ func flowSorted(totals map[string]float64) []wRankItem {
 		}
 		items = append(items, wRankItem{Name: flowRefName(ref), Value: a, Text: humanize.ISKCompactSigned(total), Full: signedISK(total) + " ISK"})
 	}
-	sort.SliceStable(items, func(i, j int) bool {
-		if items[i].Value != items[j].Value {
-			return items[i].Value > items[j].Value
-		}
-		return items[i].Name < items[j].Name
+	slices.SortStableFunc(items, func(a, b wRankItem) int {
+		return cmp.Or(cmp.Compare(b.Value, a.Value), cmp.Compare(a.Name, b.Name))
 	})
 	return items
 }

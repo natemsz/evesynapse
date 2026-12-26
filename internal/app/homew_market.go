@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
@@ -105,7 +105,7 @@ func buildMarketWidget(ctx context.Context, app *Application, in *widgetInput) a
 			}
 		}
 	}
-	sort.SliceStable(soon, func(i, j int) bool { return soon[i].at.Before(soon[j].at) })
+	slices.SortStableFunc(soon, func(a, b expiring) int { return a.at.Compare(b.at) })
 
 	// Undercut orders from the stored order health, for the
 	// characters this card shows.

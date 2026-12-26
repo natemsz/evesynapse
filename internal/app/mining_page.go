@@ -1,9 +1,11 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -252,11 +254,8 @@ func (app *Application) buildMiningView(ctx context.Context, r *http.Request, ch
 			picked = append(picked, e)
 		}
 	}
-	sort.SliceStable(picked, func(a, b int) bool {
-		if picked[a].Date != picked[b].Date {
-			return picked[a].Date > picked[b].Date
-		}
-		return picked[a].Quantity > picked[b].Quantity
+	slices.SortStableFunc(picked, func(a, b minedEntry) int {
+		return cmp.Or(cmp.Compare(b.Date, a.Date), cmp.Compare(b.Quantity, a.Quantity))
 	})
 	if len(picked) > maxIndustryRows {
 		view.Cut = len(picked) - maxIndustryRows

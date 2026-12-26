@@ -2,11 +2,11 @@ package app
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -337,11 +337,8 @@ func registerHomeWidget(def homeWidgetDef) {
 			panic(fmt.Sprintf("home widget %s: option %s defaults to %q, not one of its choices", def.ID, o.Key, o.Default))
 		}
 	}
-	sort.Slice(def.sizes, func(i, j int) bool {
-		if def.sizes[i].W != def.sizes[j].W {
-			return def.sizes[i].W < def.sizes[j].W
-		}
-		return def.sizes[i].H < def.sizes[j].H
+	slices.SortFunc(def.sizes, func(a, b wSize) int {
+		return cmp.Or(cmp.Compare(a.W, b.W), cmp.Compare(a.H, b.H))
 	})
 	if _, ok := def.scopeOption(); ok {
 		def.Multi = true
@@ -406,11 +403,8 @@ func homeWidgetCatalog() []*homeWidgetDef {
 			out = append(out, d)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if rank[out[i].Category] != rank[out[j].Category] {
-			return rank[out[i].Category] < rank[out[j].Category]
-		}
-		return out[i].Title < out[j].Title
+	slices.SortFunc(out, func(a, b *homeWidgetDef) int {
+		return cmp.Or(cmp.Compare(rank[a.Category], rank[b.Category]), cmp.Compare(a.Title, b.Title))
 	})
 	return out
 }

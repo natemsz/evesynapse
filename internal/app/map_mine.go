@@ -25,9 +25,10 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"net/http"
-	"sort"
+	"slices"
 	"sync"
 	"time"
 
@@ -500,7 +501,7 @@ func (app *Application) buildMine(ctx context.Context, userID int64) minePayload
 	if f := app.mineFleets(ctx, chars); f != nil {
 		out.Fleets = f
 	}
-	sort.Slice(out.Pilots, func(i, j int) bool { return out.Pilots[i].Name < out.Pilots[j].Name })
+	slices.SortFunc(out.Pilots, func(a, b minePilot) int { return cmp.Compare(a.Name, b.Name) })
 	return out
 }
 

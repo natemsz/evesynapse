@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"slices"
-	"sort"
 	"strings"
 	"testing"
 
@@ -36,8 +35,8 @@ func TestFullLinkIsTodaysLink(t *testing.T) {
 		}
 	}
 	want := append([]string(nil), eveScopes...)
-	sort.Strings(got)
-	sort.Strings(want)
+	slices.Sort(got)
+	slices.Sort(want)
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Fatalf("the full link asks for\n%v\nbut the portal list is\n%v", got, want)
 	}
@@ -246,7 +245,7 @@ func TestLinkToEVEIsBuiltFromTheChoice(t *testing.T) {
 	// A plain sign-in asks for every scope but those only a targeted
 	// re-link asks for (fleet invites).
 	full := eveScopeParam(t, get(app, nil, "/auth/eve"))
-	sort.Strings(full)
+	slices.Sort(full)
 	relinkOnly := map[string]bool{}
 	for _, m := range moduleDefs() {
 		for _, s := range m.Scopes {
@@ -259,7 +258,7 @@ func TestLinkToEVEIsBuiltFromTheChoice(t *testing.T) {
 			wantFull = append(wantFull, s)
 		}
 	}
-	sort.Strings(wantFull)
+	slices.Sort(wantFull)
 	if strings.Join(full, " ") != strings.Join(wantFull, " ") || slices.Contains(full, fleetInviteScope) {
 		t.Errorf("a plain /auth/eve asks for %v, want every scope but the re-link-only ones", full)
 	}

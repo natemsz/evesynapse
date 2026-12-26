@@ -14,11 +14,11 @@ package app
 // fallback rows into market_item_prices via materialize*ItemPrices.
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
 	"slices"
-	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -1344,7 +1344,7 @@ func upsertHistoryAnchorsTx(ctx context.Context, qtx *db.Queries, regionID int64
 	if len(anchors) == 0 {
 		return nil
 	}
-	sort.Slice(anchors, func(i, j int) bool { return anchors[i].TypeID < anchors[j].TypeID })
+	slices.SortFunc(anchors, func(a, b pricing.HistoryAnchor) int { return cmp.Compare(a.TypeID, b.TypeID) })
 	for start := 0; start < len(anchors); start += sweepBatchSize {
 		chunk := anchors[start:min(start+sweepBatchSize, len(anchors))]
 		n := len(chunk)
@@ -1391,7 +1391,7 @@ func upsertItemPricesTx(ctx context.Context, qtx *db.Queries, regionID int64, it
 	if len(items) == 0 {
 		return nil
 	}
-	sort.Slice(items, func(i, j int) bool { return items[i].TypeID < items[j].TypeID })
+	slices.SortFunc(items, func(a, b pricing.ItemPrice) int { return cmp.Compare(a.TypeID, b.TypeID) })
 	for start := 0; start < len(items); start += sweepBatchSize {
 		chunk := items[start:min(start+sweepBatchSize, len(items))]
 		n := len(chunk)

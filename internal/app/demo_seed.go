@@ -22,6 +22,7 @@ package app
 // keeps a daily-restored demo from ever looking abandoned.
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha1"
 	"database/sql"
@@ -29,7 +30,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -1065,7 +1066,7 @@ func (s *demoSeed) writePilotOne(ctx context.Context) error {
 		book.journalLine(line.daysAgo, line.entry)
 	}
 	journal = append(journal, book.journal...)
-	sort.SliceStable(journal, func(i, j int) bool { return journal[i].Date > journal[j].Date })
+	slices.SortStableFunc(journal, func(a, b esi.WalletJournalEntry) int { return cmp.Compare(b.Date, a.Date) })
 	journalBalances(journal, wallet)
 	if err := s.snap(ctx, id, esi.SnapWalletJournal, esi.WalletJournal(journal)); err != nil {
 		return err
@@ -1083,7 +1084,7 @@ func (s *demoSeed) writePilotOne(ctx context.Context) error {
 		{TransactionID: 7700001007, Date: s.rfc(now.Add(-9 * day)), TypeID: s.typeID("Pyerite"), LocationID: s.jitaStationID, UnitPrice: 10.85, Quantity: 1200000, ClientID: demoCharDario, IsBuy: true, IsPersonal: true, JournalRefID: 8800001013},
 	}
 	txns = append(txns, book.txns...)
-	sort.SliceStable(txns, func(i, j int) bool { return txns[i].Date > txns[j].Date })
+	slices.SortStableFunc(txns, func(a, b esi.WalletTransaction) int { return cmp.Compare(b.Date, a.Date) })
 	if err := s.snap(ctx, id, esi.SnapWalletTxns, esi.WalletTransactions(txns)); err != nil {
 		return err
 	}
@@ -2157,7 +2158,7 @@ func (s *demoSeed) writePilotTwo(ctx context.Context) error {
 		book.journalLine(line.daysAgo, line.entry)
 	}
 	journal = append(journal, book.journal...)
-	sort.SliceStable(journal, func(i, j int) bool { return journal[i].Date > journal[j].Date })
+	slices.SortStableFunc(journal, func(a, b esi.WalletJournalEntry) int { return cmp.Compare(b.Date, a.Date) })
 	journalBalances(journal, wallet)
 	if err := s.snap(ctx, id, esi.SnapWalletJournal, esi.WalletJournal(journal)); err != nil {
 		return err
@@ -2169,7 +2170,7 @@ func (s *demoSeed) writePilotTwo(ctx context.Context) error {
 		{TransactionID: 7700002001, Date: s.rfc(now.Add(-6 * day)), TypeID: s.typeID("Tritanium"), LocationID: s.amarrStationID, UnitPrice: 5.95, Quantity: 500000, ClientID: demoCharMarcus, IsBuy: true, IsPersonal: true, JournalRefID: 8800002016},
 	}
 	txns = append(txns, book.txns...)
-	sort.SliceStable(txns, func(i, j int) bool { return txns[i].Date > txns[j].Date })
+	slices.SortStableFunc(txns, func(a, b esi.WalletTransaction) int { return cmp.Compare(b.Date, a.Date) })
 	if err := s.snap(ctx, id, esi.SnapWalletTxns, esi.WalletTransactions(txns)); err != nil {
 		return err
 	}

@@ -1,13 +1,14 @@
 package app
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"fmt"
 	"html/template"
 	"net/http"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -306,9 +307,7 @@ func parseChangelog(src string) *changelogIndex {
 	}
 
 	// Sort every level newest first and pre-render all HTML at startup.
-	sort.Slice(idx.Releases, func(i, j int) bool {
-		return idx.Releases[i].Release > idx.Releases[j].Release
-	})
+	slices.SortFunc(idx.Releases, func(a, b *changelogRelease) int { return cmp.Compare(b.Release, a.Release) })
 
 	type jsonMinor struct {
 		V int   `json:"v"`
@@ -325,19 +324,13 @@ func parseChangelog(src string) *changelogIndex {
 
 	treeJSON := make([]jsonRelease, 0, len(idx.Releases))
 	for _, rel := range idx.Releases {
-		sort.Slice(rel.Majors, func(i, j int) bool {
-			return rel.Majors[i].Major > rel.Majors[j].Major
-		})
+		slices.SortFunc(rel.Majors, func(a, b *changelogMajor) int { return cmp.Compare(b.Major, a.Major) })
 		jRel := jsonRelease{V: rel.Release, M: make([]jsonMajor, 0, len(rel.Majors))}
 		for _, maj := range rel.Majors {
-			sort.Slice(maj.Minors, func(i, j int) bool {
-				return maj.Minors[i].Minor > maj.Minors[j].Minor
-			})
+			slices.SortFunc(maj.Minors, func(a, b *changelogMinor) int { return cmp.Compare(b.Minor, a.Minor) })
 			jMaj := jsonMajor{V: maj.Major, N: make([]jsonMinor, 0, len(maj.Minors))}
 			for _, min := range maj.Minors {
-				sort.Slice(min.Revisions, func(i, j int) bool {
-					return min.Revisions[i].Rev > min.Revisions[j].Rev
-				})
+				slices.SortFunc(min.Revisions, func(a, b *changelogRevision) int { return cmp.Compare(b.Rev, a.Rev) })
 
 				var consolidated []changelogEntry
 				revNums := make([]int, 0, len(min.Revisions))

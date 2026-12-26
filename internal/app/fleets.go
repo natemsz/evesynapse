@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"crypto/subtle"
 	"database/sql"
@@ -9,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -1212,7 +1212,7 @@ func (app *Application) fillFleetRoster(ctx context.Context, view *opView, op db
 		}
 	}
 	for _, list := range [][]opSignupRow{view.Yes, view.Maybe, view.No} {
-		sort.Slice(list, func(i, j int) bool { return list[i].Name < list[j].Name })
+		slices.SortFunc(list, func(a, b opSignupRow) int { return cmp.Compare(a.Name, b.Name) })
 	}
 	for _, role := range opFleetRoles {
 		if counts[role] > 0 {

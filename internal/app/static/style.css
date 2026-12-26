@@ -833,6 +833,7 @@ main {
   color: var(--muted); font-family: var(--font-display);
   font-size: var(--fs-2xs); font-weight: var(--fw-display);
   letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
+  text-box: trim-both cap alphabetic; /* level with the words in the switch */
 }
 /* The view switch, at the right end of its row (framework_parts.html). */
 .view-mode { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 0 auto; }

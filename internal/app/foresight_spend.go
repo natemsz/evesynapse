@@ -1,10 +1,11 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 	"time"
 
 	"evesynapse/internal/app/module"
@@ -253,7 +254,7 @@ func (app *Application) foresightSpend(ctx context.Context, allowance *fetchBudg
 		}
 		queue = append(queue, candidate{t, foresightScore(odds.chanceFor(t.UserID, t.EventKind), stale, cost), cost})
 	}
-	sort.SliceStable(queue, func(i, j int) bool { return queue[i].score > queue[j].score })
+	slices.SortStableFunc(queue, func(a, b candidate) int { return cmp.Compare(b.score, a.score) })
 
 	left := app.cfg.foresightFetches
 	for _, c := range queue {

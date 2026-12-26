@@ -1,8 +1,9 @@
 package app
 
 import (
+	"cmp"
 	"context"
-	"sort"
+	"slices"
 	"time"
 
 	"evesynapse/internal/esi"
@@ -117,6 +118,6 @@ func trainingMeters(bundles []*charSnaps, ends map[int64]time.Time, now time.Tim
 			out[i].Pct = 100 * float64(out[i].left) / float64(longest)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].left < out[j].left })
+	slices.SortStableFunc(out, func(a, b trainingMeter) int { return cmp.Compare(a.left, b.left) })
 	return out
 }

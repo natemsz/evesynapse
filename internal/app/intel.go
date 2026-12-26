@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 	"html/template"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -256,7 +256,7 @@ func (app *Application) degradedRouteAreas(ctx context.Context, now time.Time) [
 			areas = append(areas, area)
 		}
 	}
-	sort.Strings(areas)
+	slices.Sort(areas)
 	return areas
 }
 

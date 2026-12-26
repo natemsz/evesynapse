@@ -45,12 +45,12 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
 	"math"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -322,7 +322,7 @@ func gangAggregateOf(comps []*intelComposite) gangAggregate {
 	for id := range agg.roster {
 		agg.snap.Pilots = append(agg.snap.Pilots, gangPilot{ID: id, Name: names[id]})
 	}
-	sort.Slice(agg.snap.Pilots, func(i, j int) bool { return agg.snap.Pilots[i].Name < agg.snap.Pilots[j].Name })
+	slices.SortFunc(agg.snap.Pilots, func(a, b gangPilot) int { return cmp.Compare(a.Name, b.Name) })
 	if gov.DScan != nil {
 		for _, c := range gov.DScan.Types {
 			agg.snap.Hulls = append(agg.snap.Hulls, gangHull{TypeID: c.ID, Name: c.Name, Class: c.Class, N: c.N})
@@ -342,11 +342,8 @@ func gangAggregateOf(comps []*intelComposite) gangAggregate {
 	for id := range sysLatest {
 		systems = append(systems, id)
 	}
-	sort.Slice(systems, func(i, j int) bool {
-		if !sysLatest[systems[i]].Equal(sysLatest[systems[j]]) {
-			return sysLatest[systems[i]].Before(sysLatest[systems[j]])
-		}
-		return systems[i] < systems[j]
+	slices.SortFunc(systems, func(a, b int64) int {
+		return cmp.Or(sysLatest[a].Compare(sysLatest[b]), cmp.Compare(a, b))
 	})
 	agg.snap.Systems = systems
 	return agg
@@ -879,11 +876,8 @@ func (app *Application) groupProfileLikely(ctx context.Context, comp *intelCompo
 	}
 	// The strongest attributions take the pool first; a hull
 	// with one unclaimed instance goes to one pilot.
-	sort.Slice(cands, func(i, j int) bool {
-		if cands[i].prob != cands[j].prob {
-			return cands[i].prob > cands[j].prob
-		}
-		return cands[i].pilot.Name < cands[j].pilot.Name
+	slices.SortFunc(cands, func(a, b cand) int {
+		return cmp.Or(cmp.Compare(b.prob, a.prob), cmp.Compare(a.pilot.Name, b.pilot.Name))
 	})
 	var out []compLikely
 	for _, c := range cands {
@@ -899,7 +893,7 @@ func (app *Application) groupProfileLikely(ctx context.Context, comp *intelCompo
 				ship, int(math.Round(100*c.prob)), c.unclaimed, ship),
 		})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].PilotName < out[j].PilotName })
+	slices.SortFunc(out, func(a, b compLikely) int { return cmp.Compare(a.PilotName, b.PilotName) })
 	return out
 }
 
@@ -915,7 +909,7 @@ func gangCompLine(snap gangSnapshot) string {
 		return ""
 	}
 	hulls := append([]gangHull(nil), snap.Hulls...)
-	sort.SliceStable(hulls, func(i, j int) bool { return hulls[i].N > hulls[j].N })
+	slices.SortStableFunc(hulls, func(a, b gangHull) int { return cmp.Compare(b.N, a.N) })
 	var parts []string
 	for i, h := range hulls {
 		if i >= 4 {

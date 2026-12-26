@@ -2,11 +2,12 @@ package app
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
 	"runtime/debug"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -840,9 +841,7 @@ func (parsed *parsedSDE) buildIndustryRows() {
 			isReaction:               parsed.indReaction[bpID],
 		})
 	}
-	sort.Slice(parsed.blueprints, func(i, j int) bool {
-		return parsed.blueprints[i].blueprintTypeID < parsed.blueprints[j].blueprintTypeID
-	})
+	slices.SortFunc(parsed.blueprints, func(a, b sdeBlueprintRow) int { return cmp.Compare(a.blueprintTypeID, b.blueprintTypeID) })
 
 	parsed.bpMaterials = parsed.bpMaterials[:0]
 	for key, qty := range parsed.indMats {
@@ -853,11 +852,11 @@ func (parsed *parsedSDE) buildIndustryRows() {
 			blueprintTypeID: key[0], materialTypeID: key[1], quantity: qty,
 		})
 	}
-	sort.Slice(parsed.bpMaterials, func(i, j int) bool {
-		if parsed.bpMaterials[i].blueprintTypeID != parsed.bpMaterials[j].blueprintTypeID {
-			return parsed.bpMaterials[i].blueprintTypeID < parsed.bpMaterials[j].blueprintTypeID
-		}
-		return parsed.bpMaterials[i].materialTypeID < parsed.bpMaterials[j].materialTypeID
+	slices.SortFunc(parsed.bpMaterials, func(a, b sdeBlueprintMaterialRow) int {
+		return cmp.Or(
+			cmp.Compare(a.blueprintTypeID, b.blueprintTypeID),
+			cmp.Compare(a.materialTypeID, b.materialTypeID),
+		)
 	})
 
 	parsed.bpSkills = parsed.bpSkills[:0]
@@ -869,11 +868,8 @@ func (parsed *parsedSDE) buildIndustryRows() {
 			blueprintTypeID: key[0], skillTypeID: key[1], level: lvl,
 		})
 	}
-	sort.Slice(parsed.bpSkills, func(i, j int) bool {
-		if parsed.bpSkills[i].blueprintTypeID != parsed.bpSkills[j].blueprintTypeID {
-			return parsed.bpSkills[i].blueprintTypeID < parsed.bpSkills[j].blueprintTypeID
-		}
-		return parsed.bpSkills[i].skillTypeID < parsed.bpSkills[j].skillTypeID
+	slices.SortFunc(parsed.bpSkills, func(a, b sdeBlueprintSkillRow) int {
+		return cmp.Or(cmp.Compare(a.blueprintTypeID, b.blueprintTypeID), cmp.Compare(a.skillTypeID, b.skillTypeID))
 	})
 }
 
@@ -975,9 +971,7 @@ func (parsed *parsedSDE) buildSkillRows() {
 			secondaryAttr: int64(attrs[dogmaAttrSecondary]),
 		})
 	}
-	sort.Slice(parsed.skillMeta, func(i, j int) bool {
-		return parsed.skillMeta[i].typeID < parsed.skillMeta[j].typeID
-	})
+	slices.SortFunc(parsed.skillMeta, func(a, b sdeSkillMetaRow) int { return cmp.Compare(a.typeID, b.typeID) })
 
 	levels := make(map[[2]int64]int64)
 	for typeID, attrs := range parsed.dogma {
@@ -999,11 +993,8 @@ func (parsed *parsedSDE) buildSkillRows() {
 			typeID: key[0], skillTypeID: key[1], level: level,
 		})
 	}
-	sort.Slice(parsed.skillReqs, func(i, j int) bool {
-		if parsed.skillReqs[i].typeID != parsed.skillReqs[j].typeID {
-			return parsed.skillReqs[i].typeID < parsed.skillReqs[j].typeID
-		}
-		return parsed.skillReqs[i].skillTypeID < parsed.skillReqs[j].skillTypeID
+	slices.SortFunc(parsed.skillReqs, func(a, b sdeRequirementRow) int {
+		return cmp.Or(cmp.Compare(a.typeID, b.typeID), cmp.Compare(a.skillTypeID, b.skillTypeID))
 	})
 }
 
@@ -1547,12 +1538,8 @@ func (parsed *parsedSDE) buildInventionRows() {
 			probability:     parsed.invProb[key],
 		})
 	}
-	sort.Slice(parsed.invention, func(i, j int) bool {
-		a, b := parsed.invention[i], parsed.invention[j]
-		if a.blueprintTypeID != b.blueprintTypeID {
-			return a.blueprintTypeID < b.blueprintTypeID
-		}
-		return a.productTypeID < b.productTypeID
+	slices.SortFunc(parsed.invention, func(a, b sdeInventionRow) int {
+		return cmp.Or(cmp.Compare(a.blueprintTypeID, b.blueprintTypeID), cmp.Compare(a.productTypeID, b.productTypeID))
 	})
 	parsed.invMaterials = parsed.invMaterials[:0]
 	for key, qty := range parsed.invMats {
@@ -1560,11 +1547,10 @@ func (parsed *parsedSDE) buildInventionRows() {
 			parsed.invMaterials = append(parsed.invMaterials, sdeBlueprintMaterialRow{blueprintTypeID: key[0], materialTypeID: key[1], quantity: qty})
 		}
 	}
-	sort.Slice(parsed.invMaterials, func(i, j int) bool {
-		a, b := parsed.invMaterials[i], parsed.invMaterials[j]
-		if a.blueprintTypeID != b.blueprintTypeID {
-			return a.blueprintTypeID < b.blueprintTypeID
-		}
-		return a.materialTypeID < b.materialTypeID
+	slices.SortFunc(parsed.invMaterials, func(a, b sdeBlueprintMaterialRow) int {
+		return cmp.Or(
+			cmp.Compare(a.blueprintTypeID, b.blueprintTypeID),
+			cmp.Compare(a.materialTypeID, b.materialTypeID),
+		)
 	})
 }

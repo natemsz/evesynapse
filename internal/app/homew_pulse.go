@@ -2,7 +2,7 @@ package app
 
 import (
 	"context"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -119,7 +119,7 @@ func buildPulseWidget(ctx context.Context, app *Application, in *widgetInput) an
 			}
 		}
 	}
-	sort.SliceStable(v.Feed, func(i, j int) bool { return v.Feed[i].at.After(v.Feed[j].at) })
+	slices.SortStableFunc(v.Feed, func(a, b pulseEvent) int { return b.at.Compare(a.at) })
 	if len(v.Feed) > pulseFeedMax {
 		v.Feed = v.Feed[:pulseFeedMax]
 	}
@@ -175,7 +175,7 @@ func pulseCorpEvents(c pulseCorpView, kinds map[string]bool) []pulseEvent {
 	for _, t := range c.Timers {
 		add(pulseKindTimers, t.Name+": "+t.Text, t.When, t.At)
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].at.After(out[j].at) })
+	slices.SortStableFunc(out, func(a, b pulseEvent) int { return b.at.Compare(a.at) })
 	return out
 }
 

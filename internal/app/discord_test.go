@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -214,7 +213,7 @@ func (d *fakeDiscord) held(guild, user string) string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	roles := append([]string(nil), d.members[guild][user]...)
-	sort.Strings(roles)
+	slices.Sort(roles)
 	return strings.Join(roles, ",")
 }
 

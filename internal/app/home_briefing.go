@@ -1,12 +1,13 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
 	"math"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -448,11 +449,8 @@ func (app *Application) buildBriefing(ctx context.Context, bundles []*charSnaps,
 	lines = append(lines, app.briefingWaitingLines(ctx, userID, bundles)...)
 	lines = aggregateBriefing(lines, briefingGroupThreshold(len(bundles)))
 
-	sort.SliceStable(lines, func(i, j int) bool {
-		if lines[i].Rank != lines[j].Rank {
-			return lines[i].Rank < lines[j].Rank
-		}
-		return lines[i].At.Before(lines[j].At)
+	slices.SortStableFunc(lines, func(a, b briefingLine) int {
+		return cmp.Or(cmp.Compare(a.Rank, b.Rank), a.At.Compare(b.At))
 	})
 	// Dismissals: a line the account hid moves out of the stacks
 	// into the dismissed list while it still applies, hiding is
@@ -1237,7 +1235,7 @@ func (app *Application) briefingMarketLines(ctx context.Context, bundles []*char
 		for id := range perChar {
 			charIDs = append(charIDs, id)
 		}
-		sort.Slice(charIDs, func(i, j int) bool { return names[charIDs[i]] < names[charIDs[j]] })
+		slices.SortFunc(charIDs, func(a, b int64) int { return cmp.Compare(names[a], names[b]) })
 		for _, id := range charIDs {
 			ex := example[id]
 			n := perChar[id]

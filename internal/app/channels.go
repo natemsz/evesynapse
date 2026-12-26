@@ -24,10 +24,12 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -557,11 +559,8 @@ func feedSystems(reports []reportView) []feedSystem {
 			s.Hostiles = r.Hostiles
 		}
 	}
-	sort.SliceStable(order, func(i, j int) bool {
-		if order[i].Reports != order[j].Reports {
-			return order[i].Reports > order[j].Reports
-		}
-		return order[i].Hostiles > order[j].Hostiles
+	slices.SortStableFunc(order, func(a, b *feedSystem) int {
+		return cmp.Or(cmp.Compare(b.Reports, a.Reports), cmp.Compare(b.Hostiles, a.Hostiles))
 	})
 	if len(order) > 6 {
 		order = order[:6]

@@ -12,11 +12,13 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -901,7 +903,7 @@ func (app *Application) fleetExplorerFor(ctx context.Context, view *fleetReportV
 	for t, c := range tickers {
 		x.Theirs.Tickers = append(x.Theirs.Tickers, battleCount{Name: t, Count: c})
 	}
-	sort.Slice(x.Theirs.Tickers, func(i, j int) bool { return x.Theirs.Tickers[i].Count > x.Theirs.Tickers[j].Count })
+	slices.SortFunc(x.Theirs.Tickers, func(a, b battleCount) int { return cmp.Compare(b.Count, a.Count) })
 
 	// Our pilots and the enemy, whole battle.
 	var maxOut, maxIn, maxRep int64
@@ -1023,11 +1025,8 @@ func sortedHulls(m map[int64]*battleHull) []battleHull {
 	for _, h := range m {
 		out = append(out, *h)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Count != out[j].Count {
-			return out[i].Count > out[j].Count
-		}
-		return out[i].Name < out[j].Name
+	slices.SortFunc(out, func(a, b battleHull) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Name, b.Name))
 	})
 	return out
 }

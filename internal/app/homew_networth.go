@@ -1,9 +1,10 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"strconv"
 
 	"evesynapse/internal/app/module"
@@ -167,7 +168,7 @@ func buildNetWorthWidget(ctx context.Context, app *Application, in *widgetInput)
 // netWorthByChar ranks the characters by their live net worth.
 func netWorthByChar(chars []netWorthChar, viewer map[int64]bool) *wRanked {
 	ranked := append([]netWorthChar(nil), chars...)
-	sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].Total > ranked[j].Total })
+	slices.SortStableFunc(ranked, func(a, b netWorthChar) int { return cmp.Compare(b.Total, a.Total) })
 	items := make([]wRankItem, 0, len(ranked))
 	for _, c := range ranked {
 		items = append(items, wRankItem{Name: c.Name, Link: charLink(viewer, c.ID, c.Name),

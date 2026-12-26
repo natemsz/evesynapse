@@ -1,13 +1,13 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"slices"
-	"sort"
 	"strconv"
 	"time"
 
@@ -405,7 +405,7 @@ func (app *Application) opAttendanceFor(ctx context.Context, op db.Op, signups [
 			Ship: ship, ShipTypeID: shipID, ByHand: row.Source == attendanceManual,
 		})
 	}
-	sort.Slice(att.Rows, func(i, j int) bool { return att.Rows[i].Name < att.Rows[j].Name })
+	slices.SortFunc(att.Rows, func(a, b opAttendanceRow) int { return cmp.Compare(a.Name, b.Name) })
 
 	att.MarkLater = canManage && hidesFleet
 	if canManage && !hidesFleet && !op.CancelledAt.Valid && !now.Before(op.StartsAt) {
@@ -428,7 +428,7 @@ func (app *Application) opAttendanceFor(ctx context.Context, op db.Op, signups [
 		for _, row := range rows {
 			add(row.CharacterID)
 		}
-		sort.Slice(att.Ticks, func(i, j int) bool { return att.Ticks[i].Name < att.Ticks[j].Name })
+		slices.SortFunc(att.Ticks, func(a, b opTick) int { return cmp.Compare(a.Name, b.Name) })
 	}
 	return att
 }

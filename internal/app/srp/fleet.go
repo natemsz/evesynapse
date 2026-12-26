@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -83,7 +82,7 @@ func (app *mod) srpCandidates(ctx context.Context, characters []db.Character, id
 			})
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].at.After(out[j].at) })
+	slices.SortStableFunc(out, func(a, b srpLoss) int { return b.at.Compare(a.at) })
 	return out
 }
 

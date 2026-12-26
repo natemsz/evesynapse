@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"sort"
@@ -312,11 +313,8 @@ func blendedBody(selected []string) []homeLayoutItem {
 	for i, id := range blendCanonicalOrder {
 		rank[id] = i
 	}
-	sort.SliceStable(ids, func(i, j int) bool {
-		if refs[ids[i]] != refs[ids[j]] {
-			return refs[ids[i]] > refs[ids[j]]
-		}
-		return rank[ids[i]] < rank[ids[j]]
+	slices.SortStableFunc(ids, func(a, b string) int {
+		return cmp.Or(cmp.Compare(refs[b], refs[a]), cmp.Compare(rank[a], rank[b]))
 	})
 
 	items := make([]homeLayoutItem, 0, len(ids))

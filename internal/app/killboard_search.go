@@ -13,9 +13,11 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 
@@ -170,11 +172,11 @@ func (app *Application) killScopeSearch(ctx context.Context, q string, userID in
 		}
 	}
 
-	sort.SliceStable(cands, func(i, j int) bool {
-		if cands[i].tier != cands[j].tier {
-			return cands[i].tier < cands[j].tier
-		}
-		return strings.ToLower(cands[i].item.Name) < strings.ToLower(cands[j].item.Name)
+	slices.SortStableFunc(cands, func(a, b kbSearchCand) int {
+		return cmp.Or(
+			cmp.Compare(a.tier, b.tier),
+			cmp.Compare(strings.ToLower(a.item.Name), strings.ToLower(b.item.Name)),
+		)
 	})
 	for _, c := range cands {
 		hits = append(hits, c.item)
@@ -220,7 +222,7 @@ func (app *Application) battleSearch(ctx context.Context, q string, userID int64
 			battles[h.ID] = math.MaxInt64
 		}
 	}
-	sort.SliceStable(hits, func(i, j int) bool { return battles[hits[i].ID] > battles[hits[j].ID] })
+	slices.SortStableFunc(hits, func(a, b kbSearchItem) int { return cmp.Compare(battles[b.ID], battles[a.ID]) })
 	return hits[:min(len(hits), kbSearchLimit)], pending
 }
 

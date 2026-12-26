@@ -1,6 +1,9 @@
 package itemsheet
 
-import "sort"
+import (
+	"cmp"
+	"slices"
+)
 
 // Attribute ids the variation table treats specially.
 const (
@@ -66,11 +69,8 @@ func VariationColumns(members []int64, values map[int64]map[int64]float64, info 
 		}
 		cands = append(cands, cand{id: id, rank: headlineOrder[section]})
 	}
-	sort.Slice(cands, func(i, j int) bool {
-		if cands[i].rank != cands[j].rank {
-			return cands[i].rank < cands[j].rank
-		}
-		return cands[i].id < cands[j].id
+	slices.SortFunc(cands, func(a, b cand) int {
+		return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(a.id, b.id))
 	})
 	// A column that reads the same as one already chosen, member for
 	// member (a damage control's four shield resistances), adds

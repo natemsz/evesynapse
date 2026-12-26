@@ -246,22 +246,11 @@ func (app *page) computeAppraisal(ctx context.Context, input string, basis prici
 		pl := module.AppraisalLine{TypeID: ln.TypeID, Quantity: ln.Qty, ItemID: ln.ItemID, Included: true}
 		if ln.Facts.HasFacts {
 			// Blueprint facts ride to the core for copies and researched
-			// originals alike. Copies without explicit ME/TE pass -1/-1 so
-			// GetBlueprintPrices resolves pooled copy medians directly.
+			// originals alike.
 			if ln.Facts.Copy {
-				pl.BlueprintCopy = true
-				pl.Runs = ln.Facts.Runs
-				if !ln.Facts.HasME && !ln.Facts.HasTE {
-					pl.MaterialEfficiency = -1
-					pl.TimeEfficiency = -1
-				} else {
-					pl.MaterialEfficiency = ln.Facts.ME
-					pl.TimeEfficiency = ln.Facts.TE
-				}
-			} else {
-				pl.MaterialEfficiency = ln.Facts.ME
-				pl.TimeEfficiency = ln.Facts.TE
+				pl.BlueprintCopy, pl.Runs = true, ln.Facts.Runs
 			}
+			pl.MaterialEfficiency, pl.TimeEfficiency = ln.Facts.research()
 		}
 		priceLines = append(priceLines, pl)
 	}
@@ -321,21 +310,10 @@ func (app *page) computeAppraisal(ctx context.Context, input string, basis prici
 		sl.RollsPending = ln.RollsPending
 		if ln.Facts.HasFacts {
 			if ln.Facts.Copy {
-				sl.Copy = true
-				sl.Runs = ln.Facts.Runs
-				if !ln.Facts.HasME && !ln.Facts.HasTE {
-					sl.ME = -1
-					sl.TE = -1
-				} else {
-					sl.ME = ln.Facts.ME
-					sl.TE = ln.Facts.TE
-				}
-			} else {
-				// An improved original keeps its research level so a stored
-				// snapshot re-prices it through GetBlueprintPrices.
-				sl.ME = ln.Facts.ME
-				sl.TE = ln.Facts.TE
+				sl.Copy, sl.Runs = true, ln.Facts.Runs
 			}
+			// Kept so a stored snapshot re-prices it the same way.
+			sl.ME, sl.TE = ln.Facts.research()
 		}
 		sl.UnitVolume = volumes[ln.TypeID]
 		sl.LineVolume = sl.UnitVolume * float64(ln.Qty)

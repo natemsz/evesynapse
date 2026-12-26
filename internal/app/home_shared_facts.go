@@ -2,7 +2,7 @@ package app
 
 import (
 	"context"
-	"sort"
+	"slices"
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
@@ -115,5 +115,5 @@ func (s *homeShared) IntelChannels(ctx context.Context) (intelIdentity, []access
 
 // sortFleetsByStart orders fleets by start, running ones first.
 func sortFleetsByStart(fleets []homeFleet) {
-	sort.SliceStable(fleets, func(i, j int) bool { return fleets[i].Op.StartsAt.Before(fleets[j].Op.StartsAt) })
+	slices.SortStableFunc(fleets, func(a, b homeFleet) int { return a.Op.StartsAt.Compare(b.Op.StartsAt) })
 }

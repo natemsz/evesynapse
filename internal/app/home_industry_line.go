@@ -1,7 +1,9 @@
 package app
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"sort"
 	"time"
 
@@ -324,7 +326,7 @@ func (app *Application) buildProdLine(ctx context.Context, userID int64, bundles
 				for id := range lineNeed {
 					ids = append(ids, id)
 				}
-				sort.Slice(ids, func(i, j int) bool { return matNames[ids[i]] < matNames[ids[j]] })
+				slices.SortFunc(ids, func(a, b int64) int { return cmp.Compare(matNames[a], matNames[b]) })
 				rows := make([]prodLineBuyRow, 0, len(ids))
 				for _, id := range ids {
 					if left := lineNeed[id] - stock[id]; left > 0 {

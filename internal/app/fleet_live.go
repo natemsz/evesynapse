@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -435,27 +436,21 @@ func (app *Application) composeFleet(ctx context.Context, op db.Op, read fleetRe
 	for _, h := range hulls {
 		comp.Hulls = append(comp.Hulls, *h)
 	}
-	sort.Slice(comp.Hulls, func(i, j int) bool {
-		if comp.Hulls[i].Count != comp.Hulls[j].Count {
-			return comp.Hulls[i].Count > comp.Hulls[j].Count
-		}
-		return comp.Hulls[i].Name < comp.Hulls[j].Name
+	slices.SortFunc(comp.Hulls, func(a, b fleetHull) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Name, b.Name))
 	})
 	for _, s := range systems {
 		comp.Systems = append(comp.Systems, *s)
 	}
-	sort.Slice(comp.Systems, func(i, j int) bool {
-		if comp.Systems[i].Count != comp.Systems[j].Count {
-			return comp.Systems[i].Count > comp.Systems[j].Count
-		}
-		return comp.Systems[i].Name < comp.Systems[j].Name
+	slices.SortFunc(comp.Systems, func(a, b fleetSystem) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Name, b.Name))
 	})
 	for id, w := range wings {
 		w.Squads = len(squads[id])
 		for squad := range squads[id] {
 			w.Units = append(w.Units, fleetSquad{ID: squad, Name: units.Squads[squad]})
 		}
-		sort.Slice(w.Units, func(i, j int) bool { return w.Units[i].ID < w.Units[j].ID })
+		slices.SortFunc(w.Units, func(a, b fleetSquad) int { return cmp.Compare(a.ID, b.ID) })
 		for i := range w.Units {
 			if w.Units[i].Name == "" {
 				w.Units[i].Name = "Squad " + strconv.Itoa(i+1)
@@ -463,7 +458,7 @@ func (app *Application) composeFleet(ctx context.Context, op db.Op, read fleetRe
 		}
 		comp.Wings = append(comp.Wings, *w)
 	}
-	sort.Slice(comp.Wings, func(i, j int) bool { return comp.Wings[i].ID < comp.Wings[j].ID })
+	slices.SortFunc(comp.Wings, func(a, b fleetWing) int { return cmp.Compare(a.ID, b.ID) })
 	number := 0
 	for i := range comp.Wings {
 		switch {
@@ -485,8 +480,8 @@ func (app *Application) composeFleet(ctx context.Context, op db.Op, read fleetRe
 	for name := range missing {
 		comp.MissingHulls = append(comp.MissingHulls, name)
 	}
-	sort.Strings(comp.MissingHulls)
-	sort.Slice(comp.Members, func(i, j int) bool { return comp.Members[i].Name < comp.Members[j].Name })
+	slices.Sort(comp.MissingHulls)
+	slices.SortFunc(comp.Members, func(a, b fleetMemberRow) int { return cmp.Compare(a.Name, b.Name) })
 	comp.assign(tags)
 	return comp
 }
@@ -891,11 +886,8 @@ func mergeFleetHulls(into, add []fleetHull) []fleetHull {
 }
 
 func sortFleetHulls(h []fleetHull) {
-	sort.Slice(h, func(i, j int) bool {
-		if h[i].Count != h[j].Count {
-			return h[i].Count > h[j].Count
-		}
-		return h[i].Name < h[j].Name
+	slices.SortFunc(h, func(a, b fleetHull) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Name, b.Name))
 	})
 }
 

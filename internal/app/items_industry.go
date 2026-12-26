@@ -1,13 +1,13 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
 	"math"
 	"net/url"
 	"slices"
-	"sort"
 	"strconv"
 	"time"
 
@@ -302,7 +302,7 @@ func (app *Application) attachItemIndustry(ctx context.Context, detail *itemType
 			}
 			rows = append(rows, r)
 		}
-		sort.Slice(rows, func(i, j int) bool { return rows[i].Name < rows[j].Name })
+		slices.SortFunc(rows, func(a, b itemMaterialRow) int { return cmp.Compare(a.Name, b.Name) })
 		totalStr := ""
 		if allPriced && total > 0 {
 			totalStr = esi.FormatISK(total)
@@ -536,7 +536,7 @@ func (app *Application) attachItemIndustry(ctx context.Context, detail *itemType
 				})
 			}
 		}
-		sort.Slice(pv.UsedIn, func(i, j int) bool { return pv.UsedIn[i].Name < pv.UsedIn[j].Name })
+		slices.SortFunc(pv.UsedIn, func(a, b itemPIUseRow) int { return cmp.Compare(a.Name, b.Name) })
 		if c.Tier != piplan.TierRaw && moduleCompiledIn("piplanner") {
 			href := "/industry/pi/?product=" + url.QueryEscape(piName)
 			pv.PlanHref = href

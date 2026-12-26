@@ -42,7 +42,7 @@ import (
 	"io/fs"
 	"mime"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -115,7 +115,7 @@ var loadStaticIndex = sync.OnceValue(func() staticIndex {
 		idx.etags[name] = `"` + hex.EncodeToString(sum[:8]) + `"`
 		return nil
 	})
-	sort.Strings(paths)
+	slices.Sort(paths)
 	all := sha256.New()
 	for _, name := range paths {
 		all.Write([]byte(name))

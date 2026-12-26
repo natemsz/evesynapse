@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 
@@ -78,7 +79,7 @@ func buildFleetWidget(ctx context.Context, app *Application, in *widgetInput) an
 	for tag := range tagSeen {
 		w.Tags = append(w.Tags, tag)
 	}
-	sort.Strings(w.Tags)
+	slices.Sort(w.Tags)
 	if len(wallet) > 0 {
 		w.TotalISK = esi.FormatISK(isk)
 	}

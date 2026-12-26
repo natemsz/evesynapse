@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
@@ -114,7 +114,7 @@ func upkeepMeterFor(it upkeepItem, name string, now time.Time) upkeepMeter {
 
 // sortUpkeepMeters puts the soonest deadline first.
 func sortUpkeepMeters(ms []upkeepMeter) {
-	sort.SliceStable(ms, func(i, j int) bool { return ms[i].at.Before(ms[j].at) })
+	slices.SortStableFunc(ms, func(a, b upkeepMeter) int { return a.at.Compare(b.at) })
 }
 
 // Soon is the wide form's deadlines: the soonest three.

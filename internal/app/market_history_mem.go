@@ -15,6 +15,7 @@ package app
 // and pruneMarketHistory drops them from the table and memory daily.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -419,7 +420,7 @@ func historyDaysFromESI(rows []esi.MarketHistoryDay) []histDay {
 		at[d] = len(out)
 		out = append(out, day)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].date < out[j].date })
+	slices.SortFunc(out, func(a, b histDay) int { return cmp.Compare(a.date, b.date) })
 	return out
 }
 
@@ -644,7 +645,7 @@ func tradedBand30d(days []histDay, today int32) [2]float64 {
 	if len(avgs) == 0 {
 		return [2]float64{}
 	}
-	sort.Float64s(avgs)
+	slices.Sort(avgs)
 	return [2]float64{pricePercentileNR(avgs, 10), pricePercentileNR(avgs, 90)}
 }
 
@@ -654,7 +655,7 @@ func percentileCont50(vals []float64) float64 {
 	if len(vals) == 0 {
 		return 0
 	}
-	sort.Float64s(vals)
+	slices.Sort(vals)
 	pos := 0.5 * float64(len(vals)-1)
 	lo := int(pos)
 	if lo+1 >= len(vals) {
@@ -1230,7 +1231,7 @@ func (app *Application) aggregateHistoryMem(id int64, members, types []int64, si
 			}
 			built = append(built, histDay{date: date, orders: int32(a.orders), average: avg, highest: a.hi, lowest: a.lo, volume: a.volume})
 		}
-		sort.Slice(built, func(i, j int) bool { return built[i].date < built[j].date })
+		slices.SortFunc(built, func(a, b histDay) int { return cmp.Compare(a.date, b.date) })
 		key := module.MarketKey{RegionID: id, TypeID: typeID}
 		merged, changed := mergeHistoryBy(daysFrom(m.get(key), historyCutoff(now)), built, histDayNear)
 		var anchorPtr *pricing.HistoryAnchor
@@ -1308,11 +1309,8 @@ func (m *historyMem) liquidCore(regionID int64, limit int) []int64 {
 		all = append(all, ranked{k.TypeID, isk})
 	}
 	m.mu.RUnlock()
-	sort.Slice(all, func(i, j int) bool {
-		if all[i].isk != all[j].isk {
-			return all[i].isk > all[j].isk
-		}
-		return all[i].typeID < all[j].typeID
+	slices.SortFunc(all, func(a, b ranked) int {
+		return cmp.Or(cmp.Compare(b.isk, a.isk), cmp.Compare(a.typeID, b.typeID))
 	})
 	if len(all) > limit {
 		all = all[:limit]

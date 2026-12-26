@@ -9,12 +9,13 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -408,7 +409,7 @@ func (app *Application) loadSovPage(ctx context.Context, regionID, allianceID in
 	for _, r := range regions {
 		pickIDs, pickNames = append(pickIDs, r.RegionID), append(pickNames, r.Name)
 	}
-	v.RegionPicker = namedRegionPicker("region", "All regions", regionID, pickIDs, pickNames)
+	v.RegionPicker = namedRegionPicker("All regions", regionID, pickIDs, pickNames)
 
 	// The tiles.
 	if sumErr == nil {
@@ -529,8 +530,8 @@ func (app *Application) loadSovPage(ctx context.Context, regionID, allianceID in
 	for _, a := range standings {
 		v.AllianceOpts = append(v.AllianceOpts, sovAllianceOpt{ID: a.AllianceID, Name: alliance(a.AllianceID).Name, Selected: a.AllianceID == allianceID})
 	}
-	sort.SliceStable(v.AllianceOpts, func(i, j int) bool {
-		return strings.ToLower(v.AllianceOpts[i].Name) < strings.ToLower(v.AllianceOpts[j].Name)
+	slices.SortStableFunc(v.AllianceOpts, func(a, b sovAllianceOpt) int {
+		return cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	})
 	for i, a := range standings {
 		if i >= sovAllianceRows && a.AllianceID != allianceID {

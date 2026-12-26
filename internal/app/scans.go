@@ -20,6 +20,7 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -29,6 +30,7 @@ import (
 	"math/big"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -395,11 +397,8 @@ func (t *tally) sorted() []scanCount {
 	for _, k := range t.order {
 		out = append(out, *t.at[k])
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].N != out[j].N {
-			return out[i].N > out[j].N
-		}
-		return out[i].Name < out[j].Name
+	slices.SortStableFunc(out, func(a, b scanCount) int {
+		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 	})
 	return out
 }
@@ -643,11 +642,8 @@ func (app *Application) readDScan(ctx context.Context, rows []scan.DScanRow) (*d
 	for s := range sysVotes {
 		cands = append(cands, s)
 	}
-	sort.Slice(cands, func(i, j int) bool {
-		if sysVotes[cands[i]] != sysVotes[cands[j]] {
-			return sysVotes[cands[i]] > sysVotes[cands[j]]
-		}
-		return cands[i] < cands[j]
+	slices.SortFunc(cands, func(a, b string) int {
+		return cmp.Or(cmp.Compare(sysVotes[b], sysVotes[a]), cmp.Compare(a, b))
 	})
 	for i, s := range cands {
 		if i == 6 {
@@ -714,7 +710,7 @@ func (app *Application) reconstructFusedDScan(ctx context.Context, text string) 
 	if len(ends) == 0 {
 		return scan.Result{}, 0, 0
 	}
-	sort.Slice(ends, func(a, b int) bool { return ends[a].start < ends[b].start })
+	slices.SortFunc(ends, func(a, b rowEnd) int { return cmp.Compare(a.start, b.start) })
 	locs := make([][2]int, len(ends))
 	for i, e := range ends {
 		locs[i] = [2]int{e.start, e.end}
@@ -818,11 +814,8 @@ func notableCallouts(d *dscanReading) []scanCount {
 			}
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].N != out[j].N {
-			return out[i].N > out[j].N
-		}
-		return out[i].Name < out[j].Name
+	slices.SortStableFunc(out, func(a, b scanCount) int {
+		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 	})
 	if len(out) > 8 {
 		out = out[:8]
@@ -1003,19 +996,13 @@ func groupLocal(pilots []localPilot, orgName map[int64]string) []localGroup {
 	out := make([]localGroup, 0, len(order))
 	for _, gid := range order {
 		g := groups[gid]
-		sort.Slice(g.Corps, func(i, j int) bool {
-			if g.Corps[i].N != g.Corps[j].N {
-				return g.Corps[i].N > g.Corps[j].N
-			}
-			return g.Corps[i].Name < g.Corps[j].Name
+		slices.SortFunc(g.Corps, func(a, b localGroup) int {
+			return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 		})
 		out = append(out, *g)
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].N != out[j].N {
-			return out[i].N > out[j].N
-		}
-		return out[i].Name < out[j].Name
+	slices.SortStableFunc(out, func(a, b localGroup) int {
+		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 	})
 	return out
 }
@@ -1293,11 +1280,8 @@ func tallyHulls(m map[string]int) []hullTally {
 	for name, n := range m {
 		out = append(out, hullTally{name, n})
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].n != out[j].n {
-			return out[i].n > out[j].n
-		}
-		return out[i].name < out[j].name
+	slices.SortFunc(out, func(a, b hullTally) int {
+		return cmp.Or(cmp.Compare(b.n, a.n), cmp.Compare(a.name, b.name))
 	})
 	return out
 }
@@ -1578,11 +1562,8 @@ func hostileClusters(names []string) (descs []string, altCut int) {
 			found = append(found, desc{fmt.Sprintf("%s ×%d", g.surname, len(g.names)), len(g.names), g.first})
 		}
 	}
-	sort.SliceStable(found, func(i, j int) bool {
-		if found[i].n != found[j].n {
-			return found[i].n > found[j].n
-		}
-		return found[i].at < found[j].at
+	slices.SortStableFunc(found, func(a, b desc) int {
+		return cmp.Or(cmp.Compare(b.n, a.n), cmp.Compare(a.at, b.at))
 	})
 	for i, d := range found {
 		if i == 3 {
@@ -2236,11 +2217,8 @@ type probeSig struct {
 // sortCounts orders tallies most first, then by name, as tally's
 // own listing does.
 func sortCounts(list []scanCount) []scanCount {
-	sort.SliceStable(list, func(i, j int) bool {
-		if list[i].N != list[j].N {
-			return list[i].N > list[j].N
-		}
-		return list[i].Name < list[j].Name
+	slices.SortStableFunc(list, func(a, b scanCount) int {
+		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Name, b.Name))
 	})
 	return list
 }
@@ -2310,7 +2288,7 @@ func prepScanView(v *scanPageView) {
 				}
 				vals = append(vals, tv)
 			}
-			sort.SliceStable(vals, func(i, j int) bool { return vals[i].line > vals[j].line })
+			slices.SortStableFunc(vals, func(a, b scanTypeValue) int { return cmp.Compare(b.line, a.line) })
 			if len(vals) > 12 {
 				vals = vals[:12]
 			}
@@ -2370,7 +2348,7 @@ func fillLocalRosters(l *localReading) {
 		}
 	}
 	capList := func(ps []localPilot) ([]localPilot, int) {
-		sort.Slice(ps, func(i, j int) bool { return ps[i].Name < ps[j].Name })
+		slices.SortFunc(ps, func(a, b localPilot) int { return cmp.Compare(a.Name, b.Name) })
 		if len(ps) > scanRosterCap {
 			return ps[:scanRosterCap], len(ps) - scanRosterCap
 		}
@@ -2558,7 +2536,7 @@ func (app *Application) handleScanPage(w http.ResponseWriter, r *http.Request) {
 			}
 			v.Killers = append(v.Killers, k)
 		}
-		sort.SliceStable(v.Killers, func(i, j int) bool { return v.Killers[i].Kills > v.Killers[j].Kills })
+		slices.SortStableFunc(v.Killers, func(a, b scanKiller) int { return cmp.Compare(b.Kills, a.Kills) })
 	}
 	uid := app.userID(ctx)
 	v.Mine = uid > 0 && row.UserID == uid

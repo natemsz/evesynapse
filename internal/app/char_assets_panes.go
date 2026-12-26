@@ -1,9 +1,11 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -401,7 +403,7 @@ func (app *Application) buildAssetMatrix(ctx context.Context, datas []*assetChar
 		cands = append(cands, r...)
 		cans = append(cans, c...)
 	}
-	sort.Slice(cans, func(i, j int) bool { return cans[i].Name < cans[j].Name })
+	slices.SortFunc(cans, func(a, b assetCanCard) int { return cmp.Compare(a.Name, b.Name) })
 	for i := range cans {
 		cans[i].HueClass = fmt.Sprintf("can-h%d", i%4)
 	}
@@ -880,9 +882,7 @@ func (app *Application) buildAssetInspector(ctx context.Context, cd *assetCharDa
 			return
 		}
 		nested := append([]esi.Asset(nil), cd.ix.children[parent.ItemID]...)
-		sort.SliceStable(nested, func(i, j int) bool {
-			return cd.ix.nameOf(nested[i].TypeID) < cd.ix.nameOf(nested[j].TypeID)
-		})
+		slices.SortStableFunc(nested, func(a, b esi.Asset) int { return cmp.Compare(cd.ix.nameOf(a.TypeID), cd.ix.nameOf(b.TypeID)) })
 		sub := "in " + strings.Join(chain, " › ")
 		if bay != "" {
 			sub = bay + " · " + sub
@@ -897,9 +897,7 @@ func (app *Application) buildAssetInspector(ctx context.Context, cd *assetCharDa
 	}
 
 	kids := append([]esi.Asset(nil), cd.ix.children[ship.ItemID]...)
-	sort.SliceStable(kids, func(i, j int) bool {
-		return cd.ix.nameOf(kids[i].TypeID) < cd.ix.nameOf(kids[j].TypeID)
-	})
+	slices.SortStableFunc(kids, func(a, b esi.Asset) int { return cmp.Compare(cd.ix.nameOf(a.TypeID), cd.ix.nameOf(b.TypeID)) })
 	for _, kid := range kids {
 		fam := assetFlagFamily(kid.LocationFlag)
 		sub := ""

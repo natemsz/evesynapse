@@ -1,10 +1,11 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
@@ -109,13 +110,13 @@ func (app *Application) handleSearchPage(w http.ResponseWriter, r *http.Request)
 			view.Regions = append(view.Regions, searchHit{ID: s.RegionID, Name: s.RegionName})
 		}
 	}
-	sort.Slice(view.Regions, func(i, j int) bool { return view.Regions[i].Name < view.Regions[j].Name })
+	slices.SortFunc(view.Regions, func(a, b searchHit) int { return cmp.Compare(a.Name, b.Name) })
 	ids := make([]int64, len(view.Regions))
 	names := make([]string, len(view.Regions))
 	for i, r := range view.Regions {
 		ids[i], names[i] = r.ID, r.Name
 	}
-	view.RegionPicker = namedRegionPicker("region", "Any region", view.RegionID, ids, names)
+	view.RegionPicker = namedRegionPicker("Any region", view.RegionID, ids, names)
 	if !seen[view.RegionID] {
 		view.RegionID = 0
 	}

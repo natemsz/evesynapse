@@ -1,11 +1,11 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
 	"slices"
-	"sort"
 	"time"
 
 	db "evesynapse/internal/db/sqlc"
@@ -154,11 +154,8 @@ func (app *Application) prepareRegionBook(ctx context.Context, regionID int64, n
 	for k := range stations {
 		stationKeys = append(stationKeys, k)
 	}
-	sort.Slice(stationKeys, func(i, j int) bool {
-		if stationKeys[i].LocationID != stationKeys[j].LocationID {
-			return stationKeys[i].LocationID < stationKeys[j].LocationID
-		}
-		return stationKeys[i].TypeID < stationKeys[j].TypeID
+	slices.SortFunc(stationKeys, func(a, b stationKey) int {
+		return cmp.Or(cmp.Compare(a.LocationID, b.LocationID), cmp.Compare(a.TypeID, b.TypeID))
 	})
 
 	leaderAcc, leaderKeys := app.prepareStationLeaderboard(ctx, regionID, nb, priceByType, regionAnchors, forgeAnchors)

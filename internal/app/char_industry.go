@@ -1,12 +1,13 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
 	"net/http"
 	"net/url"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
@@ -335,11 +336,8 @@ func (app *Application) fillBlueprints(ctx context.Context, r *http.Request, own
 		}
 		rows = append(rows, row)
 	}
-	sort.Slice(rows, func(i, j int) bool {
-		if rows[i].ProductCategory != rows[j].ProductCategory {
-			return rows[i].ProductCategory < rows[j].ProductCategory
-		}
-		return rows[i].Name < rows[j].Name
+	slices.SortFunc(rows, func(a, b blueprintRow) int {
+		return cmp.Or(cmp.Compare(a.ProductCategory, b.ProductCategory), cmp.Compare(a.Name, b.Name))
 	})
 	scope := strconv.FormatInt(view.CharacterID, 10)
 	if view.All {

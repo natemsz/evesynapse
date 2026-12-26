@@ -16,10 +16,12 @@ package app
 // ---------------------------------------------------------------------------
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -805,7 +807,7 @@ func killFitEFT(names *killNames, ship string, items []killItem) string {
 			if len(ls) == 0 {
 				continue
 			}
-			sort.SliceStable(ls, func(a, c int) bool { return ls[a].qty < ls[c].qty })
+			slices.SortStableFunc(ls, func(a, b line) int { return cmp.Compare(a.qty, b.qty) })
 			b.WriteString(names.typeName(ls[0].id))
 			if len(ls) > 1 {
 				b.WriteString(", ")
@@ -921,7 +923,7 @@ func (app *Application) fillKillDetail(ctx context.Context, names *killNames, v 
 	for _, g := range groups {
 		v.Slots = append(v.Slots, *g)
 	}
-	sort.Slice(v.Slots, func(i, j int) bool { return order[v.Slots[i].Label] < order[v.Slots[j].Label] })
+	slices.SortFunc(v.Slots, func(a, b killSlotGroup) int { return cmp.Compare(order[a.Label], order[b.Label]) })
 
 	atk := km.Attackers
 	sort.SliceStable(atk, func(i, j int) bool {

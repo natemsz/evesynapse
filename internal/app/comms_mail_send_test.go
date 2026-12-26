@@ -121,10 +121,17 @@ func TestMailSend(t *testing.T) {
 		t.Fatalf("mail was posted with Authorization %q, want the sender's token", transport.tokens[0])
 	}
 
-	// Several recipients, one typed twice. The name a pilot shares with a
-	// corporation goes to the one picked from the suggestions.
+	// A name that a pilot shares with a corporation goes to neither until
+	// the reader says which.
+	page = send("90000001", "Signal Works", "Both", "Hello")
+	mustContain(t, "/mail/send/ (shared name)", page, "Write Signal Works (pilot) or Signal Works (corporation) to say which you mean.")
+	if n := len(transport.sent()); n != 1 {
+		t.Fatalf("%d mail(s) posted after a shared name, want still 1", n)
+	}
+
+	// Several recipients, one of them typed and ticked.
 	if code, page := postForm(t, app, cookie, "/mail/send/", url.Values{
-		"character": {"90000001"}, "to": {"member one, Signal Works, "}, "contact": {"Member One"}, "picked": {"98000002,"},
+		"character": {"90000001"}, "to": {"member one, Signal Works (corporation), "}, "contact": {"Member One (pilot)"},
 		"subject": {"Both"}, "body": {"Hello"},
 	}); code != http.StatusOK || !strings.Contains(page, "Mail sent.") {
 		t.Fatalf("mail to two: status %d, want it sent", code)
@@ -134,7 +141,7 @@ func TestMailSend(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := fmt.Sprint(payload.Recipients); got != "[{93300001 character} {98000002 corporation}]" {
-		t.Fatalf("recipients = %s, want the pilot and the picked corporation", got)
+		t.Fatalf("recipients = %s, want the pilot once and the corporation", got)
 	}
 
 	// Refused for a missing scope: the form comes back saying so,

@@ -91,7 +91,7 @@
 {{if .CanSend}}
 <form method="post" action="/mail/send/" class="ml-quick">
   <input type="hidden" name="character" value="{{$.Mail.CharacterID}}">
-  <input type="hidden" name="to" value="{{.From}}">
+  <input type="hidden" name="to" value="{{.ReplyTo}}">
   <input type="hidden" name="subject" value="{{.QuickSubject}}">
   <input type="hidden" name="back" value="{{.Back}}">
   <label class="ml-quick-l">Quick reply to {{.From}}<textarea name="body" rows="3" required placeholder="Write a reply"></textarea></label>

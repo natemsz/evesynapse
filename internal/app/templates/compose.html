@@ -25,11 +25,10 @@
 <form method="post" action="/mail/send/" id="mail-form" class="l-stack mc-form">
   <input type="hidden" name="character" value="{{$c.CharacterID}}">
   {{if $c.Back}}<input type="hidden" name="back" value="{{$c.Back}}">{{end}}
-  <input type="hidden" name="picked" id="mail-picked" value="{{$c.Picked}}">
   <div class="mc-field"><label for="mail-to"><small>To (characters, corporations or alliances, separated by commas)</small></label>
     <div class="mc-to">
       <span class="searchwrap">
-        <input type="text" name="to" id="mail-to" value="{{$c.To}}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="mail-to-suggest" aria-autocomplete="list" data-suggest="/mail/suggest?character={{$c.CharacterID}}" data-suggest-list data-suggest-target="mail-picked">
+        <input type="text" name="to" id="mail-to" value="{{$c.To}}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="mail-to-suggest" aria-autocomplete="list" data-suggest="/mail/suggest?character={{$c.CharacterID}}" data-suggest-list>
         <ul class="suggest" id="mail-to-suggest" role="listbox" hidden></ul>
       </span>
       {{if $c.Contacts}}<a class="btn btn-quiet" href="#mail-contacts" data-open-modal="mail-contacts" aria-haspopup="dialog">Contacts</a>{{end}}
@@ -55,7 +54,7 @@
       <thead><tr><th>Name</th><th>Kind</th><th class="num">Standing</th></tr></thead>
       <tbody>
       {{range .}}<tr class="mc-contact" data-search="{{.Name}} {{.Kind}}">
-        <td><label class="check-row"><input type="checkbox" name="contact" value="{{.Name}}" form="mail-form" data-adds-to="mail-to"> {{.Name}}</label></td>
+        <td><label class="check-row"><input type="checkbox" name="contact" value="{{.Address}}" form="mail-form" data-adds-to="mail-to"> {{.Name}}</label></td>
         <td>{{.Kind}}</td>
         <td class="num {{signClass .Standing}}">{{.Standing}}</td>
       </tr>{{end}}

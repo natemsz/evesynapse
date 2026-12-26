@@ -92,7 +92,7 @@ func (app *mod) fitFromDNA(ctx context.Context, dna string) (mailFit, bool) {
 func replyHref(charID int64, d *mailDetail, back string) string {
 	v := url.Values{}
 	v.Set("character", strconv.FormatInt(charID, 10))
-	v.Set("to", d.From)
+	v.Set("to", d.ReplyTo)
 	v.Set("subject", prefixSubject("Re: ", d.Subject))
 	v.Set("back", back)
 	return "/mail/compose/?" + v.Encode()

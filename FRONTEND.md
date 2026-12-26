@@ -417,8 +417,10 @@ A box that names its own feed needs no script: `data-suggest="<url>"`,
 with `data-suggest-target="<id>"` for a hidden field that takes the
 picked id. **Several names in one box** (a mail's recipients): add
 `data-suggest-list`. The names are separated by commas, the suggestions
-are for the one the caret is in, and the hidden field collects the id of
-every pick. A checkbox with `data-adds-to="<box id>"` puts its value in
+are for the one the caret is in, and a pick writes the row's `value`, or
+its name. The box is the only record of what was picked, so where a name
+can mean two things the feed's `value` says which: Mail writes `Signal
+Works (corporation)`. A checkbox with `data-adds-to="<box id>"` puts its value in
 that box and takes it out again; Mail's contact book is the worked
 example.
 

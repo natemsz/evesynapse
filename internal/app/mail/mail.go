@@ -59,6 +59,7 @@ type mailDetail struct {
 	Body    template.HTML // sanitized; never raw ESI HTML, game links mapped to EveSynapse pages
 	// Answering and fits:
 	Fits         []mailFit // fittings linked in the body, for the fitting tool
+	ReplyTo      string    // the sender, as the To box writes them
 	ReplyHref    string
 	ForwardHref  string
 	QuickSubject string
@@ -205,6 +206,7 @@ func (app *mod) handleMail(w http.ResponseWriter, r *http.Request) {
 			bq := r.URL.Query()
 			bq.Del("sent")
 			back := r.URL.Path + "?" + bq.Encode()
+			detail.ReplyTo = address(detail.From, recipientKinds["character"])
 			detail.ReplyHref = replyHref(active.CharacterID, detail, back)
 			detail.ForwardHref = forwardHref(active.CharacterID, detail, plainBody(mail.Body), back)
 			detail.QuickSubject = prefixSubject("Re: ", mail.Subject)
@@ -312,8 +314,7 @@ func (app *mod) handleMailMarkRead(w http.ResponseWriter, r *http.Request) {
 type mailComposeView struct {
 	CharacterID   int64
 	CharacterName string
-	To            string // the names typed so far, separated by commas
-	Picked        string // ids of the names picked from the suggestions
+	To            string // the recipients so far, separated by commas
 	Contacts      []contact
 	Subject       string // sticky subject on error
 	Body          string // sticky body on error
@@ -374,7 +375,7 @@ func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 		data.MailChars = links
 	}
 	view := &mailComposeView{
-		CharacterID: charID, To: strings.Join(names, ", "), Picked: r.Form.Get("picked"), Subject: subject, Body: body,
+		CharacterID: charID, To: strings.Join(names, ", "), Subject: subject, Body: body,
 		Back: safeBack(r.Form.Get("back")),
 	}
 	if active.CharacterID != 0 {
@@ -414,14 +415,14 @@ func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	to, unknown, err := app.recipientsFor(ctx, names, recipientPreference(view.Picked, view.Contacts))
+	to, refusal, err := app.recipientsFor(ctx, names)
 	if err != nil {
 		logging.Errorf("mail send: resolve %d names: %v", len(names), err)
 		fail("Could not look up the recipients. Check the spelling and try again.")
 		return
 	}
-	if len(unknown) > 0 {
-		fail("No character, corporation, or alliance named " + strings.Join(unknown, " or ") + " found.")
+	if refusal != "" {
+		fail(refusal)
 		return
 	}
 
@@ -452,7 +453,7 @@ func (app *mod) handleMailSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view.Sent = true
-	view.To, view.Picked, view.Subject, view.Body = "", "", "", ""
+	view.To, view.Subject, view.Body = "", "", ""
 	app.deps.Render(ctx, w, http.StatusOK, "compose.html", data)
 }
 

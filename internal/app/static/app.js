@@ -2381,7 +2381,7 @@
     // names a hidden field (data-suggest-target) that takes what
     // was picked, until the box is typed in again. A box of several
     // names (data-suggest-list) gets the pick in place of the name
-    // being typed, and its hidden field collects every pick.
+    // being typed.
     Array.prototype.forEach.call(root.querySelectorAll("input[data-suggest]"), function (input) {
       var base = input.getAttribute("data-suggest");
       var target = document.getElementById(input.getAttribute("data-suggest-target") || "");
@@ -2394,10 +2394,9 @@
           if (it.url) { window.location.href = it.url; return; }
           if (several) {
             var part = suggestPart(input);
-            input.value = input.value.slice(0, part.from) + it.name + input.value.slice(part.to);
+            input.value = input.value.slice(0, part.from) + (it.value || it.name) + input.value.slice(part.to);
             listNames(input, listedNames(input).filter(function (n, i, all) { return all.findIndex(function (m) { return sameName(m, n); }) === i; }));
             tickListed(input);
-            if (target) target.value += it.id + ",";
             return;
           }
           input.value = it.name;
@@ -4990,7 +4989,7 @@
     }, function () {
       // The request itself failed: fall back to the plain post, unless
       // a later edit is still to be sent and answers for both.
-      if (!--planEditsLeft) form.submit();
+      if (!--planEditsLeft && editor.isConnected) form.submit();
     });
   });
 

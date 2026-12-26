@@ -32,8 +32,8 @@ func TestAbyssalPriorFeatureSpecDropsLogM(t *testing.T) {
 	}
 
 	rolls := map[int64]float64{68: 440, 73: 3800}
-	vPooledSmall := abyssalExtractFeatures(pooledSpec, rolls, canonBase, 0.2, 0.3, 0, math.Log(10e6))
-	vPooledCap := abyssalExtractFeatures(pooledSpec, rolls, canonBase, 0.2, 0.3, 0, math.Log(5e9))
+	vPooledSmall := abyssalExtractFeatures(pooledSpec, rolls, canonBase, 0.2, 0.3, math.Log(10e6))
+	vPooledCap := abyssalExtractFeatures(pooledSpec, rolls, canonBase, 0.2, 0.3, math.Log(5e9))
 	if len(vPooledSmall) != len(pooledSpec.Monotone) {
 		t.Fatalf("pooled feature len = %d, want %d", len(vPooledSmall), len(pooledSpec.Monotone))
 	}
@@ -41,8 +41,8 @@ func TestAbyssalPriorFeatureSpecDropsLogM(t *testing.T) {
 		t.Fatalf("Tier-2 pooled spec should still include logM")
 	}
 
-	vSmall := abyssalExtractFeatures(priorSpec, rolls, canonBase, 0.2, 0.3, 0, math.Log(10e6))
-	vCapital := abyssalExtractFeatures(priorSpec, rolls, canonBase, 0.2, 0.3, 0, math.Log(5e9))
+	vSmall := abyssalExtractFeatures(priorSpec, rolls, canonBase, 0.2, 0.3, math.Log(10e6))
+	vCapital := abyssalExtractFeatures(priorSpec, rolls, canonBase, 0.2, 0.3, math.Log(5e9))
 	if len(vSmall) != len(priorSpec.Monotone) {
 		t.Fatalf("prior feature len = %d, want %d", len(vSmall), len(priorSpec.Monotone))
 	}
@@ -61,7 +61,7 @@ func TestAbyssalPriorFeatureSpecDropsLogM(t *testing.T) {
 		rows[i] = abyssalLearnRow{
 			ItemID:   int64(1000 + i),
 			IssuerID: int64(5000 + i),
-			X:        abyssalExtractFeatures(priorSpec, r, canonBase, zL, zL+0.1, 0, math.Log(10e6)),
+			X:        abyssalExtractFeatures(priorSpec, r, canonBase, zL, zL+0.1, math.Log(10e6)),
 			Y:        zL + 0.15 + 0.01*float64(i%5),
 			W:        1,
 			ZL:       zL,

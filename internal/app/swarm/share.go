@@ -259,7 +259,7 @@ func (app *Mod) ServeSwarmAlliance(ctx context.Context, key string) (string, tim
 	})
 }
 
-func (app *Mod) applySwarmOrg(ctx context.Context, dec *json.Decoder, kind, key string, stamp time.Time, label string, decode func(string) (any, bool), save func(int64, string) error) error {
+func (app *Mod) applySwarmOrg(ctx context.Context, dec *json.Decoder, kind, key string, label string, decode func(string) (any, bool), save func(int64, string) error) error {
 	var body SwarmOrgPayload
 	if err := dec.Decode(&body); err != nil {
 		return err
@@ -792,7 +792,7 @@ func (app *Mod) ApplySwarmEntry(ctx context.Context, kind, key, payload string, 
 		applied.RowStamp = sql.NullTime{}
 		app.AddSwarmCounter(ctx, SwarmCounterAppliedNames, 1)
 	case SwarmKindCorporation:
-		if err := app.applySwarmOrg(ctx, dec, kind, key, stamp, "corporation",
+		if err := app.applySwarmOrg(ctx, dec, kind, key, "corporation",
 			func(raw string) (any, bool) { return module.DecodeCorpPayload(raw) },
 			func(id int64, encoded string) error {
 				return app.Queries.SetCorporationRecord(ctx, db.SetCorporationRecordParams{
@@ -802,7 +802,7 @@ func (app *Mod) ApplySwarmEntry(ctx context.Context, kind, key, payload string, 
 			return err
 		}
 	case SwarmKindAlliance:
-		if err := app.applySwarmOrg(ctx, dec, kind, key, stamp, "alliance",
+		if err := app.applySwarmOrg(ctx, dec, kind, key, "alliance",
 			func(raw string) (any, bool) { return module.DecodeAlliancePayload(raw) },
 			func(id int64, encoded string) error {
 				return app.Queries.SetAllianceRecord(ctx, db.SetAllianceRecordParams{

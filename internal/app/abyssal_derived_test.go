@@ -63,8 +63,8 @@ func TestAbyssalDerivedMonotonicityNegativeSDEAttrs(t *testing.T) {
 		Pooled:    false,
 	}
 	baseCap := map[int64]float64{67: 1000, 2267: -25}
-	fWeak := abyssalExtractFeatures(specCap, map[int64]float64{67: 1000, 2267: -20}, baseCap, 0, 0, 0, 0)
-	fStrong := abyssalExtractFeatures(specCap, map[int64]float64{67: 1000, 2267: -28}, baseCap, 0, 0, 0, 0)
+	fWeak := abyssalExtractFeatures(specCap, map[int64]float64{67: 1000, 2267: -20}, baseCap, 0, 0, 0)
+	fStrong := abyssalExtractFeatures(specCap, map[int64]float64{67: 1000, 2267: -28}, baseCap, 0, 0, 0)
 	if len(fWeak) != len(specCap.Monotone) || len(fStrong) != len(specCap.Monotone) {
 		t.Fatalf("capacitor_battery feature len mismatch: got %d/%d, want %d", len(fWeak), len(fStrong), len(specCap.Monotone))
 	}
@@ -78,8 +78,8 @@ func TestAbyssalDerivedMonotonicityNegativeSDEAttrs(t *testing.T) {
 	// cancels out so size tiers align.
 	specCapPooled := specCap
 	specCapPooled.Pooled = true
-	fLarge := abyssalExtractFeatures(specCapPooled, map[int64]float64{67: 5000, 2267: -25}, map[int64]float64{67: 5000, 2267: -25}, 0, 0, 0, 0)
-	fSmall := abyssalExtractFeatures(specCapPooled, map[int64]float64{67: 500, 2267: -25}, map[int64]float64{67: 500, 2267: -25}, 0, 0, 0, 0)
+	fLarge := abyssalExtractFeatures(specCapPooled, map[int64]float64{67: 5000, 2267: -25}, map[int64]float64{67: 5000, 2267: -25}, 0, 0, 0)
+	fSmall := abyssalExtractFeatures(specCapPooled, map[int64]float64{67: 500, 2267: -25}, map[int64]float64{67: 500, 2267: -25}, 0, 0, 0)
 	if math.Abs(fLarge[len(specCap.AttrIDs)]-fSmall[len(specCap.AttrIDs)]) > 1e-9 {
 		t.Errorf("eff_cap_vs_neut should be pooled-normalized across sizes: large=%v small=%v", fLarge[len(specCap.AttrIDs)], fSmall[len(specCap.AttrIDs)])
 	}
@@ -96,9 +96,9 @@ func TestAbyssalDerivedMonotonicityNegativeSDEAttrs(t *testing.T) {
 		Monotone:  []int{1, 1, 1, 0, 0}, // 2 attrs + 1 derived + zL + logMType
 		Pooled:    true,
 	}
-	fT1 := abyssalExtractFeatures(specSiege, map[int64]float64{2347: 100, 2346: -50}, map[int64]float64{2347: 100, 2346: -50}, 0, 0, 0, 0)
-	fT2 := abyssalExtractFeatures(specSiege, map[int64]float64{2347: 115, 2346: -50}, map[int64]float64{2347: 115, 2346: -50}, 0, 0, 0, 0)
-	fFast := abyssalExtractFeatures(specSiege, map[int64]float64{2347: 100, 2346: -55}, map[int64]float64{2347: 100, 2346: -50}, 0, 0, 0, 0)
+	fT1 := abyssalExtractFeatures(specSiege, map[int64]float64{2347: 100, 2346: -50}, map[int64]float64{2347: 100, 2346: -50}, 0, 0, 0)
+	fT2 := abyssalExtractFeatures(specSiege, map[int64]float64{2347: 115, 2346: -50}, map[int64]float64{2347: 115, 2346: -50}, 0, 0, 0)
+	fFast := abyssalExtractFeatures(specSiege, map[int64]float64{2347: 100, 2346: -55}, map[int64]float64{2347: 100, 2346: -50}, 0, 0, 0)
 	dT1 := fT1[len(specSiege.AttrIDs)]
 	dT2 := fT2[len(specSiege.AttrIDs)]
 	dFast := fFast[len(specSiege.AttrIDs)]
@@ -151,7 +151,7 @@ func TestAbyssalPropulsionSpeedPerSigDisplayOnly(t *testing.T) {
 		CanonBase: map[int64]float64{20: 500, 554: 500},
 		Monotone:  []int{1, 1, 0},
 	}
-	vec := abyssalExtractFeatures(spec, in.Rolls, in.Base, 0, 0, 0, 0)
+	vec := abyssalExtractFeatures(spec, in.Rolls, in.Base, 0, 0, 0)
 	if len(vec) != 3 {
 		t.Fatalf("propulsion_module feature vector len = %d, want 3 (2 attrs + logMType, no derived feature)", len(vec))
 	}
@@ -283,7 +283,7 @@ func TestAbyssalDerivedAllFamiliesFeatureLenAndFinite(t *testing.T) {
 	for _, fam := range families {
 		for _, pooled := range []bool{false, true} {
 			spec := buildAbyssalFeatureSpec(fam, weights, highGood, canonBase, pooled, false)
-			x := abyssalExtractFeatures(spec, zeroRolls, canonBase, 0.1, 0.2, 0, math.Log(50e6))
+			x := abyssalExtractFeatures(spec, zeroRolls, canonBase, 0.1, 0.2, math.Log(50e6))
 			if len(x) != len(spec.Monotone) {
 				t.Errorf("%s (pooled=%v): len(x)=%d, want %d", fam, pooled, len(x), len(spec.Monotone))
 			}
@@ -355,7 +355,7 @@ func TestAbyssalHeatSinkAndMagStabGainPerCPU(t *testing.T) {
 		spec := buildAbyssalFeatureSpec(fam, []db.AbyssalFamilyWeight{
 			{AttributeID: 64, Weight: 1.0}, {AttributeID: 204, Weight: 1.0}, {AttributeID: 50, Weight: 0.3},
 		}, map[int64]bool{64: true, 204: false, 50: false}, base, false, false)
-		x := abyssalExtractFeatures(spec, rolls, base, 0, 0, 0, 0)
+		x := abyssalExtractFeatures(spec, rolls, base, 0, 0, 0)
 		// 3 raw attrs + dps_mult + (dps_mult-1)/cpu + zL
 		gotFeat := x[4]
 		if math.Abs(gotFeat-wantGainPerCPU) > 1e-6 {

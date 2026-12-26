@@ -560,15 +560,6 @@ func (app *Application) handleAssets(w http.ResponseWriter, r *http.Request) {
 	} else if sid := sessionCharID(app.sessions, ctx); sid == 0 || !pick(sid) {
 		active = characters[0]
 	}
-	for _, ch := range characters {
-		data.AssetsChars = append(data.AssetsChars, assetCharLink{
-			ID:     ch.CharacterID,
-			Name:   ch.Name,
-			Active: ch.CharacterID == active.CharacterID,
-			Image:  portraitURL(ch.CharacterID, 64),
-		})
-	}
-
 	data.Assets = app.buildAssetsPage(ctx, userID, characters, active, r.URL.Query())
 	app.attachAssetSparks(ctx, data.Assets)
 	app.render(ctx, w, http.StatusOK, "assets.html", data)

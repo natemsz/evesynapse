@@ -118,9 +118,7 @@ type briefingLine struct {
 }
 
 type briefingWidget struct {
-	Lines     []briefingLine
-	HTMLLines []template.HTML // Lines rendered (template.HTML conversion of html)
-	// Items are the same lines with their severity, for the
+	// Items are the briefing's lines with their severity, for the
 	// module's cards and its severity tabs; Counts tally them.
 	Items []briefingItem
 	// Stacks are the items grouped by kind, in the order their
@@ -522,8 +520,6 @@ func (app *Application) buildBriefing(ctx context.Context, bundles []*charSnaps,
 		visible = visible[:briefingCap]
 	}
 	for _, l := range visible {
-		w.Lines = append(w.Lines, l)
-		w.HTMLLines = append(w.HTMLLines, template.HTML(l.html))
 		it := briefingItemOf(l)
 		w.Items = append(w.Items, it)
 		switch it.Severity {

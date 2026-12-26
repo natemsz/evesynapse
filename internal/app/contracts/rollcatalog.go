@@ -518,7 +518,7 @@ func buildRollAttrMeta(attrID int64, a *rollAttrAccum, names map[int64]string) *
 	if a == nil || len(a.variants) == 0 {
 		return nil
 	}
-	unit := attrUnitSymbol(attrID, a.unitID, a.sdeName)
+	unit := attrUnitSymbol(attrID, a.unitID)
 	attrName := names[attrID]
 	if attrName == "" {
 		attrName = attrDisplayName(attrID, a.sdeName)

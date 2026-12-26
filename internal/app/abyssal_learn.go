@@ -419,7 +419,7 @@ func abyssalDerivedMonotone(family string) []int {
 // abyssalExtractFeatures turns an item's effective stats (rolls merged
 // over its base stats, never hiding unrolled attributes behind NaN) plus
 // its provenance-free ladder anchor z_L into the feature vector for spec.
-func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float64, zL, zRec, zPool, logMType float64) []float64 {
+func abyssalExtractFeatures(spec abyssalFeatureSpec, rolls, base map[int64]float64, zL, zRec, logMType float64) []float64 {
 	eff := func(id int64) (float64, bool) {
 		if v, ok := rolls[id]; ok {
 			return v, true

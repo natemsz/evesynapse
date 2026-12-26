@@ -1693,7 +1693,7 @@ func (app *page) storedResult(ctx context.Context, row db.UserAppraisal) (*resul
 // saved table ("The Forge • Worth"), from the snapshot
 // the list query already read, no extra read. Snapshots
 // stored before the basis was kept have none to show.
-func (app *page) savedBasisText(ctx context.Context, row db.UserAppraisal) string {
+func (app *page) savedBasisText(row db.UserAppraisal) string {
 	snap := storedSnapshot(row)
 	if snap == nil || snap.Basis.RegionID == 0 {
 		return ""
@@ -1815,7 +1815,7 @@ func (app *page) savedListPage(ctx context.Context, userID, beforeID, afterID, a
 			ID: row.ID, Created: humanize.Moment(row.CreatedAt),
 			Total: esi.FormatISK(row.TotalValue), Priced: row.PricedLines, TotalLn: row.TotalLines,
 			ShareURL: "/market/appraise/s/" + row.ShareToken + "/",
-			Basis:    app.savedBasisText(ctx, row), Failed: row.TotalValue == 0,
+			Basis:    app.savedBasisText(row), Failed: row.TotalValue == 0,
 		})
 	}
 	var newerURL, olderURL string
@@ -1858,7 +1858,7 @@ func (app *page) anonSavedList(ctx context.Context, tokens []string) []savedRow 
 			ID: row.ID, Created: humanize.Moment(row.CreatedAt),
 			Total: esi.FormatISK(row.TotalValue), Priced: row.PricedLines, TotalLn: row.TotalLines,
 			ShareURL: "/market/appraise/s/" + row.ShareToken + "/", Anon: true,
-			Basis: app.savedBasisText(ctx, row), Failed: row.TotalValue == 0,
+			Basis: app.savedBasisText(row), Failed: row.TotalValue == 0,
 		})
 	}
 	return out
@@ -2183,7 +2183,7 @@ func (app *page) storedBasis(ctx context.Context, row db.UserAppraisal) pricingB
 			return b
 		}
 	}
-	return app.defaultBasis(ctx)
+	return app.defaultBasis()
 }
 
 // storedExclude reads a stored row's recorded exclusion

@@ -264,7 +264,7 @@ func realize(sol *Solution, req Request, classes []*planetClass, zs []zref, keep
 			for p, q := range in.col.out {
 				pc.Out[p] += q
 			}
-			pc.Summary = extractionSummary(spec, pc.Out)
+			pc.Summary = extractionSummary(spec)
 		}
 		if pc.Colony == nil {
 			spec.Name = fmt.Sprintf("%s: %s", cl.ptype, pc.Role)
@@ -315,7 +315,7 @@ func realize(sol *Solution, req Request, classes []*planetClass, zs []zref, keep
 		clean(pc.Out)
 		clean(pc.In)
 	}
-	sol.Flows = matchFlows(sol.Colonies, buyVar, sellVar, x)
+	sol.Flows = matchFlows(sol.Colonies, buyVar, x)
 	for _, f := range sol.Flows {
 		sol.HaulM3Day += f.M3Day
 	}
@@ -348,7 +348,7 @@ func trimHead(c *Colony) bool {
 
 // matchFlows pairs what colonies send out with what others need,
 // market purchases filling gaps and sales taking the rest.
-func matchFlows(cols []PlannedColony, buyVar, sellVar map[string]int, x []float64) []Flow {
+func matchFlows(cols []PlannedColony, buyVar map[string]int, x []float64) []Flow {
 	type lot struct {
 		at  int
 		qty float64
@@ -414,7 +414,7 @@ func factorySummary(spec ColonySpec) string {
 	return s + "."
 }
 
-func extractionSummary(spec ColonySpec, out map[string]float64) string {
+func extractionSummary(spec ColonySpec) string {
 	byRaw := map[string][]int{}
 	for _, e := range spec.ECUs {
 		byRaw[e.Raw] = append(byRaw[e.Raw], e.Heads)

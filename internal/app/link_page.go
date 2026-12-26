@@ -48,8 +48,7 @@ type linkView struct {
 	StepBack   string // where a step page's Go back link lands, choice carried
 	Activities []linkActivityCard
 	Features   []linkFeatureView
-	Groups     []linkGroupView // the chosen features by kind of play, with what each permission is for
-	Popular    []linkEnhancementView
+	Groups     []linkGroupView       // the chosen features by kind of play, with what each permission is for
 	Roles      []linkRoleView        // corporation permissions, framed by the in-game role they need
 	Server     []linkEnhancementView // what this server offers on top
 	Count      int                   // permissions EVE will ask for
@@ -351,9 +350,6 @@ func fillLinkView(view *linkView, res linkResolved) {
 			fv.Required = append(fv.Required, linkScopeView{Scope: s.Scope, Unlocks: s.Unlocks})
 		}
 		view.Features = append(view.Features, fv)
-	}
-	for _, e := range res.Enhancements {
-		view.Popular = append(view.Popular, linkEnhancementView{Scope: e.Scope, Unlocks: e.Unlocks, Feature: e.Feature, Ticked: e.Chosen})
 	}
 	for _, r := range res.RoleOptIns {
 		view.Roles = append(view.Roles, linkRoleView{Scope: r.Scope, Unlocks: r.Unlocks, Feature: r.Feature, Roles: r.Roles, Ticked: r.Chosen})

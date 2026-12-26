@@ -32,7 +32,6 @@ type pageData struct {
 	CorpOptions        []corpOption // the corporations the Corporation page can show
 	CorpChars          []assetCharLink
 	Assets             *assetsPageView
-	AssetsChars        []assetCharLink
 	Planets            *planetsView
 	Market             *marketView
 	MarketTrends       *marketTrendsView

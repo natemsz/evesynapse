@@ -182,7 +182,7 @@ func moverDisplayValue(mark, unconstrained float64) float64 {
 	return unconstrained
 }
 
-func periodISKMove(mode string, period int, sortBy string, score, uMark, avgVol7d float64, chg1, chg7, chg30, swing30 sql.NullFloat64, iskMove7d float64) float64 {
+func periodISKMove(mode string, period int, sortBy string, score, uMark, avgVol7d float64, chg1, chg30, swing30 sql.NullFloat64, iskMove7d float64) float64 {
 	if sortBy == moversSortISKMove {
 		return score
 	}
@@ -676,7 +676,7 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		if r.MarkUnconstrained > 0 && r.Value > 0 && math.Abs(r.MarkUnconstrained-r.Value)/r.Value > 0.02 {
 			unconVal = esi.FormatISK(r.MarkUnconstrained)
 		}
-		iskMove := periodISKMove(view.Mode, view.Period, view.Sort, r.Score, uMark, r.AvgVol7d, r.Chg1d, r.Chg7d, r.Chg30d, r.Swing30d, r.IskMove7d)
+		iskMove := periodISKMove(view.Mode, view.Period, view.Sort, r.Score, uMark, r.AvgVol7d, r.Chg1d, r.Chg30d, r.Swing30d, r.IskMove7d)
 		moveSigma := periodMoveSigma(view.Mode, view.Period, view.Sort, r.Score, r.Chg1d, r.Chg7d, r.Chg30d, r.Swing30d)
 		var moveSigmaText, moveSigmaSort string
 		if moveSigma > 0 {

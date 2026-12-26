@@ -254,8 +254,7 @@ type overviewView struct {
 	// The center table (sheet and browse surfaces).
 	Rows           []ovSkillRow
 	RowsNote       string // explains an empty table
-	FoldedGroups   []dirGroup
-	ShowBrowseNote bool // catalog still warming
+	ShowBrowseNote bool   // catalog still warming
 
 	// Active-clone implant strip (sheet and browse surfaces).
 	ShowImplantStrip bool
@@ -915,13 +914,6 @@ func (app *Application) ovRows(ctx context.Context, view *characterView, ov *ove
 		ov.SkillInsp = app.ovInspectorSkill(ctx, view, catByID[target])
 	}
 
-	if st.Query == "" && !st.AllGroups() {
-		for _, g := range ov.DirGroups {
-			if g.Name != selectedGroup {
-				ov.FoldedGroups = append(ov.FoldedGroups, g)
-			}
-		}
-	}
 	if len(ov.Rows) == 0 {
 		switch {
 		case st.Query != "":

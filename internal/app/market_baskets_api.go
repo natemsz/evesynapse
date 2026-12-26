@@ -103,7 +103,7 @@ func (app *Application) handleMarketBasketItemsJSON(w http.ResponseWriter, r *ht
 // items the builder just picked, in the builder's region.
 func (app *Application) handleMarketBasketPrices(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	regionID := app.basketRegion(ctx, r.URL.Query().Get("region"))
+	regionID := app.basketRegion(r.URL.Query().Get("region"))
 	var ids []int64
 	for raw := range strings.SplitSeq(r.URL.Query().Get("types"), ",") {
 		if id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64); err == nil && id > 0 {

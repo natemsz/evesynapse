@@ -8,7 +8,6 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -679,18 +678,7 @@ type kpiTrend struct {
 	Since string // the span compared: "7 days"
 }
 
-type marketExpiry struct {
-	Char    string
-	CharID  int64
-	Item    string
-	TypeID  int64
-	Expires string
-	Left    string
-}
-
-// marketCharRow is one per-character breakdown row of the
-// orders widget (merge mode "per-character", or one half of
-// "both" when the expiring table isn't the breakdown).
+// marketCharRow is one character's row of the orders widget.
 type marketCharRow struct {
 	Char     string
 	CharID   int64
@@ -712,7 +700,6 @@ type marketWidget struct {
 	SellValue   string
 	BuyCount    int
 	BuyValue    string
-	Expiring    []marketExpiry
 	PerChar     []marketCharRow
 	Health      string // One-liner: undercuts + watchlist moves, "" when quiet
 }
@@ -1008,11 +995,6 @@ func (app *Application) buildMarket(ctx context.Context, bundles []*charSnaps, s
 	}
 
 	var sellSum, buySum float64
-	type expiryRow struct {
-		row marketExpiry
-		at  time.Time
-	}
-	var expiring []expiryRow
 	for _, b := range bundles {
 		if !b.ordersKnown {
 			continue
@@ -1021,7 +1003,8 @@ func (app *Application) buildMarket(ctx context.Context, bundles []*charSnaps, s
 		row := marketCharRow{Char: b.ch.Name, CharID: b.ch.CharacterID, NoOrders: true}
 		var cSell, cBuy int
 		var cSellSum, cBuySum float64
-		var soonest *expiryRow
+		var soonest time.Time
+		var soonestType int64
 		for _, o := range b.orders {
 			w.Open++
 			row.Open++
@@ -1037,23 +1020,8 @@ func (app *Application) buildMarket(ctx context.Context, bundles []*charSnaps, s
 				cSell++
 				cSellSum += o.Price * float64(o.VolumeRemain)
 			}
-			if expiry, ok := orderExpiry(o); ok && expiry.After(now) {
-				er := expiryRow{
-					row: marketExpiry{
-						Char:    b.ch.Name,
-						CharID:  b.ch.CharacterID,
-						Item:    app.typeNameOrID(ctx, o.TypeID),
-						TypeID:  o.TypeID,
-						Expires: formatFinish(expiry.UTC().Format(time.RFC3339)),
-						Left:    humanDuration(time.Until(expiry)),
-					},
-					at: expiry,
-				}
-				expiring = append(expiring, er)
-				if soonest == nil || er.at.Before(soonest.at) {
-					cp := er
-					soonest = &cp
-				}
+			if expiry, ok := orderExpiry(o); ok && expiry.After(now) && (soonest.IsZero() || expiry.Before(soonest)) {
+				soonest, soonestType = expiry, o.TypeID
 			}
 		}
 		if cSell > 0 {
@@ -1062,21 +1030,12 @@ func (app *Application) buildMarket(ctx context.Context, bundles []*charSnaps, s
 		if cBuy > 0 {
 			row.Buy = fmt.Sprintf("%d buy · %s ISK in escrow", cBuy, esi.FormatISK(cBuySum))
 		}
-		if soonest != nil {
-			row.Soonest = fmt.Sprintf("%s (in %s)", soonest.row.Item, humanDuration(time.Until(soonest.at)))
+		if !soonest.IsZero() {
+			row.Soonest = fmt.Sprintf("%s (in %s)", app.typeNameOrID(ctx, soonestType), humanDuration(time.Until(soonest)))
 		}
 		w.PerChar = append(w.PerChar, row)
 	}
 	w.AnyData = w.OrdersKnown > 0
-	sort.SliceStable(expiring, func(i, j int) bool {
-		return expiring[i].at.Before(expiring[j].at)
-	})
-	for i, e := range expiring {
-		if i >= 5 {
-			break
-		}
-		w.Expiring = append(w.Expiring, e.row)
-	}
 	if w.Open > 0 {
 		w.SellValue = esi.FormatISK(sellSum)
 		w.BuyValue = esi.FormatISK(buySum)

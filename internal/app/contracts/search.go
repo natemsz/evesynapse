@@ -1515,7 +1515,7 @@ func (app *mod) searchRow(ctx context.Context, memo map[int64]module.PlaceRef, r
 	// module in the contract has its score beside its name.
 	if abData != nil && out.Lead.itemID != 0 {
 		if ab, ok := abData.items[out.Lead.itemID]; ok && ab.Family != "" {
-			out.Abyssal = app.rowAbyssalFor(ctx, ab, abData)
+			out.Abyssal = app.rowAbyssalFor(ab, abData)
 		}
 	}
 
@@ -1700,7 +1700,7 @@ func abyssalPositionText(p float64) string {
 // position -- the best percentile among the family's
 // heaviest non-penalty rolls, the same rolls the position
 // filter tests.
-func (app *mod) rowAbyssalFor(ctx context.Context, ab db.AbyssalItem, data *pageAbyssalData) *rowAbyssal {
+func (app *mod) rowAbyssalFor(ab db.AbyssalItem, data *pageAbyssalData) *rowAbyssal {
 	out := &rowAbyssal{}
 	if ab.Score.Valid {
 		out.Score = int(ab.Score.Float64*100 + 0.5)
@@ -1792,7 +1792,7 @@ func attrDisplayName(attrID int64, sdeName string) string {
 	return strings.ToUpper(out[:1]) + out[1:]
 }
 
-func attrUnitSymbol(attrID, unitID int64, sdeName string) string {
+func attrUnitSymbol(attrID, unitID int64) string {
 	switch attrID {
 	case 50:
 		return "tf"

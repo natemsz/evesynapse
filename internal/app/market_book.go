@@ -359,14 +359,12 @@ func bookAnchor(regionID int64, own, fallback anchorFigures) (float64, anchorSou
 // sideStats is the full order-book statistics set for one side of
 // a book, the stat pack's per-side figures (schema 101). Every
 // figure is per order row, like bookStats. Best is the near
-// extreme (lowest sell, highest buy) and Far the other one; P5 is
-// the five-percent edge on the best side (5 in 100 sells at or
-// under it, 5 in 100 buys at or over it).
+// extreme (lowest sell, highest buy) and Far the other one.
 type sideStats struct {
 	bookStats
-	Avg, Best, Far float64
-	Orders         int64
-	Trim           sideTrim // the typical (Median) and its far flags
+	Best, Far float64
+	Orders    int64
+	Trim      sideTrim // the typical (Median) and its far flags
 }
 
 // summarizeSide computes the full statistics set over one side's
@@ -389,11 +387,6 @@ func summarizeSide(prices []float64, buy bool, anchor float64) sideStats {
 		Orders:    int64(n),
 		Trim:      trim,
 	}
-	var sum float64
-	for _, p := range prices {
-		sum += p
-	}
-	out.Avg = sum / float64(n)
 	if buy {
 		out.Best, out.Far = prices[n-1], prices[0]
 	} else {

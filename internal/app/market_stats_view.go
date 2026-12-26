@@ -71,10 +71,8 @@ func regionPriceRow(row *marketRegionStatRow, ip pricing.ItemPrice, chg7 sql.Nul
 	return true
 }
 
-// valueChanges7 reads typeID's stored 7-day value change in each of
-// regionIDs (market_value_moves chg_7d: the live value against its
-// daily close 7-9 days back), one bounded read.
-func (app *Application) valueChanges7(ctx context.Context, typeID int64, regionIDs []int64, now time.Time) map[int64]sql.NullFloat64 {
+// valueChanges7 reads typeID's stored 7-day value change in each of regionIDs (market_value_moves chg_7d: the live value against its daily close 7 to 9 days back), one bounded read.
+func (app *Application) valueChanges7(ctx context.Context, typeID int64, regionIDs []int64) map[int64]sql.NullFloat64 {
 	out := make(map[int64]sql.NullFloat64, len(regionIDs))
 	if len(regionIDs) == 0 {
 		return out
@@ -122,7 +120,7 @@ func (app *Application) attachRegionStats(ctx context.Context, item *marketItem)
 		ids = append(ids, region.ID)
 	}
 	ids = append(ids, globalMarketRegion)
-	closes := app.valueChanges7(ctx, item.TypeID, ids, now)
+	closes := app.valueChanges7(ctx, item.TypeID, ids)
 	item.RegionStats = item.RegionStats[:0]
 	for _, region := range marketRegions {
 		row := marketRegionStatRow{

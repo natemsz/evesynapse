@@ -100,15 +100,13 @@ func TestTrimSideKeepsOrdersNearTheAnchor(t *testing.T) {
 	}
 }
 
-// The stat pack's per-side set: extremes on the right ends, the
-// five-percent edge on the best side, and the population mean and
-// deviation per order row.
+// The stat pack's per-side set has its extremes on the right ends.
 func TestSummarizeSide(t *testing.T) {
 	if got := summarizeSide(nil, false, 0); got != (sideStats{}) {
 		t.Fatalf("empty side = %+v, want zero", got)
 	}
 	sell := summarizeSide([]float64{8, 4, 6, 2}, false, 0)
-	if sell.Best != 2 || sell.Far != 8 || sell.Avg != 5 || sell.Orders != 4 {
+	if sell.Best != 2 || sell.Far != 8 || sell.Orders != 4 {
 		t.Errorf("sell side = %+v", sell)
 	}
 	buy := summarizeSide([]float64{2, 8, 4, 6}, true, 0)

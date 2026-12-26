@@ -87,7 +87,7 @@ func hubShortName(name string) string {
 // parseHubValue reads a hub parameter: a region id, or a hub
 // name in any case ("Domain", "the forge", "Jita" for The
 // Forge's hub station's region).
-func (app *page) parseHubValue(ctx context.Context, raw string) (int64, string, bool) {
+func (app *page) parseHubValue(raw string) (int64, string, bool) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return 0, "", false
@@ -134,7 +134,7 @@ func clampPercent(p float64) float64 {
 func (app *page) basisFromValues(ctx context.Context, base pricingBasis, q url.Values) pricingBasis {
 	out := base
 	if raw := q.Get("hub"); raw != "" {
-		if id, name, ok := app.parseHubValue(ctx, raw); ok {
+		if id, name, ok := app.parseHubValue(raw); ok {
 			out.RegionID, out.HubName = id, name
 		}
 	}
@@ -174,7 +174,7 @@ func (app *page) basisFromValues(ctx context.Context, base pricingBasis, q url.V
 	return out
 }
 
-func (app *page) defaultBasis(ctx context.Context) pricingBasis {
+func (app *page) defaultBasis() pricingBasis {
 	id := app.deps.DefaultMarketRegion()
 	name, _ := app.deps.MarketHubName(id)
 	return pricingBasis{RegionID: id, HubName: name, Mode: module.AppraisalModeSell, Percent: 100}
@@ -185,27 +185,27 @@ func (app *page) defaultBasis(ctx context.Context) pricingBasis {
 func (app *page) rememberedBasis(ctx context.Context, r *http.Request, userID int64) pricingBasis {
 	if userID > 0 {
 		if pref, err := app.queries.GetUserAppraisalPref(ctx, userID); err == nil {
-			return app.basisFromValues(ctx, app.defaultBasis(ctx), url.Values{
+			return app.basisFromValues(ctx, app.defaultBasis(), url.Values{
 				"hub":  {strconv.FormatInt(pref.HubRegion, 10)},
 				"mode": {pref.Mode},
 				"pct":  {strconv.FormatFloat(pref.Percent, 'f', -1, 64)},
 			})
 		}
-		return app.defaultBasis(ctx)
+		return app.defaultBasis()
 	}
 	if c, err := r.Cookie(anonBasisCookie); err == nil && c.Value != "" {
 		if secret, err := app.anonHistorySecret(ctx); err == nil {
 			if payload, ok := module.VerifySignedValue(secret, c.Value); ok {
 				parts := strings.Split(payload, "|")
 				if len(parts) == 3 {
-					return app.basisFromValues(ctx, app.defaultBasis(ctx), url.Values{
+					return app.basisFromValues(ctx, app.defaultBasis(), url.Values{
 						"hub": {parts[0]}, "mode": {parts[1]}, "pct": {parts[2]},
 					})
 				}
 			}
 		}
 	}
-	return app.defaultBasis(ctx)
+	return app.defaultBasis()
 }
 
 // rememberBasis stores the basis just used.

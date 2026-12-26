@@ -143,7 +143,7 @@ func TestSovTracker(t *testing.T) {
 		`<span class="l-stat-label">Changed hands, 24h</span><span class="l-stat-value">3</span>`,
 		`value="30" aria-label="Defender 30 percent, attackers 70 percent"`,
 		"1DQ1-A", "T5ZI-S", "NOL-M9", "New Holders", "Old Holders", "First Keepers", "Unclaimed", "Capital",
-		`</span><a class="map-jump" href="/map/?system=30004759"`,
+		`1DQ1-A</a><a class="map-jump" href="/map/?system=30004759"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("tracker page lacks %q", want)

@@ -141,11 +141,14 @@ const (
 	queueWidthMax = 300.0
 )
 
+// timelineStepRoom is what "+14d" needs under the bar on a phone.
+const timelineStepRoom = 120.0
+
 // timelineStep is the shortest round step between two ticks that leaves
 // each label its room, for a span drawn width wide.
 func timelineStep(span time.Duration, width float64) time.Duration {
 	const day = 24 * time.Hour
-	fits := func(step time.Duration) bool { return float64(step)/float64(span)*width >= module.TrainingTickRoom }
+	fits := func(step time.Duration) bool { return float64(step)/float64(span)*width >= timelineStepRoom }
 	for _, step := range []time.Duration{time.Hour, 2 * time.Hour, 6 * time.Hour, 12 * time.Hour, day, 2 * day, 7 * day, 14 * day} {
 		if fits(step) {
 			return step
@@ -175,9 +178,9 @@ func buildTimeline(out skillplan.Outcome, now time.Time, rows []skillPlanRow, to
 	if out.QueueOpen {
 		ends = "after "
 	}
-	bar := &module.TrainingBar{}
+	span := time.Duration(out.TotalSecond * float64(time.Second))
+	bar := module.NewTrainingBar(ends + module.TrainingDay(now, out.StartsAt.Add(span)))
 	at := 0.0
-	bar.Tick(0, "Now", "start")
 	if queue := out.StartsAt.Sub(now); queue > 0 {
 		share := queue.Seconds() / (queue.Seconds() + out.TotalSecond) * module.TrainingBarWidth
 		at = min(max(share, queueWidthMin), queueWidthMax)
@@ -191,8 +194,8 @@ func buildTimeline(out skillplan.Outcome, now time.Time, rows []skillPlanRow, to
 	}
 	bar.Key(module.TrainingPlanned, "This plan, "+total)
 	start, width := at, module.TrainingBarWidth-at
-	if start >= module.TrainingTickRoom {
-		bar.Tick(start, ends+module.TrainingDay(now, out.StartsAt), "")
+	if start > 0 {
+		bar.Tick(start, ends+module.TrainingDay(now, out.StartsAt))
 	}
 	prereqs := false
 	for i, st := range out.Steps {
@@ -206,16 +209,10 @@ func buildTimeline(out skillplan.Outcome, now time.Time, rows []skillPlanRow, to
 	if prereqs {
 		bar.Key(module.TrainingPrereq, "Prerequisites in it")
 	}
-	span := time.Duration(out.TotalSecond * float64(time.Second))
 	step := timelineStep(span, width)
-	for t := step; ; t += step {
-		x := start + float64(t)/float64(span)*width
-		if x > module.TrainingBarWidth-1.5*module.TrainingTickRoom {
-			break
-		}
-		bar.Tick(x, tickLabel(t), "")
+	for t := step; t < span; t += step {
+		bar.Tick(start+float64(t)/float64(span)*width, tickLabel(t))
 	}
-	bar.Tick(module.TrainingBarWidth, ends+module.TrainingDay(now, out.StartsAt.Add(span)), "end")
 	return bar
 }
 

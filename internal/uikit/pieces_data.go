@@ -138,10 +138,10 @@ var dataPieces = []Piece{
 	},
 	{
 		ID: "training-bar", Name: "Training timeline", Group: Data,
-		Says: "The training still ahead of a character, to scale from now on: a segment for each level, dates under it, and a legend. Build it from a module.TrainingBar with Segment, Tick and Key. The kinds are module.TrainingNow, TrainingQueued, TrainingPlanned and TrainingPrereq, each with its own color; CutAt marks a segment drawn shorter than it is.",
+		Says: "The training still ahead of a character, to scale from now on: a segment for each level, dates under it, and a legend. Build it from a module.TrainingBar with module.NewTrainingBar, then Segment, Tick and Key. The kinds are module.TrainingNow, TrainingQueued, TrainingPlanned and TrainingPrereq, each with its own color; CutAt marks a segment drawn shorter than it is.",
 		Owns: []string{"l-train", "l-train-ticks"},
 		Narrow: []Form{
-			{"", "It is as wide as the block it sits in. Dates under it need module.TrainingTickRoom between them to stay apart on a phone."},
+			{"", "It is as wide as the block it sits in. Tick leaves out a date that would touch another, and shows one that fits only a wider bar only there."},
 		},
 		Data: exampleTraining(),
 	},
@@ -193,17 +193,15 @@ func exampleHours() []module.DayHour {
 	return module.DayHours([24]int64{2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 2, 3, 1, 0, 2, 4, 6, 9, 14, 21, 18, 11, 6, 3})
 }
 
-// exampleFlow is a fortnight with a good weekend and a bad evening.
+// exampleTraining is a queue of two levels and a plan behind it.
 func exampleTraining() *module.TrainingBar {
-	bar := &module.TrainingBar{}
+	bar := module.NewTrainingBar("Jan 7")
 	bar.Segment(module.TrainingNow, 0, 140, "Mechanics V, 1d 15h")
 	bar.Segment(module.TrainingQueued, 140, 360, "Gunnery IV, 4d 5h")
 	bar.Segment(module.TrainingPrereq, 500, 180, "Engineering IV, 2d 2h")
 	bar.Segment(module.TrainingPlanned, 680, 320, "Shield Operation V, 3d 18h")
-	bar.Tick(0, "Now", "start")
-	bar.Tick(140, "Dec 28", "")
-	bar.Tick(500, "Jan 1", "")
-	bar.Tick(1000, "Jan 7", "end")
+	bar.Tick(140, "Dec 28")
+	bar.Tick(500, "Jan 1")
 	bar.Key(module.TrainingNow, "In training")
 	bar.Key(module.TrainingQueued, "In the queue")
 	bar.Key(module.TrainingPlanned, "This plan")
@@ -211,6 +209,7 @@ func exampleTraining() *module.TrainingBar {
 	return bar
 }
 
+// exampleFlow is a fortnight with a good weekend and a bad evening.
 func exampleFlow() *module.ISKFlow {
 	now := time.Now()
 	flow := module.NewISKFlow(now, 14, 1)

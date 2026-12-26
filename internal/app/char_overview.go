@@ -460,8 +460,6 @@ func ovTraining(view *characterView, now time.Time) ovTrainingView {
 		if undated := ovUndated(view); undated > 0 {
 			tr.Ends, last = humanize.Plural(undated, "queued level")+" without a finish date", "after "
 		}
-		tr.Bar = &module.TrainingBar{}
-		tr.Bar.Tick(0, "Now", "start")
 		for _, e := range view.Catalog {
 			if attrs, known := module.SkillAttrs(view.Attrs, view.AttrsKnown); known && e.TypeID == head.SkillID {
 				tr.SPHour = esi.FormatInt(int64(skillplan.SPPerMinute(e.meta(), attrs)*60+0.5)) + " SP per hour"
@@ -476,7 +474,10 @@ func ovTraining(view *characterView, now time.Time) ovTrainingView {
 		}
 		return module.TrainingDay(now, at)
 	}
-	from, x, ticked := now, 0.0, 0.0
+	if !paused {
+		tr.Bar = module.NewTrainingBar(last + day(end))
+	}
+	from, x := now, 0.0
 	for i, row := range view.Queue {
 		q := queuedLevel{Name: row.Name(), Kind: module.TrainingQueued,
 			Href: view.State.with(func(c *overviewState) { c.SkillID = row.SkillID }).href(view.CharacterID)}
@@ -487,19 +488,13 @@ func ovTraining(view *characterView, now time.Time) ovTrainingView {
 			q.Time, q.Finish = humanize.Duration(row.Finish.Sub(from)), humanize.Moment(row.Finish)
 			to := float64(row.Finish.Sub(now)) / float64(span) * module.TrainingBarWidth
 			tr.Bar.Segment(q.Kind, x, to-x, q.Name+", "+q.Time)
-			if to-ticked >= module.TrainingTickRoom && module.TrainingBarWidth-to >= module.TrainingTickRoom {
-				tr.Bar.Tick(to, day(row.Finish), "")
-				ticked = to
-			}
+			tr.Bar.Tick(to, day(row.Finish))
 			if i < ovLegendLevels {
 				tr.Bar.Key(q.Kind, q.Name+", "+q.Time)
 			}
 			from, x = row.Finish, to
 		}
 		tr.Queue = append(tr.Queue, q)
-	}
-	if !paused {
-		tr.Bar.Tick(module.TrainingBarWidth, last+day(end), "end")
 	}
 	return tr
 }

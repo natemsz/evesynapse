@@ -2351,8 +2351,8 @@ With less room: the bar moves under its figure when there is no room beside it. 
 **Hours of the day** (`/dev/kit/hours`). When in the day something happens, in EVE time: a bar an hour, each as tall as its share of the busiest. Build it with module.DayHours from the 24 counts, which returns nil when nothing was counted; module.BusiestHours puts the busiest three into words.
 With less room: it is as wide as the block it sits in. Its height is --l-hours-h.
 
-**Training timeline** (`/dev/kit/training-bar`). The training still ahead of a character, to scale from now on: a segment for each level, dates under it, and a legend. Build it from a module.TrainingBar with Segment, Tick and Key. The kinds are module.TrainingNow, TrainingQueued, TrainingPlanned and TrainingPrereq, each with its own color; CutAt marks a segment drawn shorter than it is.
-With less room: it is as wide as the block it sits in. Dates under it need module.TrainingTickRoom between them to stay apart on a phone.
+**Training timeline** (`/dev/kit/training-bar`). The training still ahead of a character, to scale from now on: a segment for each level, dates under it, and a legend. Build it from a module.TrainingBar with module.NewTrainingBar, then Segment, Tick and Key. The kinds are module.TrainingNow, TrainingQueued, TrainingPlanned and TrainingPrereq, each with its own color; CutAt marks a segment drawn shorter than it is.
+With less room: it is as wide as the block it sits in. Tick leaves out a date that would touch another, and shows one that fits only a wider bar only there.
 
 **ISK flow** (`/dev/kit/isk-flow`). What was destroyed and what was lost over time: a column a day or a week, above and below one line. Build it with module.NewISKFlow, add each fight, and draw what Drawn returns. It returns nil when no fight was counted.
 With less room: it is as wide as the block it sits in, and its height follows.

@@ -40,7 +40,7 @@
      what the colors mean: from a module.TrainingBar. */}}
 {{define "training-bar"}}<figure class="l-train">
   <svg viewBox="0 0 1000 18" preserveAspectRatio="none" aria-hidden="true">{{range .Segments}}<rect class="{{.Kind}}" x="{{.X}}" width="{{.W}}" height="18"><title>{{.Title}}</title></rect>{{end}}{{with .Cut}}<path d="M{{.}} -4l8 26"/>{{end}}</svg>
-  <div class="l-train-ticks" aria-hidden="true">{{range .Ticks}}<span class="{{geo "l" .Left}}{{with .Edge}} {{.}}{{end}}">{{.Label}}</span>{{end}}</div>
+  <div class="l-train-ticks" aria-hidden="true">{{range .Ticks}}<span class="{{geo "l" .Left}}{{with .Edge}} {{.}}{{end}}{{with .From}} {{.}}{{end}}">{{.Label}}</span>{{end}}</div>
   {{with .Keys}}<figcaption class="chart-legend">{{range .}}<span class="legend-item"><span class="legend-swatch {{.Kind}}" aria-hidden="true"></span>{{.Label}}</span>{{end}}</figcaption>{{end}}
 </figure>{{end}}
 

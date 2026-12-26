@@ -716,11 +716,13 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--hairl
 .l-train path { stroke: var(--surface-pane); stroke-width: 5px; vector-effect: non-scaling-stroke; }
 .l-train .legend-swatch { background: var(--seg); }
 .l-train .chart-legend { margin: var(--space-2) 0 0; }
-.l-train-ticks { position: relative; height: 1.1rem; margin-top: 0.25rem; }
+.l-train-ticks { container: training-dates / inline-size; position: relative; height: 1.1rem; margin-top: 0.25rem; }
 .l-train-ticks > span { position: absolute; top: 0; transform: translateX(-50%); color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .l-train-ticks > .start { transform: none; }
 .l-train-ticks > .end { transform: translateX(-100%); }
 .l-train-ticks > :not(.start, .end)::before { content: ""; position: absolute; left: 50%; top: -0.35rem; width: 1px; height: 0.25rem; background: var(--hairline); }
+@container training-dates (width < 340px) { .l-train-ticks > .from-phone { display: none; } }
+@container training-dates (width < 400px) { .l-train-ticks > .from-wide { display: none; } }
 
 /* ISK flow ({{template "isk-flow" .}}): destroyed above the line, lost
    below it, a column for each day or week. */

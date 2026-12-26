@@ -1597,6 +1597,14 @@
     // that is showing (and lose it back the next frame): names stop
     // blinking in and out as the scale changes.
     var shownLabels = {};
+    // newsworthy is the systems with intel on them, and those next to the
+    // open one.
+    function newsworthy() {
+      var out = {};
+      marks.concat(pings.map(function (p) { return p.i; }), IN && intelOn ? IN.systems : [], sel >= 0 ? G.adj[sel] : [])
+        .forEach(function (i) { out[i] = 1; });
+      return out;
+    }
     // While the 3D view turns (its angle changed since the last frame),
     // names already showing hold their places and no new ones come in:
     // systems slide past each other as it turns, and in crowded space
@@ -1773,16 +1781,19 @@
         return;
       }
 
-      // Tactical: the layer's own labels, every system, the exits.
+      // Tactical: the layer's own labels, every system, the exits. A
+      // compact map leaves out the quiet ones until it is zoomed in.
+      var named = compact && cam.k <= fitK() * 2 ? newsworthy() : null;
       layerLabels(k, ox, oy, label, inPlaceFirst);
       intelLabels(k, ox, oy, label, inPlaceFirst);
       dataLabels(k, ox, oy, label, inPlaceFirst);
       inPlaceFirst(G.membersPrio[region], function (s) { return "t" + s; }, function (s) {
+        if (named && !named[s]) return;
         label(S.n[s], wx(s) * k + ox, wy(s) * k + oy + r + 3, 12, colors.label, null, false, "t" + s);
       });
       var ex = G.exits[region], seen = {}, exits = [];
       for (i = 0; i < ex.length; i++) {
-        if (seen[ex[i][1]]) continue;
+        if (seen[ex[i][1]] || (named && !named[ex[i][1]])) continue;
         seen[ex[i][1]] = 1;
         exits.push(ex[i]);
       }

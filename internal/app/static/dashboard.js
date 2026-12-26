@@ -1,17 +1,9 @@
-// The intel workbench as a dashboard (intel_workbench.html): the
-// thread rows' live poll, a row's report opened in place below them,
-// and the map that follows. The page works without this file: every
-// Details is a plain link to the same page with that report open.
+// The intel workbench's list pane (intel_workbench.html): the threads'
+// live poll, a thread's report opened in place beside them, and the map
+// that follows. The page works without this file: every entry is a plain
+// link to the same page with that report open.
 (function () {
   "use strict";
-
-  /**
-   * One row of /intel/threads.json (threadRow in intel_dashboard.go).
-   * @typedef {{id: number, report: number, n: number, count?: number, noun?: string, clear?: boolean,
-   *   sys: number, sysName: string, sec: string, tier: number,
-   *   systems: number, kind: string, by?: string, chn?: string,
-   *   at: number, ago: string}} ThreadRow
-   */
 
   // --- Seen threads ---
   // Which report of each thread this browser has opened: a thread
@@ -36,67 +28,16 @@
     return nowSec - row.at < recentSec && seen[row.id] !== row.report;
   }
 
-  // --- Rows ---
-  function text(doc, tag, cls, s) {
-    var el = doc.createElement(tag);
-    if (cls) el.className = cls;
-    if (s) el.textContent = s;
-    return el;
-  }
-  function whatText(r) {
-    if (r.clear) return "Clear";
-    if (r.n) return r.n + (r.n === 1 ? " hostile" : " hostiles");
-    if (r.count && r.noun) return r.count + " " + r.noun + (r.count === 1 ? "" : "s");
-    return "Hostiles";
-  }
-  function hhmm(sec) {
-    var d = new Date(sec * 1000);
-    return String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0");
-  }
-  /** @param {Document} doc @param {ThreadRow} r */
-  function rowEl(doc, r) {
-    var li = text(doc, "li", "wbd-row");
-    li.setAttribute("data-thread", String(r.id));
-    li.setAttribute("data-report", String(r.report));
-    li.setAttribute("data-sys", String(r.sys));
-    li.setAttribute("data-at", String(r.at));
-    var what = text(doc, "span", "wbd-what", whatText(r) + " in ");
-    what.appendChild(text(doc, "b", "", r.sysName));
-    if (r.systems > 1) {
-      what.appendChild(doc.createTextNode(" "));
-      what.appendChild(text(doc, "span", "muted", "· " + r.systems + " systems"));
-    }
-    li.appendChild(what);
-    var sep = function () { var s = text(doc, "span", "wbd-sep", "|"); s.setAttribute("aria-hidden", "true"); return s; };
-    li.appendChild(sep());
-    var by = text(doc, "span", "wbd-by", r.kind + (r.by ? " by " + r.by : "") + " in ");
-    by.appendChild(text(doc, "span", "sec sec-" + r.tier, r.sec));
-    by.appendChild(doc.createTextNode(" " + r.sysName + " at "));
-    var t = text(doc, "time", "", hhmm(r.at));
-    t.dateTime = new Date(r.at * 1000).toISOString();
-    by.appendChild(t);
-    if (r.chn) {
-      by.appendChild(doc.createTextNode(" "));
-      by.appendChild(text(doc, "span", "muted", "· " + r.chn));
-    }
-    li.appendChild(by);
-    li.appendChild(sep());
-    var a = text(doc, "a", "wbd-details", "Details");
-    a.href = "/intel/workbench/" + r.report + "/";
-    a.setAttribute("data-wbd-open", "");
-    li.appendChild(a);
-    return li;
-  }
-  function rowOf(li) {
-    return { id: +li.getAttribute("data-thread"), report: +li.getAttribute("data-report"),
-      sys: +li.getAttribute("data-sys"), at: +li.getAttribute("data-at") };
+  function rowOf(a) {
+    return { id: +a.getAttribute("data-thread"), report: +a.getAttribute("data-report"),
+      sys: +a.getAttribute("data-sys"), at: +a.getAttribute("data-at") };
   }
 
   // --- The dashboard ---
   function bind(root, wbd) {
     var doc = root.ownerDocument || root;
     var list = wbd.querySelector("[data-wbd-list]");
-    var main = wbd.querySelector("[data-wbd-main]");
+    function entries() { return list ? Array.from(list.querySelectorAll("a[data-thread]")) : []; }
     var mapEl = wbd.querySelector("[data-map]");
     var url = wbd.getAttribute("data-wbd-threads-url");
     var recent = +wbd.getAttribute("data-wbd-recent") || 1800;
@@ -118,82 +59,75 @@
     }
     // Every thread on the list marks its system on the map.
     function markAll() {
-      if (!list) return;
-      var ids = [];
-      list.querySelectorAll("li[data-thread]").forEach(function (li) { ids.push(rowOf(li).sys); });
-      toMap("evesynapse:map-marks", { systems: ids });
+      toMap("evesynapse:map-marks", { systems: entries().map(function (a) { return rowOf(a).sys; }) });
     }
     function ping(r, fresh) {
       toMap("evesynapse:map-ping", { system: r.sys, id: r.id, at: r.at, recent: recent, fresh: fresh });
     }
 
-    // First paint: the recent, unopened threads breathe on the map,
-    // and the map opens on the newest.
+    // First paint: the recent, unopened threads breathe on the map, and
+    // the map opens on the open report's thread, else the newest.
     var seen = readSeen(), nowSec = Date.now() / 1000;
-    var rows = list ? list.querySelectorAll("li[data-thread]") : [];
-    rows.forEach(function (li) {
-      var r = rowOf(li);
+    entries().forEach(function (a) {
+      var r = rowOf(a);
       if (shouldPing(r, seen, nowSec, recent)) ping(r, false);
     });
-    // The map opens on the open report's thread, else the newest.
-    var first = list && (list.querySelector("li.is-open") || rows[0]);
-    if (first) toMap("evesynapse:map-focus", { system: rowOf(first).sys });
+    var openThread = 0;
+    var first = entries().find(function (a) { return a.classList.contains("on"); });
+    if (first) openThread = rowOf(first).id;
+    if (first || entries()[0]) toMap("evesynapse:map-focus", { system: rowOf(first || entries()[0]).sys });
     markAll();
 
-    // --- Details, in place ---
-    // A row's Details loads that report's page and puts its
-    // breakdown where the open one stands, below the list: the
-    // list, the map and the log stay put. The address follows (it
-    // is the report's own page), replaced rather than pushed, so
-    // Back leaves the workbench as it came.
-    var opening = 0, openThread = 0;
-    function markOpen(thread) {
-      openThread = thread;
-      if (!list) return;
-      list.querySelectorAll("li.is-open").forEach(function (li) { li.classList.remove("is-open"); });
-      var li = thread && list.querySelector('li[data-thread="' + thread + '"]');
-      if (li) li.classList.add("is-open");
+    // --- A thread, in place ---
+    // Beside the list a thread's page is loaded for its report and its
+    // inspector: the list, the map and the log stay put. The address
+    // follows (it is the report's own page), replaced rather than pushed,
+    // so Back leaves the workbench as it came. On a phone the report is a
+    // screen of its own, and the link goes there (swap.js).
+    var opening = 0;
+    function markOpen() {
+      entries().forEach(function (a) { a.classList.toggle("on", rowOf(a).id === openThread); });
     }
     function viewed(r) {
       markSeen(r.id, r.report);
       toMap("evesynapse:map-viewed", { id: r.id });
       toMap("evesynapse:map-focus", { system: r.sys });
     }
+    var parts = ["[data-wbd-main]", "[data-wbd-insp]"];
     function open(href, r) {
-      var n = ++opening;
-      var cur = main.querySelector(".wb, .wbd-none");
+      var n = ++opening, main = wbd.querySelector(parts[0]);
       main.setAttribute("aria-busy", "true");
-      markOpen(r.id);
+      openThread = r.id;
+      markOpen();
       viewed(r);
-      try { history.replaceState(history.state, "", href); } catch (e) { /* sandboxed */ }
+      window.EveSynapseContent.keepScroll(href);
       fetch(href, { credentials: "same-origin" }).then(function (resp) {
         return resp.ok ? resp.text() : Promise.reject(resp.status);
       }).then(function (html) {
         if (n !== opening || !main.isConnected) return;
-        var wb = new DOMParser().parseFromString(html, "text/html").querySelector("[data-wbd-main] .wb");
-        if (!wb) return Promise.reject(0);
-        var fresh = doc.importNode(wb, true);
-        if (cur && cur.parentNode === main) main.replaceChild(fresh, cur); else main.appendChild(fresh);
+        var page = new DOMParser().parseFromString(html, "text/html");
+        parts.forEach(function (part) {
+          var from = page.querySelector(part), to = wbd.querySelector(part);
+          to.replaceChildren.apply(to, Array.from(from.childNodes).map(function (node) { return doc.importNode(node, true); }));
+        });
+        wbd.setAttribute("data-depth", "1");
         main.removeAttribute("aria-busy");
-        // The breakdown's own widgets (workbench.js) bind to it.
         doc.dispatchEvent(new CustomEvent("evesynapse:content-ready", { detail: { root: main } }));
-        if (main.getBoundingClientRect().top > window.innerHeight * 0.6) main.scrollIntoView({ block: "start", behavior: "smooth" });
+        if (wbd.getBoundingClientRect().top < 0) wbd.scrollIntoView({ block: "start" });
       }).catch(function () {
         // A failed fetch falls back to the plain page load.
         if (n === opening) location.href = href;
       });
     }
     wbd.addEventListener("click", function (e) {
-      var a = e.target.closest && e.target.closest("a[data-wbd-open]");
+      var a = e.target.closest && e.target.closest("a[data-thread]");
       if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a new tab is a plain link
-      var li = a.closest("li[data-thread]");
-      if (!li) return;
+      if (window.EveSynapseContent.panes(wbd) === 1) return;
       e.preventDefault();
-      open(a.getAttribute("href"), rowOf(li));
+      open(a.getAttribute("href"), rowOf(a));
     }, true);
-    // The report open on arrival counts as viewed.
-    var openLi = list && list.querySelector("li.is-open");
-    if (openLi) { openThread = rowOf(openLi).id; viewed(rowOf(openLi)); }
+    // The report open on arrival counts as viewed, where it shows.
+    if (first && (wbd.getAttribute("data-depth") !== "0" || window.EveSynapseContent.panes(wbd) > 1)) viewed(rowOf(first));
 
     // --- The live poll ---
     var polling = false;
@@ -201,30 +135,21 @@
       if (polling || document.visibilityState !== "visible" || !wbd.isConnected || !url) return;
       polling = true;
       fetch(url, { credentials: "same-origin" }).then(function (r) {
-        return r.ok ? r.json() : { threads: [] };
-      }).then(function (d) {
-        /** @type {ThreadRow[]} */
-        var got = (d && d.threads) || [];
-        if (!list || !got.length) return;
-        var empty = list.querySelector("[data-wbd-empty]");
-        if (empty) empty.remove();
-        var seenNow = readSeen(), now = Date.now() / 1000;
-        // Newest first from the server: the list is rebuilt in its
-        // order, rows kept where they stand, new reports pinged.
-        var frag = doc.createDocumentFragment();
-        got.forEach(function (r) {
-          var old = list.querySelector('li[data-thread="' + r.id + '"]');
-          var changed = !old || +old.getAttribute("data-report") !== r.report;
-          var li = changed ? rowEl(doc, r) : old;
-          if (changed) {
-            li.classList.add("new");
-            if (shouldPing(r, seenNow, now, recent)) ping(r, true);
-          }
-          frag.appendChild(li);
+        return r.ok ? r.text() : Promise.reject(r.status);
+      }).then(function (html) {
+        if (!list) return;
+        var had = {}, seenNow = readSeen(), now = Date.now() / 1000;
+        entries().forEach(function (a) { var r = rowOf(a); had[r.id] = r.report; });
+        var focused = list.contains(doc.activeElement) && rowOf(doc.activeElement.closest("a[data-thread]") || doc.activeElement).id;
+        list.innerHTML = html;
+        entries().forEach(function (a) {
+          var r = rowOf(a);
+          if (r.id === focused) a.focus({ preventScroll: true });
+          if (had[r.id] === r.report) return;
+          a.classList.add("new");
+          if (shouldPing(r, seenNow, now, recent)) ping(r, true);
         });
-        list.textContent = "";
-        list.appendChild(frag);
-        markOpen(openThread);
+        markOpen();
         markAll();
       }).catch(function () { /* the next poll tries again */ })
         .then(function () { polling = false; });
@@ -251,8 +176,8 @@
     window.EveSynapseContent.onReady(init);
   }
 
-  // Exposed for the node tests only (jstest/dashboard_test.js).
+  // Exposed for the node tests only (jstest/dashboard.test.js).
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { shouldPing: shouldPing, whatText: whatText, hhmm: hhmm };
+    module.exports = { shouldPing: shouldPing };
   }
 })();

@@ -1,102 +1,40 @@
-/* Intel Workbench (/intel/workbench/...): one report opened up, on
-   the layout framework. Its figures, panels, tabs and switches are the
-   framework's; what is here is what only a report has. The standing
-   palette the channel strips and dots already use (hostile #e0301c,
-   friendly var(--good), neutral var(--neutral), unclassified var(--unknown))
-   and the scan strips' ember tone ramp paint the role chips. Every
-   face is a framework token: display for headings, numerals for
-   figures, the body face for everything else. Width decisions
-   measure the page (@container page), never the window. Loaded only
-   on the workbench page (base.html). */
+/* Intel Workbench (/intel/workbench/...): the open report in the
+   console's main pane, and its ships and pilots in the inspector. The
+   figures, panels, tabs, chips and tables are the framework's; what is
+   here is what only a report has. The standing palette is the channel
+   strips' (hostile var(--bad), friendly var(--good), neutral
+   var(--neutral), unclassified var(--unknown)). Loaded only on the
+   workbench page (base.html). */
 
-.wb { display: flex; flex-direction: column; gap: var(--space-4); }
+.wb { display: flex; flex-direction: column; gap: var(--space-3); }
 .wb > * { margin-block: 0; }
-.wb-missing { padding: 1rem 0; }
+.wb-empty { margin: 0; padding: var(--space-2) 0; color: var(--muted); }
 
-/* Header. The title is the report's own headline, a step over a
-   panel's. */
-.wb-top > h2 { font-size: var(--fs-4xl); }
-@container page (width < 45rem) { .wb-top > div { flex: 1 0 100%; } }
-/* The counts are read from across a desk while something is
-   happening, so they are the largest figures on the page. */
-.wb-glance > :not(:last-child) { --fs-stat: var(--fs-6xl); --l-stat-fit: 22cqw; }
-.wb-meta { margin: 0.3rem 0 0; color: var(--muted); font-size: var(--fs-sm); display: flex; flex-wrap: wrap; gap: 0.35rem; }
-.wb-headline { margin: 0.55rem 0 0; max-width: 62ch; font-size: var(--fs-lg); color: var(--text); }
-/* The tracked gang's strip in the head: the gang this report's
-   group stands in, as an event, with its likely ships and the
-   basis for each. Stale reads muted. */
-.wb-gang { margin-top: 0.6rem; border-left: 3px solid var(--accent); padding-left: 0.7rem; }
+/* What the report says, over its figures. */
+.wb-head > * { margin: 0; }
+.wb-head > * + * { margin-top: var(--space-2); }
+.wb-headline { max-width: 80ch; font-size: var(--fs-lg); color: var(--text); }
+/* The tracked gang: the gang this report's group stands in, with its
+   likely ships and the basis for each. Stale reads muted. */
+.wb-gang { border-left: 3px solid var(--accent); padding-left: 0.7rem; }
 .wb-gang.stale { border-left-color: var(--hairline); color: var(--muted); }
-.wb-gang-line { margin: 0; font-size: var(--fs-md); }
+.wb-gang p { margin: 0; font-size: var(--fs-sm); }
+.wb-gang .wb-gang-line { font-size: var(--fs-md); }
 .wb-gang-line strong { color: var(--text-bright); }
-.wb-gang.stale .wb-gang-line strong { color: var(--muted); }
-.wb-gang-meta { margin: 0.15rem 0 0; color: var(--muted); font-size: var(--fs-sm); }
-.wb-gang-likely { margin: 0.15rem 0 0; font-size: var(--fs-sm); }
-.wb-gang-basis { color: var(--muted); }
+.wb-gang.stale strong, .wb-gang-meta, .wb-gang-basis { color: var(--muted); }
 
-/* The related rail: the opened report's group, member by
-   member, above the views every member shares. */
-.wb-rail-list { list-style: none; margin: 0; padding: 0; }
-.wb-rail-item a { display: flex; gap: 0.7rem; align-items: baseline; flex-wrap: wrap; padding: 0.32rem 0.2rem; border-bottom: 1px solid var(--row-alt); color: var(--text); text-decoration: none; }
-.wb-rail-item a:hover { background: var(--row-alt); }
-.wb-rail-item.is-here a { color: var(--text-bright); font-weight: 600; }
-.wb-rail-kind { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); min-width: 4.6rem; }
-.wb-rail-when { color: var(--muted); font-size: var(--fs-sm); min-width: 5.2rem; }
-.wb-rail-by { font-size: var(--fs-sm); }
-.wb-rail-delta { color: var(--muted); font-size: var(--fs-sm); margin-left: auto; }
-.wb-rail-here { color: var(--accent); font-size: var(--fs-sm); }
-.wb-rail-more { padding: 0.32rem 0.2rem; color: var(--muted); font-size: var(--fs-sm); }
+/* The counts are read from across a desk while something is happening,
+   so they are the largest figures on the page. */
+.wb-glance > :not(:last-child) { --fs-stat: var(--fs-6xl); --l-stat-fit: 22cqw; }
 
-/* Summary boxes */
-/* The summary boxes fill their row however many have data: a box
-   with nothing to say is left out (intel_workbench.html), and the
-   rest share the width instead of leaving its column empty. */
-.wb-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--space-4); }
-.wb-split-nums { display: flex; gap: var(--space-2) var(--space-4); flex-wrap: wrap; }
-.wb-split-nums > div { display: flex; flex-direction: column; }
-.wb-num { font-family: var(--font-num); font-size: var(--fs-4xl); line-height: 1.1; color: var(--text-bright); }
-.wb-num-l { font-size: var(--fs-2xs); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-.wb-num-s { font-size: var(--fs-xs); color: var(--muted-2); }
-/* The three figures are the key to the bar under them. */
-.wb-on { color: var(--gold); }
-.wb-off { color: var(--muted-2); }
-.wb-dep { color: var(--accent); }
-.wb-hostile { color: var(--bad); }
-.wb-friendly { color: var(--good); }
-.wb-bar { display: flex; height: 0.55rem; border-radius: var(--r-xs); overflow: hidden; background: var(--row-alt); margin: 0.6rem 0 0.2rem; }
-.wb-bar > span { display: block; height: 100%; }
-.wb-bar-on { background: var(--gold); }
-.wb-bar-off { background: var(--unknown); }
-.wb-bar-dep { background: var(--accent); }
-.wb-box-foot { margin: 0.55rem 0 0; font-size: var(--fs-sm); color: var(--muted); display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-.wb-box-sub { margin: 0.25rem 0 0; font-size: var(--fs-xs); color: var(--muted); }
-.wb-empty { margin: 0.2rem 0; color: var(--muted); }
-.wb-roles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
-.wb-roles li { display: flex; justify-content: space-between; gap: 0.6rem; font-size: var(--fs-sm); }
-.wb-roles strong { font-family: var(--font-num); color: var(--text-bright); }
-.wb-sys { margin: 0; display: flex; align-items: baseline; gap: 0.5rem; }
-.wb-sys-name { font-family: var(--font-display); font-size: var(--fs-3xl); font-weight: var(--fw-display-strong); letter-spacing: 0.05em; color: var(--text-bright); }
-.wb-sys-stats { display: flex; gap: var(--space-2) var(--space-4); flex-wrap: wrap; }
-.wb-sys-stats > div { display: flex; flex-direction: column; }
-.wb-filters { margin: 0; font-size: var(--fs-sm); color: var(--muted); display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-.wb-filters[hidden] { display: none; }
+/* Two panels side by side where both fit, else one over the other. */
+.wb-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr)); gap: var(--space-3); align-items: start; }
+.wb-side { min-width: 0; }
+.wb-side > .fchips { margin-bottom: var(--space-2); }
+.wb-side .fchip:disabled { opacity: 1; cursor: default; }
 
-/* Stacked sections in the intel view (the summary boxes, then
-   each panel in sequence) are separate cards, not one slab:
-   every section after the first carries a full panel-rhythm
-   margin above it. */
-[data-wb-view="intel"] > * + * { margin-top: var(--space-4); }
-
-.wb-none { color: var(--muted); margin: 0.6rem 0 0; }
-
-/* D-scan tables */
-.wb-table { width: 100%; border-collapse: collapse; font-size: var(--fs-md); }
-.wb-table td { padding: 0.42rem 0.5rem; border-bottom: 1px solid var(--row-alt); vertical-align: top; }
-.wb-t-name { display: block; font-weight: 600; color: var(--text-bright); }
-.wb-t-sub { display: block; font-size: var(--fs-xs); color: var(--muted); }
-.wb-num-cell { font-family: var(--font-num); }
-.wb-clickable { cursor: pointer; }
-.wb-clickable:hover { background: var(--row-hover); }
+/* Ships */
+.wb-range { white-space: nowrap; }
 .wb-role-chip { white-space: nowrap; color: var(--muted-2); }
 .wb-role-dictor { color: var(--bad); }
 .wb-role-recon { color: var(--warn); }
@@ -105,87 +43,52 @@
 .wb-role-capital { color: var(--accent); }
 .wb-role-probes { color: var(--info-ink); }
 
-/* Local panel: dots and badges carry the channel strips'
-   standing palette, so a pilot reads the same in both places. */
-.wb-alli { margin-bottom: 0.9rem; }
-.wb-alli-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; padding: 0.35rem 0.2rem; border-bottom: 1px solid var(--hairline); }
+/* Pilots: the ring around a face is the pilot's standing. */
+.wb-alli + .wb-alli { margin-top: var(--space-3); }
+.wb-alli-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.2rem 0.6rem; margin: 0; padding: 0.35rem 0.2rem; border-bottom: 1px solid var(--hairline); }
 .wb-alli-name { font-family: var(--font-display); font-weight: var(--fw-display-strong); font-size: var(--fs-lg); letter-spacing: 0.05em; color: var(--text-bright); }
-.wb-alli-n { font-family: var(--font-num); font-size: var(--fs-xs); color: var(--muted); }
-.wb-alli-corps { font-size: var(--fs-xs); color: var(--muted); }
 .wb-alli-flags { font-size: var(--fs-xs); color: var(--warn); }
 .wb-badge-hostile { color: var(--bad); }
 .wb-badge-friendly { color: var(--good); }
 .wb-badge-neutral { color: var(--neutral); }
-.wb-pilots { list-style: none; margin: 0; padding: 0; }
-.wb-pilot { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.38rem 0.2rem; border-bottom: 1px solid var(--row-alt); }
-.wb-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; flex: none; background: var(--unknown); }
-.wb-dot-hostile { background: var(--bad); }
-.wb-dot-friendly { background: var(--good); }
-.wb-dot-neutral { background: var(--neutral); }
-.wb-dot-unknown { background: var(--unknown); }
-.wb-pilot-main { display: flex; flex-direction: column; min-width: 10rem; }
-.wb-pilot-name { font-weight: 600; color: var(--text-bright); }
-.wb-pilot-sub { font-size: var(--fs-xs); color: var(--muted); }
-.wb-pilot-flags { display: flex; gap: 0.35rem; flex-wrap: wrap; }
-.wb-flag { font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.05em; border-radius: var(--r-xs); padding: 0.1rem 0.4rem; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); }
-.wb-flag-young { color: var(--warn); }
-.wb-flag-recent { color: var(--neutral); }
-.wb-flag-kill { color: var(--bad); }
-.wb-pilot-facts { margin-left: auto; font-size: var(--fs-xs); color: var(--muted); text-align: right; }
-.wb-unknown { color: var(--muted); font-size: var(--fs-xs); }
+.wb-pilots, .wb-deltas, .wb-rail-list, .wb-caps { list-style: none; margin: 0; padding: 0; }
+.wb-pilot { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.6rem; padding: 0.3rem 0.2rem; border-bottom: 1px solid var(--row-alt); }
+.wb-pilot[hidden] { display: none; }
+.wb-pilot p { margin: 0; }
+.wb-pilot[data-row-sel] { cursor: pointer; }
+.wb-pilot[data-row-sel]:hover { background: var(--row-hover); }
+.wb-pilot.yours { background: var(--sel-bg); }
+.wb-pilot-name { font-weight: 600; }
+.wb-pilot .badge { margin-left: 0.35rem; }
+.wb-face { display: block; width: 32px; height: 32px; border-radius: 50%; box-shadow: 0 0 0 2px var(--unknown); overflow: hidden; }
+.wb-face img { display: block; }
+.wb-face-hostile { box-shadow: 0 0 0 2px var(--bad); }
+.wb-face-friendly { box-shadow: 0 0 0 2px var(--good); }
+.wb-face-neutral { box-shadow: 0 0 0 2px var(--neutral); }
 
-/* Diff + system views */
-.wb-sub-h { font-size: var(--fs-sm); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin: 1rem 0 0.45rem; }
-.wb-deltas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.wb-delta { padding: 0.4rem 0.2rem; border-bottom: 1px solid var(--row-alt); display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; }
+/* Timeline and changes */
+.wb-side h4 { margin: var(--space-3) 0 var(--space-1); }
+.wb-rail-item { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 0.6rem; align-items: baseline; min-height: var(--tap); align-content: center; padding: 0.3rem 0.2rem; border-bottom: 1px solid var(--row-alt); color: var(--text); text-decoration: none; }
+.wb-rail-item:hover { background: var(--row-hover); }
+.wb-rail-item.is-here { background: var(--sel-bg); }
+.wb-rail-kind { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted-2); }
+.wb-deltas > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; padding: 0.4rem 0.2rem; border-bottom: 1px solid var(--row-alt); }
 .wb-d-sign { font-weight: 700; font-size: var(--fs-xs); letter-spacing: 0.06em; text-transform: uppercase; }
 .wb-d-add { color: var(--good); }
 .wb-d-left { color: var(--bad); }
-.wb-d-text { margin-left: auto; font-family: var(--font-num); font-size: var(--fs-xs); color: var(--muted); }
-.wb-d-bucket { color: var(--muted); font-size: var(--fs-xs); }
-.wb-gates { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--space-4); }
-.wb-gate-head { margin: 0; font-family: var(--font-display); font-size: var(--fs-xl); font-weight: var(--fw-display-strong); }
-.wb-gate-stats { margin: 0.5rem 0 0; display: flex; gap: 0.9rem; flex-wrap: wrap; font-size: var(--fs-sm); color: var(--muted); }
+
+/* The system and its gates */
+.wb-gates { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--space-3); }
+.wb-gates p { margin: 0; }
+.wb-gate-head { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: var(--fw-display-strong); }
+.wb-gate-stats { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; font-size: var(--fs-sm); color: var(--muted); }
 .wb-gate-stats strong { font-family: var(--font-num); color: var(--text-bright); }
-.wb-gate-links { margin: 0.55rem 0 0; font-size: var(--fs-sm); }
+.wb-gates :is(.wb-gate-stats, .wb-gate-links) { margin-top: 0.5rem; }
+.wb-gate-links { font-size: var(--fs-sm); }
 
-/* Drawers ride the site's modal pattern: a .modal-backdrop
-   shade the shell lifts to the body (out of the page body's
-   glass, so the fixed layer and its blur paint right), with
-   the panel docked to the right edge instead of centered. It
-   floats, so it takes the framework's float surface. */
-.wb-shade { justify-content: flex-end; padding: 0; }
-.wb-drawer { height: 100%; width: min(26rem, 94vw); background: var(--surface-float); border-left: 1px solid var(--glass-edge); padding: 1.1rem 1.2rem; overflow-y: auto; box-shadow: -0.5rem 0 2rem rgba(0, 0, 0, 0.45); }
-.wb-drawer-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.8rem; }
-.wb-drawer-head h3 { margin: 0.1rem 0 0; font-family: var(--font-display); font-size: var(--fs-3xl); font-weight: var(--fw-display-strong); color: var(--text-bright); }
-.wb-x { background: none; border: 1px solid var(--hairline); border-radius: var(--r-xs); color: var(--muted); font: inherit; padding: 0.15rem 0.5rem; cursor: pointer; flex: none; }
-.wb-x:hover { color: var(--text-bright); border-color: var(--glass-edge); }
-.wb-specs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem 1rem; margin: 1rem 0 0; }
-.wb-specs div { display: flex; flex-direction: column; }
-.wb-specs dt { font-size: var(--fs-2xs); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
-.wb-specs dd { margin: 0.15rem 0 0; font-family: var(--font-num); color: var(--text-bright); }
-.wb-caps, .wb-instances, .wb-history { list-style: none; margin: 0; padding: 0; }
-.wb-caps li { padding: 0.3rem 0; border-bottom: 1px solid var(--row-alt); }
-.wb-instances li, .wb-history li { display: flex; justify-content: space-between; gap: 0.8rem; padding: 0.32rem 0; border-bottom: 1px solid var(--row-alt); font-size: var(--fs-xs); }
-.wb-hist-d { font-family: var(--font-num); font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; }
-.wb-desc { color: var(--muted-2); font-size: var(--fs-md); }
+/* The inspector */
+.wb-caps li { padding: 0.3rem 0; border-bottom: 1px solid var(--box-edge); }
 .wb-warn { border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent); background: color-mix(in srgb, var(--warn) 7%, transparent); border-radius: var(--r-md); padding: 0.6rem 0.75rem; color: var(--warn); font-size: var(--fs-xs); }
-
-/* Parser drawer */
-.wb-ta-label { display: block; margin-top: 0.9rem; font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
-.wb-ta-label textarea { display: block; width: 100%; margin-top: 0.35rem; font-family: var(--font-num); resize: vertical; }
-.wb-parser-msg { margin: 0.8rem 0 0; font-size: var(--fs-sm); color: var(--warn); }
-.wb-parser-actions { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; margin-top: 1rem; }
-
-/* Narrow screens: boxes stack, d-scan rows wrap, pilot facts drop
-   below the name, alliance headers wrap. */
-@container page (width < 52rem) {
-  .wb-boxes { grid-template-columns: minmax(0, 1fr); }
-  .wb-table thead { display: none; }
-  .wb-table, .wb-table tbody, .wb-table tr, .wb-table td { display: block; width: 100%; }
-  .wb-table tr { padding: 0.45rem 0.2rem; border-bottom: 1px solid var(--hairline); }
-  .wb-table td { border: none; padding: 0.12rem 0.2rem; }
-  .wb-pilot-facts { margin-left: 0; text-align: left; width: 100%; padding-left: 1.15rem; }
-  .wb-pilot-main { min-width: 0; }
-  .wb-specs { grid-template-columns: minmax(0, 1fr); }
-}
+.wb-paste > * { margin-block: 0 var(--space-3); }
+.wb-paste textarea { display: block; width: 100%; font-family: var(--font-num); resize: vertical; }
+.wb-paste-msg { color: var(--warn); font-size: var(--fs-sm); }

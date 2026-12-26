@@ -80,7 +80,6 @@
 .badge.rx-tone-flat { color: var(--muted); }
 
 .rx-work { display: flex; flex-direction: column; gap: var(--space-3); }
-.rx-work .l-tabbar small { font-size: inherit; color: var(--muted); font-weight: 400; }
 .rx-pane[hidden] { display: none; }
 .rx-chain-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
 

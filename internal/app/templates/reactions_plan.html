@@ -72,8 +72,8 @@
   <div class="l-tabbar" role="tablist" aria-label="Reaction plan views">
     <a role="tab" href="{{$v.TabChainHref}}" data-rx-tab="chain" aria-selected="{{if eq $v.Tab "chain"}}true{{else}}false{{end}}"{{if eq $v.Tab "chain"}} data-active="1"{{end}}>Reaction chain</a>
     <a role="tab" href="{{$v.TabSchedHref}}" data-rx-tab="sched" aria-selected="{{if eq $v.Tab "sched"}}true{{else}}false{{end}}"{{if eq $v.Tab "sched"}} data-active="1"{{end}}>Schedule</a>
-    <a role="tab" href="{{$v.TabShopHref}}" data-rx-tab="shop" aria-selected="{{if eq $v.Tab "shop"}}true{{else}}false{{end}}"{{if eq $v.Tab "shop"}} data-active="1"{{end}}>Shopping list{{if $v.Shop}} <small>({{len $v.Shop}})</small>{{end}}</a>
-    <a role="tab" href="{{$v.TabJobsHref}}" data-rx-tab="jobs" aria-selected="{{if eq $v.Tab "jobs"}}true{{else}}false{{end}}"{{if eq $v.Tab "jobs"}} data-active="1"{{end}}>Running jobs <small>({{len $v.Installed}})</small></a>
+    <a role="tab" href="{{$v.TabShopHref}}" data-rx-tab="shop" aria-selected="{{if eq $v.Tab "shop"}}true{{else}}false{{end}}"{{if eq $v.Tab "shop"}} data-active="1"{{end}}>Shopping list{{if $v.Shop}} <span class="cnt">{{len $v.Shop}}</span>{{end}}</a>
+    <a role="tab" href="{{$v.TabJobsHref}}" data-rx-tab="jobs" aria-selected="{{if eq $v.Tab "jobs"}}true{{else}}false{{end}}"{{if eq $v.Tab "jobs"}} data-active="1"{{end}}>Running jobs <span class="cnt">{{len $v.Installed}}</span></a>
   </div>
   <p class="cmap-legend"><span><i class="cmap-key cmap-key--build"></i>react</span> <span><i class="cmap-key cmap-key--buy"></i>buy</span> <span><i class="cmap-key cmap-key--have"></i>covered</span> <span><i class="cmap-key cmap-key--pick"></i>selected path</span></p>
 

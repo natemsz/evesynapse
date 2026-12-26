@@ -1,255 +1,121 @@
-// Intel Workbench: view tabs, d-scan grouping and grid filters,
-// local grouping, standing and flag filters, the hull and pilot
-// drawers, and the paste drawer. Everything renders server-side;
-// this only shows, hides and posts. Loaded only on the
-// workbench page (base.html).
+// The intel workbench's open report (intel_workbench.html): the chips over
+// its ships and pilots, and the inspector a ship, a pilot or the paste box
+// opens in. The server renders every part; this shows, hides and posts.
+// Loaded only on the workbench page (base.html).
 (function () {
   "use strict";
-  var root = null;
-  var wiredRoot = null;
-  var escBound = false;
 
-  // wire() binds every control under the workbench root.
-  // swap.js never re-runs an adopted page script, so a page
-  // painted by a swap (back, forward, a link, an auto-refresh
-  // repaint) arrives with fresh nodes and no listeners: wire
-  // runs once per root, at load and on every content-ready
-  // the shell announces (the contracts.js pattern).
-  function wire() {
-    root = document.querySelector(".wb");
-    if (!root || root === wiredRoot) return;
-    wiredRoot = root;
-
-
-    function qsa(sel, el) { return Array.prototype.slice.call((el || root).querySelectorAll(sel)); }
-
-    // Marks the button in force in a row of them.
-    function pick(sel, isOn) {
-      qsa(sel).forEach(function (b) {
-        var on = isOn(b);
-        b.classList.toggle("on", on);
-        b.setAttribute("aria-pressed", String(on));
-      });
-    }
-
-    // --- Views ------------------------------------------------------------
-    function showView(name) {
-      qsa("[data-wb-view]").forEach(function (s) { s.hidden = s.getAttribute("data-wb-view") !== name; });
-      pick(".l-tabbar > [data-wb-tab]", function (t) { return t.getAttribute("data-wb-tab") === name; });
-    }
-    qsa("[data-wb-tab]").forEach(function (b) {
-      b.addEventListener("click", function () { showView(b.getAttribute("data-wb-tab")); });
+  // --- Chips ------------------------------------------------------------
+  // A chip keeps the rows whose data-<group> names its value. One value of
+  // a group is on at a time, and pressing it again lets go of it. Rows that
+  // say nothing about a group are not its business.
+  function filter(panel) {
+    var on = Array.from(panel.querySelectorAll('[data-wb-filter][aria-pressed="true"]')).map(function (chip) {
+      return { group: chip.getAttribute("data-wb-filter"), value: chip.value };
     });
-
-    // --- Filters ------------------------------------------------------------
-    var gridFilter = "all", standingFilter = "all", flagFilter = "";
-    var filterNames = { on: "On grid", off: "Off grid", dep: "Structures & probes",
-      hostile: "Hostile", neutral: "Neutral", friendly: "Friendly",
-      young: "Young alts (<90d)", recent: "Corp join <7d" };
-
-    function applyFilters() {
-      // D-scan rows, in whichever grouping panel is showing.
-      qsa("[data-wb-dpanel]").forEach(function (panel) {
-        var visible = 0;
-        qsa("tr[data-on]", panel).forEach(function (row) {
-          var on = +row.getAttribute("data-on") || 0, n = +row.getAttribute("data-n") || 0;
-          var show = gridFilter === "all" ||
-            (gridFilter === "on" && on > 0) ||
-            (gridFilter === "off" && on < n) ||
-            (gridFilter === "dep" && row.getAttribute("data-dep") === "1");
-          row.hidden = !show;
-          if (show) visible++;
-        });
-        panel.setAttribute("data-wb-visible", String(visible));
-      });
-      var dActive = root.querySelector("[data-wb-dpanel]:not([hidden])");
-      var dNone = root.querySelector("[data-wb-dscan-none]");
-      if (dNone) dNone.hidden = !(dActive && dActive.getAttribute("data-wb-visible") === "0");
-
-      // Local rows in both groupings; an alliance section with no
-      // visible pilots goes with them.
-      var localVisible = 0;
-      qsa(".wb-pilot").forEach(function (row) {
-        var show = (standingFilter === "all" || row.getAttribute("data-bucket") === standingFilter) &&
-          (!flagFilter || row.getAttribute("data-" + flagFilter) === "1");
-        row.hidden = !show;
-        if (show) localVisible++;
-      });
-      qsa("[data-wb-alli]").forEach(function (sec) {
-        sec.hidden = !qsa(".wb-pilot", sec).some(function (r) { return !r.hidden; });
-      });
-      var lNone = root.querySelector("[data-wb-local-none]");
-      if (lNone) lNone.hidden = localVisible > 0 || !root.querySelector(".wb-pilot");
-
-      pick("[data-wb-flag]", function (b) { return b.getAttribute("data-wb-flag") === flagFilter; });
-
-      // The active-filters line.
-      var active = [];
-      if (gridFilter !== "all") active.push(filterNames[gridFilter]);
-      if (standingFilter !== "all") active.push(filterNames[standingFilter]);
-      if (flagFilter) active.push(filterNames[flagFilter]);
-      var bar = root.querySelector("[data-wb-filters]");
-      if (bar) {
-        bar.hidden = active.length === 0;
-        var list = bar.querySelector("[data-wb-filter-list]");
-        if (list) list.textContent = active.join(" · ");
-      }
-    }
-
-    function setMode(attr, btn, panelsAttr) {
-      var name = btn.getAttribute(attr);
-      pick("[" + attr + "]", function (b) { return b === btn; });
-      qsa("[" + panelsAttr + "]").forEach(function (p) { p.hidden = p.getAttribute(panelsAttr) !== name; });
-      applyFilters();
-      return name;
-    }
-    qsa("[data-wb-dmode]").forEach(function (b) {
-      b.addEventListener("click", function () { setMode("data-wb-dmode", b, "data-wb-dpanel"); });
-    });
-    qsa("[data-wb-lmode]").forEach(function (b) {
-      b.addEventListener("click", function () { setMode("data-wb-lmode", b, "data-wb-lpanel"); });
-    });
-    qsa("[data-wb-grid]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        gridFilter = b.getAttribute("data-wb-grid");
-        pick(".l-seg > [data-wb-grid]", function (m) { return m.getAttribute("data-wb-grid") === gridFilter; });
-        applyFilters();
+    var list = '[data-role], [data-standing]';
+    panel.querySelectorAll(list).forEach(function (row) {
+      row.hidden = !on.every(function (f) {
+        return (row.getAttribute("data-" + f.group) || "").split(" ").indexOf(f.value) >= 0;
       });
     });
-    qsa("[data-wb-standing]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        standingFilter = b.getAttribute("data-wb-standing");
-        pick("[data-wb-standing]", function (m) { return m === b; });
-        applyFilters();
-      });
+    panel.querySelectorAll("[data-wb-group]").forEach(function (group) {
+      group.hidden = !group.querySelector("[data-standing]:not([hidden])");
     });
-    qsa("[data-wb-flag]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        var f = b.getAttribute("data-wb-flag");
-        flagFilter = flagFilter === f ? "" : f;
-        applyFilters();
-      });
+    panel.querySelectorAll("[data-wb-none]").forEach(function (note) {
+      note.hidden = !on.length || !!Array.from(note.parentElement.querySelectorAll(list)).find(function (row) { return !row.hidden; });
     });
-    var clearBtn = root.querySelector("[data-wb-clear-filters]");
-    if (clearBtn) clearBtn.addEventListener("click", function () {
-      gridFilter = "all"; standingFilter = "all"; flagFilter = "";
-      pick(".l-seg > [data-wb-grid]", function (m) { return m.getAttribute("data-wb-grid") === "all"; });
-      pick("[data-wb-standing]", function (m) { return m.getAttribute("data-wb-standing") === "all"; });
-      applyFilters();
+  }
+  function press(chip) {
+    var panel = chip.closest(".wb-side"), was = chip.getAttribute("aria-pressed") === "true";
+    panel.querySelectorAll('[data-wb-filter="' + chip.getAttribute("data-wb-filter") + '"]').forEach(function (other) {
+      var on = other === chip && !was;
+      other.setAttribute("aria-pressed", String(on));
+      other.classList.toggle("on", on);
     });
-
-    // --- Drawers ------------------------------------------------------------
-    // The shades are .modal-backdrop elements: the shell lifts
-    // them to the body, out of the page glass, so they are looked
-    // up on the document, not under the page root.
-    function shades() { return qsa(".wb-shade", document); }
-    function openDrawer(el) {
-      closeDrawers();
-      if (!el) return;
-      el.hidden = false;
-    }
-    function closeDrawers() {
-      shades().forEach(function (d) { d.hidden = true; });
-    }
-    shades().forEach(function (shade) {
-      shade.addEventListener("click", function (e) { if (e.target === shade) closeDrawers(); });
-    });
-    qsa("[data-wb-open-hull]").forEach(function (row) {
-      function open() { openDrawer(document.querySelector('[data-wb-hull-drawer="' + row.getAttribute("data-wb-open-hull") + '"]')); }
-      row.addEventListener("click", open);
-      row.addEventListener("keydown", function (e) { if (e.key === "Enter") open(); });
-    });
-    qsa("[data-wb-open-pilot]").forEach(function (row) {
-      function open() { openDrawer(document.querySelector('[data-wb-pilot-drawer="' + row.getAttribute("data-wb-open-pilot") + '"]')); }
-      row.addEventListener("click", function (e) {
-        // The pilot's name is a link to their page: a click on
-        // it goes there, and only the rest of the row opens the
-        // drawer.
-        if (e.target.closest("a")) return;
-        open();
-      });
-      row.addEventListener("keydown", function (e) { if (e.key === "Enter") open(); });
-    });
-    qsa("[data-wb-close]", document).forEach(function (b) { b.addEventListener("click", closeDrawers); });
-    // Escape binds once per document: closeDrawers looks the
-    // shades up on the document at event time, so the first
-    // wire's handler stays correct for later roots.
-    if (!escBound) {
-      escBound = true;
-      document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeDrawers(); });
-    }
-
-    // --- Paste drawer ---------------------------------------------------------
-    var parser = document.querySelector("[data-wb-parser]");
-    var openBtn = root.querySelector(".wb-open-parser");
-    if (parser && openBtn) openBtn.addEventListener("click", function () { openDrawer(parser); });
-    if (parser) {
-      var pasteTa = parser.querySelector("[data-wb-paste]");
-      var msg = parser.querySelector("[data-wb-parser-msg]");
-      function showMsg(text) { if (msg) { msg.textContent = text; msg.hidden = !text; } }
-      var clearInputs = parser.querySelector("[data-wb-clear-inputs]");
-      if (clearInputs) clearInputs.addEventListener("click", function () {
-        pasteTa.value = ""; showMsg("");
-      });
-      var parseBtn = parser.querySelector("[data-wb-parse]");
-      parseBtn.addEventListener("click", function () {
-        // One box, unsorted: the ingest classifies the paste
-        // itself, d-scan rows, a local list, probe results,
-        // or a mix, exactly as a channel paste is classified.
-        var paste = pasteTa.value;
-        if (!paste.trim()) { showMsg("Paste a scan first."); return; }
-        if (parser.getAttribute("data-mode") === "scan") {
-          // A plain form post: the scan tool's own submit, which
-          // lands on the new scan's page.
-          var form = document.createElement("form");
-          form.method = "post";
-          form.action = "/intel/scan/";
-          var scanField = document.createElement("textarea");
-          scanField.name = "scan"; scanField.value = paste; form.appendChild(scanField);
-          var sysField = document.createElement("input");
-          sysField.name = "system"; sysField.value = parser.getAttribute("data-system-name") || "";
-          form.appendChild(sysField);
-          document.body.appendChild(form);
-          form.submit();
-          return;
-        }
-        // Channel mode: post the paste as one report on this
-        // snapshot's system, then open the report it made.
-        parseBtn.disabled = true;
-        showMsg("Posting…");
-        var body = new URLSearchParams();
-        body.set("text", paste);
-        body.set("system_id", parser.getAttribute("data-system-id") || "");
-        fetch(parser.getAttribute("data-post"), {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "X-Requested-With": "XMLHttpRequest", "Content-Type": "application/x-www-form-urlencoded" },
-          body: body.toString()
-        }).then(function (r) { return r.json(); }).then(function (j) {
-          if (j.reportId) { window.location.assign("/intel/workbench/" + j.reportId + "/"); return; }
-          parseBtn.disabled = false;
-          showMsg(j.message || "That did not go through.");
-          if (j.ok) window.location.reload();
-        }).catch(function () {
-          parseBtn.disabled = false;
-          showMsg("That did not go through. Please try again.");
-        });
-      });
-    }
-
-    // Deep links: a hash names the view or drawer to open with
-    // the page (#diff, #system, #parser, #hull-<type>, #pilot-<id>).
-    var hash = window.location.hash || "";
-    if (hash === "#diff" || hash === "#system") showView(hash.slice(1));
-    if (hash === "#parser" && parser) openDrawer(parser);
-    var hullMatch = hash.match(/^#hull-(\d+)$/);
-    if (hullMatch) openDrawer(document.querySelector('[data-wb-hull-drawer="' + hullMatch[1] + '"]'));
-    var pilotMatch = hash.match(/^#pilot-(\d+)$/);
-    if (pilotMatch) openDrawer(document.querySelector('[data-wb-pilot-drawer="' + pilotMatch[1] + '"]'));
-
-    applyFilters();
+    filter(panel);
   }
 
-  wire();
-  document.addEventListener("evesynapse:content-ready", wire);
+  // --- The inspector ----------------------------------------------------
+  // The address names the open part (?open=hull-587), as the server reads
+  // it; the console goes in and out as with any other page's.
+  var listScroll = 0;
+  function show(con, href, part) {
+    var phone = window.EveSynapseContent.panes(con) === 1;
+    if (part && con.getAttribute("data-depth") !== "2") listScroll = window.scrollY;
+    window.EveSynapseContent.stepTo(href);
+    con.querySelectorAll("[data-wb-part]").forEach(function (el) { el.hidden = el.getAttribute("data-wb-part") !== part; });
+    con.querySelectorAll("[data-row-sel]").forEach(function (row) { row.classList.toggle("yours", !!part && row.getAttribute("data-sel") === href); });
+    con.setAttribute("data-depth", part ? "2" : "1");
+    var insp = con.querySelector("[data-wbd-insp]");
+    if (part) {
+      insp.scrollTop = 0;
+      if (phone) con.scrollIntoView();
+      var to = part === "paste" ? insp.querySelector("textarea") : insp.querySelector(phone ? ".l-back" : ".l-close");
+      if (to) to.focus({ preventScroll: true });
+    } else if (phone) {
+      window.scrollTo(0, listScroll);
+    }
+  }
+
+  document.addEventListener("click", function (e) {
+    if (e.defaultPrevented || !e.target.closest) return;
+    var chip = e.target.closest("[data-wb-filter]");
+    if (chip) { press(chip); return; }
+    var a = e.target.closest(".wbd a[href]");
+    if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a new tab is a plain link
+    var con = a.closest(".wbd"), href = a.getAttribute("href");
+    if (a.hasAttribute("data-wb-shut")) {
+      e.preventDefault();
+      show(con, href, "");
+      return;
+    }
+    var part = new URL(a.href).searchParams.get("open");
+    if (!part || !con.querySelector('[data-wb-part="' + CSS.escape(part) + '"]')) return;
+    e.preventDefault();
+    show(con, href, part);
+  }, true);
+
+  // The page already holds every part, so hovering a link to one fetches
+  // nothing ahead (swap.js).
+  function hush(e) {
+    if (e.target.closest && e.target.closest('.wbd a[href*="?open="]')) e.stopPropagation();
+  }
+  document.addEventListener("mouseover", hush, true);
+  document.addEventListener("focusin", hush, true);
+
+  // --- The paste box ----------------------------------------------------
+  // One box, unsorted: the server tells a d-scan, a local list, probe
+  // results or a mix apart. The report it makes opens; without this file
+  // the form posts and lands in the channel.
+  document.addEventListener("submit", function (e) {
+    var form = e.target.closest && e.target.closest("[data-wb-paste]");
+    if (!form) return;
+    e.preventDefault();
+    var send = form.querySelector('[type="submit"]'), msg = form.querySelector("[data-wb-paste-msg]");
+    function say(text) { msg.textContent = text; msg.hidden = !text; }
+    send.disabled = true;
+    say("Posting…");
+    fetch(form.action, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+      body: new URLSearchParams(new FormData(form))
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.reportId) { window.location.assign("/intel/workbench/" + j.reportId + "/"); return; }
+      if (j.ok) { window.location.reload(); return; }
+      send.disabled = false;
+      say(j.message || "That did not go through.");
+    }).catch(function () {
+      send.disabled = false;
+      say("That did not go through. Please try again.");
+    });
+  });
+
+  // The chips are only counts until they can filter.
+  function wake(root) {
+    root.querySelectorAll("[data-wb-filter]").forEach(function (chip) { chip.disabled = false; });
+  }
+  window.EveSynapseContent.onReady(wake);
+  wake(document);
 })();

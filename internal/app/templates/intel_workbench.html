@@ -2,382 +2,317 @@
 {{define "pagetitle"}}<h1><span class="gt">Intel Workbench</span></h1>{{end}}
 {{define "pagetabs"}}{{template "sectiontabs" .}}{{end}}
 {{define "content"}}
-{{/* The workbench (intel_dashboard.go, intel_workbench.go): the
-     recent threads across the reader's channels with the map beside
-     them, the open report broken down below, and the feed as the
-     activity log at the bottom. dashboard.js opens a row's report in
-     place; without JS each Details loads this page with it open. */}}
+{{/* The workbench (intel_dashboard.go, intel_workbench.go): the map, the
+     recent threads and the activity log in the list pane, the open report
+     beside them, and a ship or pilot of it in the inspector. dashboard.js
+     opens a thread in place, workbench.js a ship or pilot; without them
+     each is a link to this page with it open. */}}
+{{$v := .Workbench}}
 <div class="l-page">
-<div class="wbd" data-wbd data-wbd-threads-url="/intel/threads.json" data-wbd-recent="{{with .IntelDashboard}}{{.RecentSec}}{{end}}">
-{{with .IntelDashboard}}{{template "wbd-threads" .}}
-{{with .Map}}<section class="l-panel wbd-map" data-map-compact aria-label="Map">{{template "mapview" .}}</section>{{end}}{{end}}
-<div class="wbd-main" data-wbd-main>
-{{with .Workbench}}
-{{/* One report (or, through the scan door, one scan) opened up:
-     its stored reading broken down, its pilots with what the
-     site has stored about them, the difference against the
-     previous report, and the system's gates. Everything on the
-     page comes from stored rows; a field no stored source
-     speaks for is left out. */}}
-<div class="wb">
-{{if .Error}}
-  <p class="wb-missing">{{.Error}}</p>
+<div class="l-console wbd" data-depth="{{with .IntelDashboard}}{{.Depth}}{{else}}1{{end}}" data-insp="over" data-land-top data-wbd data-wbd-threads-url="/intel/workbench/threads" data-wbd-recent="{{with .IntelDashboard}}{{.RecentSec}}{{end}}">
+<div class="l-panes">
+{{with .IntelDashboard}}
+<nav class="l-pane l-pane--dir wbd-dir" aria-label="Threads and activity">
+  {{with .Map}}<div class="wbd-map" data-map-compact>{{template "mapview" .}}</div>{{end}}
+  <div class="l-tabbar" role="tablist" aria-label="Threads and activity" data-tabs hidden>
+    <button type="button" role="tab" id="threads-tab" aria-controls="threads" aria-selected="true">Threads</button>
+    <button type="button" role="tab" id="activity-tab" aria-controls="activity" aria-selected="false">Activity <span class="badge kill" data-live-pill hidden>Live</span></button>
+  </div>
+  <section role="tabpanel" id="threads" aria-labelledby="threads-tab">
+    <h2 class="l-tab-h">Threads</h2>
+    <div class="dirlist" data-wbd-list>{{template "wbd-threads" .}}</div>
+  </section>
+  <section role="tabpanel" id="activity" aria-labelledby="activity-tab">
+    <h2 class="l-tab-h">Activity</h2>
+    <ol class="ch-feed" data-ch-feed="/intel/feed.json" data-ch-after="{{.LastID}}">
+      {{range .Reports}}{{template "ch-report" .}}{{else}}<li class="ch-empty hint" data-ch-empty>No reports yet.</li>{{end}}
+    </ol>
+  </section>
+</nav>
+{{end}}
+
+<section class="l-pane l-pane--main wb" data-wbd-main aria-label="Report">
+{{with $v}}{{if .Error}}
+  <div class="l-pane-bar"><a class="l-back" data-l-step="out" href="/intel/workbench/">Threads</a></div>
+  <p class="wb-empty">{{.Error}}</p>
 {{else}}
-  {{/* A div, not a <header>: style.css styles the bare header
-       element as the shell's fixed glass bar, and an in-page
-       header inherits that positioning and paints over the page. */}}
-  <div class="l-head wb-top">
-    <h2 class="l-head-title">{{.Snapshot}}</h2>
-    <div class="l-head-sum">
-      <p class="wb-meta">
-        <span>Captured {{.Ago}}</span>
-        {{if .Hulls}}<span>· {{.Hulls}} Hulls</span>{{end}}
-        {{if .PilotsN}}<span>· {{.PilotsN}} Local Pilots</span>{{end}}
-        {{if .FromScan}}<span>· <a href="{{.ScanURL}}">Classic scan page</a></span>
-        {{else if .Reporter}}<span>· Reported by {{.Reporter}}</span>{{end}}
-        {{if .ChannelName}}<span>· <a href="/intel/channels/{{.ChannelID}}/">{{.ChannelName}}</a></span>{{end}}
-      </p>
-      {{if .Headline}}<p class="wb-headline">{{.Headline}}</p>{{end}}
-      {{if .GangTracked}}<div class="wb-gang{{if .GangStale}} stale{{end}}">
-        <p class="wb-gang-line"><strong>{{if .GangStale}}Gang gone quiet{{else}}Tracked gang{{end}}</strong>{{if .GangComp}} · {{.GangComp}}{{end}}{{if .GangDoctrine}} · {{.GangDoctrine}}{{end}}</p>
-        <p class="wb-gang-meta">{{.GangSeen}} · confidence {{.GangConf}}%{{if .GangTrail}} · sighted in {{.GangTrail}}{{end}}</p>
-        {{range .GangLikely}}<p class="wb-gang-likely">Likely: {{if .PilotID}}<a href="/pilot/?character={{.PilotID}}">{{.Pilot}}</a>{{else}}{{.Pilot}}{{end}} in a {{if .ShipID}}<a href="/items/type/{{.ShipID}}/">{{.Ship}}</a>{{else}}{{.Ship}}{{end}}{{if .Prob}} ({{.Prob}}%){{end}} <span class="wb-gang-basis">{{.Basis}}</span></p>{{end}}
-      </div>{{end}}
-    </div>
-    <div class="l-head-act">
-      {{if or .CanPost .FromScan}}<button type="button" class="btn wb-open-parser">Paste a scan</button>{{end}}
-    </div>
+  <div class="l-pane-bar">
+    <a class="l-back" data-l-step="out" href="/intel/workbench/">Threads</a>
+    <h2 class="l-pane-title">{{.Snapshot}}</h2>
+    {{if .CanPost}}<a class="btn l-push" data-l-step="in" data-wb-open href="{{.Href}}?open=paste">Paste scan</a>{{end}}
+  </div>
+  <div class="wb-head">
+    <p class="l-note"><time datetime="{{rfc3339 .SeenAt}}">{{.Seen}}</time>, {{.Ago}}{{with .Reporter}} · Reported by {{.}}{{end}}{{if .ChannelName}} · <a href="/intel/channels/{{.ChannelID}}/">{{.ChannelName}}</a>{{end}}</p>
+    {{with .Headline}}<p class="wb-headline">{{.}}</p>{{end}}
+    {{if .GangTracked}}<div class="wb-gang{{if .GangStale}} stale{{end}}">
+      <p class="wb-gang-line"><strong>{{if .GangStale}}Gang gone quiet{{else}}Tracked gang{{end}}</strong>{{if .GangComp}} · {{.GangComp}}{{end}}{{if .GangDoctrine}} · {{.GangDoctrine}}{{end}}</p>
+      <p class="wb-gang-meta">{{.GangSeen}} · confidence {{.GangConf}}%{{if .GangTrail}} · sighted in {{.GangTrail}}{{end}}</p>
+      {{range .GangLikely}}<p>Likely: {{if .PilotID}}<a href="/pilot/?character={{.PilotID}}">{{.Pilot}}</a>{{else}}{{.Pilot}}{{end}} in a {{if .ShipID}}<a href="/items/type/{{.ShipID}}/">{{.Ship}}</a>{{else}}{{.Ship}}{{end}}{{if .Prob}} ({{.Prob}}%){{end}} <span class="wb-gang-basis">{{.Basis}}</span></p>{{end}}
+    </div>{{end}}
   </div>
 
-  {{/* The figures the report opens with. Each stands only when a
-       stored reading speaks for it. */}}
   <div class="l-split l-focus wb-glance" role="group" aria-label="At a glance">
     {{if .HasCounts}}<div class="l-stat{{if .Hostile}} hot{{end}}"><span class="l-stat-label">Hostile</span><span class="l-stat-value">{{.Hostile}}</span></div>{{end}}
-    {{if .Hulls}}<div class="l-stat"><span class="l-stat-label">Ships</span><span class="l-stat-value">{{.Hulls}}</span>{{if .HasDScan}}<span class="l-stat-sub">{{.OnGrid}} on grid</span>{{end}}</div>{{end}}
-    {{if .PilotsN}}<div class="l-stat"><span class="l-stat-label">In local</span><span class="l-stat-value">{{.PilotsN}}</span></div>{{end}}
-    <div class="l-stat"><span class="l-stat-label">{{with .KindLabel}}{{.}}{{else}}Report{{end}}</span>{{if .SysName}}<span class="l-stat-value text">{{secBadge .SecText .SecTier}} {{.SysName}}</span>{{end}}<span class="l-stat-sub">{{.Ago}}{{if not .SeenAt.IsZero}} · <time datetime="{{.SeenAt.UTC.Format "2006-01-02T15:04:05Z"}}">{{.SeenAt.UTC.Format "15:04"}} EVE</time>{{end}}</span></div>
+    {{if .Hulls}}<div class="l-stat"><span class="l-stat-label">Ships</span><span class="l-stat-value">{{.Hulls}}</span>{{if .HasDScan}}<span class="l-stat-sub">{{.OnGrid}} on grid, {{.PointBlank}} within 50 km</span>{{end}}</div>{{end}}
+    {{if .PilotsN}}<div class="l-stat"><span class="l-stat-label">In local</span><span class="l-stat-value">{{.PilotsN}}</span>{{if .HasCounts}}<span class="l-stat-sub">{{.Friendly}} friendly, {{.Neutral}} neutral</span>{{end}}</div>{{end}}
+    {{if .SysName}}<div class="l-stat"><span class="l-stat-label">System</span><span class="l-stat-value text">{{secBadge .SecText .SecTier}} {{.SysName}}</span><span class="l-stat-sub">{{or .LastHour .SysLine}}</span></div>{{end}}
   </div>
 
-  {{if .Rail}}
-  <aside class="l-panel" aria-label="Related reports">
-    <div class="l-panel-head">
-      <h3>Related reports{{with .RailKinds}} <small>{{.}}</small>{{end}}</h3>
-      <p class="l-note">This page adds these reports together</p>
-    </div>
-    <ul class="wb-rail-list">
-      {{range .Rail}}<li class="wb-rail-item{{if .Here}} is-here{{end}}">
-        <a href="/intel/workbench/{{.ReportID}}/">
-          <span class="wb-rail-kind">{{.Kind}}</span>
-          <span class="wb-rail-when">{{.Ago}}</span>
-          {{if .Reporter}}<span class="wb-rail-by">{{.Reporter}}</span>{{end}}
-          {{if .Delta}}<span class="wb-rail-delta">{{.Delta}}</span>{{end}}
-          {{if .Here}}<span class="wb-rail-here">(here)</span>{{end}}
-        </a>
-      </li>{{end}}
-      {{if .RailMore}}<li class="wb-rail-more">+ {{.RailMore}} earlier in this group</li>{{end}}
-    </ul>
-  </aside>
-  {{end}}
+  <div class="l-tabbar" role="tablist" aria-label="Views of this report" data-tabs hidden>
+    <button type="button" role="tab" id="scene-tab" aria-controls="scene" aria-selected="true">Ships &amp; Pilots</button>
+    <button type="button" role="tab" id="diff-tab" aria-controls="diff" aria-selected="false">Timeline &amp; Diff{{with .Rail}} <span class="cnt">{{len .}}</span>{{end}}</button>
+    <button type="button" role="tab" id="system-tab" aria-controls="system" aria-selected="false">System Jumps, Kills &amp; Sov</button>
+  </div>
 
-  <nav class="l-tabbar" aria-label="Workbench views">
-    <button type="button" class="on" aria-pressed="true" data-wb-tab="intel">Workbench</button>
-    <button type="button" aria-pressed="false" data-wb-tab="diff">Timeline &amp; Diff</button>
-    <button type="button" aria-pressed="false" data-wb-tab="system">System Jumps, Kills &amp; Sov</button>
-  </nav>
-
-  <section data-wb-view="intel">
-    <div class="wb-boxes">
-      {{if .HasDScan}}<article class="l-panel l-stack">
-        <h3>Grid &amp; Range Split</h3>
-        <div class="wb-split-nums">
-          <div><span class="wb-num wb-on">{{.OnGrid}}</span><span class="wb-num-l">On-Grid</span><span class="wb-num-s">&lt;10,000 km</span></div>
-          <div><span class="wb-num wb-off">{{.OffGrid}}</span><span class="wb-num-l">Off-Grid</span><span class="wb-num-s">AU / Out of range</span></div>
-          <div><span class="wb-num wb-dep">{{.Deploy}}</span><span class="wb-num-l">Deployables</span></div>
-        </div>
-        <div class="wb-bar" role="img" aria-label="On grid {{.OnGrid}}, off grid {{.OffGrid}}, deployables {{.Deploy}}">
-          <span class="wb-bar-on {{geo "w" .BarOn}}"></span><span class="wb-bar-off {{geo "w" .BarOff}}"></span><span class="wb-bar-dep {{geo "w" .BarDep}}"></span>
-        </div>
-        <p class="wb-box-foot">Point-Blank (&lt;50 km): <strong>{{.PointBlank}} hulls</strong>
-          <button type="button" class="btn btn-quiet sm" data-wb-grid="all">Show all</button></p>
-      </article>{{end}}
-
-      {{if .Roles}}<article class="l-panel l-stack">
-        <h3>Hull Roles</h3>
-        <ul class="wb-roles">
-          {{range .Roles}}<li><span>{{.Label}}</span><strong>{{.N}}</strong></li>{{end}}
-        </ul>
-        {{if .Doctrine}}<p class="wb-box-foot"><strong>{{.Doctrine}}</strong></p>{{end}}
-      </article>{{end}}
-
-      {{if .HasCounts}}<article class="l-panel l-stack">
-        <h3>Local Standings</h3>
-        <div class="wb-split-nums">
-          <div><span class="wb-num wb-hostile">{{.Hostile}}</span><span class="wb-num-l">Hostile</span></div>
-          <div><span class="wb-num">{{.Neutral}}</span><span class="wb-num-l">Neutral</span></div>
-          <div><span class="wb-num wb-friendly">{{.Friendly}}</span><span class="wb-num-l">Friendly</span></div>
-        </div>
-        {{if .Unclass}}<p class="wb-box-sub">Unclassified {{.Unclass}}</p>{{end}}
-        {{if .FlagsKnown}}<p class="wb-box-foot">
-          <button type="button" class="fchip" aria-pressed="false" data-wb-flag="young">Young Alts (&lt;90d) <strong>{{.YoungAlts}}</strong></button>
-          <button type="button" class="fchip" aria-pressed="false" data-wb-flag="recent">Corp Join &lt;7d <strong>{{.RecentJoins}}</strong></button>
-        </p>{{end}}
-      </article>{{end}}
-
-      {{if .SysName}}<article class="l-panel l-stack">
-        <h3>System Context</h3>
-        <p class="wb-sys">{{secBadge .SecText .SecTier}} <span class="wb-sys-name">{{.SysName}}</span></p>
-        {{if .SysLine}}<p class="wb-box-sub">{{.SysLine}}</p>{{end}}
-        {{if .HasStats}}<div class="wb-sys-stats">
-          <div><span class="wb-num">{{.Jumps1h}}</span><span class="wb-num-l">1H Jumps</span></div>
-          <div><span class="wb-num">{{.ShipPod}}</span><span class="wb-num-l">1H Ship/Pod</span></div>
-          <div><span class="wb-num">{{.NPC1h}}</span><span class="wb-num-l">1H NPC Kills</span></div>
-        </div>{{end}}
-        {{if .Sov}}<p class="wb-box-sub">{{.Sov}}</p>{{end}}
-        <p class="wb-box-foot"><button type="button" class="btn btn-quiet sm" data-wb-tab="system">Gates &amp; Map →</button></p>
-      </article>{{end}}
-    </div>
-
-    <p class="wb-filters" data-wb-filters hidden>Active filters: <span data-wb-filter-list></span>
-      <button type="button" class="btn btn-quiet sm" data-wb-clear-filters>Clear filters</button></p>
-
+  <section role="tabpanel" id="scene" aria-labelledby="scene-tab">
+    <h3 class="l-tab-h">Ships &amp; Pilots</h3>
+    <div class="wb-sides">
     {{if .HasDScan}}
-    <section class="l-panel" aria-label="D-scan breakdown">
+    <section class="l-panel wb-side" aria-labelledby="wb-ships-h">
       <div class="l-panel-head">
-        <h3>D-Scan &amp; Grid Breakdown <small>{{.Objects}} objects</small></h3>
-        <div class="l-cluster">
-        <div class="l-seg" role="group" aria-label="D-scan grouping">
-          <button type="button" class="on" aria-pressed="true" data-wb-dmode="aggregated">By Hull Type</button>
-          <button type="button" aria-pressed="false" data-wb-dmode="individual">Individual Grid Rows</button>
-          <button type="button" aria-pressed="false" data-wb-dmode="class">By Hull Class</button>
-        </div>
-        <div class="l-seg" role="group" aria-label="Grid filter">
-          <button type="button" class="on" aria-pressed="true" data-wb-grid="all">All</button>
-          <button type="button" aria-pressed="false" data-wb-grid="on">On Grid</button>
-          <button type="button" aria-pressed="false" data-wb-grid="off">Off Grid</button>
-          <button type="button" aria-pressed="false" data-wb-grid="dep">Structures &amp; Probes</button>
-        </div>
+        <h3 id="wb-ships-h">D-Scan <small>{{.Objects}} objects{{with .Doctrine}}, {{.}}{{end}}</small></h3>
+        <div class="l-seg" role="tablist" aria-label="Group the ships" data-tabs hidden>
+          <button type="button" role="tab" id="wb-type-tab" aria-controls="wb-type" aria-selected="true">Hull type</button>
+          <button type="button" role="tab" id="wb-each-tab" aria-controls="wb-each" aria-selected="false">Each ship</button>
+          <button type="button" role="tab" id="wb-class-tab" aria-controls="wb-class" aria-selected="false">Hull class</button>
         </div>
       </div>
-      <div data-wb-dpanel="aggregated">
-        <table class="wb-table">
-          <thead><tr><th>Hull &amp; Class</th><th>Role</th><th>Count</th><th>Grid &amp; Range</th></tr></thead>
+      {{template "wb-filters" .ShipFilters}}
+      <div role="tabpanel" id="wb-type" aria-labelledby="wb-type-tab">
+        <h4 class="l-tab-h">Hull type</h4>
+        <div class="tw"><table data-narrow="rows">
+          <thead><tr><th data-col="title">Hull &amp; Class</th><th>Role</th><th class="num" data-col="figure">Count</th><th>Grid &amp; Range</th></tr></thead>
           <tbody>
-          {{range .Types}}<tr class="wb-clickable" data-wb-open-hull="{{.TypeID}}" tabindex="0" data-on="{{.Grid}}" data-n="{{.N}}" data-dep="{{if eq .RoleKey "probes"}}1{{else}}0{{end}}">
-            <td><span class="wb-t-name">{{.Name}}</span><span class="wb-t-sub">{{.Sub}}</span></td>
+          {{range .Types}}<tr data-row-sel data-sel="{{(.Ref $v.Href).Href}}" data-role="{{.RoleKey}}" data-grid="{{if .Grid}}on{{end}}{{if lt .Grid .N}} off{{end}}">
+            <td>{{template "ui-item" (.Ref $v.Href)}}</td>
             <td><span class="wb-role-chip wb-role-{{.RoleKey}}">{{.Role}}</span></td>
-            <td class="wb-num-cell">{{.N}}</td>
-            <td>{{if .Grid}}{{.Grid}} on grid{{else}}Off grid{{end}}{{if .Range}} · {{.Range}}{{end}}</td>
+            <td class="num">{{.N}}</td>
+            <td>{{if .Grid}}{{.Grid}} on grid{{else}}Off grid{{end}}{{with .Range}} · <span class="wb-range">{{.}}</span>{{end}}</td>
           </tr>{{end}}
           </tbody>
-        </table>
+        </table></div>
+        <p class="wb-empty" data-wb-none hidden>No ships match these filters.</p>
       </div>
-      <div data-wb-dpanel="individual" hidden>
-        <table class="wb-table">
-          <thead><tr><th>Hull &amp; Class</th><th>Role</th><th>Distance</th></tr></thead>
+      <div role="tabpanel" id="wb-each" aria-labelledby="wb-each-tab">
+        <h4 class="l-tab-h">Each ship</h4>
+        <div class="tw"><table data-narrow="rows">
+          <thead><tr><th data-col="title">Hull &amp; Class</th><th>Role</th><th data-col="figure">Distance</th></tr></thead>
           <tbody>
-          {{range .Rows}}<tr class="wb-clickable" data-wb-open-hull="{{.TypeID}}" tabindex="0" data-on="{{.Grid}}" data-n="1" data-dep="{{if eq .RoleKey "probes"}}1{{else}}0{{end}}">
-            <td><span class="wb-t-name">{{.Name}}</span><span class="wb-t-sub">{{.Sub}}</span></td>
+          {{range .Rows}}<tr data-row-sel data-sel="{{(.Ref $v.Href).Href}}" data-role="{{.RoleKey}}" data-grid="{{if .Grid}}on{{else}}off{{end}}">
+            <td>{{template "ui-item" (.Ref $v.Href)}}</td>
             <td><span class="wb-role-chip wb-role-{{.RoleKey}}">{{.Role}}</span></td>
             <td>{{.Range}}{{if .Grid}} · on grid{{end}}</td>
           </tr>{{end}}
           </tbody>
-        </table>
+        </table></div>
+        <p class="wb-empty" data-wb-none hidden>No ships match these filters.</p>
       </div>
-      <div data-wb-dpanel="class" hidden>
-        <table class="wb-table">
-          <thead><tr><th>Hull Class</th><th>Types</th><th>Count</th><th>Grid</th></tr></thead>
+      <div role="tabpanel" id="wb-class" aria-labelledby="wb-class-tab">
+        <h4 class="l-tab-h">Hull class</h4>
+        <div class="tw"><table data-narrow="rows">
+          <thead><tr><th data-col="title">Hull Class</th><th>Types</th><th class="num" data-col="figure">Count</th><th>Grid</th></tr></thead>
           <tbody>
-          {{range .Classes}}<tr data-on="{{.Grid}}" data-n="{{.N}}" data-dep="0">
-            <td><span class="wb-t-name">{{.Class}}</span></td>
+          {{range .Classes}}<tr data-role="{{.RoleKey}}" data-grid="{{if .Grid}}on{{end}}{{if .Off}} off{{end}}">
+            <td>{{.Class}}</td>
             <td>{{.Names}}</td>
-            <td class="wb-num-cell">{{.N}}</td>
+            <td class="num">{{.N}}</td>
             <td>{{.Grid}} on grid · {{.Off}} off</td>
           </tr>{{end}}
           </tbody>
-        </table>
+        </table></div>
+        <p class="wb-empty" data-wb-none hidden>No ships match these filters.</p>
       </div>
-      <p class="wb-none" data-wb-dscan-none hidden>No hulls match the active filters.</p>
     </section>
     {{end}}
 
     {{if not .NoLocal}}
-    <section class="l-panel" aria-label="Local pilots">
+    <section class="l-panel wb-side" aria-labelledby="wb-local-h">
       <div class="l-panel-head">
-        <h3>Local Affiliation &amp; Intel <small>{{.PilotsN}} pilots</small></h3>
-        <div class="l-cluster">
-        <div class="l-seg" role="group" aria-label="Local grouping">
-          <button type="button" class="on" aria-pressed="true" data-wb-lmode="alliance">By Alliance</button>
-          <button type="button" aria-pressed="false" data-wb-lmode="pilots">All Pilots</button>
-        </div>
-        <div class="l-seg" role="group" aria-label="Standing filter">
-          <button type="button" class="on" aria-pressed="true" data-wb-standing="all">All</button>
-          <button type="button" aria-pressed="false" data-wb-standing="hostile">Hostile</button>
-          <button type="button" aria-pressed="false" data-wb-standing="neutral">Neutral</button>
-          <button type="button" aria-pressed="false" data-wb-standing="friendly">Friendly</button>
-        </div>
-        </div>
+        <h3 id="wb-local-h">Local <small>{{.PilotsN}} pilots</small></h3>
+        {{if .Alliances}}<div class="l-seg" role="tablist" aria-label="Group the pilots" data-tabs hidden>
+          <button type="button" role="tab" id="wb-groups-tab" aria-controls="wb-groups" aria-selected="true">By alliance</button>
+          <button type="button" role="tab" id="wb-all-tab" aria-controls="wb-all" aria-selected="false">All pilots</button>
+        </div>{{end}}
       </div>
-      <div data-wb-lpanel="alliance">
+      {{template "wb-filters" .PilotFilters}}
+      {{if .Alliances}}
+      <div role="tabpanel" id="wb-groups" aria-labelledby="wb-groups-tab">
+        <h4 class="l-tab-h">By alliance</h4>
         {{range .Alliances}}
-        <div class="wb-alli" data-wb-alli>
-          <div class="wb-alli-head">
+        <div class="wb-alli" data-wb-group>
+          <p class="wb-alli-head">
             <span class="wb-alli-name">{{.Name}}</span>
             {{if .Badge}}<span class="badge wb-badge-{{.BadgeKey}}">{{.Badge}}</span>{{end}}
-            <span class="wb-alli-n">{{.NPilots}} pilots</span>
-            {{if .CorpLine}}<span class="wb-alli-corps">{{.CorpLine}}</span>{{end}}
-            {{if .FlagsOK}}{{if or .Young .Recent}}<span class="wb-alli-flags">{{if .Young}}{{.Young}} young alts{{end}}{{if and .Young .Recent}} · {{end}}{{if .Recent}}{{.Recent}} recent joins{{end}}</span>{{end}}{{end}}
-          </div>
+            <span class="l-sub">{{.NPilots}} {{if eq .NPilots 1}}pilot{{else}}pilots{{end}}{{with .CorpLine}} · {{.}}{{end}}</span>
+            {{if and .FlagsOK (or .Young .Recent)}}<span class="wb-alli-flags">{{if .Young}}{{.Young}} young alts{{end}}{{if and .Young .Recent}} · {{end}}{{if .Recent}}{{.Recent}} recent joins{{end}}</span>{{end}}
+          </p>
           <ul class="wb-pilots">{{range .Pilots}}{{template "wb-pilot-row" .}}{{end}}</ul>
         </div>
         {{end}}
-        {{if not .Alliances}}<ul class="wb-pilots">{{range .AllPilots}}{{template "wb-pilot-row" .}}{{end}}</ul>{{end}}
+        <p class="wb-empty" data-wb-none hidden>No pilots match these filters.</p>
       </div>
-      <div data-wb-lpanel="pilots" hidden>
+      {{end}}
+      <div{{if .Alliances}} role="tabpanel" id="wb-all" aria-labelledby="wb-all-tab"{{end}}>
+        {{if .Alliances}}<h4 class="l-tab-h">All pilots</h4>{{end}}
         <ul class="wb-pilots">{{range .AllPilots}}{{template "wb-pilot-row" .}}{{end}}</ul>
+        <p class="wb-empty" data-wb-none hidden>No pilots match these filters.</p>
       </div>
-      {{if .Unknown}}<p class="wb-unknown">{{len .Unknown}} names could not be resolved: {{range $i, $n := .Unknown}}{{if $i}}, {{end}}{{$n}}{{end}}</p>{{end}}
-      <p class="wb-none" data-wb-local-none hidden>No pilots match the active filters.</p>
+      {{if .Unknown}}<p class="l-sub">{{len .Unknown}} names could not be resolved: {{range $i, $n := .Unknown}}{{if $i}}, {{end}}{{$n}}{{end}}</p>{{end}}
     </section>
     {{end}}
+    </div>
+    {{if and .NoLocal (not .HasDScan)}}<p class="wb-empty">This report names no ships or pilots.</p>{{end}}
   </section>
 
-  <section data-wb-view="diff" hidden>
-    {{if .HasPrev}}
-    {{if .DiffGroup}}<p class="wb-meta">Compared against the group's previous picture · {{.PrevAgo}}{{if .PrevBy}} · newest report then by {{.PrevBy}}{{end}}</p>
-    {{else}}<p class="wb-meta">Compared against the previous report in this channel · {{.PrevAgo}}{{if .PrevBy}} · reported by {{.PrevBy}}{{end}}</p>{{end}}
-    <h4 class="wb-sub-h">Hull changes</h4>
-    {{if .HullDeltas}}<ul class="wb-deltas">
-      {{range .HullDeltas}}<li class="wb-delta wb-delta-{{.Dir}}">
-        {{if eq .Dir "added"}}<span class="wb-d-sign wb-d-add">+ Added:</span> {{.Name}}{{if gt .N 1}} ×{{.N}}{{end}}
-        {{else if eq .Dir "left"}}<span class="wb-d-sign wb-d-left">− Left:</span> {{.Name}}{{if gt .N 1}} ×{{.N}}{{end}}
-        {{else}}<span class="wb-d-sign">Δ Grid:</span> {{.Name}}{{end}}
-        {{if .Text}}<span class="wb-d-text">{{.Text}}</span>{{end}}
-      </li>{{end}}
-    </ul>{{else}}<p class="wb-empty">No hull changes against the previous report.</p>{{end}}
-    <h4 class="wb-sub-h">Local changes</h4>
-    {{if .PilotDeltas}}<ul class="wb-deltas">
-      {{range .PilotDeltas}}<li class="wb-delta wb-delta-{{.Dir}}">
-        {{if eq .Dir "joined"}}<span class="wb-d-sign wb-d-add">+ Joined:</span> {{if .ID}}<a href="/pilot/?character={{.ID}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}{{if .Bucket}} <span class="wb-d-bucket">({{.Bucket}})</span>{{end}}
-        {{else}}<span class="wb-d-sign wb-d-left">− Left:</span> {{if .ID}}<a href="/pilot/?character={{.ID}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}{{end}}
-      </li>{{end}}
-    </ul>{{else}}<p class="wb-empty">No pilot changes against the previous report.</p>{{end}}
-    {{else if .Grouped}}<p class="wb-empty">Nothing was reported here before these, so there is nothing to compare them with.</p>
-    {{else}}<p class="wb-empty">No earlier report in this channel and system to compare against.</p>{{end}}
+  <section role="tabpanel" id="diff" aria-labelledby="diff-tab">
+    <h3 class="l-tab-h">Timeline &amp; Diff</h3>
+    <div class="wb-sides">
+    {{if .Rail}}
+    <section class="l-panel wb-side" aria-labelledby="wb-rail-h">
+      <div class="l-panel-head"><h3 id="wb-rail-h">Related reports{{with .RailKinds}} <small>{{.}}</small>{{end}}</h3></div>
+      <p class="l-note">This page adds these reports together.</p>
+      <ul class="wb-rail-list">
+        {{range .Rail}}<li><a class="wb-rail-item{{if .Here}} is-here{{end}}" href="/intel/workbench/{{.ReportID}}/"{{if .Here}} aria-current="page"{{end}}>
+          <span class="wb-rail-kind">{{.Kind}}</span>
+          <span>{{.Reporter}} <span class="l-sub">{{.Ago}}{{with .Delta}} · {{.}}{{end}}{{if .Here}} · open here{{end}}</span></span>
+        </a></li>{{end}}
+        {{if .RailMore}}<li class="l-sub">+ {{.RailMore}} earlier in this group</li>{{end}}
+      </ul>
+    </section>
+    {{end}}
+    <section class="l-panel wb-side" aria-labelledby="wb-diff-h">
+      <div class="l-panel-head"><h3 id="wb-diff-h">What changed</h3></div>
+      {{if .HasPrev}}
+      <p class="l-note">Compared against {{if .DiffGroup}}the group's previous picture{{else}}the previous report in this channel{{end}} · {{.PrevAgo}}{{if .PrevBy}} · {{if .DiffGroup}}newest report then by{{else}}reported by{{end}} {{.PrevBy}}{{end}}</p>
+      <h4>Hull changes</h4>
+      {{if .HullDeltas}}<ul class="wb-deltas">
+        {{range .HullDeltas}}<li>
+          {{if eq .Dir "added"}}<span class="wb-d-sign wb-d-add">+ Added:</span> {{.Name}}{{if gt .N 1}} ×{{.N}}{{end}}
+          {{else if eq .Dir "left"}}<span class="wb-d-sign wb-d-left">− Left:</span> {{.Name}}{{if gt .N 1}} ×{{.N}}{{end}}
+          {{else}}<span class="wb-d-sign">Δ Grid:</span> {{.Name}}{{end}}
+          {{if .Text}}<span class="l-sub">{{.Text}}</span>{{end}}
+        </li>{{end}}
+      </ul>{{else}}<p class="wb-empty">No hull changes against the previous report.</p>{{end}}
+      <h4>Local changes</h4>
+      {{if .PilotDeltas}}<ul class="wb-deltas">
+        {{range .PilotDeltas}}<li>
+          {{if eq .Dir "joined"}}<span class="wb-d-sign wb-d-add">+ Joined:</span>{{else}}<span class="wb-d-sign wb-d-left">− Left:</span>{{end}}
+          {{if .ID}}<a href="/pilot/?character={{.ID}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}{{if .Bucket}} <span class="l-sub">({{.Bucket}})</span>{{end}}
+        </li>{{end}}
+      </ul>{{else}}<p class="wb-empty">No pilot changes against the previous report.</p>{{end}}
+      {{else if .Grouped}}<p class="wb-empty">Nothing was reported here before these, so there is nothing to compare them with.</p>
+      {{else}}<p class="wb-empty">No earlier report in this channel and system to compare against.</p>{{end}}
+    </section>
+    </div>
   </section>
 
-  <section data-wb-view="system" hidden>
-    <h3>Solar System &amp; Adjacent Gates</h3>
+  <section role="tabpanel" id="system" aria-labelledby="system-tab">
+    <h3 class="l-tab-h">System Jumps, Kills &amp; Sov</h3>
+    <div class="l-stack">
+    {{if .SysName}}<div class="l-split">
+      <div class="l-stat"><span class="l-stat-label">System</span><span class="l-stat-value text">{{secBadge .SecText .SecTier}} <a href="/system/?system={{.SystemID}}">{{.SysName}}</a></span><span class="l-stat-sub">{{.SysLine}}{{with .Sov}} · {{.}}{{end}}</span></div>
+      {{if .HasStats}}<div class="l-stat"><span class="l-stat-label">1H Jumps</span><span class="l-stat-value">{{.Jumps1h}}</span></div>
+      <div class="l-stat"><span class="l-stat-label">1H Ship/Pod</span><span class="l-stat-value">{{.ShipPod}}</span></div>
+      <div class="l-stat"><span class="l-stat-label">1H NPC Kills</span><span class="l-stat-value">{{.NPC1h}}</span></div>{{end}}
+    </div>{{end}}
+    <h4>Adjacent Gates</h4>
     {{if .Gates}}<div class="wb-gates">
       {{range .Gates}}<article class="l-panel">
         <p class="wb-gate-head">{{secBadge .SecText .SecTier}} <a href="/system/?system={{.SystemID}}">{{.Name}}</a>{{mapJump .SystemID .Name}}</p>
-        <p class="wb-box-sub">{{.Class}}{{if .Region}} · {{.Region}}{{end}}</p>
-        {{if .HasStats}}<p class="wb-gate-stats"><span><strong>{{.Jumps}}</strong> jumps</span> <span><strong>{{.Ship}}</strong> ship kills</span> <span><strong>{{.Pod}}</strong> pod kills</span> <span class="wb-box-sub">last hour</span></p>
-        {{else}}<p class="wb-box-sub">No activity stored for the last hour.</p>{{end}}
+        <p class="l-sub">{{.Class}}{{if .Region}} · {{.Region}}{{end}}</p>
+        {{if .HasStats}}<p class="wb-gate-stats"><span><strong>{{.Jumps}}</strong> jumps</span> <span><strong>{{.Ship}}</strong> ship kills</span> <span><strong>{{.Pod}}</strong> pod kills</span> <span class="l-sub">last hour</span></p>
+        {{else}}<p class="l-sub">No activity stored for the last hour.</p>{{end}}
         <p class="wb-gate-links"><a href="/map/?system={{.SystemID}}">Map</a> · <a href="/intel/kills/?system={{.SystemID}}">Kills</a></p>
       </article>{{end}}
     </div>{{else}}<p class="wb-empty">No adjacent systems stored.</p>{{end}}
-  </section>
-
-  {{range .HullDrawers}}
-  <div class="modal-backdrop wb-shade" data-wb-hull-drawer="{{.TypeID}}" hidden>
-  <aside class="wb-drawer" aria-label="Hull inspector">
-    <div class="wb-drawer-head">
-      <div><h3>{{.Title}}</h3><p class="wb-box-sub">{{.Class}} · {{.Role}}</p></div>
-      <button type="button" class="wb-x" data-wb-close aria-label="Close inspector">✕</button>
     </div>
-    {{if or .Slots .Warp .Mass .Sensor}}<dl class="wb-specs">
+  </section>
+{{end}}{{else}}
+<p class="hint wb-empty">Nothing open. Pick a thread to see its report here.</p>
+{{end}}
+</section>
+
+<aside class="l-pane l-pane--insp insp" data-wbd-insp aria-label="Inspector">
+{{with $v}}{{if .Href}}
+  <div class="l-pane-bar"><a class="l-back" data-l-step="out" data-wb-shut href="{{.Href}}">Report</a><a class="l-close" data-wb-shut href="{{.Href}}" aria-label="Close the inspector">&#10005;</a></div>
+  {{range .HullDetails}}
+  <article data-wb-part="{{.Part}}"{{if ne .Part $v.Open}} hidden{{end}}>
+    <div class="insp-head">
+      <span class="l-pic"><img src="{{typeRender .TypeID 128}}" alt="" width="72" height="72" loading="lazy" data-fallback-src="/static/img/item.svg"></span>
+      <div><h3 class="l-keepcase">{{itemLink .TypeID .Title}}</h3><p class="l-sub">{{.Class}} · {{.Role}}</p></div>
+    </div>
+    {{if or .Slots .Warp .Mass .Sensor}}<dl class="insp-facts">
       {{if .Slots}}<div><dt>Slot Layout</dt><dd>{{.Slots}}</dd></div>{{end}}
       {{if .Warp}}<div><dt>Warp Speed</dt><dd>{{.Warp}}</dd></div>{{end}}
       {{if .Mass}}<div><dt>Mass</dt><dd>{{.Mass}}</dd></div>{{end}}
       {{if .Sensor}}<div><dt>Sensor</dt><dd>{{.Sensor}}</dd></div>{{end}}
     </dl>{{end}}
-    {{if .Caps}}<h4 class="wb-sub-h">Capabilities</h4><ul class="wb-caps">{{range .Caps}}<li>{{.}}</li>{{end}}</ul>{{end}}
-    {{if .Desc}}<p class="wb-desc">{{.Desc}}</p>{{end}}
-    {{if .Instances}}<h4 class="wb-sub-h">Instances in this scan</h4><ul class="wb-instances">{{range .Instances}}<li><span>{{.Name}}</span><span>{{.Dist}}{{if .On}} · on grid{{end}}</span></li>{{end}}</ul>{{end}}
-  </aside>
-  </div>
+    {{if .Caps}}<div class="slotsec"><h4>Capabilities</h4><ul class="wb-caps">{{range .Caps}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+    {{if .Instances}}<div class="slotsec"><h4>In this scan</h4><dl class="insp-facts">{{range .Instances}}<div><dt>{{.Name}}</dt><dd>{{.Dist}}{{if .On}} · on grid{{end}}</dd></div>{{end}}</dl></div>{{end}}
+    {{if .Desc}}<p class="insp-note">{{.Desc}}</p>{{end}}
+  </article>
   {{end}}
-  {{range .PilotDrawers}}
-  <div class="modal-backdrop wb-shade" data-wb-pilot-drawer="{{.ID}}" hidden>
-  <aside class="wb-drawer" aria-label="Pilot dossier">
-    <div class="wb-drawer-head">
-      <div><h3>{{.Name}}</h3>{{if .Standing}}<p class="wb-box-sub">{{.Standing}}</p>{{end}}</div>
-      <button type="button" class="wb-x" data-wb-close aria-label="Close dossier">✕</button>
+  {{range .PilotDetails}}
+  <article data-wb-part="{{.Part}}"{{if ne .Part $v.Open}} hidden{{end}}>
+    <div class="insp-head">
+      <span class="l-pic"><img src="{{portrait .ID 128}}" alt="" width="72" height="72" loading="lazy"></span>
+      <div><h3 class="l-keepcase"><a href="/pilot/?character={{.ID}}">{{.Name}}</a></h3>{{with .Standing}}<p class="l-sub">{{.}}</p>{{end}}</div>
     </div>
-    {{if or .AgeLine .Sec}}<dl class="wb-specs">
-      {{if .AgeLine}}<div><dt>Character Age</dt><dd>{{.AgeLine}}</dd></div>{{end}}
-      {{if .Sec}}<div><dt>Security Status</dt><dd>{{.Sec}}</dd></div>{{end}}
-    </dl>{{end}}
-    {{if .Warn}}<p class="wb-warn">{{.Warn}}</p>{{end}}
-    {{if .Sighting}}<p class="wb-box-sub">{{.Sighting}}</p>{{end}}
-    {{if .History}}<h4 class="wb-sub-h">Corporation History</h4><ul class="wb-history">{{range .History}}<li><span>{{.CorpName}}</span><span class="wb-hist-d">{{.From}} → {{.To}}</span></li>{{end}}</ul>{{end}}
-    <p><a href="/pilot/?character={{.ID}}">Full pilot page</a></p>
-  </aside>
-  </div>
+    {{with .Warn}}<p class="wb-warn">{{.}}</p>{{end}}
+    <dl class="insp-facts">
+      {{with .AgeLine}}<div><dt>Character Age</dt><dd>{{.}}</dd></div>{{end}}
+      {{with .Sec}}<div><dt>Security Status</dt><dd>{{.}}</dd></div>{{end}}
+      {{with .Sighting}}<div><dt>Seen</dt><dd>{{.}}</dd></div>{{end}}
+    </dl>
+    {{if .History}}<div class="slotsec"><h4>Corporation History</h4><dl class="insp-facts">{{range .History}}<div><dt>{{.CorpName}}</dt><dd>{{.From}} → {{.To}}</dd></div>{{end}}</dl></div>{{end}}
+    <p class="insp-links"><a class="btn" href="/pilot/?character={{.ID}}">Full pilot page</a></p>
+  </article>
   {{end}}
-
-  {{if or .CanPost .FromScan}}
-  <div class="modal-backdrop wb-shade" data-wb-parser hidden
-    {{if .FromScan}}data-mode="scan" data-post="/intel/scan/" data-system-name="{{.SysName}}"{{else}}data-mode="channel" data-post="/intel/channels/{{.ChannelID}}/report" data-system-id="{{.SystemID}}"{{end}}>
-  <aside class="wb-drawer wb-parser" aria-label="Paste a scan">
-    <div class="wb-drawer-head">
-      <div><h3>Paste a scan</h3></div>
-      <button type="button" class="wb-x" data-wb-close aria-label="Close parser">✕</button>
-    </div>
-    <p class="wb-box-sub">D-scan, local, probe results, or overview, or a mix. The parser sorts it out. {{if .FromScan}}It posts as a new scan{{else}}It posts to this channel{{end}}{{if .SysName}}, on {{.SysName}}{{end}}.</p>
-    <div class="wb-ta-label"><textarea data-wb-paste rows="12" aria-label="Paste a scan" placeholder="Enter Local/Overview/Dscan here:"></textarea></div>
-    <p class="wb-parser-msg" data-wb-parser-msg hidden></p>
-    <div class="wb-parser-actions">
-      <button type="button" class="btn btn-quiet sm" data-wb-clear-inputs>Clear</button>
-      <button type="button" class="btn" data-wb-parse>{{if .FromScan}}Post scan{{else}}Post report{{end}}</button>
-    </div>
-  </aside>
-  </div>
+  {{if .CanPost}}
+  <article data-wb-part="paste"{{if ne .Open "paste"}} hidden{{end}}>
+    <h3>Paste a scan</h3>
+    <form class="wb-paste" method="post" action="/intel/channels/{{.ChannelID}}/report" data-wb-paste>
+      <input type="hidden" name="system_id" value="{{.SystemID}}">
+      <p class="l-note">D-scan, local, probe results, or overview, or a mix. The parser sorts it out. It posts to this channel{{if .SysName}}, on {{.SysName}}{{end}}.</p>
+      <textarea name="text" rows="12" aria-label="Paste a scan" placeholder="Enter Local/Overview/Dscan here:" required></textarea>
+      <p class="wb-paste-msg" role="status" data-wb-paste-msg hidden></p>
+      <div class="l-cluster"><button type="submit" class="btn">Post report</button><button type="reset" class="btn btn-quiet">Clear</button></div>
+    </form>
+  </article>
   {{end}}
-{{end}}
+{{end}}{{end}}
+</aside>
+{{with $v}}{{if .Href}}<a class="l-scrim" data-wb-shut href="{{.Href}}" aria-label="Close the inspector" tabindex="-1"></a>{{end}}{{end}}
 </div>
-{{else}}
-<p class="hint wbd-none">Nothing open. Pick a thread above to see its report here.</p>
-{{end}}
-</div>
-{{with .IntelDashboard}}
-<section class="l-panel wbd-log">
-  <h2>Activity <span class="badge kill" data-live-pill hidden>Live</span></h2>
-  <ol class="ch-feed wbd-feed" data-ch-feed="/intel/feed.json" data-ch-after="{{.LastID}}">
-    {{range .Reports}}{{template "ch-report" .}}{{else}}<li class="ch-empty hint" data-ch-empty>No reports yet.</li>{{end}}
-  </ol>
-</section>
-{{end}}
 </div>
 </div>
 {{end}}
 
-{{define "wb-pilot-row"}}<li class="wb-pilot{{if .HasDrawer}} wb-clickable{{end}}" data-bucket="{{.Bucket}}"{{if .Young}} data-young="1"{{end}}{{if .Recent}} data-recent="1"{{end}}{{if .HasDrawer}} data-wb-open-pilot="{{.ID}}" tabindex="0"{{end}}>
-  <span class="wb-dot wb-dot-{{.Bucket}}"></span>
-  <span class="wb-pilot-main"><span class="wb-pilot-name">{{if .ID}}<a href="/pilot/?character={{.ID}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</span>{{if .CorpLine}}<span class="wb-pilot-sub">{{.CorpLine}}</span>{{end}}</span>
-  {{if or .Young .Recent .KilledHere}}<span class="wb-pilot-flags">{{if .Young}}<span class="wb-flag wb-flag-young">Young alt &lt;90d</span>{{end}}{{if .Recent}}<span class="wb-flag wb-flag-recent">Joined &lt;7d</span>{{end}}{{if .KilledHere}}<span class="wb-flag wb-flag-kill">Killed here this week</span>{{end}}</span>{{end}}
-  {{if .Facts}}<span class="wb-pilot-facts">{{.Facts}}</span>{{end}}
+{{/* Chips over the ships or the pilots (wbFilter). They only work with
+     workbench.js, which turns them on; until then they are the counts. */}}
+{{define "wb-filters"}}{{if .}}<div class="fchips" role="group" aria-label="Filter">
+  {{range .}}<button type="button" class="fchip" data-wb-filter="{{.Group}}" value="{{.Value}}" aria-pressed="false" disabled>{{.Label}} <span class="cnt">{{.N}}</span></button>{{end}}
+</div>{{end}}{{end}}
+
+{{define "wb-pilot-row"}}<li class="wb-pilot" data-standing="{{.Bucket}}" data-flag="{{if .Young}}young{{end}}{{if .Recent}} recent{{end}}"{{if .Detail}} data-row-sel data-sel="{{.Detail}}"{{end}}>
+  {{if .Detail}}<a class="wb-face wb-face-{{.Bucket}}" data-l-step="in" href="{{.Detail}}" aria-label="Details of {{.Name}}"><img src="{{portrait .ID 64}}" alt="" width="32" height="32" loading="lazy"></a>
+  {{else}}<span class="wb-face wb-face-{{.Bucket}}">{{if .ID}}<img src="{{portrait .ID 64}}" alt="" width="32" height="32" loading="lazy">{{end}}</span>{{end}}
+  <div>
+    <p><span class="wb-pilot-name">{{if .ID}}<a href="/pilot/?character={{.ID}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</span>
+      <span class="visually-hidden">{{.Bucket}}</span>
+      {{if .Young}}<span class="badge wait">Young alt &lt;90d</span>{{end}}{{if .Recent}}<span class="badge wait">Joined &lt;7d</span>{{end}}{{if .KilledHere}}<span class="badge loss">Killed here this week</span>{{end}}</p>
+    <p class="l-sub">{{.CorpLine}}{{if and .CorpLine .Facts}} · {{end}}{{.Facts}}</p>
+  </div>
 </li>{{end}}
 
-{{/* The thread rows (intel_dashboard.go threadRow): "5 ships in
-     1DQ1-A | D-Scan by Scout in 1DQ1-A at 14:10 | Details". The
-     open report's thread is marked. dashboard.js builds the same
-     row from /intel/threads.json (rowEl). */}}
+{{/* The list's entries (threadRow), also served alone for the poll. */}}
 {{define "wbd-threads"}}
-<section class="l-panel wbd-threads">
-  <h2>Threads</h2>
-  <ol class="wbd-list" data-wbd-list>
-    {{range .Threads}}
-    <li class="wbd-row{{if eq .ID $.OpenThread}} is-open{{end}}" data-thread="{{.ID}}" data-report="{{.ReportID}}" data-sys="{{.SystemID}}" data-at="{{.At}}">
-      <span class="wbd-what">{{if .Clear}}Clear{{else if .Hostiles}}{{.Hostiles}} {{if eq .Hostiles 1}}hostile{{else}}hostiles{{end}}{{else if .Count}}{{.Count}} {{.Noun}}{{if ne .Count 1}}s{{end}}{{else}}Hostiles{{end}} in <b>{{.SystemName}}</b>{{if gt .Systems 1}} <span class="muted">· {{.Systems}} systems</span>{{end}}</span>
-      <span class="wbd-sep" aria-hidden="true">|</span>
-      <span class="wbd-by">{{.Kind}}{{with .Reporter}} by {{.}}{{end}} in {{secBadge .SecText .SecTier}} {{.SystemName}} at <time datetime="{{.Time.UTC.Format "2006-01-02T15:04:05Z"}}">{{.Time.UTC.Format "15:04"}}</time> <span class="muted">· {{.Ago}}{{with .ChName}} · {{.}}{{end}}</span></span>
-      <span class="wbd-sep" aria-hidden="true">|</span>
-      <a class="wbd-details" href="/intel/workbench/{{.ReportID}}/" data-wbd-open>Details</a>
-    </li>
-    {{else}}
-    <li class="wbd-empty prose" data-wbd-empty>{{if eq .Channels 0}}You are not in any intel channels yet. <a href="/intel/channels/">Make one or ask for a grant</a> and its reports will gather here.{{else}}Nothing reported in the last six hours. New reports land here as they come in.{{end}}</li>
-    {{end}}
-  </ol>
-</section>
+{{range .Threads}}
+<a class="diritem{{if eq .ID $.OpenThread}} on{{end}}" href="/intel/workbench/{{.ReportID}}/" data-l-step="in" data-thread="{{.ID}}" data-report="{{.ReportID}}" data-sys="{{.SystemID}}" data-at="{{.At}}">
+  <span class="dir-top"><span class="dir-name">{{secBadge .SecText .SecTier}} {{.SystemName}}</span><span class="dir-val{{if .Hostiles}} wbd-hot{{end}}">{{.Seen}}</span></span>
+  <span class="dir-sub">{{.Kind}}{{with .Reporter}} by {{.}}{{end}} at <time datetime="{{rfc3339 .Time}}">{{.Time.UTC.Format "15:04"}}</time>, {{.Ago}}{{with .ChName}} · {{.}}{{end}}{{if gt .Systems 1}} · {{.Systems}} systems{{end}}</span>
+</a>
+{{else}}
+<p class="prose wbd-empty">{{if eq .Channels 0}}You are not in any intel channels yet. <a href="/intel/channels/">Make one or ask for a grant</a> and its reports will gather here.{{else}}Nothing reported in the last six hours. New reports land here as they come in.{{end}}</p>
+{{end}}
 {{end}}

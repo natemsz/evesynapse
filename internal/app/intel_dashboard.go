@@ -2,18 +2,18 @@ package app
 
 // ---------------------------------------------------------------------------
 // The intel workbench as a dashboard (/intel/workbench/, and every
-// report's /intel/workbench/{id}/): one row per recent thread
-// (intel_threads.go) across the reader's channels, the map beside
-// them following whatever is open, the open report's breakdown
-// below (intel_workbench.go), and the feed as the activity log at
-// the bottom. A row's Details opens that thread's newest report in
-// place (dashboard.js); without JS it is a plain link to the same
-// page with that report open.
+// report's /intel/workbench/{id}/), a console: its list pane holds the
+// map, which follows whatever is open, one entry per recent thread
+// (intel_threads.go) across the reader's channels, and the feed as the
+// activity log; its main pane is the open report (intel_workbench.go);
+// a ship or pilot of it opens in the inspector. An entry opens its
+// thread's newest report in place (dashboard.js); without JS it is a
+// plain link to the same page with that report open.
 //
 // Everything renders from stored rows: each thread's newest group
 // composite carries the count, the reporter and the moment, so the
 // page reads one composite per thread and nothing else per row.
-// /intel/threads.json is the same rows, for the page's live poll.
+// /intel/workbench/threads is the same entries, for the page's live poll.
 // ---------------------------------------------------------------------------
 
 import (
@@ -26,6 +26,7 @@ import (
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/logging"
 )
 
@@ -40,43 +41,39 @@ const (
 	dashRecent = 30 * time.Minute
 )
 
-// threadRow is one dashboard row: "12 hostiles in 1DQ1-A | D-Scan by
-// Some Scout in 1DQ1-A at 11:20 | Details". The JSON names are
-// dashboard.js's (its ThreadRow typedef mirrors them).
+// threadRow is one entry of the list: "1DQ1-A, 12 hostiles, D-Scan by
+// Some Scout at 11:20".
 type threadRow struct {
-	ID       int64 `json:"id"`     // the thread
-	ReportID int64 `json:"report"` // its newest report: what Details opens
-	Hostiles int   `json:"n"`
-	// Count and Noun stand in when no hostiles are counted: what
-	// the newest scan saw ("5 ships", "12 pilots").
-	Count      int       `json:"count,omitempty"`
-	Noun       string    `json:"noun,omitempty"`
-	Clear      bool      `json:"clear,omitempty"`
-	SystemID   int64     `json:"sys"`
-	SystemName string    `json:"sysName"`
-	SecText    string    `json:"sec"`
-	SecTier    int       `json:"tier"`
-	Systems    int       `json:"systems"` // distinct systems the thread spans
-	Kind       string    `json:"kind"`    // the newest report's kind, in words
-	Reporter   string    `json:"by,omitempty"`
-	ChName     string    `json:"chn,omitempty"`
-	At         int64     `json:"at"`
-	Ago        string    `json:"ago"`
-	Time       time.Time `json:"-"`
+	ID         int64 // the thread
+	ReportID   int64 // its newest report, which the entry opens
+	Hostiles   int
+	Seen       string // "12 hostiles", or what the newest scan saw: "5 ships", "Clear"
+	SystemID   int64
+	SystemName string
+	SecText    string
+	SecTier    int
+	Systems    int    // distinct systems the thread spans
+	Kind       string // the newest report's kind, in words
+	Reporter   string
+	ChName     string
+	At         int64
+	Ago        string
+	Time       time.Time
 }
 
-// intelDashboardView is the workbench page's dashboard: the thread
-// rows above the open report, the map beside them, the activity log
-// below.
+// intelDashboardView is the workbench page's list pane: the map, the
+// threads and the activity log.
 type intelDashboardView struct {
+	// Depth is the console's: 0 the list, 1 a report, 2 a part of it in
+	// the inspector.
+	Depth     int
 	Channels  int
 	Threads   []threadRow
 	Reports   []reportView // the activity log: the feed's first page
 	LastID    int64
 	RecentSec int // dashRecent, for the map's pings
 	Map       *mapPageView
-	// OpenThread is the thread of the report open below the list:
-	// its row is marked.
+	// OpenThread is the thread of the open report: its entry is marked.
 	OpenThread int64
 }
 
@@ -134,16 +131,19 @@ func (app *Application) dashboardThreads(ctx context.Context, channels []accessC
 		}
 		// A scan's picture counts what it saw when no standing
 		// split speaks: the d-scan's ships, the local's pilots.
-		if row.Hostiles == 0 {
-			switch {
-			case comp.DScan != nil && comp.DScan.Ships > 0:
-				row.Count, row.Noun = comp.DScan.Ships, "ship"
-			case comp.Local != nil && len(comp.Local.Pilots) > 0:
-				row.Count, row.Noun = len(comp.Local.Pilots), "pilot"
-			}
+		switch {
+		case newest.Kind == "clear":
+			row.Hostiles, row.Seen = 0, "Clear"
+		case row.Hostiles > 0:
+			row.Seen = humanize.Plural(row.Hostiles, "hostile")
+		case comp.DScan != nil && comp.DScan.Ships > 0:
+			row.Seen = humanize.Plural(comp.DScan.Ships, "ship")
+		case comp.Local != nil && len(comp.Local.Pilots) > 0:
+			row.Seen = humanize.Plural(len(comp.Local.Pilots), "pilot")
+		default:
+			row.Seen = "Hostiles"
 		}
 		row.Kind = dashKindLabel(newest)
-		row.Clear = newest.Kind == "clear"
 		sys := names.system(r.SystemID)
 		row.SystemName = sys.Name
 		row.SecText, row.SecTier = secRound(sys.Security)
@@ -172,7 +172,7 @@ func dashKindLabel(m compMember) string {
 // thread, 0 for none) marked.
 func (app *Application) workbenchDashboard(ctx context.Context, id intelIdentity, openThread int64) *intelDashboardView {
 	channels := app.accessibleChannels(ctx, id)
-	v := &intelDashboardView{Channels: len(channels), RecentSec: int(dashRecent / time.Second),
+	v := &intelDashboardView{Depth: 1, Channels: len(channels), RecentSec: int(dashRecent / time.Second),
 		Map: app.loadMapPageView(ctx), OpenThread: openThread}
 	v.Threads = app.dashboardThreads(ctx, channels, time.Now())
 	v.Reports = app.feedReports(ctx, id, channels, 0, intelFeedTop(), 1<<62, intelFeedPage)
@@ -196,11 +196,13 @@ func (app *Application) reportThread(ctx context.Context, groupID int64) int64 {
 }
 
 // handleIntelDashboard is GET /intel/workbench/: the workbench with
-// the newest thread open, or with none when nothing is recent.
+// the newest thread open beside the list, or with none when nothing is
+// recent.
 func (app *Application) handleIntelDashboard(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := app.intelIdentity(ctx)
 	dash := app.workbenchDashboard(ctx, id, 0)
+	dash.Depth = 0
 	data := app.publicPage(ctx)
 	if len(dash.Threads) > 0 {
 		if rep, err := app.queries.GetIntelReportFull(ctx, dash.Threads[0].ReportID); err == nil {
@@ -215,13 +217,11 @@ func (app *Application) handleIntelDashboard(w http.ResponseWriter, r *http.Requ
 	app.render(ctx, w, http.StatusOK, "intel_workbench.html", data)
 }
 
-// handleIntelThreadsJSON is GET /intel/threads.json: the dashboard's
-// rows, for its live poll.
-func (app *Application) handleIntelThreadsJSON(w http.ResponseWriter, r *http.Request) {
+// handleIntelThreads is GET /intel/workbench/threads: the list's entries,
+// for its live poll.
+func (app *Application) handleIntelThreads(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	id := app.intelIdentity(ctx)
-	rows := app.dashboardThreads(ctx, app.accessibleChannels(ctx, id), time.Now())
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "private, no-store")
-	_ = json.NewEncoder(w).Encode(map[string]any{"threads": rows, "recent": int(dashRecent / time.Second)})
+	channels := app.accessibleChannels(ctx, app.intelIdentity(ctx))
+	app.RenderFragment(w, "intel_workbench.html", "wbd-threads", &intelDashboardView{
+		Channels: len(channels), Threads: app.dashboardThreads(ctx, channels, time.Now())})
 }

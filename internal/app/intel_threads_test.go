@@ -99,7 +99,7 @@ func TestIntelDashboardRows(t *testing.T) {
 	body := rec.Body.String()
 	// The bare workbench opens the newest thread: its row marked,
 	// its report broken down below, its figures first.
-	for _, want := range []string{"data-wbd", "data-map-compact", "data-ch-feed", "/static/dashboard.js", "wbd-row is-open", `aria-label="At a glance"`, "/static/workbench.js"} {
+	for _, want := range []string{"data-wbd", "data-map-compact", "data-ch-feed", "/static/dashboard.js", `class="diritem on"`, `aria-label="At a glance"`, "/static/workbench.js"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("dashboard page lacks %q", want)
 		}

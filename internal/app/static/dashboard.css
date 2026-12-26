@@ -1,72 +1,33 @@
-/* The intel workbench as a dashboard (intel_workbench.html,
-   dashboard.js): the thread rows with the compact map beside them,
-   the open report below, the activity log at the bottom. */
+/* The intel workbench's list pane (intel_workbench.html, dashboard.js):
+   the compact map over the threads and the activity log. */
 
-.wbd {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr);
-  grid-template-areas: "threads map" "main main" "log log";
-  gap: 1rem;
-  align-items: start;
-}
-.wbd-threads { grid-area: threads; min-width: 0; }
-.wbd-main { grid-area: main; min-width: 0; scroll-margin-top: var(--sticky-top); }
-.wbd-main[aria-busy="true"] .wb { opacity: 0.55; transition: opacity var(--t-quick); }
-.wbd-none { margin: 0; padding: 1rem 0.25rem; }
-.wbd-map { grid-area: map; min-width: 0; padding: 0; overflow: hidden; }
-.wbd-log { grid-area: log; min-width: 0; }
+/* The list is as wide as a readable map, and the report keeps the rest. */
+.wbd > .l-panes { --l-dir: clamp(16rem, 30cqw, 26rem); }
 
-/* --- Thread rows --- */
-.wbd-list { list-style: none; margin: 0; padding: 0; }
-.wbd-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.6rem;
-  padding: 0.55rem 0.25rem;
-  border-bottom: 1px solid var(--row-alt);
-}
-.wbd-row:last-child { border-bottom: 0; }
-.wbd-what b { font-weight: 700; }
-.wbd-sep { color: var(--muted); opacity: 0.6; }
-.wbd-by { color: var(--muted); }
-.wbd-details { margin-left: auto; font-weight: 600; }
-.wbd-row.new { animation: wbd-arrive 2.4s ease-out 1; }
-@keyframes wbd-arrive {
-  0% { background: var(--row-hover); }
-  100% { background: transparent; }
-}
+/* Beside the report the map stays put, and what is under it scrolls. */
+.wbd-dir { display: flex; flex-direction: column; gap: var(--space-2); }
+.wbd-dir > * { flex: none; min-width: 0; margin: 0; }
+.wbd-dir > [role="tabpanel"] { flex: 0 1 auto; min-height: 8rem; overflow-y: auto; overscroll-behavior: contain; }
+.wbd-hot { color: var(--bad); }
+.wbd-empty { margin: 0; padding: 0.55rem 0.7rem; }
+.wbd .diritem.new { animation: wbd-arrive 2.4s ease-out 1; }
+@keyframes wbd-arrive { from { background: var(--row-hover); } }
+.wb[aria-busy="true"] { opacity: 0.55; transition: opacity var(--t-quick); }
 
-/* The open report's row. */
-.wbd-row.is-open { box-shadow: inset 3px 0 0 var(--accent); background: var(--row-alt); padding-left: 0.6rem; }
-.wbd-row.is-open .wbd-details { visibility: hidden; }
+/* The feed's cards in a list's width: each part on its own line. */
+.wbd-dir .ch-feed { margin: 0; }
+.wbd-dir .ch-rep { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
+.wbd-dir .ch-rep-meta { flex-wrap: wrap; white-space: normal; }
 
-/* --- The compact map: the canvas and its zoom, none of the page's
-   chrome. map.js knows it is compact (data-map-compact) and leaves
-   the page URL alone. --- */
-.wbd-map .map-bar,
-.wbd-map .map-layers,
-.wbd-map .map-legend,
-.wbd-map .map-layer-legend,
-.wbd-map .map-card,
-.wbd-map .map-keys,
-.wbd-map .map-share,
-.wbd-map .map-shot,
-.wbd-map .map-mark { display: none !important; }
-.wbd-map .map-stage { height: clamp(16rem, 34dvh, 26rem); }
-/* The full map page bleeds the map past its frame; in the panel it
-   sits inside the box. */
+/* The compact map: the canvas and its zoom, none of the page's chrome.
+   map.js knows it is compact (data-map-compact) and leaves the page URL
+   alone. */
+.wbd-map { overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-sm); }
+.wbd-map :is(.map-bar, .map-layers, .map-legend, .map-layer-legend, .map-card, .map-keys, .map-share, .map-shot, .map-mark) { display: none !important; }
+.wbd-map .map-stage { height: clamp(14rem, 34dvh, 24rem); }
+/* The full map page bleeds the map past its frame; here it sits in a box. */
 .wbd-map .map { margin: 0; }
 
-/* --- The activity log: the feed, scrolling in its own box --- */
-.wbd-feed { max-height: 24rem; overflow-y: auto; overscroll-behavior: contain; }
-
-@container page (width < 45rem) {
-  .wbd { grid-template-columns: minmax(0, 1fr); grid-template-areas: "threads" "main" "map" "log"; }
-  .wbd-details { margin-left: 0; }
-  .wbd-sep { display: none; }
-  .wbd-row { flex-direction: column; align-items: flex-start; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .wbd-row.new { animation: none; }
+  .wbd .diritem.new { animation: none; }
 }

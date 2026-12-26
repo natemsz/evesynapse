@@ -378,7 +378,8 @@ Panels stay open. Only what most readers don't need folds, and it is
 a `<details>`, so it works without a script: `<details class="l-group">`
 in a panel or a list of filters, `<details class="l-panel">` for a panel
 of its own, its title an `<h2>` in the `<summary>`. Open it from the
-server when it holds something to act on.
+server when it holds something to act on. An address that names the
+fold's `id` after the `#` opens it, on arrival and on the same page.
 
 ### Section tabs (the sub-nav)
 
@@ -680,7 +681,9 @@ and Browse rows, the charge rows, the item sheet and the inspectors.
   `skill` (required skill levels, attribute modifiers), `ewar`
   (electronic warfare strengths and resistances), `charge` (charge
   size, groups, charges per cycle), `meta` (tech and meta level),
-  `restrict` (where an item may be used or fitted), `mining`.
+  `restrict` (where an item may be used or fitted), `mining`,
+  `signature`. A weapon can say which one it is: `turret`, `missile`,
+  `bomb`, `breacher`, `smartbomb`, `doomsday`, `fighter`.
 - **Color:** the class `k-<kind>` sets `--k` from the `--k-<kind>`
   token (item_primitives.css). Everything inside reads `var(--k)`: the glyph's
   stroke, and the value where the markup tints it (a 70% mix of `--k`
@@ -690,9 +693,10 @@ and Browse rows, the charge rows, the item sheet and the inspectors.
   `<svg class="fit-g" viewBox="0 0 16 16" aria-hidden="true"><use href="#fg-<kind>"/></svg>`:
   `{{template "fit-g" "<kind>"}}` in the workbench templates,
   `FitTipUI.glyph(kind)` in JS (class `fit-tip-g`, the same rule).
-- **Damage types:** `#fg-em`, `#fg-thermal`, `#fg-kinetic` and
-  `#fg-explosive` are glyphs, not kinds: they wear the resist colors
-  (`res-em`, `res-th`, `res-kin`, `res-exp`). `fitview.FitDamageShares`
+- **Damage types:** `em`, `thermal`, `kinetic` and `explosive` have a
+  glyph (`#fg-em`) and a class (`k-em`) like a kind, and their color is
+  the resist's (`--res-em`, `--res-th`, `--res-kin`, `--res-exp`). A
+  resistance row wears the type it resists. `fitview.FitDamageShares`
   turns a `fit.DamageMix` into the types dealt, in game order, each
   with its glyph, class, share and DPS. The `fit-dmg-mix` partial
   draws one in a line (glyph, bold share, DPS in brackets, a slash
@@ -1771,11 +1775,13 @@ that restyles a kit piece.
   | Token | For |
   | --- | --- |
   | `--accent`, `--on-accent` | an action or a pick, and the text on it |
+  | `--ink` | the text on any other bright fill: a pill in `--good`, a bar's segment |
   | `--gold` | a link |
   | `--glyph` | an icon that belongs to the site's own frame |
   | `--good`, `--bad`, `--warn` | a gain, a loss, a warning |
   | `--info`, `--info-ink` | a note that is neither, and its text |
   | `--neutral`, `--unknown` | a share with no side, a value not known |
+  | `--level-v`, `--level-queued` | a skill at level V, and a level in the queue |
   | `--ser-*` | a chart's series: line, total, volume, averages, orders |
   | `--pie-0` to `--pie-5` | a pie's slices, largest first |
   | `--sec-0` to `--sec-10` | security status, from -1.0 to 1.0 |
@@ -1946,7 +1952,8 @@ it. These are the rules that go with them:
   a panel or a side pane takes `.l-tiles--fit`, which counts from its own.
 - **A split card** (`.l-split`) counts and measures itself, wherever it
   stands: two to a row on a phone, up to six in one row, seven to ten in
-  two even rows, and the last row always fills. A name of several words
+  two even rows until there is room for one (64rem for seven or eight,
+  80rem for nine or ten), and the last row always fills. A name of several words
   does not fit a cell: put that in a list of facts.
 - **What holds a block spaces it.** A panel has no margin of its own, and
   tabs, headings and buttons drop theirs inside a stack, a row or a heading
@@ -2639,6 +2646,8 @@ package only; run the full gate once, on the final tree.
   (plus `window.FitBench` and `window.FitChart` for the fitting
   editor); extend those patterns rather than minting
   another.
+- No `hidden` on an element whose class sets `display` without a
+  `[hidden]` rule for that class: any `display` beats the attribute.
 - No document-level listener or timer without a will-swap
   teardown or a bind-once guard.
 - No fetching at render what ingest could have stored.

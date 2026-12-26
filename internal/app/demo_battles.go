@@ -39,6 +39,10 @@ const (
 	demoBattleKillMail = int64(2900007002)
 )
 
+// demoHostileMails counts up from here for the kills of the intel
+// channel's known hostiles, which exist in their records only.
+const demoHostileMails = int64(2900008000)
+
 var demoGangMailIDs = []int64{2900007011, 2900007012, 2900007013}
 
 var demoBattleMailIDs = []int64{
@@ -155,6 +159,9 @@ func (s *demoSeed) writePilotActivityProfiles(ctx context.Context) error {
 	for _, c := range demoFictionalChars {
 		cast = append(cast, c.ID)
 	}
+	for _, h := range demoIntelHostiles {
+		cast = append(cast, h.ID)
+	}
 	// A reseed replants the fights with fresh times; clear the
 	// cast's earlier fold so its markers cannot hold the new
 	// fold to the first run's aggregates.
@@ -170,6 +177,16 @@ func (s *demoSeed) writePilotActivityProfiles(ctx context.Context) error {
 		}
 	}
 	folded := map[int64]bool{}
+	claim := func(id int64) error {
+		if folded[id] {
+			return nil
+		}
+		folded[id] = true
+		if err := q.ClaimPilotActivityProfile(ctx, db.ClaimPilotActivityProfileParams{CharacterID: id, UpdatedAt: s.now}); err != nil {
+			return fmt.Errorf("demo seed: claim activity profile %d: %w", id, err)
+		}
+		return nil
+	}
 	for _, r := range rows {
 		var km esi.Killmail
 		if err := json.Unmarshal([]byte(r.Payload), &km); err != nil {
@@ -191,16 +208,34 @@ func (s *demoSeed) writePilotActivityProfiles(ctx context.Context) error {
 			if id <= 0 {
 				continue
 			}
-			if !folded[id] {
-				if err := q.ClaimPilotActivityProfile(ctx, db.ClaimPilotActivityProfileParams{
-					CharacterID: id, UpdatedAt: s.now,
-				}); err != nil {
-					return fmt.Errorf("demo seed: claim activity profile %d: %w", id, err)
-				}
-				folded[id] = true
+			if err := claim(id); err != nil {
+				return err
 			}
 			if _, err := s.app.applyPilotKill(ctx, id, full, false); err != nil {
 				return fmt.Errorf("demo seed: fold killmail %d for pilot %d: %w", r.KillmailID, id, err)
+			}
+		}
+	}
+	// The intel channel's known hostiles are in none of these fights.
+	// They get the kills a local list shows beside them, a day or two
+	// apart, around the same time of day.
+	mail := demoHostileMails
+	for _, h := range demoIntelHostiles {
+		if h.Kills == 0 || folded[h.ID] {
+			continue
+		}
+		if err := claim(h.ID); err != nil {
+			return err
+		}
+		for n := range h.Kills {
+			mail++
+			part := pilotKillPart{
+				KillmailID: mail, Time: s.now.Add(-time.Duration(20+h.Kills+47*n) * time.Hour),
+				SystemID: []int64{s.tamaSystemID, s.kedamaSystemID, s.tamaSystemID, s.sujaSystemID}[n%4],
+				Attacker: true, AttackerShip: h.Ship, FinalBlow: n%3 == 0, Gang: 4 + int(n%4),
+			}
+			if _, err := s.app.applyPilotPart(ctx, h.ID, part, false); err != nil {
+				return fmt.Errorf("demo seed: fold a kill of hostile %d: %w", h.ID, err)
 			}
 		}
 	}

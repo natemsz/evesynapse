@@ -34,23 +34,24 @@ import (
 const demoIntelChannel = "Tama pipe"
 
 // demoIntelHostiles are the channel's known hostiles, with the kills a
-// local list shows beside each.
+// local list shows beside each and the ship they made them in.
 var demoIntelHostiles = []struct {
 	ID    int64
 	Note  string
 	Kills int64
+	Ship  int64
 }{
-	{demoRivalUlric, "Calls targets for Hollow Tide", 14},
-	{demoRivalVera, "Flies the Loki", 9},
-	{demoRivalWes, "", 6},
-	{demoRivalXan, "", 21},
-	{demoRivalYara, "Tackle, warps in first", 11},
-	{demoRivalZeke, "", 4},
-	{demoRivalAdda, "Logistics", 0},
-	{demoRivalBoro, "Logistics", 0},
-	{demoCharKato, "Runs Kedama Watch", 7},
-	{demoCharRhen, "", 3},
-	{demoCharLio, "", 5},
+	{demoRivalUlric, "Calls targets for Hollow Tide", 14, 29988}, // Proteus
+	{demoRivalVera, "Flies the Loki", 9, 29990},
+	{demoRivalWes, "", 6, 17720},                         // Cynabal
+	{demoRivalXan, "", 21, 11999},                        // Vagabond
+	{demoRivalYara, "Tackle, warps in first", 11, 11174}, // Keres
+	{demoRivalZeke, "", 4, 17720},                        // Cynabal
+	{demoRivalAdda, "Logistics", 0, 0},
+	{demoRivalBoro, "Logistics", 0, 0},
+	{demoCharKato, "Runs Kedama Watch", 7, 0},
+	{demoCharRhen, "", 3, 0},
+	{demoCharLio, "", 5, 0},
 }
 
 // demoIntelReport is one report of the story: words someone typed, or a

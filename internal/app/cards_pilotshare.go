@@ -207,7 +207,7 @@ func (app *Application) pilotSheetJob(ctx context.Context, id int64, theme, visi
 				for h := range hours {
 					s.Hours[h] = float64(hours[h].N) / float64(top)
 				}
-				s.HoursNote = peakHours(hours)
+				s.HoursNote = "Most active " + peakHours(hours)
 			}
 		} else if err != nil {
 			logging.Warnf("pilot sheet %d: hours: %v", id, err)

@@ -44,7 +44,10 @@
     var phone = window.EveSynapseContent.panes(con) === 1;
     if (part && con.getAttribute("data-depth") !== "2") listScroll = window.scrollY;
     window.EveSynapseContent.stepTo(href);
-    con.querySelectorAll("[data-wb-part]").forEach(function (el) { el.hidden = el.getAttribute("data-wb-part") !== part; });
+    con.querySelectorAll("[data-wb-part]").forEach(function (el) {
+      el.hidden = el.getAttribute("data-wb-part") !== part;
+      if (!el.hidden) record(el);
+    });
     con.querySelectorAll("[data-row-sel]").forEach(function (row) { row.classList.toggle("yours", !!part && row.getAttribute("data-sel") === href); });
     con.setAttribute("data-depth", part ? "2" : "1");
     var insp = con.querySelector("[data-wbd-insp]");
@@ -56,6 +59,21 @@
     } else if (phone) {
       window.scrollTo(0, listScroll);
     }
+  }
+
+  // A pilot's record comes when they are first opened, and stays.
+  function record(part) {
+    var box = part.querySelector("[data-wb-record]");
+    if (!box) return;
+    var from = box.getAttribute("data-wb-record");
+    box.removeAttribute("data-wb-record");
+    box.innerHTML = '<p class="l-note" role="status"><span class="loading-pulse"></span> Loading their record…</p>';
+    fetch(from, { credentials: "same-origin" }).then(function (r) {
+      return r.ok ? r.text() : Promise.reject(r.status);
+    }).then(function (html) { box.innerHTML = html; }).catch(function () {
+      box.setAttribute("data-wb-record", from);
+      box.innerHTML = '<p class="l-note">Their record did not load. It is on the full pilot page.</p>';
+    });
   }
 
   document.addEventListener("click", function (e) {

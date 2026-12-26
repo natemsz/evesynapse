@@ -486,6 +486,7 @@ func (app *Application) mountIntelRoutes(r chi.Router, anonPages func(http.Handl
 		r.Get("/intel/workbench/threads", app.handleIntelThreads)
 		r.Get("/intel/workbench/{reportID}/", app.handleWorkbench)
 		r.Get("/intel/workbench/{reportID}/report", app.handleWorkbenchReport)
+		r.Get("/intel/workbench/pilot/{characterID}", app.handleWorkbenchPilot)
 		r.Get("/intel/feed.json", app.handleIntelFeedJSON)
 		r.Post("/intel/channels/create", app.handleChannelCreate)
 		r.Get("/intel/channels/{channelID}/", app.handleChannel)

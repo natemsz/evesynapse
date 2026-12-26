@@ -1346,11 +1346,11 @@ func killedHereNotes(names []string) string {
 		return ""
 	}
 	if len(names) > 2 {
-		return fmt.Sprintf("; %s, %s +%d more killed here this week", names[0], names[1], len(names)-2)
+		return fmt.Sprintf("; %s, %s +%d more got kills here this week", names[0], names[1], len(names)-2)
 	}
 	var out strings.Builder
 	for _, n := range names {
-		out.WriteString("; " + n + " killed here this week")
+		out.WriteString("; " + n + " got a kill here this week")
 	}
 	return out.String()
 }

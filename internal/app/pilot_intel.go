@@ -347,7 +347,7 @@ func peakHours(hours []pilotHour) string {
 	if best == 0 {
 		return ""
 	}
-	return fmt.Sprintf("Most active %02d:00–%02d:00 EVE", at, (at+3)%24)
+	return fmt.Sprintf("%02d:00–%02d:00 EVE", at, (at+3)%24)
 }
 
 // handlePilotWatch is POST /pilot/watch: add (or, with remove, take

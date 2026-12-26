@@ -89,7 +89,7 @@ func TestLocalSentenceFlagsKiller(t *testing.T) {
 		return bucketNeutral
 	}
 	got, _ := localSentence(l, false, 55, 0, now, standingOf, 0, 0)
-	want := "2 in local: 1 hostile, 0 friendly, 1 neutral, no scan attached, ships unknown; Quiet Rat killed here this week."
+	want := "2 in local: 1 hostile, 0 friendly, 1 neutral, no scan attached, ships unknown; Quiet Rat got a kill here this week."
 	if got != want {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}

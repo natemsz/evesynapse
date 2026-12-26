@@ -193,19 +193,19 @@ type wbClassRow struct {
 }
 
 type wbPilot struct {
-	ID         int64
-	Name       string
-	CorpLine   string // Corp [TICK] - Alliance, "" when not stored
-	Bucket     string // hostile | friendly | neutral | unknown
-	Sec        string // dossier security status, "" when none stored
-	Age        string // dossier age ("6.6y", "19d old"), "" when none stored
-	History    string // "6 corps in history", "" when none stored
-	Young      bool   // dossier-backed: under 90 days old
-	Recent     bool   // dossier-backed: joined this corp within 7 days
-	KilledHere bool   // the roster reading's own sighting: killed in this system this week
-	Kills      string // sighting line from the reading, "" when none
-	Facts      string // sec, age, history and kills, joined for the row's meta line
-	Detail     string // opens this pilot in the inspector, "" without a record
+	ID       int64
+	Name     string
+	CorpLine string // Corp [TICK] - Alliance, "" when not stored
+	Bucket   string // hostile | friendly | neutral | unknown
+	Sec      string // dossier security status, "" when none stored
+	Age      string // dossier age ("6.6y", "19d old"), "" when none stored
+	History  string // "6 corps in history", "" when none stored
+	Young    bool   // dossier-backed: under 90 days old
+	Recent   bool   // dossier-backed: joined this corp within 7 days
+	KillHere bool   // the roster reading's own sighting: got a kill in this system this week
+	Kills    string // sighting line from the reading, "" when none
+	Facts    string // sec, age, history and kills, joined for the row's meta line
+	Detail   string // opens this pilot in the inspector, "" without a record
 }
 
 type wbAlliance struct {
@@ -275,7 +275,7 @@ type wbPilotDetail struct {
 	Standing string
 	Warn     string // the young / recent-join note, "" when neither
 	History  []pilotHistoryView
-	Sighting string
+	Record   *pilotIntelView // the open pilot's; the others' are loaded when opened
 }
 
 type workbenchView struct {
@@ -430,6 +430,11 @@ func (app *Application) handleWorkbench(w http.ResponseWriter, r *http.Request) 
 	data.IntelDashboard = app.workbenchDashboard(ctx, id, app.reportThread(ctx, rep.GroupID))
 	if part := r.URL.Query().Get("open"); v.opens(part) {
 		v.Open, data.IntelDashboard.Depth = part, 2
+		for i := range v.PilotDetails {
+			if d := &v.PilotDetails[i]; d.Part == part {
+				d.Record = app.pilotRecord(ctx, d.ID, d.Name)
+			}
+		}
 	}
 	title := v.SysName
 	if title == "" {
@@ -1124,7 +1129,7 @@ func (app *Application) wbFillLocal(ctx context.Context, v *workbenchView, chann
 					p.Kills += " · last in " + names.system(lp.LastSystem).Name
 				}
 			}
-			p.KilledHere = lp.LastSystem == systemID && !lp.LastKill.IsZero() && now.Sub(lp.LastKill) <= 7*24*time.Hour
+			p.KillHere = lp.LastSystem == systemID && !lp.LastKill.IsZero() && now.Sub(lp.LastKill) <= 7*24*time.Hour
 			p.Facts = wbFacts(p)
 			byID[lp.ID] = p
 			v.AllPilots = append(v.AllPilots, *p)
@@ -1216,7 +1221,7 @@ func (app *Application) wbFillLocal(ctx context.Context, v *workbenchView, chann
 		if len(rest) > 0 {
 			mkSection("Unallied / Independent", rest)
 		}
-		app.wbFillPilotDetails(v, local.Pilots, dossiers, buckets, names)
+		v.fillPilotDetails(dossiers, buckets)
 		return
 	}
 
@@ -1253,21 +1258,16 @@ func (app *Application) wbFillLocal(ctx context.Context, v *workbenchView, chann
 			v.AllPilots = append(v.AllPilots, p)
 		}
 		v.PilotFilters = wbPilotFilters(v.AllPilots, len(dossiers) == len(analysis.Pilots))
-		app.wbFillPilotDetails(v, nil, dossiers, buckets, names)
+		v.fillPilotDetails(dossiers, buckets)
 		return
 	}
 	v.NoLocal = true
 }
 
-// wbFillPilotDetails builds what the inspector shows of each pilot whose
-// settled record is on file. sightings, when given, are the
-// roster reading's own per-pilot kill sightings.
-func (app *Application) wbFillPilotDetails(v *workbenchView, sightings []localPilot, dossiers map[int64]*wbDossier, buckets map[int64]int, names *killNames) {
-	sight := map[int64]localPilot{}
-	for _, lp := range sightings {
-		sight[lp.ID] = lp
-	}
-	now := time.Now()
+// fillPilotDetails builds what the inspector shows of each pilot whose
+// settled record is on file. Their kills follow when one is opened
+// (pilotRecord).
+func (v *workbenchView) fillPilotDetails(dossiers map[int64]*wbDossier, buckets map[int64]int) {
 	for i := range v.AllPilots {
 		p := &v.AllPilots[i]
 		d := dossiers[p.ID]
@@ -1297,17 +1297,32 @@ func (app *Application) wbFillPilotDetails(v *workbenchView, sightings []localPi
 			}
 		}
 		dr.History = buildPilotHistoryViews(d.payload)
-		if lp, ok := sight[p.ID]; ok && lp.Kills > 0 {
-			dr.Sighting = humanize.Plural(int(lp.Kills), "kill") + " on the board"
-			if lp.LastSystem > 0 {
-				dr.Sighting += " · last in " + names.system(lp.LastSystem).Name
-			}
-			if !lp.LastKill.IsZero() {
-				dr.Sighting += " · " + ageText(now, lp.LastKill)
-			}
-		}
 		v.PilotDetails = append(v.PilotDetails, dr)
 	}
+}
+
+// pilotRecord is what is on record of a pilot's doings, cut to what the
+// inspector shows. Of the intel channels it holds only the reader's own.
+func (app *Application) pilotRecord(ctx context.Context, id int64, name string) *pilotIntelView {
+	v := app.loadPilotIntel(ctx, id, name)
+	v.Ships = v.Ships[:min(len(v.Ships), 4)]
+	v.Systems = v.Systems[:min(len(v.Systems), 4)]
+	v.Companions = v.Companions[:min(len(v.Companions), 6)]
+	v.Recent = v.Recent[:min(len(v.Recent), 6)]
+	v.Reports = v.Reports[:min(len(v.Reports), 3)]
+	return v
+}
+
+// handleWorkbenchPilot is GET /intel/workbench/pilot/{characterID}: a
+// pilot's record for the inspector, which workbench.js loads when the
+// pilot is opened. It says nothing of the report they are in.
+func (app *Application) handleWorkbenchPilot(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "characterID"), 10, 64)
+	if err != nil || !plausibleCharacterID(id) {
+		http.NotFound(w, r)
+		return
+	}
+	app.RenderFragment(w, "intel_workbench.html", "wb-pilot-record", app.pilotRecord(r.Context(), id, ""))
 }
 
 // --- The system view --------------------------------------------------------

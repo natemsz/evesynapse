@@ -270,8 +270,8 @@
     <dl class="insp-facts">
       {{with .AgeLine}}<div><dt>Character Age</dt><dd>{{.}}</dd></div>{{end}}
       {{with .Sec}}<div><dt>Security Status</dt><dd>{{.}}</dd></div>{{end}}
-      {{with .Sighting}}<div><dt>Seen</dt><dd>{{.}}</dd></div>{{end}}
     </dl>
+    <div{{if not .Record}} data-wb-record="/intel/workbench/pilot/{{.ID}}"{{end}}>{{with .Record}}{{template "wb-pilot-record" .}}{{end}}</div>
     {{if .History}}<div class="slotsec"><h4>Corporation History</h4><dl class="insp-facts">{{range .History}}<div><dt>{{.CorpName}}</dt><dd>{{.From}} → {{.To}}</dd></div>{{end}}</dl></div>{{end}}
     <p class="insp-links"><a class="btn" href="/pilot/?character={{.ID}}">Full pilot page</a></p>
   </article>
@@ -305,7 +305,7 @@
   <div>
     <p><span class="wb-pilot-name">{{if .ID}}<a href="/pilot/?character={{.ID}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</span>
       <span class="visually-hidden">{{.Bucket}}</span>
-      {{if .Young}}<span class="badge wait">Young alt &lt;90d</span>{{end}}{{if .Recent}}<span class="badge wait">Joined &lt;7d</span>{{end}}{{if .KilledHere}}<span class="badge">Killed here this week</span>{{end}}</p>
+      {{if .Young}}<span class="badge wait">Young alt &lt;90d</span>{{end}}{{if .Recent}}<span class="badge wait">Joined &lt;7d</span>{{end}}{{if .KillHere}}<span class="badge wait">Kill here this week</span>{{end}}</p>
     <p class="l-sub">{{.CorpLine}}{{if and .CorpLine .Facts}} · {{end}}{{.Facts}}</p>
   </div>
 </li>{{end}}
@@ -320,4 +320,29 @@
 {{else}}
 <p class="prose wbd-empty">{{if eq .Channels 0}}You are not in any intel channels yet. <a href="/intel/channels/">Make one or ask for a grant</a> and its reports will gather here.{{else}}Nothing reported in the last six hours. New reports land here as they come in.{{end}}</p>
 {{end}}
+{{end}}
+
+{{/* A pilot's kills, habits and company (pilotIntelView) in the inspector,
+     also served alone when they are opened. */}}
+{{define "wb-pilot-record"}}
+{{with .Watched}}<p class="wb-warn">Known hostile in {{range $i, $w := .}}{{if $i}}, {{end}}<a href="/intel/channels/{{$w.ChannelID}}/">{{$w.Channel}}</a>{{with $w.Note}} ({{.}}){{end}}{{end}}.</p>{{end}}
+{{if .Any}}
+<div class="slotsec"><h4>Kills and losses</h4>
+  <p class="l-note">{{if .ProfileBacked}}Every recorded kill and loss{{with .UpdatedAgo}}, updated {{.}}{{end}}{{else}}Public kills, last 90 days{{end}}</p>
+  <dl class="insp-facts">
+    <div><dt>Kills</dt><dd>{{.Kills}}{{if .Solo}}, {{.Solo}} solo{{end}}</dd></div>
+    <div><dt>Losses</dt><dd>{{.Losses}}</dd></div>
+    {{with .ISK}}<div><dt>ISK Destroyed</dt><dd>{{.}}</dd></div>{{end}}
+    {{with .UsualShip}}<div><dt>Usual Ship</dt><dd>{{.}}</dd></div>{{end}}
+    {{with .Gang}}<div><dt>Typical Gang Size</dt><dd>{{.}}</dd></div>{{end}}
+    {{with .Peak}}<div><dt>Most Active</dt><dd>{{.}}</dd></div>{{end}}
+    {{if .ProfileBacked}}{{with .LastActive}}<div><dt>Last Active</dt><dd>{{.}}</dd></div>{{end}}{{else}}{{with .LastSeen}}<div><dt>Last Seen</dt><dd>{{secBadge .SecText .SecTier}} {{.System}}, {{.Ago}}</dd></div>{{end}}{{end}}
+  </dl>
+</div>
+{{with .Ships}}<div class="slotsec"><h4>Flies</h4><dl class="insp-facts">{{range .}}<div><dt>{{itemLink .ID .Name}}</dt><dd>{{or .Text .N}}</dd></div>{{end}}</dl></div>{{end}}
+{{with .Systems}}<div class="slotsec"><h4>Hunts in <small>kills and losses, and the last one</small></h4><dl class="insp-facts">{{range .}}<div><dt>{{secBadge .SecText .SecTier}} <a href="/system/?system={{.ID}}">{{.Name}}</a>{{mapJump .ID .Name}}</dt><dd>{{.N}}{{with .Ago}} · {{.}}{{end}}</dd></div>{{end}}</dl></div>{{end}}
+{{with .Companions}}<div class="slotsec"><h4>Flies with <small>latest 200 kills</small></h4><dl class="insp-facts">{{range .}}<div><dt><a href="/pilot/?character={{.ID}}">{{.Name}}</a><br><small>{{or .AllianceName .CorpName}}</small></dt><dd>{{.N}}</dd></div>{{end}}</dl></div>{{end}}
+{{with .Recent}}<div class="slotsec"><h4>Latest kills and losses</h4><dl class="insp-facts">{{range .}}<div><dt><a href="/intel/kill/{{.KillmailID}}/">{{.Ship}}</a>{{if .Lost}} <span class="neg">lost</span>{{end}}</dt><dd>{{secBadge .SecText .SecTier}} {{.System}}, {{.Ago}}</dd></div>{{end}}</dl></div>{{end}}
+{{else}}<p class="l-note">No public kills or losses on our killboard in the last 90 days.</p>{{end}}
+{{with .Reports}}<div class="slotsec"><h4>Named in your channels <small>last 7 days</small></h4><dl class="insp-facts">{{range .}}<div><dt>{{secBadge .SecText .SecTier}} {{.System}}, {{.Ago}}</dt><dd>{{.Text}}<br><small>{{.By}} · {{.Channel}}</small></dd></div>{{end}}</dl></div>{{end}}
 {{end}}

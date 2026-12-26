@@ -63,7 +63,7 @@
     {{if .Systems}}<div class="l-panel pi-panel"><h3>Hunts in</h3><ol class="pi-bars">{{range .Systems}}<li><span class="pi-bar {{geo "w" .Pct}}"></span><span class="pi-n">{{secBadge .SecText .SecTier}} <a href="/map/?system={{.ID}}">{{.Name}}</a></span><span class="pi-c">{{.N}} <small class="muted">{{.Ago}}</small></span></li>{{end}}</ol></div>{{end}}
   </div>
   {{if .Hours}}<div class="l-panel pi-panel">
-    <h3>Active hours <small class="muted">{{.Peak}}</small></h3>
+    <h3>Active hours{{with .Peak}} <small class="muted">Most active {{.}}</small>{{end}}</h3>
     <ol class="pi-hours" aria-label="Kills by hour, EVE time">{{range .Hours}}<li title="{{printf "%02d" .Hour}}:00 EVE · {{.N}}"><span class="pi-hour {{geo "h" .Pct}}"></span></li>{{end}}</ol>
     <p class="pi-hours-axis muted"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></p>
   </div>{{end}}

@@ -67,6 +67,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	db "evesynapse/internal/db/sqlc"
+	"evesynapse/internal/humanize"
 	"evesynapse/internal/intelanalyze"
 	"evesynapse/internal/logging"
 )
@@ -612,7 +613,7 @@ func (app *Application) loadPilotActivity(ctx context.Context, id int64, names *
 				parts = append(parts, fmt.Sprintf("%d flown", r.Flown))
 			}
 			if r.FinalBlows > 0 {
-				parts = append(parts, fmt.Sprintf("%d final blows", r.FinalBlows))
+				parts = append(parts, humanize.Plural(int(r.FinalBlows), "final blow"))
 			}
 			if r.Lost > 0 {
 				parts = append(parts, fmt.Sprintf("%d lost", r.Lost))

@@ -1597,6 +1597,9 @@
     // that is showing (and lose it back the next frame): names stop
     // blinking in and out as the scale changes.
     var shownLabels = {};
+    // sparse: until it is zoomed in, a compact map names only what is
+    // newsworthy, and no constellation or system past the region's edge.
+    function sparse() { return compact && cam.k <= fitK() * 2; }
     // newsworthy is the systems with intel on them, and those next to the
     // open one.
     function newsworthy() {
@@ -1781,9 +1784,8 @@
         return;
       }
 
-      // Tactical: the layer's own labels, every system, the exits. A
-      // compact map leaves out the quiet ones until it is zoomed in.
-      var named = compact && cam.k <= fitK() * 2 ? newsworthy() : null;
+      // Tactical: the layer's own labels, every system, the exits.
+      var named = sparse() ? newsworthy() : null;
       layerLabels(k, ox, oy, label, inPlaceFirst);
       intelLabels(k, ox, oy, label, inPlaceFirst);
       dataLabels(k, ox, oy, label, inPlaceFirst);
@@ -1793,7 +1795,7 @@
       });
       var ex = G.exits[region], seen = {}, exits = [];
       for (i = 0; i < ex.length; i++) {
-        if (seen[ex[i][1]] || (named && !named[ex[i][1]])) continue;
+        if (named || seen[ex[i][1]]) continue;
         seen[ex[i][1]] = 1;
         exits.push(ex[i]);
       }
@@ -3977,6 +3979,7 @@
     // Tactical constellation names: a faint backdrop drawn before
     // the systems, so they never take a system name's place.
     function drawConstellations(k, ox, oy) {
+      if (sparse()) return;
       var cr = projOn ? G.consP : G.consU, size = Math.min(13 + (cam.k / fitK() - 1) * 2, 20);
       ctx.font = "600 " + size + "px " + font;
       ctx.fillStyle = colors.cons;

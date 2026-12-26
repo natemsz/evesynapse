@@ -1379,13 +1379,8 @@ func FitTipNum3(v float64) string {
 // result and the document's own lines: one circle per slot,
 // filled circles carrying their module, positioned on arcs around
 // the ship render. Positions are precomputed here so the template
-// stays declarative. snap may be nil (tests); then the tooltip
-// figures stay empty.
-func FitBuildVisual(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf map[int64]string, nameOf func(int64) string, supportsSubsystems bool) *FitVisualView {
-	return fitBuildVisualWithAbyssal(res, doc, snap, familyOf, nameOf, supportsSubsystems, nil)
-}
-
-func fitBuildVisualWithAbyssal(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf map[int64]string, nameOf func(int64) string, supportsSubsystems bool, abyssal map[int64]AbyssalFitItem) *FitVisualView {
+// stays declarative. A nil snap leaves the tooltip figures empty.
+func FitBuildVisual(res *fit.Result, doc *FitDoc, snap *fit.Snapshot, familyOf map[int64]string, nameOf func(int64) string, supportsSubsystems bool, abyssal map[int64]AbyssalFitItem) *FitVisualView {
 	v := &FitVisualView{ShipID: doc.ShipTypeID, ShipName: nameOf(doc.ShipTypeID)}
 	maxOf := map[string]int{
 		FitFamilyHigh:   res.HighSlots,
@@ -2350,7 +2345,7 @@ func (app *Builder) BuildFitSimView(ctx context.Context, doc *FitDoc, pilotID in
 	view.Groups = fitBuildGroupsWithAbyssal(res, doc, snap, familyOf, nameOf, view.SupportsSubsystems, run.Abyssal)
 	view.Cost = app.FitCost(ctx, doc, func(id int64) string { return familyOf[id] })
 	view.Cost.Multibuy = FitMultibuy(doc, func(id int64) string { return names[id] })
-	view.Visual = fitBuildVisualWithAbyssal(res, doc, snap, familyOf, nameOf, view.SupportsSubsystems, run.Abyssal)
+	view.Visual = FitBuildVisual(res, doc, snap, familyOf, nameOf, view.SupportsSubsystems, run.Abyssal)
 	view.DroneBWNum = res.DroneBandwidth
 	view.DroneBayNum = res.DroneBayCapacity
 	view.FighterTubesNum = res.FighterTubes

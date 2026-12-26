@@ -397,7 +397,7 @@ func TestFitBuildVisual(t *testing.T) {
 	familyOf := map[int64]string{fitBlasterID: fitview.FitFamilyHigh, fitPlateID: fitview.FitFamilyLow}
 	nameOf := func(id int64) string { return "Type " + strconv.FormatInt(id, 10) }
 
-	v := fitview.FitBuildVisual(res, doc, nil, familyOf, nameOf, false)
+	v := fitview.FitBuildVisual(res, doc, nil, familyOf, nameOf, false, nil)
 	if v.ShipID != fitShipID {
 		t.Errorf("ShipID = %d, want %d", v.ShipID, fitShipID)
 	}
@@ -508,7 +508,7 @@ func TestFitBuildVisualTooltips(t *testing.T) {
 	names := map[int64]string{gunID: "Fixture Blaster", 4001: "Fixture Charge S"}
 	nameOf := func(id int64) string { return names[id] }
 
-	v := fitview.FitBuildVisual(res, doc, snap, familyOf, nameOf, false)
+	v := fitview.FitBuildVisual(res, doc, snap, familyOf, nameOf, false, nil)
 	var slot *fitview.FitVisualSlot
 	for i := range v.Slots {
 		if v.Slots[i].Filled && v.Slots[i].TypeID == gunID {

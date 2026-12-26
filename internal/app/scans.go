@@ -1245,7 +1245,7 @@ func (app *Application) scanReportText(ctx context.Context, channelID int64, res
 		if res.Local == nil {
 			break
 		}
-		return localSentence(res.Local, res.SystemID, posterID, time.Now(), st.ofLocal, shipKills24h, npcKills24h)
+		return localSentence(res.Local, res.DScan != nil, res.SystemID, posterID, time.Now(), st.ofLocal, shipKills24h, npcKills24h)
 	case scan.KindFleet:
 		if res.Fleet == nil {
 			break
@@ -1594,14 +1594,14 @@ func hostileClusters(names []string) (descs []string, altCut int) {
 	return descs, altCut
 }
 
-// localSentence synthesises a local roster: its size, its counts
-// by standing with the reporting pilot counted friendly when the
-// roster names them, the hostile name clusters, and the honest
-// gap -- a local list alone says nothing about ships or grid, and
-// the sentence says so. Neutral and unclassified pilots whose
-// stored kills put them in this system within the week are
-// flagged: standing alone understates them.
-func localSentence(l *localReading, systemID, posterID int64, now time.Time,
+// localSentence synthesises a local roster: its size, its counts by
+// standing with the reporting pilot counted friendly when the roster
+// names them, the hostile name clusters, and, unless a d-scan came with
+// it (scanned), the gap: a local list alone says nothing about ships or
+// grid. Neutral and unclassified pilots whose stored kills put them in
+// this system within the week are flagged: standing alone understates
+// them.
+func localSentence(l *localReading, scanned bool, systemID, posterID int64, now time.Time,
 	standingOf func(localPilot) int, shipKills24h, npcKills24h int64) (string, [4]int) {
 
 	var counts [4]int
@@ -1648,7 +1648,9 @@ func localSentence(l *localReading, systemID, posterID int64, now time.Time,
 			s += fmt.Sprintf(" (%d hostile names ≈ %d pilots)", counts[bucketHostile], counts[bucketHostile]-altCut)
 		}
 	}
-	s += ", no scan attached, ships unknown"
+	if !scanned {
+		s += ", no scan attached, ships unknown"
+	}
 	s += killedHereNotes(flagged)
 	s += systemNotes(shipKills24h, npcKills24h, counts[bucketNeutral]+counts[bucketUnknown]+len(l.Unknown))
 	// The split a stats bar shows folds the roster's unresolved

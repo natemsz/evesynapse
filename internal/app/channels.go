@@ -433,10 +433,10 @@ func (app *Application) handleChannel(w http.ResponseWriter, r *http.Request) {
 	app.render(ctx, w, http.StatusOK, "channel.html", data)
 }
 
-// channelReports lists a channel's reports as the feed shows them.
 // intelFeedTop is a key past every report: the first page.
 func intelFeedTop() time.Time { return time.Now().Add(time.Hour).UTC() }
 
+// channelReports lists a channel's reports as the feed shows them.
 func (app *Application) channelReports(ctx context.Context, id intelIdentity, channelID, after int64, beforeAt time.Time, beforeID int64, limit int) []reportView {
 	rows, err := app.queries.ListIntelReports(ctx, db.ListIntelReportsParams{ChannelID: channelID, AfterID: after, BeforeAt: beforeAt, BeforeID: beforeID, MaxRows: int32(limit)})
 	if err != nil {
@@ -452,9 +452,10 @@ func (app *Application) channelReports(ctx context.Context, id intelIdentity, ch
 
 // reportViewsOf turns stored reports into the cards the feed shows,
 // in the order given. A grouped report's card speaks for its group:
-// the composite's headline and counts, not its own alone. channelNames
-// names each card's channel; nil leaves the names off (one channel's
-// own page).
+// the composite's headline and counts, not its own alone. A clear speaks
+// for itself, because the group's picture is what was there before it.
+// channelNames names each card's channel; nil leaves the names off (one
+// channel's own page).
 func (app *Application) reportViewsOf(ctx context.Context, id intelIdentity, rows []db.ListIntelReportsAcrossChannelsRow, channelNames map[int64]string) []reportView {
 	names := app.newKillNames(ctx)
 	now := time.Now()
@@ -474,7 +475,7 @@ func (app *Application) reportViewsOf(ctx context.Context, id intelIdentity, row
 		sys := names.system(r.SystemID)
 		rv.SystemName = sys.Name
 		rv.SecText, rv.SecTier = secRound(sys.Security)
-		if comp, ok := comps[r.GroupID]; ok && len(comp.Members) > 1 {
+		if comp, ok := comps[r.GroupID]; ok && len(comp.Members) > 1 && r.Kind != intelanalyze.KindClear {
 			app.applyCompositeCard(ctx, &rv, r.Kind, comp, names)
 		} else {
 			applyAnalysis(&rv, r.Kind, r.Analysis, names)

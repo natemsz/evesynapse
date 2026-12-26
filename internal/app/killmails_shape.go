@@ -409,7 +409,7 @@ func (app *Application) shapeKillmails(ctx context.Context, r *http.Request, vie
 			}
 			w := wingBy[id]
 			shared := humanize.Plural(w.kills, "shared kill")
-			view.Wing = append(view.Wing, kmWing{ID: id, Name: app.displayCharacter(ctx, id), Kills: w.kills,
+			view.Wing = append(view.Wing, kmWing{ID: id, Name: app.DisplayCharacter(ctx, id), Kills: w.kills,
 				ISK: iskCompact(w.isk), Shared: shared, Href: fmt.Sprintf("/pilot/?character=%d", id)})
 		}
 	}

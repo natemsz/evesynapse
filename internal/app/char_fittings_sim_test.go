@@ -251,7 +251,7 @@ func TestFitEFTRoundTrip(t *testing.T) {
 		"Fixture Charge S x100\n" +
 		"Fixture Plate x2\n" +
 		"Not A Real Module\n"
-	doc, notes := app.fitBuilder().ParseEFT(ctx, text)
+	doc, notes := app.FitBuilder().ParseEFT(ctx, text)
 	if doc.ShipTypeID != fitShipID || doc.Name != "Test Fit" {
 		t.Fatalf("parsed header = ship %d name %q", doc.ShipTypeID, doc.Name)
 	}
@@ -276,7 +276,7 @@ func TestFitEFTRoundTrip(t *testing.T) {
 		t.Fatalf("plates in cargo = %d, want 2 (held %v)", held[fitPlateID], held)
 	}
 
-	out := app.fitBuilder().FormatEFT(ctx, doc)
+	out := app.FitBuilder().FormatEFT(ctx, doc)
 	for _, want := range []string{
 		"[Fixture Frigate, Test Fit]", "Fixture Plate",
 		"Fixture Blaster, Fixture Charge S", "Fixture Drone x3", "Fixture Charge S x100", "Fixture Plate x2",
@@ -287,7 +287,7 @@ func TestFitEFTRoundTrip(t *testing.T) {
 	}
 
 	// Parse the export back: the documents must agree.
-	doc2, notes2 := app.fitBuilder().ParseEFT(ctx, out)
+	doc2, notes2 := app.FitBuilder().ParseEFT(ctx, out)
 	if len(notes2) != 0 {
 		t.Fatalf("re-parse notes = %v", notes2)
 	}

@@ -126,7 +126,7 @@ func (app *Application) buildMiningView(ctx context.Context, r *http.Request, ch
 		}
 		scoped = append(scoped, ch)
 		var ledger esi.MiningLedger
-		if st := app.econSection(ctx, ch.CharacterID, esi.SnapMining, &ledger); !st.Loaded {
+		if st := app.EconSection(ctx, ch.CharacterID, esi.SnapMining, &ledger); !st.Loaded {
 			if st.Note != "" {
 				view.Notes = append(view.Notes, ch.Name+": "+st.Note)
 			} else {
@@ -321,7 +321,7 @@ func (app *Application) miningEntryRow(ctx context.Context, e minedEntry, unitVo
 	}
 	sys, ok := sysMemo[e.SolarSystemID]
 	if !ok {
-		sys = app.linkPlace(ctx, e.SolarSystemID, app.locationTitle(ctx, e.SolarSystemID, "solar_system"))
+		sys = app.LinkPlace(ctx, e.SolarSystemID, app.LocationTitle(ctx, e.SolarSystemID, "solar_system"))
 		sysMemo[e.SolarSystemID] = sys
 	}
 	row.System = sys

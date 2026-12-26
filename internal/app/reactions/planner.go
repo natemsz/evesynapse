@@ -487,7 +487,7 @@ func (r *planRun) readRunningAndStock(ctx context.Context) {
 		loaded := 0
 		for _, c := range p.Chars {
 			var assets []esi.Asset
-			if p.deps.LoadCorpSnapshot(ctx, c.ID, esi.SnapAssets, &assets) {
+			if p.deps.LoadSnapshot(ctx, c.ID, esi.SnapAssets, &assets) {
 				loaded++
 				for _, a := range assets {
 					if a.Quantity > 0 && g.names[a.TypeID] != "" {

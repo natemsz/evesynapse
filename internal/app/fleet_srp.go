@@ -30,7 +30,7 @@ func (app *Application) seesFleetSRP(ctx context.Context, op db.Op, v fleetViewe
 	}
 	member, attended = app.fleetStake(ctx, op, v)
 	if v.UserID != 0 {
-		handles = app.ownerPermits(ctx, v.Standing, opOwner(op), permSRP)
+		handles = app.OwnerPermits(ctx, v.Standing, opOwner(op), permSRP)
 	}
 	return member, attended, handles, member || attended || handles
 }
@@ -51,7 +51,7 @@ func (app *Application) FleetSRPFor(ctx context.Context, opID int64) (module.Fle
 	}
 	owner := opOwner(op)
 	out := module.FleetSRP{
-		Op: op, Owner: owner, OwnerName: app.ownerName(ctx, owner), UserID: v.UserID,
+		Op: op, Owner: owner, OwnerName: app.OwnerName(ctx, owner), UserID: v.UserID,
 		Member: member, Handles: handles,
 	}
 	if v.Pilot != nil {

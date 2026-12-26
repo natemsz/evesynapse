@@ -55,12 +55,12 @@ func ownersInclude(owners []orgOwner, o orgOwner) bool { return standing.Include
 // discord_role_rules.kind and owner_permissions.kind (never renamed).
 // ---------------------------------------------------------------------------
 
-// corpAlliance reports the alliance a corporation is in and that
+// CorpAlliance reports the alliance a corporation is in and that
 // alliance's executor corporation, from the stored corporation record.
 // Both are 0 for a corporation in no alliance, or one whose record has
 // not been fetched yet; the record is asked for then, so that a later
 // look finds it.
-func (app *Application) corpAlliance(ctx context.Context, corpID int64) (allianceID, executorCorpID int64) {
+func (app *Application) CorpAlliance(ctx context.Context, corpID int64) (allianceID, executorCorpID int64) {
 	rec, err := app.queries.GetCorporationRecord(ctx, corpID)
 	if err != nil || rec.State != orgStateReady || rec.Payload == "" {
 		app.notePageWantFromContext(ctx, pageWantCorporation, corpID)
@@ -73,9 +73,9 @@ func (app *Application) corpAlliance(ctx context.Context, corpID int64) (allianc
 	return payload.Corp.AllianceID, payload.Alliance.ExecutorCorporationID
 }
 
-// manageableOwners lists the corporations and alliances whose servers
+// ManageableOwners lists the corporations and alliances whose servers
 // an account may manage, in the order of its characters.
-func (app *Application) manageableOwners(ctx context.Context, userID int64) []orgOwner {
+func (app *Application) ManageableOwners(ctx context.Context, userID int64) []orgOwner {
 	rows, err := app.queries.ListWorkingCharacterCorporationsByUser(ctx, userID)
 	if err != nil {
 		logging.Errorf("discord: characters of user %d: %v", userID, err)
@@ -94,19 +94,19 @@ func (app *Application) manageableOwners(ctx context.Context, userID int64) []or
 			continue
 		}
 		var roles esi.CharacterRoles
-		if !app.loadCorpSnapshot(ctx, row.CharacterID, esi.SnapCorpRoles, &roles) || !holdsDirector(roles.Roles) {
+		if !app.LoadSnapshot(ctx, row.CharacterID, esi.SnapCorpRoles, &roles) || !holdsDirector(roles.Roles) {
 			continue
 		}
 		add(orgOwner{Kind: ownerCorporation, ID: row.CorporationID})
-		if alliance, executor := app.corpAlliance(ctx, row.CorporationID); alliance != 0 && executor == row.CorporationID {
+		if alliance, executor := app.CorpAlliance(ctx, row.CorporationID); alliance != 0 && executor == row.CorporationID {
 			add(orgOwner{Kind: ownerAlliance, ID: alliance})
 		}
 	}
 	return out
 }
 
-// ownerName is how an owner is shown.
-func (app *Application) ownerName(ctx context.Context, o orgOwner) string {
+// OwnerName is how an owner is shown.
+func (app *Application) OwnerName(ctx context.Context, o orgOwner) string {
 	switch o.Kind {
 	case ownerAlliance:
 		if name, ok := app.resolvedAllianceName(ctx, o.ID); ok && name != "" {
@@ -119,7 +119,7 @@ func (app *Application) ownerName(ctx context.Context, o orgOwner) string {
 		}
 		return fmt.Sprintf("Community #%d", o.ID)
 	}
-	return app.corpDisplayName(ctx, o.ID)
+	return app.CorpDisplayName(ctx, o.ID)
 }
 
 // whoChoice is one thing a new rule can be about. Value is
@@ -128,10 +128,10 @@ type whoChoice struct {
 	Value, Label string
 }
 
-// ownerCorporations lists the corporations that belong to an owner: the
+// OwnerCorporations lists the corporations that belong to an owner: the
 // corporation itself, or the corporations of the alliance that
 // EveSynapse has linked characters in. No other kind of owner has any.
-func (app *Application) ownerCorporations(ctx context.Context, owner orgOwner) []int64 {
+func (app *Application) OwnerCorporations(ctx context.Context, owner orgOwner) []int64 {
 	switch owner.Kind {
 	case ownerCorporation:
 		return []int64{owner.ID}
@@ -146,7 +146,7 @@ func (app *Application) ownerCorporations(ctx context.Context, owner orgOwner) [
 	}
 	var out []int64
 	for _, corp := range known {
-		if alliance, _ := app.corpAlliance(ctx, corp); alliance == owner.ID {
+		if alliance, _ := app.CorpAlliance(ctx, corp); alliance == owner.ID {
 			out = append(out, corp)
 		}
 	}
@@ -168,8 +168,8 @@ func (app *Application) whoChoices(ctx context.Context, owner orgOwner) []whoCho
 		}
 		if owner.Kind == ownerAlliance {
 			out[2].Label = "CEOs of its corporations"
-			for _, corp := range app.ownerCorporations(ctx, owner) {
-				out = append(out, whoChoice{ruleCorp + ":" + strconv.FormatInt(corp, 10), "Members of " + app.corpDisplayName(ctx, corp)})
+			for _, corp := range app.OwnerCorporations(ctx, owner) {
+				out = append(out, whoChoice{ruleCorp + ":" + strconv.FormatInt(corp, 10), "Members of " + app.CorpDisplayName(ctx, corp)})
 			}
 		}
 	}
@@ -210,7 +210,7 @@ func (app *Application) ruleWho(ctx context.Context, owner orgOwner, rule db.Dis
 		return "CEO"
 	case ruleCorp:
 		corp, _ := strconv.ParseInt(rule.Ref, 10, 64)
-		return "Members of " + app.corpDisplayName(ctx, corp)
+		return "Members of " + app.CorpDisplayName(ctx, corp)
 	case ruleEVERole:
 		return "In-game role: " + strings.ReplaceAll(rule.Ref, "_", " ")
 	case ruleGroup:
@@ -223,11 +223,11 @@ func (app *Application) ruleWho(ctx context.Context, owner orgOwner, rule db.Dis
 	return rule.Kind
 }
 
-// parseRuleWho reads a "kind" or "kind:ref" from the form and checks
+// ParseRuleWho reads a "kind" or "kind:ref" from the form and checks
 // it is something a rule in this owner's server may be about: a
 // corporation has to belong to the owner, a group has to be the
 // owner's own, an in-game role has to be one that exists.
-func (app *Application) parseRuleWho(ctx context.Context, owner orgOwner, raw string) (kind, ref string, ok bool) {
+func (app *Application) ParseRuleWho(ctx context.Context, owner orgOwner, raw string) (kind, ref string, ok bool) {
 	kind, ref, _ = strings.Cut(raw, ":")
 	if owner.Kind == ownerCommunity && kind != ruleMember && kind != ruleGroup {
 		return "", "", false
@@ -242,7 +242,7 @@ func (app *Application) parseRuleWho(ctx context.Context, owner orgOwner, raw st
 		if err != nil || corp <= 0 {
 			return "", "", false
 		}
-		for _, mine := range app.ownerCorporations(ctx, owner) {
+		for _, mine := range app.OwnerCorporations(ctx, owner) {
 			if mine == corp {
 				return kind, strconv.FormatInt(corp, 10), true
 			}
@@ -274,10 +274,10 @@ func (app *Application) corpCEO(ctx context.Context, corpID int64) int64 {
 	return payload.Corp.CEOID
 }
 
-// standingFor works out an account's standing from stored data: what
+// StandingFor works out an account's standing from stored data: what
 // its working characters hold between them. A corporation whose
 // alliance is not known yet counts for itself only.
-func (app *Application) standingFor(ctx context.Context, userID int64) (orgStanding, error) {
+func (app *Application) StandingFor(ctx context.Context, userID int64) (orgStanding, error) {
 	st, _, err := app.standingWithCharacters(ctx, userID)
 	return st, err
 }
@@ -328,7 +328,7 @@ func (app *Application) accountCharacters(ctx context.Context, userID int64) ([]
 			st.Corps[corp] = true
 			alliance, known := alliances[corp]
 			if !known {
-				alliance, _ = app.corpAlliance(ctx, corp)
+				alliance, _ = app.CorpAlliance(ctx, corp)
 				alliances[corp] = alliance
 				ceos[corp] = app.corpCEO(ctx, corp)
 			}
@@ -340,7 +340,7 @@ func (app *Application) accountCharacters(ctx context.Context, userID int64) ([]
 				st.CEOOf[corp] = true
 			}
 			var roles esi.CharacterRoles
-			if app.loadCorpSnapshot(ctx, row.CharacterID, esi.SnapCorpRoles, &roles) {
+			if app.LoadSnapshot(ctx, row.CharacterID, esi.SnapCorpRoles, &roles) {
 				for _, role := range roles.Roles {
 					if st.EVERoles[corp] == nil {
 						st.EVERoles[corp] = map[string]bool{}
@@ -366,7 +366,7 @@ func (app *Application) accountCharacters(ctx context.Context, userID int64) ([]
 			st.Working = true
 			i = len(out)
 			at[place.CharacterID] = i
-			out = append(out, accountCharacter{CharacterID: place.CharacterID, Name: app.displayCharacter(ctx, place.CharacterID), Standing: st})
+			out = append(out, accountCharacter{CharacterID: place.CharacterID, Name: app.DisplayCharacter(ctx, place.CharacterID), Standing: st})
 		}
 		out[i].Standing.NoteCommunity(place.CommunityID, place.Role)
 		inCommunity[[2]int64{place.CharacterID, place.CommunityID}] = true

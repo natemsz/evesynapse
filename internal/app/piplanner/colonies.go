@@ -360,7 +360,7 @@ func existingColonies(ctx context.Context, deps module.Deps, chars []db.Characte
 	var ids []int64
 	for _, ch := range chars {
 		var colonies esi.Colonies
-		if !deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
+		if !deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
 			continue
 		}
 		for _, c := range colonies {
@@ -384,7 +384,7 @@ func existingColonies(ctx context.Context, deps module.Deps, chars []db.Characte
 			continue
 		}
 		var layout esi.PlanetLayout
-		if !deps.LoadCorpSnapshot(ctx, o.ch.CharacterID, esi.PlanetLayoutKind(o.colony.PlanetID), &layout) {
+		if !deps.LoadSnapshot(ctx, o.ch.CharacterID, esi.PlanetLayoutKind(o.colony.PlanetID), &layout) {
 			continue
 		}
 		sh := shape[o.colony.PlanetID]

@@ -162,12 +162,12 @@ func marketStaticRegionName(id int64) (string, bool) {
 	return "", false
 }
 
-// marketRegionName names a region the market may show: the five trade
+// MarketRegionName names a region the market may show: the five trade
 // hubs by their short names, the global PLEX market, every other
 // K-space region (marketOuterRegions) by its SDE name, and the two
 // made-up regions, Universe and Trade hubs, outside low-RAM mode. The
 // bool is false for any other region.
-func (app *Application) marketRegionName(ctx context.Context, id int64) (string, bool) {
+func (app *Application) MarketRegionName(ctx context.Context, id int64) (string, bool) {
 	if name, ok := marketStaticRegionName(id); ok {
 		return name, true
 	}
@@ -517,7 +517,7 @@ func (app *Application) handleMarket(w http.ResponseWriter, r *http.Request) {
 		Region: defaultMarketRegion,
 	}
 	if rid, err := strconv.ParseInt(q.Get("region"), 10, 64); err == nil {
-		if _, ok := app.marketRegionName(ctx, rid); ok {
+		if _, ok := app.MarketRegionName(ctx, rid); ok {
 			view.Region = rid
 		}
 	}
@@ -536,8 +536,8 @@ func (app *Application) handleMarket(w http.ResponseWriter, r *http.Request) {
 
 	typeParam, _ := strconv.ParseInt(q.Get("type"), 10, 64)
 	if !globalMarketTypes[typeParam] {
-		ids := append(app.marketCombinedRegions(), app.marketAllRegions(ctx)...)
-		view.RegionPicker = &module.RegionPicker{Picks: app.regionPicks(ctx, ids, view.Region, module.RegionHref(r, "region"))}
+		ids := append(app.MarketCombinedRegions(), app.MarketAllRegions(ctx)...)
+		view.RegionPicker = &module.RegionPicker{Picks: app.RegionPicks(ctx, ids, view.Region, module.RegionHref(r, "region"))}
 	}
 	if typeID, err := strconv.ParseInt(q.Get("type"), 10, 64); err == nil && typeID > 0 {
 		view.Region = marketRegionForType(typeID, view.Region)
@@ -570,7 +570,7 @@ func (app *Application) handleMarket(w http.ResponseWriter, r *http.Request) {
 			view.Item.ScopeParam = feeSel.param()
 			// The item view shares with its card; it names no
 			// canonical, since /market/ alone is not this view.
-			regionName, _ := app.marketRegionName(ctx, view.Region)
+			regionName, _ := app.MarketRegionName(ctx, view.Region)
 			data.HeadMeta = app.HeadMeta(module.PageMeta{
 				Title:       item.Name + " · Market",
 				Description: item.Name + " in " + regionName + ": swept orders, best prices, spread and price history.",
@@ -955,7 +955,7 @@ func (app *Application) attachValueHistory(ctx context.Context, item *marketItem
 			}
 		}
 		if c, ok := markethistory.BuildValueChart(days, displayDays); ok {
-			name, _ := app.marketRegionName(ctx, rid)
+			name, _ := app.MarketRegionName(ctx, rid)
 			item.Chart, item.HistoryState = &c, markethistory.StateValue
 			item.ValueSource = "Estimated value, daily close in " + name
 			return
@@ -1045,7 +1045,7 @@ func (app *Application) searchTypes(ctx context.Context, query string, localOnly
 	}
 	if len(rows) == 0 && len(matches) == 0 {
 		// Nothing as typed: read it with its misspellings fixed.
-		if fix, ok := app.correctSearch(query); ok {
+		if fix, ok := app.CorrectSearch(query); ok {
 			rows, _ = app.queries.SearchSDETypes(ctx, "%"+fix+"%")
 		}
 	}
@@ -1153,7 +1153,7 @@ func (app *Application) attachEstimatedValue(ctx context.Context, item *marketIt
 		item.EstimatedSellFig = priceNoted(item.EstimatedSell, "", note)
 	}
 	if int64(ip.RegionID) != item.RegionID || item.HubScope == "" {
-		name, _ := app.marketRegionName(ctx, int64(ip.RegionID))
+		name, _ := app.MarketRegionName(ctx, int64(ip.RegionID))
 		item.HubScope = marketHubScopeName(int64(ip.RegionID), name)
 	}
 	if ip.FlowAlpha > 0 && ip.FlowAlpha < 0.25 {
@@ -1186,7 +1186,7 @@ func (app *Application) houseValue(ctx context.Context, typeID, regionID int64, 
 		place := "The Forge"
 		if int64(ip.RegionID) == globalMarketRegion {
 			place = "global PLEX market"
-		} else if name, ok := app.marketRegionName(ctx, int64(ip.RegionID)); ok && name != "" {
+		} else if name, ok := app.MarketRegionName(ctx, int64(ip.RegionID)); ok && name != "" {
 			place = name
 		}
 		note = "Value in " + place
@@ -1348,7 +1348,7 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 			item.Breadcrumbs = app.marketTypeBreadcrumbs(ctx, t.MarketGroupID)
 		}
 	}
-	item.RegionName, _ = app.marketRegionName(ctx, regionID)
+	item.RegionName, _ = app.MarketRegionName(ctx, regionID)
 	item.Reactions = app.marketReactionsFor(ctx, typeID)
 	if n, err := app.queries.CountSDEBlueprintsUsingMaterial(ctx, typeID); err == nil && n > 0 {
 		item.Manufactured, item.ManufacturedText = n, esi.FormatInt(n)
@@ -1465,7 +1465,7 @@ func (app *Application) loadMarketItem(ctx context.Context, typeID, regionID int
 	// render only ever reads the cache (a queue note, same as the
 	// history want an item view leaves).
 	if !anon {
-		app.noteStructureIDs(ctx, fig.structures...)
+		app.NoteStructureIDs(ctx, fig.structures...)
 	}
 
 	// Places per view: most rows share a few stations, and each place
@@ -1755,7 +1755,7 @@ func (app *Application) orderPlace(ctx context.Context, locationID, systemID int
 	if id == 0 {
 		id = systemID
 	}
-	return app.linkPlace(ctx, id, app.orderLocation(ctx, locationID, systemID))
+	return app.LinkPlace(ctx, id, app.orderLocation(ctx, locationID, systemID))
 }
 
 // orderLocation renders where an order sits: the NPC station name
@@ -1768,7 +1768,7 @@ func (app *Application) orderLocation(ctx context.Context, locationID, systemID 
 	// Upwell structure IDs live up around 1e12, far above the
 	// station (6e7) and system (3e7) ranges.
 	if locationID > 1_000_000_000 {
-		if name := app.resolvedStructureTitle(ctx, locationID); name != "" {
+		if name := app.ResolvedStructureTitle(ctx, locationID); name != "" {
 			return name
 		}
 		return fmt.Sprintf("Structure #%d", locationID)
@@ -1782,10 +1782,10 @@ func (app *Application) orderLocation(ctx context.Context, locationID, systemID 
 }
 
 // marketRegionLabel names a region for display: a market region by
-// marketRegionName, anything else from the SDE region names (memory,
+// MarketRegionName, anything else from the SDE region names (memory,
 // then the table), and a placeholder for ids neither knows.
 func (app *Application) marketRegionLabel(ctx context.Context, regionID int64) string {
-	if name, ok := app.marketRegionName(ctx, regionID); ok {
+	if name, ok := app.MarketRegionName(ctx, regionID); ok {
 		return name
 	}
 	if name, ok := app.sdeRegion(regionID); ok && name != "" {
@@ -2047,7 +2047,7 @@ func (app *Application) buildYourOrders(ctx context.Context, userID int64, types
 				Side:   "Sell",
 				Left:   esi.FormatInt(o.VolumeRemain),
 				Price:  esi.FormatISK(o.Price) + " ISK",
-				Loc:    app.linkPlace(ctx, o.LocationID, app.econLocationTitle(ctx, o.LocationID)),
+				Loc:    app.LinkPlace(ctx, o.LocationID, app.EconLocationTitle(ctx, o.LocationID)),
 				Status: "Not checked against the order book yet",
 			}
 			if o.IsBuyOrder {

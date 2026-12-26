@@ -141,7 +141,7 @@ func (app *Application) killScopeSearch(ctx context.Context, q string, userID in
 		return found
 	}
 	if sdeKinds(q) == 0 {
-		if fix, ok := app.correctSearch(q); ok {
+		if fix, ok := app.CorrectSearch(q); ok {
 			sdeKinds(fix)
 		}
 	}

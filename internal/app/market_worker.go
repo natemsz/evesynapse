@@ -263,7 +263,7 @@ func (app *Application) fetchHistoryWindowDetailed(ctx context.Context, keys []m
 		go func() {
 			defer wg.Done()
 			defer recoverWorkerPanic("market history")
-			rows, err := app.fetchMarketHistory(ctx, key)
+			rows, err := app.FetchMarketHistory(ctx, key)
 			reads[i] = historyRead{key: key, rows: rows, err: err}
 		}()
 	}
@@ -292,7 +292,7 @@ var errHistoryReadStopped = errors.New("market history read stopped")
 // pair); limited reports ESI's stop signal. Shared by the cycle's
 // history pass and the urgent want drain.
 func (app *Application) fetchAndStoreHistory(ctx context.Context, key marketKey) (fetched, limited bool) {
-	rows, err := app.fetchMarketHistory(ctx, key)
+	rows, err := app.FetchMarketHistory(ctx, key)
 	landed, limited := app.storeHistoryReads(ctx, []historyRead{{key: key, rows: rows, err: err}})
 	return len(landed) == 1, limited
 }
@@ -407,7 +407,7 @@ func (app *Application) invalidateHistoryFetchable() {
 	app.historyTypesMu.Unlock()
 }
 
-// historyCandidates builds the prioritized fetch queue: viewed-item
+// HistoryCandidates builds the prioritized fetch queue: viewed-item
 // wants first (someone is staring at that page, the strongest
 // signal the app gets), then watchlist pairs, then types with open
 // orders (the region each order sits in). A type outside the
@@ -417,7 +417,7 @@ func (app *Application) invalidateHistoryFetchable() {
 // killmail item, an asset, a contract line naming a type with
 // no market existence. It only reads: the swarm's demand keys call
 // it too.
-func (app *Application) historyCandidates(ctx context.Context) ([]marketKey, error) {
+func (app *Application) HistoryCandidates(ctx context.Context) ([]marketKey, error) {
 	keys, _, err := app.collectHistoryCandidates(ctx)
 	return keys, err
 }
@@ -812,8 +812,8 @@ func (app *Application) noteCoverageTypeDetails(ctx context.Context, candidates 
 	}
 }
 
-// fetchMarketHistory downloads one pair's daily aggregates.
-func (app *Application) fetchMarketHistory(ctx context.Context, key marketKey) ([]esi.MarketHistoryDay, error) {
+// FetchMarketHistory downloads one pair's daily aggregates.
+func (app *Application) FetchMarketHistory(ctx context.Context, key marketKey) ([]esi.MarketHistoryDay, error) {
 	if isMadeUpMarketRegion(key.RegionID) {
 		return nil, errMadeUpRegion
 	}
@@ -1012,7 +1012,7 @@ func (app *Application) refreshOrderHealth(ctx context.Context, characters []db.
 			for _, o := range sells {
 				ids = append(ids, o.LocationID)
 			}
-			app.noteStructureIDs(ctx, ids...)
+			app.NoteStructureIDs(ctx, ids...)
 		}
 		now := time.Now().UTC()
 		for _, ref := range groups[key] {
@@ -1311,12 +1311,12 @@ func (app *Application) historyFetchDue(ctx context.Context, key marketKey) bool
 	return historyFetchStateDue(state, now)
 }
 
-// historyDueAmong returns, in candidate order, up to limit of the
+// HistoryDueAmong returns, in candidate order, up to limit of the
 // candidates whose history fetch is due under historyFetchStateDue (a
 // missing record is due). It reads fetch states in bulk, historyDueChunk
 // kinds a read, and stops reading once limit keys are found; a failed
 // bulk read falls back to historyFetchDue for that chunk only.
-func (app *Application) historyDueAmong(ctx context.Context, candidates []marketKey, limit int) []marketKey {
+func (app *Application) HistoryDueAmong(ctx context.Context, candidates []marketKey, limit int) []marketKey {
 	now := time.Now()
 	var out []marketKey
 	for start := 0; start < len(candidates) && len(out) < limit; start += historyDueChunk {
@@ -1389,12 +1389,12 @@ func marketFetchFailureState(err error) string {
 // recordMarketFetch upserts one market fetch outcome (best
 // effort, like the snapshot fetch-state log).
 func (app *Application) recordMarketFetch(ctx context.Context, kind, state, detail string) {
-	app.recordMarketFetchAt(ctx, kind, state, detail, time.Now().UTC())
+	app.RecordMarketFetchAt(ctx, kind, state, detail, time.Now().UTC())
 }
 
-// recordMarketFetchAt is recordMarketFetch with the attempt time
+// RecordMarketFetchAt is recordMarketFetch with the attempt time
 // given, for callers that must know the exact stamp they wrote.
-func (app *Application) recordMarketFetchAt(ctx context.Context, kind, state, detail string, at time.Time) {
+func (app *Application) RecordMarketFetchAt(ctx context.Context, kind, state, detail string, at time.Time) {
 	if err := app.queries.UpsertMarketFetchState(ctx, db.UpsertMarketFetchStateParams{
 		Kind: kind, State: state, Detail: detail,
 		AttemptedAt: at,

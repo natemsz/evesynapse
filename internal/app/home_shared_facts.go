@@ -87,7 +87,7 @@ func (s *homeShared) Fleets(ctx context.Context) []homeFleet {
 		owner := opOwner(op)
 		name, known := names[owner.Key()]
 		if !known {
-			name = s.app.ownerName(ctx, owner)
+			name = s.app.OwnerName(ctx, owner)
 			names[owner.Key()] = name
 		}
 		s.fleets = append(s.fleets, homeFleet{

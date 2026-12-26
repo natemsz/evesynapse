@@ -120,7 +120,7 @@ func (app *Application) homeFleetRowOf(ctx context.Context, f homeFleet, now tim
 		Live: f.Live, Answer: answerLabel(f.Answer), Coming: fleetCountText(op), Run: f.Access.Manage,
 	}
 	if f.Access.SeeNames && op.FcCharacterID != 0 {
-		row.FC = app.displayCharacter(ctx, op.FcCharacterID)
+		row.FC = app.DisplayCharacter(ctx, op.FcCharacterID)
 	}
 	row.Doctrine = strings.TrimSpace(op.Doctrine)
 	if f.Access.SeeFormUp {

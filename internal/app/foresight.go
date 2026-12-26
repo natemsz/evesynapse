@@ -232,7 +232,7 @@ func (app *Application) foresee(ctx context.Context, userID int64, bundles []*ch
 // the few types worth most.
 func (app *Application) foreseeDock(ctx context.Context, userID int64, ch db.Character, now time.Time) {
 	var loc esi.Location
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapLocation, &loc) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapLocation, &loc) {
 		return
 	}
 	st := &app.foresight
@@ -261,7 +261,7 @@ func (app *Application) foreseeDock(ctx context.Context, userID int64, ch db.Cha
 // quantity while nothing is priced yet.
 func (app *Application) hangarTypesWorthMost(ctx context.Context, characterID, stationID int64, most int) []int64 {
 	var assets []esi.Asset
-	if !app.loadCorpSnapshot(ctx, characterID, esi.SnapAssets, &assets) {
+	if !app.LoadSnapshot(ctx, characterID, esi.SnapAssets, &assets) {
 		return nil
 	}
 	values := app.houseValuations(ctx, assetTypeIDs(assets))
@@ -401,7 +401,7 @@ func (app *Application) foreseeWars(ctx context.Context, now time.Time) {
 	isKnown := map[int64]bool{}
 	for _, corp := range known {
 		isKnown[corp] = true
-		if alliance, _ := app.corpAlliance(ctx, corp); alliance != 0 {
+		if alliance, _ := app.CorpAlliance(ctx, corp); alliance != 0 {
 			inAlliance[alliance] = append(inAlliance[alliance], corp)
 		}
 	}

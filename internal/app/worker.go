@@ -1732,7 +1732,7 @@ func (app *Application) warmCharacterNames(ctx context.Context, ch db.Character,
 		for id := range wants.structures {
 			ids = append(ids, id)
 		}
-		app.noteStructureIDs(ctx, ids...)
+		app.NoteStructureIDs(ctx, ids...)
 	}
 
 	// With no skills/assets yet, the type/group/place passes

@@ -45,9 +45,9 @@ type publicFitStored struct {
 // was still missing, so the page is built again later.
 func (app *Application) buildPublicFitStored(ctx context.Context, doc *fitview.FitDoc) (publicFitStored, bool) {
 	stored := publicFitStored{
-		Sections: app.fitBuilder().PublicFitSections(ctx, doc),
-		Sim:      app.fitBuilder().BuildFitSimView(ctx, doc, 0, "All V", 0),
-		EFT:      app.fitBuilder().FormatEFT(ctx, doc),
+		Sections: app.FitBuilder().PublicFitSections(ctx, doc),
+		Sim:      app.FitBuilder().BuildFitSimView(ctx, doc, 0, "All V", 0),
+		EFT:      app.FitBuilder().FormatEFT(ctx, doc),
 	}
 	complete := stored.Sim == nil || stored.Sim.DataNote == ""
 	for _, g := range stored.Sections {
@@ -87,10 +87,10 @@ func (app *Application) storePublicFitPage(ctx context.Context, fitID int64, ite
 	})
 }
 
-// storePublicFitPageNow builds a page right after its owner saved
+// StorePublicFitPageNow builds a page right after its owner saved
 // the fit public: the work lands on the owner's request, and the
 // page is ready for its first visitor.
-func (app *Application) storePublicFitPageNow(ctx context.Context, fitID int64) {
+func (app *Application) StorePublicFitPageNow(ctx context.Context, fitID int64) {
 	row, err := app.queries.GetFittingPageSource(ctx, fitID)
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
@@ -103,9 +103,9 @@ func (app *Application) storePublicFitPageNow(ctx context.Context, fitID int64) 
 	}
 }
 
-// refreshPublicFitPages builds the pages that are missing or out of
+// RefreshPublicFitPages builds the pages that are missing or out of
 // date, at most publicFitPagesPerCycle a cycle. Reports how many.
-func (app *Application) refreshPublicFitPages(ctx context.Context) int {
+func (app *Application) RefreshPublicFitPages(ctx context.Context) int {
 	stamp := app.publicFitSDEStamp(ctx)
 	rows, err := app.queries.ListPublicFitsNeedingPages(ctx, db.ListPublicFitsNeedingPagesParams{
 		SdeStamp: stamp, BodyFormat: publicFitBodyFormat, Rlimit: publicFitPagesPerCycle,
@@ -207,9 +207,9 @@ func (c *fitViewCounter) take() map[int64]int64 {
 	return out
 }
 
-// flushFitViews writes the views counted since the last flush, one
+// FlushFitViews writes the views counted since the last flush, one
 // statement per fit. A failed write puts its views back.
-func (app *Application) flushFitViews(ctx context.Context) {
+func (app *Application) FlushFitViews(ctx context.Context) {
 	for fitID, n := range app.fitViews.take() {
 		if err := app.queries.AddFitViews(ctx, db.AddFitViewsParams{ViewCount: n, ID: fitID}); err != nil {
 			if ctx.Err() == nil {

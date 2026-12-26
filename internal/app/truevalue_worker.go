@@ -1613,7 +1613,7 @@ func (app *Application) syncBlueprintObservations(ctx context.Context, now time.
 			logging.Errorf("true values: blueprint backfill: %v", err)
 			return
 		}
-		app.recordMarketFetchAt(ctx, tvBPObsCursorKind, fetchStateOK, "", now)
+		app.RecordMarketFetchAt(ctx, tvBPObsCursorKind, fetchStateOK, "", now)
 	case err != nil:
 		logging.Errorf("true values: blueprint cursor: %v", err)
 		return
@@ -1623,7 +1623,7 @@ func (app *Application) syncBlueprintObservations(ctx context.Context, now time.
 			logging.Errorf("true values: blueprint incremental ingest: %v", err)
 			return
 		}
-		app.recordMarketFetchAt(ctx, tvBPObsCursorKind, fetchStateOK, "", now)
+		app.RecordMarketFetchAt(ctx, tvBPObsCursorKind, fetchStateOK, "", now)
 	}
 	if _, err := app.queries.MarkTVBlueprintObservationsVanished(ctx); err != nil {
 		logging.Errorf("true values: mark blueprint vanished: %v", err)
@@ -1646,7 +1646,7 @@ func (app *Application) refreshBlueprintPrices(ctx context.Context, now time.Tim
 		logging.Errorf("true values: blueprint prices: %v", err)
 		return 0
 	}
-	app.recordMarketFetchAt(ctx, tvBPPriceStampKind, fetchStateOK, "", now.UTC())
+	app.RecordMarketFetchAt(ctx, tvBPPriceStampKind, fetchStateOK, "", now.UTC())
 	if written > 0 {
 		logging.Infof("true values: blueprint pricing updated %d rows", written)
 	}

@@ -72,9 +72,9 @@ func (app *Application) profitPoolMembers(ctx context.Context, userID int64, kin
 
 func (app *Application) attachIndustry(ctx context.Context, view *profitView, userID int64, poolKind string, poolIDs []int64, prefs profitPrefs) error {
 	view.IndustryPicker = module.RegionPicker{Field: "industry_region", Value: prefs.IndustryRegion, Label: "Industry pricing region",
-		Picks: app.regionPicks(ctx, marketHubRegionIDs(), prefs.IndustryRegion, nil)}
+		Picks: app.RegionPicks(ctx, marketHubRegionIDs(), prefs.IndustryRegion, nil)}
 	view.IndustrySideBuy = prefs.IndustrySide == module.AppraisalModeBuy
-	view.IndustryRegion, _ = app.marketRegionName(ctx, prefs.IndustryRegion)
+	view.IndustryRegion, _ = app.MarketRegionName(ctx, prefs.IndustryRegion)
 	rows, err := app.queries.ListIndustrySummary(ctx, db.ListIndustrySummaryParams{PoolKind: poolKind, PoolIds: poolIDs, Kind: view.IndustryKind, RowCap: industryRowCap})
 	if err != nil {
 		return err
@@ -155,7 +155,7 @@ func (app *Application) attachIndustry(ctx context.Context, view *profitView, us
 		bonuses := app.resolveFacilityBonuses(ctx, userID, pool.members)
 		if facs, err := app.queries.ListPoolFacilities(ctx, db.ListPoolFacilitiesParams{OwnerKind: ownerChar, OwnerIds: pool.members}); err == nil {
 			for _, f := range facs {
-				row := profitFacilityRow{ID: f.FacilityID, Name: app.econLocationTitle(ctx, f.FacilityID), Jobs: esi.FormatInt(f.Jobs), Placeholder: "0"}
+				row := profitFacilityRow{ID: f.FacilityID, Name: app.EconLocationTitle(ctx, f.FacilityID), Jobs: esi.FormatInt(f.Jobs), Placeholder: "0"}
 				if b, ok := bonuses[f.FacilityID]; ok {
 					switch {
 					case b.Manual:
@@ -240,7 +240,7 @@ func (app *Application) handleProfitBlueprint(w http.ResponseWriter, r *http.Req
 		row := profitJobRow{
 			JobID: j.JobID, Delivered: ageText(now, j.At), Runs: esi.FormatInt(j.Runs), Units: esi.FormatInt(j.Units),
 			Sold: esi.FormatInt(j.Sold), Revenue: esi.FormatISK(j.Revenue), Cost: esi.FormatISK(j.JobCost),
-			Facility: app.econLocationTitle(ctx, j.FacilityID),
+			Facility: app.EconLocationTitle(ctx, j.FacilityID),
 		}
 		if j.Lost > 0 {
 			row.Lost = esi.FormatInt(j.Lost)
@@ -485,7 +485,7 @@ func (app *Application) attachJobFallbacks(ctx context.Context, view *profitBlue
 	if orders, err := app.queries.ListPoolOpenSellOrdersOfType(ctx, db.ListPoolOpenSellOrdersOfTypeParams{CharacterIds: pool.members, TypeID: view.TypeID}); err == nil {
 		for _, o := range orders {
 			view.Orders = append(view.Orders, profitSellChoice{ID: o.OrderID,
-				Label: fmt.Sprintf("%s left at %s ISK, %s", esi.FormatInt(o.VolumeRemainLast), esi.FormatISK(o.ListedPrice), app.econLocationTitle(ctx, o.LocationID))})
+				Label: fmt.Sprintf("%s left at %s ISK, %s", esi.FormatInt(o.VolumeRemainLast), esi.FormatISK(o.ListedPrice), app.EconLocationTitle(ctx, o.LocationID))})
 		}
 	}
 	ids := make([]int64, len(jobs))

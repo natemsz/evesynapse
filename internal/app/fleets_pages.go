@@ -145,7 +145,7 @@ func (app *Application) handleFleets(w http.ResponseWriter, r *http.Request) {
 		owner := opOwner(op)
 		name, known := names[owner.Key()]
 		if !known {
-			name = app.ownerName(ctx, owner)
+			name = app.OwnerName(ctx, owner)
 			names[owner.Key()] = name
 		}
 		start := op.StartsAt.UTC()
@@ -336,10 +336,10 @@ func (app *Application) handleFleetHistory(w http.ResponseWriter, r *http.Reques
 		}
 		for _, o := range owners {
 			view.Owners = append(view.Owners, module.OwnerOption{
-				ID: o.ID, Name: fleetOwnerLabel(o, app.ownerName(ctx, o)), Active: o == owner, Param: "owner", Value: o.Key(),
+				ID: o.ID, Name: fleetOwnerLabel(o, app.OwnerName(ctx, o)), Active: o == owner, Param: "owner", Value: o.Key(),
 			})
 		}
-		view.Owner = app.ownerName(ctx, owner)
+		view.Owner = app.OwnerName(ctx, owner)
 		app.fillFleetHistory(ctx, v, view, owner, now)
 	}
 	app.render(ctx, w, http.StatusOK, "fleet_history.html", pageData{ShellData: app.PublicShell(ctx), PAPs: view})
@@ -392,7 +392,7 @@ func (app *Application) fillFleetHistory(ctx context.Context, v fleetViewer, vie
 	}
 	for _, row := range rows {
 		view.Rows = append(view.Rows, papRow{
-			CharacterID: row.CharacterID, Name: app.displayCharacter(ctx, row.CharacterID),
+			CharacterID: row.CharacterID, Name: app.DisplayCharacter(ctx, row.CharacterID),
 			Recent: row.Recent, Total: row.Total, LastOp: row.LastOp.UTC().Format("Jan 2"),
 		})
 	}
@@ -423,7 +423,7 @@ func (app *Application) handleFleetICS(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	body := fleetICS(op, a, app.ownerName(ctx, opOwner(op)), app.SiteURL(fleetSharePath(token)), time.Now().UTC())
+	body := fleetICS(op, a, app.OwnerName(ctx, opOwner(op)), app.SiteURL(fleetSharePath(token)), time.Now().UTC())
 	w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="fleet.ics"`)
 	w.Header().Set("Cache-Control", "public, max-age=300")

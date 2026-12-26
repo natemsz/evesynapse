@@ -64,14 +64,14 @@ func (app *Application) intelManagedOrgs(ctx context.Context, st orgStanding) []
 	var out []orgOwner
 	checked := make(map[int64]bool, len(corps))
 	for _, corp := range corps {
-		if own := (orgOwner{Kind: ownerCorporation, ID: corp}); app.ownerPermits(ctx, st, own, permIntel) {
+		if own := (orgOwner{Kind: ownerCorporation, ID: corp}); app.OwnerPermits(ctx, st, own, permIntel) {
 			out = append(out, own)
 		}
 		// Any member corporation's pilot can hold an alliance's hand-off,
 		// so every alliance is asked once, not only the executor's.
-		if alliance, _ := app.corpAlliance(ctx, corp); alliance != 0 && !checked[alliance] {
+		if alliance, _ := app.CorpAlliance(ctx, corp); alliance != 0 && !checked[alliance] {
 			checked[alliance] = true
-			if a := (orgOwner{Kind: ownerAlliance, ID: alliance}); app.ownerPermits(ctx, st, a, permIntel) {
+			if a := (orgOwner{Kind: ownerAlliance, ID: alliance}); app.OwnerPermits(ctx, st, a, permIntel) {
 				out = append(out, a)
 			}
 		}
@@ -169,7 +169,7 @@ func (app *Application) accessibleChannels(ctx context.Context, id intelIdentity
 func (app *Application) channelRowOf(ctx context.Context, c accessChannel) channelRow {
 	row := channelRow{ID: c.ID, Name: c.Name, Description: c.Description, Owner: c.Manage, CanPost: c.CanPost}
 	if o, ok := c.Org(); ok {
-		row.Org = app.ownerName(ctx, o)
+		row.Org = app.OwnerName(ctx, o)
 	}
 	return row
 }
@@ -184,7 +184,7 @@ type channelOwnerOption struct {
 func (app *Application) channelOwnerOptions(ctx context.Context, id intelIdentity) []channelOwnerOption {
 	out := []channelOwnerOption{{Value: "", Label: "Just me"}}
 	for _, o := range id.managed {
-		out = append(out, channelOwnerOption{Value: o.Key(), Label: app.ownerName(ctx, o)})
+		out = append(out, channelOwnerOption{Value: o.Key(), Label: app.OwnerName(ctx, o)})
 	}
 	return out
 }
@@ -211,7 +211,7 @@ func (app *Application) channelRuleGrants(ctx context.Context, owner orgOwner, c
 // addChannelRule shares an organisation channel with everyone who
 // meets a rule. raw is a "Who" choice ("kind" or "kind:ref").
 func (app *Application) addChannelRule(ctx context.Context, owner orgOwner, channelID int64, raw string, canPost bool) (label string, ok bool) {
-	kind, ref, valid := app.parseRuleWho(ctx, owner, raw)
+	kind, ref, valid := app.ParseRuleWho(ctx, owner, raw)
 	if !valid {
 		return "", false
 	}

@@ -79,7 +79,7 @@ func (app *Application) fillFleetReports(ctx context.Context, r *http.Request, v
 	names := map[string]string{}
 	view.Owners = append(view.Owners, module.OwnerOption{Name: "All your groups", Active: !only, Param: "owner", Value: "all"})
 	for _, o := range owners {
-		names[o.Key()] = app.ownerName(ctx, o)
+		names[o.Key()] = app.OwnerName(ctx, o)
 		view.Owners = append(view.Owners, module.OwnerOption{
 			ID: o.ID, Name: fleetOwnerLabel(o, names[o.Key()]), Active: only && o == picked, Param: "owner", Value: o.Key(),
 		})
@@ -135,7 +135,7 @@ func (app *Application) fillFleetReports(ctx context.Context, r *http.Request, v
 		owner := opOwner(row.Op)
 		name, known := names[owner.Key()]
 		if !known {
-			name = app.ownerName(ctx, owner)
+			name = app.OwnerName(ctx, owner)
 			names[owner.Key()] = name
 		}
 		out := fleetReportRow{

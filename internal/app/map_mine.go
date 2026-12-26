@@ -357,7 +357,7 @@ func (app *Application) buildMine(ctx context.Context, userID int64) minePayload
 		}
 		// The corporation's structures (stored under a director).
 		var structures esi.CorpStructures
-		if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structures) {
+		if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structures) {
 			for _, s := range structures {
 				if structSeen[s.StructureID] || s.SystemID == 0 {
 					continue

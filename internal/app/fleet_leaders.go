@@ -106,7 +106,7 @@ func (app *Application) handleFleetLeaders(w http.ResponseWriter, r *http.Reques
 		}
 		board, scopeKind, scopeID, ownerKey = fleetBoardPilots, owner.Kind, owner.ID, owner.Key()
 		view.Scoped, view.AllHref = true, fleetLeadersHref(period, fleetBoardPilots, "")
-		view.Title = app.ownerName(ctx, owner) + ": fleet leaderboard"
+		view.Title = app.OwnerName(ctx, owner) + ": fleet leaderboard"
 		if v.readsDoctrine(owner, module.DoctrineMembers) {
 			audience = "members"
 			view.Summary = "You are in this group, so its private fleets count here too."
@@ -126,7 +126,7 @@ func (app *Application) handleFleetLeaders(w http.ResponseWriter, r *http.Reques
 	if owners := v.owners(); len(owners) > 0 {
 		view.Scopes = append(view.Scopes, module.OwnerOption{Name: "Public board", Active: ownerKey == "", Href: fleetLeadersHref(period, board, "")})
 		for _, o := range owners {
-			view.Scopes = append(view.Scopes, module.OwnerOption{ID: o.ID, Name: fleetOwnerLabel(o, app.ownerName(ctx, o)), Active: o.Key() == ownerKey, Href: fleetLeadersHref(period, fleetBoardPilots, o.Key())})
+			view.Scopes = append(view.Scopes, module.OwnerOption{ID: o.ID, Name: fleetOwnerLabel(o, app.OwnerName(ctx, o)), Active: o.Key() == ownerKey, Href: fleetLeadersHref(period, fleetBoardPilots, o.Key())})
 		}
 	}
 	rows, err := app.queries.ListFleetLeaders(ctx, db.ListFleetLeadersParams{

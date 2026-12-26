@@ -66,11 +66,11 @@ func (app *Application) storedGuidePrices(ctx context.Context) map[int64]esi.Mar
 	return prices
 }
 
-// valuationPrices is the price map asset valuation runs on:
+// ValuationPrices is the price map asset valuation runs on:
 // the live in-memory guide when a Market visit has fetched it,
 // the worker-stored guide otherwise. Nil only when neither
 // exists yet (first minutes of a fresh deployment).
-func (app *Application) valuationPrices(ctx context.Context) map[int64]esi.MarketPrice {
+func (app *Application) ValuationPrices(ctx context.Context) map[int64]esi.MarketPrice {
 	if prices := app.cachedPrices(); prices != nil {
 		return prices
 	}

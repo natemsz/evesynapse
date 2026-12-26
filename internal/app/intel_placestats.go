@@ -236,7 +236,7 @@ func (app *Application) refreshPlaceSovereignty(ctx context.Context) bool {
 	// over by system.
 	factionNames := make(map[int64]string)
 	var factions esi.Factions
-	if app.loadGlobalSnapshot(ctx, esi.GlobalFactions, &factions) && len(factions) > 0 {
+	if app.LoadGlobalSnapshot(ctx, esi.GlobalFactions, &factions) && len(factions) > 0 {
 		byID := make(map[int64]string, len(factions))
 		for _, f := range factions {
 			byID[f.FactionID] = f.Name

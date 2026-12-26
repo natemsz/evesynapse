@@ -319,7 +319,7 @@ func (app *Application) captureSummary(ctx context.Context, op db.Op, now time.T
 	if op.CaptureStatus == captureRunning && op.CaptureBossID != 0 {
 		reader = op.CaptureBossID
 	}
-	return captureExplanation(op, app.displayCharacter(ctx, reader), now, recorded), nil
+	return captureExplanation(op, app.DisplayCharacter(ctx, reader), now, recorded), nil
 }
 
 // captureNotes words each commander's failed read, when several were
@@ -347,7 +347,7 @@ func (app *Application) captureNotes(ctx context.Context, op db.Op) []string {
 	notes := make([]string, 0, len(attempts))
 	for _, a := range attempts {
 		if reason, ok := reasons[a.Status]; ok {
-			notes = append(notes, app.displayCharacter(ctx, a.CharacterID)+": "+reason+".")
+			notes = append(notes, app.DisplayCharacter(ctx, a.CharacterID)+": "+reason+".")
 		}
 	}
 	return notes
@@ -400,7 +400,7 @@ func (app *Application) opAttendanceFor(ctx context.Context, op db.Op, signups [
 			ship, shipID = app.typeNameOrID(ctx, row.ShipTypeID), row.ShipTypeID
 		}
 		att.Rows = append(att.Rows, opAttendanceRow{
-			CharacterID: row.CharacterID, Name: app.displayCharacter(ctx, row.CharacterID),
+			CharacterID: row.CharacterID, Name: app.DisplayCharacter(ctx, row.CharacterID),
 			Ship: ship, ShipTypeID: shipID, ByHand: row.Source == attendanceManual,
 		})
 	}
@@ -417,7 +417,7 @@ func (app *Application) opAttendanceFor(ctx context.Context, op db.Op, signups [
 			listed[id] = true
 			row, here := present[id]
 			att.Ticks = append(att.Ticks, opTick{
-				CharacterID: id, Name: app.displayCharacter(ctx, id),
+				CharacterID: id, Name: app.DisplayCharacter(ctx, id),
 				Present: here, FromFleet: here && row.Source == attendanceFleet,
 			})
 		}

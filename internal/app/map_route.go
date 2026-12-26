@@ -184,7 +184,7 @@ func (app *Application) loadMapRouteView(ctx context.Context) mapRouteView {
 	v.Waypoints = waypointCharacter(chars, 0) != nil
 	if id := app.SessionCharacterID(ctx); id != 0 {
 		var loc esi.Location
-		if app.loadCorpSnapshot(ctx, id, esi.SnapLocation, &loc) && isKSpaceSystem(loc.SolarSystemID) {
+		if app.LoadSnapshot(ctx, id, esi.SnapLocation, &loc) && isKSpaceSystem(loc.SolarSystemID) {
 			v.Here = loc.SolarSystemID
 		}
 	}

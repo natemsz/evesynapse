@@ -501,7 +501,7 @@ func (app *Application) fleetRuleChoices(ctx context.Context, v fleetViewer, own
 	if owner.Kind == ownerAlliance {
 		for _, corp := range sortedKeys(v.Standing.Corps) {
 			if v.Standing.Alliance[corp] == owner.ID {
-				out = append(out, whoChoice{ruleCorp + ":" + strconv.FormatInt(corp, 10), "Members of " + app.corpDisplayName(ctx, corp)})
+				out = append(out, whoChoice{ruleCorp + ":" + strconv.FormatInt(corp, 10), "Members of " + app.CorpDisplayName(ctx, corp)})
 			}
 		}
 	}

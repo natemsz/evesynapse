@@ -140,7 +140,7 @@ func (app *Application) apiRegion(ctx context.Context, raw string) (int64, bool)
 	if err != nil || id <= 0 || nonMarketRegion(id) {
 		return 0, false
 	}
-	if _, ok := app.marketRegionName(ctx, id); ok {
+	if _, ok := app.MarketRegionName(ctx, id); ok {
 		return id, true
 	}
 	rows, err := app.queries.ListSDERegionNames(ctx, []int64{id})

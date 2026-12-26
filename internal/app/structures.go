@@ -78,12 +78,12 @@ const (
 // player-structure range (as opposed to a station or system id).
 func isStructureID(id int64) bool { return id > structureIDThreshold }
 
-// noteStructureIDs records structure ids a view encountered so
+// NoteStructureIDs records structure ids a view encountered so
 // the worker resolves them in the background. Each id is written
 // once per process, in one statement per call; idempotent (ON
 // CONFLICT DO NOTHING) and best-effort: it's a queue hint, never
 // worth failing the view that produced it.
-func (app *Application) noteStructureIDs(ctx context.Context, ids ...int64) {
+func (app *Application) NoteStructureIDs(ctx context.Context, ids ...int64) {
 	var fresh []int64
 	for _, id := range ids {
 		if !isStructureID(id) {
@@ -105,9 +105,9 @@ func (app *Application) noteStructureIDs(ctx context.Context, ids ...int64) {
 	}
 }
 
-// resolvedStructureTitle is the render tier: the structure's
+// ResolvedStructureTitle is the render tier: the structure's
 // cached name when the worker has resolved it, "" otherwise.
-func (app *Application) resolvedStructureTitle(ctx context.Context, structureID int64) string {
+func (app *Application) ResolvedStructureTitle(ctx context.Context, structureID int64) string {
 	name, _ := app.esi.CachedStructureName(ctx, structureID)
 	return name
 }
@@ -119,7 +119,7 @@ func (app *Application) resolvedStructureTitle(ctx context.Context, structureID 
 // "Structure #<id>" stays text rather than pointing at a page
 // that would only say "not yet". Cache-only.
 func (app *Application) structureLinkable(ctx context.Context, structureID int64) bool {
-	if name := app.resolvedStructureTitle(ctx, structureID); name != "" {
+	if name := app.ResolvedStructureTitle(ctx, structureID); name != "" {
 		return true
 	}
 	_, err := app.queries.GetStructureContext(ctx, structureID)

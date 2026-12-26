@@ -160,7 +160,7 @@ func (app *Application) handleFleetReport(w http.ResponseWriter, r *http.Request
 	}
 	w.Header().Set("X-Robots-Tag", "noindex")
 	view := &fleetReportView{
-		ID: op.ID, Title: op.Title, Owner: app.ownerName(ctx, opOwner(op)), Path: fleetReportPath(op.ID),
+		ID: op.ID, Title: op.Title, Owner: app.OwnerName(ctx, opOwner(op)), Path: fleetReportPath(op.ID),
 		Closed: opEnd(op).Add(opCaptureTail).Before(now), UploadHref: "/intel/fights/", Demo: isDemoFleet(op),
 		UploadAction: "/intel/fights/upload?fleet=" + strconv.FormatInt(op.ID, 10), LogMB: gamelog.MaxText >> 20,
 		ViewerChars: make(map[int64]bool, len(v.Characters)), UserID: v.UserID,

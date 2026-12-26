@@ -103,7 +103,7 @@ func layoutExpiry(layout esi.PlanetLayout, now time.Time) extractorExpiry {
 // loadPlanetLayout decodes one planet's stored layout snapshot.
 func (app *Application) loadPlanetLayout(ctx context.Context, characterID, planetID int64) (esi.PlanetLayout, bool) {
 	var layout esi.PlanetLayout
-	if !app.loadCorpSnapshot(ctx, characterID, esi.PlanetLayoutKind(planetID), &layout) {
+	if !app.LoadSnapshot(ctx, characterID, esi.PlanetLayoutKind(planetID), &layout) {
 		return esi.PlanetLayout{}, false
 	}
 	return layout, true
@@ -127,7 +127,7 @@ type piSummary struct {
 // colonies snapshot plus whichever layout snapshots have warmed.
 func (app *Application) characterPISummary(ctx context.Context, ch db.Character) piSummary {
 	var colonies esi.Colonies
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
 		return piSummary{NotEnabled: app.piNotEnabled(ctx, ch)}
 	}
 	summary := piSummary{Known: true, Colonies: len(colonies)}
@@ -325,7 +325,7 @@ var planetTypeIDs = map[string]int64{
 // stored layout) into display rows, and says why when it cannot.
 func (app *Application) colonyRowsFor(ctx context.Context, ch db.Character, now time.Time) (econSectionState, []colonyRow) {
 	var colonies esi.Colonies
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
 		if app.piNotEnabled(ctx, ch) {
 			return econSectionState{Note: "Planetary industry is not enabled for this character yet. Sign in again to re-link and approve the planetary scope. EVE's consent screen calls it “manage your planetary installations”; EveSynapse only ever reads your colonies."}, nil
 		}
@@ -342,7 +342,7 @@ func (app *Application) colonyRowsFor(ctx context.Context, ch db.Character, now 
 	for _, colony := range colonies {
 		row := colonyRow{
 			Planet:  app.planetDisplayName(ctx, colony.PlanetID),
-			System:  app.locationTitle(ctx, colony.SolarSystemID, "solar_system"),
+			System:  app.LocationTitle(ctx, colony.SolarSystemID, "solar_system"),
 			Type:    displayPlanetType(colony.PlanetType),
 			TypeKey: colony.PlanetType,
 			Upgrade: colony.UpgradeLevel,
@@ -356,7 +356,7 @@ func (app *Application) colonyRowsFor(ctx context.Context, ch db.Character, now 
 		if id, ok := planetTypeIDs[colony.PlanetType]; ok {
 			row.Image = "https://images.evetech.net/types/" + strconv.FormatInt(id, 10) + "/icon?size=64"
 		}
-		row.SystemRef = app.linkPlace(ctx, colony.SolarSystemID, row.System)
+		row.SystemRef = app.LinkPlace(ctx, colony.SolarSystemID, row.System)
 		layout, ok := app.loadPlanetLayout(ctx, ch.CharacterID, colony.PlanetID)
 		if !ok {
 			row.LayoutWarming = true

@@ -255,7 +255,7 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 		}
 		scoped = append(scoped, ch)
 		var jobs esi.IndustryJobs
-		if st := app.econSection(ctx, ch.CharacterID, esi.SnapIndustryJobs, &jobs); !st.Loaded {
+		if st := app.EconSection(ctx, ch.CharacterID, esi.SnapIndustryJobs, &jobs); !st.Loaded {
 			if st.Note != "" {
 				view.Notes = append(view.Notes, ch.Name+": "+st.Note)
 			} else {
@@ -266,7 +266,7 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 			all = append(all, scopedJob{IndustryJob: j, owner: ch, state: jobState(j, now)})
 		}
 		var skills esi.Skills
-		if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapSkills, &skills) {
+		if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapSkills, &skills) {
 			levels := map[int64]int{}
 			for _, s := range skills.Skills {
 				levels[s.SkillID] = s.ActiveSkillLevel
@@ -338,7 +338,7 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 		}
 		f := byFac[id]
 		if f == nil {
-			f = &jobFacility{ID: id, Title: app.econLocationTitle(ctx, id)}
+			f = &jobFacility{ID: id, Title: app.EconLocationTitle(ctx, id)}
 			byFac[id] = f
 			facOrder = append(facOrder, id)
 		}
@@ -490,7 +490,7 @@ func (app *Application) jobRow(ctx context.Context, j esi.IndustryJob) industryJ
 		Blueprint:       app.typeNameOrID(ctx, j.BlueprintTypeID),
 		BlueprintTypeID: j.BlueprintTypeID,
 		ProductTypeID:   j.ProductTypeID,
-		Installer:       app.displayCharacter(ctx, j.InstallerID),
+		Installer:       app.DisplayCharacter(ctx, j.InstallerID),
 		InstallerID:     j.InstallerID,
 		Status:          humanizeEnum(j.Status),
 		Cost:            esi.FormatISK(j.Cost),
@@ -503,7 +503,7 @@ func (app *Application) jobRow(ctx context.Context, j esi.IndustryJob) industryJ
 		facilityID = j.StationID
 	}
 	if facilityID > 0 {
-		row.Facility = app.linkPlace(ctx, facilityID, app.econLocationTitle(ctx, facilityID))
+		row.Facility = app.LinkPlace(ctx, facilityID, app.EconLocationTitle(ctx, facilityID))
 	}
 	if j.SuccessfulRuns > 0 || j.Status == "delivered" {
 		row.Runs = fmt.Sprintf("%d / %s", j.SuccessfulRuns, esi.FormatInt(j.Runs))
@@ -549,10 +549,10 @@ func (app *Application) jobInspectorFor(ctx context.Context, j scopedJob, stateT
 		in.Probability = strconv.Itoa(int(j.Probability*100+0.5)) + "%"
 	}
 	if j.BlueprintLocationID > 0 {
-		in.BlueprintAt = app.linkPlace(ctx, j.BlueprintLocationID, app.econLocationTitle(ctx, j.BlueprintLocationID))
+		in.BlueprintAt = app.LinkPlace(ctx, j.BlueprintLocationID, app.EconLocationTitle(ctx, j.BlueprintLocationID))
 	}
 	if j.OutputLocationID > 0 {
-		in.OutputAt = app.linkPlace(ctx, j.OutputLocationID, app.econLocationTitle(ctx, j.OutputLocationID))
+		in.OutputAt = app.LinkPlace(ctx, j.OutputLocationID, app.EconLocationTitle(ctx, j.OutputLocationID))
 	}
 	if (j.ActivityID == 9 || j.ActivityID == 11) && j.ProductTypeID > 0 && app.ModuleEnabled("reactions") {
 		in.ReplanHref = "/industry/reactions/plan/?target=" + strconv.FormatInt(j.ProductTypeID, 10) +

@@ -1283,10 +1283,10 @@ func (app *Application) briefingMarketLines(ctx context.Context, bundles []*char
 	return lines
 }
 
-// slotSkillIDs resolves the four industry slot skills' type IDs
+// SlotSkillIDs resolves the four industry slot skills' type IDs
 // from the local static data, by name. Missing names (static
 // data not imported yet) simply keep the slot rules quiet.
-func (app *Application) slotSkillIDs(ctx context.Context) map[string]int64 {
+func (app *Application) SlotSkillIDs(ctx context.Context) map[string]int64 {
 	out := map[string]int64{
 		"Mass Production":               0,
 		"Advanced Mass Production":      0,

@@ -348,7 +348,7 @@ func TestHubBooksRestoreOnlyWhileStoredRowsMatch(t *testing.T) {
 
 	app.saveHubBooks(ctx)
 	app.hubBooks = nil
-	app.recordMarketFetchAt(ctx, regionSweepKind(regionID), fetchStateOK, "", time.Now().UTC().Add(time.Minute))
+	app.RecordMarketFetchAt(ctx, regionSweepKind(regionID), fetchStateOK, "", time.Now().UTC().Add(time.Minute))
 	app.restoreHubBooks(ctx)
 	if app.heldHubBook(regionID) != nil {
 		t.Fatal("a book older than the stored rows was restored")

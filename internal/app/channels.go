@@ -104,7 +104,7 @@ func (app *Application) intelIdentityFor(ctx context.Context, userID, session in
 		if r.CorporationID > 0 && !seenCorp[r.CorporationID] {
 			seenCorp[r.CorporationID] = true
 			id.corporations = append(id.corporations, r.CorporationID)
-			if a, _ := app.corpAlliance(ctx, r.CorporationID); a > 0 && !seenAlliance[a] {
+			if a, _ := app.CorpAlliance(ctx, r.CorporationID); a > 0 && !seenAlliance[a] {
 				seenAlliance[a] = true
 				id.alliances = append(id.alliances, a)
 			}
@@ -119,7 +119,7 @@ func (app *Application) intelIdentityFor(ctx context.Context, userID, session in
 			}
 		}
 	}
-	if st, err := app.standingFor(ctx, id.userID); err == nil {
+	if st, err := app.StandingFor(ctx, id.userID); err == nil {
 		id.standing = st
 		id.managed = app.intelManagedOrgs(ctx, st)
 	} else {
@@ -364,7 +364,7 @@ func (app *Application) handleChannelCreate(w http.ResponseWriter, r *http.Reque
 	if isOrg {
 		// An organisation's channel starts open to its members.
 		app.addChannelRule(ctx, org, cid, ruleMember, true)
-		app.flash(ctx, "Channel created. Every member of "+app.ownerName(ctx, org)+" can read and post; change who below.")
+		app.flash(ctx, "Channel created. Every member of "+app.OwnerName(ctx, org)+" can read and post; change who below.")
 	} else {
 		app.flash(ctx, "Channel created. Grant access below to share it.")
 	}
@@ -389,7 +389,7 @@ func (app *Application) handleChannel(w http.ResponseWriter, r *http.Request) {
 	v := &channelView{ID: c.ID, Name: c.Name, Description: c.Description, Owner: c.Manage, CanPost: c.CanPost, Poster: id.posterName}
 	org, isOrg := c.Org()
 	if isOrg {
-		v.Org = app.ownerName(ctx, org)
+		v.Org = app.OwnerName(ctx, org)
 	}
 	if sys, err := strconv.ParseInt(r.URL.Query().Get("system"), 10, 64); err == nil && sys > 0 {
 		if s, err := app.queries.GetSDESystem(ctx, sys); err == nil {
@@ -820,7 +820,7 @@ func (app *Application) posterSystemID(ctx context.Context, characterID int64) i
 		return 0
 	}
 	var loc esi.Location
-	if !app.loadCorpSnapshot(ctx, characterID, esi.SnapLocation, &loc) {
+	if !app.LoadSnapshot(ctx, characterID, esi.SnapLocation, &loc) {
 		return 0
 	}
 	return loc.SolarSystemID

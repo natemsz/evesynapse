@@ -209,8 +209,8 @@ func (app *Application) handlePilotForget(w http.ResponseWriter, r *http.Request
 // or is an admin of. Discord and intel keep using ManageableOwners, so
 // communities stay out of those surfaces.
 func (app *Application) GroupOwners(ctx context.Context, userID int64) []standing.Owner {
-	owners := app.manageableOwners(ctx, userID)
-	st, err := app.standingFor(ctx, userID)
+	owners := app.ManageableOwners(ctx, userID)
+	st, err := app.StandingFor(ctx, userID)
 	if err != nil {
 		logging.Errorf("groups: standing of user %d: %v", userID, err)
 		return owners

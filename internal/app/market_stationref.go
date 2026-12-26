@@ -27,17 +27,17 @@ func (app *Application) resolveScannerStationRef(ctx context.Context, locationID
 		return placeRef{Name: "Player structure"}
 	}
 	if isStructureID(locationID) {
-		if name := app.resolvedStructureTitle(ctx, locationID); name != "" {
-			return app.linkPlace(ctx, locationID, name)
+		if name := app.ResolvedStructureTitle(ctx, locationID); name != "" {
+			return app.LinkPlace(ctx, locationID, name)
 		}
 		return placeRef{Name: "Player structure"}
 	}
-	title := app.econLocationTitle(ctx, locationID)
+	title := app.EconLocationTitle(ctx, locationID)
 	if strings.HasPrefix(title, "Station #") || strings.HasPrefix(title, "Structure #") {
 		// The SDE has no name for this place; keep the promise
 		// that the scanner never shows a bare number.
 		title = "Player structure"
 		return placeRef{Name: title}
 	}
-	return app.linkPlace(ctx, locationID, title)
+	return app.LinkPlace(ctx, locationID, title)
 }

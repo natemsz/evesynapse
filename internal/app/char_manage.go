@@ -254,7 +254,7 @@ func (app *Application) managedCharacterRow(ctx context.Context, ch db.Character
 		var info struct {
 			Name string `json:"name"`
 		}
-		if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpInfo, &info) && info.Name != "" {
+		if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpInfo, &info) && info.Name != "" {
 			row.CorpName = info.Name
 		}
 	}
@@ -322,7 +322,7 @@ func mapAfterSwitch(ctx context.Context, app *Application, q url.Values, charact
 	q.Del("system")
 	q.Del("view")
 	var loc esi.Location
-	if characterID != 0 && app.loadCorpSnapshot(ctx, characterID, esi.SnapLocation, &loc) && isKSpaceSystem(loc.SolarSystemID) {
+	if characterID != 0 && app.LoadSnapshot(ctx, characterID, esi.SnapLocation, &loc) && isKSpaceSystem(loc.SolarSystemID) {
 		q.Set("system", strconv.FormatInt(loc.SolarSystemID, 10))
 	}
 	if len(q) == 0 {

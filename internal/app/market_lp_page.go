@@ -195,7 +195,7 @@ func (app *Application) buildMarketLPViewFresh(ctx context.Context, q map[string
 			view.RegionID = id
 		}
 	}
-	view.RegionName, _ = app.marketRegionName(ctx, view.RegionID)
+	view.RegionName, _ = app.MarketRegionName(ctx, view.RegionID)
 	if v, err := strconv.ParseInt(get("minvol"), 10, 64); err == nil && v >= 0 {
 		view.MinVolume = v
 	}
@@ -215,7 +215,7 @@ func (app *Application) buildMarketLPViewFresh(ctx context.Context, q map[string
 		view.MaxLP = v
 	}
 	view.Item = get("item")
-	view.Picker = module.RegionPicker{Picks: app.regionPicks(ctx, marketHubRegionIDs(), view.RegionID, module.RegionQueryHref("/market/lp/", q, "region"))}
+	view.Picker = module.RegionPicker{Picks: app.RegionPicks(ctx, marketHubRegionIDs(), view.RegionID, module.RegionQueryHref("/market/lp/", q, "region"))}
 	stores, err := app.queries.ListLPStoreCorps(ctx)
 	if err != nil {
 		logging.Errorf("lp store: store list: %v", err)

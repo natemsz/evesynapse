@@ -115,7 +115,7 @@ func (app *Application) handleMarketBaskets(w http.ResponseWriter, r *http.Reque
 	data := app.publicPage(ctx)
 	userID := app.userID(ctx)
 	view := &marketBasketView{SignedIn: userID != 0}
-	hubPicks := app.regionPicks(ctx, marketHubRegionIDs(), defaultMarketRegion, nil)
+	hubPicks := app.RegionPicks(ctx, marketHubRegionIDs(), defaultMarketRegion, nil)
 	view.Picker = module.RegionPicker{Field: "region", Value: defaultMarketRegion, Label: "Priced in", Picks: hubPicks}
 	view.BuilderPicker = module.RegionPicker{Field: "region", FieldID: "mbk-region", Value: defaultMarketRegion, Label: "Priced in", Picks: hubPicks}
 	rows, err := app.queries.ListMarketBasketsFor(ctx, userID)
@@ -224,7 +224,7 @@ func (app *Application) buildBasketView(ctx context.Context, b db.MarketBasket, 
 	case "30":
 		view.Period = 30
 	}
-	view.Picker = module.RegionPicker{Field: "region", Value: b.RegionID, Label: "Priced in", Picks: app.regionPicks(ctx, marketHubRegionIDs(), b.RegionID, nil)}
+	view.Picker = module.RegionPicker{Field: "region", Value: b.RegionID, Label: "Priced in", Picks: app.RegionPicks(ctx, marketHubRegionIDs(), b.RegionID, nil)}
 	for _, p := range []struct {
 		days  int
 		label string

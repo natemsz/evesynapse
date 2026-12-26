@@ -309,7 +309,7 @@ func (app *tool) newPickFilter(r *http.Request) *pickFilter {
 func (pf *pickFilter) canUse(rows []module.SuggestItem) func(int64) bool {
 	app, ctx, pilotID := pf.app, pf.ctx, pf.pilotID
 	var skills esi.Skills
-	if !app.deps.LoadCorpSnapshot(ctx, pilotID, esi.SnapSkills, &skills) {
+	if !app.deps.LoadSnapshot(ctx, pilotID, esi.SnapSkills, &skills) {
 		return nil
 	}
 	levels := fitview.ActiveSkillLevels(skills)

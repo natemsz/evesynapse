@@ -101,7 +101,7 @@ func (app *Application) fitCard(ctx context.Context, src fitCardSource) cardJob 
 		if doc.ShipTypeID == 0 {
 			doc.ShipTypeID = src.shipTypeID
 		}
-		if cost := app.fitBuilder().FitCost(ctx, &doc, nil); cost.Known {
+		if cost := app.FitBuilder().FitCost(ctx, &doc, nil); cost.Known {
 			price = iskCompact(cost.TotalRaw) + " ISK"
 			if cost.BuildPriced {
 				price = iskCompact(cost.TotalRaw) + "* ISK"
@@ -273,7 +273,7 @@ func (app *Application) marketCardJob(ctx context.Context, typeID, regionID int6
 	if err != nil {
 		return cardJob{}, false
 	}
-	regionName, ok := app.marketRegionName(ctx, regionID)
+	regionName, ok := app.MarketRegionName(ctx, regionID)
 	if !ok {
 		return cardJob{}, false
 	}
@@ -510,7 +510,7 @@ func (app *Application) sovCardJob(ctx context.Context, regionID, allianceID int
 	var pic string
 	switch {
 	case allianceID > 0:
-		c.Title = app.allianceDisplayName(ctx, allianceID)
+		c.Title = app.AllianceDisplayName(ctx, allianceID)
 		c.Subtitle = "Sovereignty held"
 		c.Mark = false
 		pic = fmt.Sprintf("https://images.evetech.net/alliances/%d/logo?size=128", allianceID)

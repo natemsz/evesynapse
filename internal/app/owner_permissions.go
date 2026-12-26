@@ -35,11 +35,11 @@ const (
 	permFleets    = "fleets"
 )
 
-// ownerPermits reports whether an account of that standing may run one
+// OwnerPermits reports whether an account of that standing may run one
 // of an owner's programmes: by position, or by the owner's stored
 // choice of who else may.
-func (app *Application) ownerPermits(ctx context.Context, st orgStanding, owner orgOwner, permission string) bool {
-	if app.holdsProgramme(ctx, st, owner, permission) {
+func (app *Application) OwnerPermits(ctx context.Context, st orgStanding, owner orgOwner, permission string) bool {
+	if app.HoldsProgramme(ctx, st, owner, permission) {
 		return true
 	}
 	if !st.Belongs(owner) {
@@ -52,10 +52,10 @@ func (app *Application) ownerPermits(ctx context.Context, st orgStanding, owner 
 	return st.Meets(owner, standing.Rule{Kind: rule.Kind, Ref: rule.Ref})
 }
 
-// holdsProgramme reports whether a standing runs an owner's programme
+// HoldsProgramme reports whether a standing runs an owner's programme
 // by position alone, without reading a stored choice. Any other kind
 // of owner has nobody by position.
-func (app *Application) holdsProgramme(ctx context.Context, st orgStanding, owner orgOwner, permission string) bool {
+func (app *Application) HoldsProgramme(ctx context.Context, st orgStanding, owner orgOwner, permission string) bool {
 	switch owner.Kind {
 	case ownerCorporation:
 		if permission == permFleets {
@@ -67,7 +67,7 @@ func (app *Application) holdsProgramme(ctx context.Context, st orgStanding, owne
 			if !st.Directs(corp) {
 				continue
 			}
-			if alliance, executor := app.corpAlliance(ctx, corp); alliance == owner.ID && executor == corp {
+			if alliance, executor := app.CorpAlliance(ctx, corp); alliance == owner.ID && executor == corp {
 				return true
 			}
 		}
@@ -97,7 +97,7 @@ func (app *Application) ownersPermitted(ctx context.Context, st orgStanding, own
 	}
 	for _, owner := range owners {
 		rule, chosen := stored[owner.Key()]
-		out[owner.Key()] = app.holdsProgramme(ctx, st, owner, permission) ||
+		out[owner.Key()] = app.HoldsProgramme(ctx, st, owner, permission) ||
 			(chosen && st.Belongs(owner) && st.Meets(owner, rule))
 	}
 	return out

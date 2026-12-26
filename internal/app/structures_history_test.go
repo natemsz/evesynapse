@@ -86,7 +86,7 @@ func TestStructureResolutionSuccessAndCacheOnlyRender(t *testing.T) {
 	ch.Scopes = "esi-universe.read_structures.v1 esi-skills.read_skills.v1"
 
 	const structureID = int64(1044752365771)
-	app.noteStructureIDs(ctx, structureID, 60003760 /* station: ignored */)
+	app.NoteStructureIDs(ctx, structureID, 60003760 /* station: ignored */)
 	row, err := q.GetStructureName(ctx, structureID)
 	if err != nil || row.State != esi.StructurePending {
 		t.Fatalf("queued row: %+v err=%v, want pending", row, err)
@@ -128,7 +128,7 @@ func TestStructureLookupWritesContext(t *testing.T) {
 	ch.Scopes = "esi-universe.read_structures.v1"
 
 	const structureID = int64(1044752365771)
-	app.noteStructureIDs(ctx, structureID)
+	app.NoteStructureIDs(ctx, structureID)
 	resolved, _ := app.resolveStructureNames(ctx, []db.Character{ch}, &fetchBudget{left: 120})
 	if resolved != 1 {
 		t.Fatalf("resolve: resolved=%d, want 1", resolved)
@@ -242,10 +242,10 @@ func TestStructureRenderZeroOutbound(t *testing.T) {
 	if name := app.orderLocation(ctx, structureID, 30000142); name != "Jita Holding" {
 		t.Fatalf("orderLocation: %q, want Jita Holding", name)
 	}
-	if title := app.locationTitle(ctx, structureID, "structure"); title != "Jita Holding" {
+	if title := app.LocationTitle(ctx, structureID, "structure"); title != "Jita Holding" {
 		t.Fatalf("locationTitle: %q, want Jita Holding", title)
 	}
-	if title := app.econLocationTitle(ctx, 1044752365772); title != "Structure #1044752365772" {
+	if title := app.EconLocationTitle(ctx, 1044752365772); title != "Structure #1044752365772" {
 		t.Fatalf("econLocationTitle unknown structure: %q, want fallback", title)
 	}
 	if got := transport.calls.Load(); got != 0 {
@@ -265,7 +265,7 @@ func TestStructureResolutionNegativeCache(t *testing.T) {
 	ch.Scopes = "esi-universe.read_structures.v1"
 
 	const structureID = int64(1044752365999)
-	app.noteStructureIDs(ctx, structureID)
+	app.NoteStructureIDs(ctx, structureID)
 	resolved, _ := app.resolveStructureNames(ctx, []db.Character{ch}, &fetchBudget{left: 120})
 	if resolved != 0 {
 		t.Fatalf("403 resolve: resolved=%d, want 0", resolved)
@@ -305,7 +305,7 @@ func TestStructureResolutionRenameRefreshAndScopeGate(t *testing.T) {
 
 	// No scope on the login: the queue waits, nothing is fetched.
 	const structureID = int64(1044752365771)
-	app.noteStructureIDs(ctx, structureID)
+	app.NoteStructureIDs(ctx, structureID)
 	resolved, _ := app.resolveStructureNames(ctx, []db.Character{ch}, &fetchBudget{left: 120})
 	if resolved != 0 || transport.callCount() != 0 {
 		t.Fatalf("unscoped resolve: resolved=%d calls=%d, want 0/0", resolved, transport.callCount())

@@ -67,16 +67,16 @@ func (app *Application) pickCorporation(ctx context.Context, r *http.Request, of
 	}
 	options := make([]corpOption, 0, len(offered))
 	for _, corp := range offered {
-		options = append(options, corpOption{ID: corp, Name: app.corpDisplayName(ctx, corp), Active: corp == active, Param: "corporation", Value: strconv.FormatInt(corp, 10)})
+		options = append(options, corpOption{ID: corp, Name: app.CorpDisplayName(ctx, corp), Active: corp == active, Param: "corporation", Value: strconv.FormatInt(corp, 10)})
 	}
 	return active, options
 }
 
-// pickOwner does the same for the pages that a corporation's or an
+// PickOwner does the same for the pages that a corporation's or an
 // alliance's directors run (groups, Discord servers): among the owners
 // offered, the one the address names (?owner=), else the corporation
 // the character in use is in, else the first.
-func (app *Application) pickOwner(ctx context.Context, r *http.Request, offered []orgOwner) (orgOwner, []corpOption, bool) {
+func (app *Application) PickOwner(ctx context.Context, r *http.Request, offered []orgOwner) (orgOwner, []corpOption, bool) {
 	if len(offered) == 0 {
 		return orgOwner{}, nil, false
 	}
@@ -97,7 +97,7 @@ func (app *Application) pickOwner(ctx context.Context, r *http.Request, offered 
 	}
 	options := make([]corpOption, 0, len(offered))
 	for _, owner := range offered {
-		name := app.ownerName(ctx, owner)
+		name := app.OwnerName(ctx, owner)
 		switch owner.Kind {
 		case ownerAlliance:
 			name += " (alliance)"
@@ -146,7 +146,7 @@ type corpSettingsView struct {
 // directedCorps lists the corporations an account has a director, or
 // the CEO, of.
 func (app *Application) directedCorps(ctx context.Context, userID int64) []int64 {
-	st, err := app.standingFor(ctx, userID)
+	st, err := app.StandingFor(ctx, userID)
 	if err != nil {
 		logging.Errorf("corporation settings: standing of user %d: %v", userID, err)
 		return nil
@@ -172,7 +172,7 @@ func (app *Application) handleCorpSettings(w http.ResponseWriter, r *http.Reques
 		// Fleets are offered only to holders of the ops manager roles, so
 		// a setting cannot be used to get around OPS_MANAGER_ROLES.
 		programmes := []string{permDoctrines, permSRP, permIntel}
-		if st, err := app.standingFor(ctx, app.userID(ctx)); err == nil && app.holdsProgramme(ctx, st, owner, permFleets) {
+		if st, err := app.StandingFor(ctx, app.userID(ctx)); err == nil && app.HoldsProgramme(ctx, st, owner, permFleets) {
 			programmes = append([]string{permFleets}, programmes...)
 		}
 		view.Permissions = app.permissionsFor(owner, programmes, func(permission string) []permissionChoice {
@@ -194,7 +194,7 @@ func (app *Application) handleCorpSettingsSave(w http.ResponseWriter, r *http.Re
 	_ = r.ParseForm()
 	corp, _ := strconv.ParseInt(r.Form.Get("corporation"), 10, 64)
 	back := app.flashBack(w, r, corpAddress(corpSettingsPath, corp))
-	st, err := app.standingFor(ctx, userID)
+	st, err := app.StandingFor(ctx, userID)
 	if err != nil || corp == 0 || !st.Directs(corp) {
 		app.flashBack(w, r, corpSettingsPath)("Only a director or the CEO of the corporation can change its settings.")
 		return
@@ -202,7 +202,7 @@ func (app *Application) handleCorpSettingsSave(w http.ResponseWriter, r *http.Re
 	owner := orgOwner{Kind: ownerCorporation, ID: corp}
 	// Only a holder of the ops manager roles hands fleets on, and a form
 	// without the field leaves the choice alone.
-	setsFleets := r.Form.Has("fleets_who") && app.holdsProgramme(ctx, st, owner, permFleets)
+	setsFleets := r.Form.Has("fleets_who") && app.HoldsProgramme(ctx, st, owner, permFleets)
 	wanted := []struct{ permission, raw string }{
 		{permSRP, r.Form.Get("srp_who")}, {permDoctrines, r.Form.Get("doctrines_who")}, {permIntel, r.Form.Get("intel_who")},
 	}
@@ -214,7 +214,7 @@ func (app *Application) handleCorpSettingsSave(w http.ResponseWriter, r *http.Re
 		choice := corpHandOff{permission: w.permission}
 		if w.raw != "" {
 			var ok bool
-			choice.kind, choice.ref, ok = app.parseRuleWho(ctx, owner, w.raw)
+			choice.kind, choice.ref, ok = app.ParseRuleWho(ctx, owner, w.raw)
 			if !ok || !permissionRule(owner, choice.kind+":"+choice.ref) {
 				back("That cannot be handed to the choice made; nothing was saved.")
 				return

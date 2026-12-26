@@ -83,7 +83,7 @@ func (app *Application) handleStructureFragment(w http.ResponseWriter, r *http.R
 		http.Error(w, "bad structure fragment request", http.StatusBadRequest)
 		return
 	}
-	app.renderFragment(w, "structure.html", "structure-body", app.loadStructureView(ctx, id))
+	app.RenderFragment(w, "structure.html", "structure-body", app.loadStructureView(ctx, id))
 }
 
 // loadStructureView builds the render model for a structure's
@@ -95,9 +95,9 @@ func (app *Application) loadStructureView(ctx context.Context, id int64) *struct
 
 	// Join the durable resolution queue (idempotent): viewing the
 	// page is the strongest signal someone wants this name.
-	app.noteStructureIDs(ctx, id)
+	app.NoteStructureIDs(ctx, id)
 
-	if name := app.resolvedStructureTitle(ctx, id); name != "" {
+	if name := app.ResolvedStructureTitle(ctx, id); name != "" {
 		view.State = "ready"
 		view.Name = name
 	} else if row, err := app.queries.GetStructureName(ctx, id); err == nil && row.State == esi.StructureMissing {
@@ -121,7 +121,7 @@ func (app *Application) loadStructureView(ctx context.Context, id int64) *struct
 		view.StructuresURL = structureManageURL(view.TypeID)
 	}
 	if view.OwnerCorpID > 0 {
-		view.OwnerCorpName = app.corpDisplayName(ctx, view.OwnerCorpID)
+		view.OwnerCorpName = app.CorpDisplayName(ctx, view.OwnerCorpID)
 	}
 	if view.SystemID > 0 {
 		if sys, err := app.queries.GetSDESystemDetail(ctx, view.SystemID); err == nil {

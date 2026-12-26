@@ -94,12 +94,12 @@ func viewPick(r *http.Request) bool {
 	return r.URL.Query().Get("view") == "1"
 }
 
-// locationTitle renders a station, structure, or solar-system
+// LocationTitle renders a station, structure, or solar-system
 // location the way the character pages show it: the SDE/cache name
 // when known, a "#<id>" fallback otherwise. Player
 // structures show the name the worker resolved for them once it
 // lands (structures.go); until then the same "#<id>" fallback.
-func (app *Application) locationTitle(ctx context.Context, id int64, locType string) string {
+func (app *Application) LocationTitle(ctx context.Context, id int64, locType string) string {
 	if name, ok := app.esi.CachedPlaceName(ctx, id); ok {
 		return name
 	}
@@ -108,7 +108,7 @@ func (app *Application) locationTitle(ctx context.Context, id int64, locType str
 		app.notePageWantFromContext(ctx, pageWantPlace, id)
 		return fmt.Sprintf("Station #%d", id)
 	case "structure":
-		if name := app.resolvedStructureTitle(ctx, id); name != "" {
+		if name := app.ResolvedStructureTitle(ctx, id); name != "" {
 			return name
 		}
 		// Join the background structure-name queue (when this is
@@ -368,7 +368,7 @@ func (app *Application) fillCharacterView(ctx context.Context, ch db.Character, 
 func (app *Application) fillCharacterStatus(ctx context.Context, ch db.Character, view *characterView) {
 	// Status.
 	var online esi.Online
-	if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapOnline, &online) {
+	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapOnline, &online) {
 		view.OnlineKnown = true
 		view.Online = online.Online
 		view.LastLogin = formatFinish(online.LastLogin)
@@ -382,9 +382,9 @@ func (app *Application) fillCharacterStatus(ctx context.Context, ch db.Character
 func (app *Application) fillCharacterLocation(ctx context.Context, ch db.Character, view *characterView) {
 	// Location.
 	var loc esi.Location
-	if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapLocation, &loc) {
+	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapLocation, &loc) {
 		view.LocationKnown = true
-		view.SystemName = app.locationTitle(ctx, loc.SolarSystemID, "solar_system")
+		view.SystemName = app.LocationTitle(ctx, loc.SolarSystemID, "solar_system")
 		if sys, err := app.queries.GetSDESystem(ctx, loc.SolarSystemID); err == nil {
 			view.SystemSec = fmt.Sprintf("%.1f", sys.Security)
 			// The system name links to its page only while the
@@ -396,11 +396,11 @@ func (app *Application) fillCharacterLocation(ctx context.Context, ch db.Charact
 			}
 		}
 		if loc.StationID > 0 {
-			view.DockedAt = app.locationTitle(ctx, loc.StationID, "station")
-			view.DockedRef = app.linkPlace(ctx, loc.StationID, view.DockedAt)
+			view.DockedAt = app.LocationTitle(ctx, loc.StationID, "station")
+			view.DockedRef = app.LinkPlace(ctx, loc.StationID, view.DockedAt)
 		} else if loc.StructureID > 0 {
-			view.DockedAt = app.locationTitle(ctx, loc.StructureID, "structure")
-			view.DockedRef = app.linkPlace(ctx, loc.StructureID, view.DockedAt)
+			view.DockedAt = app.LocationTitle(ctx, loc.StructureID, "structure")
+			view.DockedRef = app.LinkPlace(ctx, loc.StructureID, view.DockedAt)
 		}
 		if view.DockedAt != "" && view.SystemName != "" {
 			trimmed := strings.TrimPrefix(view.DockedAt, view.SystemName+" - ")
@@ -414,7 +414,7 @@ func (app *Application) fillCharacterLocation(ctx context.Context, ch db.Charact
 func (app *Application) fillCharacterShip(ctx context.Context, ch db.Character, view *characterView) {
 	// Ship.
 	var ship esi.Ship
-	if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapShip, &ship) {
+	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapShip, &ship) {
 		view.ShipKnown = true
 		view.ShipTypeName = app.typeNameOrID(ctx, ship.ShipTypeID)
 		view.ShipTypeID = ship.ShipTypeID
@@ -429,7 +429,7 @@ func (app *Application) fillCharacterShip(ctx context.Context, ch db.Character, 
 func (app *Application) fillCharacterFatigue(ctx context.Context, ch db.Character, view *characterView) {
 	// Jump fatigue.
 	var fatigue esi.Fatigue
-	if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapFatigue, &fatigue) {
+	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapFatigue, &fatigue) {
 		view.FatigueKnown = true
 		view.LastJump = formatFinish(fatigue.LastJumpDate)
 		view.FatigueUntil = formatFinish(fatigue.JumpFatigueExpireDate)
@@ -450,12 +450,12 @@ func (app *Application) fillCharacterImplantsAndClones(ctx context.Context, ch d
 	// names come from a single cache lookup.
 	var implants esi.Implants
 	implantsLoaded := false
-	if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapImplants, &implants) {
+	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapImplants, &implants) {
 		implantsLoaded = true
 	}
 	var clones esi.Clones
 	clonesLoaded := false
-	if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapClones, &clones) {
+	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapClones, &clones) {
 		clonesLoaded = true
 	}
 
@@ -482,7 +482,7 @@ func (app *Application) fillCharacterImplantsAndClones(ctx context.Context, ch d
 	}
 	if clonesLoaded {
 		view.ClonesKnown = true
-		view.HomeLocation = app.locationTitle(ctx, clones.HomeLocation.LocationID, clones.HomeLocation.LocationType)
+		view.HomeLocation = app.LocationTitle(ctx, clones.HomeLocation.LocationID, clones.HomeLocation.LocationType)
 		view.LastCloneJump = formatFinish(clones.LastCloneJumpDate)
 		view.LastCloneJumpRaw = clones.LastCloneJumpDate
 		// Pilot-given clone names (ESI has no naming API).
@@ -501,7 +501,7 @@ func (app *Application) fillCharacterImplantsAndClones(ctx context.Context, ch d
 				CloneID:    jc.JumpCloneID,
 				Num:        i + 1,
 				Name:       jc.Name,
-				Location:   app.locationTitle(ctx, jc.LocationID, jc.LocationType),
+				Location:   app.LocationTitle(ctx, jc.LocationID, jc.LocationType),
 				LocationID: jc.LocationID,
 				LocType:    jc.LocationType,
 			}
@@ -531,7 +531,7 @@ func (app *Application) fillCharacterIdentity(ctx context.Context, ch db.Charact
 	// resolves from the cached corp record (warmed by the worker),
 	// falling back to the recorded corp id.
 	var profile esi.Character
-	if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapProfile, &profile) {
+	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapProfile, &profile) {
 		view.IdentityKnown = true
 		if len(profile.Birthday) >= 10 {
 			view.Birthday = profile.Birthday[:10]
@@ -559,7 +559,7 @@ func (app *Application) fillCharacterIdentity(ctx context.Context, ch db.Charact
 			// snapshot, so the name is a local read; fall back
 			// to the recorded id until it lands.
 			var info esi.Corporation
-			if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpInfo, &info) && info.Name != "" {
+			if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpInfo, &info) && info.Name != "" {
 				view.CorpName = info.Name
 				view.CorpTicker = info.Ticker
 			} else {
@@ -579,7 +579,7 @@ func (app *Application) fillCharacterIdentity(ctx context.Context, ch db.Charact
 func (app *Application) fillCharacterWallet(ctx context.Context, ch db.Character, view *characterView) {
 	// Wallet.
 	var balance float64
-	if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapWallet, &balance) {
+	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapWallet, &balance) {
 		view.WalletKnown = true
 		view.ISK = esi.FormatISK(balance)
 	}
@@ -595,7 +595,7 @@ func (app *Application) fillCharacterSkills(ctx context.Context, ch db.Character
 	// results onto the character view.
 	var skills esi.Skills
 	trainedByID := map[int64]int{}
-	if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapSkills, &skills) {
+	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapSkills, &skills) {
 		sv := &skillsView{CharacterName: ch.Name, CharacterID: ch.CharacterID}
 		app.fillSkillSections(ctx, sv, skills)
 		view.SkillsKnown = true
@@ -633,7 +633,7 @@ func (app *Application) fillCharacterQueue(ctx context.Context, ch db.Character,
 	// and training/queued state for the 5-box indicators, and the
 	// matching group rows get the same markers.
 	var queue esi.Skillqueue
-	if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapSkillqueue, &queue) {
+	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapSkillqueue, &queue) {
 		view.QueueKnown = true
 		now := time.Now()
 		qv := &skillsView{}
@@ -839,7 +839,7 @@ func trainedEntry(charName, title string) (string, bool) {
 // the input to the page's training-speed figures.
 func (app *Application) fillCharacterAttrs(ctx context.Context, ch db.Character, view *characterView) {
 	var attrs esi.Attributes
-	if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapAttributes, &attrs) {
+	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapAttributes, &attrs) {
 		view.AttrsKnown = true
 		view.Attrs = attrs
 	}

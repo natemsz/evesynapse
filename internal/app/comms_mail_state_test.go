@@ -48,7 +48,7 @@ func TestMarkMailReadLocally(t *testing.T) {
 
 	headers := func() map[int64]bool {
 		var h esi.MailHeaders
-		if !app.loadCorpSnapshot(ctx, fixtureCharA, esi.SnapMail, &h) {
+		if !app.LoadSnapshot(ctx, fixtureCharA, esi.SnapMail, &h) {
 			t.Fatal("mail headers snapshot is gone")
 		}
 		read := map[int64]bool{}
@@ -59,7 +59,7 @@ func TestMarkMailReadLocally(t *testing.T) {
 	}
 	labelCounts := func() (int64, map[int64]int64) {
 		var l esi.MailLabels
-		if !app.loadCorpSnapshot(ctx, fixtureCharA, esi.SnapMailLabels, &l) {
+		if !app.LoadSnapshot(ctx, fixtureCharA, esi.SnapMailLabels, &l) {
 			t.Fatal("mail labels snapshot is gone")
 		}
 		counts := map[int64]int64{}
@@ -69,7 +69,7 @@ func TestMarkMailReadLocally(t *testing.T) {
 		return l.TotalUnreadCount, counts
 	}
 
-	app.markMailReadLocally(ctx, fixtureCharA, 12)
+	app.MarkMailReadLocally(ctx, fixtureCharA, 12)
 	if got := headers(); !got[12] || got[11] || !got[13] {
 		t.Fatalf("headers read flags = %v, want only 12 changed (13 was already read)", got)
 	}
@@ -78,22 +78,22 @@ func TestMarkMailReadLocally(t *testing.T) {
 		t.Fatalf("labels after marking 12 read: total %d, counts %v; want total 1, inbox 1, corp 0, other 5", total, counts)
 	}
 	var body esi.Mail
-	if !app.loadCorpSnapshot(ctx, fixtureCharA, esi.MailBodyKind(12), &body) || !body.Read {
+	if !app.LoadSnapshot(ctx, fixtureCharA, esi.MailBodyKind(12), &body) || !body.Read {
 		t.Fatalf("open mail's body snapshot not marked read: %+v", body)
 	}
 
 	// Already read: nothing to count down.
-	app.markMailReadLocally(ctx, fixtureCharA, 13)
+	app.MarkMailReadLocally(ctx, fixtureCharA, 13)
 	if total, counts := labelCounts(); total != 1 || counts[1] != 1 {
 		t.Fatalf("marking an already-read mail changed counts: total %d, %v", total, counts)
 	}
 	// Marking the same mail twice must not count down twice.
-	app.markMailReadLocally(ctx, fixtureCharA, 12)
+	app.MarkMailReadLocally(ctx, fixtureCharA, 12)
 	if total, counts := labelCounts(); total != 1 || counts[1] != 1 || counts[4] != 0 {
 		t.Fatalf("marking 12 twice counted down twice: total %d, %v", total, counts)
 	}
 	// Unknown mail: no change, no panic.
-	app.markMailReadLocally(ctx, fixtureCharA, 999)
+	app.MarkMailReadLocally(ctx, fixtureCharA, 999)
 	if got := headers(); got[11] {
 		t.Fatalf("unknown mail marked something read: %v", got)
 	}
@@ -211,11 +211,11 @@ func TestMailActionsNeedTheirScopes(t *testing.T) {
 		t.Fatalf("ESI PUTs = %v, want one for mail 12", puts)
 	}
 	var headers esi.MailHeaders
-	if !app.loadCorpSnapshot(ctx, fixtureCharA, esi.SnapMail, &headers) || len(headers) != 1 || !headers[0].IsRead {
+	if !app.LoadSnapshot(ctx, fixtureCharA, esi.SnapMail, &headers) || len(headers) != 1 || !headers[0].IsRead {
 		t.Fatalf("stored mail list after mark read: %+v", headers)
 	}
 	var labels esi.MailLabels
-	if !app.loadCorpSnapshot(ctx, fixtureCharA, esi.SnapMailLabels, &labels) || labels.TotalUnreadCount != 0 || labels.Labels[0].UnreadCount != 0 {
+	if !app.LoadSnapshot(ctx, fixtureCharA, esi.SnapMailLabels, &labels) || labels.TotalUnreadCount != 0 || labels.Labels[0].UnreadCount != 0 {
 		t.Fatalf("stored label counts after mark read: %+v", labels)
 	}
 }

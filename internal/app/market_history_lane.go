@@ -574,7 +574,7 @@ func (app *Application) refreshAggregateHistory(ctx context.Context, types []int
 		return
 	}
 	members := map[int64][]int64{
-		marketUniverseRegion: append([]int64{globalMarketRegion}, app.marketAllRegions(ctx)...),
+		marketUniverseRegion: append([]int64{globalMarketRegion}, app.MarketAllRegions(ctx)...),
 		marketHubsRegion:     marketHubRegionIDs(),
 	}
 	if mem {

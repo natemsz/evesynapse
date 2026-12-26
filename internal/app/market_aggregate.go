@@ -44,9 +44,9 @@ func aggregateName(id int64) (string, bool) {
 	return "", false
 }
 
-// marketCombinedRegions lists the made-up regions this instance
+// MarketCombinedRegions lists the made-up regions this instance
 // builds: Universe and Trade hubs, or none in low-RAM mode.
-func (app *Application) marketCombinedRegions() []int64 {
+func (app *Application) MarketCombinedRegions() []int64 {
 	if app.cfg.lowRAMMode {
 		return nil
 	}
@@ -145,7 +145,7 @@ func (app *Application) refreshMarketAggregates(ctx context.Context) {
 		total   int
 		hubOnly bool
 	}{
-		{marketUniverseRegion, all, len(app.marketAllRegions(ctx)) + 1, false},
+		{marketUniverseRegion, all, len(app.MarketAllRegions(ctx)) + 1, false},
 		{marketHubsRegion, hubs, len(marketRegions), true},
 	}
 	for _, ag := range builds {

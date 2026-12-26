@@ -191,7 +191,7 @@ func (app *Application) handleCorporationFragment(w http.ResponseWriter, r *http
 		http.Error(w, "bad corporation fragment request", http.StatusBadRequest)
 		return
 	}
-	app.renderFragment(w, "corporation.html", "corporation-body", app.loadCorporationView(ctx, id))
+	app.RenderFragment(w, "corporation.html", "corporation-body", app.loadCorporationView(ctx, id))
 }
 
 // handleAllianceFragment re-renders just the alliance record
@@ -203,7 +203,7 @@ func (app *Application) handleAllianceFragment(w http.ResponseWriter, r *http.Re
 		http.Error(w, "bad alliance fragment request", http.StatusBadRequest)
 		return
 	}
-	app.renderFragment(w, "alliance.html", "alliance-body", app.loadAllianceView(ctx, id))
+	app.RenderFragment(w, "alliance.html", "alliance-body", app.loadAllianceView(ctx, id))
 }
 
 func (app *Application) orgFreshness(ctx context.Context, kind pageWantKind, id int64, fetched sql.NullTime) string {
@@ -231,9 +231,9 @@ func (app *Application) orgFallbackState(ctx context.Context, kind pageWantKind,
 	var err error
 	switch kind {
 	case pageWantCorporation:
-		err = app.wantCorporation(ctx, id, viewedPriority(ctx))
+		err = app.WantCorporation(ctx, id, viewedPriority(ctx))
 	case pageWantAlliance:
-		err = app.wantAlliance(ctx, id, viewedPriority(ctx))
+		err = app.WantAlliance(ctx, id, viewedPriority(ctx))
 	}
 	if err != nil {
 		logging.Errorf("%s: note want for %d: %v", kind, id, err)
@@ -299,8 +299,8 @@ func (app *Application) buildCorporationView(ctx context.Context, id int64, payl
 	}
 	if p.Corp.CEOID > 0 {
 		view.CEOID = p.Corp.CEOID
-		view.CEOName = app.displayCharacter(ctx, p.Corp.CEOID)
-		view.CEOPending = app.characterLabelPending(ctx, p.Corp.CEOID)
+		view.CEOName = app.DisplayCharacter(ctx, p.Corp.CEOID)
+		view.CEOPending = app.CharacterLabelPending(ctx, p.Corp.CEOID)
 	}
 	if p.Corp.AllianceID > 0 {
 		view.AllianceID = p.Corp.AllianceID
@@ -310,7 +310,7 @@ func (app *Application) buildCorporationView(ctx context.Context, id int64, payl
 				view.AllianceLine += " [" + p.Alliance.Ticker + "]"
 			}
 		} else {
-			view.AllianceLine = app.allianceDisplayName(ctx, p.Corp.AllianceID)
+			view.AllianceLine = app.AllianceDisplayName(ctx, p.Corp.AllianceID)
 			view.AlliancePending = app.allianceNamePending(ctx, p.Corp.AllianceID)
 		}
 	}
@@ -318,7 +318,7 @@ func (app *Application) buildCorporationView(ctx context.Context, id int64, payl
 		view.HomeStationID = p.Corp.HomeStationID
 		if name, ok := app.esi.CachedPlaceName(ctx, p.Corp.HomeStationID); ok && name != "" {
 			view.HomeStation = name
-		} else if name := app.resolvedStructureTitle(ctx, p.Corp.HomeStationID); name != "" {
+		} else if name := app.ResolvedStructureTitle(ctx, p.Corp.HomeStationID); name != "" {
 			view.HomeStation = name
 		} else {
 			if isStructureID(p.Corp.HomeStationID) {
@@ -377,17 +377,17 @@ func (app *Application) buildAllianceView(ctx context.Context, id int64, payload
 	}
 	if p.Alliance.CreatorID > 0 {
 		view.CreatorID = p.Alliance.CreatorID
-		view.CreatorName = app.displayCharacter(ctx, p.Alliance.CreatorID)
-		view.CreatorPending = app.characterLabelPending(ctx, p.Alliance.CreatorID)
+		view.CreatorName = app.DisplayCharacter(ctx, p.Alliance.CreatorID)
+		view.CreatorPending = app.CharacterLabelPending(ctx, p.Alliance.CreatorID)
 	}
 	if p.Alliance.CreatorCorporationID > 0 {
 		view.CreatorCorpID = p.Alliance.CreatorCorporationID
-		view.CreatorCorp = app.corpDisplayName(ctx, p.Alliance.CreatorCorporationID)
+		view.CreatorCorp = app.CorpDisplayName(ctx, p.Alliance.CreatorCorporationID)
 		view.CreatorCorpPending = app.corpNamePending(ctx, p.Alliance.CreatorCorporationID)
 	}
 	if p.Alliance.ExecutorCorporationID > 0 {
 		view.ExecutorCorpID = p.Alliance.ExecutorCorporationID
-		view.ExecutorCorp = app.corpDisplayName(ctx, p.Alliance.ExecutorCorporationID)
+		view.ExecutorCorp = app.CorpDisplayName(ctx, p.Alliance.ExecutorCorporationID)
 		view.ExecutorPending = app.corpNamePending(ctx, p.Alliance.ExecutorCorporationID)
 	}
 	// Member names in one lookup (memory, then one query against
@@ -410,7 +410,7 @@ func (app *Application) buildAllianceView(ctx context.Context, id int64, payload
 		}
 		if row.Name == "" && resolveLeft > 0 {
 			resolveLeft--
-			row.Name = app.corpDisplayName(ctx, member.ID)
+			row.Name = app.CorpDisplayName(ctx, member.ID)
 			row.NamePending = row.Name == fmt.Sprintf("Corporation #%d", member.ID) &&
 				app.corpNamePending(ctx, member.ID)
 		} else if row.Name == "" {
@@ -426,10 +426,10 @@ func (app *Application) buildAllianceView(ctx context.Context, id int64, payload
 // alliance render may make for names no lookup knows yet.
 const allianceMemberResolveCap = 20
 
-// resolvedCorpName reads the corporation-name tiers without
+// ResolvedCorpName reads the corporation-name tiers without
 // queueing work: the name, and whether the answer is settled (a
 // settled empty name means EVE has no such corporation).
-func (app *Application) resolvedCorpName(ctx context.Context, corpID int64) (string, bool) {
+func (app *Application) ResolvedCorpName(ctx context.Context, corpID int64) (string, bool) {
 	if name, ok := app.esi.CachedCorpName(corpID); ok && name != "" {
 		return name, true
 	}
@@ -455,18 +455,18 @@ func (app *Application) resolvedCorpName(ctx context.Context, corpID int64) (str
 // corpNamePending reports whether a corporation label is still
 // waiting on its first local answer.
 func (app *Application) corpNamePending(ctx context.Context, corpID int64) bool {
-	_, settled := app.resolvedCorpName(ctx, corpID)
+	_, settled := app.ResolvedCorpName(ctx, corpID)
 	return !settled
 }
 
-// corpDisplayName resolves a corporation's display name from the
+// CorpDisplayName resolves a corporation's display name from the
 // local tiers, the in-process cache, then a ready organization
 // record, noting a viewed-priority want while it is unresolved
 // so the name (and its page) warm in the background. The
 // "Corporation #<id>" fallback is the answer until then. Shared
 // by every surface that renders a corporation name.
-func (app *Application) corpDisplayName(ctx context.Context, corpID int64) string {
-	if name, settled := app.resolvedCorpName(ctx, corpID); settled && name != "" {
+func (app *Application) CorpDisplayName(ctx context.Context, corpID int64) string {
+	if name, settled := app.ResolvedCorpName(ctx, corpID); settled && name != "" {
 		return name
 	}
 	app.notePageWantFromContext(ctx, pageWantCorporation, corpID)
@@ -502,8 +502,8 @@ func (app *Application) allianceNamePending(ctx context.Context, allianceID int6
 	return !settled
 }
 
-// allianceDisplayName is corpDisplayName for alliances.
-func (app *Application) allianceDisplayName(ctx context.Context, allianceID int64) string {
+// AllianceDisplayName is corpDisplayName for alliances.
+func (app *Application) AllianceDisplayName(ctx context.Context, allianceID int64) string {
 	if name, settled := app.resolvedAllianceName(ctx, allianceID); settled && name != "" {
 		return name
 	}
@@ -519,7 +519,7 @@ func (app *Application) resolvedPlaceName(ctx context.Context, id int64) (string
 	if name, ok := app.esi.CachedPlaceName(ctx, id); ok && name != "" {
 		return name, true
 	}
-	if name := app.resolvedStructureTitle(ctx, id); name != "" {
+	if name := app.ResolvedStructureTitle(ctx, id); name != "" {
 		return name, true
 	}
 	if row, err := app.queries.GetStructureName(ctx, id); err == nil && row.State == esi.StructureMissing {

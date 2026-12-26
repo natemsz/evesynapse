@@ -21,13 +21,13 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// loadCorpSnapshot decodes the stored snapshot payload for
+// LoadSnapshot decodes the stored snapshot payload for
 // (character, kind) into out. It reports false when there is no
-// snapshot row or the payload doesn't decode, callers then render
+// snapshot row or the payload doesn't decode; callers then render
 // the warming/role states. It never touches the network, unlike
 // esi.GetCached (which refetches stale snapshots); the worker keeps
 // these snapshots warm.
-func (app *Application) loadCorpSnapshot(ctx context.Context, characterID int64, kind string, out any) bool {
+func (app *Application) LoadSnapshot(ctx context.Context, characterID int64, kind string, out any) bool {
 	snap, err := app.queries.GetSnapshot(ctx, db.GetSnapshotParams{CharacterID: characterID, Kind: kind})
 	if err != nil {
 		return false
@@ -35,7 +35,7 @@ func (app *Application) loadCorpSnapshot(ctx context.Context, characterID int64,
 	return json.Unmarshal([]byte(snap.Payload), out) == nil
 }
 
-// loadSnapshotAt is loadCorpSnapshot that also says when the snapshot
+// loadSnapshotAt is LoadSnapshot that also says when the snapshot
 // was read from ESI, for a page head's "Updated 9 minutes ago".
 func (app *Application) loadSnapshotAt(ctx context.Context, characterID int64, kind string, out any) (time.Time, bool) {
 	snap, err := app.queries.GetSnapshot(ctx, db.GetSnapshotParams{CharacterID: characterID, Kind: kind})
@@ -170,11 +170,11 @@ func (app *Application) loadOrdersSnapshot(ctx context.Context, characterID int6
 	return loadSnapshot[[]esi.CharOrder](app, ctx, characterID, esi.SnapOrders)
 }
 
-// loadGlobalSnapshot decodes a stored global payload into out. It
+// LoadGlobalSnapshot decodes a stored global payload into out. It
 // reports false when there is no row or the payload doesn't
 // decode. DB only, unlike esi.GetCached it never refetches; the
 // worker keeps the global store warm.
-func (app *Application) loadGlobalSnapshot(ctx context.Context, kind string, out any) bool {
+func (app *Application) LoadGlobalSnapshot(ctx context.Context, kind string, out any) bool {
 	snap, err := app.queries.GetGlobalSnapshot(ctx, kind)
 	if err != nil {
 		return false
@@ -182,12 +182,12 @@ func (app *Application) loadGlobalSnapshot(ctx context.Context, kind string, out
 	return json.Unmarshal([]byte(snap.Payload), out) == nil
 }
 
-// storedSnapshot decodes one of a character's datasets as the worker
+// StoredSnapshot decodes one of a character's datasets as the worker
 // last stored it. It never fetches: a page shows what is held, and the
 // worker keeps the character somebody is looking at as fresh as ESI
 // allows (worker_tiers.go). A dataset not stored yet is pgx.ErrNoRows,
 // and puts the character at the front of the worker's next cycle.
-func (app *Application) storedSnapshot(ctx context.Context, ch db.Character, kind string, out any) error {
+func (app *Application) StoredSnapshot(ctx context.Context, ch db.Character, kind string, out any) error {
 	snap, err := app.queries.GetSnapshot(ctx, db.GetSnapshotParams{CharacterID: ch.CharacterID, Kind: kind})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

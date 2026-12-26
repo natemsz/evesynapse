@@ -29,7 +29,7 @@ const bridgesFreshFor = 7 * 24 * time.Hour
 // structures list just synced under ch.
 func (app *Application) storeCorpBridges(ctx context.Context, ch db.Character, corpID int64) {
 	var structures esi.CorpStructures
-	if corpID == 0 || !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structures) {
+	if corpID == 0 || !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structures) {
 		return
 	}
 	p := db.ReplaceCorpBridgesParams{CorporationID: corpID, UpdatedAt: time.Now().UTC(),
@@ -47,7 +47,7 @@ func (app *Application) storeCorpBridges(ctx context.Context, ch db.Character, c
 		p.ToSystems = append(p.ToSystems, b.To)
 		p.Names = append(p.Names, b.Name)
 	}
-	p.AllianceID, _ = app.corpAlliance(ctx, corpID)
+	p.AllianceID, _ = app.CorpAlliance(ctx, corpID)
 	if err := app.queries.ReplaceCorpBridges(ctx, p); err != nil {
 		logging.Errorf("worker: bridges of corporation %d: %v", corpID, err)
 	}
@@ -70,7 +70,7 @@ func (app *Application) readerBridges(ctx context.Context, chars []db.Character)
 		}
 		seenCorp[row.CorporationID] = true
 		corps = append(corps, row.CorporationID)
-		if a, _ := app.corpAlliance(ctx, row.CorporationID); a != 0 && !seenAlliance[a] {
+		if a, _ := app.CorpAlliance(ctx, row.CorporationID); a != 0 && !seenAlliance[a] {
 			seenAlliance[a] = true
 			alliances = append(alliances, a)
 		}

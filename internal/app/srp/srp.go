@@ -86,7 +86,7 @@ func (app *mod) srpLosses(ctx context.Context, characters []db.Character, now ti
 	var ids, mine []int64
 	for _, ch := range characters {
 		var refs []esi.KillmailRef
-		if !app.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapKillmails, &refs) {
+		if !app.deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapKillmails, &refs) {
 			continue
 		}
 		mine = append(mine, ch.CharacterID)

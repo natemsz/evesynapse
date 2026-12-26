@@ -521,7 +521,7 @@ func (app *Application) handleItemsSearch(w http.ResponseWriter, r *http.Request
 	})
 	if err == nil && total == 0 && search != "" {
 		// Nothing as typed: read it with its misspellings fixed.
-		if fix, ok := app.correctSearch(search); ok {
+		if fix, ok := app.CorrectSearch(search); ok {
 			if n, ferr := app.queries.CountSDETypesFiltered(ctx, db.CountSDETypesFilteredParams{
 				Q: fix, PublishedOnly: publishedOnly, CategoryID: view.CategoryID, GroupID: view.GroupID,
 			}); ferr == nil && n > 0 {
@@ -844,7 +844,7 @@ func (app *Application) handleItemType(w http.ResponseWriter, r *http.Request) {
 			// can ask for its history and fill in when it lands.
 			forge = marketRegionForType(typeID, defaultMarketRegion)
 		}
-		regionName, _ := app.marketRegionName(ctx, forge)
+		regionName, _ := app.MarketRegionName(ctx, forge)
 		history := &marketItem{
 			TypeID: typeID, RegionID: forge, RegionName: regionName,
 			HistoryPage: "item",
@@ -885,7 +885,7 @@ func (app *Application) handleItemType(w http.ResponseWriter, r *http.Request) {
 			detail.ShipFits = append(detail.ShipFits, card)
 		}
 		module.LinkPublicTags(detail.ShipFits)
-		module.ListFitContents(ctx, app.fitBuilder(), detail.ShipFits)
+		module.ListFitContents(ctx, app.FitBuilder(), detail.ShipFits)
 	}
 
 	detail.layoutTabs(r.URL.Query())
@@ -987,7 +987,7 @@ func (app *Application) buildItemTypeDetail(ctx context.Context, t db.SdeType, p
 	// CCP's adjusted price is kept strictly as the industry EIV fee base;
 	// CCP's guide average is never used or displayed as a price.
 	isShip := detail.Category != nil && detail.Category.ID == itemsheet.CategoryShip
-	if p, ok := app.valuationPrices(ctx)[typeID]; ok && isShip {
+	if p, ok := app.ValuationPrices(ctx)[typeID]; ok && isShip {
 		if p.AdjustedPrice > 0 {
 			detail.AdjustedPrice = esi.FormatISK(p.AdjustedPrice)
 		}

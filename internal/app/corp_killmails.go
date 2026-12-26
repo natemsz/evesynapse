@@ -27,7 +27,7 @@ func (app *Application) handleCorpKillmails(w http.ResponseWriter, r *http.Reque
 		Section: "corporation",
 	}
 
-	sel, ok, err := app.pickCorpPage(ctx, r)
+	sel, ok, err := app.PickCorpPage(ctx, r)
 	if err != nil {
 		logging.Errorf("corp killmails: pick character: %v", err)
 		data.Error = "Could not load killmail data; check the server log."
@@ -50,7 +50,7 @@ func (app *Application) handleCorpKillmails(w http.ResponseWriter, r *http.Reque
 	data.Killmails = view
 
 	var refs []esi.KillmailRef
-	state := app.corpSection(ctx, sel.Active.CharacterID, esi.SnapCorpKillmails, &refs)
+	state := app.CorpSection(ctx, sel.Active.CharacterID, esi.SnapCorpKillmails, &refs)
 	switch {
 	case state.Loaded:
 		view.Loaded = true

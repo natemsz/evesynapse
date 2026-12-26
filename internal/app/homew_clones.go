@@ -105,7 +105,7 @@ func buildClonesWidget(ctx context.Context, app *Application, in *widgetInput) a
 				}
 			}
 			if b.clones.HomeLocation.LocationID > 0 {
-				row.Home = app.locationTitle(ctx, b.clones.HomeLocation.LocationID, b.clones.HomeLocation.LocationType)
+				row.Home = app.LocationTitle(ctx, b.clones.HomeLocation.LocationID, b.clones.HomeLocation.LocationType)
 			}
 			row.JumpClones = len(b.clones.JumpClones)
 		}
@@ -129,7 +129,7 @@ func buildClonesWidget(ctx context.Context, app *Application, in *widgetInput) a
 					name = "Jump clone " + strconv.Itoa(i+1)
 				}
 				v.Clones = append(v.Clones, jumpCloneRow{CharID: b.ch.CharacterID, Pilot: b.ch.Name, Name: name,
-					Location: app.locationTitle(ctx, jc.LocationID, jc.LocationType), Implants: len(jc.Implants)})
+					Location: app.LocationTitle(ctx, jc.LocationID, jc.LocationType), Implants: len(jc.Implants)})
 			}
 		}
 		v.Pilots = append(v.Pilots, row)

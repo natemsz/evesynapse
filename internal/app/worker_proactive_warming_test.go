@@ -122,7 +122,7 @@ func TestHistoryCandidatesCoverageTiers(t *testing.T) {
 		t.Fatalf("seed contract detail: %v", err)
 	}
 
-	keys, err := app.historyCandidates(ctx)
+	keys, err := app.HistoryCandidates(ctx)
 	if err != nil {
 		t.Fatalf("candidates: %v", err)
 	}
@@ -197,7 +197,7 @@ func TestHistoryCandidatesFetchableGate(t *testing.T) {
 		}
 	}
 
-	keys, err := app.historyCandidates(ctx)
+	keys, err := app.HistoryCandidates(ctx)
 	if err != nil {
 		t.Fatalf("candidates: %v", err)
 	}

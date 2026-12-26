@@ -96,7 +96,7 @@ func (app *Application) buildAssetLocationsWith(ctx context.Context, items []esi
 	placeMemo := make(map[int64]placeRef)
 	for locID, entries := range byLoc {
 		loc := assetLocation{ID: locID, Title: app.assetLocationTitle(ctx, locID, locType[locID], itemType, nameOf, extraTitles)}
-		loc.Loc = app.linkPlaceMemo(ctx, placeMemo, locID, loc.Title)
+		loc.Loc = app.LinkPlaceMemo(ctx, placeMemo, locID, loc.Title)
 		loc.Stacks = len(entries)
 
 		sorted := append([]esi.Asset(nil), entries...)
@@ -164,7 +164,7 @@ func (app *Application) assetLocationTitle(ctx context.Context, locID int64, loc
 		app.notePageWantFromContext(ctx, pageWantPlace, locID)
 		return fmt.Sprintf("System #%d", locID)
 	case "structure":
-		if name := app.resolvedStructureTitle(ctx, locID); name != "" {
+		if name := app.ResolvedStructureTitle(ctx, locID); name != "" {
 			return name
 		}
 		app.notePageWantFromContext(ctx, pageWantStructure, locID)

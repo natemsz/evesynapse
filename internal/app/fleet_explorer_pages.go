@@ -1189,7 +1189,7 @@ func (app *Application) handleFleetReportMoment(w http.ResponseWriter, r *http.R
 			break
 		}
 		w.Header().Set("X-Robots-Tag", "noindex")
-		app.renderFragment(w, "fleet_report.html", "fleet-moment", mv)
+		app.RenderFragment(w, "fleet_report.html", "fleet-moment", mv)
 		return
 	}
 	http.NotFound(w, r)

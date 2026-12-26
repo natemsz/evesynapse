@@ -21,9 +21,9 @@ import (
 // doctrineOwner is who a doctrine belongs to.
 func doctrineOwner(d db.Doctrine) orgOwner { return orgOwner{Kind: d.OwnerKind, ID: d.OwnerID} }
 
-// doctrineChosenFor reads the "for" of an address: the doctrine a
+// DoctrineChosenFor reads the "for" of an address: the doctrine a
 // keeper is choosing fits for. Nil unless the account keeps it.
-func (app *Application) doctrineChosenFor(ctx context.Context, userID int64, raw string) *opChoice {
+func (app *Application) DoctrineChosenFor(ctx context.Context, userID int64, raw string) *opChoice {
 	id, _ := strconv.ParseInt(raw, 10, 64)
 	if id <= 0 || userID == 0 {
 		return nil
@@ -32,8 +32,8 @@ func (app *Application) doctrineChosenFor(ctx context.Context, userID int64, raw
 	if err != nil {
 		return nil
 	}
-	st, err := app.standingFor(ctx, userID)
-	if err != nil || !app.ownerPermits(ctx, st, doctrineOwner(d), permDoctrines) {
+	st, err := app.StandingFor(ctx, userID)
+	if err != nil || !app.OwnerPermits(ctx, st, doctrineOwner(d), permDoctrines) {
 		return nil
 	}
 	return &opChoice{ID: d.ID, Name: d.Name}
@@ -47,7 +47,7 @@ func (app *Application) readsDoctrine(ctx context.Context, userID int64, owner o
 		return true
 	}
 	if userID != 0 {
-		st, err := app.standingFor(ctx, userID)
+		st, err := app.StandingFor(ctx, userID)
 		return err == nil && st.Belongs(owner)
 	}
 	if owner.Kind != ownerCommunity {
@@ -86,9 +86,9 @@ func (app *Application) ReadsDoctrine(ctx context.Context, userID int64, owner o
 	return app.readsDoctrine(ctx, userID, owner, visibility)
 }
 
-// doctrineFitDoc reads a doctrine's fit for a session that can read the
+// DoctrineFitDoc reads a doctrine's fit for a session that can read the
 // doctrine.
-func (app *Application) doctrineFitDoc(ctx context.Context, userID, fitID int64) (*fitview.FitDoc, bool) {
+func (app *Application) DoctrineFitDoc(ctx context.Context, userID, fitID int64) (*fitview.FitDoc, bool) {
 	row, err := app.queries.GetDoctrineFit(ctx, fitID)
 	if err != nil || !app.readsDoctrine(ctx, userID, orgOwner{Kind: row.OwnerKind, ID: row.OwnerID}, row.Visibility) {
 		return nil, false
@@ -117,11 +117,6 @@ func (app *Application) DoctrineOwners(ctx context.Context, userID int64) []orgO
 		}
 	}
 	return out
-}
-
-// HoldsProgramme is holdsProgramme for the modules.
-func (app *Application) HoldsProgramme(ctx context.Context, st orgStanding, owner orgOwner, permission string) bool {
-	return app.holdsProgramme(ctx, st, owner, permission)
 }
 
 // OwnerActorFor is the account's character that acts for an owner.
@@ -189,7 +184,7 @@ type doctrineFitView = module.DoctrineFitView
 
 func doctrineURL(id int64) string { return module.DoctrineURL(id) }
 
-func (app *Application) doctrineFitViews(ctx context.Context, doctrineIDs []int64) map[int64][]doctrineFitView {
+func (app *Application) DoctrineFitViews(ctx context.Context, doctrineIDs []int64) map[int64][]doctrineFitView {
 	out := map[int64][]doctrineFitView{}
 	if len(doctrineIDs) == 0 {
 		return out
@@ -206,8 +201,4 @@ func (app *Application) doctrineFitViews(ctx context.Context, doctrineIDs []int6
 		})
 	}
 	return out
-}
-
-func (app *Application) DoctrineFitViews(ctx context.Context, doctrineIDs []int64) map[int64][]module.DoctrineFitView {
-	return app.doctrineFitViews(ctx, doctrineIDs)
 }

@@ -354,7 +354,7 @@ func HandlePIPlanner(deps module.Deps) http.HandlerFunc {
 
 func piOwnedPlanetTypes(ctx context.Context, deps module.Deps, ch db.Character) ([]string, string) {
 	var colonies esi.Colonies
-	if !deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
+	if !deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
 		if deps.PINotEnabled(ctx, ch) {
 			return nil, "Planetary scope not enabled for this character yet. Re-link to pre-fill from your colonies. You can still plan standalone."
 		}

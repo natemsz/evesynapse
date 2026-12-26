@@ -46,7 +46,7 @@ func (app *Application) PublicFitBody(ctx context.Context, fitID int64, updatedA
 	if doc.ShipTypeID == 0 {
 		doc.ShipTypeID = shipTypeID
 	}
-	cost := app.fitBuilder().FitCost(ctx, &doc, nil)
+	cost := app.FitBuilder().FitCost(ctx, &doc, nil)
 	body := module.PublicFitBody{PriceKnown: cost.Known, PriceRaw: cost.TotalRaw, PriceTotal: cost.Total, PriceBuildPriced: cost.BuildPriced}
 	if stored, ok := app.loadPublicFitStored(ctx, fitID, updatedAt); ok {
 		body.Sections, body.EFT = stored.Sections, stored.EFT
@@ -60,7 +60,7 @@ func (app *Application) PublicFitBody(ctx context.Context, fitID int64, updatedA
 			if sim.Cost != nil {
 				multibuy = sim.Cost.Multibuy
 			}
-			sim.Cost = app.fitBuilder().FitCost(ctx, &doc, sim.FamilyOf())
+			sim.Cost = app.FitBuilder().FitCost(ctx, &doc, sim.FamilyOf())
 			sim.Cost.Multibuy = multibuy
 			view := &sim
 			if !app.FitHologram(ctx) {

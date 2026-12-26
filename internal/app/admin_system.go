@@ -217,7 +217,7 @@ func (app *Application) handleAdminSystem(w http.ResponseWriter, r *http.Request
 	data.AdminSystem.Live = newAdminLive("/admin/system/", data.AdminSystem.Range, rev)
 	if isAdminLivePoll(r) {
 		w.Header().Set("Cache-Control", "no-store")
-		app.renderFragment(w, "admin_system.html", "admin-system-live", data)
+		app.RenderFragment(w, "admin_system.html", "admin-system-live", data)
 		return
 	}
 	data.SectionTabs = adminTabs("system")

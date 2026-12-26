@@ -35,7 +35,7 @@ import (
 // errMailToken: the sending character's sign-in could not be used.
 var errMailToken = module.ErrMailToken
 
-// sendEVEMail sends one in-game mail from a character
+// SendEVEMail sends one in-game mail from a character
 // (POST /characters/{id}/mail/). approvedCost is the most ISK EVE may
 // charge the sender for reaching the recipient.
 //
@@ -43,7 +43,7 @@ var errMailToken = module.ErrMailToken
 // number. Nothing needs the ID, so the answer is not decoded at all:
 // reading it as an object fails on the number and reports a mail that
 // was in fact sent as refused, inviting a second, duplicate send.
-func (app *Application) sendEVEMail(ctx context.Context, from db.Character, recipientID int64, recipientType, subject, body string, approvedCost int) error {
+func (app *Application) SendEVEMail(ctx context.Context, from db.Character, recipientID int64, recipientType, subject, body string, approvedCost int) error {
 	token, err := app.validAccessToken(ctx, from)
 	if err != nil {
 		logging.Errorf("mail send: token for character %d: %v", from.CharacterID, err)

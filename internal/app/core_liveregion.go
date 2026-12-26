@@ -19,18 +19,18 @@ import (
 // Every fragment renders from stored rows only, so polling is cheap.
 // ---------------------------------------------------------------------------
 
-// renderFragment executes one named define from a page template
+// RenderFragment executes one named define from a page template
 // (history-section and trader-section in market.html, pilot-fragment
 // in pilot.html, type-description in items.html) with the same
 // link helpers the full pages use.
-func (app *Application) renderFragment(w http.ResponseWriter, page, define string, data any) {
-	app.renderFragmentStatus(w, http.StatusOK, page, define, data)
+func (app *Application) RenderFragment(w http.ResponseWriter, page, define string, data any) {
+	app.RenderFragmentStatus(w, http.StatusOK, page, define, data)
 }
 
-// renderFragmentStatus is renderFragment with a status of the caller's
+// RenderFragmentStatus is renderFragment with a status of the caller's
 // choosing (the planner answers a refused move with a 409 and the editor
 // carrying the reason).
-func (app *Application) renderFragmentStatus(w http.ResponseWriter, status int, page, define string, data any) {
+func (app *Application) RenderFragmentStatus(w http.ResponseWriter, status int, page, define string, data any) {
 	buf, err := executeFragment(page, define, data)
 	if err != nil {
 		logging.Errorf("%v", err)
@@ -84,10 +84,10 @@ func (app *Application) renderMarketSection(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "bad "+section+" fragment request", http.StatusBadRequest)
 		return
 	}
-	regionName, ok := app.marketRegionName(ctx, regionID)
+	regionName, ok := app.MarketRegionName(ctx, regionID)
 	if !ok {
 		regionID = defaultMarketRegion
-		regionName, _ = app.marketRegionName(ctx, regionID)
+		regionName, _ = app.MarketRegionName(ctx, regionID)
 	}
 	userID := app.userID(ctx)
 	item := &marketItem{TypeID: typeID, RegionID: regionID, RegionName: regionName, Anonymous: userID == 0}
@@ -100,7 +100,7 @@ func (app *Application) renderMarketSection(w http.ResponseWriter, r *http.Reque
 	viewer, feeSel, _ := app.tradeFeeViewerForRequest(ctx, q)
 	item.ScopeParam = feeSel.param()
 	app.attachHistory(ctx, item, typeID, regionID, userID, viewer)
-	app.renderFragment(w, "market.html", section+"-section", item)
+	app.RenderFragment(w, "market.html", section+"-section", item)
 }
 
 // handlePilotFragment re-renders just the pilot record, head and
@@ -121,14 +121,14 @@ func (app *Application) handlePilotFragment(w http.ResponseWriter, r *http.Reque
 	preview := own && r.URL.Query().Get("view") == "public"
 	if own && !preview {
 		view := &pilotView{CharacterID: id, State: "ready", Name: "Your character"}
-		app.renderFragment(w, "pilot.html", "pilot-own-fragment", view)
+		app.RenderFragment(w, "pilot.html", "pilot-own-fragment", view)
 		return
 	}
 	view := app.loadPilotView(ctx, id)
 	if preview {
 		view.OwnerPreview = true
 	}
-	app.renderFragment(w, "pilot.html", "pilot-fragment", view)
+	app.RenderFragment(w, "pilot.html", "pilot-fragment", view)
 }
 
 // handleItemDescriptionFragment re-renders just an item's
@@ -141,7 +141,7 @@ func (app *Application) handleItemDescriptionFragment(w http.ResponseWriter, r *
 		return
 	}
 	state, description := app.itemDescription(ctx, typeID)
-	app.renderFragment(w, "items.html", "type-description", &itemTypeDetail{
+	app.RenderFragment(w, "items.html", "type-description", &itemTypeDetail{
 		ID: typeID, DescState: state, Description: description,
 	})
 }

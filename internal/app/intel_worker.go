@@ -82,7 +82,7 @@ func (app *Application) refreshIntel(ctx context.Context, budget *warmBudget) (s
 
 	// War details behind the ID list.
 	var list esi.WarList
-	if app.loadGlobalSnapshot(ctx, esi.GlobalWars, &list) {
+	if app.LoadGlobalSnapshot(ctx, esi.GlobalWars, &list) {
 		fetched, ltd := app.warmWarDetails(ctx, list)
 		stored += fetched
 		if ltd {
@@ -225,7 +225,7 @@ func (app *Application) warmIntelNames(ctx context.Context, budget *warmBudget) 
 	constellationIDs := make(map[int64]bool)
 
 	var list esi.WarList
-	if app.loadGlobalSnapshot(ctx, esi.GlobalWars, &list) {
+	if app.LoadGlobalSnapshot(ctx, esi.GlobalWars, &list) {
 		ids := list
 		if len(ids) > maxWarsShown {
 			ids = ids[:maxWarsShown]
@@ -256,7 +256,7 @@ func (app *Application) warmIntelNames(ctx context.Context, budget *warmBudget) 
 	}
 
 	var incursions esi.Incursions
-	if app.loadGlobalSnapshot(ctx, esi.GlobalIncursions, &incursions) {
+	if app.LoadGlobalSnapshot(ctx, esi.GlobalIncursions, &incursions) {
 		for _, inc := range incursions {
 			if inc.ConstellationID > 0 {
 				constellationIDs[inc.ConstellationID] = true
@@ -265,7 +265,7 @@ func (app *Application) warmIntelNames(ctx context.Context, budget *warmBudget) 
 	}
 	// The map's sovereignty layer names every holding alliance.
 	var sov esi.SovMap
-	if app.loadGlobalSnapshot(ctx, esi.GlobalSovMap, &sov) {
+	if app.LoadGlobalSnapshot(ctx, esi.GlobalSovMap, &sov) {
 		for _, s := range sov {
 			if s.AllianceID > 0 {
 				allianceIDs[s.AllianceID] = true

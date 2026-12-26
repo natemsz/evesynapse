@@ -74,7 +74,7 @@ func TestMadeUpRegionsNeverReachESI(t *testing.T) {
 		t.Fatalf("seed region: %v", err)
 	}
 	for _, id := range []int64{marketUniverseRegion, marketHubsRegion} {
-		if _, err := app.fetchMarketHistory(ctx, marketKey{RegionID: id, TypeID: 34}); !errors.Is(err, errMadeUpRegion) {
+		if _, err := app.FetchMarketHistory(ctx, marketKey{RegionID: id, TypeID: 34}); !errors.Is(err, errMadeUpRegion) {
 			t.Errorf("history read for %d: err %v, want errMadeUpRegion", id, err)
 		}
 		if _, _, _, err := app.fetchOrderBook(ctx, id, 34); !errors.Is(err, errMadeUpRegion) {

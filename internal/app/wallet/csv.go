@@ -24,7 +24,7 @@ func (app *mod) handleJournalCSV(w http.ResponseWriter, r *http.Request) {
 	}
 	c := parseWalletChoice(r, time.Now().UTC())
 	var journal esi.WalletJournal
-	if !app.deps.LoadCorpSnapshot(ctx, active.CharacterID, esi.SnapWalletJournal, &journal) {
+	if !app.deps.LoadSnapshot(ctx, active.CharacterID, esi.SnapWalletJournal, &journal) {
 		http.Error(w, "The journal hasn't synced yet.", http.StatusNotFound)
 		return
 	}
@@ -59,7 +59,7 @@ func (app *mod) handleTxnsCSV(w http.ResponseWriter, r *http.Request) {
 	}
 	c := parseWalletChoice(r, time.Now().UTC())
 	var txns esi.WalletTransactions
-	if !app.deps.LoadCorpSnapshot(ctx, active.CharacterID, esi.SnapWalletTxns, &txns) {
+	if !app.deps.LoadSnapshot(ctx, active.CharacterID, esi.SnapWalletTxns, &txns) {
 		http.Error(w, "Transactions haven't synced yet.", http.StatusNotFound)
 		return
 	}

@@ -94,13 +94,13 @@ func walletGraphRanges(characterID int64, active string) []walletGraphRange {
 	return out
 }
 
-// attachWalletGraph builds the section from stored rows: the
+// AttachWalletGraph builds the section from stored rows: the
 // journal snapshot the page already decoded, the character's
 // daily samples, and the current wallet snapshot as the "now"
 // point. journalLoaded says the journal snapshot itself landed;
 // a recorded journal fetch failure also settles the section (the
 // pending state must not poll forever behind a dead scope).
-func (app *Application) attachWalletGraph(ctx context.Context, userID, characterID int64, journal esi.WalletJournal, journalLoaded bool, rangeKey string) *walletGraphView {
+func (app *Application) AttachWalletGraph(ctx context.Context, userID, characterID int64, journal esi.WalletJournal, journalLoaded bool, rangeKey string) any {
 	now := time.Now()
 	cutoff, bounded := walletRangeCutoff(rangeKey, now)
 	if !bounded {

@@ -1272,7 +1272,7 @@ func TestPublicFitEscapesUserText(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create fitting: %v", err)
 	}
-	app.refreshPublicFitPages(ctx)
+	app.RefreshPublicFitPages(ctx)
 	code, body := getSwapPage(t, app, nil, publicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/")
 	if code != http.StatusOK {
 		t.Fatalf("public fit page: status %d, want 200", code)

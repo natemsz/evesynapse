@@ -26,7 +26,7 @@ func TestLandingPLEXWantDrainsFromGlobalRegion(t *testing.T) {
 		t.Fatalf("queue PLEX want: %v", err)
 	}
 
-	keys, err := app.historyCandidates(ctx)
+	keys, err := app.HistoryCandidates(ctx)
 	if err != nil {
 		t.Fatalf("candidates: %v", err)
 	}

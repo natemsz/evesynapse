@@ -4,13 +4,12 @@ package app
 // session that asked for it: every authorize redirect carries the
 // S256 challenge of a verifier held server-side in the session,
 // and the callback presents that verifier at the code exchange.
-// These tests pin the derivation, the redirect/session pairing,
-// the exchange parameter, and the refusal to exchange without a
-// verifier.
+// These tests pin the redirect/session pairing, the exchange
+// parameter, and the refusal to exchange without a verifier.
 
 import (
 	"context"
-	"encoding/base64"
+	"golang.org/x/oauth2"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -18,38 +17,6 @@ import (
 	"strings"
 	"testing"
 )
-
-func TestPKCEChallengeMatchesRFC7636Vector(t *testing.T) {
-	// RFC 7636 Appendix B.
-	const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
-	const want = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
-	if got := pkceChallenge(verifier); got != want {
-		t.Fatalf("pkceChallenge(RFC vector) = %q, want %q", got, want)
-	}
-}
-
-func TestPKCEVerifierShape(t *testing.T) {
-	v1, err := newPKCEVerifier()
-	if err != nil {
-		t.Fatalf("newPKCEVerifier: %v", err)
-	}
-	// 32 random bytes base64url-encoded without padding: 43
-	// characters from the RFC 7636 unreserved set.
-	if len(v1) != 43 {
-		t.Fatalf("verifier length = %d, want 43 (%q)", len(v1), v1)
-	}
-	raw, err := base64.RawURLEncoding.DecodeString(v1)
-	if err != nil || len(raw) != 32 {
-		t.Fatalf("verifier decodes to %d bytes, err %v; want 32 bytes", len(raw), err)
-	}
-	v2, err := newPKCEVerifier()
-	if err != nil {
-		t.Fatalf("newPKCEVerifier: %v", err)
-	}
-	if v1 == v2 {
-		t.Fatalf("two verifiers are identical: %q", v1)
-	}
-}
 
 // pkceSessionCookie extracts the session cookie a response set.
 func pkceSessionCookie(t *testing.T, rec *httptest.ResponseRecorder) *http.Cookie {
@@ -99,7 +66,7 @@ func TestAuthorizeRedirectsCarryPKCE(t *testing.T) {
 		if verifier == "" {
 			t.Fatalf("GET %s: session holds no PKCE verifier", path)
 		}
-		if got := pkceChallenge(verifier); got != challenge {
+		if got := oauth2.S256ChallengeFromVerifier(verifier); got != challenge {
 			t.Fatalf("GET %s: challenge %q is not S256 of the session verifier (derived %q)", path, challenge, got)
 		}
 	}
@@ -175,7 +142,7 @@ func TestCallbackExchangeSendsPKCEVerifier(t *testing.T) {
 	if verifier == "" {
 		t.Fatalf("exchange presented no code_verifier; form: %v", stub.form)
 	}
-	if got := pkceChallenge(verifier); got != challenge {
+	if got := oauth2.S256ChallengeFromVerifier(verifier); got != challenge {
 		t.Fatalf("exchange verifier derives challenge %q, want the authorize challenge %q", got, challenge)
 	}
 

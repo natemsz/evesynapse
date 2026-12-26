@@ -924,13 +924,13 @@ func (app *planner) plannerInputsForChars(ctx context.Context, chars []db.Charac
 
 	for _, ch := range chars {
 		var bps esi.Blueprints
-		if app.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapBlueprints, &bps) {
+		if app.deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapBlueprints, &bps) {
 			for _, bp := range bps {
 				consider(bp)
 			}
 		}
 		var assets []esi.Asset
-		if app.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapAssets, &assets) {
+		if app.deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapAssets, &assets) {
 			data.AssetsLoaded++
 			for _, a := range assets {
 				if a.Quantity > 0 {
@@ -939,7 +939,7 @@ func (app *planner) plannerInputsForChars(ctx context.Context, chars []db.Charac
 			}
 		}
 		var skills esi.Skills
-		if app.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapSkills, &skills) {
+		if app.deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapSkills, &skills) {
 			trained := make(map[int64]int, len(skills.Skills))
 			for _, s := range skills.Skills {
 				trained[s.SkillID] = s.TrainedSkillLevel

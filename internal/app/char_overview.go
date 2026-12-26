@@ -1448,7 +1448,7 @@ func (app *Application) ovColonies(ctx context.Context, view *characterView, ov 
 		return
 	}
 	var colonies esi.Colonies
-	if !app.loadCorpSnapshot(ctx, view.CharacterID, esi.SnapPlanets, &colonies) {
+	if !app.LoadSnapshot(ctx, view.CharacterID, esi.SnapPlanets, &colonies) {
 		return
 	}
 	now := time.Now()
@@ -1456,7 +1456,7 @@ func (app *Application) ovColonies(ctx context.Context, view *characterView, ov 
 	for _, colony := range colonies {
 		row := colonyDetailRow{
 			Planet:  app.planetDisplayName(ctx, colony.PlanetID),
-			System:  app.locationTitle(ctx, colony.SolarSystemID, "solar_system"),
+			System:  app.LocationTitle(ctx, colony.SolarSystemID, "solar_system"),
 			Type:    displayPlanetType(colony.PlanetType),
 			Upgrade: colony.UpgradeLevel,
 			Pins:    colony.NumPins,

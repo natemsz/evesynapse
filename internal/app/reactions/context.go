@@ -230,7 +230,7 @@ func (p *pageCtx) loadChars(ctx context.Context) {
 		}
 		cs := charSlots{ID: ch.CharacterID, Name: ch.Name, Max: 1}
 		var skills esi.Skills
-		if p.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapSkills, &skills) {
+		if p.deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapSkills, &skills) {
 			cs.Skills = true
 			mass, adv := 0, 0
 			for _, s := range skills.Skills {
@@ -246,7 +246,7 @@ func (p *pageCtx) loadChars(ctx context.Context) {
 			cs.Max = reactionplan.Slots(mass, adv)
 		}
 		var jobs esi.IndustryJobs
-		if p.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapIndustryJobs, &jobs) {
+		if p.deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapIndustryJobs, &jobs) {
 			for _, j := range jobs {
 				if (j.ActivityID != 9 && j.ActivityID != 11) || j.InstallerID != ch.CharacterID {
 					continue

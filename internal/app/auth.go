@@ -2,9 +2,7 @@ package app
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/rsa"
-	"crypto/sha256"
 	"crypto/subtle"
 	"database/sql"
 	"encoding/base64"
@@ -474,25 +472,6 @@ func newOAuthState() (string, error) {
 	return module.NewOAuthState()
 }
 
-// newPKCEVerifier returns a fresh PKCE code_verifier (RFC 7636):
-// 32 random bytes, base64url-encoded without padding, 43
-// characters, inside the RFC's 43–128 range and drawn from its
-// unreserved set.
-func newPKCEVerifier() (string, error) {
-	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(b), nil
-}
-
-// pkceChallenge derives the S256 code_challenge for a verifier:
-// base64url(SHA-256(verifier)), no padding (RFC 7636 §4.2).
-func pkceChallenge(verifier string) string {
-	sum := sha256.Sum256([]byte(verifier))
-	return base64.RawURLEncoding.EncodeToString(sum[:])
-}
-
 // authorizeRedirect starts an SSO round trip for cfg: it stores a
 // fresh single-use state and PKCE verifier in the session and
 // redirects to CCP's authorize page, carrying the state and the
@@ -506,17 +485,10 @@ func (app *Application) authorizeRedirect(w http.ResponseWriter, r *http.Request
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	verifier, err := newPKCEVerifier()
-	if err != nil {
-		logging.Errorf("sso: generate PKCE verifier: %v", err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
+	verifier := oauth2.GenerateVerifier()
 	app.sessions.Put(r.Context(), sessionOAuthState, state)
 	app.sessions.Put(r.Context(), sessionOAuthVerifier, verifier)
-	http.Redirect(w, r, cfg.AuthCodeURL(state,
-		oauth2.SetAuthURLParam("code_challenge", pkceChallenge(verifier)),
-		oauth2.SetAuthURLParam("code_challenge_method", "S256")), http.StatusFound)
+	http.Redirect(w, r, cfg.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier)), http.StatusFound)
 }
 
 // handleEVECallback completes the flow: state check, code exchange,

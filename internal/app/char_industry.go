@@ -230,7 +230,7 @@ func (app *Application) fillBlueprints(ctx context.Context, r *http.Request, own
 	ownerOf := map[int64]db.Character{} // by item id
 	for i, ch := range owners {
 		var bps esi.Blueprints
-		st := app.econSection(ctx, ch.CharacterID, esi.SnapBlueprints, &bps)
+		st := app.EconSection(ctx, ch.CharacterID, esi.SnapBlueprints, &bps)
 		if i == 0 || (st.Loaded && !view.Blueprints.Loaded) {
 			view.Blueprints = st
 		}
@@ -344,7 +344,7 @@ func (app *Application) fillBlueprints(ctx context.Context, r *http.Request, own
 			if ref, ok := placeMemo[bp.LocationID]; ok {
 				row.Location = ref
 			} else {
-				row.Location = app.linkPlaceMemo(ctx, placeMemo, bp.LocationID, app.econLocationTitle(ctx, bp.LocationID))
+				row.Location = app.LinkPlaceMemo(ctx, placeMemo, bp.LocationID, app.EconLocationTitle(ctx, bp.LocationID))
 			}
 		}
 		rows = append(rows, row)

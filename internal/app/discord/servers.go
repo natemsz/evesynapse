@@ -5,6 +5,7 @@ import (
 	"evesynapse/internal/app/module"
 	"evesynapse/internal/standing"
 	"fmt"
+	"golang.org/x/oauth2"
 	"net/http"
 	"strconv"
 	"time"
@@ -208,16 +209,11 @@ func (app *mod) handleDiscordServerAdd(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	verifier, err := dc.NewVerifier()
-	if err != nil {
-		logging.Errorf("discord: generate PKCE verifier: %v", err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
+	verifier := oauth2.GenerateVerifier()
 	app.sessions.Put(ctx, sessionDiscordState, state)
 	app.sessions.Put(ctx, sessionDiscordVerifier, verifier)
 	app.sessions.Put(ctx, sessionDiscordInstall, owner.Key())
-	http.Redirect(w, r, app.discord.InstallURL(state, dc.CodeChallenge(verifier)), http.StatusFound)
+	http.Redirect(w, r, app.discord.InstallURL(state, oauth2.S256ChallengeFromVerifier(verifier)), http.StatusFound)
 }
 
 // discordFinishInstall is the return from Discord after the bot was

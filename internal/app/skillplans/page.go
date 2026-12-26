@@ -25,7 +25,7 @@ import (
 // plan-from-fit, and the data loaders the skill
 // pages share. Everything renders from local state, the schema-012
 // SDE graph and the worker-warmed skills/skillqueue/attributes
-// snapshots, so no handler ever calls ESI (loadCorpSnapshot reads
+// snapshots, so no handler ever calls ESI (LoadSnapshot reads
 // the snapshot table only).
 // ---------------------------------------------------------------------------
 
@@ -38,7 +38,7 @@ func (app *plans) loadCharTraining(ctx context.Context, characterID int64) (skil
 		QueuedTo: make(map[int64]int),
 	}
 	var skills esi.Skills
-	if !app.deps.LoadCorpSnapshot(ctx, characterID, esi.SnapSkills, &skills) {
+	if !app.deps.LoadSnapshot(ctx, characterID, esi.SnapSkills, &skills) {
 		return ct, esi.Attributes{}, false
 	}
 	for _, s := range skills.Skills {
@@ -47,7 +47,7 @@ func (app *plans) loadCharTraining(ctx context.Context, characterID int64) (skil
 	ct.Unallocated = skills.UnallocatedSP
 
 	var queue esi.Skillqueue
-	if app.deps.LoadCorpSnapshot(ctx, characterID, esi.SnapSkillqueue, &queue) {
+	if app.deps.LoadSnapshot(ctx, characterID, esi.SnapSkillqueue, &queue) {
 		// Live entries only: a finished level is already in the
 		// trained skills and must not also count as queued.
 		for _, e := range app.deps.LiveSkillqueue(queue, time.Now()) {
@@ -63,7 +63,7 @@ func (app *plans) loadCharTraining(ctx context.Context, characterID int64) (skil
 	}
 
 	var attrs esi.Attributes
-	app.deps.LoadCorpSnapshot(ctx, characterID, esi.SnapAttributes, &attrs)
+	app.deps.LoadSnapshot(ctx, characterID, esi.SnapAttributes, &attrs)
 	return ct, attrs, true
 }
 
@@ -72,7 +72,7 @@ func (app *plans) loadCharTraining(ctx context.Context, characterID int64) (skil
 // times fall back to a flat 20 spread with a notice either way).
 func (app *plans) characterAttrsLoaded(ctx context.Context, characterID int64) bool {
 	var raw esi.Attributes
-	return app.deps.LoadCorpSnapshot(ctx, characterID, esi.SnapAttributes, &raw)
+	return app.deps.LoadSnapshot(ctx, characterID, esi.SnapAttributes, &raw)
 }
 
 // typeNames resolves names for IDs from local caches only.
@@ -1206,7 +1206,7 @@ func (app *plans) uniquePlanName(ctx context.Context, userID, characterID int64,
 // snapshot.
 func (app *plans) loadFitting(ctx context.Context, characterID, fittingID int64) (esi.Fitting, bool) {
 	var fittings esi.Fittings
-	if !app.deps.LoadCorpSnapshot(ctx, characterID, esi.SnapFittings, &fittings) {
+	if !app.deps.LoadSnapshot(ctx, characterID, esi.SnapFittings, &fittings) {
 		return esi.Fitting{}, false
 	}
 	for _, f := range fittings {

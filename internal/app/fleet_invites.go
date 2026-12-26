@@ -52,7 +52,7 @@ func (app *Application) fleetInviteSender(ctx context.Context, bossID int64) (to
 	if bossID == 0 {
 		return "", "", ""
 	}
-	name = app.displayCharacter(ctx, bossID)
+	name = app.DisplayCharacter(ctx, bossID)
 	ch, err := app.queries.GetCharacter(ctx, bossID)
 	if err != nil || !app.characterMaySync(ctx, ch) {
 		return "", name, name + " is not signed in to EveSynapse, so invites cannot go out from here."

@@ -135,14 +135,14 @@ func (app *Application) corpKindState(ctx context.Context, characterID int64, ki
 // want of an in-game role.
 type corpSectionState = module.CorpSectionState
 
-// corpSection resolves the display state for one snapshot kind:
+// CorpSection resolves the display state for one snapshot kind:
 // a recorded role refusal wins, whatever is still stored; then a
 // decoded snapshot; otherwise the section is warming. A character
 // whose login lapsed is not warming, and neither is one that did not
 // grant the scope behind the kind or any of the module that reads it:
 // nobody feeds this section, and the state carries the sign-in link
 // that would change that.
-func (app *Application) corpSection(ctx context.Context, characterID int64, kind string, out any) corpSectionState {
+func (app *Application) CorpSection(ctx context.Context, characterID int64, kind string, out any) corpSectionState {
 	state, detail, found := app.corpKindState(ctx, characterID, kind)
 	refused := found && state == fetchStateRoleMissing
 	if !refused {
@@ -195,13 +195,13 @@ type corpViewBase = module.CorpViewBase
 // only).
 type corpPageSelection = module.CorpPageSelection
 
-// pickCorpPage resolves the corporation subpage context: the
+// PickCorpPage resolves the corporation subpage context: the
 // signed-in user's characters and active one (pickCharacter
 // semantics), the active character's corporation ID from the
 // worker-maintained map, and the corporation's display identity
 // from its stored public payload. ok=false means the session has
 // no user or no characters yet.
-func (app *Application) pickCorpPage(ctx context.Context, r *http.Request) (corpPageSelection, bool, error) {
+func (app *Application) PickCorpPage(ctx context.Context, r *http.Request) (corpPageSelection, bool, error) {
 	_, active, links, err := app.pickCharacter(ctx, r)
 	if err != nil {
 		return corpPageSelection{}, false, err
@@ -221,7 +221,7 @@ func (app *Application) pickCorpPage(ctx context.Context, r *http.Request) (corp
 		base.CorpTitle = fmt.Sprintf("Corporation #%d", row.CorporationID)
 	}
 	var info esi.Corporation
-	if app.loadCorpSnapshot(ctx, active.CharacterID, esi.SnapCorpInfo, &info) && info.Name != "" {
+	if app.LoadSnapshot(ctx, active.CharacterID, esi.SnapCorpInfo, &info) && info.Name != "" {
 		base.CorpTitle = info.Name
 		if info.Ticker != "" {
 			base.CorpTitle = fmt.Sprintf("%s [%s]", info.Name, info.Ticker)
@@ -232,12 +232,12 @@ func (app *Application) pickCorpPage(ctx context.Context, r *http.Request) (corp
 	return sel, true, nil
 }
 
-// corpStructureNames decodes the stored structures snapshot into a
+// CorpStructureNames decodes the stored structures snapshot into a
 // structure ID to name map (payload names, no ESI), used to title
 // structure locations on the orders/assets pages.
-func (app *Application) corpStructureNames(ctx context.Context, characterID int64) map[int64]string {
+func (app *Application) CorpStructureNames(ctx context.Context, characterID int64) map[int64]string {
 	var structures esi.CorpStructures
-	if !app.loadCorpSnapshot(ctx, characterID, esi.SnapCorpStructures, &structures) {
+	if !app.LoadSnapshot(ctx, characterID, esi.SnapCorpStructures, &structures) {
 		return nil
 	}
 	names := make(map[int64]string, len(structures))
@@ -249,19 +249,19 @@ func (app *Application) corpStructureNames(ctx context.Context, characterID int6
 	return names
 }
 
-// corpLocationTitle renders an order/tracking location: NPC
+// CorpLocationTitle renders an order/tracking location: NPC
 // station and system names from the local caches, player
 // structures from the structures snapshot when it named them,
 // then the resolved structure-name cache (structures.go), and
 // "#<id>" fallbacks otherwise.
-func (app *Application) corpLocationTitle(ctx context.Context, locationID int64, structureNames map[int64]string) string {
+func (app *Application) CorpLocationTitle(ctx context.Context, locationID int64, structureNames map[int64]string) string {
 	if name, ok := app.esi.CachedPlaceName(ctx, locationID); ok {
 		return name
 	}
 	if name, ok := structureNames[locationID]; ok {
 		return name
 	}
-	if name := app.resolvedStructureTitle(ctx, locationID); name != "" {
+	if name := app.ResolvedStructureTitle(ctx, locationID); name != "" {
 		return name
 	}
 	// Upwell structure IDs live up around 1e12, far above the

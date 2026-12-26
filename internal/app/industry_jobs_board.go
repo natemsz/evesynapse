@@ -80,7 +80,7 @@ func (app *Application) jobMatcher(ctx context.Context, text string) func(scoped
 		}
 		hay := strings.Join([]string{
 			named(types, j.ProductTypeID, app.typeNameOrID), named(types, j.BlueprintTypeID, app.typeNameOrID),
-			named(places, facility, app.econLocationTitle),
+			named(places, facility, app.EconLocationTitle),
 			strings.ToLower(j.owner.Name), strings.ToLower(industryActivityLabel(j.ActivityID)),
 		}, "\n")
 		for _, w := range words {

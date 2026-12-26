@@ -109,8 +109,8 @@ func (r *TestRig) SetCallbackURL(callback string) { r.app.cfg.eveCallbackURL = c
 // the stored pages that are missing or out of date, and write the
 // counted views. Reports how many pages it built.
 func (r *TestRig) RunPublicFitWork() int {
-	n := r.app.refreshPublicFitPages(context.Background())
-	r.app.flushFitViews(context.Background())
+	n := r.app.RefreshPublicFitPages(context.Background())
+	r.app.FlushFitViews(context.Background())
 	return n
 }
 

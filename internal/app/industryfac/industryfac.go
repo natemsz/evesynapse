@@ -338,7 +338,7 @@ func corpStructures(ctx context.Context, deps module.Deps, characterIDs []int64,
 	}
 	for _, id := range characterIDs {
 		var structs esi.CorpStructures
-		if !deps.LoadCorpSnapshot(ctx, id, esi.SnapCorpStructures, &structs) {
+		if !deps.LoadSnapshot(ctx, id, esi.SnapCorpStructures, &structs) {
 			continue
 		}
 		for _, s := range structs {

@@ -72,7 +72,7 @@ func (app *Application) corporationOverview(ctx context.Context, corpID, charact
 	}
 	if !held {
 		app.notePageWant(ctx, pageWantCorporation, corpID, 0)
-		held = characterID != 0 && app.loadCorpSnapshot(ctx, characterID, esi.SnapCorpInfo, &corp) && corp.Name != ""
+		held = characterID != 0 && app.LoadSnapshot(ctx, characterID, esi.SnapCorpInfo, &corp) && corp.Name != ""
 	}
 	if !held {
 		view.Pending = true
@@ -89,7 +89,7 @@ func (app *Application) corporationOverview(ctx context.Context, corpID, charact
 	if corp.CEOID > 0 {
 		view.CEOID = corp.CEOID
 		view.CEOPortraitURL = portraitURL(corp.CEOID, 64)
-		view.CEOName = app.displayCharacter(ctx, corp.CEOID)
+		view.CEOName = app.DisplayCharacter(ctx, corp.CEOID)
 	}
 	if corp.AllianceID > 0 {
 		view.AllianceID = corp.AllianceID
@@ -107,7 +107,7 @@ func (app *Application) corporationOverview(ctx context.Context, corpID, charact
 		}
 	}
 	if corp.HomeStationID > 0 {
-		view.HomeStation = app.locationTitle(ctx, corp.HomeStationID, "station")
+		view.HomeStation = app.LocationTitle(ctx, corp.HomeStationID, "station")
 	}
 	return view
 }
@@ -158,7 +158,7 @@ func (app *Application) handleCorporations(w http.ResponseWriter, r *http.Reques
 	linkChar := make(map[int64]int64)
 	for _, ch := range characters {
 		var pub esi.Character
-		if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapProfile, &pub) {
+		if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapProfile, &pub) {
 			continue
 		}
 		if pub.CorporationID == 0 {

@@ -134,7 +134,7 @@ func (app *Application) fetchPlanetsKind(ctx context.Context, ch db.Character, a
 // many were stored and whether ESI's error limit stopped the pass.
 func (app *Application) warmPlanetLayouts(ctx context.Context, ch db.Character, allowance *fetchBudget) (fetched int, limited bool) {
 	var colonies esi.Colonies
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapPlanets, &colonies) {
 		return 0, false // no colonies list yet; nothing to detail
 	}
 	hasScope := characterHasScope(ch, planetScope)

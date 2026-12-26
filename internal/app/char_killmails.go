@@ -141,7 +141,7 @@ func (app *Application) handleKillmails(w http.ResponseWriter, r *http.Request) 
 	data.Killmails = view
 
 	var refs []esi.KillmailRef
-	if err := app.storedSnapshot(ctx, active, esi.SnapKillmails, &refs); err != nil {
+	if err := app.StoredSnapshot(ctx, active, esi.SnapKillmails, &refs); err != nil {
 		logging.Errorf("killmails: load recent list for character %d: %v", active.CharacterID, err)
 		// No snapshot row at all = cold start: the worker is still
 		// importing this character, which the Sync page shows live.
@@ -294,7 +294,7 @@ func (app *Application) killmailRowFor(ctx context.Context, viewer killmailViewe
 	row.Warming = false
 
 	row.Time = formatFinish(km.KillmailTime)
-	row.System = app.linkPlaceMemo(ctx, placeMemo, km.SolarSystemID, app.locationTitle(ctx, km.SolarSystemID, "solar_system"))
+	row.System = app.LinkPlaceMemo(ctx, placeMemo, km.SolarSystemID, app.LocationTitle(ctx, km.SolarSystemID, "solar_system"))
 	isLoss := km.Victim.CharacterID == viewer.characterID
 	if viewer.corporationID > 0 {
 		isLoss = km.Victim.CorporationID == viewer.corporationID
@@ -304,7 +304,7 @@ func (app *Application) killmailRowFor(ctx context.Context, viewer killmailViewe
 	} else {
 		row.Kill = true
 	}
-	row.Victim = app.displayCharacter(ctx, km.Victim.CharacterID)
+	row.Victim = app.DisplayCharacter(ctx, km.Victim.CharacterID)
 	row.VictimID = km.Victim.CharacterID
 	row.Ship = app.typeNameOrID(ctx, km.Victim.ShipTypeID)
 	row.ShipTypeID = km.Victim.ShipTypeID
@@ -325,7 +325,7 @@ func (app *Application) killmailRowFor(ctx context.Context, viewer killmailViewe
 		mine := viewer.characterID > 0 && a.CharacterID == viewer.characterID ||
 			viewer.corporationID > 0 && a.CorporationID == viewer.corporationID
 		if a.FinalBlow {
-			row.FinalBlow = app.displayCharacter(ctx, a.CharacterID)
+			row.FinalBlow = app.DisplayCharacter(ctx, a.CharacterID)
 			row.FinalBlowID = a.CharacterID
 			row.YourBlow = mine && !row.Loss
 		}
@@ -383,7 +383,7 @@ func (app *Application) summaryKillmailRow(ctx context.Context, viewer killmailV
 	row := warmingKillmailRow(k.KillmailID)
 	row.Warming = false
 	row.Time = formatFinish(k.KillmailTime.UTC().Format(time.RFC3339))
-	row.System = app.linkPlaceMemo(ctx, placeMemo, k.SystemID, app.locationTitle(ctx, k.SystemID, "solar_system"))
+	row.System = app.LinkPlaceMemo(ctx, placeMemo, k.SystemID, app.LocationTitle(ctx, k.SystemID, "solar_system"))
 	row.At = k.KillmailTime
 	row.SystemID = k.SystemID
 	isLoss := k.VictimCharacterID == viewer.characterID
@@ -395,7 +395,7 @@ func (app *Application) summaryKillmailRow(ctx context.Context, viewer killmailV
 	} else {
 		row.Kill = true
 	}
-	row.Victim = app.displayCharacter(ctx, k.VictimCharacterID)
+	row.Victim = app.DisplayCharacter(ctx, k.VictimCharacterID)
 	row.VictimID = k.VictimCharacterID
 	row.Ship = app.typeNameOrID(ctx, k.ShipTypeID)
 	row.ShipTypeID = k.ShipTypeID
@@ -406,7 +406,7 @@ func (app *Application) summaryKillmailRow(ctx context.Context, viewer killmailV
 		row.YourShipID = k.ShipTypeID
 	}
 	if k.FbCharacterID > 0 {
-		row.FinalBlow = app.displayCharacter(ctx, k.FbCharacterID)
+		row.FinalBlow = app.DisplayCharacter(ctx, k.FbCharacterID)
 		row.FinalBlowID = k.FbCharacterID
 	}
 	viewerBlow := viewer.characterID > 0 && k.FbCharacterID == viewer.characterID ||

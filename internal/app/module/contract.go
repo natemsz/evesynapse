@@ -1330,7 +1330,7 @@ type Deps interface {
 	// EstimateBasis returns the plain-English provenance behind a
 	// stored estimate (sample count and source), or "" when none.
 	EstimateBasis(ctx context.Context, typeID int64) string
-	LoadCorpSnapshot(ctx context.Context, characterID int64, kind string, out any) bool
+	LoadSnapshot(ctx context.Context, characterID int64, kind string, out any) bool
 	PINotEnabled(ctx context.Context, ch db.Character) bool
 	PublicShell(ctx context.Context) ShellData
 	PickCharacter(ctx context.Context, r *http.Request, path string) ([]db.Character, db.Character, []CharLink, error)

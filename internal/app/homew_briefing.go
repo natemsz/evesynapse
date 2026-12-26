@@ -250,7 +250,7 @@ func (app *Application) srpWaitingFor(ctx context.Context, userID int64, communi
 			continue
 		}
 		add(orgOwner{Kind: ownerCorporation, ID: row.CorporationID})
-		if alliance, _ := app.corpAlliance(ctx, row.CorporationID); alliance != 0 {
+		if alliance, _ := app.CorpAlliance(ctx, row.CorporationID); alliance != 0 {
 			add(orgOwner{Kind: ownerAlliance, ID: alliance})
 		}
 	}
@@ -269,13 +269,13 @@ func (app *Application) srpWaitingFor(ctx context.Context, userID int64, communi
 		}
 		if !stTried {
 			stTried = true
-			st, err = app.standingFor(ctx, userID)
+			st, err = app.StandingFor(ctx, userID)
 			stOK = err == nil
 		}
-		if !stOK || !app.ownerPermits(ctx, st, o, permSRP) {
+		if !stOK || !app.OwnerPermits(ctx, st, o, permSRP) {
 			continue
 		}
-		out = append(out, srpWaiting{Owner: o, Name: app.ownerName(ctx, o), Href: standing.Address(srpPath, o.Key()),
+		out = append(out, srpWaiting{Owner: o, Name: app.OwnerName(ctx, o), Href: standing.Address(srpPath, o.Key()),
 			Open: int(open.Requests), Owed: open.Owed})
 	}
 	return out

@@ -84,7 +84,7 @@ func TestSkillqueueFinishedEntriesAreTrained(t *testing.T) {
 
 	// The worker's snapshot is untouched.
 	var after esi.Skillqueue
-	if !app.loadCorpSnapshot(ctx, fixtureCharA, esi.SnapSkillqueue, &after) || len(after) != len(stored) {
+	if !app.LoadSnapshot(ctx, fixtureCharA, esi.SnapSkillqueue, &after) || len(after) != len(stored) {
 		t.Errorf("stored queue changed: %+v", after)
 	}
 }

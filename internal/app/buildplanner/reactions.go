@@ -79,7 +79,7 @@ func (app *planner) planFreeReactionSlots(ctx context.Context, chars []db.Charac
 		total += capSlots
 		used := 0
 		var jobs esi.IndustryJobs
-		if app.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapIndustryJobs, &jobs) {
+		if app.deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapIndustryJobs, &jobs) {
 			for _, j := range jobs {
 				if (j.ActivityID == 9 || j.ActivityID == 11) && j.InstallerID == ch.CharacterID && (j.Status == "active" || j.Status == "ready" || j.Status == "paused") {
 					used++

@@ -641,7 +641,7 @@ func TestRefreshCorpSnapshotsRoleMissing(t *testing.T) {
 	// Even a stored copy does not outrank the refusal.
 	seedSnapshot(t, q, fixtureCharA, esi.SnapCorpMemberTracking, "[]")
 	var tracking []esi.CorpMemberTracking
-	if st := app.corpSection(ctx, fixtureCharA, esi.SnapCorpMemberTracking, &tracking); st.Loaded || !st.Forbidden || st.RoleMissing != "Director" {
+	if st := app.CorpSection(ctx, fixtureCharA, esi.SnapCorpMemberTracking, &tracking); st.Loaded || !st.Forbidden || st.RoleMissing != "Director" {
 		t.Fatalf("membertracking section after a 403: %+v, want refused for want of Director", st)
 	}
 

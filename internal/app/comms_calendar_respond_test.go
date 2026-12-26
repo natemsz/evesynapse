@@ -121,11 +121,11 @@ func TestCalendarEventsCanBeAnswered(t *testing.T) {
 		t.Fatalf("EVE was sent %v", sent)
 	}
 	var events esi.CalendarEventSummaries
-	if !app.loadCorpSnapshot(ctx, fixtureCharA, esi.SnapCalendar, &events) || events[0].EventResponse != "tentative" || events[1].EventResponse != "not_responded" {
+	if !app.LoadSnapshot(ctx, fixtureCharA, esi.SnapCalendar, &events) || events[0].EventResponse != "tentative" || events[1].EventResponse != "not_responded" {
 		t.Fatalf("stored events after answering: %+v", events)
 	}
 	var attendees esi.CalendarAttendees
-	if !app.loadCorpSnapshot(ctx, fixtureCharA, esi.CalendarAttendeesKind(77), &attendees) || attendees[0].EventResponse != "tentative" || attendees[1].EventResponse != "declined" {
+	if !app.LoadSnapshot(ctx, fixtureCharA, esi.CalendarAttendeesKind(77), &attendees) || attendees[0].EventResponse != "tentative" || attendees[1].EventResponse != "declined" {
 		t.Fatalf("stored attendees after answering: %+v", attendees)
 	}
 	_, body = getPage(t, app, cookie, open)
@@ -139,7 +139,7 @@ func TestCalendarEventsCanBeAnswered(t *testing.T) {
 	if code, page := postForm(t, app, cookie, "/calendar/respond", form("declined")); code != http.StatusBadGateway || !strings.Contains(page, "EVE refused the answer") {
 		t.Fatalf("refused answer: %d %q", code, page)
 	}
-	if !app.loadCorpSnapshot(ctx, fixtureCharA, esi.SnapCalendar, &events) || events[0].EventResponse != "tentative" {
+	if !app.LoadSnapshot(ctx, fixtureCharA, esi.SnapCalendar, &events) || events[0].EventResponse != "tentative" {
 		t.Fatalf("a refused answer was stored: %+v", events)
 	}
 }

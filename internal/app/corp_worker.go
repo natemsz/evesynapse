@@ -199,7 +199,7 @@ func (app *Application) corpKindRolePermitted(ctx context.Context, characterID, 
 		return false, true
 	}
 	var roles esi.CharacterRoles
-	if !app.loadCorpSnapshot(ctx, characterID, esi.SnapCorpRoles, &roles) {
+	if !app.LoadSnapshot(ctx, characterID, esi.SnapCorpRoles, &roles) {
 		return true, false
 	}
 	for _, held := range roles.Roles {
@@ -475,7 +475,7 @@ func (app *Application) refreshCorpMapping(ctx context.Context, ch db.Character)
 // page.
 func (app *Application) seedStructurePlaceNames(ctx context.Context, ch db.Character) {
 	var structures esi.CorpStructures
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structures) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structures) {
 		return
 	}
 	app.persistStructureContexts(ctx, structures)
@@ -498,7 +498,7 @@ func (app *Application) seedStructurePlaceNames(ctx context.Context, ch db.Chara
 // a name, which costs nothing while the cycle cap holds).
 func (app *Application) warmCorpAssetNames(ctx context.Context, ch db.Character, corpID int64) {
 	var items []esi.Asset
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpAssets, &items) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpAssets, &items) {
 		return // no assets snapshot yet; nothing to name
 	}
 
@@ -618,12 +618,12 @@ func (app *Application) warmCorpAssetNames(ctx context.Context, ch db.Character,
 // indexed table instead of scanning corp assets at render.
 func (app *Application) storeCorpIndustryRigs(ctx context.Context, ch db.Character, corpID int64) {
 	var items []esi.Asset
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpAssets, &items) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpAssets, &items) {
 		return
 	}
 	byStruct := map[int64]industryRigs{}
 	var structs esi.CorpStructures
-	if app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structs) {
+	if app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structs) {
 		for _, s := range structs {
 			if industryfac.IsRefinery(s.TypeID) || industryfac.IsComplex(s.TypeID) {
 				byStruct[s.StructureID] = noIndustryRigs
@@ -737,11 +737,11 @@ func (app *Application) industryRigTiers(ctx context.Context, rigs []int64) map[
 // lists (GetCorpStructureFit).
 func (app *Application) storeCorpStructureFits(ctx context.Context, ch db.Character) {
 	var structures esi.CorpStructures
-	if !app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structures) {
+	if !app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpStructures, &structures) {
 		return
 	}
 	var items []esi.Asset
-	readsAssets := app.loadCorpSnapshot(ctx, ch.CharacterID, esi.SnapCorpAssets, &items)
+	readsAssets := app.LoadSnapshot(ctx, ch.CharacterID, esi.SnapCorpAssets, &items)
 	fitted := map[int64][]esi.FittingItem{}
 	for _, it := range items {
 		if structureFitFlag(it.LocationFlag) {

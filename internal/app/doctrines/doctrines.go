@@ -635,7 +635,7 @@ func (app *mod) accountEVEFits(ctx context.Context, userID int64) []eveFit {
 	var out []eveFit
 	for _, ch := range characters {
 		var fittings esi.Fittings
-		if app.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapFittings, &fittings) {
+		if app.deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapFittings, &fittings) {
 			for _, fit := range fittings {
 				out = append(out, eveFit{character: ch, fit: fit})
 			}

@@ -103,10 +103,10 @@ func TestDoctrines(t *testing.T) {
 	if _, body = getPage(t, f.app, stranger, page); strings.Contains(body, "Fleet Guardian") {
 		t.Fatal("an outsider reads another corporation's doctrine")
 	}
-	if doc, ok := f.app.doctrineFitDoc(f.ctx, mate.ID, fits[0].ID); !ok || doc.ShipTypeID != 11987 {
+	if doc, ok := f.app.DoctrineFitDoc(f.ctx, mate.ID, fits[0].ID); !ok || doc.ShipTypeID != 11987 {
 		t.Fatalf("a member cannot open the doctrine's fit: %+v", doc)
 	}
-	if _, ok := f.app.doctrineFitDoc(f.ctx, other.ID, fits[0].ID); ok {
+	if _, ok := f.app.DoctrineFitDoc(f.ctx, other.ID, fits[0].ID); ok {
 		t.Fatal("an outsider can open another corporation's doctrine fit")
 	}
 

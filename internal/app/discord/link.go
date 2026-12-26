@@ -3,12 +3,12 @@ package discord
 import (
 	"crypto/subtle"
 	"errors"
+	"golang.org/x/oauth2"
 	"net/http"
 	"time"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
-	dc "evesynapse/internal/discord"
 	"evesynapse/internal/logging"
 	"github.com/jackc/pgx/v5"
 )
@@ -67,15 +67,10 @@ func (app *mod) handleDiscordConnect(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	verifier, err := dc.NewVerifier()
-	if err != nil {
-		logging.Errorf("discord: generate PKCE verifier: %v", err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
+	verifier := oauth2.GenerateVerifier()
 	app.sessions.Put(r.Context(), sessionDiscordState, state)
 	app.sessions.Put(r.Context(), sessionDiscordVerifier, verifier)
-	http.Redirect(w, r, app.discord.AuthURL(state, dc.CodeChallenge(verifier)), http.StatusFound)
+	http.Redirect(w, r, app.discord.AuthURL(state, oauth2.S256ChallengeFromVerifier(verifier)), http.StatusFound)
 }
 
 func (app *mod) handleDiscordCallback(w http.ResponseWriter, r *http.Request) {

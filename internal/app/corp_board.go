@@ -150,7 +150,7 @@ type corpBoardBuild struct {
 // corporations.
 func (app *Application) corporationBoard(ctx context.Context, userID int64, ref pulseCorpRef) *corpBoard {
 	b := &corpBoardBuild{app: app, ctx: ctx, ref: ref, userID: userID, now: time.Now().UTC(), board: &corpBoard{}}
-	if st, err := app.standingFor(ctx, userID); err != nil {
+	if st, err := app.StandingFor(ctx, userID); err != nil {
 		logging.Errorf("corporation: standing of user %d: %v", userID, err)
 	} else {
 		b.standing, b.member = st, st.Belongs(b.owner())
@@ -188,7 +188,7 @@ func (b *corpBoardBuild) read(part, kind string, roles []string, out any) (reade
 	if reader = b.ref.reader(roles...); reader == 0 {
 		reader = b.ref.LinkChar
 	}
-	st := b.app.corpSection(b.ctx, reader, kind, out)
+	st := b.app.CorpSection(b.ctx, reader, kind, out)
 	if st.Loaded {
 		return reader, true
 	}
@@ -227,7 +227,7 @@ func (b *corpBoardBuild) structures() {
 	for _, s := range structures {
 		b.names[s.StructureID] = s.Name
 		row := corpBoardStructure{ID: s.StructureID, Name: structureName(s), Type: b.app.typeNameOrID(b.ctx, s.TypeID), TypeID: s.TypeID,
-			System: b.app.locationTitle(b.ctx, s.SystemID, "solar_system"), Services: s.Services}
+			System: b.app.LocationTitle(b.ctx, s.SystemID, "solar_system"), Services: s.Services}
 		if s.Name == "" {
 			row.ID = 0
 		}
@@ -404,7 +404,7 @@ func (b *corpBoardBuild) members() {
 		if i >= corpBoardMembers {
 			continue
 		}
-		row := corpBoardMember{ID: t.CharacterID, Name: b.app.displayCharacter(b.ctx, t.CharacterID)}
+		row := corpBoardMember{ID: t.CharacterID, Name: b.app.DisplayCharacter(b.ctx, t.CharacterID)}
 		if known {
 			row.Seen = humanDuration(b.now.Sub(seen)) + " ago"
 		}
@@ -412,7 +412,7 @@ func (b *corpBoardBuild) members() {
 			row.Ship = b.app.typeNameOrID(b.ctx, t.ShipTypeID)
 		}
 		if t.LocationID > 0 {
-			row.Location = b.app.corpLocationTitle(b.ctx, t.LocationID, b.names)
+			row.Location = b.app.CorpLocationTitle(b.ctx, t.LocationID, b.names)
 		}
 		v.Rows = append(v.Rows, row)
 	}
@@ -584,7 +584,7 @@ func (b *corpBoardBuild) contractImage(contractID int64) string {
 func (b *corpBoardBuild) kills() {
 	var refs []esi.KillmailRef
 	if reader := b.ref.reader("Director"); reader != 0 {
-		b.app.corpSection(b.ctx, reader, esi.SnapCorpKillmails, &refs)
+		b.app.CorpSection(b.ctx, reader, esi.SnapCorpKillmails, &refs)
 	}
 	if len(refs) > corpBoardKills {
 		refs = refs[:corpBoardKills]
@@ -625,7 +625,7 @@ func (b *corpBoardBuild) claims() {
 	if err != nil || open.Requests == 0 {
 		return
 	}
-	if !b.member || !b.app.ownerPermits(b.ctx, b.standing, owner, permSRP) {
+	if !b.member || !b.app.OwnerPermits(b.ctx, b.standing, owner, permSRP) {
 		return
 	}
 	reqs, err := b.app.queries.ListOpenSRPRequests(b.ctx, db.ListOpenSRPRequestsParams{OwnerKind: owner.Kind, OwnerID: owner.ID, RowLimit: 1})
@@ -661,7 +661,7 @@ func (b *corpBoardBuild) fleets() {
 		}
 		todo := corpTodo{Title: "Nobody has signed up for " + op.Title, Text: "Starts " + op.StartsAt.UTC().Format("Mon, Jan 2, 15:04") + " EVE time.",
 			Due: dueText(op.StartsAt, b.now), Href: opURL(op.ID), Act: "Open fleet"}
-		for _, fit := range b.app.doctrineFitViews(b.ctx, []int64{op.DoctrineID})[op.DoctrineID] {
+		for _, fit := range b.app.DoctrineFitViews(b.ctx, []int64{op.DoctrineID})[op.DoctrineID] {
 			todo.Image = eveimg.TypeRender(fit.ShipTypeID, 64)
 			break
 		}
@@ -684,7 +684,7 @@ func (b *corpBoardBuild) doctrines() {
 			b.board.Doctrines = append(b.board.Doctrines, corpBoardDoctrine{Name: d.Name, Href: doctrineURL(d.ID), Category: d.Category})
 		}
 	}
-	fits := b.app.doctrineFitViews(b.ctx, ids)
+	fits := b.app.DoctrineFitViews(b.ctx, ids)
 	for i, id := range ids {
 		var names []string
 		for _, fit := range fits[id] {

@@ -399,10 +399,10 @@ func (app *Application) loadRegionView(ctx context.Context, id int64) *regionPag
 		switch {
 		case h.AllianceID > 0:
 			line.AllianceID = h.AllianceID
-			line.AllianceName = app.allianceDisplayName(ctx, h.AllianceID)
+			line.AllianceName = app.AllianceDisplayName(ctx, h.AllianceID)
 		case h.CorporationID > 0:
 			line.CorpID = h.CorporationID
-			line.CorpName = app.corpDisplayName(ctx, h.CorporationID)
+			line.CorpName = app.CorpDisplayName(ctx, h.CorporationID)
 		case h.FactionID > 0:
 			line.FactionName = h.FactionName
 			if line.FactionName == "" {
@@ -541,10 +541,10 @@ func (app *Application) loadSystemView(ctx context.Context, id int64) *systemPag
 		switch {
 		case sov.AllianceID > 0:
 			view.SovAllianceID = sov.AllianceID
-			view.SovAllianceName = app.allianceDisplayName(ctx, sov.AllianceID)
+			view.SovAllianceName = app.AllianceDisplayName(ctx, sov.AllianceID)
 		case sov.CorporationID > 0:
 			view.SovCorpID = sov.CorporationID
-			view.SovCorpName = app.corpDisplayName(ctx, sov.CorporationID)
+			view.SovCorpName = app.CorpDisplayName(ctx, sov.CorporationID)
 		case sov.FactionID > 0:
 			view.SovFactionName = sov.FactionName
 			if view.SovFactionName == "" {
@@ -794,7 +794,7 @@ func (app *Application) loadStationView(ctx context.Context, id int64) *stationP
 			}
 		}
 		if view.OwnerCorpName == "" {
-			if name, ok := app.resolvedCorpName(ctx, st.CorporationID); ok && name != "" {
+			if name, ok := app.ResolvedCorpName(ctx, st.CorporationID); ok && name != "" {
 				view.OwnerCorpName = name
 			}
 		}
@@ -968,7 +968,7 @@ func (app *Application) loadSystemStationLines(ctx context.Context, systemID, re
 			}
 		}
 		if line.OwnerCorpName == "" && st.CorporationID > 0 {
-			if name, ok := app.resolvedCorpName(ctx, st.CorporationID); ok && name != "" {
+			if name, ok := app.ResolvedCorpName(ctx, st.CorporationID); ok && name != "" {
 				line.OwnerCorpName = name
 			}
 		}
@@ -1005,13 +1005,13 @@ func stationMarketViewOf(lb db.MarketStationLeaderboard, now time.Time) *station
 	return v
 }
 
-// linkPlace classifies a rendered location title for the name policy:
+// LinkPlace classifies a rendered location title for the name policy:
 // an NPC station links to the station page, a solar system to the
 // system page, and a player structure to the structure page once there
 // is a resolved name or stored context to show. Anything else stays
 // plain text, so a link never lands on a page that cannot render.
 // Cache-only.
-func (app *Application) linkPlace(ctx context.Context, locationID int64, title string) placeRef {
+func (app *Application) LinkPlace(ctx context.Context, locationID int64, title string) placeRef {
 	ref := placeRef{Name: title}
 	if locationID <= 0 {
 		return ref
@@ -1035,15 +1035,15 @@ func (app *Application) linkPlace(ctx context.Context, locationID int64, title s
 	return ref
 }
 
-// linkPlaceMemo is linkPlace with a per-render memo: row-building
+// LinkPlaceMemo is linkPlace with a per-render memo: row-building
 // loops that touch the same locations repeatedly (corp orders,
 // assets, killmails) resolve each location once instead of
 // re-querying the SDE tables per row.
-func (app *Application) linkPlaceMemo(ctx context.Context, memo map[int64]placeRef, locationID int64, title string) placeRef {
+func (app *Application) LinkPlaceMemo(ctx context.Context, memo map[int64]placeRef, locationID int64, title string) placeRef {
 	if ref, ok := memo[locationID]; ok {
 		return ref
 	}
-	ref := app.linkPlace(ctx, locationID, title)
+	ref := app.LinkPlace(ctx, locationID, title)
 	memo[locationID] = ref
 	return ref
 }

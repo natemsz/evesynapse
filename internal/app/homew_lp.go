@@ -79,7 +79,7 @@ func buildLPWidget(ctx context.Context, app *Application, in *widgetInput) any {
 	if !marketHubRegion(regionID) {
 		regionID = defaultMarketRegion
 	}
-	regionName, _ := app.marketRegionName(ctx, regionID)
+	regionName, _ := app.MarketRegionName(ctx, regionID)
 	byCorp := map[int64]*lpCorpRow{}
 	var total int64
 	for _, b := range in.Bundles {

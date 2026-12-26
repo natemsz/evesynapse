@@ -20,9 +20,6 @@ package discord
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	json "github.com/goccy/go-json"
@@ -112,27 +109,6 @@ func (e *StatusError) Error() string {
 func IsStatus(err error, status int) bool {
 	var se *StatusError
 	return errors.As(err, &se) && se.Status == status
-}
-
-// NewVerifier returns a fresh PKCE code_verifier (RFC 7636): 32
-// random bytes, base64url-encoded without padding, 43 characters,
-// inside the RFC's 43-128 range and drawn from its unreserved set.
-// The verifier never leaves the server; only its challenge (see
-// CodeChallenge) goes in the sign-in address, and the verifier is
-// sent once, with the code, when the sign-in comes back.
-func NewVerifier() (string, error) {
-	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(b), nil
-}
-
-// CodeChallenge derives the S256 code_challenge for a verifier:
-// base64url(SHA-256(verifier)), no padding (RFC 7636 section 4.2).
-func CodeChallenge(verifier string) string {
-	sum := sha256.Sum256([]byte(verifier))
-	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
 // AuthURL is where to send a user to connect their Discord account.

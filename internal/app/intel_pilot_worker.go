@@ -127,7 +127,7 @@ func (app *Application) drainPilotNameWants(ctx context.Context, allowance *fetc
 		for _, c := range ids.Corporations {
 			if strings.EqualFold(c.Name, want.DisplayName) {
 				app.esi.StoreCorpName(c.ID, c.Name)
-				if qerr := app.wantCorporation(ctx, c.ID, wantViewed); qerr != nil {
+				if qerr := app.WantCorporation(ctx, c.ID, wantViewed); qerr != nil {
 					logging.Errorf("worker: name wants: queue corporation %d for %q: %v", c.ID, want.DisplayName, qerr)
 				}
 			}
@@ -135,7 +135,7 @@ func (app *Application) drainPilotNameWants(ctx context.Context, allowance *fetc
 		for _, a := range ids.Alliances {
 			if strings.EqualFold(a.Name, want.DisplayName) {
 				app.esi.StoreAllianceName(a.ID, a.Name)
-				if qerr := app.wantAlliance(ctx, a.ID, wantViewed); qerr != nil {
+				if qerr := app.WantAlliance(ctx, a.ID, wantViewed); qerr != nil {
 					logging.Errorf("worker: name wants: queue alliance %d for %q: %v", a.ID, want.DisplayName, qerr)
 				}
 			}
@@ -251,7 +251,7 @@ func (app *Application) drainPilotRecord(ctx context.Context, id int64, allowanc
 		// snapshot by the intel pass; before the first snapshot
 		// it is read from the static data itself.
 		var factions []esi.Faction
-		if !app.loadGlobalSnapshot(ctx, esi.GlobalFactions, &factions) {
+		if !app.LoadGlobalSnapshot(ctx, esi.GlobalFactions, &factions) {
 			rows, err := app.queries.ListSDEFactions(ctx)
 			if err != nil {
 				logging.Errorf("worker: pilot records: read factions for pilot %d: %v", id, err)
@@ -306,12 +306,12 @@ func (app *Application) drainPilotRecord(ctx context.Context, id int64, allowanc
 	// One hop out: who this pilot flies for is what a reader of its
 	// page follows next. Queued behind everything closer.
 	if corp := payload.Profile.CorporationID; corp > 0 {
-		if err := app.wantCorporation(ctx, corp, wantHop); err != nil {
+		if err := app.WantCorporation(ctx, corp, wantHop); err != nil {
 			logging.Errorf("worker: pilot records: note corporation %d of pilot %d: %v", corp, id, err)
 		}
 	}
 	if alliance := payload.Profile.AllianceID; alliance > 0 {
-		if err := app.wantAlliance(ctx, alliance, wantHop); err != nil {
+		if err := app.WantAlliance(ctx, alliance, wantHop); err != nil {
 			logging.Errorf("worker: pilot records: note alliance %d of pilot %d: %v", alliance, id, err)
 		}
 	}

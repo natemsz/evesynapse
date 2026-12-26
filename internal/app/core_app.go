@@ -853,7 +853,7 @@ func (app *Application) Close() {
 	}
 	if app.db != nil {
 		// Views counted since the worker last wrote them.
-		app.flushFitViews(context.Background())
+		app.FlushFitViews(context.Background())
 		app.db.Close()
 	}
 	if app.pool != nil {
@@ -1082,14 +1082,6 @@ func (app *Application) DB() *db.Queries {
 	return app.queries
 }
 
-func (app *Application) ValuationPrices(ctx context.Context) map[int64]esi.MarketPrice {
-	return app.valuationPrices(ctx)
-}
-
-func (app *Application) LoadCorpSnapshot(ctx context.Context, characterID int64, kind string, out any) bool {
-	return app.loadCorpSnapshot(ctx, characterID, kind, out)
-}
-
 func (app *Application) PINotEnabled(ctx context.Context, ch db.Character) bool {
 	return app.piNotEnabled(ctx, ch)
 }
@@ -1113,20 +1105,12 @@ func (app *Application) Render(ctx context.Context, w http.ResponseWriter, statu
 
 func (app *Application) UserID(ctx context.Context) int64 { return app.userID(ctx) }
 
-func (app *Application) LoadGlobalSnapshot(ctx context.Context, kind string, out any) bool {
-	return app.loadGlobalSnapshot(ctx, kind, out)
-}
-
-func (app *Application) UserCorporationIDs(ctx context.Context, userID int64) map[int64]bool {
-	return app.userCorporationIDs(ctx, userID)
-}
-
 func (app *Application) OrgLink(ctx context.Context, corporationID, allianceID int64) template.HTML {
 	return app.orgDisplay(ctx, corporationID, allianceID)
 }
 
 func (app *Application) SystemRef(ctx context.Context, systemID int64) module.PlaceRef {
-	return app.linkPlace(ctx, systemID, app.locationTitle(ctx, systemID, "solar_system"))
+	return app.LinkPlace(ctx, systemID, app.LocationTitle(ctx, systemID, "solar_system"))
 }
 
 // SystemSecurity mirrors the fleet overview's location badge: the
@@ -1284,22 +1268,6 @@ func (app *Application) DiscordConfig() module.DiscordConfig {
 	}
 }
 
-func (app *Application) StandingFor(ctx context.Context, userID int64) (standing.Standing, error) {
-	return app.standingFor(ctx, userID)
-}
-
-func (app *Application) ManageableOwners(ctx context.Context, userID int64) []standing.Owner {
-	return app.manageableOwners(ctx, userID)
-}
-
-func (app *Application) OwnerName(ctx context.Context, o standing.Owner) string {
-	return app.ownerName(ctx, o)
-}
-
-func (app *Application) CorpAlliance(ctx context.Context, corpID int64) (int64, int64) {
-	return app.corpAlliance(ctx, corpID)
-}
-
 func (app *Application) WhoChoices(ctx context.Context, owner standing.Owner) []module.WhoChoice {
 	var out []module.WhoChoice
 	for _, c := range app.whoChoices(ctx, owner) {
@@ -1310,22 +1278,6 @@ func (app *Application) WhoChoices(ctx context.Context, owner standing.Owner) []
 
 func (app *Application) RuleWho(ctx context.Context, owner standing.Owner, rule standing.Rule) string {
 	return app.ruleWho(ctx, owner, db.DiscordRoleRule{Kind: rule.Kind, Ref: rule.Ref})
-}
-
-func (app *Application) ParseRuleWho(ctx context.Context, owner standing.Owner, raw string) (string, string, bool) {
-	return app.parseRuleWho(ctx, owner, raw)
-}
-
-func (app *Application) PickOwner(ctx context.Context, r *http.Request, offered []standing.Owner) (standing.Owner, []module.OwnerOption, bool) {
-	return app.pickOwner(ctx, r, offered)
-}
-
-func (app *Application) ResolvedCorpName(ctx context.Context, corpID int64) (string, bool) {
-	return app.resolvedCorpName(ctx, corpID)
-}
-
-func (app *Application) DisplayCharacter(ctx context.Context, characterID int64) string {
-	return app.displayCharacter(ctx, characterID)
 }
 
 func (app *Application) AnonSim() func(http.Handler) http.Handler {
@@ -1349,10 +1301,6 @@ func (app *Application) SessionCharacterID(ctx context.Context) int64 {
 	return sessionCharID(app.sessions, ctx)
 }
 
-func (app *Application) SlotSkillIDs(ctx context.Context) map[string]int64 {
-	return app.slotSkillIDs(ctx)
-}
-
 func (app *Application) WriteSuggest(w http.ResponseWriter, rows []module.SuggestItem) {
 	out := make([]suggestItem, 0, len(rows))
 	for _, r := range rows {
@@ -1373,10 +1321,6 @@ func (app *Application) LiveSkillqueue(queue esi.Skillqueue, now time.Time) esi.
 	return liveSkillqueue(queue, now)
 }
 
-func (app *Application) RenderFragmentStatus(w http.ResponseWriter, status int, page, define string, data any) {
-	app.renderFragmentStatus(w, status, page, define, data)
-}
-
 func (app *Application) MarketRegions() []module.RegionOption {
 	out := make([]module.RegionOption, 0, len(marketRegions))
 	for _, r := range marketRegions {
@@ -1394,21 +1338,7 @@ func (app *Application) DefaultMarketRegion() int64 { return defaultMarketRegion
 
 func (app *Application) GlobalMarketRegion() int64 { return globalMarketRegion }
 
-func (app *Application) MarketRegionName(ctx context.Context, id int64) (string, bool) {
-	return app.marketRegionName(ctx, id)
-}
-
 func (app *Application) MarketHubName(id int64) (string, bool) { return marketStaticRegionName(id) }
-
-func (app *Application) MarketAllRegions(ctx context.Context) []int64 {
-	return app.marketAllRegions(ctx)
-}
-
-func (app *Application) MarketCombinedRegions() []int64 { return app.marketCombinedRegions() }
-
-func (app *Application) RegionPicks(ctx context.Context, ids []int64, current int64, href func(regionID int64) string) []module.RegionPick {
-	return app.regionPicks(ctx, ids, current, href)
-}
 
 func (app *Application) QueueHistoryWant(ctx context.Context, regionID, typeID int64) error {
 	if isBotRequest(ctx) {
@@ -1425,10 +1355,6 @@ func (app *Application) TypeNameOrID(ctx context.Context, typeID int64) string {
 	return app.typeNameOrID(ctx, typeID)
 }
 
-func (app *Application) DoctrineChosenFor(ctx context.Context, userID int64, raw string) *module.NamedChoice {
-	return app.doctrineChosenFor(ctx, userID, raw)
-}
-
 func (app *Application) FleetRoles() []string { return opFleetRoles }
 
 func (app *Application) FitViewsPending(ctx context.Context, fitID int64) int64 {
@@ -1438,24 +1364,8 @@ func (app *Application) FitViewsPending(ctx context.Context, fitID int64) int64 
 	return app.fitViews.count(fitID)
 }
 
-func (app *Application) PublicPageURL(path string) string { return app.publicPageURL(path) }
-
 func (app *Application) HeadMeta(meta module.PageMeta) template.HTML {
 	return module.RenderPageMeta(meta)
-}
-
-func (app *Application) RefreshPublicFitPages(ctx context.Context) int {
-	return app.refreshPublicFitPages(ctx)
-}
-
-func (app *Application) FlushFitViews(ctx context.Context) { app.flushFitViews(ctx) }
-
-func (app *Application) StoredSnapshot(ctx context.Context, ch db.Character, kind string, out any) error {
-	return app.storedSnapshot(ctx, ch, kind, out)
-}
-
-func (app *Application) RenderFragment(w http.ResponseWriter, page, define string, data any) {
-	app.renderFragment(w, page, define, data)
 }
 
 func (app *Application) SuggestTypes(ctx context.Context, query, pool string, limit int64) []module.SuggestItem {
@@ -1486,44 +1396,8 @@ func (app *Application) RefreshSnapshot(ctx context.Context, ch db.Character, ki
 
 func (app *Application) ModuleEnabled(id string) bool { return moduleCompiledIn(id) }
 
-func (app *Application) StorePublicFitPageNow(ctx context.Context, fitID int64) {
-	app.storePublicFitPageNow(ctx, fitID)
-}
-
-func (app *Application) DoctrineFitDoc(ctx context.Context, userID, fitID int64) (*fitview.FitDoc, bool) {
-	return app.doctrineFitDoc(ctx, userID, fitID)
-}
-
 func (app *Application) KillFitEFT(ctx context.Context, killID int64) (string, int64, bool) {
 	return app.killFitEFTFor(ctx, killID)
-}
-
-func (app *Application) CorpSection(ctx context.Context, characterID int64, kind string, out any) module.CorpSectionState {
-	return app.corpSection(ctx, characterID, kind, out)
-}
-
-func (app *Application) PickCorpPage(ctx context.Context, r *http.Request) (module.CorpPageSelection, bool, error) {
-	return app.pickCorpPage(ctx, r)
-}
-
-func (app *Application) CorpStructureNames(ctx context.Context, characterID int64) map[int64]string {
-	return app.corpStructureNames(ctx, characterID)
-}
-
-func (app *Application) CorpLocationTitle(ctx context.Context, locationID int64, structureNames map[int64]string) string {
-	return app.corpLocationTitle(ctx, locationID, structureNames)
-}
-
-func (app *Application) LinkPlaceMemo(ctx context.Context, memo map[int64]module.PlaceRef, locationID int64, title string) module.PlaceRef {
-	return app.linkPlaceMemo(ctx, memo, locationID, title)
-}
-
-func (app *Application) ResolvedStructureTitle(ctx context.Context, structureID int64) string {
-	return app.resolvedStructureTitle(ctx, structureID)
-}
-
-func (app *Application) TxnCounterparty(ctx context.Context, id int64) (string, bool, bool) {
-	return app.txnCounterparty(ctx, id)
 }
 
 func (app *Application) AssetLocations(ctx context.Context, items []esi.Asset, extraTitles, nameOverrides map[int64]string) any {
@@ -1534,27 +1408,7 @@ func (app *Application) OrderHealthText(myPrice float64, status string, stationB
 	return orderHealthText(myPrice, status, stationBest, regionBest)
 }
 
-func (app *Application) CorpDisplayName(ctx context.Context, corpID int64) string {
-	return app.corpDisplayName(ctx, corpID)
-}
-
-func (app *Application) OwnerPermits(ctx context.Context, st standing.Standing, owner standing.Owner, permission string) bool {
-	return app.ownerPermits(ctx, st, owner, permission)
-}
-
-func (app *Application) OwnerCorporations(ctx context.Context, o standing.Owner) []int64 {
-	return app.ownerCorporations(ctx, o)
-}
-
-func (app *Application) SendEVEMail(ctx context.Context, from db.Character, recipientID int64, recipientType, subject, body string, approvedCost int) error {
-	return app.sendEVEMail(ctx, from, recipientID, recipientType, subject, body, approvedCost)
-}
-
 func (app *Application) ESIRefusalDetail(err error) string { return esiRefusalDetail(err) }
-
-func (app *Application) EconSection(ctx context.Context, characterID int64, kind string, out any) module.EconSectionState {
-	return app.econSection(ctx, characterID, kind, out)
-}
 
 func (app *Application) RelinkURL(moduleID string, characterID int64) string {
 	return relinkURL(moduleID, characterID)
@@ -1568,31 +1422,11 @@ func (app *Application) NoteCharacterWant(ctx context.Context, characterID int64
 	app.notePageWant(ctx, pageWantCharacter, characterID, 0)
 }
 
-func (app *Application) MarkMailReadLocally(ctx context.Context, characterID, mailID int64) {
-	app.markMailReadLocally(ctx, characterID, mailID)
-}
-
-func (app *Application) AttachWalletGraph(ctx context.Context, userID, characterID int64, journal esi.WalletJournal, journalLoaded bool, rangeKey string) any {
-	return app.attachWalletGraph(ctx, userID, characterID, journal, journalLoaded, rangeKey)
-}
-
 func (app *Application) EmptyWalletGraph() any { return &walletGraphView{State: walletGraphEmpty} }
 
 func (app *Application) WalletFlow(ctx context.Context, ch db.Character) any {
 	bundles := app.loadCharSnaps(ctx, ch.UserID, []db.Character{ch}, widgetNeeds(widgetWalletFlow))
 	return app.buildWalletFlow(bundles)
-}
-
-func (app *Application) AllianceDisplayName(ctx context.Context, allianceID int64) string {
-	return app.allianceDisplayName(ctx, allianceID)
-}
-
-func (app *Application) ResolvedCharacterName(ctx context.Context, characterID int64) (string, bool) {
-	return app.resolvedCharacterName(ctx, characterID)
-}
-
-func (app *Application) CharacterLabelPending(ctx context.Context, characterID int64) bool {
-	return app.characterLabelPending(ctx, characterID)
 }
 
 func (app *Application) CachedCharacterName(id int64) (string, bool) {
@@ -1601,52 +1435,12 @@ func (app *Application) CachedCharacterName(id int64) (string, bool) {
 
 func (app *Application) CachedCorpName(id int64) (string, bool) { return app.esi.CachedCorpName(id) }
 
-func (app *Application) LinkPlace(ctx context.Context, locationID int64, title string) module.PlaceRef {
-	return app.linkPlace(ctx, locationID, title)
-}
-
-func (app *Application) EconLocationTitle(ctx context.Context, locationID int64) string {
-	return app.econLocationTitle(ctx, locationID)
-}
-
-func (app *Application) RewriteSnapshot(ctx context.Context, characterID int64, kind string, edit func(payload string) (string, bool)) {
-	app.rewriteSnapshot(ctx, characterID, kind, edit)
-}
-
 func (app *Application) PutESI(ctx context.Context, token, path string, body any) error {
 	return app.esi.PutJSONAuthed(ctx, token, path, body)
 }
 
 func (app *Application) PostESIPublic(ctx context.Context, path string, body, out any) error {
 	return app.esi.PostJSON(ctx, path, body, out)
-}
-
-func (app *Application) HistoryDueAmong(ctx context.Context, candidates []module.MarketKey, limit int) []module.MarketKey {
-	return app.historyDueAmong(ctx, candidates, limit)
-}
-
-func (app *Application) RecordMarketFetchAt(ctx context.Context, kind, state, detail string, at time.Time) {
-	app.recordMarketFetchAt(ctx, kind, state, detail, at)
-}
-
-func (app *Application) HistoryCandidates(ctx context.Context) ([]module.MarketKey, error) {
-	return app.historyCandidates(ctx)
-}
-
-func (app *Application) FetchMarketHistory(ctx context.Context, key module.MarketKey) ([]esi.MarketHistoryDay, error) {
-	return app.fetchMarketHistory(ctx, key)
-}
-
-func (app *Application) NoteStructureIDs(ctx context.Context, ids ...int64) {
-	app.noteStructureIDs(ctx, ids...)
-}
-
-func (app *Application) WantCorporation(ctx context.Context, id, closeness int64) error {
-	return app.wantCorporation(ctx, id, closeness)
-}
-
-func (app *Application) WantAlliance(ctx context.Context, id, closeness int64) error {
-	return app.wantAlliance(ctx, id, closeness)
 }
 
 func (app *Application) ESIGet(ctx context.Context, path string, out any) error {
@@ -1682,23 +1476,12 @@ func (app *Application) PublicOrigin() string { return app.cfg.publicOrigin() }
 func (app *Application) RequireAdmin() func(http.Handler) http.Handler { return app.requireAdmin }
 
 // FitBuilder is the fit foundation over this application's stored state.
-func (app *Application) FitBuilder() *fitview.Builder { return app.fitBuilder() }
+func (app *Application) FitBuilder() *fitview.Builder { return fitview.New(app.queries, app) }
 
-func (app *Application) fitBuilder() *fitview.Builder { return fitview.New(app.queries, app) }
-
-// CachedGroupNames, LoadSnapshot, LocationTitle and SnapshotRoleMissing
-// complete fitview.Env (the name caches, snapshots and price guide the
-// foundation reads).
+// CachedGroupNames, LocationTitle and SnapshotRoleMissing complete
+// fitview.Env (the name caches and price guide the foundation reads).
 func (app *Application) CachedGroupNames(ctx context.Context, ids []int64) map[int64]string {
 	return app.esi.CachedGroupNames(ctx, ids)
-}
-
-func (app *Application) LoadSnapshot(ctx context.Context, characterID int64, kind string, out any) bool {
-	return app.loadCorpSnapshot(ctx, characterID, kind, out)
-}
-
-func (app *Application) LocationTitle(ctx context.Context, id int64, locType string) string {
-	return app.locationTitle(ctx, id, locType)
 }
 
 func (app *Application) SnapshotRoleMissing(ctx context.Context, characterID int64, kind string) bool {

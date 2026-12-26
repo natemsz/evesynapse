@@ -213,7 +213,7 @@ func (app *Application) buildIndustryStructuresView(ctx context.Context, userID 
 			v.Form.StructureID = fromStructID
 			if rawName := strings.TrimSpace(q.Get("name")); rawName != "" {
 				v.Form.Name = rawName
-			} else if title := app.econLocationTitle(ctx, fromStructID); title != "" && !strings.HasPrefix(title, "Structure #") {
+			} else if title := app.EconLocationTitle(ctx, fromStructID); title != "" && !strings.HasPrefix(title, "Structure #") {
 				v.Form.Name = title
 			}
 			if sc, err := app.queries.GetStructureContext(ctx, fromStructID); err == nil {

@@ -229,7 +229,7 @@ func (app *page) restockListedQty(ctx context.Context, r *http.Request) map[int6
 	}
 	for _, link := range links {
 		var orders esi.CharOrders
-		if !app.deps.LoadCorpSnapshot(ctx, link.ID, esi.SnapOrders, &orders) {
+		if !app.deps.LoadSnapshot(ctx, link.ID, esi.SnapOrders, &orders) {
 			continue
 		}
 		for _, o := range orders {

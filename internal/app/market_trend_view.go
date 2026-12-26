@@ -619,7 +619,7 @@ func (app *Application) attachAllRegionStats(ctx context.Context, item *marketIt
 		if name == "" {
 			name = "Region " + strconv.FormatInt(id, 10)
 		}
-		_, market := app.marketRegionName(ctx, id)
+		_, market := app.MarketRegionName(ctx, id)
 		row := marketRegionStatRow{TypeID: item.TypeID, RegionID: id, RegionName: name, Market: market, Active: id == item.RegionID}
 		if regionPriceRow(&row, ipByRegion[id], closes[id], sweptAt[id], now) {
 			out = append(out, row)

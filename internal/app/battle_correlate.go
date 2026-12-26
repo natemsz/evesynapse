@@ -140,7 +140,7 @@ func (app *Application) correlateFight(ctx context.Context, id int64) error {
 			return err
 		}
 		for _, a := range atk {
-			name, ok := app.resolvedCharacterName(ctx, a.CharacterID)
+			name, ok := app.ResolvedCharacterName(ctx, a.CharacterID)
 			unsettled = unsettled || !ok
 			if ok && name != "" {
 				byName[strings.ToLower(name)] = onMail{a.CharacterID, a.ShipTypeID}
@@ -152,7 +152,7 @@ func (app *Application) correlateFight(ctx context.Context, id int64) error {
 		if m.VictimCharacterID == 0 {
 			continue
 		}
-		name, ok := app.resolvedCharacterName(ctx, m.VictimCharacterID)
+		name, ok := app.ResolvedCharacterName(ctx, m.VictimCharacterID)
 		unsettled = unsettled || !ok
 		if ok && name != "" {
 			victimName[m.KillmailID] = name

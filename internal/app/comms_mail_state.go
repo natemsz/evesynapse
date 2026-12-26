@@ -12,13 +12,13 @@ import (
 	"evesynapse/internal/logging"
 )
 
-// rewriteSnapshot edits one stored snapshot payload in place. edit
+// RewriteSnapshot edits one stored snapshot payload in place. edit
 // returns the new payload and whether to store it; the row's
 // fetched_at, cached_until and etag are kept, so ESI's cache window
 // is not extended and the next conditional fetch still compares
 // against what ESI last sent. Best effort: a missing or undecodable
 // snapshot is simply left alone.
-func (app *Application) rewriteSnapshot(ctx context.Context, characterID int64, kind string, edit func(payload string) (string, bool)) {
+func (app *Application) RewriteSnapshot(ctx context.Context, characterID int64, kind string, edit func(payload string) (string, bool)) {
 	snap, err := app.queries.GetSnapshot(ctx, db.GetSnapshotParams{CharacterID: characterID, Kind: kind})
 	if err != nil {
 		return
@@ -37,16 +37,16 @@ func (app *Application) rewriteSnapshot(ctx context.Context, characterID int64, 
 	app.esi.NoteCharacterChanged(characterID)
 }
 
-// markMailReadLocally records a mark-as-read that ESI has accepted in
+// MarkMailReadLocally records a mark-as-read that ESI has accepted in
 // the stored snapshots the mail page renders from: the header list
 // (the unread flag), the label counts (the unread badges), and the
 // open mail's own body snapshot. ESI took the change, but the page
 // reads these copies, and they would otherwise keep showing the mail
 // as unread until the worker's next refresh of each.
-func (app *Application) markMailReadLocally(ctx context.Context, characterID, mailID int64) {
+func (app *Application) MarkMailReadLocally(ctx context.Context, characterID, mailID int64) {
 	var wasUnread bool
 	var labelIDs []int64
-	app.rewriteSnapshot(ctx, characterID, esi.SnapMail, func(payload string) (string, bool) {
+	app.RewriteSnapshot(ctx, characterID, esi.SnapMail, func(payload string) (string, bool) {
 		var headers esi.MailHeaders
 		if json.Unmarshal([]byte(payload), &headers) != nil {
 			return "", false
@@ -65,7 +65,7 @@ func (app *Application) markMailReadLocally(ctx context.Context, characterID, ma
 	})
 
 	if wasUnread {
-		app.rewriteSnapshot(ctx, characterID, esi.SnapMailLabels, func(payload string) (string, bool) {
+		app.RewriteSnapshot(ctx, characterID, esi.SnapMailLabels, func(payload string) (string, bool) {
 			var labels esi.MailLabels
 			if json.Unmarshal([]byte(payload), &labels) != nil {
 				return "", false
@@ -83,7 +83,7 @@ func (app *Application) markMailReadLocally(ctx context.Context, characterID, ma
 		})
 	}
 
-	app.rewriteSnapshot(ctx, characterID, esi.MailBodyKind(mailID), func(payload string) (string, bool) {
+	app.RewriteSnapshot(ctx, characterID, esi.MailBodyKind(mailID), func(payload string) (string, bool) {
 		var mail esi.Mail
 		if json.Unmarshal([]byte(payload), &mail) != nil {
 			return "", false

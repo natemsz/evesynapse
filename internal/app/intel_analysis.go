@@ -129,7 +129,7 @@ func (app *Application) intelSideOf(ctx context.Context, channelID int64) intelS
 	}
 	for _, c := range corps {
 		side.corps[c] = true
-		if a, _ := app.corpAlliance(ctx, c); a > 0 {
+		if a, _ := app.CorpAlliance(ctx, c); a > 0 {
 			side.alliances[a] = true
 		}
 	}
@@ -139,7 +139,7 @@ func (app *Application) intelSideOf(ctx context.Context, channelID int64) intelS
 		switch ch.OwnerKind {
 		case ownerCorporation:
 			side.corps[ch.OwnerID] = true
-			if a, _ := app.corpAlliance(ctx, ch.OwnerID); a > 0 {
+			if a, _ := app.CorpAlliance(ctx, ch.OwnerID); a > 0 {
 				side.alliances[a] = true
 			}
 		case ownerAlliance:
@@ -154,7 +154,7 @@ func (app *Application) intelSideOf(ctx context.Context, channelID int64) intelS
 // ok is false when neither is known (or the lookup is a day old).
 func (app *Application) pilotAffiliation(ctx context.Context, id int64) (corp, alliance int64, ok bool) {
 	if cc, err := app.queries.GetCharacterCorporation(ctx, id); err == nil && cc.CorporationID > 0 {
-		a, _ := app.corpAlliance(ctx, cc.CorporationID)
+		a, _ := app.CorpAlliance(ctx, cc.CorporationID)
 		return cc.CorporationID, a, true
 	}
 	if af, err := app.queries.GetIntelPilotAffiliation(ctx, id); err == nil && time.Since(af.CheckedAt) < intelAffiliationLife {

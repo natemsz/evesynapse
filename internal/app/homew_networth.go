@@ -193,7 +193,7 @@ func (app *Application) netWorthByPlace(ctx context.Context, userID int64, charI
 		title := app.assetLocationTitle(ctx, row.LocationID, row.LocationType, nil, func(typeID int64) string {
 			return fmt.Sprintf("Type #%d", typeID)
 		}, nil)
-		items = append(items, wRankItem{Name: title, Link: placeLink(app.linkPlaceMemo(ctx, memo, row.LocationID, title)),
+		items = append(items, wRankItem{Name: title, Link: placeLink(app.LinkPlaceMemo(ctx, memo, row.LocationID, title)),
 			Value: row.EstValue, Text: iskCompact(row.EstValue), Full: esi.FormatISK(row.EstValue) + " ISK"})
 	}
 	r, _ := wRankedBars("Asset value by location", items, netWorthRanked)

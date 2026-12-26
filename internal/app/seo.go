@@ -59,9 +59,9 @@ func (app *Application) canonicalOrigin() string {
 	return app.cfg.publicOrigin()
 }
 
-// publicPageURL is the absolute address of one of this instance's
+// PublicPageURL is the absolute address of one of this instance's
 // public pages, or "" when the instance has no origin configured.
-func (app *Application) publicPageURL(path string) string {
+func (app *Application) PublicPageURL(path string) string {
 	origin := app.canonicalOrigin()
 	if origin == "" {
 		return ""

@@ -19,12 +19,10 @@ import (
 // explaining why (mirrors the corporation sections' states).
 type econSectionState = module.EconSectionState
 
-// econSection resolves one economy section's display state: a
+// EconSection resolves one economy section's display state: a
 // decoded snapshot wins; otherwise the recorded fetch state
-// decides between the warming note and the failure note. (The
-// loader is loadCorpSnapshot, a plain snapshot-row decode
-// despite the name; it never fetches.)
-func (app *Application) econSection(ctx context.Context, characterID int64, kind string, out any) econSectionState {
+// decides between the warming note and the failure note.
+func (app *Application) EconSection(ctx context.Context, characterID int64, kind string, out any) econSectionState {
 	if at, ok := app.loadSnapshotAt(ctx, characterID, kind, out); ok {
 		return econSectionState{Loaded: true, FetchedAt: at}
 	}
@@ -38,16 +36,16 @@ func (app *Application) econSection(ctx context.Context, characterID int64, kind
 // orderRangeLabel renders an order's range readably: the ESI
 // enum is "station"|"solarsystem"|"region" or a jump count.
 
-// econLocationTitle renders an order/transaction/contract
+// EconLocationTitle renders an order/transaction/contract
 // location: NPC station and system names from the local caches,
 // then the worker-resolved structure name, then a
 // "#<id>".
-func (app *Application) econLocationTitle(ctx context.Context, locationID int64) string {
+func (app *Application) EconLocationTitle(ctx context.Context, locationID int64) string {
 	if name, ok := app.esi.CachedPlaceName(ctx, locationID); ok {
 		return name
 	}
 	if locationID > 1_000_000_000 {
-		if name := app.resolvedStructureTitle(ctx, locationID); name != "" {
+		if name := app.ResolvedStructureTitle(ctx, locationID); name != "" {
 			return name
 		}
 		app.notePageWantFromContext(ctx, pageWantStructure, locationID)
@@ -61,18 +59,18 @@ func (app *Application) econLocationTitle(ctx context.Context, locationID int64)
 // Wallet page: balance header, journal window, transaction window.
 // ---------------------------------------------------------------------------
 
-// txnCounterparty resolves a market-transaction counterparty (no
+// TxnCounterparty resolves a market-transaction counterparty (no
 // kind travels with transactions): a resolved character name
 // means character, a resolved corporation name means
 // corporation, anything else falls back to the character label.
-func (app *Application) txnCounterparty(ctx context.Context, id int64) (name string, isChar, isCorp bool) {
-	if name, settled := app.resolvedCharacterName(ctx, id); settled && name != "" {
+func (app *Application) TxnCounterparty(ctx context.Context, id int64) (name string, isChar, isCorp bool) {
+	if name, settled := app.ResolvedCharacterName(ctx, id); settled && name != "" {
 		return name, true, false
 	}
 	if name, ok := app.esi.CachedCorpName(id); ok && name != "" {
 		return name, false, true
 	}
-	return app.displayCharacter(ctx, id), false, false
+	return app.DisplayCharacter(ctx, id), false, false
 }
 
 // ---------------------------------------------------------------------------

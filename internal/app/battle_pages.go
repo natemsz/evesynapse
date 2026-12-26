@@ -364,7 +364,7 @@ func (app *Application) battleSystemName(ctx context.Context, id int64) string {
 	if id <= 0 {
 		return ""
 	}
-	return app.locationTitle(ctx, id, "solar_system")
+	return app.LocationTitle(ctx, id, "solar_system")
 }
 
 func (app *Application) viewerCharacters(ctx context.Context, userID int64) map[int64]bool {
@@ -573,7 +573,7 @@ func (app *Application) renderMoment(w http.ResponseWriter, r *http.Request, f d
 		return
 	}
 	w.Header().Set("Cache-Control", "private, max-age=300")
-	app.renderFragment(w, "battle.html", "battle-moment", mv)
+	app.RenderFragment(w, "battle.html", "battle-moment", mv)
 }
 
 func (app *Application) battleViewFor(ctx context.Context, f db.BattleFight, owner bool, base string, seq int32) *battleView {
@@ -592,7 +592,7 @@ func (app *Application) battleViewFor(ctx context.Context, f db.BattleFight, own
 	}
 	if f.Shared {
 		path := fmt.Sprintf("/intel/fight/s/%s/", f.ShareToken)
-		if v.ShareURL = app.publicPageURL(path); v.ShareURL == "" {
+		if v.ShareURL = app.PublicPageURL(path); v.ShareURL == "" {
 			v.ShareURL = path
 		}
 	}
@@ -877,7 +877,7 @@ func (app *Application) battleKillRow(ctx context.Context, k db.BattleFightKill)
 		Ship: app.typeNameOrID(ctx, k.ShipTypeID), ShipTypeID: k.ShipTypeID,
 	}
 	if row.Victim == "" && k.VictimCharacterID > 0 {
-		row.Victim = app.displayCharacter(ctx, k.VictimCharacterID)
+		row.Victim = app.DisplayCharacter(ctx, k.VictimCharacterID)
 	}
 	if k.ValueIsk.Valid {
 		row.Value = iskCompact(k.ValueIsk.Float64)

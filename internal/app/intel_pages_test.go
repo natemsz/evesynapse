@@ -456,11 +456,11 @@ func TestUserCorporationIDsAreScopedToTheUser(t *testing.T) {
 		t.Fatalf("seed corp B: %v", err)
 	}
 
-	corpsA := app.userCorporationIDs(ctx, userA.ID)
+	corpsA := app.UserCorporationIDs(ctx, userA.ID)
 	if len(corpsA) != 1 || !corpsA[98000001] {
 		t.Fatalf("user A corps: %v, want only 98000001", corpsA)
 	}
-	corpsB := app.userCorporationIDs(ctx, userB.ID)
+	corpsB := app.UserCorporationIDs(ctx, userB.ID)
 	if len(corpsB) != 1 || !corpsB[98000002] {
 		t.Fatalf("user B corps: %v, want only 98000002", corpsB)
 	}

@@ -33,7 +33,7 @@ type fleetPermissionsView struct {
 func (app *Application) handOverOwners(r *http.Request, v fleetViewer) []orgOwner {
 	var out []orgOwner
 	for _, owner := range v.owners() {
-		if owner.Kind != ownerCorporation && app.holdsProgramme(r.Context(), v.Standing, owner, permDoctrines) {
+		if owner.Kind != ownerCorporation && app.HoldsProgramme(r.Context(), v.Standing, owner, permDoctrines) {
 			out = append(out, owner)
 		}
 	}
@@ -76,7 +76,7 @@ func (app *Application) handleFleetPermissions(w http.ResponseWriter, r *http.Re
 	}
 	view := &fleetPermissionsView{Corporations: len(app.directedCorps(ctx, v.UserID)) > 0}
 	data := pageData{ShellData: app.PublicShell(ctx), FleetPermissions: view}
-	if owner, options, ok := app.pickOwner(ctx, r, app.handOverOwners(r, v)); ok {
+	if owner, options, ok := app.PickOwner(ctx, r, app.handOverOwners(r, v)); ok {
 		view.Head, view.OwnerKey = app.OwnerHead(ctx, owner, options, module.OwnerPermissions), owner.Key()
 		programmes := []string{permFleets, permDoctrines}
 		if app.ModuleEnabled("srp") {

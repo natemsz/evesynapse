@@ -76,11 +76,11 @@ func (app *Application) wantPilot(ctx context.Context, id, closeness int64) erro
 	return app.queries.UpsertPilotWant(ctx, db.UpsertPilotWantParams{CharacterID: id, Priority: closeness, NotedAt: timeSet(time.Now().UTC())})
 }
 
-func (app *Application) wantCorporation(ctx context.Context, id, closeness int64) error {
+func (app *Application) WantCorporation(ctx context.Context, id, closeness int64) error {
 	return app.queries.UpsertCorporationWant(ctx, db.UpsertCorporationWantParams{CorporationID: id, Priority: closeness, NotedAt: timeSet(time.Now().UTC())})
 }
 
-func (app *Application) wantAlliance(ctx context.Context, id, closeness int64) error {
+func (app *Application) WantAlliance(ctx context.Context, id, closeness int64) error {
 	return app.queries.UpsertAllianceWant(ctx, db.UpsertAllianceWantParams{AllianceID: id, Priority: closeness, NotedAt: timeSet(time.Now().UTC())})
 }
 
@@ -168,7 +168,7 @@ func (app *Application) notePageWant(ctx context.Context, kind pageWantKind, id 
 			}
 		}
 	case pageWantStructure:
-		app.noteStructureIDs(ctx, id)
+		app.NoteStructureIDs(ctx, id)
 	case pageWantHistory:
 		// A signed-out view asks for history only in the hub regions
 		// (and the global PLEX market): a crawler walking every
@@ -184,11 +184,11 @@ func (app *Application) notePageWant(ctx context.Context, kind pageWantKind, id 
 			}
 		}
 	case pageWantCorporation:
-		if err := app.wantCorporation(ctx, id, viewedPriority(ctx)); err != nil {
+		if err := app.WantCorporation(ctx, id, viewedPriority(ctx)); err != nil {
 			logging.Errorf("pagewant: note corporation want for %d: %v", id, err)
 		}
 	case pageWantAlliance:
-		if err := app.wantAlliance(ctx, id, viewedPriority(ctx)); err != nil {
+		if err := app.WantAlliance(ctx, id, viewedPriority(ctx)); err != nil {
 			logging.Errorf("pagewant: note alliance want for %d: %v", id, err)
 		}
 	case pageWantPlace:
@@ -245,12 +245,12 @@ func (app *Application) notePageWantFromContext(ctx context.Context, kind pageWa
 	app.notePageWant(ctx, kind, id, 0)
 }
 
-// resolvedCharacterName answers a character's name from every
+// ResolvedCharacterName answers a character's name from every
 // local tier, in-process cache, a ready pilot record, a linked
 // character row, without fetching. settled reports whether the
 // local tiers have a final answer (a name, or a record that the
 // character does not answer), so callers can stop waiting.
-func (app *Application) resolvedCharacterName(ctx context.Context, characterID int64) (name string, settled bool) {
+func (app *Application) ResolvedCharacterName(ctx context.Context, characterID int64) (name string, settled bool) {
 	if n, ok := app.esi.CachedCharacterName(characterID); ok && n != "" {
 		return n, true
 	}
@@ -278,11 +278,11 @@ func (app *Application) resolvedCharacterName(ctx context.Context, characterID i
 	return "", false
 }
 
-// displayCharacter is characterDisplay with page urgency: on a
+// DisplayCharacter is characterDisplay with page urgency: on a
 // page, an unresolved character both falls back to the honest
 // "#<id>" label and leaves a viewed-priority want behind.
-func (app *Application) displayCharacter(ctx context.Context, characterID int64) string {
-	if name, settled := app.resolvedCharacterName(ctx, characterID); settled && name != "" {
+func (app *Application) DisplayCharacter(ctx context.Context, characterID int64) string {
+	if name, settled := app.ResolvedCharacterName(ctx, characterID); settled && name != "" {
 		return name
 	} else if settled {
 		return fmt.Sprintf("Character #%d", characterID)
@@ -291,11 +291,11 @@ func (app *Application) displayCharacter(ctx context.Context, characterID int64)
 	return fmt.Sprintf("Character #%d", characterID)
 }
 
-// characterLabelPending reports whether a character label is
+// CharacterLabelPending reports whether a character label is
 // still waiting on its first local answer (used to render the
 // live region instead of the bare fallback).
-func (app *Application) characterLabelPending(ctx context.Context, characterID int64) bool {
-	_, settled := app.resolvedCharacterName(ctx, characterID)
+func (app *Application) CharacterLabelPending(ctx context.Context, characterID int64) bool {
+	_, settled := app.ResolvedCharacterName(ctx, characterID)
 	return !settled
 }
 
@@ -304,13 +304,13 @@ func (app *Application) characterLabelPending(ctx context.Context, characterID i
 func (app *Application) pageWantSettled(ctx context.Context, want pageWant) bool {
 	switch want.Kind {
 	case pageWantCharacter, pageWantPilot:
-		_, settled := app.resolvedCharacterName(ctx, want.ID)
+		_, settled := app.ResolvedCharacterName(ctx, want.ID)
 		return settled
 	case pageWantTypeDescription:
 		_, settled := app.descriptionState(ctx, want.ID)
 		return settled
 	case pageWantStructure:
-		if name := app.resolvedStructureTitle(ctx, want.ID); name != "" {
+		if name := app.ResolvedStructureTitle(ctx, want.ID); name != "" {
 			return true
 		}
 		row, err := app.queries.GetStructureName(ctx, want.ID)
@@ -334,7 +334,7 @@ func (app *Application) pageWantSettled(ctx context.Context, want pageWant) bool
 		_, ok := app.esi.CachedPlaceName(ctx, want.ID)
 		return ok
 	case pageWantGuidePrices:
-		return app.valuationPrices(ctx) != nil
+		return app.ValuationPrices(ctx) != nil
 	}
 	return true
 }
@@ -456,14 +456,14 @@ func numbered(kind string) func(int64) string {
 func (app *Application) handleCharacterLabelFragment(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	labelFragment(w, r, numbered("Character"),
-		func(id int64) (string, bool) { return app.resolvedCharacterName(ctx, id) },
+		func(id int64) (string, bool) { return app.ResolvedCharacterName(ctx, id) },
 		func(id int64, name string) template.HTML { return charLink(app.viewerCharSet(ctx), id, name) })
 }
 
 func (app *Application) handleCorporationLabelFragment(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	labelFragment(w, r, numbered("Corporation"),
-		func(id int64) (string, bool) { return app.resolvedCorpName(ctx, id) }, corpLink)
+		func(id int64) (string, bool) { return app.ResolvedCorpName(ctx, id) }, corpLink)
 }
 
 func (app *Application) handleAllianceLabelFragment(w http.ResponseWriter, r *http.Request) {
@@ -485,5 +485,5 @@ func (app *Application) handlePlaceLabelFragment(w http.ResponseWriter, r *http.
 	ctx := r.Context()
 	labelFragment(w, r, placeFallbackLabel,
 		func(id int64) (string, bool) { return app.resolvedPlaceName(ctx, id) },
-		func(id int64, name string) template.HTML { return placeLink(app.linkPlace(ctx, id, name)) })
+		func(id int64, name string) template.HTML { return placeLink(app.LinkPlace(ctx, id, name)) })
 }

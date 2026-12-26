@@ -180,7 +180,7 @@ func (app *mod) handleCalendar(w http.ResponseWriter, r *http.Request) {
 		}
 		detail.Answers = calendarAnswers(current)
 		var ev esi.CalendarEvent
-		if app.deps.LoadCorpSnapshot(ctx, active.CharacterID, esi.CalendarEventKind(eventID), &ev) {
+		if app.deps.LoadSnapshot(ctx, active.CharacterID, esi.CalendarEventKind(eventID), &ev) {
 			detail.Title = ev.Title
 			detail.Date = humanize.Finish(ev.Date)
 			detail.DateRaw = ev.Date
@@ -192,7 +192,7 @@ func (app *mod) handleCalendar(w http.ResponseWriter, r *http.Request) {
 				detail.Duration = humanize.Duration(time.Duration(ev.Duration) * time.Minute)
 			}
 			var attendees esi.CalendarAttendees
-			if app.deps.LoadCorpSnapshot(ctx, active.CharacterID, esi.CalendarAttendeesKind(eventID), &attendees) {
+			if app.deps.LoadSnapshot(ctx, active.CharacterID, esi.CalendarAttendeesKind(eventID), &attendees) {
 				for _, a := range attendees {
 					detail.Attendees = append(detail.Attendees, calendarAttendeeRow{
 						Name:     app.deps.DisplayCharacter(ctx, a.CharacterID),

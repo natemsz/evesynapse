@@ -116,7 +116,7 @@ func (app *mod) handleWallet(w http.ResponseWriter, r *http.Request) {
 
 	// Balance header reuses the existing wallet snapshot.
 	var balance float64
-	if app.deps.LoadCorpSnapshot(ctx, active.CharacterID, esi.SnapWallet, &balance) {
+	if app.deps.LoadSnapshot(ctx, active.CharacterID, esi.SnapWallet, &balance) {
 		view.Balance = esi.FormatISK(balance)
 		view.BalanceOK = true
 	}
@@ -212,7 +212,7 @@ func (app *mod) handleWallet(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		var b float64
-		if app.deps.LoadCorpSnapshot(ctx, l.ID, esi.SnapWallet, &b) {
+		if app.deps.LoadSnapshot(ctx, l.ID, esi.SnapWallet, &b) {
 			total += b
 		}
 	}
@@ -276,7 +276,7 @@ func (app *mod) handleWalletGraphFragment(w http.ResponseWriter, r *http.Request
 		return
 	}
 	var journal esi.WalletJournal
-	loaded := app.deps.LoadCorpSnapshot(ctx, active.CharacterID, esi.SnapWalletJournal, &journal)
+	loaded := app.deps.LoadSnapshot(ctx, active.CharacterID, esi.SnapWalletJournal, &journal)
 	if !loaded {
 		journal = nil
 	}

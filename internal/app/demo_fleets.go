@@ -1354,7 +1354,7 @@ func (app *Application) handleFleetExample(w http.ResponseWriter, r *http.Reques
 		fits[i].Href = ""
 	}
 	page := &fleetExampleView{
-		Live: view, Title: op.Title, Owner: app.ownerName(ctx, opOwner(op)),
+		Live: view, Title: op.Title, Owner: app.OwnerName(ctx, opOwner(op)),
 		Doctrine: op.Doctrine, FormUp: op.FormUp, About: op.Description, Fits: fits,
 	}
 	w.Header().Set("X-Robots-Tag", "noindex")

@@ -995,7 +995,7 @@ func (app *Application) buildAssetInspector(ctx context.Context, cd *assetCharDa
 	}
 
 	fitDoc := assetFitDoc(cd, ship, lk)
-	insp.EFT = app.fitBuilder().FormatEFT(ctx, fitDoc)
+	insp.EFT = app.FitBuilder().FormatEFT(ctx, fitDoc)
 	if raw, err := json.Marshal(fitDoc); err == nil {
 		insp.FitDocJSON = string(raw)
 	}

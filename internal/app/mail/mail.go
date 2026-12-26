@@ -129,7 +129,7 @@ func (app *mod) handleMail(w http.ResponseWriter, r *http.Request) {
 	// Label set: names for header chips + the total unread count.
 	labelNames := make(map[int64]string)
 	var labels esi.MailLabels
-	if app.deps.LoadCorpSnapshot(ctx, active.CharacterID, esi.SnapMailLabels, &labels) {
+	if app.deps.LoadSnapshot(ctx, active.CharacterID, esi.SnapMailLabels, &labels) {
 		view.UnreadCount = labels.TotalUnreadCount
 		view.UnreadKnown = true
 		for _, l := range labels.Labels {
@@ -142,7 +142,7 @@ func (app *mod) handleMail(w http.ResponseWriter, r *http.Request) {
 	// Mailing-list names resolve body recipients.
 	listNames := make(map[int64]string)
 	var lists esi.MailLists
-	if app.deps.LoadCorpSnapshot(ctx, active.CharacterID, esi.SnapMailLists, &lists) {
+	if app.deps.LoadSnapshot(ctx, active.CharacterID, esi.SnapMailLists, &lists) {
 		for _, l := range lists {
 			listNames[l.MailingListID] = l.Name
 		}
@@ -169,7 +169,7 @@ func (app *mod) handleMail(w http.ResponseWriter, r *http.Request) {
 			}
 			chLabels := make(map[int64]string)
 			var ls esi.MailLabels
-			if app.deps.LoadCorpSnapshot(ctx, ch.CharacterID, esi.SnapMailLabels, &ls) {
+			if app.deps.LoadSnapshot(ctx, ch.CharacterID, esi.SnapMailLabels, &ls) {
 				total += ls.TotalUnreadCount
 				for _, l := range ls.Labels {
 					chLabels[l.LabelID] = l.Name
@@ -193,7 +193,7 @@ func (app *mod) handleMail(w http.ResponseWriter, r *http.Request) {
 		view.DetailID = mailID
 		view.CanMarkRead = module.CharacterHasScope(active, module.MailOrganizeScope)
 		var mail esi.Mail
-		if app.deps.LoadCorpSnapshot(ctx, active.CharacterID, esi.MailBodyKind(mailID), &mail) {
+		if app.deps.LoadSnapshot(ctx, active.CharacterID, esi.MailBodyKind(mailID), &mail) {
 			detail := &mailDetail{
 				Subject: mail.Subject,
 				From:    app.deps.DisplayCharacter(ctx, mail.From),

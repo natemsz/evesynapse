@@ -38,7 +38,7 @@ func (app *Application) srpPilotName(ctx context.Context, characterID int64) str
 	if ch, err := app.queries.GetCharacter(ctx, characterID); err == nil && ch.Name != "" {
 		return ch.Name
 	}
-	return app.displayCharacter(ctx, characterID)
+	return app.DisplayCharacter(ctx, characterID)
 }
 
 // notifySRPEvents: what ship replacement tells an account.
@@ -86,7 +86,7 @@ func (app *Application) notifySRPEvents(ctx context.Context, c *notifyCollector,
 			continue
 		}
 		addOwner(orgOwner{Kind: ownerCorporation, ID: row.CorporationID})
-		if alliance, _ := app.corpAlliance(ctx, row.CorporationID); alliance != 0 {
+		if alliance, _ := app.CorpAlliance(ctx, row.CorporationID); alliance != 0 {
 			addOwner(orgOwner{Kind: ownerAlliance, ID: alliance})
 		}
 	}
@@ -135,7 +135,7 @@ func (app *Application) notifySRPEvents(ctx context.Context, c *notifyCollector,
 	if err != nil || len(open) == 0 {
 		return
 	}
-	st, err := app.standingFor(ctx, userID)
+	st, err := app.StandingFor(ctx, userID)
 	if err != nil {
 		return
 	}
@@ -147,7 +147,7 @@ func (app *Application) notifySRPEvents(ctx context.Context, c *notifyCollector,
 		owner := orgOwner{Kind: req.OwnerKind, ID: req.OwnerID}
 		may, known := handles[owner]
 		if !known {
-			may = app.ownerPermits(ctx, st, owner, permSRP)
+			may = app.OwnerPermits(ctx, st, owner, permSRP)
 			handles[owner] = may
 		}
 		if !may {

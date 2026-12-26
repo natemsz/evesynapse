@@ -228,18 +228,13 @@ func (r *editRows) distance(a, b string, limit int) int {
 	return prev[len(b)]
 }
 
-// correctSearch is q read with its misspellings fixed against the
+// CorrectSearch is q read with its misspellings fixed against the
 // static data names, for a search that found nothing as typed; ok
 // is false when there is no snapshot or nothing to fix.
-func (app *Application) correctSearch(q string) (string, bool) {
+func (app *Application) CorrectSearch(q string) (string, bool) {
 	snap := app.searchSnapshot()
 	if snap == nil || snap.vocab == nil {
 		return q, false
 	}
 	return snap.vocab.correct(q)
-}
-
-// CorrectSearch is correctSearch for the feature modules.
-func (app *Application) CorrectSearch(q string) (string, bool) {
-	return app.correctSearch(q)
 }

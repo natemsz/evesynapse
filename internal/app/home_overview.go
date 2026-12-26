@@ -768,18 +768,18 @@ func (app *Application) buildFleet(ctx context.Context, userID int64, bundles []
 			tagSeen[tag] = true
 		}
 		if b.location != nil {
-			row.SystemName = app.locationTitle(ctx, b.location.SolarSystemID, "solar_system")
-			row.SystemRef = app.linkPlace(ctx, b.location.SolarSystemID, row.SystemName)
+			row.SystemName = app.LocationTitle(ctx, b.location.SolarSystemID, "solar_system")
+			row.SystemRef = app.LinkPlace(ctx, b.location.SolarSystemID, row.SystemName)
 			if sys, serr := app.queries.GetSDESystem(ctx, b.location.SolarSystemID); serr == nil {
 				row.SecText, row.SecTier = secRound(sys.Security)
 				row.SecKnown = true
 			}
 			if b.location.StationID > 0 {
-				row.DockedName = app.locationTitle(ctx, b.location.StationID, "station")
-				row.DockedRef = app.linkPlace(ctx, b.location.StationID, row.DockedName)
+				row.DockedName = app.LocationTitle(ctx, b.location.StationID, "station")
+				row.DockedRef = app.LinkPlace(ctx, b.location.StationID, row.DockedName)
 			} else if b.location.StructureID > 0 {
-				row.DockedName = app.locationTitle(ctx, b.location.StructureID, "structure")
-				row.DockedRef = app.linkPlace(ctx, b.location.StructureID, row.DockedName)
+				row.DockedName = app.LocationTitle(ctx, b.location.StructureID, "structure")
+				row.DockedRef = app.LinkPlace(ctx, b.location.StructureID, row.DockedName)
 			}
 		}
 		if b.ship != nil {

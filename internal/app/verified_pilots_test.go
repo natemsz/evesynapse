@@ -42,12 +42,12 @@ func TestVerifiedPilotCannotManageAnything(t *testing.T) {
 	}
 
 	owner := standing.Owner{Kind: standing.OwnerCommunity, ID: community.ID}
-	st, err := app.standingFor(ctx, 0)
+	st, err := app.StandingFor(ctx, 0)
 	if err != nil {
 		t.Fatalf("standing: %v", err)
 	}
 	for _, permission := range []string{permSRP, permDoctrines, permFleets} {
-		if app.ownerPermits(ctx, st, owner, permission) {
+		if app.OwnerPermits(ctx, st, owner, permission) {
 			t.Errorf("a verified pilot runs the community's %s", permission)
 		}
 	}

@@ -109,7 +109,7 @@ func (app *Application) buildUpkeep(ctx context.Context, userID int64) *upkeepWi
 			continue
 		}
 		var structures esi.CorpStructures
-		if !app.loadCorpSnapshot(ctx, reader, esi.SnapCorpStructures, &structures) {
+		if !app.LoadSnapshot(ctx, reader, esi.SnapCorpStructures, &structures) {
 			continue
 		}
 		view := upkeepCorpView{Name: app.pulseCorpName(ctx, ref)}

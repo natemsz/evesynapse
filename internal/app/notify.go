@@ -1276,7 +1276,7 @@ func (app *Application) fleetOwnersOfUser(ctx context.Context, userID int64) ([]
 		note(orgOwner{Kind: ownerCorporation, ID: row.CorporationID}, row.CharacterID)
 		alliance, known := alliances[row.CorporationID]
 		if !known {
-			alliance, _ = app.corpAlliance(ctx, row.CorporationID)
+			alliance, _ = app.CorpAlliance(ctx, row.CorporationID)
 			alliances[row.CorporationID] = alliance
 		}
 		if alliance != 0 {
@@ -1344,7 +1344,7 @@ func (app *Application) fleetsMemberMaySee(ctx context.Context, userID int64, op
 func (app *Application) settledOwnerName(ctx context.Context, owner orgOwner) string {
 	switch owner.Kind {
 	case ownerCorporation:
-		if name, settled := app.resolvedCorpName(ctx, owner.ID); settled {
+		if name, settled := app.ResolvedCorpName(ctx, owner.ID); settled {
 			return name
 		}
 	case ownerAlliance:

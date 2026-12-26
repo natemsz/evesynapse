@@ -960,7 +960,7 @@ func (app *Application) buildAssetDirectory(ctx context.Context, userID int64, d
 			Stacks: a.stacks, Ships: a.ships, Items: a.items,
 			Value: a.value, volume: a.volume, HasValue: a.priced > 0, Unpriced: a.stacks - a.priced,
 		}
-		e.Loc = app.linkPlaceMemo(ctx, placeMemo, locID, title)
+		e.Loc = app.LinkPlaceMemo(ctx, placeMemo, locID, title)
 		if a.priced > 0 {
 			e.ValueText = assetISK(a.value)
 		}

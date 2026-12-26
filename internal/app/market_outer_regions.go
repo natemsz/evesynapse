@@ -312,21 +312,21 @@ var hubPickTags = map[int64]string{
 	10000042: "Hek",
 }
 
-// marketAllRegions lists every region the market sweeps for items:
+// MarketAllRegions lists every region the market sweeps for items:
 // the trade hubs, then the outer regions. The global market is not
 // among them; it carries only its own items.
-func (app *Application) marketAllRegions(ctx context.Context) []int64 {
+func (app *Application) MarketAllRegions(ctx context.Context) []int64 {
 	return append(marketHubRegionIDs(), app.marketOuterRegions(ctx)...)
 }
 
-// regionPicks builds a region picker's options for ids: Universe and
+// RegionPicks builds a region picker's options for ids: Universe and
 // Trade hubs when given, then the hubs in the given order, then every
 // other region by name. current is active; href, when given, is each
 // option's address (link mode).
-func (app *Application) regionPicks(ctx context.Context, ids []int64, current int64, href func(regionID int64) string) []module.RegionPick {
+func (app *Application) RegionPicks(ctx context.Context, ids []int64, current int64, href func(regionID int64) string) []module.RegionPick {
 	var combined, hubs, others []module.RegionPick
 	for _, id := range ids {
-		name, ok := app.marketRegionName(ctx, id)
+		name, ok := app.MarketRegionName(ctx, id)
 		if !ok {
 			continue
 		}

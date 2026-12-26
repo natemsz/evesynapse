@@ -1266,7 +1266,7 @@ func (app *Application) fillFleetInvite(ctx context.Context, view *fleetLiveView
 		if s.Response != opYes || inFleet[s.CharacterID] {
 			continue
 		}
-		row := fleetInviteRow{ID: s.CharacterID, Name: app.displayCharacter(ctx, s.CharacterID), Ready: s.ReadyAt.Valid}
+		row := fleetInviteRow{ID: s.CharacterID, Name: app.DisplayCharacter(ctx, s.CharacterID), Ready: s.ReadyAt.Valid}
 		if row.Ready {
 			readyAt[row.ID] = s.ReadyAt.Time
 			row.ReadyFor = fleetRunningText(now.Sub(s.ReadyAt.Time))
@@ -1310,7 +1310,7 @@ func (app *Application) fillFleetInvite(ctx context.Context, view *fleetLiveView
 	// through has allowed them. Its owner is offered the grant.
 	view.InviteAction = "/fleets/" + strconv.FormatInt(op.ID, 10) + "/invite"
 	if boss := op.CaptureBossID; boss != 0 {
-		view.InviteFrom = app.displayCharacter(ctx, boss)
+		view.InviteFrom = app.DisplayCharacter(ctx, boss)
 		if ch, err := app.queries.GetCharacter(ctx, boss); err == nil && scopeSet(ch.Scopes)[fleetInviteScope] {
 			view.CanInvite = true
 		} else if slices.ContainsFunc(v.Characters, func(c accountCharacter) bool { return c.CharacterID == boss }) {
@@ -1364,7 +1364,7 @@ func (app *Application) handleFleetLive(w http.ResponseWriter, r *http.Request) 
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	app.renderFragment(w, "fleet_composition.html", "fleet-live", app.fleetLiveFor(ctx, op, v, a, live, fleetListQueryOf(r), time.Now()))
+	app.RenderFragment(w, "fleet_composition.html", "fleet-live", app.fleetLiveFor(ctx, op, v, a, live, fleetListQueryOf(r), time.Now()))
 }
 
 // parseFleetTags reads the tag box: comma separated, short, no repeats.
@@ -1505,7 +1505,7 @@ func (app *Application) handleFleetTry(w http.ResponseWriter, r *http.Request) {
 	if page, _ := strconv.Atoi(r.FormValue("page")); page > 0 {
 		q.Page = page
 	}
-	app.renderFragment(w, "fleet_composition.html", "fleet-live", app.fleetLiveFor(ctx, op, v, a, live, q, time.Now()))
+	app.RenderFragment(w, "fleet_composition.html", "fleet-live", app.fleetLiveFor(ctx, op, v, a, live, q, time.Now()))
 }
 
 // saveFleetPilot replaces one pilot's role and tags together.

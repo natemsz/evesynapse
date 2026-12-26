@@ -393,7 +393,7 @@ func (app *Application) markSheetSkills(ctx context.Context, v *itemSheetView) {
 	}
 	pilot := app.actingCharacterID(ctx, chars)
 	var skills esi.Skills
-	if pilot == 0 || !app.loadCorpSnapshot(ctx, pilot, esi.SnapSkills, &skills) {
+	if pilot == 0 || !app.LoadSnapshot(ctx, pilot, esi.SnapSkills, &skills) {
 		return
 	}
 	levels := fitview.ActiveSkillLevels(skills)

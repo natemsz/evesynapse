@@ -49,7 +49,7 @@ func TestPublicFitPageMirrorsTool(t *testing.T) {
 	app.cfg.eveCallbackURL = "https://node.example.org/auth/callback" // share links need an origin
 	// The fixture row was inserted, not saved through the editor:
 	// its page is built the way the worker builds it.
-	if n := app.refreshPublicFitPages(ctx); n != 1 {
+	if n := app.RefreshPublicFitPages(ctx); n != 1 {
 		t.Fatalf("built %d public fit pages, want 1", n)
 	}
 	code, body := getSwapPage(t, app, nil, publicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/")
@@ -111,7 +111,7 @@ func TestPublicFitPageTooltips(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create fitting: %v", err)
 	}
-	app.refreshPublicFitPages(ctx)
+	app.RefreshPublicFitPages(ctx)
 	code, body := getSwapPage(t, app, nil, publicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/")
 	if code != http.StatusOK {
 		t.Fatalf("public fit page (anonymous): status %d, want 200", code)
@@ -152,7 +152,7 @@ func TestPrefetchIsNotAView(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create fitting: %v", err)
 	}
-	app.refreshPublicFitPages(ctx)
+	app.RefreshPublicFitPages(ctx)
 	handler := app.Handler()
 	get := func(prefetch bool) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodGet, publicFitsPath+"fit/"+strconv.FormatInt(row.ID, 10)+"/", nil)
@@ -241,7 +241,7 @@ func TestPublicFitCostIsHullPlusParts(t *testing.T) {
 	if stored, limited := app.refreshGuidePrices(ctx); limited || !stored {
 		t.Fatalf("guide refresh = (stored %v, limited %v), want (true, false)", stored, limited)
 	}
-	if n := app.refreshPublicFitPages(ctx); n != 1 {
+	if n := app.RefreshPublicFitPages(ctx); n != 1 {
 		t.Fatalf("built %d public fit pages, want 1", n)
 	}
 
@@ -313,7 +313,7 @@ func TestPublicFitCostBuildTier(t *testing.T) {
 	if stored, limited := app.refreshGuidePrices(ctx); limited || !stored {
 		t.Fatalf("guide refresh = (stored %v, limited %v), want (true, false)", stored, limited)
 	}
-	if n := app.refreshPublicFitPages(ctx); n != 1 {
+	if n := app.RefreshPublicFitPages(ctx); n != 1 {
 		t.Fatalf("built %d public fit pages, want 1", n)
 	}
 
@@ -382,7 +382,7 @@ func TestPublicFitPageRebuildsStaleBodyFormat(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create fitting: %v", err)
 	}
-	if n := app.refreshPublicFitPages(ctx); n != 1 {
+	if n := app.RefreshPublicFitPages(ctx); n != 1 {
 		t.Fatalf("built %d public fit pages, want 1", n)
 	}
 	page, err := q.GetPublicFitPage(ctx, row.ID)
@@ -399,7 +399,7 @@ func TestPublicFitPageRebuildsStaleBodyFormat(t *testing.T) {
 		`UPDATE public_fit_pages SET body_format = 0 WHERE fit_id = $1`, row.ID); err != nil {
 		t.Fatalf("stamp stale format: %v", err)
 	}
-	if n := app.refreshPublicFitPages(ctx); n != 1 {
+	if n := app.RefreshPublicFitPages(ctx); n != 1 {
 		t.Fatalf("rebuilt %d public fit pages after a format change, want 1", n)
 	}
 	if _, ok := app.loadPublicFitStored(ctx, row.ID, page.FitUpdatedAt); !ok {
@@ -418,7 +418,7 @@ func TestPublicFitPageRebuildsStaleBodyFormat(t *testing.T) {
 	if _, err := q.GetPublicFitPage(ctx, row.ID); err == nil {
 		t.Error("the stale-format stored page was kept, want it dropped for rebuild")
 	}
-	if n := app.refreshPublicFitPages(ctx); n != 1 {
+	if n := app.RefreshPublicFitPages(ctx); n != 1 {
 		t.Fatalf("rebuilt %d public fit pages after dropping a stale format, want 1", n)
 	}
 
@@ -436,7 +436,7 @@ func TestPublicFitPageRebuildsStaleBodyFormat(t *testing.T) {
 	if _, err := q.GetPublicFitPage(ctx, row.ID); err == nil {
 		t.Error("the unreadable stored page was kept, want it dropped for rebuild")
 	}
-	if n := app.refreshPublicFitPages(ctx); n != 1 {
+	if n := app.RefreshPublicFitPages(ctx); n != 1 {
 		t.Fatalf("rebuilt %d public fit pages after dropping an unreadable body, want 1", n)
 	}
 	if _, ok := app.loadPublicFitStored(ctx, row.ID, page.FitUpdatedAt); !ok {

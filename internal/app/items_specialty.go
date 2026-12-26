@@ -304,7 +304,7 @@ func (app *Application) buildItemSkillProfile(ctx context.Context, t db.SdeType,
 	if chars := app.sessionCharacters(ctx); len(chars) > 0 {
 		pilot := app.actingCharacterID(ctx, chars)
 		var skills esi.Skills
-		if pilot != 0 && app.loadCorpSnapshot(ctx, pilot, esi.SnapSkills, &skills) {
+		if pilot != 0 && app.LoadSnapshot(ctx, pilot, esi.SnapSkills, &skills) {
 			v.HasPilot = true
 			for _, ch := range chars {
 				if ch.CharacterID == pilot {
@@ -548,7 +548,7 @@ func (app *Application) buildItemLPOffers(ctx context.Context, t db.SdeType, pag
 		return nil
 	}
 
-	regionName, _ := app.marketRegionName(ctx, defaultMarketRegion)
+	regionName, _ := app.MarketRegionName(ctx, defaultMarketRegion)
 	if regionName == "" {
 		regionName = "The Forge"
 	}
@@ -702,7 +702,7 @@ func (app *Application) handleItemSectionFragment(w http.ResponseWriter, r *http
 	switch section {
 	case "unlocks":
 		v := app.buildItemSkillUnlocks(ctx, typeID, page)
-		app.renderFragment(w, "items.html", "item-skill-unlocks", v)
+		app.RenderFragment(w, "items.html", "item-skill-unlocks", v)
 	case "lp":
 		t, err := app.queries.GetSDEType(ctx, typeID)
 		if err != nil {
@@ -710,16 +710,16 @@ func (app *Application) handleItemSectionFragment(w http.ResponseWriter, r *http
 			return
 		}
 		v := app.buildItemLPOffers(ctx, t, page)
-		app.renderFragment(w, "items.html", "item-lp-offers", v)
+		app.RenderFragment(w, "items.html", "item-lp-offers", v)
 	case "used-in":
 		v := app.buildItemUsedIn(ctx, typeID, page)
-		app.renderFragment(w, "items.html", "item-used-in", v)
+		app.RenderFragment(w, "items.html", "item-used-in", v)
 	case "abyssal-compat":
 		v := app.buildItemAbyssalCompat(ctx, typeID, page)
-		app.renderFragment(w, "items.html", "item-abyssal-compat", v)
+		app.RenderFragment(w, "items.html", "item-abyssal-compat", v)
 	case "abyssal-sources":
 		v := app.buildItemAbyssalSources(ctx, typeID, page)
-		app.renderFragment(w, "items.html", "item-abyssal-sources", v)
+		app.RenderFragment(w, "items.html", "item-abyssal-sources", v)
 	default:
 		http.NotFound(w, r)
 	}

@@ -346,7 +346,7 @@ func (app *Application) fleetRosterNames(ctx context.Context, roster []int64) (m
 	out := make(map[string]int64, len(roster))
 	ready := true
 	for _, id := range roster {
-		name, settled := app.resolvedCharacterName(ctx, id)
+		name, settled := app.ResolvedCharacterName(ctx, id)
 		if !settled {
 			ready = false
 			app.notePageWant(ctx, pageWantCharacter, id, 0)

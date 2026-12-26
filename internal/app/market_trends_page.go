@@ -398,7 +398,7 @@ func (app *Application) handleMarketTrends(w http.ResponseWriter, r *http.Reques
 func (app *Application) handleMarketTrendsChangesFragment(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	q.Set("mode", "changes")
-	app.renderFragment(w, "market_trends.html", "trends-changes", app.buildMarketTrendsView(r.Context(), q))
+	app.RenderFragment(w, "market_trends.html", "trends-changes", app.buildMarketTrendsView(r.Context(), q))
 }
 
 var marketTrendsCache = newViewCache[marketTrendsView](30*time.Second, 256)
@@ -480,7 +480,7 @@ func (app *Application) buildMarketTrendsViewFresh(ctx context.Context, q map[st
 		view.MinISKLabel = iskCompact(float64(view.MinISK)) + " ISK"
 	}
 
-	view.Picker = module.RegionPicker{Picks: app.regionPicks(ctx, marketHubRegionIDs(), view.RegionID, module.RegionQueryHref("/market/trends/", q, "region"))}
+	view.Picker = module.RegionPicker{Picks: app.RegionPicks(ctx, marketHubRegionIDs(), view.RegionID, module.RegionQueryHref("/market/trends/", q, "region"))}
 	for _, s := range moversSortChoices {
 		view.Sorts = append(view.Sorts, marketTrendChoice{Value: s.Value, Label: s.Label, Active: s.Value == view.Sort})
 	}

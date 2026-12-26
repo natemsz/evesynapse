@@ -52,17 +52,10 @@ WHERE ($1::text = '' OR a.family = $1::text)
   AND ($7::double precision < 0 OR a.est_value >= $7::double precision)
   AND ($8::double precision < 0 OR a.est_value <= $8::double precision)
   AND ($9::text = 'all'
-       OR ($9::text = 'listed' AND EXISTS (
-             SELECT 1 FROM pub_contract_items i
-             JOIN pub_contracts c ON c.contract_id = i.contract_id
-             WHERE i.item_id = a.item_id AND i.is_included
-               AND c.departed_at IS NULL
-               AND c.date_expired > $10::timestamptz))
-       OR ($9::text = 'unlisted' AND NOT EXISTS (
-             SELECT 1 FROM pub_contract_items i
-             JOIN pub_contracts c ON c.contract_id = i.contract_id
-             WHERE i.item_id = a.item_id AND i.is_included
-               AND c.departed_at IS NULL
+       OR ($9::text = 'listed') = (a.item_id IN (
+             SELECT s.item_id FROM abyssal_sightings s
+             JOIN pub_contracts c ON c.contract_id = s.contract_id
+             WHERE s.departed_at IS NULL AND c.departed_at IS NULL
                AND c.date_expired > $10::timestamptz)))
   AND ($11::jsonb = '{}'::jsonb OR NOT EXISTS (
         SELECT 1 FROM jsonb_each($11::jsonb) AS rb(attr_key, band)
@@ -95,6 +88,8 @@ type CountAbyssalMarketplaceParams struct {
 	DerivedMin      float64         `json:"derived_min"`
 }
 
+// An open sighting stands for a listed item: read once as a set, where the
+// contract lines would be looked up for every item.
 func (q *Queries) CountAbyssalMarketplace(ctx context.Context, arg CountAbyssalMarketplaceParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countAbyssalMarketplace,
 		arg.AbFamily,

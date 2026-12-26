@@ -54,6 +54,10 @@ func TestAbyssalMarketplaceBrowseAndSimilar(t *testing.T) {
 		(1, 98001, 60001, 950002, 1, true),
 		(2, 98002, 60001, 950003, 1, true),
 		(3, 98002, 30001, 0, 2, true)`)
+	exec(`INSERT INTO abyssal_sightings (item_id, contract_id, contract_type, price, region_id, first_seen_at, last_seen_at)
+		VALUES
+		(950002, 98001, 'item_exchange', 220000000, 10000002, $1, $1),
+		(950003, 98002, 'item_exchange', 999000000, 10000002, $1, $1)`, now)
 
 	exec(`INSERT INTO abyssal_family_fit (family, comps, n_eff, holdout_n, sales_n,
 		mae_ladder, mae_model, bias_model, use_model, fitted_at, model_fingerprint,

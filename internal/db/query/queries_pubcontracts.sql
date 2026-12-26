@@ -1987,6 +1987,8 @@ ORDER BY
     a.item_id DESC;
 
 -- name: CountAbyssalMarketplace :one
+-- An open sighting stands for a listed item: read once as a set, where the
+-- contract lines would be looked up for every item.
 SELECT COUNT(*)::bigint AS total
 FROM abyssal_items a
 LEFT JOIN sde_types t ON t.type_id = a.type_id
@@ -2004,17 +2006,10 @@ WHERE (sqlc.arg(ab_family)::text = '' OR a.family = sqlc.arg(ab_family)::text)
   AND (sqlc.arg(est_min)::double precision < 0 OR a.est_value >= sqlc.arg(est_min)::double precision)
   AND (sqlc.arg(est_max)::double precision < 0 OR a.est_value <= sqlc.arg(est_max)::double precision)
   AND (sqlc.arg(listed_mode)::text = 'all'
-       OR (sqlc.arg(listed_mode)::text = 'listed' AND EXISTS (
-             SELECT 1 FROM pub_contract_items i
-             JOIN pub_contracts c ON c.contract_id = i.contract_id
-             WHERE i.item_id = a.item_id AND i.is_included
-               AND c.departed_at IS NULL
-               AND c.date_expired > sqlc.arg(now_at)::timestamptz))
-       OR (sqlc.arg(listed_mode)::text = 'unlisted' AND NOT EXISTS (
-             SELECT 1 FROM pub_contract_items i
-             JOIN pub_contracts c ON c.contract_id = i.contract_id
-             WHERE i.item_id = a.item_id AND i.is_included
-               AND c.departed_at IS NULL
+       OR (sqlc.arg(listed_mode)::text = 'listed') = (a.item_id IN (
+             SELECT s.item_id FROM abyssal_sightings s
+             JOIN pub_contracts c ON c.contract_id = s.contract_id
+             WHERE s.departed_at IS NULL AND c.departed_at IS NULL
                AND c.date_expired > sqlc.arg(now_at)::timestamptz)))
   AND (sqlc.arg(roll_bands)::jsonb = '{}'::jsonb OR NOT EXISTS (
         SELECT 1 FROM jsonb_each(sqlc.arg(roll_bands)::jsonb) AS rb(attr_key, band)

@@ -2990,7 +2990,7 @@ dialog.share-modal {
   transform: translateZ(0);
 }
 body:has(dialog.share-modal[open]) .page-body { -webkit-backdrop-filter: none; backdrop-filter: none; }
-body:has(dialog.share-modal[open]) :is(.ov-pips i.train, [data-live-pill]::before, .esi-dot::after, .status-dot::after) { animation-play-state: paused; }
+body:has(dialog.share-modal[open]) :is(.lvl i.training, [data-live-pill]::before, .esi-dot::after, .status-dot::after) { animation-play-state: paused; }
 .modal.share-card { width: min(44rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); max-height: 90vh; }
 .share-card-body { padding: 1rem 1.1rem 1.1rem; max-height: 90vh; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
 .share-lead { margin: 0 0 0.75rem; font-size: var(--fs-sm); color: var(--muted-2); max-width: 40rem; }
@@ -4223,40 +4223,18 @@ summary.as-select::-webkit-details-marker { display: none; }
 
 /* --- light-mode sidebar separators --- */
 
-/* --- skill level boxes --- Five squares per skill: light for trained,
-   gold at V, pulsing blue for the level in training, darker blue for
-   queued, dark for untrained. */
-.lvl {
-  display: inline-flex;
-  gap: 0.18rem;
-  vertical-align: middle;
-  white-space: nowrap;
-}
-.lvl i {
-  flex: none;
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 2px;
-  background: var(--track);
-  border: 1px solid var(--track);
-}
-.lvl i.on {
-  background: var(--text);
-  border-color: var(--text);
-}
-.lvl i.on.max {
-  background: var(--warn);
-  border-color: var(--warn);
-}
-.lvl i.training {
-  background: var(--info);
-  border-color: var(--info);
-  animation: lvl-pulse 1.2s ease-in-out infinite;
-}
-.lvl i.queued {
-  background: #2c4a66;
-  border-color: #3a5a78;
-}
+/* --- skill level boxes --- Five squares per skill (Go:
+   module.SkillLevels): light for trained, gold at V, pulsing blue for
+   the level in training, darker blue for queued, the accent for the
+   levels a plan adds, dark for the rest. */
+.lvl { display: inline-flex; gap: 0.18rem; vertical-align: middle; white-space: nowrap; }
+.lvl i { --box: var(--track); flex: none; width: 0.7rem; height: 0.7rem; border: 1px solid var(--box); border-radius: 2px; background: var(--box); }
+.lvl i.on { --box: var(--text); }
+.lvl i.on.max { --box: var(--gold); }
+.lvl i.training { --box: var(--info); animation: lvl-pulse 1.2s ease-in-out infinite; }
+.lvl i.queued { --box: color-mix(in srgb, var(--info) 35%, var(--track)); }
+.lvl i.plan { --box: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .lvl i.training { animation: none; } }
 @keyframes lvl-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.45; }
@@ -4275,8 +4253,6 @@ form.inline-form { display: inline; }
   background: linear-gradient(90deg, var(--gold), var(--accent) 55%, var(--sch-end, var(--accent)));
 }
 
-/* --- skill planner --- The levels a plan trains are shaded ember
-   beside the levels already trained. */
 /* left: 0 keeps the hidden box at its containing block's start: left
    at its own spot inside a wide table that scrolls in its wrapper, it
    escapes the wrapper's clip and widens the page. */
@@ -4290,11 +4266,6 @@ form.inline-form { display: inline; }
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.lvl i.plan {
-  background: linear-gradient(to bottom, var(--gold), var(--accent) 60%, var(--sch-end, var(--accent)));
-  border-color: var(--gold);
-}
-
 /* --- notifications: the top-bar icon and its list --- A <details>, so
    it opens with no script. */
 .notify { position: relative; flex: none; }

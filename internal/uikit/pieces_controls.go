@@ -90,6 +90,28 @@ var controlPieces = []Piece{
 		},
 	},
 	{
+		ID: "view-mode", Name: "View mode", Group: Controls,
+		Says: "One button that shows the same results the other way, such as a list for a grid. It goes at the right end of the row above them.",
+		Narrow: []Form{
+			{"", "It keeps its size and its words."},
+		},
+		Marks: []Mark{
+			{`{{template "view-mode" (viewMode "List" $href)}}`, "draws it. The name is Grid, List, Timeline, Table or Heatmap, and picks the picture"},
+		},
+	},
+	{
+		ID: "show-all", Name: "Show all", Group: Controls,
+		Says: "The rest of a long list, behind one button under it. Without JavaScript the whole list shows.",
+		Narrow: []Form{
+			{"", "A list can start shorter on a phone, and the button is tall enough to press with a thumb."},
+		},
+		Marks: []Mark{
+			{"data-expand", "on the button: the id of the part it opens"},
+			{"data-less", "on the button: its words while that part is open"},
+			{"data-wmore", "on the part, which has the id: it starts closed"},
+		},
+	},
+	{
 		ID: "tabs", Name: "Tabs", Group: Controls,
 		Says: "Several views of one thing in the same place, one shown at a time. Without JavaScript they all show, each under its own heading.",
 		Owns: []string{"l-tab-h"},

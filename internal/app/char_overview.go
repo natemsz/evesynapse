@@ -18,6 +18,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"html/template"
 	"net/http"
 	"net/url"
 	"sort"
@@ -239,8 +240,8 @@ type overviewView struct {
 	ShowTraining bool
 	TrainName    string
 	TrainToRoman string
-	TrainPips    []ovPip
-	TrainSPHour  string // "2,430 SP per hour", "" when unknown
+	TrainBoxes   template.HTML // its level boxes
+	TrainSPHour  string        // "2,430 SP per hour", "" when unknown
 	QueueChips   []queueChip
 	QueueAfter   int
 	TrainingDone string // raw finish for the countdown
@@ -311,14 +312,7 @@ type ovChip struct {
 type queueChip struct {
 	Num   int
 	Name  string // "Astrogeology"
-	Level string // target level, roman: "V"
-	Pips  []ovPip
-}
-
-// ovPip is one level box of a skill row: trained levels filled,
-// queue and staged levels in the overlay color.
-type ovPip struct {
-	Class string // "" | "f" | "plan"
+	Boxes template.HTML
 }
 
 // ovSkillRow is one row of the sheet or browse table.
@@ -334,7 +328,7 @@ type ovSkillRow struct {
 	MaxSP       string
 	Mastered    bool
 	Untrained   bool
-	Pips        []ovPip
+	Boxes       template.HTML // the five level boxes
 	Selected    bool
 	SelectHref  string
 	StageLevel  int // the level the stage button stages, 0 = none
@@ -517,45 +511,6 @@ func attrCode(id int64) string {
 func secChipClass(sec float64) string {
 	_, tier := secRound(sec)
 	return fmt.Sprintf("sec-%d", tier)
-}
-
-// pipsFor builds the five level boxes of a row: trained levels
-// filled, levels the queue or the staged plan covers in the
-// overlay color.
-func pipsFor(trained, coveredTo int) []ovPip {
-	pips := make([]ovPip, 0, 5)
-	for i := 1; i <= 5; i++ {
-		p := ovPip{}
-		switch {
-		case i <= trained:
-			p.Class = "f"
-		case i <= coveredTo:
-			p.Class = "plan"
-		}
-		pips = append(pips, p)
-	}
-	return pips
-}
-
-// trainPipsFor builds the Now Training strip's five level
-// boxes: trained levels filled, levels below the target in the
-// overlay color, and the level in training marked "train" so
-// its box blinks blue.
-func trainPipsFor(trained, target int) []ovPip {
-	pips := make([]ovPip, 0, 5)
-	for i := 1; i <= 5; i++ {
-		p := ovPip{}
-		switch {
-		case i <= trained:
-			p.Class = "f"
-		case i == target:
-			p.Class = "train"
-		case i < target:
-			p.Class = "plan"
-		}
-		pips = append(pips, p)
-	}
-	return pips
 }
 
 // fmtRate renders an SP-per-minute rate without a trailing
@@ -839,7 +794,7 @@ func (app *Application) ovTrainingStrip(view *characterView, ov *overviewView, c
 	ov.ShowTraining = true
 	ov.TrainName = head.Skill
 	ov.TrainToRoman = head.Level
-	ov.TrainPips = trainPipsFor(head.TrainedLvl, head.LevelNum)
+	ov.TrainBoxes = module.SkillLevels{Trained: head.TrainedLvl, Training: head.LevelNum, Queued: head.LevelNum - 1}.Boxes()
 	ov.TrainingDone = view.TrainingFinish
 	if e, ok := catByID[head.SkillID]; ok {
 		attrs, known := module.SkillAttrs(view.Attrs, view.AttrsKnown)
@@ -849,7 +804,7 @@ func (app *Application) ovTrainingStrip(view *characterView, ov *overviewView, c
 		}
 	}
 	for i, row := range view.Queue[1:] {
-		ov.QueueChips = append(ov.QueueChips, queueChip{Num: i + 1, Name: row.Skill, Level: row.Level, Pips: pipsFor(row.TrainedLvl, row.LevelNum)})
+		ov.QueueChips = append(ov.QueueChips, queueChip{Num: i + 1, Name: row.Skill, Boxes: module.SkillLevels{Trained: row.TrainedLvl, Queued: row.LevelNum}.Boxes()})
 	}
 	ov.QueueAfter = len(view.Queue) - 1
 }
@@ -905,12 +860,8 @@ func (app *Application) ovRows(ctx context.Context, view *characterView, ov *ove
 			r.AttrPair = attrCode(e.Primary) + " / " + attrCode(e.Secondary)
 			r.MaxSP = esi.FormatInt(skillplan.SPForLevel(e.Rank, 5))
 		}
-		covered := queuedTo[id]
-		if sl := st.stageLevel(id); sl > covered {
-			covered = sl
-		}
-		r.Pips = pipsFor(level, covered)
 		r.StagedLevel = st.stageLevel(id)
+		r.Boxes = module.SkillLevels{Trained: level, Queued: queuedTo[id], Planned: r.StagedLevel}.Boxes()
 		if level < 5 {
 			next := level + 1
 			if r.StagedLevel >= next {

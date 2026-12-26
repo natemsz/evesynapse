@@ -124,6 +124,18 @@ var dataPieces = []Piece{
 		},
 	},
 	{
+		ID: "levels", Name: "Level boxes", Group: Data,
+		Says: "A skill's five levels as boxes: trained, in training, queued, planned or none. All of them are gold at level V. Build them with module.SkillLevels, which also writes them out for a screen reader.",
+		Narrow: []Form{
+			{"", "They stay on one line."},
+		},
+		Data: []levelRow{
+			{"Trained to V", module.SkillLevels{Trained: 5}},
+			{"Level IV in training, V queued", module.SkillLevels{Trained: 3, Training: 4, Queued: 5}},
+			{"Planned to IV", module.SkillLevels{Trained: 2, Planned: 4}},
+		},
+	},
+	{
 		ID: "pager", Name: "Pager", Group: Data,
 		Says: "First, previous, next and last page. Build it with module.BuildPageNav. It draws nothing when there is only one page. With Count set it says how many things the pages hold, also on a single page.",
 		Owns: []string{"l-pager", "l-pager-btn", "l-pager-pos"},
@@ -143,4 +155,10 @@ var dataPieces = []Piece{
 			{"data-local-time", "the moment, as 2026-12-22T19:00:00Z"},
 		},
 	},
+}
+
+// levelRow is one skill of the level boxes' example.
+type levelRow struct {
+	Name   string
+	Levels module.SkillLevels
 }

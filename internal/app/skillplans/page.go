@@ -415,7 +415,7 @@ func (app *plans) handleSkillPlans(w http.ResponseWriter, r *http.Request) {
 			}
 			row := skillSearchRow{
 				SkillID: hit.TypeID, Name: hit.Name, Rank: humanize.Rank(hit.Rank),
-				Squares: planLevels(trained, trained),
+				Squares: module.SkillLevels{Trained: trained}.Boxes(),
 			}
 			// Only the levels above what is trained: those are what a plan
 			// is for. V is the usual goal, so it starts selected.
@@ -619,7 +619,7 @@ func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch 
 			SkillID: s.SkillID,
 			Skill:   nameOrID(names, s.SkillID),
 			Direct:  inPlan[s.SkillID],
-			Squares: planLevels(s.FromLevel, s.ToLevel),
+			Squares: module.SkillLevels{Trained: s.FromLevel, Planned: s.ToLevel}.Boxes(),
 			FromTo:  fmt.Sprintf("%s → %s", esi.RomanLevel(s.FromLevel), esi.RomanLevel(s.ToLevel)),
 			SP:      esi.FormatInt(s.SPRemaining),
 			Time:    humanize.Duration(time.Duration(s.Seconds * float64(time.Second))),
@@ -678,7 +678,7 @@ func (app *plans) buildPlanDetailEnv(ctx context.Context, env *planBuildEnv, ch 
 			Skill:   nameOrID(names, item.SkillTypeID),
 			Direct:  true,
 			Covered: true,
-			Squares: planLevels(level, level),
+			Squares: module.SkillLevels{Trained: level}.Boxes(),
 			FromTo:  esi.RomanLevel(level),
 			Note:    note,
 		})
@@ -1480,41 +1480,6 @@ func neededByText(names []string) string {
 	default:
 		return fmt.Sprintf("for %s +%d", strings.Join(names[:2], ", "), len(names)-2)
 	}
-}
-
-// planLevels draws the five level boxes of a plan row: filled for the
-// levels already trained (or in the queue), shaded in the ember accent
-// for the levels this plan trains, empty beyond. from and to are the
-// plan step's first untrained level minus one and its target.
-func planLevels(from, to int) template.HTML {
-	if from < 0 {
-		from = 0
-	}
-	if to > 5 {
-		to = 5
-	}
-	label := fmt.Sprintf("Trained to level %d", from)
-	if to > from {
-		label += fmt.Sprintf(", plan trains it to level %d", to)
-	}
-	var b strings.Builder
-	b.WriteString(`<span class="lvl lvl-plan" role="img" aria-label="`)
-	b.WriteString(label)
-	b.WriteString(`">`)
-	for i := 1; i <= 5; i++ {
-		switch {
-		case i <= from && from >= 5:
-			b.WriteString(`<i class="on max"></i>`)
-		case i <= from:
-			b.WriteString(`<i class="on"></i>`)
-		case i <= to:
-			b.WriteString(`<i class="plan"></i>`)
-		default:
-			b.WriteString(`<i></i>`)
-		}
-	}
-	b.WriteString(`</span>`)
-	return template.HTML(b.String())
 }
 
 // eveImportText writes the plan's training order the way the game's

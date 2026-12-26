@@ -142,7 +142,7 @@
 .ov-qline { display: flex; align-items: baseline; gap: 0.5rem; min-width: 0; padding: 0.28rem 0.55rem; border: 1px solid var(--box-edge); border-radius: var(--r-sm); font-size: var(--fs-xs); }
 .ov-qline .qn { flex: none; color: var(--text-bright); font-weight: 700; font-variant-numeric: tabular-nums; }
 .ov-qline .qnm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
-.ov-qline .ov-pips { flex: none; margin-left: auto; align-self: center; }
+.ov-qline .lvl { flex: none; margin-left: auto; align-self: center; }
 @container console (width >= 46rem) {
   .ov-qlist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -206,13 +206,6 @@
 .ov-tag { margin-left: 0.45rem; }
 .ov-tag.mastered { color: var(--good); }
 .ov-tag.untrained { color: var(--muted); }
-.ov-pips { display: inline-flex; gap: 0.18rem; }
-.ov-pips i { flex: none; width: 0.7rem; height: 0.7rem; border: 1px solid var(--box-edge); border-radius: 2px; }
-.ov-pips i.f { background: var(--gold); border-color: var(--gold); }
-.ov-pips i.plan { background: var(--accent); border-color: var(--accent); }
-/* The level in training blinks, as in the level boxes on the Home page
-   (lvl-pulse in style.css). */
-.ov-pips i.train { background: var(--info); border-color: var(--info); animation: lvl-pulse 1.2s ease-in-out infinite; }
 .ov-rank { margin-top: 0.25rem; color: var(--muted); font-size: var(--fs-xs); }
 .ov-attr { color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
 .ov-val small { display: block; color: var(--muted); font-weight: 400; }
@@ -242,10 +235,6 @@
 /* ---- Colonies table ---- */
 .ov-colonies { margin-top: 1.1rem; }
 .ov-colonies h3 { margin: 0 0 0.3rem; }
-
-@media (prefers-reduced-motion: reduce) {
-  .ov-pips i.train { animation: none; }
-}
 
 /* ---- Narrow page: the head stacks, the total reads left ---- */
 @container page (width < 46rem) {

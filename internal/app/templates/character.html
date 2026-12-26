@@ -221,11 +221,11 @@
         {{if $ov.ShowTraining}}
         <div class="ov-trainstrip">
           <div class="ov-ts-head"><span>Now training</span>{{if $ov.TrainingDone}}<span class="cd">Finishes <span class="countdown" data-finish="{{$ov.TrainingDone}}"></span></span>{{end}}</div>
-          <div class="ov-trainnow"><span class="sk">{{$ov.TrainName}}</span><span class="ov-sub">training to Level {{$ov.TrainToRoman}}</span><span class="ov-pips">{{range $ov.TrainPips}}<i{{if .Class}} class="{{.Class}}"{{end}}></i>{{end}}</span>{{if $ov.TrainSPHour}}<span class="ov-sub">{{$ov.TrainSPHour}}</span>{{end}}</div>
+          <div class="ov-trainnow"><span class="sk">{{$ov.TrainName}}</span><span class="ov-sub">training to Level {{$ov.TrainToRoman}}</span>{{$ov.TrainBoxes}}{{if $ov.TrainSPHour}}<span class="ov-sub">{{$ov.TrainSPHour}}</span>{{end}}</div>
           {{if $ov.QueueChips}}
           <p class="ov-qsum"><b>Queue</b> · {{$ov.QueueAfter}} skill{{if ne $ov.QueueAfter 1}}s{{end}} after this one</p>
           <ol class="ov-qlist">
-            {{range $ov.QueueChips}}<li class="ov-qline"><span class="qn">{{.Num}}</span><span class="qnm">{{.Name}}</span><span class="ov-pips" role="img" aria-label="Trains to level {{.Level}} of 5">{{range .Pips}}<i{{if .Class}} class="{{.Class}}"{{end}}></i>{{end}}</span></li>{{end}}
+            {{range $ov.QueueChips}}<li class="ov-qline"><span class="qn">{{.Num}}</span><span class="qnm">{{.Name}}</span>{{.Boxes}}</li>{{end}}
           </ol>
           {{end}}
           {{if $v.CompletesAt}}<p class="ov-ts-foot">Queue completes {{$v.CompletesAt}}</p>{{end}}
@@ -302,7 +302,7 @@
           {{range $ov.Rows}}
           <tr{{if .Selected}} class="sel"{{end}}>
             <td><a class="ov-cell" href="{{.SelectHref}}"><span class="ov-lvl{{if .Untrained}} zero{{end}}"><span>{{.LevelTile}}</span></span><span class="ov-cell-main"><span class="ov-nmline"><span class="ov-nm">{{.Name}}</span>{{if .Mastered}}<span class="ov-tag mastered">Mastered</span>{{else if .Untrained}}<span class="ov-tag untrained">Untrained</span>{{end}}</span><br><span class="ov-sub">{{.Group}}</span></span></a></td>
-            <td><span class="ov-pips">{{range .Pips}}<i{{if .Class}} class="{{.Class}}"{{end}}></i>{{end}}</span><div class="ov-rank">{{if .Rank}}Rank {{.Rank}}{{end}}</div></td>
+            <td>{{.Boxes}}<div class="ov-rank">{{if .Rank}}Rank {{.Rank}}{{end}}</div></td>
             <td>{{if .AttrPair}}<span class="ov-attr">{{.AttrPair}}</span>{{end}}</td>
             <td class="r"><span class="ov-val">{{.SP}}{{if .MaxSP}}<small>of {{.MaxSP}} SP</small>{{end}}</span></td>
             <td class="r">{{if .StagedLevel}}<a class="ov-staged" href="{{.SelectHref}}">Staged L{{.StagedLevel}}</a>{{else if .StageLevel}}<a class="ov-planbtn" href="{{.StageHref}}">+ Plan L{{.StageLevel}}</a>{{else}}<span class="ov-sub">-</span>{{end}}</td>

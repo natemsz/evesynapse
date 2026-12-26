@@ -1608,6 +1608,7 @@ it. Find the job here and use its part as it is.
 | A status word or a kind | a badge, which sets its color and nothing else | the box comes from the word's color (style.css, "The box a badge") |
 | The state of a row or a card | a colored left edge | it lines up down a list; a colored top would read as an opening figure |
 | A share of a whole | `.l-meter`, in `--data` unless it carries a state | a colored bar means something is good, bad or running out |
+| A skill's levels | the five boxes of `module.SkillLevels` | light is trained, blue is in the queue, orange is only planned, and gold is level V |
 | More pages | the `pager` partial; a feed that has no count puts its "Older" link in `.l-pager` | one place and one look for "there is more" |
 | A point in time | `humanize.Moment`: `Jan 24, 16:05 UTC`, with the year when it is not this one; a column of records keeps `2026-01-24 16:05 UTC` (`humanize.Finish`) | a sentence reads like a sentence, and a column lines up |
 
@@ -2237,6 +2238,9 @@ With less room: the bar moves under its figure when there is no room beside it. 
 - `--l-meter-fill`: the same way: the bar's color
 - `--l-meter-figure`: around a list of them: one width for every figure, so the bars line up
 
+**Level boxes** (`/dev/kit/levels`). A skill's five levels as boxes: trained, in training, queued, planned or none. All of them are gold at level V. Build them with module.SkillLevels, which also writes them out for a screen reader.
+With less room: they stay on one line.
+
 **Pager** (`/dev/kit/pager`). First, previous, next and last page. Build it with module.BuildPageNav. It draws nothing when there is only one page. With Count set it says how many things the pages hold, also on a single page.
 With less room: it stays on one line.
 
@@ -2289,6 +2293,18 @@ With less room: it moves under its label when the two do not fit side by side. W
 - `.l-seg--row`: on the switch: it keeps to one line, which scrolls inside the box
 - `.cnt`: on a count after a choice's words: quieter, and in the same face, so the two share a line
 - `.seg-row--end`: on the row: it sits at the right edge
+
+**View mode** (`/dev/kit/view-mode`). One button that shows the same results the other way, such as a list for a grid. It goes at the right end of the row above them.
+With less room: it keeps its size and its words.
+
+- `{{template "view-mode" (viewMode "List" $href)}}`: draws it. The name is Grid, List, Timeline, Table or Heatmap, and picks the picture
+
+**Show all** (`/dev/kit/show-all`). The rest of a long list, behind one button under it. Without JavaScript the whole list shows.
+With less room: a list can start shorter on a phone, and the button is tall enough to press with a thumb.
+
+- `data-expand`: on the button: the id of the part it opens
+- `data-less`: on the button: its words while that part is open
+- `data-wmore`: on the part, which has the id: it starts closed
 
 **Tabs** (`/dev/kit/tabs`). Several views of one thing in the same place, one shown at a time. Without JavaScript they all show, each under its own heading.
 With less room: the tabs wrap onto more lines.

@@ -22,6 +22,9 @@ const forgeRegionID int64 = 10000002
 // tab holds on the others.
 var carriedParams = []string{"scope", "fac", "in", "out", "haul", "rx", "region"}
 
+// planParams are the settings of a plan: the carried ones and its own.
+var planParams = append([]string{"mode", "runs", "slots", "days", "maxjob", "stages", "minsplit", "sub", "hangar", "buy", "o"}, carriedParams...)
+
 // charSlots is one selected character's reaction slots and jobs.
 type charSlots struct {
 	ID      int64
@@ -390,7 +393,7 @@ func (p *pageCtx) pricing(ctx context.Context, in, out map[int64]float64) reacti
 
 // RunningHref opens the running jobs, beside the plan that is open.
 func (p *pageCtx) RunningHref() string {
-	return p.href(plannerPath, map[string]string{"target": p.q.Get("target"), "tab": "jobs"}) + "#rx-inst-h"
+	return p.link(plannerPath, planParams, map[string]string{"target": p.q.Get("target"), "tab": "jobs"}) + "#rx-inst-h"
 }
 
 // RegionName is the market the prices come from.
@@ -408,10 +411,16 @@ func (p *pageCtx) FeesNote() string {
 // href links to a Reactions page carrying the shared picks, with
 // overrides ("" deletes a key).
 func (p *pageCtx) href(path string, set map[string]string) string {
+	return p.link(path, carriedParams, set)
+}
+
+// link is href with the parameters to carry named. A blank one is carried
+// too: it says "none", where a missing one stands for the saved setting.
+func (p *pageCtx) link(path string, carry []string, set map[string]string) string {
 	v := url.Values{}
-	for _, k := range carriedParams {
-		if val := p.q.Get(k); val != "" {
-			v.Set(k, val)
+	for _, k := range carry {
+		if p.q.Has(k) {
+			v.Set(k, p.q.Get(k))
 		}
 	}
 	for k, val := range set {

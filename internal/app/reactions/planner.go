@@ -314,11 +314,8 @@ func (r *planRun) readTarget() {
 	}
 }
 
-// keptParams are the plan's own settings a search for another reaction
-// carries along when the reader has set them.
-var keptParams = append([]string{"mode", "runs", "slots", "days", "maxjob", "stages", "minsplit", "sub", "hangar", "paste", "buy", "o"}, carriedParams...)
-
-// finder is the page's search over the formulas.
+// finder is the page's search over the formulas. It carries the plan's
+// settings to the reaction picked.
 func (p *pageCtx) finder() *chainmap.Finder {
 	f := &chainmap.Finder{
 		Path: plannerPath, Param: "target", Suggest: suggestPath,
@@ -328,20 +325,16 @@ func (p *pageCtx) finder() *chainmap.Finder {
 		Tabs:  []string{"Reaction chain", "Schedule", "Shopping list"},
 		Blank: "Search for a reaction above to see its chain, schedule and shopping list, or pick one on the",
 	}
-	kept := map[string]string{}
-	for _, k := range keptParams {
-		if val := p.q.Get(k); val != "" {
-			f.Keep = append(f.Keep, chainmap.Field{Name: k, Value: val})
-			if k != "paste" { // up to 8,000 characters, too long for a link
-				kept[k] = val
-			}
+	// The pasted stock goes with the form only: it is too long for a link.
+	for _, k := range append([]string{"paste"}, planParams...) {
+		if p.q.Has(k) {
+			f.Keep = append(f.Keep, chainmap.Field{Name: k, Value: p.q.Get(k)})
 		}
 	}
 	hits, fix := p.g.find(p.deps, f.Query)
 	f.Fix = fix
 	for _, hit := range hits {
-		kept["target"] = itoa(hit.ProductTypeID)
-		f.Matches = append(f.Matches, module.NavLink{Label: p.g.name(hit.ProductTypeID), Href: p.href(plannerPath, kept)})
+		f.Matches = append(f.Matches, module.NavLink{Label: p.g.name(hit.ProductTypeID), Href: p.link(plannerPath, planParams, map[string]string{"target": itoa(hit.ProductTypeID)})})
 	}
 	return f
 }
@@ -1235,11 +1228,10 @@ func parseQty(s string) int64 {
 func (p *pageCtx) planHref(v *plannerView, set map[string]string) string {
 	m := map[string]string{
 		"target": itoa(v.TargetID), "mode": v.Mode, "runs": v.RunsText, "slots": v.SlotsText, "days": v.DaysText,
-		"maxjob": p.q.Get("maxjob"), "minsplit": p.q.Get("minsplit"), "stages": p.q.Get("stages"), "sub": p.q.Get("sub"), "hangar": p.q.Get("hangar"),
 		"buy": v.BuyCats, "o": v.Overrides, "sched": p.q.Get("sched"), "tab": p.q.Get("tab"),
 	}
 	maps.Copy(m, set)
-	return p.href(plannerPath, m)
+	return p.link(plannerPath, planParams, m)
 }
 
 func (r *planRun) buildSummary() {

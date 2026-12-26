@@ -5322,6 +5322,10 @@ button.gn-title:hover .gn-more, button.gn-title:focus-visible .gn-more { color: 
 .fchip-del button { padding: 0 0.25rem; border: 0; background: none; color: var(--muted); font-size: var(--fs-md); cursor: pointer; }
 .fchip-form { display: inline-flex; align-items: center; gap: 0.4rem; }
 .fchip-form input[type="text"] { width: 10rem; }
+.fchip-save summary { list-style: none; }
+.fchip-save summary::-webkit-details-marker { display: none; }
+.fchip-save .fchip-form { margin-top: 0.5rem; }
+.fchip-save[open] { flex: 1 1 100%; }
 
 /* Loadout chips: the small counted badges on a fitted thing's
    row (stacks inside, fitted counts by family, cargo). The row

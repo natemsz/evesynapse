@@ -265,8 +265,8 @@ type assetsPageView struct {
 	Directory []assetDirEntry
 	Matrix    *assetMatrix
 	Search    *assetSearch
-	Filters   []module.NavLink
-	// The state the save-filter form carries.
+	Saved     module.SavedViews
+	// The state the search form carries.
 	FormQuery     string
 	FormTab       string
 	FormScope     string
@@ -599,15 +599,17 @@ func (app *Application) buildAssetsPage(ctx context.Context, userID int64, chara
 	view.Selector = buildScopeSelector(characters, charScope{all: st.scopeAll, ids: st.scopeIDs}, func(scope string) string {
 		return st.href(map[string]string{"scope": scope, "can": "", "ship": "", "item": ""})
 	})
-	for _, f := range app.assetFiltersFor(ctx, userID) {
-		view.Filters = append(view.Filters, module.NavLink{Label: f.Name, Href: f.href()})
-	}
 	view.FormQuery = st.query
 	view.FormTab = st.tab
 	if st.scopeAll {
 		view.FormScope = "all"
 	} else {
 		view.FormScope = st.scopeParam()
+	}
+	view.Saved = module.SavedViews{Label: "My filters", One: "filter", Path: "/assets/filters", Save: "+ Save current view",
+		Shown: url.Values{"q": {st.query}, "tab": {st.tab}, "scope": {view.FormScope}}}
+	for _, f := range app.assetFiltersFor(ctx, userID) {
+		view.Saved.Views = append(view.Saved.Views, module.NavLink{Label: f.Name, Href: f.href()})
 	}
 
 	// Fast path: when browsing (not searching) and every synced

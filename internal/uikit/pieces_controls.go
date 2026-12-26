@@ -72,6 +72,7 @@ var controlPieces = []Piece{
 		},
 		Marks: []Mark{
 			{`{{template "filter-chips" .}}`, "draws the filters in force, each with a cross that removes it"},
+			{`{{template "saved-views" .}}`, "draws the reader's own named views of the page and the chip that names the one shown, from a module.SavedViews"},
 			{".on", "on a chip: it is the one in force"},
 		},
 	},

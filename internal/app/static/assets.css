@@ -43,10 +43,6 @@
 .amx-scope .asset-scope-panel { left: auto; right: 0; width: 17rem; max-width: min(20rem, 85vw); }
 .pane-main > .crumbs { margin-bottom: var(--space-3); }
 
-.fchip-save summary { list-style: none; }
-.fchip-save summary::-webkit-details-marker { display: none; }
-.fchip-save .fchip-form { margin-top: 0.5rem; }
-.fchip-save[open ] { flex: 1 1 100%; }
 .amx-tools { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.5rem; flex: 1 1 16rem; min-width: 0; margin: 0; }
 .amx-tools .searchwrap { flex: 1 1 13rem; }
 .amx-tools .amx-clear { flex: none; white-space: nowrap; }

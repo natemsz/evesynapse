@@ -35,24 +35,10 @@
 </form>
 {{end}}
 
-{{/* The saved quick filters: chips in a labeled row, and saving
-     is a chip that reveals the name field. */}}
+{{/* The saved filters, and what the page adds up to. */}}
 {{define "assets-fchips"}}
 <div class="fchips">
-  <span class="fchips-label">My filters</span>
-  {{range .Filters}}
-  <span class="fchip-wrap"><a class="fchip" href="{{.Href}}">{{.Label}}</a><form method="post" action="/assets/filters/delete" class="fchip-del"><input type="hidden" name="name" value="{{.Label}}"><button type="submit" aria-label="Delete the filter {{.Label}}">×</button></form></span>
-  {{end}}
-  <details class="fchip-save">
-    <summary class="fchip save">+ Save current view</summary>
-    <form method="post" action="/assets/filters" class="fchip-form">
-      <input type="text" name="name" placeholder="Name this view..." maxlength="40" required aria-label="Filter name">
-      <input type="hidden" name="q" value="{{.FormQuery}}">
-      <input type="hidden" name="tab" value="{{.FormTab}}">
-      {{if ne .FormScope "all"}}<input type="hidden" name="scope" value="{{.FormScope}}">{{end}}
-      <button type="submit" class="btn sm">Save</button>
-    </form>
-  </details>
+  {{template "saved-views" .Saved}}
   <div class="assets-net">{{if .HasTotal}}<span class="assets-net-v">{{.TotalText}} ISK</span><span class="assets-net-l">{{if .BuyBasis}}Instant cash-out value{{else}}Total fair mark value{{end}} ({{if .BuyBasis}}<a href="{{.BasisMarkHref}}">Fair mark</a> · <b>Instant</b>{{else}}<b>Fair mark</b> · <a href="{{.BasisBuyHref}}">Instant</a>{{end}})</span>{{end}}<p class="assets-count">{{.ItemsText}} item{{if ne .ItemsText "1"}}s{{end}} · {{.Places}} location{{if ne .Places 1}}s{{end}}</p></div>
 </div>
 {{end}}

@@ -1521,6 +1521,14 @@ resolved filter values for the labels and keep default settings out
 of the chip list. `{{template "filter-chips" .ActiveFilters}}` draws
 them. See Spread Scanner and Trade Finder.
 
+Views the reader names and keeps (the Assets filters, the Intel Feed's
+quick views) are a `module.SavedViews`, drawn inside a `.fchips` row by
+`{{template "saved-views" .Saved}}`: a chip and a cross for each, and the
+chip that names the view shown. The page's own fields go in `Shown`, so
+its handlers get them back with the name. On the server the entries are a
+saved list (saved_list.go): `savedList`, `saveNamed` and `dropNamed`, the
+oldest of twelve leaving first.
+
 A data or market ranking table uses `data-narrow="cards"`, with
 `data-col="title"` on the item header and `data-col="figure"` on the key
 figure's.
@@ -1719,6 +1727,8 @@ it. Find the job here and use its part as it is.
 | A question before something is lost | `data-confirm` on the form, or `EveSynapseContent.ask` from a script ("Modal") | the button that goes ahead says what it does, and No has the focus, so a stray press loses nothing |
 | One of a few: a view, with one always on, or a set of filters, with none open at first | `.l-seg` | a joined box says "pick one" |
 | Filters that can be off | `.fchip`; the ones in force from the `filter-chips` partial | loose chips say "any of these" |
+| A view worth coming back to | the `saved-views` partial, beside the filters in force | the reader names it where they made it, and it is one press from then on |
+| The channel a report came from | `.ch-from`: the `ch-ico` mark, then its name, ahead of who and when | the same mark in the same place says where intel is from before it is read |
 | Sections of a page or a work panel | `.l-tabbar` | an underline says "more of the same thing" |
 | The one thing a page is for | `.btn.btn-main` | it is only loud when it is alone, so a small filter bar's Search is a plain `.btn`; Contract Search, which is a search page, fills it |
 | A status word or a kind | a badge, which sets its color and nothing else | the box comes from the word's color (style.css, "The box a badge") |
@@ -2426,6 +2436,7 @@ With less room: it keeps its shape; its rows wrap as they would on their own.
 - `data-narrow="swipe"`: without room: the chips stay on one line that people swipe sideways. This is the default.
 - `data-narrow="wrap"`: without room: the chips wrap onto more lines.
 - `{{template "filter-chips" .}}`: draws the filters in force, each with a cross that removes it
+- `{{template "saved-views" .}}`: draws the reader's own named views of the page and the chip that names the one shown, from a module.SavedViews
 - `.on`: on a chip: it is the one in force
 
 **Switch** (`/dev/kit/switch`). A few choices where one is always on, such as a view or a time window, joined in one box as tall as a field. Each is a link, so it works without JavaScript.

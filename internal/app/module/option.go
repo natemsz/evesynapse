@@ -13,6 +13,12 @@ type Option struct {
 // Options is a fixed list of choices.
 type Options []Option
 
+// OptionGroup is a part of a long list of choices, under a label of its own.
+type OptionGroup struct {
+	Label string
+	Opts  Options
+}
+
 // Pick is the list with value's choice selected.
 func (o Options) Pick(value string) Options {
 	out := slices.Clone(o)

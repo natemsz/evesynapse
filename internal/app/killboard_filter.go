@@ -31,11 +31,6 @@ const killScanCap = 1000
 // alliance scope narrows by hull and place, a hull by place.
 var killScopeOrder = []string{"fight", "character", "corporation", "alliance", "ship", "system", "region"}
 
-type killOptGroup struct {
-	Label string
-	Opts  module.Options
-}
-
 type killValueStep struct {
 	key   string
 	label string
@@ -302,7 +297,7 @@ type killSDESnap struct {
 	places  map[int64]killPlace
 	groups  map[int64]int64 // type id to group id
 	regions module.Options
-	classes []killOptGroup
+	classes []module.OptionGroup
 }
 
 // killSDEIndex holds the snapshot, loaded on first use and again
@@ -370,7 +365,7 @@ func (app *Application) loadKillSDE(ctx context.Context) (*killSDESnap, error) {
 		cats  []int64
 	}{{"Ships", []int64{6}}, {"Structures", []int64{65, 40, 23, 46}}, {"Deployables", []int64{22}}}
 	for _, set := range sets {
-		g := killOptGroup{Label: set.label}
+		g := module.OptionGroup{Label: set.label}
 		for _, row := range groups {
 			for _, c := range set.cats {
 				if row.CategoryID == c {
@@ -461,7 +456,7 @@ func (s *killStreamFilter) matches(k db.Kill) bool {
 type killFilterView struct {
 	Hidden       module.Options // name (Value) and value (Label) pairs the form carries
 	Bands        module.Options
-	Classes      []killOptGroup
+	Classes      []module.OptionGroup
 	Fleets       module.Options
 	Values       module.Options
 	Sides        module.Options
@@ -500,7 +495,7 @@ func killFilterViewFor(snap *killSDESnap, names *killNames, kind string, id int6
 	}
 	class := strconv.FormatInt(f.GroupID, 10)
 	for _, g := range snap.classes {
-		v.Classes = append(v.Classes, killOptGroup{Label: g.Label, Opts: g.Opts.Pick(class)})
+		v.Classes = append(v.Classes, module.OptionGroup{Label: g.Label, Opts: g.Opts.Pick(class)})
 	}
 	v.ShowSide = killStatsEntity(kind)
 	if v.ShowSide {

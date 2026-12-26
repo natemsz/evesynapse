@@ -2,32 +2,18 @@ package app
 
 import (
 	"context"
-	"errors"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 
-	json "github.com/goccy/go-json"
-	"github.com/jackc/pgx/v5"
-
 	"evesynapse/internal/app/module"
-	db "evesynapse/internal/db/sqlc"
-	"evesynapse/internal/logging"
 )
 
-// ---------------------------------------------------------------------------
-// Saved quick filters for the Assets page: a user's own named
-// views, each a search text plus a hangar tab plus a character
-// scope. They are the user's, not shipped views: the chip row
-// holds only what the user saved. Storage follows the notifyPrefs
-// precedent: one JSON blob per account in widget_configs.
-// ---------------------------------------------------------------------------
+// The Assets page's saved filters: a user's own named views, each a search
+// text plus a hangar tab plus a character scope. The chip row holds only what
+// the user saved (saved_list.go).
 
 const assetsFiltersConfigID = "assets_filters"
-
-// maxAssetFilters caps the saved set, oldest first out.
-const maxAssetFilters = 12
 
 type assetSavedFilter struct {
 	Name  string `json:"name"`
@@ -53,9 +39,7 @@ func (f assetSavedFilter) scopeSet() []int64 {
 	return nil
 }
 
-type assetFiltersBlob struct {
-	Filters []assetSavedFilter `json:"filters,omitempty"`
-}
+func (f assetSavedFilter) savedName() string { return f.Name }
 
 // href is the page URL this filter applies.
 func (f assetSavedFilter) href() string {
@@ -67,37 +51,15 @@ func (f assetSavedFilter) href() string {
 	return st.href(nil)
 }
 
-// assetFiltersFor reads and validates the account's saved
-// filters. A broken or absent blob reads as none.
+// assetFiltersFor is the account's saved filters.
 func (app *Application) assetFiltersFor(ctx context.Context, userID int64) []assetSavedFilter {
-	raw, err := app.queries.GetWidgetConfig(ctx, db.GetWidgetConfigParams{UserID: userID, WidgetID: assetsFiltersConfigID})
-	if err != nil {
-		if !errors.Is(err, pgx.ErrNoRows) {
-			logging.Errorf("assets: load filters for user %d: %v", userID, err)
+	filters := savedList[assetSavedFilter](ctx, app, userID, assetsFiltersConfigID)
+	for i := range filters {
+		if !validAssetTab(filters[i].Tab) {
+			filters[i].Tab = "all"
 		}
-		return nil
 	}
-	var blob assetFiltersBlob
-	if err := json.Unmarshal([]byte(raw), &blob); err != nil {
-		return nil
-	}
-	out := blob.Filters[:0]
-	for _, f := range blob.Filters {
-		f.Name = strings.TrimSpace(f.Name)
-		if f.Name == "" {
-			continue
-		}
-		if !validAssetTab(f.Tab) {
-			f.Tab = "all"
-		}
-		out = append(out, f)
-	}
-	return out
-}
-
-// storeAssetFilters writes the account's saved filters back.
-func (app *Application) storeAssetFilters(ctx context.Context, userID int64, filters []assetSavedFilter) error {
-	return app.storeConfig(ctx, userID, assetsFiltersConfigID, assetFiltersBlob{Filters: filters})
+	return filters
 }
 
 // validFilterScope keeps a posted scope honest: all characters,
@@ -129,95 +91,39 @@ func validFilterScope(ctx context.Context, app *Application, userID int64, raw s
 	return out
 }
 
-// handleAssetsFilterSave stores the posted view under the posted
-// name (replacing a filter of the same name), then lands on the
-// filter it just saved.
-func (app *Application) handleAssetsFilterSave(w http.ResponseWriter, r *http.Request) {
+// postedAssetFilter is what a form of the chip row says: a filter's name, and
+// the view the page was on.
+func (app *Application) postedAssetFilter(r *http.Request) assetSavedFilter {
 	ctx := r.Context()
-	userID := app.userID(ctx)
-	if userID == 0 {
-		http.Redirect(w, r, "/assets/", http.StatusSeeOther)
-		return
-	}
-	if err := r.ParseForm(); err != nil {
-		http.Redirect(w, r, "/assets/", http.StatusSeeOther)
-		return
-	}
 	f := assetSavedFilter{
-		Name:   strings.TrimSpace(r.FormValue("name")),
-		Query:  strings.TrimSpace(r.FormValue("q")),
+		Name:   savedName(r.FormValue("name")),
+		Query:  module.ClipRunes(strings.TrimSpace(r.FormValue("q")), 100),
 		Tab:    r.FormValue("tab"),
-		Scopes: validFilterScope(ctx, app, userID, r.FormValue("scope")),
-	}
-	if len(f.Name) > 40 {
-		f.Name = f.Name[:40]
-	}
-	if len(f.Query) > 100 {
-		f.Query = f.Query[:100]
+		Scopes: validFilterScope(ctx, app, app.userID(ctx), r.FormValue("scope")),
 	}
 	if !validAssetTab(f.Tab) {
 		f.Tab = "all"
 	}
-	if f.Name == "" {
-		http.Redirect(w, r, "/assets/", http.StatusSeeOther)
-		return
-	}
-	filters := app.assetFiltersFor(ctx, userID)
-	next := filters[:0]
-	for _, old := range filters {
-		if old.Name != f.Name {
-			next = append(next, old)
-		}
-	}
-	filters = append(next, f)
-	for len(filters) > maxAssetFilters {
-		filters = filters[1:]
-	}
-	if err := app.storeAssetFilters(ctx, userID, filters); err != nil {
-		logging.Errorf("assets: save filter for user %d: %v", userID, err)
+	return f
+}
+
+// handleAssetsFilterSave stores the view shown under the posted name, in
+// place of the filter of that name.
+func (app *Application) handleAssetsFilterSave(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	f := app.postedAssetFilter(r)
+	if userID := app.userID(ctx); userID != 0 && f.Name != "" {
+		saveNamed(ctx, app, userID, assetsFiltersConfigID, f)
 	}
 	http.Redirect(w, r, f.href(), http.StatusSeeOther)
 }
 
-// handleAssetsFilterDelete removes one saved filter by name and
-// returns to the view the user was looking at.
+// handleAssetsFilterDelete removes the filter of the posted name.
 func (app *Application) handleAssetsFilterDelete(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	userID := app.userID(ctx)
-	if userID == 0 {
-		http.Redirect(w, r, "/assets/", http.StatusSeeOther)
-		return
+	f := app.postedAssetFilter(r)
+	if userID := app.userID(ctx); userID != 0 {
+		dropNamed[assetSavedFilter](ctx, app, userID, assetsFiltersConfigID, f.Name)
 	}
-	if err := r.ParseForm(); err != nil {
-		http.Redirect(w, r, "/assets/", http.StatusSeeOther)
-		return
-	}
-	name := strings.TrimSpace(r.FormValue("name"))
-	filters := app.assetFiltersFor(ctx, userID)
-	next := filters[:0]
-	for _, old := range filters {
-		if old.Name != name {
-			next = append(next, old)
-		}
-	}
-	if len(next) != len(filters) {
-		if err := app.storeAssetFilters(ctx, userID, next); err != nil {
-			logging.Errorf("assets: delete filter for user %d: %v", userID, err)
-		}
-	}
-	back := url.Values{}
-	if q := strings.TrimSpace(r.FormValue("q")); q != "" {
-		back.Set("q", q)
-	}
-	if tab := r.FormValue("tab"); validAssetTab(tab) && tab != "all" {
-		back.Set("tab", tab)
-	}
-	if set := validFilterScope(ctx, app, userID, r.FormValue("scope")); len(set) > 0 {
-		back.Set("scope", module.JoinIDs(set))
-	}
-	target := "/assets/"
-	if len(back) > 0 {
-		target += "?" + back.Encode()
-	}
-	http.Redirect(w, r, target, http.StatusSeeOther)
+	http.Redirect(w, r, f.href(), http.StatusSeeOther)
 }

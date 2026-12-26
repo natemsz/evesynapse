@@ -106,7 +106,7 @@ func TestPlanCarrierValueIsStoredEstSell(t *testing.T) {
 		Adjusted:  map[int64]float64{34: 5.5, 5002: 950, 5001: planFossilAdjusted},
 		CostIndex: 0.001,
 	})
-	p := buildPlanPayload(trees, 5001, prices, planCrew{Pilots: []planPilot{{Mfg: 1, Rx: 1}}}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 5001, prices, planCrew{Pilots: []planPilot{{Mfg: 1, Rx: 1}}}, planFixtureName, nil)
 
 	const wantValue = 4_300_000_000_000 // 43B ISK in cents
 	for _, preset := range []planPresetTotals{p.Full, p.Optimized} {
@@ -145,7 +145,7 @@ func TestPlanLeafPricesAtForgeTypical(t *testing.T) {
 		Adjusted:  map[int64]float64{34: 5.5, 5002: 950, 5001: planFossilAdjusted},
 		CostIndex: 0.001,
 	})
-	p := buildPlanPayload(trees, 5001, prices, planCrew{Pilots: []planPilot{{Mfg: 1, Rx: 1}}}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 5001, prices, planCrew{Pilots: []planPilot{{Mfg: 1, Rx: 1}}}, planFixtureName, nil)
 	if len(p.Full.Shopping) != 1 {
 		t.Fatalf("full shopping lines = %d, want 1 (the mineral): %+v", len(p.Full.Shopping), p.Full.Shopping)
 	}
@@ -173,7 +173,7 @@ func TestPlanUnpricedLeafStaysUnpriced(t *testing.T) {
 	if trees.Full.CostComplete {
 		t.Error("root cost complete with an unpriced mineral, want incomplete")
 	}
-	p := buildPlanPayload(trees, 5001, prices, planCrew{Pilots: []planPilot{{Mfg: 1, Rx: 1}}}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 5001, prices, planCrew{Pilots: []planPilot{{Mfg: 1, Rx: 1}}}, planFixtureName, nil)
 	for _, line := range p.Full.Shopping {
 		if line.TypeID == 34 && line.Known {
 			t.Errorf("unpriced mineral carries a price: %+v", line)

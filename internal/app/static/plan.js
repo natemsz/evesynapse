@@ -321,7 +321,7 @@ function research(n) {
 
 // What building a part costs, in its two shares.
 function costOf(n) {
-  return { materials: iskC(n.materials), fees: n.jobKnown ? iskC(n.buildCost - n.materials) : "unknown" };
+  return { materials: iskC(n.materials), fees: n.feesKnown ? iskC(n.buildCost - n.materials) : "unknown" };
 }
 
 // What buying a part takes: how many at what each costs on average, and

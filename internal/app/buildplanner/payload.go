@@ -96,13 +96,13 @@ type planNodeDTO struct {
 	Known     bool   `json:"known"`
 	Buy       int64  `json:"buy"`
 	OnSale    string `json:"onSale,omitempty"`
-	Job       int64  `json:"job"`
-	JobKnown  bool   `json:"jobKnown"`
 	Save      int64  `json:"save"`
 	SaveKnown bool   `json:"saveKnown"`
 	// BuildCost is what building this node's shortfall costs in its
 	// scenario: the materials and every job fee beneath it, in cents.
+	// Delta is what that saves against buying it (Node.Saves).
 	BuildCost  int64  `json:"buildCost"`
+	FeesKnown  bool   `json:"feesKnown"`
 	Delta      int64  `json:"delta"`
 	DeltaOn    bool   `json:"deltaOn"`
 	Origin     string `json:"origin,omitempty"`
@@ -141,11 +141,12 @@ func planNodeToDTO(n *buildplan.Node, nameOf func(int64) string, originOf func(i
 		Materials: planCents(n.LineCost), Complete: n.CostComplete,
 		Unit: planCents(n.UnitPrice), Known: n.PriceKnown,
 		Buy: planCents(n.BuyCost), OnSale: onSaleLine(n.Shortfall, n.Missing),
-		Job: planCents(n.JobCost), JobKnown: n.JobKnown,
-		BuildCost: planCents(n.PlanCost),
-		Save:      planCents(n.ResearchSaving), SaveKnown: n.ResearchKnown,
-		// The product's own saving is the verdict's to state, once.
-		Delta: planCents(n.BvBDelta), DeltaOn: n.BvBApplicable && n.Depth > 0,
+		BuildCost: planCents(n.PlanCost), FeesKnown: n.FeesKnown,
+		Save: planCents(n.ResearchSaving), SaveKnown: n.ResearchKnown,
+	}
+	// The product's own saving is the verdict's to state, once.
+	if saves, known := n.Saves(); known && n.Depth > 0 {
+		d.Delta, d.DeltaOn = planCents(saves), true
 	}
 	if originOf != nil && n.Blueprint == nil {
 		d.Origin, d.OriginTier = originOf(n.TypeID, d.Name)
@@ -273,7 +274,7 @@ type planPresetTotals struct {
 	// is missing.
 	Verdict    string `json:"verdict"`
 	VerdictCls string `json:"verdictCls"`
-	// The hub split: the bought value against the stock on hand, as
+	// The hub split: the bought value against that of the stock used, as
 	// whole percents for the words and one decimal for the bar.
 	SplitKnown    bool           `json:"splitKnown"`
 	BuyPct        float64        `json:"buyPct"`
@@ -289,8 +290,10 @@ type planPresetTotals struct {
 // path: plan.js only renders what this returns. A
 // covered part costs nothing, a bought one is a line on the buy list.
 type planRollup struct {
-	tot  planPresetTotals
-	shop map[int64]*planShopLine
+	tot    planPresetTotals
+	shop   map[int64]*planShopLine
+	prices map[int64]float64
+	stock  int64 // what the stock it uses is worth, in cents
 }
 
 func (r *planRollup) buy(n *buildplan.Node) {
@@ -313,6 +316,7 @@ func (r *planRollup) buy(n *buildplan.Node) {
 
 func (r *planRollup) add(n *buildplan.Node) {
 	r.tot.UsesStock = r.tot.UsesStock || n.Have > 0
+	r.stock += planCents(r.prices[n.TypeID] * float64(n.Have))
 	if n.Shortfall <= 0 {
 		return
 	}
@@ -380,7 +384,7 @@ func planNumber(raw string, lo, hi float64) (float64, bool) {
 // planFinishPreset fills value/profit/shopping/schedule around a
 // rollup: product sell value, margin, verdict, buy lines, and the
 // slot-aware Gantt spans.
-func planFinishPreset(r *planRollup, root *buildplan.Node, prices map[int64]float64, crew planCrew, nameOf func(int64) string) {
+func planFinishPreset(r *planRollup, root *buildplan.Node, crew planCrew, nameOf func(int64) string) {
 	t := &r.tot
 	// An empty list marshals as []: the client dereferences it.
 	t.Shopping = make([]planShopLine, 0, len(r.shop))
@@ -400,7 +404,7 @@ func planFinishPreset(r *planRollup, root *buildplan.Node, prices map[int64]floa
 	}
 	// Unit first, then multiply: the client sees the same
 	// rounded unit, so both sides round identically.
-	if p, ok := prices[root.TypeID]; ok {
+	if p, ok := r.prices[root.TypeID]; ok {
 		unit := planCents(p)
 		t.Value = unit * root.ProducedQty
 		t.Known = true
@@ -516,26 +520,14 @@ func planVerdictLine(landed, finished int64, onSale string) (text, cls string) {
 	return text, "buy"
 }
 
-// planStockValue prices the aggregate stockpile for the hub
-// split: bought value comes from the preset, stock here.
-func planStockValue(stock map[int64]int64, prices map[int64]float64) int64 {
-	var total int64
-	for id, qty := range stock {
-		if p, ok := prices[id]; ok {
-			total += planCents(p * float64(qty))
-		}
-	}
-	return total
-}
-
 // planTotalsFor adds one scenario's tree up into its canonical totals:
 // the one compute path every view reads.
-func planTotalsFor(root *buildplan.Node, prices map[int64]float64, crew planCrew, stockValue int64, nameOf func(int64) string) planPresetTotals {
-	r := &planRollup{shop: make(map[int64]*planShopLine)}
+func planTotalsFor(root *buildplan.Node, prices map[int64]float64, crew planCrew, nameOf func(int64) string) planPresetTotals {
+	r := &planRollup{shop: make(map[int64]*planShopLine), prices: prices}
 	r.tot.FeesKnown = true
 	r.add(root)
-	planFinishPreset(r, root, prices, crew, nameOf)
-	if tot := r.tot.Materials + stockValue; tot > 0 {
+	planFinishPreset(r, root, crew, nameOf)
+	if tot := r.tot.Materials + r.stock; tot > 0 {
 		r.tot.SplitKnown = true
 		share := float64(r.tot.Materials) / float64(tot)
 		r.tot.BuyPct = math.Round(share*1000) / 10
@@ -600,10 +592,9 @@ func planPathOK(path string) bool {
 
 // buildPlanPayload computes the client blob around the expanded
 // scenarios: their trees, and their canonical totals with schedules.
-func buildPlanPayload(trees planTrees, productID int64, prices map[int64]float64, crew planCrew, stock map[int64]int64, nameOf func(int64) string, originOf func(int64, string) (string, string)) *planPayload {
-	stockValue := planStockValue(stock, prices)
+func buildPlanPayload(trees planTrees, productID int64, prices map[int64]float64, crew planCrew, nameOf func(int64) string, originOf func(int64, string) (string, string)) *planPayload {
 	totals := func(root *buildplan.Node) planPresetTotals {
-		return planTotalsFor(root, prices, crew, stockValue, nameOf)
+		return planTotalsFor(root, prices, crew, nameOf)
 	}
 	withTree := func(root *buildplan.Node) planPresetTotals {
 		tot := totals(root)
@@ -764,11 +755,11 @@ func (app *planner) planMarket(ctx context.Context, q url.Values, ids []int64, p
 		return m
 	}
 	maps.Copy(m.Prices, local)
-	inLabel, outLabel := "sell walk", "sell"
+	inLabel, outLabel := "sell", "sell"
 	if inputBuy {
 		inLabel = "buy"
-	} else {
-		m.Orders = app.planSellOrders(ctx, regionID, ids, forge)
+	} else if m.Orders = app.planSellOrders(ctx, regionID, ids, rows, forge); m.Orders != nil {
+		inLabel = "sell walk"
 	}
 	if outputBuy {
 		outLabel = "buy"
@@ -783,9 +774,10 @@ func (app *planner) planMarket(ctx context.Context, q url.Values, ids []int64, p
 
 // planSellOrders is what regionID has on sale of ids, nil when it has no
 // orders on file at all: nothing is known to be missing there. An item
-// without a real market even in The Forge (a hull that trades by contract,
-// a joke ask) keeps no orders and costs its value, as in an appraisal.
-func (app *planner) planSellOrders(ctx context.Context, regionID int64, ids []int64, forge map[int64]pricing.ItemPrice) map[int64]pricing.SellBook {
+// without a real market in either the region or The Forge (a hull that
+// trades by contract, a joke ask) keeps no orders and costs its value, as
+// in an appraisal.
+func (app *planner) planSellOrders(ctx context.Context, regionID int64, ids []int64, local, forge map[int64]pricing.ItemPrice) map[int64]pricing.SellBook {
 	books, err := app.deps.SellBooks(ctx, regionID, ids)
 	if err != nil {
 		logging.Errorf("planner: sell orders: %v", err)
@@ -793,8 +785,9 @@ func (app *planner) planSellOrders(ctx context.Context, regionID int64, ids []in
 	if len(books) == 0 {
 		return nil
 	}
-	for id, ip := range forge {
-		if ip.NoMarket || pricing.IsAskSpike(ip) {
+	unreal := func(ip pricing.ItemPrice) bool { return ip.NoMarket || pricing.IsAskSpike(ip) }
+	for id, ip := range local {
+		if unreal(ip) && unreal(forge[id]) {
 			books[id] = pricing.SellBook{Cut: true}
 		}
 	}
@@ -1029,7 +1022,6 @@ type planPayloadArgs struct {
 	Query      url.Values
 	Trees      planTrees
 	Pricing    planPricing
-	Stock      map[int64]int64
 	Scoped     plannerScopeData
 	Chars      []db.Character
 	Crew       planCrew
@@ -1046,10 +1038,10 @@ type planPayloadArgs struct {
 // built plan: slots, the trees and the canonical preset totals,
 // labeled with the market and build system the caller built it with.
 func (app *planner) buildPlanPayloadView(ctx context.Context, a planPayloadArgs) (template.JS, *planPayload) {
-	q, stock, scoped, chars := a.Query, a.Stock, a.Scoped, a.Chars
+	q, scoped, chars := a.Query, a.Scoped, a.Chars
 	productID, systemID, systemName := a.ProductID, a.SystemID, a.SystemName
 	index, indexKnown, nameOf := a.Index, a.IndexKnown, a.NameOf
-	p := buildPlanPayload(a.Trees, productID, a.Pricing.Prices, a.Crew, stock, nameOf, planOriginClassifier(a.Groups))
+	p := buildPlanPayload(a.Trees, productID, a.Pricing.Prices, a.Crew, nameOf, planOriginClassifier(a.Groups))
 	p.Market, p.MarketName, p.PricesNote = a.Pricing.Market, a.Pricing.MarketName, a.Pricing.Note
 	p.SystemID, p.SystemName = systemID, systemName
 	p.IndexKnown = indexKnown

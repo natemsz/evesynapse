@@ -402,8 +402,8 @@ func TestPlannerJitaMarket(t *testing.T) {
 	if p.Optimized.Landed != 3000 || p.Optimized.Value != 110000 {
 		t.Errorf("jita landed/value = %v/%v, want 3000/110000", p.Optimized.Landed, p.Optimized.Value)
 	}
-	if p.Market != "10000002" || !strings.Contains(p.PricesNote, "Inputs at The Forge sell walk; output at sell as of") {
-		t.Errorf("market/note = %q/%q, want region id + walk note", p.Market, p.PricesNote)
+	if p.Market != "10000002" || !strings.Contains(p.PricesNote, "Inputs at The Forge sell; output at sell as of") {
+		t.Errorf("market/note = %q/%q, want region id + sell note", p.Market, p.PricesNote)
 	}
 	code, body = getPage(t, app, cookie, "/planner/?product=1001&runs=1&market=jita")
 	if code != http.StatusOK {
@@ -433,8 +433,8 @@ func TestPlannerJitaMarket(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &d); err != nil {
 		t.Fatalf("planner domain json decodes: %v", err)
 	}
-	if d.Market != "10000043" || !strings.Contains(d.PricesNote, "Inputs at Domain sell walk; output at sell as of") {
-		t.Errorf("domain market/note = %q/%q, want region id + walk note", d.Market, d.PricesNote)
+	if d.Market != "10000043" || !strings.Contains(d.PricesNote, "Inputs at Domain sell; output at sell as of") {
+		t.Errorf("domain market/note = %q/%q, want region id + sell note", d.Market, d.PricesNote)
 	}
 	code, csv = getPage(t, app, cookie, "/planner/?product=1001&runs=1&market=10000043&format=csv")
 	if code != http.StatusOK {

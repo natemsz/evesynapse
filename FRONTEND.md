@@ -266,6 +266,12 @@ headings. Arrow keys move along the list; a URL hash naming a
 panel, or anything inside one, opens it. The trade-ideas page and
 home module are the worked example.
 
+A tab the reader picked stays open while the page's path stays the
+same: for another corporation, character or page of rows. Where the
+server picks the tab from the address or a form, write
+`data-tabs="served"` and its choice wins. PI Planner is the worked
+example.
+
 **Link tabs** split one page into tabs that can be shared. Build a
 `*pageTabs` with `buildPageTabs` (core_pagetabs.go): the tabs in
 order, each present only when it has something to show, the first

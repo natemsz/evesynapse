@@ -48,12 +48,12 @@ func csvRow(n *buildplan.Node, name string) []string {
 		if n.CostComplete {
 			cost = module.ISK(n.LineCost)
 		}
-		if n.BvBApplicable && n.PriceKnown {
+		if isk, known := n.Saves(); known {
 			switch {
-			case n.BvBDelta > 0:
-				saves = "Build saves " + module.ISK(n.BvBDelta)
-			case n.BvBDelta < 0:
-				saves = "Buy saves " + module.ISK(-n.BvBDelta)
+			case isk > 0:
+				saves = "Build saves " + module.ISK(isk)
+			case isk < 0:
+				saves = "Buy saves " + module.ISK(-isk)
 			default:
 				saves = "Even"
 			}

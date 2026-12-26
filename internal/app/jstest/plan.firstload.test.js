@@ -96,7 +96,7 @@ function leafNode(id) {
     id: id, name: "Leaf " + id, depth: 3, build: false,
     need: 10, have: 0, short: 10, runs: 0, produced: 0, surplus: 0,
     me: 0, te: 0, meSrc: "", timeSec: 0, materials: 50, complete: true,
-    unit: 5, known: true, buy: 50, job: 0, jobKnown: true,
+    unit: 5, known: true, buy: 50, feesKnown: true,
     save: 0, saveKnown: true, delta: -10, deltaOn: true,
     cycle: false, capped: false
   };
@@ -107,7 +107,7 @@ function buildNode(id, name, depth, kids, timeSec) {
     id: id, name: name, depth: depth, build: true,
     need: 1, have: 0, short: 1, runs: 1, produced: 1, surplus: 0,
     me: 0, te: 0, meSrc: "", timeSec: timeSec, materials: 500, complete: true,
-    unit: 5000, known: true, buy: 9000, job: 100, jobKnown: true,
+    unit: 5000, known: true, buy: 9000, feesKnown: true,
     save: 0, saveKnown: true, delta: 100, deltaOn: true,
     cycle: false, capped: false, kids: kids
   };

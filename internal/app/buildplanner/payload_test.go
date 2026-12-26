@@ -77,7 +77,7 @@ func TestPlanSharedPartRunsOnce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expand plan: %v", err)
 	}
-	p := buildPlanPayload(trees, 1, prices, planCrew{Pilots: []planPilot{{Mfg: 9, Rx: 1}}}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1, prices, planCrew{Pilots: []planPilot{{Mfg: 9, Rx: 1}}}, planFixtureName, nil)
 	for name, want := range map[string]struct {
 		tot              planPresetTotals
 		jobs             int
@@ -118,7 +118,7 @@ func TestPlanSplitsLongJobs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expand plan: %v", err)
 	}
-	p := buildPlanPayload(trees, 1, nil, crew, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1, nil, crew, planFixtureName, nil)
 	if p.Full.Elapsed != 4000+500 {
 		t.Errorf("elapsed = %d, want 4000 for the part and 500 for the product", p.Full.Elapsed)
 	}
@@ -149,7 +149,7 @@ func TestPlanPayloadPresets(t *testing.T) {
 		Runs: 1, Prices: planFixturePrices(),
 		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
 	})
-	p := buildPlanPayload(trees, 1001, planFixturePrices(), planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1001, planFixturePrices(), planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, planFixtureName, nil)
 	if len(p.Root.Kids) != 2 {
 		t.Fatalf("root kids = %d, want 2", len(p.Root.Kids))
 	}
@@ -195,7 +195,7 @@ func TestPlanPayloadSchedule(t *testing.T) {
 		Runs: 1, Prices: planFixturePrices(),
 		Adjusted: planFixtureAdjusted(), CostIndex: 0.05,
 	})
-	p := buildPlanPayload(trees, 1001, planFixturePrices(), planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1001, planFixturePrices(), planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, planFixtureName, nil)
 	if p.Optimized.Elapsed != 900 {
 		t.Errorf("elapsed = %v, want 900 (300 then 600)", p.Optimized.Elapsed)
 	}
@@ -230,7 +230,7 @@ func TestPlanBuildsTheProductAtALoss(t *testing.T) {
 		Runs: 1, Prices: prices, Adjusted: planFixtureAdjusted(),
 		CostIndex: 0.05,
 	})
-	p := buildPlanPayload(trees, 1001, prices, planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1001, prices, planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, planFixtureName, nil)
 
 	b := p.Optimized
 	if b.Materials != 15000 || b.Fees != 5940 || b.Landed != 20940 || len(b.Jobs) != 2 {
@@ -353,7 +353,7 @@ func TestPlanPayloadOrigins(t *testing.T) {
 		return planFixtureName(id)
 	}
 	originOf := planOriginClassifier(map[int64]string{1002: "Composite"})
-	p := buildPlanPayload(trees, 1001, planFixturePrices(), planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, nil, nameOf, originOf)
+	p := buildPlanPayload(trees, 1001, planFixturePrices(), planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, nameOf, originOf)
 	var mineral, comp *planNodeDTO
 	for _, k := range p.Root.Kids {
 		switch k.ID {
@@ -383,6 +383,28 @@ func TestPlanPayloadOrigins(t *testing.T) {
 	}
 }
 
+// TestPlanFiguresAreOneScenarios: what a card says building saves is its
+// own buying price less its own build cost, also where a part beneath would
+// cost less bought. Stock is in the hub split only where the plan uses it.
+func TestPlanFiguresAreOneScenarios(t *testing.T) {
+	recipes := planTestSource{
+		1:  {ProductTypeID: 1, ProductQuantity: 1, TimeSeconds: 100, Materials: []buildplan.Material{{TypeID: 10, Quantity: 1}}},
+		10: {ProductTypeID: 10, ProductQuantity: 1, TimeSeconds: 100, Materials: []buildplan.Material{{TypeID: 11, Quantity: 1}}},
+		11: {ProductTypeID: 11, ProductQuantity: 1, TimeSeconds: 100, Materials: []buildplan.Material{{TypeID: 34, Quantity: 11}}},
+	}
+	in := buildplan.Input{Runs: 1, Prices: map[int64]float64{1: 500, 10: 80, 11: 30, 34: 10}, Adjusted: map[int64]float64{34: 10}, CostIndex: 0.05}
+	payload := func() *planPayload {
+		return buildPlanPayload(planTestTrees(t, recipes, 1, in), 1, in.Prices, planCrew{Pilots: []planPilot{{Mfg: 1, Rx: 1}}}, planFixtureName, nil)
+	}
+	if part := payload().Root.Kids[0]; !part.DeltaOn || part.Delta >= 0 || part.Delta != part.Buy-part.BuildCost {
+		t.Errorf("part saves %d (shown %v), want its %d to buy less its %d to build", part.Delta, part.DeltaOn, part.Buy, part.BuildCost)
+	}
+	in.Stock = map[int64]int64{34: 90}
+	if p := payload(); p.Full.StockPctRound != 100 || p.BuyComp.StockPctRound != 0 {
+		t.Errorf("stock share = %d%% of the full build and %d%% with the parts bought, want 100 and 0", p.Full.StockPctRound, p.BuyComp.StockPctRound)
+	}
+}
+
 // TestPlanBuysFromTheSellOrders: what a plan buys costs what is on sale,
 // cheapest first over all its places. The parts, the buy list and the
 // landed cost agree to the cent, the buy list says when the market has too
@@ -397,7 +419,7 @@ func TestPlanBuysFromTheSellOrders(t *testing.T) {
 			1002: {Orders: []pricing.Order{{Price: 40, VolumeRemain: 1}, {Price: 500, VolumeRemain: 20}}},
 		},
 	})
-	p := buildPlanPayload(trees, 1001, prices, planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, nil, planFixtureName, nil)
+	p := buildPlanPayload(trees, 1001, prices, planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, planFixtureName, nil)
 
 	// 150 minerals: 40 at 10, 60 at 12, 40 at 15, and the 10 nobody sells
 	// at 15 too.

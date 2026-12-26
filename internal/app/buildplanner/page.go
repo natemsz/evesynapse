@@ -538,7 +538,7 @@ func (app *planner) buildPlanView(ctx context.Context, q url.Values, productID i
 	groups := app.planTypeGroups(ctx, slices.Collect(maps.Keys(names)))
 	payload, meta := app.buildPlanPayloadView(ctx, planPayloadArgs{
 		Query: q, Trees: trees, Pricing: market,
-		Stock: stock, Scoped: scoped, Chars: inputChars, Crew: crew, ProductID: productID,
+		Scoped: scoped, Chars: inputChars, Crew: crew, ProductID: productID,
 		SystemID: systemID, SystemName: systemName, Index: costIndex, IndexKnown: indexKnown,
 		NameOf: nameOf, Groups: groups,
 	})

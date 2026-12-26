@@ -23,7 +23,7 @@ func TestPlanCustomMaskOnServer(t *testing.T) {
 		if err != nil {
 			t.Fatalf("expand plan: %v", err)
 		}
-		return buildPlanPayload(trees, 1001, planFixturePrices(), planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, nil, planFixtureName, nil)
+		return buildPlanPayload(trees, 1001, planFixturePrices(), planCrew{Pilots: []planPilot{{Mfg: 2, Rx: 1}}}, planFixtureName, nil)
 	}
 	comp := -1
 	for i, k := range payload(nil).Root.Kids {

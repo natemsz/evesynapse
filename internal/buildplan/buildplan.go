@@ -209,6 +209,7 @@ type Node struct {
 	// prices, not BPC contract prices).
 	BuildCost     float64
 	PlanCost      float64 // BuildCost with each part beneath bought or built as the plan has it
+	FeesKnown     bool    // every job fee in PlanCost is known
 	BuyCost       float64
 	BvBDelta      float64
 	BvBApplicable bool
@@ -681,9 +682,11 @@ func (b *builder) expand(typeID int64, bp *Blueprint, depth int, basePerRun, req
 	// node: each child's cheaper choice (buy vs optimal build) plus this
 	// node's installation fee (JobCost). Delta positive = building saves money.
 	var optChildren, planChildren float64
+	node.FeesKnown = node.JobKnown
 	for _, child := range node.Children {
 		if child.Blueprint != nil && !child.Bought {
 			planChildren += child.PlanCost
+			node.FeesKnown = node.FeesKnown && child.FeesKnown
 		} else {
 			planChildren += child.BuyCost
 		}
@@ -722,4 +725,11 @@ func (n *Node) materials() (cost float64, known bool) {
 		return n.BuyCost, n.PriceKnown
 	}
 	return n.LineCost, n.CostComplete
+}
+
+// Saves is what building a node the way the plan has it saves against
+// buying its shortfall, below zero when buying costs less. known is false
+// while a price or a fee in it is missing.
+func (n *Node) Saves() (isk float64, known bool) {
+	return n.BuyCost - n.PlanCost, n.BvBApplicable && n.CostComplete && n.FeesKnown
 }

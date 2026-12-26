@@ -12,7 +12,7 @@
     <span class="dir-name">{{.Title}}</span>
     {{if .HasValue}}<span class="dir-val">{{.ValueText}}</span>{{end}}
   </span>
-  <span class="dir-sub">{{if .All}}All Locations · {{.Stacks}} Stacks{{else}}{{.Region}} · {{.Stacks}} Stacks{{if .Ships}} · {{.Ships}} Ships{{end}}{{end}}</span>
+  <span class="dir-sub">{{if .All}}All Locations · {{.Stacks}} Stacks{{else}}{{.Region}} · {{.Stacks}} {{if eq .Stacks 1}}Stack{{else}}Stacks{{end}}{{if .Ships}} · {{.Ships}} {{if eq .Ships 1}}Ship{{else}}Ships{{end}}{{end}}{{end}}</span>
   {{if not .All}}<span class="sharebar"><span class="fill {{geo "w" .Share}}"></span></span>{{end}}
   {{if .Unpriced}}<span class="dir-note">{{.Unpriced}} unpriced</span>{{end}}
 </a>

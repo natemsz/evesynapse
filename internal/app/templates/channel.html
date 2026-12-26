@@ -57,7 +57,7 @@
   <ol class="ch-feed"{{with .Live}} data-ch-feed="{{.}}"{{end}} data-ch-after="{{.LastID}}">
     {{range .Reports}}{{template "ch-report" .}}{{else}}<li class="ch-empty" data-ch-empty>No reports in the last week.</li>{{end}}
   </ol>
-  {{if .Older}}<nav class="l-pager" aria-label="More reports"><a class="btn btn-quiet sm l-pager-btn" href="{{.Older}}">Older reports</a></nav>{{end}}
+  {{template "ch-older" .Older}}
 </section>
 
 {{/* Known hostiles (pilot_intel.go): added from a pilot's page,

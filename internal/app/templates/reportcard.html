@@ -4,7 +4,11 @@
      reports and gets "ch-reports", so a card is only ever drawn here. */}}
 {{define "ch-reports"}}{{range .}}{{template "ch-report" .}}{{end}}{{end}}
 
-{{define "ch-report"}}<li class="ch-rep{{if .Clear}} clear{{end}}" data-id="{{.ID}}">
+{{/* The way to the reports behind a page of them (olderLink). channels.js
+     keeps it on the last card as new ones push old ones off. */}}
+{{define "ch-older"}}<nav class="l-pager" aria-label="More reports" data-ch-older{{if .Hidden}} hidden{{end}}><a class="btn btn-quiet sm l-pager-btn" href="{{.Href}}">Older reports</a></nav>{{end}}
+
+{{define "ch-report"}}<li class="ch-rep{{if .Clear}} clear{{end}}" data-id="{{.ID}}" data-key="{{.Key}}">
   <div class="ch-rep-where">
     <div class="ch-rep-sys">{{secBadge .SecText .SecTier}} {{systemLink .SystemID .SystemName}}{{mapJump .SystemID .SystemName}}</div>
     {{if or .Gate .Location .Places}}<div class="ch-rep-near">

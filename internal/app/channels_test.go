@@ -225,7 +225,7 @@ func TestIntelFeedAccess(t *testing.T) {
 		home, secret int
 	}{
 		{"the mate", mate, "", 1, 0},
-		{"the mate, naming the channel nobody shared", mate, secret, 1, 0},
+		{"the mate, naming the channel nobody shared", mate, secret, 0, 0},
 		{"a stranger", stranger, home, 0, 0},
 		{"the owner", owner, "", 1, 1},
 		{"the owner, one channel picked", owner, home, 1, 0},
@@ -236,6 +236,10 @@ func TestIntelFeedAccess(t *testing.T) {
 		if h, s := strings.Count(body, ">Home intel</a>"), strings.Count(body, ">Secret intel</a>"); h != tc.home || s != tc.secret {
 			t.Errorf("%s: %d reports from the shared channel and %d from the secret one, want %d and %d", tc.who, h, s, tc.home, tc.secret)
 		}
+	}
+	// Naming a channel they cannot read leaves their next visit alone.
+	if _, body := getPage(t, app, mate, "/intel/feed/?"+secret); strings.Contains(body, ">Home intel</a>") {
+		t.Errorf("the mate's feed of a channel nobody shared shows their other channels' reports")
 	}
 	// A channel picked stays picked on the next visit, until all are again.
 	for _, tc := range []struct {

@@ -3,7 +3,7 @@
  *
  * Every 10 seconds, while the page is in view, it asks for the reports
  * posted after the newest shown and puts their cards, drawn by the
- * server, on top. Runs at load and on every page swap that brings a
+ * server, where the time they were seen places them. Runs at load and on every page swap that brings a
  * list of reports. The form that gives access shows the name box or the
  * group list for the kind chosen.
  */
@@ -12,6 +12,10 @@
 
   var EVERY = 10000; // ms between two looks
   var MOST = 60;     // reports kept on the page, the server's page of them
+
+  // A card's place in the feed: when it was seen, then its number.
+  function placeOf(li) { return li.getAttribute("data-key").split(".").map(Number); }
+  function isBefore(a, b) { return a[0] !== b[0] ? a[0] > b[0] : a[1] > b[1]; }
 
   function bindFeed(doc, feed) {
     var url = new URL(feed.getAttribute("data-ch-feed"), location.href);
@@ -29,12 +33,26 @@
       if (!cards.length) return;
       var empty = feed.querySelector("[data-ch-empty]");
       if (empty) empty.remove();
-      feed.prepend.apply(feed, cards);
       cards.forEach(function (li) {
+        var at = placeOf(li);
+        feed.insertBefore(li, Array.from(feed.children).find(function (other) { return isBefore(at, placeOf(other)); }) || null);
         after = Math.max(after, +li.getAttribute("data-id"));
         window.esLive.mark(li);
       });
-      Array.from(feed.children).slice(MOST).forEach(function (li) { li.remove(); });
+      trim();
+    }
+    // Reports past the last kept are a page away, so nothing is skipped
+    // however many came at once.
+    function trim() {
+      var over = Array.from(feed.children).slice(MOST);
+      if (!over.length) return;
+      over.forEach(function (li) { li.remove(); });
+      var nav = doc.querySelector("[data-ch-older]");
+      if (!nav) return;
+      var link = nav.querySelector("a"), to = new URL(link.href);
+      to.searchParams.set("before", feed.lastElementChild.getAttribute("data-key"));
+      link.href = to;
+      nav.hidden = false;
     }
     function poll() {
       if (polling || document.visibilityState !== "visible" || !feed.isConnected) return;

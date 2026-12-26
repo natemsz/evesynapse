@@ -322,6 +322,12 @@ const (
 	cardPilots = 6
 )
 
+// Key places the report in a feed: when it was seen, to the microsecond the
+// feed is sorted by, and its ID.
+func (r reportView) Key() string {
+	return strconv.FormatInt(r.Time.UnixMicro(), 10) + "." + strconv.FormatInt(r.ID, 10)
+}
+
 // CardShips are the ships the card names.
 func (r reportView) CardShips() []reportShip { return r.Ships[:min(len(r.Ships), cardShips)] }
 
@@ -369,7 +375,7 @@ type channelView struct {
 	// it and its settings.
 	Tabs    *pageTabs
 	Reports []reportView
-	Older   string // the next page back, "" at the end
+	Older   olderLink
 	Live    string // where the page asks for new reports, "" on an older page
 	LastID  int64
 	Grants  []grantView
@@ -497,9 +503,7 @@ func (app *Application) handleChannel(w http.ResponseWriter, r *http.Request) {
 	v.Reports = app.channelReports(ctx, id, c.ID, 0, at, before, intelFeedPage)
 	v.Watch = app.channelWatch(ctx, c.ID)
 	page := channelPath(c.ID)
-	if key := olderReports(v.Reports); key != "" {
-		v.Older = page + "?before=" + key
-	}
+	v.Older = olderReports(page, v.Reports)
 	if !paged {
 		v.Live, v.LastID = page+"reports", newestReport(v.Reports)
 	}

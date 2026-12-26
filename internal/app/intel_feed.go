@@ -39,22 +39,28 @@ const (
 type intelFeedView struct {
 	Channels int // how many channels the reader has
 	Reports  []reportView
-	Older    string // the next page back, "" at the end
+	Older    olderLink
 	Live     string // where the page asks for new reports, "" on an older page
 	LastID   int64
 	Filters  []module.FilterRow
 	Active   []module.NavLink // the picks, each a link that takes it off
 	ClearURL string
+	Pick     feedPick
 }
 
 // feedPick is what a feed is narrowed to, by ID.
 type feedPick struct {
 	Channels []int64
 	Systems  []int64
+	Lost     bool   // channels were named, and the reader can read none of them
+	Unknown  string // a system was named, and there is none of that name
 }
 
-// from is the channels that feed it.
+// from is the channels that feed it: all of them when none was named.
 func (p feedPick) from(channels []accessChannel) []accessChannel {
+	if p.Lost {
+		return nil
+	}
 	if len(p.Channels) == 0 {
 		return channels
 	}
@@ -108,8 +114,12 @@ func (app *Application) readFeedPick(ctx context.Context, q url.Values, channels
 			p.Channels = append(p.Channels, c.ID)
 		}
 	}
+	p.Lost = len(p.Channels) == 0 && slices.ContainsFunc(named, func(v string) bool { return v != "" && v != feedEvery })
 	for _, v := range module.Picks(slices.Concat(q["system"], q["add"])...) {
-		if id, ok := app.systemByIDOrName(ctx, v); ok && !slices.Contains(p.Systems, id) && len(p.Systems) < feedSystemsMost {
+		id, ok := app.systemByIDOrName(ctx, v)
+		if !ok {
+			p.Unknown = v
+		} else if !slices.Contains(p.Systems, id) && len(p.Systems) < feedSystemsMost {
 			p.Systems = append(p.Systems, id)
 		}
 	}
@@ -117,10 +127,11 @@ func (app *Application) readFeedPick(ctx context.Context, q url.Values, channels
 }
 
 // rememberFeedChannels keeps the channels a reader picked for their next
-// visit. Opening a page without picking any changes nothing.
+// visit. Opening a page without picking any, or with picks they cannot read,
+// changes nothing.
 func (app *Application) rememberFeedChannels(ctx context.Context, q url.Values, p feedPick) {
 	picked := strings.Join(idStrings(p.Channels), " ")
-	if !q.Has("channel") || isPrefetch(ctx) || picked == app.sessions.GetString(ctx, sessionFeedChannels) {
+	if !q.Has("channel") || p.Lost || isPrefetch(ctx) || picked == app.sessions.GetString(ctx, sessionFeedChannels) {
 		return
 	}
 	app.sessions.Put(ctx, sessionFeedChannels, picked)
@@ -159,7 +170,7 @@ func (app *Application) feedFilters(ctx context.Context, channels []accessChanne
 			active = append(active, module.NavLink{Label: c.Name, Href: feedPick{Channels: withoutID(p.Channels, c.ID), Systems: p.Systems}.href(path)})
 		}
 	}
-	if len(p.Channels) > 0 {
+	if len(p.Channels) > 0 || p.Lost {
 		chans.AnyURL = feedPick{Systems: p.Systems}.href(path)
 	}
 	if len(channels) > 1 {
@@ -207,14 +218,12 @@ func (app *Application) handleIntelFeed(w http.ResponseWriter, r *http.Request) 
 	pick := app.readFeedPick(ctx, q, channels)
 	app.rememberFeedChannels(ctx, q, pick)
 	at, before, paged := reportsBefore(q)
-	v := &intelFeedView{Channels: len(channels), ClearURL: feedPick{}.href("/intel/feed/"),
+	v := &intelFeedView{Channels: len(channels), ClearURL: feedPick{}.href("/intel/feed/"), Pick: pick,
 		Reports: app.feedReports(ctx, id, pick.from(channels), pick.Systems, 0, at, before, intelFeedPage)}
 	v.Filters, v.Active = app.feedFilters(ctx, channels, pick)
-	if !paged {
+	v.Older = olderReports(pick.href("/intel/feed/"), v.Reports)
+	if !paged && !pick.Lost {
 		v.Live, v.LastID = pick.href("/intel/feed/reports"), newestReport(v.Reports)
-	}
-	if key := olderReports(v.Reports); key != "" {
-		v.Older = pick.href("/intel/feed/", "before", key)
 	}
 	data := app.publicPage(ctx)
 	data.IntelFeed = v
@@ -240,27 +249,36 @@ func (app *Application) handleFeedReports(w http.ResponseWriter, r *http.Request
 func intelFeedTop() time.Time { return time.Now().Add(time.Hour).UTC() }
 
 // reportsBefore is the place in a feed an address opens at. Pages go back by
-// (seen, id): ?before=<unix>.<id>. paged is false for the first page.
+// (seen, id): ?before=<reportView.Key>. paged is false for the first page.
 func reportsBefore(q url.Values) (at time.Time, id int64, paged bool) {
-	sec, rest, ok := strings.Cut(q.Get("before"), ".")
+	seen, rest, ok := strings.Cut(q.Get("before"), ".")
 	if ok {
-		unix, err1 := strconv.ParseInt(sec, 10, 64)
+		micro, err1 := strconv.ParseInt(seen, 10, 64)
 		before, err2 := strconv.ParseInt(rest, 10, 64)
 		if err1 == nil && err2 == nil {
-			return time.Unix(unix, 0).UTC(), before, true
+			return time.UnixMicro(micro).UTC(), before, true
 		}
 	}
 	return intelFeedTop(), 1 << 62, false
 }
 
-// olderReports is the ?before= of the page behind a full one, "" when this
-// page is the last.
-func olderReports(shown []reportView) string {
+// olderLink is the way to the reports behind the ones shown. It is drawn
+// hidden when there are none, for a page that fills up while it is open.
+type olderLink struct {
+	Href   string
+	Hidden bool
+}
+
+// olderReports links the page of the feed at href behind a full one.
+func olderReports(href string, shown []reportView) olderLink {
 	if len(shown) < intelFeedPage {
-		return ""
+		return olderLink{Href: href, Hidden: true}
 	}
-	last := shown[len(shown)-1]
-	return strconv.FormatInt(last.At, 10) + "." + strconv.FormatInt(last.ID, 10)
+	sep := "?"
+	if strings.Contains(href, "?") {
+		sep = "&"
+	}
+	return olderLink{Href: href + sep + "before=" + shown[len(shown)-1].Key()}
 }
 
 // newestReport is the newest post among the reports shown, which the page

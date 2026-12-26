@@ -18,7 +18,7 @@
       {{template "filter-toggle" "feed-fields"}}
       <div class="filter-fields" id="feed-fields" data-narrow="sheet" data-sheet-title="Filters" data-sheet-count="{{len .Active}}">
         {{template "filter-rows" .Filters}}
-        <label><span class="field-label">Another system</span><span class="searchwrap"><input type="search" name="add" placeholder="e.g. 1DQ1-A" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="feed-systems" aria-autocomplete="list" data-suggest="/industry/pi/systems" data-suggest-go="add"><ul class="suggest" id="feed-systems" role="listbox" hidden></ul></span></label>
+        <label><span class="field-label">Another system</span><span class="searchwrap"><input type="search" name="add" value="{{.Pick.Unknown}}" placeholder="e.g. 1DQ1-A" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="feed-systems" aria-autocomplete="list" data-suggest="/industry/pi/systems" data-suggest-go="add"><ul class="suggest" id="feed-systems" role="listbox" hidden></ul></span></label>
         <button type="submit" class="btn">Show reports</button>
         <div class="sheet-foot sheet-only">{{if .Active}}<a class="btn btn-quiet" href="{{.ClearURL}}">Clear filters</a>{{end}}<button class="btn" type="submit">Show reports</button></div>
       </div>
@@ -27,10 +27,11 @@
   <section class="l-pane l-pane--main" aria-labelledby="feed-h">
     <div class="l-pane-bar"><h2 class="l-pane-title" id="feed-h">Reports <span class="badge kill" data-live-pill hidden>Live</span></h2><a class="btn btn-quiet l-push" href="/intel/channels/">Your channels</a></div>
     {{with .Active}}{{template "filter-chips" .}}{{end}}
+    {{with .Pick.Unknown}}<p class="l-note">No system is called “{{.}}”.</p>{{end}}
     <ol class="ch-feed"{{with .Live}} data-ch-feed="{{.}}"{{end}} data-ch-after="{{.LastID}}">
-      {{range .Reports}}{{template "ch-report" .}}{{else}}<li class="ch-empty" data-ch-empty>{{if .Active}}No reports from these channels and systems in the last week. <a href="{{.ClearURL}}">Clear the filters</a>.{{else}}No reports in the last week. When one of your channels gets one, it shows here.{{end}}</li>{{end}}
+      {{range .Reports}}{{template "ch-report" .}}{{else}}<li class="ch-empty" data-ch-empty>{{if .Pick.Lost}}You cannot read the channels picked here. <a href="{{.ClearURL}}">Show all your channels</a>.{{else if .Active}}No reports from these channels and systems in the last week. <a href="{{.ClearURL}}">Clear the filters</a>.{{else}}No reports in the last week. When one of your channels gets one, it shows here.{{end}}</li>{{end}}
     </ol>
-    {{with .Older}}<nav class="l-pager" aria-label="More reports"><a class="btn btn-quiet sm l-pager-btn" href="{{.}}">Older reports</a></nav>{{end}}
+    {{template "ch-older" .Older}}
   </section>
 </div></div>
 {{end}}

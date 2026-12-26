@@ -62,7 +62,7 @@
 /* A report in three columns: where, what was seen, and who said so when.
    The list measures itself, so a narrow pane stacks them. */
 .ch-feed { container: reports / inline-size; margin: 0 0 var(--space-3); padding: 0; list-style: none; }
-.ch-rep { display: grid; grid-template-columns: 11rem minmax(0, 1fr) auto; gap: var(--space-1) var(--space-4); padding: var(--space-3) var(--space-2); border-top: 1px solid var(--hairline); }
+.ch-rep { display: grid; grid-template-columns: 11rem minmax(0, 1fr) fit-content(13rem); gap: var(--space-1) var(--space-4); padding: var(--space-3) var(--space-2); border-top: 1px solid var(--hairline); }
 .ch-rep:first-child { border-top: 0; }
 .ch-rep.is-live { box-shadow: inset 3px 0 0 var(--accent); }
 .ch-rep-sys { font-weight: 600; }
@@ -71,7 +71,7 @@
 .ch-rep-what > p { margin: var(--space-1) 0 0; }
 .ch-rep-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
 .ch-rep-head .badge { font-variant-numeric: tabular-nums; }
-.ch-rep-who { color: var(--muted); font-size: var(--fs-sm); text-align: right; }
+.ch-rep-who { color: var(--muted); font-size: var(--fs-sm); text-align: right; overflow-wrap: anywhere; }
 .ch-rep-who time { color: var(--text); }
 /* Who is there by standing, each part as wide as its share and holding
    its count. */
@@ -98,7 +98,7 @@ a.ch-tag:hover { border-color: var(--accent); color: var(--text-bright); }
 .ch-empty { padding: var(--space-3) var(--space-2); color: var(--muted); }
 /* Narrow: where and when on the first line, who and the links on the last. */
 @container reports (width < 40rem) {
-  .ch-rep { grid-template: "where where when" auto "what what what" auto "by doors doors" auto / auto minmax(0, 1fr) auto; }
+  .ch-rep { grid-template: "where where when" auto "what what what" auto "by doors doors" auto / fit-content(60%) minmax(0, 1fr) auto; }
   .ch-rep-where { grid-area: where; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); }
   .ch-rep-near { flex-flow: row wrap; gap: 0 var(--space-3); margin: 0; }
   .ch-rep-what { grid-area: what; }

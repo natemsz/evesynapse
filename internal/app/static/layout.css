@@ -556,9 +556,13 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-split:has(> :nth-child(9):last-child) { --l-n: 5; }
 .l-split:has(> :nth-child(10):last-child) { --l-n: 5; --l-m: 4; }
 .l-split > * { position: relative; flex: 1 1 40%; min-width: 0; --fs-stat: var(--fs-2xl); }
-.l-split .l-stat-value.text { font-size: clamp(var(--fs-sm), var(--l-stat-fit, 9cqw), var(--fs-stat)); }
+.l-split .l-stat-value.text { font-size: clamp(var(--fs-sm), var(--l-stat-fit, 9cqw) * var(--l-stat-part, 1), var(--fs-stat)); }
 .l-split > .l-stat { padding-block: 0.6rem; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .l-split > ::before { content: ""; position: absolute; inset: -1px 0 0 -1px; border: solid var(--hairline); border-width: 1px 0 0 1px; pointer-events: none; }
+/* A last row with fewer figures has wider ones. Their text keeps the size
+   of the row above. */
+@container (width < 34rem) { .l-split > :nth-child(odd):last-child:not(:first-child) { --l-stat-part: 0.5; } }
+@container (34rem <= width < 46rem) { .l-split > :is(:nth-child(4):nth-last-child(2), :nth-child(5):last-child) { --l-stat-part: 0.66; } }
 @container (min-width: 34rem) { .l-split > * { flex-basis: calc(100% / var(--l-m) - 1px); } }
 @container (min-width: 46rem) { .l-split > * { flex-basis: calc(100% / var(--l-n) - 1px); } }
 @container (min-width: 64rem) { .l-split:is(:has(> :nth-child(7):last-child), :has(> :nth-child(8):last-child)) > * { flex-basis: 10%; } }
@@ -668,7 +672,7 @@ a.l-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--hairl
    largest step with --fs-stat, how fast a figure grows with its tile
    with --l-stat-fit, and a color that means something on that page
    with --l-stat-color. */
-.l-stat-value { font-family: var(--font-num); font-size: var(--fs-stat, var(--fs-4xl)); font-size: clamp(var(--fs-sm), var(--l-stat-fit, 9cqw), var(--fs-stat, var(--fs-4xl))); font-weight: var(--fw-num-strong); line-height: 1.1; color: var(--l-stat-color, var(--text-bright)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.l-stat-value { font-family: var(--font-num); font-size: var(--fs-stat, var(--fs-4xl)); font-size: clamp(var(--fs-sm), var(--l-stat-fit, 9cqw) * var(--l-stat-part, 1), var(--fs-stat, var(--fs-4xl))); font-weight: var(--fw-num-strong); line-height: 1.1; color: var(--l-stat-color, var(--text-bright)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .l-stat-value.text { font-family: var(--font-body); font-size: min(var(--fs-2xl), var(--fs-stat, var(--fs-2xl))); white-space: normal; }
 .l-stat-sub { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .l-stat.warn { --l-stat-color: var(--warn); }

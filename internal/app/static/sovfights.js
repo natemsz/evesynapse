@@ -17,17 +17,6 @@
     return document.getElementById("sov-fight-" + String(+id));
   }
 
-  function rowHTML(k, side) {
-    var who = k.structure ? k.corpName : k.victimName;
-    if (k.allianceName) who += " · " + k.allianceName;
-    var badge = side === 1 ? '<span class="badge loss">Defender lost</span>' : side === 2 ? '<span class="badge kill">Defender scored</span>' : "";
-    return '<img src="https://images.evetech.net/types/' + (+k.shipType) + '/icon?size=64" alt="" width="32" height="32" loading="lazy">' +
-      '<span class="sov-fk-main"><a href="/intel/kill/' + (+k.id) + '/">' + esc(k.ship) + '</a><span class="sov-dim">' + esc(who) + "</span></span>" +
-      '<span class="sov-fk-where"><a href="/intel/kills/?system=' + (+k.system) + '">' + esc(k.systemName) + '</a><span class="sov-dim">' + (+k.attackers) + (k.attackers === 1 ? " attacker" : " attackers") + "</span></span>" +
-      '<span class="sov-fk-side">' + badge + "</span>" +
-      '<span class="sov-fk-v"><b data-kill-value>' + (k.value ? esc(k.value) : "pricing…") + '</b><time class="sov-dim" datetime="' + esc(k.time) + '">just now</time></span>';
-  }
-
   // The panel row: made on the first open, then shown and hidden.
   function toggle(link) {
     var id = link.getAttribute("data-fight-open");
@@ -93,20 +82,17 @@
     });
   }
 
+  // Each fight of the event brings the kill as that fight's own row.
   function onKill(ev) {
-    if (!ev || !ev.kill) return;
+    if (!ev) return;
     (ev.fights || []).forEach(function (f) {
       bump(f.campaign);
       var panel = panelOf(f.campaign);
       var list = panel && panel.querySelector("[data-sov-fk-list]");
-      if (!list || list.querySelector('[data-kill-id="' + String(+ev.kill.id) + '"]')) return;
-      var li = document.createElement("li");
-      li.className = "sov-fk" + (ev.kill.big ? " big" : "");
-      li.setAttribute("data-kill-id", String(+ev.kill.id));
-      li.innerHTML = rowHTML(ev.kill, f.side);
-      list.insertBefore(li, list.firstChild);
-      while (list.children.length > MAX) list.removeChild(list.lastElementChild);
-      window.esLive.mark(li);
+      if (!list || list.querySelector('[data-kill-id="' + String(+ev.kill) + '"]')) return;
+      list.insertAdjacentHTML("afterbegin", f.html);
+      while (list.children.length > MAX) list.lastElementChild.remove();
+      window.esLive.mark(list.firstElementChild);
     });
   }
 

@@ -71,6 +71,26 @@ type killLiveHub struct {
 	lastStats  []byte
 }
 
+// killLiveEvent is the payload of a kill event: the kill's fields, and
+// the killboard row the page's own define draws from them.
+type killLiveEvent struct {
+	killRow
+	HTML string `json:"html"`
+}
+
+// killFrame is the kill event for one kill.
+func killFrame(row killRow) ([]byte, error) {
+	html, err := executeFragment("killboard.html", "kb-kill", row)
+	if err != nil {
+		return nil, err
+	}
+	payload, err := json.Marshal(killLiveEvent{killRow: row, HTML: html.String()})
+	if err != nil {
+		return nil, fmt.Errorf("marshal kill %d: %w", row.ID, err)
+	}
+	return sseFrame("kill", payload), nil
+}
+
 // killMatchesScope reports whether kill k belongs on a stream scoped
 // to kind/id with the big and solo narrowings. The value test reads
 // the kill's own appraisal when present; an unpriced kill never
@@ -129,12 +149,11 @@ func sseFrame(event string, payload []byte) []byte {
 // a subscriber whose channel is full drops the event instead of
 // blocking the publisher.
 func (h *killLiveHub) publishKill(row killRow, k db.Kill) {
-	payload, err := json.Marshal(row)
+	frame, err := killFrame(row)
 	if err != nil {
-		logging.Errorf("live feed: marshal kill %d: %v", row.ID, err)
+		logging.Errorf("live feed: %v", err)
 		return
 	}
-	frame := sseFrame("kill", payload)
 	h.each(func(sub *liveSub[killWatch]) {
 		if !sub.watch.waitsForPrice() && sub.watch.takes(k) {
 			sub.send(frame)
@@ -154,14 +173,11 @@ func (h *killLiveHub) publishKillPriced(row killRow, k db.Kill, value string, bi
 		return
 	}
 	priceFrame := sseFrame("kill-price", pricePayload)
-	var killFrame []byte
+	var wholeKill []byte
 	valued := k.ValueOurs.Valid && k.ValueOurs.Float64 > 0
 	if big || valued {
-		killPayload, err := json.Marshal(row)
-		if err != nil {
-			logging.Errorf("live feed: marshal priced kill %d: %v", row.ID, err)
-		} else {
-			killFrame = sseFrame("kill", killPayload)
+		if wholeKill, err = killFrame(row); err != nil {
+			logging.Errorf("live feed: %v", err)
 		}
 	}
 	h.each(func(sub *liveSub[killWatch]) {
@@ -174,18 +190,23 @@ func (h *killLiveHub) publishKillPriced(row killRow, k db.Kill, value string, bi
 		case !w.takes(k):
 		case !w.waitsForPrice():
 			sub.send(priceFrame)
-		case killFrame != nil && (!w.big || big) && k.ValueOurs.Float64 >= w.minValue:
-			sub.send(killFrame)
+		case wholeKill != nil && (!w.big || big) && k.ValueOurs.Float64 >= w.minValue:
+			sub.send(wholeKill)
 		}
 	})
 }
 
 // killFightLiveEvent is the payload of a fight-kill event: a kill
-// that landed in one or more sov fights, with the defender's side in
-// each.
+// that landed in one or more sov fights, with its row for each.
 type killFightLiveEvent struct {
-	Kill   killRow           `json:"kill"`
-	Fights []sovFightKillRef `json:"fights"`
+	Kill   int64             `json:"kill"`
+	Fights []sovFightLiveRow `json:"fights"`
+}
+
+// sovFightLiveRow is a kill as one fight's panel lists it.
+type sovFightLiveRow struct {
+	Campaign int64  `json:"campaign"`
+	HTML     string `json:"html"`
 }
 
 // publishFightKill streams a kill filed into sov fights: the sov
@@ -193,23 +214,33 @@ type killFightLiveEvent struct {
 // killboard scoped to one of those fights ("fight") gets the plain
 // kill event its list adds.
 func (h *killLiveHub) publishFightKill(row killRow, refs []sovFightKillRef) {
-	fightPayload, err := json.Marshal(killFightLiveEvent{Kill: row, Fights: refs})
+	ev := killFightLiveEvent{Kill: row.ID}
+	for _, ref := range refs {
+		html, err := executeFragment("intel_sov.html", "sov-fight-kill", sovFightKillRow{Kill: row, Side: ref.Side})
+		if err != nil {
+			logging.Errorf("live feed: %v", err)
+			return
+		}
+		ev.Fights = append(ev.Fights, sovFightLiveRow{Campaign: ref.Campaign, HTML: html.String()})
+	}
+	fightPayload, err := json.Marshal(ev)
 	if err != nil {
 		logging.Errorf("live feed: marshal fight kill %d: %v", row.ID, err)
 		return
 	}
-	killPayload, err := json.Marshal(row)
+	fightFrame := sseFrame("fight-kill", fightPayload)
+	wholeKill, err := killFrame(row)
 	if err != nil {
+		logging.Errorf("live feed: %v", err)
 		return
 	}
-	fightFrame, killFrame := sseFrame("fight-kill", fightPayload), sseFrame("kill", killPayload)
 	h.each(func(sub *liveSub[killWatch]) {
 		switch sub.watch.kind {
 		case "fights":
 			sub.send(fightFrame)
 		case "fight":
 			if slices.ContainsFunc(refs, func(r sovFightKillRef) bool { return r.Campaign == sub.watch.id }) {
-				sub.send(killFrame)
+				sub.send(wholeKill)
 			}
 		}
 	})

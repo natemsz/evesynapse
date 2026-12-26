@@ -71,38 +71,9 @@
 
   <div class="kb-layout">
     <ol class="kb-list" aria-label="Kills, newest first">
-      {{if .Kills}}<li class="kb-head" aria-hidden="true"><span class="kb-h-detail">Details</span><span class="kb-h-ship">Ship</span><span class="kb-h-main">Victim</span><span class="kb-h-atk">Final blow</span><span class="kb-h-where">System</span><span class="kb-h-value">Est. value</span></li>{{end}}
+      <li class="kb-head" aria-hidden="true"><span class="kb-h-detail">Details</span><span class="kb-h-ship">Ship</span><span class="kb-h-main">Victim</span><span class="kb-h-atk">Final blow</span><span class="kb-h-where">System</span><span class="kb-h-value">Est. value</span></li>
       {{range .Kills}}
-      <li class="kb-kill{{if .Big}} big{{end}}" data-kill-id="{{.ID}}">
-        <img class="kb-kill-ship" src="https://images.evetech.net/types/{{.ShipTypeID}}/icon?size=64" alt="" width="44" height="44" loading="lazy">
-        <div class="kb-kill-main">
-          <a class="kb-kill-link" href="/intel/kill/{{.ID}}/">{{.ShipName}}</a>
-          <div class="kb-party">
-            {{if .VictimIsStructure}}{{if .CorpID}}<img class="kb-face" src="https://images.evetech.net/corporations/{{.CorpID}}/logo?size=64" alt="" width="34" height="34" loading="lazy">{{end}}{{else}}<img class="kb-face" src="{{portrait .VictimID 64}}" alt="" width="34" height="34" loading="lazy">{{end}}
-            <div class="kb-party-info">
-              <span class="kb-role">Victim</span>
-              <span class="kb-party-name">{{if .VictimIsStructure}}{{if .CorpID}}<a href="/intel/kills/?corporation={{.CorpID}}">{{.CorpName}}</a>{{end}}{{else}}<a href="/intel/kills/?character={{.VictimID}}">{{.VictimName}}</a>{{end}}</span>
-              {{if not .VictimIsStructure}}<span class="kb-party-orgs">{{if .CorpID}}<a class="kb-org" href="/intel/kills/?corporation={{.CorpID}}"><img src="https://images.evetech.net/corporations/{{.CorpID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.CorpName}}</span></a>{{end}}{{if .AllianceID}}<a class="kb-org" href="/intel/kills/?alliance={{.AllianceID}}"><img src="https://images.evetech.net/alliances/{{.AllianceID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.AllianceName}}</span></a>{{end}}</span>{{end}}
-            </div>
-          </div>
-        </div>
-        <div class="kb-party kb-atk">
-          {{if .FinalID}}<img class="kb-face" src="{{portrait .FinalID 64}}" alt="" width="34" height="34" loading="lazy">
-          <div class="kb-party-info">
-            <span class="kb-role">Attacker</span>
-            <span class="kb-party-name"><a href="/intel/kills/?character={{.FinalID}}">{{.FinalName}}</a></span>
-            <span class="kb-party-orgs">{{if .FinalCorpID}}<a class="kb-org" href="/intel/kills/?corporation={{.FinalCorpID}}"><img src="https://images.evetech.net/corporations/{{.FinalCorpID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.FinalCorpName}}</span></a>{{end}}{{if .FinalAllianceID}}<a class="kb-org" href="/intel/kills/?alliance={{.FinalAllianceID}}"><img src="https://images.evetech.net/alliances/{{.FinalAllianceID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.FinalAllianceName}}</span></a>{{end}}</span>
-          </div>{{else if .FinalCorpID}}<img class="kb-face" src="https://images.evetech.net/corporations/{{.FinalCorpID}}/logo?size=64" alt="" width="34" height="34" loading="lazy">
-          <div class="kb-party-info">
-            <span class="kb-role">Attacker</span>
-            <span class="kb-party-name"><a href="/intel/kills/?corporation={{.FinalCorpID}}">{{.FinalCorpName}}</a></span>
-            {{if .FinalAllianceID}}<span class="kb-party-orgs"><a class="kb-org" href="/intel/kills/?alliance={{.FinalAllianceID}}"><img src="https://images.evetech.net/alliances/{{.FinalAllianceID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.FinalAllianceName}}</span></a></span>{{end}}
-          </div>{{end}}
-        </div>
-        <div class="kb-kill-where"><span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span> <a href="/intel/kills/?system={{.SystemID}}">{{.SystemName}}</a>{{mapJump .SystemID .SystemName}} <a class="kb-kill-region" href="/intel/kills/?region={{.RegionID}}">{{.RegionName}}</a></div>
-        <div class="kb-kill-value">{{if .Value}}{{.Value}}{{else}}<span class="muted">pricing…</span>{{end}}</div>
-        <div class="kb-kill-meta"><time datetime="{{rfc3339 .Time}}" title="{{.When}} EVE">{{.Ago}}</time><span class="kb-att"> · {{.Attackers}} {{if eq .Attackers 1}}attacker{{else}}attackers{{end}}</span>{{if .Solo}} <span class="kb-tag">solo</span>{{end}}{{if .Awox}} <span class="kb-tag warn">awox</span>{{end}}{{if .NPC}} <span class="kb-tag dim">NPC</span>{{end}}{{with .Battle}} <a class="kb-tag kb-battle" href="{{.}}">battle</a>{{end}}</div>
-      </li>
+      {{template "kb-kill" .}}
       {{else}}
       <li class="prose">{{if .ScanNote}}{{else if .Filtered}}No kills match these filters.{{else if .ScopeKind}}No public kills here yet.{{else}}No kills yet. The killboard fills from zKillboard's live stream within a minute of starting.{{end}}</li>
       {{end}}
@@ -114,6 +85,41 @@
   {{if .Older}}<nav class="l-pager" aria-label="More kills"><a class="btn btn-quiet sm l-pager-btn" href="{{.Older}}">Older kills</a></nav>{{end}}
 </div>
 {{end}}
+{{end}}
+
+{{/* One kill in the list. The page renders its rows with it, and the
+     live feed (killFrame in livefeed.go) each one that arrives later. */}}
+{{define "kb-kill"}}
+<li class="kb-kill{{if .Big}} big{{end}}" data-kill-id="{{.ID}}">
+  <img class="kb-kill-ship" src="https://images.evetech.net/types/{{.ShipTypeID}}/icon?size=64" alt="" width="44" height="44" loading="lazy">
+  <div class="kb-kill-main">
+    <a class="kb-kill-link" href="/intel/kill/{{.ID}}/">{{.ShipName}}</a>
+    <div class="kb-party">
+      {{if .VictimIsStructure}}{{if .CorpID}}<img class="kb-face" src="https://images.evetech.net/corporations/{{.CorpID}}/logo?size=64" alt="" width="34" height="34" loading="lazy">{{end}}{{else}}<img class="kb-face" src="{{portrait .VictimID 64}}" alt="" width="34" height="34" loading="lazy">{{end}}
+      <div class="kb-party-info">
+        <span class="kb-role">Victim</span>
+        <span class="kb-party-name">{{if .VictimIsStructure}}{{if .CorpID}}<a href="/intel/kills/?corporation={{.CorpID}}">{{.CorpName}}</a>{{end}}{{else}}<a href="/intel/kills/?character={{.VictimID}}">{{.VictimName}}</a>{{end}}</span>
+        {{if not .VictimIsStructure}}<span class="kb-party-orgs">{{if .CorpID}}<a class="kb-org" href="/intel/kills/?corporation={{.CorpID}}"><img src="https://images.evetech.net/corporations/{{.CorpID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.CorpName}}</span></a>{{end}}{{if .AllianceID}}<a class="kb-org" href="/intel/kills/?alliance={{.AllianceID}}"><img src="https://images.evetech.net/alliances/{{.AllianceID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.AllianceName}}</span></a>{{end}}</span>{{end}}
+      </div>
+    </div>
+  </div>
+  <div class="kb-party kb-atk">
+    {{if .FinalID}}<img class="kb-face" src="{{portrait .FinalID 64}}" alt="" width="34" height="34" loading="lazy">
+    <div class="kb-party-info">
+      <span class="kb-role">Attacker</span>
+      <span class="kb-party-name"><a href="/intel/kills/?character={{.FinalID}}">{{.FinalName}}</a></span>
+      <span class="kb-party-orgs">{{if .FinalCorpID}}<a class="kb-org" href="/intel/kills/?corporation={{.FinalCorpID}}"><img src="https://images.evetech.net/corporations/{{.FinalCorpID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.FinalCorpName}}</span></a>{{end}}{{if .FinalAllianceID}}<a class="kb-org" href="/intel/kills/?alliance={{.FinalAllianceID}}"><img src="https://images.evetech.net/alliances/{{.FinalAllianceID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.FinalAllianceName}}</span></a>{{end}}</span>
+    </div>{{else if .FinalCorpID}}<img class="kb-face" src="https://images.evetech.net/corporations/{{.FinalCorpID}}/logo?size=64" alt="" width="34" height="34" loading="lazy">
+    <div class="kb-party-info">
+      <span class="kb-role">Attacker</span>
+      <span class="kb-party-name"><a href="/intel/kills/?corporation={{.FinalCorpID}}">{{.FinalCorpName}}</a></span>
+      {{if .FinalAllianceID}}<span class="kb-party-orgs"><a class="kb-org" href="/intel/kills/?alliance={{.FinalAllianceID}}"><img src="https://images.evetech.net/alliances/{{.FinalAllianceID}}/logo?size=32" alt="" width="14" height="14" loading="lazy"><span class="kb-org-n">{{.FinalAllianceName}}</span></a></span>{{end}}
+    </div>{{end}}
+  </div>
+  <div class="kb-kill-where"><span class="sec-pill sec-{{.SecTier}}">{{.SecText}}</span> <a href="/intel/kills/?system={{.SystemID}}">{{.SystemName}}</a>{{mapJump .SystemID .SystemName}} <a class="kb-kill-region" href="/intel/kills/?region={{.RegionID}}">{{.RegionName}}</a></div>
+  <div class="kb-kill-value">{{if .Value}}{{.Value}}{{else}}<span class="muted">pricing…</span>{{end}}</div>
+  <div class="kb-kill-meta"><time datetime="{{rfc3339 .Time}}" title="{{.When}} EVE">{{.Ago}}</time><span class="kb-att"> · {{.Attackers}} {{if eq .Attackers 1}}attacker{{else}}attackers{{end}}</span>{{if .Solo}} <span class="kb-tag">solo</span>{{end}}{{if .Awox}} <span class="kb-tag warn">awox</span>{{end}}{{if .NPC}} <span class="kb-tag dim">NPC</span>{{end}}{{with .Battle}} <a class="kb-tag kb-battle" href="{{.}}">battle</a>{{end}}</div>
+</li>
 {{end}}
 
 {{/* The board's headline band and leaders rail. The page renders

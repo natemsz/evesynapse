@@ -122,14 +122,13 @@ func sovFightSide(defender, victimAlliance int64, attackerAlliances []int64) int
 
 // sovFightKillRef names one fight a streamed kill belongs to.
 type sovFightKillRef struct {
-	Campaign int64 `json:"campaign"`
-	Side     int16 `json:"side"`
+	Campaign int64
+	Side     int16 // 1 the defender lost it, 2 the defender scored it
 }
 
-// fileSovFightKill files one new public kill into the open fights of
-// its constellation that its defender took part in, and streams it to
-// the sov tracker. A kill outside
-// every fight costs two map reads.
+// fileSovFightKill files one new public kill into the open fights of its
+// constellation that its defender took part in, and streams it to the
+// sov tracker. A kill outside every fight costs two map reads.
 func (app *Application) fileSovFightKill(ctx context.Context, k db.Kill, attackerAlliances []int64) {
 	if k.Npc || !k.Public {
 		return

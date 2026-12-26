@@ -135,9 +135,9 @@ func (n *killNames) region(id int64) string {
 	return r.Name
 }
 
-// killRow is one kill in the feed. The JSON tags carry it over the
-// live feed (livefeed.go): the browser builds a new row from the
-// same fields the server renders.
+// killRow is one kill in the feed. The JSON tags carry it to the map,
+// over the live feed (livefeed.go) and in the recent kills it opens
+// with.
 type killRow struct {
 	ID                int64     `json:"id"`
 	ShipTypeID        int64     `json:"shipType"`

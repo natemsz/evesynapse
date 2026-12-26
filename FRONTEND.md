@@ -811,6 +811,10 @@ meanwhile. `flash` marks a value that changed in place
 `time[data-live-ago]` ages current. A live page uses these, never its
 own `EventSource` or glow.
 
+A row that streams in is the page's own row: the server renders it from
+the define the page lists it with and sends it as `html` in the event.
+No script builds a row's markup a second time.
+
 A page whose render differs per viewer, or is too big to send in
 an event, takes an event that only says something changed and
 fetches its own render: the fragment endpoint gets the revision the

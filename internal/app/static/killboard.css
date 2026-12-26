@@ -116,6 +116,8 @@
   text-transform: uppercase;
 }
 .kb-head > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A list without kills has nothing to label. */
+.kb-head:has(+ .prose) { display: none; }
 .kb-h-detail { display: none; }
 .kb-h-ship { grid-area: ship; }
 .kb-h-main { grid-area: main; }

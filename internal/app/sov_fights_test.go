@@ -63,7 +63,12 @@ func TestSovFightKills(t *testing.T) {
 		t.Fatalf("fight kills %v; want kill 1 as a defender loss and kill 2 as a defender kill, nothing else (not the third-party kill 6)", sides)
 	}
 
-	// A kill at ingest joins the open fight.
+	// A kill at ingest joins the open fight, and an open tracker gets
+	// it as the panel's own row.
+	stream, ok := app.killLive.subscribe("", maxLiveFeedSubscribers, killWatch{kind: "fights"})
+	if !ok {
+		t.Fatal("fights subscribe refused")
+	}
 	k, err := app.queries.GetKill(ctx, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -71,6 +76,14 @@ func TestSovFightKills(t *testing.T) {
 	k.KillmailID, k.KillmailTime, k.VictimAllianceID = 5, now, 99000009
 	kill(5, 30004759, now, 99000009, 2e8)
 	app.fileSovFightKill(ctx, k, []int64{defender})
+	select {
+	case frame := <-stream.ch:
+		if ev := string(frame); !strings.Contains(ev, "event:fight-kill\n") || !strings.Contains(ev, `data-kill-id=\"5\"`) || !strings.Contains(ev, "Defender scored") {
+			t.Errorf("fight event carries no panel row: %s", ev)
+		}
+	default:
+		t.Error("the open tracker heard nothing of the fight's new kill")
+	}
 	app.sweepSovFights(ctx)
 	var kills, lost, scored int64
 	if err := app.pool.QueryRow(ctx, `SELECT kills, defender_lost, defender_killed FROM sov_fights WHERE campaign_id = 7`).Scan(&kills, &lost, &scored); err != nil {

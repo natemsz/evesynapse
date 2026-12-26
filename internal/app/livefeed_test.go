@@ -42,13 +42,16 @@ func TestLiveFeedHubPinsNonBlockingPublishAndScope(t *testing.T) {
 	}
 	select {
 	case frame := <-all.ch:
-		var row killRow
+		var row killLiveEvent
 		data := strings.TrimSpace(string(frame[len("event:kill\ndata:"):]))
 		if err := json.Unmarshal([]byte(data), &row); err != nil {
-			t.Fatalf("kill event is not a killRow: %v", err)
+			t.Fatalf("kill event is not a killLiveEvent: %v", err)
 		}
 		if row.ID != 700011 || row.SystemName != "Jita" {
 			t.Errorf("kill event row id=%d system=%q, want 700011 in Jita", row.ID, row.SystemName)
+		}
+		if !strings.Contains(row.HTML, `data-kill-id="700011"`) {
+			t.Errorf("kill event carries no list row: %q", row.HTML)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("no kill event on the unscoped stream within 5s")

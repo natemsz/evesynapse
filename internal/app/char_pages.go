@@ -145,7 +145,7 @@ type jumpCloneView struct {
 
 // implantRow is one implant of a clone.
 type implantRow struct {
-	Slot   int // 1 to 10
+	Slot   int // 1 to 10, 0 when the static data doesn't know it
 	Name   string
 	TypeID int64
 	Bonus  string // "+3 Perception", "" for a hardwiring
@@ -463,12 +463,11 @@ func (app *Application) fillCharacterImplantsAndClones(ctx context.Context, ch d
 	}
 	implantNames := app.esi.CachedTypeNames(ctx, implantIDs)
 	facts := app.implantFacts(ctx, implantIDs)
-	// ESI names only the types a clone carries, not their slots. An
-	// implant the static data doesn't know keeps its place in the list.
+	// ESI names only the types a clone carries, not their slots.
 	implantRows := func(ids []int64) []implantRow {
 		rows := make([]implantRow, 0, len(ids))
-		for i, id := range ids {
-			row := implantRow{Slot: cmp.Or(facts[id].Slot, i+1), Name: implantNames[id], TypeID: id, Bonus: facts[id].Bonus}
+		for _, id := range ids {
+			row := implantRow{Slot: facts[id].Slot, Name: implantNames[id], TypeID: id, Bonus: facts[id].Bonus}
 			if row.Name == "" {
 				row.Name = fmt.Sprintf("Type #%d", id)
 			}

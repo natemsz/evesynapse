@@ -323,11 +323,11 @@
         </div>
         <div class="slotsec">
           <h4>Attribute enhancers · Slots 1-5</h4>
-          {{range .Enhancers}}<div class="modrow"><span class="modrow-name"><span class="ov-sn">S{{.Slot}}</span>{{if .Empty}}<span class="ov-empty">Empty slot</span>{{else}}{{itemLink .TypeID .Name}}{{end}}</span>{{if .Bonus}}<span class="modrow-val">{{.Bonus}}</span>{{end}}</div>{{end}}
+          {{range .Enhancers}}<div class="modrow"><span class="modrow-name"><span class="ov-sn"{{if not .Slot}} title="Slot not known"{{end}}>{{if .Slot}}S{{.Slot}}{{else}}?{{end}}</span>{{if .Empty}}<span class="ov-empty">Empty slot</span>{{else}}{{itemLink .TypeID .Name}}{{end}}</span>{{if .Bonus}}<span class="modrow-val">{{.Bonus}}</span>{{end}}</div>{{end}}
         </div>
         <div class="slotsec">
           <h4>Skill hardwirings · Slots 6-10</h4>
-          {{range .Hardwirings}}<div class="modrow"><span class="modrow-name"><span class="ov-sn">S{{.Slot}}</span>{{if .Empty}}<span class="ov-empty">Empty slot</span>{{else}}{{itemLink .TypeID .Name}}{{end}}</span>{{if .Bonus}}<span class="modrow-val">{{.Bonus}}</span>{{end}}</div>{{end}}
+          {{range .Hardwirings}}<div class="modrow"><span class="modrow-name"><span class="ov-sn"{{if not .Slot}} title="Slot not known"{{end}}>{{if .Slot}}S{{.Slot}}{{else}}?{{end}}</span>{{if .Empty}}<span class="ov-empty">Empty slot</span>{{else}}{{itemLink .TypeID .Name}}{{end}}</span>{{if .Bonus}}<span class="modrow-val">{{.Bonus}}</span>{{end}}</div>{{end}}
         </div>
         {{if .CloneID}}
         <details class="ov-rename">

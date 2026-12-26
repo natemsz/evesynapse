@@ -404,7 +404,7 @@ type cloneInspector struct {
 
 // implantSlotRow is one slot line of the clone inspector.
 type implantSlotRow struct {
-	Slot   int
+	Slot   int // 0 when it isn't known
 	Name   string
 	TypeID int64
 	Bonus  string // "+3 Perception", "" when no known bonus
@@ -1258,6 +1258,12 @@ func (app *Application) ovClones(ctx context.Context, view *characterView, ov *o
 				rows = append(rows, implantSlotRow{Slot: slot, Name: im.Name, TypeID: im.TypeID, Bonus: im.Bonus})
 			} else {
 				rows = append(rows, implantSlotRow{Slot: slot, Name: "Empty slot", Empty: true})
+			}
+		}
+		// An implant whose slot isn't known stands after the last one.
+		for _, im := range implants {
+			if hi == 10 && im.Slot == 0 {
+				rows = append(rows, implantSlotRow{Name: im.Name, TypeID: im.TypeID})
 			}
 		}
 		return rows

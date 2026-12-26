@@ -28,6 +28,45 @@
 </div>
 {{end}}
 
+{{/* The top of both planners (chainmap.Finder): the search, the page to
+     pick from instead, and what a typed name matches. */}}
+{{define "planner-find"}}
+<div class="l-head">
+  <form method="get" action="{{.Path}}" class="plan-search" role="search" aria-label="{{.Label}}">
+    {{range .Keep}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+    {{/* A div, not a p: a p cannot hold the suggestion list. */}}
+    <div class="plan-searchrow">
+      <span class="searchwrap plan-searchwrap">
+        <input type="text" name="q" id="planner-q" value="{{.Query}}" placeholder="{{.Hint}}" aria-label="{{.Label}}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="planner-suggest" aria-autocomplete="list" data-suggest="{{.Suggest}}" data-suggest-go="{{.Param}}">
+        <ul class="suggest" id="planner-suggest" role="listbox" hidden></ul>
+      </span>
+      <button type="submit">Search</button>
+    </div>
+  </form>
+  <div class="l-head-act"><a class="btn btn-quiet" href="{{.Browse.Href}}">{{.Browse.Label}}</a></div>
+</div>
+{{if .Query}}
+<section class="l-panel l-stack" aria-label="Matches">
+{{if .Matches}}
+  <h2>Matches <small>{{len .Matches}}</small></h2>
+  {{if .Fix}}<p class="muted"><small>Nothing matches “{{.Query}}”. Showing matches for “{{.Fix}}”.</small></p>{{end}}
+  <ul class="plan-matches">{{range .Matches}}<li><a href="{{.Href}}">{{.Label}}</a></li>{{end}}</ul>
+{{else}}
+  <p><small>{{.NoMatch}}</small></p>
+{{end}}
+</section>
+{{end}}
+{{end}}
+
+{{/* A planner with nothing planned: its figures and views, empty. */}}
+{{define "planner-blank"}}
+<div class="l-tiles l-tiles--money">{{range .Tiles}}<div class="l-stat"><span class="l-stat-label">{{.}}</span><span class="l-stat-value">—</span></div>{{end}}</div>
+<section class="l-panel l-stack">
+  <div class="l-tabbar" role="tablist" aria-label="Plan views">{{range $i, $tab := .Tabs}}<button type="button" role="tab" aria-selected="{{eq $i 0}}">{{$tab}}</button>{{end}}</div>
+  <p class="prose">Nothing planned yet. {{.Blank}} <a href="{{.Browse.Href}}">{{.Browse.Label}}</a> page.</p>
+</section>
+{{end}}
+
 {{/* The profit pop-up (chainmap.Breakdown), and the same figures at the
      end of the page without JavaScript. A planner's margin tile opens it:
      <a class="l-stat bd-tile" href="#profit-lines" data-open-modal="profit-breakdown">. */}}

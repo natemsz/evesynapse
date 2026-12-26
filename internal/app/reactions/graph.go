@@ -157,6 +157,38 @@ func (g *graph) typeIDs() []int64 {
 	return slices.Sorted(maps.Keys(g.names))
 }
 
+// find lists the formulas with q in their product's name, those that
+// start with it first. When none has it, fix is q with its misspellings
+// corrected, if that finds some.
+func (g *graph) find(deps module.Deps, q string) (hits []*reactionplan.Formula, fix string) {
+	if q == "" {
+		return nil, ""
+	}
+	if hits = g.named(q); len(hits) > 0 {
+		return hits, ""
+	}
+	if fixed, ok := deps.CorrectSearch(q); ok {
+		if hits = g.named(fixed); len(hits) > 0 {
+			return hits, fixed
+		}
+	}
+	return nil, ""
+}
+
+func (g *graph) named(q string) []*reactionplan.Formula {
+	q = strings.ToLower(q)
+	var first, rest []*reactionplan.Formula
+	for _, f := range g.formulas {
+		switch name := strings.ToLower(g.name(f.ProductTypeID)); {
+		case strings.HasPrefix(name, q):
+			first = append(first, f)
+		case strings.Contains(name, q):
+			rest = append(rest, f)
+		}
+	}
+	return append(first, rest...)
+}
+
 // name is a type's name, or its ID when the SDE has none.
 func (g *graph) name(id int64) string {
 	if n := g.names[id]; n != "" {

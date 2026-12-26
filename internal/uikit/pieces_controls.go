@@ -105,7 +105,7 @@ var controlPieces = []Piece{
 			{"", "It keeps its size and its words."},
 		},
 		Marks: []Mark{
-			{`{{template "view-mode" (viewMode "List" $href)}}`, "draws it. The name is Grid, List, Timeline, Table or Heatmap, and picks the picture"},
+			{`{{template "view-mode" (viewMode "List" $href)}}`, "draws it. The name is Grid, List, Timeline, Table or Heatmap, and picks the picture. A number after $href is how many the other way shows, when that differs"},
 		},
 	},
 	{

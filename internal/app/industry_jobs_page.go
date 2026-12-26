@@ -124,7 +124,7 @@ type jobTile struct {
 	Sub   string
 	Href  string // the tile filters the list, when set
 	On    bool
-	Tone  string // "ok" | "warn" | ""
+	Tone  string // "ok", "warn", "todo" or ""
 	Until string // RFC3339: the value counts down to it
 }
 
@@ -315,7 +315,7 @@ func (app *Application) buildJobsView(ctx context.Context, r *http.Request, char
 	}
 	view.Tiles = []jobTile{
 		{Label: "Running", Value: strconv.Itoa(running), Sub: runSub, Href: jq.href(map[string]string{"state": "active", "job": ""}), On: jq.state == "active"},
-		{Label: "Ready to deliver", Value: strconv.Itoa(ready), Sub: "finished, waiting for delivery", Href: jq.href(map[string]string{"state": "ready", "job": ""}), On: jq.state == "ready", Tone: map[bool]string{true: "warn", false: ""}[ready > 0]},
+		{Label: "Ready to deliver", Value: strconv.Itoa(ready), Sub: "finished, waiting for delivery", Href: jq.href(map[string]string{"state": "ready", "job": ""}), On: jq.state == "ready", Tone: map[bool]string{true: "todo", false: ""}[ready > 0]},
 		{Label: "Install cost, 30 days", Value: humanize.ISKCompact(cost30) + " ISK", Sub: "jobs started in the last 30 days"},
 	}
 	if next != nil {

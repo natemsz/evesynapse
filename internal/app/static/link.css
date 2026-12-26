@@ -66,7 +66,7 @@
 .lk-row .lk-why { color: var(--ti-accent, var(--accent)); font-size: var(--fs-xs); }
 .lk-row ul { margin: 0.3rem 0 0 1.6rem; padding: 0; list-style: none; color: var(--muted); font-size: var(--fs-xs); }
 .lk-row li { margin: 0.1rem 0; }
-.lk-row li code { color: var(--muted-2); font-size: var(--fs-xs); }
+.lk-row li code { color: var(--muted-2); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .lk-opt { display: flex; align-items: baseline; gap: 0.45rem; margin: 0.2rem 0 0 1.6rem; color: var(--muted); font-size: var(--fs-xs); cursor: pointer; }
 .lk-opt input { margin-top: 0.15rem; }
 .lk-group { margin-top: 0.9rem; }

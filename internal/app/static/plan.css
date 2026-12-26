@@ -11,46 +11,12 @@
    decisions here measure the page (@container page), never the
    window; the height rule below compacts the tree to the screen's
    vertical room, which is the viewport's to say. */
-.bpl-search { flex: 1 1 28rem; min-width: 0; }
-.bpl-h { margin: 0 0 var(--space-2); font-size: var(--fs-xl); }
-.bpl-matches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 0.2rem var(--space-4); margin: 0; padding: 0; list-style: none; }
-.bpl-matches a { display: block; padding: 0.3rem 0; }
-
-/* Right-aligned facility and market summary line above the plan bar
-   (mirrors Reactions Planner's .rx-plan-facsum). */
-.bpl-facsum { text-align: right; }
-.bpl-facline { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
-.bpl-facline small { color: var(--muted); }
-@container page (max-width: 46rem) {
-  .bpl-facsum { text-align: left; }
-}
-
-/* Compact top plan bar (mirrors Reactions Planner's .rx-plancompact):
-   product name + blueprint line on the left, uniform action cluster
-   on the right. */
-.plan-headrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
-.plan-head-id { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 1 1 18rem; }
-.plan-title { font-size: var(--fs-2xl); line-height: 1.15; margin: 0; color: var(--text-bright); }
-.plan-from { margin: 0; color: var(--muted); }
-.plan-from strong { color: var(--text); font-weight: 600; }
 .plan-stocknote { margin: var(--space-2) 0 0; color: var(--muted); }
-
-/* Floating KPI tiles directly on the page stack (mirrors .rx-tiles). */
-.bpl-tiles { margin: 0; }
 
 /* Workspace panel (mirrors Reactions Planner's .rx-work). */
 .bpl-work { display: flex; flex-direction: column; gap: var(--space-3); }
-.bpl-empty .prose { margin: 0; }
 .plan-basis { margin: 0; }
 .plan-nodehint { margin: var(--space-2) 0 0; }
-
-/* Profit Analysis panel. */
-
-/* Product search: a flex row whose box grows, with the shared
-   .searchwrap/.suggest. */
-.plan-searchrow { display: flex; gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; }
-.plan-searchwrap { flex: 2 1 20rem; width: auto; }
-
 
 /* Single compact toolbar row inside the workspace panel (mirrors
    Reactions Planner's .rx-chain-bar): verdict on the left, scenario
@@ -158,12 +124,4 @@
   .plan-tools { padding-left: 0; border-left: 0; }
   /* The open part covers the tree that these belong to. */
   .bpl-work:has(.plan-console[data-depth="2"]) :is(.plan-tools, .cmap-legend) { display: none; }
-}
-
-/* --- narrow pages ---------------------------------------------------
-   The product search keeps field and button on one row and the view
-   tabs scroll as one row instead of wrapping to two. */
-@container page (max-width: 45rem) {
-  .plan-searchrow { flex-wrap: nowrap; align-items: center; }
-  .plan-searchwrap { flex: 1 1 auto; min-width: 0; }
 }

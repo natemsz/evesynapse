@@ -36,19 +36,10 @@ import (
 
 // plannerView is the Planner page body.
 type plannerView struct {
-	Warming  bool // planner tables empty: SDE industry import outstanding
-	Query    string
-	Searched bool
-	Fix      string // the corrected query the results answer when Query as typed found nothing
-	Results  []plannerResultRow
-	Notice   string // soft dead-end (pick can't be manufactured, plan too large)
-	Plan     *planView
-}
-
-// plannerResultRow is one product search hit.
-type plannerResultRow struct {
-	Name string
-	URL  string // /planner/?product=<type id>
+	Warming bool // planner tables empty: SDE industry import outstanding
+	Find    chainmap.Finder
+	Notice  string // soft dead-end (pick can't be manufactured, plan too large)
+	Plan    *planView
 }
 
 // planView is one computed build plan, display-ready.
@@ -302,26 +293,30 @@ func (app *planner) page(w http.ResponseWriter, r *http.Request) {
 	}
 
 	q := r.URL.Query()
-	view.Query = strings.TrimSpace(q.Get("q"))
-	if view.Query != "" {
-		view.Searched = true
-		hits, err := app.queries.SearchManufacturableProducts(ctx, view.Query)
+	find := &view.Find
+	*find = chainmap.Finder{
+		Path: "/planner/", Param: "product", Suggest: "/items/search.json?pool=planner",
+		Hint: "Find something to build, e.g. Rifter", Label: "Product to build", Query: strings.TrimSpace(q.Get("q")),
+		NoMatch: "No manufacturable products match that name.", Browse: module.NavLink{Href: "/industry/", Label: "Blueprints"},
+		Tiles: []string{"Landed cost", "Market value", "Projected margin", "Elapsed time"},
+		Tabs:  []string{"Build tree", "Timeline", "Buy list", "Cost flow"},
+		Blank: "Search for a product above to see its build tree, timeline and buy list, or start from a blueprint you own on the",
+	}
+	if find.Query != "" {
+		hits, err := app.queries.SearchManufacturableProducts(ctx, find.Query)
 		if err == nil && len(hits) == 0 {
-			if fix, ok := app.deps.CorrectSearch(view.Query); ok {
+			if fix, ok := app.deps.CorrectSearch(find.Query); ok {
 				if hits, err = app.queries.SearchManufacturableProducts(ctx, fix); err == nil && len(hits) > 0 {
-					view.Fix = fix
+					find.Fix = fix
 				}
 			}
 		}
 		if err != nil {
-			logging.Errorf("planner: search %q: %v", view.Query, err)
+			logging.Errorf("planner: search %q: %v", find.Query, err)
 			data.Error = "Search failed; check the server log."
 		}
 		for _, hit := range hits {
-			view.Results = append(view.Results, plannerResultRow{
-				Name: hit.Name,
-				URL:  fmt.Sprintf("/planner/?product=%d", hit.TypeID),
-			})
+			find.Matches = append(find.Matches, module.NavLink{Label: hit.Name, Href: fmt.Sprintf("/planner/?product=%d", hit.TypeID)})
 		}
 	}
 

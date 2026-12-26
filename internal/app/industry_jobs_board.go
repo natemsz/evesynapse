@@ -115,13 +115,15 @@ func jobSpanKey(v string) string {
 }
 
 type jobBoard struct {
-	List     bool   // the jobs as a list, not on the timeline
-	Count    int    // jobs in the view shown
-	ViewHref string // the same jobs the other way
-	Spans    []module.NavLink
-	Ticks    []jobTick
-	Pilots   []jobBoardPilot
-	Open     *jobOpen
+	List bool // the jobs as a list, not on the timeline
+	// Count is the jobs in the view shown, Other those in the other one,
+	// which ViewHref opens: the list has the delivered jobs too.
+	Count, Other int
+	ViewHref     string
+	Spans        []module.NavLink
+	Ticks        []jobTick
+	Pilots       []jobBoardPilot
+	Open         *jobOpen
 	// Asked: the address names the job, so a phone shows it alone.
 	Asked bool
 	// Scope, View, Span and Text are what the search form sends back.
@@ -245,11 +247,11 @@ func (app *Application) buildJobBoard(ctx context.Context, jq jobsQuery, all, pi
 	total := time.Duration(span.hours) * time.Hour
 
 	// The open job: the asked one, else the first in view.
-	inView, other := open, jobViewList
+	inView, rest, other := open, picked, jobViewList
 	if b.List {
-		inView, other = picked, ""
+		inView, rest, other = picked, open, ""
 	}
-	b.Count, b.ViewHref = len(inView), jq.href(map[string]string{"view": other})
+	b.Count, b.Other, b.ViewHref = len(inView), len(rest), jq.href(map[string]string{"view": other})
 	var chosen *scopedJob
 	for i := range all {
 		if jq.job != 0 && all[i].JobID == jq.job {

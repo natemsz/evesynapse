@@ -538,8 +538,8 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
    between them. It measures itself, so it works in a page, a panel or a
    drawer: two to a row where it is narrow, up to six to a row where it
    is wide, and seven or more in two even rows until there is room for
-   all of them on one. The last row always fills. A divider stops short of the edges, so the border's light runs
-   on unbroken; the ones on the card's own edge are clipped away. It
+   all of them on one. The last row always fills. The dividers run from
+   edge to edge; the ones on the card's own edge are clipped away. It
    takes the steps of depth like any block. */
 .l-split { --l-n: 6; --l-m: 3; container-type: inline-size; display: flex; flex-wrap: wrap; border-radius: var(--r-md); overflow: clip; }
 .l-split:has(> :nth-child(1):last-child) { --l-n: 1; --l-m: 1; }
@@ -553,12 +553,7 @@ html[data-scheme] .subnav a.active { color: var(--nav-head); }
 .l-split > * { position: relative; flex: 1 1 40%; min-width: 0; --fs-stat: var(--fs-2xl); }
 .l-split .l-stat-value.text { font-size: clamp(var(--fs-sm), var(--l-stat-fit, 9cqw), var(--fs-stat)); }
 .l-split > .l-stat { border: 0; border-radius: 0; background: none; box-shadow: none; }
-.l-split > ::before {
-  content: ""; position: absolute; inset: -1px 0 0 -1px; pointer-events: none;
-  background:
-    linear-gradient(var(--hairline) 0 0) 0 50% / 1px calc(100% - 2 * var(--space-3)) no-repeat,
-    linear-gradient(var(--hairline) 0 0) 50% 0 / calc(100% - 2 * var(--space-4)) 1px no-repeat;
-}
+.l-split > ::before { content: ""; position: absolute; inset: -1px 0 0 -1px; border: solid var(--hairline); border-width: 1px 0 0 1px; pointer-events: none; }
 @container (min-width: 34rem) { .l-split > * { flex-basis: calc(100% / var(--l-m) - 1px); } }
 @container (min-width: 46rem) { .l-split > * { flex-basis: calc(100% / var(--l-n) - 1px); } }
 @container (min-width: 64rem) { .l-split:is(:has(> :nth-child(7):last-child), :has(> :nth-child(8):last-child)) > * { flex-basis: 10%; } }
@@ -673,6 +668,8 @@ a.l-stat:hover { text-decoration: none; }
 .l-stat.warn { --l-stat-color: var(--warn); }
 .l-stat.hot { --l-stat-color: var(--bad); }
 .l-stat.ok { --l-stat-color: var(--good); }
+/* Waiting for the reader to act, with nothing wrong. */
+.l-stat.todo { --l-stat-color: var(--accent-text); }
 
 /* Meter: how much of something is used. {{template "meter" .Pct}} draws
    it. A page sets its width, height, color and the gap above it with
@@ -796,7 +793,8 @@ a.l-stat:hover { text-decoration: none; }
    A frame of its own draws the border, so the ground under it can be
    solid or, on Home, glass (--edge-ground). Under the pointer the lamp
    turns up (--edge-lamp): the same light, falling the same way,
-   brighter, and in the theme's color where the block has none. A linked
+   brighter. The light is the theme's color on a block with .l-focus and
+   under the pointer, a state's where a tile has one, and grey elsewhere. A linked
    figure in a split card has no frame to light, so its ground changes
    instead. The frame is the block's ::after: a raised block has none
    left for anything else. */
@@ -828,16 +826,20 @@ a.l-stat:hover { text-decoration: none; }
 }
 .l-focus:not(.l-split, .l-tiles) { box-shadow: inset 0 2px 0 var(--accent), var(--lift); }
 :is(.l-split.l-focus, .l-tiles.l-focus > .l-stat, .glance-tile) {
+  --light: var(--accent);
   --edge-glow: 15%;
   --edge-rim: 2px solid color-mix(in srgb, var(--edge-light, var(--accent)) 88%, white);
   --edge-shine: inset 0 3px 0 color-mix(in srgb, var(--edge-light, var(--accent)) 35%, transparent);
 }
 :is(a.l-stat, .glance-tile):is(:hover, :focus-within) { --edge-lamp: 1.8; --edge-glow: 22%; --light: var(--accent); }
 :is(.l-split.l-flat, .l-flat:not(.l-split) > .l-stat) { border: 1px solid var(--hairline); background: var(--surface-inset); box-shadow: var(--lift); }
-/* Where the figures are ISK won or lost, the light is their state's. A
-   color reads softer than neutral light, so there is more of it. */
+/* Where the figures are ISK won or lost, the light is their state's: the
+   tile's class, or the sign its figure carries. It falls inside the tile
+   too, so a loss is seen before it is read. */
+.l-stat:has(> .l-stat-value.pos) { --l-stat-color: var(--good); }
+.l-stat:has(> .l-stat-value.neg) { --l-stat-color: var(--bad); }
 .l-tiles--money > .l-stat { --edge-light: var(--l-stat-color); }
-.l-tiles--money.l-focus > .l-stat { --edge-glow: 22%; }
+.l-tiles--money > .l-stat:is(.ok, .hot, .warn, :has(> .l-stat-value:is(.pos, .neg))), .l-tiles--money.l-focus > .l-stat { --edge-glow: 22%; }
 
 /* A pop-up scrolls inside itself, so its light is in its own ground:
    the last two layers light the border, and the ground covers them
@@ -937,7 +939,7 @@ a.l-stat:hover { text-decoration: none; }
 
 /* .l-panes--bare: no frame and no ground, for a main pane made of
    panels that bring their own. */
-.l-panes--bare { border: 0; border-radius: 0; background: none; }
+.l-panes--bare { border: 0; border-radius: 0; background: none; box-shadow: none; }
 .l-panes--bare > .l-pane--main { padding: 0; border: 0; }
 
 /* Medium: directory and main side by side; an open inspector is a

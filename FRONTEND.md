@@ -52,7 +52,7 @@ one named, and keep its order from top to bottom:
 | A screener: many rows, a few fields | `.l-panel.l-filterbar.l-focus`, then the table in its own `.l-panel`, with chips for the filters in force and a `pager` | market_tradefinder.html |
 | A search with many filters, or a list that opens what is picked | the console: filters or the list in the list pane, results or the picked one beside it | contract_search.html, skillplans.html |
 | A place to run something: settings, permissions | the `owner-head` partial, then an `.l-panel` with `.l-settings` for each group of choices | corp_settings.html |
-| A planner | the fields in an `.l-panel.l-focus`, the result as `.l-tiles.l-flat`, then one work panel with an `.l-tabbar` for its views | planner.html |
+| A planner | the search (`planner-find`), what is planned with its buttons in an `.l-panel.l-focus`, the result as `.l-tiles.l-tiles--money`, then one work panel with an `.l-tabbar` for its views | planner.html, reactions_plan.html |
 
 A page that fits none of them is usually two pages.
 
@@ -349,7 +349,9 @@ of a work panel are tabs (`.l-tabbar`).
 Where a page shows the same results in two ways, one button at the right
 end of the row names the other: `{{template "view-mode" (viewMode "List"
 $href)}}` (framework_parts.html). The name is `Grid`, `List`, `Timeline`,
-`Table` or `Heatmap`, and picks its glyph (`#ico-list` in base.html). The
+`Table` or `Heatmap`, and picks its glyph (`#ico-list` in base.html).
+Where the other way shows another number of results, that number follows
+the address: `viewMode "List" $href 14` reads "List (14)". The
 Abyssal Market, My Jobs and the Sector Heatmap are the worked examples.
 
 ### Expanders (More / Less)
@@ -415,7 +417,8 @@ exactly as before.
 
 A box that names its own feed needs no script: `data-suggest="<url>"`,
 with `data-suggest-target="<id>"` for a hidden field that takes the
-picked id. **Several names in one box** (a mail's recipients): add
+picked id, or `data-suggest-go="<parameter>"` where a pick opens the
+form's own page with that parameter set. **Several names in one box** (a mail's recipients): add
 `data-suggest-list`. The names are separated by commas, the suggestions
 are for the one the caret is in, and a pick writes the row's `value`, or
 its name. The box is the only record of what was picked, so where a name
@@ -1572,6 +1575,13 @@ under `@container page (max-width: 46rem)`. Setting `Interactive`
 adds `data-cmap-node`, `data-cmap-feeds` and `data-cmap-uses`
 for click-path highlighting.
 
+Both planners open the same way, from a `chainmap.Finder`:
+`{{template "planner-find" .}}` is the search for what to plan, with a
+button to the page to pick from instead and the matches for a typed name;
+`{{template "planner-blank" .}}` shows the figures and views empty until
+something is picked. Under it the card with the plan's name carries the
+buttons (`.plan-headrow`, `.cmap-act`).
+
 Both planners draw the same card: the item's icon and name, its
 decision, its cost with the facts beside it, and a bar for its share.
 A card has one color, its decision's, on the left edge and the bar.
@@ -1637,11 +1647,11 @@ it. Find the job here and use its part as it is.
 | The job | The part | Why this one |
 | --- | --- | --- |
 | Figures that belong together: what a page opens with, a hull's slots, a report's totals | one `.l-split` of `.l-stat`, under the page's toolbar or subject. It measures itself, so the same card works in a panel or a drawer | one block with dividers reads as one set of facts, and has one light instead of five side by side |
-| Figures with a state each: ISK won or lost, a widget's counts | `.l-tiles` of `.l-stat`, with `.l-tiles--money` where the state is a gain or a loss | the state colors the tile it belongs to, and nothing beside it |
+| Figures with a state each: ISK won or lost, a widget's counts | `.l-tiles` of `.l-stat`, with `.l-tiles--money` where the state is a gain or a loss | the state lights the tile it belongs to, and nothing beside it: that is what separate tiles are for |
 | What a page is about: a pilot, a place, an item | `.l-subject` in an `.l-panel` | the picture, name, tags and ways onward sit in the same place every time |
-| How far a block stands out | figures are raised: a stat, a split card, Home's glance tiles (lit from above, with a shadow). Every other block lies flat, so nothing has to be chosen. `.l-flat` takes the light off a second row of figures, or off a page that is already full of blocks: the Build Planner. `--edge-light` is the color, for a state | the gradient works behind a short row of numbers; behind fields, rows and text it turns muddy and heavy |
+| How far a block stands out | figures are raised: a stat, a split card, Home's glance tiles (lit from above, with a shadow). Every other block lies flat, so nothing has to be chosen. `.l-flat` takes the light off a second row of figures. `--edge-light` is the color, for a state | the gradient works behind a short row of numbers; behind fields, rows and text it turns muddy and heavy |
 | The one block a page opens with | `.l-focus`: a bright line along the top of the subject, the filter bar, the split card or the row of tiles | it says "start here", so a page has one, and a pop-up has its own |
-| Light inside a block | figures with `.l-focus`, Home's glance tiles, pop-ups, and a linked figure under the pointer | light picks out the few blocks that matter; light on all of them picks out none |
+| Light inside a block | figures with `.l-focus`, Home's glance tiles, pop-ups, and a linked figure under the pointer | light picks out the few blocks that matter; light on all of them picks out none. It is the theme's color, or a state's |
 | The block under the pointer | the same light, brighter, with its fade kept: in the state's color, or the theme's where there is no state. A card that is flat at rest catches it along its top and right | the fade is what makes it light; one color all the way around is only a box |
 | A line inside a block: under a heading, between rows | `--hairline`, a neutral gray | the theme's color is for a pick or an action, and a divider is neither |
 | A gain, a loss, a warning | `--good`, `--bad`, `--warn`; an amount takes its color from its sign with `signClass` or `signed` ("ISK figures") | one color for each meaning, no page decides it for itself, and the color vision modes re-color all three in one place |
@@ -2148,7 +2158,7 @@ With less room: the picker and the action share the first row, and the summary r
 **Panel** (`/dev/kit/panel`). The standard solid block. Put one section of the page in each, and do not nest them. It lies flat: only figures are raised. It has no margin of its own: put it in the page, a stack or a grid, which space it.
 With less room: it takes the full width. The heading row's link or tabs move under the heading when both do not fit.
 
-- `.l-focus`: a bright line along its top: the one block a page starts with. On figures, a split card or a row of tiles, light also falls inside, in the top right corner
+- `.l-focus`: a bright line along its top: the one block a page starts with. On figures, a split card or a row of tiles, light in the theme's color also falls inside, in the top right corner
 - `.l-flat`: on figures, which are raised without a class: no light, for a second row further down a page or a page that is already full of blocks
 - `--edge-light`: on a raised block: the color of its light and its line, for a state. Without it the light is neutral and the line is the theme's
 - `.l-panel-head`: the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it
@@ -2222,9 +2232,9 @@ With less room: two to a row. With an odd number, the first one takes the whole 
 
 - `data-narrow="figures"`: without room: two to a row, and only the figures: the lines under them go, so the work below starts higher.
 - `.l-tiles--cards`: on the row: for panels in place of stats, where each figure needs several lines. They stay one to a row until a pair fits
-- `.l-tiles--money`: on the row: a tile's light and its top line take the color of its state (.ok, .warn, .hot), for figures that are ISK
+- `.l-tiles--money`: on the row, for ISK won or lost: a tile is lit in the color of its state (.ok, .warn, .hot), or of the sign its figure carries (.pos, .neg)
 - `.l-tiles--fit`: on the row: as many to a row as the row itself has room for. Use it inside a panel or a side pane. --l-tile is the narrowest one may be
-- `.warn`: on a stat: the figure in the warning color (.hot for bad, .ok for good)
+- `.warn`: on a stat: the figure in the warning color (.hot for bad, .ok for good, .todo for something that waits for the reader, in the theme's color)
 - `.pos, .neg`: on a figure or its line: good news in green, bad news in red, in the reader's own colors
 - `.keep`: on a line under a figure: it stays when the others go
 - `.on`: on a stat that is a link: this filter is in force
@@ -2357,7 +2367,7 @@ With less room: it moves under its label when the two do not fit side by side. W
 **View mode** (`/dev/kit/view-mode`). One button that shows the same results the other way, such as a list for a grid. It goes at the right end of the row above them.
 With less room: it keeps its size and its words.
 
-- `{{template "view-mode" (viewMode "List" $href)}}`: draws it. The name is Grid, List, Timeline, Table or Heatmap, and picks the picture
+- `{{template "view-mode" (viewMode "List" $href)}}`: draws it. The name is Grid, List, Timeline, Table or Heatmap, and picks the picture. A number after $href is how many the other way shows, when that differs
 
 **Show all** (`/dev/kit/show-all`). The rest of a long list, behind one button under it. Without JavaScript the whole list shows.
 With less room: a list can start shorter on a phone, and the button is tall enough to press with a thumb.

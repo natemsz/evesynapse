@@ -17,6 +17,7 @@ import (
 const (
 	screenerPath   = "/industry/reactions/"
 	plannerPath    = "/industry/reactions/plan/"
+	suggestPath    = "/industry/reactions/suggest"
 	structuresPath = "/industry/structures/"
 )
 
@@ -48,6 +49,7 @@ var Module = module.Module{
 	Routes: func(r chi.Router, deps module.Deps) {
 		r.With(deps.AnonPages()).Get(screenerPath, handleScreener(deps))
 		r.With(deps.AnonPages()).Get(plannerPath, handlePlanner(deps))
+		r.With(deps.AnonPages()).Get(suggestPath, handleSuggest(deps))
 	},
 	Pages: []module.Page{
 		{Template: "reactions.html", Section: "industry"},

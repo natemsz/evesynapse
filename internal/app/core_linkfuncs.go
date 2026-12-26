@@ -281,7 +281,10 @@ type switchLinks struct {
 }
 
 // viewModeLink shows a page's results the other way.
-type viewModeLink struct{ Name, Glyph, Href string }
+type viewModeLink struct {
+	Name, Glyph, Href string
+	Count             int // how many the other way shows, when that differs
+}
 
 // linkFuncMap is the template function set carrying the link
 // policy; core_pages.go registers it for every render.
@@ -340,9 +343,13 @@ func linkFuncMap() template.FuncMap {
 		"roleClass": fleetRoleClass,
 		// The view switch (framework_parts.html): the other view's name,
 		// which is its glyph's too (ico-list, ico-grid, ico-timeline), and
-		// the address that shows it.
-		"viewMode": func(name, href string) viewModeLink {
-			return viewModeLink{Name: name, Glyph: strings.ToLower(name), Href: href}
+		// the address that shows it, with its count where the two differ.
+		"viewMode": func(name, href string, count ...int) viewModeLink {
+			v := viewModeLink{Name: name, Glyph: strings.ToLower(name), Href: href}
+			if len(count) > 0 {
+				v.Count = count[0]
+			}
+			return v
 		},
 		// The row of links that shows a page one of a few ways (the
 		// "switch" part), under a name for screen readers and with the

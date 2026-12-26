@@ -4,6 +4,31 @@
 // templates/chain_map.html and static/chainmap.css.
 package chainmap
 
+import "evesynapse/internal/app/module"
+
+// Finder is what a planner opens with (the "planner-find" and
+// "planner-blank" parts): a search for what to plan, the matches for a
+// typed name, and the page's outline while nothing is planned.
+type Finder struct {
+	Path    string // the planner's address, which the search goes to
+	Param   string // its parameter for what is planned
+	Suggest string // where the search box gets its suggestions
+	Keep    []Field
+	Hint    string // what the empty box says
+	Label   string
+	Query   string
+	Fix     string // the corrected name the matches answer, when Query found nothing
+	Matches []module.NavLink
+	NoMatch string
+	Browse  module.NavLink // the page to pick from instead
+	Tiles   []string
+	Tabs    []string
+	Blank   string // what a search shows, up to the Browse page's name
+}
+
+// Field is a setting the search carries along.
+type Field struct{ Name, Value string }
+
 // Map is one multi-stage chain rendered left-to-right (target first,
 // inputs to the right) on wide containers and stacked vertically on
 // narrow containers.

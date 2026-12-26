@@ -2332,17 +2332,26 @@
     // names a hidden field (data-suggest-target) that takes what
     // was picked, until the box is typed in again. A box of several
     // names (data-suggest-list) gets the pick in place of the name
-    // being typed.
+    // being typed. With data-suggest-go a pick opens the form's page
+    // with that parameter set to it, beside the form's other fields.
     Array.prototype.forEach.call(root.querySelectorAll("input[data-suggest]"), function (input) {
       var base = input.getAttribute("data-suggest");
       var target = document.getElementById(input.getAttribute("data-suggest-target") || "");
       var several = input.hasAttribute("data-suggest-list");
+      var go = input.getAttribute("data-suggest-go");
       if (several) tickListed(input);
       else if (target) input.addEventListener("input", function () { target.value = ""; });
       attachSuggest(input, document.getElementById(input.getAttribute("aria-controls")),
         function (q) { return base + (base.indexOf("?") === -1 ? "?" : "&") + "q=" + encodeURIComponent(q); },
         function (it, input) {
           if (it.url) { window.location.href = it.url; return; }
+          if (go) {
+            var asked = new URLSearchParams(new FormData(input.form));
+            asked.delete(input.name);
+            asked.set(go, it.id);
+            window.location.href = input.form.action + "?" + asked;
+            return;
+          }
           if (several) {
             var part = suggestPart(input);
             input.value = input.value.slice(0, part.from) + (it.value || it.name) + input.value.slice(part.to);
@@ -2384,15 +2393,6 @@
           form.submit();
         });
     })();
-
-    // Planner: a pick opens that product's plan.
-    attachSuggest(
-      root.querySelector("#planner-q"),
-      root.querySelector("#planner-suggest"),
-      suggestURL("/items/search.json", "planner"),
-      function (it) {
-        window.location.href = "/planner/?product=" + encodeURIComponent(it.id);
-      });
 
     // Skill-plan add box: a pick fills the exact skill name and
     // runs the search, which offers the level picker as usual.

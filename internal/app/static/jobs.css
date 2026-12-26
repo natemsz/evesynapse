@@ -13,7 +13,6 @@
   & .m { --c: var(--make); }
   & .s { --c: var(--science); }
   & .r { --c: var(--react); }
-  & .jb-n { margin-left: .2em; font-family: var(--font-num); opacity: .75; }
   & .jb-look { --l-gap: var(--space-4); margin-left: auto; }
   & .jb-find { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: var(--space-2); }
   & .jb-find > * { margin: 0; }

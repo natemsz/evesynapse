@@ -20,21 +20,12 @@
 .rx-f-fac { flex: 1 1 18rem; }
 .rx-bar .rx-f { flex: 1 1 8rem; }
 .rx-bar .rx-f-fac { flex: 2 1 12rem; }
-.rx-f-fac > select, .rx-f-target > select { width: 100%; }
-.rx-f-target { flex: 1 1 14rem; }
+.rx-f-fac > select { width: 100%; }
 .rx-f-haul > input { width: 10rem; }
 .rx-bar .rx-f > :is(input, select) { width: 100%; }
 .rx-check { display: inline-flex; align-items: center; gap: 0.4rem; min-height: var(--control-h); }
 
-/* Compact planner bar + settings modal. */
-.rx-plan-facsum { text-align: right; }
-.rx-plan-facsum .warn-note, .rx-plan-facsum .notice { text-align: left; }
-@container page (max-width: 46rem) {
-  .rx-plan-facsum { text-align: left; }
-}
-.rx-plancompact { align-items: center; }
-.rx-compact-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); flex: 2 1 20rem; min-width: 0; }
-.rx-summary-line { color: var(--muted); font-size: var(--fs-sm); min-width: 0; }
+/* Settings modal. */
 .rx-settings-modal { max-width: 54rem; max-height: 90vh; overflow-y: auto; }
 .rx-setnote { margin: 0 0 var(--space-3); }
 .rx-setgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); gap: var(--space-2) var(--space-3); }
@@ -93,7 +84,6 @@
 .rx-pane[hidden] { display: none; }
 .rx-chain-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
 
-.rx-tiles { margin: 0; }
 .rx-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
 .rx-panel-head h2 { margin: 0; }
 .rx-shop-act { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

@@ -34,7 +34,7 @@ const maxPaste = 8000
 
 // plannerView is the Chain Planner page.
 type plannerView struct {
-	Targets         []targetGroup
+	Find            *chainmap.Finder
 	TargetID        int64
 	Target          string
 	Mode            string // runs | fill
@@ -112,11 +112,6 @@ type installedRow struct {
 	Until    string // RFC3339 for the countdown
 	Paused   bool
 	InChain  bool
-}
-
-type targetGroup struct {
-	Label   string
-	Options []module.NamedChoice
 }
 
 // catToggle is a family's React all / Buy all pair.
@@ -283,7 +278,11 @@ func buildPlanner(ctx context.Context, p *pageCtx) *plannerView {
 		v.Warn = "No reaction formulas on file yet: the static data import has not run."
 		return v
 	}
-	r.readTarget()
+	v.Find = p.finder()
+	if r.readTarget(); r.target == 0 {
+		r.installed()
+		return v
+	}
 	r.readSettings(ctx)
 	r.readChoices(ctx)
 	r.readRunningAndStock(ctx)
@@ -298,37 +297,68 @@ func buildPlanner(ctx context.Context, p *pageCtx) *plannerView {
 	r.installed()
 	r.buildSkillCheck()
 	r.buildSummary()
-	if p.Facility.Warn != "" {
-		v.Warn = p.Facility.Warn + "."
-	}
 	return v
 }
 
-// readTarget picks the target (the query's, else Ferrogel, else the
-// first formula) and lists the formulas for the picker.
+// readTarget reads what to plan from the address. The page plans nothing
+// until the reader picks something.
 func (r *planRun) readTarget() {
-	g, v := r.g, r.v
-	if n, err := strconv.ParseInt(r.p.q.Get("target"), 10, 64); err == nil && g.book[n] != nil {
+	n, err := strconv.ParseInt(r.p.q.Get("target"), 10, 64)
+	switch {
+	case err != nil:
+	case r.g.book[n] == nil:
+		r.v.Warn = "No reaction makes that item."
+	default:
 		r.target = n
+		r.v.TargetID, r.v.Target = n, r.g.name(n)
 	}
-	if r.target == 0 {
-		if id, ok := g.byName["ferrogel"]; ok && g.book[id] != nil {
-			r.target = id
-		} else {
-			r.target = g.formulas[0].ProductTypeID
-		}
+}
+
+// keptParams are the plan's own settings a search for another reaction
+// carries along when the reader has set them.
+var keptParams = append([]string{"mode", "runs", "slots", "days", "maxjob", "stages", "minsplit", "sub", "hangar", "paste", "buy", "o"}, carriedParams...)
+
+// finder is the page's search over the formulas.
+func (p *pageCtx) finder() *chainmap.Finder {
+	f := &chainmap.Finder{
+		Path: plannerPath, Param: "target", Suggest: suggestPath,
+		Hint: "Find a reaction to plan, e.g. Ferrogel", Label: "Reaction to plan", Query: strings.TrimSpace(p.q.Get("q")),
+		NoMatch: "No reaction makes something with that name.", Browse: module.NavLink{Href: p.href(screenerPath, nil), Label: "Reaction Screener"},
+		Tiles: []string{"Net Profit & Margin", "ISK / slot / day", "Shopping + job fees", "Hauling & compression", "Output vs 7d volume"},
+		Tabs:  []string{"Reaction chain", "Schedule", "Shopping list"},
+		Blank: "Search for a reaction above to see its chain, schedule and shopping list, or pick one on the",
 	}
-	v.TargetID, v.Target = r.target, g.name(r.target)
-	for _, c := range reactionplan.Categories {
-		grp := targetGroup{Label: c.Label()}
-		for _, f := range g.formulas {
-			if f.Category == c {
-				grp.Options = append(grp.Options, module.NamedChoice{ID: f.ProductTypeID, Name: g.name(f.ProductTypeID), Selected: f.ProductTypeID == r.target})
+	kept := map[string]string{}
+	for _, k := range keptParams {
+		if val := p.q.Get(k); val != "" {
+			f.Keep = append(f.Keep, chainmap.Field{Name: k, Value: val})
+			if k != "paste" { // up to 8,000 characters, too long for a link
+				kept[k] = val
 			}
 		}
-		if len(grp.Options) > 0 {
-			v.Targets = append(v.Targets, grp)
+	}
+	hits, fix := p.g.find(p.deps, f.Query)
+	f.Fix = fix
+	for _, hit := range hits {
+		kept["target"] = itoa(hit.ProductTypeID)
+		f.Matches = append(f.Matches, module.NavLink{Label: p.g.name(hit.ProductTypeID), Href: p.href(plannerPath, kept)})
+	}
+	return f
+}
+
+// suggestions caps the search box's list.
+const suggestions = 12
+
+// handleSuggest serves the search box's suggestions.
+func handleSuggest(deps module.Deps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		g := loadGraph(r.Context(), deps)
+		hits, _ := g.find(deps, strings.TrimSpace(r.URL.Query().Get("q")))
+		out := []module.SuggestItem{}
+		for _, f := range hits[:min(len(hits), suggestions)] {
+			out = append(out, module.SuggestItem{ID: f.ProductTypeID, Name: g.name(f.ProductTypeID), Label: f.Category.Label()})
 		}
+		deps.WriteSuggest(w, out)
 	}
 }
 
@@ -795,8 +825,9 @@ func (r *planRun) installed() {
 			row.Category = f.Category.Label()
 			row.Units = esi.FormatInt(j.Runs * f.ProductQuantity)
 		}
-		if n := r.plan.Nodes[j.ProductID]; n != nil && n.Formula != nil {
-			row.InChain = true
+		if r.plan != nil {
+			n := r.plan.Nodes[j.ProductID]
+			row.InChain = n != nil && n.Formula != nil
 		}
 		switch {
 		case j.Paused:
@@ -814,6 +845,7 @@ func (r *planRun) installed() {
 		v.InstalledNote = "Sign in to see your installed reaction jobs."
 	case len(v.Installed) == 0:
 		v.InstalledNote = "No reaction jobs running for the selected pilots."
+	case r.plan == nil:
 	case v.Sub:
 		v.InstalledNote = "Jobs marked In this chain are netted out of the plan."
 	default:

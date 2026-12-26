@@ -11,70 +11,27 @@
 <p>The planner's build data isn't loaded yet. It arrives with the static data import{{if .IsAdmin}}; <a href="/admin/sync/">Sync</a> shows progress{{end}}.</p>
 {{else}}
 
-<div class="l-head bpl-head">
-<form method="get" action="/planner/" class="bpl-search" role="search" aria-label="Find something to build">
-  {{/* A div, not a p: the suggestion list is a ul, which a p cannot
-       hold; the parser would close the p early and the list would
-       drop below the whole form. */}}
-  <div class="plan-searchrow">
-    <span class="searchwrap plan-searchwrap">
-      <input type="text" name="q" id="planner-q" value="{{.Planner.Query}}" placeholder="Find something to build, e.g. Rifter" aria-label="Product to build" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="planner-suggest" aria-autocomplete="list">
-      <ul class="suggest" id="planner-suggest" role="listbox" hidden></ul>
-    </span>
-    <button type="submit">Search</button>
-  </div>
-</form>
-<div class="l-head-act"><a class="btn btn-quiet" href="/industry/">Blueprints</a></div>
-</div>
-{{if .Planner.Searched}}
-<section class="l-panel bpl-results" aria-label="Matches">
-{{if .Planner.Results}}
-<h2 class="bpl-h">Matches <small>{{len .Planner.Results}}</small></h2>
-{{if .Planner.Fix}}<p class="muted"><small>Nothing matches “{{.Planner.Query}}”. Showing matches for “{{.Planner.Fix}}”.</small></p>{{end}}
-<ul class="bpl-matches">
-{{range .Planner.Results}}<li><a href="{{.URL}}">{{.Name}}</a></li>{{end}}
-</ul>
-{{else}}
-<p><small>No manufacturable products match that name.</small></p>
-{{end}}
-</section>
-{{end}}
+{{template "planner-find" .Planner.Find}}
 
 {{if .Planner.Notice}}<p>{{.Planner.Notice}}</p>{{end}}
 
-{{if not .Planner.Plan}}
-<div class="l-tiles l-flat bpl-tiles">
-  <div class="l-stat"><span class="l-stat-label">Landed cost</span><span class="l-stat-value">—</span></div>
-  <div class="l-stat"><span class="l-stat-label">Market value</span><span class="l-stat-value">—</span></div>
-  <div class="l-stat"><span class="l-stat-label">Projected margin</span><span class="l-stat-value">—</span></div>
-  <div class="l-stat"><span class="l-stat-label">Elapsed time</span><span class="l-stat-value">—</span></div>
-</div>
-<section class="l-panel bpl-work bpl-empty">
-  <div class="l-tabbar" role="tablist" aria-label="Plan views">
-    <button type="button" role="tab" aria-selected="true" data-active="1">Build tree</button>
-    <button type="button" role="tab" aria-selected="false">Timeline</button>
-    <button type="button" role="tab" aria-selected="false">Buy list</button>
-    <button type="button" role="tab" aria-selected="false">Cost flow</button>
-  </div>
-  <p class="prose">Nothing planned yet. Search for a product above to see its build tree, timeline and buy list, or start from a blueprint you own on the <a href="/industry/">Blueprints</a> page.</p>
-</section>
-{{end}}
+{{if not .Planner.Plan}}{{template "planner-blank" .Planner.Find}}{{end}}
 
 {{with .Planner.Plan}}
 <div id="plan-wrap" class="l-stack">
 {{if .Meta}}
-<div class="bpl-facsum">
-  <p class="bpl-facline"><small id="plan-badges">Market {{.MarketName}} · Build system {{.SystemName}}{{if .SavedStructure}} · {{.SavedStructure}}{{end}}{{if .FacilityNote}} · Building in {{.FacilityNote}}{{end}} · Index {{.IndexLine}}{{if .FeeTerms}} · {{.FeeTerms}}{{end}} · {{.SlotsLine}} · {{.TimeFactorNote}}{{if .OwnerNote}} · {{.OwnerNote}}{{end}}{{if .Reactions.On}}<br>{{.Reactions.Note}}{{end}}</small><span id="plan-serverflag" hidden><small> · updating totals</small></span></p>
+<div class="plan-facts">
+  <p><small id="plan-badges">Market {{.MarketName}} · Build system {{.SystemName}}{{if .SavedStructure}} · {{.SavedStructure}}{{end}}{{if .FacilityNote}} · Building in {{.FacilityNote}}{{end}} · Index {{.IndexLine}}{{if .FeeTerms}} · {{.FeeTerms}}{{end}} · {{.SlotsLine}} · {{.TimeFactorNote}}{{if .OwnerNote}} · {{.OwnerNote}}{{end}}{{if .Reactions.On}}<br>{{.Reactions.Note}}{{end}}</small><span id="plan-serverflag" hidden><small> · updating totals</small></span></p>
 </div>
 {{end}}
-{{with .SystemNote}}<p class="warn-note bpl-sysnote">{{.}}</p>{{end}}
+{{with .SystemNote}}<p class="warn-note">{{.}}</p>{{end}}
 <section class="l-panel l-focus plan-head">
 <div class="plan-headrow">
   <div class="plan-head-id">
     <h2 class="plan-title">{{.ProductName}}</h2>
     <p class="plan-from"><small>From <strong>{{.BlueprintName}}</strong>: builds {{.ProducedLine}}.{{if .MaxRunNote}} {{.MaxRunNote}}.{{end}}</small></p>
   </div>
-  <span class="cmap-act plan-headbtns">
+  <span class="cmap-act">
     <a class="btn btn-quiet" href="#me-modal" data-open-modal="me-modal" aria-haspopup="dialog">Blueprint ME/TE</a>
     <span class="cmap-has-tip"><a href="#" id="csv-export" class="btn btn-quiet cmap-iconbtn" aria-label="Export CSV" title="Export CSV">{{template "cmap-ico-csv"}}</a><span class="cmap-tip cmap-tip-fit" aria-hidden="true"><span class="cmap-tip-note">Export CSV</span></span></span>
     <span class="cmap-has-tip"><a id="plan-settings-toggle" class="btn btn-quiet cmap-iconbtn" href="#plan-settings-modal" data-open-modal="plan-settings-modal" aria-haspopup="dialog" aria-label="Plan settings" title="Plan settings">{{template "cmap-ico-cog"}}</a><span class="cmap-tip cmap-tip-fit" aria-hidden="true"><span class="cmap-tip-note">Plan settings</span></span></span>
@@ -166,7 +123,7 @@
 
 {{if .Meta}}
 <div class="l-stack bpl-plan" id="plan" data-plan="1">
-<div class="l-tiles l-flat bpl-tiles">
+<div class="l-tiles l-tiles--money">
   <div class="l-stat"><span class="l-stat-label">Landed cost</span><span class="l-stat-value" id="plan-landed">{{.HdrLanded}}</span><span class="l-stat-sub" id="plan-landed-sub">{{.HdrLandedSub}}</span></div>
   <div class="l-stat"><span class="l-stat-label">Market value</span><span class="l-stat-value" id="plan-value">{{.HdrValue}}</span><span class="l-stat-sub">reference sell price</span></div>
   <a class="l-stat bd-tile" href="#profit-lines" data-open-modal="profit-breakdown"><span class="l-stat-label">Projected margin <span class="bd-cue">Breakdown</span></span><span class="l-stat-value {{signClass .HdrMargin}}" id="plan-margin">{{.HdrMargin}}</span><span class="l-stat-sub {{signClass .HdrMargin}}" id="plan-margin-sub">{{.HdrMarginSub}}</span></a>

@@ -14,9 +14,9 @@ var dataPieces = []Piece{
 		},
 		Marks: []Mark{
 			{".l-tiles--cards", "on the row: for panels in place of stats, where each figure needs several lines. They stay one to a row until a pair fits"},
-			{".l-tiles--money", "on the row: a tile's light and its top line take the color of its state (.ok, .warn, .hot), for figures that are ISK"},
+			{".l-tiles--money", "on the row, for ISK won or lost: a tile is lit in the color of its state (.ok, .warn, .hot), or of the sign its figure carries (.pos, .neg)"},
 			{".l-tiles--fit", "on the row: as many to a row as the row itself has room for. Use it inside a panel or a side pane. --l-tile is the narrowest one may be"},
-			{".warn", "on a stat: the figure in the warning color (.hot for bad, .ok for good)"},
+			{".warn", "on a stat: the figure in the warning color (.hot for bad, .ok for good, .todo for something that waits for the reader, in the theme's color)"},
 			{".pos, .neg", "on a figure or its line: good news in green, bad news in red, in the reader's own colors"},
 			{".keep", "on a line under a figure: it stays when the others go"},
 			{".on", "on a stat that is a link: this filter is in force"},

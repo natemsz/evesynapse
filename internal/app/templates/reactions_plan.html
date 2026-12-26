@@ -6,27 +6,28 @@
 <div class="l-page rx">
 {{template "rx-head" $c}}
 
-<div class="rx-plan-facsum">{{template "rx-facsum" $c}}</div>
+{{with $v.Find}}{{template "planner-find" .}}{{end}}
 
-<form method="get" action="/industry/reactions/plan/" id="rx-plan-form" class="l-panel l-focus controls-lg rx-bar rx-plancompact l-root">
+<div class="plan-facts">{{template "rx-facsum" $c}}</div>
+
+{{if $v.TargetID}}
+<form method="get" action="/industry/reactions/plan/" id="rx-plan-form" class="l-panel l-focus">
+  <input type="hidden" name="target" value="{{$v.TargetID}}">
   <input type="hidden" name="save" value="1">
   {{if $c.Scope}}<input type="hidden" name="scope" value="{{$c.Scope}}">{{end}}
   {{if $v.BuyCats}}<input type="hidden" name="buy" value="{{$v.BuyCats}}">{{end}}
   {{if $v.Overrides}}<input type="hidden" name="o" value="{{$v.Overrides}}">{{end}}
   {{if eq $v.SchedView "timeline"}}<input type="hidden" name="sched" value="timeline">{{end}}
   <input type="hidden" name="tab" value="{{if ne $v.Tab "chain"}}{{$v.Tab}}{{end}}">
-  <label class="rx-f rx-f-target"><small>Target</small>
-    <select name="target" data-autosubmit>
-      {{range $v.Targets}}<optgroup label="{{.Label}}">{{range .Options}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</optgroup>{{end}}
-    </select>
-  </label>
-  <div class="rx-compact-meta">
-    <span class="rx-summary-line">{{$v.SettingsSummary}}</span>
-    <span class="cmap-act rx-compact-act">
+  <div class="plan-headrow">
+    <div class="plan-head-id">
+      <h2 class="plan-title">{{$v.Target}}</h2>
+      <p class="plan-from"><small>{{$v.SettingsSummary}}</small></p>
+    </div>
+    <span class="cmap-act">
       {{if $v.CSVHref}}<span class="cmap-has-tip"><a class="btn btn-quiet cmap-iconbtn" href="{{$v.CSVHref}}" aria-label="Export CSV" title="Export CSV">{{template "cmap-ico-csv"}}</a><span class="cmap-tip cmap-tip-fit" aria-hidden="true"><span class="cmap-tip-note">Export CSV</span></span></span>{{end}}
       <span class="cmap-has-tip"><a class="btn btn-quiet cmap-iconbtn" href="{{$v.EditHref}}" data-open-modal="rx-settings-modal" aria-haspopup="dialog" aria-label="Reaction settings" title="Reaction settings">{{template "cmap-ico-cog"}}</a><span class="cmap-tip cmap-tip-fit" aria-hidden="true"><span class="cmap-tip-note">Reaction settings</span></span></span>
       {{with $v.SkillCheck}}<span class="cmap-skillglyph {{if and .Known .CanRun}}ok{{else if .Known}}bad{{else}}unk{{end}} cmap-has-tip" role="img" aria-label="{{.Heading}} {{if and .Known .CanRun}}All skills covered.{{else if .Known}}Missing skills.{{else}}Sign in to check skills.{{end}}" tabindex="0">{{template "cmap-ico-skills"}}<span class="cmap-skillbadge" aria-hidden="true">{{if and .Known .CanRun}}✓{{else if .Known}}✕{{else}}?{{end}}</span><span class="cmap-tip" aria-hidden="true">{{if not .Known}}<span class="cmap-tip-note">{{.Note}}</span>{{else if .CanRun}}<span class="cmap-tip-note">{{.Tip}}</span>{{else}}{{if .Note}}<span class="cmap-tip-note">{{.Note}}</span>{{end}}<span class="cmap-tip-head">Missing skills</span><ul>{{range .Lines}}<li>{{.}}</li>{{end}}</ul>{{end}}</span></span>{{end}}
-      <button class="btn btn-quiet" type="submit">Plan</button>
     </span>
   </div>
   {{if not $v.EditOpen}}
@@ -40,6 +41,7 @@
   </div>
   {{end}}
 </form>
+{{end}}
 
 {{if $v.EditOpen}}
 <section class="l-panel rx-settings-inline" id="rx-settings" aria-labelledby="rx-settings-inline-h">
@@ -54,7 +56,7 @@
 {{if $v.Note}}<p class="notice"><small>{{$v.Note}}</small></p>{{end}}
 
 {{if $v.KPIs}}
-<div class="l-tiles l-flat rx-tiles">
+<div class="l-tiles l-tiles--money">
   {{range $v.KPIs}}{{if .Opens}}<a class="l-stat bd-tile{{if eq .Tone "good"}} ok{{else if eq .Tone "bad"}} hot{{else if eq .Tone "warn"}} warn{{end}}" href="#profit-lines" data-open-modal="profit-breakdown">
     <span class="l-stat-label">{{.Label}} <span class="bd-cue">Breakdown</span></span>
     <span class="l-stat-value">{{.Value}}</span>
@@ -155,25 +157,33 @@
   </div>
 
   <div class="rx-pane rx-installed" role="tabpanel" data-rx-pane="jobs"{{if ne $v.Tab "jobs"}} hidden{{end}}>
-    <div class="rx-panel-head"><h2 id="rx-inst-h">Installed reaction jobs <small>{{len $v.Installed}}</small></h2>{{if $v.SignedIn}}<a class="btn btn-quiet small" href="/industry/jobs/">My Jobs</a>{{end}}</div>
-    {{if $v.Installed}}
-    <div class="tw"><table class="rx-table" data-narrow="cards">
-      <thead><tr><th data-col="title">Product</th><th>Pilot</th><th class="num">Runs</th><th class="num">Output</th><th class="num" data-col="figure">Ends in</th></tr></thead>
-      <tbody>{{range $v.Installed}}<tr>
-        <td>{{template "ui-item" ((((itemRef .TypeID .Name).ItemPage).Sized "sm").WithSub .Category)}}{{if .InChain}} <span class="badge rx-tone-info">In this chain</span>{{end}}</td>
-        <td>{{.Pilot}}</td>
-        <td class="num">{{.Runs}}</td>
-        <td class="num">{{.Units}}</td>
-        <td class="num">{{if .Until}}<span class="countdown" data-finish="{{.Until}}">{{.Ends}}</span>{{else}}{{.Ends}}{{end}}</td>
-      </tr>{{end}}</tbody>
-    </table></div>
-    {{end}}
-    <p class="field-hint">{{$v.InstalledNote}}</p>
+    {{template "rx-installed" .}}
   </div>
 </section>
 
 {{with $v.Breakdown}}{{template "profit-breakdown" .}}{{end}}
+{{else if and $v.Find (not $v.TargetID)}}
+{{template "planner-blank" $v.Find}}
+<section class="l-panel">{{template "rx-installed" .}}</section>
 {{end}}
 <p class="field-hint rx-foot">Profit is for the whole batch before stock and running jobs: inputs {{if eq $c.InBasis "bid"}}at Best Buy on your own buy orders{{else}}at the cost to buy from sell orders{{end}}, output {{if eq $c.OutBasis "ask"}}at Best Sell on a sell order{{else if eq $c.OutBasis "bid"}}sold instantly to buy orders{{else}}at its estimated value{{end}} in {{$c.RegionName}}. Job fees use CCP adjusted prices. {{$c.FeesNote}}. {{$c.LevelNote}}. Hauling loads assume 62,500 m³ per DST and 360,000 m³ per jump freighter.</p>
 </div>
+{{end}}
+
+{{/* The reaction jobs the picked pilots have running. */}}
+{{define "rx-installed"}}{{$v := .Planner}}
+  <div class="rx-panel-head"><h2 id="rx-inst-h">Installed reaction jobs <small>{{len $v.Installed}}</small></h2>{{if $v.SignedIn}}<a class="btn btn-quiet small" href="/industry/jobs/">My Jobs</a>{{end}}</div>
+  {{if $v.Installed}}
+  <div class="tw"><table class="rx-table" data-narrow="cards">
+    <thead><tr><th data-col="title">Product</th><th>Pilot</th><th class="num">Runs</th><th class="num">Output</th><th class="num" data-col="figure">Ends in</th></tr></thead>
+    <tbody>{{range $v.Installed}}<tr>
+      <td>{{template "ui-item" ((((itemRef .TypeID .Name).ItemPage).Sized "sm").WithSub .Category)}}{{if .InChain}} <span class="badge rx-tone-info">In this chain</span>{{end}}</td>
+      <td>{{.Pilot}}</td>
+      <td class="num">{{.Runs}}</td>
+      <td class="num">{{.Units}}</td>
+      <td class="num">{{if .Until}}<span class="countdown" data-finish="{{.Until}}">{{.Ends}}</span>{{else}}{{.Ends}}{{end}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>
+  {{end}}
+  <p class="field-hint">{{$v.InstalledNote}}</p>
 {{end}}

@@ -304,6 +304,26 @@
   .cmap-stage + .cmap-stage .cmap-node::after { display: none; }
 }
 
+/* The top of both planners: the search, the matches for a typed name,
+   the line of what the plan counts with, and the card that names it
+   with its buttons on the right. */
+.plan-search { flex: 1 1 28rem; min-width: 0; }
+.plan-searchrow { display: flex; align-items: center; gap: var(--space-2); }
+.plan-searchwrap { flex: 1 1 auto; width: auto; min-width: 0; }
+.plan-matches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 0.2rem var(--space-4); margin: 0; padding: 0; list-style: none; }
+.plan-matches a { display: block; padding: 0.3rem 0; }
+.plan-facts { color: var(--muted); font-variant-numeric: tabular-nums; }
+.plan-facts > p { margin: 0; }
+.plan-facts small { color: inherit; }
+@container page (min-width: 46.01rem) {
+  .plan-facts > p:not(.warn-note, .notice) { text-align: right; }
+}
+.plan-headrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.plan-head-id { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 1 1 18rem; }
+.plan-title { font-size: var(--fs-2xl); line-height: 1.15; margin: 0; color: var(--text-bright); }
+.plan-from { margin: 0; color: var(--muted); }
+.plan-from strong { color: var(--text); font-weight: 600; }
+
 /* Shared planner toolbar action cluster (Build Planner & Reaction Planner):
    bordered, uniform-height currentColor icon buttons, skill check badge,
    and hover/focus tooltips. */
@@ -437,8 +457,6 @@
 .cmap-key--pick { background: var(--accent); }
 
 /* The profit pop-up and the margin tile that opens it. */
-.bd-tile { color: inherit; }
-.bd-tile:is(:hover, :focus-visible) { border-color: var(--gold); }
 .bd-tile .l-stat-label { display: flex; align-items: baseline; gap: 0.4rem; }
 .bd-cue { margin-left: auto; font-size: var(--fs-xs); color: var(--gold); text-transform: none; letter-spacing: 0; }
 .bd-modal { width: min(36rem, 100%); }

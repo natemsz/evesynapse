@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -389,8 +388,10 @@ func (p *pageCtx) pricing(ctx context.Context, in, out map[int64]float64) reacti
 	return pr
 }
 
-// RunningHref opens the planner's installed jobs panel.
-func (p *pageCtx) RunningHref() string { return p.href(plannerPath, nil) + "#rx-inst-h" }
+// RunningHref opens the running jobs, beside the plan that is open.
+func (p *pageCtx) RunningHref() string {
+	return p.href(plannerPath, map[string]string{"target": p.q.Get("target"), "tab": "jobs"}) + "#rx-inst-h"
+}
 
 // RegionName is the market the prices come from.
 func (p *pageCtx) RegionName() string { return p.regionName }
@@ -424,21 +425,6 @@ func (p *pageCtx) href(path string, set map[string]string) string {
 		return path
 	}
 	return path + "?" + v.Encode()
-}
-
-// hiddenField is one carried pick as a hidden form field.
-type hiddenField struct{ Name, Value string }
-
-// Carried is the shared picks as hidden form fields, minus the keys a
-// form sets itself.
-func (p *pageCtx) Carried(skip ...string) []hiddenField {
-	var out []hiddenField
-	for _, k := range carriedParams {
-		if val := p.q.Get(k); val != "" && !slices.Contains(skip, k) {
-			out = append(out, hiddenField{k, val})
-		}
-	}
-	return out
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }

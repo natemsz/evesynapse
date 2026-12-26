@@ -36,7 +36,7 @@ var pagePieces = []Piece{
 			{"", "It takes the full width. The heading row's link or tabs move under the heading when both do not fit."},
 		},
 		Marks: []Mark{
-			{".l-focus", "a bright line along its top: the one block a page starts with. On figures, a split card or a row of tiles, light also falls inside, in the top right corner"},
+			{".l-focus", "a bright line along its top: the one block a page starts with. On figures, a split card or a row of tiles, light in the theme's color also falls inside, in the top right corner"},
 			{".l-flat", "on figures, which are raised without a class: no light, for a second row further down a page or a page that is already full of blocks"},
 			{"--edge-light", "on a raised block: the color of its light and its line, for a state. Without it the light is neutral and the line is the theme's"},
 			{".l-panel-head", "the heading row: the heading, then its link, note or tabs at the far end. Put things that stay next to the heading in an .l-cluster with it"},

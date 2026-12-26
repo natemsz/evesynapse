@@ -104,6 +104,9 @@ func SellOrderWarning(unit, cheapest float64, market ItemPrice) string {
 	if value <= 0 || unit < farOverValue*value {
 		return ""
 	}
+	if unit < cheapest && !market.NoMarket {
+		return "" // a buy order's price, which nobody has to sell at
+	}
 	over := fmt.Sprintf("%.1f times its estimated value of %s ISK", unit/value, humanize.ISKCompact(value))
 	switch {
 	case cheapest > 0 && cheapest < farOverValue*value:

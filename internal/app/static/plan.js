@@ -736,7 +736,7 @@ function renderInspector(t) {
     rows.push(["Nothing to do", coveredBy(n)]);
   }
   if (n.onSale) rows.push(["Market", n.onSale]);
-  if (n.warn) rows.push(["Price to buy", n.warn]);
+  if (n.warn && decide(n) === "buy") rows.push(["Price to buy", n.warn]);
   if (n.spare && n.short > 0) rows.push(["Left over from another job", intF(n.spare) + " of the " + intF(n.need) + " needed"]);
   html += '<dl class="insp-facts">' + rows.map(function (r) {
     return "<div><dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd></div>";

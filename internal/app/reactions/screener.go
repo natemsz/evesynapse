@@ -175,7 +175,11 @@ func buildScreener(ctx context.Context, p *pageCtx) *screenerView {
 			}
 			row.Output = "-"
 			if unit := pr.Output[f.ProductTypeID]; unit > 0 {
-				row.Output = module.PriceNoted(humanize.ISKCompact(e.Revenue/runs), "", pricing.SellOrderWarning(unit, unit, prices[f.ProductTypeID]))
+				note := pricing.SellOrderWarning(unit, prices[f.ProductTypeID].AskBest, prices[f.ProductTypeID])
+				if note != "" {
+					note = "The price of one unit is " + note
+				}
+				row.Output = module.PriceNoted(humanize.ISKCompact(e.Revenue/runs), "", note)
 			}
 			row.Margin, row.SlotDay = "-", "-"
 			row.MarginSort, row.SlotDaySort, row.Profit = math.Inf(-1), math.Inf(-1), math.Inf(-1)

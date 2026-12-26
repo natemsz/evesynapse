@@ -798,6 +798,7 @@ func TestSellOrderWarning(t *testing.T) {
 		{"an ordinary spread", 140, 140, 100, ""},
 		{"no estimate", 729_900, 729_900, 0, ""},
 		{"nothing on sale", 0, 0, 100, ""},
+		{"a buy order's price", 180, 190, 100, ""},
 		{"no order on file", 180, 0, 100, "1.8 times its estimated value of 100 ISK"},
 	} {
 		if got := SellOrderWarning(c.unit, c.cheapest, ItemPrice{Mark: c.value}); got != c.want {

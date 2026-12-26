@@ -8,6 +8,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
+	"evesynapse/internal/app/module"
 	"fmt"
 	"io"
 	"math/big"
@@ -256,19 +257,9 @@ func qrCookieName(secure bool) string {
 	return "es_webauthn_qr"
 }
 
-func requestIsSecure(r *http.Request) bool {
-	if r.TLS != nil {
-		return true
-	}
-	if !isLoopbackPeer(r) {
-		return false
-	}
-	return strings.EqualFold(strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")[0]), "https")
-}
-
 func (app *Application) desktopQRSecret(r *http.Request) (string, [32]byte, bool) {
 	var zero [32]byte
-	c, err := r.Cookie(qrCookieName(requestIsSecure(r)))
+	c, err := r.Cookie(qrCookieName(module.RequestIsSecure(r)))
 	if err != nil {
 		return "", zero, false
 	}
@@ -281,8 +272,8 @@ func (app *Application) desktopQRSecret(r *http.Request) (string, [32]byte, bool
 
 func (app *Application) clearDesktopQRCookie(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
-		Name: qrCookieName(requestIsSecure(r)), Path: "/", MaxAge: -1,
-		HttpOnly: true, Secure: requestIsSecure(r), SameSite: http.SameSiteStrictMode,
+		Name: qrCookieName(module.RequestIsSecure(r)), Path: "/", MaxAge: -1,
+		HttpOnly: true, Secure: module.RequestIsSecure(r), SameSite: http.SameSiteStrictMode,
 	})
 }
 
@@ -418,8 +409,8 @@ func (app *Application) handleWebAuthnQRCreate(w http.ResponseWriter, r *http.Re
 	}
 	app.webauthnQR.put(qrDigest(token), h, time.Now())
 	http.SetCookie(w, &http.Cookie{
-		Name: qrCookieName(requestIsSecure(r)), Value: token + "." + secret,
-		Path: "/", Expires: h.expires, HttpOnly: true, Secure: requestIsSecure(r), SameSite: http.SameSiteStrictMode,
+		Name: qrCookieName(module.RequestIsSecure(r)), Value: token + "." + secret,
+		Path: "/", Expires: h.expires, HttpOnly: true, Secure: module.RequestIsSecure(r), SameSite: http.SameSiteStrictMode,
 	})
 	w.Header().Set("Cache-Control", "no-store")
 	writeFactorJSON(w, http.StatusOK, map[string]any{
@@ -429,7 +420,7 @@ func (app *Application) handleWebAuthnQRCreate(w http.ResponseWriter, r *http.Re
 }
 
 func requestScheme(r *http.Request) string {
-	if requestIsSecure(r) {
+	if module.RequestIsSecure(r) {
 		return "https"
 	}
 	return "http"

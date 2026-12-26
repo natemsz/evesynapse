@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"evesynapse/internal/app/module"
 	json "github.com/goccy/go-json"
 	"net/http"
 	"time"
@@ -230,7 +231,7 @@ func (app *Application) handleSettingsThemeSave(w http.ResponseWriter, r *http.R
 		http.Error(w, "save failed", http.StatusInternalServerError)
 		return
 	}
-	if r.Header.Get("X-Requested-With") == "XMLHttpRequest" {
+	if module.FromScript(r) {
 		w.WriteHeader(http.StatusOK)
 		return
 	}

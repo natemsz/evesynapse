@@ -2,6 +2,7 @@ package app
 
 import (
 	"crypto/sha256"
+	"evesynapse/internal/app/module"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -70,15 +71,15 @@ func TestWebAuthnForwardedProtoLoopbackOnly(t *testing.T) {
 	reqRemote := httptest.NewRequest(http.MethodPost, "http://example.com/auth/factor/finish", nil)
 	reqRemote.RemoteAddr = "198.51.100.99:5555"
 	reqRemote.Header.Set("X-Forwarded-Proto", "https")
-	if requestIsSecure(reqRemote) {
-		t.Fatal("requestIsSecure trusted X-Forwarded-Proto from non-loopback peer")
+	if module.RequestIsSecure(reqRemote) {
+		t.Fatal("RequestIsSecure trusted X-Forwarded-Proto from non-loopback peer")
 	}
 
 	reqLocal := httptest.NewRequest(http.MethodPost, "http://example.com/auth/factor/finish", nil)
 	reqLocal.RemoteAddr = "127.0.0.1:5555"
 	reqLocal.Header.Set("X-Forwarded-Proto", "https")
-	if !requestIsSecure(reqLocal) {
-		t.Fatal("requestIsSecure ignored X-Forwarded-Proto from loopback peer")
+	if !module.RequestIsSecure(reqLocal) {
+		t.Fatal("RequestIsSecure ignored X-Forwarded-Proto from loopback peer")
 	}
 }
 

@@ -2097,7 +2097,7 @@ func (app *Application) handleMarketWatch(w http.ResponseWriter, r *http.Request
 	userID := app.userID(ctx)
 	next := "/market/"
 	if err := r.ParseForm(); err == nil {
-		if n := r.Form.Get("next"); safeLocalNext(n) {
+		if n := r.Form.Get("next"); module.IsLocalPath(n) {
 			next = n
 		}
 		if userID > 0 {

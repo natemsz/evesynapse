@@ -169,7 +169,7 @@ func HandleSolve(deps module.Deps) http.HandlerFunc {
 			return
 		}
 		deps.NoteActivity("pi_plan")
-		if r.Header.Get("X-Requested-With") == "XMLHttpRequest" {
+		if module.FromScript(r) {
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(map[string]string{"token": token, "url": "/industry/pi/?plan=" + token + "#plan"})
 			return

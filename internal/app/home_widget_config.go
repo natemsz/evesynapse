@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"evesynapse/internal/app/module"
 	"io"
 	"net/http"
 	"strconv"
@@ -326,7 +327,7 @@ func (app *Application) handleWidgetConfig(w http.ResponseWriter, r *http.Reques
 	next := "/?customize=1"
 	saved := false
 	if err := r.ParseForm(); err == nil {
-		if n := r.PostForm.Get("next"); safeLocalNext(n) {
+		if n := r.PostForm.Get("next"); module.IsLocalPath(n) {
 			next = n
 		}
 		key := r.PostForm.Get("key")
@@ -334,7 +335,7 @@ func (app *Application) handleWidgetConfig(w http.ResponseWriter, r *http.Reques
 			saved = app.saveWidgetOptions(ctx, userID, def, key, r.PostForm)
 		}
 	}
-	if r.Header.Get("X-Requested-With") == "XMLHttpRequest" {
+	if module.FromScript(r) {
 		w.Header().Set("Content-Type", "application/json")
 		if !saved {
 			w.WriteHeader(http.StatusBadRequest)

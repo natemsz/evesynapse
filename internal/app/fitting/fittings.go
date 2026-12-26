@@ -31,7 +31,6 @@ type fittingsView struct {
 	Loaded        bool
 	Warming       bool
 	CountAll      int
-	Deletes       bool // a fit on the page can be deleted
 	Browser       *module.FitBrowserView
 }
 
@@ -138,7 +137,7 @@ func (app *tool) handleFittingsSaved(w http.ResponseWriter, r *http.Request) {
 	for i := range view.Browser.Cards {
 		c := &view.Browser.Cards[i]
 		if c.Delete != nil {
-			c.Delete.Next, view.Deletes = view.Browser.Self, true
+			c.Delete.Next = view.Browser.Self
 		}
 		if view.CharacterID > 0 {
 			which := "local"

@@ -2,10 +2,12 @@ package app
 
 import (
 	"context"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -196,44 +198,37 @@ func TestSignupThemePrefs(t *testing.T) {
 	}
 }
 
-// TestVisionSchemeAndSemanticTokens pins that colour-blind modes
-// retune colliding scheme accents, wire security/standing/fitting/ESI
-// status elements to --v-* tokens, and prevent light-mode rules from
-// overwriting data-vision map and pilot tokens.
-func TestVisionSchemeAndSemanticTokens(t *testing.T) {
-	bg := readStatic(t, "bg.css")
-	for _, want := range []string{
-		`html[data-vision="redgreen"][data-scheme="caldari"] { --v-good: #38bdf8; --v-bad: #ff9a40; --sch-hi: #b8dcff; --sch-core: #5b92f6; --sch-accent: #5b92f6; }`,
-		`html[data-vision="redgreen"][data-scheme="triglavian"] { --sch-hi: #ff6b7a; --sch-core: #d9483b; --sch-accent: #d9483b; --sch-nav-head: #facc15; }`,
-		`html[data-vision="redgreen"][data-scheme="minmatar-v3"] { --sch-hi: #ffd27a; }`,
-		`html[data-vision="blueyellow"][data-scheme="gallente"] { --v-good: #33d6b4; --v-bad: #ff6a7e; --sch-hi: #88f5b2; --sch-core: #1ba89e; --sch-accent: #1ba89e; }`,
-		`html[data-vision="blueyellow"][data-scheme="soe"] { --v-good: #3dd6c8; --v-bad: #ff5ca8; --sch-hi: #a8e6ec; --sch-core: #d63838; --sch-accent: #d63838; --sch-nav-head: #7ce4f0; }`,
-		"--good: var(--v-good);",
-		"--bad: var(--v-bad);",
-		"--warn: var(--v-warn);",
-		`--v-res-em: #5aaeff;`,
-		`--v-res-em: #4ad9c8;`,
-	} {
-		if !strings.Contains(bg, want) {
-			t.Errorf("bg.css missing vision token rule %q", want)
+// TestSheetsReadTokensThatExist: a sheet may only read a token that a
+// sheet or a script sets, and a color-vision mode may only set tokens
+// that are read. Browsers drop a misspelled token without a word.
+func TestSheetsReadTokensThatExist(t *testing.T) {
+	var css, scripts strings.Builder
+	names, _ := fs.Glob(staticFS, "static/*.*s")
+	for _, name := range names {
+		raw, err := fs.ReadFile(staticFS, name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if strings.HasSuffix(name, ".css") {
+			css.Write(regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAll(raw, nil))
+		} else {
+			scripts.Write(raw)
 		}
 	}
-	for _, tc := range []struct {
-		file, want string
-	}{
-		{"contracts.css", "var(--v-sec-0, #c0508a)"},
-		{"contacts.css", `html[data-vision="blueyellow"] .ct-list`},
-		{"workbench.css", `.wb-role-dictor { color: var(--v-bad, #e0301c); }`},
-		{"style.css", `.res-em { color: var(--v-res-em, #6fb6ff); }`},
-		{"style.css", `html[data-vision="redgreen"] .pip-ds`},
-		{"fitting.css", `.fit-vslot.st-overheated { border-color: var(--v-bad, #ff6a1a); }`},
-		{"market.css", `var(--v-ma7, #f472b6)`},
-		{"tradeideas.css", `html[data-vision="redgreen"] .ti-a1`},
-		{"pi.css", `html[data-vision="blueyellow"] .pi`},
-		{"colonies.css", `.pc-temperate { color: var(--v-good, #79d18f); }`},
-	} {
-		if !strings.Contains(readStatic(t, tc.file), tc.want) {
-			t.Errorf("%s missing vision rule %q", tc.file, tc.want)
+	sheets, js := css.String(), scripts.String()
+	for _, m := range regexp.MustCompile(`var\((--[\w-]+)\s*\)`).FindAllStringSubmatch(sheets, -1) {
+		if !strings.Contains(js, m[1]) && !regexp.MustCompile(regexp.QuoteMeta(m[1])+`\s*:`).MatchString(sheets) {
+			t.Errorf("a sheet reads %s, which nothing sets", m[1])
+		}
+	}
+	for _, rule := range regexp.MustCompile(`html\[data-vision[^{}]*\{([^}]*)\}`).FindAllStringSubmatch(sheets, -1) {
+		for _, m := range regexp.MustCompile(`(--[\w-]+)\s*:`).FindAllStringSubmatch(rule[1], -1) {
+			if strings.HasPrefix(m[1], "--pi-k-") {
+				continue // the PI map looks these up by kind
+			}
+			if !strings.Contains(js, m[1]) && !regexp.MustCompile(`var\(`+m[1]+`[\s,)]`).MatchString(sheets) {
+				t.Errorf("a color-vision mode sets %s, which nothing reads", m[1])
+			}
 		}
 	}
 }

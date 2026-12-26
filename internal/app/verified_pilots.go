@@ -49,7 +49,7 @@ func (app *Application) handlePilotSignIn(w http.ResponseWriter, r *http.Request
 	}
 	ctx := r.Context()
 	target := pilotHomePath
-	if next := r.URL.Query().Get("next"); safeReturnPath(next) && (strings.HasPrefix(next, fleetsPath) || strings.HasPrefix(next, "/f/")) && !strings.Contains(next, "..") {
+	if next := r.URL.Query().Get("next"); module.IsLocalPath(next) && (strings.HasPrefix(next, fleetsPath) || strings.HasPrefix(next, "/f/")) && !strings.Contains(next, "..") {
 		target = next
 	}
 	if app.userID(ctx) != 0 {

@@ -167,34 +167,29 @@ func TestMyLoadoutsDeleteSavedFit(t *testing.T) {
 
 	cookie := apptest.SessionCookie(t, rig, user.ID, apptest.FixtureCharA, "Alpha Pilot")
 
-	// Saved EveSynapse fits carry the trashcan delete form and modal dialog.
+	// Saved EveSynapse fits carry a delete form that asks first.
 	code, body := apptest.GetPage(t, rig, cookie, "/fittings/saved/?source=evesynapse")
 	if code != http.StatusOK {
 		t.Fatalf("GET /fittings/saved/?source=evesynapse: status %d", code)
 	}
 	apptest.MustContain(t, "/fittings/saved/?source=evesynapse", body,
 		`action="/fittings/delete/"`,
-		`class="lo-delete-form"`,
 		`class="l-card-icon fit-delete-icon"`,
 		`aria-label="Delete Harbor Private Rifter"`,
 		`aria-label="Delete Harbor Public Rifter"`,
-		`data-fit-delete="Harbor Public Rifter" data-fit-public="1"`,
+		`data-confirm="Delete &quot;Harbor Public Rifter&quot;? This removes the saved fit, its public page and its ratings, and cannot be undone."`,
+		`data-confirm="Delete &quot;Harbor Private Rifter&quot;? This removes the saved fit from EveSynapse and cannot be undone."`,
 		fmt.Sprintf(`<input type="hidden" name="id" value="%d">`, privateFit.ID),
 		fmt.Sprintf(`<input type="hidden" name="id" value="%d">`, publicFit.ID),
-		`<dialog id="lo-delete-dialog" class="modal lo-delete-modal" closedby="any" aria-labelledby="lo-delete-title">`,
-		`commandfor="lo-delete-dialog" command="close" autofocus>Cancel</button>`,
 	)
-	if strings.Contains(body, `data-fit-delete="Harbor Private Rifter" data-fit-public="1"`) {
-		t.Errorf("private fit marked as public on delete form")
-	}
 
-	// In-game EVE fittings never show the local delete control or modal.
+	// In-game EVE fittings never show the local delete control.
 	code, eveBody := apptest.GetPage(t, rig, cookie, "/fittings/saved/?source=eve")
 	if code != http.StatusOK {
 		t.Fatalf("GET /fittings/saved/?source=eve: status %d", code)
 	}
 	apptest.MustContain(t, "/fittings/saved/?source=eve", eveBody, "Alpha Rifter")
-	if strings.Contains(eveBody, `action="/fittings/delete/"`) || strings.Contains(eveBody, `id="lo-delete-dialog"`) {
+	if strings.Contains(eveBody, `action="/fittings/delete/"`) {
 		t.Errorf("EVE-only view offered local delete control")
 	}
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"evesynapse/internal/app/module"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -262,7 +263,7 @@ func (app *Application) handleNotificationsRead(w http.ResponseWriter, r *http.R
 				}
 			}
 		}
-		if ret := r.FormValue("return"); safeLocalNext(ret) {
+		if ret := r.FormValue("return"); module.IsLocalPath(ret) {
 			target = ret
 		}
 	}
@@ -312,36 +313,11 @@ func (app *Application) markNotificationsRead(ctx context.Context, userID int64,
 	}
 }
 
-// safeLocalNext reports whether n is safe to hand to http.Redirect
-// as an on-site target: a path beginning with a single slash. The
-// second byte matters as much as the first, browsers treat "//"
-// and "/\" as scheme-relative addresses and leave the site, so a
-// backslash is rejected anywhere in the value. Control characters
-// are rejected too: CR/LF would let the value break out of the
-// Location header, and browsers strip tab and newline from a URL
-// before resolving it, so "/\t/evil.com" would land on "//evil.com".
-// Every handler that redirects to a user-supplied "next" goes
-// through here rather than re-checking by hand.
-func safeLocalNext(n string) bool {
-	if !strings.HasPrefix(n, "/") {
-		return false
-	}
-	if len(n) > 1 && n[1] == '/' {
-		return false
-	}
-	for i := 0; i < len(n); i++ {
-		if c := n[i]; c == '\\' || c < 0x20 || c == 0x7f {
-			return false
-		}
-	}
-	return true
-}
-
 // notifyTarget is where a notification leads. Stored addresses are
 // the app's own paths; anything else falls back to the list, so a
 // stored value can never send the visitor to another site.
 func notifyTarget(url string) string {
-	if safeLocalNext(url) {
+	if module.IsLocalPath(url) {
 		return url
 	}
 	return "/notifications/"

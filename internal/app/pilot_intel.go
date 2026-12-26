@@ -24,6 +24,7 @@ package app
 
 import (
 	"context"
+	"evesynapse/internal/app/module"
 	"fmt"
 	"net/http"
 	"sort"
@@ -360,7 +361,7 @@ func (app *Application) handlePilotWatch(w http.ResponseWriter, r *http.Request)
 	id, _ := strconv.ParseInt(r.PostFormValue("character"), 10, 64)
 	cid, _ := strconv.ParseInt(r.PostFormValue("channel"), 10, 64)
 	back := r.PostFormValue("back")
-	if !safeLocalNext(back) {
+	if !module.IsLocalPath(back) {
 		back = "/pilot/?character=" + strconv.FormatInt(id, 10)
 	}
 	flash := app.flashBack(w, r, back)

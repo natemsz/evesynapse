@@ -655,7 +655,8 @@ func (app *mod) handleDoctrineFitAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := module.DoctrineURL(d.ID)
-	if next := r.Form.Get("next"); strings.HasPrefix(next, doctrineFitsPath+"?") || strings.HasPrefix(next, module.PublicFitsPath+"?") {
+	if next := r.Form.Get("next"); module.IsLocalPath(next) &&
+		(strings.HasPrefix(next, doctrineFitsPath+"?") || strings.HasPrefix(next, module.PublicFitsPath+"?")) {
 		path = next
 	}
 	back := app.deps.FlashBack(w, r, path)

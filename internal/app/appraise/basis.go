@@ -15,7 +15,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 
 	"evesynapse/internal/app/module"
 	db "evesynapse/internal/db/sqlc"
@@ -225,15 +224,7 @@ func (app *page) rememberBasis(ctx context.Context, w http.ResponseWriter, r *ht
 		return
 	}
 	payload := fmt.Sprintf("%d|%s|%s", b.RegionID, b.Mode, strconv.FormatFloat(b.Percent, 'f', -1, 64))
-	http.SetCookie(w, &http.Cookie{
-		Name:     anonBasisCookie,
-		Value:    module.SignValue(secret, payload),
-		Path:     "/",
-		MaxAge:   int(anonAppraisalTTL / time.Second),
-		HttpOnly: true,
-		Secure:   module.RequestIsSecure(r),
-		SameSite: http.SameSiteLaxMode,
-	})
+	module.SetCookie(w, r, anonBasisCookie, module.SignValue(secret, payload), "/", anonAppraisalTTL)
 }
 
 // anonBasisCookie names the remembered-basis cookie.

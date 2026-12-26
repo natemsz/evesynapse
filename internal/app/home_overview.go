@@ -1450,7 +1450,7 @@ func (app *Application) handleHomeLayout(w http.ResponseWriter, r *http.Request)
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	scripted := r.Header.Get("X-Requested-With") == "XMLHttpRequest"
+	scripted := module.FromScript(r)
 	raw, err := app.queries.GetUserHomeLayout(ctx, userID)
 	if err != nil {
 		raw = ""

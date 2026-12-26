@@ -1188,13 +1188,7 @@ func buildWaterfall(view *profitView, gross, ind, earned, covCost, uncovRev floa
 		wf.Values = append(wf.Values, pfWfLabel{Text: val,
 			XPos: strconv.Itoa(int(math.Round((stepX[i] + barW/2) / w * 100))),
 			YPos: strconv.Itoa(int(math.Round(vy / h * 100)))})
-		cls := "pf-x-mid"
-		if i == 0 {
-			cls = "pf-x-start"
-		} else if i == len(steps)-1 {
-			cls = "pf-x-end"
-		}
-		wf.Names = append(wf.Names, pfTick{Pos: strconv.Itoa(int(math.Round((stepX[i] + barW/2) / w * 100))), Label: s.short, Class: cls})
+		wf.Names = append(wf.Names, pfTick{Pos: strconv.Itoa(int(math.Round((stepX[i] + barW/2) / w * 100))), Label: s.short})
 		rows := [][3]string{{s.name, signedISK(s.val) + " ISK", s.class}}
 		if i == 4 && uncovRev > 0 {
 			rows = append(rows, [3]string{"Of which no known cost", esi.FormatISK(uncovRev) + " ISK", "sem-unverified"})

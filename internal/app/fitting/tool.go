@@ -1195,20 +1195,6 @@ func (app *tool) handleFitSaveToEVE(w http.ResponseWriter, r *http.Request) {
 	writeFitJSON(w, map[string]any{"ok": true, "name": name})
 }
 
-// safeFitNext reports whether n is an on-site path under /fittings/
-// safe to hand to http.Redirect (no backslashes or control bytes).
-func safeFitNext(n string) bool {
-	if !strings.HasPrefix(n, "/fittings/") {
-		return false
-	}
-	for i := 0; i < len(n); i++ {
-		if c := n[i]; c == '\\' || c < 0x20 || c == 0x7f {
-			return false
-		}
-	}
-	return true
-}
-
 // handleFitDelete serves POST /fittings/delete/ (form field id,
 // optional on-site next under /fittings/).
 func (app *tool) handleFitDelete(w http.ResponseWriter, r *http.Request) {
@@ -1225,7 +1211,7 @@ func (app *tool) handleFitDelete(w http.ResponseWriter, r *http.Request) {
 				logging.Errorf("fittings delete: %d: %v", id, err)
 			}
 		}
-		if next := r.FormValue("next"); safeFitNext(next) {
+		if next := r.FormValue("next"); strings.HasPrefix(next, "/fittings/") && module.IsLocalPath(next) {
 			dest = next
 		}
 	}

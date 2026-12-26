@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"evesynapse/internal/app/module"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -300,7 +301,7 @@ func (app *Application) handleCharacterSwitch(w http.ResponseWriter, r *http.Req
 	if ref := r.Header.Get("Referer"); ref != "" {
 		if u, err := url.Parse(ref); err == nil &&
 			(u.Host == "" || u.Host == r.Host) &&
-			safeLocalNext(u.Path) &&
+			module.IsLocalPath(u.Path) &&
 			!strings.ContainsAny(u.RawQuery, "\r\n") {
 			target = u.Path
 			if u.Path == "/map/" {

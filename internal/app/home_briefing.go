@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"evesynapse/internal/app/module"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -566,7 +567,7 @@ func (app *Application) briefingDismissal(w http.ResponseWriter, r *http.Request
 			}
 		}
 	}
-	if r.Header.Get("X-Requested-With") != "" {
+	if module.FromScript(r) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}

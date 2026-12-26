@@ -108,14 +108,6 @@ func parseWatchTolerance(raw string) float64 {
 	}
 }
 
-func safeLocalRedirect(next, fallback string) string {
-	next = strings.TrimSpace(next)
-	if next == "" || !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") {
-		return fallback
-	}
-	return next
-}
-
 func (app *mod) handleAbyssalWatchToggle(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := app.deps.UserID(ctx)
@@ -125,7 +117,10 @@ func (app *mod) handleAbyssalWatchToggle(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	_ = r.ParseForm()
-	dest := safeLocalRedirect(r.FormValue("next"), fmt.Sprintf("/items/abyssal/%d/", itemID))
+	dest := fmt.Sprintf("/items/abyssal/%d/", itemID)
+	if next := r.FormValue("next"); module.IsLocalPath(next) {
+		dest = next
+	}
 	if r.FormValue("action") == "remove" {
 		if err := app.queries.DeleteAbyssalWatchByUserItem(ctx, db.DeleteAbyssalWatchByUserItemParams{
 			UserID: userID, ItemID: itemID,
@@ -171,7 +166,9 @@ func (app *mod) handleAbyssalWatchManage(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	_ = r.ParseForm()
-	dest = safeLocalRedirect(r.FormValue("next"), dest)
+	if next := r.FormValue("next"); module.IsLocalPath(next) {
+		dest = next
+	}
 	if r.FormValue("action") == "remove" {
 		if err := app.queries.DeleteAbyssalWatchByID(ctx, db.DeleteAbyssalWatchByIDParams{
 			ID: watchID, UserID: userID,

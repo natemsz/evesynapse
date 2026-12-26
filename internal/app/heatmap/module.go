@@ -7,6 +7,7 @@ package heatmap
 import (
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -62,17 +63,17 @@ func (p *page) handleHeatmap(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	// The map's settings (hide=plex, hide=injectors, hide=none) are kept
 	// in this browser: the settings form (hs=1) saves them, and a visit
-	// whose link names none reads them back (else both are hidden). A link that names them shows
-	// them without saving, so a shared link never changes a reader's own.
+	// whose link names none reads them back (else both are hidden). A
+	// link that names them shows them without saving, so a shared link
+	// never changes a reader's own.
 	if q.Get("hs") == "1" {
 		_, _, keys := sectorheat.ParseHide(q)
 		params := hideParams(keys)
-		cookie := &http.Cookie{Name: hideCookie, Value: strings.Join(params, "."), Path: "/market/", MaxAge: hideCookieAge, HttpOnly: true, SameSite: http.SameSiteLaxMode}
+		ttl := hideCookieAge
 		if params == nil {
-			// The default (both hidden) needs no cookie.
-			cookie.Value, cookie.MaxAge = "", -1
+			ttl = 0 // the default (both hidden) needs no cookie
 		}
-		http.SetCookie(w, cookie)
+		module.SetCookie(w, r, hideCookie, strings.Join(params, "."), "/market/", ttl)
 	} else if _, named := q["hide"]; !named {
 		if c, err := r.Cookie(hideCookie); err == nil && c.Value != "" {
 			q["hide"] = strings.Split(c.Value, ".")
@@ -89,9 +90,8 @@ func (p *page) handleHeatmap(w http.ResponseWriter, r *http.Request) {
 }
 
 // hideCookie keeps the Sector HMAP's hide settings in the browser
-// ("plex", "injectors" or "none"; none for the default), for
-// hideCookieAge seconds.
+// ("plex", "injectors" or "none"; none for the default).
 const (
 	hideCookie    = "hm_hide"
-	hideCookieAge = 365 * 24 * 60 * 60
+	hideCookieAge = 365 * 24 * time.Hour
 )

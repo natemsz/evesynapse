@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"encoding/binary"
 	"encoding/hex"
+	"evesynapse/internal/app/module"
 	"fmt"
 	json "github.com/goccy/go-json"
 	"io"
@@ -164,31 +165,14 @@ const webauthnMaxBodyBytes = 64 << 10
 
 var factorRecoverRate = newAnonThrottle(10, 5)
 
-func isLoopbackPeer(r *http.Request) bool {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		host = r.RemoteAddr
-	}
-	peer := net.ParseIP(host)
-	return peer != nil && peer.IsLoopback()
-}
-
 func webauthnFor(r *http.Request) (*webauthn.WebAuthn, error) {
 	host := r.Host
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
-	scheme := "https"
-	if r.TLS == nil {
-		scheme = "http"
-		if isLoopbackPeer(r) {
-			if proto := r.Header.Get("X-Forwarded-Proto"); proto != "" {
-				p := strings.ToLower(strings.TrimSpace(strings.Split(proto, ",")[0]))
-				if p == "http" || p == "https" {
-					scheme = p
-				}
-			}
-		}
+	scheme := "http"
+	if module.RequestIsSecure(r) {
+		scheme = "https"
 	}
 	return webauthn.New(&webauthn.Config{
 		RPDisplayName: "EveSynapse",

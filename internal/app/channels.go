@@ -645,11 +645,6 @@ func (app *Application) handleIntelFeedJSON(w http.ResponseWriter, r *http.Reque
 
 // --- Posting ---
 
-// wantsJSON: the map's quick report and the feed post by script.
-func wantsJSON(r *http.Request) bool {
-	return r.Header.Get("X-Requested-With") == "XMLHttpRequest"
-}
-
 func (app *Application) handleChannelReport(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := app.intelIdentity(ctx)
@@ -660,7 +655,7 @@ func (app *Application) handleChannelReport(w http.ResponseWriter, r *http.Reque
 	// the report it just made.
 	var postedReportID int64
 	reply := func(status int, msg string, n int) {
-		if wantsJSON(r) {
+		if module.FromScript(r) {
 			body := map[string]any{"ok": status < 300, "message": msg, "posted": n}
 			if postedReportID > 0 {
 				body["reportId"] = postedReportID
@@ -694,7 +689,7 @@ func (app *Application) handleChannelReport(w http.ResponseWriter, r *http.Reque
 		// named in the answer: shown to the poster as written, never
 		// silently dropped.
 		linesReply := func(status int, msg string, n int, skipped []string) {
-			if wantsJSON(r) {
+			if module.FromScript(r) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(status)
 				_ = json.NewEncoder(w).Encode(map[string]any{"ok": status < 300, "message": msg, "posted": n, "skippedLines": skipped})

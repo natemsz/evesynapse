@@ -2,6 +2,7 @@ package mail
 
 import (
 	"context"
+	"evesynapse/internal/app/module"
 	"fmt"
 	"html"
 	"net/url"
@@ -134,7 +135,7 @@ func plainBody(raw string) string {
 
 // safeBack keeps a return path on the mail pages only.
 func safeBack(back string) string {
-	if strings.HasPrefix(back, "/mail/") && !strings.HasPrefix(back, "//") {
+	if strings.HasPrefix(back, "/mail/") && module.IsLocalPath(back) {
 		return back
 	}
 	return ""

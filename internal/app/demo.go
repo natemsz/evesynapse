@@ -29,6 +29,7 @@ package app
 import (
 	"context"
 	"errors"
+	"evesynapse/internal/app/module"
 	"fmt"
 	json "github.com/goccy/go-json"
 	"net/http"
@@ -464,7 +465,7 @@ func demoBackTarget(r *http.Request) string {
 	if referer == "" {
 		return "/"
 	}
-	if u, err := url.Parse(referer); err == nil && u.Host == r.Host && safeLocalNext(u.Path) {
+	if u, err := url.Parse(referer); err == nil && u.Host == r.Host && module.IsLocalPath(u.Path) {
 		return u.Path
 	}
 	return "/"

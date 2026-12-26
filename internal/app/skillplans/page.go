@@ -996,7 +996,7 @@ func (app *plans) planEditFromRequest(w http.ResponseWriter, r *http.Request) (r
 	ctx := r.Context()
 	req.userID = app.deps.UserID(ctx)
 	if err := r.ParseForm(); err != nil || req.userID == 0 {
-		if wantsFragment(r) {
+		if module.FromScript(r) {
 			http.Error(w, "not signed in", http.StatusUnauthorized)
 			return req, false
 		}
@@ -1008,7 +1008,7 @@ func (app *plans) planEditFromRequest(w http.ResponseWriter, r *http.Request) (r
 	req.skillID, _ = strconv.ParseInt(r.FormValue("skill"), 10, 64)
 	plan, owned := app.ownedPlan(ctx, req.userID, req.characterID, planID)
 	if !owned || req.skillID <= 0 {
-		if wantsFragment(r) {
+		if module.FromScript(r) {
 			http.Error(w, "no such plan", http.StatusNotFound)
 			return req, false
 		}
@@ -1019,19 +1019,12 @@ func (app *plans) planEditFromRequest(w http.ResponseWriter, r *http.Request) (r
 	return req, true
 }
 
-// wantsFragment is true for the planner's own script, which sends the
-// edit with fetch and swaps the returned editor into the page; a plain
-// form post (no JavaScript) gets a redirect back to the page instead.
-func wantsFragment(r *http.Request) bool {
-	return r.Header.Get("X-Requested-With") == "XMLHttpRequest"
-}
-
 // planEdited answers an edit: the refreshed editor for the in-place
 // caller (409 with the reason shown inside it when refused), or a
 // redirect back to the page with the reason as a flash message.
 func (app *plans) planEdited(w http.ResponseWriter, r *http.Request, req planEditRequest, refusal string) {
 	ctx := r.Context()
-	if !wantsFragment(r) {
+	if !module.FromScript(r) {
 		if refusal != "" {
 			app.deps.Flash(ctx, refusal)
 		}

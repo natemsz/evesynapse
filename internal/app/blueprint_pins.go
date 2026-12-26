@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"evesynapse/internal/app/module"
 	"net/http"
 	"strconv"
 
@@ -62,7 +63,7 @@ func (app *Application) handleBlueprintPin(w http.ResponseWriter, r *http.Reques
 			}
 		}
 	}
-	if r.Header.Get("X-Requested-With") != "" {
+	if module.FromScript(r) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}

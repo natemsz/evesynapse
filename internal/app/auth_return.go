@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"evesynapse/internal/app/module"
 	"net/http"
 	"strings"
 )
@@ -17,11 +18,11 @@ const sessionReturnTo = "return_to"
 // poll of a .json endpoint must not become the landing page), and
 // only a local path is kept, never another site.
 func (app *Application) rememberReturnTo(r *http.Request) {
-	if r.Method != http.MethodGet || wantsJSON(r) || strings.HasSuffix(r.URL.Path, ".json") ||
+	if r.Method != http.MethodGet || module.FromScript(r) || strings.HasSuffix(r.URL.Path, ".json") ||
 		!strings.Contains(r.Header.Get("Accept"), "text/html") {
 		return
 	}
-	if p := r.URL.RequestURI(); safeReturnPath(p) {
+	if p := r.URL.RequestURI(); module.IsLocalPath(p) {
 		app.sessions.Put(r.Context(), sessionReturnTo, p)
 	}
 }
@@ -30,14 +31,8 @@ func (app *Application) rememberReturnTo(r *http.Request) {
 // it, once, or the home page.
 func (app *Application) takeReturnTo(ctx context.Context) string {
 	p := app.sessions.PopString(ctx, sessionReturnTo)
-	if !safeReturnPath(p) {
+	if !module.IsLocalPath(p) {
 		return "/"
 	}
 	return p
-}
-
-// safeReturnPath is a path on this site, by the same rule every
-// user-supplied redirect target follows (safeLocalNext).
-func safeReturnPath(p string) bool {
-	return safeLocalNext(p)
 }

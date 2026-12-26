@@ -18,7 +18,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -131,15 +130,8 @@ func (app *page) rememberRefine(ctx context.Context, w http.ResponseWriter, r *h
 	if s.Prune {
 		prune = "1"
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     anonRefineCookie,
-		Value:    module.SignValue(secret, strconv.FormatFloat(s.Rate, 'f', -1, 64)+"|"+prune),
-		Path:     "/",
-		MaxAge:   int(anonAppraisalTTL / time.Second),
-		HttpOnly: true,
-		Secure:   module.RequestIsSecure(r),
-		SameSite: http.SameSiteLaxMode,
-	})
+	value := strconv.FormatFloat(s.Rate, 'f', -1, 64) + "|" + prune
+	module.SetCookie(w, r, anonRefineCookie, module.SignValue(secret, value), "/", anonAppraisalTTL)
 }
 
 const anonRefineCookie = "evesynapse-appraisal-refine"

@@ -354,7 +354,7 @@ func (app *Application) handleEVELogin(w http.ResponseWriter, r *http.Request) {
 		cfg.Scopes = scopes
 		// A re-link asked for from a page (a fleet that wants its
 		// permissions) comes back to it.
-		if next := r.URL.Query().Get("next"); next != "" && safeReturnPath(next) {
+		if next := r.URL.Query().Get("next"); module.IsLocalPath(next) {
 			app.sessions.Put(r.Context(), sessionReturnTo, next)
 		}
 	}

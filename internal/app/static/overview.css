@@ -163,15 +163,7 @@
 .ov-can-go { margin-left: auto; color: var(--muted); font-size: var(--fs-xl); }
 
 /* ---- Skill table ---- */
-/* The skill table's wrapper carries the light inset
-   recipe (the tint and box edge the page's cards and
-   strips use) rather than sitting flat on the pane, so
-   the table reads in the same light language as the
-   rest of the page. The colonies table's wrapper needs
-   no rule of its own: it sits inside the colonies
-   panel, which already carries that recipe. */
 .ov-main { scroll-margin-top: 4.5rem; }
-.ov .ov-main > .tw { background: var(--row-alt); border: 1px solid var(--box-edge); }
 .ov-table { font-size: var(--fs-sm); }
 .ov-table th, .ov-table td { padding: 0.45rem 0.35rem; }
 .ov-table .ov-cell { gap: 0.45rem; }

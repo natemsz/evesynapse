@@ -1164,3 +1164,26 @@ html.js .w-ti-tabs .ti-h { display: none; }
 .w-rx-top li { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
 .w-rx-top a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* The home header row: the page title and its action bar (Link
+   another character, Overview settings) sit together above the
+   panel, the title left, the bar right. The left
+   padding repeats .page-body's 1.25rem content inset, so the
+   title's left edge aligns with the panel content under the
+   1640px cap instead of with the panel's outer edge; the top
+   padding gives the title air under the top bar. The row
+   bottom-aligns, so the bar's buttons sit on the title's
+   bottom line instead of floating at its center. */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 1rem;
+  margin: 0 max(1.25rem, calc((100% - 1640px) / 2)) 0;
+  padding: 0.625rem 0 0 1.25rem;
+}
+.page-head > h1 {
+  margin: 0;
+}
+.page-head .home-bar {
+  margin: 0 0 0 auto;
+}

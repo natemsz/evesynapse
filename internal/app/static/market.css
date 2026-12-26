@@ -725,7 +725,7 @@ td.mt-reqs { max-width: 12rem; }
   .pf-chart .legend-item { text-transform: none; letter-spacing: normal; }
 }
 
-/* Profit layout (profit v2 polish): charts two to a row on wide
+/* Profit: charts two to a row on wide
    screens, the activity table beside an income donut, axis labels as
    HTML over the plots (crisp at any stretch), and the site's chart tip
    with a swatch per row. */
@@ -920,3 +920,13 @@ a:hover .pf-hero-gap, a:focus .pf-hero-gap { fill: color-mix(in srgb, var(--unve
   .mb-heat > * { display: none; }
 }
 .mb-hub-links { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0 1rem; }
+
+/* The spread's four bands, from thin to wide: the figure and its lit
+   segment take the band's color. */
+.spread-bar { display: flex; gap: 3px; margin-top: 0.15rem; }
+.spread-bar span { height: 4px; flex: 1; border-radius: 2px; background: var(--track); }
+.spread-bar span.on { background: var(--l-stat-color, var(--text-bright)); }
+.l-stat.sp-red { --l-stat-color: var(--bad); }
+.l-stat.sp-pastel { --l-stat-color: color-mix(in oklab, var(--good) 45%, var(--text-bright)); }
+.l-stat.sp-green { --l-stat-color: var(--good); }
+.l-stat.sp-blue { --l-stat-color: var(--data); }

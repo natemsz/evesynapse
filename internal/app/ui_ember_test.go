@@ -121,16 +121,15 @@ func TestNoNestedBlurInsidePageGlass(t *testing.T) {
 		}
 		return string(raw)
 	}
-	bg := read("bg.css")
+	style := read("style.css")
 	for _, want := range []string{
 		".page-body:not(:has(.home-grid)) .btn.btn-quiet,",
 		".notify-menu .btn.btn-quiet {",
 	} {
-		if !strings.Contains(bg, want) {
-			t.Errorf("bg.css is missing the quiet-pill flatten rule %q", want)
+		if !strings.Contains(style, want) {
+			t.Errorf("style.css is missing the quiet-pill flatten rule %q", want)
 		}
 	}
-	style := read("style.css")
 	if !strings.Contains(style, ".page-body:not(:has(.home-grid)) .ok,") ||
 		!strings.Contains(style, ".page-body:not(:has(.home-grid)) .notice {") {
 		t.Error("style.css lost the alert-bar flatten rule inside the page panel")

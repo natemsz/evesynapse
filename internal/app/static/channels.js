@@ -41,12 +41,12 @@
       });
       trim();
     }
-    // Reports past the last kept are a page away, so nothing is skipped
-    // however many came at once.
+    // A full page may have more behind it, as the server's own does, so
+    // it links to the next one and nothing is skipped however many came
+    // at once.
     function trim() {
-      var over = Array.from(feed.children).slice(MOST);
-      if (!over.length) return;
-      over.forEach(function (li) { li.remove(); });
+      if (feed.children.length < MOST) return;
+      Array.from(feed.children).slice(MOST).forEach(function (li) { li.remove(); });
       var nav = doc.querySelector("[data-ch-older]");
       if (!nav) return;
       var link = nav.querySelector("a"), to = new URL(link.href);

@@ -484,6 +484,9 @@ func (app *Application) mountIntelRoutes(r chi.Router, anonPages func(http.Handl
 		// The workbench dashboard (intel_dashboard.go) and its rows.
 		r.Get("/intel/workbench/", app.handleIntelDashboard)
 		r.Get("/intel/workbench/threads", app.handleIntelThreads)
+		r.Post("/intel/workbench/view", app.handleWorkbenchView)
+		r.Post("/intel/views", app.handleIntelViewSave)
+		r.Post("/intel/views/delete", app.handleIntelViewDelete)
 		r.Get("/intel/workbench/{reportID}/", app.handleWorkbench)
 		r.Get("/intel/workbench/{reportID}/report", app.handleWorkbenchReport)
 		r.Get("/intel/workbench/pilot/{characterID}", app.handleWorkbenchPilot)

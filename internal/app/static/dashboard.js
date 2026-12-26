@@ -42,6 +42,9 @@
     var url = wbd.getAttribute("data-wbd-threads-url");
     var recent = +wbd.getAttribute("data-wbd-recent") || 1800;
 
+    // The tab keeps the view, for links back from other pages (app.js).
+    try { window.sessionStorage.setItem("evesynapse-workbench-view", wbd.getAttribute("data-wbd-view") || ""); } catch (e) { /* private mode */ }
+
     // The map takes events once it has mounted; until then they wait.
     var queued = [];
     function toMap(name, detailObj) {
@@ -100,7 +103,9 @@
       markOpen();
       viewed(r);
       window.EveSynapseContent.keepScroll(href);
-      fetch(href + "report", { credentials: "same-origin" }).then(function (resp) {
+      var report = new URL(href, location.href);
+      report.pathname += "report";
+      fetch(report, { credentials: "same-origin" }).then(function (resp) {
         return resp.ok ? resp.text() : Promise.reject(resp.status);
       }).then(function (html) {
         if (n !== opening || !main.isConnected) return;

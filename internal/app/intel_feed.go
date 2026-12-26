@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -46,6 +47,7 @@ type intelFeedView struct {
 	Active   []module.NavLink // the picks, each a link that takes it off
 	ClearURL string
 	Pick     feedPick
+	Saved    module.SavedViews
 }
 
 // feedPick is what a feed is narrowed to, by ID.
@@ -55,6 +57,9 @@ type feedPick struct {
 	Lost     bool   // channels were named, and the reader can read none of them
 	Unknown  string // a system was named, and there is none of that name
 }
+
+// On reports that something was picked.
+func (p feedPick) On() bool { return len(p.Channels)+len(p.Systems) > 0 }
 
 // from is the channels that feed it: all of them when none was named.
 func (p feedPick) from(channels []accessChannel) []accessChannel {
@@ -73,8 +78,9 @@ func (p feedPick) from(channels []accessChannel) []accessChannel {
 	return out
 }
 
-// href is path with the picks in its address, and extra behind them.
-func (p feedPick) href(path string, extra ...string) string {
+// values are the picks as an address or a form says them. They always name a
+// channel, if only every one.
+func (p feedPick) values() url.Values {
 	q := url.Values{"channel": {feedEvery}}
 	if len(p.Channels) > 0 {
 		q["channel"] = idStrings(p.Channels)
@@ -82,11 +88,13 @@ func (p feedPick) href(path string, extra ...string) string {
 	if len(p.Systems) > 0 {
 		q["system"] = idStrings(p.Systems)
 	}
-	for i := 0; i+1 < len(extra); i += 2 {
-		q.Set(extra[i], extra[i+1])
-	}
-	return path + "?" + q.Encode()
+	return q
 }
+
+func (p feedPick) query() string { return p.values().Encode() }
+
+// href is path with the picks in its address.
+func (p feedPick) href(path string) string { return path + "?" + p.query() }
 
 func idStrings(ids []int64) []string {
 	out := make([]string, len(ids))
@@ -100,22 +108,19 @@ func withoutID(ids []int64, id int64) []int64 {
 	return slices.DeleteFunc(slices.Clone(ids), func(have int64) bool { return have == id })
 }
 
-// readFeedPick reads the picks from an address: channels by ID, among those
-// the reader can read, and systems by ID or by name ("add" is the box that
-// takes one more). An address that names no channel gets the ones remembered.
+// readFeedPick reads the picks from an address or a form: channels by ID,
+// among those the reader can read, and systems by ID or by name ("add" is the
+// box that takes more of them, with commas between).
 func (app *Application) readFeedPick(ctx context.Context, q url.Values, channels []accessChannel) feedPick {
 	var p feedPick
 	named := q["channel"]
-	if !q.Has("channel") {
-		named = strings.Fields(app.sessions.GetString(ctx, sessionFeedChannels))
-	}
 	for _, c := range channels {
 		if slices.Contains(named, strconv.FormatInt(c.ID, 10)) {
 			p.Channels = append(p.Channels, c.ID)
 		}
 	}
 	p.Lost = len(p.Channels) == 0 && slices.ContainsFunc(named, func(v string) bool { return v != "" && v != feedEvery })
-	for _, v := range module.Picks(slices.Concat(q["system"], q["add"])...) {
+	for _, v := range module.Picks(slices.Concat(q["system"], strings.Split(q.Get("add"), ","))...) {
 		id, ok := app.systemByIDOrName(ctx, v)
 		if !ok {
 			p.Unknown = v
@@ -123,6 +128,7 @@ func (app *Application) readFeedPick(ctx context.Context, q url.Values, channels
 			p.Systems = append(p.Systems, id)
 		}
 	}
+	slices.Sort(p.Systems)
 	return p
 }
 
@@ -215,12 +221,17 @@ func (app *Application) handleIntelFeed(w http.ResponseWriter, r *http.Request) 
 	q := r.URL.Query()
 	id := app.intelIdentity(ctx)
 	channels := app.accessibleChannels(ctx, id)
-	pick := app.readFeedPick(ctx, q, channels)
+	asked := maps.Clone(q)
+	if !q.Has("channel") {
+		asked["channel"] = strings.Fields(app.sessions.GetString(ctx, sessionFeedChannels))
+	}
+	pick := app.readFeedPick(ctx, asked, channels)
 	app.rememberFeedChannels(ctx, q, pick)
 	at, before, paged := reportsBefore(q)
 	v := &intelFeedView{Channels: len(channels), ClearURL: feedPick{}.href("/intel/feed/"), Pick: pick,
 		Reports: app.feedReports(ctx, id, pick.from(channels), pick.Systems, 0, at, before, intelFeedPage)}
 	v.Filters, v.Active = app.feedFilters(ctx, channels, pick)
+	v.Saved = app.savedFeedViews(ctx, channels, pick)
 	v.Older = olderReports(pick.href("/intel/feed/"), v.Reports)
 	if !paged && !pick.Lost {
 		v.Live, v.LastID = pick.href("/intel/feed/reports"), newestReport(v.Reports)

@@ -91,7 +91,7 @@
   // The page already holds every part, so hovering a link to one fetches
   // nothing ahead (swap.js).
   function hush(e) {
-    if (e.target.closest && e.target.closest('.wbd a[href*="?open="]')) e.stopPropagation();
+    if (e.target.closest && e.target.closest('.wbd a[href*="open="]')) e.stopPropagation();
   }
   document.addEventListener("mouseover", hush, true);
   document.addEventListener("focusin", hush, true);
@@ -114,7 +114,7 @@
       headers: { "X-Requested-With": "XMLHttpRequest" },
       body: new URLSearchParams(new FormData(form))
     }).then(function (r) { return r.json(); }).then(function (j) {
-      if (j.reportId) { window.location.assign("/intel/workbench/" + j.reportId + "/"); return; }
+      if (j.reportId) { window.location.assign("/intel/workbench/" + j.reportId + "/" + (form.closest(".wbd").getAttribute("data-wbd-view") || "")); return; }
       if (j.ok) { window.location.reload(); return; }
       send.disabled = false;
       say(j.message || "That did not go through.");

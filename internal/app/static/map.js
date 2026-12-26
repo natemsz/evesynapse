@@ -5259,7 +5259,7 @@
     function intelNow() { return Date.now() / 1000 + intelSkew; }
     function fetchIntel(always) {
       if (!signedIn || (!always && document.visibilityState === "hidden")) return;
-      fetch("/map/intel.json", { credentials: "same-origin" }).then(function (r) {
+      fetch(el.getAttribute("data-map-reports") || "/map/intel.json", { credentials: "same-origin" }).then(function (r) {
         return r.ok ? r.json() : null;
       }).then(function (D) {
         if (!D || !el.isConnected) return;

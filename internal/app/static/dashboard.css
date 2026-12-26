@@ -16,6 +16,23 @@
 
 .wbd-dir .ch-feed { margin: 0; }
 
+/* What the list shows, on one row. A pick on it is lit, so that a narrowed
+   list is never taken for everything. */
+.wbd-scope { display: flex; gap: var(--space-1); }
+.wbd-scope > select { flex: 1 1 0; min-width: 0; }
+.wbd-scope.on > select { border-color: var(--sel-edge); background-color: var(--sel-bg); color: var(--text-bright); }
+.wbd-scope > .btn { flex: none; padding-inline: 0.6rem; }
+.wbd-set > label :is(input, .searchwrap) { width: 100%; max-width: none; }
+.wbd-only { display: none; }
+@container page (width < 46rem) {
+  .l-page:not(:has(> .wbd[data-depth="0"])) > .wbd-only { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0; }
+}
+
+/* A thread's channel, and how old its newest report is. */
+.wbd-from { display: flex; justify-content: space-between; gap: var(--space-2); white-space: nowrap; }
+.wbd-from > .ch-from { color: var(--text); }
+.wbd-from > .ch-from > span { overflow: hidden; text-overflow: ellipsis; }
+
 /* The compact map: the canvas and its zoom, none of the page's chrome.
    map.js knows it is compact (data-map-compact) and leaves the page URL
    alone. */

@@ -19,6 +19,7 @@ package app
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"time"
 
 	json "github.com/goccy/go-json"
@@ -52,6 +53,7 @@ type threadRow struct {
 	SecText    string
 	SecTier    int
 	Systems    int    // distinct systems the thread spans
+	LastSystem string // where it was seen last, when that is not here: a view of some systems shows it by its newest report there
 	Kind       string // the newest report's kind, in words
 	Reporter   string
 	ChName     string
@@ -63,6 +65,8 @@ type threadRow struct {
 // intelDashboardView is the workbench page's list pane: the map, the
 // threads and the activity log.
 type intelDashboardView struct {
+	Pick  feedPick       // the view it is narrowed to (intel_view.go)
+	Scope workbenchScope // that view in words, and the ways to another
 	// Depth is the console's: 0 the list, 1 a report, 2 a part of it in
 	// the inspector.
 	Depth     int
@@ -72,12 +76,16 @@ type intelDashboardView struct {
 	LastID    int64
 	RecentSec int // dashRecent, for the map's pings
 	Map       *mapPageView
+	// ThreadsURL and FeedURL are where the page asks for new threads and
+	// reports, under its view.
+	ThreadsURL, FeedURL string
 	// OpenThread is the thread of the open report: its entry is marked.
 	OpenThread int64
 }
 
-// dashboardThreads builds the rows for the reader's channels.
-func (app *Application) dashboardThreads(ctx context.Context, channels []accessChannel, now time.Time) []threadRow {
+// dashboardThreads builds the rows for some of the reader's channels, and for
+// some systems when any are named.
+func (app *Application) dashboardThreads(ctx context.Context, channels []accessChannel, systems []int64, now time.Time) []threadRow {
 	if len(channels) == 0 {
 		return []threadRow{}
 	}
@@ -87,7 +95,7 @@ func (app *Application) dashboardThreads(ctx context.Context, channels []accessC
 		ids = append(ids, c.ID)
 		chName[c.ID] = c.Name
 	}
-	rows, err := app.queries.ListRecentThreads(ctx, db.ListRecentThreadsParams{ChannelIds: ids, Since: now.Add(-dashThreadWindow), MaxRows: dashThreadCap})
+	rows, err := app.queries.ListRecentThreads(ctx, db.ListRecentThreadsParams{ChannelIds: ids, SystemIds: append([]int64{}, systems...), Since: now.Add(-dashThreadWindow), MaxRows: dashThreadCap})
 	if err != nil {
 		logging.Warnf("intel: dashboard threads: %v", err)
 		return []threadRow{}
@@ -129,6 +137,9 @@ func (app *Application) dashboardThreads(ctx context.Context, channels []accessC
 		sys := names.system(r.SystemID)
 		row.SystemName = sys.Name
 		row.SecText, row.SecTier = secRound(sys.Security)
+		if r.LastSystemID != r.SystemID {
+			row.LastSystem = names.system(r.LastSystemID).Name
+		}
 		out = append(out, row)
 	}
 	return out
@@ -150,17 +161,19 @@ func dashKindLabel(m compMember) string {
 }
 
 // workbenchDashboard is the workbench page's thread list, map and
-// activity log for the reader, with openThread (the open report's
-// thread, 0 for none) marked.
-func (app *Application) workbenchDashboard(ctx context.Context, id intelIdentity, openThread int64) *intelDashboardView {
+// activity log for the reader, under the view its address says, with
+// openThread (the open report's thread, 0 for none) marked.
+func (app *Application) workbenchDashboard(ctx context.Context, id intelIdentity, q url.Values, openThread int64) *intelDashboardView {
 	channels := app.accessibleChannels(ctx, id)
-	v := &intelDashboardView{Depth: 1, Channels: len(channels), RecentSec: int(dashRecent / time.Second),
+	pick := app.workbenchPick(ctx, q, channels)
+	v := &intelDashboardView{Pick: pick, Scope: app.workbenchScope(ctx, channels, pick),
+		Depth: 1, Channels: len(channels), RecentSec: int(dashRecent / time.Second),
+		ThreadsURL: pick.href("/intel/workbench/threads"), FeedURL: pick.href("/intel/feed/reports"),
 		Map: app.loadMapPageView(ctx), OpenThread: openThread}
-	v.Threads = app.dashboardThreads(ctx, channels, time.Now())
-	v.Reports = app.feedReports(ctx, id, channels, nil, 0, intelFeedTop(), 1<<62, intelFeedPage)
-	for _, rep := range v.Reports {
-		v.LastID = max(v.LastID, rep.ID)
-	}
+	v.Map.IntelURL = pick.href("/map/intel.json")
+	v.Threads = app.dashboardThreads(ctx, pick.from(channels), pick.Systems, time.Now())
+	v.Reports = app.feedReports(ctx, id, pick.from(channels), pick.Systems, 0, intelFeedTop(), 1<<62, intelFeedPage)
+	v.LastID = newestReport(v.Reports)
 	return v
 }
 
@@ -183,13 +196,13 @@ func (app *Application) reportThread(ctx context.Context, groupID int64) int64 {
 func (app *Application) handleIntelDashboard(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := app.intelIdentity(ctx)
-	dash := app.workbenchDashboard(ctx, id, 0)
+	dash := app.workbenchDashboard(ctx, id, r.URL.Query(), 0)
 	dash.Depth = 0
 	data := app.publicPage(ctx)
 	if len(dash.Threads) > 0 {
 		if rep, err := app.queries.GetIntelReportFull(ctx, dash.Threads[0].ReportID); err == nil {
 			if c, ok := app.channelAccess(ctx, id, rep.ChannelID); ok {
-				data.Workbench = app.buildWorkbench(ctx, rep, c)
+				data.Workbench = app.buildWorkbench(ctx, rep, c, dash.Pick)
 				dash.OpenThread = dash.Threads[0].ID
 			}
 		}
@@ -200,10 +213,11 @@ func (app *Application) handleIntelDashboard(w http.ResponseWriter, r *http.Requ
 }
 
 // handleIntelThreads is GET /intel/workbench/threads: the list's entries,
-// for its live poll.
+// for its live poll, under the view its address says.
 func (app *Application) handleIntelThreads(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	channels := app.accessibleChannels(ctx, app.intelIdentity(ctx))
-	app.RenderFragment(w, "intel_workbench.html", "wbd-threads", &intelDashboardView{
-		Channels: len(channels), Threads: app.dashboardThreads(ctx, channels, time.Now())})
+	pick := app.workbenchPick(ctx, r.URL.Query(), channels)
+	app.RenderFragment(w, "intel_workbench.html", "wbd-threads", &intelDashboardView{Pick: pick,
+		Channels: len(channels), Threads: app.dashboardThreads(ctx, pick.from(channels), pick.Systems, time.Now())})
 }

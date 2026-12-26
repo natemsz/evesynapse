@@ -192,7 +192,7 @@ type wbHull struct {
 
 // Ref is the hull's picture and name, which open it in the inspector of page.
 func (h wbHull) Ref(page string) itemsheet.ItemRef {
-	return itemsheet.NewItemRef(h.TypeID, h.Name).WithSub(h.Sub).Link(page + "?open=" + wbPart("hull", h.TypeID)).Stepped("in")
+	return itemsheet.NewItemRef(h.TypeID, h.Name).WithSub(h.Sub).Link(wbOpen(page, wbPart("hull", h.TypeID))).Stepped("in")
 }
 
 // Alert is whether the hull's role changes what to do next: a bubble, or a
@@ -314,6 +314,17 @@ type wbGate struct {
 // (?open=hull-587), beside "paste" for the paste box.
 func wbPart(kind string, id int64) string { return kind + "-" + strconv.FormatInt(id, 10) }
 
+// PasteHref opens the paste box.
+func (v *workbenchView) PasteHref() string { return wbOpen(v.Href, "paste") }
+
+// wbOpen is a report's page with a part of it in the inspector.
+func wbOpen(page, part string) string {
+	if strings.Contains(page, "?") {
+		return page + "&open=" + part
+	}
+	return page + "?open=" + part
+}
+
 type wbHullDetail struct {
 	Part      string
 	TypeID    int64
@@ -349,8 +360,9 @@ type workbenchView struct {
 	ChannelName string
 	CanPost     bool
 	SystemID    int64
-	Href        string // the report's own page
-	Open        string // what the inspector shows (wbPart, or "paste"), "" for nothing
+	Href        string   // the report's own page, under Pick
+	Pick        feedPick `json:"-"` // the view the page is on (intel_view.go)
+	Open        string   // what the inspector shows (wbPart, or "paste"), "" for nothing
 
 	// Header snapshot.
 	Snapshot string    // "HED-GP Gatecamp (Catch)"
@@ -477,7 +489,9 @@ func (app *Application) handleWorkbenchReport(w http.ResponseWriter, r *http.Req
 		http.NotFound(w, r)
 		return
 	}
-	app.RenderFragment(w, "intel_workbench.html", "wbd-report", app.buildWorkbench(r.Context(), rep, c))
+	ctx := r.Context()
+	pick := app.workbenchPick(ctx, r.URL.Query(), app.accessibleChannels(ctx, app.intelIdentity(ctx)))
+	app.RenderFragment(w, "intel_workbench.html", "wbd-report", app.buildWorkbench(ctx, rep, c, pick))
 }
 
 func (app *Application) handleWorkbench(w http.ResponseWriter, r *http.Request) {
@@ -487,13 +501,13 @@ func (app *Application) handleWorkbench(w http.ResponseWriter, r *http.Request) 
 	rep, c, ok := app.reportFromPath(r)
 	if !ok {
 		data.Workbench = &workbenchView{Error: "This report does not exist, or you have no access to its channel."}
-		data.IntelDashboard = app.workbenchDashboard(ctx, id, 0)
+		data.IntelDashboard = app.workbenchDashboard(ctx, id, r.URL.Query(), 0)
 		app.render(ctx, w, http.StatusNotFound, "intel_workbench.html", data)
 		return
 	}
-	v := app.buildWorkbench(ctx, rep, c)
+	data.IntelDashboard = app.workbenchDashboard(ctx, id, r.URL.Query(), app.reportThread(ctx, rep.GroupID))
+	v := app.buildWorkbench(ctx, rep, c, data.IntelDashboard.Pick)
 	data.Workbench = v
-	data.IntelDashboard = app.workbenchDashboard(ctx, id, app.reportThread(ctx, rep.GroupID))
 	if part := r.URL.Query().Get("open"); v.opens(part) {
 		v.Open, data.IntelDashboard.Depth = part, 2
 		for i := range v.PilotDetails {
@@ -506,16 +520,17 @@ func (app *Application) handleWorkbench(w http.ResponseWriter, r *http.Request) 
 	if title == "" {
 		title = "Report"
 	}
-	data.HeadMeta = app.HeadMeta(module.PageMeta{Title: title + " · Intel Workbench", CanonicalPath: v.Href})
+	data.HeadMeta = app.HeadMeta(module.PageMeta{Title: title + " · Intel Workbench", CanonicalPath: feedPick{}.Workbench(rep.ID)})
 	app.render(ctx, w, http.StatusOK, "intel_workbench.html", data)
 }
 
-// buildWorkbench assembles the page from the report's stored rows.
-func (app *Application) buildWorkbench(ctx context.Context, rep db.IntelReport, c accessChannel) *workbenchView {
+// buildWorkbench assembles the page from the report's stored rows, its links
+// under pick.
+func (app *Application) buildWorkbench(ctx context.Context, rep db.IntelReport, c accessChannel, pick feedPick) *workbenchView {
 	names := app.newKillNames(ctx)
 	v := &workbenchView{
 		ReportID: rep.ID, ChannelID: rep.ChannelID, ChannelName: c.Name,
-		CanPost: c.CanPost, SystemID: rep.SystemID, Href: fmt.Sprintf("/intel/workbench/%d/", rep.ID),
+		CanPost: c.CanPost, SystemID: rep.SystemID, Href: pick.Workbench(rep.ID), Pick: pick,
 		Headline: rep.Text, Reporter: rep.Reporter,
 		Ago: ageText(time.Now(), rep.SeenAt), SeenAt: rep.SeenAt,
 	}
@@ -1070,7 +1085,7 @@ func (p *wbPilot) settle(d *wbDossier, page string) {
 	if d == nil {
 		return
 	}
-	p.Detail = page + "?open=" + wbPart("pilot", p.ID)
+	p.Detail = wbOpen(page, wbPart("pilot", p.ID))
 	p.Sec = strconv.FormatFloat(d.sec, 'f', 1, 64)
 	if d.ageOK {
 		p.Age = wbAge(d.ageDays)

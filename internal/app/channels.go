@@ -1607,7 +1607,8 @@ func (app *Application) grantableGroups(ctx context.Context, id intelIdentity) [
 // --- The map ---
 
 // handleMapIntel is GET /map/intel.json: the channels its reader can
-// see, and their last 30 minutes of reports.
+// see, and their last 30 minutes of reports. An address with picks narrows
+// both, as it does the feed.
 func (app *Application) handleMapIntel(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	type channel struct {
@@ -1636,14 +1637,15 @@ func (app *Application) handleMapIntel(w http.ResponseWriter, r *http.Request) {
 		Channels []channel `json:"channels"`
 		Reports  []report  `json:"reports"`
 	}{Now: time.Now().Unix(), Channels: []channel{}, Reports: []report{}}
-	id := app.intelIdentity(ctx)
+	channels := app.accessibleChannels(ctx, app.intelIdentity(ctx))
+	pick := app.readFeedPick(ctx, r.URL.Query(), channels)
 	var ids []int64
-	for _, c := range app.accessibleChannels(ctx, id) {
+	for _, c := range pick.from(channels) {
 		out.Channels = append(out.Channels, channel{ID: c.ID, Name: c.Name, Post: c.CanPost})
 		ids = append(ids, c.ID)
 	}
 	if len(ids) > 0 {
-		rows, err := app.queries.ListRecentIntelReports(ctx, db.ListRecentIntelReportsParams{ChannelIds: ids, Since: time.Now().Add(-intelLive)})
+		rows, err := app.queries.ListRecentIntelReports(ctx, db.ListRecentIntelReportsParams{ChannelIds: ids, SystemIds: append([]int64{}, pick.Systems...), Since: time.Now().Add(-intelLive)})
 		if err != nil {
 			logging.Warnf("channels: map reports: %v", err)
 		}

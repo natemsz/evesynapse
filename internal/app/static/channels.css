@@ -92,6 +92,9 @@
 .ch-tag > img { border-radius: 2px; }
 .ch-tag.friendly { border-color: var(--good); }
 a.ch-tag:hover { border-color: var(--accent); color: var(--text-bright); }
+/* The channel a report came from: its mark, then its name. */
+.ch-from { display: inline-flex; align-items: center; gap: 0.35em; min-width: 0; vertical-align: bottom; overflow-wrap: anywhere; }
+.ch-from svg { flex: none; width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .ch-more { padding: 0 0.3rem; }
 .ch-x { width: 1.6rem; height: 1.6rem; margin: -0.3rem -0.4rem -0.3rem 0.2rem; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: var(--fs-2xl); line-height: 1; cursor: pointer; }
 .ch-x:hover { color: var(--text-bright); background: var(--row-hover); }

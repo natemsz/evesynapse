@@ -27,6 +27,7 @@
   <section class="l-pane l-pane--main" aria-labelledby="feed-h">
     <div class="l-pane-bar"><h2 class="l-pane-title" id="feed-h">Reports <span class="badge kill" data-live-pill hidden>Live</span></h2><a class="btn btn-quiet l-push" href="/intel/channels/">Your channels</a></div>
     {{with .Active}}{{template "filter-chips" .}}{{end}}
+    {{if or .Saved.Views .Saved.Save}}<div class="fchips">{{template "saved-views" .Saved}}</div>{{end}}
     {{with .Pick.Unknown}}<p class="l-note">No system is called “{{.}}”.</p>{{end}}
     <ol class="ch-feed"{{with .Live}} data-ch-feed="{{.}}"{{end}} data-ch-after="{{.LastID}}">
       {{range .Reports}}{{template "ch-report" .}}{{else}}<li class="ch-empty" data-ch-empty>{{if .Pick.Lost}}You cannot read the channels picked here. <a href="{{.ClearURL}}">Show all your channels</a>.{{else if .Active}}No reports from these channels and systems in the last week. <a href="{{.ClearURL}}">Clear the filters</a>.{{else}}No reports in the last week. When one of your channels gets one, it shows here.{{end}}</li>{{end}}

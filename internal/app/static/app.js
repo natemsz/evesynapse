@@ -7327,6 +7327,18 @@
   initChangelogExplorer();
   document.addEventListener("evesynapse:content-ready", initChangelogExplorer);
 
+  // The workbench's view lasts as long as the tab: a link to the workbench
+  // from another page carries the one the tab was on (dashboard.js keeps it).
+  function carryView(e) {
+    var a = e.target.closest && e.target.closest('a[href^="/intel/workbench/"]');
+    if (!a || a.closest(".wbd") || (a.search && !a.hasAttribute("data-carried"))) return;
+    var view = "";
+    try { view = sessionStorage.getItem("evesynapse-workbench-view") || ""; } catch (err) { /* private mode */ }
+    a.setAttribute("href", a.pathname + view);
+    a.toggleAttribute("data-carried", !!view);
+  }
+  ["mouseover", "focusin", "click"].forEach(function (type) { document.addEventListener(type, carryView, true); });
+
   // Auto-submit GET filter forms when a select or checkbox changes so
   // switching Rank by, ISK floor, Hub-only, or Sale mode updates right away.
   document.addEventListener("change", function (e) {

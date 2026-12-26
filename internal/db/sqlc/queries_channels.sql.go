@@ -1978,13 +1978,15 @@ const listRecentIntelReports = `-- name: ListRecentIntelReports :many
 SELECT r.id, r.channel_id, r.system_id, r.reporter, r.text, r.pilots, r.hostiles, r.clear, r.scan_id, r.seen_at, r.kind, r.analysis
 FROM intel_reports r
 WHERE r.channel_id = ANY($1::bigint[])
-  AND r.seen_at >= $2::timestamptz
+  AND (cardinality($2::bigint[]) = 0 OR r.system_id = ANY($2::bigint[]))
+  AND r.seen_at >= $3::timestamptz
 ORDER BY r.seen_at DESC, r.id DESC
 LIMIT 2000
 `
 
 type ListRecentIntelReportsParams struct {
 	ChannelIds []int64   `json:"channel_ids"`
+	SystemIds  []int64   `json:"system_ids"`
 	Since      time.Time `json:"since"`
 }
 
@@ -2005,7 +2007,7 @@ type ListRecentIntelReportsRow struct {
 
 // The recent reports across some channels: the map's intel layer.
 func (q *Queries) ListRecentIntelReports(ctx context.Context, arg ListRecentIntelReportsParams) ([]ListRecentIntelReportsRow, error) {
-	rows, err := q.db.Query(ctx, listRecentIntelReports, arg.ChannelIds, arg.Since)
+	rows, err := q.db.Query(ctx, listRecentIntelReports, arg.ChannelIds, arg.SystemIds, arg.Since)
 	if err != nil {
 		return nil, err
 	}
@@ -2098,38 +2100,48 @@ func (q *Queries) ListRecentRosterReports(ctx context.Context, arg ListRecentRos
 
 const listRecentThreads = `-- name: ListRecentThreads :many
 SELECT t.thread_id, t.channel_id, t.system_id, t.latest_at, t.composite,
-  (SELECT count(DISTINCT g.system_id) FROM intel_group_composites g WHERE g.thread_id = t.thread_id) AS systems
+  (SELECT count(DISTINCT g.system_id) FROM intel_group_composites g WHERE g.thread_id = t.thread_id) AS systems,
+  (SELECT g.system_id FROM intel_group_composites g WHERE g.thread_id = t.thread_id ORDER BY g.latest_at DESC LIMIT 1)::bigint AS last_system_id
 FROM (
   SELECT DISTINCT ON (thread_id) thread_id, channel_id, system_id, latest_at, composite
   FROM intel_group_composites
   WHERE channel_id = ANY($1::bigint[]) AND thread_id > 0
-    AND latest_at >= $2::timestamptz
+    AND (cardinality($2::bigint[]) = 0 OR system_id = ANY($2::bigint[]))
+    AND latest_at >= $3::timestamptz
   ORDER BY thread_id, latest_at DESC
 ) t
 ORDER BY t.latest_at DESC
-LIMIT $3
+LIMIT $4
 `
 
 type ListRecentThreadsParams struct {
 	ChannelIds []int64   `json:"channel_ids"`
+	SystemIds  []int64   `json:"system_ids"`
 	Since      time.Time `json:"since"`
 	MaxRows    int32     `json:"max_rows"`
 }
 
 type ListRecentThreadsRow struct {
-	ThreadID  int64        `json:"thread_id"`
-	ChannelID int64        `json:"channel_id"`
-	SystemID  int64        `json:"system_id"`
-	LatestAt  sql.NullTime `json:"latest_at"`
-	Composite string       `json:"composite"`
-	Systems   int64        `json:"systems"`
+	ThreadID     int64        `json:"thread_id"`
+	ChannelID    int64        `json:"channel_id"`
+	SystemID     int64        `json:"system_id"`
+	LatestAt     sql.NullTime `json:"latest_at"`
+	Composite    string       `json:"composite"`
+	Systems      int64        `json:"systems"`
+	LastSystemID int64        `json:"last_system_id"`
 }
 
 // The workbench's thread list: each recent thread in the given
 // channels by its newest group, the latest first, with how many systems
-// the thread was seen in.
+// the thread was seen in. With systems given it is the newest group in
+// one of them, and last_system_id is where the thread was seen last.
 func (q *Queries) ListRecentThreads(ctx context.Context, arg ListRecentThreadsParams) ([]ListRecentThreadsRow, error) {
-	rows, err := q.db.Query(ctx, listRecentThreads, arg.ChannelIds, arg.Since, arg.MaxRows)
+	rows, err := q.db.Query(ctx, listRecentThreads,
+		arg.ChannelIds,
+		arg.SystemIds,
+		arg.Since,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -2144,6 +2156,7 @@ func (q *Queries) ListRecentThreads(ctx context.Context, arg ListRecentThreadsPa
 			&i.LatestAt,
 			&i.Composite,
 			&i.Systems,
+			&i.LastSystemID,
 		); err != nil {
 			return nil, err
 		}

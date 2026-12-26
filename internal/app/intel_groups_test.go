@@ -293,7 +293,7 @@ func TestWorkbenchGroupRail(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := accessChannel{ListAccessibleChannelsRow: db.ListAccessibleChannelsRow{ID: f.chanA, Name: "Group A", CanPost: true}}
-	v := f.app.buildWorkbench(ctx, rep2, c)
+	v := f.app.buildWorkbench(ctx, rep2, c, feedPick{})
 	if !v.Grouped {
 		t.Fatal("the workbench does not add the group together")
 	}
@@ -343,7 +343,7 @@ func TestWorkbenchGroupRail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	vs := f.app.buildWorkbench(ctx, repSolo, c)
+	vs := f.app.buildWorkbench(ctx, repSolo, c, feedPick{})
 	if vs.Grouped || len(vs.Rail) != 0 {
 		t.Errorf("a singleton renders grouped: %+v", vs.Rail)
 	}

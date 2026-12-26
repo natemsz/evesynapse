@@ -490,8 +490,10 @@ type mapPageView struct {
 	// LayersURL is the live layers payload's hashed URL ("" until
 	// the worker has built one).
 	LayersURL string
-	Systems   int
-	Regions   []mapRegionLink
+	// IntelURL is where the map asks for the reader's intel reports.
+	IntelURL string
+	Systems  int
+	Regions  []mapRegionLink
 	// Route is the reader's side of routing (map_route.go).
 	Route mapRouteView
 }
@@ -499,7 +501,7 @@ type mapPageView struct {
 // loadMapPageView reads the stored payload's meta and the region
 // list; nothing is computed here.
 func (app *Application) loadMapPageView(ctx context.Context) *mapPageView {
-	v := &mapPageView{}
+	v := &mapPageView{IntelURL: "/map/intel.json"}
 	if meta, err := app.queries.GetMapUniverseMeta(ctx); err == nil {
 		v.Ready = true
 		v.PayloadURL = "/map/universe.json?v=" + meta.Etag

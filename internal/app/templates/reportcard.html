@@ -8,6 +8,9 @@
      keeps it on the last card as new ones push old ones off. */}}
 {{define "ch-older"}}<nav class="l-pager" aria-label="More reports" data-ch-older{{if .Hidden}} hidden{{end}}><a class="btn btn-quiet sm l-pager-btn" href="{{.Href}}">Older reports</a></nav>{{end}}
 
+{{/* The mark of an intel channel, in front of its name (.ch-from). */}}
+{{define "ch-ico"}}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h.01M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>{{end}}
+
 {{define "ch-report"}}<li class="ch-rep{{if .Clear}} clear{{end}}" data-id="{{.ID}}" data-key="{{.Key}}">
   <div class="ch-rep-where">
     <div class="ch-rep-sys">{{secBadge .SecText .SecTier}} {{systemLink .SystemID .SystemName}}{{mapJump .SystemID .SystemName}}</div>
@@ -34,7 +37,7 @@
   </div>
   <div class="ch-rep-who">
     <div class="ch-rep-when"><time datetime="{{rfc3339 .Time}}" data-live-ago>{{.Ago}}</time>{{if .Mine}}<form method="post" action="/intel/channels/{{.Channel}}/reports/{{.ID}}/delete" class="inline-form"><button type="submit" class="ch-x" aria-label="Remove this report" title="Remove this report">×</button></form>{{end}}</div>
-    <div class="ch-rep-by">{{.Reporter}}{{if .ChName}} · <a href="/intel/channels/{{.Channel}}/">{{.ChName}}</a>{{end}}</div>
+    <div class="ch-rep-by">{{if .ChName}}<a class="ch-from" href="/intel/channels/{{.Channel}}/">{{template "ch-ico"}}{{.ChName}}</a>{{if .Reporter}} · {{end}}{{end}}{{.Reporter}}</div>
     <div class="ch-rep-doors"><a href="/intel/workbench/{{.ID}}/">Workbench</a>{{if .ScanID}} · <a href="/intel/scan/{{.ScanID}}/">Scan</a>{{end}}{{if not .NoDoors}} · <a href="/intel/kills/?system={{.SystemID}}">System kills</a>{{end}}</div>
   </div>
 </li>

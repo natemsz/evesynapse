@@ -2,7 +2,7 @@
      the intel dashboard renders it compact (.map-compact, with
      data-map-compact), following the open thread. The data is
      loadMapPageView's mapPageView. */}}
-<div class="map" data-map{{if .Ready}} data-src="{{.PayloadURL}}"{{end}}{{if .LayersURL}} data-layers="{{.LayersURL}}"{{end}}{{with .Route}}{{if .SignedIn}} data-route-signed-in{{end}}{{if .Waypoints}} data-route-can-send{{end}}{{if .Here}} data-route-here="{{.Here}}"{{end}}{{end}}>
+<div class="map" data-map data-map-reports="{{.IntelURL}}"{{if .Ready}} data-src="{{.PayloadURL}}"{{end}}{{if .LayersURL}} data-layers="{{.LayersURL}}"{{end}}{{with .Route}}{{if .SignedIn}} data-route-signed-in{{end}}{{if .Waypoints}} data-route-can-send{{end}}{{if .Here}} data-route-here="{{.Here}}"{{end}}{{end}}>
   <div class="map-bar">
     <nav class="map-crumbs" aria-label="Map location">
       <button type="button" class="map-crumb" data-map-universe>New Eden</button>
